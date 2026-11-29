@@ -11,6 +11,7 @@ import (
 
 	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/devnet"
+	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 	"github.com/oboo/moho/internal/sysdns"
 )
@@ -26,7 +27,7 @@ type fakeDNS struct {
 func (f *fakeDNS) install(t *testing.T) {
 	saved := osDNS
 	t.Cleanup(func() { osDNS = saved })
-	osDNS.supported = true
+	osDNS.supported, osDNS.firewall = true, false // a Mac's, wherever the test runs
 	osDNS.snapshot = func(context.Context) (sysdns.Saved, error) {
 		return sysdns.Saved{Services: slices.Clone(f.services)}, nil
 	}
@@ -350,5 +351,63 @@ func TestLocalDNS(t *testing.T) {
 		dnsOutside([]string{"fe80::1%en1"}, []string{"fe80::/10"}) != true ||
 		dnsOutside(nil, []string{"192.168.0.0/16"}) {
 		t.Error("dnsOutside is wrong")
+	}
+}
+
+// TestDNSFenced: on Windows TUN's core stops queries to the LAN's server
+// with the firewall (strict-route) unless the user keeps the system's DNS,
+// and the status then has nothing to say of a LAN server.
+func TestDNSFenced(t *testing.T) {
+	saved := osDNS
+	t.Cleanup(func() { osDNS = saved })
+	osDNS.supported, osDNS.firewall = false, true
+
+	s := settings.Defaults.Clone()
+	if o := tunOptions(s, true); !o.StrictRoute {
+		t.Error("TUN on: no strict-route")
+	}
+	if o := tunOptions(s, false); o.StrictRoute {
+		t.Error("TUN off: strict-route")
+	}
+	kept := s.Clone()
+	kept.TunKeepDNS = true
+	if o := tunOptions(kept, true); o.StrictRoute {
+		t.Error("system DNS kept: strict-route")
+	}
+	none := s.Clone()
+	none.DNSHijack = nil
+	if o := tunOptions(none, true); o.StrictRoute {
+		t.Error("nothing to hijack: strict-route")
+	}
+	own := kept.Clone()
+	own.StrictRoute = true
+	if o := tunOptions(own, true); !o.StrictRoute {
+		t.Error("the user's own strict-route dropped")
+	}
+	cfg, err := core.BuildConfig(core.Input{Routes: routes.Template(), Mode: "rule", MixedPort: 7899, ProbePort: 7900, TestURL: "x", Tun: true, Options: tunOptions(s, true)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(cfg), "strict-route: true") {
+		t.Errorf("config lacks strict-route:\n%s", cfg)
+	}
+	osDNS.firewall = false // macOS and Linux: as before
+	if o := tunOptions(s, true); o.StrictRoute {
+		t.Error("strict-route without the firewall")
+	}
+
+	running := core.Status{State: core.Running}
+	a := dnsApp(t, twoServices())
+	osDNS.supported, osDNS.firewall = false, true // dnsApp's fake says supported
+	lanEnv(a)
+	if is := a.dnsIssue(a.settings.Get(), running); is != nil {
+		t.Errorf("issue though the firewall holds: %+v", is)
+	}
+	if _, err := a.settings.Update(func(s *settings.Settings) { s.TunKeepDNS = true }); err != nil {
+		t.Fatal(err)
+	}
+	is := a.dnsIssue(a.settings.Get(), running)
+	if is == nil || is.Action != "take-dns" || !strings.Contains(is.Detail, "192.168.50.1") {
+		t.Errorf("issue with the system's DNS kept = %+v", is)
 	}
 }
