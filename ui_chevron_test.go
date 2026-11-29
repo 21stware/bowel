@@ -139,6 +139,11 @@ func TestOrderRowsAlign(t *testing.T) {
 	u.changePolicy("ai", func(q *routes.Policy) { q.Order = []string{in.Name} })
 	tt.Frame()
 	tt.Advance(200 * time.Millisecond)
+	// With macOS's taller PingFang lines the second pickable row falls
+	// under 760px; a short scroll keeps the column header and both rows
+	// in view together.
+	tt.Wheel(600, 500, 0, 100)
+	tt.Advance(200 * time.Millisecond)
 	shot(t, tt, "routes-order-columns")
 	find := func(s string) ui.Rect {
 		t.Helper()

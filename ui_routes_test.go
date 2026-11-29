@@ -1063,6 +1063,10 @@ func TestPickNodes(t *testing.T) {
 	if !hasTextPart(tt, "勾选的节点就是范围") {
 		t.Errorf("picking: %q", tt.Texts())
 	}
+	// On macOS PingFang pushes the second node past 760px; scroll the
+	// list to tick both, then scroll back up to click 完成.
+	tt.Wheel(600, 500, 0, 200)
+	tt.Advance(100 * time.Millisecond)
 	a, b := u.snap.Nodes[0], u.snap.Nodes[1]
 	for _, n := range []NodeView{a, b} {
 		if err := tt.Click(n.Display); err != nil {
@@ -1078,6 +1082,8 @@ func TestPickNodes(t *testing.T) {
 	if !hasTextPart(tt, "已选 2") {
 		t.Errorf("chip: %q", tt.Texts())
 	}
+	tt.Wheel(600, 500, 0, -200)
+	tt.Advance(100 * time.Millisecond)
 	if err := tt.Click("完成"); err != nil {
 		t.Fatal(err)
 	}
