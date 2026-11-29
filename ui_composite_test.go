@@ -46,6 +46,10 @@ func TestCompositeRow(t *testing.T) {
 	u.prov.open = "c1"
 	tt.Frame()
 	tt.Advance(time.Second)
+	// The open row is the list's last: with macOS's taller lines its
+	// buttons fall under the window's edge, so the list scrolls to them.
+	tt.Wheel(530, 400, 0, 400)
+	tt.Advance(time.Second)
 	shot(t, tt, "providers-composite")
 	if !tt.HasText("修改入口和落地") || !tt.HasText("182 ms") {
 		t.Errorf("open row: %q", tt.Texts())
