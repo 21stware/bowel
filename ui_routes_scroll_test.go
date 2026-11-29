@@ -1,0 +1,126 @@
+package main
+
+import (
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+)
+
+func manyRoutesUI() *UI {
+	u := fixtureUI()
+	node := u.snap.Nodes[0].Name
+	u.snap.Routes = nil
+	for i := 1; i <= 14; i++ {
+		id := fmt.Sprintf("custom-%d", i)
+		u.snap.Routes = append(u.snap.Routes, RouteView{
+			ID:   id,
+			Name: fmt.Sprintf("Group%02d", i),
+			Node: node,
+		})
+	}
+	u.snap.Routes = append(u.snap.Routes, RouteView{
+		ID:   "default",
+		Name: "其他流量",
+		Node: node,
+	})
+	return u
+}
+
+func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
+	t.Run("routesNormal scrolls and clicks", func(t *testing.T) {
+		u := manyRoutesUI()
+		tt := ui.NewTester(func(c *ui.Context) {
+			p := windowPal(c, palette(c))
+			ui.Column(c).Size(340, 220).Clip().Children(func() { u.routesNormal(c, p, 340) })
+		}, 340, 220)
+		tt.Advance(time.Second)
+
+		g14Before, _ := tt.Find("Group14")
+		tt.Wheel(170, 120, 0, 500)
+		tt.Advance(time.Second)
+
+		g14After, ok := tt.Find("Group14")
+		if !ok || g14After.Y >= 220 || g14After.Y <= 0 || g14After.H == 0 {
+			t.Fatalf("Group14 not scrolled into 220px cell: got %+v (before %+v)", g14After, g14Before)
+		}
+		tt.Click("Group14")
+		tt.Advance(time.Second)
+		if u.home.x != "routes" || u.home.sub != "custom-14" {
+			t.Errorf("clicking scrolled Group14: got x=%q sub=%q, want routes/custom-14", u.home.x, u.home.sub)
+		}
+	})
+
+	t.Run("mapExpanded route cards scroll and click without zooming map", func(t *testing.T) {
+		u := manyRoutesUI()
+		u.home.x = "map"
+		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
+		tt.Advance(time.Second)
+		shot(t, tt, "map-expanded-many-routes-before")
+
+		place := placeName(u.snap.Nodes[0])
+		firstLabel := "Group01 · " + place
+		lastLabel := "Group14 · " + place
+		g1Before, ok1 := tt.Find(firstLabel)
+		g14Before, ok14 := tt.Find(lastLabel)
+		if !ok1 || !ok14 {
+			t.Fatalf("missing map card labels %q(%v) / %q(%v)", firstLabel, ok1, lastLabel, ok14)
+		}
+		zoomBefore := u.home.mapView.zoom
+
+		tt.Wheel(g1Before.X+20, g1Before.Y+20, 0, 600)
+		tt.Advance(time.Second)
+		shot(t, tt, "map-expanded-many-routes-after")
+
+		g14After, _ := tt.Find(lastLabel)
+		if g14After.Y >= 760 || g14After.Y <= 50 || g14After.H == 0 {
+			t.Fatalf("Group14 card not scrolled into expanded map viewport: got %+v (before %+v)", g14After, g14Before)
+		}
+		if u.home.mapView.zoom != zoomBefore {
+			t.Errorf("scrolling over map route cards zoomed the map: %v -> %v", zoomBefore, u.home.mapView.zoom)
+		}
+
+		tt.Click(lastLabel)
+		tt.Advance(time.Second)
+		if u.home.x != "routes" || u.home.sub != "custom-14" {
+			t.Errorf("clicking scrolled map card: got x=%q sub=%q, want routes/custom-14", u.home.x, u.home.sub)
+		}
+	})
+
+	t.Run("mapExpanded with few groups leaves map below cards interactive", func(t *testing.T) {
+		u := fixtureUI()
+		u.home.x = "map"
+		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
+		tt.Advance(time.Second)
+
+		tt.Wheel(900, 480, 0, -120)
+		tt.Advance(time.Second)
+		if u.home.mapView.zoom == 0 {
+			t.Errorf("scrolling map below few route cards did not zoom map")
+		}
+	})
+
+	t.Run("map legend stays inside squeezed map and scrolls", func(t *testing.T) {
+		u := manyRoutesUI()
+		box := ui.Rect{X: 0, Y: 0, W: 700, H: 190}
+		tt := ui.NewTester(func(c *ui.Context) {
+			p := windowPal(c, palette(c))
+			ui.Box(c).Size(box.W, box.H).Clip().Children(func() { u.mapCell(c, p, "compact", box) })
+		}, 700, 190)
+		tt.Advance(time.Second)
+
+		g1Before, ok1 := tt.Find("Group01")
+		if !ok1 || g1Before.Y < 40 || g1Before.H == 0 {
+			t.Fatalf("Group01 in squeezed map legend clipped near/above top edge: %+v", g1Before)
+		}
+
+		tt.Wheel(g1Before.X+10, g1Before.Y+20, 0, 400)
+		tt.Advance(time.Second)
+
+		g14After, _ := tt.Find("Group14")
+		if g14After.Y >= 190 || g14After.Y < 40 || g14After.H == 0 {
+			t.Errorf("Group14 in squeezed map legend not scrolled into view: %+v", g14After)
+		}
+	})
+}

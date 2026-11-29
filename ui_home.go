@@ -2520,7 +2520,7 @@ func (u *UI) routesNormal(c *ui.Context, p *pal, w float32) {
 	nameW := routeNameColumn(widths, w-32) // the cell's padding
 	pad(c, 16).Children(func() {
 		cellKicker(c, p, "routes", i18n.T("分流", "By rule"))
-		ui.Column(c).Margin(4, 0, 0, 0).Children(func() {
+		ui.Scroll(c.Key("routes-normal")).Grow(1).MinHeight(0).Margin(4, 0, 0, 0).Children(func() {
 			for i, r := range shown {
 				u.routeRow(c, p, r, nameW, widths[i] > nameW)
 			}
