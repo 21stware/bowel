@@ -52,6 +52,8 @@ type settingsUI struct {
 	// until read; uwpReading while it is (ui_uwp.go).
 	uwp        *uwploop.Status
 	uwpReading bool
+	// rec is the global shortcut being recorded (ui_hotkey.go).
+	rec hotkeyRec
 	// busy lists the actions running, by their button's key.
 	busy map[string]bool
 	// opened counts the times a test's UI, which has no app and so no
@@ -84,6 +86,7 @@ func (u *UI) openSettings() {
 	w.OnClosed(func() {
 		u.set.win.CompareAndSwap(w, nil)
 		u.set.fields = nil // edits not kept are dropped with the window
+		u.endHotkeyRec()
 		u.app.syncDock()
 	})
 	u.app.syncDock()
@@ -204,13 +207,21 @@ func (u *UI) settingsView(c *ui.Context) {
 		c.Toast(m)
 	}
 	u.set.toasts = nil
-	c.OnShortcut(ui.Cmd, ui.KeyW, func() { u.closeWin(&u.set.win) })
-	c.OnShortcut(ui.Cmd, ui.KeyF, func() { u.set.findH.Focus(c) })
+	// While a shortcut is recorded its keys are the recording's, ⌘W too;
+	// Escape ends the recording.
+	if !u.set.rec.on {
+		c.OnShortcut(ui.Cmd, ui.KeyW, func() { u.closeWin(&u.set.win) })
+		c.OnShortcut(ui.Cmd, ui.KeyF, func() { u.set.findH.Focus(c) })
+	}
 	// Escape clears a search, then closes the window as ⌘W does; not in a
 	// text field, whose edit is kept only as the focus leaves it. The
 	// search field, focused, clears itself on Escape.
 	if !c.FocusTakesText() {
 		escAway(c, func() {
+			if u.set.rec.on { // as the recording takes it, when the click came in this frame
+				u.endHotkeyRec()
+				return
+			}
 			if u.set.query != "" {
 				u.set.query = ""
 				return
@@ -668,6 +679,7 @@ func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
 			}
 		}
 	})
+	u.hotkeyOption(c, p, s)
 	u.optSwitch(c, p, "hidden", i18n.T("静默启动", "Start hidden"), i18n.T("开机启动时只留在菜单栏，不打开窗口", "When opened at login, stay in the menu bar without a window"), s.StartHidden,
 		func(s *settings.Settings, on bool) { s.StartHidden = on })
 	title, desc := traySpeedLabel(runtime.GOOS)
