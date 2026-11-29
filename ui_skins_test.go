@@ -378,8 +378,12 @@ func TestSquareSwitch(t *testing.T) {
 		if !sw.Checked {
 			t.Errorf("%s: the switch does not say it is on", id)
 		}
-		if p.console && !near(tt, int(b.X+b.W)-9, int(b.Y+b.H/2), p.accent, 40) {
-			t.Errorf("%s: no knob in the theme color at the switch's end: %v", id, tt.Image().At(int(b.X+b.W)-9, int(b.Y+b.H/2)))
+		// A skin's scan lines darken one row of pixels in a few, and which
+		// one depends on what is laid out above the switch: of two rows
+		// through the knob, one is between the lines.
+		x, y := int(b.X+b.W)-9, int(b.Y+b.H/2)
+		if p.console && !near(tt, x, y, p.accent, 40) && !near(tt, x, y+1, p.accent, 40) {
+			t.Errorf("%s: no knob in the theme color at the switch's end: %v, and %v a row down", id, tt.Image().At(x, y), tt.Image().At(x, y+1))
 		}
 	}
 }
