@@ -44,8 +44,9 @@ type Settings struct {
 	// the entries, it waits while takeover is paused or TUN is off.
 	Gateway bool `json:"gateway"`
 	// TunKeepDNS leaves the system's DNS servers alone under TUN. Unless
-	// set, macOS's are pointed into TUN while it is on (sysdns): settings
-	// saved before this existed take them over too.
+	// set, macOS's are pointed into TUN while it is on (sysdns), and on
+	// Windows TUN's core stops queries to the others with the firewall
+	// (strict-route): settings saved before this existed take them over too.
 	TunKeepDNS bool `json:"tunKeepSystemDns"`
 	// GatewayAuto: with the gateway on, bowel hands out the LAN's addresses
 	// itself (DHCP), so that every device uses it without being set up.

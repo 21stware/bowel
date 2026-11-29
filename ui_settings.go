@@ -1076,7 +1076,10 @@ func (u *UI) tunSection(c *ui.Context, p *pal, s settings.Settings) {
 			u.setOpt(func(s *settings.Settings) { s.TunMTU = v })
 		})
 	})
-	if osDNS.supported {
+	if osDNS.firewall {
+		u.optSwitch(c, p, "sysdns", i18n.T("接管系统 DNS", "Take over system DNS"), i18n.T("TUN 开着时用防火墙挡住发往其他 DNS 服务器（如路由器）的查询，让查询都进 TUN；内核停下时一起撤掉。会顺带打开严格路由", "While TUN is on, the firewall stops queries to other DNS servers (as the router's), so that they all enter TUN; gone when the core stops. Turns on strict route with it"), !s.TunKeepDNS,
+			func(s *settings.Settings, on bool) { s.TunKeepDNS = !on })
+	} else if osDNS.supported {
 		u.optSwitch(c, p, "sysdns", i18n.T("接管系统 DNS", "Take over system DNS"), i18n.T("TUN 开着时把各网络服务的 DNS 设为 223.5.5.5 等公网地址，让查询进 TUN；关闭 TUN 或退出时还原", "While TUN is on, set every network service's DNS to public addresses such as 223.5.5.5, so that queries enter TUN; put back when TUN goes off or bowel quits"), !s.TunKeepDNS,
 			func(s *settings.Settings, on bool) { s.TunKeepDNS = !on })
 	}
