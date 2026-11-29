@@ -36,7 +36,7 @@ func compositeFixture() *UI {
 // segments in the dialog.
 func TestCompositeRow(t *testing.T) {
 	u := compositeFixture()
-	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
+	tt := ui.NewTesterWith(u.view, 1060, 900, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	for _, s := range []string{"复合节点…", "复合节点 · 入口 机场 A · 自动最快 → 落地 家宽", "当前入口", "香港 03 IPLC"} {
 		if !tt.HasText(s) {
@@ -64,6 +64,22 @@ func TestCompositeRow(t *testing.T) {
 		}
 	}
 	shot(t, tt, "providers-composite-edit")
+}
+
+// Changing a composite node whose landing is a link it keeps (the field
+// left empty) still says how a hysteria2 landing's entry is picked.
+func TestCompositeEditKeepsLinkKind(t *testing.T) {
+	u := compositeFixture()
+	pv := u.snap.Providers[len(u.snap.Providers)-1]
+	pv.Chain.LandingKind = "hysteria2"
+	tt := ui.NewTesterWith(u.view, 1060, 900, ui.TesterOptions{})
+	tt.Advance(time.Second)
+	u.provChainOpen(&pv)
+	tt.Frame()
+	tt.Advance(time.Second)
+	if u.prov.chain.link != "" || !tt.HasText("hysteria2 落地只走 UDP：只在支持 UDP 的节点里选最快的") {
+		t.Errorf("no UDP note for the link it keeps: %q", tt.Texts())
+	}
 }
 
 // A new composite node starts from a link pasted in and the fastest of

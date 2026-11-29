@@ -27,6 +27,7 @@ type chainForm struct {
 	entryFrom string
 	entry     string // the entry node's name; "" the fastest
 	hadLink   bool   // the node changed has a link pasted in: left empty, it stays
+	linkKind  string // and that link's kind (ss, hysteria2, …)
 	err       string
 }
 
@@ -53,6 +54,9 @@ func (u *UI) provChainOpen(pv *ProviderView) {
 		ch := pv.Chain
 		f.id, f.from, f.landing, f.entryFrom, f.entry = pv.ID, ch.LandingFrom, ch.Landing, ch.EntryFrom, ch.Entry
 		f.hadLink = ch.LandingFrom == ""
+		if f.hadLink {
+			f.linkKind = ch.LandingKind
+		}
 	} else {
 		ids, _ := u.chainSegments()
 		for _, id := range ids {
@@ -159,6 +163,9 @@ func chainNodeOpts(nodes []NodeView) (vals, words []string) {
 // scheme, or the chosen node's type.
 func chainLandingKind(f *chainForm, nodes map[string][]NodeView) string {
 	if f.from == "" {
+		if strings.TrimSpace(f.link) == "" && f.hadLink {
+			return f.linkKind // the link it has stays
+		}
 		scheme, _, ok := strings.Cut(strings.TrimSpace(f.link), "://")
 		if !ok {
 			return ""
