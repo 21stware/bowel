@@ -419,6 +419,78 @@ func TestWidth(t *testing.T) {
 	}
 }
 
+// TestTurningOnFails: on, tun on and gateway on fail when what they turned
+// on did not come on, and only then: on its way, paused, or changed by
+// another program afterwards, it came on. On already, the same holds: a
+// second bowel on must not say all is well where the first failed.
+func TestTurningOnFails(t *testing.T) {
+	var system, tun, gateway string
+	var already bool
+	tk := func() map[string]any {
+		return map[string]any{"on": true, "port": 7899,
+			"system":  map[string]any{"wanted": system != "", "status": system, "detail": "refused"},
+			"tun":     map[string]any{"wanted": tun != "", "status": tun, "detail": "refused"},
+			"gateway": map[string]any{"wanted": gateway != "", "status": gateway, "detail": "refused"}}
+	}
+	socket, _ := fake(t, map[string]func(map[string]any) (any, error){
+		"set_takeover": func(map[string]any) (any, error) {
+			if already {
+				return "Nothing to change.", nil
+			}
+			return map[string]any{"changed": []string{"x"}, "takeover": tk()}, nil
+		},
+		"set_gateway": func(map[string]any) (any, error) {
+			return map[string]any{"changed": !already, "takeover": tk()}, nil
+		},
+		"get_status": func(map[string]any) (any, error) {
+			return map[string]any{"state": "on", "takeover": tk()}, nil
+		},
+	})
+	env := Env{Socket: socket}
+	for _, already = range []bool{false, true} {
+		turningOn(t, env, &system, &tun, &gateway, already)
+	}
+}
+
+func turningOn(t *testing.T, env Env, system, tun, gateway *string, already bool) {
+	t.Helper()
+	for _, c := range []struct {
+		args                 []string
+		system, tun, gateway string
+		fails                string
+	}{
+		{[]string{"on"}, "on", "", "", ""},
+		{[]string{"on"}, "checking", "", "", ""},
+		{[]string{"on"}, "hijacked", "", "", ""},
+		{[]string{"on"}, "error", "", "", "Couldn't take over the system proxy"},
+		{[]string{"on"}, "on", "install", "", "Couldn't turn TUN on"},
+		{[]string{"on"}, "error", "error", "", "Couldn't take over the system proxy"},
+		{[]string{"tun", "on"}, "on", "on", "", ""},
+		{[]string{"tun", "on"}, "error", "on", "", ""}, // the system proxy is not what tun on turns on
+		{[]string{"tun", "on"}, "on", "error", "", "Couldn't turn TUN on"},
+		{[]string{"gateway", "on"}, "", "", "starting", ""},
+		{[]string{"gateway", "on"}, "", "", "paused", ""},
+		{[]string{"gateway", "on"}, "", "", "error", "Couldn't turn gateway mode on"},
+	} {
+		*system, *tun, *gateway = c.system, c.tun, c.gateway
+		code, out, errOut := run(t, env, c.args...)
+		if c.fails == "" {
+			if code != ExitOK || !strings.Contains(out, "✓") {
+				t.Errorf("already %v, %v %s/%s/%s: %d %q %q", already, c.args, c.system, c.tun, c.gateway, code, out, errOut)
+			}
+			continue
+		}
+		if code != ExitFail || strings.Contains(out, "✓") || !strings.Contains(errOut, "bowel: "+c.fails) || !strings.Contains(errOut, "refused") {
+			t.Errorf("already %v, %v %s/%s/%s: %d %q %q", already, c.args, c.system, c.tun, c.gateway, code, out, errOut)
+		}
+		code, out, _ = run(t, env, append(c.args, "--json")...)
+		var got map[string]any
+		if err := json.Unmarshal([]byte(out), &got); err != nil || code != ExitFail || got["ok"] != false {
+			t.Errorf("already %v, %v --json %s/%s/%s: %d %v %s", already, c.args, c.system, c.tun, c.gateway, code, err, out)
+		}
+	}
+}
+
 // TestChanges: what a change says, in words and as JSON.
 func TestChanges(t *testing.T) {
 	socket, calls := fake(t, map[string]func(map[string]any) (any, error){
@@ -438,17 +510,19 @@ func TestChanges(t *testing.T) {
 		},
 	})
 	env := Env{Socket: socket}
+	// The system proxy refused: no ✓, why, and a failure (#189).
 	code, out, errOut := run(t, env, "on")
-	if code != 0 || !strings.Contains(out, "Taking over; the proxy port is 7899") || !strings.Contains(errOut, "system proxy: error (no permission)") {
+	if code != ExitFail || strings.Contains(out, "Taking over") || !strings.Contains(errOut, "system proxy: error (no permission)") ||
+		!strings.Contains(errOut, "bowel: Couldn't take over the system proxy") {
 		t.Errorf("on: %d %q %q", code, out, errOut)
 	}
 	if _, out, _ := run(t, env, "off"); !strings.Contains(out, "Not taking over already") {
 		t.Errorf("off: %q", out)
 	}
-	_, out, _ = run(t, env, "on", "--json")
+	code, out, _ = run(t, env, "on", "--json")
 	var got map[string]any
-	if err := json.Unmarshal([]byte(out), &got); err != nil || got["ok"] != true || got["takeover"] == nil {
-		t.Errorf("on --json: %v %s", err, out)
+	if err := json.Unmarshal([]byte(out), &got); err != nil || code != ExitFail || got["ok"] != false || got["takeover"] == nil {
+		t.Errorf("on --json: %d %v %s", code, err, out)
 	}
 	_, out, _ = run(t, env, "off", "--json")
 	if err := json.Unmarshal([]byte(out), &got); err != nil || got["ok"] != true || got["message"] != "Nothing to change." {
