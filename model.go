@@ -129,6 +129,7 @@ type Issue struct {
 	// Detail says more, on hover.
 	Detail string `json:"detail,omitempty"`
 	// Action is what the button does: "retake", "activity", "providers",
+	// "authorize-net" (lets macOS's proxy and DNS be changed: issue 189),
 	// "fix:<route id>", "site:<url>" (opens a provider's website), "".
 	Action string `json:"action"`
 	Label  string `json:"label"`

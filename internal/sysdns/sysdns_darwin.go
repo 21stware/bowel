@@ -28,9 +28,6 @@ func output(ctx context.Context, name string, args ...string) (string, error) {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
-		if netsetup.Refused(string(out)) {
-			return "", fmt.Errorf("%s %s: %w", name, args[0], netsetup.ErrAdmin)
-		}
 		return "", fmt.Errorf("%s %s: %s", name, args[0], firstLine(string(out), err))
 	}
 	return string(out), nil
@@ -79,10 +76,26 @@ func Snapshot(ctx context.Context) (Saved, error) {
 func Write(ctx context.Context, steps []Service) error {
 	var errs []error
 	for _, sv := range steps {
-		_, err := output(ctx, "networksetup", setArgs(sv)...)
-		errs = append(errs, err)
+		errs = append(errs, write(ctx, setArgs(sv)...))
 	}
 	return errors.Join(errs...)
+}
+
+// write makes one change with networksetup, which netsetup takes through
+// sudo on a Mac that refuses the user (issue 189).
+func write(ctx context.Context, args ...string) error {
+	ctx, cancel := context.WithTimeout(ctx, perCall)
+	defer cancel()
+	out, err := netsetup.Write(ctx, args...)
+	switch {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case errors.Is(err, netsetup.ErrAdmin):
+		return err
+	}
+	return fmt.Errorf("networksetup %s: %s", args[0], firstLine(out, err))
 }
 
 // DHCP are the DNS servers the network hands out on iface, if it has a
