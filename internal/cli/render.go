@@ -121,6 +121,12 @@ func (c *Ctx) done(raw json.RawMessage, msg string) {
 		fmt.Fprintln(c.out, c.paint(green, "✓ ")+msg)
 		return
 	}
+	c.report(raw, true)
+}
+
+// report prints the tool's answer as JSON, with "ok" saying whether the
+// change went through.
+func (c *Ctx) report(raw json.RawMessage, ok bool) {
 	out := map[string]any{}
 	if len(raw) > 0 && raw[0] == '{' {
 		_ = json.Unmarshal(raw, &out)
@@ -130,7 +136,7 @@ func (c *Ctx) done(raw json.RawMessage, msg string) {
 			out["message"] = s
 		}
 	}
-	out["ok"] = true
+	out["ok"] = ok
 	b, _ := json.Marshal(out)
 	c.printJSON(b, false)
 }

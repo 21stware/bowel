@@ -164,6 +164,18 @@ type entry struct {
 	Detail string `json:"detail"`
 }
 
+// failed says that e, wanted and just turned on, did not come on: it is in
+// error, or still waits for an authorization. Still on its way, paused, or
+// changed by another program after it came on, it is no failure of the
+// command.
+func (e entry) failed() bool {
+	switch e.Status {
+	case "on", "checking", "starting", "off", "paused", "hijacked":
+		return false
+	}
+	return e.Wanted
+}
+
 type takeover struct {
 	On      bool        `json:"on"`
 	System  entry       `json:"system"`
@@ -414,6 +426,47 @@ func (c *Ctx) takeoverNotes(tk takeover) {
 	}
 }
 
+// failedOn reports a turning on that did not take: why, beside the answer,
+// or with --json the answer with "ok": false; and msg as the command's
+// failure, so that it exits 1.
+func (c *Ctx) failedOn(raw json.RawMessage, tk takeover, msg string) error {
+	if c.json {
+		c.report(raw, false)
+	} else {
+		c.takeoverNotes(tk)
+	}
+	return errors.New(msg)
+}
+
+// takeoverNow is the takeover as it is, for an on that had nothing to
+// change: on already says nothing of whether what it turned on came on.
+// Not known, it is taken as on.
+func (c *Ctx) takeoverNow() takeover {
+	var st status
+	if _, err := c.get("get_status", nil, &st); err != nil {
+		return takeover{}
+	}
+	return st.Takeover
+}
+
+// takeoverFailure is why on did not take, or "": the system proxy, then
+// TUN; both failing, the notes name both.
+func takeoverFailure(tk takeover) string {
+	switch {
+	case tk.System.failed():
+		return i18n.T("没能接管系统代理", "Couldn't take over the system proxy")
+	case tk.Tun.failed():
+		return tunFailure()
+	}
+	return ""
+}
+
+func tunFailure() string { return i18n.T("没能打开 TUN", "Couldn't turn TUN on") }
+
+func gatewayFailure() string {
+	return i18n.T("没能打开网关模式", "Couldn't turn gateway mode on")
+}
+
 func runTakeover(c *Ctx, on bool) error {
 	var out struct {
 		Takeover takeover `json:"takeover"`
@@ -424,6 +477,9 @@ func runTakeover(c *Ctx, on bool) error {
 	}
 	if raw[0] != '{' { // nothing to change
 		if on {
+			if tk := c.takeoverNow(); takeoverFailure(tk) != "" {
+				return c.failedOn(raw, tk, takeoverFailure(tk))
+			}
 			c.done(raw, i18n.T("已经在接管了", "Already taking over"))
 		} else {
 			c.done(raw, i18n.T("本来就没有接管", "Not taking over already"))
@@ -431,6 +487,9 @@ func runTakeover(c *Ctx, on bool) error {
 		return nil
 	}
 	if on {
+		if msg := takeoverFailure(out.Takeover); msg != "" {
+			return c.failedOn(raw, out.Takeover, msg)
+		}
 		c.done(raw, fmt.Sprintf(i18n.T("已开始接管，代理端口 %d", "Taking over; the proxy port is %d"), out.Takeover.Port))
 		if !c.json {
 			c.takeoverNotes(out.Takeover)
@@ -1246,7 +1305,12 @@ func runTun(c *Ctx) error {
 	if err != nil {
 		return err
 	}
+	if raw[0] != '{' && on {
+		out.Takeover = c.takeoverNow()
+	}
 	switch {
+	case on && out.Takeover.Tun.failed():
+		return c.failedOn(raw, out.Takeover, tunFailure())
 	case raw[0] != '{':
 		c.done(raw, fmt.Sprintf(i18n.T("TUN 已经是%s", "TUN is %s already"), onOff(on)))
 	case on:
@@ -1284,7 +1348,12 @@ func runGateway(c *Ctx) error {
 	if err != nil {
 		return err
 	}
+	if !out.Changed && on {
+		out.Takeover = c.takeoverNow()
+	}
 	switch {
+	case on && out.Takeover.Gateway.failed():
+		return c.failedOn(raw, out.Takeover, gatewayFailure())
 	case !out.Changed:
 		c.done(raw, fmt.Sprintf(i18n.T("网关模式已经是%s", "Gateway mode is %s already"), onOff(on)))
 	case on:
