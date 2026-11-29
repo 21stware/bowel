@@ -153,6 +153,8 @@ type App struct {
 	// winShown is whether the main window is shown, kept from its events
 	// for goroutines that may not wait on the main thread to ask.
 	winShown atomic.Bool
+	// hk is the global shortcut that shows and hides it (app_hotkey.go).
+	hk       hotkeyState
 	tray     *mygo.Tray
 	quitting bool
 	quitOnce sync.Once
@@ -396,6 +398,7 @@ func (a *App) start() {
 	a.loadUpdateOutcome(mygo.App.Version())
 	a.openWindow()
 	a.setupTray()
+	a.startHotkey()
 	a.copyGeo()
 	geodata.Use(a.core.Dir)
 	tun.OnPrompt = a.tunPrompt
@@ -1452,6 +1455,7 @@ func appOnly(old, next settings.Settings) bool {
 	next.Language, next.StartHidden, next.Accent, next.Appearance = old.Language, old.StartHidden, old.Accent, old.Appearance
 	next.Skin, next.Borders, next.CommonRegions = old.Skin, old.Borders, old.CommonRegions
 	next.TraySpeed, next.TraySpeedTwoLines = old.TraySpeed, old.TraySpeedTwoLines
+	next.ToggleShortcut = old.ToggleShortcut
 	next.MCPPolicy = old.MCPPolicy                  // the MCP server's, not the core's
 	if routingCoreSame(old.Routing, next.Routing) { // a strategy is a selector's position
 		next.Routing = old.Routing
@@ -1519,7 +1523,18 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 			}
 		}
 	}
+	// The system must give the new keys before they are saved: another app
+	// may have them.
+	hotkeyChanged := next.ToggleShortcut != old.ToggleShortcut && a.hasGUI()
+	if hotkeyChanged {
+		if err := a.setHotkey(next.ToggleShortcut); err != nil {
+			return err
+		}
+	}
 	if _, err := a.settings.Update(func(s *settings.Settings) { *s = next }); err != nil {
+		if hotkeyChanged {
+			_ = a.setHotkey(old.ToggleShortcut)
+		}
 		return err
 	}
 	i18n.Set(next.Language)

@@ -96,6 +96,11 @@ type Settings struct {
 	// over download, which takes the menu bar less room (#188). Off, they
 	// stand on one.
 	TraySpeedTwoLines bool `json:"traySpeedTwoLines,omitempty"`
+	// ToggleShortcut is the system-wide key that shows the main window, or
+	// hides it when it is in front (#338), as an accelerator such as
+	// "Ctrl+Alt+B" or "Super+Shift+Space". "" for none, the default: the
+	// user records one in 设置.
+	ToggleShortcut string `json:"toggleShortcut,omitempty"`
 
 	// MCPPolicy is what happens when an agent asks, over MCP, to change
 	// something: "ask" the user each time, "allow" it, or "deny" it.
@@ -299,8 +304,8 @@ func Decode(b []byte) (Settings, error) {
 // has no business in a configuration carried to another. They are the
 // takeover and the gateway, the ports and the LAN's access, the interface
 // and the TUN device's name, the developer networks, the dashboards'
-// controller, what agents may change, and the tailnet node, whose key is
-// this device's. The rest travels (see the test's
+// controller, what agents may change, the tailnet node, whose key is this
+// device's, and the global shortcut. The rest travels (see the test's
 // list of every key).
 func (s *Settings) takeMachine(from Settings) {
 	from = from.Clone()
@@ -314,6 +319,7 @@ func (s *Settings) takeMachine(from Settings) {
 	s.DevOff, s.DevOffScenarios, s.DevExtra = from.DevOff, from.DevOffScenarios, from.DevExtra
 	s.ExtController, s.ExtSecret = from.ExtController, from.ExtSecret
 	s.Tailnet = from.Tailnet
+	s.ToggleShortcut = from.ToggleShortcut // the keyboard's and the system's: ⌘ is Win elsewhere
 }
 
 // Portable is s as it is exported: the settings of the machine are the
