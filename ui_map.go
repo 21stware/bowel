@@ -664,7 +664,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		keepOff = append(keepOff, t.LayoutBounds())
 	}
 	if v == "expanded" {
-		ui.Column(c).Absolute().Right(18).Top(50).Width(270).Gap(8).Children(func() {
+		ui.Scroll(c.Key("map-routes")).Absolute().Right(18).Top(50).MaxHeight(max(0, box.H-68)).Width(270).Gap(8).Children(func() {
 			for _, a := range arcs {
 				rid := a.route
 				// A long node name ends in … within the card, the delay
@@ -700,7 +700,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			}
 		})
 	} else if !small && on {
-		ui.Column(c).Absolute().Right(20).Bottom(14).Gap(3).AlignItems(ui.End).Children(func() {
+		ui.Scroll(c.Key("map-legend")).Absolute().Right(20).Bottom(14).MaxHeight(max(0, box.H-56)).Gap(3).AlignItems(ui.End).Children(func() {
 			for _, a := range arcs {
 				row := ui.Row(c).Gap(6).AlignItems(ui.Center).Opacity(map[bool]float32{true: 1, false: .35}[a.live]).Children(func() {
 					ui.Text(c, u.route(a.route).Name).FontSize(11).TextColor(p.ink2)
