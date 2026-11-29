@@ -35,6 +35,7 @@ const (
 	Subscription Kind = "subscription" // a URL Moho downloads and updates
 	Link         Kind = "link"         // one or more node links pasted in
 	File         Kind = "file"         // a local file or pasted YAML
+	Composite    Kind = "composite"    // one node reached through another (composite.go)
 )
 
 // Usage is what a subscription's subscription-userinfo header tells.
@@ -66,6 +67,8 @@ type Provider struct {
 	// Site is the provider's own website as its subscription's
 	// profile-web-page-url header gives it, "" when it gives none.
 	Site string `json:"site,omitempty"`
+	// Chain, for a composite node, is what it is made of.
+	Chain *Chain `json:"chain,omitempty"`
 }
 
 // Store keeps providers in a directory: index.json and one file each.

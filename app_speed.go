@@ -224,6 +224,11 @@ func (a *App) pingNode(n string) bool {
 	}
 	host, ok := env.servers[id][display(n)]
 	a.pingMu.Unlock()
+	if p, _ := a.providers.Get(id); p.Chain != nil {
+		// A composite node's traffic goes to its entry first: a ping of
+		// the landing's server would measure a way it never takes.
+		ok = false
+	}
 	if env.tunOn && env.iface == "" {
 		return false
 	}

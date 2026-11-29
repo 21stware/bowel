@@ -26,7 +26,22 @@ func (s *Store) Servers(id string) map[string]string {
 	for _, n := range s.hidden(id) {
 		delete(out, n)
 	}
+	if only, ok := s.only(id); ok {
+		for n := range out {
+			if n != only {
+				delete(out, n)
+			}
+		}
+	}
 	return out
+}
+
+// only is the one node a composite node takes from its file.
+func (s *Store) only(id string) (string, bool) {
+	if p, _ := s.Get(id); p.Chain != nil {
+		return p.Chain.Landing, true
+	}
+	return "", false
 }
 
 // Names are the names of provider id's nodes as its file has them, those
@@ -40,7 +55,8 @@ func (s *Store) Names(id string) []string {
 		return nil
 	}
 	hidden := s.hidden(id)
-	return slices.DeleteFunc(parseNames(b), func(n string) bool { return slices.Contains(hidden, n) })
+	only, one := s.only(id)
+	return slices.DeleteFunc(parseNames(b), func(n string) bool { return slices.Contains(hidden, n) || one && n != only })
 }
 
 func parseNames(data []byte) []string {
