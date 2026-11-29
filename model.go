@@ -359,6 +359,11 @@ type NodeView struct {
 	// name: the node cannot connect. "" when it dials by itself, or through
 	// something that is there.
 	MissingDialer string `json:"missingDialer,omitempty"`
+	// Composite says it is a composite node: it has no ping of its own.
+	Composite bool `json:"composite,omitempty"`
+	// Entry is a composite node's entry as it is now, by what people read:
+	// the node a new connection goes out through. "" when not known.
+	Entry string `json:"entry,omitempty"`
 }
 
 // NodeTest is how a node did on a route's main target. Refused: the test
@@ -429,6 +434,19 @@ type ProviderView struct {
 	Warn string `json:"warn,omitempty"`
 	// Routing is about the groups and rules its content brings, if any.
 	Routing ProviderRouting `json:"routing"`
+	// Chain is what a composite node is made of; nil for any other kind.
+	// Its problem, if any, is Error.
+	Chain *ChainView `json:"chain,omitempty"`
+}
+
+// ChainView is a composite node's two segments.
+type ChainView struct {
+	Landing     string `json:"landing"`               // the landing node's name
+	LandingFrom string `json:"landingFrom,omitempty"` // its provider's id, "" for a link pasted in
+	LandingKind string `json:"landingKind,omitempty"` // ss, hysteria2, …
+	EntryFrom   string `json:"entryFrom"`             // the entry's provider's id
+	EntryName   string `json:"entryName"`             // and its name
+	Entry       string `json:"entry,omitempty"`       // the entry node's name; "" the fastest
 }
 
 // ProviderRouting is the routing a provider's content brings with it.

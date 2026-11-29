@@ -861,7 +861,24 @@ func applyNote(err error, began, applied, done time.Time, build time.Duration, t
 // use in place of the route groups.
 func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Imported) ([]byte, error) {
 	var refs []core.ProviderRef
+	var entries []core.Entry
 	for _, p := range a.providers.List() {
+		if p.Chain != nil {
+			if !p.Enabled {
+				continue
+			}
+			if _, err := a.providers.SyncLanding(p.ID); err != nil {
+				log.Println("composite node", p.ID+":", err)
+			}
+			// One that can't carry anything is left out, as a provider
+			// turned off is: its row says why.
+			if a.providers.Problem(p.ID) != "" {
+				continue
+			}
+			refs = append(refs, core.ProviderRef{ID: p.ID, Path: a.providers.Path(p.ID), Only: []string{p.Chain.Landing}, Via: core.EntryGroup(p.ID)})
+			entries = append(entries, core.Entry{ID: p.ID, Provider: p.Chain.EntryFrom, Nodes: a.providers.EntryNodes(p.ID), Fastest: p.Chain.Entry == ""})
+			continue
+		}
 		// A config whose nodes are all its own proxy-providers' is no node
 		// file: those come with its routing, when that is in use.
 		if p.Enabled && a.providers.OwnNodes(p.ID) {
@@ -871,7 +888,7 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 	all := a.routes()
 	scopes, orders := a.nodeLists(all)
 	return core.BuildConfig(core.Input{
-		Providers: refs, RuleSets: a.ruleSetRefs(s), Routes: all, UserRules: routes.Active(all, s.Rules), Scopes: scopes, Orders: orders, Mode: s.Mode, MixedPort: s.MixedPort, AllowLan: s.AllowLan,
+		Providers: refs, Entries: entries, RuleSets: a.ruleSetRefs(s), Routes: all, UserRules: routes.Active(all, s.Rules), Scopes: scopes, Orders: orders, Mode: s.Mode, MixedPort: s.MixedPort, AllowLan: s.AllowLan,
 		Tun:      a.tunOn(s),
 		Guard:    a.guarding(s),
 		Gateway:  a.gatewayOn(s),
@@ -2314,7 +2331,7 @@ func display(node string) string {
 func (a *App) label(provNodes map[string][]string, node string) string {
 	id := providerOf(node)
 	if len(provNodes[id]) == 1 {
-		if p, ok := a.providers.Get(id); ok && p.Kind == provider.Link {
+		if p, ok := a.providers.Get(id); ok && (p.Kind == provider.Link || p.Kind == provider.Composite) {
 			return trimFlag(geo.Visible(p.Name))
 		}
 	}
@@ -2700,6 +2717,10 @@ func (a *App) snapshot() Snapshot {
 	// Nodes, in their providers' order.
 	mains := mainURLs(s)
 	stale, now := speed.StaleAfter(s.HealthInterval, s.URLTestInterval), time.Now()
+	composite := map[string]bool{}
+	for _, p := range a.providers.List() {
+		composite[p.ID] = p.Chain != nil
+	}
 	view := func(name string) NodeView {
 		p := px[name]
 		v := NodeView{Name: name, Display: a.label(provNodes, name), Provider: providerOf(name), Type: p.Type, UDP: p.UDP, History: []int{}}
@@ -2721,6 +2742,12 @@ func (a *App) snapshot() Snapshot {
 		if via := p.DialerProxy; via != "" {
 			if _, there := px[via]; !there {
 				v.MissingDialer = via
+			}
+		}
+		if composite[v.Provider] {
+			v.Composite, v.MissingDialer = true, "" // its entry is bowel's own, and there whenever the node is
+			if now := px[core.EntryGroup(v.Provider)].Now; now != "" {
+				v.Entry = a.label(provNodes, now)
 			}
 		}
 		v.Where = located(a.loc.Guess(name, display(name)))
@@ -2995,6 +3022,12 @@ func (a *App) providerView(p provider.Provider) ProviderView {
 	v := ProviderView{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Source: maskSource(p), Enabled: p.Enabled,
 		AutoUpdate: p.AutoUpdate, UpdatedAt: p.UpdatedAt, Error: p.Error, Hidden: p.Hidden}
 	v.Routing = a.providerRouting(p)
+	if ch := p.Chain; ch != nil {
+		_, kind := a.providers.Landing(p.ID)
+		entry, _ := a.providers.Get(ch.EntryFrom)
+		v.Chain = &ChainView{Landing: ch.Landing, LandingFrom: ch.LandingFrom, LandingKind: kind, EntryFrom: ch.EntryFrom, EntryName: entry.Name, Entry: ch.Entry}
+		v.Error = a.providers.Problem(p.ID)
+	}
 	if u := p.Usage; u != nil {
 		v.Usage = &Usage{Upload: u.Upload, Download: u.Download, Total: u.Total, Expire: u.Expire}
 		v.Warn = u.Warn(time.Now())

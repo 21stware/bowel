@@ -10,6 +10,7 @@ They are also on the website, at [bowel.dev/en/docs/](https://bowel.dev/en/docs/
 - [Route groups and nodes](routes.md): the built-in groups, choosing a node by hand or by speed, test sites, the download test, rules
 - [Takeover, TUN and the exit lock](takeover.md): the system proxy and TUN, what TUN asks for on each system, locking a group's exit
 - [Tailscale and Headscale](headscale.md): using bowel alongside a tailnet on a computer, and Android's built-in Tailscale node on a self-hosted Headscale
+- [Proxy chains (composite nodes)](chain.md): going in by an entry node and out by a landing node, such as an airport node in front of your own home line or VPS; UDP, what a broken chain says, `dialer-proxy` in your own config
 - [Questions](faq.md): moving from another Clash client, protocols, data, the license
 
 ## Reference

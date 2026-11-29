@@ -37,7 +37,27 @@ type ProviderRef struct {
 	// Hidden are nodes the user removed, by their names in the file: the
 	// core leaves them out.
 	Hidden []string
+	// Only, when not nil, are the one node a composite node takes from the
+	// file, by its name there: the core leaves out every other.
+	Only []string
+	// Via, when set, is the group its nodes dial out through: a composite
+	// node's entry (EntryGroup).
+	Via string
 }
+
+// Entry is the hidden group a composite node dials out through: one node
+// of a provider, or the fastest of some of them.
+type Entry struct {
+	ID       string // the composite node's provider
+	Provider string // whose nodes are the entry
+	// Nodes are the entry's candidates by their names in that provider's
+	// file: the one node for a fixed entry. None is no way out at all.
+	Nodes   []string
+	Fastest bool
+}
+
+// EntryGroup is the name of composite node id's entry group.
+func EntryGroup(id string) string { return "bowel-entry-" + id }
 
 // RuleSetRef is a rule set whose file is there to be read.
 type RuleSetRef struct {
@@ -49,6 +69,9 @@ type RuleSetRef struct {
 // Input is everything the runtime config is made of.
 type Input struct {
 	Providers []ProviderRef
+	// Entries are the composite nodes' entries, one for each provider that
+	// has a Via. Its Provider is one of Providers.
+	Entries   []Entry
 	RuleSets  []RuleSetRef // a set with no entry here has no rule: the core refuses a RULE-SET it can't find
 	Routes    []routes.Route
 	UserRules []routes.UserRule // each with its route group, in the order of the list (routes.Lines)
@@ -290,16 +313,48 @@ func BuildConfig(in Input) ([]byte, error) {
 	for _, p := range in.Providers {
 		name := providerName(p.ID)
 		use = append(use, name)
-		providers[name] = map[string]any{
+		override := map[string]any{"additional-suffix": NodeSep + p.ID}
+		pv := map[string]any{
 			"type":         "file",
 			"path":         p.Path,
 			"health-check": expecting(map[string]any{"enable": true, "url": in.TestURL, "interval": o.HealthInterval, "lazy": true}, in.TestURL),
-			"override":     map[string]any{"additional-suffix": NodeSep + p.ID},
+			"override":     override,
 			// Entries that only say how much traffic is left and the like
 			// are no nodes (provider.InfoPattern), and nor are the ones
 			// the user removed.
 			"exclude-filter": excludeFilter(p),
 		}
+		if p.Only != nil {
+			// The filter sees the names as the file has them, before the
+			// suffix; one that matches nothing leaves the provider empty.
+			pv["filter"] = exactly(p.Only)
+		}
+		if p.Via != "" {
+			// The core looks the name up among the top-level groups when
+			// the node dials: an entry group, never one of the routes, so
+			// that no chain can lead back to itself.
+			override["dialer-proxy"] = p.Via
+		}
+		providers[name] = pv
+	}
+	var entries []any
+	for _, e := range in.Entries {
+		g := map[string]any{"name": EntryGroup(e.ID), "hidden": true, "use": []string{providerName(e.Provider)}}
+		full := make([]string, len(e.Nodes))
+		for i, n := range e.Nodes {
+			full[i] = n + NodeSep + e.Provider
+		}
+		switch {
+		case len(full) == 0:
+			g["type"], g["proxies"] = "select", []string{"REJECT"}
+			delete(g, "use")
+		case e.Fastest:
+			g["type"], g["filter"], g["url"], g["interval"], g["lazy"] = "url-test", exactly(full), in.TestURL, o.URLTestInterval, true
+			expecting(g, in.TestURL)
+		default:
+			g["type"], g["filter"] = "select", exactly(full[:1])
+		}
+		entries = append(entries, g)
 	}
 	if len(providers) > 0 {
 		cfg["proxy-providers"] = providers
@@ -351,6 +406,9 @@ func BuildConfig(in Input) ([]byte, error) {
 	} else if groups, rules, err = templateRouting(in, o, dev, cfg, use, withNodes); err != nil {
 		return nil, err
 	}
+	// The entries are there under a provider's routing too: they name none
+	// of its groups.
+	groups = append(groups, entries...)
 	groups = append(groups, withNodes(map[string]any{"name": ProbeGroup, "type": "select"}, "DIRECT"))
 	cfg["proxy-groups"] = groups
 	cfg["rules"] = rules
