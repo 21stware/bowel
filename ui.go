@@ -535,10 +535,12 @@ func (u *UI) notice(c *ui.Context, p *pal) {
 					t.Tooltip(is.Text)
 				}
 				if is.Action != "" {
-					busy := (is.Action == "retake" || is.Action == "tun-update") && u.pending(is.Action)
+					busy := (is.Action == "retake" || is.Action == "tun-update" || is.Action == authorizeNet) && u.pending(is.Action)
 					label := is.Label
 					if busy && is.Action == "retake" {
 						label = i18n.T("正在重新接管…", "Retaking…")
+					} else if busy && is.Action == authorizeNet {
+						label = i18n.T("正在授权…", "Authorizing…")
 					} else if busy && u.snap.Settings.Tun && u.snap.Takeover.Tun.Detail != "" { // the missing rule, not a stale core
 						label = i18n.T("正在授权…", "Authorizing…")
 					} else if busy {
@@ -569,6 +571,8 @@ func (u *UI) issueAction(action string) {
 		u.do(u.app.updateTun)
 	case "take-dns":
 		u.do(u.app.takeDNSNow)
+	case authorizeNet:
+		u.do(u.app.authorizeNetsetup)
 	case "activity":
 		u.page = "activity"
 	case "providers":

@@ -157,6 +157,10 @@ func (u *UI) panelIssueAction(action string) {
 		if u.app != nil {
 			u.do(u.app.takeDNSNow)
 		}
+	case authorizeNet:
+		if u.app != nil {
+			u.do(u.app.authorizeNetsetup)
+		}
 	case "tun-update":
 		if u.app != nil {
 			u.do(u.app.updateTun)

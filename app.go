@@ -94,6 +94,10 @@ type App struct {
 	// when they are.
 	dnsErr  atomic.Pointer[string]
 	dnsHeld atomic.Pointer[time.Time]
+	// proxyAdmin and dnsAdmin say that the last failure of each was the
+	// Mac asking for an administrator: the status then offers the
+	// authorization in place of another try (issue 189).
+	proxyAdmin, dnsAdmin atomic.Bool
 	// openAtLogin is whether Moho is a login item, as last read.
 	openAtLogin bool
 	mu          sync.Mutex
@@ -609,6 +613,7 @@ func (a *App) refresh() {
 			a.sys = s
 			if s.Ours {
 				a.proxyErr = ""
+				a.proxyAdmin.Store(false)
 			}
 			a.mu.Unlock()
 		}
@@ -984,6 +989,7 @@ func (a *App) pointProxy(s settings.Settings, ports []int, keep bool) error {
 	if err != nil {
 		a.proxyErr = failure(err)
 	}
+	a.proxyAdmin.Store(needsAdmin(err))
 	a.mu.Unlock()
 	return err
 }
@@ -2943,7 +2949,11 @@ func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, s
 		return StateError, &Issue{Level: "error", Text: i18n.T("代理端口打不开", "The proxy port can't be opened"), Detail: firstLine(cs.Error)}
 	}
 	if tk.System.Status == "error" {
-		return StateError, &Issue{Level: "error", Text: i18n.T("没能接管系统代理", "Couldn't take over the system proxy"), Detail: tk.System.Detail, Action: "retake", Label: i18n.T("重新接管", "Take over again")}
+		is := &Issue{Level: "error", Text: i18n.T("没能接管系统代理", "Couldn't take over the system proxy"), Detail: tk.System.Detail, Action: "retake", Label: i18n.T("重新接管", "Take over again")}
+		if a.proxyAdmin.Load() {
+			offerAuthorization(is)
+		}
+		return StateError, is
 	}
 	if tk.System.Status == "hijacked" {
 		return StateError, &Issue{Level: "error", Text: i18n.T("系统代理被其他程序改掉了", "Another program changed the system proxy"), Detail: i18n.T("网页流量现在没有经过 bowel。", "Web traffic isn't going through bowel now."), Action: "retake", Label: i18n.T("重新接管", "Take over again")}

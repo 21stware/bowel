@@ -56,16 +56,19 @@ func services(ctx context.Context) ([]string, error) {
 	return list, nil
 }
 
+// run makes one change with networksetup, which netsetup takes through
+// sudo on a Mac that refuses the user (issue 189).
 func run(ctx context.Context, args ...string) error {
-	cmd, cancel := command(ctx, "networksetup", args...)
+	ctx, cancel := context.WithTimeout(ctx, perCall)
 	defer cancel()
-	if out, err := cmd.CombinedOutput(); err != nil {
-		if netsetup.Refused(string(out)) {
-			return fmt.Errorf("networksetup %s: %w", args[0], netsetup.ErrAdmin)
-		}
-		return fmt.Errorf("networksetup %s: %s", args[0], strings.TrimSpace(string(out)))
+	out, err := netsetup.Write(ctx, args...)
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, netsetup.ErrAdmin):
+		return err
 	}
-	return nil
+	return fmt.Errorf("networksetup %s: %s", args[0], strings.TrimSpace(out))
 }
 
 // Enable sets every service's proxies to host:port, with the hosts and

@@ -107,6 +107,7 @@ func (a *App) syncDNS(ctx context.Context, wanted, running bool) (changed bool) 
 		why = &line
 	}
 	a.dnsErr.Store(why)
+	a.dnsAdmin.Store(needsAdmin(err))
 	return changed
 }
 
@@ -245,7 +246,11 @@ func (a *App) dnsIssue(s settings.Settings, cs core.Status) *Issue {
 	}
 	text := i18n.T("系统 DNS 没有经过 TUN，按域名的规则不会生效", "System DNS goes around TUN, so rules by domain don't match")
 	if why := a.dnsErr.Load(); why != nil && a.dnsWanted(s) {
-		return &Issue{Level: "warn", Text: text, Detail: fmt.Sprintf(i18n.T("没能把系统的 DNS 服务器指向 TUN：%s", "Couldn't point the system's DNS servers into TUN: %s"), *why), Action: "take-dns", Label: i18n.T("重试", "Retry")}
+		is := &Issue{Level: "warn", Text: text, Detail: fmt.Sprintf(i18n.T("没能把系统的 DNS 服务器指向 TUN：%s", "Couldn't point the system's DNS servers into TUN: %s"), *why), Action: "take-dns", Label: i18n.T("重试", "Retry")}
+		if a.dnsAdmin.Load() {
+			offerAuthorization(is)
+		}
+		return is
 	}
 	a.dev.mu.Lock()
 	env, at, outside := a.dev.env, a.dev.at, a.dev.dnsOutside
