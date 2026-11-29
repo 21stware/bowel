@@ -136,6 +136,9 @@ func TestGatewayAutoLine(t *testing.T) {
 	show("free", "可以设为内网代理网关", "确认开启")
 
 	g.Auto.Wanted, g.Auto.Status, g.Auto.Pool, g.Auto.Leases = true, "on", "192.168.31.100 – 192.168.31.249", 4
+	// On macOS PingFang pushes the gateway section's controls past the
+	// expanded cell's bottom; scroll it into view as a user does.
+	tt.Wheel(530, 500, 0, 400)
 	show("on", "生效中 · 自动", "已开启", "查看设备")
 	if err := tt.Click("关闭"); err != nil {
 		t.Fatal(err)
