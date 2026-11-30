@@ -23,8 +23,6 @@ import (
 	"strings"
 	"time"
 
-	"gopkg.in/yaml.v3"
-
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/robustio"
 )
@@ -58,18 +56,11 @@ type node struct {
 // that is all UDP), a link when its kind can (the core's converter turns
 // UDP on for every link it reads but http).
 func parseNodes(data []byte) map[string]node {
-	var doc struct {
-		Proxies []struct {
-			Name string `yaml:"name"`
-			Type string `yaml:"type"`
-			UDP  bool   `yaml:"udp"`
-		} `yaml:"proxies"`
-	}
 	out := map[string]node{}
-	if yaml.Unmarshal(data, &doc) == nil && len(doc.Proxies) > 0 {
-		for _, p := range doc.Proxies {
-			t := strings.ToLower(p.Type)
-			out[p.Name] = node{Type: t, UDP: p.UDP || slices.Contains(udpTypes, t)}
+	if list, _ := clashProxies(data); len(list) > 0 {
+		for _, p := range list {
+			t := strings.ToLower(str(p["type"]))
+			out[str(p["name"])] = node{Type: t, UDP: p["udp"] == true || slices.Contains(udpTypes, t)}
 		}
 		return out
 	}

@@ -9,8 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-
-	"gopkg.in/yaml.v3"
 )
 
 // Servers maps a provider's node names, as the provider's content has
@@ -60,16 +58,11 @@ func (s *Store) Names(id string) []string {
 }
 
 func parseNames(data []byte) []string {
-	var doc struct {
-		Proxies []struct {
-			Name string `yaml:"name"`
-		} `yaml:"proxies"`
-	}
 	var out []string
-	if yaml.Unmarshal(data, &doc) == nil && len(doc.Proxies) > 0 {
-		for _, p := range doc.Proxies {
-			if p.Name != "" && !IsInfo(p.Name) {
-				out = append(out, p.Name)
+	if list, _ := clashProxies(data); len(list) > 0 {
+		for _, p := range list {
+			if n := str(p["name"]); n != "" && !IsInfo(n) {
+				out = append(out, n)
 			}
 		}
 		return out
@@ -83,17 +76,11 @@ func parseNames(data []byte) []string {
 // parseServers reads what mihomo reads: Clash YAML, or node links, perhaps
 // in Base64.
 func parseServers(data []byte) map[string]string {
-	var doc struct {
-		Proxies []struct {
-			Name   string `yaml:"name"`
-			Server string `yaml:"server"`
-		} `yaml:"proxies"`
-	}
 	out := map[string]string{}
-	if yaml.Unmarshal(data, &doc) == nil && len(doc.Proxies) > 0 {
-		for _, p := range doc.Proxies {
-			if p.Server != "" && !IsInfo(p.Name) {
-				out[p.Name] = p.Server
+	if list, _ := clashProxies(data); len(list) > 0 {
+		for _, p := range list {
+			if n, server := str(p["name"]), str(p["server"]); server != "" && !IsInfo(n) {
+				out[n] = server
 			}
 		}
 		return out

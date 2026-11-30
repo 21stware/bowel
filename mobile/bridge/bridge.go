@@ -783,11 +783,17 @@ func (x *bridge) writeConfig() error {
 func (x *bridge) config(s settings.Settings, im *core.Imported) (map[string]any, error) {
 	refs := []core.ProviderRef{}
 	for _, p := range x.store.List() {
-		// A config whose nodes are all its own proxy-providers' is no node
-		// file: the core refuses one without `proxies`. Its nodes come with
-		// its routing, when that is in use.
-		if p.Enabled && x.store.OwnNodes(p.ID) {
-			refs = append(refs, core.ProviderRef{ID: p.ID, Path: x.store.Path(p.ID), Hidden: p.Hidden})
+		if !p.Enabled {
+			continue
+		}
+		// As on the desktop (App.buildConfig): inline proxy-providers are a
+		// config's nodes unless its routing, which brings them, is in use.
+		ref := core.ProviderRef{ID: p.ID, Path: x.store.Path(p.ID), Hidden: p.Hidden}
+		if im == nil || s.ImportedRouting != p.ID {
+			ref.Payload = x.store.Payload(p.ID)
+		}
+		if ref.Payload != nil || x.store.OwnNodes(p.ID) {
+			refs = append(refs, ref)
 		}
 	}
 	all := routes.Build(s.Routing, s.Rules)

@@ -887,10 +887,19 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 			entries = append(entries, core.Entry{ID: p.ID, Provider: p.Chain.EntryFrom, Nodes: a.providers.EntryNodes(p.ID), Fastest: p.Chain.Entry == ""})
 			continue
 		}
-		// A config whose nodes are all its own proxy-providers' is no node
-		// file: those come with its routing, when that is in use.
-		if p.Enabled && a.providers.OwnNodes(p.ID) {
-			refs = append(refs, core.ProviderRef{ID: p.ID, Path: a.providers.Path(p.ID), Hidden: p.Hidden})
+		if !p.Enabled {
+			continue
+		}
+		// A config's own proxy-providers come with its routing when that is
+		// in use; otherwise its inline ones are its nodes. One whose nodes
+		// are all downloaded ones is no node file: the core refuses a file
+		// without `proxies`.
+		ref := core.ProviderRef{ID: p.ID, Path: a.providers.Path(p.ID), Hidden: p.Hidden}
+		if im == nil || s.ImportedRouting != p.ID {
+			ref.Payload = a.providers.Payload(p.ID)
+		}
+		if ref.Payload != nil || a.providers.OwnNodes(p.ID) {
+			refs = append(refs, ref)
 		}
 	}
 	all := a.routes()

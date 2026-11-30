@@ -43,6 +43,10 @@ type ProviderRef struct {
 	// Via, when set, is the group its nodes dial out through: a composite
 	// node's entry (EntryGroup).
 	Via string
+	// Payload, when set, are its nodes as the core is to read them in place
+	// of the file: a config with inline proxy-providers, whose nodes the
+	// core never looks for in a file's `proxies`.
+	Payload []map[string]any
 }
 
 // Entry is the hidden group a composite node dials out through: one node
@@ -323,6 +327,10 @@ func BuildConfig(in Input) ([]byte, error) {
 			// are no nodes (provider.InfoPattern), and nor are the ones
 			// the user removed.
 			"exclude-filter": excludeFilter(p),
+		}
+		if p.Payload != nil {
+			delete(pv, "path")
+			pv["type"], pv["payload"] = "inline", p.Payload
 		}
 		if p.Only != nil {
 			// The filter sees the names as the file has them, before the
