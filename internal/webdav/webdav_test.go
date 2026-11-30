@@ -98,3 +98,54 @@ func TestNoRedirect(t *testing.T) {
 		t.Fatalf("PUT sent %d times", puts)
 	}
 }
+
+func TestListAndDelete(t *testing.T) {
+	var deleted []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.Method {
+		case "PROPFIND":
+			if r.Header.Get("Depth") != "1" {
+				t.Errorf("Depth = %q, want 1", r.Header.Get("Depth"))
+			}
+			w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+			w.WriteHeader(http.StatusMultiStatus)
+			_, _ = io.WriteString(w, `<?xml version="1.0" encoding="utf-8"?>
+<D:multistatus xmlns:D="DAV:">
+  <D:response><D:href>/dav/bowel/</D:href>
+    <D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>
+  <D:response><D:href>/dav/bowel/bowel-20260101-000000.000000000.bowel</D:href>
+    <D:propstat><D:prop><D:resourcetype/></D:prop></D:propstat></D:response>
+  <D:response><D:href>/dav/bowel/latest.bowel</D:href>
+    <D:propstat><D:prop><D:resourcetype/></D:prop></D:propstat></D:response>
+  <D:response><D:href>/dav/bowel/sub%20folder/</D:href>
+    <D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat></D:response>
+</D:multistatus>`)
+		case http.MethodDelete:
+			deleted = append(deleted, r.URL.Path)
+			w.WriteHeader(http.StatusNoContent)
+		}
+	}))
+	defer srv.Close()
+	c := Config{URL: srv.URL + "/dav", Dir: "bowel"}
+	cl := Client(srv.Client().Transport)
+	names, err := List(cl, c)
+	if err != nil {
+		t.Fatalf("List: %v", err)
+	}
+	want := []string{"bowel-20260101-000000.000000000.bowel", "latest.bowel"}
+	if len(names) != len(want) {
+		t.Fatalf("List = %v, want %v", names, want)
+	}
+	for i := range want {
+		if names[i] != want[i] {
+			t.Fatalf("List = %v, want %v", names, want)
+		}
+	}
+	// A file that is gone is what was asked for, not an error.
+	if err := Delete(cl, c, "latest.bowel"); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	if len(deleted) != 1 || deleted[0] != "/dav/bowel/latest.bowel" {
+		t.Fatalf("deleted = %v", deleted)
+	}
+}

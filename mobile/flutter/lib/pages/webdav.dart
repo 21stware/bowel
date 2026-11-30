@@ -86,8 +86,19 @@ class _WebdavPageState extends State<WebdavPage> {
     if (saved != null && saved.isNotEmpty) app.say(tr('已导出到 {0}', 'Exported to {0}', [saved]));
   }
 
-  Future<void> _import(String mode) async {
+  Future<void> _undo() async {
     if (_busy) return;
+    setState(() => _busy = true);
+    final r = await app.ask('undoImport');
+    if (!mounted) return;
+    setState(() => _busy = false);
+    await _load();
+    if (r is Map && r['ok'] == true) {
+      app.say(tr('已撤销上次导入', 'The last import is undone'));
+    }
+  }
+
+  Future<void> _import(String mode) async {    if (_busy) return;
     final path = await Shell.instance.pickFile();
     if (path == null) return;
     setState(() => _busy = true);
@@ -134,6 +145,10 @@ class _WebdavPageState extends State<WebdavPage> {
         navRow(l, tr('导入配置（覆盖）', 'Import configuration (overwrite)'), '',
             sub: tr('用文件替换本机的 Provider、规则和规则集；本机设置保留', "Replaces this device's Providers, rules and rule sets with the file's; its own settings stay"),
             onTap: _busy ? null : () => _import('overwrite')),
+        if (d['canUndo'] == true)
+          navRow(l, tr('撤销上次导入', 'Undo the last import'), '',
+              sub: tr('把配置恢复成上次导入或恢复之前的样子；再点一次就是那次导入', 'Puts the configuration back as it was before the last import or restore; doing it again is that import'),
+              onTap: _busy ? null : _undo),
       ]),
       section(l, tr('WebDAV', 'WebDAV'), top: 4, [
         navRow(l, tr('服务器地址', 'WebDAV URL'), url.isEmpty ? tr('未设置', 'Not set') : url,

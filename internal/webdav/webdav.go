@@ -7,6 +7,7 @@ package webdav
 import (
 	"bytes"
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -240,6 +241,94 @@ func Get(cl *http.Client, c Config, name string) ([]byte, error) {
 // NoRedirect is a CheckRedirect that never follows a 3xx, so a PUT is never
 // turned into a GET and a backup is never re-sent to another origin.
 func NoRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+// List returns the names of the objects in the configured folder. Folders
+// among them, and the collection itself, are left out.
+func List(cl *http.Client, c Config) ([]string, error) {
+	u, err := objectURL(c, "")
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), Timeout)
+	defer cancel()
+	const body = `<?xml version="1.0" encoding="utf-8"?><propfind xmlns="DAV:"><prop><resourcetype/></prop></propfind>`
+	req, err := http.NewRequestWithContext(ctx, "PROPFIND", strings.TrimRight(u, "/")+"/", strings.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Depth", "1")
+	req.Header.Set("Content-Type", "application/xml; charset=utf-8")
+	if c.User != "" || c.Password != "" {
+		req.SetBasicAuth(c.User, c.Password)
+	}
+	resp, err := cl.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusMultiStatus && resp.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
+		return nil, fmt.Errorf(i18n.T("列不出 WebDAV 目录（HTTP %d）", "Can't list the WebDAV folder (HTTP %d)"), resp.StatusCode)
+	}
+	var ms struct {
+		Responses []struct {
+			Href  string `xml:"href"`
+			Props []struct {
+				Prop struct {
+					Kind struct {
+						Collection *struct{} `xml:"collection"`
+					} `xml:"resourcetype"`
+				} `xml:"prop"`
+			} `xml:"propstat"`
+		} `xml:"response"`
+	}
+	if err := xml.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&ms); err != nil {
+		return nil, err
+	}
+	out := make([]string, 0, len(ms.Responses))
+	for _, r := range ms.Responses {
+		href := strings.TrimRight(r.Href, "/")
+		if href == "" {
+			continue
+		}
+		folder := false
+		for _, ps := range r.Props {
+			if ps.Prop.Kind.Collection != nil {
+				folder = true
+			}
+		}
+		if folder {
+			continue
+		}
+		if i := strings.LastIndex(href, "/"); i >= 0 {
+			href = href[i+1:]
+		}
+		name, err := url.PathUnescape(href)
+		if err != nil || name == "" {
+			continue
+		}
+		out = append(out, name)
+	}
+	return out, nil
+}
+
+// Delete removes one object from the configured folder. A file that is not
+// there any more is gone, which is what was asked for.
+func Delete(cl *http.Client, c Config, name string) error {
+	u, err := objectURL(c, name)
+	if err != nil {
+		return err
+	}
+	code, _, err := Do(cl, c, http.MethodDelete, u, nil, false)
+	if err != nil {
+		return err
+	}
+	switch code {
+	case http.StatusOK, http.StatusNoContent, http.StatusNotFound:
+		return nil
+	}
+	return fmt.Errorf(i18n.T("删不掉旧备份（HTTP %d）", "Can't delete the old backup (HTTP %d)"), code)
+}
 
 // Client is an HTTP client with the app's transport but no redirects.
 func Client(tr http.RoundTripper) *http.Client {

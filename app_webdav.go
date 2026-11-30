@@ -26,6 +26,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -220,7 +221,35 @@ func (a *App) webdavBackupWith(c webdavConfig) (string, error) {
 	if err := webdavPut(cl, c, webdavLatest, data); err != nil {
 		return "", err
 	}
+	pruneRemote(cl, c)
 	return fmt.Sprintf(i18n.T("已备份到 WebDAV（%s，%d 字节）", "Backed up to WebDAV (%s, %d bytes)"), name, len(data)), nil
+}
+
+// keepBackups is how many timestamped copies stay in the folder.
+const keepBackups = 20
+
+// pruneRemote drops the oldest timestamped copies beyond keepBackups. A
+// server that will not list or delete is not a failed backup: the copy just
+// uploaded is up, and the folder can be tidied by hand.
+func pruneRemote(cl *http.Client, c webdavConfig) {
+	names, err := webdav.List(cl, c.shared())
+	if err != nil {
+		return
+	}
+	var stamps []string
+	for _, n := range names {
+		if strings.HasPrefix(n, "bowel-") && strings.HasSuffix(n, "."+backup.Ext) {
+			stamps = append(stamps, n)
+		}
+	}
+	if len(stamps) <= keepBackups {
+		return
+	}
+	// The names carry the time, so sorting them by name is sorting by age.
+	sort.Strings(stamps)
+	for _, n := range stamps[:len(stamps)-keepBackups] {
+		_ = webdav.Delete(cl, c.shared(), n)
+	}
 }
 
 // webdavRestore downloads the latest backup and imports it, replacing what is

@@ -601,6 +601,11 @@ func Call(method, payload string) (string, error) {
 			return "", err
 		}
 		return encode(map[string]any{"ok": true})
+	case "undoImport":
+		if err := x.undoImport(ctx); err != nil {
+			return "", err
+		}
+		return encode(map[string]any{"ok": true})
 	}
 	return "", fmt.Errorf("unknown method %q", method)
 }

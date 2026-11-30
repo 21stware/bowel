@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"time"
 
@@ -56,6 +57,7 @@ type webdavData struct {
 	AutoMinutes       int    `json:"autoMinutes"`
 	HasPassword       bool   `json:"hasPassword"`
 	HasBackupPassword bool   `json:"hasBackupPassword"`
+	CanUndo           bool   `json:"canUndo"`
 }
 
 func (x *bridge) webdavPath() string { return filepath.Join(x.dir, webdavFileName) }
@@ -121,7 +123,8 @@ func (x *bridge) saveWebdav(c webdavSettings) error {
 // webdavData is the saved server for the page to show.
 func (x *bridge) webdavData() webdavData {
 	c := x.readWebdav()
-	return webdavData{URL: c.URL, User: c.User, Dir: c.Dir, AutoMinutes: c.AutoMinutes, HasPassword: c.Password != "", HasBackupPassword: c.BackupPassword != ""}
+	_, undoErr := os.Stat(x.undoPath())
+	return webdavData{URL: c.URL, User: c.User, Dir: c.Dir, AutoMinutes: c.AutoMinutes, HasPassword: c.Password != "", HasBackupPassword: c.BackupPassword != "", CanUndo: undoErr == nil}
 }
 
 // davClient is the app's transport, but never following redirects.
@@ -209,7 +212,61 @@ func (x *bridge) webdavBackup(ctx context.Context) (string, int, error) {
 	if err := webdav.Put(cl, wc, "latest."+backup.Ext, data); err != nil {
 		return "", 0, err
 	}
+	pruneRemote(cl, wc)
 	return name, len(data), nil
+}
+
+// keepBackups is how many timestamped copies stay in the folder.
+const keepBackups = 20
+
+// pruneRemote drops the oldest timestamped copies beyond keepBackups. A
+// server that will not list or delete is not a failed backup: the copy just
+// uploaded is up, and the folder can be tidied by hand.
+func pruneRemote(cl *http.Client, c webdav.Config) {
+	names, err := webdav.List(cl, c)
+	if err != nil {
+		return
+	}
+	var stamps []string
+	for _, n := range names {
+		if strings.HasPrefix(n, "bowel-") && strings.HasSuffix(n, "."+backup.Ext) {
+			stamps = append(stamps, n)
+		}
+	}
+	if len(stamps) <= keepBackups {
+		return
+	}
+	// The names carry the time, so sorting them by name is sorting by age.
+	sort.Strings(stamps)
+	for _, n := range stamps[:len(stamps)-keepBackups] {
+		_ = webdav.Delete(cl, c, n)
+	}
+}
+
+// undoPath is where the configuration as it was before the last import is
+// kept, for undoing it. It is not sealed: it never leaves the device.
+func (x *bridge) undoPath() string { return filepath.Join(x.dir, "undo."+backup.Ext) }
+
+// undoImport puts the configuration back as it was before the last import.
+// Undoing twice is the import again, as on the desktop.
+func (x *bridge) undoImport(ctx context.Context) error {
+	path := x.undoPath()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return errors.New(i18n.T("没有可以撤销的导入", "There is no import to undo"))
+	}
+	return x.importBundle(ctx, data, "", string(configmerge.Overwrite))
+}
+
+// keepRuleSets clears out the files of sets no service names any more.
+func (x *bridge) keepRuleSets() {
+	ids := map[string]bool{}
+	for _, sv := range x.set.Get().Routing.Services {
+		if sv.Source != "" {
+			ids[sv.ID] = true
+		}
+	}
+	x.ruleSets.Keep(ids)
 }
 
 // webdavRestore downloads the latest backup and imports it. mode is
@@ -236,10 +293,24 @@ func (x *bridge) webdavRestore(ctx context.Context, mode string) error {
 // importBundle makes the configuration that of data. In configmerge.Compatible
 // mode it keeps local providers, rule sets and settings and only adds what the
 // file has and the local side lacks; otherwise the file's replace them.
-func (x *bridge) importBundle(ctx context.Context, data []byte, password, mode string) error {
+func (x *bridge) importBundle(ctx context.Context, data []byte, password, mode string) (err error) {
 	m := configmerge.Overwrite
 	if configmerge.Mode(mode) == configmerge.Compatible {
 		m = configmerge.Compatible
+	}
+	// What is here now is written before anything changes, and takes its place
+	// only once the import is through: until then the file there may be the
+	// one being imported, and an import that fails leaves nothing to undo.
+	if before, berr := x.configBundle(); berr == nil {
+		undo := x.undoPath()
+		if werr := backup.WriteFile(undo+".new", before, ""); werr == nil {
+			defer os.Remove(undo + ".new")
+			defer func() {
+				if err == nil {
+					_ = os.Rename(undo+".new", undo)
+				}
+			}()
+		}
 	}
 	b, err := backup.Decode(data, password)
 	if err != nil {
@@ -318,6 +389,9 @@ func (x *bridge) importBundle(ctx context.Context, data []byte, password, mode s
 			_ = x.applyConfig(ctx)
 			return err
 		}
+		// The settings now name this file's rule sets: the ones here that no
+		// longer are named go, as on the desktop.
+		x.keepRuleSets()
 		return nil
 	}
 	// Compatible: the local settings stay; only the providers/rule sets changed.
