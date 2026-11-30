@@ -1871,7 +1871,7 @@ func (a *App) noticeSwitches() {
 		if len(targets) == 0 {
 			continue
 		}
-		if h, ok := speed.Last(a.proxies[prev].HistoryOf(targets[0].URL), speed.StaleAfter(s.HealthInterval, s.URLTestInterval), time.Now()); ok && h.Delay == 0 {
+		if speed.Failed(a.proxies[prev].HistoryOf(targets[0].URL)) {
 			note := &switchNote{route: r.ID, from: prev, to: n, at: time.Now()}
 			a.switched = note
 			a.hideSwitchAt(note)

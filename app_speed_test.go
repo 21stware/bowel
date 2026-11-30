@@ -112,8 +112,9 @@ func TestARefusalIsToldFromNoAnswer(t *testing.T) {
 	hk := mihomo.Proxy{
 		History: []mihomo.History{{Time: at, Delay: 120}, {Time: at.Add(time.Second), Delay: 0}},
 		Extra: map[string]mihomo.URLTests{
-			openai: {History: []mihomo.History{{Time: at, Delay: 0}}},                  // answered, with 403
-			claude: {History: []mihomo.History{{Time: at.Add(time.Second), Delay: 0}}}, // no answer
+			openai: {History: []mihomo.History{{Time: at, Delay: 0}}}, // answered, with 403
+			// No answer, twice: one alone is no result.
+			claude: {History: []mihomo.History{{Time: at.Add(-time.Second), Delay: 0}, {Time: at.Add(time.Second), Delay: 0}}},
 		},
 	}
 	var refused speed.Refusals
@@ -163,8 +164,8 @@ func TestNodeTestOfATailnetCountsSuccessesOnly(t *testing.T) {
 // it reads as not tested, which no route counts against it.
 func TestNodeTestForgetsAnOldFailure(t *testing.T) {
 	now := time.Now()
-	h := []mihomo.History{{Time: now.Add(-2 * time.Hour), Delay: 80}, {Time: now.Add(-time.Hour), Delay: 0}}
-	if v := nodeTest(nil, "n", "https://a", testedOn("https://a", h), 30*time.Minute, now); v.Tested || v.Delay != 0 || len(v.History) != 2 {
+	h := []mihomo.History{{Time: now.Add(-2 * time.Hour), Delay: 80}, {Time: now.Add(-90 * time.Minute), Delay: 0}, {Time: now.Add(-time.Hour), Delay: 0}}
+	if v := nodeTest(nil, "n", "https://a", testedOn("https://a", h), 30*time.Minute, now); v.Tested || v.Delay != 0 || len(v.History) != 3 {
 		t.Fatalf("an hour-old failure: %+v", v)
 	}
 	if v := nodeTest(nil, "n", "https://a", testedOn("https://a", h), 2*time.Hour, now); !v.Tested || v.Delay != 0 {

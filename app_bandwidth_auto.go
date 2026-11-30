@@ -236,12 +236,12 @@ func choosePick(res map[string]bandwidthResult, prev string, now time.Time) down
 // pickAlive says whether node, picked by a download test, is still usable
 // on url: a node whose last test of it failed, or was refused, is not. One
 // not tested yet (the app has just started) is.
-func pickAlive(px map[string]mihomo.Proxy, node, url string, stale time.Duration, now time.Time) bool {
+func pickAlive(refused *speed.Refusals, px map[string]mihomo.Proxy, node, url string, stale time.Duration, now time.Time) bool {
 	n, ok := px[node]
 	if !ok {
 		return true // not read yet; one gone from its group is told by the group
 	}
-	h, tested := speed.Last(n.HistoryOf(url), stale, now)
+	h, tested := refused.Last(node, url, n.HistoryOf(url), stale, now)
 	return !tested || h.Delay > 0
 }
 
@@ -263,7 +263,7 @@ func (a *App) downloadWant(r routes.Route, s settings.Settings, px map[string]mi
 		return "" // no subscription's nodes in it yet (just started): not a sign the pick is gone
 	}
 	if !slices.Contains(members, p.Node) || !a.pickInRange(r, p.Node) ||
-		!pickAlive(px, p.Node, s.TargetsOf(r.ID)[0].URL, speed.StaleAfter(s.HealthInterval, s.URLTestInterval), time.Now()) {
+		!pickAlive(&a.refused, px, p.Node, s.TargetsOf(r.ID)[0].URL, speed.StaleAfter(s.HealthInterval, s.URLTestInterval), time.Now()) {
 		a.dropDownloadPick(r.ID)
 		return ""
 	}

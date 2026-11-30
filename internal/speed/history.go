@@ -59,3 +59,10 @@ func Last(tests []mihomo.History, stale time.Duration, now time.Time) (mihomo.Hi
 	}
 	return last, true
 }
+
+// Failed says whether the last of tests failed. The core's own url-test
+// groups move on one failure, not DownAfter, so the note that a group moved
+// off a failed node asks this rather than Last.
+func Failed(tests []mihomo.History) bool {
+	return len(tests) > 0 && tests[len(tests)-1].Delay == 0
+}

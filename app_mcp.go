@@ -232,7 +232,6 @@ func (a *App) approve(ctx context.Context, s *mcp.Session, what words, detail st
 	return nil
 }
 
-// change is an approved action: it asks, runs do, and notes the outcome.
 // relocateAfterChange measures where the nodes the settings now use exit.
 //
 // The nodes a route is pinned to are measured at once: the core's groups take
@@ -249,6 +248,7 @@ func (a *App) relocateAfterChange() {
 	a.locateExits(false)
 }
 
+// change is an approved action: it asks, runs do, and notes the outcome.
 func (a *App) change(ctx context.Context, s *mcp.Session, what words, detail string, do func() error) error {
 	if err := a.approve(ctx, s, what, detail); err != nil {
 		return err

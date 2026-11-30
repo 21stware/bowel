@@ -157,7 +157,7 @@ func (rd reading) refused(name string, p mihomo.Proxy) []string {
 // refusedOn says whether node name's last test of url, if it still counts,
 // was the site's refusal.
 func (rd reading) refusedOn(name, url string, p mihomo.Proxy) bool {
-	h, ok := speed.Last(p.ResultsOf(url), rd.stale, rd.now)
+	h, ok := rd.refusals.Last(name, url, p.ResultsOf(url), rd.stale, rd.now)
 	return ok && rd.refusals.Is(name, url, h)
 }
 
@@ -177,8 +177,8 @@ func readingOf(s settings.Settings, im *core.Imported) reading {
 
 // last is the delay tests end on, and whether that is a result: a failure
 // older than rd.stale is none.
-func (rd reading) last(tests []mihomo.History) (ms int, ok bool) {
-	h, ok := speed.Last(tests, rd.stale, rd.now)
+func (rd reading) last(name, url string, tests []mihomo.History) (ms int, ok bool) {
+	h, ok := rd.refusals.Last(name, url, tests, rd.stale, rd.now)
 	return h.Delay, ok
 }
 
@@ -187,13 +187,13 @@ func (rd reading) last(tests []mihomo.History) (ms int, ok bool) {
 // mihomo.Proxy.ResultsOf counts them. Under a config's own
 // routing no target is bowel's, and a node shows what the core last
 // measured, on whatever.
-func (rd reading) tests(p mihomo.Proxy) (main []mihomo.History, others map[string]int) {
+func (rd reading) tests(name string, p mihomo.Proxy) (main []mihomo.History, others map[string]int) {
 	if rd.urls == nil {
 		return p.Results(), nil
 	}
 	others = map[string]int{}
 	for id, u := range rd.urls {
-		if ms, ok := rd.last(p.ResultsOf(u)); ok && id != routes.Default {
+		if ms, ok := rd.last(name, u, p.ResultsOf(u)); ok && id != routes.Default {
 			others[id] = ms
 		}
 	}

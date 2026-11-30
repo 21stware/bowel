@@ -57,6 +57,19 @@ func (r *Refusals) Is(node, url string, h mihomo.History) bool {
 	return r.at[Target{Node: node, URL: url}].Equal(h.Time)
 }
 
+// Last is speed.Last for node's tests of url, except that the site's refusal
+// is a verdict at once: the site answered, and one more test will not say
+// otherwise. A nil r knows of none, and is speed.Last.
+func (r *Refusals) Last(node, url string, tests []mihomo.History, stale time.Duration, now time.Time) (mihomo.History, bool) {
+	if n := len(tests); n > 0 && r.Is(node, url, tests[n-1]) {
+		if h := tests[n-1]; now.Sub(h.Time) <= stale {
+			return h, true
+		}
+		return mihomo.History{}, false
+	}
+	return Last(tests, stale, now)
+}
+
 // answered says whether the test at instant at, among all a node's tests,
 // got an answer.
 func answered(all []mihomo.History, at time.Time) bool {
