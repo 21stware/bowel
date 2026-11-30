@@ -180,6 +180,13 @@ var (
 // DefaultNameservers are the resolvers DNS uses when none are given.
 var DefaultNameservers = []string{"https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"}
 
+// LockedNameservers are the resolvers a locked group's names are asked of,
+// through its node, when the user gives no fallback servers. The node is
+// abroad, and so are these: DefaultNameservers, asked from there, answer
+// slowly or not at all, and for the country they are in. They are written
+// by address, so the node needs no name of theirs looked up first.
+var LockedNameservers = []string{"https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"}
+
 // NameserverHosts are the addresses of the DNS servers Moho knows by name,
 // as their operators publish them. The core has to look a server's own name
 // up before it can ask it anything, and does so over plain port 53; where

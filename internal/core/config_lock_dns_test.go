@@ -48,8 +48,8 @@ func lockDNSConfig(t *testing.T, in Input) (ipv6, dnsIPv6 bool, policy map[strin
 }
 
 // TestLockedDNS: the names of a locked group's rules are asked of the
-// core's servers through the group; another group's aren't, nor are the
-// patterns the user has servers for, nor what has no name to go by.
+// user's fallback servers through the group; another group's aren't, nor
+// are the patterns the user has servers for, nor what has no name to go by.
 func TestLockedDNS(t *testing.T) {
 	users := []routes.UserRule{
 		{Kind: routes.KindSuffix, Value: "held.bowel-test.dev", Route: "ai"},
@@ -60,12 +60,13 @@ func TestLockedDNS(t *testing.T) {
 		{Kind: routes.KindSuffix, Value: "free.bowel-test.dev", Route: "media"},
 	}
 	in := Input{Routes: lockedWith(users), UserRules: users, Mode: "rule"}
-	in.Options.Nameservers = []string{"https://doh.pub/dns-query", "system", "223.5.5.5", "dhcp://en0", "tls://1.1.1.1#其他", "tailscale://x"}
+	in.Options.Nameservers = []string{"https://doh.pub/dns-query", "223.5.5.5"}
+	in.Options.Fallback = []string{"https://dns.google/dns-query", "system", "9.9.9.9", "dhcp://en0", "tls://1.1.1.1#其他", "tailscale://x"}
 	in.Options.NameserverPolicy = []string{"mine.bowel-test.dev=10.0.0.53"}
 	for _, tun := range []bool{false, true} {
 		in.Tun = tun
 		_, _, policy := lockDNSConfig(t, in)
-		via := []string{"https://doh.pub/dns-query#AI 服务", "223.5.5.5#AI 服务"}
+		via := []string{"https://dns.google/dns-query#AI 服务", "9.9.9.9#AI 服务"}
 		for _, key := range []string{"+.held.bowel-test.dev", "one.bowel-test.dev", "+.claude.ai"} {
 			if !slices.Equal(policy[key], via) {
 				t.Errorf("tun=%v: %s asks %v, not %v", tun, key, policy[key], via)
@@ -77,6 +78,39 @@ func TestLockedDNS(t *testing.T) {
 		for key, servers := range policy {
 			if strings.Contains(key, "heldword") || strings.Contains(key, "free.bowel-test.dev") {
 				t.Errorf("tun=%v: %s got %v", tun, key, servers)
+			}
+		}
+	}
+}
+
+// TestLockedDNSAbroad: with no fallback servers a locked group's names are
+// asked of LockedNameservers by its node, never of the core's own, which
+// are for this country's names (#349); nor when no fallback can go by it.
+func TestLockedDNSAbroad(t *testing.T) {
+	users := []routes.UserRule{{Kind: routes.KindSuffix, Value: "held.bowel-test.dev", Route: "ai"}}
+	want := make([]string, len(LockedNameservers))
+	for i, s := range LockedNameservers {
+		want[i] = s + "#AI 服务"
+	}
+	for name, o := range map[string]Options{
+		"defaults":    {},
+		"nameservers": {Nameservers: []string{"https://doh.pub/dns-query", "223.5.5.5"}},
+		"no fallback by a proxy": {
+			Nameservers: []string{"https://doh.pub/dns-query"},
+			Fallback:    []string{"system", "tls://1.1.1.1#其他"},
+		},
+	} {
+		in := Input{Routes: lockedWith(users), UserRules: users, Mode: "rule", Tun: true}
+		in.Options.Nameservers, in.Options.Fallback = o.Nameservers, o.Fallback
+		_, _, policy := lockDNSConfig(t, in)
+		if got := policy["+.held.bowel-test.dev"]; !slices.Equal(got, want) {
+			t.Errorf("%s: asks %v, not %v", name, got, want)
+		}
+		for key, servers := range policy {
+			for _, s := range servers {
+				if strings.Contains(s, "doh.pub") || strings.Contains(s, "alidns") || strings.Contains(s, "223.5.5.5") {
+					t.Errorf("%s: %s asks %s", name, key, s)
+				}
 			}
 		}
 	}
@@ -276,6 +310,7 @@ func TestLockedDNSRuns(t *testing.T) {
 	// more specific, still goes by the node.
 	userAddr, userHeard := tcpDNS(t)
 	in.Options.Nameservers = []string{"tcp://" + dnsAddr}
+	in.Options.Fallback = in.Options.Nameservers
 	in.Options.NameserverPolicy = []string{"+.bowel-test.dev=tcp://" + userAddr}
 	in.Controller = map[string]any{"external-controller": fmt.Sprintf("127.0.0.1:%d", ctl)}
 	port, log := runCore(t, bin, dir, in)
