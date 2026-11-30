@@ -5,6 +5,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/dlclark/regexp2"
 	"gopkg.in/yaml.v3"
@@ -76,6 +77,7 @@ func patterns(v any) []*regexp2.Regexp {
 		if err != nil {
 			return nil
 		}
+		re.MatchTimeout = 100 * time.Millisecond // a subscription's filter must not stall reading it
 		out = append(out, re)
 	}
 	return out
