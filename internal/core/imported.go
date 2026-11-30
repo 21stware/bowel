@@ -453,6 +453,18 @@ func (im *Imported) ProviderNames() []string {
 	return slices.Sorted(maps.Keys(im.ProxyProviders))
 }
 
+// Downloads are how many of the source's own node providers the core
+// downloads: all but the inline ones, whose nodes are in the source.
+func (im *Imported) Downloads() int {
+	n := 0
+	for _, p := range im.ProxyProviders {
+		if !strings.EqualFold(fmt.Sprint(p["type"]), "inline") {
+			n++
+		}
+	}
+	return n
+}
+
 // RemoteHosts are the hosts the named providers of the source, of nodes or
 // of rules, are downloaded from, each once.
 func (im *Imported) RemoteHosts(names []string) []string {

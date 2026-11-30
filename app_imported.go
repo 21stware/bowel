@@ -261,7 +261,7 @@ func (a *App) providerRouting(p provider.Provider) ProviderRouting {
 					info.routing.NeedsFile = missing.Name
 				}
 			} else if im != nil {
-				info.routing.Groups, info.routing.Rules, info.routing.Remote = len(im.Groups), len(im.Rules), len(im.ProviderNames())
+				info.routing.Groups, info.routing.Rules, info.routing.Remote = len(im.Groups), len(im.Rules), im.Downloads()
 			}
 		}
 		a.routesMu.Lock()

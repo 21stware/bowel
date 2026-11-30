@@ -155,7 +155,7 @@ func Detect(input string) (Kind, error) {
 	if linkScheme.MatchString(first) {
 		return Link, nil
 	}
-	if strings.Contains(t, "proxies:") {
+	if strings.Contains(t, "proxies:") || strings.Contains(t, "proxy-providers:") {
 		return File, nil
 	}
 	return "", errors.New(i18n.T("无法识别：请粘贴订阅链接、节点链接或 Clash 配置", "Not recognized: paste a subscription link, node links or a Clash config"))
@@ -480,7 +480,7 @@ func looksLikeNodes(data []byte) error {
 	if err := noNodes(data); err != nil {
 		return err
 	}
-	if strings.Contains(t, "proxies:") || linkScheme.MatchString(t) {
+	if strings.Contains(t, "proxies:") || strings.Contains(t, "proxy-providers:") || linkScheme.MatchString(t) {
 		return nil
 	}
 	if dec, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(t), "")); err == nil && strings.Contains(string(dec), "://") {

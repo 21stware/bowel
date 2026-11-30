@@ -22,6 +22,7 @@ func TestDetect(t *testing.T) {
 		"trojan://pw@h:443#a\nss://YWVz@h:1#b":                    Link,
 		"hysteria2://pw@h:443?sni=x#LA":                           Link,
 		"proxies:\n  - {name: a, type: direct}":                   File,
+		"proxy-providers:\n  a: {type: inline, payload: []}":      File,
 	} {
 		got, err := Detect(in)
 		if err != nil || got != want {
@@ -37,7 +38,7 @@ func TestDetect(t *testing.T) {
 
 func TestLooksLikeNodes(t *testing.T) {
 	b64 := base64.StdEncoding.EncodeToString([]byte("trojan://pw@h:443#a\nss://x@h:1#b"))
-	for _, ok := range []string{"proxies:\n - {name: a, type: direct}", "vmess://abc", b64} {
+	for _, ok := range []string{"proxies:\n - {name: a, type: direct}", "proxy-providers:\n  a: {type: inline, payload: [{name: a, type: direct}]}\nproxy-groups:\n  - {name: G, type: select, use: [a]}", "vmess://abc", b64} {
 		if err := looksLikeNodes([]byte(ok)); err != nil {
 			t.Errorf("%q: %v", ok, err)
 		}

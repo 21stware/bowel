@@ -188,7 +188,7 @@ func (x *bridge) providerRouting(p provider.Provider, inUse string) *providerRou
 					info.routing.NeedsFile = missing.Name
 				}
 			} else if im != nil {
-				info.routing.Groups, info.routing.Rules, info.routing.Remote = len(im.Groups), len(im.Rules), len(im.ProviderNames())
+				info.routing.Groups, info.routing.Rules, info.routing.Remote = len(im.Groups), len(im.Rules), im.Downloads()
 			}
 		}
 		x.impMu.Lock()
