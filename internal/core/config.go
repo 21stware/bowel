@@ -912,8 +912,11 @@ func addAbsent(policy, more map[string][]string) {
 }
 
 // lockedDNS is the nameserver-policy that asks a locked group's names of
-// DNS servers by the group: the core's own servers, through its node. The
-// core answers an app's A and AAAA questions itself under fake-ip, but asks
+// DNS servers by the group, through its node: the user's fallback servers,
+// those for names abroad, or else LockedNameservers. Not the core's own
+// nameservers, which are for this country's names: asked from abroad they
+// answer slowly, fail, or answer for the wrong place (#349). The core
+// answers an app's A and AAAA questions itself under fake-ip, but asks
 // upstream the others (the HTTPS records browsers want, TXT) and, in other
 // modes, all of them: from this machine's address, to servers it can see,
 // for names that are to leave by the node alone. Through the group they
@@ -927,9 +930,9 @@ func lockedDNS(in Input, o Options) map[string][]string {
 	if !in.locks() || in.guarding() {
 		return nil
 	}
-	servers := proxiable(o.Nameservers)
+	servers := proxiable(o.Fallback)
 	if len(servers) == 0 {
-		servers = DefaultNameservers
+		servers = LockedNameservers
 	}
 	behavior := map[string]string{}
 	for _, s := range in.RuleSets {
