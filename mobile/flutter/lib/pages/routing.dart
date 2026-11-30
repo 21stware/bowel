@@ -240,11 +240,25 @@ class _RoutesPageState extends State<RoutesPage> {
             if (_result != null) _explained(l),
             const SizedBox(height: 6),
             if (tailnet) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _tailnetRow(l, ahead)),
+            // The default route takes what every group above missed, so it
+            // shows last wherever the plan keeps it, as on the desktop.
             for (final g in all)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: _groupRow(context, l, app, g, movable),
-              ),
+              if (g['id'] != 'default')
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _groupRow(context, l, app, g, movable),
+                ),
+            for (final g in all)
+              if (g['id'] == 'default') ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Text(tr('以上规则都没命中', 'None of the rules above matched'), style: l.text(12.5, color: l.mute, lh: 17)),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _groupRow(context, l, app, g, movable),
+                ),
+              ],
           ],
         );
       },
