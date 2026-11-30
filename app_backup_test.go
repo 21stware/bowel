@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/oboo/moho/internal/backup"
+	"github.com/oboo/moho/internal/configmerge"
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/routes"
@@ -78,6 +79,66 @@ func coreHas(a *App, name string) bool {
 		}
 	}
 	return false
+}
+
+// TestConfigImportMerge: a merge brings in only the Providers and rule sets
+// this machine lacks, leaving its own alone and its settings as they are; an
+// overwrite replaces them.
+func TestConfigImportMerge(t *testing.T) {
+	a, _ := routingApp(t, nil)
+	fileID := withBackupState(t, a)
+	if err := a.applyConfig(); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(t.TempDir(), "c."+backup.Ext)
+	if err := a.exportConfig(file, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	// Since: the file's Provider gone, one of this machine's own added, and
+	// settings the file would not bring back.
+	if err := a.providers.Delete(fileID); err != nil {
+		t.Fatal(err)
+	}
+	mine, err := a.providers.Add(context.Background(), nil, "trojan://pw@local.example:443#local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.settings.Update(func(s *settings.Settings) { s.LogLevel = "debug" }); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.applyConfig(); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := a.importConfigMode(file, "", configmerge.Compatible); err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]bool{}
+	for _, p := range a.providers.List() {
+		ids[p.ID] = true
+	}
+	if !ids[mine.ID] || !ids[fileID] {
+		t.Fatalf("the merge left %v, want both the local and the file's Provider", ids)
+	}
+	if s := a.settings.Get(); s.LogLevel != "debug" {
+		t.Fatalf("the merge changed a setting: log level %q", s.LogLevel)
+	}
+	if !coreHas(a, "local") || !coreHas(a, "one") {
+		t.Fatal("the core does not run on both Providers after the merge")
+	}
+
+	if err := a.importConfigMode(file, "", configmerge.Overwrite); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range a.providers.List() {
+		if p.ID == mine.ID {
+			t.Fatal("the overwrite kept this machine's own Provider")
+		}
+	}
+	if s := a.settings.Get(); s.LogLevel != "warning" {
+		t.Fatalf("the overwrite did not bring the file's setting back: %q", s.LogLevel)
+	}
 }
 
 // TestConfigExportImport: with the real core, what is exported comes back

@@ -189,6 +189,37 @@ func orJSON(b json.RawMessage, empty string) []byte {
 	return b
 }
 
+// SameContent says whether a and b hold the same configuration. The manifest
+// is left out: it says when and by what a file was written, not what is in it,
+// so two files of one configuration differ there and nowhere else.
+func SameContent(a, b Bundle) bool {
+	return bytes.Equal(a.Settings, b.Settings) &&
+		bytes.Equal(orJSON(a.Providers, "[]"), orJSON(b.Providers, "[]")) &&
+		bytes.Equal(orJSON(a.RuleSets, "{}"), orJSON(b.RuleSets, "{}")) &&
+		sameFiles(a.ProviderFiles, b.ProviderFiles) &&
+		sameFiles(a.RuleSetFiles, b.RuleSetFiles)
+}
+
+// Holds says whether the file data, opened with password, holds the same
+// configuration as b. A file that will not open does not.
+func Holds(data []byte, password string, b Bundle) bool {
+	old, err := Decode(data, password)
+	return err == nil && SameContent(old, b)
+}
+
+func sameFiles(a, b map[string][]byte) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for id, data := range a {
+		other, ok := b[id]
+		if !ok || !bytes.Equal(data, other) {
+			return false
+		}
+	}
+	return true
+}
+
 func sorted(m map[string][]byte) []string {
 	ids := make([]string, 0, len(m))
 	for id := range m {
