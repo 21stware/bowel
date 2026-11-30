@@ -42,8 +42,8 @@ func (u *UI) backupRows(c *ui.Context, p *pal) {
 			})
 		})
 	optRow(c, p, i18n.T("导入配置（兼容）", "Import configuration (merge)"),
-		i18n.T("用文件里本机没有的 Provider 和规则集；不覆盖、不删除本机已有的，设置不变",
-			"Adds the Providers and rule sets this machine lacks; nothing here is replaced or deleted, and the settings stay"), func() {
+		i18n.T("用文件里本机没有的 Provider；不覆盖、不删除本机已有的，设置和规则集都不动",
+			"Adds only the Providers this machine lacks; nothing here is replaced or deleted, and the settings and rule sets stay"), func() {
 			u.backupAction(c, p, "config-import-merge", i18n.T("导入…", "Import…"), func() (string, error) {
 				path, err := u.app.importConfigDialog(bg(), pass.text, configmerge.Compatible)
 				switch {
@@ -52,7 +52,7 @@ func (u *UI) backupRows(c *ui.Context, p *pal) {
 				case err != nil || path == "":
 					return "", err
 				}
-				return i18n.T("已导入（兼容：只补了本机没有的 Provider）；本机的端口、局域网和接管设置没有变", "Imported (merge: only what this machine lacked was added); this machine's ports, LAN and takeover settings are as they were"), nil
+				return i18n.T("已导入（兼容：只补了本机没有的 Provider）；本机的端口、局域网和接管设置没有变", "Imported (merge: only the Providers this machine lacked were added); this machine's ports, LAN and takeover settings are as they were"), nil
 			})
 		})
 	optRow(c, p, i18n.T("导入配置（覆盖）", "Import configuration (overwrite)"),

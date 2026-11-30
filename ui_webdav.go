@@ -144,7 +144,7 @@ func (u *UI) webdavRows(c *ui.Context, p *pal) {
 		})
 	optRow(c, p, i18n.T("从 WebDAV 恢复（兼容）", "Restore from WebDAV (merge)"),
 		i18n.T("下载 latest.bowel，只补本机没有的 Provider；不覆盖、不删除本机已有的，设置和规则集都不动",
-			"Download latest.bowel and add only the Providers and rule sets this machine lacks; nothing here is replaced or deleted, and the settings stay"),
+			"Download latest.bowel and add only the Providers this machine lacks; nothing here is replaced or deleted, and the settings and rule sets stay"),
 		func() {
 			u.backupAction(c, p, "webdav-restore-merge", i18n.T("恢复", "Restore"), func() (string, error) {
 				if u.app == nil {

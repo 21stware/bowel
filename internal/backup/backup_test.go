@@ -189,3 +189,46 @@ func TestFile(t *testing.T) {
 		t.Fatalf("got %v", err)
 	}
 }
+
+// TestHolds: two files of one configuration differ in their bytes — the time
+// they were written, and a sealed one's salt and nonce — but hold the same
+// thing; a change to what is in them, or the wrong password, does not.
+func TestHolds(t *testing.T) {
+	b := sample()
+	first, err := Encode(b, "pw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := sample()
+	later.Manifest.CreatedAt = later.Manifest.CreatedAt.Add(time.Hour)
+	again, err := Encode(later, "pw")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Equal(first, again) {
+		t.Fatal("two sealed files came out the same; the test proves nothing")
+	}
+	if !Holds(first, "pw", later) {
+		t.Fatal("the same configuration, written later, is not held")
+	}
+	if Holds(first, "other", later) {
+		t.Fatal("held with the wrong password")
+	}
+	changed := sample()
+	changed.RuleSetFiles = map[string][]byte{"s1": []byte("payload:\n  - example.org\n")}
+	if Holds(first, "pw", changed) {
+		t.Fatal("a changed rule set is held")
+	}
+	fewer := sample()
+	fewer.ProviderFiles = map[string][]byte{}
+	if Holds(first, "pw", fewer) {
+		t.Fatal("a removed provider is held")
+	}
+	plain, err := Encode(b, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !Holds(plain, "", later) {
+		t.Fatal("an unsealed file of the same configuration is not held")
+	}
+}

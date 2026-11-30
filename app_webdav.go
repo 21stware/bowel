@@ -207,9 +207,11 @@ func (a *App) webdavBackupWith(c webdavConfig) (string, error) {
 		return "", errors.New(i18n.T("配置太大，无法上传 WebDAV", "The configuration is too big to upload"))
 	}
 	cl := a.davClient()
-	// Nothing changed: uploading again would only add a copy of the same
-	// bytes to the folder the server keeps.
-	if old, err := webdavGet(cl, c, webdavLatest); err == nil && string(old) == string(data) {
+	// Nothing changed: uploading again would only add another copy of the
+	// same configuration. The files themselves always differ — each carries
+	// the time it was written, and a sealed one a fresh salt and nonce — so
+	// what is compared is what they hold.
+	if old, err := webdavGet(cl, c, webdavLatest); err == nil && backup.Holds(old, c.BackupPassword, b) {
 		return i18n.T("配置没有变化，服务器上已经是最新的", "Nothing changed: the server already holds this configuration"), nil
 	}
 	// Nanoseconds keep two runs in the same second apart.
@@ -292,7 +294,7 @@ func (a *App) webdavRestoreMode(mode configmerge.Mode) (string, error) {
 		return "", err
 	}
 	if mode == configmerge.Compatible {
-		return i18n.T("已从 WebDAV 恢复配置（兼容：只补了本机没有的）", "Configuration restored from WebDAV (merge: only what this machine lacked was added)"), nil
+		return i18n.T("已从 WebDAV 恢复配置（兼容：只补了本机没有的 Provider）", "Configuration restored from WebDAV (merge: only the Providers this machine lacked were added)"), nil
 	}
 	return i18n.T("已从 WebDAV 恢复配置（可在「备份与恢复」撤销上次导入）", "Configuration restored from WebDAV (undo the import under Backup and restore)"), nil
 }

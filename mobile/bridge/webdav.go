@@ -173,7 +173,8 @@ func (x *bridge) configBundle() (backup.Bundle, error) {
 	return b, nil
 }
 
-// webdavBackup uploads the configuration now and says what it did.
+// webdavBackup uploads the configuration now and says what it did: the name
+// of the copy and its size, or "" when the server already held it.
 func (x *bridge) webdavBackup(ctx context.Context) (string, int, error) {
 	c := x.readWebdav()
 	if strings.TrimSpace(c.URL) == "" {
@@ -199,10 +200,12 @@ func (x *bridge) webdavBackup(ctx context.Context) (string, int, error) {
 	}
 	cl := x.davClient()
 	wc := x.davConfig(c)
-	// Nothing changed: uploading again would only add a copy of the same
-	// bytes to the folder the server keeps.
-	if old, err := webdav.Get(cl, wc, "latest."+backup.Ext); err == nil && string(old) == string(data) {
-		return i18n.T("配置没有变化，服务器上已经是最新的", "Nothing changed: the server already holds this configuration"), 0, nil
+	// Nothing changed: uploading again would only add another copy of the
+	// same configuration. The files themselves always differ — each carries
+	// the time it was written, and a sealed one a fresh salt and nonce — so
+	// what is compared is what they hold. No name says nothing was uploaded.
+	if old, err := webdav.Get(cl, wc, "latest."+backup.Ext); err == nil && backup.Holds(old, c.BackupPassword, b) {
+		return "", 0, nil
 	}
 	name := "bowel-" + time.Now().Format("20060102-150405.000000000") + "." + backup.Ext
 	if err := webdav.Put(cl, wc, name, data); err != nil {

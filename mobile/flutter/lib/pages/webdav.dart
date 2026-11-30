@@ -56,7 +56,9 @@ class _WebdavPageState extends State<WebdavPage> {
     final r = await app.ask('webdavBackup');
     if (!mounted) return;
     setState(() => _busy = false);
-    if (r is Map) {
+    if (r is Map && (r['name'] ?? '') == '') {
+      app.say(tr('配置没有变化，服务器上已经是最新的', 'Nothing changed: the server already holds this configuration'));
+    } else if (r is Map) {
       app.say(tr('已备份到 WebDAV（{0}，{1} 字节）', 'Backed up to WebDAV ({0}, {1} bytes)', [r['name'] ?? '', r['bytes'] ?? 0]));
     }
   }
@@ -67,8 +69,11 @@ class _WebdavPageState extends State<WebdavPage> {
     final r = await app.ask('webdavRestore', {'mode': mode});
     if (!mounted) return;
     setState(() => _busy = false);
+    await _load();
     if (r is Map && r['ok'] == true) {
-      app.say(tr('已从 WebDAV 恢复配置', 'Configuration restored from WebDAV'));
+      app.say(mode == 'compatible'
+          ? tr('已从 WebDAV 恢复（兼容：只补了本机没有的 Provider）', 'Restored from WebDAV (merge: only the Providers this device lacked were added)')
+          : tr('已从 WebDAV 恢复配置', 'Configuration restored from WebDAV'));
     }
   }
 
@@ -98,13 +103,16 @@ class _WebdavPageState extends State<WebdavPage> {
     }
   }
 
-  Future<void> _import(String mode) async {    if (_busy) return;
+  Future<void> _import(String mode) async {
+    if (_busy) return;
     final path = await Shell.instance.pickFile();
     if (path == null) return;
     setState(() => _busy = true);
     final r = await app.ask('importBundleFile', {'path': path, 'password': _filePass, 'mode': mode});
     if (!mounted) return;
     setState(() => _busy = false);
+    // The import left something to undo: show the row for it.
+    await _load();
     if (r is Map && r['ok'] == true) {
       app.say(mode == 'compatible'
           ? tr('已导入（兼容：只补了本机没有的 Provider）', 'Imported (merge: only the Providers this device lacked were added)')

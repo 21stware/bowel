@@ -230,7 +230,8 @@ class MainActivity : FlutterActivity() {
     }
 
     // Only the latest pick is kept, so a subscription file does not linger here.
-    private fun copyToCache(uri: Uri): String {        val picked = File(cacheDir, "picked").apply { deleteRecursively() }
+    private fun copyToCache(uri: Uri): String {
+        val picked = File(cacheDir, "picked").apply { deleteRecursively() }
         val folder = File(picked, UUID.randomUUID().toString()).apply { mkdirs() }
         val target = File(folder, displayName(uri))
         val source = contentResolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
@@ -371,6 +372,8 @@ class MainActivity : FlutterActivity() {
             pendingSavePath = null
             val uri = data?.data
             if (resultCode != RESULT_OK || uri == null || source == null) {
+                // Saved nowhere: the hand-off copy, unencrypted, goes all the same.
+                source?.let { File(it).delete() }
                 result.success(null)
             } else {
                 offMain(result) { copyToUri(File(source), uri) }
