@@ -34,6 +34,13 @@ type homeUI struct {
 	// its node list then has every node the regions and sources allow,
 	// and a click ticks one instead of fixing on it.
 	picking string
+	// sortBy is the column the node list is sorted by, "" for the core's
+	// own order: a list that re-sorts itself when a test finishes moves the
+	// row under the pointer.
+	sortBy   string
+	sortDesc bool
+	// filterOpen is the filter sheet of the route being looked at.
+	filterOpen bool
 	// The 地区 row: the regions behind 更多 are out, the common ones being
 	// chosen.
 	regionsMore, regionsEdit bool
@@ -1502,6 +1509,45 @@ func peekWidth(widths []float32, gap, avail float32) (w float32, cut bool) {
 	return w, true
 }
 
+// scopeSummary says what the filters let through, in one line: the list shows
+// the summary, and the sheet behind it the chips themselves.
+func (u *UI) scopeSummary(q routes.Policy) string {
+	var parts []string
+	if len(q.Regions) == 0 {
+		parts = append(parts, i18n.T("地区：全部", "Where: all"))
+	} else {
+		parts = append(parts, i18n.T("地区：", "Where: ")+strings.Join(q.Regions, " "))
+	}
+	if len(q.Providers) == 0 {
+		parts = append(parts, i18n.T("来源：全部", "From: all"))
+	} else {
+		word := i18n.T("只用", "only")
+		if q.ExceptProviders {
+			word = i18n.T("排除", "except")
+		}
+		parts = append(parts, fmt.Sprintf(i18n.T("来源：%s %d 个", "From: %s %d"), word, len(q.Providers)))
+	}
+	if len(q.Nodes) > 0 {
+		parts = append(parts, fmt.Sprintf(i18n.T("勾选 %d 个", "%d ticked"), len(q.Nodes)))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// filtersDialog is the node list's filters, in a sheet.
+func (u *UI) filtersDialog(c *ui.Context, p *pal, rid string, q routes.Policy) {
+	h := &u.home
+	ui.Modal(c.Key("filters-dialog"), &h.filterOpen, func() {
+		ui.Column(c).Gap(8).Width(560).Children(func() {
+			ui.Text(c, i18n.T("筛选", "Filters")).FontSize(17).FontWeight(700).TextColor(p.ink)
+			ui.Text(c, i18n.T("地区、来源和勾选的节点决定自动最快在哪些节点里选；搜索和它们一起决定「测下载」测哪些。", "Where, From and the ticked nodes say which nodes Auto picks among; with the search, they also say which ones Downloads tests.")).FontSize(12).TextColor(p.mute)
+			u.scopeRows(c, p, rid, q)
+			ui.Row(c).Justify(ui.End).Children(func() {
+				btn(c.Key("filters-done"), p, i18n.T("完成", "Done")).OnClick(func() { h.filterOpen = false })
+			})
+		})
+	})
+}
+
 // nodePicker lists every node a route can use, fastest first.
 // nodePicker is the nodes route rid can leave by. What sits above them
 // (lead, then the strategy's range, the regions, the notes and the test
@@ -1571,7 +1617,12 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			lead()
 		}
 		if !tabs {
-			u.scopeRows(c, p, rid, q)
+			// The filters, in a sheet: four rows of chips over the list would
+			// leave it half the sheet.
+			ui.Row(c).Gap(10).Padding(6, 26).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+				btn(c.Key("filters"), p, i18n.T("筛选", "Filters")).Shrink(0).OnClick(func() { h.filterOpen = true })
+				ui.Text(c, u.scopeSummary(q)).FontSize(11.5).TextColor(p.mute).MaxLines(1).Ellipsis("…").Grow(1).Shrink(1).Basis(0).MinWidth(0)
+			})
 		}
 		// The bar's height leaves the chips 12 DIPs above and below, so the
 		// strip's scroll bar (3–9 DIPs up from its bottom) runs under them
@@ -1689,6 +1740,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 		u.siteStrip(c, p, r, testing)
 	}
 	u.targetsDialog(c, p, r)
+	u.filtersDialog(c, p, rid, q)
 	u.bandwidthDialog(c, p, r)
 	queried := func(n NodeView) bool {
 		return q2 == "" || strings.Contains(strings.ToLower(n.Display), q2)
@@ -1719,7 +1771,33 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			shown = append(shown, n.Name)
 		}
 	}
-	sort.SliceStable(list, func(i, j int) bool { return rankOf(list[i].n) < rankOf(list[j].n) })
+	// The core's order, unless a column was clicked: a list that re-sorts
+	// itself as tests finish moves the row under the pointer. 顺序备用 keeps
+	// its own order, which is the thing being edited.
+	if h.sortBy != "" && q.Mode != routes.ModeOrder && !picking {
+		key := func(n NodeView) int {
+			switch h.sortBy {
+			case "ping":
+				if n.Ping <= 0 {
+					return 1 << 30
+				}
+				return n.Ping
+			case "download":
+				if n.Download == nil || n.Download.Failed {
+					return 1 << 30
+				}
+				return int(n.Download.Mbps * 1000)
+			}
+			return rankOf(n)
+		}
+		sort.SliceStable(list, func(i, j int) bool {
+			a, b := key(list[i].n), key(list[j].n)
+			if h.sortDesc {
+				a, b = b, a
+			}
+			return a < b
+		})
+	}
 	if picking {
 		var head []pick
 		for _, name := range gone {
@@ -1762,17 +1840,44 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 	columns := func() {
 		ui.Row(c).Gap(10).Padding(7, 26, 5, 26).AlignItems(ui.Center).Children(func() {
 			ui.Spacer(c)
-			columnHead := func(s, tip string) {
-				ui.Text(c, s).FontSize(10.5).FontWeight(600).LetterSpacing(.4).TextColor(p.mute).Width(nodeColW).Shrink(0).MaxLines(1).Ellipsis("…").TextAlign(ui.End).Tooltip(tip)
+			// A column clicked sorts by it, and again the other way, and
+			// again for the core's own order.
+			columnHead := func(key, s, tip string) {
+				label := s
+				switch {
+				case h.sortBy == key && h.sortDesc:
+					label += " ▼"
+				case h.sortBy == key:
+					label += " ▲"
+				}
+				b := ui.ButtonBase(c.Key("sort-"+key)).Width(nodeColW).Shrink(0).Row().Justify(ui.End).AlignItems(ui.Center).Radius(p.r(4)).Tooltip(tip)
+				switch {
+				case h.sortBy == key:
+					b.Background(p.hair2)
+				case b.Hovered():
+					b.Background(p.hover)
+				}
+				b.OnClick(func() {
+					switch {
+					case h.sortBy != key:
+						h.sortBy, h.sortDesc = key, false
+					case !h.sortDesc:
+						h.sortDesc = true
+					default:
+						h.sortBy, h.sortDesc = "", false
+					}
+				}).Children(func() {
+					ui.Text(c, label).FontSize(10.5).FontWeight(600).LetterSpacing(.4).TextColor(p.mute).MaxLines(1).Ellipsis("…").TextAlign(ui.End)
+				})
 			}
-			columnHead("Ping", i18n.T("从这台电脑 ping 节点服务器的耗时，不经过节点；服务器不回应时显示 —", "Time for the node's server to answer a ping from this computer, not going through the node. — if it doesn't answer"))
+			columnHead("ping", "Ping", i18n.T("从这台电脑 ping 节点服务器的耗时，不经过节点；服务器不回应时显示 —。点一下按它排序", "Time for the node's server to answer a ping from this computer, not going through the node. — if it doesn't answer. Click to sort by it"))
 			main := r.Main.Name
 			if main == "" {
 				main = "URL"
 			}
-			columnHead(main, fmt.Sprintf(i18n.T("经节点请求 %s 的耗时，自动选择也按它", "Time to request %s through the node, which Auto also goes by"), r.Main.URL))
+			columnHead("main", main, fmt.Sprintf(i18n.T("经节点请求 %s 的耗时，自动选择也按它。点一下按它排序", "Time to request %s through the node, which Auto also goes by. Click to sort by it"), r.Main.URL))
 			if downloads {
-				columnHead(i18n.T("下载", "Down"), i18n.T("经节点下载测速文件的速度，点「测下载」时才测", "How fast the test file came down through the node, tested when you click Downloads"))
+				columnHead("download", i18n.T("下载", "Down"), i18n.T("经节点下载测速文件的速度，点「测下载」时才测。点一下按它排序", "How fast the test file came down through the node, tested when you click Downloads. Click to sort by it"))
 			}
 			ui.Box(c).Width(14).Shrink(0)
 			if byOrder {
@@ -1820,15 +1925,41 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			case picking:
 				name := n.Name
 				u.changePolicy(rid, func(q *routes.Policy) { q.Nodes = toggled(q.Nodes, name) })
-			case ordered:
 			case adding:
 				u.changePolicy(rid, func(q *routes.Policy) { q.Order = append(q.Order, n.Name) })
-			case !on || q.Mode != routes.ModeFixed:
-				u.do(func() error { return u.app.selectNode(rid, n.Name) })
 			}
 		}).Children(func() {
 			if on {
 				ui.Box(c).Absolute().Left(0).Top(0).Bottom(0).Width(2).Background(p.ink)
+			}
+			// The tick is how a node is fixed: the row scrolls and takes
+			// drags, so a click anywhere on it is not a target to aim at.
+			if !byOrder {
+				marked := picked || on && q.Mode == routes.ModeFixed
+				tick := ui.ButtonBase(c.Key("tick")).Size(18, 18).Shrink(0).Radius(p.r(5)).Row().Justify(ui.Center).AlignItems(ui.Center)
+				switch {
+				case marked:
+					tick.Background(p.ink)
+				case tick.Hovered():
+					tick.Border(1.5, p.mute)
+				default:
+					tick.Border(1.5, p.hair)
+				}
+				tick.OnClick(func() {
+					switch {
+					case picking:
+						name := n.Name
+						u.changePolicy(rid, func(q *routes.Policy) { q.Nodes = toggled(q.Nodes, name) })
+					case marked && q.Mode == routes.ModeFixed:
+						u.setStrategy(rid, routes.ModeAuto) // untick: back to the fastest
+					default:
+						u.do(func() error { return u.app.selectNode(rid, n.Name) })
+					}
+				}).Children(func() {
+					if marked {
+						ui.Text(c, "✓").FontSize(11).FontWeight(700).TextColor(p.paper)
+					}
+				})
 			}
 			if byOrder {
 				place := ""

@@ -517,7 +517,30 @@ class _GroupPageState extends State<GroupPage> {
   }
 
   void _pickFixed(Map g) {
-    pickSheet<String>(app, tr('固定到节点', 'Fix to node'), [for (final n in _nodes) _nodeOption(n)], (v) => app.routeOp('setFixed', {'id': id, 'node': v}), value: g['fixed'] as String?, search: _nodes.length > 8);
+    final fixed = g['fixed'] as String?;
+    pickSheet<String>(
+      app,
+      tr('固定到节点', 'Fix to node'),
+      [for (final n in _nodes) _nodeOption(n)],
+      (v) => app.routeOp('setFixed', {'id': id, 'node': v}),
+      value: fixed,
+      // The list is the whole subscription here: the search is always worth
+      // having, and the test run is the one the desktop's list offers.
+      search: true,
+      footer: Row(children: [
+        Btn(tr('全部测速', 'Test all'), minH: 38, onTap: () async {
+          app.closeSheet();
+          await app.ask('testRoute', {'route': id});
+          app.say(tr('测速完成', 'Tests done'));
+        }),
+        const SizedBox(width: 10),
+        if (fixed != null && fixed.isNotEmpty)
+          Btn(tr('取消固定', 'Unfix'), minH: 38, onTap: () {
+            app.closeSheet();
+            app.routeOp('setStrategy', {'id': id, 'mode': 'auto'});
+          }),
+      ]),
+    );
   }
 
   void _addOrder(Map g) {

@@ -107,12 +107,15 @@ class PickOption<T> {
 }
 
 /// A list to pick one from. Long lists get a search.
-void pickSheet<T>(AppState app, String title, List<PickOption<T>> options, void Function(T) onPick, {T? value, bool search = false}) {
-  app.showSheet((_) => _PickList<T>(app: app, title: title, options: options, onPick: onPick, value: value, search: search));
+///
+/// footer sits under the search: an action of the list's own, such as the
+/// test run the desktop's node list has.
+void pickSheet<T>(AppState app, String title, List<PickOption<T>> options, void Function(T) onPick, {T? value, bool search = false, Widget? footer}) {
+  app.showSheet((_) => _PickList<T>(app: app, title: title, options: options, onPick: onPick, value: value, search: search, footer: footer));
 }
 
 class _PickList<T> extends StatefulWidget {
-  const _PickList({super.key, required this.app, required this.title, required this.options, required this.onPick, this.value, this.search = false});
+  const _PickList({super.key, required this.app, required this.title, required this.options, required this.onPick, this.value, this.search = false, this.footer});
 
   final AppState app;
   final String title;
@@ -120,6 +123,7 @@ class _PickList<T> extends StatefulWidget {
   final void Function(T) onPick;
   final T? value;
   final bool search;
+  final Widget? footer;
 
   @override
   State<_PickList<T>> createState() => _PickListState<T>();
@@ -172,6 +176,7 @@ class _PickListState<T> extends State<_PickList<T>> {
         ))),
       ),
       if (widget.search) ...[const SizedBox(height: 8), SearchField(hint: tr('搜索', 'Search'), onChanged: (v) => setState(() => _q = v))],
+      if (widget.footer != null) ...[const SizedBox(height: 10), widget.footer!],
     ]);
   }
 }

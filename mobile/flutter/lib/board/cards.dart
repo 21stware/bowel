@@ -685,6 +685,9 @@ class _RoutesCard extends StatelessWidget {
 
 List<Widget> _pickerFoot(AppState s, RouteCfg r) => [
       _strategyBtn(s, r),
+      IconBox('sort', on: s.nodeSort == 'latency', label: tr('按延迟排序', 'Sort by delay'), onTap: () => s.set(() {
+            s.nodeSort = s.nodeSort == 'latency' ? '' : 'latency';
+          })),
       IconBox('search', on: s.searching, label: tr('搜索节点', 'Search nodes'), onTap: () => s.set(() {
             s.searching = !s.searching;
             s.nodeQuery = '';
@@ -769,8 +772,10 @@ class _PickerList extends StatelessWidget {
     final list = nodes.where((n) {
       final inRegion = s.region == 'all' || (s.region == 'none' ? n.flag.isEmpty : n.flag == s.region);
       return inRegion && (q.isEmpty || n.name.toLowerCase().contains(q));
-    }).toList()
-      ..sort(byLatencyOn(route.id));
+    }).toList();
+    // The subscription's own order, unless the list is asked to sort: a list
+    // that re-sorts itself as tests finish moves the row under the finger.
+    if (s.nodeSort == 'latency') list.sort(byLatencyOn(route.id));
     if (list.isEmpty) return Center(child: Text(tr('没有匹配的节点', 'No matching nodes'), style: l.text(14, color: l.mute, lh: 20)));
     return ListView.builder(
       clipBehavior: Clip.none,
@@ -821,6 +826,22 @@ class _PickRow extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 6, 14, 6),
         decoration: BoxDecoration(color: on ? l.hover : null, border: Border(bottom: BorderSide(color: l.hair2))),
         child: Row(children: [
+          // The tick is how a node is fixed: the row scrolls and takes
+          // drags, so a tap anywhere on it is not a target to aim at.
+          GestureDetector(
+            onTap: () => s.pickNode(route.id, n.name),
+            child: Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: on ? l.ink : null,
+                border: Border.all(color: on ? l.ink : l.hair, width: 1.5),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: on ? Ic('check', size: 13, color: l.paper) : null,
+            ),
+          ),
+          const SizedBox(width: 11),
           FlagDot(n.flag, 24),
           const SizedBox(width: 11),
           Expanded(

@@ -53,7 +53,9 @@ class AppState extends ChangeNotifier {
   String mode = 'rule', region = 'all', range = 'day';
   bool searching = false, testing = false;
   String nodeQuery = '';
-
+  /// How the node list is ordered: '' for the subscription's own order,
+  /// 'latency' for fastest first.
+  String nodeSort = '';
   var routes = [
     RouteCfg('default', '其他流量', '香港 03 IPLC', auto: true),
     RouteCfg('ai', 'AI 服务', '洛杉矶 VPS'),
