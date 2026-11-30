@@ -24,7 +24,14 @@ export ANDROID_HOME ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
 app="$here/../flutter/android/app"
 mkdir -p "$app/libs"
 
+# The NDK names its prebuilt toolchains darwin-x86_64, linux-x86_64 and
+# windows-x86_64. uname -s says Darwin or Linux, but MINGW64_NT-10.0-… under
+# Git Bash and CYGWIN_NT-10.0-… under Cygwin, which are no such names: those
+# go to windows-x86_64.
 host="$(uname -s | tr '[:upper:]' '[:lower:]')-x86_64"
+case "$host" in
+mingw*-x86_64 | msys*-x86_64 | cygwin*-x86_64) host="windows-x86_64" ;;
+esac
 clang="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/$host/bin"
 
 GOMODCACHE="$(go env GOMODCACHE)"
