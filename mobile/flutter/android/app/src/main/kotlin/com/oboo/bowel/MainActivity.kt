@@ -223,6 +223,9 @@ class MainActivity : FlutterActivity() {
     private fun copyToUri(file: File, uri: Uri): String {
         val out = contentResolver.openOutputStream(uri) ?: throw FileNotFoundException(uri.toString())
         file.inputStream().use { from -> out.use { from.copyTo(it) } }
+        // The app's own copy is only a hand-off: an unencrypted backup should
+        // not stay in the app's folder once the user has where it belongs.
+        file.delete()
         return displayName(uri)
     }
 
@@ -297,7 +300,10 @@ class MainActivity : FlutterActivity() {
 
     private fun onCore(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "start" -> offMain(result) { Core.start(applicationContext); null }
+            "start" -> offMain(result) {
+                Core.start(applicationContext)
+                null
+            }
             "call" -> {
                 val method = call.argument<String>("method") ?: ""
                 val payload = call.argument<String>("payload") ?: ""
@@ -394,7 +400,7 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_SCAN = 3
         const val REQUEST_CAMERA = 4
         const val REQUEST_PICK = 5
-    const val REQUEST_SAVE = 6
+        const val REQUEST_SAVE = 6
         const val PREF_HIDE_FROM_RECENTS = "hideFromRecents"
     }
 }

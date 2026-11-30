@@ -96,7 +96,7 @@ class _WebdavPageState extends State<WebdavPage> {
     setState(() => _busy = false);
     if (r is Map && r['ok'] == true) {
       app.say(mode == 'compatible'
-          ? tr('已导入（兼容：只补了本机没有的）', 'Imported (merge: only what this device lacked was added)')
+          ? tr('已导入（兼容：只补了本机没有的 Provider）', 'Imported (merge: only the Providers this device lacked were added)')
           : tr('已导入配置', 'Configuration imported'));
     }
   }
@@ -129,7 +129,7 @@ class _WebdavPageState extends State<WebdavPage> {
             sub: tr('存成一个 .bowel 文件，换手机或重装时用；本机设置不在里面', "Saves a .bowel file for another phone or a reinstall; this device's own settings stay out"),
             onTap: _busy ? null : _export),
         navRow(l, tr('导入配置（兼容）', 'Import configuration (merge)'), '',
-            sub: tr('只补文件里本机没有的 Provider 和规则集，不覆盖、不删除，设置不变', 'Adds the Providers and rule sets this device lacks; nothing here is replaced or deleted, and the settings stay'),
+            sub: tr('只补文件里本机没有的 Provider，不覆盖、不删除；设置和规则集都不动', 'Adds the Providers this device lacks; nothing here is replaced or deleted, and the settings and rule sets stay'),
             onTap: _busy ? null : () => _import('compatible')),
         navRow(l, tr('导入配置（覆盖）', 'Import configuration (overwrite)'), '',
             sub: tr('用文件替换本机的 Provider、规则和规则集；本机设置保留', "Replaces this device's Providers, rules and rule sets with the file's; its own settings stay"),
@@ -162,7 +162,7 @@ class _WebdavPageState extends State<WebdavPage> {
                   _set({'autoMinutes': (n < 0 ? 0 : (n > 720 ? 720 : n)) * 60});
                 }, initial: '${autoMin ~/ 60}', keyboard: TextInputType.number)),
         navRow(l, tr('恢复（兼容）', 'Restore (merge)'), '',
-            sub: tr('只补本地没有的 Provider 和规则集；不覆盖、不删除本地，设置不变', 'Adds the Providers and rule sets the local side lacks; nothing local is replaced or deleted, and settings stay'),
+            sub: tr('只补本地没有的 Provider，不覆盖、不删除；设置和规则集都不动', 'Adds the Providers the local side lacks; nothing local is replaced or deleted, and the settings and rule sets stay'),
             onTap: _busy ? null : () => _restore('compatible')),
         navRow(l, tr('恢复（覆盖）', 'Restore (overwrite)'), '',
             sub: tr('用备份替换本地 Provider、规则集和设置', 'Replaces local Providers, rule sets and settings with the backup'),

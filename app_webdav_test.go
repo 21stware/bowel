@@ -39,34 +39,6 @@ func TestValidateWebdavURL(t *testing.T) {
 	}
 }
 
-func TestWebdavURL(t *testing.T) {
-	c := webdavConfig{URL: "https://dav.example.com/dav/", Dir: "/bowel/"}
-	got, err := webdavURL(c, "latest.bowel")
-	if err != nil {
-		t.Fatalf("webdavURL: %v", err)
-	}
-	if want := "https://dav.example.com/dav/bowel/latest.bowel"; got != want {
-		t.Fatalf("webdavURL = %q, want %q", got, want)
-	}
-	c.Dir = ""
-	got, err = webdavURL(c, "")
-	if err != nil {
-		t.Fatalf("webdavURL root: %v", err)
-	}
-	if want := "https://dav.example.com/dav"; got != want {
-		t.Fatalf("webdavURL root = %q, want %q", got, want)
-	}
-	// ".." in the folder is dropped, so it cannot climb out of /dav.
-	c = webdavConfig{URL: "https://dav.example.com/dav", Dir: "../../etc"}
-	got, err = webdavURL(c, "x")
-	if err != nil {
-		t.Fatalf("webdavURL traversal: %v", err)
-	}
-	if want := "https://dav.example.com/dav/etc/x"; got != want {
-		t.Fatalf("webdavURL traversal = %q, want %q", got, want)
-	}
-}
-
 // TestWebdavPutGet checks the requests against a tiny in-memory server:
 // MKCOL succeeds, a PUT is readable back with GET, and a missing file is an
 // error.

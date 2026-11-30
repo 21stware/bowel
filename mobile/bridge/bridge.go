@@ -60,6 +60,10 @@ type bridge struct {
 
 	locating atomic.Bool
 
+	// webdavOp serializes a backup and a restore: both write latest.bowel on
+	// the server, and a restore changes what a backup would snapshot.
+	webdavOp sync.Mutex
+
 	setMu sync.Mutex // one change of the config at a time
 
 	impMu   sync.Mutex // guards imp and impInfo, never held with mu

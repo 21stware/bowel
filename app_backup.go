@@ -184,7 +184,13 @@ func (a *App) importConfigMode(path, password string, mode configmerge.Mode) err
 		_ = a.ruleSets.Replace(oldSets, oldSetFiles)
 	}
 	items, files := configmerge.Providers(oldItems, oldFiles, c.providers, c.files, mode)
-	setMeta, setFiles := configmerge.RuleSets(oldSets, oldSetFiles, c.sets, c.setFiles, mode)
+	// A rule set merged in would not be named by the settings, which this mode
+	// leaves as they are: the core would not load it, and keepRuleSets would
+	// drop it at the next start. Compatible adds Providers only, and says so.
+	setMeta, setFiles := oldSets, oldSetFiles
+	if mode != configmerge.Compatible {
+		setMeta, setFiles = configmerge.RuleSets(oldSets, oldSetFiles, c.sets, c.setFiles, mode)
+	}
 	if err := a.providers.Replace(items, files); err != nil {
 		back()
 		return err

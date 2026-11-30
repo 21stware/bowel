@@ -81,7 +81,10 @@ func credPair(urlStr, user string) string {
 }
 
 // saveWebdav keeps c for the next run. A blank password keeps the saved one,
-// but only for the same endpoint and account.
+// but only while the endpoint and account stay the same: a password entered
+// for one server is not one to send to another. Changing either without a
+// password therefore drops it, rather than refusing the change — the page
+// saves one field at a time, so a refusal would leave the change unmade.
 func (x *bridge) saveWebdav(c webdavSettings) error {
 	if strings.TrimSpace(c.URL) != "" {
 		if err := webdav.ValidateURL(c.URL); err != nil {
@@ -91,12 +94,11 @@ func (x *bridge) saveWebdav(c webdavSettings) error {
 	old := x.readWebdav()
 	if c.Password != "" {
 		c.CredPair = credPair(c.URL, c.User)
+	} else if old.Password != "" && old.CredPair != credPair(c.URL, c.User) {
+		c.Password, c.CredPair = "", ""
 	} else {
 		c.Password = old.Password
 		c.CredPair = old.CredPair
-		if old.Password != "" && old.CredPair != credPair(c.URL, c.User) {
-			return errors.New(i18n.T("改了服务器或用户名，请重新输入密码", "Server or user changed: enter the password again"))
-		}
 	}
 	// A blank backup-file password keeps the saved one; the clear flag drops it.
 	if c.ClearBackupPassword {
@@ -177,6 +179,10 @@ func (x *bridge) webdavBackup(ctx context.Context) (string, int, error) {
 	if err := webdav.ValidateURL(c.URL); err != nil {
 		return "", 0, err
 	}
+	// Held while uploading: a restore in the middle of it would change the
+	// configuration this one is snapshotting.
+	x.webdavOp.Lock()
+	defer x.webdavOp.Unlock()
 	b, err := x.configBundle()
 	if err != nil {
 		return "", 0, err
@@ -190,6 +196,11 @@ func (x *bridge) webdavBackup(ctx context.Context) (string, int, error) {
 	}
 	cl := x.davClient()
 	wc := x.davConfig(c)
+	// Nothing changed: uploading again would only add a copy of the same
+	// bytes to the folder the server keeps.
+	if old, err := webdav.Get(cl, wc, "latest."+backup.Ext); err == nil && string(old) == string(data) {
+		return i18n.T("配置没有变化，服务器上已经是最新的", "Nothing changed: the server already holds this configuration"), 0, nil
+	}
 	name := "bowel-" + time.Now().Format("20060102-150405.000000000") + "." + backup.Ext
 	if err := webdav.Put(cl, wc, name, data); err != nil {
 		return "", 0, err
@@ -211,6 +222,10 @@ func (x *bridge) webdavRestore(ctx context.Context, mode string) error {
 	if err := webdav.ValidateURL(c.URL); err != nil {
 		return err
 	}
+	// Held through the import: a backup taken meanwhile would snapshot a
+	// configuration that is halfway replaced.
+	x.webdavOp.Lock()
+	defer x.webdavOp.Unlock()
 	data, err := webdav.Get(x.davClient(), x.davConfig(c), "latest."+backup.Ext)
 	if err != nil {
 		return err
@@ -282,8 +297,15 @@ func (x *bridge) importBundle(ctx context.Context, data []byte, password, mode s
 		_ = x.ruleSets.Replace(oldSets, oldSetFiles)
 	}
 	items, files := configmerge.Providers(oldItems, oldFiles, provs, b.ProviderFiles, m)
-	setMeta, setFiles := configmerge.RuleSets(oldSets, oldSetFiles, sets, b.RuleSetFiles, m)
+	// A rule set merged in would not be named by the settings, which this mode
+	// leaves as they are: the core would not load it, and keepRuleSets would
+	// drop it at the next start. Compatible adds Providers only, and says so.
+	setMeta, setFiles := oldSets, oldSetFiles
+	if m != configmerge.Compatible {
+		setMeta, setFiles = configmerge.RuleSets(oldSets, oldSetFiles, sets, b.RuleSetFiles, m)
+	}
 	if err := x.store.Replace(items, files); err != nil {
+		back()
 		return err
 	}
 	if err := x.ruleSets.Replace(setMeta, setFiles); err != nil {

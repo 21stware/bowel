@@ -15,14 +15,11 @@ package main
 // would race on latest.bowel, so they are serialized.
 
 import (
-	"bytes"
-	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"net/netip"
@@ -36,6 +33,7 @@ import (
 	"github.com/oboo/moho/internal/backup"
 	"github.com/oboo/moho/internal/configmerge"
 	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/webdav"
 )
 
 // webdavConfig is where the configuration is backed up.
@@ -208,6 +206,11 @@ func (a *App) webdavBackupWith(c webdavConfig) (string, error) {
 		return "", errors.New(i18n.T("配置太大，无法上传 WebDAV", "The configuration is too big to upload"))
 	}
 	cl := a.davClient()
+	// Nothing changed: uploading again would only add a copy of the same
+	// bytes to the folder the server keeps.
+	if old, err := webdavGet(cl, c, webdavLatest); err == nil && string(old) == string(data) {
+		return i18n.T("配置没有变化，服务器上已经是最新的", "Nothing changed: the server already holds this configuration"), nil
+	}
 	// Nanoseconds keep two runs in the same second apart.
 	name := "bowel-" + time.Now().Format("20060102-150405.000000000") + "." + backup.Ext
 	if err := webdavPut(cl, c, name, data); err != nil {
@@ -262,7 +265,7 @@ func (a *App) webdavRestoreMode(mode configmerge.Mode) (string, error) {
 	if mode == configmerge.Compatible {
 		return i18n.T("已从 WebDAV 恢复配置（兼容：只补了本机没有的）", "Configuration restored from WebDAV (merge: only what this machine lacked was added)"), nil
 	}
-	return i18n.T("已从 WebDAV 恢复配置（可在「关于」撤销上次导入）", "Configuration restored from WebDAV (undo the import under About)"), nil
+	return i18n.T("已从 WebDAV 恢复配置（可在「备份与恢复」撤销上次导入）", "Configuration restored from WebDAV (undo the import under Backup and restore)"), nil
 }
 
 // webdavLoop backs up on the interval the user chose. The first run is one
@@ -286,176 +289,24 @@ func (a *App) webdavLoop() {
 	}
 }
 
-// --- URLs ---
-
-func baseURL(c webdavConfig) (*url.URL, error) {
-	if err := validateWebdavURL(c.URL); err != nil {
-		return nil, err
-	}
-	u, err := url.Parse(strings.TrimSpace(c.URL))
-	if err != nil {
-		return nil, err
-	}
-	u.RawQuery, u.Fragment, u.ForceQuery = "", "", false
-	return u, nil
-}
-
-// urlFor appends clean path segments to the base. It keeps the base's
-// already-escaped path (so an encoded slash in it is not turned into a
-// separator), drops "." and ".." from our own segments, and escapes each one.
-// The result is serialized by URL.String(), so an IPv6 zone and the host are
-// encoded correctly.
-func urlFor(base *url.URL, elems ...string) string {
-	var segs []string
-	for _, e := range elems {
-		for _, s := range strings.Split(e, "/") {
-			if s == "" || s == "." || s == ".." {
-				continue
-			}
-			segs = append(segs, s)
-		}
-	}
-	esc := strings.TrimRight(base.EscapedPath(), "/")
-	for _, s := range segs {
-		esc += "/" + url.PathEscape(s)
-	}
-	if esc == "" {
-		esc = "/"
-	}
-	u := *base
-	if p, err := url.PathUnescape(esc); err == nil {
-		u.Path, u.RawPath = p, esc
-	} else {
-		u.Path, u.RawPath = esc, ""
-	}
-	return u.String()
-}
-
-func webdavDir(c webdavConfig) string { return strings.Trim(c.Dir, "/") }
-
-// webdavURL is the collection, with name appended when it is not "".
-func webdavURL(c webdavConfig, name string) (string, error) {
-	base, err := baseURL(c)
-	if err != nil {
-		return "", err
-	}
-	if d := webdavDir(c); d != "" {
-		if name != "" {
-			return urlFor(base, d, name), nil
-		}
-		return urlFor(base, d), nil
-	}
-	if name != "" {
-		return urlFor(base, name), nil
-	}
-	return urlFor(base), nil
-}
-
 // --- the requests ---
+//
+// The client is internal/webdav, which Android uses too: one implementation
+// of MKCOL, PUT and GET for both, so the two cannot drift apart.
 
-// webdavDo sends one request. A body is read only for a 200; anything else
-// is rejected without buffering it.
-func webdavDo(cl *http.Client, c webdavConfig, method, urlStr string, body []byte, wantBody bool) (int, []byte, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), webdavTimeout)
-	defer cancel()
-	var r io.Reader
-	if body != nil {
-		r = bytes.NewReader(body)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, urlStr, r)
-	if err != nil {
-		return 0, nil, err
-	}
-	if c.User != "" || c.Password != "" {
-		req.SetBasicAuth(c.User, c.Password)
-	}
-	if body != nil {
-		req.ContentLength = int64(len(body))
-		req.Header.Set("Content-Type", "application/octet-stream")
-	}
-	resp, err := cl.Do(req)
-	if err != nil {
-		return 0, nil, err
-	}
-	defer resp.Body.Close()
-	if !wantBody || resp.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<20))
-		return resp.StatusCode, nil, nil
-	}
-	out, err := io.ReadAll(io.LimitReader(resp.Body, webdavMaxBody+1))
-	if err != nil {
-		return resp.StatusCode, nil, err
-	}
-	if len(out) > webdavMaxBody {
-		return resp.StatusCode, nil, errors.New(i18n.T("备份文件太大了", "That backup file is too big"))
-	}
-	return resp.StatusCode, out, nil
+// shared is the configuration as the shared client wants it.
+func (c webdavConfig) shared() webdav.Config {
+	return webdav.Config{URL: c.URL, User: c.User, Password: c.Password, Dir: c.Dir}
 }
 
-// webdavEnsureDir makes each folder of the configured path. A collection
-// that is already there answers 405; any other non-2xx answer is an error.
-func webdavEnsureDir(cl *http.Client, c webdavConfig) error {
-	dir := webdavDir(c)
-	if dir == "" {
-		return nil
-	}
-	base, err := baseURL(c)
-	if err != nil {
-		return err
-	}
-	segs := make([]string, 0, 4)
-	for _, s := range strings.Split(dir, "/") {
-		if s == "" || s == "." || s == ".." {
-			continue
-		}
-		segs = append(segs, s)
-	}
-	for i := range segs {
-		sub := urlFor(base, strings.Join(segs[:i+1], "/"))
-		code, _, err := webdavDo(cl, c, "MKCOL", sub+"/", nil, false)
-		if err != nil {
-			return err
-		}
-		if code == http.StatusCreated || code == http.StatusMethodNotAllowed {
-			continue
-		}
-		return fmt.Errorf(i18n.T("建不了 WebDAV 目录（HTTP %d）", "Can't create the WebDAV folder (HTTP %d)"), code)
-	}
-	return nil
-}
+func webdavEnsureDir(cl *http.Client, c webdavConfig) error { return webdav.EnsureDir(cl, c.shared()) }
 
 // webdavPut uploads data as name in the configured folder.
 func webdavPut(cl *http.Client, c webdavConfig, name string, data []byte) error {
-	if err := webdavEnsureDir(cl, c); err != nil {
-		return err
-	}
-	u, err := webdavURL(c, name)
-	if err != nil {
-		return err
-	}
-	code, _, err := webdavDo(cl, c, http.MethodPut, u, data, false)
-	if err != nil {
-		return err
-	}
-	switch code {
-	case http.StatusOK, http.StatusCreated, http.StatusNoContent:
-		return nil
-	}
-	return fmt.Errorf(i18n.T("上传失败（HTTP %d）", "Upload failed (HTTP %d)"), code)
+	return webdav.Put(cl, c.shared(), name, data)
 }
 
 // webdavGet downloads name from the configured folder.
 func webdavGet(cl *http.Client, c webdavConfig, name string) ([]byte, error) {
-	u, err := webdavURL(c, name)
-	if err != nil {
-		return nil, err
-	}
-	code, data, err := webdavDo(cl, c, http.MethodGet, u, nil, true)
-	if err != nil {
-		return nil, err
-	}
-	if code != http.StatusOK {
-		return nil, fmt.Errorf(i18n.T("下载失败（HTTP %d）", "Download failed (HTTP %d)"), code)
-	}
-	return data, nil
+	return webdav.Get(cl, c.shared(), name)
 }
