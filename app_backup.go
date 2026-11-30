@@ -19,6 +19,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/oboo/moho/internal/backup"
+	"github.com/oboo/moho/internal/configmerge"
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/ruleset"
@@ -150,6 +151,13 @@ func readImport(path, password string, local settings.Settings) (importedConfig,
 // this machine. The configuration as it was is kept for undoImport. If the
 // core will not run on what the file holds, everything is as before.
 func (a *App) importConfig(path, password string) error {
+	return a.importConfigMode(path, password, configmerge.Overwrite)
+}
+
+// importConfigMode is importConfig in a chosen mode: overwrite, or merge in
+// only what the file has and this machine does not, with the settings here
+// left as they are.
+func (a *App) importConfigMode(path, password string, mode configmerge.Mode) error {
 	c, err := readImport(path, password, a.settings.Get())
 	if err != nil {
 		return err
@@ -175,13 +183,28 @@ func (a *App) importConfig(path, password string) error {
 		_ = a.providers.Replace(oldItems, oldFiles)
 		_ = a.ruleSets.Replace(oldSets, oldSetFiles)
 	}
-	if err := a.providers.Replace(c.providers, c.files); err != nil {
+	items, files := configmerge.Providers(oldItems, oldFiles, c.providers, c.files, mode)
+	setMeta, setFiles := configmerge.RuleSets(oldSets, oldSetFiles, c.sets, c.setFiles, mode)
+	if err := a.providers.Replace(items, files); err != nil {
 		back()
 		return err
 	}
-	if err := a.ruleSets.Replace(c.sets, c.setFiles); err != nil {
+	if err := a.ruleSets.Replace(setMeta, setFiles); err != nil {
 		back()
 		return err
+	}
+	if mode == configmerge.Compatible {
+		// The settings stay; only the providers and rule sets changed. A
+		// rule set added here may not be named by them yet, so none is
+		// dropped.
+		if err := a.applyConfig(); err != nil {
+			back()
+			_ = a.applyConfig()
+			return err
+		}
+		_ = os.Rename(undo+".new", undo)
+		a.refresh()
+		return nil
 	}
 	err = a.updateSettingsAnd(func(s *settings.Settings) {
 		// This machine's settings as they are now, should they have changed
@@ -233,14 +256,14 @@ func (a *App) exportConfigDialog(ctx context.Context, password string) (string, 
 	return path, a.exportConfig(path, password)
 }
 
-// importConfigDialog asks which file, and imports it. It is "" when the
-// user chose none.
-func (a *App) importConfigDialog(ctx context.Context, password string) (string, error) {
+// importConfigDialog asks which file, and imports it in the given mode. It is
+// "" when the user chose none.
+func (a *App) importConfigDialog(ctx context.Context, password string, mode configmerge.Mode) (string, error) {
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 		Parent: mygo.CallerWindow(ctx), Title: i18n.T("导入配置", "Import configuration"), Filters: configFilter(),
 	})
 	if err != nil || len(paths) == 0 {
 		return "", err
 	}
-	return paths[0], a.importConfig(paths[0], password)
+	return paths[0], a.importConfigMode(paths[0], password, mode)
 }

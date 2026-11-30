@@ -116,6 +116,11 @@ class Shell {
   /// A picture from the photo library, copied likewise.
   Future<String?> pickImage() => _channel.invokeMethod<String>('pickImage');
 
+  /// Asks where a file goes, then copies [path] there. The name it got, or
+  /// null if the user chose nowhere.
+  Future<String?> saveFile(String name, String path) =>
+      _channel.invokeMethod<String>('saveFile', {'name': name, 'path': path});
+
   /// Android's VPN page, where always-on lives.
   Future<void> openVPNSettings() => _channel.invokeMethod('openVPNSettings');
 

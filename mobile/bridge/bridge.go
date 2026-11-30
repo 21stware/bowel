@@ -139,6 +139,7 @@ func Start(dir string, sink Sink) error {
 	}
 	nb.mon.SkipGroup = core.ProbeGroup
 	nb.startSpeed()
+	go nb.webdavAutoLoop()
 	store.Vet = nb.vetUpdate
 	nb.loc = locate.New(filepath.Join(dir, "locations.json"))
 	nb.loc.Login = nb.probeLogin
@@ -570,6 +571,32 @@ func Call(method, payload string) (string, error) {
 			return "", err
 		}
 		return encode(d)
+	case "webdav":
+		return encode(x.webdavData())
+	case "setWebdav":
+		return "null", x.saveWebdav(args.Webdav)
+	case "webdavBackup":
+		name, n, err := x.webdavBackup(ctx)
+		if err != nil {
+			return "", err
+		}
+		return encode(map[string]any{"name": name, "bytes": n})
+	case "webdavRestore":
+		if err := x.webdavRestore(ctx, args.Mode); err != nil {
+			return "", err
+		}
+		return encode(map[string]any{"ok": true})
+	case "exportBundle":
+		p, n, err := x.exportBundle(args.Password)
+		if err != nil {
+			return "", err
+		}
+		return encode(map[string]any{"path": p, "bytes": n})
+	case "importBundleFile":
+		if err := x.importBundleFile(ctx, args.Path, args.Password, args.Mode); err != nil {
+			return "", err
+		}
+		return encode(map[string]any{"ok": true})
 	}
 	return "", fmt.Errorf("unknown method %q", method)
 }
@@ -603,6 +630,10 @@ type callArgs struct {
 	// Nodes and Sites are what "viewing" says the interface shows.
 	Nodes []shownNode `json:"nodes"`
 	Sites string      `json:"sites"`
+	// Webdav is setWebdav's: the server, account and folders to keep.
+	Webdav webdavSettings `json:"webdav"`
+	// Password seals an exported file and opens an imported one.
+	Password string `json:"password"`
 }
 
 func encode(v any) (string, error) {

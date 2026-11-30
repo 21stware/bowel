@@ -35,6 +35,8 @@ class MainActivity : FlutterActivity() {
     private var pendingVpn: MethodChannel.Result? = null
     private var pendingScan: MethodChannel.Result? = null
     private var pendingPick: MethodChannel.Result? = null
+    private var pendingSave: MethodChannel.Result? = null
+    private var pendingSavePath: String? = null
     private var coreChannel: MethodChannel? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -88,6 +90,9 @@ class MainActivity : FlutterActivity() {
             "scanQR" -> scanQR(result)
             // YAML has no MIME type Android applies reliably, so any file can be chosen.
             "pickFile" -> pick(result, documentPicker("*/*"))
+            // Where an exported configuration goes: the file is written by the
+            // bridge into this app's own folder, then copied to what is chosen.
+            "saveFile" -> saveFile(call.argument<String>("path").orEmpty(), call.argument<String>("name").orEmpty(), result)
             "pickImage" -> pick(result, imagePicker())
             "openVPNSettings" -> openVpnSettings(result)
             "openURL" -> openUrl(call.argument<String>("url").orEmpty(), call.argument<Boolean>("http") == true, result)
@@ -191,9 +196,38 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    // saveFile asks where an exported configuration goes, then copies the
+    // bridge's file there. null when the user chose nowhere.
+    private fun saveFile(path: String, name: String, result: MethodChannel.Result) {
+        if (pendingSave != null) {
+            result.success(null)
+            return
+        }
+        if (path.isEmpty() || !File(path).exists()) {
+            result.error("missing", path, null)
+            return
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, name.ifEmpty { "bowel.bowel" })
+        try {
+            startActivityForResult(intent, REQUEST_SAVE)
+            pendingSave = result
+            pendingSavePath = path
+        } catch (e: ActivityNotFoundException) {
+            result.error("nopicker", e.message, null)
+        }
+    }
+
+    private fun copyToUri(file: File, uri: Uri): String {
+        val out = contentResolver.openOutputStream(uri) ?: throw FileNotFoundException(uri.toString())
+        file.inputStream().use { from -> out.use { from.copyTo(it) } }
+        return displayName(uri)
+    }
+
     // Only the latest pick is kept, so a subscription file does not linger here.
-    private fun copyToCache(uri: Uri): String {
-        val picked = File(cacheDir, "picked").apply { deleteRecursively() }
+    private fun copyToCache(uri: Uri): String {        val picked = File(cacheDir, "picked").apply { deleteRecursively() }
         val folder = File(picked, UUID.randomUUID().toString()).apply { mkdirs() }
         val target = File(folder, displayName(uri))
         val source = contentResolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
@@ -324,6 +358,19 @@ class MainActivity : FlutterActivity() {
             if (resultCode == RESULT_OK && uri != null) offMain(result) { copyToCache(uri) } else result.success(null)
             return
         }
+        if (requestCode == REQUEST_SAVE) {
+            val result = pendingSave ?: return
+            val source = pendingSavePath
+            pendingSave = null
+            pendingSavePath = null
+            val uri = data?.data
+            if (resultCode != RESULT_OK || uri == null || source == null) {
+                result.success(null)
+            } else {
+                offMain(result) { copyToUri(File(source), uri) }
+            }
+            return
+        }
         if (requestCode == REQUEST_SCAN) {
             val code = IntentIntegrator.parseActivityResult(resultCode, data).contents
             pendingScan?.success(code)
@@ -347,6 +394,7 @@ class MainActivity : FlutterActivity() {
         const val REQUEST_SCAN = 3
         const val REQUEST_CAMERA = 4
         const val REQUEST_PICK = 5
+    const val REQUEST_SAVE = 6
         const val PREF_HIDE_FROM_RECENTS = "hideFromRecents"
     }
 }

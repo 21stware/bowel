@@ -416,6 +416,7 @@ func (a *App) start() {
 	}()
 	go a.loop()
 	go a.updateLoop()
+	go a.webdavLoop()
 	go a.devLoop()
 	go a.refreshTools()
 	go a.probeSources()

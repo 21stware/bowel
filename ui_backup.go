@@ -1,7 +1,7 @@
 package main
 
 // The 设置 window's rows for exporting and importing the configuration
-// (app_backup.go), at the end of 关于, after 恢复默认.
+// (app_backup.go), in the backup section.
 
 import (
 	"errors"
@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/backup"
+	"github.com/oboo/moho/internal/configmerge"
 	"github.com/oboo/moho/internal/i18n"
 )
 
@@ -40,16 +41,30 @@ func (u *UI) backupRows(c *ui.Context, p *pal) {
 				return fmt.Sprintf(i18n.T("已导出到 %s（已加密）", "Exported to %s (encrypted)"), filepath.Base(path)), nil
 			})
 		})
-	optRow(c, p, i18n.T("导入配置", "Import configuration"),
-		i18n.T("用文件里的配置替换现在的设置、Provider、规则和规则集；本机设置保持不变，导入后可以撤销",
-			"Replaces the settings, Providers, rules and rule sets with a file's; this machine's own settings stay, and the import can be undone"), func() {
+	optRow(c, p, i18n.T("导入配置（兼容）", "Import configuration (merge)"),
+		i18n.T("用文件里本机没有的 Provider 和规则集；不覆盖、不删除本机已有的，设置不变",
+			"Adds the Providers and rule sets this machine lacks; nothing here is replaced or deleted, and the settings stay"), func() {
+			u.backupAction(c, p, "config-import-merge", i18n.T("导入…", "Import…"), func() (string, error) {
+				path, err := u.app.importConfigDialog(bg(), pass.text, configmerge.Compatible)
+				switch {
+				case errors.Is(err, backup.ErrNeedPassword):
+					return "", errors.New(i18n.T("这个文件设了密码，请先填上面的「配置文件密码」再导入", "This file has a password: fill in “Configuration file password” above, then import again"))
+				case err != nil || path == "":
+					return "", err
+				}
+				return i18n.T("已导入（兼容：只补了本机没有的）；本机的端口、局域网和接管设置没有变", "Imported (merge: only what this machine lacked was added); this machine's ports, LAN and takeover settings are as they were"), nil
+			})
+		})
+	optRow(c, p, i18n.T("导入配置（覆盖）", "Import configuration (overwrite)"),
+		i18n.T("用文件里的配置替换现在的 Provider、规则和规则集；本机设置保持不变，导入后可以撤销",
+			"Replaces this machine's Providers, rules and rule sets with a file's; its own settings stay, and the import can be undone"), func() {
 			if u.snap.CanUndoImport {
 				u.backupAction(c, p, "config-undo", i18n.T("撤销上次导入", "Undo last import"), func() (string, error) {
 					return i18n.T("已撤销上次导入", "Undid the last import"), u.app.undoImport()
 				})
 			}
 			u.backupAction(c, p, "config-import", i18n.T("导入…", "Import…"), func() (string, error) {
-				path, err := u.app.importConfigDialog(bg(), pass.text)
+				path, err := u.app.importConfigDialog(bg(), pass.text, configmerge.Overwrite)
 				switch {
 				case errors.Is(err, backup.ErrNeedPassword):
 					return "", errors.New(i18n.T("这个文件设了密码，请先填上面的「配置文件密码」再导入", "This file has a password: fill in “Configuration file password” above, then import again"))
