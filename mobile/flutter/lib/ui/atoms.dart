@@ -508,7 +508,11 @@ class LatencyBars extends StatelessWidget {
   }
 }
 
-Color latColor(Look l, int d) => d < 0 ? l.mute : (d == 0 ? l.signalT : (d < 130 ? l.goodT : l.warnT));
+// A cross-border route answers in the 100–250 ms range as a rule: green up to
+// 200 ms, yellow up to 500, red beyond, the same two numbers the desktop and
+// its CLI table use.
+Color latColor(Look l, int d) =>
+    d < 0 ? l.mute : (d == 0 ? l.signalT : (d < 200 ? l.goodT : (d < 500 ? l.warnT : l.signalT)));
 
 class _StackPainter extends CustomPainter {
   _StackPainter(this.count, this.look) : stack = trafficStack, routeOrder = trafficRoutes;

@@ -867,15 +867,20 @@ func failWord(refused bool) string {
 	return i18n.T("超时", "Timeout")
 }
 
+// delayColor is a node's delay: green up to 200 ms, yellow up to 500, red
+// beyond that or when the test failed. Cross-border routes answer in the
+// 100–250 ms range as a rule, so a lower green left nearly every working
+// node looking like a problem; the CLI's table has always used these two
+// numbers (internal/cli/render.go, delayCell).
 func delayColor(p *pal, ms int, tested bool) ui.Color {
 	switch {
 	case !tested:
 		return p.mute
 	case ms <= 0:
 		return p.signal
-	case ms < 120:
+	case ms < 200:
 		return p.good
-	case ms < 250:
+	case ms < 500:
 		return p.warn
 	}
 	return p.signal
