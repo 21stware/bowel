@@ -461,7 +461,14 @@ func (a *App) openWindow() {
 	})
 	// The Dock icon is there while a window is: hidden, Moho lives in
 	// the menu bar alone.
-	win.OnShow(func() { a.winShown.Store(true); a.mon.Wake(); a.syncDock() })
+	win.OnShow(func() {
+		a.winShown.Store(true)
+		a.mon.Wake()
+		a.syncDock()
+		// On Windows the taskbar leaves out a window mygo creates as it is; a
+		// running app one cannot find again is the worse surprise.
+		go taskbarWindow(win.Title())
+	})
 	win.OnHide(func() { a.winShown.Store(false); a.syncDock() })
 	a.winShown.Store(!(a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin()))
 	a.mu.Lock()
