@@ -164,9 +164,10 @@ func DefaultTargets(id string) []Target {
 		return []Target{{"YouTube", "https://www.youtube.com/generate_204"}, {"Netflix", "https://www.netflix.com"},
 			{"Spotify", "https://open.spotify.com"}, {"Disney+", "https://www.disneyplus.com"}}
 	case "dev":
-		// raw, not github.com: that one times out on most nodes when they
-		// are all tested at once, and Auto would count them as dead.
-		return []Target{{"GitHub Raw", "https://raw.githubusercontent.com"}, {"GitHub", "https://github.com"}, {"npm", "https://registry.npmjs.org"},
+		// npm first: its registry answers everywhere a node can reach the
+		// public internet, while raw.githubusercontent.com is turned away or
+		// left unanswered on plenty of them.
+		return []Target{{"npm", "https://registry.npmjs.org"}, {"GitHub Raw", "https://raw.githubusercontent.com"}, {"GitHub", "https://github.com"},
 			{"Docker Hub", "https://registry-1.docker.io/v2/"}, {"PyPI", "https://pypi.org"}}
 	}
 	return nil
