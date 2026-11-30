@@ -367,8 +367,9 @@ func (x *bridge) importBundleFile(ctx context.Context, path, password, mode stri
 	return x.importBundle(ctx, data, password, mode)
 }
 
-// webdavAutoLoop backs up on the interval the user chose. The app runs only
-// while it is open, so what fell due while it was closed is done on opening.
+// webdavAutoLoop backs up on the interval the user chose, counting from the
+// app's start: what fell due while the app was closed is not made up for, and
+// a run that failed waits the interval again.
 func (x *bridge) webdavAutoLoop() {
 	last := time.Now()
 	for {
