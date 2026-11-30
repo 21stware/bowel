@@ -20,7 +20,7 @@ import 'real_font.dart';
 // camera, one without pickers. A phone with everything keeps them all.
 
 const _scan = 'Scan QR code', _file = 'Choose file', _phone = 'Send a link from a phone';
-const _yaml = 'Choose a YAML file', _photos = 'Read a QR code from Photos', _paste = 'Paste link from clipboard', _all = 'Update all subscriptions';
+const _yaml = 'Choose a YAML file', _photos = 'Read a QR code from Photos', _paste = 'Paste link from clipboard', _all = 'Update all subscriptions', _chain = 'Composite node…';
 
 void _device({bool tv = false, bool camera = true, bool files = true, bool images = true}) {
   Shell.instance
@@ -75,7 +75,7 @@ Widget _providers(AppState app, Size size) => Localizations(
 Future<List<String>> _more(WidgetTester t, AppState app) async {
   await t.tap(find.bySemanticsLabel('More ways to add'));
   await _settle(t);
-  final shown = [for (final s in [_phone, _yaml, _photos, _paste, _all]) if (find.descendant(of: find.byType(SheetHost), matching: find.text(s)).evaluate().isNotEmpty) s];
+  final shown = [for (final s in [_phone, _yaml, _photos, _paste, _chain, _all]) if (find.descendant(of: find.byType(SheetHost), matching: find.text(s)).evaluate().isNotEmpty) s];
   app.closeSheet();
   await _settle(t);
   return shown;
@@ -181,7 +181,7 @@ void main() {
       await _settle(t);
       expect(find.bySemanticsLabel(_scan), findsOneWidget);
       expect(_has(_phone), isFalse); // under ⋯, not in the bar
-      expect(await _more(t, app), [_phone, _yaml, _photos, _paste, _all]);
+      expect(await _more(t, app), [_phone, _yaml, _photos, _paste, _chain, _all]);
     });
 
     testWidgets('no camera, no pickers: no scan icon, no files or photos', (t) async {
@@ -190,7 +190,7 @@ void main() {
       await t.pumpWidget(_providers(app, const Size(360, 760)));
       await _settle(t);
       expect(find.bySemanticsLabel(_scan), findsNothing);
-      expect(await _more(t, app), [_phone, _paste, _all]);
+      expect(await _more(t, app), [_phone, _paste, _chain, _all]);
     });
 
     testWidgets('a TV has the phone in the bar, and no clipboard', (t) async {
@@ -205,7 +205,7 @@ void main() {
       expect(t.takeException(), isNull);
       expect(find.bySemanticsLabel(_scan), findsNothing);
       expect(_has(_phone), isTrue);
-      expect(await _more(t, app), [_all]);
+      expect(await _more(t, app), [_chain, _all]);
       await t.tap(find.text(_phone));
       await _settle(t);
       expect(find.byType(ReceivePanel), findsOneWidget);
@@ -320,7 +320,7 @@ void main() {
       await _settle(t);
       await t.tap(find.text(_yaml));
       await _settle(t);
-      expect(await _more(t, app), [_phone, _photos, _paste, _all]);
+      expect(await _more(t, app), [_phone, _photos, _paste, _chain, _all]);
       await t.pump(const Duration(seconds: 5));
     });
   });

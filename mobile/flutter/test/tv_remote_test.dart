@@ -197,7 +197,7 @@ void main() {
     expect(app.x, 'hero');
 
     // the node strategy, in the card's footer
-    final strategy = find.text('自动').last;
+    final strategy = find.text('自动最快').last;
     await _focusOn(tester, strategy);
     final opener = _now;
     await _press(tester, LogicalKeyboardKey.select);

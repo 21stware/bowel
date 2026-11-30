@@ -66,7 +66,9 @@ String _policyWord(AppState app, Map g, RouteCfg? rc) {
   if (g['direct'] == true) return _noNodeWord(g);
   final mode = _modeOf(g);
   if (mode == 'order' && rc?.broken == null) {
-    final at = _strs(g, 'order').indexWhere((n) => _nodeDisplay(app, n) == rc?.node);
+    final now = (g['now'] as String?)?.trim() ?? '';
+    final currentNode = now.isNotEmpty ? now : (rc?.node ?? '');
+    final at = _strs(g, 'order').indexWhere((n) => _nodeDisplay(app, n) == currentNode);
     if (at >= 0) return tr('顺序备用 · 第 {0} 位', 'Backup order · No. {0}', [at + 1]);
   }
   if (mode == 'auto') {
@@ -84,9 +86,14 @@ String _policyWord(AppState app, Map g, RouteCfg? rc) {
 
 String _exitWord(AppState app, Map g, RouteCfg? rc) {
   if (g['direct'] == true) return _noNodeWord(g);
+  // The group page carries the exit the core is on now as `now`; a route row
+  // from the home view carries it as the RouteCfg's node. Prefer `now` when
+  // present, so the group page never falls back to "—" while the core has one.
+  final now = (g['now'] as String?)?.trim() ?? '';
+  final node = now.isNotEmpty ? now : (rc?.node ?? '—');
   return switch (rc?.broken) {
     'fixed' => tr('{0} 不通', '{0} is down', [_nodeDisplay(app, g['fixed'] as String? ?? '')]),
-    null => rc?.node ?? '—',
+    null => node,
     _ => tr('没有可用节点', 'No usable node'),
   };
 }
@@ -222,7 +229,7 @@ class _RoutesPageState extends State<RoutesPage> {
           dockChild: Row(children: [
             Expanded(child: SearchField(hint: tr('测试一个地址', 'Test an address'), label: tr('测试一个地址', 'Test an address'), keyboardType: TextInputType.url, onSubmitted: _explain)),
             const SizedBox(width: 8),
-            IconBox('plus', label: tr('新建路由组', 'New route group'), onTap: _newGroup),
+            IconBox('plus', label: tr('＋ 新建路由组', '+ New route group'), onTap: _newGroup),
           ]),
           children: [
             if (all.isNotEmpty)
@@ -517,7 +524,62 @@ class _GroupPageState extends State<GroupPage> {
   }
 
   void _pickFixed(Map g) {
-    pickSheet<String>(app, tr('固定到节点', 'Fix to node'), [for (final n in _nodes) _nodeOption(n)], (v) => app.routeOp('setFixed', {'id': id, 'node': v}), value: g['fixed'] as String?, search: _nodes.length > 8);
+    final fixed = g['fixed'] as String?;
+    final picking = app.picking == id;
+    List<String> next(List<String> cur, String v) => cur.contains(v) ? ([...cur]..remove(v)) : [...cur, v];
+    // The picks as they are now. The sheet stays open while several nodes are
+    // ticked, and the map it opened with goes stale after the first tick, so
+    // every tick reads the live group: otherwise a second tick would replace
+    // the first, and no more than one node could ever be picked.
+    List<String> livePicks() => _strs(_g ?? g, 'picks');
+    pickSheet<String>(
+      app,
+      picking ? tr('勾选自动选择的节点', 'Nodes Auto picks among') : tr('固定到节点', 'Fix to node'),
+      [for (final n in _nodes) _nodeOption(n)],
+      (v) {
+        if (picking) {
+          // Ticked nodes are the range Auto picks among; the sheet stays up,
+          // as the desktop's list does.
+          final live = _g ?? g;
+          app.routeOp('setScope', {
+            'id': id,
+            'regions': _strs(live, 'regions'),
+            'providers': _strs(live, 'providers'),
+            'exceptProviders': live['exceptProviders'] == true,
+            'pickNodes': next(livePicks(), v),
+          });
+        } else {
+          app.routeOp('setFixed', {'id': id, 'node': v});
+        }
+      },
+      value: picking ? null : fixed,
+      // The list is the whole subscription here: the search is always worth
+      // having, and the test run is the one the desktop's list offers.
+      search: true,
+      keepOpen: picking,
+      checked: picking ? (v) => livePicks().contains(v) : null,
+      footer: Row(children: [
+        Btn(tr('全部测速', 'Test all'), minH: 38, onTap: () async {
+          app.closeSheet();
+          // `send` answers whether the run succeeded; a failed run (VPN off,
+          // no node group) must not be reported as done.
+          if (await app.send('testRoute', {'route': id})) {
+            app.say(tr('测速完成', 'Tests done'));
+          }
+        }),
+        const SizedBox(width: 10),
+        if (picking)
+          Btn(tr('完成', 'Done'), minH: 38, onTap: () {
+            app.closeSheet();
+            app.set(() => app.picking = null);
+          })
+        else if (fixed != null && fixed.isNotEmpty)
+          Btn(tr('取消固定', 'Unfix'), minH: 38, onTap: () {
+            app.closeSheet();
+            app.routeOp('setStrategy', {'id': id, 'mode': 'auto'});
+          }),
+      ]),
+    );
   }
 
   void _addOrder(Map g) {
@@ -684,6 +746,19 @@ class _GroupPageState extends State<GroupPage> {
       ),
     ];
     if (mode == 'auto') {
+      // The range Auto picks among, and the way into the list of them: the
+      // desktop has both in one place, and the list is where a node is
+      // ticked into the range.
+      final picks = _strs(g, 'picks');
+      kids.add(navRow(
+        l,
+        tr('节点', 'Node'),
+        picks.isEmpty ? tr('自动选择', 'Chosen automatically') : tr('已勾选 {0} 个', '{0} picked', [picks.length]),
+        onTap: () {
+          app.set(() => app.picking = id);
+          _pickFixed(g);
+        },
+      ));
       if (regionChips.isNotEmpty) {
         kids.addAll([
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('地区', 'Regions'), style: l.text(13, color: l.mute, lh: 18))),
@@ -702,7 +777,7 @@ class _GroupPageState extends State<GroupPage> {
       }
       if (allProviders.length > 1 || providers.isNotEmpty) {
         kids.addAll([
-          Padding(padding: const EdgeInsets.only(top: 4), child: Text('Provider', style: l.text(13, color: l.mute, lh: 18))),
+          Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('来源', 'From'), style: l.text(13, color: l.mute, lh: 18))),
           _chips([
             Chip(text: tr('全部', 'All'), on: providers.isEmpty, onTap: () => _scope(g, providers: const [])),
             for (final (pid, name) in providerChips)
@@ -723,7 +798,10 @@ class _GroupPageState extends State<GroupPage> {
       }
     } else if (mode == 'fixed') {
       final fixed = g['fixed'] as String? ?? '';
-      kids.add(navRow(l, tr('节点', 'Node'), fixed.isEmpty ? tr('未选择', 'None chosen') : _nodeDisplay(app, fixed), onTap: () => _pickFixed(g)));
+      kids.add(navRow(l, tr('节点', 'Node'), fixed.isEmpty ? tr('未选择', 'None chosen') : _nodeDisplay(app, fixed), onTap: () {
+        if (app.picking != null) app.set(() => app.picking = null); // a fixed pick, never the range
+        _pickFixed(g);
+      }));
     } else {
       for (final (i, n) in order.indexed) {
         kids.add(hairBottom(
@@ -840,8 +918,8 @@ class _GroupPageState extends State<GroupPage> {
             if (s['mine'] != true) PickOption<String>(s['id'] as String, s['name'] as String, sub: o['name'] as String?),
     ];
     pickSheet<String>(app, tr('添加服务', 'Add a service'), [
-      PickOption('', tr('新建服务', 'New service'), leading: Builder(builder: (c) => Ic('plus', size: 18, color: Skin.of(c).ink2))),
-      PickOption(_importSetOption, tr('导入规则集', 'Import rule set'), sub: tr('用链接或文件里的规则', 'Rules from a link or a file'), leading: Builder(builder: (c) => Ic('file', size: 18, color: Skin.of(c).ink2))),
+      PickOption('', tr('＋ 新建服务', '+ New service'), leading: Builder(builder: (c) => Ic('plus', size: 18, color: Skin.of(c).ink2))),
+      PickOption(_importSetOption, tr('＋ 导入规则集', '+ Import rule set'), sub: tr('用链接或文件里的规则', 'Rules from a link or a file'), leading: Builder(builder: (c) => Ic('file', size: 18, color: Skin.of(c).ink2))),
       ...others,
     ], (sid) async {
       if (sid.isEmpty) {
@@ -891,7 +969,7 @@ class _GroupPageState extends State<GroupPage> {
         case 'reset':
           app.routeOp('removeService', {'id': sid});
         case 'delete':
-          confirmSheet(app, tr('删除「{0}」', 'Delete {0}', [name]), tr('删除', 'Delete'), () => app.routeOp('removeService', {'id': sid}), body: tr('它里面的规则也会一起删除。', 'Its rules are deleted with it.'));
+          confirmSheet(app, tr('删除「{0}」', 'Delete {0}', [name]), tr('删除', 'Delete'), () => app.showUndo(tr('将在 5 秒后删除，点「撤销」取消', 'Deleting in 5 seconds; press Undo to keep it'), () => app.routeOp('removeService', {'id': sid})), body: tr('它里面的规则也会一起删除。', 'Its rules are deleted with it.'));
       }
     });
   }
@@ -1461,7 +1539,7 @@ class _RuleSheetState extends State<_RuleSheet> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(tr('这像是规则集的链接。添加规则只会加上域名 {0}，不会用里面的规则。', "This looks like a rule set's link. Add rule only adds the domain {0}, not the rules inside.", [_preview?['value'] ?? uri.host]), style: l.text(13, color: l.warnT, lh: 18)),
             const SizedBox(height: 6),
-            Btn(tr('导入规则集', 'Import rule set'), minH: 36, padH: 10, fontSize: 13, onTap: _busy ? null : () => widget.onImportSet?.call(link)),
+            Btn(tr('＋ 导入规则集', '+ Import rule set'), minH: 36, padH: 10, fontSize: 13, onTap: _busy ? null : () => widget.onImportSet?.call(link)),
           ]),
         )
       else if (conflict != null)
@@ -1816,7 +1894,7 @@ class _MyRulesPageState extends State<MyRulesPage> {
                     ),
                     Tap(
                       label: tr('删除规则', 'Delete rule'),
-                      onTap: () => confirmSheet(app, tr('删除这条规则', 'Delete this rule'), tr('删除', 'Delete'), () => app.routeOp('removeRule', {'kind': r['kind'], 'text': r['value'], 'route': g['id']}), body: r['shown'] as String?),
+                      onTap: () => confirmSheet(app, tr('删除这条规则', 'Delete this rule'), tr('删除', 'Delete'), () => app.showUndo(tr('将在 5 秒后删除，点「撤销」取消', 'Deleting in 5 seconds; press Undo to keep it'), () => app.routeOp('removeRule', {'kind': r['kind'], 'text': r['value'], 'route': g['id']})), body: r['shown'] as String?),
                       child: SizedBox(width: 40, height: 44, child: Center(child: Ic('x', size: 18, color: l.ink2))),
                     ),
                   ]),

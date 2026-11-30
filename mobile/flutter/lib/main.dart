@@ -300,7 +300,7 @@ class _TabsState extends State<_Tabs> {
             ]),
           ),
           SheetHost(app: app),
-          if (app.toast != null) Toast(app.toast!),
+          if (app.toast != null) Toast(app.toast!, actionLabel: app.toastActionLabel, onAction: app.toastAction),
         ]),
       ),
       if (!frame.nativeBar && !frame.drawnTopBar && !Platform.isIOS) ExcludeFocus(excluding: barShut, child: AndroidBar(app: app, focus: _tabFocus)),

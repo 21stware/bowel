@@ -53,7 +53,13 @@ class AppState extends ChangeNotifier {
   String mode = 'rule', region = 'all', range = 'day';
   bool searching = false, testing = false;
   String nodeQuery = '';
+  /// How the node list is ordered: 'latency' (the default, fastest first) or
+  /// '' for the subscription's own order, which the sort toggle switches to.
+  String nodeSort = 'latency';
 
+  /// The route group whose Auto range is being picked by hand: its node
+  /// list ticks nodes into the range instead of fixing on one.
+  String? picking;
   var routes = [
     RouteCfg('default', '其他流量', '香港 03 IPLC', auto: true),
     RouteCfg('ai', 'AI 服务', '洛杉矶 VPS'),
@@ -92,11 +98,15 @@ class AppState extends ChangeNotifier {
   String filter = 'all', routeFilter = '', netFilter = '', sortBy = 'time', logFilter = 'all';
   int? openConn;
   String? toast;
+  String? toastActionLabel;
+  VoidCallback? toastAction;
+  final _undoTimers = <Timer>{};
 
   // providers
   int? openProvider;
   final openRegions = <String>{};
   bool providerTesting = false;
+  String? updatingId;
   String providerQuery = '';
 
   // first run
@@ -351,7 +361,7 @@ class AppState extends ChangeNotifier {
 
   void say(String text, {int ms = 1600}) => _toast(text, ms: ms);
 
-  void _syncTabTitles() => Shell.instance.setTabTitles([tr('代理', 'Proxy'),tr('活动', 'Activity'), 'Provider', tr('设置', 'Settings')]);
+  void _syncTabTitles() => Shell.instance.setTabTitles([tr('代理', 'Proxy'),tr('活动', 'Activity'), tr('提供商', 'Providers'), tr('设置', 'Settings')]);
 
   /// Switches the interface. Every element rebuilds, because a word on
   /// screen can come from anywhere, and what the core wrote is asked for again.
@@ -565,12 +575,62 @@ class AppState extends ChangeNotifier {
   /// `ms` 0 keeps it up until the next toast replaces it.
   void _toast(String text, {int ms = 1600}) {
     final id = ++_toastId;
-    set(() => toast = text);
+    set(() {
+      toast = text;
+      toastActionLabel = null;
+      toastAction = null;
+    });
     if (ms > 0) {
       _later(ms, () {
         if (id == _toastId) set(() => toast = null);
       });
     }
+  }
+
+  /// Asks before an irreversible commit: it runs after [secs] unless the user
+  /// presses 撤销 on the toast. Each delete has its own timer, so a second
+  /// delete neither cancels the first nor depends on the toast still showing.
+  /// Where there is no live core (a test, the sample app), it commits at once.
+  void showUndo(String message, VoidCallback commit, {int secs = 5}) {
+    if (!_live) {
+      commit();
+      return;
+    }
+    late final Timer t;
+    t = Timer(Duration(seconds: secs), () {
+      _undoTimers.remove(t);
+      commit();
+    });
+    _undoTimers.add(t);
+    _toastAction(message, tr('撤销', 'Undo'), () {
+      if (_undoTimers.remove(t)) t.cancel();
+    });
+  }
+
+  /// A toast with one action: pressing it runs [onTap] and puts the toast away.
+  void _toastAction(String text, String label, VoidCallback onTap, {int ms = 6000}) {
+    final id = ++_toastId;
+    set(() {
+      toast = text;
+      toastActionLabel = label;
+      toastAction = () {
+        set(() {
+          toast = null;
+          toastActionLabel = null;
+          toastAction = null;
+        });
+        onTap();
+      };
+    });
+    _later(ms, () {
+      if (id == _toastId) {
+        set(() {
+          toast = null;
+          toastActionLabel = null;
+          toastAction = null;
+        });
+      }
+    });
   }
 
   /// Runs a core call, showing a failure instead of throwing.
@@ -633,8 +693,13 @@ class AppState extends ChangeNotifier {
 
   void updateProvider(ProviderInfo p) async {
     if (!_live) return;
+    set(() => updatingId = p.id);
     _toast(tr('正在更新', 'Updating'), ms: 0);
-    if (await _send('updateProvider', {'id': p.id})) _toast(tr('已更新', 'Updated'));
+    try {
+      if (await _send('updateProvider', {'id': p.id})) _toast(tr('已更新', 'Updated'));
+    } finally {
+      set(() => updatingId = null);
+    }
   }
 
   void updateAllProviders() async {

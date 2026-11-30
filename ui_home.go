@@ -1326,12 +1326,6 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 						ui.Text(c, "ms").FontSize(14).FontWeight(500).TextColor(p.mute)
 					}
 				})
-				if len(ex.History) > 0 {
-					ui.Column(c).Gap(4).Children(func() {
-						ui.Text(c, fmt.Sprintf(i18n.T("最近 %d 次测速", "Last %d tests"), len(ex.History))).FontSize(10.5).LetterSpacing(.6).TextColor(p.mute).NoWrap()
-						stabilityBars(c, p, ex.History, 5, 20)
-					})
-				}
 			})
 			ui.Row(c).Gap(10).Margin(16, 0, 0, 0).Children(func() {
 				pill(c, p, i18n.T("换节点", "Change node"), true).OnClick(func() { u.home.x = "hero" })
@@ -1842,7 +1836,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			// in "…" (its tooltip has it whole) instead of pushing the delay
 			// past the sheet's edge.
 			ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-				shimmer(ui.Text(c, n.Display).FontSize(13).FontWeight(600).TextColor(ink).MaxLines(1).Ellipsis("…").Tooltip(n.Display), sw, p)
+				shimmer(ui.Text(c, midEllipsis(n.Display, 18)).FontSize(13).FontWeight(600).TextColor(ink).MaxLines(1).Ellipsis("…").Tooltip(n.Display), sw, p)
 				ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
 					if item.gone {
 						ui.Text(c, i18n.T("节点已不存在，会被跳过", "This node is gone and will be skipped")).FontSize(11).TextColor(sub).NoWrap()
@@ -1853,11 +1847,6 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 					ui.Text(c, "· "+n.Type+" · "+u.providerName(n.Provider)).FontSize(11).TextColor(sub).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
 				})
 			})
-			if testing {
-				ui.Box(c).Size(80, 12).Radius(p.r(3)).Background(sub.Alpha(.2)).Shrink(0)
-			} else {
-				stabilityBarsIn(c, p, ink.Alpha(.7), n.History, 3, 14).Shrink(0)
-			}
 			ui.Text(c, fmtMs(n.Ping, n.Ping > 0)).FontSize(12).FontFeatures("tnum").Width(nodeColW).Shrink(0).NoWrap().TextAlign(ui.End).TextColor(delayColor(p, n.Ping, n.Ping > 0))
 			if p.timedOut(n.Delay, n.Tested) {
 				ui.Row(c).Width(nodeColW).Shrink(0).Justify(ui.End).AlignItems(ui.Center).Children(func() { failTag(c, p, fmtDelay(n), 11) })

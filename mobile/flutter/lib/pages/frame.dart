@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
 import '../app/i18n.dart';
+import '../app/sample.dart';
 import '../app/state.dart';
 import '../ui/atoms.dart';
 import '../ui/focus.dart';
@@ -145,25 +146,58 @@ class ListPage extends StatelessWidget {
   }
 }
 
+/// Providers that want attention (a warning on the row): the number on the
+/// Provider tab's badge, and nothing at all when none does.
+int _warnCount() => providers.where((p) => p.warn != null).length;
+
+class _CountBadge extends StatelessWidget {
+  const _CountBadge(this.count, this.bg, this.fg);
+  final int count;
+  final Color bg, fg;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+        child: Text(count > 9 ? '9+' : '$count', style: TextStyle(fontSize: 10, height: 1, fontWeight: FontWeight.w700, color: fg)),
+      );
+}
+
 class Toast extends StatelessWidget {
-  const Toast(this.text, {super.key});
+  const Toast(this.text, {super.key, this.actionLabel, this.onAction});
   final String text;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final l = Skin.of(context);
+    final body = l.text(13.5, color: l.paper, lh: 19).copyWith(shadows: const []);
     return Positioned(
       left: 0,
       right: 0,
       bottom: Frame.of(context).barReserve + 12 + Frame.of(context).overscan.bottom,
       child: IgnorePointer(
+        ignoring: actionLabel == null,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24),
           child: Center(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(color: l.ink, borderRadius: l.br(10)),
-              child: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: l.text(13.5, color: l.paper, lh: 19).copyWith(shadows: const [])),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(child: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center, style: body)),
+                if (actionLabel != null) ...[
+                  const SizedBox(width: 12),
+                  Tap(
+                    onTap: onAction,
+                    radius: 6,
+                    child: Text(actionLabel!, style: body.copyWith(fontWeight: FontWeight.w700, decoration: TextDecoration.underline)),
+                  ),
+                ],
+              ]),
             ),
           ),
         ),
@@ -226,7 +260,7 @@ class AndroidBar extends StatelessWidget {
   static List<(IconData, String)> get items => [
         (Icons.speed, tr('代理', 'Proxy')),
         (Icons.graphic_eq, tr('活动', 'Activity')),
-        (Icons.layers, 'Provider'),
+        (Icons.layers, tr('提供商', 'Providers')),
         (Icons.settings, tr('设置', 'Settings')),
       ];
 
@@ -255,7 +289,7 @@ class AndroidBar extends StatelessWidget {
                     decoration: BoxDecoration(color: app.tab == i ? l.accent.withValues(alpha: .34) : const Color(0x00000000), borderRadius: l.br(16)),
                   ),
                   Icon(it.$1, size: 24, color: app.tab == i ? l.ink : l.ink2),
-                  if (i == 2) Positioned(top: 1, right: 16, child: Dot(l.warn)),
+                  if (i == 2 && _warnCount() > 0) Positioned(top: -3, right: 8, child: _CountBadge(_warnCount(), l.warn, l.paper)),
                   if (i == 3 && app.update != null) Positioned(top: 1, right: 16, child: Dot(l.accent)),
                 ]),
                 const SizedBox(height: 3),
@@ -313,8 +347,8 @@ class TopTabs extends StatelessWidget {
                         child: Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
                           Row(mainAxisSize: MainAxisSize.min, children: [
                             invertContent(lit ? inv.on : null, Text(it.$2, maxLines: 1, style: l.text(13, weight: 600, color: on ? l.onAccent : l.ink2, lh: 18).copyWith(shadows: const []))),
-                            if (i == 2) ...[const SizedBox(width: 6), Dot(l.warn)],
                           ]),
+                          if (i == 2 && _warnCount() > 0) Positioned(top: -6, right: -10, child: _CountBadge(_warnCount(), l.warn, l.paper)),
                           if (lit && on) Positioned(bottom: -4, child: selectedMark(l)),
                         ]),
                       );

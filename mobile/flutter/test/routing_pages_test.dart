@@ -311,13 +311,13 @@ void main() {
       ..sub = 'ai';
     await tester.pumpWidget(_host(app, _card(app)));
     await tester.pump(const Duration(seconds: 1));
-    await tester.tap(find.text('自动'));
+    await tester.tap(find.text('自动最快'));
     await _settle(tester);
     await tester.tap(find.text('顺序备用'));
     await _settle(tester);
     expect(app.sheet, isNull);
     expect(app.route('ai').policy, 'order');
-    expect(find.text('备用'), findsOneWidget);
+    expect(find.text('顺序备用'), findsOneWidget);
   });
 
   testWidgets('a built-in service takes rules, and a kind is left to be worked out', (tester) async {
@@ -544,7 +544,7 @@ void main() {
     await _settle(tester);
     await tester.tap(find.text('添加服务'));
     await _settle(tester);
-    expect(find.text('新建服务'), findsOneWidget);
+    expect(find.text('＋ 新建服务'), findsOneWidget);
     await tester.tap(find.text('OpenAI'));
     await _settle(tester);
     expect(_ops.single, containsPair('op', 'moveService'));
@@ -559,7 +559,7 @@ void main() {
     await _settle(tester);
     await tester.tap(find.text('添加服务'));
     await _settle(tester);
-    await tester.tap(find.text('导入规则集'));
+    await tester.tap(find.text('＋ 导入规则集'));
     await _settle(tester);
     return app;
   }
@@ -745,7 +745,7 @@ void main() {
     await _settle(tester);
     await paste(tester, 'https://rules.example.com/ChinaDNS.yaml');
     expect(find.text('这像是规则集的链接。添加规则只会加上域名 rules.example.com，不会用里面的规则。'), findsOneWidget);
-    await tester.tap(find.text('导入规则集'));
+    await tester.tap(find.text('＋ 导入规则集'));
     await _settle(tester);
     expect(_ops, isEmpty, reason: 'no domain rule was added');
     expect(_setCalls.single.$1, 'checkRuleSet');
@@ -780,7 +780,7 @@ void main() {
         await _settle(tester);
         await tester.tap(find.text(tr('添加服务', 'Add a service')));
         await _settle(tester);
-        await tester.tap(find.text(tr('导入规则集', 'Import rule set')));
+        await tester.tap(find.text(tr('＋ 导入规则集', '+ Import rule set')));
         await _settle(tester);
         await paste(tester, link);
         expect(tester.takeException(), isNull, reason: link);

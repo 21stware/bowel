@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart' show Tooltip;
 
 import '../app/i18n.dart';
 import '../app/sample.dart';
@@ -90,7 +91,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
     // has, isn't offered.
     final dev = Shell.instance;
     return Row(children: [
-      Expanded(child: SearchField(key: const ValueKey('add'), controller: app.providerField, hint: tr('粘贴订阅链接或节点链接', 'Paste a subscription or node link'), label: tr('添加 Provider', 'Add Provider'), icon: false, onSubmitted: app.addProvider)),
+      Expanded(child: SearchField(key: const ValueKey('add'), controller: app.providerField, hint: tr('粘贴订阅链接或节点链接', 'Paste a subscription or node link'), label: tr('添加提供商', 'Add provider'), icon: false, onSubmitted: app.addProvider)),
       if (dev.tv && !_phoneFirst(app)) ...[const SizedBox(width: 8), Btn(tr('从手机发送链接', 'Send a link from a phone'), kind: BtnKind.outline, minH: 44, padH: 13, fontSize: 13.5, onTap: () => receiveSheet(app))],
       if (dev.camera) ...[const SizedBox(width: 8), square('scan', tr('扫描二维码', 'Scan QR code'), app.scanLink)],
       const SizedBox(width: 8),
@@ -125,7 +126,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
     final app = widget.app;
     final l = Skin.of(context);
     return ListPage(
-      title: 'Provider',
+      title: tr('提供商', 'Providers'),
       dock: _dock(l, app),
       dockH: 66,
       list: (bottom) => CustomScrollView(
@@ -213,18 +214,18 @@ void _more(AppState app, ProviderInfo p) {
       case 'enable':
         app.setProviderEnabled(p, !p.enabled);
       case 'delete':
-        confirmSheet(app, tr('删除 {0}', 'Delete {0}', [p.name]), tr('删除', 'Delete'), () => app.deleteProvider(p), body: tr('它的 {0} 个节点会一起移除。', 'Its {0} nodes are removed with it.', [p.nodes]));
+        confirmSheet(app, tr('删除 {0}', 'Delete {0}', [p.name]), tr('删除', 'Delete'), () => app.showUndo(tr('将在 5 秒后删除，点「撤销」取消', 'Deleting in 5 seconds; press Undo to keep it'), () => app.deleteProvider(p)), body: tr('它的 {0} 个节点会一起移除。', 'Its {0} nodes are removed with it.', [p.nodes]));
     }
   });
 }
 
 Widget _tinyActs(Look l, AppState app, ProviderInfo p, {String? note}) {
-  Widget tiny(String t, BtnKind k, VoidCallback onTap) => Padding(padding: const EdgeInsets.only(left: 6), child: Btn(t, kind: k, minH: 36, padH: 11, fontSize: 13, onTap: onTap));
+  Widget tiny(String t, BtnKind k, VoidCallback? onTap) => Padding(padding: const EdgeInsets.only(left: 6), child: Btn(t, kind: k, minH: 36, padH: 11, fontSize: 13, onTap: onTap));
   return Padding(
     padding: const EdgeInsets.fromLTRB(16, 2, 12, 10),
     child: Row(children: [
       if (note != null) Expanded(child: Line1(note, l.text(12.5, color: l.mute, lh: 18))) else const Spacer(),
-      if (p.subscription) tiny(tr('更新', 'Update'), BtnKind.quiet, () => app.updateProvider(p)),
+      if (p.subscription) tiny(app.updatingId == p.id ? tr('更新中', 'Updating') : tr('更新', 'Update'), BtnKind.quiet, app.updatingId == p.id ? null : () => app.updateProvider(p)),
       tiny(tr('更多', 'More'), BtnKind.quiet, () => _more(app, p)),
     ]),
   );
@@ -391,8 +392,12 @@ class _ProviderTileState extends State<_ProviderTile> with SingleTickerProviderS
   void dispose() {
     _curve.dispose();
     _c.dispose();
+    _rn.dispose();
     super.dispose();
   }
+
+  bool _renaming = false;
+  final _rn = TextEditingController();
 
   Map<String, List<Node>> _groups(List<Node> ns) {
     final out = <String, List<Node>>{};
@@ -411,7 +416,28 @@ class _ProviderTileState extends State<_ProviderTile> with SingleTickerProviderS
         padding: EdgeInsets.fromLTRB(16, 10, 16, _isOpen ? 10 : 0),
         decoration: BoxDecoration(color: l.paper, border: _isOpen ? Border(bottom: BorderSide(color: l.hair2)) : null),
         child: Row(children: [
-          Expanded(child: Line1(p.name, l.text(15, weight: 600, lh: 21))),
+          Expanded(
+            child: _renaming
+                ? BareField(
+                    hint: tr('提供商名称', 'Provider name'),
+                    controller: _rn,
+                    autofocus: true,
+                    onSubmitted: (v) async {
+                      final name = v.trim();
+                      if (name.isNotEmpty && name != p.name) {
+                        await widget.app.renameProvider(p, name);
+                      }
+                      if (mounted) setState(() => _renaming = false);
+                    },
+                  )
+                : GestureDetector(
+                    onLongPress: () {
+                      _rn.text = p.name;
+                      setState(() => _renaming = true);
+                    },
+                    child: Line1(p.name, l.text(15, weight: 600, lh: 21)),
+                  ),
+          ),
           if (p.warn != null) ...[Dot(l.warn), const SizedBox(width: 8)],
           Text(tr('{0} 个节点', count == 1 ? '{0} node' : '{0} nodes', [count]), style: l.text(12.5, color: l.mute, lh: 18)),
           const SizedBox(width: 8),
@@ -445,7 +471,12 @@ class _ProviderTileState extends State<_ProviderTile> with SingleTickerProviderS
               decoration: BoxDecoration(color: l.paper2, borderRadius: BorderRadius.circular(3)),
               child: FractionallySizedBox(widthFactor: p.used! / 100, heightFactor: 1, child: ColoredBox(color: p.used! > 90 ? l.warn : l.ink2)),
             ),
-          Text('${p.enabled ? p.kind : tr('已停用', 'Disabled')}${p.usage != null ? ' · ${p.usage}' : ''}${p.source.isNotEmpty ? ' · ${p.source}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: s),
+          Builder(builder: (_) {
+            final base = '${p.enabled ? p.kind : tr('已停用', 'Disabled')}${p.usage != null ? ' · ${p.usage}' : ''}';
+            final shown = '$base${p.source.isNotEmpty ? ' · ${midEllipsis(p.source, max: 34)}' : ''}';
+            final full = '$base${p.source.isNotEmpty ? ' · ${p.source}' : ''}';
+            return Tooltip(message: full, waitDuration: const Duration(milliseconds: 500), child: Text(shown, maxLines: 1, overflow: TextOverflow.ellipsis, style: s));
+          }),
           if (p.chain != null) ...[
             Text(chainLine(p.chain!), maxLines: 2, overflow: TextOverflow.ellipsis, style: s),
             if (p.chain!.now.isNotEmpty) Text('${tr('当前入口', 'Current entry')} · ${p.chain!.now}', maxLines: 1, overflow: TextOverflow.ellipsis, style: s),

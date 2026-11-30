@@ -25,6 +25,18 @@ import (
 	"github.com/oboo/moho/internal/qr"
 )
 
+// midEllipsis shortens s in the middle, keeping its head and tail, so a URL's
+// host and the last part of its path stay visible. Counts runes, not bytes.
+func midEllipsis(s string, max int) string {
+	r := []rune(s)
+	if len(r) <= max {
+		return s
+	}
+	tail := (max - 1) * 2 / 5
+	head := max - 1 - tail
+	return string(r[:head]) + "…" + string(r[len(r)-tail:])
+}
+
 type providersUI struct {
 	input string // the add bar's text
 	focus bool   // give the add bar the focus in the next frame
@@ -492,10 +504,10 @@ func (u *UI) moveProvider(id, to string) {
 
 func (u *UI) provName(c *ui.Context, p *pal, pv ProviderView, busy bool, nodes []NodeView) {
 	ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
-		shimmer(disp(ui.Text(c, pv.Name), p).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(1), busy, p)
+		shimmer(disp(ui.Text(c, midEllipsis(pv.Name, 26)), p).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(1).Tooltip(pv.Name), busy, p)
 		src := provKindWord(pv.Kind)
 		if pv.Source != "" {
-			src += " · " + pv.Source
+			src += " · " + midEllipsis(pv.Source, 48)
 		}
 		if pv.Chain != nil {
 			src += " · " + chainLine(pv.Chain)
@@ -853,7 +865,7 @@ func (u *UI) provNodes(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView)
 			cols(
 				func() { flagBadge(c, p, nodeFlag(n), 11) },
 				func() {
-					ui.Text(c, n.Display).FontSize(12.5).FontWeight(700).TextColor(p.ink).MaxLines(1).Shrink(1)
+					ui.Text(c, midEllipsis(n.Display, 20)).FontSize(12.5).FontWeight(700).TextColor(p.ink).MaxLines(1).Shrink(1)
 					if n.MissingDialer != "" {
 						ui.Text(c, fmt.Sprintf(i18n.T("经 %s", "via %s"), n.MissingDialer)).FontSize(11).TextColor(p.signal).NoWrap().Shrink(0)
 					}
@@ -898,10 +910,11 @@ func (u *UI) provNodes(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView)
 		})
 	}
 	u.provHidden(c, p, pv)
+
 	// The source, and the name.
 	ui.Row(c).Gap(8).Padding(10, 0, 0, 0).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, i18n.T("来源", "Source")).FontSize(12).TextColor(p.mute)
-		src := pv.Source
+		src := midEllipsis(pv.Source, 56)
 		if src == "" {
 			src = map[string]string{"link": i18n.T("粘贴的节点链接", "Pasted node links"), "file": i18n.T("本地文件", "Local file")}[pv.Kind]
 		}

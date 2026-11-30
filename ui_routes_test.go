@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
+	"math"
 	"slices"
 	"strings"
 	"testing"
@@ -601,7 +602,10 @@ func TestScopeChipsKeepTheirWidth(t *testing.T) {
 	tt.Frame()
 	tt.Advance(50 * time.Millisecond)
 	for i, now := range chips(" 0") {
-		if now != was[i] {
+		a, b := was[i], now
+		// Sub-pixel: on a scaled display the two runs can differ in the last
+		// fraction of a point. What the test is about is the chip's width.
+		if math.Abs(float64(a.X-b.X)) > .5 || math.Abs(float64(a.Y-b.Y)) > .5 || math.Abs(float64(a.W-b.W)) > .5 || math.Abs(float64(a.H-b.H)) > .5 {
 			t.Errorf("%s: %+v with one node, %+v with none", regions[i], was[i], now)
 		}
 	}

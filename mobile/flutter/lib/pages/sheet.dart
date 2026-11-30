@@ -107,12 +107,16 @@ class PickOption<T> {
 }
 
 /// A list to pick one from. Long lists get a search.
-void pickSheet<T>(AppState app, String title, List<PickOption<T>> options, void Function(T) onPick, {T? value, bool search = false}) {
-  app.showSheet((_) => _PickList<T>(app: app, title: title, options: options, onPick: onPick, value: value, search: search));
+///
+/// footer sits under the search: an action of the list's own, such as the
+/// test run the desktop's node list has. keepOpen leaves the sheet up after
+/// a pick, for a list that ticks several.
+void pickSheet<T>(AppState app, String title, List<PickOption<T>> options, void Function(T) onPick, {T? value, bool search = false, Widget? footer, bool keepOpen = false, bool Function(T)? checked}) {
+  app.showSheet((_) => _PickList<T>(app: app, title: title, options: options, onPick: onPick, value: value, search: search, footer: footer, keepOpen: keepOpen, checked: checked));
 }
 
 class _PickList<T> extends StatefulWidget {
-  const _PickList({super.key, required this.app, required this.title, required this.options, required this.onPick, this.value, this.search = false});
+  const _PickList({super.key, required this.app, required this.title, required this.options, required this.onPick, this.value, this.search = false, this.footer, this.keepOpen = false, this.checked});
 
   final AppState app;
   final String title;
@@ -120,6 +124,11 @@ class _PickList<T> extends StatefulWidget {
   final void Function(T) onPick;
   final T? value;
   final bool search;
+  final Widget? footer;
+  final bool keepOpen;
+  // checked marks several at once (a keepOpen list that ticks); null marks the
+  // one value, as a single-choice list does.
+  final bool Function(T)? checked;
 
   @override
   State<_PickList<T>> createState() => _PickListState<T>();
@@ -146,11 +155,12 @@ class _PickListState<T> extends State<_PickList<T>> {
           maxWidth: c.maxWidth + 24,
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 12), clipBehavior: Clip.none, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
           for (final o in shown)
-            FocusMark(o.value == widget.value ? 'picked' : '', child: Tap(
+            FocusMark((widget.checked?.call(o.value) ?? (o.value == widget.value)) ? 'picked' : '', child: Tap(
               bleed: 12,
               onTap: () {
-                widget.app.closeSheet();
+                if (!widget.keepOpen) widget.app.closeSheet();
                 widget.onPick(o.value);
+                if (widget.keepOpen) setState(() {}); // a tick shows at once
               },
               child: Container(
                 constraints: const BoxConstraints(minHeight: 48),
@@ -164,7 +174,7 @@ class _PickListState<T> extends State<_PickList<T>> {
                       if (o.sub != null) Text(o.sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: l.text(12.5, color: l.mute, lh: 17)),
                     ]),
                   ),
-                  if (o.value == widget.value) Ic('check', size: 18, color: l.ink),
+                  if (widget.checked?.call(o.value) ?? (o.value == widget.value)) Ic('check', size: 18, color: l.ink),
                 ]),
               ),
             )),
@@ -172,17 +182,18 @@ class _PickListState<T> extends State<_PickList<T>> {
         ))),
       ),
       if (widget.search) ...[const SizedBox(height: 8), SearchField(hint: tr('搜索', 'Search'), onChanged: (v) => setState(() => _q = v))],
+      if (widget.footer != null) ...[const SizedBox(height: 10), widget.footer!],
     ]);
   }
 }
 
 /// Asks for a line, or several, of text.
-void inputSheet(AppState app, String title, void Function(String) onSave, {String? hint, String initial = '', String? note, String? action, int? maxLines = 1, TextInputType? keyboard}) {
-  app.showSheet((_) => _Input(app: app, title: title, onSave: onSave, hint: hint ?? '', initial: initial, note: note, action: action ?? tr('保存', 'Save'), maxLines: maxLines, keyboard: keyboard));
+void inputSheet(AppState app, String title, void Function(String) onSave, {String? hint, String initial = '', String? note, String? action, int? maxLines = 1, TextInputType? keyboard, bool secret = false}) {
+  app.showSheet((_) => _Input(app: app, title: title, onSave: onSave, hint: hint ?? '', initial: initial, note: note, action: action ?? tr('保存', 'Save'), maxLines: maxLines, keyboard: keyboard, secret: secret));
 }
 
 class _Input extends StatefulWidget {
-  const _Input({required this.app, required this.title, required this.onSave, required this.hint, required this.initial, this.note, required this.action, this.maxLines, this.keyboard});
+  const _Input({required this.app, required this.title, required this.onSave, required this.hint, required this.initial, this.note, required this.action, this.maxLines, this.keyboard, this.secret = false});
 
   final AppState app;
   final String title, hint, initial, action;
@@ -190,6 +201,7 @@ class _Input extends StatefulWidget {
   final void Function(String) onSave;
   final int? maxLines;
   final TextInputType? keyboard;
+  final bool secret;
 
   @override
   State<_Input> createState() => _InputState();
@@ -197,6 +209,7 @@ class _Input extends StatefulWidget {
 
 class _InputState extends State<_Input> {
   late final _c = TextEditingController(text: widget.initial);
+  late bool _hidden = widget.secret;
 
   @override
   void dispose() {
@@ -222,7 +235,13 @@ class _InputState extends State<_Input> {
           constraints: BoxConstraints(minHeight: many ? 120 : 44),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
           decoration: BoxDecoration(color: l.paper2, borderRadius: l.br(11)),
-          child: BareField(hint: widget.hint, controller: _c, maxLines: widget.maxLines, autofocus: true, keyboardType: many ? TextInputType.multiline : widget.keyboard, onSubmitted: many ? null : (_) => _save()),
+          child: Row(children: [
+            Expanded(child: BareField(hint: widget.hint, controller: _c, maxLines: widget.maxLines, autofocus: true, keyboardType: many ? TextInputType.multiline : widget.keyboard, obscure: _hidden, onSubmitted: many ? null : (_) => _save())),
+            if (widget.secret) ...[
+              const SizedBox(width: 8),
+              IconBox(_hidden ? 'eye' : 'eyeoff', label: _hidden ? tr('显示密码', 'Show password') : tr('隐藏密码', 'Hide password'), onTap: () => setState(() => _hidden = !_hidden)),
+            ],
+          ]),
         ),
       ),
       const SizedBox(height: 10),
@@ -243,7 +262,7 @@ void confirmSheet(AppState app, String title, String action, VoidCallback onYes,
         Expanded(child: Btn(tr('取消', 'Cancel'), expand: true, minH: 44, onTap: app.closeSheet)),
         const SizedBox(width: 8),
         Expanded(
-          child: Btn(action, kind: BtnKind.accent, expand: true, minH: 44, onTap: () {
+          child: Btn(action, kind: BtnKind.danger, expand: true, minH: 44, onTap: () {
             app.closeSheet();
             onYes();
           }),

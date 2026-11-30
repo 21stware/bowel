@@ -76,7 +76,7 @@ class PhoneSettings implements ReceiverPanel {
     final rename = list.isEmpty
         ? ''
         : '<h2>${_h(tr('重命名', 'Rename'))}</h2>${list.map((p) => _form('rename', 'prov', '<div class="row"><div>${_field('name', p.name, value: p.name)}</div></div><input type="hidden" name="id" value="${_h(p.id)}">', tr('改名', 'Rename'))).join()}';
-    return _section('prov', 'Provider', add + rename, open: list.isEmpty);
+    return _section('prov', tr('提供商', 'Providers'), add + rename, open: list.isEmpty);
   }
 
   /// The services a rule can go into, by route group.

@@ -40,7 +40,9 @@ class ExitName extends StatelessWidget {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       FlagDot(node.flag, fs * .92),
       SizedBox(width: fs * .3),
-      Flexible(child: Line1(node.name, style)),
+      // The whole name shows: it shrinks to fit the row rather than ending in
+      // "…", so "…-ipv6" and its like keep the part that tells nodes apart.
+      Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Line1(node.name, style))),
     ]);
   }
 }
@@ -220,7 +222,7 @@ Widget _noteF(Look l, String text) => Line1(text, l.text(13, color: l.mute, lh: 
 /// a phone, so it shows the current one and asks in a sheet.
 Widget _strategyBtn(AppState s, RouteCfg r) => Builder(builder: (context) {
       final l = Skin.of(context);
-      final name = switch (r.policy) { 'order' => tr('备用', 'Backup'), 'fixed' => tr('固定', 'Fixed'), _ => tr('自动', 'Auto') };
+      final name = switch (r.policy) { 'order' => tr('顺序备用', 'Backup order'), 'fixed' => tr('固定节点', 'Fixed node'), _ => tr('自动最快', 'Fastest') };
       return Btn(
         name,
         minH: 44,
@@ -685,6 +687,9 @@ class _RoutesCard extends StatelessWidget {
 
 List<Widget> _pickerFoot(AppState s, RouteCfg r) => [
       _strategyBtn(s, r),
+      IconBox('sort', on: s.nodeSort == 'latency', label: tr('按延迟排序', 'Sort by delay'), onTap: () => s.set(() {
+            s.nodeSort = s.nodeSort == 'latency' ? '' : 'latency';
+          })),
       IconBox('search', on: s.searching, label: tr('搜索节点', 'Search nodes'), onTap: () => s.set(() {
             s.searching = !s.searching;
             s.nodeQuery = '';
@@ -769,8 +774,10 @@ class _PickerList extends StatelessWidget {
     final list = nodes.where((n) {
       final inRegion = s.region == 'all' || (s.region == 'none' ? n.flag.isEmpty : n.flag == s.region);
       return inRegion && (q.isEmpty || n.name.toLowerCase().contains(q));
-    }).toList()
-      ..sort(byLatencyOn(route.id));
+    }).toList();
+    // The subscription's own order, unless the list is asked to sort: a list
+    // that re-sorts itself as tests finish moves the row under the finger.
+    if (s.nodeSort == 'latency') list.sort(byLatencyOn(route.id));
     if (list.isEmpty) return Center(child: Text(tr('没有匹配的节点', 'No matching nodes'), style: l.text(14, color: l.mute, lh: 20)));
     return ListView.builder(
       clipBehavior: Clip.none,
@@ -821,11 +828,27 @@ class _PickRow extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 6, 14, 6),
         decoration: BoxDecoration(color: on ? l.hover : null, border: Border(bottom: BorderSide(color: l.hair2))),
         child: Row(children: [
+          // The tick is how a node is fixed: the row scrolls and takes
+          // drags, so a tap anywhere on it is not a target to aim at.
+          GestureDetector(
+            onTap: () => s.pickNode(route.id, n.name),
+            child: Container(
+              width: 20,
+              height: 20,
+              decoration: BoxDecoration(
+                color: on ? l.ink : null,
+                border: Border.all(color: on ? l.ink : l.hair, width: 1.5),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: on ? Ic('check', size: 13, color: l.paper) : null,
+            ),
+          ),
+          const SizedBox(width: 11),
           FlagDot(n.flag, 24),
           const SizedBox(width: 11),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Shim(active: switching, child: _flyText('pick-${n.name}', n.name, l.text(15, weight: 600, lh: 22))),
+              Shim(active: switching, child: _flyText('pick-${n.name}', midEllipsis(n.name, max: 24), l.text(15, weight: 600, lh: 22))),
               if (switching)
                 Text(tr('正在切换', 'Switching'), style: sub)
               else
@@ -845,7 +868,6 @@ class _PickRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 11),
-          SizedBox(width: 17, child: on ? Ic('check', size: 17, color: l.ink) : null),
         ]),
       ),
       )),
@@ -1121,24 +1143,31 @@ class _HeroCard extends StatelessWidget {
     return SizedBox(
       height: 44,
       child: Row(children: [
-        Shim(
-          active: busy,
-          child: FlyTag(
-            id: 'ms-default',
-            text: n.delay > 0 ? '${n.delay}ms' : value,
-            style: msStyle,
-            build: (x) => Text.rich(TextSpan(style: x, children: [TextSpan(text: value), if (n.delay > 0) TextSpan(text: ' ms', style: l.text(13, color: l.mute, lh: 32))]), strutStyle: strutOf(x!), maxLines: 1, softWrap: false),
+        // The reading takes what is left; the buttons keep their place. No
+        // latency bars beside it: the number is enough, and the room goes to
+        // the controls.
+        Expanded(
+          child: FittedBox(
+            alignment: Alignment.centerLeft,
+            fit: BoxFit.scaleDown,
+            child: Shim(
+              active: busy,
+              child: FlyTag(
+                id: 'ms-default',
+                text: n.delay > 0 ? '${n.delay}ms' : value,
+                style: msStyle,
+                build: (x) => Text.rich(TextSpan(style: x, children: [TextSpan(text: value), if (n.delay > 0) TextSpan(text: ' ms', style: l.text(13, color: l.mute, lh: 32))]), strutStyle: strutOf(x!), maxLines: 1, softWrap: false),
+              ),
+            ),
           ),
         ),
+        const SizedBox(width: 12),
+        Unroll(step: 4, child: Btn(tr('换节点', 'Change node'), kind: BtnKind.accent, onTap: () => s.open('hero'))),
         const SizedBox(width: 10),
-        Unroll(child: LatencyBars(n.history)),
-        const Spacer(),
         Unroll(
           step: 2,
-          child: Btn(tr('自动', 'Auto'), kind: r0.auto ? BtnKind.quiet : BtnKind.outline, leading: r0.auto ? Ic('check', size: 15, color: l.ink) : null, onTap: () => s.toggleAuto('default')),
+          child: Btn(tr('自动选最快', 'Auto-pick fastest'), kind: r0.auto ? BtnKind.quiet : BtnKind.outline, leading: r0.auto ? Ic('check', size: 15, color: l.ink) : null, onTap: () => s.toggleAuto('default')),
         ),
-        const SizedBox(width: 10),
-        Unroll(step: 4, child: Btn(tr('换节点', 'Change node'), kind: BtnKind.accent, onTap: () => s.open('hero'))),
       ]),
     );
   }

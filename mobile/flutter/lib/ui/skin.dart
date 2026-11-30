@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show PlatformDispatcher;
+import 'dart:ui' show PlatformDispatcher, FontFeature;
 
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/widgets.dart';
@@ -266,6 +266,9 @@ class Look {
       height: (lh ?? size * 1.5) / size,
       leadingDistribution: TextLeadingDistribution.even,
       letterSpacing: ls * size,
+      // Tabular figures: a number keeps its width as it changes, so delays,
+      // rates and sizes do not jitter and their columns stay aligned.
+      fontFeatures: const [FontFeature.tabularFigures()],
       shadows: glowing || display ? textGlow : null,
       decoration: TextDecoration.none,
     );

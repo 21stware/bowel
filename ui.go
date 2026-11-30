@@ -45,6 +45,9 @@ type UI struct {
 	tick   Tick
 
 	page   string // home, activity, providers
+	// cmdOpen is the command palette; cmdQ its search.
+	cmdOpen bool
+	cmdQ    string
 	toasts []string
 	// seeing is the list the frame being drawn adds to, drawn each window's
 	// last one, and seen what the app was told of each (watch).
@@ -342,6 +345,7 @@ func (u *UI) view(c *ui.Context) {
 		c.OnShortcut(ui.Cmd, ui.Key2, func() { u.page = "activity" })
 		c.OnShortcut(ui.Cmd, ui.Key3, func() { u.page = "providers" })
 		c.OnShortcut(ui.Cmd, ui.Key4, func() { u.page = "routes" })
+		c.OnShortcut(ui.Cmd, ui.KeyK, func() { u.cmdOpen = true })
 		// ⌘V outside a text field, on another page, with a link or node list on
 		// the clipboard: open Provider with it in the add bar. Provider's own
 		// page handles ⌘V itself.
@@ -380,6 +384,7 @@ func (u *UI) view(c *ui.Context) {
 		skinDeco(c, p)
 		u.quitDialog(c, p)
 		u.lockDialog(c, p)
+		u.commandPalette(c, p)
 	})
 	// Escape with nothing left to step back from puts the window away, as
 	// its × does. Declared after the pages, whose steps back come first,

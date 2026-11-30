@@ -29,6 +29,9 @@ const _icons = {
   'down': '<path d="m6 9 6 6 6-6"/>',
   'copy': '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5.500 15H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v.500"/>',
   'lock': '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  'sort': '<path d="M5 7h9M5 12h6M5 17h3"/><path d="M17 5v14m0 0 3-3m-3 3-3-3"/>',
+  'eye': '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  'eyeoff': '<path d="M3 3l18 18"/><path d="M10.6 10.6a3 3 0 0 0 4.2 4.2"/><path d="M9.9 5.2A10.9 10.9 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 3.9M6.3 6.3A17.5 17.5 0 0 0 2 12s3.5 7 10 7a10.8 10.8 0 0 0 4.2-.8"/>',
 };
 
 /// The exit lock beside a route group's name: it leaves by a node or not at all.
@@ -195,6 +198,18 @@ class Line1 extends StatelessWidget {
       Text(text, style: style, strutStyle: strutOf(style), maxLines: 1, softWrap: false, textAlign: align, overflow: clip ? TextOverflow.clip : TextOverflow.ellipsis);
 }
 
+/// Shortens s in the middle, keeping its head and tail, so the end that tells
+/// names apart (a suffix, a port, a path's last part) stays visible. Counts
+/// runes, so a CJK name is not cut inside a character.
+String midEllipsis(String s, {int max = 24}) {
+  final r = s.runes.toList();
+  if (r.length <= max) return s;
+  final tail = (max - 1) * 2 ~/ 5; // a bit more than a third, for the tail
+  final head = max - 1 - tail;
+  String sub(Iterable<int> it) => String.fromCharCodes(it);
+  return '${sub(r.take(head))}…${sub(r.skip(r.length - tail))}';
+}
+
 class Dot extends StatelessWidget {
   const Dot(this.color, {super.key});
   final Color color;
@@ -333,7 +348,7 @@ class Chip extends StatelessWidget {
         return AnimatedContainer(
           duration: keyDriven ? focusMotion(context) : Duration.zero,
           curve: focusCurve,
-          constraints: const BoxConstraints(minHeight: 36),
+          constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(color: lit ? inv.fill : (on ? l.ink : const Color(0x00000000)), borderRadius: l.br(18)),
           child: _withMark(
@@ -357,7 +372,7 @@ class Chip extends StatelessWidget {
 enum BtnKind { accent, outline, quiet, danger, plain }
 
 class Btn extends StatelessWidget {
-  const Btn(this.text, {super.key, required this.onTap, this.kind = BtnKind.quiet, this.minH = 40, this.padH = 14, this.fontSize = 14, this.leading, this.expand = false, this.child});
+  const Btn(this.text, {super.key, required this.onTap, this.kind = BtnKind.quiet, this.minH = 44, this.padH = 14, this.fontSize = 14, this.leading, this.expand = false, this.child});
 
   final String text;
   final VoidCallback? onTap;
@@ -722,7 +737,7 @@ class _SearchFieldState extends State<SearchField> {
 
 /// A borderless text input in the skin's type.
 class BareField extends StatefulWidget {
-  const BareField({super.key, required this.hint, this.controller, this.onChanged, this.label, this.maxLines = 1, this.keyboardType, this.autofocus = false, this.onSubmitted, this.liftBox = true, this.onLit});
+  const BareField({super.key, required this.hint, this.controller, this.onChanged, this.label, this.maxLines = 1, this.keyboardType, this.autofocus = false, this.onSubmitted, this.liftBox = true, this.onLit, this.obscure = false});
 
   final String hint;
   final TextEditingController? controller;
@@ -732,6 +747,8 @@ class BareField extends StatefulWidget {
   final int? maxLines;
   final TextInputType? keyboardType;
   final bool autofocus;
+  // A secret: the characters are masked until the eye is pressed.
+  final bool obscure;
 
   /// Focused, lifts the filled box the field sits in. Off where that box
   /// holds more than the field and lifts itself, from [onLit].
@@ -819,8 +836,9 @@ class _BareFieldState extends State<BareField> {
               cursorColor: l.accent,
               maxLines: widget.maxLines,
               keyboardType: widget.keyboardType,
+              obscureText: widget.obscure,
               autocorrect: false,
-              enableSuggestions: widget.keyboardType != TextInputType.visiblePassword,
+              enableSuggestions: !widget.obscure && widget.keyboardType != TextInputType.visiblePassword,
               onChanged: widget.onChanged,
               onSubmitted: widget.onSubmitted,
               keyboardAppearance: l.isDark ? Brightness.dark : Brightness.light,

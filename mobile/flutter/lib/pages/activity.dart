@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart' show Tooltip;
 
 import '../app/i18n.dart';
 import '../app/sample.dart';
@@ -136,6 +137,21 @@ class _ActivityPageState extends State<ActivityPage> {
   }
 
   Widget _conns(Look l, AppState app, List<(int, Conn)> rows, double bottom) {
+    if (rows.isEmpty) {
+      return ListView(padding: EdgeInsets.only(bottom: bottom), children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 72, 24, 0),
+          child: Column(children: [
+            Ic('search', size: 26, color: l.mute),
+            const SizedBox(height: 10),
+            Text(tr('还没有连接', 'No connections yet'), style: l.text(14, color: l.mute, lh: 20)),
+            const SizedBox(height: 4),
+            Text(tr('打开应用或访问网站后，连接会出现在这里', 'Open an app or a site, and its connections appear here'),
+                textAlign: TextAlign.center, style: l.text(12.5, color: l.mute, lh: 18)),
+          ]),
+        ),
+      ]);
+    }
     return ListView(padding: EdgeInsets.only(bottom: bottom), clipBehavior: Clip.none, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
       for (final (i, c) in rows) _ConnRow(key: ValueKey(i), app: app, index: i, c: c),
       Padding(padding: const EdgeInsets.all(12), child: Text(tr('{0} 条连接', stats.active == 1 ? '{0} connection' : '{0} connections', [stats.active]), textAlign: TextAlign.center, style: l.text(12.5, color: l.mute, lh: 18))),
@@ -239,7 +255,7 @@ class _ConnRow extends StatelessWidget {
         child: Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Line1(c.host, l.text(15, weight: 600, color: failed ? l.signalT : l.ink, lh: 21)),
+              Tooltip(message: c.host, waitDuration: const Duration(milliseconds: 500), child: Line1(c.host, l.text(15, weight: 600, color: failed ? l.signalT : l.ink, lh: 21))),
               Row(children: [
                 Square(l.route(c.route), size: 8, radius: 2),
                 const SizedBox(width: 4),
