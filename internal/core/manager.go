@@ -81,6 +81,9 @@ type Manager struct {
 	// ReloadWait is how long Apply waits for a running core to answer a
 	// reload; 0 is 15 s. See Loading for what happens after.
 	ReloadWait time.Duration
+	// LoadSettle is how long a reload that was never answered is still
+	// believed to be loading; 0 is 2 minutes. See Loading.
+	LoadSettle time.Duration
 
 	// OnStatus and OnTraffic are called from the manager's goroutines.
 	OnStatus func(Status)
@@ -126,8 +129,9 @@ type Manager struct {
 	status    Status
 	listenErr string // the proxy port the running core could not open
 	tunErr    string // why the running core could not bring the TUN device up
-	loading   bool   // see Loading
-	loaded    []byte // the config the running core loaded in full; nil when not known (see Loaded)
+	loading      bool      // see Loading
+	loadingUntil time.Time // when loading stops being believed, if the core never answers again (see Loading)
+	loaded       []byte    // the config the running core loaded in full; nil when not known (see Loaded)
 	timing    ApplyTiming
 	stopping  bool
 	closed    bool // by Close
@@ -387,6 +391,7 @@ func (m *Manager) Apply(cfg []byte) error {
 		}
 		m.mu.Lock()
 		m.loading = false
+		m.loadingUntil = time.Time{}
 		m.mu.Unlock()
 		defer since(&t.Start, time.Now())
 		if err := m.start(); err != nil {
@@ -428,6 +433,10 @@ func (m *Manager) Apply(cfg []byte) error {
 	}
 	m.mu.Lock()
 	m.loading = slow
+	m.loadingUntil = time.Time{}
+	if slow {
+		m.loadingUntil = time.Now().Add(m.loadSettle())
+	}
 	m.mu.Unlock()
 	if slow {
 		m.setLoaded(nil) // not in full yet
@@ -452,13 +461,37 @@ func (m *Manager) Apply(cfg []byte) error {
 func (m *Manager) Loaded(cfg []byte) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.client != nil && m.loaded != nil && !m.loading && m.listenErr == "" && m.tunErr == "" && bytes.Equal(m.loaded, cfg)
+	return m.client != nil && m.loaded != nil && !m.loadingNow() && m.listenErr == "" && m.tunErr == "" && bytes.Equal(m.loaded, cfg)
 }
 
 func (m *Manager) setLoaded(cfg []byte) {
 	m.mu.Lock()
 	m.loaded = slices.Clone(cfg)
+	if cfg != nil { // in full: nothing is loading any more
+		m.loading, m.loadingUntil = false, time.Time{}
+	}
 	m.mu.Unlock()
+}
+
+// loadingNow is Loading for callers that hold mu. A reload that was never
+// answered (the core went quiet while fetching a rule set or a subscription)
+// stops counting as loading after loadSettle, so a stuck flag cannot hide
+// the TUN and connection checks for the rest of the run. Nothing then says
+// the config is in, so the next apply tries it again.
+func (m *Manager) loadingNow() bool {
+	if m.loading && !m.loadingUntil.IsZero() && time.Now().After(m.loadingUntil) {
+		m.loading, m.loadingUntil = false, time.Time{}
+	}
+	return m.loading
+}
+
+const loadSettleDefault = 2 * time.Minute
+
+func (m *Manager) loadSettle() time.Duration {
+	if m.LoadSettle > 0 {
+		return m.LoadSettle
+	}
+	return loadSettleDefault
 }
 
 // ApplyTiming is where the last Apply spent its time. Check is zero when
@@ -483,7 +516,7 @@ func since(d *time.Duration, t time.Time) { *d = time.Since(t) }
 func (m *Manager) Loading() bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	return m.loading
+	return m.loadingNow()
 }
 
 func isTimeout(err error) bool {

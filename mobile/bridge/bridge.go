@@ -590,6 +590,18 @@ func Call(method, payload string) (string, error) {
 			return "", err
 		}
 		return encode(map[string]any{"ok": true})
+	case "webdavPreview":
+		v, err := x.webdavPreview(ctx, args.Mode)
+		if err != nil {
+			return "", err
+		}
+		return encode(v)
+	case "bundlePreview":
+		v, err := x.bundlePreview(ctx, args.Path, args.Password, args.Mode)
+		if err != nil {
+			return "", err
+		}
+		return encode(v)
 	case "exportBundle":
 		p, n, err := x.exportBundle(args.Password)
 		if err != nil {
@@ -630,6 +642,7 @@ type callArgs struct {
 	Regions   []string        `json:"regions"`
 	Providers []string        `json:"providers"`
 	Except    *bool           `json:"exceptProviders"` // setScope's: Providers are left out; unsent keeps it
+	PickNodes *[]string       `json:"pickNodes"`       // setScope's: the nodes Auto picks among; unsent keeps them
 	Order     []string        `json:"order"`
 	Targets   []routes.Target `json:"targets"`
 	Patch     json.RawMessage `json:"patch"`

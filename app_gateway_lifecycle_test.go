@@ -349,7 +349,7 @@ func TestGatewayAutoManualCLIStopsPendingEnable(t *testing.T) {
 	installed, dialogs := true, 0
 	fakeTun(t, &installed, &dialogs)
 	l := fakeLAN(t)
-	f := &gwFake{ready: true, net: gateway.Network{IP: "192.168.1.20", Iface: "en0", Router: "192.168.1.1"}}
+	f := &gwFake{ready: true, fwd: true, net: gateway.Network{IP: "192.168.1.20", Iface: "en0", Router: "192.168.1.1"}}
 	a.gw = gateway.New(f, filepath.Join(a.dataDir, "gateway-before.json"))
 	if _, err := a.settings.Update(func(s *settings.Settings) {
 		s.Gateway, s.Tun, s.Paused, s.SystemProxy = true, true, false, false
@@ -389,7 +389,7 @@ func TestGatewayAutoManualCancelsNewestEnable(t *testing.T) {
 	installed, dialogs := true, 0
 	fakeTun(t, &installed, &dialogs)
 	l := fakeLAN(t)
-	f := &gwFake{ready: true, net: gateway.Network{IP: "192.168.1.20", Iface: "en0", Router: "192.168.1.1"}}
+	f := &gwFake{ready: true, fwd: true, net: gateway.Network{IP: "192.168.1.20", Iface: "en0", Router: "192.168.1.1"}}
 	a.gw = gateway.New(f, filepath.Join(a.dataDir, "gateway-before.json"))
 	if _, err := a.settings.Update(func(s *settings.Settings) {
 		s.Gateway, s.Tun, s.Paused, s.SystemProxy = true, true, false, false

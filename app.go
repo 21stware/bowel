@@ -884,7 +884,7 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 			if a.providers.Problem(p.ID) != "" {
 				continue
 			}
-			refs = append(refs, core.ProviderRef{ID: p.ID, Path: a.providers.Path(p.ID), Only: []string{p.Chain.Landing}, Via: core.EntryGroup(p.ID)})
+			refs = append(refs, core.ProviderRef{ID: p.ID, Path: a.providers.Path(p.ID), Only: []string{p.Chain.Landing}, Via: core.EntryGroup(p.ID), Payload: a.providers.Payload(p.ID)})
 			entries = append(entries, core.Entry{ID: p.ID, Provider: p.Chain.EntryFrom, Nodes: a.providers.EntryNodes(p.ID), Fastest: p.Chain.Entry == ""})
 			continue
 		}
@@ -1154,11 +1154,18 @@ func (a *App) disableProxy(ctx context.Context, port int) error {
 	saved.TurnOffDead(func(host string, port int) bool { return osProxy.listening(ctx, host, port) })
 	if err := osProxy.restore(ctx, saved); err != nil {
 		if ctx.Err() != nil {
-			return err
+			return err // the copy stays on disk, for the next launch to finish from
 		}
 		// Never leave it pointing at Moho, whatever else failed.
+		var fallback error
 		if cur, cerr := osProxy.check(port); cerr == nil && cur.Ours {
-			_ = osProxy.disable()
+			fallback = osProxy.disable()
+		}
+		if fallback != nil {
+			// It still points at a core that is gone, and the copy on disk
+			// is the only way back to what the system had: keep it, and say
+			// both failures rather than swallow the fallback's.
+			return errors.Join(err, fallback)
 		}
 		a.dropProxyBackup()
 		return err

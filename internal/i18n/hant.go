@@ -3,6 +3,10 @@ package i18n
 // hantTable is Traditional Chinese as Taiwan writes it, keyed by the Chinese
 // of a T pair.
 var hantTable = map[string]string{
+	"IP 转发没有打开，网关还没有生效：先让网关运行起来，再开启自动分配":      "IP 轉送沒有開啟，閘道還沒生效：先讓閘道運作起來，再開啟自動分配",
+	"53 端口还没有应答 DNS，网关还没有生效：先让网关运行起来，再开启自动分配": "53 連接埠還沒回應 DNS，閘道還沒生效：先讓閘道運作起來，再開啟自動分配",
+	"%s 也在分配地址，设备会在两边之间来回，bowel 已停止分配":        "%s 也在分配位址，裝置會在兩邊之間來回，bowel 已停止分配",
+	"已修改":                    "已修改",
 	"列不出 WebDAV 目录（HTTP %d）": "列不出 WebDAV 目錄（HTTP %d）",
 	"删不掉旧备份（HTTP %d）":        "刪不掉舊備份（HTTP %d）",
 	"配置没有变化，服务器上已经是最新的":      "設定沒有變化，伺服器上已經是最新的",

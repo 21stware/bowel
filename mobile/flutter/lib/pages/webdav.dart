@@ -63,18 +63,37 @@ class _WebdavPageState extends State<WebdavPage> {
     }
   }
 
+  String _previewBody(Map pv) {
+    final n = (pv['providers'] as int?) ?? 0;
+    final add = (pv['added'] as int?) ?? 0;
+    final rem = (pv['removed'] as int?) ?? 0;
+    final sets = (pv['ruleSets'] as int?) ?? 0;
+    final rules = (pv['rules'] as int?) ?? 0;
+    if (pv['mode'] == 'compatible') {
+      return tr('兼容模式：只补本机没有的 Provider，不改现有设置和规则。文件含 {0} 个 Provider（{1} 个本机没有）、{2} 个规则集、{3} 条规则。',
+          'Merge: adds only the Providers this device lacks; existing settings and rules stay. The file holds {0} Providers ({1} new here), {2} rule sets and {3} rules.', [n, add, sets, rules]);
+    }
+    return tr('覆盖模式：用文件替换本机的 Provider、规则和规则集。文件含 {0} 个 Provider（新增 {1}、移除 {2}）、{3} 个规则集、{4} 条规则。',
+        "Overwrite: replaces this device's Providers, rules and rule sets with the file's. The file holds {0} Providers ({1} new, {2} removed), {3} rule sets and {4} rules.", [n, add, rem, sets, rules]);
+  }
+
   Future<void> _restore(String mode) async {
     if (_busy) return;
-    setState(() => _busy = true);
-    final r = await app.ask('webdavRestore', {'mode': mode});
-    if (!mounted) return;
-    setState(() => _busy = false);
-    await _load();
-    if (r is Map && r['ok'] == true) {
-      app.say(mode == 'compatible'
-          ? tr('已从 WebDAV 恢复（兼容：只补了本机没有的 Provider）', 'Restored from WebDAV (merge: only the Providers this device lacked were added)')
-          : tr('已从 WebDAV 恢复配置', 'Configuration restored from WebDAV'));
-    }
+    final pv = await app.ask('webdavPreview', {'mode': mode});
+    if (!mounted || pv is! Map) return;
+    confirmSheet(app, tr('恢复配置', 'Restore configuration'), tr('恢复', 'Restore'), () async {
+      if (!mounted) return;
+      setState(() => _busy = true);
+      final r = await app.ask('webdavRestore', {'mode': mode});
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await _load();
+      if (r is Map && r['ok'] == true) {
+        app.say(mode == 'compatible'
+            ? tr('已从 WebDAV 恢复（兼容：只补了本机没有的 Provider）', 'Restored from WebDAV (merge: only the Providers this device lacked were added)')
+            : tr('已从 WebDAV 恢复配置', 'Configuration restored from WebDAV'));
+      }
+    }, body: _previewBody(pv));
   }
 
   Future<void> _export() async {
@@ -107,17 +126,22 @@ class _WebdavPageState extends State<WebdavPage> {
     if (_busy) return;
     final path = await Shell.instance.pickFile();
     if (path == null) return;
-    setState(() => _busy = true);
-    final r = await app.ask('importBundleFile', {'path': path, 'password': _filePass, 'mode': mode});
-    if (!mounted) return;
-    setState(() => _busy = false);
-    // The import left something to undo: show the row for it.
-    await _load();
-    if (r is Map && r['ok'] == true) {
-      app.say(mode == 'compatible'
-          ? tr('已导入（兼容：只补了本机没有的 Provider）', 'Imported (merge: only the Providers this device lacked were added)')
-          : tr('已导入配置', 'Configuration imported'));
-    }
+    final pv = await app.ask('bundlePreview', {'path': path, 'password': _filePass, 'mode': mode});
+    if (!mounted || pv is! Map) return;
+    confirmSheet(app, tr('导入配置', 'Import configuration'), tr('导入', 'Import'), () async {
+      if (!mounted) return;
+      setState(() => _busy = true);
+      final r = await app.ask('importBundleFile', {'path': path, 'password': _filePass, 'mode': mode});
+      if (!mounted) return;
+      setState(() => _busy = false);
+      // The import left something to undo: show the row for it.
+      await _load();
+      if (r is Map && r['ok'] == true) {
+        app.say(mode == 'compatible'
+            ? tr('已导入（兼容：只补了本机没有的 Provider）', 'Imported (merge: only the Providers this device lacked were added)')
+            : tr('已导入配置', 'Configuration imported'));
+      }
+    }, body: _previewBody(pv));
   }
 
   @override

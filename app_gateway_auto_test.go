@@ -149,7 +149,7 @@ func autoApp(t *testing.T) (*App, *lanFake, *gwFake) {
 	installed, dialogs := true, 0
 	fakeTun(t, &installed, &dialogs)
 	l := fakeLAN(t)
-	f := &gwFake{ready: true}
+	f := &gwFake{ready: true, fwd: true}
 	a := gatewayApp(t, f)
 	a.emitQueued = true // this bare App has nothing to make a snapshot of
 	f.net = gateway.Network{IP: "192.168.1.20", Iface: "en0", Router: "192.168.1.1"}
