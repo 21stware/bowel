@@ -505,6 +505,17 @@ void main() {
     expect(find.byType(GroupPage), findsNothing);
   });
 
+  testWidgets('the default route shows last, under what the rules above missed, wherever the plan keeps it', (tester) async {
+    final app = _app();
+    await tester.pumpWidget(_host(app, RoutesPage(app: app)));
+    await _settle(tester);
+    // The bridge lists it first, as the template does (#346).
+    final def = tester.getTopLeft(find.text('默认')).dy;
+    expect(def, greaterThan(tester.getTopLeft(find.text('拦截')).dy));
+    expect(def, greaterThan(tester.getTopLeft(find.text('以上规则都没命中')).dy));
+    expect(tester.getTopLeft(find.text('AI 服务')).dy, lessThan(tester.getTopLeft(find.text('单项')).dy));
+  });
+
   testWidgets('the first group that can move has nowhere to go up, the last nowhere down', (tester) async {
     final app = _app();
     await tester.pumpWidget(_host(app, RoutesPage(app: app)));
