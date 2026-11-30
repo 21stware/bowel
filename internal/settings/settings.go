@@ -223,7 +223,7 @@ var Defaults = Settings{
 	MixedPort:   7899,
 	Bypass:      []string{"localhost", "127.0.0.1", "*.local", "169.254/16", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "timestamp.apple.com"},
 	LogLevel:    "info",
-	TestURL:     "https://www.gstatic.com/generate_204",
+	TestURL:     "http://cp.cloudflare.com/generate_204",
 	DownloadURL: "https://speed.cloudflare.com/__down?bytes=50000000",
 	Options:     core.DefaultOptions,
 }

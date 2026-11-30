@@ -79,3 +79,24 @@ func TestRefusalsRememberPastTheCoresList(t *testing.T) {
 		t.Fatal("a node that is gone is still refused")
 	}
 }
+
+// One refusal is a verdict, where one test nothing answered is not.
+func TestRefusalIsDownAtOnce(t *testing.T) {
+	now := time.Now()
+	good := mihomo.History{Time: now.Add(-2 * time.Minute), Delay: 90}
+	refusal := mihomo.History{Time: now.Add(-time.Minute)}
+	var r Refusals
+	r.Note(map[string]mihomo.Proxy{"hk": node([]mihomo.History{good, {Time: refusal.Time, Delay: 120}}, map[string][]mihomo.History{"u": {good, refusal}})})
+	if h, ok := r.Last("hk", "u", []mihomo.History{good, refusal}, 30*time.Minute, now); !ok || h.Delay != 0 {
+		t.Errorf("a refusal after a success: %v %v", h, ok)
+	}
+	if h, ok := r.Last("hk", "u", []mihomo.History{good, refusal}, 30*time.Second, now); ok {
+		t.Errorf("an old refusal: %v", h)
+	}
+	if h, ok := (*Refusals)(nil).Last("hk", "u", []mihomo.History{good, refusal}, 30*time.Minute, now); !ok || h.Delay != 90 {
+		t.Errorf("no refusals known, one failure: %v %v", h, ok)
+	}
+	if !Failed([]mihomo.History{good, refusal}) || Failed([]mihomo.History{good}) || Failed(nil) {
+		t.Error("Failed reads the last test")
+	}
+}

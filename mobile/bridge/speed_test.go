@@ -359,10 +359,11 @@ func TestNodeViewReadsEachRoutesOwnTarget(t *testing.T) {
 	now := time.Now()
 	rd := reading{urls: map[string]string{routes.Default: "https://d", "ai": "https://ai", "media": "https://m"}, stale: 30 * time.Minute, now: now}
 	p := mihomo.Proxy{
-		History: []mihomo.History{{Time: now, Delay: 88}, {Time: now, Delay: 0}},
+		// Two failures in a row: one alone leaves the last good test standing.
+		History: []mihomo.History{{Time: now, Delay: 88}, {Time: now, Delay: 0}, {Time: now, Delay: 0}},
 		Extra: map[string]mihomo.URLTests{
 			"https://d":  {History: []mihomo.History{{Time: now, Delay: 88}}},
-			"https://ai": {History: []mihomo.History{{Time: now, Delay: 700}, {Time: now, Delay: 0}}},
+			"https://ai": {History: []mihomo.History{{Time: now, Delay: 700}, {Time: now, Delay: 0}, {Time: now, Delay: 0}}},
 		},
 	}
 	n := nodeView("n", "a", p, rd)
@@ -378,7 +379,7 @@ func TestNodeViewReadsEachRoutesOwnTarget(t *testing.T) {
 	// Under a config's own routing no target is bowel's: the node shows what
 	// the core last measured, on every route.
 	own := nodeView("n", "a", p, reading{stale: 30 * time.Minute, now: now})
-	if ms, tested := own.on("ai"); !tested || ms != 0 || len(own.H) != 2 || own.Routes != nil {
+	if ms, tested := own.on("ai"); !tested || ms != 0 || len(own.H) != 3 || own.Routes != nil {
 		t.Errorf("a config's own routing: %+v", own)
 	}
 }
@@ -388,7 +389,7 @@ func TestNodeViewReadsEachRoutesOwnTarget(t *testing.T) {
 func TestTailnetNodeIsNotDown(t *testing.T) {
 	now := time.Now()
 	rd := reading{urls: map[string]string{routes.Default: "https://d", "home": "https://h"}, stale: 30 * time.Minute, now: now}
-	failed := []mihomo.History{{Time: now, Delay: 0}}
+	failed := []mihomo.History{{Time: now, Delay: 0}, {Time: now, Delay: 0}}
 	p := mihomo.Proxy{Type: "Tailscale", History: failed, Extra: map[string]mihomo.URLTests{
 		"https://d": {History: failed},
 		"https://h": {History: failed},
@@ -450,7 +451,8 @@ func TestOldFailureIsNotTested(t *testing.T) {
 	now := time.Now()
 	rd := reading{urls: map[string]string{routes.Default: "https://d"}, stale: 30 * time.Minute, now: now}
 	failed := func(ago time.Duration) mihomo.Proxy {
-		h := []mihomo.History{{Time: now.Add(-ago), Delay: 0}}
+		// Two in a row: one failure alone is no result (speed.DownAfter).
+		h := []mihomo.History{{Time: now.Add(-ago - time.Minute), Delay: 0}, {Time: now.Add(-ago), Delay: 0}}
 		return mihomo.Proxy{History: h, Extra: map[string]mihomo.URLTests{"https://d": {History: h}}}
 	}
 	q := routes.Policy{Mode: routes.ModeFixed, Fixed: "n"}

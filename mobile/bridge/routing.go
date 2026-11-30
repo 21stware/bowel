@@ -302,9 +302,9 @@ func (x *bridge) routing() routingData {
 		out.Providers = append(out.Providers, providerPick{p.ID, p.Name})
 		for _, n := range fullNames(x.store.Names(p.ID), p.ID) {
 			pl := placeOf(n)
-			tests, others := rd.tests(px[n])
+			tests, others := rd.tests(n, px[n])
 			d := -1
-			if ms, ok := rd.last(tests); ok {
+			if ms, ok := rd.last(n, rd.urls[routes.Default], tests); ok {
 				d = ms
 			}
 			out.Nodes = append(out.Nodes, pickData{n, display(n), p.Name, p.ID, pl.Country, strings.ToLower(pl.Country), d, others, rd.refused(n, px[n])})
@@ -348,7 +348,7 @@ func (x *bridge) routing() routingData {
 			g.Targets = s.TargetsOf(r.ID)
 			for _, t := range g.Targets[1:] { // the node's own tests of them, as the core keeps them
 				sd := siteDelay{Name: t.Name, URL: t.URL}
-				sd.Delay, sd.Tested = rd.last(px[node].ResultsOf(t.URL)) // a failure is 0: a timeout, or the site's refusal
+				sd.Delay, sd.Tested = rd.last(node, t.URL, px[node].ResultsOf(t.URL)) // a failure is 0: a timeout, or the site's refusal
 				sd.Refused = rd.refusedOn(node, t.URL, px[node])
 				g.Sites = append(g.Sites, sd)
 			}

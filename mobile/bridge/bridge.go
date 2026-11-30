@@ -327,7 +327,7 @@ func (x *bridge) noticeSwitchesLocked(all []routes.Route, s settings.Settings) {
 		if now := x.proxies[routes.Group(r)].Now; prev == "" || prev == n || (now != routes.Auto(r) && now != routes.Backup(r)) {
 			continue
 		}
-		if h, ok := speed.Last(x.proxies[prev].HistoryOf(s.TargetsOf(r.ID)[0].URL), speed.StaleAfter(s.HealthInterval, s.URLTestInterval), time.Now()); ok && h.Delay == 0 {
+		if speed.Failed(x.proxies[prev].HistoryOf(s.TargetsOf(r.ID)[0].URL)) {
 			x.switched = &switchNote{route: r.ID, from: display(prev), to: display(n), at: time.Now()}
 		}
 	}

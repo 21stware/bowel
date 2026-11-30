@@ -179,7 +179,7 @@ func nodeTest(refused *speed.Refusals, name, url string, node mihomo.Proxy, stal
 	for _, h := range tests[max(0, len(tests)-12):] {
 		t.History = append(t.History, h.Delay)
 	}
-	if h, ok := speed.Last(tests, stale, now); ok {
+	if h, ok := refused.Last(name, url, tests, stale, now); ok {
 		t.Delay, t.Tested, t.Refused = h.Delay, true, refused.Is(name, url, h)
 	}
 	return t
@@ -191,7 +191,7 @@ func siteViews(refused *speed.Refusals, targets []routes.Target, name string, no
 	out := make([]SiteDelay, len(targets))
 	for i, t := range targets {
 		out[i] = SiteDelay{Name: t.Name, URL: t.URL}
-		if h, ok := speed.Last(node.ResultsOf(t.URL), stale, now); ok {
+		if h, ok := refused.Last(name, t.URL, node.ResultsOf(t.URL), stale, now); ok {
 			// A failure is 0, which the view shows as a timeout unless the
 			// site refused.
 			out[i].Delay, out[i].Tested, out[i].Refused = h.Delay, true, refused.Is(name, t.URL, h)

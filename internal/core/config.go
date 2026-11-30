@@ -358,6 +358,9 @@ func BuildConfig(in Input) ([]byte, error) {
 			delete(g, "use")
 		case e.Fastest:
 			g["type"], g["filter"], g["url"], g["interval"], g["lazy"] = "url-test", exactly(full), in.TestURL, o.URLTestInterval, true
+			// The same tolerance the route groups get: without it the core moves
+			// to whatever answered a millisecond sooner.
+			g["tolerance"] = o.URLTestTolerance
 			expecting(g, in.TestURL)
 		default:
 			g["type"], g["filter"] = "select", exactly(full[:1])

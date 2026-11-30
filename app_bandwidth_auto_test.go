@@ -81,11 +81,11 @@ func TestPickAlive(t *testing.T) {
 	now, url := time.Now(), "https://example.com/"
 	px := map[string]mihomo.Proxy{
 		"up":   {Extra: map[string]mihomo.URLTests{url: {History: []mihomo.History{{Time: now, Delay: 120}}}}},
-		"down": {Extra: map[string]mihomo.URLTests{url: {History: []mihomo.History{{Time: now, Delay: 120}, {Time: now, Delay: 0}}}}},
+		"down": {Extra: map[string]mihomo.URLTests{url: {History: []mihomo.History{{Time: now, Delay: 120}, {Time: now, Delay: 0}, {Time: now, Delay: 0}}}}},
 		"new":  {},
 	}
 	for node, want := range map[string]bool{"up": true, "down": false, "new": true, "unread": true} {
-		if got := pickAlive(px, node, url, time.Hour, now); got != want {
+		if got := pickAlive(nil, px, node, url, time.Hour, now); got != want {
 			t.Errorf("%s: %v, want %v", node, got, want)
 		}
 	}
@@ -117,7 +117,11 @@ func TestDownloadWant(t *testing.T) {
 	s := st.Get()
 	main := s.TargetsOf("media")[0].URL
 	tested := func(ms int) mihomo.Proxy {
-		return mihomo.Proxy{Extra: map[string]mihomo.URLTests{main: {History: []mihomo.History{{Time: time.Now(), Delay: ms}}}}}
+		h := []mihomo.History{{Time: time.Now(), Delay: ms}}
+		if ms == 0 { // down takes two failures in a row
+			h = append(h, h[0])
+		}
+		return mihomo.Proxy{Extra: map[string]mihomo.URLTests{main: {History: h}}}
 	}
 	px := map[string]mihomo.Proxy{
 		name("fast"): tested(300), name("dead"): tested(0),

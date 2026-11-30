@@ -504,9 +504,9 @@ func nodeView(name, provider string, p mihomo.Proxy, rd reading) nodeData {
 	if n.Where.City == "" && n.Where.Country == "" {
 		n.Source = "未知"
 	}
-	tests, others := rd.tests(p)
+	tests, others := rd.tests(name, p)
 	n.Routes = others
-	n.Delay, n.Tested = rd.last(tests)
+	n.Delay, n.Tested = rd.last(name, rd.urls[routes.Default], tests)
 	n.Refused = rd.refused(name, p)
 	for _, h := range tests[max(0, len(tests)-10):] {
 		n.H = append(n.H, barHeight(h.Delay))

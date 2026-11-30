@@ -20,9 +20,13 @@ func TestLastExpiresOldFailures(t *testing.T) {
 		{"never tested", nil, 0, false},
 		{"a success", []mihomo.History{ago(time.Minute, 120)}, 120, true},
 		{"an old success still shows", []mihomo.History{ago(5*time.Hour, 120)}, 120, true},
-		{"a failure", []mihomo.History{ago(time.Hour, 120), ago(29*time.Minute, 0)}, 0, true},
-		{"an old failure is no result", []mihomo.History{ago(time.Hour, 120), ago(31*time.Minute, 0)}, 0, false},
-		{"a failure without a time is kept", []mihomo.History{{Delay: 0}}, 0, true},
+		// One timeout is not a verdict: the node answered before it, and it
+		// is the answer that counts until another failure joins in.
+		{"one failure after a success", []mihomo.History{ago(time.Hour, 120), ago(29*time.Minute, 0)}, 120, true},
+		{"two failures in a row", []mihomo.History{ago(time.Hour, 120), ago(2*time.Minute, 0), ago(time.Minute, 0)}, 0, true},
+		{"two failures, the last one old", []mihomo.History{ago(2*time.Hour, 120), ago(time.Hour, 0), ago(31*time.Minute, 0)}, 0, false},
+		{"one failure without a time is no result", []mihomo.History{{Delay: 0}}, 0, false},
+		{"two failures without a time are kept", []mihomo.History{{Delay: 0}, {Delay: 0}}, 0, true},
 	} {
 		h, ok := Last(c.tests, stale, now)
 		if ok != c.ok || h.Delay != c.delay {
