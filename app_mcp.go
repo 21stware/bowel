@@ -233,11 +233,34 @@ func (a *App) approve(ctx context.Context, s *mcp.Session, what words, detail st
 }
 
 // change is an approved action: it asks, runs do, and notes the outcome.
+// relocateAfterChange measures where the nodes the settings now use exit.
+//
+// The nodes a route is pinned to are measured at once: the core's groups take
+// a moment to show a change, and until they do locateExits would measure the
+// nodes that were in use before it. The rest of the routes follow once the
+// groups are there.
+func (a *App) relocateAfterChange() {
+	for _, r := range a.routes() {
+		if !r.Direct && r.Policy.Fixed != "" {
+			a.probe(r.Policy.Fixed)
+		}
+	}
+	time.Sleep(1500 * time.Millisecond)
+	a.locateExits(false)
+}
+
 func (a *App) change(ctx context.Context, s *mcp.Session, what words, detail string, do func() error) error {
 	if err := a.approve(ctx, s, what, detail); err != nil {
 		return err
 	}
 	err := do()
+	if err == nil {
+		// The change may have moved a route onto a node whose place is only
+		// what its name says. Picking a node by hand measures it; a change
+		// made here, or a group that moved on its own, went without, and the
+		// map kept the name's guess.
+		go a.relocateAfterChange()
+	}
 	if isLocal(s) { // the list is of what agents asked for
 		return err
 	}
