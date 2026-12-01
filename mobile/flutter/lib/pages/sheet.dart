@@ -106,13 +106,14 @@ class PickOption<T> {
   final Widget? leading;
 }
 
-/// A list to pick one from. Long lists get a search.
-void pickSheet<T>(AppState app, String title, List<PickOption<T>> options, void Function(T) onPick, {T? value, bool search = false}) {
-  app.showSheet((_) => _PickList<T>(app: app, title: title, options: options, onPick: onPick, value: value, search: search));
+/// A list to pick one from. Long lists get a search. keepOpen leaves the sheet
+/// up after a pick, for a list that ticks several; checked marks them.
+void pickSheet<T>(AppState app, String title, List<PickOption<T>> options, void Function(T) onPick, {T? value, bool search = false, bool keepOpen = false, bool Function(T)? checked}) {
+  app.showSheet((_) => _PickList<T>(app: app, title: title, options: options, onPick: onPick, value: value, search: search, keepOpen: keepOpen, checked: checked));
 }
 
 class _PickList<T> extends StatefulWidget {
-  const _PickList({super.key, required this.app, required this.title, required this.options, required this.onPick, this.value, this.search = false});
+  const _PickList({super.key, required this.app, required this.title, required this.options, required this.onPick, this.value, this.search = false, this.keepOpen = false, this.checked});
 
   final AppState app;
   final String title;
@@ -120,6 +121,10 @@ class _PickList<T> extends StatefulWidget {
   final void Function(T) onPick;
   final T? value;
   final bool search;
+  final bool keepOpen;
+  // checked marks several at once (a keepOpen list that ticks); null marks the
+  // one value, as a single-choice list does.
+  final bool Function(T)? checked;
 
   @override
   State<_PickList<T>> createState() => _PickListState<T>();
@@ -146,11 +151,12 @@ class _PickListState<T> extends State<_PickList<T>> {
           maxWidth: c.maxWidth + 24,
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 12), clipBehavior: Clip.none, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
           for (final o in shown)
-            FocusMark(o.value == widget.value ? 'picked' : '', child: Tap(
+            FocusMark((widget.checked?.call(o.value) ?? (o.value == widget.value)) ? 'picked' : '', child: Tap(
               bleed: 12,
               onTap: () {
-                widget.app.closeSheet();
+                if (!widget.keepOpen) widget.app.closeSheet();
                 widget.onPick(o.value);
+                if (widget.keepOpen) setState(() {}); // a tick shows at once
               },
               child: Container(
                 constraints: const BoxConstraints(minHeight: 48),
@@ -164,7 +170,7 @@ class _PickListState<T> extends State<_PickList<T>> {
                       if (o.sub != null) Text(o.sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: l.text(12.5, color: l.mute, lh: 17)),
                     ]),
                   ),
-                  if (o.value == widget.value) Ic('check', size: 18, color: l.ink),
+                  if (widget.checked?.call(o.value) ?? (o.value == widget.value)) Ic('check', size: 18, color: l.ink),
                 ]),
               ),
             )),

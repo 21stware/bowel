@@ -613,3 +613,29 @@ func TestRoutingSaysWhatNeverMatches(t *testing.T) {
 		t.Errorf("with 开发 above AI 服务: hidden %d", d.Hidden)
 	}
 }
+
+// The nodes ticked for Auto's range are kept in the policy and read back, so
+// they outlive the app: empty again when the last one is unticked.
+func TestSetScopePicks(t *testing.T) {
+	x := testBridge(t)
+	ctx := context.Background()
+	if err := x.routeOp(ctx, callArgs{Op: "newGroup", Name: "工作"}); err != nil {
+		t.Fatal(err)
+	}
+	g := group(t, x, "工作")
+	picks := []string{"jp1", "jp2"}
+	if err := x.routeOp(ctx, callArgs{Op: "setScope", ID: g.ID, PickNodes: &picks}); err != nil {
+		t.Fatal(err)
+	}
+	got := group(t, x, "工作").Picks
+	if len(got) != 2 || got[0] != "jp1" || got[1] != "jp2" {
+		t.Fatalf("picks %v, want %v", got, picks)
+	}
+	none := []string{}
+	if err := x.routeOp(ctx, callArgs{Op: "setScope", ID: g.ID, PickNodes: &none}); err != nil {
+		t.Fatal(err)
+	}
+	if got := group(t, x, "工作").Picks; len(got) != 0 {
+		t.Fatalf("picks not cleared: %v", got)
+	}
+}
