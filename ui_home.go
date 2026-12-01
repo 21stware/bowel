@@ -1562,6 +1562,15 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 	q2 := strings.ToLower(strings.TrimSpace(h.query))
 	tabs := q.Mode != routes.ModeAuto // 自动最快 has its range instead
 	picking := q.Mode == routes.ModeAuto && h.picking == rid
+	// listed is the range the list of 自动最快 shows: while picking, every
+	// node the regions and sources allow.
+	listed := q
+	if picking {
+		listed = withoutPicks(q)
+	}
+	queried := func(n NodeView) bool {
+		return q2 == "" || strings.Contains(strings.ToLower(n.Display), q2)
+	}
 	// The picks the core no longer lists, when it lists any: a pick is
 	// kept by name, so it comes back if its node does.
 	var gone []string
@@ -1674,6 +1683,23 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			default:
 				note(i18n.T("定时测速，在范围内用最快的；挂了自动换（◆ 为当前）。点节点可以直接固定到它。", "Tested on a schedule, using the fastest in range and moving on if it fails (◆ is current). Click a node to fix on it."), false)
 			}
+			if q2 != "" {
+				// The search's hits the range leaves out, which the list
+				// doesn't show: what it leaves them out by (#377).
+				var found []NodeView
+				for _, n := range u.snap.Nodes {
+					if queried(n) && scopeMiss(listed, n) != "" {
+						found = append(found, n)
+					}
+				}
+				if s := foundOutSay(listed, found); s != "" {
+					note(s, false)
+				}
+			} else if !picking {
+				if s := outOfRangeSay(q, u.snap.Nodes); s != "" {
+					note(s, false)
+				}
+			}
 			if len(gone) > 0 && !picking {
 				if q.ExceptNodes {
 					note(fmt.Sprintf(i18n.T("有 %d 个排除项已不在订阅里，节点回来时仍会排除。可以在「节点 → 挑选」里移除这些记录。", "%d excluded nodes are no longer in their subscription. They will still be excluded if they return. Remove their entries under Nodes → Pick."), len(gone)), false)
@@ -1702,9 +1728,6 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 	}
 	u.targetsDialog(c, p, r)
 	u.bandwidthDialog(c, p, r)
-	queried := func(n NodeView) bool {
-		return q2 == "" || strings.Contains(strings.ToLower(n.Display), q2)
-	}
 	inTab := func(n NodeView) bool {
 		return !(h.region == "?" && n.Where.Place != nil || h.region != "" && h.region != "?" && (n.Where.Place == nil || n.Where.Place.Country != h.region))
 	}
@@ -1719,8 +1742,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 	for _, n := range u.snap.Nodes {
 		switch {
 		case !queried(n):
-		case picking && !nodeInScope(withoutPicks(q), n):
-		case !picking && q.Mode == routes.ModeAuto && !nodeInScope(q, n):
+		case q.Mode == routes.ModeAuto && !nodeInScope(listed, n):
 		case q.Mode != routes.ModeAuto && !inTab(n):
 		case q.Mode == routes.ModeOrder && slices.Contains(q.Order, n.Name):
 			// Listed in the order above, which the region doesn't filter:
@@ -1736,7 +1758,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 		at := h.pickOrderOf(rid, func() []NodeView {
 			var all []NodeView
 			for _, n := range u.snap.Nodes {
-				if nodeInScope(withoutPicks(q), n) {
+				if nodeInScope(listed, n) { // withoutPicks(q) while picking
 					all = append(all, n.On(rid))
 				}
 			}
@@ -2090,6 +2112,59 @@ func (h *homeUI) pickOrderOf(rid string, nodes func() []NodeView) map[string]int
 		at[name] = i
 	}
 	return at
+}
+
+// missTally counts nodes out of a range by what leaves them out, in the
+// order the range's rows go: "地区 8 · 来源 3".
+func missTally(q routes.Policy, nodes []NodeView) string {
+	n := map[string]int{}
+	for _, x := range nodes {
+		n[scopeMiss(q, x)]++
+	}
+	var parts []string
+	for _, w := range []struct{ why, say string }{
+		{"region", i18n.T("地区 %d", "%d by region")},
+		{"provider", i18n.T("来源 %d", "%d by source")},
+		{"node", i18n.T("未勾选 %d", "%d not picked")},
+	} {
+		if n[w.why] > 0 {
+			parts = append(parts, fmt.Sprintf(w.say, n[w.why]))
+		}
+	}
+	return strings.Join(parts, " · ")
+}
+
+// outOfRangeSay is how many nodes range q leaves out and by what, "" for
+// none: only a count, as a list of them would be tested on the group's
+// target, where they mostly fail (#282, #377).
+func outOfRangeSay(q routes.Policy, nodes []NodeView) string {
+	var out []NodeView
+	for _, n := range nodes {
+		if scopeMiss(q, n) != "" {
+			out = append(out, n)
+		}
+	}
+	if len(out) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(i18n.T("范围外还有 %d 个节点：%s", "%d more nodes are out of range: %s"), len(out), missTally(q, out))
+}
+
+// foundOutSay is what the search found that range q leaves out, "" for
+// nothing: one node by name, more by count.
+func foundOutSay(q routes.Policy, found []NodeView) string {
+	switch len(found) {
+	case 0:
+		return ""
+	case 1:
+		why := map[string]string{
+			"region":   i18n.T("地区", "its region"),
+			"provider": i18n.T("来源", "its source"),
+			"node":     i18n.T("没有勾选", "not picked"),
+		}[scopeMiss(q, found[0])]
+		return fmt.Sprintf(i18n.T("「%s」不在范围内：%s", "%s is out of range: %s"), found[0].Display, why)
+	}
+	return fmt.Sprintf(i18n.T("搜到的节点里有 %d 个不在范围内：%s", "%d of the nodes found are out of range: %s"), len(found), missTally(q, found))
 }
 
 // rankOf orders the node lists: fastest first, then the failed, then the

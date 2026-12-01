@@ -441,6 +441,9 @@ var jaFlutter = map[string]string{
 	"「{0}」里的内置服务移到": "「{0}」の組み込みサービスの移動先",
 	"把规则和服务移到别的组":   "ルールとサービスを別のグループに移す",
 	"内置服务仍交给你选的组":   "組み込みサービスは選んだグループに渡されます",
+
+	// The nodes a 自动最快 range leaves out (#377).
+	"Provider {0}": "Provider {0}",
 }
 
 var hantFlutter = map[string]string{
@@ -875,6 +878,9 @@ var hantFlutter = map[string]string{
 	"「{0}」里的内置服务移到": "「{0}」裡的內建服務移到",
 	"把规则和服务移到别的组":   "把規則和服務移到別的組",
 	"内置服务仍交给你选的组":   "內建服務仍交給你選的組",
+
+	// The nodes a 自动最快 range leaves out (#377).
+	"Provider {0}": "Provider {0}",
 }
 
 // The desktop's words for these are wrong on the phone: there 关闭 is a
