@@ -35,7 +35,10 @@ class SetupPage extends StatelessWidget {
     Widget big(String text, BtnKind kind, VoidCallback onTap) => Btn(text, kind: kind, minH: short ? 46 : 52, fontSize: 16, expand: true, onTap: onTap);
     Widget half(String text, String icon, VoidCallback onTap) => Expanded(child: Btn(text, expand: true, leading: Ic(icon, size: 17, color: l.ink), onTap: onTap));
 
-    final List<Widget> body;
+    // What the step says scrolls; its buttons stay at the bottom, above
+    // the keyboard when it's up, where the field and its text no longer
+    // fit beside it.
+    final List<Widget> body, actions;
     if (app.setup == 1) {
       body = [
         eyebrow(l, tr('第 1 步，共 2 步', 'Step 1 of 2')),
@@ -77,7 +80,8 @@ class SetupPage extends StatelessWidget {
           const SizedBox(height: 10),
           Text(app.setupError!, style: l.text(13.5, color: l.signalT, lh: 19)),
         ],
-        const Spacer(),
+      ];
+      actions = [
         // where Back from step 2 puts the focus
         FocusMark('next', child: big(app.setupBusy ? tr('正在添加', 'Adding') : tr('继续', 'Continue'), BtnKind.accent, app.submitSetupLink)),
       ];
@@ -110,7 +114,8 @@ class SetupPage extends StatelessWidget {
                 : android
                     ? tr('App 内、快捷设置磁贴或常驻通知', 'In the app, the Quick Settings tile or the notification')
                     : tr('App 内或系统设置的 VPN 页面', 'In the app or on the VPN page in Settings')),
-        const Spacer(),
+      ];
+      actions = [
         big(tr('允许并接管', 'Allow and turn on'), BtnKind.accent, () => app.finishSetup(take: true)),
         const SizedBox(height: 4),
         big(tr('先跳过', 'Skip for now'), BtnKind.plain, () => app.finishSetup(take: false)),
@@ -127,8 +132,20 @@ class SetupPage extends StatelessWidget {
         Padding(
           padding: EdgeInsets.fromLTRB(20, f.top + 26, 20, bottom),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (kb == 0) ...const [LogoTile(size: 48), SizedBox(height: 20)],
-            ...body,
+            Expanded(
+              child: ClipRect(
+                clipper: const SideRoomClip(),
+                child: SingleChildScrollView(
+                  clipBehavior: Clip.none,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    if (kb == 0) ...const [LogoTile(size: 48), SizedBox(height: 20)],
+                    ...body,
+                    const SizedBox(height: 12),
+                  ]),
+                ),
+              ),
+            ),
+            ...actions,
           ]),
         ),
         SheetHost(app: app),

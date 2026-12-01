@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/oboo/moho/internal/core"
+	"github.com/oboo/moho/internal/mihomo"
 	"github.com/oboo/moho/internal/provider"
 )
 
@@ -102,6 +103,24 @@ func TestCompositeView(t *testing.T) {
 	pp, _ := cfg["proxy-providers"].(map[string]any)
 	if _, ok := pp["p-"+id]; ok {
 		t.Error("a composite node that can't carry anything is in the config")
+	}
+}
+
+// Until its entry group's first test the core answers COMPATIBLE for it: the
+// row names no entry then, rather than the core's stand-in.
+func TestCompositeEntryNow(t *testing.T) {
+	x := testBridge(t)
+	entry := x.store.List()[0].ID
+	id, err := x.addComposite(context.Background(), provider.Chain{EntryFrom: entry}, homeLink)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, _ := x.store.Get(id)
+	for now, want := range map[string]string{"COMPATIBLE": "", "REJECT": "", "": "", "东京 01" + core.NodeSep + entry: "东京 01"} {
+		px := map[string]mihomo.Proxy{core.EntryGroup(id): {Now: now}}
+		if got := x.chainOf(p, px).Now; got != want {
+			t.Errorf("entry group at %q: now = %q, want %q", now, got, want)
+		}
 	}
 }
 

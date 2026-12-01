@@ -8,6 +8,7 @@ import 'package:bowel/pages/providers.dart';
 import 'package:bowel/pages/sheet.dart';
 import 'package:bowel/ui/skin.dart';
 import 'package:flutter/material.dart' show DefaultMaterialLocalizations, Material, MaterialType;
+import 'package:flutter/rendering.dart' show RenderClipRect, RenderViewportBase;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -94,11 +95,11 @@ void _fakeCore() {
   });
 }
 
-Widget _host(AppState app) => Localizations(
+Widget _host(AppState app, {double keyboard = 0}) => Localizations(
       locale: const Locale('en'),
       delegates: const [DefaultMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate],
       child: MediaQuery(
-        data: const MediaQueryData(size: Size(360, 760)),
+        data: MediaQueryData(size: const Size(360, 760), viewInsets: EdgeInsets.only(bottom: keyboard)),
         child: Skin(
           look: Look.of('paper', false),
           child: Frame(
@@ -141,13 +142,13 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 600));
 }
 
-Future<AppState> _open(WidgetTester tester, {Size size = const Size(360, 760)}) async {
+Future<AppState> _open(WidgetTester tester, {Size size = const Size(360, 760), double keyboard = 0}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final app = AppState();
   await app.attachCore();
-  await tester.pumpWidget(_host(app));
+  await tester.pumpWidget(_host(app, keyboard: keyboard));
   await _settle(tester);
   return app;
 }
@@ -231,6 +232,34 @@ void main() {
     });
     expect(app.sheet, isNull);
     await tester.pump(const Duration(seconds: 6));
+  });
+
+  testWidgets('with the keyboard up, what scrolls goes under the title, not over it', (tester) async {
+    final app = await _open(tester, keyboard: 330);
+    compositeSheet(app);
+    await _settle(tester);
+    final title = tester.getRect(find.text('新建复合节点'));
+    final about = find.textContaining('先连上入口');
+    await tester.drag(find.descendant(of: find.byType(SheetHost), matching: find.byType(Scrollable)).first, const Offset(0, -60));
+    await _settle(tester);
+    expect(tester.getRect(about).top, lessThan(title.bottom), reason: 'the description has scrolled up to the title');
+
+    // What paints the description is cut off where the list begins.
+    Rect? clip;
+    RenderObject? r = tester.renderObject(about);
+    while (r != null && clip == null) {
+      if (r is RenderClipRect) {
+        final box = r;
+        final local = box.clipper?.getClip(box.size) ?? Offset.zero & box.size;
+        clip = local.shift(box.localToGlobal(Offset.zero));
+      } else if (r is RenderViewportBase && r.clipBehavior != Clip.none) {
+        clip = r.localToGlobal(Offset.zero) & r.size;
+      }
+      r = r.parent;
+    }
+    expect(clip, isNotNull, reason: 'nothing clips the scrolled form');
+    expect(clip!.top, greaterThanOrEqualTo(title.bottom - .5));
+    expect(tester.takeException(), isNull);
   });
 
   for (final lang in ['zh', 'en', 'ja', 'zh-Hant']) {

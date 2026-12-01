@@ -9,11 +9,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'real_font.dart';
 
-Widget _host(AppState app, Size size) => Localizations(
+Widget _host(AppState app, Size size, {double keyboard = 0}) => Localizations(
       locale: const Locale('en'),
       delegates: const [DefaultMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate],
       child: MediaQuery(
-        data: MediaQueryData(size: size),
+        data: MediaQueryData(size: size, viewInsets: EdgeInsets.only(bottom: keyboard)),
         child: Skin(
           look: Look.of('paper', false),
           child: Frame(
@@ -44,6 +44,28 @@ void main() {
           expect(tester.takeException(), isNull);
         });
       }
+    }
+  }
+
+  // A OnePlus at 1272x2772 is about 391x853, its keyboard about 330 of that;
+  // with an error under the buttons the step is longer still.
+  for (final lang in ['zh', 'en']) {
+    for (final error in [false, true]) {
+      testWidgets('$lang: step 1 with the keyboard up keeps 继续 above it${error ? ', with an error' : ''}', (tester) async {
+        language = lang;
+        const size = Size(391, 853), kb = 330.0;
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final app = AppState()..setup = 1;
+        if (error) app.setupError = 'No usable node in this link, nor anything it names: check it, or try another one. ' * 2;
+        await tester.pumpWidget(_host(app, size, keyboard: kb));
+        expect(tester.takeException(), isNull);
+        final next = tester.getRect(find.text(tr('继续', 'Continue')));
+        expect(next.bottom, lessThanOrEqualTo(size.height - kb), reason: 'the button is behind the keyboard');
+        expect(next.top, greaterThan(0));
+        expect(find.text(tr('继续', 'Continue')).hitTestable(), findsOneWidget);
+      });
     }
   }
 }
