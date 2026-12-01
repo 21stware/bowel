@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/oboo/moho/internal/i18n"
 )
 
 // fixture is a realistic state for rendering the interface without a core.
@@ -167,6 +169,53 @@ func TestDirectExitStaysOnOneLine(t *testing.T) {
 			}
 		}
 		tt.Advance(16 * time.Millisecond)
+	}
+}
+
+// What the exit's cell holds fits it at every height the window can have:
+// its buttons show whole, and the latency stays clear of the note over it,
+// with a name too long for one line and the exit's IP there too.
+func TestExitFitsItsCell(t *testing.T) {
+	defer i18n.Set("zh")
+	for _, id := range []string{"paper", "samaritan", "machine"} {
+		for _, lang := range []string{"zh", "en"} {
+			i18n.Set(lang)
+			for _, name := range []string{"香港 03 IPLC", "US CN2-NTT Raksmart", "Origin-Hysteria2-443 Los Angeles Premium"} {
+				for _, sz := range [][2]int{{960, 660}, {1060, 660}, {960, 700}, {960, 720}, {960, 740}, {1060, 760}, {1060, 800}, {1060, 840}} {
+					u, dark := skinned(fixtureUI(), id)
+					n := &u.snap.Nodes[0]
+					n.Display = name
+					n.Where.IP, n.Where.ASN, n.Where.Org = "203.0.113.7", 64500, "Example Networks"
+					tt := ui.NewTesterWith(u.view, sz[0], sz[1], ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+					tt.Advance(300 * time.Millisecond)
+					at := fmt.Sprintf("%s, %s, %dx%d, %q", id, lang, sz[0], sz[1], name)
+
+					_, rows := u.tracks("")
+					board := float32(sz[1]) - 50 // under the title bar
+					end := 50 + (board-2)*rows[0]/(rows[0]+rows[1]+rows[2])
+					label := i18n.T("自动选最快", "Auto-pick fastest")
+					btn, ok := tt.Find(label)
+					if !ok {
+						btn, ok = tt.Find(strings.ToUpper(label))
+					}
+					// Find gives what shows of the label, which its button
+					// pads by 7.
+					if !ok || btn.H < 12 || btn.Y+btn.H+7 > end+.5 {
+						t.Errorf("%s: the buttons' label is at %.0f–%.0f in a cell that ends at %.0f", at, btn.Y, btn.Y+btn.H, end)
+					}
+					note, ok := tt.Find(fmt.Sprintf(i18n.T("没命中规则的流量从这里出去，约占 %d%%。", "Traffic no rule matches leaves through here, about %d%%."), 31))
+					ms, ok2 := tt.Find("ms")
+					if !ok || !ok2 {
+						t.Fatalf("%s: no note or latency among %q", at, tt.Texts())
+					}
+					// The number beside "ms" is 38 high on the same baseline,
+					// its digits some 28 of that.
+					if top := ms.Y + ms.H*.8 - 28; note.Y+note.H > top+2 {
+						t.Errorf("%s: the note ends at %.0f, under the latency that starts at %.0f", at, note.Y+note.H, top)
+					}
+				}
+			}
+		}
 	}
 }
 

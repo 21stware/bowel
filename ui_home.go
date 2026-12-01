@@ -1210,10 +1210,7 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 	switching := u.pending("node:default")
 	col := pad(c, 24)
 	room := col.LayoutBounds().W - 52 // its padding
-	// A short cell (a window near its least height) keeps the note to one
-	// line, or the latency below rides up over it.
 	h := col.LayoutBounds().H
-	tight := h > 0 && h < 300
 	col.Children(func() {
 		label := i18n.T("其他流量的出口", "Exit for other traffic")
 		if s.Mode == "global" {
@@ -1236,11 +1233,26 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 		if ok && p.pick != "" && room > 10 {
 			fit -= 10 // the far padding of the box or block round the name
 		}
-		size := heroSize(c, headline, fit, ok)
+		size, one := heroSize(c, headline, fit, ok, heroBig, heroSmall)
+		// What doesn't fit gives way as the cell gets shorter, or the latency
+		// rides up over the note and the buttons run out of the cell: the
+		// note keeps to one line, then the exit's IP goes, then a node's name
+		// keeps to one line, smaller and cut if it must be.
+		short := ok && h > 0 && h < 322
+		if short {
+			size, _ = heroSize(c, headline, fit, ok, heroShort, heroLeast)
+			one = true
+		}
+		noNet := h > 0 && (h < 310 || !one && h < 350)
+		oneNote := h > 0 && h < 370
 		u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
 			text := func() ui.Element {
-				return shimmer(disp(ui.Text(c, headline), p).FontSize(size).FontWeight(700).LetterSpacing(-.8*size/heroBig).TextColor(p.ink).
-					MaxLines(2).ContentTransition(morphText), switching, p)
+				t := disp(ui.Text(c, headline), p).FontSize(size).FontWeight(700).LetterSpacing(-.8 * size / heroBig).TextColor(p.ink).
+					MaxLines(2).ContentTransition(morphText)
+				if short {
+					t.MaxLines(1).Ellipsis("…").Tooltip(headline)
+				}
+				return shimmer(t, switching, p)
 			}
 			if ok && p.pick != "" {
 				// A node's name in the skin's box, or on its block, which
@@ -1287,7 +1299,7 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 							ui.Span{Text: u.providerName(ex.Provider), Size: 13.5, Weight: 600, Color: p.ink}).
 							MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0).Tooltip(u.providerName(ex.Provider))
 					})
-					if net := exitNet(ex.Where); net != "" && !tight {
+					if net := exitNet(ex.Where); net != "" && !noNet {
 						ui.Text(c, i18n.T("出口 IP ", "Exit IP ")+net).FontSize(12.5).FontFeatures("tnum").TextColor(p.mute).
 							MaxLines(1).Ellipsis("…").Tooltip(net)
 					}
@@ -1296,7 +1308,7 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 						note = i18n.T("全局模式下，所有流量都从这里出去。", "In global mode, all traffic leaves through here.")
 					}
 					t := ui.Text(c, note).FontSize(13.5).TextColor(p.ink2)
-					if tight {
+					if oneNote {
 						t.MaxLines(1).Ellipsis("…").Tooltip(note)
 					}
 				})
@@ -1364,18 +1376,21 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 	})
 }
 
-const heroBig, heroSmall = 46, 30
+// The sizes of the hero's headline: from heroBig to heroSmall, and in a
+// short cell from heroShort to heroLeast.
+const heroBig, heroSmall, heroShort, heroLeast = 46, 30, 36, 22
 
-// heroSize is the largest size, from heroBig down to heroSmall, at which
+// heroSize is the largest size, from big down to small, at which
 // the hero's headline fits on one line in room DIPs (with its flag when
 // flag): a long node name such as "Origin-Hysteria2-443" otherwise breaks
-// at its hyphens and runs past the cell. Below heroSmall it wraps instead.
-// room is the previous frame's; before the first, the headline is big.
-func heroSize(c *ui.Context, s string, room float32, flag bool) float32 {
+// at its hyphens and runs past the cell. one is false when it doesn't fit
+// even at small. room is the previous frame's; before the first, the
+// headline is big.
+func heroSize(c *ui.Context, s string, room float32, flag bool, big, small float32) (size float32, one bool) {
 	if room <= 0 {
-		return heroBig
+		return big, true
 	}
-	for size := float32(heroBig); size > heroSmall; size -= 2 {
+	for size = big; size >= small; size -= 2 {
 		r := room
 		if flag { // as flagged lays it out
 			r -= round(round(size*.62)*4/3) + round(size*.36)
@@ -1383,10 +1398,10 @@ func heroSize(c *ui.Context, s string, room float32, flag bool) float32 {
 		w, _ := c.MeasureText(0, ui.Span{Text: s, Size: size, Weight: 700})
 		w -= .8 * size / heroBig * float32(len([]rune(s))) // its letter spacing
 		if w <= r {
-			return size
+			return size, true
 		}
 	}
-	return heroSmall
+	return small, false
 }
 
 // entryChoices are the two ways of taking over, to press.
