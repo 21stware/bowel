@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -486,6 +487,16 @@ func Call(method, payload string) (string, error) {
 		return "null", x.setImportedRouting(ctx, args.ID)
 	case "selectMember": // a member of an imported config's group
 		return "null", x.selectMember(ctx, args.Name, args.Node)
+	case "segments": // what a composite node's form offers
+		return encode(x.segments())
+	case "addComposite":
+		id, err := x.addComposite(ctx, args.Chain, args.Input)
+		if err != nil {
+			return "", err
+		}
+		return encode(map[string]string{"id": id})
+	case "editComposite":
+		return "null", x.editComposite(ctx, args.ID, args.Chain, args.Input)
 	case "deleteProvider":
 		return "null", x.deleteProvider(ctx, args.ID)
 	case "hideNode":
@@ -644,6 +655,9 @@ type callArgs struct {
 	Webdav webdavSettings `json:"webdav"`
 	// Password seals an exported file and opens an imported one.
 	Password string `json:"password"`
+	// Chain is what addComposite and editComposite make a composite node
+	// of; Input is then its landing's link, when Chain takes none.
+	Chain provider.Chain `json:"chain"`
 }
 
 func encode(v any) (string, error) {
@@ -828,8 +842,23 @@ func (x *bridge) writeConfig() error {
 // config is the tunnel's config for s, with im's routing when that is set.
 func (x *bridge) config(s settings.Settings, im *core.Imported) (map[string]any, error) {
 	refs := []core.ProviderRef{}
+	var entries []core.Entry
 	for _, p := range x.store.List() {
 		if !p.Enabled {
+			continue
+		}
+		if p.Chain != nil {
+			// A composite node, as on the desktop (App.buildConfig): its
+			// landing dials out through its entry group. One that can't
+			// carry anything is left out; its row says why.
+			if _, err := x.store.SyncLanding(p.ID); err != nil {
+				log.Println("composite node", p.ID+":", err)
+			}
+			if x.store.Problem(p.ID) != "" {
+				continue
+			}
+			refs = append(refs, core.ProviderRef{ID: p.ID, Path: x.store.Path(p.ID), Only: []string{p.Chain.Landing}, Via: core.EntryGroup(p.ID)})
+			entries = append(entries, core.Entry{ID: p.ID, Provider: p.Chain.EntryFrom, Nodes: x.store.EntryNodes(p.ID), Fastest: p.Chain.Entry == ""})
 			continue
 		}
 		// As on the desktop (App.buildConfig): inline proxy-providers are a
@@ -854,7 +883,7 @@ func (x *bridge) config(s settings.Settings, im *core.Imported) (map[string]any,
 		opts.IPv6 = core.IPv6On // nothing here reads the network: as it always was
 	}
 	raw, err := core.BuildConfig(core.Input{
-		Providers: refs, Routes: all, UserRules: routes.Active(all, s.Rules), RuleSets: x.ruleSetRefs(s), Scopes: scopes, Orders: orders,
+		Providers: refs, Entries: entries, Routes: all, UserRules: routes.Active(all, s.Rules), RuleSets: x.ruleSetRefs(s), Scopes: scopes, Orders: orders,
 		Mode: s.Mode, Tun: true, LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: probePort, Options: opts,
 		Dev: tailnetOverlay(s.Tailnet), Imported: im,
 	})

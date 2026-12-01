@@ -83,6 +83,24 @@ func parseNodes(data []byte) map[string]node {
 	return out
 }
 
+// NodeKind is a node's kind ("ss", "hysteria2", …) and whether it carries
+// UDP, as composite nodes read them.
+type NodeKind struct {
+	Type string `json:"type"`
+	UDP  bool   `json:"udp"`
+}
+
+// Kinds are provider id's nodes' kinds by their names in its file: what a
+// composite node's form shows before the core has read them.
+func (s *Store) Kinds(id string) map[string]NodeKind {
+	b, _ := os.ReadFile(s.Path(id))
+	out := map[string]NodeKind{}
+	for name, n := range parseNodes(b) {
+		out[name] = NodeKind{Type: n.Type, UDP: n.UDP}
+	}
+	return out
+}
+
 // AllUDP says whether a node of this kind carries everything over UDP.
 func AllUDP(kind string) bool { return slices.Contains(udpTypes, strings.ToLower(kind)) }
 
