@@ -672,6 +672,9 @@ type callArgs struct {
 	Targets   []routes.Target `json:"targets"`
 	Patch     json.RawMessage `json:"patch"`
 	Version   string          `json:"version"`
+
+	PickNodesExcept *bool `json:"pickNodesExcept"`
+
 	// Old is the rule editRule changes, as stored.
 	Old routes.UserRule `json:"old"`
 	// Nodes and Sites are what "viewing" says the interface shows.
@@ -1051,7 +1054,7 @@ func (x *bridge) hideNode(ctx context.Context, node string, hide bool) ([]string
 	if hide {
 		for _, r := range x.routes() {
 			q := r.Policy
-			if q.Fixed == node || slices.Contains(q.Order, node) || slices.Contains(q.Nodes, node) {
+			if q.Fixed == node || slices.Contains(q.Order, node) || (!q.ExceptNodes && slices.Contains(q.Nodes, node)) {
 				picked = append(picked, routes.Title(r))
 			}
 		}

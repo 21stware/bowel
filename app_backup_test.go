@@ -146,8 +146,12 @@ func TestConfigImportMerge(t *testing.T) {
 // machine, which stay as they are; the core runs on it; and the import can
 // be undone.
 func TestConfigExportImport(t *testing.T) {
-	a, _ := routingApp(t, nil)
+	a, nodes := routingApp(t, nil)
 	id := withBackupState(t, a)
+	jp := nodes["JP"].Name
+	changeRouting(t, a, func(p *routes.Plan) {
+		p.ChangePolicy("ai", func(q *routes.Policy) { q.Nodes, q.ExceptNodes = []string{jp}, true })
+	})
 	if err := a.applyConfig(); err != nil {
 		t.Fatal(err)
 	}
@@ -177,6 +181,9 @@ func TestConfigExportImport(t *testing.T) {
 	}
 
 	other := changeSince(t, a, id)
+	changeRouting(t, a, func(p *routes.Plan) {
+		p.ChangePolicy("ai", func(q *routes.Policy) { q.Nodes, q.ExceptNodes = nil, false })
+	})
 	if err := a.applyConfig(); err != nil {
 		t.Fatal(err)
 	}
@@ -198,6 +205,9 @@ func TestConfigExportImport(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := a.settings.Get()
+	if q := s.Routing.Policy("ai"); !q.ExceptNodes || len(q.Nodes) != 1 || q.Nodes[0] != jp {
+		t.Errorf("node exclusion did not come back: %+v", q)
+	}
 	if len(s.Rules) != 1 || s.Rules[0].Value != "kept.example" || s.LogLevel != "warning" || s.TestURL != "https://kept.example/204" {
 		t.Errorf("what travels did not come back: %+v %s %s", s.Rules, s.LogLevel, s.TestURL)
 	}

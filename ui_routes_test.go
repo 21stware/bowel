@@ -1162,6 +1162,56 @@ func TestPickTestsWhatShows(t *testing.T) {
 	}
 }
 
+func TestPickNodesExcept(t *testing.T) {
+	u := routesFixture()
+	u.selectGroup("ai")
+	u.routes.pol = true
+	tt := ui.NewTester(u.view, 1060, 900)
+	tt.Advance(time.Second)
+	click := func(text string) {
+		t.Helper()
+		if err := tt.Click(text); err != nil {
+			t.Fatalf("%v: %q", err, tt.Texts())
+		}
+		tt.Advance(100 * time.Millisecond)
+	}
+	click("挑选…")
+	click("排除所选")
+	a, b := u.snap.Nodes[0], u.snap.Nodes[1]
+	click(a.Display)
+	if q := u.policy("ai"); !q.ExceptNodes || !slices.Equal(q.Nodes, []string{a.Name}) {
+		t.Fatalf("node exclusion: %+v", q)
+	}
+	shot(t, tt, "routes-auto-excluding")
+	if _, ok := tt.Find("已排除 1"); !ok {
+		t.Fatalf("the count should say the picks are left out: %q", tt.Texts())
+	}
+	click("完成")
+	if texts := tt.Texts(); slices.Contains(texts, a.Display) || !slices.Contains(texts, b.Display) {
+		t.Fatalf("nodes outside exclusion should be listed: %q", texts)
+	}
+	u.changePolicy("ai", func(q *routes.Policy) { q.Nodes = append(q.Nodes, "gone‹x") })
+	tt.Frame()
+	if !hasTextPart(tt, "有 1 个排除项已不在订阅里") {
+		t.Fatalf("missing exclusion: %q", tt.Texts())
+	}
+	ex, ok := tt.Find("排除所选")
+	if !ok {
+		t.Fatalf("node exclusion mode is missing: %q", tt.Texts())
+	}
+	for _, a := range tt.AccessAll() {
+		b := a.Bounds
+		if a.Role == ui.RoleButton && a.Name == "全部" && b.Y <= ex.Y+ex.H/2 && ex.Y+ex.H/2 <= b.Y+b.H {
+			tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+			tt.Frame()
+			break
+		}
+	}
+	if q := u.policy("ai"); q.ExceptNodes || len(q.Nodes) > 0 {
+		t.Fatalf("all nodes should reset picks and exclusion: %+v", q)
+	}
+}
+
 // TestScopeExceptProviders (#272): picked sources can be the ones left out.
 // 排除所选 shows once one is picked, crosses the picked ones out and counts
 // the others' nodes; 全部 starts over at 只用.

@@ -24,7 +24,7 @@ Addresses on the LAN, Tailscale and company VPNs go direct whatever the groups s
 Click a group on the home page and choose its exit. Its node strategy is one of:
 
 - **Fixed node**: the node you picked, and no other. If it stops working, the group can't connect until you pick another.
-- **Fastest**: bowel tests the nodes and uses the one with the lowest delay on the group's main test site. You can narrow the nodes it chooses from by region, by source, and by picking nodes by hand; the scope is the nodes that meet all three.
+- **Fastest**: bowel tests the nodes and uses the one with the lowest delay on the group's main test site. You can narrow the candidates by region, source, and individual node. In the node picker, **Only these** keeps just the picked nodes and **All but these** excludes the picked nodes. Both modes apply the region and source filters. Existing picks still use **Only these**. **All** clears the node picks and resets the node filter to **Only these**.
 - **Fallback**: the nodes in the order you set, the first that works.
 
 Test all, in the node list, measures every node again.

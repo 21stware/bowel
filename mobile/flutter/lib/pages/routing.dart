@@ -61,6 +61,8 @@ String _nodeDisplay(AppState app, String full) {
   return tr('已不存在的节点', 'Node no longer exists');
 }
 
+String _pickCount(int count, bool except) => except ? tr('已排除 {0} 个', '{0} excluded', [count]) : tr('已勾选 {0} 个', '{0} picked', [count]);
+
 /// A strategy in a few words: 自动最快 · 香港.
 String _policyWord(AppState app, Map g, RouteCfg? rc) {
   if (g['direct'] == true) return _noNodeWord(g);
@@ -73,9 +75,11 @@ String _policyWord(AppState app, Map g, RouteCfg? rc) {
     final names = {for (final r in _list(app.routing, 'regions')) r['code']: r['name'] as String};
     final providers = {for (final p in _list(app.routing, 'providers')) p['id']: p['name'] as String};
     final except = g['exceptProviders'] == true;
+    final picks = _strs(g, 'picks');
     final scope = [
       for (final r in _strs(g, 'regions')) names[r] ?? r,
       for (final p in _strs(g, 'providers')) except ? tr('不用 {0}', 'not {0}', [providers[p] ?? p]) : providers[p] ?? p,
+      if (picks.isNotEmpty) _pickCount(picks.length, g['picksExcept'] == true),
     ];
     if (scope.isNotEmpty) return '${_modeName(mode)} · ${scope.join(tr('、', ', '))}';
   }
@@ -470,6 +474,7 @@ class _GroupPageState extends State<GroupPage> {
   final _serviceKeys = <String, GlobalKey>{};
   String? _scrollTo;
   bool _sitesBusy = false;
+  Future<void> _scopeSending = Future.value();
   final _updating = <String>{}; // rule sets being fetched again
 
   AppState get app => widget.app;
@@ -520,33 +525,42 @@ class _GroupPageState extends State<GroupPage> {
     pickSheet<String>(app, tr('固定到节点', 'Fix to node'), [for (final n in _nodes) _nodeOption(n)], (v) => app.routeOp('setFixed', {'id': id, 'node': v}), value: g['fixed'] as String?, search: _nodes.length > 8);
   }
 
-  void _pickRange(Map g) {
-    // The ticks are kept here while the sheet is up, and sent one after
-    // another: the group's own picks come back only after a round trip, and a
-    // tap before then would start from a list without the last one.
-    final picked = [..._strs(_g ?? g, 'picks')];
-    Future<void> sending = Future.value();
+  List<Widget> _pickModes(bool except, ValueChanged<bool> change) => [
+        Chip(text: tr('只用所选', 'Only these'), on: !except, onTap: () => change(false)),
+        Chip(text: tr('排除所选', 'All but these'), on: except, onTap: () => change(true)),
+      ];
+
+  Future<void> _pickRange() async {
+    await _scopeSending;
+    if (!mounted) return;
+    final g = _g;
+    if (g == null) return;
+    final picked = {..._strs(g, 'picks')};
+    var except = g['picksExcept'] == true;
+    final nodes = _nodes;
+    final available = {for (final n in nodes) n['name']};
+    final choices = [
+      for (final n in nodes) _nodeOption(n),
+      for (final name in picked)
+        if (!available.contains(name)) PickOption(name, name.split('\u200b‹').first, sub: tr('已不存在的节点', 'Node no longer exists')),
+    ];
     pickSheet<String>(
       app,
-      tr('勾选自动选择的节点', 'Nodes Auto picks among'),
-      [for (final n in _nodes) _nodeOption(n)],
+      tr('自动选择范围', 'Auto picks among'),
+      choices,
       (v) {
         if (!picked.remove(v)) picked.add(v);
-        final send = [...picked];
-        sending = sending.then((_) async {
-          final cur = _g ?? g;
-          await app.routeOp('setScope', {
-            'id': id,
-            'regions': _strs(cur, 'regions'),
-            'providers': _strs(cur, 'providers'),
-            'exceptProviders': cur['exceptProviders'] == true,
-            'pickNodes': send,
-          });
-        });
+        _scope(picks: [...picked]);
       },
       keepOpen: true,
-      checked: picked.contains,
-      search: _nodes.length > 8,
+      checked: (v) => !except && picked.contains(v),
+      struck: (v) => except && picked.contains(v),
+      header: (refresh) => _chips(_pickModes(except, (v) {
+        except = v;
+        _scope(picksExcept: v);
+        refresh();
+      })),
+      search: choices.length > 8,
     );
   }
 
@@ -562,13 +576,16 @@ class _GroupPageState extends State<GroupPage> {
     app.routeOp('setOrder', {'id': id, 'order': list});
   }
 
-  void _scope(Map g, {List<String>? regions, List<String>? providers, bool? except}) {
-    app.routeOp('setScope', {
+  void _scope({List<String>? regions, List<String>? providers, bool? except, List<String>? picks, bool? picksExcept}) {
+    final args = {
       'id': id,
-      'regions': regions ?? _strs(g, 'regions'),
-      'providers': providers ?? _strs(g, 'providers'),
-      'exceptProviders': except ?? g['exceptProviders'] == true,
-    });
+      'regions': ?regions,
+      'providers': ?providers,
+      'exceptProviders': ?except,
+      'pickNodes': ?picks,
+      'pickNodesExcept': ?picksExcept,
+    };
+    _scopeSending = _scopeSending.then((_) async { await app.routeOp('setScope', args); });
   }
 
   /// Where the group's traffic leaves, as on the desktop: by a node, or
@@ -714,19 +731,27 @@ class _GroupPageState extends State<GroupPage> {
       ),
     ];
     if (mode == 'auto') {
-      kids.add(navRow(l, tr('自动选择范围', 'Auto picks among'), picks.isEmpty ? tr('全部节点', 'Every node') : tr('已勾选 {0} 个', '{0} picked', [picks.length]), onTap: () => _pickRange(g)));
+      final picksExcept = g['picksExcept'] == true;
+      kids.addAll([
+        Padding(padding: const EdgeInsets.only(top: 4), child: Text(tr('自动选择范围', 'Auto picks among'), style: l.text(13, color: l.mute, lh: 18))),
+        _chips([
+          Chip(text: tr('全部', 'All'), on: picks.isEmpty, onTap: () => _scope(picks: const [], picksExcept: false)),
+          Chip(text: picks.isEmpty ? tr('挑选…', 'Pick…') : _pickCount(picks.length, picksExcept), on: picks.isNotEmpty, onTap: _pickRange),
+          if (picks.isNotEmpty) ..._pickModes(picksExcept, (v) => _scope(picksExcept: v)),
+        ]),
+      ]);
       if (regionChips.isNotEmpty) {
         kids.addAll([
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('地区', 'Regions'), style: l.text(13, color: l.mute, lh: 18))),
           _chips([
-            Chip(text: tr('全部', 'All'), on: regions.isEmpty, onTap: () => _scope(g, regions: const [])),
+            Chip(text: tr('全部', 'All'), on: regions.isEmpty, onTap: () => _scope(regions: const [])),
             for (final (code, name) in regionChips)
               Chip(
                 text: name,
                 count: regionCount(code),
                 leading: FlagDot(code.toLowerCase(), 16),
                 on: regions.contains(code),
-                onTap: () => _scope(g, regions: regions.contains(code) ? ([...regions]..remove(code)) : [...regions, code]),
+                onTap: () => _scope(regions: regions.contains(code) ? ([...regions]..remove(code)) : [...regions, code]),
               ),
           ]),
         ]);
@@ -735,20 +760,24 @@ class _GroupPageState extends State<GroupPage> {
         kids.addAll([
           Padding(padding: const EdgeInsets.only(top: 4), child: Text('Provider', style: l.text(13, color: l.mute, lh: 18))),
           _chips([
-            Chip(text: tr('全部', 'All'), on: providers.isEmpty, onTap: () => _scope(g, providers: const [])),
+            Chip(text: tr('全部', 'All'), on: providers.isEmpty, onTap: () => _scope(providers: const [], except: false)),
             for (final (pid, name) in providerChips)
               Chip(
                 text: name,
                 count: providerCount(pid),
                 on: providers.contains(pid),
                 struck: except && providers.contains(pid),
-                onTap: () => _scope(g, providers: providers.contains(pid) ? ([...providers]..remove(pid)) : [...providers, pid]),
+                onTap: () {
+                  final next = [...providers];
+                  if (!next.remove(pid)) next.add(pid);
+                  _scope(providers: next, except: next.isEmpty ? false : null);
+                },
               ),
           ]),
           if (providers.isNotEmpty)
             _chips([
-              Chip(text: tr('只用所选', 'Only these'), on: !except, onTap: () => _scope(g, except: false)),
-              Chip(text: tr('排除所选', 'All but these'), on: except, onTap: () => _scope(g, except: true)),
+              Chip(text: tr('只用所选', 'Only these'), on: !except, onTap: () => _scope(except: false)),
+              Chip(text: tr('排除所选', 'All but these'), on: except, onTap: () => _scope(except: true)),
             ]),
         ]);
       }

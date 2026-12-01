@@ -38,6 +38,9 @@ type Policy struct {
 	// node keeps its name; none is every node Regions and Providers allow.
 	// A range is all three at once.
 	Nodes []string `json:"nodes,omitempty"`
+	// ExceptNodes turns Nodes around: the nodes it lists are left out and
+	// every other one Regions and Providers allow is used.
+	ExceptNodes bool `json:"exceptNodes,omitempty"`
 	// DownloadEvery makes ModeAuto choose by download speed instead of
 	// delay: every so many hours the nodes of the range that answer
 	// fastest download a test file, and the fastest download is used until
@@ -67,6 +70,15 @@ func (p Policy) FromProvider(id string) bool {
 
 // Scoped says whether the automatic group picks from less than every node.
 func (p Policy) Scoped() bool { return len(p.Regions) > 0 || len(p.Providers) > 0 || len(p.Nodes) > 0 }
+
+// PicksAllow says whether a node may be picked for ModeAuto: none picked
+// allows every one, and ExceptNodes leaves the listed ones out.
+func (p Policy) PicksAllow(name string) bool {
+	if len(p.Nodes) == 0 {
+		return true
+	}
+	return slices.Contains(p.Nodes, name) != p.ExceptNodes
+}
 
 func (p Policy) clone() Policy {
 	p.Regions, p.Providers, p.Nodes, p.Order = slices.Clone(p.Regions), slices.Clone(p.Providers), slices.Clone(p.Nodes), slices.Clone(p.Order)

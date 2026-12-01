@@ -405,8 +405,22 @@ func TestPickedNodesOnCore(t *testing.T) {
 		t.Errorf("all gone: %+v", r)
 	}
 
+	changeRouting(t, a, func(p *routes.Plan) {
+		p.ChangePolicy("ai", func(q *routes.Policy) {
+			q.Regions, q.Nodes, q.ExceptNodes = []string{"JP", "US"}, []string{jp, "gone‹x"}, true
+		})
+	})
+	if got := coreProxies(t, a)[routes.Auto(ai)].All; !slices.Equal(got, []string{us}) {
+		t.Errorf("excluding JP in JP, US = %q", got)
+	}
+	if picked := a.pickedBy(jp); slices.Contains(picked, routes.Title(ai)) {
+		t.Errorf("an excluded node is reported as picked by %q", picked)
+	}
+
 	// 全部 again.
-	changeRouting(t, a, func(p *routes.Plan) { p.ChangePolicy("ai", func(q *routes.Policy) { q.Nodes = nil }) })
+	changeRouting(t, a, func(p *routes.Plan) {
+		p.ChangePolicy("ai", func(q *routes.Policy) { q.Regions, q.Nodes, q.ExceptNodes = nil, nil, false })
+	})
 	if got := coreProxies(t, a)[routes.Auto(ai)].All; len(got) != 3 {
 		t.Errorf("all = %q", got)
 	}
@@ -439,6 +453,18 @@ func TestInScopeExcept(t *testing.T) {
 		t.Error("except home")
 	}
 	if w := scopeWord(q, func(id string) string { return "回家" }); !strings.Contains(w, "不用 回家") {
+		t.Errorf("scopeWord = %q", w)
+	}
+}
+
+// TestInScopeExceptPicks: a hand-picked range can leave its picks out
+// instead, which is what the phone's 排除所选 sets.
+func TestInScopeExceptPicks(t *testing.T) {
+	q := routes.Policy{Nodes: []string{"a‹p"}, ExceptNodes: true}
+	if inScope(q, "a‹p", "p", "HK") || !inScope(q, "b‹p", "p", "HK") {
+		t.Error("except the picked node")
+	}
+	if w := scopeWord(q, func(id string) string { return id }); !strings.Contains(w, "排除 1 个节点") {
 		t.Errorf("scopeWord = %q", w)
 	}
 }

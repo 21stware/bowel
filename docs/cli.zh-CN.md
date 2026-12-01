@@ -40,7 +40,7 @@ bowel route rename Netflix Video
 bowel route remove Video --to media               # 它的服务和规则交给 media（不写时交给 default）
 ```
 
-自动最快的范围是地区（国家或地区代码）、来源 Provider（只用所选，或加 `--except` 排除所选）和用 `--nodes` 手动挑的节点三者同时满足；列表用逗号分隔，名字里本身有逗号时写成 JSON 列表（`'["a, b","c"]'`）。新的主测速站点会先经这个路由组正在用的节点试一次，不通就不改。「其他流量」「直连」「拦截」一直都在、不能改名，「其他流量」固定在最后；「直连」和「拦截」从不走节点，没有节点策略和测速站点。
+自动最快同时应用地区、Provider 和节点筛选。用 `--except` 排除所列的 Provider。用 `--nodes` 指定节点，加 `--except-nodes` 排除这些节点，用 `--only-nodes` 切回只用所选。`--nodes all` 清空节点筛选。列表用逗号分隔，节点名含逗号时可写成 JSON 列表（`'["a, b","c"]'`）。新的主测速站点会先经这个路由组正在用的节点试一次，不通就不改。「其他流量」「直连」「拦截」一直都在、不能改名，「其他流量」固定在最后；「直连」和「拦截」从不走节点，没有节点策略和测速站点。
 
 正在使用某个 Provider 配置自带的路由时，路由组是那份配置的：这些命令会拒绝，`bowel route use` 仍可以给其中 select 类型的组选成员，`bowel routing bowel` 改回 bowel 自己的路由组（这期间它们一直保留着）。`bowel routing <Provider>` 改用那份配置的路由，`bowel routing` 查看正在用的是哪个。
 

@@ -1661,6 +1661,8 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 		switch q.Mode {
 		case routes.ModeAuto:
 			switch {
+			case picking && q.ExceptNodes:
+				note(i18n.T("排除划掉的节点，其余节点仍按地区和来源筛选。订阅更新后按名字保留。", "Crossed-out nodes are excluded. The remaining nodes still follow the region and source filters. Picks are kept by name when a subscription updates."), false)
 			case picking:
 				note(i18n.T("勾选的节点就是范围，自动最快只在它们之间选；一个都不勾就是地区和来源里的全部。订阅更新后按名字保留。", "The ticked nodes are the range, and the fastest is picked among them; none ticked is every node the regions and sources allow. Picks are kept by name when a subscription updates."), false)
 			case r.Broken == "all":
@@ -1673,7 +1675,11 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 				note(i18n.T("定时测速，在范围内用最快的；挂了自动换（◆ 为当前）。点节点可以直接固定到它。", "Tested on a schedule, using the fastest in range and moving on if it fails (◆ is current). Click a node to fix on it."), false)
 			}
 			if len(gone) > 0 && !picking {
-				note(fmt.Sprintf(i18n.T("勾选的节点里有 %d 个已不在订阅里，会被跳过；在「节点 → 挑选」里能看到并去掉。", "%d of the picked nodes are no longer in their subscription and are skipped; Nodes → Pick shows them, to untick."), len(gone)), false)
+				if q.ExceptNodes {
+					note(fmt.Sprintf(i18n.T("有 %d 个排除项已不在订阅里，节点回来时仍会排除。可以在「节点 → 挑选」里移除这些记录。", "%d excluded nodes are no longer in their subscription. They will still be excluded if they return. Remove their entries under Nodes → Pick."), len(gone)), false)
+				} else {
+					note(fmt.Sprintf(i18n.T("勾选的节点里有 %d 个已不在订阅里，会被跳过；在「节点 → 挑选」里能看到并去掉。", "%d of the picked nodes are no longer in their subscription and are skipped; Nodes → Pick shows them, to untick."), len(gone)), false)
+				}
 			}
 		case routes.ModeOrder:
 			if r.Broken != "" {
@@ -1870,10 +1876,18 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			// in "…" (its tooltip has it whole) instead of pushing the delay
 			// past the sheet's edge.
 			ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-				shimmer(ui.Text(c, n.Display).FontSize(13).FontWeight(600).TextColor(ink).MaxLines(1).Ellipsis("…").Tooltip(n.Display), sw, p)
+				name := ui.Text(c, n.Display).FontSize(13).FontWeight(600).TextColor(ink).MaxLines(1).Ellipsis("…").Tooltip(n.Display)
+				if picked && q.ExceptNodes {
+					name.Strikethrough()
+				}
+				shimmer(name, sw, p)
 				ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
 					if item.gone {
-						ui.Text(c, i18n.T("节点已不存在，会被跳过", "This node is gone and will be skipped")).FontSize(11).TextColor(sub).NoWrap()
+						why := i18n.T("节点已不存在，会被跳过", "This node is gone and will be skipped")
+						if picked && q.ExceptNodes {
+							why = i18n.T("已不存在的节点", "Node no longer exists")
+						}
+						ui.Text(c, why).FontSize(11).TextColor(sub).NoWrap()
 						return
 					}
 					ui.Text(c, placeName(n)).FontSize(11).TextColor(sub).NoWrap().Shrink(0)
@@ -1897,7 +1911,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			}
 			mark := ""
 			switch {
-			case picked, on && q.Mode == routes.ModeFixed:
+			case picked && !q.ExceptNodes, on && q.Mode == routes.ModeFixed:
 				mark = "✓"
 			case on:
 				mark = "◆"

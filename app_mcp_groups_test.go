@@ -309,6 +309,53 @@ func TestRouteGroupsAgents(t *testing.T) {
 	}
 }
 
+func TestRouteGroupsNodeScope(t *testing.T) {
+	a, _, _, node, _ := groupsApp(t)
+	jp, us := node("JP1"), node("US1")
+	setPolicy(t, a, "ask")
+	var detail string
+	askAgent = func(_ context.Context, _, _, d string) (bool, bool, error) {
+		detail = d
+		return true, false, nil
+	}
+	srv, session := a.mcpServer(), &mcp.Session{}
+	readScope := func(out map[string]any, except bool, nodes []string) {
+		t.Helper()
+		st := out["groups"].([]any)[0].(map[string]any)["strategy"].(map[string]any)
+		if st["exceptNodes"] != except || !slices.EqualFunc(st["nodes"].([]any), nodes, func(got any, want string) bool { return got == want }) {
+			t.Fatalf("strategy = %v, want exceptNodes=%v, nodes=%v", st, except, nodes)
+		}
+	}
+	for _, c := range []struct {
+		args   map[string]any
+		except bool
+		nodes  []string
+		detail string
+	}{
+		{map[string]any{"exceptNodes": true}, true, nil, "Exclude (no nodes picked)"},
+		{map[string]any{"nodes": []string{"JP1"}, "exceptNodes": true}, true, []string{jp}, "all but JP1"},
+		{map[string]any{"regions": []string{"JP"}}, true, []string{jp}, "Regions"},
+		{map[string]any{"nodes": []string{"US1"}}, false, []string{us}, "all but JP1 → US1"},
+		{map[string]any{"exceptNodes": true}, true, []string{us}, "US1 → all but US1"},
+		{map[string]any{"exceptNodes": false}, false, []string{us}, "all but US1 → US1"},
+		{map[string]any{"nodes": []string{}, "exceptNodes": true}, true, nil, "Exclude (no nodes picked)"},
+		{map[string]any{"nodes": []string{}}, false, nil, "Exclude (no nodes picked) → All"},
+	} {
+		c.args["route"] = "ai"
+		detail = ""
+		out, err := callTool(t, srv, session, "set_route_strategy", c.args)
+		if err != nil || out["changed"] != true || !strings.Contains(detail, c.detail) {
+			t.Fatalf("set %v: %v %v, confirmation: %q", c.args, out, err, detail)
+		}
+		readScope(out, c.except, c.nodes)
+		out, err = callTool(t, srv, session, "list_route_groups", map[string]any{"route": "ai"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		readScope(out, c.except, c.nodes)
+	}
+}
+
 func plan(a *App) routes.Plan { return a.settings.Get().Routing }
 
 // TestRouteGroupsUnderImportedRouting: while a config's own groups are
