@@ -57,6 +57,13 @@ func coreSame(old, next settings.Settings) bool {
 	return reflect.DeepEqual(old, next)
 }
 
+// routingOnly says whether next differs from old only in the route groups,
+// their targets and the user's rules: no node is another for it.
+func routingOnly(old, next settings.Settings) bool {
+	next.Routing, next.RouteTargets, next.Rules = old.Routing, old.RouteTargets, old.Rules
+	return reflect.DeepEqual(old, next)
+}
+
 func coreView(p routes.Plan) routes.Plan {
 	p = p.Clone()
 	p.ChangePolicy(routes.Default, func(*routes.Policy) {}) // a plan never changed lists no groups yet
