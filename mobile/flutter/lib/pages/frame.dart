@@ -200,8 +200,8 @@ class UpdateNotice extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(tr('去下载', 'Download'), maxLines: 1, style: l.text(13.5, weight: 600, color: l.ink2, lh: 20)),
-                    Ic('chev', size: 13, color: l.ink2),
+                    Text(app.updateOpening ? tr('正在检查…', 'Checking…') : tr('去下载', 'Download'), maxLines: 1, style: l.text(13.5, weight: 600, color: l.ink2, lh: 20)),
+                    if (!app.updateOpening) Ic('chev', size: 13, color: l.ink2),
                   ]),
                 ),
               ),
