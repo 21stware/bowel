@@ -34,6 +34,12 @@ type homeUI struct {
 	// its node list then has every node the regions and sources allow,
 	// and a click ticks one instead of fixing on it.
 	picking string
+	// pickOrder is the picking list's order of nodes, kept from when the
+	// picking began: ticking a node, and the results that come back while
+	// it is ticked, change the numbers and not where a row is (#376).
+	// pickFor is the route it belongs to.
+	pickOrder []string
+	pickFor   string
 	// The 地区 row: the regions behind 更多 are out, the common ones being
 	// chosen.
 	regionsMore, regionsEdit bool
@@ -1721,6 +1727,28 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 	}
 	sort.SliceStable(list, func(i, j int) bool { return rankOf(list[i].n) < rankOf(list[j].n) })
 	if picking {
+		at := h.pickOrderOf(rid, func() []NodeView {
+			var all []NodeView
+			for _, n := range u.snap.Nodes {
+				if nodeInScope(withoutPicks(q), n) {
+					all = append(all, n.On(rid))
+				}
+			}
+			return all
+		})
+		// A node the order doesn't have (a provider brought it since) goes
+		// below the rest, which are ranked as they were.
+		place := func(p pick) int {
+			if i, ok := at[p.n.Name]; ok {
+				return i
+			}
+			return len(at)
+		}
+		sort.SliceStable(list, func(i, j int) bool { return place(list[i]) < place(list[j]) })
+	} else if h.pickFor != "" {
+		h.pickOrder, h.pickFor = nil, ""
+	}
+	if picking {
 		var head []pick
 		for _, name := range gone {
 			head = append(head, pick{n: NodeView{Name: name, Display: display(name)}, gone: true})
@@ -2029,6 +2057,25 @@ func (u *UI) targetsDialog(c *ui.Context, p *pal, r RouteView) {
 			})
 		})
 	})
+}
+
+// pickOrderOf is each node's place in the picking list of route rid: the
+// order the nodes ranked in when the picking began, which it keeps until the
+// picking ends.
+func (h *homeUI) pickOrderOf(rid string, nodes func() []NodeView) map[string]int {
+	if h.pickFor != rid {
+		all := nodes()
+		sort.SliceStable(all, func(i, j int) bool { return rankOf(all[i]) < rankOf(all[j]) })
+		h.pickOrder, h.pickFor = nil, rid
+		for _, n := range all {
+			h.pickOrder = append(h.pickOrder, n.Name)
+		}
+	}
+	at := make(map[string]int, len(h.pickOrder))
+	for i, name := range h.pickOrder {
+		at[name] = i
+	}
+	return at
 }
 
 // rankOf orders the node lists: fastest first, then the failed, then the

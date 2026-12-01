@@ -1262,3 +1262,56 @@ func TestRoutesSayWhatNeverMatches(t *testing.T) {
 	}
 	shot(t, tt, "routes-other-traffic")
 }
+
+// TestPickingKeepsOrder (#376): while a range is picked by hand, the list
+// keeps the order it had when the picking began, however the results that
+// come back rank the nodes; 完成 ranks them again.
+func TestPickingKeepsOrder(t *testing.T) {
+	u := routesFixture()
+	u.selectGroup("ai")
+	u.routes.pol = true
+	timed := func(delay func(i int) int) {
+		for i := range u.snap.Nodes {
+			u.snap.Nodes[i].Routes = map[string]NodeTest{"ai": {Delay: delay(i), Tested: true}}
+		}
+	}
+	rows := func(tt *ui.Tester) []string {
+		var out []string
+		for _, s := range tt.Texts() {
+			if slices.ContainsFunc(u.snap.Nodes, func(n NodeView) bool { return n.Display == s }) && !slices.Contains(out, s) {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	n := len(u.snap.Nodes)
+	timed(func(i int) int { return 100 + 10*i })
+	tt := ui.NewTester(u.view, 1060, 1400)
+	tt.Advance(time.Second)
+	if err := tt.Click("挑选…"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	tt.Advance(100 * time.Millisecond)
+	began := rows(tt)
+	if len(began) < 2 || began[0] != u.snap.Nodes[0].Display {
+		t.Fatalf("picking began with %q", began)
+	}
+	if err := tt.Click(began[1]); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(100 * time.Millisecond)
+	timed(func(i int) int { return 100 + 10*(n-i) }) // the results come back the other way round
+	tt.Frame()
+	if got := rows(tt); !slices.Equal(got, began) {
+		t.Errorf("rows moved while picking:\n%q\nwas\n%q", got, began)
+	}
+	if err := tt.Click("完成"); err != nil {
+		t.Fatal(err)
+	}
+	u.changePolicy("ai", func(q *routes.Policy) { q.Nodes = nil }) // the whole range, to see its order
+	tt.Advance(100 * time.Millisecond)
+	tt.Frame()
+	if got := rows(tt); len(got) == 0 || got[0] != u.snap.Nodes[n-1].Display {
+		t.Errorf("after 完成 the list ranks again, got %q", got)
+	}
+}
