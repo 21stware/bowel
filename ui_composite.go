@@ -133,19 +133,23 @@ func (u *UI) chainSelect(c *ui.Context, p *pal, key, label string, cur *string, 
 	}
 	sel.Popup(func(panel ui.Element) {
 		panel.Margin(4, 0, 0, 0).Padding(4).Radius(p.r(9)).Background(p.sheet).Border(1, p.hair).
-			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).MinWidth(220).MaxHeight(320)
-		for i, v := range vals {
-			it := sel.Item(v).Padding(5, 10).Radius(p.r(6))
-			if it.Highlighted() {
-				it.Background(p.hair2)
-			}
-			it.Children(func() {
-				w := ui.Text(c, words[i]).FontSize(12).TextColor(p.ink).MaxLines(1)
-				if v == *cur {
-					w.FontWeight(700)
+			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).MinWidth(220)
+		// A subscription can have many more nodes than the window is tall:
+		// they scroll in the panel, not past it.
+		ui.Scroll(c.Key(key+"-options")).MaxHeight(actSelectMaxHeight).Children(func() {
+			for i, v := range vals {
+				it := sel.Item(v).Padding(5, 10).Radius(p.r(6))
+				if it.Highlighted() {
+					it.Background(p.hair2)
 				}
-			})
-		}
+				it.Children(func() {
+					w := ui.Text(c, words[i]).FontSize(12).TextColor(p.ink).MaxLines(1)
+					if v == *cur {
+						w.FontWeight(700)
+					}
+				})
+			}
+		})
 	})
 }
 

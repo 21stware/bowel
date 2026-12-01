@@ -9,6 +9,7 @@ import '../app/shown.dart';
 import '../app/state.dart';
 import '../ui/atoms.dart';
 import '../ui/skin.dart';
+import 'composite.dart';
 import 'frame.dart';
 import 'receive.dart';
 import 'sheet.dart';
@@ -98,6 +99,7 @@ class _ProvidersPageState extends State<ProvidersPage> {
             if (dev.files) PickOption('file', tr('选择 YAML 文件', 'Choose a YAML file')),
             if (dev.images) PickOption('image', tr('从相册识别二维码', 'Read a QR code from Photos')),
             if (!dev.tv) PickOption('paste', tr('粘贴剪贴板里的链接', 'Paste link from clipboard')),
+            PickOption('chain', tr('复合节点…', 'Composite node…'), sub: tr('先经过一个节点（入口），再从另一个节点（落地）出去', 'Go through one node (the entry), then out by another (the landing)')),
             PickOption('all', tr('更新全部订阅', 'Update all subscriptions')),
           ], (v) {
             switch (v) {
@@ -109,6 +111,8 @@ class _ProvidersPageState extends State<ProvidersPage> {
                 app.addFromImage();
               case 'paste':
                 app.addFromClipboard();
+              case 'chain':
+                compositeSheet(app);
               case 'all':
                 app.updateAllProviders();
             }
@@ -188,6 +192,7 @@ void _share(AppState app, ProviderInfo p) async {
 
 void _more(AppState app, ProviderInfo p) {
   pickSheet<String>(app, p.name, [
+    if (p.chain != null) PickOption('chain', tr('修改入口和落地', 'Change entry and landing')),
     PickOption('rename', tr('重命名', 'Rename')),
     if (p.shareable) PickOption('share', tr('分享', 'Share')),
     if (p.subscription) PickOption('auto', tr('自动更新', 'Auto update'), sub: _autoWord(p.autoUpdate)),
@@ -195,6 +200,8 @@ void _more(AppState app, ProviderInfo p) {
     PickOption('delete', tr('删除', 'Delete'), danger: true),
   ], (v) {
     switch (v) {
+      case 'chain':
+        compositeSheet(app, p);
       case 'rename':
         inputSheet(app, tr('重命名', 'Rename'), (t) {
           if (t.isNotEmpty) app.renameProvider(p, t);
@@ -281,10 +288,14 @@ Widget _removed(Look l, AppState app, ProviderInfo p) {
 }
 
 class _NodeRow extends StatelessWidget {
-  const _NodeRow({required this.app, required this.n, required this.testing});
+  const _NodeRow({required this.app, required this.n, required this.testing, this.composite});
   final AppState app;
   final Node n;
   final bool testing;
+
+  /// The composite node this is the one node of: it is changed, not
+  /// removed, and 删除 takes it.
+  final ProviderInfo? composite;
 
   @override
   Widget build(BuildContext context) {
@@ -294,9 +305,11 @@ class _NodeRow extends StatelessWidget {
       Tap(
         label: n.name,
         pressedColor: l.paper2,
-        onTap: () => pickSheet<String>(app, n.name, [
-          PickOption('hide', tr('移除这个节点', 'Remove this node'), sub: tr('订阅更新后也不会回来，可以在下面放回', 'It stays out through updates; put it back from the list below'), danger: true),
-        ], (_) => app.hideNode(n)),
+        onTap: composite != null
+            ? () => compositeSheet(app, composite)
+            : () => pickSheet<String>(app, n.name, [
+                  PickOption('hide', tr('移除这个节点', 'Remove this node'), sub: tr('订阅更新后也不会回来，可以在下面放回', 'It stays out through updates; put it back from the list below'), danger: true),
+                ], (_) => app.hideNode(n)),
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),
           padding: const EdgeInsets.fromLTRB(45, 0, 16, 0),
@@ -433,6 +446,10 @@ class _ProviderTileState extends State<_ProviderTile> with SingleTickerProviderS
               child: FractionallySizedBox(widthFactor: p.used! / 100, heightFactor: 1, child: ColoredBox(color: p.used! > 90 ? l.warn : l.ink2)),
             ),
           Text('${p.enabled ? p.kind : tr('已停用', 'Disabled')}${p.usage != null ? ' · ${p.usage}' : ''}${p.source.isNotEmpty ? ' · ${p.source}' : ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: s),
+          if (p.chain != null) ...[
+            Text(chainLine(p.chain!), maxLines: 2, overflow: TextOverflow.ellipsis, style: s),
+            if (p.chain!.now.isNotEmpty) Text('${tr('当前入口', 'Current entry')} · ${p.chain!.now}', maxLines: 1, overflow: TextOverflow.ellipsis, style: s),
+          ],
           if (p.usedBy.isNotEmpty) Text(tr('正在用：{0}', 'Used by {0}', [p.usedBy.join(tr('、', ', '))]), maxLines: 1, overflow: TextOverflow.ellipsis, style: s),
           if (p.warn != null)
             Text(p.warn!, style: s.copyWith(color: l.warnT))
@@ -504,7 +521,7 @@ class _ProviderTileState extends State<_ProviderTile> with SingleTickerProviderS
             alignment: Alignment.topCenter,
             child: Column(children: [
               _tinyActs(l, app, p),
-              for (final n in list) _NodeRow(app: app, n: n, testing: false),
+              for (final n in list) _NodeRow(app: app, n: n, testing: false, composite: p.chain != null ? p : null),
               if (count > ns.length)
                 hairTop(
                   l,
