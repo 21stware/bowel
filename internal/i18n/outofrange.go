@@ -20,6 +20,7 @@ var jaOutOfRange = map[string]string{
 	"来源 %d":                "ソース %d",
 	"未勾选 %d":               "未選択 %d",
 	"没有勾选":                 "未選択",
+	"已排除":                  "除外",
 }
 
 var hantOutOfRange = map[string]string{
@@ -30,4 +31,5 @@ var hantOutOfRange = map[string]string{
 	"来源 %d":                "來源 %d",
 	"未勾选 %d":               "未勾選 %d",
 	"没有勾选":                 "沒有勾選",
+	"已排除":                  "已排除",
 }

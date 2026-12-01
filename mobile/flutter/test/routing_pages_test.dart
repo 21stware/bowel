@@ -993,6 +993,10 @@ void main() {
     _aiRange = {'regions': ['JP'], 'picks': ['a|东京 01']};
     await open();
     expect(find.text('范围外还有 2 个节点：地区 1 · 未勾选 1', skipOffstage: false), findsOneWidget);
+    // The picks left out instead: the one picked is what's out.
+    _aiRange = {'regions': ['JP'], 'picks': ['a|东京 01'], 'picksExcept': true};
+    await open();
+    expect(find.text('范围外还有 2 个节点：地区 1 · 已排除 1', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('a route group can lock its exit, asked the first time, as on the desktop', (tester) async {

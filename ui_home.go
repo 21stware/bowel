@@ -2126,6 +2126,7 @@ func missTally(q routes.Policy, nodes []NodeView) string {
 		{"region", i18n.T("地区 %d", "%d by region")},
 		{"provider", i18n.T("来源 %d", "%d by source")},
 		{"node", i18n.T("未勾选 %d", "%d not picked")},
+		{"except", i18n.T("已排除 %d", "%d excluded")},
 	} {
 		if n[w.why] > 0 {
 			parts = append(parts, fmt.Sprintf(w.say, n[w.why]))
@@ -2161,6 +2162,7 @@ func foundOutSay(q routes.Policy, found []NodeView) string {
 			"region":   i18n.T("地区", "its region"),
 			"provider": i18n.T("来源", "its source"),
 			"node":     i18n.T("没有勾选", "not picked"),
+			"except":   i18n.T("已排除", "excluded"),
 		}[scopeMiss(q, found[0])]
 		return fmt.Sprintf(i18n.T("「%s」不在范围内：%s", "%s is out of range: %s"), found[0].Display, why)
 	}
