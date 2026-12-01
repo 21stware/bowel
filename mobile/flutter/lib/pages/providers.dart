@@ -194,6 +194,7 @@ void _more(AppState app, ProviderInfo p) {
   pickSheet<String>(app, p.name, [
     if (p.chain != null) PickOption('chain', tr('修改入口和落地', 'Change entry and landing')),
     PickOption('rename', tr('重命名', 'Rename')),
+    if (providers.length > 1) PickOption('order', tr('调整顺序', 'Reorder'), sub: tr('节点按 Provider 的顺序排列', 'Nodes are listed in Provider order')),
     if (p.shareable) PickOption('share', tr('分享', 'Share')),
     if (p.subscription) PickOption('auto', tr('自动更新', 'Auto update'), sub: _autoWord(p.autoUpdate)),
     PickOption('enable', p.enabled ? tr('停用', 'Disable') : tr('启用', 'Enable'), sub: p.enabled ? tr('它的节点不再参与路由', 'Its nodes leave every route') : null),
@@ -206,6 +207,8 @@ void _more(AppState app, ProviderInfo p) {
         inputSheet(app, tr('重命名', 'Rename'), (t) {
           if (t.isNotEmpty) app.renameProvider(p, t);
         }, initial: p.name);
+      case 'order':
+        _orderSheet(app, p);
       case 'share':
         _share(app, p);
       case 'auto':
@@ -215,6 +218,42 @@ void _more(AppState app, ProviderInfo p) {
       case 'delete':
         confirmSheet(app, tr('删除 {0}', 'Delete {0}', [p.name]), tr('删除', 'Delete'), () => app.deleteProvider(p), body: tr('它的 {0} 个节点会一起移除。', 'Its {0} nodes are removed with it.', [p.nodes]));
     }
+  });
+}
+
+/// The Providers in their order, each with 上移 and 下移, as the desktop's
+/// list is dragged: their nodes are listed in this order everywhere. `from`,
+/// the one it was opened from, stands out. It stays open while they move.
+void _orderSheet(AppState app, ProviderInfo from) {
+  app.showSheet((context) {
+    final l = Skin.of(context);
+    final list = providers;
+    Widget small(String icon, String label, VoidCallback? onTap) =>
+        Tap(onTap: onTap, label: label, child: SizedBox(width: 44, height: 44, child: Center(child: Ic(icon, size: 18, color: onTap == null ? l.faint : l.ink2))));
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(tr('调整顺序', 'Reorder'), style: l.text(15, weight: 700, lh: 21)),
+      const SizedBox(height: 2),
+      Text(tr('节点按这个顺序排列，路由组里也是。', 'Nodes are listed in this order, in route groups too.'), style: l.text(12.5, color: l.mute, lh: 17)),
+      const SizedBox(height: 6),
+      Flexible(
+        child: ListView(shrinkWrap: true, children: [
+          for (final (i, p) in list.indexed)
+            hairBottom(
+              l,
+              Container(
+                key: ValueKey(p.id.isEmpty ? p.name : p.id),
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Row(children: [
+                  SizedBox(width: 22, child: Text('${i + 1}', style: l.text(13, color: l.mute, lh: 18))),
+                  Expanded(child: Line1(p.name, l.text(15, weight: (p.id.isNotEmpty ? p.id == from.id : p.name == from.name) ? 600 : 400, color: p.enabled ? l.ink : l.mute, lh: 21))),
+                  small('up', tr('上移', 'Move up'), i == 0 ? null : () => app.moveProvider(p, i - 1)),
+                  small('down', tr('下移', 'Move down'), i == list.length - 1 ? null : () => app.moveProvider(p, i + 1)),
+                ]),
+              ),
+            ),
+        ]),
+      ),
+    ]);
   });
 }
 
