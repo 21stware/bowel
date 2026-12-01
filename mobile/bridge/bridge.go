@@ -214,6 +214,7 @@ func (x *bridge) connect() {
 				return
 			}
 			if x.refresh(ctx) == nil {
+				_ = x.pointGlobal(ctx, c)
 				x.push()
 				x.measure(ctx)
 				return
@@ -670,6 +671,9 @@ func (x *bridge) setMode(ctx context.Context, mode string) error {
 		if err != nil {
 			return err
 		}
+		_ = x.pointGlobal(ctx, c)
+		_ = c.CloseAllConnections(ctx) // old connections keep their old route otherwise
+		_ = x.refresh(ctx)
 	}
 	x.push()
 	return nil
@@ -741,6 +745,7 @@ func (x *bridge) change(ctx context.Context, fn func(*settings.Settings)) error 
 			}
 		}
 		_ = x.followPolicies(ctx, c)
+		_ = x.pointGlobal(ctx, c)
 		_ = x.refresh(ctx)
 	}
 	x.push()
@@ -757,6 +762,7 @@ func (x *bridge) applyConfig(ctx context.Context) error {
 			return err
 		}
 		_ = x.followPolicies(ctx, c)
+		_ = x.pointGlobal(ctx, c)
 		_ = x.refresh(ctx)
 	}
 	x.push()
