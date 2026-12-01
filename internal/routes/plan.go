@@ -765,6 +765,59 @@ func (p *Plan) DeleteGroup(users []UserRule, id, to string) bool {
 	return true
 }
 
+// DropGroup removes group id as DeleteGroup does, except that what the
+// user put in it goes instead of moving: their rules there and the
+// services they made in it. Only its built-in services move to group to.
+// It returns users without those rules, the ids of the services it took
+// out (a rule set's file can go with it), and whether it did.
+func (p *Plan) DropGroup(users []UserRule, id, to string) ([]UserRule, []string, bool) {
+	if fixedGroup(id) || id == to || p.group(to) == nil || p.group(id) == nil {
+		return users, nil, false
+	}
+	var gone []string
+	for _, r := range Build(*p, users) {
+		if r.ID != id {
+			continue
+		}
+		for _, s := range r.Services {
+			if !s.Builtin && !s.Mine {
+				gone = append(gone, s.ID)
+				users = p.RemoveService(users, s.ID)
+			}
+		}
+	}
+	users = slices.DeleteFunc(users, func(u UserRule) bool { return u.Route == id })
+	p.DeleteGroup(users, id, to)
+	return users, gone, true
+}
+
+// Own counts what the user put in group r, which DropGroup takes out with
+// it: their rules there and the services they made in it.
+func Own(r Route, users []UserRule) (rules, services int) {
+	for _, u := range users {
+		if u.Route == r.ID {
+			rules++
+		}
+	}
+	for _, s := range r.Services {
+		if !s.Builtin && !s.Mine {
+			services++
+		}
+	}
+	return rules, services
+}
+
+// OwnLabel offers to delete what Own counted along with its group.
+func OwnLabel(rules, services int) string {
+	switch {
+	case services == 0:
+		return fmt.Sprintf(i18n.T("连同我加的 %d 条规则一起删除", "Also delete my rules in it (%d)"), rules)
+	case rules == 0:
+		return fmt.Sprintf(i18n.T("连同我加的 %d 个服务一起删除", "Also delete my services in it (%d)"), services)
+	}
+	return fmt.Sprintf(i18n.T("连同我加的 %d 条规则、%d 个服务一起删除", "Also delete my rules (%d) and services (%d) in it"), rules, services)
+}
+
 // place records that service id lives in group to.
 func (p *Plan) place(id, to string) {
 	cf := p.service(id)

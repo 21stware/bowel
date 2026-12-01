@@ -187,6 +187,44 @@ func TestMoveSplitDelete(t *testing.T) {
 	}
 }
 
+// TestDropGroup: deleting a group with what the user put in it takes out
+// their rules there and the services they made, and still hands its
+// built-in services on.
+func TestDropGroup(t *testing.T) {
+	var p Plan
+	g := p.AddGroup(nil, "临时")
+	p.MoveService(nil, "claude", g)
+	set := p.AddRuleSet(nil, g, "list", "https://example.com/list.yaml")
+	users := []UserRule{
+		{Kind: KindSuffix, Value: "a.example", Route: g},
+		{Kind: KindSuffix, Value: "b.example", Route: g, Service: "claude"},
+		{Kind: KindSuffix, Value: "c.example", Route: "media"},
+	}
+	if r, s := Own(groupOf(t, Build(p, users), g), users); r != 2 || s != 1 {
+		t.Fatalf("Own = %d rules, %d services", r, s)
+	}
+	users, gone, ok := p.DropGroup(users, g, "media")
+	if !ok {
+		t.Fatal("drop refused")
+	}
+	if !slices.Equal(gone, []string{set}) {
+		t.Errorf("services taken out: %q", gone)
+	}
+	if len(users) != 1 || users[0].Value != "c.example" {
+		t.Errorf("rules left: %+v", users)
+	}
+	all := Build(p, users)
+	if _, ok := serviceIn(groupOf(t, all, "media"), "claude"); !ok {
+		t.Error("the built-in service wasn't handed on")
+	}
+	if slices.ContainsFunc(p.Services, func(s ServiceConf) bool { return s.ID == set }) {
+		t.Error("the rule set stayed")
+	}
+	if _, _, ok := p.DropGroup(users, Default, "media"); ok {
+		t.Error("默认 was dropped")
+	}
+}
+
 // TestCustomGroups: ids are the smallest free, names unique, and a new
 // group goes before 直连.
 func TestCustomGroups(t *testing.T) {

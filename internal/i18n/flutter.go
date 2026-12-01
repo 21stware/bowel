@@ -430,6 +430,11 @@ var jaFlutter = map[string]string{
 	"在手机上设置": "スマホで設定",
 	"手机":     "スマホ",
 	"用手机浏览器添加 Provider、规则，改 Tailscale 和内核选项": "スマホのブラウザで Provider やルールを追加し、Tailscale やコアのオプションを変更",
+
+	// Deleting a route group with the user's rules in it.
+	"「{0}」里的内置服务移到": "「{0}」の組み込みサービスの移動先",
+	"把规则和服务移到别的组":   "ルールとサービスを別のグループに移す",
+	"内置服务仍交给你选的组":   "組み込みサービスは選んだグループに渡されます",
 }
 
 var hantFlutter = map[string]string{
@@ -853,6 +858,11 @@ var hantFlutter = map[string]string{
 	"在手机上设置": "在手機上設定",
 	"手机":     "手機",
 	"用手机浏览器添加 Provider、规则，改 Tailscale 和内核选项": "用手機瀏覽器新增 Provider、規則，改 Tailscale 和核心選項",
+
+	// Deleting a route group with the user's rules in it.
+	"「{0}」里的内置服务移到": "「{0}」裡的內建服務移到",
+	"把规则和服务移到别的组":   "把規則和服務移到別的組",
+	"内置服务仍交给你选的组":   "內建服務仍交給你選的組",
 }
 
 // The desktop's words for these are wrong on the phone: there 关闭 is a

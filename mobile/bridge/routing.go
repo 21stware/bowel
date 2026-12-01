@@ -241,6 +241,11 @@ type groupData struct {
 	Services  []serviceData   `json:"services"`
 	Targets   []routes.Target `json:"targets"`
 	Sites     []siteDelay     `json:"sites"`
+
+	// OwnRules and OwnServices are what the user put in it, which deleting
+	// it with drop takes out (routes.Own).
+	OwnRules    int `json:"ownRules"`
+	OwnServices int `json:"ownServices"`
 }
 
 type pickData struct {
@@ -357,6 +362,7 @@ func (x *bridge) routing() routingData {
 			g.Movable, g.Chooses, g.Locked, g.Lockable = false, false, false, false
 		} else {
 			g.Pointless = routes.Pointless(r.ID)
+			g.OwnRules, g.OwnServices = routes.Own(r, s.Rules)
 		}
 		if !r.Direct && !r.Reject {
 			node := x.nodeOf(px, prov, r, im)
@@ -619,10 +625,21 @@ func (x *bridge) routeOp(ctx context.Context, a callArgs) error {
 	case "moveGroup":
 		return x.change(ctx, func(s *settings.Settings) { s.Routing.MoveGroup(a.ID, a.To) })
 	case "deleteGroup":
-		return x.change(ctx, func(s *settings.Settings) {
-			s.Routing.DeleteGroup(s.Rules, a.ID, a.To)
+		var gone []string
+		err := x.change(ctx, func(s *settings.Settings) {
+			if a.Drop {
+				s.Rules, gone, _ = s.Routing.DropGroup(s.Rules, a.ID, a.To)
+			} else {
+				s.Routing.DeleteGroup(s.Rules, a.ID, a.To)
+			}
 			delete(s.RouteTargets, a.ID)
 		})
+		if err == nil {
+			for _, id := range gone {
+				x.ruleSets.Delete(id)
+			}
+		}
+		return err
 	case "newService":
 		if msg := routes.ServiceNameError(x.routes(), "", a.Name); msg != "" {
 			return errors.New(msg)

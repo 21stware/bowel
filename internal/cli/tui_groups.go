@@ -20,7 +20,7 @@ func (t *tui) groupHints(all bool) []hint {
 		return nil // on a switch: n works, and the help says so
 	}
 	return []hint{{"s", i18n.T("节点策略", "Strategy")}, {"J K", i18n.T("下移/上移", "Move down/up")}, {"e", i18n.T("测速站点", "Test sites")},
-		{"n", i18n.T("新路由组", "New group")}, {"R", i18n.T("重命名", "Rename")}, {"d", i18n.T("删除路由组", "Delete group")}}
+		{"n", i18n.T("新路由组", "New group")}, {"R", i18n.T("重命名", "Rename")}, {"d", i18n.T("删除路由组", "Delete group")}, {"D", i18n.T("连同我加的规则删除", "Delete with my rules")}}
 }
 
 // selectedRoute is the route in front on the overview, and its row among
@@ -56,7 +56,7 @@ func (t *tui) groupKey(k rune) {
 		}}
 		return
 	}
-	if !strings.ContainsRune("sJKeRd", k) {
+	if !strings.ContainsRune("sJKeRdD", k) {
 		return
 	}
 	r, i, ok := t.selectedRoute()
@@ -115,6 +115,10 @@ func (t *tui) groupKey(k rune) {
 	case 'd':
 		t.confirm = &ask{fmt.Sprintf(i18n.T("删除路由组 %s？它的服务和规则交给其他流量", "Delete route group %s? Its services and rules go to the default route"), r.Name), func() {
 			t.call(applying, fmt.Sprintf(i18n.T("已删除 %s", "Removed %s"), r.Name), "delete_route_group", map[string]any{"route": r.ID})
+		}}
+	case 'D':
+		t.confirm = &ask{fmt.Sprintf(i18n.T("删除路由组 %s 和我在里面加的规则、服务？内置服务交给其他流量", "Delete route group %s with my rules and services in it? Its built-in services go to the default route"), r.Name), func() {
+			t.call(applying, fmt.Sprintf(i18n.T("已删除 %s", "Removed %s"), r.Name), "delete_route_group", map[string]any{"route": r.ID, "drop_rules": true})
 		}}
 	}
 }
