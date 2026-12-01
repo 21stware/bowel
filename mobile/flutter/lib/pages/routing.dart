@@ -1032,6 +1032,8 @@ class _GroupPageState extends State<GroupPage> {
     final except = ((s['except'] as List?) ?? const []).cast<String>(); // domains its rules leave to 其他流量
     final off = s['off'] == true, mine = s['mine'] == true;
     final set = s['set'] as Map?;
+    final sets = [for (final o in _list(g, 'services')) if (o['set'] != null) o['id'] as String];
+    final at = sets.indexOf(sid);
     final tag = mine
         ? null
         : set != null
@@ -1063,6 +1065,11 @@ class _GroupPageState extends State<GroupPage> {
               ),
             ),
           ),
+          // Rule sets apply in the order listed, which the desktop drags.
+          if (set != null && sets.length > 1) ...[
+            _small('up', tr('上移', 'Move up'), at == 0 ? null : () => app.routeOp('moveRuleSet', {'id': sid, 'to': sets[at - 1]})),
+            _small('down', tr('下移', 'Move down'), at == sets.length - 1 ? null : () => app.routeOp('moveRuleSet', {'id': sid, 'to': sets[at + 1]})),
+          ],
           if (!mine) Toggle(on: !off, scale: .82, label: s['name'] as String?, onTap: () => app.routeOp('toggleService', {'id': sid})),
         ]),
       ),

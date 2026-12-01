@@ -662,6 +662,8 @@ func (x *bridge) routeOp(ctx context.Context, a callArgs) error {
 		return x.change(ctx, func(s *settings.Settings) { s.Routing.ToggleRule(a.ID, a.Text) })
 	case "moveService":
 		return x.change(ctx, func(s *settings.Settings) { s.Routing.MoveService(s.Rules, a.ID, a.To) })
+	case "moveRuleSet": // to the place of another set of its group: sets apply in the order listed
+		return x.change(ctx, func(s *settings.Settings) { s.Routing.MoveRuleSet(a.ID, a.To) })
 	case "splitService":
 		return x.change(ctx, func(s *settings.Settings) { s.Routing.SplitService(s.Rules, a.ID) })
 	case "removeService":

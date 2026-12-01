@@ -485,6 +485,8 @@ func Call(method, payload string) (string, error) {
 		return encode(x.updateAll())
 	case "renameProvider":
 		return "null", x.renameProvider(ctx, args.ID, args.Name)
+	case "moveProvider":
+		return "null", x.moveProvider(ctx, args.ID, args.To)
 	case "useRouting": // a provider's own groups and rules, or bowel's for ""
 		return "null", x.setImportedRouting(ctx, args.ID)
 	case "selectMember": // a member of an imported config's group
@@ -1002,6 +1004,17 @@ func (x *bridge) renameProvider(ctx context.Context, id, name string) error {
 	}
 	x.push()
 	return nil
+}
+
+// moveProvider gives provider id the place of provider to, as on the
+// desktop (App.moveProvider): their order is that of the nodes everywhere,
+// the core's groups too.
+func (x *bridge) moveProvider(ctx context.Context, id, to string) error {
+	moved, err := x.store.Move(id, to)
+	if err != nil || !moved {
+		return err
+	}
+	return x.applyConfig(ctx)
 }
 
 func (x *bridge) deleteProvider(ctx context.Context, id string) error {

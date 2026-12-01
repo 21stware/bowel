@@ -718,6 +718,27 @@ class AppState extends ChangeNotifier {
 
   Future<bool> renameProvider(ProviderInfo p, String name) => _send('renameProvider', {'id': p.id, 'name': name});
 
+  /// Gives p the place of the provider at `to`, the ones between shifting by
+  /// one, as on the desktop: their order is that of the nodes everywhere. The
+  /// list changes at once, and comes back as it was if the core refuses.
+  Future<void> moveProvider(ProviderInfo p, int to) async {
+    final from = providers.indexWhere((q) => identical(q, p) || q.id.isNotEmpty && q.id == p.id);
+    if (from < 0 || to < 0 || to >= providers.length || from == to) return;
+    final target = providers[to].id;
+    final open = openProvider != null && openProvider! < providers.length ? openProvider : null;
+    final old = providers;
+    set(() {
+      providers = [...old]..removeAt(from);
+      providers.insert(to, old[from]);
+      if (open != null) openProvider = providers.indexWhere((q) => identical(q, old[open]));
+    });
+    if (!_live) return;
+    if (!await _send('moveProvider', {'id': p.id, 'to': target})) {
+      final view = await ask('view');
+      if (view is Map) set(() => _applyView(view));
+    }
+  }
+
   /// Adds the YAML file the user picks.
   Future<void> addFile() async {
     final path = await _pick(Shell.instance.pickFile);
@@ -1109,11 +1130,18 @@ class AppState extends ChangeNotifier {
   String shownNode(String core) => _nodeNames[core] ?? core;
 
   void _applyProviders(List list) {
+    final open = openProvider;
+    final openId = open != null && open < providers.length ? providers[open].id : null;
     providers = [
       for (final raw in list) _providerOf(raw as Map),
     ];
-    final open = openProvider;
-    if (open != null && open >= providers.length) openProvider = null;
+    // The open one stays open where it went: providers move.
+    final at = openId == null || openId.isEmpty ? -1 : providers.indexWhere((p) => p.id == openId);
+    if (at >= 0) {
+      openProvider = at;
+    } else if (open != null && open >= providers.length) {
+      openProvider = null;
+    }
   }
 
   ProviderInfo _providerOf(Map p) {

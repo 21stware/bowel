@@ -718,6 +718,49 @@ void main() {
     expect(_setCalls.single.$2, containsPair('id', 'set1'));
   });
 
+  testWidgets('rule sets move up and down among the sets of their group, as they apply in that order', (tester) async {
+    _sets = [_ruleSet('set1', 'ChinaDNS'), _service('plain', '普通服务', rules: ['plain.example.com']), _ruleSet('set2', 'Other')];
+    final app = _app();
+    await tester.pumpWidget(_host(app, GroupPage(app: app, id: 'direct')));
+    await _settle(tester);
+    // Only the sets have arrows; the service between them is skipped over.
+    expect(find.bySemanticsLabel('上移'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('下移'), findsNWidgets(2));
+    await tester.tap(find.bySemanticsLabel('上移').first);
+    await tester.tap(find.bySemanticsLabel('下移').last);
+    await _settle(tester);
+    expect(_ops, isEmpty, reason: 'the first has nowhere up, the last nowhere down');
+    await tester.tap(find.bySemanticsLabel('下移').first);
+    await _settle(tester);
+    expect(_ops.single, {'op': 'moveRuleSet', 'id': 'set1', 'to': 'set2'});
+    _ops.clear();
+    await tester.tap(find.bySemanticsLabel('上移').last);
+    await _settle(tester);
+    expect(_ops.single, {'op': 'moveRuleSet', 'id': 'set2', 'to': 'set1'});
+  });
+
+  testWidgets('a lone rule set has no arrows', (tester) async {
+    _sets = [_ruleSet('set1', 'ChinaDNS')];
+    final app = _app();
+    await tester.pumpWidget(_host(app, GroupPage(app: app, id: 'direct')));
+    await _settle(tester);
+    expect(find.bySemanticsLabel('上移'), findsNothing);
+    expect(find.bySemanticsLabel('下移'), findsNothing);
+  });
+
+  for (final lang in ['zh', 'en', 'ja', 'zh-Hant']) {
+    testWidgets('$lang: rule sets with arrows fit a narrow phone', (tester) async {
+      addTearDown(() => language = 'zh');
+      language = lang;
+      _sets = [_ruleSet('set1', '一个名字特别特别长的规则集 · 国内 DNS 与常用服务'), _ruleSet('set2', 'Another very long rule set name for testing')];
+      final app = _app();
+      await tester.pumpWidget(_host(app, GroupPage(app: app, id: 'direct'), width: 320, height: 640));
+      await _settle(tester);
+      expect(find.bySemanticsLabel(tr('上移', 'Move up')), findsNWidgets(2));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('a rule set whose update failed keeps its rules and says so', (tester) async {
     _sets = [_ruleSet('set1', 'ChinaDNS', error: 'HTTP 404')];
     final app = _app();
