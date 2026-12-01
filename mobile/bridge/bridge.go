@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -108,6 +109,7 @@ type bridge struct {
 	tests      *speed.Queue[speed.Target] // requests through nodes
 	sweeps     *speed.Queue[string]       // the providers' own checks
 	nodeHome   map[string]string          // node → the core's provider that has it
+	carry      speed.Carry                // the nodes' tests across a reload of the groups alone
 	shownNodes []shownNode                // what the interface shows now
 	shownSites string                     // the route whose other sites it shows
 }
@@ -209,6 +211,7 @@ func (x *bridge) connect() {
 	x.client, x.cancel = c, cancel
 	x.mu.Unlock()
 	x.tests.Forget() // a core just started has no results
+	x.carry.Drop()   // and the nodes may be other ones since the last
 	go x.mon.Run(ctx, c)
 	go func() {
 		// The core answers a moment after the tunnel reports connected.
@@ -278,7 +281,7 @@ func (x *bridge) refresh(ctx context.Context) error {
 		return err
 	}
 	im := x.importedNow()
-	nodes, home := map[string][]string{}, map[string]string{}
+	nodes, home, found := map[string][]string{}, map[string]string{}, map[string]mihomo.Proxy{}
 	for name, p := range pv {
 		id, ok := strings.CutPrefix(name, "p-")
 		if im != nil && slices.Contains(im.ProviderNames(), name) { // the nodes of a source's own provider count as its
@@ -290,10 +293,12 @@ func (x *bridge) refresh(ctx context.Context) error {
 		for _, n := range p.Proxies {
 			nodes[id] = append(nodes[id], n.Name)
 			// /proxies has the groups only: a node and its tests are here.
-			px[n.Name] = n
+			found[n.Name] = n
 			home[n.Name] = name
 		}
 	}
+	x.carry.Fill(found)
+	maps.Copy(px, found)
 	version := ""
 	x.mu.Lock()
 	known := x.version != ""
@@ -772,7 +777,7 @@ func (x *bridge) change(ctx context.Context, fn func(*settings.Settings)) error 
 	}
 	if c, _ := x.core(); c != nil {
 		if !coreSame(old, next) {
-			if err := x.reload(ctx, c); err != nil {
+			if err := x.reloadNodes(ctx, c, routingOnly(old, next)); err != nil {
 				_, _ = x.set.Update(func(s *settings.Settings) { *s = old })
 				_ = x.writeConfig()
 				x.push()
@@ -1153,13 +1158,34 @@ func (x *bridge) addRule(ctx context.Context, host, routeID string) error {
 }
 
 func (x *bridge) reload(ctx context.Context, c *mihomo.Client) error {
+	return x.reloadNodes(ctx, c, false)
+}
+
+// reloadNodes is reload; sameNodes says that every node stays as it was,
+// as when 勾选自动选择的节点 ticks one: the tests of them the view shows are
+// kept, which the core drops with its old providers. Were they dropped,
+// every node would read as not tested and the list would move while the
+// user picks (#282).
+func (x *bridge) reloadNodes(ctx context.Context, c *mihomo.Client, sameNodes bool) error {
+	if sameNodes {
+		x.mu.Lock()
+		shown := make(map[string]mihomo.Proxy, len(x.nodeHome))
+		for name := range x.nodeHome {
+			shown[name] = x.proxies[name]
+		}
+		x.mu.Unlock()
+		x.carry.Keep(shown)
+	}
 	path := filepath.Join(x.dir, "config.yaml")
 	looked := findsApps(path) // the config the core has now
 	if err := x.writeConfig(); err != nil {
 		return err
 	}
 	err := c.Reload(ctx, path)
-	x.tests.Forget() // the core has none of its results any more
+	if err != nil || !sameNodes {
+		x.carry.Drop() // the nodes may be other ones now
+	}
+	x.tests.Forget() // the core has none of its results any more, but what carry holds
 	if err == nil && !looked && findsApps(path) {
 		x.closeUnlooked(ctx, c)
 	}

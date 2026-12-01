@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -553,5 +554,80 @@ rules:
 	defer f.mu.Unlock()
 	if !slices.Contains(f.sweeps, "airport") {
 		t.Errorf("sweeps %v, want the config's own airport", f.sweeps)
+	}
+}
+
+// Ticking a node in 勾选自动选择的节点 reloads the core, which drops every
+// node's tests with its old providers. The nodes are the same ones: the
+// list keeps showing what they measured, and nobody asks for it again,
+// so the rows stay where they were while the user picks (#282). A reload
+// that may change the nodes still forgets.
+func TestTickingANodeKeepsTheOthersTests(t *testing.T) {
+	x, f := speedBridge(t)
+	ctx := context.Background()
+	main := mainOf(x, routes.Default)
+	f.tested(f.a, main, time.Minute, 120)
+	f.tested(f.b, main, time.Minute, 300)
+	if err := x.refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	x.setViewing([]shownNode{{Node: f.a, Route: routes.Default}, {Node: f.b, Route: routes.Default}}, "")
+	if got := f.settle(t, 0); len(got) != 0 {
+		t.Fatalf("tested a minute ago, and asked for %+v", got)
+	}
+	delays := func() map[string]int {
+		out := map[string]int{}
+		for _, n := range x.view().Nodes {
+			if n.Tested {
+				out[n.Name] = n.Delay
+			}
+		}
+		return out
+	}
+	want := map[string]int{f.a: 120, f.b: 300}
+	if got := delays(); !maps.Equal(got, want) {
+		t.Fatalf("before: %v, want %v", got, want)
+	}
+
+	for _, picked := range [][]string{{f.a}, {f.a, f.b}} {
+		if err := x.routeOp(ctx, callArgs{Op: "setScope", ID: routes.Default, PickNodes: &picked}); err != nil {
+			t.Fatal(err)
+		}
+		f.mu.Lock()
+		wiped := len(f.nodes[f.b].History) == 0
+		f.mu.Unlock()
+		if !wiped {
+			t.Fatal("the pick did not reload the core: the test proves nothing")
+		}
+		if got := delays(); !maps.Equal(got, want) {
+			t.Errorf("after ticking %v: %v, want %v", picked, got, want)
+		}
+		x.keepMeasured()
+		if got := f.settle(t, 0); len(got) != 0 {
+			t.Errorf("after ticking %v the list was tested again: %+v", picked, got)
+		}
+	}
+
+	// A test the new core makes comes after what was kept.
+	f.tested(f.b, main, 0, 90)
+	if err := x.refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	want[f.b] = 90
+	if got := delays(); !maps.Equal(got, want) {
+		t.Errorf("after a new test: %v, want %v", got, want)
+	}
+	if h := x.proxies[f.b].HistoryOf(main); len(h) != 2 || h[0].Delay != 300 || h[1].Delay != 90 {
+		t.Errorf("history %+v, want the kept 300 then the new 90", h)
+	}
+
+	if err := x.reload(ctx, x.client); err != nil {
+		t.Fatal(err)
+	}
+	if err := x.refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := delays(); len(got) != 0 {
+		t.Errorf("a reload of the Providers kept %v", got)
 	}
 }

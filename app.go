@@ -126,6 +126,9 @@ type App struct {
 	// refused tells the failed tests a site answered with a refusal from
 	// the ones nothing answered, read off each refresh's node lists.
 	refused speed.Refusals
+	// carry holds the nodes' tests across a reload that changes only the
+	// route groups: the core loses them with its old providers.
+	carry speed.Carry
 	// viewing is what each window last drew, by window.
 	viewing map[string]viewing
 	// nodeProxies are the providers' nodes as last read. The maps below are
@@ -667,6 +670,7 @@ func (a *App) refresh() {
 						homes[n.Name] = name
 					}
 				}
+				a.carry.Fill(known)
 			}
 		}
 		cancel()
@@ -796,17 +800,30 @@ func (a *App) proxyWanted(s settings.Settings) bool {
 }
 
 // applyConfig rebuilds the runtime config and makes the core use it.
-func (a *App) applyConfig() error { return a.applyConfigKeep(false) }
+func (a *App) applyConfig() error { return a.applyConfigKeep(false, false) }
 
 // applyConfigIfChanged is applyConfig for a change that may leave the
 // core's config as it was, as the system proxy's switch does: then the core
 // keeps what it has. A reload would build every provider and group anew,
 // and the core then tests every node on each route's target again, which
 // with a big subscription is seconds of a busy core for nothing (#200).
-func (a *App) applyConfigIfChanged() error { return a.applyConfigKeep(true) }
+func (a *App) applyConfigIfChanged() error { return a.applyConfigKeep(true, false) }
 
-func (a *App) applyConfigKeep(keep bool) error {
+// applyRouting is applyConfig for a change of the route groups alone, as
+// ticking a node in 挑选: every node stays as it was, and so do the tests
+// of it the view shows, which the core drops with its old providers. Were
+// they dropped, every node would read as not tested and the list would
+// move while the user picks (#282).
+func (a *App) applyRouting() error { return a.applyConfigKeep(false, true) }
+
+func (a *App) applyConfigKeep(keep, sameNodes bool) error {
 	began := time.Now()
+	if sameNodes {
+		a.mu.Lock()
+		shown := a.nodeProxies
+		a.mu.Unlock()
+		a.carry.Keep(shown)
+	}
 	a.dropImported() // a provider's file, or whether it is in use, may have changed
 	s := a.settings.Get()
 	a.useTunCore(s)
@@ -825,6 +842,9 @@ func (a *App) applyConfigKeep(keep bool) error {
 	}
 	applied := time.Now()
 	defer func() { a.mon.Note(applyNote(err, began, applied, time.Now(), build, a.core.Timing())) }()
+	if err != nil || !sameNodes {
+		a.carry.Drop() // the nodes may be other ones now
+	}
 	if err != nil {
 		a.emit()
 		return err
@@ -837,7 +857,7 @@ func (a *App) applyConfigKeep(keep bool) error {
 	a.mu.Lock()
 	a.nodesAt = time.Time{} // providers may hold other nodes now
 	a.mu.Unlock()
-	a.tests.Forget() // and the core has none of its results any more
+	a.tests.Forget() // and the core has none of its results any more, but what carry holds
 	a.syncGateway()
 	a.refresh()
 	return nil
@@ -1493,6 +1513,14 @@ func appOnly(old, next settings.Settings) bool {
 	return reflect.DeepEqual(old, next)
 }
 
+// routingOnly says whether next differs from old only in the route groups,
+// their targets, the user's rules and what appOnly leaves out: no node is
+// another for it.
+func routingOnly(old, next settings.Settings) bool {
+	next.Routing, next.RouteTargets, next.Rules = old.Routing, old.RouteTargets, old.Rules
+	return appOnly(old, next)
+}
+
 func (a *App) updateSettings(fn func(*settings.Settings)) error {
 	return a.updateSettingsAnd(fn, false)
 }
@@ -1580,7 +1608,11 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 		a.refresh()
 		return err
 	}
-	if err := a.applyConfig(); err != nil {
+	apply := a.applyConfig
+	if !reapply && routingOnly(old, next) {
+		apply = a.applyRouting
+	}
+	if err := apply(); err != nil {
 		// Back to what worked, so that the next start does not fail too.
 		_, _ = a.settings.Update(func(s *settings.Settings) { *s = old })
 		i18n.Set(old.Language)
