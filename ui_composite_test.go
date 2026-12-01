@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"context"
 	"slices"
 	"strings"
@@ -184,4 +185,39 @@ func providerNode(t *testing.T, a *App, id, node string) mihomo.Proxy {
 	}
 	t.Fatalf("no %q in p-%s: %+v", node, id, pp["p-"+id].Proxies)
 	return mihomo.Proxy{}
+}
+
+// An entry select with more nodes than fit scrolls inside its panel: the
+// options don't run past it, over the dialog and out of the window.
+func TestCompositeEntryManyNodes(t *testing.T) {
+	u := compositeFixture()
+	for i := 1; i <= 40; i++ {
+		name := fmt.Sprintf("东京 · 家宽 · %02d · AnyTLS", i)
+		u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: name, Display: name, Provider: "a", Type: "AnyTLS", UDP: true, History: []int{}})
+	}
+	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
+	tt.Advance(time.Second)
+	if err := tt.Click("复合节点…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if err := tt.Click("自动选最快的节点（推荐）"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	shot(t, tt, "providers-composite-entry-many")
+	top, _ := tt.Find("东京 · 家宽 · 01 · AnyTLS")
+	tt.Wheel(top.X+20, top.Y, 0, 5000)
+	tt.Advance(time.Second)
+	last := "东京 · 家宽 · 40 · AnyTLS"
+	if r, _ := tt.Find(last); r.Y < 0 || r.Y+r.H > 760 {
+		t.Fatalf("the last node is at %v, out of the window", r)
+	}
+	if err := tt.Click(last); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if u.prov.chain.entry != last {
+		t.Errorf("entry = %q, want %q", u.prov.chain.entry, last)
+	}
 }
