@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:bowel/app/i18n.dart';
@@ -20,6 +21,9 @@ String? _latest;
 
 /// The bridge can't reach GitHub.
 bool _down = false;
+
+/// When set, a check waits for it before it answers.
+Completer<void>? _gate;
 final _checks = <Map>[];
 final _shell = <MethodCall>[];
 
@@ -33,6 +37,7 @@ void _fakes() {
     if (method == 'view') return jsonEncode({'vpn': 'off', 'mode': 'rule', 'nodes': <Map>[], 'providers': <Map>[], 'routes': <Map>[]});
     if (method != 'checkUpdate') return 'null';
     _checks.add(jsonDecode(call.arguments['payload'] as String) as Map);
+    await _gate?.future;
     if (_down) throw PlatformException(code: 'call', message: 'no route to host');
     return _latest == null ? 'null' : jsonEncode({'version': _latest, 'url': _apk(_latest!)});
   });
@@ -88,6 +93,7 @@ void main() {
   setUp(() {
     _latest = '0.4.5';
     _down = false;
+    _gate = null;
     _checks.clear();
     _shell.clear();
     language = 'zh';
@@ -186,6 +192,92 @@ void main() {
     app.openUpdate();
     await tester.pump();
     expect(_shell.singleWhere((c) => c.method == 'openURL').arguments, {'url': _apk('0.4.5')});
+    expect(_checks, hasLength(1), reason: 'just found: not asked again');
+  });
+
+  // #371: 0.4.11 was found, 0.4.12 came out hours later, and 去下载 still
+  // got 0.4.11, which then had to update to 0.4.12.
+  testWidgets('去下载 asks again when what was found is old, and opens the newest', (tester) async {
+    final app = await _app(tester, '0.4.10');
+    _latest = '0.4.11';
+    await app.checkUpdate();
+    app.updateCheckedAt = DateTime.now().subtract(const Duration(hours: 3));
+    _latest = '0.4.12';
+    await app.openUpdate();
+    expect(_checks, hasLength(2));
+    expect(app.update?.version, '0.4.12');
+    expect(_shell.singleWhere((c) => c.method == 'openURL').arguments, {'url': _apk('0.4.12')});
+    app.dispose(); // its old answer would ask again when a later test comes back to the front
+  });
+
+  testWidgets('去下载 opens what was found when it cannot ask again', (tester) async {
+    final app = await _app(tester, '0.4.4');
+    await app.checkUpdate();
+    app.updateCheckedAt = DateTime.now().subtract(const Duration(hours: 3));
+    _down = true;
+    await app.openUpdate();
+    expect(_checks, hasLength(2));
+    expect(_shell.singleWhere((c) => c.method == 'openURL').arguments, {'url': _apk('0.4.5')});
+    expect(app.toast, isNull);
+    app.dispose();
+  });
+
+  testWidgets('去下载 opens nothing when the copy turns out to be the latest', (tester) async {
+    final app = await _app(tester, '0.4.4');
+    await app.checkUpdate();
+    app.updateCheckedAt = DateTime.now().subtract(const Duration(hours: 3));
+    _latest = null;
+    await app.openUpdate();
+    expect(_shell.where((c) => c.method == 'openURL'), isEmpty);
+    expect(app.update, isNull);
+    expect(app.toast, '已是最新版本 0.4.4');
+    expect(app.updateOpening, isFalse);
+    await _quiet(tester);
+    app.dispose();
+  });
+
+  testWidgets('the notice says it is checking while 去下载 asks again', (tester) async {
+    final app = await _app(tester, '0.4.4');
+    await app.checkUpdate();
+    app.updateCheckedAt = DateTime.now().subtract(const Duration(hours: 3));
+    await _show(tester, app, () => Align(alignment: Alignment.topCenter, child: UpdateNotice(app: app)));
+    _gate = Completer();
+    _latest = '0.4.6';
+    await tester.tap(find.text('去下载'));
+    await tester.pump();
+    expect(find.text('正在检查…'), findsOneWidget);
+    await tester.tap(find.text('正在检查…')); // a second tap waits for the same answer
+    await tester.pump();
+    expect(_checks, hasLength(2));
+    expect(_shell.where((c) => c.method == 'openURL'), isEmpty);
+
+    _gate!.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('新版本 0.4.6'), findsOneWidget);
+    expect(find.text('去下载'), findsOneWidget);
+    expect(_shell.singleWhere((c) => c.method == 'openURL').arguments, {'url': _apk('0.4.6')});
+    await tester.pumpWidget(const SizedBox());
+    app.dispose();
+  });
+
+  testWidgets('back in front after an hour, the app asks again', (tester) async {
+    final app = await _app(tester, '0.4.4');
+    await app.checkUpdate();
+    final binding = tester.binding;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump();
+    expect(_checks, hasLength(1), reason: 'just asked');
+
+    app.updateCheckedAt = DateTime.now().subtract(const Duration(hours: 2));
+    _latest = '0.4.6';
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(_checks, hasLength(2));
+    expect(app.update?.version, '0.4.6');
+    app.dispose(); // the next check is 6 h away
   });
 
   testWidgets('the notice names the version, opens its link, and closes', (tester) async {

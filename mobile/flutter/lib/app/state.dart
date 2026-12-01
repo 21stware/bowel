@@ -869,6 +869,15 @@ class AppState extends ChangeNotifier {
   ({String version, String url})? update;
   bool updateChecking = false;
 
+  /// 去下载 was tapped and the link is being made sure of.
+  bool updateOpening = false;
+
+  /// When a check last got an answer.
+  DateTime? updateCheckedAt;
+
+  /// The check under way.
+  Future<bool>? _updateCheck;
+
   /// The version whose notice on 代理 was closed. 设置 goes on offering it.
   String updateDismissed = '';
 
@@ -877,6 +886,12 @@ class AppState extends ChangeNotifier {
   // As the desktop's updateFirstCheck, updateEvery and updateRetry. The first
   // waits for the core, so that the check can go out through its nodes.
   static const updateFirstCheck = Duration(seconds: 20), updateEvery = Duration(hours: 6), updateRetry = Duration(minutes: 30);
+
+  /// How old an answer may be and still be the one 去下载 opens, and the one
+  /// the app keeps showing when it comes back to the front. Releases can
+  /// come hours apart, and a link found before the newer one goes on
+  /// getting the older file (#371).
+  static const updateFresh = Duration(minutes: 5), updateStale = Duration(hours: 1);
   Timer? _updateTimer;
 
   /// Looks for a newer version for as long as the app is open.
@@ -888,12 +903,15 @@ class AppState extends ChangeNotifier {
 
   /// Asks whether a newer version is out; false if that could not be asked.
   /// Only a check the user asked for says how it went: offline is no news.
-  Future<bool> checkUpdate({bool manual = false}) async {
-    if (updateChecking) return true;
+  /// A check asked for while one is under way waits for that one's answer.
+  Future<bool> checkUpdate({bool manual = false}) => _updateCheck ??= _checkUpdate(manual).whenComplete(() => _updateCheck = null);
+
+  Future<bool> _checkUpdate(bool manual) async {
     set(() => updateChecking = true);
     try {
       final out = await Core.instance.call('checkUpdate', {'version': appVersion});
       update = out is Map ? (version: out['version'] as String, url: out['url'] as String) : null;
+      updateCheckedAt = DateTime.now();
       if (manual) _toast(update == null ? tr('已是最新版本 {0}', '{0} is the latest version', [appVersion]) : tr('新版本 {0}', 'Version {0}', [update!.version]));
       return true;
     } catch (e) {
@@ -904,10 +922,31 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  /// Opens the new version's file in the browser, which downloads it.
-  void openUpdate() {
+  /// Opens the newest version's file in the browser, which downloads it.
+  /// What was found some time ago is asked again first, as a newer release
+  /// may be out since; when that can't be asked, what was found is opened.
+  Future<void> openUpdate() async {
+    if (update == null || updateOpening) return;
+    final checked = updateCheckedAt;
+    if (checked == null || DateTime.now().difference(checked) > updateFresh) {
+      set(() => updateOpening = true);
+      try {
+        if (await checkUpdate() && update == null) {
+          _toast(tr('已是最新版本 {0}', '{0} is the latest version', [appVersion]));
+          return;
+        }
+      } finally {
+        set(() => updateOpening = false);
+      }
+    }
     final found = update;
     if (found != null) Shell.instance.openURL(found.url);
+  }
+
+  /// Back in front after a while: what was found may be out of date.
+  void _updateOnResume() {
+    final checked = updateCheckedAt;
+    if (checked != null && DateTime.now().difference(checked) > updateStale) scheduleUpdateChecks(Duration.zero);
   }
 
   void dismissUpdate() {
@@ -993,6 +1032,7 @@ class AppState extends ChangeNotifier {
     _lifecycle = AppLifecycleListener(onStateChange: (state) {
       _front = state == AppLifecycleState.resumed;
       _tellShown();
+      if (_front) _updateOnResume();
     });
     _clearSamples();
     await core.call('conns', {'on': true});
