@@ -487,8 +487,18 @@ func TestHideNode(t *testing.T) {
 	ctx := context.Background()
 	node := x.view().Nodes[0].Name
 	name, _, _ := strings.Cut(node, core.NodeSep)
-	if _, err := x.hideNode(ctx, node, true); err != nil {
+	if err := x.change(ctx, func(s *settings.Settings) {
+		s.Routing.ChangePolicy("ai", func(q *routes.Policy) { q.Nodes, q.ExceptNodes = []string{node}, true })
+		s.Routing.ChangePolicy("media", func(q *routes.Policy) { q.Nodes = []string{node} })
+	}); err != nil {
 		t.Fatal(err)
+	}
+	picked, err := x.hideNode(ctx, node, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(picked, []string{group(t, x, "流媒体").Name}) {
+		t.Fatalf("groups picking the hidden node: %v", picked)
 	}
 	v := x.view()
 	if len(v.Nodes) != 1 || v.Nodes[0].Name == node || v.Providers[0].Nodes != 1 {
@@ -614,8 +624,6 @@ func TestRoutingSaysWhatNeverMatches(t *testing.T) {
 	}
 }
 
-// The nodes ticked for Auto's range are kept in the policy and read back, so
-// they outlive the app: empty again when the last one is unticked.
 func TestSetScopePicks(t *testing.T) {
 	x := testBridge(t)
 	ctx := context.Background()
@@ -623,19 +631,40 @@ func TestSetScopePicks(t *testing.T) {
 		t.Fatal(err)
 	}
 	g := group(t, x, "工作")
-	picks := []string{"jp1", "jp2"}
-	if err := x.routeOp(ctx, callArgs{Op: "setScope", ID: g.ID, PickNodes: &picks}); err != nil {
-		t.Fatal(err)
+	set := func(payload string) groupData {
+		t.Helper()
+		a := callArgs{Op: "setScope", ID: g.ID}
+		if err := json.Unmarshal([]byte(payload), &a); err != nil {
+			t.Fatal(err)
+		}
+		if err := x.routeOp(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+		return group(t, x, "工作")
 	}
-	got := group(t, x, "工作").Picks
-	if len(got) != 2 || got[0] != "jp1" || got[1] != "jp2" {
-		t.Fatalf("picks %v, want %v", got, picks)
+	set(`{"regions":["JP"], "providers":["p"], "exceptProviders":true}`)
+	g = set(`{"pickNodes":["jp1","jp2"]}`)
+	if !slices.Equal(g.Picks, []string{"jp1", "jp2"}) || !slices.Equal(g.Regions, []string{"JP"}) || !slices.Equal(g.Providers, []string{"p"}) || !g.Except {
+		t.Fatalf("partial pick update: %+v", g)
 	}
-	none := []string{}
-	if err := x.routeOp(ctx, callArgs{Op: "setScope", ID: g.ID, PickNodes: &none}); err != nil {
-		t.Fatal(err)
+	g = set(`{"pickNodesExcept":true}`)
+	if !g.PicksExcept || !slices.Equal(g.Picks, []string{"jp1", "jp2"}) {
+		t.Fatalf("partial mode update: %+v", g)
 	}
-	if got := group(t, x, "工作").Picks; len(got) != 0 {
-		t.Fatalf("picks not cleared: %v", got)
+	g = set(`{"regions":[], "providers":[]}`)
+	if len(g.Regions) != 0 || len(g.Providers) != 0 || g.Except || !g.PicksExcept || len(g.Picks) != 2 {
+		t.Fatalf("clear regions and reset provider scope while keeping node scope: %+v", g)
+	}
+	g = set(`{"pickNodes":[]}`)
+	if len(g.Picks) != 0 || !g.PicksExcept {
+		t.Fatalf("clear just picks: %+v", g)
+	}
+	g = set(`{"pickNodes":[], "pickNodesExcept":false}`)
+	if len(g.Picks) != 0 || g.PicksExcept {
+		t.Fatalf("reset the node scope: %+v", g)
+	}
+	q := routes.Policy{Nodes: []string{"jp1"}, ExceptNodes: true, Regions: []string{"JP"}, Providers: []string{"p"}, ExceptProviders: true}
+	if inScope(q, "jp1", "other", "JP") || inScope(q, "jp2", "p", "JP") || inScope(q, "jp2", "other", "HK") || !inScope(q, "jp2", "other", "JP") {
+		t.Fatal("node, region and provider filters should all apply")
 	}
 }

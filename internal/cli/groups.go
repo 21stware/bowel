@@ -40,6 +40,7 @@ type groupView struct {
 		Providers       []string          `json:"providers"`
 		ExceptProviders bool              `json:"exceptProviders"`
 		Nodes           []string          `json:"nodes"`
+		ExceptNodes     bool              `json:"exceptNodes"`
 		By              string            `json:"by"`
 		DownloadEvery   int               `json:"downloadEvery"`
 		Order           []string          `json:"order"`
@@ -118,10 +119,12 @@ func groupCommands() []*Command {
 				{Name: "providers", Kind: "string", Help: words{"Provider 的 id 或名字，逗号分隔或写成 JSON 列表；all 为全部", "Providers' ids or names, separated by commas or as a JSON list; all for every one"}},
 				{Name: "except", Kind: "bool", Help: words{"排除所选的 Provider，用其余的", "Leave those Providers out and use the rest"}},
 				{Name: "only", Kind: "bool", Help: words{"只用所选的 Provider", "Use only those Providers"}},
-				{Name: "nodes", Kind: "string", Help: words{"手动挑选的节点，逗号分隔或写成 JSON 列表；all 为全部", "Nodes picked by hand, separated by commas or as a JSON list; all for every one"}},
+				{Name: "nodes", Kind: "string", Help: words{"手动挑选的节点，逗号分隔或写成 JSON 列表；默认只用所选，all 清空列表", "Nodes picked by hand, separated by commas or as a JSON list. Use only these by default. Use all to clear the list."}},
+				{Name: "except-nodes", Kind: "bool", Help: words{"排除所选节点；可以沿用已经选好的列表", "Exclude the picked nodes. Can use the current list."}},
+				{Name: "only-nodes", Kind: "bool", Help: words{"只用所选节点；可以沿用已经选好的列表", "Use only the picked nodes. Can use the current list."}},
 			},
 			Short:    words{"设置自动最快的范围：地区、来源和手动挑选的节点同时生效", "Set the range auto chooses from: regions, Providers and nodes picked by hand, all at once"},
-			Examples: []string{"bowel route scope ai --regions JP,US", "bowel route scope media --providers a1b2c3 --except", `bowel route scope ai --nodes '["🇯🇵 Tokyo 02","🇯🇵 Osaka 01"]'`, "bowel route scope ai --regions all --providers all --nodes all"},
+			Examples: []string{"bowel route scope ai --regions JP,US", "bowel route scope media --providers a1b2c3 --except", `bowel route scope ai --nodes '["🇯🇵 Tokyo 02","🇯🇵 Osaka 01"]' --except-nodes`, "bowel route scope ai --regions all --providers all --nodes all"},
 			Run:      runRouteScope},
 		{Name: "direct", Args: i18n.T("<路由> <on|off>", "<route> <on|off>"), Min: 2, Max: 2,
 			Short:    words{"让路由组的流量不经过节点直接连接（节点策略保留），或改回走节点", "Send a route group's traffic out without a node (its strategy is kept), or back through one"},
@@ -239,7 +242,7 @@ func strategyText(g groupView) cell {
 	return t(text)
 }
 
-// scopeText is the range of auto, "" when it is every node.
+// scopeText is the range of auto, including an explicitly set exclusion mode.
 func scopeText(g groupView) string {
 	q := g.Strategy
 	var parts []string
@@ -257,7 +260,9 @@ func scopeText(g groupView) string {
 		}
 		parts = append(parts, w)
 	}
-	if n := len(q.Nodes); n > 0 {
+	if n := len(q.Nodes); q.ExceptNodes {
+		parts = append(parts, fmt.Sprintf(i18n.T("排除 %d 个节点", "exclude %d nodes"), n))
+	} else if n > 0 {
 		parts = append(parts, fmt.Sprintf(i18n.T("%d 个节点", "%d nodes"), n))
 	}
 	return strings.Join(parts, " · ")
@@ -519,8 +524,16 @@ func runRouteScope(c *Ctx) error {
 	case c.has("only"):
 		args["exceptProviders"] = false
 	}
+	switch {
+	case c.has("except-nodes") && c.has("only-nodes"):
+		return &usageError{msg: i18n.T("--except-nodes 和 --only-nodes 只能用一个", "Use only one of --except-nodes and --only-nodes"), path: c.path}
+	case c.has("except-nodes"):
+		args["exceptNodes"] = true
+	case c.has("only-nodes"):
+		args["exceptNodes"] = false
+	}
 	if len(args) == 1 {
-		return &usageError{msg: i18n.T("要给出 --regions、--providers、--nodes、--except 或 --only", "Give --regions, --providers, --nodes, --except or --only"), path: c.path}
+		return &usageError{msg: i18n.T("要给出 --regions、--providers、--nodes、--except、--only、--except-nodes 或 --only-nodes", "Give --regions, --providers, --nodes, --except, --only, --except-nodes or --only-nodes"), path: c.path}
 	}
 	return c.setStrategy(args)
 }

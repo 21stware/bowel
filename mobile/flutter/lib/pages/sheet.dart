@@ -108,12 +108,12 @@ class PickOption<T> {
 
 /// A list to pick one from. Long lists get a search. keepOpen leaves the sheet
 /// up after a pick, for a list that ticks several; checked marks them.
-void pickSheet<T>(AppState app, String title, List<PickOption<T>> options, void Function(T) onPick, {T? value, bool search = false, bool keepOpen = false, bool Function(T)? checked}) {
-  app.showSheet((_) => _PickList<T>(app: app, title: title, options: options, onPick: onPick, value: value, search: search, keepOpen: keepOpen, checked: checked));
+void pickSheet<T>(AppState app, String title, List<PickOption<T>> options, void Function(T) onPick, {T? value, bool search = false, bool keepOpen = false, bool Function(T)? checked, bool Function(T)? struck, Widget Function(VoidCallback)? header}) {
+  app.showSheet((_) => _PickList<T>(app: app, title: title, options: options, onPick: onPick, value: value, search: search, keepOpen: keepOpen, checked: checked, struck: struck, header: header));
 }
 
 class _PickList<T> extends StatefulWidget {
-  const _PickList({super.key, required this.app, required this.title, required this.options, required this.onPick, this.value, this.search = false, this.keepOpen = false, this.checked});
+  const _PickList({super.key, required this.app, required this.title, required this.options, required this.onPick, this.value, this.search = false, this.keepOpen = false, this.checked, this.struck, this.header});
 
   final AppState app;
   final String title;
@@ -124,7 +124,8 @@ class _PickList<T> extends StatefulWidget {
   final bool keepOpen;
   // checked marks several at once (a keepOpen list that ticks); null marks the
   // one value, as a single-choice list does.
-  final bool Function(T)? checked;
+  final bool Function(T)? checked, struck;
+  final Widget Function(VoidCallback)? header;
 
   @override
   State<_PickList<T>> createState() => _PickListState<T>();
@@ -140,6 +141,7 @@ class _PickListState<T> extends State<_PickList<T>> {
     final shown = [for (final o in widget.options) if (q.isEmpty || '${o.title} ${o.sub ?? ''}'.toLowerCase().contains(q)) o];
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(widget.title, style: l.text(15, weight: 700, lh: 21)),
+      if (widget.header case final header?) header(() => setState(() {})),
       const SizedBox(height: 6),
       // The list reaches 12 into the sheet's padding on each side, and its
       // rows keep 12 in from that: where they always were, with room past
@@ -151,7 +153,7 @@ class _PickListState<T> extends State<_PickList<T>> {
           maxWidth: c.maxWidth + 24,
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 12), clipBehavior: Clip.none, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
           for (final o in shown)
-            FocusMark((widget.checked?.call(o.value) ?? (o.value == widget.value)) ? 'picked' : '', child: Tap(
+            FocusMark((widget.checked?.call(o.value) ?? (o.value == widget.value)) || widget.struck?.call(o.value) == true ? 'picked' : '', child: Tap(
               bleed: 12,
               onTap: () {
                 if (!widget.keepOpen) widget.app.closeSheet();
@@ -166,7 +168,7 @@ class _PickListState<T> extends State<_PickList<T>> {
                   if (o.leading != null) ...[o.leading!, const SizedBox(width: 10)],
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(o.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: l.text(15, color: o.danger ? l.signalT : l.ink, lh: 21)),
+                      Text(o.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: l.text(15, color: o.danger ? l.signalT : l.ink, lh: 21).copyWith(decoration: widget.struck?.call(o.value) == true ? TextDecoration.lineThrough : null)),
                       if (o.sub != null) Text(o.sub!, maxLines: 2, overflow: TextOverflow.ellipsis, style: l.text(12.5, color: l.mute, lh: 17)),
                     ]),
                   ),

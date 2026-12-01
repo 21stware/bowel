@@ -40,7 +40,7 @@ bowel route rename Netflix Video
 bowel route remove Video --to media               # its services and rules go to media (default unless given)
 ```
 
-The range of the fastest is its regions (country codes), its Providers (only those, or with `--except` all but those) and `--nodes` picked by hand, all at once; a list takes commas, or a JSON list (`'["a, b","c"]'`) for names with commas in them. A new main test site is first tried through the node the group uses, and refused if it fails there. Other, Direct and Block always exist and keep their names, and Other stays last; Direct and Block never use a node, so they have no strategy or test sites.
+Fastest applies the region, Provider, and node filters together. Use `--except` to exclude listed Providers. Use `--nodes` to specify individual nodes, add `--except-nodes` to exclude them, or use `--only-nodes` to switch back to including them. `--nodes all` clears the node filter. Lists take commas or a JSON list (`'["a, b","c"]'`) for names with commas. A new main test site is first tried through the node the group uses, and refused if it fails there. Other, Direct and Block always exist and keep their names, and Other stays last; Direct and Block never use a node, so they have no strategy or test sites.
 
 While a Provider's own config routes the traffic, the groups are that config's: these commands refuse, `bowel route use` still picks a member of one of its select groups, and `bowel routing bowel` goes back to bowel's own groups, which are kept meanwhile. `bowel routing <provider>` uses that config's routing, and `bowel routing` says which is in use.
 

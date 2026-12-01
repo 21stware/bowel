@@ -165,7 +165,7 @@ Map _checked(Map args) {
   return {'count': 4, 'skipped': 0, 'where': where, 'name': 'ChinaDNS', 'rules': _preview(4)};
 }
 
-void _fakeCore() {
+void _fakeCore({Map Function() routing = _routing, void Function(Map)? onRouteOp}) {
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('bowel/shell'), (call) async {
     return switch (call.method) {
       'pickFile' => '/cache/picked/1/ChinaDNS.yaml',
@@ -179,7 +179,7 @@ void _fakeCore() {
     final args = jsonDecode(call.arguments['payload'] as String) as Map;
     switch (method) {
       case 'routing':
-        return jsonEncode(_routing());
+        return jsonEncode(routing());
       case 'parseRule':
         if (args['kind'] == 'geo') return jsonEncode({'kindName': 'GeoSite 域名库', 'value': (args['text'] as String).toLowerCase()});
         final uri = Uri.tryParse(args['text'] as String);
@@ -200,6 +200,7 @@ void _fakeCore() {
       case 'routeOp':
         if ((args['op'] == 'addRule' || args['op'] == 'editRule') && _refuseWith != null) throw PlatformException(code: 'x', message: _refuseWith);
         _ops.add(args);
+        onRouteOp?.call(args);
         return 'null';
     }
     return 'null';
@@ -272,6 +273,75 @@ void main() {
   });
 
   tearDown(() => language = 'zh');
+
+  testWidgets('Auto can exclude nodes while picking and All resets the node scope', (tester) async {
+    List<String> picks = [];
+    var except = false;
+    _fakeCore(routing: () {
+      final data = _routing();
+      final g = (data['groups'] as List).cast<Map>().firstWhere((g) => g['id'] == 'ai');
+      g['picks'] = picks;
+      g['picksExcept'] = except;
+      return data;
+    }, onRouteOp: (args) {
+      if (args.containsKey('pickNodes')) picks = (args['pickNodes'] as List).cast<String>();
+      if (args.containsKey('pickNodesExcept')) except = args['pickNodesExcept'] as bool;
+    });
+    final app = _app();
+    await tester.pumpWidget(_host(app, GroupPage(app: app, id: 'ai')));
+    await _settle(tester);
+    final only = find.text('只用所选'), exclude = find.text('排除所选');
+    final sheet = find.byType(SheetHost);
+    Finder inSheet(Finder matching) => find.descendant(of: sheet, matching: matching);
+    final check = inSheet(find.byWidgetPredicate((w) => w is Ic && w.name == 'check'));
+    expect(only, findsNothing);
+    expect(exclude, findsNothing);
+
+    await tester.tap(find.text('挑选…'));
+    await _settle(tester);
+    expect(inSheet(only), findsOneWidget);
+    await tester.tap(inSheet(exclude));
+    await _settle(tester);
+    expect(_ops.last, {'op': 'setScope', 'id': 'ai', 'pickNodesExcept': true});
+
+    final tokyo = find.text('东京 01'), hongKong = find.text('香港 02');
+    expect(tester.getTopLeft(tokyo).dy, lessThan(tester.getTopLeft(hongKong).dy));
+    await tester.tap(tokyo);
+    await _settle(tester);
+    expect(_ops.last, {'op': 'setScope', 'id': 'ai', 'pickNodes': ['a|东京 01']});
+    expect(tester.widget<Text>(tokyo).style?.decoration, TextDecoration.lineThrough);
+    expect(check, findsNothing);
+
+    await tester.tap(inSheet(only));
+    await _settle(tester);
+    expect(tester.widget<Text>(tokyo).style?.decoration, TextDecoration.none);
+    expect(check, findsOneWidget);
+    await tester.tap(inSheet(exclude));
+    await _settle(tester);
+    app.closeSheet();
+    await _settle(tester);
+
+    const missing = '失效节点\u200b‹p1';
+    picks = [...picks, missing];
+    await app.refreshRouting();
+    await _settle(tester);
+    await tester.tap(find.text('已排除 2 个'));
+    await _settle(tester);
+    final stale = find.text('失效节点');
+    expect(find.text('已不存在的节点'), findsOneWidget);
+    expect(tester.widget<Text>(stale).style?.decoration, TextDecoration.lineThrough);
+    await tester.tap(stale);
+    await _settle(tester);
+    expect(_ops.last, {'op': 'setScope', 'id': 'ai', 'pickNodes': ['a|东京 01']});
+    app.closeSheet();
+    await _settle(tester);
+    expect(exclude, findsOneWidget);
+    await tester.tap(find.text('全部').first);
+    await _settle(tester);
+    expect(_ops.last, {'op': 'setScope', 'id': 'ai', 'pickNodes': [], 'pickNodesExcept': false});
+    expect(find.text('挑选…'), findsOneWidget);
+    expect(exclude, findsNothing);
+  });
 
   for (final lang in ['zh', 'en', 'ja', 'zh-Hant']) {
     testWidgets('$lang: the pages fit a narrow phone', (tester) async {

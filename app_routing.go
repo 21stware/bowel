@@ -94,7 +94,7 @@ func (a *App) nodeLists(all []routes.Route) (scopes, orders map[string][]string)
 func inScope(q routes.Policy, name, provider, country string) bool {
 	return q.FromProvider(provider) &&
 		(len(q.Regions) == 0 || slices.Contains(q.Regions, country)) &&
-		(len(q.Nodes) == 0 || slices.Contains(q.Nodes, name))
+		q.PicksAllow(name)
 }
 
 // wanted is what route r's selector should be on.
@@ -260,7 +260,11 @@ func scopeWord(q routes.Policy, provName func(string) string) string {
 		}
 	}
 	if n := len(q.Nodes); n > 0 {
-		add(fmt.Sprintf(i18n.T("%d 个节点", "%d nodes"), n))
+		if q.ExceptNodes {
+			add(fmt.Sprintf(i18n.T("排除 %d 个节点", "exclude %d nodes"), n))
+		} else {
+			add(fmt.Sprintf(i18n.T("%d 个节点", "%d nodes"), n))
+		}
 	}
 	return out
 }

@@ -2149,12 +2149,12 @@ func (a *App) hideNode(node string, hide bool) (pickedBy []string, err error) {
 }
 
 // pickedBy are the titles of the route groups that name node in their
-// strategy: as their fixed node, on their list, or in their range.
+// strategy: as their fixed node, on their list, or in their inclusion range.
 func (a *App) pickedBy(node string) []string {
 	var out []string
 	for _, r := range a.routes() {
 		q := r.Policy
-		if q.Fixed == node || slices.Contains(q.Order, node) || slices.Contains(q.Nodes, node) {
+		if q.Fixed == node || slices.Contains(q.Order, node) || (!q.ExceptNodes && slices.Contains(q.Nodes, node)) {
 			out = append(out, routes.Title(r))
 		}
 	}

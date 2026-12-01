@@ -556,7 +556,9 @@ func (u *UI) notice(c *ui.Context, p *pal) {
 				if id, ok := strings.CutPrefix(is.Action, "fix:"); ok {
 					ui.ButtonBase(c.Key("all-auto")).Shrink(0).Padding(5, 6).Margin(-5, -6).OnClick(func() {
 						u.changePolicy(id, func(q *routes.Policy) {
-							q.Mode, q.Regions, q.Providers, q.ExceptProviders, q.Nodes = routes.ModeAuto, nil, nil, false, nil
+							q.Mode, q.Regions = routes.ModeAuto, nil
+							q.Providers, q.ExceptProviders = nil, false
+							q.Nodes, q.ExceptNodes = nil, false
 						})
 					}).Children(func() {
 						ui.Text(c, i18n.T("改用全部节点自动", "Use all nodes")).FontSize(12.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()

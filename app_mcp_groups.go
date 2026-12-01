@@ -69,6 +69,7 @@ type groupStrategy struct {
 	Providers       []string `json:"providers"`
 	ExceptProviders bool     `json:"exceptProviders,omitempty"`
 	Nodes           []string `json:"nodes"`
+	ExceptNodes     bool     `json:"exceptNodes"`
 	// By is how auto chooses: delay, or download (speed, tested every
 	// DownloadEvery hours).
 	By            string   `json:"by"`
@@ -82,7 +83,8 @@ type groupStrategy struct {
 
 func (a *App) strategyView(q routes.Policy) *groupStrategy {
 	v := &groupStrategy{Mode: cmp.Or(q.Mode, routes.ModeAuto), Regions: nonNil(q.Regions), Providers: nonNil(q.Providers),
-		ExceptProviders: q.ExceptProviders, Nodes: nonNil(q.Nodes), By: "delay", DownloadEvery: q.DownloadEvery, Order: nonNil(q.Order), Fixed: q.Fixed,
+		ExceptProviders: q.ExceptProviders, Nodes: nonNil(q.Nodes), ExceptNodes: q.ExceptNodes,
+		By: "delay", DownloadEvery: q.DownloadEvery, Order: nonNil(q.Order), Fixed: q.Fixed,
 		Labels: map[string]string{}, ProviderNames: map[string]string{}}
 	if q.DownloadEvery > 0 {
 		v.By = "download"
@@ -315,12 +317,13 @@ func (pl place) put(plan *routes.Plan, id string) {
 	plan.PlaceGroup(id, at)
 }
 
-// strategyArgs are set_route_strategy's: what is not given stays.
+// strategyArgs are set_route_strategy's partial update.
 type strategyArgs struct {
 	Route, Mode, Node, By string
 	Order, Regions        *[]string
 	Providers, Nodes      *[]string
 	ExceptProviders       *bool
+	ExceptNodes           *bool
 	DownloadEvery         *int
 	Direct                *bool
 }
@@ -434,6 +437,10 @@ func (a *App) strategyEdit(r routes.Route, p strategyArgs) (func(*settings.Setti
 			}
 			if p.Nodes != nil {
 				q.Nodes = orNil(nodes)
+				q.ExceptNodes = false // older clients submit a list of nodes to use
+			}
+			if p.ExceptNodes != nil {
+				q.ExceptNodes = *p.ExceptNodes
 			}
 			if p.Regions != nil {
 				q.Regions = orNil(regions)
@@ -508,6 +515,16 @@ func (a *App) policyWords(old, next routes.Policy) []string {
 		}
 		return w
 	}
+	nodes := func(q routes.Policy) string {
+		w := list(q.Nodes, a.display)
+		if q.ExceptNodes {
+			if len(q.Nodes) == 0 {
+				return i18n.T("排除（未选节点）", "Exclude (no nodes picked)")
+			}
+			w = i18n.T("排除 ", "all but ") + w
+		}
+		return w
+	}
 	fixed := func(q routes.Policy) string {
 		if q.Fixed == "" {
 			return "—"
@@ -521,7 +538,7 @@ func (a *App) policyWords(old, next routes.Policy) []string {
 	add(i18n.T("备用顺序", "Backup order"), list(old.Order, a.display), list(next.Order, a.display))
 	add(i18n.T("地区", "Regions"), list(old.Regions, same), list(next.Regions, same))
 	add(i18n.T("来源", "Providers"), providers(old), providers(next))
-	add(i18n.T("挑选的节点", "Picked nodes"), list(old.Nodes, a.display), list(next.Nodes, a.display))
+	add(i18n.T("挑选的节点", "Picked nodes"), nodes(old), nodes(next))
 	add(i18n.T("选法", "By"), by(old), by(next))
 	return out
 }
@@ -585,7 +602,7 @@ func (a *App) routeGroupTools() []mcp.Tool {
 	return []mcp.Tool{
 		{
 			Name: "list_route_groups", Title: "Route groups and their strategies", ReadOnly: true,
-			Description: "Every route group as it is set up, in the order rules apply: the first group with a rule that matches takes a connection, and default, which takes what no group's rules match, is last. For each: id, name and position; builtin (shipped with bowel) or the user's; fixed groups (default, direct, reject) always exist and keep their names. Its strategy: mode auto (the fastest node of a range of regions, providers and hand-picked nodes, by delay or by download speed), order (the first node that works of a backup list) or fixed (one node); direct says its traffic goes out without a node now, the strategy being kept. Its exit lock, the node it uses now, its test sites (the main one first: its nodes' delays and the automatic choice go by it), its services and the user's rules sending traffic to it. With route, that group only. Under an imported config's own routing the groups are that config's: see imported, and list_routes.",
+			Description: "Every route group as it is set up, in the order rules apply: the first group with a rule that matches takes a connection, and default, which takes what no group's rules match, is last. For each: id, name and position; builtin (shipped with bowel) or the user's; fixed groups (default, direct, reject) always exist and keep their names. Its strategy: mode auto (the fastest node of a range of regions, providers and hand-picked nodes, by delay or by download speed; exceptNodes says whether to leave the picked nodes out), order (the first node that works of a backup list) or fixed (one node); direct says its traffic goes out without a node now, the strategy being kept. Its exit lock, the node it uses now, its test sites (the main one first: its nodes' delays and the automatic choice go by it), its services and the user's rules sending traffic to it. With route, that group only. Under an imported config's own routing the groups are that config's: see imported, and list_routes.",
 			Input:       obj(map[string]any{"route": routeArg}),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 				var p struct{ Route string }
@@ -784,7 +801,7 @@ func (a *App) routeGroupTools() []mcp.Tool {
 		},
 		{
 			Name: "set_route_strategy", Title: "Set a route group's strategy",
-			Description: "Sets how a route group chooses its node; what is not given stays as it is, and each mode keeps its settings while another is used. mode: auto (the fastest node of its range, moving on when it fails), order (the first node that works of a backup list) or fixed (one node, nothing automatic). node sets the fixed node and, without mode, switches to fixed; order sets the backup list, first preferred, and without mode switches to order; with mode alone, fixed and order start from the node in use. auto's range is regions, providers and nodes at once, each empty for every one: regions are country codes (JP, US), providers ids or names (exceptProviders leaves those out and uses every other, one added later too), nodes the nodes picked by hand. by: delay, or download (every downloadEvery hours the fastest-answering nodes of the range download a test file and the fastest is used until it fails). direct sends the group's traffic out without a node, keeping its strategy for when it is turned off; not while the exit is locked. Nodes are named as list_nodes gives them. Not for direct and reject, which never use a node.",
+			Description: "Sets how a route group chooses its node; each mode keeps its settings while another is used. Omitted settings stay as they are, except that supplying nodes without exceptNodes sets exceptNodes to false. mode: auto (the fastest node of its range, moving on when it fails), order (the first node that works of a backup list) or fixed (one node, nothing automatic). node sets the fixed node and, without mode, switches to fixed; order sets the backup list, first preferred, and without mode switches to order; with mode alone, fixed and order start from the node in use. auto's range is regions, providers and nodes at once, each empty for every one: regions are country codes (JP, US), providers ids or names (exceptProviders leaves those out and uses every other, one added later too), nodes the nodes picked by hand. by: delay, or download (every downloadEvery hours the fastest-answering nodes of the range download a test file and the fastest is used until it fails). direct sends the group's traffic out without a node, keeping its strategy for when it is turned off; not while the exit is locked. Nodes are named as list_nodes gives them. Not for direct and reject, which never use a node.",
 			Input: obj(map[string]any{
 				"route":           routeArg,
 				"mode":            str("The strategy.", routes.Modes...),
@@ -793,7 +810,8 @@ func (a *App) routeGroupTools() []mcp.Tool {
 				"regions":         list("auto's regions, as country codes; empty for all."),
 				"providers":       list("auto's providers, by id or name; empty for all."),
 				"exceptProviders": map[string]any{"type": "boolean", "description": "Leave the providers listed out instead of using only them."},
-				"nodes":           list("auto's nodes picked by hand; empty for every node the regions and providers allow."),
+				"nodes":           list("auto's nodes picked by hand; empty for every node the regions and providers allow. Supplying nodes without exceptNodes sets exceptNodes to false."),
+				"exceptNodes":     map[string]any{"type": "boolean", "description": "True leaves the picked nodes out; false uses only them. May be set without nodes. An empty list leaves every node allowed by regions and providers."},
 				"by":              str("How auto chooses.", "delay", "download"),
 				"downloadEvery":   map[string]any{"type": "integer", "enum": routes.DownloadEveries, "description": "Hours between download tests; implies by download."},
 				"direct":          map[string]any{"type": "boolean", "description": "Send the group's traffic out without a node."},

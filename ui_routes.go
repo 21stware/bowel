@@ -491,7 +491,7 @@ func (u *UI) scopeRows(c *ui.Context, p *pal, rid string, q routes.Policy) {
 			all := i18n.T("全部", "All")
 			chip(c, p, "all", all, all, len(q.Nodes) == 0 && !picking, func() {
 				h.picking = ""
-				u.changePolicy(rid, func(q *routes.Policy) { q.Nodes = nil })
+				u.changePolicy(rid, func(q *routes.Policy) { q.Nodes, q.ExceptNodes = nil, false })
 			})
 			pick := i18n.T("挑选…", "Pick…")
 			if len(q.Nodes) > 0 {
@@ -511,6 +511,19 @@ func (u *UI) scopeRows(c *ui.Context, p *pal, rid string, q routes.Policy) {
 			if picking {
 				ui.ButtonBase(c.Key("done")).Padding(3, 10).OnClick(func() { h.picking = "" }).Children(func() {
 					ui.Text(c, i18n.T("完成", "Done")).FontSize(12).FontWeight(600).TextColor(p.ink).Underline().NoWrap()
+				})
+			}
+			// What the picked nodes are: the only ones used, or the ones
+			// left out, as the providers row above does. Shown as soon as
+			// picking starts, before the first node is ticked.
+			if picking || len(q.Nodes) > 0 {
+				ui.Box(c).Width(10)
+				only, except := i18n.T("只用所选", "Only these"), i18n.T("排除所选", "All but these")
+				chip(c, p, "nodes-only", only, only, !q.ExceptNodes, func() {
+					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = false })
+				})
+				chip(c, p, "nodes-except", except, except, q.ExceptNodes, func() {
+					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = true })
 				})
 			}
 		})

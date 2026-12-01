@@ -25,7 +25,17 @@ func aiGroup(order ...string) map[string]any {
 // line.
 func TestGroupCommands(t *testing.T) {
 	socket, calls := fake(t, map[string]func(map[string]any) (any, error){
-		"list_route_groups":  func(map[string]any) (any, error) { return aiGroup("jp"), nil },
+		"list_route_groups": func(args map[string]any) (any, error) {
+			out := aiGroup("jp")
+			st := out["groups"].([]any)[0].(map[string]any)["strategy"].(map[string]any)
+			if args["route"] != "empty" {
+				st["nodes"] = []string{"jp", "us"}
+			}
+			if args["route"] != "only" {
+				st["exceptNodes"] = true
+			}
+			return out, nil
+		},
 		"create_route_group": func(map[string]any) (any, error) { return map[string]any{"created": "g1", "groups": []any{}}, nil },
 		"move_route_group": func(map[string]any) (any, error) {
 			return map[string]any{"changed": true, "groups": []any{map[string]any{"id": "g1", "name": "Netflix"}, map[string]any{"id": "default", "name": "Other"}}}, nil
@@ -55,6 +65,10 @@ func TestGroupCommands(t *testing.T) {
 		{[]string{"route", "order", "ai", "jp", "🇺🇸 US"}, `set_route_strategy {"mode":"order","order":["jp","🇺🇸 US"],"route":"ai"}`, "AI: "},
 		{[]string{"route", "scope", "ai", "--regions", "JP, US", "--nodes", `["a, b","c"]`, "--only"}, `set_route_strategy {"exceptProviders":false,"nodes":["a, b","c"],"regions":["JP","US"],"route":"ai"}`, "AI: "},
 		{[]string{"route", "scope", "ai", "--providers", "all"}, `set_route_strategy {"providers":[],"route":"ai"}`, "AI: "},
+		{[]string{"route", "scope", "ai", "--nodes", "jp", "--except-nodes", "--only"}, `set_route_strategy {"exceptNodes":true,"exceptProviders":false,"nodes":["jp"],"route":"ai"}`, "AI: "},
+		{[]string{"route", "scope", "ai", "--except-nodes"}, `set_route_strategy {"exceptNodes":true,"route":"ai"}`, "AI: "},
+		{[]string{"route", "scope", "ai", "--only-nodes", "--except"}, `set_route_strategy {"exceptNodes":false,"exceptProviders":true,"route":"ai"}`, "AI: "},
+		{[]string{"route", "scope", "ai", "--nodes", "all"}, `set_route_strategy {"nodes":[],"route":"ai"}`, "AI: "},
 		{[]string{"route", "direct", "ai", "on"}, `set_route_strategy {"direct":true,"route":"ai"}`, "AI: "},
 		{[]string{"route", "sites", "ai", "claude.ai"}, `set_route_sites {"route":"ai","sites":["claude.ai"]}`, "nothing changed"},
 		{[]string{"route", "sites", "ai", "--reset"}, `set_route_sites {"reset":true,"route":"ai"}`, "nothing changed"},
@@ -70,7 +84,7 @@ func TestGroupCommands(t *testing.T) {
 
 	// Read: the list, one group whole, its sites; JSON as bowel gave it.
 	_, out, _ := run(t, env, "route", "show")
-	for _, want := range []string{"#  ID  Group  Strategy", "1  ai  AI     Fastest · JP, US · not Sub · by download speed, every 12 h", "OpenAI", "Tried from the top"} {
+	for _, want := range []string{"#  ID  Group  Strategy", "1  ai  AI     Fastest · JP, US · not Sub · exclude 2 nodes · by download speed, every 12 h", "OpenAI", "Tried from the top"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("route show lacks %q:\n%s", want, out)
 		}
@@ -81,8 +95,13 @@ func TestGroupCommands(t *testing.T) {
 			t.Errorf("route show ai lacks %q:\n%s", want, out)
 		}
 	}
-	if _, out, _ = run(t, env, "route", "show", "ai", "--json"); !strings.Contains(out, `"downloadEvery": 12`) {
+	if _, out, _ = run(t, env, "route", "show", "ai", "--json"); !strings.Contains(out, `"downloadEvery": 12`) || !strings.Contains(out, `"exceptNodes": true`) {
 		t.Errorf("route show --json:\n%s", out)
+	}
+	for id, want := range map[string]string{"only": "· 2 nodes ·", "empty": "· exclude 0 nodes ·"} {
+		if code, out, errOut := run(t, env, "route", "show", id); code != ExitOK || !strings.Contains(out, want) {
+			t.Errorf("route show %s: %d %q %q, want %q", id, code, out, errOut, want)
+		}
 	}
 	_, out, _ = run(t, env, "route", "sites", "ai")
 	if lines := strings.Split(out, "\n"); len(lines) < 4 || !strings.HasPrefix(lines[1], "OpenAI  https://api.openai.com/v1/models") || !strings.HasSuffix(lines[1], "main") ||
@@ -103,6 +122,7 @@ func TestGroupCommands(t *testing.T) {
 		{"route", "order", "ai"},
 		{"route", "scope", "ai"},
 		{"route", "scope", "ai", "--except", "--only"},
+		{"route", "scope", "ai", "--except-nodes", "--only-nodes"},
 		{"route", "scope", "ai", "--nodes", "[oops"},
 		{"route", "direct", "ai", "yes"},
 		{"route", "sites", "ai", "x.com", "--reset"},
