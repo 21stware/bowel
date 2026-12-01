@@ -12,7 +12,7 @@ Once made, a composite node is a node like any other: pick it by hand, put it in
 
 ## Making one
 
-1. Open Provider and click 「Composite node…」 next to the add bar.
+1. Open Provider and click 「Composite node…」 next to the add bar. On Android, tap 「More ways to add」 at the right of the add bar, then 「Composite node…」.
 2. **Landing**: one of
    - **Paste a node link** (recommended): `ss://`, `vmess://`, `trojan://`, `hysteria2://` and the like, one link, with a name (the part after `#`). The composite node takes that name.
    - **Pick an existing node** from another provider. When its subscription updates and the node's password or port changes, the composite node follows.
@@ -22,6 +22,8 @@ Once made, a composite node is a node like any other: pick it by hand, put it in
 4. Click 「Create」. The composite node shows up in the provider list, named after the landing; you can rename it.
 
 Its row says what it is made of, such as 「Entry 机场 A · fastest → landing 家宽」, and 「Current entry」 is the node new connections go in by now. Connections already open keep the entry they were opened with. To change the entry or the landing, open the row and click 「Change entry and landing」.
+
+On Android these are under its name in its row. To change the entry or the landing, tap 「Change entry and landing」 in 「More」, or tap its node.
 
 ## UDP
 
@@ -52,7 +54,7 @@ Until then it takes no traffic; the other nodes and route groups go on as they w
 - Two segments: one entry, one landing. Longer chains aren't supported.
 - Both are plain nodes: a composite node can't be another one's entry or landing, and the entry is never a route group. So a chain can't lead back to itself.
 - When the landing's server is a hostname, the entry resolves it for TCP, and this computer resolves it for UDP and for protocols such as hysteria2. A home line's DDNS name usually resolves the same on both; if only the entry's side gets it right, UDP won't work.
-- For now composite nodes are made in the desktop window only. The command line, MCP and the mobile app can't make them yet, and the mobile app doesn't use the ones made on a computer.
+- Composite nodes are made in the desktop window and on Android, and a backup restored on either side keeps them working. The command line and MCP can't make them yet.
 
 ## `dialer-proxy` in your own config
 

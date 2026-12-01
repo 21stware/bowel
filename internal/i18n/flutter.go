@@ -10,6 +10,7 @@ package i18n
 // something else by.
 
 var jaFlutter = map[string]string{
+	"已保存": "保存しました", // a composite node changed
 	"把配置恢复成上次导入或恢复之前的样子；再点一次就是那次导入": "設定を前回の取り込み・復元の前に戻します。もう一度押すとその取り込みになります",
 	"WebDAV": "WebDAV",
 	"只补本地没有的 Provider，不覆盖、不删除；设置和规则集都不动":    "この端末にない Provider だけを追加します。上書きも削除もせず、設定とルールセットは変わりません",
@@ -429,6 +430,7 @@ var jaFlutter = map[string]string{
 }
 
 var hantFlutter = map[string]string{
+	"已保存": "已儲存", // a composite node changed
 	"把配置恢复成上次导入或恢复之前的样子；再点一次就是那次导入": "把設定還原成上次匯入或還原之前的樣子；再點一次就是那次匯入",
 	"WebDAV": "WebDAV",
 	"只补本地没有的 Provider，不覆盖、不删除；设置和规则集都不动":    "只補本機沒有的 Provider，不覆寫、不刪除本機；設定和規則集都不動",

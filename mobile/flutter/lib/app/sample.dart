@@ -94,6 +94,7 @@ class ProviderInfo {
     this.subscription = false,
     this.shareable = true,
     this.routing,
+    this.chain,
   });
 
   final String id, name, kind, updated, source;
@@ -108,6 +109,34 @@ class ProviderInfo {
 
   /// The route groups and rules its config brings; null when it has none.
   final ProviderRouting? routing;
+
+  /// What a composite node is made of; null for any other kind.
+  final ProviderChain? chain;
+}
+
+/// A composite node's two segments: a landing reached through an entry.
+class ProviderChain {
+  const ProviderChain({required this.landing, this.landingFrom = '', this.landingKind = '', required this.entryFrom, this.entryName = '', this.entry = '', this.now = ''});
+
+  ProviderChain.from(Map m)
+      : landing = m['landing'] as String? ?? '',
+        landingFrom = m['landingFrom'] as String? ?? '',
+        landingKind = m['landingKind'] as String? ?? '',
+        entryFrom = m['entryFrom'] as String? ?? '',
+        entryName = m['entryName'] as String? ?? '',
+        entry = m['entry'] as String? ?? '',
+        now = m['now'] as String? ?? '';
+
+  /// The landing node's name in its file, and its provider's id: '' for a
+  /// link pasted in. landingKind is ss, hysteria2, …
+  final String landing, landingFrom, landingKind;
+
+  /// The entry's provider, by id and by name, and its node: '' for the
+  /// fastest of that provider's.
+  final String entryFrom, entryName, entry;
+
+  /// The entry new connections go out through now; '' when not known.
+  final String now;
 }
 
 /// What a complete config brings beside its nodes: its own route groups and

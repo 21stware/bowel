@@ -693,6 +693,25 @@ class AppState extends ChangeNotifier {
     return ok;
   }
 
+  /// Makes a composite node of chain, or with id changes that one; link is
+  /// its landing when chain takes none from a provider ('' keeps the link a
+  /// changed one has). Null when it's done, otherwise why not.
+  Future<String?> saveComposite(Map<String, String> chain, String link, {String? id}) async {
+    if (!_live) return tr('内核没有启动，暂时不能添加', 'The core isn\'t running, so this can\'t be added yet');
+    try {
+      if (id == null) {
+        await Core.instance.call('addComposite', {'chain': chain, 'input': link});
+        _toast(tr('已添加', 'Added'));
+      } else {
+        await Core.instance.call('editComposite', {'id': id, 'chain': chain, 'input': link});
+        _toast(tr('已保存', 'Saved'));
+      }
+      return null;
+    } catch (e) {
+      return Core.message(e);
+    }
+  }
+
   Future<bool> renameProvider(ProviderInfo p, String name) => _send('renameProvider', {'id': p.id, 'name': name});
 
   /// Adds the YAML file the user picks.
@@ -1091,7 +1110,7 @@ class AppState extends ChangeNotifier {
 
   ProviderInfo _providerOf(Map p) {
     final name = p['name'] as String;
-    final kind = switch (p['kind']) { 'subscription' => tr('订阅', 'Subscription'), 'link' => tr('节点链接', 'Node link'), _ => tr('文件', 'File') };
+    final kind = switch (p['kind']) { 'subscription' => tr('订阅', 'Subscription'), 'link' => tr('节点链接', 'Node link'), 'composite' => tr('复合节点', 'Composite node'), _ => tr('文件', 'File') };
     final count = p['nodes'] as int? ?? 0;
     final used = p['used'] as int? ?? 0, total = p['total'] as int? ?? 0, expire = p['expire'] as int? ?? 0;
     final enabled = p['enabled'] as bool? ?? true;
@@ -1121,8 +1140,9 @@ class AppState extends ChangeNotifier {
       usedBy: (p['usedBy'] as List? ?? const []).cast<String>(),
       hidden: (p['hidden'] as List? ?? const []).cast<String>(),
       subscription: p['kind'] == 'subscription',
-      shareable: p['kind'] != 'file',
+      shareable: p['kind'] == 'subscription' || p['kind'] == 'link',
       routing: p['routing'] is Map ? ProviderRouting.from(p['routing'] as Map) : null,
+      chain: p['chain'] is Map ? ProviderChain.from(p['chain'] as Map) : null,
     );
   }
 
