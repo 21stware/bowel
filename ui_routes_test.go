@@ -1315,3 +1315,73 @@ func TestPickingKeepsOrder(t *testing.T) {
 		t.Errorf("after 完成 the list ranks again, got %q", got)
 	}
 }
+
+// TestOutOfRangeSaid (#377): a ranged 自动最快 says how many nodes its range
+// leaves out and by which filter, the first that does, without listing them;
+// a search that finds a node out of the range says why it isn't listed.
+func TestOutOfRangeSaid(t *testing.T) {
+	u := routesFixture()
+	u.selectGroup("ai")
+	u.routes.pol = true
+	cc := u.snap.Nodes[0].Where.Place.Country
+	var in, out []NodeView
+	for _, n := range u.snap.Nodes {
+		if n.Where.Place != nil && n.Where.Place.Country == cc {
+			in = append(in, n)
+		} else {
+			out = append(out, n)
+		}
+	}
+	if len(in) < 2 || len(out) == 0 {
+		t.Fatalf("fixture: %d in %s, %d out", len(in), cc, len(out))
+	}
+	// One node of the region picked by hand: the region's others are out
+	// by the picks, the rest by the region, though they aren't picked either.
+	u.changePolicy("ai", func(q *routes.Policy) {
+		q.Mode, q.Regions, q.Nodes = routes.ModeAuto, []string{cc}, []string{in[0].Name}
+	})
+	tt := ui.NewTester(u.view, 1060, 1400)
+	tt.Advance(time.Second)
+	shot(t, tt, "routes-auto-out-of-range")
+	want := fmt.Sprintf("范围外还有 %d 个节点：地区 %d · 未勾选 %d", len(out)+len(in)-1, len(out), len(in)-1)
+	if !hasTextPart(tt, want) {
+		t.Errorf("want %q: %q", want, tt.Texts())
+	}
+	for _, n := range out {
+		if slices.Contains(tt.Texts(), n.Display) {
+			t.Errorf("%s is listed", n.Display)
+		}
+	}
+	// A search that finds one node out of the range.
+	var lone NodeView
+	for _, n := range out {
+		hits := 0
+		for _, m := range u.snap.Nodes {
+			if strings.Contains(strings.ToLower(m.Display), strings.ToLower(n.Display)) {
+				hits++
+			}
+		}
+		if hits == 1 {
+			lone = n
+			break
+		}
+	}
+	if lone.Name == "" {
+		t.Fatal("fixture: no node found alone by its name")
+	}
+	u.home.query = lone.Display
+	tt.Frame()
+	shot(t, tt, "routes-auto-found-out")
+	if want := fmt.Sprintf("「%s」不在范围内：地区", lone.Display); !hasTextPart(tt, want) {
+		t.Errorf("want %q: %q", want, tt.Texts())
+	}
+	if hasTextPart(tt, "范围外还有") {
+		t.Errorf("the count is said while searching: %q", tt.Texts())
+	}
+	// Found and in the range: nothing to say.
+	u.home.query = in[0].Display
+	tt.Frame()
+	if hasTextPart(tt, "不在范围内") {
+		t.Errorf("an in-range hit is said to be out: %q", tt.Texts())
+	}
+}

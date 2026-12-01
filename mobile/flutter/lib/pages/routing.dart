@@ -752,6 +752,10 @@ class _GroupPageState extends State<GroupPage> {
             ]),
         ]);
       }
+      final out = _outOfRange(regions, picks, fromProvider);
+      if (out.isNotEmpty) {
+        kids.add(Padding(padding: const EdgeInsets.only(top: 8), child: Text(out, style: l.text(13, color: l.mute, lh: 18))));
+      }
     } else if (mode == 'fixed') {
       final fixed = g['fixed'] as String? ?? '';
       kids.add(navRow(l, tr('节点', 'Node'), fixed.isEmpty ? tr('未选择', 'None chosen') : _nodeDisplay(app, fixed), onTap: () => _pickFixed(g)));
@@ -776,6 +780,31 @@ class _GroupPageState extends State<GroupPage> {
       }
     }
     return section(l, tr('节点策略', 'Node strategy'), kids, top: 8);
+  }
+
+  /// How many nodes the range leaves out and by what, '' for none (#377): by
+  /// the first filter that does, in the order the rows above go. Only a
+  /// count, as a list of them would be tested on the group's target, where
+  /// they mostly fail.
+  String _outOfRange(List<String> regions, List<String> picks, bool Function(String) fromProvider) {
+    var region = 0, provider = 0, node = 0;
+    for (final n in _nodes) {
+      if (regions.isNotEmpty && !regions.contains(n['country'])) {
+        region++;
+      } else if (!fromProvider(n['providerId'] as String? ?? '')) {
+        provider++;
+      } else if (picks.isNotEmpty && !picks.contains(n['name'])) {
+        node++;
+      }
+    }
+    final total = region + provider + node;
+    if (total == 0) return '';
+    final parts = [
+      if (region > 0) tr('地区 {0}', '{0} by region', [region]),
+      if (provider > 0) tr('Provider {0}', '{0} by Provider', [provider]),
+      if (node > 0) tr('未勾选 {0}', '{0} not picked', [node]),
+    ];
+    return tr('范围外还有 {0} 个节点：{1}', '{0} more nodes are out of range: {1}', [total, parts.join(' · ')]);
   }
 
   void _saveTargets(List<Map> list) {

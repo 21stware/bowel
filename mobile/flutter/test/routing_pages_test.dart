@@ -82,6 +82,10 @@ bool _aiLocked = false;
 /// Whether the bridge offers rules for apps, as on Android from 10.
 bool _appKind = false;
 
+/// The range of AI 服务's 自动最快, and the nodes beside the two everyone has.
+Map _aiRange = {};
+List<Map> _moreNodes = [];
+
 /// The rules of AI 服务's 我的规则.
 List<Map> _myAiRules = [];
 
@@ -98,11 +102,14 @@ Map _appRule(String id) => {'text': 'PROCESS-NAME,$id', 'kind': 'app', 'kindName
 Map _routing() => {
       'groups': [
         _group('default', '默认', [_service('mine:default', '我的规则', mine: true)]),
-        _group('ai', 'AI 服务', direct: _aiDirect, [
-          {..._service('mine:ai', '我的规则', mine: true), 'rules': _myAiRules},
-          _service('openai', 'OpenAI', builtin: true, rules: ['openai.com', 'chatgpt.com', 'oaistatic.com']),
-          _service('work', '工作', rules: ['work.example.com']),
-        ]),
+        {
+          ..._group('ai', 'AI 服务', direct: _aiDirect, [
+            {..._service('mine:ai', '我的规则', mine: true), 'rules': _myAiRules},
+            _service('openai', 'OpenAI', builtin: true, rules: ['openai.com', 'chatgpt.com', 'oaistatic.com']),
+            _service('work', '工作', rules: ['work.example.com']),
+          ]),
+          ..._aiRange,
+        },
         _group('solo', '单项', [_service('mine:solo', '我的规则', mine: true), _service('only', '唯一', rules: ['only.example.com'])]),
         _group('direct', '直连', [_service('mine:direct', '我的规则', mine: true), ..._sets], direct: true),
         _group('reject', '拦截', [_service('mine:reject', '我的规则', mine: true), _service('ads', '广告', builtin: true, off: true, rules: ['ads.example.com'])], direct: true, reject: true),
@@ -110,6 +117,7 @@ Map _routing() => {
       'nodes': [
         {'name': 'a|东京 01', 'display': '东京 01', 'provider': 'P1', 'providerId': 'p1', 'country': 'JP', 'flag': 'jp', 'delay': 80},
         {'name': 'b|香港 02', 'display': '香港 02', 'provider': 'P2', 'providerId': 'p2', 'country': 'HK', 'flag': 'hk', 'delay': -1},
+        ..._moreNodes,
       ],
       'regions': [
         {'code': 'JP', 'name': '东京', 'count': 1},
@@ -265,6 +273,8 @@ void main() {
     _aiDirect = false;
     _aiLocked = false;
     _appKind = false;
+    _aiRange = {};
+    _moreNodes = [];
     _myAiRules = [];
     _installed = [..._twoApps];
     language = 'zh';
@@ -890,6 +900,29 @@ void main() {
     await tester.tap(find.text('走节点'));
     await _settle(tester);
     expect(_ops.last, {'op': 'setDirect', 'id': 'ai', 'on': false});
+  });
+
+  testWidgets('a ranged 自动最快 says how many nodes it leaves out and by what, as on the desktop', (tester) async {
+    _moreNodes = [
+      {'name': 'c|东京 02', 'display': '东京 02', 'provider': 'P2', 'providerId': 'p2', 'country': 'JP', 'flag': 'jp', 'delay': 90},
+    ];
+    Future<void> open() async {
+      final app = _app();
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_host(app, GroupPage(app: app, id: 'ai')));
+      await _settle(tester);
+    }
+
+    await open();
+    expect(find.textContaining('范围外', skipOffstage: false), findsNothing, reason: 'every node is in range');
+    // 香港 02 is out by its region, 东京 02 by its Provider, though its region is in.
+    _aiRange = {'regions': ['JP'], 'providers': ['p1']};
+    await open();
+    expect(find.text('范围外还有 2 个节点：地区 1 · Provider 1', skipOffstage: false), findsOneWidget);
+    // Picked by hand, the region's other node is out by the picks.
+    _aiRange = {'regions': ['JP'], 'picks': ['a|东京 01']};
+    await open();
+    expect(find.text('范围外还有 2 个节点：地区 1 · 未勾选 1', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('a route group can lock its exit, asked the first time, as on the desktop', (tester) async {
