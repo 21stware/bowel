@@ -209,8 +209,10 @@ class _ChainFormState extends State<_ChainForm> {
     Widget head(String t) => Padding(padding: const EdgeInsets.only(top: 12), child: eyebrow(l, t));
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Text(_id == null ? tr('新建复合节点', 'New composite node') : tr('修改复合节点', 'Change composite node'), style: l.text(15, weight: 700, lh: 21)),
+      // Clipped above and below, so what scrolls up goes under the title
+      // rather than over it; the sides keep room for a remote's focus.
       Flexible(
-        child: ListView(shrinkWrap: true, clipBehavior: Clip.none, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
+        child: ClipRect(clipper: const SideRoomClip(), child: ListView(shrinkWrap: true, clipBehavior: Clip.none, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
@@ -252,7 +254,7 @@ class _ChainFormState extends State<_ChainForm> {
           ],
           if (note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(note.$1, style: l.text(12.5, color: note.$2 ? l.warnT : l.mute, lh: 17))),
           if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: l.text(12.5, color: l.signalT, lh: 17))),
-        ]),
+        ])),
       ),
       const SizedBox(height: 12),
       Row(children: [

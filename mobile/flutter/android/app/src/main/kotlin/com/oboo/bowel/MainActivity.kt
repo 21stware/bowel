@@ -207,9 +207,12 @@ class MainActivity : FlutterActivity() {
             result.error("missing", path, null)
             return
         }
+        // A type with no extension of its own: for application/octet-stream
+        // some phones' pickers (ColorOS) swap .bowel for .bin, the
+        // extension Android has for it. Import picks any type.
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("application/octet-stream")
+            .setType("application/x-bowel")
             .putExtra(Intent.EXTRA_TITLE, name.ifEmpty { "bowel.bowel" })
         try {
             startActivityForResult(intent, REQUEST_SAVE)

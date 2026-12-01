@@ -23,10 +23,18 @@ func (x *bridge) chainOf(p provider.Provider, px map[string]mihomo.Proxy) *chain
 	_, kind := x.store.Landing(p.ID)
 	entry, _ := x.store.Get(ch.EntryFrom)
 	d := &chainData{Landing: ch.Landing, LandingFrom: ch.LandingFrom, LandingKind: kind, EntryFrom: ch.EntryFrom, EntryName: entry.Name, Entry: ch.Entry}
-	if now := px[core.EntryGroup(p.ID)].Now; now != "" && now != "REJECT" {
+	if now := px[core.EntryGroup(p.ID)].Now; isNode(now) {
 		d.Now = geo.Visible(display(now))
 	}
 	return d
+}
+
+// isNode is whether a group's now is a node, not one of the core's own
+// stand-ins: REJECT for an entry with no node, COMPATIBLE for a group whose
+// provider hasn't come in yet, as a new composite node's entry is until its
+// first test.
+func isNode(now string) bool {
+	return now != "" && now != "REJECT" && now != "COMPATIBLE"
 }
 
 // segmentData is a provider a composite node can take its entry or landing
