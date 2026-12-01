@@ -52,8 +52,9 @@ type routesUI struct {
 	editing                               string
 	editVal, editKind, editRoute, editErr string
 
-	armed string // "g:id" or "s:id": 删除 asks to be pressed again
-	delTo string // who inherits a group being deleted
+	armed   string // "g:id" or "s:id": 删除 asks to be pressed again
+	delTo   string // who inherits a group being deleted
+	delDrop bool   // the user's own rules and services go with it
 
 	// main is the group's column, edit the open service's editor as the
 	// last frame laid it out, and reveal a service just opened, made or
@@ -1555,11 +1556,19 @@ func (u *UI) groupDelete(c *ui.Context, p *pal, all []routes.Route, r routes.Rou
 		if !slices.Contains(ids, st.delTo) {
 			st.delTo = routes.Default
 		}
+		rules, services := routes.Own(r, u.shownSettings().Rules)
+		builtins := slices.ContainsFunc(r.Services, func(s routes.Service) bool { return s.Builtin })
+		drop := st.delDrop && rules+services > 0
 		if armed {
-			ui.Text(c, i18n.T("服务交给", "Hand services to")).FontSize(12).TextColor(p.mute).NoWrap()
-			cur := names[max(0, slices.Index(ids, st.delTo))]
-			if ui.Select(c.Key("to"), &cur, names).Label(i18n.T("服务交给", "Hand services to")).Width(130).Changed() {
-				st.delTo = ids[max(0, slices.Index(names, cur))]
+			if rules+services > 0 {
+				ui.Checkbox(c.Key("drop"), &st.delDrop, routes.OwnLabel(rules, services))
+			}
+			if builtins || !drop {
+				ui.Text(c, i18n.T("服务交给", "Hand services to")).FontSize(12).TextColor(p.mute).NoWrap()
+				cur := names[max(0, slices.Index(ids, st.delTo))]
+				if ui.Select(c.Key("to"), &cur, names).Label(i18n.T("服务交给", "Hand services to")).Width(130).Changed() {
+					st.delTo = ids[max(0, slices.Index(names, cur))]
+				}
 			}
 			btn(c.Key("del-x"), p, i18n.T("取消", "Cancel")).OnClick(func() { st.armed = "" })
 		}
@@ -1569,15 +1578,26 @@ func (u *UI) groupDelete(c *ui.Context, p *pal, all []routes.Route, r routes.Rou
 		}
 		dangerBtn(c.Key("del"), p, label, armed).OnClick(func() {
 			if !armed {
-				st.armed = "g:" + r.ID
+				st.armed, st.delDrop = "g:"+r.ID, false
 				return
 			}
 			to := st.delTo
+			var gone []string
 			u.changeRouting(func(s *settings.Settings) {
-				if s.Routing.DeleteGroup(s.Rules, r.ID, to) {
+				ok := false
+				if drop {
+					s.Rules, gone, ok = s.Routing.DropGroup(s.Rules, r.ID, to)
+				} else {
+					ok = s.Routing.DeleteGroup(s.Rules, r.ID, to)
+				}
+				if ok {
 					delete(s.RouteTargets, r.ID)
 				}
-			}, nil)
+			}, func() {
+				for _, id := range gone {
+					u.app.ruleSets.Delete(id) // once the core no longer reads it
+				}
+			})
 			u.selectGroup(to)
 		})
 	})

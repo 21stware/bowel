@@ -93,9 +93,10 @@ func groupCommands() []*Command {
 			Short:    words{"重命名路由组（default、direct 和 reject 不能改名）", "Rename a route group (default, direct and reject keep their names)"},
 			Examples: []string{`bowel route rename media "Video"`}, Run: runRouteRename},
 		{Name: "remove", Aliases: []string{"rm"}, Args: i18n.T("<路由>", "<route>"), Min: 1, Max: 1,
-			Flags:    []Flag{{Name: "to", Kind: "string", Help: words{"接收它的服务和规则的路由组（默认 default）", "The group that takes its services and rules (default: default)"}}},
+			Flags: []Flag{{Name: "to", Kind: "string", Help: words{"接收它的服务和规则的路由组（默认 default）", "The group that takes its services and rules (default: default)"}},
+				{Name: "drop-rules", Kind: "bool", Help: words{"连同我加的规则和服务一起删除，只把内置服务交出去", "Delete my rules and services in it too; only its built-in services move"}}},
 			Short:    words{"删除路由组，它的服务和规则交给另一个", "Delete a route group; its services and rules go to another"},
-			Examples: []string{"bowel route remove Netflix", "bowel route remove Netflix --to media"}, Run: runRouteRemove},
+			Examples: []string{"bowel route remove Netflix", "bowel route remove Netflix --to media", "bowel route remove work --drop-rules"}, Run: runRouteRemove},
 		{Name: "move", Args: i18n.T("<路由>", "<route>"), Min: 1, Max: 1, Flags: place,
 			Short:    words{"调整路由组的顺序：从上到下匹配，排在前面的先接走流量", "Reorder the route groups: they are tried from the top, and the one above takes the traffic first"},
 			Examples: []string{"bowel route move reject --at 1", "bowel route move Netflix --before media", "bowel route move dev --after ai"}, Run: runRouteMove},
@@ -418,12 +419,22 @@ func runRouteRemove(c *Ctx) error {
 	if to := c.flag("to"); to != "" {
 		args["to"] = to
 	}
+	drop := c.has("drop-rules")
+	if drop {
+		args["drop_rules"] = true
+	}
 	var out struct {
-		MovedTo string `json:"movedTo"`
+		MovedTo  string `json:"movedTo"`
+		Rules    int    `json:"droppedRules"`
+		Services int    `json:"droppedServices"`
 	}
 	raw, err := c.get("delete_route_group", args, &out)
 	if err != nil {
 		return err
+	}
+	if drop {
+		c.done(raw, fmt.Sprintf(i18n.T("已删除 %s 和我加的 %d 条规则、%d 个服务，内置服务交给了 %s", "Deleted %s with my %d rules and %d services in it; its built-in services went to %s"), c.args[0], out.Rules, out.Services, out.MovedTo))
+		return nil
 	}
 	c.done(raw, fmt.Sprintf(i18n.T("已删除 %s，它的服务和规则交给了 %s", "Deleted %s; its services and rules went to %s"), c.args[0], out.MovedTo))
 	return nil

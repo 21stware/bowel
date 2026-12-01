@@ -686,10 +686,14 @@ func (a *App) routeGroupTools() []mcp.Tool {
 		},
 		{
 			Name: "delete_route_group", Title: "Delete a route group", Destructive: true,
-			Description: "Deletes a route group. Its services and the user's rules in it move to group to (default unless given), and its test sites go. default, direct and reject can't be deleted. An extra port pointing at it stays in the settings, closed, and a gateway device given it (set_device_route) follows the rules again: neither moves to group to.",
-			Input:       obj(map[string]any{"route": routeArg, "to": str("The group that takes its services and rules; default unless given.")}, "route"),
+			Description: "Deletes a route group. Its services and the user's rules in it move to group to (default unless given), and its test sites go. With drop_rules the user's rules in it and the services they made there are deleted instead; only its built-in services move. default, direct and reject can't be deleted. An extra port pointing at it stays in the settings, closed, and a gateway device given it (set_device_route) follows the rules again: neither moves to group to.",
+			Input: obj(map[string]any{"route": routeArg, "to": str("The group that takes its services and rules; default unless given."),
+				"drop_rules": map[string]any{"type": "boolean", "description": "Delete the user's rules in it and the services they made there, instead of moving them."}}, "route"),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
-				var p struct{ Route, To string }
+				var p struct {
+					Route, To string
+					Drop      bool `json:"drop_rules"`
+				}
 				if err := mcp.Args(raw, &p); err != nil {
 					return nil, err
 				}
@@ -707,10 +711,21 @@ func (a *App) routeGroupTools() []mcp.Tool {
 				if to.ID == r.ID {
 					return nil, errors.New(i18n.T("服务和规则要交给另一个路由组", "Its services and rules must go to another group"))
 				}
+				rules, services := routes.Own(r, a.settings.Get().Rules)
+				var gone []string
 				_, err = a.editGroups(ctx, s, words{"删除路由组", "Delete a route group"}, func(old, next settings.Settings) string {
+					if p.Drop {
+						return fmt.Sprintf(i18n.T("删除路由组「%s」和我加的 %d 条规则、%d 个服务，内置服务交给「%s」", "Delete route group %s with my %d rules and %d services in it; its built-in services go to %s"), routes.Title(r), rules, services, routes.Title(to))
+					}
 					return fmt.Sprintf(i18n.T("删除路由组「%s」，它的服务和规则交给「%s」", "Delete route group %s; its services and rules go to %s"), routes.Title(r), routes.Title(to))
 				}, func(st *settings.Settings) error {
-					if !st.Routing.DeleteGroup(st.Rules, r.ID, to.ID) {
+					ok := false
+					if p.Drop {
+						st.Rules, gone, ok = st.Routing.DropGroup(st.Rules, r.ID, to.ID)
+					} else {
+						ok = st.Routing.DeleteGroup(st.Rules, r.ID, to.ID)
+					}
+					if !ok {
 						return fmt.Errorf(i18n.T("路由组 %s 不能删除", "Route group %s can't be deleted"), r.ID)
 					}
 					delete(st.RouteTargets, r.ID)
@@ -719,7 +734,14 @@ func (a *App) routeGroupTools() []mcp.Tool {
 				if err != nil {
 					return nil, err
 				}
-				return map[string]any{"deleted": r.ID, "movedTo": to.ID, "groups": a.groupViews("")}, nil
+				for _, id := range gone {
+					a.ruleSets.Delete(id)
+				}
+				out := map[string]any{"deleted": r.ID, "movedTo": to.ID, "groups": a.groupViews("")}
+				if p.Drop {
+					out["droppedRules"], out["droppedServices"] = rules, services
+				}
+				return out, nil
 			},
 		},
 		{

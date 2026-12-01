@@ -648,6 +648,7 @@ type callArgs struct {
 	Hours     int             `json:"hours"`
 	Op        string          `json:"op"`
 	To        string          `json:"to"`
+	Drop      bool            `json:"drop"` // deleteGroup's: the user's rules and services in it go too
 	Text      string          `json:"text"`
 	Kind      string          `json:"kind"`
 	Service   string          `json:"service"`

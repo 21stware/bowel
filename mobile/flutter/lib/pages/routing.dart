@@ -1073,10 +1073,35 @@ class _GroupPageState extends State<GroupPage> {
         }, initial: name);
         return;
       }
-      pickSheet<String>(app, tr('「{0}」里的服务移到', 'Move the services in {0} to', [name]), [for (final o in _groups(app)) if (o['id'] != id && o['reject'] != true) PickOption(o['id'] as String, o['name'] as String)], (to) async {
-        if (await app.routeOp('deleteGroup', {'id': id, 'to': to})) nav.maybePop();
-      });
+      final rules = (g['ownRules'] as num?)?.toInt() ?? 0, services = (g['ownServices'] as num?)?.toInt() ?? 0;
+      final builtins = _list(g, 'services').any((s) => s['builtin'] == true);
+      Future<void> delete(bool drop) async {
+        if (drop && !builtins) {
+          if (await app.routeOp('deleteGroup', {'id': id, 'to': 'default', 'drop': true})) nav.maybePop();
+          return;
+        }
+        final title = drop ? tr('「{0}」里的内置服务移到', 'Move the built-in services in {0} to', [name]) : tr('「{0}」里的服务移到', 'Move the services in {0} to', [name]);
+        pickSheet<String>(app, title, [for (final o in _groups(app)) if (o['id'] != id && o['reject'] != true) PickOption(o['id'] as String, o['name'] as String)], (to) async {
+          if (await app.routeOp('deleteGroup', {'id': id, 'to': to, 'drop': drop})) nav.maybePop();
+        });
+      }
+
+      if (rules + services == 0) {
+        delete(false);
+        return;
+      }
+      pickSheet<bool>(app, tr('删除「{0}」', 'Delete {0}', [name]), [
+        PickOption(false, tr('把规则和服务移到别的组', 'Move my rules and services to another group')),
+        PickOption(true, _ownLabel(rules, services), sub: builtins ? tr('内置服务仍交给你选的组', 'Built-in services still go to a group you choose') : null, danger: true),
+      ], delete);
     });
+  }
+
+  /// What deleting a group with drop takes along (routes.OwnLabel).
+  String _ownLabel(int rules, int services) {
+    if (services == 0) return tr('连同我加的 {0} 条规则一起删除', 'Also delete my rules in it ({0})', [rules]);
+    if (rules == 0) return tr('连同我加的 {0} 个服务一起删除', 'Also delete my services in it ({0})', [services]);
+    return tr('连同我加的 {0} 条规则、{1} 个服务一起删除', 'Also delete my rules ({0}) and services ({1}) in it', [rules, services]);
   }
 
   /// 我的规则 with rules first, the services, then an empty 我的规则.

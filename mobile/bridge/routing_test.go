@@ -250,6 +250,31 @@ func TestDeleteGroupClearsTargets(t *testing.T) {
 	}
 }
 
+// Deleting a group with drop takes the user's rules in it along, and the
+// group tells beforehand how many there are.
+func TestDeleteGroupDropsRules(t *testing.T) {
+	x := testBridge(t)
+	ctx := context.Background()
+	if err := x.routeOp(ctx, callArgs{Op: "newGroup", Name: "工作"}); err != nil {
+		t.Fatal(err)
+	}
+	g := group(t, x, "工作")
+	if err := x.change(ctx, func(s *settings.Settings) {
+		s.Rules = append(s.Rules, routes.UserRule{Kind: routes.KindSuffix, Value: "work.example", Route: g.ID})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if g = group(t, x, "工作"); g.OwnRules != 1 || g.OwnServices != 0 {
+		t.Fatalf("own: %d rules, %d services", g.OwnRules, g.OwnServices)
+	}
+	if err := x.routeOp(ctx, callArgs{Op: "deleteGroup", ID: g.ID, To: routes.Default, Drop: true}); err != nil {
+		t.Fatal(err)
+	}
+	if r := x.set.Get().Rules; len(r) != 0 {
+		t.Fatalf("rules stayed: %+v", r)
+	}
+}
+
 // 测试一个地址 and an activity row both lead to the service holding the rule.
 func TestRuleLeadsToItsService(t *testing.T) {
 	x := testBridge(t)
