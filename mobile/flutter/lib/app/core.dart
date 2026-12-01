@@ -41,7 +41,13 @@ class Core {
     return out == null || out.isEmpty ? null : jsonDecode(out);
   }
 
-  Future<void> setVPN(bool on) => _channel.invokeMethod('setVPN', {'on': on});
+  /// Asks the host to turn the VPN on or off. Answers whether the request
+  /// went ahead: false when the user declined the consent dialog, so the
+  /// caller can leave its pending state instead of waiting forever.
+  Future<bool> setVPN(bool on) async {
+    final r = await _channel.invokeMethod('setVPN', {'on': on});
+    return r as bool? ?? true;
+  }
 
   /// What a failed call says, for a toast.
   static String message(Object e) => e is PlatformException ? (e.message ?? e.code) : '$e';

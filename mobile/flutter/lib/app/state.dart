@@ -264,7 +264,11 @@ class AppState extends ChangeNotifier {
   Future<void> _setVPN(bool want) async {
     set(() => pending = 'take');
     try {
-      await Core.instance.setVPN(want);
+      final started = await Core.instance.setVPN(want);
+      if (!started) {
+        set(() => pending = null);
+        return;
+      }
     } catch (e) {
       set(() => pending = null);
       _toast(Core.message(e));

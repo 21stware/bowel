@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -102,19 +103,32 @@ func runMCPBridge() error {
 	return mcp.Bridge(paths, os.Stdin, os.Stdout, startOwnApp)
 }
 
-// startOwnApp opens the .app this executable belongs to, in the
-// background. Outside a bundle (go run, mygo dev) there is nothing to open.
+// startOwnApp opens this executable's app in the background: the .app on
+// macOS, or the executable itself (which opens its window with no command)
+// on Windows and Linux. Outside a bundle (go run, mygo dev) on macOS there
+// is nothing to open.
 func startOwnApp() error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
 	exe, _ = filepath.EvalSymlinks(exe)
-	bundle := filepath.Dir(filepath.Dir(filepath.Dir(exe))) // X.app/Contents/MacOS/x
-	if !strings.HasSuffix(bundle, ".app") {
-		return errors.New("not inside an .app; start bowel first")
+	if runtime.GOOS == "darwin" {
+		bundle := filepath.Dir(filepath.Dir(filepath.Dir(exe))) // X.app/Contents/MacOS/x
+		if !strings.HasSuffix(bundle, ".app") {
+			return errors.New("not inside an .app; start bowel first")
+		}
+		return nowindow.Command("open", "-g", bundle).Run()
 	}
-	return nowindow.Command("open", "-g", bundle).Run()
+	// Windows and Linux have no bundle: the app is this same executable run
+	// with no command, which opens its window (main.go). Start it in the
+	// background rather than wait, so it outlives this short-lived bridge.
+	cmd := nowindow.Command(exe)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go func() { _ = cmd.Wait() }() // reap it; only its launch mattered here
+	return nil
 }
 
 // ---- Approval ----
@@ -334,7 +348,18 @@ func (a *App) settingsDiff(old, next settings.Settings) []string {
 	}
 	sort.Strings(keys)
 	var out []string
+	// Secrets are masked in what is shown, so a change is one the mask
+	// hides. Compare the real values and say that it changed, never the
+	// value itself: the user approving the change must see it.
+	for _, k := range secretKeys {
+		if secretRaw(old, k) != secretRaw(next, k) {
+			out = append(out, fmt.Sprintf("%s: %s", k, i18n.T("已修改", "changed")))
+		}
+	}
 	for _, k := range keys {
+		if slices.Contains(secretKeys, k) {
+			continue
+		}
 		if reflect.DeepEqual(om[k], nm[k]) {
 			continue
 		}
@@ -364,6 +389,17 @@ func (a *App) settingsDiff(old, next settings.Settings) []string {
 		out = append(out, fmt.Sprintf("%s: %v → %v", k, show(om[k]), show(nm[k])))
 	}
 	return out
+}
+
+// secretRaw is s's secret setting k as stored, for comparing two settings
+// without showing either in a diff.
+func secretRaw(s settings.Settings, k string) string {
+	b, _ := json.Marshal(s)
+	var m map[string]json.RawMessage
+	if json.Unmarshal(b, &m) != nil {
+		return ""
+	}
+	return string(m[k])
 }
 
 // show is a setting's value in a diff: a string as it is, "" as "".
@@ -719,6 +755,26 @@ func (a *App) mcpServer() *mcp.Server {
 						host, _, _ = strings.Cut(r.Value, "/")
 					} else {
 						return nil, err
+					}
+					// Direct and global modes decide before any rule does: direct
+					// sends everything out without a proxy, global sends
+					// everything by the default route's node. A locked group keeps
+					// the core in rule mode, so the mode does not change anything
+					// then. Developer networks still never reach a proxy.
+					if st := a.settings.Get(); st.ImportedRouting == "" && !st.Routing.AnyLocked() && st.Mode != "rule" {
+						if r, ok := overlayOf(st, a.devEnv()).Match(host); ok {
+							return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
+								"route": "direct", "rule": r.Text, "leavesBy": r.Target,
+								"note": "A developer network: it never reaches a proxy. See get_dev_network."}, nil
+						}
+						if st.Mode == "direct" {
+							return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
+								"route": "direct", "rule": "mode direct",
+								"note": "The proxy mode is direct: every connection goes out without a proxy."}, nil
+						}
+						return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
+							"route": routes.Default, "rule": "mode global",
+							"note": "The proxy mode is global: every connection uses the default route's node."}, nil
 					}
 					id, rule, _, mine, sure := routes.ExplainSets(host, routes.Active(a.routes(), a.settings.Get().Rules), a.routes(), a.matchRuleSet)
 					if st := a.settings.Get(); !mine {

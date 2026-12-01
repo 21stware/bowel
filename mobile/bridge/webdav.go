@@ -293,6 +293,86 @@ func (x *bridge) webdavRestore(ctx context.Context, mode string) error {
 	return x.importBundle(ctx, data, c.BackupPassword, mode)
 }
 
+// previewBundle counts what data would bring, without applying anything: the
+// providers, rule sets and rules it holds, and how many providers it would add
+// (and, overwriting, remove). The UI shows it before the user confirms.
+func (x *bridge) previewBundle(data []byte, password, mode string) (map[string]any, error) {
+	b, err := backup.Decode(data, password)
+	if err != nil {
+		return nil, fmt.Errorf(i18n.T("配置文件读不了：%v", "The configuration can't be read: %v"), err)
+	}
+	s, err := settings.Decode(b.Settings)
+	if err != nil {
+		return nil, err
+	}
+	var provs []provider.Provider
+	if len(b.Providers) > 0 {
+		if err := json.Unmarshal(b.Providers, &provs); err != nil {
+			return nil, err
+		}
+	}
+	var sets map[string]ruleset.Meta
+	if len(b.RuleSets) > 0 {
+		if err := json.Unmarshal(b.RuleSets, &sets); err != nil {
+			return nil, err
+		}
+	}
+	local := map[string]bool{}
+	for _, p := range x.store.List() {
+		local[p.ID] = true
+	}
+	file := map[string]bool{}
+	for _, p := range provs {
+		file[p.ID] = true
+	}
+	added, removed := 0, 0
+	for id := range file {
+		if !local[id] {
+			added++
+		}
+	}
+	if configmerge.Mode(mode) != configmerge.Compatible {
+		for id := range local {
+			if !file[id] {
+				removed++
+			}
+		}
+	}
+	return map[string]any{"mode": mode, "providers": len(provs), "added": added, "removed": removed, "ruleSets": len(sets), "rules": len(s.Rules)}, nil
+}
+
+// downloadLatest is the latest.bowel on the WebDAV server, with its password.
+func (x *bridge) downloadLatest(ctx context.Context) ([]byte, string, error) {
+	c := x.readWebdav()
+	if strings.TrimSpace(c.URL) == "" {
+		return nil, "", errors.New(i18n.T("还没有设置 WebDAV", "WebDAV is not set up yet"))
+	}
+	if err := webdav.ValidateURL(c.URL); err != nil {
+		return nil, "", err
+	}
+	data, err := webdav.Get(x.davClient(), x.davConfig(c), "latest."+backup.Ext)
+	if err != nil {
+		return nil, "", err
+	}
+	return data, c.BackupPassword, nil
+}
+
+func (x *bridge) webdavPreview(ctx context.Context, mode string) (map[string]any, error) {
+	data, pw, err := x.downloadLatest(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return x.previewBundle(data, pw, mode)
+}
+
+func (x *bridge) bundlePreview(_ context.Context, path, password, mode string) (map[string]any, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	return x.previewBundle(data, password, mode)
+}
+
 // importBundle makes the configuration that of data. In configmerge.Compatible
 // mode it keeps local providers, rule sets and settings and only adds what the
 // file has and the local side lacks; otherwise the file's replace them.
@@ -395,6 +475,15 @@ func (x *bridge) importBundle(ctx context.Context, data []byte, password, mode s
 		// The settings now name this file's rule sets: the ones here that no
 		// longer are named go, as on the desktop.
 		x.keepRuleSets()
+		// The stores were replaced above. change reloads only when the settings
+		// moved, so a restore whose settings came out the same would leave the
+		// core on the providers and rule sets it had. Apply the config so the
+		// restored files are what it loads.
+		if err := x.applyConfig(ctx); err != nil {
+			back()
+			_ = x.applyConfig(ctx)
+			return err
+		}
 		return nil
 	}
 	// Compatible: the local settings stay; only the providers/rule sets changed.

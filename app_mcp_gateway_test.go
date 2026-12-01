@@ -98,7 +98,7 @@ func TestGatewayNext(t *testing.T) {
 // auto when auto is true.
 func gatewayMCPApp(t *testing.T, auto bool) (*App, *gwFake) {
 	t.Helper()
-	f := &gwFake{t: t, ready: true, net: gateway.Network{IP: "192.168.1.20", Iface: "en0", Router: "192.168.1.1"}}
+	f := &gwFake{t: t, ready: true, fwd: true, net: gateway.Network{IP: "192.168.1.20", Iface: "en0", Router: "192.168.1.1"}}
 	saved := osGateway
 	osGateway = func() gateway.System { return f }
 	t.Cleanup(func() { osGateway = saved })

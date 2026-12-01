@@ -329,14 +329,14 @@ class MainActivity : FlutterActivity() {
     private fun setVpn(on: Boolean, result: MethodChannel.Result) {
         if (!on) {
             startService(Intent(this, BowelVpnService::class.java).setAction(BowelVpnService.ACTION_STOP))
-            result.success(null)
+            result.success(true)
             return
         }
         askForNotifications()
         val consent = VpnService.prepare(this)
         if (consent == null) {
             startVpn()
-            result.success(null)
+            result.success(true)
             return
         }
         pendingVpn = result
@@ -394,7 +394,9 @@ class MainActivity : FlutterActivity() {
         } else {
             Core.setStatus("off")
         }
-        result?.success(null)
+        // Answer whether it went ahead: false lets the UI clear its pending
+        // "connecting" state after a declined consent.
+        result?.success(resultCode == RESULT_OK)
     }
 
     private companion object {
