@@ -44,7 +44,9 @@ type UI struct {
 	snap   Snapshot
 	tick   Tick
 
-	page   string // home, activity, providers
+	page string // home, activity, providers
+	// drop is a backup dropped on the window, waiting for its password.
+	drop   dropState
 	toasts []string
 	// seeing is the list the frame being drawn adds to, drawn each window's
 	// last one, and seen what the app was told of each (watch).
@@ -380,6 +382,7 @@ func (u *UI) view(c *ui.Context) {
 		skinDeco(c, p)
 		u.quitDialog(c, p)
 		u.lockDialog(c, p)
+		u.dropDialog(c, p)
 	})
 	// Escape with nothing left to step back from puts the window away, as
 	// its × does. Declared after the pages, whose steps back come first,
