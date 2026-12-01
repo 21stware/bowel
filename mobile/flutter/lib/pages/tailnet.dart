@@ -30,6 +30,7 @@ class _TailnetPageState extends State<TailnetPage> {
   AppState get app => widget.app;
   Map get _tailnet => (_s?['tailnet'] as Map?) ?? const {};
   bool get _on => _tailnet['on'] == true;
+  bool get _auto => _tailnet['autoLogin'] != false;
 
   @override
   void initState() {
@@ -178,6 +179,8 @@ class _TailnetPageState extends State<TailnetPage> {
                               : tr('这台设备会忘掉登录状态，下次要重新登录。控制服务器上还留着它，需要的话在那里删除。', 'This device forgets its login and will log in anew. It stays on the control server: remove it there if you want.'))),
                 ]),
               ),
+              toggleRow(l, tr('自动登录', 'Log in automatically'), _auto, () => _set({'autoLogin': !_auto}),
+                  sub: tr('开 VPN 时自动连上 tailnet，不用每次点登录', 'Brings the tailnet up with the VPN, so Log in is not needed each time')),
             ]),
           const SizedBox(height: 18),
         ]);

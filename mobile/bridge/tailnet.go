@@ -174,8 +174,32 @@ func readTailnetLog(path string, d *tailnetData) {
 	}
 }
 
-// tailnetLogin starts the node if it hasn't, and gives its state once it
-// knows whether it needs logging in.
+// tailnetAutoStart brings the node up when the VPN does, and again after a
+// reload, when AutoLogin is on: the page then says 已登录 instead of waiting
+// for 登录. Android only, where the node is the app's own. One start at a
+// time: applyConfig runs often, and a start already under way covers it.
+func (x *bridge) tailnetAutoStart() {
+	t := x.set.Get().Tailnet
+	if !canTailnet || !t.On || !t.AutoLogins() {
+		return
+	}
+	c, err := x.core()
+	if err != nil {
+		return
+	}
+	if !x.tailnetStarting.CompareAndSwap(false, true) {
+		return
+	}
+	go func() {
+		defer x.tailnetStarting.Store(false)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		_, _ = c.ProxyDelay(ctx, devnet.TailscaleOutbound, tailnetProbe, "", 15*time.Second)
+	}()
+}
+
+// tailnetLogin asks the core to start the node: the login URL waits when it
+// has no state, and the page then opens it.
 func (x *bridge) tailnetLogin(ctx context.Context) (tailnetData, error) {
 	if !x.set.Get().Tailnet.On {
 		return x.tailnet(), nil

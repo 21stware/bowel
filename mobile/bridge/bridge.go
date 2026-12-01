@@ -60,6 +60,8 @@ type bridge struct {
 	ruleSets *ruleset.Store
 
 	locating atomic.Bool
+	// tailnetStarting is set while tailnetAutoStart's start is under way.
+	tailnetStarting atomic.Bool
 
 	// webdavOp serializes a backup and a restore: both write latest.bowel on
 	// the server, and a restore changes what a backup would snapshot.
@@ -579,6 +581,9 @@ func Call(method, payload string) (string, error) {
 			return "", err
 		}
 		return encode(d)
+	case "tailnetKick":
+		x.tailnetAutoStart()
+		return "null", nil
 	case "tailnetLogout":
 		return "null", x.tailnetLogout(ctx)
 	case "checkUpdate":
@@ -792,6 +797,7 @@ func (x *bridge) applyConfig(ctx context.Context) error {
 		_ = x.followPolicies(ctx, c)
 		_ = x.pointGlobal(ctx, c)
 		_ = x.refresh(ctx)
+		x.tailnetAutoStart()
 	}
 	x.push()
 	return nil

@@ -136,7 +136,13 @@ type Tailnet struct {
 	Domain string `json:"domain,omitempty"`
 	// StateID names the folder of the node's state; a new one logs out.
 	StateID string `json:"stateId,omitempty"`
+	// AutoLogin starts the node when the VPN comes up, so the tailnet is
+	// there without pressing 登录. Unset means on.
+	AutoLogin *bool `json:"autoLogin,omitempty"`
 }
+
+// AutoLogins is AutoLogin, on unless it was turned off.
+func (t Tailnet) AutoLogins() bool { return t.AutoLogin == nil || *t.AutoLogin }
 
 // Control is ControlURL as the core takes it: the node puts its paths
 // after it ("/key?v="), so a slash at the end would make them "//key".
