@@ -1402,6 +1402,20 @@ func TestOutOfRangeSaid(t *testing.T) {
 			t.Errorf("%s is listed", n.Display)
 		}
 	}
+	// The picks left out instead (#370): the one picked is what's out.
+	u.changePolicy("ai", func(q *routes.Policy) { q.ExceptNodes = true })
+	tt.Frame()
+	if want := fmt.Sprintf("范围外还有 %d 个节点：地区 %d · 已排除 1", len(out)+1, len(out)); !hasTextPart(tt, want) {
+		t.Errorf("want %q: %q", want, tt.Texts())
+	}
+	u.home.query = in[0].Display
+	tt.Frame()
+	if want := fmt.Sprintf("「%s」不在范围内：已排除", in[0].Display); !hasTextPart(tt, want) {
+		t.Errorf("want %q: %q", want, tt.Texts())
+	}
+	u.home.query = ""
+	u.changePolicy("ai", func(q *routes.Policy) { q.ExceptNodes = false })
+	tt.Frame()
 	// A search that finds one node out of the range.
 	var lone NodeView
 	for _, n := range out {

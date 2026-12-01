@@ -241,7 +241,8 @@ func nodeInScope(q routes.Policy, n NodeView) bool {
 
 // scopeMiss is why range q leaves node n out: the first of its filters that
 // does, in the order the range's rows show them ("region", "provider", then
-// "node" for the nodes picked by hand), or "" when n is in the range.
+// for the nodes picked by hand "node" when n isn't picked, or "except" when
+// it is and the picks are left out), or "" when n is in the range.
 func scopeMiss(q routes.Policy, n NodeView) string {
 	country := ""
 	if n.Where.Place != nil {
@@ -252,7 +253,9 @@ func scopeMiss(q routes.Policy, n NodeView) string {
 		return "region"
 	case !q.FromProvider(n.Provider):
 		return "provider"
-	case len(q.Nodes) > 0 && !slices.Contains(q.Nodes, n.Name):
+	case !q.PicksAllow(n.Name) && q.ExceptNodes:
+		return "except"
+	case !q.PicksAllow(n.Name):
 		return "node"
 	}
 	return ""

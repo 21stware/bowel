@@ -781,7 +781,7 @@ class _GroupPageState extends State<GroupPage> {
             ]),
         ]);
       }
-      final out = _outOfRange(regions, picks, fromProvider);
+      final out = _outOfRange(regions, picks, g['picksExcept'] == true, fromProvider);
       if (out.isNotEmpty) {
         kids.add(Padding(padding: const EdgeInsets.only(top: 8), child: Text(out, style: l.text(13, color: l.mute, lh: 18))));
       }
@@ -812,26 +812,27 @@ class _GroupPageState extends State<GroupPage> {
   }
 
   /// How many nodes the range leaves out and by what, '' for none (#377): by
-  /// the first filter that does, in the order the rows above go. Only a
-  /// count, as a list of them would be tested on the group's target, where
-  /// they mostly fail.
-  String _outOfRange(List<String> regions, List<String> picks, bool Function(String) fromProvider) {
-    var region = 0, provider = 0, node = 0;
+  /// the first filter that does, in the order the rows above go; picked nodes
+  /// are what is left out with picksExcept. Only a count, as a list of them
+  /// would be tested on the group's target, where they mostly fail.
+  String _outOfRange(List<String> regions, List<String> picks, bool picksExcept, bool Function(String) fromProvider) {
+    var region = 0, provider = 0, node = 0, excluded = 0;
     for (final n in _nodes) {
       if (regions.isNotEmpty && !regions.contains(n['country'])) {
         region++;
       } else if (!fromProvider(n['providerId'] as String? ?? '')) {
         provider++;
-      } else if (picks.isNotEmpty && !picks.contains(n['name'])) {
-        node++;
+      } else if (picks.isNotEmpty && picks.contains(n['name']) == picksExcept) {
+        picksExcept ? excluded++ : node++;
       }
     }
-    final total = region + provider + node;
+    final total = region + provider + node + excluded;
     if (total == 0) return '';
     final parts = [
       if (region > 0) tr('地区 {0}', '{0} by region', [region]),
       if (provider > 0) tr('Provider {0}', '{0} by Provider', [provider]),
       if (node > 0) tr('未勾选 {0}', '{0} not picked', [node]),
+      if (excluded > 0) tr('已排除 {0}', '{0} excluded', [excluded]),
     ];
     return tr('范围外还有 {0} 个节点：{1}', '{0} more nodes are out of range: {1}', [total, parts.join(' · ')]);
   }
