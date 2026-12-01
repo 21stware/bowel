@@ -60,6 +60,8 @@ type bridge struct {
 	ruleSets *ruleset.Store
 
 	locating atomic.Bool
+	// tailnetStarting is set while tailnetAutoStart's start is under way.
+	tailnetStarting atomic.Bool
 
 	// webdavOp serializes a backup and a restore: both write latest.bowel on
 	// the server, and a restore changes what a backup would snapshot.
