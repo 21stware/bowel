@@ -520,6 +520,36 @@ class _GroupPageState extends State<GroupPage> {
     pickSheet<String>(app, tr('固定到节点', 'Fix to node'), [for (final n in _nodes) _nodeOption(n)], (v) => app.routeOp('setFixed', {'id': id, 'node': v}), value: g['fixed'] as String?, search: _nodes.length > 8);
   }
 
+  void _pickRange(Map g) {
+    // The ticks are kept here while the sheet is up, and sent one after
+    // another: the group's own picks come back only after a round trip, and a
+    // tap before then would start from a list without the last one.
+    final picked = [..._strs(_g ?? g, 'picks')];
+    Future<void> sending = Future.value();
+    pickSheet<String>(
+      app,
+      tr('勾选自动选择的节点', 'Nodes Auto picks among'),
+      [for (final n in _nodes) _nodeOption(n)],
+      (v) {
+        if (!picked.remove(v)) picked.add(v);
+        final send = [...picked];
+        sending = sending.then((_) async {
+          final cur = _g ?? g;
+          await app.routeOp('setScope', {
+            'id': id,
+            'regions': _strs(cur, 'regions'),
+            'providers': _strs(cur, 'providers'),
+            'exceptProviders': cur['exceptProviders'] == true,
+            'pickNodes': send,
+          });
+        });
+      },
+      keepOpen: true,
+      checked: picked.contains,
+      search: _nodes.length > 8,
+    );
+  }
+
   void _addOrder(Map g) {
     final have = _strs(g, 'order');
     pickSheet<String>(app, tr('加入备用列表', 'Add to fallback list'), [for (final n in _nodes) if (!have.contains(n['name'])) _nodeOption(n)], (v) => app.routeOp('setOrder', {'id': id, 'order': [...have, v]}), search: _nodes.length > 8);
@@ -649,7 +679,7 @@ class _GroupPageState extends State<GroupPage> {
 
   Widget _strategy(Look l, Map g, RouteCfg? rc) {
     final mode = _modeOf(g);
-    final regions = _strs(g, 'regions'), providers = _strs(g, 'providers'), order = _strs(g, 'order');
+    final regions = _strs(g, 'regions'), providers = _strs(g, 'providers'), order = _strs(g, 'order'), picks = _strs(g, 'picks');
     // Picked providers are the only ones used, or with except the ones left out.
     final except = g['exceptProviders'] == true;
     bool fromProvider(String p) => providers.isEmpty || providers.contains(p) != except;
@@ -684,6 +714,7 @@ class _GroupPageState extends State<GroupPage> {
       ),
     ];
     if (mode == 'auto') {
+      kids.add(navRow(l, tr('自动选择范围', 'Auto picks among'), picks.isEmpty ? tr('全部节点', 'Every node') : tr('已勾选 {0} 个', '{0} picked', [picks.length]), onTap: () => _pickRange(g)));
       if (regionChips.isNotEmpty) {
         kids.addAll([
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('地区', 'Regions'), style: l.text(13, color: l.mute, lh: 18))),
