@@ -638,4 +638,17 @@ func TestSetScopePicks(t *testing.T) {
 	if got := group(t, x, "工作").Picks; len(got) != 0 {
 		t.Fatalf("picks not cleared: %v", got)
 	}
+	// All but these: the same picks read the other way round.
+	back := []string{"jp1"}
+	except := true
+	if err := x.routeOp(ctx, callArgs{Op: "setScope", ID: g.ID, PickNodes: &back, PickNodesExcept: &except}); err != nil {
+		t.Fatal(err)
+	}
+	if d := group(t, x, "工作"); !d.PicksExcept || len(d.Picks) != 1 {
+		t.Fatalf("picks except: %+v", d)
+	}
+	q := routes.Policy{Nodes: []string{"jp1"}, ExceptNodes: true}
+	if inScope(q, "jp1", "", "") || !inScope(q, "jp2", "", "") {
+		t.Fatalf("except nodes: inScope is not leaving jp1 out")
+	}
 }

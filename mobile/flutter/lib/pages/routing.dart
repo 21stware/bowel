@@ -541,6 +541,7 @@ class _GroupPageState extends State<GroupPage> {
             'providers': _strs(cur, 'providers'),
             'exceptProviders': cur['exceptProviders'] == true,
             'pickNodes': send,
+            'pickNodesExcept': cur['picksExcept'] == true,
           });
         });
       },
@@ -548,6 +549,18 @@ class _GroupPageState extends State<GroupPage> {
       checked: picked.contains,
       search: _nodes.length > 8,
     );
+  }
+
+  /// Only these, or all but these: the same picks read the other way round.
+  void _picksExcept(Map g, bool except) {
+    app.routeOp('setScope', {
+      'id': id,
+      'regions': _strs(g, 'regions'),
+      'providers': _strs(g, 'providers'),
+      'exceptProviders': g['exceptProviders'] == true,
+      'pickNodes': _strs(g, 'picks'),
+      'pickNodesExcept': except,
+    });
   }
 
   void _addOrder(Map g) {
@@ -568,6 +581,7 @@ class _GroupPageState extends State<GroupPage> {
       'regions': regions ?? _strs(g, 'regions'),
       'providers': providers ?? _strs(g, 'providers'),
       'exceptProviders': except ?? g['exceptProviders'] == true,
+      'pickNodesExcept': g['picksExcept'] == true,
     });
   }
 
@@ -714,7 +728,16 @@ class _GroupPageState extends State<GroupPage> {
       ),
     ];
     if (mode == 'auto') {
-      kids.add(navRow(l, tr('自动选择范围', 'Auto picks among'), picks.isEmpty ? tr('全部节点', 'Every node') : tr('已勾选 {0} 个', '{0} picked', [picks.length]), onTap: () => _pickRange(g)));
+      final picksExcept = g['picksExcept'] == true;
+      kids.add(navRow(l, tr('自动选择范围', 'Auto picks among'),
+          picks.isEmpty ? tr('全部节点', 'Every node') : (picksExcept ? tr('已排除 {0} 个', '{0} left out', [picks.length]) : tr('已勾选 {0} 个', '{0} picked', [picks.length])),
+          onTap: () => _pickRange(g)));
+      if (picks.isNotEmpty) {
+        kids.add(_chips([
+          Chip(text: tr('只用所选', 'Only these'), on: !picksExcept, onTap: () => _picksExcept(g, false)),
+          Chip(text: tr('排除所选', 'All but these'), on: picksExcept, onTap: () => _picksExcept(g, true)),
+        ]));
+      }
       if (regionChips.isNotEmpty) {
         kids.addAll([
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(tr('地区', 'Regions'), style: l.text(13, color: l.mute, lh: 18))),

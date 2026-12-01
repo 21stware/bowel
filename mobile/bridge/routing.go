@@ -91,7 +91,7 @@ func (x *bridge) fileNodes() []string {
 func inScope(q routes.Policy, name, provider, country string) bool {
 	return q.FromProvider(provider) &&
 		(len(q.Regions) == 0 || slices.Contains(q.Regions, country)) &&
-		(len(q.Nodes) == 0 || slices.Contains(q.Nodes, name))
+		q.PicksAllow(name)
 }
 
 // nodeLists are the node lists the config needs for the groups' strategies.
@@ -238,12 +238,15 @@ type groupData struct {
 	Order     []string `json:"order"`
 	// Picks are the nodes Auto chooses among: empty for all the regions and
 	// providers allow.
-	Picks    []string        `json:"picks"`
-	Fixed    string          `json:"fixed"`
-	Now      string          `json:"now"`
-	Services []serviceData   `json:"services"`
-	Targets  []routes.Target `json:"targets"`
-	Sites    []siteDelay     `json:"sites"`
+	Picks []string `json:"picks"`
+	// PicksExcept leaves those picks out instead: every other node the
+	// regions and providers allow is used.
+	PicksExcept bool            `json:"picksExcept"`
+	Fixed       string          `json:"fixed"`
+	Now         string          `json:"now"`
+	Services    []serviceData   `json:"services"`
+	Targets     []routes.Target `json:"targets"`
+	Sites       []siteDelay     `json:"sites"`
 
 	// OwnRules and OwnServices are what the user put in it, which deleting
 	// it with drop takes out (routes.Own).
@@ -359,7 +362,7 @@ func (x *bridge) routing() routingData {
 	}
 	for _, r := range all {
 		g := groupData{ID: r.ID, Name: routes.Title(r), Summary: routes.Describe(r), Direct: r.Direct, Reject: r.Reject, Custom: r.Custom, Movable: routes.Movable(r.ID), Chooses: choosesExit(r.ID), Locked: r.Locked, Lockable: routes.Lockable(r.ID),
-			Mode: r.Policy.Mode, Regions: nonNil(r.Policy.Regions), Providers: nonNil(r.Policy.Providers), Except: r.Policy.ExceptProviders, Order: nonNil(r.Policy.Order), Picks: nonNil(r.Policy.Nodes), Fixed: r.Policy.Fixed,
+			Mode: r.Policy.Mode, Regions: nonNil(r.Policy.Regions), Providers: nonNil(r.Policy.Providers), Except: r.Policy.ExceptProviders, Order: nonNil(r.Policy.Order), Picks: nonNil(r.Policy.Nodes), PicksExcept: r.Policy.ExceptNodes, Fixed: r.Policy.Fixed,
 			Services: []serviceData{}, Targets: []routes.Target{}, Sites: []siteDelay{}}
 		if im != nil {
 			g.Movable, g.Chooses, g.Locked, g.Lockable = false, false, false, false
@@ -586,6 +589,9 @@ func (x *bridge) routeOp(ctx context.Context, a callArgs) error {
 				}
 				if a.PickNodes != nil {
 					q.Nodes = *a.PickNodes
+				}
+				if a.PickNodesExcept != nil {
+					q.ExceptNodes = *a.PickNodesExcept
 				}
 			})
 		})

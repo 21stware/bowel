@@ -640,31 +640,32 @@ func Call(method, payload string) (string, error) {
 }
 
 type callArgs struct {
-	Mode      string          `json:"mode"`
-	Route     string          `json:"route"`
-	Node      string          `json:"node"`
-	Input     string          `json:"input"`
-	On        bool            `json:"on"`
-	ID        string          `json:"id"`
-	IDs       []string        `json:"ids"`
-	Name      string          `json:"name"`
-	Path      string          `json:"path"`
-	Host      string          `json:"host"`
-	Hours     int             `json:"hours"`
-	Op        string          `json:"op"`
-	To        string          `json:"to"`
-	Drop      bool            `json:"drop"` // deleteGroup's: the user's rules and services in it go too
-	Text      string          `json:"text"`
-	Kind      string          `json:"kind"`
-	Service   string          `json:"service"`
-	Regions   []string        `json:"regions"`
-	Providers []string        `json:"providers"`
-	Except    *bool           `json:"exceptProviders"` // setScope's: Providers are left out; unsent keeps it
-	PickNodes *[]string       `json:"pickNodes"`       // setScope's: the nodes Auto picks among; unsent keeps them
-	Order     []string        `json:"order"`
-	Targets   []routes.Target `json:"targets"`
-	Patch     json.RawMessage `json:"patch"`
-	Version   string          `json:"version"`
+	Mode            string          `json:"mode"`
+	Route           string          `json:"route"`
+	Node            string          `json:"node"`
+	Input           string          `json:"input"`
+	On              bool            `json:"on"`
+	ID              string          `json:"id"`
+	IDs             []string        `json:"ids"`
+	Name            string          `json:"name"`
+	Path            string          `json:"path"`
+	Host            string          `json:"host"`
+	Hours           int             `json:"hours"`
+	Op              string          `json:"op"`
+	To              string          `json:"to"`
+	Drop            bool            `json:"drop"` // deleteGroup's: the user's rules and services in it go too
+	Text            string          `json:"text"`
+	Kind            string          `json:"kind"`
+	Service         string          `json:"service"`
+	Regions         []string        `json:"regions"`
+	Providers       []string        `json:"providers"`
+	Except          *bool           `json:"exceptProviders"` // setScope's: Providers are left out; unsent keeps it
+	PickNodes       *[]string       `json:"pickNodes"`       // setScope's: the nodes Auto picks among; unsent keeps them
+	PickNodesExcept *bool           `json:"pickNodesExcept"` // setScope's: those are left out; unsent keeps it
+	Order           []string        `json:"order"`
+	Targets         []routes.Target `json:"targets"`
+	Patch           json.RawMessage `json:"patch"`
+	Version         string          `json:"version"`
 	// Old is the rule editRule changes, as stored.
 	Old routes.UserRule `json:"old"`
 	// Nodes and Sites are what "viewing" says the interface shows.

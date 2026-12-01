@@ -443,6 +443,18 @@ func TestInScopeExcept(t *testing.T) {
 	}
 }
 
+// TestInScopeExceptPicks: a hand-picked range can leave its picks out
+// instead, which is what the phone's 排除所选 sets.
+func TestInScopeExceptPicks(t *testing.T) {
+	q := routes.Policy{Nodes: []string{"a‹p"}, ExceptNodes: true}
+	if inScope(q, "a‹p", "p", "HK") || !inScope(q, "b‹p", "p", "HK") {
+		t.Error("except the picked node")
+	}
+	if w := scopeWord(q, func(id string) string { return id }); !strings.Contains(w, "排除 1 个节点") {
+		t.Errorf("scopeWord = %q", w)
+	}
+}
+
 // TestHiddenNodesOnCore: a node removed from its Provider (#160) is gone
 // from the core and from the ranges that picked it by hand; a range it was
 // all of is red rather than wider, and restoring it makes the group whole.
