@@ -1183,6 +1183,9 @@ func TestPickNodesExcept(t *testing.T) {
 		t.Fatalf("node exclusion: %+v", q)
 	}
 	shot(t, tt, "routes-auto-excluding")
+	if _, ok := tt.Find("已排除 1"); !ok {
+		t.Fatalf("the count should say the picks are left out: %q", tt.Texts())
+	}
 	click("完成")
 	if texts := tt.Texts(); slices.Contains(texts, a.Display) || !slices.Contains(texts, b.Display) {
 		t.Fatalf("nodes outside exclusion should be listed: %q", texts)

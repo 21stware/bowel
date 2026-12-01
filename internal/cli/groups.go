@@ -242,7 +242,7 @@ func strategyText(g groupView) cell {
 	return t(text)
 }
 
-// scopeText is the range of auto, including an explicitly set exclusion mode.
+// scopeText is the range of auto, "" when it is every node.
 func scopeText(g groupView) string {
 	q := g.Strategy
 	var parts []string
@@ -260,7 +260,8 @@ func scopeText(g groupView) string {
 		}
 		parts = append(parts, w)
 	}
-	if n := len(q.Nodes); q.ExceptNodes {
+	// Excluding with none picked leaves every node, as the apps show it.
+	if n := len(q.Nodes); n > 0 && q.ExceptNodes {
 		parts = append(parts, fmt.Sprintf(i18n.T("排除 %d 个节点", "exclude %d nodes"), n))
 	} else if n > 0 {
 		parts = append(parts, fmt.Sprintf(i18n.T("%d 个节点", "%d nodes"), n))

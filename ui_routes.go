@@ -493,13 +493,22 @@ func (u *UI) scopeRows(c *ui.Context, p *pal, rid string, q routes.Policy) {
 				h.picking = ""
 				u.changePolicy(rid, func(q *routes.Policy) { q.Nodes, q.ExceptNodes = nil, false })
 			})
+			// The count says what the picks are, as on the phone: the only
+			// nodes used, or the ones left out. The chip keeps the width of
+			// the longest so switching between them does not move the row.
+			picked := func(n int) string { return fmt.Sprintf(i18n.T("已选 %d", "%d picked"), n) }
+			if q.ExceptNodes {
+				picked = func(n int) string { return fmt.Sprintf(i18n.T("已排除 %d", "%d excluded"), n) }
+			}
 			pick := i18n.T("挑选…", "Pick…")
 			if len(q.Nodes) > 0 {
-				pick = fmt.Sprintf(i18n.T("已选 %d", "%d picked"), len(q.Nodes))
+				pick = picked(len(q.Nodes))
 			}
-			widest := fmt.Sprintf(i18n.T("已选 %d", "%d picked"), max(len(q.Nodes), 10))
-			if w := i18n.T("挑选…", "Pick…"); len(w) > len(widest) {
-				widest = w
+			widest := i18n.T("挑选…", "Pick…")
+			for _, w := range []string{fmt.Sprintf(i18n.T("已选 %d", "%d picked"), max(len(q.Nodes), 10)), fmt.Sprintf(i18n.T("已排除 %d", "%d excluded"), max(len(q.Nodes), 10))} {
+				if len(w) > len(widest) {
+					widest = w
+				}
 			}
 			chip(c, p, "pick", pick, widest, len(q.Nodes) > 0 || picking, func() {
 				if picking {

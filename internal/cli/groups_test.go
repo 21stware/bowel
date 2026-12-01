@@ -98,10 +98,12 @@ func TestGroupCommands(t *testing.T) {
 	if _, out, _ = run(t, env, "route", "show", "ai", "--json"); !strings.Contains(out, `"downloadEvery": 12`) || !strings.Contains(out, `"exceptNodes": true`) {
 		t.Errorf("route show --json:\n%s", out)
 	}
-	for id, want := range map[string]string{"only": "· 2 nodes ·", "empty": "· exclude 0 nodes ·"} {
-		if code, out, errOut := run(t, env, "route", "show", id); code != ExitOK || !strings.Contains(out, want) {
-			t.Errorf("route show %s: %d %q %q, want %q", id, code, out, errOut, want)
-		}
+	if code, out, errOut := run(t, env, "route", "show", "only"); code != ExitOK || !strings.Contains(out, "· 2 nodes ·") {
+		t.Errorf("route show only: %d %q %q", code, out, errOut)
+	}
+	// Excluding with none picked is every node, as the apps show it.
+	if code, out, errOut := run(t, env, "route", "show", "empty"); code != ExitOK || strings.Contains(out, "nodes ·") {
+		t.Errorf("route show empty: %d %q %q", code, out, errOut)
 	}
 	_, out, _ = run(t, env, "route", "sites", "ai")
 	if lines := strings.Split(out, "\n"); len(lines) < 4 || !strings.HasPrefix(lines[1], "OpenAI  https://api.openai.com/v1/models") || !strings.HasSuffix(lines[1], "main") ||
