@@ -1026,6 +1026,10 @@ class AppState extends ChangeNotifier {
 
     void status() {
       on = nowOn;
+      // The VPN just came up: let the built-in Tailscale bring itself up too
+      // (the bridge checks that it is on and AutoLogin is set), so 登录 is not
+      // needed on the Tailscale page each time.
+      if (nowOn && !wasOn) _send('tailnetKick', {});
       issue = vpn == 'error';
       issueText = issue ? v['vpnError'] as String? : null;
       if (vpn == 'connecting' || vpn == 'disconnecting') {
