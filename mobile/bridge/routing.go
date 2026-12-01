@@ -166,6 +166,22 @@ func (x *bridge) followPolicies(ctx context.Context, c *mihomo.Client) error {
 	return first
 }
 
+// pointGlobal makes global mode use the default route. The core's own
+// GLOBAL group starts on its first member, DIRECT, so global mode would
+// otherwise send everything direct while the page shows a node.
+func (x *bridge) pointGlobal(ctx context.Context, c *mihomo.Client) error {
+	if x.set.Get().Mode != "global" {
+		return nil
+	}
+	def, err := x.route(routes.Default)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	return c.Select(ctx, "GLOBAL", routes.Group(def))
+}
+
 // ---- what the pages read ----
 
 type ruleData struct {
