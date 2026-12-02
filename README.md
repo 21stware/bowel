@@ -22,6 +22,13 @@ Bowel is a <a href="https://github.com/MetaCubeX/mihomo">mihomo</a> (Clash Meta)
   <a href="https://github.com/21stware/bowel/releases"><img src="https://img.shields.io/github/downloads/21stware/bowel/total?label=downloads" alt="Downloads"></a>
 </p>
 
+<!-- Sponsor: one line of text, no logo or image. Replace the open-slot line with the sponsor's line and link. -->
+<p align="center">
+  <sub>SPONSOR</sub><br>
+  <a href="#sponsors">This line is open to a sponsor: one line of text, shown here and on bowel.dev.</a><br>
+  <sub>Sponsors support Bowel's development. Bowel does not review or endorse them; judge their reliability for yourself.</sub>
+</p>
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/shots/home-en-dark.webp">
@@ -250,7 +257,9 @@ Bowel was called Moho. The Go module is still `github.com/oboo/moho` and the bun
 
 ## Sponsors
 
-Bowel is looking for sponsors. A sponsor's logo and a line about it go here and on [bowel.dev](https://bowel.dev/en/#sponsors), with a promo code for Bowel users if it offers one.
+A sponsor gets one line of text at the top of this README and on [bowel.dev](https://bowel.dev/en/#sponsors), with a promo code for Bowel users if it offers one. It is a text ad: no logo or image.
+
+Sponsorship pays for Bowel's development and does not affect what Bowel does. Bowel does not review, test or endorse sponsors' products or services; judge their reliability for yourself before you use them.
 
 Want to appear here? Contact [@marchovis](https://t.me/marchovis) on Telegram.
 
