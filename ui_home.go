@@ -78,6 +78,7 @@ type homeUI struct {
 	placed int
 
 	mapView mapView               // the expanded map's pan and zoom
+	pinch   homePinch             // the touchpad pinch going on (ui_pinch.go)
 	walls   map[string]*wallPaths // twisted borders' paths, by cell
 	lines   map[string]*linePaths
 }
@@ -470,6 +471,7 @@ func (u *UI) cell(c *ui.Context, p *pal, cl cell, box, normalBox ui.Rect) {
 	} else if cl.id == "map" {
 		e.OnClick(func() { u.home.x = "" })
 	}
+	u.pinchCell(e, cl.id, v)
 	e.Children(func() {
 		if cl.id == "map" {
 			u.mapCell(c, p, v, box)
