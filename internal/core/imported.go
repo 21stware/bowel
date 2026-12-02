@@ -652,14 +652,14 @@ func matchesAny(filters []*regexp2.Regexp, name string) bool {
 // importedRules are the source's rules behind the developer networks' own.
 // Outside rule mode the list is reduced as rulesFor does: the way to this
 // machine's own networks stays and the rest goes as the mode says.
-func importedRules(mode string, dev devnet.Overlay, source []string) []string {
+func importedRules(mode string, dev devnet.Overlay, source, stun []string) []string {
 	var own []string
 	for _, r := range dev.Rules {
 		own = append(own, withTarget(r.Text, r.Target))
 	}
 	switch {
 	case dev.Empty() || mode == "rule":
-		return slices.Concat(own, source)
+		return slices.Concat(own, stun, source)
 	case mode == "global":
 		return append(own, "MATCH,GLOBAL")
 	}

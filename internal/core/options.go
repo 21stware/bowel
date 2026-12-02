@@ -96,6 +96,11 @@ type Options struct {
 	AutoDetectInterface    bool     `json:"autoDetectInterface"`
 	DNSHijack              []string `json:"dnsHijack"`
 	EndpointIndependentNAT bool     `json:"endpointIndependentNat"`
+	// BlockSTUN refuses the common STUN servers and ports under TUN in
+	// rule mode, so that a page can't probe its exit address by a way the
+	// page itself doesn't take; see stunLines. Calls and meetings that
+	// need STUN to find a way through then fail or fall back to a relay.
+	BlockSTUN bool `json:"blockStun"`
 
 	// Sniffer: domains read from the traffic itself.
 	Sniff                bool     `json:"sniff"`

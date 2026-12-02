@@ -2697,6 +2697,7 @@ func (u *UI) takeoverExpanded(c *ui.Context, p *pal) {
 				u.do(func() error { return u.app.setTun(on) })
 			}
 		})
+		u.stunSection(c, p, t.On && t.Tun.Wanted)
 		section(c, p, i18n.T("本地端口", "Local port"), i18n.T("给手动配置的应用用", "For apps configured by hand"), func() {
 			lan := i18n.T("不允许", "Not allowed")
 			if t.Lan {
@@ -2723,6 +2724,31 @@ func (u *UI) takeoverExpanded(c *ui.Context, p *pal) {
 				ui.Column(c).Margin(5, 0, 0, 0).Children(func() { u.gatewayGuide(c, p, u.toast) })
 			}
 		}, func() { u.gatewaySwitch(c, p, "gateway", u.toast) })
+	})
+}
+
+// stunSection is the switch that blocks STUN (core.Options.BlockSTUN),
+// under TUN: it is TUN that brings the browsers' UDP to the core's rules,
+// so without it the switch can do nothing and is greyed out. It holds in
+// rule mode alone (core.blocksSTUN).
+func (u *UI) stunSection(c *ui.Context, p *pal, tun bool) {
+	blocked := u.shownSettings().BlockSTUN
+	section(c, p, i18n.T("禁用 STUN", "Block STUN"), i18n.T("拦下网页用来探测出口地址的 STUN 请求", "Blocks the STUN requests pages use to probe your exit address"), func() {
+		status := i18n.T("未使用", "Not in use")
+		switch {
+		case !tun:
+			status = i18n.T("需要 TUN", "Needs TUN")
+		case blocked:
+			status = i18n.T("生效中（仅规则模式）", "Active (rule mode only)")
+		}
+		kv(c, p, [][2]string{{i18n.T("状态", "Status"), status},
+			{i18n.T("作用", "What it does"), i18n.T("拦常见的 STUN 域名和 UDP 端口，局域网、tailnet 除外；443 端口的 STUN 和 TCP 的 TURN 拦不到，当网关时只拦本机",
+				"Blocks the common STUN names and UDP ports, except on the LAN and tailnet. STUN on 443 and TURN over TCP get through; as a gateway, only this machine")}})
+	}, func() {
+		on := blocked
+		if toggle(c.Key("stun"), p, &on).Disabled(!tun).Label(i18n.T("禁用 STUN", "Block STUN")).Changed() {
+			u.setOpt(func(s *settings.Settings) { s.BlockSTUN = on })
+		}
 	})
 }
 
