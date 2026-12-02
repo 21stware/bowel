@@ -35,7 +35,7 @@ func TestScripts(t *testing.T) {
 	q := `quoted form of "/Users/a b/it's \"x\"\\y/mihomo"`
 	tq := `quoted form of "/Users/a b/.tmp"`
 	want := `do shell script "/usr/sbin/chown root:admin " & ` + tq + ` & " && /bin/chmod 4755 " & ` + tq +
-		` & " && /bin/mv -f " & ` + tq + ` & " " & ` + q + ` with prompt "bowel 需要授权以启用 TUN 模式" with administrator privileges`
+		` & " && /bin/mv -f " & ` + tq + ` & " " & ` + q + ` with prompt "Bowel 需要授权以启用 TUN 模式" with administrator privileges`
 	if got != want {
 		t.Fatalf("installScript:\n got %s\nwant %s", got, want)
 	}

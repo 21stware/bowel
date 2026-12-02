@@ -50,7 +50,7 @@ func TestInlineProviderNodes(t *testing.T) {
 		return slices.Sorted(slices.Values(a.provNodes[v.ID]))
 	}
 	if got, want := nodesOf(), []string{"I1" + core.NodeSep + v.ID, "I2" + core.NodeSep + v.ID}; !slices.Equal(got, want) {
-		t.Fatalf("under bowel's routing: %q, want %q", got, want)
+		t.Fatalf("under Bowel's routing: %q, want %q", got, want)
 	}
 
 	if err := a.setImportedRouting(v.ID); err != nil {
@@ -77,6 +77,6 @@ func TestInlineProviderNodes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got, want := nodesOf(), []string{"I1" + core.NodeSep + v.ID, "I2" + core.NodeSep + v.ID}; !slices.Equal(got, want) {
-		t.Fatalf("back under bowel's routing: %q", got)
+		t.Fatalf("back under Bowel's routing: %q", got)
 	}
 }

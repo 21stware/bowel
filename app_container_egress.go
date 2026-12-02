@@ -71,8 +71,8 @@ func containerLock(e *Entry) *Entry {
 	if e == nil || e.Status != "error" || !inContainer() {
 		return e
 	}
-	e.Detail = i18n.T("TUN 没有在转发流量：与 bowel 共用网络的容器会直接连出去，从端口进来的流量仍按出口锁定走。",
-		"TUN isn't carrying traffic, so containers that share bowel's network go out directly; what comes in by bowel's ports still keeps the exit lock")
+	e.Detail = i18n.T("TUN 没有在转发流量：与 Bowel 共用网络的容器会直接连出去，从端口进来的流量仍按出口锁定走。",
+		"TUN isn't carrying traffic, so containers that share Bowel's network go out directly; what comes in by Bowel's ports still keeps the exit lock")
 	return e
 }
 
@@ -175,7 +175,7 @@ func describePorts(ports []core.ExtraPort, cur settings.Settings) string {
 // envLock reads BOWEL_LOCK against cur.
 func envLock(v string, cur settings.Settings) envChange {
 	if cur.ImportedRouting != "" {
-		return envChange{line: "BOWEL_LOCK: ignored: a provider's own routing is in use, which has none of bowel's route groups"}
+		return envChange{line: "BOWEL_LOCK: ignored: a provider's own routing is in use, which has none of Bowel's route groups"}
 	}
 	all := routes.Build(cur.Routing, nil)
 	var lock, bad []string

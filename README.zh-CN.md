@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="site/icon.png" width="112" alt="bowel">
+  <img src="site/icon.png" width="112" alt="Bowel">
 </p>
 
-<h1 align="center">bowel</h1>
+<h1 align="center">Bowel</h1>
 
 <p align="center">
-bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com/MetaCubeX/mihomo">mihomo</a>（Clash Meta）客户端，原生应用，不基于 Electron，也不用 WebView。
+Bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com/MetaCubeX/mihomo">mihomo</a>（Clash Meta）客户端，原生应用，不基于 Electron，也不用 WebView。
 </p>
 
 <p align="center">
@@ -25,7 +25,7 @@ bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/shots/home-zh-dark.webp">
-    <img src="site/shots/home-zh.webp" width="880" alt="bowel 主窗口">
+    <img src="site/shots/home-zh.webp" width="880" alt="Bowel 主窗口">
   </picture>
 </p>
 
@@ -60,7 +60,7 @@ bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
 <img src="site/shots/providers-zh.webp" width="880" alt="提供商">
 
 ### 菜单栏
-支持在菜单栏（Windows 和 Linux 上是系统托盘）开关接管状态、切换运行模式和「其他流量」的出口节点。Omarchy 上要在顶栏的托盘里固定（pin）bowel 的图标，否则它会折叠在托盘的抽屉里。
+支持在菜单栏（Windows 和 Linux 上是系统托盘）开关接管状态、切换运行模式和「其他流量」的出口节点。Omarchy 上要在顶栏的托盘里固定（pin）Bowel 的图标，否则它会折叠在托盘的抽屉里。
 
 <img src="site/shots/panel-zh.webp" width="300" alt="菜单栏面板">
 
@@ -103,11 +103,11 @@ bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
 - **出口位置实测**：通过 Cloudflare 请求实测节点真实的出口所在地。
 - **网关模式**（macOS、Linux）：支持作为局域网网关（旁路由）为电视、游戏机和手机提供代理服务。完整说明见 [docs/gateway.md](docs/gateway.md)，人和 agent 都可以照着做。
 - **TUN**（macOS、Windows、Linux）：接管不遵循系统代理设置的应用程序流量。
-- **开发工具**（macOS、Linux）：Docker、终端和 Git 不读系统代理，bowel 列出哪些没有接入，点一下写好它们自己的配置，撤销时原样删除。
+- **开发工具**（macOS、Linux）：Docker、终端和 Git 不读系统代理，Bowel 列出哪些没有接入，点一下写好它们自己的配置，撤销时原样删除。
 - **下载源**：实测 npm、pip、Go 和 Cargo 的官方源与各个镜像，点一下换源；当前的源连不上时，一键换到最快的那个，或让它重新走节点。
 - **内网直连**：局域网、Tailscale 和公司 VPN 的地址自动直连，全局模式下也一样。
-- **出口锁定**：在首页路由组的页面上锁定一个路由组（比如 AI 服务），它的流量就只走节点，节点都走不了时直接断开，不会改走直连；全局和直连模式下、关闭接管后也一样。退出 bowel 后不再拦截。也可以用 `bowel route lock ai`。开不开 TUN 时各管得住什么、Android 上怎么用，见[接管、TUN 与出口锁定](https://bowel.dev/docs/takeover/#出口锁定)。
-- **MCP**：内置 MCP 服务器，供 Claude Code 等 Agent 读取状态、排查网络问题，改设置前默认先问你；只有你能让 Agent 不经询问就修改：在 设置 > MCP 里，或在你自己的终端里执行 `bowel settings set mcpPolicy allow` 并输入 `allow` 确认。下面是 macOS 的命令，Windows 和 Linux 上请换成 bowel 程序所在的路径。
+- **出口锁定**：在首页路由组的页面上锁定一个路由组（比如 AI 服务），它的流量就只走节点，节点都走不了时直接断开，不会改走直连；全局和直连模式下、关闭接管后也一样。退出 Bowel 后不再拦截。也可以用 `bowel route lock ai`。开不开 TUN 时各管得住什么、Android 上怎么用，见[接管、TUN 与出口锁定](https://bowel.dev/docs/takeover/#出口锁定)。
+- **MCP**：内置 MCP 服务器，供 Claude Code 等 Agent 读取状态、排查网络问题，改设置前默认先问你；只有你能让 Agent 不经询问就修改：在 设置 > MCP 里，或在你自己的终端里执行 `bowel settings set mcpPolicy allow` 并输入 `allow` 确认。下面是 macOS 的命令，Windows 和 Linux 上请换成 Bowel 程序所在的路径。
   ```bash
   claude mcp add --scope user bowel -- /Applications/bowel.app/Contents/MacOS/bowel mcp
   ```
@@ -127,7 +127,7 @@ Windows，在 PowerShell 中运行：
 irm https://github.com/21stware/bowel/releases/latest/download/install.ps1 | iex
 ```
 
-Debian、Ubuntu 和 Fedora。这条命令会添加一个已签名的软件源，之后由 `apt` 或 `dnf` 更新 bowel：
+Debian、Ubuntu 和 Fedora。这条命令会添加一个已签名的软件源，之后由 `apt` 或 `dnf` 更新 Bowel：
 
 ```bash
 curl -fsSL https://21stware.github.io/packages/install.sh | sh
@@ -149,7 +149,7 @@ docker run -d --name bowel --restart unless-stopped -p 7899:7899 -v bowel:/data 
 | Linux | `bowel_<版本>_<架构>.deb`、`bowel-<版本>-1.<rpm 架构>.rpm` 或 `bowel-<版本>-linux-<架构>.tar.gz` | amd64 或 arm64 |
 | Android | `bowel-<版本>-android-arm64.apk`，32 位电视盒子用 `-armv7.apk` | Android 8.0 或更新版本，arm64 或 armv7 |
 
-- **macOS**：把 bowel 拖进「应用程序」。安装包用 Developer ID 签名，并经过 Apple 公证。
+- **macOS**：把 Bowel 拖进「应用程序」。安装包用 Developer ID 签名，并经过 Apple 公证。
 - **Windows**：运行安装程序。安装包没有代码签名，运行前 Windows 可能会弹出提示。
 - **Linux**：安装 `.deb` 或 `.rpm`。要安装到当前用户的 `~/.local`，从同一个 Release 下载 `install.sh` 和 `.tar.gz`，不用解压，运行 `sh install.sh bowel-<版本>-linux-<架构>.tar.gz`。这个脚本与上面添加软件源的脚本不同。
 - **Android**：安装 APK，如有提示请允许浏览器安装应用。首次连接时系统会请求 VPN 权限。
@@ -169,7 +169,7 @@ docker run -d --name bowel --restart unless-stopped -p 7899:7899 -v bowel:/data 
 | MCP 服务器 | 支持 | 支持 | 支持 | 不支持 |
 | 命令行和 `bowel daemon` | 支持 | 支持 | 支持 | 不支持 |
 | 按 App 分流（规则） | 支持 | 支持，我们未在真机上运行过 | 支持 | Android 10 及以上 |
-| 不走 bowel 的 App（排除列表） | 没有 | 没有 | 没有 | 支持，重新连接后生效 |
+| 不走 Bowel 的 App（排除列表） | 没有 | 没有 | 没有 | 支持，重新连接后生效 |
 
 按 App 分流是路由组里的一种规则（「应用」）；Android 上的排除列表是另一回事：列表里的 App 完全不经过 VPN，规则也管不到它。两者见[路由组与节点](https://bowel.dev/docs/routes/#按-app-分流)。
 
@@ -179,17 +179,17 @@ docker run -d --name bowel --restart unless-stopped -p 7899:7899 -v bowel:/data 
 
 更多问题，比如延迟最低的节点为什么打不开 ChatGPT，见[文档](https://bowel.dev/docs/faq/)。
 
-**从 Clash Verge Rev、Mihomo Party、FlClash、ClashX Meta 或 Clash for Windows 换过来？** 在 Provider 里添加同一个订阅链接，或者直接导入配置文件。订阅或文件是一份自带路由组和规则的完整配置时，bowel 会问你是按它的路由分流，还是只用它的节点。同一时间只应有一个客户端接管系统代理或 TUN，所以先退出原来的客户端。
+**从 Clash Verge Rev、Mihomo Party、FlClash、ClashX Meta 或 Clash for Windows 换过来？** 在 Provider 里添加同一个订阅链接，或者直接导入配置文件。订阅或文件是一份自带路由组和规则的完整配置时，Bowel 会问你是按它的路由分流，还是只用它的节点。同一时间只应有一个客户端接管系统代理或 TUN，所以先退出原来的客户端。
 
 **支持哪些协议？** 和 mihomo 内核一致：Shadowsocks、ShadowsocksR、VMess、VLESS（含 Reality）、Trojan、Hysteria 和 Hysteria2、TUIC、WireGuard、AnyTLS、Snell、Mieru、SOCKS5 和 HTTP，可以来自订阅、Clash 配置，或 `vless://`、`hy2://`、`trojan://` 这样的节点链接。
 
-**bowel 会收集数据吗？** 不会。没有遥测、没有统计，也不需要账号。订阅链接、节点和设置都保存在本机 bowel 的数据目录里，它们和你的流量都不会发给项目方。检查更新时访问的是本仓库的 Releases。
+**Bowel 会收集数据吗？** 不会。没有遥测、没有统计，也不需要账号。订阅链接、节点和设置都保存在本机 Bowel 的数据目录里，它们和你的流量都不会发给项目方。检查更新时访问的是本仓库的 Releases。
 
-**bowel 是开源的吗？** 源码公开，可以阅读，也可以自己编译。但它的许可证 [PolyForm Noncommercial License 1.0.0](LICENSE) 不是 OSI 认可的开源许可证：个人和其他非商业用途免费，商业用途（比如在公司里工作时使用）需要[商业授权](#许可证)。
+**Bowel 是开源的吗？** 源码公开，可以阅读，也可以自己编译。但它的许可证 [PolyForm Noncommercial License 1.0.0](LICENSE) 不是 OSI 认可的开源许可证：个人和其他非商业用途免费，商业用途（比如在公司里工作时使用）需要[商业授权](#许可证)。
 
 ## 命令行
 
-同一个程序也是命令行，用来操作运行中的 bowel。macOS 上用 Homebrew 安装时，`bowel` 已经在 `PATH` 里；否则它在 `/Applications/bowel.app/Contents/MacOS/bowel`，可以链接到 `PATH` 里（`ln -s /Applications/bowel.app/Contents/MacOS/bowel /usr/local/bin/bowel`），或直接写完整路径。不带命令运行时，和以前一样打开应用。
+同一个程序也是命令行，用来操作运行中的 Bowel。macOS 上用 Homebrew 安装时，`bowel` 已经在 `PATH` 里；否则它在 `/Applications/bowel.app/Contents/MacOS/bowel`，可以链接到 `PATH` 里（`ln -s /Applications/bowel.app/Contents/MacOS/bowel /usr/local/bin/bowel`），或直接写完整路径。不带命令运行时，和以前一样打开应用。
 
 ```bash
 bowel status                      # 状态灯、模式、接管、各路由的节点、流量
@@ -246,11 +246,11 @@ Flutter App 的翻译表和皮肤由桌面端的 Go 代码生成，过期时 `go
 - 官网是 `site/` 下的静态页面，直接打开 `site/index.html` 即可预览。网站上的文档由 `docs/guide/`（以及 `docs/cli*.md`、`docs/gateway.md`）里的 Markdown 生成：`pip install -r scripts/site-requirements.txt` 后运行 `python3 scripts/build-site.py`，整个网站写到 `build/site/`。合入 `main` 后自动上线。改了用法的 PR，同时改 `docs/guide/` 里对应的页面，中英文都改。
 - 发版时先改 `mygo.json` 里的版本号，再推送对应的标签（如 `v0.2.0`）。GitHub Actions 会构建 macOS、Windows、Linux 和 Android 版，并发布到同一个 Release。iOS 版只在手动运行工作流时构建，不会发布。
 
-bowel 原名 Moho。Go 模块仍是 `github.com/oboo/moho`，Bundle ID 仍是 `dev.moho.app`（保留 macOS 已授予的摄像头和录屏权限）。首次启动时，`~/Library/Application Support/Moho` 里的数据会迁移到 `…/bowel`。
+Bowel 原名 Moho。Go 模块仍是 `github.com/oboo/moho`，Bundle ID 仍是 `dev.moho.app`（保留 macOS 已授予的摄像头和录屏权限）。首次启动时，`~/Library/Application Support/Moho` 里的数据会迁移到 `…/bowel`。
 
 ## 赞助商
 
-bowel 正在寻找赞助商。赞助商的 logo 和介绍会放在这里和 [bowel.dev](https://bowel.dev/#sponsors) 上，也可以附上给 bowel 用户的专属优惠码。
+Bowel 正在寻找赞助商。赞助商的 logo 和介绍会放在这里和 [bowel.dev](https://bowel.dev/#sponsors) 上，也可以附上给 Bowel 用户的专属优惠码。
 
 想出现在这里？在 Telegram 上联系 [@marchovis](https://t.me/marchovis)。
 
@@ -267,9 +267,9 @@ bowel 正在寻找赞助商。赞助商的 logo 和介绍会放在这里和 [bow
 
 ## 许可证
 
-bowel 采用 [PolyForm Noncommercial License 1.0.0](LICENSE) 授权，仅限非商业用途。如需商业授权，请[提交 issue](https://github.com/21stware/bowel/issues)。
+Bowel 采用 [PolyForm Noncommercial License 1.0.0](LICENSE) 授权，仅限非商业用途。如需商业授权，请[提交 issue](https://github.com/21stware/bowel/issues)。
 
-Linux 发行版、软件仓库和应用商店可以依照[打包豁免](PACKAGING-EXCEPTION.md)从源码编译并分发 bowel，分发方是否为商业机构都可以。最终用户拿到的 bowel 仍仅限非商业用途。豁免以英文原文为准。
+Linux 发行版、软件仓库和应用商店可以依照[打包豁免](PACKAGING-EXCEPTION.md)从源码编译并分发 Bowel，分发方是否为商业机构都可以。最终用户拿到的 Bowel 仍仅限非商业用途。豁免以英文原文为准。
 
 随应用打包的 mihomo 内核仍适用 GPL-3.0。桌面版的资源目录里附有它的许可证（macOS 上是 `Contents/Resources/licenses/mihomo/`），Android 版在设置中注明，每个 Release 都附带对应版本的源码。`assets/flags/` 中的旗帜图片和 `resources/fonts/` 中的字体属于第三方文件，仍适用各自的许可证。
 

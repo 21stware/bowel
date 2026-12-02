@@ -16,7 +16,7 @@ func init() {
 var jaRouteGroups = map[string]string{
 	// Agents' tools.
 	"（已关闭）": "（オフ）",
-	"正在使用导入配置自带的路由组：路由组、它们的顺序、节点策略和测速站点都由那份配置决定。select 类型的组仍可选成员（bowel route use、select_node）。先改回 bowel 自己的路由（bowel routing bowel、set_routing_source），才能管理路由组。": "インポートした設定のルートグループを使用中です。グループとその順序、ノード戦略、テストサイトはその設定のものです。select 型のグループはメンバーを選べます（bowel route use、select_node）。ルートグループを管理するには、先に bowel のルーティングに戻してください（bowel routing bowel、set_routing_source）。",
+	"正在使用导入配置自带的路由组：路由组、它们的顺序、节点策略和测速站点都由那份配置决定。select 类型的组仍可选成员（bowel route use、select_node）。先改回 Bowel 自己的路由（bowel routing bowel、set_routing_source），才能管理路由组。": "インポートした設定のルートグループを使用中です。グループとその順序、ノード戦略、テストサイトはその設定のものです。select 型のグループはメンバーを選べます（bowel route use、select_node）。ルートグループを管理するには、先に Bowel のルーティングに戻してください（bowel routing bowel、set_routing_source）。",
 	"before、after 和 position 只能给一个":              "before、after、position はどれか一つだけ指定してください",
 	"路由组不能排在自己前后":                                "グループを自分自身の前後には置けません",
 	"其他流量总在最后，不能排在它后面":                           "「その他」は常に最後なので、その後ろには置けません",
@@ -83,13 +83,13 @@ var jaRouteGroups = map[string]string{
 	"<路由> [地址...]": "<ルート> [アドレス...]",
 	"恢复默认的测速站点":    "既定のテストサイトに戻す",
 	"查看或设置测速站点：第一个是主目标，延迟和自动选择都按它":                   "テストサイトを表示・設定：先頭がメインで、遅延と自動選択はそれで決まる",
-	"查看或切换使用谁的路由：bowel 自己的路由组和规则，或某个 Provider 配置自带的": "どのルーティングを使うかを表示・切り替え：bowel 自身のルートグループとルールか、Provider の設定にあるもの",
+	"查看或切换使用谁的路由：Bowel 自己的路由组和规则，或某个 Provider 配置自带的": "どのルーティングを使うかを表示・切り替え：Bowel 自身のルートグループとルールか、Provider の設定にあるもの",
 	"不是 JSON 列表: %s":                "JSON の一覧ではありません: %s",
 	"--at 从 1 开始":                   "--at は 1 から数えます",
 	"--before、--after 和 --at 只能用一个": "--before、--after、--at はどれか一つだけ使ってください",
 	"不用 ": "除外：",
 	"保留：": "保持：",
-	"正在使用 %s 自带的路由组，bowel 自己的路由组先保留着。用 `bowel routes` 查看它们，`bowel routing bowel` 改回来。": "%s 自身のルートグループを使用中です。bowel のルートグループは保持されています。`bowel routes` で確認し、`bowel routing bowel` で戻せます。",
+	"正在使用 %s 自带的路由组，Bowel 自己的路由组先保留着。用 `bowel routes` 查看它们，`bowel routing bowel` 改回来。": "%s 自身のルートグループを使用中です。Bowel のルートグループは保持されています。`bowel routes` で確認し、`bowel routing bowel` で戻せます。",
 	"从上到下匹配：第一个有规则认出连接的路由组决定它走哪里。":                                                     "上から順に照合：接続を認識するルールを持つ最初のグループが行き先を決めます。",
 	"自建":          "自作",
 	"自动的范围":       "自動の範囲",
@@ -112,7 +112,7 @@ var jaRouteGroups = map[string]string{
 	"这是默认的测速站点。": "これは既定のテストサイトです。",
 	"%s 的测速站点：%s（第一个是主目标）": "%s のテストサイト：%s（先頭がメイン）",
 	"正在使用 %s 配置自带的路由组和规则":  "%s の設定にあるルートグループとルールを使用中",
-	"正在使用 bowel 自己的路由组和规则": "bowel 自身のルートグループとルールを使用中",
+	"正在使用 Bowel 自己的路由组和规则": "Bowel 自身のルートグループとルールを使用中",
 	"现在使用 %s 的路由":          "%s のルーティングを使用中",
 
 	// The TUI.
@@ -150,7 +150,7 @@ var jaRouteGroups = map[string]string{
 var hantRouteGroups = map[string]string{
 	// Agents' tools.
 	"（已关闭）": "（已關閉）",
-	"正在使用导入配置自带的路由组：路由组、它们的顺序、节点策略和测速站点都由那份配置决定。select 类型的组仍可选成员（bowel route use、select_node）。先改回 bowel 自己的路由（bowel routing bowel、set_routing_source），才能管理路由组。": "正在使用匯入設定自帶的路由組：路由組、它們的順序、節點策略和測速網站都由那份設定決定。select 類型的組仍可選成員（bowel route use、select_node）。先改回 bowel 自己的路由（bowel routing bowel、set_routing_source），才能管理路由組。",
+	"正在使用导入配置自带的路由组：路由组、它们的顺序、节点策略和测速站点都由那份配置决定。select 类型的组仍可选成员（bowel route use、select_node）。先改回 Bowel 自己的路由（bowel routing bowel、set_routing_source），才能管理路由组。": "正在使用匯入設定自帶的路由組：路由組、它們的順序、節點策略和測速網站都由那份設定決定。select 類型的組仍可選成員（bowel route use、select_node）。先改回 Bowel 自己的路由（bowel routing bowel、set_routing_source），才能管理路由組。",
 	"before、after 和 position 只能给一个":              "before、after 和 position 只能給一個",
 	"路由组不能排在自己前后":                                "路由組不能排在自己前後",
 	"其他流量总在最后，不能排在它后面":                           "其他流量總在最後，不能排在它後面",
@@ -217,13 +217,13 @@ var hantRouteGroups = map[string]string{
 	"<路由> [地址...]": "<路由> [位址...]",
 	"恢复默认的测速站点":    "恢復預設的測速網站",
 	"查看或设置测速站点：第一个是主目标，延迟和自动选择都按它":                   "查看或設定測速網站：第一個是主目標，延遲和自動選擇都按它",
-	"查看或切换使用谁的路由：bowel 自己的路由组和规则，或某个 Provider 配置自带的": "查看或切換使用誰的路由：bowel 自己的路由組和規則，或某個 Provider 設定自帶的",
+	"查看或切换使用谁的路由：Bowel 自己的路由组和规则，或某个 Provider 配置自带的": "查看或切換使用誰的路由：Bowel 自己的路由組和規則，或某個 Provider 設定自帶的",
 	"不是 JSON 列表: %s":                "不是 JSON 清單: %s",
 	"--at 从 1 开始":                   "--at 從 1 開始",
 	"--before、--after 和 --at 只能用一个": "--before、--after 和 --at 只能用一個",
 	"不用 ": "不用 ",
 	"保留：": "保留：",
-	"正在使用 %s 自带的路由组，bowel 自己的路由组先保留着。用 `bowel routes` 查看它们，`bowel routing bowel` 改回来。": "正在使用 %s 自帶的路由組，bowel 自己的路由組先保留著。用 `bowel routes` 查看它們，`bowel routing bowel` 改回來。",
+	"正在使用 %s 自带的路由组，Bowel 自己的路由组先保留着。用 `bowel routes` 查看它们，`bowel routing bowel` 改回来。": "正在使用 %s 自帶的路由組，Bowel 自己的路由組先保留著。用 `bowel routes` 查看它們，`bowel routing bowel` 改回來。",
 	"从上到下匹配：第一个有规则认出连接的路由组决定它走哪里。":                                                     "從上到下比對：第一個有規則認出連線的路由組決定它走哪裡。",
 	"自建":          "自建",
 	"自动的范围":       "自動的範圍",
@@ -246,7 +246,7 @@ var hantRouteGroups = map[string]string{
 	"这是默认的测速站点。": "這是預設的測速網站。",
 	"%s 的测速站点：%s（第一个是主目标）": "%s 的測速網站：%s（第一個是主目標）",
 	"正在使用 %s 配置自带的路由组和规则":  "正在使用 %s 設定自帶的路由組和規則",
-	"正在使用 bowel 自己的路由组和规则": "正在使用 bowel 自己的路由組和規則",
+	"正在使用 Bowel 自己的路由组和规则": "正在使用 Bowel 自己的路由組和規則",
 	"现在使用 %s 的路由":          "現在使用 %s 的路由",
 
 	// The TUI.

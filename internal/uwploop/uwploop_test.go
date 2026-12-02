@@ -109,7 +109,7 @@ func TestAllowAllThenUndoLeavesOthersExemptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := readRecord(rec); !slices.Equal(got, []string{sidA, sidC}) {
-		t.Fatalf("record = %v, want the two bowel added", got)
+		t.Fatalf("record = %v, want the two Bowel added", got)
 	}
 	st := status(f.all, f.ex, readRecord(rec))
 	if st != (Status{Total: 3, Exempt: 3, Added: 2}) || !st.All() {
@@ -124,7 +124,7 @@ func TestAllowAllThenUndoLeavesOthersExemptions(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !slices.Equal(f.ex, []string{sidB}) {
-		t.Fatalf("exempt after undo = %v, want only the one bowel didn't add", f.ex)
+		t.Fatalf("exempt after undo = %v, want only the one Bowel didn't add", f.ex)
 	}
 	if _, err := os.Stat(rec); !os.IsNotExist(err) {
 		t.Fatalf("record should be gone after undo: %v", err)

@@ -102,10 +102,10 @@ class SetupPage extends StatelessWidget {
         SizedBox(height: gap),
         Text(tr('接管流量', 'Turn on VPN'), style: h),
         SizedBox(height: gap),
-        Text(tr('bowel 通过系统 VPN 接管这台设备的流量，并按规则分流。', 'bowel uses the system VPN to carry this device\'s traffic and split it by rules.'), style: p),
+        Text(tr('Bowel 通过系统 VPN 接管这台设备的流量，并按规则分流。', 'Bowel uses the system VPN to carry this device\'s traffic and split it by rules.'), style: p),
         SizedBox(height: gapWide),
-        point(tr('系统会询问一次', 'The system asks once'), android ? tr('确认 bowel 可以建立 VPN 连接', 'Confirm that bowel can set up a VPN connection') : tr('允许 bowel 添加 VPN 配置，需要面容或密码', 'Allow bowel to add a VPN configuration, with Face ID or your passcode')),
-        point(tr('流量只经过你添加的节点', 'Traffic only goes through nodes you add'), tr('bowel 没有自己的服务器', 'bowel has no servers of its own')),
+        point(tr('系统会询问一次', 'The system asks once'), android ? tr('确认 Bowel 可以建立 VPN 连接', 'Confirm that Bowel can set up a VPN connection') : tr('允许 Bowel 添加 VPN 配置，需要面容或密码', 'Allow Bowel to add a VPN configuration, with Face ID or your passcode')),
+        point(tr('流量只经过你添加的节点', 'Traffic only goes through nodes you add'), tr('Bowel 没有自己的服务器', 'Bowel has no servers of its own')),
         // A TV has no Quick Settings tile, and hides the notification.
         point(
             tr('随时可以关闭', 'Turn it off any time'),

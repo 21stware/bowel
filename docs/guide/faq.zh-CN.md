@@ -2,7 +2,7 @@
 
 ## 从别的 Clash 客户端换过来
 
-从 Clash Verge Rev、Mihomo Party、FlClash、ClashX Meta 或 Clash for Windows 换过来：在「提供商」里添加同一个订阅链接，或者直接导入配置文件。订阅或文件是一份自带路由组和规则的完整配置时，bowel 会问你是按它的路由分流，还是只用它的节点。
+从 Clash Verge Rev、Mihomo Party、FlClash、ClashX Meta 或 Clash for Windows 换过来：在「提供商」里添加同一个订阅链接，或者直接导入配置文件。订阅或文件是一份自带路由组和规则的完整配置时，Bowel 会问你是按它的路由分流，还是只用它的节点。
 
 同一时间只应有一个客户端接管系统代理或 TUN，所以先退出原来的客户端。
 
@@ -24,13 +24,13 @@
 
 ## Windows 上开了系统代理，商店应用就上不了网
 
-微软商店、邮件、Xbox 这类 UWP 应用跑在沙箱里，Windows 默认不让它们连本机，而系统代理正指向本机。在「设置 › 入站 › 系统代理」里点「允许 UWP 应用使用代理」的「全部允许」，bowel 会把它们都加进 Windows 的回环例外，Windows 可能要管理员授权；「撤销」只去掉 bowel 加的那些。TUN 没有这个问题：见[系统代理还是 TUN](takeover.zh-CN.md#系统代理还是-tun)。
+微软商店、邮件、Xbox 这类 UWP 应用跑在沙箱里，Windows 默认不让它们连本机，而系统代理正指向本机。在「设置 › 入站 › 系统代理」里点「允许 UWP 应用使用代理」的「全部允许」，Bowel 会把它们都加进 Windows 的回环例外，Windows 可能要管理员授权；「撤销」只去掉 Bowel 加的那些。TUN 没有这个问题：见[系统代理还是 TUN](takeover.zh-CN.md#系统代理还是-tun)。
 
-## bowel 会收集数据吗？
+## Bowel 会收集数据吗？
 
-不会。没有遥测、没有统计，也不需要账号。订阅链接、节点和设置都保存在本机 bowel 的数据目录里，它们和你的流量都不会发给项目方。检查更新时访问的是本仓库的 Releases。
+不会。没有遥测、没有统计，也不需要账号。订阅链接、节点和设置都保存在本机 Bowel 的数据目录里，它们和你的流量都不会发给项目方。检查更新时访问的是本仓库的 Releases。
 
-## bowel 是开源的吗？
+## Bowel 是开源的吗？
 
 源码公开，可以阅读，也可以自己编译。但它的许可证 [PolyForm Noncommercial License 1.0.0](../../LICENSE) 不是 OSI 认可的开源许可证：个人和其他非商业用途免费，商业用途（比如在公司里工作时使用）需要[商业授权](../../README.zh-CN.md#许可证)。
 

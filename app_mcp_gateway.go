@@ -60,7 +60,7 @@ func (a *App) gatewayTools() []mcp.Tool {
 		},
 		{
 			Name: "check_dhcp", Title: "Check the LAN for DHCP servers", ReadOnly: true,
-			Description: "Asks the LAN who hands out addresses, as a device that just joined would (it takes none), and returns the servers that answered. Takes a few seconds. An empty list means bowel may become the DHCP server (set_gateway_auto). A server listed is usually the router: turning its DHCP off is the user's to do, in the router's admin page.",
+			Description: "Asks the LAN who hands out addresses, as a device that just joined would (it takes none), and returns the servers that answered. Takes a few seconds. An empty list means Bowel may become the DHCP server (set_gateway_auto). A server listed is usually the router: turning its DHCP off is the user's to do, in the router's admin page.",
 			Input:       obj(map[string]any{}),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 				if _, err := a.checkDHCP(); err != nil {
@@ -72,7 +72,7 @@ func (a *App) gatewayTools() []mcp.Tool {
 		},
 		{
 			Name: "set_gateway", Title: "Set gateway mode", Destructive: true,
-			Description: "Turns gateway mode on or off: this machine as the LAN's gateway, on macOS and Linux. On turns TUN and the takeover on too, and changes no other device: a device uses the gateway once it is pointed at it (router and DNS = get_gateway's gateway.ip, set on the device: the user's to do) or through set_gateway_auto. The first time, a desktop asks the user for an administrator's authorization in a dialog on this machine; a daemon needs root. Then poll get_gateway until gateway.status is on. Off puts forwarding and port 53 back as they were, and every device that goes out through this machine loses its way out until it is pointed back at the router. So an agent's off is refused while bowel hands out the LAN's addresses (go back to manual first) or while devices are online through it; force goes ahead, once the user agreed.",
+			Description: "Turns gateway mode on or off: this machine as the LAN's gateway, on macOS and Linux. On turns TUN and the takeover on too, and changes no other device: a device uses the gateway once it is pointed at it (router and DNS = get_gateway's gateway.ip, set on the device: the user's to do) or through set_gateway_auto. The first time, a desktop asks the user for an administrator's authorization in a dialog on this machine; a daemon needs root. Then poll get_gateway until gateway.status is on. Off puts forwarding and port 53 back as they were, and every device that goes out through this machine loses its way out until it is pointed back at the router. So an agent's off is refused while Bowel hands out the LAN's addresses (go back to manual first) or while devices are online through it; force goes ahead, once the user agreed.",
 			Input:       obj(map[string]any{"enabled": map[string]any{"type": "boolean"}, "force": force}, "enabled"),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 				var p struct{ Enabled, Force bool }
@@ -98,7 +98,7 @@ func (a *App) gatewayTools() []mcp.Tool {
 		},
 		{
 			Name: "set_gateway_auto", Title: "Hand out the LAN's addresses", Destructive: true,
-			Description: "The gateway's second step, only when the user asked for every device on the LAN. Enabled: bowel becomes the LAN's DHCP server, so every device uses this machine as its router and DNS by itself. It refuses while another DHCP server answers on the LAN (check_dhcp says who; turning the router's off is the user's to do, in its admin page), and while this machine's own address comes from DHCP (gateway.dhcp true): a fixed address set on the machine itself is the user's to do. Disabled: back to manual, where devices are pointed at the gateway one by one; devices that got their address here lose their way out until another DHCP server takes them over. So an agent's disable first checks the LAN (a few seconds) and is refused while no other DHCP server answers: the user turns the router's DHCP back on first. force goes ahead, once the user agreed.",
+			Description: "The gateway's second step, only when the user asked for every device on the LAN. Enabled: Bowel becomes the LAN's DHCP server, so every device uses this machine as its router and DNS by itself. It refuses while another DHCP server answers on the LAN (check_dhcp says who; turning the router's off is the user's to do, in its admin page), and while this machine's own address comes from DHCP (gateway.dhcp true): a fixed address set on the machine itself is the user's to do. Disabled: back to manual, where devices are pointed at the gateway one by one; devices that got their address here lose their way out until another DHCP server takes them over. So an agent's disable first checks the LAN (a few seconds) and is refused while no other DHCP server answers: the user turns the router's DHCP back on first. force goes ahead, once the user agreed.",
 			Input:       obj(map[string]any{"enabled": map[string]any{"type": "boolean"}, "force": force}, "enabled"),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 				var p struct{ Enabled, Force bool }
@@ -131,7 +131,7 @@ func (a *App) gatewayTools() []mcp.Tool {
 		},
 		{
 			Name: "list_devices", Title: "List the devices that use the gateway", ReadOnly: true,
-			Description: "The other devices on the LAN that go out through this machine: address, name, whether each got its address from bowel (auto) or was pointed here by hand (manual), whether it is online, its open connections and when it came and went.",
+			Description: "The other devices on the LAN that go out through this machine: address, name, whether each got its address from Bowel (auto) or was pointed here by hand (manual), whether it is online, its open connections and when it came and went.",
 			Input:       obj(map[string]any{}),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 				snap := a.snapshot()
@@ -180,8 +180,8 @@ func gatewayOffRisk(g GatewayView, devs []DeviceView) error {
 	}
 	if g.Auto.Wanted {
 		return fmt.Errorf(i18n.T(
-			"bowel 正在给局域网分配地址（自动，%d 个租约）：现在关闭网关，从这里领到地址的设备都会没有路由器、断网。先由用户在路由器的管理页面重新打开它的 DHCP（这一步是用户的），再用 set_gateway_auto 退回手动（它会先检测），等 list_devices 里不再有在线的 auto 设备，再关闭网关。用户听过这些仍要现在关闭，才传 force: true",
-			"bowel hands out the LAN's addresses (automatic, %d leases): turned off now, every device that got its address here is left without a router and goes offline. First the user turns the router's DHCP back on in its admin page (their step, not yours), then set_gateway_auto with enabled false goes back to manual (it checks first), then wait until list_devices shows no device online with via auto, and turn the gateway off then. Pass force: true only if the user, having heard this, wants it off now"),
+			"Bowel 正在给局域网分配地址（自动，%d 个租约）：现在关闭网关，从这里领到地址的设备都会没有路由器、断网。先由用户在路由器的管理页面重新打开它的 DHCP（这一步是用户的），再用 set_gateway_auto 退回手动（它会先检测），等 list_devices 里不再有在线的 auto 设备，再关闭网关。用户听过这些仍要现在关闭，才传 force: true",
+			"Bowel hands out the LAN's addresses (automatic, %d leases): turned off now, every device that got its address here is left without a router and goes offline. First the user turns the router's DHCP back on in its admin page (their step, not yours), then set_gateway_auto with enabled false goes back to manual (it checks first), then wait until list_devices shows no device online with via auto, and turn the gateway off then. Pass force: true only if the user, having heard this, wants it off now"),
 			g.Auto.Leases)
 	}
 	if on := onlineDevices(devs); len(on) > 0 {
@@ -261,7 +261,7 @@ func gatewayNext(supported bool, g GatewayView, devs []DeviceView) []gatewayTodo
 	}
 	switch g.Auto.Status {
 	case "starting":
-		out = append(out, agent("bowel is making sure no other DHCP server answers before it starts: call get_gateway again in a few seconds."))
+		out = append(out, agent("Bowel is making sure no other DHCP server answers before it starts: call get_gateway again in a few seconds."))
 	case "error":
 		if len(g.Auto.Servers) > 0 {
 			out = append(out, user("Turn off the DHCP service of "+strings.Join(g.Auto.Servers, ", ")+" in its admin page: two DHCP servers fight over the devices. Or go back to manual."))
@@ -269,7 +269,7 @@ func gatewayNext(supported bool, g GatewayView, devs []DeviceView) []gatewayTodo
 			out = append(out, agent("Automatic doesn't serve: "+g.Auto.Detail))
 		}
 	case "on":
-		out = append(out, agent("Every device on the LAN depends on this machine now: don't turn the gateway off, go back to manual or stop bowel to test anything. To undo, the user turns the router's DHCP on first, then set_gateway_auto with enabled false."))
+		out = append(out, agent("Every device on the LAN depends on this machine now: don't turn the gateway off, go back to manual or stop Bowel to test anything. To undo, the user turns the router's DHCP on first, then set_gateway_auto with enabled false."))
 	}
 	return out
 }

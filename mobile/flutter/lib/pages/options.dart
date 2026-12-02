@@ -199,7 +199,7 @@ class AboutPage extends StatelessWidget {
           const LogoTile(size: 60),
           const SizedBox(width: 14),
           Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('bowel', style: l.text(23, weight: 700, display: true, lh: 29)),
+            Text('Bowel', style: l.text(23, weight: 700, display: true, lh: 29)),
             Text(app.versionText, style: l.text(13.5, color: l.mute, lh: 19)),
           ]),
         ]),
@@ -209,7 +209,7 @@ class AboutPage extends StatelessWidget {
       ]),
       section(l, tr('开源许可', 'Open source licenses'), [
         const SizedBox(height: 8),
-        Text(tr('bowel 按 PolyForm Noncommercial 1.0.0 授权，可用于非商业用途。', 'bowel is licensed under PolyForm Noncommercial 1.0.0 for noncommercial use.'), style: p),
+        Text(tr('Bowel 按 PolyForm Noncommercial 1.0.0 授权，可用于非商业用途。', 'Bowel is licensed under PolyForm Noncommercial 1.0.0 for noncommercial use.'), style: p),
         const SizedBox(height: 8),
         Text(tr('内核 mihomo 按 GNU GPL 3.0 授权，源代码见 github.com/MetaCubeX/mihomo。', 'The mihomo core is licensed under GNU GPL 3.0. Source: github.com/MetaCubeX/mihomo.'), style: p),
         const SizedBox(height: 8),
@@ -275,10 +275,10 @@ class _AppsPageState extends State<AppsPage> {
     if (had.isEmpty || had.containsAll(got)) return take({...had, ...got});
     pickSheet<bool>(
       app,
-      tr('导入 {0} 个不走 bowel 的 App', 'Import {0} apps that skip bowel', [got.length]),
+      tr('导入 {0} 个不走 Bowel 的 App', 'Import {0} apps that skip Bowel', [got.length]),
       [
         PickOption(true, tr('加到现有的里', 'Add to the current ones'), sub: tr('现在有 {0} 个', '{0} now', [had.length])),
-        PickOption(false, tr('替换现有的', 'Replace the current ones'), sub: tr('现有的 {0} 个会恢复走 bowel', 'The {0} now will go through bowel again', [had.length])),
+        PickOption(false, tr('替换现有的', 'Replace the current ones'), sub: tr('现有的 {0} 个会恢复走 Bowel', 'The {0} now will go through Bowel again', [had.length])),
       ],
       (add) => take(add ? {...had, ...got} : got),
     );
@@ -286,7 +286,7 @@ class _AppsPageState extends State<AppsPage> {
 
   Future<void> _export(Set<String> out) async {
     if (out.isEmpty) {
-      widget.app.say(tr('还没有不走 bowel 的 App', 'No apps skip bowel yet'));
+      widget.app.say(tr('还没有不走 Bowel 的 App', 'No apps skip Bowel yet'));
       return;
     }
     await Clipboard.setData(ClipboardData(text: packagesText(out)));
@@ -304,17 +304,17 @@ class _AppsPageState extends State<AppsPage> {
         final q = _q.trim().toLowerCase();
         final rows = [for (final a in _apps ?? const <({String id, String name})>[]) if (q.isEmpty || a.name.toLowerCase().contains(q) || a.id.contains(q)) a];
         return SubPage(
-          title: tr('不走 bowel 的 App', 'Apps that skip bowel'),
+          title: tr('不走 Bowel 的 App', 'Apps that skip Bowel'),
           dockChild: SearchField(hint: tr('搜索 App', 'Search apps'), label: tr('搜索 App', 'Search apps'), onChanged: (v) => setState(() => _q = v)),
           children: [
-            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 6), child: Text(tr('关掉的 App 不走 bowel，直接联网，规则也管不到它。改动在重新连接 VPN 后生效。', 'Apps turned off skip bowel and connect directly; no rule reaches them. Changes apply after the VPN reconnects.'), style: l.text(13, color: l.mute, lh: 18))),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 6), child: Text(tr('关掉的 App 不走 Bowel，直接联网，规则也管不到它。改动在重新连接 VPN 后生效。', 'Apps turned off skip Bowel and connect directly; no rule reaches them. Changes apply after the VPN reconnects.'), style: l.text(13, color: l.mute, lh: 18))),
             // Sending an app somewhere is a rule's work, which is what other clients' page of this kind does.
             Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 6), child: Text(tr('这里不能给 App 指定节点。想让某个 App 走指定的路由组或节点，在路由组里给它加一条「应用」规则（需要 Android 10 及以上）。', 'This list doesn\'t choose a node for an app. To send an app through a route group or node of your choice, add an “App” rule to that route group (Android 10 or later).'), style: l.text(13, color: l.mute, lh: 18))),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
               child: Row(children: [Btn(tr('去路由组', 'Open route groups'), onTap: () => pushPage(context, RoutesPage(app: app)), minH: 34, fontSize: 13)]),
             ),
-            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 6), child: Text(tr('导入导出的是不走 bowel 的包名，每行一个；别的客户端"只代理选中 App"的列表，在这里意思正好相反。', 'Import and export carry the package names that skip bowel, one per line; another client\'s list of apps to proxy means the opposite here.'), style: l.text(13, color: l.mute, lh: 18))),
+            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 6), child: Text(tr('导入导出的是不走 Bowel 的包名，每行一个；别的客户端"只代理选中 App"的列表，在这里意思正好相反。', 'Import and export carry the package names that skip Bowel, one per line; another client\'s list of apps to proxy means the opposite here.'), style: l.text(13, color: l.mute, lh: 18))),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
               child: Row(children: [
@@ -334,7 +334,7 @@ class _AppsPageState extends State<AppsPage> {
                     // Its rule sees none of its traffic once it skips bowel.
                     final group = app.appRuleGroup(a.id);
                     if (group != null && next.contains(a.id)) {
-                      app.say(tr('{0} 有一条走「{1}」的规则。重新连接 VPN 后它不经过 bowel，这条规则不再生效。', '{0} has a rule to {1}. Once the VPN reconnects it skips bowel and that rule stops matching.', [a.name, group]), ms: 4000);
+                      app.say(tr('{0} 有一条走「{1}」的规则。重新连接 VPN 后它不经过 Bowel，这条规则不再生效。', '{0} has a rule to {1}. Once the VPN reconnects it skips Bowel and that rule stops matching.', [a.name, group]), ms: 4000);
                     }
                   }, sub: a.id),
               ]),

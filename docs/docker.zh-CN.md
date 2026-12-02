@@ -15,7 +15,7 @@ docker run -d --name bowel --restart unless-stopped \
 docker exec -it bowel bowel tui
 ```
 
-`docker exec bowel bowel status`、`bowel nodes`、`bowel logs -f` 等所有命令都这样用，见 [cli.md](cli.md)。修改类的命令（比如 `bowel route use ai <节点>`）要加 `-it`：没有终端的 `docker exec` 会被 bowel 当作 agent 的命令（见 [Agent（MCP）](#agentmcp)）。可以设个别名少打几个字，也就带上了终端：`alias bowel='docker exec -it bowel bowel'`。
+`docker exec bowel bowel status`、`bowel nodes`、`bowel logs -f` 等所有命令都这样用，见 [cli.md](cli.md)。修改类的命令（比如 `bowel route use ai <节点>`）要加 `-it`：没有终端的 `docker exec` 会被 Bowel 当作 agent 的命令（见 [Agent（MCP）](#agentmcp)）。可以设个别名少打几个字，也就带上了终端：`alias bowel='docker exec -it bowel bowel'`。
 
 ## 镜像
 
@@ -96,11 +96,11 @@ docker run -d --name bowel --restart unless-stopped \
 docker exec -it bowel bowel tun on
 ```
 
-在主机网络上，TUN 接管主机自己的流量；再执行 `bowel gateway on`，主机就成了局域网的路由器：把网关和 DNS 设成它的设备都会经过 bowel。网关模式需要主机网络（它在物理网卡上服务局域网，而不是 Docker 的网桥），还需要 IP 转发。Docker 本来就会在主机上打开转发；如果没开，请在主机上执行 `sysctl -w net.ipv4.ip_forward=1`，因为容器里的 `/proc/sys` 是只读的。如果用 Docker 的网桥网络，TUN 接管的是这个容器，以及共用它网络的容器（`--network container:bowel`）的流量，可以用来让某一个服务单独走 bowel。缺少设备或权限时，`bowel tun on` 会说明缺的是哪一个。Docker Desktop 的主机网络是它虚拟机的网络，所以在 macOS 和 Windows 上请直接用 App。
+在主机网络上，TUN 接管主机自己的流量；再执行 `bowel gateway on`，主机就成了局域网的路由器：把网关和 DNS 设成它的设备都会经过 Bowel。网关模式需要主机网络（它在物理网卡上服务局域网，而不是 Docker 的网桥），还需要 IP 转发。Docker 本来就会在主机上打开转发；如果没开，请在主机上执行 `sysctl -w net.ipv4.ip_forward=1`，因为容器里的 `/proc/sys` 是只读的。如果用 Docker 的网桥网络，TUN 接管的是这个容器，以及共用它网络的容器（`--network container:bowel`）的流量，可以用来让某一个服务单独走 Bowel。缺少设备或权限时，`bowel tun on` 会说明缺的是哪一个。Docker Desktop 的主机网络是它虚拟机的网络，所以在 macOS 和 Windows 上请直接用 App。
 
 ## Agent（MCP）
 
-镜像在 7900 端口提供 MCP over HTTP，用令牌保护。令牌在第一次启动时生成，保存在 `/data/mcp-token`。下面这条命令会打印令牌，以及把 bowel 加到 agent 里的配置：
+镜像在 7900 端口提供 MCP over HTTP，用令牌保护。令牌在第一次启动时生成，保存在 `/data/mcp-token`。下面这条命令会打印令牌，以及把 Bowel 加到 agent 里的配置：
 
 ```bash
 docker exec bowel bowel mcp token
@@ -110,9 +110,9 @@ docker exec bowel bowel mcp token
 claude mcp add --transport http bowel http://<主机>:7900/mcp --header "Authorization: Bearer <令牌>"
 ```
 
-其他客户端用同样的 URL 和请求头（`"type": "http"`、`"url"`、`"headers"`）。`BOWEL_MCP_TOKEN` 可以指定自己的令牌（至少 16 个字符）；`BOWEL_MCP_HTTP` 留空则关闭这个端点。不开 TLS 时它是明文 HTTP，令牌也明文传输：只在 `127.0.0.1`、VPN 或内网上发布 7900，或者开启 TLS。`BOWEL_MCP_TLS=on` 会在 `/data` 里生成一张自签名证书（客户端用来连接的主机名或地址写进 `BOWEL_MCP_TLS_HOSTS`，例如 `nas.lan,192.168.1.5`）；之后 `docker exec bowel bowel mcp token` 会打印证书指纹和 `https://` 的配置，`docker exec bowel bowel mcp cert` 打印证书，让 agent 所在的机器信任它。`BOWEL_MCP_TLS_CERT` 和 `BOWEL_MCP_TLS_KEY` 可以改用你自己的证书。客户端那边怎么配置、一个 agent 怎么管理几台 bowel，见 [mcp-http.md](mcp-http.md)（英文）。
+其他客户端用同样的 URL 和请求头（`"type": "http"`、`"url"`、`"headers"`）。`BOWEL_MCP_TOKEN` 可以指定自己的令牌（至少 16 个字符）；`BOWEL_MCP_HTTP` 留空则关闭这个端点。不开 TLS 时它是明文 HTTP，令牌也明文传输：只在 `127.0.0.1`、VPN 或内网上发布 7900，或者开启 TLS。`BOWEL_MCP_TLS=on` 会在 `/data` 里生成一张自签名证书（客户端用来连接的主机名或地址写进 `BOWEL_MCP_TLS_HOSTS`，例如 `nas.lan,192.168.1.5`）；之后 `docker exec bowel bowel mcp token` 会打印证书指纹和 `https://` 的配置，`docker exec bowel bowel mcp cert` 打印证书，让 agent 所在的机器信任它。`BOWEL_MCP_TLS_CERT` 和 `BOWEL_MCP_TLS_KEY` 可以改用你自己的证书。客户端那边怎么配置、一个 agent 怎么管理几台 Bowel，见 [mcp-http.md](mcp-http.md)（英文）。
 
-容器里没有窗口可以弹出询问，所以在默认的「询问」策略下，agent 能读取一切，但改不了任何东西。它用 `docker exec` 也一样。`docker exec` 带进去的是容器的环境变量，不是调用者的，bowel 靠它分不清 agent 的 `docker exec` 和你的，所以把没有终端的当作 agent 的命令：不带 `-it`，或者在没有终端的 shell 里带 `-t`（agent 的 shell 就没有终端，这时终端是 0×0）。你自己修改时用 `docker exec -it`、上面的别名或 `bowel tui`。主机上的脚本要经 `docker exec` 修改，需要把策略设为「允许」。要让 agent 能修改，你自己执行 `docker exec -it bowel bowel settings set mcpPolicy allow`，在它询问时输入 `allow`（也可以在 `bowel tui` 的设置页里选）。同一台主机上的 agent 也可以运行 `docker exec -i bowel bowel mcp`，也就是 stdio 版本的 MCP，不需要令牌。
+容器里没有窗口可以弹出询问，所以在默认的「询问」策略下，agent 能读取一切，但改不了任何东西。它用 `docker exec` 也一样。`docker exec` 带进去的是容器的环境变量，不是调用者的，Bowel 靠它分不清 agent 的 `docker exec` 和你的，所以把没有终端的当作 agent 的命令：不带 `-it`，或者在没有终端的 shell 里带 `-t`（agent 的 shell 就没有终端，这时终端是 0×0）。你自己修改时用 `docker exec -it`、上面的别名或 `bowel tui`。主机上的脚本要经 `docker exec` 修改，需要把策略设为「允许」。要让 agent 能修改，你自己执行 `docker exec -it bowel bowel settings set mcpPolicy allow`，在它询问时输入 `allow`（也可以在 `bowel tui` 的设置页里选）。同一台主机上的 agent 也可以运行 `docker exec -i bowel bowel mcp`，也就是 stdio 版本的 MCP，不需要令牌。
 
 ## 健康检查和日志
 
@@ -120,11 +120,11 @@ claude mcp add --transport http bowel http://<主机>:7900/mcp --header "Authori
 
 ## 给其他容器当出口
 
-其他容器和局域网里的机器都可以经过 bowel 出去，并且自己选出口。有三种接入方式：
+其他容器和局域网里的机器都可以经过 Bowel 出去，并且自己选出口。有三种接入方式：
 
 - **代理端口 7899。** 和其他客户端一样，流量按规则走。
 - **每个路由组一个端口。** `BOWEL_EXTRA_PORTS: 7901=ai 7902=media` 会打开 7901 和 7902，同时支持 HTTP 和 SOCKS5（包括 UDP）。从哪个端口进来，流量就固定走对应的路由组，不看规则，也不受模式影响。在容器里，每个额外端口都和 7899 一样开放：只接受 `BOWEL_LAN_ALLOWED_IPS` 里的网段（一开始是私有地址），设置了 `authentication` 就要密码。所以 `-p 7901:7901` 之后局域网就能用，其他容器用 `bowel:7901` 访问。
-- **TUN，给共用 bowel 网络的容器**（`network_mode: service:bowel`）。它的每个连接都经过 bowel，不看代理变量的程序也一样，再由规则分流。
+- **TUN，给共用 Bowel 网络的容器**（`network_mode: service:bowel`）。它的每个连接都经过 Bowel，不看代理变量的程序也一样，再由规则分流。
 
 出口锁定就是断网保护（kill switch）：锁定的路由组只走自己的节点，走不了就断开，绝不直连。节点都不通、订阅还没下载下来、节点被删掉时都是如此。能管住多少取决于接入方式：通过锁定路由组的端口，从这个端口进来的流量全部管住；在 TUN 下，管住的是规则分到锁定路由组的流量。默认路由不能锁定，直连路由按设计直连（国内网站和局域网）。容器里没有系统代理，所以不管接管是开还是关，锁定都一样生效。
 
@@ -139,9 +139,9 @@ claude mcp add --transport http bowel http://<主机>:7900/mcp --header "Authori
 
 每个变量单独应用、单独保存：某一项被设置拒绝（比如端口被占用）只会记一行日志，其他的照常生效。
 
-### 让 Agent 只经过 bowel 出去
+### 让 Agent 只经过 Bowel 出去
 
-[docker/compose.agent.yaml](docker/compose.agent.yaml) 让 Agent、开发容器或 CI 执行器使用 bowel 的网络，打开 TUN，并锁定 `ai` 和 `dev`：
+[docker/compose.agent.yaml](docker/compose.agent.yaml) 让 Agent、开发容器或 CI 执行器使用 Bowel 的网络，打开 TUN，并锁定 `ai` 和 `dev`：
 
 ```yaml
 services:
@@ -165,13 +165,13 @@ services:
 
 Agent 调用的 API（`ai`），以及它访问 GitHub、npm、PyPI 和 Docker Hub 的流量（`dev`），都只走节点，走不了就断开。`docker exec bowel bowel logs` 会显示每个连接走了哪个路由组、哪个节点。
 
-锁定是按规则生效的，所以规则得看到域名，下面两行就是为此准备的。`dns` 让 Docker 的解析器经过 TUN 去问这个服务器，由 bowel 来回答；不加的话由宿主机的解析器回答，bowel 只能看到 IP，API 调用就匹配不到 `ai` 的规则，转而走默认路由。`sniff` 从流量里读出域名，照顾那些自己解析域名的程序。没有命中任何规则的流量走默认路由：有节点就走节点，没有节点就直连。如果容器的每个连接都必须走节点，请改用锁定路由组的端口，再配合内部网络，见下一个例子。
+锁定是按规则生效的，所以规则得看到域名，下面两行就是为此准备的。`dns` 让 Docker 的解析器经过 TUN 去问这个服务器，由 Bowel 来回答；不加的话由宿主机的解析器回答，Bowel 只能看到 IP，API 调用就匹配不到 `ai` 的规则，转而走默认路由。`sniff` 从流量里读出域名，照顾那些自己解析域名的程序。没有命中任何规则的流量走默认路由：有节点就走节点，没有节点就直连。如果容器的每个连接都必须走节点，请改用锁定路由组的端口，再配合内部网络，见下一个例子。
 
-共用 bowel 网络的容器也共用它的端口：Agent 可以在 `http://127.0.0.1:7900/mcp` 访问 bowel 的 MCP（令牌用 `docker exec bowel bowel mcp token` 查看），额外端口在 `127.0.0.1:<端口>`。
+共用 Bowel 网络的容器也共用它的端口：Agent 可以在 `http://127.0.0.1:7900/mcp` 访问 Bowel 的 MCP（令牌用 `docker exec bowel bowel mcp token` 查看），额外端口在 `127.0.0.1:<端口>`。
 
-### 下载器只能经过 bowel 出去
+### 下载器只能经过 Bowel 出去
 
-[docker/compose.downloads.yaml](docker/compose.downloads.yaml) 把 qBittorrent 放在一个内部网络里，网络里只有它和 bowel，所以它没有出去的路由，也解析不了外部域名。它的代理是 bowel 的 7902 端口，这个端口固定走 `media`，并且已锁定：
+[docker/compose.downloads.yaml](docker/compose.downloads.yaml) 把 qBittorrent 放在一个内部网络里，网络里只有它和 Bowel，所以它没有出去的路由，也解析不了外部域名。它的代理是 Bowel 的 7902 端口，这个端口固定走 `media`，并且已锁定：
 
 ```yaml
 services:

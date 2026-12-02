@@ -685,7 +685,7 @@ class AppState extends ChangeNotifier {
     final ok = await _send('useRouting', {'id': p?.id ?? ''});
     if (ok) {
       await refreshRouting();
-      _toast(p == null ? tr('已改回 bowel 路由', "Back on bowel's routing") : tr('正在按它的路由分流', 'Routing by this config'));
+      _toast(p == null ? tr('已改回 Bowel 路由', "Back on Bowel's routing") : tr('正在按它的路由分流', 'Routing by this config'));
     }
     return ok;
   }

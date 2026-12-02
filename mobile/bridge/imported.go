@@ -298,7 +298,7 @@ func (x *bridge) selectMember(ctx context.Context, group, member string) error {
 // an imported config has them paused: it could not take effect.
 func (x *bridge) rulesEditable() error {
 	if x.importedNow() != nil {
-		return errors.New(i18n.T("正在使用导入配置的路由，你的规则已暂停。改回 bowel 路由后才能修改", "An imported config's routing is in use and your rules are paused. Go back to bowel's routing to change them"))
+		return errors.New(i18n.T("正在使用导入配置的路由，你的规则已暂停。改回 Bowel 路由后才能修改", "An imported config's routing is in use and your rules are paused. Go back to Bowel's routing to change them"))
 	}
 	return nil
 }
@@ -417,7 +417,7 @@ func (x *bridge) noteWaiting(ctx context.Context, c *mihomo.Client, im *core.Imp
 // core has not downloaded yet. nil when there is nothing to say.
 func (x *bridge) importedIssue(s settings.Settings, im *core.Imported, running bool) *issueData {
 	if why := x.importedErr(); why != "" {
-		return &issueData{Level: "warn", Text: i18n.T("读不了这份配置的路由，现在用的是 bowel 路由", "This config's routing can't be read; bowel's routing is in use"), Detail: why, Action: "providers", Label: i18n.T("查看", "View")}
+		return &issueData{Level: "warn", Text: i18n.T("读不了这份配置的路由，现在用的是 Bowel 路由", "This config's routing can't be read; Bowel's routing is in use"), Detail: why, Action: "providers", Label: i18n.T("查看", "View")}
 	}
 	if im == nil {
 		return nil
@@ -442,7 +442,7 @@ func (x *bridge) importedIssue(s settings.Settings, im *core.Imported, running b
 	if len(w.sets) > 0 {
 		detail += " " + fmt.Sprintf(i18n.T("空的规则集：%s。用到它们的规则在下载好之前不会匹配。", "Empty rule sets: %s. The rules that use them match nothing until they arrive."), strings.Join(w.sets, i18n.T("、", ", ")))
 	}
-	detail += " " + i18n.T("如果这些地址在当前网络下打不开，可以改回 bowel 路由，或把配置里的地址换成能直连的镜像。", "If these addresses can't be opened from this network, go back to bowel's routing, or point the config at a mirror that can be reached directly.")
+	detail += " " + i18n.T("如果这些地址在当前网络下打不开，可以改回 Bowel 路由，或把配置里的地址换成能直连的镜像。", "If these addresses can't be opened from this network, go back to Bowel's routing, or point the config at a mirror that can be reached directly.")
 	text := fmt.Sprintf(i18n.T("这份配置有 %d 个规则集还没下载下来", "%d of this config's rule sets haven't been downloaded"), len(w.sets))
 	if len(w.subs) > 0 {
 		text = fmt.Sprintf(i18n.T("这份配置的订阅「%s」还没下载到节点", "This config's subscription %s has no nodes yet"), w.subs[0])

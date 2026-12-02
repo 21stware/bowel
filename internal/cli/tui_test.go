@@ -416,7 +416,7 @@ func TestTUIGone(t *testing.T) {
 	ui.c.cl.close()
 	ui.c.cl = nil
 	ui.poll(false)
-	if ui.err == nil || !strings.Contains(text(ui), "bowel isn't running") {
+	if ui.err == nil || !strings.Contains(text(ui), "Bowel isn't running") {
 		t.Fatalf("no word of it:\n%s", text(ui))
 	}
 	ui.c.env.Socket = good

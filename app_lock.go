@@ -24,17 +24,17 @@ func lockEntry(locked, guard, fallback, held bool, proxyErr string) *Entry {
 	switch {
 	case guard && held:
 	case fallback && held:
-		e.Detail = i18n.T("TUN 没有生效，系统代理暂时指向 bowel 来守住锁定的路由组，只管得住跟随系统代理的程序。关掉再打开 TUN 会重试，TUN 恢复后系统代理会还原",
-			"TUN isn't working, so the system proxy points at bowel for now to hold the locked groups; that only holds programs that follow the system proxy. Turning TUN off and on tries again, and the system proxy is put back once TUN works")
+		e.Detail = i18n.T("TUN 没有生效，系统代理暂时指向 Bowel 来守住锁定的路由组，只管得住跟随系统代理的程序。关掉再打开 TUN 会重试，TUN 恢复后系统代理会还原",
+			"TUN isn't working, so the system proxy points at Bowel for now to hold the locked groups; that only holds programs that follow the system proxy. Turning TUN off and on tries again, and the system proxy is put back once TUN works")
 	case held:
 		return nil
 	case proxyErr != "": // bowel's own failure to take the system proxy
 		e.Status, e.Detail = "error", proxyErr
 	case fallback:
-		e.Status, e.Detail = "error", i18n.T("TUN 没有生效，系统代理也没有指向 bowel：锁定的路由组现在没有守住，流量可能直连。关掉再打开 TUN 重试，或打开「系统代理」",
+		e.Status, e.Detail = "error", i18n.T("TUN 没有生效，系统代理也没有指向 Bowel：锁定的路由组现在没有守住，流量可能直连。关掉再打开 TUN 重试，或打开「系统代理」",
 			"TUN isn't working and the system proxy doesn't point at bowel: the locked groups aren't held now and their traffic may go direct. Turn TUN off and on to retry, or turn the system proxy on")
 	default:
-		e.Status, e.Detail = "error", i18n.T("系统代理没有指向 bowel，锁定的路由组这时拦不住", "The system proxy doesn't point at bowel, so the locked groups aren't held now")
+		e.Status, e.Detail = "error", i18n.T("系统代理没有指向 Bowel，锁定的路由组这时拦不住", "The system proxy doesn't point at Bowel, so the locked groups aren't held now")
 	}
 	return e
 }
@@ -64,7 +64,7 @@ func lockedOutSay() string {
 // unheldSay is what a locked group is told when nothing brings its
 // traffic to bowel.
 func unheldSay() string {
-	return i18n.T("出口锁定现在没有守住：流量没有经过 bowel，这个路由组可能在直连", "The exit lock isn't holding now: traffic isn't going through bowel, so this group may be going direct")
+	return i18n.T("出口锁定现在没有守住：流量没有经过 Bowel，这个路由组可能在直连", "The exit lock isn't holding now: traffic isn't going through Bowel, so this group may be going direct")
 }
 
 // lockedNames are the locked groups that go by a node, for a sentence.

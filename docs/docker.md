@@ -15,7 +15,7 @@ Then point programs at `http://<host>:7899` (HTTP and SOCKS5 share the port), an
 docker exec -it bowel bowel tui
 ```
 
-`docker exec bowel bowel status`, `bowel nodes`, `bowel logs -f` and every other command work the same way: see [cli.md](cli.md). A change, such as `bowel route use ai <node>`, takes `-it`: bowel counts a `docker exec` with no terminal as an agent's (see [Agents](#agents-mcp)). A shell alias saves typing and brings the terminal along: `alias bowel='docker exec -it bowel bowel'`.
+`docker exec bowel bowel status`, `bowel nodes`, `bowel logs -f` and every other command work the same way: see [cli.md](cli.md). A change, such as `bowel route use ai <node>`, takes `-it`: Bowel counts a `docker exec` with no terminal as an agent's (see [Agents](#agents-mcp)). A shell alias saves typing and brings the terminal along: `alias bowel='docker exec -it bowel bowel'`.
 
 ## Images
 
@@ -96,11 +96,11 @@ docker run -d --name bowel --restart unless-stopped \
 docker exec -it bowel bowel tun on
 ```
 
-On the host's network, TUN takes the host's own traffic, and `bowel gateway on` then makes the host a router for the LAN: devices that use its address as their gateway and DNS go through bowel. Gateway mode needs the host's network (it serves the LAN on a physical interface, not on Docker's bridge) and IP forwarding, which Docker turns on on the host already; where it is off, turn it on on the host (`sysctl -w net.ipv4.ip_forward=1`), since `/proc/sys` is read-only in a container. On Docker's bridge network instead, TUN takes the traffic of the container and of containers that share its network (`--network container:bowel`), which is a way to send one service through bowel. Without the device or the capability, `bowel tun on` says which one is missing. Docker Desktop's host network is its VM's, so on macOS and Windows use the app instead.
+On the host's network, TUN takes the host's own traffic, and `bowel gateway on` then makes the host a router for the LAN: devices that use its address as their gateway and DNS go through Bowel. Gateway mode needs the host's network (it serves the LAN on a physical interface, not on Docker's bridge) and IP forwarding, which Docker turns on on the host already; where it is off, turn it on on the host (`sysctl -w net.ipv4.ip_forward=1`), since `/proc/sys` is read-only in a container. On Docker's bridge network instead, TUN takes the traffic of the container and of containers that share its network (`--network container:bowel`), which is a way to send one service through Bowel. Without the device or the capability, `bowel tun on` says which one is missing. Docker Desktop's host network is its VM's, so on macOS and Windows use the app instead.
 
 ## Agents (MCP)
 
-The image serves MCP over HTTP on port 7900, behind a token that is made on the first start and kept in `/data/mcp-token`. Print it, with the lines that add bowel to an agent:
+The image serves MCP over HTTP on port 7900, behind a token that is made on the first start and kept in `/data/mcp-token`. Print it, with the lines that add Bowel to an agent:
 
 ```bash
 docker exec bowel bowel mcp token
@@ -112,7 +112,7 @@ claude mcp add --transport http bowel http://<host>:7900/mcp --header "Authoriza
 
 Other clients take the same URL and header (`"type": "http"`, `"url"`, `"headers"`). `BOWEL_MCP_TOKEN` sets a token of your own (16 characters or more) instead; an empty `BOWEL_MCP_HTTP` turns the endpoint off. Without TLS it is plain HTTP and the token travels in the clear: publish 7900 on `127.0.0.1`, a VPN or a private network only, or turn TLS on. `BOWEL_MCP_TLS=on` makes a self-signed certificate in `/data` (name the host clients use in `BOWEL_MCP_TLS_HOSTS`, as `nas.lan,192.168.1.5`); `docker exec bowel bowel mcp token` then prints its fingerprint and the `https://` lines, and `docker exec bowel bowel mcp cert` the certificate for the agent's machine to trust. `BOWEL_MCP_TLS_CERT` and `BOWEL_MCP_TLS_KEY` serve a certificate of your own instead. [mcp-http.md](mcp-http.md) has the clients' side, and how one agent drives several bowels.
 
-There is no window to ask in, so under the default policy, "ask", an agent can read everything and change nothing. That holds for its `docker exec` too. `docker exec` brings the container's environment, not the caller's, so bowel can't tell an agent's from yours by it, and counts one with no terminal as an agent's: without `-it`, or with `-t` from a shell that has no terminal, as an agent's shell has none (its terminal is then 0×0). Make changes yourself with `docker exec -it`, the alias above, or `bowel tui`. A script on the host that changes things through `docker exec` needs the policy at allow. To let agents change things, run `docker exec -it bowel bowel settings set mcpPolicy allow` yourself and type `allow` when it asks (or choose it on `bowel tui`'s settings page). Agents on the same host can also run `docker exec -i bowel bowel mcp`, the stdio server, which needs no token.
+There is no window to ask in, so under the default policy, "ask", an agent can read everything and change nothing. That holds for its `docker exec` too. `docker exec` brings the container's environment, not the caller's, so Bowel can't tell an agent's from yours by it, and counts one with no terminal as an agent's: without `-it`, or with `-t` from a shell that has no terminal, as an agent's shell has none (its terminal is then 0×0). Make changes yourself with `docker exec -it`, the alias above, or `bowel tui`. A script on the host that changes things through `docker exec` needs the policy at allow. To let agents change things, run `docker exec -it bowel bowel settings set mcpPolicy allow` yourself and type `allow` when it asks (or choose it on `bowel tui`'s settings page). Agents on the same host can also run `docker exec -i bowel bowel mcp`, the stdio server, which needs no token.
 
 ## Health and logs
 
@@ -120,11 +120,11 @@ The image's health check is `bowel health`: healthy while the daemon answers, th
 
 ## Egress for other containers
 
-Other containers, and machines on the LAN, can go out through bowel and pick their exit. There are three ways in:
+Other containers, and machines on the LAN, can go out through Bowel and pick their exit. There are three ways in:
 
 - **The proxy port, 7899.** Traffic goes where the rules send it, as for any client.
 - **A port per route group.** `BOWEL_EXTRA_PORTS: 7901=ai 7902=media` opens 7901 and 7902, which take HTTP and SOCKS5, UDP included. Everything that comes in by one of them leaves by its group, whatever the rules and the mode say. In a container every extra port is open as 7899 is: to the networks of `BOWEL_LAN_ALLOWED_IPS` (the private ones at first), and behind `authentication` when that is set. So `-p 7901:7901` reaches it from the LAN, and other containers reach it at `bowel:7901`.
-- **TUN, for a container that shares bowel's network** (`network_mode: service:bowel`). Every connection it makes goes through bowel, including those of programs that ignore proxy variables, and the rules route them.
+- **TUN, for a container that shares Bowel's network** (`network_mode: service:bowel`). Every connection it makes goes through Bowel, including those of programs that ignore proxy variables, and the rules route them.
 
 The exit lock is the kill switch. A locked group leaves by one of its nodes or not at all. It never goes direct: not when no node answers, not while the subscription is still downloading, and not when its nodes are gone. What it holds depends on the way in. Through a port of a locked group, it holds everything that comes in by that port. Under TUN, it holds the traffic the rules send to the locked groups. The default route can't be locked, and the direct route goes direct by design (domestic sites and the LAN). A container has no system proxy, so the lock holds the same way whether takeover is on or off.
 
@@ -139,9 +139,9 @@ The environment sets all of this at every start, so a compose file is enough:
 
 Each is applied and saved on its own, so one the settings refuse (a port that is taken, say) is logged and leaves the others in place.
 
-### An agent behind bowel
+### An agent behind Bowel
 
-[docker/compose.agent.yaml](docker/compose.agent.yaml) runs an agent, a devcontainer or a CI runner on bowel's network, with TUN on and `ai` and `dev` locked:
+[docker/compose.agent.yaml](docker/compose.agent.yaml) runs an agent, a devcontainer or a CI runner on Bowel's network, with TUN on and `ai` and `dev` locked:
 
 ```yaml
 services:
@@ -165,13 +165,13 @@ services:
 
 The agent's API calls (`ai`) and its GitHub, npm, PyPI and Docker Hub traffic (`dev`) leave by a node or are refused. `docker exec bowel bowel logs` shows each connection with the group and node it took.
 
-The lock goes by the rules, so the rules have to see the names, and two lines see to that. `dns` makes Docker's resolver ask a server through TUN, where bowel answers. Without it the host's resolver answers, and bowel sees only addresses: an API call then matches no rule of `ai` and takes the default route. `sniff` reads the name from the traffic, for programs that resolve names by themselves. Traffic no rule matches takes the default route, which leaves by its node, or directly when it has none. For a container whose every connection must leave by a node, use a port of a locked group on an internal network, as in the next recipe.
+The lock goes by the rules, so the rules have to see the names, and two lines see to that. `dns` makes Docker's resolver ask a server through TUN, where Bowel answers. Without it the host's resolver answers, and Bowel sees only addresses: an API call then matches no rule of `ai` and takes the default route. `sniff` reads the name from the traffic, for programs that resolve names by themselves. Traffic no rule matches takes the default route, which leaves by its node, or directly when it has none. For a container whose every connection must leave by a node, use a port of a locked group on an internal network, as in the next recipe.
 
-A container on bowel's network shares its ports too: the agent reaches bowel's MCP at `http://127.0.0.1:7900/mcp`, with the token `docker exec bowel bowel mcp token` prints, and any extra port at `127.0.0.1:<port>`.
+A container on Bowel's network shares its ports too: the agent reaches Bowel's MCP at `http://127.0.0.1:7900/mcp`, with the token `docker exec bowel bowel mcp token` prints, and any extra port at `127.0.0.1:<port>`.
 
-### A download client with no way out but bowel
+### A download client with no way out but Bowel
 
-[docker/compose.downloads.yaml](docker/compose.downloads.yaml) puts qBittorrent on an internal network whose only other member is bowel, so it has no route out and no DNS for outside names. Its proxy is bowel's port 7902, which leaves by `media`, locked:
+[docker/compose.downloads.yaml](docker/compose.downloads.yaml) puts qBittorrent on an internal network whose only other member is Bowel, so it has no route out and no DNS for outside names. Its proxy is Bowel's port 7902, which leaves by `media`, locked:
 
 ```yaml
 services:

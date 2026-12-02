@@ -963,7 +963,7 @@ func (x *bridge) core() (*mihomo.Client, error) {
 	c := x.client
 	x.mu.Unlock()
 	if c == nil {
-		return nil, errors.New(i18n.T("未接管时不能这样做", "Turn bowel on first"))
+		return nil, errors.New(i18n.T("未接管时不能这样做", "Turn Bowel on first"))
 	}
 	return c, nil
 }

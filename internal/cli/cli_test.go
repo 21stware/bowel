@@ -143,7 +143,7 @@ func TestOlderSocket(t *testing.T) {
 		t.Errorf("through the older socket: %d %q %q %v", code, out, errOut, *calls)
 	}
 	code, _, errOut := run(t, Env{Socket: none, OlderSocket: filepath.Join(t.TempDir(), "old.sock")}, "mode", "global")
-	if code != ExitFail || !strings.Contains(errOut, "bowel isn't running") {
+	if code != ExitFail || !strings.Contains(errOut, "Bowel isn't running") {
 		t.Errorf("neither: %d %q", code, errOut)
 	}
 
@@ -152,7 +152,7 @@ func TestOlderSocket(t *testing.T) {
 		t.Errorf("behind a copy: %v", behindCopy(inCopy))
 	}
 	i18n.Set("en")
-	if msg := (errNotRunning{inCopy, true}).Error(); !strings.Contains(msg, "AppData") || !strings.Contains(msg, "If bowel is running, restart it") {
+	if msg := (errNotRunning{inCopy, true}).Error(); !strings.Contains(msg, "AppData") || !strings.Contains(msg, "If Bowel is running, restart it") {
 		t.Errorf("said: %s", msg)
 	}
 }
@@ -187,7 +187,7 @@ func TestExitCodes(t *testing.T) {
 	}
 	// Not running: what to do about it, and 1.
 	code, _, errOut = run(t, Env{Socket: filepath.Join(t.TempDir(), "none.sock")}, "status")
-	if code != ExitFail || !strings.Contains(errOut, "bowel isn't running") || !strings.Contains(errOut, "bowel daemon") {
+	if code != ExitFail || !strings.Contains(errOut, "Bowel isn't running") || !strings.Contains(errOut, "bowel daemon") {
 		t.Errorf("not running: %d %q", code, errOut)
 	}
 	// A tool the running bowel lacks is an older bowel.
@@ -211,7 +211,7 @@ func TestExitCodes(t *testing.T) {
 
 func TestHelp(t *testing.T) {
 	code, out, _ := run(t, Env{}, "--help")
-	for _, want := range []string{"Usage:", "bowel <command>", "status", "daemon", "--json", "--data-dir", "Examples:", "bowel mode global"} {
+	for _, want := range []string{"Usage:", "Bowel <command>", "status", "daemon", "--json", "--data-dir", "Examples:", "bowel mode global"} {
 		if code != ExitOK || !strings.Contains(out, want) {
 			t.Errorf("help lacks %q (code %d):\n%s", want, code, out)
 		}
@@ -320,7 +320,7 @@ func TestRoutesOfImportedConfig(t *testing.T) {
 	})
 	_, out, _ := run(t, Env{Socket: socket}, "routes")
 	for _, want := range []string{"Using Full config's own groups:", "🎞Netflix", "selectable",
-		"Not used from this config: dns, hosts, listeners. DNS, TUN and local ports follow bowel's own settings."} {
+		"Not used from this config: dns, hosts, listeners. DNS, TUN and local ports follow Bowel's own settings."} {
 		if !strings.Contains(out, want) {
 			t.Errorf("routes lack %q:\n%s", want, out)
 		}
@@ -350,7 +350,7 @@ func TestRender(t *testing.T) {
 	env := Env{Socket: socket}
 
 	code, out, _ := run(t, env, "status")
-	for _, want := range []string{"● Degraded  AI has no node", "bowel 0.2.2 · mihomo v1.19.0 · no window", "Rule",
+	for _, want := range []string{"● Degraded  AI has no node", "Bowel 0.2.2 · mihomo v1.19.0 · no window", "Rule",
 		"system proxy on · TUN off · port 7899", "↓ 2.00 KB/s", "today ↓ 5.00 GB", "3 connections", "🇭🇰 香港 01 (Auto)", "Direct"} {
 		if code != 0 || !strings.Contains(out, want) {
 			t.Errorf("status lacks %q:\n%s", want, out)

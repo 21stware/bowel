@@ -101,7 +101,7 @@ func TestUpdateRowReady(t *testing.T) {
 		}
 		want := "期间网络不受影响"
 		if status == updateReady {
-			want = "下次打开 bowel 时生效"
+			want = "下次打开 Bowel 时生效"
 			if !tt.HasText("立即重启") {
 				t.Errorf("no restart: %q", tt.Texts())
 			}

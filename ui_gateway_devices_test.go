@@ -14,7 +14,7 @@ func TestActivityDeviceRoutes(t *testing.T) {
 	now := time.Now()
 	u.snap.Devices = []DeviceView{
 		{IP: "192.168.31.101", MAC: "a4:83:e7:01:02:03", Name: "Living-Room-TV", Via: "auto", Online: true, Seen: now, Events: []DeviceEvent{}, Route: "media", RouteName: "流媒体"},
-		{IP: "192.168.31.60", Name: "Camera", Via: "auto", Online: true, Seen: now, Events: []DeviceEvent{}, Bypass: true, Note: "bowel 给它的网关和 DNS 是路由器，它不经过这里（改了之后最晚下次续租生效，10 分钟内；重连 Wi-Fi 立刻生效）"},
+		{IP: "192.168.31.60", Name: "Camera", Via: "auto", Online: true, Seen: now, Events: []DeviceEvent{}, Bypass: true, Note: "Bowel 给它的网关和 DNS 是路由器，它不经过这里（改了之后最晚下次续租生效，10 分钟内；重连 Wi-Fi 立刻生效）"},
 		{IP: "192.168.31.40", Via: "manual", Online: true, Seen: now, Events: []DeviceEvent{}},
 	}
 	u.page = "activity"
@@ -41,7 +41,7 @@ func TestActivityDeviceRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if !tt.HasText("bowel 给它的网关和 DNS 是路由器，它不经过这里（改了之后最晚下次续租生效，10 分钟内；重连 Wi-Fi 立刻生效）") {
+	if !tt.HasText("Bowel 给它的网关和 DNS 是路由器，它不经过这里（改了之后最晚下次续租生效，10 分钟内；重连 Wi-Fi 立刻生效）") {
 		t.Errorf("the camera's note: %q", tt.Texts())
 	}
 	// A device with no route of its own says what one would do.

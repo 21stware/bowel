@@ -298,7 +298,7 @@ func (a *App) dnsIssue(s settings.Settings, cs core.Status) *Issue {
 	// Taken over, and read again since: something other than the network
 	// services decides what the system asks, as a VPN or a profile does.
 	if held := a.dnsHeld.Load(); held != nil && at.After(*held) {
-		return &Issue{Level: "warn", Text: text, Detail: fmt.Sprintf(i18n.T("bowel 已经设置了各网络服务的 DNS，但系统仍在用 %s（可能来自 VPN 或描述文件）。", "bowel has set every network service's DNS, yet the system still asks %s (a VPN or a profile may set it)."), server)}
+		return &Issue{Level: "warn", Text: text, Detail: fmt.Sprintf(i18n.T("Bowel 已经设置了各网络服务的 DNS，但系统仍在用 %s（可能来自 VPN 或描述文件）。", "Bowel has set every network service's DNS, yet the system still asks %s (a VPN or a profile may set it)."), server)}
 	}
 	return nil
 }

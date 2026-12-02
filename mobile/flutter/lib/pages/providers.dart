@@ -281,7 +281,7 @@ Widget _routing(Look l, AppState app, ProviderInfo p) {
     note = tr('带路由组，但不能使用：{0}', "Has route groups that can't be used: {0}", [r.problem]);
   } else if (r.inUse) {
     note = tr('正在使用它的 {0} 个路由组', 'Using its {0} route groups', [r.groups]);
-    act = Btn(tr('改回 bowel 路由', "Use bowel's routing"), kind: BtnKind.quiet, minH: 36, padH: 11, fontSize: 13, onTap: () => app.useRouting(null));
+    act = Btn(tr('改回 Bowel 路由', "Use Bowel's routing"), kind: BtnKind.quiet, minH: 36, padH: 11, fontSize: 13, onTap: () => app.useRouting(null));
   } else {
     note = tr('这份配置带 {0} 个路由组、{1} 条规则', 'This config has {0} route groups and {1} rules', [r.groups, r.rules]);
     act = Btn(tr('使用它们', 'Use them'), kind: BtnKind.quiet, minH: 36, padH: 11, fontSize: 13, onTap: () => _confirmRouting(app, p, r));
@@ -298,7 +298,7 @@ Widget _routing(Look l, AppState app, ProviderInfo p) {
 void _confirmRouting(AppState app, ProviderInfo p, ProviderRouting r) {
   final body = [
     tr('将按这份配置的 {0} 个路由组和 {1} 条规则分流，保留它的分组类型、成员顺序和嵌套。', "Traffic will go by this config's {0} route groups and {1} rules, with its group kinds, member order and nesting kept.", [r.groups, r.rules]),
-    tr('你的规则和规则集会暂停，改回 bowel 路由后恢复。订阅更新时继续使用它的路由。', "Your rules and rule sets pause until you go back to bowel's routing. Updates of the subscription keep using its routing."),
+    tr('你的规则和规则集会暂停，改回 Bowel 路由后恢复。订阅更新时继续使用它的路由。', "Your rules and rule sets pause until you go back to Bowel's routing. Updates of the subscription keep using its routing."),
     if (r.remote > 0) tr('这份配置自带 {0} 个订阅，里面的节点在使用之后才由内核下载', 'This config brings {0} subscriptions of its own; the core downloads their nodes once it is in use', [r.remote]),
   ].join('\n\n');
   confirmSheet(app, tr('按它的路由分流', 'Route by this config'), tr('使用它们', 'Use them'), () => app.useRouting(p), body: body);

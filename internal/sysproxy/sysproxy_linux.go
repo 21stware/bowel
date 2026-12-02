@@ -154,8 +154,8 @@ var errNoDesktop error = noDesktop{}
 type noDesktop struct{}
 
 func (noDesktop) Error() string {
-	return i18n.T("这个桌面没有 bowel 能设置的系统代理（支持 GNOME 一系和 KDE）。可以改用 TUN，或者在「开发工具」里接入终端",
-		"This desktop has no system proxy bowel can set (GNOME's family and KDE are supported). Use TUN instead, or connect the terminal under Developer tools")
+	return i18n.T("这个桌面没有 Bowel 能设置的系统代理（支持 GNOME 一系和 KDE）。可以改用 TUN，或者在「开发工具」里接入终端",
+		"This desktop has no system proxy Bowel can set (GNOME's family and KDE are supported). Use TUN instead, or connect the terminal under Developer tools")
 }
 
 // Enable points every desktop's proxies at host:port, with the hosts and

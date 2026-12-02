@@ -1,6 +1,6 @@
-# bowel docs
+# Bowel docs
 
-bowel is a [mihomo](https://github.com/MetaCubeX/mihomo) (Clash Meta) client for macOS, Windows, Linux and Android. These pages say how to use it; the [README](../../README.md) is the short version, and each of its sections links here for the rest.
+Bowel is a [mihomo](https://github.com/MetaCubeX/mihomo) (Clash Meta) client for macOS, Windows, Linux and Android. These pages say how to use it; the [README](../../README.md) is the short version, and each of its sections links here for the rest.
 
 They are also on the website, at [bowel.dev/en/docs/](https://bowel.dev/en/docs/). 中文版见 [README.zh-CN.md](README.zh-CN.md)。
 
@@ -9,7 +9,7 @@ They are also on the website, at [bowel.dev/en/docs/](https://bowel.dev/en/docs/
 - [Install and get started](install.md): installing on each system, adding a provider, turning on takeover, and what each platform has
 - [Route groups and nodes](routes.md): the built-in groups, choosing a node by hand or by speed, test sites, the download test, rules
 - [Takeover, TUN and the exit lock](takeover.md): the system proxy and TUN, what TUN asks for on each system, locking a group's exit
-- [Tailscale and Headscale](headscale.md): using bowel alongside a tailnet on a computer, and Android's built-in Tailscale node on a self-hosted Headscale
+- [Tailscale and Headscale](headscale.md): using Bowel alongside a tailnet on a computer, and Android's built-in Tailscale node on a self-hosted Headscale
 - [Proxy chains (composite nodes)](chain.md): going in by an entry node and out by a landing node, such as an airport node in front of your own home line or VPS; UDP, what a broken chain says, `dialer-proxy` in your own config
 - [Questions](faq.md): moving from another Clash client, protocols, data, the license
 

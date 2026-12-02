@@ -1401,7 +1401,7 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 			case switching:
 				shimmer(ui.Text(c, i18n.T("正在切换并测速…", "Switching and testing…")).FontSize(13.5).TextColor(p.ink2), true, p)
 			case !s.Takeover.On:
-				ui.Text(c, i18n.T("应用直接连接互联网，除非代理指向 bowel 的端口。", "Apps connect to the internet directly, unless they are pointed at bowel’s port.")).FontSize(13.5).TextColor(p.ink2)
+				ui.Text(c, i18n.T("应用直接连接互联网，除非代理指向 Bowel 的端口。", "Apps connect to the internet directly, unless they are pointed at Bowel’s port.")).FontSize(13.5).TextColor(p.ink2)
 			case ok:
 				ui.Column(c).Gap(4).Children(func() {
 					// One line: a long provider name ends in "…" rather than
@@ -2657,7 +2657,7 @@ func (u *UI) takeoverExpanded(c *ui.Context, p *pal) {
 				status = i18n.T("接管失败 · ", "Takeover failed · ") + t.System.Detail
 			}
 			kv(c, p, [][2]string{{i18n.T("状态", "Status"), status}, {i18n.T("地址", "Address"), fmt.Sprintf("HTTP / HTTPS / SOCKS → 127.0.0.1:%d", t.Port)},
-				{i18n.T("自检", "Self-check"), i18n.T("每 2 秒确认系统代理仍指向 bowel", "Checks every 2 seconds that the system proxy still points at bowel")}, {i18n.T("不走代理", "Bypass"), strings.Join(t.Bypass, ", ")}})
+				{i18n.T("自检", "Self-check"), i18n.T("每 2 秒确认系统代理仍指向 Bowel", "Checks every 2 seconds that the system proxy still points at Bowel")}, {i18n.T("不走代理", "Bypass"), strings.Join(t.Bypass, ", ")}})
 		}, func() {
 			on := t.On && t.System.Wanted
 			if toggle(c.Key("sys"), p, &on).Disabled(u.pending("entry:sys")).Changed() {
@@ -3136,7 +3136,7 @@ func (u *UI) appsNormal(c *ui.Context, p *pal) {
 		cellKicker(c, p, "apps", i18n.T("谁在用", "Who's using it"))
 		ui.Column(c).Gap(4).Margin(8, 0, 0, 0).Grow(1).Children(func() {
 			if len(apps) == 0 {
-				ui.Text(c, i18n.T("现在没有经过 bowel 的连接", "No connections through bowel right now")).FontSize(12).TextColor(p.mute)
+				ui.Text(c, i18n.T("现在没有经过 Bowel 的连接", "No connections through Bowel right now")).FontSize(12).TextColor(p.mute)
 			}
 			for i, a := range apps {
 				if i >= 4 {
@@ -3195,7 +3195,7 @@ func (u *UI) appsExpanded(c *ui.Context, p *pal) {
 			})
 		}
 		if len(apps) == 0 {
-			ui.Text(c, i18n.T("现在没有经过 bowel 的连接", "No connections through bowel right now")).FontSize(12.5).TextColor(p.mute).Padding(20, 0)
+			ui.Text(c, i18n.T("现在没有经过 Bowel 的连接", "No connections through Bowel right now")).FontSize(12.5).TextColor(p.mute).Padding(20, 0)
 		}
 	})
 }
@@ -3225,7 +3225,7 @@ func (u *UI) eventsNormal(c *ui.Context, p *pal) {
 		cellKicker(c, p, "events", i18n.T("刚刚", "Just now"))
 		ui.Column(c).Gap(5).Margin(8, 0, 0, 0).ClipY().Children(func() {
 			if len(u.tick.Events) == 0 {
-				ui.Text(c, i18n.T("没有经过 bowel 的流量", "No traffic through bowel")).FontSize(11.5).TextColor(p.mute)
+				ui.Text(c, i18n.T("没有经过 Bowel 的流量", "No traffic through Bowel")).FontSize(11.5).TextColor(p.mute)
 			}
 			for i, ev := range u.tick.Events {
 				if i >= 6 {

@@ -157,7 +157,7 @@ func TestImportedRoutingOnThePhone(t *testing.T) {
 	}
 	_, rules = rulesOfConfig(t, x)
 	if !slices.ContainsFunc(rules, func(r string) bool { return strings.Contains(r, "mine.example") }) || slices.Contains(rules, "DOMAIN-SUFFIX,netflix.com,Streaming") {
-		t.Fatalf("rules = %v, want bowel's again", rules)
+		t.Fatalf("rules = %v, want Bowel's again", rules)
 	}
 	if slices.Contains(routeNames(x), "Streaming") {
 		t.Fatal("the config's routes stayed")

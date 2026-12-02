@@ -160,7 +160,7 @@ void main() {
       final (code, page) = await _send(url, method: 'POST', form: _sub);
       expect(code, 200);
       expect(got, [_sub]);
-      expect(page, contains(tr('已添加到 bowel，可以关掉这个页面了。', 'Added to bowel. You can close this page.')));
+      expect(page, contains(tr('已添加到 Bowel，可以关掉这个页面了。', 'Added to Bowel. You can close this page.')));
       await _soon(() => !r.listening);
       expect(r.listening, isFalse);
       expect(r.end, ReceiveEnd.added);

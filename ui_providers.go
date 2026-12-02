@@ -761,7 +761,7 @@ func (u *UI) provManage(c *ui.Context, p *pal, pv ProviderView) {
 	on := !pv.Enabled
 	u.provBtn(c.Key("toggle-btn"), p, toggle, false).OnClick(func() {
 		if pv.Routing.InUse {
-			u.toast(i18n.T("这份配置的路由已停用，现在用的是 bowel 路由。重新启用后恢复", "This config's routing has stopped and bowel's is in use. It comes back when you enable the Provider"))
+			u.toast(i18n.T("这份配置的路由已停用，现在用的是 Bowel 路由。重新启用后恢复", "This config's routing has stopped and Bowel's is in use. It comes back when you enable the Provider"))
 		}
 		if u.app != nil {
 			u.do(func() error { return u.app.setProviderEnabled(id, on) })
@@ -782,7 +782,7 @@ func (u *UI) provManage(c *ui.Context, p *pal, pv ProviderView) {
 			pr.open = ""
 		}
 		if pv.Routing.InUse {
-			u.toast(i18n.T("已改回 bowel 路由", "Back on bowel's routing"))
+			u.toast(i18n.T("已改回 Bowel 路由", "Back on Bowel's routing"))
 		}
 		if u.app != nil {
 			u.do(func() error { return u.app.deleteProvider(id) })

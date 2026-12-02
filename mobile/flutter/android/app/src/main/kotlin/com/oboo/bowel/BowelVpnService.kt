@@ -128,7 +128,7 @@ class BowelVpnService : VpnService() {
 
     private fun openTun(): ParcelFileDescriptor {
         val builder = Builder()
-            .setSession("bowel")
+            .setSession("Bowel")
             .setMtu(1500)
             .addAddress("198.18.0.1", 30)
             .addRoute("0.0.0.0", 0)
@@ -219,7 +219,7 @@ class BowelVpnService : VpnService() {
         )
         val b = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_bowel)
-            .setContentTitle("bowel")
+            .setContentTitle("Bowel")
             .setContentText(getString(R.string.vpn_running))
             .setContentIntent(open)
             .setOngoing(true)

@@ -403,7 +403,7 @@ func TestStartCommand(t *testing.T) {
 		{"nothing made yet", func() { _ = os.RemoveAll(filepath.Dir(bin)) }, true, true},
 		{"an earlier version's mark", func() { _ = os.WriteFile(markPath(bin), []byte("683192c73d93601c\n"), 0o644) }, true, true},
 		{"another core", func() { _ = os.WriteFile(src, []byte("a newer core"), 0o755) }, true, true},
-		{"another launcher", func() { _ = os.WriteFile(launcherPath(bin), []byte("an older bowel"), 0o755) }, true, true},
+		{"another launcher", func() { _ = os.WriteFile(launcherPath(bin), []byte("an older Bowel"), 0o755) }, true, true},
 	} {
 		makeCurrent()
 		c.prep()

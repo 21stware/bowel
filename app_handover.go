@@ -280,7 +280,7 @@ func runHandoverGuard() error {
 
 // stopLeftCoreText is what the guard asks.
 func stopLeftCoreText() (msg, stop, keep string) {
-	return i18n.T("bowel 更新后没有重新打开，代理还在按更新前的配置运行。\n\n重新打开 bowel 就能接着用。要停止代理并还原系统的网络设置吗？停止后流量不再经过代理。",
-			"bowel did not reopen after updating, and the proxy is still running with the config it had.\n\nOpening bowel again picks it up. Stop the proxy and put the system's network settings back? Traffic will then no longer go through the proxy."),
+	return i18n.T("Bowel 更新后没有重新打开，代理还在按更新前的配置运行。\n\n重新打开 Bowel 就能接着用。要停止代理并还原系统的网络设置吗？停止后流量不再经过代理。",
+			"Bowel did not reopen after updating, and the proxy is still running with the config it had.\n\nOpening Bowel again picks it up. Stop the proxy and put the system's network settings back? Traffic will then no longer go through the proxy."),
 		i18n.T("停止代理", "Stop the Proxy"), i18n.T("继续代理", "Keep It Running")
 }

@@ -211,7 +211,7 @@ func TestProbe(t *testing.T) {
 	}
 	// With no proxy the official source is not measured.
 	if _, ok := s.ProbeOf(""); ok {
-		t.Error("the official source was measured without bowel")
+		t.Error("the official source was measured without Bowel")
 	}
 	if kind, m := s.Fix(false); kind != FixMirror || m != up.URL+"/" {
 		t.Errorf("fix: %q %q", kind, m)

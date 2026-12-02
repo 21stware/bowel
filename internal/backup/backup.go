@@ -69,9 +69,9 @@ var (
 	// was changed since it was written.
 	ErrWrongPassword = &failure{"密码不对，或者文件已损坏", "Wrong password, or the file is damaged"}
 	// ErrNotBackup: the file is not one of these.
-	ErrNotBackup = &failure{"这不是 bowel 导出的配置文件", "This is not a configuration exported by bowel"}
+	ErrNotBackup = &failure{"这不是 Bowel 导出的配置文件", "This is not a configuration exported by Bowel"}
 	// ErrNewer: a later bowel wrote the file.
-	ErrNewer = &failure{"这个文件来自更新版本的 bowel，请先更新", "This file comes from a newer bowel; update first"}
+	ErrNewer = &failure{"这个文件来自更新版本的 Bowel，请先更新", "This file comes from a newer Bowel; update first"}
 	// ErrTooBig: the file, or something in it, is larger than any
 	// configuration.
 	ErrTooBig = &failure{"配置文件太大了", "That configuration file is too big"}

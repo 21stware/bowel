@@ -378,7 +378,7 @@ func (t *tui) helpLines() []string {
 	}
 	secs := []section{
 		{i18n.T("通用", "Anywhere"), []hint{{"1-6", i18n.T("切换页面", "Go to a page")}, {"Tab", i18n.T("下一页", "Next page")}, {"↑↓", i18n.T("选择", "Move")}, {"PgUp PgDn", i18n.T("翻页", "A page up or down")}}},
-		{"", []hint{{"g G", i18n.T("到头尾", "First or last")}, {"r", i18n.T("刷新", "Refresh")}, {"q", i18n.T("退出，bowel 继续运行", "Quit; bowel keeps running")}}},
+		{"", []hint{{"g G", i18n.T("到头尾", "First or last")}, {"r", i18n.T("刷新", "Refresh")}, {"q", i18n.T("退出，Bowel 继续运行", "Quit; Bowel keeps running")}}},
 	}
 	for i, n := range tabNames {
 		secs = append(secs, section{n.String(), t.pageHints(i, true)})

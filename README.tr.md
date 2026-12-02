@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="site/icon.png" width="112" alt="bowel">
+  <img src="site/icon.png" width="112" alt="Bowel">
 </p>
 
-<h1 align="center">bowel</h1>
+<h1 align="center">Bowel</h1>
 
 <p align="center">
-bowel; macOS, Windows, Linux ve Android için <a href="https://github.com/MetaCubeX/mihomo">mihomo</a> (Clash Meta) tabanlı bir istemcidir: Electron veya WebView değil, yerel (native) bir uygulamadır.
+Bowel; macOS, Windows, Linux ve Android için <a href="https://github.com/MetaCubeX/mihomo">mihomo</a> (Clash Meta) tabanlı bir istemcidir: Electron veya WebView değil, yerel (native) bir uygulamadır.
 </p>
 
 <p align="center">
@@ -28,7 +28,7 @@ bowel; macOS, Windows, Linux ve Android için <a href="https://github.com/MetaCu
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/shots/home-en-dark.webp">
-    <img src="site/shots/home-en.webp" width="880" alt="bowel ana penceresi">
+    <img src="site/shots/home-en.webp" width="880" alt="Bowel ana penceresi">
   </picture>
 </p>
 
@@ -63,7 +63,7 @@ Her kaynak için veri kullanımı ve son kullanma tarihi gösterilecek şekilde 
 <img src="site/shots/providers-en.webp" width="880" alt="Sağlayıcılar">
 
 ### Menü çubuğu
-Sistem vekil sunucusu (proxy) devralmasını açıp kapatın, vekil sunucu modlarını değiştirin ve hiçbir kuralın eşleşmediği trafik için düğümü menü çubuğundan ya da Windows ve Linux'ta sistem tepsisinden seçin. Omarchy üzerinde bowel simgesini çubuğun tepsisine sabitleyin, aksi halde tepsi çekmecesinde katlı kalır.
+Sistem vekil sunucusu (proxy) devralmasını açıp kapatın, vekil sunucu modlarını değiştirin ve hiçbir kuralın eşleşmediği trafik için düğümü menü çubuğundan ya da Windows ve Linux'ta sistem tepsisinden seçin. Omarchy üzerinde Bowel simgesini çubuğun tepsisine sabitleyin, aksi halde tepsi çekmecesinde katlı kalır.
 
 <img src="site/shots/panel-en.webp" width="300" alt="Menü çubuğu paneli">
 
@@ -106,11 +106,11 @@ Tüm arayüzün görünümünü değiştiren on altı tema.
 - **Ölçülen çıkış konumları**: Cloudflare trace üzerinden gerçek çıkış konumlarını doğrulayın.
 - **Ağ geçidi (Gateway) modu** (macOS, Linux): Bu bilgisayarı TV'ler ve konsollar gibi cihazlar için bir LAN ağ geçidine dönüştürün. İnsanlar ve ajanlar için tam kılavuz [docs/gateway.md](docs/gateway.md) dosyasındadır.
 - **TUN** (macOS, Windows, Linux): Sistem vekil sunucusu ayarlarını yok sayan uygulamalardan gelen trafiği yakalayın.
-- **Geliştirici araçları** (macOS, Linux): Docker, terminal ve Git sistem vekil sunucusunu yok sayar. bowel hangilerinin bağlı olmadığını listeler, kendi yapılandırmalarını tek tıkla yazar ve geri aldığınızda temiz bir şekilde kaldırır.
+- **Geliştirici araçları** (macOS, Linux): Docker, terminal ve Git sistem vekil sunucusunu yok sayar. Bowel hangilerinin bağlı olmadığını listeler, kendi yapılandırmalarını tek tıkla yazar ve geri aldığınızda temiz bir şekilde kaldırır.
 - **İndirme kaynakları**: npm, pip, Go ve Cargo için resmi kaynağı ve her yansıyı ölçer ve tek tıkla geçiş yapar. Mevcut kaynak yanıt vermeyi durdurduğunda, tek tıkla yanıt veren en hızlı kaynağa geçirir veya tekrar bir düğüm üzerinden gönderir.
 - **Özel ağlar**: LAN, Tailscale ve şirket VPN'inizdeki adresler genel (global) modda da otomatik olarak doğrudan geçer.
-- **Çıkış kilidi (Exit lock)**: AI gibi bir rota grubunu panodaki sayfasından kilitleyin: trafiği yalnızca bir düğüm üzerinden geçer ve hiçbir düğüm taşıyamadığında doğrudan gönderilmek yerine kesilir; bu kural global, direct modlarında ve devralma kapalıyken de geçerlidir. bowel kapandığında hiçbir şey engellenmez. `bowel route lock ai` aynı işi yapar. TUN ile ve TUN olmadan neleri tuttuğu ve Android üzerindeki davranışı: [Devralma, TUN ve çıkış kilidi](https://bowel.dev/en/docs/takeover/#exit-lock).
-- **MCP**: Claude Code ve diğer ajanların durumu okuması ve bağlantı sorunlarını gidermesi için yerleşik MCP sunucusu. Varsayılan olarak ayarları değiştirmeden önce size sorar; ajanların sormadan değiştirmesine yalnızca siz izin verebilirsiniz: Ayarlar > MCP'de ya da kendi terminalinizde `bowel settings set mcpPolicy allow` ile, onaylamak için `allow` yazarak. Aşağıdaki komut macOS içindir; Windows ve Linux'ta bowel programının yolunu kullanın.
+- **Çıkış kilidi (Exit lock)**: AI gibi bir rota grubunu panodaki sayfasından kilitleyin: trafiği yalnızca bir düğüm üzerinden geçer ve hiçbir düğüm taşıyamadığında doğrudan gönderilmek yerine kesilir; bu kural global, direct modlarında ve devralma kapalıyken de geçerlidir. Bowel kapandığında hiçbir şey engellenmez. `bowel route lock ai` aynı işi yapar. TUN ile ve TUN olmadan neleri tuttuğu ve Android üzerindeki davranışı: [Devralma, TUN ve çıkış kilidi](https://bowel.dev/en/docs/takeover/#exit-lock).
+- **MCP**: Claude Code ve diğer ajanların durumu okuması ve bağlantı sorunlarını gidermesi için yerleşik MCP sunucusu. Varsayılan olarak ayarları değiştirmeden önce size sorar; ajanların sormadan değiştirmesine yalnızca siz izin verebilirsiniz: Ayarlar > MCP'de ya da kendi terminalinizde `bowel settings set mcpPolicy allow` ile, onaylamak için `allow` yazarak. Aşağıdaki komut macOS içindir; Windows ve Linux'ta Bowel programının yolunu kullanın.
   ```bash
   claude mcp add --scope user bowel -- /Applications/bowel.app/Contents/MacOS/bowel mcp
   ```
@@ -130,7 +130,7 @@ Windows, PowerShell'de:
 irm https://github.com/21stware/bowel/releases/latest/download/install.ps1 | iex
 ```
 
-Debian, Ubuntu ve Fedora. Bu işlem imzalı bir paket deposu ekler, böylece `apt` veya `dnf` bundan sonra bowel'ı günceller:
+Debian, Ubuntu ve Fedora. Bu işlem imzalı bir paket deposu ekler, böylece `apt` veya `dnf` bundan sonra Bowel'ı günceller:
 
 ```bash
 curl -fsSL https://21stware.github.io/packages/install.sh | sh
@@ -152,7 +152,7 @@ Veya platformunuz için dosyayı [Releases](https://github.com/21stware/bowel/re
 | Linux | `bowel_<version>_<arch>.deb`, `bowel-<version>-1.<rpm arch>.rpm` veya `bowel-<version>-linux-<arch>.tar.gz` | amd64 veya arm64 |
 | Android | `bowel-<version>-android-arm64.apk`, 32 bit TV kutuları için `-armv7.apk` | Android 8.0 veya üzeri, arm64 veya armv7 |
 
-- **macOS**: bowel'ı Applications klasörüne sürükleyin. Uygulama bir Developer ID ile imzalanmış ve Apple tarafından noter onayından geçirilmiştir.
+- **macOS**: Bowel'ı Applications klasörüne sürükleyin. Uygulama bir Developer ID ile imzalanmış ve Apple tarafından noter onayından geçirilmiştir.
 - **Windows**: Kurulum dosyasını çalıştırın. Kod imzalı değildir, bu nedenle Windows çalıştırmadan önce uyarı verebilir.
 - **Linux**: `.deb` veya `.rpm` paketini kurun. `~/.local` içine kullanıcı kurulumu için aynı sürümden `install.sh` ve `.tar.gz` dosyalarını indirin, ardından arşivi açmadan `sh install.sh bowel-<version>-linux-<arch>.tar.gz` komutunu çalıştırın. Bu, yukarıdaki paket deposu betiğinden ayrıdır.
 - **Android**: İstenirse tarayıcınızın uygulama yüklemesine izin vererek APK'yı kurun. Android ilk kez bağlandığınızda VPN izni ister.
@@ -172,7 +172,7 @@ Bazı özellikler platforma bağlıdır:
 | MCP sunucusu | Evet | Evet | Evet | Hayır |
 | Komut satırı ve `bowel daemon` | Evet | Evet | Evet | Hayır |
 | Uygulamaya göre yönlendirme (kurallar) | Evet | Evet, tarafımızca gerçek bir makinede hiç çalıştırılmadı | Evet | Android 10 veya üzeri |
-| bowel'ı atlayan uygulamalar (hariç tutma listesi) | Yok | Yok | Yok | Evet, yeniden bağlandıktan sonra uygulanır |
+| Bowel'ı atlayan uygulamalar (hariç tutma listesi) | Yok | Yok | Yok | Evet, yeniden bağlandıktan sonra uygulanır |
 
 Uygulamaya göre yönlendirme bir rota grubundaki bir kural türüdür (App), Android'deki hariç tutma listesi ise başka bir şeydir: listedeki bir uygulama VPN'i atlar ve hiçbir kural ona ulaşmaz. Her ikisi de [Rota grupları ve düğümler](https://bowel.dev/en/docs/routes/#routing-by-app) sayfasında açıklanmıştır.
 
@@ -182,17 +182,17 @@ TUN ilk açtığınızda bir kez yönetici izni ister. Her sistemde ne istediği
 
 En hızlı düğümün neden ChatGPT'yi açamadığı gibi daha fazlası [belgeler](https://bowel.dev/en/docs/faq/) sayfasındadır.
 
-**Clash Verge Rev, Mihomo Party, FlClash, ClashX Meta veya Clash for Windows'tan mı geliyorsunuz?** Aynı abonelik bağlantısını Sağlayıcılar (Providers) altına ekleyin veya yapılandırma dosyasını içe aktarın. Bir abonelik veya dosya kendi rota grupları ve kuralları olan tam bir yapılandırma olduğunda, bowel bunlara göre mi yönlendireceğini yoksa yalnızca düğümlerini mi kullanacağını sorar. Sistem vekil sunucusunu veya TUN'u aynı anda yalnızca bir istemci devralmalıdır, bu yüzden önce eski istemciden çıkın.
+**Clash Verge Rev, Mihomo Party, FlClash, ClashX Meta veya Clash for Windows'tan mı geliyorsunuz?** Aynı abonelik bağlantısını Sağlayıcılar (Providers) altına ekleyin veya yapılandırma dosyasını içe aktarın. Bir abonelik veya dosya kendi rota grupları ve kuralları olan tam bir yapılandırma olduğunda, Bowel bunlara göre mi yönlendireceğini yoksa yalnızca düğümlerini mi kullanacağını sorar. Sistem vekil sunucusunu veya TUN'u aynı anda yalnızca bir istemci devralmalıdır, bu yüzden önce eski istemciden çıkın.
 
 **Hangi protokolleri destekliyor?** mihomo çekirdeğinin desteklediklerini: Shadowsocks, ShadowsocksR, VMess, VLESS (Reality ile), Trojan, Hysteria ve Hysteria2, TUIC, WireGuard, AnyTLS, Snell, Mieru, SOCKS5 ve HTTP; bir abonelikten, Clash yapılandırmasından veya `vless://`, `hy2://` ve `trojan://` gibi düğüm bağlantılarından.
 
-**bowel herhangi bir veri topluyor mu?** Hayır. Telemetri, analitik ve hesap yoktur. Abonelik bağlantıları, düğümler ve ayarlar cihazınızdaki bowel veri klasöründe kalır ve bunlar ya da trafiğiniz hakkında projeye hiçbir şey gönderilmez. Güncellemeler bu deponun sürümlerine karşı kontrol edilir.
+**Bowel herhangi bir veri topluyor mu?** Hayır. Telemetri, analitik ve hesap yoktur. Abonelik bağlantıları, düğümler ve ayarlar cihazınızdaki Bowel veri klasöründe kalır ve bunlar ya da trafiğiniz hakkında projeye hiçbir şey gönderilmez. Güncellemeler bu deponun sürümlerine karşı kontrol edilir.
 
-**bowel açık kaynak mı?** Kaynak kodu herkese açıktır; okuyabilir ve derleyebilirsiniz. Ancak lisansı olan [PolyForm Noncommercial License 1.0.0](LICENSE) bir OSI açık kaynak lisansı değildir: bowel kişisel ve diğer ticari olmayan kullanımlar için ücretsizdir; bir şirket için çalışma gibi ticari kullanımlar için [ticari lisans](#lisans) gerekir.
+**Bowel açık kaynak mı?** Kaynak kodu herkese açıktır; okuyabilir ve derleyebilirsiniz. Ancak lisansı olan [PolyForm Noncommercial License 1.0.0](LICENSE) bir OSI açık kaynak lisansı değildir: Bowel kişisel ve diğer ticari olmayan kullanımlar için ücretsizdir; bir şirket için çalışma gibi ticari kullanımlar için [ticari lisans](#lisans) gerekir.
 
 ## Komut satırı
 
-Aynı program, çalışan bowel için bir komut satırıdır. macOS'ta Homebrew ile kurulum `bowel` komutunu `PATH` içine ekler; aksi halde yolu `/Applications/bowel.app/Contents/MacOS/bowel` şeklindedir: `PATH` içine bağlayın (`ln -s /Applications/bowel.app/Contents/MacOS/bowel /usr/local/bin/bowel`) veya tam yolu kullanın. Komut olmadan çalıştırıldığında uygulamayı eskisi gibi açar.
+Aynı program, çalışan Bowel için bir komut satırıdır. macOS'ta Homebrew ile kurulum `bowel` komutunu `PATH` içine ekler; aksi halde yolu `/Applications/bowel.app/Contents/MacOS/bowel` şeklindedir: `PATH` içine bağlayın (`ln -s /Applications/bowel.app/Contents/MacOS/bowel /usr/local/bin/bowel`) veya tam yolu kullanın. Komut olmadan çalıştırıldığında uygulamayı eskisi gibi açar.
 
 ```bash
 bowel status                      # the light, mode, takeover, each route's node, traffic
@@ -246,10 +246,10 @@ Flutter uygulamasının çeviri tablosu ve temaları masaüstünün Go kodundan 
 
 - Nasıl çalıştığı ve kodun nerede olduğu: [docs/architecture.md](docs/architecture.md)
 - Ürünün bilgi mimarisi: [docs/product-ia.md](docs/product-ia.md)
-- Web sitesi statiktir ve `site/` içindedir; önizlemek için `site/index.html` dosyasını açın. Belgeleri `docs/guide/` içindeki Markdown dosyalarından (ve `docs/cli*.md`, `docs/gateway.md`) oluşturulur: `pip install -r scripts/site-requirements.txt`, ardından `python3 scripts/build-site.py` tüm siteyi `build/site/` içine yazar. Değişiklikler `main` dalına ulaştığında yayına girer. bowel'ın nasıl kullanıldığına dair bir değişiklik, aynı pull request içinde her iki dildeki `docs/guide/` sayfasını da günceller.
+- Web sitesi statiktir ve `site/` içindedir; önizlemek için `site/index.html` dosyasını açın. Belgeleri `docs/guide/` içindeki Markdown dosyalarından (ve `docs/cli*.md`, `docs/gateway.md`) oluşturulur: `pip install -r scripts/site-requirements.txt`, ardından `python3 scripts/build-site.py` tüm siteyi `build/site/` içine yazar. Değişiklikler `main` dalına ulaştığında yayına girer. Bowel'ın nasıl kullanıldığına dair bir değişiklik, aynı pull request içinde her iki dildeki `docs/guide/` sayfasını da günceller.
 - Sürüm yayınlamak için `mygo.json` içinde sürümü ayarlayın ve `v0.2.0` gibi eşleşen bir etiket (tag) gönderin. GitHub Actions macOS, Windows, Linux ve Android sürümlerini derler ve tek bir sürüm olarak yayınlar. iOS yalnızca iş akışı elle çalıştırıldığında derlenir ve yayınlanmaz.
 
-bowel eskiden Moho olarak adlandırılıyordu. Go modülü hâlâ `github.com/oboo/moho` ve paket kimliği `dev.moho.app` şeklindedir; bu da macOS'in kamera ve ekran kaydı izinlerini korur. İlk açılışta `~/Library/Application Support/Moho` içindeki veriler `…/bowel` konumuna taşınır.
+Bowel eskiden Moho olarak adlandırılıyordu. Go modülü hâlâ `github.com/oboo/moho` ve paket kimliği `dev.moho.app` şeklindedir; bu da macOS'in kamera ve ekran kaydı izinlerini korur. İlk açılışta `~/Library/Application Support/Moho` içindeki veriler `…/bowel` konumuna taşınır.
 
 ## Teşekkürler
 
@@ -264,9 +264,9 @@ bowel eskiden Moho olarak adlandırılıyordu. Go modülü hâlâ `github.com/ob
 
 ## Lisans
 
-bowel, yalnızca ticari olmayan kullanıma izin veren [PolyForm Noncommercial License 1.0.0](LICENSE) altında lisanslanmıştır. Ticari lisans için [bir issue açın](https://github.com/21stware/bowel/issues).
+Bowel, yalnızca ticari olmayan kullanıma izin veren [PolyForm Noncommercial License 1.0.0](LICENSE) altında lisanslanmıştır. Ticari lisans için [bir issue açın](https://github.com/21stware/bowel/issues).
 
-Linux dağıtımları, paket depoları ve uygulama mağazaları, bir işletme olup olmadıklarına bakılmaksızın [paketleme istisnası](PACKAGING-EXCEPTION.md) kapsamında bowel'ı kaynaktan derleyip dağıtabilir. Kullanıcıları yine bowel'ı yalnızca ticari olmayan amaçlarla edinir.
+Linux dağıtımları, paket depoları ve uygulama mağazaları, bir işletme olup olmadıklarına bakılmaksızın [paketleme istisnası](PACKAGING-EXCEPTION.md) kapsamında Bowel'ı kaynaktan derleyip dağıtabilir. Kullanıcıları yine Bowel'ı yalnızca ticari olmayan amaçlarla edinir.
 
 Pakete dahil edilen mihomo çekirdeği GPL-3.0 altında kalır. Masaüstü uygulamaları lisansını kaynakları arasında taşır (macOS'ta `Contents/Resources/licenses/mihomo/`), Android uygulaması Ayarlar'da adını belirtir ve her sürüm eşleşen kaynak kodu ekler. `assets/flags/` içindeki bayrak görselleri ve `resources/fonts/` içindeki yazı tipleri üçüncü taraf dosyalardır ve kendi lisanslarını korurlar.
 

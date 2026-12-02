@@ -138,7 +138,7 @@ func groupCommands() []*Command {
 
 func routingCommand() *Command {
 	return &Command{Name: "routing", Args: i18n.T("[bowel|<Provider>]", "[bowel|<provider>]"), Max: 1,
-		Short:    words{"查看或切换使用谁的路由：bowel 自己的路由组和规则，或某个 Provider 配置自带的", "Show or choose whose routing is used: bowel's own route groups and rules, or those a Provider's config has"},
+		Short:    words{"查看或切换使用谁的路由：Bowel 自己的路由组和规则，或某个 Provider 配置自带的", "Show or choose whose routing is used: Bowel's own route groups and rules, or those a Provider's config has"},
 		Examples: []string{"bowel routing", "bowel routing a1b2c3", "bowel routing bowel"}, Run: runRouting}
 }
 
@@ -291,7 +291,7 @@ func runRouteShow(c *Ctx) error {
 		return nil
 	}
 	if len(out.Groups) == 0 { // an imported config's routing
-		fmt.Fprintf(c.out, i18n.T("正在使用 %s 自带的路由组，bowel 自己的路由组先保留着。用 `bowel routes` 查看它们，`bowel routing bowel` 改回来。", "Using %s's own route groups; bowel's are kept. See them with `bowel routes`; go back with `bowel routing bowel`.")+"\n", out.Routing.Name)
+		fmt.Fprintf(c.out, i18n.T("正在使用 %s 自带的路由组，Bowel 自己的路由组先保留着。用 `bowel routes` 查看它们，`bowel routing bowel` 改回来。", "Using %s's own route groups; Bowel's are kept. See them with `bowel routes`; go back with `bowel routing bowel`.")+"\n", out.Routing.Name)
 		return nil
 	}
 	if len(c.args) == 0 {
@@ -626,7 +626,7 @@ func runRouting(c *Ctx) error {
 		if out.Imported != nil {
 			fmt.Fprintf(c.out, i18n.T("正在使用 %s 配置自带的路由组和规则", "Using the route groups and rules of %s's config")+"\n", out.Imported.Provider)
 		} else {
-			fmt.Fprintln(c.out, i18n.T("正在使用 bowel 自己的路由组和规则", "Using bowel's own route groups and rules"))
+			fmt.Fprintln(c.out, i18n.T("正在使用 Bowel 自己的路由组和规则", "Using Bowel's own route groups and rules"))
 		}
 		return nil
 	}

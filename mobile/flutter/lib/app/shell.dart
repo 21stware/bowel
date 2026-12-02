@@ -119,7 +119,7 @@ class Shell {
         'aim': tr('对准订阅或节点的二维码', 'Point at a subscription or node QR code'),
         'settings': tr('打开系统设置', 'Open Settings'),
         'cancel': tr('取消', 'Cancel'),
-        'denied': tr('相机权限已关闭，请在系统设置中允许 bowel 使用相机', 'Camera access is off. Allow bowel to use the camera in Settings.'),
+        'denied': tr('相机权限已关闭，请在系统设置中允许 Bowel 使用相机', 'Camera access is off. Allow Bowel to use the camera in Settings.'),
         'noCamera': tr('这台设备没有可用的相机', 'This device has no usable camera'),
       });
 

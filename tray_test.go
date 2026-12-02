@@ -65,13 +65,13 @@ func TestTrayText(t *testing.T) {
 		show       bool
 		title, tip string
 	}{
-		{"darwin", false, "", "bowel"},
-		{"windows", false, "", "bowel"},
-		{"linux", false, "", "bowel"},
-		{"darwin", true, "↓1.3M ↑ 60K", "bowel"},
-		{"linux", true, "↓1.3M ↑ 60K", "bowel"},
+		{"darwin", false, "", "Bowel"},
+		{"windows", false, "", "Bowel"},
+		{"linux", false, "", "Bowel"},
+		{"darwin", true, "↓1.3M ↑ 60K", "Bowel"},
+		{"linux", true, "↓1.3M ↑ 60K", "Bowel"},
 		// No text beside a tray icon on Windows: the tooltip tells.
-		{"windows", true, "", "bowel · ↓ 1.30 MB/s  ↑ 60.0 KB/s"},
+		{"windows", true, "", "Bowel · ↓ 1.30 MB/s  ↑ 60.0 KB/s"},
 	} {
 		title, tip := trayText(c.goos, c.show, tick)
 		if title != c.title || tip != c.tip {

@@ -62,10 +62,10 @@ type errNotRunning struct {
 
 func (e errNotRunning) Error() string {
 	if e.inCopy {
-		return i18n.T("这个终端连不上 bowel。打包应用（如 Claude 桌面版）里的终端看到的是它自己的一份 AppData，而 bowel 0.4.9 及以前把套接字放在那里。bowel 若在运行，重启它就会换成这个版本；否则用 `bowel daemon` 启动，或打开应用。",
-			"This terminal can't reach bowel. A terminal of a packaged app, such as Claude's desktop app, sees its own copy of AppData, and bowel 0.4.9 and before keep their socket there. If bowel is running, restart it to run this version; otherwise start it with `bowel daemon`, or open the app.")
+		return i18n.T("这个终端连不上 Bowel。打包应用（如 Claude 桌面版）里的终端看到的是它自己的一份 AppData，而 Bowel 0.4.9 及以前把套接字放在那里。Bowel 若在运行，重启它就会换成这个版本；否则用 `bowel daemon` 启动，或打开应用。",
+			"This terminal can't reach Bowel. A terminal of a packaged app, such as Claude's desktop app, sees its own copy of AppData, and Bowel 0.4.9 and before keep their socket there. If Bowel is running, restart it to run this version; otherwise start it with `bowel daemon`, or open the app.")
 	}
-	return i18n.T("bowel 没在运行：用 `bowel daemon` 启动，或打开应用。", "bowel isn't running: start it with `bowel daemon`, or open the app.")
+	return i18n.T("Bowel 没在运行：用 `bowel daemon` 启动，或打开应用。", "Bowel isn't running: start it with `bowel daemon`, or open the app.")
 }
 
 func (e errNotRunning) Unwrap() error { return e.err }
@@ -92,9 +92,9 @@ func dial(env Env) (*client, error) {
 		return nil, errNotRunning{err: err}
 	}
 	cl := &client{conn: conn, br: bufio.NewReaderSize(conn, 64<<10)}
-	name, agent := "bowel CLI", Agent(env.Getenv)
+	name, agent := "Bowel CLI", Agent(env.Getenv)
 	if agent != "" {
-		name = agent + " (bowel CLI)"
+		name = agent + " (Bowel CLI)"
 	}
 	person := env.Person
 	if person == nil {
@@ -127,7 +127,7 @@ func (cl *client) request(method string, params any) (json.RawMessage, error) {
 	for {
 		line, err := cl.br.ReadBytes('\n')
 		if err != nil {
-			return nil, errors.New(i18n.T("bowel 断开了连接（它可能正在退出）。", "bowel closed the connection (it may be quitting)."))
+			return nil, errors.New(i18n.T("Bowel 断开了连接（它可能正在退出）。", "Bowel closed the connection (it may be quitting)."))
 		}
 		var resp struct {
 			ID     int             `json:"id"`
@@ -155,7 +155,7 @@ func (cl *client) call(tool string, args any) (json.RawMessage, error) {
 	raw, err := cl.request("tools/call", map[string]any{"name": tool, "arguments": args})
 	if err != nil {
 		if strings.HasPrefix(err.Error(), "unknown tool") {
-			return nil, fmt.Errorf(i18n.T("运行中的 bowel 版本较旧，不支持这条命令（%s）。请升级后重启它。", "The running bowel is older and doesn't know this command (%s). Update and restart it."), tool)
+			return nil, fmt.Errorf(i18n.T("运行中的 Bowel 版本较旧，不支持这条命令（%s）。请升级后重启它。", "The running Bowel is older and doesn't know this command (%s). Update and restart it."), tool)
 		}
 		return nil, err
 	}

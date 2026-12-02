@@ -80,7 +80,7 @@ func barSpeeds(st status) string {
 // mode and the takeover, each route's node, and today's traffic.
 func barTooltip(st status) []string {
 	_, word, _ := stateCell(st.State)
-	head := "bowel · " + word
+	head := "Bowel · " + word
 	if st.Issue != nil && st.Issue.Text != "" {
 		head += ": " + st.Issue.Text
 	}
@@ -107,7 +107,7 @@ func barTooltip(st status) []string {
 // barLine is one line for the bar, in its format.
 func barLine(st status, running bool, format string) string {
 	class := barClass(st, running)
-	text, tooltip := "bowel", []string{i18n.T("bowel 没在运行", "bowel isn't running")}
+	text, tooltip := "Bowel", []string{i18n.T("Bowel 没在运行", "Bowel isn't running")}
 	if running {
 		text, tooltip = barSpeeds(st), barTooltip(st)
 	}

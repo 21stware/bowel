@@ -104,7 +104,7 @@ final class ScannerController: UIViewController, AVCaptureMetadataOutputObjectsD
   }
 
   private func showDenied() {
-    message.text = words["denied"] ?? "相机权限已关闭，请在系统设置中允许 bowel 使用相机"
+    message.text = words["denied"] ?? "相机权限已关闭，请在系统设置中允许 Bowel 使用相机"
     settings.isHidden = false
   }
 

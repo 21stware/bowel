@@ -2,7 +2,7 @@
 
 ## Coming from another Clash client
 
-From Clash Verge Rev, Mihomo Party, FlClash, ClashX Meta or Clash for Windows: add the same subscription link under Providers, or import the config file. When a subscription or a file is a complete config with route groups and rules of its own, bowel asks whether to route by them or only use its nodes.
+From Clash Verge Rev, Mihomo Party, FlClash, ClashX Meta or Clash for Windows: add the same subscription link under Providers, or import the config file. When a subscription or a file is a complete config with route groups and rules of its own, Bowel asks whether to route by them or only use its nodes.
 
 Only one client should take over the system proxy or TUN at a time, so quit the old one first.
 
@@ -24,15 +24,15 @@ They don't read the system proxy. Turn on TUN, or on macOS and Linux set them up
 
 ## Windows Store apps lose the network with the system proxy on
 
-Store, Mail, Xbox and other UWP apps run in a sandbox that Windows keeps from connecting to the computer itself, which is where the system proxy points. Under Settings › Inbound › System proxy, Let UWP apps use the proxy adds them all to Windows' loopback exemptions; Windows may ask for an administrator. Undo there takes away only the ones bowel added. TUN doesn't have this problem: [System proxy or TUN](takeover.md#system-proxy-or-tun).
+Store, Mail, Xbox and other UWP apps run in a sandbox that Windows keeps from connecting to the computer itself, which is where the system proxy points. Under Settings › Inbound › System proxy, Let UWP apps use the proxy adds them all to Windows' loopback exemptions; Windows may ask for an administrator. Undo there takes away only the ones Bowel added. TUN doesn't have this problem: [System proxy or TUN](takeover.md#system-proxy-or-tun).
 
-## Does bowel collect any data?
+## Does Bowel collect any data?
 
-No. It has no telemetry, no analytics and no account. Subscription links, nodes and settings stay in bowel's data folder on your device, and nothing about them or your traffic is sent to the project. Updates are checked against this repository's releases.
+No. It has no telemetry, no analytics and no account. Subscription links, nodes and settings stay in Bowel's data folder on your device, and nothing about them or your traffic is sent to the project. Updates are checked against this repository's releases.
 
-## Is bowel open source?
+## Is Bowel open source?
 
-Its source is public, and you can read it and build it. Its license, the [PolyForm Noncommercial License 1.0.0](../../LICENSE), is not an OSI open-source license, though: bowel is free for personal and other noncommercial use, and commercial use, such as work for a company, needs a [commercial license](../../README.md#license).
+Its source is public, and you can read it and build it. Its license, the [PolyForm Noncommercial License 1.0.0](../../LICENSE), is not an OSI open-source license, though: Bowel is free for personal and other noncommercial use, and commercial use, such as work for a company, needs a [commercial license](../../README.md#license).
 
 ## Where do I ask?
 

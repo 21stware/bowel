@@ -184,7 +184,7 @@ func TestFirstAppRuleClosesWhatWasNeverLookedUp(t *testing.T) {
 		t.Fatalf("the first rule for an app left open what it never looked up: %v", c.asked)
 	}
 	if c.saw("DELETE /connections/probe") || c.saw("DELETE /connections/update") {
-		t.Fatalf("the first rule for an app closed bowel's own: %v", c.asked)
+		t.Fatalf("the first rule for an app closed Bowel's own: %v", c.asked)
 	}
 
 	c.mu.Lock()

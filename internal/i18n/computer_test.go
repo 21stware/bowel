@@ -8,11 +8,11 @@ func TestComputer(t *testing.T) {
 		in, want string
 	}{
 		{zh, "这台 Mac 没有连上局域网", "这台电脑没有连上局域网"},
-		{zh, "Mac 睡眠、关机或 bowel 退出后", "电脑睡眠、关机或 bowel 退出后"},
+		{zh, "Mac 睡眠、关机或 Bowel 退出后", "电脑睡眠、关机或 Bowel 退出后"},
 		{zh, "IPv6 流量不经过这台 Mac。", "IPv6 流量不经过这台电脑。"},
 		{hant, "這台 Mac 上的網路", "這台電腦上的網路"},
 		{en, "This Mac isn't on a LAN", "This computer isn't on a LAN"},
-		{en, "bowel keeps the Mac from sleeping", "bowel keeps the computer from sleeping"},
+		{en, "Bowel keeps the Mac from sleeping", "Bowel keeps the computer from sleeping"},
 		{en, "reserve it for this Mac's address", "reserve it for this computer's address"},
 		{ja, "この Mac のネットワーク", "このパソコンのネットワーク"},
 		{ja, "このMac", "このパソコン"},

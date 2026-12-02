@@ -47,7 +47,7 @@ func (a *App) qrScreen(ctx context.Context) (string, []qrSpots, error) {
 	// other systems a capture that failed says so itself.
 	if runtime.GOOS == "darwin" && (errors.Is(err, qr.ErrScreen) || errors.Is(err, qr.ErrNone) && !permissionflow.Allowed(permissionflow.ScreenRecording)) {
 		_ = permissionflow.OpenSettings(permissionflow.ScreenRecording)
-		return "", nil, errors.New(i18n.T("读取屏幕需要「屏幕录制」权限：在系统设置里允许 bowel，重新打开 bowel 后再扫描", "Reading the screen needs Screen Recording: allow bowel in System Settings, reopen bowel, then scan again"))
+		return "", nil, errors.New(i18n.T("读取屏幕需要「屏幕录制」权限：在系统设置里允许 Bowel，重新打开 Bowel 后再扫描", "Reading the screen needs Screen Recording: allow Bowel in System Settings, reopen Bowel, then scan again"))
 	}
 	if errors.Is(err, qr.ErrNone) {
 		return "", nil, errors.New(i18n.T("屏幕上没有找到二维码", "No QR code on the screen"))
@@ -162,7 +162,7 @@ func (a *App) openCamera(ctx context.Context) (*qr.Camera, error) {
 	}
 	if err == nil && st == permissionflow.Denied {
 		_ = permissionflow.OpenSettings(permissionflow.Camera)
-		return nil, errors.New(i18n.T("使用摄像头需要权限：在系统设置里允许 bowel 使用摄像头", "bowel needs the camera: allow it in System Settings"))
+		return nil, errors.New(i18n.T("使用摄像头需要权限：在系统设置里允许 Bowel 使用摄像头", "Bowel needs the camera: allow it in System Settings"))
 	}
 	return qr.OpenCamera()
 }

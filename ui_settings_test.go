@@ -446,7 +446,7 @@ func TestSettingsSearch(t *testing.T) {
 			t.Errorf("searching 端口 lacks %q: %q", w, tt.Texts())
 		}
 	}
-	for _, w := range []string{"开机启动", "日志级别", "bowel 自己的偏好", "允许局域网连接"} {
+	for _, w := range []string{"开机启动", "日志级别", "Bowel 自己的偏好", "允许局域网连接"} {
 		if tt.HasText(w) {
 			t.Errorf("searching 端口 shows %q: %q", w, tt.Texts())
 		}

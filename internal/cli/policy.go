@@ -38,9 +38,9 @@ func looser(from, to string) bool {
 // policyMeans is what agents may do under the policy p, in a sentence.
 func policyMeans(p string) string {
 	if p == "allow" {
-		return i18n.T("agent（Claude Code、Codex、Cursor 等）修改 bowel 将不再询问你", "Agents (Claude Code, Codex, Cursor…) will change bowel without asking you")
+		return i18n.T("agent（Claude Code、Codex、Cursor 等）修改 Bowel 将不再询问你", "Agents (Claude Code, Codex, Cursor…) will change Bowel without asking you")
 	}
-	return i18n.T("agent 可以请求修改 bowel：应用每次先问你，daemon 会拒绝", "Agents may ask to change bowel: the app asks you each time, and a daemon refuses")
+	return i18n.T("agent 可以请求修改 Bowel：应用每次先问你，daemon 会拒绝", "Agents may ask to change bowel: the app asks you each time, and a daemon refuses")
 }
 
 // askTimeout is how long confirmPolicy waits for an answer: a person's

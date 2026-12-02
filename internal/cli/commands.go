@@ -35,7 +35,7 @@ func tree() *Command {
 	}
 	return &Command{
 		Name:  "bowel",
-		Short: words{"bowel：mihomo 代理客户端。不带命令时打开应用，带命令时操作运行中的 bowel。", "bowel, a client for the mihomo proxy core. Without a command it opens the app; with one it drives the running bowel."},
+		Short: words{"Bowel：mihomo 代理客户端。不带命令时打开应用，带命令时操作运行中的 Bowel。", "Bowel, a client for the mihomo proxy core. Without a command it opens the app; with one it drives the running Bowel."},
 		Examples: []string{
 			"bowel status",
 			"bowel on",
@@ -47,7 +47,7 @@ func tree() *Command {
 		Sub: []*Command{
 			{Name: "status", Short: words{"查看状态：状态灯、模式、接管、各路由的节点和流量", "Show the state: the light, the mode, the takeover, each route's node and the traffic"},
 				Examples: []string{"bowel status", "bowel status --json | jq .state"}, Run: runStatus},
-			{Name: "health", Short: words{"健康检查：bowel 在应答、内核在运行并且代理端口有应答时退出码为 0，否则为 1", "Health check: exits 0 when bowel answers and the core runs and serves the proxy port, 1 otherwise"},
+			{Name: "health", Short: words{"健康检查：Bowel 在应答、内核在运行并且代理端口有应答时退出码为 0，否则为 1", "Health check: exits 0 when Bowel answers and the core runs and serves the proxy port, 1 otherwise"},
 				Examples: []string{"bowel health"}, Run: runHealth},
 			{Name: "on", Short: words{"开始接管这台电脑的流量（系统代理）", "Start taking over this computer's traffic (the system proxy)"},
 				Examples: []string{"bowel on"}, Run: func(c *Ctx) error { return runTakeover(c, true) }},
@@ -142,12 +142,12 @@ func tree() *Command {
 					{Name: "once", Kind: "bool", Help: words{"只输出一行就退出，给按间隔运行命令的状态栏用", "Print one line and end, for bars that run the command on an interval"}},
 				},
 				Examples: []string{"bowel bar", "bowel bar --format text --once"}, Run: runBar},
-			{Name: "daemon", Raw: true, Short: words{"无窗口运行 bowel（前台运行，适合 systemd、launchd 和 SSH）", "Run bowel without a window (in the foreground; for systemd, launchd and SSH)"},
+			{Name: "daemon", Raw: true, Short: words{"无窗口运行 Bowel（前台运行，适合 systemd、launchd 和 SSH）", "Run Bowel without a window (in the foreground; for systemd, launchd and SSH)"},
 				Examples: []string{"bowel daemon", "BOWEL_DATA_DIR=/var/lib/bowel bowel daemon"}, Run: local("daemon")},
-			{Name: "stop", Short: words{"退出运行中的 bowel（应用或 daemon）", "Quit the running bowel (the app or the daemon)"}, Examples: []string{"bowel stop"}, Run: runStop},
+			{Name: "stop", Short: words{"退出运行中的 Bowel（应用或 daemon）", "Quit the running Bowel (the app or the daemon)"}, Examples: []string{"bowel stop"}, Run: runStop},
 			{Name: "mcp", Raw: true, Short: words{"给 agent 用的 MCP 服务（stdio）", "The MCP server for agents (stdio)"},
 				Examples: []string{"claude mcp add --scope user bowel -- bowel mcp", "bowel mcp token", "docker exec bowel bowel mcp token -q"}, Run: local("mcp")},
-			{Name: "devtools", Raw: true, Args: "off", Short: words{"撤销 bowel 写进开发者工具的配置", "Undo what bowel wrote into developer tools"},
+			{Name: "devtools", Raw: true, Args: "off", Short: words{"撤销 Bowel 写进开发者工具的配置", "Undo what Bowel wrote into developer tools"},
 				Examples: []string{"bowel devtools off"}, Run: local("devtools")},
 			{Name: "completion", Args: "<bash|zsh|fish|powershell>", Min: 1, Max: 1, Choices: shells, Short: words{"输出 shell 补全脚本", "Print a shell's completion script"},
 				Examples: []string{"bowel completion zsh > ~/.zfunc/_bowel", "bowel completion bash > /etc/bash_completion.d/bowel", "bowel completion fish > ~/.config/fish/completions/bowel.fish"}, Run: runCompletion},
@@ -292,7 +292,7 @@ func (c *Ctx) nodeText(r route) cell {
 // statusFacts are the lines under the light: the version, the mode, the
 // takeover and the traffic, each as its name and what it is now.
 func (c *Ctx) statusFacts(st status) [][]string {
-	ver := "bowel"
+	ver := "Bowel"
 	if st.Version != "" {
 		ver += " " + st.Version
 	}
@@ -574,7 +574,7 @@ func runRoutes(c *Ctx) error {
 		}
 		c.table([]string{i18n.T("路由组", "Group"), i18n.T("类型", "Kind"), i18n.T("当前", "Now"), ""}, rows)
 		if len(im.Unused) > 0 {
-			fmt.Fprintln(c.out, c.paint(gray, fmt.Sprintf(i18n.T("这份配置里的 %s 不会生效：DNS、TUN 和本机端口用的是 bowel 自己的设置。", "Not used from this config: %s. DNS, TUN and local ports follow bowel's own settings."), strings.Join(im.Unused, i18n.T("、", ", ")))))
+			fmt.Fprintln(c.out, c.paint(gray, fmt.Sprintf(i18n.T("这份配置里的 %s 不会生效：DNS、TUN 和本机端口用的是 Bowel 自己的设置。", "Not used from this config: %s. DNS, TUN and local ports follow Bowel's own settings."), strings.Join(im.Unused, i18n.T("、", ", ")))))
 		}
 	}
 	return nil
@@ -1381,7 +1381,7 @@ func runStop(c *Ctx) error {
 	if err != nil {
 		return err
 	}
-	c.done(raw, i18n.T("bowel 正在退出", "bowel is quitting"))
+	c.done(raw, i18n.T("Bowel 正在退出", "Bowel is quitting"))
 	return nil
 }
 
@@ -1423,7 +1423,7 @@ func runGatewayCheck(c *Ctx) error {
 	case len(out.Servers) > 0:
 		fmt.Fprintf(c.out, i18n.T("当前网络的 DHCP 服务器是 %s。关闭它的 DHCP 服务后，可以用 `bowel gateway auto` 把这台电脑设为内网代理网关。\n", "The DHCP server of this network is %s. Once its DHCP service is off, `bowel gateway auto` makes this computer the LAN's gateway for every device.\n"), strings.Join(out.Servers, ", "))
 	case out.Gateway.Auto.Status == "on":
-		fmt.Fprintln(c.out, i18n.T("只有 bowel 在分配地址。", "Only bowel hands out addresses."))
+		fmt.Fprintln(c.out, i18n.T("只有 Bowel 在分配地址。", "Only Bowel hands out addresses."))
 	default:
 		fmt.Fprintln(c.out, i18n.T("局域网里没有 DHCP 服务器在应答。可以执行 `bowel gateway auto`：开启后所有内网流量都将通过这台电脑代理。", "No DHCP server answers on the LAN. `bowel gateway auto` is possible: all of the LAN's traffic will then go through this computer."))
 	}

@@ -153,7 +153,7 @@ func TestExtraPortsOfImportedRouting(t *testing.T) {
 		}
 		in.Imported = nil
 		if got := extraListeners(t, in); fmt.Sprint(got) != fmt.Sprint(own) {
-			t.Errorf("%s mode, bowel's routing: listeners %v, want %v", mode, got, own)
+			t.Errorf("%s mode, Bowel's routing: listeners %v, want %v", mode, got, own)
 		}
 	}
 }

@@ -256,13 +256,13 @@ func TestCLIAgent(t *testing.T) {
 		t.Errorf("deny let an agent's command through: %d %q", code, errOut)
 	}
 	if code, _, _ := run("Robot", "stop"); code != cli.ExitFail {
-		t.Errorf("deny let an agent stop bowel")
+		t.Errorf("deny let an agent stop Bowel")
 	}
 	// The policy is not an agent's to change, by this way either.
 	if code, _, _ := run("Robot", "settings", "set", "mcpPolicy", "allow"); code != cli.ExitFail || a.settings.Get().Policy() != "deny" {
 		t.Errorf("an agent changed the policy")
 	}
-	if ch := agentChanges(); len(ch) == 0 || ch[0].Client != "Robot (bowel CLI) test" || ch[0].Outcome != "denied" {
+	if ch := agentChanges(); len(ch) == 0 || ch[0].Client != "Robot (Bowel CLI) test" || ch[0].Outcome != "denied" {
 		t.Errorf("the refusal is not listed: %+v", ch)
 	}
 

@@ -30,7 +30,7 @@ func TestPanelNormal(t *testing.T) {
 	shot(t, tt, "panel")
 	// The nodes, the switch and the mode are all on the first level.
 	wantTexts(t, tt, "正常", "接管", "节点", "自动", "最快 + 故障转移", "当前", "香港 03 IPLC", "41 ms", "全部节点…", "8 个",
-		"规则", "全局", "直连", "打开 bowel", shortcutLabel("O"), "退出 bowel", shortcutLabel("Q"))
+		"规则", "全局", "直连", "打开 Bowel", shortcutLabel("O"), "退出 Bowel", shortcutLabel("Q"))
 	// No routes in the panel.
 	for _, s := range []string{"路由", "AI 服务", "流媒体", "开发"} {
 		if tt.HasText(s) {
@@ -79,7 +79,7 @@ func TestPanelOff(t *testing.T) {
 	u.tick, u.home.hist = Tick{}, nil // nothing observed
 	tt := panelTester(u, 560, false)
 	shot(t, tt, "panel-off")
-	wantTexts(t, tt, "未接管", "流量不经过 bowel", "打开 bowel")
+	wantTexts(t, tt, "未接管", "流量不经过 Bowel", "打开 Bowel")
 	if tt.HasText("今日") || tt.HasText("全部节点…") {
 		t.Errorf("off panel shows the speed or the nodes: %q", tt.Texts())
 	}
@@ -98,7 +98,7 @@ func TestPanelDirect(t *testing.T) {
 func TestPanelDegraded(t *testing.T) {
 	u := fixtureUI()
 	u.snap.State = StateDegraded
-	u.snap.Issue = &Issue{Level: "warn", Text: "系统代理被其他程序改掉了，部分应用的流量没有经过 bowel。", Action: "retake", Label: "重新接管"}
+	u.snap.Issue = &Issue{Level: "warn", Text: "系统代理被其他程序改掉了，部分应用的流量没有经过 Bowel。", Action: "retake", Label: "重新接管"}
 	tt := panelTester(u, 720, false)
 	shot(t, tt, "panel-degraded")
 	wantTexts(t, tt, "降级", "重新接管")

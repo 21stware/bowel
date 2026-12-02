@@ -101,8 +101,8 @@ func (u *UI) gatewayStatus(p *pal) (ui.Color, string) {
 
 // gatewayDesc says what gateway mode is, beside its switch.
 func gatewayDesc() string {
-	return i18n.T("让手机、电视、游戏机把这台 Mac 当网关，按 bowel 的规则上网。会同时打开 TUN",
-		"Phones, TVs and consoles use this Mac as their gateway and follow bowel's rules. Turns TUN on too")
+	return i18n.T("让手机、电视、游戏机把这台 Mac 当网关，按 Bowel 的规则上网。会同时打开 TUN",
+		"Phones, TVs and consoles use this Mac as their gateway and follow Bowel's rules. Turns TUN on too")
 }
 
 // gatewayGuide is the gateway while it is wanted: the two addresses to

@@ -40,7 +40,7 @@ class BowelApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'bowel',
+      title: 'Bowel',
       theme: ThemeData(fontFamily: systemFamily, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent),
       builder: (context, child) => _Canvas(child: child!),
       home: AnimatedBuilder(animation: app, builder: (context, _) => _Root(app: app, ready: ready)),

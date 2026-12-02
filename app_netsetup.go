@@ -32,8 +32,8 @@ const authorizeNet = "authorize-net"
 // else the user runs, and where the option is (issue 189).
 func failure(err error) string {
 	if needsAdmin(err) {
-		return i18n.T("这台 Mac 要求输入管理员密码才能更改系统范围的设置。授权一次后，bowel 和你账户下的其他程序都能不输密码更改系统代理和 DNS 服务器，别的设置不受影响；也可以到「系统设置 › 隐私与安全性 › 高级…」里关掉第一个选项。",
-			"This Mac asks for an administrator password to change system-wide settings. One authorization lets bowel, and any other program of yours, change the system proxy and the DNS servers without a password, and no other setting. Or turn off “Require an administrator password to access system-wide settings” under System Settings › Privacy & Security › Advanced….")
+		return i18n.T("这台 Mac 要求输入管理员密码才能更改系统范围的设置。授权一次后，Bowel 和你账户下的其他程序都能不输密码更改系统代理和 DNS 服务器，别的设置不受影响；也可以到「系统设置 › 隐私与安全性 › 高级…」里关掉第一个选项。",
+			"This Mac asks for an administrator password to change system-wide settings. One authorization lets Bowel, and any other program of yours, change the system proxy and the DNS servers without a password, and no other setting. Or turn off “Require an administrator password to access system-wide settings” under System Settings › Privacy & Security › Advanced….")
 	}
 	return firstLine(err.Error())
 }
@@ -52,8 +52,8 @@ func offerAuthorization(is *Issue) {
 // netsetupPrompt is what the administrator dialog says. It is where the
 // password is typed, so it says what the password gives.
 func netsetupPrompt() string {
-	return i18n.T("bowel 需要授权：此后你账户下的程序可以不输密码更改系统代理和 DNS 服务器（只需一次）",
-		"bowel needs authorization: from then on your programs can change the system proxy and the DNS servers without a password (only once)")
+	return i18n.T("Bowel 需要授权：此后你账户下的程序可以不输密码更改系统代理和 DNS 服务器（只需一次）",
+		"Bowel needs authorization: from then on your programs can change the system proxy and the DNS servers without a password (only once)")
 }
 
 // authorizeNetsetup is the issue's button: it installs the rule, then
