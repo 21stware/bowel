@@ -632,7 +632,7 @@ func (u *UI) fixRoute(id string) {
 	}
 	u.page = "home"
 	u.home.query, u.home.region, u.home.picking = "", "", ""
-	if id == routes.Default {
+	if id == u.heroRoute() { // the hero shows it
 		u.home.x, u.home.sub = "hero", ""
 	} else {
 		u.home.x, u.home.sub = "routes", id

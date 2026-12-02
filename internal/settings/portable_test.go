@@ -26,7 +26,7 @@ var machineKeys = []string{
 // of the two lists, and takeMachine must agree: TestEveryKeyIsClassified
 // fails until it does.
 var portableKeys = []string{
-	"language", "accent", "appearance", "borders", "skin",
+	"language", "accent", "appearance", "borders", "skin", "heroRoute",
 	"mode", "bypass", "logLevel", "testUrl", "downloadUrl",
 	"routeTargets", "rules", "routing", "importedRouting", "commonRegions",
 	"startHidden", "traySpeed", "traySpeedTwoLines",

@@ -1497,10 +1497,11 @@ func migrateData(dir string) {
 
 // appOnly says whether next differs from old only in what the core does
 // not see: the language, starting hidden, the menu bar's speed, the theme
-// color, the appearance, the skin and the board's borders.
+// color, the appearance, the skin, the board's borders and the route its
+// first card shows.
 func appOnly(old, next settings.Settings) bool {
 	next.Language, next.StartHidden, next.Accent, next.Appearance = old.Language, old.StartHidden, old.Accent, old.Appearance
-	next.Skin, next.Borders, next.CommonRegions = old.Skin, old.Borders, old.CommonRegions
+	next.Skin, next.Borders, next.CommonRegions, next.HeroRoute = old.Skin, old.Borders, old.CommonRegions, old.HeroRoute
 	next.TraySpeed, next.TraySpeedTwoLines = old.TraySpeed, old.TraySpeedTwoLines
 	next.ToggleShortcut = old.ToggleShortcut
 	next.MCPPolicy = old.MCPPolicy                  // the MCP server's, not the core's
