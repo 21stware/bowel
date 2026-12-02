@@ -60,11 +60,15 @@ func (a *App) setupTray() {
 	} else {
 		// No menu set, so that clicks reach OnClick; the menu is set for
 		// its popup only.
-		tray.OnClick(a.togglePanel)
-		// The first click of a double click has opened the panel already:
-		// waiting the double click time before opening it would make every
-		// click that late. The click that ends it does not reach OnClick.
-		tray.OnDoubleClick(func() {
+		// A double click opens the window, as many Windows apps do. Its
+		// first click has opened the panel already: waiting the double
+		// click time before opening it would make every click that late.
+		var clicks trayClicks
+		tray.OnClick(func() {
+			if !clicks.double(time.Now(), doubleClickTime()) {
+				a.togglePanel()
+				return
+			}
 			if u := a.uiRef(); u != nil {
 				u.panelClose()
 			}
