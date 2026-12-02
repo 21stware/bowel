@@ -30,7 +30,7 @@ import (
 // (tray_rates.go). A click opens the panel
 // (ui_panel.go) under the icon; a right click, or a Control-click, the
 // menu, which takes over, switches the node and the mode without opening
-// the window.
+// the window; a double click the window, as many Windows apps do.
 
 // traySpeedEvery is how often the rates beside the icon are read while
 // nothing else shows them.
@@ -61,6 +61,15 @@ func (a *App) setupTray() {
 		// No menu set, so that clicks reach OnClick; the menu is set for
 		// its popup only.
 		tray.OnClick(a.togglePanel)
+		// The first click of a double click has opened the panel already:
+		// waiting the double click time before opening it would make every
+		// click that late. The click that ends it does not reach OnClick.
+		tray.OnDoubleClick(func() {
+			if u := a.uiRef(); u != nil {
+				u.panelClose()
+			}
+			a.showWindow()
+		})
 		tray.OnRightClick(func() {
 			if u := a.uiRef(); u != nil {
 				u.panelClose()
