@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"gopkg.in/yaml.v3"
 	"io"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -24,9 +25,11 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/robustio"
+	"golang.org/x/text/encoding/simplifiedchinese"
 )
 
 type Kind string
@@ -566,24 +569,66 @@ func parseUsage(h string) *Usage {
 	return u
 }
 
+// filenameOf names a subscription after its Content-Disposition. Panels
+// send the name in many ways, and a name shown as it came is often
+// garbled (#384): filename* (RFC 5987) comes first, whichever order the
+// parameters are in, and a plain filename is percent-decoded, decoded
+// from an RFC 2047 word, or read as GB18030 when it is not UTF-8.
 func filenameOf(cd string) string {
+	if _, params, err := mime.ParseMediaType(cd); err == nil {
+		// ParseMediaType already prefers filename* to filename.
+		if s := cleanFilename(params["filename"]); s != "" {
+			return s
+		}
+	}
+	// A header ParseMediaType refuses, as one with raw UTF-8 or spaces in
+	// an unquoted filename: read it by hand, filename* first.
+	var star, plain string
 	for _, part := range strings.Split(cd, ";") {
 		k, v, ok := strings.Cut(strings.TrimSpace(part), "=")
 		if !ok {
 			continue
 		}
-		switch strings.ToLower(k) {
+		v = strings.TrimSpace(v)
+		switch strings.ToLower(strings.TrimSpace(k)) {
 		case "filename*":
-			if _, enc, ok := strings.Cut(v, "''"); ok {
-				if s, err := url.QueryUnescape(enc); err == nil {
-					return s
+			if _, enc, ok := strings.Cut(strings.Trim(v, `"`), "''"); ok {
+				if s, err := url.PathUnescape(enc); err == nil {
+					star = s
 				}
 			}
 		case "filename":
-			return strings.Trim(v, `"`)
+			plain = strings.Trim(v, `"`)
 		}
 	}
-	return ""
+	if s := cleanFilename(star); s != "" {
+		return s
+	}
+	return cleanFilename(plain)
+}
+
+// cleanFilename decodes what a plain filename may still carry, and gives
+// "" for a name that is no text, so that the host names the subscription.
+func cleanFilename(s string) string {
+	s = strings.TrimSpace(s)
+	if strings.Contains(s, "=?") {
+		if d, err := new(mime.WordDecoder).DecodeHeader(s); err == nil {
+			s = d
+		}
+	}
+	if strings.Contains(s, "%") {
+		if d, err := url.PathUnescape(s); err == nil {
+			s = d
+		}
+	}
+	if !utf8.ValidString(s) {
+		d, err := simplifiedchinese.GB18030.NewDecoder().String(s)
+		if err != nil || !utf8.ValidString(d) || strings.ContainsRune(d, utf8.RuneError) {
+			return ""
+		}
+		s = d
+	}
+	return strings.TrimSpace(s)
 }
 
 // linkName names a provider of links after the first link's #fragment.
