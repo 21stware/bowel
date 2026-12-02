@@ -233,9 +233,11 @@ class AndroidBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = Skin.of(context);
+    // Three-button navigation sits right under the labels at its bare inset
+    // (48dp), where a gesture handle's (about 24dp) is mostly empty already.
     final inset = MediaQuery.paddingOf(context).bottom;
     return Container(
-      padding: EdgeInsets.fromLTRB(8, 10, 8, inset > 0 ? inset : 12),
+      padding: EdgeInsets.fromLTRB(8, 10, 8, inset >= 40 ? inset + 6 : (inset > 0 ? inset : 12)),
       decoration: BoxDecoration(color: l.card, border: Border(top: BorderSide(color: l.hair2))),
       child: Row(children: [
         for (final (i, it) in items.indexed)

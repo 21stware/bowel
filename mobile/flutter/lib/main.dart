@@ -102,7 +102,7 @@ class _RootState extends State<_Root> {
     if (key == _styled) return;
     _styled = key;
     final shell = Shell.instance;
-    shell.setStyle(l.accent, dark: l.darkGlass, paper: l.paper);
+    shell.setStyle(l.accent, dark: l.darkGlass, paper: l.paper, bar: l.card);
     shell.setBadge(2, on: warn, color: l.warn);
     shell.setBarHidden(barHidden);
   }

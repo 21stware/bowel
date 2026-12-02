@@ -51,6 +51,11 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Pages draw under the navigation bar, and with three-button
+        // navigation Android lays its own translucent scrim over that strip,
+        // a grey band below a dark tab bar. Flutter's bar carries the colour
+        // down instead, and the inset keeps its tabs above the buttons.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         hideFromRecents(Core.prefs(this).getString(PREF_HIDE_FROM_RECENTS, null) == "1")
     }
 

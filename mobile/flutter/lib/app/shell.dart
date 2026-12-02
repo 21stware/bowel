@@ -74,13 +74,26 @@ class Shell {
     if (native) _channel.invokeMethod('setTab', {'index': index});
   }
 
-  void setStyle(Color tint, {required bool dark, required Color paper}) {
+  /// [bar] is the colour of Flutter's own tab bar on Android, which the
+  /// system navigation bar continues.
+  void setStyle(Color tint, {required bool dark, required Color paper, Color? bar}) {
     if (native) {
       _channel.invokeMethod('setStyle', {'tint': tint.toARGB32(), 'dark': dark, 'paper': paper.toARGB32()});
       return;
     }
     // Android follows the system's light or dark, not the skin, until told.
-    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(statusBarIconBrightness: dark ? Brightness.light : Brightness.dark));
+    // From Android 15 the page runs under the navigation bar and its colour
+    // is ignored; before that the bar is opaque and takes the tab bar's.
+    // Without the contrast scrim, three-button navigation would otherwise
+    // show a grey band there.
+    final icons = dark ? Brightness.light : Brightness.dark;
+    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+      statusBarIconBrightness: icons,
+      systemNavigationBarColor: bar ?? paper,
+      systemNavigationBarDividerColor: const Color(0x00000000),
+      systemNavigationBarIconBrightness: icons,
+      systemNavigationBarContrastEnforced: false,
+    ));
   }
 
   void setBadge(int index, {required bool on, Color? color}) {
