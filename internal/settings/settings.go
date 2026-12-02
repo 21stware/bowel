@@ -33,6 +33,10 @@ type Settings struct {
 	// Skin is the interface's look as a whole: its paper and ink, faces,
 	// corners and texture (Skins). "" is the first, paper.
 	Skin string `json:"skin"`
+	// HeroRoute is the route group the home's first card shows, to watch
+	// its exit and change its node: "" is the default route (其他流量).
+	// One that is gone shows the default route (Hero).
+	HeroRoute string `json:"heroRoute,omitempty"`
 
 	// Takeover: which entries the user wants. Whether they are actually in
 	// effect is the status model's business, not stored here.
@@ -179,6 +183,16 @@ func (t Tailnet) validate() error {
 		}
 	}
 	return nil
+}
+
+// Hero is the route group the home's first card shows: HeroRoute when it
+// is one of ids, the routes there are now, and otherwise, none chosen or
+// the group deleted since, the default route.
+func (s Settings) Hero(ids []string) string {
+	if s.HeroRoute != "" && slices.Contains(ids, s.HeroRoute) {
+		return s.HeroRoute
+	}
+	return routes.Default
 }
 
 // Appearances are the choices of Appearance.

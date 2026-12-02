@@ -965,7 +965,11 @@ func (u *UI) detailHead(c *ui.Context, p *pal, cell, label string, title func(),
 	kickAt = ui.Point{X: 26, Y: 16}
 	ui.Row(c).Gap(14).Padding(16, 26, 12, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
 		ui.Column(c).Gap(4).Grow(1).Children(func() {
-			cellKicker(c, p, cell, label)
+			if cell == "hero" {
+				u.heroKicker(c, p, label)
+			} else {
+				cellKicker(c, p, cell, label)
+			}
 			title()
 		})
 		if right != nil {
@@ -1015,22 +1019,29 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 	s := u.snap
 	switch id {
 	case "hero":
-		ex, ok := u.exitNode()
+		rid := u.heroRoute()
+		ex, ok := u.heroExit(rid)
 		val, flag := i18n.T("未接管", "Not taken over"), false
 		switch {
 		case !s.Takeover.On:
-		case s.Mode == "direct":
-			val = i18n.T("直接连接", "Direct")
 		case ok:
 			val, flag = ex.Display, true
+		case s.Mode == "direct":
+			val = i18n.T("直接连接", "Direct")
 		case len(s.Nodes) == 0:
 			val = i18n.T("还没有节点", "No nodes yet")
+		case rid != routes.Default:
+			val = u.exitWord(u.route(rid))
+		}
+		label := i18n.T("当前出口", "Current exit")
+		if rid != routes.Default {
+			label = u.heroLabel(rid)
 		}
 		sub := ""
 		if ok {
 			sub = fmt.Sprintf("%s · %s · %s", fmtDelay(ex), placeName(ex), ex.Type)
 		}
-		compact(c, p, v, id, i18n.T("当前出口", "Current exit"), func(size float32) {
+		compact(c, p, v, id, label, func(size float32) {
 			u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
 				text := func() ui.Element {
 					t := disp(ui.Text(c, val), p).FontSize(size).FontWeight(600).TextColor(p.ink).ContentTransition(morphText)
@@ -1040,7 +1051,7 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 					} else {
 						t.MaxLines(2).Ellipsis("…").Tooltip(val)
 					}
-					return shimmer(t, u.pending("node:default"), p)
+					return shimmer(t, u.pending("node:"+rid), p)
 				}
 				if flag {
 					return flagged(c, p, ex, size, func() { text() })
@@ -1051,7 +1062,7 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 			if ok {
 				ui.Text(c, i18n.T("来自 ", "From ")+u.providerName(ex.Provider)).FontSize(12).TextColor(p.ink2).MaxLines(1).Ellipsis("…")
 				mode := i18n.T("手动选择", "Manual")
-				if u.route("default").Auto {
+				if u.route(rid).Auto {
 					mode = i18n.T("自动选最快", "Auto-pick fastest")
 				}
 				ui.Text(c, mode).FontSize(12).TextColor(p.ink2)
@@ -1206,10 +1217,108 @@ func (u *UI) exitNode() (NodeView, bool) {
 	return u.node(u.snap.Exit.Node)
 }
 
+// heroRoute is the route group the hero shows: the one chosen for it
+// (settings.HeroRoute), or the default route while none is or the one
+// chosen is gone or can no longer leave by a node.
+func (u *UI) heroRoute() string {
+	var ids []string
+	for _, r := range u.heroChoices() {
+		ids = append(ids, r.ID)
+	}
+	return u.shownSettings().Hero(ids)
+}
+
+// heroChoices are the route groups the hero can show, the default route
+// first: those whose exit can be chosen, as the route list opens them.
+func (u *UI) heroChoices() []RouteView {
+	var def, rest []RouteView
+	for _, r := range u.snap.Routes {
+		switch {
+		case r.Direct && (!routes.ChoosesExit(r.ID) || u.snap.Imported != nil):
+			// 直连, 拦截: nothing to watch or change
+		case r.ID == routes.Default:
+			def = append(def, r)
+		default:
+			rest = append(rest, r)
+		}
+	}
+	if u.snap.Imported == nil { // as the route list orders them
+		order := u.shownSettings().Routing.GroupOrder()
+		slices.SortStableFunc(rest, func(a, b RouteView) int {
+			return cmp.Compare(slices.Index(order, a.ID), slices.Index(order, b.ID))
+		})
+	}
+	return append(def, rest...)
+}
+
+// heroExit is the node route rid uses now, if its traffic goes through
+// one: for the default route the core's exit (exitNode), which covers a
+// chain's end; for another, its node in use.
+func (u *UI) heroExit(rid string) (NodeView, bool) {
+	if rid == routes.Default {
+		return u.exitNode()
+	}
+	r := u.route(rid)
+	if !u.snap.Takeover.On || r.Direct || u.snap.Mode == "direct" && !r.Locked {
+		return NodeView{}, false
+	}
+	n, ok := u.node(r.Node)
+	if !ok {
+		return NodeView{}, false
+	}
+	u.see(n.Name, r.Main.URL)
+	return n.On(rid), true
+}
+
+// heroLabel is the hero's title: what its route is.
+func (u *UI) heroLabel(rid string) string {
+	if rid == routes.Default {
+		return i18n.T("其他流量的出口", "Exit for other traffic")
+	}
+	return fmt.Sprintf(i18n.T("%s 的出口", "Exit for %s"), u.route(rid).Name)
+}
+
+// heroKicker is the hero's title, and the way to show another route group
+// there: pressed, it lists them. The title is drawn by the cell over its
+// stand-in, which takes the press.
+func (u *UI) heroKicker(c *ui.Context, p *pal, label string) {
+	rid := u.heroRoute()
+	say := i18n.T("换一个路由组显示", "Show another route group")
+	b := ui.ButtonBase(c.Key("hero-route")).Row().Gap(6).AlignItems(ui.Center).AlignSelf(ui.Start).Label(say).Tooltip(say)
+	col := p.faint
+	if b.Hovered() || b.Pressed() {
+		col = p.ink
+	}
+	b.Children(func() {
+		cellKicker(c, p, "hero", label)
+		chevron(c, col, false)
+	})
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		m.MaxWidth(340)
+		m.Item(i18n.T("这里显示哪个路由组的出口：", "Show the exit of:")).Disabled(true)
+		for _, r := range u.heroChoices() {
+			if m.Item(r.Name).Radio(r.ID == rid).Trailing(u.routeExit(r)).Chosen() && r.ID != rid {
+				u.setHeroRoute(r.ID)
+			}
+		}
+	})
+}
+
+// setHeroRoute shows route group rid on the hero, from now on.
+func (u *UI) setHeroRoute(rid string) {
+	if rid == routes.Default {
+		rid = ""
+	}
+	u.changeRouting(func(s *settings.Settings) { s.HeroRoute = rid }, nil)
+}
+
 func (u *UI) heroNormal(c *ui.Context, p *pal) {
 	s := u.snap
-	ex, ok := u.exitNode()
-	switching := u.pending("node:default")
+	rid := u.heroRoute()
+	r := u.route(rid)
+	chosen := rid != routes.Default // a route chosen for the hero
+	ex, ok := u.heroExit(rid)
+	switching := u.pending("node:" + rid)
 	col := pad(c, 24)
 	room := col.LayoutBounds().W - 52 // its padding
 	h := col.LayoutBounds().H
@@ -1221,7 +1330,10 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 		if !s.Takeover.On {
 			label = i18n.T("当前出口", "Current exit")
 		}
-		cellKicker(c, p, "hero", label)
+		if chosen {
+			label = u.heroLabel(rid)
+		}
+		u.heroKicker(c, p, label)
 		headline := i18n.T("直接连接", "Direct")
 		switch {
 		case !s.Takeover.On:
@@ -1230,6 +1342,10 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 			headline = ex.Display
 		case len(s.Nodes) == 0 && s.Mode != "direct":
 			headline = i18n.T("还没有节点", "No nodes yet")
+		case chosen && r.Direct:
+			headline = noNodeWord(r)
+		case chosen && s.Mode != "direct":
+			headline = u.exitWord(r) // no node it can use
 		}
 		fit := room
 		if ok && p.pick != "" && room > 10 {
@@ -1309,11 +1425,21 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 					if s.Mode == "global" {
 						note = i18n.T("全局模式下，所有流量都从这里出去。", "In global mode, all traffic leaves through here.")
 					}
+					if chosen {
+						note = fmt.Sprintf(i18n.T("%s 的流量从这里出去，约占 %d%%。", "%s traffic leaves through here, about %d%%."), r.Name, int(r.Share*100+.5))
+						if s.Mode == "global" && !r.Locked {
+							note = fmt.Sprintf(i18n.T("全局模式下 %s 的流量也走全局的出口，回到规则模式后才从这里出去。", "In global mode %s traffic takes the global exit too; back in rule mode it leaves through here."), r.Name)
+						}
+					}
 					t := ui.Text(c, note).FontSize(13.5).TextColor(p.ink2)
 					if oneNote {
 						t.MaxLines(1).Ellipsis("…").Tooltip(note)
 					}
 				})
+			case chosen && r.Direct && s.Mode != "direct":
+				ui.Text(c, fmt.Sprintf(i18n.T("%s 的流量不经过节点，约占 %d%%。", "%s traffic uses no node, about %d%%."), r.Name, int(r.Share*100+.5))).FontSize(13.5).TextColor(p.ink2)
+			case chosen && len(s.Nodes) > 0 && s.Mode != "direct":
+				ui.Text(c, fmt.Sprintf(i18n.T("%s 现在没有能用的节点：换一个节点，或者改它的节点范围。", "%s has no node it can use now: pick another, or change its range of nodes."), r.Name)).FontSize(13.5).TextColor(p.ink2)
 			case u.route("default").Direct && s.Mode == "rule" && len(s.Nodes) > 0:
 				ui.Text(c, fmt.Sprintf(i18n.T("没命中规则的流量不经过节点，约占 %d%%。命中规则的流量仍走各自的节点。", "Traffic no rule matches uses no node, about %d%%. Traffic rules match still takes its own nodes."), int(u.route("default").Share*100+.5))).FontSize(13.5).TextColor(p.ink2)
 			case s.Mode == "direct":
@@ -1355,25 +1481,27 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 			})
 			ui.Row(c).Gap(10).Margin(16, 0, 0, 0).Children(func() {
 				pill(c, p, i18n.T("换节点", "Change node"), true).OnClick(func() { u.home.x = "hero" })
-				def := u.route("default")
 				g := pill(c, p, i18n.T("自动选最快", "Auto-pick fastest"), false)
-				if def.Auto && !p.brackets() {
+				if r.Auto && !p.brackets() {
 					g.Border(1.5, p.ink)
 				}
-				picked(g, p, def.Auto)
+				picked(g, p, r.Auto)
 				g.OnClick(func() {
-					if !def.Auto {
-						u.do(func() error { return u.app.selectNode("default", "") })
+					if !r.Auto {
+						u.do(func() error { return u.app.selectNode(rid, "") })
 					}
 				})
-				if s.Mode == "rule" && s.Imported == nil {
-					pill(c, p, i18n.T("直接连接", "Direct"), false).OnClick(func() { u.setExitDirect(routes.Default, true) })
+				// A locked group never goes direct (exitChoice).
+				if s.Mode == "rule" && s.Imported == nil && (!chosen || routes.ChoosesExit(rid) && !r.Locked) {
+					pill(c, p, i18n.T("直接连接", "Direct"), false).OnClick(func() { u.setExitDirect(rid, true) })
 				}
 			})
 		} else if len(s.Nodes) == 0 && s.Mode != "direct" {
 			pill(c, p, i18n.T("添加提供商", "Add provider"), true).AlignSelf(ui.Start).OnClick(func() { u.page = "providers" })
-		} else if u.route("default").Direct && s.Mode == "rule" && s.Imported == nil {
-			pill(c, p, i18n.T("改为走节点", "Use a node"), true).AlignSelf(ui.Start).OnClick(func() { u.setExitDirect(routes.Default, false) })
+		} else if r.Direct && s.Mode == "rule" && s.Imported == nil {
+			pill(c, p, i18n.T("改为走节点", "Use a node"), true).AlignSelf(ui.Start).OnClick(func() { u.setExitDirect(rid, false) })
+		} else if chosen && !r.Direct && s.Takeover.On && s.Mode != "direct" {
+			pill(c, p, i18n.T("换节点", "Change node"), true).AlignSelf(ui.Start).OnClick(func() { u.home.x = "hero" })
 		}
 	})
 }
@@ -1470,21 +1598,25 @@ func stabilityBarsIn(c *ui.Context, p *pal, ink ui.Color, hist []int, w, h float
 }
 
 func (u *UI) heroExpanded(c *ui.Context, p *pal, w float32) {
-	ex, ok := u.exitNode()
-	u.detailHead(c, p, "hero", i18n.T("其他流量的出口", "Exit for other traffic"), func() {
+	rid := u.heroRoute()
+	ex, ok := u.heroExit(rid)
+	u.detailHead(c, p, "hero", u.heroLabel(rid), func() {
+		// The hero's exit, whichever route it shows: one element as the
+		// views change.
 		u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
 			if !ok {
-				if u.route(routes.Default).Direct {
-					return detailTitle(c, p, i18n.T("直接连接", "Direct"))
+				r := u.route(rid)
+				if r.Direct {
+					return detailTitle(c, p, noNodeWord(r))
 				}
 				return detailTitle(c, p, i18n.T("选择出口", "Choose exit"))
 			}
 			return flagged(c, p, ex, 22, func() {
-				shimmer(detailTitle(c, p, ex.Display).MaxLines(2).Ellipsis("…").Tooltip(ex.Display).ContentTransition(morphText), u.pending("node:default"), p)
+				shimmer(detailTitle(c, p, ex.Display).MaxLines(2).Ellipsis("…").Tooltip(ex.Display).ContentTransition(morphText), u.pending("node:"+rid), p)
 			})
 		})
-	}, func() { u.autoSeg(c, p, "default") })
-	u.groupExit(c, p, routes.Default, w)
+	}, func() { u.autoSeg(c, p, rid) })
+	u.groupExit(c, p, rid, w)
 }
 
 // The region bar's measures, shared by its layout and peekWidth's sums.
