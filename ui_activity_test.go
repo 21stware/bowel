@@ -436,7 +436,7 @@ func TestActivityOff(t *testing.T) {
 	u.act.conns, u.tick, u.home.hist = nil, Tick{}, nil
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	if !hasTextPart(tt, "流量现在不经过 bowel") || !tt.HasText("0 个连接") {
+	if !hasTextPart(tt, "流量现在不经过 Bowel") || !tt.HasText("0 个连接") {
 		t.Errorf("off lacks its note: %q", tt.Texts())
 	}
 	shot(t, tt, "activity-off")

@@ -598,7 +598,7 @@ func sectionNote(c *ui.Context, p *pal, s string) {
 }
 
 func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
-	sectionNote(c, p, i18n.T("bowel 自己的偏好", "bowel's own preferences"))
+	sectionNote(c, p, i18n.T("Bowel 自己的偏好", "Bowel's own preferences"))
 	optRow(c, p, i18n.T("语言", "Language"), i18n.T("界面使用的语言", "The language of the interface"), func() {
 		names := make([]string, len(i18n.Languages))
 		for i, l := range i18n.Languages {
@@ -667,7 +667,7 @@ func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
 			u.setOpt(func(s *settings.Settings) { s.Accent = v })
 		}).Margin(0, 0, 0, 6)
 	})
-	optRow(c, p, i18n.T("开机启动", "Open at login"), i18n.T("登录 Mac 时自动打开 bowel", "Open bowel when you log in to this Mac"), func() {
+	optRow(c, p, i18n.T("开机启动", "Open at login"), i18n.T("登录 Mac 时自动打开 Bowel", "Open Bowel when you log in to this Mac"), func() {
 		on := u.snap.OpenAtLogin
 		if toggle(c.Key("login"), p, &on).Label(i18n.T("开机启动", "Open at login")).Changed() {
 			u.snap.OpenAtLogin = on // shown at once; the next snapshot says what the system did
@@ -814,7 +814,7 @@ func (u *UI) inboundSection(c *ui.Context, p *pal, s settings.Settings) {
 	if gatewaySupported() && u.gatewayShownOn() && !searching() {
 		ui.Column(c).Padding(10, 0, 12, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() { u.gatewayGuide(c, p, u.settingsToast) })
 	}
-	lan := i18n.T("同一网络里的设备可以把 bowel 当代理用", "Devices on the same network can use bowel as their proxy")
+	lan := i18n.T("同一网络里的设备可以把 Bowel 当代理用", "Devices on the same network can use Bowel as their proxy")
 	if s.AllowLan && u.snap.Takeover.LanAddr != "" {
 		lan = i18n.T("其他设备连 ", "Other devices connect to ") + u.snap.Takeover.LanAddr
 	}
@@ -1082,7 +1082,7 @@ func (u *UI) tunSection(c *ui.Context, p *pal, s settings.Settings) {
 		u.optSwitch(c, p, "sysdns", i18n.T("接管系统 DNS", "Take over system DNS"), i18n.T("TUN 开着时用防火墙挡住发往其他 DNS 服务器（如路由器）的查询，让查询都进 TUN；内核停下时一起撤掉。会顺带打开严格路由", "While TUN is on, the firewall stops queries to other DNS servers (as the router's), so that they all enter TUN; gone when the core stops. Turns on strict route with it"), !s.TunKeepDNS,
 			func(s *settings.Settings, on bool) { s.TunKeepDNS = !on })
 	} else if osDNS.supported {
-		u.optSwitch(c, p, "sysdns", i18n.T("接管系统 DNS", "Take over system DNS"), i18n.T("TUN 开着时把各网络服务的 DNS 设为 223.5.5.5 等公网地址，让查询进 TUN；关闭 TUN 或退出时还原", "While TUN is on, set every network service's DNS to public addresses such as 223.5.5.5, so that queries enter TUN; put back when TUN goes off or bowel quits"), !s.TunKeepDNS,
+		u.optSwitch(c, p, "sysdns", i18n.T("接管系统 DNS", "Take over system DNS"), i18n.T("TUN 开着时把各网络服务的 DNS 设为 223.5.5.5 等公网地址，让查询进 TUN；关闭 TUN 或退出时还原", "While TUN is on, set every network service's DNS to public addresses such as 223.5.5.5, so that queries enter TUN; put back when TUN goes off or Bowel quits"), !s.TunKeepDNS,
 			func(s *settings.Settings, on bool) { s.TunKeepDNS = !on })
 	}
 	optWide(c, p, i18n.T("DNS 劫持", "DNS hijack"), i18n.T("发到这些地址的 DNS 查询交给 mihomo，如 any:53", "DNS queries to these addresses go to mihomo, as any:53"), func() {
@@ -1126,7 +1126,7 @@ func (u *UI) controllerSection(c *ui.Context, p *pal, s settings.Settings) {
 	own := u.snap.ControllerTCP
 	note := i18n.T("给 metacubexd、yacd 等网页面板一个控制接口", "A controller for web dashboards such as metacubexd and yacd")
 	if own != "" {
-		note = i18n.T("bowel 的控制接口这次改用了 TCP（", "bowel's own controller runs on TCP this time (") + own + i18n.T("），这里的设置暂不生效", "), so these do not apply")
+		note = i18n.T("Bowel 的控制接口这次改用了 TCP（", "Bowel's own controller runs on TCP this time (") + own + i18n.T("），这里的设置暂不生效", "), so these do not apply")
 	}
 	sectionNote(c, p, note)
 	optRow(c, p, i18n.T("地址", "Address"), i18n.T("如 127.0.0.1:9090；留空关闭。0.0.0.0 会让局域网也能控制，要设密钥", "As 127.0.0.1:9090; empty is off. 0.0.0.0 lets the LAN control it too, so set a secret"), func() {
@@ -1153,7 +1153,7 @@ func (u *UI) aboutSection(c *ui.Context, p *pal, _ settings.Settings) {
 		ui.Row(c).AlignItems(ui.Center).Gap(14).Padding(4, 0, 18, 0).Children(func() {
 			logoTile(c, p, 56)
 			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, "bowel").FontSize(21).FontWeight(700).TextColor(p.ink)
+				ui.Text(c, "Bowel").FontSize(21).FontWeight(700).TextColor(p.ink)
 				ui.Text(c, moho).FontSize(12.5).TextColor(p.mute)
 			})
 		})
@@ -1188,7 +1188,7 @@ func (u *UI) aboutSection(c *ui.Context, p *pal, _ settings.Settings) {
 		btn(c.Key("docs"), p, i18n.T("使用指南", "User guide")).OnClick(func() { u.browse(docsURL()) })
 	})
 	u.updateRow(c, p)
-	optRow(c, p, i18n.T("运行配置", "Running config"), i18n.T("bowel 生成、mihomo 正在用的配置文件", "The config file bowel writes and mihomo runs on"), func() {
+	optRow(c, p, i18n.T("运行配置", "Running config"), i18n.T("Bowel 生成、mihomo 正在用的配置文件", "The config file Bowel writes and mihomo runs on"), func() {
 		btn(c.Key("reveal"), p, revealLabel()).OnClick(func() {
 			if u.app != nil {
 				go func() {
@@ -1199,7 +1199,7 @@ func (u *UI) aboutSection(c *ui.Context, p *pal, _ settings.Settings) {
 			}
 		})
 	})
-	optRow(c, p, i18n.T("恢复默认", "Restore defaults"), i18n.T("内核的选项回到 bowel 的默认；端口、局域网、接管和语言不变", "The core's options go back to bowel's defaults; the port, LAN, takeover and language stay"), func() {
+	optRow(c, p, i18n.T("恢复默认", "Restore defaults"), i18n.T("内核的选项回到 Bowel 的默认；端口、局域网、接管和语言不变", "The core's options go back to Bowel's defaults; the port, LAN, takeover and language stay"), func() {
 		btn(c.Key("reset"), p, i18n.T("恢复默认", "Restore defaults")).OnClick(func() {
 			u.setOpt((*settings.Settings).ResetCore)
 		})

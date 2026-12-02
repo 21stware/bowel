@@ -21,7 +21,7 @@ func (a *App) providerTools() []mcp.Tool {
 	return []mcp.Tool{
 		{
 			Name: "provider_add", Title: "Add a provider",
-			Description: "Adds a provider: a subscription URL or a node link (source), or a file on the machine bowel runs on (file, an absolute path; not over HTTP, where that machine's files are not yours). A subscription link is the user's: ask them for it and never invent one. Its URL holds a token: the answer and any error name it by its host only, and so should you.",
+			Description: "Adds a provider: a subscription URL or a node link (source), or a file on the machine Bowel runs on (file, an absolute path; not over HTTP, where that machine's files are not yours). A subscription link is the user's: ask them for it and never invent one. Its URL holds a token: the answer and any error name it by its host only, and so should you.",
 			Input:       obj(map[string]any{"source": str("A subscription URL or a node link."), "file": str("An absolute path.")}),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 				var p struct{ Source, File string }
@@ -32,7 +32,7 @@ func (a *App) providerTools() []mcp.Tool {
 					return nil, errors.New("give source or file")
 				}
 				if p.File != "" && isRemote(s) {
-					return nil, errors.New(i18n.T("通过 HTTP 连接时不能添加 bowel 所在机器上的文件：请用订阅链接或节点链接（source）", "Over HTTP, a file on the machine bowel runs on can't be added: give a subscription URL or a node link (source)"))
+					return nil, errors.New(i18n.T("通过 HTTP 连接时不能添加 Bowel 所在机器上的文件：请用订阅链接或节点链接（source）", "Over HTTP, a file on the machine Bowel runs on can't be added: give a subscription URL or a node link (source)"))
 				}
 				detail := p.File
 				if p.Source != "" {

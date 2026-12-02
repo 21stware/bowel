@@ -506,10 +506,10 @@ policy:
 - 可选接收 `clash://install-config?url=…`：粘贴和扫码时 `provider.Unwrap` 已经认得这类安装链接。注册 `clash://` 会和装着的其他 Clash 客户端抢，所以在设置里由用户打开，默认不注册。
 - **从不悄悄生效。** 任何网页都能触发这种链接。Moho 打开窗口，显示来源的域名、包里有什么（网站几个、应用哪些）、它要的策略，等用户确认；订阅也一样，显示来源域名再添加。
 
-| 平台 | 怎么注册 | 链接怎么到 bowel |
+| 平台 | 怎么注册 | 链接怎么到 Bowel |
 |---|---|---|
 | Windows | `HKCU\Software\Classes\bowel` | 命令行参数 |
-| macOS | Info.plist 的 `CFBundleURLTypes` | Apple 事件（`application:openURLs:`），不是命令行参数：要 MyGo 转给 bowel |
+| macOS | Info.plist 的 `CFBundleURLTypes` | Apple 事件（`application:openURLs:`），不是命令行参数：要 MyGo 转给 Bowel |
 | Linux | `.desktop` 里写 `MimeType=x-scheme-handler/bowel;`，`Exec=bowel %u` | 命令行参数 |
 | Android | `intent-filter`（`<data android:scheme="bowel"/>`） | Intent |
 
@@ -593,7 +593,7 @@ policy:
 |---|---|---|---|
 | a | DNS | 原来：默认 fake-ip；上游是国内的 DoH（doh.pub、dns.alidns.com），用 223.5.5.5、119.29.29.29 查它们自己的地址，都从本机网络直接问；「DNS 遵循规则」（`respect-rules`）默认关。A / AAAA 以外的查询（比如 HTTPS 记录）不回假地址，而是从真实 IP 问上游：锁定组的域名就这样被看到。**已补**（#236）：锁定组的域名（后缀、整个域名、GeoSite、域名或整条规则的规则集）加了 `nameserver-policy`，服务器后面带 `#<组名>`，查询经这个组的节点发出，没有节点可走就不问；走不了代理的服务器（system、DHCP、tailnet 的）不放进去 | 还剩：关键词规则和应用规则说不出域名。只写了应用的服务（应用代理做出来的就是这种），它的 A / AAAA 以外的查询照旧直接问。提案：从活动页记下这个应用连过的域名，提议加进服务的网站；关键词提议改写成后缀 |
 | b | IPv6 | 原来：内核的 IPv6 关着时，TUN 没有 IPv6 地址，不接 `2000::/3` 和 `::/0` 的其余部分：应用直接用 IPv6 连出去，绕过锁定。**已补**（#236）：有组锁定、开着 TUN 时，TUN 也接 IPv6，和 IPv4 一样过规则：锁定组的只走节点，其余照旧从本机出去；DNS 仍不回 IPv6 地址，应用照旧用 IPv4。用的是"接进 TUN"，没用 strict-route。Android 不用补：VPN 没给路由的地址族，系统直接拦下 | — |
-| c | Moho 退出、内核崩溃之后 | 规则随内核一起没了，流量回到本机网络（锁定的说明里已经写着"退出 bowel 后不再拦截"） | 用系统防火墙：Windows WFP、macOS pf、Linux nftables，要管理员权限。Android 用系统的「始终开启的 VPN」和「屏蔽未使用 VPN 的连接」，Moho 引导用户去打开 |
+| c | Moho 退出、内核崩溃之后 | 规则随内核一起没了，流量回到本机网络（锁定的说明里已经写着"退出 Bowel 后不再拦截"） | 用系统防火墙：Windows WFP、macOS pf、Linux nftables，要管理员权限。Android 用系统的「始终开启的 VPN」和「屏蔽未使用 VPN 的连接」，Moho 引导用户去打开 |
 | d | UDP | **已补**（#236）：锁定组的每条规则后面跟一行同样匹配的 UDP，送去 REJECT。节点带得了 UDP 的照走，带不了的拦下，QUIC 退回 TCP | — |
 
 ### 9.14 各平台

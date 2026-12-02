@@ -423,7 +423,7 @@ func setColimaProxies(text string, lines []string) (string, error) {
 	at := slices.IndexFunc(all, colimaDockerKey.MatchString)
 	if at < 0 {
 		if slices.ContainsFunc(all, func(l string) bool { return strings.HasPrefix(l, "docker:") }) {
-			return "", errors.New("colima.yaml: docker is not in a form bowel can add to")
+			return "", errors.New("colima.yaml: docker is not in a form Bowel can add to")
 		}
 		return appended(text, append([]string{"docker:"}, lines...)), nil
 	}
@@ -910,7 +910,7 @@ func Apply(o Options, id string) error {
 	case Shell:
 		rel := o.shellRel()
 		if rel == "" {
-			return errors.New(i18n.T("bowel 只会接入 zsh 和 bash 的终端环境", "bowel only connects the terminals of zsh and bash"))
+			return errors.New(i18n.T("Bowel 只会接入 zsh 和 bash 的终端环境", "Bowel only connects the terminals of zsh and bash"))
 		}
 		if o.netcat() == "" && o.shell() != "bash" {
 			return errNoNetcat()

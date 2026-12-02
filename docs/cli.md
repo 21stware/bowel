@@ -1,6 +1,6 @@
 # Command line
 
-The same program is a command line for the running bowel. How to put it in your `PATH`, and the commands most people need, are in the [README](../README.md#command-line); this page has the rest.
+The same program is a command line for the running Bowel. How to put it in your `PATH`, and the commands most people need, are in the [README](../README.md#command-line); this page has the rest.
 
 ## Full screen
 
@@ -8,7 +8,7 @@ The same program is a command line for the running bowel. How to put it in your 
 
 ## In a status bar
 
-`bowel bar` prints a line a second for waybar (Omarchy's top bar, and Hyprland's and Sway's usual one): the speeds now as the text, the state, mode, takeover, each route's node and today's traffic in the tooltip, and the classes `on`, `off`, `paused` or `stopped`, plus `degraded` or `error`, to style it by. It is started once and goes on while bowel restarts or isn't running. Running the program again without a command brings the window up, so a click can open it:
+`bowel bar` prints a line a second for waybar (Omarchy's top bar, and Hyprland's and Sway's usual one): the speeds now as the text, the state, mode, takeover, each route's node and today's traffic in the tooltip, and the classes `on`, `off`, `paused` or `stopped`, plus `degraded` or `error`, to style it by. It is started once and goes on while Bowel restarts or isn't running. Running the program again without a command brings the window up, so a click can open it:
 
 ```jsonc
 // ~/.config/waybar/config.jsonc: add "custom/bowel" to a modules list too
@@ -23,7 +23,7 @@ The same program is a command line for the running bowel. How to put it in your 
 
 ## Route groups
 
-Everything the window's route group list does is here too, so a bowel under `bowel daemon` or in Docker can be set up without it. `bowel route show` lists the groups in the order they apply, each with its strategy and main test site; `bowel route show <group>` has one whole: its strategy, range, backup order, the node in use, test sites, services and your rules. A group is named by its ID or its name.
+Everything the window's route group list does is here too, so a Bowel under `bowel daemon` or in Docker can be set up without it. `bowel route show` lists the groups in the order they apply, each with its strategy and main test site; `bowel route show <group>` has one whole: its strategy, range, backup order, the node in use, test sites, services and your rules. A group is named by its ID or its name.
 
 ```bash
 bowel route new Netflix --before media            # a group of your own: the fastest node, no rules yet
@@ -42,7 +42,7 @@ bowel route remove Video --to media               # its services and rules go to
 
 Fastest applies the region, Provider, and node filters together. Use `--except` to exclude listed Providers. Use `--nodes` to specify individual nodes, add `--except-nodes` to exclude them, or use `--only-nodes` to switch back to including them. `--nodes all` clears the node filter. Lists take commas or a JSON list (`'["a, b","c"]'`) for names with commas. A new main test site is first tried through the node the group uses, and refused if it fails there. Other, Direct and Block always exist and keep their names, and Other stays last; Direct and Block never use a node, so they have no strategy or test sites.
 
-While a Provider's own config routes the traffic, the groups are that config's: these commands refuse, `bowel route use` still picks a member of one of its select groups, and `bowel routing bowel` goes back to bowel's own groups, which are kept meanwhile. `bowel routing <provider>` uses that config's routing, and `bowel routing` says which is in use.
+While a Provider's own config routes the traffic, the groups are that config's: these commands refuse, `bowel route use` still picks a member of one of its select groups, and `bowel routing bowel` goes back to Bowel's own groups, which are kept meanwhile. `bowel routing <provider>` uses that config's routing, and `bowel routing` says which is in use.
 
 In `bowel tui`, on a route's row of the overview, `s` sets its strategy, `J` and `K` move it down and up, `e` edits its test sites, `R` renames and `d` deletes it, and `n` makes a new group; in its node list, `o` puts a node in the backup order or takes it out. Agents have the same as MCP tools (`list_route_groups`, `create_route_group`, `move_route_group`, `set_route_strategy`, `set_route_sites`, `rename_route_group`, `delete_route_group`, `set_routing_source`), under the same policy as their other changes.
 
@@ -54,11 +54,11 @@ A port is this computer's alone unless its entry says `"lan": true`: `bowel sett
 
 ## In scripts
 
-Every command has `--help` with examples. Reading commands take `--json`, and `logs -f` and `conns --watch` print one JSON object per line with it. Colors and progress go away when the output is not a terminal or `NO_COLOR` is set. Exit codes are 0 for done, 1 when it failed (for example bowel isn't running) and 2 for a wrong command line. `bowel completion bash|zsh|fish|powershell` prints a completion script.
+Every command has `--help` with examples. Reading commands take `--json`, and `logs -f` and `conns --watch` print one JSON object per line with it. Colors and progress go away when the output is not a terminal or `NO_COLOR` is set. Exit codes are 0 for done, 1 when it failed (for example Bowel isn't running) and 2 for a wrong command line. `bowel completion bash|zsh|fish|powershell` prints a completion script.
 
 ## Without a window
 
-`bowel daemon` runs bowel with no window, menu bar icon or Dock icon: the core, the monitors and the command line's socket only. It stays in the foreground and stops on SIGINT, SIGTERM or `bowel stop`, putting the system proxy back as the app does, so systemd, launchd or a service wrapper can keep it. `BOWEL_DATA_DIR` (or `--data-dir`) gives it a data folder of its own. The daemon does not update itself. Opening the app while the daemon runs does nothing: stop the daemon first.
+`bowel daemon` runs Bowel with no window, menu bar icon or Dock icon: the core, the monitors and the command line's socket only. It stays in the foreground and stops on SIGINT, SIGTERM or `bowel stop`, putting the system proxy back as the app does, so systemd, launchd or a service wrapper can keep it. `BOWEL_DATA_DIR` (or `--data-dir`) gives it a data folder of its own. The daemon does not update itself. Opening the app while the daemon runs does nothing: stop the daemon first.
 
 `bowel health` exits 0 when the daemon answers, the core runs and its port accepts connections, and 1 otherwise, for a service manager's or Docker's health check. In a container (`BOWEL_CONTAINER` set), the first start opens the proxy to private addresses and leaves the system proxy alone; the environment variables it reads, and running it in Docker, are in [docker.md](docker.md).
 
@@ -72,7 +72,7 @@ Restart=on-failure
 
 ## Agents
 
-With `BOWEL_MCP_HTTP` set (`:7900`, say), bowel also serves MCP over HTTP at `/mcp`, for agents on other machines, behind a bearer token kept in the data folder; `bowel mcp token` prints it and the lines that add bowel to Claude Code and other clients (`--name bowel-home` names the server, for an agent that drives several bowels). `BOWEL_MCP_TOKEN` gives a token of your own. `BOWEL_MCP_TLS=on` makes it HTTPS with a self-signed certificate, which `bowel mcp cert` prints for clients to trust; [mcp-http.md](mcp-http.md) has the rest.
+With `BOWEL_MCP_HTTP` set (`:7900`, say), Bowel also serves MCP over HTTP at `/mcp`, for agents on other machines, behind a bearer token kept in the data folder; `bowel mcp token` prints it and the lines that add Bowel to Claude Code and other clients (`--name bowel-home` names the server, for an agent that drives several bowels). `BOWEL_MCP_TOKEN` gives a token of your own. `BOWEL_MCP_TLS=on` makes it HTTPS with a self-signed certificate, which `bowel mcp cert` prints for clients to trust; [mcp-http.md](mcp-http.md) has the rest.
 
 Commands you type are not asked about. A command run by an agent (Claude Code, Codex, Cursor and others are recognised by their environment) follows the same policy as MCP: ask, allow or deny. The daemon has no window to ask in, so under "ask" it refuses an agent's change; allow them with `bowel settings set mcpPolicy allow`, which only you can run.
 

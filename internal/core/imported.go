@@ -156,7 +156,7 @@ func (im *Imported) check(local func(name string) []string) error {
 				return errors.New(i18n.T("这份配置里有没有名字的节点或路由组", "This config has a node or route group without a name"))
 			}
 			if n == ProbeGroup {
-				return fmt.Errorf(i18n.T("「%s」这个名字是 bowel 自己用的", "The name %s is bowel's own"), n)
+				return fmt.Errorf(i18n.T("「%s」这个名字是 Bowel 自己用的", "The name %s is Bowel's own"), n)
 			}
 			known[n] = true
 		}

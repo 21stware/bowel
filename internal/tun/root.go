@@ -67,8 +67,8 @@ func deviceReady(dev, status string) error {
 		return nil // not known: the core will tell
 	}
 	if have, known := effectiveCap(string(b), capNetAdmin); known && !have {
-		return errors.New(i18n.T("bowel 以 root 运行，但没有 NET_ADMIN 权限，TUN 建不起来。在容器里运行时，请加上 --cap-add NET_ADMIN 和 --device /dev/net/tun",
-			"bowel runs as root without NET_ADMIN, so TUN can't be made. In a container, run it with --cap-add NET_ADMIN and --device /dev/net/tun"))
+		return errors.New(i18n.T("Bowel 以 root 运行，但没有 NET_ADMIN 权限，TUN 建不起来。在容器里运行时，请加上 --cap-add NET_ADMIN 和 --device /dev/net/tun",
+			"Bowel runs as root without NET_ADMIN, so TUN can't be made. In a container, run it with --cap-add NET_ADMIN and --device /dev/net/tun"))
 	}
 	return nil
 }

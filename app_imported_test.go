@@ -716,7 +716,7 @@ func TestImportedDialerProxy(t *testing.T) {
 	}
 
 	if got := missing(); len(got) != 1 || got["Home"] != "Entry" {
-		t.Fatalf("under bowel's routing: %v", got)
+		t.Fatalf("under Bowel's routing: %v", got)
 	}
 	// The core says the same when asked to use the node.
 	if listed() == nil {
@@ -743,7 +743,7 @@ func TestImportedDialerProxy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := missing(); got["Home"] != "Entry" {
-		t.Errorf("back under bowel's routing: %v", got)
+		t.Errorf("back under Bowel's routing: %v", got)
 	}
 }
 

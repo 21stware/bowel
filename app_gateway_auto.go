@@ -113,7 +113,7 @@ func errNoRouter() error {
 }
 
 func errOtherLAN() error {
-	return errors.New(i18n.T("这不是开启时的那个局域网，bowel 在这里不分配地址。要在这里用，先关闭再重新开启", "This isn't the LAN it was turned on for, so bowel hands out no addresses here. To use it here, turn it off and on again"))
+	return errors.New(i18n.T("这不是开启时的那个局域网，Bowel 在这里不分配地址。要在这里用，先关闭再重新开启", "This isn't the LAN it was turned on for, so Bowel hands out no addresses here. To use it here, turn it off and on again"))
 }
 
 // lanID names a LAN so that another one is told from it: its network, its
@@ -427,7 +427,7 @@ func (a *App) syncDHCP() {
 		au.cancel()
 		au.srv, au.cancel, au.key, au.lan = nil, nil, "", ""
 		au.clear, au.clearLAN = "", ""
-		au.err = fmt.Errorf(i18n.T("%s 也在分配地址，设备会在两边之间来回，bowel 已停止分配", "%s hands out addresses too, so devices would go between the two: bowel stopped handing them out"), joinAddrs(au.others))
+		au.err = fmt.Errorf(i18n.T("%s 也在分配地址，设备会在两边之间来回，Bowel 已停止分配", "%s hands out addresses too, so devices would go between the two: Bowel stopped handing them out"), joinAddrs(au.others))
 		return
 	}
 	if au.srv != nil && (!want || key != au.key || n.DHCP || n.Router == "" || !sameLAN(au.lan, id) || !sameLAN(s.GatewayAutoLAN, id)) {
@@ -536,7 +536,7 @@ func (a *App) clearToServe(key string) {
 	case check.key != key || !sameLAN(a.settings.Get().GatewayAutoLAN, check.lan):
 		au.err = errOtherLAN()
 	case len(check.others) > 0:
-		au.err = fmt.Errorf(i18n.T("%s 在分配地址，bowel 没有开始分配。关闭它的 DHCP 后会自动继续", "%s hands out addresses, so bowel didn't start to. It goes on by itself once that DHCP is off"), joinAddrs(check.others))
+		au.err = fmt.Errorf(i18n.T("%s 在分配地址，Bowel 没有开始分配。关闭它的 DHCP 后会自动继续", "%s hands out addresses, so Bowel didn't start to. It goes on by itself once that DHCP is off"), joinAddrs(check.others))
 	default:
 		au.clear, au.clearLAN, au.clearAt = check.key, check.lan, time.Now()
 	}

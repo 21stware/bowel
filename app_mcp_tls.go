@@ -112,7 +112,7 @@ func mcpHTTPTLS(dataDir string, getenv func(string) string, create bool) (*mcpTL
 	case err != nil && !errors.Is(err, os.ErrNotExist):
 		return nil, err
 	case !create:
-		return nil, fmt.Errorf("no certificate in %s yet: bowel makes it when it starts with %s=on", path, mcpTLSEnv)
+		return nil, fmt.Errorf("no certificate in %s yet: Bowel makes it when it starts with %s=on", path, mcpTLSEnv)
 	default:
 		if pair, err = makeTLSPair(path, mcpTLSNames(hosts, getenv)); err != nil {
 			return nil, err

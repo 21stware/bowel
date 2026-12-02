@@ -479,7 +479,7 @@ func writeHelp(w io.Writer, path []*Command) {
 	}
 	if len(path) == 1 {
 		fmt.Fprintln(w)
-		fmt.Fprintln(w, i18n.T("不带命令时打开应用。用 `bowel <命令> --help` 查看某个命令。", "Without a command the app opens. See `bowel <command> --help` for a command."))
+		fmt.Fprintln(w, i18n.T("不带命令时打开应用。用 `Bowel <命令> --help` 查看某个命令。", "Without a command the app opens. See `Bowel <command> --help` for a command."))
 	}
 }
 

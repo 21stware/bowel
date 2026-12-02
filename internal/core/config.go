@@ -400,7 +400,7 @@ func BuildConfig(in Input) ([]byte, error) {
 		}
 		for name, p := range im.ProxyProviders {
 			if _, taken := providers[name]; taken {
-				return nil, fmt.Errorf(i18n.T("「%s」这个名字是 bowel 自己用的", "The name %s is bowel's own"), name)
+				return nil, fmt.Errorf(i18n.T("「%s」这个名字是 Bowel 自己用的", "The name %s is Bowel's own"), name)
 			}
 			providers[name] = p
 			use = append(use, name) // the probe has to reach these nodes too

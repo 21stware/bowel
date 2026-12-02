@@ -383,7 +383,7 @@ func TestCheckLeavesOutOwnServer(t *testing.T) {
 	// Another program on this computer hands out addresses.
 	l.set(func(l *lanFake) { l.others = []netip.Addr{self} })
 	if others, err := a.checkDHCP(); err != nil || len(others) != 1 || others[0] != self {
-		t.Fatalf("a server on this computer that is not bowel's: %v, %v", others, err)
+		t.Fatalf("a server on this computer that is not Bowel's: %v, %v", others, err)
 	}
 	if err := a.setGatewayAuto(true); err == nil || !strings.Contains(err.Error(), self.String()) {
 		t.Fatalf("turned on beside it: %v", err)
@@ -417,7 +417,7 @@ func TestCheckLeavesOutOwnServer(t *testing.T) {
 		t.Fatal("the server did not start during the check")
 	}
 	if err != nil || len(others) != 0 {
-		t.Fatalf("bowel's own server reported as another: %v, %v", others, err)
+		t.Fatalf("Bowel's own server reported as another: %v, %v", others, err)
 	}
 	if v := a.autoView(a.settings.Get(), true); v.Status != "on" || len(v.Servers) != 0 {
 		t.Fatalf("view: %+v", v)

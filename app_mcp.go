@@ -116,7 +116,7 @@ func startOwnApp() error {
 	if runtime.GOOS == "darwin" {
 		bundle := filepath.Dir(filepath.Dir(filepath.Dir(exe))) // X.app/Contents/MacOS/x
 		if !strings.HasSuffix(bundle, ".app") {
-			return errors.New("not inside an .app; start bowel first")
+			return errors.New("not inside an .app; start Bowel first")
 		}
 		return nowindow.Command("open", "-g", bundle).Run()
 	}
@@ -190,7 +190,7 @@ var askAgent = func(ctx context.Context, client, what, detail string) (ok, remem
 		mygo.App.Focus() // from the menu bar, the dialog must come to the front
 		r, err := mygo.Dialog.Message(mygo.MessageOptions{
 			Type:          mygo.MessageQuestion,
-			Message:       fmt.Sprintf(i18n.T("%s 想修改 bowel：%s", "%s wants to change bowel: %s"), client, what),
+			Message:       fmt.Sprintf(i18n.T("%s 想修改 Bowel：%s", "%s wants to change bowel: %s"), client, what),
 			Detail:        detail,
 			Buttons:       []string{i18n.T("允许", "Allow"), i18n.T("拒绝", "Deny")},
 			DefaultButton: 0, CancelButton: 1,
@@ -223,8 +223,8 @@ func (a *App) approve(ctx context.Context, s *mcp.Session, what words, detail st
 		return nil
 	case "deny":
 		a.noteAgentChange(agentChange{At: time.Now(), Client: s.Name(), What: what, Outcome: "denied"})
-		return unattendedNote(s, errors.New(i18n.T("bowel 设置为不允许 agent 做变更（设置 > MCP）。请让用户自己修改，或请用户改这项设置。",
-			"bowel is set not to let agents make changes (Settings > MCP). Ask the user to make the change, or to change that setting.")))
+		return unattendedNote(s, errors.New(i18n.T("Bowel 设置为不允许 agent 做变更（设置 > MCP）。请让用户自己修改，或请用户改这项设置。",
+			"Bowel is set not to let agents make changes (Settings > MCP). Ask the user to make the change, or to change that setting.")))
 	}
 	if s.Get("allowed") == true {
 		return nil
@@ -643,8 +643,8 @@ func (a *App) whitelistView(s settings.Settings) map[string]any {
 		"lan":    s.LanAllowedIPs,
 		"about": map[string]string{
 			"direct": "Your rules sending traffic to the direct route: it goes out without a proxy, through the core.",
-			"bypass": "The system proxy's exceptions: apps that follow the system proxy don't send these to bowel at all.",
-			"lan":    "Addresses on the LAN allowed to use bowel's proxy port when allowLan is on.",
+			"bypass": "The system proxy's exceptions: apps that follow the system proxy don't send these to Bowel at all.",
+			"lan":    "Addresses on the LAN allowed to use Bowel's proxy port when allowLan is on.",
 		},
 	}
 }
@@ -687,14 +687,14 @@ func (a *App) mcpServer() *mcp.Server {
 		routeIDs[i] = r.ID
 	}
 	// No enum: groups made after the server started are routes too.
-	routeArg := str("A route's id (" + strings.Join(routeIDs, ", ") + " when bowel started; list_routes has them now), or its name.")
+	routeArg := str("A route's id (" + strings.Join(routeIDs, ", ") + " when Bowel started; list_routes has them now), or its name.")
 	srv := &mcp.Server{
-		Name: "bowel", Title: "bowel", Version: mygo.App.Version(),
+		Name: "bowel", Title: "Bowel", Version: mygo.App.Version(),
 		Instructions: mcpInstructions,
 		Tools: []mcp.Tool{
 			{
 				Name: "get_status", Title: "Status", ReadOnly: true,
-				Description: "bowel's state now: the one light (ok, degraded, error, off) and its issue, the core, the mode, the takeover (system proxy, TUN, port, LAN), each route's node, and today's traffic.",
+				Description: "Bowel's state now: the one light (ok, degraded, error, off) and its issue, the core, the mode, the takeover (system proxy, TUN, port, LAN), each route's node, and today's traffic.",
 				Run: func(ctx context.Context, s *mcp.Session, _ json.RawMessage) (any, error) {
 					snap, t := a.snapshot(), a.tick()
 					return map[string]any{
@@ -717,7 +717,7 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "list_routes", Title: "Routes and nodes", ReadOnly: true,
-				Description: "The routes (kinds of traffic: default, ai, media, dev, direct) with the node each uses, and every node with its last delay and location. Every node can serve every proxied route. A route's sites are its test sites, the main one first, as the node it uses did on each: delayMs 0 is a failed test, and refusedBySite says the site answered and turned that exit away rather than nothing answering (api.openai.com and api.anthropic.com do so for exits they don't serve), so another node may do where this one doesn't; an automatic route does not choose a node its main site refuses. When a provider's own config routes the traffic, `imported` has its groups, the routes are those groups that rules point at, and only select groups can change. Its unusedSettings are the parts of that config that act on traffic and are not used (dns, hosts, tun, listeners, ports and the like): bowel's own settings do those.",
+				Description: "The routes (kinds of traffic: default, ai, media, dev, direct) with the node each uses, and every node with its last delay and location. Every node can serve every proxied route. A route's sites are its test sites, the main one first, as the node it uses did on each: delayMs 0 is a failed test, and refusedBySite says the site answered and turned that exit away rather than nothing answering (api.openai.com and api.anthropic.com do so for exits they don't serve), so another node may do where this one doesn't; an automatic route does not choose a node its main site refuses. When a provider's own config routes the traffic, `imported` has its groups, the routes are those groups that rules point at, and only select groups can change. Its unusedSettings are the parts of that config that act on traffic and are not used (dns, hosts, tun, listeners, ports and the like): Bowel's own settings do those.",
 				Run: func(ctx context.Context, s *mcp.Session, _ json.RawMessage) (any, error) {
 					snap := a.snapshot()
 					out := map[string]any{"routes": a.mcpRoutes(snap), "nodes": mcpNodes(snap, routes.Default)}
@@ -746,7 +746,7 @@ func (a *App) mcpServer() *mcp.Server {
 						return nil, err
 					}
 					if a.importedNow() != nil {
-						return map[string]any{"target": p.Target, "sure": false, "note": "An imported config's own rules are in use; bowel can't evaluate them. Use list_connections to see which rule each connection matched."}, nil
+						return map[string]any{"target": p.Target, "sure": false, "note": "An imported config's own rules are in use; Bowel can't evaluate them. Use list_connections to see which rule each connection matched."}, nil
 					}
 					host := p.Target
 					if r, err := routes.ParseRule(routes.KindDomain, host, ""); err == nil {
@@ -941,7 +941,7 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "set_takeover", Title: "Set the takeover", Destructive: true,
-				Description: "Turns bowel's takeover of this Mac's traffic on or off, and chooses its entries: the system proxy and TUN (all traffic; the first time macOS asks the user for an administrator's password). Give only what should change. Asking for TUN on while its status is error tries its core again.",
+				Description: "Turns Bowel's takeover of this Mac's traffic on or off, and chooses its entries: the system proxy and TUN (all traffic; the first time macOS asks the user for an administrator's password). Give only what should change. Asking for TUN on while its status is error tries its core again.",
 				Input: obj(map[string]any{
 					"enabled":     map[string]any{"type": "boolean", "description": "Take over traffic at all (false pauses it, keeping the entries)."},
 					"systemProxy": map[string]any{"type": "boolean", "description": "Use the system proxy."},
@@ -1016,19 +1016,19 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "retake_system_proxy", Title: "Take the system proxy over again", Destructive: true,
-				Description: "Points the system proxy back at bowel when takeover wants it and it points elsewhere (status hijacked or error). set_takeover does nothing here, as the setting has not changed. What the system had before bowel stays saved, to be put back when bowel quits.",
+				Description: "Points the system proxy back at Bowel when takeover wants it and it points elsewhere (status hijacked or error). set_takeover does nothing here, as the setting has not changed. What the system had before Bowel stays saved, to be put back when Bowel quits.",
 				Input:       obj(map[string]any{}),
 				Run: func(ctx context.Context, s *mcp.Session, _ json.RawMessage) (any, error) {
 					st := a.settings.Get()
 					if !a.takeoverOn(st) || !st.SystemProxy {
-						return nil, errors.New("bowel is not set to use the system proxy: turn it on with set_takeover")
+						return nil, errors.New("Bowel is not set to use the system proxy: turn it on with set_takeover")
 					}
 					cur, err := osProxy.check(st.MixedPort)
 					if err != nil {
 						return nil, err
 					}
 					if cur.Ours {
-						return "Nothing to change: the system proxy points at bowel.", nil
+						return "Nothing to change: the system proxy points at Bowel.", nil
 					}
 					detail := fmt.Sprintf("system proxy → 127.0.0.1:%d", st.MixedPort)
 					if err := a.change(ctx, s, words{"重新接管系统代理", "Take the system proxy over again"}, detail, a.retake); err != nil {
@@ -1079,7 +1079,7 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "lock_route", Title: "Lock or unlock a route's exit",
-				Description: "The exit lock of a route group: locked, its traffic only goes through a node, and is refused rather than sent direct when no node can carry it, in global and direct mode it keeps its own rules and node, and while takeover is off the system proxy stays on bowel so that its traffic is refused. Not for the default route, direct or reject, nor under an imported config.",
+				Description: "The exit lock of a route group: locked, its traffic only goes through a node, and is refused rather than sent direct when no node can carry it, in global and direct mode it keeps its own rules and node, and while takeover is off the system proxy stays on Bowel so that its traffic is refused. Not for the default route, direct or reject, nor under an imported config.",
 				Input:       obj(map[string]any{"route": routeArg, "locked": map[string]any{"type": "boolean"}}, "route", "locked"),
 				Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 					var p struct {
@@ -1090,7 +1090,7 @@ func (a *App) mcpServer() *mcp.Server {
 						return nil, err
 					}
 					if a.importedNow() != nil {
-						return nil, errors.New(i18n.T("导入的配置里没有 bowel 的路由组，不能锁定出口", "An imported config has none of bowel's route groups, so no exit can be locked"))
+						return nil, errors.New(i18n.T("导入的配置里没有 Bowel 的路由组，不能锁定出口", "An imported config has none of Bowel's route groups, so no exit can be locked"))
 					}
 					r, err := a.findRoute(p.Route)
 					if err != nil {
@@ -1483,13 +1483,13 @@ func (a *App) whitelistEdit(ctx context.Context, s *mcp.Session, raw json.RawMes
 	return out, nil
 }
 
-const mcpInstructions = `bowel is the user's client for the mihomo proxy core, on their computer or on a server; get_status's headless is true when it runs with no window (a daemon, or a container). Providers supply nodes; routes are kinds of traffic (default, ai, media, dev, direct), each proxied route using one node or picking the fastest itself ("auto"). The user's own rules come before the built-in ones.
+const mcpInstructions = `Bowel is the user's client for the mihomo proxy core, on their computer or on a server; get_status's headless is true when it runs with no window (a daemon, or a container). Providers supply nodes; routes are kinds of traffic (default, ai, media, dev, direct), each proxied route using one node or picking the fastest itself ("auto"). The user's own rules come before the built-in ones.
 
 Read freely: get_status first, then get_settings, list_routes, list_rules, explain, list_connections, get_logs, get_whitelists, get_dev_network.
 
-Changes (set_mode, set_takeover, retake_system_proxy, select_node, lock_route, add_rule, remove_rule, whitelist_add/remove, update_settings, update_providers, flush_dns) follow the user's policy: by default bowel asks the user in a dialog, which may take a while; they may also be always allowed or always refused. A refusal is the user's decision: don't retry it, tell the user. Prefer the narrowest change: to send a site somewhere, add_rule; to let a site skip the proxy, whitelist_add to direct.
+Changes (set_mode, set_takeover, retake_system_proxy, select_node, lock_route, add_rule, remove_rule, whitelist_add/remove, update_settings, update_providers, flush_dns) follow the user's policy: by default Bowel asks the user in a dialog, which may take a while; they may also be always allowed or always refused. A refusal is the user's decision: don't retry it, tell the user. Prefer the narrowest change: to send a site somewhere, add_rule; to let a site skip the proxy, whitelist_add to direct.
 
-Route groups are set up here as in the window: list_route_groups reads them with their strategies and test sites; create_route_group, rename_route_group, move_route_group, delete_route_group, set_route_strategy, set_route_sites and set_routing_source (bowel's routing or an imported config's) are changes as above. A new group takes traffic once add_rule sends some to it, in its place in the list: groups are tried from the top.`
+Route groups are set up here as in the window: list_route_groups reads them with their strategies and test sites; create_route_group, rename_route_group, move_route_group, delete_route_group, set_route_strategy, set_route_sites and set_routing_source (Bowel's routing or an imported config's) are changes as above. A new group takes traffic once add_rule sends some to it, in its place in the list: groups are tried from the top.`
 
 var mcpStop context.CancelFunc
 

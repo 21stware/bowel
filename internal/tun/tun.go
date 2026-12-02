@@ -69,7 +69,7 @@ type Step []string
 // Prompt is what the administrator dialog says for TUN alone, where the
 // system lets the dialog say anything (macOS).
 func Prompt() string {
-	return i18n.T("bowel 需要授权以启用 TUN 模式", "bowel needs authorization to turn on TUN mode")
+	return i18n.T("Bowel 需要授权以启用 TUN 模式", "Bowel needs authorization to turn on TUN mode")
 }
 
 // Install copies src to where dst is installed from, then asks for an

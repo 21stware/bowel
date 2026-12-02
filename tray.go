@@ -137,7 +137,7 @@ var trayOn = struct {
 }{tip: trayName}
 
 // trayName is the tooltip when it tells no rates.
-const trayName = "bowel"
+const trayName = "Bowel"
 
 func (a *App) refreshTray(s Snapshot) {
 	a.mu.Lock()
@@ -359,13 +359,13 @@ func (a *App) trayMenu(s Snapshot) *mygo.Menu {
 	}
 	items = append(items,
 		mygo.Separator(),
-		&mygo.MenuItem{Label: i18n.T("打开 bowel", "Open bowel"), Accelerator: "CmdOrCtrl+O", Click: func(*mygo.MenuItem, *mygo.Window) { a.showWindow() }},
+		&mygo.MenuItem{Label: i18n.T("打开 Bowel", "Open Bowel"), Accelerator: "CmdOrCtrl+O", Click: func(*mygo.MenuItem, *mygo.Window) { a.showWindow() }},
 		&mygo.MenuItem{Label: i18n.T("设置…", "Settings…"), Accelerator: "CmdOrCtrl+,", Click: func(*mygo.MenuItem, *mygo.Window) {
 			if u := a.uiRef(); u != nil {
 				u.openSettings()
 			}
 		}},
-		&mygo.MenuItem{Role: mygo.RoleQuit, Label: i18n.T("退出 bowel", "Quit bowel")},
+		&mygo.MenuItem{Role: mygo.RoleQuit, Label: i18n.T("退出 Bowel", "Quit Bowel")},
 	)
 	return mygo.NewMenu(items)
 }

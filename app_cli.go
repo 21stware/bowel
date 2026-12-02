@@ -93,15 +93,15 @@ func unattendedNote(s *mcp.Session, err error) error {
 	if err == nil || s == nil || s.Get("unattended") != true {
 		return err
 	}
-	return fmt.Errorf("%s %w", i18n.T("没有终端的 `docker exec` 命令算作 agent 的命令，因为 bowel 分不清是谁运行的。用户可以在自己的终端里用 `docker exec -it` 运行；agent 不行。",
-		"A command through `docker exec` with no terminal counts as an agent's, since bowel can't tell who ran it. The user can run it at their own terminal with `docker exec -it`; an agent can't."), err)
+	return fmt.Errorf("%s %w", i18n.T("没有终端的 `docker exec` 命令算作 agent 的命令，因为 Bowel 分不清是谁运行的。用户可以在自己的终端里用 `docker exec -it` 运行；agent 不行。",
+		"A command through `docker exec` with no terminal counts as an agent's, since Bowel can't tell who ran it. The user can run it at their own terminal with `docker exec -it`; an agent can't."), err)
 }
 
 // cliServer is mcpServer with the command line's own tools, for sessions
 // that are the user's unless they say an agent runs them.
 func (a *App) cliServer() *mcp.Server {
 	srv := a.mcpServer()
-	srv.Name, srv.Title, srv.Instructions = "bowel-cli", "bowel CLI", ""
+	srv.Name, srv.Title, srv.Instructions = "bowel-cli", "Bowel CLI", ""
 	for i, t := range srv.Tools {
 		if t.Name == "list_connections" || t.Name == "get_logs" {
 			run := t.Run
@@ -318,10 +318,10 @@ func (a *App) cliTools() []mcp.Tool {
 			},
 		},
 		{
-			Name: "stop", Title: "Quit bowel", Destructive: true,
+			Name: "stop", Title: "Quit Bowel", Destructive: true,
 			Description: "Quits bowel: the system proxy and the gateway go back as they were, and the core ends.",
 			Run: func(ctx context.Context, s *mcp.Session, _ json.RawMessage) (any, error) {
-				err := a.change(ctx, s, words{"退出 bowel", "Quit bowel"}, "bowel", func() error {
+				err := a.change(ctx, s, words{"退出 Bowel", "Quit Bowel"}, "Bowel", func() error {
 					// After the answer has gone: quitting closes this socket.
 					time.AfterFunc(200*time.Millisecond, a.quit)
 					return nil

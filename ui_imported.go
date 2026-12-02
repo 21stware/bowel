@@ -78,7 +78,7 @@ func (u *UI) provRouting(c *ui.Context, p *pal, pv ProviderView) {
 		}
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, fmt.Sprintf(i18n.T("正在使用它的 %d 个路由组", "Using its %d route groups"), r.Groups)).FontSize(11.5).FontWeight(600).TextColor(p.ink).NoWrap()
-			link(c.Key("routing"), p, i18n.T("改回 bowel 路由", "Back to bowel's routing"), func() { u.useRouting("") })
+			link(c.Key("routing"), p, i18n.T("改回 Bowel 路由", "Back to Bowel's routing"), func() { u.useRouting("") })
 		})
 		return
 	}
@@ -175,16 +175,16 @@ func (u *UI) importedPage(c *ui.Context, p *pal) {
 	ui.Column(c).Fill().Children(func() {
 		pageHead(c, p, i18n.T("路由组 · 来自这份配置", "Routes · From this config"), im.Name,
 			fmt.Sprintf(i18n.T("%d 个路由组 · %d 条规则，按配置里的顺序生效", "%d route groups · %d rules, in the config's order"), len(im.Groups), im.Rules), true, func() {
-				btn(c.Key("back"), p, i18n.T("改回 bowel 路由", "Back to bowel's routing")).OnClick(func() { u.useRouting("") })
+				btn(c.Key("back"), p, i18n.T("改回 Bowel 路由", "Back to Bowel's routing")).OnClick(func() { u.useRouting("") })
 			})
 		note := i18n.T("新建路由组、改规则和测试一个地址现在不可用；实际命中了哪条规则，可以在「活动」里看。", "New route groups, rule changes and testing an address aren't available now; Activity shows which rule each connection matched.")
 		if im.PausedRules+im.PausedSets > 0 {
-			note = fmt.Sprintf(i18n.T("你的 %d 条规则和 %d 个规则集已暂停，改回 bowel 路由后恢复。", "Your %d rules and %d rule sets are paused until you go back to bowel's routing. "), im.PausedRules, im.PausedSets) + note
+			note = fmt.Sprintf(i18n.T("你的 %d 条规则和 %d 个规则集已暂停，改回 Bowel 路由后恢复。", "Your %d rules and %d rule sets are paused until you go back to Bowel's routing. "), im.PausedRules, im.PausedSets) + note
 		}
 		if len(im.Unused) > 0 {
 			ui.Text(c, note).FontSize(12).TextColor(p.mute).Padding(0, 26, 4, 26)
 			// Someone who wrote them expects them to work.
-			note = fmt.Sprintf(i18n.T("这份配置里的 %s 不会生效：DNS、TUN 和本机端口用的是 bowel 自己的设置。", "Not used from this config: %s. DNS, TUN and local ports follow bowel's own settings."), strings.Join(im.Unused, i18n.T("、", ", ")))
+			note = fmt.Sprintf(i18n.T("这份配置里的 %s 不会生效：DNS、TUN 和本机端口用的是 Bowel 自己的设置。", "Not used from this config: %s. DNS, TUN and local ports follow Bowel's own settings."), strings.Join(im.Unused, i18n.T("、", ", ")))
 		}
 		if len(im.DNSFill) == 0 {
 			st.fillDNS = false
@@ -218,12 +218,12 @@ func (u *UI) importedDNSFill(c *ui.Context, p *pal, im *ImportedView) {
 	ui.Column(c.Key("dns-fill")).Gap(4).Padding(0, 26, 12, 26).Children(func() {
 		if !st.fillDNS {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, i18n.T("其中的 DNS 服务器、域名策略和 hosts 可以一次性填进 bowel 的设置。", "Its DNS servers, nameserver policy and hosts can be copied into bowel's settings, once.")).FontSize(12).TextColor(p.mute)
+				ui.Text(c, i18n.T("其中的 DNS 服务器、域名策略和 hosts 可以一次性填进 Bowel 的设置。", "Its DNS servers, nameserver policy and hosts can be copied into Bowel's settings, once.")).FontSize(12).TextColor(p.mute)
 				link(c.Key("fill"), p, i18n.T("把其中的 DNS 填入设置…", "Copy its DNS into settings…"), func() { st.fillDNS = true })
 			})
 			return
 		}
-		ui.Text(c, fmt.Sprintf(i18n.T("将用这份配置的 %s 替换「设置 › DNS」里对应的几项，其余不动；DNS 模式、监听和劫持仍按 bowel 的。之后订阅更新不会再改它们。", "The config's %s will replace the same entries in Settings › DNS; nothing else changes, and the DNS mode, listener and hijack stay bowel's. Later updates of the config won't change them."), strings.Join(im.DNSFill, sep))).FontSize(12).TextColor(p.ink)
+		ui.Text(c, fmt.Sprintf(i18n.T("将用这份配置的 %s 替换「设置 › DNS」里对应的几项，其余不动；DNS 模式、监听和劫持仍按 Bowel 的。之后订阅更新不会再改它们。", "The config's %s will replace the same entries in Settings › DNS; nothing else changes, and the DNS mode, listener and hijack stay Bowel's. Later updates of the config won't change them."), strings.Join(im.DNSFill, sep))).FontSize(12).TextColor(p.ink)
 		if n := len(im.DNSSkipped); n > 0 {
 			shown := im.DNSSkipped
 			more := ""

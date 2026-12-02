@@ -1,4 +1,4 @@
-# bowel
+# Bowel
 
 A new Flutter project.
 

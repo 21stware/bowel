@@ -168,8 +168,8 @@ func (a *App) groupViews(only string) []groupView {
 // config's own are in use: it would not show.
 func (a *App) ownRouting() error {
 	if a.importedNow() != nil {
-		return errors.New(i18n.T("正在使用导入配置自带的路由组：路由组、它们的顺序、节点策略和测速站点都由那份配置决定。select 类型的组仍可选成员（bowel route use、select_node）。先改回 bowel 自己的路由（bowel routing bowel、set_routing_source），才能管理路由组。",
-			"An imported config's own route groups are in use: the groups, their order, strategies and test sites are that config's. A select group can still be given a member (bowel route use, select_node). Switch back to bowel's own routing first (bowel routing bowel, set_routing_source) to manage route groups."))
+		return errors.New(i18n.T("正在使用导入配置自带的路由组：路由组、它们的顺序、节点策略和测速站点都由那份配置决定。select 类型的组仍可选成员（bowel route use、select_node）。先改回 Bowel 自己的路由（bowel routing bowel、set_routing_source），才能管理路由组。",
+			"An imported config's own route groups are in use: the groups, their order, strategies and test sites are that config's. A select group can still be given a member (bowel route use, select_node). Switch back to Bowel's own routing first (bowel routing bowel, set_routing_source) to manage route groups."))
 	}
 	return nil
 }
@@ -602,7 +602,7 @@ func (a *App) routeGroupTools() []mcp.Tool {
 	return []mcp.Tool{
 		{
 			Name: "list_route_groups", Title: "Route groups and their strategies", ReadOnly: true,
-			Description: "Every route group as it is set up, in the order rules apply: the first group with a rule that matches takes a connection, and default, which takes what no group's rules match, is last. For each: id, name and position; builtin (shipped with bowel) or the user's; fixed groups (default, direct, reject) always exist and keep their names. Its strategy: mode auto (the fastest node of a range of regions, providers and hand-picked nodes, by delay or by download speed; exceptNodes says whether to leave the picked nodes out), order (the first node that works of a backup list) or fixed (one node); direct says its traffic goes out without a node now, the strategy being kept. Its exit lock, the node it uses now, its test sites (the main one first: its nodes' delays and the automatic choice go by it), its services and the user's rules sending traffic to it. With route, that group only. Under an imported config's own routing the groups are that config's: see imported, and list_routes.",
+			Description: "Every route group as it is set up, in the order rules apply: the first group with a rule that matches takes a connection, and default, which takes what no group's rules match, is last. For each: id, name and position; builtin (shipped with Bowel) or the user's; fixed groups (default, direct, reject) always exist and keep their names. Its strategy: mode auto (the fastest node of a range of regions, providers and hand-picked nodes, by delay or by download speed; exceptNodes says whether to leave the picked nodes out), order (the first node that works of a backup list) or fixed (one node); direct says its traffic goes out without a node now, the strategy being kept. Its exit lock, the node it uses now, its test sites (the main one first: its nodes' delays and the automatic choice go by it), its services and the user's rules sending traffic to it. With route, that group only. Under an imported config's own routing the groups are that config's: see imported, and list_routes.",
 			Input:       obj(map[string]any{"route": routeArg}),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 				var p struct{ Route string }
@@ -611,7 +611,7 @@ func (a *App) routeGroupTools() []mcp.Tool {
 				}
 				if a.importedNow() != nil {
 					out := map[string]any{"groups": []groupView{}, "routing": a.routingView(),
-						"note": "An imported config's own route groups are in use; bowel's own are kept for when its routing is used again (set_routing_source)."}
+						"note": "An imported config's own route groups are in use; Bowel's own are kept for when its routing is used again (set_routing_source)."}
 					if v := a.snapshot().Imported; v != nil {
 						out["imported"] = mcpImported(v)
 					}
@@ -897,7 +897,7 @@ func (a *App) routeGroupTools() []mcp.Tool {
 		},
 		{
 			Name: "set_routing_source", Title: "Choose whose routing is used", Destructive: true,
-			Description: "Chooses whose route groups and rules are used: bowel's own (source bowel), or those of a provider whose config has groups and rules of its own (source: its id or name, as list_providers gives them). Either way the other is kept, for coming back. Open connections are closed so that they reconnect the new way.",
+			Description: "Chooses whose route groups and rules are used: Bowel's own (source bowel), or those of a provider whose config has groups and rules of its own (source: its id or name, as list_providers gives them). Either way the other is kept, for coming back. Open connections are closed so that they reconnect the new way.",
 			Input:       obj(map[string]any{"source": str("bowel, or a provider's id or name.")}, "source"),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 				var p struct{ Source string }

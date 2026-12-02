@@ -117,8 +117,8 @@ func (h *HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	auth, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 	if sum := sha256.Sum256([]byte(strings.TrimSpace(auth))); !ok || subtle.ConstantTimeCompare(sum[:], h.hash[:]) != 1 {
-		w.Header().Set("WWW-Authenticate", `Bearer realm="bowel"`)
-		fail(w, http.StatusUnauthorized, codeInvalidRequest, "a bearer token is needed: run `bowel mcp token` where bowel runs")
+		w.Header().Set("WWW-Authenticate", `Bearer realm="Bowel"`)
+		fail(w, http.StatusUnauthorized, codeInvalidRequest, "a bearer token is needed: run `bowel mcp token` where Bowel runs")
 		return
 	}
 	if v := r.Header.Get(versionHeader); v != "" && !slices.Contains(Versions, v) {

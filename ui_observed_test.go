@@ -83,7 +83,7 @@ func inked(tt *ui.Tester, r ui.Rect) int {
 }
 
 func TestHomeOffFollowsObserved(t *testing.T) {
-	const idle, direct = "没有经过 bowel 的流量", "应用直接连接互联网，除非代理指向 bowel 的端口。"
+	const idle, direct = "没有经过 Bowel 的流量", "应用直接连接互联网，除非代理指向 Bowel 的端口。"
 	for _, c := range observedCases {
 		t.Run(c.name, func(t *testing.T) {
 			u := observedUI(c)
@@ -96,7 +96,7 @@ func TestHomeOffFollowsObserved(t *testing.T) {
 					t.Errorf("no %q: %q", s, tt.Texts())
 				}
 			}
-			if hasTextPart(tt, "流量不经过 bowel") {
+			if hasTextPart(tt, "流量不经过 Bowel") {
 				t.Errorf("the board says no traffic passes: %q", tt.Texts())
 			}
 			if got := hasTextPart(tt, idle); got == c.seen {
@@ -125,7 +125,7 @@ func TestHomeOffFollowsObserved(t *testing.T) {
 }
 
 func TestActivityOffFollowsObserved(t *testing.T) {
-	const gone, wont = "流量现在不经过 bowel", "新的连接不会经过这里"
+	const gone, wont = "流量现在不经过 Bowel", "新的连接不会经过这里"
 	for _, c := range observedCases {
 		t.Run(c.name, func(t *testing.T) {
 			u := observedUI(c)
@@ -151,7 +151,7 @@ func TestActivityOffFollowsObserved(t *testing.T) {
 			if got := tt.HasText("已关闭 1"); got != (c.name == "history") {
 				t.Errorf("closed connection counted = %v: %q", got, tt.Texts())
 			}
-			if c.seen && !hasTextPart(tt, "bowel 现在没有接管流量，只有代理指向 bowel 端口的应用会出现在这里。") {
+			if c.seen && !hasTextPart(tt, "Bowel 现在没有接管流量，只有代理指向 Bowel 端口的应用会出现在这里。") {
 				t.Errorf("no note above the connections: %q", tt.Texts())
 			}
 			if want := map[string]string{"active": "1 个连接", "history": "0 个连接", "nothing": "0 个连接"}[c.name]; !tt.HasText(want) {
@@ -172,19 +172,19 @@ func TestActivityOffBeforeFetch(t *testing.T) {
 	if !tt.HasText("1 个连接") {
 		t.Errorf("head ignores the monitor's count: %q", tt.Texts())
 	}
-	if hasTextPart(tt, "流量现在不经过 bowel") {
+	if hasTextPart(tt, "流量现在不经过 Bowel") {
 		t.Errorf("Log says no traffic passes with a connection active: %q", tt.Texts())
 	}
 }
 
 func TestPanelOffFollowsObserved(t *testing.T) {
-	const none, some = "流量不经过 bowel", "只有代理指向 bowel 端口的应用经过 bowel"
+	const none, some = "流量不经过 Bowel", "只有代理指向 Bowel 端口的应用经过 Bowel"
 	for _, c := range observedCases {
 		t.Run(c.name, func(t *testing.T) {
 			u := observedUI(c)
 			tt := panelTester(u, 640, false)
 			shot(t, tt, "panel-off-"+c.name)
-			wantTexts(t, tt, "未接管", "打开 bowel")
+			wantTexts(t, tt, "未接管", "打开 Bowel")
 			if got := tt.HasText(none); got == c.seen {
 				t.Errorf("%q shown = %v with traffic seen = %v: %q", none, got, c.seen, tt.Texts())
 			}

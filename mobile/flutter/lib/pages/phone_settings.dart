@@ -31,7 +31,7 @@ class PhoneSettings implements ReceiverPanel {
   String? _open;
 
   @override
-  String get title => tr('在手机上设置 bowel', 'Set up bowel from a phone');
+  String get title => tr('在手机上设置 Bowel', 'Set up Bowel from a phone');
 
   @override
   Future<String> body({String? open}) async {
@@ -131,7 +131,7 @@ class PhoneSettings implements ReceiverPanel {
   String _apps() {
     final ids = app.excludedApps.toList()..sort();
     final inner = _area('apps', tr('包名', 'Package names'), value: ids.join('\n'), hint: 'com.example.app', rows: 6, note: tr('一行一个。这些 App 直接联网，不经过 VPN。', 'One a line. These apps go online directly, not through the VPN.'));
-    return _section('apps', tr('不走 bowel 的 App', 'Apps that skip bowel'), _form('apps', 'apps', inner, tr('保存', 'Save')));
+    return _section('apps', tr('不走 Bowel 的 App', 'Apps that skip Bowel'), _form('apps', 'apps', inner, tr('保存', 'Save')));
   }
 
   String _accent() {
@@ -198,7 +198,7 @@ class PhoneSettings implements ReceiverPanel {
       case 'apps':
         final ids = {for (final x in (form['apps'] ?? '').split(RegExp(r'[\s,，、]+'))) if (x.trim().isNotEmpty) x.trim()};
         app.setExcluded(ids);
-        return _ok(ids.isEmpty ? tr('所有 App 都走 bowel', 'Every app goes through bowel') : tr('已保存，{0} 个 App 不走 bowel', 'Saved: {0} apps skip bowel', [ids.length]));
+        return _ok(ids.isEmpty ? tr('所有 App 都走 Bowel', 'Every app goes through Bowel') : tr('已保存，{0} 个 App 不走 Bowel', 'Saved: {0} apps skip Bowel', [ids.length]));
       case 'accent':
         var hex = (form['accent'] ?? '').trim().toUpperCase();
         if (hex.isEmpty) {

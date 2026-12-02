@@ -24,7 +24,7 @@ func updateInstallHint() string {
 }
 
 func updateRestartHint() string {
-	return i18n.T("重启时网络会中断几秒；不重启的话，下次打开 bowel 时生效", "The network drops for a few seconds while bowel restarts; otherwise the update takes effect the next time bowel opens")
+	return i18n.T("重启时网络会中断几秒；不重启的话，下次打开 Bowel 时生效", "The network drops for a few seconds while Bowel restarts; otherwise the update takes effect the next time Bowel opens")
 }
 
 // updateAction is a link beside the update's words.

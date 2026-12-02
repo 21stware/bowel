@@ -435,7 +435,7 @@ func (a *App) openWindow() {
 	u.setSnapshot(a.snapshot())
 	u.setup.on = len(u.snap.Providers) == 0
 	win := mygo.NewWindow(mygo.WindowOptions{
-		Title: "bowel", Width: 1060, Height: 760, MinWidth: 960, MinHeight: 660,
+		Title: "Bowel", Width: 1060, Height: 760, MinWidth: 960, MinHeight: 660,
 		TitleBarStyle: mygo.TitleBarHidden, StateKey: "main",
 		// The title bar is then as tall as the controls plus twice Y, and
 		// they sit in its middle: with 14pt buttons, 50, as ui.go's
@@ -1553,7 +1553,7 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 			continue // the core's already: it moves between listeners on reload
 		}
 		if p == a.probePort {
-			return fmt.Errorf(i18n.T("端口 %d 已被 bowel 自己占用", "Port %d is taken by bowel itself"), p)
+			return fmt.Errorf(i18n.T("端口 %d 已被 Bowel 自己占用", "Port %d is taken by Bowel itself"), p)
 		}
 		l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
 		if err != nil {
@@ -3010,7 +3010,7 @@ func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, s
 		return StateError, is
 	}
 	if tk.System.Status == "hijacked" {
-		return StateError, &Issue{Level: "error", Text: i18n.T("系统代理被其他程序改掉了", "Another program changed the system proxy"), Detail: i18n.T("网页流量现在没有经过 bowel。", "Web traffic isn't going through bowel now."), Action: "retake", Label: i18n.T("重新接管", "Take over again")}
+		return StateError, &Issue{Level: "error", Text: i18n.T("系统代理被其他程序改掉了", "Another program changed the system proxy"), Detail: i18n.T("网页流量现在没有经过 Bowel。", "Web traffic isn't going through Bowel now."), Action: "retake", Label: i18n.T("重新接管", "Take over again")}
 	}
 	if is := lockIssue(tk.Lock); is != nil {
 		if is.Level == "error" {
@@ -3089,7 +3089,7 @@ func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, s
 	}
 	// Nothing is wrong yet, so the light stays green.
 	if s.Tun && a.tunStale.Load() {
-		return StateOK, &Issue{Level: "warn", Text: i18n.T("TUN 内核需要更新", "The TUN core needs updating"), Detail: i18n.T("bowel 升级后带了新内核，TUN 还在用旧的。授权一次就能换上，网络会中断几秒。", "This version of bowel has a newer core and TUN still runs the old one. One authorization replaces it; the network drops for a few seconds."), Action: "tun-update", Label: i18n.T("更新", "Update")}
+		return StateOK, &Issue{Level: "warn", Text: i18n.T("TUN 内核需要更新", "The TUN core needs updating"), Detail: i18n.T("Bowel 升级后带了新内核，TUN 还在用旧的。授权一次就能换上，网络会中断几秒。", "This version of Bowel has a newer core and TUN still runs the old one. One authorization replaces it; the network drops for a few seconds."), Action: "tun-update", Label: i18n.T("更新", "Update")}
 	}
 	if is := a.tunDNSIssue(s, cs, tk); is != nil {
 		return StateOK, is

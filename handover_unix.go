@@ -35,7 +35,7 @@ func askStopLeftCore() bool {
 	case "darwin":
 		out, err := exec.CommandContext(ctx, "/usr/bin/osascript",
 			"-e", "on run argv",
-			"-e", `display dialog (item 1 of argv) with title "bowel" buttons {item 2 of argv, item 3 of argv} default button 2 with icon caution`,
+			"-e", `display dialog (item 1 of argv) with title "Bowel" buttons {item 2 of argv, item 3 of argv} default button 2 with icon caution`,
 			"-e", "button returned of result",
 			"-e", "end run", msg, stop, keep).Output()
 		return err == nil && strings.TrimSpace(string(out)) == stop
@@ -43,11 +43,11 @@ func askStopLeftCore() bool {
 		// Stopping is the affirmative answer in both, so that Esc, closing
 		// the window and a failure all keep the proxy.
 		if bin, err := exec.LookPath("zenity"); err == nil {
-			return exec.CommandContext(ctx, bin, "--question", "--title", "bowel", "--text", msg,
+			return exec.CommandContext(ctx, bin, "--question", "--title", "Bowel", "--text", msg,
 				"--ok-label", stop, "--cancel-label", keep, "--default-cancel", "--width", "440").Run() == nil
 		}
 		if bin, err := exec.LookPath("kdialog"); err == nil {
-			return exec.CommandContext(ctx, bin, "--title", "bowel", "--warningyesno", msg,
+			return exec.CommandContext(ctx, bin, "--title", "Bowel", "--warningyesno", msg,
 				"--yes-label", stop, "--no-label", keep).Run() == nil
 		}
 	}

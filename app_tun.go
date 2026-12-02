@@ -431,8 +431,8 @@ func (a *App) tunDNSIssue(s settings.Settings, cs core.Status, tk Takeover) *Iss
 		return nil
 	}
 	noRule, unpointed := a.tunDNSState(cs)
-	what := i18n.T("域名解析没有经过 bowel，所以按域名的规则对不走代理端口的流量不生效（走代理端口的不受影响）。", "Lookups don't go through bowel, so rules by domain don't apply to traffic that doesn't use the proxy port (what uses the port is not affected).")
-	fix := i18n.T("这次安装缺少让 TUN 设置系统 DNS 的授权（bowel 0.4.0 起需要）。授权一次就能补上，网络会中断几秒；没有窗口时运行 bowel tun on。", "This installation lacks the authorization that lets TUN set the system DNS (needed since bowel 0.4.0). One authorization adds it; the network drops for a few seconds. With no window, run bowel tun on.")
+	what := i18n.T("域名解析没有经过 Bowel，所以按域名的规则对不走代理端口的流量不生效（走代理端口的不受影响）。", "Lookups don't go through Bowel, so rules by domain don't apply to traffic that doesn't use the proxy port (what uses the port is not affected).")
+	fix := i18n.T("这次安装缺少让 TUN 设置系统 DNS 的授权（Bowel 0.4.0 起需要）。授权一次就能补上，网络会中断几秒；没有窗口时运行 bowel tun on。", "This installation lacks the authorization that lets TUN set the system DNS (needed since Bowel 0.4.0). One authorization adds it; the network drops for a few seconds. With no window, run bowel tun on.")
 	switch {
 	case noRule && unpointed:
 		return &Issue{Level: "warn", Text: i18n.T("系统 DNS 没有指向 TUN", "System DNS isn't pointed at TUN"), Detail: what + fix, Action: "tun-update", Label: i18n.T("授权", "Authorize")}

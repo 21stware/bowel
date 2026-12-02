@@ -1,6 +1,6 @@
-# bowel 文档
+# Bowel 文档
 
-bowel 是 macOS、Windows、Linux 和 Android 上的 [mihomo](https://github.com/MetaCubeX/mihomo)（Clash Meta）客户端。这里写的是怎么用它；[README](../../README.zh-CN.md) 是简短的版本，它的每一节都链接到这里看详细的说明。
+Bowel 是 macOS、Windows、Linux 和 Android 上的 [mihomo](https://github.com/MetaCubeX/mihomo)（Clash Meta）客户端。这里写的是怎么用它；[README](../../README.zh-CN.md) 是简短的版本，它的每一节都链接到这里看详细的说明。
 
 这些页面也在网站上：[bowel.dev/docs/](https://bowel.dev/docs/)。English: [README.md](README.md).
 

@@ -1,4 +1,4 @@
-# Contributing to bowel
+# Contributing to Bowel
 
 [简体中文](CONTRIBUTING.zh-CN.md)
 
@@ -40,6 +40,7 @@ Don't add a control that does nothing on one platform. If a feature is only on o
 - Desktop text goes through `i18n.T("中文", "English")`, with Japanese and Traditional Chinese added in `internal/i18n`.
 - Android strings that the desktop doesn't have go in `internal/i18n/flutter.go`. Run `go generate ./...` to rewrite `mobile/flutter/lib/app/i18n_tables.dart`. Never edit that file by hand.
 - User-facing changes update `docs/guide/` in both languages, in the same pull request.
+- The product's name, where people read it, is **Bowel**: window titles, menus, dialogs, launchers, text and docs. Where a machine reads it, it stays `bowel`: the command (`bowel status`), package and bundle ids, paths, file extensions (`.bowel`), environment variables and protocol values.
 
 ## Tests
 
@@ -54,7 +55,7 @@ CGO_ENABLED=0 go test ./...
 - In the description, write the commands you ran and their results. "Tests pass" means all of the above passed, not a subset. If a test fails, name it and say whether it also fails on `main` on your machine.
 - If your change makes an existing test fail on purpose, update that test in the same pull request and explain why its old expectation no longer holds. Don't delete or skip it.
 - New behaviour comes with a test that fails without it.
-- Tests and dev builds must not take over the system proxy or TUN of the bowel you use every day. Use the test fakes and the dev port, not 7899.
+- Tests and dev builds must not take over the system proxy or TUN of the Bowel you use every day. Use the test fakes and the dev port, not 7899.
 
 ## Pull requests made with AI
 

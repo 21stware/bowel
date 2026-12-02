@@ -116,7 +116,7 @@ func TestSocketsLeaveAppData(t *testing.T) {
 	}
 	defer old.Close()
 	if !running(data) {
-		t.Error("an older bowel serving the data folder, not running")
+		t.Error("an older Bowel serving the data folder, not running")
 	}
 	dropOlderSocket(olderCLISocket(data))
 	if _, err := os.Stat(olderCLISocket(data)); err != nil {

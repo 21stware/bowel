@@ -1095,7 +1095,7 @@ var proxyListenFailed = regexp.MustCompile(`(?:Start (?:Mixed\(http\+socks\)|HTT
 
 func (m *Manager) noteListenError(line string) {
 	if g := proxyListenFailed.FindStringSubmatch(line); g != nil {
-		m.setListenErr(fmt.Sprintf(i18n.T("端口 %s 被其他程序占用或被系统保留，代理没有在监听。关掉那个程序后重启 bowel，或换一个端口", "Port %s is taken by another program or reserved by the system, so the proxy isn't listening. Close that program and restart bowel, or choose another port"), g[1]))
+		m.setListenErr(fmt.Sprintf(i18n.T("端口 %s 被其他程序占用或被系统保留，代理没有在监听。关掉那个程序后重启 Bowel，或换一个端口", "Port %s is taken by another program or reserved by the system, so the proxy isn't listening. Close that program and restart Bowel, or choose another port"), g[1]))
 	}
 }
 

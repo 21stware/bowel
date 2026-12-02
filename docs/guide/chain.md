@@ -1,6 +1,6 @@
 # Proxy chains (composite nodes)
 
-A proxy chain sends traffic to one node first (the **entry**) and out by another (the **landing**). In bowel a node put together this way is a **composite node**.
+A proxy chain sends traffic to one node first (the **entry**) and out by another (the **landing**). In Bowel a node put together this way is a **composite node**.
 
 What people use it for:
 
@@ -29,10 +29,10 @@ On Android these are under its name in its row. To change the entry or the landi
 
 A composite node carries UDP only if its entry does:
 
-- **A landing that goes by UDP alone (hysteria2, tuic, wireguard)** gets nothing through an entry without UDP. So with the fastest entry, bowel picks only among nodes that carry UDP, and the dialog warns about a fixed entry that doesn't.
+- **A landing that goes by UDP alone (hysteria2, tuic, wireguard)** gets nothing through an entry without UDP. So with the fastest entry, Bowel picks only among nodes that carry UDP, and the dialog warns about a fixed entry that doesn't.
 - **Other landings (ss, vmess, trojan, …)**: through an entry without UDP, web pages and other TCP traffic work, but games, calls and other UDP traffic don't, and nothing says so.
 
-bowel can only go by what the subscription says (`udp: true`). A node listed with UDP whose server doesn't have it on can't be told apart; if UDP works only some of the time, try fixing the entry to a node you know carries UDP.
+Bowel can only go by what the subscription says (`udp: true`). A node listed with UDP whose server doesn't have it on can't be told apart; if UDP works only some of the time, try fixing the entry to a node you know carries UDP.
 
 ## Delay and ping
 
@@ -61,7 +61,7 @@ Until then it takes no traffic; the other nodes and route groups go on as they w
 If your Clash / mihomo config already gives nodes a `dialer-proxy`, you don't need composite nodes:
 
 - Add the config as a provider and choose 「Route by this config」: `dialer-proxy` works as written.
-- Without its routing, bowel uses its own route groups, the group `dialer-proxy` names isn't there, and those nodes can't connect. The provider row says how many nodes connect through which group and that they only work while the config's routing is in use, and the node table marks them in red with 「via …」.
+- Without its routing, Bowel uses its own route groups, the group `dialer-proxy` names isn't there, and those nodes can't connect. The provider row says how many nodes connect through which group and that they only work while the config's routing is in use, and the node table marks them in red with 「via …」.
 - mihomo removed the `relay` group type. A config with a `relay` group doesn't load, and its provider row says why. Write it with `dialer-proxy` instead, or use a composite node.
 
 ## How it works

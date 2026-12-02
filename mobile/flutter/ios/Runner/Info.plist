@@ -9,7 +9,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>扫描订阅或节点的二维码</string>
 	<key>CFBundleDisplayName</key>
-	<string>bowel</string>
+	<string>Bowel</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

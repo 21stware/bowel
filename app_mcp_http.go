@@ -306,7 +306,7 @@ func printMCPToken(out, errOut io.Writer, dataDir string, getenv func(string) st
 	ep, epErr := mcpEndpointNow(dataDir, getenv)
 	token, from, err := mcpHTTPToken(dataDir, getenv, ep.listen != "")
 	if ep.listen == "" {
-		fmt.Fprintf(errOut, i18n.T("MCP 的 HTTP 服务没有开启：启动 bowel 时设置 %s=:%s 来开启。\n", "MCP over HTTP is off: start bowel with %s=:%s to turn it on.\n"), mcpHTTPEnv, mcpHTTPPort)
+		fmt.Fprintf(errOut, i18n.T("MCP 的 HTTP 服务没有开启：启动 Bowel 时设置 %s=:%s 来开启。\n", "MCP over HTTP is off: start Bowel with %s=:%s to turn it on.\n"), mcpHTTPEnv, mcpHTTPPort)
 		if err != nil {
 			return errors.New(i18n.T("还没有令牌", "There is no token yet"))
 		}
@@ -343,7 +343,7 @@ func printMCPToken(out, errOut io.Writer, dataDir string, getenv func(string) st
 			port = mcpHTTPPort
 		}
 		fmt.Fprintf(out, i18n.T(
-			"客户端要信任这张证书：在这台机器上执行 bowel mcp cert > %[1]s.pem，把文件拷到 agent 所在的机器，Claude Code 用 NODE_EXTRA_CA_CERTS=%[1]s.pem 启动（有几台 bowel 就把几个证书拼进同一个文件）。第一次连接前核对指纹：\n  openssl s_client -connect <地址>:%[2]s </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256\n",
+			"客户端要信任这张证书：在这台机器上执行 bowel mcp cert > %[1]s.pem，把文件拷到 agent 所在的机器，Claude Code 用 NODE_EXTRA_CA_CERTS=%[1]s.pem 启动（有几台 Bowel 就把几个证书拼进同一个文件）。第一次连接前核对指纹：\n  openssl s_client -connect <地址>:%[2]s </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256\n",
 			"Clients must trust this certificate: run bowel mcp cert > %[1]s.pem on this machine, copy the file to the agent's, and start Claude Code with NODE_EXTRA_CA_CERTS=%[1]s.pem (with several bowels, put all their certificates in that one file). Check the fingerprint before the first connection:\n  openssl s_client -connect <address>:%[2]s </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256\n"), o.name, port)
 		fmt.Fprintf(out, i18n.T("从别的机器连接时，把 localhost 换成证书里有的名字或地址（%s 可以加）。令牌来自 %s。\n", "From another machine, put a name or address the certificate is made for in place of localhost (%s adds some). The token is from %s.\n"), mcpTLSHostsEnv, from)
 		return nil
@@ -360,7 +360,7 @@ func printMCPCert(out io.Writer, dataDir string, getenv func(string) string) err
 		return err
 	}
 	if ep.tls == nil {
-		return fmt.Errorf(i18n.T("MCP 的 HTTP 服务没有用 TLS：启动 bowel 时设置 %s=:%s 和 %s=on", "MCP over HTTP has no TLS: start bowel with %s=:%s and %s=on"), mcpHTTPEnv, mcpHTTPPort, mcpTLSEnv)
+		return fmt.Errorf(i18n.T("MCP 的 HTTP 服务没有用 TLS：启动 Bowel 时设置 %s=:%s 和 %s=on", "MCP over HTTP has no TLS: start Bowel with %s=:%s and %s=on"), mcpHTTPEnv, mcpHTTPPort, mcpTLSEnv)
 	}
 	_, err = out.Write(ep.tls.cert)
 	return err

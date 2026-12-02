@@ -28,7 +28,7 @@ func (u *UI) uwpRow(c *ui.Context, p *pal) {
 		}
 		if st != nil && st.Added > 0 {
 			u.uwpAction(c, p, "uwp-undo", i18n.T("撤销", "Undo"),
-				i18n.T("已撤销 bowel 允许的 UWP 应用", "Undid the UWP apps bowel allowed"), func() error { return u.app.uwpUndo() })
+				i18n.T("已撤销 Bowel 允许的 UWP 应用", "Undid the UWP apps Bowel allowed"), func() error { return u.app.uwpUndo() })
 		}
 	})
 }

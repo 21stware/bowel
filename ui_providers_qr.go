@@ -339,7 +339,7 @@ func (u *UI) provShareDialog(c *ui.Context, p *pal) {
 				ui.Box(c).Size(264, 264).Radius(p.r(10)).Background(ui.Hex("#ffffff")).Children(func() {
 					ui.Image(c, pr.shareBmp).Fill().Label(i18n.T("二维码", "QR code"))
 				})
-				ui.Text(c, i18n.T("用 bowel、Clash Meta、Shadowrocket 等扫码添加", "Scan it with bowel, Clash Meta, Shadowrocket, …")).FontSize(12).TextColor(p.mute)
+				ui.Text(c, i18n.T("用 Bowel、Clash Meta、Shadowrocket 等扫码添加", "Scan it with Bowel, Clash Meta, Shadowrocket, …")).FontSize(12).TextColor(p.mute)
 			}
 			if pr.shareErr != "" {
 				ui.Text(c, pr.shareErr).FontSize(12.5).TextColor(p.warn).Padding(20, 0)

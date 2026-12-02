@@ -1015,7 +1015,7 @@ void main() {
     await _settle(tester);
     expect(_ops, isEmpty, reason: 'the first lock is asked first');
     expect(find.text('锁定「AI 服务」的出口'), findsOneWidget);
-    expect(find.textContaining('关闭 VPN 后 bowel 拦不住它'), findsOneWidget, reason: "it says what the phone can't do");
+    expect(find.textContaining('关闭 VPN 后 Bowel 拦不住它'), findsOneWidget, reason: "it says what the phone can't do");
     await tester.tap(find.text('锁定'));
     await _settle(tester);
     expect(_ops.last, {'op': 'setLocked', 'id': 'ai', 'on': true});
@@ -1087,13 +1087,13 @@ void main() {
     expect(find.text('App 0'), findsOneWidget, reason: 'the list is there, shorter');
   });
 
-  testWidgets('a typed package bowel cannot see says the rule would not match, and still takes it', (tester) async {
+  testWidgets('a typed package Bowel cannot see says the rule would not match, and still takes it', (tester) async {
     _appKind = true;
     final app = _app();
     await openAppSheet(tester, app);
     await tester.enterText(find.byType(EditableText), _hidden);
     await _settle(tester);
-    expect(find.text('bowel 看不到这个 App：没装，或者系统对其他 App 隐藏了它。看不到时，这条规则不会生效。'), findsOneWidget);
+    expect(find.text('Bowel 看不到这个 App：没装，或者系统对其他 App 隐藏了它。看不到时，这条规则不会生效。'), findsOneWidget);
     expect(find.text('列表里没有这个包名，也可以照样添加。'), findsNothing);
     await tester.tap(find.text('添加').last);
     await _settle(tester);
@@ -1141,10 +1141,10 @@ void main() {
     _appKind = true;
     final app = _app()..vpnExcluded = 'com.google.android.gm';
     await openAppSheet(tester, app);
-    expect(find.text('com.google.android.gm · 不走 bowel'), findsOneWidget);
+    expect(find.text('com.google.android.gm · 不走 Bowel'), findsOneWidget);
     await tester.tap(find.text('Gmail'));
     await _settle(tester);
-    final why = find.textContaining('Gmail 已设为不走 bowel');
+    final why = find.textContaining('Gmail 已设为不走 Bowel');
     expect(why, findsOneWidget);
     expect(tester.widget<EditableText>(find.byType(EditableText)).controller.text, isEmpty, reason: 'it is not picked');
     await tester.enterText(find.byType(EditableText), 'com.google.android.gm');
@@ -1163,11 +1163,11 @@ void main() {
     final app = _app()..vpnExcluded = 'com.google.android.gm';
     await tester.pumpWidget(_host(app, GroupPage(app: app, id: 'ai', service: 'mine:ai')));
     await _settle(tester);
-    expect(find.text('应用 · 已设为不走 bowel，重新连接后规则不生效'), findsOneWidget, reason: 'only the one kept out');
+    expect(find.text('应用 · 已设为不走 Bowel，重新连接后规则不生效'), findsOneWidget, reason: 'only the one kept out');
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(_host(app, MyRulesPage(app: app)));
     await _settle(tester);
-    expect(find.text('应用 · AI 服务 · 已设为不走 bowel，重新连接后规则不生效'), findsOneWidget);
+    expect(find.text('应用 · AI 服务 · 已设为不走 Bowel，重新连接后规则不生效'), findsOneWidget);
     expect(find.text('应用 · AI 服务'), findsOneWidget);
   });
 

@@ -38,8 +38,8 @@ const tunAsks = tun.AsksEachStart
 // tunAskNote is why Windows asks each time TUN's core starts, for TUN's
 // card.
 func tunAskNote() string {
-	return i18n.T("每次启动 TUN 的内核，Windows 都会弹出用户账户控制请求授权：bowel 还没有代码签名，而 Windows Defender 会把注册计划任务、以管理员权限自动运行的未签名程序当成恶意软件拦截，所以 bowel 不再注册这样的任务",
-		"Windows asks in a User Account Control prompt each time TUN's core starts: bowel isn't code-signed yet, and Windows Defender blocks as malware an unsigned program that registers a scheduled task to run elevated without asking, so bowel no longer registers one")
+	return i18n.T("每次启动 TUN 的内核，Windows 都会弹出用户账户控制请求授权：Bowel 还没有代码签名，而 Windows Defender 会把注册计划任务、以管理员权限自动运行的未签名程序当成恶意软件拦截，所以 Bowel 不再注册这样的任务",
+		"Windows asks in a User Account Control prompt each time TUN's core starts: Bowel isn't code-signed yet, and Windows Defender blocks as malware an unsigned program that registers a scheduled task to run elevated without asking, so Bowel no longer registers one")
 }
 
 // tunAskWait is what TUN's switch and card say while Windows' prompt for

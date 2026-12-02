@@ -29,7 +29,7 @@ bool _editable(AppState app, Map r) => _list(app.routing, 'kinds').any((k) => k[
 bool _skipsVpn(AppState app, Map r) => r['kind'] == 'app' && app.excludedApps.contains(r['value']);
 
 /// Says a rule stops matching, as [_skipsVpn] finds.
-String _skipsWord() => tr('已设为不走 bowel，重新连接后规则不生效', 'Set to skip bowel; rule stops matching after a reconnect');
+String _skipsWord() => tr('已设为不走 Bowel，重新连接后规则不生效', 'Set to skip Bowel; rule stops matching after a reconnect');
 
 /// Opens the rule sheet on rule `r` of service `s` in group `route`.
 void _editRule(AppState app, String route, Map s, Map r) {
@@ -376,14 +376,14 @@ class _ImportedRoutes extends StatelessWidget {
             Text(tr('新建路由组、改规则和测试一个地址现在不可用；实际命中了哪条规则，可以在「活动」里看。', "New route groups, rule changes and testing an address aren't available now; Activity shows which rule each connection matched."), style: small),
             if (paused + sets > 0) ...[
               const SizedBox(height: 6),
-              Text(tr('你的 {0} 条规则和 {1} 个规则集已暂停，改回 bowel 路由后恢复。', "Your {0} rules and {1} rule sets are paused until you go back to bowel's routing.", [paused, sets]), style: small),
+              Text(tr('你的 {0} 条规则和 {1} 个规则集已暂停，改回 Bowel 路由后恢复。', "Your {0} rules and {1} rule sets are paused until you go back to Bowel's routing.", [paused, sets]), style: small),
             ],
             if (unused.isNotEmpty) ...[
               const SizedBox(height: 6),
-              Text(tr('这份配置里的 {0} 不会生效：DNS、TUN 和本机端口用的是 bowel 自己的设置。', "Not used from this config: {0}. DNS, TUN and local ports follow bowel's own settings.", [unused.join(tr('、', ', '))]), style: small.copyWith(color: l.warnT)),
+              Text(tr('这份配置里的 {0} 不会生效：DNS、TUN 和本机端口用的是 Bowel 自己的设置。', "Not used from this config: {0}. DNS, TUN and local ports follow Bowel's own settings.", [unused.join(tr('、', ', '))]), style: small.copyWith(color: l.warnT)),
             ],
             const SizedBox(height: 10),
-            Btn(tr('改回 bowel 路由', "Use bowel's routing"), kind: BtnKind.quiet, minH: 36, padH: 11, fontSize: 13, onTap: () => app.useRouting(null)),
+            Btn(tr('改回 Bowel 路由', "Use Bowel's routing"), kind: BtnKind.quiet, minH: 36, padH: 11, fontSize: 13, onTap: () => app.useRouting(null)),
           ]),
         ),
         const SizedBox(height: 6),
@@ -625,7 +625,7 @@ class _GroupPageState extends State<GroupPage> {
         tr('锁定', 'Lock'),
         () => set(true),
         body: '${tr('这个路由组的流量只走节点：节点全部连不上时，它的连接会断开，不会改走手机网络；在全局或直连模式下，它也仍走自己的节点。', "This group's traffic only goes through a node: when no node can be reached, its connections are cut rather than sent over the phone's network, and in global or direct mode it still goes by its own node.")}\n'
-            '${tr('关闭 VPN 后 bowel 拦不住它。想在 VPN 断开时也不漏，可以在系统设置的 VPN 里为 bowel 打开「始终开启的 VPN」和「屏蔽未使用 VPN 的连接」，那会拦下手机上的全部流量。', "With the VPN off, bowel can't hold it back. To keep it from leaking then too, turn on \"Always-on VPN\" and \"Block connections without VPN\" for bowel in the system's VPN settings, which holds back all of the phone's traffic.")}',
+            '${tr('关闭 VPN 后 Bowel 拦不住它。想在 VPN 断开时也不漏，可以在系统设置的 VPN 里为 Bowel 打开「始终开启的 VPN」和「屏蔽未使用 VPN 的连接」，那会拦下手机上的全部流量。', "With the VPN off, Bowel can't hold it back. To keep it from leaking then too, turn on \"Always-on VPN\" and \"Block connections without VPN\" for Bowel in the system's VPN settings, which holds back all of the phone's traffic.")}',
       );
     }
 
@@ -1353,7 +1353,7 @@ class _RuleSheetState extends State<_RuleSheet> {
   }
 
   /// Why app `name` takes no rule.
-  String _skipsWhy(String name) => tr('{0} 已设为不走 bowel（设置 ›「不走 bowel 的 App」），重新连接 VPN 后它的连接不经过 bowel，这条规则不会生效。先在那里打开它。', '{0} is set to skip bowel (Settings › Apps that skip bowel): once the VPN reconnects its connections bypass bowel and this rule would not match. Turn it on there first.', [name]);
+  String _skipsWhy(String name) => tr('{0} 已设为不走 Bowel（设置 ›「不走 Bowel 的 App」），重新连接 VPN 后它的连接不经过 Bowel，这条规则不会生效。先在那里打开它。', '{0} is set to skip Bowel (Settings › Apps that skip Bowel): once the VPN reconnects its connections bypass Bowel and this rule would not match. Turn it on there first.', [name]);
 
   /// A link to a rule file. As a rule it would only give its domain.
   static final _setLink = RegExp(r'^https?://[^/\s]+/\S*\.(ya?ml|list|txt|mrs|conf)(\?\S*)?$', caseSensitive: false);
@@ -1499,7 +1499,7 @@ class _RuleSheetState extends State<_RuleSheet> {
         return Flexible(
           child: SingleChildScrollView(
             padding: const EdgeInsets.only(top: 8),
-            child: Text(tr('bowel 看不到这个 App：没装，或者系统对其他 App 隐藏了它。看不到时，这条规则不会生效。', "bowel can't see this app: it isn't installed, or Android hides it from other apps. While bowel can't see it, the rule won't match."), style: l.text(13, color: l.warnT, lh: 18)),
+            child: Text(tr('Bowel 看不到这个 App：没装，或者系统对其他 App 隐藏了它。看不到时，这条规则不会生效。', "Bowel can't see this app: it isn't installed, or Android hides it from other apps. While Bowel can't see it, the rule won't match."), style: l.text(13, color: l.warnT, lh: 18)),
           ),
         );
       }
@@ -1528,7 +1528,7 @@ class _RuleSheetState extends State<_RuleSheet> {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Line1(a.name, l.text(14, color: skips ? l.mute : l.ink, lh: 20)),
-                Line1(skips ? '${a.id} · ${tr('不走 bowel', 'skips bowel')}' : a.id, l.text(12, color: l.mute, lh: 16)),
+                Line1(skips ? '${a.id} · ${tr('不走 Bowel', 'skips Bowel')}' : a.id, l.text(12, color: l.mute, lh: 16)),
               ]),
             ),
             if (picked) Ic('check', size: 16, color: l.ink2),

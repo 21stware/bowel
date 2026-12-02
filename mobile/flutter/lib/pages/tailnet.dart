@@ -122,8 +122,8 @@ class _TailnetPageState extends State<TailnetPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
             child: Text(
-                tr('不装官方 App 也能访问 tailnet：100.x 地址和 *.ts.net 名字在所有模式下都走 bowel 内置的 Tailscale 节点，其余流量照旧。Android 同时只能有一个 VPN，开启前请关掉官方 Tailscale App。',
-                    'Reach your tailnet without the Tailscale app: 100.x addresses and *.ts.net names go by bowel\'s built-in Tailscale node in every mode, and the rest as before. Android allows one VPN at a time, so turn the Tailscale app off first.'),
+                tr('不装官方 App 也能访问 tailnet：100.x 地址和 *.ts.net 名字在所有模式下都走 Bowel 内置的 Tailscale 节点，其余流量照旧。Android 同时只能有一个 VPN，开启前请关掉官方 Tailscale App。',
+                    'Reach your tailnet without the Tailscale app: 100.x addresses and *.ts.net names go by Bowel\'s built-in Tailscale node in every mode, and the rest as before. Android allows one VPN at a time, so turn the Tailscale app off first.'),
                 style: note),
           ),
           section(l, tr('节点', 'Node'), top: 4, [
@@ -141,7 +141,7 @@ class _TailnetPageState extends State<TailnetPage> {
                     onTap: () => inputSheet(app, tr('MagicDNS 域名', 'MagicDNS domain'), (v) => _set({'domain': v.trim()}), initial: domain, hint: 'tail.example.com', keyboard: TextInputType.url, note: tr('Headscale 配置里的 base_domain。这个域名下的名字在所有模式下都走内置节点；不填的话只能用 100.x 地址访问。', 'Headscale\'s base_domain. Names under it go by the built-in node in every mode; without it, only 100.x addresses reach the tailnet.'))),
               navRow(l, 'Auth key', key.isEmpty ? tr('未设置', 'Not set') : tr('已设置', 'Set'),
                   sub: tr('可选：不用浏览器登录', 'Optional: log in without a browser'),
-                  onTap: () => inputSheet(app, 'Auth key', (v) => _set({'authKey': v.trim()}), initial: key, hint: control.isEmpty ? 'tskey-auth-…' : 'hskey-auth-…', keyboard: TextInputType.visiblePassword, note: tr('只在第一次登录时用；之后登录状态保存在 bowel 里。建议用一次性的 key。', 'Used only for the first login; after that bowel keeps the login. A one-off key is best.'))),
+                  onTap: () => inputSheet(app, 'Auth key', (v) => _set({'authKey': v.trim()}), initial: key, hint: control.isEmpty ? 'tskey-auth-…' : 'hskey-auth-…', keyboard: TextInputType.visiblePassword, note: tr('只在第一次登录时用；之后登录状态保存在 Bowel 里。建议用一次性的 key。', 'Used only for the first login; after that Bowel keeps the login. A one-off key is best.'))),
             ],
           ]),
           if (_on)

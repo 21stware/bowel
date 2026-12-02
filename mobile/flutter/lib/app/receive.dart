@@ -296,7 +296,7 @@ class LinkReceiver extends ChangeNotifier {
     }
     _adding = false;
     if (err == null) {
-      await _answer(res, 200, _page(message: tr('已添加到 bowel，可以关掉这个页面了。', 'Added to bowel. You can close this page.'), form: false));
+      await _answer(res, 200, _page(message: tr('已添加到 Bowel，可以关掉这个页面了。', 'Added to Bowel. You can close this page.'), form: false));
       await stop(ReceiveEnd.added);
       return;
     }
@@ -324,7 +324,7 @@ class LinkReceiver extends ChangeNotifier {
             '<textarea id="l" name="link" rows="5" maxlength="$maxBody" required autofocus autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://…  vmess://…">${e.convert(link)}</textarea>'
             '<button>${e.convert(tr('发送到这台设备', 'Send to this device'))}</button></form>';
     return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<title>bowel</title><style>'
+        '<title>Bowel</title><style>'
         'body{font:16px/1.45 system-ui,sans-serif;margin:0;padding:24px 16px;background:#f6f4ef;color:#1d1c1a}'
         'main{max-width:480px;margin:0 auto}h1{font-size:22px;margin:0 0 6px}'
         'label{display:block;margin:16px 0 6px;color:#5d5a55}'
@@ -340,7 +340,7 @@ class LinkReceiver extends ChangeNotifier {
         '.note{white-space:pre-line;position:sticky;top:0;padding:10px 12px;border-radius:10px;background:#ebe7de;margin:8px 0}'
         'ul.list{margin:6px 0 0;padding-left:20px;font-size:14px}'
         '@media(prefers-color-scheme:dark){body{background:#161513;color:#eceae4}textarea,input,select{background:#22211e;border-color:#3a3833}button{background:#eceae4;color:#161513}.ok{color:#7fd197}.bad{color:#ff8a80}label,h2{color:#aaa69d}label.check{color:inherit}details{border-color:#3a3833}.note{background:#26241f}p.sub,small{color:#8d897f}}'
-        '</style></head><body><main><h1>${e.convert(title ?? tr('发送到 bowel', 'Send to bowel'))}</h1>$note$fields$body</main></body></html>';
+        '</style></head><body><main><h1>${e.convert(title ?? tr('发送到 Bowel', 'Send to Bowel'))}</h1>$note$fields$body</main></body></html>';
   }
 
   bool _disposed = false;

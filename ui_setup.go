@@ -114,7 +114,7 @@ func setupTitle(c *ui.Context, p *pal, kick, title, lede string) {
 // ---- Step one: a source ----
 
 func (u *UI) setupAdd(c *ui.Context, p *pal) {
-	setupTitle(c, p, i18n.T("欢迎使用 bowel", "Welcome to bowel"),
+	setupTitle(c, p, i18n.T("欢迎使用 Bowel", "Welcome to Bowel"),
 		i18n.T("为开发者，一通到底", "For developers. All the way through."),
 		i18n.T("添加一个节点来源，就可以开始使用。", "Add a source of nodes to get started."))
 	u.setupCard(c, p)
@@ -182,7 +182,7 @@ func (u *UI) setupReady(c *ui.Context, p *pal) {
 		title = nodesCount(n) + i18n.T("已就绪", " ready")
 	}
 	setupTitle(c, p, i18n.T("来自 ", "From ")+pv.Name, title,
-		i18n.T("选择 bowel 接管流量的方式，之后可以随时更改。", "Choose how bowel takes over traffic. You can change this anytime."))
+		i18n.T("选择 Bowel 接管流量的方式，之后可以随时更改。", "Choose how Bowel takes over traffic. You can change this anytime."))
 	if pv.Error != "" {
 		ui.Text(c, pv.Error).FontSize(12).TextColor(p.signal).MaxLines(2).Margin(10, 0, 0, 0)
 	}

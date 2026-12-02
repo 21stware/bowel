@@ -175,7 +175,7 @@ void main() {
     await _push(tester);
     await _settle(tester);
     expect(find.text('正在使用它的 2 个路由组'), findsOneWidget);
-    await tester.tap(find.text('改回 bowel 路由'));
+    await tester.tap(find.text('改回 Bowel 路由'));
     await _settle(tester);
     expect(_calls.last.$2, {'id': ''});
     await tester.pump(const Duration(seconds: 3)); // let the toast's timer end
@@ -227,7 +227,7 @@ void main() {
       _inUse = true;
       await _push(tester);
       await _settle(tester);
-      expect(find.text(tr('改回 bowel 路由', "Use bowel's routing")), findsOneWidget);
+      expect(find.text(tr('改回 Bowel 路由', "Use Bowel's routing")), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }

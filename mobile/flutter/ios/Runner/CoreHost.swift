@@ -195,9 +195,9 @@ final class CoreHost: NSObject, BridgeSinkProtocol {
       let manager = list?.first ?? NETunnelProviderManager()
       let proto = manager.protocolConfiguration as? NETunnelProviderProtocol ?? NETunnelProviderProtocol()
       proto.providerBundleIdentifier = Self.tunnelID
-      proto.serverAddress = "bowel"
+      proto.serverAddress = "Bowel"
       manager.protocolConfiguration = proto
-      manager.localizedDescription = "bowel"
+      manager.localizedDescription = "Bowel"
       manager.isEnabled = true
       let onDemand = (UserDefaults.standard.dictionary(forKey: "bowel.prefs")?["vpnOnDemand"] as? String) == "1"
       manager.isOnDemandEnabled = onDemand
