@@ -155,6 +155,10 @@ class AppState extends ChangeNotifier {
   /// Whether the board's lines bend, as the logo's do.
   bool twisted = false;
 
+  /// 皮肤动效 off: what moves in a skin, Christmas's snow and lights, holds
+  /// still. The desktop's skinStill; like it, this phone's own, in no backup.
+  bool skinStill = false;
+
   /// What each route carried in the last 7 and 30 days. Sample data has none.
   Map<String, int>? weekBytes, monthBytes;
 
@@ -172,6 +176,7 @@ class AppState extends ChangeNotifier {
     appearance = prefs['appearance'] ?? appearance;
     accent = prefs['accent'] ?? accent;
     twisted = prefs['borders'] == 'twisted';
+    skinStill = prefs['skinStill'] == '1';
     vpnOnDemand = prefs['vpnOnDemand'] == '1';
     hideFromRecents = prefs['hideFromRecents'] == '1';
     restoreOnBoot = prefs['restoreOnBoot'] != '0';
@@ -1448,6 +1453,11 @@ class AppState extends ChangeNotifier {
   void setAccent(String v) {
     Shell.instance.setPref('accent', v);
     set(() => accent = v);
+  }
+
+  void setSkinStill(bool v) {
+    Shell.instance.setPref('skinStill', v ? '1' : '0');
+    set(() => skinStill = v);
   }
 
   void setTwisted(bool v) {

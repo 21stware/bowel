@@ -207,6 +207,9 @@ class _SettingsHomeState extends State<_SettingsHome> {
                 _appearance(l),
                 navRow(l, tr('边框', 'Borders'), app.twisted ? tr('弯曲', 'Twisted') : tr('笔直', 'Straight'), onTap: () => pickSheet<bool>(app, tr('边框', 'Borders'), [PickOption(false, tr('笔直', 'Straight')), PickOption(true, tr('弯曲', 'Twisted'))], app.setTwisted, value: app.twisted)),
                 _accents(l),
+                // only Christmas moves on the phone
+                if (app.skin == 'christmas')
+                  toggleRow(l, tr('皮肤动效', 'Skin motion'), !app.skinStill, () => app.setSkinStill(!app.skinStill), sub: tr('飘雪、闪烁的彩灯这类会动的装饰；关掉后静止不动，不再占用 CPU', 'Decorations that move, as falling snow and twinkling lights; off, they hold still and use no CPU')),
               ]),
               section(l, tr('路由与规则', 'Routes and rules'), [
                 navRow(l, tr('路由组', 'Route groups'), tr('{0} 个', '{0}', [app.ruleTargets.length]), onTap: () => pushPage(context, RoutesPage(app: app))),

@@ -24,10 +24,14 @@ class Palette {
     required this.good,
     required this.warn,
     required this.routes,
+    this.glow,
   });
 
   final Color paper, paper2, card, sheet, ink, ink2, mute, faint, hair, hair2, hover, signal, good, warn;
   final List<Color> routes;
+
+  /// The light big type and lit controls give off; null for none.
+  final Color? glow;
 }
 
 class SkinDef {
@@ -40,14 +44,13 @@ class SkinDef {
     required this.font,
     required this.disp,
     required this.round,
-    required this.glow,
   });
 
   final String name;
 
   /// The skin's faces, named as iOS has them; null is the system's own.
   final String? font, disp;
-  final Color? accentL, glow;
+  final Color? accentL;
   final Color accentD;
   final Palette? light, dark;
   final double round;
@@ -108,7 +111,7 @@ String? familyOf(String? face) {
   if (defaultTargetPlatform != TargetPlatform.android) return face;
   return switch (face) {
     'Menlo' => 'monospace',
-    'Georgia' => 'serif',
+    'Georgia' || 'Didot' => 'serif',
     _ => 'sans-serif',
   };
 }
@@ -193,7 +196,7 @@ class Look {
       font: familyOf(k.font),
       disp: familyOf(k.disp),
       round: k.round,
-      glow: k.glow,
+      glow: p.glow,
     );
   }
 

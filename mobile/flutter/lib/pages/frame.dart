@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../app/i18n.dart';
 import '../app/state.dart';
 import '../ui/atoms.dart';
+import '../ui/christmas.dart';
 import '../ui/focus.dart';
 import '../ui/skin.dart';
 
@@ -236,7 +237,7 @@ class AndroidBar extends StatelessWidget {
     // Three-button navigation sits right under the labels at its bare inset
     // (48dp), where a gesture handle's (about 24dp) is mostly empty already.
     final inset = MediaQuery.paddingOf(context).bottom;
-    return Container(
+    final bar = Container(
       padding: EdgeInsets.fromLTRB(8, 10, 8, inset >= 40 ? inset + 6 : (inset > 0 ? inset : 12)),
       decoration: BoxDecoration(color: l.card, border: Border(top: BorderSide(color: l.hair2))),
       child: Row(children: [
@@ -249,12 +250,18 @@ class AndroidBar extends StatelessWidget {
               onTap: () => app.selectTab(i),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 240),
-                    curve: const Cubic(.2, 0, 0, 1),
-                    width: app.tab == i ? 64 : 26,
-                    height: 32,
-                    decoration: BoxDecoration(color: app.tab == i ? l.accent.withValues(alpha: .34) : const Color(0x00000000), borderRadius: l.br(16)),
+                  SnowCapped(
+                    seed: i,
+                    radius: l.r(16),
+                    // snow on the pill of the tab that's open, none where there's no pill
+                    show: app.tab == i,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 240),
+                      curve: const Cubic(.2, 0, 0, 1),
+                      width: app.tab == i ? 64 : 26,
+                      height: 32,
+                      decoration: BoxDecoration(color: app.tab == i ? l.accent.withValues(alpha: .34) : const Color(0x00000000), borderRadius: l.br(16)),
+                    ),
                   ),
                   Icon(it.$1, size: 24, color: app.tab == i ? l.ink : l.ink2),
                   if (i == 2) Positioned(top: 1, right: 16, child: Dot(l.warn)),
@@ -267,6 +274,8 @@ class AndroidBar extends StatelessWidget {
           ),
       ]),
     );
+    // Christmas's snowbank lies along the bar's top
+    return BarSnow(child: bar);
   }
 }
 
