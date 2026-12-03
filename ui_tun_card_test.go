@@ -81,3 +81,32 @@ func TestTunCardDNS(t *testing.T) {
 		t.Errorf("en: %q", got)
 	}
 }
+
+// TestStunCard: the takeover detail has the Block STUN switch under TUN,
+// with what it is for, and its state follows the setting.
+func TestStunCard(t *testing.T) {
+	defer i18n.Set(i18n.Lang())
+	i18n.Set("zh-CN")
+	for _, on := range []bool{false, true} {
+		tt := tunCard(t, func(s *settings.Settings) { s.BlockSTUN = on })
+		for _, text := range []string{"禁用 STUN", "拦下网页用来探测出口地址的 STUN 请求"} {
+			if !tt.HasText(text) {
+				t.Errorf("on=%v: no %q: %q", on, text, tt.Texts())
+			}
+		}
+		texts := tt.Texts()
+		tun, stun := -1, -1
+		for i, s := range texts {
+			if s == "TUN" && tun < 0 {
+				tun = i
+			}
+			if s == "禁用 STUN" && stun < 0 {
+				stun = i
+			}
+		}
+		if tun < 0 || stun < tun {
+			t.Errorf("on=%v: Block STUN is not under TUN: %q", on, texts)
+		}
+		shot(t, tt, map[bool]string{false: "stun-card-off", true: "stun-card-on"}[on])
+	}
+}
