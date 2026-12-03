@@ -101,15 +101,18 @@ type App struct {
 	proxyAdmin, dnsAdmin atomic.Bool
 	// openAtLogin is whether Moho is a login item, as last read.
 	openAtLogin bool
-	mu          sync.Mutex
-	pending     map[string]bool
-	locating    map[string]bool
-	sys         sysproxy.Status
-	proxyErr    string       // why the last try to take the system proxy failed
-	failed      *failedWrite // that try, if the OS refused it: see retryWrite
-	writtenLine string       // what noteWritten last put in the log
-	proxies     map[string]mihomo.Proxy
-	provNodes   map[string][]string // provider id → node names, in the provider's order
+	// loginNeedsAdmin: Windows won't start it at login, for the program is
+	// marked to run as administrator (login_layers.go).
+	loginNeedsAdmin bool
+	mu              sync.Mutex
+	pending         map[string]bool
+	locating        map[string]bool
+	sys             sysproxy.Status
+	proxyErr        string       // why the last try to take the system proxy failed
+	failed          *failedWrite // that try, if the OS refused it: see retryWrite
+	writtenLine     string       // what noteWritten last put in the log
+	proxies         map[string]mihomo.Proxy
+	provNodes       map[string][]string // provider id → node names, in the provider's order
 	// nodesSig is the names /proxies had when provNodes was read, at
 	// nodesAt: the providers' lists are read again when they change.
 	nodesSig uint64
@@ -407,6 +410,7 @@ func (a *App) start() {
 	mygo.Theme.SetSource(mygo.ThemeSource(appearanceOf(a.settings.Get())))
 	registerFonts()
 	a.openAtLogin = mygo.App.OpenAtLogin()
+	a.loginNeedsAdmin = loginNeedsAdmin()
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
 	a.openWindow()
@@ -1686,8 +1690,10 @@ func (a *App) setOpenAtLogin(on bool) error {
 	if err := mygo.App.SetOpenAtLogin(on); err != nil {
 		return err
 	}
+	needsAdmin := loginNeedsAdmin()
 	a.mu.Lock()
 	a.openAtLogin = mygo.App.OpenAtLogin()
+	a.loginNeedsAdmin = needsAdmin
 	a.mu.Unlock()
 	a.refresh()
 	return nil
@@ -2715,7 +2721,7 @@ func (a *App) snapshot() Snapshot {
 	sys, proxyErr, px, provNodes, you := a.sys, a.proxyErr, a.proxies, a.provNodes, a.you
 	note := a.switched // taken with px: a refresh may record a newer switch
 	pings, bandwidth, picks := a.pings, a.bandwidth, a.picks
-	openAtLogin := a.openAtLogin
+	openAtLogin, loginAdmin := a.openAtLogin, a.loginNeedsAdmin
 	gwp, gwErr := a.gwProbe, a.gwErr
 	pending := make([]string, 0, len(a.pending))
 	for k := range a.pending {
@@ -2733,7 +2739,7 @@ func (a *App) snapshot() Snapshot {
 	snap := Snapshot{
 		Update: a.updateView(), UpdateInfo: a.updateInfo(),
 		Mode: s.Mode, Pending: pending, Version: mygo.App.Version(), RuleCount: a.ruleCount(s),
-		Settings: s, ConfigPath: a.core.ConfigPath(), OpenAtLogin: openAtLogin, RuleSets: a.ruleSetViews(s),
+		Settings: s, ConfigPath: a.core.ConfigPath(), OpenAtLogin: openAtLogin, LoginNeedsAdmin: loginAdmin, RuleSets: a.ruleSetViews(s),
 		ControllerTCP: a.core.TCPAddr(),
 		CanUndoImport: a.canUndoImport(),
 		Core:          Core{State: string(cs.State), Version: cs.Version, Error: cs.Error},

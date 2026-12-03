@@ -67,6 +67,9 @@ type Snapshot struct {
 	ConfigPath string            `json:"configPath"`
 	// OpenAtLogin: Moho is a login item.
 	OpenAtLogin bool `json:"openAtLogin"`
+	// LoginNeedsAdmin: on Windows the program is marked to run as
+	// administrator, and Windows then skips it at login.
+	LoginNeedsAdmin bool `json:"loginNeedsAdmin,omitempty"`
 	// ControllerTCP is Moho's own controller address when it fell back to
 	// TCP; the dashboards' controller is then that one.
 	ControllerTCP string `json:"controllerTcp,omitempty"`

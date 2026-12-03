@@ -679,7 +679,11 @@ func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
 			u.setOpt(func(s *settings.Settings) { s.Accent = v })
 		}).Margin(0, 0, 0, 6)
 	})
-	optRow(c, p, i18n.T("开机启动", "Open at login"), i18n.T("登录 Mac 时自动打开 Bowel", "Open Bowel when you log in to this Mac"), func() {
+	loginDesc := loginLabel(runtime.GOOS)
+	if u.snap.LoginNeedsAdmin && u.snap.OpenAtLogin {
+		loginDesc = loginAdminNote()
+	}
+	optRow(c, p, i18n.T("开机启动", "Open at login"), loginDesc, func() {
 		on := u.snap.OpenAtLogin
 		if toggle(c.Key("login"), p, &on).Label(i18n.T("开机启动", "Open at login")).Changed() {
 			u.snap.OpenAtLogin = on // shown at once; the next snapshot says what the system did
@@ -713,6 +717,24 @@ func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
 func traySpeedTwoLinesLabel() (title, desc string) {
 	return i18n.T("网速分两行显示", "Show the speed on two lines"),
 		i18n.T("上传在上、下载在下，在菜单栏里占的宽度更窄", "Upload on top and download below, which takes less room in the menu bar")
+}
+
+// loginLabel is what 开机启动 does, in the words of the system.
+func loginLabel(goos string) string {
+	switch goos {
+	case "windows":
+		return i18n.T("登录 Windows 时自动打开 Bowel", "Open Bowel when you sign in to Windows")
+	case "linux":
+		return i18n.T("登录桌面时自动打开 Bowel", "Open Bowel when you log in to the desktop")
+	}
+	return i18n.T("登录 Mac 时自动打开 Bowel", "Open Bowel when you log in to this Mac")
+}
+
+// loginAdminNote is said in place of loginLabel when Windows won't start
+// bowel at login because the program is marked to run as administrator.
+func loginAdminNote() string {
+	return i18n.T("bowel.exe 设成了以管理员身份运行，Windows 登录时会跳过它。在 bowel.exe 的属性 › 兼容性中取消勾选「以管理员身份运行此程序」，「更改所有用户的设置」里也要取消",
+		"bowel.exe is set to run as administrator, so Windows skips it at sign-in. In bowel.exe’s Properties › Compatibility, clear “Run this program as an administrator”, under “Change settings for all users” too")
 }
 
 // traySpeedLabel names the option that puts the rates by the menu bar icon,
