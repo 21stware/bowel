@@ -123,6 +123,17 @@ class Shell {
         'noCamera': tr('这台设备没有可用的相机', 'This device has no usable camera'),
       });
 
+  /// A bowel:// link Android opened the app with, once: null when there is
+  /// none, and on other platforms.
+  Future<String?> takeLink() async {
+    if (kIsWeb || !Platform.isAndroid) return null;
+    try {
+      return await _channel.invokeMethod<String>('takeLink');
+    } catch (_) {
+      return null; // an older host
+    }
+  }
+
   /// A document the user picks, copied somewhere the app can read; null if cancelled.
   Future<String?> pickFile() => _channel.invokeMethod<String>('pickFile');
 

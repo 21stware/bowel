@@ -19,6 +19,11 @@ import (
 func signedAs(t *testing.T, bin string) string {
 	t.Helper()
 	out, err := exec.Command("/usr/bin/codesign", "-d", "-v", bin).CombinedOutput()
+	// The amd64 core comes from its release unsigned, where the arm64 one
+	// carries the linker's signature (a.out): no identifier either way.
+	if err != nil && strings.Contains(string(out), "not signed at all") {
+		return ""
+	}
 	if err != nil {
 		t.Fatalf("codesign -d %s: %v\n%s", bin, err, out)
 	}

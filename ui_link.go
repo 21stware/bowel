@@ -1,0 +1,111 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"net/url"
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/provider"
+)
+
+// linkAsk is a bowel:// link waiting for the user: what it would add, or
+// why it can't be taken.
+type linkAsk struct {
+	open bool
+	link provider.AddLink
+	err  string
+	// add adds the subscription once confirmed; nil uses the app's, which
+	// is the add bar's.
+	add func(ctx context.Context, src string) (ProviderView, error)
+}
+
+// onOpenURL takes a bowel:// link the system opened Bowel with, at launch
+// or while it runs. Any web page can open one, so nothing is added here:
+// the window comes up and asks first. On the main thread.
+func (a *App) onOpenURL(raw string) {
+	if a.leaving || a.isQuitting() {
+		return
+	}
+	l, err := provider.ParseAddLink(raw)
+	// The link is not logged: a subscription's address carries its token.
+	if err != nil {
+		log.Println("link:", err)
+	} else {
+		log.Println("link: add a subscription from", l.Host)
+	}
+	a.showWindow()
+	if u := a.uiRef(); u != nil {
+		u.askLink(l, err)
+	}
+}
+
+// askLink opens the dialog for a link.
+func (u *UI) askLink(l provider.AddLink, err error) {
+	ask := linkAsk{open: true, link: l}
+	if err != nil {
+		ask.err = err.Error()
+	}
+	if u.win == nil {
+		u.link = ask
+		return
+	}
+	u.win.Update(func() { u.link = ask })
+}
+
+// linkWhere is a subscription's address as the dialog shows it: host and
+// path, without the query, which most often holds the token.
+func linkWhere(raw string) string {
+	s, err := url.Parse(raw)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSuffix(s.Host+s.EscapedPath(), "/")
+}
+
+// linkDialog asks before a bowel://add-provider link adds anything.
+func (u *UI) linkDialog(c *ui.Context, p *pal) {
+	if !u.link.open {
+		return
+	}
+	k := &u.link
+	ui.Modal(c.Key("link-ask"), &k.open, func() {
+		ui.Column(c).Gap(10).Width(420).Children(func() {
+			if k.err != "" {
+				ui.Text(c, i18n.T("打不开这个链接", "Can't open this link")).FontSize(18).FontWeight(700).TextColor(p.ink)
+				ui.Text(c, k.err).FontSize(12.5).TextColor(p.ink2)
+				ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
+					btn(c.Key("link-ok"), p, i18n.T("知道了", "OK")).OnClick(func() { k.open = false })
+				})
+				return
+			}
+			ui.Text(c, i18n.T("添加订阅", "Add a subscription")).FontSize(18).FontWeight(700).TextColor(p.ink)
+			ui.Text(c, fmt.Sprintf(i18n.T("一个链接要添加来自 %s 的订阅。", "A link asks to add a subscription from %s."), k.link.Host)).FontSize(12.5).TextColor(p.ink2)
+			ui.Text(c, linkWhere(k.link.URL)).FontSize(12).TextColor(p.mute).MaxLines(1).Ellipsis("…")
+			ui.Text(c, i18n.T("网页也能打开这种链接。只在你认得这个来源时添加：添加后 Bowel 会下载它的节点，并按设定自动更新。", "Any web page can open such a link. Add it only if you know this source: Bowel then downloads its nodes and keeps them updated.")).FontSize(12.5).TextColor(p.ink2)
+			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
+				pill(c.Key("link-add"), p, i18n.T("添加", "Add"), true).OnClick(func() {
+					src, add := k.link.URL, k.add
+					*k = linkAsk{}
+					u.page = "providers"
+					if add == nil {
+						add = u.app.addProvider
+					}
+					go func() {
+						v, err := add(context.Background(), src)
+						if err != nil {
+							u.toast(err.Error())
+							return
+						}
+						u.toast(fmt.Sprintf(i18n.T("已添加 %s", "Added %s"), v.Name))
+					}()
+				})
+				btn(c.Key("link-no"), p, i18n.T("取消", "Cancel")).OnClick(func() { *k = linkAsk{} })
+			})
+		})
+	})
+}

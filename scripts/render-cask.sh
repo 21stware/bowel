@@ -2,17 +2,21 @@
 # Prints the Homebrew cask of a release, for Casks/bowel.rb in
 # 21stware/homebrew-tap.
 #
-#   scripts/render-cask.sh 0.2.0 <sha256 of the dmg> >Casks/bowel.rb
+#   scripts/render-cask.sh 0.2.0 <sha256 of the arm64 dmg> <sha256 of the amd64 dmg> >Casks/bowel.rb
 set -euo pipefail
 VERSION="$1"
-SHA256="$2"
+ARM64="$2"
+AMD64="$3"
 
 cat <<EOF
 cask "bowel" do
-  version "$VERSION"
-  sha256 "$SHA256"
+  arch arm: "arm64", intel: "amd64"
 
-  url "https://github.com/21stware/bowel/releases/download/v#{version}/bowel-#{version}-arm64.dmg"
+  version "$VERSION"
+  sha256 arm:   "$ARM64",
+         intel: "$AMD64"
+
+  url "https://github.com/21stware/bowel/releases/download/v#{version}/bowel-#{version}-#{arch}.dmg"
   name "bowel"
   desc "Desktop client for mihomo"
   homepage "https://bowel.dev/"
@@ -23,7 +27,6 @@ cask "bowel" do
   end
 
   auto_updates true
-  depends_on arch: :arm64
   depends_on macos: :monterey
 
   app "bowel.app"

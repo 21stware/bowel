@@ -17,6 +17,7 @@ import (
 
 	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/qr"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
@@ -258,6 +259,22 @@ func decodeQR(path string) decodedData {
 		return decodedData{Error: i18n.T("图片里没有二维码", "No QR code in that picture")}
 	}
 	return decodedData{Text: texts[0]}
+}
+
+// linkData is what a bowel://add-provider link asks for, as the app's
+// confirmation shows it, or why it can't be taken.
+type linkData struct {
+	URL   string `json:"url,omitempty"`
+	Host  string `json:"host,omitempty"`
+	Error string `json:"error,omitempty"`
+}
+
+func parseLink(raw string) linkData {
+	l, err := provider.ParseAddLink(raw)
+	if err != nil {
+		return linkData{Error: err.Error()}
+	}
+	return linkData{URL: l.URL, Host: l.Host}
 }
 
 // withoutLink is err without the link it was for: the http client quotes the

@@ -1,0 +1,107 @@
+package main
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/oboo/moho/internal/provider"
+)
+
+// A bowel:// link opens a dialog naming where the subscription is from,
+// and adds nothing until 添加 is pressed.
+func TestLinkAsksBeforeAdding(t *testing.T) {
+	sub := "https://sub.example.com/api/v1/client/subscribe?token=secret"
+	l, err := provider.ParseAddLink("bowel://add-provider?url=https%3A%2F%2Fsub.example.com%2Fapi%2Fv1%2Fclient%2Fsubscribe%3Ftoken%3Dsecret")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := fixtureUI()
+	added := make(chan string, 1)
+	u.askLink(l, nil)
+	u.link.add = func(_ context.Context, src string) (ProviderView, error) {
+		added <- src
+		return ProviderView{Name: "机场 A"}, nil
+	}
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+	if !hasTextPart(tt, "sub.example.com") || !hasTextPart(tt, "添加订阅") {
+		t.Fatalf("the dialog doesn't name the source: %q", tt.Texts())
+	}
+	if hasTextPart(tt, "secret") {
+		t.Errorf("the dialog shows the token: %q", tt.Texts())
+	}
+	select {
+	case src := <-added:
+		t.Fatalf("added %s before it was confirmed", src)
+	default:
+	}
+	shot(t, tt, "link-ask")
+	if err := tt.Click("添加"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	select {
+	case src := <-added:
+		if src != sub {
+			t.Errorf("added %s, want %s", src, sub)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("添加 added nothing")
+	}
+	tt.Advance(time.Second)
+	if u.link.open || u.page != "providers" {
+		t.Errorf("after 添加: open %v, page %s", u.link.open, u.page)
+	}
+}
+
+func TestLinkCancel(t *testing.T) {
+	l, _ := provider.ParseAddLink("bowel://add-provider?url=https%3A%2F%2Fsub.example.com%2Fs")
+	u := fixtureUI()
+	u.askLink(l, nil)
+	u.link.add = func(context.Context, string) (ProviderView, error) {
+		t.Error("取消 added the subscription")
+		return ProviderView{}, nil
+	}
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+	if err := tt.Click("取消"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	tt.Advance(time.Second)
+	if u.link.open {
+		t.Error("the dialog stayed open")
+	}
+}
+
+// A link that can't be taken says why, and offers nothing to add.
+func TestLinkRefused(t *testing.T) {
+	_, err := provider.ParseAddLink("bowel://add-provider?url=http%3A%2F%2Fsub.example.com%2Fs")
+	if err == nil {
+		t.Fatal("http should be refused")
+	}
+	u := fixtureUI()
+	u.askLink(provider.AddLink{}, err)
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+	if !hasTextPart(tt, "打不开这个链接") || !hasTextPart(tt, "https") {
+		t.Fatalf("no reason given: %q", tt.Texts())
+	}
+	if hasTextPart(tt, "添加订阅") {
+		t.Errorf("a refused link offers to add: %q", tt.Texts())
+	}
+	if err := tt.Click("知道了"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if u.link.open {
+		t.Error("the dialog stayed open")
+	}
+}
+
+func TestLinkWhere(t *testing.T) {
+	if got := linkWhere("https://a.example:8443/api/sub/?token=x"); got != "a.example:8443/api/sub" {
+		t.Errorf("linkWhere = %q", got)
+	}
+}
