@@ -54,8 +54,9 @@ class AppState extends ChangeNotifier {
   bool searching = false, testing = false;
   String nodeQuery = '';
 
-  /// How the node picker orders its nodes: 'delay' (fastest first) or
-  /// 'name'. Kept while the app runs, across routes.
+  /// How the node picker orders its nodes: 'delay' (fastest first), 'name'
+  /// or 'source' (the providers' order, then each provider's own node order).
+  /// Kept while the app runs, across routes.
   String nodeSort = 'delay';
 
   var routes = [

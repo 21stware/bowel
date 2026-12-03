@@ -739,21 +739,38 @@ class _PickerTool extends StatelessWidget {
     );
   }
 
-  /// Says how the nodes are ordered; a tap switches between delay and name.
-  Widget _sortBtn() {
-    final byName = s.nodeSort == 'name';
-    return Semantics(
-      hint: byName ? tr('点按改为按延迟排序', 'Tap to sort by delay') : tr('点按改为按名字排序', 'Tap to sort by name'),
-      child: Btn(
-        byName ? tr('按名字', 'By name') : tr('按延迟', 'By delay'),
-        key: const ValueKey('node-sort'),
-        minH: 36,
-        padH: 10,
-        fontSize: 13,
-        onTap: () => s.set(() => s.nodeSort = byName ? 'delay' : 'name'),
-      ),
-    );
-  }
+  /// Says how the nodes are ordered; a tap asks which order to use.
+  Widget _sortBtn() => Builder(builder: (context) {
+        final l = Skin.of(context);
+        final name = switch (s.nodeSort) {
+          'name' => tr('按名字', 'By name'),
+          'source' => tr('按来源', 'By source'),
+          _ => tr('按延迟', 'By delay'),
+        };
+        return Btn(
+          name,
+          key: const ValueKey('node-sort'),
+          minH: 36,
+          padH: 10,
+          fontSize: 13,
+          onTap: () => pickSheet<String>(
+            s,
+            tr('节点排序', 'Node order'),
+            [
+              PickOption('delay', tr('按延迟', 'By delay')),
+              PickOption('name', tr('按名字', 'By name')),
+              PickOption('source', tr('按来源', 'By source')),
+            ],
+            (v) => s.set(() => s.nodeSort = v),
+            value: s.nodeSort,
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Text(name, maxLines: 1, softWrap: false, style: l.text(13, weight: 600, lh: 13 * 1.4)),
+            const SizedBox(width: 3),
+            Ic('down', size: 14, color: l.mute),
+          ]),
+        );
+      });
 
   Widget _regionChips(Look l) {
     final count = <String, int>{};
@@ -788,8 +805,10 @@ class _PickerList extends StatelessWidget {
     final list = nodes.where((n) {
       final inRegion = s.region == 'all' || (s.region == 'none' ? n.flag.isEmpty : n.flag == s.region);
       return inRegion && (q.isEmpty || n.name.toLowerCase().contains(q));
-    }).toList()
-      ..sort(s.nodeSort == 'name' ? byName : byLatencyOn(route.id));
+    }).toList();
+    if (s.nodeSort != 'source') {
+      list.sort(s.nodeSort == 'name' ? byName : byLatencyOn(route.id));
+    }
     if (list.isEmpty) return Center(child: Text(tr('没有匹配的节点', 'No matching nodes'), style: l.text(14, color: l.mute, lh: 20)));
     return ListView.builder(
       clipBehavior: Clip.none,

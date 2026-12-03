@@ -1,75 +1,297 @@
+import 'package:bowel/app/i18n.dart';
 import 'package:bowel/app/sample.dart';
 import 'package:bowel/app/state.dart';
 import 'package:bowel/board/cards.dart';
 import 'package:bowel/board/fly.dart';
+import 'package:bowel/pages/frame.dart';
+import 'package:bowel/pages/sheet.dart';
+import 'package:bowel/ui/atoms.dart';
 import 'package:bowel/ui/skin.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _hero(AppState app) => Directionality(
-      textDirection: TextDirection.ltr,
-      child: Skin(
-        look: Look.of('paper', false),
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            width: 390,
-            height: 800,
-            child: FlyHost(
-              child: CellMark(
-                child: CellScope(
-                  cell: 'hero',
-                  shown: true,
-                  child: AnimatedBuilder(animation: app, builder: (context, _) => cardView(context, app, 'hero', 'expanded', 'wide')),
+  textDirection: TextDirection.ltr,
+  child: MediaQuery(
+    data: const MediaQueryData(size: Size(390, 800)),
+    child: Skin(
+      look: Look.of('paper', false),
+      child: Frame(
+        data: const FrameData(
+          top: 0,
+          barInset: 0,
+          nativeBar: false,
+          homeIndicator: 0,
+          form: WindowForm.phone,
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 390,
+                height: 800,
+                child: FlyHost(
+                  child: CellMark(
+                    child: CellScope(
+                      cell: 'hero',
+                      shown: true,
+                      child: AnimatedBuilder(
+                        animation: app,
+                        builder: (context, _) =>
+                            cardView(context, app, 'hero', 'expanded', 'wide'),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
+            AnimatedBuilder(
+              animation: app,
+              builder: (context, _) => SheetHost(app: app),
+            ),
+          ],
         ),
       ),
-    );
+    ),
+  ),
+);
 
 Node _n(String name) => Node(name, '', '', '', '', '', -1, const []);
 
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(seconds: 1));
+}
+
+Future<void> _pump(WidgetTester tester, AppState app) async {
+  tester.view.physicalSize = const Size(390, 800);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(_hero(app));
+  await _settle(tester);
+}
+
+Finder get _sortButton => find.byKey(const ValueKey('node-sort'));
+Finder get _sheet => find.byType(SheetHost);
+
+Future<void> _chooseSort(WidgetTester tester, String label) async {
+  await tester.tap(_sortButton);
+  await _settle(tester);
+  expect(
+    find.descendant(of: _sheet, matching: find.text(label)),
+    findsOneWidget,
+  );
+  await tester.tap(find.descendant(of: _sheet, matching: find.text(label)));
+  await _settle(tester);
+}
+
+List<Node> _listedNodes(WidgetTester tester) {
+  final list = find.byWidgetPredicate(
+    (w) => w is ListView && w.scrollDirection == Axis.vertical,
+  );
+  final rows = find.descendant(
+    of: list,
+    matching: find.byWidgetPredicate(
+      (w) => w.runtimeType.toString() == '_PickRow',
+    ),
+  );
+  return [for (final e in rows.evaluate()) (e.widget as dynamic).n as Node];
+}
+
+List<String> _listedNames(WidgetTester tester) => [
+  for (final n in _listedNodes(tester)) n.name,
+];
+
+List<Node> _sourceNodes() => [
+  Node(
+    'Same',
+    'hk',
+    '香港',
+    '实测',
+    'Trojan',
+    'Provider A',
+    300,
+    const [],
+    providerId: 'a',
+  ),
+  Node(
+    'Alpha',
+    'jp',
+    '东京',
+    '实测',
+    'Trojan',
+    'Provider A',
+    100,
+    const [],
+    providerId: 'a',
+  ),
+  Node(
+    'Same',
+    'hk',
+    '香港',
+    '实测',
+    'Trojan',
+    'Provider B',
+    50,
+    const [],
+    providerId: 'b',
+  ),
+  Node(
+    'Beta',
+    'sg',
+    '新加坡',
+    '实测',
+    'Trojan',
+    'Provider B',
+    200,
+    const [],
+    providerId: 'b',
+  ),
+];
+
 void main() {
+  late List<Node> originalNodes;
+  late String originalLanguage;
+
+  setUp(() {
+    originalNodes = nodes;
+    originalLanguage = language;
+    language = 'zh';
+  });
+
+  tearDown(() {
+    nodes = originalNodes;
+    language = originalLanguage;
+  });
+
   test('names sort as people read their numbers, without case', () {
     final names = ['香港 10', 'node-B', '香港 2', 'Node-a', '香港 02x', 'jp1'];
-    final sorted = (names.map(_n).toList()..sort(byName)).map((n) => n.name).toList();
+    final sorted = (names.map(_n).toList()..sort(byName))
+        .map((n) => n.name)
+        .toList();
     expect(sorted, ['jp1', 'Node-a', 'node-B', '香港 2', '香港 02x', '香港 10']);
     expect(naturalCompare('a01', 'a1'), 0);
   });
 
-  testWidgets('the picker switches between delay and name order', (tester) async {
+  testWidgets('the sort button opens a three-option picker', (tester) async {
     final app = AppState()..x = 'hero';
-    await tester.pumpWidget(_hero(app));
-    await tester.pump(const Duration(seconds: 1));
+    expect(app.nodeSort, 'delay');
+    await _pump(tester, app);
     expect(find.text('按延迟'), findsOneWidget);
+    expect(
+      find.descendant(of: _sortButton, matching: find.byType(Ic)),
+      findsOneWidget,
+    );
 
-    // The node names the list shows, top to bottom.
-    List<String> listed() {
-      final list = find.byWidgetPredicate((w) => w is ListView && w.scrollDirection == Axis.vertical);
-      final names = {for (final n in nodes) n.name};
-      return [
-        for (final e in find.descendant(of: list, matching: find.byType(Text)).evaluate())
-          if (names.contains((e.widget as Text).data)) (e.widget as Text).data!,
-      ];
+    await tester.tap(_sortButton);
+    await _settle(tester);
+    expect(
+      find.descendant(of: _sheet, matching: find.text('节点排序')),
+      findsOneWidget,
+    );
+    for (final label in ['按延迟', '按名字', '按来源']) {
+      expect(
+        find.descendant(of: _sheet, matching: find.text(label)),
+        findsOneWidget,
+      );
     }
 
-    final before = listed();
-    expect(before.length, greaterThan(2));
-    expect(before, (before.map(node).toList()..sort(byLatencyOn('default'))).map((n) => n.name).toList());
-
-    await tester.tap(find.byKey(const ValueKey('node-sort')));
-    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.descendant(of: _sheet, matching: find.text('按名字')));
+    await _settle(tester);
     expect(app.nodeSort, 'name');
     expect(find.text('按名字'), findsOneWidget);
-    final after = listed();
-    expect(after.length, greaterThan(2));
-    expect(after, (after.toList()..sort(naturalCompare)));
-    expect(after, isNot(before));
 
-    await tester.tap(find.byKey(const ValueKey('node-sort')));
-    await tester.pump(const Duration(seconds: 1));
+    await _chooseSort(tester, '按来源');
+    expect(app.nodeSort, 'source');
+    expect(find.text('按来源'), findsOneWidget);
+
+    await _chooseSort(tester, '按延迟');
     expect(app.nodeSort, 'delay');
+    expect(find.text('按延迟'), findsOneWidget);
   });
+
+  testWidgets(
+    'source order is the original node order, unlike delay and name',
+    (tester) async {
+      final original = _sourceNodes();
+      nodes = [...original];
+      final app = AppState()..x = 'hero';
+      await _pump(tester, app);
+
+      expect(
+        _listedNames(tester),
+        isNot(orderedEquals(original.map((n) => n.name))),
+      );
+      expect(_listedNodes(tester).map((n) => n.name), [
+        'Same',
+        'Alpha',
+        'Beta',
+        'Same',
+      ]);
+
+      await _chooseSort(tester, '按名字');
+      expect(_listedNames(tester), ['Alpha', 'Beta', 'Same', 'Same']);
+      expect(
+        _listedNames(tester),
+        isNot(orderedEquals(original.map((n) => n.name))),
+      );
+
+      await _chooseSort(tester, '按来源');
+      expect(_listedNodes(tester), orderedEquals(original));
+      expect(
+        nodes,
+        orderedEquals(original),
+        reason: 'sorting must not rearrange the shared source list',
+      );
+    },
+  );
+
+  testWidgets(
+    'region and search keep source order and duplicate names distinct',
+    (tester) async {
+      final original = _sourceNodes();
+      nodes = [...original];
+      final app = AppState()..x = 'hero';
+      await _pump(tester, app);
+      await _chooseSort(tester, '按来源');
+
+      app.set(() {
+        app.region = 'hk';
+        app.nodeQuery = 'same';
+      });
+      await _settle(tester);
+      final duplicates = _listedNodes(tester);
+      expect(duplicates, orderedEquals([original[0], original[2]]));
+      expect(duplicates.map((n) => n.name), ['Same', 'Same']);
+      expect(duplicates.map((n) => n.providerId), ['a', 'b']);
+      expect(find.text('Same'), findsNWidgets(2));
+
+      app.set(() {
+        app.region = 'all';
+        app.nodeQuery = 'a';
+      });
+      await _settle(tester);
+      expect(
+        _listedNodes(tester),
+        orderedEquals([original[0], original[1], original[2], original[3]]),
+      );
+
+      app.set(() {
+        app.region = 'jp';
+        app.nodeQuery = 'alpha';
+      });
+      await _settle(tester);
+      expect(_listedNodes(tester), orderedEquals([original[1]]));
+
+      app.set(() {
+        app.region = 'jp';
+        app.nodeQuery = 'same';
+      });
+      await _settle(tester);
+      expect(_listedNodes(tester), isEmpty);
+      expect(find.text('没有匹配的节点'), findsOneWidget);
+    },
+  );
 }
