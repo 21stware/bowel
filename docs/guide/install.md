@@ -37,7 +37,7 @@ Or download the file for your platform from [Releases](https://github.com/21stwa
 
 ## First steps
 
-1. **Add a provider.** Under Providers, click Add provider and give it a subscription URL, node links such as `vless://` or `hy2://`, a Clash or mihomo YAML file, or a QR code. Each source shows its data usage and expiry. When it is a complete config with route groups and rules of its own, Bowel asks whether to route by them or only use its nodes.
+1. **Add a provider.** Under Providers, click Add provider and give it a subscription URL, node links such as `vless://` or `hy2://`, a Clash or mihomo YAML file, or a QR code. Each source shows its data usage and expiry. When it is a complete config with route groups and rules of its own, Bowel asks whether to route by them or only use its nodes. Renaming, disabling, updating and sharing are in [Providers](providers.md).
 2. **Turn on takeover.** On the home page, or from the menu bar (the system tray on Windows and Linux). By default this sets the system proxy; for programs that ignore it, use TUN. Both are on [Takeover, TUN and the exit lock](takeover.md). On Android, takeover is the system VPN.
 3. **Pick a node for each purpose.** AI services, streaming, development and the rest are separate route groups, each with its own node, chosen by hand or by speed: [Route groups and nodes](routes.md).
 
@@ -60,7 +60,7 @@ Only one client should take over the system proxy or TUN at a time. Coming from 
 | Apps that skip Bowel (exclusion list) | None | None | None | Yes, applies after a reconnect |
 | Download test | Yes | Yes | Yes | No |
 
-What each system does underneath, and how far each has been tried, is in [platform parity](../platform-parity.md).
+What each platform lacks and how far each has been tested is in [Known limits](limits.md); what is Android's own is in [Android](android.md). What each system does underneath is in [platform parity](../platform-parity.md).
 
 ## Next
 

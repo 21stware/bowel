@@ -26,6 +26,61 @@ They don't read the system proxy. Turn on TUN, or on macOS and Linux set them up
 
 Store, Mail, Xbox and other UWP apps run in a sandbox that Windows keeps from connecting to the computer itself, which is where the system proxy points. Under Settings › Inbound › System proxy, Let UWP apps use the proxy adds them all to Windows' loopback exemptions; Windows may ask for an administrator. Undo there takes away only the ones Bowel added. TUN doesn't have this problem: [System proxy or TUN](takeover.md#system-proxy-or-tun).
 
+## Is the order of route groups the order of the rules?
+
+Yes. The order on the route groups page, top to bottom, is the order rules are handled in: the first group with a matching rule decides where a connection goes, however specific the rule and whether or not it is from a rule set (since 0.4.10; before, imported rule sets came ahead of the built-in services' rules). To send ChatGPT through the AI group when a rule set further down also lists `chat.com`, drag the AI group above that group. Rules that a group above takes in full, so that they never match, are pointed out on the page: "… of your rules never match: a group above takes them first".
+
+To send one program (an AI agent, say) out by a node of its own: make a group for it, fix it on that node, add an App rule with the program's process name to the group (open one of its connections on the Log page to see the name under Process), and drag the group to the top. See [Route groups and nodes](routes.md#rules).
+
+## My provider resolves its nodes with its own DoH, and its nodes keep going red together
+
+Bowel resolves node names with `doh.pub` and `dns.alidns.com` by default. Some providers' node names resolve properly only through the provider's own DoH; through public DNS every node goes down for a while and then comes back. Put the provider's DoH address in Servers for node names under Settings › DNS. It only resolves the nodes' addresses and changes no other lookup; leave the upstream and fallback servers as they are.
+
+When the subscription is a full config with a `dns:` section, you can also route by its own groups and click Copy its DNS into settings…, which copies its DNS servers, nameserver policy and hosts into Bowel's settings once.
+
+## The same node is slower in Bowel than in FlClash
+
+Both run the same mihomo core; what differs is the settings each gives it. Bowel's IPv6 is Auto by default (on while the network really reaches IPv6), and TCP concurrent is on: together, the core dials a node's IPv4 and IPv6 addresses at once and keeps whichever connects first. So the same node may go over IPv6 in Bowel and always over IPv4 in a client with IPv6 off, and the two paths can differ a lot in speed.
+
+To compare:
+
+1. Read the line under IPv6 in Settings › Core. If it says "On now: IPv6 works on …", set it to Off and test again.
+2. If it is still slow, set Process matching on the same page to `strict` and test again.
+3. Check that nothing else is limiting it: an accelerator, a traffic manager or security software can make the same node behave differently in different clients.
+
+## How much traffic do speed tests and health checks use?
+
+A delay test is a single request through the node to a test site (such as the default `cp.cloudflare.com/generate_204`, which answers with nothing), so it uses very little; on a metered plan with high multipliers, many of them still count. What runs in the background now:
+
+- For each group on a **fixed node**, one request to its main test site every Test interval (300 seconds by default).
+- While traffic passes through a provider's nodes, the core checks that provider's nodes every Health check interval (600 seconds by default); with no traffic it doesn't.
+- When the core loads a config (Bowel starting, a setting that changes the config), it tests each provider's nodes once.
+- While the window or the menu bar panel is open, only the nodes it shows whose results are out of date are tested.
+
+Only Test all tests every node, at most 8 requests at a time. What really uses data is the [download test](routes.md#download-test): up to 50 MB a node, and up to 20 MB a node each round when Fastest chooses by download speed.
+
+There is no switch to turn tests off. To test less, raise Test interval and Health check interval under Settings › Core, don't choose by download speed, and close the window when you aren't looking at the node list.
+
+## Adding a config fails: "The core can't read this Provider"
+
+That is how versions before 0.4.1 put it. While a full config's own routing was in use, the core first downloaded the config's rule sets directly; when they couldn't be downloaded, loading took so long that Bowel took the wait for a refusal and removed the provider just added. Since 0.4.1 that no longer happens: update first.
+
+When adding fails now, the message is "Not added: with this Provider, the core refuses the new config." followed by the core's reason, or "This config has no nodes at all" (templates from the web often have the subscription line commented out). Deal with the reason; see [When something goes wrong](troubleshooting.md#subscriptions-and-providers).
+
+## No network after turning the proxy and TUN off
+
+When takeover goes off, Bowel puts the system proxy back as it was before and undoes TUN's change of the DNS. If the computer was shut down or Bowel was killed while takeover was on, that didn't happen; Bowel keeps the system proxy settings from before the takeover, and puts them back when you next open Bowel and turn takeover off. If there is still no network, quit Bowel completely (Quit in the tray or menu bar), then check:
+
+- **The system proxy**: whether the system's proxy settings still point at `127.0.0.1:7899` (on Windows, Settings › Network & internet › Proxy). If so, turn it off by hand.
+- **DNS**: whether the network adapter's DNS servers are still an address like `198.18.x.x` or the `223.5.5.5` Bowel set. Set them back to automatic and flush the DNS cache (`ipconfig /flushdns` on Windows).
+- **Leftover processes**: whether Task Manager or Activity Monitor still shows a process with `mihomo` in its name.
+
+If that doesn't do it, restart the computer. If it happens every time, [open an issue](troubleshooting.md#what-to-attach-to-an-issue) with what you found.
+
+## With a company VPN on, some sites that go direct fail once TUN is on
+
+A company VPN client often needs to see a name being resolved to take over the connections to the company network. With TUN on, programs get a fake address from Bowel (fake-ip) and the core does the resolving itself, so the company VPN doesn't recognize the connections. Under Settings › DNS, add those domains to Fake-IP filter (such as `+.corp.example`), and put `system` in Servers for direct connections, so that they get real addresses, resolved by the system.
+
 ## Does Bowel collect any data?
 
 No. It has no telemetry, no analytics and no account. Subscription links, nodes and settings stay in Bowel's data folder on your device, and nothing about them or your traffic is sent to the project. Updates are checked against this repository's releases.
@@ -36,4 +91,4 @@ Its source is public, and you can read it and build it. Its license, the [PolyFo
 
 ## Where do I ask?
 
-In [Telegram](https://t.me/+BI3KVgBn7SE3YjVh), or [open an issue](https://github.com/21stware/bowel/issues) on GitHub.
+First look for the message you see in [When something goes wrong](troubleshooting.md). To ask, use [Telegram](https://t.me/+BI3KVgBn7SE3YjVh), or [open an issue](https://github.com/21stware/bowel/issues) on GitHub.
