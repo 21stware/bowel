@@ -2682,8 +2682,12 @@ func (a *App) emit() {
 		a.emitQueued = false
 		a.mu.Unlock()
 		s := a.snapshot()
-		b, _ := json.Marshal(s)
-		h := sha256.Sum256(b)
+		// Encoded straight into the hash: json.Marshal would copy the
+		// whole snapshot into a new slice each time, every 2 s (#407).
+		hw := sha256.New()
+		_ = json.NewEncoder(hw).Encode(s)
+		var h [sha256.Size]byte
+		hw.Sum(h[:0])
 		a.mu.Lock()
 		same := h == a.lastHash
 		a.lastHash = h
