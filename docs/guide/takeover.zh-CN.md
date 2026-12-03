@@ -9,6 +9,8 @@
 
 在 macOS 和 Linux 上，「开发工具」还能逐个设置 Docker、终端和 Git：Bowel 列出哪些没有接入，点一下写好它们自己的配置，撤销时原样删除。
 
+TUN 的协议栈、严格路由、MTU 和接管系统 DNS 在「设置 › TUN」里，见[设置参考](settings.zh-CN.md#tun)。
+
 ### TUN 要什么授权
 
 第一次开启 TUN 时需要管理员授权一次：macOS 是系统自己的对话框，Windows 是用户账户控制（UAC），Linux 通过 polkit（`pkexec`）。
