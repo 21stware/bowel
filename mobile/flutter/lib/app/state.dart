@@ -54,6 +54,10 @@ class AppState extends ChangeNotifier {
   bool searching = false, testing = false;
   String nodeQuery = '';
 
+  /// How the node picker orders its nodes: 'delay' (fastest first) or
+  /// 'name'. Kept while the app runs, across routes.
+  String nodeSort = 'delay';
+
   var routes = [
     RouteCfg('default', '其他流量', '香港 03 IPLC', auto: true),
     RouteCfg('ai', 'AI 服务', '洛杉矶 VPS'),

@@ -30,6 +30,9 @@ type homeUI struct {
 	region string // node picker filter: "", a country, or "?"
 	query  string
 	nodes  ui.ListState
+	// sortBy is the column the node picker's nodes are ordered by: "" the
+	// route's main target (fastest first), "name", "ping" or "down".
+	sortBy string
 	// picking is the route whose 自动最快 range is being picked by hand:
 	// its node list then has every node the regions and sources allow,
 	// and a click ticks one instead of fixing on it.
@@ -1902,7 +1905,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			shown = append(shown, n.Name)
 		}
 	}
-	sort.SliceStable(list, func(i, j int) bool { return rankOf(list[i].n) < rankOf(list[j].n) })
+	sortNodes(list, func(p pick) NodeView { return p.n }, h.sortBy)
 	if picking {
 		at := h.pickOrderOf(rid, func() []NodeView {
 			var all []NodeView
@@ -1966,18 +1969,47 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 	// The columns' names, over the columns at the rows' end.
 	columns := func() {
 		ui.Row(c).Gap(10).Padding(7, 26, 5, 26).AlignItems(ui.Center).Children(func() {
-			ui.Spacer(c)
-			columnHead := func(s, tip string) {
-				ui.Text(c, s).FontSize(10.5).FontWeight(600).LetterSpacing(.4).TextColor(p.mute).Width(nodeColW).Shrink(0).MaxLines(1).Ellipsis("…").TextAlign(ui.End).Tooltip(tip)
+			// A column's name orders the nodes by it when clicked; the one
+			// they are ordered by is in ink, with an arrow.
+			columnHead := func(key, s, tip string, start bool) {
+				on := h.sortBy == key
+				col := p.mute
+				if on {
+					col = p.ink
+					if start {
+						s += " ↑"
+					} else {
+						s = "↓ " + s
+					}
+				}
+				b := ui.ButtonBase(c.Key("sort" + key)).Shrink(0).OnClick(func() { h.sortBy = key })
+				if !start {
+					b.Width(nodeColW)
+				}
+				b.Children(func() {
+					t := ui.Text(c, s).FontSize(10.5).FontWeight(600).LetterSpacing(.4).TextColor(col).MaxLines(1).Ellipsis("…").Tooltip(tip + i18n.T("。点击按它排序", ". Click to sort by it"))
+					if !start {
+						t.Width(nodeColW).TextAlign(ui.End)
+					}
+					if b.Hovered() && !on {
+						t.TextColor(p.ink2)
+					}
+				})
 			}
-			columnHead("Ping", i18n.T("从这台电脑 ping 节点服务器的耗时，不经过节点；服务器不回应时显示 —", "Time for the node's server to answer a ping from this computer, not going through the node. — if it doesn't answer"))
+			if byOrder {
+				ui.Box(c).Width(14).Shrink(0)
+			}
+			ui.Box(c).Width(22).Shrink(0) // over the flags
+			columnHead("name", i18n.T("名称", "Name"), i18n.T("按节点名称", "By the node's name"), true)
+			ui.Spacer(c)
+			columnHead("ping", "Ping", i18n.T("从这台电脑 ping 节点服务器的耗时，不经过节点；服务器不回应时显示 —", "Time for the node's server to answer a ping from this computer, not going through the node. — if it doesn't answer"), false)
 			main := r.Main.Name
 			if main == "" {
 				main = "URL"
 			}
-			columnHead(main, fmt.Sprintf(i18n.T("经节点请求 %s 的耗时，自动选择也按它", "Time to request %s through the node, which Auto also goes by"), r.Main.URL))
+			columnHead("", main, fmt.Sprintf(i18n.T("经节点请求 %s 的耗时，自动选择也按它", "Time to request %s through the node, which Auto also goes by"), r.Main.URL), false)
 			if downloads {
-				columnHead(i18n.T("下载", "Down"), i18n.T("经节点下载测速文件的速度，点「测下载」时才测", "How fast the test file came down through the node, tested when you click Downloads"))
+				columnHead("down", i18n.T("下载", "Down"), i18n.T("经节点下载测速文件的速度，点「测下载」时才测", "How fast the test file came down through the node, tested when you click Downloads"), false)
 			}
 			ui.Box(c).Width(14).Shrink(0)
 			if byOrder {
@@ -2323,6 +2355,75 @@ func foundOutSay(q routes.Policy, found []NodeView) string {
 // must not bring another untested row into view: a failure ranked below the
 // untested ones did, and the list, row by row, tested every node it has
 // while it never stopped moving (#282).
+// sortNodes orders items by the node picker's column by: "" the delay to
+// the main target, "ping", "down" (fastest first) or "name". Nodes with no
+// measure go last, and ties keep their order.
+func sortNodes[T any](items []T, node func(T) NodeView, by string) {
+	const none = 1 << 30
+	key := func(n NodeView) float64 {
+		switch by {
+		case "ping":
+			if n.Ping <= 0 {
+				return none
+			}
+			return float64(n.Ping)
+		case "down":
+			if n.Download == nil || n.Download.Failed || n.Download.Mbps <= 0 {
+				return none
+			}
+			return -n.Download.Mbps
+		}
+		return float64(rankOf(n))
+	}
+	if by == "name" {
+		slices.SortStableFunc(items, func(a, b T) int { return naturalCompare(node(a).Display, node(b).Display) })
+		return
+	}
+	slices.SortStableFunc(items, func(a, b T) int {
+		ka, kb := key(node(a)), key(node(b))
+		switch {
+		case ka < kb:
+			return -1
+		case ka > kb:
+			return 1
+		}
+		return 0
+	})
+}
+
+// naturalCompare compares names as people read them: letters without case,
+// and a run of digits by its number, so 香港 2 comes before 香港 10.
+func naturalCompare(a, b string) int {
+	ar, br := []rune(strings.ToLower(a)), []rune(strings.ToLower(b))
+	digit := func(r rune) bool { return r >= '0' && r <= '9' }
+	i, j := 0, 0
+	for i < len(ar) && j < len(br) {
+		if digit(ar[i]) && digit(br[j]) {
+			si, sj := i, j
+			for i < len(ar) && digit(ar[i]) {
+				i++
+			}
+			for j < len(br) && digit(br[j]) {
+				j++
+			}
+			na := strings.TrimLeft(string(ar[si:i]), "0")
+			nb := strings.TrimLeft(string(br[sj:j]), "0")
+			if len(na) != len(nb) {
+				return cmp.Compare(len(na), len(nb))
+			}
+			if c := strings.Compare(na, nb); c != 0 {
+				return c
+			}
+			continue
+		}
+		if ar[i] != br[j] {
+			return cmp.Compare(ar[i], br[j])
+		}
+		i, j = i+1, j+1
+	}
+	return cmp.Compare(len(ar)-i, len(br)-j)
+}
+
 func rankOf(n NodeView) int {
 	switch {
 	case !n.Tested:

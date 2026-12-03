@@ -739,6 +739,22 @@ class _PickerTool extends StatelessWidget {
     );
   }
 
+  /// Says how the nodes are ordered; a tap switches between delay and name.
+  Widget _sortBtn() {
+    final byName = s.nodeSort == 'name';
+    return Semantics(
+      hint: byName ? tr('点按改为按延迟排序', 'Tap to sort by delay') : tr('点按改为按名字排序', 'Tap to sort by name'),
+      child: Btn(
+        byName ? tr('按名字', 'By name') : tr('按延迟', 'By delay'),
+        key: const ValueKey('node-sort'),
+        minH: 36,
+        padH: 10,
+        fontSize: 13,
+        onTap: () => s.set(() => s.nodeSort = byName ? 'delay' : 'name'),
+      ),
+    );
+  }
+
   Widget _regionChips(Look l) {
     final count = <String, int>{};
     for (final n in nodes) {
@@ -749,7 +765,10 @@ class _PickerTool extends StatelessWidget {
           padding: const EdgeInsets.only(right: 6),
           child: Chip(text: text, on: s.region == v, count: c, leading: flag == null ? null : FlagDot(flag, 15), onTap: () => s.set(() => s.region = v)),
         );
+    // The order comes first, where the strip starts, and scrolls away with
+    // the regions instead of taking room from them on a narrow phone.
     return ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
+      Padding(padding: const EdgeInsets.only(right: 10), child: Center(child: _sortBtn())),
       chip('all', tr('全部', 'All'), null, nodes.length),
       for (final k in keys) chip(k, regionName(k), k, count[k]!),
       if (count[''] != null) chip('none', tr('未识别', 'Unidentified'), '', count['']!),
@@ -770,7 +789,7 @@ class _PickerList extends StatelessWidget {
       final inRegion = s.region == 'all' || (s.region == 'none' ? n.flag.isEmpty : n.flag == s.region);
       return inRegion && (q.isEmpty || n.name.toLowerCase().contains(q));
     }).toList()
-      ..sort(byLatencyOn(route.id));
+      ..sort(s.nodeSort == 'name' ? byName : byLatencyOn(route.id));
     if (list.isEmpty) return Center(child: Text(tr('没有匹配的节点', 'No matching nodes'), style: l.text(14, color: l.mute, lh: 20)));
     return ListView.builder(
       clipBehavior: Clip.none,

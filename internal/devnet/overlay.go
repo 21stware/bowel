@@ -293,6 +293,9 @@ func (b *builder) tailscale(env Env) {
 	}
 	for _, p := range ts.Peers[:min(len(ts.Peers), maxPeers)] {
 		ips := hostIPs(p.IPs)
+		if _, dup := b.o.Hosts[strings.ToLower(p.Name)]; dup {
+			continue // the first of a name keeps it
+		}
 		b.o.Hosts[strings.ToLower(p.Name)] = ips
 		// MagicDNS answers with both families and the core tries both, and
 		// it knows the machines that joined since Detect last looked.
