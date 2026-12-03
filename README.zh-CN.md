@@ -22,6 +22,13 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
   <a href="https://github.com/21stware/bowel/releases"><img src="https://img.shields.io/github/downloads/21stware/bowel/total?label=downloads" alt="下载量"></a>
 </p>
 
+<!-- 赞助：一行文字，不放 logo 或图片。有赞助商后，把空位这一行换成赞助商的文字和链接。 -->
+<p align="center">
+  <sub>赞助</sub><br>
+  <a href="#赞助商">这一行文字广告位等待赞助商，同时显示在 bowel.dev 上。</a><br>
+  <sub>赞助用于支持 Bowel 的开发。Bowel 不审核、不背书赞助商，其可靠性请自行判断。</sub>
+</p>
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/shots/home-zh-dark.webp">
@@ -250,7 +257,9 @@ Bowel 原名 Moho。Go 模块仍是 `github.com/oboo/moho`，Bundle ID 仍是 `d
 
 ## 赞助商
 
-Bowel 正在寻找赞助商。赞助商的 logo 和介绍会放在这里和 [bowel.dev](https://bowel.dev/#sponsors) 上，也可以附上给 Bowel 用户的专属优惠码。
+赞助商会获得一行文字，显示在这份 README 的开头和 [bowel.dev](https://bowel.dev/#sponsors) 上，也可以附上给 Bowel 用户的专属优惠码。这是文字广告，不放 logo 或图片。
+
+赞助用于支持 Bowel 的开发，不影响 Bowel 的功能。Bowel 不审核、不测试、也不背书赞助商的产品或服务；使用前请自行判断其可靠性。
 
 想出现在这里？在 Telegram 上联系 [@marchovis](https://t.me/marchovis)。
 
