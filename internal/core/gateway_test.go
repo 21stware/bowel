@@ -1,6 +1,7 @@
 package core
 
 import (
+	"net/netip"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -103,5 +104,29 @@ func TestFakeIPPrefix(t *testing.T) {
 		if got := fakeIPPrefix(in); got != want {
 			t.Errorf("fakeIPPrefix(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// Where Internet Connection Sharing may hold 0.0.0.0:53 (Windows), the
+// gateway's resolver listens on the LAN address, which takes the devices'
+// queries first; with no address known, and elsewhere, on every address.
+func TestGatewayDNSListen(t *testing.T) {
+	defer func(was bool) { gatewayDNSOnLAN = was }(gatewayDNSOnLAN)
+	in := Input{Routes: routes.Template(), Mode: "rule", MixedPort: 7899, ProbePort: 7900, TestURL: "x", Tun: true, Gateway: true}
+	in.Options = DefaultOptions.Clone()
+	in.GatewayAddr = netip.MustParseAddr("192.168.50.145")
+
+	gatewayDNSOnLAN = true
+	if got := dnsOf(t, in)["listen"]; got != "192.168.50.145:53" {
+		t.Fatalf("on the LAN address: listen %v", got)
+	}
+	in.GatewayAddr = netip.Addr{}
+	if got := dnsOf(t, in)["listen"]; got != "0.0.0.0:53" {
+		t.Fatalf("no address known: listen %v", got)
+	}
+	gatewayDNSOnLAN = false
+	in.GatewayAddr = netip.MustParseAddr("192.168.50.145")
+	if got := dnsOf(t, in)["listen"]; got != "0.0.0.0:53" {
+		t.Fatalf("on every address: listen %v", got)
 	}
 }
