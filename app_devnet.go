@@ -147,7 +147,12 @@ func (a *App) applyDev(s settings.Settings, build func(devnet.Overlay) ([]byte, 
 		return false, err
 	}
 	if keep && a.core.Loaded(cfg) {
-		return true, nil // what was tried of the overlay is what went in then
+		// The core has this overlay already: note it, or devSync builds
+		// it again every round.
+		a.dev.mu.Lock()
+		a.dev.tried, a.dev.triedIPv6, a.dev.fellBack = dev.Fingerprint(), env.IPv6.Usable, false
+		a.dev.mu.Unlock()
+		return true, nil
 	}
 	err = a.core.Apply(cfg)
 	if a.leaveTunCore(err) {
@@ -200,7 +205,7 @@ func (a *App) devSync() {
 		if ipv6Changed {
 			log.Printf("automatic IPv6: usable=%v iface=%s reason=%s", env.IPv6.Usable, env.IPv6.Iface, env.IPv6.Reason)
 		}
-		err := a.applyConfig()
+		err := a.applyConfigIfChanged() // a new overlay may make the same config
 		a.setMu.Unlock()
 		if err != nil {
 			log.Println("developer networks:", err)
