@@ -7,7 +7,9 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 [mihomo](https://github.com
 ## 使用指南
 
 - [安装与开始使用](install.zh-CN.md)：各系统的安装方法、添加提供商、打开接管，以及各平台有哪些功能
-- [路由组与节点](routes.zh-CN.md)：内置的路由组、手动或按速度选节点、测速站点、测下载、规则
+- [提供商](providers.zh-CN.md)：添加订阅、节点链接、配置文件和二维码，改名、停用、排序、自动更新、分享、移除单个节点，用量和续费提醒，用一份配置自带的路由
+- [路由组与节点](routes.zh-CN.md)：内置的路由组、手动或按速度选节点、测速站点、测下载、规则、测试一个地址、管理服务、规则集、规则顺序
+- [首页、日志与菜单栏](activity.zh-CN.md)：首页卡片和出口地图、连接的筛选和断开、让一个网站改走别的路由组、内核日志、菜单栏面板和网速、全局快捷键、备份
 - [接管、TUN 与出口锁定](takeover.zh-CN.md)：系统代理和 TUN、各系统上 TUN 要的授权、锁定一个路由组的出口
 - [Tailscale 与 Headscale](headscale.zh-CN.md)：电脑上和 tailnet 一起用、Android 内置的 Tailscale 节点接自建的 Headscale
 - [链式代理（复合节点）](chain.zh-CN.md)：先经过入口节点、再从落地节点出去，比如经机场连自己的家宽或 VPS；UDP、出问题时怎么看、自己写的 `dialer-proxy`

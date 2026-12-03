@@ -37,7 +37,9 @@ REPO = "https://github.com/21stware/bowel"
 PAGES = [
     ("", "docs/guide/README", "guide"),
     ("install", "docs/guide/install", "guide"),
+    ("providers", "docs/guide/providers", "guide"),
     ("routes", "docs/guide/routes", "guide"),
+    ("activity", "docs/guide/activity", "guide"),
     ("takeover", "docs/guide/takeover", "guide"),
     ("headscale", "docs/guide/headscale", "guide"),
     ("chain", "docs/guide/chain", "guide"),
