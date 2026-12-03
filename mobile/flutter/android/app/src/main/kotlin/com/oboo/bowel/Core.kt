@@ -13,16 +13,14 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * The Go bridge for the whole process. It outlives the activity, because the
- * VPN keeps running without one: a new activity just takes over the channel.
+ * The Go bridge for the main process. It outlives the activity, because the
+ * VPN, in a process of its own, keeps it bound (BridgeService): a new
+ * activity just takes over the channel. Nothing in ":vpn" touches it, so Go
+ * is never loaded there.
  */
 object Core : Sink {
     @Volatile
     var channel: MethodChannel? = null
-
-    /** Called on any thread when the VPN's status changes. */
-    @Volatile
-    var onStatus: (() -> Unit)? = null
 
     /**
      * Called on the bridge's thread with each tick's rates, split by exit,
@@ -30,6 +28,25 @@ object Core : Sink {
      */
     @Volatile
     var onSpeed: ((Speed) -> Unit)? = null
+
+    /**
+     * Whether Android runs this VPN as its always-on one, as the VPN last
+     * said: null while it is off, or before Android 10, which can't say.
+     */
+    @Volatile
+    var alwaysOn: Boolean? = null
+
+    /** The core's mode, as the bridge's last view said: rule, global or direct. */
+    @Volatile
+    var mode: String? = null
+
+    /** Whether the proxy is shared with the LAN, as the last view said. */
+    var lan = false
+        private set
+
+    /** Called on the bridge's thread when the mode changes: the notification shows it. */
+    @Volatile
+    var onMode: ((String) -> Unit)? = null
 
     @Volatile
     private var status = "off"
@@ -41,7 +58,7 @@ object Core : Sink {
     private val main = Handler(Looper.getMainLooper())
     private var started = false
 
-    fun dir(context: Context): File = File(context.filesDir, "core").apply { mkdirs() }
+    fun dir(context: Context): File = coreDir(context)
 
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("bowel", Context.MODE_PRIVATE)
 
@@ -58,12 +75,27 @@ object Core : Sink {
     fun setStatus(status: String, error: String = "") {
         this.status = status
         Bridge.setVPNStatus(status, error)
-        onStatus?.invoke()
+    }
+
+    /** Reads the mode from a view; tells onMode when it changed. */
+    fun readMode(view: String) {
+        val v = try {
+            JSONObject(view)
+        } catch (_: JSONException) {
+            return
+        }
+        val m = v.optString("mode")
+        val shared = v.optInt("lan") > 0
+        if (m.isEmpty() || m == mode && shared == lan) return
+        mode = m
+        lan = shared
+        onMode?.invoke(m)
     }
 
     override fun emit(name: String, payload: String) {
         val speed = onSpeed
         if (speed != null && name == "tick") Speed.of(payload)?.let(speed)
+        if (name == "view") readMode(payload)
         main.post { channel?.invokeMethod("emit", mapOf("name" to name, "payload" to payload)) }
     }
 }

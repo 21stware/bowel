@@ -91,6 +91,14 @@ class AppState extends ChangeNotifier {
   /// force-stops what "clear all" clears leaves the VPN running.
   bool hideFromRecents = false;
 
+  /// Whether the VPN comes back by itself after a restart or an update of
+  /// bowel, if it was on then. Read by the Android host's boot receiver.
+  bool restoreOnBoot = true;
+
+  /// Android: what keeps the VPN running in the background, as last asked
+  /// (后台保活); null until then, and elsewhere.
+  KeepAliveStatus? keepAlive;
+
   // activity
   bool showLog = false, paused = false;
   String filter = 'all', routeFilter = '', netFilter = '', sortBy = 'time', logFilter = 'all';
@@ -166,9 +174,11 @@ class AppState extends ChangeNotifier {
     twisted = prefs['borders'] == 'twisted';
     vpnOnDemand = prefs['vpnOnDemand'] == '1';
     hideFromRecents = prefs['hideFromRecents'] == '1';
+    restoreOnBoot = prefs['restoreOnBoot'] != '0';
     vpnExcluded = prefs['vpnExcluded'] ?? '';
     updateDismissed = prefs['updateDismissed'] ?? '';
     appVersion = await Shell.instance.appVersion();
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) keepAlive = await Shell.instance.keepAliveStatus();
     setup = prefs['setupDone'] == '1' ? 0 : 1;
     notifyListeners();
   }
@@ -500,6 +510,17 @@ class AppState extends ChangeNotifier {
   void setHideFromRecents(bool want) {
     Shell.instance.setPref('hideFromRecents', want ? '1' : '0');
     set(() => hideFromRecents = want);
+  }
+
+  /// Asks again: the user may have changed it in the system's settings.
+  Future<void> refreshKeepAlive() async {
+    final s = await Shell.instance.keepAliveStatus();
+    if (s != null) set(() => keepAlive = s);
+  }
+
+  void setRestoreOnBoot(bool want) {
+    Shell.instance.setPref('restoreOnBoot', want ? '1' : '0');
+    set(() => restoreOnBoot = want);
   }
 
   /// The packages 不走 bowel 的 App keeps out of the VPN, as saved: the running VPN

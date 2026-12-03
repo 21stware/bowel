@@ -7,15 +7,18 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 
-/** The Quick Settings tile: shows whether the VPN is up and turns it on or off. */
+/**
+ * The Quick Settings tile: shows whether the VPN is up and turns it on or off.
+ * It runs in ":vpn" with the service, so it works without the main process.
+ */
 class BowelTileService : TileService() {
     override fun onStartListening() {
-        Core.onStatus = ::refresh
+        VpnState.onChange = ::refresh
         refresh()
     }
 
     override fun onStopListening() {
-        Core.onStatus = null
+        VpnState.onChange = null
     }
 
     override fun onClick() {
@@ -25,7 +28,7 @@ class BowelTileService : TileService() {
     private fun toggle() {
         val service = Intent(this, BowelVpnService::class.java)
         when {
-            Core.vpnActive -> startService(service.setAction(BowelVpnService.ACTION_STOP))
+            VpnState.active -> startService(service.setAction(BowelVpnService.ACTION_STOP))
             // The consent dialog needs an activity, and the app has the switch.
             VpnService.prepare(this) != null -> openApp()
             else -> startForegroundService(service.setAction(BowelVpnService.ACTION_START))
@@ -42,9 +45,10 @@ class BowelTileService : TileService() {
         }
     }
 
+    // On any thread, as the status changes.
     private fun refresh() {
         val tile = qsTile ?: return
-        tile.state = if (Core.vpnActive) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        tile.state = if (VpnState.active) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.updateTile()
     }
 }

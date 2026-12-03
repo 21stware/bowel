@@ -36,7 +36,7 @@ type viewData struct {
 	// 我的规则 row then says.
 	AppRules bool `json:"appRules"`
 	// Lan is the port the proxy is shared with the LAN on, 0 when it isn't:
-	// the 局域网 row says so.
+	// the 局域网 row and the VPN's notification say so.
 	Lan int `json:"lan,omitempty"`
 	// Core is what the 设置 page says about mihomo.
 	Core string `json:"core"`
