@@ -10,8 +10,11 @@ import (
 )
 
 const (
-	reverse   = "7"
-	secondary = "39" // the terminal's default foreground, on light and dark themes
+	reverse = "7"
+	// secondary is the gray of quieter text: a fixed 256-color gray, not the
+	// 16-color one a theme can turn near-white. #767676 reads at 4.5:1 on
+	// white and on black.
+	secondary = "38;5;243"
 )
 
 // visWidth is s's width on the screen, its colors not counted.
@@ -97,12 +100,13 @@ func (t *tui) rows(heads []string, rows [][]cell, sel, off, h int) ([]string, in
 	return out, off
 }
 
-// The looks of the screen's parts. The row in front and quiet key chips
-// use reverse video, so they follow the terminal's own colors.
-const chipStyle = "1;" + reverse
+// The looks of the screen's parts. One thing is the theme's color: the
+// bar at the left of the row in front. That row is in reverse video, so
+// it follows the terminal's own colors; keys are quiet, only bold.
+const chipStyle = bold
 
-// paint is the TUI's paint: secondary text uses the terminal's default
-// foreground rather than a fixed gray, and an empty style is no style.
+// paint is the TUI's paint: secondary text is a gray that reads on light
+// and dark themes alike, and an empty style is no style.
 func (t *tui) paint(code, s string) string {
 	if code == "" {
 		return s
@@ -113,35 +117,35 @@ func (t *tui) paint(code, s string) string {
 	return t.c.paint(code, s)
 }
 
-// rowLine is one line of a table. The row in front is plain text in reverse
-// video, so no nested reset can break the highlight; without colors, a >.
+// rowLine is one line of a table. The row in front has a bar of the
+// theme's color at its left and is in reverse video, so it reads on
+// light and dark themes alike; without colors, a >.
 func (t *tui) rowLine(cells []cell, widths []int, chosen bool) string {
 	band := chosen && t.c.color
 	var b strings.Builder
-	switch {
-	case band:
-		b.WriteString("▌")
-	case chosen:
-		b.WriteString(">")
-	default:
-		b.WriteString(" ")
-	}
 	for i, cl := range cells {
 		text := cl.text
 		if i < len(cells)-1 { // the last column needs no room after it
 			text = pad(text, widths[i]) + "  "
 		}
-		if band {
+		if band { // one even band: a color in reverse would be a block of it
 			b.WriteString(text)
 		} else {
 			b.WriteString(t.paint(cl.color, text))
 		}
 	}
-	line := b.String()
-	if band {
-		return t.paint(reverse, pad(clip(line, t.w), t.w))
+	switch {
+	case band:
+		bar := t.accent(false)
+		if bar == "" {
+			bar = bold
+		}
+		w := max(t.w-1, 0)
+		return t.paint(bar, "▌") + t.paint(reverse, pad(clip(b.String(), w), w))
+	case chosen:
+		return clip(">"+b.String(), t.w)
 	}
-	return clip(line, t.w)
+	return clip(" "+b.String(), t.w)
 }
 
 // accent is the theme color the app uses (the accent setting) as a color
@@ -323,13 +327,13 @@ func (t *tui) hints() []hint {
 	return append(t.pageHints(t.tab, false), hint{"?", i18n.T("帮助", "Help")}, hint{"q", i18n.T("退出", "Quit")}) // the tabs show their own numbers
 }
 
-// chips are hints on a line: each key as a chip, what it does beside it.
+// chips are hints on a line: each key in bold, what it does beside it.
 // Without colors the keys stand in brackets.
 func (t *tui) chips(hs []hint) string {
 	var b strings.Builder
 	for _, h := range hs {
 		if t.c.color {
-			b.WriteString(t.paint(chipStyle, " "+h.key+" "))
+			b.WriteString(t.paint(chipStyle, h.key))
 		} else {
 			b.WriteString("[" + h.key + "]")
 		}
