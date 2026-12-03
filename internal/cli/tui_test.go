@@ -199,7 +199,9 @@ func TestTUIPages(t *testing.T) {
 	if h := ui.view()[0]; !strings.Contains(h, "\x1b[1mBowel\x1b[0m") {
 		t.Errorf("the name without a theme color: %q", h)
 	}
-	if s := text(ui); !strings.Contains(s, "\x1b[33m● Degraded") || !strings.Contains(s, "▌") || !strings.Contains(s, chosenGround) {
+	if s := text(ui); !strings.Contains(s, "\x1b[33m● Degraded") || !strings.Contains(s, "\x1b[1m▌\x1b[0m\x1b[7m●") ||
+		!strings.Contains(s, "\x1b[38;5;243m") ||
+		strings.Contains(s, "\x1b[90m") || strings.Contains(s, "48;5;237") || strings.Contains(s, "48;5;240") {
 		t.Errorf("no colors or no chosen row:\n%q", s)
 	}
 }
