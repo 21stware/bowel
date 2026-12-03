@@ -10,4 +10,10 @@
     <string name="vpn_disconnect">Disconnect</string>
     <string name="speed_proxy">Proxy</string>
     <string name="speed_direct">Direct</string>
+    <string name="app_no_answer">Bowel did not answer in time.</string>
+    <string name="mode_rule">Rules</string>
+    <string name="lan_sharing">LAN shared</string>
+    <string name="mode_global">Global</string>
+    <string name="mode_direct">Direct</string>
+    <string name="mode_switch">Switch to %1$s</string>
 </resources>

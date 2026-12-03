@@ -10,4 +10,10 @@
     <string name="vpn_disconnect">切断</string>
     <string name="speed_proxy">プロキシ</string>
     <string name="speed_direct">直接接続</string>
+    <string name="app_no_answer">Bowel が時間内に応答しませんでした。</string>
+    <string name="mode_rule">ルール</string>
+    <string name="lan_sharing">LAN に共有中</string>
+    <string name="mode_global">グローバル</string>
+    <string name="mode_direct">直接接続</string>
+    <string name="mode_switch">%1$sに切り替え</string>
 </resources>

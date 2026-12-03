@@ -45,6 +45,7 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(messenger, "bowel/shell").setMethodCallHandler(::onShell)
+        MethodChannel(messenger, "bowel/keepalive").setMethodCallHandler { call, result -> KeepAlive.handle(this, call, result) }
         coreChannel = MethodChannel(messenger, "bowel/core").also {
             it.setMethodCallHandler(::onCore)
             Core.channel = it

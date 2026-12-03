@@ -10,6 +10,7 @@ import '../ui/focus.dart';
 import '../ui/skin.dart';
 import '../ui/skin_data.dart';
 import 'frame.dart';
+import 'keep_alive.dart';
 import 'lan.dart';
 import 'options.dart';
 import 'receive.dart';
@@ -195,8 +196,7 @@ class _SettingsHomeState extends State<_SettingsHome> {
                 toggleRow(l, 'VPN', app.on, app.toggleTake, sub: app.on ? tr('生效中', 'Active') : tr('已关闭', 'Off')),
                 if (android) ...[
                   navRow(l, tr('不走 Bowel 的 App', 'Apps that skip Bowel'), out == 0 ? tr('无', 'None') : tr('{0} 个', '{0}', [out]), sub: tr('排除列表：这些 App 直接联网，不经过 VPN', 'Exclusion list: these apps connect directly, outside the VPN'), onTap: () => pushPage(context, AppsPage(app: app))),
-                  navRow(l, tr('始终开启 VPN', 'Always-on VPN'), tr('系统设置', 'System Settings'), sub: tr('系统级，开机即接管', 'System-wide, on from startup'), onTap: Shell.instance.openVPNSettings),
-                  toggleRow(l, tr('从最近任务中隐藏', 'Hide from Recents'), app.hideFromRecents, () => app.setHideFromRecents(!app.hideFromRecents), sub: tr('有些系统清理最近任务时会连 VPN 一起关掉；隐藏后要从桌面或通知回到 Bowel', 'Some phones stop the VPN when Recents is cleared. Once hidden, return to Bowel from the home screen or the notification.')),
+                  navRow(l, tr('后台保活', 'Keep running in background'), app.keepAlive?.batteryExempt == false ? tr('需要设置', 'Needs setup') : '', sub: tr('电池优化、自启动、始终开启 VPN', 'Battery optimization, autostart, always-on VPN'), onTap: () => pushPage(context, KeepAlivePage(app: app))),
                   navRow(l, 'Tailscale', '', sub: tr('不用官方 App 访问 tailnet', 'Reach your tailnet without the Tailscale app'), onTap: () => pushPage(context, TailnetPage(app: app))),
                   navRow(l, tr('局域网', 'LAN'), app.lan > 0 ? tr('已开启', 'On') : '', sub: tr('让同一网络里的电脑把手机当代理用', 'Lets computers on the same network use the phone as their proxy'), onTap: () => pushPage(context, LanPage(app: app))),
                 ] else

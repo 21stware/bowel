@@ -175,4 +175,39 @@ class Shell {
   void setPref(String key, String value) {
     if (!kIsWeb) _channel.invokeMethod('setPref', {'key': key, 'value': value});
   }
+
+  static const _keepAlive = MethodChannel('bowel/keepalive');
+
+  /// What keeps the VPN running in the background on Android: whether the
+  /// app is exempt from battery optimization, whether the VPN is always-on
+  /// (null until the VPN has run and said), and whether this phone's maker
+  /// has an autostart screen bowel knows. Null where there is no such
+  /// channel (iOS, an older host).
+  Future<KeepAliveStatus?> keepAliveStatus() async {
+    try {
+      final m = await _keepAlive.invokeMethod<Map>('status');
+      if (m == null) return null;
+      return (batteryExempt: m['batteryExempt'] == true, alwaysOn: m['alwaysOn'] as bool?, autostart: m['autostart'] == true, vendor: m['vendor'] as String? ?? '');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Asks Android to stop optimizing bowel's battery; false if no screen for it opened.
+  Future<bool> requestBatteryExempt() => _keepAliveOpen('requestBatteryExempt');
+
+  /// The phone maker's autostart or background screen, else bowel's app page.
+  Future<bool> openAutostart() => _keepAliveOpen('openAutostart');
+
+  Future<bool> openAppDetails() => _keepAliveOpen('openAppDetails');
+
+  Future<bool> _keepAliveOpen(String method) async {
+    try {
+      return await _keepAlive.invokeMethod<bool>(method) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }
+
+typedef KeepAliveStatus = ({bool batteryExempt, bool? alwaysOn, bool autostart, String vendor});
