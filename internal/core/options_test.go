@@ -27,6 +27,7 @@ func everything() Options {
 	o.DefaultNameservers = []string{"223.5.5.5", "tls://1.1.1.1:853"}
 	o.Fallback = []string{"https://1.1.1.1/dns-query"}
 	o.ProxyNameservers = []string{"https://doh.pub/dns-query"}
+	o.ProxyNameserverPolicy = []string{"+.node.example=https://dns-a.example/dns-query"}
 	o.DirectNameservers = []string{"system", "10.0.0.53"}
 	o.NameserverPolicy = []string{"geosite:cn=223.5.5.5", "geosite:cn = 119.29.29.29", "+.corp.example=10.0.0.53"}
 	o.Hosts = []string{"router.lan=192.168.1.1"}
@@ -60,6 +61,8 @@ func TestOptionsValidate(t *testing.T) {
 		"direct dns":        func(o *Options) { o.DirectNameservers = []string{"10.0.0.53 system"} },
 		"respect rules":     func(o *Options) { o.RespectRules, o.ProxyNameservers = true, nil },
 		"policy":            func(o *Options) { o.NameserverPolicy = []string{"geosite:cn"} },
+		"node policy":       func(o *Options) { o.ProxyNameserverPolicy = []string{"+.node.example"} },
+		"node policy name":  func(o *Options) { o.ProxyNameserverPolicy = []string{"=https://dns.example/dns-query"} },
 		"fake-ip range":     func(o *Options) { o.FakeIPRange = "198.18.0.1" },
 		"hosts":             func(o *Options) { o.Hosts = []string{"a.lan"} },
 		"sniff port":        func(o *Options) { o.SniffTLS = []string{"443-80"} },

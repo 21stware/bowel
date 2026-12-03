@@ -135,6 +135,53 @@ func TestBuildConfigProxyNameservers(t *testing.T) {
 	}
 }
 
+// A pattern for the nodes' names gives one provider's nodes the DoH that
+// alone answers for them, and leaves the others' (#413). The core refuses
+// the policy without a list beside it, so the upstream servers stand in when
+// the user gave none, in every way the resolver is run.
+func TestBuildConfigProxyNameserverPolicy(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		tun, dns bool
+	}{{name: "default"}, {name: "dns", dns: true}, {name: "tun", tun: true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			in := devInput("rule", devnet.Overlay{Policy: []devnet.Policy{{Pattern: "+.corp.example", Server: "192.0.2.53"}}})
+			in.Tun, in.Options.DNS = tc.tun, tc.dns
+			in.Options.Nameservers = []string{"https://up.example/dns-query"}
+			in.Options.ProxyNameserverPolicy = []string{
+				"+.node.example=https://dns-a.example/dns-query",
+				"+.node.example=https://dns-b.example/dns-query",
+				"other.example=192.0.2.54",
+			}
+			dns := build(t, in)["dns"].(map[string]any)
+			policy, _ := dns["proxy-server-nameserver-policy"].(map[string]any)
+			if got := strs(policy["+.node.example"]); !slices.Equal(got, []string{"https://dns-a.example/dns-query", "https://dns-b.example/dns-query"}) {
+				t.Errorf("+.node.example = %v", got)
+			}
+			if got := strs(policy["other.example"]); !slices.Equal(got, []string{"192.0.2.54"}) {
+				t.Errorf("other.example = %v", got)
+			}
+			if len(policy) != 2 {
+				t.Errorf("a developer network's policy came in: %v", policy)
+			}
+			if got := strs(dns["proxy-server-nameserver"]); !slices.Equal(got, []string{"https://up.example/dns-query"}) {
+				t.Errorf("node-name servers without a list of the user's = %v", got)
+			}
+
+			in.Options.ProxyNameservers = []string{"https://mine.example/dns-query"}
+			dns = build(t, in)["dns"].(map[string]any)
+			if got := strs(dns["proxy-server-nameserver"]); !slices.Equal(got, in.Options.ProxyNameservers) {
+				t.Errorf("the user's list was replaced: %v", got)
+			}
+
+			in.Options.ProxyNameserverPolicy = nil
+			if dns := build(t, in)["dns"].(map[string]any); dns["proxy-server-nameserver-policy"] != nil {
+				t.Errorf("a policy appeared with none set: %v", dns)
+			}
+		})
+	}
+}
+
 // Connections that go direct are resolved by the upstream servers unless
 // they are given servers of their own. On a network that reaches a site only
 // at the addresses its own DNS gives, the public servers' answer times out.
