@@ -966,19 +966,22 @@ func cellKicker(c *ui.Context, p *pal, cell, text string) ui.Element {
 // detailHead is the header of an expanded view: its label, a title, controls, and ×.
 func (u *UI) detailHead(c *ui.Context, p *pal, cell, label string, title func(), right func()) {
 	kickAt = ui.Point{X: 26, Y: 16}
-	ui.Row(c).Gap(14).Padding(16, 26, 12, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
-		ui.Column(c).Gap(4).Grow(1).Children(func() {
-			if cell == "hero" {
-				u.heroKicker(c, p, label)
-			} else {
-				cellKicker(c, p, cell, label)
-			}
-			title()
-		})
-		if right != nil {
-			right()
+	// The label has a line of its own, so the controls and × center on the
+	// title rather than on label and title together, which left them
+	// floating between the two.
+	ui.Column(c).Gap(4).Padding(16, 26, 12, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
+		if cell == "hero" {
+			u.heroKicker(c, p, label)
+		} else {
+			cellKicker(c, p, cell, label)
 		}
-		iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(-4, -6, -4, 0).OnClick(func() { u.home.x, u.home.sub = "", "" })
+		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
+			ui.Column(c).Grow(1).Children(title)
+			if right != nil {
+				right()
+			}
+			iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(-4, -6, -4, 0).OnClick(func() { u.home.x, u.home.sub = "", "" })
+		})
 	})
 }
 
