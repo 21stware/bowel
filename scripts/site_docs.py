@@ -42,6 +42,7 @@ PAGES = [
     ("headscale", "docs/guide/headscale", "guide"),
     ("chain", "docs/guide/chain", "guide"),
     ("faq", "docs/guide/faq", "guide"),
+    ("troubleshooting", "docs/guide/troubleshooting", "guide"),
     ("cli", "docs/cli", "reference"),
     ("gateway", "docs/gateway", "reference"),
 ]
