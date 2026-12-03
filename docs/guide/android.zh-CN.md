@@ -7,7 +7,7 @@ Android 版和桌面版用同一个 mihomo 内核、同样的路由组和规则�
 Android 上的接管就是系统 VPN。在「设置 › 接管」里打开「VPN」，或者用快速设置里的开关。第一次打开时，系统会问是否允许 Bowel 建立 VPN 连接，允许后才会连上。
 
 - VPN 开着时，通知栏里有一条 Bowel 的通知，显示代理和直连各自的上下行速度，点它回到 Bowel，点「断开」关掉 VPN。屏幕关着时速度不刷新。
-- Android 同一时间只允许一个 VPN。别的 VPN App（包括官方 Tailscale App）连上时，系统会收回 Bowel 的 VPN，Bowel 随之断开；之后要在 Bowel 里重新打开。要在 Bowel 里访问 tailnet，用内置的 Tailscale：见 [Tailscale 与 Headscale](headscale.zh-CN.md#android-上)。
+- Android 同一时间只允许一个 VPN。别的 VPN App（包括官方 Tailscale App）连上时，系统会收回 Bowel 的 VPN，Bowel 随之断开；之后要在 Bowel 里重新打开。要在 Bowel 里访问 tailnet，用内置的 Tailscale：见 [组网与 VPN](headscale.zh-CN.md#android-上)。
 
 ### 始终开启 VPN
 
@@ -85,7 +85,7 @@ Bowel 能装在 Android 电视和电视盒子上：桌面启动器里有它的�
 
 ## Tailscale
 
-Android 同一时间只能有一个 VPN，所以 Bowel 自带一个 Tailscale 节点，不用官方 App 也能访问 tailnet，包括自建的 Headscale。在「设置 › 接管 › Tailscale」里设置，步骤见 [Tailscale 与 Headscale](headscale.zh-CN.md#android-上)。
+Android 同一时间只能有一个 VPN，所以 Bowel 自带一个 Tailscale 节点，不用官方 App 也能访问 tailnet，包括自建的 Headscale。在「设置 › 接管 › Tailscale」里设置，步骤见 [组网与 VPN](headscale.zh-CN.md#android-上)。
 
 ## 页面在哪里
 

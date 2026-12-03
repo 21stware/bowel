@@ -1,11 +1,17 @@
-# Tailscale and Headscale
+# Mesh networks and VPNs
 
-Bowel works alongside a tailnet: the tailnet's addresses and names stay off the proxy nodes, whether it runs on Tailscale's own servers or on a self-hosted [Headscale](https://github.com/juanfont/headscale).
+Bowel works alongside Tailscale, WireGuard, ZeroTier, EasyTier and company VPNs: their addresses stay off the proxy nodes. How differs between computers and Android:
 
-- **macOS, Windows, Linux**: Bowel uses the Tailscale client installed on the system. Point the client at Headscale and there is nothing to set in Bowel.
-- **Android**: the system allows one VPN at a time, so Bowel carries a Tailscale node of its own and reaches the tailnet without the Tailscale app. For Headscale, give it the control server.
+- **macOS, Windows, Linux**: keep using each one's own client. Bowel finds their networks and DNS by itself, with nothing to set.
+- **Android**: the system allows one VPN at a time. Bowel carries a Tailscale node of its own, for Tailscale's servers or a self-hosted [Headscale](https://github.com/juanfont/headscale); other mesh networks can't run alongside Bowel for now.
+
+WireGuard can also be imported into Bowel as a node, on every system: see [WireGuard as a node](#wireguard-as-a-node).
 
 ## On a computer
+
+Settings › Developer networks shows what Bowel found. Turning off "Keep developer networks direct" leaves all of it alone.
+
+### Tailscale and Headscale
 
 Log the Tailscale client in to Headscale, for example:
 
@@ -20,9 +26,29 @@ Bowel reads the client's state every 20 seconds and sends these direct, in rule,
 - short host names, as in `ssh mybox`
 - subnet routes, and the Split DNS domains an admin set
 
-An exit node competes with TUN for the default route; Bowel doesn't work around it, and the settings page warns about it. How all this is done is in [developer networks](../dev-network.md).
+An exit node takes all traffic: see [VPNs that take all traffic](#vpns-that-take-all-traffic) below. How all this is done is in [developer networks](../dev-network.md).
+
+### WireGuard, ZeroTier, EasyTier and company VPNs
+
+Bowel goes by the interface, not the client: it reads the system's routing table, and when a VPN's interface carries routes for only some networks, those networks leave by that interface and stay off the proxy, in rule, global and direct mode alike. Mesh networks and company VPNs that route only the internal network all look like this, so WireGuard, ZeroTier, EasyTier, OpenVPN and company VPNs need no support of their own.
+
+DNS the system splits by domain keeps asking the servers it names: Bowel reads `scutil --dns` (with `/etc/resolver/*`) on macOS, the NRPT and the adapters' DNS suffixes on Windows, and systemd-resolved on Linux.
+
+What was found is under Other VPNs and Split DNS in Developer networks. For what wasn't, such as a VPN that gives DNS but no routes, add the domain suffix or network to My internal networks, as `corp.example` or `10.8.0.0/16`; it applies to the system proxy, DNS, rules and TUN at once. For a company VPN that has to see names resolved to recognize its connections, see [With a company VPN on, some sites that go direct fail once TUN is on](faq.md#with-a-company-vpn-on-some-sites-that-go-direct-fail-once-tun-is-on).
+
+### VPNs that take all traffic
+
+Some VPNs take all traffic: WireGuard with `AllowedIPs` of `0.0.0.0/0`, Tailscale with an exit node, a company VPN in full tunnel. They and Bowel's TUN both want the default route; Bowel doesn't work around it, and Developer networks warns about it. Keep one of them on, or have the VPN route only its own networks, for WireGuard by setting `AllowedIPs` to the peers' networks.
 
 ## On Android
+
+Android has one VPN at a time, so while Bowel is on, the Tailscale, WireGuard, ZeroTier and EasyTier apps can't be. A mesh network has to run inside Bowel:
+
+- **Tailscale and Headscale**: the built-in Tailscale node, below.
+- **WireGuard**: import it as a node, see [WireGuard as a node](#wireguard-as-a-node).
+- **ZeroTier, EasyTier**: not built in yet, so they can't be used alongside Bowel for now.
+
+### Built-in Tailscale
 
 Open Settings › Tailscale.
 
@@ -42,7 +68,13 @@ A node belongs to one control server, so changing it logs out: the node gets a n
 
 Log out only makes this device forget its login; the control server still lists it, so delete it there if need be (`headscale nodes delete`).
 
-## The other way: an imported `type: tailscale` node
+## WireGuard as a node
+
+WireGuard is one of the protocols of Bowel's core, imported like any other node: a `wireguard://` or `wg://` link, or a `type: wireguard` node in a Clash config. That suits a WireGuard server at home or on your own machine, on every system alike, and on Android it takes no VPN slot of its own.
+
+To send only some networks through it, such as `192.168.50.0/24` at home, make a route group fixed to the node and add a rule for that network: see [Route groups and nodes](routes.md). WireGuard is UDP only, so as the exit of a [composite node](chain.md) its entry has to carry UDP.
+
+## Headscale the old way: an imported `type: tailscale` node
 
 Before the built-in node, Headscale took an imported mihomo node of `type: tailscale` with `control-url` and `auth-key`, a route group fixed to it, and rules of your own for the tailnet's ranges and domains. That works in rule mode only and isn't needed any more; setups made that way keep working.
 
