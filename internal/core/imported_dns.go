@@ -19,10 +19,13 @@ type DNSFill struct {
 	DefaultNameservers []string // default-nameserver
 	Fallback           []string // fallback
 	ProxyNameservers   []string // proxy-server-nameserver
-	DirectNameservers  []string // direct-nameserver
-	NameserverPolicy   []string // nameserver-policy, as "pattern=server"
-	FakeIPFilter       []string // fake-ip-filter
-	Hosts              []string // hosts, as "domain=ip"
+	// ProxyNameserverPolicy is proxy-server-nameserver-policy, as
+	// "pattern=server".
+	ProxyNameserverPolicy []string
+	DirectNameservers     []string // direct-nameserver
+	NameserverPolicy      []string // nameserver-policy, as "pattern=server"
+	FakeIPFilter          []string // fake-ip-filter
+	Hosts                 []string // hosts, as "domain=ip"
 	// Skipped are the entries left out, as the config writes them: those
 	// Options cannot hold, or that would stop working with bowel's own
 	// routing.
@@ -44,6 +47,7 @@ func (f DNSFill) Fields(o *Options) []DNSField {
 		{"default-nameserver", f.DefaultNameservers, &o.DefaultNameservers},
 		{"fallback", f.Fallback, &o.Fallback},
 		{"proxy-server-nameserver", f.ProxyNameservers, &o.ProxyNameservers},
+		{"proxy-server-nameserver-policy", f.ProxyNameserverPolicy, &o.ProxyNameserverPolicy},
 		{"direct-nameserver", f.DirectNameservers, &o.DirectNameservers},
 		{"nameserver-policy", f.NameserverPolicy, &o.NameserverPolicy},
 		{"fake-ip-filter", f.FakeIPFilter, &o.FakeIPFilter},
@@ -110,19 +114,25 @@ func importedDNS(data []byte) DNSFill {
 	} else {
 		f.FakeIPFilter = servers("fake-ip-filter", func(s string) bool { return !ruleSetKey(s) })
 	}
-	policy, _ := top.DNS["nameserver-policy"].(map[string]any)
-	for _, pattern := range slices.Sorted(maps.Keys(policy)) {
-		// A rule set is the config's own, there only while its routing is.
-		if ruleSetKey(pattern) || strings.Contains(pattern, "=") {
-			skip("nameserver-policy", pattern)
-			continue
-		}
-		for _, s := range listOf(policy[pattern]) {
-			if entry := pattern + "=" + s; s != "" && !slices.Contains(f.NameserverPolicy, entry) {
-				f.NameserverPolicy = append(f.NameserverPolicy, entry)
+	policy := func(key string) []string {
+		var out []string
+		m, _ := top.DNS[key].(map[string]any)
+		for _, pattern := range slices.Sorted(maps.Keys(m)) {
+			// A rule set is the config's own, there only while its routing is.
+			if ruleSetKey(pattern) || strings.Contains(pattern, "=") {
+				skip(key, pattern)
+				continue
+			}
+			for _, s := range listOf(m[pattern]) {
+				if entry := pattern + "=" + s; s != "" && !slices.Contains(out, entry) {
+					out = append(out, entry)
+				}
 			}
 		}
+		return out
 	}
+	f.NameserverPolicy = policy("nameserver-policy")
+	f.ProxyNameserverPolicy = policy("proxy-server-nameserver-policy")
 	for _, name := range slices.Sorted(maps.Keys(top.Hosts)) {
 		to := listOf(top.Hosts[name])
 		if len(to) == 0 || strings.Contains(name, "=") || strings.ContainsAny(to[0], " \t,") {

@@ -38,9 +38,9 @@ To send one program (an AI agent, say) out by a node of its own: make a group fo
 
 ## My provider resolves its nodes with its own DoH, and its nodes keep going red together
 
-Bowel resolves node names with `doh.pub` and `dns.alidns.com` by default. Some providers' node names resolve properly only through the provider's own DoH; through public DNS every node goes down for a while and then comes back. Put the provider's DoH address in Servers for node names under Settings › DNS. It only resolves the nodes' addresses and changes no other lookup; leave the upstream and fallback servers as they are.
+Bowel resolves node names with `doh.pub` and `dns.alidns.com` by default. Some providers' node names resolve properly only through the provider's own DoH; through public DNS every node goes down for a while and then comes back. Under Settings › DNS, add a line to Policy for node names with the domain of that provider's nodes and its DoH, as `+.example.com=https://dns.example/dns-query`. Only those nodes are then resolved by it: your other providers' nodes, and every other lookup, stay as they are. If you'd rather have every node resolved by the provider's DoH, put it in Servers for node names instead, on its own: listed beside a public server, the public server's "no such name" often answers first and wins.
 
-When the subscription is a full config with a `dns:` section, you can also route by its own groups and click Copy its DNS into settings…, which copies its DNS servers, nameserver policy and hosts into Bowel's settings once.
+When the subscription is a full config with a `dns:` section, you can also route by its own groups and click Copy its DNS into settings…, which copies its DNS servers, nameserver policies (for node names too) and hosts into Bowel's settings once.
 
 ## The same node is slower in Bowel than in FlClash
 

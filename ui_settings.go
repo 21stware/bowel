@@ -1000,6 +1000,11 @@ func (u *UI) dnsSection(c *ui.Context, p *pal, s settings.Settings) {
 			u.setOpt(func(s *settings.Settings) { s.ProxyNameservers = v })
 		})
 	})
+	optWide(c, p, i18n.T("节点域名策略", "Policy for node names"), i18n.T("域名=服务器，只用来解析这些节点的地址，如 +.example.com=https://dns.example/dns-query；其余节点照旧", "domain=server, only for these nodes' addresses, as +.example.com=https://dns.example/dns-query; other nodes stay as they are"), func() {
+		u.optList(c, p, "proxypolicy", i18n.T("节点域名策略", "Policy for node names"), s.ProxyNameserverPolicy, func(v []string) {
+			u.setOpt(func(s *settings.Settings) { s.ProxyNameserverPolicy = v })
+		})
+	})
 	optWide(c, p, i18n.T("直连域名服务器", "Servers for direct connections"), i18n.T("解析走直连的域名；留空用上游服务器，写 system 用系统的 DNS", "Resolve names that connect directly; empty uses the upstream servers, system the system's DNS"), func() {
 		u.optList(c, p, "directns", i18n.T("直连域名服务器", "Servers for direct connections"), s.DirectNameservers, func(v []string) {
 			u.setOpt(func(s *settings.Settings) { s.DirectNameservers = v })

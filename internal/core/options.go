@@ -74,6 +74,10 @@ type Options struct {
 	Fallback           []string `json:"fallback"`
 	// ProxyNameservers resolve the nodes' own addresses.
 	ProxyNameservers []string `json:"proxyNameservers"`
+	// ProxyNameserverPolicy is "pattern=server" entries for the nodes' own
+	// names alone: a provider whose nodes only its own DoH can resolve gets
+	// it for those, and the others keep theirs. A pattern may repeat.
+	ProxyNameserverPolicy []string `json:"proxyNameserverPolicy"`
 	// DirectNameservers resolve the names of connections that go direct;
 	// with none the upstream servers do. "system" is the system's own.
 	DirectNameservers []string `json:"directNameservers"`
@@ -268,7 +272,7 @@ func (o Options) Clone() Options {
 
 func (o *Options) lists() []*[]string {
 	return []*[]string{&o.Authentication, &o.LanAllowedIPs, &o.Nameservers, &o.DefaultNameservers,
-		&o.Fallback, &o.ProxyNameservers, &o.DirectNameservers, &o.NameserverPolicy, &o.FakeIPFilter, &o.Hosts, &o.DNSHijack,
+		&o.Fallback, &o.ProxyNameservers, &o.ProxyNameserverPolicy, &o.DirectNameservers, &o.NameserverPolicy, &o.FakeIPFilter, &o.Hosts, &o.DNSHijack,
 		&o.SniffHTTP, &o.SniffTLS, &o.SniffQUIC, &o.SniffSkip, &o.DevOffScenarios, &o.DevExtra}
 }
 
@@ -398,7 +402,7 @@ func (o Options) Validate() error {
 	if o.RespectRules && len(o.ProxyNameservers) == 0 {
 		return errors.New(i18n.T("DNS 遵循规则要先填写节点域名的 DNS 服务器", "Following the rules needs DNS servers for the nodes' names first"))
 	}
-	for _, p := range o.NameserverPolicy {
+	for _, p := range slices.Concat(o.NameserverPolicy, o.ProxyNameserverPolicy) {
 		if _, _, ok := Pair(p); !ok {
 			return fmt.Errorf(i18n.T("DNS 策略要写成 域名=服务器: %s", "DNS policy entries must be domain=server: %s"), p)
 		}
