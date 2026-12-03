@@ -627,6 +627,9 @@ func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
 			}
 		})
 	})
+	u.optSwitch(c, p, "skinmotion", i18n.T("皮肤动效", "Skin motion"),
+		i18n.T("飘雪、闪烁的彩灯这类会动的装饰；关掉后静止不动，不再占用 CPU", "Decorations that move, as falling snow and twinkling lights; off, they hold still and use no CPU"),
+		!s.SkinStill, func(s *settings.Settings, on bool) { s.SkinStill = !on })
 	optRow(c, p, i18n.T("外观", "Appearance"), i18n.T("浅色、深色，或跟随 Mac 的设置", "Light, dark, or as the Mac is set"), func() {
 		if f := skinByID(s.Skin).fixed(); f != "" {
 			word := i18n.T("这款皮肤只有深色", "This skin is dark only")
@@ -998,6 +1001,11 @@ func (u *UI) dnsSection(c *ui.Context, p *pal, s settings.Settings) {
 	optWide(c, p, i18n.T("节点域名服务器", "Servers for node names"), i18n.T("只用来解析节点的地址；可留空", "Only resolve the nodes' addresses; may be empty"), func() {
 		u.optList(c, p, "proxyns", i18n.T("节点域名服务器", "Servers for node names"), s.ProxyNameservers, func(v []string) {
 			u.setOpt(func(s *settings.Settings) { s.ProxyNameservers = v })
+		})
+	})
+	optWide(c, p, i18n.T("节点域名策略", "Policy for node names"), i18n.T("域名=服务器，只用来解析这些节点的地址，如 +.example.com=https://dns.example/dns-query；其余节点照旧", "domain=server, only for these nodes' addresses, as +.example.com=https://dns.example/dns-query; other nodes stay as they are"), func() {
+		u.optList(c, p, "proxypolicy", i18n.T("节点域名策略", "Policy for node names"), s.ProxyNameserverPolicy, func(v []string) {
+			u.setOpt(func(s *settings.Settings) { s.ProxyNameserverPolicy = v })
 		})
 	})
 	optWide(c, p, i18n.T("直连域名服务器", "Servers for direct connections"), i18n.T("解析走直连的域名；留空用上游服务器，写 system 用系统的 DNS", "Resolve names that connect directly; empty uses the upstream servers, system the system's DNS"), func() {

@@ -68,7 +68,7 @@ Sistem vekil sunucusu (proxy) devralmasını açıp kapatın, vekil sunucu modla
 <img src="site/shots/panel-en.webp" width="300" alt="Menü çubuğu paneli">
 
 ### Temalar
-Tüm arayüzün görünümünü değiştiren on altı tema.
+Tüm arayüzün görünümünü değiştiren on yedi tema.
 
 <table>
   <tr>

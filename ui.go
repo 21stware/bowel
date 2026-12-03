@@ -147,10 +147,16 @@ type pal struct {
 	// bracket box, "cross" a crosshair with a boxed name. console is a
 	// terminal's manners: a square switch, the sidebar's icons in gray,
 	// a primary button that can't be pressed as an outline, no halo
-	// around what is filled, and a failure as a solid tag.
+	// around what is filled, and a failure as a solid tag. snow lays snow
+	// on the top edges of the title bar's tabs, its pills and the round
+	// buttons (snowCap).
 	pick, tags, marker string
 	caps, console      bool
 	label              string
+	snow               bool
+	// still is set on the copy a window's texture is drawn with while
+	// another window is in use: what moves in it holds still (snowfall).
+	still bool
 }
 
 var lightPal = pal{
@@ -445,6 +451,7 @@ func (u *UI) titleBar(c *ui.Context, p *pal) {
 			track.Background(p.hair2)
 		}
 		track.Children(func() {
+			snowCap(c, p)
 			for _, pg := range pages {
 				id := pg.id
 				on := u.page == id
@@ -503,6 +510,7 @@ func (u *UI) stateColor(p *pal) ui.Color {
 
 func (u *UI) statePill(c *ui.Context, p *pal) {
 	ui.Row(c).Gap(6).Padding(4, 11).Radius(p.r(999)).Background(p.hair2).Children(func() {
+		snowCap(c, p)
 		ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(u.stateColor(p)).Transition(ui.ElementTransition{Colors: true})
 		p.word(c, stateName(u.snap.State)).FontSize(12).FontWeight(600).TextColor(p.ink2)
 	})
@@ -703,6 +711,7 @@ func pill(c *ui.Context, p *pal, label string, primary bool) ui.Element {
 		b.Border(1, p.hair)
 	}
 	return b.Children(func() {
+		snowCap(c, p)
 		col := p.ink
 		if primary {
 			col = p.onAccent

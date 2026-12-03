@@ -93,9 +93,10 @@ func tree() *Command {
 			{Name: "rules", Aliases: []string{"rule"}, Default: "list", Short: words{"管理你自己的规则", "Manage your own rules"}, Sub: []*Command{
 				{Name: "list", Aliases: []string{"ls"}, Short: words{"列出你的规则，按生效顺序", "List your rules, in the order they apply"}, Examples: []string{"bowel rules list"}, Run: runRules},
 				{Name: "add", Args: i18n.T("<地址> <路由>", "<target> <route>"), Min: 2, Max: 2,
-					Short:    words{"让某个域名、IP 或应用走指定路由", "Send a domain, an IP or an app to a route"},
-					Flags:    []Flag{{Name: "kind", Kind: "string", Choices: ruleKinds, Help: words{"规则类型，不写时在域名和 IP 之间自动判断；app 是按名字匹配这台电脑上的应用", "The kind of rule; guessed between domain and IP when left out. app matches an app on this computer by its name"}}},
-					Examples: []string{"bowel rules add openai.com ai", "bowel rules add 10.0.0.0/8 direct", "bowel rules add example.com default --kind domain", "bowel rules add Telegram.exe ai --kind app", "bowel rules add Telegram.app ai --kind app"}, Run: runRuleAdd},
+					Short: words{"让某个域名、IP 或应用走指定路由", "Send a domain, an IP or an app to a route"},
+					Flags: []Flag{{Name: "kind", Kind: "string", Choices: ruleKinds, Help: words{"规则类型，不写时在域名和 IP 之间自动判断；app 是按名字匹配这台电脑上的应用", "The kind of rule; guessed between domain and IP when left out. app matches an app on this computer by its name"}},
+						{Name: "resolve", Kind: "bool", Help: words{"只用于 IP 和 GeoIP 规则：连接只带域名时先查 DNS 再按 IP 匹配，不加时这样的连接交给下一条规则（no-resolve）", "IP and GeoIP rules only: look a domain up and match its IP when a connection comes with a name alone; without it such a connection goes on to the next rule (no-resolve)"}}},
+					Examples: []string{"bowel rules add openai.com ai", "bowel rules add 10.0.0.0/8 direct", "bowel rules add geoip:cn direct --resolve", "bowel rules add example.com default --kind domain", "bowel rules add Telegram.exe ai --kind app", "bowel rules add Telegram.app ai --kind app"}, Run: runRuleAdd},
 				{Name: "remove", Aliases: []string{"rm"}, Args: i18n.T("<地址>", "<target>"), Min: 1, Max: 1,
 					Short:    words{"删除一条规则", "Remove a rule"},
 					Flags:    []Flag{{Name: "kind", Kind: "string", Choices: ruleKinds, Help: words{"规则类型，不写时自动判断", "The kind of rule; guessed when left out"}}},
@@ -853,6 +854,9 @@ func runRuleAdd(c *Ctx) error {
 	args := map[string]any{"target": c.args[0], "route": c.args[1]}
 	if k := c.flag("kind"); k != "" {
 		args["kind"] = k
+	}
+	if c.has("resolve") {
+		args["resolve"] = true
 	}
 	var out struct {
 		Rule   rule `json:"rule"`

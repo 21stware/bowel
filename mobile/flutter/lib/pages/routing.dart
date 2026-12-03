@@ -38,7 +38,7 @@ void _editRule(AppState app, String route, Map s, Map r) {
         route: route,
         service: s['id'] as String,
         serviceName: s['name'] as String? ?? '',
-        old: {'kind': r['kind'], 'value': r['value'], 'route': route, 'service': s['mine'] == true ? '' : s['id']},
+        old: {'kind': r['kind'], 'value': r['value'], 'route': route, 'service': s['mine'] == true ? '' : s['id'], if (r['resolvable'] == true) 'resolve': r['resolve'] == true},
       ));
 }
 List<String> _strs(Map m, String key) => ((m[key] as List?) ?? const []).cast<String>();
@@ -1020,6 +1020,14 @@ class _GroupPageState extends State<GroupPage> {
               ? label
               : Tap(label: tr('编辑规则', 'Edit rule'), onTap: () => _editRule(app, id, s, r), child: SizedBox(width: double.infinity, child: label)),
         ),
+        if (!fixed && r['resolvable'] == true) ...[
+          Chip(
+            text: tr('解析域名', 'Resolve'),
+            on: r['resolve'] == true,
+            onTap: () => app.routeOp('setResolve', {'id': s['id'], 'text': r['text'], 'on': r['resolve'] != true}),
+          ),
+          const SizedBox(width: 6),
+        ],
         if (fixed)
           const SizedBox.shrink()
         else if (builtin)
@@ -1311,8 +1319,16 @@ class _RuleSheetState extends State<_RuleSheet> {
   List<({String id, String name})>? _apps; // the installed ones, once listed
   bool _listing = false;
   final _seen = <String, bool?>{}; // whether bowel can see a typed package; null while asked or unknown
+  late bool _resolve = widget.old?['resolve'] == true; // a rule of addresses looks names up to match
 
   bool get _editing => widget.old != null;
+
+  /// Whether the rule is one of addresses, which may look names up.
+  bool get _resolvable => _preview != null ? _preview!['resolvable'] == true : _kind == 'ip' || _kind == 'geoip';
+
+  /// The switch as shown: on, or the pasted rule resolves (a mihomo rule
+  /// without no-resolve).
+  bool get _resolveOn => _resolve || _preview?['resolve'] == true;
 
   /// A rule for an app, by its package: the field then also searches the
   /// installed apps listed under it.
@@ -1358,7 +1374,10 @@ class _RuleSheetState extends State<_RuleSheet> {
   /// A link to a rule file. As a rule it would only give its domain.
   static final _setLink = RegExp(r'^https?://[^/\s]+/\S*\.(ya?ml|list|txt|mrs|conf)(\?\S*)?$', caseSensitive: false);
 
-  Map<String, Object?> get _args => _editing ? {'old': widget.old, 'kind': _kind, 'text': _c.text.trim(), 'route': _route} : {'kind': _kind, 'text': _c.text.trim(), 'route': widget.route, 'service': widget.service};
+  Map<String, Object?> get _args => {
+        ...(_editing ? {'old': widget.old, 'kind': _kind, 'text': _c.text.trim(), 'route': _route} : {'kind': _kind, 'text': _c.text.trim(), 'route': widget.route, 'service': widget.service}),
+        if (_resolvable) 'resolve': _resolveOn,
+      };
 
   @override
   void dispose() {
@@ -1547,6 +1566,15 @@ class _RuleSheetState extends State<_RuleSheet> {
     );
   }
 
+  List<Widget> _resolveRow(Look l) => [
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: Text(tr('匹配时解析域名', 'Resolve to match'), style: l.text(14, lh: 20))),
+          Toggle(on: _resolveOn, scale: .7, label: tr('匹配时解析域名', 'Resolve to match'), onTap: () => setState(() => _resolve = !_resolveOn)),
+        ]),
+        Text(_resolveNote(), style: l.text(12, color: l.mute, lh: 16)),
+      ];
+
   Future<void> _move() async {
     final args = _args;
     setState(() => _busy = true);
@@ -1645,12 +1673,17 @@ class _RuleSheetState extends State<_RuleSheet> {
             onSubmitted: (_) => _save()),
       ),
       if (_app) _appList(l),
+      if (_resolvable) ..._resolveRow(l),
       if (_editing) ..._via(l),
       const SizedBox(height: 10),
       Btn(_editing ? tr('保存', 'Save') : tr('添加', 'Add'), kind: BtnKind.accent, expand: true, minH: 44, onTap: _busy ? null : _save),
     ]);
   }
 }
+
+/// What [_RuleSheet]'s resolve switch does, and what it costs.
+String _resolveNote() => tr('连接只带域名、没有 IP 时，先查 DNS 拿到 IP 再匹配；关闭时这样的连接直接交给下一条规则。打开后，前面规则没认出的每个域名都要多查一次 DNS。',
+    'When a connection comes with a domain and no IP, look the domain up and match its IP; off, such a connection goes on to the next rule. On, every domain the rules before this one miss costs a DNS lookup.');
 
 /// Imports a rule set into a group. A link or a picked file is fetched and
 /// checked as soon as it is given, and only what was shown can be imported: a

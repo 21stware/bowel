@@ -61,6 +61,7 @@ func running(data string) bool {
 }
 
 func runDaemon([]string) error {
+	limitMemory()
 	data, err := mygo.App.Path(mygo.PathUserData)
 	if err != nil {
 		return err

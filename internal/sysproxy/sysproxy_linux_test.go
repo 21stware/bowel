@@ -26,7 +26,9 @@ func fakeDesktop(t *testing.T, kdeSession bool) (gnomeDir string) {
 			t.Fatal(err)
 		}
 	}
-	script("gsettings", `case "$1" in
+	gnomeLast.forget()
+	script("gsettings", `echo "$1" >> "$FAKE_GS.log"
+case "$1" in
 get) cat "$FAKE_GS/$2 $3" 2>/dev/null || { echo "No such schema" >&2; exit 1; } ;;
 set) printf '%s\n' "$4" > "$FAKE_GS/$2 $3" ;;
 list-recursively) for f in "$FAKE_GS"/*; do printf '%s %s\n' "$(basename "$f")" "$(cat "$f")"; done ;;
@@ -68,8 +70,18 @@ mv "$f.tmp" "$f"
 // Restore leaves the desktop exactly as it was.
 func TestGnomeRoundTrip(t *testing.T) {
 	store := fakeDesktop(t, false)
+	// A change made by another program lands in dconf's database, which
+	// tells Check to read again.
+	db, writes := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "dconf", "user"), 0
+	if err := os.MkdirAll(filepath.Dir(db), 0o755); err != nil {
+		t.Fatal(err)
+	}
 	key := func(k, v string) {
 		if err := os.WriteFile(filepath.Join(store, k), []byte(v+"\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		writes++
+		if err := os.WriteFile(db, []byte(strings.Repeat("x", writes)), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -125,6 +137,66 @@ func TestGnomeRoundTrip(t *testing.T) {
 	}
 	if s, _ := Check(7890); s.On {
 		t.Errorf("after Restore of nothing: %+v", s)
+	}
+}
+
+// Check, asked every 2 s, starts gsettings again only when dconf's
+// database changed, bowel wrote the settings, or the reading is old (#407).
+func TestGnomeCheckKeepsReading(t *testing.T) {
+	store := fakeDesktop(t, false)
+	reads := func() int {
+		b, _ := os.ReadFile(store + ".log")
+		return strings.Count(string(b), "list-recursively")
+	}
+	db := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "dconf", "user")
+	if err := os.MkdirAll(filepath.Dir(db), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(db, []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for range 5 {
+		if _, err := Check(7890); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := reads(); n != 1 {
+		t.Fatalf("five checks of an unchanged database read %d times, want 1", n)
+	}
+	if err := Enable("127.0.0.1", 7890, nil); err != nil {
+		t.Fatal(err)
+	}
+	n := reads()
+	if s, _ := Check(7890); !s.Ours {
+		t.Fatalf("after Enable: %+v", s)
+	}
+	if reads() != n+1 {
+		t.Errorf("Check after bowel's own write kept the old reading")
+	}
+	// Another program turns the proxy off.
+	if err := os.WriteFile(filepath.Join(store, "org.gnome.system.proxy mode"), []byte("'none'\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(db, []byte("bb"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := Check(7890); s.On {
+		t.Errorf("a change in dconf went unseen: %+v", s)
+	}
+	// With no database to watch, a reading holds for gnomeTrust only.
+	os.Remove(db)
+	Check(7890)
+	n = reads()
+	Check(7890)
+	if reads() != n {
+		t.Errorf("a fresh reading was not kept")
+	}
+	gnomeLast.Lock()
+	gnomeLast.at = gnomeLast.at.Add(-gnomeTrust)
+	gnomeLast.Unlock()
+	Check(7890)
+	if reads() != n+1 {
+		t.Errorf("an old reading was kept")
 	}
 }
 

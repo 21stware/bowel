@@ -10,6 +10,10 @@
 
 和 mihomo 内核一致：Shadowsocks、ShadowsocksR、VMess、VLESS（含 Reality）、Trojan、Hysteria 和 Hysteria2、TUIC、WireGuard、AnyTLS、Snell、Mieru、SOCKS5 和 HTTP，可以来自订阅、Clash 配置，或 `vless://`、`hy2://`、`trojan://` 这样的节点链接。
 
+## 能和 Tailscale、WireGuard 或公司 VPN 一起用吗？
+
+能。电脑上照常开着它们的客户端，组网和 VPN 的网段、分流的 DNS 会自动认出来，不走代理节点。Android 同时只能有一个 VPN，所以 Tailscale 用 Bowel 内置的节点，WireGuard 作为节点导入。见[组网与 VPN](headscale.zh-CN.md)。
+
 ## 延迟最低的节点打不开 ChatGPT 或 Claude
 
 回应快的节点，也可能正是这些服务拒绝的出口。「AI 服务」路由组按 OpenAI 和 Anthropic 的 API 测速，被拒绝的节点标为「被拒绝」，自动选择不会选它；想按 Claude 而不是 OpenAI 来选，把 Anthropic 的站点设为主目标。见[节点为什么显示「被拒绝」](routes.zh-CN.md#节点为什么显示被拒绝)。
@@ -34,9 +38,9 @@
 
 ## 机场要用它自己的 DoH 解析节点，节点时不时一起变红
 
-Bowel 默认用 `doh.pub` 和 `dns.alidns.com` 解析节点的域名。有的机场的节点域名要用它自家的 DoH 才解析得准，用公共的 DNS 时就会一会儿全部不通、一会儿又恢复。在「设置 › DNS」的「节点域名服务器」里填上机场给的 DoH 地址，它只用来解析节点的地址，不影响别的查询；上游和备用服务器保持默认就好。
+Bowel 默认用 `doh.pub` 和 `dns.alidns.com` 解析节点的域名。有的机场的节点域名要用它自家的 DoH 才解析得准，用公共的 DNS 时就会一会儿全部不通、一会儿又恢复。在「设置 › DNS」的「节点域名策略」里加一行这个机场节点的域名和它的 DoH，如 `+.example.com=https://dns.example/dns-query`，这样只有这些节点由它解析，其他订阅的节点和别的查询都不受影响。想让所有节点都用机场的 DoH，也可以把它填进「节点域名服务器」，但要单独填：和公共 DNS 写在一起时，公共 DNS「查无此名」的回答常常先到，反而被采用。
 
-订阅本身是一份带 `dns:` 的完整配置时，也可以改用它自带的路由，再点「把其中的 DNS 填入设置…」，一次把它的 DNS 服务器、域名策略和 hosts 填进 Bowel 的设置。
+订阅本身是一份带 `dns:` 的完整配置时，也可以改用它自带的路由，再点「把其中的 DNS 填入设置…」，一次把它的 DNS 服务器、域名策略（包括节点域名策略）和 hosts 填进 Bowel 的设置。
 
 ## 同一个节点，Bowel 比 FlClash 慢
 

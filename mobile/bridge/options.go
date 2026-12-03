@@ -56,11 +56,13 @@ type settingsData struct {
 	GeoUpdate bool `json:"canUpdateGeo"`
 	// Tailnet: the core's own Tailscale can be turned on here.
 	CanTailnet bool `json:"canTailnet"`
+	// CanLan: the proxy can be shared with the LAN here.
+	CanLan bool `json:"canLan"`
 }
 
 func (x *bridge) settingsData() settingsData {
 	s := x.set.Get()
-	return settingsData{Settings: s, IPv6: s.Options.IPv6 != core.IPv6Off, GeoUpdate: canUpdateGeo, CanTailnet: canTailnet}
+	return settingsData{Settings: s, IPv6: s.Options.IPv6 != core.IPv6Off, GeoUpdate: canUpdateGeo, CanTailnet: canTailnet, CanLan: canLan}
 }
 
 // setLanguage changes the language of what the bridge writes. It touches
@@ -84,9 +86,12 @@ func (x *bridge) setSettings(ctx context.Context, patch json.RawMessage) error {
 	var bad error
 	moved := ""
 	err := x.change(ctx, func(s *settings.Settings) {
-		was := s.Tailnet
+		was, port := s.Tailnet, s.MixedPort
 		bad = json.Unmarshal(patch, s)
 		moved = tailnetMoved(was, &s.Tailnet)
+		if bad == nil && s.MixedPort != port {
+			bad = lanPortProblem(s.MixedPort)
+		}
 	})
 	if bad != nil {
 		return bad

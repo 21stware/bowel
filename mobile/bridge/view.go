@@ -35,6 +35,9 @@ type viewData struct {
 	// AppRules says a rule can name an app here (SetAppRules), which the
 	// 我的规则 row then says.
 	AppRules bool `json:"appRules"`
+	// Lan is the port the proxy is shared with the LAN on, 0 when it isn't:
+	// the 局域网 row says so.
+	Lan int `json:"lan,omitempty"`
 	// Core is what the 设置 page says about mihomo.
 	Core string `json:"core"`
 	// Imported is there while a provider's own routing is in use, without
@@ -278,6 +281,9 @@ func (x *bridge) view() viewData {
 	}
 	v.UserRules = len(st.Rules)
 	v.AppRules = routes.AppRules
+	if lanShared(st) {
+		v.Lan = st.MixedPort
+	}
 	v.Core = i18n.T("mihomo · 未运行", "mihomo · stopped")
 	if vpn == "on" {
 		v.Core = i18n.T("mihomo · 运行中", "mihomo · running")

@@ -11,9 +11,30 @@ func init() {
 	for k, v := range hantGeoRules {
 		hantTable[k] = v
 	}
+	for k, v := range jaResolveFlutter {
+		jaFlutter[k] = v
+	}
+	for k, v := range hantResolveFlutter {
+		hantFlutter[k] = v
+	}
+}
+
+// The phone's own words for a rule of addresses that looks names up.
+var jaResolveFlutter = map[string]string{
+	"解析域名": "名前解決",
+	"连接只带域名、没有 IP 时，先查 DNS 拿到 IP 再匹配；关闭时这样的连接直接交给下一条规则。打开后，前面规则没认出的每个域名都要多查一次 DNS。": "接続にドメインだけがあり IP がないときは、DNS で IP を調べてから照合します。オフのときは、そうした接続を次のルールに回します。オンにすると、前のルールに当てはまらなかったドメインごとに DNS の問い合わせが 1 回増えます。",
+}
+
+var hantResolveFlutter = map[string]string{
+	"解析域名": "解析網域",
+	"连接只带域名、没有 IP 时，先查 DNS 拿到 IP 再匹配；关闭时这样的连接直接交给下一条规则。打开后，前面规则没认出的每个域名都要多查一次 DNS。": "連線只帶網域、沒有 IP 時，先查 DNS 取得 IP 再比對；關閉時這樣的連線直接交給下一條規則。開啟後，前面規則沒認出的每個網域都要多查一次 DNS。",
 }
 
 var jaGeoRules = map[string]string{
+	"匹配时解析域名": "照合時に名前解決する",
+	"连接只带域名、没有 IP 时（TUN 的 fake-ip、代理端口），先查 DNS 拿到 IP 再匹配；不勾选时这样的连接直接交给下一条规则。勾选后，前面规则没认出的每个域名都要多查一次 DNS。": "接続にドメインだけがあり IP がないとき（TUN の fake-ip、プロキシのポート）は、DNS で IP を調べてから照合します。チェックしないと、そうした接続を次のルールに回します。チェックすると、前のルールに当てはまらなかったドメインごとに DNS の問い合わせが 1 回増えます。",
+	"只用于 IP 和 GeoIP 规则：连接只带域名时先查 DNS 再按 IP 匹配，不加时这样的连接交给下一条规则（no-resolve）":                               "IP と GeoIP のルールのみ：接続にドメインだけがあるときは DNS で調べてから IP で照合します。付けないと、そうした接続は次のルールに回ります（no-resolve）",
+	"没有这条规则":             "そのルールはありません",
 	"GeoSite 域名库":        "GeoSite リスト",
 	"GeoIP 地址库":          "GeoIP リスト",
 	"GeoSite 列表 %s 里的域名": "GeoSite リスト %s のドメイン",
@@ -34,6 +55,10 @@ var jaGeoRules = map[string]string{
 }
 
 var hantGeoRules = map[string]string{
+	"匹配时解析域名": "比對時解析網域",
+	"连接只带域名、没有 IP 时（TUN 的 fake-ip、代理端口），先查 DNS 拿到 IP 再匹配；不勾选时这样的连接直接交给下一条规则。勾选后，前面规则没认出的每个域名都要多查一次 DNS。": "連線只帶網域、沒有 IP 時（TUN 的 fake-ip、代理連接埠），先查 DNS 取得 IP 再比對；不勾選時這樣的連線直接交給下一條規則。勾選後，前面規則沒認出的每個網域都要多查一次 DNS。",
+	"只用于 IP 和 GeoIP 规则：连接只带域名时先查 DNS 再按 IP 匹配，不加时这样的连接交给下一条规则（no-resolve）":                               "只用於 IP 和 GeoIP 規則：連線只帶網域時先查 DNS 再依 IP 比對，不加時這樣的連線交給下一條規則（no-resolve）",
+	"没有这条规则":             "沒有這條規則",
 	"GeoSite 域名库":        "GeoSite 網域庫",
 	"GeoIP 地址库":          "GeoIP 位址庫",
 	"GeoSite 列表 %s 里的域名": "GeoSite 清單 %s 裡的網域",

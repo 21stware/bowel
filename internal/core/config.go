@@ -277,6 +277,9 @@ func BuildConfig(in Input) ([]byte, error) {
 	for _, list := range dnsPolicy(o.NameserverPolicy, dev.Policy) {
 		servers = append(servers, list...)
 	}
+	for _, list := range dnsPolicy(o.ProxyNameserverPolicy, nil) {
+		servers = append(servers, list...)
+	}
 	for _, s := range servers {
 		if host := nameserverHost(s); len(NameserverHosts[host]) > 0 {
 			hosts[host] = NameserverHosts[host]
@@ -565,10 +568,36 @@ func BuildConfig(in Input) ([]byte, error) {
 		directDNS(dns, o, nil)
 		cfg["dns"] = dns
 	}
-	if len(o.ProxyNameservers) > 0 {
-		cfg["dns"].(map[string]any)["proxy-server-nameserver"] = o.ProxyNameservers
-	}
+	nodeDNS(cfg["dns"].(map[string]any), o)
 	return yaml.Marshal(cfg)
+}
+
+// nodeDNS gives the nodes' own names their servers: those the user chose
+// for all of them, then, by pattern, those for some (#413). A provider's
+// nodes may be names only its own DoH answers for, which the public servers
+// say do not exist; a pattern hands them that DoH and leaves the other
+// providers' nodes to theirs. Adding the DoH to the list for all instead
+// would not do: the core asks a list's servers at once and takes the first
+// answer, an empty one among them. The core refuses a policy with no list
+// to fall back on, so the names the policy doesn't match keep the upstream
+// servers, which answered for them before. A developer network's policy is
+// the traffic's and doesn't come in here.
+func nodeDNS(dns map[string]any, o Options) {
+	if len(o.ProxyNameservers) > 0 {
+		dns["proxy-server-nameserver"] = o.ProxyNameservers
+	}
+	policy := dnsPolicy(o.ProxyNameserverPolicy, nil)
+	if len(policy) == 0 {
+		return
+	}
+	if len(o.ProxyNameservers) == 0 {
+		ns := o.Nameservers
+		if len(ns) == 0 {
+			ns = DefaultNameservers
+		}
+		dns["proxy-server-nameserver"] = ns
+	}
+	dns["proxy-server-nameserver-policy"] = policy
 }
 
 // directDNS gives the connections that go direct servers of their own. The
@@ -711,9 +740,9 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 			if lockMode && !locked {
 				target = other
 			}
-			lines := []string{withTarget(l.Text, target)}
+			lines := []string{withTarget(l.Core(), target)}
 			if locked && target != "REJECT" {
-				if hold, ok := udpHold(l.Text); ok {
+				if hold, ok := udpHold(l.Core()); ok {
 					lines = append(lines, hold)
 				}
 			}

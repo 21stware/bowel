@@ -19,7 +19,7 @@ var machineKeys = []string{
 	"interface", "tunDevice",
 	"devNetOff", "devNetOffScenarios", "devNetExtra",
 	"extController", "extSecret",
-	"mcpPolicy", "tailnet", "toggleShortcut",
+	"mcpPolicy", "tailnet", "toggleShortcut", "skinStill",
 }
 
 // portableKeys are the settings that travel. A new setting belongs in one
@@ -33,7 +33,7 @@ var portableKeys = []string{
 	"ipv6", "unifiedDelay", "tcpConcurrent", "findProcess",
 	"keepAliveInterval", "disableKeepAlive", "fingerprint",
 	"urlTestInterval", "urlTestTolerance", "healthInterval",
-	"dns", "dnsMode", "nameservers", "defaultNameservers", "fallback", "proxyNameservers", "directNameservers",
+	"dns", "dnsMode", "nameservers", "defaultNameservers", "fallback", "proxyNameservers", "proxyNameserverPolicy", "directNameservers",
 	"nameserverPolicy", "fakeIpRange", "fakeIpFilter", "hosts", "respectRules", "useHosts",
 	"useSystemHosts", "preferH3",
 	"tunStack", "strictRoute", "tunMtu", "autoDetectInterface", "dnsHijack", "endpointIndependentNat", "blockStun", "tunKeepSystemDns",

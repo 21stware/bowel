@@ -42,6 +42,7 @@ type routesUI struct {
 
 	// The new rule of the open service.
 	rule, kind, ruleErr string
+	resolve             bool // a rule of addresses looks names up (UserRule.Resolve)
 	ruleH               ui.Handle
 	focusRule           bool
 	conflict            *ruleConflict
@@ -123,7 +124,7 @@ func (u *UI) selectGroup(id string) {
 
 func (u *UI) clearRuleDraft() {
 	r := &u.routes
-	r.rule, r.ruleErr, r.conflict, r.snameOf, r.snameErr = "", "", nil, "", ""
+	r.rule, r.ruleErr, r.conflict, r.snameOf, r.snameErr, r.resolve = "", "", nil, "", "", false
 	r.editing, r.editErr, r.added = "", "", ""
 }
 
@@ -1339,6 +1340,12 @@ func (u *UI) ruleRow(c *ui.Context, p *pal, s routes.Service, l routes.Rule, hid
 	if !l.Builtin && l.User(s).Unlisted() {
 		ui.Text(c, unlistedWord()).FontSize(11).TextColor(p.signal).NoWrap().Shrink(0)
 	}
+	if routes.Resolvable(l.Kind) {
+		on := l.Resolve
+		if ui.Checkbox(c.Key("r"), &on, resolveWord()).FontSize(11).Shrink(0).Changed() {
+			u.setResolve(s, l, on)
+		}
+	}
 	if l.Builtin {
 		label := i18n.T("停用", "Turn off")
 		if l.Off {
@@ -1357,6 +1364,28 @@ func (u *UI) ruleRow(c *ui.Context, p *pal, s routes.Service, l routes.Rule, hid
 	btn(c.Key("d"), p, i18n.T("删除", "Delete")).OnClick(func() { u.setRule(l.User(s), true) })
 }
 
+// setResolve says whether rule l of service s, one of addresses, looks
+// names up to match (UserRule.Resolve).
+func (u *UI) setResolve(s routes.Service, l routes.Rule, on bool) {
+	if l.Builtin {
+		u.changeRouting(func(st *settings.Settings) { st.Routing.SetResolve(s.ID, l.Text, on) }, nil)
+		return
+	}
+	old := l.User(s)
+	next := old
+	next.Resolve = on
+	u.changeRouting(func(st *settings.Settings) { st.Rules = routes.Edit(st.Rules, old, next) }, func() { u.app.reroute(next, next.Route) })
+}
+
+// resolveWord names UserRule.Resolve, beside a rule of addresses.
+func resolveWord() string { return i18n.T("匹配时解析域名", "Resolve to match") }
+
+// resolveNote says what UserRule.Resolve does and costs.
+func resolveNote() string {
+	return i18n.T("连接只带域名、没有 IP 时（TUN 的 fake-ip、代理端口），先查 DNS 拿到 IP 再匹配；不勾选时这样的连接直接交给下一条规则。勾选后，前面规则没认出的每个域名都要多查一次 DNS。",
+		"When a connection comes with a domain and no IP (TUN's fake-ip, the proxy ports), look the domain up and match its IP; unticked, such a connection goes on to the next rule. Ticked, every domain the rules before this one miss costs a DNS lookup.")
+}
+
 // ruleEdit is the row of a rule of the user's being edited: what it
 // matches, how, and the route group it goes by. Saving it refuses a rule
 // another service has; Escape leaves the rule as it was.
@@ -1365,6 +1394,7 @@ func (u *UI) ruleEdit(c *ui.Context, p *pal, all []routes.Route, s routes.Servic
 	old := l.User(s)
 	typed := strings.TrimSpace(st.editVal) != ""
 	next, err := routes.ParseRule(st.editKind, st.editVal, st.editRoute)
+	next.Resolve = next.Resolve || old.Resolve && routes.Resolvable(next.Kind)
 	save := func() {
 		if !typed || err != nil {
 			return
@@ -1444,6 +1474,7 @@ func (u *UI) ruleInput(c *ui.Context, p *pal, all []routes.Route, s routes.Servi
 	if !s.Mine {
 		r.Service = s.ID
 	}
+	r.Resolve = r.Resolve || st.resolve && routes.Resolvable(r.Kind)
 	add := func() {
 		if !typed || err != nil {
 			return
@@ -1496,6 +1527,14 @@ func (u *UI) ruleInput(c *ui.Context, p *pal, all []routes.Route, s routes.Servi
 			b.Opacity(.45)
 		}
 	})
+	if routes.Resolvable(st.kind) || typed && err == nil && routes.Resolvable(r.Kind) {
+		ui.Column(c.Key("resolve")).Gap(2).Children(func() {
+			ui.Checkbox(c.Key("resolve-box"), &st.resolve, resolveWord()).FontSize(12)
+			if r.Resolve {
+				ui.Text(c, resolveNote()).FontSize(11.5).TextColor(p.faint)
+			}
+		})
+	}
 	switch {
 	case st.ruleErr != "":
 		ui.Text(c, st.ruleErr).FontSize(11.5).TextColor(p.signal)
@@ -1518,7 +1557,11 @@ func (u *UI) ruleInput(c *ui.Context, p *pal, all []routes.Route, s routes.Servi
 	case err != nil:
 		ui.Text(c, err.Error()).FontSize(11.5).TextColor(p.signal)
 	default:
-		ui.Text(c, fmt.Sprintf(i18n.T("添加后：%s · %s", "Will add: %s · %s"), routes.Rule{Kind: r.Kind, Value: r.Value}.Shown(), routes.KindName(r.Kind))).FontSize(11.5).TextColor(p.ink2)
+		added := fmt.Sprintf(i18n.T("添加后：%s · %s", "Will add: %s · %s"), routes.Rule{Kind: r.Kind, Value: r.Value}.Shown(), routes.KindName(r.Kind))
+		if r.Resolve {
+			added += " · " + resolveWord()
+		}
+		ui.Text(c, added).FontSize(11.5).TextColor(p.ink2)
 	}
 	if st.kind == routes.KindApp && typed && err == nil {
 		u.appNoteView(c, p, r.Value)

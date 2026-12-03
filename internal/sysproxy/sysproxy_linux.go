@@ -60,12 +60,76 @@ func (g gnome) read(ctx context.Context) (Service, error) {
 }
 
 func (g gnome) write(ctx context.Context, sv Service) error {
+	defer gnomeLast.forget()
 	for _, set := range gnomeSets(sv) {
 		if _, err := output(ctx, g.bin, append([]string{"set"}, set...)...); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// gnomeLast is the last reading Check made of GNOME's settings. Check is
+// asked every 2 s while the system proxy is wanted, and each gsettings it
+// starts loads glib, the locale and the schemas anew: some 43 000 a day
+// (#407). dconf keeps the settings in one file, which it replaces on each
+// change, so a reading holds while that file is the same; without one, a
+// reading holds for gnomeTrust.
+var gnomeLast gnomeReading
+
+type gnomeReading struct {
+	sync.Mutex
+	ok    bool
+	stamp string
+	at    time.Time
+	sv    Service
+}
+
+const (
+	// gnomeTrust is how long a reading holds with no dconf file to watch.
+	gnomeTrust = 30 * time.Second
+	// gnomeRecheck reads again even though the file has not changed, in
+	// case a change came by some other way.
+	gnomeRecheck = 5 * time.Minute
+)
+
+// forget drops the reading: bowel has just written the settings.
+func (l *gnomeReading) forget() {
+	l.Lock()
+	l.ok = false
+	l.Unlock()
+}
+
+// dconfStamp tells the user's dconf database apart from itself as it was;
+// "" when there is none.
+func dconfStamp() string {
+	fi, err := os.Stat(filepath.Join(configHome(), "dconf", "user"))
+	if err != nil {
+		return ""
+	}
+	return fmt.Sprintf("%d %d", fi.Size(), fi.ModTime().UnixNano())
+}
+
+// checkRead is d.read for Check: GNOME's reading is kept while it holds.
+func checkRead(ctx context.Context, d desktop) (Service, error) {
+	g, ok := d.(gnome)
+	if !ok {
+		return d.read(ctx)
+	}
+	stamp := dconfStamp()
+	gnomeLast.Lock()
+	defer gnomeLast.Unlock()
+	age := time.Since(gnomeLast.at)
+	if gnomeLast.ok && gnomeLast.stamp == stamp && (stamp != "" && age < gnomeRecheck || age < gnomeTrust) {
+		return gnomeLast.sv, nil
+	}
+	sv, err := g.read(ctx)
+	if err != nil {
+		gnomeLast.ok = false
+		return Service{}, err
+	}
+	gnomeLast.ok, gnomeLast.stamp, gnomeLast.at, gnomeLast.sv = true, stamp, time.Now(), sv
+	return sv, nil
 }
 
 // ---- KDE ----
@@ -243,7 +307,7 @@ func Check(port int) (Status, error) {
 	if len(ds) == 0 {
 		return Status{}, nil
 	}
-	sv, err := ds[0].read(ctx)
+	sv, err := checkRead(ctx, ds[0])
 	if err != nil {
 		return Status{}, err
 	}
