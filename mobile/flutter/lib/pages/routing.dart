@@ -1607,6 +1607,7 @@ class _RuleSheetState extends State<_RuleSheet> {
                         'app' => tr('这个 App 的所有连接都走这个路由组，不管连到哪里，排在其他规则之前。', 'All of the app\'s connections go by this group, wherever they go, ahead of other rules.'),
                         'geo' => tr('写 GeoSite 列表的名字，列表里的域名都走这个路由组。', 'Type a GeoSite list\'s name: the domains in it go by this group.'),
                         'geoip' => tr('写 GeoIP 列表的名字，列表里的地址都走这个路由组。', 'Type a GeoIP list\'s name: the addresses in it go by this group.'),
+                        'port' => tr('写端口、范围，或用逗号隔开的几个；前面加 tcp 或 udp 只管一种。去这些端口的连接都走这个路由组。53、80、443 所有网站都用，不能写。', 'Type a port, a range, or several split by commas; put tcp or udp before them for that one alone. Connections to these ports go by this group. 53, 80 and 443 can\'t be used: every site uses them.'),
                         _ => tr('粘贴链接也可以，会自动提取域名；mihomo 的规则写法也认，如 GEOSITE,youtube。', 'A pasted link works too: the domain is taken from it. So does a rule as mihomo writes it, as GEOSITE,youtube.'),
                       }
                     : _editing
@@ -1634,11 +1635,12 @@ class _RuleSheetState extends State<_RuleSheet> {
               'app' => tr('搜索 App，或写包名', 'Search apps, or type a package name'),
               'geo' => tr('youtube、netflix 或 google@cn', 'youtube, netflix or google@cn'),
               'geoip' => tr('CN、private 或 telegram', 'CN, private or telegram'),
+              'port' => tr('22、6881-6889 或 udp 3478-3481', '22, 6881-6889 or udp 3478-3481'),
               _ => tr('域名、IP 或链接', 'A domain, IP or link'),
             },
             controller: _c,
             autofocus: !_editing,
-            keyboardType: _app ? TextInputType.text : TextInputType.url,
+            keyboardType: _app || _kind == 'port' ? TextInputType.text : TextInputType.url,
             onChanged: (_) => _changed(),
             onSubmitted: (_) => _save()),
       ),

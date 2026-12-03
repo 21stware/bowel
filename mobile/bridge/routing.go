@@ -435,27 +435,24 @@ type explainData struct {
 }
 
 func (x *bridge) explain(input string) explainData {
-	host := strings.TrimSpace(input)
-	if host == "" {
+	if strings.TrimSpace(input) == "" {
 		return explainData{}
 	}
-	if t, err := routes.ParseRule(routes.KindDomain, host, ""); err == nil {
-		host = t.Value
-	} else if t, err := routes.ParseRule(routes.KindIP, host, ""); err == nil {
-		host, _, _ = strings.Cut(t.Value, "/")
-	} else {
+	conn, err := routes.ParseConn(input)
+	if err != nil {
 		return explainData{Error: err.Error()}
 	}
+	host := conn.Host
 	s := x.set.Get()
 	if x.importedNow() != nil {
 		return explainData{Error: i18n.T("正在使用导入配置的路由，测试一个地址现在不可用；实际命中了哪条规则，可以在「活动」里看。", "An imported config's routing is in use, so an address can't be tested now; Activity shows which rule each connection matched.")}
 	}
-	if r, ok := tailnetOverlay(s.Tailnet).Match(host); ok {
+	if r, ok := tailnetOverlay(s.Tailnet).Match(host); ok && host != "" {
 		return explainData{Rule: r.Text, Name: "Tailscale", Note: i18n.T("走内置 Tailscale：tailnet 的地址和 MagicDNS 名字在所有模式下都走它。", "Goes by the built-in Tailscale: the tailnet's addresses and MagicDNS names go by it in every mode.")}
 	}
 	all := x.routes()
-	id, rule, set, _, sure := routes.ExplainSets(host, routes.Active(all, s.Rules), all, x.ruleSets.Match)
-	if !sure {
+	id, rule, set, _, sure := routes.ExplainConn(conn, routes.Active(all, s.Rules), all, x.ruleSets.Match)
+	if !sure && host != "" {
 		for _, c := range slices.Backward(x.realConns()) {
 			if (c.Host == host || c.IP == host) && c.Route != "" {
 				id, rule = c.Route, c.Rule
@@ -563,7 +560,11 @@ func parseRule(kind, text string) parsedRule {
 	if err != nil {
 		return parsedRule{Error: err.Error()}
 	}
-	return parsedRule{KindName: routes.KindName(r.Kind), Value: r.Value}
+	v := r.Value
+	if r.Kind == routes.KindPort {
+		v = routes.Rule{Kind: r.Kind, Value: r.Value}.Shown() // udp:3478 reads as UDP 3478
+	}
+	return parsedRule{KindName: routes.KindName(r.Kind), Value: v}
 }
 
 // ---- what the pages change ----

@@ -56,7 +56,8 @@ func TestParseGeoRule(t *testing.T) {
 		{KindGeo, "", UserRule{}, "列表"},
 		{"", "GEOSITE,", UserRule{}, "GeoSite"},
 		{"", "nosuch", UserRule{}, "nosuch"}, // a word, and no list: still not a domain
-		{"", "DST-PORT,80,DIRECT", UserRule{}, "DST-PORT"},
+		{"", "SRC-PORT,80,DIRECT", UserRule{}, "SRC-PORT"},
+		{"", "DST-PORT,80,DIRECT", UserRule{}, "80"}, // a rule for ports, but every site uses 80
 		{"", "domain-regex,^ab.*,PROXY", UserRule{}, "DOMAIN-REGEX"},
 		{"", "MATCH,PROXY", UserRule{}, "MATCH"},
 	} {
