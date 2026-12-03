@@ -312,7 +312,7 @@ func (u *UI) provDetectLine(c *ui.Context, p *pal) {
 		}
 		ui.Text(c, i18n.T("将添加为", "Will add as")).FontSize(12).TextColor(p.mute)
 		ui.Text(c, provKindWord(kind)).FontSize(12).FontWeight(700).TextColor(p.ink)
-		ui.Text(c, "· "+provDetectDetail(kind, text)).FontSize(12).TextColor(p.mute).MaxLines(1).Shrink(1)
+		ui.Text(c, "· "+provDetectDetail(kind, provider.Unwrap(text))).FontSize(12).TextColor(p.mute).MaxLines(1).Shrink(1)
 	})
 }
 

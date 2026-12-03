@@ -38,6 +38,8 @@ class MainActivity : FlutterActivity() {
     private var pendingSave: MethodChannel.Result? = null
     private var pendingSavePath: String? = null
     private var coreChannel: MethodChannel? = null
+    // A bowel:// link the app was opened with, until Flutter takes it.
+    private var pendingLink: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -57,6 +59,21 @@ class MainActivity : FlutterActivity() {
         // down instead, and the inset keeps its tabs above the buttons.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window.isNavigationBarContrastEnforced = false
         hideFromRecents(Core.prefs(this).getString(PREF_HIDE_FROM_RECENTS, null) == "1")
+        if (savedInstanceState == null) keepLink(intent)
+    }
+
+    // Already open (singleTop), a link comes here; Flutter takes it when the
+    // app comes back to the front.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        keepLink(intent)
+    }
+
+    private fun keepLink(intent: Intent?) {
+        val data = intent?.data ?: return
+        if (intent.action == Intent.ACTION_VIEW && data.scheme.equals("bowel", ignoreCase = true)) {
+            pendingLink = data.toString()
+        }
     }
 
     // Some phones (MIUI, ColorOS and the like) force-stop an app, VPN and
@@ -105,6 +122,10 @@ class MainActivity : FlutterActivity() {
             "canSeeApp" -> offMain(result) { canSee(call.argument<String>("id").orEmpty()) }
             "appVersion" -> result.success(packageManager.getPackageInfo(packageName, 0).versionName.orEmpty())
             "device" -> result.success(device())
+            "takeLink" -> {
+                result.success(pendingLink)
+                pendingLink = null
+            }
             else -> result.notImplemented()
         }
     }

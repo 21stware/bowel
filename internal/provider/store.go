@@ -146,8 +146,9 @@ func (s *Store) update(id string, fn func(*Provider)) (Provider, error) {
 var linkScheme = regexp.MustCompile(`(?i)^(vmess|vless|trojan|ss|ssr|hysteria|hysteria2|hy2|tuic|wireguard|wg|anytls|socks5?|https?|mieru|snell)://`)
 
 // Detect tells what pasted text is: a subscription URL, node links or YAML.
+// A client's install link counts as the subscription URL inside it.
 func Detect(input string) (Kind, error) {
-	t := strings.TrimSpace(input)
+	t := Unwrap(strings.TrimSpace(input))
 	if t == "" {
 		return "", errors.New(i18n.T("内容为空", "The content is empty"))
 	}
@@ -166,11 +167,11 @@ func Detect(input string) (Kind, error) {
 
 // Add creates a provider from pasted text. Subscriptions are downloaded.
 func (s *Store) Add(ctx context.Context, client *http.Client, input string) (Provider, error) {
-	kind, err := Detect(input)
+	t := Unwrap(strings.TrimSpace(input))
+	kind, err := Detect(t)
 	if err != nil {
 		return Provider{}, err
 	}
-	t := strings.TrimSpace(input)
 	p := Provider{Kind: kind, Enabled: true}
 	var data []byte
 	switch kind {
@@ -701,7 +702,8 @@ func FromQR(texts []string) (string, error) {
 }
 
 // Unwrap gives the subscription URL inside a client's install link, or
-// the text as it is.
+// the text as it is. Detect and Add unwrap what is pasted, so an install
+// link adds wherever a subscription URL does.
 func Unwrap(t string) string {
 	u, err := url.Parse(t)
 	if err != nil {

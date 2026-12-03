@@ -452,6 +452,17 @@ func Call(method, payload string) (string, error) {
 		}
 		return encode(qrData(args.Input))
 	}
+	if method == "parseLink" {
+		// A bowel:// link Android opened the app with, read before the core
+		// is up: the app asks before adding, and adds through addProvider.
+		var args struct {
+			Input string `json:"input"`
+		}
+		if err := json.Unmarshal([]byte(payload), &args); err != nil {
+			return "", err
+		}
+		return encode(parseLink(args.Input))
+	}
 	bMu.Lock()
 	x := b
 	bMu.Unlock()

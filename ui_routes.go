@@ -81,7 +81,7 @@ type ruleConflict struct {
 // routeKinds are the choices for a new rule's kind; "" guesses. An
 // application is among them where a rule for one can work.
 func routeKinds() []string {
-	out := []string{"", routes.KindSuffix, routes.KindDomain, routes.KindKeyword, routes.KindIP, routes.KindGeo, routes.KindGeoIP}
+	out := []string{"", routes.KindSuffix, routes.KindDomain, routes.KindKeyword, routes.KindIP, routes.KindGeo, routes.KindGeoIP, routes.KindPort}
 	if routes.AppRules {
 		out = append(out, routes.KindApp)
 	}
@@ -796,7 +796,7 @@ func (u *UI) routesTester(c *ui.Context, p *pal, s settings.Settings, all []rout
 	st := &u.routes
 	ui.Row(c).Margin(0, 26, 12, 26).Padding(8, 14).Gap(12).AlignItems(ui.Center).Radius(p.r(10)).Background(p.card).Border(1, p.hair).Children(func() {
 		ui.Text(c, i18n.T("测试一个地址", "Test an address")).FontSize(12.5).FontWeight(600).TextColor(p.ink).NoWrap().Shrink(0)
-		ui.TextInput(c.Key("test"), &st.test).Label(i18n.T("测试地址", "Address to test")).Placeholder("api.anthropic.com").
+		ui.TextInput(c.Key("test"), &st.test).Label(i18n.T("测试地址", "Address to test")).Placeholder(i18n.T("api.anthropic.com 或 github.com:22", "api.anthropic.com or github.com:22")).
 			Padding(4, 8).Radius(p.r(6)).Background(p.paper).Border(1, p.hair).FontSize(12.5).Font(actMono).Width(210).Shrink(0)
 		ui.Row(c).Gap(7).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(0).Children(func() { u.testerPath(c, p, s, all) })
 	})
@@ -805,20 +805,17 @@ func (u *UI) routesTester(c *ui.Context, p *pal, s settings.Settings, all []rout
 func (u *UI) testerPath(c *ui.Context, p *pal, s settings.Settings, all []routes.Route) {
 	st := &u.routes
 	sep := func(t string) { ui.Text(c, t).FontSize(12).TextColor(p.faint).Shrink(0) }
-	host := strings.TrimSpace(st.test)
-	if host == "" {
-		ui.Text(c, i18n.T("输入域名或 IP，看它会走哪里", "Type a domain or an IP to see where it goes")).FontSize(12).TextColor(p.faint).SingleLine()
+	if strings.TrimSpace(st.test) == "" {
+		ui.Text(c, i18n.T("输入域名或 IP，可加端口，看它会走哪里", "Type a domain or an IP, a port after it if you like, to see where it goes")).FontSize(12).TextColor(p.faint).SingleLine()
 		return
 	}
-	if t, err := routes.ParseRule(routes.KindDomain, host, ""); err == nil {
-		host = t.Value
-	} else if t, err := routes.ParseRule(routes.KindIP, host, ""); err == nil {
-		host, _, _ = strings.Cut(t.Value, "/")
-	} else {
+	conn, err := routes.ParseConn(st.test)
+	if err != nil {
 		ui.Text(c, err.Error()).FontSize(12).TextColor(p.signal).SingleLine()
 		return
 	}
-	if r, ok := u.takenByDev(all, routes.Active(all, s.Rules), host); ok { // before every group
+	host := conn.Host
+	if r, ok := u.takenByDev(all, routes.Active(all, s.Rules), host); ok && host != "" { // before every group
 		swatch(c, p.faint, 9).Shrink(0)
 		ui.Text(c, i18n.T("开发者网络", "Developer networks")).FontSize(12.5).FontWeight(600).TextColor(p.ink).NoWrap().Shrink(0)
 		sep("/")
@@ -831,9 +828,9 @@ func (u *UI) testerPath(c *ui.Context, p *pal, s settings.Settings, all []routes
 		ui.Text(c, to).FontSize(12.5).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
 		return
 	}
-	id, rule, set, _, sure := routes.ExplainSets(host, routes.Active(all, s.Rules), all, u.matchRuleSet())
+	id, rule, set, _, sure := routes.ExplainConn(conn, routes.Active(all, s.Rules), all, u.matchRuleSet())
 	seen := false
-	if !sure {
+	if !sure && host != "" {
 		for i := len(u.act.conns) - 1; i >= 0; i-- {
 			if cn := u.act.conns[i]; (cn.Host == host || cn.IP == host) && cn.Route != "" {
 				id, rule, seen = cn.Route, actRule(cn), true
@@ -1473,6 +1470,8 @@ func (u *UI) ruleInput(c *ui.Context, p *pal, all []routes.Route, s routes.Servi
 			hint = i18n.T("youtube、netflix 或 google@cn", "youtube, netflix or google@cn")
 		case routes.KindGeoIP:
 			hint = i18n.T("CN、private 或 telegram", "CN, private or telegram")
+		case routes.KindPort:
+			hint = i18n.T("22、6881-6889 或 udp 3478-3481", "22, 6881-6889 or udp 3478-3481")
 		}
 		in := ui.TextInput(c.Key("rule"), &st.rule).Bind(&st.ruleH).Label(i18n.T("新规则", "New rule")).
 			Placeholder(hint).
@@ -1512,12 +1511,14 @@ func (u *UI) ruleInput(c *ui.Context, p *pal, all []routes.Route, s routes.Servi
 		ui.Text(c, i18n.T("在下面点一个正在运行的应用，或写应用、进程的名字，也可以粘贴日志里「进程」一栏的路径。它的连接走这个路由组，上面路由组认得的网站除外：要它的全部连接都走这里，把这个路由组拖到最上面。只管这台电脑上的应用。", "Pick a running app below, or type the app's or the program's name, or paste the path from the Log's Process row. Its connections go by this group, but for the sites a group above knows: for all of them to, drag this group to the top. Only apps on this computer.")).FontSize(11.5).TextColor(p.faint)
 	case !typed && (st.kind == routes.KindGeo || st.kind == routes.KindGeoIP):
 		ui.Text(c, geoKindNote(st.kind)).FontSize(11.5).TextColor(p.faint)
+	case !typed && st.kind == routes.KindPort:
+		ui.Text(c, portKindNote()).FontSize(11.5).TextColor(p.faint)
 	case !typed:
 		ui.Text(c, i18n.T("粘贴链接也可以，会自动提取域名；mihomo 的规则写法也认，如 GEOSITE,youtube。", "A pasted link works too: the domain is taken from it. So does a rule as mihomo writes it, as GEOSITE,youtube.")).FontSize(11.5).TextColor(p.faint)
 	case err != nil:
 		ui.Text(c, err.Error()).FontSize(11.5).TextColor(p.signal)
 	default:
-		ui.Text(c, fmt.Sprintf(i18n.T("添加后：%s · %s", "Will add: %s · %s"), r.Value, routes.KindName(r.Kind))).FontSize(11.5).TextColor(p.ink2)
+		ui.Text(c, fmt.Sprintf(i18n.T("添加后：%s · %s", "Will add: %s · %s"), routes.Rule{Kind: r.Kind, Value: r.Value}.Shown(), routes.KindName(r.Kind))).FontSize(11.5).TextColor(p.ink2)
 	}
 	if st.kind == routes.KindApp && typed && err == nil {
 		u.appNoteView(c, p, r.Value)
@@ -1553,6 +1554,11 @@ func geoKindNote(kind string) string {
 		return i18n.T("写 GeoIP 列表的名字，列表里的地址都走这个路由组。列表来自「设置 › GeoData」。", "Type a GeoIP list's name: the addresses in it go by this group. The lists come from Settings › GeoData.")
 	}
 	return i18n.T("写 GeoSite 列表的名字，列表里的域名都走这个路由组。列表来自「设置 › GeoData」。", "Type a GeoSite list's name: the domains in it go by this group. The lists come from Settings › GeoData.")
+}
+
+// portKindNote says what a rule for ports is, before one is typed.
+func portKindNote() string {
+	return i18n.T("写端口、范围，或用逗号隔开的几个；前面加 tcp 或 udp 只管一种，不加两种都管。去这些端口的连接，不管连哪个网站，都走这个路由组（上面路由组认得的网站除外）。53、80、443 所有网站都用，不能写。", "Type a port, a range, or several split by commas; put tcp or udp before them for that one alone, or neither for both. Connections to these ports go by this group whatever site they're to (but for the sites a group above knows). 53, 80 and 443 can't be used: every site uses them.")
 }
 
 func appExample() string {

@@ -737,7 +737,7 @@ func (a *App) mcpServer() *mcp.Server {
 			{
 				Name: "explain", Title: "Where would it go", ReadOnly: true,
 				Description: "Where a connection to a host, URL or IP would go, and which rule decides. When GeoSite/GeoIP data or the default route decides, sure is false.",
-				Input:       obj(map[string]any{"target": str("A host, URL or IP, as api.openai.com.")}, "target"),
+				Input:       obj(map[string]any{"target": str("A host, URL or IP, as api.openai.com; with a port after it where rules for ports should count (github.com:22, or :6881 for any host), and \"udp \" before it for UDP.")}, "target"),
 				Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 					var p struct {
 						Target string `json:"target"`
@@ -748,14 +748,11 @@ func (a *App) mcpServer() *mcp.Server {
 					if a.importedNow() != nil {
 						return map[string]any{"target": p.Target, "sure": false, "note": "An imported config's own rules are in use; Bowel can't evaluate them. Use list_connections to see which rule each connection matched."}, nil
 					}
-					host := p.Target
-					if r, err := routes.ParseRule(routes.KindDomain, host, ""); err == nil {
-						host = r.Value
-					} else if r, err := routes.ParseRule(routes.KindIP, host, ""); err == nil {
-						host, _, _ = strings.Cut(r.Value, "/")
-					} else {
+					conn, err := routes.ParseConn(p.Target)
+					if err != nil {
 						return nil, err
 					}
+					host := conn.Host
 					// Direct and global modes decide before any rule does: direct
 					// sends everything out without a proxy, global sends
 					// everything by the default route's node. A locked group keeps
@@ -776,7 +773,7 @@ func (a *App) mcpServer() *mcp.Server {
 							"route": routes.Default, "rule": "mode global",
 							"note": "The proxy mode is global: every connection uses the default route's node."}, nil
 					}
-					id, rule, _, mine, sure := routes.ExplainSets(host, routes.Active(a.routes(), a.settings.Get().Rules), a.routes(), a.matchRuleSet)
+					id, rule, _, mine, sure := routes.ExplainConn(conn, routes.Active(a.routes(), a.settings.Get().Rules), a.routes(), a.matchRuleSet)
 					if st := a.settings.Get(); !mine {
 						if r, ok := overlayOf(st, a.devEnv()).Match(host); ok {
 							return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,

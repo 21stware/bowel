@@ -23,6 +23,7 @@ Future<void> main() async {
   watchRemoteKeys();
   final app = AppState();
   Shell.instance.onTabSelected = (i) => app.selectTab(i, fromShell: true);
+  app.onAddLink = (url, host) => linkSheet(app, url, host);
   await Shell.instance.start();
   await app.load();
   runApp(BowelApp(app: app, ready: app.attachCore()));
