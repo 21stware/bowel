@@ -289,27 +289,29 @@ var (
 	}
 )
 
-// 圣诞: pine woods on Christmas Eve, or the morning after the snow. Holly
-// red to press, warm gold for the default route as a lit window is, a
-// high-contrast serif for big type, which glows gold in the dark. Snow lies
-// on the controls' top edges (snow).
+// 圣诞: pine woods on Christmas Eve, lit warm, or a warm room the morning
+// after the snow. Holly red to press, gold for the default route and, in
+// the dark, the lines between the board's blocks, as candlelight; a
+// high-contrast serif for big type, which glows gold in the dark. Snow
+// lies on the controls' top edges (snow), a tree stands on the map
+// (scene) and the button that matters most is wrapped as a gift (wrap).
 var (
 	christmasLight = pal{
-		paper: ui.Hex("#f3f5f3"), paper2: ui.Hex("#e6ece9"), card: ui.Hex("#f9fbfa"), sheet: ui.Hex("#fbfcfc"),
-		ink: ui.Hex("#16251d"), ink2: ui.Hex("#3a4b41"), mute: ui.Hex("#7a877d"), faint: ui.Hex("#cdd2c6"),
-		hair: ui.RGBA(22, 50, 40, .13), hair2: ui.RGBA(22, 50, 40, .065), hover: ui.RGBA(22, 50, 40, .035),
-		signal: ui.Hex("#c8302a"), good: ui.Hex("#2e7a4c"), warn: ui.Hex("#b07d0f"),
-		route: map[string]ui.Color{"default": ui.Hex("#1d5c40"), "ai": ui.Hex("#6a4fa6"), "media": ui.Hex("#c8302a"), "dev": ui.Hex("#1d7b86"), "direct": ui.Hex("#98a199")},
-		font:  sans, display: faceDidot, round: 1.1, deco: decoChristmas, snow: true,
+		paper: ui.Hex("#f8f1e4"), paper2: ui.Hex("#efe3cc"), card: ui.Hex("#fcf7ee"), sheet: ui.Hex("#fdf9f2"),
+		ink: ui.Hex("#1c2a20"), ink2: ui.Hex("#3d4a3e"), mute: ui.Hex("#8b826c"), faint: ui.Hex("#dccdb0"),
+		hair: ui.RGBA(120, 60, 20, .14), hair2: ui.RGBA(120, 60, 20, .07), hover: ui.RGBA(120, 60, 20, .04),
+		signal: ui.Hex("#c4261f"), good: ui.Hex("#1f6b43"), warn: ui.Hex("#b07d0f"),
+		route: map[string]ui.Color{"default": ui.Hex("#1f6b43"), "ai": ui.Hex("#6a4fa6"), "media": ui.Hex("#c4261f"), "dev": ui.Hex("#b5821f"), "direct": ui.Hex("#a99b84")},
+		font:  sans, display: faceDidot, round: 1.1, deco: decoChristmas, scene: sceneChristmas, snow: true, wrap: true,
 	}
 	christmasDark = pal{
 		dark:  true,
-		paper: ui.Hex("#0b1b15"), paper2: ui.Hex("#11261d"), card: ui.Hex("#132a21"), sheet: ui.Hex("#163025"),
-		ink: ui.Hex("#f6f0e3"), ink2: ui.Hex("#d5cfbd"), mute: ui.Hex("#8aa093"), faint: ui.Hex("#34503f"),
-		hair: ui.RGBA(246, 240, 227, .13), hair2: ui.RGBA(246, 240, 227, .065), hover: ui.RGBA(246, 240, 227, .045),
-		signal: ui.Hex("#ff6a5c"), good: ui.Hex("#86e0a6"), warn: ui.Hex("#f2c14e"),
-		route: map[string]ui.Color{"default": ui.Hex("#f2c14e"), "ai": ui.Hex("#c5a8ff"), "media": ui.Hex("#ff7d6e"), "dev": ui.Hex("#71d9c8"), "direct": ui.Hex("#76907f")},
-		font:  sans, display: faceDidot, round: 1.1, glow: ui.RGBA(255, 205, 110, .45), deco: decoChristmas, snow: true,
+		paper: ui.Hex("#0a1c14"), paper2: ui.Hex("#132d22"), card: ui.Hex("#14301f"), sheet: ui.Hex("#173524"),
+		ink: ui.Hex("#fbf2df"), ink2: ui.Hex("#e6d9bc"), mute: ui.Hex("#a3b39f"), faint: ui.Hex("#38563f"),
+		hair: ui.RGBA(244, 201, 93, .16), hair2: ui.RGBA(244, 201, 93, .07), hover: ui.RGBA(244, 201, 93, .05),
+		signal: ui.Hex("#ff6a5c"), good: ui.Hex("#8fe0a8"), warn: ui.Hex("#f4c95d"),
+		route: map[string]ui.Color{"default": ui.Hex("#f4c95d"), "ai": ui.Hex("#c9a8ff"), "media": ui.Hex("#ff6b5e"), "dev": ui.Hex("#6fd8c4"), "direct": ui.Hex("#7d9784")},
+		font:  sans, display: faceDidot, round: 1.1, glow: ui.RGBA(255, 196, 90, .55), deco: decoChristmas, scene: sceneChristmas, snow: true, wrap: true,
 	}
 )
 
@@ -956,77 +958,148 @@ func snowOf(p *pal) (snow, shade ui.Color) {
 	return ui.Hex("#ffffff"), ui.RGBA(110, 140, 165, .4)
 }
 
+// giftWrap wraps the button it is put in as a present, in a skin that
+// says so (wrap): a gold ribbon down it near its right end, in the
+// padding after the label, and a small bow on its top edge.
+func giftWrap(c *ui.Context, p *pal) {
+	if !p.wrap {
+		return
+	}
+	ui.Box(c.Key("gift-wrap")).Absolute().Fill().IgnoreInput(true).AccessHidden(true).
+		Draw(func(pt *ui.Painter, r ui.Rect) {
+			x := r.X + r.W - 8
+			pt.Clip(r, r.H/2, func() {
+				pt.FillGradient(ui.Rect{X: x - 2.5, Y: r.Y, W: 5, H: r.H}, ui.LinearGradient{
+					Angle: 90, Stops: []ui.GradientStop{{Color: ui.Hex("#c9952c"), At: 0}, {Color: ui.Hex("#f7dc86"), At: .5}, {Color: ui.Hex("#c9952c"), At: 1}},
+				}, 0)
+			})
+			loops(pt, x, r.Y+1, .5, ui.Hex("#f4c95d"), ui.Hex("#c9952c"))
+		})
+}
+
 // snowCap lays snow on the top edge of the element it is put in, in a
 // skin that says so: a drift a few points high over the edge, an icicle or
 // two hanging under it. It takes no input and is hidden from assistive
 // technology; a skin without snow puts nothing there.
-func snowCap(c *ui.Context, p *pal) {
+func snowCap(c *ui.Context, p *pal, radius float32) {
 	if !p.snow {
 		return
 	}
-	ui.Box(c.Key("snow-cap")).Absolute().Top(-7).Left(0).Right(0).Height(14).IgnoreInput(true).AccessHidden(true).
-		Draw(func(pt *ui.Painter, r ui.Rect) { capOfSnow(pt, r.X, r.Y+7, r.W, p) })
+	ui.Box(c.Key("snow-cap")).Absolute().Top(-snowRoom).Left(0).Right(0).Bottom(0).IgnoreInput(true).AccessHidden(true).
+		Draw(func(pt *ui.Painter, r ui.Rect) {
+			capOfSnow(pt, ui.Rect{X: r.X, Y: r.Y + snowRoom, W: r.W, H: r.H - snowRoom}, radius, p)
+		})
 }
 
-// capOfSnow draws a cap of snow on the edge at y from x to x+w. Its shape
-// follows from where it is, so it stays the same from frame to frame.
-func capOfSnow(pt *ui.Painter, x, y, w float32, p *pal) {
-	if w < 12 {
+// snowRoom is how far above its element a cap of snow may rise.
+const snowRoom = 8
+
+// capOfSnow draws a cap of snow lying on the top of e, an element with
+// corners of radius: thickest along the straight of its top, thinning as
+// it runs down the rounded shoulders until it ends on them, lumpy, with an
+// icicle or two under the straight. Its shape follows from where it is,
+// so it stays the same from frame to frame.
+func capOfSnow(pt *ui.Painter, e ui.Rect, radius float32, p *pal) {
+	if e.W < 12 {
 		return
 	}
 	snow, shade := snowOf(p)
-	seed := int(x)*7 + int(w)*13
-	in := min(8, w*.12) * .3
-	x0, x1 := x+in, x+w-in
-	n := max(2, int(w/26))
-	drips := 1 + int(hash(seed+7)*2)
-	shape := func(y float32) *ui.Path {
+	seed := int(e.X)*7 + int(e.W)*13
+	rad := max(0, min(radius, e.H/2, e.W/2))
+	// The top of e at x: level along the straight, down the corners.
+	edge := func(x float32) float32 {
+		d := float32(0)
+		if l := e.X + rad - x; l > 0 {
+			d = l
+		} else if rr := x - (e.X + e.W - rad); rr > 0 {
+			d = rr
+		}
+		d = min(d, rad)
+		return e.Y + rad - float32(math.Sqrt(float64(rad*rad-d*d)))
+	}
+	// It ends a little way down each shoulder.
+	x0, x1 := e.X+rad*.2, e.X+e.W-rad*.2
+	if rad < 3 {
+		x0, x1 = e.X+1, e.X+e.W-1
+	}
+	deep := min(float32(5), e.W/14)
+	lump := func(x float32) float32 {
+		// Smooth lumps: knots every 22 DIPs, eased between.
+		k := (x - x0) / 22
+		i := int(math.Floor(float64(k)))
+		f := k - float32(i)
+		f = f * f * (3 - 2*f)
+		return .6 + .4*(hash(seed+i)*(1-f)+hash(seed+i+1)*f)
+	}
+	thick := func(x float32) float32 {
+		u := (x - x0) / (x1 - x0)
+		end := min(u, 1-u) * (x1 - x0) / max(rad*1.6, 10)
+		end = min(1, end)
+		end = end * end * (3 - 2*end)
+		return deep * lump(x) * (.15 + .85*end)
+	}
+	steps := max(8, int((x1-x0)/3))
+	shape := func(dy float32) *ui.Path {
 		var path ui.Path
-		path.MoveTo(x0-2, y+1.5)
-		px, py := x0, y-1
-		path.LineTo(px, py)
-		for j := 1; j <= n; j++ {
-			t := float32(j) / float32(n)
-			hump := float32(math.Sin(math.Pi * float64(t)))
-			qx, qy := x0+(x1-x0)*t, y-(1.5+5*hump*(.55+.45*hash(seed+j)))
-			path.QuadTo((px+qx)/2, min(py, qy)-2.5, qx, qy)
-			px, py = qx, qy
+		for j := 0; j <= steps; j++ {
+			x := x0 + (x1-x0)*float32(j)/float32(steps)
+			y := edge(x) - thick(x) + dy
+			if j == 0 {
+				path.MoveTo(x, edge(x)+dy)
+			}
+			path.LineTo(x, y)
 		}
-		path.LineTo(x1+2, y+1.5)
-		// Underneath it hugs the edge, with an icicle or two.
-		for j := drips; j >= 1; j-- {
-			dx := x0 + (x1-x0)*float32(j)/float32(drips+1) + (hash(seed+j)-.5)*10
-			dl := 2.5 + hash(seed*3+j)*4
-			path.LineTo(dx+3.5, y+1.5)
-			path.QuadTo(dx+2, y+dl+2, dx, y+dl+1)
-			path.QuadTo(dx-2, y+dl, dx-2.5, y+1.5)
+		// Underneath it hugs the edge, a hair over it.
+		for j := steps; j >= 0; j-- {
+			x := x0 + (x1-x0)*float32(j)/float32(steps)
+			path.LineTo(x, edge(x)+.8+dy)
 		}
-		path.LineTo(x0-2, y+2).Close()
+		path.Close()
 		return &path
 	}
-	pt.FillPath(shape(y+1.3), shade)
-	pt.FillPath(shape(y), snow)
+	pt.FillPath(shape(1.2), shade)
+	pt.FillPath(shape(0), snow)
+	// An icicle or two under the straight.
+	if straight := e.W - 2*rad; straight > 24 {
+		for j, n := 1, 1+int(hash(seed+7)*2); j <= n; j++ {
+			dx := e.X + rad + straight*float32(j)/float32(n+1) + (hash(seed+j)-.5)*8
+			dl := 2.5 + hash(seed*3+j)*3.5
+			var drip ui.Path
+			drip.MoveTo(dx-2.2, e.Y+.5).QuadTo(dx-1.4, e.Y+dl, dx, e.Y+dl+1).QuadTo(dx+1.4, e.Y+dl, dx+2.2, e.Y+.5).Close()
+			pt.FillPath(&drip, snow.Alpha(.95))
+		}
+	}
 }
 
-// decoChristmas: the light of the season (a warm glow and a pine-green
-// one in the dark, a pale winter sky in the light), a few big snow
-// crystals, snow falling and lying in a bank along the bottom with holly
-// in it, and along the top a garland of pine with lights that twinkle.
+// decoChristmas: the light of the season (candlelight from the lower
+// left and the lights' glow along the top in the dark, a warm sun in the
+// light), stars that twinkle over the map in the dark, a few big snow
+// crystals, a bank of snow along the bottom with presents and holly in
+// it, and along the top a garland of pine with lights that twinkle.
 func decoChristmas(pt *ui.Painter, r ui.Rect, p *pal) {
 	big := max(r.W, r.H)
 	snow, shade := snowOf(p)
+	phase := twinklePhase(pt, r, p)
 	if p.dark {
-		glowAt(pt, r.X+r.W*.2, r.Y+r.H*.12, big*.55, ui.Hex("#ffb84d"), .1)
-		glowAt(pt, r.X+r.W*.96, r.Y+r.H, big*.5, ui.Hex("#2f8a5a"), .14)
+		glowAt(pt, r.X+r.W*.07, r.Y+r.H*.95, big*.55, ui.Hex("#ff9a3c"), .16)
+		glowAt(pt, r.X+r.W*.57, r.Y, big*.3, ui.Hex("#ffc45a"), .12)
+		glowAt(pt, r.X+r.W*.96, r.Y+r.H, big*.45, ui.Hex("#2f8a5a"), .16)
+		// Stars over the map, each brightening and dimming in turn.
+		for i := 0; i < 16; i++ {
+			x, y := r.X+r.W*(.38+.6*hash(i+40)), r.Y+r.H*(.09+.22*hash(i+80))
+			sz := (1.6 + 3*hash(i+3)) * min(1, r.W/1000)
+			starAt(pt, x, y, sz, ui.Hex("#fff1c2").Alpha(.25+.6*hash(i*13+phase)))
+		}
 	} else {
-		glowAt(pt, r.X+r.W*.9, r.Y, big*.45, ui.Hex("#a9cbe0"), .14)
-		glowAt(pt, r.X+r.W*.05, r.Y+r.H, big*.4, ui.Hex("#e8a19a"), .06)
+		glowAt(pt, r.X+r.W*.57, r.Y, big*.5, ui.Hex("#ffd88a"), .28)
+		glowAt(pt, r.X+r.W*.05, r.Y+r.H*.97, big*.45, ui.Hex("#e8746a"), .1)
+		glowAt(pt, r.X+r.W*.98, r.Y+r.H, big*.4, ui.Hex("#7fb38f"), .14)
 	}
 
-	// Big crystals, faint, where little is read.
-	cc, ca := ui.Hex("#8fb4cc"), float32(.14)
+	// Big crystals, faint and golden, where little is read.
+	cc, ca := ui.Hex("#c9a24a"), float32(.16)
 	if p.dark {
-		cc, ca = ui.Hex("#cfe6f2"), .06
+		cc, ca = ui.Hex("#f6e2a8"), .07
 	}
 	for _, k := range [][3]float32{{.33, .8, .065}, {.95, .55, .042}, {.03, .62, .036}} {
 		crystal(pt, r.X+r.W*k[0], r.Y+r.H*k[1], big*k[2], cc.Alpha(ca))
@@ -1034,7 +1107,7 @@ func decoChristmas(pt *ui.Painter, r ui.Rect, p *pal) {
 
 	// The bank along the bottom, deeper to the right.
 	scale := min(1, r.W/1000)
-	lo, hi := 5*scale, 26*scale
+	lo, hi := 6*scale, 28*scale
 	bank := func(lift float32, col ui.Color) {
 		var path ui.Path
 		path.MoveTo(r.X, r.Y+r.H).LineTo(r.X, r.Y+r.H-lo-lift)
@@ -1050,9 +1123,177 @@ func decoChristmas(pt *ui.Painter, r ui.Rect, p *pal) {
 	}
 	bank(3*scale, shade)
 	bank(0, snow)
-	holly(pt, r.X+r.W-38*scale, r.Y+r.H-14*scale, scale)
+	// Presents in the snow, left of the holly.
+	right, bottom := r.X+r.W, r.Y+r.H
+	boxes := []struct {
+		dx, w, h, sink float32
+		box, ribbon    ui.Color
+	}{
+		{178, 20, 16, 12, ui.Hex("#ffffff"), ui.Hex("#c4261f")},
+		{154, 34, 30, 14, ui.Hex("#c4261f"), ui.Hex("#f4c95d")},
+		{116, 26, 22, 14, ui.Hex("#24704a"), ui.Hex("#e8473c")},
+	}
+	if p.dark {
+		boxes[0].box, boxes[2].box = ui.Hex("#e9e1cf"), ui.Hex("#1f6b43")
+	}
+	for _, b := range boxes {
+		present(pt, right-b.dx*scale, bottom-(b.h+b.sink)*scale, b.w*scale, b.h*scale, b.box, b.ribbon, snow)
+	}
+	holly(pt, right-38*scale, bottom-14*scale, scale)
 
-	garland(pt, r, p)
+	garland(pt, r, p, phase)
+}
+
+// sceneChristmas sets the map's horizon along r's bottom: snowy hills,
+// a few small pines, a decorated tree with a glowing star and lights that
+// twinkle, and Merry Christmas in a faint italic.
+func sceneChristmas(pt *ui.Painter, r ui.Rect, p *pal) {
+	snow, _ := snowOf(p)
+	floor := r.Y + r.H
+	hill := func(col ui.Color, pts [][2]float32) {
+		var path ui.Path
+		path.MoveTo(r.X, floor)
+		x0, y0 := r.X, floor
+		for _, q := range pts {
+			x, y := r.X+r.W*q[0], floor-q[1]
+			path.QuadTo((x0+x)/2, min(y0, y)-6, x, y)
+			x0, y0 = x, y
+		}
+		path.LineTo(r.X+r.W, floor).Close()
+		pt.FillPath(&path, col)
+	}
+	back, front := ui.Hex("#e8ddc6"), snow
+	if p.dark {
+		back, front = ui.Hex("#173528"), snow.Alpha(.2)
+	}
+	hill(back, [][2]float32{{.19, 40}, {.42, 20}, {.78, 34}, {1, 48}})
+	hill(front, [][2]float32{{.22, 18}, {.5, 8}, {.86, 18}, {1, 12}})
+	for _, q := range [][3]float32{{.51, 30, .7}, {.55, 22, .6}, {.83, 40, .75}, {.87, 28, .65}, {.11, 24, .5}} {
+		smallPine(pt, r.X+r.W*q[0], floor-4-hash(int(q[0]*1000))*6, q[1], snow, p.dark, q[2])
+	}
+	tree(pt, r.X+r.W*.71, floor-4, 104, p)
+	gold := ui.Hex("#c08f22").Alpha(.75)
+	if p.dark {
+		gold = ui.Hex("#f4c95d").Alpha(.55)
+	}
+	pt.RichText(r.X+r.W*.3, floor-30, 220, ui.Span{Text: "Merry Christmas", Font: faceDidot, Size: 17, Italic: true, Color: gold})
+}
+
+// smallPine draws a pine of three tiers with snow on each, h tall, its
+// foot at x, base, at alpha a.
+func smallPine(pt *ui.Painter, x, base, h float32, snow ui.Color, dark bool, a float32) {
+	green := ui.Hex("#2c5a44")
+	if dark {
+		green = ui.Hex("#123526")
+	}
+	for k := 0; k < 3; k++ {
+		top := base - h + float32(k)*h*.26
+		wid, bot := h*(.2+float32(k)*.1), top+h*.42
+		var tier ui.Path
+		tier.MoveTo(x, top).LineTo(x+wid, bot).LineTo(x-wid, bot).Close()
+		pt.FillPath(&tier, green.Alpha(a))
+		var cap ui.Path
+		cap.MoveTo(x, top).LineTo(x+wid*.55, top+h*.22).QuadTo(x, top+h*.17, x-wid*.55, top+h*.22).Close()
+		pt.FillPath(&cap, snow.Alpha(.95*a))
+	}
+}
+
+// tree draws a decorated Christmas tree h tall, its foot at x, base: four
+// tiers with snow on them, gold tinsel, small lights that twinkle and a
+// star on top that glows in the dark.
+func tree(pt *ui.Painter, x, base, h float32, p *pal) {
+	snow, _ := snowOf(p)
+	phase := twinklePhase(pt, ui.Rect{W: 1000}, p)
+	if p.dark {
+		glowAt(pt, x, base-h*.45, h*.9, ui.Hex("#ffc760"), .2)
+	}
+	trunk := ui.Hex("#6b4128")
+	greens := []ui.Color{ui.Hex("#1f5c3c"), ui.Hex("#28704a"), ui.Hex("#2f8255")}
+	gold := ui.Hex("#c89a2e")
+	if p.dark {
+		trunk = ui.Hex("#4a2f1e")
+		greens = []ui.Color{ui.Hex("#164a30"), ui.Hex("#1c5a3a"), ui.Hex("#226a44")}
+		gold = ui.Hex("#f4c95d")
+	}
+	pt.Fill(ui.Rect{X: x - 4, Y: base - 10, W: 8, H: 10}, trunk, 0)
+	for k := 0; k < 4; k++ {
+		fk := float32(k)
+		top := base - 8 - h + fk*h*.2
+		bot, wid := top+h*.38+fk*4, h*(.17+fk*.085)
+		var tier ui.Path
+		tier.MoveTo(x, top).LineTo(x+wid, bot).QuadTo(x, bot+5, x-wid, bot).Close()
+		pt.FillPath(&tier, greens[k%3])
+		var rim ui.Path
+		rim.MoveTo(x-wid, bot).QuadTo(x-wid*.5, bot-4, x, bot+1).QuadTo(x+wid*.5, bot-4, x+wid, bot).QuadTo(x, bot+5, x-wid, bot).Close()
+		pt.FillPath(&rim, snow.Alpha(.9))
+	}
+	for k := 0; k < 3; k++ {
+		fk := float32(k)
+		y, w := base-h*(.72-fk*.22), h*(.13+fk*.1)
+		var tinsel ui.Path
+		tinsel.MoveTo(x-w, y).QuadTo(x, y+9, x+w, y-4).Cap(ui.RoundCap).Dash(0, 1, 2.2)
+		pt.StrokePath(&tinsel, 1.3, gold.Alpha(.95))
+	}
+	lights := []ui.Color{ui.Hex("#e23b30"), ui.Hex("#f4c95d"), ui.Hex("#7fc8ff"), ui.Hex("#ffffff"), ui.Hex("#c58bff")}
+	for i := 0; i < 16; i++ {
+		t := .18 + hash(i+70)*.78
+		wid := h * (.06 + t*.33)
+		ox, oy := x+(hash(i+90)*2-1)*wid*.8, base-8-h+t*h*.98
+		rad := 1.8 + hash(i)*1.2
+		pt.Fill(ui.Rect{X: ox - rad, Y: oy - rad, W: 2 * rad, H: 2 * rad}, lights[i%len(lights)].Alpha(.45+.55*hash(i*7+phase)), rad)
+	}
+	sy := base - 10 - h
+	if p.dark {
+		glowAt(pt, x, sy, 22, ui.Hex("#ffd77a"), .55+.25*hash(phase))
+	}
+	var star ui.Path
+	for k := 0; k < 10; k++ {
+		a := -math.Pi/2 + float64(k)*math.Pi/5
+		rr := float32(8)
+		if k%2 == 1 {
+			rr = 3.4
+		}
+		px, py := x+float32(math.Cos(a))*rr, sy+float32(math.Sin(a))*rr
+		if k == 0 {
+			star.MoveTo(px, py)
+		} else {
+			star.LineTo(px, py)
+		}
+	}
+	star.Close()
+	starCol := ui.Hex("#d9a52a")
+	if p.dark {
+		starCol = ui.Hex("#ffd86b")
+	}
+	pt.FillPath(&star, starCol)
+}
+
+// starAt draws a star of four thin points at x, y, sz across a point.
+func starAt(pt *ui.Painter, x, y, sz float32, col ui.Color) {
+	var path ui.Path
+	path.MoveTo(x, y-sz*2).LineTo(x+sz*.35, y-sz*.35).LineTo(x+sz*2, y).LineTo(x+sz*.35, y+sz*.35).
+		LineTo(x, y+sz*2).LineTo(x-sz*.35, y+sz*.35).LineTo(x-sz*2, y).LineTo(x-sz*.35, y-sz*.35).Close()
+	pt.FillPath(&path, col)
+}
+
+// present draws a wrapped box at x, y, w×h: a lid, a ribbon down its
+// middle with a bow on top, and snow on the lid.
+func present(pt *ui.Painter, x, y, w, h float32, box, ribbon, snow ui.Color) {
+	k := w / 34
+	pt.Fill(ui.Rect{X: x, Y: y, W: w, H: h}, box, 2*k)
+	pt.Fill(ui.Rect{X: x + w*.62, Y: y, W: w * .38, H: h}, ui.RGBA(0, 0, 0, .14), 2*k)
+	pt.Fill(ui.Rect{X: x - 3*k, Y: y - 6*k, W: w + 6*k, H: 9 * k}, box, 2*k)
+	pt.Fill(ui.Rect{X: x + w/2 - 3.5*k, Y: y - 6*k, W: 7 * k, H: h + 6*k}, ribbon, 0)
+	bx, by := x+w/2, y-6*k
+	for _, side := range []float32{-1, 1} {
+		var loop ui.Path
+		loop.MoveTo(bx, by).CubeTo(bx+side*16*k, by-14*k, bx+side*18*k, by+2*k, bx, by).Close()
+		pt.FillPath(&loop, ribbon)
+	}
+	pt.Fill(ui.Rect{X: bx - 2.6*k, Y: by - 2.6*k, W: 5.2 * k, H: 5.2 * k}, ribbon, 2.6*k)
+	var lid ui.Path
+	lid.MoveTo(x-3*k, y-6*k).QuadTo(x+w*.25, y-11*k, x+w*.5, y-8*k).QuadTo(x+w*.8, y-12*k, x+w+3*k, y-6*k).Close()
+	pt.FillPath(&lid, snow.Alpha(.95))
 }
 
 // snowAt is where the snow was in its last frame that moved, in seconds:
@@ -1082,6 +1323,8 @@ func snowfall(pt *ui.Painter, r ui.Rect, p *pal) {
 			pt.AnimationFrameRate(snowFPS)
 		}
 	}
+	// The garland's baubles swing in the same frames.
+	baubles(pt, r, p, t)
 	k := min(1, r.W/1000)
 	col, a0 := ui.Hex("#ffffff"), float32(.8)
 	if !p.dark {
@@ -1190,71 +1433,151 @@ func holly(pt *ui.Painter, x, y, k float32) {
 // twinkle is how long a light of the garland holds its brightness.
 const twinkle = 900 * time.Millisecond
 
-// garland hangs swags of pine along r's top, between the tabs and what is
-// at the right of the title bar, with snow on them and a light in each
-// dip. In the window in use the lights twinkle; in another window, a
-// preview of one, or when skins hold still (skinMoves), they hold still.
-func garland(pt *ui.Painter, r ui.Rect, p *pal) {
+// twinklePhase is the garland's lights' and the stars' turn: it steps
+// every twinkle in the wide window in use, asking to be painted at the
+// next; in another window, a preview of one, or when skins hold still
+// (skinMoves), it stays 0.
+func twinklePhase(pt *ui.Painter, r ui.Rect, p *pal) int {
+	if r.W < 700 || p.still || !skinMoves(pt) {
+		return 0
+	}
+	at := pt.Now().UnixNano()
+	pt.After(twinkle - time.Duration(at%int64(twinkle)))
+	return int(at / int64(twinkle))
+}
+
+// garlandJoins are where the garland's swags meet along r's top, from the
+// end of the tabs to before what is at the right of the title bar: a bow
+// at each, a bauble under some (baubles).
+func garlandJoins(r ui.Rect) [4]float32 {
+	return [4]float32{r.X + r.W*.37, r.X + r.W*.53, r.X + r.W*.69, r.X + r.W*.82}
+}
+
+// garland hangs three thick swags of pine along r's top, with snow on
+// them, old-style bulbs along each that twinkle (phase) and a red bow
+// with tails at each join.
+func garland(pt *ui.Painter, r ui.Rect, p *pal, phase int) {
 	k := min(1, r.W/1000)
-	x0, x1 := r.X+r.W*.37, r.X+r.W*.79
-	y0, sag := r.Y+2*k, 12*k
+	xs := garlandJoins(r)
+	y0, sag := r.Y+3*k, 15*k
 	snow, _ := snowOf(p)
-	needles := []ui.Color{ui.Hex("#2f6b4c"), ui.Hex("#3f7f5b"), ui.Hex("#24553c")}
+	needles := []ui.Color{ui.Hex("#2f6b4c"), ui.Hex("#3f7f5b"), ui.Hex("#24553c"), ui.Hex("#356e50")}
 	if p.dark {
-		needles = []ui.Color{ui.Hex("#1f4a35"), ui.Hex("#2c6247"), ui.Hex("#173a2a")}
+		needles = []ui.Color{ui.Hex("#1f4a35"), ui.Hex("#2c6247"), ui.Hex("#173a2a"), ui.Hex("#24563d")}
 	}
-	phase := 0
-	if r.W >= 700 && !p.still && skinMoves(pt) {
-		at := pt.Now().UnixNano()
-		phase = int(at / int64(twinkle))
-		pt.After(twinkle - time.Duration(at%int64(twinkle)))
-	}
-	lights := []ui.Color{ui.Hex("#ffcf5a"), ui.Hex("#ff5d4d"), ui.Hex("#7fe3c9"), ui.Hex("#b89cff")}
-	const swags = 2
-	sw := (x1 - x0) / swags
+	lights := []ui.Color{ui.Hex("#ff4a3d"), ui.Hex("#ffc94a"), ui.Hex("#4fd08b"), ui.Hex("#5aa9ff"), ui.Hex("#fff1d0"), ui.Hex("#ff7ad1")}
 	along := func(i int, t float32) (float32, float32) {
-		return x0 + sw*(float32(i)+t), y0 + sag*4*t*(1-t)
+		return xs[i] + (xs[i+1]-xs[i])*t, y0 + sag*4*t*(1-t)
+	}
+	for i := 0; i < 3; i++ {
+		steps := int((xs[i+1] - xs[i]) / (3.6 * k))
+		for j := 0; j <= steps; j++ {
+			x, y := along(i, float32(j)/float32(steps))
+			for m := 0; m < 4; m++ {
+				a := float64(hash(i*400+j*4+m)) * math.Pi * 2
+				l := (6.5 + hash(j+m*9)*5.2) * k
+				slant(pt, x, y, x+float32(math.Cos(a))*l, y+float32(math.Sin(a))*l*.7, 1.8*k, needles[m])
+			}
+		}
+		for j := 1; j < 10; j++ {
+			x, y := along(i, float32(j)/10)
+			rw := (5 + hash(j+i*11)*5) * k
+			pt.Fill(ui.Rect{X: x - rw + (hash(j+i*7)-.5)*6*k, Y: y - 5.5*k, W: 2 * rw, H: 3.6 * k}, snow.Alpha(.92), 1.8*k)
+		}
 	}
 	n := 0
-	for i := 0; i < swags; i++ {
-		const steps = 44
-		for j := 0; j <= steps; j++ {
-			x, y := along(i, float32(j)/steps)
-			for m := 0; m < 3; m++ {
-				a := float64(hash(i*400+j*3+m)) * math.Pi * 2
-				l := (5 + hash(j+m*9)*4) * k
-				slant(pt, x, y, x+float32(math.Cos(a))*l, y+float32(math.Sin(a))*l*.7, 1.5*k, needles[m])
-			}
-		}
+	for i := 0; i < 3; i++ {
 		for j := 1; j < 9; j++ {
-			x, y := along(i, float32(j)/9)
-			rw := (4 + hash(j+i*11)*3) * k
-			pt.Fill(ui.Rect{X: x - rw, Y: y - 4*k, W: 2 * rw, H: 3 * k}, snow.Alpha(.9), 1.5*k)
-		}
-		for j := 1; j < 7; j++ {
-			x, y := along(i, float32(j)/7)
-			y += 5 * k
+			x, top := along(i, float32(j)/9)
+			y := top + 7*k
 			col := lights[n%len(lights)]
 			on := .55 + .45*hash(n*17+phase)
+			b := 3.6 * k
 			if p.dark {
-				glowAt(pt, x, y+6*k, 14*k, col, .6*on)
+				glowAt(pt, x, y+b*1.3, b*4.5, col, .75*on)
 			} else {
-				glowAt(pt, x, y+6*k, 12*k, col, .3*on)
+				glowAt(pt, x, y+b*1.3, b*4, col, .34*on)
 			}
-			pt.Fill(ui.Rect{X: x - 2*k, Y: y - 1*k, W: 4 * k, H: 3 * k}, ui.Hex("#7a6a45"), 1*k)
-			pt.Fill(ui.Rect{X: x - 3.2*k, Y: y + 1.5*k, W: 6.4 * k, H: 9 * k}, col.Alpha(.65+.35*on), 3.2*k)
+			pt.Fill(ui.Rect{X: x - .5*k, Y: top, W: 1 * k, H: y - top}, ui.Hex("#5f5435"), 0)
+			pt.Fill(ui.Rect{X: x - b*.55, Y: y - 1*k, W: b * 1.1, H: b * .9}, ui.Hex("#8a7a50"), 1*k)
+			// An old-style C9 bulb: a fat drop.
+			var drop ui.Path
+			drop.MoveTo(x-b*.5, y+b*.3).CubeTo(x-b*1.05, y+b*1.2, x-b*.9, y+b*2.4, x, y+b*2.7).
+				CubeTo(x+b*.9, y+b*2.4, x+b*1.05, y+b*1.2, x+b*.5, y+b*.3).Close()
+			pt.FillPath(&drop, col.Alpha(.7+.3*on))
+			pt.Fill(ui.Rect{X: x - b*.5, Y: y + b*.8, W: b * .36, H: b}, ui.RGBA(255, 255, 255, .6), b*.18)
 			n++
 		}
 	}
-	// A red bow where the swags meet.
-	bx, by := x0+sw, y0+1*k
+	for _, x := range xs {
+		bow(pt, x, y0+3*k, k)
+	}
+}
+
+// bow draws a red bow with two tails, its knot at x, y, k its scale.
+func bow(pt *ui.Painter, x, y, k float32) {
+	tail := func(d string, col ui.Color) {
+		var path ui.Path
+		if d == "l" {
+			path.MoveTo(x, y).CubeTo(x-4*k, y+8*k, x-10*k, y+16*k, x-8*k, y+26*k).LineTo(x-3*k, y+22*k).LineTo(x+1*k, y+27*k).CubeTo(x, y+16*k, x+3*k, y+8*k, x, y).Close()
+		} else {
+			path.MoveTo(x, y).CubeTo(x+5*k, y+8*k, x+12*k, y+15*k, x+12*k, y+25*k).LineTo(x+7*k, y+22*k).LineTo(x+4*k, y+27*k).CubeTo(x+3*k, y+16*k, x+2*k, y+8*k, x, y).Close()
+		}
+		pt.FillPath(&path, col)
+	}
+	tail("l", ui.Hex("#b02219"))
+	tail("r", ui.Hex("#c8302a"))
+	loops(pt, x, y, k, ui.Hex("#d4332b"), ui.Hex("#a8221d"))
+}
+
+// loops draws a bow's two loops and its knot at x, y.
+func loops(pt *ui.Painter, x, y, k float32, col, knot ui.Color) {
 	for _, side := range []float32{-1, 1} {
 		var loop ui.Path
-		loop.MoveTo(bx, by).CubeTo(bx+side*14*k, by-9*k, bx+side*16*k, by+7*k, bx, by).Close()
-		pt.FillPath(&loop, ui.Hex("#c8302a"))
-		slant(pt, bx, by, bx+side*6*k, by+15*k, 2.2*k, ui.Hex("#a8221d"))
+		loop.MoveTo(x, y).CubeTo(x+side*14*k, y-12*k, x+side*20*k, y+2*k, x+side*14*k, y+6*k).
+			CubeTo(x+side*9*k, y+9*k, x+side*4*k, y+4*k, x, y).Close()
+		pt.FillPath(&loop, col)
 	}
-	pt.Fill(ui.Rect{X: bx - 3*k, Y: by - 3*k, W: 6 * k, H: 6 * k}, ui.Hex("#a8221d"), 3*k)
+	pt.Fill(ui.Rect{X: x - 3.4*k, Y: y - 3.4*k, W: 6.8 * k, H: 6.8 * k}, knot, 3.4*k)
+}
+
+// baubles hang glass baubles on threads from the garland's joins, each
+// swinging a little at t, in seconds; t that stays put holds them still.
+func baubles(pt *ui.Painter, r ui.Rect, p *pal, t float64) {
+	k := min(1, r.W/1000)
+	xs := garlandJoins(r)
+	top := r.Y + 9*k
+	gold := ui.Hex("#d6b25a")
+	for i, b := range []struct {
+		x, thread, rad float32
+		col            ui.Color
+	}{
+		{xs[0] + 6*k, 12, 6.5, ui.Hex("#2f8f5b")},
+		{xs[1], 18, 9, ui.Hex("#d8322b")},
+		{xs[2], 26, 8, ui.Hex("#d9a83a")},
+		{xs[3] - 6*k, 14, 7, ui.Hex("#3d7fd6")},
+	} {
+		swing := .07 * math.Sin(t*1.3+float64(i)*1.3)
+		l := (b.thread + b.rad + 3) * k
+		dx, dy := float32(math.Sin(swing))*l, float32(math.Cos(swing))*l
+		cx, cy := b.x+dx, top+dy
+		rad := b.rad * k
+		slant(pt, b.x, top, cx, cy, 1*k, gold.Alpha(.9))
+		if p.dark {
+			glowAt(pt, cx, cy, rad*2.6, b.col, .3)
+		}
+		pt.Fill(ui.Rect{X: cx - rad*.32, Y: cy - rad - 4*k, W: rad * .64, H: 4.5 * k}, gold, 1*k)
+		pt.Fill(ui.Rect{X: cx - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}, b.col, rad)
+		// The glass: darker below, a light up and to the left.
+		pt.FillRadialGradient(ui.Rect{X: cx - rad, Y: cy - rad, W: 2 * rad, H: 2 * rad}, ui.RadialGradient{
+			Center: ui.Point{X: .35, Y: .3}, Radius: rad * 1.6, Stops: []ui.GradientStop{
+				{Color: ui.RGBA(255, 255, 255, .8), At: 0}, {Color: ui.RGBA(255, 255, 255, 0), At: .3},
+				{Color: ui.RGBA(0, 0, 0, 0), At: .6}, {Color: ui.RGBA(0, 0, 0, .35), At: 1},
+			}}, rad)
+		var band ui.Path
+		band.MoveTo(cx-rad*.92, cy+2*k).QuadTo(cx, cy+rad*.45+2*k, cx+rad*.92, cy+2*k)
+		pt.StrokePath(&band, 1.4*k, ui.Hex("#f4d27a").Alpha(.85))
+	}
 }
 
 // slant is a line at any angle, with round ends: the painter's Line draws

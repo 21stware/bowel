@@ -152,11 +152,15 @@ type pal struct {
 	// a primary button that can't be pressed as an outline, no halo
 	// around what is filled, and a failure as a solid tag. snow lays snow
 	// on the top edges of the title bar's tabs, its pills and the round
-	// buttons (snowCap).
+	// buttons (snowCap). wrap dresses the round primary button as a
+	// present, a gold ribbon round it and a bow on top (giftWrap).
 	pick, tags, marker string
 	caps, console      bool
 	label              string
-	snow               bool
+	snow, wrap         bool
+	// scene is what the skin sets on the map's ground, over its land and
+	// under the routes, in a map not too small to hold it.
+	scene func(pt *ui.Painter, r ui.Rect, p *pal)
 	// still is set on the copy a window's texture is drawn with while
 	// another window is in use: what moves in it holds still (snowfall).
 	still bool
@@ -454,7 +458,7 @@ func (u *UI) titleBar(c *ui.Context, p *pal) {
 			track.Background(p.hair2)
 		}
 		track.Children(func() {
-			snowCap(c, p)
+			snowCap(c, p, p.r(10))
 			for _, pg := range pages {
 				id := pg.id
 				on := u.page == id
@@ -513,7 +517,7 @@ func (u *UI) stateColor(p *pal) ui.Color {
 
 func (u *UI) statePill(c *ui.Context, p *pal) {
 	ui.Row(c).Gap(6).Padding(4, 11).Radius(p.r(999)).Background(p.hair2).Children(func() {
-		snowCap(c, p)
+		snowCap(c, p, 999)
 		ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(u.stateColor(p)).Transition(ui.ElementTransition{Colors: true})
 		p.word(c, stateName(u.snap.State)).FontSize(12).FontWeight(600).TextColor(p.ink2)
 	})
@@ -714,7 +718,10 @@ func pill(c *ui.Context, p *pal, label string, primary bool) ui.Element {
 		b.Border(1, p.hair)
 	}
 	return b.Children(func() {
-		snowCap(c, p)
+		snowCap(c, p, 999)
+		if primary {
+			giftWrap(c, p)
+		}
 		col := p.ink
 		if primary {
 			col = p.onAccent
