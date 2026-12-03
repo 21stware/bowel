@@ -692,6 +692,9 @@ type callArgs struct {
 
 	// Old is the rule editRule changes, as stored.
 	Old routes.UserRule `json:"old"`
+	// Resolve is addRule's and setResolve's: a rule of addresses looks
+	// names up to match (routes.UserRule.Resolve).
+	Resolve bool `json:"resolve"`
 	// Nodes and Sites are what "viewing" says the interface shows.
 	Nodes []shownNode `json:"nodes"`
 	Sites string      `json:"sites"`
