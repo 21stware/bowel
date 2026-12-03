@@ -1,6 +1,7 @@
 package core
 
 import (
+	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
@@ -86,30 +87,53 @@ func TestBlockSTUNFirstLeavesOwnNetworks(t *testing.T) {
 	}
 }
 
-// TestBlockSTUNPortsUDPOnly: the port lines refuse UDP alone.
-func TestBlockSTUNPortsUDPOnly(t *testing.T) {
-	for _, r := range stunLines(stunInput(true, "rule"), stunInput(true, "rule").Options)[len(stunDomains):] {
+// TestBlockSTUNUDPOnly: the name lines and the port lines refuse UDP
+// alone, so that TCP to a STUN server's name or port goes by the rules.
+func TestBlockSTUNUDPOnly(t *testing.T) {
+	in := stunInput(true, "rule")
+	lines := stunLines(in, in.Options)
+	for _, r := range lines[:len(stunDomains)] {
+		if !strings.HasPrefix(r, "AND,((NETWORK,UDP),(DOMAIN-REGEX,") {
+			t.Errorf("name line %q is not UDP only", r)
+		}
+	}
+	for _, r := range lines[len(stunDomains):] {
 		if !strings.HasPrefix(r, "AND,((NETWORK,UDP),(DST-PORT,") {
 			t.Errorf("port line %q is not UDP only", r)
 		}
 	}
 }
 
-// TestBlockSTUNGateway: with the gateway on, every line leaves the LAN's
-// devices alone, so that a console's NAT test still gets through.
+// TestBlockSTUNGateway: with the gateway on, every line leaves the devices
+// of the LAN it serves alone, so that a console's NAT test still gets
+// through; with that LAN unknown, every private range stands for it.
 func TestBlockSTUNGateway(t *testing.T) {
-	in := stunInput(true, "rule")
-	in.Gateway = true
-	lines := stunLines(in, in.Options)
-	if len(lines) != len(stunDomains)+len(stunPorts) {
-		t.Fatalf("lines %q", lines)
-	}
-	for _, r := range lines {
-		if !strings.Contains(r, "(NOT,((OR,((SRC-IP-CIDR,10.0.0.0/8),(SRC-IP-CIDR,172.16.0.0/12),(SRC-IP-CIDR,192.168.0.0/16)))))") {
-			t.Errorf("line %q doesn't leave the LAN's devices alone", r)
+	for _, c := range []struct {
+		lan  netip.Prefix
+		want string
+	}{
+		{netip.MustParsePrefix("192.168.31.0/24"), "(NOT,((SRC-IP-CIDR,192.168.31.0/24)))"},
+		{netip.Prefix{}, "(NOT,((OR,((SRC-IP-CIDR,10.0.0.0/8),(SRC-IP-CIDR,172.16.0.0/12),(SRC-IP-CIDR,192.168.0.0/16)))))"},
+	} {
+		in := stunInput(true, "rule")
+		in.Gateway, in.GatewayLAN = true, c.lan
+		lines := stunLines(in, in.Options)
+		if len(lines) != len(stunDomains)+len(stunPorts) {
+			t.Fatalf("lan %v: lines %q", c.lan, lines)
 		}
-		if strings.Count(r, "(") != strings.Count(r, ")") {
-			t.Errorf("line %q is unbalanced", r)
+		for _, r := range lines {
+			if !strings.Contains(r, c.want) {
+				t.Errorf("lan %v: line %q doesn't leave the LAN's devices alone", c.lan, r)
+			}
+			if strings.Count(r, "(") != strings.Count(r, ")") {
+				t.Errorf("lan %v: line %q is unbalanced", c.lan, r)
+			}
+		}
+	}
+	in := stunInput(true, "rule")
+	for _, r := range stunLines(in, in.Options) {
+		if strings.Contains(r, "SRC-IP-CIDR") {
+			t.Errorf("gateway off: line %q leaves sources out", r)
 		}
 	}
 }
@@ -138,11 +162,12 @@ func TestSTUNDomain(t *testing.T) {
 }
 
 // TestBlockSTUNFakeIP: in effect, STUN servers' names get fake addresses,
-// so that the name rules see them; the user's other entries stay. Off, or
-// outside rule mode, the default entry stays.
+// so that the name rules see them; the user's other entries stay. Off,
+// outside rule mode, or with the gateway on, the default entry stays.
 func TestBlockSTUNFakeIP(t *testing.T) {
-	filter := func(block bool, mode string) []string {
+	filter := func(block bool, mode string, gateway ...bool) []string {
 		in := stunInput(block, mode)
+		in.Gateway = len(gateway) > 0 && gateway[0]
 		in.Options.DNSMode = "fake-ip"
 		in.Options.FakeIPFilter = append(slices.Clone(in.Options.FakeIPFilter), "+.mine.example")
 		in.MixedPort, in.ProbePort, in.TestURL = 7899, 7900, "x"
@@ -168,7 +193,7 @@ func TestBlockSTUNFakeIP(t *testing.T) {
 	if !slices.Contains(on, "+.msftconnecttest.com") || !slices.Contains(on, "+.mine.example") {
 		t.Errorf("on: other entries lost: %q", on)
 	}
-	for _, f := range [][]string{filter(false, "rule"), filter(true, "global")} {
+	for _, f := range [][]string{filter(false, "rule"), filter(true, "global"), filter(true, "rule", true)} {
 		if !slices.Contains(f, "+.stun.*.*") {
 			t.Errorf("default STUN entry missing: %q", f)
 		}

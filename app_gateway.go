@@ -9,6 +9,7 @@ import (
 	"context"
 	"log"
 	"net"
+	"net/netip"
 	"time"
 
 	"github.com/oboo/moho/internal/gateway"
@@ -51,6 +52,20 @@ func gatewayPrompt() string {
 // in effect (takeover on, TUN wanted and installed).
 func (a *App) gatewayOn(s settings.Settings) bool {
 	return s.Gateway && a.takeoverOn(s) && s.Tun && osTun.installed(a.tunBin) && a.tunFault.Load() == nil
+}
+
+// stunLAN is the network the gateway serves, for the lines that block
+// STUN to leave its devices alone (core.Input.GatewayLAN). It is looked up
+// only when those lines are there with the gateway on: zero otherwise, and
+// when the LAN can't be read, which the core takes as every private range.
+func (a *App) stunLAN(s settings.Settings) netip.Prefix {
+	if !s.BlockSTUN || s.Mode != "rule" || !a.gatewayOn(s) {
+		return netip.Prefix{}
+	}
+	if _, lan, ok := osDHCP.lan(a.gw.System().Network()); ok {
+		return lan
+	}
+	return netip.Prefix{}
 }
 
 // setGateway turns gateway mode on or off. On needs TUN, so it turns TUN

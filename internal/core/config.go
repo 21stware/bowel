@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/netip"
 	"regexp"
 	"runtime"
 	"slices"
@@ -84,9 +85,13 @@ type Input struct {
 	AllowLan  bool
 	Tun       bool
 	Gateway   bool // LAN devices use this Mac as gateway and DNS (needs Tun): the resolver answers them on port 53, with fake IPs
-	LogLevel  string
-	TestURL   string
-	MainURLs  map[string]string // route id → what its automatic group tests; TestURL where absent
+	// GatewayLAN is the network the gateway serves, as this machine's
+	// address on it has it; zero when unknown, and then the private
+	// ranges stand for it (stunLines).
+	GatewayLAN netip.Prefix
+	LogLevel   string
+	TestURL    string
+	MainURLs   map[string]string // route id → what its automatic group tests; TestURL where absent
 	// Scopes are the nodes a route's automatic group may pick from, by
 	// route id; every node where absent. An empty list is no node at all:
 	// a range is never widened on its own.
@@ -487,7 +492,7 @@ func BuildConfig(in Input) ([]byte, error) {
 		if o.DNSMode == "fake-ip" {
 			dns["fake-ip-range"] = o.FakeIPRange
 			filter := o.FakeIPFilter
-			if blocksSTUN(in, o) {
+			if blocksSTUN(in, o) && !in.Gateway {
 				filter = withoutSTUNFilter(filter)
 			}
 			dns["fake-ip-filter"] = devnet.Merge(filter, dev.FakeIPFilter)
@@ -754,9 +759,8 @@ var stunPorts = []string{"3478", "5349", "19302-19309"}
 // one, with no parentheses, which a logic rule can't hold.
 var stunDomains = []string{`^stun[0-9]*\.`, `\.stun[0-9]*\.`}
 
-// lanSources are the addresses a device on the LAN sends from. With the
-// gateway on, its traffic reaches TUN from one of them; this machine's
-// own comes from TUN's address.
+// lanSources stand for the LAN when the gateway's own network is unknown
+// (Input.GatewayLAN): the ranges a device on a LAN sends from.
 var lanSources = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"}
 
 // blocksSTUN says whether the switch is in effect: under TUN, which brings
@@ -775,27 +779,31 @@ func blocksSTUN(in Input, o Options) bool {
 // under google.com) is refused before that site's rule takes it. The lines
 // themselves also pass over private names and addresses and the tailnet's,
 // so that with those networks' rules turned off a STUN or TURN server on
-// the LAN (coturn, Jitsi) still answers. A
-// server's name is refused whatever the transport; its ports only for
-// UDP, which is what WebRTC's STUN uses, so that TCP to the same ports
-// still goes by the rules. With the gateway on, the lines hold for this
-// machine's own traffic alone: 3478 is also where game consoles test
-// their NAT type.
+// the LAN (coturn, Jitsi) still answers. Both a server's name and its
+// ports are refused for UDP alone, which is what WebRTC's STUN uses, so
+// that TCP to them (TURN over TCP, a site on the same name) still goes by
+// the rules. With the gateway on, the lines hold for this machine's own
+// traffic alone, by leaving out what comes from the LAN it serves: 3478 is
+// also where game consoles test their NAT type.
 func stunLines(in Input, o Options) []string {
 	if !blocksSTUN(in, o) {
 		return nil
 	}
 	var notFrom string
 	if in.Gateway {
-		var lan []string
-		for _, src := range lanSources {
-			lan = append(lan, "(SRC-IP-CIDR,"+src+")")
+		if in.GatewayLAN.IsValid() {
+			notFrom = ",(NOT,((SRC-IP-CIDR," + in.GatewayLAN.Masked().String() + ")))"
+		} else {
+			var lan []string
+			for _, src := range lanSources {
+				lan = append(lan, "(SRC-IP-CIDR,"+src+")")
+			}
+			notFrom = ",(NOT,((OR,(" + strings.Join(lan, ",") + "))))"
 		}
-		notFrom = ",(NOT,((OR,(" + strings.Join(lan, ",") + "))))"
 	}
 	var rules []string
 	for _, d := range stunDomains {
-		rules = append(rules, "AND,((DOMAIN-REGEX,"+d+"),(NOT,((GEOSITE,private)))"+notFrom+"),REJECT")
+		rules = append(rules, "AND,((NETWORK,UDP),(DOMAIN-REGEX,"+d+"),(NOT,((GEOSITE,private)))"+notFrom+"),REJECT")
 	}
 	for _, port := range stunPorts {
 		rules = append(rules, "AND,((NETWORK,UDP),(DST-PORT,"+port+"),(NOT,((OR,((GEOIP,private),(IP-CIDR,"+tailnetRange+")))))"+notFrom+"),REJECT")
@@ -810,7 +818,10 @@ const tailnetRange = "100.64.0.0/10"
 // keeps STUN servers' names out of fake-ip. With that entry their real
 // addresses come back, and a connection to one reaches the core as an
 // address alone, which the name rule can't match; without it the core
-// knows the name and refuses it.
+// knows the name and refuses it. With the gateway on the entry stays: the
+// LAN's devices ask the same resolver, and a console's NAT test wants
+// STUN servers' real addresses. The port lines still refuse this
+// machine's own STUN then.
 func withoutSTUNFilter(filter []string) []string {
 	return slices.DeleteFunc(slices.Clone(filter), func(f string) bool { return f == "+.stun.*.*" })
 }

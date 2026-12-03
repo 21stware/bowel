@@ -54,6 +54,16 @@ func TestHomeGateway(t *testing.T) {
 		if dark {
 			continue
 		}
+		// The guide sits below TUN's sections in the detail, which may
+		// scroll: bring the button into the window before clicking it.
+		for i := 0; i < 20; i++ {
+			r, ok := tt.Find("复制")
+			if !ok || r.H > 0 {
+				break
+			}
+			tt.Scroll(r.X, r.Y-100, 0, 120)
+			tt.Advance(100 * time.Millisecond)
+		}
 		if err := tt.Click("复制"); err != nil {
 			t.Fatal(err)
 		}

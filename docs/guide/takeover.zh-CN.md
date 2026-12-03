@@ -23,9 +23,9 @@ Linux 上的系统代理是 GNOME 的（Cinnamon、MATE、Budgie 等桌面共用
 
 开着 TUN 时，「接管」里 TUN 下面有一个「禁用 STUN」开关，默认关闭，也可以用 `bowel settings set blockStun true` 打开。打开后，规则模式下拦下网页用来探测出口地址的 STUN 请求：网页走代理、STUN 却从本机直连时，网站能借 WebRTC 看到两个不同的地址。
 
-- 拦的是常见的 STUN 域名（`stun.l.google.com`、`global.stun.twilio.com` 这类）和 UDP 3478、5349、19302–19309 端口。自建在 443 等端口上的 STUN、走 TCP/TLS 的 TURN 拦不到
+- 拦的是发往常见 STUN 域名（`stun.l.google.com`、`global.stun.twilio.com` 这类）和 3478、5349、19302–19309 端口的 UDP，发往它们的 TCP 照常按规则走。自建在 443 等端口上的 STUN、走 TCP/TLS 的 TURN 拦不到
 - 只在规则模式下生效。直连模式下网页本来就从本机出去，全局模式下 STUN 和网页走同一个出口，都不需要拦
-- 局域网和 tailnet 里的 STUN、TURN 服务（比如自己搭的 coturn、Jitsi）不拦。本机当网关时只拦本机自己的流量，游戏机测 NAT 类型不受影响
+- 局域网和 tailnet 里的 STUN、TURN 服务（比如自己搭的 coturn、Jitsi）不拦。本机当网关时只拦本机自己的流量：来自网关所在网段的连接不拦（读不到网段时按所有私有网段算），STUN 域名也照旧解析成真实地址，游戏机测 NAT 类型不受影响
 - 需要 STUN 的视频和语音通话可能连不上或改走中继，遇到时关掉即可
 
 ## 出口锁定
