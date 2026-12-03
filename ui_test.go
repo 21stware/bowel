@@ -540,6 +540,80 @@ func TestMapCardLongName(t *testing.T) {
 	}
 }
 
+// The world goes round: the land repeats east and west, and so do you,
+// the routes and the places on it. A view panned a whole turn draws them
+// where they were; however far it is dragged, the pan stays within half a
+// turn; and zoomed out to the whole world in a wide window, each turn
+// that shows draws them, every one on a land dot as the first is.
+func TestMapGoesRound(t *testing.T) {
+	u := fixtureUI()
+	tt := ui.NewTester(u.view, 1060, 760)
+	u.home.x = "map"
+	tt.Frame()
+	tt.Advance(2 * time.Second)
+	v := &u.home.mapView
+	var x, y, lx, ly float32
+	var names []mapName
+	var turns []float32
+	youTrace = func(a, b, c, d float32) { x, y, lx, ly = a, b, c, d }
+	mapTrace = func(_ ui.Rect, n []mapName) { names = slices.Clone(n) }
+	turnsTrace = func(s []float32) { turns = slices.Clone(s) }
+	defer func() { youTrace, mapTrace, turnsTrace = nil, nil, nil }()
+	tt.Frame()
+	x0, y0, names0 := x, y, names
+
+	v.dlon += 360
+	v.moved = true
+	tt.Frame()
+	if abs32(x-x0) > .5 || abs32(y-y0) > .5 {
+		t.Errorf("a whole turn east: you at %.1f,%.1f, were at %.1f,%.1f", x, y, x0, y0)
+	}
+	if len(names) != len(names0) {
+		t.Errorf("a whole turn east: %d names, were %d", len(names), len(names0))
+	}
+
+	// Dragged far west, many turns' worth.
+	for i := 0; i < 40; i++ {
+		tt.Press(200, 300)
+		for j := 1; j <= 5; j++ {
+			tt.Move(200+float32(j)*80, 300)
+		}
+		tt.Release(600, 300)
+		tt.Advance(16 * time.Millisecond)
+		if v.dlon < -180 || v.dlon > 180 {
+			t.Fatalf("drag %d: the pan is %.1f°, past half a turn", i, v.dlon)
+		}
+	}
+	if len(turns) == 0 {
+		t.Fatal("no turn drawn")
+	}
+
+	// The whole world, in a window wide enough to show more than a turn of
+	// it: the map zooms out until its width is the world's.
+	tt.SetSize(2600, 700)
+	tt.Advance(time.Second)
+	for i := 0; i < 30; i++ {
+		tt.Wheel(1200, 300, 0, 400)
+		tt.Advance(16 * time.Millisecond)
+	}
+	// The routes dragged to the right edge: the turn west of them shows
+	// at the left.
+	tt.Press(900, 300)
+	for j := 1; j <= 10; j++ {
+		tt.Move(900+float32(j)*100, 300)
+	}
+	tt.Release(1900, 300)
+	tt.Advance(16 * time.Millisecond)
+	tt.Frame()
+	if len(turns) < 2 {
+		t.Errorf("zoomed out to the whole world, %d turn drawn: %v", len(turns), turns)
+	}
+	if x != lx || y != ly {
+		t.Errorf("zoomed out: you at %.1f,%.1f but the land's dots go from %.1f,%.1f", x, y, lx, ly)
+	}
+	shot(t, tt, "x-map-round")
+}
+
 // As the map zooms, you go with it smoothly: one of the land's dots stays
 // under you rather than sliding past (they were laid out from 0°, 0°,
 // half a world away, so each step shifted them up to a pitch around

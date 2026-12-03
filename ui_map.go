@@ -24,6 +24,11 @@ import (
 // where its land's dots are laid out from (one is there); for tests.
 var youTrace func(x, y, landX, landY float32)
 
+// turnsTrace, if set, sees by how much each turn of the world the map
+// draws you, the routes and the places on is moved, in each frame; for
+// tests.
+var turnsTrace func(shifts []float32)
+
 // mapTrace, if set, sees the map's box and the names written on it in
 // each frame, with their marks; for tests.
 var mapTrace func(r ui.Rect, names []mapName)
@@ -199,7 +204,8 @@ func (v *mapView) zoomAt(fit projection, w, h, x, y float32, s float64) {
 	v.clamp(fit)
 }
 
-// clamp keeps the view off the poles.
+// clamp keeps the view off the poles, and its center within half a turn
+// of where it fits the places.
 func (v *mapView) clamp(fit projection) {
 	pr := fit.view(*v)
 	h, cy := pr.lat1-pr.lat0, (pr.lat0+pr.lat1)/2
@@ -208,6 +214,9 @@ func (v *mapView) clamp(fit projection) {
 		lo, hi = 0, 0
 	}
 	v.dlat += max(lo, min(hi, cy)) - cy
+	// The world goes round: a view panned a turn or more is the same
+	// view, and its center stays within half a turn of the places.
+	v.dlon = math.Remainder(v.dlon, 360)
 }
 
 // mapInput pans the expanded map as the pointer drags it or two fingers
@@ -418,7 +427,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	grid := e.AnimateTo("grid", map[bool]float32{true: .6, false: .25}[on], ease)
 
 	e.Draw(func(pt *ui.Painter, r ui.Rect) {
-		at := func(x, y float32) (float32, float32) { return r.X + x*r.W, r.Y + y*r.H }
+		// shift moves what is drawn by a turn of the world (copies).
+		var shift float32
+		at := func(x, y float32) (float32, float32) { return r.X + x*r.W + shift, r.Y + y*r.H }
 		// What moves on its own, the comets and the pulse around you, moves
 		// with the frame's time and asks for frames that only paint: a
 		// frame that builds the view again would build the whole window,
@@ -426,215 +437,259 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		now := pt.Now().UnixMilli()
 		phase := float32(now%mapFlowPeriod) / mapFlowPeriod
 		comets := false
+		// The land goes round the world, and so do you, the routes and the
+		// places: each is drawn again a turn of the world (360°) to the
+		// left or right wherever that turn shows, as the map is panned far
+		// or zoomed out. The same arcs, at the same eased values, painted
+		// again, not new elements.
+		home, copies, pitch := float32(0), []float32{0}, float32(mapPitch)
+		if world := r.W * pr.spanOr1() * float32(360/(pr.lon1-pr.lon0)); world > 0 && !math.IsInf(float64(world), 0) {
+			// The dots fill a turn of the world a whole number of times
+			// over, so that every turn of you sits on one, as the first.
+			pitch = world / max(1, round(world/mapPitch))
+			lo, hi := yx, yx
+			for _, d := range ds {
+				lo, hi = min(lo, d.x), max(hi, d.x)
+			}
+			// Room for the arcs' bulge and the names beside the marks.
+			const room = 180
+			lo, hi = r.X+lo*r.W-room, r.X+hi*r.W+room
+			copies = copies[:0]
+			for k := math.Floor(float64((r.X - hi) / world)); len(copies) < 4; k++ {
+				s := float32(k) * world
+				if lo+s > r.X+r.W {
+					break
+				}
+				if hi+s >= r.X {
+					copies = append(copies, s)
+				}
+			}
+			if len(copies) == 0 {
+				copies = []float32{0}
+			}
+			home = copies[0]
+			for _, s := range copies {
+				if abs32(s) < abs32(home) {
+					home = s
+				}
+			}
+		}
 		// Land, as dots: one small square each, on whole pixels (a dot
 		// between them blurs to nothing; a path of thousands loses some).
 		const d = 2
 		q := pt.Scale()
-		dot := p.ink.Alpha(.4 * grid)
+		dot := p.ink.Alpha(.62 * grid)
+		shift = home
 		lx, ly := at(anchorX, anchorY)
-		landDots(pr, r, mapPitch, lx, ly, func(x, y float32) {
+		landDots(pr, r, pitch, lx, ly, func(x, y float32) {
 			x, y = round((x-d/2)*q)/q, round((y-d/2)*q)/q
 			pt.Fill(ui.Rect{X: x, Y: y, W: d, H: d}, dot, d/2)
 		})
-		ox, oy := at(yx, yy)
-		curve := func(d drawn) (float32, float32, float32, float32, float32, float32) {
-			tx, ty := at(d.x, d.y)
-			mx, my := (ox+tx)/2, (oy+ty)/2
-			dx, dy := tx-ox, ty-oy
-			l := float32(math.Hypot(float64(dx), float64(dy)))
-			return ox, oy, mx - dy*.22, my - l*.28, tx, ty
+		if turnsTrace != nil {
+			turnsTrace(copies)
 		}
-		for _, d := range ds {
-			if d.a < .01 || d.draw < .01 {
-				continue
+		for _, turn := range copies {
+			shift = turn
+			ox, oy := at(yx, yy)
+			curve := func(d drawn) (float32, float32, float32, float32, float32, float32) {
+				tx, ty := at(d.x, d.y)
+				mx, my := (ox+tx)/2, (oy+ty)/2
+				dx, dy := tx-ox, ty-oy
+				l := float32(math.Hypot(float64(dx), float64(dy)))
+				return ox, oy, mx - dy*.22, my - l*.28, tx, ty
 			}
-			x0, y0, cx, cy, x1, y1 := curve(d)
-			var path ui.Path
-			path.MoveTo(x0, y0).QuadTo(cx, cy, x1, y1).Cap(ui.RoundCap)
-			if d.draw < 1 {
-				path.Trim(0, d.draw)
-			}
-			w := max(d.w, .5)
-			if !d.known {
-				path.Dash(0, 3, 5)
-				pt.StrokePath(&path, w, d.col.Alpha(d.a))
-				continue
-			}
-			// Fainter where it leaves you, full at the exit.
-			ang := float32(math.Atan2(float64(x1-x0), float64(y0-y1)) * 180 / math.Pi)
-			pt.StrokePathGradient(&path, w, ui.LinearGradient{From: d.col.Alpha(d.a * .3), To: d.col.Alpha(d.a * .8), Angle: ang})
-			if d.a < .5 || !on || d.draw < .99 {
-				continue
-			}
-			// Comets: data on the move, two to an arc, a little quicker in
-			// the middle of the way than at its ends.
-			comets = true
-			along, length := alongQuad(x0, y0, cx, cy, x1, y1)
-			cw := max(w*.9, 2)
-			for k := 0; k < 2; k++ {
-				t := frac(phase + d.off + float32(k)/2)
-				s := t - .55*float32(math.Sin(2*math.Pi*float64(t)))/(2*math.Pi)
-				fade := min(1, s/.08, (1-s)/.1)
-				// The trail, in pieces that fade towards its tail.
-				const pieces = 6
-				trail := min(.2, 64/max(length, 1))
-				for j := 0; j < pieces; j++ {
-					f0 := s - trail*float32(pieces-j)/pieces
-					f1 := s - trail*float32(pieces-j-1)/pieces
-					if f1 <= 0 {
-						continue
-					}
-					var seg ui.Path
-					seg.MoveTo(x0, y0).QuadTo(cx, cy, x1, y1).Trim(max(f0, 0), f1)
-					q := float32(j+1) / pieces
-					pt.StrokePath(&seg, cw*(.45+.55*q), d.col.Alpha(fade*q*q))
+			for _, d := range ds {
+				if d.a < .01 || d.draw < .01 {
+					continue
 				}
-				hx, hy := along(s)
-				var glow, core, glint ui.Path
-				hr := cw/2 + 1.2
-				pt.FillPath(glow.Circle(hx, hy, hr+3), d.col.Alpha(.18*fade))
-				pt.FillPath(core.Circle(hx, hy, hr), d.col.Alpha(fade))
-				pt.FillPath(glint.Circle(hx, hy, max(hr*.45, .9)), ui.RGBA(255, 255, 255, .95*fade))
-				// It lands: a ripple at the exit, as the next one sets off.
-				if t < .3 {
-					u := t / .3
+				x0, y0, cx, cy, x1, y1 := curve(d)
+				var path ui.Path
+				path.MoveTo(x0, y0).QuadTo(cx, cy, x1, y1).Cap(ui.RoundCap)
+				if d.draw < 1 {
+					path.Trim(0, d.draw)
+				}
+				w := max(d.w, .5)
+				if !d.known {
+					path.Dash(0, 3, 5)
+					pt.StrokePath(&path, w, d.col.Alpha(d.a))
+					continue
+				}
+				// Fainter where it leaves you, full at the exit.
+				ang := float32(math.Atan2(float64(x1-x0), float64(y0-y1)) * 180 / math.Pi)
+				pt.StrokePathGradient(&path, w, ui.LinearGradient{From: d.col.Alpha(d.a * .3), To: d.col.Alpha(d.a * .8), Angle: ang})
+				if d.a < .5 || !on || d.draw < .99 {
+					continue
+				}
+				// Comets: data on the move, two to an arc, a little quicker in
+				// the middle of the way than at its ends.
+				comets = true
+				along, length := alongQuad(x0, y0, cx, cy, x1, y1)
+				cw := max(w*.9, 2)
+				for k := 0; k < 2; k++ {
+					t := frac(phase + d.off + float32(k)/2)
+					s := t - .55*float32(math.Sin(2*math.Pi*float64(t)))/(2*math.Pi)
+					fade := min(1, s/.08, (1-s)/.1)
+					// The trail, in pieces that fade towards its tail.
+					const pieces = 6
+					trail := min(.2, 64/max(length, 1))
+					for j := 0; j < pieces; j++ {
+						f0 := s - trail*float32(pieces-j)/pieces
+						f1 := s - trail*float32(pieces-j-1)/pieces
+						if f1 <= 0 {
+							continue
+						}
+						var seg ui.Path
+						seg.MoveTo(x0, y0).QuadTo(cx, cy, x1, y1).Trim(max(f0, 0), f1)
+						q := float32(j+1) / pieces
+						pt.StrokePath(&seg, cw*(.45+.55*q), d.col.Alpha(fade*q*q))
+					}
+					hx, hy := along(s)
+					var glow, core, glint ui.Path
+					hr := cw/2 + 1.2
+					pt.FillPath(glow.Circle(hx, hy, hr+3), d.col.Alpha(.18*fade))
+					pt.FillPath(core.Circle(hx, hy, hr), d.col.Alpha(fade))
+					pt.FillPath(glint.Circle(hx, hy, max(hr*.45, .9)), ui.RGBA(255, 255, 255, .95*fade))
+					// It lands: a ripple at the exit, as the next one sets off.
+					if t < .3 {
+						u := t / .3
+						var ring ui.Path
+						pt.StrokePath(ring.Circle(x1, y1, 5+11*u), 1.2*(1-u)+.3, d.col.Alpha(.45*(1-u)*(1-u)))
+					}
+				}
+			}
+			// The places, a mark each. Exits that end on one spot share it and
+			// its name: one known only by its country is drawn at its main
+			// city (美国 at 洛杉矶), and those not located yet wait together.
+			var marks []*mapMark
+			seen := map[string]bool{}
+			for _, d := range ds {
+				if d.a < .05 || seen[d.label] {
+					continue
+				}
+				seen[d.label] = true
+				tx, ty := at(d.x, d.y)
+				if i := slices.IndexFunc(marks, func(m *mapMark) bool {
+					return m.known == d.known && abs32(m.x-tx) < 4 && abs32(m.y-ty) < 4
+				}); i >= 0 {
+					marks[i].label += " · " + d.label
+					marks[i].head = marks[i].head || d.head
+					continue
+				}
+				marks = append(marks, &mapMark{x: tx, y: ty, label: d.label, known: d.known, head: d.head})
+			}
+			// Each name goes beside its mark, on the first side of right, left,
+			// below and above where it stays on the map and off the other marks
+			// and names, you, the caption and the legend, or else where it
+			// covers least; the exit in use first.
+			col := p.ink
+			if !on {
+				col = p.faint
+			}
+			youName := ui.Span{Text: p.cap(i18n.T("你", "You")), Font: p.labelFace(), Size: 13, Weight: 700, Color: col}
+			yw, yh := pt.MeasureText(0, youName)
+			taken := append(slices.Clone(keepOff), ui.Rect{X: ox - 8, Y: oy - 8, W: 16, H: 16}, ui.Rect{X: ox + 9, Y: oy - 22, W: yw, H: yh})
+			for _, m := range marks {
+				taken = append(taken, m.box(p))
+			}
+			slices.SortStableFunc(marks, func(a, b *mapMark) int {
+				switch {
+				case a.head == b.head:
+					return 0
+				case a.head:
+					return -1
+				}
+				return 1
+			})
+			onMap := ui.Rect{X: r.X + 6, Y: r.Y, W: r.W - 12, H: r.H}
+			var traced []mapName
+			for _, m := range marks {
+				tx, ty := m.x, m.y
+				// place puts a name w×h DIPs gap DIPs beside the mark, or below
+				// or above it, and says where.
+				place := func(gap, w, h float32) ui.Rect {
+					half := m.box(p).W / 2
+					sides := [...]ui.Rect{
+						{X: tx + gap, Y: ty - h/2, W: w, H: h}, {X: tx - gap - w, Y: ty - h/2, W: w, H: h},
+						{X: tx - w/2, Y: ty + half + 3, W: w, H: h}, {X: tx - w/2, Y: ty - half - 3 - h, W: w, H: h},
+					}
+					best, least := sides[0], float32(-1)
+					for _, s := range sides {
+						cost := float32(0)
+						if s.X < onMap.X || s.Y < onMap.Y || s.X+s.W > onMap.X+onMap.W || s.Y+s.H > onMap.Y+onMap.H {
+							cost = 4 * (s.W*s.H - overlap(s, onMap)) // off the map is worse than over something
+						}
+						for _, o := range taken {
+							cost += overlap(s, o)
+						}
+						if least < 0 || cost < least {
+							best, least = s, cost
+						}
+						if cost < 1 { // clear, but for a hair
+							break
+						}
+					}
+					taken = append(taken, best)
+					traced = append(traced, mapName{m.label, m.box(p), best})
+					return best
+				}
+				if !m.known {
 					var ring ui.Path
-					pt.StrokePath(ring.Circle(x1, y1, 5+11*u), 1.2*(1-u)+.3, d.col.Alpha(.45*(1-u)*(1-u)))
+					ring.Circle(tx, ty, 9).Dash(0, 2, 3)
+					pt.StrokePath(&ring, 1.5, p.warn)
+					if !small {
+						span := ui.Span{Text: m.label, Font: p.font, Size: 12, Weight: 700, Color: p.warn}
+						lw, lh := pt.MeasureText(0, span)
+						b := place(14, lw, lh)
+						pt.RichText(b.X, b.Y, 0, span)
+					}
+					continue
 				}
-			}
-		}
-		// The places, a mark each. Exits that end on one spot share it and
-		// its name: one known only by its country is drawn at its main
-		// city (美国 at 洛杉矶), and those not located yet wait together.
-		var marks []*mapMark
-		seen := map[string]bool{}
-		for _, d := range ds {
-			if d.a < .05 || seen[d.label] {
-				continue
-			}
-			seen[d.label] = true
-			tx, ty := at(d.x, d.y)
-			if i := slices.IndexFunc(marks, func(m *mapMark) bool {
-				return m.known == d.known && abs32(m.x-tx) < 4 && abs32(m.y-ty) < 4
-			}); i >= 0 {
-				marks[i].label += " · " + d.label
-				marks[i].head = marks[i].head || d.head
-				continue
-			}
-			marks = append(marks, &mapMark{x: tx, y: ty, label: d.label, known: d.known, head: d.head})
-		}
-		// Each name goes beside its mark, on the first side of right, left,
-		// below and above where it stays on the map and off the other marks
-		// and names, you, the caption and the legend, or else where it
-		// covers least; the exit in use first.
-		col := p.ink
-		if !on {
-			col = p.faint
-		}
-		youName := ui.Span{Text: p.cap(i18n.T("你", "You")), Font: p.labelFace(), Size: 13, Weight: 700, Color: col}
-		yw, yh := pt.MeasureText(0, youName)
-		taken := append(slices.Clone(keepOff), ui.Rect{X: ox - 8, Y: oy - 8, W: 16, H: 16}, ui.Rect{X: ox + 9, Y: oy - 22, W: yw, H: yh})
-		for _, m := range marks {
-			taken = append(taken, m.box(p))
-		}
-		slices.SortStableFunc(marks, func(a, b *mapMark) int {
-			switch {
-			case a.head == b.head:
-				return 0
-			case a.head:
-				return -1
-			}
-			return 1
-		})
-		onMap := ui.Rect{X: r.X + 6, Y: r.Y, W: r.W - 12, H: r.H}
-		var traced []mapName
-		for _, m := range marks {
-			tx, ty := m.x, m.y
-			// place puts a name w×h DIPs gap DIPs beside the mark, or below
-			// or above it, and says where.
-			place := func(gap, w, h float32) ui.Rect {
-				half := m.box(p).W / 2
-				sides := [...]ui.Rect{
-					{X: tx + gap, Y: ty - h/2, W: w, H: h}, {X: tx - gap - w, Y: ty - h/2, W: w, H: h},
-					{X: tx - w/2, Y: ty + half + 3, W: w, H: h}, {X: tx - w/2, Y: ty - half - 3 - h, W: w, H: h},
+				if p.marker != "" {
+					skinMarker(pt, p, tx, ty, m.label, m.head, small, place)
+					continue
 				}
-				best, least := sides[0], float32(-1)
-				for _, s := range sides {
-					cost := float32(0)
-					if s.X < onMap.X || s.Y < onMap.Y || s.X+s.W > onMap.X+onMap.W || s.Y+s.H > onMap.Y+onMap.H {
-						cost = 4 * (s.W*s.H - overlap(s, onMap)) // off the map is worse than over something
-					}
-					for _, o := range taken {
-						cost += overlap(s, o)
-					}
-					if least < 0 || cost < least {
-						best, least = s, cost
-					}
-					if cost < 1 { // clear, but for a hair
-						break
-					}
+				rad := float32(4)
+				if m.head {
+					rad = 6
 				}
-				taken = append(taken, best)
-				traced = append(traced, mapName{m.label, m.box(p), best})
-				return best
-			}
-			if !m.known {
+				var dot ui.Path
+				pt.FillPath(dot.Circle(tx, ty, rad), p.paper)
 				var ring ui.Path
-				ring.Circle(tx, ty, 9).Dash(0, 2, 3)
-				pt.StrokePath(&ring, 1.5, p.warn)
-				if !small {
-					span := ui.Span{Text: m.label, Font: p.font, Size: 12, Weight: 700, Color: p.warn}
+				w := float32(1.5)
+				if m.head {
+					w = 2.5
+				}
+				pt.StrokePath(ring.Circle(tx, ty, rad), w, p.ink)
+				if !small || m.head {
+					size, weight := float32(11.5), 500
+					if m.head {
+						size, weight = 13, 700
+					}
+					span := ui.Span{Text: m.label, Font: p.font, Size: size, Weight: weight, Color: p.ink}
 					lw, lh := pt.MeasureText(0, span)
-					b := place(14, lw, lh)
+					b := place(10, lw, lh)
 					pt.RichText(b.X, b.Y, 0, span)
 				}
-				continue
 			}
+			// You.
+			if youTrace != nil && shift == home {
+				youTrace(ox, oy, lx, ly)
+			}
+			if mapTrace != nil && shift == home {
+				mapTrace(r, append(traced, mapName{"你", taken[len(keepOff)], taken[len(keepOff)+1]}))
+			}
+			var you ui.Path
 			if p.marker != "" {
-				skinMarker(pt, p, tx, ty, m.label, m.head, small, place)
-				continue
+				// A skin with marks of its own has no round dots.
+				pt.Fill(ui.Rect{X: ox - 3, Y: oy - 3, W: 6, H: 6}, col, 0)
+			} else {
+				pt.FillPath(you.Circle(ox, oy, 5), col)
 			}
-			rad := float32(4)
-			if m.head {
-				rad = 6
-			}
-			var dot ui.Path
-			pt.FillPath(dot.Circle(tx, ty, rad), p.paper)
+			pulse := float32(math.Mod(float64(now)/60, 14))
 			var ring ui.Path
-			w := float32(1.5)
-			if m.head {
-				w = 2.5
-			}
-			pt.StrokePath(ring.Circle(tx, ty, rad), w, p.ink)
-			if !small || m.head {
-				size, weight := float32(11.5), 500
-				if m.head {
-					size, weight = 13, 700
-				}
-				span := ui.Span{Text: m.label, Font: p.font, Size: size, Weight: weight, Color: p.ink}
-				lw, lh := pt.MeasureText(0, span)
-				b := place(10, lw, lh)
-				pt.RichText(b.X, b.Y, 0, span)
-			}
+			pt.StrokePath(ring.Circle(ox, oy, 8+pulse), 1, col.Alpha(max(0, .3-pulse/46)))
+			pt.RichText(ox+9, oy-22, 0, youName)
 		}
-		// You.
-		if youTrace != nil {
-			youTrace(ox, oy, lx, ly)
-		}
-		if mapTrace != nil {
-			mapTrace(r, append(traced, mapName{"你", taken[len(keepOff)], taken[len(keepOff)+1]}))
-		}
-		var you ui.Path
-		if p.marker != "" {
-			// A skin with marks of its own has no round dots.
-			pt.Fill(ui.Rect{X: ox - 3, Y: oy - 3, W: 6, H: 6}, col, 0)
-		} else {
-			pt.FillPath(you.Circle(ox, oy, 5), col)
-		}
-		pulse := float32(math.Mod(float64(now)/60, 14))
-		var ring ui.Path
-		pt.StrokePath(ring.Circle(ox, oy, 8+pulse), 1, col.Alpha(max(0, .3-pulse/46)))
-		pt.RichText(ox+9, oy-22, 0, youName)
 		switch {
 		case comets:
 			pt.AnimationFrameRate(60)
