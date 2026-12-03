@@ -2,6 +2,7 @@ package devnet
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"net"
@@ -189,6 +190,7 @@ func parseStatus(data []byte) Tailscale {
 		HostName     string
 		TailscaleIPs []netip.Addr
 		ExitNode     bool
+		ShareeNode   bool
 	}
 	var st struct {
 		BackendState   string
@@ -217,6 +219,11 @@ func parseStatus(data []byte) Tailscale {
 		return ts // what it says of its peers is from before it stopped
 	}
 	for _, p := range st.Peer {
+		if p.ShareeNode && p.DNSName == "" {
+			// Funnel's ingress relays: a score of nameless nodes, all
+			// called funnel-ingress-node, that nobody reaches (#420).
+			continue
+		}
 		fqdn := strings.TrimSuffix(p.DNSName, ".")
 		name, _, _ := strings.Cut(fqdn, ".")
 		if name == "" {
@@ -226,17 +233,16 @@ func parseStatus(data []byte) Tailscale {
 			ts.ExitNode = name
 		}
 		if name != "" && len(p.TailscaleIPs) > 0 {
-			ts.Peers = append(ts.Peers, Peer{Name: name, FQDN: fqdn, IPs: p.TailscaleIPs})
+			ips := slices.Clone(p.TailscaleIPs)
+			slices.SortFunc(ips, netip.Addr.Compare)
+			ts.Peers = append(ts.Peers, Peer{Name: name, FQDN: fqdn, IPs: ips})
 		}
 	}
-	// Peers may share a name (a tailnet with Funnel on has a score of
-	// "funnel-ingress-node"): their addresses settle the order, else the
-	// map's walk would change the config at every check.
+	// Peer is a map: the order must not depend on it, or the overlay, and
+	// with it the core's config, changes each time it is read.
 	slices.SortFunc(ts.Peers, func(a, b Peer) int {
-		if c := strings.Compare(a.FQDN+a.Name, b.FQDN+b.Name); c != 0 {
-			return c
-		}
-		return slices.CompareFunc(a.IPs, b.IPs, netip.Addr.Compare)
+		return cmp.Or(strings.Compare(a.FQDN, b.FQDN), strings.Compare(a.Name, b.Name),
+			slices.CompareFunc(a.IPs, b.IPs, netip.Addr.Compare))
 	})
 	return ts
 }

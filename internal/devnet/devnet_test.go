@@ -568,3 +568,41 @@ func TestInTailnet(t *testing.T) {
 		}
 	}
 }
+
+// Funnel's ingress relays share one name and come in a map's order: they
+// must not change the overlay from one read to the next (#420).
+func TestParseStatusFunnelIngress(t *testing.T) {
+	var peers []string
+	for i := range 23 {
+		peers = append(peers, fmt.Sprintf(`"n%d": {"HostName": "funnel-ingress-node", "DNSName": "", "Tags": ["tag:ingress"], "ShareeNode": true, "TailscaleIPs": ["fd7a:115c:a1e0::%x"]}`, i, i+1))
+	}
+	peers = append(peers, `"s": {"HostName": "Friend", "DNSName": "friend.tail17b34.ts.net.", "ShareeNode": true, "TailscaleIPs": ["fd7a:115c:a1e0::ff", "100.64.0.9"]}`)
+	data := `{"BackendState": "Running", "MagicDNSSuffix": "tail17b34.ts.net", "Peer": {` + strings.Join(peers, ",") + `}}`
+	ts := parseStatus([]byte(data))
+	if len(ts.Peers) != 1 || ts.Peers[0].Name != "friend" {
+		t.Fatalf("a shared machine stays, Funnel's relays go: %+v", ts.Peers)
+	}
+	if got := ts.Peers[0].IPs; got[0] != netip.MustParseAddr("100.64.0.9") {
+		t.Errorf("addresses in order: %v", got)
+	}
+	first := ""
+	for range 20 {
+		env := runningEnv()
+		env.Tailscale = parseStatus([]byte(data))
+		env.Tailscale.Iface = "utun4"
+		if fp := Compile(Options{}, env).Fingerprint(); first == "" {
+			first = fp
+		} else if fp != first {
+			t.Fatal("the overlay changes between reads of the same status")
+		}
+	}
+}
+
+func TestSameNamePeersFirstWins(t *testing.T) {
+	env := runningEnv()
+	a, b := netip.MustParseAddr("100.64.0.1"), netip.MustParseAddr("100.64.0.2")
+	env.Tailscale.Peers = []Peer{{Name: "twin", IPs: []netip.Addr{a}}, {Name: "twin", IPs: []netip.Addr{b}}}
+	if got := Compile(Options{}, env).Hosts["twin"]; len(got) != 1 || got[0] != a.String() {
+		t.Errorf("the first of a name keeps it: %v", got)
+	}
+}
