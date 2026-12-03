@@ -89,9 +89,13 @@ type Input struct {
 	// address on it has it; zero when unknown, and then the private
 	// ranges stand for it (stunLines).
 	GatewayLAN netip.Prefix
-	LogLevel   string
-	TestURL    string
-	MainURLs   map[string]string // route id → what its automatic group tests; TestURL where absent
+	// GatewayAddr is this machine's address on the gateway's LAN, where
+	// the resolver listens on systems that bind it there
+	// (gatewayDNSListen); zero when unknown.
+	GatewayAddr netip.Addr
+	LogLevel    string
+	TestURL     string
+	MainURLs    map[string]string // route id → what its automatic group tests; TestURL where absent
 	// Scopes are the nodes a route's automatic group may pick from, by
 	// route id; every node where absent. An empty list is no node at all:
 	// a range is never widened on its own.
@@ -470,6 +474,9 @@ func BuildConfig(in Input) ([]byte, error) {
 		if len(dev.TunExclude) > 0 {
 			tun["route-exclude-address"] = dev.TunExclude
 		}
+		if in.Gateway && gatewayFakeIPOnly {
+			tun["route-address"] = []string{fakeIPPrefix(o.FakeIPRange)}
+		}
 		cfg["tun"] = tun
 	}
 	gateway := in.Tun && in.Gateway
@@ -520,7 +527,7 @@ func BuildConfig(in Input) ([]byte, error) {
 		}
 		switch {
 		case gateway:
-			dns["listen"] = "0.0.0.0:53"
+			dns["listen"] = gatewayDNSListen(in.GatewayAddr)
 		case in.Tun:
 			dns["listen"] = fmt.Sprintf("127.0.0.1:%d", LocalDNSPort)
 		}
@@ -876,6 +883,49 @@ func ownRules(dev devnet.Overlay) []string {
 // Android's VPN refuses a family it was given no address or route of
 // (VpnService.Builder.allowFamily), and bowel's gives it IPv4 alone.
 var ipv6Leaks = runtime.GOOS != "android"
+
+// gatewayFakeIPOnly says whether TUN takes only the fake IPs while the
+// gateway is on. On Windows the LAN's adapter must forward for the
+// gateway (Windows forwards only what arrives on an adapter that
+// forwards), and an adapter that forwards sends what this machine's own
+// programs send by the route table alone: the adapter the core binds its
+// connections to (IP_UNICAST_IF, or its address) no longer counts. With
+// TUN's routes taking the whole internet, the core's own connections, to
+// its nodes, its resolvers and DIRECT, would come back into TUN, which
+// refuses them as a loop, and nothing would get out. The fake IPs are
+// what the devices are given (the gateway answers their queries with
+// them) and nothing the core dials is one, so with TUN taking those alone
+// the devices' traffic goes to the core and the core's own goes out by
+// the LAN. A connection to an address no query gave goes on to the
+// router, as without the gateway.
+var gatewayFakeIPOnly = runtime.GOOS == "windows"
+
+// gatewayDNSOnLAN says whether the gateway's resolver listens on the LAN
+// address rather than on every address. On Windows, Internet Connection
+// Sharing's resolver (which WSL, Hyper-V and the mobile hotspot start)
+// may already hold 0.0.0.0:53; the core can bind beside it, but on :: or
+// 0.0.0.0 the queries the devices send go to Sharing's, which refuses
+// them. A socket bound to the address itself takes them first. This
+// machine's own queries reach the core through TUN's DNS hijack whatever
+// it listens on.
+var gatewayDNSOnLAN = runtime.GOOS == "windows"
+
+// gatewayDNSListen is where the gateway's resolver listens.
+func gatewayDNSListen(lan netip.Addr) string {
+	if gatewayDNSOnLAN && lan.Is4() {
+		return netip.AddrPortFrom(lan, 53).String()
+	}
+	return "0.0.0.0:53"
+}
+
+// fakeIPPrefix is the network of the fake IPs as a route; the setting is
+// the first address and the prefix ("198.18.0.1/16").
+func fakeIPPrefix(r string) string {
+	if p, err := netip.ParsePrefix(r); err == nil {
+		return p.Masked().String()
+	}
+	return "198.18.0.0/16"
+}
 
 // isLocked says whether route id has the exit lock.
 func isLocked(all []routes.Route, id string) bool {

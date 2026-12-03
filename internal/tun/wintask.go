@@ -318,20 +318,26 @@ func launcherPath(dst string) string { return winDir(dst) + `\bowel-tun.exe` }
 // out of the app's process. The event has no name: only a program that
 // may open the app's process to copy its handles can set it, which is
 // one that could end the app anyway. It ends the core, and asks nothing
-// else.
+// else. A second event, the same way, says whether the gateway wants
+// forwarding (see forward_windows.go); 0 where the app has none.
 type appRef struct {
 	pid     uint32
 	created uint64 // the process's creation time, as a FILETIME
 	stop    uint64 // the event's handle, in the app's process
+	fwd     uint64 // the forwarding event's handle, in the app's process; 0: none
 }
 
 func (a appRef) String() string {
-	return strconv.FormatUint(uint64(a.pid), 10) + ":" + strconv.FormatUint(a.created, 10) + ":" + strconv.FormatUint(a.stop, 10)
+	s := strconv.FormatUint(uint64(a.pid), 10) + ":" + strconv.FormatUint(a.created, 10) + ":" + strconv.FormatUint(a.stop, 10)
+	if a.fwd != 0 {
+		s += ":" + strconv.FormatUint(a.fwd, 10)
+	}
+	return s
 }
 
 func parseAppRef(s string) (appRef, bool) {
 	f := strings.Split(s, ":")
-	if len(f) != 3 {
+	if len(f) != 3 && len(f) != 4 {
 		return appRef{}, false
 	}
 	pid, err1 := strconv.ParseUint(f[0], 10, 32)
@@ -340,7 +346,15 @@ func parseAppRef(s string) (appRef, bool) {
 	if err1 != nil || err2 != nil || err3 != nil || pid == 0 || stop == 0 {
 		return appRef{}, false
 	}
-	return appRef{uint32(pid), created, stop}, true
+	a := appRef{pid: uint32(pid), created: created, stop: stop}
+	if len(f) == 4 {
+		fwd, err := strconv.ParseUint(f[3], 10, 64)
+		if err != nil || fwd == 0 {
+			return appRef{}, false
+		}
+		a.fwd = fwd
+	}
+	return a, true
 }
 
 // launcherArgs are the launcher's arguments for starting the core at bin

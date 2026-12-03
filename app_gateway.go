@@ -68,6 +68,21 @@ func (a *App) stunLAN(s settings.Settings) netip.Prefix {
 	return netip.Prefix{}
 }
 
+// gatewayAddr is this machine's address on the gateway's LAN, for the
+// resolver to listen on (core.Input.GatewayAddr), zero with the gateway
+// off or no LAN found. It is kept, so that the gateway's probe can tell
+// when the address changed under the config.
+func (a *App) gatewayAddr(s settings.Settings) netip.Addr {
+	var addr netip.Addr
+	if a.gatewayOn(s) {
+		addr, _ = netip.ParseAddr(a.gw.System().Network().IP)
+	}
+	a.mu.Lock()
+	a.gwAddr = addr
+	a.mu.Unlock()
+	return addr
+}
+
 // setGateway turns gateway mode on or off. On needs TUN, so it turns TUN
 // and takeover on too; the first time it asks for an administrator's
 // authorisation, once for TUN and the gateway together. From a paused
@@ -190,7 +205,16 @@ func (a *App) probeGateway() {
 	a.tendAuto()
 	a.mu.Lock()
 	a.gwProbe = pr
+	moved := pr.net.IP != "" && a.gwAddr.IsValid() && pr.net.IP != a.gwAddr.String()
 	a.mu.Unlock()
+	// The resolver listens on the address the config was built with
+	// (core.Input.GatewayAddr): when the LAN gave this machine another,
+	// the config follows it.
+	if moved {
+		if err := a.applyConfigIfChanged(); err != nil {
+			log.Println("gateway: following the LAN address:", err)
+		}
+	}
 }
 
 // probeSoon looks again in the background, at most every 4 seconds and

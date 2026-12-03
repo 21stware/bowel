@@ -58,4 +58,4 @@ On Android the switch is on the group's page too. With the VPN off the phone can
 
 ## Gateway mode
 
-On macOS and Linux, one computer can also take over for the TVs, consoles and phones on the LAN: [Gateway mode](../gateway.md).
+On macOS, Linux and Windows, one computer can also take over for the TVs, consoles and phones on the LAN: [Gateway mode](../gateway.md).

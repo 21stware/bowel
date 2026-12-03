@@ -153,7 +153,7 @@ func thisApp(stop windows.Handle) (appRef, error) {
 	if err := windows.GetProcessTimes(windows.CurrentProcess(), &created, &exited, &kernel, &user); err != nil {
 		return appRef{}, err
 	}
-	return appRef{pid: windows.GetCurrentProcessId(), created: filetime(created), stop: uint64(stop)}, nil
+	return appRef{pid: windows.GetCurrentProcessId(), created: filetime(created), stop: uint64(stop), fwd: uint64(forwardEvent())}, nil
 }
 
 // startCommand is what the prompt elevates to start the core at bin with

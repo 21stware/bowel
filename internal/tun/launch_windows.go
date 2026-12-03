@@ -27,8 +27,10 @@ import (
 // than none, and the app then runs the bundled core and says why.
 //
 // It starts no core but the one beside it, in the directory only
-// administrators write, and takes nothing from the app but the event's
-// one meaning: there is no way for another program to steer it.
+// administrators write, and takes nothing from the app but two events'
+// one meaning each: end the core, and forward for the gateway (see
+// forward_windows.go). The adapters it forwards on are the LAN's and the
+// tunnel the core's config names, nothing a program could pick further.
 //
 // With launcherKill it ends the processes running from a path instead,
 // for the installation.
@@ -45,12 +47,15 @@ func Launch(args []string) int {
 	if err != nil || !besideLauncher(l.core, self) {
 		return launchNotBeside
 	}
-	app, stop, err := openApp(l.app)
+	app, stop, fwd, err := openApp(l.app)
 	if err != nil {
 		return launchNoApp
 	}
 	defer windows.CloseHandle(app)
 	defer windows.CloseHandle(stop)
+	if fwd != 0 {
+		defer windows.CloseHandle(fwd)
+	}
 	// What the last refresh of the copy moved aside, which only an elevated
 	// process may delete: nothing runs from it now that this launcher starts
 	// the core (the refresh ended what ran from there). One still in use,
@@ -81,6 +86,12 @@ func Launch(args []string) int {
 		return launchNoCore
 	}
 	defer windows.CloseHandle(h)
+	// The gateway's part, while the core runs; what it changed is put back
+	// before the launcher returns, however the core ends.
+	if fwd != 0 {
+		f := startForwarder(fwd, l.core, l.args)
+		defer f.stop()
+	}
 	ev, err := windows.WaitForMultipleObjects([]windows.Handle{h, app, stop}, false, windows.INFINITE)
 	if err == nil && ev == windows.WAIT_OBJECT_0 { // the core ended by itself
 		var exit *exec.ExitError
@@ -101,30 +112,35 @@ func Launch(args []string) int {
 }
 
 // openApp opens the process app names, and copies its stop event out of
-// it. A process with the same id that was created at another time is not
+// it, and its forwarding event when it names one (fwd is 0 otherwise). A process with the same id that was created at another time is not
 // the app, and neither is a missing one. When the prompt was answered
 // with another account's password (a standard user's), this process is
 // that account's, which the app's process does not let in: an
 // administrator's debug privilege does.
-func openApp(app appRef) (proc, stop windows.Handle, err error) {
+func openApp(app appRef) (proc, stop, fwd windows.Handle, err error) {
 	const access = windows.SYNCHRONIZE | windows.PROCESS_DUP_HANDLE | windows.PROCESS_QUERY_LIMITED_INFORMATION
 	proc, err = windows.OpenProcess(access, false, app.pid)
 	if errors.Is(err, windows.ERROR_ACCESS_DENIED) && enableDebug() == nil {
 		proc, err = windows.OpenProcess(access, false, app.pid)
 	}
 	if err != nil {
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
 	var created, exited, kernel, user windows.Filetime
 	if err := windows.GetProcessTimes(proc, &created, &exited, &kernel, &user); err != nil || filetime(created) != app.created {
 		windows.CloseHandle(proc)
-		return 0, 0, errors.New("not the app")
+		return 0, 0, 0, errors.New("not the app")
 	}
 	if err := windows.DuplicateHandle(proc, windows.Handle(app.stop), windows.CurrentProcess(), &stop, windows.SYNCHRONIZE, false, 0); err != nil {
 		windows.CloseHandle(proc)
-		return 0, 0, err
+		return 0, 0, 0, err
 	}
-	return proc, stop, nil
+	// Without its forwarding event the core still runs: the gateway then
+	// says forwarding is off, which is what it is.
+	if app.fwd != 0 && windows.DuplicateHandle(proc, windows.Handle(app.fwd), windows.CurrentProcess(), &fwd, windows.SYNCHRONIZE, false, 0) != nil {
+		fwd = 0
+	}
+	return proc, stop, fwd, nil
 }
 
 func filetime(t windows.Filetime) uint64 { return uint64(t.HighDateTime)<<32 | uint64(t.LowDateTime) }

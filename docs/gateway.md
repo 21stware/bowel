@@ -2,7 +2,7 @@
 
 One computer running Bowel becomes the way out for the rest of the LAN. A TV, a console, a phone or a whole network sets its **router (gateway)** and its **DNS** to that computer and follows Bowel's routes, with nothing installed on the device and nothing changed on the real router's firmware. This is what is often called a side router (旁路由) or a transparent gateway.
 
-Works on **macOS** and **Linux**. Windows has no gateway mode yet. This page is written to be followed by a person or by an agent; the [last section](#for-agents) is the same thing as a runbook.
+Works on **macOS**, **Linux** and **Windows** (on Windows, manual only: no automatic addresses yet). This page is written to be followed by a person or by an agent; the [last section](#for-agents) is the same thing as a runbook.
 
 ## How it works
 
@@ -32,7 +32,7 @@ Turning the gateway on is always manual. Automatic is one more decision, offered
 ## What you need
 
 - A computer that stays on, on the same LAN as the devices, by cable if possible. It should keep its address: give it a fixed one, or a DHCP reservation on the router. A changed address leaves every device pointing at nothing. For [automatic](#the-whole-lan-automatic) only a fixed address set on the computer itself will do: the router's DHCP is off then, and a reservation with it.
-- Bowel with at least one Provider, and administrator rights once (macOS, Linux desktop) or root (Linux server).
+- Bowel with at least one Provider, and administrator rights once (macOS, Linux desktop), root (Linux server), or at each start of TUN (Windows).
 - IPv4 on the LAN. See [Limits](#limits) for IPv6.
 
 ## Turn it on
@@ -47,6 +47,21 @@ Or from a terminal, with the app running:
 bowel gateway on
 bowel status
 ```
+
+### Windows
+
+The same switch, **设置 → 网关模式**, or `bowel gateway on`. Nothing is installed for it. The gateway runs on TUN, and on Windows every start of TUN's core already asks for an administrator through Windows' own prompt; the process that prompt starts also does the gateway's part while the core runs:
+
+- it turns on IPv4 forwarding for the LAN's adapters (Ethernet or Wi-Fi with a router) and for TUN's adapter, which is made anew at each start of the core;
+- it adds one inbound firewall rule, `bowel-gateway-<your SID>`, that lets the devices reach the core (DNS on port 53 among it), on every network profile.
+
+When the gateway goes off, or the core stops, it puts back what it changed: forwarding only on the adapters it turned it on for, and its rule. The change to forwarding lasts until a restart at most.
+
+While the gateway is on, TUN takes only the fake IPs (`198.18.0.0/16` unless you changed the range), not the whole internet. Windows forwards only what arrives on an adapter that forwards, and an adapter that forwards ignores which adapter a program binds its connections to: with TUN taking everything, the core's own connections, to its nodes and for DIRECT, would come back into TUN and nothing would get out. The devices ask the gateway for names and get fake IPs, so what they open by name goes through Bowel and its rules. What a device sends to an address it didn't get from the gateway (an app with its own DNS, or a fixed IP) goes on to the router, past the proxy. The same holds for this computer itself while the gateway is on: what isn't opened by name through TUN's DNS goes direct, unless the system proxy takes it.
+
+The gateway's DNS listens on this computer's LAN address (`192.168.1.20:53`, say), not on every address. Internet Connection Sharing, which WSL, Hyper-V and the mobile hotspot start, holds `0.0.0.0:53` and would take the devices' queries first and refuse them; a socket on the address itself gets them first. When the LAN gives this computer another address, Bowel builds the config again.
+
+Automatic (Bowel handing out addresses) is not on Windows yet.
 
 ### Linux server, no desktop
 
@@ -242,6 +257,8 @@ The value forwarding had before is kept in `gateway-before.json` in the data fol
 | `bowel gateway auto` says this computer gets its address from DHCP | G's address is leased (`"dhcp": true`); with the router's DHCP off it would run out | set a fixed address on G itself (same address, R as router and DNS), then `bowel gateway auto` |
 | automatic: "this LAN's router isn't known" | G has no default gateway set | set R as the router in G's network settings |
 | automatic: "needs to run as root" | Linux, Bowel as an ordinary user | run the daemon as a system service |
+| Windows: `detail`: IP 转发没有打开：TUN 的内核没在以管理员身份运行… | TUN's core runs without the administrator prompt (it was declined, or the bundled core runs instead) | turn TUN off and on, and allow the prompt |
+| Windows: 53 端口没有应答 DNS | a program other than TUN's core holds port 53 on the LAN address itself (a DNS server role); Internet Connection Sharing's `0.0.0.0:53` alone doesn't, since the core listens on the LAN address | stop that program, or `netstat -abno -p udp` (as administrator) to find it |
 | automatic is on and a device has no address | it was off the network when the router's DHCP went, or its lease ended while G was down | reconnect it; check G is up |
 | automatic: "this isn't the LAN it was turned on for" | the computer is on another network, or the router was replaced | nothing to do elsewhere; on a new router, `bowel gateway manual` then `bowel gateway auto` |
 | automatic: the line is red, "… hands out addresses too" | the router's DHCP was switched back on (a firmware reset does that) | turn it off again, or `bowel gateway manual` |
@@ -252,7 +269,8 @@ The value forwarding had before is kept in `gateway-before.json` in the data fol
 - **A device's route is all or nothing.** A device can be given [a route of its own](#a-route-for-one-device), which takes all of its traffic, or follow the groups as every device does; it cannot have rules of its own beside the groups'. Its route holds in rule mode only, and not under a provider's own routing.
 - **A device is known by its address.** That is all the core sees of it, and a route goes by it. One pointed by hand shows without a name; one that got its address from Bowel shows the name it gave. Its route follows its hardware address to a new address only once the device has used the gateway or renewed a lease there; until then it waits.
 - **Left out means direct for a device pointed by hand.** Bowel can only take a device out of the gateway in automatic, by its DHCP answer.
-- **Not on Windows**, and not on musl systems (OpenWrt, Alpine).
+- **Not on musl systems** (OpenWrt, Alpine). **On Windows, manual only**: automatic needs a DHCP server Bowel does not have there yet, and the device list shows no hardware names Bowel handed out.
+- **On Windows, by name only.** TUN takes only the fake IPs while the gateway is on ([why](#windows)): a device's connections to addresses it didn't get from the gateway's DNS go to the router directly, and so do this computer's own outside the system proxy. A program on this computer that asks a DNS server of its own, rather than the system's resolver, gets no answer while the gateway is on: strict route (接管系统 DNS) stops DNS that doesn't go through TUN, and TUN takes only the fake IPs then.
 - Connections show the app as unknown for other devices: Bowel can only name programs of the computer it runs on.
 
 ## Turn it off

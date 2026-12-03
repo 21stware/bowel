@@ -189,3 +189,37 @@ func sockaddr(sa *windows.RawSockaddrInet) (netip.Addr, bool) {
 func DefaultRoute() (iface, gateway string) {
 	return Default(Routes(context.Background()), Tunnel)
 }
+
+// Forwarding reads whether the adapter at index forwards IPv4 packets
+// that arrive on it to other adapters. Windows keeps this per adapter, and
+// anyone may read it.
+func Forwarding(index uint32) (bool, error) {
+	row := windows.MibIpInterfaceRow{Family: windows.AF_INET, InterfaceIndex: index}
+	if err := windows.GetIpInterfaceEntry(&row); err != nil {
+		return false, err
+	}
+	return row.ForwardingEnabled != 0, nil
+}
+
+var procSetIpInterfaceEntry = windows.NewLazySystemDLL("iphlpapi.dll").NewProc("SetIpInterfaceEntry")
+
+// SetForwarding turns IPv4 forwarding on or off for the adapter at index,
+// which takes an elevated process. The change is the running system's
+// alone (the "active" store): a restart puts the adapter back as it was.
+func SetForwarding(index uint32, on bool) error {
+	row := windows.MibIpInterfaceRow{Family: windows.AF_INET, InterfaceIndex: index}
+	if err := windows.GetIpInterfaceEntry(&row); err != nil {
+		return err
+	}
+	row.ForwardingEnabled = 0
+	if on {
+		row.ForwardingEnabled = 1
+	}
+	// SetIpInterfaceEntry refuses an IPv4 row with a site prefix length,
+	// which GetIpInterfaceEntry may fill in.
+	row.SitePrefixLength = 0
+	if r, _, _ := procSetIpInterfaceEntry.Call(uintptr(unsafe.Pointer(&row))); r != 0 {
+		return windows.Errno(r)
+	}
+	return nil
+}

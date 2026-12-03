@@ -70,7 +70,7 @@ func TestWinInstallStep(t *testing.T) {
 // Nothing is registered to run later: no task, no service, no Run key.
 func TestWinInstallStepRegistersNothing(t *testing.T) {
 	st := winInstallStep(`C:\T\.mihomo-1`, `C:\T\.mihomo-2`, `C:\P\b\tun\S\mihomo.exe`, "t", `C:\T\`+installLogName)
-	start := winStartStep(`C:\P\b\tun\S\bowel-tun.exe`, launcherArgs(appRef{1, 2, 3}, `C:\P\b\tun\S\mihomo.exe`, `C:\core`), `C:\T\`+installLogName)
+	start := winStartStep(`C:\P\b\tun\S\bowel-tun.exe`, launcherArgs(appRef{1, 2, 3, 0}, `C:\P\b\tun\S\mihomo.exe`, `C:\core`), `C:\T\`+installLogName)
 	sh, err := winScript([]Step{st, start})
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func TestWinInstallStepRegistersNothing(t *testing.T) {
 func TestWinInstallStepParts(t *testing.T) {
 	log := `C:\T\` + installLogName
 	st := winInstallStep(`C:\T\.mihomo-1`, `C:\T\.mihomo-2`, `C:\P\b\tun\S\mihomo.exe`, "t", log)
-	start := winStartStep(`C:\P\b\tun\S\bowel-tun.exe`, launcherArgs(appRef{1, 2, 3}, `C:\P\b\tun\S\mihomo.exe`, `C:\core`), log)
+	start := winStartStep(`C:\P\b\tun\S\bowel-tun.exe`, launcherArgs(appRef{1, 2, 3, 0}, `C:\P\b\tun\S\mihomo.exe`, `C:\core`), log)
 	sh, err := winScript([]Step{st, start})
 	if err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func TestWinInstallStepParts(t *testing.T) {
 	sid := "S-1-5-21-1234567890-1234567890-1234567890-500001"
 	dst := `C:\ProgramData\bowel\tun\` + sid + `\mihomo.exe`
 	st = winInstallStep(long+".mihomo-1234567890", long+".mihomo-2234567890", dst, taskNameOf(sid), long+installLogName)
-	app := appRef{4294967295, 18446744073709551615, 18446744073709551615}
+	app := appRef{4294967295, 18446744073709551615, 18446744073709551615, 18446744073709551615}
 	start = winStartStep(launcherPath(dst), launcherArgs(app, dst, `C:\Users\`+strings.Repeat("u", 40)+`\AppData\Roaming\bowel\core`), long+installLogName)
 	if sh, _ = winScript([]Step{st, start}); len(sh) > 7000 {
 		t.Errorf("the command is %d characters long", len(sh))
@@ -159,7 +159,7 @@ func TestWinStartStep(t *testing.T) {
 	}
 	// What the launcher reads is what it was given.
 	l, ok := launchArgs(args[1:])
-	if !ok || l.core != bin || l.app != (appRef{42, 133, 7}) || strings.Join(l.args, " ") != `-d C:\Users\张 & 三\AppData\Roaming\bowel\core -f C:\Users\张 & 三\AppData\Roaming\bowel\core\config.yaml` {
+	if !ok || l.core != bin || l.app != (appRef{42, 133, 7, 0}) || strings.Join(l.args, " ") != `-d C:\Users\张 & 三\AppData\Roaming\bowel\core -f C:\Users\张 & 三\AppData\Roaming\bowel\core\config.yaml` {
 		t.Errorf("read back: %+v %v", l, ok)
 	}
 }
@@ -265,7 +265,7 @@ func TestMarkText(t *testing.T) {
 func TestLaunchArgs(t *testing.T) {
 	bin := `C:\ProgramData\bowel\tun\S-1\mihomo.exe`
 	l, ok := launchArgs([]string{"--app", "1:2:3", bin, "-d", `C:\core`, "-f", `C:\core\config.yaml`})
-	if !ok || l.kill != "" || l.core != bin || l.app != (appRef{1, 2, 3}) || strings.Join(l.args, " ") != `-d C:\core -f C:\core\config.yaml` {
+	if !ok || l.kill != "" || l.core != bin || l.app != (appRef{1, 2, 3, 0}) || strings.Join(l.args, " ") != `-d C:\core -f C:\core\config.yaml` {
 		t.Errorf("a core to start: %+v %v", l, ok)
 	}
 	l, ok = launchArgs([]string{"--kill", bin})
@@ -280,18 +280,18 @@ func TestLaunchArgs(t *testing.T) {
 			t.Errorf("%q was taken", bad)
 		}
 	}
-	if args := launcherArgs(appRef{1, 2, 3}, bin, `C:\core`); args[0] != LauncherArg || strings.Join(args[1:3], " ") != "--app 1:2:3" {
+	if args := launcherArgs(appRef{1, 2, 3, 0}, bin, `C:\core`); args[0] != LauncherArg || strings.Join(args[1:3], " ") != "--app 1:2:3" {
 		t.Errorf("launcher args %q", args)
 	}
 }
 
 func TestAppRef(t *testing.T) {
-	for _, a := range []appRef{{1, 0, 1}, {4294967295, 18446744073709551615, 18446744073709551615}, {1234, 133456789012345678, 0x2a4}} {
+	for _, a := range []appRef{{1, 0, 1, 0}, {4294967295, 18446744073709551615, 18446744073709551615, 18446744073709551615}, {1234, 133456789012345678, 0x2a4, 0x2a8}} {
 		if b, ok := parseAppRef(a.String()); !ok || b != a {
 			t.Errorf("%+v read back as %+v, %v", a, b, ok)
 		}
 	}
-	for _, bad := range []string{"", "1", "1:2", "1:2:3:4", "-1:2:3", "4294967296:2:3", "1:2:x", " 1:2:3"} {
+	for _, bad := range []string{"", "1", "1:2", "1:2:3:0", "1:2:3:x", "1:2:3:4:5", "-1:2:3", "4294967296:2:3", "1:2:x", " 1:2:3"} {
 		if _, ok := parseAppRef(bad); ok {
 			t.Errorf("%q was taken", bad)
 		}

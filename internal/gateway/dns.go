@@ -26,6 +26,45 @@ func answersDNS(addr string, timeout time.Duration) bool {
 	return err == nil && isAnswer(buf[:n], id)
 }
 
+// udpListener is a socket bound to the DNS port, as the system's table
+// has it: the address it is bound to, and whether it is TUN's core's.
+type udpListener struct {
+	Addr netip.Addr
+	Core bool
+}
+
+// coreTakesDNS says whether queries to addr reach the core, by what is
+// bound to the port rather than by asking (see the Windows AnswersDNS):
+// the core must hold a socket that takes them, and no other program a
+// more specific one. A socket bound to addr itself takes them before one
+// bound to 0.0.0.0, which takes them before one bound to :: (IPv6's,
+// which takes IPv4 too); Internet Connection Sharing's resolver, bound
+// to 0.0.0.0, would take them from a core bound to ::.
+func coreTakesDNS(addr netip.Addr, ls []udpListener) bool {
+	addr = addr.Unmap()
+	rank := func(a netip.Addr) int {
+		a = a.Unmap()
+		switch {
+		case a == addr:
+			return 3
+		case a.Is4() && a.IsUnspecified():
+			return 2
+		case a.Is6() && a.IsUnspecified():
+			return 1
+		}
+		return 0
+	}
+	core, other := 0, 0
+	for _, l := range ls {
+		if l.Core {
+			core = max(core, rank(l.Addr))
+		} else {
+			other = max(other, rank(l.Addr))
+		}
+	}
+	return core > other
+}
+
 // dnsQuery is a recursive query for name's A records.
 func dnsQuery(id uint16, name string) []byte {
 	b := make([]byte, 12, 12+len(name)+6)
