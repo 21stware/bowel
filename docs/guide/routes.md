@@ -74,9 +74,13 @@ Every command is in [the command line page](../cli.md#route-groups). While a Pro
 
 ## Rules
 
-A rule sends matching connections to a route group: a domain, a keyword, an IP range, or an app. In Settings › Rules you can also test where an address goes.
+A rule sends matching connections to a route group: by a domain, a keyword, an IP range, a GeoSite / GeoIP list, or an app. Rules live on the Routes page (Settings › Route groups on Android): each route group holds **services**, such as OpenAI and Claude in the AI group, and a service is a set of rules. Open a service to add a rule (choosing its Match), or to edit, turn off or delete one.
 
-<img src="../../site/shots/settings-rules-en.webp" width="880" alt="Rules">
+Rules made with Send via… on the Log page go into that group's Added by me service; see [Sending a site by another route group](activity.md#sending-a-site-by-another-route-group).
+
+### Testing an address
+
+Test an address, at the top of the Routes page: type a domain or an IP, and Bowel says which route group, service and rule it meets and where it leaves now; View goes to that rule. When no domain rule matches, mainland sites and the LAN go Direct by GeoSite / GeoIP, and the rest is Other. On Android, type it into the search field at the top of the Route groups page.
 
 From the command line:
 
@@ -85,7 +89,39 @@ bowel rules add openai.com ai     # send openai.com to the AI group
 bowel rules test api.openai.com   # which rule and group an address meets
 ```
 
-In the Connections log, each connection shows its app, destination, rule, exit and speed, and can be sent to another group from there.
+In the Log, each connection shows its app, destination, rule, exit and speed, and can be sent to another group from there: see [Home, Log and the menu bar](activity.md#log).
+
+### Managing services
+
+Open a route group; on a service (on Android, its menu) you can:
+
+- **Move to…** (Move to another group on Android): hand the whole service to another route group, say GitHub from Dev to the AI group's nodes.
+- **Move a service here…**: bring another group's service into this one.
+- **Own group**: split the service off into a new route group, so it can have a node of its own. Offered when the group has two services or more.
+- **Turn off / Turn on**: off, its traffic goes back to Other, and its rules are kept. On Android it is the switch beside the service.
+- **Reset**: puts back the rules of a built-in service you changed.
+- **Renaming and Delete**: only for services of your own (＋ New service). Built-in services can't be renamed or deleted; turn off one you don't want.
+
+### Rule sets
+
+＋ Import rule set (on Android, Import rule set under a group's Add a service) brings in rules someone else maintains, whole, as one service: paste a link to a rule set, or Choose file… for a local `.yaml` or `.list` file. Bowel downloads and checks it first, and says how many rules it has and how many unsupported ones it skipped; one already imported is pointed out, with its group.
+
+- Matching traffic goes by the group it is in, tried where it stands like the group's other rules: groups above go first.
+- A rule set from a link updates daily, or with Update; a local file doesn't update by itself, and has Read again. When an update fails, the last rules stay in use.
+- It moves, turns off and goes like any other service; only its rules are kept by the source and can't be edited one by one.
+- On Android, pasting a rule set's link where a rule is added offers Import rule set instead; a complete config pasted there can have the rules it sends to one target imported.
+
+### Order, and rules that never match
+
+The list on the Routes page is the order rules are tried in: Developer networks at the top (Tailscale, VPNs and dev setups, always first, fixed), then the route groups. The first group with a rule that matches a connection takes it, however specific another group's rule is.
+
+So a rule can never match: say you add `www.youtube.com` to Dev, while Streaming, above it, already takes everything under `youtube.com`. The page then says "N of your rules never match: a group above takes them first" and lists them; a rule just added says so under its field. Drag their group up, or change the rule in the way. A rule of yours for an address inside the developer networks goes before them, and the page notes that too.
+
+Other is last and only takes what no rule matched, so it has no rules or services of its own; to send a site out by its exit, let no group above know it.
+
+### Common regions
+
+A route group on Fastest has a Where row in its range: click All or some regions, and Fastest picks only among their nodes. The row lists the 6 regions with the most nodes, the rest behind More. Edit common lets you choose your own: click a region to add or drop it, use the arrow to move it earlier, Reset to go back to counting nodes, Done to finish. Common regions only decide what the row shows, not the range. Desktop only for now.
 
 ### Routing by app
 
