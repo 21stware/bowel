@@ -137,6 +137,9 @@ type pal struct {
 	round         float32
 	glow          ui.Color
 	deco          func(pt *ui.Painter, r ui.Rect, p *pal)
+	// bake has deco painted once into a bitmap that frames draw, for a
+	// texture that costs much to paint (skin_bake.go).
+	bake bool
 	// What a skin may also change, each as every skin had it when left
 	// zero. pick is how what is chosen shows: "" filled or raised,
 	// "bracket" a dashed box with corner brackets and no fill, "block"
@@ -387,7 +390,7 @@ func (u *UI) view(c *ui.Context) {
 		if u.setup.on {
 			ui.Box(c.Key("setup")).Absolute().Fill().Background(p.paper).Transition(setupLeave).Children(func() { u.setupPage(c, p) })
 		}
-		skinDeco(c, p)
+		skinDeco(c, p, "window")
 		u.quitDialog(c, p)
 		u.lockDialog(c, p)
 		u.dropDialog(c, p)

@@ -75,7 +75,7 @@ var (
 		hair: ui.RGBA(27, 23, 18, .2), hair2: ui.RGBA(27, 23, 18, .09), hover: ui.RGBA(27, 23, 18, .04),
 		signal: ui.Hex("#b3261e"), good: ui.Hex("#2f6b3a"), warn: ui.Hex("#a8700c"),
 		route: map[string]ui.Color{"default": ui.Hex("#1f3f74"), "ai": ui.Hex("#6b3d7a"), "media": ui.Hex("#b3261e"), "dev": ui.Hex("#2b6a66"), "direct": ui.Hex("#8a8170")},
-		font:  sans, display: faceSerif, round: .3, deco: decoBroadsheet,
+		font:  sans, display: faceSerif, round: .3, deco: decoBroadsheet, bake: true,
 	}
 	broadsheetDark = pal{
 		dark:  true,
@@ -84,7 +84,7 @@ var (
 		hair: ui.RGBA(239, 230, 208, .18), hair2: ui.RGBA(239, 230, 208, .08), hover: ui.RGBA(239, 230, 208, .04),
 		signal: ui.Hex("#e0533f"), good: ui.Hex("#6fb87a"), warn: ui.Hex("#e2a540"),
 		route: map[string]ui.Color{"default": ui.Hex("#7d9bd1"), "ai": ui.Hex("#b48ac4"), "media": ui.Hex("#e0705f"), "dev": ui.Hex("#66b3a9"), "direct": ui.Hex("#857c69")},
-		font:  sans, display: faceSerif, round: .3, deco: decoBroadsheet,
+		font:  sans, display: faceSerif, round: .3, deco: decoBroadsheet, bake: true,
 	}
 
 	phosphorPal = pal{
@@ -144,7 +144,7 @@ var (
 		hair: ui.RGBA(26, 26, 24, .13), hair2: ui.RGBA(26, 26, 24, .065), hover: ui.RGBA(26, 26, 24, .035),
 		signal: ui.Hex("#c8372d"), good: ui.Hex("#3f8468"), warn: ui.Hex("#a67c1a"),
 		route: map[string]ui.Color{"default": ui.Hex("#3a5f8a"), "ai": ui.Hex("#6f5a8c"), "media": ui.Hex("#b5495b"), "dev": ui.Hex("#3f8f7a"), "direct": ui.Hex("#96948a")},
-		font:  sans, display: faceSerif, round: .8, deco: decoShanshui,
+		font:  sans, display: faceSerif, round: .8, deco: decoShanshui, bake: true,
 	}
 	shanshuiDark = pal{
 		dark:  true,
@@ -153,7 +153,7 @@ var (
 		hair: ui.RGBA(235, 232, 222, .13), hair2: ui.RGBA(235, 232, 222, .065), hover: ui.RGBA(235, 232, 222, .04),
 		signal: ui.Hex("#e85a4c"), good: ui.Hex("#6dbb99"), warn: ui.Hex("#d9ad4c"),
 		route: map[string]ui.Color{"default": ui.Hex("#7fa3d1"), "ai": ui.Hex("#a995cc"), "media": ui.Hex("#e0808f"), "dev": ui.Hex("#6fc4ad"), "direct": ui.Hex("#7a7a72")},
-		font:  sans, display: faceSerif, round: .8, deco: decoShanshui,
+		font:  sans, display: faceSerif, round: .8, deco: decoShanshui, bake: true,
 	}
 	duskPal = pal{
 		dark:  true,
@@ -191,7 +191,7 @@ var (
 		hair: ui.RGBA(42, 26, 18, .18), hair2: ui.RGBA(42, 26, 18, .085), hover: ui.RGBA(42, 26, 18, .04),
 		signal: ui.Hex("#b8321f"), good: ui.Hex("#2f7a5e"), warn: ui.Hex("#b0700c"),
 		route: map[string]ui.Color{"default": ui.Hex("#24528f"), "ai": ui.Hex("#7a4a8a"), "media": ui.Hex("#c2513a"), "dev": ui.Hex("#1f7f72"), "direct": ui.Hex("#96826a")},
-		font:  sans, display: faceSerif, round: .6, deco: decoDunhuang,
+		font:  sans, display: faceSerif, round: .6, deco: decoDunhuang, bake: true,
 	}
 	dunhuangDark = pal{
 		dark:  true,
@@ -200,7 +200,7 @@ var (
 		hair: ui.RGBA(240, 223, 192, .16), hair2: ui.RGBA(240, 223, 192, .075), hover: ui.RGBA(240, 223, 192, .04),
 		signal: ui.Hex("#e8604a"), good: ui.Hex("#5fbf9c"), warn: ui.Hex("#e6aa48"),
 		route: map[string]ui.Color{"default": ui.Hex("#6f9be0"), "ai": ui.Hex("#b98acb"), "media": ui.Hex("#ee7a62"), "dev": ui.Hex("#4fc4b0"), "direct": ui.Hex("#86735f")},
-		font:  sans, display: faceSerif, round: .6, deco: decoDunhuang,
+		font:  sans, display: faceSerif, round: .6, deco: decoDunhuang, bake: true,
 	}
 
 	auroraPal = pal{
@@ -210,7 +210,7 @@ var (
 		hair: ui.RGBA(180, 215, 255, .15), hair2: ui.RGBA(180, 215, 255, .075), hover: ui.RGBA(180, 215, 255, .05),
 		signal: ui.Hex("#ff6b7a"), good: ui.Hex("#5ff0b0"), warn: ui.Hex("#ffcf6b"),
 		route: map[string]ui.Color{"default": ui.Hex("#6cb6ff"), "ai": ui.Hex("#b79cff"), "media": ui.Hex("#ff8fc0"), "dev": ui.Hex("#4ff0d0"), "direct": ui.Hex("#5f7391")},
-		font:  sans, display: faceDIN, round: 1.1, glow: ui.RGBA(95, 240, 176, .28), deco: decoAurora,
+		font:  sans, display: faceDIN, round: 1.1, glow: ui.RGBA(95, 240, 176, .28), deco: decoAurora, bake: true,
 	}
 
 	obsidianPal = pal{
@@ -229,7 +229,7 @@ var (
 		hair: ui.RGBA(27, 36, 102, .18), hair2: ui.RGBA(27, 36, 102, .085), hover: ui.RGBA(27, 36, 102, .04),
 		signal: ui.Hex("#f0425a"), good: ui.Hex("#1f9d6b"), warn: ui.Hex("#d99200"),
 		route: map[string]ui.Color{"default": ui.Hex("#2b46d6"), "ai": ui.Hex("#8a3fd1"), "media": ui.Hex("#ff48a0"), "dev": ui.Hex("#00a39a"), "direct": ui.Hex("#9a9fbd")},
-		font:  sans, display: faceFutura, round: .8, deco: decoRiso,
+		font:  sans, display: faceFutura, round: .8, deco: decoRiso, bake: true,
 	}
 )
 
@@ -453,16 +453,16 @@ func lit(e ui.Element, p *pal) ui.Element {
 }
 
 // skinDeco lays p's texture over what is drawn before it in the element
-// it is put in, taking no input and hidden from accessibility.
-func skinDeco(c *ui.Context, p *pal) {
+// it is put in, taking no input and hidden from accessibility. place names
+// the window, which keeps its texture baked (paintTexture).
+func skinDeco(c *ui.Context, p *pal, place string) {
 	if p.deco == nil {
 		return
 	}
-	deco := p.deco
 	q := *p
 	q.still = !c.WindowActive()
 	ui.Box(c.Key("skin-deco")).Absolute().Fill().IgnoreInput(true).AccessHidden(true).
-		Draw(func(pt *ui.Painter, r ui.Rect) { deco(pt, r, &q) })
+		Draw(func(pt *ui.Painter, r ui.Rect) { paintTexture(pt, r, &q, place) })
 	// Falling snow is its own layer, so that its frames paint it alone and
 	// not the garland and the rest that hold still.
 	if p.snow {
@@ -502,11 +502,11 @@ func decoBroadsheet(pt *ui.Painter, r ui.Rect, p *pal) {
 		speck = p.ink.Alpha(.05)
 	}
 	n := int(r.W * r.H / 520)
-	q := pt.Scale()
+	q := pxScale(pt)
 	for i := 0; i < n; i++ {
 		x, y := r.X+hash(2*i)*r.W, r.Y+hash(2*i+1)*r.H
 		s := 1 / q * float32(1+int(hash(i+7)*2))
-		pt.Fill(ui.Rect{X: x, Y: y, W: s, H: s}, speck, 0)
+		fill(pt, ui.Rect{X: x, Y: y, W: s, H: s}, speck, 0)
 	}
 	vignette(pt, r, ui.Hex("#5a3c14"), map[bool]float32{false: .14, true: .3}[p.dark])
 }
@@ -610,12 +610,12 @@ func petal(pt *ui.Painter, x, y, size, angle float32, col ui.Color) {
 func decoDunhuang(pt *ui.Painter, r ui.Rect, p *pal) {
 	big := max(r.W, r.H)
 	speck := p.ink.Alpha(map[bool]float32{false: .08, true: .05}[p.dark])
-	q := pt.Scale()
+	q := pxScale(pt)
 	n := int(r.W * r.H / 420)
 	for i := 0; i < n; i++ {
 		x, y := r.X+hash(2*i)*r.W, r.Y+hash(2*i+1)*r.H
 		s := 1 / q * float32(1+int(hash(i+7)*2))
-		pt.Fill(ui.Rect{X: x, Y: y, W: s, H: s}, speck, 0)
+		fill(pt, ui.Rect{X: x, Y: y, W: s, H: s}, speck, 0)
 	}
 	patch, pa := ui.Hex("#fff6dc"), float32(.16)
 	if p.dark {
@@ -674,18 +674,18 @@ func decoAurora(pt *ui.Painter, r ui.Rect, p *pal) {
 			ray := .6 + .4*math.Sin(f*140+fk*3+6*math.Sin(f*17))
 			a := float32(fold * fold * ray * (.15 - .03*fk))
 			h := r.H * float32(.16+.2*fold)
-			pt.FillGradient(ui.Rect{X: r.X + x, Y: r.Y + top, W: step, H: h}, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
+			fillGradient(pt, ui.Rect{X: r.X + x, Y: r.Y + top, W: step, H: h}, ui.LinearGradient{Angle: 180, Stops: []ui.GradientStop{
 				{Color: col.Alpha(0), At: 0}, {Color: col.Alpha(a), At: .18}, {Color: col.Alpha(a * .35), At: .55}, {Color: col.Alpha(0), At: 1},
 			}}, 0)
 		}
 	}
-	q := pt.Scale()
+	q := pxScale(pt)
 	n := int(r.W * r.H / 7000)
 	for i := 0; i < n; i++ {
 		v := hash(3*i + 1)
 		x, y := r.X+hash(3*i)*r.W, r.Y+v*v*r.H
 		s := 1 / q * float32(1+int(hash(3*i+2)*2.2))
-		pt.Fill(ui.Rect{X: x, Y: y, W: s, H: s}, p.ink.Alpha(.18+.3*hash(i+5)*(1-v)), s/2)
+		fill(pt, ui.Rect{X: x, Y: y, W: s, H: s}, p.ink.Alpha(.18+.3*hash(i+5)*(1-v)), s/2)
 	}
 	vignette(pt, r, ui.Hex("#02060c"), .4)
 }
@@ -879,7 +879,7 @@ func decoRiso(pt *ui.Painter, r ui.Rect, p *pal) {
 				if s < .6 {
 					continue
 				}
-				pt.Fill(ui.Rect{X: x - s/2, Y: y - s/2, W: s, H: s}, col, s/2)
+				fill(pt, ui.Rect{X: x - s/2, Y: y - s/2, W: s, H: s}, col, s/2)
 			}
 		}
 	}
@@ -891,13 +891,13 @@ func decoRiso(pt *ui.Painter, r ui.Rect, p *pal) {
 // each fading into the mist below it; and the paper's fibers.
 func decoShanshui(pt *ui.Painter, r ui.Rect, p *pal) {
 	wash := p.ink
-	w := 1 / pt.Scale()
+	w := 1 / pxScale(pt)
 	n := int(r.W * r.H / 9000)
 	for i := 0; i < n; i++ {
 		x, y := r.X+hash(4*i)*r.W, r.Y+hash(4*i+1)*r.H
 		ang := float64(hash(4*i+2)) * math.Pi
 		l := 6 + hash(4*i+3)*14
-		pt.Line(x, y, x+l*float32(math.Cos(ang)), y+l*float32(math.Sin(ang)), w, wash.Alpha(.035))
+		line(pt, x, y, x+l*float32(math.Cos(ang)), y+l*float32(math.Sin(ang)), w, wash.Alpha(.035))
 	}
 	const layers = 4
 	for k := 0; k < layers; k++ {
