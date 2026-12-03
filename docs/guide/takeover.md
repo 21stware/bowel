@@ -19,6 +19,15 @@ On Linux with systemd-resolved, that authorization also leaves a polkit rule let
 
 The system proxy on Linux is GNOME's, which Cinnamon, MATE, Budgie and others share, or KDE's. On another desktop use TUN, or point your applications at the mixed port, 7899 by default.
 
+### Block STUN
+
+With TUN on, Takeover has a "Block STUN" switch under TUN. It is off by default; `bowel settings set blockStun true` turns it on too. On, in rule mode it blocks the STUN requests pages use to probe your exit address: when a page goes through a proxy but STUN leaves from this machine, a site can see two different addresses through WebRTC.
+
+- It blocks UDP to the common STUN names (such as `stun.l.google.com` and `global.stun.twilio.com`) and to ports 3478, 5349 and 19302–19309. TCP to them goes by your rules as before. STUN on port 443 and the like, and TURN over TCP/TLS, get through
+- It holds in rule mode alone. In direct mode a page leaves from this machine anyway, and in global mode STUN and the page take the same exit
+- STUN and TURN servers on the LAN and the tailnet (your own coturn or Jitsi) are left alone. As a gateway, only this machine's own traffic is blocked: connections from the LAN the gateway serves are left alone (every private range, when that LAN can't be read), and STUN names keep their real addresses, so game consoles' NAT tests still pass
+- Calls that need STUN may fail or go through a relay; turn it off when that happens
+
 ## Exit lock
 
 Some traffic should never leave from your own address, even for a moment: an AI service that refuses your region, for instance. Lock a route group's exit from its page on the board, and its traffic only goes through a node. When it can't, its connections are cut rather than sent over this machine's network:

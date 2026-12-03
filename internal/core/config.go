@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/netip"
 	"regexp"
 	"runtime"
 	"slices"
@@ -84,9 +85,13 @@ type Input struct {
 	AllowLan  bool
 	Tun       bool
 	Gateway   bool // LAN devices use this Mac as gateway and DNS (needs Tun): the resolver answers them on port 53, with fake IPs
-	LogLevel  string
-	TestURL   string
-	MainURLs  map[string]string // route id → what its automatic group tests; TestURL where absent
+	// GatewayLAN is the network the gateway serves, as this machine's
+	// address on it has it; zero when unknown, and then the private
+	// ranges stand for it (stunLines).
+	GatewayLAN netip.Prefix
+	LogLevel   string
+	TestURL    string
+	MainURLs   map[string]string // route id → what its automatic group tests; TestURL where absent
 	// Scopes are the nodes a route's automatic group may pick from, by
 	// route id; every node where absent. An empty list is no node at all:
 	// a range is never widened on its own.
@@ -390,7 +395,7 @@ func BuildConfig(in Input) ([]byte, error) {
 		if groups, err = im.runtimeGroups(); err != nil {
 			return nil, err
 		}
-		rules = importedRules(in.Mode, dev, im.Rules)
+		rules = importedRules(in.Mode, dev, im.Rules, stunLines(in, o))
 		if len(im.Proxies) > 0 {
 			out, _ := cfg["proxies"].([]any)
 			for _, p := range im.Proxies {
@@ -486,7 +491,11 @@ func BuildConfig(in Input) ([]byte, error) {
 		}
 		if o.DNSMode == "fake-ip" {
 			dns["fake-ip-range"] = o.FakeIPRange
-			dns["fake-ip-filter"] = devnet.Merge(o.FakeIPFilter, dev.FakeIPFilter)
+			filter := o.FakeIPFilter
+			if blocksSTUN(in, o) && !in.Gateway {
+				filter = withoutSTUNFilter(filter)
+			}
+			dns["fake-ip-filter"] = devnet.Merge(filter, dev.FakeIPFilter)
 		}
 		if len(o.Fallback) > 0 {
 			dns["fallback"] = o.Fallback
@@ -733,9 +742,88 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 		match = "DIRECT"
 	}
 	if lockMode {
-		return groups, slices.Concat(mine, ownRules(dev), rest, []string{"MATCH," + other}), nil
+		return groups, slices.Concat(mine, ownRules(dev), stunLines(in, o), rest, []string{"MATCH," + other}), nil
 	}
-	return groups, rulesFor(in.Mode, dev, mine, rest, match), nil
+	return groups, rulesFor(in.Mode, dev, mine, slices.Concat(stunLines(in, o), rest), match), nil
+}
+
+// stunPorts are the ports STUN servers listen on: the standard ones (RFC
+// 8489: 3478, and 5349 over TLS/DTLS) and Google's, which browsers and
+// many apps use by default.
+var stunPorts = []string{"3478", "5349", "19302-19309"}
+
+// stunDomains match the names STUN servers go by: a label "stun",
+// "stun1", "stun2"… followed by the rest of a name, as in
+// stun.l.google.com, stun1.l.google.com, stun.cloudflare.com and
+// global.stun.twilio.com. Two patterns, the name's first label and a later
+// one, with no parentheses, which a logic rule can't hold.
+var stunDomains = []string{`^stun[0-9]*\.`, `\.stun[0-9]*\.`}
+
+// lanSources stand for the LAN when the gateway's own network is unknown
+// (Input.GatewayLAN): the ranges a device on a LAN sends from.
+var lanSources = []string{"10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"}
+
+// blocksSTUN says whether the switch is in effect: under TUN, which brings
+// browsers' UDP to the rules, and in rule mode alone. In direct mode a
+// page leaves by this machine's address anyway, which is what STUN would
+// find; in global mode STUN leaves by the same exit as the page. Only rule
+// mode can send the two different ways.
+func blocksSTUN(in Input, o Options) bool {
+	return o.BlockSTUN && in.Tun && in.Mode == "rule"
+}
+
+// stunLines are the lines that refuse STUN, or none when the switch is
+// not in effect (blocksSTUN). They go after the way to this machine's own
+// networks (ownRules: the LAN, the tailnet) and before every route group's
+// rules, so that a STUN server under a site's name (stun.l.google.com
+// under google.com) is refused before that site's rule takes it. The lines
+// themselves also pass over private names and addresses and the tailnet's,
+// so that with those networks' rules turned off a STUN or TURN server on
+// the LAN (coturn, Jitsi) still answers. Both a server's name and its
+// ports are refused for UDP alone, which is what WebRTC's STUN uses, so
+// that TCP to them (TURN over TCP, a site on the same name) still goes by
+// the rules. With the gateway on, the lines hold for this machine's own
+// traffic alone, by leaving out what comes from the LAN it serves: 3478 is
+// also where game consoles test their NAT type.
+func stunLines(in Input, o Options) []string {
+	if !blocksSTUN(in, o) {
+		return nil
+	}
+	var notFrom string
+	if in.Gateway {
+		if in.GatewayLAN.IsValid() {
+			notFrom = ",(NOT,((SRC-IP-CIDR," + in.GatewayLAN.Masked().String() + ")))"
+		} else {
+			var lan []string
+			for _, src := range lanSources {
+				lan = append(lan, "(SRC-IP-CIDR,"+src+")")
+			}
+			notFrom = ",(NOT,((OR,(" + strings.Join(lan, ",") + "))))"
+		}
+	}
+	var rules []string
+	for _, d := range stunDomains {
+		rules = append(rules, "AND,((NETWORK,UDP),(DOMAIN-REGEX,"+d+"),(NOT,((GEOSITE,private)))"+notFrom+"),REJECT")
+	}
+	for _, port := range stunPorts {
+		rules = append(rules, "AND,((NETWORK,UDP),(DST-PORT,"+port+"),(NOT,((OR,((GEOIP,private),(IP-CIDR,"+tailnetRange+")))))"+notFrom+"),REJECT")
+	}
+	return rules
+}
+
+// tailnetRange is where Tailscale gives its nodes their addresses.
+const tailnetRange = "100.64.0.0/10"
+
+// withoutSTUNFilter is the fake-ip filter without the default entry that
+// keeps STUN servers' names out of fake-ip. With that entry their real
+// addresses come back, and a connection to one reaches the core as an
+// address alone, which the name rule can't match; without it the core
+// knows the name and refuses it. With the gateway on the entry stays: the
+// LAN's devices ask the same resolver, and a console's NAT test wants
+// STUN servers' real addresses. The port lines still refuse this
+// machine's own STUN then.
+func withoutSTUNFilter(filter []string) []string {
+	return slices.DeleteFunc(slices.Clone(filter), func(f string) bool { return f == "+.stun.*.*" })
 }
 
 // modeTarget is where a mode other than rule sends everything.
