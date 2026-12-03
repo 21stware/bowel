@@ -383,7 +383,7 @@ func TestSpawnTheLauncher(t *testing.T) {
 func TestStartCommand(t *testing.T) {
 	bin, src := fakeTun(t)
 	self, _ := os.Executable()
-	args := launcherArgs(appRef{1, 2, 3}, bin, CoreDir)
+	args := launcherArgs(appRef{1, 2, 3, 0}, bin, CoreDir)
 	sys, _ := windows.GetSystemDirectory()
 	cmd := filepath.Join(sys, "cmd.exe")
 	makeCurrent := func() {

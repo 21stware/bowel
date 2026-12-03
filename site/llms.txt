@@ -12,7 +12,7 @@ Facts an agent needs before acting:
 
 ## Gateway mode: set it up now
 
-Makes this computer (G) the gateway and DNS of other devices on the LAN (a TV, a console, a phone), on macOS and Linux. Not on Windows; not on musl systems (OpenWrt, Alpine).
+Makes this computer (G) the gateway and DNS of other devices on the LAN (a TV, a console, a phone), on macOS, Linux and Windows (Windows: manual only, no automatic addresses). Not on musl systems (OpenWrt, Alpine).
 
 ```bash
 bowel status --json                 # 1. running? "providers" > 0?

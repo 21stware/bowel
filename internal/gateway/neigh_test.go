@@ -26,3 +26,16 @@ func TestParseProcARP(t *testing.T) {
 		t.Fatalf("%v", m)
 	}
 }
+
+func TestParseWinARP(t *testing.T) {
+	m := parseWinARP("\r\nInterface: 192.168.1.20 --- 0x7\r\n  Internet Address      Physical Address      Type\r\n" +
+		"  192.168.1.1           a4-2b-b0-01-02-03     dynamic   \r\n" +
+		"  192.168.1.31          AA-BB-CC-DD-EE-FF     dynamic   \r\n" +
+		"  192.168.1.255         ff-ff-ff-ff-ff-ff     static    \r\n" +
+		"  224.0.0.22            01-00-5e-00-00-16     static    \r\n" +
+		"\r\n接口: 198.18.0.1 --- 0x14\r\n  Internet 地址         物理地址              类型\r\n" +
+		"  198.18.0.2            00-00-00-00-00-00     无效\r\n")
+	if len(m) != 2 || m[netip.MustParseAddr("192.168.1.1")] != "a4:2b:b0:01:02:03" || m[netip.MustParseAddr("192.168.1.31")] != "aa:bb:cc:dd:ee:ff" {
+		t.Errorf("%v", m)
+	}
+}

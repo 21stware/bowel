@@ -45,7 +45,7 @@ The desktop interface is built in Go and rendered directly via the GPU, with no 
 - **Built for developers' machines.** On macOS and Linux, Docker, the terminal and Git are set up in one click; npm, pip, Go and Cargo mirrors are measured and switched; the LAN, Tailscale and company VPNs go direct.
 - **A command line, a TUI and a daemon.** `bowel` drives the running app, with `--json` for scripts; `bowel tui` works over SSH; `bowel daemon` runs with no window.
 - **An MCP server for agents.** Claude Code and other agents read the state and troubleshoot connections, and ask you before they change anything.
-- **Gateway mode.** One Mac or Linux computer carries the TVs and consoles on the LAN.
+- **Gateway mode.** One computer carries the TVs and consoles on the LAN.
 
 ## Features
 
@@ -108,7 +108,7 @@ Sixteen skins that change the look of the whole interface.
 ### Other
 - **Custom rules**: Route specific domains, keywords, IP ranges, or GeoSite and GeoIP lists, and test where addresses go; a rule pasted in mihomo's syntax works too; on macOS, Windows, Linux and Android 10 or later, route by application too: add an App rule to a route group and all of that app's connections go through it.
 - **Measured exit locations**: Verify true exit locations through Cloudflare trace.
-- **Gateway mode** (macOS, Linux): Turn this computer into a LAN gateway for devices like TVs and consoles. The full guide, for people and agents, is [docs/gateway.md](docs/gateway.md).
+- **Gateway mode** (macOS, Linux; Windows without automatic addresses): Turn this computer into a LAN gateway for devices like TVs and consoles. The full guide, for people and agents, is [docs/gateway.md](docs/gateway.md).
 - **TUN** (macOS, Windows, Linux): Intercept traffic from applications that ignore system proxy settings.
 - **Developer tools** (macOS, Linux): Docker, the terminal and Git ignore the system proxy. Bowel lists which ones aren't connected, writes their own config in one click, and removes it cleanly when you undo.
 - **Download sources**: Measures the official source and each mirror for npm, pip, Go and Cargo, and switches in one click. When the current source stops answering, one click moves you to the fastest one that does, or sends it through a node again.
@@ -169,7 +169,7 @@ Some features depend on the platform:
 | | macOS | Windows | Linux | Android |
 | --- | --- | --- | --- | --- |
 | Takeover | System proxy or TUN | System proxy or TUN | System proxy (GNOME, KDE) or TUN | System VPN |
-| Gateway mode | Yes | No | Yes | No |
+| Gateway mode | Yes | Manual only | Yes | No |
 | Developer tools | Yes | No | Yes (zsh, bash) | No |
 | Scan QR codes on the screen | Yes | Yes | Yes | No |
 | Scan QR codes with the camera | Yes | No | No | Yes |

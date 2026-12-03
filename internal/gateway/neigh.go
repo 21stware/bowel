@@ -55,3 +55,27 @@ func normalMAC(s string) string {
 	}
 	return strings.Join(parts, ":")
 }
+
+// parseWinARP reads Windows' `arp -a`: under each adapter's heading,
+// "  192.168.1.31          aa-bb-cc-dd-ee-ff     dynamic". The headings
+// and the type are in the system's language; the two columns are not.
+// Broadcast and multicast entries are none of the devices.
+func parseWinARP(out string) map[netip.Addr]string {
+	m := map[netip.Addr]string{}
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) < 2 {
+			continue
+		}
+		a, err := netip.ParseAddr(f[0])
+		if err != nil || !a.Is4() || a.IsMulticast() || !strings.Contains(f[1], "-") {
+			continue
+		}
+		mac := normalMAC(strings.ReplaceAll(f[1], "-", ":"))
+		if len(mac) != 17 || mac == "ff:ff:ff:ff:ff:ff" || mac == "00:00:00:00:00:00" || strings.HasPrefix(mac, "01:00:5e") {
+			continue
+		}
+		m[a] = mac
+	}
+	return m
+}
