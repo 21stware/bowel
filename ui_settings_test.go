@@ -192,6 +192,54 @@ func TestSettingsWindow(t *testing.T) {
 			}
 		}
 
+		// A number is kept when the focus leaves it too, not only on Enter.
+		tt.SetSize(760, 2000) // the testing options are the page's last
+		tt.Frame()
+		for _, c := range []struct {
+			label string
+			typed string
+			got   func() int
+			want  int
+		}{
+			{"自动测速间隔", "60", func() int { return u.shownSettings().URLTestInterval }, 60},
+			{"切换容差", "80", func() int { return u.shownSettings().URLTestTolerance }, 80},
+		} {
+			f, ok := tt.AccessByRole(ui.RoleTextField, c.label)
+			if !ok {
+				t.Fatalf("no %s field", c.label)
+			}
+			tt.ClickAt(f.Bounds.X+f.Bounds.W/2, f.Bounds.Y+f.Bounds.H/2)
+			tt.Frame()
+			tt.Key(ui.Cmd, ui.KeyA)
+			tt.Type(c.typed)
+			tt.Frame()
+			tt.ClickAt(f.Bounds.X-200, f.Bounds.Y+f.Bounds.H/2) // the row's title, outside the field
+			tt.Frame()
+			tt.Frame()
+			if got := c.got(); got != c.want {
+				t.Errorf("%s %d after the focus left, want %d", c.label, got, c.want)
+			}
+		}
+		// Closing the window keeps the number being typed, as leaving it would.
+		f, ok = tt.AccessByRole(ui.RoleTextField, "健康检查间隔")
+		if !ok {
+			t.Fatal("no health check field")
+		}
+		tt.ClickAt(f.Bounds.X+f.Bounds.W/2, f.Bounds.Y+f.Bounds.H/2)
+		tt.Frame()
+		tt.Key(ui.Cmd, ui.KeyA)
+		tt.Type("120")
+		tt.Frame()
+		if got := u.shownSettings().HealthInterval; got != 600 {
+			t.Fatalf("health check interval %d while typing", got)
+		}
+		u.keepEdits() // what the window's OnClosed does
+		if got := u.shownSettings().HealthInterval; got != 120 {
+			t.Errorf("health check interval %d after the window closed, want 120", got)
+		}
+		tt.SetSize(760, 560)
+		tt.Frame()
+
 		// Restoring the defaults keeps the ports.
 		if err := tt.Click("关于"); err != nil {
 			t.Fatal(err)
