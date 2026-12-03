@@ -199,6 +199,10 @@ type ruleData struct {
 	Shown    string `json:"shown"`
 	Builtin  bool   `json:"builtin"`
 	Off      bool   `json:"off"`
+	// Resolvable is a rule of addresses, which may look names up to match;
+	// Resolve says it does (routes.UserRule.Resolve).
+	Resolvable bool `json:"resolvable,omitempty"`
+	Resolve    bool `json:"resolve,omitempty"`
 	// Unlisted is a rule of the user's whose GeoSite or GeoIP list the data
 	// doesn't have: it doesn't count until it does.
 	Unlisted bool `json:"unlisted,omitempty"`
@@ -390,7 +394,7 @@ func (x *bridge) routing() routingData {
 			d := serviceData{ID: sv.ID, Name: routes.ServiceTitle(sv), Builtin: sv.Builtin, Mine: sv.Mine, Off: sv.Off, Changed: sv.Changed, Rules: []ruleData{}, Except: sv.Except}
 			for _, l := range sv.Rules {
 				rd := ruleData{Text: l.Text, Kind: l.Kind, KindName: routes.KindName(l.Kind), Value: l.Value, Shown: l.Shown(), Builtin: l.Builtin, Off: l.Off,
-					Unlisted: !l.Builtin && l.User(sv).Unlisted()}
+					Resolvable: routes.Resolvable(l.Kind), Resolve: l.Resolve, Unlisted: !l.Builtin && l.User(sv).Unlisted()}
 				if live := !l.Off && !sv.Off; live {
 					rd.Ahead = !l.Builtin && covers != nil && covers(l.Text)
 					if sh, ok := shadows[routes.ShadowKey(sv.ID, l.Text)]; ok {
@@ -553,6 +557,10 @@ type parsedRule struct {
 	Error    string `json:"error,omitempty"`
 	KindName string `json:"kindName,omitempty"`
 	Value    string `json:"value,omitempty"`
+	// Resolvable: a rule of addresses, which may look names up to match.
+	// Resolve: the text says it does, a mihomo rule without no-resolve.
+	Resolvable bool `json:"resolvable,omitempty"`
+	Resolve    bool `json:"resolve,omitempty"`
 }
 
 func parseRule(kind, text string) parsedRule {
@@ -564,7 +572,7 @@ func parseRule(kind, text string) parsedRule {
 	if r.Kind == routes.KindPort {
 		v = routes.Rule{Kind: r.Kind, Value: r.Value}.Shown() // udp:3478 reads as UDP 3478
 	}
-	return parsedRule{KindName: routes.KindName(r.Kind), Value: v}
+	return parsedRule{KindName: routes.KindName(r.Kind), Value: v, Resolvable: routes.Resolvable(r.Kind), Resolve: r.Resolve}
 }
 
 // ---- what the pages change ----
@@ -685,11 +693,14 @@ func (x *bridge) routeOp(ctx context.Context, a callArgs) error {
 		return x.change(ctx, func(s *settings.Settings) { s.Routing.SplitService(s.Rules, a.ID) })
 	case "removeService":
 		return x.removeService(ctx, a.ID)
+	case "setResolve":
+		return x.setResolve(ctx, a.ID, a.Text, a.On)
 	case "addRule", "moveRule":
 		r, err := routes.ParseRule(a.Kind, a.Text, a.Route)
 		if err != nil {
 			return err
 		}
+		r.Resolve = r.Resolve || a.Resolve && routes.Resolvable(r.Kind)
 		if a.Op == "addRule" { // a rule moved here is one there already
 			if err := appRuleWorks(r); err != nil {
 				return err
@@ -707,7 +718,7 @@ func (x *bridge) routeOp(ctx context.Context, a callArgs) error {
 		}
 		return x.setRule(ctx, r, false)
 	case "editRule":
-		return x.editRule(ctx, a.Old, a.Kind, a.Text, a.Route)
+		return x.editRule(ctx, a.Old, a.Kind, a.Text, a.Route, a.Resolve)
 	case "removeRule":
 		r, err := routes.ParseRule(a.Kind, a.Text, a.Route)
 		if err != nil {
@@ -797,12 +808,14 @@ func appRuleWorks(r routes.UserRule) error {
 
 // editRule makes old match text by kind and go by route: in old's service
 // on the same group, in route's own rules on another. A rule another
-// service has, or this one already, is refused.
-func (x *bridge) editRule(ctx context.Context, old routes.UserRule, kind, text, route string) error {
+// service has, or this one already, is refused. resolve has a rule of
+// addresses look names up to match (routes.UserRule.Resolve).
+func (x *bridge) editRule(ctx context.Context, old routes.UserRule, kind, text, route string, resolve bool) error {
 	next, err := routes.ParseRule(kind, text, route)
 	if err != nil {
 		return err
 	}
+	next.Resolve = next.Resolve || resolve && routes.Resolvable(next.Kind)
 	if err := appRuleWorks(next); err != nil {
 		return err
 	}
@@ -820,6 +833,36 @@ func (x *bridge) editRule(ctx context.Context, old routes.UserRule, kind, text, 
 	x.reroute(ctx, old, "")
 	x.reroute(ctx, next, next.Route)
 	return nil
+}
+
+// setResolve says whether the rule of service id written text, one of
+// addresses, looks names up to match: a built-in's in the plan, the
+// user's in the rule itself.
+func (x *bridge) setResolve(ctx context.Context, id, text string, on bool) error {
+	for _, r := range x.routes() {
+		for _, sv := range r.Services {
+			if sv.ID != id {
+				continue
+			}
+			for _, l := range sv.Rules {
+				if l.Text != text || !routes.Resolvable(l.Kind) {
+					continue
+				}
+				if l.Builtin {
+					return x.change(ctx, func(s *settings.Settings) { s.Routing.SetResolve(id, text, on) })
+				}
+				old := l.User(sv)
+				next := old
+				next.Resolve = on
+				if err := x.change(ctx, func(s *settings.Settings) { s.Rules = routes.Edit(s.Rules, old, next) }); err != nil {
+					return err
+				}
+				x.reroute(ctx, next, next.Route)
+				return nil
+			}
+		}
+	}
+	return errors.New(i18n.T("没有这条规则", "No such rule"))
 }
 
 // reroute closes the open connections r matches that go elsewhere than the

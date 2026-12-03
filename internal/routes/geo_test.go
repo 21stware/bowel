@@ -44,7 +44,7 @@ func TestParseGeoRule(t *testing.T) {
 		{"", "domain,www.example.com", UserRule{Kind: KindDomain, Value: "www.example.com"}, ""},
 		{"", "DOMAIN-KEYWORD,Google,PROXY", UserRule{Kind: KindKeyword, Value: "google"}, ""},
 		{"", "IP-CIDR,10.1.2.0/16,DIRECT,no-resolve", UserRule{Kind: KindIP, Value: "10.1.0.0/16"}, ""},
-		{"", "IP-CIDR6,2001:db8::/32,DIRECT", UserRule{Kind: KindIP, Value: "2001:db8::/32"}, ""},
+		{"", "IP-CIDR6,2001:db8::/32,DIRECT", UserRule{Kind: KindIP, Value: "2001:db8::/32", Resolve: true}, ""}, // no no-resolve: it resolves
 		{"", "example.com:8443", UserRule{Kind: KindSuffix, Value: "example.com"}, ""}, // a port, not a kind
 
 		{KindGeo, "youtub", UserRule{}, "youtube、youtube-music"},

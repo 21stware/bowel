@@ -137,6 +137,7 @@ type Rule struct {
 	Value   string
 	Builtin bool // Moho's: it can be switched off, not deleted
 	Off     bool
+	Resolve bool // a rule of addresses that looks a name up (UserRule.Resolve)
 }
 
 // Shown is the rule as people read it: *.example.com for a suffix.
@@ -152,7 +153,7 @@ func (r Rule) Shown() string {
 
 // User is a rule of the user's as it is stored.
 func (r Rule) User(s Service) UserRule {
-	u := UserRule{Kind: r.Kind, Value: r.Value, Route: s.Group}
+	u := UserRule{Kind: r.Kind, Value: r.Value, Route: s.Group, Resolve: r.Resolve}
 	if !s.Mine {
 		u.Service = s.ID
 	}

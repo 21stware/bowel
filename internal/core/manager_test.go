@@ -438,3 +438,24 @@ func TestTunErrorFromCoreLog(t *testing.T) {
 		t.Fatalf("stopped: %q", got)
 	}
 }
+
+// TestResolvingRules: a rule of addresses set to resolve reaches the core
+// without no-resolve, the user's and a built-in's alike (#395).
+func TestResolvingRules(t *testing.T) {
+	var plan routes.Plan
+	plan.SetResolve("cn", "GEOIP,CN,no-resolve", true)
+	users := []routes.UserRule{{Kind: "ip", Value: "1.2.3.0/24", Route: "ai", Resolve: true}}
+	out, err := BuildConfig(Input{Routes: routes.Build(plan, users), Mode: "rule", MixedPort: 7899, ProbePort: 7900, TestURL: "x", UserRules: users})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(out)
+	for _, want := range []string{"- GEOIP,CN,DIRECT\n", "- IP-CIDR,1.2.3.0/24,AI 服务\n", "- GEOIP,private,DIRECT,no-resolve\n"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("config lacks %q:\n%s", strings.TrimSpace(want), s)
+		}
+	}
+	if strings.Contains(s, "GEOIP,CN,DIRECT,no-resolve") {
+		t.Error("国内网站's GeoIP rule still says no-resolve")
+	}
+}

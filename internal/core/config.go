@@ -704,9 +704,9 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 			if lockMode && !locked {
 				target = other
 			}
-			lines := []string{withTarget(l.Text, target)}
+			lines := []string{withTarget(l.Core(), target)}
 			if locked && target != "REJECT" {
-				if hold, ok := udpHold(l.Text); ok {
+				if hold, ok := udpHold(l.Core()); ok {
 					lines = append(lines, hold)
 				}
 			}

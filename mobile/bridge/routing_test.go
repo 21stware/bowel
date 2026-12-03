@@ -668,3 +668,48 @@ func TestSetScopePicks(t *testing.T) {
 		t.Fatal("node, region and provider filters should all apply")
 	}
 }
+
+// A rule of addresses resolves as the switch says: the user's in the rule,
+// set when it is added and kept through an edit, a built-in's in the plan.
+func TestSetResolve(t *testing.T) {
+	x := testBridge(t)
+	ctx := context.Background()
+	if err := x.routeOp(ctx, callArgs{Op: "addRule", Kind: routes.KindIP, Text: "10.9.0.0/16", Route: "direct", Resolve: true}); err != nil {
+		t.Fatal(err)
+	}
+	mine := routes.UserRule{Kind: routes.KindIP, Value: "10.9.0.0/16", Route: "direct", Resolve: true}
+	if got := x.set.Get().Rules; !slices.Equal(got, []routes.UserRule{mine}) {
+		t.Fatalf("added: %+v", got)
+	}
+	if err := x.routeOp(ctx, callArgs{Op: "editRule", Old: mine, Kind: routes.KindIP, Text: "10.8.0.0/16", Route: "direct", Resolve: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := x.set.Get().Rules; len(got) != 1 || !got[0].Resolve || got[0].Value != "10.8.0.0/16" {
+		t.Fatalf("edited: %+v", got)
+	}
+	if err := x.routeOp(ctx, callArgs{Op: "setResolve", ID: routes.MineID("direct"), Text: "IP-CIDR,10.8.0.0/16,no-resolve", On: false}); err != nil {
+		t.Fatal(err)
+	}
+	if got := x.set.Get().Rules; len(got) != 1 || got[0].Resolve {
+		t.Fatalf("switched off: %+v", got)
+	}
+	if err := x.routeOp(ctx, callArgs{Op: "setResolve", ID: "cn", Text: "GEOIP,CN,no-resolve", On: true}); err != nil {
+		t.Fatal(err)
+	}
+	var got []ruleData
+	for _, g := range x.routing().Groups {
+		for _, s := range g.Services {
+			for _, r := range s.Rules {
+				if s.ID == "cn" && r.Text == "GEOIP,CN,no-resolve" {
+					got = append(got, r)
+				}
+			}
+		}
+	}
+	if len(got) != 1 || !got[0].Resolvable || !got[0].Resolve {
+		t.Fatalf("国内网站's GeoIP rule: %+v", got)
+	}
+	if err := x.routeOp(ctx, callArgs{Op: "setResolve", ID: "cn", Text: "GEOSITE,cn", On: true}); err == nil {
+		t.Fatal("a GeoSite rule took resolve")
+	}
+}
