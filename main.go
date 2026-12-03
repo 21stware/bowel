@@ -40,6 +40,7 @@ func main() {
 	if !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
+	limitMemory()
 	app, err := newApp()
 	if err != nil {
 		log.Fatal(err)
