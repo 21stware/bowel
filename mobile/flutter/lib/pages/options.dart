@@ -49,6 +49,7 @@ List<CoreField> get _dns => [
   CoreField.lines('defaultNameservers', tr('解析 DNS 服务器的 DNS', 'DNS for resolving DNS servers')),
   CoreField.lines('fallback', tr('备用 DNS', 'Fallback DNS')),
   CoreField.lines('proxyNameservers', tr('解析节点地址的 DNS', 'DNS for node addresses')),
+  CoreField.lines('proxyNameserverPolicy', tr('按域名指定解析节点地址的 DNS', 'DNS for node addresses by domain'), sub: tr('每行一条：节点域名=服务器，其余节点照旧', 'One per line: node domain=server; other nodes stay as they are')),
   CoreField.lines('nameserverPolicy', tr('按域名指定 DNS', 'DNS by domain'), sub: tr('每行一条：域名=服务器', 'One per line: domain=server')),
   CoreField.text('fakeIpRange', tr('Fake IP 地址段', 'Fake IP range')),
   CoreField.lines('fakeIpFilter', tr('Fake IP 例外', 'Fake IP exceptions')),

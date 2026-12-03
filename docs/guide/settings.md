@@ -18,6 +18,7 @@ Bowel's own preferences; the core doesn't see them.
 | --- | --- | --- |
 | Language | The interface's language: 简体中文, 繁體中文, English, 日本語 | 简体中文 |
 | Skin | The whole interface's colors, type, corners and texture. Picking a skin also changes the theme color to the skin's own | Paper |
+| Skin motion | The decorations in a skin that move, such as Christmas's falling snow and twinkling lights, and Mr. Robot's blinking cursor. Off, they hold still and use no CPU. They also hold still while another app is in front, and when the system asks for reduced motion. This machine's own setting | On |
 | Appearance | System, Light or Dark. Some skins are dark only or light only, and then this row just says so | System |
 | Borders | The lines between the home board's blocks: Straight, or Twisted like the logo's | Straight |
 | Theme color | The color of buttons, switches and what is selected. Pick Lime, Indigo, Coral, Teal, Pink or Ink, or type `#RRGGBB` in the box beside them; an empty box is Ink | Lime |
@@ -121,7 +122,7 @@ How domains resolve to IPs. While TUN is on, the top of this page says "TUN is o
 
 ### With the built-in DNS off
 
-With the built-in DNS off and TUN off, the core still has a resolver, because nodes written as domains must be looked up before they can be dialled. It runs in the plain mode that answers real IPs; the enhanced mode, Fake-IP, bootstrap servers, fallback servers, Respect rules and Prefer HTTP/3 don't apply. Hosts, the nameserver policy, the servers for node names and the servers for direct connections still do.
+With the built-in DNS off and TUN off, the core still has a resolver, because nodes written as domains must be looked up before they can be dialled. It runs in the plain mode that answers real IPs; the enhanced mode, Fake-IP, bootstrap servers, fallback servers, Respect rules and Prefer HTTP/3 don't apply. Hosts, the nameserver policy, the servers and policy for node names and the servers for direct connections still do.
 
 ### fake-ip or redir-host
 
@@ -138,6 +139,7 @@ With the built-in DNS off and TUN off, the core still has a resolver, because no
 | Bootstrap servers | Resolve the servers above by name; must be IPs, at least one | `dns.default-nameserver` | `223.5.5.5`, `119.29.29.29` |
 | Fallback servers | Asked when the upstream answer looks wrong, as a foreign IP; may be empty | `dns.fallback` | Empty |
 | Servers for node names | Only resolve the nodes' addresses; may be empty | `dns.proxy-server-nameserver` | Empty |
+| Policy for node names | One `domain=server` per entry, only for those nodes' addresses, as `+.example.com=https://dns.example/dns-query`; other nodes stay as they are | `dns.proxy-server-nameserver-policy` | Empty |
 | Servers for direct connections | Resolve names that connect directly; empty uses the upstream servers, `system` the system's DNS | `dns.direct-nameserver`, with `direct-nameserver-follow-policy` | Empty |
 | Nameserver policy | One `domain=server` per entry, as `geosite:cn=223.5.5.5`; a domain may repeat | `dns.nameserver-policy` | Empty |
 | Respect rules | DNS queries follow the routing rules too; needs servers for node names | `dns.respect-rules` | Off |
@@ -149,6 +151,7 @@ Each set of servers has one job:
 - **Bootstrap servers** break the chicken-and-egg: an upstream given by name (`doh.pub`) has to be found by IP before it can be asked, so these must be IPs.
 - **Fallback servers** are asked again when the upstream's answer looks wrong, such as a foreign IP. Also, the names of a route group with the exit lock are asked of the fallback servers through that group's node; with none, of `1.1.1.1` and `8.8.8.8` over DoH, not of the upstream, since servers in mainland China asked from abroad are slow and answer for the wrong place.
 - **Servers for node names** only resolve the nodes' own addresses. Fill them in when your provider's node names are poisoned upstream, or when Respect rules is on: that sends DNS queries through the proxy, and a node has to be resolved before it can be reached, so that one lookup can't go through the proxy.
+- **Policy for node names** gives the nodes under some domains servers of their own and leaves every other node as it is. Use it when one provider's node names resolve only through its own DoH: `+.example.com=https://dns.example/dns-query` sends that provider's nodes to its DoH, and your other providers' nodes are not asked of it. Nodes the policy doesn't match go to the servers for node names, or to the upstream servers when those are empty.
 - **Servers for direct connections** resolve the names that the rules send direct. On a company network, some sites are only reachable at the addresses its own DNS gives: write `system`. While TUN is on, Bowel changes the system's DNS for a while (see Take over system DNS below), and `system` still means the network's own DNS.
 
 ### Hosts
@@ -276,7 +279,7 @@ Back up the settings, Providers, rules and rule sets to a local file or your own
 
 ### What a backup holds
 
-A backup is one `.bowel` file with the settings, the Providers (with subscription links and nodes), the rules and the rule sets they use. **This machine's own settings are left out**, and an import never replaces them: the takeover and the gateway, the mixed port and the HTTP and SOCKS ports, LAN connections (allowed addresses, authentication), the outbound interface, the TUN device's name, developer networks, the controller, the MCP change policy, the Tailscale node and the global shortcut. The WebDAV server and its password stay on this machine too.
+A backup is one `.bowel` file with the settings, the Providers (with subscription links and nodes), the rules and the rule sets they use. **This machine's own settings are left out**, and an import never replaces them: the takeover and the gateway, the mixed port and the HTTP and SOCKS ports, LAN connections (allowed addresses, authentication), the outbound interface, the TUN device's name, developer networks, the controller, the MCP change policy, the Tailscale node, the global shortcut and skin motion. The WebDAV server and its password stay on this machine too.
 
 ### Local file
 
@@ -340,10 +343,10 @@ Core options is part of the desktop's Core, DNS, Sniffing and GeoData pages, wit
 | --- | --- |
 | Basic | Log level, Default test URL, IPv6, Unified delay, TCP concurrency, Disable TCP Keep-Alive, Keep-Alive interval, TLS fingerprint |
 | Auto select | Test interval, Switch tolerance, Provider check interval |
-| DNS | DNS mode, DNS servers, DNS for resolving DNS servers (bootstrap), Fallback DNS, DNS for node addresses (servers for node names), DNS by domain, Fake IP range, Fake IP exceptions, Hosts, Route DNS requests by rules, Use Hosts, Use system Hosts, Prefer DoH/3, Flush DNS cache (while the VPN is on) |
+| DNS | DNS mode, DNS servers, DNS for resolving DNS servers (bootstrap), Fallback DNS, DNS for node addresses (servers for node names), DNS for node addresses by domain (policy for node names), DNS by domain, Fake IP range, Fake IP exceptions, Hosts, Route DNS requests by rules, Use Hosts, Use system Hosts, Prefer DoH/3, Flush DNS cache (while the VPN is on) |
 | Domain sniffing | As the desktop's Sniffing page |
 | Geo data | Auto update, Update interval, GeoIP, GeoSite and MMDB URLs, Update now |
 
 IPv6 on Android is a single switch: on is On, and there is no Auto; a setting carried over as Auto shows as on.
 
-Android doesn't have: Open at login, the global shortcut, Start hidden and the menu bar speed on the General page; the whole Inbound page (on a phone, takeover is the VPN); Process matching, Outbound interface and Download test file on the Core page; the Built-in DNS switch and servers for direct connections on the DNS page; and the TUN, Developer networks, Controller and MCP pages.
+Android doesn't have: Open at login, the global shortcut, Start hidden, the menu bar speed and Skin motion (the phone has no Christmas skin yet) on the General page; the whole Inbound page (on a phone, takeover is the VPN); Process matching, Outbound interface and Download test file on the Core page; the Built-in DNS switch and servers for direct connections on the DNS page; and the TUN, Developer networks, Controller and MCP pages.

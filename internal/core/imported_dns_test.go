@@ -25,6 +25,9 @@ dns:
     "+.corp.example": [10.0.0.2, 10.0.0.3]
     "geosite:cn,private": https://doh.pub/dns-query
     "rule-set:mine": 1.2.3.4
+  proxy-server-nameserver-policy:
+    "+.node.example": [https://dns-a.example/dns-query, https://dns-a.example/dns-query]
+    "rule-set:nodes": https://dns-b.example/dns-query
 hosts:
   nas.home: 192.168.1.9
   two.home: [10.0.0.1, 10.0.0.2]
@@ -48,10 +51,12 @@ func TestImportedDNS(t *testing.T) {
 		{"direct-nameserver", f.DirectNameservers, []string{"system"}},
 		{"fake-ip-filter", f.FakeIPFilter, []string{"*.lan", "geosite:private"}},
 		{"nameserver-policy", f.NameserverPolicy, []string{"+.corp.example=10.0.0.2", "+.corp.example=10.0.0.3", "geosite:cn,private=https://doh.pub/dns-query"}},
+		{"proxy-server-nameserver-policy", f.ProxyNameserverPolicy, []string{"+.node.example=https://dns-a.example/dns-query"}},
 		{"hosts", f.Hosts, []string{"nas.home=192.168.1.9", "two.home=10.0.0.1"}},
 		{"skipped", f.Skipped, []string{
 			"default-nameserver: system", "default-nameserver: https://doh.pub/dns-query",
 			"fake-ip-filter: rule-set:cn", "nameserver-policy: rule-set:mine",
+			"proxy-server-nameserver-policy: rule-set:nodes",
 			"hosts: bad.home", "hosts: two.home → 10.0.0.2",
 		}},
 	} {
@@ -66,7 +71,7 @@ func TestImportedDNS(t *testing.T) {
 	o.Fallback = []string{"9.9.9.9"}
 	mode, rng := o.DNSMode, o.FakeIPRange
 	took := f.Apply(&o)
-	if want := []string{"nameserver", "default-nameserver", "fallback", "proxy-server-nameserver", "direct-nameserver", "nameserver-policy", "fake-ip-filter", "hosts"}; !slices.Equal(took, want) {
+	if want := []string{"nameserver", "default-nameserver", "fallback", "proxy-server-nameserver", "proxy-server-nameserver-policy", "direct-nameserver", "nameserver-policy", "fake-ip-filter", "hosts"}; !slices.Equal(took, want) {
 		t.Errorf("took %q, want %q", took, want)
 	}
 	if err := o.Validate(); err != nil {

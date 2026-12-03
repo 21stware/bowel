@@ -33,6 +33,11 @@ type Settings struct {
 	// Skin is the interface's look as a whole: its paper and ink, faces,
 	// corners and texture (Skins). "" is the first, paper.
 	Skin string `json:"skin"`
+	// SkinStill holds what moves in a skin still: falling snow, lights
+	// that twinkle, a cursor that blinks. Moving, a skin paints the window
+	// again many times a second while it is in use, which some machines
+	// feel; still, it costs what a skin without motion does.
+	SkinStill bool `json:"skinStill"`
 	// HeroRoute is the route group the home's first card shows, to watch
 	// its exit and change its node: "" is the default route (其他流量).
 	// One that is gone shows the default route (Hero).
@@ -200,7 +205,7 @@ var Appearances = []string{"system", "light", "dark"}
 
 // Skins are the choices of Skin; the interface (skins.go) draws each.
 var Skins = []string{"paper", "broadsheet", "phosphor", "neon", "blueprint", "sakura",
-	"shanshui", "celadon", "dunhuang", "dusk", "aurora", "obsidian", "riso", "mrrobot", "machine", "samaritan"}
+	"shanshui", "celadon", "dunhuang", "dusk", "aurora", "obsidian", "riso", "mrrobot", "machine", "samaritan", "christmas"}
 
 // BorderStyles are the choices of Borders.
 var BorderStyles = []string{"straight", "twisted"}
@@ -341,6 +346,7 @@ func (s *Settings) takeMachine(from Settings) {
 	s.ExtController, s.ExtSecret = from.ExtController, from.ExtSecret
 	s.Tailnet = from.Tailnet
 	s.ToggleShortcut = from.ToggleShortcut // the keyboard's and the system's: ⌘ is Win elsewhere
+	s.SkinStill = from.SkinStill           // what this machine's GPU and the user's patience bear
 }
 
 // Portable is s as it is exported: the settings of the machine are the
