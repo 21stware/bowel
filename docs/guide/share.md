@@ -1,6 +1,6 @@
 # Sharing and links
 
-To give someone a provider, you send its link: the subscription link, or the node links you pasted in. This page covers how to share, which links Bowel understands, and what the coming `bowel://` links will look like. 中文版见 [share.zh-CN.md](share.zh-CN.md)。
+To give someone a provider, you send its link: the subscription link, or the node links you pasted in. This page covers how to share, which links Bowel understands, and Bowel's own `bowel://` links. 中文版见 [share.zh-CN.md](share.zh-CN.md)。
 
 ## Share a provider
 
@@ -29,7 +29,7 @@ A single `http(s)://` line is always taken as a subscription; to add an HTTP pro
 
 ### Other clients' install links
 
-The one-click import buttons and QR codes of many subscription services hold another client's install link. When you scan such a QR code on a computer, Bowel takes the subscription link out of it and adds that:
+The one-click import buttons and QR codes of many subscription services hold another client's install link. When you paste or scan one, on a computer or a phone, Bowel takes the subscription link out of it and adds that:
 
 | Link | What is taken |
 |---|---|
@@ -37,21 +37,23 @@ The one-click import buttons and QR codes of many subscription services hold ano
 | `clashx://`, `clash-meta://`, `mihomo://`, `stash://`, `clashmi://`, `flclash://` with `?url=` | the `url` parameter |
 | `sub://<subscription link in Base64>#name` (Shadowrocket) | the decoded link |
 
-For now only scanning on a computer does this; pasting an install link, or scanning it on the phone, isn't recognized yet. Paste what follows `url=` (URL-decoded) instead. Clicking such a link on a web page doesn't open Bowel either: Bowel registers no link scheme yet.
+Clicking such a link on a web page doesn't open Bowel: Bowel doesn't register `clash://` and the like, so as not to compete with other Clash clients you have installed. For one-click adding from a web page, use the `bowel://` link below.
 
-## bowel:// links (planned)
+Both need a version after 0.4.12; in earlier versions, paste what follows `url=` (URL-decoded) instead.
 
-This section is a design that has been agreed but not built: the current version does not take these links.
+## bowel:// links
 
 ```text
 bowel://add-provider?url=<subscription link>
-bowel://add-pack?url=<service pack link>
 ```
 
-- The `url` parameter is URL-encoded, and only `https://` links are taken.
-- `add-provider` adds a subscription; `add-pack` imports a service pack: a set of site rules, rule sets and apps, optionally with the route group settings it asks for. Links to a GitHub file page or a gist page are turned into their raw links.
-- **Nothing takes effect silently.** Any web page can trigger such a link, so Bowel only opens a window that names the source's domain and what would be added, and waits for you to confirm.
-- A setting will let Bowel take `clash://install-config` too. It is off by default, since it would compete for those links with other Clash clients you have installed.
-- Planned for Windows, macOS, Linux and Android, handled whether Bowel is already running or not.
+Clicking such a link (a button on a web page, a link in a chat) opens Bowel to add the subscription in it, starting Bowel first if it isn't running.
 
-If you need it, or have thoughts on the format, [open an issue](https://github.com/21stware/bowel/issues) on GitHub.
+- The `url` parameter is URL-encoded; only subscription links starting with `https://` are taken, and they can't carry a user name or password.
+- **Nothing takes effect silently.** Any web page can trigger such a link, so Bowel only opens Add a subscription, which says "A link asks to add a subscription from …". Add adds it; Cancel changes nothing. Add it only if you know the source.
+- A link that can't be used shows Can't open this link with the reason, such as "Only subscription addresses starting with https are taken".
+- It works on Windows, macOS, Linux and Android. On Windows the installer registers the scheme; a copy run without installing registers it itself the first time it starts.
+
+Agreed but not built yet: `bowel://add-pack?url=<service pack link>` to import a service pack (a set of site rules, rule sets and apps), which the current version answers with "This version of Bowel can't import service packs yet"; and a setting to let Bowel take `clash://install-config` as well, off by default.
+
+If you have thoughts on the format, [open an issue](https://github.com/21stware/bowel/issues) on GitHub.
