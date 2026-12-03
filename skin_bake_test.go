@@ -26,13 +26,13 @@ func bakedSkins() map[string]*pal {
 	return out
 }
 
-// textureImage is p's texture on its paper, w×h at scale 2, painted from
+// textureImage is p's texture on its paper, w×h DIPs at scale, painted from
 // place once its size has stood still.
-func textureImage(p *pal, place string, w, h int) *image.RGBA {
+func textureImage(p *pal, place string, w, h int, scale float32) *image.RGBA {
 	tt := ui.NewTester(func(c *ui.Context) {
 		ui.Box(c).Fill().Background(p.paper).Draw(func(pt *ui.Painter, r ui.Rect) { paintTexture(pt, r, p, place) })
 	}, w, h)
-	tt.SetScale(2)
+	tt.SetScale(scale)
 	tt.Advance(time.Second)
 	tt.Frame()
 	return tt.Image()
@@ -43,13 +43,15 @@ func textureImage(p *pal, place string, w, h int) *image.RGBA {
 // same size, and its gradients within a step of each channel.
 func TestBakedTextureLooksLive(t *testing.T) {
 	for name, p := range bakedSkins() {
-		for _, sz := range [][2]int{{1180, 760}, {220, 92}} {
+		for _, sz := range [][3]float32{{1180, 760, 2}, {220, 92, 2}, {1180, 760, 1.25}, {1180, 760, 1}} {
+			w, h, scale := int(sz[0]), int(sz[1]), sz[2]
 			live := *p
 			live.bake = false
-			want := textureImage(&live, "test-live", sz[0], sz[1])
-			got := textureImage(p, "test-baked-"+name, sz[0], sz[1])
-			if b := bakes["test-baked-"+name]; b == nil || b.key.scale != 2 {
-				t.Fatalf("%s: not baked at scale 2: %+v", name, b)
+			want := textureImage(&live, "test-live", w, h, scale)
+			got := textureImage(p, "test-baked-"+name, w, h, scale)
+			// At scale 1 the texture is painted live (paintTexture).
+			if b := bakes["test-baked-"+name]; scale != 1 && (b == nil || b.key.scale != scale) {
+				t.Fatalf("%s: not baked at scale %v: %+v", name, scale, b)
 			}
 			if want.Bounds() != got.Bounds() {
 				t.Fatalf("%s: bounds %v, want %v", name, got.Bounds(), want.Bounds())
@@ -67,7 +69,7 @@ func TestBakedTextureLooksLive(t *testing.T) {
 			}
 			mean := float64(total) / float64(len(want.Pix))
 			if mean > .35 || far > 20 {
-				t.Errorf("%s %dx%d: baked differs from live: mean %.3f per channel, %d channels off by more than 24", name, sz[0], sz[1], mean, far)
+				t.Errorf("%s %dx%d at %v: baked differs from live: mean %.3f per channel, %d channels off by more than 24", name, w, h, scale, mean, far)
 			}
 			delete(bakes, "test-baked-"+name)
 		}
@@ -87,6 +89,10 @@ func TestTextureBakedOnce(t *testing.T) {
 		n++
 		ui.Box(c.Key(itoa(n))).Fill().Draw(func(pt *ui.Painter, r ui.Rect) { paintTexture(pt, r, &p, "test-once") })
 	}, 800, 500)
+	// The tester paints its first frame at scale 1, live (paintTexture),
+	// and paints again as its scale changes: that frame bakes.
+	calls = 0
+	tt.SetScale(2)
 	defer delete(bakes, "test-once")
 	tt.Frame()
 	if calls != 1 {
@@ -107,12 +113,12 @@ func TestTextureBakedOnce(t *testing.T) {
 	if live == 0 {
 		t.Fatalf("resizing: no live paintings")
 	}
-	if k := bakes["test-once"].key; k.w != 800 {
-		t.Fatalf("resizing: baked again at %d px, want the old bake kept", k.w)
+	if k := bakes["test-once"].key; k.w != 1600 {
+		t.Fatalf("resizing: baked again at %d px, want the old bake kept (1600)", k.w)
 	}
 	tt.Advance(time.Second)
-	if k := bakes["test-once"].key; k.w != 830 {
-		t.Fatalf("still: baked at %d px, want 830", k.w)
+	if k := bakes["test-once"].key; k.w != 1660 {
+		t.Fatalf("still: baked at %d px, want 1660", k.w)
 	}
 	before := calls
 	for i := 0; i < 5; i++ {
@@ -171,6 +177,7 @@ func TestBakeDroppedForPlainSkin(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) {
 		ui.Box(c).Fill().Draw(func(pt *ui.Painter, r ui.Rect) { paintTexture(pt, r, p, "test-drop") })
 	}, 400, 300)
+	tt.SetScale(2)
 	defer delete(bakes, "test-drop")
 	tt.Frame()
 	if bakes["test-drop"] == nil {
