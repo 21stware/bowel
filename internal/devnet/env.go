@@ -229,7 +229,15 @@ func parseStatus(data []byte) Tailscale {
 			ts.Peers = append(ts.Peers, Peer{Name: name, FQDN: fqdn, IPs: p.TailscaleIPs})
 		}
 	}
-	slices.SortFunc(ts.Peers, func(a, b Peer) int { return strings.Compare(a.FQDN+a.Name, b.FQDN+b.Name) })
+	// Peers may share a name (a tailnet with Funnel on has a score of
+	// "funnel-ingress-node"): their addresses settle the order, else the
+	// map's walk would change the config at every check.
+	slices.SortFunc(ts.Peers, func(a, b Peer) int {
+		if c := strings.Compare(a.FQDN+a.Name, b.FQDN+b.Name); c != 0 {
+			return c
+		}
+		return slices.CompareFunc(a.IPs, b.IPs, netip.Addr.Compare)
+	})
 	return ts
 }
 
