@@ -39,6 +39,7 @@ PAGES = [
     ("install", "docs/guide/install", "guide"),
     ("routes", "docs/guide/routes", "guide"),
     ("takeover", "docs/guide/takeover", "guide"),
+    ("settings", "docs/guide/settings", "guide"),
     ("headscale", "docs/guide/headscale", "guide"),
     ("chain", "docs/guide/chain", "guide"),
     ("faq", "docs/guide/faq", "guide"),
