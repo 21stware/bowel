@@ -12,7 +12,8 @@ They are also on the website, at [bowel.dev/en/docs/](https://bowel.dev/en/docs/
 - [Tailscale and Headscale](headscale.md): using Bowel alongside a tailnet on a computer, and Android's built-in Tailscale node on a self-hosted Headscale
 - [Proxy chains (composite nodes)](chain.md): going in by an entry node and out by a landing node, such as an airport node in front of your own home line or VPS; UDP, what a broken chain says, `dialer-proxy` in your own config
 - [Sharing and links](share.md): sharing a provider, the subscription and node links Bowel understands, other clients' install links, the planned `bowel://` links
-- [Questions](faq.md): moving from another Clash client, protocols, data, the license
+- [Questions](faq.md): moving from another Clash client, protocols, the order of route groups, DNS for nodes, the traffic tests use, no network after takeover goes off, data, the license
+- [When something goes wrong](troubleshooting.md): what each message Bowel shows means and what to do, by its exact words: subscriptions, the core, takeover and TUN, nodes, updates, Android; reading the core log, and what to attach to an issue
 
 ## Reference
 
