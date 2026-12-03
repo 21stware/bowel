@@ -523,7 +523,7 @@ type mcpNode struct {
 	// answer. Absent when untested, when the test passed or the site
 	// refused, and while the cause is being looked up.
 	Error string `json:"error,omitempty"`
-	Where         string `json:"where,omitempty"`
+	Where string `json:"where,omitempty"`
 }
 
 // mcpSite is one of a route's test sites, as the node the route uses did
