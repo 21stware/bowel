@@ -12,7 +12,7 @@ They are also on the website, at [bowel.dev/en/docs/](https://bowel.dev/en/docs/
 - [Home, Log and the menu bar](activity.md): the home cards and the exit map, filtering and closing connections, sending a site by another group, the core log, the menu bar panel and speed, the global shortcut, backup
 - [Takeover, TUN and the exit lock](takeover.md): the system proxy and TUN, what TUN asks for on each system, locking a group's exit
 - [Settings reference](settings.md): what each setting in the Settings window does, its default and its mihomo key, and which ones Android has
-- [Tailscale and Headscale](headscale.md): using Bowel alongside a tailnet on a computer, and Android's built-in Tailscale node on a self-hosted Headscale
+- [Mesh networks and VPNs](headscale.md): using Bowel alongside Tailscale, WireGuard, ZeroTier, EasyTier and company VPNs, Android's built-in Tailscale node on a self-hosted Headscale, and WireGuard as a node
 - [Android](android.md): the system VPN and always-on VPN, the Quick Settings tile, apps that skip Bowel, TV boxes and setting them up from a phone, backup to a file or WebDAV, where things are
 - [Proxy chains (composite nodes)](chain.md): going in by an entry node and out by a landing node, such as an airport node in front of your own home line or VPS; UDP, what a broken chain says, `dialer-proxy` in your own config
 - [Sharing and links](share.md): sharing a provider, the subscription and node links Bowel understands, other clients' install links, `bowel://` links

@@ -10,6 +10,10 @@
 
 和 mihomo 内核一致：Shadowsocks、ShadowsocksR、VMess、VLESS（含 Reality）、Trojan、Hysteria 和 Hysteria2、TUIC、WireGuard、AnyTLS、Snell、Mieru、SOCKS5 和 HTTP，可以来自订阅、Clash 配置，或 `vless://`、`hy2://`、`trojan://` 这样的节点链接。
 
+## 能和 Tailscale、WireGuard 或公司 VPN 一起用吗？
+
+能。电脑上照常开着它们的客户端，组网和 VPN 的网段、分流的 DNS 会自动认出来，不走代理节点。Android 同时只能有一个 VPN，所以 Tailscale 用 Bowel 内置的节点，WireGuard 作为节点导入。见[组网与 VPN](headscale.zh-CN.md)。
+
 ## 延迟最低的节点打不开 ChatGPT 或 Claude
 
 回应快的节点，也可能正是这些服务拒绝的出口。「AI 服务」路由组按 OpenAI 和 Anthropic 的 API 测速，被拒绝的节点标为「被拒绝」，自动选择不会选它；想按 Claude 而不是 OpenAI 来选，把 Anthropic 的站点设为主目标。见[节点为什么显示「被拒绝」](routes.zh-CN.md#节点为什么显示被拒绝)。
