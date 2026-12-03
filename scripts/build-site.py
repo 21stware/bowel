@@ -14,8 +14,16 @@ the Chinese: {"中文": {"zh-Hant": "…", "ja": "…"}}. Their pages are the
 Chinese one with every string looked up there, and the build stops at a
 string the table lacks or one the page no longer has.
 
-The documentation under /docs/ and /en/docs/ is made from docs/ by
-site_docs.py, which needs Python-Markdown (scripts/site-requirements.txt).
+The documentation under /docs/ and /en/docs/ is made from docs/ by the
+Fumadocs app in docs-site/ (site_docs.py runs it), which needs Node.js:
+the version in docs-site/.nvmrc, and its packages as package-lock.json
+pins them. To build the whole site, landing page and docs, into build/site/:
+
+    python3 scripts/build-site.py
+
+It installs the docs' packages (npm ci) when they are missing. To serve
+the result: python3 -m http.server -d build/site. A page is added to the
+docs by writing it in docs/ and listing it in docs-site/pages.ts.
 """
 import json
 import re

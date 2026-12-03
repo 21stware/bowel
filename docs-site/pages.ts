@@ -1,0 +1,37 @@
+/**
+ * The documentation's pages, in the order the sidebar lists them, under
+ * their sections. This is the one list to change when a page is added.
+ *
+ * A page is a Markdown file in docs/, written once per language beside each
+ * other: `src: 'docs/guide/faq'` is docs/guide/faq.md in English and
+ * docs/guide/faq.zh-CN.md in Chinese. A page with one language only is shown
+ * in it on both sites, with a line saying so. `slug` is its address:
+ * /docs/<slug>/ in Chinese and /en/docs/<slug>/ in English; the first page
+ * (slug '') is /docs/ itself.
+ */
+export const SECTIONS: Section[] = [
+  {
+    title: { zh: '使用指南', en: 'Guide' },
+    pages: [
+      { slug: '', src: 'docs/guide/README' },
+      { slug: 'install', src: 'docs/guide/install' },
+      { slug: 'routes', src: 'docs/guide/routes' },
+      { slug: 'takeover', src: 'docs/guide/takeover' },
+      { slug: 'headscale', src: 'docs/guide/headscale' },
+      { slug: 'chain', src: 'docs/guide/chain' },
+      { slug: 'faq', src: 'docs/guide/faq' },
+    ],
+  },
+  {
+    title: { zh: '参考', en: 'Reference' },
+    pages: [
+      { slug: 'cli', src: 'docs/cli' },
+      { slug: 'gateway', src: 'docs/gateway' },
+    ],
+  },
+];
+
+export interface Section {
+  title: { zh: string; en: string };
+  pages: { slug: string; src: string }[];
+}
