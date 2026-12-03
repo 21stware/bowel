@@ -588,6 +588,25 @@ class AppState extends ChangeNotifier {
 
   Future<bool> addProvider(String input) async => await addLink(input) == null;
 
+  /// Shows what a bowel://add-provider link asks to add, and adds it with
+  /// addLink once confirmed (pages/providers.dart linkSheet); set by main.
+  void Function(String url, String host)? onAddLink;
+
+  /// The bowel:// link Android opened the app with, if any. Any web page can
+  /// open one, so it is only shown here: nothing is added until confirmed.
+  Future<void> takeLink() async {
+    final raw = await Shell.instance.takeLink();
+    if (raw == null || raw.isEmpty) return;
+    final out = await ask('parseLink', {'input': raw});
+    if (out is! Map) return;
+    final why = out['error'] as String?;
+    if (why != null) {
+      _toast(why, ms: 5000);
+      return;
+    }
+    onAddLink?.call(out['url'] as String, out['host'] as String? ?? '');
+  }
+
   /// addProvider, saying why not: null when it was added.
   Future<String?> addLink(String input) async {
     final text = input.trim();
@@ -1032,7 +1051,10 @@ class AppState extends ChangeNotifier {
     _lifecycle = AppLifecycleListener(onStateChange: (state) {
       _front = state == AppLifecycleState.resumed;
       _tellShown();
-      if (_front) _updateOnResume();
+      if (_front) {
+        _updateOnResume();
+        takeLink();
+      }
     });
     _clearSamples();
     await core.call('conns', {'on': true});
@@ -1043,6 +1065,7 @@ class AppState extends ChangeNotifier {
       _applyView(view);
     }
     scheduleUpdateChecks();
+    takeLink();
   }
 
   void _clearSamples() {

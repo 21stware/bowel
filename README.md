@@ -151,7 +151,7 @@ Or download the file for your platform from [Releases](https://github.com/21stwa
 
 | Platform | File | Needs |
 | --- | --- | --- |
-| macOS | `bowel-<version>-arm64.dmg` | macOS 12 or later, Apple silicon |
+| macOS | `bowel-<version>-arm64.dmg`, or `-amd64.dmg` for Intel | macOS 12 or later, Apple silicon or Intel |
 | Windows | `bowel-setup-<version>-amd64.exe` or `-arm64.exe` | x64 or Arm64 |
 | Linux | `bowel_<version>_<arch>.deb`, `bowel-<version>-1.<rpm arch>.rpm` or `bowel-<version>-linux-<arch>.tar.gz` | amd64 or arm64 |
 | Android | `bowel-<version>-android-arm64.apk`, or `-armv7.apk` for 32-bit TV boxes | Android 8.0 or later, arm64 or armv7 |
@@ -250,7 +250,7 @@ The Flutter app's translation table and skins are written from the desktop's Go,
 
 - How it works and where the code is: [docs/architecture.md](docs/architecture.md)
 - The product's information architecture: [docs/product-ia.md](docs/product-ia.md)
-- The website is static, in `site/`; open `site/index.html` to preview it. Its docs are made from the Markdown in `docs/guide/` (and `docs/cli*.md`, `docs/gateway.md`): `pip install -r scripts/site-requirements.txt`, then `python3 scripts/build-site.py` writes the whole site to `build/site/`. Changes go live when they reach `main`. A change to how Bowel is used updates its page in `docs/guide/`, in both languages, in the same pull request.
+- The website is static, in `site/`; open `site/index.html` to preview it. Its docs are made from the Markdown in `docs/guide/` (and `docs/cli*.md`, `docs/gateway.md`) by the Fumadocs app in `docs-site/`, whose `pages.ts` lists them in order: with Node.js 22, `python3 scripts/build-site.py` writes the whole site to `build/site/`. Changes go live when they reach `main`. A change to how Bowel is used updates its page in `docs/guide/`, in both languages, in the same pull request.
 - To release, set the version in `mygo.json` and push a matching tag, such as `v0.2.0`. GitHub Actions builds macOS, Windows, Linux and Android and publishes them as one release. iOS builds only when the workflow is run by hand, and isn't published.
 
 Bowel was called Moho. The Go module is still `github.com/oboo/moho` and the bundle identifier `dev.moho.app`, which keeps macOS's camera and screen-recording permissions. On first launch the data in `~/Library/Application Support/Moho` moves to `…/bowel`.

@@ -147,7 +147,7 @@ Veya platformunuz için dosyayı [Releases](https://github.com/21stware/bowel/re
 
 | Platform | Dosya | Gereksinim |
 | --- | --- | --- |
-| macOS | `bowel-<version>-arm64.dmg` | macOS 12 veya üzeri, Apple silicon |
+| macOS | `bowel-<version>-arm64.dmg`, Intel için `-amd64.dmg` | macOS 12 veya üzeri, Apple silicon veya Intel |
 | Windows | `bowel-setup-<version>-amd64.exe` veya `-arm64.exe` | x64 veya Arm64 |
 | Linux | `bowel_<version>_<arch>.deb`, `bowel-<version>-1.<rpm arch>.rpm` veya `bowel-<version>-linux-<arch>.tar.gz` | amd64 veya arm64 |
 | Android | `bowel-<version>-android-arm64.apk`, 32 bit TV kutuları için `-armv7.apk` | Android 8.0 veya üzeri, arm64 veya armv7 |
@@ -246,7 +246,7 @@ Flutter uygulamasının çeviri tablosu ve temaları masaüstünün Go kodundan 
 
 - Nasıl çalıştığı ve kodun nerede olduğu: [docs/architecture.md](docs/architecture.md)
 - Ürünün bilgi mimarisi: [docs/product-ia.md](docs/product-ia.md)
-- Web sitesi statiktir ve `site/` içindedir; önizlemek için `site/index.html` dosyasını açın. Belgeleri `docs/guide/` içindeki Markdown dosyalarından (ve `docs/cli*.md`, `docs/gateway.md`) oluşturulur: `pip install -r scripts/site-requirements.txt`, ardından `python3 scripts/build-site.py` tüm siteyi `build/site/` içine yazar. Değişiklikler `main` dalına ulaştığında yayına girer. Bowel'ın nasıl kullanıldığına dair bir değişiklik, aynı pull request içinde her iki dildeki `docs/guide/` sayfasını da günceller.
+- Web sitesi statiktir ve `site/` içindedir; önizlemek için `site/index.html` dosyasını açın. Belgeleri `docs/guide/` içindeki Markdown dosyalarından (ve `docs/cli*.md`, `docs/gateway.md`) `docs-site/` içindeki Fumadocs uygulamasıyla oluşturulur; sayfaların sırası onun `pages.ts` dosyasındadır: Node.js 22 kuruluyken `python3 scripts/build-site.py` tüm siteyi `build/site/` içine yazar. Değişiklikler `main` dalına ulaştığında yayına girer. Bowel'ın nasıl kullanıldığına dair bir değişiklik, aynı pull request içinde her iki dildeki `docs/guide/` sayfasını da günceller.
 - Sürüm yayınlamak için `mygo.json` içinde sürümü ayarlayın ve `v0.2.0` gibi eşleşen bir etiket (tag) gönderin. GitHub Actions macOS, Windows, Linux ve Android sürümlerini derler ve tek bir sürüm olarak yayınlar. iOS yalnızca iş akışı elle çalıştırıldığında derlenir ve yayınlanmaz.
 
 Bowel eskiden Moho olarak adlandırılıyordu. Go modülü hâlâ `github.com/oboo/moho` ve paket kimliği `dev.moho.app` şeklindedir; bu da macOS'in kamera ve ekran kaydı izinlerini korur. İlk açılışta `~/Library/Application Support/Moho` içindeki veriler `…/bowel` konumuna taşınır.

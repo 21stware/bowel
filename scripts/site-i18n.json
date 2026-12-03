@@ -31,9 +31,13 @@
     "zh-Hant": "管理節點、路由和規則，查看每條連線，還有十六種外觀主題可選。",
     "ja": "ノード、ルート、ルールを管理し、すべての接続を確認できます。スキンは 16 種類から選べます。"
   },
-  "下载 macOS 版": {
-    "zh-Hant": "下載 macOS 版",
-    "ja": "macOS 版をダウンロード"
+  "下载 Apple 芯片版": {
+    "zh-Hant": "下載 Apple 晶片版",
+    "ja": "Apple シリコン版をダウンロード"
+  },
+  "下载 Intel 版": {
+    "zh-Hant": "下載 Intel 版",
+    "ja": "Intel 版をダウンロード"
   },
   "或用 Homebrew 安装": {
     "zh-Hant": "或用 Homebrew 安裝",
@@ -43,9 +47,9 @@
     "zh-Hant": "拷貝",
     "ja": "コピー"
   },
-  "macOS 12 或更新版本，Apple 芯片。安装包用 Developer ID 签名，并经过 Apple 公证。": {
-    "zh-Hant": "macOS 12 或以上版本，Apple 晶片。安裝檔以 Developer ID 簽署，並經過 Apple 公證。",
-    "ja": "macOS 12 以降、Apple シリコン。Developer ID で署名し、Apple の公証を受けています。"
+  "macOS 12 或更新版本，Apple 芯片或 Intel。安装包用 Developer ID 签名，并经过 Apple 公证。": {
+    "zh-Hant": "macOS 12 或以上版本，Apple 晶片或 Intel。安裝檔以 Developer ID 簽署，並經過 Apple 公證。",
+    "ja": "macOS 12 以降、Apple シリコンまたは Intel。Developer ID で署名し、Apple の公証を受けています。"
   },
   "下载 x64 版": {
     "zh-Hant": "下載 x64 版",

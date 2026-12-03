@@ -35,6 +35,12 @@ if [ "$OS" = darwin ]; then
   BIN="dev.moho.app.core.bin"
   rm -f "$DEST/mihomo" # the name before; mygo would bundle it as well
 fi
+if [ "$OS-$ARCH" = darwin-amd64 ]; then
+  # The default amd64 build needs AVX2 (x86-64-v3), which Rosetta does not
+  # run and some Intel Macs that run macOS 12, like the 2013 Mac Pro, lack.
+  MIHOMO_VARIANT="${MIHOMO_VARIANT-v1}"
+  ASSET="mihomo-$OS-$ARCH${MIHOMO_VARIANT:+-$MIHOMO_VARIANT}-$VERSION.gz"
+fi
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 fetch MetaCubeX/mihomo "$VERSION" "$ASSET" "$TMP/$ASSET"
 # Each step is on its own line so that set -e stops the script when one fails

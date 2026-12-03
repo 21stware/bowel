@@ -9,6 +9,8 @@ Takeover is how traffic gets into Bowel. On the desktop there are two ways, swit
 
 On macOS and Linux, Developer tools also sets up Docker, the terminal and Git one by one: Bowel lists which aren't connected, writes their own config in one click, and removes it cleanly when you undo.
 
+TUN's stack, strict route, MTU and DNS takeover are set in Settings › TUN; see the [settings reference](settings.md#tun).
+
 ### What TUN asks for
 
 TUN asks for an administrator once, the first time you turn it on: macOS in its own dialog, Windows in a User Account Control prompt, Linux through polkit (`pkexec`).

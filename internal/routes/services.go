@@ -141,8 +141,11 @@ type Rule struct {
 
 // Shown is the rule as people read it: *.example.com for a suffix.
 func (r Rule) Shown() string {
-	if r.Kind == KindSuffix {
+	switch r.Kind {
+	case KindSuffix:
 		return "*." + r.Value
+	case KindPort:
+		return portShown(r.Value)
 	}
 	return r.Value
 }
@@ -158,6 +161,12 @@ func (r Rule) User(s Service) UserRule {
 
 // ruleOf reads a line of mihomo's back into a Rule.
 func ruleOf(text string) Rule {
+	if network, ports, ok := PortRule(text); ok {
+		if network != "" {
+			ports = network + ":" + ports
+		}
+		return Rule{Text: text, Kind: KindPort, Value: ports}
+	}
 	kind, rest, _ := strings.Cut(text, ",")
 	value, _, _ := strings.Cut(rest, ",")
 	r := Rule{Text: text, Value: value}

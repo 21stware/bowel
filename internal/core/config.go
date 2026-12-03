@@ -889,6 +889,15 @@ func isLocked(all []routes.Route, id string) bool {
 // QUIC falls back to TCP, which the node carries. TCP fails its first
 // condition at once. False for a rule it can't be written for.
 func udpHold(rule string) (string, bool) {
+	// A rule for ports held to a network is a logic rule already, which
+	// logicSafe can't take: TCP's has no UDP to hold, UDP's is held by
+	// its ports.
+	if network, ports, ok := routes.PortRule(rule); ok && network != "" {
+		if network == "tcp" {
+			return "", false
+		}
+		rule = "DST-PORT," + ports
+	}
 	sub, ok := logicSafe(rule)
 	if !ok {
 		return "", false

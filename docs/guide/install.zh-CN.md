@@ -24,7 +24,7 @@ curl -fsSL https://21stware.github.io/packages/install.sh | sh
 
 | 平台 | 文件 | 要求 |
 | --- | --- | --- |
-| macOS | `bowel-<版本>-arm64.dmg` | macOS 12 或更新版本，Apple 芯片 |
+| macOS | `bowel-<版本>-arm64.dmg`，Intel 用 `-amd64.dmg` | macOS 12 或更新版本，Apple 芯片或 Intel |
 | Windows | `bowel-setup-<版本>-amd64.exe` 或 `-arm64.exe` | x64 或 Arm64 |
 | Linux | `bowel_<版本>_<架构>.deb`、`bowel-<版本>-1.<rpm 架构>.rpm` 或 `bowel-<版本>-linux-<架构>.tar.gz` | amd64 或 arm64 |
 | Android | `bowel-<版本>-android-arm64.apk`，32 位电视盒子用 `-armv7.apk` | Android 8.0 或更新版本，arm64 或 armv7 |
@@ -37,7 +37,7 @@ curl -fsSL https://21stware.github.io/packages/install.sh | sh
 
 ## 开始使用
 
-1. **添加提供商。** 在「提供商」里点「添加提供商」，填入订阅链接、`vless://`、`hy2://` 这样的节点链接、Clash 或 mihomo 的 YAML 配置文件，或者扫二维码。每个来源都会显示用量和到期时间。如果它是一份自带路由组和规则的完整配置，Bowel 会问你是按它的路由分流，还是只用它的节点。
+1. **添加提供商。** 在「提供商」里点「添加提供商」，填入订阅链接、`vless://`、`hy2://` 这样的节点链接、Clash 或 mihomo 的 YAML 配置文件，或者扫二维码。每个来源都会显示用量和到期时间。如果它是一份自带路由组和规则的完整配置，Bowel 会问你是按它的路由分流，还是只用它的节点。改名、停用、更新和分享见[提供商](providers.zh-CN.md)。
 2. **打开接管。** 在首页，或者在菜单栏（Windows 和 Linux 上是系统托盘）里打开。默认是设置系统代理；不读系统代理的程序要用 TUN。两者见[接管、TUN 与出口锁定](takeover.zh-CN.md)。Android 上的接管就是系统 VPN。
 3. **按用途选节点。** AI 服务、流媒体、开发和其他流量是各自独立的路由组，各用各的节点，可以手动选，也可以按速度自动选：见[路由组与节点](routes.zh-CN.md)。
 
@@ -60,7 +60,7 @@ curl -fsSL https://21stware.github.io/packages/install.sh | sh
 | 不走 Bowel 的 App（排除列表） | 没有 | 没有 | 没有 | 支持，重新连接后生效 |
 | 测下载 | 支持 | 支持 | 支持 | 不支持 |
 
-各系统底下具体怎么做、各自试到了什么程度，见 [platform parity](../platform-parity.md)（英文）。
+各平台缺少什么、各自试到了什么程度，见[已知限制](limits.zh-CN.md)；Android 特有的功能见 [Android](android.zh-CN.md)。各系统底下具体怎么做，见 [platform parity](../platform-parity.md)（英文）。
 
 ## 接下来
 
