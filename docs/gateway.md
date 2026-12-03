@@ -57,6 +57,8 @@ The same switch, **设置 → 网关模式**, or `bowel gateway on`. Nothing is 
 
 When the gateway goes off, or the core stops, it puts back what it changed: forwarding only on the adapters it turned it on for, and its rule. The change to forwarding lasts until a restart at most.
 
+While the gateway is on, TUN takes only the fake IPs (`198.18.0.0/16` unless you changed the range), not the whole internet. Windows forwards only what arrives on an adapter that forwards, and an adapter that forwards ignores which adapter a program binds its connections to: with TUN taking everything, the core's own connections, to its nodes and for DIRECT, would come back into TUN and nothing would get out. The devices ask the gateway for names and get fake IPs, so what they open by name goes through Bowel and its rules. What a device sends to an address it didn't get from the gateway (an app with its own DNS, or a fixed IP) goes on to the router, past the proxy. The same holds for this computer itself while the gateway is on: what isn't opened by name through TUN's DNS goes direct, unless the system proxy takes it.
+
 Automatic (Bowel handing out addresses) is not on Windows yet.
 
 ### Linux server, no desktop
@@ -266,6 +268,7 @@ The value forwarding had before is kept in `gateway-before.json` in the data fol
 - **A device is known by its address.** That is all the core sees of it, and a route goes by it. One pointed by hand shows without a name; one that got its address from Bowel shows the name it gave. Its route follows its hardware address to a new address only once the device has used the gateway or renewed a lease there; until then it waits.
 - **Left out means direct for a device pointed by hand.** Bowel can only take a device out of the gateway in automatic, by its DHCP answer.
 - **Not on musl systems** (OpenWrt, Alpine). **On Windows, manual only**: automatic needs a DHCP server Bowel does not have there yet, and the device list shows no hardware names Bowel handed out.
+- **On Windows, by name only.** TUN takes only the fake IPs while the gateway is on ([why](#windows)): a device's connections to addresses it didn't get from the gateway's DNS go to the router directly, and so do this computer's own outside the system proxy.
 - Connections show the app as unknown for other devices: Bowel can only name programs of the computer it runs on.
 
 ## Turn it off

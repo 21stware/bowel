@@ -3,6 +3,7 @@ package gateway
 import (
 	"errors"
 	"net"
+	"net/netip"
 	"runtime"
 	"sync"
 	"time"
@@ -120,7 +121,20 @@ func (w *windowsOS) KeepAwake() (func(), error) {
 	return func() { once.Do(func() { close(quit); <-done }) }, nil
 }
 
-func (w *windowsOS) AnswersDNS(addr string) bool { return answersDNS(addr, time.Second) }
+// AnswersDNS asks addr, and when nothing answers, looks at what is bound
+// to its port instead. TUN's strict route, which keeps the system's
+// queries from going around TUN, drops every query to port 53 that
+// doesn't go through TUN but the core's own, this app's to the gateway's
+// address among them, while the devices' come in and are answered: an
+// unanswered query then says nothing of them. The core bound to the port,
+// with nothing that would take the devices' queries before it, does.
+func (w *windowsOS) AnswersDNS(addr string) bool {
+	if answersDNS(addr, time.Second) {
+		return true
+	}
+	ap, err := netip.ParseAddrPort(addr)
+	return err == nil && coreTakesDNS(ap.Addr(), udpListeners(ap.Port()))
+}
 
 // onLAN says whether an adapter can be on the LAN: Ethernet or Wi-Fi, as
 // Windows has it.

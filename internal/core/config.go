@@ -467,6 +467,9 @@ func BuildConfig(in Input) ([]byte, error) {
 		if len(dev.TunExclude) > 0 {
 			tun["route-exclude-address"] = dev.TunExclude
 		}
+		if in.Gateway && gatewayFakeIPOnly {
+			tun["route-address"] = []string{fakeIPPrefix(o.FakeIPRange)}
+		}
 		cfg["tun"] = tun
 	}
 	gateway := in.Tun && in.Gateway
@@ -847,6 +850,31 @@ func ownRules(dev devnet.Overlay) []string {
 // Android's VPN refuses a family it was given no address or route of
 // (VpnService.Builder.allowFamily), and bowel's gives it IPv4 alone.
 var ipv6Leaks = runtime.GOOS != "android"
+
+// gatewayFakeIPOnly says whether TUN takes only the fake IPs while the
+// gateway is on. On Windows the LAN's adapter must forward for the
+// gateway (Windows forwards only what arrives on an adapter that
+// forwards), and an adapter that forwards sends what this machine's own
+// programs send by the route table alone: the adapter the core binds its
+// connections to (IP_UNICAST_IF, or its address) no longer counts. With
+// TUN's routes taking the whole internet, the core's own connections, to
+// its nodes, its resolvers and DIRECT, would come back into TUN, which
+// refuses them as a loop, and nothing would get out. The fake IPs are
+// what the devices are given (the gateway answers their queries with
+// them) and nothing the core dials is one, so with TUN taking those alone
+// the devices' traffic goes to the core and the core's own goes out by
+// the LAN. A connection to an address no query gave goes on to the
+// router, as without the gateway.
+var gatewayFakeIPOnly = runtime.GOOS == "windows"
+
+// fakeIPPrefix is the network of the fake IPs as a route; the setting is
+// the first address and the prefix ("198.18.0.1/16").
+func fakeIPPrefix(r string) string {
+	if p, err := netip.ParsePrefix(r); err == nil {
+		return p.Masked().String()
+	}
+	return "198.18.0.0/16"
+}
 
 // isLocked says whether route id has the exit lock.
 func isLocked(all []routes.Route, id string) bool {
