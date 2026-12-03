@@ -424,6 +424,10 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	// The caption and the legend, or the route cards, as last laid out:
 	// the names on the map keep off them.
 	var keepOff []ui.Rect
+	// The skin's scene, on a copy that holds still where the window is
+	// not in use.
+	scene := *p
+	scene.still = !c.WindowActive()
 	grid := e.AnimateTo("grid", map[bool]float32{true: .6, false: .25}[on], ease)
 
 	e.Draw(func(pt *ui.Painter, r ui.Rect) {
@@ -485,6 +489,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			x, y = round((x-d/2)*q)/q, round((y-d/2)*q)/q
 			pt.Fill(ui.Rect{X: x, Y: y, W: d, H: d}, dot, d/2)
 		})
+		if p.scene != nil && !small {
+			p.scene(pt, r, &scene)
+		}
 		if turnsTrace != nil {
 			turnsTrace(copies)
 		}
