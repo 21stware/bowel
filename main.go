@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"runtime"
 
 	"github.com/egoist/mygo"
 
 	"github.com/oboo/moho/internal/cli"
+	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/tun"
 )
 
@@ -46,6 +48,16 @@ func main() {
 		app.separateFromRelease()
 	}
 	mygo.App.OnSecondInstance(app.onSecondInstance)
+	// bowel:// links (ui_link.go): declared in mygo.json, which registers
+	// them on macOS and Linux and in the Windows installer. A Windows copy
+	// that was not installed registers them itself; a development build
+	// never does, so it takes nothing from the release.
+	mygo.App.OnOpenURL(app.onOpenURL)
+	if runtime.GOOS == "windows" && !mygo.IsDev() {
+		if err := mygo.App.RegisterURLScheme(provider.LinkScheme); err != nil {
+			log.Println("link: registering bowel://:", err)
+		}
+	}
 	mygo.App.WhenReady(app.start)
 	// The window hides to the menu bar; quitting comes from the menu.
 	mygo.App.OnWindowAllClosed(func() {})

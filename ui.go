@@ -47,6 +47,8 @@ type UI struct {
 	page string // home, activity, providers
 	// drop is a backup dropped on the window, waiting for its password.
 	drop   dropState
+	// link is a bowel:// link waiting to be confirmed (ui_link.go).
+	link linkAsk
 	toasts []string
 	// seeing is the list the frame being drawn adds to, drawn each window's
 	// last one, and seen what the app was told of each (watch).
@@ -383,6 +385,7 @@ func (u *UI) view(c *ui.Context) {
 		u.quitDialog(c, p)
 		u.lockDialog(c, p)
 		u.dropDialog(c, p)
+		u.linkDialog(c, p)
 	})
 	// Escape with nothing left to step back from puts the window away, as
 	// its × does. Declared after the pages, whose steps back come first,

@@ -42,6 +42,13 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES"/>
             </intent-filter>
+            <!-- bowel://add-provider?url=…: the app asks before adding anything. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="bowel"/>
+            </intent-filter>
         </activity>
         <!-- The QR scanner: portrait, as the rest of the app is held. -->
         <activity
