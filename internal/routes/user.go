@@ -19,8 +19,8 @@ import (
 // UserRule is a rule people add: what it matches and the route it sends
 // there. User rules come before the template's, so they win.
 type UserRule struct {
-	Kind  string `json:"kind"`  // suffix, domain, keyword, ip, geo, geoip, app
-	Value string `json:"value"` // a domain in ASCII, a keyword, an IP prefix, a GeoSite or GeoIP list, or an application
+	Kind  string `json:"kind"`  // suffix, domain, keyword, ip, geo, geoip, port, app
+	Value string `json:"value"` // a domain in ASCII, a keyword, an IP prefix, a GeoSite or GeoIP list, ports (udp:3478-3481), or an application
 	Route string `json:"route"` // a route group's id
 	// Service is the id of the service it is in; "" is the group's 我添加的.
 	Service string `json:"service,omitempty"`
@@ -35,10 +35,11 @@ const (
 	KindApp     = "app"     // an application on this computer, whatever it connects to
 	KindGeo     = "geo"     // the domains of a GeoSite list: youtube, or google@cn
 	KindGeoIP   = "geoip"   // the addresses of a GeoIP list: CN, private
+	KindPort    = "port"    // the ports a connection goes to, of TCP, UDP or both: tcp:22, udp:3478-3481, 6881-6889
 )
 
 // Kinds are the kinds of UserRule, in the order the interface offers them.
-var Kinds = []string{KindSuffix, KindDomain, KindKeyword, KindIP, KindGeo, KindGeoIP}
+var Kinds = []string{KindSuffix, KindDomain, KindKeyword, KindIP, KindGeo, KindGeoIP, KindPort}
 
 // GeoLists are the names of the lists the core's data holds for kind
 // (KindGeo or KindGeoIP), in lower case and sorted; ok is false when the
@@ -88,6 +89,12 @@ func (r UserRule) Mihomo() string {
 		return "GEOSITE," + r.Value
 	case KindGeoIP:
 		return "GEOIP," + r.Value + ",no-resolve"
+	case KindPort:
+		network, ports := splitPorts(r.Value)
+		if network == "" {
+			return "DST-PORT," + ports
+		}
+		return "AND,((NETWORK," + strings.ToUpper(network) + "),(DST-PORT," + ports + "))"
 	case KindApp:
 		if isBundle(r.Value) {
 			// Every program inside the bundle: a browser's connections
@@ -162,6 +169,13 @@ func (r UserRule) Describe() string {
 		return fmt.Sprintf(i18n.T("GeoSite 列表 %s 里的域名", "Domains in the GeoSite list %s"), r.Value)
 	case KindGeoIP:
 		return fmt.Sprintf(i18n.T("GeoIP 列表 %s 里的地址", "Addresses in the GeoIP list %s"), r.Value)
+	case KindPort:
+		network, ports := splitPorts(r.Value)
+		shown := strings.ReplaceAll(ports, "/", ", ")
+		if network == "" {
+			return fmt.Sprintf(i18n.T("去端口 %s 的连接（TCP 和 UDP）", "Connections to port %s (TCP and UDP)"), shown)
+		}
+		return fmt.Sprintf(i18n.T("去端口 %[2]s 的 %[1]s 连接", "%[1]s connections to port %[2]s"), strings.ToUpper(network), shown)
 	case KindApp:
 		switch {
 		case IsWebKit(r.Value):
@@ -189,6 +203,8 @@ func KindName(kind string) string {
 		return i18n.T("GeoSite 域名库", "GeoSite list")
 	case KindGeoIP:
 		return i18n.T("GeoIP 地址库", "GeoIP list")
+	case KindPort:
+		return i18n.T("端口", "Port")
 	}
 	return i18n.T("域名及子域名", "Domain and subdomains")
 }
@@ -205,6 +221,14 @@ func (r UserRule) Matched(ruleType, payload string) bool {
 		return strings.EqualFold(ruleType, "GeoSite") && strings.EqualFold(payload, r.Value)
 	case KindGeoIP:
 		return strings.EqualFold(ruleType, "GeoIP") && strings.EqualFold(payload, r.Value)
+	case KindPort:
+		// The core reports a logic rule by its parts, as it reads them:
+		// "((Network,udp) && (DstPort,3478-3481))".
+		network, ports := splitPorts(r.Value)
+		if network == "" {
+			return strings.EqualFold(ruleType, "DstPort") && payload == ports
+		}
+		return strings.EqualFold(ruleType, "AND") && strings.EqualFold(payload, "((Network,"+network+") && (DstPort,"+ports+"))")
 	}
 	want := map[string]string{KindSuffix: "domainsuffix", KindDomain: "domain", KindKeyword: "domainkeyword", KindIP: "ipcidr"}[r.Kind]
 	t := strings.ToLower(strings.ReplaceAll(ruleType, "-", ""))
@@ -217,10 +241,24 @@ func (r UserRule) Matched(ruleType, payload string) bool {
 // Matches reports whether the rule would take a connection to host (a
 // domain, or "") at ip (or ""). A rule for an application never does: it
 // goes by who connects (MatchesApp), not by where to; nor does one for a
-// GeoSite or GeoIP list, which only the core can look in.
+// GeoSite or GeoIP list, which only the core can look in, or for ports,
+// which a connection to a host alone hasn't (MatchesConn).
 func (r UserRule) Matches(host, ip string) bool {
-	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	return r.MatchesConn(Conn{Host: host}, ip)
+}
+
+// MatchesConn is Matches for a connection that may have a port: a rule
+// for ports takes it by its port and network, whatever its host.
+func (r UserRule) MatchesConn(t Conn, ip string) bool {
+	host := strings.ToLower(strings.TrimSuffix(t.Host, "."))
 	switch r.Kind {
+	case KindPort:
+		network, ports := splitPorts(r.Value)
+		net := "tcp"
+		if t.UDP {
+			net = "udp"
+		}
+		return t.Port != 0 && (network == "" || network == net) && portsHold(ports, t.Port)
 	case KindSuffix:
 		return host != "" && (host == r.Value || strings.HasSuffix(host, "."+r.Value))
 	case KindDomain:
@@ -303,6 +341,8 @@ func parseRule(kind, text, route string, typed bool) (UserRule, error) {
 			return UserRule{}, errors.New(i18n.T("先写应用的进程名", "Type the program's name first"))
 		case KindGeo, KindGeoIP:
 			return UserRule{}, errors.New(i18n.T("先写列表的名字", "Type the list's name first"))
+		case KindPort:
+			return UserRule{}, errors.New(i18n.T("先写端口", "Type a port first"))
 		}
 		return UserRule{}, errors.New(i18n.T("先写一个域名或 IP", "Type a domain or an IP first"))
 	}
@@ -321,6 +361,16 @@ func parseRule(kind, text, route string, typed bool) (UserRule, error) {
 			return UserRule{}, err
 		}
 		return UserRule{Kind: kind, Value: name, Route: route}, nil
+	}
+	if kind == "" && looksLikePorts(s) {
+		kind = KindPort // 22, 6881-6889, udp 3478: no domain or address is written so
+	}
+	if kind == KindPort {
+		v, err := parsePorts(s)
+		if err != nil {
+			return UserRule{}, err
+		}
+		return UserRule{Kind: KindPort, Value: v, Route: route}, nil
 	}
 	if kind == KindApp {
 		app, err := parseApp(s)
@@ -383,12 +433,13 @@ func (r UserRule) Valid() error {
 var mihomoKinds = map[string]string{
 	"DOMAIN": KindDomain, "DOMAIN-SUFFIX": KindSuffix, "DOMAIN-KEYWORD": KindKeyword,
 	"IP-CIDR": KindIP, "IP-CIDR6": KindIP, "GEOSITE": KindGeo, "GEOIP": KindGeoIP, "PROCESS-NAME": KindApp,
+	"DST-PORT": KindPort,
 }
 
 // otherMihomo are mihomo's other rule types (rules/parser.go), which a rule
 // set can hold but a rule of the user's can't.
 var otherMihomo = strings.Fields(`DOMAIN-REGEX DOMAIN-WILDCARD SRC-GEOIP IP-ASN SRC-IP-ASN IP-SUFFIX
-	SRC-IP-CIDR SRC-IP-SUFFIX SRC-PORT DST-PORT IN-PORT DSCP PROCESS-PATH PROCESS-NAME-REGEX
+	SRC-IP-CIDR SRC-IP-SUFFIX SRC-PORT IN-PORT DSCP PROCESS-PATH PROCESS-NAME-REGEX
 	PROCESS-PATH-REGEX PROCESS-NAME-WILDCARD PROCESS-PATH-WILDCARD NETWORK UID IN-TYPE IN-USER
 	IN-NAME AND OR NOT RULE-SET SUB-RULE MATCH`)
 
@@ -402,6 +453,12 @@ func selfKinded(s string) (kind, value string, err error) {
 		case "geoip":
 			return KindGeoIP, strings.TrimSpace(v), nil
 		}
+	}
+	if network, ports, ok := PortRule(s); ok {
+		if network != "" {
+			ports = network + ":" + ports
+		}
+		return KindPort, ports, nil
 	}
 	t, rest, ok := strings.Cut(s, ",")
 	if !ok {
@@ -611,20 +668,28 @@ func Explain(host string, user []UserRule, tpl []Route) (route, rule string, min
 // which rule of set id catches host at ip. set is the id of the set that
 // decided, if one did.
 func ExplainSets(host string, user []UserRule, tpl []Route, match func(id, host, ip string) (string, bool)) (route, rule, set string, mine, sure bool) {
-	ip := ""
+	return ExplainConn(Conn{Host: host}, user, tpl, match)
+}
+
+// ExplainConn is ExplainSets for a connection that may have a port, which
+// a rule for ports takes whatever its host. A connection with no host
+// goes by such rules alone.
+func ExplainConn(c Conn, user []UserRule, tpl []Route, match func(id, host, ip string) (string, bool)) (route, rule, set string, mine, sure bool) {
+	host, ip := c.Host, ""
 	if _, err := netip.ParseAddr(host); err == nil {
 		ip, host = host, ""
 	}
+	c.Host = host
 	for _, l := range Lines(tpl, user) {
 		if l.Set != "" {
-			if match != nil {
+			if match != nil && (host != "" || ip != "") {
 				if hit, ok := match(l.Set, host, ip); ok {
 					return l.Route, hit, l.Set, false, true
 				}
 			}
 			continue
 		}
-		if l.takes(host, ip) {
+		if l.takes(c, ip) {
 			return l.Route, l.Text, "", l.Mine, true
 		}
 	}
@@ -639,13 +704,13 @@ func (l Line) Takes(host string) bool {
 	if _, err := netip.ParseAddr(host); err == nil {
 		ip, host = host, ""
 	}
-	return l.takes(host, ip)
+	return l.takes(Conn{Host: host}, ip)
 }
 
-func (l Line) takes(host, ip string) bool {
+func (l Line) takes(c Conn, ip string) bool {
 	r := ruleOf(l.Text)
 	if l.Set != "" || r.Kind == KindGeo || r.Kind == KindGeoIP {
 		return false
 	}
-	return (UserRule{Kind: r.Kind, Value: r.Value}).Matches(host, ip)
+	return (UserRule{Kind: r.Kind, Value: r.Value}).MatchesConn(c, ip)
 }
