@@ -798,7 +798,7 @@ func (u *UI) routesTester(c *ui.Context, p *pal, s settings.Settings, all []rout
 	ui.Row(c).Margin(0, 26, 12, 26).Padding(8, 14).Gap(12).AlignItems(ui.Center).Radius(p.r(10)).Background(p.card).Border(1, p.hair).Children(func() {
 		ui.Text(c, i18n.T("测试一个地址", "Test an address")).FontSize(12.5).FontWeight(600).TextColor(p.ink).NoWrap().Shrink(0)
 		ui.TextInput(c.Key("test"), &st.test).Label(i18n.T("测试地址", "Address to test")).Placeholder(i18n.T("api.anthropic.com 或 github.com:22", "api.anthropic.com or github.com:22")).
-			Padding(4, 8).Radius(p.r(6)).Background(p.paper).Border(1, p.hair).FontSize(12.5).Font(actMono).Width(210).Shrink(0)
+			Padding(4, 8).Radius(p.r(6)).Background(p.paper).Border(1, p.hair).FontSize(12.5).Font(actMono).Width(280).Shrink(0)
 		ui.Row(c).Gap(7).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(0).Children(func() { u.testerPath(c, p, s, all) })
 	})
 }

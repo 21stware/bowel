@@ -658,3 +658,17 @@ func TestCompletion(t *testing.T) {
 		t.Errorf("suggest: %q", s)
 	}
 }
+
+// TestRuleTestPortOnly: an address with no host ("udp :3478", any address
+// on that port) is named as it was asked, not left blank.
+func TestRuleTestPortOnly(t *testing.T) {
+	sock, _ := fake(t, map[string]func(map[string]any) (any, error){
+		"explain": func(map[string]any) (any, error) {
+			return map[string]any{"host": "", "sure": true, "userRule": true, "route": "AI", "rule": "AND,((NETWORK,UDP),(DST-PORT,3478))"}, nil
+		},
+	})
+	code, out, errOut := run(t, Env{Socket: sock}, "rules", "test", "udp :3478")
+	if code != 0 || !strings.HasPrefix(out, "udp :3478 → AI") {
+		t.Fatalf("%d %q %q", code, out, errOut)
+	}
+}

@@ -935,17 +935,19 @@ func runRuleTest(c *Ctx) error {
 		c.printJSON(raw, false)
 		return nil
 	}
+	// An address with no host, like "udp :3478" (any address on a port),
+	// comes back without one: say what was asked instead.
+	host := out.Host
+	if host == "" {
+		host = c.args[0]
+	}
 	if !out.Sure {
-		host := out.Host
-		if host == "" {
-			host = c.args[0]
-		}
 		fmt.Fprintln(c.out, host+" → "+c.paint(yellow, i18n.T("不确定", "not sure")))
 		fmt.Fprintln(c.out, "  "+c.paint(gray, i18n.T("没有明确匹配的规则：由 GeoSite/GeoIP 数据决定，否则走默认路由。用 `bowel conns --filter <域名>` 看实际走向。",
 			"No rule matches for sure: GeoSite/GeoIP data decides, else the default route. See what happens with `bowel conns --filter <host>`.")))
 		return nil
 	}
-	fmt.Fprintln(c.out, out.Host+" → "+c.paint(bold, out.Route))
+	fmt.Fprintln(c.out, host+" → "+c.paint(bold, out.Route))
 	whose := i18n.T("内置规则", "built-in rule")
 	if out.UserRule {
 		whose = i18n.T("你的规则", "your rule")
