@@ -37,7 +37,9 @@ type settingsUI struct {
 	over   *settings.Settings
 	seq    int
 	fields map[string]*optField
-	toasts []string
+	// closing: the window is closing, and the edits it held are being kept.
+	closing bool
+	toasts  []string
 	// section is the page the sidebar has chosen.
 	section string
 	// query is the sidebar's search; while it holds words the pane shows
@@ -85,7 +87,10 @@ func (u *UI) openSettings() {
 	u.set.win.Store(w)
 	w.OnClosed(func() {
 		u.set.win.CompareAndSwap(w, nil)
-		u.set.fields = nil // edits not kept are dropped with the window
+		if !u.app.isQuitting() {
+			u.keepEdits() // closing the window is done with the field too
+		}
+		u.set.fields = nil
 		u.endHotkeyRec()
 		u.app.syncDock()
 	})
@@ -114,11 +119,15 @@ func (u *UI) settingsToast(msg string) {
 	u.settingsUpdate(func() { u.set.toasts = append(u.set.toasts, msg) })
 }
 
-// optField is a text option's edit: what is typed, and its focus; for a
-// list, its entries and the saved ones they started from.
+// optField is a text option's edit: what is typed, its focus, whether it
+// had the focus last frame, and how to keep the edit should the window
+// close before the field is left; for a list, its entries and the saved
+// ones they started from.
 type optField struct {
 	text       string
 	h          ui.Handle
+	editing    bool
+	keep       func()
 	list, base []string
 	init       bool
 }
@@ -1296,9 +1305,12 @@ func (u *UI) optSelect(c *ui.Context, p *pal, key, label string, values, labels 
 func (u *UI) optText(c *ui.Context, p *pal, key, label, saved string, width float32, commit func(string)) ui.Element {
 	f := u.set.field(key)
 	focused := f.h.Focused(c)
-	if !focused {
+	// The frame the focus leaves on is no longer focused, but still holds
+	// the edit for FocusLeft to keep: the saved value comes back after it.
+	if !focused && !f.editing {
 		f.text = saved
 	}
+	f.editing = focused
 	in := ui.TextInput(c.Key(key), &f.text).Bind(&f.h).Label(label).Padding(5, 9).Radius(p.r(7)).
 		Background(p.card).Border(1, p.hair).FontSize(12.5).Font("SF Mono, Menlo")
 	if width > 0 {
@@ -1309,10 +1321,28 @@ func (u *UI) optText(c *ui.Context, p *pal, key, label, saved string, width floa
 	if focused {
 		in.BorderColor(p.ink)
 	}
-	if (in.Submitted() || in.FocusLeft()) && strings.TrimSpace(f.text) != saved {
+	changed := strings.TrimSpace(f.text) != saved
+	f.keep = nil
+	if (in.Submitted() || in.FocusLeft()) && changed {
 		commit(f.text)
+	} else if focused && changed {
+		f.keep = func() { commit(f.text) }
 	}
 	return in
+}
+
+// keepEdits keeps the edit of the field that has the focus, as leaving it
+// would: the window is closing, and with it the field.
+func (u *UI) keepEdits() {
+	u.set.closing = true
+	defer func() { u.set.closing = false }()
+	for _, f := range u.set.fields {
+		if f.keep != nil {
+			keep := f.keep
+			f.keep = nil
+			keep()
+		}
+	}
 }
 
 // optNumber is a whole-number option, kept as optText keeps text, with
@@ -1321,7 +1351,9 @@ func (u *UI) optNumber(c *ui.Context, p *pal, key, label string, saved int, unit
 	u.optText(c, p, key, label, strconv.Itoa(saved), 76, func(v string) {
 		n, err := strconv.Atoi(strings.TrimSpace(v))
 		if err != nil {
-			c.Toast(label + i18n.T("要是整数", " must be a whole number"))
+			if !u.set.closing { // no window left to say it in
+				c.Toast(label + i18n.T("要是整数", " must be a whole number"))
+			}
 			return
 		}
 		if n != saved {
