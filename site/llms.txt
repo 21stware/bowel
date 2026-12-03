@@ -80,7 +80,7 @@ The same pages are on the website, at https://bowel.dev/en/docs/ (Chinese: https
 - [Install and get started](https://raw.githubusercontent.com/21stware/bowel/main/docs/guide/install.md): installing on each system, adding a provider, turning on takeover, what each platform has
 - [Route groups and nodes](https://raw.githubusercontent.com/21stware/bowel/main/docs/guide/routes.md): the built-in groups, node strategies, test sites and why a node shows Denied, the download test, setting groups up without the window, rules and routing by app
 - [Takeover, TUN and the exit lock](https://raw.githubusercontent.com/21stware/bowel/main/docs/guide/takeover.md): system proxy or TUN, what TUN asks for on each system, what the exit lock holds
-- [Tailscale and Headscale](https://raw.githubusercontent.com/21stware/bowel/main/docs/guide/headscale.md): what stays off the proxy beside a tailnet, and Android's built-in Tailscale node on a self-hosted Headscale (control server, MagicDNS domain, auth key)
+- [Mesh networks and VPNs](https://raw.githubusercontent.com/21stware/bowel/main/docs/guide/headscale.md): what stays off the proxy beside Tailscale, WireGuard, ZeroTier, EasyTier and company VPNs, VPNs that take all traffic, Android's built-in Tailscale node on a self-hosted Headscale (control server, MagicDNS domain, auth key), and WireGuard as a node
 - [Proxy chains (composite nodes)](https://raw.githubusercontent.com/21stware/bowel/main/docs/guide/chain.md): a landing node reached through an entry node (前置代理 / 链式代理), choosing the entry, UDP, what a broken chain says, `dialer-proxy` in your own config
 - [Questions](https://raw.githubusercontent.com/21stware/bowel/main/docs/guide/faq.md): moving from another Clash client, protocols, data, the license
 

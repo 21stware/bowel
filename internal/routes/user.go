@@ -24,7 +24,15 @@ type UserRule struct {
 	Route string `json:"route"` // a route group's id
 	// Service is the id of the service it is in; "" is the group's 我添加的.
 	Service string `json:"service,omitempty"`
+	// Resolve has a rule of addresses (Resolvable) look a name up to match
+	// it, where the core would otherwise pass a connection that comes with
+	// a name and no address (fake-ip, a proxy's) on to the next rule.
+	Resolve bool `json:"resolve,omitempty"`
 }
+
+// Resolvable says whether a rule of kind matches addresses, and so may
+// look a name up to match (UserRule.Resolve).
+func Resolvable(kind string) bool { return kind == KindIP || kind == KindGeoIP }
 
 // The kinds of UserRule.
 const (
@@ -76,7 +84,9 @@ func (r UserRule) Same(o UserRule) bool {
 	return r.Kind == o.Kind && strings.EqualFold(r.Value, o.Value)
 }
 
-// Mihomo is the rule as mihomo writes it, without its target.
+// Mihomo is the rule as mihomo writes it, without its target. A rule of
+// addresses is written no-resolve whatever its Resolve, since the text is
+// what tells rules apart; the core is given it without (Line.Core).
 func (r UserRule) Mihomo() string {
 	switch r.Kind {
 	case KindDomain:
@@ -104,6 +114,12 @@ func (r UserRule) Mihomo() string {
 		return "PROCESS-NAME," + r.Value
 	}
 	return "DOMAIN-SUFFIX," + r.Value
+}
+
+// Core is the rule as the core is given it, without its target: Mihomo,
+// without no-resolve where the rule resolves.
+func (r UserRule) Core() string {
+	return Line{Text: r.Mihomo(), Resolve: r.Resolve && Resolvable(r.Kind)}.Core()
 }
 
 // bundles says whether applications are bundles here, as on macOS, where
@@ -346,15 +362,38 @@ func parseRule(kind, text, route string, typed bool) (UserRule, error) {
 		}
 		return UserRule{}, errors.New(i18n.T("先写一个域名或 IP", "Type a domain or an IP first"))
 	}
+	resolve := false
 	if typed {
 		k, v, err := selfKinded(s)
 		if err != nil {
 			return UserRule{}, err
 		}
 		if k != "" {
-			kind, s = k, v
+			kind, s, resolve = k, v, pastedResolve(text)
 		}
 	}
+	r, err := parseValue(kind, s, route, typed)
+	r.Resolve = resolve && Resolvable(r.Kind)
+	return r, err
+}
+
+// pastedResolve says whether text is a rule of addresses as mihomo writes
+// it ("GEOIP,CN,DIRECT") that looks a name up: one without no-resolve.
+func pastedResolve(text string) bool {
+	t, rest, ok := strings.Cut(strings.TrimSpace(text), ",")
+	if !ok || !Resolvable(mihomoKinds[strings.ToUpper(strings.TrimSpace(t))]) {
+		return false
+	}
+	for _, f := range strings.Split(rest, ",") {
+		if strings.EqualFold(strings.TrimSpace(f), "no-resolve") {
+			return false
+		}
+	}
+	return true
+}
+
+// parseValue is parseRule for text that is the value alone, of kind.
+func parseValue(kind, s, route string, typed bool) (UserRule, error) {
 	if kind == KindGeo || kind == KindGeoIP {
 		name, err := parseGeo(kind, s, typed)
 		if err != nil {

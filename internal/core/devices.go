@@ -71,7 +71,7 @@ func deviceRules(in Input, held []heldLine, guard bool) (top, section []string) 
 			if strings.HasPrefix(h.line.Text, "PROCESS-") {
 				continue
 			}
-			sub, ok := logicSafe(h.line.Text)
+			sub, ok := logicSafe(h.line.Core())
 			if !ok {
 				continue
 			}

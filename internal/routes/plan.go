@@ -105,6 +105,9 @@ type ServiceConf struct {
 	Group    string   `json:"group,omitempty"`    // where it lives; "" is a built-in's own group
 	Off      bool     `json:"off,omitempty"`      // switched off: its traffic falls through
 	OffRules []string `json:"offRules,omitempty"` // a built-in's rules switched off
+	// ResolveRules are a built-in's rules of addresses that look a name up
+	// to match (UserRule.Resolve), by their text.
+	ResolveRules []string `json:"resolveRules,omitempty"`
 	// Source makes a Custom service a rule set: its rules come from this
 	// link or file (internal/ruleset), and its id names the set.
 	Source string `json:"source,omitempty"`
@@ -132,6 +135,7 @@ func (p Plan) Clone() Plan {
 	}
 	for i := range p.Services {
 		p.Services[i].OffRules = slices.Clone(p.Services[i].OffRules)
+		p.Services[i].ResolveRules = slices.Clone(p.Services[i].ResolveRules)
 	}
 	return p
 }
@@ -255,7 +259,7 @@ func (p Plan) findService(id string) ServiceConf {
 // tidy forgets a built-in's entry once nothing differs.
 func (p *Plan) tidy() {
 	p.Services = slices.DeleteFunc(p.Services, func(s ServiceConf) bool {
-		return !s.Custom && s.Group == "" && !s.Off && len(s.OffRules) == 0
+		return !s.Custom && s.Group == "" && !s.Off && len(s.OffRules) == 0 && len(s.ResolveRules) == 0
 	})
 }
 
@@ -308,10 +312,11 @@ func Build(p Plan, users []UserRule) []Route {
 			moved[out[i].ID] = true
 		}
 		s := Service{ID: b.id, Name: b.name, Group: out[i].ID, Builtin: true, Off: cf.Off, Except: slices.Clone(b.except),
-			Changed: cf.Off || out[i].ID != b.group || len(cf.OffRules) > 0}
+			Changed: cf.Off || out[i].ID != b.group || len(cf.OffRules) > 0 || len(cf.ResolveRules) > 0}
 		for _, text := range b.rules {
 			r := ruleOf(text)
 			r.Builtin, r.Off = true, slices.Contains(cf.OffRules, text)
+			r.Resolve = Resolvable(r.Kind) && slices.Contains(cf.ResolveRules, text)
 			s.Rules = append(s.Rules, r)
 		}
 		out[i].Services = append(out[i].Services, s)
@@ -340,7 +345,7 @@ func Build(p Plan, users []UserRule) []Route {
 		if j < 0 {
 			j = len(list) - 1 // 我添加的
 		}
-		list[j].Rules = append(list[j].Rules, Rule{Text: u.Mihomo(), Kind: u.Kind, Value: u.Value})
+		list[j].Rules = append(list[j].Rules, Rule{Text: u.Mihomo(), Kind: u.Kind, Value: u.Value, Resolve: u.Resolve && Resolvable(u.Kind)})
 		if list[j].Builtin {
 			list[j].Changed = true
 		}
@@ -404,6 +409,18 @@ type Line struct {
 	Route string
 	Mine  bool
 	Set   string // the id of the rule set this line stands for, if it does
+	// Resolve has the core look a name up to match the line, a rule of
+	// addresses (UserRule.Resolve); Text says no-resolve all the same.
+	Resolve bool
+}
+
+// Core is the line as the core is given it: Text, without no-resolve
+// where the line resolves.
+func (l Line) Core() string {
+	if l.Resolve {
+		return strings.TrimSuffix(l.Text, ",no-resolve")
+	}
+	return l.Text
 }
 
 // RuleSetProvider is the name of a rule set's rule-provider in the core.
@@ -471,17 +488,25 @@ func Lines(all []Route, users []UserRule) []Line {
 		var mine, shipped []Line
 		for _, u := range users {
 			if u.Route == r.ID {
-				mine = append(mine, Line{Text: u.Mihomo(), Route: r.ID, Mine: true})
+				mine = append(mine, Line{Text: u.Mihomo(), Route: r.ID, Mine: true, Resolve: u.Resolve && Resolvable(u.Kind)})
 			}
 		}
 		out = append(out, sorted(mine)...)
+		var resolving []string
+		for _, s := range r.Services {
+			for _, l := range s.Live() {
+				if l.Builtin && l.Resolve {
+					resolving = append(resolving, l.Text)
+				}
+			}
+		}
 		for _, s := range r.Services {
 			for _, t := range s.ExceptLines() {
 				out = append(out, Line{Text: t, Route: Default})
 			}
 		}
 		for _, t := range r.Rules {
-			shipped = append(shipped, Line{Text: t, Route: r.ID})
+			shipped = append(shipped, Line{Text: t, Route: r.ID, Resolve: slices.Contains(resolving, t)})
 		}
 		out = append(out, sorted(shipped)...)
 		for _, s := range r.Services {
@@ -902,6 +927,17 @@ func (p *Plan) RenameService(id, name string) {
 func (p *Plan) ToggleService(id string) {
 	cf := p.service(id)
 	cf.Off = !cf.Off
+	p.tidy()
+}
+
+// SetResolve says whether a built-in service's rule of addresses, by its
+// text, looks a name up to match (UserRule.Resolve).
+func (p *Plan) SetResolve(id, text string, on bool) {
+	cf := p.service(id)
+	cf.ResolveRules = slices.DeleteFunc(cf.ResolveRules, func(t string) bool { return t == text })
+	if on {
+		cf.ResolveRules = append(cf.ResolveRules, text)
+	}
 	p.tidy()
 }
 

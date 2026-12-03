@@ -7,7 +7,7 @@ The Android app runs the same mihomo core as the desktop, with the same route gr
 On Android, takeover is the system VPN. Turn on "VPN" under Settings › Connection, or use the Quick Settings tile. The first time, the system asks whether Bowel may set up a VPN connection; it connects once you allow it.
 
 - While the VPN is on, Bowel has a notification with the upload and download speeds of proxied and direct traffic. Tap it to return to Bowel, or tap "Disconnect" to turn the VPN off. The speeds don't refresh while the screen is off.
-- Android allows one VPN at a time. When another VPN app (the Tailscale app included) connects, the system takes the VPN away from Bowel and Bowel disconnects; turn it on in Bowel again afterwards. To reach a tailnet from Bowel, use its built-in Tailscale: see [Tailscale and Headscale](headscale.md#on-android).
+- Android allows one VPN at a time. When another VPN app (the Tailscale app included) connects, the system takes the VPN away from Bowel and Bowel disconnects; turn it on in Bowel again afterwards. To reach a tailnet from Bowel, use its built-in Tailscale: see [Mesh networks and VPNs](headscale.md#on-android).
 
 ### Always-on VPN
 
@@ -85,7 +85,7 @@ Settings › "Backup and restore" saves the settings, Providers, rules and rule 
 
 ## Tailscale
 
-Android allows one VPN at a time, so Bowel carries a Tailscale node of its own and reaches a tailnet without the Tailscale app, a self-hosted Headscale included. Set it up under Settings › Connection › Tailscale; the steps are in [Tailscale and Headscale](headscale.md#on-android).
+Android allows one VPN at a time, so Bowel carries a Tailscale node of its own and reaches a tailnet without the Tailscale app, a self-hosted Headscale included. Set it up under Settings › Connection › Tailscale; the steps are in [Mesh networks and VPNs](headscale.md#on-android).
 
 ## Where things are
 

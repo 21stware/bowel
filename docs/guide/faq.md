@@ -10,6 +10,10 @@ Only one client should take over the system proxy or TUN at a time, so quit the 
 
 Those of the mihomo core: Shadowsocks, ShadowsocksR, VMess, VLESS (with Reality), Trojan, Hysteria and Hysteria2, TUIC, WireGuard, AnyTLS, Snell, Mieru, SOCKS5 and HTTP, from a subscription, a Clash config or node links such as `vless://`, `hy2://` and `trojan://`.
 
+## Does it work with Tailscale, WireGuard or a company VPN?
+
+Yes. On a computer, keep their clients running: the networks of mesh networks and VPNs and the DNS split for them are found by themselves and stay off the proxy nodes. Android has one VPN at a time, so Tailscale goes by Bowel's built-in node and WireGuard is imported as a node. See [Mesh networks and VPNs](headscale.md).
+
 ## The fastest node can't open ChatGPT or Claude
 
 A node that answers fast can still be one the service refuses. The AI group tests against OpenAI's and Anthropic's APIs, marks a node they refuse as Denied, and leaves it out of the automatic choice; to choose by Claude rather than OpenAI, make Anthropic's site the main test site. See [Why a node shows Denied](routes.md#why-a-node-shows-denied).
