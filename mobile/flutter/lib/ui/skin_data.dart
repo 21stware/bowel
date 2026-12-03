@@ -15,7 +15,6 @@ const skinDefs = <String, SkinDef>{
     font: null,
     disp: null,
     round: 1,
-    glow: null,
   ),
   'broadsheet': SkinDef(
     name: '报刊',
@@ -26,29 +25,26 @@ const skinDefs = <String, SkinDef>{
     font: null,
     disp: 'Georgia',
     round: 0.3,
-    glow: null,
   ),
   'phosphor': SkinDef(
     name: '荧光屏',
     accentL: null,
     accentD: Color(0xFF46F08A),
     light: null,
-    dark: Palette(paper: Color(0xFF050B07), paper2: Color(0xFF0E1D12), card: Color(0xFF0B170E), sheet: Color(0xFF0E1D12), ink: Color(0xFFA6FFBC), ink2: Color(0xFF74DC8F), mute: Color(0xFF3F8F55), faint: Color(0xFF1E4A2A), hair: Color(0x336EFF96), hair2: Color(0x176EFF96), hover: Color(0x0D6EFF96), signal: Color(0xFFFF5F4A), good: Color(0xFF5DFF8A), warn: Color(0xFFFFC24A), routes: [Color(0xFF46F08A), Color(0xFFF5C542), Color(0xFFFF7A59), Color(0xFF39D5FF), Color(0xFF3F8F55)]),
+    dark: Palette(paper: Color(0xFF050B07), paper2: Color(0xFF0E1D12), card: Color(0xFF0B170E), sheet: Color(0xFF0E1D12), ink: Color(0xFFA6FFBC), ink2: Color(0xFF74DC8F), mute: Color(0xFF3F8F55), faint: Color(0xFF1E4A2A), hair: Color(0x336EFF96), hair2: Color(0x176EFF96), hover: Color(0x0D6EFF96), signal: Color(0xFFFF5F4A), good: Color(0xFF5DFF8A), warn: Color(0xFFFFC24A), routes: [Color(0xFF46F08A), Color(0xFFF5C542), Color(0xFFFF7A59), Color(0xFF39D5FF), Color(0xFF3F8F55)], glow: Color(0x8C46F08A)),
     font: 'Menlo',
     disp: 'Menlo',
     round: 0,
-    glow: Color(0x8C46F08A),
   ),
   'neon': SkinDef(
     name: '霓虹',
     accentL: null,
     accentD: Color(0xFFFF3FA4),
     light: null,
-    dark: Palette(paper: Color(0xFF0D0A1F), paper2: Color(0xFF1C163F), card: Color(0xFF171233), sheet: Color(0xFF1C163F), ink: Color(0xFFF6F2FF), ink2: Color(0xFFCBC2F2), mute: Color(0xFF857CB6), faint: Color(0xFF3B3468), hair: Color(0x2EBEA0FF), hair2: Color(0x17BEA0FF), hover: Color(0x0FBEA0FF), signal: Color(0xFFFF3B6B), good: Color(0xFF2BFFC6), warn: Color(0xFFFFD23F), routes: [Color(0xFF3BD8FF), Color(0xFFB46BFF), Color(0xFFFF3FA4), Color(0xFF2BFFC6), Color(0xFF6C6699)]),
+    dark: Palette(paper: Color(0xFF0D0A1F), paper2: Color(0xFF1C163F), card: Color(0xFF171233), sheet: Color(0xFF1C163F), ink: Color(0xFFF6F2FF), ink2: Color(0xFFCBC2F2), mute: Color(0xFF857CB6), faint: Color(0xFF3B3468), hair: Color(0x2EBEA0FF), hair2: Color(0x17BEA0FF), hover: Color(0x0FBEA0FF), signal: Color(0xFFFF3B6B), good: Color(0xFF2BFFC6), warn: Color(0xFFFFD23F), routes: [Color(0xFF3BD8FF), Color(0xFFB46BFF), Color(0xFFFF3FA4), Color(0xFF2BFFC6), Color(0xFF6C6699)], glow: Color(0x99FF3FA4)),
     font: null,
     disp: 'Futura',
     round: 1.3,
-    glow: Color(0x99FF3FA4),
   ),
   'blueprint': SkinDef(
     name: '蓝图',
@@ -59,7 +55,6 @@ const skinDefs = <String, SkinDef>{
     font: null,
     disp: 'DIN Alternate',
     round: 0.25,
-    glow: null,
   ),
   'sakura': SkinDef(
     name: '樱',
@@ -70,7 +65,16 @@ const skinDefs = <String, SkinDef>{
     font: null,
     disp: 'Arial Rounded MT Bold',
     round: 1.6,
-    glow: null,
+  ),
+  'christmas': SkinDef(
+    name: '圣诞',
+    accentL: Color(0xFFC8302A),
+    accentD: Color(0xFFC8302A),
+    light: Palette(paper: Color(0xFFF8F1E4), paper2: Color(0xFFEFE3CC), card: Color(0xFFFCF7EE), sheet: Color(0xFFFDF9F2), ink: Color(0xFF1C2A20), ink2: Color(0xFF3D4A3E), mute: Color(0xFF8B826C), faint: Color(0xFFDCCDB0), hair: Color(0x24783C14), hair2: Color(0x12783C14), hover: Color(0x0A783C14), signal: Color(0xFFC4261F), good: Color(0xFF1F6B43), warn: Color(0xFFB07D0F), routes: [Color(0xFF1F6B43), Color(0xFF6A4FA6), Color(0xFFC4261F), Color(0xFFB5821F), Color(0xFFA99B84)]),
+    dark: Palette(paper: Color(0xFF0A1C14), paper2: Color(0xFF173524), card: Color(0xFF14301F), sheet: Color(0xFF173524), ink: Color(0xFFFBF2DF), ink2: Color(0xFFE6D9BC), mute: Color(0xFFA3B39F), faint: Color(0xFF38563F), hair: Color(0x29F4C95D), hair2: Color(0x12F4C95D), hover: Color(0x0DF4C95D), signal: Color(0xFFFF6A5C), good: Color(0xFF8FE0A8), warn: Color(0xFFF4C95D), routes: [Color(0xFFF4C95D), Color(0xFFC9A8FF), Color(0xFFFF6B5E), Color(0xFF6FD8C4), Color(0xFF7D9784)], glow: Color(0x8CFFC45A)),
+    font: null,
+    disp: 'Didot',
+    round: 1.1,
   ),
 };
 
@@ -82,5 +86,6 @@ String skinName(String id) => switch (id) {
       'neon' => tr('霓虹', 'Neon'),
       'blueprint' => tr('蓝图', 'Blueprint'),
       'sakura' => tr('樱', 'Sakura'),
+      'christmas' => tr('圣诞', 'Christmas'),
       _ => id,
     };

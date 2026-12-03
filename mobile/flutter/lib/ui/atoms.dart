@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app/i18n.dart';
 import '../app/sample.dart';
+import 'christmas.dart';
 import 'flags.dart';
 import 'focus.dart';
 import 'logo_path.dart';
@@ -271,7 +272,7 @@ class Seg<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = Skin.of(context);
-    return Container(
+    final box = Container(
       padding: EdgeInsets.all(outer),
       decoration: BoxDecoration(color: l.paper2, borderRadius: l.br(11)),
       child: Row(
@@ -305,6 +306,7 @@ class Seg<T> extends StatelessWidget {
         ],
       ),
     );
+    return SnowCapped(seed: seedOf(options.map((o) => o.$2).join()), radius: l.r(11), child: box);
   }
 }
 
@@ -330,7 +332,7 @@ class Chip extends StatelessWidget {
       child: Builder(builder: (context) {
         final lit = focusLit(context);
         final inv = invertedOf(l, fill: on ? l.ink : null);
-        return AnimatedContainer(
+        final box = AnimatedContainer(
           duration: keyDriven ? focusMotion(context) : Duration.zero,
           curve: focusCurve,
           constraints: const BoxConstraints(minHeight: 36),
@@ -349,6 +351,8 @@ class Chip extends StatelessWidget {
             ),
           ),
         );
+        // snow lies on a chip that's filled in, not on the outline of one that isn't
+        return on || lit ? SnowCapped(seed: seedOf(text), radius: l.r(18), child: box) : box;
       }),
     );
   }
@@ -386,7 +390,9 @@ class Btn extends StatelessWidget {
       child: Builder(builder: (context) {
         final lit = focusLit(context);
         final inv = invertedOf(l, fill: bg);
-        return AnimatedContainer(
+        // At Christmas the theme-colored button is wrapped as a present.
+        final wrap = kind == BtnKind.accent && festive(l);
+        final box = AnimatedContainer(
           duration: keyDriven ? focusMotion(context) : Duration.zero,
           curve: focusCurve,
           width: expand ? double.infinity : null,
@@ -394,7 +400,7 @@ class Btn extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: padH),
           alignment: expand ? Alignment.center : null,
           decoration: BoxDecoration(
-            color: lit ? inv.fill : bg,
+            color: lit ? inv.fill : (wrap ? null : bg),
             borderRadius: l.br(20),
             border: kind == BtnKind.outline ? Border.all(color: l.ink, width: 1.5) : null,
             boxShadow: kind == BtnKind.accent && !lit ? l.lit : const [],
@@ -410,6 +416,8 @@ class Btn extends StatelessWidget {
             ),
           ),
         );
+        if (wrap) return Wrapped(fill: bg!, radius: l.r(20), seed: seedOf(text), child: box);
+        return bg == null && kind != BtnKind.outline ? box : SnowCapped(seed: seedOf(text), radius: l.r(20), child: box);
       }),
     );
   }
@@ -437,7 +445,7 @@ class IconBox extends StatelessWidget {
       child: Builder(builder: (context) {
         final lit = focusLit(context);
         final inv = invertedOf(l, fill: on ? l.accent : l.paper2);
-        return AnimatedContainer(
+        final box = AnimatedContainer(
           duration: keyDriven ? focusMotion(context) : Duration.zero,
           curve: focusCurve,
           width: 44,
@@ -446,6 +454,7 @@ class IconBox extends StatelessWidget {
           decoration: BoxDecoration(color: lit ? inv.fill : (on ? l.accent : l.paper2), borderRadius: l.br(12)),
           child: _withMark(l, lit && on, invertContent(lit ? inv.on : null, g)),
         );
+        return SnowCapped(seed: seedOf(icon), radius: l.r(12), child: box);
       }),
     );
   }

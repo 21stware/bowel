@@ -21,7 +21,7 @@ var update = flag.Bool("update", false, "write the Flutter app's skins instead o
 // flutterSkins are the skins the Flutter app offers; it lists them in
 // skins' order. One added here wants its texture in
 // mobile/flutter/lib/pages/deco.dart.
-var flutterSkins = []string{"paper", "broadsheet", "phosphor", "neon", "blueprint", "sakura"}
+var flutterSkins = []string{"paper", "broadsheet", "phosphor", "neon", "blueprint", "sakura", "christmas"}
 
 // flutterRoutes are the routes a palette colors, in the app's order
 // (routeIds in mobile/flutter/lib/ui/skin.dart).
@@ -52,22 +52,19 @@ func TestFlutterSkins(t *testing.T) {
 			continue
 		}
 		n++
-		// The app keeps one face, corners and glow for both palettes.
+		// The app keeps one face and one set of corners for both palettes;
+		// each palette has its own glow, as Christmas glows only at night.
 		p := k.light
 		if p == nil {
 			p = k.dark
 		}
 		if l, d := k.light, k.dark; l != nil && d != nil &&
-			(l.font != d.font || l.display != d.display || l.round != d.round || dartColor(l.glow) != dartColor(d.glow)) {
-			t.Errorf("%s: its palettes differ in faces, corners or glow, which the app has one of", k.id)
+			(l.font != d.font || l.display != d.display || l.round != d.round) {
+			t.Errorf("%s: its palettes differ in faces or corners, which the app has one of", k.id)
 		}
 		accentL := "null"
 		if k.light != nil {
 			accentL = dartColor(ui.Hex(accentHex(k.accent, false)))
-		}
-		glow := "null"
-		if p.glow.A > 0 {
-			glow = dartColor(p.glow)
 		}
 		fmt.Fprintf(&defs, "  %s: SkinDef(\n", dartgen.Quote(k.id))
 		fmt.Fprintf(&defs, "    name: %s,\n", dartgen.Quote(k.zh))
@@ -78,7 +75,6 @@ func TestFlutterSkins(t *testing.T) {
 		fmt.Fprintf(&defs, "    font: %s,\n", dartFace(p.font))
 		fmt.Fprintf(&defs, "    disp: %s,\n", dartFace(p.display))
 		fmt.Fprintf(&defs, "    round: %s,\n", strconv.FormatFloat(float64(p.round), 'f', -1, 32))
-		fmt.Fprintf(&defs, "    glow: %s,\n", glow)
 		defs.WriteString("  ),\n")
 		fmt.Fprintf(&names, "      %s => tr(%s, %s),\n", dartgen.Quote(k.id), dartgen.Quote(k.zh), dartgen.Quote(k.en))
 	}
@@ -127,11 +123,15 @@ func dartPalette(t *testing.T, id string, p *pal) string {
 		}
 		routes[i] = dartColor(c)
 	}
-	return fmt.Sprintf("Palette(paper: %s, paper2: %s, card: %s, sheet: %s, ink: %s, ink2: %s, mute: %s, faint: %s, hair: %s, hair2: %s, hover: %s, signal: %s, good: %s, warn: %s, routes: [%s])",
+	glow := ""
+	if p.glow.A > 0 {
+		glow = ", glow: " + dartColor(p.glow)
+	}
+	return fmt.Sprintf("Palette(paper: %s, paper2: %s, card: %s, sheet: %s, ink: %s, ink2: %s, mute: %s, faint: %s, hair: %s, hair2: %s, hover: %s, signal: %s, good: %s, warn: %s, routes: [%s]%s)",
 		dartColor(p.paper), dartColor(paper2), dartColor(p.card), dartColor(p.sheet),
 		dartColor(p.ink), dartColor(p.ink2), dartColor(p.mute), dartColor(p.faint),
 		dartColor(p.hair), dartColor(p.hair2), dartColor(p.hover),
-		dartColor(p.signal), dartColor(p.good), dartColor(p.warn), strings.Join(routes, ", "))
+		dartColor(p.signal), dartColor(p.good), dartColor(p.warn), strings.Join(routes, ", "), glow)
 }
 
 func dartColor(c ui.Color) string {

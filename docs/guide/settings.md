@@ -332,7 +332,7 @@ The running config is written by Bowel from the settings; an edit made to it by 
 On Android the settings are on the Settings tab, grouped differently from the desktop:
 
 - **Connection**: the VPN switch; Apps that skip Bowel (they connect directly, outside the VPN; changes apply after the VPN reconnects); Always-on VPN (opens the system's settings); Hide from Recents; Tailscale.
-- **Appearance**: skin, color mode, borders and theme color, as on the desktop.
+- **Appearance**: skin, color mode, borders and theme color, as on the desktop. The phone has seven of the skins: Paper, Broadsheet, Phosphor, Neon, Blueprint, Sakura and Christmas. With Christmas picked, Skin motion shows under them, as on the desktop: off, the falling snow and the twinkling lights hold still. They also hold still while Bowel is in the background and when the system asks for less motion (remove animations). Skin motion is the phone's own setting and isn't in a backup.
 - **Routes and rules**: route groups and My rules.
 - **Backup and restore**: a local file and WebDAV, with the same configuration file password, merge and overwrite imports, Undo last import, and auto-backup interval as the desktop.
 - **General**: language, Core options, Check for updates, About and licenses.
@@ -349,4 +349,4 @@ Core options is part of the desktop's Core, DNS, Sniffing and GeoData pages, wit
 
 IPv6 on Android is a single switch: on is On, and there is no Auto; a setting carried over as Auto shows as on.
 
-Android doesn't have: Open at login, the global shortcut, Start hidden, the menu bar speed and Skin motion (the phone has no Christmas skin yet) on the General page; the whole Inbound page (on a phone, takeover is the VPN); Process matching, Outbound interface and Download test file on the Core page; the Built-in DNS switch and servers for direct connections on the DNS page; and the TUN, Developer networks, Controller and MCP pages.
+Android doesn't have: Open at login, the global shortcut, Start hidden, and the menu bar speed on the General page; the whole Inbound page (on a phone, takeover is the VPN); Process matching, Outbound interface and Download test file on the Core page; the Built-in DNS switch and servers for direct connections on the DNS page; and the TUN, Developer networks, Controller and MCP pages.

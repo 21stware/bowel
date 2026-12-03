@@ -15,6 +15,7 @@ import 'pages/providers.dart';
 import 'pages/settings.dart';
 import 'pages/sheet.dart';
 import 'pages/setup.dart';
+import 'ui/christmas.dart';
 import 'ui/focus.dart';
 import 'ui/skin.dart';
 
@@ -139,10 +140,14 @@ class _RootState extends State<_Root> {
                   );
                   return Frame(
                     data: frame,
-                    child: Stack(fit: StackFit.expand, children: [
-                      app.setup != 0 ? _setup(app, frame) : _Tabs(app: app),
-                      const IgnorePointer(child: Deco()),
-                    ]),
+                    child: SkinMotion(
+                      still: app.skinStill,
+                      child: Stack(fit: StackFit.expand, children: [
+                        app.setup != 0 ? _setup(app, frame) : _Tabs(app: app),
+                        // Christmas's snowbank lies on the tab bar where Flutter draws one
+                        IgnorePointer(child: Deco(bank: app.setup == 0 && (frame.nativeBar || frame.drawnTopBar || Platform.isIOS))),
+                      ]),
+                    ),
                   );
                 },
               ),

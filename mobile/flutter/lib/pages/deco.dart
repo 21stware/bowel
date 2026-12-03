@@ -2,16 +2,26 @@ import 'dart:math' as math;
 
 import 'package:flutter/widgets.dart';
 
+import '../ui/christmas.dart';
 import '../ui/skin.dart';
+import 'frame.dart';
 
 /// Each skin's texture, laid over the whole screen and under the system bar.
 class Deco extends StatelessWidget {
-  const Deco({super.key});
+  const Deco({super.key, this.bank = false});
+
+  /// Whether Christmas lays its snowbank along the bottom: where Flutter
+  /// draws no tab bar for it to lie on.
+  final bool bank;
 
   @override
   Widget build(BuildContext context) {
     final l = Skin.of(context);
     if (l.id == 'paper') return const SizedBox.shrink();
+    if (festive(l)) {
+      final f = Frame.of(context);
+      return ChristmasDeco(look: l, top: f.top + f.overscan.top, bank: bank, bottom: f.homeIndicator + f.overscan.bottom);
+    }
     return RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _DecoPainter(l)));
   }
 }
