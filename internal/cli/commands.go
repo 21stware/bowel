@@ -240,6 +240,7 @@ type status struct {
 	State string `json:"state"`
 	Issue *struct {
 		Text   string `json:"text"`
+		Short  string `json:"short"`
 		Detail string `json:"detail"`
 	} `json:"issue"`
 	Core struct {
@@ -351,7 +352,7 @@ func runStatus(c *Ctx) error {
 		c.printJSON(raw, false)
 		return nil
 	}
-	dot, word, color := stateCell(st.State)
+	dot, word, color := stateCell(st)
 	head := c.paint(color, dot+" "+word)
 	if st.Issue != nil {
 		head += "  " + st.Issue.Text

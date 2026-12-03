@@ -361,7 +361,7 @@ func TestNoticeShortens(t *testing.T) {
 	for _, w := range []int{960, 1060, 1280} {
 		for _, up := range []bool{false, true} {
 			bare := render(w, nil, up)
-			first := "降级"
+			first := "部分可用"
 			if up {
 				first = "新版本 9.9.9"
 			}

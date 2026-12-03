@@ -130,6 +130,9 @@ type App struct {
 	// carry holds the nodes' tests across a reload that changes only the
 	// route groups: the core loses them with its old providers.
 	carry speed.Carry
+	// rechecks are the second tests asked for a route's node that failed
+	// once, by what was tested (failureSure).
+	rechecks map[speed.Target]recheck
 	// viewing is what each window last drew, by window.
 	viewing map[string]viewing
 	// nodeProxies are the providers' nodes as last read. The maps below are
@@ -3036,16 +3039,17 @@ func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, s
 		if is.Level == "error" {
 			return StateError, is
 		}
+		is.Short = tunShort()
 		return StateDegraded, is
 	}
 	if tk.Tun.Wanted && tk.Tun.Status == "error" && a.tunDown(cs) != "" {
-		return StateDegraded, &Issue{Level: "warn", Text: i18n.T("TUN 没有生效", "TUN isn't working"), Detail: tk.Tun.Detail}
+		return StateDegraded, &Issue{Level: "warn", Short: tunShort(), Text: i18n.T("TUN 没有生效", "TUN isn't working"), Detail: tk.Tun.Detail}
 	}
 	if g := tk.Gateway; g.Status == "error" {
-		return StateDegraded, &Issue{Level: "warn", Text: i18n.T("网关模式没有生效", "Gateway mode isn't working"), Detail: g.Detail}
+		return StateDegraded, &Issue{Level: "warn", Short: i18n.T("网关未生效", "Gateway off"), Text: i18n.T("网关模式没有生效", "Gateway mode isn't working"), Detail: g.Detail}
 	}
 	if names := lockedNames(snap.Routes); len(snap.Nodes) == 0 && (s.Mode != "direct" || names != "") {
-		is := &Issue{Level: "warn", Text: i18n.T("还没有节点，流量正在直连", "No nodes yet; traffic is going direct"), Action: "providers", Label: i18n.T("添加提供商", "Add Provider")}
+		is := &Issue{Level: "warn", Short: i18n.T("没有节点", "No nodes"), Text: i18n.T("还没有节点，流量正在直连", "No nodes yet; traffic is going direct"), Action: "providers", Label: i18n.T("添加提供商", "Add Provider")}
 		if names != "" {
 			// Not all of it: what the lock holds has nowhere to go.
 			is.Detail = fmt.Sprintf(i18n.T("出口锁定正在拦下 %s 的连接，不会改走直连。添加节点，或解除出口锁定。", "The exit lock is refusing %s's connections rather than sending them direct. Add nodes, or unlock."), names)
@@ -3058,7 +3062,7 @@ func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, s
 		return StateDegraded, is
 	}
 	if sw != nil {
-		return StateDegraded, &Issue{Level: "warn", Text: fmt.Sprintf(i18n.T("%s：%s 不可用，已换到 %s", "%s: %s is down, switched to %s"), sw.title, sw.from, sw.to), Action: "activity", Label: i18n.T("查看", "View")}
+		return StateDegraded, &Issue{Level: "warn", Short: i18n.T("已换节点", "Node switched"), Text: fmt.Sprintf(i18n.T("%s：%s 不可用，已换到 %s", "%s: %s is down, switched to %s"), sw.title, sw.from, sw.to), Action: "activity", Label: i18n.T("查看", "View")}
 	}
 	var broken []RouteView
 	for _, r := range snap.Routes {
@@ -3078,19 +3082,31 @@ func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, s
 		return 1
 	})
 	if len(broken) > 0 {
-		return StateDegraded, a.brokenIssue(broken[0], snap.Nodes, len(broken)-1)
+		is := a.brokenIssue(broken[0], snap.Nodes, len(broken)-1)
+		is.Short = i18n.T("节点不通", "Node down")
+		if broken[0].Locked {
+			is.Short = i18n.T("锁定拦截中", "Lock refusing")
+		}
+		return StateDegraded, is
 	}
+	now := time.Now()
 	for _, r := range snap.Routes {
 		if r.Direct || r.Node == "" {
 			continue
 		}
 		for _, n := range snap.Nodes {
-			if n = n.On(r.ID); n.Name == r.Node && n.Tested && n.Delay == 0 && (s.Mode == "rule" || r.ID == routes.Default) {
+			if n = n.On(r.ID); n.Name == r.Node && n.Tested && n.Delay == 0 && (s.Mode == "rule" || r.ID == routes.Default) && a.failureSure(n.Name, r.Main.URL, now) {
 				text := fmt.Sprintf(i18n.T("%s：%s 测速失败", "%s: %s failed the speed test"), r.Name, n.Display)
+				detail := fmt.Sprintf(i18n.T("经 %s 连不上 %s，马上重测也没连上。其他网站可能还能打开；换一个节点，或者等下一轮测速。", "%s couldn't reach %s, and an immediate retest didn't either. Other sites may still open; pick another node, or wait for the next test."), n.Display, r.Main.Name)
 				if n.Refused { // the node works, and the route's main site won't have it
 					text = fmt.Sprintf(i18n.T("%s：%s 被 %s 拒绝", "%s: %s is refused by %s"), r.Name, n.Display, r.Main.Name)
+					detail = fmt.Sprintf(i18n.T("节点能连上，但 %s 不接受从它来的访问。换一个节点，%s 才能用。", "The node connects, but %s turns its traffic away. Pick another node to use %s."), r.Main.Name, r.Main.Name)
 				}
-				return StateDegraded, &Issue{Level: "warn", Text: text, Action: "", Label: ""}
+				short := i18n.T("节点不通", "Node down")
+				if n.Refused {
+					short = i18n.T("节点被拒", "Node refused")
+				}
+				return StateDegraded, &Issue{Level: "warn", Short: short, Text: text, Detail: detail}
 			}
 		}
 	}
@@ -3101,6 +3117,7 @@ func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, s
 		return StateOK, is
 	}
 	if is := a.dnsIssue(s, cs); is != nil {
+		is.Short = i18n.T("DNS 未接管", "DNS bypassed")
 		return StateDegraded, is
 	}
 	// The takeover works, so the light stays green; the user's list does not.
@@ -3143,7 +3160,7 @@ func (a *App) renewIssue(provs []ProviderView, warns ...string) *Issue {
 		}
 		u := provider.Usage{Upload: pv.Usage.Upload, Download: pv.Usage.Download, Total: pv.Usage.Total, Expire: pv.Usage.Expire}
 		text, detail := provider.Reminder(pv.Name, pv.Warn, &u, time.Now())
-		is := &Issue{Level: "warn", Text: text, Detail: detail, Action: "providers", Label: i18n.T("查看", "View")}
+		is := &Issue{Level: "warn", Short: renewShort(pv.Warn), Text: text, Detail: detail, Action: "providers", Label: i18n.T("查看", "View")}
 		if a.providers == nil {
 			return is
 		}
@@ -3156,6 +3173,22 @@ func (a *App) renewIssue(provs []ProviderView, warns ...string) *Issue {
 	}
 	return nil
 }
+
+// renewShort is the light's word for a plan's reminder.
+func renewShort(warn string) string {
+	switch warn {
+	case provider.Expired:
+		return i18n.T("订阅已到期", "Plan ended")
+	case provider.Spent:
+		return i18n.T("流量已用完", "Data used up")
+	case provider.Quota:
+		return i18n.T("流量快用完", "Data low")
+	}
+	return i18n.T("订阅快到期", "Plan ending")
+}
+
+// tunShort is the light's word for a TUN that doesn't work.
+func tunShort() string { return i18n.T("TUN 未生效", "TUN off") }
 
 // maskSource hides a subscription's token: only scheme and host are shown.
 func maskSource(p provider.Provider) string {

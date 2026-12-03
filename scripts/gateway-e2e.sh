@@ -130,7 +130,7 @@ echo "the gateway itself"
 status="$(gw 'bowel status --json')"
 like "measured on" "$(echo "$status" | grep -A2 '"gateway"')" '"status": "on"'
 check "IPv4 forwarding turned on" "$(forwarding)" 1
-like "no error for a system proxy a server can't have" "$(gw 'bowel status' | head -1)" '正常|OK|降级|Degraded'
+like "no error for a system proxy a server can't have" "$status" '"state": "(ok|degraded)"'
 like "the resolver listens on port 53" "$(gw 'ss -lun')" ':53 '
 
 echo "a device behind it"
