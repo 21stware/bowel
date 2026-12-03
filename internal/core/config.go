@@ -93,9 +93,9 @@ type Input struct {
 	// the resolver listens on systems that bind it there
 	// (gatewayDNSListen); zero when unknown.
 	GatewayAddr netip.Addr
-	LogLevel   string
-	TestURL    string
-	MainURLs   map[string]string // route id → what its automatic group tests; TestURL where absent
+	LogLevel    string
+	TestURL     string
+	MainURLs    map[string]string // route id → what its automatic group tests; TestURL where absent
 	// Scopes are the nodes a route's automatic group may pick from, by
 	// route id; every node where absent. An empty list is no node at all:
 	// a range is never widened on its own.
