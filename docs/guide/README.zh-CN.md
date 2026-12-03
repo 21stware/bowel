@@ -11,6 +11,7 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 [mihomo](https://github.com
 - [接管、TUN 与出口锁定](takeover.zh-CN.md)：系统代理和 TUN、各系统上 TUN 要的授权、锁定一个路由组的出口
 - [Tailscale 与 Headscale](headscale.zh-CN.md)：电脑上和 tailnet 一起用、Android 内置的 Tailscale 节点接自建的 Headscale
 - [链式代理（复合节点）](chain.zh-CN.md)：先经过入口节点、再从落地节点出去，比如经机场连自己的家宽或 VPS；UDP、出问题时怎么看、自己写的 `dialer-proxy`
+- [分享与链接](share.zh-CN.md)：分享提供商、Bowel 认得的订阅和节点链接、别的客户端的安装链接、计划中的 `bowel://` 链接
 - [常见问题](faq.zh-CN.md)：从别的 Clash 客户端换过来、支持的协议、数据、许可证
 
 ## 参考
