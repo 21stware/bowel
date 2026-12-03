@@ -58,7 +58,11 @@ func pxScale(pt *ui.Painter) float32 {
 // paintTexture paints p's texture over r, from a bitmap baked for place
 // when p's texture is one to bake.
 func paintTexture(pt *ui.Painter, r ui.Rect, p *pal, place string) {
-	if !p.bake || r.W <= 0 || r.H <= 0 {
+	// At one pixel a DIP a canvas loses the masks of its paths and
+	// gradients (MyGo v0.11.1): baked there, a texture keeps only its
+	// rectangles. It is painted live, which at that scale costs a quarter
+	// of the pixels.
+	if !p.bake || r.W <= 0 || r.H <= 0 || pt.Scale() == 1 {
 		// A skin that bakes nothing keeps no bitmap of the one before.
 		delete(bakes, place)
 		p.deco(pt, r, p)
