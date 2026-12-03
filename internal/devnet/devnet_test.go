@@ -1,6 +1,7 @@
 package devnet
 
 import (
+	"fmt"
 	"net/netip"
 	"slices"
 	"strings"
@@ -155,6 +156,28 @@ func TestParseStatus(t *testing.T) {
 	stopped := parseStatus([]byte(strings.Replace(statusSample, `"Running"`, `"Stopped"`, 1)))
 	if len(stopped.Peers) != 0 || stopped.ExitNode != "" {
 		t.Errorf("a stopped tailnet has no peers: %+v", stopped)
+	}
+}
+
+// TestParseStatusOrder: peers that share a name, as the ingress nodes of a
+// tailnet with Funnel on all do, come out in one order however the map is
+// walked, so the overlay, and the config, stay the same between checks.
+func TestParseStatusOrder(t *testing.T) {
+	var peers []string
+	for i := 1; i <= 23; i++ {
+		peers = append(peers, fmt.Sprintf(`"k%d": {"HostName": "funnel-ingress-node", "DNSName": "", "TailscaleIPs": ["fd7a:115c:a1e0::%x"]}`, i, i))
+	}
+	data := `{"BackendState": "Running", "MagicDNSSuffix": "x.ts.net.", "Peer": {` + strings.Join(peers, ", ") + `}}`
+	first := ""
+	for range 20 {
+		ts := parseStatus([]byte(data))
+		ts.Iface = "tailscale0"
+		f := Compile(Options{}, Env{Tailscale: ts}).Fingerprint()
+		if first == "" {
+			first = f
+		} else if f != first {
+			t.Fatalf("the same status gave two overlays")
+		}
 	}
 }
 
@@ -536,7 +559,7 @@ func TestInTailnet(t *testing.T) {
 	for host, want := range map[string]bool{
 		"100.64.0.1": true, "100.127.255.254": true, "100.128.0.1": false, "8.8.8.8": false,
 		"fd7a:115c:a1e0::1": true, "[fd7a:115c:a1e0:ab12::1]": true, "fd7a:115c:a1e1::1": false,
-		"::ffff:100.100.1.2": true,
+		"::ffff:100.100.1.2":  true,
 		"box.tail1234.ts.net": true, "BOX.TAIL1234.TS.NET.": true, "ts.net": true, "x.beta.tailscale.net": true,
 		"nots.net": false, "example.com": false, "": false,
 	} {
