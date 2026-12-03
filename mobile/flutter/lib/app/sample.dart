@@ -276,6 +276,37 @@ int Function(Node, Node) byLatencyOn(String route) {
   int slow(Node n) => n.on(route) <= 0 ? 100000 : n.on(route);
   return (a, b) => slow(a).compareTo(slow(b));
 }
+/// By name as people read it: letters without case, and a run of digits by
+/// its number, so 香港 2 comes before 香港 10.
+int byName(Node a, Node b) => naturalCompare(a.name, b.name);
+
+int naturalCompare(String a, String b) {
+  final x = a.toLowerCase().runes.toList(), y = b.toLowerCase().runes.toList();
+  bool digit(int r) => r >= 0x30 && r <= 0x39;
+  var i = 0, j = 0;
+  while (i < x.length && j < y.length) {
+    if (digit(x[i]) && digit(y[j])) {
+      final si = i, sj = j;
+      while (i < x.length && digit(x[i])) {
+        i++;
+      }
+      while (j < y.length && digit(y[j])) {
+        j++;
+      }
+      final na = String.fromCharCodes(x.sublist(si, i)).replaceFirst(RegExp(r'^0+'), '');
+      final nb = String.fromCharCodes(y.sublist(sj, j)).replaceFirst(RegExp(r'^0+'), '');
+      if (na.length != nb.length) return na.length.compareTo(nb.length);
+      final c = na.compareTo(nb);
+      if (c != 0) return c;
+      continue;
+    }
+    if (x[i] != y[j]) return x[i].compareTo(y[j]);
+    i++;
+    j++;
+  }
+  return (x.length - i).compareTo(y.length - j);
+}
+
 /// -1 untested, 0 timed out, then fast to slow.
 int latTone(int d) => d < 0 ? -1 : (d == 0 ? 0 : (d < 130 ? 1 : (d < 220 ? 2 : 3)));
 /// A test in words; [refused] says a failed one was the site's refusal.
