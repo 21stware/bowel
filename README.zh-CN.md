@@ -72,7 +72,7 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
 <img src="site/shots/panel-zh.webp" width="300" alt="菜单栏面板">
 
 ### 主题皮肤
-十六种皮肤，换的是整个界面的样子。
+十七种皮肤，换的是整个界面的样子。
 
 <table>
   <tr>

@@ -2,6 +2,7 @@ package main
 
 import (
 	"image"
+	"math"
 	"runtime"
 	"slices"
 	"strings"
@@ -171,6 +172,46 @@ func TestMrRobotSkin(t *testing.T) {
 			t.Fatal("the cursor blinks for a desktop that asks for less motion")
 		}
 	}
+	// Nor when the user asked skins to hold still.
+	u.snap.Settings.SkinStill = true
+	held := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true})
+	for i := 0; i < 4; i++ {
+		held.Advance(cursorBlink)
+		if !lit(held) {
+			t.Fatal("the cursor blinks with skins held still")
+		}
+	}
+}
+
+// TestSkinMotionSwitch: the settings' skin page has a switch for skins'
+// motion, on unless held still; turning it off holds them still, and that
+// leaves the core alone.
+func TestSkinMotionSwitch(t *testing.T) {
+	u, dark := skinned(fixtureUI(), "christmas")
+	tt := ui.NewTesterWith(u.settingsView, 760, 2000, ui.TesterOptions{Dark: dark})
+	tt.Advance(time.Second)
+	sw, ok := tt.AccessByRole(ui.RoleSwitch, "皮肤动效")
+	if !ok {
+		t.Fatalf("no switch for skins' motion among %q", tt.Texts())
+	}
+	if !sw.Checked {
+		t.Error("skins' motion is off by default")
+	}
+	b := sw.Bounds
+	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.Advance(time.Second)
+	if !u.shownSettings().SkinStill {
+		t.Fatal("turning the switch off does not hold skins still")
+	}
+	if sw, _ = tt.AccessByRole(ui.RoleSwitch, "皮肤动效"); sw.Checked {
+		t.Error("the switch still says skins move")
+	}
+	old := settings.Defaults.Clone()
+	next := old.Clone()
+	next.SkinStill = true
+	if !appOnly(old, next) {
+		t.Error("holding skins still reloads the core")
+	}
 }
 
 // TestSkinAbilitiesDefault: what a skin may change beyond its colors,
@@ -184,6 +225,9 @@ func TestSkinAbilitiesDefault(t *testing.T) {
 		for _, p := range []*pal{k.light, k.dark} {
 			if p == nil {
 				continue
+			}
+			if p.snow != (k.id == "christmas") {
+				t.Errorf("%s: snow %v", k.id, p.snow)
 			}
 			if p.pick != "" || p.tags != "" || p.marker != "" || p.label != "" || p.caps || p.console {
 				t.Errorf("%s: pick %q, tags %q, marker %q, label %q, caps %v, console %v", k.id, p.pick, p.tags, p.marker, p.label, p.caps, p.console)
@@ -204,6 +248,18 @@ func nearIn(img image.Image, x, y int, col ui.Color, d int) bool {
 	r, g, b, _ := img.At(x, y).RGBA()
 	diff := func(a uint32, b uint8) bool { return int(a>>8)-int(b) <= d && int(b)-int(a>>8) <= d }
 	return diff(r, col.R) && diff(g, col.G) && diff(b, col.B)
+}
+
+// dimmed says whether the pixel at x, y is col darkened, by no more than
+// half: each channel the same share of col's.
+func dimmed(tt *ui.Tester, x, y int, col ui.Color) bool {
+	r, g, b, _ := tt.Image().At(x, y).RGBA()
+	k := float64(r>>8) / float64(col.R)
+	if k < .5 || k > 1.05 {
+		return false
+	}
+	close := func(got uint32, want uint8) bool { return math.Abs(float64(got>>8)-k*float64(want)) <= 14 }
+	return close(g, col.G) && close(b, col.B)
 }
 
 // lighter says whether the pixel at x, y is lighter than col by at least d.
@@ -378,11 +434,12 @@ func TestSquareSwitch(t *testing.T) {
 		if !sw.Checked {
 			t.Errorf("%s: the switch does not say it is on", id)
 		}
-		// A skin's scan lines darken one row of pixels in a few, and which
-		// one depends on what is laid out above the switch: of two rows
-		// through the knob, one is between the lines.
+		// A skin's scan lines darken one row of pixels in a few, and its
+		// vignette the whole knob the further down the window it is, both
+		// by where the switch is laid out: the knob is the theme color,
+		// dimmed by as much in each channel.
 		x, y := int(b.X+b.W)-9, int(b.Y+b.H/2)
-		if p.console && !near(tt, x, y, p.accent, 40) && !near(tt, x, y+1, p.accent, 40) {
+		if p.console && !dimmed(tt, x, y, p.accent) && !dimmed(tt, x, y+1, p.accent) {
 			t.Errorf("%s: no knob in the theme color at the switch's end: %v, and %v a row down", id, tt.Image().At(x, y), tt.Image().At(x, y+1))
 		}
 	}

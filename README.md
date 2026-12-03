@@ -72,7 +72,7 @@ Toggle system proxy takeover, switch proxy modes, and pick the node for traffic 
 <img src="site/shots/panel-en.webp" width="300" alt="Menu bar panel">
 
 ### Skins
-Sixteen skins that change the look of the whole interface.
+Seventeen skins that change the look of the whole interface.
 
 <table>
   <tr>
