@@ -127,7 +127,7 @@ func TestTUIPages(t *testing.T) {
 			t.Errorf("line %d is %d wide: %q", i, visWidth(l), l)
 		}
 	}
-	for _, want := range []string{"Bowel", "● Degraded", "1 Overview", "6 Settings", "●  Takeover", "●  System proxy", "○  TUN", "Allow LAN",
+	for _, want := range []string{"Bowel", "● Node down", "1 Overview", "6 Settings", "●  Takeover", "●  System proxy", "○  TUN", "Allow LAN",
 		"No subscription yet", "Press a to add one", "🇭🇰 香港 01 (Auto)", "[⏎] Toggle / choose node   [a] Add subscription   [m] Mode   [?] Help   [q] Quit"} {
 		if !strings.Contains(text(ui), want) {
 			t.Errorf("the overview lacks %q:\n%s", want, text(ui))
@@ -199,7 +199,7 @@ func TestTUIPages(t *testing.T) {
 	if h := ui.view()[0]; !strings.Contains(h, "\x1b[1mBowel\x1b[0m") {
 		t.Errorf("the name without a theme color: %q", h)
 	}
-	if s := text(ui); !strings.Contains(s, "\x1b[33m● Degraded") || !strings.Contains(s, "\x1b[1m▌\x1b[0m\x1b[7m●") ||
+	if s := text(ui); !strings.Contains(s, "\x1b[33m● Node down") || !strings.Contains(s, "\x1b[1m▌\x1b[0m\x1b[7m●") ||
 		!strings.Contains(s, "\x1b[38;5;243m") ||
 		strings.Contains(s, "\x1b[90m") || strings.Contains(s, "48;5;237") || strings.Contains(s, "48;5;240") {
 		t.Errorf("no colors or no chosen row:\n%q", s)
@@ -423,7 +423,7 @@ func TestTUIGone(t *testing.T) {
 	}
 	ui.c.env.Socket = good
 	ui.poll(false)
-	if ui.err != nil || !strings.Contains(text(ui), "Degraded") {
+	if ui.err != nil || !strings.Contains(text(ui), "Node down") {
 		t.Errorf("it did not come back: %v", ui.err)
 	}
 }

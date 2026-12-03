@@ -305,7 +305,7 @@ func fmtRateShort(b int64) string {
 }
 
 func (a *App) trayMenu(s Snapshot) *mygo.Menu {
-	head := stateName(s.State)
+	head := stateWord(s.State, s.Issue)
 	if s.Exit != nil && s.Mode != "direct" && s.State != StateOff {
 		where := ""
 		if p := s.Exit.Where.Place; p != nil {

@@ -79,7 +79,7 @@ func barSpeeds(st status) string {
 // barTooltip is what is behind the speeds, a fact a line: the state, the
 // mode and the takeover, each route's node, and today's traffic.
 func barTooltip(st status) []string {
-	_, word, _ := stateCell(st.State)
+	_, word, _ := stateCell(st)
 	head := "Bowel · " + word
 	if st.Issue != nil && st.Issue.Text != "" {
 		head += ": " + st.Issue.Text

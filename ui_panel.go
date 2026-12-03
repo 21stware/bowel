@@ -101,7 +101,7 @@ func (u *UI) panelHead(c *ui.Context, p *pal) {
 	s := u.snap
 	ui.Row(c).Padding(14, 16, 12, 16).Gap(8).AlignItems(ui.Center).Children(func() {
 		ui.Box(c).Size(8, 8).Radius(p.r(4)).Background(u.stateColor(p))
-		word := stateName(s.State)
+		word := stateWord(s.State, s.Issue)
 		if !s.Takeover.On {
 			word = stateName(StateOff)
 		}

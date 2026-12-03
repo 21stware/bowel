@@ -126,6 +126,10 @@ type UpdateView struct {
 type Issue struct {
 	Level string `json:"level"` // warn, error
 	Text  string `json:"text"`  // short: it sits in the title bar
+	// Short names the state for this issue, in place of the word for a
+	// partly working state, which says nothing of what is wrong: 节点不通,
+	// 订阅快到期. A few words: it is the light's word.
+	Short string `json:"short,omitempty"`
 	// Detail says more, on hover.
 	Detail string `json:"detail,omitempty"`
 	// Action is what the button does: "retake", "activity", "providers",

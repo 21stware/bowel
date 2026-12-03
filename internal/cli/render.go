@@ -213,13 +213,17 @@ func delayCell(ms *int, refused bool, why string) cell {
 	return cell{fmt.Sprintf("%d ms", *ms), red}
 }
 
-// stateCell is the one light: its dot's color and its word.
-func stateCell(state string) (dot, word, color string) {
-	switch state {
+// stateCell is the one light: its dot's color and its word. A partly
+// working state is named by what is wrong, as the window names it.
+func stateCell(st status) (dot, word, color string) {
+	switch st.State {
 	case "ok":
 		return "●", i18n.T("正常", "OK"), green
 	case "degraded":
-		return "●", i18n.T("降级", "Degraded"), yellow
+		if st.Issue != nil && st.Issue.Short != "" {
+			return "●", st.Issue.Short, yellow
+		}
+		return "●", i18n.T("部分可用", "Partly working"), yellow
 	case "error":
 		return "●", i18n.T("异常", "Error"), red
 	}

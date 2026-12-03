@@ -253,7 +253,7 @@ func TestHelp(t *testing.T) {
 }
 
 var statusJSON = map[string]any{
-	"state": "degraded", "issue": map[string]any{"level": "warn", "text": "AI has no node"},
+	"state": "degraded", "issue": map[string]any{"level": "warn", "short": "Node down", "text": "AI has no node"},
 	"core": map[string]any{"state": "running", "version": "v1.19.0"}, "mode": "rule", "version": "0.2.2", "headless": true,
 	"takeover": map[string]any{"on": true, "port": 7899,
 		"system": map[string]any{"wanted": true, "status": "on"}, "tun": map[string]any{"wanted": false, "status": "off"}},
@@ -350,7 +350,7 @@ func TestRender(t *testing.T) {
 	env := Env{Socket: socket}
 
 	code, out, _ := run(t, env, "status")
-	for _, want := range []string{"● Degraded  AI has no node", "Bowel 0.2.2 · mihomo v1.19.0 · no window", "Rule",
+	for _, want := range []string{"● Node down  AI has no node", "Bowel 0.2.2 · mihomo v1.19.0 · no window", "Rule",
 		"system proxy on · TUN off · port 7899", "↓ 2.00 KB/s", "today ↓ 5.00 GB", "3 connections", "🇭🇰 香港 01 (Auto)", "Direct"} {
 		if code != 0 || !strings.Contains(out, want) {
 			t.Errorf("status lacks %q:\n%s", want, out)
@@ -377,7 +377,7 @@ func TestRender(t *testing.T) {
 	// On a terminal: the light and the delays in their colors.
 	env.TTY = true
 	_, out, _ = run(t, env, "status")
-	if !strings.Contains(out, "\x1b[33m● Degraded\x1b[0m") {
+	if !strings.Contains(out, "\x1b[33m● Node down\x1b[0m") {
 		t.Errorf("no yellow light:\n%q", out)
 	}
 	_, out, _ = run(t, env, "nodes")

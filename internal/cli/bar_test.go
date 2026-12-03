@@ -44,7 +44,7 @@ func TestBarOnce(t *testing.T) {
 	if v.Alt != "on" || strings.Join(v.Class, ",") != "on,degraded" {
 		t.Errorf("alt %q class %v", v.Alt, v.Class)
 	}
-	for _, want := range []string{"Degraded: AI has no node", "Mode Rule", "System proxy on", "TUN off", "其他流量 → 🇭🇰 香港 01 (Auto)", "Direct → Direct", "Today ↓ 5.00 GB"} {
+	for _, want := range []string{"Node down: AI has no node", "Mode Rule", "System proxy on", "TUN off", "其他流量 → 🇭🇰 香港 01 (Auto)", "Direct → Direct", "Today ↓ 5.00 GB"} {
 		if !strings.Contains(v.Tooltip, want) {
 			t.Errorf("tooltip lacks %q:\n%s", want, v.Tooltip)
 		}

@@ -31,6 +31,8 @@ import (
 type UI struct {
 	// quitOpen: the dialog saying what quitting will break is up.
 	quitOpen bool
+	// stateOpen: the light's panel, with the issue whole, is up.
+	stateOpen bool
 	// lockAsk is the route group whose exit lock, the first one, waits for
 	// the dialog saying what it does; "" when none does.
 	lockAsk string
@@ -492,11 +494,20 @@ func stateName(s State) string {
 	case StateOK:
 		return i18n.T("正常", "OK")
 	case StateDegraded:
-		return i18n.T("降级", "Degraded")
+		return i18n.T("部分可用", "Partly working")
 	case StateError:
 		return i18n.T("异常", "Error")
 	}
 	return i18n.T("未接管", "Off")
+}
+
+// stateWord is the light's word: for a partly working state, what is wrong
+// (Issue.Short), since 部分可用 alone doesn't say.
+func stateWord(s State, is *Issue) string {
+	if s == StateDegraded && is != nil && is.Short != "" {
+		return is.Short
+	}
+	return stateName(s)
 }
 
 func (u *UI) stateColor(p *pal) ui.Color {
@@ -511,11 +522,50 @@ func (u *UI) stateColor(p *pal) ui.Color {
 	return p.faint
 }
 
+// statePill is the one light and its word. With an issue it is a button:
+// the title bar's line shortens to fit, and a click shows it whole, with
+// its detail and its action.
 func (u *UI) statePill(c *ui.Context, p *pal) {
-	ui.Row(c).Gap(6).Padding(4, 11).Radius(p.r(999)).Background(p.hair2).Children(func() {
+	is := u.snap.Issue
+	if is == nil || u.snap.State == StateOff {
+		u.stateOpen = false
+	}
+	pill := ui.ButtonBase(c.Key("state")).Padding(4, 11).Radius(p.r(999)).Background(p.hair2).Shrink(0)
+	if is != nil && u.snap.State != StateOff {
+		if pill.Hovered() || u.stateOpen {
+			pill.Background(p.hover)
+		}
+		pill.Tooltip(i18n.T("查看原因", "See why")).OnClick(func() { u.stateOpen = !u.stateOpen })
+	} else {
+		pill.Cursor(ui.CursorDefault)
+	}
+	pill.Children(func() {
 		snowCap(c, p)
-		ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(u.stateColor(p)).Transition(ui.ElementTransition{Colors: true})
-		p.word(c, stateName(u.snap.State)).FontSize(12).FontWeight(600).TextColor(p.ink2)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(u.stateColor(p)).Transition(ui.ElementTransition{Colors: true})
+			p.word(c, stateWord(u.snap.State, u.snap.Issue)).FontSize(12).FontWeight(600).TextColor(p.ink2)
+		})
+	})
+	if is == nil {
+		return
+	}
+	ui.PopoverBase(c.Key("state-why"), pill, &u.stateOpen, func(panel ui.Element) {
+		panel.AttachTo(pill, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0).
+			Padding(14, 16).Radius(p.r(12)).Background(p.sheet).Border(1, p.hair).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).
+			Width(320)
+		ui.Column(c).Gap(8).Children(func() {
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(u.stateColor(p)).Shrink(0)
+				p.word(c, stateWord(u.snap.State, is)).FontSize(12).FontWeight(600).TextColor(p.mute)
+			})
+			ui.Text(c, is.Text).FontSize(13.5).FontWeight(600).TextColor(p.ink)
+			if is.Detail != "" {
+				ui.Text(c, is.Detail).FontSize(12.5).LineHeight(1.45).TextColor(p.ink2)
+			}
+			if is.Action != "" {
+				ui.Row(c).Gap(14).Margin(4, 0, 0, 0).Children(func() { u.issueButtons(c, p, is) })
+			}
+		})
 	})
 }
 
@@ -551,38 +601,45 @@ func (u *UI) notice(c *ui.Context, p *pal) {
 				} else {
 					t.Tooltip(is.Text)
 				}
-				if is.Action != "" {
-					busy := (is.Action == "retake" || is.Action == "tun-update" || is.Action == authorizeNet) && u.pending(is.Action)
-					label := is.Label
-					if busy && is.Action == "retake" {
-						label = i18n.T("正在重新接管…", "Retaking…")
-					} else if busy && is.Action == authorizeNet {
-						label = i18n.T("正在授权…", "Authorizing…")
-					} else if busy && u.snap.Settings.Tun && u.snap.Takeover.Tun.Detail != "" { // the missing rule, not a stale core
-						label = i18n.T("正在授权…", "Authorizing…")
-					} else if busy {
-						label = i18n.T("正在更新…", "Updating…")
-					}
-					ui.ButtonBase(c).Shrink(0).Padding(5, 6).Margin(-5, -6).OnClick(func() { u.issueAction(is.Action) }).Children(func() {
-						shimmer(ui.Text(c, label).FontSize(12.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap(), busy, p)
-					})
-				}
-				if id, ok := strings.CutPrefix(is.Action, "fix:"); ok {
-					ui.ButtonBase(c.Key("all-auto")).Shrink(0).Padding(5, 6).Margin(-5, -6).OnClick(func() {
-						u.changePolicy(id, func(q *routes.Policy) {
-							q.Mode, q.Regions = routes.ModeAuto, nil
-							q.Providers, q.ExceptProviders = nil, false
-							q.Nodes, q.ExceptNodes = nil, false
-						})
-					}).Children(func() {
-						ui.Text(c, i18n.T("改用全部节点自动", "Use all nodes")).FontSize(12.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
-					})
-				}
+				u.issueButtons(c, p, is)
 			})
 	})
 }
 
+// issueButtons are an issue's actions, in the title bar's line and in the
+// panel the light opens.
+func (u *UI) issueButtons(c *ui.Context, p *pal, is *Issue) {
+	if is.Action != "" {
+		busy := (is.Action == "retake" || is.Action == "tun-update" || is.Action == authorizeNet) && u.pending(is.Action)
+		label := is.Label
+		if busy && is.Action == "retake" {
+			label = i18n.T("正在重新接管…", "Retaking…")
+		} else if busy && is.Action == authorizeNet {
+			label = i18n.T("正在授权…", "Authorizing…")
+		} else if busy && u.snap.Settings.Tun && u.snap.Takeover.Tun.Detail != "" { // the missing rule, not a stale core
+			label = i18n.T("正在授权…", "Authorizing…")
+		} else if busy {
+			label = i18n.T("正在更新…", "Updating…")
+		}
+		ui.ButtonBase(c).Shrink(0).Padding(5, 6).Margin(-5, -6).OnClick(func() { u.issueAction(is.Action) }).Children(func() {
+			shimmer(ui.Text(c, label).FontSize(12.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap(), busy, p)
+		})
+	}
+	if id, ok := strings.CutPrefix(is.Action, "fix:"); ok {
+		ui.ButtonBase(c.Key("all-auto")).Shrink(0).Padding(5, 6).Margin(-5, -6).OnClick(func() {
+			u.changePolicy(id, func(q *routes.Policy) {
+				q.Mode, q.Regions = routes.ModeAuto, nil
+				q.Providers, q.ExceptProviders = nil, false
+				q.Nodes, q.ExceptNodes = nil, false
+			})
+		}).Children(func() {
+			ui.Text(c, i18n.T("改用全部节点自动", "Use all nodes")).FontSize(12.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
+		})
+	}
+}
+
 func (u *UI) issueAction(action string) {
+	u.stateOpen = false
 	switch action {
 	case "retake":
 		u.do(u.app.retake)

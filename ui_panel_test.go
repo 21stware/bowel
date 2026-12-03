@@ -98,10 +98,10 @@ func TestPanelDirect(t *testing.T) {
 func TestPanelDegraded(t *testing.T) {
 	u := fixtureUI()
 	u.snap.State = StateDegraded
-	u.snap.Issue = &Issue{Level: "warn", Text: "系统代理被其他程序改掉了，部分应用的流量没有经过 Bowel。", Action: "retake", Label: "重新接管"}
+	u.snap.Issue = &Issue{Level: "warn", Short: "TUN 未生效", Text: "系统代理被其他程序改掉了，部分应用的流量没有经过 Bowel。", Action: "retake", Label: "重新接管"}
 	tt := panelTester(u, 720, false)
 	shot(t, tt, "panel-degraded")
-	wantTexts(t, tt, "降级", "重新接管")
+	wantTexts(t, tt, "TUN 未生效", "重新接管")
 }
 
 func TestPanelDark(t *testing.T) {
