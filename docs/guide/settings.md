@@ -18,6 +18,7 @@ Bowel's own preferences; the core doesn't see them.
 | --- | --- | --- |
 | Language | The interface's language: 简体中文, 繁體中文, English, 日本語 | 简体中文 |
 | Skin | The whole interface's colors, type, corners and texture. Picking a skin also changes the theme color to the skin's own | Paper |
+| Skin motion | The decorations in a skin that move, such as Christmas's falling snow and twinkling lights, and Mr. Robot's blinking cursor. Off, they hold still and use no CPU. They also hold still while another app is in front, and when the system asks for reduced motion. This machine's own setting | On |
 | Appearance | System, Light or Dark. Some skins are dark only or light only, and then this row just says so | System |
 | Borders | The lines between the home board's blocks: Straight, or Twisted like the logo's | Straight |
 | Theme color | The color of buttons, switches and what is selected. Pick Lime, Indigo, Coral, Teal, Pink or Ink, or type `#RRGGBB` in the box beside them; an empty box is Ink | Lime |
@@ -278,7 +279,7 @@ Back up the settings, Providers, rules and rule sets to a local file or your own
 
 ### What a backup holds
 
-A backup is one `.bowel` file with the settings, the Providers (with subscription links and nodes), the rules and the rule sets they use. **This machine's own settings are left out**, and an import never replaces them: the takeover and the gateway, the mixed port and the HTTP and SOCKS ports, LAN connections (allowed addresses, authentication), the outbound interface, the TUN device's name, developer networks, the controller, the MCP change policy, the Tailscale node and the global shortcut. The WebDAV server and its password stay on this machine too.
+A backup is one `.bowel` file with the settings, the Providers (with subscription links and nodes), the rules and the rule sets they use. **This machine's own settings are left out**, and an import never replaces them: the takeover and the gateway, the mixed port and the HTTP and SOCKS ports, LAN connections (allowed addresses, authentication), the outbound interface, the TUN device's name, developer networks, the controller, the MCP change policy, the Tailscale node, the global shortcut and skin motion. The WebDAV server and its password stay on this machine too.
 
 ### Local file
 
@@ -348,4 +349,4 @@ Core options is part of the desktop's Core, DNS, Sniffing and GeoData pages, wit
 
 IPv6 on Android is a single switch: on is On, and there is no Auto; a setting carried over as Auto shows as on.
 
-Android doesn't have: Open at login, the global shortcut, Start hidden and the menu bar speed on the General page; the whole Inbound page (on a phone, takeover is the VPN); Process matching, Outbound interface and Download test file on the Core page; the Built-in DNS switch and servers for direct connections on the DNS page; and the TUN, Developer networks, Controller and MCP pages.
+Android doesn't have: Open at login, the global shortcut, Start hidden, the menu bar speed and Skin motion (the phone has no Christmas skin yet) on the General page; the whole Inbound page (on a phone, takeover is the VPN); Process matching, Outbound interface and Download test file on the Core page; the Built-in DNS switch and servers for direct connections on the DNS page; and the TUN, Developer networks, Controller and MCP pages.
