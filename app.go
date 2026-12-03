@@ -139,6 +139,7 @@ type App struct {
 	bandwidth   map[string]bandwidthResult // each node's last download test, by node
 	pingMu      sync.Mutex                 // guards pingEnv
 	pingEnv     pingEnv
+	names       nameChecks // lookups of failed nodes' server names (app_nodedns.go)
 	you         *locate.Result
 	lastNode    map[string]string // route id → node, to notice automatic switches
 	switched    *switchNote
@@ -2808,11 +2809,21 @@ func (a *App) snapshot() Snapshot {
 		p := px[name]
 		v := NodeView{Name: name, Display: a.label(provNodes, name), Provider: providerOf(name), Type: p.Type, UDP: p.UDP, History: []int{}}
 		v.Routes = make(map[string]NodeTest, len(mains))
+		var check nameCheck
+		checked, known := false, false
 		for id, u := range mains {
-			v.Routes[id] = nodeTest(&a.refused, name, u, p, stale, now)
+			t := nodeTest(&a.refused, name, u, p, stale, now)
+			if failureKind(t, nameCheck{}, true) != "" {
+				if !checked {
+					check, known = a.nameCheckOf(name, true)
+					checked = true
+				}
+				t.Error = failureKind(t, check, known)
+			}
+			v.Routes[id] = t
 		}
 		t := v.Routes[routes.Default]
-		v.Delay, v.Tested, v.Refused = t.Delay, t.Tested, t.Refused
+		v.Delay, v.Tested, v.Refused, v.Error = t.Delay, t.Tested, t.Refused, t.Error
 		if t.History != nil {
 			v.History = t.History
 		}
@@ -2928,6 +2939,7 @@ func (a *App) snapshot() Snapshot {
 	for _, p := range a.providers.List() {
 		v := a.providerView(p)
 		v.Nodes = len(provNodes[p.ID])
+		v.NamesUnresolved = namesUnresolved(snap.Nodes, p.ID)
 		snap.Providers = append(snap.Providers, v)
 	}
 

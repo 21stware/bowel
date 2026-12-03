@@ -188,7 +188,7 @@ func (a *App) cliTools() []mcp.Tool {
 		},
 		{
 			Name: "list_nodes", Title: "Nodes on a route",
-			Description: "The nodes with their delays on a route's test target, the node the route uses, and the providers' names. With test, the delays are measured first. refusedBySite marks a failed test the site answered by turning the node away.",
+			Description: "The nodes with their delays on a route's test target, the node the route uses, and the providers' names. With test, the delays are measured first. namesUnresolved lists the providers most of whose failed nodes' names did not resolve: their names may need the provider's own DNS (the proxyServerNameserverPolicy setting, or proxyNameservers). refusedBySite marks a failed test the site answered by turning the node away; error, why another failed test failed, once known: dns, the server's name did not resolve; tcp, it resolved and the node did not answer.",
 			Input:       obj(map[string]any{"route": str("A route's id."), "test": map[string]any{"type": "boolean"}}),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 				var p struct {
@@ -214,17 +214,26 @@ func (a *App) cliTools() []mcp.Tool {
 						out["error"] = err.Error()
 					}
 				}
-				snap := a.snapshot()
+				// Failed tests say why: lookups of their names that stand are
+				// quick, and new ones are given a few seconds.
+				snap := a.testedSnapshot(ctx, r.ID)
 				for _, rv := range snap.Routes {
 					if rv.ID == r.ID {
 						out["current"], out["auto"] = rv.Node, rv.Auto
 					}
 				}
 				names := map[string]string{}
+				var unresolved []string
 				for _, pv := range snap.Providers {
 					names[pv.ID] = pv.Name
+					if pv.Enabled && pv.NamesUnresolved {
+						unresolved = append(unresolved, pv.ID)
+					}
 				}
 				out["nodes"], out["providers"] = mcpNodes(snap, r.ID), names
+				if unresolved != nil {
+					out["namesUnresolved"] = unresolved
+				}
 				return out, nil
 			},
 		},

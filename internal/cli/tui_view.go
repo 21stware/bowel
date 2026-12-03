@@ -418,7 +418,7 @@ func (t *tui) pickerLines(h int) []string {
 		if prov == "" {
 			prov = n.Provider
 		}
-		row := []cell{mark, t2(n.Label), delayCell(n.DelayMs, n.Refused), t2(n.Type), t2(prov), {n.Where, gray}}
+		row := []cell{mark, t2(n.Label), delayCell(n.DelayMs, n.Refused, n.Error), t2(n.Type), t2(prov), {n.Where, gray}}
 		if len(p.order) > 0 { // its place in the backup order
 			place := ""
 			if i := slices.Index(p.order, n.Name); i >= 0 {

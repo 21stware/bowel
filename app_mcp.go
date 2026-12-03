@@ -517,7 +517,12 @@ type mcpNode struct {
 	DelayMs *int `json:"delayMs,omitempty"`
 	// RefusedBySite: that test failed because the site answered and turned
 	// the node away, not because nothing answered.
-	RefusedBySite bool   `json:"refusedBySite,omitempty"`
+	RefusedBySite bool `json:"refusedBySite,omitempty"`
+	// Error is why a failed test failed, once known: "dns", the server's
+	// name did not resolve; "tcp", it resolved and the node still did not
+	// answer. Absent when untested, when the test passed or the site
+	// refused, and while the cause is being looked up.
+	Error string `json:"error,omitempty"`
 	Where         string `json:"where,omitempty"`
 }
 
@@ -579,7 +584,7 @@ func mcpNodes(snap Snapshot, route string) []mcpNode {
 		v := mcpNode{Name: n.Name, Label: n.Display, Provider: n.Provider, Type: n.Type}
 		if n.Tested {
 			d := n.Delay
-			v.DelayMs, v.RefusedBySite = &d, n.Refused
+			v.DelayMs, v.RefusedBySite, v.Error = &d, n.Refused, n.Error
 		}
 		if p := n.Where.Place; p != nil {
 			v.Where = strings.TrimSpace(p.Country + " " + p.City + " (" + n.Where.Source + ")")
@@ -719,7 +724,7 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "list_routes", Title: "Routes and nodes", ReadOnly: true,
-				Description: "The routes (kinds of traffic: default, ai, media, dev, direct) with the node each uses, and every node with its last delay and location. Every node can serve every proxied route. A route's sites are its test sites, the main one first, as the node it uses did on each: delayMs 0 is a failed test, and refusedBySite says the site answered and turned that exit away rather than nothing answering (api.openai.com and api.anthropic.com do so for exits they don't serve), so another node may do where this one doesn't; an automatic route does not choose a node its main site refuses. When a provider's own config routes the traffic, `imported` has its groups, the routes are those groups that rules point at, and only select groups can change. Its unusedSettings are the parts of that config that act on traffic and are not used (dns, hosts, tun, listeners, ports and the like): Bowel's own settings do those.",
+				Description: "The routes (kinds of traffic: default, ai, media, dev, direct) with the node each uses, and every node with its last delay and location. Every node can serve every proxied route. A route's sites are its test sites, the main one first, as the node it uses did on each: delayMs 0 is a failed test (a node's error then says why, once known: dns, its server's name did not resolve, which a provider's own DNS may fix; tcp, it resolved and the node did not answer), and refusedBySite says the site answered and turned that exit away rather than nothing answering (api.openai.com and api.anthropic.com do so for exits they don't serve), so another node may do where this one doesn't; an automatic route does not choose a node its main site refuses. When a provider's own config routes the traffic, `imported` has its groups, the routes are those groups that rules point at, and only select groups can change. Its unusedSettings are the parts of that config that act on traffic and are not used (dns, hosts, tun, listeners, ports and the like): Bowel's own settings do those.",
 				Run: func(ctx context.Context, s *mcp.Session, _ json.RawMessage) (any, error) {
 					snap := a.snapshot()
 					out := map[string]any{"routes": a.mcpRoutes(snap), "nodes": mcpNodes(snap, routes.Default)}
@@ -893,7 +898,7 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "test_route", Title: "Test a route's nodes",
-				Description: "Measures the delay of a route's nodes on its main test site now, and returns them. delayMs 0 is a failed test; refusedBySite says the site answered and turned the node away, as api.openai.com and api.anthropic.com do for exits they don't serve. Changes nothing.",
+				Description: "Measures the delay of a route's nodes on its main test site now, and returns them. delayMs 0 is a failed test, and error says why when it can: dns, the node's server name did not resolve; tcp, it resolved and the node did not answer. refusedBySite says the site answered and turned the node away, as api.openai.com and api.anthropic.com do for exits they don't serve. Changes nothing.",
 				Input:       obj(map[string]any{"route": routeArg}, "route"),
 				Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 					var p struct{ Route string }
@@ -908,7 +913,7 @@ func (a *App) mcpServer() *mcp.Server {
 						return nil, errors.New("this route uses no node")
 					}
 					err = a.testRoute(ctx, r.ID)
-					snap := a.snapshot()
+					snap := a.testedSnapshot(ctx, r.ID)
 					out := map[string]any{"nodes": mcpNodes(snap, r.ID)}
 					if err != nil {
 						out["error"] = err.Error()
