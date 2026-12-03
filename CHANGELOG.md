@@ -11,6 +11,9 @@
 - 支持 Intel 芯片的 Mac 了：发布页多了 `bowel-<版本>-amd64.dmg`，官网 macOS 下载处多了「下载 Intel 版」，`brew install --cask 21stware/tap/bowel` 会按机器自动选。Apple 芯片的安装包和自动更新照旧
   - Intel 版的 mihomo 内核用兼容老 CPU 的 v1 版本，不要求 AVX2，2013 款 Mac Pro 这类机器也能跑
   - 在 Apple 芯片的 Mac 上用 Rosetta 试过：Intel 版的 bowel 命令行能运行，内核能加载配置并代理请求，测试也以 amd64 跑过；还没有在真的 Intel Mac 上试过 TUN、系统代理和按应用分流
+- 网页上的 `bowel://add-provider?url=<订阅链接>` 现在能打开 Bowel 添加订阅了：Windows、macOS、Linux 和 Android 都注册了 `bowel://`。Bowel 没开着和已经开着时都能接住链接
+  - 从不悄悄添加：任何网页都能打开这种链接，所以 Bowel 先弹出窗口，写明订阅来自哪个域名，按「添加」后才添加，结果和粘贴这个订阅链接一样。只接受 `https://` 的订阅地址，带用户名或密码的地址也不接受；`url` 参数要做 URL 编码，否则订阅地址里的 `&` 之后会被截掉
+  - Windows 由安装程序注册，没经过安装程序的也会在启动时注册；Windows 和 Linux 的开发版不注册，不会抢正式版的链接。`bowel://add-pack`（服务包）和可选接收 `clash://install-config` 还没有做
 - 别的客户端的安装链接现在可以直接粘贴进「添加 Provider」了：`clash://install-config?url=…`，mihomo、Clash Meta、Stash、FlClash 等同样写法的链接，以及 Shadowrocket 的 `sub://`，Bowel 取出里面的订阅链接再添加。以前只有在电脑上扫二维码时认得；`bowel providers add`、手机上粘贴和扫码现在也认得
 - 设置里的数字和文字选项（比如「内核 › 测速」里的自动测速间隔、切换容差）改了以后会保存了。以前只有按回车才保存：输入后点到别处，或者直接关掉设置窗口，值都会变回原来的。现在这两种情况都和按回车一样保存，输入的不是整数或超出范围时照旧不改
   - 在测试里核对过，也在开发版里试过：输入后直接关窗口，设置和内核配置里的测速间隔都变成了新值

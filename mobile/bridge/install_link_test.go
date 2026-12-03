@@ -3,6 +3,7 @@ package bridge
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"net/url"
 	"testing"
 )
@@ -35,6 +36,32 @@ func TestAddProviderInstallLinks(t *testing.T) {
 		}
 		if !found {
 			t.Errorf("%s: no subscription from %s in %+v", name, sub, x.store.List())
+		}
+	}
+}
+
+// parseLink reads a bowel:// link before anything is started, and the url
+// it gives adds like a pasted subscription.
+func TestCallParseLink(t *testing.T) {
+	sub := "https://sub.example.com/s?token=x&flag=meta"
+	in, _ := json.Marshal(map[string]string{"input": "bowel://add-provider?url=" + url.QueryEscape(sub)})
+	out, err := Call("parseLink", string(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var d linkData
+	if err := json.Unmarshal([]byte(out), &d); err != nil || d.Error != "" || d.URL != sub || d.Host != "sub.example.com" {
+		t.Fatalf("parseLink = %s, %v", out, err)
+	}
+	for _, bad := range []string{"bowel://add-provider?url=http%3A%2F%2Fa.example%2Fs", "bowel://add-pack?url=" + url.QueryEscape(sub), "nonsense"} {
+		in, _ := json.Marshal(map[string]string{"input": bad})
+		out, err := Call("parseLink", string(in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var d linkData
+		if err := json.Unmarshal([]byte(out), &d); err != nil || d.Error == "" || d.URL != "" {
+			t.Errorf("parseLink(%q) = %s; should be refused", bad, out)
 		}
 	}
 }

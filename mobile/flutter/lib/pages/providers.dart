@@ -681,3 +681,14 @@ class _RegionTileState extends State<_RegionTile> with SingleTickerProviderState
     ]);
   }
 }
+
+/// Asks before a bowel://add-provider link adds anything: any web page can
+/// open one. Added, it is what pasting the subscription does.
+void linkSheet(AppState app, String url, String host) {
+  confirmSheet(app, tr('添加订阅', 'Add a subscription'), tr('添加', 'Add'), () {
+    app.selectTab(2);
+    app.addLink(url);
+  },
+      body: '${tr('一个链接要添加来自 {0} 的订阅。', 'A link asks to add a subscription from {0}.', [host])}\n'
+          '${tr('网页也能打开这种链接。只在你认得这个来源时添加：添加后 Bowel 会下载它的节点，并按设定自动更新。', 'Any web page can open such a link. Add it only if you know this source: Bowel then downloads its nodes and keeps them updated.')}');
+}
