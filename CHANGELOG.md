@@ -8,6 +8,9 @@
 
 ## [Unreleased]
 
+- 支持 Intel 芯片的 Mac 了：发布页多了 `bowel-<版本>-amd64.dmg`，官网 macOS 下载处多了「下载 Intel 版」，`brew install --cask 21stware/tap/bowel` 会按机器自动选。Apple 芯片的安装包和自动更新照旧
+  - Intel 版的 mihomo 内核用兼容老 CPU 的 v1 版本，不要求 AVX2，2013 款 Mac Pro 这类机器也能跑
+  - 在 Apple 芯片的 Mac 上用 Rosetta 试过：Intel 版的 bowel 命令行能运行，内核能加载配置并代理请求，测试也以 amd64 跑过；还没有在真的 Intel Mac 上试过 TUN、系统代理和按应用分流
 - 设置里的数字和文字选项（比如「内核 › 测速」里的自动测速间隔、切换容差）改了以后会保存了。以前只有按回车才保存：输入后点到别处，或者直接关掉设置窗口，值都会变回原来的。现在这两种情况都和按回车一样保存，输入的不是整数或超出范围时照旧不改
   - 在测试里核对过，也在开发版里试过：输入后直接关窗口，设置和内核配置里的测速间隔都变成了新值
 - 「接管」里 TUN 下面多了「禁用 STUN」开关（#382），默认关闭，也可以用 `bowel settings set blockStun true` 打开。打开后，规则模式下拦下网页用来探测出口地址的 STUN 请求：`stun.`、`stun1.` 这类域名（比如 `stun.l.google.com`、`global.stun.twilio.com`），以及发往 UDP 3478、5349、19302–19309 的连接。说明见 [docs/guide/takeover.zh-CN.md](docs/guide/takeover.zh-CN.md#禁用-stun)

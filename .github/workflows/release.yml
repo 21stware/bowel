@@ -165,7 +165,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           MIHOMO_SOURCE_DIR: dist
-        run: ./scripts/fetch-core.sh
+        # Apple silicon and Intel: each app bundles the core of its own.
+        run: |
+          GOARCH=arm64 ./scripts/fetch-core.sh
+          GOARCH=amd64 ./scripts/fetch-core.sh
 
       - name: Import the Developer ID certificate
         if: env.PUBLISH == 'true'
@@ -199,17 +202,17 @@ jobs:
 
       - name: Build without publishing
         if: env.PUBLISH != 'true'
-        run: go tool mygo build -platform darwin/arm64 -skip-notarize -sign - .
+        run: go tool mygo build -platform darwin/arm64,darwin/amd64 -skip-notarize -sign - .
 
       - uses: actions/upload-artifact@v7
         with:
           name: macos
           if-no-files-found: error
           path: |
-            build/darwin-arm64/bowel-*-arm64.dmg
-            build/darwin-arm64/bowel-*-darwin-arm64.tar.gz
-            build/darwin-arm64/bowel-*.delta
-            build/darwin-arm64/update-darwin-arm64.json
+            build/darwin-*/bowel-*.dmg
+            build/darwin-*/bowel-*-darwin-*.tar.gz
+            build/darwin-*/bowel-*.delta
+            build/darwin-*/update-darwin-*.json
             dist/mihomo-*-source.tar.gz
 
   desktop:
@@ -506,11 +509,13 @@ jobs:
           VERSION: ${{ needs.publish.outputs.version }}
         run: |
           gh release download "$TAG" --pattern SHA256SUMS
-          sha="$(awk -v f="bowel-$VERSION-arm64.dmg" '$2 == f { print $1 }' SHA256SUMS)"
-          test -n "$sha"
+          sum() { awk -v f="bowel-$VERSION-$1.dmg" '$2 == f { print $1 }' SHA256SUMS; }
+          arm64="$(sum arm64)"
+          amd64="$(sum amd64)"
+          test -n "$arm64" && test -n "$amd64"
           git clone git@github.com:21stware/homebrew-tap.git tap
           mkdir -p tap/Casks
-          ./scripts/render-cask.sh "$VERSION" "$sha" >tap/Casks/bowel.rb
+          ./scripts/render-cask.sh "$VERSION" "$arm64" "$amd64" >tap/Casks/bowel.rb
           cd tap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
