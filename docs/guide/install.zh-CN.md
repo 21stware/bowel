@@ -60,7 +60,7 @@ curl -fsSL https://21stware.github.io/packages/install.sh | sh
 | 不走 Bowel 的 App（排除列表） | 没有 | 没有 | 没有 | 支持，重新连接后生效 |
 | 测下载 | 支持 | 支持 | 支持 | 不支持 |
 
-各系统底下具体怎么做、各自试到了什么程度，见 [platform parity](../platform-parity.md)（英文）。
+各平台缺少什么、各自试到了什么程度，见[已知限制](limits.zh-CN.md)；Android 特有的功能见 [Android](android.zh-CN.md)。各系统底下具体怎么做，见 [platform parity](../platform-parity.md)（英文）。
 
 ## 接下来
 

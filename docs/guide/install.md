@@ -60,7 +60,7 @@ Only one client should take over the system proxy or TUN at a time. Coming from 
 | Apps that skip Bowel (exclusion list) | None | None | None | Yes, applies after a reconnect |
 | Download test | Yes | Yes | Yes | No |
 
-What each system does underneath, and how far each has been tried, is in [platform parity](../platform-parity.md).
+What each platform lacks and how far each has been tested is in [Known limits](limits.md); what is Android's own is in [Android](android.md). What each system does underneath is in [platform parity](../platform-parity.md).
 
 ## Next
 
