@@ -193,13 +193,16 @@ func fmtBytes(b int64) string {
 
 // delayCell is a node's delay: green when fast, yellow, red when slow or
 // failed, and a dash when it was never tested. refused: the test failed
-// because the site turned the node away.
-func delayCell(ms *int, refused bool) cell {
+// because the site turned the node away; why, the cause of another failure
+// ("dns" when the node's server name did not resolve).
+func delayCell(ms *int, refused bool, why string) cell {
 	switch {
 	case ms == nil:
 		return cell{"—", gray}
 	case *ms == 0 && refused:
 		return cell{i18n.T("被拒绝", "refused"), red}
+	case *ms == 0 && why == "dns":
+		return cell{i18n.T("域名未解析", "name not resolved"), red}
 	case *ms == 0:
 		return cell{i18n.T("超时", "timeout"), red}
 	case *ms < 200:
@@ -210,13 +213,17 @@ func delayCell(ms *int, refused bool) cell {
 	return cell{fmt.Sprintf("%d ms", *ms), red}
 }
 
-// stateCell is the one light: its dot's color and its word.
-func stateCell(state string) (dot, word, color string) {
-	switch state {
+// stateCell is the one light: its dot's color and its word. A partly
+// working state is named by what is wrong, as the window names it.
+func stateCell(st status) (dot, word, color string) {
+	switch st.State {
 	case "ok":
 		return "●", i18n.T("正常", "OK"), green
 	case "degraded":
-		return "●", i18n.T("降级", "Degraded"), yellow
+		if st.Issue != nil && st.Issue.Short != "" {
+			return "●", st.Issue.Short, yellow
+		}
+		return "●", i18n.T("部分可用", "Partly working"), yellow
 	case "error":
 		return "●", i18n.T("异常", "Error"), red
 	}

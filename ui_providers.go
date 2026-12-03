@@ -431,7 +431,7 @@ func (u *UI) provRow(c *ui.Context, p *pal, pv ProviderView) {
 			} else {
 				provUsage(c, p, pv)
 			}
-			provHealth(c, p, nodes)
+			provHealth(c, p, nodes, pv.Enabled && pv.NamesUnresolved)
 			u.provAuto(c, p, pv)
 			u.provOps(c, p, pv, busy, open)
 		})
@@ -581,8 +581,9 @@ func provExpiry(t time.Time) string {
 
 // provHealth is one bar per node, fastest first (taller is faster, a
 // failed node a full bar in the signal color), over how many answered.
-// Untested nodes get no bars: a row of stubs says nothing.
-func provHealth(c *ui.Context, p *pal, nodes []NodeView) {
+// Untested nodes get no bars: a row of stubs says nothing. unresolved:
+// most of the failed ones failed because their names did not resolve.
+func provHealth(c *ui.Context, p *pal, nodes []NodeView, unresolved bool) {
 	var ns []NodeView
 	ok := 0
 	for _, n := range nodes {
@@ -633,6 +634,11 @@ func provHealth(c *ui.Context, p *pal, nodes []NodeView) {
 			col = p.signal
 		}
 		ui.Text(c, fmt.Sprintf(i18n.T("%d/%d 可用", "%d/%d up"), ok, tested)).FontSize(11).TextColor(col).NoWrap()
+		if unresolved {
+			ui.Text(c.Key("names"), i18n.T("节点域名未解析", "Node names not resolved")).FontSize(11).TextColor(p.signal).NoWrap().
+				Tooltip(i18n.T("失败的节点大多是域名没有解析出来，可能要用这个 Provider 自己的 DNS：在 设置 › DNS › 节点域名策略 里为这些域名指定它的服务器",
+					"Most of the failed nodes' names did not resolve, so they may need this Provider's own DNS: give them its server in Settings › DNS › Policy for node names"))
+		}
 	})
 }
 

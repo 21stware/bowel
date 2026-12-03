@@ -196,7 +196,7 @@ func (t *tui) view() []string {
 		return []string{i18n.T("窗口太小", "The window is too small")}
 	}
 	c := t.c
-	dot, word, color := stateCell(t.st.State)
+	dot, word, color := stateCell(t.st)
 	head := " " + t.brand() + "  " + t.paint(color, dot+" "+word) + "  " + modeName(t.st.Mode) +
 		fmt.Sprintf("  ↓ %s/s  ↑ %s/s  ", fmtBytes(t.st.Traffic.DownBps), fmtBytes(t.st.Traffic.UpBps)) +
 		t.paint(gray, fmt.Sprintf(i18n.T("%d 个连接", "%d connections"), t.st.Active))
@@ -418,7 +418,7 @@ func (t *tui) pickerLines(h int) []string {
 		if prov == "" {
 			prov = n.Provider
 		}
-		row := []cell{mark, t2(n.Label), delayCell(n.DelayMs, n.Refused), t2(n.Type), t2(prov), {n.Where, gray}}
+		row := []cell{mark, t2(n.Label), delayCell(n.DelayMs, n.Refused, n.Error), t2(n.Type), t2(prov), {n.Where, gray}}
 		if len(p.order) > 0 { // its place in the backup order
 			place := ""
 			if i := slices.Index(p.order, n.Name); i >= 0 {

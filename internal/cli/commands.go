@@ -232,6 +232,7 @@ type node struct {
 	Type     string `json:"type"`
 	DelayMs  *int   `json:"delayMs"`
 	Refused  bool   `json:"refusedBySite"` // the failed test was the site's refusal
+	Error    string `json:"error"`         // why another failed test failed: dns, tcp
 	Where    string `json:"where"`
 }
 
@@ -239,6 +240,7 @@ type status struct {
 	State string `json:"state"`
 	Issue *struct {
 		Text   string `json:"text"`
+		Short  string `json:"short"`
 		Detail string `json:"detail"`
 	} `json:"issue"`
 	Core struct {
@@ -350,7 +352,7 @@ func runStatus(c *Ctx) error {
 		c.printJSON(raw, false)
 		return nil
 	}
-	dot, word, color := stateCell(st.State)
+	dot, word, color := stateCell(st)
 	head := c.paint(color, dot+" "+word)
 	if st.Issue != nil {
 		head += "  " + st.Issue.Text
@@ -616,6 +618,9 @@ func runNodes(c *Ctx) error {
 		Nodes     []node            `json:"nodes"`
 		Providers map[string]string `json:"providers"`
 		Error     string            `json:"error"`
+		// Unresolved are the providers whose failed nodes' names mostly
+		// did not resolve.
+		Unresolved []string `json:"namesUnresolved"`
 	}
 	stop := func() {}
 	if c.has("test") {
@@ -647,10 +652,20 @@ func runNodes(c *Ctx) error {
 		if prov == "" {
 			prov = n.Provider
 		}
-		rows = append(rows, []cell{mark, t(n.Label), delayCell(n.DelayMs, n.Refused), t(n.Type), t(prov), {n.Where, gray}})
+		rows = append(rows, []cell{mark, t(n.Label), delayCell(n.DelayMs, n.Refused, n.Error), t(n.Type), t(prov), {n.Where, gray}})
 	}
 	c.table([]string{" ", i18n.T("节点", "Node"), i18n.T("延迟", "Delay"), i18n.T("类型", "Kind"), "Provider", i18n.T("位置", "Location")}, rows)
+	for _, id := range out.Unresolved {
+		c.warn(namesHint(cmpOr(out.Providers[id], id)))
+	}
 	return nil
+}
+
+// namesHint says that most of a provider's failed nodes have names that
+// did not resolve, and where to give them its DNS.
+func namesHint(provider string) string {
+	return fmt.Sprintf(i18n.T("%s 的节点域名大多没有解析出来，可能要用它自己的 DNS：在 设置 › DNS › 节点域名策略 里为这些域名指定它的服务器",
+		"Most of %s's node names did not resolve, so they may need its own DNS: give them its server in Settings › DNS › Policy for node names"), provider)
 }
 
 type providerView struct {
@@ -669,6 +684,8 @@ type providerView struct {
 		Total    int64 `json:"total"`
 		Expire   int64 `json:"expire"`
 	} `json:"usage"`
+	// NamesUnresolved: most of its failed nodes' names did not resolve.
+	NamesUnresolved bool `json:"namesUnresolved"`
 }
 
 func (c *Ctx) providerTable(ps []providerView) {
@@ -684,6 +701,8 @@ func (c *Ctx) providerTable(ps []providerView) {
 			state = cell{p.Error, red}
 		case !p.Enabled:
 			state = cell{i18n.T("停用", "off"), gray}
+		case p.NamesUnresolved:
+			state = cell{i18n.T("节点域名未解析", "node names not resolved"), yellow}
 		}
 		usage, expire := "", ""
 		if u := p.Usage; u != nil {
@@ -698,6 +717,11 @@ func (c *Ctx) providerTable(ps []providerView) {
 	}
 	c.table([]string{"ID", i18n.T("名称", "Name"), i18n.T("类型", "Kind"), i18n.T("节点", "Nodes"), i18n.T("流量", "Traffic"),
 		i18n.T("到期", "Expires"), i18n.T("更新于", "Updated"), i18n.T("状态", "State")}, rows)
+	for _, p := range ps {
+		if p.Enabled && p.Error == "" && p.NamesUnresolved {
+			c.warn(namesHint(p.Name))
+		}
+	}
 }
 
 func runProviders(c *Ctx) error {

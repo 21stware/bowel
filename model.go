@@ -67,6 +67,9 @@ type Snapshot struct {
 	ConfigPath string            `json:"configPath"`
 	// OpenAtLogin: Moho is a login item.
 	OpenAtLogin bool `json:"openAtLogin"`
+	// LoginNeedsAdmin: on Windows the program is marked to run as
+	// administrator, and Windows then skips it at login.
+	LoginNeedsAdmin bool `json:"loginNeedsAdmin,omitempty"`
 	// ControllerTCP is Moho's own controller address when it fell back to
 	// TCP; the dashboards' controller is then that one.
 	ControllerTCP string `json:"controllerTcp,omitempty"`
@@ -126,6 +129,10 @@ type UpdateView struct {
 type Issue struct {
 	Level string `json:"level"` // warn, error
 	Text  string `json:"text"`  // short: it sits in the title bar
+	// Short names the state for this issue, in place of the word for a
+	// partly working state, which says nothing of what is wrong: 节点不通,
+	// 订阅快到期. A few words: it is the light's word.
+	Short string `json:"short,omitempty"`
 	// Detail says more, on hover.
 	Detail string `json:"detail,omitempty"`
 	// Action is what the button does: "retake", "activity", "providers",
@@ -345,6 +352,7 @@ type NodeView struct {
 	Delay   int     `json:"delay"`
 	Tested  bool    `json:"tested"`
 	Refused bool    `json:"refused,omitempty"` // the test failed by the site's refusal (NodeTest)
+	Error   string  `json:"error,omitempty"`   // why the test failed, when known (NodeTest)
 	History []int   `json:"history"`
 	Where   Located `json:"where"`
 	// Ping is how long the node's server takes to answer this computer, in
@@ -370,18 +378,21 @@ type NodeView struct {
 // NodeTest is how a node did on a route's main target. Refused: the test
 // failed because the site answered and turned the node away, as the sites
 // that say so by their status do (routes.Expected), not because nothing
-// answered.
+// answered. Error is why a test that failed otherwise did, once that is
+// known: "dns", its server's name did not resolve; "tcp", it did, and the
+// node still did not answer.
 type NodeTest struct {
-	Delay   int   `json:"delay"`
-	Tested  bool  `json:"tested"`
-	Refused bool  `json:"refused,omitempty"`
-	History []int `json:"history"`
+	Delay   int    `json:"delay"`
+	Tested  bool   `json:"tested"`
+	Refused bool   `json:"refused,omitempty"`
+	Error   string `json:"error,omitempty"`
+	History []int  `json:"history"`
 }
 
 // On is the node with the delays it has on a route's main target.
 func (n NodeView) On(route string) NodeView {
 	if t, ok := n.Routes[route]; ok {
-		n.Delay, n.Tested, n.Refused, n.History = t.Delay, t.Tested, t.Refused, t.History
+		n.Delay, n.Tested, n.Refused, n.Error, n.History = t.Delay, t.Tested, t.Refused, t.Error, t.History
 	}
 	return n
 }
@@ -438,6 +449,9 @@ type ProviderView struct {
 	// Chain is what a composite node is made of; nil for any other kind.
 	// Its problem, if any, is Error.
 	Chain *ChainView `json:"chain,omitempty"`
+	// NamesUnresolved: most of its nodes that failed did so because their
+	// servers' names did not resolve; its names may need its own DNS.
+	NamesUnresolved bool `json:"namesUnresolved,omitempty"`
 }
 
 // ChainView is a composite node's two segments.
