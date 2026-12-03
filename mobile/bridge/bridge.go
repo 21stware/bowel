@@ -591,6 +591,10 @@ func Call(method, payload string) (string, error) {
 		return "null", x.flushDNS(ctx)
 	case "updateGeo":
 		return "null", x.updateGeo()
+	case "setLan": // share the proxy with the LAN, or stop
+		return "null", x.setLan(ctx, args.On)
+	case "renewLan": // a new password for it
+		return "null", x.renewLan(ctx)
 	case "tailnet":
 		return encode(x.tailnet())
 	case "tailnetLogin":
@@ -925,7 +929,7 @@ func (x *bridge) config(s settings.Settings, im *core.Imported) (map[string]any,
 	}
 	raw, err := core.BuildConfig(core.Input{
 		Providers: refs, Entries: entries, Routes: all, UserRules: routes.Active(all, s.Rules), RuleSets: x.ruleSetRefs(s), Scopes: scopes, Orders: orders,
-		Mode: s.Mode, Tun: true, LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: probePort, Options: opts,
+		Mode: s.Mode, Tun: true, LogLevel: s.LogLevel, MixedPort: s.MixedPort, AllowLan: lanShared(s), TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: probePort, Options: opts,
 		Dev: tailnetOverlay(s.Tailnet), Imported: im,
 	})
 	if err != nil {
@@ -946,7 +950,10 @@ func (x *bridge) config(s settings.Settings, im *core.Imported) (map[string]any,
 	if fd, ok := x.tunFD(); ok {
 		tun["file-descriptor"] = fd
 	}
-	delete(cfg, "mixed-port")
+	if !lanShared(s) {
+		// Nothing on the phone needs the port: apps go by the TUN.
+		delete(cfg, "mixed-port")
+	}
 	addTailnetListener(cfg, s.Tailnet)
 	addSelfListener(cfg)
 	if err := x.lockProbe(cfg); err != nil {
