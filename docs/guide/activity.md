@@ -113,4 +113,4 @@ Global shortcut under Settings › General sets a shortcut that works anywhere a
 
 Settings › Backup & restore exports the settings, providers, rules and rule sets as one `.bowel` file, to import on a new computer or after a reinstall; this machine's ports, LAN and TUN settings are not in it. With a Configuration file password, the file is encrypted with it. There are two imports: Import configuration (merge) only adds the providers this machine lacks, and Import configuration (overwrite) replaces the providers, rules and rule sets, with Undo last import afterwards. A `.bowel` file dropped on the window is imported too, after asking for its password. The same page sets up WebDAV, to keep the backup on your own server.
 
-<!-- link settings -->
+Every option is described in the [settings reference](settings.md#backup--restore).

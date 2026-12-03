@@ -15,12 +15,18 @@ export const SECTIONS: Section[] = [
     pages: [
       { slug: '', src: 'docs/guide/README' },
       { slug: 'install', src: 'docs/guide/install' },
+      { slug: 'providers', src: 'docs/guide/providers' },
       { slug: 'routes', src: 'docs/guide/routes' },
+      { slug: 'activity', src: 'docs/guide/activity' },
       { slug: 'takeover', src: 'docs/guide/takeover' },
+      { slug: 'settings', src: 'docs/guide/settings' },
       { slug: 'headscale', src: 'docs/guide/headscale' },
+      { slug: 'android', src: 'docs/guide/android' },
       { slug: 'chain', src: 'docs/guide/chain' },
       { slug: 'share', src: 'docs/guide/share' },
+      { slug: 'limits', src: 'docs/guide/limits' },
       { slug: 'faq', src: 'docs/guide/faq' },
+      { slug: 'troubleshooting', src: 'docs/guide/troubleshooting' },
     ],
   },
   {
