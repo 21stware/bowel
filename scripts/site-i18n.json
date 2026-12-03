@@ -1,11 +1,11 @@
 {
-  "bowel：macOS、Windows、Linux、Android 上的 mihomo（Clash Meta）客户端": {
-    "zh-Hant": "bowel：macOS、Windows、Linux、Android 上的 mihomo（Clash Meta）用戶端",
-    "ja": "bowel：macOS・Windows・Linux・Android 向けの mihomo（Clash Meta）クライアント"
+  "Bowel：macOS、Windows、Linux、Android 上的 mihomo（Clash Meta）客户端": {
+    "zh-Hant": "Bowel：macOS、Windows、Linux、Android 上的 mihomo（Clash Meta）用戶端",
+    "ja": "Bowel：macOS・Windows・Linux・Android 向けの mihomo（Clash Meta）クライアント"
   },
-  "bowel 是免费的 mihomo（Clash Meta）代理客户端，支持 macOS、Windows、Linux 和 Android：导入订阅，管理节点、路由和规则，查看每条连接，十六种皮肤可选。": {
-    "zh-Hant": "bowel 是免費的 mihomo（Clash Meta）代理用戶端，支援 macOS、Windows、Linux 和 Android：匯入訂閱，管理節點、路由和規則，查看每條連線，十六種外觀主題可選。",
-    "ja": "bowel は macOS、Windows、Linux、Android で使える無料の mihomo（Clash Meta）プロキシクライアントです。サブスクリプションを読み込み、ノード、ルート、ルールを管理し、すべての接続を確認できます。スキンは 16 種類から選べます。"
+  "Bowel 是免费的 mihomo（Clash Meta）代理客户端，支持 macOS、Windows、Linux 和 Android：导入订阅，管理节点、路由和规则，查看每条连接，十六种皮肤可选。": {
+    "zh-Hant": "Bowel 是免費的 mihomo（Clash Meta）代理用戶端，支援 macOS、Windows、Linux 和 Android：匯入訂閱，管理節點、路由和規則，查看每條連線，十六種外觀主題可選。",
+    "ja": "Bowel は macOS、Windows、Linux、Android で使える無料の mihomo（Clash Meta）プロキシクライアントです。サブスクリプションを読み込み、ノード、ルート、ルールを管理し、すべての接続を確認できます。スキンは 16 種類から選べます。"
   },
   "皮肤": {
     "zh-Hant": "外觀主題",
@@ -19,9 +19,9 @@
     "zh-Hant": "下載",
     "ja": "ダウンロード"
   },
-  "bowel · 跨平台的 mihomo 代理客户端": {
-    "zh-Hant": "bowel · 跨平台的 mihomo 代理用戶端",
-    "ja": "bowel · クロスプラットフォームの mihomo プロキシクライアント"
+  "Bowel · 跨平台的 mihomo 代理客户端": {
+    "zh-Hant": "Bowel · 跨平台的 mihomo 代理用戶端",
+    "ja": "Bowel · クロスプラットフォームの mihomo プロキシクライアント"
   },
   "为开发者，一通到底": {
     "zh-Hant": "為開發者，一通到底",
@@ -71,9 +71,9 @@
     "zh-Hant": "或下載安裝檔",
     "ja": "またはパッケージをダウンロード"
   },
-  "上面的命令添加已签名的软件源，由 <code>apt</code> 或 <code>dnf</code> 更新 bowel。要安装到当前用户的 <code>~/.local</code>，从同一个 Release 下载单独的 <code>install.sh</code> 和 <code>.tar.gz</code>，不用解压，运行 <code>sh install.sh bowel-&lt;版本&gt;-linux-&lt;架构&gt;.tar.gz</code>。": {
-    "zh-Hant": "上面的指令會加入已簽署的軟體庫，由 <code>apt</code> 或 <code>dnf</code> 更新 bowel。要安裝到目前使用者的 <code>~/.local</code>，請從同一個 Release 下載單獨的 <code>install.sh</code> 和 <code>.tar.gz</code>，不用解壓縮，執行 <code>sh install.sh bowel-&lt;版本&gt;-linux-&lt;架構&gt;.tar.gz</code>。",
-    "ja": "上のコマンドは署名済みのリポジトリを追加し、以後は <code>apt</code> または <code>dnf</code> が bowel を更新します。現在のユーザーの <code>~/.local</code> にインストールするには、同じリリースから <code>install.sh</code> と <code>.tar.gz</code> を別々にダウンロードし、展開せずに <code>sh install.sh bowel-&lt;バージョン&gt;-linux-&lt;アーキテクチャ&gt;.tar.gz</code> を実行します。"
+  "上面的命令添加已签名的软件源，由 <code>apt</code> 或 <code>dnf</code> 更新 Bowel。要安装到当前用户的 <code>~/.local</code>，从同一个 Release 下载单独的 <code>install.sh</code> 和 <code>.tar.gz</code>，不用解压，运行 <code>sh install.sh bowel-&lt;版本&gt;-linux-&lt;架构&gt;.tar.gz</code>。": {
+    "zh-Hant": "上面的指令會加入已簽署的軟體庫，由 <code>apt</code> 或 <code>dnf</code> 更新 Bowel。要安裝到目前使用者的 <code>~/.local</code>，請從同一個 Release 下載單獨的 <code>install.sh</code> 和 <code>.tar.gz</code>，不用解壓縮，執行 <code>sh install.sh bowel-&lt;版本&gt;-linux-&lt;架構&gt;.tar.gz</code>。",
+    "ja": "上のコマンドは署名済みのリポジトリを追加し、以後は <code>apt</code> または <code>dnf</code> が Bowel を更新します。現在のユーザーの <code>~/.local</code> にインストールするには、同じリリースから <code>install.sh</code> と <code>.tar.gz</code> を別々にダウンロードし、展開せずに <code>sh install.sh bowel-&lt;バージョン&gt;-linux-&lt;アーキテクチャ&gt;.tar.gz</code> を実行します。"
   },
   "下载 APK": {
     "zh-Hant": "下載 APK",
@@ -311,9 +311,9 @@
     "zh-Hant": "搭配 Agent 排查",
     "ja": "エージェントと原因を調べる"
   },
-  "自带 MCP 服务供 Agent 读取状态和排查问题，修改设置默认弹窗询问。下面是 macOS 的命令，Windows 和 Linux 上请换成 bowel 程序所在的路径，Android 版没有 MCP 服务。": {
-    "zh-Hant": "內建 MCP 服務供 Agent 讀取狀態和排查問題，修改設定時預設會跳出視窗詢問。以下是 macOS 的指令，Windows 和 Linux 上請換成 bowel 程式所在的路徑，Android 版沒有 MCP 服務。",
-    "ja": "MCP サーバーを内蔵しており、エージェントが状態を読み取って問題を調べられます。設定を変更するときは、デフォルトで確認のダイアログが表示されます。下は macOS 用のコマンドです。Windows と Linux では bowel のプログラムがある場所のパスに置き換えてください。Android 版に MCP サーバーはありません。"
+  "自带 MCP 服务供 Agent 读取状态和排查问题，修改设置默认弹窗询问。下面是 macOS 的命令，Windows 和 Linux 上请换成 Bowel 程序所在的路径，Android 版没有 MCP 服务。": {
+    "zh-Hant": "內建 MCP 服務供 Agent 讀取狀態和排查問題，修改設定時預設會跳出視窗詢問。以下是 macOS 的指令，Windows 和 Linux 上請換成 Bowel 程式所在的路徑，Android 版沒有 MCP 服務。",
+    "ja": "MCP サーバーを内蔵しており、エージェントが状態を読み取って問題を調べられます。設定を変更するときは、デフォルトで確認のダイアログが表示されます。下は macOS 用のコマンドです。Windows と Linux では Bowel のプログラムがある場所のパスに置き換えてください。Android 版に MCP サーバーはありません。"
   },
   "询问": {
     "zh-Hant": "詢問",
@@ -343,9 +343,9 @@
     "zh-Hant": "開發工具",
     "ja": "開発ツール"
   },
-  "Docker、终端和 Git 不读系统代理。bowel 列出哪些没有接入，点一下写好它们自己的配置，撤销时原样删除。": {
-    "zh-Hant": "Docker、終端機和 Git 不讀系統代理。bowel 列出哪些還沒接上，按一下就寫好它們各自的設定，還原時原樣刪除。",
-    "ja": "Docker、ターミナル、Git はシステムプロキシを読みません。bowel はつながっていないものを一覧にし、ワンクリックでそれぞれの設定を書き込みます。取り消すと、書いた分だけを削除します。"
+  "Docker、终端和 Git 不读系统代理。Bowel 列出哪些没有接入，点一下写好它们自己的配置，撤销时原样删除。": {
+    "zh-Hant": "Docker、終端機和 Git 不讀系統代理。Bowel 列出哪些還沒接上，按一下就寫好它們各自的設定，還原時原樣刪除。",
+    "ja": "Docker、ターミナル、Git はシステムプロキシを読みません。Bowel はつながっていないものを一覧にし、ワンクリックでそれぞれの設定を書き込みます。取り消すと、書いた分だけを削除します。"
   },
   "下载源": {
     "zh-Hant": "下載來源",
@@ -391,13 +391,13 @@
     "zh-Hant": "四種語言",
     "ja": "4 つの言語"
   },
-  "开始使用 bowel": {
-    "zh-Hant": "開始使用 bowel",
-    "ja": "bowel を使ってみる"
+  "开始使用 Bowel": {
+    "zh-Hant": "開始使用 Bowel",
+    "ja": "Bowel を使ってみる"
   },
-  "下载 bowel": {
-    "zh-Hant": "下載 bowel",
-    "ja": "bowel をダウンロード"
+  "下载 Bowel": {
+    "zh-Hant": "下載 Bowel",
+    "ja": "Bowel をダウンロード"
   },
   "免费 · iOS 版暂未发布": {
     "zh-Hant": "免費 · iOS 版尚未推出",
@@ -447,9 +447,9 @@
     "zh-Hant": "MCP 伺服器",
     "ja": "MCP サーバー"
   },
-  "bowel 暂时无法在 Linux 上设置系统代理，需要让应用自行连接它的混合端口，默认是 7899。Android 版可以选择不经过 VPN 的应用。": {
-    "zh-Hant": "bowel 暫時無法在 Linux 上設定系統代理，需要讓應用程式自行連到它的混合連接埠，預設是 7899。Android 版可以選擇不經過 VPN 的 App。",
-    "ja": "bowel は今のところ Linux でシステムプロキシを設定できないため、アプリから bowel の混合ポート（デフォルトは 7899）に接続してください。Android 版では、VPN を通さないアプリを選べます。"
+  "Bowel 暂时无法在 Linux 上设置系统代理，需要让应用自行连接它的混合端口，默认是 7899。Android 版可以选择不经过 VPN 的应用。": {
+    "zh-Hant": "Bowel 暫時無法在 Linux 上設定系統代理，需要讓應用程式自行連到它的混合連接埠，預設是 7899。Android 版可以選擇不經過 VPN 的 App。",
+    "ja": "Bowel は今のところ Linux でシステムプロキシを設定できないため、アプリから Bowel の混合ポート（デフォルトは 7899）に接続してください。Android 版では、VPN を通さないアプリを選べます。"
   },
   "代理内核基于 <a href=\"https://github.com/MetaCubeX/mihomo\">mihomo</a>（GPL-3.0），作为独立进程运行。桌面版界面基于 <a href=\"https://github.com/egoist/mygo\">MyGo</a>，Android 版基于 <a href=\"https://flutter.dev\">Flutter</a>。": {
     "zh-Hant": "代理核心採用 <a href=\"https://github.com/MetaCubeX/mihomo\">mihomo</a>（GPL-3.0），以獨立程序執行。桌面版介面採用 <a href=\"https://github.com/egoist/mygo\">MyGo</a>，Android 版採用 <a href=\"https://flutter.dev\">Flutter</a>。",
@@ -463,53 +463,53 @@
     "zh-Hant": "語言",
     "ja": "言語"
   },
-  "在 GitHub 上给 bowel 点 Star": {
-    "zh-Hant": "在 GitHub 上給 bowel 按 Star",
-    "ja": "GitHub で bowel にスターを付ける"
+  "在 GitHub 上给 Bowel 点 Star": {
+    "zh-Hant": "在 GitHub 上給 Bowel 按 Star",
+    "ja": "GitHub で Bowel にスターを付ける"
   },
-  "喜欢 bowel 的话，在 GitHub 上点个 Star，让更多人找到它。": {
-    "zh-Hant": "喜歡 bowel 的話，在 GitHub 上按個 Star，讓更多人找到它。",
-    "ja": "bowel を気に入ったら、GitHub でスターを付けてください。より多くの人に見つけてもらえます。"
+  "喜欢 Bowel 的话，在 GitHub 上点个 Star，让更多人找到它。": {
+    "zh-Hant": "喜歡 Bowel 的話，在 GitHub 上按個 Star，讓更多人找到它。",
+    "ja": "Bowel を気に入ったら、GitHub でスターを付けてください。より多くの人に見つけてもらえます。"
   },
   "平台": {
     "zh-Hant": "平台",
     "ja": "プラットフォーム"
   },
-  "bowel 主窗口：节点、路由与实时流量": {
-    "zh-Hant": "bowel 主視窗：節點、路由與即時流量",
-    "ja": "bowel のメインウインドウ：ノード、ルート、リアルタイムの通信量"
+  "Bowel 主窗口：节点、路由与实时流量": {
+    "zh-Hant": "Bowel 主視窗：節點、路由與即時流量",
+    "ja": "Bowel のメインウインドウ：ノード、ルート、リアルタイムの通信量"
   },
-  "bowel 的菜单栏面板": {
-    "zh-Hant": "bowel 的選單列面板",
-    "ja": "bowel のメニューバーパネル"
+  "Bowel 的菜单栏面板": {
+    "zh-Hant": "Bowel 的選單列面板",
+    "ja": "Bowel のメニューバーパネル"
   },
-  "bowel 的皮肤预览": {
-    "zh-Hant": "bowel 的外觀主題預覽",
-    "ja": "bowel のスキンのプレビュー"
+  "Bowel 的皮肤预览": {
+    "zh-Hant": "Bowel 的外觀主題預覽",
+    "ja": "Bowel のスキンのプレビュー"
   },
-  "bowel 中一条路由的候选节点": {
-    "zh-Hant": "bowel 中一條路由的候選節點",
-    "ja": "bowel のルートの候補ノード"
+  "Bowel 中一条路由的候选节点": {
+    "zh-Hant": "Bowel 中一條路由的候選節點",
+    "ja": "Bowel のルートの候補ノード"
   },
-  "bowel 的出口位置地图": {
-    "zh-Hant": "bowel 的出口位置地圖",
-    "ja": "bowel の出口の位置の地図"
+  "Bowel 的出口位置地图": {
+    "zh-Hant": "Bowel 的出口位置地圖",
+    "ja": "Bowel の出口の位置の地図"
   },
-  "bowel 的连接日志": {
-    "zh-Hant": "bowel 的連線紀錄",
-    "ja": "bowel の接続ログ"
+  "Bowel 的连接日志": {
+    "zh-Hant": "Bowel 的連線紀錄",
+    "ja": "Bowel の接続ログ"
   },
-  "bowel 的节点来源页：订阅与用量": {
-    "zh-Hant": "bowel 的節點來源頁：訂閱與用量",
-    "ja": "bowel の「ノードのソース」ページ：サブスクリプションと使用量"
+  "Bowel 的节点来源页：订阅与用量": {
+    "zh-Hant": "Bowel 的節點來源頁：訂閱與用量",
+    "ja": "Bowel の「ノードのソース」ページ：サブスクリプションと使用量"
   },
-  "bowel 设置中的分流规则": {
-    "zh-Hant": "bowel 設定中的分流規則",
-    "ja": "bowel の設定にある振り分けルール"
+  "Bowel 设置中的分流规则": {
+    "zh-Hant": "Bowel 設定中的分流規則",
+    "ja": "Bowel の設定にある振り分けルール"
   },
-  "bowel 设置中的 MCP 服务": {
-    "zh-Hant": "bowel 設定中的 MCP 服務",
-    "ja": "bowel の設定にある MCP サーバー"
+  "Bowel 设置中的 MCP 服务": {
+    "zh-Hant": "Bowel 設定中的 MCP 服務",
+    "ja": "Bowel の設定にある MCP サーバー"
   },
   "文档": {
     "zh-Hant": "文件",
@@ -523,13 +523,13 @@
     "zh-Hant": "贊助商",
     "ja": "スポンサー"
   },
-  "赞助 bowel": {
-    "zh-Hant": "贊助 bowel",
-    "ja": "bowel のスポンサーになる"
+  "赞助 Bowel": {
+    "zh-Hant": "贊助 Bowel",
+    "ja": "Bowel のスポンサーになる"
   },
-  "bowel 的用户大多是开发者。赞助商的 logo 和介绍会放在这里和 GitHub 的 README 里，也可以给 bowel 用户一个专属优惠码。": {
-    "zh-Hant": "bowel 的使用者大多是開發者。贊助商的 logo 和介紹會放在這裡和 GitHub 的 README 裡，也可以給 bowel 使用者一個專屬優惠碼。",
-    "ja": "bowel のユーザーの多くは開発者です。スポンサーのロゴと紹介はこのページと GitHub の README に載り、bowel ユーザー向けの専用クーポンコードも用意できます。"
+  "Bowel 的用户大多是开发者。赞助商的 logo 和介绍会放在这里和 GitHub 的 README 里，也可以给 Bowel 用户一个专属优惠码。": {
+    "zh-Hant": "Bowel 的使用者大多是開發者。贊助商的 logo 和介紹會放在這裡和 GitHub 的 README 裡，也可以給 Bowel 使用者一個專屬優惠碼。",
+    "ja": "Bowel のユーザーの多くは開発者です。スポンサーのロゴと紹介はこのページと GitHub の README に載り、Bowel ユーザー向けの専用クーポンコードも用意できます。"
   },
   "在 Telegram 上联系 @marchovis": {
     "zh-Hant": "在 Telegram 上聯絡 @marchovis",
