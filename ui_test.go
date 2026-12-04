@@ -306,7 +306,7 @@ func TestHeader(t *testing.T) {
 	}
 	n, ok := tt.Find("还没有节点，流量正在直连")
 	if !ok || n.Y > 50 || n.X <= prev.X {
-		t.Errorf("the notice is not in the title bar after the tabs: %+v %v", n, ok)
+		t.Errorf("the issue is not in the title bar's light after the tabs: %+v %v", n, ok)
 	}
 	// A tab switches the page in the same frame: no fade.
 	if err := tt.Click("日志"); err != nil {
@@ -316,19 +316,24 @@ func TestHeader(t *testing.T) {
 	if u.page != "activity" || !tt.HasText("内核日志") || tt.HasText("此刻速度") {
 		t.Errorf("page %q after one frame: %q", u.page, tt.Texts())
 	}
-	if err := tt.Click("添加提供商"); err != nil {
+	// The issue's action is in the light's popover.
+	if err := tt.Click("还没有节点，流量正在直连"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Advance(time.Second)
+	popClick(t, tt, "添加提供商")
 	tt.Frame()
 	if u.page != "providers" {
-		t.Errorf("the notice's action went to %q", u.page)
+		t.Errorf("the issue's action went to %q", u.page)
 	}
 	shot(t, tt, "header-providers")
 }
 
-// TestNoticeShortens: a long notice ends in "…" before what follows it
-// in the title bar, so the update, the state and 设置 look as they do
-// with no notice, at every width the window can be (#262 in the group).
+// TestNoticeShortens: a long issue ends in "…" inside the title bar's
+// light, which keeps its first action and how many more there are in
+// view, never reaches the tabs, and leaves 设置 where it is with no issue,
+// at every width the window can be (#262 in the group), with the update
+// waiting or not.
 func TestNoticeShortens(t *testing.T) {
 	issues := []*Issue{
 		{Level: "warn", Text: "其他流量：🇯🇵 [IPLC]AWS日本03 | 电信移动联通推荐 不可用，已换到 🇭🇰 香港 02", Action: "activity", Label: "查看"},
@@ -349,34 +354,28 @@ func TestNoticeShortens(t *testing.T) {
 	for _, w := range []int{960, 1060, 1280} {
 		for _, up := range []bool{false, true} {
 			bare := render(w, nil, up)
-			first := "部分可用"
-			if up {
-				first = "新版本 9.9.9"
-			}
-			f, ok := bare.Find(first)
+			gear, ok := bare.Find("设置")
 			if !ok {
-				t.Fatalf("no %q at %v: %q", first, w, bare.Texts())
+				t.Fatalf("no 设置 at %v: %q", w, bare.Texts())
 			}
-			x0 := int(f.X) - 20
-			want := bare.Image()
 			for i, is := range issues {
 				tt := render(w, is, up)
 				shot(t, tt, fmt.Sprintf("notice-%d-%d-%v", w, i, up))
-				last := is.Label
-				if strings.HasPrefix(is.Action, "fix:") {
-					last = "改用全部节点自动"
+				if g, _ := tt.Find("设置"); g != gear {
+					t.Errorf("width %d, issue %d, update %v: 设置 moved from %+v to %+v", w, i, up, gear, g)
 				}
-				if b, ok := tt.Find(last); !ok || int(b.X+b.W) > x0 {
-					t.Errorf("width %d, issue %d, update %v: %q at %+v, past x %d", w, i, up, last, b, x0)
+				tabs, _ := tt.Find("路由组")
+				b := statePillBounds(t, tt)
+				if b.X < tabs.X+tabs.W || b.X+b.W > gear.X {
+					t.Errorf("width %d, issue %d, update %v: the light %+v runs past the tabs (to %v) or 设置 (%v)", w, i, up, b, tabs.X+tabs.W, gear.X)
 				}
-				got := tt.Image()
-			pixels:
-				for y := 0; y < 50; y++ {
-					for x := x0; x < w; x++ {
-						if got.RGBAAt(x, y) != want.RGBAAt(x, y) {
-							t.Errorf("width %d, issue %d, update %v: the notice reaches %q and what follows, at %d,%d", w, i, up, first, x, y)
-							break pixels
-						}
+				want := []string{is.Label}
+				if up {
+					want = append(want, "+1")
+				}
+				for _, s := range want {
+					if r, ok := tt.Find(s); !ok || r.X+r.W > b.X+b.W || r.X < b.X {
+						t.Errorf("width %d, issue %d, update %v: %q at %+v, outside the light %+v", w, i, up, s, r, b)
 					}
 				}
 			}

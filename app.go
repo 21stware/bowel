@@ -2953,7 +2953,11 @@ func (a *App) snapshot() Snapshot {
 	}
 
 	// The one light, and the news line.
-	snap.State, snap.Issue = a.judge(on, s, cs, tk, snap, sw)
+	var all []*Issue
+	snap.State, all = a.judgeAll(on, s, cs, tk, snap, sw)
+	if len(all) > 0 {
+		snap.Issue, snap.More = all[0], all[1:]
+	}
 	return snap
 }
 
@@ -3022,58 +3026,83 @@ func (a *App) switchStale(n *switchNote, px map[string]mihomo.Proxy, s settings.
 }
 
 func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, snap Snapshot, sw *switchSay) (State, *Issue) {
+	st, all := a.judgeAll(on, s, cs, tk, snap, sw)
+	if len(all) == 0 {
+		return st, nil
+	}
+	return st, all[0]
+}
+
+// judgeAll is the light and every issue, most important first: the first
+// sets the light and is the news line, as judge gives it; the rest are what
+// the title bar's light lists when pressed. A core that isn't running, or
+// can't open its port, is the one issue: nothing after it can be judged.
+func (a *App) judgeAll(on bool, s settings.Settings, cs core.Status, tk Takeover, snap Snapshot, sw *switchSay) (State, []*Issue) {
 	if !judgedOn(on) { // a container's ports are always on: app_container_status.go
 		return StateOff, nil
 	}
 	if cs.State == core.Failed {
-		return StateError, &Issue{Level: "error", Text: i18n.T("内核未运行", "The core isn't running"), Detail: firstLine(cs.Error)}
+		return StateError, []*Issue{{Level: "error", Text: i18n.T("内核未运行", "The core isn't running"), Detail: firstLine(cs.Error)}}
 	}
 	if cs.State == core.Running && cs.Error != "" {
-		return StateError, &Issue{Level: "error", Text: i18n.T("代理端口打不开", "The proxy port can't be opened"), Detail: firstLine(cs.Error)}
+		return StateError, []*Issue{{Level: "error", Text: i18n.T("代理端口打不开", "The proxy port can't be opened"), Detail: firstLine(cs.Error)}}
+	}
+	st := StateOK
+	var all []*Issue
+	add := func(s State, is *Issue) {
+		if len(all) == 0 {
+			st = s
+		}
+		all = append(all, is)
 	}
 	if tk.System.Status == "error" {
 		is := &Issue{Level: "error", Text: i18n.T("没能接管系统代理", "Couldn't take over the system proxy"), Detail: tk.System.Detail, Action: "retake", Label: i18n.T("重新接管", "Take over again")}
 		if a.proxyAdmin.Load() {
 			offerAuthorization(is)
 		}
-		return StateError, is
+		add(StateError, is)
 	}
 	if tk.System.Status == "hijacked" {
-		return StateError, &Issue{Level: "error", Text: i18n.T("系统代理被其他程序改掉了", "Another program changed the system proxy"), Detail: i18n.T("网页流量现在没有经过 Bowel。", "Web traffic isn't going through Bowel now."), Action: "retake", Label: i18n.T("重新接管", "Take over again")}
+		add(StateError, &Issue{Level: "error", Text: i18n.T("系统代理被其他程序改掉了", "Another program changed the system proxy"), Detail: i18n.T("网页流量现在没有经过 Bowel。", "Web traffic isn't going through Bowel now."), Action: "retake", Label: i18n.T("重新接管", "Take over again")})
 	}
 	if is := lockIssue(tk.Lock); is != nil {
 		if is.Level == "error" {
-			return StateError, is
+			add(StateError, is)
+		} else {
+			is.Short = tunShort()
+			add(StateDegraded, is)
 		}
-		is.Short = tunShort()
-		return StateDegraded, is
 	}
 	if tk.Tun.Wanted && tk.Tun.Status == "error" && a.tunDown(cs) != "" {
-		return StateDegraded, &Issue{Level: "warn", Short: tunShort(), Text: i18n.T("TUN 没有生效", "TUN isn't working"), Detail: tk.Tun.Detail}
+		add(StateDegraded, &Issue{Level: "warn", Short: tunShort(), Text: i18n.T("TUN 没有生效", "TUN isn't working"), Detail: tk.Tun.Detail})
 	}
 	if g := tk.Gateway; g.Status == "error" {
-		return StateDegraded, &Issue{Level: "warn", Short: i18n.T("网关未生效", "Gateway off"), Text: i18n.T("网关模式没有生效", "Gateway mode isn't working"), Detail: g.Detail}
+		add(StateDegraded, &Issue{Level: "warn", Short: i18n.T("网关未生效", "Gateway off"), Text: i18n.T("网关模式没有生效", "Gateway mode isn't working"), Detail: g.Detail})
 	}
+	noNodes := false
 	if names := lockedNames(snap.Routes); len(snap.Nodes) == 0 && (s.Mode != "direct" || names != "") {
 		is := &Issue{Level: "warn", Short: i18n.T("没有节点", "No nodes"), Text: i18n.T("还没有节点，流量正在直连", "No nodes yet; traffic is going direct"), Action: "providers", Label: i18n.T("添加提供商", "Add Provider")}
 		if names != "" {
 			// Not all of it: what the lock holds has nowhere to go.
 			is.Detail = fmt.Sprintf(i18n.T("出口锁定正在拦下 %s 的连接，不会改走直连。添加节点，或解除出口锁定。", "The exit lock is refusing %s's connections rather than sending them direct. Add nodes, or unlock."), names)
 		}
-		return StateDegraded, is
+		add(StateDegraded, is)
+		// Every group is down for want of nodes: that is the one issue
+		// about the groups, and the switches and tests below need nodes.
+		noNodes = true
 	}
 	// A plan that has ended is why its nodes are down: said before the
 	// groups and switches that follow from it.
 	if is := a.renewIssue(snap.Providers, provider.Expired, provider.Spent); is != nil {
-		return StateDegraded, is
+		add(StateDegraded, is)
 	}
-	if sw != nil {
-		return StateDegraded, &Issue{Level: "warn", Short: i18n.T("已换节点", "Node switched"), Text: fmt.Sprintf(i18n.T("%s：%s 不可用，已换到 %s", "%s: %s is down, switched to %s"), sw.title, sw.from, sw.to), Action: "activity", Label: i18n.T("查看", "View")}
+	if sw != nil && !noNodes {
+		add(StateDegraded, &Issue{Level: "warn", Short: i18n.T("已换节点", "Node switched"), Text: fmt.Sprintf(i18n.T("%s：%s 不可用，已换到 %s", "%s: %s is down, switched to %s"), sw.title, sw.from, sw.to), Action: "activity", Label: i18n.T("查看", "View")})
 	}
 	var broken []RouteView
 	for _, r := range snap.Routes {
 		// A locked group goes by its own node in every mode.
-		if r.Broken != "" && (s.Mode == "rule" || r.ID == routes.Default || r.Locked) {
+		if r.Broken != "" && !noNodes && (s.Mode == "rule" || r.ID == routes.Default || r.Locked) {
 			broken = append(broken, r)
 		}
 	}
@@ -3087,17 +3116,25 @@ func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, s
 		}
 		return 1
 	})
-	if len(broken) > 0 {
-		is := a.brokenIssue(broken[0], snap.Nodes, len(broken)-1)
+	// The first says how many more there are, for where it is said alone
+	// (the tray, the panel); each has its own way to fix it after it.
+	for i, r := range broken {
+		also := 0
+		if i == 0 {
+			also = len(broken) - 1
+		}
+		is := a.brokenIssue(r, snap.Nodes, also)
 		is.Short = i18n.T("节点不通", "Node down")
-		if broken[0].Locked {
+		if r.Locked {
 			is.Short = i18n.T("锁定拦截中", "Lock refusing")
 		}
-		return StateDegraded, is
+		add(StateDegraded, is)
 	}
 	now := time.Now()
+	// One failed test is said: the first, as the light went by before.
+speed:
 	for _, r := range snap.Routes {
-		if r.Direct || r.Node == "" {
+		if noNodes || r.Direct || r.Node == "" || slices.ContainsFunc(broken, func(b RouteView) bool { return b.ID == r.ID }) {
 			continue
 		}
 		for _, n := range snap.Nodes {
@@ -3112,32 +3149,33 @@ func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, s
 				if n.Refused {
 					short = i18n.T("节点被拒", "Node refused")
 				}
-				return StateDegraded, &Issue{Level: "warn", Short: short, Text: text, Detail: detail}
+				add(StateDegraded, &Issue{Level: "warn", Short: short, Text: text, Detail: detail})
+				break speed
 			}
 		}
 	}
 	if is := a.renewIssue(snap.Providers, provider.Quota, provider.Expire); is != nil {
-		return StateDegraded, is
+		add(StateDegraded, is)
 	}
 	if is := a.importedIssue(s, snap); is != nil {
-		return StateOK, is
+		add(StateOK, is)
 	}
 	if is := a.dnsIssue(s, cs); is != nil {
 		is.Short = i18n.T("DNS 未接管", "DNS bypassed")
-		return StateDegraded, is
+		add(StateDegraded, is)
 	}
 	// The takeover works, so the light stays green; the user's list does not.
 	if tk.System.Status == "on" && tk.System.Detail != "" {
-		return StateOK, &Issue{Level: "warn", Text: tk.System.Detail, Detail: i18n.T("被拒绝的内容在日志和 bowel status --json 的 takeover.written 里。", "What was refused is in the log and in takeover.written of bowel status --json.")}
+		add(StateOK, &Issue{Level: "warn", Text: tk.System.Detail, Detail: i18n.T("被拒绝的内容在日志和 bowel status --json 的 takeover.written 里。", "What was refused is in the log and in takeover.written of bowel status --json.")})
 	}
 	// Nothing is wrong yet, so the light stays green.
 	if s.Tun && a.tunStale.Load() {
-		return StateOK, &Issue{Level: "warn", Text: i18n.T("TUN 内核需要更新", "The TUN core needs updating"), Detail: i18n.T("Bowel 升级后带了新内核，TUN 还在用旧的。授权一次就能换上，网络会中断几秒。", "This version of Bowel has a newer core and TUN still runs the old one. One authorization replaces it; the network drops for a few seconds."), Action: "tun-update", Label: i18n.T("更新", "Update")}
+		add(StateOK, &Issue{Level: "warn", Text: i18n.T("TUN 内核需要更新", "The TUN core needs updating"), Detail: i18n.T("Bowel 升级后带了新内核，TUN 还在用旧的。授权一次就能换上，网络会中断几秒。", "This version of Bowel has a newer core and TUN still runs the old one. One authorization replaces it; the network drops for a few seconds."), Action: "tun-update", Label: i18n.T("更新", "Update")})
 	}
 	if is := a.tunDNSIssue(s, cs, tk); is != nil {
-		return StateOK, is
+		add(StateOK, is)
 	}
-	return StateOK, nil
+	return st, all
 }
 
 func (a *App) providerView(p provider.Provider) ProviderView {

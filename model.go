@@ -40,7 +40,10 @@ type RuleSetView struct {
 type Snapshot struct {
 	State State  `json:"state"`
 	Issue *Issue `json:"issue,omitempty"`
-	Core  Core   `json:"core"`
+	// More are the issues after Issue, in the order judged: the title
+	// bar's light lists them all when pressed.
+	More []*Issue `json:"more,omitempty"`
+	Core Core     `json:"core"`
 	// Mode is "rule", "global" or "direct".
 	Mode     string   `json:"mode"`
 	Takeover Takeover `json:"takeover"`
