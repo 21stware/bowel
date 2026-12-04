@@ -14,6 +14,7 @@ import 'pages/providers.dart';
 import 'pages/settings.dart';
 import 'pages/sheet.dart';
 import 'pages/setup.dart';
+import 'skin/gallery.dart';
 import 'skin/registry.dart';
 import 'skin/view.dart';
 import 'ui/focus.dart';
@@ -27,6 +28,8 @@ Future<void> main() async {
   app.onAddLink = (url, host) => linkSheet(app, url, host);
   await Shell.instance.start();
   await SkinRegistry.instance.loadBuiltin();
+  // the packs downloaded from the gallery, over the built-ins they update
+  await SkinGallery.instance.loadInstalled();
   await app.load();
   runApp(BowelApp(app: app, ready: app.attachCore()));
 }

@@ -17,6 +17,7 @@ import 'receive.dart';
 import 'routing.dart';
 import 'rows.dart';
 import 'sheet.dart';
+import 'skins.dart';
 import 'tailnet.dart';
 import 'webdav.dart';
 
@@ -204,6 +205,7 @@ class _SettingsHomeState extends State<_SettingsHome> {
               ]),
               section(l, tr('外观', 'Appearance'), [
                 _skins(context, l),
+                navRow(l, tr('皮肤库', 'Skin gallery'), tr('{0} 款', '{0}', [SkinRegistry.instance.ids.length]), sub: tr('下载、更新和删除皮肤', 'Download, update and delete skins'), onTap: () => pushPage(context, SkinGalleryPage(app: app))),
                 _appearance(l),
                 navRow(l, tr('边框', 'Borders'), app.twisted ? tr('弯曲', 'Twisted') : tr('笔直', 'Straight'), onTap: () => pickSheet<bool>(app, tr('边框', 'Borders'), [PickOption(false, tr('笔直', 'Straight')), PickOption(true, tr('弯曲', 'Twisted'))], app.setTwisted, value: app.twisted)),
                 _accents(l),
