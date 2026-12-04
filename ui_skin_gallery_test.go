@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -515,4 +516,31 @@ func TestSkinGalleryLostAnswer(t *testing.T) {
 	if skinGal.idx == nil || !tt.HasText("夜樱") {
 		t.Fatalf("not listed: %q", tt.Texts())
 	}
+}
+
+// packRegistry stands in for the engine in these tests: it remembers what
+// was registered, and draws nothing, so that test packs stay out of
+// skinpack's registry.
+type packRegistry struct {
+	mu   sync.Mutex
+	dirs map[string]string
+}
+
+func (r *packRegistry) Register(dir string) error {
+	if _, err := os.Stat(filepath.Join(dir, "skin.json")); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.dirs == nil {
+		r.dirs = map[string]string{}
+	}
+	r.dirs[filepath.Base(dir)] = dir
+	return nil
+}
+
+func (r *packRegistry) Unregister(id string) {
+	r.mu.Lock()
+	delete(r.dirs, id)
+	r.mu.Unlock()
 }

@@ -13,63 +13,35 @@ import (
 
 	"github.com/oboo/moho/internal/settings"
 	"github.com/oboo/moho/internal/skingallery"
+	"github.com/oboo/moho/internal/skinpack"
 	skinfiles "github.com/oboo/moho/skins"
 )
 
-// skinEngine is the engine the gallery hands packs to, and skinCheck its
-// own check. internal/skinpack provides both; until it is in this tree,
-// packRegistry stands in: packs install, list, update and remove, and draw
-// once the engine is here.
-//
-// TODO(skin-engine-go): once internal/skinpack lands, with the API in its
-// notes (Register(dir) (*Pack, error), Unregister(id), LoadDir(dir),
-// (*Pack).Check() []Finding{Path, Msg, Warn}, Get(id) *Pack):
-//
-//	type skinpackRegistry struct{}
-//	func (skinpackRegistry) Register(dir string) error { _, err := skinpack.Register(dir); return err }
-//	func (skinpackRegistry) Unregister(id string)       { skinpack.Unregister(id) }
-//	skinEngine = skinpackRegistry{}
-//	skinCheck = func(dir string) (out []string) {
-//		p, err := skinpack.LoadDir(dir)
-//		if err != nil { return []string{err.Error()} }
-//		for _, f := range p.Check() { if !f.Warn { out = append(out, f.String()) } }
-//		return out
-//	}
-//	// and in newSkinStore:
-//	s.BuiltinVersion = func(id string) string { if p := skinpack.Get(id); p != nil { return p.Version }; return "" }
-//
-// Built-in packs then update from the gallery to newer versions, and
-// skinUsable sees installed packs as soon as skins.go lists skinpack.All().
+// skinEngine is the engine the gallery hands packs to (internal/skinpack),
+// and skinGalleryCheck the engine's own check, which the gallery runs on a
+// pack before it installs it: every finding that isn't a warning refuses it.
 var (
-	skinEngine skingallery.Registry = &packRegistry{}
-	skinCheck  skingallery.Checker
+	skinEngine       skingallery.Registry = skinpackRegistry{}
+	skinGalleryCheck skingallery.Checker  = func(dir string) (out []string) {
+		p, err := skinpack.LoadDir(dir)
+		if err != nil {
+			return []string{err.Error()}
+		}
+		for _, f := range p.Check() {
+			if !f.Warn {
+				out = append(out, f.String())
+			}
+		}
+		return out
+	}
 )
 
-// packRegistry remembers what was registered, so that the interface can
-// tell an installed pack the engine has from one it doesn't.
-type packRegistry struct {
-	mu   sync.Mutex
-	dirs map[string]string
-}
+// skinpackRegistry hands installed packs to the engine, which draws them
+// from then on and lists them in skinpack.All.
+type skinpackRegistry struct{}
 
-func (r *packRegistry) Register(dir string) error {
-	if _, err := os.Stat(filepath.Join(dir, "skin.json")); err != nil {
-		return err
-	}
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.dirs == nil {
-		r.dirs = map[string]string{}
-	}
-	r.dirs[filepath.Base(dir)] = dir
-	return nil
-}
-
-func (r *packRegistry) Unregister(id string) {
-	r.mu.Lock()
-	delete(r.dirs, id)
-	r.mu.Unlock()
-}
+func (skinpackRegistry) Register(dir string) error { _, err := skinpack.Register(dir); return err }
+func (skinpackRegistry) Unregister(id string)      { skinpack.Unregister(id) }
 
 var (
 	skinStoreOnce sync.Once
@@ -99,8 +71,15 @@ func newSkinStore(data, version string, dev bool) *skingallery.Store {
 		AppVersion: version,
 		Builtin:    settings.Skins,
 		Schema:     schema,
-		Engine:     skinCheck,
+		Engine:     skinGalleryCheck,
 		Registry:   skinEngine,
+		// A built-in pack updates from the gallery only to a newer version.
+		BuiltinVersion: func(id string) string {
+			if p := skinpack.Get(id); p != nil {
+				return p.Version
+			}
+			return ""
+		},
 	}
 	if dev {
 		s.IndexURL = os.Getenv("BOWEL_SKIN_INDEX")

@@ -318,6 +318,7 @@ schema = {
             "status-pill": {**R("items"), "description": "The title bar's status pill (a capsule)."},
             "round-button": {**R("items"), "description": "Every round button (a capsule)."},
             "primary-button": {**R("items"), "description": "The primary round button, drawn after round-button's items."},
+            "tab-bar": {**R("items"), "description": "The phone's bottom tab bar where Flutter draws it (Android); the desktop has none. $radius is 0. A pack that uses it sets minApp to the release that ships it."},
         }, desc="What is drawn on certain controls. Items draw in the control's box; $radius, $w and $h are its corner radius and size."),
     },
     "anyOf": [{"required": ["light"]}, {"required": ["dark"]}],

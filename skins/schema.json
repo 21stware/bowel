@@ -272,6 +272,10 @@
         "primary-button": {
           "$ref": "#/$defs/items",
           "description": "The primary round button, drawn after round-button's items."
+        },
+        "tab-bar": {
+          "$ref": "#/$defs/items",
+          "description": "The phone's bottom tab bar where Flutter draws it (Android); the desktop has none. $radius is 0. A pack that uses it sets minApp to the release that ships it."
         }
       },
       "additionalProperties": false,
