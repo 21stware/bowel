@@ -52,6 +52,10 @@ import (
 
 // App ties the core, the stores, the monitors and the window together.
 type App struct {
+	// lanPage is the setup page LAN devices open while LAN sharing is on
+	// (app_lan_setup.go).
+	lanPage lanSetup
+
 	dataDir   string
 	settings  *settings.Store
 	providers *provider.Store
@@ -616,6 +620,7 @@ func (a *App) refresh() {
 	// The system proxy is judged only while it is wanted: otherwise no
 	// scutil every 2 s for nothing.
 	st := a.settings.Get()
+	a.syncLanPage(st)
 	// The lock's fallback follows TUN as it is, which no setting tells of:
 	// the system proxy is taken when TUN is lost and given back when it
 	// carries again. A core between two runs has said nothing yet.
@@ -1398,7 +1403,9 @@ func (a *App) setLan(on bool) error {
 	if _, err := a.settings.Update(func(s *settings.Settings) { s.AllowLan = on }); err != nil {
 		return err
 	}
-	return a.applyConfig()
+	err := a.applyConfig()
+	a.syncLanPage(a.settings.Get())
+	return err
 }
 
 func (a *App) setMode(mode string) error {
@@ -2796,6 +2803,7 @@ func (a *App) snapshot() Snapshot {
 	tk.Lock = containerLock(lockEntry(locks(s), guard, a.lockFallback(s, cs), held, proxyErr))
 	if s.AllowLan {
 		tk.LanAddr = lanAddr(s.MixedPort)
+		tk.LanSetup = a.lanPage.url()
 	}
 	tk.Gateway = gatewayView(s, on, tk.Tun.Status, a.gw.System().Ready(), a.gw.Awake(), gwp, gwErr)
 	tk.Gateway.Auto = a.autoView(s, tk.Gateway.Status == "on")
@@ -3259,14 +3267,32 @@ var _ = geo.Place{} // locate's places are geo.Places
 
 // lanAddr is where other devices on the LAN reach the mixed port.
 func lanAddr(port int) string {
+	if ip := lanHost(); ip != "" {
+		return fmt.Sprintf("%s:%d", ip, port)
+	}
+	return ""
+}
+
+// lanHost is this computer's address on the LAN, "" when it has none.
+func lanHost() string {
 	ifs, _ := net.Interfaces()
 	for _, ifc := range ifs {
 		addrs, _ := ifc.Addrs()
 		if ip := lanIP(ifc.Flags, addrs); ip != "" {
-			return fmt.Sprintf("%s:%d", ip, port)
+			return ip
 		}
 	}
 	return ""
+}
+
+// syncLanPage opens the LAN's setup page while LAN sharing is on, on the
+// address devices reach, and closes it once sharing is off.
+func (a *App) syncLanPage(s settings.Settings) {
+	if !s.AllowLan {
+		a.lanPage.sync(false, lanSetupInfo{})
+		return
+	}
+	a.lanPage.sync(true, lanSetupInfo{IP: lanHost(), Port: s.MixedPort, Auth: len(s.Authentication) > 0, Allowed: s.LanAllowedIPs})
 }
 
 // lanIP is an interface's first private IPv4 address, "" when the

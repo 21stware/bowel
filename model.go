@@ -166,13 +166,16 @@ type Entry struct {
 
 type Takeover struct {
 	// On is whether Moho takes over traffic at all (not paused and an entry wanted).
-	On      bool     `json:"on"`
-	System  Entry    `json:"system"`
-	Tun     Entry    `json:"tun"`
-	Port    int      `json:"port"`
-	Lan     bool     `json:"lan"`
-	LanAddr string   `json:"lanAddr,omitempty"`
-	Bypass  []string `json:"bypass"`
+	On      bool   `json:"on"`
+	System  Entry  `json:"system"`
+	Tun     Entry  `json:"tun"`
+	Port    int    `json:"port"`
+	Lan     bool   `json:"lan"`
+	LanAddr string `json:"lanAddr,omitempty"`
+	// LanSetup is the setup page LAN devices open by the QR code, while
+	// LAN sharing is on (app_lan_setup.go).
+	LanSetup string   `json:"lanSetup,omitempty"`
+	Bypass   []string `json:"bypass"`
 	// Written is what the last takeover of the system proxy gave the OS,
 	// where the OS takes the bypass list in a form of its own (Windows):
 	// the list as written, the entries left out, and what the OS refused.

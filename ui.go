@@ -29,6 +29,8 @@ import (
 )
 
 type UI struct {
+	// lanq is the QR code of the LAN's setup page, on 谁在用 (ui_lan.go).
+	lanq lanQR
 	// quitOpen: the dialog saying what quitting will break is up.
 	quitOpen bool
 	// stateOpen: the light's popover, with every issue whole, is up;
