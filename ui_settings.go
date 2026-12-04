@@ -790,9 +790,9 @@ func (u *UI) skinCard(c *ui.Context, p *pal, k *skin, on bool) {
 					}
 				})
 			})
-			if sp.deco != nil {
+			if sp.pack.Surface("card") != nil {
 				place := "pick-" + k.id
-				ui.Box(c).Absolute().Fill().IgnoreInput(true).Draw(func(pt *ui.Painter, r ui.Rect) { paintTexture(pt, r, &sp, place) })
+				ui.Box(c).Absolute().Fill().IgnoreInput(true).Draw(func(pt *ui.Painter, r ui.Rect) { cardSurface(pt, r, &sp, place) })
 			}
 		})
 		ui.Row(c).Gap(6).Padding(0, 2, 2, 2).AlignItems(ui.Center).Children(func() {

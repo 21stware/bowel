@@ -4,6 +4,45 @@ A skin is data, not code. Each skin is a folder, `skins/<id>/`, holding one `ski
 
 This page is the contract. The Go renderer, the Flutter renderer, the checker and the gallery all follow it, and anyone writing a skin, an agent or a person, needs nothing else. `skins/christmas/skin.json` is the reference: it uses nearly every feature. `skins/paper/skin.json` is the smallest real pack.
 
+## Changes
+
+What the engines (`internal/skinpack` on the desktop, `lib/skin/` on the phone) settled while porting the built-in skins. Where this list and the sections below disagree, this list wins.
+
+Conventions the spec left open:
+
+- `rand`: copy `i`'s value for a `rand` field is `hash(seed + i·7919 + 101·slot)`, where `slot` counts the copied item's `rand` fields from 1, depth first, in JSON order. `pick` with `rand: true` uses slot 0, so every pick of one copy agrees. An `along` without `seed` uses 0.
+- A point `scatter` rejects from a polygon region is tried again with `+1000·attempt` (and `+40` for y), up to 32 times.
+- A linear gradient's `angle` is in CSS degrees (0 is to the top, 90 to the right), across the shape's box.
+- A `text` item's `at` is the top left of its line.
+- `%` inside a group or a symbol is a share of the area's width or height, measured from the local origin.
+- `width: 0` is a hairline, one device pixel. A `line`'s `to` is in the same frame as its `at`. `grain`'s `amount` is DIP² per speck.
+- `{ "light": …, "dark": … }` is a theme value only with both keys and no others, so `when: { "dark": true }` is a condition, not a theme value.
+- A layer's `scale` (`by`, `ref`) multiplies lengths at the layer's top level. A `group`, `use` or `path` takes it into its own frame, and lengths inside that frame aren't multiplied again. A percentage `scale` on an item is absolute, not multiplied: a path drawn in a 0–1 box with `"scale": ["100%", "100%"]` spans the area. On `use`, `"%max N"` is N% of the area's larger side divided by the symbol's `unit`.
+
+Additions:
+
+- Positions and sizes: `"%min N"`, N% of the area's smaller side, beside `"%max N"`. `ridge` `points` may give heights as `"%"` strings.
+- `blink: [a, b]`: `a` on even twinkle phases, `b` on odd ones. Use it for alpha, in a `twinkle` layer (a terminal's cursor: `motion.twinkle` 530).
+- `dots`: `center` and `reach`. A dot's radius is `r·(1 − d)²` at distance `d·reach` from `center`, and gone beyond it. Rows are staggered by half the pitch (halftone).
+- `scatter`: `density`, DIP² of the region per copy. `count` is then the least number of copies.
+- `along`: `every` is exact spacing from `from`, measured along the chord of each span.
+- `when`: `maxWidth` (below it) and `minHeight`, beside `minWidth`.
+- `look.label`: a face for small caps labels (`mono`, …), as Machine and Samaritan use.
+
+The checker:
+
+- Route colors on paper: an error under 2.5:1 (2:1 for `direct`), a warning under 3:1.
+- `particles`' `alpha` is the particles' own range, not the item's alpha.
+
+How the desktop draws:
+
+- Static layers are baked into a GPU bitmap, runs of them together, at the display's scale. Inside a bake, shapes are drawn in the bitmap's pixels, so a hairline stays one pixel. A static layer that draws more than 12 paths or texts is drawn each frame instead, because its masks may not all fit the atlas the frame shares, and a bake keeps whatever it missed. These are the paths of Christmas's garland, Sakura's petals and Celadon's crackle, which were never baked before either.
+- A bake is drawn once more on the paint after it, for masks the atlas had no room for.
+
+Pack changes:
+
+- `christmas`: the tinsel's dash is `[1, 2.2]`, as the desktop drew it. New layers `garland-mobile` and `bulbs-mobile` (`platform: mobile`, no layer `scale`) hang the garland from the top of the safe area across the right of a phone, where the page title leaves room.
+
 ## Goals and limits
 
 - **Declarative only.** A pack never runs code: no scripts, no shaders, no network, no fonts of its own. What it draws is built from the shapes below, and the engines draw them. A pack from the gallery is therefore as safe as an image.

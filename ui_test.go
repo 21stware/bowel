@@ -850,10 +850,8 @@ func TestInactiveWindowFades(t *testing.T) {
 			c := img.RGBAAt(int((r.X-8)*s), int((r.Y+r.H/2)*s))
 			return ui.RGBA(c.R, c.G, c.B, 1)
 		}
-		p := &lightPal
-		if dark {
-			p = &darkPal
-		}
+		// The default skin's palette, which the window drew with.
+		p := skinByID("paper").pal(dark)
 		near := func(a, b ui.Color) bool {
 			d := func(x, y uint8) int { return max(int(x)-int(y), int(y)-int(x)) }
 			return d(a.R, b.R)+d(a.G, b.G)+d(a.B, b.B) < 12
