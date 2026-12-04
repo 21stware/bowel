@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"image"
 	"image/png"
 	"io"
 	"io/fs"
@@ -22,13 +23,17 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/settings"
 	"github.com/oboo/moho/internal/skinpack"
 )
 
 const skinUsage = `bowel skin check <dir>
-bowel skin render <dir> [--surface window|map|card|adorn] [--appearance light|dark]
-                  [--size 1280x800] [--scale 2] [--time 3.2] [--phase 5] [--only <id>[,<id>]] -o out.png
-bowel skin new <id> [--from paper] [--dir .]`
+bowel skin render <dir> [--surface app|app-map|window|map|card|adorn] [--appearance light|dark]
+                  [--size 1280x800] [--scale 2] [--time 3.2] [--phase 5] [--lang zh|zh-Hant|en|ja]
+                  [--only <id>[,<id>]] -o out.png
+bowel skin new <id> [--from paper] [--dir .]
+bowel skin key <dir>`
 
 func runSkinCLI(args []string) error { return skinCLI(args, os.Stdout) }
 
@@ -52,6 +57,18 @@ func skinCLI(args []string, out io.Writer) error {
 			return errors.New("usage: bowel skin render <dir> ... -o out.png")
 		}
 		return skinRender(pos[0], flags, out)
+	case "key":
+		if len(pos) != 1 {
+			return errors.New("usage: bowel skin key <dir>")
+		}
+		d, err := skinpack.Digest(pos[0])
+		if err != nil {
+			return err
+		}
+		// The key of the pack's previews: its files, and the engine and app
+		// that draw them.
+		fmt.Fprintf(out, "%s-e%d\n", d, skinpack.EngineVersion)
+		return nil
 	case "new":
 		if len(pos) != 1 {
 			return errors.New("usage: bowel skin new <id> [--from paper] [--dir .]")
@@ -106,7 +123,8 @@ func skinCheck(dir string, out io.Writer) error {
 }
 
 // skinRender draws one surface of the pack in dir, or its adornments on
-// sample controls, into a PNG.
+// sample controls, or the app's main window wearing the pack (app, and
+// app-map with the map open), into a PNG.
 func skinRender(dir string, flags map[string]string, out io.Writer) error {
 	pk, err := skinpack.LoadDir(dir)
 	if err != nil {
@@ -136,6 +154,7 @@ func skinRender(dir string, flags map[string]string, out io.Writer) error {
 	if pp == nil {
 		return fmt.Errorf("render: %s has no %s palette", pk.ID, map[bool]string{false: "light", true: "dark"}[dark])
 	}
+	app := surface == "app" || surface == "app-map"
 	defW, defH := 1280, 800
 	if surface == "card" {
 		defW, defH = 300, 160
@@ -166,8 +185,19 @@ func skinRender(dir string, flags map[string]string, out io.Writer) error {
 			only[id] = true
 		}
 	}
+	lang := flagOr(flags, "lang", "zh")
+	if !i18n.Known(lang) {
+		return fmt.Errorf("render: --lang %q: one of %s", lang, strings.Join(i18n.Languages, ", "))
+	}
+	if app {
+		img, err := renderApp(dir, pk.ID, surface == "app-map", dark, lang, w, h, float32(scale), t, int(phase))
+		if err != nil {
+			return err
+		}
+		return savePNG(dest, img, out, fmt.Sprintf("%s: %s %s %dx%d at %gx\n", dest, pk.ID, surface, w, h, scale))
+	}
 	env := &skinpack.Env{Dark: dark, Platform: flagOr(flags, "platform", "desktop"), Motion: true,
-		Phase: int(phase), Time: float64(t), Lang: flagOr(flags, "lang", "zh"), Scale: float32(scale)}
+		Phase: int(phase), Time: float64(t), Lang: lang, Scale: float32(scale)}
 	var s *skinpack.Surface
 	if surface != "adorn" {
 		if s = pk.Surface(surface); s == nil {
@@ -196,15 +226,55 @@ func skinRender(dir string, flags map[string]string, out io.Writer) error {
 	}, w, h, ui.TesterOptions{Dark: dark, Now: time.Unix(0, 0)})
 	tt.SetScale(float32(scale))
 	tt.Frame()
+	return savePNG(dest, tt.Image(), out, fmt.Sprintf("%s: %s %s %dx%d at %gx\n", dest, pk.ID, surface, w, h, scale))
+}
+
+func savePNG(dest string, img image.Image, out io.Writer, done string) error {
 	var buf bytes.Buffer
-	if err := png.Encode(&buf, tt.Image()); err != nil {
+	if err := png.Encode(&buf, img); err != nil {
 		return err
 	}
 	if err := os.WriteFile(dest, buf.Bytes(), 0o644); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "%s: %s %s %dx%d at %gx\n", dest, pk.ID, surface, w, h, scale)
+	fmt.Fprint(out, done)
 	return nil
+}
+
+// renderApp draws the app's main window wearing the pack in dir, over the
+// demo state the website's screenshots show (demo_fixture.go): the Today
+// board, or with mapOpen the map with its scene. The pack is registered
+// for this render only, as the gallery would install it, in place of a
+// built-in one of its id; no settings are read or written. What moves is
+// held at t seconds and phase, as skinFrozen says.
+func renderApp(dir, id string, mapOpen, dark bool, lang string, w, h int, scale float32, t float64, phase int) (image.Image, error) {
+	if _, err := skinpack.Register(dir); err != nil {
+		return nil, fmt.Errorf("render: %v", err)
+	}
+	defer skinpack.Unregister(id)
+	defer i18n.Set(i18n.Lang())
+	i18n.Set(lang)
+	skinFrozen = &struct {
+		time  float64
+		phase int
+	}{t, phase}
+	defer func() { skinFrozen = nil }()
+
+	u := fixtureUI()
+	u.snap.Settings = settings.Defaults.Clone()
+	skinPick(&u.snap.Settings, id)
+	u.snap.Settings.Appearance = map[bool]string{false: "light", true: "dark"}[dark]
+	tt := ui.NewTesterWith(u.view, w, h, ui.TesterOptions{Dark: dark, Now: time.Unix(0, 0),
+		Preferences: ui.Preferences{ReduceMotion: true}})
+	tt.SetScale(scale)
+	tt.Advance(time.Second)
+	if mapOpen {
+		u.home.x = "map"
+		tt.Frame()
+		tt.Advance(2 * time.Second)
+	}
+	tt.Frame()
+	return tt.Image(), nil
 }
 
 // renderAdorn draws the controls adornments go on, in a row, each with its

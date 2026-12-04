@@ -185,6 +185,14 @@ func layerRuns(layers []*skinpack.Layer) [][]*skinpack.Layer {
 // draw and be baked (skinpack.Pack.Masks).
 const bakeMasksMax = 12
 
+// skinFrozen, when set, is the moment every pack draws at: its twinkle
+// layers at phase, its frames layers at time seconds. Only bowel skin
+// render sets it, for a still picture of the app at a chosen moment.
+var skinFrozen *struct {
+	time  float64
+	phase int
+}
+
 // framesAt is where each place's frames layers were in their last frame
 // that moved, in seconds: where they stay while the window is not in use.
 var framesAt = map[string]float64{}
@@ -226,7 +234,9 @@ func paintLayers(pt *ui.Painter, r ui.Rect, p *pal, layers []*skinpack.Layer, pl
 		case "twinkle":
 			flush()
 			e := *env
-			if env.Motion {
+			if skinFrozen != nil {
+				e.Phase = skinFrozen.phase
+			} else if env.Motion {
 				step := time.Duration(pk.Twinkle) * time.Millisecond
 				at := now.UnixNano()
 				pt.After(step - time.Duration(at%int64(step)))
@@ -236,7 +246,9 @@ func paintLayers(pt *ui.Painter, r ui.Rect, p *pal, layers []*skinpack.Layer, pl
 		case "frames":
 			flush()
 			e := *env
-			if env.Motion && pt.Accelerated() {
+			if skinFrozen != nil {
+				e.Time = skinFrozen.time
+			} else if env.Motion && pt.Accelerated() {
 				e.Time = float64(now.UnixNano()%int64(time.Hour)) / 1e9
 				framesAt[place] = e.Time
 				fps := l.FPS

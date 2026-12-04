@@ -6,6 +6,8 @@
 package skinpack
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -24,6 +27,42 @@ import (
 // Format is the version of the spec this engine draws; a pack of a higher
 // one is refused.
 const Format = 1
+
+// EngineVersion changes whenever the same pack would draw differently:
+// the engine's drawing, or the app around it in bowel skin render
+// --surface app. With a pack's Digest it keys a cache of its previews.
+const EngineVersion = 1
+
+// Digest is the sha256 of the pack in dir, hex: of each file's path,
+// relative and with '/', and contents, in path order. It changes whenever
+// any of the pack's files do.
+func Digest(dir string) (string, error) {
+	var files []string
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(dir, p)
+		if err == nil && !strings.HasPrefix(path.Base(filepath.ToSlash(rel)), ".") {
+			files = append(files, filepath.ToSlash(rel))
+		}
+		return err
+	})
+	if err != nil {
+		return "", err
+	}
+	slices.Sort(files)
+	h := sha256.New()
+	for _, f := range files {
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(f)))
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(h, "%s\x00%d\x00", f, len(b))
+		h.Write(b)
+	}
+	return hex.EncodeToString(h.Sum(nil)), nil
+}
 
 // The faces a look may name by preset. Jost and IBM Plex Mono are bundled
 // with Bowel; the rest are the desktop's, each falling to a face that is

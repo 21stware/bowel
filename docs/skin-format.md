@@ -39,6 +39,10 @@ How the desktop draws:
 - Static layers are baked into a GPU bitmap, runs of them together, at the display's scale. Inside a bake, shapes are drawn in the bitmap's pixels, so a hairline stays one pixel. A static layer that draws more than 12 paths or texts is drawn each frame instead, because its masks may not all fit the atlas the frame shares, and a bake keeps whatever it missed. These are the paths of Christmas's garland, Sakura's petals and Celadon's crackle, which were never baked before either.
 - A bake is drawn once more on the paint after it, for masks the atlas had no room for.
 
+Tooling:
+
+- `bowel skin render --surface app` and `app-map` draw the real main window wearing the pack. They are the gallery's covers. `bowel skin key` gives a preview cache key, built from the pack's files and `skinpack.EngineVersion`. See Tooling below.
+
 Pack changes:
 
 - `christmas`: the tinsel's dash is `[1, 2.2]`, as the desktop drew it. New layers `garland-mobile` and `bulbs-mobile` (`platform: mobile`, no layer `scale`) hang the garland from the top of the safe area across the right of a phone, where the page title leaves room. `stars` and `snowfall` scale with `min: 0.7`, so on a phone, about 400 DIPs wide, flakes and stars stay at 70% instead of 40%. A desktop window 700 DIPs or wider is unchanged. The bank keeps its 40%.
@@ -371,7 +375,10 @@ Targets are fixed by the app. These are the places that call `snowCap` and `gift
 ## Tooling (for agents and people)
 
 - `bowel skin check <dir>`: validates the schema, contrast and budgets, and that every `$` reference, symbol and image exists. Its output is one line per finding, `path.to.field: message`.
-- `bowel skin render <dir> [--surface window|map|card|adorn] [--appearance light|dark] [--size 1280x800] [--time 3.2] [--phase 5] [--only <id>] -o out.png`: draws without the app running, with the real engine on a CPU painter. Its output is the image an agent looks at.
+- `bowel skin render <dir> [--surface app|app-map|window|map|card|adorn] [--appearance light|dark] [--size 1280x800] [--scale 2] [--time 3.2] [--phase 5] [--lang zh|zh-Hant|en|ja] [--only <id>] -o out.png`: draws without the app running, with the real engine on a CPU painter. Its output is the image an agent looks at.
+  - `app` is the app's main window wearing the pack, over the demo state the website's screenshots show: the Today board, in `--lang`. `app-map` is the same window with the map open, and its scene. The pack is registered for this one render, as if installed, in place of a built-in pack of the same id. No settings are read or written. Adornments show on their controls, and whatever moves is held at `--time` and `--phase`. **`app` and `app-map`, light and dark, at the default 1280×800 and 2×, are the gallery's covers.**
+  - `window`, `map`, `card` and `adorn` draw one surface's layers alone, on its paper (`adorn` on sample controls), for authors. `--only` applies to these.
+- `bowel skin key <dir>`: the key of a pack's previews, `<sha256>-e<EngineVersion>`. The sha256 covers each of the pack's files, path and contents, in path order. `skinpack.EngineVersion` goes up whenever the same pack would draw differently, so CI can skip rendering packs whose key it has already rendered.
 - `bowel skin new <id> [--from paper]`: starts a pack.
 - In the app, Settings → 皮肤 → 从文件夹载入: watches a folder and redraws on every save (development only).
 
