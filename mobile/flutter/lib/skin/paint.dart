@@ -303,9 +303,9 @@ class SkinDraw {
   /// A length or position string in local units; null if it isn't one.
   double? _expr(String str, double dim) {
     final t = str.trim();
-    if (t.startsWith('%max')) {
+    if (t.startsWith('%max') || t.startsWith('%min')) {
       final n = double.tryParse(t.substring(4).trim()) ?? 0;
-      return n / 100 * _max / _u;
+      return n / 100 * (t.startsWith('%max') ? _max : math.min(_w, _h)) / _u;
     }
     final m = RegExp(r'^(-?[\d.]+)%\s*(?:([+-])\s*([\d.]+))?$').firstMatch(t);
     if (m == null) return double.tryParse(t);
@@ -392,12 +392,22 @@ class SkinDraw {
     return Paint()..color = _lit(c);
   }
 
+  /// One device pixel, in local units.
+  double get _hair => 1 / (ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 3) / _u;
+
+  /// A stroke's width; 0 or less is a hairline, one device pixel.
+  double _width(Object? r, double or) {
+    if (r == null) return or;
+    final w = _len(r, _w);
+    return w <= 0 ? _hair : w;
+  }
+
   Paint? _stroke(Map it, Object? r, Rect box, {String widthKey = 'width'}) {
     final p = paintOf(r, box);
     if (p == null) return null;
     return p
       ..style = PaintingStyle.stroke
-      ..strokeWidth = _num(it[widthKey], 1)
+      ..strokeWidth = _width(it[widthKey], 1)
       ..strokeCap = switch (it['cap']) { 'round' => StrokeCap.round, 'square' => StrokeCap.square, _ => StrokeCap.butt }
       ..strokeJoin = switch (it['join']) { 'round' => StrokeJoin.round, 'bevel' => StrokeJoin.bevel, _ => StrokeJoin.miter };
   }
@@ -433,9 +443,9 @@ class SkinDraw {
     final x = v(sc);
     if (x is num) return (x.toDouble(), x.toDouble());
     if (x is List && x.length == 2) return (_num(x[0], 1), _num(x[1], 1));
-    if (x is String && x.trim().startsWith('%max')) {
+    if (x is String && (x.trim().startsWith('%max') || x.trim().startsWith('%min'))) {
       final n = double.tryParse(x.trim().substring(4).trim()) ?? 0;
-      final f = n / 100 * _max / unit / _u;
+      final f = n / 100 * (x.trim().startsWith('%max') ? _max : math.min(_w, _h)) / unit / _u;
       return (f, f);
     }
     if (x is Map && x['by'] != null) {
@@ -459,7 +469,8 @@ class SkinDraw {
       case 'path':
         _path(it);
       case 'line':
-        final to = _at(it['to']);
+        // `to` is where `at` is: the item's origin has moved to `at`
+        final to = _at(it['to']) - _at(it['at']);
         final p = _stroke(it, it['color'], Rect.fromPoints(Offset.zero, to));
         if (p != null) c.drawLine(Offset.zero, to, p);
       case 'glow':
@@ -555,7 +566,8 @@ class SkinDraw {
     final r = _localArea, from = _num(it['from'], .55);
     final radius = math.sqrt(r.width * r.width + r.height * r.height) / 2;
     final lit = _lit(col);
-    final shader = RadialGradient(radius: 1, colors: [lit.withValues(alpha: 0), lit], stops: [from, 1]).createShader(Rect.fromCircle(center: r.center, radius: radius));
+    // a RadialGradient's radius is a share of the box's shortest side
+    final shader = RadialGradient(radius: .5, colors: [lit.withValues(alpha: 0), lit], stops: [from, 1]).createShader(Rect.fromCircle(center: r.center, radius: radius));
     c.save();
     c.clipRect(r);
     c.translate(r.center.dx, r.center.dy);
@@ -566,8 +578,8 @@ class SkinDraw {
   }
 
   void _grid(Map it) {
-    final step = _len(it['step'], _w), w = _num(it['width'], 1), col = color(it['color']);
-    if (step <= 0 || col == null) return;
+    final step = _len(it['step'], _w), w = _width(it['width'], _hair), col = color(it['color']);
+    if (step < 1 || col == null) return;
     final major = it['major'] as Map?;
     final every = (major?['every'] as num?)?.toInt() ?? 0;
     final majorCol = major == null ? null : color(major['color']);
@@ -585,8 +597,8 @@ class SkinDraw {
   }
 
   void _lines(Map it) {
-    final step = _len(it['step'], _w), w = _num(it['width'], 1), col = color(it['color']);
-    if (step <= 0 || col == null) return;
+    final step = _len(it['step'], _w), w = _width(it['width'], _hair), col = color(it['color']);
+    if (step < 1 || col == null) return;
     final r = _localArea, diag = math.sqrt(r.width * r.width + r.height * r.height);
     final p = Paint()..color = _lit(col);
     c.save();
@@ -658,7 +670,7 @@ class SkinDraw {
     if (col == null) return;
     final r = _localArea, seed = _num(it['seed']).toInt();
     final n = math.min(40000, (r.width * r.height / math.max(50, _num(it['amount'], 300))).floor());
-    final px = 1 / (ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 3) / _u;
+    final px = _hair;
     final small = <double>[], big = <double>[];
     for (var j = 0; j < n; j++) {
       (hash(seed + j + 7) < .5 ? small : big).addAll([hash(seed + 2 * j) * r.width, hash(seed + 2 * j + 1) * r.height]);
