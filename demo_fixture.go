@@ -52,8 +52,8 @@ func fixture() Snapshot {
 		Exit:  &Exit{Node: nodes[0].Name, Where: nodes[0].Where},
 		You:   &Located{Place: place("CN", "上海", "🇨🇳", 31.2, 121.5), Source: "probe"},
 		Providers: []ProviderView{
-			{ID: "a", Name: "机场 A", Kind: "subscription", Source: "https://sub.example-a.com/…", Enabled: true, AutoUpdate: 12, UpdatedAt: time.Now().Add(-10 * time.Minute), Usage: &Usage{Download: 31 << 30, Total: 100 << 30}, Nodes: 42},
-			{ID: "b", Name: "机场 B", Kind: "subscription", Source: "https://b.example.net/…", Enabled: true, UpdatedAt: time.Now().Add(-72 * time.Hour), Usage: &Usage{Download: 188 << 30, Total: 200 << 30}, Nodes: 18, Warn: "quota"},
+			{ID: "a", Name: "机场 A", Kind: "subscription", Source: "https://sub.example-a.com/…", Enabled: true, AutoUpdate: 12, UpdatedAt: demoNow().Add(-10 * time.Minute), Usage: &Usage{Download: 31 << 30, Total: 100 << 30}, Nodes: 42},
+			{ID: "b", Name: "机场 B", Kind: "subscription", Source: "https://b.example.net/…", Enabled: true, UpdatedAt: demoNow().Add(-72 * time.Hour), Usage: &Usage{Download: 188 << 30, Total: 200 << 30}, Nodes: 18, Warn: "quota"},
 			{ID: "c", Name: "自建 · 洛杉矶 VPS", Kind: "link", Enabled: true, Nodes: 1},
 			{ID: "d", Name: "朋友分享的专线", Kind: "link", Enabled: true, Nodes: 1},
 		},
@@ -66,13 +66,18 @@ func fixtureTick(i int) Tick {
 		Active: 58, TodayDown: 2310 << 20, TodayUp: 186 << 20, MonthDown: 48 << 30,
 		Apps: []AppRate{{App: "Arc", Host: "youtube.com", Route: "media", Down: 1210000, Conns: 18}, {App: "Docker", Host: "docker.io", Route: "dev", Down: 210000, Conns: 6},
 			{App: "Claude", Host: "api.anthropic.com", Route: "ai", Down: 84000, Conns: 4}, {App: "Slack", Host: "slack.com", Route: "default", Down: 12000, Conns: 3}},
-		Events: []Event{{Time: time.Now(), Text: "Arc → googlevideo.com", Route: "media", Node: "新加坡 01"}, {Time: time.Now(), Text: "Claude → api.anthropic.com", Route: "ai", Node: "洛杉矶 VPS"},
-			{Time: time.Now(), Text: "git → github.com:22", Route: "dev", Node: "东京 01"}, {Time: time.Now(), Text: "Arc → x.com", Route: "default", Failed: true}}}
+		Events: []Event{{Time: demoNow(), Text: "Arc → googlevideo.com", Route: "media", Node: "新加坡 01"}, {Time: demoNow(), Text: "Claude → api.anthropic.com", Route: "ai", Node: "洛杉矶 VPS"},
+			{Time: demoNow(), Text: "git → github.com:22", Route: "dev", Node: "东京 01"}, {Time: demoNow(), Text: "Arc → x.com", Route: "default", Failed: true}}}
 	for _, v := range t.ByRoute {
 		t.Down += v
 	}
 	return t
 }
+
+// demoNow is the moment the demo's times are relative to: the wall clock,
+// or a fixed instant while bowel skin render draws a cover, so the same
+// pack gives the same bytes.
+var demoNow = time.Now
 
 var fontsOnce sync.Once
 

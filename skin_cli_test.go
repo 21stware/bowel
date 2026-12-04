@@ -2,12 +2,14 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"image/png"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/skinpack"
@@ -91,5 +93,31 @@ func TestSkinKey(t *testing.T) {
 	}
 	if key() == a {
 		t.Error("the key stays when skin.json changes")
+	}
+}
+
+// TestSkinRenderAppSameBytes: a cover pins every time it shows, so
+// rendering the same pack twice, a second apart, gives the same PNG.
+func TestSkinRenderAppSameBytes(t *testing.T) {
+	dir := t.TempDir()
+	for _, surface := range []string{"app", "app-map"} {
+		var got [2][]byte
+		for i := range got {
+			if i > 0 {
+				time.Sleep(1100 * time.Millisecond) // the clock's seconds show in the list
+			}
+			dest := filepath.Join(dir, fmt.Sprintf("%s-%d.png", surface, i))
+			if err := skinCLI([]string{"render", "skins/christmas", "--surface", surface, "-o", dest}, &bytes.Buffer{}); err != nil {
+				t.Fatalf("%s: %v", surface, err)
+			}
+			b, err := os.ReadFile(dest)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got[i] = b
+		}
+		if !bytes.Equal(got[0], got[1]) {
+			t.Errorf("%s: two renders of christmas differ", surface)
+		}
 	}
 }

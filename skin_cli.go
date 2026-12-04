@@ -247,6 +247,9 @@ func savePNG(dest string, img image.Image, out io.Writer, done string) error {
 // for this render only, as the gallery would install it, in place of a
 // built-in one of its id; no settings are read or written. What moves is
 // held at t seconds and phase, as skinFrozen says.
+// coverAt is the instant a cover is drawn at.
+var coverAt = time.Date(2026, 12, 1, 9, 41, 0, 0, time.UTC)
+
 func renderApp(dir, id string, mapOpen, dark bool, lang string, w, h int, scale float32, t float64, phase int) (image.Image, error) {
 	if _, err := skinpack.Register(dir); err != nil {
 		return nil, fmt.Errorf("render: %v", err)
@@ -259,6 +262,11 @@ func renderApp(dir, id string, mapOpen, dark bool, lang string, w, h int, scale 
 		phase int
 	}{t, phase}
 	defer func() { skinFrozen = nil }()
+	// Every time the cover shows is relative to one fixed instant, so the
+	// same pack renders to the same bytes.
+	at := func() time.Time { return coverAt }
+	defer func(d, u func() time.Time) { demoNow, uiNow = d, u }(demoNow, uiNow)
+	demoNow, uiNow = at, at
 
 	u := fixtureUI()
 	u.snap.Settings = settings.Defaults.Clone()

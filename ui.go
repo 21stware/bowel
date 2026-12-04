@@ -962,11 +962,15 @@ func siteColor(p *pal, ms int, tested bool) ui.Color {
 	return p.signal
 }
 
+// uiNow is the wall clock for the times the interface shows relative to
+// now ("3 min ago", "expires today"); a cover render pins it (skin_cli.go).
+var uiNow = time.Now
+
 func ago(t time.Time) string {
 	if t.IsZero() {
 		return "—"
 	}
-	d := time.Since(t)
+	d := uiNow().Sub(t)
 	switch {
 	case d < time.Minute:
 		return i18n.T("刚刚", "Just now")
