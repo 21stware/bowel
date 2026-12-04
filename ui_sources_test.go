@@ -75,7 +75,9 @@ func TestSourcesDown(t *testing.T) {
 		t.Fatalf("the line opened %q, list %v", u.home.x, u.home.srcList)
 	}
 	toolsShot(t, tt, "sources-down")
-	for _, s := range []string{"pip 的下载源连不上", "一键修复", "镜像 pypi.tuna.tsinghua.edu.cn · 连不上", "修复", "镜像 registry.npmmirror.com · 31 ms", "官方源 · 走「开发」 · 142 ms"} {
+	// The way in use is beside the name, how it answers in the column
+	// shared with the tools' state.
+	for _, s := range []string{"pip 的下载源连不上", "一键修复", "镜像 pypi.tuna.tsinghua.edu.cn", "连不上", "修复", "镜像 registry.npmmirror.com", "31 ms", "官方源 · 走「开发」", "142 ms"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q", s)
 		}

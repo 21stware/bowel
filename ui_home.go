@@ -63,6 +63,7 @@ type homeUI struct {
 	toolArmed  string
 	toolsArmed bool
 	toolsAt    time.Time
+	tools      toolsUI // the preview before a write, and the tests' results
 	// The download sources under them: the list shown, and the source
 	// whose other ways are listed.
 	srcList bool
