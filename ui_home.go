@@ -2356,96 +2356,6 @@ func (u *UI) entryWord(c *ui.Context, p *pal, id, word string, e Entry) {
 	})
 }
 
-// takeoverSections are the ways of taking over, in the expanded hero:
-// the system proxy, TUN and what blocks STUN under it.
-func (u *UI) takeoverSections(c *ui.Context, p *pal) {
-	t := u.snap.Takeover
-	ui.Column(c.Key("takeover")).Children(func() {
-		section(c, p, i18n.T("系统代理", "System proxy"), i18n.T("浏览器和大多数应用", "Browsers and most apps"), func() {
-			status := i18n.T("未使用", "Not in use")
-			switch {
-			case u.pending("entry:sys"):
-				status = i18n.T("正在应用…", "Applying…")
-			case t.System.Status == "on":
-				status = i18n.T("生效中", "Active")
-				if t.System.Detail != "" {
-					status += " · " + t.System.Detail
-				}
-			case t.System.Status == "hijacked":
-				status = i18n.T("被其他程序改掉了 · ", "Changed by another app · ") + t.System.Detail
-			case t.System.Status == "error":
-				status = i18n.T("接管失败 · ", "Takeover failed · ") + t.System.Detail
-			}
-			kv(c, p, [][2]string{{i18n.T("状态", "Status"), status}, {i18n.T("地址", "Address"), fmt.Sprintf("HTTP / HTTPS / SOCKS → 127.0.0.1:%d", t.Port)},
-				{i18n.T("自检", "Self-check"), i18n.T("每 2 秒确认系统代理仍指向 Bowel", "Checks every 2 seconds that the system proxy still points at Bowel")}, {i18n.T("不走代理", "Bypass"), strings.Join(t.Bypass, ", ")}})
-		}, func() {
-			on := t.On && t.System.Wanted
-			if toggle(c.Key("sys"), p, &on).Disabled(u.pending("entry:sys")).Changed() {
-				u.do(func() error { return u.app.setSystemProxy(on) })
-			}
-		})
-		section(c, p, "TUN", i18n.T("所有应用，包括不认系统代理的，比如 EA App", "All apps, including those that ignore the system proxy, such as EA App"), func() {
-			status := i18n.T("未使用", "Not in use")
-			switch {
-			case t.Tun.Asking:
-				status = tunAskWait()
-			case u.pending("entry:tun") && t.Tun.Status == "install":
-				status = i18n.T("正在安装，请在系统弹窗中确认…", "Installing; confirm in the system dialog…")
-			case u.pending("entry:tun"):
-				status = i18n.T("正在应用…", "Applying…")
-			case t.Tun.Status == "on":
-				status = i18n.T("生效中", "Active")
-				if t.Tun.Detail != "" {
-					status += " · " + t.Tun.Detail
-				}
-			case t.Tun.Status == "install":
-				status = tunInstallHint()
-				if t.Tun.Detail != "" { // the last attempt stopped half way
-					status = t.Tun.Detail
-				}
-			case t.Tun.Status == "error":
-				status = t.Tun.Detail
-			}
-			rows := [][2]string{{i18n.T("状态", "Status"), status}, {i18n.T("协议栈", "Stack"), tunStackText(u.snap.Settings.TunStack)}, {"DNS", tunDNSText(u.snap.Settings)}}
-			if tunAsks {
-				rows = append(rows, [2]string{i18n.T("授权", "Authorization"), tunAskNote()})
-			}
-			kv(c, p, rows)
-		}, func() {
-			on := t.On && t.Tun.Wanted
-			if toggle(c.Key("tun"), p, &on).Disabled(u.pending("entry:tun")).Changed() {
-				u.do(func() error { return u.app.setTun(on) })
-			}
-		})
-		u.stunSection(c, p, t.On && t.Tun.Wanted)
-	})
-}
-
-// stunSection is the switch that blocks STUN (core.Options.BlockSTUN),
-// under TUN: it is TUN that brings the browsers' UDP to the core's rules,
-// so without it the switch can do nothing and is greyed out. It holds in
-// rule mode alone (core.blocksSTUN).
-func (u *UI) stunSection(c *ui.Context, p *pal, tun bool) {
-	blocked := u.shownSettings().BlockSTUN
-	section(c, p, i18n.T("禁用 STUN", "Block STUN"), i18n.T("拦下网页用来探测出口地址的 STUN 请求", "Blocks the STUN requests pages use to probe your exit address"), func() {
-		status := i18n.T("未使用", "Not in use")
-		switch {
-		case !tun:
-			status = i18n.T("需要 TUN", "Needs TUN")
-		case blocked:
-			status = i18n.T("生效中（仅规则模式）", "Active (rule mode only)")
-		}
-		kv(c, p, [][2]string{{i18n.T("状态", "Status"), status},
-			{i18n.T("作用", "What it does"), i18n.T("拦常见的 STUN 域名和 UDP 端口，局域网、tailnet 除外；443 端口的 STUN 和 TCP 的 TURN 拦不到，当网关时只拦本机",
-				"Blocks the common STUN names and UDP ports, except on the LAN and tailnet. STUN on 443 and TURN over TCP get through; as a gateway, only this machine")}})
-	}, func() {
-		on := blocked
-		if toggle(c.Key("stun"), p, &on).Disabled(!tun).Label(i18n.T("禁用 STUN", "Block STUN")).Changed() {
-			u.setOpt(func(s *settings.Settings) { s.BlockSTUN = on })
-		}
-	})
-}
-
 func kv(c *ui.Context, p *pal, rows [][2]string) {
 	ui.Column(c).Gap(5).Children(func() {
 		for _, r := range rows {
@@ -2455,42 +2365,6 @@ func kv(c *ui.Context, p *pal, rows [][2]string) {
 			})
 		}
 	})
-}
-
-// tunStackText is the TUN stack in use (core.TunStacks), with what it is.
-func tunStackText(stack string) string {
-	switch stack {
-	case "mixed":
-		return i18n.T("mixed（TCP 用 system，UDP 用 gVisor）", "mixed (system for TCP, gVisor for UDP)")
-	case "system":
-		return i18n.T("system（系统协议栈）", "system (the system's own stack)")
-	case "gvisor":
-		return i18n.T("gVisor（用户态协议栈）", "gVisor (userspace stack)")
-	case "mips":
-		return i18n.T("mips（内核自己的协议栈）", "mips (the core's own stack)")
-	}
-	return stack
-}
-
-// tunDNSText is what TUN does with DNS: which queries it takes, and how
-// the core answers them. Gateway mode answers with fake-ip whatever the
-// setting says, as core.Build does.
-func tunDNSText(s settings.Settings) string {
-	mode := s.DNSMode
-	if s.Gateway {
-		mode = "fake-ip"
-	}
-	hijack := i18n.T("劫持 ", "Hijacks ") + strings.Join(s.DNSHijack, ", ")
-	switch {
-	case len(s.DNSHijack) == 0:
-		hijack = i18n.T("不劫持", "No hijack")
-	case !slices.ContainsFunc(s.DNSHijack, func(h string) bool {
-		h = strings.TrimPrefix(strings.TrimPrefix(h, "tcp://"), "udp://")
-		return h != "any:53" && h != "0.0.0.0:53"
-	}):
-		hijack = i18n.T("劫持 53 端口", "Hijacks port 53")
-	}
-	return hijack + " · " + mode
 }
 
 // ---- Routes ----
