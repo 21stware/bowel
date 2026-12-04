@@ -74,7 +74,8 @@ type homeUI struct {
 	// legendW is how wide the map's legend was last laid out: the places
 	// are fitted left of it.
 	legendW float32
-	hist    []Tick // the last 90 seconds
+	hist    []Tick   // the last 90 seconds
+	ana     anaState // the expanded 分析's range (ui_ana.go)
 
 	// What each cell showed in the last frame, and a view folding away.
 	shown   map[string]shownView
@@ -2872,32 +2873,6 @@ func (u *UI) trafficBars(c *ui.Context, p *pal, n int) ui.Element {
 				y -= bh
 			}
 		}
-	})
-}
-
-// speedDetail is the traffic under the expanded map: the last 90 seconds
-// by route, and each route's share and speed.
-func (u *UI) speedDetail(c *ui.Context, p *pal) {
-	t := u.tick
-	ui.Column(c.Key("speed-detail")).Children(func() {
-		u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element { return speedLine(c, p, t) }).Margin(0, 0, 10, 0)
-		u.trafficBars(c, p, 90).Height(110)
-		ui.Text(c, i18n.T("最近 90 秒 · 按路由着色", "Last 90 seconds · Colored by route")).FontSize(11).TextColor(p.mute).Margin(6, 0, 10, 0)
-		for _, r := range u.snap.Routes {
-			if r.Reject { // it carries no traffic
-				continue
-			}
-			ui.Row(c).Gap(14).Padding(10, 0).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
-				swatch(c, p.routeColor(r.ID), 10)
-				ui.Text(c, r.Name).FontSize(14).FontWeight(700).TextColor(p.ink).Width(90)
-				ui.Box(c).Grow(1).Height(4).Radius(p.r(2)).Background(p.hair).Children(func() {
-					ui.Box(c).WidthPercent(float32(r.Share * 100)).FillHeight().Radius(p.r(2)).Background(p.routeColor(r.ID))
-				})
-				ui.Text(c, "↓ "+fmtRate(t.ByRoute[r.ID])).FontSize(12).FontFeatures("tnum").TextColor(p.ink).Width(100)
-				ui.Text(c, fmt.Sprintf(i18n.T("今日 %d%%", "Today %d%%"), int(r.Share*100+.5))).FontSize(12).TextColor(p.mute).Width(70)
-			})
-		}
-		ui.Text(c, fmt.Sprintf(i18n.T("今日 ↓ %s · ↑ %s　本月 ↓ %s", "Today ↓ %s · ↑ %s　This month ↓ %s"), fmtBytes(t.TodayDown), fmtBytes(t.TodayUp), fmtBytes(t.MonthDown))).FontSize(12).TextColor(p.mute).Margin(12, 0, 0, 0)
 	})
 }
 
