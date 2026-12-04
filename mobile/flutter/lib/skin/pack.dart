@@ -77,7 +77,8 @@ class SkinPack {
   /// The pack's folder on disk, for an installed pack; null for a built-in.
   final String? dir;
 
-  /// The pack's folder in the app's assets, for a built-in; null otherwise.
+  /// The pack's id in the app's assets, for a built-in ([builtinAsset]);
+  /// null otherwise.
   final String? asset;
 
   factory SkinPack.parse(String source, {String? dir, String? asset, String? folder}) {

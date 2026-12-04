@@ -142,7 +142,7 @@ void main() {
     });
 
     String pack(String id, {String version = '1.0.0', int format = 1}) {
-      final paper = File('assets/skins/paper/skin.json').readAsStringSync();
+      final paper = File('../../skins/paper/skin.json').readAsStringSync();
       return paper.replaceFirst('"id": "paper"', '"id": "$id"').replaceFirst('"version": "1.0.0"', '"version": "$version"').replaceFirst('"format": 1', '"format": $format');
     }
 
@@ -338,7 +338,7 @@ void main() {
       final img = await rec.endRecording().toImage(8, 8);
       File('${d.path}/red.png').writeAsBytesSync((await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
     });
-    final json = jsonDecode(File('assets/skins/paper/skin.json').readAsStringSync()) as Map<String, dynamic>;
+    final json = jsonDecode(File('../../skins/paper/skin.json').readAsStringSync()) as Map<String, dynamic>;
     json['id'] = 'pic';
     json['surfaces'] = {
       'window': {

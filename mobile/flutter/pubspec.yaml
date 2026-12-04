@@ -58,11 +58,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # The built-in skin packs: assets/skins is a link to the repository's
-  # skins/. Each pack's folder is listed (test/skin_assets_test.dart checks).
+  # The built-in skin packs: every pack in the repository's skins/, copied
+  # here flat by tool/bundle_skins.sh as part of the iOS and Android builds.
   assets:
-    - assets/skins/christmas/
-    - assets/skins/paper/
+    - assets/skins/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

@@ -5,9 +5,14 @@ import 'package:flutter/services.dart';
 
 import 'pack.dart';
 
-/// Where the built-in packs are in the app's assets: one folder per pack,
-/// each listed in pubspec.yaml (assets/skins is the repository's skins/).
+/// Where the built-in packs are in the app's assets. tool/bundle_skins.sh
+/// copies the repository's skins/ there flat, as Flutter bundles only the
+/// files directly in a listed folder: `skins/<id>/<path>` is
+/// `assets/skins/<id>~<path>`, each / in the path a ~ ([builtinAsset]).
 const builtinRoot = 'assets/skins';
+
+/// The asset for [path] in built-in pack [id].
+String builtinAsset(String id, String path) => '$builtinRoot/$id~${path.replaceAll('/', '~')}';
 
 /// The skin a missing or broken one falls back to.
 const fallbackSkin = 'paper';
@@ -46,23 +51,45 @@ class SkinRegistry extends ChangeNotifier {
   }
 
   bool isBuiltin(String id) => _builtin.containsKey(id);
+
+  /// The bundled version of built-in [id], under any installed one.
+  String? builtinVersion(String id) => _builtin[id]?.version;
   bool isInstalled(String id) => _installed.containsKey(id);
 
-  /// Loads the packs bundled with the app.
-  Future<void> loadBuiltin({AssetBundle? bundle}) async {
+  /// Loads the packs bundled with the app. [assets] stands in for the
+  /// bundle's manifest, for tests.
+  Future<void> loadBuiltin({AssetBundle? bundle, Iterable<String>? assets}) async {
     bundle ??= rootBundle;
-    final manifest = await AssetManifest.loadFromAssetBundle(bundle);
-    final files = manifest.listAssets().where((a) => a.startsWith('$builtinRoot/') && a.endsWith('/skin.json')).toList();
+    assets ??= (await AssetManifest.loadFromAssetBundle(bundle)).listAssets();
+    const tail = '~skin.json';
     final loaded = <String, SkinPack>{};
-    for (final f in files) {
-      final folder = f.substring(builtinRoot.length + 1, f.length - '/skin.json'.length);
-      if (folder.contains('/')) continue;
+    for (final f in assets.where((a) => a.startsWith('$builtinRoot/') && a.endsWith(tail))) {
+      final id = f.substring(builtinRoot.length + 1, f.length - tail.length);
+      if (id.contains('/') || id.contains('~')) continue;
       try {
-        loaded[folder] = SkinPack.parse(await bundle.loadString(f, cache: false), asset: '$builtinRoot/$folder', folder: folder);
+        loaded[id] = SkinPack.parse(await bundle.loadString(f, cache: false), asset: id, folder: id);
       } on SkinError catch (e) {
-        errors[folder] = e.message;
+        errors[id] = e.message;
       }
     }
+    _setBuiltin(loaded);
+  }
+
+  /// Loads the built-in packs from a folder laid out as the repository's
+  /// skins/ (`<root>/<id>/skin.json`), for tests.
+  @visibleForTesting
+  void loadBuiltinFrom(String root) {
+    final loaded = <String, SkinPack>{};
+    for (final e in Directory(root).listSync().whereType<Directory>()) {
+      if (File('${e.path}/skin.json').existsSync()) {
+        final p = _read(e.path);
+        loaded[p.id] = p;
+      }
+    }
+    _setBuiltin(loaded);
+  }
+
+  void _setBuiltin(Map<String, SkinPack> loaded) {
     final order = [fallbackSkin, ...(loaded.keys.toList()..sort())];
     _builtin
       ..clear()

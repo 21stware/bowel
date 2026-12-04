@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'pack.dart';
+import 'registry.dart';
 
 /// A pack's picture, ready to draw: a PNG or WebP, or an SVG.
 class SkinImage {
@@ -86,7 +87,7 @@ class SkinImages extends ChangeNotifier {
     try {
       final Uint8List bytes;
       if (pack.asset != null) {
-        bytes = (await rootBundle.load('${pack.asset}/$src')).buffer.asUint8List();
+        bytes = (await rootBundle.load(builtinAsset(pack.asset!, src))).buffer.asUint8List();
       } else {
         bytes = await File('${pack.dir}/$src').readAsBytes();
       }
