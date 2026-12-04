@@ -40,7 +40,7 @@ func TestSourcesQuiet(t *testing.T) {
 	if tt.HasText("连不上") {
 		t.Error("the cell warns with nothing down")
 	}
-	u.home.x = "mode"
+	u.home.x = "hero"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	toolsShot(t, tt, "sources-quiet")
@@ -71,7 +71,7 @@ func TestSourcesDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.home.x != "mode" || !u.home.srcList {
+	if u.home.x != "hero" || !u.home.srcList {
 		t.Fatalf("the line opened %q, list %v", u.home.x, u.home.srcList)
 	}
 	toolsShot(t, tt, "sources-down")
@@ -91,7 +91,7 @@ func TestSourcesDown(t *testing.T) {
 func TestSourceWays(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Sources = sourcesFixture(false)
-	u.home.x, u.home.srcList = "mode", true
+	u.home.x, u.home.srcList = "hero", true
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	if tt.HasText("mirrors.cloud.tencent.com") {

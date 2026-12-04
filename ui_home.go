@@ -68,6 +68,12 @@ type homeUI struct {
 	srcList bool
 	srcOpen string
 	srcAt   time.Time
+	// paused holds 刚刚's events as they were when it was paused; nil while
+	// they run.
+	paused []Event
+	// legendW is how wide the map's legend was last laid out: the places
+	// are fitted left of it.
+	legendW float32
 	hist    []Tick // the last 90 seconds
 
 	// What each cell showed in the last frame, and a view folding away.
@@ -316,33 +322,40 @@ func (u *UI) drawShared(c *ui.Context, cell string, in ui.Element, lift bool) {
 
 type cell struct {
 	id   string
-	r    int   // row 1–3
+	rows []int // rows 1–3
 	cols []int // columns 1–3
 }
 
+// The board: the hero (exit, mode and takeover) at the top left, the
+// analysis (the map over the traffic) beside it over two rows, the route
+// groups under the hero over two rows, and who is using it and what just
+// happened along the bottom.
 var cells = []cell{
-	{"hero", 1, []int{1}}, {"map", 1, []int{2, 3}},
-	{"mode", 2, []int{1}}, {"takeover", 2, []int{2}}, {"routes", 2, []int{3}},
-	{"speed", 3, []int{1}}, {"apps", 3, []int{2}}, {"events", 3, []int{3}},
+	{"hero", []int{1}, []int{1}}, {"routes", []int{2, 3}, []int{1}},
+	{"map", []int{1, 2}, []int{2, 3}},
+	{"apps", []int{3}, []int{2}}, {"events", []int{3}, []int{3}},
 }
 
 const sqRow, sqCol = 78, 190
 
+// boardH is the board's height in the tracks' units.
+const boardH = 686
+
 // tracks are the board's column widths and row heights (relative) for the
-// state: normal, or a cell expanded.
+// state: normal, or a cell expanded. The open cell's rows share what the
+// squeezed rows, strips, leave.
 func (u *UI) tracks(x string) (cols, rows [3]float32) {
-	cols, rows = [3]float32{400, 330, 330}, [3]float32{318, 150, 218}
+	cols, rows = [3]float32{400, 330, 330}, [3]float32{286, 198, 202}
 	for _, c := range cells {
 		if c.id != x {
 			continue
 		}
-		switch c.r {
-		case 1:
-			rows = [3]float32{686 - 2*sqRow, sqRow, sqRow}
-		case 2:
-			rows = [3]float32{150, 686 - 150 - sqRow, sqRow}
-		case 3:
-			rows = [3]float32{150, sqRow, 686 - 150 - sqRow}
+		big := (boardH - float32(3-len(c.rows))*sqRow) / float32(len(c.rows))
+		for i := range rows {
+			rows[i] = sqRow
+			if slices.Contains(c.rows, i+1) {
+				rows[i] = big
+			}
 		}
 		if len(c.cols) == 2 {
 			cols = [3]float32{sqCol, (1060 - sqCol) / 2, (1060 - sqCol) / 2}
@@ -369,11 +382,15 @@ func boxes(cols, rows [3]float32, w, h float32) map[string]ui.Rect {
 	y := [3]float32{0, rh[0] + 1, rh[0] + rh[1] + 2}
 	out := map[string]ui.Rect{}
 	for _, c := range cells {
-		r := ui.Rect{X: x[c.cols[0]-1], Y: y[c.r-1], H: rh[c.r-1]}
+		r := ui.Rect{X: x[c.cols[0]-1], Y: y[c.rows[0]-1]}
 		for _, col := range c.cols {
 			r.W += cw[col-1]
 		}
+		for _, row := range c.rows {
+			r.H += rh[row-1]
+		}
 		r.W += float32(len(c.cols) - 1)
+		r.H += float32(len(c.rows) - 1)
 		out[c.id] = r
 	}
 	return out
@@ -480,7 +497,7 @@ func (u *UI) cell(c *ui.Context, p *pal, cl cell, box, normalBox ui.Rect) {
 	u.pinchCell(e, cl.id, v)
 	e.Children(func() {
 		if cl.id == "map" {
-			u.mapCell(c, p, v, box)
+			u.anaCell(c, p, v, box)
 			return
 		}
 		// One view at a time, each laid out at its final size, so nothing
@@ -906,7 +923,7 @@ func wavyLine(path *ui.Path, gap float32, a, b [2]float32, down bool) {
 func (u *UI) viewOf(c *ui.Context, p *pal, id, v string, box ui.Rect) {
 	switch v {
 	case "normal":
-		u.normalView(c, p, id, box.W)
+		u.normalView(c, p, id, box)
 	case "compact":
 		u.compactView(c, p, id, variant(box))
 	default:
@@ -914,18 +931,12 @@ func (u *UI) viewOf(c *ui.Context, p *pal, id, v string, box ui.Rect) {
 	}
 }
 
-func (u *UI) normalView(c *ui.Context, p *pal, id string, w float32) {
+func (u *UI) normalView(c *ui.Context, p *pal, id string, box ui.Rect) {
 	switch id {
 	case "hero":
 		u.heroNormal(c, p)
-	case "mode":
-		u.modeNormal(c, p)
-	case "takeover":
-		u.takeoverNormal(c, p)
 	case "routes":
-		u.routesNormal(c, p, w)
-	case "speed":
-		u.speedNormal(c, p)
+		u.routesNormal(c, p, box.W, box.H)
 	case "apps":
 		u.appsNormal(c, p)
 	case "events":
@@ -937,14 +948,8 @@ func (u *UI) expandedView(c *ui.Context, p *pal, id string, w float32) {
 	switch id {
 	case "hero":
 		u.heroExpanded(c, p, w)
-	case "mode":
-		u.modeExpanded(c, p)
-	case "takeover":
-		u.takeoverExpanded(c, p)
 	case "routes":
 		u.routesExpanded(c, p, w)
-	case "speed":
-		u.speedExpanded(c, p)
 	case "apps":
 		u.appsExpanded(c, p)
 	case "events":
@@ -973,11 +978,7 @@ func (u *UI) detailHead(c *ui.Context, p *pal, cell, label string, title func(),
 	// title rather than on label and title together, which left them
 	// floating between the two.
 	ui.Column(c).Gap(4).Padding(16, 26, 12, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
-		if cell == "hero" {
-			u.heroKicker(c, p, label)
-		} else {
-			cellKicker(c, p, cell, label)
-		}
+		cellKicker(c, p, cell, label)
 		ui.Row(c).Gap(14).AlignItems(ui.Center).Children(func() {
 			ui.Column(c).Grow(1).Children(title)
 			if right != nil {
@@ -1042,13 +1043,13 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 		case rid != routes.Default:
 			val = u.exitWord(u.route(rid))
 		}
-		label := i18n.T("当前出口", "Current exit")
-		if rid != routes.Default {
-			label = u.heroLabel(rid)
-		}
+		label := "BOWEL"
 		sub := ""
+		if names := u.entryNames(); len(names) > 0 {
+			sub = modeWord(s.Mode) + " · " + strings.Join(names, " + ")
+		}
 		if ok {
-			sub = fmt.Sprintf("%s · %s · %s", fmtDelay(ex), placeName(ex), ex.Type)
+			sub = strings.TrimPrefix(sub+" · "+fmt.Sprintf("%s · %s", fmtDelay(ex), placeName(ex)), " · ")
 		}
 		compact(c, p, v, id, label, func(size float32) {
 			u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
@@ -1077,43 +1078,6 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 				ui.Text(c, mode).FontSize(12).TextColor(p.ink2)
 			}
 		})
-	case "mode":
-		compact(c, p, v, id, i18n.T("模式", "Mode"), func(size float32) {
-			disp(ui.Text(c, modeWord(s.Mode)), p).FontSize(size).FontWeight(600).TextColor(p.ink)
-		}, u.modeNoteNow(s.Mode), nil)
-	case "takeover":
-		names := u.entryNames()
-		val, sub := i18n.T("未接管", "Not taken over"), ""
-		if len(names) > 0 {
-			val, sub = strings.Join(names, " + "), i18n.T("生效中", "Active")
-		}
-		col := p.ink
-		if s.Takeover.System.Status == "hijacked" {
-			col, sub = p.signal, i18n.T("被其他程序改掉了", "Changed by another app")
-		}
-		if s.Takeover.System.Status == "error" {
-			col, sub = p.signal, i18n.T("接管失败", "Takeover failed")
-		}
-		compact(c, p, v, id, i18n.T("接管", "Takeover"), func(size float32) {
-			t := dispIn(ui.Text(c, val), p, col).FontSize(size).FontWeight(600).TextColor(col)
-			if v == "mini" || v == "strip" {
-				t.NoWrap()
-			} else {
-				t.MaxLines(2).Ellipsis("…")
-			}
-			shimmer(t, u.pending("entry:sys") || u.pending("entry:tun"), p)
-		}, sub, func() {
-			ui.Text(c, fmt.Sprintf(i18n.T("端口 %d", "Port %d"), s.Takeover.Port)).FontSize(12).TextColor(p.ink2)
-			lan := i18n.T("不允许", "Not allowed")
-			if s.Takeover.Lan {
-				lan = i18n.T("允许", "Allowed")
-			}
-			ui.Text(c, i18n.T("局域网 ", "LAN ")+lan).FontSize(12).TextColor(p.ink2)
-			if s.Takeover.Gateway.Wanted {
-				_, st := u.gatewayStatus(p)
-				ui.Text(c, i18n.T("网关 · ", "Gateway · ")+st).FontSize(12).TextColor(p.ink2).MaxLines(2).Ellipsis("…")
-			}
-		})
 	case "routes":
 		var proxied []RouteView
 		for _, r := range s.Routes {
@@ -1122,7 +1086,7 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 			}
 		}
 		if v == "strip" {
-			compact(c, p, v, id, i18n.T("分流", "By rule"), func(float32) {
+			compact(c, p, v, id, i18n.T("分组策略", "Route groups"), func(float32) {
 				ui.Row(c).Gap(14).Children(func() {
 					for _, r := range proxied {
 						ui.Row(c).Gap(5).Children(func() {
@@ -1138,7 +1102,7 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 			}, "", nil)
 			return
 		}
-		compact(c, p, v, id, i18n.T("分流", "By rule"), func(float32) {
+		compact(c, p, v, id, i18n.T("分组策略", "Route groups"), func(float32) {
 			ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
 				for _, r := range proxied {
 					swatch(c, p.routeColor(r.ID), 8)
@@ -1160,12 +1124,6 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 				})
 			}
 		})
-	case "speed":
-		compact(c, p, v, id, i18n.T("此刻速度", "Speed now"), func(size float32) {
-			u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element {
-				return disp(ui.Text(c, "↓ "+fmtRate(u.tick.Down)), p).FontSize(size).FontWeight(600).TextColor(p.ink).FontFeatures("tnum").NoWrap()
-			})
-		}, fmt.Sprintf(i18n.T("↑ %s · 今日 %s", "↑ %s · Today %s"), fmtRate(u.tick.Up), fmtBytes(u.tick.TodayDown)), nil)
 	case "apps":
 		top := "—"
 		sub := fmt.Sprintf(i18n.T("共 %d 个连接", "%d connections"), u.tick.Active)
@@ -1287,232 +1245,12 @@ func (u *UI) heroLabel(rid string) string {
 	return fmt.Sprintf(i18n.T("%s 的出口", "Exit for %s"), u.route(rid).Name)
 }
 
-// heroKicker is the hero's title, and the way to show another route group
-// there: pressed, it lists them. The title is drawn by the cell over its
-// stand-in, which takes the press.
-func (u *UI) heroKicker(c *ui.Context, p *pal, label string) {
-	rid := u.heroRoute()
-	say := i18n.T("换一个路由组显示", "Show another route group")
-	b := ui.ButtonBase(c.Key("hero-route")).Row().Gap(6).AlignItems(ui.Center).AlignSelf(ui.Start).Label(say).Tooltip(say)
-	col := p.faint
-	if b.Hovered() || b.Pressed() {
-		col = p.ink
-	}
-	b.Children(func() {
-		cellKicker(c, p, "hero", label)
-		chevron(c, col, false)
-	})
-	b.PopoverMenuButton(func(m *ui.Menu) {
-		m.MaxWidth(340)
-		m.Item(i18n.T("这里显示哪个路由组的出口：", "Show the exit of:")).Disabled(true)
-		for _, r := range u.heroChoices() {
-			if m.Item(r.Name).Radio(r.ID == rid).Trailing(u.routeExit(r)).Chosen() && r.ID != rid {
-				u.setHeroRoute(r.ID)
-			}
-		}
-	})
-}
-
 // setHeroRoute shows route group rid on the hero, from now on.
 func (u *UI) setHeroRoute(rid string) {
 	if rid == routes.Default {
 		rid = ""
 	}
 	u.changeRouting(func(s *settings.Settings) { s.HeroRoute = rid }, nil)
-}
-
-func (u *UI) heroNormal(c *ui.Context, p *pal) {
-	s := u.snap
-	rid := u.heroRoute()
-	r := u.route(rid)
-	chosen := rid != routes.Default // a route chosen for the hero
-	ex, ok := u.heroExit(rid)
-	switching := u.pending("node:" + rid)
-	col := pad(c, 24)
-	room := col.LayoutBounds().W - 52 // its padding
-	h := col.LayoutBounds().H
-	col.Children(func() {
-		label := i18n.T("其他流量的出口", "Exit for other traffic")
-		if s.Mode == "global" {
-			label = i18n.T("当前出口 · 全局", "Current exit · Global")
-		}
-		if !s.Takeover.On {
-			label = i18n.T("当前出口", "Current exit")
-		}
-		if chosen {
-			label = u.heroLabel(rid)
-		}
-		u.heroKicker(c, p, label)
-		headline := i18n.T("直接连接", "Direct")
-		switch {
-		case !s.Takeover.On:
-			headline = i18n.T("未接管", "Not taken over")
-		case ok:
-			headline = ex.Display
-		case len(s.Nodes) == 0 && s.Mode != "direct":
-			headline = i18n.T("还没有节点", "No nodes yet")
-		case chosen && r.Direct:
-			headline = noNodeWord(r)
-		case chosen && s.Mode != "direct":
-			headline = u.exitWord(r) // no node it can use
-		}
-		fit := room
-		if ok && p.pick != "" && room > 10 {
-			fit -= 10 // the far padding of the box or block round the name
-		}
-		size, one := heroSize(c, headline, fit, ok, heroBig, heroSmall)
-		// What doesn't fit gives way as the cell gets shorter, or the latency
-		// rides up over the note and the buttons run out of the cell: the
-		// note keeps to one line, then the exit's IP goes, then a node's name
-		// keeps to one line, smaller and cut if it must be.
-		short := ok && h > 0 && h < 322
-		if short {
-			size, _ = heroSize(c, headline, fit, ok, heroShort, heroLeast)
-			one = true
-		}
-		noNet := h > 0 && (h < 310 || !one && h < 350)
-		oneNote := h > 0 && h < 370
-		u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
-			text := func() ui.Element {
-				t := disp(ui.Text(c, headline), p).FontSize(size).FontWeight(700).LetterSpacing(-.8 * size / heroBig).TextColor(p.ink).
-					MaxLines(2).ContentTransition(morphText)
-				if short {
-					t.MaxLines(1).Ellipsis("…").Tooltip(headline)
-				}
-				return shimmer(t, switching, p)
-			}
-			if ok && p.pick != "" {
-				// A node's name in the skin's box, or on its block, which
-				// hugs the flag and the name and juts out of the column so
-				// that the flag stays in line with what is under it.
-				return ui.Row(c).Margin(8, 0, -4, -10).Children(func() {
-					box := flagged(c, p, ex, size, func() {
-						t := text().Shrink(1).MinWidth(0)
-						if p.pick == "block" {
-							t.TextColor(p.onAccent) // while switching too
-						}
-					}).Padding(4, 10).Shrink(1).MinWidth(0)
-					if p.pick == "block" {
-						box.Background(p.accent)
-					} else {
-						box.Draw(func(pt *ui.Painter, r ui.Rect) { bracketBox(pt, r, p.accentLine, true) })
-					}
-				})
-			}
-			if ok {
-				return flagged(c, p, ex, size, func() { text().Grow(1).Basis(0) }).Margin(12, 0, 0, 0)
-			}
-			return text().Margin(12, 0, 0, 0)
-		})
-
-		ui.Box(c).Margin(10, 0, 0, 0).MinHeight(44).Children(func() {
-			switch {
-			case switching:
-				shimmer(ui.Text(c, i18n.T("正在切换并测速…", "Switching and testing…")).FontSize(13.5).TextColor(p.ink2), true, p)
-			case !s.Takeover.On:
-				ui.Text(c, i18n.T("应用直接连接互联网，除非代理指向 Bowel 的端口。", "Apps connect to the internet directly, unless they are pointed at Bowel’s port.")).FontSize(13.5).TextColor(p.ink2)
-			case ok:
-				ui.Column(c).Gap(4).Children(func() {
-					// One line: a long provider name ends in "…" rather than
-					// pushing the place and its tag into a column of letters.
-					ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-						ui.Text(c, placeName(ex)).FontSize(13.5).TextColor(p.ink2).NoWrap().Shrink(0)
-						locTag(c, p, ex.Where.Source)
-						lead := "· "
-						if ex.Type != "" {
-							lead += ex.Type + " · "
-						}
-						ui.RichText(c, ui.Span{Text: lead + i18n.T("来自 ", "From "), Size: 13.5, Color: p.ink2},
-							ui.Span{Text: u.providerName(ex.Provider), Size: 13.5, Weight: 600, Color: p.ink}).
-							MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0).Tooltip(u.providerName(ex.Provider))
-					})
-					if net := exitNet(ex.Where); net != "" && !noNet {
-						ui.Text(c, i18n.T("出口 IP ", "Exit IP ")+net).FontSize(12.5).FontFeatures("tnum").TextColor(p.mute).
-							MaxLines(1).Ellipsis("…").Tooltip(net)
-					}
-					note := fmt.Sprintf(i18n.T("没命中规则的流量从这里出去，约占 %d%%。", "Traffic no rule matches leaves through here, about %d%%."), int(u.route("default").Share*100+.5))
-					if s.Mode == "global" {
-						note = i18n.T("全局模式下，所有流量都从这里出去。", "In global mode, all traffic leaves through here.")
-					}
-					if chosen {
-						note = fmt.Sprintf(i18n.T("%s 的流量从这里出去，约占 %d%%。", "%s traffic leaves through here, about %d%%."), r.Name, int(r.Share*100+.5))
-						if s.Mode == "global" && !r.Locked {
-							note = fmt.Sprintf(i18n.T("全局模式下 %s 的流量也走全局的出口，回到规则模式后才从这里出去。", "In global mode %s traffic takes the global exit too; back in rule mode it leaves through here."), r.Name)
-						}
-					}
-					t := ui.Text(c, note).FontSize(13.5).TextColor(p.ink2)
-					if oneNote {
-						t.MaxLines(1).Ellipsis("…").Tooltip(note)
-					}
-				})
-			case chosen && r.Direct && s.Mode != "direct":
-				ui.Text(c, fmt.Sprintf(i18n.T("%s 的流量不经过节点，约占 %d%%。", "%s traffic uses no node, about %d%%."), r.Name, int(r.Share*100+.5))).FontSize(13.5).TextColor(p.ink2)
-			case chosen && len(s.Nodes) > 0 && s.Mode != "direct":
-				ui.Text(c, fmt.Sprintf(i18n.T("%s 现在没有能用的节点：换一个节点，或者改它的节点范围。", "%s has no node it can use now: pick another, or change its range of nodes."), r.Name)).FontSize(13.5).TextColor(p.ink2)
-			case u.route("default").Direct && s.Mode == "rule" && len(s.Nodes) > 0:
-				ui.Text(c, fmt.Sprintf(i18n.T("没命中规则的流量不经过节点，约占 %d%%。命中规则的流量仍走各自的节点。", "Traffic no rule matches uses no node, about %d%%. Traffic rules match still takes its own nodes."), int(u.route("default").Share*100+.5))).FontSize(13.5).TextColor(p.ink2)
-			case s.Mode == "direct":
-				ui.Text(c, i18n.T("直连模式：所有流量不经过任何节点，规则暂停。适合排查网络问题。", "Direct mode: no traffic goes through any node and rules are paused. Useful for troubleshooting the network.")).FontSize(13.5).TextColor(p.ink2)
-			default:
-				ui.Text(c, i18n.T("添加一个提供商（订阅链接、节点链接或配置文件），节点就会出现在这里。现在所有流量都在直接连接。", "Add a provider (a subscription link, node link or config file) and its nodes show up here. For now all traffic connects directly.")).FontSize(13.5).TextColor(p.ink2)
-			}
-		})
-		ui.Spacer(c)
-		if ok {
-			ui.Row(c).Gap(18).AlignItems(ui.Baseline).Children(func() {
-				if !ex.Tested {
-					// A dash this big reads as a stray bar: say it in words.
-					ui.Text(c, i18n.T("还没测速", "Not tested yet")).FontSize(15).FontWeight(500).TextColor(p.mute)
-					return
-				}
-				ui.Row(c).AlignItems(ui.Baseline).Gap(3).Children(func() {
-					d, size := fmt.Sprint(ex.Delay), float32(38)
-					if ex.Delay <= 0 {
-						// A word, not a number: smaller, so that "タイムアウト"
-						// stays on one line beside the bars.
-						d, size = failWord(ex.Refused), 26
-					}
-					if p.timedOut(ex.Delay, ex.Tested) {
-						failTag(c, p, d, 20)
-						return
-					}
-					disp(ui.Text(c, d), p).FontSize(size).NoWrap().FontWeight(600).LetterSpacing(-1).FontFeatures("tnum").TextColor(delayColor(p, ex.Delay, ex.Tested)).ContentTransition(morphText)
-					if ex.Delay > 0 {
-						ui.Text(c, "ms").FontSize(14).FontWeight(500).TextColor(p.mute)
-					}
-				})
-				if len(ex.History) > 0 {
-					ui.Column(c).Gap(4).Children(func() {
-						ui.Text(c, fmt.Sprintf(i18n.T("最近 %d 次测速", "Last %d tests"), len(ex.History))).FontSize(10.5).LetterSpacing(.6).TextColor(p.mute).NoWrap()
-						stabilityBars(c, p, ex.History, 5, 20)
-					})
-				}
-			})
-			ui.Row(c).Gap(10).Margin(16, 0, 0, 0).Children(func() {
-				pill(c, p, i18n.T("换节点", "Change node"), true).OnClick(func() { u.home.x = "hero" })
-				g := pill(c, p, i18n.T("自动选最快", "Auto-pick fastest"), false)
-				if r.Auto && !p.brackets() {
-					g.Border(1.5, p.ink)
-				}
-				picked(g, p, r.Auto)
-				g.OnClick(func() {
-					if !r.Auto {
-						u.do(func() error { return u.app.selectNode(rid, "") })
-					}
-				})
-				// A locked group never goes direct (exitChoice).
-				if s.Mode == "rule" && s.Imported == nil && (!chosen || routes.ChoosesExit(rid) && !r.Locked) {
-					pill(c, p, i18n.T("直接连接", "Direct"), false).OnClick(func() { u.setExitDirect(rid, true) })
-				}
-			})
-		} else if len(s.Nodes) == 0 && s.Mode != "direct" {
-			pill(c, p, i18n.T("添加提供商", "Add provider"), true).AlignSelf(ui.Start).OnClick(func() { u.page = "providers" })
-		} else if r.Direct && s.Mode == "rule" && s.Imported == nil {
-			pill(c, p, i18n.T("改为走节点", "Use a node"), true).AlignSelf(ui.Start).OnClick(func() { u.setExitDirect(rid, false) })
-		} else if chosen && !r.Direct && s.Takeover.On && s.Mode != "direct" {
-			pill(c, p, i18n.T("换节点", "Change node"), true).AlignSelf(ui.Start).OnClick(func() { u.home.x = "hero" })
-		}
-	})
 }
 
 // The sizes of the hero's headline: from heroBig to heroSmall, and in a
@@ -1604,28 +1342,6 @@ func stabilityBarsIn(c *ui.Context, p *pal, ink ui.Color, hist []int, w, h float
 			pt.Fill(ui.Rect{X: x, Y: r.Y + h - bh, W: w, H: bh}, col, 0)
 		}
 	})
-}
-
-func (u *UI) heroExpanded(c *ui.Context, p *pal, w float32) {
-	rid := u.heroRoute()
-	ex, ok := u.heroExit(rid)
-	u.detailHead(c, p, "hero", u.heroLabel(rid), func() {
-		// The hero's exit, whichever route it shows: one element as the
-		// views change.
-		u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
-			if !ok {
-				r := u.route(rid)
-				if r.Direct {
-					return detailTitle(c, p, noNodeWord(r))
-				}
-				return detailTitle(c, p, i18n.T("选择出口", "Choose exit"))
-			}
-			return flagged(c, p, ex, 22, func() {
-				shimmer(detailTitle(c, p, ex.Display).MaxLines(2).Ellipsis("…").Tooltip(ex.Display).ContentTransition(morphText), u.pending("node:"+rid), p)
-			})
-		})
-	}, func() { u.autoSeg(c, p, rid) })
-	u.groupExit(c, p, rid, w)
 }
 
 // The region bar's measures, shared by its layout and peekWidth's sums.
@@ -2489,99 +2205,6 @@ func modeNote(m string) string {
 	return ""
 }
 
-func (u *UI) modeNormal(c *ui.Context, p *pal) {
-	s := u.snap
-	col := pad(c, 16)
-	// The three words stay on one line: wider than the cell (as with
-	// "直接接続"), they get smaller; wrapping is the last resort.
-	size, room := float32(25), col.LayoutBounds().W-52
-	if room > 0 {
-		for ; size > 17; size-- {
-			w := float32(18 * 2)
-			for _, m := range []string{"rule", "global", "direct"} {
-				mw, _ := c.MeasureText(0, ui.Span{Text: modeWord(m), Size: size, Weight: 600})
-				w += mw
-			}
-			if w <= room {
-				break
-			}
-		}
-	}
-	col.Children(func() {
-		cellKicker(c, p, "mode", i18n.T("模式", "Mode"))
-		ui.Row(c).Wrap().GapX(18).GapY(4).Margin(10, 0, 0, 0).AlignItems(ui.Baseline).Children(func() {
-			for _, m := range []string{"rule", "global", "direct"} {
-				on := s.Mode == m
-				b := ui.ButtonBase(c.Key(m)).OnClick(func() {
-					if !on {
-						u.do(func() error { return u.app.setMode(m) })
-					}
-				})
-				if p.brackets() {
-					// Room for the box round the word, taken from between the words.
-					picked(b.Padding(3, 8).Margin(-3, -8), p, on)
-				}
-				b.Children(func() {
-					col := p.faint
-					if on {
-						col = p.ink
-					} else if b.Hovered() {
-						col = p.ink2
-					}
-					shimmer(dispIn(ui.Text(c, modeWord(m)), p, col).FontSize(size).FontWeight(600).TextColor(col).
-						Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond}), on && u.pending("mode"), p)
-					if on {
-						// The underline is one element that flies from word to word.
-						ui.Box(c).Height(3).Background(p.ink).Margin(4, 0, 0, 0).Opacity(flyAlpha()).Transition(fly(modeMatch{}))
-					} else {
-						ui.Box(c).Height(3).Margin(4, 0, 0, 0)
-					}
-				})
-			}
-		})
-		note := map[string]string{
-			"rule":   fmt.Sprintf(i18n.T("按 %[1]d 条规则分流；没命中的归「其他流量」。", "%d %s sort the traffic; what none matches is Other."), s.RuleCount, rulesWord(s.RuleCount)),
-			"global": i18n.T("所有流量都走当前出口，规则暂不生效。", "All traffic goes through the current exit; rules are paused."),
-			"direct": i18n.T("所有流量直接连接，不经过任何节点。", "All traffic connects directly, through no node."),
-		}[s.Mode]
-		if s.Mode == "rule" && s.Imported != nil {
-			note = fmt.Sprintf(i18n.T("按「%[1]s」自带的 %[2]d 条规则分流。", "Split by the %[2]d rules of %[1]s."), s.Imported.Name, s.Imported.Rules)
-		}
-		ui.Text(c, note).FontSize(12).TextColor(p.mute).Margin(12, 0, 0, 0).MaxLines(2).Ellipsis("…").Tooltip(note)
-		u.modeToolsLine(c, p)
-		u.modeSourcesLine(c, p)
-	})
-}
-
-func (u *UI) modeExpanded(c *ui.Context, p *pal) {
-	s := u.snap
-	u.detailHead(c, p, "mode", i18n.T("模式", "Mode"), func() { detailTitle(c, p, i18n.T("模式与开发工具", "Mode and developer tools")) }, nil)
-	ui.Scroll(c).Grow(1).Padding(4, 26, 18, 26).Children(func() {
-		for _, m := range [][3]string{
-			{"rule", i18n.T("规则", "Rule"), i18n.T("按规则把流量分到不同路由。日常就用这个。", "Sends traffic to routes by rule. Use this day to day.")},
-			{"global", i18n.T("全局", "Global"), i18n.T("所有流量都走节点，规则暂停。临时需要时用。", "All traffic goes through a node and rules are paused. For when you need it briefly.")},
-			{"direct", i18n.T("直连", "Direct"), i18n.T("所有流量直接连接，不经过任何节点。排查网络问题时用。", "All traffic connects directly, through no node. For troubleshooting the network.")},
-		} {
-			id := m[0]
-			section(c, p, m[1], map[bool]string{true: i18n.T("当前", "Current")}[s.Mode == id], func() {
-				ui.Text(c, m[2]).FontSize(12.5).TextColor(p.mute)
-			}, func() {
-				label := i18n.T("切换", "Switch")
-				if s.Mode == id {
-					label = i18n.T("✓ 使用中", "✓ In use")
-				}
-				btn(c, p, label).OnClick(func() {
-					if s.Mode != id {
-						u.do(func() error { return u.app.setMode(id) })
-					}
-				})
-			})
-		}
-		u.toolsSection(c, p)
-		u.sourcesSection(c, p)
-	})
-}
-
 // section is a row of an expanded view: a title on the left, the
 // content, and a control on the right.
 func section(c *ui.Context, p *pal, title, sub string, content func(), control func()) {
@@ -2615,22 +2238,6 @@ func (u *UI) entryNames() []string {
 		}
 	}
 	return names
-}
-
-func (u *UI) takeoverNormal(c *ui.Context, p *pal) {
-	pad(c, 16).Children(func() {
-		cellKicker(c, p, "takeover", i18n.T("接管", "Takeover"))
-		ui.Column(c).Margin(6, 0, 0, 0).Children(func() {
-			u.entryWord(c, p, "sys", i18n.T("系统代理", "System proxy"), u.snap.Takeover.System)
-			ui.Box(c).Height(1).BorderStyle(ui.BorderDashed).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
-			u.entryWord(c, p, "tun", "TUN", u.snap.Takeover.Tun)
-			if gatewaySupported() {
-				ui.Box(c).Height(1).BorderStyle(ui.BorderDashed).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
-				u.gatewayWord(c, p)
-			}
-			u.lockWord(c, p)
-		})
-	})
 }
 
 // lockWord is the exit lock's line under the entries where a group is
@@ -2749,18 +2356,11 @@ func (u *UI) entryWord(c *ui.Context, p *pal, id, word string, e Entry) {
 	})
 }
 
-func (u *UI) takeoverExpanded(c *ui.Context, p *pal) {
+// takeoverSections are the ways of taking over, in the expanded hero:
+// the system proxy, TUN and what blocks STUN under it.
+func (u *UI) takeoverSections(c *ui.Context, p *pal) {
 	t := u.snap.Takeover
-	u.detailHead(c, p, "takeover", i18n.T("接管", "Takeover"), func() { detailTitle(c, p, i18n.T("接管方式", "Takeover methods")) }, func() {
-		on := t.On
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, i18n.T("接管", "Takeover")).FontSize(12.5).FontWeight(600).TextColor(p.ink)
-			if toggle(c.Key("master"), p, &on).Changed() {
-				u.do(func() error { return u.app.setTakeover(on) })
-			}
-		})
-	})
-	ui.Scroll(c).Grow(1).Padding(4, 26, 18, 26).Children(func() {
+	ui.Column(c.Key("takeover")).Children(func() {
 		section(c, p, i18n.T("系统代理", "System proxy"), i18n.T("浏览器和大多数应用", "Browsers and most apps"), func() {
 			status := i18n.T("未使用", "Not in use")
 			switch {
@@ -2818,32 +2418,6 @@ func (u *UI) takeoverExpanded(c *ui.Context, p *pal) {
 			}
 		})
 		u.stunSection(c, p, t.On && t.Tun.Wanted)
-		section(c, p, i18n.T("本地端口", "Local port"), i18n.T("给手动配置的应用用", "For apps configured by hand"), func() {
-			lan := i18n.T("不允许", "Not allowed")
-			if t.Lan {
-				lan = i18n.T("允许 · ", "Allowed · ") + t.LanAddr
-			}
-			kv(c, p, [][2]string{{i18n.T("混合端口", "Mixed port"), fmt.Sprintf(i18n.T("%d · HTTP 和 SOCKS5", "%d · HTTP and SOCKS5"), t.Port)}, {i18n.T("局域网", "LAN"), lan}})
-		}, func() {
-			on := t.Lan
-			if toggle(c.Key("lan"), p, &on).Changed() {
-				u.do(func() error { return u.app.setLan(on) })
-			}
-		})
-		if !gatewaySupported() {
-			return
-		}
-		section(c, p, i18n.T("网关", "Gateway"), i18n.T("局域网里的其他设备，把这台 Mac 当网关", "Other devices on the LAN, through this Mac as their gateway"), func() {
-			_, status := u.gatewayStatus(p)
-			rows := [][2]string{{i18n.T("状态", "Status"), status}}
-			if !t.Gateway.Wanted {
-				rows = append(rows, [2]string{i18n.T("作用", "What it does"), gatewayDesc()})
-			}
-			kv(c, p, rows)
-			if u.gatewayShownOn() {
-				ui.Column(c).Margin(5, 0, 0, 0).Children(func() { u.gatewayGuide(c, p, u.toast) })
-			}
-		}, func() { u.gatewaySwitch(c, p, "gateway", u.toast) })
 	})
 }
 
@@ -2939,31 +2513,102 @@ func routeNameColumn(widths []float32, avail float32) float32 {
 	return min(w, max(routeNameMin, float32(math.Floor(float64(avail*routeNameShare)))))
 }
 
-func (u *UI) routesNormal(c *ui.Context, p *pal, w float32) {
+// routeRowH is a route's row on the board.
+const routeRowH = 34
+
+func (u *UI) routesNormal(c *ui.Context, p *pal, w, h float32) {
 	var shown []RouteView
+	var other *RouteView
 	var widths []float32
 	for _, r := range u.snap.Routes {
-		if r.ID == "default" || r.Reject {
+		if r.Reject {
+			continue
+		}
+		if r.ID == routes.Default {
+			other = &r
 			continue
 		}
 		shown = append(shown, r)
+	}
+	if u.snap.Imported == nil { // in the order they match
+		order := u.shownSettings().Routing.GroupOrder()
+		slices.SortStableFunc(shown, func(a, b RouteView) int {
+			return cmp.Compare(slices.Index(order, a.ID), slices.Index(order, b.ID))
+		})
+	}
+	// As many rows as fit, 其他流量 last whatever: it is where the rest
+	// goes. What doesn't fit is one row more that says how many.
+	room := int((h - 16 - 18 - 30) / routeRowH)
+	var hidden []RouteView
+	total := len(shown)
+	if other != nil {
+		total++
+	}
+	if h > 0 && total > room {
+		keep := max(1, room-2)
+		if other == nil {
+			keep = max(1, room-1)
+		}
+		if keep < len(shown) {
+			shown, hidden = shown[:keep], shown[keep:]
+		}
+	}
+	if other != nil {
+		shown = append(shown, *other)
+	}
+	for _, r := range shown {
 		nw, _ := c.MeasureText(0, ui.Span{Text: r.Name, Size: 12.5, Weight: 600})
 		widths = append(widths, nw)
 	}
-	nameW := routeNameColumn(widths, w-32) // the cell's padding
+	nameW := routeNameColumn(widths, w-32)
 	pad(c, 16).Children(func() {
-		cellKicker(c, p, "routes", i18n.T("分流", "By rule"))
-		ui.Scroll(c.Key("routes-normal")).Grow(1).MinHeight(0).Margin(4, 0, 0, 0).Children(func() {
+		cellKicker(c, p, "routes", i18n.T("分组策略", "Route groups"))
+		ui.Column(c.Key("routes-normal")).Grow(1).MinHeight(0).Margin(6, 0, 0, 0).ClipY().Children(func() {
 			for i, r := range shown {
 				u.routeRow(c, p, r, nameW, widths[i] > nameW)
+			}
+			if len(hidden) > 0 {
+				u.routesMore(c, p, hidden)
 			}
 		})
 	})
 }
 
+// routesMore is the row for the groups the board has no room for: their
+// colors, how many, how many are down, and the way to all of them.
+func (u *UI) routesMore(c *ui.Context, p *pal, hidden []RouteView) {
+	down := 0
+	for _, r := range hidden {
+		if _, say := lockNow(r); say != "" {
+			down++
+		} else if n, ok := u.node(r.Node); ok && !r.Direct && n.Tested && n.Delay <= 0 {
+			down++
+		}
+	}
+	b := ui.ButtonBase(c.Key("routes-more")).Row().Gap(8).Height(routeRowH).AlignItems(ui.Center).
+		OnClick(func() { u.home.x, u.home.sub, u.home.query, u.home.region = "routes", "", "", "" })
+	b.Children(func() {
+		ui.Row(c).Gap(3).Shrink(0).Children(func() {
+			for _, r := range hidden {
+				swatch(c, p.routeColor(r.ID), 7)
+			}
+		})
+		ui.Text(c, fmt.Sprintf(i18n.T("+%d 个分组策略", "+%d more groups"), len(hidden))).FontSize(12.5).FontWeight(600).TextColor(p.ink2).NoWrap()
+		if down > 0 {
+			ui.Text(c, fmt.Sprintf(i18n.T("· %d 条不通", "· %d down"), down)).FontSize(12).TextColor(p.signal).NoWrap()
+		}
+		ui.Spacer(c)
+		col := p.mute
+		if b.Hovered() {
+			col = p.ink
+		}
+		ui.Text(c, i18n.T("展开 →", "Open →")).FontSize(12).TextColor(col).NoWrap()
+	})
+}
+
 func (u *UI) routeRow(c *ui.Context, p *pal, r RouteView, nameW float32, cut bool) {
 	rid := r.ID
-	b := ui.ButtonBase(c.Key(rid)).Row().Gap(10).Padding(3, 0).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).
+	b := ui.ButtonBase(c.Key(rid)).Row().Gap(10).Height(routeRowH).Shrink(0).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).
 		OnClick(func() {
 			u.home.x, u.home.query, u.home.region = "routes", "", ""
 			if !r.Direct || routes.ChoosesExit(rid) && u.snap.Imported == nil {
@@ -2999,7 +2644,7 @@ func (u *UI) routeRow(c *ui.Context, p *pal, r RouteView, nameW float32, cut boo
 		} else if r.Direct && routes.ChoosesExit(rid) && u.snap.Imported == nil {
 			delay = "—" // direct by choice, whatever it holds
 		}
-		u.share(c, exitMatch{rid}, "exit:"+rid, func(c *ui.Context) ui.Element {
+		exit := func(c *ui.Context) ui.Element {
 			text := func() ui.Element {
 				return shimmer(ui.Text(c, name).FontSize(14).FontWeight(600).TextColor(p.ink).Grow(1).Shrink(1).MinWidth(0).SingleLine().
 					ContentTransition(morphText), u.pending("node:"+rid), p)
@@ -3008,7 +2653,13 @@ func (u *UI) routeRow(c *ui.Context, p *pal, r RouteView, nameW float32, cut boo
 				return flagged(c, p, n, 14, func() { text() }).Grow(1).Shrink(1).Basis(0).MinWidth(0)
 			}
 			return text()
-		})
+		}
+		// The default route's exit is the hero's to fly.
+		if rid != routes.Default {
+			u.share(c, exitMatch{rid}, "exit:"+rid, exit)
+		} else {
+			exit(c)
+		}
 		ui.Text(c, delay).FontSize(11.5).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
 	})
 }
@@ -3173,21 +2824,6 @@ func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
 
 // ---- Speed ----
 
-func (u *UI) speedNormal(c *ui.Context, p *pal) {
-	t := u.tick
-	pad(c, 14).Children(func() {
-		cellKicker(c, p, "speed", i18n.T("此刻速度", "Speed now"))
-		u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element {
-			return speedLine(c, p, t)
-		}).Margin(8, 0, 0, 0)
-		u.trafficBars(c, p, 60).Height(44).Margin(10, 0, 0, 0)
-		ui.Row(c).Margin(6, 0, 0, 0).Children(func() {
-			ui.Text(c, fmt.Sprintf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t.TodayDown), fmtBytes(t.MonthDown))).FontSize(11).TextColor(p.mute).Grow(1)
-			ui.Text(c, i18n.T("颜色 = 路由", "Color = route")).FontSize(11).TextColor(p.mute)
-		})
-	})
-}
-
 // speedLine is the speed cell's rates: down, then up.
 func speedLine(c *ui.Context, p *pal, t Tick) ui.Element {
 	return ui.Row(c).Gap(20).AlignItems(ui.Baseline).Children(func() {
@@ -3239,18 +2875,13 @@ func (u *UI) trafficBars(c *ui.Context, p *pal, n int) ui.Element {
 	})
 }
 
-func (u *UI) speedExpanded(c *ui.Context, p *pal) {
+// speedDetail is the traffic under the expanded map: the last 90 seconds
+// by route, and each route's share and speed.
+func (u *UI) speedDetail(c *ui.Context, p *pal) {
 	t := u.tick
-	u.detailHead(c, p, "speed", i18n.T("流量", "Traffic"), func() {
-		u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element {
-			return ui.Row(c).Gap(16).AlignItems(ui.Baseline).Children(func() {
-				detailTitle(c, p, "↓ "+fmtRate(t.Down))
-				ui.Text(c, "↑ "+fmtRate(t.Up)).FontSize(14).TextColor(p.ink2).FontFeatures("tnum")
-			})
-		})
-	}, nil)
-	ui.Scroll(c).Grow(1).Padding(12, 26, 18, 26).Children(func() {
-		u.trafficBars(c, p, 90).Height(170)
+	ui.Column(c.Key("speed-detail")).Children(func() {
+		u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element { return speedLine(c, p, t) }).Margin(0, 0, 10, 0)
+		u.trafficBars(c, p, 90).Height(110)
 		ui.Text(c, i18n.T("最近 90 秒 · 按路由着色", "Last 90 seconds · Colored by route")).FontSize(11).TextColor(p.mute).Margin(6, 0, 10, 0)
 		for _, r := range u.snap.Routes {
 			if r.Reject { // it carries no traffic
@@ -3303,9 +2934,9 @@ func (u *UI) appsNormal(c *ui.Context, p *pal) {
 				})
 			}
 		})
-		ui.Row(c).Margin(6, 0, 0, 0).Children(func() {
-			ui.Text(c, fmt.Sprintf(i18n.T("%d 个连接", "%d connections"), u.tick.Active)).FontSize(11).TextColor(p.mute).Grow(1)
-			ui.Text(c, i18n.T("点开查看全部", "Open to see all")).FontSize(11).TextColor(p.mute)
+		ui.Row(c).Gap(8).Margin(6, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, fmt.Sprintf(i18n.T("%d 个连接", "%d connections"), u.tick.Active)).FontSize(11).TextColor(p.mute).Grow(1).NoWrap()
+			u.lanShare(c, p)
 		})
 	})
 }
@@ -3319,7 +2950,8 @@ func (u *UI) appsExpanded(c *ui.Context, p *pal) {
 	u.detailHead(c, p, "apps", i18n.T("谁在用", "Who's using it"), func() { detailTitle(c, p, i18n.T("应用", "Apps")) }, func() {
 		btn(c, p, i18n.T("在活动中查看 →", "View in Log →")).OnClick(func() { u.page = "activity" })
 	})
-	ui.Scroll(c).Grow(1).Padding(4, 26, 18, 26).Children(func() {
+	ui.Scroll(c).Grow(1).Padding(14, 26, 18, 26).Children(func() {
+		u.lanCards(c, p)
 		for _, a := range apps {
 			app := a.App
 			b := ui.ButtonBase(c.Key(app)).Row().Gap(14).Padding(11, 6).AlignItems(ui.Center).Radius(p.r(6)).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).
@@ -3366,32 +2998,75 @@ func (u *UI) eventLine(c *ui.Context, p *pal, ev Event, i int) {
 	})
 }
 
+// events are 刚刚's events: those held while paused, the live ones otherwise.
+func (u *UI) events() []Event {
+	if u.home.paused != nil {
+		return u.home.paused
+	}
+	return u.tick.Events
+}
+
+// eventsFoot is 刚刚's last line: how it stands, pause or go on, the log.
+func (u *UI) eventsFoot(c *ui.Context, p *pal) {
+	h := &u.home
+	ui.Row(c.Key("events-foot")).Gap(12).Margin(6, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+		st := i18n.T("实时", "Live")
+		if h.paused != nil {
+			n := 0
+			var last time.Time
+			if len(h.paused) > 0 {
+				last = h.paused[0].Time
+			}
+			for _, ev := range u.tick.Events {
+				if ev.Time.After(last) {
+					n++
+				}
+			}
+			st = fmt.Sprintf(i18n.T("已暂停 · %d 条新事件", "Paused · %d new"), n)
+		}
+		ui.Text(c, st).FontSize(11).TextColor(p.mute).Grow(1).NoWrap().Shrink(1).MinWidth(0)
+		label := i18n.T("暂停", "Pause")
+		if h.paused != nil {
+			label = i18n.T("继续", "Resume")
+		}
+		link(c.Key("events-pause"), p, label, func() {
+			if h.paused != nil {
+				h.paused = nil
+			} else {
+				h.paused = append([]Event{}, u.tick.Events...)
+			}
+		})
+		link(c.Key("events-log"), p, i18n.T("完整日志 →", "Full log →"), func() { u.act.showLogs(); u.page = "activity" })
+	})
+}
+
 func (u *UI) eventsNormal(c *ui.Context, p *pal) {
 	pad(c, 14).Children(func() {
 		cellKicker(c, p, "events", i18n.T("刚刚", "Just now"))
-		ui.Column(c).Gap(5).Margin(8, 0, 0, 0).ClipY().Children(func() {
-			if len(u.tick.Events) == 0 {
+		evs := u.events()
+		ui.Column(c).Gap(5).Margin(8, 0, 0, 0).Grow(1).MinHeight(0).ClipY().Children(func() {
+			if len(evs) == 0 {
 				ui.Text(c, i18n.T("没有经过 Bowel 的流量", "No traffic through Bowel")).FontSize(11.5).TextColor(p.mute)
 			}
-			for i, ev := range u.tick.Events {
+			for i, ev := range evs {
 				if i >= 6 {
 					break
 				}
 				u.eventLine(c, p, ev, i)
 			}
 		})
+		u.eventsFoot(c, p)
 	})
 }
 
 func (u *UI) eventsExpanded(c *ui.Context, p *pal) {
-	u.detailHead(c, p, "events", i18n.T("刚刚", "Just now"), func() { detailTitle(c, p, i18n.T("实时事件", "Live events")) }, func() {
-		btn(c, p, i18n.T("完整日志 →", "Full log →")).OnClick(func() { u.act.showLogs(); u.page = "activity" })
-	})
-	ui.Scroll(c).Grow(1).Padding(8, 26, 18, 26).Gap(7).Children(func() {
-		for i, ev := range u.tick.Events {
+	u.detailHead(c, p, "events", i18n.T("刚刚", "Just now"), func() { detailTitle(c, p, i18n.T("实时事件", "Live events")) }, nil)
+	ui.Scroll(c).Grow(1).Padding(8, 26, 8, 26).Gap(7).Children(func() {
+		for i, ev := range u.events() {
 			u.eventLine(c, p, ev, i)
 		}
 	})
+	ui.Column(c).Padding(0, 26, 14, 26).Children(func() { u.eventsFoot(c, p) })
 }
 
 // rulesWord is "rule" or "rules" for n, in English; Chinese has no plural

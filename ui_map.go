@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"fmt"
 	"math"
 	"slices"
 	"strings"
@@ -32,6 +33,12 @@ var turnsTrace func(shifts []float32)
 // mapTrace, if set, sees the map's box and the names written on it in
 // each frame, with their marks; for tests.
 var mapTrace func(r ui.Rect, names []mapName)
+
+// legendTrace, if set, sees the rows of the map's legend as laid out.
+var legendTrace func(rows []ui.Rect)
+
+// cardTrace, if set, sees a route card's node name and delay as laid out.
+var cardTrace func(route string, name, delay ui.Rect)
 
 type mapName struct {
 	text        string
@@ -319,21 +326,31 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	span := float32(1)
 	if v == "expanded" && box.W > 600 {
 		span = (box.W - 300) / box.W
+	} else if lw := u.home.legendW; v != "expanded" && lw > 0 && box.W > 3*lw {
+		// The legend takes the right of the map: fit the places left of it.
+		span = (box.W - lw - 28) / box.W
 	}
 	aspect := float64(box.W * span / max(box.H, 1))
 	fitted := fit(places, around, aspect)
 	fitted.span = span
-	// The caption takes the top 50 DIPs of a cell's map: a short one
-	// zooms out until the places, and their labels, sit under it.
+	// The caption and the speed under it take the top 74 DIPs of a cell's
+	// map, and the traffic bars the bottom 60: a short one zooms out until
+	// the places, and their labels, sit between them.
 	if v != "expanded" && box.W >= 300 && box.H >= 170 && len(places) > 0 {
-		north := places[0].Lat
+		north, south := places[0].Lat, places[0].Lat
 		for _, pl := range places {
-			north = math.Max(north, pl.Lat)
+			north, south = math.Max(north, pl.Lat), math.Min(south, pl.Lat)
 		}
-		g := float64(50 / box.H)
+		g := float64(74 / box.H)
 		if lat1 := (north - g*fitted.lat0) / (1 - g); lat1 > fitted.lat1 {
 			grow := (fitted.lon1 - fitted.lon0) * ((lat1-fitted.lat0)/(fitted.lat1-fitted.lat0) - 1) / 2
 			fitted.lat1 = lat1
+			fitted.lon0, fitted.lon1 = fitted.lon0-grow, fitted.lon1+grow
+		}
+		g = float64(60 / box.H)
+		if lat0 := (south - g*fitted.lat1) / (1 - g); lat0 < fitted.lat0 {
+			grow := (fitted.lon1 - fitted.lon0) * ((fitted.lat1-lat0)/(fitted.lat1-fitted.lat0) - 1) / 2
+			fitted.lat0 = lat0
 			fitted.lon0, fitted.lon1 = fitted.lon0-grow, fitted.lon1+grow
 		}
 	}
@@ -722,9 +739,36 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		}
 	}
 	if !small {
-		t := ui.Text(c, caption).FontSize(11).TextColor(p.mute).Absolute().Left(20).Top(16).MaxWidth(box.W - 40)
+		// What it is and how fast traffic moves now, at the top left.
+		t := ui.Column(c.Key("map-caption")).Absolute().Left(20).Top(16).MaxWidth(box.W * .62).Gap(6).IgnoreInput(true).Children(func() {
+			ui.Row(c).Gap(10).AlignItems(ui.Baseline).Children(func() {
+				kicker(c, p, i18n.T("分析 · 此刻", "Analysis · Now")).Shrink(0)
+				ui.Text(c, caption).FontSize(11).TextColor(p.mute).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
+			})
+			if v != "expanded" {
+				u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element { return speedLine(c, p, u.tick) })
+			}
+		})
+		keepOff = append(keepOff, t.LayoutBounds())
+	} else {
+		t := ui.Text(c, "↓ "+fmtRate(u.tick.Down)).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(p.ink).
+			Absolute().Left(14).Top(10).NoWrap().IgnoreInput(true)
 		keepOff = append(keepOff, t.LayoutBounds())
 	}
+	// The traffic of the last minute along the bottom, by route color.
+	bars := !small && v != "expanded"
+	if bars {
+		b := ui.Column(c.Key("map-bars")).Absolute().Left(20).Right(min(box.W*.4, 170)).Bottom(12).Gap(5).IgnoreInput(true).Children(func() {
+			u.trafficBars(c, p, 60).Height(34)
+			ui.Row(c).Children(func() {
+				t := u.tick
+				ui.Text(c, fmt.Sprintf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t.TodayDown), fmtBytes(t.MonthDown))).FontSize(11).TextColor(p.mute).Grow(1)
+				ui.Text(c, i18n.T("颜色 = 路由", "Color = route")).FontSize(11).TextColor(p.mute)
+			})
+		})
+		keepOff = append(keepOff, b.LayoutBounds())
+	}
+	u.home.legendW = 0 // the legend, if drawn, says again
 	if v == "expanded" {
 		ui.Scroll(c.Key("map-routes")).Absolute().Right(18).Top(50).MaxHeight(max(0, box.H-68)).Width(270).Gap(8).Children(func() {
 			for _, a := range arcs {
@@ -738,11 +782,14 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				if !a.live {
 					b.Opacity(.4)
 				}
+				var nameEl, delayEl ui.Element
+				var traced int
 				b.Children(func() {
 					swatch(c, p.routeColor(rid), 8).Shrink(0)
 					ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 						flagged(c, p, a.node, 14, func() {
-							ui.Text(c, a.node.Display).FontSize(14).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+							traced++
+							nameEl = ui.Text(c, a.node.Display).FontSize(14).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
 						}).MinWidth(0)
 						ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
 							place := ui.Text(c, u.route(rid).Name+" · "+placeName(a.node)).FontSize(11.5).TextColor(p.mute).SingleLine().Shrink(1).MinWidth(0)
@@ -753,15 +800,30 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 						})
 					})
 					if p.timedOut(a.node.Delay, a.node.Tested) {
-						failTag(c, p, fmtDelay(a.node), 11)
+						traced++
+						delayEl = failTag(c, p, fmtDelay(a.node), 11)
 					} else {
-						ui.Text(c, fmtDelay(a.node)).FontSize(12).FontFeatures("tnum").TextColor(delayColor(p, a.node.Delay, a.node.Tested)).NoWrap().Shrink(0)
+						traced++
+						delayEl = ui.Text(c, fmtDelay(a.node)).FontSize(12).FontFeatures("tnum").TextColor(delayColor(p, a.node.Delay, a.node.Tested)).NoWrap().Shrink(0)
 					}
 				})
+				if cardTrace != nil && traced == 2 {
+					cardTrace(rid, nameEl.LayoutBounds(), delayEl.LayoutBounds())
+				}
 				keepOff = append(keepOff, b.LayoutBounds())
 			}
 		})
 	} else if !small && on {
+		var rows []ui.Rect
+		defer func() {
+			if legendTrace != nil {
+				legendTrace(rows)
+			}
+			u.home.legendW = 0
+			for _, r := range rows {
+				u.home.legendW = max(u.home.legendW, r.W)
+			}
+		}()
 		ui.Scroll(c.Key("map-legend")).Absolute().Right(20).Bottom(14).MaxHeight(max(0, box.H-56)).Gap(3).AlignItems(ui.End).Children(func() {
 			for _, a := range arcs {
 				row := ui.Row(c).Gap(6).AlignItems(ui.Center).Opacity(map[bool]float32{true: 1, false: .35}[a.live]).Children(func() {
@@ -769,6 +831,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 					ui.Box(c).Size(14, 2).Radius(p.r(1)).Background(p.routeColor(a.route))
 				})
 				keepOff = append(keepOff, row.LayoutBounds())
+				rows = append(rows, row.LayoutBounds())
 			}
 		})
 	}

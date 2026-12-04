@@ -44,12 +44,12 @@ func TestHomeGateway(t *testing.T) {
 			t.Fatalf("board: %q", tt.Texts())
 		}
 		shot(t, tt, "gateway-home"+suffix)
-		u.home.x = "takeover"
+		u.home.x = "apps"
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-		shot(t, tt, "gateway-x-takeover"+suffix)
+		shot(t, tt, "gateway-x-apps"+suffix)
 		if !tt.HasText("192.168.31.28") || !tt.HasText("内网代理") || !tt.HasText("DHCP 服务器 192.168.31.1") || !tt.HasText("重新检测") {
-			t.Fatalf("takeover detail: %q", tt.Texts())
+			t.Fatalf("apps detail: %q", tt.Texts())
 		}
 		if dark {
 			continue
@@ -128,7 +128,7 @@ func TestSettingsGatewayLanguages(t *testing.T) {
 func TestGatewayAutoLine(t *testing.T) {
 	needGateway(t)
 	u := gatewayFixture()
-	u.home.x = "takeover"
+	u.home.x = "apps"
 	g := &u.snap.Takeover.Gateway
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	show := func(name string, want ...string) {

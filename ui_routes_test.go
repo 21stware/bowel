@@ -621,8 +621,8 @@ func TestRoutesFixAction(t *testing.T) {
 		t.Errorf("elsewhere: %q %q", u.home.x, u.home.sub)
 	}
 	u.issueAction("fix:default")
-	if u.home.x != "hero" {
-		t.Errorf("default: %q", u.home.x)
+	if u.home.x != "routes" || u.home.sub != "default" {
+		t.Errorf("default: %q %q", u.home.x, u.home.sub)
 	}
 }
 

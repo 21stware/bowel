@@ -21,7 +21,7 @@ func TestRouteNamesClearOfNodes(t *testing.T) {
 	const cellW = 340
 	tt := ui.NewTester(func(c *ui.Context) {
 		p := windowPal(c, palette(c))
-		ui.Column(c).Width(cellW).Children(func() { u.routesNormal(c, p, cellW) })
+		ui.Column(c).Width(cellW).Children(func() { u.routesNormal(c, p, cellW, 300) })
 	}, cellW, 300)
 	tt.Advance(time.Second)
 	shot(t, tt, "routes-cell-long-names")

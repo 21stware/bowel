@@ -123,11 +123,11 @@ func TestHomeBoard(t *testing.T) {
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		tt.Advance(time.Second)
 		shot(t, tt, "home"+suffix)
-		for _, id := range []string{"hero", "map", "mode", "takeover", "routes", "speed", "apps", "events"} {
+		for _, id := range []string{"hero", "map", "routes", "apps", "events"} {
 			u.home.x, u.home.sub = id, ""
 			tt.Frame()
 			tt.Advance(2 * time.Second)
-			if dark && id != "takeover" {
+			if dark && id != "hero" {
 				continue
 			}
 			shot(t, tt, "x-"+id+suffix)
@@ -148,33 +148,27 @@ func TestHomeBoard(t *testing.T) {
 	}
 }
 
-// Switching between expanded cells changes the exit summary from 17pt to
-// 24pt. Its fourth character must stay on the first line throughout.
+// Switching between expanded cells changes the hero's summary from a strip
+// to a column. The direct exit's title keeps to one line throughout.
 func TestDirectExitStaysOnOneLine(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Mode = "direct"
 	u.home.x = "routes"
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	u.home.x = "mode"
+	u.home.x = "map"
 	tt.Frame()
 	for elapsed := time.Duration(0); elapsed < time.Second; elapsed += 16 * time.Millisecond {
-		im := tt.Image()
-		// Below the title's first line, the direct exit has no subtitle.
-		for y := 120; y < 150; y++ {
-			for x := 18; x < 116; x++ {
-				if im.RGBAAt(x, y).R < 96 {
-					t.Fatalf("ink below the direct exit title at %v (%d,%d)", elapsed, x, y)
-				}
-			}
+		if r, ok := tt.Find("直接连接"); ok && r.H > 30 {
+			t.Fatalf("the direct exit wraps at %v: %+v", elapsed, r)
 		}
 		tt.Advance(16 * time.Millisecond)
 	}
 }
 
-// What the exit's cell holds fits it at every height the window can have:
-// its buttons show whole, and the latency stays clear of the note over it,
-// with a name too long for one line and the exit's IP there too.
+// What the hero holds fits it at every height the window can have: the
+// TUN row at its foot shows whole, under the modes, with a name too long
+// for one line and in every skin.
 func TestExitFitsItsCell(t *testing.T) {
 	defer i18n.Set("zh")
 	for _, id := range []string{"paper", "samaritan", "machine"} {
@@ -193,25 +187,19 @@ func TestExitFitsItsCell(t *testing.T) {
 					_, rows := u.tracks("")
 					board := float32(sz[1]) - 50 // under the title bar
 					end := 50 + (board-2)*rows[0]/(rows[0]+rows[1]+rows[2])
-					label := i18n.T("自动选最快", "Auto-pick fastest")
-					btn, ok := tt.Find(label)
+					tun, ok := tt.Find("TUN")
 					if !ok {
-						btn, ok = tt.Find(strings.ToUpper(label))
+						t.Fatalf("%s: no TUN among %q", at, tt.Texts())
 					}
-					// Find gives what shows of the label, which its button
-					// pads by 7.
-					if !ok || btn.H < 12 || btn.Y+btn.H+7 > end+.5 {
-						t.Errorf("%s: the buttons' label is at %.0f–%.0f in a cell that ends at %.0f", at, btn.Y, btn.Y+btn.H, end)
+					if tun.H < 12 || tun.Y+tun.H > end+.5 {
+						t.Errorf("%s: TUN is at %.0f–%.0f in a cell that ends at %.0f", at, tun.Y, tun.Y+tun.H, end)
 					}
-					note, ok := tt.Find(fmt.Sprintf(i18n.T("没命中规则的流量从这里出去，约占 %d%%。", "Traffic no rule matches leaves through here, about %d%%."), 31))
-					ms, ok2 := tt.Find("ms")
-					if !ok || !ok2 {
-						t.Fatalf("%s: no note or latency among %q", at, tt.Texts())
+					mode, ok := tt.Find(i18n.T("规则", "Rule"))
+					if !ok {
+						mode, ok = tt.Find(strings.ToUpper(i18n.T("规则", "Rule")))
 					}
-					// The number beside "ms" is 38 high on the same baseline,
-					// its digits some 28 of that.
-					if top := ms.Y + ms.H*.8 - 28; note.Y+note.H > top+2 {
-						t.Errorf("%s: the note ends at %.0f, under the latency that starts at %.0f", at, note.Y+note.H, top)
+					if !ok || mode.Y+mode.H > tun.Y {
+						t.Errorf("%s: the modes (%+v) run into TUN (%+v)", at, mode, tun)
 					}
 				}
 			}
@@ -226,17 +214,17 @@ func TestBoardStaysWhenOff(t *testing.T) {
 	u.snap.Takeover.On, u.snap.State = false, StateOff
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	for _, s := range []string{"未接管", "模式", "接管", "系统代理", "TUN"} {
+	for _, s := range []string{"未接管", "规则", "全局", "直连", "TUN", "分组策略", "谁在用", "刚刚"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q on the board: %q", s, tt.Texts())
 		}
 	}
-	if err := tt.Click("模式"); err != nil {
+	if err := tt.Click("所有应用直接上网"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.home.x != "mode" {
-		t.Errorf("the mode cell did not open: %q", u.home.x)
+	if u.home.x != "hero" {
+		t.Errorf("the hero did not open: %q", u.home.x)
 	}
 }
 
@@ -246,7 +234,7 @@ func TestEntrySwitches(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	for _, label := range []string{"使用系统代理", "使用 TUN"} {
+	for _, label := range []string{"接管", "使用 TUN"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
@@ -255,11 +243,11 @@ func TestEntrySwitches(t *testing.T) {
 			t.Fatalf("%s opened cell %q", label, u.home.x)
 		}
 	}
-	if err := tt.Click("系统代理"); err != nil {
+	if err := tt.Click("TUN"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.home.x != "takeover" {
+	if u.home.x != "hero" {
 		t.Errorf("the name opened %q", u.home.x)
 	}
 }
@@ -268,7 +256,7 @@ func TestHomeMidMorph(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	u.home.x = "takeover"
+	u.home.x = "hero"
 	tt.Frame()
 	tt.Advance(180 * time.Millisecond)
 	shot(t, tt, "morph-180ms")
@@ -521,16 +509,20 @@ func TestMapCardLongName(t *testing.T) {
 	shot(t, tt, "x-map-long-name")
 	// The cards are 270 wide, 18 from the right, with 10 of padding.
 	right := float32(w - 18 - 10)
-	r, ok := tt.Find(name)
+	var r, d ui.Rect
+	var ok bool
+	cardTrace = func(rid string, name, delay ui.Rect) {
+		if rid == "media" {
+			r, d, ok = name, delay, true
+		}
+	}
+	tt.Frame()
+	cardTrace = nil
 	if !ok {
 		t.Fatalf("no card for the long name: %q", tt.Texts())
 	}
 	if r.X+r.W > right {
 		t.Errorf("the name ends at %v, past the card's padding at %v", r.X+r.W, right)
-	}
-	d, ok := tt.Find("143 ms")
-	if !ok {
-		t.Fatalf("no delay: %q", tt.Texts())
 	}
 	if d.X+d.W > right || d.Y < r.Y-10 || d.Y > r.Y+r.H+10 {
 		t.Errorf("the delay at %+v is not beside the name at %+v within the card", d, r)
@@ -695,9 +687,11 @@ func TestMapNamesKeepClear(t *testing.T) {
 				tt.Advance(2 * time.Second)
 				var box ui.Rect
 				var names []mapName
+				var rows []ui.Rect
 				mapTrace = func(r ui.Rect, n []mapName) { box, names = r, slices.Clone(n) }
+				legendTrace = func(r []ui.Rect) { rows = slices.Clone(r) }
 				tt.Frame()
-				mapTrace = nil
+				mapTrace, legendTrace = nil, nil
 				at := fmt.Sprintf("%s, %s, %dx%d", k.name, skin, size[0], size[1])
 				shot(t, tt, "map-names-"+strings.ReplaceAll(at, ", ", "-"))
 				for _, w := range k.want {
@@ -706,8 +700,8 @@ func TestMapNamesKeepClear(t *testing.T) {
 					}
 				}
 				var legend []ui.Rect
-				for _, r := range s.Routes[1:] {
-					if b, ok := tt.Find(r.Name); ok && inside(b, box) {
+				for _, b := range rows {
+					if inside(b, box) {
 						legend = append(legend, b)
 					}
 				}
@@ -882,7 +876,7 @@ func TestInactiveWindowFades(t *testing.T) {
 func TestHomeBackInPlace(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1061, 800)
-	labels := []string{"模式", "接管", "此刻速度", "谁在用", "刚刚"}
+	labels := []string{"规则", "分组策略", "刚刚", "谁在用", "颜色 = 路由"}
 	where := func() (out []ui.Rect) {
 		t.Helper()
 		for _, s := range labels {
@@ -902,7 +896,7 @@ func TestHomeBackInPlace(t *testing.T) {
 		t.Errorf("the board moved after the window opened:\n%v\n%v", opened, settled)
 	}
 	if low := settled[2]; low.Y < 800-736+500 {
-		t.Fatalf("the board doesn't use the window's height: 此刻速度 at %v", low)
+		t.Fatalf("the board doesn't use the window's height: 刚刚 at %v", low)
 	}
 	u.page = "routes"
 	tt.Frame()
@@ -948,7 +942,7 @@ func TestBoardSaysWhatTunIsForBesideItsSwitch(t *testing.T) {
 // The card has the room to name one such app.
 func TestTakeoverCardNamesAnAppThatIgnoresTheSystemProxy(t *testing.T) {
 	u := fixtureUI()
-	u.home.x = "takeover"
+	u.home.x = "hero"
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
 	if !tt.HasText("所有应用，包括不认系统代理的，比如 EA App") {

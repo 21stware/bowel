@@ -698,7 +698,7 @@ var openWeb = openURL
 func (u *UI) browse(url string) { u.do(func() error { return openWeb(url) }) }
 
 // fixRoute opens where a broken group's strategy can be changed: its card
-// when already on 路由组, otherwise its expansion on 代理.
+// when already on 路由组, otherwise the group on 代理.
 func (u *UI) fixRoute(id string) {
 	if u.page == "routes" {
 		u.selectGroup(id)
@@ -707,11 +707,7 @@ func (u *UI) fixRoute(id string) {
 	}
 	u.page = "home"
 	u.home.query, u.home.region, u.home.picking = "", "", ""
-	if id == u.heroRoute() { // the hero shows it
-		u.home.x, u.home.sub = "hero", ""
-	} else {
-		u.home.x, u.home.sub = "routes", id
-	}
+	u.home.x, u.home.sub = "routes", id
 }
 
 // ---- Shared parts ----

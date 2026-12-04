@@ -108,13 +108,12 @@ func TestHomeOffFollowsObserved(t *testing.T) {
 			if want := map[string]string{"active": "1 个连接", "history": "0 个连接", "nothing": "0 个连接"}[c.name]; !tt.HasText(want) {
 				t.Errorf("no %q: %q", want, tt.Texts())
 			}
-			// The graph: the strip above the speed cell's last line.
+			// The graph: the strip above the map's last line.
 			foot, ok := tt.Find("颜色 = 路由")
-			head, ok2 := tt.Find("此刻速度")
-			if !ok || !ok2 {
-				t.Fatalf("no speed cell: %q", tt.Texts())
+			if !ok {
+				t.Fatalf("no traffic on the map: %q", tt.Texts())
 			}
-			bars := ui.Rect{X: head.X, Y: foot.Y - 46, W: foot.X + foot.W - head.X, H: 42}
+			bars := ui.Rect{X: foot.X + foot.W - 300, Y: foot.Y - 41, W: 300, H: 36}
 			n := inked(tt, bars)
 			// A flat line is one row of pixels; bars fill far more.
 			if line := int(bars.W) * 4; c.seen && n <= line || !c.seen && n > line {

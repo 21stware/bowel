@@ -424,7 +424,7 @@ func stressHome(r *stressReport, tag string, w, h int) {
 	tt := ui.NewTester(u.view, w, h)
 	tt.Advance(time.Second)
 	r.snap(tt, "home-"+tag, w, h)
-	for _, id := range []string{"hero", "map", "mode", "takeover", "routes", "speed", "apps", "events"} {
+	for _, id := range []string{"hero", "map", "routes", "apps", "events"} {
 		u.home.x, u.home.sub = id, ""
 		tt.Frame()
 		tt.Advance(2 * time.Second)

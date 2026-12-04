@@ -119,7 +119,7 @@ func (u *UI) modeSourcesLine(c *ui.Context, p *pal) {
 		return
 	}
 	ui.ButtonBase(c.Key("sources-line")).Margin(6, 0, 0, 0).AlignSelf(ui.Start).OnClick(func() {
-		u.home.x, u.home.sub, u.home.srcList = "mode", "", true
+		u.home.x, u.home.sub, u.home.srcList = "hero", "", true
 	}).Children(func() {
 		ui.Text(c, sourcesLine(down)+" ›").FontSize(11.5).FontWeight(600).TextColor(p.warn).NoWrap()
 	})

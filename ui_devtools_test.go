@@ -39,7 +39,7 @@ func toolsShot(t *testing.T, tt *ui.Tester, name string) {
 	}
 }
 
-func TestToolsInModeCell(t *testing.T) {
+func TestToolsInHero(t *testing.T) {
 	needTools(t)
 	u := fixtureUI()
 	u.snap.Tools = toolsFixture()
@@ -47,19 +47,19 @@ func TestToolsInModeCell(t *testing.T) {
 	tt.Advance(time.Second)
 	toolsShot(t, tt, "card")
 	if !tt.HasText("3 个开发工具未接入流量 ›") {
-		t.Error("the mode cell doesn't say how many are missing")
+		t.Error("the hero doesn't say how many are missing")
 	}
 
-	u.home.x, u.home.toolsList = "mode", true
+	u.home.x, u.home.toolsList = "hero", true
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	toolsShot(t, tt, "list")
-	for _, s := range []string{"模式与开发工具", "开发工具", "Docker 拉镜像", "不走", "接入", "更新地址", "跟随终端", "改为直连"} {
+	for _, s := range []string{"开发工具", "Docker 拉镜像", "不走", "接入", "更新地址", "跟随终端", "改为直连"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q", s)
 		}
 	}
-	for _, s := range []string{"配置位置", "实测"} {
+	for _, s := range []string{"配置位置"} {
 		if tt.HasText(s) {
 			t.Errorf("%q should be gone", s)
 		}
@@ -112,7 +112,7 @@ func TestColimaButtonAsksTwice(t *testing.T) {
 	needTools(t)
 	u := fixtureUI()
 	u.snap.Tools = toolsFixture()
-	u.home.x, u.home.toolsList = "mode", true
+	u.home.x, u.home.toolsList = "hero", true
 	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	if err := tt.Click("接入"); err != nil {
@@ -129,7 +129,7 @@ func TestShellRowCopies(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Tools = toolsFixture()
 	u.snap.Dev.Exports = "export a=1"
-	u.home.x, u.home.toolsList = "mode", true
+	u.home.x, u.home.toolsList = "hero", true
 	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	if !tt.HasText("复制命令") {
