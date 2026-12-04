@@ -275,7 +275,8 @@ class AndroidBar extends StatelessWidget {
           ),
       ]),
     );
-    return bar;
+    // the pack's drawings along the bar: Christmas's snowbank lies on its top edge
+    return Adorn(target: 'tab-bar', radius: 0, seed: 7, child: bar);
   }
 }
 

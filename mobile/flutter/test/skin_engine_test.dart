@@ -2,9 +2,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:bowel/app/state.dart';
+import 'package:bowel/pages/frame.dart';
 import 'package:bowel/skin/pack.dart';
 import 'package:bowel/skin/paint.dart';
-import 'package:bowel/skin/images.dart';
 import 'package:bowel/skin/registry.dart';
 import 'package:bowel/skin/view.dart';
 import 'package:bowel/ui/atoms.dart';
@@ -368,17 +369,64 @@ void main() {
       return n;
     }
 
-    final before = SkinImages.instance.loaded;
     await tester.pumpWidget(app());
     expect(await tester.runAsync(red), 0, reason: 'nothing to draw before the picture is there');
-    // the load runs in real time; its callbacks run as the test pumps
-    for (var i = 0; i < 100 && SkinImages.instance.loaded == before; i++) {
+    // the load runs in real time; its callbacks run as the test pumps. Wait
+    // for this picture, not any: another test's may arrive first.
+    var n = 0;
+    for (var i = 0; i < 150 && n == 0; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump();
+      n = (await tester.runAsync(red))!;
     }
-    expect(SkinImages.instance.loaded, greaterThan(before), reason: 'the picture loads');
-    await tester.pump();
-    expect(await tester.runAsync(red), greaterThan(5000));
+    expect(n, greaterThan(5000));
+  });
+
+  testWidgets('Android\'s own tab bar takes a pack\'s tab-bar drawings, along its top edge', (tester) async {
+    final json = jsonDecode(File('../../skins/christmas/skin.json').readAsStringSync()) as Map<String, dynamic>;
+    json['id'] = 'bank';
+    (json['adorn'] as Map)['tab-bar'] = [
+      {'kind': 'ridge', 'edge': 'top', 'depth': 6, 'fill': '#ffffff'},
+    ];
+    reg.addForTest(SkinPack.parse(jsonEncode(json), folder: 'bank'), builtin: false);
+    addTearDown(() => reg.remove('bank'));
+    final app = AppState();
+    Widget bar(String skin) => MediaQuery(
+          data: const MediaQueryData(size: Size(400, 200)),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Skin(look: Look.of(skin, false), child: Align(alignment: Alignment.bottomCenter, child: AndroidBar(app: app))),
+          ),
+        );
+    Iterable<CustomPaint> drawn() => tester.widgetList<CustomPaint>(find.descendant(of: find.byWidgetPredicate((w) => w is Adorn && w.target == 'tab-bar'), matching: find.byType(CustomPaint))).where((c) => c.foregroundPainter != null);
+    await tester.pumpWidget(bar('bank'));
+    expect(Adorn.has(Look.of('bank', false), 'tab-bar'), isTrue);
+    expect(drawn(), isNotEmpty);
+    await tester.pumpWidget(bar('paper'));
+    expect(find.byWidgetPredicate((w) => w is Adorn && w.target == 'tab-bar'), findsOneWidget);
+    expect(Adorn.has(Look.of('paper', false), 'tab-bar'), isFalse, reason: 'nothing drawn for a pack without it');
+  });
+
+  test('a bank for the tab bar: the window\'s ridges in a group raised by the bar\'s height', () async {
+    // what Christmas could put under adorn["tab-bar"]: it lies on the bar's top edge and sinks 5 into it
+    const bank = {
+      'kind': 'group',
+      'at': [0, '-100% + 5'],
+      'items': [
+        {'kind': 'ridge', 'edge': 'bottom', 'seed': 300, 'depth': [6, 16], 'ease': 'quad', 'bumps': 14, 'rough': [3, 4], 'lift': 2, 'fill': '\$shade'},
+        {'kind': 'ridge', 'edge': 'bottom', 'seed': 300, 'depth': [6, 16], 'ease': 'quad', 'bumps': 14, 'rough': [3, 4], 'fill': '\$snow'},
+      ],
+    };
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec)..translate(0, 60);
+    SkinDraw(SkinScene(pack: reg.of('christmas'), dark: false, area: const Rect.fromLTWH(0, 0, 400, 64), vars: const {'radius': 0, 'w': 400, 'h': 64}), c).adorn([bank]);
+    final img = await rec.endRecording().toImage(400, 140);
+    final px = (await img.toByteData())!.buffer.asUint8List();
+    int row(int y) => [for (var x = 0; x < 400; x++) px[(y * 400 + x) * 4 + 3]].where((a) => a > 0).length;
+    expect(row(58), 400, reason: 'snow all along, just above the bar');
+    expect(row(63), 400, reason: 'sinking into its top');
+    expect(row(70), 0, reason: 'clear of the tabs');
+    expect(row(30), 0, reason: 'the bank is low: 6 to 16 DIPs');
   });
 
   testWidgets('paper draws nothing over the window and adorns nothing', (tester) async {
