@@ -31,7 +31,8 @@ type homeUI struct {
 	query  string
 	nodes  ui.ListState
 	// sortBy is the column the node picker's nodes are ordered by: "" the
-	// route's main target (fastest first), "name", "ping" or "down".
+	// route's main target (fastest first), "name", "ping", "down" or
+	// "source" (the providers' order, then each provider's own node order).
 	sortBy string
 	// picking is the route whose 自动最快 range is being picked by hand:
 	// its node list then has every node the regions and sources allow,
@@ -40,9 +41,11 @@ type homeUI struct {
 	// pickOrder is the picking list's order of nodes, kept from when the
 	// picking began: ticking a node, and the results that come back while
 	// it is ticked, change the numbers and not where a row is (#376).
-	// pickFor is the route it belongs to.
-	pickOrder []string
-	pickFor   string
+	// pickFor is the route it belongs to, and pickSortBy is the order it
+	// was frozen with.
+	pickOrder  []string
+	pickFor    string
+	pickSortBy string
 	// The 地区 row: the regions behind 更多 are out, the common ones being
 	// chosen.
 	regionsMore, regionsEdit bool
@@ -1908,7 +1911,6 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			shown = append(shown, n.Name)
 		}
 	}
-	sortNodes(list, func(p pick) NodeView { return p.n }, h.sortBy)
 	if picking {
 		at := h.pickOrderOf(rid, func() []NodeView {
 			var all []NodeView
@@ -1928,8 +1930,11 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			return len(at)
 		}
 		sort.SliceStable(list, func(i, j int) bool { return place(list[i]) < place(list[j]) })
-	} else if h.pickFor != "" {
-		h.pickOrder, h.pickFor = nil, ""
+	} else {
+		sortNodes(list, func(p pick) NodeView { return p.n }, h.sortBy)
+		if h.pickFor != "" {
+			h.pickOrder, h.pickFor, h.pickSortBy = nil, "", ""
+		}
 	}
 	if picking {
 		var head []pick
@@ -1985,7 +1990,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 						s = "↓ " + s
 					}
 				}
-				b := ui.ButtonBase(c.Key("sort" + key)).Shrink(0).OnClick(func() { h.sortBy = key })
+				b := ui.ButtonBase(c.Key("sort" + key)).Shrink(0).OnClick(func() { h.setNodeSort(key) })
 				if !start {
 					b.Width(nodeColW)
 				}
@@ -2004,6 +2009,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			}
 			ui.Box(c).Width(22).Shrink(0) // over the flags
 			columnHead("name", i18n.T("名称", "Name"), i18n.T("按节点名称", "By the node's name"), true)
+			columnHead("source", i18n.T("来源顺序", "Source order"), i18n.T("按来源顺序", "By source order"), true)
 			ui.Spacer(c)
 			columnHead("ping", "Ping", i18n.T("从这台电脑 ping 节点服务器的耗时，不经过节点；服务器不回应时显示 —", "Time for the node's server to answer a ping from this computer, not going through the node. — if it doesn't answer"), false)
 			main := r.Main.Name
@@ -2279,14 +2285,20 @@ func (u *UI) targetsDialog(c *ui.Context, p *pal, r RouteView) {
 	})
 }
 
+// setNodeSort changes the picker's order explicitly. A frozen picking order
+// notices the changed key on its next frame; test results and search do not.
+func (h *homeUI) setNodeSort(by string) {
+	h.sortBy = by
+}
+
 // pickOrderOf is each node's place in the picking list of route rid: the
 // order the nodes ranked in when the picking began, which it keeps until the
-// picking ends.
+// picking ends or the user explicitly chooses another order.
 func (h *homeUI) pickOrderOf(rid string, nodes func() []NodeView) map[string]int {
-	if h.pickFor != rid {
+	if h.pickFor != rid || h.pickSortBy != h.sortBy {
 		all := nodes()
-		sort.SliceStable(all, func(i, j int) bool { return rankOf(all[i]) < rankOf(all[j]) })
-		h.pickOrder, h.pickFor = nil, rid
+		sortNodes(all, func(n NodeView) NodeView { return n }, h.sortBy)
+		h.pickOrder, h.pickFor, h.pickSortBy = nil, rid, h.sortBy
 		for _, n := range all {
 			h.pickOrder = append(h.pickOrder, n.Name)
 		}
@@ -2359,9 +2371,13 @@ func foundOutSay(q routes.Policy, found []NodeView) string {
 // untested ones did, and the list, row by row, tested every node it has
 // while it never stopped moving (#282).
 // sortNodes orders items by the node picker's column by: "" the delay to
-// the main target, "ping", "down" (fastest first) or "name". Nodes with no
-// measure go last, and ties keep their order.
+// the main target, "ping", "down" (fastest first), "name" or "source".
+// "source" leaves the providers' original order alone. Nodes with no measure
+// go last, and ties keep their order.
 func sortNodes[T any](items []T, node func(T) NodeView, by string) {
+	if by == "source" {
+		return
+	}
 	const none = 1 << 30
 	key := func(n NodeView) float64 {
 		switch by {

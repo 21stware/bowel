@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/oboo/moho/internal/routes"
 )
 
 // Searching the nodes until none match keeps the field focused: the empty
@@ -47,7 +49,8 @@ func TestNodeSearchKeepsFocusWhenNothingMatches(t *testing.T) {
 }
 
 // The node list's column names order it: by name as people read numbers,
-// by ping with the silent ones last, and back by the main target's delay.
+// by ping with the silent ones last, by source without reordering, and back
+// by the main target's delay.
 func TestNodeSortByColumn(t *testing.T) {
 	ns := []NodeView{
 		{Display: "香港 10", Delay: 50, Tested: true, Ping: 0},
@@ -65,14 +68,19 @@ func TestNodeSortByColumn(t *testing.T) {
 		return out
 	}
 	for by, want := range map[string][]string{
-		"":     {"香港 10", "Japan 1", "香港 2", "日本 3"},
-		"ping": {"香港 2", "日本 3", "Japan 1", "香港 10"},
-		"name": {"Japan 1", "日本 3", "香港 2", "香港 10"},
+		"":       {"香港 10", "Japan 1", "香港 2", "日本 3"},
+		"ping":   {"香港 2", "日本 3", "Japan 1", "香港 10"},
+		"name":   {"Japan 1", "日本 3", "香港 2", "香港 10"},
+		"source": {"香港 10", "香港 2", "Japan 1", "日本 3"},
 	} {
 		if got := order(by); !slices.Equal(got, want) {
 			t.Errorf("sort %q: %q, want %q", by, got, want)
 		}
 	}
+	sortNodes(ns, func(n NodeView) NodeView {
+		t.Fatal("source order inspected a node instead of preserving the list")
+		return n
+	}, "source")
 	if naturalCompare("node-2", "Node-10") >= 0 || naturalCompare("a01", "a1") != 0 {
 		t.Error("naturalCompare: numbers or case compared as text")
 	}
@@ -87,6 +95,7 @@ func TestNodeSortHeaderClick(t *testing.T) {
 	tt.Advance(2 * time.Second)
 	for _, tc := range []struct{ label, key, shown string }{
 		{"名称", "name", "名称 ↑"},
+		{"来源顺序", "source", "来源顺序 ↑"},
 		{"Ping", "ping", "↓ Ping"},
 	} {
 		b, ok := tt.Find(tc.label)
@@ -98,5 +107,227 @@ func TestNodeSortHeaderClick(t *testing.T) {
 		if u.home.sortBy != tc.key || !tt.HasText(tc.shown) {
 			t.Fatalf("after clicking %s: sortBy %q, texts %q", tc.label, u.home.sortBy, tt.Texts())
 		}
+	}
+}
+
+// sourceOrderUI has two provider blocks, with the same display name in each.
+// Its snapshot order is the source order; delay and name both disagree with it.
+func sourceOrderUI() *UI {
+	u := routesFixture()
+	u.page = "home"
+	u.home.x, u.home.sub = "routes", "media"
+	hk := &Place{Country: "HK", City: "香港", Flag: "🇭🇰"}
+	jp := &Place{Country: "JP", City: "东京", Flag: "🇯🇵"}
+	sg := &Place{Country: "SG", City: "新加坡", Flag: "🇸🇬"}
+	node := func(name, display, provider, typ string, delay int, where *Place) NodeView {
+		return NodeView{Name: name, Display: display, Provider: provider, Type: typ, Delay: delay, Tested: true, Where: Located{Place: where}}
+	}
+	u.snap.Nodes = []NodeView{
+		node("a-1", "Same", "a", "A1", 300, hk),
+		node("a-2", "Alpha", "a", "A2", 100, jp),
+		node("b-1", "Same", "b", "B1", 50, hk),
+		node("b-2", "Beta", "b", "B2", 200, sg),
+	}
+	u.snap.Providers = []ProviderView{
+		{ID: "a", Name: "Provider A", Kind: "subscription", Enabled: true},
+		{ID: "b", Name: "Provider B", Kind: "subscription", Enabled: true},
+	}
+	u.snap.Routes[1].Node = "a-1"
+	u.snap.Exit.Node = "a-1"
+	return u
+}
+
+// sourceRows reads the rows by their unique type/provider subtitles, so two
+// nodes displaying the same name still have distinct internal identities.
+func sourceRows(tt *ui.Tester, u *UI) []string {
+	bySub := map[string]string{}
+	for _, n := range u.snap.Nodes {
+		bySub["· "+n.Type+" · "+u.providerName(n.Provider)] = n.Name
+	}
+	var out []string
+	for _, text := range tt.Texts() {
+		if name, ok := bySub[text]; ok {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+func TestNodeSourceOrder(t *testing.T) {
+	u := sourceOrderUI()
+	u.changePolicy("media", func(q *routes.Policy) { q.Mode, q.Fixed = routes.ModeFixed, "a-1" })
+	tt := ui.NewTester(u.view, 1060, 1200)
+	tt.Advance(time.Second)
+	if got, want := sourceRows(tt, u), []string{"b-1", "a-2", "b-2", "a-1"}; !slices.Equal(got, want) {
+		t.Fatalf("default delay order = %q, want %q", got, want)
+	}
+	if err := tt.Click("名称"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got, want := sourceRows(tt, u), []string{"a-2", "b-2", "a-1", "b-1"}; !slices.Equal(got, want) {
+		t.Fatalf("name order = %q, want %q", got, want)
+	}
+	if err := tt.Click("来源顺序"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	wantSource := []string{"a-1", "a-2", "b-1", "b-2"}
+	if got := sourceRows(tt, u); !slices.Equal(got, wantSource) {
+		t.Fatalf("source order = %q, want %q", got, wantSource)
+	}
+
+	// Region and search keep the source order, including both distinct nodes
+	// whose display name is Same.
+	u.home.region = "HK"
+	tt.Frame()
+	if got, want := sourceRows(tt, u), []string{"a-1", "b-1"}; !slices.Equal(got, want) {
+		t.Fatalf("region order = %q, want %q", got, want)
+	}
+	u.home.query = "same"
+	tt.Frame()
+	if got, want := sourceRows(tt, u), []string{"a-1", "b-1"}; !slices.Equal(got, want) {
+		t.Fatalf("region + search order = %q, want %q", got, want)
+	}
+	u.home.region, u.home.query = "", ""
+	tt.Frame()
+
+	// The next snapshot can move provider blocks and nodes inside a provider;
+	// source order follows it without comparing names or delays.
+	a1, a2, b1, b2 := u.snap.Nodes[0], u.snap.Nodes[1], u.snap.Nodes[2], u.snap.Nodes[3]
+	u.snap.Nodes = []NodeView{b1, b2, a1, a2}
+	u.snap.Providers[0], u.snap.Providers[1] = u.snap.Providers[1], u.snap.Providers[0]
+	tt.Frame()
+	if got, want := sourceRows(tt, u), []string{"b-1", "b-2", "a-1", "a-2"}; !slices.Equal(got, want) {
+		t.Fatalf("provider reorder = %q, want %q", got, want)
+	}
+	u.snap.Nodes = []NodeView{b1, b2, a2, a1}
+	tt.Frame()
+	if got, want := sourceRows(tt, u), []string{"b-1", "b-2", "a-2", "a-1"}; !slices.Equal(got, want) {
+		t.Fatalf("subscription reorder = %q, want %q", got, want)
+	}
+}
+
+func TestNodeSourceOrderPickingFreezesAndRebuilds(t *testing.T) {
+	u := sourceOrderUI()
+	u.changePolicy("media", func(q *routes.Policy) {
+		q.Mode, q.Nodes, q.ExceptNodes, q.Regions = routes.ModeAuto, nil, false, nil
+	})
+	u.home.sortBy = "name"
+	tt := ui.NewTester(u.view, 1060, 1200)
+	tt.Advance(time.Second)
+	if err := tt.Click("挑选…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	nameOrder := []string{"a-2", "b-2", "a-1", "b-1"}
+	if got := sourceRows(tt, u); !slices.Equal(got, nameOrder) {
+		t.Fatalf("picking did not freeze name order: %q", got)
+	}
+	if u.home.pickFor != "media" || u.home.pickSortBy != "name" {
+		t.Fatalf("picking cache = %q/%q, want media/name", u.home.pickFor, u.home.pickSortBy)
+	}
+
+	// New test results and a search do not rebuild the frozen order.
+	for i := range u.snap.Nodes {
+		u.snap.Nodes[i].Delay = 100 + 10*(len(u.snap.Nodes)-i)
+	}
+	tt.Frame()
+	if got := sourceRows(tt, u); !slices.Equal(got, nameOrder) {
+		t.Fatalf("test refresh rebuilt picking order: %q", got)
+	}
+	u.home.query = "same"
+	tt.Frame()
+	if got, want := sourceRows(tt, u), []string{"a-1", "b-1"}; !slices.Equal(got, want) {
+		t.Fatalf("search lost frozen order: %q", got)
+	}
+	u.home.query = ""
+	tt.Frame()
+
+	// An explicit sort choice does rebuild it.
+	if err := tt.Click("来源顺序"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	sourceOrder := []string{"a-1", "a-2", "b-1", "b-2"}
+	if got := sourceRows(tt, u); !slices.Equal(got, sourceOrder) {
+		t.Fatalf("source choice did not rebuild picking order: %q", got)
+	}
+	if u.home.pickSortBy != "source" {
+		t.Fatalf("picking cache sort = %q, want source", u.home.pickSortBy)
+	}
+	if err := tt.Click("名称"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if got := sourceRows(tt, u); !slices.Equal(got, nameOrder) {
+		t.Fatalf("name choice did not rebuild picking order: %q", got)
+	}
+	if err := tt.Click("来源顺序"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+
+	// Provider order changes wait until picking has ended.
+	a1, a2, b1, b2 := u.snap.Nodes[0], u.snap.Nodes[1], u.snap.Nodes[2], u.snap.Nodes[3]
+	u.snap.Nodes = []NodeView{b1, b2, a1, a2}
+	u.snap.Providers[0], u.snap.Providers[1] = u.snap.Providers[1], u.snap.Providers[0]
+	tt.Frame()
+	if got := sourceRows(tt, u); !slices.Equal(got, sourceOrder) {
+		t.Fatalf("provider reorder moved the frozen list: %q", got)
+	}
+	if err := tt.Click("完成"); err != nil {
+		t.Fatal(err)
+	}
+	u.changePolicy("media", func(q *routes.Policy) { q.Nodes = nil })
+	tt.Frame()
+	if got, want := sourceRows(tt, u), []string{"b-1", "b-2", "a-1", "a-2"}; !slices.Equal(got, want) {
+		t.Fatalf("source order after picking = %q, want %q", got, want)
+	}
+	if u.home.pickOrder != nil || u.home.pickFor != "" || u.home.pickSortBy != "" {
+		t.Fatalf("picking cache not cleared: %q/%q/%q", u.home.pickOrder, u.home.pickFor, u.home.pickSortBy)
+	}
+}
+
+func TestNodeSourceOrderModeOrderCandidates(t *testing.T) {
+	u := sourceOrderUI()
+	u.changePolicy("media", func(q *routes.Policy) {
+		q.Mode, q.Order = routes.ModeOrder, []string{"b-2", "a-1"}
+	})
+	u.home.sortBy = "source"
+	tt := ui.NewTester(u.view, 1060, 1200)
+	tt.Advance(time.Second)
+	if got, want := sourceRows(tt, u), []string{"b-2", "a-1", "a-2", "b-1"}; !slices.Equal(got, want) {
+		t.Fatalf("backup + source candidates = %q, want %q", got, want)
+	}
+	if !tt.HasText("备用顺序 · 2") || !tt.HasText("点击加入") {
+		t.Fatalf("missing backup sections: %q", tt.Texts())
+	}
+	if got := u.policy("media").Order; !slices.Equal(got, []string{"b-2", "a-1"}) {
+		t.Fatalf("source order changed the backup list: %q", got)
+	}
+}
+
+func TestNodeSourceHeaderFitsWithDownloads(t *testing.T) {
+	u := sourceOrderUI()
+	u.home.sortBy = "source"
+	for i := range u.snap.Nodes {
+		u.snap.Nodes[i].Download = &DownloadTest{Mbps: float64(10 + i)}
+	}
+	tt := ui.NewTester(u.view, 760, 1200)
+	tt.Advance(time.Second)
+	for _, label := range []string{"名称", "来源顺序 ↑", "Ping", "下载"} {
+		r, ok := tt.Find(label)
+		if !ok {
+			t.Fatalf("no %q header with downloads: %q", label, tt.Texts())
+		}
+		if r.X < 0 || r.X+r.W > 760 {
+			t.Errorf("%q header runs out of a narrow window: %v", label, r)
+		}
+	}
+	source, _ := tt.Find("来源顺序 ↑")
+	ping, _ := tt.Find("Ping")
+	if source.X+source.W > ping.X {
+		t.Errorf("source header overlaps Ping: %v and %v", source, ping)
 	}
 }
