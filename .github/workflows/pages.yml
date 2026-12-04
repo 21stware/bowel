@@ -1,5 +1,10 @@
 # Builds the website in site/ and its docs from docs/ (scripts/build-site.py, which runs the Fumadocs app in
 # docs-site/) and publishes it to GitHub Pages.
+#
+# It publishes the skin gallery too (docs/skin-format.md, "The gallery"): the packs in skins/ as zips,
+# skins/index.json listing them with each file's sha256, and index.json.sig, the index signed with
+# MYGO_UPDATER_PRIVATE_KEY, the release key that signs app updates (release.yml). The apps trust only
+# that key (internal/skingallery.ReleaseKey). Previews are rendered on macOS (scripts/skin-previews.sh).
 name: Pages
 
 on:
@@ -12,6 +17,10 @@ on:
       - "scripts/site_docs.py"
       - "docs-site/**"
       - "scripts/site-i18n.json"
+      - "scripts/site-skins-i18n.json"
+      - "skins/**"
+      - "internal/skingallery/**"
+      - "scripts/skin-previews.sh"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -23,7 +32,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  skin-previews:
+    runs-on: macos-26
+    # A pack without a preview still publishes: the gallery shows its accent.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - run: scripts/skin-previews.sh "$RUNNER_TEMP/previews"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: skin-previews
+          path: ${{ runner.temp }}/previews
+          retention-days: 3
+
   deploy:
+    needs: skin-previews
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -43,7 +73,26 @@ jobs:
       - run: npm ci --no-audit --no-fund
         working-directory: docs-site
 
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
       - run: python3 scripts/build-site.py
+
+      - name: Download the skin previews
+        uses: actions/download-artifact@v5
+        continue-on-error: true
+        with:
+          name: skin-previews
+          path: ${{ runner.temp }}/skin-previews
+
+      - name: Skin gallery, signed (bowel.dev/skins/index.json, index.json.sig, packs/, previews/)
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/skin-previews"
+          go run ./internal/skingallery/cmd/skinindex -previews "$RUNNER_TEMP/skin-previews" -out build/site/skins
+          ls -R build/site/skins
 
       - uses: actions/upload-pages-artifact@v5
         with:

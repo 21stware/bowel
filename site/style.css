@@ -370,3 +370,45 @@ html:lang(ja) .slogan { word-break: keep-all; }
   .doc { padding: 20px 16px 72px; }
   .doc-body h1 { font-size: 28px; }
 }
+
+/* The skin gallery, /skins/ (site/skins/index.html, gallery.js). */
+.gallery { padding-bottom: 40px; }
+.gallery-head { margin-top: 70px; text-align: center; }
+.gallery-head h1 { font: 800 clamp(34px, 4vw, 52px)/1.1 var(--display); margin: 14px 0 0; letter-spacing: -.01em; }
+.gallery-head .sub, .gallery-make .sub { color: var(--ink2); max-width: 640px; margin: 18px auto 0; font-size: 17px; }
+.gallery-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 32px; }
+.gallery-tags, .gallery-look { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 4px; padding: 4px; border-radius: 12px; background: var(--hair2); }
+.gallery-tags button, .gallery-look button {
+  font: 600 13.5px var(--sans); color: var(--ink2); cursor: pointer;
+  background: transparent; border: 0; border-radius: 9px; padding: 6px 13px;
+}
+.gallery-tags button:hover, .gallery-look button:hover { color: var(--ink); }
+.gallery-tags button[aria-pressed="true"], .gallery-look button[aria-pressed="true"] { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.gallery-status { text-align: center; color: var(--mute); margin: 60px 0; }
+.gallery-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 22px;
+  max-width: var(--w); margin: 40px auto 0; padding: 0 max(24px, calc((100vw - var(--w)) / 2));
+}
+.gallery-grid[hidden] { display: none; }
+.gallery-card { display: flex; flex-direction: column; gap: 8px; padding: 10px 10px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--hair); }
+.gallery-shot { aspect-ratio: 16 / 10; border-radius: 10px; overflow: hidden; display: grid; place-items: center; background: color-mix(in srgb, var(--a) 18%, var(--paper2)); border: 1px solid var(--hair2); }
+.gallery-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top left; display: block; }
+.gallery-noshot { color: var(--mute); font-size: 13px; }
+.gallery-name { display: flex; align-items: center; gap: 8px; margin: 4px 4px 0; }
+.gallery-name i { width: 11px; height: 11px; border-radius: 50%; background: var(--a); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); flex: none; }
+.gallery-name h3 { margin: 0; font-size: 17px; font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-ver { color: var(--mute); font: 12.5px var(--mono); }
+.gallery-note { margin: 0 4px; color: var(--ink2); font-size: 14.5px; line-height: 1.5; }
+.gallery-meta { margin: 0 4px; color: var(--mute); font-size: 12.5px; }
+.gallery-cardtags { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 4px; }
+.gallery-cardtags span { font-size: 11.5px; color: var(--ink2); background: var(--hair2); border-radius: 6px; padding: 1px 7px; }
+.gallery-actions { display: flex; align-items: center; gap: 14px; margin: 6px 4px 0; }
+.gallery-actions .btn { padding: 7px 14px; font-size: 14px; }
+.gallery-src { color: var(--ink2); font: 13px var(--mono); text-underline-offset: 3px; }
+.gallery-make { margin-top: 110px; text-align: center; }
+.gallery-make h2 { font-size: clamp(28px, 3vw, 40px); line-height: 1.15; font-weight: 800; margin: 14px 0 0; }
+.gallery-make .code { max-width: 640px; margin: 28px auto 0; text-align: left; }
+.gallery-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin-top: 22px; }
+.gallery-links a { color: var(--ink2); text-underline-offset: 3px; }
+.skin-more { margin: 22px 0 0; }
+.skin-more a { color: var(--ink2); font-weight: 600; text-underline-offset: 3px; }

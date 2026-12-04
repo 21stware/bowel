@@ -445,3 +445,8 @@ func fileExists(p string) bool {
 	_, err := os.Stat(p)
 	return err == nil
 }
+
+// PreviewBytes downloads a preview, by the URL Preview answers.
+func (s *Store) PreviewBytes(ctx context.Context, u string) ([]byte, error) {
+	return s.get(ctx, u, 4<<20)
+}

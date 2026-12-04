@@ -538,5 +538,13 @@
   "在 Telegram 上联系 @marchovis": {
     "zh-Hant": "在 Telegram 上聯絡 @marchovis",
     "ja": "Telegram で @marchovis に連絡する"
+  },
+  "skins/": {
+    "zh-Hant": "zh-tw/skins/",
+    "ja": "ja/skins/"
+  },
+  "皮肤库：下载更多皮肤，或自己做一款 →": {
+    "zh-Hant": "主題庫：下載更多外觀主題，或自己做一款 →",
+    "ja": "スキンギャラリー：ほかのスキンを入手、または自作する →"
   }
 }

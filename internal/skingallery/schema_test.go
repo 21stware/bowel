@@ -46,21 +46,25 @@ func TestSchemaRejects(t *testing.T) {
 	}
 	base, _ := os.ReadFile("../../skins/paper/skin.json")
 	cases := map[string]func(m map[string]any){
-		"format 2":        func(m map[string]any) { m["format"] = 2 },
-		"bad id":          func(m map[string]any) { m["id"] = "Paper Skin" },
-		"no en name":      func(m map[string]any) { delete(m["names"].(map[string]any), "en") },
-		"unknown key":     func(m map[string]any) { m["colour"] = "#fff" },
-		"short hex":       func(m map[string]any) { m["accent"] = "#fff" },
-		"missing token":   func(m map[string]any) { delete(m["light"].(map[string]any), "mute") },
-		"no palette":      func(m map[string]any) { delete(m, "light"); delete(m, "dark") },
-		"clashing color":  func(m map[string]any) { m["colors"] = map[string]any{"ink": "#000000"} },
-		"css expression":  func(m map[string]any) { m["surfaces"] = surf(map[string]any{"kind": "circle", "at": []any{"calc(50%)", 0}, "r": 3}) },
+		"format 2":       func(m map[string]any) { m["format"] = 2 },
+		"bad id":         func(m map[string]any) { m["id"] = "Paper Skin" },
+		"no en name":     func(m map[string]any) { delete(m["names"].(map[string]any), "en") },
+		"unknown key":    func(m map[string]any) { m["colour"] = "#fff" },
+		"short hex":      func(m map[string]any) { m["accent"] = "#fff" },
+		"missing token":  func(m map[string]any) { delete(m["light"].(map[string]any), "mute") },
+		"no palette":     func(m map[string]any) { delete(m, "light"); delete(m, "dark") },
+		"clashing color": func(m map[string]any) { m["colors"] = map[string]any{"ink": "#000000"} },
+		"css expression": func(m map[string]any) {
+			m["surfaces"] = surf(map[string]any{"kind": "circle", "at": []any{"calc(50%)", 0}, "r": 3})
+		},
 		"unknown kind":    func(m map[string]any) { m["surfaces"] = surf(map[string]any{"kind": "blur", "r": 3}) },
 		"field of a kind": func(m map[string]any) { m["surfaces"] = surf(map[string]any{"kind": "circle", "r": 3, "d": "M0 0"}) },
 		"dense particles": func(m map[string]any) {
 			m["surfaces"] = surf(map[string]any{"kind": "particles", "density": 200, "shapes": []any{"dot"}})
 		},
-		"remote image": func(m map[string]any) { m["surfaces"] = surf(map[string]any{"kind": "image", "src": "https://x.test/a.png"}) },
+		"remote image": func(m map[string]any) {
+			m["surfaces"] = surf(map[string]any{"kind": "image", "src": "https://x.test/a.png"})
+		},
 		"parent image": func(m map[string]any) { m["surfaces"] = surf(map[string]any{"kind": "image", "src": "../a.png"}) },
 		"own particle": func(m map[string]any) {
 			m["surfaces"] = surf(map[string]any{"kind": "particles", "density": 4000, "shapes": []any{"heart"}})

@@ -1,0 +1,121 @@
+# Posts the previews skins.yml rendered on its pull request, in one comment
+# it keeps up to date. It has write access, so it never checks out or runs
+# the pull request's code: it reads only the artifact, keeps only PNG files
+# under previews/<id>/<name>.png, and checks that the pull request still has
+# the commit the previews were made from. The images go to the
+# skin-previews branch (pr-<n>/…), which the comment links to.
+name: Skins previews
+
+on:
+  workflow_run:
+    workflows: [Skins]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  comment:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the previews
+        uses: actions/download-artifact@v5
+        with:
+          name: skin-previews
+          path: ${{ runner.temp }}/in
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Check what came
+        id: in
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: |
+          in="$RUNNER_TEMP/in"
+          pr=$(head -c 12 "$in/pr.txt" | tr -cd '0-9')
+          [ -n "$pr" ] && [ "$pr" != 0 ] || { echo "no pull request"; exit 1; }
+          # The pull request must be at the commit the previews were made from.
+          head=$(gh api "repos/$REPO/pulls/$pr" --jq .head.sha)
+          [ "$head" = "$HEAD_SHA" ] || { echo "pull request $pr is at $head, the previews are of $HEAD_SHA"; exit 1; }
+          out="$RUNNER_TEMP/keep/pr-$pr"
+          mkdir -p "$out"
+          find "$in/previews" -type f 2>/dev/null | while read -r f; do
+            rel=${f#"$in/previews/"}
+            if ! printf '%s' "$rel" | grep -Eq '^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]/(window|map|card)-(light|dark)\.png$'; then
+              echo "skipped $rel"; continue
+            fi
+            [ "$(head -c 8 "$f" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ] || { echo "not a PNG: $rel"; continue; }
+            [ "$(wc -c < "$f")" -le 4194304 ] || { echo "too big: $rel"; continue; }
+            mkdir -p "$out/$(dirname "$rel")"
+            cp "$f" "$out/$rel"
+          done
+          echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          echo "conclusion=$CONCLUSION" >> "$GITHUB_OUTPUT"
+
+      - name: Put the images on the skin-previews branch
+        id: push
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.in.outputs.pr }}
+        run: |
+          cd "$RUNNER_TEMP"
+          git init -q previews && cd previews
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/$REPO.git"
+          if git fetch -q --depth 1 origin skin-previews; then git checkout -q FETCH_HEAD; else git checkout -q --orphan skin-previews; fi
+          git checkout -q -B skin-previews
+          rm -rf "pr-$PR"
+          cp -R "$RUNNER_TEMP/keep/pr-$PR" "pr-$PR"
+          git add -A
+          git commit -qm "Previews of pull request $PR" || true
+          git push -q origin skin-previews
+          echo "rev=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ steps.in.outputs.pr }}
+          REV: ${{ steps.push.outputs.rev }}
+          RUN: ${{ github.event.workflow_run.html_url }}
+          CONCLUSION: ${{ steps.in.outputs.conclusion }}
+        run: |
+          dir="$RUNNER_TEMP/keep/pr-$PR"
+          raw="https://raw.githubusercontent.com/$REPO/$REV/pr-$PR"
+          {
+            echo "<!-- skin-previews -->"
+            if [ "$CONCLUSION" = success ]; then echo "### Skin previews ✅ checks passed"; else echo "### Skin previews ⚠️ checks: $CONCLUSION"; fi
+            echo
+            ids=$(find "$dir" -mindepth 1 -maxdepth 1 -type d -exec basename {} \; | sort)
+            if [ -z "$ids" ]; then
+              echo "No previews: this pull request changes no pack the app can draw yet (\`bowel skin render\` arrives with internal/skinpack)."
+            fi
+            for id in $ids; do
+              echo "#### \`$id\`"
+              echo
+              echo "| Light | Dark |"
+              echo "|---|---|"
+              for s in window map card; do
+                l="—"; d="—"
+                [ -f "$dir/$id/$s-light.png" ] && l="<img src=\"$raw/$id/$s-light.png\" width=\"420\" alt=\"$id $s light\">"
+                [ -f "$dir/$id/$s-dark.png" ] && d="<img src=\"$raw/$id/$s-dark.png\" width=\"420\" alt=\"$id $s dark\">"
+                [ "$l$d" = "——" ] || echo "| $l | $d |"
+              done
+              echo
+            done
+            echo "<sub>[Run]($RUN) · rendered from the pull request's head; images live on the \`skin-previews\` branch.</sub>"
+          } > body.md
+          id=$(gh api "repos/$REPO/issues/$PR/comments" --paginate --jq '.[] | select(.body | startswith("<!-- skin-previews -->")) | .id' | head -1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@body.md > /dev/null
+          else
+            gh api "repos/$REPO/issues/$PR/comments" -F body=@body.md > /dev/null
+          fi
