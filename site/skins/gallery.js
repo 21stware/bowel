@@ -5,10 +5,10 @@
   "use strict";
   var LANG = { "zh-CN": "zh", "zh-TW": "zh-Hant", en: "en", ja: "ja" }[document.documentElement.lang] || "en";
   var WORDS = {
-    zh: { fail: "读不到皮肤库，稍后再试。", empty: "皮肤库里还没有皮肤。", all: "全部", zip: "下载 zip", source: "skin.json", needs: "需要 Bowel {v} 或更新", by: "作者 {a}", dark: "只有深色", light: "只有浅色", noPreview: "还没有预览", views: { app: "应用", "app-map": "应用 · 地图", window: "窗口纹理", map: "地图纹理", card: "卡片纹理" } },
-    "zh-Hant": { fail: "讀不到主題庫，請稍後再試。", empty: "主題庫裡還沒有主題。", all: "全部", zip: "下載 zip", source: "skin.json", needs: "需要 Bowel {v} 或更新", by: "作者 {a}", dark: "只有深色", light: "只有淺色", noPreview: "還沒有預覽", views: { app: "App", "app-map": "App · 地圖", window: "視窗紋理", map: "地圖紋理", card: "卡片紋理" } },
-    en: { fail: "Couldn't read the gallery. Try again later.", empty: "The gallery has no skins yet.", all: "All", zip: "Download zip", source: "skin.json", needs: "Needs Bowel {v} or later", by: "By {a}", dark: "Dark only", light: "Light only", noPreview: "No preview yet", views: { app: "App", "app-map": "App · map", window: "Window texture", map: "Map texture", card: "Card texture" } },
-    ja: { fail: "ギャラリーを読み込めません。しばらくしてからもう一度お試しください。", empty: "ギャラリーにはまだスキンがありません。", all: "すべて", zip: "zip をダウンロード", source: "skin.json", needs: "Bowel {v} 以降が必要", by: "作者 {a}", dark: "ダークのみ", light: "ライトのみ", noPreview: "プレビューはまだありません", views: { app: "アプリ", "app-map": "アプリ · 地図", window: "ウィンドウの質感", map: "地図の質感", card: "カードの質感" } }
+    zh: { fail: "读不到皮肤库，稍后再试。", empty: "皮肤库里还没有皮肤。", all: "全部", open: "在 Bowel 中打开", noApp: "还没装 Bowel？", get: "下载 Bowel", needs: "需要 Bowel {v} 或更新", by: "作者 {a}", dark: "只有深色", light: "只有浅色", noPreview: "还没有预览" },
+    "zh-Hant": { fail: "讀不到主題庫，請稍後再試。", empty: "主題庫裡還沒有主題。", all: "全部", open: "在 Bowel 中開啟", noApp: "還沒裝 Bowel？", get: "下載 Bowel", needs: "需要 Bowel {v} 或更新", by: "作者 {a}", dark: "只有深色", light: "只有淺色", noPreview: "還沒有預覽" },
+    en: { fail: "Couldn't read the gallery. Try again later.", empty: "The gallery has no skins yet.", all: "All", open: "Open in Bowel", noApp: "No Bowel yet?", get: "Get Bowel", needs: "Needs Bowel {v} or later", by: "By {a}", dark: "Dark only", light: "Light only", noPreview: "No preview yet" },
+    ja: { fail: "ギャラリーを読み込めません。しばらくしてからもう一度お試しください。", empty: "ギャラリーにはまだスキンがありません。", all: "すべて", open: "Bowel で開く", noApp: "Bowel をまだお持ちでない？", get: "Bowel を入手", needs: "Bowel {v} 以降が必要", by: "作者 {a}", dark: "ダークのみ", light: "ライトのみ", noPreview: "プレビューはまだありません" }
   }[LANG];
   // Tag words as the page's language says them; others show as written.
   var TAGS = {
@@ -19,7 +19,8 @@
   }[LANG];
   function tagName(t) { return TAGS[t] || t; }
   var BASE = "/skins/";
-  var SOURCE = "https://github.com/21stware/bowel/blob/main/skins/";
+  // The site's home page, in the page's language, for its download section.
+  var HOME = { zh: "/", "zh-Hant": "/zh-tw/", en: "/en/", ja: "/ja/" }[LANG] + "#download";
 
   var status = document.querySelector(".gallery-status");
   var grid = document.querySelector(".gallery-grid");
@@ -44,17 +45,14 @@
     grid.hidden = true;
   }
 
-  // The surfaces CI renders (internal/skingallery.PreviewNames): the app
-  // wearing the pack is the cover; the rest are a closer look.
-  var SURFACES = ["app", "app-map", "window", "map", "card"];
-
   function ref(p, surface) {
     var other = look === "dark" ? "light" : "dark";
     var r = p.previews && (p.previews[surface + "-" + look] || p.previews[surface + "-" + other]);
     return r ? new URL(r, location.origin + BASE).href : "";
   }
 
-  // The cover, as Entry.Cover picks it: the app, else an older index's window.
+  // The cover, as Entry.Cover picks it: the app's home page wearing the
+  // pack, else an older index's window. It is the only image shown.
   function preview(p) {
     return ref(p, "app") || ref(p, "window");
   }
@@ -76,29 +74,6 @@
       shot.appendChild(el("span", "gallery-noshot", WORDS.noPreview));
     }
     c.appendChild(shot);
-    var views = SURFACES.filter(function (s) { return ref(p, s); });
-    if (src && views.length > 1) {
-      var strip = el("div", "gallery-views");
-      views.forEach(function (s) {
-        var b = el("button");
-        b.type = "button";
-        b.title = WORDS.views[s];
-        b.setAttribute("aria-label", WORDS.views[s]);
-        b.setAttribute("aria-pressed", String(ref(p, s) === src));
-        var t = el("img");
-        t.src = ref(p, s);
-        t.alt = "";
-        t.loading = "lazy";
-        t.decoding = "async";
-        b.appendChild(t);
-        b.addEventListener("click", function () {
-          shot.querySelector("img").src = ref(p, s);
-          strip.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-        });
-        strip.appendChild(b);
-      });
-      c.appendChild(strip);
-    }
     var head = el("div", "gallery-name");
     head.appendChild(el("i"));
     head.appendChild(el("h3", "", text(p.names)));
@@ -125,14 +100,17 @@
       });
       c.appendChild(t);
     }
+    // bowel://skin/<id> brings up Bowel, which shows the skin and asks
+    // before it downloads it (ui_link.go).
     var links = el("p", "gallery-actions");
-    var zip = el("a", "btn ghost", WORDS.zip);
-    zip.href = new URL(p.zip, location.origin + BASE).href;
-    zip.setAttribute("download", "");
-    links.appendChild(zip);
-    var srcLink = el("a", "gallery-src", WORDS.source);
-    srcLink.href = SOURCE + encodeURIComponent(p.id) + "/skin.json";
-    links.appendChild(srcLink);
+    var open = el("a", "btn", WORDS.open);
+    open.href = "bowel://skin/" + encodeURIComponent(p.id);
+    links.appendChild(open);
+    var get = el("span", "gallery-get", WORDS.noApp + " ");
+    var getLink = el("a", "", WORDS.get);
+    getLink.href = HOME;
+    get.appendChild(getLink);
+    links.appendChild(get);
     c.appendChild(links);
     return c;
   }
