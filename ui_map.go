@@ -738,9 +738,24 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			caption = i18n.T("出口地图　拖动平移 · 捏合缩放 · 轻点收起", "Exit map · drag to pan · pinch to zoom · tap to close")
 		}
 	}
+	// The stats at the top right, where there is room for them beside the
+	// caption; the caption keeps left of them as last laid out.
+	capW := box.W * .62
+	var statsH float32
+	if !small && box.W >= 420 {
+		st := u.mapStats(c, p).LayoutBounds()
+		if statsTrace != nil {
+			statsTrace(st)
+		}
+		if st.W > 0 {
+			capW = min(capW, box.W-20-st.W-20-16)
+			statsH = st.H
+		}
+		keepOff = append(keepOff, st)
+	}
 	if !small {
 		// What it is and how fast traffic moves now, at the top left.
-		t := ui.Column(c.Key("map-caption")).Absolute().Left(20).Top(16).MaxWidth(box.W * .62).Gap(6).IgnoreInput(true).Children(func() {
+		t := ui.Column(c.Key("map-caption")).Absolute().Left(20).Top(16).MaxWidth(capW).Gap(6).IgnoreInput(true).Children(func() {
 			ui.Row(c).Gap(10).AlignItems(ui.Baseline).Children(func() {
 				kicker(c, p, i18n.T("分析 · 此刻", "Analysis · Now")).Shrink(0)
 				ui.Text(c, caption).FontSize(11).TextColor(p.mute).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
@@ -770,7 +785,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	}
 	u.home.legendW = 0 // the legend, if drawn, says again
 	if v == "expanded" {
-		ui.Scroll(c.Key("map-routes")).Absolute().Right(18).Top(50).MaxHeight(max(0, box.H-68)).Width(270).Gap(8).Children(func() {
+		ui.Scroll(c.Key("map-routes")).Absolute().Right(18).Top(max(50, 16+statsH+14)).MaxHeight(max(0, box.H-max(50, 16+statsH+14)-18)).Width(270).Gap(8).Children(func() {
 			for _, a := range arcs {
 				rid := a.route
 				// A long node name ends in … within the card, the delay
@@ -824,7 +839,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				u.home.legendW = max(u.home.legendW, r.W)
 			}
 		}()
-		ui.Scroll(c.Key("map-legend")).Absolute().Right(20).Bottom(14).MaxHeight(max(0, box.H-56)).Gap(3).AlignItems(ui.End).Children(func() {
+		ui.Scroll(c.Key("map-legend")).Absolute().Right(20).Bottom(14).MaxHeight(max(0, box.H-56-statsH)).Gap(3).AlignItems(ui.End).Children(func() {
 			for _, a := range arcs {
 				row := ui.Row(c).Gap(6).AlignItems(ui.Center).Opacity(map[bool]float32{true: 1, false: .35}[a.live]).Children(func() {
 					ui.Text(c, u.route(a.route).Name).FontSize(11).TextColor(p.ink2)

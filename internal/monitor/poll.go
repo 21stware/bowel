@@ -97,6 +97,7 @@ func (m *Monitor) apply(s mihomo.Snapshot, now time.Time) {
 		sumUp += dUp
 		groups[group(t.Chains)] += t.DownRate
 		m.groupBytes[group(t.Chains)] += dDown
+		m.ledger.addBytes(now, HostKey{Host: t.Host, App: t.App, Group: group(t.Chains)}, dDown)
 	}
 	for id, t := range m.active {
 		if !seen[id] {

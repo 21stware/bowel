@@ -2610,7 +2610,8 @@ func (a *App) buildTick() Tick {
 	t := Tick{Down: n.Down, Up: n.Up, ByRoute: map[string]int64{}, Active: n.Active,
 		TodayDown: n.TodayDown, TodayUp: n.TodayUp, MonthDown: n.MonthDown, Apps: []AppRate{}, Events: []Event{},
 		// Only "always" asks the core to look every connection up.
-		AppsUnknown: n.Unnamed && a.settings.Get().FindProcess == "always"}
+		AppsUnknown: n.Unnamed && a.settings.Get().FindProcess == "always",
+		Failed:      a.mon.Usage(10*time.Minute, 0).Failed}
 	for g, v := range n.ByGroup {
 		// A DIRECT group can be the direct route or the default's DIRECT; count it as direct.
 		id := a.routeOfGroup(g, "x")

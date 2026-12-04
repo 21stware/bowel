@@ -130,6 +130,7 @@ type Monitor struct {
 	failSeq    int64
 	paths      map[string]string // process name -> path, from polls
 	ticks      []func()
+	ledger     ledger // traffic by time, for ranges (ledger.go)
 	// Of this Run's connections from this computer, until one is named:
 	// whether the core named one, and how many it did not.
 	named   bool
@@ -155,6 +156,7 @@ func New(statsPath string) *Monitor {
 	}
 	m.stats = loadStats(statsPath)
 	m.stats.roll(time.Now())
+	m.ledger = newLedger(time.Now())
 	return m
 }
 
