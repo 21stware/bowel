@@ -14,6 +14,7 @@ func init() {
 }
 
 var jaSkinGallery = map[string]string{
+	"还原内置":    "内蔵版に戻す",
 	"已删除「%s」": "「%s」を削除しました",
 	"从皮肤库下载、或从文件夹载入的皮肤；内置的在上面": "ギャラリーからダウンロードした、またはフォルダから読み込んだスキン。内蔵のスキンは上にあります",
 	"%s 需要 Bowel %s":   "%s には Bowel %s 以降が必要です",
@@ -47,6 +48,7 @@ var jaSkinGallery = map[string]string{
 }
 
 var hantSkinGallery = map[string]string{
+	"还原内置":    "還原內建版本",
 	"已删除「%s」": "已刪除「%s」",
 	"从皮肤库下载、或从文件夹载入的皮肤；内置的在上面": "從主題庫下載、或從資料夾載入的主題；內建的在上面",
 	"%s 需要 Bowel %s":   "%s 需要 Bowel %s",

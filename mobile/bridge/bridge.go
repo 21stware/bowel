@@ -463,6 +463,10 @@ func Call(method, payload string) (string, error) {
 		}
 		return encode(parseLink(args.Input))
 	}
+	if r, ok, err := skinCall(method, payload); ok {
+		// The skin gallery needs nothing started either (skins.go).
+		return r, err
+	}
 	bMu.Lock()
 	x := b
 	bMu.Unlock()

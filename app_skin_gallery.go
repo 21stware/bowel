@@ -5,7 +5,6 @@ package main
 // it hands packs to. ui_skin_gallery.go draws it.
 
 import (
-	_ "embed"
 	"os"
 	"path/filepath"
 	"sync"
@@ -14,19 +13,33 @@ import (
 
 	"github.com/oboo/moho/internal/settings"
 	"github.com/oboo/moho/internal/skingallery"
+	skinfiles "github.com/oboo/moho/skins"
 )
 
-//go:embed skins/schema.json
-var skinSchemaJSON []byte
-
 // skinEngine is the engine the gallery hands packs to, and skinCheck its
-// own check. internal/skinpack provides both (skinpack.Register,
-// Unregister, Check); until it is in this tree, packRegistry stands in:
-// packs install, list, update and remove, and draw once the engine is
-// here.
+// own check. internal/skinpack provides both; until it is in this tree,
+// packRegistry stands in: packs install, list, update and remove, and draw
+// once the engine is here.
 //
-// TODO(skin-engine-go): skinEngine = skinpackRegistry{} and
-// skinCheck = skinpack.Check once internal/skinpack lands.
+// TODO(skin-engine-go): once internal/skinpack lands, with the API in its
+// notes (Register(dir) (*Pack, error), Unregister(id), LoadDir(dir),
+// (*Pack).Check() []Finding{Path, Msg, Warn}, Get(id) *Pack):
+//
+//	type skinpackRegistry struct{}
+//	func (skinpackRegistry) Register(dir string) error { _, err := skinpack.Register(dir); return err }
+//	func (skinpackRegistry) Unregister(id string)       { skinpack.Unregister(id) }
+//	skinEngine = skinpackRegistry{}
+//	skinCheck = func(dir string) (out []string) {
+//		p, err := skinpack.LoadDir(dir)
+//		if err != nil { return []string{err.Error()} }
+//		for _, f := range p.Check() { if !f.Warn { out = append(out, f.String()) } }
+//		return out
+//	}
+//	// and in newSkinStore:
+//	s.BuiltinVersion = func(id string) string { if p := skinpack.Get(id); p != nil { return p.Version }; return "" }
+//
+// Built-in packs then update from the gallery to newer versions, and
+// skinUsable sees installed packs as soon as skins.go lists skinpack.All().
 var (
 	skinEngine skingallery.Registry = &packRegistry{}
 	skinCheck  skingallery.Checker
@@ -79,7 +92,7 @@ func skinStoreFor(a *App) *skingallery.Store {
 // BOWEL_SKIN_KEY. A released one only trusts bowel.dev's, signed with
 // the release key.
 func newSkinStore(data, version string) *skingallery.Store {
-	schema, _ := skingallery.CompileSchema(skinSchemaJSON)
+	schema, _ := skingallery.CompileSchema(skinfiles.Schema)
 	s := &skingallery.Store{
 		Dir:        filepath.Join(data, "skins"),
 		AppVersion: version,

@@ -421,3 +421,44 @@ func TestBuildIsReproducible(t *testing.T) {
 		t.Errorf("%d packs", len(a.Index.Packs))
 	}
 }
+
+// TestBuiltinUpdate: a built-in pack installs from the gallery only as a
+// newer version than the app bundles, and removing it goes back to the
+// bundled one; the bundled one itself can't be removed.
+func TestBuiltinUpdate(t *testing.T) {
+	root := t.TempDir()
+	writePack(t, root, "paper", "1.1.0", "0.5.0")
+	g := newGallery(t, root)
+	reg := &fakeRegistry{}
+	s := newStore(t, g, reg)
+	ctx := context.Background()
+	idx, _ := s.Fetch(ctx)
+	e := entry(t, idx, "paper")
+
+	if err := s.Install(ctx, e); !errors.Is(err, ErrBuiltinCurrent) {
+		t.Errorf("with no bundled version known, it installs: %v", err)
+	}
+	s.BuiltinVersion = func(string) string { return "1.1.0" }
+	if s.BuiltinUpdate(e) || !errors.Is(s.Install(ctx, e), ErrBuiltinCurrent) {
+		t.Error("the same version as the bundled one installs")
+	}
+	s.BuiltinVersion = func(string) string { return "1.0.0" }
+	if !s.BuiltinUpdate(e) {
+		t.Fatal("1.1.0 is not an update of 1.0.0")
+	}
+	if err := s.Install(ctx, e); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Installed(); len(got) != 1 || got[0].ID != "paper" || !reg.has("paper") {
+		t.Fatalf("%+v", got)
+	}
+	if err := s.Remove("paper"); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.Installed()) != 0 || reg.has("paper") || !s.Has("paper") {
+		t.Error("the update stays, or paper is gone with it")
+	}
+	if err := s.Remove("paper"); !errors.Is(err, ErrBuiltin) {
+		t.Errorf("the bundled paper is removed: %v", err)
+	}
+}

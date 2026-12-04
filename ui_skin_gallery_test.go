@@ -16,6 +16,7 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/settings"
 	"github.com/oboo/moho/internal/skingallery"
+	skinfiles "github.com/oboo/moho/skins"
 )
 
 // TestReleaseKeyIsUpdatesKey: the gallery trusts the key that signs the
@@ -71,7 +72,7 @@ func newTestGallery(t *testing.T, packs []testPack) *testGallery {
 			}
 		}
 	}
-	schema, err := skingallery.CompileSchema(skinSchemaJSON)
+	schema, err := skingallery.CompileSchema(skinfiles.Schema)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +125,7 @@ func TestSkinGalleryInstallRemove(t *testing.T) {
 			tags:  []any{"dark"}},
 	})
 
-	schema, _ := skingallery.CompileSchema(skinSchemaJSON)
+	schema, _ := skingallery.CompileSchema(skinfiles.Schema)
 	reg := &packRegistry{}
 	st := &skingallery.Store{
 		Dir: filepath.Join(g.root, "config", "skins"), IndexURL: g.srv.URL + "/skins/index.json", PublicKey: g.pub,

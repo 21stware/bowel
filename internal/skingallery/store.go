@@ -42,10 +42,14 @@ type Store struct {
 	PublicKey  ed25519.PublicKey // ReleaseKey's when nil
 	AppVersion string            // "" (a development build) installs anything
 	Builtin    []string          // ids the app always has; never removed
-	Client     *http.Client
-	Schema     *jsonschema.Schema // skins/schema.json; nil skips it
-	Engine     Checker            // the engine's check; nil skips it
-	Registry   Registry           // nil: nothing is told
+	// BuiltinVersion is the version of a built-in pack the app bundles, ""
+	// when it can't tell. A built-in can be updated from the gallery to a
+	// newer version than that; removing the update goes back to it.
+	BuiltinVersion func(id string) string
+	Client         *http.Client
+	Schema         *jsonschema.Schema // skins/schema.json; nil skips it
+	Engine         Checker            // the engine's check; nil skips it
+	Registry       Registry           // nil: nothing is told
 
 	mu  sync.Mutex
 	dev map[string]*devPack // folders loaded for development, by id
@@ -66,7 +70,9 @@ func (p Pack) Name(lang string) string { return pick(p.Names, lang) }
 var (
 	ErrTooNew  = errors.New("needs a newer Bowel")
 	ErrBuiltin = errors.New("a built-in skin can't be removed")
-	ErrHash    = errors.New("the download does not match the signed index")
+	// ErrBuiltinCurrent is a gallery entry no newer than the built-in.
+	ErrBuiltinCurrent = errors.New("the app's own copy is as new")
+	ErrHash           = errors.New("the download does not match the signed index")
 )
 
 const (
@@ -186,8 +192,8 @@ func (s *Store) Install(ctx context.Context, e Entry) error {
 	if !ValidID(e.ID) {
 		return fmt.Errorf("%q is not a skin id", e.ID)
 	}
-	if slices.Contains(s.Builtin, e.ID) {
-		return fmt.Errorf("%s is built in", e.ID)
+	if s.isBuiltin(e.ID) && !s.BuiltinUpdate(e) {
+		return fmt.Errorf("%s %s: %w", e.ID, e.Version, ErrBuiltinCurrent)
 	}
 	if err := s.Installable(e); err != nil {
 		return err
@@ -371,9 +377,24 @@ func readMeta(dir string) (Meta, error) {
 	return m, err
 }
 
+func (s *Store) isBuiltin(id string) bool { return slices.Contains(s.Builtin, id) }
+
+// IsBuiltin says whether the app bundles id.
+func (s *Store) IsBuiltin(id string) bool { return s.isBuiltin(id) }
+
+// BuiltinUpdate says whether e is a newer version of a pack the app
+// bundles, one the gallery can update it to.
+func (s *Store) BuiltinUpdate(e Entry) bool {
+	if !s.isBuiltin(e.ID) || s.BuiltinVersion == nil {
+		return false
+	}
+	v := s.BuiltinVersion(e.ID)
+	return v != "" && Compare(e.Version, v) > 0
+}
+
 // Has says whether id is built in, installed or loaded.
 func (s *Store) Has(id string) bool {
-	if slices.Contains(s.Builtin, id) {
+	if s.isBuiltin(id) {
 		return true
 	}
 	return slices.ContainsFunc(s.Installed(), func(p Pack) bool { return p.ID == id })
@@ -412,9 +433,13 @@ func (s *Store) Updates(idx *Index) []Update {
 }
 
 // Remove deletes an installed pack and unregisters it, or stops watching
-// a folder loaded for development (its files stay).
+// a folder loaded for development (its files stay). For a built-in, it
+// removes the gallery's update, and the app draws its own copy again.
 func (s *Store) Remove(id string) error {
-	if slices.Contains(s.Builtin, id) {
+	s.mu.Lock()
+	_, dev := s.dev[id]
+	s.mu.Unlock()
+	if s.isBuiltin(id) && !dev && !fileExists(filepath.Join(s.Dir, id, "skin.json")) {
 		return ErrBuiltin
 	}
 	if !ValidID(id) {

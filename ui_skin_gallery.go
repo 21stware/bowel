@@ -8,7 +8,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -130,8 +129,11 @@ func (u *UI) installedSkinRow(c *ui.Context, p *pal, st *skingallery.Store, pk s
 			btn(c.Key("use-"+pk.ID), p, i18n.T("使用", "Use")).OnClick(func() { u.setOpt(func(s *settings.Settings) { skinPick(s, id) }) })
 		}
 		label := i18n.T("删除", "Remove")
-		if pk.Dev {
+		switch {
+		case pk.Dev:
 			label = i18n.T("停止载入", "Unload")
+		case st.IsBuiltin(pk.ID):
+			label = i18n.T("还原内置", "Revert to built-in")
 		}
 		btn(c.Key("remove-"+pk.ID), p, label).OnClick(func() { u.removeSkin(st, pk.ID) })
 	})
@@ -381,7 +383,7 @@ func (u *UI) galleryCard(c *ui.Context, p *pal, st *skingallery.Store, e skingal
 			case busy == "remove":
 				ui.Text(c, i18n.T("正在删除…", "Removing…")).FontSize(12).TextColor(p.mute)
 				return
-			case slices.Contains(st.Builtin, e.ID):
+			case st.IsBuiltin(e.ID) && !has && !st.BuiltinUpdate(e):
 				ui.Text(c, i18n.T("内置", "Built in")).FontSize(12).TextColor(p.mute)
 				return
 			}
@@ -402,7 +404,11 @@ func (u *UI) galleryCard(c *ui.Context, p *pal, st *skingallery.Store, e skingal
 				if on {
 					ui.Text(c, i18n.T("使用中", "In use")).FontSize(11).TextColor(p.mute)
 				}
-				btn(c.Key("gallery-remove-"+e.ID), p, i18n.T("删除", "Remove")).OnClick(func() { u.removeSkin(st, e.ID) })
+				label := i18n.T("删除", "Remove")
+				if st.IsBuiltin(e.ID) {
+					label = i18n.T("还原内置", "Revert to built-in")
+				}
+				btn(c.Key("gallery-remove-"+e.ID), p, label).OnClick(func() { u.removeSkin(st, e.ID) })
 			}
 		})
 	})
