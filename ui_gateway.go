@@ -23,6 +23,10 @@ type gatewayUI struct {
 	// automatic). Either leaves the devices bowel gave addresses without
 	// a way out.
 	ask string
+	// dialog: the home board's 让新设备自动接入 dialog is up, with the
+	// automatic step (gatewayAuto) in it; askHere: the question in it was
+	// asked there, and goes with it when it closes.
+	dialog, askHere bool
 }
 
 // gatewayStep is where the gateway stands, in a word.
@@ -122,12 +126,10 @@ func (u *UI) gatewayGuide(c *ui.Context, p *pal, toast func(string)) {
 		if g.DHCP || g.WiFi || g.Firewall {
 			ui.Column(c).Gap(5).Margin(4, 0, 0, 0).Children(func() {
 				if g.DHCP {
-					gatewayTip(c, p, p.warn, i18n.T("这台 Mac 的地址是自动获取的（DHCP），可能会变：在系统的网络设置里改成手动的固定地址。设为内网代理网关之前必须先改。",
-						"This Mac gets its address from DHCP, so it may change: set a fixed (manual) address in the system's network settings. It has to be fixed before this Mac can become the LAN's gateway for every device."))
+					gatewayTip(c, p, p.warn, gatewayDHCPTip())
 				}
 				if g.WiFi {
-					gatewayTip(c, p, p.warn, i18n.T("这台 Mac 走的是 Wi‑Fi：其他设备的流量都要经过它，改用网线会更快更稳。",
-						"This Mac is on Wi‑Fi: every device's traffic goes through it, so a cable is faster and steadier."))
+					gatewayTip(c, p, p.warn, gatewayWiFiTip())
 				}
 				if g.Firewall {
 					gatewayTip(c, p, p.warn, firewallTip())
@@ -187,7 +189,7 @@ func (u *UI) gatewayAuto(c *ui.Context, p *pal, toast func(string)) {
 		title, col = i18n.T("已开启", "On"), p.good
 		sub = i18n.T("所有内网流量都通过本服务代理", "All of the LAN's traffic goes through this computer")
 		acts = func() {
-			link(c.Key("gw-devices"), p, i18n.T("查看设备", "Devices"), func() { u.act.showDevices(); u.page = "activity" })
+			link(c.Key("gw-devices"), p, i18n.T("查看设备", "Devices"), func() { u.act.showDevices(); u.page, u.gw.dialog = "activity", false })
 			btn(c.Key("gw-auto-off"), p, i18n.T("关闭", "Turn off")).Shrink(0).OnClick(func() { u.gw.ask = "manual" })
 		}
 	case a.Wanted && a.Status == "starting":
@@ -250,6 +252,19 @@ func (u *UI) gatewayAddr(c *ui.Context, p *pal, key, label, addr string, toast f
 			toast(fmt.Sprintf(i18n.T("已复制 %s", "Copied %s"), addr))
 		})
 	})
+}
+
+// gatewayDHCPTip: this Mac's address may change, and has to be fixed
+// before the automatic step.
+func gatewayDHCPTip() string {
+	return i18n.T("这台 Mac 的地址是自动获取的（DHCP），可能会变：在系统的网络设置里改成手动的固定地址。设为内网代理网关之前必须先改。",
+		"This Mac gets its address from DHCP, so it may change: set a fixed (manual) address in the system's network settings. It has to be fixed before this Mac can become the LAN's gateway for every device.")
+}
+
+// gatewayWiFiTip: every device's traffic crosses this Mac's Wi-Fi.
+func gatewayWiFiTip() string {
+	return i18n.T("这台 Mac 走的是 Wi‑Fi：其他设备的流量都要经过它，改用网线会更快更稳。",
+		"This Mac is on Wi‑Fi: every device's traffic goes through it, so a cable is faster and steadier.")
 }
 
 func gatewayTip(c *ui.Context, p *pal, dot ui.Color, text string) {

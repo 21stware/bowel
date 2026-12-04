@@ -48,8 +48,30 @@ func TestHomeGateway(t *testing.T) {
 		tt.Frame()
 		tt.Advance(2 * time.Second)
 		shot(t, tt, "gateway-x-apps"+suffix)
-		if !tt.HasText("192.168.31.28") || !tt.HasText("内网代理") || !tt.HasText("DHCP 服务器 192.168.31.1") || !tt.HasText("重新检测") {
-			t.Fatalf("apps detail: %q", tt.Texts())
+		// The card: the one address for both, the two warnings, and the
+		// way to the automatic step, which is in its dialog.
+		for _, w := range []string{"192.168.31.28", "网关和 DNS 都填", "让新设备自动接入 ›", "⚠ 地址由 DHCP 分配，可能会变：建议改成固定地址", "⚠ 这台 Mac 用 Wi‑Fi 上网，设备速度受 Wi‑Fi 影响"} {
+			if !tt.HasText(w) {
+				t.Fatalf("apps detail: no %q in %q", w, tt.Texts())
+			}
+		}
+		if tt.HasText("内网代理") {
+			t.Fatalf("the automatic step shows outside its dialog: %q", tt.Texts())
+		}
+		if err := tt.Click("让新设备自动接入 ›"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+		shot(t, tt, "gateway-x-apps-auto"+suffix)
+		if !tt.HasText("内网代理") || !tt.HasText("DHCP 服务器 192.168.31.1") || !tt.HasText("重新检测") || !tt.HasText("手动的固定地址") {
+			t.Fatalf("auto dialog: %q", tt.Texts())
+		}
+		if err := tt.Click("完成"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+		if u.gw.dialog || tt.HasText("内网代理") {
+			t.Fatalf("the dialog stays: %q", tt.Texts())
 		}
 		if dark {
 			continue
@@ -123,8 +145,10 @@ func TestSettingsGatewayLanguages(t *testing.T) {
 	}
 }
 
-// The step to automatic, as the line under the addresses says it: nothing
-// in the way, on, a second server, and the question before turning off.
+// The step to automatic, in the 让新设备自动接入 dialog: nothing in the
+// way, on, a second server, the question before turning off, from the
+// dialog, from the card's 关闭 and from the gateway's switch, and the
+// states before it is on.
 func TestGatewayAutoLine(t *testing.T) {
 	needGateway(t)
 	u := gatewayFixture()
@@ -142,28 +166,84 @@ func TestGatewayAutoLine(t *testing.T) {
 			}
 		}
 	}
+	click := func(s string) {
+		t.Helper()
+		if err := tt.Click(s); err != nil {
+			t.Fatalf("%s: %v in %q", s, err, tt.Texts())
+		}
+		tt.Advance(time.Second)
+	}
 	g.Auto.Servers = nil
+	show("closed", "让新设备自动接入 ›")
+	click("让新设备自动接入 ›")
 	show("free", "可以设为内网代理网关", "确认开启")
+	click("完成")
 
 	g.Auto.Wanted, g.Auto.Status, g.Auto.Pool, g.Auto.Leases = true, "on", "192.168.31.100 – 192.168.31.249", 4
-	// On macOS PingFang pushes the gateway section's controls past the
-	// expanded cell's bottom; scroll it into view as a user does.
-	tt.Wheel(530, 500, 0, 400)
-	show("on", "生效中 · 自动", "已开启", "查看设备")
-	if err := tt.Click("关闭"); err != nil {
-		t.Fatal(err)
-	}
+	show("on-card", "生效中 · 自动", "新设备自动接入 · 已开", "详情")
+	click("详情")
+	show("on", "已开启", "查看设备")
+	click("关闭")
 	show("ask", "关闭后，从这里领到地址的设备会断网", "仍然关闭")
-	if err := tt.Click("取消"); err != nil {
-		t.Fatal(err)
-	}
+	click("取消")
 	show("on-again", "已开启")
+	click("完成")
+
+	// The card's 关闭 asks the same, in the dialog; closing it answers no.
+	click("关闭")
+	show("ask-card", "关闭后，从这里领到地址的设备会断网", "仍然关闭")
+	if u.gw.ask != "manual" || !u.gw.dialog {
+		t.Fatalf("ask %q, dialog %v", u.gw.ask, u.gw.dialog)
+	}
+	u.gw.dialog = false
+	tt.Frame()
+	if u.gw.ask != "" {
+		t.Errorf("the question outlives its dialog: %q", u.gw.ask)
+	}
+	// So does turning the gateway off.
+	u.setGateway(true, func(string) {})
+	tt.Advance(time.Second)
+	// The expanded cell reads as one button to screen readers, so the
+	// switch is found beside the card's title, which grows up to it.
+	r, ok := tt.Find("网关模式")
+	if !ok {
+		t.Fatal("no gateway card")
+	}
+	tt.ClickAt(r.X+r.W+10+12, r.Y+r.H/2)
+	show("ask-switch", "关闭后，从这里领到地址的设备会断网", "仍然关闭")
+	if u.gw.ask != "off" || !u.gw.dialog {
+		t.Fatalf("switch: ask %q, dialog %v", u.gw.ask, u.gw.dialog)
+	}
+	click("仍然关闭")
+	if u.snap.Takeover.Gateway.Wanted {
+		t.Error("仍然关闭 left the gateway on")
+	}
+	u.gw.dialog = false
+	u.setGateway(true, func(string) {})
 
 	g.Auto.Status, g.Auto.Detail = "error", "192.168.31.1 也在分配地址，设备会在两边之间来回"
+	show("conflict-card", "没有在分配地址")
+	click("详情")
 	show("conflict", "192.168.31.1 也在分配地址，设备会在两边之间来回", "重新检测")
+	click("完成")
+
+	// Before it is on: unchecked, checking, a failed check, a router
+	// handing out addresses, and a system without it.
+	g.Auto = AutoView{Supported: true, Status: "off"}
+	u.gw.dialog = true
+	show("unchecked", "还没有检测局域网里的 DHCP 服务器", "检测")
+	g.Auto.Checking = true
+	show("checking", "正在检测局域网里的 DHCP 服务器…")
+	g.Auto.Checking, g.Auto.CheckError = false, "没有权限"
+	show("check-error", "没有权限", "重新检测")
+	g.Auto.CheckError, g.Auto.Checked, g.Auto.Servers = "", time.Now(), []string{"192.168.31.1"}
+	show("router", "DHCP 服务器 192.168.31.1", "关闭它的 DHCP 后，可以将当前服务设为内网代理网关")
+	g.Auto.Supported = false
+	show("unsupported", "这个系统上还不能设为内网代理网关")
+	u.gw.dialog = false
 
 	// The board says it in a word.
-	g.Auto.Status, g.Auto.Detail = "on", ""
+	g.Auto = AutoView{Supported: true, Wanted: true, Status: "on"}
 	u.home.x = ""
 	show("board", "自动")
 	if err := tt.Click("查看设备"); err == nil {
