@@ -249,7 +249,7 @@ func (u *UI) actMatch(c Conn, q string) bool {
 // actFiltered is the connections the query and the filters keep, sorted.
 func (u *UI) actFiltered() []Conn {
 	a := &u.act
-	now := time.Now()
+	now := uiNow()
 	key := a.sig() + "\x00" + a.sort + "\x00" + strconv.FormatBool(a.asc)
 	if a.sort == "dur" { // the order of the live ones changes with time
 		key += "\x00" + strconv.FormatInt(now.Unix(), 10)
@@ -884,7 +884,7 @@ func (u *UI) actRow(c *ui.Context, p *pal, i int, cn Conn) {
 			} else if cn.Status == "blocked" {
 				num(9, i18n.T("已拦截", "Blocked"), p.warn)
 			} else {
-				num(9, actFmtDur(actDuration(cn, time.Now())), ink2)
+				num(9, actFmtDur(actDuration(cn, uiNow())), ink2)
 			}
 			actCell(ui.Row(c).Justify(ui.Center), 10).Children(func() {
 				if cn.Status != "active" {

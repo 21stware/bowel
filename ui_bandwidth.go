@@ -48,7 +48,7 @@ func downloadsAlike(nodes []NodeView) bool {
 	n := 0
 	for _, v := range nodes {
 		t := v.Download
-		if t == nil || t.Failed || t.Mbps <= 0 || time.Since(t.At) > time.Hour {
+		if t == nil || t.Failed || t.Mbps <= 0 || uiNow().Sub(t.At) > time.Hour {
 			continue
 		}
 		if n == 0 || t.Mbps < lo {
