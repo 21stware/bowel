@@ -354,6 +354,7 @@ Targets are fixed by the app. These are the places that call `snowCap` and `gift
 | `status-pill` | the title bar's status pill | 999 (capsule) |
 | `round-button` | every round button (`ui.go`'s button builder) | 999 |
 | `primary-button` | the primary round button, drawn after `round-button`'s items | 999 |
+| `tab-bar` | the phone's own bottom tab bar, which Flutter draws on Android; the desktop has none. New: packs that use it set `minApp` to the release that ships it | 0 |
 
 `adorn` keys use these names, for example `"tab-track": [ … ]`. Items there draw in the control's box. `$radius` is its corner radius, and `$w` and `$h` are its size. A new target is an app change, listed here with the `minApp` that has it.
 

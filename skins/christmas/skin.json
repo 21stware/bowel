@@ -390,6 +390,12 @@
           "fill": { "linear": { "angle": 90, "stops": [["#c9952c", 0], ["#f7dc86", 0.5], ["#c9952c", 1]] } } }
       ] },
       { "kind": "use", "id": "bow", "symbol": "loops", "at": ["100% - 8", 1], "scale": 0.5, "params": { "color": "#f4c95d", "knot": "#c9952c" } }
+    ],
+    "tab-bar": [
+      { "kind": "group", "at": [0, "-100% + 5"], "items": [
+        { "kind": "ridge", "edge": "bottom", "seed": 300, "depth": [6, 16], "ease": "quad", "bumps": 14, "rough": [3, 4], "lift": 2, "fill": "$shade" },
+        { "kind": "ridge", "edge": "bottom", "seed": 300, "depth": [6, 16], "ease": "quad", "bumps": 14, "rough": [3, 4], "fill": "$snow" }
+      ] }
     ]
   }
 }

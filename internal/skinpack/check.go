@@ -637,7 +637,9 @@ func (c *checker) when(path string, v any) {
 	}
 }
 
-var adornTargets = []string{"tab-track", "status-pill", "round-button", "primary-button"}
+// adornTargets are the controls a pack may adorn. The desktop has no
+// tab-bar (Android's bottom tab bar); it checks it and draws nothing there.
+var adornTargets = []string{"tab-track", "status-pill", "round-button", "primary-button", "tab-bar"}
 
 func (c *checker) adorn() {
 	v := c.p.raw.Get("adorn")
