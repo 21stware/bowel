@@ -265,6 +265,7 @@ class _LayersPainter extends CustomPainter {
 
   ui.Picture? _still;
   Size? _stillSize;
+  int _stillImages = -1;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -274,13 +275,16 @@ class _LayersPainter extends CustomPainter {
       SkinDraw(scene, canvas).layers(layers);
       return;
     }
-    // a static layer is drawn once per size; the boundary keeps its pixels
-    if (_still == null || _stillSize != size) {
+    // a static layer is drawn once per size, and again when a picture it
+    // may name arrives; the boundary keeps its pixels
+    final images = SkinImages.instance.loaded;
+    if (_still == null || _stillSize != size || _stillImages != images) {
       _still?.dispose();
       final rec = ui.PictureRecorder();
       SkinDraw(scene, Canvas(rec)).layers(layers);
       _still = rec.endRecording();
       _stillSize = size;
+      _stillImages = images;
     }
     canvas.drawPicture(_still!);
   }

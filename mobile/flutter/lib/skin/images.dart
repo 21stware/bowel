@@ -61,13 +61,21 @@ class SkinImages extends ChangeNotifier {
 
   final _done = <String, SkinImage?>{};
 
+  /// How many pictures have arrived; a drawing recorded before the last
+  /// one may be missing it.
+  int get loaded => _loaded;
+  int _loaded = 0;
+
   SkinImage? get(SkinPack pack, String src) {
     final key = '${pack.asset ?? pack.dir}|$src';
     if (_done.containsKey(key)) return _done[key];
     _done[key] = null;
     _load(pack, src).then((img) {
       _done[key] = img;
-      if (img != null) notifyListeners();
+      if (img != null) {
+        _loaded++;
+        notifyListeners();
+      }
     });
     return null;
   }

@@ -1,12 +1,15 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bowel/skin/pack.dart';
 import 'package:bowel/skin/paint.dart';
+import 'package:bowel/skin/images.dart';
 import 'package:bowel/skin/registry.dart';
 import 'package:bowel/skin/view.dart';
 import 'package:bowel/ui/atoms.dart';
 import 'package:bowel/ui/skin.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -296,6 +299,87 @@ void main() {
       // still, no timer or ticker is left running (the test would fail on one)
     });
   }
+
+  test('every built-in pack draws every surface and adorn target, light and dark', () async {
+    for (final id in reg.ids.where(reg.isBuiltin)) {
+      final k = reg.of(id);
+      for (final dark in [if (k.hasLight) false, if (k.hasDark) true]) {
+        for (final name in k.surfaces.keys) {
+          for (final phase in [0, 1]) {
+            for (final tabBar in [false, true]) {
+              final rec = ui.PictureRecorder();
+              final s = SkinScene(pack: k, dark: dark, area: const Rect.fromLTWH(0, 59, 402, 781), motion: true, phase: phase, time: 1.5, tabBar: tabBar);
+              SkinDraw(s, Canvas(rec)).layers(k.surface(name)!['layers'] as List);
+              rec.endRecording().dispose();
+            }
+          }
+        }
+        for (final target in k.adorn.keys.where((t) => k.adorn[t] is List)) {
+          final rec = ui.PictureRecorder();
+          const box = Rect.fromLTWH(0, 0, 160, 44);
+          final s = SkinScene(pack: k, dark: dark, area: box, vars: const {'radius': 12.0, 'w': 160.0, 'h': 44.0}, self: Path()..addRRect(RRect.fromRectAndRadius(box, const Radius.circular(12))), seed: 7);
+          SkinDraw(s, Canvas(rec)).adorn(k.adornItems(target));
+          rec.endRecording().dispose();
+        }
+      }
+    }
+  });
+
+  testWidgets('a static layer shows its picture once the picture has loaded', (tester) async {
+    final tmp = Directory.systemTemp.createTempSync('skins');
+    addTearDown(() {
+      reg.remove('pic');
+      tmp.deleteSync(recursive: true);
+    });
+    final d = Directory('${tmp.path}/pic')..createSync();
+    await tester.runAsync(() async {
+      final rec = ui.PictureRecorder();
+      Canvas(rec).drawColor(const Color(0xffff0000), BlendMode.src);
+      final img = await rec.endRecording().toImage(8, 8);
+      File('${d.path}/red.png').writeAsBytesSync((await img.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List());
+    });
+    final json = jsonDecode(File('assets/skins/paper/skin.json').readAsStringSync()) as Map<String, dynamic>;
+    json['id'] = 'pic';
+    json['surfaces'] = {
+      'window': {
+        'layers': [
+          {'id': 'red', 'motion': 'static', 'items': [{'kind': 'image', 'src': 'red.png', 'size': ['100%', '100%'], 'fit': 'fill'}]},
+        ],
+      },
+    };
+    File('${d.path}/skin.json').writeAsStringSync(jsonEncode(json));
+    reg.install(d.path);
+    final key = GlobalKey();
+    Widget app() => MediaQuery(
+          data: const MediaQueryData(size: Size(100, 100)),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: Skin(look: Look.of('pic', false), child: RepaintBoundary(key: key, child: const SizedBox(width: 100, height: 100, child: SkinSurface(name: 'window')))),
+          ),
+        );
+    Future<int> red() async {
+      final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final img = await boundary.toImage();
+      final bytes = (await img.toByteData())!.buffer.asUint8List();
+      var n = 0;
+      for (var i = 0; i < bytes.length; i += 4) {
+        if (bytes[i] > 200 && bytes[i + 1] < 50) n++;
+      }
+      return n;
+    }
+
+    final before = SkinImages.instance.loaded;
+    await tester.pumpWidget(app());
+    expect(await tester.runAsync(red), 0, reason: 'nothing to draw before the picture is there');
+    // the load runs in real time; its callbacks run as the test pumps
+    for (var i = 0; i < 100 && SkinImages.instance.loaded == before; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    expect(SkinImages.instance.loaded, greaterThan(before), reason: 'the picture loads');
+    await tester.pump();
+    expect(await tester.runAsync(red), greaterThan(5000));
+  });
 
   testWidgets('paper draws nothing over the window and adorns nothing', (tester) async {
     final look = Look.of('paper', false);
