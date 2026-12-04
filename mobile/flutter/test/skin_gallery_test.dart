@@ -16,34 +16,45 @@ import 'package:flutter_test/flutter_test.dart';
 /// The bridge's skins.* calls (mobile/bridge/skins.go), over a folder: an
 /// index of [offer], and install/remove that unpack and delete packs as
 /// the bridge does, from paper's skin.json under a new id and version.
-class _Bridge {
-  _Bridge(this.dir);
-  final String dir;
-  final calls = <String, Map<String, Object?>>{};
+class _Bridge implements SkinBridge {
+  _Bridge(this.folder);
+  final String? folder;
+  final calls = <String, SkinCall>{};
   List<Map<String, Object?>> offer = [];
   Object? fail;
 
-  Future<Object?> call(String method, Map<String, Object?> args) async {
-    calls[method] = args;
+  @override
+  Future<String?> dir() async => folder;
+
+  SkinCall _note(String method, SkinCall c) {
+    calls[method] = c;
     if (fail != null) throw fail!;
-    final id = args['id'] as String?;
-    switch (method) {
-      case 'skins.index':
-        return {'packs': offer};
-      case 'skins.install':
-        final e = offer.firstWhere((p) => p['id'] == id);
-        final d = Directory('$dir/$id')..createSync(recursive: true);
-        final json = jsonDecode(File('../../skins/paper/skin.json').readAsStringSync()) as Map<String, dynamic>;
-        json['id'] = id;
-        json['version'] = e['version'];
-        json['names'] = e['names'];
-        File('${d.path}/skin.json').writeAsStringSync(jsonEncode(json));
-        return {'id': id, 'version': e['version'], 'dir': d.path};
-      case 'skins.remove':
-        Directory('$dir/$id').deleteSync(recursive: true);
-        return null;
-    }
-    throw PlatformException(code: 'core', message: 'unknown method $method');
+    return c;
+  }
+
+  @override
+  Future<List<GalleryPack>> index(SkinCall c) async {
+    _note('skins.index', c);
+    return [for (final p in offer) GalleryPack(p.cast<String, dynamic>())];
+  }
+
+  @override
+  Future<String> install(SkinCall c) async {
+    _note('skins.install', c);
+    final e = offer.firstWhere((p) => p['id'] == c.id);
+    final d = Directory('$folder/${c.id}')..createSync(recursive: true);
+    final json = jsonDecode(File('../../skins/paper/skin.json').readAsStringSync()) as Map<String, dynamic>;
+    json['id'] = c.id;
+    json['version'] = e['version'];
+    json['names'] = e['names'];
+    File('${d.path}/skin.json').writeAsStringSync(jsonEncode(json));
+    return d.path;
+  }
+
+  @override
+  Future<void> remove(SkinCall c) async {
+    _note('skins.remove', c);
+    Directory('$folder/${c.id}').deleteSync(recursive: true);
   }
 }
 
@@ -111,7 +122,7 @@ void main() {
     language = 'en';
     tmp = Directory.systemTemp.createTempSync('skins');
     bridge = _Bridge(tmp.path);
-    g = SkinGallery(call: bridge.call, dir: () async => tmp.path);
+    g = SkinGallery(bridge: bridge);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(const MethodChannel('bowel/shell'), (_) async => null);
   });
   tearDown(() {
@@ -131,18 +142,19 @@ void main() {
       expect(packs.single.id, 'mint');
       expect(packs.single.name('en'), 'Mint');
       expect(packs.single.state, 'install');
-      final a = bridge.calls['skins.index']!;
+      final a = bridge.calls['skins.index']!.json;
       expect(a['dir'], tmp.path);
       expect(a['appVersion'], '1.2.3');
       expect((a['builtin'] as Map)['paper'], reg.builtinVersion('paper'));
       expect((a['builtin'] as Map).keys, containsAll(['paper', 'christmas']));
       expect(a.containsKey('id'), isFalse);
+      expect(a.containsKey('indexUrl'), isFalse, reason: 'only a development build names another gallery');
     });
 
     test('install draws the unpacked pack, remove takes it away, and start finds what was installed', () async {
       bridge.offer = [_entry('mint', '1.0.0', 'install')];
       await g.install('1.2.3', 'mint');
-      expect(bridge.calls['skins.install']!['id'], 'mint');
+      expect(bridge.calls['skins.install']!.id, 'mint');
       expect(reg.isInstalled('mint'), isTrue);
       expect(reg.ids, contains('mint'));
 
@@ -172,8 +184,18 @@ void main() {
       expect(reg.ids, isNot(contains('Bad_ID')));
     });
 
+    test('a cover follows the appearance: the phone\'s own first, then the window\'s', () {
+      final p = GalleryPack({
+        'previewUrls': {'window-light': 'w-l', 'window-dark': 'w-d', 'app-light': 'a-l'},
+      });
+      expect(p.cover(false), 'a-l');
+      expect(p.cover(true), 'w-d');
+      expect(GalleryPack({'previewUrls': {'window-light': 'w-l'}}).cover(true), 'w-l');
+      expect(GalleryPack(const {}).cover(false), isNull);
+    });
+
     test('no host, no gallery', () async {
-      final none = SkinGallery(call: bridge.call, dir: () async => null);
+      final none = SkinGallery(bridge: _Bridge(null));
       await none.loadInstalled();
       await expectLater(none.index('1.0.0'), throwsStateError);
       expect(bridge.calls, isEmpty);
@@ -185,6 +207,7 @@ void main() {
       _phone(tester);
       final app = AppState();
       bridge.offer = [_entry('mint', '1.0.0', 'install'), _entry('paper', '1.0.0', 'builtin'), _entry('future', '1.0.0', 'tooNew')];
+      app.setSkin('paper');
       await tester.pumpWidget(_host(app, g));
       await _until(tester, () => find.text('Mint').evaluate().isNotEmpty);
       expect(find.text('On this phone'), findsOneWidget);
@@ -197,11 +220,17 @@ void main() {
 
       bridge.offer = [_entry('mint', '1.0.0', 'installed', installed: '1.0.0'), _entry('paper', '1.0.0', 'builtin'), _entry('future', '1.0.0', 'tooNew')];
       await tester.tap(find.text('Download'));
-      await _until(tester, () => find.text('Downloaded').evaluate().isNotEmpty);
+      await _until(tester, () => find.text('Downloaded · 1.0.0').evaluate().isNotEmpty);
       expect(reg.isInstalled('mint'), isTrue);
       expect(find.text('Downloaded · 1.0.0'), findsOneWidget);
       expect(find.text('Delete'), findsOneWidget);
-      expect(find.text('Downloaded'), findsOneWidget, reason: 'the gallery says it is on the phone');
+      expect(find.text('In use'), findsNWidgets(2), reason: 'paper, on the phone and in the gallery');
+
+      // use it from its card: it draws at once
+      await tester.tap(find.text('Use').last);
+      await tester.pump();
+      expect(app.skin, 'mint');
+      expect(find.text('In use'), findsNWidgets(2), reason: 'mint now, on the phone and in the gallery');
       await tester.pump(const Duration(seconds: 5));
     });
 
@@ -222,6 +251,24 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
+    testWidgets('a download that fails says why on its card, and tries again', (tester) async {
+      _phone(tester);
+      final app = AppState();
+      bridge.offer = [_entry('mint', '1.0.0', 'install')];
+      await tester.pumpWidget(_host(app, g));
+      await _until(tester, () => find.text('Download').evaluate().isNotEmpty);
+      bridge.fail = PlatformException(code: 'core', message: 'skins: mint: the zip does not match the index');
+      await tester.tap(find.text('Download'));
+      await _until(tester, () => find.textContaining('does not match').evaluate().isNotEmpty);
+      expect(find.text('Download failed: skins: mint: the zip does not match the index'), findsOneWidget);
+      expect(reg.ids, isNot(contains('mint')));
+      bridge.fail = null;
+      bridge.offer = [_entry('mint', '1.0.0', 'installed', installed: '1.0.0')];
+      await tester.tap(find.text('Try again'));
+      await _until(tester, () => reg.isInstalled('mint') && find.textContaining('does not match').evaluate().isEmpty);
+      await tester.pump(const Duration(seconds: 5));
+    });
+
     testWidgets('a gallery that fails says why, and tries again', (tester) async {
       _phone(tester);
       final app = AppState();
@@ -237,7 +284,7 @@ void main() {
     testWidgets('without a host there is no gallery, only the phone\'s skins', (tester) async {
       _phone(tester);
       final app = AppState();
-      await tester.pumpWidget(_host(app, SkinGallery(call: bridge.call, dir: () async => null)));
+      await tester.pumpWidget(_host(app, SkinGallery(bridge: _Bridge(null))));
       await _until(tester, () => find.text('There is no gallery here.').evaluate().isNotEmpty);
       expect(find.text('Paper'), findsWidgets);
     });

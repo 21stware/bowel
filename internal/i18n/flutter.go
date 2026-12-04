@@ -486,7 +486,7 @@ var jaFlutter = map[string]string{
 	"让同一网络里的电脑把手机当代理用": "同じネットワークのコンピュータがスマートフォンをプロキシとして使えます",
 	"高级": "詳細",
 	// The phone's skin gallery (lib/pages/skins.dart). 皮肤库, 已下载,
-	// 皮肤库里还没有皮肤。 and 更新到 {0} are the desktop gallery's words too
+	// 皮肤库里还没有皮肤。, 更新到 {0} and 使用 are the desktop gallery's words too
 	// (internal/i18n/skingallery.go on skin-gallery): once both are in,
 	// drop them here.
 	"皮肤库":        "スキンギャラリー",
@@ -513,6 +513,10 @@ var jaFlutter = map[string]string{
 	"下载中…":         "ダウンロード中…",
 	"{0} 款":        "{0} 種類",
 	"下载、更新和删除皮肤":   "スキンのダウンロード、更新、削除",
+	"使用": "使う",
+	"已更新到 {0}": "{0} に更新しました",
+	"没能下载：{0}": "ダウンロードできませんでした：{0}",
+	"皮肤只是数据，不运行代码。下载前会核对皮肤库的签名和每个文件。": "スキンはデータだけで、コードは実行しません。ダウンロードのたびに、ギャラリーの署名と各ファイルを確認します。",
 }
 
 var hantFlutter = map[string]string{
@@ -1016,6 +1020,10 @@ var hantFlutter = map[string]string{
 	"下载中…":         "下載中…",
 	"{0} 款":        "{0} 款",
 	"下载、更新和删除皮肤":   "下載、更新和刪除主題",
+	"使用": "使用",
+	"已更新到 {0}": "已更新到 {0}",
+	"没能下载：{0}": "無法下載：{0}",
+	"皮肤只是数据，不运行代码。下载前会核对皮肤库的签名和每个文件。": "主題只是資料，不執行程式碼。每次下載都會核對主題庫的簽章和每個檔案。",
 }
 
 // The desktop's words for these are wrong on the phone: there 关闭 is a
