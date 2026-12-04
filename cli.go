@@ -43,6 +43,7 @@ func runCLI(args []string) int {
 			"daemon":   runDaemon,
 			"mcp":      runMCP,
 			"devtools": runDevtoolsCLI,
+			"skin":     runSkinCLI,
 		},
 	})
 }

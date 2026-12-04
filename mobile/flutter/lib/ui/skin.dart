@@ -5,56 +5,8 @@ import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatf
 import 'package:flutter/widgets.dart';
 
 import '../app/i18n.dart';
-import 'skin_data.dart';
-
-class Palette {
-  const Palette({
-    required this.paper,
-    required this.paper2,
-    required this.card,
-    required this.sheet,
-    required this.ink,
-    required this.ink2,
-    required this.mute,
-    required this.faint,
-    required this.hair,
-    required this.hair2,
-    required this.hover,
-    required this.signal,
-    required this.good,
-    required this.warn,
-    required this.routes,
-    this.glow,
-  });
-
-  final Color paper, paper2, card, sheet, ink, ink2, mute, faint, hair, hair2, hover, signal, good, warn;
-  final List<Color> routes;
-
-  /// The light big type and lit controls give off; null for none.
-  final Color? glow;
-}
-
-class SkinDef {
-  const SkinDef({
-    required this.name,
-    required this.accentL,
-    required this.accentD,
-    required this.light,
-    required this.dark,
-    required this.font,
-    required this.disp,
-    required this.round,
-  });
-
-  final String name;
-
-  /// The skin's faces, named as iOS has them; null is the system's own.
-  final String? font, disp;
-  final Color? accentL;
-  final Color accentD;
-  final Palette? light, dark;
-  final double round;
-}
+import '../skin/paint.dart' show faceFamily;
+import '../skin/registry.dart';
 
 /// The theme colors offered as swatches, the desktop's. Some need a darker or
 /// lighter color on one paper: a lime that glows on graphite is all but white
@@ -81,6 +33,15 @@ Color? accentColor(String a, bool dark) {
 }
 
 const routeIds = ['default', 'ai', 'media', 'dev', 'direct'];
+
+/// A skin's own theme color on the given paper, as picking it sets it.
+Color skinAccent(String id, bool dark) {
+  final a = SkinRegistry.instance.of(id).accent;
+  return accentColor(a, dark) ?? const Color(0xFF000000);
+}
+
+/// A skin's name in the interface's language.
+String skinName(String id) => SkinRegistry.instance[id]?.name(language) ?? id;
 
 double _channel(double v) => v <= .04045 ? v / 12.92 : math.pow((v + .055) / 1.055, 2.4).toDouble();
 double _lum(Color c) => .2126 * _channel(c.r) + .7152 * _channel(c.g) + .0722 * _channel(c.b);
@@ -110,7 +71,7 @@ Color _legible(Color c, Color bg, Color ink) {
 String? familyOf(String? face) {
   if (defaultTargetPlatform != TargetPlatform.android) return face;
   return switch (face) {
-    'Menlo' => 'monospace',
+    'Menlo' || 'IBM Plex Mono' => 'monospace',
     'Georgia' || 'Didot' => 'serif',
     _ => 'sans-serif',
   };
@@ -164,39 +125,43 @@ class Look {
   /// [custom] is the user's theme color, as [accentPresets] names one or as
   /// #RRGGBB; "" keeps the skin's own.
   factory Look.of(String skin, bool dark, {String custom = ''}) {
-    final k = skinDefs[skin] ?? skinDefs['paper']!;
-    final p = (dark ? k.dark : null) ?? k.light ?? k.dark!;
-    final isDark = identical(p, k.dark);
-    final accent = custom == 'ink' ? p.ink : (accentColor(custom, isDark) ?? (isDark ? k.accentD : k.accentL!));
+    final k = SkinRegistry.instance.of(skin);
+    final isDark = k.isDark(dark);
+    final p = k.palette(dark);
+    Color t(String name) => p[name]!;
+    final ink = t('ink'), sheet = t('sheet'), paper = t('paper');
+    final accent = custom == 'ink' ? ink : (accentColor(custom, isDark) ?? skinAccent(k.id, isDark));
     const darkInk = Color(0xFF171615), white = Color(0xFFFFFFFF);
     return Look._(
-      id: skin,
+      id: k.id,
       isDark: isDark,
-      paper: p.paper,
-      paper2: p.paper2,
-      card: p.card,
-      sheet: p.sheet,
-      ink: p.ink,
-      ink2: p.ink2,
-      mute: _legible(p.mute, p.sheet, p.ink),
-      faint: p.faint,
-      hair: p.hair,
-      hair2: p.hair2,
-      hover: p.hover,
-      signal: p.signal,
-      good: p.good,
-      warn: p.warn,
-      goodT: _legible(p.good, p.sheet, p.ink),
-      warnT: _legible(p.warn, p.sheet, p.ink),
-      signalT: _legible(p.signal, p.sheet, p.ink),
+      paper: paper,
+      // on the phone a dark palette's paper2 is its sheet, as
+      // prototype/mobile.html made it when the app was drawn
+      paper2: isDark ? sheet : t('paper2'),
+      card: t('card'),
+      sheet: sheet,
+      ink: ink,
+      ink2: t('ink2'),
+      mute: _legible(t('mute'), sheet, ink),
+      faint: t('faint'),
+      hair: t('hair'),
+      hair2: t('hair2'),
+      hover: t('hover'),
+      signal: t('signal'),
+      good: t('good'),
+      warn: t('warn'),
+      goodT: _legible(t('good'), sheet, ink),
+      warnT: _legible(t('warn'), sheet, ink),
+      signalT: _legible(t('signal'), sheet, ink),
       accent: accent,
-      onAccent: custom == 'ink' ? p.paper : (contrast(darkInk, accent) >= contrast(white, accent) ? darkInk : white),
-      segOn: isDark ? Color.lerp(p.paper2, p.ink, .2)! : p.sheet,
-      routes: p.routes,
-      font: familyOf(k.font),
-      disp: familyOf(k.disp),
-      round: k.round,
-      glow: p.glow,
+      onAccent: custom == 'ink' ? paper : (contrast(darkInk, accent) >= contrast(white, accent) ? darkInk : white),
+      segOn: isDark ? Color.lerp(sheet, ink, .2)! : sheet,
+      routes: [for (final r in routeIds) t('route.$r')],
+      font: familyOf(faceFamily(k.look['font'])),
+      disp: familyOf(faceFamily(k.look['display'] ?? k.look['font'])),
+      round: (k.look['round'] as num?)?.toDouble() ?? 1,
+      glow: p['glow'],
     );
   }
 

@@ -1,0 +1,140 @@
+# Checks the skin packs a pull request touches (docs/skin-format.md, "The
+# gallery") and renders light and dark previews of them as an artifact.
+# skins-comment.yml then posts the previews on the pull request: it runs
+# with write access, so it is a separate workflow that never runs the pull
+# request's code, only reads the images this one leaves.
+#
+# Merged to main, the packs are published under bowel.dev/skins/ by
+# pages.yml.
+name: Skins
+
+on:
+  pull_request:
+    paths:
+      - "skins/**"
+      - "internal/skingallery/**"
+      - "scripts/skin-schema.py"
+      - "scripts/skin-previews.sh"
+      - "internal/skinpack/**"
+      - "skin_*.go"
+      - "demo_fixture.go"
+      - ".github/workflows/skins.yml"
+      - ".github/workflows/skins-comment.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skins-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: skins/schema.json is what scripts/skin-schema.py writes
+        run: python3 scripts/skin-schema.py | diff -u skins/schema.json -
+
+      - name: Every pack against the schema, the files a pack may hold and the budgets
+        run: go run ./internal/skingallery/cmd/skinindex -check
+
+      - name: The gallery's own tests (every skins/*/skin.json against the schema among them)
+        run: go test ./internal/skingallery/...
+
+      - name: The engine's check, bowel skin check
+        run: |
+          if [ ! -d internal/skinpack ]; then
+            echo "::notice::internal/skinpack is not in this tree yet: bowel skin check skipped, the schema and budgets above stand in"
+            exit 0
+          fi
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/bowel" .
+          status=0
+          for d in skins/*/; do
+            echo "== $d"
+            "$RUNNER_TEMP/bowel" skin check "$d" || status=1
+          done
+          exit $status
+
+      - name: Build the gallery as main would, unsigned (a dry run of publishing)
+        run: |
+          go run ./internal/skingallery/cmd/skinindex -unsigned -out "$RUNNER_TEMP/site-skins"
+          ls -R "$RUNNER_TEMP/site-skins"
+
+  previews:
+    # The app's fonts and drawing are checked on macOS, as the site's
+    # screenshots are (site_shots_test.go).
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: The packs this pull request changes
+        id: packs
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || 'HEAD~1' }}
+        run: |
+          ids=$(git diff --name-only "$BASE"...HEAD -- skins | awk -F/ 'NF > 2 { print $2 }' | sort -u | grep -E '^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$' || true)
+          # A pack the pull request deletes has nothing to render.
+          ids=$(for id in $ids; do [ -f "skins/$id/skin.json" ] && echo "$id"; done | tr '\n' ' ')
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
+          echo "Packs: ${ids:-none}"
+          # A change to the engine or the app it draws may redraw any pack:
+          # then every pack is a candidate, and the cache below decides.
+          if git diff --name-only "$BASE"...HEAD | grep -Eq '^(internal/skinpack/|skin_[^/]*\.go$|demo_fixture\.go$)'; then
+            echo "all=yes" >> "$GITHUB_OUTPUT"
+            echo "The engine changed: packs whose key moved are rendered too"
+          fi
+
+      # main's previews, by key (pages.yml saves them). A pull request reads
+      # them and never saves.
+      - name: Rendered previews from main
+        if: steps.packs.outputs.ids != '' || steps.packs.outputs.all == 'yes'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/skin-preview-cache
+          key: skin-previews-pr-${{ github.sha }}
+          restore-keys: skin-previews-
+
+      - name: Render light and dark previews
+        if: steps.packs.outputs.ids != '' || steps.packs.outputs.all == 'yes'
+        env:
+          SKIN_PREVIEW_CACHE: ${{ runner.temp }}/skin-preview-cache
+          # The packs this pull request touches are rendered whatever the cache says.
+          SKIN_PREVIEW_FORCE: ${{ steps.packs.outputs.ids }}
+          SKIN_PREVIEW_ONLY_RENDERED: "1"
+        run: |
+          if [ "${{ steps.packs.outputs.all }}" = yes ]; then
+            scripts/skin-previews.sh "$RUNNER_TEMP/out"
+          else
+            scripts/skin-previews.sh "$RUNNER_TEMP/out" ${{ steps.packs.outputs.ids }}
+          fi
+
+      - name: What skins-comment.yml posts
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          echo "${PR:-0}" > "$RUNNER_TEMP/out/pr.txt"
+          echo "$SHA" > "$RUNNER_TEMP/out/sha.txt"
+          # The packs rendered: those touched, and with an engine change those whose key moved.
+          tr '\n' ' ' < "$RUNNER_TEMP/out/rendered.txt" > "$RUNNER_TEMP/out/ids.txt" 2>/dev/null || : > "$RUNNER_TEMP/out/ids.txt"
+          rm -f "$RUNNER_TEMP/out/rendered.txt"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: skin-previews
+          path: ${{ runner.temp }}/out
+          retention-days: 14

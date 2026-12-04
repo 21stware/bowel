@@ -5,7 +5,7 @@ import 'package:bowel/main.dart';
 import 'package:bowel/ui/atoms.dart';
 import 'package:bowel/ui/focus.dart';
 import 'package:bowel/ui/skin.dart';
-import 'package:bowel/ui/skin_data.dart';
+import 'package:bowel/skin/registry.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,7 +44,7 @@ void main() {
   tearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
 
   test('in every skin, light and dark, a lifted surface is lighter than any it lifts from, and an inverted button reads', () {
-    for (final id in skinDefs.keys) {
+    for (final id in SkinRegistry.instance.ids) {
       for (final dark in [false, true]) {
         final l = Look.of(id, dark);
         final lifted = liftedSurface(l);

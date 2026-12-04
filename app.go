@@ -461,6 +461,8 @@ func (a *App) openWindow() {
 		Hidden: a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin(),
 	})
 	u.win = win
+	skinsUI.Store(u)
+	startSkinDev()
 	// Files dropped on the window: a .bowel backup (with its password, if it
 	// has one) or a Clash config / node list.
 	win.OnFileDrop(func(e *mygo.FileDropEvent) { u.dropFiles(e.Paths) })

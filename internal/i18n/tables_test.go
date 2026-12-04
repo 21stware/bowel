@@ -20,8 +20,9 @@ var notShown = []string{"·自动"}
 
 // skipFiles hold Chinese that is data or is translated elsewhere
 // (geo.Display has its own tables); provider/info.go has the words
-// subscriptions use, which are matched, not shown.
-var skipFiles = []string{"internal/geo/data.go", "internal/geo/names.go", "internal/i18n/", "internal/provider/info.go"}
+// subscriptions use, which are matched, not shown; demo_fixture.go is
+// the demo state the screenshots show, data like a user's own.
+var skipFiles = []string{"demo_fixture.go", "internal/geo/data.go", "internal/geo/names.go", "internal/i18n/", "internal/provider/info.go"}
 
 // TestTablesCoverSource: every Chinese string literal in the program has
 // Japanese and Traditional Chinese.

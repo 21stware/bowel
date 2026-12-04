@@ -23,8 +23,11 @@ func TestSkins(t *testing.T) {
 	for i, k := range skins {
 		ids[i] = k.id
 	}
-	if !slices.Equal(ids, settings.Skins) {
-		t.Fatalf("skins %v, settings %v", ids, settings.Skins)
+	if !slices.Equal(ids, settings.SkinIDs()) {
+		t.Fatalf("skins %v, settings %v", ids, settings.SkinIDs())
+	}
+	if !slices.Equal(builtinSkins, settings.BuiltinSkins) {
+		t.Fatalf("built-in packs %v, settings' built-in skins %v", builtinSkins, settings.BuiltinSkins)
 	}
 	if skins[0].id != settings.Defaults.Skin || skinByID("").id != settings.Defaults.Skin || skinByID("nope").id != settings.Defaults.Skin {
 		t.Error("the default skin is not the first, or an unknown one is not it")
@@ -101,7 +104,7 @@ func TestSkinPick(t *testing.T) {
 	home := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	home.Frame()
 	r, g, b, _ := home.Image().At(530, 400).RGBA()
-	if q := neonPal.paper; r>>8 > uint32(q.R)+24 || g>>8 > uint32(q.G)+24 || b>>8 > uint32(q.B)+24 {
+	if q := skinByID("neon").dark.paper; r>>8 > uint32(q.R)+24 || g>>8 > uint32(q.G)+24 || b>>8 > uint32(q.B)+24 {
 		t.Errorf("the main window draws %d %d %d, not on neon's paper", r>>8, g>>8, b>>8)
 	}
 }
@@ -112,6 +115,8 @@ func TestSkinPick(t *testing.T) {
 // texture leaves dark.
 func TestMrRobotSkin(t *testing.T) {
 	k := skinByID("mrrobot")
+	cursorBlink := time.Duration(k.pack.Twinkle) * time.Millisecond
+	cursorBlinkAt := cursorBlink*1000 + cursorBlink/4 // a quarter into a step
 	if k.id != "mrrobot" || k.fixed() != "dark" {
 		t.Fatalf("skin %q keeps %q", k.id, k.fixed())
 	}
@@ -132,7 +137,7 @@ func TestMrRobotSkin(t *testing.T) {
 	if p.font != faceMono || p.display != faceMono || p.round != 0 {
 		t.Errorf("face %q, display %q, round %v", p.font, p.display, p.round)
 	}
-	if p.deco == nil {
+	if p.pack.Surface("window") == nil {
 		t.Fatal("no texture")
 	}
 	for _, col := range []ui.Color{p.ink2, p.signal, p.good, p.warn, p.route["default"], p.route["ai"], p.route["media"], p.route["dev"]} {
@@ -142,7 +147,8 @@ func TestMrRobotSkin(t *testing.T) {
 	}
 	u := fixtureUI()
 	u.snap.Settings = s
-	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true})
+	// The clock starts on a step of the blink, the same in every run.
+	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true, Now: time.Unix(0, 0).Add(cursorBlinkAt)})
 	tt.Frame()
 	// Between the scan lines, in the middle, where the texture is lightest.
 	r, g, b, _ := tt.Image().At(530, 401).RGBA()
@@ -226,8 +232,8 @@ func TestSkinAbilitiesDefault(t *testing.T) {
 			if p == nil {
 				continue
 			}
-			if p.snow != (k.id == "christmas") {
-				t.Errorf("%s: snow %v", k.id, p.snow)
+			if snow := p.pack.HasAdorn("tab-track"); snow != (k.id == "christmas") {
+				t.Errorf("%s: snow %v", k.id, snow)
 			}
 			if p.pick != "" || p.tags != "" || p.marker != "" || p.label != "" || p.caps || p.console {
 				t.Errorf("%s: pick %q, tags %q, marker %q, label %q, caps %v, console %v", k.id, p.pick, p.tags, p.marker, p.label, p.caps, p.console)

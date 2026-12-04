@@ -26,6 +26,7 @@ import (
 	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
+	"github.com/oboo/moho/internal/skinpack"
 )
 
 type UI struct {
@@ -133,15 +134,10 @@ type pal struct {
 	dark bool
 	// The skin's (skins.go): font is the face of text, display of big
 	// type; round scales corners, 0 square; glow, when not clear, haloes
-	// big type and what is filled with the accent; deco is the texture laid
-	// over a window.
+	// big type and what is filled with the accent.
 	font, display string
 	round         float32
 	glow          ui.Color
-	deco          func(pt *ui.Painter, r ui.Rect, p *pal)
-	// bake has deco painted once into a bitmap that frames draw, for a
-	// texture that costs much to paint (skin_bake.go).
-	bake bool
 	// What a skin may also change, each as every skin had it when left
 	// zero. pick is how what is chosen shows: "" filled or raised,
 	// "bracket" a dashed box with corner brackets and no fill, "block"
@@ -152,40 +148,20 @@ type pal struct {
 	// bracket box, "cross" a crosshair with a boxed name. console is a
 	// terminal's manners: a square switch, the sidebar's icons in gray,
 	// a primary button that can't be pressed as an outline, no halo
-	// around what is filled, and a failure as a solid tag. snow lays snow
-	// on the top edges of the title bar's tabs, its pills and the round
-	// buttons (snowCap). wrap dresses the round primary button as a
-	// present, a gold ribbon round it and a bow on top (giftWrap).
+	// around what is filled, and a failure as a solid tag.
 	pick, tags, marker string
 	caps, console      bool
 	label              string
-	snow, wrap         bool
-	// scene is what the skin sets on the map's ground, over its land and
-	// under the routes, in a map not too small to hold it.
-	scene func(pt *ui.Painter, r ui.Rect, p *pal)
-	// still is set on the copy a window's texture is drawn with while
-	// another window is in use: what moves in it holds still (snowfall).
-	still bool
+	// pack is the skin's pack, which draws over the window, the map and
+	// some controls (skin_pack.go); nil draws nothing.
+	pack *skinpack.Pack
 }
 
-var lightPal = pal{
-	paper: ui.Hex("#f6f4ef"), paper2: ui.Hex("#efece5"), card: ui.Hex("#fbfaf7"), sheet: ui.Hex("#fdfcf9"),
-	ink: ui.Hex("#151413"), ink2: ui.Hex("#3b3936"), mute: ui.Hex("#8b877e"), faint: ui.Hex("#c2bdb2"),
-	hair: ui.RGBA(21, 20, 19, .11), hair2: ui.RGBA(21, 20, 19, .06), hover: ui.RGBA(21, 20, 19, .035),
-	signal: ui.Hex("#e2462b"), good: ui.Hex("#2c9a5a"), warn: ui.Hex("#cf8a12"),
-	route: map[string]ui.Color{"default": ui.Hex("#2f5bea"), "ai": ui.Hex("#7a4de0"), "media": ui.Hex("#e0457b"), "dev": ui.Hex("#0e9db1"), "direct": ui.Hex("#9a968c")},
-	font:  sans, display: sans, round: 1,
-}
-
-var darkPal = pal{
-	dark:  true,
-	paper: ui.Hex("#171615"), paper2: ui.Hex("#1c1b1a"), card: ui.Hex("#201f1d"), sheet: ui.Hex("#242321"),
-	ink: ui.Hex("#f3f1ec"), ink2: ui.Hex("#cfccc5"), mute: ui.Hex("#8e8a82"), faint: ui.Hex("#4d4a45"),
-	hair: ui.RGBA(244, 243, 238, .11), hair2: ui.RGBA(244, 243, 238, .06), hover: ui.RGBA(244, 243, 238, .04),
-	signal: ui.Hex("#ff5a3c"), good: ui.Hex("#3fc07a"), warn: ui.Hex("#f0a630"),
-	route: map[string]ui.Color{"default": ui.Hex("#5b80ff"), "ai": ui.Hex("#9a74ff"), "media": ui.Hex("#ff5f93"), "dev": ui.Hex("#22c3d6"), "direct": ui.Hex("#77736b")},
-	font:  sans, display: sans, round: 1,
-}
+// lightPal and darkPal are the default skin's palettes, 纸墨's.
+var lightPal, darkPal = func() (pal, pal) {
+	k := skinByID("paper")
+	return *k.light, *k.dark
+}()
 
 // themeAccent is the theme color the windows draw with: the settings'
 // Accent, which each window's view sets (useAccent) before it draws.
@@ -460,7 +436,7 @@ func (u *UI) titleBar(c *ui.Context, p *pal) {
 			track.Background(p.hair2)
 		}
 		track.Children(func() {
-			snowCap(c, p, p.r(10))
+			adorn(c, p, "tab-track", p.r(10))
 			for _, pg := range pages {
 				id := pg.id
 				on := u.page == id
@@ -544,7 +520,7 @@ func (u *UI) statePill(c *ui.Context, p *pal) {
 		pill.Cursor(ui.CursorDefault)
 	}
 	pill.Children(func() {
-		snowCap(c, p, 999)
+		adorn(c, p, "status-pill", 999)
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(u.stateColor(p)).Transition(ui.ElementTransition{Colors: true})
 			p.word(c, stateWord(u.snap.State, u.snap.Issue)).FontSize(12).FontWeight(600).TextColor(p.ink2)
@@ -775,9 +751,9 @@ func pill(c *ui.Context, p *pal, label string, primary bool) ui.Element {
 		b.Border(1, p.hair)
 	}
 	return b.Children(func() {
-		snowCap(c, p, 999)
+		adorn(c, p, "round-button", 999)
 		if primary {
-			giftWrap(c, p)
+			adorn(c, p, "primary-button", 999)
 		}
 		col := p.ink
 		if primary {
@@ -986,11 +962,15 @@ func siteColor(p *pal, ms int, tested bool) ui.Color {
 	return p.signal
 }
 
+// uiNow is the wall clock for the times the interface shows relative to
+// now ("3 min ago", "expires today"); a cover render pins it (skin_cli.go).
+var uiNow = time.Now
+
 func ago(t time.Time) string {
 	if t.IsZero() {
 		return "—"
 	}
-	d := time.Since(t)
+	d := uiNow().Sub(t)
 	switch {
 	case d < time.Minute:
 		return i18n.T("刚刚", "Just now")
