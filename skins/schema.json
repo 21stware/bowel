@@ -1,0 +1,2716 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://bowel.dev/skins/schema.json",
+  "title": "Bowel skin pack (skin.json)",
+  "description": "A skin is data, not code: a folder skins/<id>/ holding this file and the images it names. Both the desktop (Go) and phone (Flutter) engines draw it. The full contract is docs/skin-format.md; skins/AGENTS.md walks through writing one. Check with `bowel skin check <dir>`, look with `bowel skin render <dir> -o out.png`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "id",
+    "version",
+    "minApp",
+    "names",
+    "accent"
+  ],
+  "properties": {
+    "$schema": {
+      "description": "Optional: a pointer to this schema, for editors.",
+      "type": "string"
+    },
+    "format": {
+      "description": "The spec's version. Engines refuse a higher one. Always 1 today.",
+      "const": 1
+    },
+    "id": {
+      "description": "The pack's id: [a-z0-9-], 2-32 characters, equal to its folder's name. It never changes once published.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]$"
+    },
+    "version": {
+      "description": "The pack's own semantic version (1.2.0). The gallery offers an update when it rises.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$"
+    },
+    "minApp": {
+      "description": "The oldest Bowel version that draws this pack right. An older app shows it in the gallery but won't install it.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "author": {
+      "description": "Who made it: a name or a GitHub handle.",
+      "type": "string",
+      "maxLength": 80
+    },
+    "license": {
+      "description": "An SPDX license id for the pack and its images (MIT, CC-BY-4.0, …).",
+      "type": "string",
+      "maxLength": 40
+    },
+    "names": {
+      "$ref": "#/$defs/text",
+      "description": "The pack's name in each language. zh and en are required.",
+      "required": [
+        "zh",
+        "en"
+      ]
+    },
+    "notes": {
+      "$ref": "#/$defs/text",
+      "description": "One line saying what the pack looks like, in each language."
+    },
+    "tags": {
+      "description": "Short lowercase words for the gallery's filters: seasonal, warm, cool, dark, animated, quiet, retro, …",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]{1,24}$"
+      },
+      "uniqueItems": true,
+      "maxItems": 8
+    },
+    "accent": {
+      "description": "The theme color picking the skin sets, \"#RRGGBB\".",
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{6}$"
+    },
+    "motion": {
+      "type": "object",
+      "properties": {
+        "twinkle": {
+          "description": "Milliseconds per twinkle step.",
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 10000
+        }
+      },
+      "additionalProperties": false,
+      "description": "How fast things move."
+    },
+    "look": {
+      "type": "object",
+      "properties": {
+        "font": {
+          "$ref": "#/$defs/face",
+          "description": "The text face: a preset or a family list."
+        },
+        "display": {
+          "$ref": "#/$defs/face",
+          "description": "Big type's face."
+        },
+        "label": {
+          "description": "The face of short Latin labels; null is font.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/face"
+            }
+          ]
+        },
+        "round": {
+          "description": "Multiplies every corner radius; 0 is square.",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "caps": {
+          "description": "Short Latin labels in capitals.",
+          "type": "boolean"
+        },
+        "pick": {
+          "description": "How a chosen item shows: \"\" filled, \"bracket\", \"block\".",
+          "enum": [
+            "",
+            "bracket",
+            "block"
+          ]
+        },
+        "tags": {
+          "description": "Small tags: \"\" tinted, \"solid\", \"outline\".",
+          "enum": [
+            "",
+            "solid",
+            "outline"
+          ]
+        },
+        "marker": {
+          "description": "The map's exit marker: \"\" ring, \"box\", \"cross\".",
+          "enum": [
+            "",
+            "box",
+            "cross"
+          ]
+        },
+        "console": {
+          "description": "A terminal's manners (square switch, gray icons, …).",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Faces, corners and manners: the same in light and dark."
+    },
+    "colors": {
+      "description": "The skin's own named colors, used as \"$name\". Names must not clash with palette tokens.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$",
+        "not": {
+          "enum": [
+            "paper",
+            "paper2",
+            "card",
+            "sheet",
+            "ink",
+            "ink2",
+            "mute",
+            "faint",
+            "hair",
+            "hair2",
+            "hover",
+            "signal",
+            "good",
+            "warn",
+            "route",
+            "glow",
+            "accent",
+            "onAccent",
+            "accentLine",
+            "param",
+            "radius",
+            "w",
+            "h"
+          ]
+        }
+      },
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "$ref": "#/$defs/colorString"
+          },
+          {
+            "description": "One color for each palette: light is used with the light palette, dark with the dark one.",
+            "type": "object",
+            "properties": {
+              "light": {
+                "$ref": "#/$defs/colorString",
+                "description": "The value used with the light palette."
+              },
+              "dark": {
+                "$ref": "#/$defs/colorString",
+                "description": "The value used with the light palette."
+              }
+            },
+            "required": [
+              "light",
+              "dark"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "light": {
+      "$ref": "#/$defs/palette",
+      "description": "The light palette. Leave out for a dark-only skin."
+    },
+    "dark": {
+      "$ref": "#/$defs/palette",
+      "description": "The dark palette. Leave out for a light-only skin."
+    },
+    "symbols": {
+      "description": "Reusable drawings, by name.",
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/symbol"
+      }
+    },
+    "surfaces": {
+      "type": "object",
+      "properties": {
+        "window": {
+          "$ref": "#/$defs/surface",
+          "description": "The whole window, under the content."
+        },
+        "card": {
+          "$ref": "#/$defs/surface",
+          "description": "Settings' skin card and other small previews of the texture. Default: window's."
+        },
+        "map": {
+          "$ref": "#/$defs/surface",
+          "description": "The map's ground: over land, under routes. Not drawn in a map smaller than minSize."
+        }
+      },
+      "additionalProperties": false,
+      "description": "What is drawn over whole areas."
+    },
+    "adorn": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "description": "DIPs adornments may rise above their control (at most 8).",
+          "type": "number",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "tab-track": {
+          "$ref": "#/$defs/items",
+          "description": "The title bar's track of page tabs. $radius is p.r(10)."
+        },
+        "status-pill": {
+          "$ref": "#/$defs/items",
+          "description": "The title bar's status pill (a capsule)."
+        },
+        "round-button": {
+          "$ref": "#/$defs/items",
+          "description": "Every round button (a capsule)."
+        },
+        "primary-button": {
+          "$ref": "#/$defs/items",
+          "description": "The primary round button, drawn after round-button's items."
+        }
+      },
+      "additionalProperties": false,
+      "description": "What is drawn on certain controls. Items draw in the control's box; $radius, $w and $h are its corner radius and size."
+    }
+  },
+  "anyOf": [
+    {
+      "required": [
+        "light"
+      ]
+    },
+    {
+      "required": [
+        "dark"
+      ]
+    }
+  ],
+  "$defs": {
+    "text": {
+      "description": "Words shown to people: a map of language to text. Languages are zh (Simplified Chinese), en, ja and zh-Hant. A missing language falls back to English.",
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "zh",
+          "en",
+          "ja",
+          "zh-Hant"
+        ]
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minProperties": 1
+    },
+    "ref": {
+      "description": "A reference: \"$name\" is a palette token (\"$ink\", \"$route.media\") or a skin color from colors; \"$param.name\" is a symbol's parameter; \"$radius\", \"$w\" and \"$h\" are, in adorn, the control's corner radius and size. An optional \"@alpha\" (0-1) multiplies the alpha.",
+      "type": "string",
+      "pattern": "^\\$[a-zA-Z][a-zA-Z0-9_-]*(\\.[a-zA-Z][a-zA-Z0-9_-]*)?(@(0(\\.[0-9]+)?|1(\\.0+)?|\\.[0-9]+))?$"
+    },
+    "colorString": {
+      "description": "A color: \"#rrggbb\" or \"#rrggbbaa\", optionally \"@0.4\" to multiply the alpha; or a reference (\"$ink\", \"$snow@0.9\", \"$param.color\").",
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})(@(0(\\.[0-9]+)?|1(\\.0+)?|\\.[0-9]+))?$"
+        },
+        {
+          "$ref": "#/$defs/ref"
+        }
+      ]
+    },
+    "randNumber": {
+      "type": "object",
+      "properties": {
+        "rand": {
+          "description": "[a, b]: a + (b - a)·hash(seed + i·m + slot), a different value for each copy i of a scatter or along, the same in every frame.",
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "rand"
+      ],
+      "description": "A random number per copy, inside scatter or along. Fixed per copy: it does not move."
+    },
+    "pickAny": {
+      "type": "object",
+      "properties": {
+        "pick": {
+          "description": "The values in turn: copy i takes v[i % n]. Two fields of one copy that use pick get the same choice.",
+          "type": "array",
+          "minItems": 1
+        },
+        "rand": {
+          "description": "true: choose by hash instead of in turn.",
+          "const": true
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "pick"
+      ],
+      "description": "One of a list of values per copy, inside scatter or along."
+    },
+    "twinkle": {
+      "type": "object",
+      "properties": {
+        "twinkle": {
+          "description": "[lo, hi]: lo + (hi - lo)·hash(i·17 + phase); phase steps every motion.twinkle ms. Only for alpha and a color's alpha. Its layer must have motion \"twinkle\" (or \"frames\"), and it holds at phase 0 when motion is off.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "twinkle"
+      ],
+      "description": "An alpha that twinkles."
+    },
+    "swing": {
+      "type": "object",
+      "properties": {
+        "swing": {
+          "type": "object",
+          "properties": {
+            "deg": {
+              "description": "Amplitude in degrees.",
+              "type": "number"
+            },
+            "period": {
+              "description": "Seconds per full swing.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "phase": {
+              "description": "Radians; may be {\"rand\": [a, b]}.",
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/randNumber"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "deg",
+            "period"
+          ],
+          "description": "The swing's amplitude, period and phase."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "swing"
+      ],
+      "description": "rotate only, in a frames layer: deg·sin(2πt/period + phase)."
+    },
+    "varying": {
+      "description": "A value that varies per copy (rand, pick) or over time (twinkle).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/randNumber"
+        },
+        {
+          "$ref": "#/$defs/pickAny"
+        },
+        {
+          "$ref": "#/$defs/twinkle"
+        }
+      ]
+    },
+    "number": {
+      "description": "A number: fixed, a reference (\"$param.w\", \"$radius\"), varying per copy (rand, pick, twinkle), or one for each palette ({light, dark}).",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/ref"
+        },
+        {
+          "$ref": "#/$defs/varying"
+        },
+        {
+          "description": "One number for each palette: light is used with the light palette, dark with the dark one.",
+          "type": "object",
+          "properties": {
+            "light": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "$ref": "#/$defs/varying"
+                }
+              ],
+              "description": "The value used with the light palette."
+            },
+            "dark": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "$ref": "#/$defs/varying"
+                }
+              ],
+              "description": "The value used with the light palette."
+            }
+          },
+          "required": [
+            "light",
+            "dark"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "bool": {
+      "description": "true or false, or one for each palette ({light, dark}).",
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "description": "One boolean for each palette: light is used with the light palette, dark with the dark one.",
+          "type": "object",
+          "properties": {
+            "light": {
+              "type": "boolean",
+              "description": "The value used with the light palette."
+            },
+            "dark": {
+              "type": "boolean",
+              "description": "The value used with the light palette."
+            }
+          },
+          "required": [
+            "light",
+            "dark"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "color": {
+      "description": "A color: \"#rrggbb\", \"#rrggbbaa\", \"#rrggbb@0.4\", \"$token\", \"$skinColor@0.9\", \"$param.name\"; one per palette ({light, dark}); or varying per copy ({\"pick\": [...]}).",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/colorString"
+        },
+        {
+          "$ref": "#/$defs/varying"
+        },
+        {
+          "description": "One color for each palette: light is used with the light palette, dark with the dark one.",
+          "type": "object",
+          "properties": {
+            "light": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/colorString"
+                },
+                {
+                  "$ref": "#/$defs/varying"
+                }
+              ],
+              "description": "The value used with the light palette."
+            },
+            "dark": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/colorString"
+                },
+                {
+                  "$ref": "#/$defs/varying"
+                }
+              ],
+              "description": "The value used with the light palette."
+            }
+          },
+          "required": [
+            "light",
+            "dark"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "gradient": {
+      "description": "A gradient fill.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "linear": {
+              "type": "object",
+              "properties": {
+                "angle": {
+                  "description": "Degrees; 0 runs left to right, 90 top to bottom.",
+                  "type": "number"
+                },
+                "stops": {
+                  "description": "[[color, offset 0-1], …] in order.",
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "$ref": "#/$defs/color"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    ],
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "stops"
+              ],
+              "description": "A linear gradient."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "linear"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "radial": {
+              "type": "object",
+              "properties": {
+                "center": {
+                  "description": "[fx, fy]: the center as a fraction of the shape's bounding box.",
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "r": {
+                  "description": "The radius as a multiple of half the bounding box's smaller side.",
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "stops": {
+                  "description": "[[color, offset 0-1], …] in order.",
+                  "type": "array",
+                  "minItems": 2,
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "$ref": "#/$defs/color"
+                      },
+                      {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      }
+                    ],
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "stops"
+              ],
+              "description": "A radial gradient."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "radial"
+          ]
+        }
+      ]
+    },
+    "paint": {
+      "description": "A color or a gradient.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/color"
+        },
+        {
+          "$ref": "#/$defs/gradient"
+        }
+      ]
+    },
+    "posString": {
+      "description": "\"37%\" (of the width for x, height for y), \"100% - 38\" (a percentage plus or minus DIPs·k), or \"%max 50\" (50% of the rectangle's larger side). Nothing else is allowed in the string.",
+      "type": "string",
+      "pattern": "^(-?[0-9]+(\\.[0-9]+)?%(\\s*[+-]\\s*[0-9]+(\\.[0-9]+)?)?|%max\\s+[0-9]+(\\.[0-9]+)?)$"
+    },
+    "position": {
+      "description": "A position or size: a number of DIPs (× the drawing's scale k), a percentage string (\"37%\", \"100% - 38\", \"%max 50\"), a reference, or a varying value.",
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "$ref": "#/$defs/posString"
+        },
+        {
+          "$ref": "#/$defs/ref"
+        },
+        {
+          "$ref": "#/$defs/varying"
+        },
+        {
+          "description": "One position for each palette: light is used with the light palette, dark with the dark one.",
+          "type": "object",
+          "properties": {
+            "light": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/posString"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "$ref": "#/$defs/varying"
+                }
+              ],
+              "description": "The value used with the light palette."
+            },
+            "dark": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "$ref": "#/$defs/posString"
+                },
+                {
+                  "$ref": "#/$defs/ref"
+                },
+                {
+                  "$ref": "#/$defs/varying"
+                }
+              ],
+              "description": "The value used with the light palette."
+            }
+          },
+          "required": [
+            "light",
+            "dark"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "point": {
+      "description": "[x, y]: each a position.",
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/position"
+        },
+        {
+          "$ref": "#/$defs/position"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "size": {
+      "description": "[w, h]: each a length or a percentage string (\"100%\" is the full width or height).",
+      "type": "array",
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/position"
+        },
+        {
+          "$ref": "#/$defs/position"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "layerScale": {
+      "type": "object",
+      "properties": {
+        "by": {
+          "description": "Which side of the area k follows.",
+          "enum": [
+            "width",
+            "height",
+            "min",
+            "max"
+          ]
+        },
+        "ref": {
+          "description": "The size, in DIPs, at which k is 1.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "min": {
+          "description": "The smallest k.",
+          "type": "number",
+          "minimum": 0
+        },
+        "max": {
+          "description": "The largest k.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "by",
+        "ref"
+      ],
+      "description": "Sets the drawing's scale k = clamp(side / ref, min, max). Leave it out and k is 1. Inside a group or symbol it multiplies k further."
+    },
+    "when": {
+      "type": "object",
+      "properties": {
+        "dark": {
+          "description": "true: only with the dark palette; false: only with the light one.",
+          "type": "boolean"
+        },
+        "minWidth": {
+          "description": "Only when the area is at least this many DIPs wide.",
+          "type": "number",
+          "minimum": 0
+        },
+        "platform": {
+          "description": "Only on the desktop app or only on the phones.",
+          "enum": [
+            "desktop",
+            "mobile"
+          ]
+        },
+        "tabBar": {
+          "description": "true: only where the area has a tab bar under it; false: only where it has none.",
+          "type": "boolean"
+        },
+        "motion": {
+          "description": "true: only while skins may move (app in front, no reduced motion, 皮肤动效 on); false: only while they may not.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "description": "A condition: every key given must hold, or the item or layer is skipped."
+    },
+    "itemCommon": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "What the item draws.",
+          "type": "string"
+        },
+        "at": {
+          "$ref": "#/$defs/point",
+          "description": "[x, y]: where the item's local origin goes, in the enclosing rectangle."
+        },
+        "scale": {
+          "description": "A number, [sx, sy], \"%max N\" (N% of the area's larger side divided by the symbol's unit), or a layer-style {by, ref, min, max} on a group.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/number"
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/number"
+                },
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2
+            },
+            {
+              "type": "string",
+              "pattern": "^%max\\s+[0-9]+(\\.[0-9]+)?$"
+            },
+            {
+              "$ref": "#/$defs/layerScale"
+            }
+          ]
+        },
+        "rotate": {
+          "description": "Degrees, clockwise, about the item's origin. May be {\"swing\": …} in a frames layer.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/number"
+            },
+            {
+              "$ref": "#/$defs/swing"
+            }
+          ]
+        },
+        "when": {
+          "$ref": "#/$defs/when",
+          "description": "A condition: every key given must hold, or the item or layer is skipped."
+        },
+        "id": {
+          "description": "A name for the checker's messages and for `bowel skin render --only <id>`.",
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,40}$"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "description": "Fields every item may have, whatever its kind."
+    },
+    "item_rect": {
+      "description": "A rectangle, its top left at `at`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "rect"
+            },
+            "size": {
+              "$ref": "#/$defs/size",
+              "description": "[w, h]: each a length or a percentage string (\"100%\" is the full width or height)."
+            },
+            "radius": {
+              "$ref": "#/$defs/number",
+              "description": "Corner radius; \"$radius\" in adorn is the control's own."
+            },
+            "fill": {
+              "$ref": "#/$defs/paint",
+              "description": "The inside's color or gradient."
+            },
+            "stroke": {
+              "$ref": "#/$defs/paint",
+              "description": "The outline's color or gradient."
+            },
+            "width": {
+              "$ref": "#/$defs/number",
+              "description": "Stroke width in local units (× scale)."
+            },
+            "origin": {
+              "description": "\"center\": at is the rectangle's center instead of its top left.",
+              "enum": [
+                "topleft",
+                "center"
+              ]
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "size"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_circle": {
+      "description": "A circle centered at `at`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "circle"
+            },
+            "r": {
+              "$ref": "#/$defs/position",
+              "description": "Radius."
+            },
+            "fill": {
+              "$ref": "#/$defs/paint",
+              "description": "The inside's color or gradient."
+            },
+            "stroke": {
+              "$ref": "#/$defs/paint",
+              "description": "The outline's color or gradient."
+            },
+            "width": {
+              "$ref": "#/$defs/number",
+              "description": "Stroke width in local units (× scale)."
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "r"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_path": {
+      "description": "An SVG path.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "path"
+            },
+            "d": {
+              "description": "SVG path data (M L H V C S Q T A Z, absolute or relative), in local units × scale.",
+              "type": "string",
+              "minLength": 1
+            },
+            "fill": {
+              "$ref": "#/$defs/paint",
+              "description": "The inside's color or gradient."
+            },
+            "stroke": {
+              "$ref": "#/$defs/paint",
+              "description": "The outline's color or gradient."
+            },
+            "width": {
+              "$ref": "#/$defs/number",
+              "description": "Stroke width in local units (× scale)."
+            },
+            "cap": {
+              "description": "How stroke ends are drawn.",
+              "enum": [
+                "butt",
+                "round",
+                "square"
+              ]
+            },
+            "join": {
+              "description": "How stroke corners are drawn.",
+              "enum": [
+                "miter",
+                "round",
+                "bevel"
+              ]
+            },
+            "dash": {
+              "description": "[on, off] lengths of a dashed stroke; [0, gap] with a round cap draws dots.",
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "d"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_line": {
+      "description": "A straight stroke from `at` to `to`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "line"
+            },
+            "to": {
+              "$ref": "#/$defs/point",
+              "description": "[x, y]: where the stroke ends."
+            },
+            "width": {
+              "$ref": "#/$defs/number",
+              "description": "Stroke width in local units (× scale)."
+            },
+            "color": {
+              "$ref": "#/$defs/color",
+              "description": "A color: \"#rrggbb\", \"#rrggbbaa\", \"#rrggbb@0.4\", \"$token\", \"$skinColor@0.9\", \"$param.name\"; one per palette ({light, dark}); or varying per copy ({\"pick\": [...]})."
+            },
+            "cap": {
+              "description": "How stroke ends are drawn.",
+              "enum": [
+                "butt",
+                "round",
+                "square"
+              ]
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "to"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_glow": {
+      "description": "A soft radial light.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "glow"
+            },
+            "r": {
+              "$ref": "#/$defs/position",
+              "description": "Where the light reaches 0."
+            },
+            "color": {
+              "$ref": "#/$defs/color",
+              "description": "The light at its center; it is 0.45× at 40% of r."
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "r",
+            "color"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_fill": {
+      "description": "Fills the whole rectangle.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "fill"
+            },
+            "fill": {
+              "$ref": "#/$defs/paint",
+              "description": "The inside's color or gradient."
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "fill"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_vignette": {
+      "description": "Darkens the edges.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "vignette"
+            },
+            "color": {
+              "$ref": "#/$defs/color",
+              "description": "A color: \"#rrggbb\", \"#rrggbbaa\", \"#rrggbb@0.4\", \"$token\", \"$skinColor@0.9\", \"$param.name\"; one per palette ({light, dark}); or varying per copy ({\"pick\": [...]})."
+            },
+            "from": {
+              "description": "Where the darkening starts, as a fraction from the center (default 0.55).",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "color"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_grid": {
+      "description": "A blueprint grid.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "grid"
+            },
+            "step": {
+              "$ref": "#/$defs/number",
+              "description": "DIPs between lines."
+            },
+            "width": {
+              "$ref": "#/$defs/number",
+              "description": "Stroke width in local units (× scale)."
+            },
+            "color": {
+              "$ref": "#/$defs/color",
+              "description": "A color: \"#rrggbb\", \"#rrggbbaa\", \"#rrggbb@0.4\", \"$token\", \"$skinColor@0.9\", \"$param.name\"; one per palette ({light, dark}); or varying per copy ({\"pick\": [...]})."
+            },
+            "major": {
+              "type": "object",
+              "properties": {
+                "every": {
+                  "description": "Every n-th line is major.",
+                  "type": "integer",
+                  "minimum": 2
+                },
+                "color": {
+                  "$ref": "#/$defs/color",
+                  "description": "A color: \"#rrggbb\", \"#rrggbbaa\", \"#rrggbb@0.4\", \"$token\", \"$skinColor@0.9\", \"$param.name\"; one per palette ({light, dark}); or varying per copy ({\"pick\": [...]})."
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "every",
+                "color"
+              ],
+              "description": "Heavier lines every n steps."
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "step",
+            "color"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_lines": {
+      "description": "Parallel lines.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "lines"
+            },
+            "step": {
+              "$ref": "#/$defs/number",
+              "description": "DIPs between lines."
+            },
+            "width": {
+              "$ref": "#/$defs/number",
+              "description": "Stroke width in local units (× scale)."
+            },
+            "color": {
+              "$ref": "#/$defs/color",
+              "description": "A color: \"#rrggbb\", \"#rrggbbaa\", \"#rrggbb@0.4\", \"$token\", \"$skinColor@0.9\", \"$param.name\"; one per palette ({light, dark}); or varying per copy ({\"pick\": [...]})."
+            },
+            "angle": {
+              "description": "Degrees; 0 is horizontal scan lines.",
+              "type": "number"
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "step",
+            "color"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_dots": {
+      "description": "A halftone screen.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "dots"
+            },
+            "step": {
+              "$ref": "#/$defs/number",
+              "description": "DIPs between dots."
+            },
+            "r": {
+              "$ref": "#/$defs/number",
+              "description": "Dot radius."
+            },
+            "color": {
+              "$ref": "#/$defs/color",
+              "description": "A color: \"#rrggbb\", \"#rrggbbaa\", \"#rrggbb@0.4\", \"$token\", \"$skinColor@0.9\", \"$param.name\"; one per palette ({light, dark}); or varying per copy ({\"pick\": [...]})."
+            },
+            "angle": {
+              "description": "Degrees the screen is turned.",
+              "type": "number"
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "step",
+            "r",
+            "color"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_grain": {
+      "description": "Fixed speckle, as newsprint.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "grain"
+            },
+            "amount": {
+              "description": "0-1, how much of the area is speckled.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "color": {
+              "$ref": "#/$defs/color",
+              "description": "A color: \"#rrggbb\", \"#rrggbbaa\", \"#rrggbb@0.4\", \"$token\", \"$skinColor@0.9\", \"$param.name\"; one per palette ({light, dark}); or varying per copy ({\"pick\": [...]})."
+            },
+            "seed": {
+              "description": "Offsets the hash so that two scatters with the same count don't land on the same spots.",
+              "type": "integer"
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "amount",
+            "color"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_image": {
+      "description": "An image from the pack.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "image"
+            },
+            "src": {
+              "description": "A PNG, WebP or SVG in the pack's folder, by relative path. No \"..\", no absolute paths, no URLs.",
+              "type": "string",
+              "pattern": "^([A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*/)*[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\.(png|webp|svg)$"
+            },
+            "size": {
+              "$ref": "#/$defs/size",
+              "description": "[w, h]: each a length or a percentage string (\"100%\" is the full width or height)."
+            },
+            "fit": {
+              "description": "How the image fills size.",
+              "enum": [
+                "fill",
+                "contain",
+                "cover",
+                "tile"
+              ]
+            },
+            "anchor": {
+              "description": "[fx, fy]: which point of the image sits at `at`, as fractions (0.5, 0.5 is its center).",
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "src"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_text": {
+      "description": "A line of type.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "text": {
+              "$ref": "#/$defs/text",
+              "description": "Words shown to people: a map of language to text. Languages are zh (Simplified Chinese), en, ja and zh-Hant. A missing language falls back to English."
+            },
+            "face": {
+              "$ref": "#/$defs/face",
+              "description": "The face; default look.font."
+            },
+            "size": {
+              "$ref": "#/$defs/number",
+              "description": "Font size in DIPs."
+            },
+            "italic": {
+              "type": "boolean",
+              "description": "Italic."
+            },
+            "weight": {
+              "description": "100-900.",
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 900
+            },
+            "color": {
+              "$ref": "#/$defs/color",
+              "description": "A color: \"#rrggbb\", \"#rrggbbaa\", \"#rrggbb@0.4\", \"$token\", \"$skinColor@0.9\", \"$param.name\"; one per palette ({light, dark}); or varying per copy ({\"pick\": [...]})."
+            },
+            "maxWidth": {
+              "$ref": "#/$defs/number",
+              "description": "Longer text is cut with an ellipsis."
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "text"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_group": {
+      "description": "A transformed list of items.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "group"
+            },
+            "items": {
+              "$ref": "#/$defs/items",
+              "description": "A list of items, drawn in order (later on top)."
+            },
+            "clip": {
+              "description": "\"self\" (adorn only): clip to the control's own shape.",
+              "const": "self"
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "items"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_use": {
+      "description": "A symbol, drawn here.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "use"
+            },
+            "symbol": {
+              "description": "A name from symbols.",
+              "type": "string",
+              "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+            },
+            "params": {
+              "description": "Values for the symbol's params, by name; each a color, number or string, and may vary per copy.",
+              "type": "object",
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/color"
+                  },
+                  {
+                    "$ref": "#/$defs/number"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              }
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "symbol"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_scatter": {
+      "description": "count copies of item, placed by hash.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "scatter"
+            },
+            "count": {
+              "description": "How many copies.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4000
+            },
+            "seed": {
+              "description": "Offsets the hash so that two scatters with the same count don't land on the same spots.",
+              "type": "integer"
+            },
+            "region": {
+              "description": "Where copies go: {\"rect\": [x0, y0, x1, y1]} (positions) or {\"polygon\": [[x, y], …]} (local units; a point outside is tried again with the next hash).",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "rect": {
+                      "description": "[x0, y0, x1, y1]: the corners, as positions.",
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/$defs/position"
+                      },
+                      "minItems": 4,
+                      "maxItems": 4
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "rect"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "polygon": {
+                      "description": "[[x, y], …] in local units: copies land uniformly inside.",
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        },
+                        "minItems": 2,
+                        "maxItems": 2
+                      },
+                      "minItems": 3
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "polygon"
+                  ]
+                }
+              ]
+            },
+            "item": {
+              "$ref": "#/$defs/item",
+              "description": "One thing drawn. Every item has a kind (rect, circle, path, line, glow, fill, vignette, grid, lines, dots, grain, image, text, group, use, scatter, along, ridge, drift, particles) and may have at, scale, rotate, alpha, when and id."
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "count",
+            "region",
+            "item"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_along": {
+      "description": "Copies of item along a curve.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "along"
+            },
+            "curve": {
+              "description": "{\"catenary\": {from, to, sag}} or {\"catenary\": {through: [p0, p1, …], sag}} (a swag per pair of neighbors), or {\"d\": svg path}.",
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "catenary": {
+                      "description": "A swag: y = y0 + sag·4t(1 - t) between two points, or between each pair of neighbors in through.",
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "from": {
+                              "$ref": "#/$defs/point",
+                              "description": "[x, y]: each a position."
+                            },
+                            "to": {
+                              "$ref": "#/$defs/point",
+                              "description": "[x, y]: each a position."
+                            },
+                            "sag": {
+                              "type": "number",
+                              "description": "DIPs the middle hangs below the ends."
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "from",
+                            "to",
+                            "sag"
+                          ]
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "through": {
+                              "description": "[p0, p1, …]: a swag between each pair of neighbors; copy indexes run on across the spans.",
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/$defs/point"
+                              },
+                              "minItems": 2
+                            },
+                            "sag": {
+                              "type": "number",
+                              "description": "DIPs each span's middle hangs below its ends."
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "through",
+                            "sag"
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "catenary"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "d": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "SVG path data in local units."
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "d"
+                  ]
+                }
+              ]
+            },
+            "every": {
+              "description": "A copy every n·k DIPs along the curve (or each span). Give every or count.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "count": {
+              "description": "This many copies spread along the curve (or each span).",
+              "type": "integer",
+              "minimum": 1
+            },
+            "from": {
+              "description": "Where on the curve copies start, 0-1.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "to": {
+              "description": "Where on the curve copies end, 0-1.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "orient": {
+              "description": "true: turn each copy to the curve's direction.",
+              "type": "boolean"
+            },
+            "item": {
+              "$ref": "#/$defs/item",
+              "description": "One thing drawn. Every item has a kind (rect, circle, path, line, glow, fill, vignette, grid, lines, dots, grain, image, text, group, use, scatter, along, ridge, drift, particles) and may have at, scale, rotate, alpha, when and id."
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "curve",
+            "item"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_ridge": {
+      "description": "A soft, lumpy silhouette along an edge (snowbanks, hills). Give depth or points.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "ridge"
+            },
+            "edge": {
+              "description": "Which edge it grows from.",
+              "enum": [
+                "bottom",
+                "top",
+                "left",
+                "right"
+              ]
+            },
+            "seed": {
+              "description": "Offsets the hash so that two scatters with the same count don't land on the same spots.",
+              "type": "integer"
+            },
+            "depth": {
+              "description": "[start, end] DIPs from the edge, grown along it.",
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "ease": {
+              "description": "How depth grows along the edge.",
+              "enum": [
+                "linear",
+                "quad"
+              ]
+            },
+            "bumps": {
+              "description": "How many humps, with depth.",
+              "type": "integer",
+              "minimum": 1
+            },
+            "rough": {
+              "description": "[end jitter, control jitter] in DIPs.",
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "points": {
+              "description": "Instead of depth: [[fraction across, height], …], hills through each point.",
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "minItems": 1
+            },
+            "lift": {
+              "description": "DIPs the whole silhouette is raised (so a shade can sit under a lighter copy).",
+              "type": "number"
+            },
+            "fill": {
+              "$ref": "#/$defs/paint",
+              "description": "The inside's color or gradient."
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "edge",
+            "fill"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_drift": {
+      "description": "Snow lying on the top edge of a rounded box (adorn only).",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "drift"
+            },
+            "depth": {
+              "description": "Thickness in DIPs along the straight part.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 8
+            },
+            "lumps": {
+              "description": "DIPs between lumps.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "icicles": {
+              "description": "[min, max] drips under the straight part.",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "fill": {
+              "$ref": "#/$defs/paint",
+              "description": "The inside's color or gradient."
+            },
+            "shade": {
+              "$ref": "#/$defs/color",
+              "description": "A color: \"#rrggbb\", \"#rrggbbaa\", \"#rrggbb@0.4\", \"$token\", \"$skinColor@0.9\", \"$param.name\"; one per palette ({light, dark}); or varying per copy ({\"pick\": [...]})."
+            },
+            "alpha": {
+              "description": "0-1, multiplied into everything the item draws. May twinkle.",
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/number"
+                }
+              ]
+            }
+          },
+          "required": [
+            "depth",
+            "fill"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item_particles": {
+      "description": "A field of falling things, drawn on the GPU. Only in a frames layer.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/itemCommon"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "particles"
+            },
+            "density": {
+              "description": "One particle per this many DIP² of the area. At least 1500 (≈860 particles at 1440×900).",
+              "type": "number",
+              "minimum": 1500
+            },
+            "shapes": {
+              "description": "The engine's fixed shapes; a pack can't add one.",
+              "type": "array",
+              "items": {
+                "enum": [
+                  "dot",
+                  "star6",
+                  "petal",
+                  "square"
+                ]
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "starAbove": {
+              "description": "Particles with depth above this are drawn as the second shape.",
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "size": {
+              "description": "[far, near] size in DIPs; eases with depth².",
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "speed": {
+              "description": "[far, near] DIPs per second.",
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "sway": {
+              "description": "[far, near] DIPs of side-to-side sway.",
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 2,
+              "maxItems": 2
+            },
+            "fall": {
+              "description": "Which way they travel.",
+              "enum": [
+                "down",
+                "up",
+                "left",
+                "right"
+              ]
+            },
+            "spin": {
+              "description": "Radians per second a star6 or petal turns.",
+              "type": "number"
+            },
+            "color": {
+              "$ref": "#/$defs/color",
+              "description": "A color: \"#rrggbb\", \"#rrggbbaa\", \"#rrggbb@0.4\", \"$token\", \"$skinColor@0.9\", \"$param.name\"; one per palette ({light, dark}); or varying per copy ({\"pick\": [...]})."
+            },
+            "alpha": {
+              "description": "[far, near] alpha, or {light: [..], dark: [..]}.",
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                {
+                  "description": "One alpha range for each palette: light is used with the light palette, dark with the dark one.",
+                  "type": "object",
+                  "properties": {
+                    "light": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "description": "The value used with the light palette."
+                    },
+                    "dark": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "minItems": 2,
+                      "maxItems": 2,
+                      "description": "The value used with the light palette."
+                    }
+                  },
+                  "required": [
+                    "light",
+                    "dark"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "fps": {
+              "description": "Frames per second, at most 30.",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 30
+            }
+          },
+          "required": [
+            "density",
+            "shapes"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "item": {
+      "description": "One thing drawn. Every item has a kind (rect, circle, path, line, glow, fill, vignette, grid, lines, dots, grain, image, text, group, use, scatter, along, ridge, drift, particles) and may have at, scale, rotate, alpha, when and id.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "rect",
+            "circle",
+            "path",
+            "line",
+            "glow",
+            "fill",
+            "vignette",
+            "grid",
+            "lines",
+            "dots",
+            "grain",
+            "image",
+            "text",
+            "group",
+            "use",
+            "scatter",
+            "along",
+            "ridge",
+            "drift",
+            "particles"
+          ],
+          "description": "What the item draws."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "rect"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_rect"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "circle"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_circle"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "path"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_path"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "line"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_line"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "glow"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_glow"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "fill"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_fill"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "vignette"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_vignette"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "grid"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_grid"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "lines"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_lines"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "dots"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_dots"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "grain"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_grain"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "image"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_image"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "text"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_text"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "group"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_group"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "use"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_use"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "scatter"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_scatter"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "along"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_along"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "ridge"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_ridge"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "drift"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_drift"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "particles"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "$ref": "#/$defs/item_particles"
+          }
+        }
+      ]
+    },
+    "items": {
+      "description": "A list of items, drawn in order (later on top).",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/item"
+      }
+    },
+    "face": {
+      "description": "A face preset (sans, mono, plex, jost, serif, din, futura, rounded, didot) or a CSS family list ending in a generic family (serif, sans-serif, monospace, system-ui). Only faces on the system or bundled with Bowel can be used.",
+      "anyOf": [
+        {
+          "enum": [
+            "sans",
+            "mono",
+            "plex",
+            "jost",
+            "serif",
+            "din",
+            "futura",
+            "rounded",
+            "didot"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": ",\\s*(serif|sans-serif|monospace|system-ui)\\s*$|^(serif|sans-serif|monospace|system-ui)$"
+        }
+      ]
+    },
+    "palette": {
+      "type": "object",
+      "properties": {
+        "paper": {
+          "$ref": "#/$defs/colorString",
+          "description": "The window's ground."
+        },
+        "paper2": {
+          "$ref": "#/$defs/colorString",
+          "description": "A second ground, a shade off paper."
+        },
+        "card": {
+          "$ref": "#/$defs/colorString",
+          "description": "Cards on the ground."
+        },
+        "sheet": {
+          "$ref": "#/$defs/colorString",
+          "description": "Sheets and popovers."
+        },
+        "ink": {
+          "$ref": "#/$defs/colorString",
+          "description": "Main text. At least 7:1 on paper."
+        },
+        "ink2": {
+          "$ref": "#/$defs/colorString",
+          "description": "Secondary text. At least 4.5:1 on paper."
+        },
+        "mute": {
+          "$ref": "#/$defs/colorString",
+          "description": "Quiet text. At least 3:1 on paper."
+        },
+        "faint": {
+          "$ref": "#/$defs/colorString",
+          "description": "Disabled and placeholder marks."
+        },
+        "hair": {
+          "$ref": "#/$defs/colorString",
+          "description": "Hairlines."
+        },
+        "hair2": {
+          "$ref": "#/$defs/colorString",
+          "description": "Fainter hairlines."
+        },
+        "hover": {
+          "$ref": "#/$defs/colorString",
+          "description": "The tint under a hovered row."
+        },
+        "signal": {
+          "$ref": "#/$defs/colorString",
+          "description": "Errors and alerts."
+        },
+        "good": {
+          "$ref": "#/$defs/colorString",
+          "description": "Success."
+        },
+        "warn": {
+          "$ref": "#/$defs/colorString",
+          "description": "Warnings."
+        },
+        "route": {
+          "type": "object",
+          "properties": {
+            "default": {
+              "$ref": "#/$defs/colorString",
+              "description": "The default route. At least 3:1 on paper."
+            },
+            "ai": {
+              "$ref": "#/$defs/colorString",
+              "description": "AI services. At least 3:1 on paper."
+            },
+            "media": {
+              "$ref": "#/$defs/colorString",
+              "description": "Streaming media. At least 3:1 on paper."
+            },
+            "dev": {
+              "$ref": "#/$defs/colorString",
+              "description": "Developer services. At least 3:1 on paper."
+            },
+            "direct": {
+              "$ref": "#/$defs/colorString",
+              "description": "Direct connections. At least 3:1 on paper."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "default",
+            "ai",
+            "media",
+            "dev",
+            "direct"
+          ],
+          "description": "The route colors on the map and in lists."
+        },
+        "glow": {
+          "description": "A halo on big type and accent fills; null for none.",
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/colorString"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "paper",
+        "paper2",
+        "card",
+        "sheet",
+        "ink",
+        "ink2",
+        "mute",
+        "faint",
+        "hair",
+        "hair2",
+        "hover",
+        "signal",
+        "good",
+        "warn",
+        "route"
+      ],
+      "description": "Every palette token. The apps compute onAccent and accentLine from the user's accent, so don't set them."
+    },
+    "layer": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "description": "The layer's name, for messages and `render --only`.",
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,40}$"
+        },
+        "motion": {
+          "description": "static: baked to a bitmap per size and appearance. twinkle: repainted each motion.twinkle step. frames: repainted at fps (≤30), only in the window in use; at most 2 per surface.",
+          "enum": [
+            "static",
+            "twinkle",
+            "frames"
+          ]
+        },
+        "scale": {
+          "$ref": "#/$defs/layerScale",
+          "description": "Sets the drawing's scale k = clamp(side / ref, min, max). Leave it out and k is 1. Inside a group or symbol it multiplies k further."
+        },
+        "when": {
+          "$ref": "#/$defs/when",
+          "description": "A condition: every key given must hold, or the item or layer is skipped."
+        },
+        "items": {
+          "$ref": "#/$defs/items",
+          "description": "A list of items, drawn in order (later on top)."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "description": "A layer of a surface."
+    },
+    "surface": {
+      "type": "object",
+      "properties": {
+        "layers": {
+          "description": "Layers, drawn in order (later on top).",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/layer"
+          }
+        },
+        "minSize": {
+          "description": "[w, h]: not drawn in a smaller area (map only).",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "layers"
+      ],
+      "description": "What is drawn over a whole area."
+    },
+    "symbol": {
+      "type": "object",
+      "properties": {
+        "unit": {
+          "description": "The symbol's natural size, used only by a \"%max N\" scale. Default 1.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "params": {
+          "description": "Parameters with their defaults: colors, numbers or strings. Inside the symbol, \"$param.name\" refers to one.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/color"
+              },
+              {
+                "$ref": "#/$defs/number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          }
+        },
+        "items": {
+          "$ref": "#/$defs/items",
+          "description": "A list of items, drawn in order (later on top)."
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "description": "A reusable drawing, used by name with a `use` item. Symbols may use other symbols, up to 4 deep, never themselves."
+    }
+  }
+}
