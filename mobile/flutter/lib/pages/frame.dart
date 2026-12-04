@@ -4,7 +4,7 @@ import 'package:flutter/widgets.dart';
 import '../app/i18n.dart';
 import '../app/state.dart';
 import '../ui/atoms.dart';
-import '../ui/christmas.dart';
+import '../skin/view.dart';
 import '../ui/focus.dart';
 import '../ui/skin.dart';
 
@@ -250,10 +250,11 @@ class AndroidBar extends StatelessWidget {
               onTap: () => app.selectTab(i),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Stack(clipBehavior: Clip.none, alignment: Alignment.center, children: [
-                  SnowCapped(
+                  Adorn(
+                    target: 'tab-track',
                     seed: i,
                     radius: l.r(16),
-                    // snow on the pill of the tab that's open, none where there's no pill
+                    // on the pill of the tab that's open, none where there's no pill
                     show: app.tab == i,
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 240),
@@ -274,8 +275,8 @@ class AndroidBar extends StatelessWidget {
           ),
       ]),
     );
-    // Christmas's snowbank lies along the bar's top
-    return BarSnow(child: bar);
+    // the pack's drawings along the bar: Christmas's snowbank lies on its top edge
+    return Adorn(target: 'tab-bar', radius: 0, seed: 7, child: bar);
   }
 }
 

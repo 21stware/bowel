@@ -341,6 +341,8 @@ class MainActivity : FlutterActivity() {
                 offMain(result) { Bridge.call(method, payload) }
             }
             "setVPN" -> setVpn(call.argument<Boolean>("on") == true, result)
+            // Where the skin gallery unpacks packs (SkinRegistry.loadInstalled).
+            "skinsDir" -> result.success(File(filesDir, "skins").apply { mkdirs() }.absolutePath)
             else -> result.notImplemented()
         }
     }

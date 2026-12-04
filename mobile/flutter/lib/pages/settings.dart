@@ -8,7 +8,7 @@ import '../app/state.dart';
 import '../ui/atoms.dart';
 import '../ui/focus.dart';
 import '../ui/skin.dart';
-import '../ui/skin_data.dart';
+import '../skin/registry.dart';
 import 'frame.dart';
 import 'keep_alive.dart';
 import 'lan.dart';
@@ -17,6 +17,7 @@ import 'receive.dart';
 import 'routing.dart';
 import 'rows.dart';
 import 'sheet.dart';
+import 'skins.dart';
 import 'tailnet.dart';
 import 'webdav.dart';
 
@@ -78,7 +79,7 @@ class _SettingsHome extends StatefulWidget {
 class _SettingsHomeState extends State<_SettingsHome> {
   Widget _skins(BuildContext context, Look l) {
     final dark = widget.app.wantsDark(MediaQuery.platformBrightnessOf(context));
-    final ids = skinDefs.keys.toList();
+    final ids = SkinRegistry.instance.ids;
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 6),
       child: LayoutBuilder(builder: (context, c) {
@@ -92,9 +93,9 @@ class _SettingsHomeState extends State<_SettingsHome> {
 
   Widget _appearance(Look l) {
     final app = widget.app;
-    final k = skinDefs[app.skin] ?? skinDefs['paper']!;
-    if (k.light == null || k.dark == null) {
-      return navRow(l, tr('颜色模式', 'Color mode'), k.light == null ? tr('这款皮肤只有深色', 'This skin is dark only') : tr('这款皮肤只有浅色', 'This skin is light only'));
+    final k = SkinRegistry.instance.of(app.skin);
+    if (!k.hasLight || !k.hasDark) {
+      return navRow(l, tr('颜色模式', 'Color mode'), !k.hasLight ? tr('这款皮肤只有深色', 'This skin is dark only') : tr('这款皮肤只有浅色', 'This skin is light only'));
     }
     final names = {'system': tr('跟随系统', 'System'), 'light': tr('浅色', 'Light'), 'dark': tr('深色', 'Dark')};
     return navRow(l, tr('颜色模式', 'Color mode'), names[app.appearance]!, onTap: () => pickSheet<String>(app, tr('颜色模式', 'Color mode'), [for (final e in names.entries) PickOption(e.key, e.value)], app.setAppearance, value: app.appearance));
@@ -102,7 +103,7 @@ class _SettingsHomeState extends State<_SettingsHome> {
 
   Widget _accents(Look l) {
     final app = widget.app;
-    final own = (skinDefs[app.skin] ?? skinDefs['paper']!).accentD;
+    final own = skinAccent(app.skin, true);
     final names = [tr('青柠', 'Lime'), tr('靛蓝', 'Indigo'), tr('珊瑚', 'Coral'), tr('青绿', 'Teal'), tr('桃红', 'Pink'), tr('墨色', 'Ink')];
     bool isOn(String hex) => app.accent.isEmpty ? accentColor(hex, true) == own || _hexOf(hex) == own : app.accent.toLowerCase() == hex.toLowerCase();
     final preset = accentPresets.any((p) => isOn(p.$1));
@@ -204,11 +205,12 @@ class _SettingsHomeState extends State<_SettingsHome> {
               ]),
               section(l, tr('外观', 'Appearance'), [
                 _skins(context, l),
+                navRow(l, tr('皮肤库', 'Skin gallery'), tr('{0} 款', '{0}', [SkinRegistry.instance.ids.length]), sub: tr('下载、更新和删除皮肤', 'Download, update and delete skins'), onTap: () => pushPage(context, SkinGalleryPage(app: app))),
                 _appearance(l),
                 navRow(l, tr('边框', 'Borders'), app.twisted ? tr('弯曲', 'Twisted') : tr('笔直', 'Straight'), onTap: () => pickSheet<bool>(app, tr('边框', 'Borders'), [PickOption(false, tr('笔直', 'Straight')), PickOption(true, tr('弯曲', 'Twisted'))], app.setTwisted, value: app.twisted)),
                 _accents(l),
-                // only Christmas moves on the phone
-                if (app.skin == 'christmas')
+                // only for a skin with something that moves
+                if (SkinRegistry.instance.of(app.skin).moves)
                   toggleRow(l, tr('皮肤动效', 'Skin motion'), !app.skinStill, () => app.setSkinStill(!app.skinStill), sub: tr('飘雪、闪烁的彩灯这类会动的装饰；关掉后静止不动，不再占用 CPU', 'Decorations that move, as falling snow and twinkling lights; off, they hold still and use no CPU')),
               ]),
               section(l, tr('路由与规则', 'Routes and rules'), [

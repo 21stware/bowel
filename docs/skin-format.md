@@ -392,3 +392,22 @@ Targets are fixed by the app. These are the places that call `snowCap` and `gift
 - **In the app:** Settings → 皮肤 lists the built-in packs and the installed ones, and opens a gallery that shows the index's previews. 下载 fetches the zip, checks its hash against the signed index, runs the same checks as `check`, and unpacks it into `<config>/skins/<id>/`. Installed packs can be updated (a newer `version`) and removed. A pack whose `minApp` is newer than the app is shown, but can't be installed.
 - **Built in:** `paper`, and a few others the app always has, so the first run and offline use work. The selected skin, if it is removed or fails to load, falls back to `paper`.
 - **Mobile:** the same index and zips. The phone reads the same `skin.json`.
+
+## Open questions (Flutter)
+
+Found while writing the Flutter engine (`mobile/flutter/lib/skin/`). Where the spec was silent, the engine does what's written here, matching the Go engine where it had already decided. Each needs either a line in the spec or a change to a pack.
+
+1. **A phone's window area.** The phone lays out `window` in the safe area: under the status bar, over the home indicator. Drawing isn't clipped to it, so light and particles still reach the screen's edges. Should the spec say so?
+2. ~~**Christmas has no garland on the phone.**~~ Resolved on `skin-engine-go` (3bf6ad1): `garland-mobile` and `bulbs-mobile` are `platform: mobile`, with no width scale.
+3. ~~**Layer `scale` on a phone.**~~ Resolved on `skin-engine-go` (c75ac66): `scale` takes `min`, and christmas `stars` and `snowfall` use `min: 0.7`. The phone already honored `min`.
+4. **`tabBar`.** The phone reads it as "Flutter draws a tab bar along the bottom of the area". iOS's native bar doesn't count, so the bank still shows there. On Android, where Flutter draws the bar, the bank used to lie on top of it. The phone now has a `tab-bar` adorn target on that bar (table above), so a pack can put it back, for example a `ridge` with `edge: top` along it under `adorn["tab-bar"]`. Christmas doesn't have one yet; it is a pack change.
+5. **The 700-DIP rule for motion.** Read literally, a phone (about 400 DIPs wide) never moves. The phone applies the rule only to `card` previews.
+6. **`map.minSize`.** The phone's map is about 402×270, under `[520, 320]`. The phone ignores `minSize` and draws the map surface on every map that isn't expanded. `when.minWidth` on a layer already does the same job per layer. Should `minSize` go?
+7. **Adorn and the control's content.** Adorn items draw over the control. A control that hands its fill to the engine (the phone's primary button) has its items drawn between its face and its label, so the ribbon sits under the text. Should the spec give the order?
+8. **Adorn's seed.** The spec seeds a drift from the control's position, but a phone's controls move as a page scrolls. The phone seeds it from the control's words.
+9. **Adorn targets on the phone:** `tab-track` covers the segmented control, the Android bar's open-tab pill and the TV's top tabs. `status-pill` is the map's status pill. `round-button` covers every filled or outlined button, chip and icon button. `primary-button` is the theme-colored button. `tab-bar` is Android's bottom tab bar.
+10. **`ridge` with `depth`.** "depth(t) DIPs from the edge, less rough[0]·hash" is read as farther from the edge (y less), as the desktop drew it.
+11. **Unspecified details, decided the same way in both engines:** `hash` is float32. `rand` uses `seed + i·7919 + slot·101`, with slots counted from 1, depth first in JSON order, over the copied item. A polygon point is retried with `+1000·attempt`, up to 32 tries. A linear gradient's `angle` is in CSS degrees. `text`'s `at` is the top left. A `{light, dark}` value has no other keys. A `width` of 0 is one device pixel. `grain`'s `amount` is DIP² per speck. `line`'s `to` is in the same space as `at`.
+12. **In the Go ports but not in the spec yet:** `%min N`, `blink: [a, b]`, and `dots` `center`/`reach` (a fading, staggered screen). The phone draws them as the Go engine does.
+13. **`particles`.** Its depth, start and phase hashes and the shapes' exact forms aren't specified, so the two engines' snow matches in kind, not flake for flake. `size` is a radius.
+14. **Item `alpha`** multiplies into each color. It doesn't composite the group as a layer, so overlapping parts of one item show through each other.

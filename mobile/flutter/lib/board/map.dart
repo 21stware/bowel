@@ -9,7 +9,7 @@ import 'package:flutter/widgets.dart';
 import '../app/i18n.dart';
 import '../app/sample.dart';
 import '../app/state.dart';
-import '../ui/christmas.dart';
+import '../skin/view.dart';
 import '../ui/land.dart';
 import '../ui/skin.dart';
 
@@ -118,8 +118,6 @@ class _ExitMapState extends State<ExitMap> with SingleTickerProviderStateMixin {
   final _s = _MapState();
   final _tick = ValueNotifier<int>(0);
 
-  /// The time Christmas's stars and tree twinkle by.
-  final _clock = SkinClock();
   Duration _last = Duration.zero;
   double _dt = 1 / 60;
   int _frame = 0;
@@ -138,16 +136,9 @@ class _ExitMapState extends State<ExitMap> with SingleTickerProviderStateMixin {
   }
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _clock.moving = festive(Skin.of(context)) && SkinMotion.of(context);
-  }
-
-  @override
   void dispose() {
     _ticker.dispose();
     _tick.dispose();
-    _clock.dispose();
     for (final l in _s.labels.values) {
       l.dispose();
     }
@@ -156,7 +147,6 @@ class _ExitMapState extends State<ExitMap> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final l = Skin.of(context);
     final map = RepaintBoundary(
       child: CustomPaint(
         size: Size.infinite,
@@ -171,9 +161,10 @@ class _ExitMapState extends State<ExitMap> with SingleTickerProviderStateMixin {
         ),
       ),
     );
-    // At Christmas a tree stands on the horizon, under the land and lines; the
-    // opened card lists its lines there instead.
-    return CustomPaint(painter: festive(l) && !widget.expanded ? Horizon(l, _clock) : null, child: map);
+    // The skin's ground, under the land and lines; the opened card lists its
+    // lines there instead.
+    if (widget.expanded) return map;
+    return Stack(fit: StackFit.expand, children: [const SkinSurface(name: 'map'), map]);
   }
 }
 
