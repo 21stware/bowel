@@ -17,6 +17,11 @@ import (
 // as the session may be logging out and waiting for this app.
 const quitLimit = 8 * time.Second
 
+// quitWait is the most beforeQuit waits for the shutdown: quitLimit and
+// some for what comes before its steps, as handing the core over, which
+// has no limit of its own.
+var quitWait = quitLimit + 4*time.Second
+
 // quitStep is one thing to put right before the app goes.
 type quitStep struct {
 	name string
@@ -81,8 +86,14 @@ func (a *App) beforeQuit(e *mygo.QuitEvent) {
 	for _, w := range mygo.Windows() {
 		w.Hide()
 	}
-	if a.tray != nil {
-		a.tray.Destroy()
+	// Taken away before it goes, so that nothing redraws it: a redraw
+	// waits for the main thread, which waits here for the shutdown (#437).
+	a.mu.Lock()
+	tray := a.tray
+	a.tray = nil
+	a.mu.Unlock()
+	if tray != nil {
+		tray.Destroy()
 	}
 	if runtime.GOOS == "darwin" {
 		mygo.App.Dock.Hide()
@@ -92,7 +103,26 @@ func (a *App) beforeQuit(e *mygo.QuitEvent) {
 		defer close(done)
 		a.shutdown()
 	}()
-	pumpUntil(done)
+	// Bounded, whatever the shutdown waits for: while this process runs it
+	// holds the single instance lock, and every later launch, the update's
+	// restart included, waits for it unseen (#437).
+	pumpUntil(quitBound(done, quitWait))
+}
+
+// quitBound closes once done does, or after limit, whichever comes first.
+func quitBound(done <-chan struct{}, limit time.Duration) <-chan struct{} {
+	out := make(chan struct{})
+	go func() {
+		defer close(out)
+		t := time.NewTimer(limit)
+		defer t.Stop()
+		select {
+		case <-done:
+		case <-t.C:
+			log.Printf("quit: shutdown still running after %s; quitting without it", limit)
+		}
+	}()
+	return out
 }
 
 func (a *App) isQuitting() bool {
