@@ -22,7 +22,10 @@ import (
 
 // skinGalleryUI is the gallery's state, kept on the main thread.
 type skinGalleryUI struct {
-	open    bool // the gallery's dialog is up
+	open bool // the gallery's dialog is up
+	// focus is the skin a bowel://skin/<id> link opened the gallery on
+	// (ui_skin_link.go): the dialog shows it alone until 显示全部.
+	focus   string
 	loading bool
 	idx     *skingallery.Index
 	err     string
@@ -152,7 +155,7 @@ func (u *UI) skinGallerySection(c *ui.Context, p *pal, s settings.Settings) {
 					g.open = true
 					// Opened again after a failure, it tries again.
 					if (g.idx == nil || g.err != "") && !g.loading {
-						u.fetchSkinIndex(c, st)
+						u.fetchSkinIndex(c.Now(), st)
 					}
 				})
 				btn(c.Key("skin-load-folder"), p, i18n.T("从文件夹载入…", "Load from folder…")).
@@ -194,7 +197,7 @@ func (u *UI) installedSkinRow(c *ui.Context, p *pal, st *skingallery.Store, pk s
 			if err := st.Installable(e); err != nil {
 				ui.Text(c, fmt.Sprintf(i18n.T("%s 需要 Bowel %s", "%s needs Bowel %s"), e.Version, e.MinApp)).FontSize(11).TextColor(p.mute)
 			} else {
-				btn(c.Key("update-"+pk.ID), p, fmt.Sprintf(i18n.T("更新到 %s", "Update to %s"), e.Version)).OnClick(func() { u.installSkin(st, e) })
+				btn(c.Key("update-"+pk.ID), p, fmt.Sprintf(i18n.T("更新到 %s", "Update to %s"), e.Version)).OnClick(func() { u.installSkin(st, e, false) })
 			}
 		}
 		switch {
@@ -213,12 +216,12 @@ func (u *UI) installedSkinRow(c *ui.Context, p *pal, st *skingallery.Store, pk s
 	})
 }
 
-func (u *UI) fetchSkinIndex(c *ui.Context, st *skingallery.Store) {
+func (u *UI) fetchSkinIndex(now time.Time, st *skingallery.Store) {
 	g := &skinGal
 	g.loading, g.err = true, ""
 	g.loadGen++
 	gen := g.loadGen
-	g.loadAt = c.Now()
+	g.loadAt = now
 	go func() {
 		ctx, cancel := context.WithTimeout(bg(), skinFetchFor)
 		defer cancel()
@@ -237,7 +240,8 @@ func (u *UI) fetchSkinIndex(c *ui.Context, st *skingallery.Store) {
 	}()
 }
 
-func (u *UI) installSkin(st *skingallery.Store, e skingallery.Entry) {
+// installSkin downloads e; use puts it on once it is here.
+func (u *UI) installSkin(st *skingallery.Store, e skingallery.Entry, use bool) {
 	g := &skinGal
 	if g.busy[e.ID] != "" {
 		return
@@ -256,6 +260,9 @@ func (u *UI) installSkin(st *skingallery.Store, e skingallery.Entry) {
 				return
 			}
 			u.set.toasts = append(u.set.toasts, fmt.Sprintf(i18n.T("已下载「%s」%s", "Downloaded “%s” %s"), name, e.Version))
+			if use && skinUsable(e.ID) {
+				u.setOpt(func(s *settings.Settings) { skinPick(s, e.ID) })
+			}
 		})
 	}()
 }
@@ -360,13 +367,16 @@ func (u *UI) skinGalleryDialog(c *ui.Context, p *pal, st *skingallery.Store, s s
 			g.loadGen++ // a late answer is not shown over it
 		}
 	}
+	if !g.open {
+		g.focus = ""
+	}
 	ui.Modal(c.Key("skin-gallery-dialog"), &g.open, func() {
 		ui.Column(c).Gap(10).Width(660).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, i18n.T("皮肤库", "Skin gallery")).FontSize(18).FontWeight(700).TextColor(p.ink)
 				ui.Box(c).Grow(1)
 				if !g.loading {
-					btn(c.Key("skin-gallery-refresh"), p, i18n.T("刷新", "Refresh")).OnClick(func() { u.fetchSkinIndex(c, st) })
+					btn(c.Key("skin-gallery-refresh"), p, i18n.T("刷新", "Refresh")).OnClick(func() { u.fetchSkinIndex(c.Now(), st) })
 				}
 			})
 			ui.Text(c, i18n.T("来自 bowel.dev/skins 的皮肤，都只是数据，不运行代码。下载前会核对皮肤库的签名和每个文件的哈希。", "Skins from bowel.dev/skins: data only, no code runs. The gallery's signature and each file's hash are checked before a download is used.")).FontSize(12).TextColor(p.mute)
@@ -375,6 +385,8 @@ func (u *UI) skinGalleryDialog(c *ui.Context, p *pal, st *skingallery.Store, s s
 				ui.Text(c, i18n.T("正在读取皮肤库…", "Reading the gallery…")).FontSize(13).TextColor(p.ink2).Padding(20, 0)
 			case g.err != "":
 				ui.Text(c, fmt.Sprintf(i18n.T("读不到皮肤库：%s", "Couldn't read the gallery: %s"), g.err)).FontSize(13).TextColor(p.signal).Padding(20, 0)
+			case g.focus != "" && (g.idx != nil || !skingallery.ValidID(g.focus)):
+				u.skinLinkFocus(c, p, st, s) // ui_skin_link.go
 			case g.idx != nil && len(g.idx.Packs) == 0:
 				ui.Text(c, i18n.T("皮肤库里还没有皮肤。", "The gallery has no skins yet.")).FontSize(13).TextColor(p.ink2).Padding(20, 0)
 			case g.idx != nil:
@@ -461,6 +473,9 @@ func (u *UI) galleryCard(c *ui.Context, p *pal, st *skingallery.Store, e skingal
 		if has && !pk.Dev && g.confirm == e.ID {
 			ui.Text(c, removeText(st, e.ID, e.Name(lang), pk.Version)).FontSize(11.5).TextColor(p.signal).MaxLines(3)
 		}
+		if g.focus == e.ID {
+			return // skinLinkFocus has its buttons
+		}
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Margin(2, 0, 0, 0).Children(func() {
 			switch busy := g.busy[e.ID]; {
 			case busy == "install":
@@ -481,9 +496,9 @@ func (u *UI) galleryCard(c *ui.Context, p *pal, st *skingallery.Store, e skingal
 				ui.Text(c, fmt.Sprintf(i18n.T("需要 Bowel %s", "Needs Bowel %s"), e.MinApp)).FontSize(12).TextColor(p.mute).
 					Tooltip(i18n.T("这款皮肤要更新版本的 Bowel 才能正确显示", "This skin needs a newer Bowel to draw right"))
 			case has:
-				btn(c.Key("gallery-update-"+e.ID), p, fmt.Sprintf(i18n.T("更新到 %s", "Update to %s"), e.Version)).OnClick(func() { u.installSkin(st, e) })
+				btn(c.Key("gallery-update-"+e.ID), p, fmt.Sprintf(i18n.T("更新到 %s", "Update to %s"), e.Version)).OnClick(func() { u.installSkin(st, e, false) })
 			default:
-				btn(c.Key("gallery-install-"+e.ID), p, i18n.T("下载", "Download")).OnClick(func() { u.installSkin(st, e) })
+				btn(c.Key("gallery-install-"+e.ID), p, i18n.T("下载", "Download")).OnClick(func() { u.installSkin(st, e, false) })
 			}
 			ui.Box(c).Grow(1)
 			if has && !pk.Dev {

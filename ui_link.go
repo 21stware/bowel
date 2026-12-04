@@ -31,6 +31,13 @@ func (a *App) onOpenURL(raw string) {
 	if a.leaving || a.isQuitting() {
 		return
 	}
+	if id, ok := skinLinkID(raw); ok {
+		log.Println("link: open skin", id)
+		if u := a.uiRef(); u != nil {
+			u.openSkinLink(id) // ui_skin_link.go
+		}
+		return
+	}
 	l, err := provider.ParseAddLink(raw)
 	// The link is not logged: a subscription's address carries its token.
 	if err != nil {
