@@ -46,7 +46,8 @@ class BowelApp extends StatelessWidget {
       title: 'Bowel',
       theme: ThemeData(fontFamily: systemFamily, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent),
       builder: (context, child) => _Canvas(child: child!),
-      home: AnimatedBuilder(animation: app, builder: (context, _) => _Root(app: app, ready: ready)),
+      // the gallery installing or removing a pack redraws too
+      home: AnimatedBuilder(animation: Listenable.merge([app, SkinRegistry.instance]), builder: (context, _) => _Root(app: app, ready: ready)),
     );
   }
 }
