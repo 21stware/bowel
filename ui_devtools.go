@@ -5,6 +5,8 @@ package main
 
 import (
 	"fmt"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -141,8 +143,72 @@ func (u *UI) modeToolsLine(c *ui.Context, p *pal) {
 	})
 }
 
-// toolsSection is the section of the expanded 模式 cell: a tool to a row,
-// with what it is doing and what can be done about it.
+// The columns that the tools' rows and the sources' rows share, so that
+// the two lists line up: name and why, the state, the buttons.
+const (
+	colState = 76
+	colActs  = 206
+	colGap   = 14
+)
+
+// toolsUI is what the tools' section keeps between frames: the change
+// being looked at before it is written, and what the tests found.
+type toolsUI struct {
+	preview toolPreview
+	checks  *toolChecks
+}
+
+type toolPreview struct {
+	open   bool
+	tool   devtools.Tool
+	change devtools.Change
+	err    string
+}
+
+// toolChecks are the tests running and done. They finish on another
+// goroutine, hence the lock.
+type toolChecks struct {
+	mu      sync.Mutex
+	running map[string]bool
+	done    map[string]toolCheck
+}
+
+// toolCheck is a test's result, and the state the tool was in: when that
+// changes, the result no longer says anything about it.
+type toolCheck struct {
+	state string
+	check devtools.Check
+}
+
+func (h *homeUI) toolChecks() *toolChecks {
+	if h.tools.checks == nil {
+		h.tools.checks = &toolChecks{running: map[string]bool{}, done: map[string]toolCheck{}}
+	}
+	return h.tools.checks
+}
+
+func (k *toolChecks) get(id string) (running bool, done toolCheck, ok bool) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	done, ok = k.done[id]
+	return k.running[id], done, ok
+}
+
+func (k *toolChecks) clear() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	clear(k.done)
+}
+
+// The app's side of a preview, a write and a test; tests put their own.
+var (
+	planTool   = func(u *UI, id, kind string) (devtools.Change, error) { return u.app.planTool(id, kind) }
+	commitTool = func(u *UI, c devtools.Change) error { return u.app.commitTool(c) }
+	testTool   = func(u *UI, id string) devtools.Check { return u.app.testTool(id) }
+)
+
+// toolsSection is the section of the expanded 模式 cell: a head with what
+// is missing and what can be done to all, then a tool to a row.
 func (u *UI) toolsSection(c *ui.Context, p *pal) {
 	if !devtools.Supported() {
 		return
@@ -153,7 +219,7 @@ func (u *UI) toolsSection(c *ui.Context, p *pal) {
 		go u.app.refreshTools()
 	}
 	list, miss := u.snap.Tools, toolsMissing(u.snap.Tools)
-	line, col := i18n.T("开发工具都已接入流量", "All developer tools are on the proxy"), p.ink
+	line, col := i18n.T("开发工具都已接入流量", "All developer tools are on the proxy"), p.ink2
 	if len(miss) > 0 {
 		line, col = fmt.Sprintf(i18n.T("%d 个开发工具未接入流量", "%d developer tools aren't on the proxy"), len(miss)), p.warn
 	}
@@ -161,22 +227,116 @@ func (u *UI) toolsSection(c *ui.Context, p *pal) {
 	if h.toolsList {
 		label = i18n.T("收起", "Hide")
 	}
-	section(c, p, i18n.T("开发工具", "Developer tools"), "", func() {
-		ui.Text(c, line).FontSize(13).FontWeight(600).TextColor(col)
-	}, func() {
-		ui.Row(c).Gap(8).Children(func() {
-			u.toolsUndoAll(c, p)
-			btnChevron(c.Key("tools-toggle"), p, label, h.toolsList).OnClick(func() { h.toolsList = !h.toolsList })
-		})
+	u.toolPreviewDialog(c, p)
+	secHead(c.Key("tools-head"), p, i18n.T("开发工具", "Developer tools"), line, col, func() {
+		if u.pending("tools-detect") {
+			shimmer(ui.Text(c, i18n.T("正在检测…", "Detecting…")).FontSize(11.5).FontWeight(600).NoWrap(), true, p)
+		} else {
+			secLink(c.Key("tools-detect"), p, i18n.T("重新检测", "Detect again")).OnClick(func() { u.redetectTools() })
+		}
+		u.toolsUndoAll(c, p)
+		btnChevron(c.Key("tools-toggle"), p, label, h.toolsList).OnClick(func() { h.toolsList = !h.toolsList })
 	})
 	if !h.toolsList {
 		return
 	}
-	nested(c, p, func() {
-		for _, t := range list {
-			u.toolRow(c, p, t)
+	rowsCard(c.Key("tools"), p, func() {
+		for i, t := range list {
+			u.toolRow(c, p, t, i == 0)
 		}
 	})
+	ui.Row(c.Key("tools-foot")).Gap(4).Margin(8, 0, 0, 0).AlignItems(ui.Baseline).Wrap().Children(func() {
+		if absent := devtools.Absent(list); len(absent) > 0 {
+			ui.Text(c, i18n.T("没装的：", "Not installed: ")+strings.Join(absent, " · ")+"　·　").FontSize(11.5).TextColor(p.mute).NoWrap()
+		}
+		ui.Text(c, i18n.T("在终端里撤销全部：", "To undo all in a terminal: ")).FontSize(11.5).TextColor(p.mute).NoWrap()
+		ui.Text(c, "bowel devtools off").Font(actMono).FontSize(11.5).TextColor(p.ink2).NoWrap().Selectable()
+	})
+}
+
+// redetectTools reads the tools again; what the tests found goes, as it
+// may no longer hold.
+func (u *UI) redetectTools() {
+	u.home.toolChecks().clear()
+	if u.app == nil {
+		return
+	}
+	go func() {
+		u.app.redetectTools()
+		u.toast(fmt.Sprintf(i18n.T("已重新检测 %d 个开发工具", "Detected %d developer tools again"), len(u.app.toolsView())))
+	}()
+}
+
+// secHead is the head of a section of the expanded 模式 cell: its kicker,
+// a sentence, and its controls on the right.
+func secHead(c *ui.Context, p *pal, title, line string, col ui.Color, controls func()) {
+	ui.Row(c).Gap(10).Margin(22, 0, 8, 0).AlignItems(ui.Center).Children(func() {
+		kicker(c, p, title).NoWrap()
+		ui.Text(c, line).FontSize(12).FontWeight(600).TextColor(col).Grow(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
+		ui.Row(c).Gap(12).AlignItems(ui.Center).Shrink(0).Children(controls)
+	})
+}
+
+// secLink is a word to press in a section's head.
+func secLink(c *ui.Context, p *pal, label string) ui.Element {
+	b := ui.ButtonBase(c).Padding(4, 0)
+	col := p.ink
+	if b.Hovered() {
+		col = p.ink2
+	}
+	return b.Children(func() { p.word(c, label).FontSize(11.5).FontWeight(600).TextColor(col).NoWrap() })
+}
+
+// rowsCard is the card that a section's rows sit in.
+func rowsCard(c *ui.Context, p *pal, rows func()) {
+	ui.Column(c).Radius(p.r(11)).Background(p.card).Border(1, p.hair).Clip().Children(rows)
+}
+
+// gridRow is one row on the shared columns: name and what it is, state,
+// buttons, then a line under all three and whatever opens under it.
+func gridRow(c *ui.Context, p *pal, first bool, name, sub string, state func(), acts func(), under func()) {
+	r := ui.Column(c).Padding(9, 14)
+	if !first {
+		r.BorderWidth(1, 0, 0, 0).BorderColor(p.hair2)
+	}
+	r.Children(func() {
+		ui.Row(c).Gap(colGap).AlignItems(ui.Center).MinHeight(26).Children(func() {
+			ui.Row(c).Gap(7).AlignItems(ui.Baseline).Grow(1).Basis(0).MinWidth(0).Children(func() {
+				disp(ui.Text(c, name), p).FontSize(13).FontWeight(700).TextColor(p.ink).NoWrap()
+				if sub != "" {
+					ui.Text(c, sub).FontSize(11.5).TextColor(p.mute).SingleLine().MinWidth(0).Shrink(1)
+				}
+			})
+			ui.Column(c).Width(colState).Shrink(0).Children(state)
+			ui.Row(c).MinWidth(colActs).Shrink(0).Gap(6).Justify(ui.End).AlignItems(ui.Center).Children(acts)
+		})
+		if under != nil {
+			under()
+		}
+	})
+}
+
+// tb is a row's small round button; primary is the one to press.
+func tb(c *ui.Context, p *pal, label string, primary bool) ui.Element {
+	return tbIn(c, p, label, primary, false)
+}
+
+func tbIn(c *ui.Context, p *pal, label string, primary, warn bool) ui.Element {
+	b := ui.ButtonBase(c).Padding(3, 10).Radius(p.r(999))
+	col := p.ink
+	switch {
+	case warn:
+		b.Background(p.warn)
+		col = ui.RGB(255, 255, 255)
+	case primary:
+		b.Background(p.ink)
+		col = p.paper
+	case b.Hovered():
+		b.Background(p.hair2).Border(1, p.hair)
+	default:
+		b.Border(1, p.hair)
+	}
+	return b.Children(func() { p.word(c, label).FontSize(12).FontWeight(600).TextColor(col).NoWrap() })
 }
 
 func (u *UI) toolsUndoAll(c *ui.Context, p *pal) {
@@ -196,7 +356,7 @@ func (u *UI) toolsUndoAll(c *ui.Context, p *pal) {
 	if h.toolsArmed {
 		label = i18n.T("再点一次，会重启 Colima", "Press again; Colima will restart")
 	}
-	shimmer(btn(c.Key("tools-undo"), p, label).OnClick(func() {
+	shimmer(secLink(c.Key("tools-undo"), p, label).OnClick(func() {
 		if restarts && !h.toolsArmed {
 			h.toolsArmed = true
 			return
@@ -206,19 +366,76 @@ func (u *UI) toolsUndoAll(c *ui.Context, p *pal) {
 	}), u.pending("tools"), p)
 }
 
-func (u *UI) toolRow(c *ui.Context, p *pal, t devtools.Tool) {
-	ui.Row(c.Key(t.ID)).Gap(14).Padding(10, 0).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
-		ui.Column(c).Width(220).Shrink(0).Gap(1).Children(func() {
-			disp(ui.Text(c, toolName(t.ID)), p).FontSize(15).FontWeight(700).TextColor(p.ink).MaxLines(1).Ellipsis("…")
-			ui.Text(c, toolSubOf(t)).FontSize(11.5).TextColor(p.mute).MaxLines(1).Ellipsis("…")
+func (u *UI) toolRow(c *ui.Context, p *pal, t devtools.Tool, first bool) {
+	running, done, tested := u.home.toolChecks().get(t.ID)
+	tested = tested && done.state == t.State
+	ui.Column(c.Key(t.ID)).Children(func() {
+		gridRow(c, p, first, toolName(t.ID), toolSubOf(t), func() {
+			ui.Text(c, toolStateWord(t.State)).FontSize(12).FontWeight(600).TextColor(p.toolStateColor(t.State)).MaxLines(2)
+		}, func() {
+			u.toolActions(c, p, t, running)
+		}, func() {
+			why, col := u.toolWhy(t), p.mute
+			if tested {
+				why, col = checkWord(done.check), p.checkColor(done.check)
+			}
+			if running {
+				why = ""
+			}
+			if why != "" {
+				ui.Text(c, why).FontSize(11.5).TextColor(col).Margin(2, 0, 0, 0).MaxLines(2).Ellipsis("…").Tooltip(why)
+			}
 		})
-		ui.Text(c, toolStateWord(t.State)).FontSize(12.5).FontWeight(600).TextColor(p.toolStateColor(t.State)).NoWrap().Grow(1).Tooltip(u.toolWhy(t))
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() { u.toolActions(c, p, t) })
 	})
 }
 
+func (p *pal) checkColor(k devtools.Check) ui.Color {
+	if k.OK() {
+		return p.good
+	}
+	return p.warn
+}
+
+// checkWord is what a test found, in a sentence.
+func checkWord(k devtools.Check) string {
+	took := fmt.Sprintf("%.1f s", k.Took.Seconds())
+	switch k.Result {
+	case devtools.CheckOK:
+		return fmt.Sprintf(i18n.T("✓ %s 经 Bowel（%s）成功 · %s", "✓ %s went through Bowel (%s) · %s"), k.What, k.Via, took)
+	case devtools.CheckDirect:
+		return fmt.Sprintf(i18n.T("✗ %s 没有经过 Bowel，直接连了出去", "✗ %s didn't go through Bowel; it connected directly"), k.What)
+	case devtools.CheckElsewhere:
+		return fmt.Sprintf(i18n.T("✗ %s 连到了 %s，不是 Bowel 的端口", "✗ %s connected to %s, which isn't Bowel's port"), k.What, k.Via)
+	case devtools.CheckFailed:
+		return fmt.Sprintf(i18n.T("✗ %s 到了 Bowel，但没有成功：%s", "✗ %s reached Bowel but failed: %s"), k.What, k.Detail)
+	}
+	return fmt.Sprintf(i18n.T("✗ 没测成：%s", "✗ Couldn't test: %s"), k.Detail)
+}
+
+// testToolNow runs a tool's test in the background.
+func (u *UI) testToolNow(t devtools.Tool) {
+	k := u.home.toolChecks()
+	k.mu.Lock()
+	if k.running[t.ID] {
+		k.mu.Unlock()
+		return
+	}
+	k.running[t.ID] = true
+	k.mu.Unlock()
+	go func() {
+		r := testTool(u, t.ID)
+		k.mu.Lock()
+		delete(k.running, t.ID)
+		k.done[t.ID] = toolCheck{state: t.State, check: r}
+		k.mu.Unlock()
+		if u.win != nil {
+			u.win.Update(func() {})
+		}
+	}()
+}
+
 // toolActions are the row's buttons, or why there are none.
-func (u *UI) toolActions(c *ui.Context, p *pal, t devtools.Tool) {
+func (u *UI) toolActions(c *ui.Context, p *pal, t devtools.Tool, testing bool) {
 	if u.pending("tool:" + t.ID) {
 		word := i18n.T("正在写入…", "Writing…")
 		if t.Restart {
@@ -227,29 +444,36 @@ func (u *UI) toolActions(c *ui.Context, p *pal, t devtools.Tool) {
 		shimmer(ui.Text(c, word).FontSize(12).TextColor(p.ink2).NoWrap(), true, p)
 		return
 	}
+	if testing {
+		shimmer(ui.Text(c, i18n.T("正在测试…", "Testing…")).FontSize(12).TextColor(p.ink2).NoWrap(), true, p)
+		return
+	}
 	if t.ID == devtools.Shell {
-		btn(c.Key("copy"), p, i18n.T("复制命令", "Copy command")).Tooltip(i18n.T("只影响贴入的那个终端窗口", "Only the terminal window you paste it into")).OnClick(func() {
+		tb(c.Key("copy"), p, i18n.T("复制命令", "Copy command"), false).Tooltip(i18n.T("只影响贴入的那个终端窗口", "Only the terminal window you paste it into")).OnClick(func() {
 			c.WriteClipboard(u.snap.Dev.Exports)
 			u.toast(i18n.T("已复制代理命令", "Proxy command copied"))
 		})
 	}
+	if t.State == devtools.On && devtools.Testable(t.ID) {
+		tb(c.Key("test"), p, i18n.T("测试", "Test"), false).Tooltip(i18n.T("真的发一次请求，看它是不是经过 Bowel", "Send a real request and see whether it goes through Bowel")).OnClick(func() { u.testToolNow(t) })
+	}
 	var acted bool
-	action := func(kind, label string) {
+	action := func(kind, label string, preview bool) {
 		if kind == "" {
 			return
 		}
 		acted = true
-		u.toolButton(c, p, t, kind, label)
+		u.toolButton(c, p, t, kind, label, preview)
 	}
 	action(t.ProxyAction(), map[string]string{
 		devtools.KindApply:  i18n.T("接入", "Connect"),
 		devtools.KindUpdate: i18n.T("更新地址", "Update address"),
 		devtools.KindUndo:   i18n.T("恢复代理", "Restore proxy"),
-	}[t.ProxyAction()])
+	}[t.ProxyAction()], true)
 	action(t.DirectAction(), map[string]string{
 		devtools.KindUndo:   i18n.T("撤销", "Undo"),
 		devtools.KindDirect: i18n.T("改为直连", "Make direct"),
-	}[t.DirectAction()])
+	}[t.DirectAction()], t.DirectAction() == devtools.KindDirect)
 	if acted || t.ID == devtools.Shell {
 		return
 	}
@@ -261,20 +485,25 @@ func (u *UI) toolActions(c *ui.Context, p *pal, t devtools.Tool) {
 	}
 }
 
-// toolButton does its change on the click, except one that restarts Colima
-// and so stops the containers, which asks for a second click.
-func (u *UI) toolButton(c *ui.Context, p *pal, t devtools.Tool, kind, label string) {
+// toolButton does its change. One that writes a tool's config first shows
+// what it will write; one that restarts Colima, and so stops the
+// containers, first asks for a second click.
+func (u *UI) toolButton(c *ui.Context, p *pal, t devtools.Tool, kind, label string, preview bool) {
 	h := &u.home
 	armed := t.Restart && h.toolArmed == t.ID+kind
 	if armed {
 		label = i18n.T("再点一次，会重启 Colima", "Press again; Colima will restart")
 	}
-	b := btn(c.Key(kind), p, label).OnClick(func() {
+	b := tbIn(c.Key(kind), p, label, kind == devtools.KindApply || kind == devtools.KindUpdate, armed).OnClick(func() {
 		if t.Restart && !armed {
 			h.toolArmed = t.ID + kind
 			return
 		}
 		h.toolArmed = ""
+		if preview {
+			u.previewTool(t, kind)
+			return
+		}
 		u.do(func() error { return u.app.changeTool(t.ID, kind) })
 	})
 	switch {
@@ -283,6 +512,99 @@ func (u *UI) toolButton(c *ui.Context, p *pal, t devtools.Tool, kind, label stri
 		b.Tooltip(i18n.T("Bowel 不运行时，这个工具会连不上代理", "When Bowel isn't running, this tool can't reach the proxy"))
 	case t.Guard == devtools.GuardAuto:
 		b.Tooltip(i18n.T("Bowel 不运行时自动直连，不受影响", "When Bowel isn't running, it connects directly"))
+	}
+}
+
+// previewTool works out what a change will write and shows it; nothing is
+// written until 写入.
+func (u *UI) previewTool(t devtools.Tool, kind string) {
+	ch, err := planTool(u, t.ID, kind)
+	pv := toolPreview{open: true, tool: t, change: ch}
+	if err != nil {
+		pv.err = err.Error()
+	}
+	u.home.tools.preview = pv
+}
+
+// diffContext is how many unchanged lines show around a change.
+const diffContext = 2
+
+func (u *UI) toolPreviewDialog(c *ui.Context, p *pal) {
+	pv := &u.home.tools.preview
+	if !pv.open {
+		return
+	}
+	t := pv.tool
+	ui.Modal(c.Key("tool-preview"), &pv.open, func() {
+		ui.Column(c).Gap(10).Width(520).Children(func() {
+			disp(ui.Text(c, fmt.Sprintf(i18n.T("%s：写入前看一下", "%s: look before it's written"), toolName(t.ID))), p).FontSize(18).FontWeight(700).TextColor(p.ink)
+			switch {
+			case pv.err != "":
+				ui.Text(c, pv.err).FontSize(12.5).TextColor(p.warn)
+			case len(pv.change.Files) == 0:
+				ui.Text(c, i18n.T("文件里已经是这样了，不用改。", "The file already says this; there's nothing to change.")).FontSize(12.5).TextColor(p.ink2)
+			}
+			ui.Scroll(c.Key("diffs")).MaxHeight(340).Children(func() {
+				for _, f := range pv.change.Files {
+					ui.Column(c.Key(f.File)).Gap(6).Margin(0, 0, 8, 0).Children(func() {
+						ui.Row(c).Gap(4).AlignItems(ui.Baseline).Children(func() {
+							ui.Text(c, i18n.T("会改 ", "Changes ")).FontSize(12.5).TextColor(p.ink2).NoWrap()
+							ui.Text(c, f.File).Font(actMono).FontSize(12).TextColor(p.ink).NoWrap()
+						})
+						diffBox(c, p, f.Diff(diffContext))
+					})
+				}
+			})
+			if t.Restart && len(pv.change.Files) > 0 {
+				ui.Text(c, i18n.T("Colima 会重启，正在运行的容器会停下。", "Colima will restart, and the running containers will stop.")).FontSize(12.5).FontWeight(600).TextColor(p.warn)
+			}
+			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Justify(ui.End).Children(func() {
+				if pv.err != "" || len(pv.change.Files) == 0 {
+					btn(c.Key("preview-close"), p, i18n.T("关闭", "Close")).OnClick(func() { pv.open = false })
+					return
+				}
+				btn(c.Key("preview-cancel"), p, i18n.T("取消", "Cancel")).OnClick(func() { pv.open = false })
+				ok := i18n.T("写入", "Write")
+				if t.Restart {
+					ok = i18n.T("写入并重启 Colima", "Write and restart Colima")
+				}
+				ch := pv.change
+				pill(c.Key("preview-ok"), p, ok, true).OnClick(func() {
+					pv.open = false
+					u.home.toolChecks().clear()
+					u.do(func() error { return commitTool(u, ch) })
+				})
+			})
+		})
+	})
+}
+
+// diffBox is a file's change, a line to a row: removed lines red, added
+// green, a … where unchanged lines are left out.
+func diffBox(c *ui.Context, p *pal, lines []devtools.DiffLine) {
+	// A line is never broken: long ones scroll sideways, as in a terminal.
+	ui.ScrollHorizontal(c).Padding(8, 0).Radius(p.r(8)).Background(p.card).Border(1, p.hair).Children(func() {
+		ui.Column(c).MinWidth(0).Children(func() { diffLinesOf(c, p, lines) })
+	})
+}
+
+func diffLinesOf(c *ui.Context, p *pal, lines []devtools.DiffLine) {
+	for i, l := range lines {
+		text, col := string(l.Op)+" "+l.Text, p.ink2
+		row := ui.Row(c.Key(fmt.Sprint(i))).Padding(0, 12)
+		switch l.Op {
+		case '+':
+			col = p.good
+			row.Background(p.good.Alpha(.09))
+		case '-':
+			col = p.signal
+			row.Background(p.signal.Alpha(.08))
+		case '…':
+			text, col = "…", p.mute
+		}
+		row.Children(func() {
+			ui.Text(c, text).Font(actMono).FontSize(11.5).LineHeight(1.65).TextColor(col).NoWrap().Selectable()
+		})
 	}
 }
 
