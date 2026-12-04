@@ -7,7 +7,7 @@ package bridge
 // skins.remove). These calls work before the core starts, as the gallery
 // has nothing to do with it.
 //
-//	skins.index     {dir, appVersion, builtin}       → {packs: [galleryPack]}
+//	skins.index     {dir, appVersion, builtin}       → {packs: [galleryPack]}, each with cover{light, dark}
 //	skins.installed {dir}                            → [installedPack]
 //	skins.install   {dir, appVersion, builtin, id}   → {id, version, dir}
 //	skins.remove    {dir, builtin, id}               → null
@@ -49,6 +49,9 @@ var skinIndexOverride = false
 type galleryPack struct {
 	skingallery.Entry
 	PreviewURLs map[string]string `json:"previewUrls"` // absolute
+	// Cover is the card's image by appearance, {light, dark}: the app
+	// wearing the pack (Entry.Cover). Missing when the pack has none.
+	Cover map[string]string `json:"cover"`
 	// State is what the screen offers: "install", "update" (installed, or
 	// built in, and the index has newer), "installed", "builtin", or
 	// "tooNew" (minApp is newer than the app).
@@ -176,6 +179,12 @@ func galleryPacks(s *skingallery.Store, idx *skingallery.Index) []galleryPack {
 		for name := range e.Previews {
 			if u := s.Preview(e, name); u != "" {
 				g.PreviewURLs[name] = u
+			}
+		}
+		g.Cover = map[string]string{}
+		for look, dark := range map[string]bool{"light": false, "dark": true} {
+			if u := g.PreviewURLs[e.Cover(dark)]; u != "" {
+				g.Cover[look] = u
 			}
 		}
 		newer := g.Installed != "" && skingallery.Compare(e.Version, g.Installed) > 0

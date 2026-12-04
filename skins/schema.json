@@ -425,6 +425,27 @@
       ],
       "description": "rotate only, in a frames layer: deg·sin(2πt/period + phase)."
     },
+    "blink": {
+      "type": "object",
+      "properties": {
+        "blink": {
+          "description": "[a, b]: a on even twinkle phases, b on odd ones (a cursor). Only for alpha, in a twinkle layer.",
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "minItems": 2,
+          "maxItems": 2
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "blink"
+      ],
+      "description": "An alpha that blinks."
+    },
     "varying": {
       "description": "A value that varies per copy (rand, pick) or over time (twinkle).",
       "anyOf": [
@@ -436,6 +457,9 @@
         },
         {
           "$ref": "#/$defs/twinkle"
+        },
+        {
+          "$ref": "#/$defs/blink"
         }
       ]
     },
@@ -676,12 +700,12 @@
       ]
     },
     "posString": {
-      "description": "\"37%\" (of the width for x, height for y), \"100% - 38\" (a percentage plus or minus DIPs·k), or \"%max 50\" (50% of the rectangle's larger side). Nothing else is allowed in the string.",
+      "description": "\"37%\" (of the width for x, height for y), \"100% - 38\" (a percentage plus or minus DIPs·k), \"%max 50\" (50% of the rectangle's larger side) or \"%min 40\" (40% of its smaller side). Nothing else is allowed in the string.",
       "type": "string",
-      "pattern": "^(-?[0-9]+(\\.[0-9]+)?%(\\s*[+-]\\s*[0-9]+(\\.[0-9]+)?)?|%max\\s+[0-9]+(\\.[0-9]+)?)$"
+      "pattern": "^(-?[0-9]+(\\.[0-9]+)?%(\\s*[+-]\\s*[0-9]+(\\.[0-9]+)?)?|%(max|min)\\s+[0-9]+(\\.[0-9]+)?)$"
     },
     "position": {
-      "description": "A position or size: a number of DIPs (× the drawing's scale k), a percentage string (\"37%\", \"100% - 38\", \"%max 50\"), a reference, or a varying value.",
+      "description": "A position or size: a number of DIPs (× the drawing's scale k), a percentage string (\"37%\", \"100% - 38\", \"%max 50\", \"%min 40\"), a reference, or a varying value.",
       "anyOf": [
         {
           "type": "number"
@@ -817,6 +841,16 @@
           "type": "number",
           "minimum": 0
         },
+        "maxWidth": {
+          "description": "Only when the area is narrower than this many DIPs.",
+          "type": "number",
+          "minimum": 0
+        },
+        "minHeight": {
+          "description": "Only when the area is at least this many DIPs tall.",
+          "type": "number",
+          "minimum": 0
+        },
         "platform": {
           "description": "Only on the desktop app or only on the phones.",
           "enum": [
@@ -848,7 +882,7 @@
           "description": "[x, y]: where the item's local origin goes, in the enclosing rectangle."
         },
         "scale": {
-          "description": "A number, [sx, sy], \"%max N\" (N% of the area's larger side divided by the symbol's unit), or a layer-style {by, ref, min, max} on a group.",
+          "description": "A number, [sx, sy] (each a number, or a percentage of the area, which is absolute: [\"100%\", \"100%\"] stretches a path drawn in a 0-1 box over the area), \"%max N\" or \"%min N\" (N% of the area's larger or smaller side divided by the symbol's unit), or a layer-style {by, ref, min, max} on a group.",
           "anyOf": [
             {
               "$ref": "#/$defs/number"
@@ -857,10 +891,24 @@
               "type": "array",
               "prefixItems": [
                 {
-                  "$ref": "#/$defs/number"
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/number"
+                    },
+                    {
+                      "$ref": "#/$defs/posString"
+                    }
+                  ]
                 },
                 {
-                  "$ref": "#/$defs/number"
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/number"
+                    },
+                    {
+                      "$ref": "#/$defs/posString"
+                    }
+                  ]
                 }
               ],
               "minItems": 2,
@@ -868,7 +916,7 @@
             },
             {
               "type": "string",
-              "pattern": "^%max\\s+[0-9]+(\\.[0-9]+)?$"
+              "pattern": "^%(max|min)\\s+[0-9]+(\\.[0-9]+)?$"
             },
             {
               "$ref": "#/$defs/layerScale"
@@ -1323,7 +1371,7 @@
       "unevaluatedProperties": false
     },
     "item_dots": {
-      "description": "A halftone screen.",
+      "description": "A halftone screen; rows are staggered by half a step.",
       "allOf": [
         {
           "$ref": "#/$defs/itemCommon"
@@ -1348,6 +1396,14 @@
             "angle": {
               "description": "Degrees the screen is turned.",
               "type": "number"
+            },
+            "center": {
+              "$ref": "#/$defs/point",
+              "description": "With reach: dots shrink away from here, as r·(1 - d)² at distance d·reach, and are gone beyond reach."
+            },
+            "reach": {
+              "$ref": "#/$defs/position",
+              "description": "With center: how far the dots go."
             },
             "alpha": {
               "description": "0-1, multiplied into everything the item draws. May twinkle.",
@@ -1379,10 +1435,9 @@
               "const": "grain"
             },
             "amount": {
-              "description": "0-1, how much of the area is speckled.",
+              "description": "DIP² of the area per speck: larger is sparser.",
               "type": "number",
-              "minimum": 0,
-              "maximum": 1
+              "exclusiveMinimum": 0
             },
             "color": {
               "$ref": "#/$defs/color",
@@ -1605,7 +1660,7 @@
       "unevaluatedProperties": false
     },
     "item_scatter": {
-      "description": "count copies of item, placed by hash.",
+      "description": "count copies of item (or one per density DIP²), placed by hash, in region or the whole area.",
       "allOf": [
         {
           "$ref": "#/$defs/itemCommon"
@@ -1616,17 +1671,22 @@
               "const": "scatter"
             },
             "count": {
-              "description": "How many copies.",
+              "description": "How many copies; with density, the fewest (0 for none beyond density's).",
               "type": "integer",
-              "minimum": 1,
+              "minimum": 0,
               "maximum": 4000
             },
             "seed": {
               "description": "Offsets the hash so that two scatters with the same count don't land on the same spots.",
               "type": "integer"
             },
+            "density": {
+              "description": "DIP² of the region per copy, so a bigger area gets more copies (at most 4000). Give density or count, or both.",
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
             "region": {
-              "description": "Where copies go: {\"rect\": [x0, y0, x1, y1]} (positions) or {\"polygon\": [[x, y], …]} (local units; a point outside is tried again with the next hash).",
+              "description": "Where copies go (default the whole area): {\"rect\": [x0, y0, x1, y1]} (positions) or {\"polygon\": [[x, y], …]} (local units; a point outside is tried again with the next hash).",
               "oneOf": [
                 {
                   "type": "object",
@@ -1684,8 +1744,6 @@
             }
           },
           "required": [
-            "count",
-            "region",
             "item"
           ]
         }
@@ -1883,13 +1941,25 @@
               "maxItems": 2
             },
             "points": {
-              "description": "Instead of depth: [[fraction across, height], …], hills through each point.",
+              "description": "Instead of depth: [[fraction across, height], …], hills through each point; a height may be a percentage string of the area.",
               "type": "array",
               "items": {
                 "type": "array",
-                "items": {
-                  "type": "number"
-                },
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "$ref": "#/$defs/posString"
+                      }
+                    ]
+                  }
+                ],
                 "minItems": 2,
                 "maxItems": 2
               },

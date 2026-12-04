@@ -462,3 +462,32 @@ func TestBuiltinUpdate(t *testing.T) {
 		t.Errorf("the bundled paper is removed: %v", err)
 	}
 }
+
+// TestCover: the gallery's cover is the app wearing the pack, in the
+// appearance in use when there is one, and an older index's window
+// preview otherwise.
+func TestCover(t *testing.T) {
+	e := func(names ...string) Entry {
+		m := map[string]string{}
+		for _, n := range names {
+			m[n] = "previews/x/" + n + ".png"
+		}
+		return Entry{Previews: m}
+	}
+	for _, c := range []struct {
+		e    Entry
+		dark bool
+		want string
+	}{
+		{e("app-light", "app-dark", "window-light", "window-dark"), false, "app-light"},
+		{e("app-light", "app-dark", "window-light", "window-dark"), true, "app-dark"},
+		{e("app-dark", "window-light", "window-dark"), false, "app-dark"},
+		{e("window-light", "window-dark"), true, "window-dark"},
+		{e("card-light"), true, "card-light"},
+		{e(), false, ""},
+	} {
+		if got := c.e.Cover(c.dark); got != c.want {
+			t.Errorf("Cover(%v) of %v = %q, want %q", c.dark, c.e.Previews, got, c.want)
+		}
+	}
+}

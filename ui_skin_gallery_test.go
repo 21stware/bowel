@@ -8,6 +8,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -65,7 +67,7 @@ func newTestGallery(t *testing.T, packs []testPack) *testGallery {
 		os.WriteFile(filepath.Join(skinsDir, pk.id, "skin.json"), b, 0o644)
 		if pk.look != "" {
 			for _, dark := range []bool{false, true} {
-				name := map[bool]string{false: "window-light", true: "window-dark"}[dark]
+				name := map[bool]string{false: "app-light", true: "app-dark"}[dark]
 				p := filepath.Join(previews, "previews", pk.id, name+".png")
 				os.MkdirAll(filepath.Dir(p), 0o755)
 				writePreview(t, p, pk.look, dark)
@@ -95,7 +97,7 @@ func writePreview(t *testing.T, path, look string, dark bool) {
 	u := fixtureUI()
 	u.snap.Settings = settings.Defaults.Clone()
 	skinPick(&u.snap.Settings, look)
-	tt := ui.NewTesterWith(u.view, 1060, 680, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+	tt := ui.NewTesterWith(u.view, 1280, 800, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Advance(time.Second)
 	f, err := os.Create(path)
 	if err != nil {
@@ -200,6 +202,19 @@ func TestSkinGalleryInstallRemove(t *testing.T) {
 		t.Errorf("the card doesn't say 已下载, or no toast: %q", tt.Texts())
 	}
 	shot(t, tt, "skin-gallery-2-installed")
+	// The card's 删除 asks too.
+	if err := tt.Click("删除"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("确认删除") || len(st.Installed()) != 1 {
+		t.Fatalf("the card's 删除 doesn't ask first: %q", tt.Texts())
+	}
+	shot(t, tt, "skin-gallery-2-card-confirm")
+	if err := tt.Click("取消"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 
 	if err := tt.Click("关闭"); err != nil {
 		t.Fatal(err)
@@ -219,7 +234,37 @@ func TestSkinGalleryInstallRemove(t *testing.T) {
 		}
 	}
 
+	// 删除 asks first, naming the skin, and removes nothing until confirmed.
+	const asks = "「蓝图 Pro」会从这台电脑删除，之后可以在皮肤库重新下载"
 	if err := tt.Click("删除"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText(asks) || !tt.HasText("确认删除") || !tt.HasText("取消") {
+		t.Fatalf("删除 doesn't ask first: %q", tt.Texts())
+	}
+	if len(st.Installed()) != 1 || skinGal.busy["blueprint-pro"] != "" {
+		t.Fatal("removed on the first press")
+	}
+	shot(t, tt, "skin-gallery-4-confirm")
+	if err := tt.Click("取消"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if tt.HasText(asks) || len(st.Installed()) != 1 {
+		t.Fatalf("取消 doesn't step back: %q", tt.Texts())
+	}
+	// Left alone, it stops asking.
+	tt.Click("删除")
+	tt.Frame()
+	tt.Advance(skinConfirmFor + time.Second)
+	tt.Frame()
+	if tt.HasText(asks) || tt.HasText("确认删除") || len(st.Installed()) != 1 {
+		t.Fatalf("still asking after %v: %q", skinConfirmFor, tt.Texts())
+	}
+	tt.Click("删除")
+	tt.Frame()
+	if err := tt.Click("确认删除"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -236,7 +281,63 @@ func TestSkinGalleryInstallRemove(t *testing.T) {
 	if !tt.HasText("已删除「蓝图 Pro」") {
 		t.Error("no toast says it was removed")
 	}
-	shot(t, tt, "skin-gallery-4-removed")
+	shot(t, tt, "skin-gallery-5-removed")
+}
+
+// TestSkinGalleryRevertAsks: a newer version of a built-in pack, from the
+// gallery, goes back to the built-in one only on a confirmed 还原内置.
+func TestSkinGalleryRevertAsks(t *testing.T) {
+	g := newTestGallery(t, []testPack{{id: "paper", version: "2.0.0", minApp: "0.4.0", accent: "#5B7A1E",
+		names: map[string]any{"zh": "纸墨", "en": "Paper"}, notes: map[string]any{"en": "x"}, tags: []any{}}})
+	schema, _ := skingallery.CompileSchema(skinfiles.Schema)
+	st := &skingallery.Store{
+		Dir: filepath.Join(g.root, "config", "skins"), IndexURL: g.srv.URL + "/skins/index.json", PublicKey: g.pub,
+		AppVersion: "0.4.13", Builtin: settings.Skins, Schema: schema, Registry: &packRegistry{},
+		BuiltinVersion: func(string) string { return "1.0.0" },
+	}
+	idx, err := st.Fetch(bg())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := st.Install(bg(), idx.Packs[0]); err != nil {
+		t.Fatal(err)
+	}
+	defer func(s *skingallery.Store) { skinStoreP = s }(skinStoreP)
+	skinStoreP = st
+	skinGal = skinGalleryUI{}
+	defer func() { skinGal = skinGalleryUI{} }()
+	updates := make(chan func(), 4)
+	defer func(f func(*UI, func())) { galleryUpdate = f }(galleryUpdate)
+	galleryUpdate = func(_ *UI, fn func()) { updates <- fn }
+	defer i18n.Set("zh")
+	i18n.Set("zh")
+
+	u := fixtureUI()
+	u.snap.Settings = settings.Defaults.Clone()
+	tt := ui.NewTesterWith(u.settingsView, 900, 1180, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	tt.Advance(time.Second)
+	if err := tt.Click("还原内置"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	tt.Frame()
+	if !tt.HasText("删除下载的「纸墨」2.0.0，换回内置的版本") || !tt.HasText("确认还原") {
+		t.Fatalf("还原内置 doesn't ask first: %q", tt.Texts())
+	}
+	if !st.Has("paper") || !fileExists(filepath.Join(st.Dir, "paper", "skin.json")) {
+		t.Fatal("reverted on the first press")
+	}
+	if err := tt.Click("确认还原"); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case fn := <-updates:
+		fn()
+	case <-time.After(10 * time.Second):
+		t.Fatal("no removal")
+	}
+	if fileExists(filepath.Join(st.Dir, "paper", "skin.json")) {
+		t.Error("the downloaded paper stays")
+	}
 }
 
 // TestSkinGalleryRefusesForgedIndex: an index signed with another key is
@@ -278,8 +379,9 @@ func TestSkinGalleryRefusesForgedIndex(t *testing.T) {
 
 // TestSkinPreviews renders the gallery's previews of the packs in skins/
 // that the app draws already, when BOWEL_SKIN_PREVIEWS names a directory:
-// previews/<id>/window-light.png and window-dark.png there. CI uses it
-// until `bowel skin render` (internal/skinpack) draws any pack:
+// previews/<id>/app-light.png and app-dark.png there, the app's window
+// wearing each, which are the gallery's covers. CI uses it until
+// `bowel skin render --surface app` (internal/skinpack) draws any pack:
 //
 //	BOWEL_SKIN_PREVIEWS=build/previews go test -run SkinPreviews .
 func TestSkinPreviews(t *testing.T) {
@@ -290,6 +392,9 @@ func TestSkinPreviews(t *testing.T) {
 	dirs, _ := filepath.Glob("skins/*/skin.json")
 	for _, p := range dirs {
 		id := filepath.Base(filepath.Dir(p))
+		if only := os.Getenv("BOWEL_SKIN_PREVIEW_IDS"); only != "" && !slices.Contains(strings.Fields(only), id) {
+			continue
+		}
 		if !skinUsable(id) {
 			t.Logf("%s: not drawn by this app; bowel skin render will draw it", id)
 			continue
@@ -299,7 +404,7 @@ func TestSkinPreviews(t *testing.T) {
 			if f := k.fixed(); (f == "dark" && !dark) || (f == "light" && dark) {
 				continue
 			}
-			name := map[bool]string{false: "window-light", true: "window-dark"}[dark]
+			name := map[bool]string{false: "app-light", true: "app-dark"}[dark]
 			path := filepath.Join(out, "previews", id, name+".png")
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				t.Fatal(err)
@@ -309,3 +414,5 @@ func TestSkinPreviews(t *testing.T) {
 		}
 	}
 }
+
+func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }

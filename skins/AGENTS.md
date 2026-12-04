@@ -136,6 +136,8 @@ Textures go in a `static` layer of `surfaces.window`: baked once per size, so th
 }
 ```
 
+For a texture that should look as dense on a phone as on a wide window, give `density` (DIP² of the region per copy) instead of `count`: `{ "kind": "scatter", "density": 45000, "seed": 100, "item": … }`. Without `region` it covers the whole area. `{ "blink": [1, 0] }` is an alpha that switches on and off each twinkle step, like a cursor.
+
 ### 4. A symbol
 
 A drawing used more than once is a symbol: define it once in `symbols`, place it with `use`. Parameters (`params`) have defaults and are read as `"$param.name"`. `unit` is the symbol's natural size, so `"scale": "%max 5"` makes it 5% of the window's larger side.

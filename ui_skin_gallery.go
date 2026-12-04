@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -32,6 +33,59 @@ type skinGalleryUI struct {
 	// devErr is what the last save of a folder loaded for development
 	// failed with, by id.
 	devErr map[string]string
+	// confirm is the pack whose 删除 or 还原内置 asks to be pressed again,
+	// since confAt; it stops asking after skinConfirmFor, as Providers' 删除.
+	confirm string
+	confAt  time.Time
+}
+
+// skinConfirmFor is how long a pressed 删除 waits for 确认删除.
+const skinConfirmFor = 6 * time.Second
+
+// asking says whether id's removal waits for a second press, and has the
+// view redrawn when that stops.
+func (g *skinGalleryUI) asking(c *ui.Context, id string) bool {
+	if g.confirm != id {
+		return false
+	}
+	if left := skinConfirmFor - c.Now().Sub(g.confAt); left > 0 {
+		c.After(left)
+		return true
+	}
+	g.confirm = ""
+	return false
+}
+
+// removeText is what removing pk does, said on the step that confirms it.
+func removeText(st *skingallery.Store, id, name, version string) string {
+	if st.IsBuiltin(id) {
+		return fmt.Sprintf(i18n.T("删除下载的「%s」%s，换回内置的版本", "Deletes the downloaded “%s” %s and goes back to the built-in one"), name, version)
+	}
+	return fmt.Sprintf(i18n.T("「%s」会从这台电脑删除，之后可以在皮肤库重新下载", "“%s” is deleted from this computer; you can download it again from the gallery"), name)
+}
+
+// removeButtons are 删除 (or 还原内置), and once pressed, 取消 and the
+// danger 确认删除 (确认还原) that removes the pack.
+func (u *UI) removeButtons(c *ui.Context, p *pal, st *skingallery.Store, id, key string) {
+	g := &skinGal
+	builtin := st.IsBuiltin(id)
+	if !g.asking(c, id) {
+		label := i18n.T("删除", "Remove")
+		if builtin {
+			label = i18n.T("还原内置", "Revert to built-in")
+		}
+		btn(c.Key(key), p, label).OnClick(func() { g.confirm, g.confAt = id, c.Now() })
+		return
+	}
+	btn(c.Key(key+"-cancel"), p, i18n.T("取消", "Cancel")).OnClick(func() { g.confirm = "" })
+	label := i18n.T("确认删除", "Confirm remove")
+	if builtin {
+		label = i18n.T("确认还原", "Confirm revert")
+	}
+	u.provBtn(c.Key(key+"-confirm"), p, label, true).OnClick(func() {
+		g.confirm = ""
+		u.removeSkin(st, id)
+	})
 }
 
 var skinGal skinGalleryUI
@@ -105,7 +159,12 @@ func (u *UI) installedSkinRow(c *ui.Context, p *pal, st *skingallery.Store, pk s
 		if msg := g.devErr[pk.ID]; msg != "" {
 			ui.Text(c, msg).FontSize(11).TextColor(p.signal).MaxLines(1).Ellipsis("…").Tooltip(msg).Shrink(1).MinWidth(0)
 		}
-		ui.Box(c).Grow(1)
+		if g.confirm == pk.ID && !pk.Dev {
+			msg := removeText(st, pk.ID, pk.Name(i18n.Lang()), pk.Version)
+			ui.Text(c, msg).FontSize(12).TextColor(p.signal).MaxLines(1).Ellipsis("…").Tooltip(msg).Grow(1).Shrink(1).MinWidth(0)
+		} else {
+			ui.Box(c).Grow(1)
+		}
 		switch busy := g.busy[pk.ID]; {
 		case busy == "install":
 			ui.Text(c, i18n.T("正在更新…", "Updating…")).FontSize(12).TextColor(p.mute)
@@ -128,14 +187,12 @@ func (u *UI) installedSkinRow(c *ui.Context, p *pal, st *skingallery.Store, pk s
 			id := pk.ID
 			btn(c.Key("use-"+pk.ID), p, i18n.T("使用", "Use")).OnClick(func() { u.setOpt(func(s *settings.Settings) { skinPick(s, id) }) })
 		}
-		label := i18n.T("删除", "Remove")
-		switch {
-		case pk.Dev:
-			label = i18n.T("停止载入", "Unload")
-		case st.IsBuiltin(pk.ID):
-			label = i18n.T("还原内置", "Revert to built-in")
+		if pk.Dev {
+			// The folder stays where it is: one press is enough.
+			btn(c.Key("remove-"+pk.ID), p, i18n.T("停止载入", "Unload")).OnClick(func() { u.removeSkin(st, pk.ID) })
+			return
 		}
-		btn(c.Key("remove-"+pk.ID), p, label).OnClick(func() { u.removeSkin(st, pk.ID) })
+		u.removeButtons(c, p, st, pk.ID, "remove-"+pk.ID)
 	})
 }
 
@@ -310,16 +367,7 @@ func (u *UI) skinGalleryDialog(c *ui.Context, p *pal, st *skingallery.Store, s s
 // it the first time; nil until it is here, or when there is none.
 func (u *UI) previewOf(st *skingallery.Store, e skingallery.Entry, dark bool) ui.ImageSource {
 	g := &skinGal
-	names := []string{"window-light", "window-dark"}
-	if dark {
-		names[0], names[1] = names[1], names[0]
-	}
-	var url string
-	for _, n := range append(names, skingallery.PreviewNames...) {
-		if url = st.Preview(e, n); url != "" {
-			break
-		}
-	}
+	url := st.Preview(e, e.Cover(dark))
 	if url == "" {
 		return nil
 	}
@@ -375,6 +423,9 @@ func (u *UI) galleryCard(c *ui.Context, p *pal, st *skingallery.Store, e skingal
 		if len(e.Tags) > 0 {
 			ui.Text(c, strings.Join(e.Tags, " · ")).FontSize(10.5).TextColor(p.mute).MaxLines(1)
 		}
+		if has && !pk.Dev && g.confirm == e.ID {
+			ui.Text(c, removeText(st, e.ID, e.Name(lang), pk.Version)).FontSize(11.5).TextColor(p.signal).MaxLines(3)
+		}
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Margin(2, 0, 0, 0).Children(func() {
 			switch busy := g.busy[e.ID]; {
 			case busy == "install":
@@ -404,11 +455,7 @@ func (u *UI) galleryCard(c *ui.Context, p *pal, st *skingallery.Store, e skingal
 				if on {
 					ui.Text(c, i18n.T("使用中", "In use")).FontSize(11).TextColor(p.mute)
 				}
-				label := i18n.T("删除", "Remove")
-				if st.IsBuiltin(e.ID) {
-					label = i18n.T("还原内置", "Revert to built-in")
-				}
-				btn(c.Key("gallery-remove-"+e.ID), p, label).OnClick(func() { u.removeSkin(st, e.ID) })
+				u.removeButtons(c, p, st, e.ID, "gallery-remove-"+e.ID)
 			}
 		})
 	})

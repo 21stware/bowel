@@ -15,6 +15,9 @@ on:
       - "internal/skingallery/**"
       - "scripts/skin-schema.py"
       - "scripts/skin-previews.sh"
+      - "internal/skinpack/**"
+      - "skin_*.go"
+      - "demo_fixture.go"
       - ".github/workflows/skins.yml"
       - ".github/workflows/skins-comment.yml"
   workflow_dispatch:
@@ -87,21 +90,48 @@ jobs:
           ids=$(for id in $ids; do [ -f "skins/$id/skin.json" ] && echo "$id"; done | tr '\n' ' ')
           echo "ids=$ids" >> "$GITHUB_OUTPUT"
           echo "Packs: ${ids:-none}"
+          # A change to the engine or the app it draws may redraw any pack:
+          # then every pack is a candidate, and the cache below decides.
+          if git diff --name-only "$BASE"...HEAD | grep -Eq '^(internal/skinpack/|skin_[^/]*\.go$|demo_fixture\.go$)'; then
+            echo "all=yes" >> "$GITHUB_OUTPUT"
+            echo "The engine changed: packs whose key moved are rendered too"
+          fi
+
+      # main's previews, by key (pages.yml saves them). A pull request reads
+      # them and never saves.
+      - name: Rendered previews from main
+        if: steps.packs.outputs.ids != '' || steps.packs.outputs.all == 'yes'
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/skin-preview-cache
+          key: skin-previews-pr-${{ github.sha }}
+          restore-keys: skin-previews-
 
       - name: Render light and dark previews
-        if: steps.packs.outputs.ids != ''
-        run: scripts/skin-previews.sh "$RUNNER_TEMP/out" ${{ steps.packs.outputs.ids }}
+        if: steps.packs.outputs.ids != '' || steps.packs.outputs.all == 'yes'
+        env:
+          SKIN_PREVIEW_CACHE: ${{ runner.temp }}/skin-preview-cache
+          # The packs this pull request touches are rendered whatever the cache says.
+          SKIN_PREVIEW_FORCE: ${{ steps.packs.outputs.ids }}
+          SKIN_PREVIEW_ONLY_RENDERED: "1"
+        run: |
+          if [ "${{ steps.packs.outputs.all }}" = yes ]; then
+            scripts/skin-previews.sh "$RUNNER_TEMP/out"
+          else
+            scripts/skin-previews.sh "$RUNNER_TEMP/out" ${{ steps.packs.outputs.ids }}
+          fi
 
       - name: What skins-comment.yml posts
         env:
           PR: ${{ github.event.pull_request.number }}
-          IDS: ${{ steps.packs.outputs.ids }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           mkdir -p "$RUNNER_TEMP/out"
           echo "${PR:-0}" > "$RUNNER_TEMP/out/pr.txt"
           echo "$SHA" > "$RUNNER_TEMP/out/sha.txt"
-          echo "$IDS" > "$RUNNER_TEMP/out/ids.txt"
+          # The packs rendered: those touched, and with an engine change those whose key moved.
+          tr '\n' ' ' < "$RUNNER_TEMP/out/rendered.txt" > "$RUNNER_TEMP/out/ids.txt" 2>/dev/null || : > "$RUNNER_TEMP/out/ids.txt"
+          rm -f "$RUNNER_TEMP/out/rendered.txt"
 
       - uses: actions/upload-artifact@v5
         with:

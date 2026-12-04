@@ -17,8 +17,37 @@ import (
 )
 
 // PreviewNames are the previews CI renders of each pack, as
-// <surface>-<appearance>.png, and the keys of Entry.Previews.
-var PreviewNames = []string{"window-light", "window-dark", "map-light", "map-dark", "card-light", "card-dark"}
+// <surface>-<appearance>.png, and the keys of Entry.Previews. The first
+// two are the covers: the app's main window wearing the pack (bowel skin
+// render --surface app). app-map is the same window with the map open;
+// window, map and card are one surface's layers alone, for a closer look.
+var PreviewNames = []string{
+	"app-light", "app-dark", "app-map-light", "app-map-dark",
+	"window-light", "window-dark", "map-light", "map-dark", "card-light", "card-dark",
+}
+
+// Cover is the preview to show for e in the given appearance: the app
+// wearing the pack, in that appearance if there is one, else in the other;
+// a texture-only preview when an older index has no app ones. "" for none.
+func (e Entry) Cover(dark bool) string {
+	looks := [2]string{"light", "dark"}
+	if dark {
+		looks[0], looks[1] = looks[1], looks[0]
+	}
+	for _, surface := range []string{"app", "window"} {
+		for _, look := range looks {
+			if _, ok := e.Previews[surface+"-"+look]; ok {
+				return surface + "-" + look
+			}
+		}
+	}
+	for _, n := range PreviewNames {
+		if _, ok := e.Previews[n]; ok {
+			return n
+		}
+	}
+	return ""
+}
 
 // zipTime is every file's time in a pack's zip, so that the same pack
 // makes the same zip, byte for byte, and its hash only moves with it.

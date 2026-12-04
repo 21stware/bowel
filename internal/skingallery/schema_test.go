@@ -124,3 +124,32 @@ func TestSchemaDescribesEveryField(t *testing.T) {
 	}
 	walk(doc, "#")
 }
+
+// TestSchemaAcceptsEngineChanges: what the engines settled while porting
+// the built-in skins (docs/skin-format.md, "Changes") validates.
+func TestSchemaAcceptsEngineChanges(t *testing.T) {
+	s, err := CompileSchema(repoSchema(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	base, _ := os.ReadFile("../../skins/paper/skin.json")
+	items := []map[string]any{
+		{"kind": "scatter", "id": "patches", "seed": 100, "density": 45000, "item": map[string]any{"kind": "glow", "r": map[string]any{"rand": []any{30, 100}}, "color": "#ffffff@0.1"}},
+		{"kind": "scatter", "density": 77000, "count": 0, "region": map[string]any{"rect": []any{0, "25%", "50%", "100%"}}, "item": map[string]any{"kind": "circle", "r": 2, "fill": "$ink"}},
+		{"kind": "path", "d": "M0 0L1 1", "stroke": "$hair", "width": 0, "scale": []any{"100%", "100%"}},
+		{"kind": "glow", "at": []any{"50%", "50%"}, "r": "%min 40", "color": "$accent@0.1", "when": map[string]any{"maxWidth": 700, "minHeight": 300}},
+		{"kind": "dots", "step": 6, "r": 1.5, "color": "$hair", "center": []any{"100%", "100%"}, "reach": "%max 60"},
+		{"kind": "grain", "amount": 520, "color": "$mute@0.1"},
+		{"kind": "rect", "at": []any{0, 0}, "size": []any{8, 14}, "fill": "$ink", "alpha": map[string]any{"blink": []any{1, 0}}},
+		{"kind": "ridge", "edge": "bottom", "points": []any{[]any{0, "10%"}, []any{1, 20}}, "fill": "$paper2"},
+	}
+	for _, it := range items {
+		var m map[string]any
+		json.Unmarshal(base, &m)
+		m["surfaces"] = surf(it)
+		b, _ := json.Marshal(m)
+		if fs := SchemaFindings(s, b); len(fs) > 0 {
+			t.Errorf("%v:\n%v", it["kind"], fs)
+		}
+	}
+}

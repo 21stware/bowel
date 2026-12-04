@@ -60,9 +60,11 @@ defs["swing"] = obj({"swing": obj({**{},
     "phase": {"description": "Radians; may be {\"rand\": [a, b]}.", "anyOf": [{"type": "number"}, R("randNumber")]},
 }, ["deg", "period"], "The swing's amplitude, period and phase.")}, ["swing"], "rotate only, in a frames layer: deg·sin(2πt/period + phase).")
 
+defs["blink"] = obj({"blink": {"description": "[a, b]: a on even twinkle phases, b on odd ones (a cursor). Only for alpha, in a twinkle layer.", "type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 2, "maxItems": 2}}, ["blink"],
+    "An alpha that blinks.")
 defs["varying"] = {
     "description": "A value that varies per copy (rand, pick) or over time (twinkle).",
-    "anyOf": [R("randNumber"), R("pickAny"), R("twinkle")],
+    "anyOf": [R("randNumber"), R("pickAny"), R("twinkle"), R("blink")],
 }
 
 defs["number"] = {
@@ -94,10 +96,10 @@ defs["gradient"] = {
 }
 defs["paint"] = {"description": "A color or a gradient.", "anyOf": [R("color"), R("gradient")]}
 
-pos_pat = "^(-?[0-9]+(\\.[0-9]+)?%(\\s*[+-]\\s*[0-9]+(\\.[0-9]+)?)?|%max\\s+[0-9]+(\\.[0-9]+)?)$"
-defs["posString"] = {"description": "\"37%\" (of the width for x, height for y), \"100% - 38\" (a percentage plus or minus DIPs·k), or \"%max 50\" (50% of the rectangle's larger side). Nothing else is allowed in the string.", "type": "string", "pattern": pos_pat}
+pos_pat = "^(-?[0-9]+(\\.[0-9]+)?%(\\s*[+-]\\s*[0-9]+(\\.[0-9]+)?)?|%(max|min)\\s+[0-9]+(\\.[0-9]+)?)$"
+defs["posString"] = {"description": "\"37%\" (of the width for x, height for y), \"100% - 38\" (a percentage plus or minus DIPs·k), \"%max 50\" (50% of the rectangle's larger side) or \"%min 40\" (40% of its smaller side). Nothing else is allowed in the string.", "type": "string", "pattern": pos_pat}
 defs["position"] = {
-    "description": "A position or size: a number of DIPs (× the drawing's scale k), a percentage string (\"37%\", \"100% - 38\", \"%max 50\"), a reference, or a varying value.",
+    "description": "A position or size: a number of DIPs (× the drawing's scale k), a percentage string (\"37%\", \"100% - 38\", \"%max 50\", \"%min 40\"), a reference, or a varying value.",
     "anyOf": [{"type": "number"}, R("posString"), R("ref"), R("varying"), themed({"anyOf": [{"type": "number"}, R("posString"), R("ref"), R("varying")]}, "position")],
 }
 defs["point"] = {"description": "[x, y]: each a position.", "type": "array", "prefixItems": [R("position"), R("position")], "minItems": 2, "maxItems": 2}
@@ -113,6 +115,8 @@ defs["layerScale"] = obj({
 defs["when"] = obj({
     "dark": {"description": "true: only with the dark palette; false: only with the light one.", "type": "boolean"},
     "minWidth": {"description": "Only when the area is at least this many DIPs wide.", "type": "number", "minimum": 0},
+    "maxWidth": {"description": "Only when the area is narrower than this many DIPs.", "type": "number", "minimum": 0},
+    "minHeight": {"description": "Only when the area is at least this many DIPs tall.", "type": "number", "minimum": 0},
     "platform": {"description": "Only on the desktop app or only on the phones.", "enum": ["desktop", "mobile"]},
     "tabBar": {"description": "true: only where the area has a tab bar under it; false: only where it has none.", "type": "boolean"},
     "motion": {"description": "true: only while skins may move (app in front, no reduced motion, 皮肤动效 on); false: only while they may not.", "type": "boolean"},
@@ -121,8 +125,8 @@ defs["when"] = obj({
 common = {
     "kind": {"description": "What the item draws.", "type": "string"},
     "at": {**R("point"), "description": "[x, y]: where the item's local origin goes, in the enclosing rectangle."},
-    "scale": {"description": "A number, [sx, sy], \"%max N\" (N% of the area's larger side divided by the symbol's unit), or a layer-style {by, ref, min, max} on a group.",
-              "anyOf": [R("number"), {"type": "array", "prefixItems": [R("number"), R("number")], "minItems": 2, "maxItems": 2}, {"type": "string", "pattern": "^%max\\s+[0-9]+(\\.[0-9]+)?$"}, R("layerScale")]},
+    "scale": {"description": "A number, [sx, sy] (each a number, or a percentage of the area, which is absolute: [\"100%\", \"100%\"] stretches a path drawn in a 0-1 box over the area), \"%max N\" or \"%min N\" (N% of the area's larger or smaller side divided by the symbol's unit), or a layer-style {by, ref, min, max} on a group.",
+              "anyOf": [R("number"), {"type": "array", "prefixItems": [{"anyOf": [R("number"), R("posString")]}, {"anyOf": [R("number"), R("posString")]}], "minItems": 2, "maxItems": 2}, {"type": "string", "pattern": "^%(max|min)\\s+[0-9]+(\\.[0-9]+)?$"}, R("layerScale")]},
     "rotate": {"description": "Degrees, clockwise, about the item's origin. May be {\"swing\": …} in a frames layer.", "anyOf": [R("number"), R("swing")]},
     "when": R("when"),
     "id": {"description": "A name for the checker's messages and for `bowel skin render --only <id>`.", "type": "string", "pattern": "^[a-zA-Z0-9_-]{1,40}$"},
@@ -151,8 +155,10 @@ kinds = {
     "grid": ({"step": {**R("number"), "description": "DIPs between lines."}, "width": width, "color": R("color"),
               "major": obj({"every": {"description": "Every n-th line is major.", "type": "integer", "minimum": 2}, "color": R("color")}, ["every", "color"], "Heavier lines every n steps.")}, ["step", "color"], "A blueprint grid."),
     "lines": ({"step": {**R("number"), "description": "DIPs between lines."}, "width": width, "color": R("color"), "angle": {"description": "Degrees; 0 is horizontal scan lines.", "type": "number"}}, ["step", "color"], "Parallel lines."),
-    "dots": ({"step": {**R("number"), "description": "DIPs between dots."}, "r": {**R("number"), "description": "Dot radius."}, "color": R("color"), "angle": {"description": "Degrees the screen is turned.", "type": "number"}}, ["step", "r", "color"], "A halftone screen."),
-    "grain": ({"amount": {"description": "0-1, how much of the area is speckled.", "type": "number", "minimum": 0, "maximum": 1}, "color": R("color"), "seed": seed}, ["amount", "color"], "Fixed speckle, as newsprint."),
+    "dots": ({"step": {**R("number"), "description": "DIPs between dots."}, "r": {**R("number"), "description": "Dot radius."}, "color": R("color"), "angle": {"description": "Degrees the screen is turned.", "type": "number"},
+              "center": {**R("point"), "description": "With reach: dots shrink away from here, as r·(1 - d)² at distance d·reach, and are gone beyond reach."},
+              "reach": {**R("position"), "description": "With center: how far the dots go."}}, ["step", "r", "color"], "A halftone screen; rows are staggered by half a step."),
+    "grain": ({"amount": {"description": "DIP² of the area per speck: larger is sparser.", "type": "number", "exclusiveMinimum": 0}, "color": R("color"), "seed": seed}, ["amount", "color"], "Fixed speckle, as newsprint."),
     "image": ({"src": {"description": "A PNG, WebP or SVG in the pack's folder, by relative path. No \"..\", no absolute paths, no URLs.", "type": "string", "pattern": "^([A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*/)*[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*\\.(png|webp|svg)$"},
                "size": R("size"), "fit": {"description": "How the image fills size.", "enum": ["fill", "contain", "cover", "tile"]},
                "anchor": {"description": "[fx, fy]: which point of the image sits at `at`, as fractions (0.5, 0.5 is its center).", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}}, ["src"], "An image from the pack."),
@@ -162,11 +168,12 @@ kinds = {
     "group": ({"items": R("items"), "clip": {"description": "\"self\" (adorn only): clip to the control's own shape.", "const": "self"}}, ["items"], "A transformed list of items."),
     "use": ({"symbol": {"description": "A name from symbols.", "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9_-]*$"},
              "params": {"description": "Values for the symbol's params, by name; each a color, number or string, and may vary per copy.", "type": "object", "additionalProperties": {"anyOf": [R("color"), R("number"), {"type": "string"}]}}}, ["symbol"], "A symbol, drawn here."),
-    "scatter": ({"count": {"description": "How many copies.", "type": "integer", "minimum": 1, "maximum": 4000}, "seed": seed,
-                 "region": {"description": "Where copies go: {\"rect\": [x0, y0, x1, y1]} (positions) or {\"polygon\": [[x, y], …]} (local units; a point outside is tried again with the next hash).",
+    "scatter": ({"count": {"description": "How many copies; with density, the fewest (0 for none beyond density's).", "type": "integer", "minimum": 0, "maximum": 4000}, "seed": seed,
+                 "density": {"description": "DIP² of the region per copy, so a bigger area gets more copies (at most 4000). Give density or count, or both.", "type": "number", "exclusiveMinimum": 0},
+                 "region": {"description": "Where copies go (default the whole area): {\"rect\": [x0, y0, x1, y1]} (positions) or {\"polygon\": [[x, y], …]} (local units; a point outside is tried again with the next hash).",
                             "oneOf": [obj({"rect": {"description": "[x0, y0, x1, y1]: the corners, as positions.", "type": "array", "items": R("position"), "minItems": 4, "maxItems": 4}}, ["rect"]),
                                       obj({"polygon": {"description": "[[x, y], …] in local units: copies land uniformly inside.", "type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, "minItems": 3}}, ["polygon"])]},
-                 "item": R("item")}, ["count", "region", "item"], "count copies of item, placed by hash."),
+                 "item": R("item")}, ["item"], "count copies of item (or one per density DIP²), placed by hash, in region or the whole area."),
     "along": ({"curve": {"description": "{\"catenary\": {from, to, sag}} or {\"catenary\": {through: [p0, p1, …], sag}} (a swag per pair of neighbors), or {\"d\": svg path}.",
                          "oneOf": [obj({"catenary": {"description": "A swag: y = y0 + sag·4t(1 - t) between two points, or between each pair of neighbors in through.", "oneOf": [
                                         obj({"from": R("point"), "to": R("point"), "sag": {"type": "number", "description": "DIPs the middle hangs below the ends."}}, ["from", "to", "sag"]),
@@ -183,7 +190,7 @@ kinds = {
                "ease": {"description": "How depth grows along the edge.", "enum": ["linear", "quad"]},
                "bumps": {"description": "How many humps, with depth.", "type": "integer", "minimum": 1},
                "rough": {"description": "[end jitter, control jitter] in DIPs.", "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2},
-               "points": {"description": "Instead of depth: [[fraction across, height], …], hills through each point.", "type": "array", "items": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}, "minItems": 1},
+               "points": {"description": "Instead of depth: [[fraction across, height], …], hills through each point; a height may be a percentage string of the area.", "type": "array", "items": {"type": "array", "prefixItems": [{"type": "number"}, {"anyOf": [{"type": "number"}, R("posString")]}], "minItems": 2, "maxItems": 2}, "minItems": 1},
                "lift": {"description": "DIPs the whole silhouette is raised (so a shade can sit under a lighter copy).", "type": "number"},
                "fill": fill}, ["edge", "fill"], "A soft, lumpy silhouette along an edge (snowbanks, hills). Give depth or points."),
     "drift": ({"depth": {"description": "Thickness in DIPs along the straight part.", "type": "number", "minimum": 0, "maximum": 8},

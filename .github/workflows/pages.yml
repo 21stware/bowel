@@ -43,7 +43,21 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - run: scripts/skin-previews.sh "$RUNNER_TEMP/previews"
+      # Each pack's previews are kept with their key, `bowel skin key` (the
+      # pack's files and skinpack.EngineVersion): only packs whose key moved
+      # since the last publish are rendered. Caches can't be overwritten, so
+      # every run saves a new one and restores the latest.
+      - name: Previews rendered before
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/skin-preview-cache
+          key: skin-previews-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: skin-previews-
+
+      - name: Render the packs whose key changed
+        env:
+          SKIN_PREVIEW_CACHE: ${{ runner.temp }}/skin-preview-cache
+        run: scripts/skin-previews.sh "$RUNNER_TEMP/previews"
 
       - uses: actions/upload-artifact@v5
         with:

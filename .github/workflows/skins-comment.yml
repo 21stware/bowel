@@ -47,7 +47,7 @@ jobs:
           mkdir -p "$out"
           find "$in/previews" -type f 2>/dev/null | while read -r f; do
             rel=${f#"$in/previews/"}
-            if ! printf '%s' "$rel" | grep -Eq '^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]/(window|map|card)-(light|dark)\.png$'; then
+            if ! printf '%s' "$rel" | grep -Eq '^[a-z0-9][a-z0-9-]{0,30}[a-z0-9]/(app|app-map|window|map|card)-(light|dark)\.png$'; then
               echo "skipped $rel"; continue
             fi
             [ "$(head -c 8 "$f" | od -An -tx1 | tr -d ' \n')" = "89504e470d0a1a0a" ] || { echo "not a PNG: $rel"; continue; }
@@ -103,7 +103,7 @@ jobs:
               echo
               echo "| Light | Dark |"
               echo "|---|---|"
-              for s in window map card; do
+              for s in app app-map window map card; do
                 l="—"; d="—"
                 [ -f "$dir/$id/$s-light.png" ] && l="<img src=\"$raw/$id/$s-light.png\" width=\"420\" alt=\"$id $s light\">"
                 [ -f "$dir/$id/$s-dark.png" ] && d="<img src=\"$raw/$id/$s-dark.png\" width=\"420\" alt=\"$id $s dark\">"
