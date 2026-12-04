@@ -7,6 +7,7 @@ import '../app/sample.dart';
 import '../app/shown.dart';
 import '../app/state.dart';
 import '../pages/sheet.dart' show PickOption, pickSheet;
+import '../skin/view.dart';
 import '../ui/atoms.dart';
 import '../ui/focus.dart';
 import '../ui/skin.dart';
@@ -266,11 +267,16 @@ class _StatePill extends StatelessWidget {
       final m = s.mode == 'rule' ? tr('规则', 'Rules') : (s.mode == 'global' ? tr('全局', 'Global') : tr('直连', 'Direct'));
       kids = [Dot(l.good), const SizedBox(width: 7), text(tr('正常', 'OK')), const SizedBox(width: 7), Text('VPN · $m', style: l.text(12.5, color: l.mute, lh: 18))];
     }
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(color: l.paper2, borderRadius: l.br(15)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: kids),
+    return Adorn(
+      target: 'status-pill',
+      radius: 999,
+      seed: 31,
+      child: Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(color: l.paper2, borderRadius: l.br(15)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: kids),
+      ),
     );
   }
 }
