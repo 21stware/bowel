@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<!-- The skin gallery. Like ../index.html it holds Chinese and English;
+     Traditional Chinese and Japanese are in scripts/site-skins-i18n.json.
+     scripts/build-site.py makes /skins/, /zh-tw/skins/, /en/skins/ and
+     /ja/skins/ from it. gallery.js draws the packs from /skins/index.json,
+     which CI publishes beside this page (.github/workflows/pages.yml). -->
+<html lang="zh-CN" class="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--zh-->
+<title>皮肤库 · Bowel</title>
+<meta name="description" content="Bowel 的皮肤库：社区做的皮肤，都是数据，不运行代码。在应用里下载，或者自己做一款，提交到 GitHub。">
+<link rel="canonical" href="https://bowel.dev/skins/">
+<!--/zh-->
+<!--en-->
+<title>Skin gallery · Bowel</title>
+<meta name="description" content="Bowel's skin gallery: skins made by the community, data only, no code. Download them in the app, or make your own and send it on GitHub.">
+<link rel="canonical" href="https://bowel.dev/en/skins/">
+<!--/en-->
+<link rel="alternate" hreflang="zh-CN" href="https://bowel.dev/skins/">
+<link rel="alternate" hreflang="zh-TW" href="https://bowel.dev/zh-tw/skins/">
+<link rel="alternate" hreflang="en" href="https://bowel.dev/en/skins/">
+<link rel="alternate" hreflang="ja" href="https://bowel.dev/ja/skins/">
+<meta name="theme-color" content="#f6f4ef" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#171615" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="gallery-page">
+
+<header class="nav">
+  <a class="brand" href="/"><img src="/icon.png" alt="" width="28" height="28"><span>Bowel</span></a>
+  <nav class="links">
+    <a href="/"><span class="zh">首页</span><span class="en">Home</span></a>
+    <a href="#make"><span class="zh">做一款皮肤</span><span class="en">Make a skin</span></a>
+    <a href="/docs/"><span class="zh">文档</span><span class="en">Docs</span></a>
+  </nav>
+  <div class="nav-end">
+    <details class="lang">
+      <summary aria-label="语言" en:aria-label="Language"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.7 3.9 5.7 3.9 9s-1.3 6.3-3.9 9c-2.6-2.7-3.9-5.7-3.9-9S9.4 5.7 12 3z"/></svg><b>简体中文</b></summary>
+      <div class="lang-menu">
+        <a href="/skins/" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+        <a href="/zh-tw/skins/" hreflang="zh-TW" lang="zh-TW">繁體中文</a>
+        <a href="/en/skins/" hreflang="en" lang="en">English</a>
+        <a href="/ja/skins/" hreflang="ja" lang="ja">日本語</a>
+      </div>
+    </details>
+  </div>
+</header>
+
+<main id="top" class="gallery">
+
+<section class="gallery-head">
+  <p class="tag"><span class="zh">皮肤库</span><span class="en">Skin gallery</span></p>
+  <h1><span class="zh">换一身皮肤</span><span class="en">A new look for Bowel</span></h1>
+  <p class="sub"><span class="zh">每款皮肤都只是一个 skin.json 和几张图，不运行代码。在 Bowel 的「设置 → 皮肤 → 皮肤库」里下载，应用会核对签名和每个文件的哈希。</span><span class="en">Each skin is one skin.json and a few images, and runs no code. Download them in Bowel under Settings → Skin → Skin gallery; the app checks the signature and every file's hash.</span></p>
+  <div class="gallery-tools">
+    <div class="gallery-tags" role="group" aria-label="按标签筛选" en:aria-label="Filter by tag"></div>
+    <div class="gallery-look" role="group" aria-label="预览" en:aria-label="Preview">
+      <span class="gallery-look-label"><span class="zh">预览</span><span class="en">Preview</span></span>
+      <button type="button" data-look="light" aria-pressed="true"><span class="zh">浅色</span><span class="en">Light</span></button>
+      <button type="button" data-look="dark" aria-pressed="false"><span class="zh">深色</span><span class="en">Dark</span></button>
+    </div>
+  </div>
+</section>
+
+<p class="gallery-status" role="status"><span class="zh">正在读取皮肤库…</span><span class="en">Reading the gallery…</span></p>
+<div class="gallery-grid" hidden></div>
+
+<section id="make" class="gallery-make">
+  <p class="tag"><span class="zh">做一款皮肤</span><span class="en">Make a skin</span></p>
+  <h2><span class="zh">写一个 JSON，开一个 PR</span><span class="en">Write some JSON, open a PR</span></h2>
+  <p class="sub"><span class="zh">皮肤用 SVG 路径和少量图形描述，人和 Agent 都写得来。合并到 main 后它就出现在这里和应用里。</span><span class="en">Skins are described with SVG paths and a few shapes, which people and agents both write well. Once merged to main, it shows up here and in the app.</span></p>
+  <div class="code">
+    <pre><code><span class="p">$</span> bowel skin new my-skin --from paper
+<span class="p">$</span> bowel skin check skins/my-skin
+<span class="p">$</span> bowel skin render skins/my-skin --appearance dark -o dark.png</code></pre>
+  </div>
+  <p class="gallery-links">
+    <a href="https://github.com/21stware/bowel/blob/main/skins/AGENTS.md"><span class="zh">写皮肤的步骤与常见错误</span><span class="en">The authoring loop and common mistakes</span></a>
+    <a href="https://github.com/21stware/bowel/blob/main/docs/skin-format.md"><span class="zh">皮肤格式</span><span class="en">The skin format</span></a>
+    <a href="https://github.com/21stware/bowel/blob/main/skins/schema.json">schema.json</a>
+  </p>
+</section>
+
+</main>
+
+<footer class="foot">
+  <a class="brand" href="/"><img src="/icon.png" alt="" width="20" height="20"><span>Bowel</span></a>
+  <p><span class="zh">皮肤的版权归各自作者，许可见每款皮肤。</span><span class="en">Each skin belongs to its author, under the license it names.</span></p>
+</footer>
+
+<script src="/skins/gallery.js" defer></script>
+</body>
+</html>

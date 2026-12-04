@@ -627,6 +627,7 @@ func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
 			}
 		})
 	})
+	u.skinGallerySection(c, p, s) // ui_skin_gallery.go
 	u.optSwitch(c, p, "skinmotion", i18n.T("皮肤动效", "Skin motion"),
 		i18n.T("飘雪、闪烁的彩灯这类会动的装饰；关掉后静止不动，不再占用 CPU", "Decorations that move, as falling snow and twinkling lights; off, they hold still and use no CPU"),
 		!s.SkinStill, func(s *settings.Settings, on bool) { s.SkinStill = !on })
