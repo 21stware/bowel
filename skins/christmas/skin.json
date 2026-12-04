@@ -305,7 +305,7 @@
         {
           "id": "stars",
           "motion": "twinkle",
-          "scale": { "by": "width", "ref": 1000, "max": 1 },
+          "scale": { "by": "width", "ref": 1000, "min": 0.7, "max": 1 },
           "when": { "dark": true },
           "items": [
             { "kind": "scatter", "count": 16, "seed": 40, "region": { "rect": ["38%", "9%", "98%", "31%"] },
@@ -315,7 +315,7 @@
         {
           "id": "snowfall",
           "motion": "frames",
-          "scale": { "by": "width", "ref": 1000, "max": 1 },
+          "scale": { "by": "width", "ref": 1000, "min": 0.7, "max": 1 },
           "items": [
             { "kind": "group", "id": "baubles", "when": { "platform": "desktop" }, "items": [
               { "kind": "group", "at": ["37% + 6", 9], "rotate": { "swing": { "deg": 4, "period": 4.83, "phase": 0 } }, "items": [

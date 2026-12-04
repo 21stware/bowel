@@ -41,7 +41,7 @@ How the desktop draws:
 
 Pack changes:
 
-- `christmas`: the tinsel's dash is `[1, 2.2]`, as the desktop drew it. New layers `garland-mobile` and `bulbs-mobile` (`platform: mobile`, no layer `scale`) hang the garland from the top of the safe area across the right of a phone, where the page title leaves room.
+- `christmas`: the tinsel's dash is `[1, 2.2]`, as the desktop drew it. New layers `garland-mobile` and `bulbs-mobile` (`platform: mobile`, no layer `scale`) hang the garland from the top of the safe area across the right of a phone, where the page title leaves room. `stars` and `snowfall` scale with `min: 0.7`, so on a phone, about 400 DIPs wide, flakes and stars stay at 70% instead of 40%. A desktop window 700 DIPs or wider is unchanged. The bank keeps its 40%.
 
 ## Goals and limits
 
