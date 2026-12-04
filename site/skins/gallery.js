@@ -10,6 +10,14 @@
     en: { fail: "Couldn't read the gallery. Try again later.", empty: "The gallery has no skins yet.", all: "All", zip: "Download zip", source: "skin.json", needs: "Needs Bowel {v} or later", by: "By {a}", dark: "Dark only", light: "Light only", noPreview: "No preview yet", views: { app: "App", "app-map": "App · map", window: "Window texture", map: "Map texture", card: "Card texture" } },
     ja: { fail: "ギャラリーを読み込めません。しばらくしてからもう一度お試しください。", empty: "ギャラリーにはまだスキンがありません。", all: "すべて", zip: "zip をダウンロード", source: "skin.json", needs: "Bowel {v} 以降が必要", by: "作者 {a}", dark: "ダークのみ", light: "ライトのみ", noPreview: "プレビューはまだありません", views: { app: "アプリ", "app-map": "アプリ · 地図", window: "ウィンドウの質感", map: "地図の質感", card: "カードの質感" } }
   }[LANG];
+  // Tag words as the page's language says them; others show as written.
+  var TAGS = {
+    zh: { dark: "暗色系", light: "浅色系", terminal: "终端", warm: "暖色", cool: "冷色", quiet: "素净", sky: "天空", print: "印刷", seasonal: "节日", animated: "会动", retro: "复古", minimal: "极简", bright: "明快", soft: "柔和", technical: "工程", grid: "网格", glow: "霓光", ink: "水墨", glaze: "釉色", mural: "壁画", "default": "默认" },
+    "zh-Hant": { dark: "暗色系", light: "淺色系", terminal: "終端", warm: "暖色", cool: "冷色", quiet: "素淨", sky: "天空", print: "印刷", seasonal: "節日", animated: "會動", retro: "復古", minimal: "極簡", bright: "明快", soft: "柔和", technical: "工程", grid: "網格", glow: "霓光", ink: "水墨", glaze: "釉色", mural: "壁畫", "default": "預設" },
+    ja: { dark: "ダーク系", light: "ライト系", terminal: "ターミナル", warm: "暖色", cool: "寒色", quiet: "落ち着き", sky: "空", print: "印刷", seasonal: "季節", animated: "動く", retro: "レトロ", minimal: "ミニマル", bright: "明るい", soft: "やわらか", technical: "製図", grid: "グリッド", glow: "発光", ink: "水墨", glaze: "釉薬", mural: "壁画", "default": "標準" },
+    en: { dark: "Dark-toned", light: "Light-toned", terminal: "Terminal", warm: "Warm", cool: "Cool", quiet: "Quiet", sky: "Sky", print: "Print", seasonal: "Seasonal", animated: "Animated", retro: "Retro", minimal: "Minimal", bright: "Bright", soft: "Soft", technical: "Technical", grid: "Grid", glow: "Glow", ink: "Ink", glaze: "Glaze", mural: "Mural", "default": "Default" }
+  }[LANG];
+  function tagName(t) { return TAGS[t] || t; }
   var BASE = "/skins/";
   var SOURCE = "https://github.com/21stware/bowel/blob/main/skins/";
 
@@ -108,7 +116,13 @@
     c.appendChild(meta);
     if (p.tags && p.tags.length) {
       var t = el("p", "gallery-cardtags");
-      p.tags.forEach(function (x) { t.appendChild(el("span", "", x)); });
+      p.tags.forEach(function (x) {
+        var b = el("button", "", tagName(x));
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(x === tag));
+        b.addEventListener("click", function () { pick(x === tag ? "" : x, true); });
+        t.appendChild(b);
+      });
       c.appendChild(t);
     }
     var links = el("p", "gallery-actions");
@@ -131,22 +145,32 @@
     grid.hidden = false;
   }
 
+  // pick filters by t ("" for all); from a card, it brings the grid's top into view.
+  function pick(t, scroll) {
+    tag = t;
+    drawTags();
+    draw();
+    if (scroll) tagsBox.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  // The chips are the tags at least two packs share, most used first: a tag
+  // of one pack would filter down to that pack. A card's own tags filter too,
+  // and the one picked from a card shows as a chip while it is picked.
   function drawTags() {
     var all = {};
     packs.forEach(function (p) { (p.tags || []).forEach(function (t) { all[t] = (all[t] || 0) + 1; }); });
-    var names = Object.keys(all).sort(function (a, b) { return all[b] - all[a] || (a < b ? -1 : 1); });
+    var names = Object.keys(all).filter(function (t) { return all[t] >= 2 || t === tag; });
+    names.sort(function (a, b) { return all[b] - all[a] || (a < b ? -1 : 1); });
     tagsBox.textContent = "";
     [""].concat(names).forEach(function (t) {
-      var b = el("button", "", t || WORDS.all);
+      var b = el("button", "", t ? tagName(t) : WORDS.all);
       b.type = "button";
+      b.appendChild(el("span", "n", String(t ? all[t] : packs.length)));
       b.setAttribute("aria-pressed", String(t === tag));
-      b.addEventListener("click", function () {
-        tag = t;
-        tagsBox.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); });
-        draw();
-      });
+      b.addEventListener("click", function () { pick(t, false); });
       tagsBox.appendChild(b);
     });
+    tagsBox.hidden = names.length === 0;
   }
 
   document.querySelectorAll(".gallery-look button").forEach(function (b) {
