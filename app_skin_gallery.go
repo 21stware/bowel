@@ -82,16 +82,17 @@ func skinStoreFor(a *App) *skingallery.Store {
 	if skinStoreP != nil || a == nil {
 		return skinStoreP
 	}
-	skinStoreOnce.Do(func() { skinStoreP = newSkinStore(a.dataDir, mygo.App.Version()) })
+	skinStoreOnce.Do(func() { skinStoreP = newSkinStore(a.dataDir, mygo.App.Version(), mygo.IsDev()) })
 	return skinStoreP
 }
 
-// newSkinStore is the store of packs under data, for an app of version
-// (empty in a development build). A development build may be pointed at
-// another gallery and key, to try a local one: BOWEL_SKIN_INDEX and
-// BOWEL_SKIN_KEY. A released one only trusts bowel.dev's, signed with
-// the release key.
-func newSkinStore(data, version string) *skingallery.Store {
+// newSkinStore is the store of packs under data, for an app of version.
+// A development build (dev: mygo.IsDev, true for go build and mygo dev,
+// whose bundle carries a version too) may be pointed at another gallery
+// and key, to try a local one: BOWEL_SKIN_INDEX and BOWEL_SKIN_KEY. A
+// build made with mygo build only trusts bowel.dev's, signed with the
+// release key.
+func newSkinStore(data, version string, dev bool) *skingallery.Store {
 	schema, _ := skingallery.CompileSchema(skinfiles.Schema)
 	s := &skingallery.Store{
 		Dir:        filepath.Join(data, "skins"),
@@ -101,7 +102,7 @@ func newSkinStore(data, version string) *skingallery.Store {
 		Engine:     skinCheck,
 		Registry:   skinEngine,
 	}
-	if version == "" {
+	if dev {
 		s.IndexURL = os.Getenv("BOWEL_SKIN_INDEX")
 		if k, err := skingallery.ParseKey(os.Getenv("BOWEL_SKIN_KEY")); err == nil && len(k) == 32 {
 			s.PublicKey = k

@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"crypto/ed25519"
+	"encoding/base64"
 	"encoding/json"
 	"image/png"
 	"net/http"
@@ -416,3 +418,101 @@ func TestSkinPreviews(t *testing.T) {
 }
 
 func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
+
+// TestSkinStoreDevBuild: a development build honors BOWEL_SKIN_INDEX and
+// BOWEL_SKIN_KEY even with a version, as a mygo dev bundle has; a
+// production build never does.
+func TestSkinStoreDevBuild(t *testing.T) {
+	pub, _, _ := ed25519.GenerateKey(nil)
+	t.Setenv("BOWEL_SKIN_INDEX", "http://127.0.0.1:1/skins/index.json")
+	t.Setenv("BOWEL_SKIN_KEY", base64.StdEncoding.EncodeToString(pub))
+	dev := newSkinStore(t.TempDir(), "0.4.13", true)
+	if dev.IndexURL != "http://127.0.0.1:1/skins/index.json" || !bytes.Equal(dev.PublicKey, pub) {
+		t.Errorf("a dev build with a version ignores the env: %q %x", dev.IndexURL, dev.PublicKey)
+	}
+	if dev.AppVersion != "0.4.13" {
+		t.Errorf("AppVersion %q", dev.AppVersion)
+	}
+	rel := newSkinStore(t.TempDir(), "0.4.13", false)
+	if rel.IndexURL != "" || rel.PublicKey != nil {
+		t.Errorf("a production build honors the env: %q %x", rel.IndexURL, rel.PublicKey)
+	}
+}
+
+// TestSkinGalleryLostAnswer: when the index's answer never reaches the
+// dialog, it stops waiting, says so and offers 刷新; a late answer to the
+// old fetch isn't shown; opening the gallery again after a failure fetches
+// again.
+func TestSkinGalleryLostAnswer(t *testing.T) {
+	g := newTestGallery(t, []testPack{{id: "sakura-night", version: "1.2.0", minApp: "0.4.0", accent: "#E85D8E",
+		names: map[string]any{"zh": "夜樱", "en": "Night Sakura"}, notes: map[string]any{"en": "x"}, tags: []any{}}})
+	schema, _ := skingallery.CompileSchema(skinfiles.Schema)
+	st := &skingallery.Store{Dir: t.TempDir(), IndexURL: g.srv.URL + "/skins/index.json", PublicKey: g.pub,
+		AppVersion: "0.4.13", Builtin: settings.Skins, Schema: schema}
+	defer func(s *skingallery.Store) { skinStoreP = s }(skinStoreP)
+	skinStoreP = st
+	skinGal = skinGalleryUI{}
+	defer func() { skinGal = skinGalleryUI{} }()
+	lost := make(chan func(), 4)
+	updates := make(chan func(), 8)
+	deliver := false
+	defer func(f func(*UI, func())) { galleryUpdate = f }(galleryUpdate)
+	galleryUpdate = func(_ *UI, fn func()) {
+		if deliver {
+			updates <- fn
+		} else {
+			lost <- fn
+		}
+	}
+	defer i18n.Set("zh")
+	i18n.Set("zh")
+
+	u := fixtureUI()
+	u.snap.Settings = settings.Defaults.Clone()
+	tt := ui.NewTesterWith(u.settingsView, 900, 1180, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	tt.Advance(time.Second)
+	if err := tt.Click("皮肤库…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("正在读取皮肤库…") || tt.HasText("刷新") {
+		t.Fatalf("not reading: %q", tt.Texts())
+	}
+	var late func()
+	select {
+	case late = <-lost: // the answer, held back as if lost
+	case <-time.After(10 * time.Second):
+		t.Fatal("no fetch")
+	}
+	tt.Advance(skinFetchFor + 6*time.Second)
+	tt.Frame()
+	if !tt.HasText("读不到皮肤库：皮肤库没有回应，点「刷新」再试") || !tt.HasText("刷新") {
+		t.Fatalf("still waiting after %v: %q", skinFetchFor, tt.Texts())
+	}
+	late()
+	tt.Frame()
+	if skinGal.idx != nil || !tt.HasText("刷新") {
+		t.Fatal("a late answer to the old fetch is shown")
+	}
+
+	// Closed and opened again, it fetches again; this time the answer comes.
+	deliver = true
+	if err := tt.Click("关闭"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if err := tt.Click("皮肤库…"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	select {
+	case fn := <-updates:
+		fn()
+	case <-time.After(10 * time.Second):
+		t.Fatal("opening again after a failure doesn't fetch")
+	}
+	tt.Frame()
+	if skinGal.idx == nil || !tt.HasText("夜樱") {
+		t.Fatalf("not listed: %q", tt.Texts())
+	}
+}

@@ -6,6 +6,7 @@ package main
 // internal/skingallery does the work; app_skin_gallery.go makes its store.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -37,7 +38,15 @@ type skinGalleryUI struct {
 	// since confAt; it stops asking after skinConfirmFor, as Providers' 删除.
 	confirm string
 	confAt  time.Time
+	// loadGen counts the index's fetches, so that only the latest one's
+	// answer is shown; loadAt is when it started.
+	loadGen int
+	loadAt  time.Time
 }
+
+// skinFetchFor bounds a fetch of the index; past it (and a little more,
+// should its answer be lost on the way) the dialog stops waiting.
+const skinFetchFor = 30 * time.Second
 
 // skinConfirmFor is how long a pressed 删除 waits for 确认删除.
 const skinConfirmFor = 6 * time.Second
@@ -90,10 +99,17 @@ func (u *UI) removeButtons(c *ui.Context, p *pal, st *skingallery.Store, id, key
 
 var skinGal skinGalleryUI
 
-// galleryUpdate runs fn on the settings window's thread, as what the
-// gallery's downloads find comes back. Tests, which have no window, run
-// it themselves.
-var galleryUpdate = func(u *UI, fn func()) { u.settingsUpdate(fn) }
+// galleryUpdate runs fn on the main thread, as what the gallery's
+// downloads find comes back, and redraws the settings window. With no
+// window to redraw, fn still runs, so the state never waits on a window.
+// Tests, which have no window, run it themselves.
+var galleryUpdate = func(u *UI, fn func()) {
+	if u.set.win.Load() == nil && u.win == nil {
+		mygo.RunOnMain(fn)
+		return
+	}
+	u.settingsUpdate(fn)
+}
 
 // pickSkinFolder asks for a pack's folder; "" when none was chosen. Tests
 // replace it.
@@ -134,8 +150,9 @@ func (u *UI) skinGallerySection(c *ui.Context, p *pal, s settings.Settings) {
 			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
 				btn(c.Key("skin-gallery-open"), p, i18n.T("皮肤库…", "Skin gallery…")).OnClick(func() {
 					g.open = true
-					if g.idx == nil && !g.loading {
-						u.fetchSkinIndex(st)
+					// Opened again after a failure, it tries again.
+					if (g.idx == nil || g.err != "") && !g.loading {
+						u.fetchSkinIndex(c, st)
 					}
 				})
 				btn(c.Key("skin-load-folder"), p, i18n.T("从文件夹载入…", "Load from folder…")).
@@ -196,12 +213,20 @@ func (u *UI) installedSkinRow(c *ui.Context, p *pal, st *skingallery.Store, pk s
 	})
 }
 
-func (u *UI) fetchSkinIndex(st *skingallery.Store) {
+func (u *UI) fetchSkinIndex(c *ui.Context, st *skingallery.Store) {
 	g := &skinGal
 	g.loading, g.err = true, ""
+	g.loadGen++
+	gen := g.loadGen
+	g.loadAt = c.Now()
 	go func() {
-		idx, err := st.Fetch(bg())
+		ctx, cancel := context.WithTimeout(bg(), skinFetchFor)
+		defer cancel()
+		idx, err := st.Fetch(ctx)
 		galleryUpdate(u, func() {
+			if gen != g.loadGen {
+				return // a newer fetch answers
+			}
 			g.loading = false
 			if err != nil {
 				g.err = skinErrText(err)
@@ -325,13 +350,23 @@ func skinErrText(err error) string {
 // preview and what can be done with it here.
 func (u *UI) skinGalleryDialog(c *ui.Context, p *pal, st *skingallery.Store, s settings.Settings) {
 	g := &skinGal
+	if g.loading {
+		// A fetch is bounded by skinFetchFor; an answer that never came
+		// back must not keep the dialog waiting, nor hide 刷新.
+		if left := skinFetchFor + 5*time.Second - c.Now().Sub(g.loadAt); left > 0 {
+			c.After(left)
+		} else {
+			g.loading, g.err = false, i18n.T("皮肤库没有回应，点「刷新」再试", "The gallery didn't answer; press Refresh to try again")
+			g.loadGen++ // a late answer is not shown over it
+		}
+	}
 	ui.Modal(c.Key("skin-gallery-dialog"), &g.open, func() {
 		ui.Column(c).Gap(10).Width(660).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, i18n.T("皮肤库", "Skin gallery")).FontSize(18).FontWeight(700).TextColor(p.ink)
 				ui.Box(c).Grow(1)
 				if !g.loading {
-					btn(c.Key("skin-gallery-refresh"), p, i18n.T("刷新", "Refresh")).OnClick(func() { u.fetchSkinIndex(st) })
+					btn(c.Key("skin-gallery-refresh"), p, i18n.T("刷新", "Refresh")).OnClick(func() { u.fetchSkinIndex(c, st) })
 				}
 			})
 			ui.Text(c, i18n.T("来自 bowel.dev/skins 的皮肤，都只是数据，不运行代码。下载前会核对皮肤库的签名和每个文件的哈希。", "Skins from bowel.dev/skins: data only, no code runs. The gallery's signature and each file's hash are checked before a download is used.")).FontSize(12).TextColor(p.mute)
