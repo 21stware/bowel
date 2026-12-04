@@ -237,7 +237,7 @@ class _SkinGalleryPageState extends State<SkinGalleryPage> {
               if (failed != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(tr('没能下载：{0}', 'Download failed: {0}', [failed]), style: l.text(12.5, color: l.warn, lh: 17)),
+                  child: Text(tr('没能下载：{0}', 'Download failed: {0}', [failed]), maxLines: 3, overflow: TextOverflow.ellipsis, style: l.text(12.5, color: l.warn, lh: 17)),
                 ),
             ]),
           ),
