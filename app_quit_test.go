@@ -78,3 +78,21 @@ func TestNoProxyChangeWhileQuitting(t *testing.T) {
 	a := &App{quitting: true}
 	a.applySystemProxy()
 }
+
+// TestQuitWaitIsBounded: a shutdown that never ends cannot keep the app,
+// and with it the single instance lock, past the limit (#437); one that
+// ends lets the quit go on at once.
+func TestQuitWaitIsBounded(t *testing.T) {
+	start := time.Now()
+	<-quitBound(make(chan struct{}), 50*time.Millisecond)
+	if took := time.Since(start); took > 2*time.Second {
+		t.Errorf("a stuck shutdown held the quit %v", took)
+	}
+	done := make(chan struct{})
+	close(done)
+	start = time.Now()
+	<-quitBound(done, time.Hour)
+	if took := time.Since(start); took > time.Second {
+		t.Errorf("a finished shutdown held the quit %v", took)
+	}
+}
