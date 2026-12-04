@@ -42,8 +42,8 @@ func TestActivityRouteMenu(t *testing.T) {
 	}
 }
 
-// TestRoutesShowMine: the route list counts the user's rules in, and
-// offers to manage them.
+// TestRoutesShowMine: a group's detail counts the user's rules in, and
+// the list offers to manage them, at the group open.
 func TestRoutesShowMine(t *testing.T) {
 	u := fixtureUI()
 	for i := range u.snap.Routes {
@@ -52,17 +52,17 @@ func TestRoutesShowMine(t *testing.T) {
 			u.snap.Routes[i].Rules += 2
 		}
 	}
-	u.home.x = "routes"
+	u.home.x, u.home.sub = "routes", "ai"
 	tt := ui.NewTester(u.view, 1180, 760)
 	tt.Advance(2 * time.Second)
 	if !hasTextPart(tt, "含你加的 2 条") {
 		t.Errorf("no count of the user's rules: %q", tt.Texts())
 	}
 	shot(t, tt, "home-routes-mine")
-	if err := tt.Click("管理路由组"); err != nil {
+	if err := tt.Click("管理路由组 →"); err != nil {
 		t.Fatal(err)
 	}
-	if u.page != "routes" {
+	if u.page != "routes" || u.routes.group != "ai" {
 		t.Errorf("管理路由组 went to %q", u.page)
 	}
 }

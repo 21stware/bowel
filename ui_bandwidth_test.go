@@ -90,29 +90,21 @@ func TestBandwidthOfTheRowsShown(t *testing.T) {
 	}
 
 	// 自动最快 with its range set to HK.
-	if err := tt.Click("HK 3"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
+	chooseIn(t, tt, "全部地区", "HK")
 	if got := planned("range"); !slices.Equal(got, hk) {
 		t.Errorf("with the range HK the test takes %q, want %q", got, hk)
 	}
 
 	// 固定节点, the list filtered to HK: the range is 自动最快's alone.
-	if err := tt.Click("HK 3"); err != nil { // the range back to every region
-		t.Fatal(err)
-	}
-	if err := tt.Click("固定节点"); err != nil {
+	chooseIn(t, tt, "HK", "全部地区") // the range back to every region
+	if err := tt.Click("选定节点"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
 	if got := planned("fixed, every region"); len(got) != len(u.snap.Nodes) {
 		t.Errorf("with no region chosen the test takes %d of %d nodes: %q", len(got), len(u.snap.Nodes), got)
 	}
-	if err := tt.Click("HK"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
+	chooseIn(t, tt, "全部地区", "🇭🇰 HK")
 	if got := planned("fixed, HK"); !slices.Equal(got, hk) {
 		t.Errorf("with HK chosen the test takes %q, want %q", got, hk)
 	}

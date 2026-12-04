@@ -26,7 +26,8 @@ import (
 
 type homeUI struct {
 	x      string // the expanded cell, "" for none
-	sub    string // a route whose node picker the routes cell shows
+	sub    string // the group the routes cell shows, "" for the first
+	dtab   string // the group's tab: "" its strategy, "rules" its rules
 	region string // node picker filter: "", a country, or "?"
 	query  string
 	nodes  ui.ListState
@@ -46,9 +47,8 @@ type homeUI struct {
 	pickOrder  []string
 	pickFor    string
 	pickSortBy string
-	// The 地区 row: the regions behind 更多 are out, the common ones being
-	// chosen.
-	regionsMore, regionsEdit bool
+	// The 地区 row: the common regions being chosen.
+	regionsEdit bool
 	// The test sites dialog of the route being looked at.
 	targetsOpen bool
 	targetsNew  string
@@ -413,17 +413,11 @@ func variant(r ui.Rect) string {
 
 func (u *UI) homePage(c *ui.Context, p *pal) {
 	h := &u.home
-	// Escape steps back, from a route's nodes to the routes, then out of
-	// the cell; only while there is a step back, so with the board whole
-	// it puts the window away (view).
+	// Escape folds the open cell; only while one is open, so with the
+	// board whole it puts the window away (view). The routes cell shows its
+	// list and a group side by side, so it has no step back of its own.
 	if h.x != "" || h.sub != "" {
-		c.OnWindowShortcut(0, ui.KeyEscape, func() {
-			if h.x == "routes" && h.sub != "" {
-				h.sub = ""
-				return
-			}
-			h.x, h.sub = "", ""
-		})
+		c.OnWindowShortcut(0, ui.KeyEscape, func() { h.x, h.sub = "", "" })
 	}
 	// The lines between the cells are the board showing through the gaps,
 	// or, twisted, drawn over them.
@@ -1344,43 +1338,12 @@ func stabilityBarsIn(c *ui.Context, p *pal, ink ui.Color, hist []int, w, h float
 	})
 }
 
-// The region bar's measures, shared by its layout and peekWidth's sums.
+// The region bar's measures.
 const (
-	regionBarPad   = 16
-	regionBarGap   = 14
-	regionChipPadX = 10
-	regionChipGap  = 2
-	regionFlag     = 14
-	regionFlagGap  = 6
-	regionSearchW  = 180
+	regionBarPad  = 16
+	regionBarGap  = 14
+	regionSearchW = 180
 )
-
-// peekWidth is how wide a strip of items widths wide, gap apart, is in
-// avail DIPs. cut is false when they all fit. Otherwise the strip ends in
-// the middle of the last item whose first half fits, so that half shows.
-func peekWidth(widths []float32, gap, avail float32) (w float32, cut bool) {
-	var total float32
-	for i, iw := range widths {
-		if i > 0 {
-			total += gap
-		}
-		total += iw
-	}
-	// Too narrow for even half the first item: let the strip shrink.
-	if total <= avail || len(widths) == 0 || avail < widths[0]/2 {
-		return 0, false
-	}
-	var x float32
-	for _, iw := range widths {
-		if mid := x + iw/2; mid <= avail {
-			w = mid
-		} else {
-			break
-		}
-		x += iw + gap
-	}
-	return w, true
-}
 
 // nodePicker lists every node a route can use, fastest first.
 // nodePicker is the nodes route rid can leave by. What sits above them
@@ -1465,63 +1428,49 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 		// The bar's height leaves the chips 12 DIPs above and below, so the
 		// strip's scroll bar (3–9 DIPs up from its bottom) runs under them
 		// instead of across their labels.
-		ui.Row(c).Gap(regionBarGap).Padding(4, regionBarPad).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).AlignItems(ui.Center).Children(func() {
-			// Each region is a pill: the same round flag the node rows show,
-			// then its letters; the chosen one sits on a faint fill.
-			chip := func(r region) {
-				on := h.region == r.id
-				b := ui.ButtonBase(c.Key("r"+r.id)).Row().AlignItems(ui.Center).Gap(regionFlagGap).Padding(4, regionChipPadX).Radius(p.r(99))
-				switch {
-				case on:
-					b.Background(p.hair2)
-				case b.Hovered():
-					b.Background(p.hover)
-				}
-				b.OnClick(func() { h.region = r.id }).Children(func() {
-					col, wgt := p.mute, 500
-					if on {
-						col, wgt = p.ink, 600
-					}
-					if r.flag != "-" {
-						flagBadge(c, p, r.flag, regionFlag)
-					}
-					ui.Text(c, r.label).FontSize(12).FontWeight(wgt).TextColor(col).NoWrap()
-				})
-			}
-			// Many regions scroll sideways, so the search and 全部测速 stay.
-			// When they overflow, the strip ends halfway through a chip: the
-			// cut-off half says there is more to scroll to, where a strip that
-			// happened to end between two chips would look complete.
-			widths := make([]float32, len(regions))
-			for i, r := range regions {
-				wgt := 500
-				if h.region == r.id {
-					wgt = 600
-				}
-				tw, _ := c.MeasureText(0, ui.Span{Text: r.label, Size: 12, Weight: wgt})
-				widths[i] = 2*regionChipPadX + tw
-				if r.flag != "-" {
-					widths[i] += regionFlag + regionFlagGap
-				}
-			}
-			bw, _ := c.MeasureText(0, ui.Span{Text: label, Size: 12, Weight: 500})
-			dw, _ := c.MeasureText(0, ui.Span{Text: bwLabel, Size: 12, Weight: 500})
-			avail := w - 2*regionBarPad - 4*regionBarGap - regionSearchW - (bw + 2*11 + 2) - (dw + 2*11 + 2)
+		ui.Row(c).Gap(regionBarGap).Padding(10, regionBarPad).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).AlignItems(ui.Center).Children(func() {
+			// The region the list shows, as a menu with each region's
+			// nodes counted; 自动最快 has its range instead.
 			if tabs {
-				strip := ui.ScrollHorizontal(c.Key("regions")).Gap(regionChipGap).Padding(12, 0).AlignItems(ui.Center).Shrink(1).MinWidth(0)
-				if sw, cut := peekWidth(widths, regionChipGap, avail); cut {
-					strip.Width(sw)
+				count := func(id string) int {
+					n := 0
+					for _, v := range u.snap.Nodes {
+						switch pl := v.Where.Place; {
+						case id == "", id == "?" && pl == nil, pl != nil && pl.Country == id:
+							n++
+						}
+					}
+					return n
 				}
-				strip.Children(func() {
+				shown := regions[0]
+				for _, r := range regions {
+					if r.id == h.region {
+						shown = r
+					}
+				}
+				word := func(r region) string {
+					switch {
+					case r.id == "":
+						return i18n.T("全部地区", "All regions")
+					case r.flag != "" && r.flag != "-":
+						return r.flag + " " + r.label
+					}
+					return r.label
+				}
+				ddButton(c, p, "region", word(shown), func(m *ui.Menu) {
 					for _, r := range regions {
-						chip(r)
+						n := count(r.id)
+						if n == 0 && r.id != "" && r.id != h.region {
+							continue
+						}
+						if m.Item(word(r)).ID("r" + r.id).Radio(h.region == r.id).Trailing(fmt.Sprint(n)).Chosen() {
+							h.region = r.id
+						}
 					}
 				})
-			} else {
-				ui.Box(c).Height(44) // the height the chips give the bar
 			}
 			ui.Spacer(c)
-			ui.SearchField(c.Key("q"), &h.query).Placeholder(i18n.T("搜索节点", "Search nodes")).Width(regionSearchW).Shrink(0)
+			ui.SearchField(c.Key("q"), &h.query).Placeholder(i18n.T("搜索节点", "Search nodes")).Width(regionSearchW).Shrink(1).MinWidth(96) // gives way first where the detail is narrow
 			b := btn(c, p, label).Disabled(testing).Shrink(0)
 			b.OnClick(func() { u.do(func() error { return u.app.testRoute(bg(), rid) }) })
 			d := btn(c.Key("bandwidth"), p, bwLabel).Disabled(downloading || testing).Shrink(0).Tooltip(bwTip)
@@ -2661,164 +2610,6 @@ func (u *UI) routeRow(c *ui.Context, p *pal, r RouteView, nameW float32, cut boo
 			exit(c)
 		}
 		ui.Text(c, delay).FontSize(11.5).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
-	})
-}
-
-func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
-	h := &u.home
-	if h.sub != "" {
-		r := u.route(h.sub)
-		u.detailHead(c, p, "routes", i18n.T("路由 · 选择出口", "Route · Choose exit"), func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-				iconBtn(c.Key("back"), p, "‹", 22, i18n.T("返回路由", "Back to routes")).Margin(0, -6, 0, -10).OnClick(func() { h.sub = "" })
-				swatch(c, p.routeColor(r.ID), 10)
-				u.share(c, routeNameMatch{r.ID}, "route:"+r.ID, func(c *ui.Context) ui.Element {
-					return disp(ui.Text(c, r.Name), p).FontSize(22).FontWeight(700).TextColor(p.ink).NoWrap().Shrink(0)
-				})
-				ui.Text(c, "→").FontSize(18).TextColor(p.faint)
-				n, ok := u.node(r.Node)
-				u.share(c, exitMatch{r.ID}, "exit:"+r.ID, func(c *ui.Context) ui.Element {
-					if !ok {
-						return detailTitle(c, p, u.exitWord(r))
-					}
-					return flagged(c, p, n, 22, func() {
-						// Two lines at most: a long name must leave the list its room.
-						shimmer(detailTitle(c, p, n.Display).MaxLines(2).Ellipsis("…").Tooltip(n.Display).ContentTransition(morphText), u.pending("node:"+r.ID), p)
-					})
-				})
-			})
-		}, func() { u.autoSeg(c, p, r.ID) })
-		u.groupExit(c, p, r.ID, w)
-		return
-	}
-	u.detailHead(c, p, "routes", i18n.T("路由", "Route"), func() { detailTitle(c, p, i18n.T("每类流量走哪里", "Where each kind of traffic goes")) }, func() {
-		btn(c.Key("rules"), p, i18n.T("管理路由组", "Manage route groups")).OnClick(func() { u.openRoutes(routes.Default, "") })
-	})
-	row := func(r RouteView) {
-		rid := r.ID
-		other := rid == routes.Default
-		canOpen := !r.Direct || routes.ChoosesExit(rid) && u.snap.Imported == nil
-		b := ui.ButtonBase(c.Key(rid)).Row().Gap(16).Padding(0, 10).Height(matchRowH).AlignItems(ui.Center).Radius(p.r(8))
-		if other {
-			b.Padding(0, 9).Background(p.card).Border(1, p.hair)
-		} else {
-			b.BorderWidth(0, 0, 1, 0).BorderColor(p.hair2)
-		}
-		if canOpen {
-			b.OnClick(func() { h.sub, h.query, h.region = rid, "", "" })
-			if b.Hovered() && !other {
-				b.Background(p.hover)
-			}
-		}
-		movable := routes.Movable(rid) && u.snap.Imported == nil
-		mark := func() {}
-		if movable {
-			mark = u.sortsGroup(c, p, b, rid)
-			if b.Hovered() && !canOpen { // 直连, 拦截: no ›, but it still answers the pointer
-				b.Background(p.hover)
-			}
-		}
-		b.Children(func() {
-			mark()
-			// The route and what it holds, on two lines: the summary
-			// gives way first when the window is narrow.
-			ui.Column(c).Gap(4).Grow(1).Shrink(1).Basis(0).MinWidth(100).Height(40).Children(func() {
-				ui.Row(c).Gap(12).Height(matchNameH).AlignItems(ui.Center).Children(func() {
-					if movable && b.Hovered() {
-						grip(c, p.ink2, 10) // it can be dragged: the swatch says so under the pointer
-					} else {
-						swatch(c, p.routeColor(rid), 10).Shrink(0)
-					}
-					u.share(c, routeNameMatch{rid}, "route:"+rid, func(c *ui.Context) ui.Element {
-						return ui.Text(c, r.Name).FontSize(16).FontWeight(700).TextColor(p.ink).NoWrap()
-					})
-					if r.Locked {
-						lockMark(c, p, r, 13)
-					}
-				})
-				summary := r.Summary
-				if r.Mine > 0 {
-					summary = fmt.Sprintf(i18n.T("含你加的 %d 条 · %s", "%d of them yours · %s"), r.Mine, summary)
-				}
-				line := fmt.Sprintf(i18n.T("%[1]d 条规则 · %[3]s", "%d %s · %s"), r.Rules, rulesWord(r.Rules), summary)
-				if other {
-					line = summary
-				}
-				col := p.mute
-				if _, say := lockNow(r); say != "" {
-					line, col = say, p.signal
-				}
-				ui.Text(c, line).
-					FontSize(12).TextColor(col).SingleLine().Shrink(1).Margin(0, 0, 0, 22)
-			})
-			name := noNodeWord(r)
-			n, hasNode := u.node(r.Node)
-			n = n.On(rid)
-			hasNode = hasNode && !r.Direct
-			if hasNode {
-				u.see(n.Name, r.Main.URL)
-				name = n.Display
-				if r.Auto {
-					name += i18n.T(" · 自动", " · Auto")
-				}
-			}
-			exit := func(c *ui.Context) ui.Element {
-				text := func() ui.Element {
-					return ui.Text(c, name).FontSize(15).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0).ContentTransition(morphText)
-				}
-				// A column of its own, so the flags line up; it gives way
-				// to the route's name when the window is narrow.
-				if hasNode {
-					return flagged(c, p, n, 15, func() { text() }).Basis(220).Shrink(1).MinWidth(110)
-				}
-				return text().Basis(220).Shrink(1).MinWidth(110)
-			}
-			if rid != "default" {
-				u.share(c, exitMatch{rid}, "exit:"+rid, exit)
-			} else {
-				exit(c)
-			}
-			d := "—"
-			if hasNode {
-				d = fmtDelay(n)
-			}
-			ui.Text(c, d).FontSize(12).FontFeatures("tnum").Width(56).Shrink(0).TextAlign(ui.End).TextColor(p.mute)
-			ui.Text(c, fmt.Sprintf("%d%%", int(r.Share*100+.5))).FontSize(12).FontFeatures("tnum").Width(36).Shrink(0).TextAlign(ui.End).TextColor(p.mute)
-			arrow := ""
-			if canOpen {
-				arrow = "›"
-			}
-			ui.Text(c, arrow).FontSize(14).TextColor(p.faint).Width(10).Shrink(0).TextAlign(ui.End)
-		})
-	}
-	ui.Scroll(c).Grow(1).Padding(4, 16, 18, 16).Children(func() {
-		var rest []RouteView
-		var other RouteView
-		for _, r := range u.snap.Routes {
-			if r.ID == routes.Default {
-				other = r
-			} else {
-				rest = append(rest, r)
-			}
-		}
-		if u.snap.Imported == nil {
-			// In the order of the settings as shown, so that a group
-			// dragged is in its new place at once.
-			order := u.shownSettings().Routing.GroupOrder()
-			slices.SortStableFunc(rest, func(a, b RouteView) int {
-				return cmp.Compare(slices.Index(order, a.ID), slices.Index(order, b.ID))
-			})
-		}
-		ui.Column(c.Key("match")).Children(func() {
-			if u.snap.Mode == "rule" && u.snap.Imported == nil {
-				u.matchLine(c, p, rest, other)
-			}
-			for _, r := range rest {
-				row(r)
-			}
-			u.matchLabel(c, p, other)
-			row(other)
-		})
 	})
 }
 

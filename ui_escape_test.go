@@ -27,13 +27,10 @@ func TestEscapePutsTheWindowAway(t *testing.T) {
 	tt.Frame()
 	tt.Advance(time.Second)
 
+	// The routes cell shows its list beside the group: no step between.
 	escape(tt)
-	if u.home.x != "routes" || u.home.sub != "" || u.closes != 0 {
-		t.Fatalf("first Escape: x %q sub %q closes %d, want the route list", u.home.x, u.home.sub, u.closes)
-	}
-	escape(tt)
-	if u.home.x != "" || u.closes != 0 {
-		t.Fatalf("second Escape: x %q closes %d, want the whole board", u.home.x, u.closes)
+	if u.home.x != "" || u.home.sub != "" || u.closes != 0 {
+		t.Fatalf("first Escape: x %q sub %q closes %d, want the whole board", u.home.x, u.home.sub, u.closes)
 	}
 	tt.KeyRepeat(0, ui.KeyEscape)
 	tt.Advance(time.Second)

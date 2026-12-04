@@ -44,8 +44,10 @@ func TestHeroShowsChosenRoute(t *testing.T) {
 	if u.home.x != "routes" || u.home.sub != "ai" {
 		t.Fatalf("换节点 opened %q %q", u.home.x, u.home.sub)
 	}
-	if !hasTextPart(tt, "服务和规则") {
-		t.Errorf("the group lacks its strategy: %q", tt.Texts())
+	for _, want := range []string{"当前分组的代理策略", "自动最快", "策略明细"} {
+		if !hasTextPart(tt, want) {
+			t.Errorf("the group lacks %q: %q", want, tt.Texts())
+		}
 	}
 }
 

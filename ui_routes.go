@@ -228,20 +228,6 @@ func (u *UI) stratSeg(c *ui.Context, p *pal, rid string) {
 	})
 }
 
-// autoSeg is what a group's in-place expansion offers: its strategy, and
-// the way to what it carries.
-func (u *UI) autoSeg(c *ui.Context, p *pal, rid string) {
-	if u.snap.Imported != nil {
-		return // a group's strategy is its kind, and the config's
-	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		btn(c.Key("services"), p, i18n.T("服务和规则", "Services and rules")).OnClick(func() { u.openRoutes(rid, "") })
-		if !u.route(rid).Direct {
-			u.stratSeg(c, p, rid)
-		}
-	})
-}
-
 // setExitDirect says whether group rid's traffic goes without a node, and
 // closes its connections, so that the change shows.
 func (u *UI) setExitDirect(rid string, on bool) {
@@ -301,71 +287,6 @@ func (u *UI) exitChoice(c *ui.Context, p *pal, rid string) {
 			}
 			ui.Text(c, text).FontSize(12).TextColor(p.ink2).Padding(9, 12).Radius(p.r(8)).Background(p.warn.Alpha(.13))
 		}
-	})
-}
-
-// groupExit is the body of a route group's detail: where it leaves, and
-// the nodes if a node is what it leaves by.
-func (u *UI) groupExit(c *ui.Context, p *pal, rid string, w float32) {
-	if u.snap.Imported == nil && routes.ChoosesExit(rid) {
-		choice := func() {
-			ui.Column(c).Padding(10, 26, 12, 26).Shrink(0).Children(func() { u.exitChoice(c, p, rid) })
-		}
-		if u.route(rid).Direct {
-			choice()
-			return
-		}
-		u.nodePicker(c, p, rid, w, choice)
-		return
-	}
-	u.nodePicker(c, p, rid, w, nil)
-}
-
-// The route list's measures: matchLine draws through its swatches by them.
-const (
-	matchRowH    = 58
-	matchLabelH  = 30
-	matchNameH   = 22
-	matchSwatchY = (matchRowH-40)/2 + matchNameH/2 // from a row's top
-	matchSwatchX = 15
-	matchGap     = 9 // the line stops this far from a swatch's middle
-)
-
-// matchLabel introduces the row for what the others miss.
-func (u *UI) matchLabel(c *ui.Context, p *pal, other RouteView) {
-	text := i18n.T("以上规则都没命中", "None of the rules above matched")
-	if other.Share > 0 {
-		text = fmt.Sprintf(i18n.T("以上规则都没命中 · 今日还剩 %d%% 的流量", "None of the rules above matched · %d%% of today's traffic is left"), int(other.Share*100+.5))
-	}
-	ui.Row(c).Height(matchLabelH).AlignItems(ui.Center).Padding(0, 10, 0, 32).Children(func() {
-		ui.Text(c, text).FontSize(11).FontWeight(600).TextColor(p.mute).SingleLine()
-	})
-}
-
-// matchLine runs down through the route groups' swatches into the row for
-// what none of them matched: rules are tried in turn, and what isn't caught
-// goes on. A hairline of one quiet color, so the swatches keep theirs.
-func (u *UI) matchLine(c *ui.Context, p *pal, rest []RouteView, other RouteView) {
-	if len(rest) == 0 {
-		return
-	}
-	n := len(rest)
-	col := p.faint
-	y := func(i int) float32 { return float32(matchRowH*i + matchSwatchY) }
-	endY := float32(matchRowH*n+matchLabelH) + matchSwatchY - matchGap
-	ui.Box(c.Key("line")).Absolute().Left(0).Top(0).Bottom(0).Width(30).IgnoreInput(true).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
-		x := r.X + matchSwatchX
-		var path ui.Path
-		path.MoveTo(x, r.Y+2).LineTo(x, r.Y+y(0)-matchGap)
-		for i := 0; i < n-1; i++ {
-			path.MoveTo(x, r.Y+y(i)+matchGap).LineTo(x, r.Y+y(i+1)-matchGap)
-		}
-		path.MoveTo(x, r.Y+y(n-1)+matchGap).LineTo(x, r.Y+endY-6)
-		path.Cap(ui.RoundCap)
-		pt.StrokePath(&path, 1, col)
-		var tip ui.Path
-		tip.MoveTo(x-3.5, r.Y+endY-6).LineTo(x+3.5, r.Y+endY-6).LineTo(x, r.Y+endY).Close()
-		pt.FillPath(&tip, col)
 	})
 }
 
@@ -445,34 +366,20 @@ func (u *UI) scopeRows(c *ui.Context, p *pal, rid string, q routes.Policy) {
 	}
 	ui.Column(c).Gap(6).Padding(10, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
 		row("regions", i18n.T("地区", "Where"), func() {
-			u.regionChips(c, p, rid, q, func(r string) (label, widest string) {
-				in := func(n NodeView) bool { return n.Where.Place != nil && n.Where.Place.Country == r }
-				return r + count(func(n NodeView) bool {
-					return in(n) && q.FromProvider(n.Provider)
-				}), r + count(in)
-			})
+			if u.home.regionsEdit { // the common regions being chosen, as chips
+				saved := u.shownSettings().CommonRegions
+				u.commonEditor(c, p, saved, regionCounts(u.snap.Nodes), func(r string) (label, widest string) {
+					in := func(n NodeView) bool { return n.Where.Place != nil && n.Where.Place.Country == r }
+					return r + count(func(n NodeView) bool {
+						return in(n) && q.FromProvider(n.Provider)
+					}), r + count(in)
+				})
+				return
+			}
+			u.regionMenu(c, p, rid, q)
 		})
 		row("providers", i18n.T("来源", "From"), func() {
-			all := i18n.T("全部", "All")
-			chip(c, p, "all", all, all, len(q.Providers) == 0, func() { u.changePolicy(rid, func(q *routes.Policy) { q.Providers, q.ExceptProviders = nil, false }) })
-			for _, pv := range u.snap.Providers {
-				if !pv.Enabled {
-					continue
-				}
-				id := pv.ID
-				in := func(n NodeView) bool { return n.Provider == id }
-				label := pv.Name + count(func(n NodeView) bool {
-					return in(n) && (len(q.Regions) == 0 || n.Where.Place != nil && slices.Contains(q.Regions, n.Where.Place.Country))
-				})
-				picked := slices.Contains(q.Providers, id)
-				chipStruck(c, p, id, label, pv.Name+count(in), picked, picked && q.ExceptProviders, func() {
-					u.changePolicy(rid, func(q *routes.Policy) {
-						if q.Providers = toggled(q.Providers, id); len(q.Providers) == 0 {
-							q.ExceptProviders = false // 全部 again, which starts over at 只用
-						}
-					})
-				})
-			}
+			u.providerMenu(c, p, rid, q)
 			// What the picked ones are: the only ones used, or the ones
 			// left out (a provider added later is then used too).
 			if len(q.Providers) > 0 {
@@ -888,9 +795,6 @@ func (u *UI) routesGroup(c *ui.Context, p *pal, all []routes.Route, r routes.Rou
 	st := &u.routes
 	v := u.route(r.ID)
 	fixedName := routes.Fixed(r.ID)
-	if st.nameOf != r.ID {
-		st.name, st.nameOf, st.nameErr = routes.Title(r), r.ID, ""
-	}
 	named := 0
 	live := 0
 	for _, sv := range r.Services {
@@ -909,31 +813,7 @@ func (u *UI) routesGroup(c *ui.Context, p *pal, all []routes.Route, r routes.Rou
 	}
 	ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0, 10, 0).Children(func() {
 		swatch(c, p.routeColor(r.ID), 12).Shrink(0)
-		if fixedName {
-			ui.Text(c, routes.Title(r)).FontSize(22).FontWeight(700).TextColor(p.ink).NoWrap()
-		} else {
-			in := ui.TextInput(c.Key("name"), &st.name).Bind(&st.nameH).Label(i18n.T("路由组名字", "Route group name")).
-				FontSize(22).FontWeight(700).TextColor(p.ink).Padding(0, 4).Margin(0, 0, 0, -4).Radius(p.r(6)).Grow(1).Basis(0).MinWidth(0)
-			if st.focusName {
-				st.focusName = false
-				st.nameH.Focus(c)
-			}
-			switch {
-			case st.nameErr != "":
-				in.Border(1, p.signal)
-			case st.nameH.Focused(c):
-				in.Border(1, p.hair)
-			default: // reads as the title until it's being edited
-				in.Border(1, ui.RGBA(0, 0, 0, 0)).Background(ui.RGBA(0, 0, 0, 0))
-			}
-			if in.Changed() {
-				st.nameErr = routes.GroupNameError(all, r.ID, st.name)
-				if st.nameErr == "" {
-					name := st.name
-					u.changeRouting(func(s *settings.Settings) { s.Routing.RenameGroup(r.ID, name) }, nil)
-				}
-			}
-		}
+		u.groupName(c, p, all, r, 22).Grow(1).Basis(0).MinWidth(0)
 		if fixedName {
 			ui.Spacer(c)
 		}
@@ -955,8 +835,53 @@ func (u *UI) routesGroup(c *ui.Context, p *pal, all []routes.Route, r routes.Rou
 			u.strategyCard(c, p, v)
 		}
 	}
+	u.groupServices(c, p, all, r, mineUp)
+	if !fixedName {
+		u.groupDelete(c, p, all, r)
+	}
+}
+
+// groupName is a route group's name as a title, which can be edited in
+// place where the group can be renamed: in 路由组 and in the home page's
+// detail of the group.
+func (u *UI) groupName(c *ui.Context, p *pal, all []routes.Route, r routes.Route, size float32) ui.Element {
+	st := &u.routes
+	if st.nameOf != r.ID {
+		st.name, st.nameOf, st.nameErr = routes.Title(r), r.ID, ""
+	}
+	if routes.Fixed(r.ID) {
+		return ui.Text(c, routes.Title(r)).FontSize(size).FontWeight(700).TextColor(p.ink).NoWrap()
+	}
+	in := ui.TextInput(c.Key("name"), &st.name).Bind(&st.nameH).Label(i18n.T("路由组名字", "Route group name")).
+		FontSize(size).FontWeight(700).TextColor(p.ink).Padding(0, 4).Margin(0, 0, 0, -4).Radius(p.r(6))
+	if st.focusName {
+		st.focusName = false
+		st.nameH.Focus(c)
+	}
+	switch {
+	case st.nameErr != "":
+		in.Border(1, p.signal)
+	case st.nameH.Focused(c):
+		in.Border(1, p.hair)
+	default: // reads as the title until it's being edited
+		in.Border(1, ui.RGBA(0, 0, 0, 0)).Background(ui.RGBA(0, 0, 0, 0))
+	}
+	if in.Changed() {
+		st.nameErr = routes.GroupNameError(all, r.ID, st.name)
+		if st.nameErr == "" {
+			name := st.name
+			u.changeRouting(func(s *settings.Settings) { s.Routing.RenameGroup(r.ID, name) }, nil)
+		}
+	}
+	return in
+}
+
+// groupServices is a route group's services and their rules, to open, edit
+// and add to: 路由组's, and the 策略明细 of the home page's detail.
+func (u *UI) groupServices(c *ui.Context, p *pal, all []routes.Route, r routes.Route, mineUp bool) {
+	st := &u.routes
 	if routes.Pointless(r.ID) {
-		note(pointlessNote())
+		ui.Text(c, pointlessNote()).FontSize(12).TextColor(p.mute).Padding(9, 12).Radius(p.r(8)).Background(p.hair2).Margin(0, 0, 10, 0)
 	}
 	u.servicesHead(c, p, all, r)
 	if st.rs.open {
@@ -983,9 +908,6 @@ func (u *UI) routesGroup(c *ui.Context, p *pal, all []routes.Route, r routes.Rou
 			u.serviceRow(c, p, all, r, sv)
 		}
 	})
-	if !fixedName {
-		u.groupDelete(c, p, all, r)
-	}
 }
 
 // strategyCard is one line until opened, then the same control and node
@@ -1042,7 +964,7 @@ func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Ro
 		}
 	}
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 0, 8, 0).Children(func() {
-		ui.Text(c, fmt.Sprintf(i18n.T("服务 · %d", "Services · %d"), n)).FontSize(11.5).FontWeight(700).TextColor(p.mute).Grow(1)
+		ui.Text(c, fmt.Sprintf(i18n.T("服务 · %d", "Services · %d"), n)).FontSize(11.5).FontWeight(700).TextColor(p.mute).NoWrap().Grow(1)
 		if routes.Pointless(r.ID) { // nothing put here would change anything
 			return
 		}
@@ -1335,7 +1257,8 @@ func (u *UI) ruleRow(c *ui.Context, p *pal, s routes.Service, l routes.Rule, hid
 	if l.Off || s.Off || hid {
 		col = p.faint
 	}
-	ui.Text(c, l.Shown()).Font(actMono).FontSize(12.5).TextColor(col).SingleLine().Grow(1).Basis(0).MinWidth(0)
+	// A long rule wraps rather than ends in "…": all of it is what it matches.
+	ui.Text(c, l.Shown()).Font(actMono).FontSize(12.5).TextColor(col).Grow(1).Basis(0).MinWidth(0)
 	ui.Text(c, routes.KindName(l.Kind)).FontSize(11).TextColor(p.mute).NoWrap().Shrink(0)
 	if !l.Builtin && l.User(s).Unlisted() {
 		ui.Text(c, unlistedWord()).FontSize(11).TextColor(p.signal).NoWrap().Shrink(0)

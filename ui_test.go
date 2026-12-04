@@ -15,6 +15,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/routes"
+	"github.com/oboo/moho/internal/settings"
 )
 
 // fixture is a realistic state for rendering the interface without a core.
@@ -759,69 +761,91 @@ func TestMapZoomAt(t *testing.T) {
 	}
 }
 
-// TestRegionChips draws the node picker's region chips, 🇹🇼 (which the emoji
-// font may not draw) among them.
-func TestRegionChips(t *testing.T) {
+// TestRegionMenus: the node picker's regions are menus with each region's
+// nodes counted, 🇹🇼 (which the emoji font may not draw) among them: the
+// range's 地区 in 自动最快, the list's filter in the others.
+func TestRegionMenus(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
+		u.snap.Settings = settings.Defaults.Clone()
 		tw := &Place{Country: "TW", City: "台北", Flag: "🇹🇼", Lat: 25.03, Lon: 121.57}
 		u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: "台北 01​‹b", Display: "台北 01", Provider: "b", Type: "Trojan", Delay: 96, Tested: true, Where: Located{Place: tw, Source: "name"}})
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		u.home.x, u.home.sub = "routes", "ai"
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-		for _, s := range []string{"TW", "Unknown", "未知"} {
-			if tt.HasText(s) {
-				goto found
-			}
+		if err := tt.Click("全部地区"); err != nil {
+			t.Fatalf("no 地区 menu: %v: %q", err, tt.Texts())
 		}
-		t.Errorf("chips lack TW / unknown: %q", tt.Texts())
-	found:
-		shot(t, tt, "region-chips"+map[bool]string{false: "", true: "-dark"}[dark])
+		tt.Advance(time.Second)
+		if m := tt.Menu(); !slices.Contains(m, "TW") || !slices.Contains(m, "调整常用地区…") {
+			t.Errorf("the range's regions: %q", m)
+		}
+		if err := tt.ChooseMenuItem("TW"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+		if q := u.policy("ai"); !slices.Equal(q.Regions, []string{"TW"}) {
+			t.Errorf("range after choosing TW: %v", q.Regions)
+		}
+
+		u.setStrategy("ai", routes.ModeFixed)
+		tt.Frame()
+		tt.Advance(time.Second)
+		if err := tt.Click("全部地区"); err != nil {
+			t.Fatalf("no region filter: %v: %q", err, tt.Texts())
+		}
+		tt.Advance(time.Second)
+		m := tt.Menu()
+		if !slices.Contains(m, "🇹🇼 TW") || !slices.Contains(m, "未知") && !slices.Contains(m, "Unknown") {
+			t.Errorf("the filter's regions: %q", m)
+		}
+		shot(t, tt, "region-menu"+map[bool]string{false: "", true: "-dark"}[dark])
+		if err := tt.ChooseMenuItem("🇹🇼 TW"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+		if u.home.region != "TW" || !tt.HasText("🇹🇼 TW") || !tt.HasText("台北 01") || tt.HasText("香港 02") {
+			t.Errorf("filtered to TW: region %q, %q", u.home.region, tt.Texts())
+		}
 	}
 }
 
-// TestRouteBackTarget keeps the route detail's ‹ a real target, not just
-// the glyph's few pixels, and Escape stepping back one level at a time
-// even after the click took the focused ‹ away.
-func TestRouteBackTarget(t *testing.T) {
+// TestRouteCollapseTarget keeps the routes cell's × a real target, not
+// just the glyph's few pixels, and Escape folding the cell from a group,
+// as the list and the group show side by side.
+func TestRouteCollapseTarget(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	u.home.x, u.home.sub = "routes", "ai"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	r, ok := tt.Find("返回路由")
+	r, ok := tt.Find("收起")
 	if !ok {
-		t.Fatalf("no back button: %q", tt.Texts())
+		t.Fatalf("no ×: %q", tt.Texts())
 	}
 	if r.W < 30 || r.H < 30 {
-		t.Fatalf("back button is %.0f×%.0f, want at least 30×30", r.W, r.H)
+		t.Fatalf("× is %.0f×%.0f, want at least 30×30", r.W, r.H)
 	}
 	tt.Move(r.X+r.W/2, r.Y+r.H/2)
 	tt.Frame()
-	shot(t, tt, "x-routes-ai-back-hover")
-	// A corner of the target, well off the glyph, still goes back.
-	tt.ClickAt(r.X+3, r.Y+r.H-3)
+	shot(t, tt, "x-routes-ai-collapse-hover")
+	tt.ClickAt(r.X+3, r.Y+r.H-3) // a corner, well off the glyph
 	tt.Frame()
-	if u.home.x != "routes" || u.home.sub != "" {
-		t.Fatalf("after ‹: x %q sub %q, want the route list", u.home.x, u.home.sub)
+	if u.home.x != "" || u.home.sub != "" {
+		t.Fatalf("after ×: x %q sub %q, want the board", u.home.x, u.home.sub)
 	}
 
 	// Off every control: a tooltip under the pointer takes the first Escape.
 	tt.Move(1040, 740)
 	tt.Advance(time.Second)
-	u.home.sub = "ai"
+	u.home.x, u.home.sub = "routes", "ai"
 	tt.Frame()
-	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
-	if u.home.x != "routes" || u.home.sub != "" {
-		t.Fatalf("Escape in a route: x %q sub %q, want the route list", u.home.x, u.home.sub)
-	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
 	if u.home.x != "" {
-		t.Fatalf("Escape in the route list left x %q", u.home.x)
+		t.Fatalf("Escape in a group left x %q", u.home.x)
 	}
 }
 

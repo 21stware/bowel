@@ -375,46 +375,41 @@ func TestStrategyPicker(t *testing.T) {
 	}
 }
 
-// TestStrategyRegionStripWidth: the region strip inside the Routes tab's
-// Node strategy card uses the card's actual width across window sizes (not a
-// fixed width), leaving no dead gap before Search nodes when regions overflow.
+// TestStrategyRegionBar: the region filter inside the Routes tab's Node
+// strategy card is a dropdown on one line with the search, 全部测速 and
+// 测下载, all within the card, across window sizes.
 func TestStrategyRegionStripWidth(t *testing.T) {
-	checkBar := func(t *testing.T, tt *ui.Tester, label string) {
+	checkBar := func(t *testing.T, tt *ui.Tester, label string, w int) {
 		t.Helper()
-		all, ok := tt.AccessByRole(ui.RoleButton, "全部")
-		if !ok {
-			t.Fatalf("%s: no 全部 chip: %q", label, tt.Texts())
+		var bar []ui.Rect
+		for _, name := range []string{"全部地区", "全部测速", "测下载"} {
+			r, ok := tt.Find(name)
+			if !ok {
+				t.Fatalf("%s: no %s: %q", label, name, tt.Texts())
+			}
+			bar = append(bar, r)
 		}
-		var strip ui.Rect
-		var foundStrip bool
-		cy := all.Bounds.Y + all.Bounds.H/2
+		cy := bar[0].Y + bar[0].H/2
+		var field ui.Rect
 		for _, a := range tt.AccessAll() {
-			if a.Role == ui.RoleScroll && a.Bounds.Y <= cy && cy <= a.Bounds.Y+a.Bounds.H && (!foundStrip || a.Bounds.H < strip.H) {
-				strip = a.Bounds
-				foundStrip = true
+			if a.Role == ui.RoleTextField && a.Bounds.Y <= cy && cy <= a.Bounds.Y+a.Bounds.H && a.Bounds.X > bar[0].X {
+				field = a.Bounds
 			}
 		}
-		if !foundStrip || strip.H >= 80 {
-			t.Fatalf("%s: no region scroll strip around y=%.1f (got %+v)", label, cy, strip)
+		if field.W == 0 {
+			t.Fatalf("%s: no search field on the region filter's line", label)
 		}
-		btn, ok := tt.AccessByRole(ui.RoleButton, "全部测速")
-		if !ok {
-			t.Fatalf("%s: no 全部测速 button: %q", label, tt.Texts())
-		}
-		searchLeft := btn.Bounds.X - regionBarGap - regionSearchW
-		foundField := false
-		for _, a := range tt.AccessAll() {
-			if a.Role == ui.RoleTextField && a.Bounds.Y <= cy && cy <= a.Bounds.Y+a.Bounds.H && a.Bounds.X >= searchLeft && a.Bounds.X+a.Bounds.W <= btn.Bounds.X {
-				foundField = true
-				break
+		row := []ui.Rect{bar[0], field, bar[1], bar[2]}
+		for i, r := range row {
+			if m := r.Y + r.H/2; m < cy-3 || m > cy+3 {
+				t.Errorf("%s: item %d off the line: %+v", label, i, r)
 			}
-		}
-		if !foundField {
-			t.Fatalf("%s: no search field between %.1f and %.1f", label, searchLeft, btn.Bounds.X)
-		}
-		gap := searchLeft - (strip.X + strip.W)
-		if gap < regionBarGap-1 || gap > 100 {
-			t.Errorf("%s: strip %+v to searchLeft %.1f leaves gap %.1f (want within [%.0f, 100])", label, strip, searchLeft, gap, float32(regionBarGap-1))
+			if r.X+r.W > float32(w) {
+				t.Errorf("%s: item %d past the window: %+v", label, i, r)
+			}
+			if i > 0 && row[i-1].X+row[i-1].W > r.X {
+				t.Errorf("%s: item %d overlaps the one before: %+v, %+v", label, i, row[i-1], r)
+			}
 		}
 	}
 
@@ -428,15 +423,15 @@ func TestStrategyRegionStripWidth(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Advance(200 * time.Millisecond)
-		checkBar(t, tt, mode+"-open-1060")
+		checkBar(t, tt, mode+"-open-1060", 1060)
 
 		tt.SetSize(1920, 760)
 		tt.Advance(200 * time.Millisecond)
-		checkBar(t, tt, mode+"-resize-1920")
+		checkBar(t, tt, mode+"-resize-1920", 1920)
 
 		tt.SetSize(960, 760)
 		tt.Advance(200 * time.Millisecond)
-		checkBar(t, tt, mode+"-resize-960")
+		checkBar(t, tt, mode+"-resize-960", 960)
 	}
 
 	// Starting already open on frame 1 converges to the real width and stays idle.
@@ -445,7 +440,7 @@ func TestStrategyRegionStripWidth(t *testing.T) {
 	var builds int
 	tt := ui.NewTester(func(c *ui.Context) { builds++; u.view(c) }, 1920, 760)
 	tt.Advance(200 * time.Millisecond)
-	checkBar(t, tt, "already-open-1920")
+	checkBar(t, tt, "already-open-1920", 1920)
 	builds = 0
 	tt.Advance(time.Second)
 	if builds > 0 {
@@ -471,139 +466,53 @@ func scopeFixture() (*UI, []string) {
 	return u, regions
 }
 
-// TestScopeChipsTakeEveryClick: a chip of 自动最快's range chooses and
-// un-chooses from its top to its bottom edge, at any window width: nothing
-// over it takes the press, and choosing moves no chip.
-func TestScopeChipsTakeEveryClick(t *testing.T) {
+// TestScopeMenus: 自动最快's 地区 and 来源 are dropdowns listing every
+// region and source, a choice ticked and said on the button, at any window
+// width.
+func TestScopeMenus(t *testing.T) {
 	for _, width := range []int{1060, 760} {
 		u, regions := scopeFixture()
-		u.home.regionsMore = true // every region out, as the most crowded row is
 		tt := ui.NewTester(u.view, width, 760)
 		tt.Advance(time.Second)
-
-		bounds := func(label string) ui.Rect {
-			t.Helper()
-			a, ok := tt.AccessByRole(ui.RoleButton, label)
-			if !ok {
-				t.Fatalf("width %d: no chip %q: %q", width, label, tt.Texts())
-			}
-			return a.Bounds
-		}
-		var providers, provLabels, regLabels []string
-		for _, pv := range u.snap.Providers {
-			if !pv.Enabled {
-				continue
-			}
-			n := 0
-			for _, v := range u.snap.Nodes {
-				if v.Provider == pv.ID {
-					n++
-				}
-			}
-			providers = append(providers, pv.ID)
-			provLabels = append(provLabels, fmt.Sprintf("%s %d", pv.Name, n))
-		}
+		clickRegion(t, tt, "全部地区")
+		m := tt.Menu()
 		for _, r := range regions {
-			regLabels = append(regLabels, r+" 1")
+			if !slices.Contains(m, r) {
+				t.Errorf("width %d: no %s in %q", width, r, m)
+			}
+		}
+		if err := tt.ChooseMenuItem("AE"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(100 * time.Millisecond)
+		if q := u.policy("ai"); !slices.Equal(q.Regions, []string{"AE"}) {
+			t.Errorf("width %d: regions %v", width, q.Regions)
+		}
+		regionsBtn, ok := tt.Find("AE")
+		if !ok || regionsBtn.X+regionsBtn.W > float32(width) {
+			t.Errorf("width %d: the 地区 button: %+v %v", width, regionsBtn, ok)
 		}
 
-		lines := map[float32]bool{}
-		var regionsEnd float32
-		for _, l := range regLabels {
-			b := bounds(l)
-			if b.X < 0 || b.X+b.W > float32(width) {
-				t.Errorf("width %d: %q cut off: %+v", width, l, b)
-			}
-			lines[b.Y] = true
-			regionsEnd = max(regionsEnd, b.Y+b.H)
-		}
-		if len(lines) < 2 {
-			t.Errorf("width %d: regions did not wrap, lines at %v", width, lines)
-		}
-		for _, l := range provLabels {
-			if b := bounds(l); b.Y < regionsEnd {
-				t.Errorf("width %d: %q at %v overlaps the regions, which end at %v", width, l, b.Y, regionsEnd)
+		var pv ProviderView
+		for _, p := range u.snap.Providers {
+			if p.Enabled {
+				pv = p
+				break
 			}
 		}
-
-		// click presses a chip at dy down it, the pointer having come to
-		// rest over it first, as a person's does.
-		click := func(b ui.Rect, dy float32) {
-			x, y := b.X+b.W/2, b.Y+dy
-			tt.Move(x, y)
-			tt.Advance(50 * time.Millisecond)
-			tt.Press(x, y)
-			tt.Release(x, y)
-			tt.Advance(50 * time.Millisecond)
+		clickRegion(t, tt, "全部来源")
+		if err := tt.ChooseMenuItem(pv.Name); err != nil {
+			t.Fatalf("%v: %q", err, tt.Menu())
 		}
-		// Clicks on and off at each height, the watched chips kept in place.
-		exercise := func(label string, chosen func() bool, watch []string) {
-			t.Helper()
-			was := map[string]ui.Rect{}
-			for _, l := range watch {
-				was[l] = bounds(l)
-			}
-			b := bounds(label)
-			for _, dy := range []float32{1, b.H / 2, b.H - 1} {
-				for _, want := range []bool{true, false} {
-					click(b, dy)
-					if chosen() != want {
-						t.Errorf("width %d: click %q at %v down: chosen %v, want %v", width, label, dy, !want, want)
-					}
-					for _, l := range watch {
-						if now := bounds(l); now != was[l] {
-							t.Errorf("width %d: click %q moved %q: %+v to %+v", width, label, l, was[l], now)
-						}
-					}
-				}
-			}
+		tt.Advance(100 * time.Millisecond)
+		if q := u.policy("ai"); !slices.Equal(q.Providers, []string{pv.ID}) {
+			t.Errorf("width %d: providers %v", width, q.Providers)
 		}
-		// A chosen region narrows the other row's counts and a chosen source
-		// this row's, so only the row clicked keeps its labels throughout.
-		for i, l := range regLabels {
-			exercise(l, func() bool { return slices.Contains(u.policy("ai").Regions, regions[i]) }, regLabels)
-		}
-		for i, l := range provLabels {
-			exercise(l, func() bool { return slices.Contains(u.policy("ai").Providers, providers[i]) }, provLabels)
+		provBtn, ok := tt.Find(pv.Name)
+		if !ok || provBtn.Y < regionsBtn.Y+regionsBtn.H {
+			t.Errorf("width %d: 来源 %+v overlaps 地区 %+v", width, provBtn, regionsBtn)
 		}
 		shot(t, tt, fmt.Sprintf("routes-auto-many-%d", width))
-	}
-}
-
-// TestScopeChipsKeepTheirWidth: a chip is as wide with a narrowed count as
-// with the full one, so that choosing in one row moves nothing in the other.
-// A smaller count is not narrower on screen: 0 is wider than 1.
-func TestScopeChipsKeepTheirWidth(t *testing.T) {
-	u, regions := scopeFixture()
-	u.home.regionsMore = true
-	tt := ui.NewTester(u.view, 760, 760)
-	tt.Advance(time.Second)
-	chips := func(count string) []ui.Rect {
-		t.Helper()
-		var out []ui.Rect
-		for _, r := range regions {
-			a, ok := tt.AccessByRole(ui.RoleButton, r+count)
-			if !ok {
-				t.Fatalf("no chip %q: %q", r+count, tt.Texts())
-			}
-			out = append(out, a.Bounds)
-		}
-		return out
-	}
-	was := chips(" 1")
-	// The fixture's regions have their one node from the first source:
-	// with another chosen, each counts none.
-	other := slices.IndexFunc(u.snap.Providers, func(pv ProviderView) bool { return pv.Enabled && pv.ID != u.snap.Nodes[0].Provider })
-	if other < 0 {
-		t.Fatal("the fixture has one source only")
-	}
-	u.changePolicy("ai", func(q *routes.Policy) { q.Providers = []string{u.snap.Providers[other].ID} })
-	tt.Frame()
-	tt.Advance(50 * time.Millisecond)
-	for i, now := range chips(" 0") {
-		if now != was[i] {
-			t.Errorf("%s: %+v with one node, %+v with none", regions[i], was[i], now)
-		}
 	}
 }
 
@@ -1214,7 +1123,7 @@ func TestPickNodesExcept(t *testing.T) {
 
 // TestScopeExceptProviders (#272): picked sources can be the ones left out.
 // 排除所选 shows once one is picked, crosses the picked ones out and counts
-// the others' nodes; 全部 starts over at 只用.
+// the others' nodes; 全部来源 starts over at 只用.
 func TestScopeExceptProviders(t *testing.T) {
 	u, _ := scopeFixture()
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -1240,20 +1149,8 @@ func TestScopeExceptProviders(t *testing.T) {
 		}
 	}
 	shot(t, tt, "routes-scope-except")
-	// The 全部 of 来源: the one in the row of 排除所选.
-	ex, _ := tt.Find("排除所选")
-	var all []ui.Rect
-	for _, a := range tt.AccessAll() {
-		if a.Role == ui.RoleButton && a.Name == "全部" {
-			all = append(all, a.Bounds)
-		}
-	}
-	at := slices.IndexFunc(all, func(r ui.Rect) bool { return r.Y <= ex.Y+ex.H/2 && ex.Y+ex.H/2 <= r.Y+r.H })
-	if at < 0 {
-		t.Fatalf("no 全部 in the row of 排除所选: %v", all)
-	}
-	tt.ClickAt(all[at].X+all[at].W/2, all[at].Y+all[at].H/2)
-	tt.Frame()
+	// 全部来源 in the 来源 menu, which says what is left out.
+	chooseIn(t, tt, "除了 "+pv.Name, "全部来源")
 	if q := u.policy("ai"); q.ExceptProviders || len(q.Providers) > 0 {
 		t.Errorf("after 全部: %+v", q)
 	}
