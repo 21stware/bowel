@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bowel 移动端设计 v2</title>
+<style>
+/* VOICE  calm product spec: the phone speaks, the notes stay quiet
+   IDEA   a working phone on a desk with the spec sheet beside it
+   PICTURE the live prototype, every sheet and page really moves
+   COLOUR and TYPE  Bowel 纸墨 skin (paper #F6F4EF, ink #151413, lime #7A9E00), Raise Sans
+   LAYOUT phone left (sticky on wide), spec right; stacks under 900px */
+@font-face { font-family: "Raise Sans"; src: url("fonts/RaiseSans.ttf"), url("../resources/windows/fonts/RaiseSans.ttf"); font-weight: 100 900; }
+:root{color-scheme:light dark;--bg:light-dark(#e9e6df,#121110);--ink:light-dark(#151413,#f3f1ec);--ink2:light-dark(#4a4741,#c9c5bd);--mute:light-dark(#6f6b63,#9a968e);--line:light-dark(rgba(21,20,19,.12),rgba(243,241,236,.14));--card:light-dark(#f6f4ef,#1d1c1a);--acc:light-dark(#5f7d00,#ddfb4c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Raise Sans","PingFang SC",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(24px,4vw,56px) max(4vw,16px) 80px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:start}
+.stage{position:sticky;top:24px}
+.spec h1{font-size:clamp(32px,4vw,46px);line-height:1.05;margin:0 0 12px;text-wrap:balance;font-weight:700}
+.lede{color:var(--ink2);max-width:62ch;margin:0 0 24px}
+.spec h2{font-size:22px;margin:40px 0 8px;line-height:1.2}
+.spec p{max-width:66ch;margin:0 0 12px;color:var(--ink2)}
+.try{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.try button{min-height:40px;padding:0 14px;border-radius:12px;background:var(--card);box-shadow:inset 0 0 0 1px var(--line);font-size:14px}
+.try button:hover{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.try button:focus-visible,.phone button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+table{border-collapse:collapse;width:100%;background:var(--card);border-radius:14px;overflow:hidden;font-size:14.5px}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:500}
+tr:last-child td{border-bottom:0}
+td b{font-weight:600}
+.num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.note{font-size:13px;color:var(--mute);margin-top:8px}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.kv div{background:var(--card);border-radius:12px;padding:10px 12px;font-size:14px}
+.kv b{display:block;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}.stage{position:static;justify-self:center}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-6.5em;color:var(--mute)}}
+
+/* ---------- the phone (Bowel's own skin tokens) ---------- */
+.phone{--paper:#F6F4EF;--paper2:#EFECE5;--card:#FBFAF7;--sheet:#FDFCF9;--ink:#151413;--ink2:#3B3936;--mute:#78746B;--faint:#C2BDB2;--hair:rgba(21,20,19,.11);--hair2:rgba(21,20,19,.06);--press:rgba(21,20,19,.06);--signal:#C9361C;--good:#23824B;--warn:#A86E0A;--accent:#7A9E00;--on:#151413;--segon:#FDFCF9;
+  position:relative;width:390px;height:844px;border-radius:44px;overflow:hidden;background:var(--paper);color:var(--ink);box-shadow:0 0 0 10px #17161a,0 30px 60px -20px rgba(0,0,0,.5);margin:10px;isolation:isolate;font-size:15px;line-height:1.4;user-select:none;-webkit-user-select:none;touch-action:none}
+.phone.dark{--paper:#171615;--paper2:#242321;--card:#201F1D;--sheet:#262523;--ink:#F3F1EC;--ink2:#CFCCC5;--mute:#98948C;--faint:#4D4A45;--hair:rgba(244,243,238,.12);--hair2:rgba(244,243,238,.07);--press:rgba(244,243,238,.08);--signal:#FF6A4D;--good:#3FC07A;--warn:#F0A630;--accent:#DDFB4C;--segon:#3a3936}
+.phone::after{content:"";position:absolute;top:12px;left:50%;translate:-50% 0;width:22px;height:22px;border-radius:50%;background:#000;z-index:60;pointer-events:none}
+.screen{position:absolute;inset:0 0 70px 0;overflow:hidden}
+.page{position:absolute;inset:0;background:var(--paper);overflow-y:auto;overflow-x:hidden;scrollbar-width:none;touch-action:pan-y}
+.page::-webkit-scrollbar{display:none}
+.ptitle{font-size:30px;font-weight:700;line-height:36px;padding:44px 16px 8px}
+.tabs{position:absolute;left:0;right:0;bottom:0;height:70px;display:grid;grid-template-columns:repeat(4,1fr);background:var(--card);box-shadow:0 -1px 0 var(--hair2);padding:8px 8px 14px;z-index:5}
+.tabs button{display:grid;justify-items:center;gap:2px;font-size:12px;color:var(--ink2);font-weight:500}
+.tabs i{display:grid;place-items:center;width:64px;height:30px;border-radius:15px}
+.tabs i::before{content:"";width:15px;height:15px;border:2.5px solid currentColor;border-radius:3px}
+.tabs .on{color:var(--ink);font-weight:700}.tabs .on i{background:color-mix(in srgb,var(--accent) 34%,transparent)}
+.sec{font-size:13px;color:var(--mute);padding:20px 16px 4px}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 16px;position:relative}
+.row+.row::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--hair2)}
+button.row:active,.opt:active,.tap:active{background:var(--press)}
+.row .t{flex:1;display:grid}
+.row .t span{font-size:15px}
+.row .t small{font-size:13px;color:var(--mute);line-height:1.35}
+.row .v{color:var(--mute);font-size:14px;white-space:nowrap}
+.chev{display:inline-flex;align-items:center;flex:none}
+.chev::after{content:"";display:block;width:7px;height:7px;border:solid var(--faint);border-width:2px 2px 0 0;rotate:45deg;margin-left:4px;flex:none}
+.sw{width:48px;height:28px;border-radius:14px;background:var(--paper2);box-shadow:inset 0 0 0 1px var(--hair);position:relative;flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s cubic-bezier(.3,.7,0,1)}
+.sw.on{background:var(--accent)}.sw.on::after{left:23px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;background:var(--paper2);font-weight:600;font-size:15px;white-space:nowrap}
+.btn.acc{background:var(--accent);color:var(--on)}
+.btn.danger{background:color-mix(in srgb,var(--signal) 14%,transparent);color:var(--signal)}
+.btn:active{filter:brightness(.94)}
+.seg{display:flex;gap:2px;padding:3px;background:var(--paper2);border-radius:12px}
+.seg button{flex:1;min-height:36px;border-radius:9px;text-align:center;font-size:14px;color:var(--ink2)}
+.seg .on{background:var(--segon);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.sq{width:10px;height:10px;border-radius:2px;flex:none}
+.flag{width:20px;height:20px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:9px;font-weight:700;color:#fff}
+.ms{color:var(--good);font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.dock{position:sticky;bottom:0;display:flex;gap:8px;align-items:center;padding:12px 16px;background:linear-gradient(to bottom,transparent,var(--paper) 30%);margin-top:auto}
+.icon{width:44px;height:44px;border-radius:12px;background:var(--paper2);display:grid;place-items:center;flex:none}
+.back::before{content:"";width:9px;height:9px;border:solid var(--ink);border-width:0 0 2px 2px;rotate:45deg;margin-left:4px}
+.more::before{content:"···";font-weight:700;letter-spacing:1px;margin-top:-6px}
+.field{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:12px;background:var(--paper2);flex:1;color:var(--mute);font-size:15px}
+.chip{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:18px;font-size:14px;color:var(--ink2);white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--paper);font-weight:600}
+
+/* sub pages: push from the right, edge swipe back */
+.sub{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;box-shadow:-12px 0 24px -12px rgba(0,0,0,.25)}
+.sub .page{position:relative;inset:auto;flex:1;display:flex;flex-direction:column}
+.fold{position:sticky;top:0;z-index:2;background:var(--paper);padding:44px 16px 8px;transition:padding .26s cubic-bezier(.3,.7,0,1)}
+.fold h3{margin:0;font-size:30px;line-height:36px;transition:font-size .26s cubic-bezier(.3,.7,0,1),line-height .26s cubic-bezier(.3,.7,0,1)}
+.fold small{display:block;color:var(--mute);font-size:13px;transition:opacity .2s}
+.fold.folded{padding-bottom:4px;box-shadow:0 1px 0 var(--hair2)}
+.fold.folded h3{font-size:17px;line-height:24px}.fold.folded small{opacity:0;height:0}
+
+/* the sheet */
+.scrim{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.4);opacity:0;pointer-events:none}
+.scrim.up{pointer-events:auto}
+.panel{position:absolute;left:0;right:0;bottom:0;z-index:41;background:var(--sheet);border-radius:20px 20px 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.14);transform:translateY(105%);display:flex;flex-direction:column;max-height:calc(100% - 56px);overflow:hidden}
+.grab{display:grid;place-items:center;height:20px;flex:none;cursor:grab;touch-action:none}
+.grab::before{content:"";width:36px;height:5px;border-radius:3px;background:var(--faint)}
+.views{position:relative;overflow:hidden;transition:height .3s cubic-bezier(.32,.72,0,1)}
+.view{display:flex;flex-direction:column;padding-bottom:24px}
+.view.abs{position:absolute;top:0;left:0;right:0}
+.vhead{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 4px;touch-action:none}
+.vhead .bk{width:32px;height:32px;margin-left:-8px;display:grid;place-items:center;border-radius:10px}
+.vhead .bk::before{content:"";width:9px;height:9px;border:solid var(--ink);border-width:0 0 2px 2px;rotate:45deg;margin-left:4px}
+.vhead h4{margin:0;font-size:17px;font-weight:600;line-height:24px;flex:1}
+.vsub{font-size:13px;color:var(--mute);padding:0 16px 8px;margin-top:-4px}
+.vbody{overflow-y:auto;scrollbar-width:none;max-height:520px;touch-action:pan-y}
+.opt{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:8px 16px;position:relative}
+.opt+.opt::before{content:"";position:absolute;top:0;left:16px;right:16px;height:1px;background:var(--hair2)}
+.opt .t{flex:1;display:grid}.opt .t small{font-size:13px;color:var(--mute)}
+.opt.danger{color:var(--signal)}
+.opt .ck::before{content:"";display:block;width:12px;height:6px;border:solid var(--accent);border-width:0 0 2.5px 2.5px;rotate:-45deg;margin:0 4px 4px}
+.gap{height:8px;background:var(--paper2);margin:4px 0}
+.gap+.opt::before{display:none}
+.vfoot{display:flex;gap:8px;padding:12px 16px 0}
+.vfoot .btn{flex:1}
+textarea.in{display:block;width:calc(100% - 32px);margin:0 16px;min-height:44px;border:0;border-radius:12px;background:var(--paper2);padding:11px 12px;font-size:16px;resize:none;outline:none;line-height:1.4}
+textarea.in:focus{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.toast{position:absolute;left:50%;bottom:86px;translate:-50% 0;z-index:50;background:var(--ink);color:var(--paper);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .2s,translate .2s;pointer-events:none;white-space:nowrap}
+.toast.up{opacity:1;translate:-50% -6px}
+.ann{position:absolute;top:44px;right:12px;z-index:55;font-size:12px;background:var(--ink);color:var(--paper);padding:4px 8px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.ann.up{opacity:.85}
+@media (prefers-reduced-motion: reduce){.phone *{transition-duration:0s!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="stage">
+    <div class="phone" id="ph" aria-label="Bowel 移动端可交互原型">
+      <div class="screen" id="screen"></div>
+      <nav class="tabs" id="tabs"></nav>
+      <div class="scrim" id="scrim"></div>
+      <div class="panel" id="panel" role="dialog" aria-modal="true"><div class="grab" id="grab" aria-hidden="true"></div><div class="views" id="views"></div></div>
+      <div class="toast" id="toast"></div>
+      <div class="ann" id="ann"></div>
+    </div>
+    <p class="note" style="text-align:center">原型：纸墨皮肤，390×844。点、拖都是真的；数据是示例。</p>
+  </div>
+
+  <article class="spec">
+    <h1>移动端：所有面板统一成一种底部抽屉</h1>
+    <p class="lede">临时的选择、菜单、输入、确认都从底部同一块面板拉出来，可以拖着关掉；面板里点进下一层就在面板里左右推进，不再关一个开一个。设置这类有层级的页面从右边推进来，可以从左边缘划回去。功能一个都不少，只改它们的样子和手感。</p>
+
+    <h2>先在左边的手机上试</h2>
+    <div class="try">
+      <button data-go="pick">选项列表</button>
+      <button data-go="menu">操作菜单</button>
+      <button data-go="chain">面板里推进下一层</button>
+      <button data-go="input">输入，改了再关</button>
+      <button data-go="confirm">删除确认</button>
+      <button data-go="sub">设置子页，左边缘划回</button>
+      <button data-go="group">分组页，滚动收起标题</button>
+    </div>
+    <p class="note">拖面板顶上的短横条或标题往下拉就关；拖一小段松手会弹回去。列表滚到顶以后继续往下拉也会关。</p>
+
+    <h2>现在的问题和改法</h2>
+    <table class="stack">
+      <thead><tr><th>现在</th><th>改成</th></tr></thead>
+      <tbody>
+        <tr><td><b>拖不动。</b>没有把手，只能点遮罩关</td><td>顶上 36×5 的短横条；整个标题栏都能拖，跟手 1:1，拉过面板高度 30% 或甩得快就关，否则弹回</td></tr>
+        <tr><td><b>像网页弹窗。</b>只上移 40px 加淡入，关闭只淡出</td><td>从屏幕底整块滑进滑出（进 320ms，出 220ms），遮罩单独淡入淡出</td></tr>
+        <tr><td><b>连着开两个会闪。</b>两块面板交叉淡化，遮罩叠成两层</td><td>只有一层遮罩、一块面板；下一层在面板里从右推进，高度跟着平滑变，左上角出现返回</td></tr>
+        <tr><td><b>浮在 tab 栏上面。</b>四角圆、离边 8px，tab 栏没被盖住还能点</td><td>贴底、只有上面两个圆角，遮罩盖住整屏包括 tab 栏</td></tr>
+        <tr><td><b>按下没反应。</b>选项行没有按下态</td><td>按下整行变深一点，松手再执行</td></tr>
+        <tr><td><b>最后一行下面多一条线</b>，底部留白不均</td><td>分隔线只画在两行之间，并缩进 16；不同类的项之间用一条 8px 的色带隔开</td></tr>
+        <tr><td><b>输入面板点外面直接丢掉改动</b></td><td>没改就直接关；改过了，关之前在面板里推进一层「放弃修改？」</td></tr>
+        <tr><td><b>标题 15pt</b>，比 15pt 的选项还不显眼</td><td>标题 17 半粗，说明 13 灰色，统一一个头部</td></tr>
+        <tr><td><b>设置子页只能点底部 ‹ 返回</b></td><td>底部返回保留（单手够得着），再加从左边缘往右划返回，下面一页跟着视差移动</td></tr>
+      </tbody>
+    </table>
+
+    <h2>面板的尺寸</h2>
+    <div class="kv">
+      <div><b>20</b>上方圆角</div>
+      <div><b>36 × 5</b>把手，上下共 20 高</div>
+      <div><b>17 / 13</b>标题 / 说明字号</div>
+      <div><b>52</b>选项行最小高度</div>
+      <div><b>44</b>按钮、输入框高度</div>
+      <div><b>16</b>左右边距，和页面一致</div>
+      <div><b>24</b>底部留给系统手势条</div>
+      <div><b>距顶 56</b>面板最高到这里，再多就在里面滚</div>
+    </div>
+    <p class="note">间距只用 4 / 8 / 12 / 16 / 24。手机上的按钮比桌面的 32 高，用 44，手指要这么大。</p>
+
+    <h2>四种面板，一个壳</h2>
+    <table class="stack">
+      <thead><tr><th>种类</th><th>用在</th><th>怎么结束</th></tr></thead>
+      <tbody>
+        <tr><td><b>选项列表</b></td><td>颜色模式、语言、日志级别、排序、协议、自动更新间隔</td><td>点一项就关，当前项右边打勾；长列表底部带搜索</td></tr>
+        <tr><td><b>操作菜单</b></td><td>Provider 的 ···、分组的 ···、添加 Provider</td><td>点一项执行；危险操作放最后、红字、前面隔一条色带</td></tr>
+        <tr><td><b>输入</b></td><td>主题色、测速地址、DNS 服务器、重命名</td><td>底部「取消 / 保存」；改过再关要确认</td></tr>
+        <tr><td><b>确认</b></td><td>删除 Provider、删除路由组</td><td>「取消 / 删除」，删除是红色</td></tr>
+      </tbody>
+    </table>
+    <p class="note">从一个面板里打开的下一个（筛选 → 地区，Provider ··· → 自动更新，··· → 删除 → 确认）都在同一块面板里推进，不另开。</p>
+
+    <h2>动效参数</h2>
+    <table>
+      <thead><tr><th>动作</th><th class="num">时长</th><th>曲线</th></tr></thead>
+      <tbody>
+        <tr><td>面板滑入</td><td class="num">320 ms</td><td>cubic-bezier(.32,.72,0,1)</td></tr>
+        <tr><td>面板滑出 / 拖动后关闭</td><td class="num">220 ms</td><td>ease-in；甩动时按松手速度缩短</td></tr>
+        <tr><td>拖一半弹回</td><td class="num">260 ms</td><td>cubic-bezier(.32,.72,0,1)</td></tr>
+        <tr><td>面板内推进 / 返回</td><td class="num">300 ms</td><td>同上，高度一起变</td></tr>
+        <tr><td>子页推进 / 划回</td><td class="num">300 ms</td><td>同上，下一页视差 30%</td></tr>
+        <tr><td>标题收起</td><td class="num">260 ms</td><td>同上；往下滚收、往上滚展开，滚不动的页面不收</td></tr>
+      </tbody>
+    </table>
+    <p class="note">动画进行中再点、再拖都会从当前位置接着走，不跳回起点。系统开了「减少动态效果」就直接到位。</p>
+
+    <h2>不变的</h2>
+    <p>每个入口、每个选项都还在原来的位置，只换面板的壳。电视遥控器照旧：面板是单独一层焦点，开着时下面不能聚焦，关掉后焦点回到打开它的那一项；方向键「返回」在面板里先退一层，最上层再关。</p>
+  </article>
+</div>
+
+<script>
+{
+const ph = document.getElementById('ph'), screen = document.getElementById('screen'), tabsEl = document.getElementById('tabs');
+const scrim = document.getElementById('scrim'), panel = document.getElementById('panel'), views = document.getElementById('views'), grab = document.getElementById('grab');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const EASE = 'cubic-bezier(.32,.72,0,1)';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const S = { tab: 0, dark: false, mode: 'system', lang: '简体中文', border: '笔直', vpn: true, ondemand: false, log: 'info', testUrl: 'https://www.gstatic.com/generate_204', dns: ['https://dns.alidns.com/dns-query', '223.5.5.5'], ipv6: false, unified: true, region: '全部', sort: '按延迟', netF: '全部', sortA: '按时间', routeF: '全部路由', auto: { C: '每 6 小时', D: '每 12 小时', A: '每天', B: '不自动更新' }, picking: false, provs: ['机场 C', '机场 D', '机场 A', '机场 B'] };
+const routes = [['AI 服务', '#7A4DE0', '洛杉矶 VPS', 'US', '#2F5BEA', 168], ['流媒体', '#E0457B', '新加坡 01', 'SG', '#d33', 143], ['开发', '#0E9DB1', '东京 01', 'JP', '#c22', 118]];
+const nodes = [['HK-HKT-13', 30, 'Trojan · 机场 D'], ['香港 IEPL 56', 31, 'Shadowsocks · 机场 C'], ['香港 IPLC 45 x1.5', 31, 'Trojan · 机场 C'], ['香港 IEPL 24', 31, 'Shadowsocks · 机场 C'], ['HK-HKT-11', 32, 'Trojan · 机场 D'], ['东京 IPLC 02', 52, 'Trojan · 机场 C'], ['新加坡 03', 64, 'VLESS · 机场 A'], ['洛杉矶 VPS', 168, 'VLESS · 自建']];
+
+let toastT; const toast = t => { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('up'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('up'), 1600); };
+let annT; const ann = t => { const el = document.getElementById('ann'); el.textContent = t; el.classList.add('up'); clearTimeout(annT); annT = setTimeout(() => el.classList.remove('up'), 1400); };
+
+/* ---------------- pages ---------------- */
+const row = (t, v, o = {}) => `<${o.go || o.sw !== undefined ? 'button' : 'div'} class="row" ${o.go ? `data-a="${o.go}"` : ''} ${o.sw !== undefined ? `data-a="${o.key}" role="switch" aria-checked="${o.sw}"` : ''}><span class="t"><span>${esc(t)}</span>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</span>${v != null ? `<span class="v">${esc(v)}</span>` : ''}${o.sw !== undefined ? `<span class="sw ${o.sw ? 'on' : ''}"></span>` : ''}${o.go && o.chev !== false ? '<span class="chev"></span>' : ''}</${o.go || o.sw !== undefined ? 'button' : 'div'}>`;
+const flag = (c, bg) => `<span class="flag" style="background:${bg}">${c}</span>`;
+
+function home() {
+  if (S.picking) return `<div class="page" id="pg">
+    <div style="padding:44px 16px 8px"><div class="sec" style="padding:0">AI 服务 · 选择出口</div><div style="display:flex;gap:8px;align-items:center;font-size:24px;font-weight:700">${flag('US', '#2F5BEA')}洛杉矶 VPS</div></div>
+    ${S.region !== '全部' || S.sort !== '按延迟' ? `<div style="display:flex;gap:8px;padding:0 16px 8px">${S.region !== '全部' ? `<button class="chip on" data-a="f-region">${esc(S.region)} ×</button>` : ''}${S.sort !== '按延迟' ? `<button class="chip on" data-a="f-sort">${esc(S.sort)} ×</button>` : ''}</div>` : ''}
+    ${nodes.filter(n => S.region === '全部' || n[0].includes(S.region) || (S.region === '香港' && n[0].startsWith('HK'))).map(n => `<button class="row" data-a="pick-node" data-n="${esc(n[0])}">${flag(n[0].startsWith('HK') || n[0].startsWith('香港') ? 'HK' : n[0].slice(0, 2), '#c22')}<span class="t"><span style="font-weight:600">${esc(n[0])}</span><small>${esc(n[2])}</small></span><span class="ms">${n[1]} ms</span></button>`).join('')}
+    <div class="dock" style="flex-wrap:wrap"><div class="field">⌕ 搜索节点<button style="margin-left:auto;color:var(--ink);font-weight:600;min-height:44px" data-a="filter">＋ 筛选</button></div><button class="btn" data-a="speed">测速 ▾</button>
+      <div style="display:flex;gap:8px;width:100%"><button class="icon back" data-a="unpick" aria-label="收起"></button><button class="btn" data-a="strategy">自动 ▾</button><button class="btn" data-a="rules">服务和规则</button></div></div>
+  </div>`;
+  return `<div class="page" id="pg">
+    <div style="height:236px;position:relative;background:radial-gradient(circle,var(--faint) 1.2px,transparent 1.4px) 0 0/9px 9px;opacity:.9">
+      <div style="position:absolute;top:44px;left:16px;display:flex;gap:8px;align-items:center;background:var(--paper2);border-radius:15px;padding:4px 12px;font-weight:600;font-size:14px"><span style="width:8px;height:8px;border-radius:50%;background:var(--good)"></span>正常 <small style="color:var(--mute);font-weight:400">VPN · 规则</small></div>
+      <svg viewBox="0 0 390 236" style="position:absolute;inset:0" aria-hidden="true"><path d="M70 110 Q200 20 350 82" fill="none" stroke="#9A74FF" stroke-width="1.8"/><path d="M70 110 Q60 140 45 156" fill="none" stroke="#E0457B" stroke-width="1.8"/><path d="M70 110 Q100 90 122 84" fill="none" stroke="#22C3D6" stroke-width="1.8"/><circle cx="70" cy="110" r="6" fill="var(--paper)" stroke="var(--ink)" stroke-width="2.5"/><circle cx="350" cy="82" r="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/><circle cx="45" cy="156" r="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/><circle cx="122" cy="84" r="4" fill="var(--paper)" stroke="var(--ink)" stroke-width="1.5"/><text x="80" y="118" font-size="13" font-weight="700" fill="var(--ink)">香港</text><text x="306" y="78" font-size="11" fill="var(--ink)">洛杉矶</text><text x="54" y="166" font-size="11" fill="var(--ink)">新加坡</text><text x="130" y="88" font-size="11" fill="var(--ink)">东京</text></svg>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;border-block:1px solid var(--hair2)"><div style="padding:12px 16px;border-right:1px solid var(--hair2)"><div class="sec" style="padding:0">此刻速度</div><b style="font-size:22px">↓ 2.54</b> <small style="color:var(--mute)">MB/s</small></div><div style="padding:12px 16px"><div class="sec" style="padding:0">正在连接</div><b style="font-size:22px">58</b> <small style="color:var(--mute)">条</small></div></div>
+    <div class="sec">分流</div>
+    ${routes.map(r => `<button class="row" data-a="group" data-g="${r[0]}"><span class="sq" style="background:${r[1]}"></span><span class="t"><span style="font-weight:600">${r[0]}</span></span>${flag(r[3], r[4])}<span>${r[2]}</span><span class="v">${r[5]} ms</span></button>`).join('')}
+    <button class="row" data-a="group" data-g="拦截"><span class="sq" style="background:var(--mute)"></span><span class="t"><span style="font-weight:600">拦截</span></span><span class="v">已拦截</span></button>
+    <div class="sec">模式</div>
+    <div style="padding:0 16px"><div class="seg"><button class="on">规则</button><button>全局</button><button>直连</button></div></div>
+    <div style="margin:16px 0 0;padding:12px 16px 16px;background:var(--card);border-top:1px solid var(--hair2)">
+      <div class="sec" style="padding:0">当前出口 · 其他流量</div>
+      <div style="display:flex;gap:8px;align-items:center;font-size:26px;font-weight:700">${flag('HK', '#c22')}香港 03 IPLC</div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:12px"><span class="ms" style="font-size:28px;font-weight:700">41<small style="font-size:13px"> ms</small></span><span style="flex:1"></span><button class="btn" data-a="strategy">自动 ▾</button><button class="btn acc" data-a="pickmode">换节点</button></div>
+    </div>
+  </div>`;
+}
+function activity() {
+  const items = [['googlevideo.com', '流媒体 · 新加坡 01', '#E0457B', '1.15 MB/s'], ['api.anthropic.com', 'AI 服务 · 洛杉矶 VPS', '#7A4DE0', '82.0 KB/s'], ['github.com', '开发 · 东京 01', '#0E9DB1', '205 KB/s'], ['x.com', '其他流量 · 香港 03 IPLC', '#2F5BEA', '失败'], ['slack.com', '其他流量 · 香港 03 IPLC', '#2F5BEA', '11.7 KB/s'], ['weixin.qq.com', '直连', '#9A968C', '3.2 KB/s'], ['cdn.jsdelivr.net', '其他流量 · 香港 03 IPLC', '#2F5BEA', '已关闭']];
+  return `<div class="page" id="pg"><div class="ptitle">活动</div>
+    ${items.map(i => `<div class="row"><span class="t"><span style="font-weight:600;${i[3] === '失败' ? 'color:var(--signal)' : ''}">${i[0]}</span><small style="display:flex;gap:6px;align-items:center"><span class="sq" style="width:8px;height:8px;background:${i[2]}"></span>${i[1]}</small></span><span class="v" style="${i[3] === '失败' ? 'color:var(--signal)' : ''}">${i[3]}</span></div>`).join('')}
+    <div class="dock" style="flex-wrap:wrap"><div style="display:flex;gap:8px;width:100%;overflow-x:auto;scrollbar-width:none"><button class="chip on">全部</button><button class="chip">进行中</button><button class="chip" data-a="a-route">${esc(S.routeF)} ▾</button><button class="chip" data-a="a-net">协议 · ${esc(S.netF)} ▾</button><button class="chip" data-a="a-sort">${esc(S.sortA)} ▾</button></div><div class="field">⌕ host:、route:</div><button class="icon" aria-label="暂停">❙❙</button></div>
+  </div>`;
+}
+function provider() {
+  const used = { '机场 C': [41, '286 个节点', '已用 412 GB / 1000 GB'], '机场 D': [78, '148 个节点', '已用 390 GB / 500 GB'], '机场 A': [62, '18 个节点', '已用 186 GB / 300 GB'], '机场 B': [94, '12 个节点', '已用 94 GB / 100 GB'] };
+  return `<div class="page" id="pg"><div class="ptitle">Provider</div>
+    ${S.provs.map(p => { const u = used[p]; return `<button class="row" data-a="prov" data-p="${p}" style="display:block;padding-block:12px"><span style="display:flex;justify-content:space-between"><b>${p}</b><span class="v">${u[1]} ›</span></span><span style="display:block;height:4px;border-radius:2px;background:var(--paper2);margin:8px 0 4px"><span style="display:block;height:100%;width:${u[0]}%;border-radius:2px;background:${u[0] > 90 ? 'var(--warn)' : 'var(--ink2)'}"></span></span><small style="color:var(--mute)">订阅 · ${u[2]} · 自动更新：${esc(S.auto[p.slice(-1)])}</small></button>`; }).join('')}
+    <div class="dock"><div class="field">粘贴订阅或节点链接</div><button class="icon more" data-a="add" aria-label="更多添加方式"></button></div>
+  </div>`;
+}
+function settings() {
+  return `<div class="page" id="pg"><div class="ptitle">设置</div>
+    <div class="sec">接管</div>
+    ${row('VPN', null, { sw: S.vpn, key: 'vpn', sub: S.vpn ? '生效中' : '已关闭' })}
+    ${row('不走 Bowel 的 App', '无', { go: 'sp-apps', sub: '排除列表：这些 App 直接联网，不经过 VPN' })}
+    ${row('Tailscale', '', { go: 'sp-tail', sub: '不用官方 App 访问 tailnet' })}
+    ${row('断线后自动接管', null, { sw: S.ondemand, key: 'ondemand', sub: '网络恢复或切换后自动重连，下次开启 VPN 时生效' })}
+    <div class="sec">外观</div>
+    ${row('颜色模式', { system: '跟随系统', light: '浅色', dark: '深色' }[S.mode], { go: 'mode' })}
+    ${row('边框', S.border, { go: 'border' })}
+    ${row('主题色', '青柠', { go: 'accent' })}
+    <div class="sec">路由与规则</div>
+    ${row('路由组', '6 个', { go: 'sp-routes' })}
+    ${row('我的规则', '6 条', { go: 'sp-rules', sub: '让某个域名、关键词或 IP 段走指定路由' })}
+    <div class="sec">通用</div>
+    ${row('语言', S.lang, { go: 'lang' })}
+    ${row('内核选项', 'mihomo 1.19', { go: 'sp-options' })}
+    ${row('关于与开源许可', '0.9.4', { go: 'sp-about' })}
+    <div style="height:24px"></div></div>`;
+}
+const pages = [home, activity, provider, settings];
+function render() {
+  const keep = document.getElementById('pg');
+  const top = keep ? keep.scrollTop : 0;
+  const base = screen.querySelector('.base');
+  const html = `<div class="base" style="position:absolute;inset:0">${pages[S.tab]()}</div>`;
+  if (base) base.outerHTML = html; else screen.insertAdjacentHTML('afterbegin', html);
+  const pg = screen.querySelector('.base .page'); if (pg && keep && keep.closest('.base')) pg.scrollTop = top;
+  tabsEl.innerHTML = ['代理', '活动', 'Provider', '设置'].map((t, i) => `<button class="${i === S.tab ? 'on' : ''}" data-tab="${i}"><i></i>${t}</button>`).join('');
+  ph.classList.toggle('dark', S.dark);
+}
+
+/* ---------------- sub pages ---------------- */
+const stack = [];
+function subContent(k) {
+  const back = `<button class="icon back" data-a="pop" aria-label="返回"></button>`;
+  if (k === 'options') return { title: '内核选项', body: `<div class="sec">基本</div>${row('日志级别', S.log, { go: 'o-log' })}${row('默认测速地址', S.testUrl.replace('https://', ''), { go: 'o-url' })}${row('IPv6', null, { sw: S.ipv6, key: 'ipv6' })}${row('统一延迟', null, { sw: S.unified, key: 'unified', sub: '只算节点到目标的时间，不算握手' })}<div class="sec">DNS</div>${row('DNS 服务器', S.dns.length + ' 条', { go: 'o-dns' })}${row('DNS 模式', 'Fake IP', { go: 'o-dnsmode' })}${row('Fake IP 地址段', '198.18.0.1/16', { go: 'o-fake' })}<div class="sec">域名嗅探</div>${row('域名嗅探', null, { sw: true, key: 'x', sub: '从流量本身读出域名' })}${row('跳过这些域名', '2 条', { go: 'o-skip' })}`, dock: back };
+  if (k === 'routes') return { title: '路由组', body: [...routes.map(r => [r[0], r[1], '走节点 · ' + r[2]]), ['其他流量', '#2F5BEA', '走节点 · 香港 03 IPLC'], ['直连', '#9A968C', '直接连接'], ['拦截', '#78746B', '已拦截']].map(r => `<button class="row" data-a="group" data-g="${r[0]}"><span class="sq" style="background:${r[1]}"></span><span class="t"><span>${r[0]}</span><small>${r[2]}</small></span><span class="chev"></span></button>`).join(''), dock: back + `<span style="flex:1"></span><button class="btn" data-a="newgroup">新建路由组</button>` };
+  if (k.startsWith('group:')) { const g = k.slice(6); return { title: g, fold: true, small: g === '拦截' ? '3 条规则 · 今日拦截 1,204 次' : '4 个服务 · 7 条规则 · 今日 0% 的流量', body: `<div style="padding:0 16px"><div class="seg"><button class="on">走节点</button><button>直接连接</button></div></div>${row('出口锁定', null, { sw: false, key: 'x', sub: '只走节点，不改走直连' })}<div class="sec">节点策略</div><div style="padding:0 16px"><div class="seg"><button class="on">自动最快</button><button>顺序备用</button><button>固定节点</button></div></div><div class="sec">服务 · 4</div>${['OpenAI|3 条规则 · openai.com、chatgpt.com 等', 'Claude|2 条规则 · claude.ai、anthropic.com', 'Gemini|1 条规则 · gemini.google.com', 'Copilot|1 条规则 · copilot.microsoft.com'].map(s => { const [a, b] = s.split('|'); return row(a, null, { sw: true, key: 'x', sub: b }); }).join('')}${row('我的规则', null, { go: 'sp-rules', sub: '还没有规则' })}<div class="sec">测试地址</div>${row('chatgpt.com', '210 ms')}${row('claude.ai', '188 ms')}${row('gemini.google.com', '231 ms')}<div style="height:16px"></div>`, dock: back + `<span style="flex:1"></span><button class="btn" data-a="addsvc">添加服务</button><button class="icon more" data-a="gmore" data-g="${esc(g)}" aria-label="更多"></button>` }; }
+  const names = { apps: '不走 Bowel 的 App', tail: 'Tailscale', rules: '我的规则', about: '关于与开源许可' };
+  return { title: names[k] || k, body: `<p style="padding:0 16px;color:var(--mute)">（这一页内容不变，原型里从略。）</p>`, dock: back };
+}
+function push(k) {
+  const c = subContent(k);
+  const el = document.createElement('div');
+  el.className = 'sub'; el.dataset.k = k;
+  el.innerHTML = `<div class="page">${c.fold ? `<div class="fold"><h3>${esc(c.title)}</h3><small>${esc(c.small)}</small></div>` : `<div class="ptitle">${esc(c.title)}</div>`}${c.body}<div class="dock">${c.dock}</div></div>`;
+  screen.appendChild(el);
+  const under = stack.length ? stack[stack.length - 1] : screen.querySelector('.base');
+  stack.push(el);
+  slide(el, under, 1, 0);
+  if (c.fold) bindFold(el);
+  bindEdge(el);
+}
+function slide(el, under, from, to, done) {
+  const W = 390;
+  const d = reduce ? 0 : 300;
+  el.style.transition = 'none'; el.style.transform = `translateX(${from * W}px)`;
+  if (under) { under.style.transition = 'none'; under.style.transform = `translateX(${(from - 1) * 0.3 * W}px)`; }
+  el.getBoundingClientRect();
+  el.style.transition = `transform ${d}ms ${EASE}`; el.style.transform = `translateX(${to * W}px)`;
+  if (under) { under.style.transition = `transform ${d}ms ${EASE}`; under.style.transform = `translateX(${(to - 1) * 0.3 * W}px)`; }
+  if (done) setTimeout(done, d);
+}
+function pop(fromX) {
+  const el = stack.pop(); if (!el) return;
+  const under = stack.length ? stack[stack.length - 1] : screen.querySelector('.base');
+  slide(el, under, fromX ?? 0, 1, () => { el.remove(); if (under) { under.style.transform = ''; } });
+}
+function popAll() { while (stack.length) stack.pop().remove(); const b = screen.querySelector('.base'); if (b) b.style.transform = ''; }
+function bindEdge(el) {
+  let x0 = null, t0 = 0, dx = 0;
+  const under = () => stack.length > 1 ? stack[stack.length - 2] : screen.querySelector('.base');
+  el.addEventListener('pointerdown', e => { const r = ph.getBoundingClientRect(); if (e.clientX - r.left > 24 || stack[stack.length - 1] !== el) return; x0 = e.clientX; t0 = performance.now(); dx = 0; el.setPointerCapture(e.pointerId); el.style.transition = 'none'; const u = under(); if (u) u.style.transition = 'none'; ann('左边缘往右划：返回'); });
+  el.addEventListener('pointermove', e => { if (x0 == null) return; dx = Math.max(0, e.clientX - x0); el.style.transform = `translateX(${dx}px)`; const u = under(); if (u) u.style.transform = `translateX(${(dx / 390 - 1) * 0.3 * 390}px)`; });
+  const end = () => { if (x0 == null) return; const v = dx / (performance.now() - t0); x0 = null; if (dx > 130 || v > 0.5) pop(dx / 390); else slide(el, under(), dx / 390, 0); };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+}
+function bindFold(el) {
+  const pg = el.querySelector('.page'), f = el.querySelector('.fold'); let last = 0;
+  pg.addEventListener('scroll', () => { const y = pg.scrollTop, can = pg.scrollHeight - pg.clientHeight > 40; if (!can) return; if (y <= 0) f.classList.remove('folded'); else if (y > last + 2) f.classList.add('folded'); else if (y < last - 2) f.classList.remove('folded'); last = y; });
+}
+
+/* ---------------- the sheet ---------------- */
+// a view: {title, sub, body (html), foot (html), onMount(viewEl), dirty()}
+const sheet = { open: false, views: [], els: [] };
+function openSheet(v) {
+  if (sheet.open) { pushView(v); return; }
+  sheet.open = true; sheet.views = [v]; views.innerHTML = ''; sheet.els = [];
+  const el = mountView(v); el.classList.remove('abs'); views.style.height = 'auto';
+  scrim.classList.add('up');
+  const d = reduce ? 0 : 320;
+  panel.style.transition = 'none'; panel.style.transform = 'translateY(105%)'; panel.getBoundingClientRect();
+  panel.style.transition = `transform ${d}ms ${EASE}`; panel.style.transform = 'translateY(0)';
+  scrim.style.transition = `opacity ${reduce ? 0 : 240}ms linear`; scrim.style.opacity = 1;
+  v.onMount && v.onMount(el);
+}
+function closeSheet(force, ms) {
+  if (!sheet.open) return;
+  const v = sheet.views[sheet.views.length - 1];
+  if (!force && v.dirty && v.dirty()) { snapBack(); askDiscard(); return; }
+  sheet.open = false;
+  const d = reduce ? 0 : (ms || 220);
+  panel.style.transition = `transform ${d}ms cubic-bezier(.4,0,1,1)`; panel.style.transform = 'translateY(105%)';
+  scrim.style.transition = `opacity ${d}ms linear`; scrim.style.opacity = 0; scrim.classList.remove('up');
+  document.activeElement && document.activeElement.blur && document.activeElement.blur();
+}
+function snapBack() { panel.style.transition = `transform ${reduce ? 0 : 260}ms ${EASE}`; panel.style.transform = 'translateY(0)'; scrim.style.transition = 'opacity 200ms'; scrim.style.opacity = 1; }
+function mountView(v) {
+  const el = document.createElement('div'); el.className = 'view abs';
+  const depth = sheet.views.indexOf(v);
+  el.innerHTML = `<div class="vhead" data-drag>${depth > 0 ? '<button class="bk" data-a="sheet-back" aria-label="返回上一层"></button>' : ''}<h4>${esc(v.title)}</h4></div>${v.sub ? `<div class="vsub">${esc(v.sub)}</div>` : ''}<div class="vbody">${v.body}</div>${v.foot ? `<div class="vfoot">${v.foot}</div>` : ''}`;
+  views.appendChild(el); sheet.els.push(el);
+  bindBodyDrag(el.querySelector('.vbody'));
+  return el;
+}
+function swapViews(from, to, dir) {
+  const d = reduce ? 0 : 300;
+  const h0 = from.offsetHeight; from.classList.add('abs'); to.classList.add('abs');
+  views.style.transition = 'none'; views.style.height = h0 + 'px'; const h1 = to.offsetHeight; views.getBoundingClientRect();
+  views.style.transition = `height ${d}ms ${EASE}`; views.style.height = h1 + 'px';
+  to.style.transition = 'none'; to.style.transform = `translateX(${dir * 100}%)`; to.style.opacity = 1;
+  from.style.transition = 'none'; from.style.transform = 'translateX(0)'; to.getBoundingClientRect();
+  to.style.transition = from.style.transition = `transform ${d}ms ${EASE}, opacity ${d}ms ${EASE}`;
+  to.style.transform = 'translateX(0)'; from.style.transform = `translateX(${-dir * 30}%)`; from.style.opacity = 0;
+  setTimeout(() => { to.classList.remove('abs'); views.style.height = 'auto'; }, d + 10);
+}
+function pushView(v) {
+  sheet.views.push(v); const from = sheet.els[sheet.els.length - 1]; const to = mountView(v);
+  swapViews(from, to, 1); v.onMount && v.onMount(to);
+}
+function popView() {
+  if (sheet.views.length < 2) { closeSheet(); return; }
+  sheet.views.pop(); const from = sheet.els.pop(); const to = sheet.els[sheet.els.length - 1];
+  from.style.pointerEvents = 'none'; swapViews(from, to, -1); setTimeout(() => from.remove(), reduce ? 0 : 320);
+}
+function askDiscard() {
+  if (sheet.views[sheet.views.length - 1].discard) return;
+  pushView({ discard: true, title: '放弃修改？', sub: '改过的内容还没保存。', body: '', foot: `<button class="btn" data-a="sheet-back">继续编辑</button><button class="btn danger" data-a="sheet-force">放弃</button>` });
+}
+// drag to dismiss: grabber and header always; the body once it is scrolled to the top
+let drag = null;
+function dragStart(e, body) {
+  if (!sheet.open) return;
+  drag = { y0: e.clientY, t: performance.now(), dy: 0, body, h: panel.offsetHeight, armed: !body };
+  if (!body) { e.currentTarget.setPointerCapture(e.pointerId); panel.style.transition = 'none'; }
+}
+function dragMove(e) {
+  if (!drag) return;
+  let dy = e.clientY - drag.y0;
+  if (drag.body && !drag.armed) { if (dy > 6 && drag.body.scrollTop <= 0) { drag.armed = true; drag.y0 = e.clientY; drag.body.setPointerCapture(e.pointerId); panel.style.transition = 'none'; dy = 0; } else { if (Math.abs(dy) > 6) drag = null; return; } }
+  drag.v = (dy - drag.dy) / Math.max(1, performance.now() - drag.t); drag.t = performance.now(); drag.dy = dy;
+  const y = dy < 0 ? dy * 0.2 : dy; panel.style.transform = `translateY(${y}px)`;
+  scrim.style.transition = 'none'; scrim.style.opacity = Math.max(0, 1 - Math.max(0, dy) / drag.h);
+}
+function dragEnd() {
+  if (!drag) return; const d = drag; drag = null; if (!d.armed) return;
+  if (performance.now() - d.t > 80) d.v = 0; // held still before letting go: no fling
+  if (d.dy > d.h * 0.3 || (d.v || 0) > 0.5) closeSheet(false, Math.max(120, Math.min(220, (d.h - d.dy) / Math.max(0.6, d.v || 0))));
+  else snapBack();
+}
+[grab].forEach(g => { g.addEventListener('pointerdown', e => dragStart(e)); g.addEventListener('pointermove', dragMove); g.addEventListener('pointerup', dragEnd); g.addEventListener('pointercancel', dragEnd); });
+views.addEventListener('pointerdown', e => { const h = e.target.closest('[data-drag]'); if (h && !e.target.closest('button')) dragStart(e); });
+views.addEventListener('pointermove', dragMove); views.addEventListener('pointerup', dragEnd); views.addEventListener('pointercancel', dragEnd);
+function bindBodyDrag(b) { b.addEventListener('pointerdown', e => dragStart(e, b)); }
+scrim.addEventListener('click', () => closeSheet());
+
+/* sheet makers, same four as the app */
+function pickSheet(title, opts, cur, onPick, o = {}) {
+  return { title, sub: o.sub, body: opts.map(p => p === '|' ? '<div class="gap"></div>' : `<button class="opt ${p.danger ? 'danger' : ''}" data-pick="${esc(p.v ?? p.t)}"><span class="t"><span>${esc(p.t)}</span>${p.s ? `<small>${esc(p.s)}</small>` : ''}</span>${(p.v ?? p.t) === cur ? '<span class="ck" aria-label="当前"></span>' : ''}${p.more ? '<span class="chev"></span>' : ''}</button>`).join(''), onPick, keep: o.keep };
+}
+function inputSheet(title, initial, onSave, o = {}) {
+  const v = { title, sub: o.sub, body: `<textarea class="in" rows="${o.lines || 1}" aria-label="${esc(title)}">${esc(initial)}</textarea>`, foot: `<button class="btn" data-a="sheet-close">取消</button><button class="btn acc" data-a="sheet-save">保存</button>` };
+  v.dirty = () => { const t = v.el && v.el.querySelector('textarea'); return t && t.value !== initial; };
+  v.onMount = el => { v.el = el; setTimeout(() => { const t = el.querySelector('textarea'); t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length); }, reduce ? 0 : 320); };
+  v.save = () => { onSave(v.el.querySelector('textarea').value); closeSheet(true); };
+  return v;
+}
+function confirmSheet(title, body, action, onYes) {
+  return { title, sub: body, body: '', foot: `<button class="btn" data-a="sheet-close">取消</button><button class="btn danger" data-a="sheet-yes">${esc(action)}</button>`, yes: () => { closeSheet(true); onYes(); } };
+}
+
+const A = {
+  vpn() { S.vpn = !S.vpn; render(); }, ondemand() { S.ondemand = !S.ondemand; render(); },
+  mode() { openSheet(pickSheet('颜色模式', [{ v: 'system', t: '跟随系统' }, { v: 'light', t: '浅色' }, { v: 'dark', t: '深色' }], S.mode, v => { S.mode = v; S.dark = v === 'dark'; render(); })); },
+  border() { openSheet(pickSheet('边框', [{ t: '笔直' }, { t: '弯曲' }], S.border, v => { S.border = v; render(); })); },
+  accent() { openSheet(inputSheet('主题色', '#7A9E00', () => toast('主题色已保存'), { sub: '写成 #RRGGBB' })); },
+  lang() { openSheet(pickSheet('语言', ['跟随系统', '简体中文', '繁體中文', 'English', '日本語'].map(t => ({ t })), S.lang, v => { S.lang = v; render(); })); },
+  'o-log'() { openSheet(pickSheet('日志级别', ['debug', 'info', 'warning', 'error', 'silent'].map(t => ({ t })), S.log, v => { S.log = v; refreshSub(); })); },
+  'o-url'() { openSheet(inputSheet('默认测速地址', S.testUrl, t => { S.testUrl = t.trim(); refreshSub(); })); },
+  'o-dns'() { openSheet(inputSheet('DNS 服务器', S.dns.join('\n'), t => { S.dns = t.split('\n').filter(x => x.trim()); refreshSub(); }, { sub: '每行一条', lines: 6 })); },
+  'o-dnsmode'() { openSheet(pickSheet('DNS 模式', [{ t: 'Fake IP' }, { t: 'Redir Host' }], 'Fake IP', () => {})); },
+  'o-fake'() { openSheet(inputSheet('Fake IP 地址段', '198.18.0.1/16', () => {})); },
+  'o-skip'() { openSheet(inputSheet('跳过这些域名', 'Mijia Cloud\n+.push.apple.com', () => {}, { sub: '每行一条', lines: 5 })); },
+  pickmode() { S.picking = true; render(); },
+  unpick() { S.picking = false; render(); },
+  'pick-node'(b) { S.picking = false; render(); toast('已换到 ' + b.dataset.n); },
+  filter() { openSheet(filterSheet()); },
+  'f-region'() { openSheet(regionSheet()); }, 'f-sort'() { openSheet(sortSheet()); },
+  speed() { openSheet(pickSheet('测速', [{ v: 'all', t: '全部测速', s: '测这一组里的每个节点' }, '|', { v: 'sites', t: '测速站点…', s: '去分组详情改测试地址', more: true }], null, v => { if (v === 'all') toast('正在测速 8 个节点'); else { S.picking = false; render(); push('group:AI 服务'); setTimeout(() => { const s = stack[stack.length - 1].querySelector('.page'); s.scrollTo({ top: s.scrollHeight, behavior: 'smooth' }); }, 350); } })); },
+  strategy() { openSheet(pickSheet('节点策略', [{ t: '自动最快', s: '定时测速，用最快的' }, { t: '顺序备用', s: '前一个不通再用下一个' }, { t: '固定节点', s: '只用你选的那个' }], '自动最快', () => {})); },
+  rules() { push('group:AI 服务'); },
+  group(b) { push('group:' + b.dataset.g); },
+  gmore(b) { const g = b.dataset.g; openSheet(pickSheet(g, [{ v: 'rename', t: '重命名' }, '|', { v: 'del', t: '删除路由组', danger: true }], null, v => v === 'rename' ? pushView(inputSheet('重命名', g, () => toast('已重命名'))) : pushView(confirmSheet('删除「' + g + '」？', '它的规则会改走「其他流量」。删除后不能恢复。', '删除', () => { pop(); toast('已删除 ' + g); })), { keep: true })); },
+  addsvc() { openSheet(pickSheet('添加服务', ['Perplexity', 'Midjourney', 'Poe', 'Hugging Face', '自定义…'].map(t => ({ t, more: t === '自定义…' })), null, v => toast('已添加 ' + v))); },
+  newgroup() { openSheet(inputSheet('新建路由组', '', () => toast('已新建'), { sub: '给它起个名字' })); },
+  prov(b) { const p = b.dataset.p; openSheet(provSheet(p)); },
+  add() { openSheet(pickSheet('添加', [{ v: 'phone', t: '从手机发送链接', s: '手机扫码后粘贴，不用在这里输入' }, { v: 'file', t: '选择 YAML 文件' }, { v: 'image', t: '从相册识别二维码' }, { v: 'paste', t: '粘贴剪贴板里的链接' }, { v: 'chain', t: '复合节点…', s: '先经过一个节点（入口），再从另一个节点（落地）出去' }, '|', { v: 'all', t: '更新全部订阅' }], null, v => toast(v === 'all' ? '正在更新 4 个订阅' : '（原型）'))); },
+  'a-route'() { openSheet(pickSheet('路由', ['全部路由', 'AI 服务', '流媒体', '开发', '其他流量', '直连'].map(t => ({ t })), S.routeF, v => { S.routeF = v; render(); })); },
+  'a-net'() { openSheet(pickSheet('协议', ['全部', 'TCP', 'UDP'].map(t => ({ t })), S.netF, v => { S.netF = v; render(); })); },
+  'a-sort'() { openSheet(pickSheet('排序', ['按时间', '按速度', '按流量'].map(t => ({ t })), S.sortA, v => { S.sortA = v; render(); })); },
+  pop() { pop(); },
+  ipv6() { S.ipv6 = !S.ipv6; refreshSub(); }, unified() { S.unified = !S.unified; refreshSub(); },
+  x(b) { const s = b.querySelector('.sw'); s.classList.toggle('on'); b.setAttribute('aria-checked', s.classList.contains('on')); },
+  'sheet-back'() { popView(); }, 'sheet-close'() { closeSheet(); }, 'sheet-force'() { closeSheet(true); },
+  'sheet-save'() { sheet.views[sheet.views.length - 1].save(); }, 'sheet-yes'() { sheet.views[sheet.views.length - 1].yes(); },
+};
+for (const k of ['apps', 'tail', 'routes', 'rules', 'options', 'about']) A['sp-' + k] = () => push(k);
+function filterSheet() { return pickSheet('筛选', [{ v: 'r', t: '地区', s: S.region, more: true }, { v: 's', t: '排序', s: S.sort, more: true }], null, v => pushView(v === 'r' ? regionSheet() : sortSheet()), { keep: true }); }
+function regionSheet() { return pickSheet('地区', [{ t: '全部' }, { t: '香港', s: '5 个节点' }, { t: '东京', s: '1 个节点' }, { t: '新加坡', s: '1 个节点' }, { t: '洛杉矶', s: '1 个节点' }], S.region, v => { S.region = v; render(); }); }
+function sortSheet() { return pickSheet('排序', [{ t: '按延迟' }, { t: '按名称' }, { t: '按来源' }], S.sort, v => { S.sort = v; render(); }); }
+function provSheet(p) {
+  const k = p.slice(-1);
+  return pickSheet(p, [{ v: 'rename', t: '重命名' }, { v: 'order', t: '调整顺序', s: '节点按 Provider 的顺序排列' }, { v: 'share', t: '分享' }, { v: 'auto', t: '自动更新', s: S.auto[k], more: true }, { v: 'enable', t: '停用', s: '它的节点不再参与路由' }, '|', { v: 'delete', t: '删除', danger: true }], null, v => {
+    if (v === 'auto') pushView(pickSheet('自动更新', ['不自动更新', '每小时', '每 6 小时', '每 12 小时', '每天', '每周'].map(t => ({ t })), S.auto[k], h => { S.auto[k] = h; render(); }));
+    else if (v === 'rename') pushView(inputSheet('重命名', p, () => toast('已重命名')));
+    else if (v === 'delete') pushView(confirmSheet('删除「' + p + '」？', '它的 ' + ({ C: 286, D: 148, A: 18, B: 12 }[k]) + ' 个节点会从所有路由里拿掉。', '删除', () => { S.provs = S.provs.filter(x => x !== p); render(); toast('已删除 ' + p); }));
+    else { closeSheet(true); toast('（原型）'); }
+  }, { keep: true });
+}
+function refreshSub() { const top = stack[stack.length - 1]; if (!top) return; const k = top.dataset.k, c = subContent(k), pg = top.querySelector('.page'), y = pg.scrollTop; pg.innerHTML = `${c.fold ? `<div class="fold"><h3>${esc(c.title)}</h3><small>${esc(c.small)}</small></div>` : `<div class="ptitle">${esc(c.title)}</div>`}${c.body}<div class="dock">${c.dock}</div>`; pg.scrollTop = y; }
+
+ph.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]'); if (t) { popAll(); S.tab = +t.dataset.tab; S.picking = false; render(); return; }
+  const p = e.target.closest('[data-pick]');
+  if (p) { const v = sheet.views[sheet.views.length - 1]; const val = p.dataset.pick; if (!v.keep) closeSheet(true); v.onPick && v.onPick(val); return; }
+  const a = e.target.closest('[data-a]'); if (a && A[a.dataset.a]) A[a.dataset.a](a);
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && sheet.open) { sheet.views.length > 1 ? popView() : closeSheet(); } });
+
+/* the spec's buttons drive the phone */
+const go = {
+  pick() { reset(3); A.mode(); }, menu() { reset(2); setTimeout(() => A.prov({ dataset: { p: '机场 C' } }), 60); },
+  chain() { reset(0); S.picking = true; render(); setTimeout(() => A.filter(), 60); },
+  input() { reset(3); push('options'); setTimeout(() => A['o-dns'](), 340); },
+  confirm() { reset(2); setTimeout(() => { A.prov({ dataset: { p: '机场 B' } }); setTimeout(() => document.querySelector('[data-pick="delete"]')?.click(), 500); }, 60); },
+  sub() { reset(3); push('options'); setTimeout(() => ann('从左边缘往右划，或点左下角返回'), 400); },
+  group() { reset(3); push('routes'); setTimeout(() => push('group:AI 服务'), 360); },
+};
+function reset(tab) { if (sheet.open) closeSheet(true, 1); popAll(); S.tab = tab; S.picking = false; render(); }
+document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => go[b.dataset.go]()));
+render();
+// the whole phone stays in view on a short window
+const fit = () => { ph.style.zoom = innerWidth > 900 ? Math.min(1, Math.max(.6, (innerHeight - 64) / 864)) : Math.min(1, (innerWidth - 24) / 410); };
+const fitObs = new ResizeObserver(fit); fitObs.observe(document.body); fit();
+}
+</script>
+</body>
+</html>

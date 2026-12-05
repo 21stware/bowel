@@ -5,8 +5,6 @@ import "github.com/egoist/mygo/ui"
 // Small line icons drawn in the text's color.
 var (
 	infoIcon    = icon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/>`)
-	arrowUpIcon = icon(`<path d="M12 19V5"/><path d="M6 11l6-6 6 6"/>`)
-	arrowDnIcon = icon(`<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>`)
 	nextIcon    = icon(`<path d="M9 6l6 6-6 6"/>`)
 	scanIcon    = icon(`<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"/><path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"/><path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M7.5 12h9"/>`)
 	refreshIcon = icon(`<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/>`)

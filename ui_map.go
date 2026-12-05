@@ -284,7 +284,12 @@ const mapPitch = 7
 
 func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	s := u.snap
-	on := s.Takeover.On
+	phone := onPhone(c)
+	// On a phone, not taken over, the routes and their exits show as they
+	// are, not grayed (only the state line says it is off); nothing moves
+	// along them, as nothing goes.
+	flowing := s.Takeover.On
+	on := flowing || phone
 	// What to draw.
 	var you *Place
 	if s.You != nil {
@@ -311,7 +316,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			continue
 		}
 		u.see(n.Name, r.Main.URL)
-		a := arc{route: r.ID, node: n.On(r.ID), place: n.Where.Place, share: r.Share, live: u.active(r.ID)}
+		a := arc{route: r.ID, node: n.On(r.ID), place: n.Where.Place, share: r.Share, live: u.active(r.ID) || phone && u.inMode(r.ID)}
 		arcs = append(arcs, a)
 		if a.place != nil {
 			places = append(places, a.place)
@@ -447,14 +452,14 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	grid := e.AnimateTo("grid", map[bool]float32{true: .6, false: .25}[on], ease)
 
 	e.Draw(func(pt *ui.Painter, r ui.Rect) {
+		if tvNoMap() {
+			return // a TV shows the numbers, not the map (ui_tv_plain.go)
+		}
 		// shift moves what is drawn by a turn of the world (copies).
 		var shift float32
 		at := func(x, y float32) (float32, float32) { return r.X + x*r.W + shift, r.Y + y*r.H }
 		// What moves on its own, the comets and the pulse around you, moves
 		// with the frame's time and asks for frames that only paint: a
-		if tvNoMap() {
-			return // a TV shows the numbers, not the map (ui_tv_plain.go)
-		}
 		// frame that builds the view again would build the whole window,
 		// many times a second, for a few dots.
 		now := pt.Now().UnixMilli()
@@ -546,7 +551,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				// Fainter where it leaves you, full at the exit.
 				ang := float32(math.Atan2(float64(x1-x0), float64(y0-y1)) * 180 / math.Pi)
 				pt.StrokePathGradient(&path, w, ui.LinearGradient{From: d.col.Alpha(d.a * .3), To: d.col.Alpha(d.a * .8), Angle: ang})
-				if d.a < .5 || !on || d.draw < .99 {
+				if d.a < .5 || !flowing || d.draw < .99 {
 					continue
 				}
 				// Comets: data on the move, two to an arc, a little quicker in
@@ -721,6 +726,8 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		}
 		switch {
 		case tvPlain():
+		case comets && phone:
+			pt.AnimationFrameRate(30) // a phone's battery: smooth enough
 		case comets:
 			pt.AnimationFrameRate(60)
 		case !small:
@@ -774,9 +781,30 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		keepOff = append(keepOff, b.LayoutBounds())
 	}
 	u.home.legendW = 0 // the legend, if drawn, says again
-	if v == "expanded" {
-		ui.Scroll(c.Key("map-routes")).Absolute().Right(18).Top(max(50, 16+statsH+14)).MaxHeight(max(0, box.H-max(50, 16+statsH+14)-18)).Width(270).Gap(8).Children(func() {
-			for _, a := range arcs {
+	// The routes' cards, in the expanded map: they come in one after
+	// another from the right as it opens, and fade as it shuts.
+	since := u.home.shown["map"].since
+	leaving := v != "expanded" && !u.home.cardsAt.IsZero() && c.Now().Sub(since) < cardsOut
+	if v != "expanded" && !leaving {
+		u.home.cardsAt = time.Time{} // gone
+	}
+	// At a phone's width the cards would cover the map: the groups list
+	// on the home says the same, each row leading to its group.
+	if (v == "expanded" || leaving) && box.W >= phoneWidth {
+		fresh := v == "expanded" && !u.home.cardsAt.Equal(since)
+		gone := float32(1)
+		if leaving {
+			gone = 1 - float32(c.Now().Sub(since))/float32(cardsOut)
+			c.After(16 * time.Millisecond)
+		} else {
+			u.home.cardsAt = since
+		}
+		sc := ui.Scroll(c.Key("map-routes")).Absolute().Right(18).Top(max(50, 16+statsH+14)).MaxHeight(max(0, box.H-max(50, 16+statsH+14)-18)).Width(270).Gap(8)
+		if leaving {
+			sc.Opacity(gone * gone).IgnoreInput(true).AccessHidden(true)
+		}
+		sc.Children(func() {
+			for i, a := range arcs {
 				rid := a.route
 				// A long node name ends in … within the card, the delay
 				// keeps its line at the right, and the card's tooltip
@@ -784,9 +812,17 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				b := ui.ButtonBase(c.Key(rid)).Row().Gap(10).Padding(8, 10).Radius(p.r(8)).Background(p.sheet.Alpha(.88)).Border(1, p.hair).AlignItems(ui.Center).
 					Tooltip(a.node.Display).
 					OnClick(func() { u.home.x, u.home.sub = "routes", rid })
-				if !a.live {
-					b.Opacity(.4)
+				in := cardIn
+				in.Delay = cardsAfter + time.Duration(i)*cardStagger
+				if fresh {
+					b.Jump("in", 0)
 				}
+				q := b.AnimateTo("in", 1, in)
+				op := q
+				if !a.live {
+					op *= .4
+				}
+				b.Opacity(op).Translate(18*(1-q), 0)
 				var nameEl, delayEl ui.Element
 				var traced int
 				b.Children(func() {
@@ -815,10 +851,13 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				if cardTrace != nil && traced == 2 {
 					cardTrace(rid, nameEl.LayoutBounds(), delayEl.LayoutBounds())
 				}
-				keepOff = append(keepOff, b.LayoutBounds())
+				if !leaving {
+					keepOff = append(keepOff, b.LayoutBounds())
+				}
 			}
 		})
-	} else if !small && on {
+	}
+	if v != "expanded" && !small && on {
 		var rows []ui.Rect
 		defer func() {
 			if legendTrace != nil {
@@ -969,3 +1008,13 @@ func (m *mapMark) box(p *pal) ui.Rect {
 func overlap(a, b ui.Rect) float32 {
 	return max(0, min(a.X+a.W, b.X+b.W)-max(a.X, b.X)) * max(0, min(a.Y+a.H, b.Y+b.H)-max(a.Y, b.Y))
 }
+
+// How the expanded map's cards come and go: each a little after the one
+// above it, once the map has room for them, and all at once on the way out.
+var cardIn = ui.Animation{Duration: 360 * time.Millisecond, Ease: ui.CubicBezier(.32, .86, .22, 1)}
+
+const (
+	cardsAfter  = 120 * time.Millisecond
+	cardStagger = 40 * time.Millisecond
+	cardsOut    = 140 * time.Millisecond
+)

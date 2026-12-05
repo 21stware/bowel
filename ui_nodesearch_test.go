@@ -18,12 +18,11 @@ func TestNodeSearchKeepsFocusWhenNothingMatches(t *testing.T) {
 	u.home.x, u.home.sub = "routes", "media"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	// The field sits just before 全部测速.
-	b, ok := tt.Find("全部测速")
+	f, ok := tt.AccessByRole(ui.RoleTextField, "搜索节点")
 	if !ok {
-		t.Fatalf("no 全部测速: %q", tt.Texts())
+		t.Fatalf("no search: %q", tt.Texts())
 	}
-	tt.ClickAt(b.X-regionBarGap-regionSearchW/2, b.Y+b.H/2)
+	tt.ClickAt(f.Bounds.X+f.Bounds.W/2, f.Bounds.Y+f.Bounds.H/2)
 	tt.Frame()
 	if on, _ := tt.TextInputActive(); !on {
 		t.Fatal("clicking the search did not focus it")

@@ -1168,9 +1168,10 @@ func sceneChristmas(pt *ui.Painter, r ui.Rect, p *pal) {
 	}
 	hill(back, [][2]float32{{.19, 40}, {.42, 20}, {.78, 34}, {1, 48}})
 	hill(front, [][2]float32{{.22, 18}, {.5, 8}, {.86, 18}, {1, 12}})
+	narrow := r.W < phoneWidth
 	for _, q := range [][3]float32{{.51, 30, .7}, {.55, 22, .6}, {.83, 40, .75}, {.87, 28, .65}, {.11, 24, .5}} {
-		if !christmasPine(q[0]) {
-			continue
+		if narrow && q[0] < .6 || !christmasPine(q[0]) {
+			continue // narrow, the day's traffic is written there
 		}
 		smallPine(pt, r.X+r.W*q[0], floor-4-hash(int(q[0]*1000))*6, q[1], snow, p.dark, q[2])
 	}
@@ -1181,7 +1182,13 @@ func sceneChristmas(pt *ui.Painter, r ui.Rect, p *pal) {
 	if p.dark {
 		gold = ui.Hex("#f4c95d").Alpha(.55)
 	}
-	pt.RichText(r.X+r.W*.3, floor-30, 220, ui.Span{Text: "Merry Christmas", Font: faceDidot, Size: 17, Italic: true, Color: gold})
+	// Narrow, as at a phone's width, the line of the day's traffic runs
+	// along the bottom left: the words go up the hill, left of the tree.
+	tx, ty := r.X+r.W*.3, floor-30
+	if narrow {
+		tx, ty = r.X+r.W*.06, floor-92
+	}
+	pt.RichText(tx, ty, 220, ui.Span{Text: "Merry Christmas", Font: faceDidot, Size: 17, Italic: true, Color: gold})
 }
 
 // smallPine draws a pine of three tiers with snow on each, h tall, its

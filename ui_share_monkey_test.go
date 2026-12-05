@@ -105,7 +105,10 @@ func TestSharedPiecesMonkey(t *testing.T) {
 		for _, k := range keys {
 			ss := seen[k]
 			step := func(a, b ui.Rect) float32 {
-				return max(abs32(b.X-a.X), abs32(b.Y-a.Y), abs32(b.W-a.W), abs32(b.H-a.H))
+				// Not its width: a piece is laid out at its own width all
+				// the way and only scaled, and a row's box is often far
+				// wider than its words; what shows is its words.
+				return max(abs32(b.X-a.X), abs32(b.Y-a.Y), abs32(b.H-a.H))
 			}
 			// A piece the leaving view lacked, new as its view arrives,
 			// has nowhere to fly from: its copy, showing where it is all

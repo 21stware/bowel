@@ -84,7 +84,7 @@ func (u *UI) providerView(id string) ProviderView {
 
 // provChainBtn is 复合节点…, which opens the dialog for a new one.
 func (u *UI) provChainBtn(c *ui.Context, p *pal) {
-	u.provBtn(c.Key("chain-btn"), p, i18n.T("创建复合节点…", "Create composite node…"), false).Height(36).
+	u.provBtn(c.Key("chain-btn"), p, i18n.T("创建复合节点…", "Create composite node…"), false).Height(barH).Justify(ui.Center).
 		Tooltip(i18n.T("先经过一个节点（入口），再从另一个节点（落地）出去", "Go through one node (the entry), then out by another (the landing)")).
 		OnClick(func() { u.provChainOpen(nil) })
 }
@@ -213,7 +213,7 @@ func (u *UI) provChainDialog(c *ui.Context, p *pal) {
 	f := &u.prov.chain
 	ids, nodes := u.chainSegments()
 	ui.Modal(c.Key("chain"), &f.open, func() {
-		ui.Column(c).Gap(14).Width(420).Children(func() {
+		ui.Column(c).Gap(14).Width(dialogW(c, 420)).Children(func() {
 			title := i18n.T("新建复合节点", "New composite node")
 			if f.id != "" {
 				title = i18n.T("修改复合节点", "Change composite node")

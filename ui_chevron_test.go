@@ -99,7 +99,7 @@ func TestChevronTurns(t *testing.T) {
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	shot(t, tt, "routes-chevron")
-	if !hasTextPart(tt, "地区 全部") {
+	if !tt.HasText("＋ 筛选") {
 		t.Fatalf("no strategy: %q", tt.Texts())
 	}
 	for _, s := range tt.Texts() {

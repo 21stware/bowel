@@ -26,59 +26,56 @@ func tunCard(t *testing.T, set func(*settings.Settings)) *ui.Tester {
 }
 
 // TestTunCardStack: the TUN card's stack row is the stack in the settings,
-// not always mixed (#57).
+// not always mixed (#57). The segment picked says which; no note under it
+// spells the stack out again.
 func TestTunCardStack(t *testing.T) {
-	want := map[string]string{
-		"mixed":  "mixed（TCP 用 system，UDP 用 gVisor）",
-		"system": "system（系统协议栈）",
-		"gvisor": "gVisor（用户态协议栈）",
-		"mips":   "mips（内核自己的协议栈）",
-	}
+	defer i18n.Set(i18n.Lang())
+	i18n.Set("zh-CN")
 	for _, stack := range core.TunStacks {
 		tt := tunCard(t, func(s *settings.Settings) { s.TunStack = stack })
-		if want[stack] == "" || !tt.HasText(want[stack]) {
-			t.Errorf("%s: no %q: %q", stack, want[stack], tt.Texts())
+		for other, label := range tunStackLabels {
+			a, ok := tt.Access(label)
+			if !ok {
+				t.Fatalf("%s: no segment %q: %q", stack, label, tt.Texts())
+			}
+			if picked := a.Selected || a.Checked; picked != (other == stack) {
+				t.Errorf("%s: segment %q picked %v", stack, label, picked)
+			}
 		}
-		for other, text := range want {
-			if other != stack && tt.HasText(text) {
-				t.Errorf("%s: shows %q", stack, text)
+		for _, note := range []string{"mixed（TCP 用 system，UDP 用 gVisor）", "system（系统协议栈）", "gVisor（用户态协议栈）"} {
+			if tt.HasText(note) {
+				t.Errorf("%s: still says %q", stack, note)
 			}
 		}
 		shot(t, tt, "tun-card-"+stack)
 	}
 }
 
-// TestTunCardDNS: the DNS row follows the hijack list and the DNS mode;
-// gateway mode is fake-ip whatever the mode says, as the core's config is.
+// TestTunCardDNS: the DNS row's segment follows the DNS mode; gateway mode
+// is fake-ip whatever the mode says, as the core's config is. The hijack
+// list isn't spelled out under it.
 func TestTunCardDNS(t *testing.T) {
+	defer i18n.Set(i18n.Lang())
+	i18n.Set("zh-CN")
 	for _, c := range []struct {
 		name    string
 		mode    string
-		hijack  []string
 		gateway bool
 		want    string
 	}{
-		{"default", "fake-ip", []string{"any:53", "tcp://any:53"}, false, "劫持 53 端口 · fake-ip"},
-		{"redir-host", "redir-host", []string{"any:53", "tcp://any:53"}, false, "劫持 53 端口 · redir-host"},
-		{"gateway", "redir-host", []string{"any:53"}, true, "劫持 53 端口 · fake-ip"},
-		{"custom", "fake-ip", []string{"198.18.0.2:53", "any:5353"}, false, "劫持 198.18.0.2:53, any:5353 · fake-ip"},
-		{"none", "redir-host", nil, false, "不劫持 · redir-host"},
+		{"fake-ip", "fake-ip", false, "fake-ip"},
+		{"redir-host", "redir-host", false, "真实 IP"},
+		{"gateway", "redir-host", true, "fake-ip"},
 	} {
-		tt := tunCard(t, func(s *settings.Settings) { s.DNSMode, s.DNSHijack, s.Gateway = c.mode, c.hijack, c.gateway })
-		if !tt.HasText(c.want) {
-			t.Errorf("%s: no %q: %q", c.name, c.want, tt.Texts())
+		tt := tunCard(t, func(s *settings.Settings) {
+			s.DNSMode, s.DNSHijack, s.Gateway = c.mode, []string{"any:53", "tcp://any:53"}, c.gateway
+		})
+		if a, ok := tt.Access(c.want); !ok || !(a.Selected || a.Checked) {
+			t.Errorf("%s: %q not picked (%v): %q", c.name, c.want, ok, tt.Texts())
 		}
-	}
-	for _, m := range core.DNSModes {
-		if got := tunDNSText(settings.Settings{Options: core.Options{DNSMode: m, DNSHijack: []string{"any:53"}}}); got != "劫持 53 端口 · "+m {
-			t.Errorf("%s: %q", m, got)
+		if hasTextPart(tt, "劫持") {
+			t.Errorf("%s: still spells the hijack out: %q", c.name, tt.Texts())
 		}
-	}
-	// The other languages have the rows too.
-	defer i18n.Set(i18n.Lang())
-	i18n.Set("en")
-	if got := tunStackText("system"); got != "system (the system's own stack)" {
-		t.Errorf("en: %q", got)
 	}
 }
 
@@ -89,7 +86,7 @@ func TestStunCard(t *testing.T) {
 	i18n.Set("zh-CN")
 	for _, on := range []bool{false, true} {
 		tt := tunCard(t, func(s *settings.Settings) { s.BlockSTUN = on })
-		for _, text := range []string{"禁用 STUN", "拦下网页用来探测出口地址的 STUN 请求"} {
+		for _, text := range []string{"禁用 STUN"} {
 			if !tt.HasText(text) {
 				t.Errorf("on=%v: no %q: %q", on, text, tt.Texts())
 			}
@@ -149,9 +146,6 @@ func TestTunCardStackChoice(t *testing.T) {
 		if got := u.shownSettings().TunStack; got != stack {
 			t.Errorf("clicked %s: stack %q", stack, got)
 		}
-		if !tt.HasText(tunStackText(stack)) {
-			t.Errorf("%s: no %q", stack, tunStackText(stack))
-		}
 	}
 }
 
@@ -169,9 +163,6 @@ func TestTunCardDNSChoice(t *testing.T) {
 	if got := u.shownSettings().DNSMode; got != "redir-host" {
 		t.Fatalf("real IP: %q", got)
 	}
-	if !tt.HasText("劫持 53 端口 · redir-host") {
-		t.Errorf("no redir-host: %q", tt.Texts())
-	}
 	shot(t, tt, "tun-card-dns-real")
 	if err := tt.Click("fake-ip"); err != nil {
 		t.Fatal(err)
@@ -183,7 +174,7 @@ func TestTunCardDNSChoice(t *testing.T) {
 
 	u = tunCardUI(func(s *settings.Settings) { s.Gateway, s.DNSMode = true, "redir-host" })
 	tt = tunCardAt(t, u)
-	if !tt.HasText("当网关时总是 fake-ip") || !tt.HasText("劫持 53 端口 · fake-ip") {
+	if !tt.HasText("当网关时总是 fake-ip") {
 		t.Errorf("gateway: %q", tt.Texts())
 	}
 	r, ok := tt.Find("真实 IP")
@@ -219,7 +210,7 @@ func TestTunCardStrictRoute(t *testing.T) {
 	t.Cleanup(func() { osDNS = saved })
 	osDNS.firewall = false
 
-	const desc = "不让流量绕过 TUN 走物理网卡；可能影响访问局域网"
+	const desc = "可能影响访问局域网"
 	u := tunCardUI(func(s *settings.Settings) { s.StrictRoute = false })
 	tt := tunCardAt(t, u)
 	if !tt.HasText("严格路由") || !tt.HasText(desc) {
@@ -268,7 +259,7 @@ func TestTunCardOff(t *testing.T) {
 	if u.shownSettings().TunStack != "gvisor" {
 		t.Error("the stack can't be set with TUN off")
 	}
-	clickSwitchBefore(t, tt, "拦下网页用来探测出口地址的 STUN 请求 · 需要 TUN")
+	clickSwitchBefore(t, tt, "需要 TUN")
 	if u.shownSettings().BlockSTUN {
 		t.Error("Block STUN turned on without TUN")
 	}

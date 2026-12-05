@@ -97,15 +97,7 @@ func menuOf(t *testing.T, te *ui.Tester, button string) []string {
 func TestRegionMenu(t *testing.T) {
 	u, te := regionsFixture(t)
 	want := []string{"全部地区", "-", "HK", "JP", "SG", "US", "KR", "GB", "-", "DE", "FR", "PH", "-", "调整常用地区…"}
-	if m := menuOf(t, te, "地区 全部"); !slices.Equal(m, want) {
-		t.Errorf("menu %q, want %q", m, want)
-	}
-	clickRegion(t, te, "地区 全部")
-	shot(t, te, "regions-menu")
-	if err := te.ChooseMenuItem("PH"); err != nil {
-		t.Fatal(err)
-	}
-	te.Advance(100 * time.Millisecond)
+	chooseScope(t, te, "地区", "PH") // not set, it is in ＋ 筛选
 	if q := u.policy("ai"); !slices.Equal(q.Regions, []string{"PH"}) {
 		t.Errorf("regions: %v", q.Regions)
 	}
@@ -113,6 +105,7 @@ func TestRegionMenu(t *testing.T) {
 		t.Errorf("with PH chosen: %q", m)
 	}
 	clickRegion(t, te, "地区 PH")
+	shot(t, te, "regions-menu")
 	if err := te.ChooseMenuItem("HK"); err != nil {
 		t.Fatal(err)
 	}
@@ -132,11 +125,7 @@ func TestRegionMenu(t *testing.T) {
 // a subscription's new regions land in the rest.
 func TestCommonRegionsEdit(t *testing.T) {
 	u, te := regionsFixture(t)
-	clickRegion(t, te, "地区 全部") // the group's range
-	if err := te.ChooseMenuItem("HK"); err != nil {
-		t.Fatal(err)
-	}
-	te.Advance(100 * time.Millisecond)
+	chooseScope(t, te, "地区", "HK") // the group's range
 	clickRegion(t, te, "地区 HK")
 	if err := te.ChooseMenuItem("调整常用地区…"); err != nil {
 		t.Fatal(err)

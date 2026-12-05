@@ -278,7 +278,30 @@ func TestActivityDevices(t *testing.T) {
 	if !tt.HasText("第一次经过这里") || !tt.HasText("a4:83:e7:01:02:03") {
 		t.Errorf("no record of the TV: %q", tt.Texts())
 	}
-	if err := tt.Click("离线"); err != nil { // the filter
+	// The devices' filter: words match a name, address or MAC; 接入 and 路由
+	// are conditions; the status's numbers follow them.
+	for q, want := range map[string]int{"31.40": 1, "a4:83": 1, "tv": 2} {
+		u.act.devQ = q
+		if n := len(u.actDevices()); n != want {
+			t.Errorf("%q keeps %d devices, want %d", q, n, want)
+		}
+	}
+	u.act.devQ = ""
+	u.act.devConds = []actCond{{Field: "via", Values: []string{"manual"}}}
+	if n := len(u.actDevices()); n != 1 {
+		t.Errorf("via manual keeps %d devices", n)
+	}
+	u.act.devConds = []actCond{{Field: "route", Values: []string{actDevRules}}, {Field: "via", Neg: true, Values: []string{"manual"}}}
+	if n := len(u.actDevices()); n != 2 {
+		t.Errorf("by the rules, not manual, keeps %d devices", n)
+	}
+	tt.Frame()
+	if !tt.HasText("筛选出") || !tt.HasText("全部 2") || !tt.HasText("离线 1") {
+		t.Errorf("filtered devices: %q", tt.Texts())
+	}
+	u.act.devConds = nil
+	tt.Frame()
+	if err := tt.Click("离线 1"); err != nil { // the filter
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)

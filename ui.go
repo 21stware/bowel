@@ -11,6 +11,7 @@ import (
 	"embed"
 	"fmt"
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -46,6 +47,13 @@ type UI struct {
 	closes int
 	snap   Snapshot
 	tick   Tick
+	// snapSeq counts the snapshots taken (setSnapshot), for what is
+	// worked out from one to be kept until the next.
+	snapSeq int
+	// tickLast is the last tick setTick was given, and tickSame how many
+	// in a row were the same; read and written on the monitor's goroutine.
+	tickLast Tick
+	tickSame int
 
 	page string // home, activity, providers
 	// drop is a backup dropped on the window, waiting for its password.
@@ -76,15 +84,33 @@ func newUI(a *App) *UI { return &UI{app: a, page: "home", home: newHomeUI()} }
 func (u *UI) setSnapshot(s Snapshot) {
 	if u.win == nil {
 		u.snap = s
+		u.snapSeq++
 		return
 	}
-	u.win.Update(func() { u.snap = s; u.settingsRedraw() })
+	u.win.Update(func() { u.snap = s; u.snapSeq++; u.settingsRedraw() })
 }
+
+// tickIdle is how many ticks the same in a row leave the window as it is,
+// on a phone: the 90 seconds of history are then all that tick, and
+// another one draws nothing new.
+const tickIdle = 90
 
 func (u *UI) setTick(t Tick) {
 	if u.win == nil {
 		u.tick = t
 		return
+	}
+	// On a phone, idle, the page is not drawn anew every second for
+	// nothing (setTick runs on the monitor's one goroutine).
+	if onAndroid {
+		if reflect.DeepEqual(t, u.tickLast) {
+			u.tickSame++
+		} else {
+			u.tickLast, u.tickSame = t, 0
+		}
+		if u.tickSame >= tickIdle {
+			return
+		}
 	}
 	u.win.Update(func() { u.tick = t; u.home.pushTick(t) })
 }
@@ -404,13 +430,37 @@ func (u *UI) view(c *ui.Context) {
 		u.lockDialog(c, p)
 		u.dropDialog(c, p)
 		u.linkDialog(c, p)
+		if onAndroid || onTV {
+			u.tvFrame(c, p) // a phone's dialog for a TV's links (ui_tv.go)
+		}
 	})
 	// Escape with nothing left to step back from puts the window away, as
 	// its × does. Declared after the pages, whose steps back come first,
 	// and not in the first setup or in a text field, where it would lose
 	// what was typed.
 	if !u.setup.on && !c.FocusTakesText() {
-		escAway(c, u.hideWindow)
+		switch {
+		case phone:
+			// Android's back is Escape: a page pushed goes back first, then
+			// another tab comes back to 代理. On 代理 itself it is not taken,
+			// and the system puts the app in the background.
+			if u.phoneTakesBack() {
+				escAway(c, u.phoneEscape)
+			}
+		case !onAndroid:
+			// (Android's window, hidden, would come back empty.)
+			escAway(c, u.hideWindow)
+		case u.page != "home":
+			// A tablet's back: a search cleared, then to 代理; there it is
+			// the system's.
+			escAway(c, func() {
+				if u.page == "settings" && u.set.query != "" {
+					u.set.query = ""
+					return
+				}
+				u.page = "home"
+			})
+		}
 	}
 }
 
@@ -429,12 +479,50 @@ func (u *UI) mainPages(c *ui.Context, p *pal, rail bool) {
 					u.activityPage(c, p)
 				case "providers":
 					u.providersPage(c, p)
+				case "settings":
+					// Only Android's, as wide as a tablet: there the
+					// settings are a page of the window (openSettings).
+					u.settingsPage(c, p)
 				default:
-		if onAndroid || onTV {
-			u.tvFrame(c, p) // a phone's dialog for a TV's links (ui_tv.go)
-		}
 					u.homePage(c, p)
 				}
+			})
+		})
+	})
+}
+
+// settingsPage is the settings as a page of the main window, on an
+// Android tablet or a phone turned wide, where they have no window of
+// their own: the settings window's sidebar of sections and its pane, as
+// a list and its detail, which a wide screen has room for side by side.
+func (u *UI) settingsPage(c *ui.Context, p *pal) {
+	for _, m := range u.set.toasts {
+		c.Toast(m)
+	}
+	u.set.toasts = nil
+	sec := u.settingsSection()
+	words := searchWords(u.set.query)
+	title, scroll := sec.name(), sec.id
+	if len(words) > 0 {
+		title, scroll = i18n.T("搜索", "Search"), "search"
+	}
+	ui.Row(c.Key("settings-page")).Absolute().Fill().AlignItems(ui.Stretch).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
+		u.settingsSidebar(c, p)
+		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			ui.Row(c).Height(56).Shrink(0).Padding(0, 26).Gap(12).AlignItems(ui.Center).Children(func() {
+				disp(ui.Text(c, title), p).FontSize(textSection).FontWeight(700).TextColor(p.ink).Grow(1)
+				if busy := u.pending("settings"); busy {
+					shimmer(ui.Text(c, i18n.T("正在应用…", "Applying…")).FontSize(12).FontWeight(500).TextColor(p.mute), busy, p)
+				}
+			})
+			ui.Scroll(c.Key("set:"+scroll)).Grow(1).Padding(0, 26, 24, 26).Children(func() {
+				if len(words) > 0 {
+					u.searchResults(c, p, words)
+					return
+				}
+				optLit = u.set.lighting(sec.id)
+				defer func() { optLit = nil }()
+				ui.Column(c).Children(func() { sec.body(u, c, p, u.shownSettings()) })
 			})
 		})
 	})
@@ -515,7 +603,13 @@ func (u *UI) titleBar(c *ui.Context, p *pal) {
 		})
 		ui.Spacer(c)
 		u.statePill(c, p)
-		u.settingsButton(c, p)
+		// An Android tablet's settings are a page (settingsPage): the
+		// button shows it is the one open.
+		set := ui.Box(c.Key("settings-on")).Radius(p.r(7)).Shrink(0)
+		if u.page == "settings" {
+			set.Background(p.hair2)
+		}
+		set.Children(func() { u.settingsButton(c, p) })
 	})
 }
 
@@ -920,7 +1014,7 @@ func (u *UI) fixRoute(id string) {
 
 // kicker is the small spaced label above a section.
 func kicker(c *ui.Context, p *pal, s string) ui.Element {
-	return p.word(c, s).FontSize(10.5).FontWeight(600).LetterSpacing(1.5).TextColor(p.mute)
+	return p.word(c, s).FontSize(textLabel).FontWeight(600).LetterSpacing(1.5).TextColor(p.mute)
 }
 
 // pageHead is the head of a list page (活动, 提供商): kicker, big count
