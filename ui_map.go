@@ -458,6 +458,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		// frame that builds the view again would build the whole window,
 		// many times a second, for a few dots.
 		now := pt.Now().UnixMilli()
+		if tvPlain() {
+			now = 0 // a TV's map holds still (ui_tv_plain.go)
+		}
 		phase := float32(now%mapFlowPeriod) / mapFlowPeriod
 		comets := false
 		// The land goes round the world, and so do you, the routes and the
@@ -717,6 +720,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			pt.RichText(ox+9, oy-22, 0, youName)
 		}
 		switch {
+		case tvPlain():
 		case comets:
 			pt.AnimationFrameRate(60)
 		case !small:

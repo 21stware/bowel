@@ -458,7 +458,7 @@ func lit(e ui.Element, p *pal) ui.Element {
 // it is put in, taking no input and hidden from accessibility. place names
 // the window, which keeps its texture baked (paintTexture).
 func skinDeco(c *ui.Context, p *pal, place string) {
-	if p.deco == nil {
+	if p.deco == nil || tvPlain() {
 		return
 	}
 	q := *p
