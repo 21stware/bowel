@@ -73,6 +73,10 @@ func (u *UI) openGroup(rid string) {
 }
 
 func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
+	if onPhone(c) { // one column: the list, a group's detail a page pushed (ui_phone_routes.go)
+		u.routesPhoneList(c, p)
+		return
+	}
 	h := &u.home
 	rest, other, hasOther := u.matchOrder()
 	list := slices.Clone(rest)
@@ -132,7 +136,7 @@ func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
 					ui.Text(c, i18n.T("从上往下匹配", "Tried top down")).FontSize(11).TextColor(p.faint).NoWrap().Margin(0, 8, 0, 0)
 				}
 			})
-			ui.Scroll(c.Key("nrows")).Grow(1).Basis(0).MinHeight(0).Width(routeListW - 1).Children(func() {
+			scrollShares(ui.Scroll(c.Key("nrows")).Grow(1).Basis(0).MinHeight(0).Width(routeListW-1), func() {
 				if u.snap.Imported == nil {
 					ui.Column(c).Padding(0, 8, 4, 8).Children(func() { u.devItem(c, p) })
 				}
@@ -165,11 +169,11 @@ func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
 		d.Opacity(min(1, q*1.4)).Children(func() {
 			u.routesTop(c, p)
 			if g, ok := innerGroup(inner, sel); ok {
-				ui.Row(c).Shrink(0).Padding(8, 22, 0, 22).Children(func() {
+				ui.Row(c).Shrink(0).Padding(8, paneX, 0, paneX).Children(func() {
 					ui.Spacer(c)
 					iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(0, -10, 0, 0).OnClick(func() { h.x, h.sub = "", "" })
 				})
-				ui.Scroll(c.Key("inner:"+g.Name)).Grow(1).Basis(0).MinHeight(0).Padding(0, 22, 18, 22).Children(func() { u.importedGroupDetail(c, p, g) })
+				ui.Scroll(c.Key("inner:"+g.Name)).Grow(1).Basis(0).MinHeight(0).Padding(0, paneX, 18, paneX).Children(func() { u.importedGroupDetail(c, p, g) })
 				return
 			}
 			if sel != "" {
@@ -280,11 +284,9 @@ func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
 				}
 				return text()
 			}
-			if rid != routes.Default { // 其他流量's exit is the hero's to fly
-				u.share(c, exitMatch{rid}, "exit:"+rid, exit)
-			} else {
-				exit(c)
-			}
+			// 其他流量's too: the board's row has its own, apart from
+			// the hero's exit, which is the same node.
+			u.share(c, routeExitMatch(rid), "exit:"+rid, exit)
 		})
 		ui.Column(c).Width(62).Shrink(0).Gap(3).AlignItems(ui.End).Children(func() {
 			d, col := "—", p.mute
@@ -292,7 +294,15 @@ func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
 				u.see(n.Name, r.Main.URL)
 				d, col = fmtDelay(n), delayColor(p, n.Delay, n.Tested)
 			}
-			ui.Text(c, d).FontSize(12).FontFeatures("tnum").TextColor(col).NoWrap()
+			delay := func(c *ui.Context) ui.Element {
+				return ui.Text(c, d).FontSize(12).FontFeatures("tnum").TextColor(col).NoWrap().Transition(colorsMove)
+			}
+			// The board's delay flies here, as its node's name does.
+			if hasNode && n.Tested && !p.timedOut(n.Delay, n.Tested) {
+				u.share(c, delayMatch{rid}, "delay:"+rid, delay)
+			} else {
+				delay(c)
+			}
 			share := int(r.Share*100 + .5)
 			line := fmt.Sprintf("%d%%", share)
 			if rid != routes.Default {
@@ -322,41 +332,80 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 			group, found = all[i], true
 		}
 	}
-	ui.Column(c.Key("head")).Shrink(0).Padding(8, 22, 0, 22).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
-		ui.Row(c).Gap(4).Height(32).AlignItems(ui.Center).Children(func() {
-			u.matchPlace(c, p, rid, rest)
-			ui.Spacer(c)
-			iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(0, -10, 0, 0).OnClick(func() { u.home.x, u.home.sub = "", "" })
-		})
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			swatch(c, p.routeColor(rid), 12).Shrink(0)
-			if found {
-				// As wide as the name, so what it covers follows it.
-				name := st.name
-				if st.nameOf != rid {
-					name = routes.Title(group)
-				}
-				tw, _ := c.MeasureText(0, ui.Span{Text: name, Size: 21, Weight: 700})
-				u.groupName(c, p, all, group, 21).Width(min(tw+12, max(120, w*.55))).Shrink(0)
-			} else {
-				ui.Text(c, r.Name).FontSize(21).FontWeight(700).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
-			}
-			sub := r.Summary
-			if r.Mine > 0 {
-				sub = fmt.Sprintf(i18n.T("含你加的 %d 条 · %s", "%d of them yours · %s"), r.Mine, sub)
-			}
-			if r.Share > 0 && !r.Reject {
-				sub += fmt.Sprintf(i18n.T(" · 约占今日 %d%%", " · about %d%% today"), int(r.Share*100+.5))
-			}
-			ui.Text(c, sub).FontSize(12).TextColor(p.mute).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(sub)
-			if !imported && routes.Lockable(rid) && !u.policy(rid).Direct {
-				u.lockPill(c, p, rid)
-			}
-		})
-		if found && st.nameErr != "" && st.nameOf == rid {
-			ui.Text(c, st.nameErr).FontSize(11.5).TextColor(p.signal).Padding(4, 0, 0, 22)
+	// The title folds away while the body is scrolled down, leaving the
+	// tabs, and comes back as it is scrolled up; × goes with it to the
+	// tabs' end.
+	folds := u.headFolds(st.nameErr != "" && st.nameOf == rid, h.titleH)
+	h.dsc = nil // the body, built after, reports its scroll anew
+	head := ui.Column(c.Key("head")).Shrink(0)
+	gone := float32(0)
+	if folds {
+		gone = 1
+	}
+	f := head.AnimateTo("fold", gone, motion)
+	// Folded, the tabs come up near the top too: space1 over them, not
+	// space4 and their own space2.
+	head.Padding(space4-(space4-space1)*f, paneX, 0, paneX).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
+		// Clipped as it folds; out into the padding as far as × hangs, so
+		// that the clip leaves × whole.
+		wrap := ui.Column(c.Key("title-fold")).Clip().Margin(0, -8, 0, 0).Padding(0, 8, 0, 0)
+		if full := h.titleH; f > 0 && full > 0 {
+			wrap.Height(full * (1 - f)).Opacity((1 - f) * (1 - f)).AccessHidden(folds)
 		}
-		ui.Row(c.Key("tabs")).Gap(22).Margin(8, 0, 0, 0).Children(func() {
+		wrap.Children(func() {
+			title := ui.Row(c.Key("title")).Gap(10).AlignItems(ui.Center).Shrink(0)
+			if onPhone(c) { // what the group covers and its lock go under the name
+				title.Wrap().GapY(6)
+			}
+			title.Children(func() {
+				phone := onPhone(c)
+				switch {
+				case phone:
+					// The page's head says the name already: here only 重命名,
+					// which edits it in a sheet.
+					if found && !routes.Fixed(group.ID) {
+						u.groupRenamePhone(c, p, all, group)
+					}
+				case found:
+					swatch(c, p.routeColor(rid), 12).Shrink(0)
+					// As wide as the name, so what it covers follows it.
+					name := st.name
+					if st.nameOf != rid {
+						name = routes.Title(group)
+					}
+					tw, _ := c.MeasureText(0, ui.Span{Text: name, Size: 21, Weight: 700})
+					u.groupName(c, p, all, group, 21).Width(min(tw+12, max(120, w*.55))).Shrink(0)
+				default:
+					swatch(c, p.routeColor(rid), 12).Shrink(0)
+					ui.Text(c, r.Name).FontSize(textTitle).FontWeight(700).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+				}
+				// What the group covers is its rules tab; the examples a
+				// summary lists (OpenAI · Claude · …) aren't repeated here.
+				var parts []string
+				if r.Mine > 0 {
+					parts = append(parts, fmt.Sprintf(i18n.T("含你加的 %d 条", "%d of them yours"), r.Mine))
+				}
+				if r.Share > 0 && !r.Reject {
+					parts = append(parts, fmt.Sprintf(i18n.T("约占今日 %d%%", "about %d%% today"), int(r.Share*100+.5)))
+				}
+				sub := strings.Join(parts, " · ")
+				ui.Text(c, sub).FontSize(12).TextColor(p.mute).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(sub)
+				if !imported && routes.Lockable(rid) && !u.policy(rid).Direct {
+					u.lockPill(c, p, rid)
+				}
+				if found && !routes.Fixed(group.ID) {
+					u.groupDelete(c, p, all, group)
+				}
+				if f < 1 && !onPhone(c) { // a phone's page has its back instead
+					detailClose(c, p, "collapse", u).Margin(0, -8, 0, 0)
+				}
+			})
+			h.titleH = title.LayoutBounds().H
+			if found && st.nameErr != "" && st.nameOf == rid && !onPhone(c) {
+				ui.Text(c, st.nameErr).FontSize(11.5).TextColor(p.signal).Padding(4, 0, 0, 22)
+			}
+		})
+		ui.Row(c.Key("tabs")).Gap(space5).Margin(space2*(1-f), 0, 0, 0).Children(func() {
 			count := ""
 			switch {
 			case imported:
@@ -367,7 +416,11 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 				count = fmt.Sprint(r.Rules)
 			}
 			u.detailTab(c, p, "", i18n.T("当前分组的代理策略", "This group's strategy"), "")
-			u.detailTab(c, p, "rules", i18n.T("策略明细", "Rules"), count)
+			u.detailTab(c, p, "rules", i18n.T("分组规则", "Group rules"), count)
+			if f > 0 && !onPhone(c) {
+				ui.Spacer(c)
+				detailClose(c, p, "collapse-tabs", u).AlignSelf(ui.Center).Margin(0, -8, 0, 0).Opacity(f)
+			}
 		})
 	})
 	if h.dtab == "rules" {
@@ -377,43 +430,54 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 	u.groupPolicyTab(c, p, r, w)
 }
 
-// matchPlace is where group rid is tried, 第 n / m 个匹配, with the arrows
-// that move it one place, as dragging it in the list does.
-func (u *UI) matchPlace(c *ui.Context, p *pal, rid string, rest []RouteView) {
-	if rid == routes.Default {
-		kicker(c, p, i18n.T("兜底 · 最后匹配", "Fallback · tried last"))
-		return
-	}
-	at := slices.IndexFunc(rest, func(r RouteView) bool { return r.ID == rid })
-	if at < 0 {
-		return
-	}
-	kicker(c, p, fmt.Sprintf(i18n.T("第 %d / %d 个匹配", "Tried %d of %d"), at+1, len(rest))).
-		Tooltip(i18n.T("排在前面的先匹配；也可以在左边拖动", "Groups higher up are tried first; you can also drag them on the left"))
-	movable := u.snap.Imported == nil && routes.Movable(rid)
-	arrow := func(key string, glyph *ui.SVG, label string, to int) {
-		b := ui.ButtonBase(c.Key(key)).Size(20, 20).Shrink(0).Radius(p.r(5)).Justify(ui.Center).AlignItems(ui.Center).Label(label).Tooltip(label)
-		ok := movable && to >= 0 && to < len(rest) && routes.Movable(rest[to].ID)
-		col := p.mute
-		switch {
-		case !ok:
-			b.Disabled(true)
-			col = p.faint.Alpha(.6)
-		case b.Hovered():
-			b.Background(p.hair2)
-			col = p.ink
+// detailClose is the open group's ×, which puts the cell back.
+func detailClose(c *ui.Context, p *pal, key string, u *UI) ui.Element {
+	return iconBtn(c.Key(key), p, "×", 18, i18n.T("收起", "Collapse")).OnClick(func() { u.home.x, u.home.sub = "", "" })
+}
+
+// detailScroll has e, the open group's body scroll, report how far it
+// is scrolled, by which the group's header folds its title (headFolds).
+func (u *UI) detailScroll(e ui.Element) ui.Element {
+	st := ui.Local(e, "detail-scroll", func() ui.ScrollState { return ui.ScrollState{} })
+	u.home.dsc = st
+	return e.TrackScroll(st)
+}
+
+// headFolds tells whether the open group's title is folded away: once its
+// body is scrolled down, until it is scrolled up again or back to its
+// top. A body with too little to scroll keeps it, as one that, with the
+// title folded, would fit and scroll back to its top, unfolding it again.
+// held keeps the title, as while its name is refused; full is the
+// title's height, unfolded.
+func (u *UI) headFolds(held bool, full float32) bool {
+	h := &u.home
+	const (
+		top  = 4 // DIPs from the top that count as the top
+		move = 2 // a smaller move goes either way, as a wheel's last tick
+	)
+	st := h.dsc
+	if st == nil || st != h.dscWas || held {
+		// Another body (a tab, a group, a service's page): from its top.
+		h.dscWas, h.dfold = st, false
+		if st != nil {
+			h.dscY = st.Y
 		}
-		if ok {
-			target := rest[to].ID
-			b.OnClick(func() {
-				u.changeRouting(func(s *settings.Settings) { s.Routing.MoveGroup(rid, target) }, nil)
-			})
-		}
-		b.Children(func() { ui.Icon(c, glyph).Size(13, 13).TextColor(col) })
+		return false
 	}
-	ui.Box(c).Width(4)
-	arrow("up", arrowUpIcon, i18n.T("提前匹配", "Try earlier"), at-1)
-	arrow("down", arrowDnIcon, i18n.T("推后匹配", "Try later"), at+1)
+	y := st.Y
+	switch {
+	case y <= top:
+		h.dfold = false
+	case y > h.dscY+move && (h.dfold || st.MaxY > full+top):
+		h.dfold = true
+	case y < h.dscY-move && y < st.MaxY-1:
+		// Up, not the scroll held to a body grown by the fold.
+		h.dfold = false
+	}
+	if y <= top || abs32(y-h.dscY) > move {
+		h.dscY = y
+	}
+	return h.dfold
 }
 
 // detailTab is one of the detail's two tabs, underlined while chosen.
@@ -430,7 +494,12 @@ func (u *UI) detailTab(c *ui.Context, p *pal, key, label, count string) {
 	case b.Hovered():
 		col = p.ink2
 	}
-	b.OnClick(func() { h.dtab = key }).Children(func() {
+	b.OnClick(func() {
+		if on && key == "rules" { // the chosen tab again: back to its list
+			u.popService()
+		}
+		h.dtab = key
+	}).Children(func() {
 		p.word(c, label).FontSize(12.5).FontWeight(wgt).TextColor(col).NoWrap()
 		if count != "" {
 			ui.Text(c, count).FontSize(10.5).FontFeatures("tnum").TextColor(p.mute).NoWrap()
@@ -450,7 +519,8 @@ func (u *UI) lockPill(c *ui.Context, p *pal, rid string) {
 	if w, say := lockNow(r); on && w != "" { // refusing, or not holding: said, not only hinted
 		word, tip, col = w, say, p.signal
 	}
-	b := ui.ButtonBase(c.Key("lock")).Row().Gap(5).AlignItems(ui.Center).Padding(4, 10).Radius(p.r(99)).Shrink(0).
+	// The size and corners of 删除分组 beside it (btn): one row, one kind of button.
+	b := ui.ButtonBase(c.Key("lock")).Row().Gap(5).AlignItems(ui.Center).Padding(5, 11).Radius(p.r(7)).Shrink(0).
 		Label(i18n.T("出口锁定", "Exit lock")).Tooltip(tip)
 	switch {
 	case on:
@@ -486,11 +556,11 @@ func (u *UI) policySeg(c *ui.Context, p *pal, rid string) {
 		cur = "direct"
 	}
 	locked := u.shownSettings().Routing.Locked(rid)
-	ui.Row(c.Key("policy")).Padding(2).Radius(p.r(8)).Background(p.hair2).Children(func() {
+	ui.Row(c.Key("policy")).Height(controlH).Padding(2).Radius(p.r(8)).Background(p.hair2).Children(func() {
 		for _, t := range policyTypes() {
 			key, label := t[0], t[1]
 			on := cur == key
-			b := ui.ButtonBase(c.Key(key)).Grow(1).Basis(0).MinWidth(0).Padding(5, 4).Radius(p.r(6)).Justify(ui.Center).Label(label)
+			b := ui.ButtonBase(c.Key(key)).Grow(1).Basis(0).MinWidth(0).AlignSelf(ui.Stretch).Padding(0, 4).Radius(p.r(6)).Justify(ui.Center).AlignItems(ui.Center).Label(label)
 			if on && !p.brackets() {
 				b.Background(p.card).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .12))
 			}
@@ -547,7 +617,7 @@ func (u *UI) groupPolicyTab(c *ui.Context, p *pal, r RouteView, w float32) {
 	if im := u.snap.Imported; im != nil {
 		// The config's kind is the strategy: its members can be changed.
 		if g, ok := u.importedGroup(r); ok {
-			ui.Column(c).Shrink(0).Padding(12, 22, 0, 22).Children(func() {
+			ui.Column(c).Shrink(0).Padding(12, paneX, 0, paneX).Children(func() {
 				detailNote(c, p, fmt.Sprintf(i18n.T("这个分组来自导入的配置「%s」，类型是%s。策略在配置文件里改；下面可以换成员节点。", "This group is from the imported config %s, of kind %s. Its strategy is changed in the config; its members can be changed below."), im.Name, groupKindWord(g.Kind)))
 			})
 		}
@@ -555,7 +625,7 @@ func (u *UI) groupPolicyTab(c *ui.Context, p *pal, r RouteView, w float32) {
 		return
 	}
 	if !routes.ChoosesExit(rid) {
-		ui.Scroll(c.Key("pol:"+rid)).Grow(1).Basis(0).MinHeight(0).Padding(14, 22).Children(func() {
+		u.detailScroll(ui.Scroll(c.Key("pol:"+rid)).Grow(1).Basis(0).MinHeight(0).Padding(14, paneX)).Children(func() {
 			if r.Reject {
 				detailNote(c, p, i18n.T("命中这里规则的连接会被拒绝，不经过节点，所以没有节点策略。", "Connections matching the rules here are refused, with no node, so there's no node strategy."))
 			} else {
@@ -566,7 +636,9 @@ func (u *UI) groupPolicyTab(c *ui.Context, p *pal, r RouteView, w float32) {
 	}
 	q := u.policy(rid)
 	lead := func() {
-		ui.Column(c.Key("lead")).Gap(10).Padding(12, 26, 12, 26).Children(func() {
+		// The strategy, then (going by a node) its filters right under it:
+		// one group, space2 apart.
+		ui.Column(c.Key("lead")).Gap(space3).Padding(space4, paneX, space2, paneX).Children(func() {
 			u.policySeg(c, p, rid)
 			if !q.Direct {
 				return
@@ -582,17 +654,18 @@ func (u *UI) groupPolicyTab(c *ui.Context, p *pal, r RouteView, w float32) {
 		})
 	}
 	if q.Direct {
-		ui.Scroll(c.Key("pol:" + rid)).Grow(1).Basis(0).MinHeight(0).Children(lead)
+		u.detailScroll(ui.Scroll(c.Key("pol:"+rid)).Grow(1).Basis(0).MinHeight(0).Padding(0, 0, space2, 0)).Children(lead)
 		return
 	}
 	u.nodePicker(c, p, rid, w, lead)
 }
 
-// groupRulesTab is the detail's 策略明细: the group's services and rules,
-// as 路由组 edits them, or the imported config's, which only it changes.
+// groupRulesTab is the detail's 分组规则: the group's services, each going
+// on to its own page (servicePage) with a way back, as 路由组 edits them,
+// or the imported config's rules, which only it changes.
 func (u *UI) groupRulesTab(c *ui.Context, p *pal, r RouteView, all []routes.Route, group routes.Route, found bool) {
 	if im := u.snap.Imported; im != nil {
-		ui.Scroll(c.Key("rules:"+r.ID)).Grow(1).Basis(0).MinHeight(0).Padding(14, 22).Gap(8).Children(func() {
+		u.detailScroll(ui.Scroll(c.Key("rules:"+r.ID)).Grow(1).Basis(0).MinHeight(0).Padding(14, paneX).Gap(8)).Children(func() {
 			detailNote(c, p, fmt.Sprintf(i18n.T("按「%s」自带的规则分流，共 %d 条 · 只读，在配置文件里修改。", "Routed by the rules %s comes with, %d of them · read-only, changed in the config."), im.Name, im.Rules))
 			if g, ok := u.importedGroup(r); ok {
 				what := i18n.T("没有规则直接指向这里", "No rule points here directly")
@@ -609,38 +682,85 @@ func (u *UI) groupRulesTab(c *ui.Context, p *pal, r RouteView, all []routes.Rout
 	}
 	st := &u.routes
 	st.order = u.orderOf(u.shownSettings(), all)
-	sc := ui.Scroll(c.Key("rules:"+r.ID)).Grow(1).Basis(0).MinHeight(0).Padding(12, 22, 18, 22)
+	if i := slices.IndexFunc(group.Services, func(s routes.Service) bool { return s.ID == st.svc }); i >= 0 {
+		u.servicePage(c, p, all, group, group.Services[i])
+		return
+	}
+	// The list, sliding back in from the left when a service's page was
+	// just left.
+	sc := u.detailScroll(ui.Scroll(c.Key("rules:"+r.ID)).Grow(1).Basis(0).MinHeight(0).Padding(12, paneX, 18, paneX))
+	if st.popped {
+		st.popped = false
+		sc.Jump("in", 0)
+	}
+	q := sc.AnimateTo("in", 1, motion)
+	sc.Translate(-24*(1-q), 0).Opacity(min(1, .4+q))
 	// 我添加的 keeps its place while the group shows, as in 路由组.
 	mineUp := *ui.Local(sc, "mine-up", func() bool { return hasMine(group) })
 	sc.Children(func() {
 		u.groupServices(c, p, all, group, mineUp)
-		if !routes.Fixed(group.ID) {
-			u.groupDelete(c, p, all, group)
-		}
 	})
 }
 
-// ddButton is a dropdown: label and a chevron, opening the menu build fills.
-func ddButton(c *ui.Context, p *pal, key, label string, build func(m *ui.Menu)) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Row().Gap(6).AlignItems(ui.Center).Padding(4, 10).Radius(p.r(7)).Border(1, p.hair).Shrink(0).Label(label)
-	if b.Hovered() {
-		b.BorderColor(p.ink)
+// pushService goes on from 分组规则's list to service id's page.
+func (u *UI) pushService(id string) {
+	st := &u.routes
+	st.svc, st.armed, st.pushed, st.popped = id, "", true, false
+	u.clearRuleDraft()
+}
+
+// popService goes back from a service's page to 分组规则's list.
+func (u *UI) popService() {
+	st := &u.routes
+	if st.svc == "" {
+		return
 	}
-	b.Children(func() {
-		p.word(c, label).FontSize(12).FontWeight(500).TextColor(p.ink).NoWrap()
-		chevron(c, p.ink2, false)
-	})
-	b.PopoverMenuButton(func(m *ui.Menu) {
-		m.MaxWidth(320)
-		build(m)
-	})
-	return b
+	st.svc, st.armed, st.popped, st.pushed = "", "", true, false
+	u.clearRuleDraft()
 }
 
-// scopePill is one of 自动最快's range choices in the look of 提供商's
-// 自动更新: what it is, muted, what is chosen, and a chevron opening build.
+// servicePage is service s on a page of its own, gone on to from
+// 分组规则's list: a way back to it, the service's name, and its editor.
+func (u *UI) servicePage(c *ui.Context, p *pal, all []routes.Route, group routes.Route, s routes.Service) {
+	st := &u.routes
+	page := ui.Column(c.Key("svc:" + s.ID)).Grow(1).Basis(0).MinHeight(0)
+	if st.pushed {
+		st.pushed = false
+		page.Jump("in", 0)
+	}
+	q := page.AnimateTo("in", 1, motion)
+	page.Translate(32*(1-q), 0).Opacity(min(1, .3+q)).Children(func() {
+		ui.Row(c.Key("svc-head")).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(8, paneX, 8, 12).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+			back := ui.ButtonBase(c.Key("back")).Row().Gap(6).AlignItems(ui.Center).Padding(5, 10, 5, 8).Radius(p.r(7)).Shrink(0).
+				Label(i18n.T("返回分组规则", "Back to group rules")).Tooltip(i18n.T("返回分组规则 · Esc", "Back to group rules · Esc"))
+			col := p.ink2
+			if back.Hovered() {
+				back.Background(p.hover)
+				col = p.ink
+			}
+			back.OnClick(u.popService).Children(func() {
+				ui.Box(c).Size(6, 10).Shrink(0).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
+					var path ui.Path
+					path.MoveTo(r.X+r.W-1, r.Y+1).LineTo(r.X+1, r.Y+r.H/2).LineTo(r.X+r.W-1, r.Y+r.H-1).Cap(ui.RoundCap)
+					pt.StrokePath(&path, 1.4, col)
+				})
+				p.word(c, i18n.T("分组规则", "Group rules")).FontSize(12).FontWeight(500).TextColor(col).NoWrap()
+			})
+			ui.Text(c, "/").FontSize(12).TextColor(p.faint).Shrink(0)
+			sourceMark(c, p.mute, s, 15).Margin(0, 0, 0, 2)
+			ui.Text(c, routes.ServiceTitle(s)).FontSize(14).FontWeight(650).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+		})
+		u.detailScroll(ui.Scroll(c.Key("svc-body:"+s.ID)).Grow(1).Basis(0).MinHeight(0).Padding(10, paneX, 18, paneX)).Children(func() {
+			u.serviceEditor(c, p, all, group, s)
+		})
+	})
+}
+
+// scopePill is one of the node list's filters, a chip in its filter box
+// as 活动's conditions are: what it is, muted, what is chosen, and a
+// chevron opening build.
 func scopePill(c *ui.Context, p *pal, key, label, value string, build func(m *ui.Menu)) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Row().Gap(5).Padding(5, 9).Radius(p.r(7)).Border(1, p.hair2).AlignItems(ui.Center).Shrink(0).
+	b := ui.ButtonBase(c.Key(key)).Row().Gap(5).Padding(2, 7, 2, 8).Radius(p.r(6)).Background(p.hair2).Border(1, p.hair).AlignItems(ui.Center).Shrink(0).
 		Label(label + " " + value)
 	if b.Hovered() {
 		b.BorderColor(p.ink)
@@ -675,7 +795,7 @@ func pickedWord(picks []string, name func(string) string, all, many string) stri
 
 // regionMenu is 自动最快's 地区: the regions to pick the fastest in, each
 // with how many of its nodes the sources leave, the common ones first.
-func (u *UI) regionMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
+func (u *UI) regionMenu(c *ui.Context, p *pal, rid string, q routes.Policy) scopeField {
 	counts := regionCounts(u.snap.Nodes)
 	common, rest := regionLists(u.shownSettings().CommonRegions, q.Regions, counts)
 	inRange := func(r string) int {
@@ -688,33 +808,35 @@ func (u *UI) regionMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
 		return n
 	}
 	label := pickedWord(q.Regions, func(s string) string { return s }, i18n.T("全部", "All"), i18n.T("%d 个", "%d"))
-	scopePill(c, p, "regions-menu", i18n.T("地区", "Where"), label, func(m *ui.Menu) {
-		if m.Item(i18n.T("全部地区", "All regions")).ID("all").Radio(len(q.Regions) == 0).Chosen() {
-			u.changePolicy(rid, func(q *routes.Policy) { q.Regions = nil })
-		}
-		item := func(r string) {
-			if m.Item(r).ID("r:" + r).Checked(slices.Contains(q.Regions, r)).Trailing(fmt.Sprint(inRange(r))).Chosen() {
-				u.changePolicy(rid, func(q *routes.Policy) { q.Regions = toggled(q.Regions, r) })
+	return scopeField{key: "regions-menu", label: i18n.T("地区", "Where"), value: label, set: len(q.Regions) > 0,
+		reset: func() { u.changePolicy(rid, func(q *routes.Policy) { q.Regions = nil }) },
+		build: func(m *ui.Menu) {
+			if m.Item(i18n.T("全部地区", "All regions")).ID("all").Radio(len(q.Regions) == 0).Chosen() {
+				u.changePolicy(rid, func(q *routes.Policy) { q.Regions = nil })
 			}
-		}
-		for i, group := range [][]string{common, rest} {
-			if len(group) > 0 && (i == 0 || len(common) > 0) {
-				m.Separator()
+			item := func(r string) {
+				if m.Item(r).ID("r:" + r).Checked(slices.Contains(q.Regions, r)).Trailing(fmt.Sprint(inRange(r))).Chosen() {
+					u.changePolicy(rid, func(q *routes.Policy) { q.Regions = toggled(q.Regions, r) })
+				}
 			}
-			for _, r := range group {
-				item(r)
+			for i, group := range [][]string{common, rest} {
+				if len(group) > 0 && (i == 0 || len(common) > 0) {
+					m.Separator()
+				}
+				for _, r := range group {
+					item(r)
+				}
 			}
-		}
-		m.Separator()
-		if m.Item(i18n.T("调整常用地区…", "Edit common regions…")).ID("edit").Chosen() {
-			u.home.regionsEdit = true
-		}
-	})
+			m.Separator()
+			if m.Item(i18n.T("调整常用地区…", "Edit common regions…")).ID("edit").Chosen() {
+				u.home.regionsEdit = true
+			}
+		}}
 }
 
 // providerMenu is 自动最快's 来源: the providers whose nodes it picks from,
 // each with how many of its nodes the regions leave.
-func (u *UI) providerMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
+func (u *UI) providerMenu(c *ui.Context, p *pal, rid string, q routes.Policy) scopeField {
 	inRange := func(id string) int {
 		n := 0
 		for _, v := range u.snap.Nodes {
@@ -728,34 +850,36 @@ func (u *UI) providerMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
 	if q.ExceptProviders && len(q.Providers) > 0 {
 		label = fmt.Sprintf(i18n.T("除了 %s", "All but %s"), label)
 	}
-	scopePill(c, p, "providers-menu", i18n.T("来源", "From"), label, func(m *ui.Menu) {
-		if m.Item(i18n.T("全部来源", "All sources")).ID("all").Radio(len(q.Providers) == 0).Chosen() {
-			u.changePolicy(rid, func(q *routes.Policy) { q.Providers, q.ExceptProviders = nil, false })
-		}
-		m.Separator()
-		for _, pv := range u.snap.Providers {
-			if !pv.Enabled {
-				continue
+	return scopeField{key: "providers-menu", label: i18n.T("来源", "From"), value: label, set: len(q.Providers) > 0,
+		reset: func() { u.changePolicy(rid, func(q *routes.Policy) { q.Providers, q.ExceptProviders = nil, false }) },
+		build: func(m *ui.Menu) {
+			if m.Item(i18n.T("全部来源", "All sources")).ID("all").Radio(len(q.Providers) == 0).Chosen() {
+				u.changePolicy(rid, func(q *routes.Policy) { q.Providers, q.ExceptProviders = nil, false })
 			}
-			id := pv.ID
-			if m.Item(pv.Name).ID("p:" + id).Checked(slices.Contains(q.Providers, id)).Trailing(fmt.Sprint(inRange(id))).Chosen() {
-				u.changePolicy(rid, func(q *routes.Policy) {
-					if q.Providers = toggled(q.Providers, id); len(q.Providers) == 0 {
-						q.ExceptProviders = false // 全部 again, which starts over at 只用
-					}
-				})
-			}
-		}
-		// What the picked ones are: the only ones used, or the ones left
-		// out (a provider added later is then used too).
-		if len(q.Providers) > 0 {
 			m.Separator()
-			if m.Item(i18n.T("只用所选", "Only these")).ID("only").Radio(!q.ExceptProviders).Chosen() {
-				u.changePolicy(rid, func(q *routes.Policy) { q.ExceptProviders = false })
+			for _, pv := range u.snap.Providers {
+				if !pv.Enabled {
+					continue
+				}
+				id := pv.ID
+				if m.Item(pv.Name).ID("p:" + id).Checked(slices.Contains(q.Providers, id)).Trailing(fmt.Sprint(inRange(id))).Chosen() {
+					u.changePolicy(rid, func(q *routes.Policy) {
+						if q.Providers = toggled(q.Providers, id); len(q.Providers) == 0 {
+							q.ExceptProviders = false // 全部 again, which starts over at 只用
+						}
+					})
+				}
 			}
-			if m.Item(i18n.T("排除所选", "All but these")).ID("except").Radio(q.ExceptProviders).Chosen() {
-				u.changePolicy(rid, func(q *routes.Policy) { q.ExceptProviders = true })
+			// What the picked ones are: the only ones used, or the ones left
+			// out (a provider added later is then used too).
+			if len(q.Providers) > 0 {
+				m.Separator()
+				if m.Item(i18n.T("只用所选", "Only these")).ID("only").Radio(!q.ExceptProviders).Chosen() {
+					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptProviders = false })
+				}
+				if m.Item(i18n.T("排除所选", "All but these")).ID("except").Radio(q.ExceptProviders).Chosen() {
+					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptProviders = true })
+				}
 			}
-		}
-	})
+		}}
 }

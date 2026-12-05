@@ -548,6 +548,11 @@ func (u *UI) provMulti(c *ui.Context, p *pal, key, allWord string, total int, op
 		all[i] = o.key
 	}
 	b := ui.ButtonBase(c.Key(key)).Row().Gap(6).AlignItems(ui.Center).Padding(5, 9).Radius(p.r(8)).Background(p.card).Border(1, p.hair).Label(allWord).Shrink(1).MinWidth(0)
+	fs := float32(12)
+	if onPhone(c) { // a finger's height, as the page's other controls (provPhoneH)
+		b.Height(provPhoneH).Padding(0, 12)
+		fs = 14
+	}
 	if len(picked) > 0 {
 		b.Border(1.5, p.ink)
 	} else if b.Hovered() || *open {
@@ -555,9 +560,9 @@ func (u *UI) provMulti(c *ui.Context, p *pal, key, allWord string, total int, op
 	}
 	b.OnClick(func() { *open = !*open }).Children(func() {
 		if len(picked) == 0 {
-			ui.Text(c, allWord).FontSize(12).TextColor(p.ink).NoWrap()
+			ui.Text(c, allWord).FontSize(fs).TextColor(p.ink).NoWrap()
 			if total >= 0 {
-				ui.Text(c, fmt.Sprint(total)).FontSize(12).FontFeatures("tnum").TextColor(p.mute).NoWrap()
+				ui.Text(c, fmt.Sprint(total)).FontSize(fs).FontFeatures("tnum").TextColor(p.mute).NoWrap()
 			}
 		} else {
 			words := make([]string, len(picked))
@@ -567,10 +572,14 @@ func (u *UI) provMulti(c *ui.Context, p *pal, key, allWord string, total int, op
 				}
 				words[i] = o.word
 			}
-			ui.Text(c, strings.Join(words, i18n.T("、", ", "))).FontSize(12).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MaxWidth(170)
+			ui.Text(c, strings.Join(words, i18n.T("、", ", "))).FontSize(fs).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MaxWidth(170)
 		}
 		chevron(c, p.mute, *open)
 	})
+	if onPhone(c) { // a sheet of boxes to tick, applied on 确定
+		provMultiSheet(c, p, key, open, sel, opts)
+		return
+	}
 	ui.PopoverBase(c.Key(key+"-pop"), b, open, func(panel ui.Element) {
 		panel.AttachTo(b, ui.AnchorBottomStart, ui.AnchorTopStart).Margin(4, 0, 0, 0).Padding(4).Radius(p.r(10)).
 			Background(p.sheet).Border(1, p.hair).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).Width(230)

@@ -54,7 +54,7 @@ func (u *UI) provScanBtn(c *ui.Context, p *pal) {
 
 // provScanIcon is 扫码 as an icon, in front of the add bar's field.
 func (u *UI) provScanIcon(c *ui.Context, p *pal) {
-	b := ui.ButtonBase(c.Key("scan")).Size(38, 38).Shrink(0).Justify(ui.Center).AlignItems(ui.Center).Radius(p.r(10)).
+	b := ui.ButtonBase(c.Key("scan")).Size(barH, barH).Shrink(0).Justify(ui.Center).AlignItems(ui.Center).Radius(p.r(10)).
 		Border(1, p.hair).Background(p.card).Label(i18n.T("扫码", "Scan QR")).Tooltip(i18n.T("扫码", "Scan QR"))
 	col := p.ink2
 	if b.Hovered() {
@@ -139,6 +139,10 @@ func (u *UI) provCameraOpen() {
 	if u.app == nil || u.win == nil {
 		return
 	}
+	if onAndroid { // no frames to read here: the system's scanner (ui_phone_scan.go)
+		u.provScanPhone()
+		return
+	}
 	pr.camGen++
 	gen := pr.camGen
 	pr.camOpen, pr.camErr, pr.camFrame, pr.camW = true, "", nil, 0
@@ -214,9 +218,10 @@ func (u *UI) provCameraTick() {
 func (u *UI) provCameraDialog(c *ui.Context, p *pal) {
 	pr := &u.prov
 	ui.Modal(c.Key("camera"), &pr.camOpen, func() {
-		ui.Column(c).Gap(12).Width(520).Children(func() {
+		w := dialogW(c, 520)
+		ui.Column(c).Gap(12).Width(w).Children(func() {
 			ui.Text(c, i18n.T("用摄像头扫描二维码", "Scan a QR code with the camera")).FontSize(18).FontWeight(700).TextColor(p.ink)
-			ui.Box(c).Width(520).Height(292).Radius(p.r(10)).Background(ui.Hex("#000000")).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Width(w).Height(w*292/520).Radius(p.r(10)).Background(ui.Hex("#000000")).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 				switch {
 				case pr.camFrame != nil:
 					// Mirrored, as a mirror shows you: the code moves the way
@@ -350,7 +355,7 @@ func (u *UI) provShareDialog(c *ui.Context, p *pal) {
 		}
 	}
 	ui.Modal(c.Key("share"), &pr.shareOpen, func() {
-		ui.Column(c).Gap(12).Width(340).AlignItems(ui.Center).Children(func() {
+		ui.Column(c).Gap(12).Width(dialogW(c, 340)).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, u.providerName(pr.shareID)).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(1)
 			ui.Text(c, provKindWord(kind)).FontSize(11.5).TextColor(p.mute)
 			if pr.shareBmp != nil {

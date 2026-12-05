@@ -107,7 +107,12 @@ func (u *UI) devItem(c *ui.Context, p *pal) {
 	b.Tooltip(i18n.T("在设置的「开发者网络」里查看和调整", "See and change it under Developer networks in Settings")).OnClick(u.openDevnet).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			swatch(c, p.faint, 9).Shrink(0)
-			ui.Text(c, i18n.T("开发者网络", "Developer networks")).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
+			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+				// The board's row's name flies here.
+				u.share(c, routeNameMatch{"devnets"}, "route:devnets", func(c *ui.Context) ui.Element {
+					return ui.Text(c, i18n.T("开发者网络", "Developer networks")).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+				})
+			})
 			ui.Text(c, "›").FontSize(13).TextColor(p.mute).Shrink(0)
 		})
 		line := i18n.T("Tailscale、VPN 和开发环境 · 总在最前，不能拖动", "Tailscale, VPNs, dev setups · always first, fixed")

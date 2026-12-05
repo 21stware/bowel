@@ -1,7 +1,6 @@
 package main
 
 import (
-	"slices"
 	"testing"
 	"time"
 
@@ -25,10 +24,29 @@ func chooseIn(t *testing.T, tt *ui.Tester, button, item string) {
 }
 
 // startPicking opens 自动最快's 节点 dropdown, showing value, and starts
-// picking nodes in the list.
+// picking nodes in the list. With no node picked it isn't a chip yet,
+// and ＋ 筛选 has it.
 func startPicking(t *testing.T, tt *ui.Tester, value string) {
 	t.Helper()
+	if value == "全部" {
+		chooseScope(t, tt, "节点", "在列表里挑选…")
+		return
+	}
 	chooseIn(t, tt, "节点 "+value, "在列表里挑选…")
+}
+
+// chooseScope chooses item in the node list's filter field, through
+// ＋ 筛选, where a filter that isn't set is.
+func chooseScope(t *testing.T, tt *ui.Tester, field, item string) {
+	t.Helper()
+	if err := tt.Click("＋ 筛选"); err != nil {
+		t.Fatalf("no ＋ 筛选: %v: %q", err, tt.Texts())
+	}
+	tt.Advance(300 * time.Millisecond)
+	if err := tt.ChooseMenuItem(field, item); err != nil {
+		t.Fatalf("%s › %s: %v: %q", field, item, err, tt.Menu())
+	}
+	tt.Advance(time.Second)
 }
 
 // routesXFixture is the board with the routes cell expanded on group sub.
@@ -52,14 +70,14 @@ func TestRoutesXShots(t *testing.T) {
 
 func TestRoutesXShotsMore(t *testing.T) {
 	u, tt := routesXFixture("ai")
-	if err := tt.Click("策略明细"); err != nil {
+	if err := tt.Click("分组规则"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(time.Second)
 	shot(t, tt, "routesx-ai-rules")
 	u.home.dtab = ""
 	tt.Frame()
-	if err := tt.Click("地区 全部"); err != nil {
+	if err := tt.Click("＋ 筛选"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(time.Second)
@@ -73,7 +91,9 @@ func TestRoutesXShotsMore(t *testing.T) {
 func TestRoutesXOpensFirst(t *testing.T) {
 	u, tt := routesXFixture("")
 	first := u.shownSettings().Routing.GroupOrder()[0]
-	if !hasTextPart(tt, "第 1 / ") || !tt.HasText("当前分组的代理策略") {
+	// The first the list shows is 拦截 (其他流量, listed last, comes first in
+	// the order), which says it has no node.
+	if !hasTextPart(tt, "命中这里规则的连接会被拒绝") || !tt.HasText("当前分组的代理策略") {
 		t.Fatalf("no group open: %q", tt.Texts())
 	}
 	if u.home.sub != "" {
@@ -91,56 +111,83 @@ func TestRoutesXOpensFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.home.sub != "media" || !hasTextPart(tt, "YouTube") {
+	if u.home.sub != "media" || !hasTextPart(tt, "约占今日 52%") {
 		t.Errorf("clicking 流媒体 opened %q: %q", u.home.sub, tt.Texts())
 	}
 }
 
-// TestRoutesXMatchArrows: ↑ and ↓ beside 第 n / m 个匹配 move the group one
-// place in the order, as dragging it does; at either end, and for
-// 其他流量, there is no further to go.
-func TestRoutesXMatchArrows(t *testing.T) {
-	u, tt := routesXFixture("media")
-	order := func() []string { return u.shownSettings().Routing.GroupOrder() }
-	was := order()
-	at := slices.Index(was, "media")
-	if !hasTextPart(tt, "第 3 / 5 个匹配") {
-		t.Errorf("place: %q (order %v)", tt.Texts(), was)
-	}
-	if err := tt.Click("推后匹配"); err != nil {
-		t.Fatal(err)
-	}
+// TestRoutesXHead: the detail's header is the group's title, with × at
+// its end after 删除分组 (no place in the order above it); scrolled down,
+// the title folds away and × goes to the tabs' end, and scrolled up again
+// it comes back.
+func TestRoutesXHead(t *testing.T) {
+	u, tt := routesXFixture("ai")
+	tt.SetSize(1060, 600) // short enough for its nodes to scroll
 	tt.Advance(time.Second)
-	if got := order(); slices.Index(got, "media") != at+1 {
-		t.Fatalf("after ↓: %v, was %v", got, was)
+	if hasTextPart(tt, "个匹配") || tt.HasText("提前匹配") || tt.HasText("推后匹配") {
+		t.Errorf("the place in the order still shows: %q", tt.Texts())
 	}
-	if !hasTextPart(tt, "第 4 / 5 个匹配") {
-		t.Errorf("place after ↓: %q", tt.Texts())
+	del, ok := tt.AccessByRole(ui.RoleButton, "删除分组")
+	if !ok {
+		t.Fatalf("no 删除分组: %q", tt.Texts())
 	}
-	if err := tt.Click("提前匹配"); err != nil {
-		t.Fatal(err)
+	x, ok := tt.AccessByRole(ui.RoleButton, "收起")
+	if !ok {
+		t.Fatalf("no ×: %q", tt.Texts())
 	}
-	tt.Advance(time.Second)
-	if got := order(); !slices.Equal(got, was) {
-		t.Fatalf("after ↑: %v, want %v", got, was)
+	if x.Bounds.X < del.Bounds.X+del.Bounds.W || abs32(x.Bounds.Y+x.Bounds.H/2-(del.Bounds.Y+del.Bounds.H/2)) > 2 {
+		t.Errorf("× %v isn't after 删除分组 %v", x.Bounds, del.Bounds)
 	}
-	shot(t, tt, "routesx-arrows")
+	tab, _ := tt.AccessByRole(ui.RoleButton, "分组规则")
+	topWas := tab.Bounds.Y
+	shot(t, tt, "routesx-head")
 
-	// The first group goes no earlier.
-	u.openGroup(was[0])
-	tt.Frame()
-	tt.Advance(time.Second)
-	tt.Click("提前匹配")
-	tt.Advance(time.Second)
-	if got := order(); !slices.Equal(got, was) {
-		t.Errorf("the first moved up: %v", got)
+	// Down: the title folds, the tabs move up, × is at their end.
+	row, ok := tt.Find("香港 02")
+	if !ok {
+		t.Fatalf("no nodes: %q", tt.Texts())
 	}
-	// 其他流量 is tried last, always.
-	u.openGroup(routes.Default)
-	tt.Frame()
+	body := ui.Point{X: row.X, Y: row.Y}
+	tt.Scroll(body.X, body.Y, 0, 80)
 	tt.Advance(time.Second)
-	if !tt.HasText("兜底 · 最后匹配") || tt.HasText("提前匹配") {
-		t.Errorf("其他流量: %q", tt.Texts())
+	if u.home.dsc == nil || u.home.dsc.Y <= 0 {
+		t.Fatalf("the body didn't scroll: %+v", u.home.dsc)
+	}
+	tab, _ = tt.AccessByRole(ui.RoleButton, "分组规则")
+	if tab.Bounds.Y > topWas-20 {
+		t.Errorf("the title didn't fold: tabs at %v, were at %v", tab.Bounds.Y, topWas)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, "删除分组"); ok {
+		t.Error("删除分组 still reachable with the title folded")
+	}
+	x, ok = tt.AccessByRole(ui.RoleButton, "收起")
+	if !ok || abs32(x.Bounds.Y+x.Bounds.H/2-(tab.Bounds.Y+tab.Bounds.H/2)) > 4 {
+		t.Errorf("× isn't at the tabs' end: %v, tabs %v", x.Bounds, tab.Bounds)
+	}
+	shot(t, tt, "routesx-head-folded")
+
+	// Up a little: it comes back, though the body isn't at its top.
+	tt.Scroll(body.X, body.Y, 0, -20)
+	tt.Advance(time.Second)
+	tab, _ = tt.AccessByRole(ui.RoleButton, "分组规则")
+	if abs32(tab.Bounds.Y-topWas) > 1 {
+		t.Errorf("the title didn't come back: tabs at %v, were at %v", tab.Bounds.Y, topWas)
+	}
+	if _, ok := tt.AccessByRole(ui.RoleButton, "删除分组"); !ok {
+		t.Error("删除分组 didn't come back")
+	}
+}
+
+// TestRoutesXHeadShortBody: a body with little to scroll keeps its title.
+func TestRoutesXHeadShortBody(t *testing.T) {
+	_, tt := routesXFixture("direct")
+	tab, _ := tt.AccessByRole(ui.RoleButton, "分组规则")
+	was := tab.Bounds.Y
+	tt.Scroll(700, 600, 0, 80)
+	tt.Advance(time.Second)
+	tab, _ = tt.AccessByRole(ui.RoleButton, "分组规则")
+	if abs32(tab.Bounds.Y-was) > 1 {
+		t.Errorf("a short body folded the title: tabs at %v, were at %v", tab.Bounds.Y, was)
 	}
 }
 
@@ -148,10 +195,10 @@ func TestRoutesXMatchArrows(t *testing.T) {
 // rules are 路由组's services, to open and edit.
 func TestRoutesXTabs(t *testing.T) {
 	u, tt := routesXFixture("ai")
-	if !tt.HasText("自动最快") || !tt.HasText("全部测速") || tt.HasText("＋ 新建服务") {
+	if !tt.HasText("自动最快") || !tt.HasText("测速") || tt.HasText("＋ 新建服务") {
 		t.Fatalf("the strategy tab: %q", tt.Texts())
 	}
-	if err := tt.Click("策略明细"); err != nil {
+	if err := tt.Click("分组规则"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -163,7 +210,7 @@ func TestRoutesXTabs(t *testing.T) {
 			t.Errorf("the rules tab lacks %q: %q", want, tt.Texts())
 		}
 	}
-	if tt.HasText("全部测速") {
+	if tt.HasText("测速") {
 		t.Error("the rules tab still shows the nodes")
 	}
 	if err := tt.Click("OpenAI"); err != nil {
@@ -186,7 +233,7 @@ func TestRoutesXTabs(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.home.dtab != "" || !tt.HasText("全部测速") {
+	if u.home.dtab != "" || !tt.HasText("测速") {
 		t.Errorf("back on the strategy: dtab %q", u.home.dtab)
 	}
 }
@@ -223,7 +270,7 @@ func TestRoutesXStrategies(t *testing.T) {
 	if q := pol(); !q.Direct || q.Mode != routes.ModeOrder {
 		t.Errorf("直接连接: %+v", q)
 	}
-	if tt.HasText("全部测速") || !hasTextPart(tt, "不经过节点") || tt.HasText("出口锁定") {
+	if tt.HasText("测速") || !hasTextPart(tt, "不经过节点") || tt.HasText("出口锁定") {
 		t.Errorf("a direct group still shows its nodes or lock: %q", tt.Texts())
 	}
 	shot(t, tt, "routesx-direct-choice")
@@ -260,12 +307,12 @@ func TestRoutesXStrategies(t *testing.T) {
 // 路由组; the fixed groups' are not.
 func TestRoutesXRename(t *testing.T) {
 	u, tt := routesXFixture("ai")
-	// The name is under 第 n / m 个匹配, after the group's color.
-	k, ok := tt.Find("第 2 / 5 个匹配")
+	// The name is the title, right before what the group covers.
+	k, ok := tt.Find("约占今日 8%")
 	if !ok {
-		t.Fatalf("no place: %q", tt.Texts())
+		t.Fatalf("no title: %q", tt.Texts())
 	}
-	tt.ClickAt(k.X+40, k.Y+k.H+20)
+	tt.ClickAt(k.X-30, k.Y+k.H/2)
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("AI 工具")
 	tt.Advance(time.Second)
@@ -305,7 +352,7 @@ func TestRoutesXImported(t *testing.T) {
 	u.home.x, u.home.sub = "routes", "g1"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	for _, want := range []string{"来自导入的配置「Full config」", "DIRECT", "第 1 / 1 个匹配"} {
+	for _, want := range []string{"来自导入的配置「Full config」", "DIRECT"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("lacks %q: %q", want, tt.Texts())
 		}
@@ -319,7 +366,7 @@ func TestRoutesXImported(t *testing.T) {
 		t.Error("an imported group can be renamed")
 	}
 	shot(t, tt, "routesx-imported")
-	if err := tt.Click("策略明细"); err != nil {
+	if err := tt.Click("分组规则"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)

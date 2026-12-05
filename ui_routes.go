@@ -21,13 +21,20 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
+	"github.com/oboo/moho/internal/speed"
 )
 
 type routesUI struct {
 	group string // the group shown
 	svc   string // the service open, "" for none
 	pol   bool   // the strategy card is open
-	test  string // 测试一个地址
+	// pushed and popped: the rules tab has just gone on to a service's page
+	// or back to its list, so the side arriving slides in this frame.
+	pushed, popped bool
+	test           string // 测试一个地址
+	// phoneSort: on a phone, the list of groups shows ↑ and ↓ on each row
+	// to reorder them, as a desktop drags (ui_phone_routes.go).
+	phoneSort bool
 	// fillDNS: the imported config's page is asking before it copies the
 	// config's DNS into the settings.
 	fillDNS bool
@@ -53,7 +60,9 @@ type routesUI struct {
 	editing                               string
 	editVal, editKind, editRoute, editErr string
 
-	armed   string // "g:id" or "s:id": 删除 asks to be pressed again
+	armed   string // "s:id": a service's 删除 asks to be pressed again
+	delOf   string // the group 删除分组's dialog is about
+	delOpen bool   // that dialog shows
 	delTo   string // who inherits a group being deleted
 	delDrop bool   // the user's own rules and services go with it
 
@@ -283,9 +292,73 @@ func toggled(list []string, v string) []string {
 	return append(slices.Clone(list), v)
 }
 
-// scopeRows is 自动最快's range: which nodes the fastest is picked from.
-func (u *UI) scopeRows(c *ui.Context, p *pal, rid string, q routes.Policy) {
+// scopeChips is 自动最快's range in the node list's filter box: which
+// nodes the fastest is picked from, and how. As 活动's conditions, only
+// what is set shows, a chip whose menu changes it and whose × sets it
+// back; ＋ 筛选 after the search holds them all.
+func (u *UI) scopeChips(c *ui.Context, p *pal, rid string, q routes.Policy) []scopeField {
 	h := &u.home
+	fields := []scopeField{u.regionMenu(c, p, rid, q), u.providerMenu(c, p, rid, q), u.nodesMenu(c, p, rid, q), u.byMenu(c, p, rid, q)}
+	for _, f := range fields {
+		if f.set {
+			scopeChip(c, p, f)
+		}
+	}
+	if h.picking == rid {
+		ui.ButtonBase(c.Key("done")).Padding(3, 6).OnClick(func() { h.picking = "" }).Children(func() {
+			ui.Text(c, i18n.T("完成", "Done")).FontSize(12).FontWeight(600).TextColor(p.ink).Underline().NoWrap()
+		})
+	}
+	return fields
+}
+
+// scopeField is one of the node list's filters: its chip's key, what it
+// is and what is chosen, whether that is other than all, how to go back
+// to all, and its menu.
+type scopeField struct {
+	key, label, value string
+	set               bool
+	reset             func()
+	build             func(m *ui.Menu)
+}
+
+// scopeChip is a filter that is set: its menu, and × setting it back.
+func scopeChip(c *ui.Context, p *pal, f scopeField) {
+	ui.Row(c.Key("chip:" + f.key)).AlignItems(ui.Center).Shrink(0).Children(func() {
+		scopePill(c, p, f.key, f.label, f.value, f.build).Radius(p.r(6), 0, 0, p.r(6)).BorderWidth(1, 0, 1, 1)
+		x := ui.ButtonBase(c.Key("x:"+f.key)).Padding(0, 7, 0, 5).AlignSelf(ui.Stretch).AlignItems(ui.Center).
+			Radius(0, p.r(6), p.r(6), 0).Background(p.hair2).Border(1, p.hair).BorderWidth(1, 1, 1, 0).
+			Label(i18n.T("去掉这个条件", "Remove this condition")).Tooltip(i18n.T("去掉这个条件", "Remove this condition")).OnClick(f.reset)
+		col := p.mute
+		if x.Hovered() {
+			col = p.signal
+		}
+		x.Children(func() { ui.Text(c, "×").FontSize(13).TextColor(col) })
+	})
+}
+
+// scopeAdd is ＋ 筛选: each filter a submenu, its value beside it.
+func scopeAdd(c *ui.Context, p *pal, fields []scopeField) {
+	b := ui.ButtonBase(c.Key("fadd")).Padding(4, 9).Radius(p.r(6)).Shrink(0).Label(i18n.T("＋ 筛选", "＋ Filter"))
+	col := p.mute
+	if b.Hovered() {
+		b.Background(p.hair2)
+		col = p.ink
+	}
+	b.Children(func() {
+		p.word(c, i18n.T("＋ 筛选", "＋ Filter")).FontSize(12).FontWeight(500).TextColor(col).NoWrap()
+	})
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		m.MaxWidth(320)
+		for _, f := range fields {
+			m.Submenu(f.label, f.build).ID(f.key).Trailing(f.value)
+		}
+	})
+}
+
+// commonRegionsRow is the common regions being chosen, as chips, under
+// the filter box while 地区's 调整常用地区 is on.
+func (u *UI) commonRegionsRow(c *ui.Context, p *pal, q routes.Policy) {
 	count := func(match func(NodeView) bool) string {
 		n := 0
 		for _, v := range u.snap.Nodes {
@@ -295,38 +368,141 @@ func (u *UI) scopeRows(c *ui.Context, p *pal, rid string, q routes.Policy) {
 		}
 		return fmt.Sprintf(" %d", n)
 	}
-	ui.Column(c).Gap(8).Padding(10, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
-		// One row of choices, each a dropdown with what it is and what is
-		// chosen, as 提供商's 自动更新: the menu holds the rest of the logic.
-		ui.Row(c.Key("scope")).Wrap().GapX(8).GapY(6).AlignItems(ui.Center).Children(func() {
-			u.regionMenu(c, p, rid, q)
-			u.providerMenu(c, p, rid, q)
-			u.nodesMenu(c, p, rid, q)
-			u.byMenu(c, p, rid, q)
-			if h.picking == rid {
-				ui.ButtonBase(c.Key("done")).Padding(3, 6).OnClick(func() { h.picking = "" }).Children(func() {
-					ui.Text(c, i18n.T("完成", "Done")).FontSize(12).FontWeight(600).TextColor(p.ink).Underline().NoWrap()
-				})
-			}
+	ui.Row(c.Key("common")).Wrap().GapX(2).GapY(4).AlignItems(ui.Center).Padding(0, paneX, space3, paneX).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+		saved := u.shownSettings().CommonRegions
+		u.commonEditor(c, p, saved, regionCounts(u.snap.Nodes), func(r string) (label, widest string) {
+			in := func(n NodeView) bool { return n.Where.Place != nil && n.Where.Place.Country == r }
+			return r + count(func(n NodeView) bool {
+				return in(n) && q.FromProvider(n.Provider)
+			}), r + count(in)
 		})
-		if h.regionsEdit { // the common regions being chosen, as chips
-			ui.Row(c.Key("common")).Wrap().GapX(2).GapY(4).AlignItems(ui.Center).Children(func() {
-				saved := u.shownSettings().CommonRegions
-				u.commonEditor(c, p, saved, regionCounts(u.snap.Nodes), func(r string) (label, widest string) {
-					in := func(n NodeView) bool { return n.Where.Place != nil && n.Where.Place.Country == r }
-					return r + count(func(n NodeView) bool {
-						return in(n) && q.FromProvider(n.Provider)
-					}), r + count(in)
-				})
+	})
+}
+
+// nodeRegion is one of the node list's regions: a country, "" for all,
+// or "?" for nodes whose place isn't known.
+type nodeRegion struct{ id, flag, label string }
+
+// regionChip is the region the list shows outside 自动最快: a chip in the
+// filter box while one is chosen, and ＋ 筛选's 地区, whose menu has each
+// region's nodes counted.
+func (u *UI) regionChip(c *ui.Context, p *pal, regions []nodeRegion) []scopeField {
+	h := &u.home
+	count := func(id string) int {
+		n := 0
+		for _, v := range u.snap.Nodes {
+			switch pl := v.Where.Place; {
+			case id == "", id == "?" && pl == nil, pl != nil && pl.Country == id:
+				n++
+			}
+		}
+		return n
+	}
+	shown := regions[0]
+	for _, r := range regions {
+		if r.id == h.region {
+			shown = r
+		}
+	}
+	word := func(r nodeRegion) string {
+		switch {
+		case r.id == "":
+			return i18n.T("全部地区", "All regions")
+		case r.flag != "" && r.flag != "-":
+			return r.flag + " " + r.label
+		}
+		return r.label
+	}
+	value := word(shown)
+	if shown.id == "" {
+		value = i18n.T("全部", "All")
+	}
+	f := scopeField{key: "region", label: i18n.T("地区", "Where"), value: value, set: h.region != "",
+		reset: func() { h.region = "" },
+		build: func(m *ui.Menu) {
+			for _, r := range regions {
+				n := count(r.id)
+				if n == 0 && r.id != "" && r.id != h.region {
+					continue
+				}
+				if m.Item(word(r)).ID("r" + r.id).Radio(h.region == r.id).Trailing(fmt.Sprint(n)).Chosen() {
+					h.region = r.id
+				}
+			}
+		}}
+	if f.set {
+		scopeChip(c, p, f)
+	}
+	return []scopeField{f}
+}
+
+// routeTestBtn is the node list's 测速, as 提供商's: a dropdown of the
+// tests, which while one runs says so. byDownload is a group that picks
+// by download speed, whose download test is a round of its schedule now
+// (issue 267); shown is the nodes the filters leave, which a download
+// test takes its nodes from.
+func (u *UI) routeTestBtn(c *ui.Context, p *pal, rid string, testing, downloading, byDownload bool, shown func() []string) {
+	h := &u.home
+	if testing || downloading {
+		label := i18n.T("测速中…", "Testing…")
+		if downloading {
+			label = i18n.T("下载测速中…", "Downloading…")
+		}
+		b := ui.ButtonBase(c.Key("test")).Row().Gap(6).AlignItems(ui.Center).Padding(0, 11).Height(controlH).Radius(p.r(8)).Border(1, p.hair).
+			Shrink(0).Label(label).Disabled(true)
+		b.Children(func() {
+			shimmer(p.word(c, label).FontSize(12).FontWeight(500).TextColor(p.ink).NoWrap(), true, p)
+		})
+		h.testOpen = false
+		return
+	}
+	b := btnChevron(c.Key("test"), p, i18n.T("测速", "Test"), h.testOpen).Height(controlH).Radius(p.r(8)).Shrink(0).Label(i18n.T("测速", "Test"))
+	if h.testOpen {
+		b.BorderColor(p.ink)
+	}
+	b.OnClick(func() { h.testOpen = !h.testOpen })
+	bwLabel := i18n.T("测下载", "Downloads")
+	bwTip := i18n.T("经延迟最低的几个节点各下载一个测速文件，比较真实的下载速度；会用掉一些流量，开始前会先告诉你", "Download a test file through the few nodes with the lowest delay, to compare real download speeds. It uses some traffic; you're told how much before it starts")
+	if byDownload {
+		bwLabel = i18n.T("现在测一轮", "Test round now")
+		bwTip = i18n.T("不等下一轮，现在就测，测完换到下载最快的节点，下一轮从测完时算起；开始前会先告诉你用掉多少流量", "Run the next round now instead of waiting: the fastest download is chosen, and the next round is counted from then. You're told how much traffic it uses before it starts")
+	}
+	ui.PopoverBase(c.Key("test-pop"), b, &h.testOpen, func(panel ui.Element) {
+		panel.AttachTo(b, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0).Padding(4).Radius(p.r(10)).
+			Background(p.sheet).Border(1, p.hair).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).Width(330)
+		item := func(key, verb, what string, run func()) {
+			it := ui.ButtonBase(c.Key(key)).Column().Gap(2).AlignItems(ui.Start).Padding(8, 10).Radius(p.r(6)).Label(verb)
+			if it.Hovered() {
+				it.Background(p.hover)
+			}
+			it.OnClick(func() { h.testOpen = false; run() }).Children(func() {
+				ui.Text(c, verb).FontSize(12.5).FontWeight(600).TextColor(p.ink).NoWrap()
+				ui.Text(c, what).FontSize(11.5).TextColor(p.mute)
 			})
 		}
+		item("delay", i18n.T("全部测速", "Test all"), i18n.T("测列表里每个节点的延迟，在这个分组的测速站点上", "Tests the delay of every node listed, on this group's test sites"), func() {
+			u.do(func() error { return u.app.testRoute(bg(), rid) })
+		})
+		item("bandwidth", bwLabel, bwTip, func() {
+			nodes := shown()
+			if u.app != nil {
+				h.bwPlan = u.app.planBandwidth(rid, nodes)
+			} else { // a test's UI: the rows the plan is made from
+				h.bwPlan = bandwidthPlan{Nodes: nodes, Cap: speed.DownloadCap, MaxBytes: int64(len(nodes)) * speed.DownloadCap, URL: settings.Defaults.DownloadURL}
+			}
+			h.bwOpen = true
+		})
+		ui.Box(c).Height(1).Background(p.hair2).Margin(4, 6)
+		item("targets", i18n.T("测速站点…", "Test sites…"), i18n.T("延迟按第一个站点测，其余的经当前节点测来参考", "Delays are tested on the first site; the rest only through the current node, for reference"), func() {
+			h.targetsOpen, h.targetsNew, h.targetsErr = true, "", ""
+		})
 	})
 }
 
 // nodesMenu is 自动最快's 节点: every node the regions and sources allow,
 // or the ones picked in the list, which are the only ones used or the
 // ones left out.
-func (u *UI) nodesMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
+func (u *UI) nodesMenu(c *ui.Context, p *pal, rid string, q routes.Policy) scopeField {
 	h := &u.home
 	picking := h.picking == rid
 	value := i18n.T("全部", "All")
@@ -338,49 +514,56 @@ func (u *UI) nodesMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
 	case picking:
 		value = i18n.T("挑选中", "Picking")
 	}
-	scopePill(c, p, "nodes-menu", i18n.T("节点", "Nodes"), value, func(m *ui.Menu) {
-		if m.Item(i18n.T("全部节点", "All nodes")).ID("all").Radio(len(q.Nodes) == 0 && !picking).Chosen() {
+	return scopeField{key: "nodes-menu", label: i18n.T("节点", "Nodes"), value: value, set: len(q.Nodes) > 0 || picking,
+		reset: func() {
 			h.picking = ""
 			u.changePolicy(rid, func(q *routes.Policy) { q.Nodes, q.ExceptNodes = nil, false })
-		}
-		pick := i18n.T("在列表里挑选…", "Pick in the list…")
-		if len(q.Nodes) > 0 {
-			pick = i18n.T("在列表里改选…", "Change the picks…")
-		}
-		if m.Item(pick).ID("pick").Radio(len(q.Nodes) > 0 || picking).Chosen() {
-			h.picking = rid
-		}
-		if picking || len(q.Nodes) > 0 {
-			m.Separator()
-			if m.Item(i18n.T("只用所选", "Only these")).ID("only").Radio(!q.ExceptNodes).Chosen() {
-				u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = false })
+		},
+		build: func(m *ui.Menu) {
+			if m.Item(i18n.T("全部节点", "All nodes")).ID("all").Radio(len(q.Nodes) == 0 && !picking).Chosen() {
+				h.picking = ""
+				u.changePolicy(rid, func(q *routes.Policy) { q.Nodes, q.ExceptNodes = nil, false })
 			}
-			if m.Item(i18n.T("排除所选", "All but these")).ID("except").Radio(q.ExceptNodes).Chosen() {
-				u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = true })
+			pick := i18n.T("在列表里挑选…", "Pick in the list…")
+			if len(q.Nodes) > 0 {
+				pick = i18n.T("在列表里改选…", "Change the picks…")
 			}
-		}
-	})
+			if m.Item(pick).ID("pick").Radio(len(q.Nodes) > 0 || picking).Chosen() {
+				h.picking = rid
+			}
+			if picking || len(q.Nodes) > 0 {
+				m.Separator()
+				if m.Item(i18n.T("只用所选", "Only these")).ID("only").Radio(!q.ExceptNodes).Chosen() {
+					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = false })
+				}
+				if m.Item(i18n.T("排除所选", "All but these")).ID("except").Radio(q.ExceptNodes).Chosen() {
+					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = true })
+				}
+			}
+		}}
 }
 
 // byMenu is 自动最快's 选法: by delay, or by download speed on a schedule.
-func (u *UI) byMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
+func (u *UI) byMenu(c *ui.Context, p *pal, rid string, q routes.Policy) scopeField {
 	every := func(hrs int) string { return fmt.Sprintf(i18n.T("每 %d 小时", "Every %d h"), hrs) }
 	value := i18n.T("延迟", "Delay")
 	if q.DownloadEvery > 0 {
 		value = i18n.T("下载速度 · ", "Download · ") + every(q.DownloadEvery)
 	}
-	scopePill(c, p, "by-menu", i18n.T("选法", "By"), value, func(m *ui.Menu) {
-		if m.Item(i18n.T("延迟最低", "Lowest delay")).ID("delay").Radio(q.DownloadEvery == 0).Chosen() {
-			u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery = 0 })
-		}
-		m.Separator()
-		m.Item(i18n.T("下载速度最快，测速间隔：", "Fastest download, tested:")).ID("dl-head").Disabled(true)
-		for _, hrs := range routes.DownloadEveries {
-			if m.Item(every(hrs)).ID(fmt.Sprint("every", hrs)).Radio(q.DownloadEvery == hrs).Chosen() {
-				u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery = hrs })
+	return scopeField{key: "by-menu", label: i18n.T("选法", "By"), value: value, set: q.DownloadEvery > 0,
+		reset: func() { u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery = 0 }) },
+		build: func(m *ui.Menu) {
+			if m.Item(i18n.T("延迟最低", "Lowest delay")).ID("delay").Radio(q.DownloadEvery == 0).Chosen() {
+				u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery = 0 })
 			}
-		}
-	})
+			m.Separator()
+			m.Item(i18n.T("下载速度最快，测速间隔：", "Fastest download, tested:")).ID("dl-head").Disabled(true)
+			for _, hrs := range routes.DownloadEveries {
+				if m.Item(every(hrs)).ID(fmt.Sprint("every", hrs)).Radio(q.DownloadEvery == hrs).Chosen() {
+					u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery = hrs })
+				}
+			}
+		}}
 }
 
 // exitWord is where a group leaves now, in a few words.
@@ -649,14 +832,21 @@ func (u *UI) groupServices(c *ui.Context, p *pal, all []routes.Route, r routes.R
 }
 
 func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Route) {
-	st := &u.routes
+	if onPhone(c) { // a finger's buttons, and the menu in a sheet
+		u.servicesHeadPhone(c, p, all, r)
+		return
+	}
 	n := 0
 	for _, s := range r.Services {
 		if !s.Mine {
 			n++
 		}
 	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 0, 8, 0).Children(func() {
+	head := ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 0, 8, 0)
+	if onPhone(c) { // the buttons go on a line of their own when they don't fit
+		head.Wrap()
+	}
+	head.Children(func() {
 		ui.Text(c, fmt.Sprintf(i18n.T("服务 · %d", "Services · %d"), n)).FontSize(11.5).FontWeight(700).TextColor(p.mute).NoWrap().Shrink(0)
 		if routes.Pointless(r.ID) { // nothing put here would change anything
 			return
@@ -682,27 +872,36 @@ func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Ro
 		// It gives way where the detail is narrow, so the buttons stay in view.
 		if ui.Select(c.Key("pull"), &cur, labels).Label(i18n.T("移入已有服务…", "Move a service here…")).Grow(1).Basis(0).MinWidth(96).MaxWidth(200).Changed() {
 			if i := slices.Index(labels, cur) - 1; i >= 0 {
-				id := ids[i]
-				u.changeRouting(func(s *settings.Settings) { s.Routing.MoveService(s.Rules, id, r.ID) }, nil)
-				st.svc, st.reveal = id, id
-				u.clearRuleDraft()
+				u.pullService(r.ID, ids[i])
 			}
 		}
-		btn(c.Key("import-set"), p, i18n.T("＋ 导入规则集", "＋ Import rule set")).Shrink(0).OnClick(u.openRuleSetImport)
-		btn(c.Key("new-svc"), p, i18n.T("＋ 新建服务", "＋ New service")).Shrink(0).OnClick(func() {
-			base := i18n.T("新服务", "New service")
-			s := u.shownSettings().Clone()
-			id := s.Routing.AddService(s.Rules, r.ID, base)
-			u.changeRouting(func(s *settings.Settings) { s.Routing.AddService(s.Rules, r.ID, base) }, nil)
-			st.svc, st.reveal = id, id // it is listed last, often out of view
-			u.clearRuleDraft()
-		})
+		// As tall as the menu beside them: one row of controls.
+		btn(c.Key("import-set"), p, i18n.T("＋ 导入规则集", "＋ Import rule set")).Height(controlH).Justify(ui.Center).Shrink(0).OnClick(u.openRuleSetImport)
+		btn(c.Key("new-svc"), p, i18n.T("＋ 新建服务", "＋ New service")).Height(controlH).Justify(ui.Center).Shrink(0).OnClick(func() { u.newService(r.ID) })
 	})
+}
+
+// pullService moves service id of another group into group rid, and opens it.
+func (u *UI) pullService(rid, id string) {
+	st := &u.routes
+	u.changeRouting(func(s *settings.Settings) { s.Routing.MoveService(s.Rules, id, rid) }, nil)
+	st.svc, st.reveal = id, id
+	u.clearRuleDraft()
+}
+
+// newService adds a service to group rid, and opens it.
+func (u *UI) newService(rid string) {
+	st := &u.routes
+	base := i18n.T("新服务", "New service")
+	s := u.shownSettings().Clone()
+	id := s.Routing.AddService(s.Rules, rid, base)
+	u.changeRouting(func(s *settings.Settings) { s.Routing.AddService(s.Rules, rid, base) }, nil)
+	st.svc, st.reveal = id, id // it is listed last, often out of view
+	u.clearRuleDraft()
 }
 
 func (u *UI) serviceRow(c *ui.Context, p *pal, all []routes.Route, r routes.Route, s routes.Service) {
 	st := &u.routes
-	open := st.svc == s.ID
 	live := s.Live()
 	sub := i18n.T("还没有规则", "No rules yet")
 	subBad := false
@@ -728,7 +927,6 @@ func (u *UI) serviceRow(c *ui.Context, p *pal, all []routes.Route, r routes.Rout
 	}
 	row.Children(func() {
 		b := ui.ButtonBase(c.Key("head")).Row().Gap(10).Padding(9, 4).AlignItems(ui.Center)
-		at := b.Bounds()
 		over := false
 		if s.Source != "" { // rule sets apply in the order they are listed in
 			b.Drag(setDrag(s.ID))
@@ -747,22 +945,11 @@ func (u *UI) serviceRow(c *ui.Context, p *pal, all []routes.Route, r routes.Rout
 		if s.Off {
 			b.Opacity(.5)
 		}
-		b.Label(routes.ServiceTitle(s)).OnClick(func() {
-			if open {
-				st.svc = ""
-			} else {
-				// The editor open above this row closes as it opens: scroll
-				// up as far, so that the row stays under the pointer, then
-				// glide only as far as shows its editor. At the top of the
-				// list there is nothing to scroll up, and the row moves up.
-				if st.svc != "" && st.edit.H > 0 && st.edit.Y < at.Y && st.main != nil {
-					st.main.Y -= st.edit.H
-				}
-				st.svc, st.reveal = s.ID, s.ID
-			}
-			st.armed = ""
-			u.clearRuleDraft()
-		}).Children(func() {
+		// A press goes on to the service's own page (servicePage), with a
+		// way back to this list.
+		b.Label(routes.ServiceTitle(s)).OnClick(func() { u.pushService(s.ID) }).Children(func() {
+			// Where its rules come from leads it, as a rule's kind does.
+			sourceMark(c, p.mute, s, 16)
 			ui.Column(c).Gap(2).Grow(1).Basis(0).MinWidth(0).Children(func() {
 				ui.Text(c, routes.ServiceTitle(s)).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine()
 				subCol := p.mute
@@ -771,23 +958,8 @@ func (u *UI) serviceRow(c *ui.Context, p *pal, all []routes.Route, r routes.Rout
 				}
 				ui.Text(c, sub).FontSize(11.5).TextColor(subCol).SingleLine()
 			})
-			tag := ""
-			switch {
-			case s.Builtin:
-				tag = i18n.T("内置", "Built-in")
-			case s.Source != "":
-				tag = i18n.T("规则集", "Rule set")
-			case !s.Mine:
-				tag = i18n.T("自定义", "Custom")
-			}
-			if tag != "" {
-				ui.Text(c, tag).FontSize(11).TextColor(p.faint).NoWrap().Shrink(0)
-			}
-			chevron(c, p.mute, open)
+			chevronRight(c, p.mute)
 		})
-		if open {
-			u.serviceEditor(c, p, all, r, s)
-		}
 	})
 }
 
@@ -898,8 +1070,10 @@ func dangerBtn(c *ui.Context, p *pal, label string, armed bool) ui.Element {
 	b := ui.ButtonBase(c).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair)
 	col := p.signal
 	if armed {
+		// White on the red, as provBtn's: the skin's onAccent is made for
+		// its accent and reads dark on some skins.
 		b.Background(p.signal).BorderColor(p.signal)
-		col = p.onAccent
+		col = ui.Hex("#ffffff")
 	} else if b.Hovered() {
 		b.BorderColor(p.signal)
 	}
@@ -954,9 +1128,15 @@ func (u *UI) ruleRow(c *ui.Context, p *pal, s routes.Service, l routes.Rule, hid
 	if l.Off || s.Off || hid {
 		col = p.faint
 	}
+	// Its kind leads it as a mark, so a long list reads at a glance; the
+	// kind in words is the mark's tooltip.
+	mark := p.mute
+	if col == p.faint {
+		mark = p.faint
+	}
+	kindMark(c, mark, l.Kind)
 	// A long rule wraps rather than ends in "…": all of it is what it matches.
 	ui.Text(c, l.Shown()).Font(actMono).FontSize(12.5).TextColor(col).Grow(1).Basis(0).MinWidth(0)
-	ui.Text(c, routes.KindName(l.Kind)).FontSize(11).TextColor(p.mute).NoWrap().Shrink(0)
 	if !l.Builtin && l.User(s).Unlisted() {
 		ui.Text(c, unlistedWord()).FontSize(11).TextColor(p.signal).NoWrap().Shrink(0)
 	}
@@ -1051,10 +1231,8 @@ func (u *UI) ruleEdit(c *ui.Context, p *pal, all []routes.Route, s routes.Servic
 			if in.Submitted() {
 				save()
 			}
-			kl, kinds := routeKindLabels(), routeKinds()
-			cur := kl[max(0, slices.Index(kinds, st.editKind))]
-			if ui.Select(c.Key("kind"), &cur, kl).Label(i18n.T("匹配方式", "Match")).Width(128).Changed() {
-				st.editKind, st.editErr = kinds[max(0, slices.Index(kl, cur))], ""
+			if kindSelect(c.Key("kind"), p, &st.editKind).Changed() {
+				st.editErr = ""
 			}
 			ui.Text(c, i18n.T("走", "via")).FontSize(12).TextColor(p.mute).NoWrap().Shrink(0)
 			// In the sidebar's order; 其他流量 only for a rule already there.
@@ -1133,11 +1311,7 @@ func (u *UI) ruleInput(c *ui.Context, p *pal, all []routes.Route, s routes.Servi
 		if in.Submitted() {
 			add()
 		}
-		kl := routeKindLabels()
-		kinds := routeKinds()
-		cur := kl[max(0, slices.Index(kinds, st.kind))]
-		if ui.Select(c.Key("kind"), &cur, kl).Label(i18n.T("匹配方式", "Match")).Width(128).Changed() {
-			st.kind = kinds[max(0, slices.Index(kl, cur))]
+		if kindSelect(c.Key("kind"), p, &st.kind).Changed() {
 			st.ruleErr, st.conflict, st.added = "", nil, ""
 		}
 		b := btn(c.Key("add"), p, i18n.T("添加", "Add"))
@@ -1234,62 +1408,79 @@ func appExample() string {
 	return "telegram-desktop"
 }
 
+// groupDelete is 删除分组 at the end of the open group's title. It asks in
+// a dialog (groupDeleteDialog) before anything goes.
 func (u *UI) groupDelete(c *ui.Context, p *pal, all []routes.Route, r routes.Route) {
 	st := &u.routes
-	armed := st.armed == "g:"+r.ID
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Justify(ui.End).Padding(14, 0, 4, 0).Children(func() {
-		var ids, names []string
-		for _, g := range all {
-			if g.ID != r.ID {
-				ids, names = append(ids, g.ID), append(names, routes.Title(g))
-			}
+	dangerBtn(c.Key("del-group"), p, i18n.T("删除分组", "Delete group"), false).Shrink(0).OnClick(func() {
+		st.delOf, st.delOpen, st.delDrop, st.delTo = r.ID, true, false, routes.Default
+	})
+	if st.delOf == r.ID {
+		u.groupDeleteDialog(c, p, all, r)
+	}
+}
+
+// groupDeleteDialog is 删除分组's question: who gets the group's services,
+// whether what the user made in it goes too, and the press that deletes.
+func (u *UI) groupDeleteDialog(c *ui.Context, p *pal, all []routes.Route, r routes.Route) {
+	st := &u.routes
+	var ids, names []string
+	for _, g := range all {
+		if g.ID != r.ID {
+			ids, names = append(ids, g.ID), append(names, routes.Title(g))
 		}
-		if !slices.Contains(ids, st.delTo) {
-			st.delTo = routes.Default
-		}
-		rules, services := routes.Own(r, u.shownSettings().Rules)
-		builtins := slices.ContainsFunc(r.Services, func(s routes.Service) bool { return s.Builtin })
+	}
+	if !slices.Contains(ids, st.delTo) {
+		st.delTo = routes.Default
+	}
+	rules, services := routes.Own(r, u.shownSettings().Rules)
+	builtins := slices.ContainsFunc(r.Services, func(s routes.Service) bool { return s.Builtin })
+	ui.Modal(c.Key("del-dialog"), &st.delOpen, func() {
 		drop := st.delDrop && rules+services > 0
-		if armed {
+		ui.Column(c).Gap(12).Width(dialogW(c, 400)).Children(func() {
+			ui.Text(c, fmt.Sprintf(i18n.T("删除「%s」？", "Delete “%s”?"), routes.Title(r))).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(2)
+			text := i18n.T("分组的服务和规则会交给另一个分组，流量从那里出去。", "The group's services and rules go to another group, and their traffic leaves from there.")
+			if len(r.Services) == 0 {
+				text = i18n.T("这个分组里没有服务，删除不影响现在的流量。", "This group has no services; deleting it doesn't change current traffic.")
+			}
+			ui.Text(c, text).FontSize(12.5).LineHeight(1.45).TextColor(p.ink2)
+			if len(r.Services) > 0 && (builtins || !drop) {
+				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, i18n.T("服务交给", "Hand services to")).FontSize(12.5).TextColor(p.mute).NoWrap()
+					cur := names[max(0, slices.Index(ids, st.delTo))]
+					if ui.Select(c.Key("to"), &cur, names).Label(i18n.T("服务交给", "Hand services to")).Grow(1).Basis(0).MinWidth(0).Changed() {
+						st.delTo = ids[max(0, slices.Index(names, cur))]
+					}
+				})
+			}
 			if rules+services > 0 {
 				ui.Checkbox(c.Key("drop"), &st.delDrop, routes.OwnLabel(rules, services))
 			}
-			if builtins || !drop {
-				ui.Text(c, i18n.T("服务交给", "Hand services to")).FontSize(12).TextColor(p.mute).NoWrap()
-				cur := names[max(0, slices.Index(ids, st.delTo))]
-				if ui.Select(c.Key("to"), &cur, names).Label(i18n.T("服务交给", "Hand services to")).Width(130).Changed() {
-					st.delTo = ids[max(0, slices.Index(names, cur))]
-				}
-			}
-			btn(c.Key("del-x"), p, i18n.T("取消", "Cancel")).OnClick(func() { st.armed = "" })
-		}
-		label := i18n.T("删除路由组", "Delete route group")
-		if armed {
-			label = i18n.T("确定删除", "Really delete")
-		}
-		dangerBtn(c.Key("del"), p, label, armed).OnClick(func() {
-			if !armed {
-				st.armed, st.delDrop = "g:"+r.ID, false
-				return
-			}
-			to := st.delTo
-			var gone []string
-			u.changeRouting(func(s *settings.Settings) {
-				ok := false
-				if drop {
-					s.Rules, gone, ok = s.Routing.DropGroup(s.Rules, r.ID, to)
-				} else {
-					ok = s.Routing.DeleteGroup(s.Rules, r.ID, to)
-				}
-				if ok {
-					delete(s.RouteTargets, r.ID)
-				}
-			}, func() {
-				for _, id := range gone {
-					u.app.ruleSets.Delete(id) // once the core no longer reads it
-				}
+			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
+				ui.Spacer(c)
+				u.provBtn(c.Key("del-cancel"), p, i18n.T("取消", "Cancel"), false).OnClick(func() { st.delOpen = false })
+				u.provBtn(c.Key("del-do"), p, i18n.T("删除", "Delete"), true).OnClick(func() {
+					st.delOpen = false
+					to := st.delTo
+					var gone []string
+					u.changeRouting(func(s *settings.Settings) {
+						ok := false
+						if drop {
+							s.Rules, gone, ok = s.Routing.DropGroup(s.Rules, r.ID, to)
+						} else {
+							ok = s.Routing.DeleteGroup(s.Rules, r.ID, to)
+						}
+						if ok {
+							delete(s.RouteTargets, r.ID)
+						}
+					}, func() {
+						for _, id := range gone {
+							u.app.ruleSets.Delete(id) // once the core no longer reads it
+						}
+					})
+					u.selectGroup(to)
+				})
 			})
-			u.selectGroup(to)
 		})
 	})
 }
