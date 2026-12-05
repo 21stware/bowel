@@ -55,7 +55,7 @@ func TestSkins(t *testing.T) {
 			if c := contrast(p.mute, p.paper); c < 2.4 {
 				t.Errorf("%s: muted text on paper is %.2f:1", name, c)
 			}
-			if c := contrast(p.onAccent, p.accent); c < 3 {
+			if c := contrast(p.onAccent, p.accent); c < 4.45 {
 				t.Errorf("%s: text on its theme color is %.2f:1", name, c)
 			}
 			for _, id := range []string{"default", "ai", "media", "dev", "direct"} {
@@ -296,7 +296,7 @@ func TestMachineSkin(t *testing.T) {
 	}
 	p := *k.dark
 	p.setAccent(k.accent)
-	if p.onAccent != ui.Hex("#171615") || p.accentLine != p.accent {
+	if !darkOfHue(p.onAccent, p.accent) || p.accentLine != p.accent {
 		t.Errorf("on its yellow: text %v, line %v", p.onAccent, p.accentLine)
 	}
 	if p.good != p.ink || p.warn != p.accent {

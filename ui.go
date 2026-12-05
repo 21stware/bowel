@@ -247,13 +247,7 @@ func (p *pal) setAccent(a string) {
 		return
 	}
 	p.accent = ui.Hex(accentHex(a, p.dark))
-	// Text on it: whichever of near-black and white reads better.
-	dark := ui.Hex("#171615")
-	if contrast(dark, p.accent) >= contrast(ui.Hex("#ffffff"), p.accent) {
-		p.onAccent = dark
-	} else {
-		p.onAccent = ui.Hex("#ffffff")
-	}
+	p.onAccent = inkOn(p.accent, p.ink)
 	p.accentLine = p.accent
 	if contrast(p.accent, p.paper) < 2.2 {
 		p.accentLine = p.ink
@@ -271,6 +265,84 @@ func accentTheme(t *ui.Theme, p *pal) {
 	t.InactiveAccent = p.accent
 	t.Focus = p.accentLine.Alpha(.55)
 	t.Selection = p.accentLine.Alpha(.25)
+}
+
+// inkOn is the text drawn on a fill of color fill, in a skin whose own
+// text is ink. Pure black or white on a bright color reads as a sticker
+// laid on it, and a color halfway between them takes neither well; so the
+// text is the fill's own hue, darkened (or, on a dark fill, lightened)
+// until it reads:
+//
+//   - dark or light: whichever of black and white reads better on it;
+//   - dark, and the skin's ink is a colored dark that reads (riso's blue
+//     ink): that ink, so a control does not hold two darks side by side;
+//   - dark otherwise: the fill's hue at a little of its chroma, its
+//     lightness lowered until it reads at 7:1, or at 85% of black's
+//     contrast where black itself reads at less (never under 4.5:1);
+//   - light: near white, with a trace of the fill's hue, or plain white
+//     where that trace would take it under 4.5:1.
+func inkOn(fill, ink ui.Color) ui.Color {
+	black, white := contrast(ui.Hex("#000000"), fill), contrast(ui.Hex("#ffffff"), fill)
+	_, fc, fh := oklchOf(fill)
+	if white > black {
+		// The trace of hue costs a little contrast: where that takes it
+		// under 4.5:1, plain white.
+		if t := ui.Oklch(.985, min(fc*.15, .025), fh).SRGB(); contrast(t, fill) >= 4.5 {
+			return t
+		}
+		return ui.Hex("#ffffff")
+	}
+	if il, ic, _ := oklchOf(ink); il < .45 && ic >= .03 && contrast(ink, fill) >= 4.45 {
+		return ink
+	}
+	want := min(7, max(4.5, black*.85))
+	c := float32(min(fc*.45, .08))
+	for l := float32(.40); l > .10; l -= .005 {
+		if t := ui.Oklch(l, c, fh).SRGB(); contrast(t, fill) >= want {
+			return t
+		}
+	}
+	return ui.Oklch(.10, c, fh).SRGB()
+}
+
+// oklchOf is c in OKLCH: lightness 0 to 1, chroma and hue in degrees.
+func oklchOf(c ui.Color) (l, ch, h float32) {
+	lin := func(v uint8) float64 {
+		s := float64(v) / 255
+		if s <= .04045 {
+			return s / 12.92
+		}
+		return math.Pow((s+.055)/1.055, 2.4)
+	}
+	r, g, b := lin(c.R), lin(c.G), lin(c.B)
+	lc := math.Cbrt(.4122214708*r + .5363325363*g + .0514459929*b)
+	mc := math.Cbrt(.2119034982*r + .6806995451*g + .1073969566*b)
+	sc := math.Cbrt(.0883024619*r + .2817188376*g + .6299787005*b)
+	L := .2104542553*lc + .7936177850*mc - .0040720468*sc
+	A := 1.9779984951*lc - 2.4285922050*mc + .4505937099*sc
+	B := .0259040371*lc + .7827717662*mc - .8086757660*sc
+	H := math.Mod(math.Atan2(B, A)*180/math.Pi+360, 360)
+	return float32(L), float32(math.Hypot(A, B)), float32(H)
+}
+
+// toContrast is c at the opacity over bg that sets it want:1 apart from
+// bg, or opaque where it is no farther even so: a texture as loud in
+// every skin, though one skin's ink stands 12:1 from its paper and
+// another's 18:1.
+func toContrast(c, bg ui.Color, want float64) ui.Color {
+	if contrast(c, bg) <= want {
+		return c
+	}
+	lo, hi := float32(0), float32(1)
+	for range 12 {
+		mid := (lo + hi) / 2
+		if contrast(c.Alpha(mid).Over(bg), bg) < want {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return c.Alpha(hi)
 }
 
 // contrast is WCAG's contrast ratio of two opaque colors, 1 to 21.

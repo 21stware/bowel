@@ -1,6 +1,7 @@
 package main
 
 import (
+	"math"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -8,9 +9,9 @@ import (
 	"github.com/oboo/moho/internal/settings"
 )
 
-// TestAccent: text on the accent is whichever reads, a pale accent
-// leaves lines to ink, and each preset has a color that reads on the
-// paper it is drawn on.
+// TestAccent: text on the accent is its own hue, dark or light as reads
+// (inkOn), a pale accent leaves lines to ink, and each preset has a color
+// that reads on the paper it is drawn on.
 func TestAccent(t *testing.T) {
 	for _, a := range accentPresets {
 		if !settings.ValidAccent(a.hex) {
@@ -19,7 +20,7 @@ func TestAccent(t *testing.T) {
 	}
 	p := lightPal
 	p.setAccent("#ECFF8A") // typed in, drawn as it is
-	if p.accent != ui.Hex("#ECFF8A") || p.onAccent != ui.Hex("#171615") || p.accentLine != p.ink {
+	if p.accent != ui.Hex("#ECFF8A") || !darkOfHue(p.onAccent, p.accent) || p.accentLine != p.ink {
 		t.Errorf("pale: %v, text %v, line %v", p.accent, p.onAccent, p.accentLine)
 	}
 	p.setAccent("#DDFB4C")
@@ -41,13 +42,13 @@ func TestAccent(t *testing.T) {
 			if c := contrast(q.accent, q.paper); c < 2.5 {
 				t.Errorf("%s (dark %v): %v is %.2f:1 on its paper", a.hex, q.dark, q.accent, c)
 			}
-			if c := contrast(q.onAccent, q.accent); c < 3 {
+			if c := contrast(q.onAccent, q.accent); c < 4.5 {
 				t.Errorf("%s (dark %v): text on it is %.2f:1", a.hex, q.dark, c)
 			}
 		}
 	}
 	p.setAccent("#4B3BF5")
-	if p.onAccent != ui.Hex("#ffffff") || p.accentLine != p.accent {
+	if l, _, _ := oklchOf(p.onAccent); l < .97 || contrast(p.onAccent, p.accent) < 4.5 || p.accentLine != p.accent {
 		t.Errorf("indigo: text %v, line %v", p.onAccent, p.accentLine)
 	}
 	p.setAccent("ink")
@@ -71,5 +72,60 @@ func TestAccentShots(t *testing.T) {
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 		tt.Frame()
 		shot(t, tt, "accent-"+a[1:])
+	}
+}
+
+// darkOfHue says whether text is a dark of fill's own hue that reads on
+// it: neither black nor gray, at 4.5:1 or more.
+func darkOfHue(text, fill ui.Color) bool {
+	tl, tc, th := oklchOf(text)
+	_, _, fh := oklchOf(fill)
+	dh := math.Abs(float64(th - fh))
+	dh = math.Min(dh, 360-dh)
+	return tl < .5 && tc > .01 && dh < 12 && contrast(text, fill) >= 4.5
+}
+
+// TestInkOn: the text on a fill is its hue in the dark, or the skin's
+// colored ink where that reads, or near white on a dark fill; never
+// under 4.5:1 where black or white reaches it.
+func TestInkOn(t *testing.T) {
+	gray := ui.Hex("#151413")
+	lime := ui.Hex("#DDFB4C")
+	if c := inkOn(lime, gray); !darkOfHue(c, lime) || contrast(c, lime) < 7 {
+		t.Errorf("on lime: %v, %.1f:1", c, contrast(c, lime))
+	}
+	pink := ui.Hex("#FF48A0")
+	if c := inkOn(pink, ui.Hex("#1b2466")); c != ui.Hex("#1b2466") {
+		t.Errorf("riso's pink takes its blue ink, not %v", c)
+	}
+	if c := inkOn(pink, gray); !darkOfHue(c, pink) {
+		t.Errorf("pink with a gray ink: %v, %.1f:1", c, contrast(c, pink))
+	}
+	red := ui.Hex("#B3261E")
+	if c := inkOn(red, gray); contrast(c, red) < 4.5 || c == ui.Hex("#ffffff") {
+		t.Errorf("on red: %v, %.1f:1", c, contrast(c, red))
+	}
+	// A red whose white only just reads keeps plain white.
+	if c := inkOn(ui.Hex("#E0242B"), gray); c != ui.Hex("#ffffff") {
+		t.Errorf("on a bright red: %v", c)
+	}
+}
+
+// TestToContrast: the map's dots stand as far from the ground in every
+// skin, whatever its ink's contrast.
+func TestToContrast(t *testing.T) {
+	for i := range skins {
+		for _, p := range []*pal{skins[i].light, skins[i].dark} {
+			if p == nil {
+				continue
+			}
+			dot := toContrast(p.ink, p.paper, 1.6).Over(p.paper)
+			if c := contrast(dot, p.paper); c < 1.5 || c > 1.7 {
+				t.Errorf("%s (dark %v): dots %.2f:1 on paper", skins[i].id, p.dark, c)
+			}
+			if c := contrast(p.mute, dot); c < 1.6 {
+				t.Errorf("%s (dark %v): muted text %.2f:1 on the dots", skins[i].id, p.dark, c)
+			}
+		}
 	}
 }
