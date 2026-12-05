@@ -149,6 +149,7 @@ func (u *UI) setupNote(c *ui.Context, p *pal) {
 	ui.Column(c).Margin(10, 2, 0, 2).MinHeight(36).Children(func() {
 		if s.err != "" && s.errFor == strings.TrimSpace(u.prov.input) {
 			ui.Text(c, s.err).FontSize(12).TextColor(p.signal).MaxLines(2).Ellipsis("…").Tooltip(s.err)
+			u.tvSetupBtn(c, p) // Android's 从手机发送链接 (ui_tv.go)
 			return
 		}
 		u.provDetectLine(c, p)

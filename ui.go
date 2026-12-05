@@ -430,6 +430,9 @@ func (u *UI) mainPages(c *ui.Context, p *pal, rail bool) {
 				case "providers":
 					u.providersPage(c, p)
 				default:
+		if onAndroid || onTV {
+			u.tvFrame(c, p) // a phone's dialog for a TV's links (ui_tv.go)
+		}
 					u.homePage(c, p)
 				}
 			})

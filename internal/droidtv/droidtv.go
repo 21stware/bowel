@@ -1,0 +1,19 @@
+// Package droidtv tells the app what Android device it runs on: whether it
+// is a TV, driven with a remote, and the address a phone beside it reaches
+// it at. It is a native module, implemented in Kotlin (see AGENTS.md);
+// elsewhere its constructor reports errors.ErrUnsupported.
+package droidtv
+
+// Device is the Android device the app runs on.
+//
+//mygo:native
+type Device interface {
+	// TV reports whether the device is a TV or a TV box: its UI mode is
+	// television, or it has the leanback feature, as the Flutter app asked.
+	TV() bool
+	// LANAddress is the device's IPv4 address on Wi-Fi or Ethernet, never
+	// the VPN's or a cellular network's; "" when it is on neither. Android
+	// 11 and later refuse apps the netlink request Go's net.Interfaces
+	// makes, so ConnectivityManager says.
+	LANAddress() string
+}

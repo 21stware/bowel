@@ -1,0 +1,371 @@
+package main
+
+// Setting a TV up from a phone (docs/guide/android.md, TV boxes): the TV
+// shows a QR code and an address, served by a linkReceiver (tvreceive.go),
+// which a phone's browser opens to send a link, or, from 设置, to edit the
+// settings that take typing (tvreceive_settings.go). The Flutter app's
+// ReceivePanel (mobile/flutter/lib/pages/receive.dart).
+//
+// Where it is: on a TV, the empty Provider page shows it from the start
+// (从手机添加第一个 Provider), the add bar has 从手机发送链接 once there are
+// providers, and 设置 starts with 手机 › 在手机上设置. On an Android phone or
+// tablet that is not a TV it is under 更多添加方式 (the scan menu on a
+// tablet's add bar), and the first run's card has it on Android. The
+// desktop has none of it.
+//
+// It runs only while it is shown: closing it, leaving the page or the app
+// stops it, as do a link added, its time running out (5 minutes waiting
+// for a link, 10 unused for the settings) and too many wrong requests.
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/qr"
+	"github.com/oboo/moho/internal/settings"
+)
+
+// tvRecv is a receive panel's state: the one shown, inline or in a dialog.
+type tvRecv struct {
+	r        *linkReceiver
+	settings bool // the settings page, not the one link field
+	inline   bool // on the empty Provider page, not in a dialog
+	open     bool // the dialog is up
+	wasOpen  bool // it was, the frame before
+	starting bool
+	noNet    bool
+	failed   string
+	bmp      *ui.Bitmap
+	ticking  bool
+	// seen is the frame the inline panel was last drawn in: it stops once
+	// it is not.
+	seen, frame uint64
+}
+
+// tvState is the UI's; there is one window.
+var tvState = map[*UI]*tvRecv{}
+
+func (u *UI) tv() *tvRecv {
+	t := tvState[u]
+	if t == nil {
+		t = &tvRecv{}
+		tvState[u] = t
+	}
+	return t
+}
+
+// tvReceiveTimeout and tvSettingsTimeout are how long a receiver waits: for
+// a link, from when it starts; for the settings page, from its last use.
+var (
+	tvReceiveTimeout  = 5 * time.Minute
+	tvSettingsTimeout = 10 * time.Minute
+)
+
+// tvLAN is where a receiver listens: lanIPv4, but in tests.
+var tvLAN = lanIPv4
+
+// tvOpen shows the dialog that takes a link from a phone, or with settings
+// the one whose page sets the device up.
+func (u *UI) tvOpen(settings bool) {
+	t := u.tv()
+	t.open = true
+	u.tvStart(settings, false)
+}
+
+// tvStart starts a receiver anew, stopping the one before.
+func (u *UI) tvStart(settings, inline bool) {
+	t := u.tv()
+	t.drop()
+	t.settings, t.inline = settings, inline
+	t.starting, t.noNet, t.failed, t.bmp = true, false, "", nil
+	host := tvLAN()
+	t.starting = false
+	if host == "" {
+		t.noNet = true
+		return
+	}
+	var r *linkReceiver
+	if settings {
+		r = newLinkReceiver(nil, newPhonePanel(u.app), tvSettingsTimeout)
+	} else {
+		r = newLinkReceiver(u.app.recvAddLink, nil, tvReceiveTimeout)
+	}
+	r.changed = func() { u.tvRedraw() }
+	addr, err := r.start(host)
+	if err != nil {
+		t.failed = err.Error()
+		return
+	}
+	t.r = r
+	if code, err := qr.Encode(addr); err == nil {
+		t.bmp = ui.NewBitmap(code).Pixelated()
+	}
+	u.tvTick()
+}
+
+// drop stops the receiver, if any.
+func (t *tvRecv) drop() {
+	if t.r != nil {
+		t.r.stop(recvClosed)
+		t.r = nil
+	}
+	t.bmp = nil
+}
+
+func (u *UI) tvRedraw() {
+	if u.win != nil {
+		u.win.Update(func() {})
+	}
+}
+
+// tvTick redraws each second while a receiver listens, for its countdown,
+// and stops one no longer shown, or with the app in the background.
+func (u *UI) tvTick() {
+	t := u.tv()
+	if t.ticking || u.win == nil {
+		return
+	}
+	t.ticking = true
+	go func() {
+		for {
+			time.Sleep(time.Second)
+			done := make(chan bool, 1)
+			u.win.Update(func() {
+				live := t.r != nil && t.r.state().Listening
+				if live && (u.app != nil && u.app.away.Load() || !t.open && !t.inline || t.inline && t.seen+2 < t.frame) {
+					t.r.stop(recvClosed)
+					live = false
+				}
+				if !live {
+					t.ticking = false
+				}
+				done <- live
+			})
+			if !<-done {
+				return
+			}
+		}
+	}()
+}
+
+// tvFrame is the window's upkeep each frame, and the receive dialog over
+// it: from ui.go's view.
+func (u *UI) tvFrame(c *ui.Context, p *pal) {
+	t := u.tv()
+	t.frame++
+	if tvMode() {
+		tvSettingsOnce(u)
+	}
+	if t.open && t.r != nil && t.r.state().End == recvAdded {
+		t.open = false // added: nothing more to do here
+	}
+	title := i18n.T("从手机发送链接", "Send a link from a phone")
+	if t.settings {
+		title = i18n.T("在手机上设置", "Set up from a phone")
+	}
+	if onPhone(c) {
+		phoneSheet(c, p, &t.open, title, "", func() {
+			ui.Column(c).Padding(0, phoneX, space4, phoneX).Gap(12).Children(func() { u.tvPanel(c, p, false) })
+		})
+	} else {
+		ui.Modal(c.Key("tv-recv"), &t.open, func() {
+			ui.Column(c).Gap(14).Width(dialogW(c, 560)).Children(func() {
+				ui.Text(c, title).FontSize(18).FontWeight(700).TextColor(p.ink)
+				u.tvPanel(c, p, false)
+				ui.Row(c).Gap(8).Children(func() {
+					ui.Spacer(c)
+					if t.again() {
+						u.provBtn(c.Key("tv-again"), p, i18n.T("重新开始", "Start again"), false).OnClick(func() { u.tvStart(t.settings, false) })
+					}
+					u.provBtn(c.Key("tv-close"), p, i18n.T("关闭", "Close"), false).OnClick(func() { t.open = false })
+				})
+			})
+		})
+	}
+	if t.wasOpen && !t.open && !t.inline {
+		t.drop() // closed: the address stops working
+	}
+	t.wasOpen = t.open
+}
+
+// again is whether 重新开始 is offered: the receiver stopped.
+func (t *tvRecv) again() bool {
+	if t.starting {
+		return false
+	}
+	if t.r == nil {
+		return true
+	}
+	st := t.r.state()
+	return !st.Listening && !st.Adding
+}
+
+// tvStatus is the line under the address, and whether it says something
+// went wrong.
+func (t *tvRecv) status() (string, bool) {
+	switch {
+	case t.starting:
+		return i18n.T("正在准备", "Getting ready"), false
+	case t.noNet:
+		return i18n.T("这台设备没有连上 Wi-Fi 或有线网络", "This device isn't on Wi-Fi or a wired network"), true
+	case t.failed != "":
+		return t.failed, true
+	case t.r == nil:
+		return i18n.T("已停止", "Stopped"), true
+	}
+	st := t.r.state()
+	left := max(0, int(time.Until(st.StopsAt).Seconds()))
+	clock := fmt.Sprintf("%d:%02d", left/60, left%60)
+	switch {
+	case st.Adding && t.settings:
+		return i18n.T("正在保存", "Saving"), false
+	case st.Adding:
+		return i18n.T("正在添加", "Adding"), false
+	case st.Listening && t.settings:
+		wait := fmt.Sprintf(i18n.T("%s 内没有操作就停止", "Stops after %s unused"), clock)
+		if st.LastMsg != "" {
+			return st.LastMsg + "\n" + wait, st.LastErr != ""
+		}
+		return wait, false
+	case st.Listening:
+		wait := fmt.Sprintf(i18n.T("等待发送，%s 后停止", "Waiting. Stops in %s"), clock)
+		if st.LastErr != "" {
+			return fmt.Sprintf(i18n.T("没有添加：%s", "Not added: %s"), st.LastErr) + "\n" + wait, true
+		}
+		return wait, false
+	}
+	switch st.End {
+	case recvTimeout:
+		return i18n.T("已超时，这个地址不再可用", "Timed out. This address no longer works."), true
+	case recvLocked:
+		return i18n.T("错误的访问太多，已停止", "Too many wrong requests, so it stopped"), true
+	}
+	return i18n.T("已停止", "Stopped"), true
+}
+
+// tvPanel is the code beside what to do with it, the address and how it
+// stands; side by side where it is wide, as on a TV.
+func (u *UI) tvPanel(c *ui.Context, p *pal, inline bool) {
+	t := u.tv()
+	live := t.r != nil && t.r.state().Listening
+	code := func() {
+		// Black on white in either theme, as scanners expect.
+		ui.Box(c.Key("tv-code")).Size(200, 200).Shrink(0).Padding(8).Radius(p.r(12)).Background(ui.Hex("#ffffff")).Children(func() {
+			if live && t.bmp != nil {
+				ui.Image(c, t.bmp).Fill().Label(i18n.T("二维码", "QR code"))
+			}
+		})
+	}
+	words := func() {
+		ui.Column(c).Gap(8).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			say := i18n.T("用手机扫描二维码，或在浏览器里打开这个地址，粘贴链接后发送。手机要和这台设备在同一个网络。", "Scan the code with a phone, or open this address in its browser, then paste the link and send it. The phone must be on the same network as this device.")
+			if t.settings {
+				say = i18n.T("用手机扫描二维码，或在浏览器里打开这个地址，就能在手机上添加 Provider、规则和规则集，改主题色、内核选项等要打字的设置。手机要和这台设备在同一个网络。", "Scan the code with a phone, or open this address in its browser, to add Providers, rules and rule sets there, and change the theme color, core options and the other settings that take typing. The phone must be on the same network as this device.")
+			}
+			ui.Text(c, say).FontSize(13).LineHeight(1.4).TextColor(p.mute)
+			if live {
+				ui.Text(c.Key("tv-url"), t.r.state().URL).FontSize(16).FontWeight(600).TextColor(p.ink).Selectable()
+			}
+			msg, bad := t.status()
+			col := p.ink2
+			if bad {
+				col = p.signal
+			}
+			ui.Text(c.Key("tv-status"), msg).FontSize(13).LineHeight(1.4).TextColor(col)
+			if inline && t.again() {
+				u.provBtn(c.Key("tv-again"), p, i18n.T("重新开始", "Start again"), false).AlignSelf(ui.Start).OnClick(func() { u.tvStart(false, true) })
+			}
+		})
+	}
+	w, _ := c.Size()
+	if w >= 600 {
+		ui.Row(c).Gap(18).AlignItems(ui.Start).Children(func() { code(); words() })
+		return
+	}
+	ui.Column(c).Gap(12).AlignItems(ui.Center).Children(func() { code(); words() })
+}
+
+// tvEmpty is the empty Provider page on a TV: the address for a phone,
+// there from the start, no button away. It stops with the page or the
+// first link. It reports whether it drew.
+func (u *UI) tvEmpty(c *ui.Context, p *pal) bool {
+	if !tvMode() {
+		return false
+	}
+	t := u.tv()
+	if t.open { // the dialog has the receiver
+		return false
+	}
+	// Anew each time the page comes back; while it stays, 重新开始 does it.
+	if !t.inline || t.seen+2 < t.frame {
+		u.tvStart(false, true)
+	}
+	t.seen = t.frame
+	ui.Column(c.Key("tv-first")).Gap(14).Margin(24, 0, 0, 0).Padding(18).MaxWidth(760).Radius(p.r(14)).Background(p.card).Border(1, p.hair).Children(func() {
+		ui.Text(c, i18n.T("从手机添加第一个 Provider", "Add your first Provider from a phone")).FontSize(18).FontWeight(700).TextColor(p.ink)
+		u.tvPanel(c, p, true)
+	})
+	return true
+}
+
+// tvSendBtn is 从手机发送链接 in a TV's add bar, once it has providers.
+func (u *UI) tvSendBtn(c *ui.Context, p *pal) {
+	if !tvMode() || len(u.snap.Providers) == 0 {
+		return
+	}
+	u.provBtn(c.Key("tv-send"), p, i18n.T("从手机发送链接", "Send a link from a phone"), false).Height(barH).Shrink(0).
+		OnClick(func() { u.tvOpen(false) })
+}
+
+// tvSetupBtn is 从手机发送链接 on the first run's card, on Android.
+func (u *UI) tvSetupBtn(c *ui.Context, p *pal) {
+	if !onAndroid {
+		return
+	}
+	u.provBtn(c.Key("tv-send"), p, i18n.T("从手机发送链接", "Send a link from a phone"), false).Height(36).
+		OnClick(func() { u.tvOpen(false) })
+}
+
+// tvPhoneAction is 从手机发送链接 in 更多添加方式, on Android that is not a
+// TV: a TV has it in its add bar.
+func (u *UI) tvPhoneAction() []phoneAction {
+	if !onAndroid || tvMode() {
+		return nil
+	}
+	return []phoneAction{{label: i18n.T("从手机发送链接", "Send a link from a phone"), sub: i18n.T("手机扫码后粘贴，不用在这里输入", "Paste it on a phone instead of typing it here"), run: func() { u.tvOpen(false) }}}
+}
+
+// tvScanMenu adds the same to the scan menu of a tablet's add bar.
+func (u *UI) tvScanMenu(m *ui.Menu) {
+	if !onAndroid || tvMode() {
+		return
+	}
+	m.Separator()
+	if m.Item(i18n.T("从手机发送链接", "Send a link from a phone")).Subtitle(i18n.T("手机扫码后粘贴，不用在这里输入", "Paste it on a phone instead of typing it here")).Chosen() {
+		u.tvOpen(false)
+	}
+}
+
+// tvSettingsOnce puts 手机 first in a TV's settings: a remote is slow to
+// type with, a phone's browser does that.
+func tvSettingsOnce(u *UI) {
+	if len(settingsSections) > 0 && settingsSections[0].id == "phone" {
+		return
+	}
+	sec := settingsSection{"phone", "手机", "Phone", icon(`<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>`), (*UI).tvPhoneSection}
+	settingsSections = append([]settingsSection{sec}, settingsSections...)
+	if u.set.section == "" || u.set.section == "general" {
+		u.set.section = "phone"
+	}
+}
+
+// tvPhoneSection is 设置 › 手机.
+func (u *UI) tvPhoneSection(c *ui.Context, p *pal, _ settings.Settings) {
+	sectionNote(c, p, i18n.T("用手机浏览器添加 Provider、规则，改主题色和内核选项", "Add Providers and rules, and change the theme color and core options, in a phone's browser"))
+	optRow(c, p, i18n.T("在手机上设置", "Set up from a phone"), i18n.T("显示二维码，用手机扫码打开设置页", "Shows a code: scan it with a phone to open the settings page"), func() {
+		u.provBtn(c.Key("tv-settings"), p, i18n.T("打开", "Open"), false).OnClick(func() { u.tvOpen(true) })
+	})
+}

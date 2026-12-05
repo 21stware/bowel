@@ -452,6 +452,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		at := func(x, y float32) (float32, float32) { return r.X + x*r.W + shift, r.Y + y*r.H }
 		// What moves on its own, the comets and the pulse around you, moves
 		// with the frame's time and asks for frames that only paint: a
+		if tvNoMap() {
+			return // a TV shows the numbers, not the map (ui_tv_plain.go)
+		}
 		// frame that builds the view again would build the whole window,
 		// many times a second, for a few dots.
 		now := pt.Now().UnixMilli()

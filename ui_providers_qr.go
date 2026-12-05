@@ -89,6 +89,7 @@ func (u *UI) provScanMenu(m *ui.Menu) {
 				return s, err
 			})
 		}
+		u.tvScanMenu(m) // an Android tablet's 从手机发送链接 (ui_tv.go)
 	}
 }
 

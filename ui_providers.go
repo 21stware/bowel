@@ -234,6 +234,7 @@ func (u *UI) provUpdateAll(c *ui.Context, p *pal) {
 		if u.app != nil && !busy {
 			u.do(func() error { return u.app.updateAll(bg()) })
 		}
+		u.tvSendBtn(c, p) // a TV's, once it has providers (ui_tv.go)
 	}).Children(func() {
 		ui.Icon(c, refreshIcon).Size(14, 14).Shrink(0).TextColor(col)
 		shimmer(p.word(c, label).FontSize(12.5).FontWeight(600).TextColor(col).NoWrap(), busy, p)
@@ -1290,6 +1291,9 @@ func (u *UI) provEmpty(c *ui.Context, p *pal) {
 			}
 		})
 	})
+	if u.tvEmpty(c, p) { // a TV: from a phone (ui_tv.go)
+		return
+	}
 }
 
 // nodesCount is "n 个节点", or "n node(s)" in English.
