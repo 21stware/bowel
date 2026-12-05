@@ -114,7 +114,7 @@ func (u *UI) panelHead(c *ui.Context, p *pal) {
 		}
 		ui.Spacer(c)
 		on := s.Takeover.On
-		if toggle(c.Key("takeover"), p, &on).Label(i18n.T("接管", "Takeover")).Disabled(u.pending("takeover")).Changed() {
+		if bigToggle(c.Key("takeover"), p, &on).Label(i18n.T("接管", "Takeover")).Disabled(u.pending("takeover")).Changed() {
 			u.do(func() error { return u.app.setTakeover(on) })
 		}
 	})
