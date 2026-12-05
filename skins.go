@@ -1169,9 +1169,14 @@ func sceneChristmas(pt *ui.Painter, r ui.Rect, p *pal) {
 	hill(back, [][2]float32{{.19, 40}, {.42, 20}, {.78, 34}, {1, 48}})
 	hill(front, [][2]float32{{.22, 18}, {.5, 8}, {.86, 18}, {1, 12}})
 	for _, q := range [][3]float32{{.51, 30, .7}, {.55, 22, .6}, {.83, 40, .75}, {.87, 28, .65}, {.11, 24, .5}} {
+		if !christmasPine(q[0]) {
+			continue
+		}
 		smallPine(pt, r.X+r.W*q[0], floor-4-hash(int(q[0]*1000))*6, q[1], snow, p.dark, q[2])
 	}
-	tree(pt, r.X+r.W*.71, floor-4, 104, p)
+	if x, h, ok := christmasTree(r); ok {
+		tree(pt, x, floor-4, h, p)
+	}
 	gold := ui.Hex("#c08f22").Alpha(.75)
 	if p.dark {
 		gold = ui.Hex("#f4c95d").Alpha(.55)

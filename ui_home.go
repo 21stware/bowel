@@ -2930,7 +2930,7 @@ func (u *UI) appsNormal(c *ui.Context, p *pal) {
 				ui.Text(c, i18n.T("现在没有经过 Bowel 的连接", "No connections through Bowel right now")).FontSize(12).TextColor(p.mute)
 			}
 			for i, a := range apps {
-				if i >= 4 {
+				if i >= homeRows(4) {
 					break
 				}
 				ui.Row(c.Key(a.App)).Gap(10).AlignItems(ui.Center).Transition(ui.ElementTransition{Animation: &motion}).Children(func() {
@@ -3099,7 +3099,7 @@ func (u *UI) eventsNormal(c *ui.Context, p *pal) {
 				ui.Text(c, i18n.T("没有经过 Bowel 的流量", "No traffic through Bowel")).FontSize(11.5).TextColor(p.mute)
 			}
 			for i, ev := range evs {
-				if i >= 6 {
+				if i >= homeRows(6) {
 					break
 				}
 				u.eventLine(c, p, ev, i)

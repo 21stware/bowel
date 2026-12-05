@@ -347,7 +347,7 @@ var motion = ui.Animation{Duration: 520 * time.Millisecond, Ease: ui.CubicBezier
 func (u *UI) view(c *ui.Context) {
 	defer u.watch("window")()
 	useLook(u.shownSettings())
-	p := windowPal(c, palette(c))
+	p := tvLook(windowPal(c, palette(c))) // a TV's, read from afar (ui_tv_skins.go)
 	applyTheme(c, p, true)
 	// The caret in ink: the accent may be too pale for a line on paper.
 	c.Root().CaretColor(p.ink)
