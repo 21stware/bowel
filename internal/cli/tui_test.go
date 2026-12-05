@@ -2,12 +2,15 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/settings"
 )
 
 func TestParseKeys(t *testing.T) {
@@ -49,6 +52,7 @@ func screen(t *testing.T) (*tui, *[]string) {
 	i18n.Set("en")
 	t.Cleanup(func() { i18n.Set("zh") })
 	mode := "rule"
+	language := "en"
 	socket, calls := fake(t, map[string]func(map[string]any) (any, error){
 		"get_status": func(map[string]any) (any, error) {
 			st := map[string]any{}
@@ -90,10 +94,17 @@ func screen(t *testing.T) (*tui, *[]string) {
 		"set_takeover":   func(map[string]any) (any, error) { return map[string]any{}, nil },
 		"set_gateway":    func(map[string]any) (any, error) { return map[string]any{}, nil },
 		"get_settings": func(map[string]any) (any, error) {
-			return map[string]any{"settings": map[string]any{"logLevel": "info", "mixedPort": 7899, "allowLan": false, "mcpPolicy": "ask", "mode": "rule"},
-				"editable": []string{"mixedPort", "logLevel", "allowLan"}, "choices": map[string][]string{"logLevel": {"debug", "info"}, "mcpPolicy": {"ask", "allow", "deny"}}}, nil
+			return map[string]any{"settings": map[string]any{"language": language, "logLevel": "info", "mixedPort": 7899, "allowLan": false, "mcpPolicy": "ask", "mode": "rule"},
+				"editable": []string{"mixedPort", "logLevel", "allowLan"}, "choices": map[string][]string{"language": i18n.Languages, "logLevel": {"debug", "info"}, "mcpPolicy": {"ask", "allow", "deny"}}}, nil
 		},
-		"update_settings": func(map[string]any) (any, error) { return map[string]any{"changed": []string{"x"}}, nil },
+		"update_settings": func(a map[string]any) (any, error) {
+			if changes, ok := a["changes"].(map[string]any); ok {
+				if v, ok := changes["language"].(string); ok {
+					language = v
+				}
+			}
+			return map[string]any{"changed": []string{"x"}}, nil
+		},
 	})
 	c := &Ctx{env: Env{Socket: socket, Getenv: func(string) string { return "" }}, flags: map[string]string{}}
 	t.Cleanup(func() {
@@ -113,6 +124,11 @@ func keys(ui *tui, s string) {
 }
 
 func text(ui *tui) string { return strings.Join(ui.view(), "\n") }
+
+func footerText(ui *tui) string {
+	text, _ := ui.footer()
+	return text
+}
 
 // TestTUIPages: each page shows what bowel answered, in a screen of the
 // terminal's size.
@@ -155,7 +171,9 @@ func TestTUIPages(t *testing.T) {
 		t.Errorf("providers:\n%s", s)
 	}
 	keys(ui, "6")
-	if s := text(ui); !strings.Contains(s, "allowLan") || !strings.Contains(s, "debug | info") || !strings.Contains(s, "mcpPolicy") || strings.Contains(s, "\n mode ") {
+	if s := text(ui); !strings.Contains(s, "Allow LAN connections") || !strings.Contains(s, "Log level") ||
+		!strings.Contains(s, "When an agent makes a change") || !strings.Contains(s, "false") ||
+		!strings.Contains(s, "debug | info") || strings.Contains(s, "\n mode ") {
 		t.Errorf("settings:\n%s", s)
 	}
 	keys(ui, "5?")
@@ -203,6 +221,458 @@ func TestTUIPages(t *testing.T) {
 		!strings.Contains(s, "\x1b[38;5;243m") ||
 		strings.Contains(s, "\x1b[90m") || strings.Contains(s, "48;5;237") || strings.Contains(s, "48;5;240") {
 		t.Errorf("no colors or no chosen row:\n%q", s)
+	}
+}
+
+// TestTUISettingTextsCoverEditableSettings: the table follows the JSON shape
+// of Settings, including the embedded core.Options and fields omitted when
+// empty, rather than the keys a particular saved file happens to have.
+func TestTUISettingTextsCoverEditableSettings(t *testing.T) {
+	var keys []string
+	var walk func(reflect.Type)
+	walk = func(typ reflect.Type) {
+		for i := 0; i < typ.NumField(); i++ {
+			f := typ.Field(i)
+			if f.Anonymous {
+				walk(f.Type)
+				continue
+			}
+			name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+			if name != "" && name != "-" {
+				keys = append(keys, name)
+			}
+		}
+	}
+	walk(reflect.TypeOf(settings.Settings{}))
+
+	// app_mcp.go's backend list, kept here because the CLI is a client of
+	// the tool and cannot import the app package.
+	notEditable := map[string]bool{
+		"mcpPolicy": true, "rules": true, "mode": true, "systemProxy": true,
+		"tun": true, "paused": true, "importedRouting": true,
+	}
+	want := map[string]bool{}
+	for _, key := range keys {
+		if !notEditable[key] {
+			want[key] = true
+		}
+	}
+	want["mcpPolicy"] = true // the TUI offers the policy even though update_settings excludes it
+	for key := range want {
+		s, ok := settingTexts[key]
+		if !ok {
+			t.Errorf("no setting text for %s", key)
+			continue
+		}
+		if s.name.zh == "" || s.name.en == "" || s.about.zh == "" || s.about.en == "" {
+			t.Errorf("incomplete setting text for %s: %+v", key, s)
+		}
+	}
+	for key := range settingTexts {
+		if !want[key] {
+			t.Errorf("setting text for non-editable key %s", key)
+		}
+	}
+}
+
+// TestTUISettingsTableAndFooter keeps the localized row name separate from
+// the raw key and description shown only for the selected row.
+func TestTUISettingsTableAndFooter(t *testing.T) {
+	ui, _ := screen(t)
+	ui.tab = tabSettings
+	body := strings.Join(ui.pageLines(ui.h-6), "\n")
+	for _, want := range []string{"Allow LAN connections", "Log level", "When an agent makes a change", "Mixed port", "false", "debug | info", "ask | allow | deny"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the settings table lacks %q:\n%s", want, body)
+		}
+	}
+	for _, raw := range []string{"allowLan", "logLevel", "mcpPolicy", "mixedPort", "Devices on the same network"} {
+		if strings.Contains(body, raw) {
+			t.Errorf("the settings table shows %q:\n%s", raw, body)
+		}
+	}
+	if got, want := strings.TrimSpace(footerText(ui)), "allowLan · Devices on the same network can use Bowel as their proxy"; got != want {
+		t.Errorf("selected detail = %q, want %q", got, want)
+	}
+
+	keys(ui, "j")
+	if ui.sel[tabSettings] != 1 {
+		t.Fatalf("selection = %d, want 1", ui.sel[tabSettings])
+	}
+	if got, want := strings.TrimSpace(footerText(ui)), "logLevel · How detailed the core's log on the Log page is"; got != want {
+		t.Errorf("after moving: %q, want %q", got, want)
+	}
+	keys(ui, "j")
+	if got, want := strings.TrimSpace(footerText(ui)), "mcpPolicy · Reading is always allowed; a change asks you first, goes through, or is refused"; got != want {
+		t.Errorf("after moving again: %q, want %q", got, want)
+	}
+	keys(ui, "k")
+	if got, want := strings.TrimSpace(footerText(ui)), "logLevel · How detailed the core's log on the Log page is"; got != want {
+		t.Errorf("after moving back: %q, want %q", got, want)
+	}
+}
+
+func TestTUISettingsFallbacks(t *testing.T) {
+	ui, _ := screen(t)
+	ui.tab = tabSettings
+	ui.setKeys = []string{"futureSetting"}
+	ui.set.Settings = map[string]json.RawMessage{"futureSetting": json.RawMessage(`"raw"`)}
+	ui.set.Choices = nil
+	ui.sel[tabSettings] = 0
+	body := strings.Join(ui.pageLines(ui.h-6), "\n")
+	if !strings.Contains(body, "futureSetting") || !strings.Contains(body, "raw") {
+		t.Errorf("an unknown key is not shown raw:\n%s", body)
+	}
+	if got := strings.TrimSpace(footerText(ui)); got != "futureSetting" {
+		t.Errorf("unknown detail = %q", got)
+	}
+	ui.editSetting()
+	if ui.input == nil || ui.input.label != "futureSetting" {
+		t.Errorf("unknown editor label = %+v", ui.input)
+	}
+
+	ui.input = nil
+	ui.setKeys = nil
+	if got := footerText(ui); got != "" {
+		t.Errorf("empty settings footer = %q", got)
+	}
+	ui.editSetting() // no row: nothing to edit
+	ui.setKeys = []string{"mixedPort"}
+	ui.sel[tabSettings] = 2
+	if got := footerText(ui); got != "" {
+		t.Errorf("out-of-range footer = %q", got)
+	}
+}
+
+func TestTUISettingsFooterPriority(t *testing.T) {
+	ui, _ := screen(t)
+	ui.tab = tabSettings
+	detail := ui.selectedSettingDetail()
+	tests := []struct {
+		name  string
+		set   func()
+		want  string
+		empty bool
+	}{
+		{"help", func() { ui.help = true }, "", true},
+		{"chooser", func() { ui.choose = &chooser{} }, "", true},
+		{"picker", func() { ui.pick = &picker{} }, "", true},
+		{"input", func() { ui.input = &prompt{label: "Typing"} }, "Typing", false},
+		{"confirmation", func() { ui.confirm = &ask{msg: "Confirm"} }, "Confirm", false},
+		{"busy", func() { ui.busy = "Working" }, "Working", false},
+		{"success", func() { ui.msg, ui.msgErr, ui.msgAt = "Done", false, time.Now() }, "Done", false},
+		{"error", func() { ui.msg, ui.msgErr, ui.msgAt = "Failed", true, time.Now() }, "Failed", false},
+		{"old message", func() { ui.msg, ui.msgErr, ui.msgAt = "Old", false, time.Now().Add(-7*time.Second) }, detail, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			ui.help, ui.choose, ui.pick, ui.input, ui.confirm, ui.busy = false, nil, nil, nil, nil, ""
+			ui.msg, ui.msgErr, ui.msgAt = "", false, time.Time{}
+			tc.set()
+			got, isDetail := ui.footer()
+			got = strings.TrimSpace(got)
+			if tc.empty && got != "" || !tc.empty && !strings.Contains(got, tc.want) {
+				t.Errorf("footer = %q, want %q (empty %v)", got, tc.want, tc.empty)
+			}
+			if !tc.empty && strings.Contains(got, detail) && tc.want != detail {
+				t.Errorf("footer showed the setting detail below a %s message: %q", tc.name, got)
+			}
+			if wantDetail := tc.name == "old message"; isDetail != wantDetail {
+				t.Errorf("footer detail flag = %v, want %v", isDetail, wantDetail)
+			}
+		})
+	}
+	ui.help, ui.choose, ui.pick, ui.input, ui.confirm, ui.busy = false, nil, nil, nil, nil, ""
+	ui.msg, ui.msgErr, ui.msgAt = "", false, time.Time{}
+	ui.tab = tabHome
+	if got := footerText(ui); got != "" {
+		t.Errorf("non-settings footer = %q", got)
+	}
+}
+
+func TestTUISettingsDetailDivider(t *testing.T) {
+	ui, _ := screen(t)
+	ui.tab = tabSettings
+	lines := ui.view()
+	if len(lines) != ui.h {
+		t.Fatalf("settings view has %d lines, want %d", len(lines), ui.h)
+	}
+	divider := lines[3]
+	if lines[ui.h-3] != divider || !strings.Contains(lines[ui.h-2], "allowLan ·") {
+		t.Errorf("the selected-setting detail has no matching divider:\n%s", strings.Join(lines, "\n"))
+	}
+	if got := strings.Count(strings.Join(lines, "\n"), divider); got != 2 {
+		t.Errorf("the settings view has %d dividers, want 2", got)
+	}
+
+	for _, tc := range []struct {
+		name string
+		set  func()
+	}{
+		{"other tab", func() { ui.tab = tabHome }},
+		{"help", func() { ui.help = true }},
+		{"chooser", func() { ui.choose = &chooser{} }},
+		{"picker", func() { ui.pick = &picker{} }},
+		{"input", func() { ui.input = &prompt{label: "Typing"} }},
+		{"confirmation", func() { ui.confirm = &ask{msg: "Confirm"} }},
+		{"busy", func() { ui.busy = "Working" }},
+		{"success message", func() { ui.msg, ui.msgErr, ui.msgAt = "Done", false, time.Now() }},
+		{"error message", func() { ui.msg, ui.msgErr, ui.msgAt = "Failed", true, time.Now() }},
+		{"empty settings", func() { ui.setKeys = nil }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ui.tab = tabSettings
+			ui.help, ui.choose, ui.pick, ui.input, ui.confirm, ui.busy = false, nil, nil, nil, nil, ""
+			ui.msg, ui.msgErr, ui.msgAt = "", false, time.Time{}
+			ui.setKeys = []string{"allowLan", "logLevel", "mcpPolicy", "mixedPort"}
+			tc.set()
+			lines := ui.view()
+			if len(lines) != ui.h {
+				t.Errorf("view has %d lines, want %d", len(lines), ui.h)
+			}
+			if got := strings.Count(strings.Join(lines, "\n"), lines[3]); got != 1 {
+				t.Errorf("view has %d dividers, want only the tabs/body divider", got)
+			}
+		})
+	}
+}
+
+func TestTUISettingsDetailDividerHeight(t *testing.T) {
+	for _, tc := range []struct {
+		height      int
+		wantDivider bool
+	}{
+		{8, false},
+		{9, true},
+	} {
+		t.Run(fmt.Sprintf("%d lines", tc.height), func(t *testing.T) {
+			ui, _ := screen(t)
+			ui.tab, ui.h = tabSettings, tc.height
+			ui.sel[tabSettings] = 2 // mcpPolicy, so the one-row body must scroll to it
+			lines := ui.view()
+			if len(lines) != tc.height {
+				t.Fatalf("view has %d lines, want %d", len(lines), tc.height)
+			}
+			body := strings.Join(lines[4:tc.height-2], "\n")
+			if !strings.Contains(body, "Setting") || !strings.Contains(body, "When an agent makes a change") {
+				t.Errorf("the table header or selected row is missing:\n%s", body)
+			}
+			if !strings.Contains(lines[tc.height-2], "mcpPolicy ·") {
+				t.Errorf("the selected-setting detail is missing: %q", lines[tc.height-2])
+			}
+			divider := lines[3]
+			wantCount := 1
+			if tc.wantDivider {
+				wantCount = 2
+				if lines[tc.height-3] != divider {
+					t.Errorf("the detail divider is missing:\n%s", strings.Join(lines, "\n"))
+				}
+			} else if lines[tc.height-3] == divider {
+				t.Errorf("the 8-line view spent a body line on the divider:\n%s", strings.Join(lines, "\n"))
+			}
+			if got := strings.Count(strings.Join(lines, "\n"), divider); got != wantCount {
+				t.Errorf("view has %d dividers, want %d", got, wantCount)
+			}
+		})
+	}
+}
+
+func TestTUISettingsNarrowChinese(t *testing.T) {
+	ui, _ := screen(t)
+	i18n.Set("zh-Hant")
+	ui.tab, ui.w = tabSettings, 36
+	for i, line := range ui.view() {
+		if got := visWidth(line); got > ui.w {
+			t.Errorf("line %d is %d columns wide: %q", i, got, line)
+		}
+	}
+	body := strings.Join(ui.pageLines(ui.h-6), "\n")
+	for _, want := range []string{"允許", "…", "false", "debug | inf", "ask | allow"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the narrow settings table lacks %q:\n%s", want, body)
+		}
+	}
+}
+
+func TestTUISettingsColumnBudgets(t *testing.T) {
+	longValue := "https://example.com/" + strings.Repeat("long-path/", 20)
+	raw, _ := json.Marshal(longValue)
+	for _, tc := range []struct {
+		name    string
+		width   int
+		want    []string
+		notWant []string
+	}{
+		{
+			name:  "80 columns",
+			width: 80,
+			want:  []string{"Skin", "Log level", "Test URL", "Allow LAN connections", "paper | broadsheet", "https://example."},
+			notWant: []string{
+				longValue,
+			},
+		},
+		{
+			name:  "36 columns",
+			width: 36,
+			want:  []string{"Allow LAN", "https", "paper | bro"},
+			notWant: []string{
+				longValue,
+			},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ui, calls := screen(t)
+			ui.tab, ui.w = tabSettings, tc.width
+			ui.setKeys = []string{"skin", "logLevel", "testUrl", "allowLan"}
+			ui.set.Settings = map[string]json.RawMessage{
+				"skin":     json.RawMessage(`"paper"`),
+				"logLevel": json.RawMessage(`"info"`),
+				"testUrl":  raw,
+				"allowLan": json.RawMessage(`false`),
+			}
+			ui.set.Choices = map[string][]string{"skin": settings.SkinIDs(), "logLevel": {"debug", "info"}}
+			ui.sel[tabSettings] = 0
+			body := strings.Join(ui.pageLines(ui.h-6), "\n")
+			for _, want := range tc.want {
+				if !strings.Contains(body, want) {
+					t.Errorf("the %d-column table lacks %q:\n%s", tc.width, want, body)
+				}
+			}
+			for _, unwanted := range tc.notWant {
+				if strings.Contains(body, unwanted) {
+					t.Errorf("the %d-column table shows the full long value", tc.width)
+				}
+			}
+			for i, line := range ui.view() {
+				if got := visWidth(line); got > tc.width {
+					t.Errorf("line %d is %d columns wide: %q", i, got, line)
+				}
+			}
+			if got := plain(ui.set.Settings["testUrl"]); got != longValue {
+				t.Errorf("rendering changed the raw value: %q", got)
+			}
+			if tc.width == 80 {
+				ui.sel[tabSettings] = 2 // testUrl
+				ui.editSetting()
+				if ui.input == nil || string(ui.input.buf) != longValue {
+					t.Fatalf("the editor did not receive the full raw value: %+v", ui.input)
+				}
+				keys(ui, "\r")
+				wantCall := `update_settings {"changes":{"testUrl":` + string(raw) + `}}`
+				if !slices.Contains(*calls, wantCall) {
+					t.Errorf("the submission did not use the full raw value: %v", *calls)
+				}
+			}
+		})
+	}
+}
+
+func TestTUISettingDescriptions(t *testing.T) {
+	defer i18n.Set("zh")
+	for _, tc := range []struct {
+		lang, key, want string
+	}{
+		{"zh", "defaultNameservers", "用于解析上游 DNS 服务器域名的 IP 地址"},
+		{"zh", "useHosts", "优先查询自定义 Hosts 记录"},
+		{"en", "defaultNameservers", "IP addresses used to resolve the upstream DNS servers’ names"},
+		{"en", "useHosts", "Look up custom Hosts records first"},
+		{"ja", "defaultNameservers", "上流 DNS サーバーのドメイン名を解決する IP アドレス"},
+		{"ja", "useHosts", "カスタム Hosts レコードを先に検索"},
+		{"zh-Hant", "defaultNameservers", "用於解析上游 DNS 伺服器網域的 IP 位址"},
+		{"zh-Hant", "useHosts", "優先查詢自訂 Hosts 記錄"},
+	} {
+		i18n.Set(tc.lang)
+		if got := settingAbout(tc.key); got != tc.want {
+			t.Errorf("%s %s description = %q, want %q", tc.lang, tc.key, got, tc.want)
+		}
+	}
+}
+
+func TestTUISettingsNoColor(t *testing.T) {
+	ui, _ := screen(t)
+	ui.tab = tabSettings
+	ui.c.color = false
+	ui.c.env.Getenv = func(key string) string {
+		if key == "NO_COLOR" {
+			return "1"
+		}
+		return ""
+	}
+	s := text(ui)
+	if strings.Contains(s, "\x1b[") {
+		t.Errorf("NO_COLOR still has escape sequences:\n%q", s)
+	}
+	if !strings.Contains(s, "Allow LAN connections") || !strings.Contains(s, "false") || !strings.Contains(s, "debug | info") {
+		t.Errorf("NO_COLOR lost the settings text:\n%s", s)
+	}
+}
+
+func TestTUISettingsLiveLanguageSwitch(t *testing.T) {
+	ui, calls := screen(t)
+	ui.tab = tabSettings
+	ui.setKeys = []string{"language"}
+	ui.sel[tabSettings] = 0
+	keys(ui, "\r")
+	if ui.choose == nil || ui.choose.title != "Language (language)" {
+		t.Fatalf("the language chooser: %+v\n%s", ui.choose, text(ui))
+	}
+	if !slices.Equal(ui.choose.options, i18n.Languages) || !strings.Contains(strings.Join(ui.choose.labels, "\n"), "繁體中文") ||
+		!strings.Contains(strings.Join(ui.choose.labels, "\n"), "zh-Hant") {
+		t.Errorf("the language chooser changed its raw options: %+v", ui.choose)
+	}
+	keys(ui, "k\r") // English -> Traditional Chinese
+	if i18n.Lang() != "zh-Hant" {
+		t.Errorf("language = %s, want zh-Hant", i18n.Lang())
+	}
+	if !slices.Contains(*calls, `update_settings {"changes":{"language":"zh-Hant"}}`) {
+		t.Errorf("the language update did not use the raw key and value: %v", *calls)
+	}
+	if got := footerText(ui); !strings.Contains(got, "✓ language → zh-Hant") {
+		t.Errorf("the recent success did not keep footer priority: %q", got)
+	}
+	ui.msg = "" // after the message, the selected row's detail returns
+	// The fake tool has reloaded the page; show its language row in the new
+	// interface language without another round trip.
+	ui.setKeys = []string{"language"}
+	ui.sel[tabSettings] = 0
+	body := strings.Join(ui.pageLines(ui.h-6), "\n")
+	if !strings.Contains(body, "語言") {
+		t.Errorf("the table did not switch language live:\n%s", body)
+	}
+	if got, want := strings.TrimSpace(footerText(ui)), "language · 介面使用的語言"; got != want {
+		t.Errorf("detail after the language switch = %q, want %q", got, want)
+	}
+}
+
+func TestTUISettingEditorsKeepRawValues(t *testing.T) {
+	ui, calls := screen(t)
+	ui.tab = tabSettings
+	keys(ui, "\r")
+	if ui.confirm == nil || ui.confirm.msg != "Change Allow LAN connections to true?" {
+		t.Fatalf("the boolean confirmation: %+v\n%s", ui.confirm, text(ui))
+	}
+	keys(ui, "y")
+	if !slices.Contains(*calls, `update_settings {"changes":{"allowLan":true}}`) {
+		t.Errorf("the boolean update: %v", *calls)
+	}
+
+	keys(ui, "j\r")
+	if ui.choose == nil || !slices.Equal(ui.choose.options, []string{"debug", "info"}) ||
+		!slices.Equal(ui.choose.labels, []string{"debug", "info"}) {
+		t.Fatalf("the enum chooser localized its raw options: %+v", ui.choose)
+	}
+	keys(ui, "k\r")
+	if !slices.Contains(*calls, `update_settings {"changes":{"logLevel":"debug"}}`) {
+		t.Errorf("the enum update: %v", *calls)
+	}
+
+	keys(ui, "jj\r")
+	if ui.input == nil || ui.input.label != "Mixed port" || string(ui.input.buf) != "7899" {
+		t.Fatalf("the typed editor: %+v", ui.input)
+	}
+	keys(ui, "\x7f\x7f\x7f\x7f7800\r")
+	if !slices.Contains(*calls, `update_settings {"changes":{"mixedPort":7800}}`) {
+		t.Errorf("the typed update: %v", *calls)
 	}
 }
 
@@ -344,7 +814,7 @@ func TestTUIChanges(t *testing.T) {
 	// Settings: a choice is taken from a list, a number is typed.
 	*calls = nil
 	keys(ui, "6j\r")
-	if ui.choose == nil || !strings.Contains(text(ui), "●  info") || !strings.Contains(text(ui), "debug") {
+	if ui.choose == nil || ui.choose.title != "Log level (logLevel)" || !strings.Contains(text(ui), "●  info") || !strings.Contains(text(ui), "debug") {
 		t.Fatalf("a choice did not open its list:\n%s", text(ui))
 	}
 	keys(ui, "k\rjj\r")
@@ -376,7 +846,8 @@ func TestTUIPolicy(t *testing.T) {
 	ui, calls := screen(t)
 	sent := func(want string) bool { return slices.Contains(*calls, want) }
 	keys(ui, "6jj\r") // allowLan, logLevel, mcpPolicy
-	if ui.choose == nil || ui.choose.title != "mcpPolicy" {
+	if ui.choose == nil || ui.choose.title != "When an agent makes a change (mcpPolicy)" ||
+		!slices.Equal(ui.choose.options, []string{"ask", "allow", "deny"}) {
 		t.Fatalf("not the policy's list:\n%s", text(ui))
 	}
 	keys(ui, "j\r") // allow

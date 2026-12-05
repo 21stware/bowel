@@ -439,7 +439,7 @@ func (t *tui) editSetting() {
 		if cur < 0 && string(old) == "false" { // an old way to write off
 			cur = slices.Index(ch, "off")
 		}
-		t.choose = &chooser{title: key, options: ch, labels: labels, current: cur, sel: max(cur, 0), done: func(v string) {
+		t.choose = &chooser{title: settingTitle(key), options: ch, labels: labels, current: cur, sel: max(cur, 0), done: func(v string) {
 			if v == "" {
 				v = `""`
 			}
@@ -449,11 +449,11 @@ func (t *tui) editSetting() {
 	}
 	switch string(old) {
 	case "true":
-		t.confirm = &ask{fmt.Sprintf(i18n.T("把 %s 改为 %s？", "Change %s to %s?"), key, "false"), func() { send("false") }}
+		t.confirm = &ask{fmt.Sprintf(i18n.T("把 %s 改为 %s？", "Change %s to %s?"), settingName(key), "false"), func() { send("false") }}
 	case "false":
-		t.confirm = &ask{fmt.Sprintf(i18n.T("把 %s 改为 %s？", "Change %s to %s?"), key, "true"), func() { send("true") }}
+		t.confirm = &ask{fmt.Sprintf(i18n.T("把 %s 改为 %s？", "Change %s to %s?"), settingName(key), "true"), func() { send("true") }}
 	default:
-		t.input = &prompt{label: key, buf: []rune(plain(old)), submit: send}
+		t.input = &prompt{label: settingName(key), buf: []rune(plain(old)), submit: send}
 	}
 }
 
