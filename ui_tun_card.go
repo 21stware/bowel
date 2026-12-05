@@ -4,9 +4,7 @@ package main
 // with its options, as prototype/home-v11.html draws them (.tunc).
 
 import (
-	"fmt"
 	"slices"
-	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -21,22 +19,23 @@ func (u *UI) takeoverSections(c *ui.Context, p *pal) {
 	t := u.snap.Takeover
 	ui.Column(c.Key("takeover")).Children(func() {
 		section(c, p, i18n.T("系统代理", "System proxy"), i18n.T("浏览器和大多数应用", "Browsers and most apps"), func() {
-			status := i18n.T("未使用", "Not in use")
+			// The switch says whether it is on, and its address and
+			// bypass list are settings; only what needs a look is said.
+			status := ""
 			switch {
 			case u.pending("entry:sys"):
 				status = i18n.T("正在应用…", "Applying…")
-			case t.System.Status == "on":
-				status = i18n.T("生效中", "Active")
-				if t.System.Detail != "" {
-					status += " · " + t.System.Detail
-				}
 			case t.System.Status == "hijacked":
 				status = i18n.T("被其他程序改掉了 · ", "Changed by another app · ") + t.System.Detail
 			case t.System.Status == "error":
 				status = i18n.T("接管失败 · ", "Takeover failed · ") + t.System.Detail
 			}
-			kv(c, p, [][2]string{{i18n.T("状态", "Status"), status}, {i18n.T("地址", "Address"), fmt.Sprintf("HTTP / HTTPS / SOCKS → 127.0.0.1:%d", t.Port)},
-				{i18n.T("不走代理", "Bypass"), strings.Join(t.Bypass, ", ")}})
+			if status != "" {
+				st := ui.Text(c, status).FontSize(12).TextColor(p.mute).Margin(4, 0, 0, 0)
+				if t.System.Status != "" && !u.pending("entry:sys") {
+					st.TextColor(p.signal)
+				}
+			}
 		}, func() {
 			on := t.On && t.System.Wanted
 			if toggle(c.Key("sys"), p, &on).Disabled(u.pending("entry:sys")).Changed() {
@@ -100,12 +99,8 @@ func (u *UI) tunCard(c *ui.Context, p *pal) {
 				u.do(func() error { return u.app.setTun(on) })
 			}
 		})
-		caps := []string{i18n.T("所有应用，包括不认系统代理的，比如 EA App", "All apps, including those that ignore the system proxy, such as EA App")}
 		if tunAsks {
-			caps = append(caps, tunAskNote())
-		}
-		for _, line := range caps {
-			ui.Text(c, line).FontSize(11.5).TextColor(p.mute).Margin(6, 0, 0, 0)
+			ui.Text(c, tunAskNote()).FontSize(11.5).TextColor(p.mute).Margin(6, 0, 0, 0)
 		}
 		ui.Column(c).Gap(10).Margin(12, 0, 0, 0).Padding(12, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
 			u.tunStackOpt(c, p, s)
@@ -145,7 +140,6 @@ func (u *UI) tunStackOpt(c *ui.Context, p *pal, s settings.Settings) {
 			v := core.TunStacks[sel]
 			u.setOpt(func(s *settings.Settings) { s.TunStack = v })
 		}
-		tunOptNote(c, p, tunStackText(s.TunStack))
 	})
 }
 
@@ -168,7 +162,6 @@ func (u *UI) tunDNSOpt(c *ui.Context, p *pal, s settings.Settings) {
 			v := tunDNSModes[sel]
 			u.setOpt(func(s *settings.Settings) { s.DNSMode = v })
 		}
-		tunOptNote(c, p, tunDNSText(s))
 		if s.Gateway {
 			tunOptNote(c, p, i18n.T("当网关时总是 fake-ip", "Always fake-ip while a gateway"))
 		}
@@ -193,7 +186,7 @@ func (u *UI) stunOpt(c *ui.Context, p *pal, s settings.Settings, tun bool) {
 			case s.BlockSTUN:
 				status = i18n.T("生效中（仅规则模式）", "Active (rule mode only)")
 			}
-			ui.Text(c, i18n.T("拦下网页用来探测出口地址的 STUN 请求", "Blocks the STUN requests pages use to probe your exit address")+" · "+status).
+			ui.Text(c, status).
 				FontSize(12).TextColor(p.ink2).Grow(1).Shrink(1).MinWidth(0)
 		})
 	})
@@ -216,47 +209,11 @@ func (u *UI) strictRouteOpt(c *ui.Context, p *pal, s settings.Settings) {
 			if toggle(c.Key("strict"), p, &on).Disabled(forced).Label(i18n.T("严格路由", "Strict route")).Shrink(0).Changed() && !forced {
 				u.setOpt(func(s *settings.Settings) { s.StrictRoute = on })
 			}
-			ui.Text(c, i18n.T("不让流量绕过 TUN 走物理网卡；可能影响访问局域网", "Keeps traffic from going around TUN by the physical interface; may affect reaching the LAN")).
+			ui.Text(c, i18n.T("可能影响访问局域网", "May affect reaching the LAN")).
 				FontSize(12).TextColor(p.ink2).Grow(1).Shrink(1).MinWidth(0)
 		})
 		if forced {
 			tunOptNote(c, p, i18n.T("接管系统 DNS 开着，总是开启", "Always on while Bowel takes over the system's DNS"))
 		}
 	})
-}
-
-// tunStackText is the TUN stack in use (core.TunStacks), with what it is.
-func tunStackText(stack string) string {
-	switch stack {
-	case "mixed":
-		return i18n.T("mixed（TCP 用 system，UDP 用 gVisor）", "mixed (system for TCP, gVisor for UDP)")
-	case "system":
-		return i18n.T("system（系统协议栈）", "system (the system's own stack)")
-	case "gvisor":
-		return i18n.T("gVisor（用户态协议栈）", "gVisor (userspace stack)")
-	case "mips":
-		return i18n.T("mips（内核自己的协议栈）", "mips (the core's own stack)")
-	}
-	return stack
-}
-
-// tunDNSText is what TUN does with DNS: which queries it takes, and how
-// the core answers them. Gateway mode answers with fake-ip whatever
-// the setting says, as core.Build does.
-func tunDNSText(s settings.Settings) string {
-	mode := s.DNSMode
-	if s.Gateway {
-		mode = "fake-ip"
-	}
-	hijack := i18n.T("劫持 ", "Hijacks ") + strings.Join(s.DNSHijack, ", ")
-	switch {
-	case len(s.DNSHijack) == 0:
-		hijack = i18n.T("不劫持", "No hijack")
-	case !slices.ContainsFunc(s.DNSHijack, func(h string) bool {
-		h = strings.TrimPrefix(strings.TrimPrefix(h, "tcp://"), "udp://")
-		return h != "any:53" && h != "0.0.0.0:53"
-	}):
-		hijack = i18n.T("劫持 53 端口", "Hijacks port 53")
-	}
-	return hijack + " · " + mode
 }

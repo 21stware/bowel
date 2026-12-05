@@ -106,7 +106,7 @@ func (u *UI) heroGroupMenu(c *ui.Context, p *pal) {
 		ui.Text(c, u.route(rid).Name).FontSize(12).FontWeight(650).TextColor(p.ink).NoWrap()
 		chevron(c, p.ink2, false)
 	})
-	b.PopoverMenuButton(func(m *ui.Menu) {
+	b.Menu(func(m *ui.Menu) {
 		m.MaxWidth(340)
 		m.Item(i18n.T("这里显示哪个路由组的出口：", "Show the exit of:")).Disabled(true)
 		for _, r := range u.heroChoices() {
@@ -423,6 +423,9 @@ func (u *UI) heroExpanded(c *ui.Context, p *pal, w float32) {
 	sc := ui.Scroll(c.Key("hero-scroll")).Grow(1).Basis(0).MinHeight(0)
 	st := ui.Local(sc, "scroll", func() ui.ScrollState { return ui.ScrollState{} })
 	sc.TrackScroll(st).Children(func() {
+		was := shareScroll
+		shareScroll = st // the shared pieces in it go as far as it scrolls
+		defer func() { shareScroll = was }()
 		head := ui.ButtonBase(c.Key("hero-head")).Column().AlignItems(ui.Stretch).Padding(18, 26, 14, 26).Background(p.paper).
 			BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Cursor(ui.CursorDefault).Role(ui.RoleGroup).OnClick(shut) // its × says how to close, to a screen reader
 		head.Children(func() {

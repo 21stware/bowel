@@ -179,7 +179,11 @@ func (u *UI) appNoteView(c *ui.Context, p *pal, app string) {
 		ui.Text(c, note).FontSize(12).TextColor(p.ink).Grow(1).Basis(0).MinWidth(0)
 		if routes.UsesWebKit(app) {
 			btn(c.Key("use-webkit"), p, i18n.T("改用 WebKit 网络进程", "Use the WebKit process")).OnClick(func() {
-				st.rule, st.ruleErr, st.conflict, st.focusRule = routes.WebKitProcess, "", nil, true
+				// The process in the app's place among those picked.
+				if i := slices.Index(st.apps, app); i >= 0 {
+					st.apps = slices.Compact(slices.Replace(slices.Clone(st.apps), i, i+1, routes.WebKitProcess))
+				}
+				st.rule, st.ruleErr, st.conflict = routes.WebKitProcess, "", nil
 			})
 		}
 	})

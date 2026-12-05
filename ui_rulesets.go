@@ -240,8 +240,8 @@ func (u *UI) ruleSetBody(c *ui.Context, p *pal, s routes.Service) {
 	ui.Column(c).Children(func() {
 		for _, l := range v.Preview {
 			ui.Row(c.Key(l.Text)).Gap(10).Padding(5, 0).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+				kindMark(c, p.mute, l.Kind)
 				ui.Text(c, l.Shown()).Font(actMono).FontSize(12.5).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
-				ui.Text(c, routes.KindName(l.Kind)).FontSize(11).TextColor(p.mute).NoWrap().Shrink(0)
 			})
 		}
 	})

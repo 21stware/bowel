@@ -773,17 +773,10 @@ func TestRegionMenus(t *testing.T) {
 		u.home.x, u.home.sub = "routes", "ai"
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-		if err := tt.Click("地区 全部"); err != nil {
-			t.Fatalf("no 地区 menu: %v: %q", err, tt.Texts())
-		}
-		tt.Advance(time.Second)
-		if m := tt.Menu(); !slices.Contains(m, "TW") || !slices.Contains(m, "调整常用地区…") {
+		chooseScope(t, tt, "地区", "TW")
+		if m := menuOf(t, tt, "地区 TW"); !slices.Contains(m, "TW") || !slices.Contains(m, "调整常用地区…") {
 			t.Errorf("the range's regions: %q", m)
 		}
-		if err := tt.ChooseMenuItem("TW"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Advance(time.Second)
 		if q := u.policy("ai"); !slices.Equal(q.Regions, []string{"TW"}) {
 			t.Errorf("range after choosing TW: %v", q.Regions)
 		}
@@ -791,19 +784,12 @@ func TestRegionMenus(t *testing.T) {
 		u.setStrategy("ai", routes.ModeFixed)
 		tt.Frame()
 		tt.Advance(time.Second)
-		if err := tt.Click("全部地区"); err != nil {
-			t.Fatalf("no region filter: %v: %q", err, tt.Texts())
-		}
-		tt.Advance(time.Second)
-		m := tt.Menu()
+		chooseScope(t, tt, "地区", "🇹🇼 TW")
+		m := menuOf(t, tt, "地区 🇹🇼 TW")
 		if !slices.Contains(m, "🇹🇼 TW") || !slices.Contains(m, "未知") && !slices.Contains(m, "Unknown") {
 			t.Errorf("the filter's regions: %q", m)
 		}
 		shot(t, tt, "region-menu"+map[bool]string{false: "", true: "-dark"}[dark])
-		if err := tt.ChooseMenuItem("🇹🇼 TW"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Advance(time.Second)
 		if u.home.region != "TW" || !tt.HasText("🇹🇼 TW") || !tt.HasText("台北 01") || tt.HasText("香港 02") {
 			t.Errorf("filtered to TW: region %q, %q", u.home.region, tt.Texts())
 		}
@@ -962,13 +948,13 @@ func TestBoardSaysWhatTunIsForBesideItsSwitch(t *testing.T) {
 	}
 }
 
-// The card has the room to name one such app.
+// The card doesn't explain what TUN takes: its title and switch say it.
 func TestTakeoverCardNamesAnAppThatIgnoresTheSystemProxy(t *testing.T) {
 	u := fixtureUI()
 	u.home.x = "hero"
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	if !tt.HasText("所有应用，包括不认系统代理的，比如 EA App") {
+	if tt.HasText("所有应用，包括不认系统代理的，比如 EA App") || !tt.HasText("TUN") {
 		t.Errorf("TUN's line in the card: %q", tt.Texts())
 	}
 }

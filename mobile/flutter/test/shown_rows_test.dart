@@ -157,7 +157,7 @@ Widget _row(AppState app, {String node = '', required String route, bool front =
 
 Widget _card(AppState app) => Directionality(
       textDirection: TextDirection.ltr,
-      child: Skin(
+      child: Localizations(locale: const Locale('en'), delegates: const [DefaultMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate], child: Material(type: MaterialType.transparency, child: Skin(
         look: Look.of('paper', false),
         child: Align(
           alignment: Alignment.topLeft,
@@ -171,7 +171,7 @@ Widget _card(AppState app) => Directionality(
             ),
           ),
         ),
-      ),
+      ),))
     );
 
 const _tokyo = {'node': '东京 01${_sep}p1', 'route': 'ai'};

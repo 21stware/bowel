@@ -442,7 +442,7 @@ func stressHome(r *stressReport, tag string, w, h int) {
 	last := ranked[len(ranked)-1].Display
 	// Wheel over the list just under its toolbar: a node's name may be
 	// the exit's too, and then Find lands on the header instead.
-	if box, ok := tt.Find(i18n.T("全部测速", "Test all")); ok {
+	if box, ok := tt.Find(i18n.T("测速", "Test")); ok {
 		for i := 0; i < 400 && !visible(tt, last, w, h); i++ {
 			tt.Wheel(box.X-120, box.Y+box.H+80, 0, 120) // under a row's height of the shortest list
 			tt.Advance(100 * time.Millisecond)

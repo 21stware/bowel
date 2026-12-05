@@ -291,6 +291,194 @@ func (u *UI) actActive(field, v string, devs map[string]string) int {
 	return n
 }
 
+// ---- A tab's filter ----
+
+// actSrc is what one tab's filter works on: its words, its conditions,
+// the fields they can be about and the values those take. 连接, 日志 and
+// 设备 each have one; the bar, its chips and its popover are the same.
+type actSrc struct {
+	key     string // put before the bar's keys, "" for the connections
+	q       *string
+	conds   *[]actCond
+	fields  []actField
+	options func(field string) []actOpt
+	// count is how many items have value v of field, and countFmt says
+	// it in the list of values ("%d 个活跃").
+	count    func(field, v string) int
+	countFmt func(n int) string
+	label    string // the bar's name, for assistive technology
+	example  string // the last line of the list of fields
+	note     func(field string) string
+	swatch   func(p *pal, field, v string) (ui.Color, bool)
+	busiest  func(field string) bool // list field's values busiest first
+}
+
+func (s *actSrc) field(id string) actField {
+	for _, f := range s.fields {
+		if f.id == id {
+			return f
+		}
+	}
+	return actField{id: id, zh: id, en: id}
+}
+
+func (s *actSrc) has(id string) bool {
+	return slices.ContainsFunc(s.fields, func(f actField) bool { return f.id == id })
+}
+
+func (s *actSrc) cond(field string) *actCond { return condIn(*s.conds, field) }
+
+func condIn(conds []actCond, field string) *actCond {
+	for i := range conds {
+		if conds[i].Field == field {
+			return &conds[i]
+		}
+	}
+	return nil
+}
+
+// setCond makes field's condition values (是), or takes it out when there
+// are none.
+func (s *actSrc) setCond(field string, values ...string) {
+	*s.conds = slices.DeleteFunc(*s.conds, func(c actCond) bool { return c.Field == field })
+	if len(values) > 0 {
+		*s.conds = append(*s.conds, actCond{Field: field, Values: values})
+	}
+}
+
+// toggle puts v in field's condition or takes it out; a condition left
+// without values goes. A new condition is 不是 when *neg says so, which
+// it then clears.
+func (s *actSrc) toggle(field, v string, neg *bool) {
+	c := s.cond(field)
+	if c == nil {
+		*s.conds = append(*s.conds, actCond{Field: field, Neg: *neg, Values: []string{v}})
+		*neg = false
+		return
+	}
+	if i := slices.Index(c.Values, v); i >= 0 {
+		c.Values = slices.Delete(c.Values, i, i+1)
+	} else {
+		c.Values = append(c.Values, v)
+	}
+	if len(c.Values) == 0 {
+		s.setCond(field)
+	}
+}
+
+// filtered says whether the words or a condition narrow the tab.
+func (s *actSrc) filtered() bool { return len(*s.conds) > 0 || strings.TrimSpace(*s.q) != "" }
+
+// opts are the values field can take, and those chosen, which a chip
+// must still find.
+func (s *actSrc) opts(field string) []actOpt {
+	out := s.options(field)
+	if c := s.cond(field); c != nil {
+		for _, v := range c.Values {
+			if !slices.ContainsFunc(out, func(o actOpt) bool { return o.v == v }) {
+				out = append(out, actOpt{v, v})
+			}
+		}
+	}
+	return out
+}
+
+// optLabel is what the interface calls value v of field.
+func (s *actSrc) optLabel(field, v string) string {
+	for _, o := range s.opts(field) {
+		if o.v == v {
+			return o.label
+		}
+	}
+	return v
+}
+
+// placeholder names the keys the bar takes.
+func (s *actSrc) placeholder(chips bool) string {
+	var keys []string
+	for _, f := range s.fields {
+		keys = append(keys, f.keys[0]+":")
+	}
+	if chips {
+		return i18n.T("再加关键字，或 ", "More words, or ") + strings.Join(keys, " ")
+	}
+	return i18n.T("搜索关键字，或按字段 ", "Search, or by field ") + strings.Join(keys, " ")
+}
+
+// actWordsMatch says whether hay, in lower case, holds every word of q.
+func actWordsMatch(hay, q string) bool {
+	for _, t := range strings.Fields(strings.ToLower(q)) {
+		if !strings.Contains(hay, t) {
+			return false
+		}
+	}
+	return true
+}
+
+// actCondsHold says whether an item meets every condition of conds that
+// is about one of fields; has says whether it has value v of a field.
+func actCondsHold(conds []actCond, has func(field, v string) bool) bool {
+	for _, cd := range conds {
+		hit := slices.ContainsFunc(cd.Values, func(v string) bool { return has(cd.Field, v) })
+		if hit == cd.Neg {
+			return false
+		}
+	}
+	return true
+}
+
+// mark is the swatch before value v of field, where it has one.
+func (s *actSrc) mark(p *pal, field, v string) (ui.Color, bool) {
+	if s.swatch == nil {
+		return ui.Color{}, false
+	}
+	return s.swatch(p, field, v)
+}
+
+// actConnSrc is the connections' filter.
+func (u *UI) actConnSrc() *actSrc {
+	a := &u.act
+	devs := u.actDevNames()
+	s := &actSrc{
+		q: &a.q, conds: &a.conds, options: u.actOptions,
+		count:    func(f, v string) int { return u.actActive(f, v, devs) },
+		countFmt: func(n int) string { return fmt.Sprintf(i18n.T("%d 个活跃", "%d active"), n) },
+		label:    i18n.T("筛选连接", "Filter connections"),
+		example:  i18n.T("也可以直接在框里输入，比如 route:游戏 或 app:cur", "Or type in the bar, as route:game or app:cur"),
+		note: func(f string) string {
+			if f == "src" {
+				return i18n.T("本机是这台电脑上的应用，其余是经过网关的设备", "This computer is its own apps; the rest are devices through the gateway")
+			}
+			return ""
+		},
+		busiest: func(f string) bool { return f == "route" },
+	}
+	s.swatch = u.actRouteSwatch("route", false)
+	for _, id := range actFieldIDs() {
+		s.fields = append(s.fields, actFieldOf(id))
+	}
+	return s
+}
+
+// actRouteSwatch marks the values of field, route groups, with their
+// colour: by id, or by name when byName.
+func (u *UI) actRouteSwatch(field string, byName bool) func(p *pal, f, v string) (ui.Color, bool) {
+	return func(p *pal, f, v string) (ui.Color, bool) {
+		if f != field {
+			return ui.Color{}, false
+		}
+		if byName {
+			for _, r := range u.snap.Routes {
+				if r.Name == v {
+					return p.routeColor(r.ID), true
+				}
+			}
+			return ui.Color{}, false
+		}
+		return p.routeColor(v), true
+	}
+}
+
 // ---- What typing offers ----
 
 // actSug is an offer under the bar: the words as they are, a field, or a
@@ -299,8 +487,11 @@ type actSug struct {
 	kind, field, v, label, key string
 }
 
-// actSuggest is what the words in the bar offer.
-func (u *UI) actSuggest(q string) []actSug {
+// actSuggest is what the words in the connections' bar offer.
+func (u *UI) actSuggest(q string) []actSug { return u.actConnSrc().suggest(q) }
+
+// suggest is what the words in the bar offer.
+func (s *actSrc) suggest(q string) []actSug {
 	t := strings.TrimSpace(q)
 	if t == "" {
 		return nil
@@ -314,18 +505,18 @@ func (u *UI) actSuggest(q string) []actSug {
 	words := strings.Fields(t)
 	last := words[len(words)-1]
 	if k, rest, ok := strings.Cut(strings.ReplaceAll(last, "：", ":"), ":"); ok {
-		for _, id := range actFieldIDs() {
-			if !slices.Contains(actFieldOf(id).keys, strings.ToLower(k)) {
+		for _, f := range s.fields {
+			if !slices.Contains(f.keys, strings.ToLower(k)) {
 				continue
 			}
 			out := []actSug{kw}
 			rest = strings.ToLower(rest)
-			for _, o := range u.actOptions(id) {
+			for _, o := range s.opts(f.id) {
 				if len(out) > 9 {
 					break
 				}
 				if rest == "" || strings.Contains(strings.ToLower(o.label), rest) {
-					out = append(out, val(id, o.v, o.label))
+					out = append(out, val(f.id, o.v, o.label))
 				}
 			}
 			return out
@@ -333,17 +524,16 @@ func (u *UI) actSuggest(q string) []actSug {
 	}
 	out := []actSug{kw}
 	lt := strings.ToLower(last)
-	for _, id := range actFieldIDs() {
-		f := actFieldOf(id)
+	for _, f := range s.fields {
 		if strings.Contains(strings.ToLower(f.title()), lt) || slices.ContainsFunc(f.keys, func(k string) bool { return strings.HasPrefix(k, lt) }) {
-			out = append(out, actSug{kind: "field", field: id, label: f.title(), key: "f:" + id})
+			out = append(out, actSug{kind: "field", field: f.id, label: f.title(), key: "f:" + f.id})
 		}
 	}
 	n := 0
-	for _, id := range actFieldIDs() {
-		for _, o := range u.actOptions(id) {
+	for _, f := range s.fields {
+		for _, o := range s.opts(f.id) {
 			if n < 8 && strings.Contains(strings.ToLower(o.label), lt) {
-				out = append(out, val(id, o.v, o.label))
+				out = append(out, val(f.id, o.v, o.label))
 				n++
 			}
 		}
@@ -352,21 +542,21 @@ func (u *UI) actSuggest(q string) []actSug {
 }
 
 // actPick takes what the combobox chose.
-func (u *UI) actPick(key string, sugs []actSug) {
+func (u *UI) actPick(s *actSrc, key string, sugs []actSug) {
 	a := &u.act
-	for _, s := range sugs {
-		if s.key != key {
+	for _, sg := range sugs {
+		if sg.key != key {
 			continue
 		}
-		switch s.kind {
+		switch sg.kind {
 		case "field":
-			a.q = actDropLast(a.q)
-			a.pop, a.popField, a.popPill, a.popQ, a.popNeg = true, s.field, false, "", false
+			*s.q = actDropLast(*s.q)
+			a.pop, a.popField, a.popPill, a.popQ, a.popNeg = true, sg.field, false, "", false
 		case "val":
-			if c := a.cond(s.field); c == nil || !slices.Contains(c.Values, s.v) {
-				a.toggleValue(s.field, s.v)
+			if c := s.cond(sg.field); c == nil || !slices.Contains(c.Values, sg.v) {
+				s.toggle(sg.field, sg.v, &a.popNeg)
 			}
-			a.q = actDropLast(a.q)
+			*s.q = actDropLast(*s.q)
 		}
 		return
 	}
@@ -382,76 +572,106 @@ func actDropLast(q string) string {
 	return strings.Join(w[:len(w)-1], " ")
 }
 
-// actPlaceholder names the keys the bar takes.
+// actPlaceholder names the keys the connections' bar takes.
 func actPlaceholder(chips bool) string {
-	var keys []string
+	s := actSrc{}
 	for _, id := range actFieldIDs() {
-		keys = append(keys, actFieldOf(id).keys[0]+":")
+		s.fields = append(s.fields, actFieldOf(id))
 	}
-	if chips {
-		return i18n.T("再加关键字，或 ", "More words, or ") + strings.Join(keys, " ")
-	}
-	return i18n.T("搜索关键字，或按字段 ", "Search, or by field ") + strings.Join(keys, " ")
+	return s.placeholder(chips)
 }
 
 // ---- The bar ----
 
 func (u *UI) actFilterBar(c *ui.Context, p *pal) {
-	a := &u.act
-	devs := u.actDevNames()
+	// The filter, and at its right where an address would go.
+	u.actBar(c, p, u.actConnSrc(), func() { u.addressTester(c, p) }, func() { u.actResultHead(c, p) })
+}
+
+// actBar is the bar under a tab's head, the same on every tab: the
+// filter, with what goes at its right; then the result's line.
+func (u *UI) actBar(c *ui.Context, p *pal, s *actSrc, right, result func()) {
 	ui.Column(c).Padding(0, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
-		// The filter, and at its right where an address would go.
 		ui.Row(c).Gap(8).AlignItems(ui.Start).Margin(10, 0, 8, 0).Children(func() {
-			bar := ui.Row(c.Key("fbar")).Wrap().GapX(6).GapY(4).AlignItems(ui.Center).Padding(3, 4, 3, 10).
+			bar := ui.Row(c.Key(s.key+"fbar")).Wrap().GapX(6).GapY(4).AlignItems(ui.Center).Padding(3, 4, 3, 10).
 				MinHeight(34).Radius(p.r(9)).Border(1, p.hair).Background(p.card).Grow(1).Basis(0).MinWidth(0)
 			var input ui.Element
 			bar.Children(func() {
-				for _, cd := range slices.Clone(a.conds) {
-					if cd.Field == "src" && !gatewaySupported() {
-						continue
+				for _, cd := range slices.Clone(*s.conds) {
+					if s.has(cd.Field) {
+						u.actChip(c, p, s, cd)
 					}
-					u.actChip(c, p, cd, devs)
 				}
-				input = u.actFilterInput(c, p)
-				u.actAddButton(c, p, devs)
+				input = u.actFilterInput(c, p, s)
+				u.actAddButton(c, p, s)
 			})
 			if input.Focused() {
 				bar.BorderColor(p.ink)
 			}
-			u.addressTester(c, p)
+			if right != nil {
+				right()
+			}
 		})
-		u.actResultHead(c, p)
+		result()
+	})
+}
+
+// actResultLine is a tab's line under its filter: what it keeps, in
+// words, what can be done with exactly that and 清除筛选; at its right the
+// view, as the connections' status.
+func actResultLine(c *ui.Context, p *pal, s *actSrc, n int, word string, actions func(), view func()) {
+	ui.Row(c).Gap(14).Padding(0, 0, 10, 0).MinHeight(28).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Gap(12).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+			ui.Row(c).Gap(4).AlignItems(ui.Baseline).Shrink(0).Children(func() {
+				if s.filtered() {
+					p.word(c, i18n.T("筛选出", "Showing")).FontSize(13).TextColor(p.ink2).NoWrap()
+				}
+				disp(ui.Text(c, fmt.Sprint(n)), p).FontSize(18).FontWeight(700).FontFeatures("tnum").TextColor(p.ink).NoWrap()
+				p.word(c, word).FontSize(13).TextColor(p.ink2).NoWrap()
+			})
+			if actions != nil {
+				actions()
+			}
+			if s.filtered() {
+				clr := ui.ButtonBase(c.Key(s.key + "clear")).Shrink(0).OnClick(func() { *s.q, *s.conds = "", nil })
+				col := p.mute
+				if clr.Hovered() {
+					col = p.ink
+				}
+				clr.Children(func() { p.word(c, i18n.T("清除筛选", "Clear filter")).FontSize(12).TextColor(col).NoWrap() })
+			}
+		})
+		view()
 	})
 }
 
 // actFilterInput is where the words go: a combobox whose offers are
 // actSuggest's. Backspace in it while empty takes the last chip out.
-func (u *UI) actFilterInput(c *ui.Context, p *pal) ui.Element {
+func (u *UI) actFilterInput(c *ui.Context, p *pal, s *actSrc) ui.Element {
 	a := &u.act
-	cb := ui.ComboboxBase(c.Key("fq"), &a.q)
+	cb := ui.ComboboxBase(c.Key(s.key+"fq"), s.q)
 	// The suggestions closing while the bar keeps the focus, and nothing
 	// chosen (asked below), was Escape: it clears the words too.
 	escaped := a.sugOpen && !cb.Open() && cb.Input.Focused()
 	cb.Input.Grow(1).MinWidth(200).Padding(4, 2).FontSize(12.5).TextColor(p.ink).
-		Placeholder(actPlaceholder(len(a.conds) > 0)).Label(i18n.T("筛选连接", "Filter connections"))
+		Placeholder(s.placeholder(len(*s.conds) > 0)).Label(s.label)
 	// The editor takes Backspace for itself, so it is caught before it.
 	cb.Input.OnTextKey(func(k ui.TextKey) bool {
 		if k.Mods != 0 {
 			return false
 		}
 		switch {
-		case k.Key == ui.KeyBackspace && k.Text() == "" && len(a.conds) > 0:
-			a.conds = a.conds[:len(a.conds)-1]
+		case k.Key == ui.KeyBackspace && k.Text() == "" && len(*s.conds) > 0:
+			*s.conds = (*s.conds)[:len(*s.conds)-1]
 			return true
 		}
 		return false
 	})
 	// Escape clears the words, as the search field this replaced did.
-	if cb.Input.Shortcut(0, ui.KeyEscape) && a.q != "" {
-		a.q = ""
+	if cb.Input.Shortcut(0, ui.KeyEscape) && *s.q != "" {
+		*s.q = ""
 	}
-	sugs := u.actSuggest(a.q)
-	devs := u.actDevNames()
+	sugs := s.suggest(*s.q)
 	// Words that match no field or value are a search, which Enter or
 	// nothing at all makes: no list for them, so Escape clears them.
 	if !slices.ContainsFunc(sugs, func(s actSug) bool { return s.kind != "kw" }) {
@@ -464,35 +684,35 @@ func (u *UI) actFilterInput(c *ui.Context, p *pal) ui.Element {
 			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, .16)).MinWidth(340)
 		ui.Scroll(c.Key("sugs")).MaxHeight(actSelectMaxHeight).Children(func() {
 			last := ""
-			for _, s := range sugs {
-				if s.kind != last && s.kind != "kw" {
+			for _, sg := range sugs {
+				if sg.kind != last && sg.kind != "kw" {
 					head := i18n.T("筛选为", "Filter to")
-					if s.kind == "field" {
+					if sg.kind == "field" {
 						head = i18n.T("按字段筛选", "By field")
 					}
 					p.word(c, head).FontSize(10).FontWeight(600).LetterSpacing(.8).TextColor(p.mute).Padding(8, 8, 3, 8)
 				}
-				last = s.kind
-				item := u.actMenuRow(cb.Item(s.key), p)
+				last = sg.kind
+				item := u.actMenuRow(cb.Item(sg.key), p)
 				item.Children(func() {
-					switch s.kind {
+					switch sg.kind {
 					case "kw":
 						p.word(c, i18n.T("关键字", "Words")).FontSize(10.5).TextColor(p.mute).Width(52).Shrink(0)
-						ui.Text(c, fmt.Sprintf(i18n.T("搜索 “%s”", "Search “%s”"), s.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…")
+						ui.Text(c, fmt.Sprintf(i18n.T("搜索 “%s”", "Search “%s”"), sg.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…")
 						ui.Text(c, "↵").FontSize(11).TextColor(p.faint)
 					case "field":
 						p.word(c, i18n.T("字段", "Field")).FontSize(10.5).TextColor(p.mute).Width(52).Shrink(0)
-						ui.Text(c, fmt.Sprintf(i18n.T("按 %s 筛选…", "Filter by %s…"), s.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0)
+						ui.Text(c, fmt.Sprintf(i18n.T("按 %s 筛选…", "Filter by %s…"), sg.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0)
 						chevronRight(c, p.faint)
 					default:
-						p.word(c, actFieldOf(s.field).title()).FontSize(10.5).TextColor(p.mute).Width(52).Shrink(0)
-						if s.field == "route" {
-							swatch(c, p.routeColor(s.v), 8).Shrink(0)
+						p.word(c, s.field(sg.field).title()).FontSize(10.5).TextColor(p.mute).Width(52).Shrink(0)
+						if col, ok := s.mark(p, sg.field, sg.v); ok {
+							swatch(c, col, 8).Shrink(0)
 						}
-						p.lab(ui.Text(c, s.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…")
-						if cd := a.cond(s.field); cd != nil && slices.Contains(cd.Values, s.v) {
+						p.lab(ui.Text(c, sg.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…")
+						if cd := s.cond(sg.field); cd != nil && slices.Contains(cd.Values, sg.v) {
 							ui.Text(c, "✓").FontSize(12).FontWeight(700).TextColor(p.good)
-						} else if n := u.actActive(s.field, s.v, devs); n > 0 {
+						} else if n := s.count(sg.field, sg.v); n > 0 {
 							ui.Text(c, fmt.Sprint(n)).FontSize(11).FontFeatures("tnum").TextColor(p.mute)
 						}
 					}
@@ -501,9 +721,9 @@ func (u *UI) actFilterInput(c *ui.Context, p *pal) ui.Element {
 		})
 	})
 	if key, ok := cb.Chosen(); ok {
-		u.actPick(key, sugs)
+		u.actPick(s, key, sugs)
 	} else if escaped {
-		a.q = ""
+		*s.q = ""
 	}
 	a.sugOpen = cb.Open()
 	return cb.Input
@@ -528,12 +748,12 @@ func chevronRight(c *ui.Context, col ui.Color) {
 }
 
 // actChip is one condition: a press edits it, × takes it out.
-func (u *UI) actChip(c *ui.Context, p *pal, cd actCond, devs map[string]string) {
+func (u *UI) actChip(c *ui.Context, p *pal, s *actSrc, cd actCond) {
 	a := &u.act
-	f := actFieldOf(cd.Field)
+	f := s.field(cd.Field)
 	var labels []string
 	for _, v := range cd.Values {
-		labels = append(labels, u.actOptLabel(cd.Field, v))
+		labels = append(labels, s.optLabel(cd.Field, v))
 	}
 	shown := strings.Join(labels, "、")
 	more := ""
@@ -541,7 +761,7 @@ func (u *UI) actChip(c *ui.Context, p *pal, cd actCond, devs map[string]string) 
 		shown, more = strings.Join(labels[:2], "、"), fmt.Sprintf(" +%d", len(labels)-2)
 	}
 	open := a.pop && a.popPill && a.popField == cd.Field
-	chip := ui.Row(c.Key("chip:"+cd.Field)).AlignItems(ui.Center).Radius(p.r(6)).Background(p.hair2).Border(1, p.hair).MaxWidth(360).Shrink(1).MinWidth(0)
+	chip := ui.Row(c.Key(s.key+"chip:"+cd.Field)).AlignItems(ui.Center).Radius(p.r(6)).Background(p.hair2).Border(1, p.hair).MaxWidth(360).Shrink(1).MinWidth(0)
 	if open {
 		chip.Border(1.5, p.ink)
 	}
@@ -569,7 +789,7 @@ func (u *UI) actChip(c *ui.Context, p *pal, cd actCond, devs map[string]string) 
 		x := ui.ButtonBase(c.Key("x")).Padding(0, 7, 0, 3).FillHeight().AlignItems(ui.Center).
 			Label(i18n.T("去掉这个条件", "Remove this condition")).Tooltip(i18n.T("去掉这个条件", "Remove this condition")).
 			OnClick(func() {
-				a.setCond(cd.Field)
+				s.setCond(cd.Field)
 				if a.popField == cd.Field {
 					a.pop = false
 				}
@@ -580,17 +800,17 @@ func (u *UI) actChip(c *ui.Context, p *pal, cd actCond, devs map[string]string) 
 		}
 		x.Children(func() { ui.Text(c, "×").FontSize(13).TextColor(col) })
 		if open {
-			u.actPopover(c, p, chip, devs)
+			u.actPopover(c, p, s, chip)
 		}
 	})
 }
 
 // actAddButton is ＋ 筛选, and the popover it opens: the fields, then a
 // field's values.
-func (u *UI) actAddButton(c *ui.Context, p *pal, devs map[string]string) {
+func (u *UI) actAddButton(c *ui.Context, p *pal, s *actSrc) {
 	a := &u.act
 	open := a.pop && !a.popPill
-	b := ui.ButtonBase(c.Key("fadd")).Padding(3, 9).Margin(0, 0, 0, 0).Radius(p.r(6)).Shrink(0).OnClick(func() {
+	b := ui.ButtonBase(c.Key(s.key+"fadd")).Padding(3, 9).Margin(0, 0, 0, 0).Radius(p.r(6)).Shrink(0).OnClick(func() {
 		if open {
 			a.pop = false
 			return
@@ -606,37 +826,37 @@ func (u *UI) actAddButton(c *ui.Context, p *pal, devs map[string]string) {
 		p.word(c, i18n.T("＋ 筛选", "＋ Filter")).FontSize(12).FontWeight(600).TextColor(col).NoWrap()
 	})
 	if open {
-		u.actPopover(c, p, b, devs)
+		u.actPopover(c, p, s, b)
 	}
 }
 
 // actPopover is the filter's popover under anchor: the fields while none
 // is chosen, else the chosen field's values to tick.
-func (u *UI) actPopover(c *ui.Context, p *pal, anchor ui.Element, devs map[string]string) {
+func (u *UI) actPopover(c *ui.Context, p *pal, s *actSrc, anchor ui.Element) {
 	a := &u.act
-	ui.PopoverBase(c.Key("fpop"), anchor, &a.pop, func(panel ui.Element) {
+	ui.PopoverBase(c.Key(s.key+"fpop"), anchor, &a.pop, func(panel ui.Element) {
 		panel.Margin(6, 0, 0, 0).Padding(6).Radius(p.r(10)).Background(p.sheet).Border(1, p.hair).
 			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, .16)).Width(290)
 		if a.popField == "" {
-			u.actFieldList(c, p)
+			u.actFieldList(c, p, s)
 			return
 		}
-		u.actValueList(c, p, devs)
+		u.actValueList(c, p, s)
 	})
 }
 
-func (u *UI) actFieldList(c *ui.Context, p *pal) {
+func (u *UI) actFieldList(c *ui.Context, p *pal, s *actSrc) {
 	a := &u.act
 	ui.Column(c).Children(func() {
-		for _, id := range actFieldIDs() {
-			f := actFieldOf(id)
-			hint := fmt.Sprintf(i18n.T("%d 个", "%d"), len(u.actOptions(id)))
-			if cd := a.cond(id); cd != nil {
+		for _, f := range s.fields {
+			id := f.id
+			hint := fmt.Sprintf(i18n.T("%d 个", "%d"), len(s.opts(id)))
+			if cd := s.cond(id); cd != nil {
 				hint = fmt.Sprintf(i18n.T("已选 %d 项", "%d chosen"), len(cd.Values))
 			}
 			row := u.actMenuRow(ui.ButtonBase(c.Key("field:"+id)), p).OnClick(func() {
 				a.popField, a.popQ, a.popNeg = id, "", false
-				if a.cond(id) != nil {
+				if s.cond(id) != nil {
 					a.popPill = true // hang it from its chip
 				}
 			})
@@ -646,21 +866,21 @@ func (u *UI) actFieldList(c *ui.Context, p *pal) {
 				chevronRight(c, p.faint)
 			})
 		}
-		ui.Text(c, i18n.T("也可以直接在框里输入，比如 route:游戏 或 app:cur", "Or type in the bar, as route:game or app:cur")).
+		ui.Text(c, s.example).
 			FontSize(11).TextColor(p.mute).Padding(8, 8, 4, 8).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Margin(4, 0, 0, 0)
 	})
 }
 
-func (u *UI) actValueList(c *ui.Context, p *pal, devs map[string]string) {
+func (u *UI) actValueList(c *ui.Context, p *pal, s *actSrc) {
 	a := &u.act
 	field := a.popField
-	f := actFieldOf(field)
-	cd := a.cond(field)
-	opts := u.actOptions(field)
-	if field == "route" { // the busiest first: a long list of groups, most idle
+	f := s.field(field)
+	cd := s.cond(field)
+	opts := s.opts(field)
+	if s.busiest != nil && s.busiest(field) { // a long list of groups, most idle
 		n := map[string]int{}
 		for _, o := range opts {
-			n[o.v] = u.actActive(field, o.v, devs)
+			n[o.v] = s.count(field, o.v)
 		}
 		sort.SliceStable(opts, func(i, j int) bool { return n[opts[i].v] > n[opts[j].v] })
 	}
@@ -682,7 +902,7 @@ func (u *UI) actValueList(c *ui.Context, p *pal, devs map[string]string) {
 			}
 		})
 		if len(opts) > 8 {
-			ui.SearchField(c.Key("popq"), &a.popQ).Placeholder(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).
+			ui.SearchField(c.Key(s.key+"popq"), &a.popQ).Placeholder(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).
 				Label(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).AutoFocus().Margin(0, 2, 6, 2)
 		}
 		q := strings.ToLower(strings.TrimSpace(a.popQ))
@@ -694,23 +914,22 @@ func (u *UI) actValueList(c *ui.Context, p *pal, devs map[string]string) {
 				}
 				shown = true
 				on := cd != nil && slices.Contains(cd.Values, o.v)
-				row := u.actMenuRow(ui.ButtonBase(c.Key("val:"+o.v)), p).Label(o.label).OnClick(func() { a.toggleValue(field, o.v) })
+				row := u.actMenuRow(ui.ButtonBase(c.Key("val:"+o.v)), p).Label(o.label).OnClick(func() { s.toggle(field, o.v, &a.popNeg) })
 				row.Children(func() {
 					box := ui.Box(c).Size(14, 14).Shrink(0).Radius(p.r(4)).Border(1, p.faint).Justify(ui.Center).AlignItems(ui.Center)
 					if on {
 						box.Background(p.ink).Border(0, p.ink).Children(func() { ui.Text(c, "✓").FontSize(10).FontWeight(700).TextColor(p.paper) })
 					}
-					if field == "route" {
-						swatch(c, p.routeColor(o.v), 8).Shrink(0)
+					if col, ok := s.mark(p, field, o.v); ok {
+						swatch(c, col, 8).Shrink(0)
 					}
 					t := p.lab(ui.Text(c, o.label)).FontSize(12).TextColor(p.ink2).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…")
 					if on {
 						t.TextColor(p.ink).FontWeight(600)
 					}
-					n := u.actActive(field, o.v, devs)
 					label := "—"
-					if n > 0 {
-						label = fmt.Sprintf(i18n.T("%d 个活跃", "%d active"), n)
+					if n := s.count(field, o.v); n > 0 {
+						label = s.countFmt(n)
 					}
 					ui.Text(c, label).FontSize(11).FontFeatures("tnum").TextColor(p.mute).NoWrap()
 				})
@@ -720,14 +939,14 @@ func (u *UI) actValueList(c *ui.Context, p *pal, devs map[string]string) {
 			}
 		})
 		note := ""
-		if field == "src" {
-			note = i18n.T("本机是这台电脑上的应用，其余是经过网关的设备", "This computer is its own apps; the rest are devices through the gateway")
+		if s.note != nil {
+			note = s.note(field)
 		}
 		if note != "" || cd != nil {
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(8, 8, 2, 8).Margin(4, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
 				ui.Text(c, note).FontSize(11).TextColor(p.mute).Grow(1).MinWidth(0)
 				if cd != nil {
-					link(c.Key("clear-cond"), p, i18n.T("清除", "Clear"), func() { a.setCond(field); a.pop = false })
+					link(c.Key("clear-cond"), p, i18n.T("清除", "Clear"), func() { s.setCond(field); a.pop = false })
 				}
 			})
 		}

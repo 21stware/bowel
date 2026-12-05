@@ -361,12 +361,15 @@ class Chip extends StatelessWidget {
 enum BtnKind { accent, outline, quiet, danger, plain }
 
 class Btn extends StatelessWidget {
-  const Btn(this.text, {super.key, required this.onTap, this.kind = BtnKind.quiet, this.minH = 40, this.padH = 14, this.fontSize = 14, this.leading, this.expand = false, this.child});
+  const Btn(this.text, {super.key, required this.onTap, this.kind = BtnKind.quiet, this.minH = 40, this.padH = 14, this.fontSize = 14, this.leading, this.expand = false, this.child, this.radius = 20});
 
   final String text;
   final VoidCallback? onTap;
   final BtnKind kind;
   final double minH, padH, fontSize;
+
+  /// Its corners: a pill, or a field's beside one.
+  final double radius;
   final Widget? leading;
   final bool expand;
 
@@ -385,7 +388,7 @@ class Btn extends StatelessWidget {
     };
     return Tap(
       onTap: onTap,
-      radius: 20,
+      radius: radius,
       look: FocusLook.invert,
       child: Builder(builder: (context) {
         final lit = focusLit(context);
@@ -401,7 +404,7 @@ class Btn extends StatelessWidget {
           alignment: expand ? Alignment.center : null,
           decoration: BoxDecoration(
             color: lit ? inv.fill : (wrap ? null : bg),
-            borderRadius: l.br(20),
+            borderRadius: l.br(radius),
             border: kind == BtnKind.outline ? Border.all(color: l.ink, width: 1.5) : null,
             boxShadow: kind == BtnKind.accent && !lit ? l.lit : const [],
           ),
@@ -416,8 +419,8 @@ class Btn extends StatelessWidget {
             ),
           ),
         );
-        if (wrap) return Wrapped(fill: bg!, radius: l.r(20), seed: seedOf(text), child: box);
-        return bg == null && kind != BtnKind.outline ? box : SnowCapped(seed: seedOf(text), radius: l.r(20), child: box);
+        if (wrap) return Wrapped(fill: bg!, radius: l.r(radius), seed: seedOf(text), child: box);
+        return bg == null && kind != BtnKind.outline ? box : SnowCapped(seed: seedOf(text), radius: l.r(radius), child: box);
       }),
     );
   }

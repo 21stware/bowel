@@ -42,12 +42,15 @@ func (u *UI) addressTester(c *ui.Context, p *pal) {
 	all := routes.Build(s.Routing, s.Rules)
 	// One width whatever the answer, so the filter beside it keeps still:
 	// the label, the field, and the answer in what is left.
-	ui.Row(c.Key("tester")).Shrink(0).Width(testerW).Height(34).Padding(0, 4, 0, 12).Gap(8).AlignItems(ui.Center).Radius(p.r(9)).Background(p.card).Border(1, p.hair).Children(func() {
+	// One box, as the filter beside it: the field inside has no frame of
+	// its own, and its focus shows on the box's.
+	bar := ui.Row(c.Key("tester")).Shrink(0).Width(testerW).Height(34).Padding(0, space1, 0, space3).Gap(space2).AlignItems(ui.Center).Radius(p.r(9)).Background(p.card).Border(1, p.hair)
+	bar.Children(func() {
 		ui.Text(c, i18n.T("测试", "Test")).FontSize(12).FontWeight(600).TextColor(p.ink2).NoWrap().Shrink(0)
-		f := ui.TextInput(c.Key("test"), &u.routes.test).Label(i18n.T("测试地址", "Address to test")).Placeholder(i18n.T("域名或 IP", "Domain or IP")).
-			Height(26).Padding(0, 8).Radius(p.r(6)).Background(p.paper).Border(1, p.hair).FontSize(12.5).Font(actMono).Width(172).Shrink(0)
+		f := ui.TextInputBase(c.Key("test"), &u.routes.test).Label(i18n.T("测试地址", "Address to test")).Placeholder(i18n.T("域名或 IP", "Domain or IP")).
+			Padding(4, 2).FontSize(12.5).TextColor(p.ink).Width(172).Shrink(0)
 		if f.Focused() {
-			f.BorderColor(p.ink2)
+			bar.BorderColor(p.ink2)
 		}
 		ui.Row(c).Grow(1).Basis(0).MinWidth(0).Justify(ui.End).AlignItems(ui.Center).Children(func() { u.testerPath(c, p, s, all) })
 	})

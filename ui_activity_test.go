@@ -421,7 +421,7 @@ func TestActivityLogs(t *testing.T) {
 		if !hasTextPart(tt, "东京 02 健康检查超时") || !tt.HasText("WARN") || !tt.HasText("ERR") {
 			t.Errorf("logs: %q", tt.Texts())
 		}
-		if err := tt.Click("错误"); err != nil {
+		if err := tt.Click("错误 2"); err != nil {
 			t.Fatal(err)
 		}
 		if n := len(u.act.filteredLogs()); n != 2 || hasTextPart(tt, "健康检查") {
@@ -431,6 +431,35 @@ func TestActivityLogs(t *testing.T) {
 		if n := len(u.act.filteredLogs()); n != 2 {
 			t.Errorf("dns keeps %d lines", n)
 		}
+		// The log's filter is the connections': conditions as chips, and
+		// the level's numbers follow it.
+		u.act.logQ = ""
+		u.act.logConds = []actCond{{Field: "kind", Values: []string{"DNS"}}}
+		if n := len(u.act.filteredLogs()); n != 2 || u.act.levelCounts()["debug"] != 2 || u.act.levelCounts()["info"] != 0 {
+			t.Errorf("kind DNS keeps %d lines, counts %v", n, u.act.levelCounts())
+		}
+		u.act.logConds = []actCond{{Field: "app", Values: []string{"Arc"}}, {Field: "kind", Neg: true, Values: []string{"UDP"}}}
+		if n := len(u.act.filteredLogs()); n != 2 {
+			t.Errorf("app Arc keeps %d lines", n)
+		}
+		if !slices.ContainsFunc(u.actLogSrc().suggest("kind:"), func(s actSug) bool { return s.v == "DNS" }) {
+			t.Errorf("kind: offers %v", u.actLogSrc().suggest("kind:"))
+		}
+		u.act.logConds = nil
+		tt.Frame()
+		if err := tt.Click("＋ 筛选"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		if !tt.HasText("类型") || !tt.HasText("路由组") {
+			t.Errorf("the log's ＋ 筛选 lists %q", tt.Texts())
+		}
+		shot(t, tt, "activity-logs-filter"+suffix)
+		u.act.pop = false
+		u.act.logConds = []actCond{{Field: "kind", Values: []string{"TCP"}}, {Field: "app", Neg: true, Values: []string{"Arc"}}}
+		tt.Frame()
+		shot(t, tt, "activity-logs-chips"+suffix)
+		u.act.logConds = nil
 		if dark {
 			u.act.logTab, u.act.logQ = false, ""
 			u.act.open = "c01"

@@ -603,34 +603,17 @@ func (u *UI) provGroupSelect(c *ui.Context, p *pal) {
 	words := provGroupWords()
 	cur := pr.group
 	shown := words[max(0, slices.Index(provGroupVals, cur))]
-	sel := ui.SelectBase(c.Key("group"), &cur)
-	sel.Trigger.Row().Gap(6).Padding(5, 9).Radius(p.r(8)).Border(1, p.hair).Background(p.card).AlignItems(ui.Center).Shrink(0).Label(i18n.T("分组", "Group")).Children(func() {
+	b := ui.ButtonBase(c.Key("group")).Row().Gap(6).Padding(5, 9).Radius(p.r(8)).Border(1, p.hair).Background(p.card).AlignItems(ui.Center).Shrink(0).Label(i18n.T("分组", "Group"))
+	if b.Hovered() {
+		b.BorderColor(p.ink)
+	}
+	b.Children(func() {
 		ui.Text(c, shown).FontSize(12).TextColor(p.ink).NoWrap()
 		chevron(c, p.mute, false)
 	})
-	if sel.Open() {
-		pr.popup = true
-	}
-	if sel.Trigger.Hovered() || sel.Open() {
-		sel.Trigger.BorderColor(p.ink)
-	}
-	sel.Popup(func(panel ui.Element) {
-		panel.Margin(4, 0, 0, 0).Padding(4).Radius(p.r(9)).Background(p.sheet).Border(1, p.hair).
-			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).MinWidth(130)
-		for i, v := range provGroupVals {
-			it := sel.Item(v).Padding(5, 10).Radius(p.r(6))
-			if it.Highlighted() {
-				it.Background(p.hair2)
-			}
-			it.Children(func() {
-				w := ui.Text(c, words[i]).FontSize(12).TextColor(p.ink)
-				if v == pr.group {
-					w.FontWeight(700)
-				}
-			})
-		}
-	})
-	if sel.Trigger.Changed() {
+	changed := false
+	b.Menu(func(m *ui.Menu) { radioItems(m, &cur, provGroupVals, words, &changed) })
+	if changed {
 		pr.group = cur
 	}
 }

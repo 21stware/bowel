@@ -352,7 +352,7 @@ func (u *UI) provAddBtn(c *ui.Context, p *pal, click func()) {
 	if adding {
 		label = i18n.T("添加中…", "Adding…")
 	}
-	b := ui.ButtonBase(c).Height(36).MinWidth(84).Padding(0, 18).Justify(ui.Center).Radius(p.r(999)).Background(p.accent).Label(i18n.T("添加", "Add"))
+	b := ui.ButtonBase(c).Height(barH).MinWidth(84).Padding(0, 18).Justify(ui.Center).Radius(p.r(999)).Background(p.accent).Label(i18n.T("添加", "Add"))
 	fg := p.onAccent
 	switch empty := strings.TrimSpace(u.prov.input) == "" && !adding; {
 	case empty && p.console:
@@ -746,7 +746,7 @@ func (u *UI) provHeader(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView
 				} else {
 					name := ui.ButtonBase(c.Key("name")).Label(i18n.T("重命名", "Rename")).Tooltip(i18n.T("点击重命名", "Click to rename")).Shrink(1).MinWidth(0).MaxWidth(340)
 					name.OnClick(func() { pr.renaming, pr.newName = pv.ID, pv.Name }).Children(func() {
-						t := shimmer(disp(ui.Text(c, pv.Name), p).FontSize(24).FontWeight(700).TextColor(p.ink).SingleLine(), busy, p)
+						t := shimmer(disp(ui.Text(c, pv.Name), p).FontSize(textPage).FontWeight(700).TextColor(p.ink).SingleLine(), busy, p)
 						if name.Hovered() {
 							t.DottedUnderline()
 						}
@@ -889,35 +889,18 @@ func (u *UI) provAuto(c *ui.Context, p *pal, pv ProviderView) {
 	for i, h := range hours {
 		opts[i] = provAutoWord(h)
 	}
-	sel := ui.SelectBase(c.Key("auto"), &cur)
-	sel.Trigger.Row().Gap(5).Padding(3, 7).Radius(p.r(7)).Border(1, p.hair2).AlignItems(ui.Center).Shrink(0).Label(i18n.T("自动更新", "Auto update")).Children(func() {
+	b := ui.ButtonBase(c.Key("auto")).Row().Gap(5).Height(buttonH).Padding(0, 9).Radius(p.r(7)).Border(1, p.hair2).AlignItems(ui.Center).Shrink(0).Label(i18n.T("自动更新", "Auto update"))
+	if b.Hovered() {
+		b.BorderColor(p.ink)
+	}
+	b.Children(func() {
 		ui.Text(c, i18n.T("自动更新", "Auto-update")).FontSize(11.5).TextColor(p.mute).NoWrap()
 		ui.Text(c, cur).FontSize(12).FontWeight(600).TextColor(p.ink).NoWrap()
 		chevron(c, p.mute, false)
 	})
-	if sel.Open() {
-		u.prov.popup = true
-	}
-	if sel.Trigger.Hovered() || sel.Open() {
-		sel.Trigger.BorderColor(p.ink)
-	}
-	sel.Popup(func(panel ui.Element) {
-		panel.Margin(4, 0, 0, 0).Padding(4).Radius(p.r(9)).Background(p.sheet).Border(1, p.hair).
-			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).MinWidth(130)
-		for _, o := range opts {
-			it := sel.Item(o).Padding(5, 10).Radius(p.r(6))
-			if it.Highlighted() {
-				it.Background(p.hair2)
-			}
-			it.Children(func() {
-				w := ui.Text(c, o).FontSize(12).TextColor(p.ink)
-				if o == provAutoWord(pv.AutoUpdate) {
-					w.FontWeight(700)
-				}
-			})
-		}
-	})
-	if sel.Trigger.Changed() {
+	changed := false
+	b.Menu(func(m *ui.Menu) { radioItems(m, &cur, opts, nil, &changed) })
+	if changed {
 		h := 0
 		if i := slices.Index(opts, cur); i >= 0 {
 			h = hours[i]
@@ -990,7 +973,7 @@ func (u *UI) provMore(c *ui.Context, p *pal, pv ProviderView) {
 	id := pv.ID
 	r := pv.Routing
 	b := btnChevron(c.Key("more"), p, i18n.T("更多", "More"), false).Label(i18n.T("更多", "More"))
-	b.PopoverMenuButton(func(m *ui.Menu) {
+	b.Menu(func(m *ui.Menu) {
 		m.MaxWidth(360)
 		if pv.Source != "" {
 			m.Item(provKindWord(pv.Kind) + " · " + pv.Source).Disabled(true)
@@ -1098,26 +1081,15 @@ func (u *UI) provTestBtn(c *ui.Context, p *pal, pv ProviderView) {
 		})
 		return
 	}
-	b := btnChevron(c.Key("test"), p, i18n.T("测速", "Test"), pr.testOpen).Tooltip(provTestTip(pv))
-	if pr.testOpen {
-		b.BorderColor(p.ink)
-	}
-	b.OnClick(func() { pr.testOpen = !pr.testOpen })
-	ui.PopoverBase(c.Key("test-pop"), b, &pr.testOpen, func(panel ui.Element) {
-		panel.AttachTo(b, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0).Padding(4).Radius(p.r(10)).
-			Background(p.sheet).Border(1, p.hair).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).Width(330)
+	b := btnChevron(c.Key("test"), p, i18n.T("测速", "Test"), false).Tooltip(provTestTip(pv))
+	b.Menu(func(m *ui.Menu) {
 		cur := pr.tid
 		if cur == "" {
 			cur = routes.Default
 		}
 		for _, t := range u.provTargets() {
-			it := ui.ButtonBase(c.Key("t:"+t.route)).Row().Gap(8).AlignItems(ui.Baseline).Padding(8, 10).Radius(p.r(6)).Label(t.verb)
-			if it.Hovered() {
-				it.Background(p.hover)
-			}
 			route := t.route
-			it.OnClick(func() {
-				pr.testOpen = false
+			if m.Item(t.verb).Subtitle(t.host).Checked(route == cur).Chosen() {
 				pr.tid = route
 				if route == routes.Default {
 					pr.tid = ""
@@ -1125,23 +1097,14 @@ func (u *UI) provTestBtn(c *ui.Context, p *pal, pv ProviderView) {
 				if u.app != nil {
 					u.do(func() error { return u.app.testProviderOn(bg(), id, route) })
 				}
-			}).Children(func() {
-				ui.Text(c, t.verb).FontSize(12.5).FontWeight(600).TextColor(p.ink).NoWrap()
-				ui.Text(c, t.host).FontSize(11.5).TextColor(p.mute).SingleLine().Grow(1).Basis(0).MinWidth(0)
-				mark := ui.Text(c, "✓").FontSize(12).TextColor(p.good).Width(12)
-				if t.route != cur {
-					mark.Opacity(0)
-				}
-			})
-		}
-		ui.Column(c).Gap(3).Padding(8, 10, 5, 10).Margin(4, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
-			n := fmt.Sprintf(i18n.T("测 %d 个节点", "Tests %d nodes"), pv.Nodes)
-			if h := len(pv.Hidden); h > 0 {
-				n += fmt.Sprintf(i18n.T("，不使用的 %d 个不测", "; the %d not in use are skipped"), h)
 			}
-			ui.Text(c, n).FontSize(11.5).TextColor(p.mute)
-			ui.Text(c, i18n.T("列表里看得到的节点会自动测连通性", "Nodes on screen are checked for connectivity by themselves")).FontSize(11.5).TextColor(p.mute)
-		})
+		}
+		m.Separator()
+		n := fmt.Sprintf(i18n.T("测 %d 个节点", "Tests %d nodes"), pv.Nodes)
+		if h := len(pv.Hidden); h > 0 {
+			n += fmt.Sprintf(i18n.T("，不使用的 %d 个不测", "; the %d not in use are skipped"), h)
+		}
+		m.Item(n).Subtitle(i18n.T("列表里看得到的节点会自动测连通性", "Nodes on screen are checked for connectivity by themselves")).Disabled(true)
 	})
 }
 
@@ -1258,7 +1221,7 @@ func (u *UI) provRename(id, name string) {
 
 func (u *UI) provEmpty(c *ui.Context, p *pal) {
 	ui.Column(c).Gap(6).Padding(30, 0, 0, 0).MaxWidth(720).Children(func() {
-		disp(ui.Text(c, i18n.T("还没有节点来源", "No node sources yet")), p).FontSize(26).FontWeight(700).TextColor(p.ink)
+		disp(ui.Text(c, i18n.T("还没有节点来源", "No node sources yet")), p).FontSize(textPage).FontWeight(700).TextColor(p.ink)
 		ui.Text(c, i18n.T("粘贴到上面，回车添加。", "Paste one above and press Enter to add it.")).FontSize(13).TextColor(p.mute)
 		ui.Column(c).Margin(18, 0, 0, 0).Children(func() {
 			kinds := [][3]string{

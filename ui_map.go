@@ -767,9 +767,28 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		keepOff = append(keepOff, b.LayoutBounds())
 	}
 	u.home.legendW = 0 // the legend, if drawn, says again
-	if v == "expanded" {
-		ui.Scroll(c.Key("map-routes")).Absolute().Right(18).Top(max(50, 16+statsH+14)).MaxHeight(max(0, box.H-max(50, 16+statsH+14)-18)).Width(270).Gap(8).Children(func() {
-			for _, a := range arcs {
+	// The routes' cards, in the expanded map: they come in one after
+	// another from the right as it opens, and fade as it shuts.
+	since := u.home.shown["map"].since
+	leaving := v != "expanded" && !u.home.cardsAt.IsZero() && c.Now().Sub(since) < cardsOut
+	if v != "expanded" && !leaving {
+		u.home.cardsAt = time.Time{} // gone
+	}
+	if v == "expanded" || leaving {
+		fresh := v == "expanded" && !u.home.cardsAt.Equal(since)
+		gone := float32(1)
+		if leaving {
+			gone = 1 - float32(c.Now().Sub(since))/float32(cardsOut)
+			c.After(16 * time.Millisecond)
+		} else {
+			u.home.cardsAt = since
+		}
+		sc := ui.Scroll(c.Key("map-routes")).Absolute().Right(18).Top(max(50, 16+statsH+14)).MaxHeight(max(0, box.H-max(50, 16+statsH+14)-18)).Width(270).Gap(8)
+		if leaving {
+			sc.Opacity(gone * gone).IgnoreInput(true).AccessHidden(true)
+		}
+		sc.Children(func() {
+			for i, a := range arcs {
 				rid := a.route
 				// A long node name ends in … within the card, the delay
 				// keeps its line at the right, and the card's tooltip
@@ -777,9 +796,17 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				b := ui.ButtonBase(c.Key(rid)).Row().Gap(10).Padding(8, 10).Radius(p.r(8)).Background(p.sheet.Alpha(.88)).Border(1, p.hair).AlignItems(ui.Center).
 					Tooltip(a.node.Display).
 					OnClick(func() { u.home.x, u.home.sub = "routes", rid })
-				if !a.live {
-					b.Opacity(.4)
+				in := cardIn
+				in.Delay = cardsAfter + time.Duration(i)*cardStagger
+				if fresh {
+					b.Jump("in", 0)
 				}
+				q := b.AnimateTo("in", 1, in)
+				op := q
+				if !a.live {
+					op *= .4
+				}
+				b.Opacity(op).Translate(18*(1-q), 0)
 				var nameEl, delayEl ui.Element
 				var traced int
 				b.Children(func() {
@@ -808,10 +835,13 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				if cardTrace != nil && traced == 2 {
 					cardTrace(rid, nameEl.LayoutBounds(), delayEl.LayoutBounds())
 				}
-				keepOff = append(keepOff, b.LayoutBounds())
+				if !leaving {
+					keepOff = append(keepOff, b.LayoutBounds())
+				}
 			}
 		})
-	} else if !small && on {
+	}
+	if v != "expanded" && !small && on {
 		var rows []ui.Rect
 		defer func() {
 			if legendTrace != nil {
@@ -962,3 +992,13 @@ func (m *mapMark) box(p *pal) ui.Rect {
 func overlap(a, b ui.Rect) float32 {
 	return max(0, min(a.X+a.W, b.X+b.W)-max(a.X, b.X)) * max(0, min(a.Y+a.H, b.Y+b.H)-max(a.Y, b.Y))
 }
+
+// How the expanded map's cards come and go: each a little after the one
+// above it, once the map has room for them, and all at once on the way out.
+var cardIn = ui.Animation{Duration: 360 * time.Millisecond, Ease: ui.CubicBezier(.32, .86, .22, 1)}
+
+const (
+	cardsAfter  = 120 * time.Millisecond
+	cardStagger = 40 * time.Millisecond
+	cardsOut    = 140 * time.Millisecond
+)

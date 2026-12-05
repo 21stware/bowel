@@ -884,7 +884,7 @@ func (u *UI) fixRoute(id string) {
 
 // kicker is the small spaced label above a section.
 func kicker(c *ui.Context, p *pal, s string) ui.Element {
-	return p.word(c, s).FontSize(10.5).FontWeight(600).LetterSpacing(1.5).TextColor(p.mute)
+	return p.word(c, s).FontSize(textLabel).FontWeight(600).LetterSpacing(1.5).TextColor(p.mute)
 }
 
 // pageHead is the head of a list page (活动, 提供商): kicker, big count

@@ -220,9 +220,9 @@ void main() {
     final (app, _) = await _open(tester, const Size(960, 540));
     await _press(tester, LogicalKeyboardKey.arrowDown, times: 2);
     await _press(tester, LogicalKeyboardKey.select);
-    await _focusOn(tester, find.descendant(of: find.bySemanticsLabel('搜索节点').last, matching: find.byType(GestureDetector)).first);
+    // the node list's search, always there over the list
+    await _focusOn(tester, find.descendant(of: find.byType(BareField).last, matching: find.byType(GestureDetector)).first);
     await _press(tester, LogicalKeyboardKey.select);
-    expect(app.searching, isTrue);
     expect(_now.context!.findAncestorStateOfType<EditableTextState>(), isNotNull);
 
     await _back(tester);

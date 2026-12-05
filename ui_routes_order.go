@@ -106,18 +106,23 @@ func (u *UI) devItem(c *ui.Context, p *pal) {
 	}
 	b.Tooltip(i18n.T("在设置的「开发者网络」里查看和调整", "See and change it under Developer networks in Settings")).OnClick(u.openDevnet).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			swatch(c, p.faint, 9).Shrink(0)
-			ui.Text(c, i18n.T("开发者网络", "Developer networks")).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
-			ui.Text(c, "›").FontSize(13).TextColor(p.mute).Shrink(0)
+			u.shareMark(c, "devnets", func(c *ui.Context) ui.Element { return swatch(c, p.faint, 9).Shrink(0) })
+			ui.Row(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+				// The board's row's name flies here.
+				u.share(c, routeNameMatch{"devnets"}, "route:devnets", func(c *ui.Context) ui.Element {
+					return ui.Text(c, i18n.T("开发者网络", "Developer networks")).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+				})
+			})
+			u.slideIn(ui.Text(c, "›").FontSize(13).TextColor(p.mute).Shrink(0), fromRight)
 		})
 		line := i18n.T("Tailscale、VPN 和开发环境 · 总在最前，不能拖动", "Tailscale, VPNs, dev setups · always first, fixed")
 		if ts := u.snap.Dev.Env.Tailscale; ts.Installed {
 			line = "Tailscale " + meshWord(u.shownSettings(), ts) + " · " + i18n.T("总在最前", "always first")
 		}
-		ui.Text(c, line).FontSize(11.5).TextColor(p.mute).SingleLine().Margin(0, 0, 0, 17)
+		u.slideIn(ui.Text(c, line).FontSize(11.5).TextColor(p.mute).SingleLine().Margin(0, 0, 0, 17), fromLeft)
 		if n := len(o.ahead); n > 0 {
-			ui.Text(c, fmt.Sprintf(i18n.T("你的 %d 条规则在这些网络里，排在它前面", "%d of your rules are inside them and go before it"), n)).
-				FontSize(11.5).TextColor(p.ink2).SingleLine().Margin(0, 0, 0, 17)
+			u.slideIn(ui.Text(c, fmt.Sprintf(i18n.T("你的 %d 条规则在这些网络里，排在它前面", "%d of your rules are inside them and go before it"), n)).
+				FontSize(11.5).TextColor(p.ink2).SingleLine().Margin(0, 0, 0, 17), fromLeft)
 		}
 	})
 }
