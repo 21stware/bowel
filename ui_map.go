@@ -427,6 +427,17 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	// The skin's map surface holds still where the window is not in use.
 	still := !c.WindowActive()
 	grid := e.AnimateTo("grid", map[bool]float32{true: .6, false: .25}[on], ease)
+	// What the map is drawn on: the cell's paper, or the sheet it opens to.
+	ground := p.paper
+	if v == "expanded" {
+		ground = p.sheet
+	}
+	// plate lays a name on a patch of that ground, so the land's dots and
+	// the lines do not run through its letters.
+	plate := func(s ui.Span) ui.Span {
+		s.Background, s.Radius, s.PaddingX, s.PaddingY = ground.Alpha(.86), p.r(3), 3, 1
+		return s
+	}
 
 	e.Draw(func(pt *ui.Painter, r ui.Rect) {
 		// shift moves what is drawn by a turn of the world (copies).
@@ -480,7 +491,10 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		// between them blurs to nothing; a path of thousands loses some).
 		const d = 2
 		q := pt.Scale()
-		dot := p.ink.Alpha(.62 * grid)
+		// The dots are texture, under every word on the map: as far from
+		// the ground in every skin, 1.6:1 with routes drawn and 1.25:1
+		// without, well under the faintest text's 3:1 and more.
+		dot := toContrast(p.ink, ground, 1+float64(grid))
 		shift = home
 		lx, ly := at(anchorX, anchorY)
 		landDots(pr, r, pitch, lx, ly, func(x, y float32) {
@@ -590,7 +604,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			if !on {
 				col = p.faint
 			}
-			youName := ui.Span{Text: p.cap(i18n.T("你", "You")), Font: p.labelFace(), Size: 13, Weight: 700, Color: col}
+			youName := plate(ui.Span{Text: p.cap(i18n.T("你", "You")), Font: p.labelFace(), Size: 13, Weight: 700, Color: col})
 			yw, yh := pt.MeasureText(0, youName)
 			taken := append(slices.Clone(keepOff), ui.Rect{X: ox - 8, Y: oy - 8, W: 16, H: 16}, ui.Rect{X: ox + 9, Y: oy - 22, W: yw, H: yh})
 			for _, m := range marks {
@@ -642,7 +656,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 					ring.Circle(tx, ty, 9).Dash(0, 2, 3)
 					pt.StrokePath(&ring, 1.5, p.warn)
 					if !small {
-						span := ui.Span{Text: m.label, Font: p.font, Size: 12, Weight: 700, Color: p.warn}
+						span := plate(ui.Span{Text: m.label, Font: p.font, Size: 12, Weight: 700, Color: p.warn})
 						lw, lh := pt.MeasureText(0, span)
 						b := place(14, lw, lh)
 						pt.RichText(b.X, b.Y, 0, span)
@@ -650,7 +664,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 					continue
 				}
 				if p.marker != "" {
-					skinMarker(pt, p, tx, ty, m.label, m.head, small, place)
+					skinMarker(pt, p, ground, tx, ty, m.label, m.head, small, place)
 					continue
 				}
 				rad := float32(4)
@@ -666,11 +680,11 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				}
 				pt.StrokePath(ring.Circle(tx, ty, rad), w, p.ink)
 				if !small || m.head {
-					size, weight := float32(11.5), 500
+					size, weight := float32(11.5), 600
 					if m.head {
 						size, weight = 13, 700
 					}
-					span := ui.Span{Text: m.label, Font: p.font, Size: size, Weight: weight, Color: p.ink}
+					span := plate(ui.Span{Text: m.label, Font: p.font, Size: size, Weight: weight, Color: p.ink})
 					lw, lh := pt.MeasureText(0, span)
 					b := place(10, lw, lh)
 					pt.RichText(b.X, b.Y, 0, span)
@@ -720,7 +734,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		}
 	}
 	if !small {
-		t := ui.Text(c, caption).FontSize(11).TextColor(p.mute).Absolute().Left(20).Top(16).MaxWidth(box.W - 40)
+		// On a patch of the ground, as the names are: the dots run under it.
+		t := ui.Text(c, caption).FontSize(11).TextColor(p.mute).Absolute().Left(16).Top(14).MaxWidth(box.W-32).
+			Padding(2, 4).Radius(p.r(3)).Background(ground.Alpha(.86))
 		keepOff = append(keepOff, t.LayoutBounds())
 	}
 	if v == "expanded" {
@@ -828,7 +844,7 @@ func itoa(n int) string {
 // The exit in use takes the theme color: its box and its name, or the
 // block its name stands on. place puts the name, framed, gap DIPs beside
 // the mark, or where it is clear.
-func skinMarker(pt *ui.Painter, p *pal, tx, ty float32, label string, head, small bool, place func(gap, w, h float32) ui.Rect) {
+func skinMarker(pt *ui.Painter, p *pal, ground ui.Color, tx, ty float32, label string, head, small bool, place func(gap, w, h float32) ui.Rect) {
 	side := float32(12)
 	if head {
 		side = 16
@@ -868,6 +884,10 @@ func skinMarker(pt *ui.Painter, p *pal, tx, ty float32, label string, head, smal
 		pt.Stroke(frame, p.hair, 0, 1)
 	case head:
 		span.Color = p.accentLine
+	}
+	if !cross {
+		// On a patch of the map's ground, as the round marks' names are.
+		pt.Fill(ui.Rect{X: frame.X - 3, Y: frame.Y - 1, W: frame.W + 6, H: frame.H + 2}, ground.Alpha(.86), p.r(3))
 	}
 	pt.RichText(frame.X+padX, frame.Y+padY, 0, span)
 }
