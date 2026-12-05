@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -722,24 +721,8 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		}
 	})
 
-	// Caption and legend.
-	live := 0
-	for _, a := range arcs {
-		if a.live {
-			live++
-		}
-	}
-	caption := i18n.T("开始接管后，这里会画出流量去往的出口。", "Once takeover starts, the exits your traffic goes to are drawn here.")
-	if on && len(arcs) == 0 {
-		caption = i18n.T("还没有节点：添加提供商后，这里会画出流量去往的出口。", "No nodes yet: add a provider and the exits your traffic goes to are drawn here.")
-	} else if on {
-		caption = strings.ReplaceAll(i18n.T("从你出发的 {n} 条线路　线越粗流量越大，光点是正在传输的数据。", "{n} routes from you · thicker lines carry more traffic, dots are data on the move."), "{n}", itoa(live))
-		if v == "expanded" {
-			caption = i18n.T("出口地图　拖动平移 · 捏合缩放 · 轻点收起", "Exit map · drag to pan · pinch to zoom · tap to close")
-		}
-	}
-	// The stats at the top right, where there is room for them beside the
-	// caption; the caption keeps left of them as last laid out.
+	// The stats at the top right; the speed keeps left of them as last
+	// laid out.
 	capW := box.W * .62
 	var statsH float32
 	if !small && box.W >= 420 {
@@ -754,27 +737,27 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		keepOff = append(keepOff, st)
 	}
 	if !small {
-		// What it is and how fast traffic moves now, at the top left.
-		t := ui.Column(c.Key("map-caption")).Absolute().Left(20).Top(16).MaxWidth(capW).Gap(6).IgnoreInput(true).Children(func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Baseline).Children(func() {
-				kicker(c, p, i18n.T("分析 · 此刻", "Analysis · Now")).Shrink(0)
-				ui.Text(c, caption).FontSize(11).TextColor(p.mute).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
-			})
-			if v != "expanded" {
+		// How fast traffic moves now, at the top left; expanded, it sits
+		// under the map.
+		if v != "expanded" {
+			t := ui.Column(c.Key("map-speed")).Absolute().Left(20).Top(16).MaxWidth(capW).IgnoreInput(true).Children(func() {
 				u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element { return speedLine(c, p, u.tick) })
-			}
-		})
-		keepOff = append(keepOff, t.LayoutBounds())
+			})
+			keepOff = append(keepOff, t.LayoutBounds())
+		}
 	} else {
-		t := ui.Text(c, "↓ "+fmtRate(u.tick.Down)).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(p.ink).
-			Absolute().Left(14).Top(10).NoWrap().IgnoreInput(true)
+		// The same piece as the board's speed, small: it shrinks into
+		// the strip rather than one going and another coming.
+		t := u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element {
+			return ui.Text(c, "↓ "+fmtRate(u.tick.Down)).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(p.ink).NoWrap()
+		}).Absolute().Left(14).Top(10).IgnoreInput(true)
 		keepOff = append(keepOff, t.LayoutBounds())
 	}
 	// The traffic of the last minute along the bottom, by route color.
 	bars := !small && v != "expanded"
 	if bars {
 		b := ui.Column(c.Key("map-bars")).Absolute().Left(20).Right(min(box.W*.4, 170)).Bottom(12).Gap(5).IgnoreInput(true).Children(func() {
-			u.trafficBars(c, p, 60).Height(34)
+			u.sharedBars(c, p, 34)
 			ui.Row(c).Children(func() {
 				t := u.tick
 				ui.Text(c, fmt.Sprintf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t.TodayDown), fmtBytes(t.MonthDown))).FontSize(11).TextColor(p.mute).Grow(1)

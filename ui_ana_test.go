@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -129,9 +130,9 @@ func TestMapStatsKeepClear(t *testing.T) {
 					t.Errorf("%s %v: stats %+v meet the legend's %+v", skin, size, st, l)
 				}
 			}
-			for _, s := range []string{"分析 · 此刻", "今日"} {
-				if r, ok := tt.Find(s); ok && meets(r, st) {
-					t.Errorf("%s %v: %s %+v under the stats %+v", skin, size, s, r, st)
+			for _, a := range tt.AccessAll() {
+				if (strings.HasPrefix(a.Name, "↓ ") || strings.HasPrefix(a.Name, "今日")) && meets(a.Bounds, st) {
+					t.Errorf("%s %v: %s %+v under the stats %+v", skin, size, a.Name, a.Bounds, st)
 				}
 			}
 			if !tt.HasText("平均延迟") || !tt.HasText("3") {

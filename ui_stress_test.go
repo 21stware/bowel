@@ -358,8 +358,8 @@ func (r *stressReport) write() {
 	r.t.Logf("stress: %d frames, %d findings → %s", r.shots, len(r.found), filepath.Join(r.dir, "report.txt"))
 }
 
-// TestActivityEveryLanguage: the app filter's "all apps" is saved in the
-// language the interface showed, and keeps every connection in each.
+// TestActivityEveryLanguage: with no condition, every language keeps
+// every active connection.
 func TestActivityEveryLanguage(t *testing.T) {
 	defer i18n.Set("zh")
 	for _, lang := range i18n.Languages {
@@ -368,7 +368,7 @@ func TestActivityEveryLanguage(t *testing.T) {
 		tt := ui.NewTester(u.view, 1060, 760)
 		tt.Advance(time.Second)
 		if n := len(u.actFiltered()); n != 13 {
-			t.Errorf("%s: %d active connections show, want 13 (app filter %q)", lang, n, u.act.app)
+			t.Errorf("%s: %d active connections show, want 13 (conditions %+v)", lang, n, u.act.conds)
 		}
 		if !hasTextPart(tt, "registry-1.docker.io") {
 			t.Errorf("%s: the list is empty", lang)

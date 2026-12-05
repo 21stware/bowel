@@ -144,7 +144,6 @@ func (a *App) shutdown() {
 		a.mu.Unlock()
 		stopMCP()
 		stopCLI()
-		a.lanPage.close()
 		// A restart for an update leaves the core, the system proxy, the
 		// system's DNS servers and the gateway as they are, for the new
 		// version to take over.

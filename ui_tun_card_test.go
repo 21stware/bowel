@@ -247,8 +247,8 @@ func TestTunCardStrictRoute(t *testing.T) {
 	shot(t, tt, "tun-card-strict-forced")
 }
 
-// TestTunCardOff: with TUN off the card says what goes round Bowel
-// without it, keeps the first-time authorization hint, and the options
+// TestTunCardOff: with TUN off the card keeps the first-time
+// authorization hint, and the options
 // can still be set; Block STUN needs TUN and is greyed.
 func TestTunCardOff(t *testing.T) {
 	defer i18n.Set(i18n.Lang())
@@ -256,7 +256,7 @@ func TestTunCardOff(t *testing.T) {
 	u := tunCardUI(func(s *settings.Settings) { s.Tun = false })
 	u.snap.Takeover.Tun = Entry{Status: "install"}
 	tt := tunCardAt(t, u)
-	for _, want := range []string{"命令行、Docker 和游戏不认系统代理", tunInstallHint(), "需要 TUN"} {
+	for _, want := range []string{tunInstallHint(), "需要 TUN"} {
 		if !tt.HasText(want) {
 			t.Errorf("no %q: %q", want, tt.Texts())
 		}

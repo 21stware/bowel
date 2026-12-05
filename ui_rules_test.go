@@ -59,11 +59,12 @@ func TestRoutesShowMine(t *testing.T) {
 		t.Errorf("no count of the user's rules: %q", tt.Texts())
 	}
 	shot(t, tt, "home-routes-mine")
-	if err := tt.Click("管理路由组 →"); err != nil {
-		t.Fatal(err)
-	}
-	if u.page != "routes" || u.routes.group != "ai" {
-		t.Errorf("管理路由组 went to %q", u.page)
+	// 路由组, the tab, is gone: what led there opens the group here.
+	u.page = "activity"
+	u.openRoutes("ai", "")
+	tt.Advance(time.Second)
+	if u.page != "home" || u.home.x != "routes" || u.home.sub != "ai" || u.routes.group != "ai" {
+		t.Errorf("openRoutes went to %q, %q/%q", u.page, u.home.x, u.home.sub)
 	}
 }
 

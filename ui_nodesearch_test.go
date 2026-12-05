@@ -116,6 +116,7 @@ func sourceOrderUI() *UI {
 	u := routesFixture()
 	u.page = "home"
 	u.home.x, u.home.sub = "routes", "media"
+	u.home.dtab = "" // the group's strategy
 	hk := &Place{Country: "HK", City: "香港", Flag: "🇭🇰"}
 	jp := &Place{Country: "JP", City: "东京", Flag: "🇯🇵"}
 	sg := &Place{Country: "SG", City: "新加坡", Flag: "🇸🇬"}
@@ -216,9 +217,7 @@ func TestNodeSourceOrderPickingFreezesAndRebuilds(t *testing.T) {
 	u.home.sortBy = "name"
 	tt := ui.NewTester(u.view, 1060, 1200)
 	tt.Advance(time.Second)
-	if err := tt.Click("挑选…"); err != nil {
-		t.Fatal(err)
-	}
+	startPicking(t, tt, "全部")
 	tt.Frame()
 	nameOrder := []string{"a-2", "b-2", "a-1", "b-1"}
 	if got := sourceRows(tt, u); !slices.Equal(got, nameOrder) {

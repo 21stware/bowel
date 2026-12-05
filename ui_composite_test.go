@@ -1,8 +1,8 @@
 package main
 
 import (
-	"fmt"
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -39,14 +39,18 @@ func TestCompositeRow(t *testing.T) {
 	u := compositeFixture()
 	tt := ui.NewTesterWith(u.view, 1060, 900, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	for _, s := range []string{"复合节点…", "复合节点 · 入口 机场 A · 自动最快 → 落地 家宽", "当前入口", "香港 03 IPLC"} {
+	if !tt.HasText("创建复合节点…") || !tt.HasText("家宽") {
+		t.Errorf("list lacks the composite node: %q", tt.Texts())
+	}
+	if err := tt.Click("家宽"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	for _, s := range []string{"复合节点 · 入口 机场 A · 自动最快 → 落地 家宽", "当前入口", "香港 03 IPLC"} {
 		if !tt.HasText(s) {
-			t.Errorf("list lacks %q: %q", s, tt.Texts())
+			t.Errorf("head lacks %q: %q", s, tt.Texts())
 		}
 	}
-	u.prov.open = "c1"
-	tt.Frame()
-	tt.Advance(time.Second)
 	shot(t, tt, "providers-composite")
 	if !tt.HasText("修改入口和落地") || !tt.HasText("182 ms") {
 		t.Errorf("open row: %q", tt.Texts())
@@ -90,7 +94,7 @@ func TestCompositeDialog(t *testing.T) {
 	u := compositeFixture()
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	if err := tt.Click("复合节点…"); err != nil {
+	if err := tt.Click("创建复合节点…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -195,9 +199,10 @@ func TestCompositeEntryManyNodes(t *testing.T) {
 		name := fmt.Sprintf("东京 · 家宽 · %02d · AnyTLS", i)
 		u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: name, Display: name, Provider: "a", Type: "AnyTLS", UDP: true, History: []int{}})
 	}
+	u.prov.open = "b" // 机场 A's nodes, not in the table behind the dialog
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	if err := tt.Click("复合节点…"); err != nil {
+	if err := tt.Click("创建复合节点…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)

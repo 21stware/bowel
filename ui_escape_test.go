@@ -58,7 +58,7 @@ func TestEscapeInTheLog(t *testing.T) {
 		t.Fatalf("Escape with a connection open: open %q closes %d", u.act.open, u.closes)
 	}
 
-	if err := tt.Click("搜索连接"); err != nil {
+	if err := tt.Click("筛选连接"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -66,11 +66,23 @@ func TestEscapeInTheLog(t *testing.T) {
 	if u.closes != 0 {
 		t.Fatalf("Escape in an empty search field hid the window")
 	}
-	tt.Type("qq")
+	tt.Type("zzzz")
 	tt.Advance(time.Second)
 	escape(tt)
 	if u.act.q != "" || u.closes != 0 {
 		t.Fatalf("Escape in the search field: q %q closes %d, want it cleared", u.act.q, u.closes)
+	}
+	// Words that match a value (the app Arc) list it: Escape clears
+	// them all the same, and the list goes with them.
+	u.act.apply(actFixtureConns(), nil)
+	tt.Type("arc")
+	tt.Advance(time.Second)
+	if !tt.HasText("筛选为") {
+		t.Fatalf("arc suggests nothing: %q", tt.Texts())
+	}
+	escape(tt)
+	if u.act.q != "" || u.closes != 0 || tt.HasText("筛选为") {
+		t.Fatalf("Escape with suggestions: q %q closes %d, want them cleared", u.act.q, u.closes)
 	}
 	escape(tt)
 	if u.closes != 0 {

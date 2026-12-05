@@ -291,7 +291,7 @@ func TestHeader(t *testing.T) {
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	shot(t, tt, "header")
-	tabs := []string{"代理", "日志", "提供商"}
+	tabs := []string{"代理", "活动", "提供商"}
 	var prev ui.Rect
 	for i, s := range tabs {
 		r, ok := tt.Find(s)
@@ -311,11 +311,11 @@ func TestHeader(t *testing.T) {
 		t.Errorf("the issue is not in the title bar's light after the tabs: %+v %v", n, ok)
 	}
 	// A tab switches the page in the same frame: no fade.
-	if err := tt.Click("日志"); err != nil {
+	if err := tt.Click("活动"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if u.page != "activity" || !tt.HasText("内核日志") || tt.HasText("此刻速度") {
+	if u.page != "activity" || !tt.HasText("日志") || !tt.HasText("筛选连接") || tt.HasText("此刻速度") {
 		t.Errorf("page %q after one frame: %q", u.page, tt.Texts())
 	}
 	// The issue's action is in the light's popover.
@@ -366,7 +366,7 @@ func TestNoticeShortens(t *testing.T) {
 				if g, _ := tt.Find("设置"); g != gear {
 					t.Errorf("width %d, issue %d, update %v: 设置 moved from %+v to %+v", w, i, up, gear, g)
 				}
-				tabs, _ := tt.Find("路由组")
+				tabs, _ := tt.Find("提供商")
 				b := statePillBounds(t, tt)
 				if b.X < tabs.X+tabs.W || b.X+b.W > gear.X {
 					t.Errorf("width %d, issue %d, update %v: the light %+v runs past the tabs (to %v) or 设置 (%v)", w, i, up, b, tabs.X+tabs.W, gear.X)
@@ -389,7 +389,7 @@ func TestNoticeShortens(t *testing.T) {
 // the exit's name, go with the cell as it moves and get to their places
 // as its box does, on the same curve, rather than chasing them.
 func TestSharedPiecesKeepUp(t *testing.T) {
-	for _, move := range []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps"} {
+	for _, move := range []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps", ">map", "map>"} {
 		from, to, _ := strings.Cut(move, ">")
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, 1060, 760)
@@ -773,7 +773,7 @@ func TestRegionMenus(t *testing.T) {
 		u.home.x, u.home.sub = "routes", "ai"
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-		if err := tt.Click("全部地区"); err != nil {
+		if err := tt.Click("地区 全部"); err != nil {
 			t.Fatalf("no 地区 menu: %v: %q", err, tt.Texts())
 		}
 		tt.Advance(time.Second)
@@ -921,7 +921,7 @@ func TestHomeBackInPlace(t *testing.T) {
 	if low := settled[2]; low.Y < 800-736+500 {
 		t.Fatalf("the board doesn't use the window's height: 刚刚 at %v", low)
 	}
-	u.page = "routes"
+	u.page = "activity"
 	tt.Frame()
 	tt.Advance(time.Second)
 	u.page = "home"

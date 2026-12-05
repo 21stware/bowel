@@ -90,13 +90,13 @@ func TestBandwidthOfTheRowsShown(t *testing.T) {
 	}
 
 	// 自动最快 with its range set to HK.
-	chooseIn(t, tt, "全部地区", "HK")
+	chooseIn(t, tt, "地区 全部", "HK")
 	if got := planned("range"); !slices.Equal(got, hk) {
 		t.Errorf("with the range HK the test takes %q, want %q", got, hk)
 	}
 
 	// 固定节点, the list filtered to HK: the range is 自动最快's alone.
-	chooseIn(t, tt, "HK", "全部地区") // the range back to every region
+	chooseIn(t, tt, "地区 HK", "全部地区") // the range back to every region
 	if err := tt.Click("选定节点"); err != nil {
 		t.Fatal(err)
 	}
@@ -151,10 +151,7 @@ func TestChooseByDownload(t *testing.T) {
 	if !tt.HasText("选法") || tt.HasText("每 12 小时") {
 		t.Fatalf("by-download row: %q", tt.Texts())
 	}
-	if err := tt.Click("下载速度"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
+	chooseIn(t, tt, "选法 延迟", "每 12 小时")
 	if q := u.policy("media"); q.DownloadEvery != defaultDownloadEvery || !q.ByDownload() {
 		t.Fatalf("policy %+v", q)
 	}
@@ -173,10 +170,7 @@ func TestChooseByDownload(t *testing.T) {
 	shot(t, tt, "bandwidth-round-dialog")
 	u.home.bwOpen = false
 	tt.Frame()
-	if err := tt.Click("每 6 小时"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
+	chooseIn(t, tt, "选法 下载速度 · 每 12 小时", "每 6 小时")
 	if q := u.policy("media"); q.DownloadEvery != 6 {
 		t.Fatalf("every %d", q.DownloadEvery)
 	}
@@ -197,10 +191,7 @@ func TestChooseByDownload(t *testing.T) {
 	}
 	shot(t, tt, "bandwidth-by-download")
 
-	if err := tt.Click("延迟"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
+	chooseIn(t, tt, "选法 下载速度 · 每 6 小时", "延迟最低")
 	if q := u.policy("media"); q.ByDownload() {
 		t.Errorf("back to delay: %+v", q)
 	}

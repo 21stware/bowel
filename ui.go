@@ -29,8 +29,6 @@ import (
 )
 
 type UI struct {
-	// lanq is the QR code of the LAN's setup page, on 谁在用 (ui_lan.go).
-	lanq lanQR
 	// quitOpen: the dialog saying what quitting will break is up.
 	quitOpen bool
 	// stateOpen: the light's popover, with every issue whole, is up;
@@ -363,7 +361,7 @@ func (u *UI) view(c *ui.Context) {
 		c.OnShortcut(ui.Cmd, ui.Key1, func() { u.page = "home" })
 		c.OnShortcut(ui.Cmd, ui.Key2, func() { u.page = "activity" })
 		c.OnShortcut(ui.Cmd, ui.Key3, func() { u.page = "providers" })
-		c.OnShortcut(ui.Cmd, ui.Key4, func() { u.page = "routes" })
+		c.OnShortcut(ui.Cmd, ui.Key4, func() { u.openRoutes("", "") }) // where 路由组 was
 		// ⌘V outside a text field, on another page, with a link or node list on
 		// the clipboard: open Provider with it in the add bar. Provider's own
 		// page handles ⌘V itself.
@@ -386,8 +384,6 @@ func (u *UI) view(c *ui.Context) {
 							u.activityPage(c, p)
 						case "providers":
 							u.providersPage(c, p)
-						case "routes":
-							u.routesPage(c, p)
 						default:
 							u.homePage(c, p)
 						}
@@ -444,9 +440,8 @@ func escAway(c *ui.Context, away func()) {
 // pages are the window's tabs, named in each language.
 var pages = []struct{ id, zh, en string }{
 	{"home", "代理", "Proxy"},
-	{"activity", "日志", "Log"},
+	{"activity", "活动", "Activity"},
 	{"providers", "提供商", "Provider"},
-	{"routes", "路由组", "Routes"},
 }
 
 // titleBarHeight is how tall titleBar is; the pages have the rest of the window.
@@ -833,6 +828,8 @@ func (u *UI) issueAction(action string) {
 	case authorizeNet:
 		u.do(u.app.authorizeNetsetup)
 	case "activity":
+		// An issue's details are in the core's log.
+		u.act.showLogs()
 		u.page = "activity"
 	case "providers":
 		u.page = "providers"
@@ -876,17 +873,11 @@ var openWeb = openURL
 // browse opens one of bowel's own websites in the default browser.
 func (u *UI) browse(url string) { u.do(func() error { return openWeb(url) }) }
 
-// fixRoute opens where a broken group's strategy can be changed: its card
-// when already on 路由组, otherwise the group on 代理.
+// fixRoute opens where a broken group's strategy can be changed: the
+// group, on its strategy, in 代理's routes.
 func (u *UI) fixRoute(id string) {
-	if u.page == "routes" {
-		u.selectGroup(id)
-		u.routes.pol = true
-		return
-	}
-	u.page = "home"
-	u.home.query, u.home.region, u.home.picking = "", "", ""
-	u.home.x, u.home.sub = "routes", id
+	u.openRoutes(id, "")
+	u.home.dtab = ""
 }
 
 // ---- Shared parts ----
@@ -896,7 +887,7 @@ func kicker(c *ui.Context, p *pal, s string) ui.Element {
 	return p.word(c, s).FontSize(10.5).FontWeight(600).LetterSpacing(1.5).TextColor(p.mute)
 }
 
-// pageHead is the head of a list page (日志, 提供商): kicker, big count
+// pageHead is the head of a list page (活动, 提供商): kicker, big count
 // and a muted line beside it, with the page's own controls on the right.
 // One function, so switching between the pages doesn't shift the head.
 // morph animates the count as it changes; leave it off for counts that
@@ -1216,9 +1207,13 @@ func (u *UI) trafficSeen() bool {
 
 // active says whether a route carries traffic in the current mode.
 func (u *UI) active(id string) bool {
-	if !u.snap.Takeover.On {
-		return false
-	}
+	return u.snap.Takeover.On && u.inMode(id)
+}
+
+// inMode says whether the mode lets route id carry traffic, taken over or
+// not: the lists dim only the groups the mode leaves out, so that they
+// stay readable, and can be set up, before anything is taken over.
+func (u *UI) inMode(id string) bool {
 	switch u.snap.Mode {
 	case "global":
 		return id == "default"

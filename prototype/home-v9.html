@@ -1,0 +1,1859 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Bowel · 主页原型 v9</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f6f4ef; --card: #fbfaf7; --sheet: #fdfcf9;
+  --ink: #151413; --ink-2: #3b3936; --mute: #8b877e; --faint: #c2bdb2;
+  --hair: rgba(21,20,19,.11); --hair-2: rgba(21,20,19,.06); --hover: rgba(21,20,19,.035);
+  --board: #dcd8cf;
+  --accent: #6b9a10; --on-accent: #10140a;
+  --signal: #e2462b; --good: #2c9a5a; --warn: #cf8a12;
+  --r-default: #2f5bea; --r-ai: #7a4de0; --r-media: #e0457b; --r-dev: #0e9db1; --r-direct: #9a968c; --r-reject: #4b4945;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+  --desk: radial-gradient(120% 100% at 30% 0%, #d8d3c8 0%, #b9b3a6 100%);
+  --land: rgba(21,20,19,.16);
+  --motion: cubic-bezier(.32,.86,.22,1); /* ui.go: motion, 520ms */
+  --in: cubic-bezier(.4,0,1,1);
+  font: 13px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+:root.dark {
+  color-scheme: dark;
+  --paper: #141413; --card: #1d1c1a; --sheet: #1f1e1c;
+  --ink: #f1eee7; --ink-2: #cfcbc2; --mute: #8e8a81; --faint: #4f4c46;
+  --hair: rgba(241,238,231,.11); --hair-2: rgba(241,238,231,.06); --hover: rgba(241,238,231,.04);
+  --board: #2b2a27;
+  --accent: #a4d04a; --on-accent: #10140a;
+  --signal: #ff5a3c; --good: #3fc07a; --warn: #f0a630;
+  --r-default: #5b80ff; --r-ai: #9a74ff; --r-media: #ff5f93; --r-dev: #22c3d6; --r-direct: #77736b; --r-reject: #b8b3a9;
+  --desk: radial-gradient(120% 100% at 30% 0%, #34312c 0%, #191816 100%);
+  --land: rgba(241,238,231,.15);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--desk); color: var(--ink); overflow: hidden; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; text-align: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+.kicker { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; color: var(--mute); white-space: nowrap; }
+.stage { position: absolute; inset: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+
+/* ---------- window ---------- */
+.window { position: absolute; left: 190px; top: 50px; width: 1060px; height: 730px; background: var(--paper); border-radius: 12px; overflow: hidden; box-shadow: 0 40px 90px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.2); display: flex; flex-direction: column; }
+.titlebar { height: 50px; flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 14px 0 16px; }
+.lights { display: flex; gap: 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; }
+.tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--hair-2); font-size: 13px; position: relative; }
+.tabs .pill { position: absolute; top: 3px; bottom: 3px; border-radius: 7px; background: var(--accent); transition: left .52s var(--motion), width .52s var(--motion); }
+.tab { color: var(--ink-2); padding: 4px 18px; border-radius: 7px; position: relative; z-index: 1; display: inline-flex; gap: 6px; align-items: center; font-weight: 600; transition: color .25s; }
+.tab.on { color: var(--on-accent); }
+.tab .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--warn); }
+.tb-r { display: flex; justify-content: flex-end; gap: 8px; align-items: center; }
+.state { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px; border-radius: 999px; background: var(--hair-2); font-weight: 600; font-size: 12px; color: var(--ink-2); transition: background .3s, color .3s; white-space: nowrap; }
+.state i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); transition: background .3s; }
+.state.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--ink); }
+.state.warn i { background: var(--warn); }
+.state b { color: var(--warn); font-weight: 700; }
+.state.bad { background: color-mix(in srgb, var(--signal) 14%, transparent); color: var(--ink); }
+.state.bad b { color: var(--signal); }
+.state.bad i { background: var(--signal); }
+.state.off i { background: var(--faint); }
+.gear { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--mute); }
+.gear:hover { background: var(--hair-2); color: var(--ink); }
+
+/* ---------- the board ---------- */
+.board { flex: 1; min-height: 0; position: relative; background: var(--board); }
+.cell { position: absolute; overflow: hidden; background: var(--paper); cursor: pointer; transition: left .52s var(--motion), top .52s var(--motion), width .52s var(--motion), height .52s var(--motion), background .3s; }
+.cell:hover { background: color-mix(in srgb, var(--paper) 96.5%, var(--ink)); }
+.cell.x { background: var(--sheet); cursor: default; }
+.view { position: absolute; left: 0; top: 0; }
+.view.leaving { pointer-events: none; animation: fold .2s var(--in) both; z-index: 1; }
+.view.opening { animation: open .52s var(--motion) .11s both; }
+@keyframes fold { to { clip-path: inset(0 0 100% 0); transform: translateY(-6px); } }
+@keyframes open { from { clip-path: inset(0 0 100% 0); transform: translateY(-6px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+.fghost { transform-origin: 0 0; }
+.ghost { position: absolute; left: 0; top: 0; z-index: 5; pointer-events: none; white-space: nowrap; transform-origin: 0 0; }
+.pad { position: absolute; inset: 0; padding: 20px 26px 18px; display: flex; flex-direction: column; }
+
+/* ---------- hero: the control. Is Bowel taking traffic, how, and in which mode ---------- */
+.ctl .krow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ctl .hstate { font-size: 12px; font-weight: 600; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: color .3s; }
+.ctl .hstate::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--good); transition: background .3s; }
+.ctl .hstate.off { color: var(--mute); } .ctl .hstate.off::before { background: var(--faint); }
+.ctl .hstate.bad { color: var(--signal); } .ctl .hstate.bad::before { background: var(--signal); }
+.ctl .hrow { display: flex; align-items: center; gap: 10px; margin-top: 6px; min-width: 0; }
+.ctl .hflag { flex: none; line-height: 1; }
+.ctl .hflag .rgi { font-size: 28px; }
+.ctl .hnode { font-size: 32px; font-weight: 800; letter-spacing: -.02em; line-height: 1.18; white-space: nowrap; min-width: 0; transition: color .3s; }
+.ctl .hnode.off { color: var(--mute); }
+.ctl .hnode.bad, .ctl .hnode.down { color: var(--signal); }
+.ctl .bigswitch { margin-left: auto; }
+.bigswitch { width: 56px; height: 32px; border-radius: 16px; background: var(--faint); position: relative; flex: none; transition: background .3s; }
+.bigswitch::after { content: ""; position: absolute; left: 3px; top: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .45s var(--motion); }
+.bigswitch.on { background: var(--good); }
+.bigswitch.on::after { transform: translateX(24px); }
+.bigswitch.bad { background: var(--signal); }
+.bigswitch.busy { background: linear-gradient(90deg, var(--faint), var(--good), var(--faint)) 0 0 / 200% 100%; animation: shim 1.1s linear infinite; }
+.meth { display: flex; align-items: center; gap: 6px; margin-top: 8px; white-space: nowrap; min-width: 0; }
+.meth button { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--mute); box-shadow: inset 0 0 0 1px var(--hair); transition: background .2s, color .2s, box-shadow .2s; }
+.meth button i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); transition: background .25s; }
+.meth button.on { color: var(--ink); background: var(--hair-2); box-shadow: none; }
+.meth button.on i { background: var(--good); }
+.meth button.bad i { background: var(--signal); }
+.meth button.busy i { animation: blink .7s ease-in-out infinite alternate; background: var(--good); }
+@keyframes blink { from { opacity: .2; } }
+.meth .msub { font-size: 12px; color: var(--mute); margin-left: 4px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ctl .mblock { margin-top: auto; transition: opacity .3s; }
+.ctl .modeSeg { display: flex; }
+.ctl .modeSeg button { flex: 1; text-align: center; padding: 6px 0; font-size: 13.5px; }
+.ctl .mhint { font-size: 12.5px; color: var(--ink-2); margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 6px; height: 19px; }
+.ctl .mhint b { font-weight: 700; }
+.exits { margin-top: 14px; }
+.exits > .kicker { display: block; margin-bottom: 6px; }
+.places { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 14px; }
+.place { display: grid; grid-template-columns: 18px 1fr auto; grid-template-rows: auto 3px; column-gap: 7px; align-items: center; padding: 4px 6px 5px; margin: 0 -6px; border-radius: 7px; font-size: 13px; transition: background .2s, opacity .3s; }
+.place:hover { background: var(--hair-2); }
+.place .pfl { font-size: 14px; line-height: 1; }
+.place .pc { font-weight: 700; white-space: nowrap; }
+.place .pm { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.place .ps { grid-column: 2 / 4; height: 2px; border-radius: 1px; background: var(--hair-2); overflow: hidden; margin-top: 3px; }
+.place .ps i { display: block; height: 100%; background: var(--ink-2); opacity: .5; transition: width .6s var(--motion); }
+.place.down .pc { color: var(--signal); }
+.place.down .ps i { background: var(--signal); opacity: 1; }
+.pmsg { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink-2); display: flex; align-items: center; gap: 10px; min-height: 30px; }
+.pmsg.bad span { color: var(--signal); }
+.pmsg .btn { padding: 4px 11px; font-size: 12px; margin-left: auto; }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); flex: none; }
+.ticks { display: flex; gap: 3px; align-items: flex-end; height: 14px; }
+.ticks i { width: 4px; border-radius: 1px; background: var(--ink-2); }
+.btn { padding: 7px 13px; border-radius: 999px; font-weight: 700; font-size: 13px; box-shadow: inset 0 0 0 1.5px var(--ink); white-space: nowrap; transition: transform .15s var(--motion), background .2s; }
+.btn:active { transform: scale(.97); }
+.btn.solid { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.btn.danger { background: var(--signal); color: #fff; box-shadow: none; }
+.btn:hover { background: var(--hair-2); }
+.btn.solid:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+
+/* control, expanded */
+.sec { padding: 14px 22px 4px; }
+.sec > .kicker { display: block; margin-bottom: 10px; }
+.tkc { padding: 12px 14px; border-radius: 11px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); margin-bottom: 8px; }
+.tkc .th { display: flex; align-items: center; gap: 10px; }
+.tkc .th b { font-size: 15px; }
+.tkc .th small { font-size: 12px; color: var(--mute); flex: 1; }
+.kv { display: grid; grid-template-columns: 70px 1fr; gap: 4px 12px; font-size: 12px; margin-top: 8px; color: var(--ink-2); }
+.kv > span:nth-child(odd) { color: var(--mute); }
+.kv u { color: var(--mute); cursor: pointer; }
+.hx { position: absolute; inset: 0; }
+.hxl { position: absolute; left: 0; top: 0; bottom: 0; width: 400px; }
+.hxl .ctl .mblock { margin-top: 22px; }
+.hxr { position: absolute; left: 400px; right: 0; top: 0; bottom: 0; overflow: auto; overscroll-behavior: contain; border-left: 1px solid var(--hair); padding: 40px 0 16px; }
+.hxr .sec { padding: 8px 18px 6px; }
+.hxr .tkc .th { flex-wrap: wrap; gap: 4px 10px; }
+.hxr .tkc .th .tkst { margin-left: auto; font-size: 12px; }
+.hxr .tkc small { flex: 1 0 100%; order: 3; }
+.hxr .kv { grid-template-columns: 52px 1fr; }
+.mlist { display: flex; flex-direction: column; gap: 4px; }
+.mlist button { display: block; width: 100%; padding: 8px 11px; border-radius: 9px; text-align: left; box-shadow: inset 0 0 0 1px var(--hair-2); transition: box-shadow .25s, background .25s; }
+.mlist b { font-size: 13px; }
+.mlist span { display: block; font-size: 11.5px; color: var(--mute); }
+.mlist button.on { background: var(--sheet); box-shadow: inset 0 0 0 1.5px var(--ink); }
+
+/* ---------- map ---------- */
+.map { position: absolute; inset: 0; }
+.mapslot { position: absolute; inset: 0; }
+#mapstash { position: absolute; left: -9999px; top: 0; width: 661px; height: 481px; visibility: hidden; }
+.map svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.map .land circle { fill: var(--land); }
+.arc { fill: none; stroke-linecap: round; transition: opacity .25s; }
+.arc.draw { animation: draw .9s var(--motion) both; }
+@keyframes draw { from { stroke-dashoffset: var(--len); } to { stroke-dashoffset: 0; } }
+.place-m text, .you text { font: 600 11.5px var(--sans); fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; }
+.place-m circle { fill: var(--paper); stroke: var(--ink); stroke-width: 1.6; }
+.place-m { transition: opacity .25s; }
+.place-m.off { opacity: 0; }
+.you circle { fill: var(--ink); }
+.you .halo { fill: none; stroke: var(--ink); stroke-width: 1; opacity: .25; }
+.mapcap { position: absolute; left: 22px; top: 16px; font-size: 11.5px; color: var(--mute); white-space: nowrap; transition: opacity .2s; }
+.legend { position: absolute; right: 18px; bottom: 14px; display: flex; flex-direction: column; gap: 3px; align-items: flex-end; font-size: 11.5px; color: var(--ink-2); transition: opacity .2s; }
+.legend span { display: flex; align-items: center; gap: 7px; }
+.legend i { width: 14px; height: 2px; border-radius: 1px; }
+
+/* ---------- controls ---------- */
+.seg { display: inline-flex; background: var(--hair-2); border-radius: 8px; padding: 2px; position: relative; }
+.seg .pill { position: absolute; top: 2px; bottom: 2px; border-radius: 6px; background: var(--sheet); box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 0 0 .5px var(--hair); transition: left .52s var(--motion), width .52s var(--motion); }
+.seg button { position: relative; z-index: 1; padding: 4px 13px; border-radius: 6px; font-size: 12.5px; color: var(--mute); font-weight: 600; transition: color .2s; }
+.seg button.on { color: var(--ink); }
+.switch { width: 32px; height: 19px; border-radius: 10px; background: var(--faint); position: relative; flex: none; transition: background .25s; }
+.switch::after { content: ""; position: absolute; left: 2px; top: 2px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.2); transition: transform .38s var(--motion); }
+.switch.on { background: var(--good); }
+.switch.on::after { transform: translateX(13px); }
+.switch.bad { background: var(--signal); }
+.switch.busy { background: linear-gradient(90deg, var(--faint), var(--good), var(--faint)) 0 0 / 200% 100%; animation: shim 1.1s linear infinite; }
+@keyframes shim { to { background-position: -200% 0; } }
+
+/* ---------- 分组策略: one card per route, in matching order ---------- */
+.sharebar { display: flex; gap: 2px; height: 4px; margin-top: 10px; border-radius: 2px; overflow: hidden; }
+.sharebar i { display: block; height: 100%; transition: flex-grow .6s var(--motion), opacity .25s; flex: 0 0 0; min-width: 0; }
+.lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.12fr); gap: 10px; margin-top: 10px; flex: 1; min-height: 0; }
+.route.lane { border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); padding: 10px 12px 10px; display: flex; flex-direction: column; min-width: 0; transition: background .2s, box-shadow .2s, opacity .35s var(--motion); }
+.route.lane:hover { background: var(--sheet); box-shadow: inset 0 0 0 1px var(--faint); }
+.route.lane:not(:last-child)::after { content: "›"; position: absolute; right: -9px; top: 50%; transform: translateY(-50%); width: 8px; text-align: center; color: var(--faint); font-size: 13px; pointer-events: none; }
+.route.lane.fallback { margin-left: 8px; }
+.route.lane:nth-child(4)::after { right: -13px; }
+.lane .lt { display: flex; align-items: center; gap: 7px; font-size: 13px; min-width: 0; }
+.lane .lt .here { margin-left: auto; font-size: 10.5px; font-weight: 600; color: var(--mute); }
+.lane .cov { font-size: 11px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.spk { display: block; width: 100%; flex: 1; min-height: 12px; margin: 6px 0 4px; overflow: visible; }
+.spk .l { fill: none; stroke: var(--rc); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.spk .a { fill: color-mix(in srgb, var(--rc) 12%, transparent); stroke: none; }
+.lane .exit { font-size: 14px; font-weight: 700; }
+.lane .lb { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; font-size: 11.5px; }
+.lane .lb .rate { color: var(--mute); white-space: nowrap; }
+.route.lane.down { box-shadow: inset 0 0 0 1.5px var(--signal); background: color-mix(in srgb, var(--signal) 5%, var(--card)); }
+.route.lane.down .spk .l { stroke: var(--signal); stroke-dasharray: 2 3; }
+.rhead { display: flex; align-items: baseline; gap: 12px; }
+.rhead .cap { font-size: 11.5px; color: var(--mute); white-space: nowrap; }
+.rhead .cap .arrow { color: var(--faint); }
+
+/* 分组策略 as a column: one row per route, top to bottom in matching order */
+.vrows { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; flex: 1; min-height: 0; }
+.route.vrow { flex: 1; min-height: 0; max-height: 60px; display: grid; grid-template-columns: 9px minmax(0, 1fr) auto 52px; align-items: center; gap: 10px; padding: 0 14px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); transition: background .2s, box-shadow .2s, opacity .35s var(--motion); }
+.route.vrow:hover { background: var(--sheet); box-shadow: inset 0 0 0 1px var(--faint); }
+.route.vrow.fallback { margin-top: 6px; }
+.vrow .nm { font-size: 13.5px; }
+.vrow .exit { justify-content: flex-end; font-size: 12.5px; color: var(--ink-2); }
+.vrow .ms { font-size: 12px; }
+.route.vrow.down { box-shadow: inset 0 0 0 1.5px var(--signal); background: color-mix(in srgb, var(--signal) 5%, var(--card)); }
+.nrows { display: flex; flex-direction: column; gap: 6px; padding: 0 10px 10px; }
+.route.narrow { height: 54px; border-top: 0; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); padding: 0 12px; }
+.route.narrow.fallback { margin-top: 6px; }
+.route.narrow.sel { background: var(--sheet); box-shadow: inset 0 0 0 1.5px var(--rc); }
+.route.narrow.sel::before { display: none; }
+.route.narrow.down { box-shadow: inset 0 0 0 1.5px var(--signal); }
+.xlist { border-right: 0 !important; background: transparent !important; }
+.xwrap { grid-template-columns: 230px 1fr !important; }
+.xwrap .detail { border-left: 1px solid var(--hair); }
+
+/* 分组策略, expanded: the same cards in a row; the open one is wide, the rest are spines */
+.accw { position: absolute; inset: 0; }
+.accw .rhead { position: absolute; left: 22px; right: 56px; top: 16px; }
+.accw .sharebar { position: absolute; left: 22px; right: 22px; top: 40px; margin: 0; }
+.acc { position: absolute; left: 12px; right: 12px; top: 56px; bottom: 12px; display: flex; gap: 8px; }
+.route.acard { flex: 0 0 72px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); overflow: hidden; transition: flex-basis .52s var(--motion), flex-grow .52s var(--motion), background .3s, box-shadow .3s, opacity .35s var(--motion); }
+.route.acard:hover { background: var(--sheet); box-shadow: inset 0 0 0 1px var(--faint); }
+.route.acard.fallback { margin-left: 10px; }
+.route.acard.sel { flex: 1 1 0; background: var(--sheet); box-shadow: inset 0 0 0 1px var(--hair), 0 1px 3px rgba(0,0,0,.05); cursor: default; }
+.route.acard.sel::before { display: none; }
+.acard .abar { position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--rc); z-index: 2; }
+.acard .slim { position: absolute; left: 0; top: 0; width: 72px; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 0 14px; transition: opacity .22s .2s; }
+.acard.sel .slim { opacity: 0; pointer-events: none; transition: opacity .12s; }
+.slim .sw { width: 9px; height: 9px; border-radius: 3px; }
+.slim .vn { writing-mode: vertical-rl; font-weight: 750; font-size: 15px; letter-spacing: .14em; white-space: nowrap; }
+.slim .fl { margin-top: auto; font-size: 16px; }
+.slim .ms { font-size: 11.5px; font-weight: 600; }
+.acard.down .ms, .acard.down .vn { color: var(--signal); }
+.acard .wide { position: absolute; left: 0; top: 0; bottom: 0; width: var(--ww); }
+.acard .wide.folding { animation: fold .2s var(--in) both; }
+.acard .wide.opening2 { animation: open .52s var(--motion) .11s both; }
+.acard .detail .ph { padding-top: 16px; }
+.cghost { position: absolute; z-index: 0; pointer-events: none; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); }
+.ghosted { background: transparent !important; box-shadow: none !important; }
+.ghosted .abar { opacity: 0; }
+
+.route { position: relative; cursor: pointer; transition: background .2s, opacity .35s var(--motion); }
+.route:hover { background: var(--hover); }
+.route .sw { width: 9px; height: 9px; border-radius: 3px; }
+.route .nm { font-weight: 700; white-space: nowrap; display: flex; gap: 6px; align-items: baseline; }
+.route .here { font-size: 10.5px; font-weight: 600; letter-spacing: .02em; color: var(--mute); flex: none; }
+.route .exit { display: flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; min-width: 0; }
+.route .exit .name { overflow: hidden; text-overflow: ellipsis; }
+.route .ms { font-weight: 600; text-align: right; white-space: nowrap; }
+.route .share { height: 3px; border-radius: 2px; background: var(--hair-2); overflow: hidden; }
+.route .share i { display: block; height: 100%; border-radius: 2px; transition: width .6s var(--motion); }
+.route.row { display: grid; grid-template-columns: 9px 58px minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 30px; margin: 0 -26px; padding: 0 26px; font-size: 13px; }
+.route.row .pc { font-size: 11px; color: var(--mute); text-align: right; display: flex; align-items: center; gap: 6px; }
+.route.row .pc .share { flex: 1; }
+.route.narrow { display: grid; grid-template-columns: 9px 1fr auto; align-items: center; gap: 0 10px; height: 52px; padding: 0 18px; border-top: 1px solid var(--hair-2); }
+.route.narrow .nm { font-size: 13px; }
+.route.narrow .via { font-size: 11.5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.route.narrow .ms { font-size: 12px; }
+.route.sel { background: var(--sheet); }
+.route.sel::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--rc); }
+.route.down .name, .route.down .ms { color: var(--signal); }
+.route.paused { opacity: .55; }
+.paused-note { font-size: 11.5px; color: var(--warn); font-weight: 600; }
+
+/* ---------- speed / apps / events ---------- */
+.speed .big { display: flex; align-items: baseline; gap: 16px; margin-top: 12px; white-space: nowrap; }
+.speed .big b { font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.speed .big small { font-size: 13px; color: var(--mute); font-weight: 600; margin-left: 3px; }
+.speed .big .up b { font-size: 20px; color: var(--ink-2); }
+.bars { flex: 1; display: flex; align-items: stretch; gap: 2px; min-height: 0; margin-top: 12px; }
+.bars .b { flex: 1; display: flex; flex-direction: column-reverse; gap: 1px; min-width: 0; }
+.bars .b i { display: block; border-radius: 1px; transition: opacity .2s; }
+.sfoot { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--mute); margin-top: 8px; white-space: nowrap; }
+.list { margin-top: 10px; display: flex; flex-direction: column; }
+.app { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; height: 25px; font-size: 13px; transition: opacity .3s; }
+.app .an { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: center; gap: 7px; }
+.app .an i { width: 6px; height: 6px; border-radius: 2px; flex: none; }
+.app .an span { color: var(--mute); }
+.app .sp { font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.app.dim { opacity: .3; }
+.app.xl { height: auto; padding: 7px 0; border-top: 1px solid var(--hair-2); grid-template-columns: 1fr 84px 170px 90px; }
+.app .dv { font-size: 12px; color: var(--mute); white-space: nowrap; }
+.aphead { display: flex; align-items: center; justify-content: space-between; gap: 10px; height: 18px; }
+.apx .aphead { padding-right: 34px; }
+.apx .alist { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin-bottom: 8px; }
+.devSeg button { padding: 2px 8px; font-size: 11.5px; }
+.devSeg { transition: opacity .25s, transform .4s var(--motion); }
+.devSeg.hide { opacity: 0; transform: translateY(-4px); pointer-events: none; }
+.lanbit { display: inline-flex; align-items: center; gap: 7px; }
+.switch.sm { width: 26px; height: 15px; }
+.switch.sm::after { width: 11px; height: 11px; }
+.switch.sm.on::after { transform: translateX(11px); }
+.gw { margin-top: 12px; padding: 11px 14px; border-radius: 11px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); }
+.gwt { display: flex; align-items: center; gap: 10px; }
+.gwt b { font-size: 14px; }
+.gwt small { flex: 1; font-size: 12px; color: var(--mute); }
+.gwm { font-size: 12px; color: var(--ink-2); margin-top: 5px; }
+.gwm .num { font-weight: 700; }
+.alist.swap { animation: swapIn .36s var(--motion) both; }
+.app.xl .meter { height: 3px; background: var(--hair-2); border-radius: 2px; overflow: hidden; }
+.app.xl .meter i { display: block; height: 100%; }
+.app.xl .sp { text-align: right; }
+.ev { display: grid; grid-template-columns: 42px 1fr; gap: 8px; height: 25px; align-items: center; font-size: 12.5px; white-space: nowrap; }
+.ev .t { color: var(--mute); }
+.ev .w { overflow: hidden; text-overflow: ellipsis; }
+.ev .w span { color: var(--mute); }
+.ev.bad .w { color: var(--signal); }
+.foot2 { margin-top: auto; display: flex; justify-content: space-between; font-size: 11.5px; color: var(--mute); white-space: nowrap; }
+.link { font-size: 12px; font-weight: 600; color: var(--mute); white-space: nowrap; }
+.link:hover { color: var(--ink); }
+
+/* ---------- 分析 ---------- */
+.anow { position: absolute; left: 0; right: 0; bottom: 0; height: 178px; border-top: 1px solid var(--hair-2); padding: 14px 26px 16px; display: flex; flex-direction: column; }
+.ah { display: flex; justify-content: space-between; align-items: baseline; }
+.ah .as { font-size: 11.5px; color: var(--mute); }
+.ab { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; }
+.ab .big { margin-top: 8px; }
+.astats { display: flex; gap: 22px; padding-bottom: 2px; }
+.astats div { display: flex; flex-direction: column; gap: 1px; }
+.astats small { font-size: 10.5px; color: var(--mute); letter-spacing: .04em; }
+.astats b { font-size: 15px; font-weight: 750; }
+.anow .bars { margin-top: 10px; }
+.apad { padding: 16px 22px 20px; }
+.anax { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; }
+.anax .mapslot { position: relative; height: 440px; inset: auto; }
+.anax .apad { padding: 0 26px 22px; }
+.anax .arh { margin-top: 10px; }
+.arh { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; }
+.apad .bars { height: 150px; flex: none; margin-top: 14px; }
+.axis { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--mute); margin-top: 5px; }
+.agrid { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; margin-top: 20px; }
+.asec { margin-top: 20px; }
+.atab { margin-top: 6px; }
+.arow { display: grid; grid-template-columns: auto 82px 1fr auto auto; align-items: center; gap: 10px; height: 30px; border-top: 1px solid var(--hair-2); font-size: 12.5px; white-space: nowrap; }
+.arow b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; }
+.arow .sw { width: 8px; height: 8px; border-radius: 2px; }
+.arow .abar { height: 4px; border-radius: 2px; background: var(--hair-2); overflow: hidden; }
+.arow .abar i { display: block; height: 100%; border-radius: 2px; transition: width .5s var(--motion); }
+.arow .aw { color: var(--mute); overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
+.arow .am { min-width: 44px; text-align: right; font-weight: 600; }
+.arow .ticks { height: 12px; gap: 2px; } .arow .ticks i { width: 3px; background: var(--faint); }
+.asec .arow { grid-template-columns: auto 200px 1fr auto; }
+.ph .rangeSeg { position: absolute; right: 52px; top: 16px; }
+.ph .dtabs { margin-top: 10px; }
+.ph .dtabs small { font-size: 10.5px; color: var(--mute); margin-left: 3px; }
+
+/* region icon: the app's own, not the subscription's emoji */
+.rgi { display: inline-block; font-size: 15px; line-height: 1; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; flex: none; transition: filter .3s, opacity .3s; }
+.route.down .rgi, .place.down .rgi, .node.down .rgi, .hflag.dn .rgi { filter: grayscale(1); opacity: .5; }
+
+/* 分组策略 detail: what to do with a hit, and what counts as a hit */
+.polrow { display: flex; align-items: center; justify-content: space-between; padding: 14px 22px 0; }
+.radd { display: flex; gap: 8px; padding: 14px 22px 4px; }
+.rin { flex: 1; min-width: 0; font: inherit; font-size: 13px; padding: 7px 11px; border-radius: 8px; border: 0; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hair); outline: none; }
+.rin:focus { box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.radd .btn { padding: 6px 14px; }
+.rlist { padding: 6px 22px 0; }
+.rrow { display: grid; grid-template-columns: 56px auto 1fr 22px; align-items: center; gap: 10px; height: 36px; border-top: 1px solid var(--hair-2); font-size: 13px; }
+.rrow .rt { font-size: 10.5px; font-weight: 700; color: var(--mute); padding: 2px 0; text-align: center; border-radius: 4px; background: var(--hair-2); }
+.rrow .rv { font-weight: 650; white-space: nowrap; }
+.rrow .rn { font-size: 11.5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rrow .rx { width: 22px; height: 22px; border-radius: 6px; color: var(--mute); opacity: 0; transition: opacity .15s; font-size: 15px; display: grid; place-items: center; }
+.rrow:hover .rx { opacity: 1; } .rrow .rx:hover { background: var(--hair-2); color: var(--signal); }
+.rfoot { padding: 12px 22px; font-size: 11.5px; color: var(--mute); }
+
+/* ordering */
+.grip { position: absolute; left: 0; top: 0; bottom: 0; width: 13px; display: grid; place-items: center; color: var(--faint); opacity: 0; cursor: grab; transition: opacity .15s; touch-action: none; z-index: 2; }
+.route:hover .grip { opacity: 1; }
+.grip:hover { color: var(--ink-2); }
+.route.vrow, .route.narrow { transition: transform .25s var(--motion), background .2s, box-shadow .2s, opacity .35s var(--motion); }
+.route.dragging { z-index: 5; transition: none !important; cursor: grabbing; background: var(--sheet) !important; box-shadow: 0 10px 28px rgba(0,0,0,.16), inset 0 0 0 1px var(--faint) !important; }
+.route.dragging .grip { opacity: 1; color: var(--ink); }
+
+/* ---------- squeezed summaries ---------- */
+.cmp { position: absolute; inset: 0; padding: 12px 18px; display: flex; flex-direction: column; gap: 4px; }
+.cmp.strip { padding-top: 14px; }
+.cmp .v { font-weight: 750; letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; align-items: baseline; gap: 8px; }
+.cmp .v small { font-size: 11.5px; color: var(--mute); font-weight: 500; letter-spacing: 0; }
+.cmp .s { font-size: 11.5px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cmp .mini { margin-top: 8px; display: flex; flex-direction: column; gap: 7px; }
+.cmp .mini div { display: flex; gap: 8px; align-items: center; font-size: 12px; white-space: nowrap; overflow: hidden; }
+.cmp .mini i { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+.cmp .mini .rgi { margin-right: -2px; }
+.cmp .mini span { color: var(--mute); margin-left: auto; }
+
+/* ---------- expanded views ---------- */
+.xwrap { display: grid; grid-template-columns: 260px 1fr; height: 100%; }
+.xlist { border-right: 1px solid var(--hair); overflow: auto; background: var(--paper); }
+.xlist .lh { padding: 16px 18px 10px; }
+.detail { display: flex; flex-direction: column; min-height: 0; min-width: 0; height: 100%; }
+.ph { padding: 13px 22px 11px; border-bottom: 1px solid var(--hair); position: relative; flex: none; }
+.dscroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding-bottom: 6px; }
+.x-btn { position: absolute; right: 14px; top: 13px; width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; color: var(--mute); font-size: 17px; z-index: 2; }
+.x-btn:hover { background: var(--hair-2); color: var(--ink); }
+.ph h2 { margin: 4px 0 0; font-size: 21px; font-weight: 750; display: flex; align-items: center; gap: 10px; letter-spacing: -.01em; white-space: nowrap; }
+.ph h2 .sw { width: 12px; height: 12px; border-radius: 3px; }
+.ph .sub { font-size: 12px; font-weight: 400; color: var(--mute); letter-spacing: 0; overflow: hidden; text-overflow: ellipsis; min-width: 0; margin-left: 4px; }
+.exitbox { margin: 12px 22px 0; padding: 12px 14px; border-radius: 11px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); }
+.exitbox .top { display: flex; align-items: center; gap: 10px; }
+.exitbox .flg { font-size: 20px; line-height: 1; }
+.exitbox .nn { font-size: 17px; font-weight: 700; flex: 1; min-width: 0; white-space: nowrap; }
+.exitbox .meta { font-size: 12px; color: var(--mute); margin-top: 4px; }
+.exitbox .ems { font-size: 15px; font-weight: 700; }
+.exitbox .strat { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--hair); }
+.exitbox .explain { font-size: 11.5px; color: var(--mute); flex: 1; min-width: 0; text-align: right; line-height: 1.35; }
+.note { margin: 10px 22px 0; padding: 9px 12px; border-radius: 9px; font-size: 12px; display: flex; gap: 10px; align-items: center; background: color-mix(in srgb, var(--warn) 12%, transparent); color: var(--ink-2); }
+.note.info { background: var(--hair-2); }
+.note button { margin-left: auto; font-weight: 700; white-space: nowrap; }
+.filters { display: flex; align-items: center; gap: 4px; padding: 12px 22px 6px; position: sticky; top: 0; z-index: 1; background: var(--sheet); }
+.filters.stuck { box-shadow: 0 1px 0 var(--hair); }
+.filters button { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--mute); }
+.filters button.on { background: var(--ink); color: var(--paper); }
+.filters .sp { flex: 1; }
+.filters .test { color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--hair); }
+.nodes { }
+.node { display: grid; grid-template-columns: 22px 1fr 64px 56px 16px; align-items: center; gap: 10px; padding: 8px 22px; cursor: pointer; transition: background .2s; }
+.node:hover { background: var(--hover); }
+.node .f { font-size: 15px; }
+.node .n { font-weight: 600; font-size: 13px; }
+.node .m { font-size: 11.5px; color: var(--mute); }
+.node .ticks { height: 12px; gap: 2px; }
+.node .ticks i { width: 3px; background: var(--faint); }
+.node .nms { text-align: right; font-weight: 600; font-size: 12.5px; }
+.node .ck { opacity: 0; transform: scale(.5); transition: opacity .2s, transform .35s var(--motion); font-weight: 700; }
+.node.cur { background: var(--hair-2); }
+.node.cur .ck { opacity: 1; transform: none; }
+.node.down .n, .node.down .nms { color: var(--signal); }
+.pf { flex: none; display: flex; justify-content: space-between; padding: 12px 22px; border-top: 1px solid var(--hair); }
+.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 14px; }
+.mcard { padding: 14px; border-radius: 11px; box-shadow: inset 0 0 0 1px var(--hair); background: var(--card); text-align: left; transition: box-shadow .25s, background .25s; }
+.mcard b { display: block; font-size: 16px; margin-bottom: 4px; }
+.mcard span { font-size: 12px; color: var(--mute); }
+.mcard.on { box-shadow: inset 0 0 0 2px var(--ink); background: var(--sheet); }
+.swap { animation: swapIn .36s var(--motion) both; }
+@keyframes swapIn { from { opacity: 0; transform: translateY(6px); } }
+
+.roll { display: inline-block; position: relative; overflow: hidden; vertical-align: bottom; }
+.roll > span { display: inline-block; }
+.roll .in { animation: rollIn .42s var(--motion) both; }
+.roll .out { position: absolute; left: 0; top: 0; animation: rollOut .28s var(--in) both; }
+@keyframes rollIn { from { transform: translateY(100%); opacity: 0; } }
+@keyframes rollOut { to { transform: translateY(-100%); opacity: 0; } }
+
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 16px); opacity: 0; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; display: flex; gap: 14px; align-items: center; z-index: 9; pointer-events: none; transition: transform .38s var(--motion), opacity .2s; white-space: nowrap; }
+.toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+.toast button { color: color-mix(in srgb, var(--paper) 70%, transparent); font-weight: 700; }
+
+.demo { position: absolute; left: 190px; top: 800px; width: 1060px; display: flex; gap: 18px; align-items: center; color: rgba(0,0,0,.55); font-size: 12px; }
+.dark .demo { color: rgba(255,255,255,.55); }
+.demo .seg { background: rgba(0,0,0,.08); }
+.dark .demo .seg { background: rgba(255,255,255,.08); }
+.demo .seg button { color: inherit; }
+.demo .seg button.on { color: var(--ink); }
+.demo .hint { margin-left: auto; }
+.slow .cell { transition-duration: 2.6s !important; }
+.slow .view.opening { animation-duration: 2.6s !important; animation-delay: .55s !important; }
+.slow .view.leaving { animation-duration: 1s !important; }
+
+/* ---------- v8: 分组策略 as full-width rows on one grid ---------- */
+:root { --r-n1: #c4741a; --r-n2: #4f8a2a; --r-n3: #b0479b; }
+:root.dark { --r-n1: #e69a42; --r-n2: #7cbf4e; --r-n3: #d873c2; }
+.vrows { gap: 0; margin: 10px -26px 0; }
+.route.vrow { margin: 0; padding: 0 26px; border-radius: 0; background: transparent; box-shadow: none; border-top: 1px solid var(--hair-2); max-height: 54px;
+  grid-template-columns: 9px 92px 18px minmax(0, 1fr) 54px; gap: 0 10px; }
+.route.vrow:last-child { border-bottom: 1px solid var(--hair-2); }
+.route.vrow:hover { background: var(--hover); box-shadow: none; }
+.route.vrow.fallback { margin-top: 0; border-top: 1px solid var(--hair); }
+.route.vrow.down { background: color-mix(in srgb, var(--signal) 6%, transparent); box-shadow: inset 2px 0 0 var(--signal); }
+.vrow .nm { overflow: hidden; }
+.vrow .nm span { overflow: hidden; text-overflow: ellipsis; }
+.vrow .exit { display: contents; }
+.vrow .exit .fl { text-align: center; }
+.vrow .exit .name { font-size: 12.5px; font-weight: 600; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; justify-self: start; max-width: 100%; }
+.route.vrow.down .exit .name { color: var(--signal); }
+.vrow .ms { justify-self: end; }
+.rhead .newg { margin-left: auto; }
+.newg { font-size: 12px; font-weight: 600; color: var(--mute); padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.newg:hover { background: var(--hair-2); color: var(--ink); }
+.xlist { background: color-mix(in srgb, var(--paper) 96%, var(--ink)) !important; display: flex; flex-direction: column; }
+.dark .xlist { background: var(--paper) !important; }
+.xwrap .detail { background: var(--sheet); border-left: 1px solid var(--hair); }
+.xlist .lh { padding: 16px 18px 10px; }
+.nrows { gap: 0; padding: 0; }
+.route.narrow { height: 54px; border-radius: 0; background: transparent; box-shadow: none; border-top: 1px solid var(--hair-2); padding: 0 16px 0 18px; grid-template-columns: 9px minmax(0, 1fr) 50px; }
+.route.narrow:last-child { border-bottom: 1px solid var(--hair-2); }
+.route.narrow.fallback { margin-top: 0; border-top: 1px solid var(--hair); }
+.route.narrow:hover { background: var(--hover); }
+.route.narrow.sel { background: var(--sheet); box-shadow: none; }
+.route.narrow.sel::before { display: block; }
+.route.narrow.down { box-shadow: inset 2px 0 0 var(--signal); }
+.route.narrow .via { display: flex; align-items: center; gap: 6px; }
+.xlist .newg { margin: 10px 12px; align-self: flex-start; }
+.xlist .xhint { margin-top: auto; padding: 12px 18px; font-size: 11px; color: var(--faint); }
+.cghost { background: transparent; box-shadow: inset 0 -1px 0 var(--hair-2); }
+.ph h2 [data-rename] { outline: none; border-radius: 5px; padding: 0 3px; margin: 0 -3px; cursor: text; }
+.ph h2 [data-rename]:hover { background: var(--hair-2); }
+.ph h2 [data-rename]:focus { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.polrow { display: block; padding: 14px 22px 0; }
+.typeSeg { display: flex; }
+.typeSeg button { flex: 1; text-align: center; padding: 5px 0; white-space: nowrap; }
+.texp { font-size: 11.5px; color: var(--mute); margin-top: 8px; line-height: 1.45; min-height: 17px; }
+.texp b { color: var(--warn); font-weight: 600; }
+.pf .del:hover { color: var(--signal); }
+.node .m .ord { color: var(--ink-2); font-weight: 600; }
+
+/* ---------- v9: 分析 is one picture. Where (map) and how much (此刻) share it, no line between ---------- */
+.map { --bh: 46px; cursor: pointer; }
+.anax .map { --bh: 104px; cursor: zoom-out; }
+.map svg { top: 0; bottom: auto; height: calc(100% - var(--bh) - 22px); -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent); mask-image: linear-gradient(to bottom, #000 72%, transparent); }
+.map .aov { position: absolute; top: 16px; z-index: 2; pointer-events: none; text-shadow: 0 0 8px var(--paper), 0 0 2px var(--paper); }
+.cell.x .map .aov { text-shadow: 0 0 8px var(--sheet), 0 0 2px var(--sheet); }
+.map .aov.l { left: 26px; }
+.map .aov.r { right: 22px; display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+.anax .map .aov.r { right: 54px; }
+.map .mapcap, .map .legend { position: static; }
+.map .legend { flex-direction: row; gap: 12px; }
+.map .legend span { flex-direction: row-reverse; }
+.map .big { margin-top: 6px; }
+.map .astats { gap: 18px; }
+.map .astats div { align-items: flex-end; }
+.map .abars { position: absolute; left: 26px; right: 26px; bottom: 16px; height: var(--bh); }
+.map .bars { height: 100%; margin: 0; }
+.map .ahint { font-size: 11px; color: var(--faint); margin-top: 4px; display: none; }
+.anax .map .ahint { display: block; }
+
+/* ---------- v9: hero. Modes are words: the active one is large, none of them move ---------- */
+.ctl .mwords { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; height: 34px; }
+.mw { text-align: left; line-height: 1; padding-bottom: 2px; }
+.mw span { display: inline-block; font-size: 14px; font-weight: 800; color: var(--mute); letter-spacing: -.01em; white-space: nowrap; transition: font-size .45s var(--motion), color .3s; }
+.mw:hover span { color: var(--ink-2); }
+.mw.on span { font-size: 26px; color: var(--ink); }
+.ctl .mhint { margin-top: 6px; }
+.ctlx { overflow: auto; overscroll-behavior: contain; padding-bottom: 22px; }
+.ctlx > * { flex: none; }
+.ctlx .krow { padding-right: 34px; }
+.ctlx .places { grid-template-columns: repeat(4, 1fr); }
+.msec { margin-top: 20px; }
+.msec > .kicker { display: block; margin-bottom: 8px; }
+.mrcs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mrc { padding: 11px 12px 12px; border-radius: 11px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); text-align: left; display: grid; grid-template-columns: 14px 1fr; gap: 3px 9px; align-items: center; transition: box-shadow .25s, background .25s; }
+.mrc .rd { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); transition: box-shadow .3s var(--motion); }
+.mrc.on .rd { box-shadow: inset 0 0 0 4.5px var(--ink); }
+.mrc b { font-size: 16px; font-weight: 800; }
+.mrc small { grid-column: 2; font-size: 11.5px; color: var(--mute); line-height: 1.4; }
+.mrc.on { box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--sheet); }
+.mrc:hover:not(.on) { box-shadow: inset 0 0 0 1px var(--faint); }
+.tunc { padding: 12px 14px; border-radius: 11px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); }
+.tunc .th { display: flex; align-items: center; gap: 10px; }
+.tunc .th b { font-size: 16px; font-weight: 800; }
+.tunc .th small { flex: 1; font-size: 12px; color: var(--mute); }
+.tunwho { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tw { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; color: var(--mute); border: 1px dashed var(--faint); transition: color .3s, background .3s, border-color .3s; }
+.tw i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); transition: background .3s; }
+.tw.in { color: var(--ink); background: var(--hair-2); border-color: transparent; }
+.tw.in i { background: var(--good); }
+.tw small { font-size: 10.5px; color: var(--mute); }
+.tuncap { font-size: 11.5px; color: var(--mute); margin-top: 8px; }
+.tunopts { display: grid; grid-template-columns: 64px 1fr; gap: 8px 12px; align-items: center; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--hair); font-size: 12px; color: var(--mute); }
+.tunopts .seg { justify-self: start; }
+.tunopts .seg button { padding: 3px 11px; }
+.tunopts .opt { display: flex; align-items: center; gap: 10px; color: var(--ink-2); }
+
+/* ---------- v9b: features carried over from the app ---------- */
+.hgsel { font: inherit; color: inherit; display: inline-flex; align-items: center; gap: 2px; padding: 0 4px; margin: 0 -1px; border-radius: 5px; box-shadow: inset 0 0 0 1px var(--hair); }
+.hgsel:hover { background: var(--hair-2); }
+.hgmenu { position: absolute; top: 40px; right: 22px; z-index: 6; width: 250px; padding: 5px; border-radius: 11px; background: var(--sheet); box-shadow: 0 12px 32px rgba(0,0,0,.18), 0 0 0 1px var(--hair); animation: swapIn .25s var(--motion) both; }
+.hgmenu .mh { font-size: 10.5px; color: var(--mute); padding: 5px 9px 4px; letter-spacing: .04em; }
+.hgmenu button { display: grid; grid-template-columns: 12px 9px auto 1fr; align-items: center; gap: 8px; width: 100%; padding: 6px 9px; border-radius: 7px; font-size: 12.5px; }
+.hgmenu button:hover { background: var(--hover); }
+.hgmenu .rd { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.hgmenu button.on .rd { box-shadow: inset 0 0 0 4px var(--ink); }
+.hgmenu .sw { width: 8px; height: 8px; border-radius: 2px; }
+.hgmenu small { color: var(--mute); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctl .hnode[data-goroute] { cursor: pointer; }
+.ctl .hnode[data-goroute]:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: var(--faint); }
+.warnlink { color: var(--warn); font-weight: 600; font-size: 12.5px; }
+.warnlink:hover { text-decoration: underline; }
+.sech { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+.sech .kicker { margin: 0; }
+.sech .sum { font-size: 12px; font-weight: 600; flex: 1; }
+.tools, .srcs { border-radius: 11px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); overflow: hidden; }
+.tool, .src { display: grid; grid-template-columns: minmax(0, 1fr) 84px auto; align-items: center; gap: 4px 12px; padding: 9px 14px; border-top: 1px solid var(--hair-2); }
+.tool:first-child, .src:first-child { border-top: 0; }
+.tool b, .src b { font-size: 13px; }
+.tool .tw2, .src .tw2 { font-size: 11.5px; color: var(--mute); grid-column: 1 / -1; margin-top: -2px; }
+.tool small { font-size: 11.5px; color: var(--mute); margin-left: 6px; }
+.tst { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tst.yes { color: var(--good); } .tst.no, .tst.stale { color: var(--warn); } .tst.other, .tst.direct { color: var(--mute); }
+.tact { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+.tb { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--hair); white-space: nowrap; }
+.tb:hover { background: var(--hair-2); }
+.tb.pri { background: var(--ink); color: var(--paper); box-shadow: none; }
+.tb.warn { background: var(--warn); color: #fff; box-shadow: none; }
+.tbusy, .tmine { font-size: 12px; color: var(--mute); white-space: nowrap; }
+.mirrors { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; }
+.lockc { display: flex; align-items: center; gap: 10px; margin: 8px 22px 0; padding: 9px 12px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--hair); text-align: left; width: calc(100% - 44px); transition: box-shadow .25s, background .25s; }
+.lockc:hover { background: var(--hover); }
+.lockc.on { box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--card); }
+.lockc b { font-size: 13px; }
+.lockc small { font-size: 11.5px; color: var(--mute); flex: 1; }
+.lk { display: none; width: 11px; height: 11px; color: var(--ink-2); flex: none; align-self: center; }
+.route.locked .lk { display: inline-block; }
+.range { margin: 10px 22px 0; padding: 10px 12px; border-radius: 10px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); display: grid; grid-template-columns: 34px 1fr; gap: 7px 10px; align-items: center; font-size: 11.5px; color: var(--mute); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.chips button { font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; color: var(--mute); box-shadow: inset 0 0 0 1px var(--hair); }
+.chips button.on { color: var(--ink); background: var(--hair-2); box-shadow: inset 0 0 0 1px var(--faint); }
+.range .seg button { padding: 2px 10px; font-size: 11.5px; }
+.nbar { display: flex; align-items: center; gap: 8px; padding: 10px 22px 0; }
+.nsearch { flex: 1; min-width: 0; font: inherit; font-size: 12.5px; padding: 5px 10px; border-radius: 7px; border: 0; background: var(--card); color: var(--ink); box-shadow: inset 0 0 0 1px var(--hair); outline: none; }
+.nsearch:focus { box-shadow: inset 0 0 0 1.5px var(--ink-2); }
+.node { grid-template-columns: 22px minmax(0, 1fr) 46px 50px 58px 40px; }
+.nhead { display: grid; grid-template-columns: 22px minmax(0, 1fr) 46px 50px 58px 40px; gap: 10px; padding: 4px 22px; font-size: 10.5px; color: var(--mute); border-bottom: 1px solid var(--hair-2); }
+.nhead button { font-size: 10.5px; font-weight: 600; color: var(--mute); text-align: right; }
+.nhead button:first-child { text-align: left; grid-column: 2; }
+.nhead button.on { color: var(--ink); }
+.ndl { text-align: right; font-size: 12px; color: var(--ink-2); }
+.node.out { opacity: .45; }
+.oact { display: flex; gap: 2px; justify-content: flex-end; }
+.oact button { width: 18px; height: 20px; border-radius: 5px; color: var(--mute); font-weight: 700; }
+.oact button:hover { background: var(--hair-2); color: var(--ink); }
+.nsub { padding: 10px 22px 4px; font-size: 10.5px; font-weight: 600; letter-spacing: .1em; color: var(--mute); }
+.node .ck { text-align: right; }
+.modal { position: absolute; inset: 0; z-index: 20; display: none; place-items: center; background: rgba(0,0,0,.22); }
+.modal.show { display: grid; animation: fadeIn .2s both; }
+@keyframes fadeIn { from { opacity: 0; } }
+.mbox { width: 420px; padding: 20px 22px 16px; border-radius: 14px; background: var(--sheet); box-shadow: 0 30px 70px rgba(0,0,0,.3), 0 0 0 1px var(--hair); animation: swapIn .3s var(--motion) both; }
+.mbox h3 { margin: 0 0 8px; font-size: 18px; }
+.mbox p { margin: 6px 0; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.mbox .mact { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.mbox .site { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 7px 0; border-top: 1px solid var(--hair-2); font-size: 12.5px; }
+.gw .gw2 { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--hair); }
+.gwm .link { margin-left: 6px; }
+.kv2 { display: grid; grid-template-columns: 40px auto auto 1fr; gap: 4px 10px; align-items: center; margin-top: 6px; }
+.kv2 span { color: var(--mute); }
+.gwauto { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--ink-2); }
+.gwauto .btn { padding: 3px 11px; font-size: 12px; }
+.gwm .note { margin: 8px 0 0; }
+.anax .map .legend { pointer-events: auto; flex-direction: column; align-items: stretch; gap: 4px; }
+.lcard { display: grid; grid-template-columns: 8px auto 1fr; gap: 8px; align-items: center; padding: 5px 10px; border-radius: 8px; background: color-mix(in srgb, var(--sheet) 82%, transparent); box-shadow: inset 0 0 0 1px var(--hair); font-size: 12px; text-shadow: none; min-width: 200px; }
+.lcard:hover { box-shadow: inset 0 0 0 1px var(--faint); background: var(--sheet); }
+.lcard i { width: 8px; height: 8px; border-radius: 2px; }
+.lcard span { color: var(--mute); text-align: right; white-space: nowrap; }
+.anax .map svg { touch-action: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0ms !important; transition-duration: .12s !important; }
+}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="window">
+    <header class="titlebar">
+      <div class="lights"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+      <nav class="tabs" id="tabs"><span class="pill"></span>
+        <button class="tab on">代理</button><button class="tab">日志</button><button class="tab">提供商 <i class="dot"></i></button><button class="tab">路由组</button>
+      </nav>
+      <div class="tb-r"><button class="state" id="state"></button><button class="gear" title="设置"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+    </header>
+    <div class="board" id="board">
+      <div class="cell" id="c-hero" data-cell="hero"></div>
+      <div class="cell" id="c-ana" data-cell="ana"></div>
+      <div class="cell" id="c-routes" data-cell="routes"></div>
+      <div class="cell" id="c-apps" data-cell="apps"></div>
+      <div class="cell" id="c-events" data-cell="events"></div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <div class="modal" id="modal"><div class="mbox"></div></div>
+    <div id="mapstash"><div class="map speed" id="mapbox"><svg id="mapsvg" viewBox="0 0 640 300" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="aov l"><div class="mapcap" id="mapcap"></div><div class="big num"><span>↓ <b class="sdown"></b><small class="sdu"></small></span><span class="up">↑ <b class="sup"></b><small>KB/s</small></span></div><div class="ahint">点图收起 · 拖动平移 · 滚轮缩放</div></div>
+      <div class="aov r"><div class="astats"><div><small>平均延迟</small><b class="num a-ms"></b></div><div><small>出口</small><b class="num a-n"></b></div><div><small>连接</small><b class="num a-c"></b></div><div><small>失败</small><b class="num a-f"></b></div></div><div class="legend" id="legend"></div></div>
+      <div class="abars"><div class="bars"></div></div></div></div>
+  </div>
+  <div class="demo">
+    <div class="seg" id="themeSeg"><span class="pill"></span><button data-theme="light" class="on">浅色</button><button data-theme="dark">暗色</button></div>
+    <div class="seg" id="faultSeg"><span class="pill"></span><button data-demo="ok" class="on">一切正常</button><button data-demo="fault">开发的节点断了</button><button data-demo="err">系统代理被改</button><button data-demo="off">未接管</button></div>
+    <div class="seg" id="speedSeg"><span class="pill"></span><button data-slow="0" class="on">正常速度</button><button data-slow="1">慢放动效</button></div>
+    <span class="hint">点格子展开 · × / Esc 收起</span>
+  </div>
+</div>
+
+<script>
+// ---------- data ----------
+const NODES = {
+  hk03: { raw: "🇭🇰 香港 03 IPLC", rg: "HK", proto: "Shadowsocks", src: "机场 A", ms: 41, city: "香港", ip: "103.151.172.20 · AS9312 HKT" },
+  hk02: { raw: "🇭🇰 香港 02", rg: "HK", proto: "Trojan", src: "机场 A", ms: 64, city: "香港", ip: "45.64.21.7 · AS4760 HKT" },
+  hk01: { raw: "🇭🇰 香港 01", rg: "HK", proto: "Trojan", src: "机场 B", ms: 72, city: "香港", ip: "45.64.22.9 · AS4760 HKT" },
+  jp01: { raw: "🇯🇵 东京 01", rg: "JP", proto: "VMess", src: "机场 A", ms: 118, city: "东京", ip: "153.127.4.2 · AS2516 KDDI" },
+  jp02: { raw: "🇯🇵 东京 02", rg: "JP", proto: "VMess", src: "机场 B", ms: 96, city: "东京", ip: "153.127.9.8 · AS2516 KDDI" },
+  sg01: { raw: "🇸🇬 新加坡 01", rg: "SG", proto: "Shadowsocks", src: "机场 A", ms: 143, city: "新加坡", ip: "139.180.1.4 · AS20473 Vultr" },
+  usvps: { raw: "🇺🇸 洛杉矶 VPS", rg: "US", proto: "Hysteria2", src: "自建", ms: 168, city: "洛杉矶", ip: "149.28.7.1 · AS20473 Vultr" },
+  us02: { raw: "🇺🇸 圣何塞 02", rg: "US", proto: "VLESS", src: "机场 B", ms: 182, city: "洛杉矶", ip: "107.172.3.3 · AS36352 ColoCrossing" },
+};
+// names as subscriptions write them; the app shows them without emoji, with its own region icon
+const cleanName = (raw) => raw.replace(/\p{Regional_Indicator}|\p{Extended_Pictographic}|\uFE0F/gu, "").replace(/^[\s|·\-_]+|[\s|·\-_]+$/g, "").replace(/\s{2,}/g, " ");
+for (const n of Object.values(NODES)) n.name = cleanName(n.raw);
+const FLAG = { HK: "🇭🇰", JP: "🇯🇵", SG: "🇸🇬", US: "🇺🇸" };
+const rgIcon = (rg) => `<span class="rgi" title="${{ HK: "香港", JP: "日本", SG: "新加坡", US: "美国" }[rg] || rg}">${FLAG[rg] || rg}</span>`;
+const ALL = Object.keys(NODES);
+const ROUTES = [
+  { id: "reject", covers: "广告 · 跟踪器 · 恶意网站", name: "拦截", color: "--r-reject", policy: "reject", node: null, strat: "auto", share: 0, blocked: 1284, pool: ALL },
+  { id: "ai", policy: "proxy", covers: "Claude · ChatGPT · Cursor", name: "AI 服务", color: "--r-ai", who: "Claude · ChatGPT · Cursor 等 14 条规则", rules: 14, node: "usvps", strat: "auto", share: 9, pool: ["usvps", "us02", "jp01", "jp02", "sg01"] },
+  { id: "media", policy: "proxy", covers: "YouTube · Netflix · Spotify", name: "流媒体", color: "--r-media", who: "YouTube · Netflix · Spotify 等 22 条规则", rules: 22, node: "sg01", strat: "auto", share: 46, pool: ["sg01", "hk03", "hk02", "jp02", "usvps"] },
+  { id: "dev", policy: "proxy", covers: "GitHub · Docker · npm", name: "开发", color: "--r-dev", who: "GitHub · Docker · npm 等 31 条规则", rules: 31, node: "jp01", strat: "fixed", share: 12, pool: ["jp01", "jp02", "hk03", "sg01", "usvps"] },
+  { id: "direct", policy: "direct", covers: "国内网站 · 局域网", name: "直连", color: "--r-direct", who: "国内网站 · 局域网，不经过节点", node: null, strat: "auto", share: 2, pool: ALL },
+  { id: "default", policy: "proxy", covers: "上面都没命中的", name: "其他流量", color: "--r-default", who: "上面都没命中的", rules: 0, node: "hk03", strat: "auto", share: 31, pool: ["hk03", "hk02", "hk01", "jp01", "sg01", "usvps"] },
+];
+// who: this Mac, and, once the gateway is open, the devices that use it
+const DEV = { mac: "这台 Mac", iphone: "iPhone", tv: "客厅电视" };
+const APPS = [
+  { app: "Arc", host: "youtube.com", r: "media", bps: 1.15e6, dev: "mac" },
+  { app: "YouTube", host: "googlevideo.com", r: "media", bps: 2.1e6, dev: "tv" },
+  { app: "Docker", host: "docker.io", r: "dev", bps: 205e3, dev: "mac" },
+  { app: "Instagram", host: "cdninstagram.com", r: "default", bps: 310e3, dev: "iphone" },
+  { app: "Zoom", host: "zoom.us", r: "default", bps: 185e3, dev: "mac" },
+  { app: "Claude", host: "api.anthropic.com", r: "ai", bps: 82e3, dev: "mac" },
+  { app: "ChatGPT", host: "chatgpt.com", r: "ai", bps: 46e3, dev: "iphone" },
+  { app: "Safari", host: "bilibili.com", r: "direct", bps: 65e3, dev: "mac" },
+  { app: "Spotify", host: "spotifycdn.com", r: "media", bps: 42e3, dev: "mac" },
+  { app: "微信", host: "weixin.qq.com", r: "direct", bps: 12e3, dev: "iphone" },
+  { app: "Slack", host: "slack.com", r: "default", bps: 11.7e3, dev: "mac" },
+];
+const shared = () => S.lan || S.gw; // devices reach Bowel by proxy address or by gateway
+const appsVis = () => APPS.map((a, i) => [a, i]).filter(([a]) => (shared() || a.dev === "mac") && (S.dev === "all" || a.dev === S.dev));
+// developer tools: which of them send their traffic through Bowel (app_devtools.go)
+const TOOLS = [
+  { id: "docker", name: "Docker 拉镜像", sub: "Colima", st: "no", why0: "没有配置代理 · docker pull 会失败", restart: true },
+  { id: "build", name: "容器和 docker build", sub: "含里面的 apt、pip、npm", st: "no", why0: "没有配置代理 · 新建的容器和 docker build 会失败" },
+  { id: "term", name: "终端环境", sub: "读环境变量的工具", st: "no", why0: "继承终端的环境变量，没有单独配置", copy: true },
+  { id: "pkg", name: "Go · pip · Homebrew", sub: "", st: "yes", why0: "" },
+  { id: "git", name: "Git HTTPS", sub: "", st: "stale", why0: "" },
+  { id: "ssh", name: "Git SSH", sub: "", st: "other", why0: "" },
+];
+const TST = { yes: "走 Bowel", no: "不走", stale: "地址过期", other: "走别的代理", direct: "直连" };
+const toolWhy = (t) => t.busy ? "" : t.st === "yes" ? "已写入代理，指向 Bowel 当前端口" : t.st === "stale" ? "指向 7890，Bowel 现在用 7899，工具连不上代理" : t.st === "direct" ? "已单独关闭这个工具的代理，直接连接" : t.st === "other" ? "你自己配的，指向 127.0.0.1:1080" : t.why0;
+const toolsMissing = () => TOOLS.filter((t) => t.st === "no" || t.st === "stale");
+// download sources for package managers (ui_sources.go)
+const SOURCES = [
+  { id: "npm", name: "npm", way: "官方源", ms: 0, bad: true, mirrors: ["官方源", "npmmirror 镜像", "官方源 · 走「开发」分组"] },
+  { id: "pip", name: "pip", way: "清华镜像", ms: 38, mirrors: ["官方源", "清华镜像", "阿里云镜像"] },
+  { id: "go", name: "Go", way: "goproxy.cn", ms: 52, mirrors: ["proxy.golang.org", "goproxy.cn", "goproxy.io"] },
+  { id: "cargo", name: "Cargo", way: "官方源 · 走「开发」分组", ms: 180, mirrors: ["官方源 · 走「开发」分组", "rsproxy 镜像"] },
+];
+const SITES = ["cp.cloudflare.com", "www.gstatic.com/generate_204", "www.apple.com/library/test/success.html"];
+let SITE_LIST = SITES.slice(), SITE_MAIN = SITES[0];
+const DL = {};
+const EVENTS = [
+  ["38:17", "Arc → googlevideo.com", "流媒体"], ["38:17", "Claude → api.anthropic.com", "AI 服务"], ["38:16", "git → github.com:22", "开发"],
+  ["38:15", "Arc → x.com", "其他流量"], ["38:14", "Slack → wss-primary.slack.com", "其他流量"], ["38:12", "Safari → bilibili.com", "直连"],
+  ["38:10", "Cursor → api2.cursor.sh", "AI 服务"], ["38:09", "Spotify → audio-ak.spotifycdn.com", "流媒体"],
+];
+// 组信息: what a route contains
+const RULES = {
+  reject: [["规则集", "广告与跟踪器", "订阅 · 1.2 万条"], ["规则集", "恶意网站", "订阅 · 3,400 条"], ["域名", "doubleclick.net", "及所有子域名"]],
+  ai: [["规则集", "OpenAI · Anthropic · Google AI", "订阅 · 312 条"], ["域名", "claude.ai", "及所有子域名"], ["域名", "cursor.sh", "及所有子域名"], ["应用", "Cursor", ""], ["关键词", "openai", "域名里含有"]],
+  media: [["规则集", "YouTube", "订阅 · 86 条"], ["规则集", "Netflix", "订阅 · 54 条"], ["规则集", "Spotify", "订阅 · 23 条"], ["域名", "bilibili.tv", "及所有子域名"]],
+  dev: [["规则集", "GitHub", "订阅 · 41 条"], ["域名", "docker.io", "及所有子域名"], ["域名", "registry.npmjs.org", ""], ["应用", "git", ""], ["IP 段", "140.82.112.0/20", "GitHub"]],
+  direct: [["规则集", "中国大陆网站", "订阅 · 7.1 万条"], ["IP 段", "局域网和私有地址", ""], ["应用", "微信", ""]],
+};
+const BLOCKED = [["38:17", "Arc → doubleclick.net", "广告与跟踪器"], ["38:15", "Safari → app-measurement.com", "广告与跟踪器"], ["38:11", "Spotify → adeventtracker.spotify.com", "广告与跟踪器"]];
+const HOSTS = [["googlevideo.com", "Arc", "media", 41], ["docker.io", "Docker", "dev", 11], ["zoom.us", "Zoom", "default", 9], ["spotifycdn.com", "Spotify", "media", 6], ["api.anthropic.com", "Claude", "ai", 5], ["github.com", "git", "dev", 3]];
+const STRAT = { auto: "自动最快", fixed: "固定", order: "按顺序备用" };
+const STRAT_EXPLAIN = { auto: "定时测速，用范围里最快的；断了自动换。", fixed: "一直用这一个，断了也不换。点下面的节点换掉它。", order: "用排第一的，断了用下一个，恢复后回到第一。" };
+const MODES = { rule: ["规则", "按规则把流量分到下面的分组。日常就用这个。"], global: ["全局", "所有流量走「其他流量」的出口，规则暂停。临时需要时用。"], direct: ["直连", "所有流量不经过节点，直接上网。排查网络问题时用。"] };
+
+const S = { dtab: "cfg", range: "10m", mode: "rule", x: null, sub: null, hover: null, fault: false, err: false, lan: false, gw: false, gwAuto: "off", dev: "all", heroG: "default", hgOpen: false, q: "", sort: "src", dltest: false, tunopt: { stack: "mixed", dns: "fakeip", strict: true, nostun: false }, last: { sys: true, tun: false }, filter: "全部", sys: true, tun: false, busy: null, testing: false };
+const $ = (id) => document.getElementById(id);
+const col = (v) => `var(${v})`;
+const R = (id) => ROUTES.find((r) => r.id === id) || ROUTES.find((r) => r.id === "default"); // a deleted group's traffic falls to 其他流量
+const nodeOf = (r) => (r.policy === "proxy" && r.node ? NODES[r.node] : null);
+const exitWord = (r) => nodeOf(r)?.name || (r.policy === "reject" ? "拒绝连接" : "直接连接");
+const on = () => S.sys || S.tun;
+// a route carries traffic only when Bowel takes it and the mode lets the route through
+const live = (r) => on() && (S.mode === "rule" || (S.mode === "global" && r.id === "default") || (S.mode === "direct" && r.id === "direct"));
+const isDown = (r) => S.fault && on() && S.mode === "rule" && !!nodeOf(r) && r.node === "jp01";
+const stateWord = () => (S.busy === "master" ? "正在接管…" : S.err ? "接管失效" : on() ? "正在接管" : "未接管");
+const latColor = (ms) => (ms < 100 ? "var(--good)" : ms < 160 ? "var(--ink-2)" : "var(--warn)");
+const fmt = (bps) => (bps >= 1e6 ? [(bps / 1e6).toFixed(2), "MB/s"] : bps >= 1e3 ? [(bps / 1e3).toFixed(bps >= 1e5 ? 0 : 1), "KB/s"] : [bps.toFixed(0), "B/s"]);
+const slow = () => document.body.classList.contains("slow");
+const hv = (id) => [].concat(S.hover || []).includes(id);
+const detailR = () => (S.x === "routes" ? R(S.sub) : null);
+const caret = `<svg width="9" height="9" viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
+function roll(el, text) {
+  if (!el) return;
+  const cur = el.dataset.v;
+  if (cur === text) return;
+  el.dataset.v = text;
+  if (cur === undefined) { el.innerHTML = `<span>${text}</span>`; return; }
+  el.innerHTML = `<span class="out">${cur}</span><span class="in">${text}</span>`;
+}
+function pill(seg) {
+  const on = seg && seg.querySelector("button.on, .tab.on"), p = seg && seg.querySelector(".pill");
+  if (!on || !p) return;
+  p.style.left = on.offsetLeft + "px"; p.style.width = on.offsetWidth + "px";
+}
+
+// ---------- the board, as ui_home.go lays it out ----------
+const CELLS = [
+  { id: "hero", rows: [1], cols: [1] }, { id: "ana", rows: [1, 2], cols: [2, 3] },
+  { id: "routes", rows: [2, 3], cols: [1] },
+  { id: "apps", rows: [3], cols: [2] }, { id: "events", rows: [3], cols: [3] },
+];
+const BW = 1060, BH = 680, SQR = 78, SQC = 190;
+function tracks(x) {
+  let cols = [400, 330, 330], rows = [284, 196, 200];
+  const c = CELLS.find((c) => c.id === x);
+  if (c) {
+    // squeezed rows are strips; the open cell's rows share what is left
+    const big = (BH - (3 - c.rows.length) * SQR) / c.rows.length;
+    rows = [1, 2, 3].map((k) => (c.rows.includes(k) ? big : SQR));
+    if (c.cols.length === 2) cols = [SQC, (BW - SQC) / 2, (BW - SQC) / 2];
+    else { cols = [SQC, SQC, SQC]; cols[c.cols[0] - 1] = BW - 2 * SQC; }
+  }
+  const sc = (a, t) => { const s = a[0] + a[1] + a[2]; return a.map((v) => (t - 2) * v / s); };
+  const cw = sc(cols, BW), rh = sc(rows, BH);
+  const X = [0, cw[0] + 1, cw[0] + cw[1] + 2], Y = [0, rh[0] + 1, rh[0] + rh[1] + 2];
+  const out = {};
+  for (const c of CELLS) {
+    const w = c.cols.reduce((a, k) => a + cw[k - 1], 0) + (c.cols.length - 1);
+    const h = c.rows.reduce((a, k) => a + rh[k - 1], 0) + (c.rows.length - 1);
+    out[c.id] = [Math.round(X[c.cols[0] - 1]), Math.round(Y[c.rows[0] - 1]), Math.round(w), Math.round(h)];
+  }
+  return out;
+}
+function sizeVariant(w, h) { return h < 120 && w < 260 ? "mini" : h < 120 ? "strip" : w < 260 ? "column" : "wide"; }
+function variantOf(id, box) {
+  if (!S.x) return "normal";
+  if (S.x === id) return "expanded";
+  return sizeVariant(box[2], box[3]);
+}
+
+// ---------- normal views ----------
+// The hero says where traffic is going right now: the node 其他流量 leaves by.
+function headline() {
+  const d = R(S.mode === "global" ? "default" : S.heroG), n = nodeOf(d);
+  if (S.err) return { t: "接管失效", cls: "bad" };
+  if (!on()) return { t: "未接管", cls: "off" };
+  if (S.mode === "direct" || !n) return { t: "直接连接" };
+  return { t: n.name, rg: n.rg, raw: n.raw, cls: isDown(d) ? "down" : "" };
+}
+const stateLine = () => S.busy === "master" ? "正在接管…" : S.err ? "系统代理被改了" : !on() ? "所有应用直接上网"
+  : S.mode === "rule" ? `正在接管 · <button class="hgsel" data-hgmenu title="选一个分组，看它的出口">${R(S.heroG).name} ⌄</button> 从这里出去` : S.mode === "global" ? "正在接管 · 全部流量从这里出去" : "正在接管 · 直连模式";
+const msubText = () => S.err ? "系统代理被改成了 127.0.0.1:1087" : S.tun && S.sys ? "系统代理 + TUN：所有应用" : S.tun ? "只用 TUN：所有应用" : S.sys ? "开关即系统代理 · 加开 TUN 接管所有应用" : "开关即系统代理";
+const mhintText = () => toolsMissing().length ? `<button class="warnlink" data-goto="devsec">${toolsMissing().length} 个开发工具未接入流量 ›</button>`
+  : SOURCES.some((x) => x.bad) ? `<button class="warnlink" data-goto="srcsec">${SOURCES.filter((x) => x.bad).map((x) => x.name).join("、")} 的下载源连不上 ›</button>`
+  : !on() ? "接管后生效，现在也可以先选好"
+  : S.mode === "rule" ? `按规则分到下面 ${ROUTES.length} 个分组 <span style="color:var(--faint)">↓</span>`
+  : S.mode === "global" ? `所有流量走「其他流量」的出口，规则暂停` : `所有流量不经过节点，直接上网`;
+const TUN_WHO = [["浏览器", "sys"], ["大多数应用", "sys"], ["命令行 · git · curl", "tun"], ["Docker 容器", "tun"], ["游戏和不认代理的应用", "tun"]];
+const TUN_OPTS = { stack: [["mixed", "mixed"], ["gvisor", "gVisor"], ["system", "system"]], dns: [["fakeip", "fake-ip"], ["real", "真实 IP"]] };
+function ctlHTML(x) {
+  const h = headline(), st = stateLine(), pl = placesInner();
+  const modes = Object.entries(MODES);
+  return `<div class="pad ctl${x ? " ctlx" : ""}${on() ? "" : " isoff"}">
+    <div class="krow"><span class="kicker" data-share="k-hero">BOWEL</span><span class="hstate ${S.err ? "bad" : on() ? "" : "off"}">${st}</span></div>
+    <div class="hrow"><span class="hflag" data-ic="${h.rg ? rgIcon(h.rg).replace(/"/g, "&quot;") : ""}">${h.rg ? rgIcon(h.rg) : ""}</span><span class="hnode roll ${h.cls || ""}" data-share="hnode" data-v="${h.t}"><span>${h.t}</span></span><button class="bigswitch" data-master title="系统代理：总开关"></button></div>
+    ${x ? "" : `<div class="meth"><button data-tk="tun"><i></i><span data-share="tun">TUN</span></button><span class="msub">${msubText()}</span></div>`}
+    <div class="exits"><span class="kicker">此刻出口</span><div class="places" data-k="${pl.k}">${pl.html}</div></div>
+    ${x ? `<div class="msec"><span class="kicker">模式</span><div class="mrcs">${modes.map(([k, [l, d]]) => `<button class="mrc${k === S.mode ? " on" : ""}" data-mode="${k}"><i class="rd"></i><b data-share="mode-${k}">${l}</b><small>${d}</small></button>`).join("")}</div></div>
+      <div class="msec"><span class="kicker">接管范围</span><div class="tunc">
+        <div class="th"><b data-share="tun">TUN</b><small class="tunst"></small><button class="switch" data-tk="tun"></button></div>
+        <div class="tunwho">${TUN_WHO.map(([l, k]) => `<span class="tw" data-k="${k}"><i></i>${l}<small>${k === "sys" ? "系统代理" : "TUN"}</small></span>`).join("")}</div>
+        <div class="tuncap"></div>
+        <div class="tunopts"><span>协议栈</span><div class="seg" data-tunopt="stack">${TUN_OPTS.stack.map(([k, l]) => `<button data-tunset="stack:${k}">${l}</button>`).join("")}<span class="pill"></span></div>
+          <span>DNS</span><div class="seg" data-tunopt="dns">${TUN_OPTS.dns.map(([k, l]) => `<button data-tunset="dns:${k}">${l}</button>`).join("")}<span class="pill"></span></div>
+          <span>禁用 STUN</span><div class="opt"><button class="switch" data-tunset="nostun"></button><span>不让网页通过 WebRTC 看到真实 IP（需要 TUN）</span></div>
+          <span>严格路由</span><div class="opt"><button class="switch" data-tunset="strict"></button><span>防止流量绕过 TUN 走物理网卡</span></div></div>
+      </div></div>
+      <div class="msec devsec"><div class="sech"><span class="kicker">开发工具</span><span class="sum devsum"></span><button class="link" data-undoall></button></div><div class="tools"></div></div>
+      <div class="msec srcsec"><div class="sech"><span class="kicker">依赖源</span><span class="sum srcsum"></span><button class="link" data-srcfix>一键修复</button></div><div class="srcs"></div></div>`
+    : `<div class="mblock"><div class="mwords">${modes.map(([k, [l]]) => `<button class="mw${k === S.mode ? " on" : ""}" data-mode="${k}"><span data-share="mode-${k}">${l}</span></button>`).join("")}</div>
+      <div class="mhint">${mhintText()}</div></div>`}</div>`;
+}
+const heroNormal = () => ctlHTML(false);
+const shareBar = () => `<div class="sharebar">${ROUTES.map((r) => `<i data-r="${r.id}" style="background:${col(r.color)}"></i>`).join("")}</div>`;
+const GRIP = `<span class="grip" title="拖动调整匹配顺序"><svg width="6" height="12" viewBox="0 0 6 12"><g fill="currentColor"><circle cx="1.2" cy="2" r="1.1"/><circle cx="4.8" cy="2" r="1.1"/><circle cx="1.2" cy="6" r="1.1"/><circle cx="4.8" cy="6" r="1.1"/><circle cx="1.2" cy="10" r="1.1"/><circle cx="4.8" cy="10" r="1.1"/></g></svg></span>`;
+// what a row shows for its exit, also used to build rows already filled
+function exitBits(r) {
+  const n = nodeOf(r), down = isDown(r);
+  return { ic: n ? rgIcon(n.rg) : "", name: n ? (down ? `${n.name} · 不通` : n.name) : exitWord(r), ms: n ? (down ? "—" : `${n.ms} ms`) : "", color: n && !down ? latColor(n.ms) : "" };
+}
+const LK = `<svg class="lk" viewBox="0 0 12 12" title="出口锁定"><rect x="2" y="5.2" width="8" height="5.8" rx="1.3" fill="currentColor"/><path d="M4 5.4V4a2 2 0 0 1 4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>`;
+const q2 = (t) => String(t).replace(/"/g, "&quot;");
+function routesNormal() {
+  return `<div class="pad">
+    <div class="rhead"><span class="kicker" data-share="k-routes">分组策略</span><span class="cap"></span><button class="newg" data-newgroup>＋ 新建</button></div>
+    <div class="vrows">${ROUTES.map((r) => { const e = exitBits(r); return `
+      <div class="route vrow${r.id === "default" ? " fallback" : ""}" data-route="${r.id}" data-card="${r.id}" style="--rc:${col(r.color)}">${r.id === "default" ? "" : GRIP}
+        <span class="sw" style="background:${col(r.color)}"></span>
+        <div class="nm"><span data-share="name-${r.id}">${r.name}</span>${LK}</div>
+        <div class="exit"><span class="fl" data-ic="${q2(e.ic)}">${e.ic}</span><span class="name roll" data-share="exit-${r.id}" data-v="${q2(e.name)}"><span>${e.name}</span></span></div>
+        <span class="ms num roll" data-v="${e.ms}" style="color:${e.color}"><span>${e.ms}</span></span>
+      </div>`; }).join("")}</div></div>`;
+}
+const stats = () => `<div class="astats">${[["平均延迟", "a-ms"], ["出口", "a-n"], ["连接", "a-c"], ["失败", "a-f"]].map(([l, c]) => `<div><small>${l}</small><b class="num ${c}"></b></div>`).join("")}</div>`;
+const bigSpeed = () => { const [v, u] = fmt(total() * 1e6); return `<div class="big num"><span>↓ <b class="sdown">${v}</b><small class="sdu">${u}</small></span><span class="up">↑ <b class="sup">${on() ? 206 : 0}</b><small>KB/s</small></span></div>`; };
+// 分析 = the map (where) over 此刻 (how much). The map is one element that moves between views.
+function anaNormal() { return `<div class="mapslot"></div>`; }
+const devSeg = () => `<div class="seg devSeg${shared() ? "" : " hide"}" data-flip="devseg">${[["all", "全部"], ["mac", "Mac"], ["iphone", "iPhone"], ["tv", "电视"]].map(([k, l]) => `<button data-dev="${k}"${k === S.dev ? ` class="on"` : ""}>${l}</button>`).join("")}<span class="pill"></span></div>`;
+const appRow = (a, i, xl) => `<div class="app${xl ? " xl" : ""}" data-app="${i}"><span class="an"><i></i><b style="font-weight:600" data-share="app-${i}">${a.app}</b><span>${shared() && !xl ? { mac: "Mac", iphone: "iPhone", tv: "电视" }[a.dev] + " · " : ""}${a.host}</span></span>${xl ? `<span class="dv">${shared() ? DEV[a.dev] : ""}</span><span class="meter"><i></i></span>` : ""}<span class="sp num"></span></div>`;
+const appsKey = (xl) => `${shared()}${S.dev}${xl}`;
+const appRows = (xl) => appsVis().slice(0, xl ? 99 : 4).map(([a, i]) => appRow(a, i, xl)).join("");
+function appsNormal() {
+  return `<div class="pad"><div class="aphead"><span class="kicker" data-share="k-apps">谁在用</span>${devSeg()}</div>
+    <div class="list alist" data-k="${appsKey(false)}">${appRows(false)}</div>
+    <div class="foot2"><span class="acount"></span><span class="lanbit">共享给局域网 <button class="switch sm" data-lan data-flip="lan" title="局域网网关"></button></span></div></div>`;
+}
+function eventsNormal() {
+  return `<div class="pad"><span class="kicker" data-share="k-events">刚刚</span>
+    <div class="list">${EVENTS.slice(0, 4).map((e, i) => `<div class="ev ${i === 3 ? "bad" : ""}"><span class="t num">${e[0]}</span><span class="w">${e[1]} <span>${e[2]}${i === 3 ? " · 失败" : ""}</span></span></div>`).join("")}</div>
+    <div class="foot2"><span>实时</span><span>完整日志 →</span></div></div>`;
+}
+
+// ---------- squeezed summaries ----------
+const methods = () => [S.sys && "系统代理", S.tun && "TUN"].filter(Boolean).join(" + ") || "未接管";
+function summary(id) {
+  const [dv, du] = fmt(total() * 1e6);
+  switch (id) {
+    case "hero": { const h = headline(); return { k: "BOWEL", v: `${h.rg ? rgIcon(h.rg) : ""}<span data-share="hnode" style="${h.cls === "bad" || h.cls === "down" ? "color:var(--signal)" : h.cls === "off" ? "color:var(--mute)" : ""}">${h.t}</span>${on() ? ` <small>${MODES[S.mode][0]} · ${methods()}</small>` : ""}`, s: "" }; }
+    case "routes": return { k: "分组策略", v: `${ROUTES.length} 个分组${ROUTES.some(isDown) ? ` <small style="color:var(--signal)">1 条不通</small>` : ""}${S.mode !== "rule" ? ` <small>${MODES[S.mode][0]}中 · 规则暂停</small>` : ""}`,
+      s: ROUTES.map((x) => `<span style="${isDown(x) ? "color:var(--signal)" : ""}">${x.name} → ${exitWord(x)}</span>`).join("　·　"),
+      list: ROUTES.map((x) => `<div><i style="background:${col(x.color)}"></i><b style="font-weight:600" data-share="name-${x.id}">${x.name}</b><span style="${isDown(x) ? "color:var(--signal)" : ""}">${exitWord(x)}</span></div>`).join("") };
+    case "ana": { const ps = places(); return { k: "分析", v: `↓ ${dv} <small>${du}</small>`, s: `${ps.length} 个出口 · 平均 ${avgMs() || "—"} ms`, list: ps.map((p) => `<div>${rgIcon(p.rg)}<b style="font-weight:600">${p.city}</b><span>${p.down ? "不通" : p.ms + " ms"}</span></div>`).join("") }; }
+    case "apps": { const vs = appsVis(), [a0, i0] = vs[0]; return { k: "谁在用", v: `<span data-share="app-${i0}">${a0.app}</span> <small>${fmt(a0.bps).join(" ")}</small>`, s: S.lan ? `局域网共享中 · ${S.dev === "all" ? "全部设备" : DEV[S.dev]}` : "共 58 个连接", list: vs.slice(1, 5).map(([a, i]) => `<div><b style="font-weight:600" data-share="app-${i}">${a.app}</b><span>${fmt(a.bps).join(" ")}</span></div>`).join("") }; }
+    case "events": return { k: "刚刚", v: EVENTS[0][1], s: EVENTS[0][2], list: EVENTS.slice(1, 5).map((e) => `<div>${e[1]}<span>${e[2]}</span></div>`).join("") };
+  }
+}
+function compactView(id, v) {
+  const s = summary(id), size = v === "wide" ? 22 : 16;
+  const list = s.list && (v === "column" || v === "wide") ? `<div class="mini">${s.list}</div>` : "";
+  return `<div class="cmp ${v}"><span class="kicker" data-share="k-${id}">${s.k}</span><div class="v" style="font-size:${size}px">${s.v}</div>${s.s && v !== "mini" ? `<div class="s">${s.s}</div>` : ""}${list}</div>`;
+}
+
+// ---------- expanded views ----------
+function accHTML() {
+  const ww = tracks("routes").routes[2] - 24 - 4 * 72 - 4 * 8 - 10;
+  return `<div class="accw" style="--ww:${ww}px">
+    <div class="rhead"><span class="kicker" data-share="k-routes">分组策略</span><span class="cap"></span></div>
+    ${shareBar()}
+    <div class="acc">${ROUTES.map((r) => `
+      <div class="route acard${r.id === S.sub ? " sel" : ""}${r.id === "default" ? " fallback" : ""}" data-route="${r.id}" data-card="${r.id}" style="--rc:${col(r.color)}">
+        <span class="abar"></span>
+        <div class="slim" title="${r.name}"><span class="sw" style="background:${col(r.color)}"></span><span class="vn">${r.name}</span><span class="fl"></span><span class="ms num"></span></div>
+        <div class="wide">${r.id === S.sub ? `<div class="detail">${detailHTML(r)}</div>` : ""}</div>
+      </div>`).join("")}</div></div>`;
+}
+function narrowRows(selId) {
+  return ROUTES.map((r) => { const e = exitBits(r); return `
+    <div class="route narrow${r.id === selId ? " sel" : ""}${r.id === "default" ? " fallback" : ""}" data-route="${r.id}" data-card="${r.id}" style="--rc:${col(r.color)}">${r.id === "default" ? "" : GRIP}
+      <span class="sw" style="background:${col(r.color)}"></span>
+      <div style="min-width:0"><div class="nm"><span ${r.id === selId ? "" : `data-share="name-${r.id}"`}>${r.name}</span>${LK}</div>
+        <div class="via exit"><span class="fl" data-ic="${q2(e.ic)}">${e.ic}</span><span class="name roll" ${r.id === selId ? "" : `data-share="exit-${r.id}"`} data-v="${q2(e.name)}"><span>${e.name}</span></span></div></div>
+      <span class="ms num roll" data-v="${e.ms}" style="color:${e.color}"><span>${e.ms}</span></span></div>`; }).join("");
+}
+function detailHTML(r) {
+  const idx = ROUTES.indexOf(r) + 1, fb = r.id === "default", rules = RULES[r.id] || [];
+  return `<div class="ph"><div class="kicker">${fb ? "兜底 · 最后匹配" : `第 ${idx} 个匹配`}</div>
+    <h2><span class="sw" style="background:${col(r.color)}"></span><span data-share="name-${r.id}"${fb ? "" : ` data-rename contenteditable="plaintext-only" spellcheck="false" title="点击改名"`}>${r.name}</span><span class="sub">${r.covers}${r.share ? ` · 约占今日 ${r.share}%` : ""}</span></h2>
+    <div class="seg dtabs"><button data-dtab="cfg">当前分组的代理策略</button><button data-dtab="rules">策略明细 <small>${fb ? "—" : rules.length}</small></button><span class="pill"></span></div></div>
+    <div class="dscroll">${S.dtab === "rules" ? rulesHTML(r) : cfgHTML(r)}</div>
+    <div class="pf">${fb ? `<span class="link" style="cursor:default">固定在最后：上面都没命中才到这里</span>` : `<button class="link del" data-delgroup>删除分组</button>`}<button class="link" data-log>在日志里看这个分组 →</button></div>`;
+}
+const TYPES = [["auto", "自动最快"], ["fixed", "选定节点"], ["order", "顺序选择"], ["direct", "直接连接"], ["reject", "拒绝连接"]];
+const TYPE_EXPLAIN = { auto: "定时测速，用下面范围里最快的；断了自动换。", fixed: "一直用你选定的这一个，断了也不换。点下面的节点换掉它。", order: "按下面的顺序，用排在最前、能用的那个；前面的恢复后换回去。", direct: "命中的流量直接从你的网络出去：最快，也不消耗节点流量。", reject: "命中的请求直接被拒绝：广告和跟踪器不会加载。网页显示不正常时，看看是不是这里拦多了。" };
+const typeOf = (r) => (r.policy === "proxy" ? r.strat : r.policy);
+const typeExplain = (r) => TYPE_EXPLAIN[typeOf(r)] + (r.id === "default" && r.policy !== "proxy" ? ` <b>这是兜底分组：没命中任何规则的网站都会${r.policy === "reject" ? "打不开" : "直接连接"}。</b>` : "");
+const inRange = (r, k) => (!r.rg || r.rg.includes(NODES[k].rg)) && (!r.srcs || r.srcs.includes(NODES[k].src));
+const bestIn = (r) => r.pool.filter((k) => inRange(r, k) && !(S.fault && k === "jp01")).sort((a, b) => r.by === "dl" && DL[a] && DL[b] ? DL[b] - DL[a] : NODES[a].ms - NODES[b].ms)[0] || fastest(r);
+const orderOf = (r) => (r.order ||= r.pool.slice(0, 3));
+function nodeRow(r, k, mode, i) {
+  const x = NODES[k], out = typeOf(r) === "auto" && !inRange(r, k);
+  const act = mode === "ord" ? `<span class="oact"><button data-up="${k}" title="上移">↑</button><button data-rm="${k}" title="移除">×</button></span>` : mode === "add" ? `<span class="oact"><button data-add="${k}" title="加入备用顺序">＋</button></span>` : `<span class="ck">✓</span>`;
+  return `<div class="node${out ? " out" : ""}" data-node="${k}" data-rg="${x.rg}" data-q="${(x.name + x.raw + x.src + x.proto).toLowerCase()}" data-mode="${mode}"><span class="f">${rgIcon(x.rg)}</span><div title="订阅里叫「${x.raw}」"><div class="n">${x.name}</div><div class="m">${mode === "ord" ? `<span class="ord">第 ${i + 1} 顺位</span> · ` : ""}${x.proto} · ${x.src}${out ? " · 不在范围" : ""}</div></div><div class="ticks"></div><span class="nms num"></span><span class="ndl num"></span>${act}</div>`;
+}
+function cfgHTML(r) {
+  const t = typeOf(r);
+  const head = `<div class="polrow"><div class="seg typeSeg">${TYPES.map(([k, l]) => `<button data-type="${k}"${k === t ? ` class="on"` : ""}>${l}</button>`).join("")}<span class="pill"></span></div><div class="texp">${typeExplain(r)}</div></div>`;
+  if (t === "direct") return head + `<div class="exitbox"><div class="top"><div class="nn" data-share="exit-${r.id}">直接连接</div></div><div class="meta">不经过节点</div></div>`;
+  if (t === "reject") return head + `<div class="exitbox"><div class="top"><div class="nn" data-share="exit-${r.id}">拒绝连接</div><span class="ems num">今日 ${(r.blocked || 0).toLocaleString()} 次</span></div><div class="meta">被拒绝的请求不消耗流量</div></div>
+    ${r.blocked ? `<div class="sec"><span class="kicker">刚刚拒绝的</span><div class="list" style="margin:0">${BLOCKED.map((b) => `<div class="ev"><span class="t num">${b[0]}</span><span class="w">${b[1]} <span>${b[2]}</span></span></div>`).join("")}</div></div>` : ""}`;
+  const regions = ["全部", ...new Set(r.pool.map((k) => NODES[k].rg))];
+  const allRg = [...new Set(ALL.map((k) => NODES[k].rg))], allSrc = [...new Set(ALL.map((k) => NODES[k].src))];
+  const range = t !== "auto" ? "" : `<div class="range"><span>地区</span><div class="chips">${allRg.map((g) => `<button data-rrg="${g}"${!r.rg || r.rg.includes(g) ? ` class="on"` : ""}>${FLAG[g]} ${{ HK: "香港", JP: "日本", SG: "新加坡", US: "美国" }[g]}</button>`).join("")}</div>
+      <span>来源</span><div class="chips">${allSrc.map((g) => `<button data-rsrc="${g}"${!r.srcs || r.srcs.includes(g) ? ` class="on"` : ""}>${g}</button>`).join("")}</div>
+      <span>选法</span><div class="chips"><div class="seg bySeg"><button data-by="ping"${r.by !== "dl" ? ` class="on"` : ""}>延迟最低</button><button data-by="dl"${r.by === "dl" ? ` class="on"` : ""}>下载最快</button><span class="pill"></span></div>${r.by === "dl" ? `<span style="margin-left:6px">每</span><div class="seg evSeg">${[3, 6, 12].map((h) => `<button data-every="${h}"${(r.every || 6) === h ? ` class="on"` : ""}>${h}</button>`).join("")}<span class="pill"></span></div><span>小时测一轮下载</span>` : ""}</div></div>`;
+  const lock = r.id === "default" ? "" : `<button class="lockc${r.locked ? " on" : ""}" data-lock>${LK.replace('class="lk"', 'class="lk" style="display:inline-block;width:13px;height:13px"')}<b>出口锁定</b><small>${r.locked ? "已锁定 · 走不了节点就断开，不改走直连" : "只走节点，不改走直连"}</small></button>`;
+  const list = t === "order"
+    ? `<div class="nsub">备用顺序 · ${orderOf(r).length}</div><div class="nodes">${orderOf(r).map((k, i) => nodeRow(r, k, "ord", i)).join("")}</div>
+       <div class="nsub">点击加入</div><div class="nodes">${r.pool.filter((k) => !orderOf(r).includes(k)).map((k) => nodeRow(r, k, "add")).join("") || `<div class="nsub" style="letter-spacing:0;font-weight:400">全部节点都在顺序里了</div>`}</div>`
+    : `<div class="nodes plain">${r.pool.map((k) => nodeRow(r, k, "pick")).join("")}</div>`;
+  return head + `<div class="exitbox">
+      <div class="top"><span class="flg pFlag"></span><div class="nn roll pName" data-share="exit-${r.id}"></div><span class="ems num roll pMs"></span></div>
+      <div class="meta pMeta"></div></div>
+    ${lock}${range}
+    <div class="pNote"></div>
+    <div class="nbar"><input class="nsearch" placeholder="搜索节点" value="${S.q}"/><button class="link" data-sites>测速站点 · ${SITE_MAIN.split("/")[0]}</button></div>
+    <div class="filters">${regions.map((g) => `<button data-filter="${g}">${g}</button>`).join("")}<span class="sp"></span><button class="test" data-test>全部测速</button><button class="test" data-dltest>测下载</button></div>
+    <div class="nhead"><button data-sort="name">名称</button><button data-sort="ping">Ping</button><span></span><button data-sort="dl">下载</button></div>
+    ${list}`;
+}
+function rulesHTML(r) {
+  if (r.id === "default") return `<div class="note info" style="margin-top:14px">「其他流量」没有自己的规则：上面所有分组都没命中的流量都会到这里。想让某个网站走别处，把它加到那个分组的规则里。</div>`;
+  const rules = RULES[r.id];
+  return `<div class="radd"><input class="rin" placeholder="加一个网站、应用或 IP，比如 openai.com" /><button class="btn solid" data-addrule>添加</button></div>
+    <div class="rlist">${rules.map((x, i) => `<div class="rrow"><span class="rt">${x[0]}</span><span class="rv">${x[1]}</span><span class="rn">${x[2]}</span><button class="rx" data-delrule="${i}" title="移除">×</button></div>`).join("")}</div>
+    <div class="rfoot">命中其中任意一条，就走「${r.name}」${r.policy === "proxy" ? `的出口` : r.policy === "reject" ? "：拒绝连接" : "：直接连接"}。排在它上面的分组先匹配。</div>`;
+}
+function redetail() { // the open route's detail, rebuilt in place
+  const v = curView("routes"), d = v && v.querySelector(".detail");
+  if (!d || !detailR()) return;
+  d.innerHTML = detailHTML(detailR());
+  renderAll();
+}
+document.addEventListener("scroll", (e) => { // the filter bar gets a hairline once it sticks
+  const d = e.target; if (!d.classList?.contains("dscroll")) return;
+  const f = d.querySelector(".filters"); if (f) f.classList.toggle("stuck", f.offsetTop - d.scrollTop <= 0 && d.scrollTop > 0);
+}, true);
+const X = `<button class="x-btn" data-close title="收起（Esc）">×</button>`;
+function expandedView(id) {
+  switch (id) {
+    case "hero": return `${X}${ctlHTML(true)}`;
+    case "routes": return `${X}<div class="xwrap"><div class="xlist"><div class="lh rhead"><span class="kicker" data-share="k-routes">分组策略</span><span class="cap"></span></div><div class="nrows">${narrowRows(S.sub)}</div><button class="newg" data-newgroup>＋ 新建分组</button><button class="newg" data-tabgo="路由组">管理路由组 →</button><div class="xhint">点空白处收起</div></div><div class="detail">${detailHTML(R(S.sub))}</div></div>`;
+    case "ana": return `${X}<div class="anax"><div class="mapslot"></div><div class="apad">
+        <div class="arh"><span class="kicker">明细 · 今日 2.26 GB · 本月 48.0 GB</span><div class="seg rangeSeg">${[["1m", "1 分钟"], ["10m", "10 分钟"], ["1h", "1 小时"], ["24h", "24 小时"]].map(([k, l]) => `<button data-range="${k}">${l}</button>`).join("")}<span class="pill"></span></div></div>
+        <div class="agrid" style="margin-top:8px"><div><span class="kicker">按分组</span><div class="atab aRoutes"></div></div><div><span class="kicker">按出口</span><div class="atab aPlaces"></div></div></div>
+        <div class="asec"><span class="kicker">流量最多的网站</span><div class="atab aHosts"></div></div>
+      </div></div>`;
+    case "apps": return `${X}<div class="pad apx"><div class="aphead"><span class="kicker" data-share="k-apps">谁在用</span>${devSeg()}</div>
+        <div class="gw"><div class="gwt"><b>允许局域网连接</b><small>设备手动把代理设成这台 Mac</small><button class="switch" data-lan data-flip="lan"></button></div><div class="gwm lanm"></div>
+          <div class="gwt gw2"><b>网关模式</b><small>设备不用设代理，网关和 DNS 指向这台 Mac · 会同时打开 TUN</small><button class="switch" data-gw></button></div><div class="gwm gwmm"></div></div>
+        <div class="list alist" data-k="${appsKey(true)}">${appRows(true)}</div>
+        <div class="foot2"><span class="acount"></span><button class="link" data-log>在日志里看 →</button></div></div>`;
+    case "events": return `${X}<div class="pad"><span class="kicker" data-share="k-events">实时事件</span><div class="list">${EVENTS.map((e, i) => `<div class="ev ${i === 3 ? "bad" : ""}"><span class="t num">${e[0]}</span><span class="w">${e[1]} <span>${e[2]}${i === 3 ? " · 失败" : ""}</span></span></div>`).join("")}</div><div class="foot2"><span></span><button class="link" data-log>完整日志 →</button></div></div>`;
+  }
+}
+const NORMAL = { hero: heroNormal, routes: routesNormal, ana: anaNormal, apps: appsNormal, events: eventsNormal };
+function viewHTML(id, v) { return v === "normal" ? NORMAL[id]() : v === "expanded" ? expandedView(id) : compactView(id, v); }
+
+// ---------- expand: cells move, old views fold up, new ones open, shared pieces glide ----------
+const curView = (id) => $("c-" + id).querySelector(".view:not(.leaving)");
+function offIn(el, root) {
+  let x = 0, y = 0, e = el;
+  while (e && e !== root) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; }
+  let p = el.parentElement;
+  while (p && p !== root) { x -= p.scrollLeft || 0; y -= p.scrollTop || 0; p = p.parentElement; }
+  return [x, y];
+}
+function glide(cell, oldV, newV) {
+  const dur = slow() ? 2600 : 520;
+  newV.querySelectorAll("[data-share]").forEach((to) => {
+    const from = oldV.querySelector(`[data-share="${to.dataset.share}"]`);
+    if (!from || !from.offsetParent) return;
+    const [fx, fy] = offIn(from, oldV), [tx, ty] = offIn(to, newV);
+    const cs = getComputedStyle(to), fcs = getComputedStyle(from);
+    const fs = parseFloat(fcs.fontSize) / parseFloat(cs.fontSize);
+    const g = document.createElement("div");
+    g.className = "ghost";
+    g.textContent = to.textContent || from.textContent;
+    Object.assign(g.style, { left: tx + "px", top: ty + "px", font: cs.font, letterSpacing: cs.letterSpacing, color: cs.color, lineHeight: cs.lineHeight });
+    cell.appendChild(g);
+    from.style.visibility = "hidden"; to.style.visibility = "hidden";
+    const a = g.animate([
+      { transform: `translate(${fx - tx}px, ${fy - ty}px) scale(${fs})`, color: fcs.color, letterSpacing: fcs.letterSpacing },
+      { transform: "none", color: cs.color, letterSpacing: cs.letterSpacing },
+    ], { duration: dur, easing: "cubic-bezier(.32,.86,.22,1)" });
+    a.onfinish = () => { to.style.visibility = ""; g.remove(); };
+  });
+}
+function glideCards(cell, oldV, newV) {
+  const dur = slow() ? 2600 : 520;
+  newV.querySelectorAll("[data-card]").forEach((to) => {
+    const from = oldV.querySelector(`[data-card="${to.dataset.card}"]`);
+    if (!from) return;
+    const [fx, fy] = offIn(from, oldV), [tx, ty] = offIn(to, newV);
+    const g = document.createElement("div");
+    g.className = "cghost";
+    cell.insertBefore(g, newV);
+    to.classList.add("ghosted");
+    const fr = getComputedStyle(from).borderRadius, tr = getComputedStyle(to).borderRadius;
+    const a = g.animate([
+      { left: fx + "px", top: fy + "px", width: from.offsetWidth + "px", height: from.offsetHeight + "px", borderRadius: fr },
+      { left: tx + "px", top: ty + "px", width: to.offsetWidth + "px", height: to.offsetHeight + "px", borderRadius: tr },
+    ], { duration: dur, easing: "cubic-bezier(.32,.86,.22,1)", fill: "both" });
+    a.onfinish = () => { to.classList.remove("ghosted"); g.remove(); };
+  });
+}
+// a block that exists in both views moves as one piece: a copy travels from where it was to where it lands
+function ctxOf(el, stop) {
+  const cls = [];
+  for (let p = el.parentElement; p && p !== stop && !p.classList.contains("view"); p = p.parentElement) cls.unshift(...p.classList);
+  return cls.filter((c) => !["leaving", "opening", "swap"].includes(c)).join(" ");
+}
+function flipGhost(cell, src, from, to, hide) {
+  const w = document.createElement("div");
+  w.className = "fghost " + ctxOf(src, cell);
+  Object.assign(w.style, { position: "absolute", inset: "auto", margin: 0, padding: 0, border: 0, boxShadow: "none", background: "none", overflow: "visible", animation: "none", zIndex: 5, pointerEvents: "none", display: "block", clipPath: "none", transform: "none", opacity: 1 });
+  const c = src.cloneNode(true);
+  c.removeAttribute("id"); c.removeAttribute("data-flip");
+  c.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
+  c.querySelectorAll(".draw").forEach((e) => e.classList.remove("draw"));
+  Object.assign(c.style, { position: "absolute", left: 0, top: 0, right: "auto", bottom: "auto", width: "100%", height: "100%", margin: 0, visibility: "visible" });
+  w.appendChild(c); cell.appendChild(w);
+  hide.forEach((e) => (e.style.visibility = "hidden"));
+  const a = w.animate([
+    { left: from[0] + "px", top: from[1] + "px", width: from[2] + "px", height: from[3] + "px" },
+    { left: to[0] + "px", top: to[1] + "px", width: to[2] + "px", height: to[3] + "px" },
+  ], { duration: slow() ? 2600 : 520, easing: "cubic-bezier(.32,.86,.22,1)", fill: "both" });
+  a.onfinish = () => { hide.forEach((e) => (e.style.visibility = "")); w.remove(); };
+}
+function glideFlip(cell, oldV, newV) {
+  newV.querySelectorAll("[data-flip]").forEach((to) => {
+    const from = oldV.querySelector(`[data-flip="${to.dataset.flip}"]`);
+    if (!from || !from.offsetParent) return;
+    const [fx, fy] = offIn(from, oldV), [tx, ty] = offIn(to, newV);
+    flipGhost(cell, from, [fx, fy, from.offsetWidth, from.offsetHeight], [tx, ty, to.offsetWidth, to.offsetHeight], [from, to]);
+  });
+}
+function place(first, force = []) {
+  const L = tracks(S.x);
+  for (const c of CELLS) {
+    const id = c.id, cell = $("c-" + id), box = L[id];
+    Object.assign(cell.style, { left: box[0] + "px", top: box[1] + "px", width: box[2] + "px", height: box[3] + "px" });
+    cell.classList.toggle("x", S.x === id);
+    const v = variantOf(id, box), old = curView(id);
+    if (old && old.dataset.v === v && !force.includes(id)) { Object.assign(old.style, { width: box[2] + "px", height: box[3] + "px" }); continue; }
+    const nv = document.createElement("div");
+    nv.className = "view"; nv.dataset.v = v;
+    Object.assign(nv.style, { width: box[2] + "px", height: box[3] + "px" });
+    nv.innerHTML = viewHTML(id, v);
+    cell.appendChild(nv);
+    const mb = $("mapbox"), slot = id === "ana" && nv.querySelector(".mapslot");
+    let mapFrom = null;
+    if (id === "ana") { // the map moves into the new view, or waits offstage while 分析 is squeezed
+      if (old && !first && old.contains(mb)) mapFrom = [...offIn(mb, cell), mb.offsetWidth, mb.offsetHeight];
+      (slot || $("mapstash")).appendChild(mb);
+    }
+    if (old && !first) {
+      old.classList.add("leaving"); nv.classList.add("opening");
+      glide(cell, old, nv); glideCards(cell, old, nv); glideFlip(cell, old, nv);
+      if (mapFrom && slot) flipGhost(cell, mb, mapFrom, [...offIn(mb, cell), mb.offsetWidth, mb.offsetHeight], [mb]);
+      setTimeout(() => old.remove(), slow() ? 1100 : 230);
+      setTimeout(() => nv.classList.remove("opening"), slow() ? 3300 : 700);
+    } else if (old) old.remove();
+  }
+}
+function setX(x, sub) {
+  if (x === "routes" && S.x === "routes" && sub && sub !== S.sub) { // another route while open: only the detail swaps
+    S.sub = sub; S.filter = "全部"; S.dtab = "cfg";
+    const v = curView("routes"), d = v.querySelector(".detail");
+    d.innerHTML = detailHTML(R(sub)); d.classList.remove("swap"); void d.offsetWidth; d.classList.add("swap");
+    v.querySelectorAll(".route").forEach((el) => el.classList.toggle("sel", el.dataset.route === sub));
+    return renderAll();
+  }
+  if (x === S.x && (x !== "routes" || sub === S.sub)) return;
+  if (S.x === "ana" && x !== "ana") $("mapsvg").setAttribute("viewBox", "0 0 640 300");
+  S.x = x; S.sub = x === "routes" ? sub || "default" : null; S.filter = "全部"; S.dtab = "cfg";
+  place(false); renderAll();
+}
+
+// ---------- live parts ----------
+function ticksHTML(ms, down, n = 10, w) {
+  return Array.from({ length: n }, (_, i) => {
+    const h = down && i > n - 4 ? 3 : 6 + Math.round(8 * Math.max(.15, 1 - ms / 260) * (0.75 + 0.25 * Math.sin(i * 1.7 + ms)));
+    return `<i style="height:${h}px;${down && i > n - 4 ? "background:var(--signal)" : ""}"></i>`;
+  }).join("");
+}
+function renderState() {
+  const el = $("state"), down = ROUTES.find(isDown);
+  const bad = S.err, warn = !bad && !!down, off = !on();
+  el.className = "state" + (warn ? " warn" : bad ? " bad" : off ? " off" : "");
+  el.dataset.open = warn ? down.id : ""; el.dataset.fix = bad ? "1" : "";
+  el.innerHTML = bad ? `<i></i>接管失效 · <b>重新接管</b>` : warn ? `<i></i>${down.name}不通 · <b>换节点</b>` : off ? `<i></i>未接管` : `<i></i>${S.mode === "rule" ? "正常" : MODES[S.mode][0] + "中"}`;
+}
+function renderHero() {
+  const v = curView("hero"), c = v && v.querySelector(".ctl");
+  if (!c) return;
+  const q = (s) => c.querySelector(s), h = headline();
+  c.classList.toggle("isoff", !on());
+  const hs = q(".hstate"); if (hs.dataset.h !== stateLine()) { hs.dataset.h = stateLine(); hs.innerHTML = stateLine(); } hs.className = "hstate" + (S.err ? " bad" : on() ? "" : " off");
+  const fl = q(".hflag"), ic = h.rg ? rgIcon(h.rg) : "";
+  if (fl.dataset.ic !== ic) { fl.dataset.ic = ic; fl.innerHTML = ic; }
+  fl.classList.toggle("dn", h.cls === "down");
+  const hn = q(".hnode"); roll(hn, h.t);
+  hn.classList.toggle("off", h.cls === "off"); hn.classList.toggle("bad", h.cls === "bad"); hn.classList.toggle("down", h.cls === "down");
+  hn.title = h.raw ? `订阅里叫「${h.raw}」` : "";
+  const sw = q(".bigswitch");
+  sw.classList.toggle("on", on() && !S.err); sw.classList.toggle("bad", S.err); sw.classList.toggle("busy", S.busy === "master");
+  const ms = q(".msub"); if (ms) { ms.textContent = msubText(); ms.style.color = S.err ? "var(--signal)" : ""; }
+  const mh = q(".mhint"); if (mh) mh.innerHTML = mhintText();
+  hn.toggleAttribute("data-goroute", !!h.rg); if (h.rg) { hn.dataset.goroute = S.mode === "global" ? "default" : S.heroG; hn.title = `订阅里叫「${h.raw}」 · 点击换节点`; }
+  let m = c.querySelector(".hgmenu");
+  if (S.hgOpen && S.mode === "rule") {
+    if (!m) { m = document.createElement("div"); m.className = "hgmenu"; c.appendChild(m); }
+    m.innerHTML = `<div class="mh">主区域显示哪个分组的出口</div>` + ROUTES.filter((r) => r.policy !== "reject").map((r) => `<button data-hg="${r.id}" class="${r.id === S.heroG ? "on" : ""}"><i class="rd"></i><span class="sw" style="background:${col(r.color)}"></span><b>${r.name}</b><small>${exitWord(r)}</small></button>`).join("");
+  } else if (m) m.remove();
+  renderPlaces();
+}
+// Where traffic leaves the country, by place: only to look at. A place can serve
+// several routes; hovering it lights them up on the map and in 分组策略.
+function places() {
+  const m = new Map();
+  for (const r of ROUTES) {
+    if (!nodeOf(r) || !live(r)) continue;
+    const n = nodeOf(r), k = n.city;
+    const p = m.get(k) || { city: k, rg: n.rg, ms: n.ms, share: 0, routes: [], down: false, top: null };
+    p.share += S.mode === "rule" ? r.share : 100; p.routes.push(r.id); p.down ||= isDown(r);
+    if (!p.top || r.share > R(p.top).share) { p.top = r.id; p.ms = n.ms; }
+    m.set(k, p);
+  }
+  return [...m.values()].sort((a, b) => b.share - a.share);
+}
+function placesInner() {
+  if (S.err) return { k: "err" + S.busy, html: `<div class="pmsg bad"><span>有程序改掉了系统代理，网页流量没有经过 Bowel</span><button class="btn danger" data-fix>${S.busy === "fix" ? "正在接管…" : "重新接管"}</button></div>` };
+  const ps = places();
+  if (!ps.length) return { k: "none" + on(), html: `<div class="pmsg">${on() ? "不经过节点，所有流量直接上网" : "所有应用直接上网，流量不经过 Bowel"}</div>` };
+  return { k: ps.map((p) => p.city + p.down).join(), html: ps.map((p) => `<button class="place${p.down ? " down" : ""}" data-place="${p.city}" data-routes="${p.routes.join(",")}" data-goroute="${p.down ? ROUTES.find(isDown).id : p.top}">
+      <span class="pfl">${rgIcon(p.rg)}</span><span class="pc">${p.city}</span><span class="pm num" style="color:${p.down ? "var(--signal)" : latColor(p.ms)}">${p.down ? "不通" : p.ms + " ms"}</span><span class="ps"><i style="width:${Math.min(100, p.share)}%"></i></span></button>`).join("") };
+}
+function renderPlaces() {
+  const v = curView("hero"), box = v && v.querySelector(".ctl .places");
+  if (!box) return;
+  v.querySelector(".exits > .kicker").textContent = S.err ? "接管失效" : "此刻出口";
+  const pi = placesInner();
+  if (box.dataset.k !== pi.k) { box.dataset.k = pi.k; box.innerHTML = pi.html; } // the set changed: rebuild; otherwise only numbers move
+  for (const p of places()) {
+    const el = box.querySelector(`[data-place="${p.city}"]`);
+    if (!el) continue;
+    el.classList.toggle("down", p.down);
+    const ms = el.querySelector(".pm");
+    ms.textContent = p.down ? "不通" : `${p.ms} ms`; ms.style.color = p.down ? "var(--signal)" : latColor(p.ms);
+    el.querySelector(".ps i").style.width = Math.min(100, p.share) + "%";
+    el.title = `${p.routes.map((id) => R(id).name).join("、")} · 约占今日 ${Math.min(100, p.share)}%`;
+  }
+}
+function renderSet() {
+  document.querySelectorAll(".switch[data-tk], .meth button[data-tk]").forEach((s) => {
+    const k = s.dataset.tk, bad = k === "sys" && S.err;
+    s.classList.toggle("on", !!S[k] && !bad); s.classList.toggle("bad", bad); s.classList.toggle("busy", S.busy === k || (S.busy === "master" && S.last[k]));
+  });
+  document.querySelectorAll(".tkst").forEach((e) => {
+    const k = e.dataset.k;
+    e.innerHTML = S.busy === k ? "正在开启…" : k === "sys" && S.err ? `<b style="color:var(--signal)">被其他程序改掉了</b>（现在指向 127.0.0.1:1087）` : S[k] ? `<b style="color:var(--good)">生效中</b>${k === "sys" ? " · Wi-Fi、以太网" : " · utun9"}` : "未开";
+  });
+  document.querySelectorAll(".switch[data-lan]").forEach((s) => s.classList.toggle("on", S.lan));
+  document.querySelectorAll(".switch[data-gw]").forEach((s) => s.classList.toggle("on", S.gw));
+  document.querySelectorAll(".modeSeg button, .mcard, .mlist button, .mw, .mrc").forEach((b) => b.classList.toggle("on", b.dataset.mode === S.mode));
+  document.querySelectorAll(".modeSeg").forEach(pill);
+  // TUN: who is inside Bowel right now, so an off TUN still shows what it would add
+  const sysIn = S.sys && !S.err;
+  document.querySelectorAll(".tw").forEach((e) => e.classList.toggle("in", S.tun || (e.dataset.k === "sys" && sysIn)));
+  document.querySelectorAll(".tunst").forEach((e) => (e.innerHTML = S.busy === "tun" ? "正在开启…" : S.tun ? `<b style="color:var(--good)">生效中</b> · utun9` : "未开 · 第一次打开要在系统弹窗里授权"));
+  document.querySelectorAll(".tuncap").forEach((e) => (e.textContent = S.tun ? "所有应用都经过 Bowel。" : sysIn ? "虚线的应用现在不经过 Bowel；打开 TUN 把它们也接管。设置可以先改好。" : "现在都不经过 Bowel。设置可以先改好。"));
+  document.querySelectorAll("[data-tunset]").forEach((b) => { const [k, v] = b.dataset.tunset.split(":"); b.classList.toggle("on", v ? S.tunopt[k] === v : !!S.tunopt[k]); });
+  document.querySelectorAll("[data-tunopt]").forEach(pill);
+}
+function renderRoutes() {
+  const v = curView("routes");
+  if (!v) return;
+  for (const r of ROUTES) {
+    const el = v.querySelector(`.route[data-route="${r.id}"]`);
+    if (!el) continue;
+    const n = nodeOf(r), down = isDown(r);
+    el.classList.toggle("down", down);
+    el.classList.toggle("locked", !!r.locked);
+    el.classList.toggle("paused", !live(r));
+    const fl = el.querySelector(".fl"), ic = n ? rgIcon(n.rg) : "";
+    if (fl.dataset.ic !== ic) { fl.dataset.ic = ic; fl.innerHTML = ic; }
+    roll(el.querySelector(".name"), n ? (down ? `${n.name} · 不通` : n.name) : exitWord(r));
+    el.querySelector(".name").title = n ? `订阅里叫「${n.raw}」` : "";
+    const ms = el.querySelector(".ms");
+    roll(ms, n ? (down ? "—" : `${n.ms} ms`) : "");
+    ms.style.color = n && !down ? latColor(n.ms) : "";
+    const here = el.querySelector(".here");
+    if (here) here.textContent = n ? (r.strat === "auto" ? "自动" : r.strat === "order" ? "备用" : "") : "";
+    const sh = el.querySelector(".share i");
+    if (sh) { const pct = !live(r) ? 0 : S.mode === "rule" ? r.share : 100; sh.style.width = pct + "%"; el.querySelector(".pct").textContent = pct + "%"; }
+  }
+  const cap = v.querySelector(".rhead .cap"), narrow = v.dataset.v === "expanded";
+  if (cap) cap.innerHTML = !on() ? `<span class="paused-note">${narrow ? "未接管" : "未接管 · 可以先配置"}</span>` : S.mode === "rule" ? `从上往下匹配 <span class="arrow">↓</span>` : `<span class="paused-note">${MODES[S.mode][0]}中 · 规则暂停</span>`;
+}
+function renderDetail() {
+  const v = S.x === "routes" && curView("routes"), r = detailR();
+  if (v) {
+    v.querySelectorAll("[data-dtab]").forEach((b) => b.classList.toggle("on", b.dataset.dtab === S.dtab));
+    v.querySelectorAll("[data-type]").forEach((b) => b.classList.toggle("on", r && b.dataset.type === typeOf(r)));
+    pill(v.querySelector(".dtabs")); pill(v.querySelector(".typeSeg"));
+    const tx = v.querySelector(".texp"); if (tx && r) tx.innerHTML = typeExplain(r);
+  }
+  if (!v || !r || !nodeOf(r) || !v.querySelector(".pName")) return;
+  const q = (s) => v.querySelector(s), n = nodeOf(r), down = isDown(r);
+  q(".pFlag").innerHTML = rgIcon(n.rg); q(".pName").title = `订阅里叫「${n.raw}」`;
+  roll(q(".pName"), n.name); q(".pName").style.color = down ? "var(--signal)" : "";
+  roll(q(".pMs"), down ? "不通" : `${n.ms} ms`); q(".pMs").style.color = down ? "var(--signal)" : latColor(n.ms);
+  q(".pMeta").textContent = `${n.proto} · 来自 ${n.src} · 出口 IP ${n.ip}`;
+  q(".pNote").innerHTML = down ? `<div class="note">${n.name} 没有回应。「选定节点」不会自己换：点一个能用的，或者改成「自动最快」。<button data-type="auto">改成自动最快</button></div>` : "";
+  v.querySelectorAll("[data-filter]").forEach((b) => b.classList.toggle("on", b.dataset.filter === S.filter));
+  v.querySelectorAll("[data-sort]").forEach((b) => b.classList.toggle("on", b.dataset.sort === S.sort));
+  v.querySelectorAll(".bySeg, .evSeg").forEach(pill);
+  const plain = v.querySelector(".nodes.plain");
+  if (plain) { // sort the picker; source order is the subscription's
+    const key = { src: (k) => r.pool.indexOf(k), name: (k) => NODES[k].name, ping: (k) => NODES[k].ms, dl: (k) => -(DL[k] || 0) }[S.sort];
+    [...plain.children].sort((a, b) => { const x = key(a.dataset.node), y = key(b.dataset.node); return x < y ? -1 : x > y ? 1 : 0; }).forEach((el) => plain.appendChild(el));
+  }
+  v.querySelectorAll(".node").forEach((el) => {
+    const x = NODES[el.dataset.node], dn = S.fault && el.dataset.node === "jp01";
+    el.classList.toggle("cur", el.dataset.node === r.node && el.dataset.mode !== "add");
+    el.classList.toggle("down", dn);
+    el.style.display = (S.filter === "全部" || el.dataset.rg === S.filter) && (!S.q || el.dataset.q.includes(S.q.toLowerCase())) ? "" : "none";
+    const dl = el.querySelector(".ndl"); dl.textContent = S.dltest ? "…" : DL[el.dataset.node] ? DL[el.dataset.node] + " Mbps" : "—";
+    el.querySelector(".ticks").innerHTML = ticksHTML(x.ms, dn, 8);
+    const ms = el.querySelector(".nms");
+    ms.textContent = S.testing ? "…" : dn ? "不通" : `${x.ms} ms`;
+    ms.style.color = dn ? "" : S.testing ? "var(--mute)" : latColor(x.ms);
+  });
+}
+function renderCompacts() { // squeezed summaries carry live values: rebuild them, but not while one is opening
+  for (const c of CELLS) {
+    const v = curView(c.id);
+    if (!v || ["normal", "expanded", "one"].includes(v.dataset.v) || v.classList.contains("opening")) continue;
+    v.innerHTML = compactView(c.id, v.dataset.v);
+  }
+}
+
+// map
+const MW = 640, MH = 300, L0 = 86, L1 = 252, T0 = 52, T1 = -8;
+const proj = (lon, lat) => [(lon - L0) / (L1 - L0) * MW, (T0 - lat) / (T0 - T1) * MH];
+const CITY = { 你: [121.5, 31.2], 香港: [114.2, 22.3], 东京: [139.7, 35.7], 新加坡: [103.8, 1.35], 洛杉矶: [241.8, 34] };
+const LAND = [
+  [105, 35, 22, 14], [118, 45, 18, 7], [96, 22, 8, 9], [106, 14, 6, 8], [101, 4, 3, 5], [113, 1, 7, 4], [121, 13, 3, 6],
+  [138, 37, 4, 5], [143, 43, 2, 3], [128, 37, 2, 3], [134, -2, 9, 4], [133, -6, 18, 3], [80, 22, 9, 9],
+  [245, 40, 14, 10], [258, 30, 14, 9], [228, 58, 20, 6], [250, 20, 6, 6],
+];
+const inLand = (lon, lat) => LAND.some(([x, y, rx, ry]) => ((lon - x) / rx) ** 2 + ((lat - y) / ry) ** 2 <= 1);
+function arcPath(to) {
+  const [x1, y1] = proj(...CITY["你"]), [x2, y2] = proj(...CITY[to]);
+  const d = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2 - d * 0.3;
+  return `M${x1.toFixed(1)} ${y1.toFixed(1)} Q${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+function buildMap() {
+  let dots = "";
+  for (let x = 3; x < MW; x += 7) for (let y = 3; y < MH; y += 7) {
+    const lon = L0 + x / MW * (L1 - L0), lat = T0 - y / MH * (T0 - T1);
+    if (inLand(lon, lat)) dots += `<circle cx="${x}" cy="${y}" r="1.3"/>`;
+  }
+  const [yx, yy] = proj(...CITY["你"]);
+  $("mapsvg").innerHTML = `<g class="land">${dots}</g><g id="arcs"></g><g>${Object.keys(CITY).filter((c) => c !== "你").map((c) => {
+    const [x, y] = proj(...CITY[c]), right = c !== "洛杉矶";
+    return `<g class="place-m" data-c="${c}"><circle cx="${x}" cy="${y}" r="4.5"/><text x="${x + (right ? 10 : -10)}" y="${y + 4}" text-anchor="${right ? "start" : "end"}">${c}</text></g>`;
+  }).join("")}</g><g class="you"><circle class="halo" cx="${yx}" cy="${yy}" r="12"/><circle cx="${yx}" cy="${yy}" r="5.5"/><text x="${yx - 11}" y="${yy - 11}" text-anchor="end">你</text></g>`;
+}
+const drawn = {};
+function renderMap() {
+  const arcs = $("arcs");
+  if (!arcs) return;
+  const active = ROUTES.filter((r) => nodeOf(r) && live(r));
+  const want = {};
+  for (const r of active) want[r.id] = NODES[r.node].city;
+  for (const r of ROUTES) {
+    let g = arcs.querySelector(`[data-r="${r.id}"]`);
+    const city = want[r.id];
+    if (!city) { if (g) { g.style.opacity = 0; g.removeAttribute("data-r"); setTimeout(() => g.remove(), 260); delete drawn[r.id]; } continue; }
+    const w = S.mode === "global" ? 4 : 1.4 + r.share * 0.07;
+    if (!g || drawn[r.id] !== city) {
+      if (g) { const old = g; old.style.opacity = 0; old.removeAttribute("data-r"); setTimeout(() => old.remove(), 260); }
+      g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      g.dataset.r = r.id; g.style.transition = "opacity .25s";
+      const d = arcPath(city);
+      g.innerHTML = `<path class="arc" d="${d}" stroke="${col(r.color)}" stroke-width="${w}"/><circle r="2.6" fill="${col(r.color)}"><animateMotion dur="${(2 + Math.random()).toFixed(2)}s" repeatCount="indefinite" path="${d}"/></circle>`;
+      arcs.appendChild(g);
+      const p = g.querySelector("path"), len = p.getTotalLength();
+      p.style.strokeDasharray = len; p.style.setProperty("--len", len); p.classList.add("draw");
+      drawn[r.id] = city;
+    }
+    const down = isDown(r), p = g.querySelector("path");
+    p.setAttribute("stroke-width", w);
+    if (down) { p.classList.remove("draw"); p.style.strokeDasharray = "3 5"; }
+    g.querySelector("circle").style.display = down ? "none" : "";
+    const focus = S.hover ? [].concat(S.hover) : detailR() ? [detailR().id] : null;
+    g.style.opacity = focus && !focus.includes(r.id) ? .12 : 1;
+  }
+  const cities = new Set(Object.values(want));
+  document.querySelectorAll(".place-m").forEach((p) => p.classList.toggle("off", !cities.has(p.dataset.c)));
+  $("mapcap").innerHTML = `<span class="kicker" data-share="k-ana">分析 · 此刻</span>　${!on() ? "未接管：所有应用直接上网" : active.length ? `从你出发的 ${active.length} 条线路 · 线越粗流量越大` : "所有流量直接连接，不经过节点"}`;
+  $("legend").innerHTML = S.x === "ana" ? active.map((r) => { const n = nodeOf(r), dn = isDown(r); return `<button class="lcard" data-goroute="${r.id}" title="打开「${r.name}」的节点"><i style="background:${col(r.color)}"></i><b>${r.name}</b><span>${rgIcon(n.rg)} ${n.name} · <b style="color:${dn ? "var(--signal)" : latColor(n.ms)}">${dn ? "不通" : n.ms + " ms"}</b></span></button>`; }).join("")
+    : active.map((r) => `<span>${r.name}<i style="background:${col(r.color)}"></i></span>`).join("");
+}
+const avgMs = () => { const ns = ROUTES.filter((r) => nodeOf(r) && live(r) && !isDown(r)).map((r) => nodeOf(r).ms); return ns.length ? Math.round(ns.reduce((a, b) => a + b) / ns.length) : 0; };
+const RANGE = { "1m": 9.6e7, "10m": 9.1e8, "1h": 2.26e9, "24h": 5.8e9 };
+const fmtB = (b) => (b >= 1e9 ? (b / 1e9).toFixed(2) + " GB" : b >= 1e6 ? Math.round(b / 1e6) + " MB" : Math.round(b / 1e3) + " KB");
+function renderAna() {
+  const v = curView("ana");
+  if (!v || v.dataset.v !== "expanded") return;
+  v.querySelectorAll("[data-range]").forEach((b) => b.classList.toggle("on", b.dataset.range === S.range));
+  pill(v.querySelector(".rangeSeg"));
+  const tot = on() ? RANGE[S.range] : 0, maxShare = Math.max(...ROUTES.map((r) => r.share));
+  v.querySelector(".aRoutes").innerHTML = ROUTES.map((r) => {
+    const sh = live(r) ? (S.mode === "rule" ? r.share : 100) : 0, n = nodeOf(r);
+    return `<div class="arow route-a" data-route="${r.id}"><span class="sw" style="background:${col(r.color)}"></span><b>${r.name}</b>
+      <span class="abar"><i style="width:${r.policy === "reject" ? 0 : sh / Math.max(maxShare, sh) * 100}%;background:${col(r.color)}"></i></span>
+      <span class="num">${r.policy === "reject" ? `拦截 ${r.blocked.toLocaleString()} 次` : fmtB(tot * sh / 100)}</span>
+      <span class="num am" style="color:${isDown(r) ? "var(--signal)" : n ? latColor(n.ms) : "var(--mute)"}">${isDown(r) ? "不通" : n ? n.ms + " ms" : "—"}</span></div>`;
+  }).join("");
+  v.querySelector(".aPlaces").innerHTML = places().map((p) => `<div class="arow">${rgIcon(p.rg)}<b>${p.city}</b>
+      <span class="aw">${p.routes.map((id) => R(id).name).join("、")}</span>
+      <span class="ticks">${ticksHTML(p.ms, p.down, 10)}</span>
+      <span class="num am" style="color:${p.down ? "var(--signal)" : latColor(p.ms)}">${p.down ? "不通" : p.ms + " ms"}</span></div>`).join("") || `<div class="arow"><span class="aw">没有经过节点的流量</span></div>`;
+  v.querySelector(".aHosts").innerHTML = HOSTS.map(([h, app, rid, pct]) => { const r = R(rid); return `<div class="arow"><span class="sw" style="background:${col(r.color)}"></span><b>${h}</b><span class="aw">${app} · ${r.name}</span><span class="num">${fmtB(tot * pct / 100)}</span></div>`; }).join("");
+}
+function renderApps() {
+  const v = curView("apps");
+  if (!v) return;
+  const xl = v.dataset.v === "expanded", list = v.querySelector(".alist");
+  if (list && list.dataset.k !== appsKey(xl)) { list.dataset.k = appsKey(xl); list.innerHTML = appRows(xl); list.classList.remove("swap"); void list.offsetWidth; list.classList.add("swap"); }
+  v.querySelectorAll(".devSeg").forEach((sg) => { sg.classList.toggle("hide", !shared()); sg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.dev === S.dev)); pill(sg); });
+  const vis = appsVis(), devs = new Set(APPS.filter((a) => a.dev !== "mac").map((a) => a.dev));
+  v.querySelectorAll(".acount").forEach((e) => (e.textContent = !on() ? "未接管" : S.dev === "all" ? `${58 + (shared() ? 23 : 0)} 个连接${shared() ? ` · ${devs.size + 1} 台设备` : ""}${S.gw ? " · 网关" : ""}` : `${DEV[S.dev]} · ${vis.length} 个应用`));
+  const cp = (t) => `<button class="link" data-copy="${t}">复制</button>`;
+  v.querySelectorAll(".lanm").forEach((e) => (e.innerHTML = S.lan ? `代理地址 <span class="num">192.168.1.23:7899</span>（HTTP 和 SOCKS5）${cp("192.168.1.23:7899")}` : `本地端口 <span class="num">7899</span> · 现在只有这台 Mac 能用`));
+  v.querySelectorAll(".gwmm").forEach((e) => (e.innerHTML = !S.gw ? "" : `<div class="kv2"><span>网关</span><b class="num">192.168.1.23</b>${cp("192.168.1.23")}<span></span><span>DNS</span><b class="num">192.168.1.23</b>${cp("192.168.1.23")}<span></span></div>
+    <div class="note">这台 Mac 的地址由 DHCP 分配，变了以后设备会断网，建议在路由器里固定。这台 Mac 用 Wi-Fi 上网，设备的速度会受 Wi-Fi 影响。</div>
+    <div class="gwauto">${{ off: `内网代理：新设备接入自动走 Bowel，不用一台台设置。<button class="btn" data-gwcheck>检测</button>`, checking: "正在检测局域网里的 DHCP 服务器…", found: `路由器 192.168.1.1 在分配地址，确认后由 Bowel 接管分配。<button class="btn solid" data-gwauto>确认开启</button><button class="link" data-gwcheck>重新检测</button>`, on: `<b style="color:var(--good)">内网代理已开</b> · 新设备自动走 Bowel <button class="link" data-log>查看设备 →</button><button class="link" data-gwautooff>关闭</button>` }[S.gwAuto]}</div>`));
+  const max = Math.max(...APPS.map((a) => a.bps));
+  v.querySelectorAll(".app").forEach((el) => {
+    const a = APPS[el.dataset.app];
+    const r = !on() ? R("direct") : S.mode === "rule" ? R(a.r) : S.mode === "global" ? R("default") : R("direct"), failing = isDown(r);
+    el.querySelector(".an i").style.background = col(r.color);
+    const [val, u] = fmt(failing ? 0 : a.bps);
+    const sp = el.querySelector(".sp");
+    sp.textContent = failing ? "连不上" : !on() ? "不经过 Bowel" : `${val} ${u}`; sp.style.color = failing ? "var(--signal)" : "";
+    const m = el.querySelector(".meter i");
+    if (m) { m.style.width = Math.max(3, Math.sqrt(a.bps / max) * 100) + "%"; m.style.background = col(r.color); }
+    el.classList.toggle("dim", !on());
+  });
+}
+const HIST = [], ORDER = ["media", "dev", "default", "ai", "direct"];
+function sample() {
+  const t = Date.now() / 1000;
+  const v = { media: 1.1 + .35 * Math.sin(t / 7) + Math.random() * .25, dev: .2 + Math.random() * .15, default: .3 + .1 * Math.sin(t / 3), ai: .08 + Math.random() * .08, direct: .04 };
+  const sum = Object.values(v).reduce((a, b) => a + b);
+  if (!on()) return {};
+  if (S.mode === "global") return { default: sum };
+  if (S.mode === "direct") return { direct: sum };
+  if (S.fault) v.dev = 0;
+  return v;
+}
+for (let i = 0; i < 90; i++) HIST.push(sample());
+const total = () => Object.values(HIST[HIST.length - 1]).reduce((a, b) => a + b, 0);
+function renderSpeed() {
+  const v = curView("ana");
+  if (!v) return;
+  const ps = places(), am = avgMs();
+  v.querySelectorAll(".a-ms").forEach((e) => (e.textContent = am ? am + " ms" : "—"));
+  v.querySelectorAll(".a-n").forEach((e) => (e.textContent = ps.length));
+  v.querySelectorAll(".a-c").forEach((e) => (e.textContent = on() ? 58 : 0));
+  v.querySelectorAll(".a-f").forEach((e) => { const f = ROUTES.some(isDown) ? 3 : 0; e.textContent = f; e.style.color = f ? "var(--signal)" : ""; });
+  const box = v.querySelector(".bars");
+  if (box) {
+    const n = v.dataset.v === "expanded" ? 90 : 72; // HIST holds 90 seconds
+    if (box.children.length !== n) box.innerHTML = Array.from({ length: n }, () => `<div class="b"></div>`).join("");
+    [...box.children].forEach((b, i) => {
+      const s = HIST[HIST.length - n + i];
+      b.innerHTML = ORDER.filter((k) => s[k]).map((k) => `<i style="height:${(s[k] / 2.4 * 100).toFixed(1)}%;background:${col(R(k).color)};opacity:${S.hover && !hv(k) ? .2 : 1}"></i>`).join("");
+    });
+  }
+  const [val, u] = fmt(total() * 1e6); // every second: no motion, tabular digits
+  v.querySelectorAll(".sdown").forEach((e) => (e.textContent = val));
+  v.querySelectorAll(".sdu").forEach((e) => (e.textContent = u));
+  v.querySelectorAll(".sup").forEach((e) => (e.textContent = Math.round(180 + Math.random() * 60)));
+}
+
+let toastT, undo = null, gN = 0, MOK = null;
+function modal(html, ok) { MOK = ok; $("modal").querySelector(".mbox").innerHTML = html; $("modal").classList.add("show"); }
+function sitesModal() {
+  modal(`<h3>测速站点</h3><p>Ping 用主目标测；其他站点的延迟显示在节点旁边。</p>
+    ${SITE_LIST.map((x) => `<div class="site"><span>${x}${x === SITE_MAIN ? ` <b style="color:var(--good)">主目标</b>` : ""}</span>${x === SITE_MAIN ? "<span></span>" : `<button class="link" data-sitemain="${x}">设为主目标</button>`}<button class="link" data-siterm="${x}">移除</button></div>`).join("")}
+    <div class="radd" style="padding:10px 0 0"><input class="rin" placeholder="加一个网址"/><button class="btn" data-siteadd>添加</button></div>
+    <div class="mact"><button class="link" data-sitereset style="margin-right:auto">恢复默认</button><button class="btn solid" data-mno>完成</button></div>`, null);
+}
+function closeModal() { $("modal").classList.remove("show"); MOK = null; }
+const mbtn = (ok, no = "取消", danger) => `<div class="mact"><button class="btn" data-mno>${no}</button><button class="btn ${danger ? "danger" : "solid"}" data-mok>${ok}</button></div>`;
+function renderTools() {
+  const box = document.querySelector("#c-hero .tools");
+  if (!box) return;
+  const mine = TOOLS.filter((t) => t.mine), miss = toolsMissing();
+  box.innerHTML = TOOLS.map((t) => {
+    const b = (k, l, c = "") => `<button class="tb ${c}" data-tool="${t.id}:${k}">${l}</button>`;
+    let a = t.busy ? `<span class="tbusy">${t.busy}</span>` : "";
+    if (!t.busy) {
+      if (t.copy) a += b("copy", "复制命令");
+      if (t.st === "no" || t.st === "stale") a += t.confirm ? b("apply", "再点一次，会重启 Colima", "warn") : b("apply", t.st === "stale" ? "更新地址" : "接入", "pri");
+      else if (t.st === "direct") a += b("apply", "恢复代理");
+      else if (t.st === "yes") a += (t.mine ? b("undo", "撤销") : "") + b("direct", "改为直连");
+      else if (t.st === "other") a = `<span class="tmine">你自己配的</span>` + b("apply", "接入");
+    }
+    return `<div class="tool"><div><b>${t.name}</b>${t.sub ? `<small>${t.sub}</small>` : ""}</div><span class="tst ${t.st}">${TST[t.st]}</span><span class="tact">${a}</span>${toolWhy(t) ? `<div class="tw2">${toolWhy(t)}</div>` : ""}</div>`;
+  }).join("");
+  document.querySelectorAll("#c-hero .devsum").forEach((e) => { e.textContent = miss.length ? `${miss.length} 个开发工具未接入流量` : "开发工具都已接入流量"; e.style.color = miss.length ? "var(--warn)" : ""; });
+  document.querySelectorAll("#c-hero [data-undoall]").forEach((e) => { e.textContent = mine.length ? (S.undoAllArm ? "再点一次，会重启 Colima" : `全部撤销 ${mine.length}`) : ""; });
+  const sb = document.querySelector("#c-hero .srcs");
+  sb.innerHTML = SOURCES.map((x) => `<div class="src"><div><b>${x.name}</b><small style="font-size:11.5px;color:var(--mute);margin-left:6px">${x.way}</small></div>
+    <span class="tst ${x.bad ? "no" : "yes"}">${x.bad ? "连不上" : x.ms + " ms"}</span>
+    <span class="tact">${x.bad ? `<button class="tb pri" data-srcfix1="${x.id}">修复</button>` : ""}<button class="tb" data-srcopen="${x.id}">${x.open ? "收起" : "换源"}</button></span>
+    ${x.open ? `<div class="mirrors">${x.mirrors.map((m) => m === x.way ? `<span class="tbusy">${m} · 使用中</span>` : `<button class="tb" data-srcuse="${x.id}|${m}">${m} · 用这个</button>`).join("")}</div>` : ""}</div>`).join("");
+  const bad = SOURCES.filter((x) => x.bad);
+  document.querySelectorAll("#c-hero .srcsum").forEach((e) => { e.textContent = bad.length ? `${bad.map((x) => x.name).join("、")} 的下载源连不上` : "下载源都能连上"; e.style.color = bad.length ? "var(--warn)" : ""; });
+  document.querySelectorAll("#c-hero [data-srcfix]").forEach((e) => (e.style.display = bad.length ? "" : "none"));
+}
+function toolDo(id, k) {
+  const t = TOOLS.find((x) => x.id === id);
+  if (k === "copy") return toast("已复制代理命令 · 只影响贴入的那个终端窗口");
+  if (k === "apply" && t.restart && !t.confirm) { t.confirm = true; return renderTools(); }
+  t.confirm = false;
+  const prev = t.st;
+  t.busy = t.restart && k !== "direct" ? "正在重启 Colima…" : "正在写入…"; renderTools();
+  setTimeout(() => {
+    t.busy = null;
+    if (k === "apply") { t.st = "yes"; t.mine = true; t.prev = prev; }
+    else if (k === "direct") { t.st = "direct"; t.mine = true; t.prev ||= prev; }
+    else if (k === "undo") { t.st = t.prev || "no"; t.mine = false; }
+    renderTools(); renderHero();
+  }, t.restart ? 1300 : 600);
+}
+const fastest = (r) => r.pool.filter((k) => !(S.fault && k === "jp01")).sort((a, b) => NODES[a].ms - NODES[b].ms)[0];
+function showGroup(id, tab) { // open a group's detail, rebuilding the list (it may have gained or lost a row)
+  S.sub = id; S.dtab = tab; S.filter = "全部";
+  if (S.x !== "routes") { S.x = "routes"; place(false); return renderAll(); }
+  const v = curView("routes");
+  v.querySelector(".nrows").innerHTML = narrowRows(id);
+  const d = v.querySelector(".detail"); d.innerHTML = detailHTML(R(id)); d.classList.remove("swap"); void d.offsetWidth; d.classList.add("swap");
+  renderAll();
+}
+function newGroup() {
+  gN++;
+  const id = "g" + gN + Date.now().toString(36), r = { id, policy: "proxy", covers: "还没有规则", name: `新分组 ${gN}`, color: ["--r-n1", "--r-n2", "--r-n3"][(gN - 1) % 3], node: null, strat: "auto", share: 0, pool: ALL.slice(), fresh: true };
+  r.node = fastest(r); RULES[id] = [];
+  ROUTES.splice(ROUTES.length - 1, 0, r);
+  const back = S.x === "routes" ? S.sub : null;
+  undo = () => { ROUTES.splice(ROUTES.indexOf(r), 1); back ? showGroup(back, "cfg") : setX(null); };
+  showGroup(id, "rules");
+  toast(`已新建「${r.name}」，排在「其他流量」前面 <button data-undo>撤销</button>`);
+  setTimeout(() => document.querySelector(".rin")?.focus(), slow() ? 2800 : 650);
+}
+function delGroup() {
+  const r = detailR(); if (!r || r.id === "default") return;
+  const at = ROUTES.indexOf(r);
+  ROUTES.splice(at, 1);
+  undo = () => { ROUTES.splice(at, 0, r); showGroup(r.id, "cfg"); };
+  showGroup(ROUTES[Math.min(at, ROUTES.length - 1)].id, "cfg");
+  toast(`已删除「${r.name}」 <button data-undo>撤销</button>`);
+}
+function renameGroup(el) {
+  const r = detailR(), name = el.textContent.trim();
+  if (!r || !name || name === r.name) { el.textContent = r ? r.name : el.textContent; return; }
+  r.name = name;
+  document.querySelectorAll(`#c-routes .route[data-route="${r.id}"] .nm span`).forEach((e) => (e.textContent = name));
+  renderAll();
+}
+document.addEventListener("focusout", (e) => { if (e.target.dataset?.rename !== undefined) renameGroup(e.target); });
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset?.rename !== undefined) { e.preventDefault(); e.target.blur(); } });
+function toast(html) { const t = $("toast"); t.innerHTML = html; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 3200); }
+function addRule() {
+  const r = detailR(), inp = document.querySelector(".rin"), val = inp && inp.value.trim();
+  if (!r || !val) return inp?.focus();
+  const ip = /^\d+\.\d+\.\d+\.\d+(\/\d+)?$/.test(val), app = !val.includes(".") || /\.app$/i.test(val);
+  RULES[r.id].unshift(ip ? ["IP 段", val, ""] : app ? ["应用", val.replace(/\.app$/i, ""), ""] : ["域名", val.replace(/^https?:\/\//, "").replace(/\/.*$/, ""), "及所有子域名"]);
+  if (r.fresh) r.covers = RULES[r.id].slice(0, 3).map((x) => x[1]).join(" · ");
+  toast(`已加到「${r.name}」`);
+  redetail();
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.classList?.contains("rin") && !e.target.closest(".mbox")) addRule(); });
+document.addEventListener("input", (e) => { if (e.target.classList?.contains("nsearch")) { S.q = e.target.value; renderDetail(); } });
+function fix() {
+  if (S.busy) return;
+  S.busy = "fix"; renderAll();
+  setTimeout(() => { S.busy = null; S.err = false; S.sys = true; renderAll(); toast("已重新接管系统代理"); document.querySelectorAll("#faultSeg button").forEach((b) => b.classList.toggle("on", b.dataset.demo === "ok")); pill($("faultSeg")); }, 1100);
+}
+function pickNode(k) {
+  const r = detailR();
+  if (!r || r.node === k) return;
+  const prev = { node: r.node, strat: r.strat }, wasAuto = r.strat !== "fixed";
+  r.node = k; r.strat = "fixed";
+  undo = () => { Object.assign(r, prev); redetail(); };
+  toast(`已选定 ${NODES[k].name}${wasAuto ? " · 策略改为「选定节点」" : ""} <button data-undo>撤销</button>`);
+  if (wasAuto) redetail(); else renderAll();
+}
+function renderAll() {
+  renderTools(); renderState(); renderHero(); renderSet(); renderRoutes(); renderDetail(); renderMap(); renderApps(); renderSpeed(); renderAna(); renderCompacts();
+}
+
+// ---------- input ----------
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("button") || e.target, d = t.dataset || {};
+  if (S.hgOpen && !e.target.closest(".hgmenu, [data-hgmenu]")) { S.hgOpen = false; renderHero(); }
+  if (d.mok !== undefined) { const f = MOK; closeModal(); f?.(); return; }
+  if (d.mno !== undefined || t.id === "modal") return closeModal();
+  if (e.target.closest(".mbox")) {
+    if (d.sitemain) { SITE_MAIN = d.sitemain; return sitesModal(); }
+    if (d.siterm) { SITE_LIST = SITE_LIST.filter((x) => x !== d.siterm); if (SITE_MAIN === d.siterm) SITE_MAIN = SITE_LIST[0] || SITES[0]; return sitesModal(); }
+    if (d.siteadd !== undefined) { const v = document.querySelector(".mbox input").value.trim(); if (v) SITE_LIST.push(v.replace(/^https?:\/\//, "")); return sitesModal(); }
+    if (d.sitereset !== undefined) { SITE_LIST = SITES.slice(); SITE_MAIN = SITES[0]; return sitesModal(); }
+    return;
+  }
+  if (d.hgmenu !== undefined) { S.hgOpen = !S.hgOpen; return renderHero(); }
+  if (d.hg) { S.heroG = d.hg; S.hgOpen = false; return renderAll(); }
+  const hn = e.target.closest(".hnode[data-goroute]"); if (hn) return setX("routes", hn.dataset.goroute);
+  if (d.goto) { const sec = d.goto; if (S.x !== "hero") setX("hero"); setTimeout(() => { const el = document.querySelector(`#c-hero .${sec}`); el && el.scrollIntoView({ behavior: "smooth", block: "start" }); }, S.x === "hero" ? 0 : (slow() ? 2800 : 600)); return; }
+  if (d.tool) { const [id, k] = d.tool.split(":"); return toolDo(id, k); }
+  if (d.undoall !== undefined) {
+    const mine = TOOLS.filter((x) => x.mine);
+    if (mine.some((x) => x.restart) && !S.undoAllArm) { S.undoAllArm = true; return renderTools(); }
+    S.undoAllArm = false; mine.forEach((x) => toolDo(x.id, "undo")); return toast(`已撤销 ${mine.length} 项`);
+  }
+  if (d.srcopen) { const x = SOURCES.find((y) => y.id === d.srcopen); x.open = !x.open; return renderTools(); }
+  if (d.srcuse) { const [id, m] = d.srcuse.split("|"), x = SOURCES.find((y) => y.id === id); x.way = m; x.bad = false; x.ms = 30 + Math.round(Math.random() * 90); x.open = false; renderTools(); renderHero(); return toast(`${x.name} 改用 ${m}`); }
+  if (d.srcfix1 || d.srcfix !== undefined) { SOURCES.filter((x) => x.bad && (!d.srcfix1 || x.id === d.srcfix1)).forEach((x) => { x.way = x.mirrors[1]; x.bad = false; x.ms = 46; }); renderTools(); renderHero(); return toast("已修复下载源"); }
+  if (d.copy) return toast(`已复制 ${d.copy}`);
+  if (d.tabgo) return toast(`跳到「${d.tabgo}」`);
+  if (d.gw !== undefined) {
+    if (S.gw && APPS.some((a) => a.dev !== "mac")) return modal(`<h3>关闭网关模式？</h3><p>2 台设备正在通过这台 Mac 上网，关掉后它们会断网，直到改回路由器的网关。</p>${mbtn("仍然关闭", "取消", true)}`, () => { S.gw = false; S.gwAuto = "off"; if (!shared()) S.dev = "all"; renderAll(); toast("网关模式已关"); });
+    S.gw = !S.gw; if (S.gw && !S.tun) S.tun = true; renderAll(); return toast(S.gw ? "网关模式已开 · TUN 也已打开" : "网关模式已关");
+  }
+  if (d.gwcheck !== undefined) { S.gwAuto = "checking"; renderApps(); setTimeout(() => { S.gwAuto = "found"; renderApps(); }, 1200); return; }
+  if (d.gwauto !== undefined) { S.gwAuto = "on"; renderApps(); return toast("内网代理已开"); }
+  if (d.gwautooff !== undefined) return modal(`<h3>关闭内网代理？</h3><p>分配地址交还给路由器。已经接入的设备下次续约时改回原来的网关。</p>${mbtn("关闭")}`, () => { S.gwAuto = "off"; renderApps(); });
+  if (d.lock !== undefined && detailR()) {
+    const r = detailR();
+    const go = () => { r.locked = !r.locked; redetail(); toast(r.locked ? `已锁定「${r.name}」的出口` : `已解除「${r.name}」的出口锁定`); };
+    if (!r.locked && !ROUTES.some((x) => x.locked)) return modal(`<h3>锁定「${r.name}」的出口</h3><p>这个分组的流量只走节点。下面这些时候，它的连接会断开，不会改走本机网络：</p><p>· 关闭接管时：其他流量照常直连，只有它被拦下<br>· 节点全部连不上时</p>${mbtn("锁定")}`, go);
+    return go();
+  }
+  if (d.rrg || d.rsrc) {
+    const r = detailR(), key = d.rrg ? "rg" : "srcs", v = d.rrg || d.rsrc;
+    const all = [...new Set(ALL.map((k) => d.rrg ? NODES[k].rg : NODES[k].src))];
+    let cur = r[key] || all.slice(); cur = cur.includes(v) ? cur.filter((x) => x !== v) : [...cur, v];
+    r[key] = !cur.length || cur.length === all.length ? null : cur;
+    r.node = bestIn(r); return redetail();
+  }
+  if (d.by) { const r = detailR(); r.by = d.by; r.node = bestIn(r); return redetail(); }
+  if (d.every) { detailR().every = +d.every; return redetail(); }
+  if (d.sort) { S.sort = S.sort === d.sort ? "src" : d.sort; return renderDetail(); }
+  if (d.up || d.rm || d.add) {
+    const r = detailR(), o = orderOf(r), k = d.up || d.rm || d.add;
+    if (d.up) { const i = o.indexOf(k); if (i > 0) o.splice(i - 1, 0, o.splice(i, 1)[0]); }
+    if (d.rm) { if (o.length > 1) o.splice(o.indexOf(k), 1); else return toast("备用顺序里至少留一个节点"); }
+    if (d.add) o.push(k);
+    r.node = o.find((x) => !(S.fault && x === "jp01")) || o[0]; return redetail();
+  }
+  if (d.sites !== undefined) return sitesModal();
+  if (d.dltest !== undefined) {
+    const r = detailR(), n = r.pool.length;
+    return modal(`<h3>测下载速度</h3><p>会对 ${n} 个节点各下载约 10 MB，共约 ${n * 10} MB 流量，会算进机场的流量额度。</p><p>如果几个节点测出来差不多，瓶颈可能是你自己的网络。</p>${mbtn("开始测试")}`, () => {
+      S.dltest = true; renderDetail();
+      setTimeout(() => { S.dltest = false; r.pool.forEach((k) => (DL[k] = Math.round(Math.max(8, 260 - NODES[k].ms) * (0.6 + Math.random() * 0.6)))); if (r.by === "dl") r.node = bestIn(r); redetail(); toast("下载测速完成"); }, 1400);
+    });
+  }
+  if (d.undo !== undefined) { undo?.(); $("toast").classList.remove("show"); return; }
+  if (d.close !== undefined) return setX(null);
+  if (t.id === "state") { if (d.open) setX("routes", d.open); else if (d.fix) fix(); return; }
+  if (d.goroute) return setX("routes", d.goroute);
+  if (d.fix !== undefined) return fix();
+  if (d.master !== undefined) {
+    if (S.busy) return;
+    if (on() && !S.err) { S.last = { sys: S.sys, tun: S.tun }; S.sys = S.tun = false; toast("已停止接管 · 所有应用直接上网"); return renderAll(); }
+    if (S.err) return fix();
+    S.busy = "master"; renderAll();
+    setTimeout(() => { S.busy = null; S.sys = S.last.sys || !S.last.tun; S.tun = S.last.tun; renderAll(); toast(`已接管 · ${methods()}`); }, 1100);
+    return;
+  }
+  if (d.mode) { S.mode = d.mode; return renderAll(); }
+  if (d.tunset) { const [k, v] = d.tunset.split(":"); S.tunopt[k] = v || !S.tunopt[k]; toast(S.tun ? "TUN 设置已应用" : "已保存 · 打开 TUN 时生效"); return renderSet(); }
+  if (d.lan !== undefined) { S.lan = !S.lan; if (!S.lan) S.dev = "all"; toast(S.lan ? "局域网共享已开 · 设备代理设成 192.168.1.23:7899" : "局域网共享已关"); return renderAll(); }
+  if (d.dev) { S.dev = d.dev; return renderApps(); }
+  if (d.tk) {
+    const k = d.tk;
+    if (S.busy) return;
+    if (k === "sys" && S.err) return fix();
+    if (S[k]) { S[k] = false; if (!on()) toast("已停止接管 · 所有应用直接上网"); return renderAll(); }
+    S.busy = k; renderAll();
+    setTimeout(() => { S.busy = null; S[k] = true; renderAll(); toast(k === "tun" ? "TUN 已开启 · 所有应用都经过 Bowel" : "已接管系统代理"); }, 1200);
+    return;
+  }
+  if (d.strat && detailR()) {
+    const r = detailR(); r.strat = d.strat;
+    if (d.strat === "auto") r.node = r.pool.filter((k) => !(S.fault && k === "jp01")).sort((a, b) => NODES[a].ms - NODES[b].ms)[0];
+    return renderAll();
+  }
+  if (d.filter) { S.filter = d.filter; return renderDetail(); }
+  if (d.dtab) { if (S.dtab !== d.dtab) { S.dtab = d.dtab; redetail(); } return; }
+  if (d.range) { S.range = d.range; return renderAna(); }
+  if (d.policy && detailR()) {
+    const r = detailR(); if (r.policy === d.policy) return;
+    const prev = { policy: r.policy, node: r.node };
+    r.policy = d.policy; if (d.policy === "proxy" && !r.node) r.node = r.pool.slice().sort((a, b) => NODES[a].ms - NODES[b].ms)[0];
+    undo = () => { Object.assign(r, prev); redetail(); };
+    toast(`命中「${r.name}」的流量改为${{ proxy: "走节点", direct: "直接连接", reject: "拦截" }[d.policy]} <button data-undo>撤销</button>`);
+    return redetail();
+  }
+  if (d.addrule !== undefined) return addRule();
+  if (d.newgroup !== undefined) return newGroup();
+  if (d.delgroup !== undefined) return delGroup();
+  if (d.type && detailR()) {
+    const r = detailR(), k = d.type; if (typeOf(r) === k) return;
+    const prev = { policy: r.policy, strat: r.strat, node: r.node };
+    if (k === "direct" || k === "reject") r.policy = k;
+    else { r.policy = "proxy"; r.strat = k; if (k === "auto" || !r.node) r.node = bestIn(r); if (k === "order") r.node = orderOf(r).find((x) => !(S.fault && x === "jp01")) || orderOf(r)[0]; }
+    if (k !== "auto" && k !== "fixed" && k !== "order") r.locked = false;
+    undo = () => { Object.assign(r, prev); redetail(); };
+    toast(`「${r.name}」改为${TYPES.find((x) => x[0] === k)[1]} <button data-undo>撤销</button>`);
+    return redetail();
+  }
+  if (d.delrule !== undefined && detailR()) {
+    const r = detailR(), list = RULES[r.id], i = +d.delrule, gone = list.splice(i, 1)[0];
+    undo = () => { list.splice(i, 0, gone); redetail(); };
+    toast(`已从「${r.name}」移除 ${gone[1]} <button data-undo>撤销</button>`);
+    return redetail();
+  }
+  if (d.test !== undefined) { S.testing = true; renderDetail(); setTimeout(() => { S.testing = false; renderDetail(); }, 1100); return; }
+  if (d.log !== undefined) return toast(`跳到「日志」${detailR() ? `，已按「${detailR().name}」筛选` : ""}`);
+  if (d.theme) { document.documentElement.classList.toggle("dark", d.theme === "dark"); document.querySelectorAll("#themeSeg button").forEach((b) => b.classList.toggle("on", b === t)); return pill($("themeSeg")); }
+  if (d.slow) { document.body.classList.toggle("slow", d.slow === "1"); document.querySelectorAll("#speedSeg button").forEach((b) => b.classList.toggle("on", b === t)); return pill($("speedSeg")); }
+  if (d.demo) {
+    document.querySelectorAll("#faultSeg button").forEach((b) => b.classList.toggle("on", b === t)); pill($("faultSeg"));
+    S.fault = d.demo === "fault"; S.err = d.demo === "err"; S.busy = null;
+    if (d.demo === "off") { if (on()) S.last = { sys: S.sys, tun: S.tun }; S.sys = S.tun = false; } else if (!on()) { S.sys = true; }
+    if (S.err) S.sys = true;
+    if (S.fault) { R("dev").node = "jp01"; R("dev").strat = "fixed"; }
+    return renderAll();
+  }
+  if (t.classList?.contains("tab")) { document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b === t)); pill($("tabs")); if (t.textContent.trim() !== "代理") toast("原型只做了主页"); return; }
+  if (t.tagName === "BUTTON" || e.target.closest(".grip, input")) return;
+  const node = e.target.closest(".node");
+  if (node) { if (node.dataset.mode === "add") { const r = detailR(); orderOf(r).push(node.dataset.node); return redetail(); } if (node.dataset.mode === "ord") return; return pickNode(node.dataset.node); }
+  const appx = e.target.closest(".app.xl");
+  if (appx) return toast(`跳到「日志」，已按「${APPS[appx.dataset.app].app}」筛选`);
+  if (e.target.closest("[data-rename]")) return;
+  if (S.x === "ana" && e.target.closest("#mapbox")) { if (panMoved) { panMoved = false; return; } return setX(null); } // the picture closes what it opened
+  if (e.target.closest(".detail")) return; // inside the open group: nothing
+  if (e.target.closest(".xlist") && !e.target.closest(".route")) return setX(null); // empty space in the list closes
+  const route = e.target.closest(".route");
+  if (route) return setX("routes", route.dataset.route);
+  const cell = e.target.closest(".cell");
+  if (!cell) return;
+  const id = cell.dataset.cell;
+  if (S.x === id) return; // inside the open cell: nothing
+  if (id === "routes") return setX("routes", "default");
+  setX(id);
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && e.target.tagName !== "INPUT") setX(null); });
+
+// ---------- matching order: drag a row by its grip; 其他流量 stays last ----------
+let drag = null, pan = null, panMoved = false;
+document.addEventListener("pointerdown", (e) => {
+  const svg = e.target.closest("#mapsvg");
+  if (!svg || S.x !== "ana") return;
+  const vb = svg.viewBox.baseVal; panMoved = false;
+  pan = { svg, x: e.clientX, y: e.clientY, ox: vb.x, oy: vb.y, k: vb.width / svg.getBoundingClientRect().width };
+});
+document.addEventListener("pointermove", (e) => {
+  if (!pan) return;
+  const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+  if (Math.abs(dx) + Math.abs(dy) > 4) panMoved = true;
+  const vb = pan.svg.viewBox.baseVal; vb.x = pan.ox - dx * pan.k; vb.y = pan.oy - dy * pan.k;
+});
+document.addEventListener("pointerup", () => { pan = null; });
+document.addEventListener("wheel", (e) => {
+  const svg = e.target.closest("#mapsvg");
+  if (!svg || S.x !== "ana") return;
+  e.preventDefault();
+  const vb = svg.viewBox.baseVal, k = e.deltaY > 0 ? 1.12 : 1 / 1.12, w = Math.min(640, Math.max(140, vb.width * k)), f = w / vb.width;
+  const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+  vb.x = p.x - (p.x - vb.x) * f; vb.y = p.y - (p.y - vb.y) * f; vb.width = w; vb.height = vb.height * f;
+}, { passive: false });
+function reorderDOM() { // every list of routes follows ROUTES
+  const v = curView("routes");
+  if (!v) return;
+  v.querySelectorAll(".vrows, .nrows").forEach((list) => {
+    for (const r of ROUTES) { const el = list.querySelector(`:scope > [data-route="${r.id}"], :scope > [data-r="${r.id}"]`); if (el) list.appendChild(el); }
+  });
+}
+document.addEventListener("pointerdown", (e) => {
+  const g = e.target.closest(".grip");
+  if (!g) return;
+  e.preventDefault();
+  const row = g.closest(".route"), list = row.parentElement;
+  const rows = [...list.children].filter((el) => el.classList.contains("route") && !el.classList.contains("fallback"));
+  const k = $("stage").getBoundingClientRect().width / 1440, gap = parseFloat(getComputedStyle(list).rowGap) || 6;
+  drag = { row, list, rows, k, y0: e.clientY, from: rows.indexOf(row), to: rows.indexOf(row), step: row.offsetHeight + gap };
+  row.classList.add("dragging"); g.setPointerCapture(e.pointerId);
+});
+document.addEventListener("pointermove", (e) => {
+  if (!drag) return;
+  const { rows, from, step } = drag, dy = (e.clientY - drag.y0) / drag.k;
+  const y = Math.max(-from * step - 10, Math.min((rows.length - 1 - from) * step + 10, dy));
+  drag.row.style.transform = `translateY(${y}px)`;
+  const to = Math.max(0, Math.min(rows.length - 1, from + Math.round(y / step)));
+  drag.to = to;
+  rows.forEach((el, i) => { if (el !== drag.row) el.style.transform = i > from && i <= to ? `translateY(${-step}px)` : i < from && i >= to ? `translateY(${step}px)` : ""; });
+});
+document.addEventListener("pointerup", () => {
+  if (!drag) return;
+  const { row, rows, from, to, step } = drag; drag = null;
+  row.classList.remove("dragging");
+  row.style.transform = `translateY(${(to - from) * step}px)`; // settle into the slot, then let the DOM take the order
+  const settle = () => { rows.forEach((el) => { el.style.transition = "none"; el.style.transform = ""; }); reorderDOM(); void row.offsetWidth; rows.forEach((el) => (el.style.transition = "")); };
+  if (from === to) return setTimeout(settle, 260);
+  const prev = ROUTES.slice(), ids = rows.map((el) => el.dataset.route);
+  ids.splice(to, 0, ids.splice(from, 1)[0]);
+  ROUTES.sort((a, b) => (a.id === "default" ? 99 : ids.indexOf(a.id)) - (b.id === "default" ? 99 : ids.indexOf(b.id)));
+  setTimeout(() => {
+    settle();
+    if (S.x === "routes") redetail(); else renderAll();
+    const moved = R(row.dataset.route);
+    undo = () => { ROUTES.splice(0, ROUTES.length, ...prev); reorderDOM(); if (S.x === "routes") redetail(); else renderAll(); };
+    toast(`「${moved.name}」现在第 ${ROUTES.indexOf(moved) + 1} 个匹配${S.mode !== "rule" || !on() ? " · 回到规则模式后生效" : ""} <button data-undo>撤销</button>`);
+  }, 260);
+});
+let hoverT;
+function hover(id) { clearTimeout(hoverT); hoverT = setTimeout(() => { if (String(S.hover) !== String(id)) { S.hover = id; renderRoutes(); renderMap(); renderApps(); renderSpeed(); renderPlaces(); } }, id ? 40 : 90); }
+document.addEventListener("mouseover", (e) => {
+  const r = e.target.closest(".route"), a = e.target.closest(".app"), pl = e.target.closest(".place");
+  hover(pl ? pl.dataset.routes.split(",") : r ? r.dataset.route : a ? APPS[a.dataset.app].r : null);
+});
+
+function fit() { const k = Math.min(innerWidth / 1440, innerHeight / 900); $("stage").style.transform = `scale(${k})`; $("stage").style.left = (innerWidth - 1440 * k) / 2 + "px"; }
+addEventListener("resize", fit); fit();
+buildMap(); place(true); renderAll();
+[$("tabs"), $("themeSeg"), $("faultSeg"), $("speedSeg")].forEach(pill);
+setInterval(() => {
+  HIST.shift(); HIST.push(sample());
+  APPS.forEach((a) => { a.bps = Math.max(800, a.bps * (0.85 + Math.random() * 0.3)); });
+  renderSpeed(); renderApps(); renderCompacts();
+}, 1000);
+</script>
+</body>
+</html>

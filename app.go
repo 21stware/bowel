@@ -52,10 +52,6 @@ import (
 
 // App ties the core, the stores, the monitors and the window together.
 type App struct {
-	// lanPage is the setup page LAN devices open while LAN sharing is on
-	// (app_lan_setup.go).
-	lanPage lanSetup
-
 	dataDir   string
 	settings  *settings.Store
 	providers *provider.Store
@@ -117,6 +113,8 @@ type App struct {
 	writtenLine     string       // what noteWritten last put in the log
 	proxies         map[string]mihomo.Proxy
 	provNodes       map[string][]string // provider id → node names, in the provider's order
+	// testStops end the providers' tests that run now, by provider id.
+	testStops map[string]func()
 	// nodesSig is the names /proxies had when provNodes was read, at
 	// nodesAt: the providers' lists are read again when they change.
 	nodesSig uint64
@@ -620,7 +618,6 @@ func (a *App) refresh() {
 	// The system proxy is judged only while it is wanted: otherwise no
 	// scutil every 2 s for nothing.
 	st := a.settings.Get()
-	a.syncLanPage(st)
 	// The lock's fallback follows TUN as it is, which no setting tells of:
 	// the system proxy is taken when TUN is lost and given back when it
 	// carries again. A core between two runs has said nothing yet.
@@ -1403,9 +1400,7 @@ func (a *App) setLan(on bool) error {
 	if _, err := a.settings.Update(func(s *settings.Settings) { s.AllowLan = on }); err != nil {
 		return err
 	}
-	err := a.applyConfig()
-	a.syncLanPage(a.settings.Get())
-	return err
+	return a.applyConfig()
 }
 
 func (a *App) setMode(mode string) error {
@@ -1806,8 +1801,18 @@ func (a *App) testRoute(ctx context.Context, routeID string) error {
 // The row of a config in use lists its own subscriptions' nodes too, which
 // carry no marker of the source.
 func (a *App) testProvider(ctx context.Context, id string) error {
+	return a.testProviderOn(ctx, id, routes.Default)
+}
+
+// testProviderOn is testProvider on route's main target: what the nodes
+// do for the traffic that route carries. stopProviderTest ends it early.
+func (a *App) testProviderOn(ctx context.Context, id, route string) error {
 	if _, err := a.core.Client(); err != nil {
 		return err
+	}
+	url := mainURLs(a.settings.Get())[route]
+	if url == "" {
+		return errors.New(i18n.T("没有这条路由", "No such route"))
 	}
 	a.mu.Lock()
 	nodes := slices.Clone(a.provNodes[id])
@@ -1820,7 +1825,18 @@ func (a *App) testProvider(ctx context.Context, id string) error {
 	defer done()
 	ctx, cancel := context.WithTimeout(ctx, testWait)
 	defer cancel()
-	url := mainURLs(a.settings.Get())[routes.Default]
+	stopped := false
+	a.mu.Lock()
+	if a.testStops == nil {
+		a.testStops = map[string]func(){}
+	}
+	a.testStops[id] = func() { stopped = true; cancel() }
+	a.mu.Unlock()
+	defer func() {
+		a.mu.Lock()
+		delete(a.testStops, id)
+		a.mu.Unlock()
+	}()
 	list := make([]speed.Target, len(nodes))
 	for i, n := range nodes {
 		list[i] = speed.Target{Node: n, URL: url}
@@ -1836,10 +1852,23 @@ func (a *App) testProvider(ctx context.Context, id string) error {
 	a.tests.Now(ctx, list)
 	wg.Wait()
 	a.readTests()
-	if ctx.Err() != nil {
+	a.mu.Lock()
+	byHand := stopped
+	a.mu.Unlock()
+	if ctx.Err() != nil && !byHand {
 		return errors.New(i18n.T("还没有测完，其余的结果会陆续出来", "Not all tested yet; the rest of the results will follow"))
 	}
 	return nil
+}
+
+// stopProviderTest ends provider id's test, if one runs: what was tested
+// so far stays.
+func (a *App) stopProviderTest(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if stop := a.testStops[id]; stop != nil {
+		stop() // under a.mu, where the test reads what it set
+	}
 }
 
 func (a *App) locate(ctx context.Context, node string) error {
@@ -2202,6 +2231,49 @@ func (a *App) hideNode(node string, hide bool) (pickedBy []string, err error) {
 	return pickedBy, a.applyConfig()
 }
 
+// hideNodes is hideNode for several nodes at once, of any providers, with
+// one apply: a group of nodes taken out or brought back together.
+func (a *App) hideNodes(nodes []string, hide bool) (pickedBy []string, err error) {
+	byProv := map[string][]string{}
+	var ids []string
+	for _, node := range nodes {
+		i := strings.LastIndex(node, core.NodeSep)
+		if i < 0 {
+			return nil, fmt.Errorf(i18n.T("「%s」不是来自 Provider 的节点", "%s is no Provider's node"), node)
+		}
+		id := node[i+len(core.NodeSep):]
+		if _, ok := byProv[id]; !ok {
+			ids = append(ids, id)
+		}
+		byProv[id] = append(byProv[id], node[:i])
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	for _, id := range ids {
+		done := a.begin("provider:" + id)
+		defer done()
+	}
+	for _, id := range ids {
+		for _, name := range byProv[id] {
+			if _, err := a.providers.Hide(id, name, hide); err != nil {
+				return nil, err
+			}
+		}
+	}
+	a.dropImported()
+	if hide {
+		for _, node := range nodes {
+			for _, t := range a.pickedBy(node) {
+				if !slices.Contains(pickedBy, t) {
+					pickedBy = append(pickedBy, t)
+				}
+			}
+		}
+	}
+	return pickedBy, a.applyConfig()
+}
+
 // pickedBy are the titles of the route groups that name node in their
 // strategy: as their fixed node, on their list, or in their inclusion range.
 func (a *App) pickedBy(node string) []string {
@@ -2535,7 +2607,7 @@ func (a *App) convConn(c monitor.Conn) Conn {
 		ID: c.ID, App: c.App, Process: c.Process, Host: c.Host, IP: c.IP, Port: c.Port, Network: c.Network,
 		Rule: c.Rule, Payload: c.Payload, Route: a.routeOfGroup(group, c.Rule),
 		Down: c.Down, Up: c.Up, DownRate: c.DownRate, UpRate: c.UpRate, Start: c.Start, End: c.End,
-		Status: c.Status, Error: c.Error,
+		Status: c.Status, Error: c.Error, Source: c.Source,
 	}
 	for i := len(c.Chains) - 1; i >= 0; i-- {
 		if a.isBackupStep(c.Chains[i]) {
@@ -2804,7 +2876,6 @@ func (a *App) snapshot() Snapshot {
 	tk.Lock = containerLock(lockEntry(locks(s), guard, a.lockFallback(s, cs), held, proxyErr))
 	if s.AllowLan {
 		tk.LanAddr = lanAddr(s.MixedPort)
-		tk.LanSetup = a.lanPage.url()
 	}
 	tk.Gateway = gatewayView(s, on, tk.Tun.Status, a.gw.System().Ready(), a.gw.Awake(), gwp, gwErr)
 	tk.Gateway.Auto = a.autoView(s, tk.Gateway.Status == "on")
@@ -3284,16 +3355,6 @@ func lanHost() string {
 		}
 	}
 	return ""
-}
-
-// syncLanPage opens the LAN's setup page while LAN sharing is on, on the
-// address devices reach, and closes it once sharing is off.
-func (a *App) syncLanPage(s settings.Settings) {
-	if !s.AllowLan {
-		a.lanPage.sync(false, lanSetupInfo{})
-		return
-	}
-	a.lanPage.sync(true, lanSetupInfo{IP: lanHost(), Port: s.MixedPort, Auth: len(s.Authentication) > 0, Allowed: s.LanAllowedIPs})
 }
 
 // lanIP is an interface's first private IPv4 address, "" when the

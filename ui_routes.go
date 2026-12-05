@@ -98,10 +98,20 @@ func routeKindLabels() []string {
 }
 
 // openRoutes shows the tab at a group, and in it a service if svc is given.
+// They are on 代理, in the routes cell expanded: the group open, on its
+// rules when a service is to be shown, and the service in view.
 func (u *UI) openRoutes(group, svc string) {
-	u.page = "routes"
-	u.selectGroup(group)
+	u.page = "home"
+	h := &u.home
+	h.x = "routes"
+	if group != "" {
+		h.sub = "" // so that the group opens afresh, its drafts cleared
+		u.openGroup(group)
+	}
 	u.routes.svc, u.routes.reveal = svc, svc
+	if svc != "" {
+		h.dtab = "rules"
+	}
 }
 
 // ruleHome is where in 路由组 the rule a connection matched lives.
@@ -118,6 +128,9 @@ func (u *UI) selectGroup(id string) {
 	r := &u.routes
 	r.group, r.svc, r.pol, r.armed, r.nameOf, r.nameErr, r.reveal = id, "", false, "", "", "", ""
 	u.home.region, u.home.query, u.home.picking = "", "", ""
+	if u.home.x == "routes" {
+		u.home.sub = id // a group moved to or left for opens in the detail
+	}
 	u.clearRuleDraft()
 	u.closeRuleSetImport()
 }
@@ -207,87 +220,12 @@ func modeName(mode string) string {
 	return i18n.T("自动最快", "Fastest")
 }
 
-// stratSeg chooses a route group's strategy.
-func (u *UI) stratSeg(c *ui.Context, p *pal, rid string) {
-	cur := u.policy(rid).Mode
-	ui.Row(c).Padding(2).Radius(p.r(8)).Background(p.hair2).Children(func() {
-		for _, mode := range routes.Modes {
-			on := cur == mode
-			b := ui.ButtonBase(c.Key(mode)).Padding(3, 11).Radius(p.r(6))
-			if on && !p.brackets() {
-				b.Background(p.card).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .12))
-			}
-			picked(b, p, on).OnClick(func() { u.setStrategy(rid, mode) }).Children(func() {
-				w := 500
-				if on {
-					w = 600
-				}
-				p.word(c, modeName(mode)).FontSize(12).FontWeight(w).TextColor(p.ink).NoWrap()
-			})
-		}
-	})
-}
-
 // setExitDirect says whether group rid's traffic goes without a node, and
 // closes its connections, so that the change shows.
 func (u *UI) setExitDirect(rid string, on bool) {
 	u.changeRouting(func(s *settings.Settings) {
 		s.Routing.ChangePolicy(rid, func(q *routes.Policy) { q.Direct = on })
 	}, func() { u.app.closeRoute(rid) })
-}
-
-// exitChoice is where group rid's traffic leaves: by a node, or directly.
-// It comes before the node strategy, which only the first of those has.
-func (u *UI) exitChoice(c *ui.Context, p *pal, rid string) {
-	q := u.policy(rid)
-	opt := func(key, title, sub string, on bool, onClick func()) {
-		b := ui.ButtonBase(c.Key(key)).Column().Gap(1).Grow(1).Basis(0).MinWidth(0).Padding(9, 12).Radius(p.r(8)).AlignItems(ui.Start)
-		switch {
-		case on && p.brackets():
-			picked(b.Border(1, p.hair), p, on)
-		case on:
-			b.Border(1.5, p.ink)
-		default:
-			b.Border(1, p.hair)
-			if b.Hovered() {
-				b.Background(p.hover)
-			}
-		}
-		b.OnClick(onClick).Children(func() {
-			ui.Text(c, title).FontSize(13.5).FontWeight(600).TextColor(p.ink).NoWrap()
-			ui.Text(c, sub).FontSize(11.5).TextColor(p.mute).SingleLine()
-		})
-	}
-	ui.Column(c.Key("exit-choice")).Gap(8).Children(func() {
-		ui.Row(c).Gap(8).Children(func() {
-			opt("node", i18n.T("走节点", "Via a node"), modeName(q.Mode), !q.Direct, func() {
-				if q.Direct {
-					u.setExitDirect(rid, false)
-				}
-			})
-			// A locked group never goes direct: its lock comes off first.
-			if u.shownSettings().Routing.Locked(rid) {
-				opt("direct", i18n.T("直接连接", "Direct"), i18n.T("已锁定出口，先关掉出口锁定", "The exit is locked; turn the lock off first"), false, func() {})
-			} else {
-				opt("direct", i18n.T("直接连接", "Direct"), i18n.T("不经过节点，用本机网络", "No node, this machine's network"), q.Direct, func() {
-					if !q.Direct {
-						u.setExitDirect(rid, true)
-					}
-				})
-			}
-			u.lockChip(c, p, rid)
-		})
-		if q.Direct {
-			text := i18n.T("没命中规则的网站会用本机网络访问。当前网络打不开的网站，需要加规则送到走节点的路由组。", "Sites no rule matches use this machine's network. A site that won't open on it needs a rule sending it to a route group with a node.")
-			if rid != routes.Default {
-				text = i18n.T("这个路由组的流量用本机网络访问，不经过节点。节点策略会保留，切回「走节点」后和原来一样。", "This group's traffic uses this machine's network, with no node. Its node strategy is kept, and is as it was once you switch back to a node.")
-			}
-			if u.snap.Mode == "global" {
-				text += i18n.T("现在是全局模式，所有流量仍走节点，回到规则模式后生效。", " Global mode sends everything through a node, so this applies once you're back in rule mode.")
-			}
-			ui.Text(c, text).FontSize(12).TextColor(p.ink2).Padding(9, 12).Radius(p.r(8)).Background(p.warn.Alpha(.13))
-		}
-	})
 }
 
 // chip is one choice of a row of toggles. It keeps the width widest takes
@@ -347,14 +285,7 @@ func toggled(list []string, v string) []string {
 
 // scopeRows is 自动最快's range: which nodes the fastest is picked from.
 func (u *UI) scopeRows(c *ui.Context, p *pal, rid string, q routes.Policy) {
-	row := func(key, label string, body func()) {
-		ui.Row(c.Key(key)).Gap(10).AlignItems(ui.Baseline).Children(func() {
-			ui.Text(c, label).FontSize(11.5).TextColor(p.mute).NoWrap().Width(30).Shrink(0)
-			// Wrapped, not scrolled: a row this short would be half covered
-			// by its scroll bar, which takes presses before the chips do.
-			ui.Row(c.Key("chips")).Wrap().GapX(2).GapY(4).AlignItems(ui.Center).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(body)
-		})
-	}
+	h := &u.home
 	count := func(match func(NodeView) bool) string {
 		n := 0
 		for _, v := range u.snap.Nodes {
@@ -364,9 +295,22 @@ func (u *UI) scopeRows(c *ui.Context, p *pal, rid string, q routes.Policy) {
 		}
 		return fmt.Sprintf(" %d", n)
 	}
-	ui.Column(c).Gap(6).Padding(10, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
-		row("regions", i18n.T("地区", "Where"), func() {
-			if u.home.regionsEdit { // the common regions being chosen, as chips
+	ui.Column(c).Gap(8).Padding(10, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+		// One row of choices, each a dropdown with what it is and what is
+		// chosen, as 提供商's 自动更新: the menu holds the rest of the logic.
+		ui.Row(c.Key("scope")).Wrap().GapX(8).GapY(6).AlignItems(ui.Center).Children(func() {
+			u.regionMenu(c, p, rid, q)
+			u.providerMenu(c, p, rid, q)
+			u.nodesMenu(c, p, rid, q)
+			u.byMenu(c, p, rid, q)
+			if h.picking == rid {
+				ui.ButtonBase(c.Key("done")).Padding(3, 6).OnClick(func() { h.picking = "" }).Children(func() {
+					ui.Text(c, i18n.T("完成", "Done")).FontSize(12).FontWeight(600).TextColor(p.ink).Underline().NoWrap()
+				})
+			}
+		})
+		if h.regionsEdit { // the common regions being chosen, as chips
+			ui.Row(c.Key("common")).Wrap().GapX(2).GapY(4).AlignItems(ui.Center).Children(func() {
 				saved := u.shownSettings().CommonRegions
 				u.commonEditor(c, p, saved, regionCounts(u.snap.Nodes), func(r string) (label, widest string) {
 					in := func(n NodeView) bool { return n.Where.Place != nil && n.Where.Place.Country == r }
@@ -374,98 +318,68 @@ func (u *UI) scopeRows(c *ui.Context, p *pal, rid string, q routes.Policy) {
 						return in(n) && q.FromProvider(n.Provider)
 					}), r + count(in)
 				})
-				return
-			}
-			u.regionMenu(c, p, rid, q)
-		})
-		row("providers", i18n.T("来源", "From"), func() {
-			u.providerMenu(c, p, rid, q)
-			// What the picked ones are: the only ones used, or the ones
-			// left out (a provider added later is then used too).
-			if len(q.Providers) > 0 {
-				ui.Box(c).Width(10)
-				only, except := i18n.T("只用所选", "Only these"), i18n.T("排除所选", "All but these")
-				chip(c, p, "only", only, only, !q.ExceptProviders, func() {
-					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptProviders = false })
-				})
-				chip(c, p, "except", except, except, q.ExceptProviders, func() {
-					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptProviders = true })
-				})
-			}
-		})
-		row("nodes", i18n.T("节点", "Nodes"), func() {
-			h := &u.home
-			picking := h.picking == rid
-			all := i18n.T("全部", "All")
-			chip(c, p, "all", all, all, len(q.Nodes) == 0 && !picking, func() {
-				h.picking = ""
-				u.changePolicy(rid, func(q *routes.Policy) { q.Nodes, q.ExceptNodes = nil, false })
 			})
-			// The count says what the picks are, as on the phone: the only
-			// nodes used, or the ones left out. The chip keeps the width of
-			// the longest so switching between them does not move the row.
-			picked := func(n int) string { return fmt.Sprintf(i18n.T("已选 %d", "%d picked"), n) }
-			if q.ExceptNodes {
-				picked = func(n int) string { return fmt.Sprintf(i18n.T("已排除 %d", "%d excluded"), n) }
+		}
+	})
+}
+
+// nodesMenu is 自动最快's 节点: every node the regions and sources allow,
+// or the ones picked in the list, which are the only ones used or the
+// ones left out.
+func (u *UI) nodesMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
+	h := &u.home
+	picking := h.picking == rid
+	value := i18n.T("全部", "All")
+	switch {
+	case len(q.Nodes) > 0 && q.ExceptNodes:
+		value = fmt.Sprintf(i18n.T("已排除 %d", "%d excluded"), len(q.Nodes))
+	case len(q.Nodes) > 0:
+		value = fmt.Sprintf(i18n.T("已选 %d", "%d picked"), len(q.Nodes))
+	case picking:
+		value = i18n.T("挑选中", "Picking")
+	}
+	scopePill(c, p, "nodes-menu", i18n.T("节点", "Nodes"), value, func(m *ui.Menu) {
+		if m.Item(i18n.T("全部节点", "All nodes")).ID("all").Radio(len(q.Nodes) == 0 && !picking).Chosen() {
+			h.picking = ""
+			u.changePolicy(rid, func(q *routes.Policy) { q.Nodes, q.ExceptNodes = nil, false })
+		}
+		pick := i18n.T("在列表里挑选…", "Pick in the list…")
+		if len(q.Nodes) > 0 {
+			pick = i18n.T("在列表里改选…", "Change the picks…")
+		}
+		if m.Item(pick).ID("pick").Radio(len(q.Nodes) > 0 || picking).Chosen() {
+			h.picking = rid
+		}
+		if picking || len(q.Nodes) > 0 {
+			m.Separator()
+			if m.Item(i18n.T("只用所选", "Only these")).ID("only").Radio(!q.ExceptNodes).Chosen() {
+				u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = false })
 			}
-			pick := i18n.T("挑选…", "Pick…")
-			if len(q.Nodes) > 0 {
-				pick = picked(len(q.Nodes))
+			if m.Item(i18n.T("排除所选", "All but these")).ID("except").Radio(q.ExceptNodes).Chosen() {
+				u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = true })
 			}
-			widest := i18n.T("挑选…", "Pick…")
-			for _, w := range []string{fmt.Sprintf(i18n.T("已选 %d", "%d picked"), max(len(q.Nodes), 10)), fmt.Sprintf(i18n.T("已排除 %d", "%d excluded"), max(len(q.Nodes), 10))} {
-				if len(w) > len(widest) {
-					widest = w
-				}
+		}
+	})
+}
+
+// byMenu is 自动最快's 选法: by delay, or by download speed on a schedule.
+func (u *UI) byMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
+	every := func(hrs int) string { return fmt.Sprintf(i18n.T("每 %d 小时", "Every %d h"), hrs) }
+	value := i18n.T("延迟", "Delay")
+	if q.DownloadEvery > 0 {
+		value = i18n.T("下载速度 · ", "Download · ") + every(q.DownloadEvery)
+	}
+	scopePill(c, p, "by-menu", i18n.T("选法", "By"), value, func(m *ui.Menu) {
+		if m.Item(i18n.T("延迟最低", "Lowest delay")).ID("delay").Radio(q.DownloadEvery == 0).Chosen() {
+			u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery = 0 })
+		}
+		m.Separator()
+		m.Item(i18n.T("下载速度最快，测速间隔：", "Fastest download, tested:")).ID("dl-head").Disabled(true)
+		for _, hrs := range routes.DownloadEveries {
+			if m.Item(every(hrs)).ID(fmt.Sprint("every", hrs)).Radio(q.DownloadEvery == hrs).Chosen() {
+				u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery = hrs })
 			}
-			chip(c, p, "pick", pick, widest, len(q.Nodes) > 0 || picking, func() {
-				if picking {
-					h.picking = ""
-				} else {
-					h.picking = rid
-				}
-			})
-			if picking {
-				ui.ButtonBase(c.Key("done")).Padding(3, 10).OnClick(func() { h.picking = "" }).Children(func() {
-					ui.Text(c, i18n.T("完成", "Done")).FontSize(12).FontWeight(600).TextColor(p.ink).Underline().NoWrap()
-				})
-			}
-			// What the picked nodes are: the only ones used, or the ones
-			// left out, as the providers row above does. Shown as soon as
-			// picking starts, before the first node is ticked.
-			if picking || len(q.Nodes) > 0 {
-				ui.Box(c).Width(10)
-				only, except := i18n.T("只用所选", "Only these"), i18n.T("排除所选", "All but these")
-				chip(c, p, "nodes-only", only, only, !q.ExceptNodes, func() {
-					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = false })
-				})
-				chip(c, p, "nodes-except", except, except, q.ExceptNodes, func() {
-					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = true })
-				})
-			}
-		})
-		row("by", i18n.T("选法", "By"), func() {
-			delay, dl := i18n.T("延迟", "Delay"), i18n.T("下载速度", "Download speed")
-			chip(c, p, "delay", delay, delay, q.DownloadEvery == 0, func() {
-				u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery = 0 })
-			})
-			chip(c, p, "download", dl, dl, q.DownloadEvery > 0, func() {
-				u.changePolicy(rid, func(q *routes.Policy) {
-					if q.DownloadEvery == 0 {
-						q.DownloadEvery = defaultDownloadEvery
-					}
-				})
-			})
-			if q.DownloadEvery > 0 {
-				ui.Box(c).Width(10)
-				for _, hrs := range routes.DownloadEveries {
-					label := fmt.Sprintf(i18n.T("每 %d 小时", "Every %d h"), hrs)
-					chip(c, p, fmt.Sprint("every", hrs), label, label, q.DownloadEvery == hrs, func() {
-						u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery = hrs })
-					})
-				}
-			}
-		})
+		}
 	})
 }
 
@@ -538,74 +452,6 @@ func (u *UI) delayWord(r RouteView) (string, ui.Color, bool) {
 
 // ---- The page ----
 
-func (u *UI) routesPage(c *ui.Context, p *pal) {
-	if u.snap.Imported != nil {
-		u.importedPage(c, p)
-		return
-	}
-	s := u.shownSettings()
-	all := routes.Build(s.Routing, s.Rules)
-	st := &u.routes
-	at := slices.IndexFunc(all, func(r routes.Route) bool { return r.ID == st.group })
-	if at < 0 {
-		u.selectGroup(routes.Default)
-		at = max(0, slices.IndexFunc(all, func(r routes.Route) bool { return r.ID == routes.Default }))
-	}
-	nsvc, nrules := 0, 0
-	for _, r := range all {
-		for _, sv := range r.Services {
-			if !sv.Mine && !sv.Off {
-				nsvc++
-			}
-			nrules += len(sv.Live())
-		}
-	}
-	st.order = u.orderOf(s, all)
-	ui.Column(c).Fill().Children(func() {
-		pageHead(c, p, i18n.T("路由组 · 流量往哪里去", "Routes · Where traffic goes"),
-			fmt.Sprintf(i18n.T("%d 个路由组", "%d route groups"), len(all)),
-			fmt.Sprintf(i18n.T("%d 个服务 · %d 条规则，从上到下匹配", "%d services · %d rules, tried from the top down"), nsvc, nrules), true, nil)
-		u.routesTester(c, p, s, all)
-		u.hiddenBanner(c, p, all)
-		ui.Row(c).Grow(1).Basis(0).MinHeight(0).Padding(0, 26, 18, 26).Gap(18).AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c).Width(244).Shrink(0).Gap(8).Children(func() {
-				ui.Scroll(c.Key("list")).Grow(1).Basis(0).MinHeight(0).Gap(2).Children(func() {
-					u.devItem(c, p)
-					for _, r := range all {
-						if r.ID != routes.Default {
-							u.routesItem(c, p, r)
-						}
-					}
-					ui.Text(c, i18n.T("以上规则都没命中", "None of the rules above matched")).FontSize(11).FontWeight(600).TextColor(p.mute).SingleLine().Padding(8, 10, 2, 10)
-					u.routesItem(c, p, all[slices.IndexFunc(all, func(r routes.Route) bool { return r.ID == routes.Default })])
-				})
-				ui.Text(c, i18n.T("从上到下匹配：第一个有规则能认出这个连接的路由组决定它走哪里，规则写得多具体都不改变这个顺序。拖动可以调整顺序。", "Tried from the top down: the first group with a rule that knows a connection decides where it goes, however specific a rule below is. Drag to reorder.")).
-					FontSize(11).TextColor(p.mute).Padding(0, 10)
-				btn(c.Key("new"), p, i18n.T("＋ 新建路由组", "＋ New route group")).AlignSelf(ui.Start).OnClick(func() { u.newGroup(all) })
-			})
-			main := ui.Scroll(c.Key("main:"+st.group)).Grow(1).Basis(0).MinWidth(0).Padding(0, 12, 0, 0)
-			// Both last as long as the column: a group comes up at its top,
-			// with 我添加的 first if it has rules then, and keeps that order
-			// while it shows, so that adding the first rule or removing the
-			// last doesn't carry the list away from under the pointer.
-			st.main = ui.Local(main, "scroll", func() ui.ScrollState { return ui.ScrollState{} })
-			mineUp := *ui.Local(main, "mine-up", func() bool { return hasMine(all[at]) })
-			main.TrackScroll(st.main).Children(func() {
-				u.routesGroup(c, p, all, all[at], mineUp)
-			})
-		})
-	})
-}
-
-func (u *UI) newGroup(all []routes.Route) {
-	base := i18n.T("新路由组", "New group")
-	s := u.shownSettings().Clone()
-	id := s.Routing.AddGroup(s.Rules, base)
-	u.changeRouting(func(s *settings.Settings) { s.Routing.AddGroup(s.Rules, base) }, nil)
-	u.selectGroup(id)
-	u.routes.focusName = true
-}
-
 // groupDrag and setDrag are a route group and a rule set being dragged to
 // another's place, by their ids.
 type (
@@ -650,90 +496,34 @@ func grip(c *ui.Context, col ui.Color, size float32) ui.Element {
 	})
 }
 
-func (u *UI) routesItem(c *ui.Context, p *pal, r routes.Route) {
-	st := &u.routes
-	on := st.group == r.ID
-	v := u.route(r.ID)
-	b := ui.ButtonBase(c.Key(r.ID)).Column().Gap(2).Padding(8, 10).Radius(p.r(8)).AlignItems(ui.Stretch)
-	switch {
-	case on:
-		b.Background(p.hair2)
-	case b.Hovered():
-		b.Background(p.hover)
-	}
-	movable := routes.Movable(r.ID)
-	mark := func() {}
-	if movable {
-		mark = u.sortsGroup(c, p, b, r.ID)
-	}
-	b.OnClick(func() { u.selectGroup(r.ID) }).Children(func() {
-		mark()
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			swatch(c, p.routeColor(r.ID), 9).Shrink(0)
-			ui.Text(c, routes.Title(r)).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
-			if d, _, _ := u.delayWord(v); !r.Direct {
-				ui.Text(c, d).FontSize(11.5).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
-			}
-		})
-		line := u.exitWord(v)
-		if r.Direct && !v.Direct { // just chosen: the app has yet to say so
-			line = noNodeWord(v)
-		}
-		if !r.Direct {
-			line = modeName(u.policy(r.ID).Mode) + " · " + line
-		}
-		col := p.mute
-		if v.Broken != "" {
-			col = p.signal
-		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			shimmer(ui.Text(c, line).FontSize(11.5).TextColor(col).SingleLine(), u.pending("node:"+r.ID), p).Margin(0, 0, 0, 17).Grow(1).Basis(0).MinWidth(0)
-			if movable {
-				gc := p.faint
-				if b.Hovered() {
-					gc = p.ink2
-				}
-				grip(c, gc, 10)
-			}
-		})
-	})
-}
-
-// routesTester says where an address would go: group, service and rule.
-func (u *UI) routesTester(c *ui.Context, p *pal, s settings.Settings, all []routes.Route) {
-	st := &u.routes
-	ui.Row(c).Margin(0, 26, 12, 26).Padding(8, 14).Gap(12).AlignItems(ui.Center).Radius(p.r(10)).Background(p.card).Border(1, p.hair).Children(func() {
-		ui.Text(c, i18n.T("测试一个地址", "Test an address")).FontSize(12.5).FontWeight(600).TextColor(p.ink).NoWrap().Shrink(0)
-		ui.TextInput(c.Key("test"), &st.test).Label(i18n.T("测试地址", "Address to test")).Placeholder(i18n.T("api.anthropic.com 或 github.com:22", "api.anthropic.com or github.com:22")).
-			Padding(4, 8).Radius(p.r(6)).Background(p.paper).Border(1, p.hair).FontSize(12.5).Font(actMono).Width(280).Shrink(0)
-		ui.Row(c).Gap(7).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(0).Children(func() { u.testerPath(c, p, s, all) })
-	})
-}
-
+// testerPath is where the address being tested goes, as one chip: the
+// node it leaves by, which opens its group at the rule; the group, the
+// service and the rule in its tooltip. Nothing while the field is empty.
 func (u *UI) testerPath(c *ui.Context, p *pal, s settings.Settings, all []routes.Route) {
 	st := &u.routes
-	sep := func(t string) { ui.Text(c, t).FontSize(12).TextColor(p.faint).Shrink(0) }
+	quiet := func(word, tip string, col ui.Color) {
+		ui.Text(c, word).FontSize(12).TextColor(col).NoWrap().Shrink(0).Margin(0, 6, 0, 0).Tooltip(tip)
+	}
 	if strings.TrimSpace(st.test) == "" {
-		ui.Text(c, i18n.T("输入域名或 IP，可加端口，看它会走哪里", "Type a domain or an IP, a port after it if you like, to see where it goes")).FontSize(12).TextColor(p.faint).SingleLine()
 		return
 	}
 	conn, err := routes.ParseConn(st.test)
 	if err != nil {
-		ui.Text(c, err.Error()).FontSize(12).TextColor(p.signal).SingleLine()
+		quiet(i18n.T("看不懂", "Can't read it"), err.Error(), p.signal)
 		return
 	}
 	host := conn.Host
 	if r, ok := u.takenByDev(all, routes.Active(all, s.Rules), host); ok && host != "" { // before every group
-		swatch(c, p.faint, 9).Shrink(0)
-		ui.Text(c, i18n.T("开发者网络", "Developer networks")).FontSize(12.5).FontWeight(600).TextColor(p.ink).NoWrap().Shrink(0)
-		sep("/")
-		ui.Text(c, r.Text).FontSize(11.5).Font(actMono).TextColor(p.mute).SingleLine().Shrink(1).MinWidth(0)
-		sep("→")
 		to := r.Target
 		if to == devnet.Direct {
 			to = i18n.T("直接连接", "Direct")
 		}
-		ui.Text(c, to).FontSize(12.5).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+		chip := ui.Row(c.Key("dev")).Gap(6).AlignItems(ui.Center).Padding(3, 8).Radius(p.r(6)).Background(p.paper).Shrink(1).MinWidth(0).
+			Tooltip(i18n.T("开发者网络", "Developer networks") + " / " + r.Text + " → " + to)
+		chip.Children(func() {
+			swatch(c, p.faint, 8).Shrink(0)
+			ui.Text(c, to).FontSize(12.5).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+		})
 		return
 	}
 	id, rule, set, _, sure := routes.ExplainConn(conn, routes.Active(all, s.Rules), all, u.matchRuleSet())
@@ -747,13 +537,10 @@ func (u *UI) testerPath(c *ui.Context, p *pal, s settings.Settings, all []routes
 		}
 	}
 	if id == "" {
-		ui.Text(c, i18n.T("没有命中域名规则：国内网站和局域网按 GeoSite / GeoIP 走「直连」，其余归「其他流量」。", "No domain rule matches it: mainland sites and the LAN go Direct by GeoSite / GeoIP, the rest is Other.")).
-			FontSize(12).TextColor(p.ink2).SingleLine().Tooltip(host)
+		quiet(i18n.T("没有命中规则", "No rule matches"), i18n.T("没有命中域名规则：国内网站和局域网按 GeoSite / GeoIP 走「直连」，其余归「其他流量」。", "No domain rule matches it: mainland sites and the LAN go Direct by GeoSite / GeoIP, the rest is Other."), p.ink2)
 		return
 	}
 	v := u.route(id)
-	swatch(c, p.routeColor(id), 9).Shrink(0)
-	ui.Text(c, v.Name).FontSize(12.5).FontWeight(600).TextColor(p.ink).NoWrap().Shrink(0)
 	var sv routes.Service
 	found := false
 	if !seen {
@@ -762,21 +549,24 @@ func (u *UI) testerPath(c *ui.Context, p *pal, s settings.Settings, all []routes
 		} else {
 			sv, found = routes.FindRule(all, rule)
 		}
-		if found {
-			sep("/")
-			ui.Text(c, routes.ServiceTitle(sv)).FontSize(12.5).TextColor(p.ink).NoWrap().Shrink(0)
-		}
 	}
-	sep("/")
-	ui.Text(c, rule).FontSize(11.5).Font(actMono).TextColor(p.mute).SingleLine().Shrink(1).MinWidth(0)
-	sep("→")
-	ui.Text(c, u.exitWord(v)).FontSize(12.5).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+	tip := v.Name
 	if found {
-		ui.Spacer(c)
-		ui.ButtonBase(c.Key("see")).Shrink(0).OnClick(func() { u.openRoutes(id, sv.ID) }).Children(func() {
-			ui.Text(c, i18n.T("查看", "View")).FontSize(12).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
-		})
+		tip += " / " + routes.ServiceTitle(sv)
 	}
+	tip += " / " + rule
+	svc := ""
+	if found {
+		svc = sv.ID
+	}
+	node := u.exitWord(v)
+	ui.ButtonBase(c.Key("see")).Row().Gap(6).AlignItems(ui.Center).Padding(3, 8).Radius(p.r(6)).Background(p.paper).Shrink(1).MinWidth(0).
+		Label(fmt.Sprintf(i18n.T("查看 %s：%s", "View %s: %s"), v.Name, node)).Tooltip(tip).
+		OnClick(func() { u.openRoutes(id, svc) }).Children(func() {
+		swatch(c, p.routeColor(id), 8).Shrink(0)
+		ui.Text(c, node).FontSize(12.5).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+		ui.Icon(c, nextIcon).Size(11, 11).Shrink(0).TextColor(p.faint)
+	})
 }
 
 // hasMine tells whether r's 我添加的 has rules.
@@ -787,58 +577,6 @@ func hasMine(r routes.Route) bool {
 		}
 	}
 	return false
-}
-
-// routesGroup is the chosen group: name, strategy, services. 我添加的 is
-// listed first when mineUp, and last otherwise.
-func (u *UI) routesGroup(c *ui.Context, p *pal, all []routes.Route, r routes.Route, mineUp bool) {
-	st := &u.routes
-	v := u.route(r.ID)
-	fixedName := routes.Fixed(r.ID)
-	named := 0
-	live := 0
-	for _, sv := range r.Services {
-		if !sv.Mine && !sv.Off {
-			named++
-		}
-		live += len(sv.Live())
-	}
-	share := int(v.Share*100 + .5)
-	count := fmt.Sprintf(i18n.T("今日 %d%% 的流量", "%d%% of today's traffic"), share)
-	if r.ID != routes.Default {
-		count = fmt.Sprintf(i18n.T("%d 个服务 · %d 条规则 · 今日 %d%% 的流量", "%d services · %d rules · %d%% of today's traffic"), named, live, share)
-	}
-	if r.Reject { // it carries none
-		count = fmt.Sprintf(i18n.T("%d 个服务 · %d 条规则", "%d services · %d rules"), named, live)
-	}
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(2, 0, 10, 0).Children(func() {
-		swatch(c, p.routeColor(r.ID), 12).Shrink(0)
-		u.groupName(c, p, all, r, 22).Grow(1).Basis(0).MinWidth(0)
-		if fixedName {
-			ui.Spacer(c)
-		}
-		ui.Text(c, count).FontSize(12).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
-	})
-	if st.nameErr != "" {
-		ui.Text(c, st.nameErr).FontSize(11.5).TextColor(p.signal).Padding(0, 0, 8, 22)
-	}
-	note := func(t string) {
-		ui.Text(c, t).FontSize(12).TextColor(p.mute).Padding(9, 12).Radius(p.r(8)).Background(p.hair2).Margin(0, 0, 10, 0)
-	}
-	if r.Reject {
-		note(i18n.T("命中这里规则的连接会被拒绝，不经过节点，所以没有节点策略。", "Connections matching the rules here are refused, with no node, so there's no node strategy."))
-	} else if !routes.ChoosesExit(r.ID) {
-		note(i18n.T("这里的流量直接连接，不经过节点，所以没有节点策略。", "Traffic here connects directly, with no node, so there's no node strategy."))
-	} else {
-		ui.Column(c).Margin(0, 0, 14, 0).Children(func() { u.exitChoice(c, p, r.ID) })
-		if !r.Direct {
-			u.strategyCard(c, p, v)
-		}
-	}
-	u.groupServices(c, p, all, r, mineUp)
-	if !fixedName {
-		u.groupDelete(c, p, all, r)
-	}
 }
 
 // groupName is a route group's name as a title, which can be edited in
@@ -910,51 +648,6 @@ func (u *UI) groupServices(c *ui.Context, p *pal, all []routes.Route, r routes.R
 	})
 }
 
-// strategyCard is one line until opened, then the same control and node
-// list as 代理's in-place expansion.
-func (u *UI) strategyCard(c *ui.Context, p *pal, v RouteView) {
-	st := &u.routes
-	pol := ui.Column(c.Key("pol")).Radius(p.r(10)).Background(p.card).Border(1, p.hair).Margin(0, 0, 14, 0).ClipX()
-	winW, _ := c.Size()
-	lastWinW := ui.Local(pol, "winW", func() float32 { return 0 })
-	winChanged := winW != *lastWinW
-	*lastWinW = winW
-	pol.Children(func() {
-		b := ui.ButtonBase(c.Key("head")).Row().Gap(10).Padding(10, 14).AlignItems(ui.Center)
-		b.Label(i18n.T("节点策略", "Node strategy")).OnClick(func() {
-			st.pol = !st.pol
-			u.home.region, u.home.query, u.home.picking = "", "", ""
-		}).Children(func() {
-			ui.Text(c, i18n.T("节点策略", "Node strategy")).FontSize(12.5).FontWeight(600).TextColor(p.ink).NoWrap().Shrink(0)
-			ui.Text(c, u.policyWord(v)).FontSize(12.5).TextColor(p.ink2).NoWrap().Shrink(0).Margin(0, 0, 0, 4)
-			ui.Text(c, "→").FontSize(12).TextColor(p.faint).Shrink(0)
-			col := p.ink
-			if v.Broken != "" {
-				col = p.signal
-			}
-			shimmer(ui.Text(c, u.exitWord(v)).FontSize(12.5).FontWeight(600).TextColor(col).SingleLine().Shrink(1).MinWidth(0), u.pending("node:"+v.ID), p)
-			ui.Spacer(c)
-			d, _, _ := u.delayWord(v)
-			ui.Text(c, d).FontSize(12).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
-			chevron(c, p.mute, st.pol)
-		})
-		if st.pol {
-			ui.Row(c).Padding(2, 14, 10, 14).Children(func() { u.stratSeg(c, p, v.ID) })
-			picker := ui.Column(c.Key("picker")).Height(420).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2)
-			w := picker.LayoutBounds().W
-			if w <= 0 {
-				w = max(0, pol.LayoutBounds().W-2) // pol's 1 DIP border on each side
-			}
-			if w <= 0 || winChanged {
-				c.Invalidate()
-			}
-			picker.Children(func() {
-				u.nodePicker(c, p, v.ID, w, nil)
-			})
-		}
-	})
-}
-
 func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Route) {
 	st := &u.routes
 	n := 0
@@ -964,11 +657,14 @@ func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Ro
 		}
 	}
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 0, 8, 0).Children(func() {
-		ui.Text(c, fmt.Sprintf(i18n.T("服务 · %d", "Services · %d"), n)).FontSize(11.5).FontWeight(700).TextColor(p.mute).NoWrap().Grow(1)
+		ui.Text(c, fmt.Sprintf(i18n.T("服务 · %d", "Services · %d"), n)).FontSize(11.5).FontWeight(700).TextColor(p.mute).NoWrap().Shrink(0)
 		if routes.Pointless(r.ID) { // nothing put here would change anything
 			return
 		}
-		head := i18n.T("移入已有服务…", "Move a service here…")
+		ui.Box(c).Grow(1).Basis(0).MaxWidth(8) // a little air after the count
+		// Short, so it is read whole in the detail's narrow column; the
+		// select's label says it in full.
+		head := i18n.T("移入服务…", "Move here…")
 		labels := []string{head}
 		var ids []string
 		for _, g := range all {
@@ -983,7 +679,8 @@ func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Ro
 			}
 		}
 		cur := head
-		if ui.Select(c.Key("pull"), &cur, labels).Label(head).Width(170).Changed() {
+		// It gives way where the detail is narrow, so the buttons stay in view.
+		if ui.Select(c.Key("pull"), &cur, labels).Label(i18n.T("移入已有服务…", "Move a service here…")).Grow(1).Basis(0).MinWidth(96).MaxWidth(200).Changed() {
 			if i := slices.Index(labels, cur) - 1; i >= 0 {
 				id := ids[i]
 				u.changeRouting(func(s *settings.Settings) { s.Routing.MoveService(s.Rules, id, r.ID) }, nil)
@@ -991,8 +688,8 @@ func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Ro
 				u.clearRuleDraft()
 			}
 		}
-		btn(c.Key("import-set"), p, i18n.T("＋ 导入规则集", "＋ Import rule set")).OnClick(u.openRuleSetImport)
-		btn(c.Key("new-svc"), p, i18n.T("＋ 新建服务", "＋ New service")).OnClick(func() {
+		btn(c.Key("import-set"), p, i18n.T("＋ 导入规则集", "＋ Import rule set")).Shrink(0).OnClick(u.openRuleSetImport)
+		btn(c.Key("new-svc"), p, i18n.T("＋ 新建服务", "＋ New service")).Shrink(0).OnClick(func() {
 			base := i18n.T("新服务", "New service")
 			s := u.shownSettings().Clone()
 			id := s.Routing.AddService(s.Rules, r.ID, base)
@@ -1106,7 +803,7 @@ func (u *UI) serviceEditor(c *ui.Context, p *pal, all []routes.Route, r routes.R
 			u.ruleSetBody(c, p, s)
 		} else {
 			if s.Mine {
-				ui.Text(c, i18n.T("在「日志」里点「让它走…」加的规则放在这里。", "Rules made with Send via… in Log land here.")).FontSize(12).TextColor(p.mute)
+				ui.Text(c, i18n.T("在「活动」里点「让它走…」加的规则放在这里。", "Rules made with Send via… in Activity land here.")).FontSize(12).TextColor(p.mute)
 			}
 			if len(s.Rules) == 0 {
 				ui.Text(c, i18n.T("还没有规则，在下面加一条。", "No rules yet. Add one below.")).FontSize(12).TextColor(p.faint).Padding(6, 0)
@@ -1468,9 +1165,9 @@ func (u *UI) ruleInput(c *ui.Context, p *pal, all []routes.Route, s routes.Servi
 	case st.kind == routes.KindApp && u.tick.AppsUnknown:
 		ui.Text(c, appsUnknownNote()).FontSize(11.5).TextColor(p.signal)
 	case !typed && st.kind == routes.KindApp && st.picker.none():
-		ui.Text(c, i18n.T("写应用或进程的名字，或粘贴日志里「进程」一栏的路径。它的连接走这个路由组，上面路由组认得的网站除外：要它的全部连接都走这里，把这个路由组拖到最上面。只管这台电脑上的应用。", "Type the app's or the program's name, or paste the path from the Log's Process row. Its connections go by this group, but for the sites a group above knows: for all of them to, drag this group to the top. Only apps on this computer.")).FontSize(11.5).TextColor(p.faint)
+		ui.Text(c, i18n.T("写应用或进程的名字，或粘贴活动里「进程」一栏的路径。它的连接走这个路由组，上面路由组认得的网站除外：要它的全部连接都走这里，把这个路由组拖到最上面。只管这台电脑上的应用。", "Type the app's or the program's name, or paste the path from Activity's Process row. Its connections go by this group, but for the sites a group above knows: for all of them to, drag this group to the top. Only apps on this computer.")).FontSize(11.5).TextColor(p.faint)
 	case !typed && st.kind == routes.KindApp:
-		ui.Text(c, i18n.T("在下面点一个正在运行的应用，或写应用、进程的名字，也可以粘贴日志里「进程」一栏的路径。它的连接走这个路由组，上面路由组认得的网站除外：要它的全部连接都走这里，把这个路由组拖到最上面。只管这台电脑上的应用。", "Pick a running app below, or type the app's or the program's name, or paste the path from the Log's Process row. Its connections go by this group, but for the sites a group above knows: for all of them to, drag this group to the top. Only apps on this computer.")).FontSize(11.5).TextColor(p.faint)
+		ui.Text(c, i18n.T("在下面点一个正在运行的应用，或写应用、进程的名字，也可以粘贴活动里「进程」一栏的路径。它的连接走这个路由组，上面路由组认得的网站除外：要它的全部连接都走这里，把这个路由组拖到最上面。只管这台电脑上的应用。", "Pick a running app below, or type the app's or the program's name, or paste the path from Activity's Process row. Its connections go by this group, but for the sites a group above knows: for all of them to, drag this group to the top. Only apps on this computer.")).FontSize(11.5).TextColor(p.faint)
 	case !typed && (st.kind == routes.KindGeo || st.kind == routes.KindGeoIP):
 		ui.Text(c, geoKindNote(st.kind)).FontSize(11.5).TextColor(p.faint)
 	case !typed && st.kind == routes.KindPort:

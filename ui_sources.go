@@ -118,7 +118,7 @@ func (u *UI) modeSourcesLine(c *ui.Context, p *pal) {
 	if len(down) == 0 || len(toolsMissing(u.snap.Tools)) > 0 {
 		return
 	}
-	ui.ButtonBase(c.Key("sources-line")).Margin(6, 0, 0, 0).AlignSelf(ui.Start).OnClick(func() {
+	ui.ButtonBase(c.Key("sources-line")).AlignSelf(ui.Start).OnClick(func() {
 		u.home.x, u.home.sub, u.home.srcList = "hero", "", true
 	}).Children(func() {
 		ui.Text(c, sourcesLine(down)+" ›").FontSize(11.5).FontWeight(600).TextColor(p.warn).NoWrap()

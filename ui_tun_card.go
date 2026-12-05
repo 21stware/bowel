@@ -36,7 +36,7 @@ func (u *UI) takeoverSections(c *ui.Context, p *pal) {
 				status = i18n.T("接管失败 · ", "Takeover failed · ") + t.System.Detail
 			}
 			kv(c, p, [][2]string{{i18n.T("状态", "Status"), status}, {i18n.T("地址", "Address"), fmt.Sprintf("HTTP / HTTPS / SOCKS → 127.0.0.1:%d", t.Port)},
-				{i18n.T("自检", "Self-check"), i18n.T("每 2 秒确认系统代理仍指向 Bowel", "Checks every 2 seconds that the system proxy still points at Bowel")}, {i18n.T("不走代理", "Bypass"), strings.Join(t.Bypass, ", ")}})
+				{i18n.T("不走代理", "Bypass"), strings.Join(t.Bypass, ", ")}})
 		}, func() {
 			on := t.On && t.System.Wanted
 			if toggle(c.Key("sys"), p, &on).Disabled(u.pending("entry:sys")).Changed() {
@@ -85,7 +85,9 @@ func (u *UI) tunCard(c *ui.Context, p *pal) {
 	tunWanted := t.On && t.Tun.Wanted
 	ui.Column(c.Key("tun-card")).Padding(12, 14).Radius(p.r(11)).Background(p.card).Border(1, p.hair).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			disp(ui.Text(c, "TUN"), p).FontSize(16).FontWeight(800).TextColor(p.ink).Shrink(0)
+			u.share(c, entryMatch{"tun"}, "entry:tun", func(c *ui.Context) ui.Element {
+				return disp(ui.Text(c, "TUN"), p).FontSize(16).FontWeight(800).TextColor(p.ink).NoWrap()
+			}).Shrink(0)
 			status, active := u.tunStatus()
 			st := ui.Text(c, status).FontSize(12).TextColor(p.mute).Grow(1).Shrink(1).MinWidth(0)
 			if active {
@@ -99,10 +101,6 @@ func (u *UI) tunCard(c *ui.Context, p *pal) {
 			}
 		})
 		caps := []string{i18n.T("所有应用，包括不认系统代理的，比如 EA App", "All apps, including those that ignore the system proxy, such as EA App")}
-		if t.Tun.Status != "on" {
-			caps = append(caps, i18n.T("命令行、Docker 和游戏不认系统代理，打开 TUN 才经过 Bowel；下面的设置可以先改好。",
-				"The command line, Docker and games ignore the system proxy: only with TUN on do they go through Bowel. The settings below can be set before."))
-		}
 		if tunAsks {
 			caps = append(caps, tunAskNote())
 		}
@@ -198,8 +196,6 @@ func (u *UI) stunOpt(c *ui.Context, p *pal, s settings.Settings, tun bool) {
 			ui.Text(c, i18n.T("拦下网页用来探测出口地址的 STUN 请求", "Blocks the STUN requests pages use to probe your exit address")+" · "+status).
 				FontSize(12).TextColor(p.ink2).Grow(1).Shrink(1).MinWidth(0)
 		})
-		tunOptNote(c, p, i18n.T("拦常见的 STUN 域名和 UDP 端口，局域网、tailnet 除外；443 端口的 STUN 和 TCP 的 TURN 拦不到，当网关时只拦本机",
-			"Blocks the common STUN names and UDP ports, except on the LAN and tailnet. STUN on 443 and TURN over TCP get through; as a gateway, only this machine"))
 	})
 }
 

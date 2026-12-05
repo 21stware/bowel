@@ -24,6 +24,13 @@ func chooseIn(t *testing.T, tt *ui.Tester, button, item string) {
 	tt.Advance(time.Second)
 }
 
+// startPicking opens 自动最快's 节点 dropdown, showing value, and starts
+// picking nodes in the list.
+func startPicking(t *testing.T, tt *ui.Tester, value string) {
+	t.Helper()
+	chooseIn(t, tt, "节点 "+value, "在列表里挑选…")
+}
+
 // routesXFixture is the board with the routes cell expanded on group sub.
 func routesXFixture(sub string) (*UI, *ui.Tester) {
 	u := fixtureUI()
@@ -52,7 +59,7 @@ func TestRoutesXShotsMore(t *testing.T) {
 	shot(t, tt, "routesx-ai-rules")
 	u.home.dtab = ""
 	tt.Frame()
-	if err := tt.Click("全部地区"); err != nil {
+	if err := tt.Click("地区 全部"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(time.Second)
@@ -75,7 +82,7 @@ func TestRoutesXOpensFirst(t *testing.T) {
 	if first == "" {
 		t.Fatal("no groups")
 	}
-	for _, want := range []string{"以上规则都没命中", "管理路由组 →", "＋ 新建路由组"} {
+	for _, want := range []string{"以上规则都没命中", "＋ 新建路由组"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("the list lacks %q: %q", want, tt.Texts())
 		}
@@ -323,5 +330,37 @@ func TestRoutesXImported(t *testing.T) {
 	}
 	if tt.HasText("＋ 新建服务") {
 		t.Error("an imported config's rules can be edited")
+	}
+}
+
+// TestOpenCellsCloseOnBlank: a press on the blank part of an open 谁在用,
+// 实时事件 or the routes list puts the board back; a press on what answers
+// in it does what it does.
+func TestOpenCellsCloseOnBlank(t *testing.T) {
+	for _, tc := range []struct{ cell, title string }{{"apps", "应用"}, {"events", "实时事件"}, {"routes", "分组策略"}} {
+		u := fixtureUI()
+		u.home.x = tc.cell
+		tt := ui.NewTester(u.view, 1060, 760)
+		tt.Advance(2 * time.Second)
+		title, ok := tt.Find(tc.title)
+		if !ok {
+			t.Fatalf("%s: no %q: %q", tc.cell, tc.title, tt.Texts())
+		}
+		tt.ClickAt(title.X+4, 745) // under what the cell lists, in its own column
+		tt.Advance(time.Second)
+		if u.home.x != "" {
+			t.Errorf("%s: a press on its blank part left it open", tc.cell)
+		}
+	}
+	u := fixtureUI()
+	u.home.x = "apps"
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(2 * time.Second)
+	if err := tt.Click("Docker"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if u.page != "activity" {
+		t.Errorf("a press on an app went to %q, %q", u.page, u.home.x)
 	}
 }

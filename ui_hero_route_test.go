@@ -32,7 +32,7 @@ func TestHeroShowsChosenRoute(t *testing.T) {
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	shot(t, tt, "hero-route-ai-expanded")
-	for _, want := range []string{"洛杉矶 VPS", "「AI 服务」约占今日 8% 的流量", "换节点 →"} {
+	for _, want := range []string{"洛杉矶 VPS", "约占今日 8% 的流量", "AI 服务", "换节点 →"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("expanded hero lacks %q: %q", want, tt.Texts())
 		}

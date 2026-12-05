@@ -75,12 +75,30 @@ type homeUI struct {
 	// legendW is how wide the map's legend was last laid out: the places
 	// are fitted left of it.
 	legendW float32
-	hist    []Tick   // the last 90 seconds
-	ana     anaState // the expanded 分析's range (ui_ana.go)
+	// winW and winH are the window's size the board was last built for.
+	winW, winH float32
+	// listFrom is the board's width of 分组策略 as it opens, which its
+	// list narrows from; 0 once it has.
+	listFrom float32
+	// heroBarExitW is the exit's width at the bar's size, as last drawn.
+	heroBarExitW float32
+	hist         []Tick   // the last 90 seconds
+	ana          anaState // the expanded 分析's range (ui_ana.go)
 
 	// What each cell showed in the last frame, and a view folding away.
 	shown   map[string]shownView
 	leaving map[string]leavingView
+	// How much of each view of a cell shows, by cell and view, as of the
+	// last frame: a view turned back on its way folds or opens again from
+	// there, not from all or nothing.
+	showing  map[string]map[string]float32
+	viewSize map[string]ui.Rect // each cell's arriving view, the frame before
+	// When the board last took another layout, and whether that turned
+	// its cells back on their way; boxAnim is how its boxes move now.
+	boardX    string
+	boardAt   time.Time
+	boardTurn bool
+	boxAnim   *ui.Animation
 
 	// Where each shared piece's copy was, by cell and key (share), as of
 	// the frame it was built: frame counts the board's frames.
@@ -133,9 +151,16 @@ func (h *homeUI) moved() bool {
 type exitMatch struct{ route string }
 type modeMatch struct{}
 type entryMatch struct{ id string }
+type modeWordMatch struct{ mode string }
 type routeNameMatch struct{ route string }
 type speedMatch struct{}
 type appMatch struct{ app string }
+type heroStateMatch struct{}
+type heroSwitchMatch struct{}
+type logoMatch struct{}
+type delayMatch struct{ route string }
+type rateMatch struct{ app string }
+type eventMatch struct{ key string }
 
 // A cell's title (its kicker) is one element for all its views, drawn by
 // the cell above them: it moves with the cell's box as part of it, and
@@ -172,6 +197,10 @@ func fly(m any) ui.ElementTransition {
 
 const foldOut = 200 * time.Millisecond
 
+// leaveFade is how a leaving view fades: done before the shared pieces
+// leaving it have gone a third of their way.
+var leaveFade = ui.Animation{Duration: 120 * time.Millisecond, Ease: ui.EaseOut}
+
 // flyAlpha hides shared pieces in a leaving view: their arriving twins
 // are already flying, and each must show once.
 func flyAlpha() float32 {
@@ -196,16 +225,28 @@ type sharedPiece struct {
 	key   string
 	at    *ui.Handle // in place, in its view
 	build func(c *ui.Context) ui.Element
+	box   bool // a row's box: its copy changes size, not scale
 }
 
 type shareRec struct {
-	rel   ui.Rect // relative to the view
-	frame int
+	rel    ui.Rect // relative to the view
+	frame  int
+	moving bool // still on its way: it shows until it lands, however long
+	// fresh: first seen as its view arrives, a piece the leaving view
+	// lacks; it has nowhere to fly from, and opens with its view instead,
+	// its copy never drawn over the view's reveal.
+	fresh bool
+	since time.Time // when its cell took the view it was drawn for
 }
 
 // shareTrace, if set, sees each copy on its way, and its piece in place,
 // as of the frame before: for tests.
 var shareTrace func(key string, copy, at ui.Rect)
+
+// shareFrame, if set, sees each copy as it is drawn this frame, relative
+// to its view: where it shows (scale taken in), where its piece is, and
+// whether it shows at all: for tests.
+var shareFrame func(key string, shows ui.Rect, target ui.Rect, move bool)
 
 var (
 	shareCell string        // the cell being built, "" outside one
@@ -227,10 +268,36 @@ func (u *UI) share(c *ui.Context, m any, key string, build func(c *ui.Context) u
 		return e.Transition(fly(m))
 	}
 	shared = append(shared, sharedPiece{key: key, at: u.home.place(e), build: build})
-	if shareLift && u.home.hadCopy(shareCell+"/"+key) {
+	if u.home.flying(shareCell+"/"+key, shareLift) {
 		return e.Opacity(0) // its copy shows it on its way
 	}
 	return e.Transition(fly(m))
+}
+
+// shareBox is share for a row's box, the piece that fills it: its copy
+// takes the old box's size and eases to the new one's rather than scaling,
+// so that a row's line travels and stretches as one piece, as the
+// prototype's card ghosts do, while the row's words fly with share.
+func (u *UI) shareBox(c *ui.Context, key string, build func(c *ui.Context) ui.Element) {
+	e := build(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).IgnoreInput(true).AccessHidden(true)
+	switch {
+	case shareCell == "":
+		return
+	case noFly:
+		leftOver = append(leftOver, sharedPiece{key: key, at: u.home.place(e)})
+		return
+	}
+	shared = append(shared, sharedPiece{key: key, at: u.home.place(e), build: build, box: true})
+	if u.home.flying(shareCell+"/"+key, shareLift) {
+		e.Opacity(0)
+	}
+}
+
+// rowLine is a route row's box: its line under it.
+func rowLine(p *pal) func(c *ui.Context) ui.Element {
+	return func(c *ui.Context) ui.Element {
+		return ui.Box(c).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2)
+	}
 }
 
 // steady returns was unless now is another place: an offset taken
@@ -257,12 +324,51 @@ func abs32(f float32) float32 {
 // to their places in it rather than move with a Transition's Position,
 // which heads for their place in the window, a target the moving cell
 // keeps moving, restarting the curve every frame.
+//
+// Turned back on its way, as when a cell is opened and shut again
+// quickly, a value takes the new target with a spring that keeps the
+// velocity it had (AnimateTo keeps it for a spring, even a curve's): a
+// curve would start again from rest, the piece stopping dead and
+// setting off again, which jerks.
 func glide(e ui.Element, name string, v float32, move bool) float32 {
 	if !move {
 		return e.Jump(name, v)
 	}
+	if !e.Settled(name) {
+		return e.AnimateTo(name, v, turnBack)
+	}
 	return e.AnimateTo(name, v, motion)
 }
+
+// follow returns where the value name of a shared piece's copy is on its
+// way to now, its piece's place, as glide does, but as an offset from that
+// place, which eases to nothing: the place may drift as the view is laid
+// out at the moving cell's size (a piece held to the bottom of a growing
+// view moves with its bottom), and a copy gliding to it would set off
+// again every frame and trail it. On a turn, as the cell takes another
+// view, the offset takes up the jump from was, the place before, to now,
+// so that the copy goes on from where it shows, and as fast.
+func follow(e ui.Element, name string, was, now float32, turn, move bool) float32 {
+	if !move {
+		e.Jump(name, 0)
+		return now
+	}
+	o := e.AnimateTo(name, 0, motion)
+	if turn && was != now {
+		a := motion
+		if !e.Settled(name) {
+			a = turnBack
+		}
+		// In the frame of the AnimateTo, the Jump keeps the velocity.
+		e.Jump(name, o+was-now)
+		o = e.AnimateTo(name, 0, a)
+	}
+	return now + o
+}
+
+// turnBack is the spring that takes over a glide turned on its way: about
+// as long as motion, without bouncing.
+var turnBack = ui.Animation{Spring: ui.SpringOptions{Duration: motion.Duration}}
 
 // place binds e, a shared piece in place, to a handle of this frame, by
 // which drawShared finds it once its view is built.
@@ -281,36 +387,109 @@ func (h *homeUI) hadCopy(k string) bool {
 	return ok && r.frame == h.frame-1
 }
 
+// flying reports whether the copy of k shows this frame rather than its
+// piece in place: while its view arrives (lift), and after, until it has
+// landed. A copy turned back late in the arrival lands after it, and
+// handing over before would jump to the piece.
+func (h *homeUI) flying(k string, lift bool) bool {
+	return h.hadCopy(k) && !h.copies[k].fresh && (lift || h.copies[k].moving)
+}
+
 // drawShared draws the copies of the pieces of the arriving view in, a
 // child of the cell at its top left, and hides those of the leaving view
-// that the arriving one has.
-func (u *UI) drawShared(c *ui.Context, cell string, in ui.Element, lift bool) {
+// that the arriving one has. live tells that in is laid out at the moving
+// cell's size, rather than its final one.
+func (u *UI) drawShared(c *ui.Context, cell string, in ui.Element, lift, live bool) {
 	h := &u.home
 	keys := map[string]bool{}
 	view := in.LayoutBounds()
+	if h.viewSize == nil {
+		h.viewSize = map[string]ui.Rect{}
+	}
+	// A view laid out at the moving cell's size (live), as the map is,
+	// changes size frame by frame, and a piece in it that moves no more
+	// than that drifts with it; the others are laid out at their final
+	// sizes, and their pieces move only when laid out anew.
+	vw := h.viewSize[cell]
+	drift := float32(.5)
+	if live {
+		// Some pieces drift further than the view grows, as a line that
+		// wraps anew: twice as far is still drift.
+		drift += 2 * max(abs32(view.W-vw.W), abs32(view.H-vw.H))
+	}
+	h.viewSize[cell] = view
 	for _, s := range shared {
 		keys[s.key] = true
 		k := cell + "/" + s.key
 		had := h.hadCopy(k)
 		rel := h.copies[k].rel
+		was := rel
+		// A flight starts, or turns, only when the cell takes another
+		// view; between, its piece's place drifts as the view is laid
+		// out at the moving cell's size, and the copy keeps to it.
+		since := h.shown[cell].since
+		turn := had && !h.copies[k].since.Equal(since)
 		at := c.Resolve(*s.at)
 		if b := at.LayoutBounds(); view.W > 0 && (b.W > 0 || b.H > 0) {
 			rel = steady(rel, ui.Rect{X: b.X - view.X, Y: b.Y - view.Y, W: b.W, H: b.H})
 		} else if !had {
 			continue // no place for it yet: its piece shows in place
 		}
-		move := lift && had
+		move := h.flying(k, lift)
+		// Moved further than the view's size changed, its piece was laid
+		// out elsewhere, as a list flows anew: a turn too.
+		jumped := had && max(abs32(rel.X-was.X), abs32(rel.Y-was.Y), abs32(rel.W-was.W), abs32(rel.H-was.H)) > drift
 		cp := s.build(c.Key("share-" + s.key))
 		if shareTrace != nil && move {
 			shareTrace(k, cp.LayoutBounds(), at.LayoutBounds())
 		}
-		// Only its place glides: laid out at its own size all the way, a
-		// title never wraps in a box narrower than it on its way; the
-		// cell may cut it off for a moment instead.
-		x, y := glide(cp, "x", rel.X, move), glide(cp, "y", rel.Y, move)
-		cp.Absolute().Left(x).Top(y).Size(rel.W, rel.H).Margin(0, 0, 0, 0).
+		// Its place glides, and its size, below. Its place is as of the frame before; in a live view, which has
+		// changed size since, it is where its drift takes it by now.
+		to := rel
+		if live && had && !turn && !jumped {
+			to = ui.Rect{X: 2*rel.X - was.X, Y: 2*rel.Y - was.Y, W: 2*rel.W - was.W, H: 2*rel.H - was.H}
+		}
+		x, y := follow(cp, "x", was.X, to.X, turn || jumped, move), follow(cp, "y", was.Y, to.Y, turn || jumped, move)
+		// Its size eases from the old piece's, as the prototype's ghosts
+		// scale: a title that was 25 DIPs tall starts that tall.
+		// The height it shows glides, not its scale: turned back on its
+		// way, it goes on from the height it showed, where a scale taken
+		// from the old piece's height would snap to that height first.
+		sc, w, hh := float32(1), to.W, to.H
+		shows := w // how wide it shows, unscaled
+		switch {
+		case s.box:
+			w, hh = follow(cp, "w", was.W, to.W, turn || jumped, move), follow(cp, "h", was.H, to.H, turn || jumped, move)
+			shows = w
+		case to.H > 0:
+			sc = follow(cp, "sh", was.H, to.H, turn || jumped, move) / to.H
+			// Its width too, as it shows: the two views' pieces are often
+			// not the same shape, a line cut short with an ellipsis in a
+			// strip and whole in the board, and laid out at the new one's
+			// width at once, it would grow or shrink on the turn. Never
+			// laid out narrower than its piece, where a row of words would
+			// wrap, it is cut off at the width it shows: growing, the rest
+			// of it wipes in; shrinking, its words go behind the ellipsis.
+			sw := follow(cp, "sw", was.W, to.W, turn || jumped, move) / sc
+			w, shows = max(sw, to.W), sw
+			if cut := 1 - sw/w; cut > .001 {
+				cp.ClipInsetPercent(0, cut*100, 0, 0, 0)
+			}
+		}
+		cp.Absolute().Left(x).Top(y).Size(w, hh).Margin(0, 0, 0, 0).TransformOrigin(0, 0).Scale(sc, sc).
 			IgnoreInput(true).AccessHidden(true).Opacity(map[bool]float32{true: 1}[move])
-		h.copies[k] = shareRec{rel: rel, frame: h.frame}
+		if shareFrame != nil {
+			shareFrame(k, ui.Rect{X: x, Y: y, W: shows * sc, H: hh * sc}, rel, move)
+		}
+		landed := cp.Settled("x") && cp.Settled("y") && cp.Settled("sh") && cp.Settled("w") && cp.Settled("h") && cp.Settled("sw")
+		// New, or new as its view arrives (its cell may take the view
+		// a pass after it shows), it is fresh till the view has arrived.
+		fresh := !had || lift && h.copies[k].fresh
+		if turn && was == rel {
+			// Its new place isn't laid out yet: the turn is still to come.
+			since = h.copies[k].since
+		}
+		h.copies[k] = shareRec{rel: rel, frame: h.frame, moving: move && !landed, fresh: fresh, since: since}
 	}
 	for _, s := range leftOver {
 		if keys[s.key] {
@@ -418,7 +597,8 @@ func (u *UI) homePage(c *ui.Context, p *pal) {
 	// Escape folds the open cell; only while one is open, so with the
 	// board whole it puts the window away (view). The routes cell shows its
 	// list and a group side by side, so it has no step back of its own.
-	if h.x != "" || h.sub != "" {
+	// While a rule is being edited in it, Escape ends the editing first.
+	if (h.x != "" || h.sub != "") && u.routes.editing == "" {
 		c.OnWindowShortcut(0, ui.KeyEscape, func() { h.x, h.sub = "", "" })
 	}
 	// The lines between the cells are the board showing through the gaps,
@@ -437,9 +617,29 @@ func (u *UI) homePage(c *ui.Context, p *pal) {
 	// place, which reads as a blank strip and a bounce.
 	r := board.LayoutBounds()
 	w, hh := r.W, r.H
+	// When the window changes size, the last frame's board is the old
+	// one: build once more, so that the board takes the new size even if
+	// nothing else moves after it.
+	if ww, wh := c.Size(); ww != h.winW || wh != h.winH {
+		if h.winW != 0 {
+			c.Invalidate()
+		}
+		h.winW, h.winH = ww, wh
+	}
 	if w <= 0 {
 		w, hh = c.Size()
 		hh -= titleBarHeight(c)
+	}
+	// Turned back on their way, as when a cell is opened and shut again
+	// quickly, the boxes keep their velocity (turnBack) rather than stop
+	// dead and set off again.
+	if now := c.Now(); h.x != h.boardX {
+		h.boardTurn = !h.boardAt.IsZero() && now.Sub(h.boardAt) < motion.Duration
+		h.boardX, h.boardAt = h.x, now
+	}
+	h.boxAnim = &motion
+	if h.boardTurn {
+		h.boxAnim = &turnBack
 	}
 	cols, rows := u.tracks(h.x)
 	final := boxes(cols, rows, w, hh)
@@ -479,21 +679,39 @@ func (u *UI) cell(c *ui.Context, p *pal, cl cell, box, normalBox ui.Rect) {
 		v = "compact"
 	}
 	e := ui.ButtonBase(c.Key(cl.id)).Absolute().Left(box.X).Top(box.Y).Size(box.W, box.H).Clip().
-		Background(p.paper).Transition(ui.ElementTransition{Animation: &motion, Colors: true, Position: true, Size: true})
+		Background(p.paper).Transition(ui.ElementTransition{Animation: h.boxAnim, Colors: true, Position: true, Size: true})
 	if v == "expanded" {
-		e.Background(p.sheet).Cursor(ui.CursorDefault)
+		// Open, the cell is a place, not a button: what is in it must
+		// reach assistive technology, which a button's insides don't.
+		e.Background(p.sheet).Cursor(ui.CursorDefault).Role(ui.RoleRegion)
 	} else if e.Hovered() {
 		e.Background(p.paper.Mix(p.ink, .035))
 	}
 	if v != "expanded" && cl.id != "map" || cl.id == "map" && v != "expanded" {
 		e.OnClick(func() { u.home.x, u.home.sub, u.home.query, u.home.region = cl.id, "", "", "" })
-	} else if cl.id == "map" {
-		e.OnClick(func() { u.home.x = "" })
+	} else if cl.id == "map" || cl.id == "apps" || cl.id == "events" {
+		// Open, a press where nothing in it answers puts it back.
+		e.OnClick(func() { u.home.x, u.home.sub = "", "" })
 	}
 	u.pinchCell(e, cl.id, v)
 	e.Children(func() {
 		if cl.id == "map" {
-			u.anaCell(c, p, v, box)
+			// The map stays one view that grows, but its speed is a piece
+			// shared between the views, so it travels as the others do.
+			now := c.Now()
+			cur := h.shown[cl.id]
+			if cur.view != v || cur.since.IsZero() {
+				cur.since = now
+			}
+			h.shown[cl.id] = shownView{view: v, size: box, since: cur.since}
+			lift := now.Sub(cur.since) < 700*time.Millisecond
+			if lift {
+				c.After(100 * time.Millisecond) // rebuild once it has arrived
+			}
+			shareCell, shareLift = cl.id, lift
+			in := u.anaCell(c, p, v, box)
+			shareCell, shareLift = "", false
+			u.drawShared(c, cl.id, in, lift, true)
 			return
 		}
 		// One view at a time, each laid out at its final size, so nothing
@@ -514,15 +732,44 @@ func (u *UI) cell(c *ui.Context, p *pal, cl cell, box, normalBox ui.Rect) {
 			cur.since = now
 		}
 		h.shown[cl.id] = shownView{view: v, size: size, since: cur.since}
+		// 分组策略 opening keeps its list on the screen: the list narrows
+		// from the right to its column (routesExpanded) rather than the
+		// board's list folding up and the new one opening top-down.
+		narrows := cl.id == "routes" && v == "expanded"
+		if lv, ok := h.leaving[cl.id]; ok && narrows && lv.view == "normal" {
+			h.listFrom = lv.size.W
+			delete(h.leaving, cl.id)
+		}
+		was := h.showing[cl.id]
+		showing := map[string]float32{}
+		if h.showing == nil {
+			h.showing = map[string]map[string]float32{}
+		}
+		h.showing[cl.id] = showing
+		gone := float32(1) // how far the leaving view has gone
 		if lv, ok := h.leaving[cl.id]; ok {
 			if now.Sub(lv.start) < foldOut+50*time.Millisecond && lv.view != v {
 				out := ui.Column(c.Key("leaving-"+lv.view)).Absolute().Left(0).Top(0).Size(lv.size.W, lv.size.H).IgnoreInput(true).AccessHidden(true)
 				q := out.AnimateTo("fold", 0, ui.Animation{Duration: foldOut, Ease: ui.EaseIn})
+				f := out.AnimateTo("fade", 0, leaveFade)
 				if now.Equal(lv.start) {
-					out.Jump("fold", 1)
+					// It folds from as much of it as showed: a view
+					// still opening folds from there, not whole.
+					from, ok := was[lv.view]
+					if !ok {
+						from = 1
+					}
+					out.Jump("fold", from)
 					q = out.AnimateTo("fold", 0, ui.Animation{Duration: foldOut, Ease: ui.EaseIn})
+					out.Jump("fade", from)
+					f = out.AnimateTo("fade", 0, leaveFade)
 				}
-				out.ClipInsetPercent(0, 0, (1-q)*100, 0, 0).Translate(0, -6*(1-q))
+				// It fades out quickly and as a whole, before the shared
+				// pieces flying out of it are far: folding alone, its top
+				// would show longest, where those pieces cross it.
+				showing[lv.view] = min(q, f)
+				gone = max(0, 1-2*f)
+				out.ClipInsetPercent(0, 0, (1-q)*100, 0, 0).Translate(0, -6*(1-q)).Opacity(f * f)
 				noFly = true
 				out.Children(func() { u.viewOf(c, p, cl.id, lv.view, lv.size) })
 				noFly = false
@@ -533,13 +780,30 @@ func (u *UI) cell(c *ui.Context, p *pal, cl cell, box, normalBox ui.Rect) {
 		}
 		in := ui.Column(c.Key(v)).Absolute().Left(0).Top(0).Size(size.W, size.H)
 		open := motion
-		open.Delay = 110 * time.Millisecond
+		open.Delay = 50 * time.Millisecond // the leaving view's fade is under way
 		reveal := in.AnimateTo("open", 1, open)
 		if _, fresh := h.leaving[cl.id]; fresh && reveal == 1 {
-			reveal = in.Jump("open", 0)
+			// A view called back as it folds opens again from as much
+			// of it as still shows, at once.
+			from := was[v]
+			if from > 0 {
+				open.Delay = 0
+			}
+			reveal = in.Jump("open", from)
 			reveal = in.AnimateTo("open", 1, open)
 		}
-		in.ClipInsetPercent(0, 0, (1-reveal)*100, 0, 0).Translate(0, -6*(1-reveal))
+		// What isn't shared opens only as the leaving view goes, so that
+		// the two never show over each other, as two lists of the same
+		// rows would when the cell is turned back quickly.
+		reveal = min(reveal, gone)
+		showing[v] = reveal
+		if !narrows {
+			// It fades in as it opens, late: what it has alone shows in
+			// place at once, while the shared pieces are still on their
+			// way to theirs among it, and at full strength the two run
+			// over each other.
+			in.ClipInsetPercent(0, 0, (1-reveal)*100, 0, 0).Translate(0, -6*(1-reveal)).Opacity(reveal * reveal)
+		}
 		arriving = now.Sub(h.shown[cl.id].since) < 700*time.Millisecond
 		if arriving {
 			c.After(100 * time.Millisecond) // rebuild once it has arrived
@@ -549,7 +813,7 @@ func (u *UI) cell(c *ui.Context, p *pal, cl cell, box, normalBox ui.Rect) {
 		shareLift = lift
 		in.Children(func() { u.viewOf(c, p, cl.id, v, box) })
 		arriving, shareLift = false, false
-		u.drawShared(c, cl.id, in, lift)
+		u.drawShared(c, cl.id, in, lift, false)
 		if k := kickNow; k != nil {
 			kickNow = nil
 			t := kicker(c.Key("kicker"), p, k.text)
@@ -576,7 +840,7 @@ const (
 func (h *homeUI) wall(c *ui.Context, p *pal, id string, box ui.Rect, w, hh float32) {
 	m := float32(wallReach)
 	e := ui.Box(c.Key("wall-"+id)).Absolute().Left(box.X-m).Top(box.Y-m).Size(box.W+2*m, box.H+2*m).
-		IgnoreInput(true).AccessHidden(true).Transition(ui.ElementTransition{Animation: &motion, Position: true, Size: true})
+		IgnoreInput(true).AccessHidden(true).Transition(ui.ElementTransition{Animation: h.boxAnim, Position: true, Size: true})
 	on := h.x == id
 	twist := motion
 	twist.Duration = 640 * time.Millisecond
@@ -830,7 +1094,7 @@ func (h *homeUI) line(c *ui.Context, p *pal, id string, box ui.Rect, w, hh float
 	m := float32(lineReach)
 	col := p.hair.Over(p.paper) // opaque, so that lines crossing don't darken
 	ui.Box(c.Key("line-"+id)).Absolute().Left(box.X-m).Top(box.Y-m).Size(box.W+2*m, box.H+2*m).
-		IgnoreInput(true).AccessHidden(true).Transition(ui.ElementTransition{Animation: &motion, Position: true, Size: true}).
+		IgnoreInput(true).AccessHidden(true).Transition(ui.ElementTransition{Animation: h.boxAnim, Position: true, Size: true}).
 		Draw(func(pt *ui.Painter, r ui.Rect) {
 			cell := ui.Rect{X: r.X + m, Y: r.Y + m, W: r.W - 2*m, H: r.H - 2*m}
 			if cell != lp.cell {
@@ -992,13 +1256,42 @@ func detailTitle(c *ui.Context, p *pal, s string) ui.Element {
 // ---- Compact summaries ----
 
 // compact is a squeezed cell: a label, the value, and only what fits.
-func compact(c *ui.Context, p *pal, v, cell, label string, value func(size float32), sub string, list func()) {
+func (u *UI) compact(c *ui.Context, p *pal, v, cell, label string, value func(size float32), sub string, list func()) {
+	u.compactWith(c, p, v, cell, label, nil, value, nil, sub, list)
+}
+
+// compactWith is compact with beside, drawn after the kicker, and trail,
+// at the end of the value's line: the hero's state and its switch.
+func (u *UI) compactWith(c *ui.Context, p *pal, v, cell, label string, beside func(), value func(size float32), trail func(), sub string, list func()) {
 	kickAt = ui.Point{X: 18, Y: 12}
 	if v == "strip" {
 		kickAt.Y += 4
 	}
 	ui.Column(c).Fill().Padding(12, 18).Gap(5).Children(func() {
-		k := cellKicker(c, p, cell, label)
+		var k ui.Element
+		// The hero is named by the logo's line, as on the board; in a
+		// narrow column what is beside the name gets a line of its own.
+		own := v == "column" && beside != nil
+		ui.Row(c).Gap(10).AlignItems(ui.Center).MinWidth(0).Children(func() {
+			if cell == "hero" {
+				k = u.heroLogo(c, p, 13)
+			} else {
+				k = cellKicker(c, p, cell, label).Shrink(0)
+			}
+			if beside != nil && !own {
+				beside()
+			}
+			// Narrow, the switch goes up beside the logo: the value
+			// keeps the whole line, and one line, as in every view,
+			// so that it travels between them without rewrapping.
+			if own && trail != nil {
+				ui.Spacer(c)
+				ui.Row(c).Shrink(0).Children(trail)
+			}
+		})
+		if own {
+			ui.Row(c).MinWidth(0).Children(beside)
+		}
 		if v == "strip" {
 			k.Margin(4, 0, 0, 0)
 		}
@@ -1006,10 +1299,14 @@ func compact(c *ui.Context, p *pal, v, cell, label string, value func(size float
 		if v == "wide" {
 			size = 24
 		}
-		ui.Row(c).Gap(10).AlignItems(ui.Baseline).Children(func() {
+		ui.Row(c).Gap(10).AlignItems(ui.Baseline).MinWidth(0).Children(func() {
 			value(size)
 			if sub != "" && v == "strip" {
-				ui.Text(c, sub).FontSize(11.5).TextColor(p.mute).NoWrap()
+				ui.Text(c, sub).FontSize(11.5).TextColor(p.mute).NoWrap().Shrink(1).MinWidth(0).Ellipsis("…")
+			}
+			if trail != nil && !own {
+				ui.Spacer(c)
+				ui.Row(c).AlignSelf(ui.Center).Shrink(0).Children(trail)
 			}
 		})
 		if sub != "" && (v == "column" || v == "wide") {
@@ -1047,24 +1344,29 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 		if ok {
 			sub = strings.TrimPrefix(sub+" · "+fmt.Sprintf("%s · %s", fmtDelay(ex), placeName(ex)), " · ")
 		}
-		compact(c, p, v, id, label, func(size float32) {
+		// The state beside BOWEL and the switch stay in every view but the
+		// smallest, so that they move with the cell as the exit does.
+		var beside, trail func()
+		if v != "mini" {
+			beside = func() { u.heroState(c, p) }
+			trail = func() { u.heroSwitch(c, p) }
+		}
+		u.compactWith(c, p, v, id, label, beside, func(size float32) {
 			u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
 				text := func() ui.Element {
-					t := disp(ui.Text(c, val), p).FontSize(size).FontWeight(600).TextColor(p.ink).ContentTransition(morphText)
-					// The larger status text can briefly inherit the narrow summary's width.
-					if !flag || v == "mini" || v == "strip" {
-						t.NoWrap()
-					} else {
-						t.MaxLines(2).Ellipsis("…").Tooltip(val)
-					}
+					// One line in every view, as in the hero's own: a
+					// name that wrapped in one view and not in the next
+					// would change its shape on the way between them.
+					t := disp(ui.Text(c, val), p).FontSize(size).FontWeight(600).TextColor(p.ink).ContentTransition(morphText).
+						NoWrap().Ellipsis("…").Tooltip(val).Shrink(1).MinWidth(0)
 					return shimmer(t, u.pending("node:"+rid), p)
 				}
 				if flag {
-					return flagged(c, p, ex, size, func() { text() })
+					return flagged(c, p, ex, size, func() { text() }).Shrink(1).MinWidth(0)
 				}
 				return text()
 			})
-		}, sub, func() {
+		}, trail, sub, func() {
 			if ok {
 				ui.Text(c, i18n.T("来自 ", "From ")+u.providerName(ex.Provider)).FontSize(12).TextColor(p.ink2).MaxLines(1).Ellipsis("…")
 				mode := i18n.T("手动选择", "Manual")
@@ -1082,7 +1384,7 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 			}
 		}
 		if v == "strip" {
-			compact(c, p, v, id, i18n.T("分组策略", "Route groups"), func(float32) {
+			u.compact(c, p, v, id, i18n.T("分组策略", "Route groups"), func(float32) {
 				ui.Row(c).Gap(14).Children(func() {
 					for _, r := range proxied {
 						ui.Row(c).Gap(5).Children(func() {
@@ -1098,27 +1400,36 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 			}, "", nil)
 			return
 		}
-		compact(c, p, v, id, i18n.T("分组策略", "Route groups"), func(float32) {
-			ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-				for _, r := range proxied {
-					swatch(c, p.routeColor(r.ID), 8)
+		// Taller: today's traffic as one bar in the groups' colors, then
+		// each group on its exit as a row with its color down the side,
+		// 其他流量 last, where the rest goes.
+		rows := slices.Clone(proxied)
+		for _, r := range s.Routes {
+			if r.ID == routes.Default {
+				rows = append(rows, r)
+			}
+		}
+		u.compact(c, p, v, id, i18n.T("分组策略", "Route groups"), func(float32) {
+			ui.Box(c.Key("share-bar")).Height(6).Grow(1).AlignSelf(ui.Center).Radius(p.r(3)).Background(p.hair2).
+				Tooltip(i18n.T("今日流量按分组", "Today's traffic by group")).Draw(func(pt *ui.Painter, b ui.Rect) {
+				var total float32
+				for _, r := range s.Routes {
+					total += float32(r.Share)
 				}
-				ui.Text(c, fmt.Sprintf(i18n.T("%d 条", "%d"), len(proxied))).FontSize(12).TextColor(p.mute).Margin(0, 0, 0, 4)
+				if total <= 0 {
+					return
+				}
+				x := b.X
+				for _, r := range s.Routes {
+					w := b.W * float32(r.Share) / total
+					if w >= 1 {
+						pt.Fill(ui.Rect{X: x, Y: b.Y, W: max(1, w-1.5), H: b.H}, p.routeColor(r.ID), 0)
+					}
+					x += w
+				}
 			})
 		}, "", func() {
-			for _, r := range proxied {
-				ui.Column(c).Gap(2).Children(func() {
-					ui.Row(c).Gap(5).Children(func() {
-						swatch(c, p.routeColor(r.ID), 8)
-						ui.Text(c, r.Name).FontSize(11.5).TextColor(p.ink2)
-					})
-					if n, ok := u.node(r.Node); ok {
-						flagged(c, p, n, 14, func() {
-							ui.Text(c, n.Display).FontSize(14).FontWeight(600).TextColor(p.ink)
-						})
-					}
-				})
-			}
+			ui.Column(c.Key("rows")).Children(func() { u.compactRouteRows(c, p, rows) })
 		})
 	case "apps":
 		top := "—"
@@ -1127,7 +1438,7 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 			top = u.tick.Apps[0].App
 			sub = fmtRate(u.tick.Apps[0].Down) + " · " + sub
 		}
-		compact(c, p, v, id, i18n.T("谁在用", "Who's using it"), func(size float32) {
+		u.compact(c, p, v, id, i18n.T("谁在用", "Who's using it"), func(size float32) {
 			u.share(c, appMatch{top}, "app:"+top, func(c *ui.Context) ui.Element {
 				return disp(ui.Text(c, top), p).FontSize(size).FontWeight(600).TextColor(p.ink).NoWrap()
 			})
@@ -1136,24 +1447,31 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 				if i == 0 || i > 3 {
 					continue
 				}
+				app, down := a.App, a.Down
 				ui.Row(c).Gap(8).Children(func() {
-					ui.Text(c, a.App).FontSize(12).TextColor(p.ink2)
-					ui.Text(c, fmtRate(a.Down)).FontSize(12).TextColor(p.mute).FontFeatures("tnum")
+					u.share(c, appMatch{app}, "app:"+app, func(c *ui.Context) ui.Element {
+						return ui.Text(c, app).FontSize(12).TextColor(p.ink2).NoWrap().Transition(colorsMove)
+					})
+					u.share(c, rateMatch{app}, "rate:"+app, func(c *ui.Context) ui.Element {
+						return ui.Text(c, fmtRate(down)).FontSize(12).TextColor(p.mute).FontFeatures("tnum").NoWrap().Transition(colorsMove)
+					})
 				})
 			}
 		})
 	case "events":
-		latest, route := "", ""
+		route := ""
 		if len(u.tick.Events) > 0 {
-			latest, route = u.tick.Events[0].Text, u.route(u.tick.Events[0].Route).Name
+			route = u.route(u.tick.Events[0].Route).Name
 		}
 		if v == "strip" {
-			compact(c, p, v, id, i18n.T("刚刚", "Just now"), func(float32) {
-				ui.Text(c, latest).FontSize(12.5).TextColor(p.ink2).NoWrap()
+			u.compact(c, p, v, id, i18n.T("刚刚", "Just now"), func(float32) {
+				if len(u.tick.Events) > 0 {
+					u.eventText(c, p, u.tick.Events[0], 0, 12.5, p.ink2)
+				}
 			}, route, nil)
 			return
 		}
-		compact(c, p, v, id, i18n.T("刚刚", "Just now"), func(size float32) {
+		u.compact(c, p, v, id, i18n.T("刚刚", "Just now"), func(size float32) {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(p.good)
 				disp(ui.Text(c, i18n.T("实时", "Live")), p).FontSize(size).FontWeight(600).TextColor(p.ink)
@@ -1163,7 +1481,7 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 				if i >= 4 {
 					break
 				}
-				ui.Text(c, ev.Text).FontSize(12).TextColor(p.ink2)
+				u.eventText(c, p, ev, i, 12, p.ink2)
 			}
 		})
 	}
@@ -1505,8 +1823,6 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 				note(i18n.T("这个范围里没有可用节点，放宽地区、来源或勾选的节点。范围不会被悄悄放宽。", "No usable node in this range: widen the regions, sources or picked nodes. A range is never widened on its own."), true)
 			case q.ByDownload():
 				note(u.downloadSay(r, q), false)
-			default:
-				note(i18n.T("定时测速，在范围内用最快的；挂了自动换（◆ 为当前）。点节点可以直接固定到它。", "Tested on a schedule, using the fastest in range and moving on if it fails (◆ is current). Click a node to fix on it."), false)
 			}
 			if q2 != "" {
 				// The search's hits the range leaves out, which the list
@@ -2266,7 +2582,10 @@ func (u *UI) entryWord(c *ui.Context, p *pal, id, word string, e Entry) {
 			// The word keeps its single line. When the status doesn't fit beside
 			// it (long English labels in a narrow window) the row wraps and the
 			// status drops under the word instead of splitting it.
-			shimmer(dispIn(ui.Text(c, word), p, col).FontSize(20).FontWeight(600).TextColor(col).NoWrap().Shrink(0).Grow(1).Opacity(flyAlpha()).Transition(fly(entryMatch{id})), busy, p)
+			// The word flies to the title of its card when the cell opens.
+			u.share(c, entryMatch{id}, "entry:"+id, func(c *ui.Context) ui.Element {
+				return shimmer(dispIn(ui.Text(c, word), p, col).FontSize(20).FontWeight(600).TextColor(col).NoWrap(), busy, p)
+			}).Shrink(0).Grow(1)
 			dot, text, tcol := p.faint, i18n.T("未使用", "Not in use"), p.mute
 			switch {
 			case id == "tun" && e.Asking:
@@ -2433,20 +2752,21 @@ func (u *UI) routesMore(c *ui.Context, p *pal, hidden []RouteView) {
 
 func (u *UI) routeRow(c *ui.Context, p *pal, r RouteView, nameW float32, cut bool) {
 	rid := r.ID
-	b := ui.ButtonBase(c.Key(rid)).Row().Gap(10).Height(routeRowH).Shrink(0).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).
+	b := ui.ButtonBase(c.Key(rid)).Row().Gap(10).Height(routeRowH).Shrink(0).AlignItems(ui.Center).
 		OnClick(func() {
 			u.home.x, u.home.query, u.home.region = "routes", "", ""
 			if !r.Direct || routes.ChoosesExit(rid) && u.snap.Imported == nil {
 				u.home.sub = rid
 			}
 		})
-	if !u.active(rid) {
+	if !u.inMode(rid) {
 		b.Opacity(.35)
 	}
 	b.Children(func() {
+		u.shareBox(c, "card:"+rid, rowLine(p))
 		swatch(c, p.routeColor(rid), 8)
 		u.share(c, routeNameMatch{rid}, "route:"+rid, func(c *ui.Context) ui.Element {
-			t := ui.Text(c, r.Name).FontSize(12.5).FontWeight(600).TextColor(p.ink).Width(nameW).Shrink(0).SingleLine()
+			t := ui.Text(c, r.Name).FontSize(12.5).FontWeight(600).TextColor(p.ink).Width(nameW).Shrink(0).SingleLine().Transition(colorsMove)
 			if cut {
 				t = t.Tooltip(r.Name)
 			}
@@ -2479,13 +2799,14 @@ func (u *UI) routeRow(c *ui.Context, p *pal, r RouteView, nameW float32, cut boo
 			}
 			return text()
 		}
-		// The default route's exit is the hero's to fly.
-		if rid != routes.Default {
-			u.share(c, exitMatch{rid}, "exit:"+rid, exit)
+		u.share(c, routeExitMatch(rid), "exit:"+rid, exit)
+		if hasNode && n.Tested && !p.timedOut(n.Delay, n.Tested) {
+			u.share(c, delayMatch{rid}, "delay:"+rid, func(c *ui.Context) ui.Element {
+				return ui.Text(c, delay).FontSize(11.5).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0).Transition(colorsMove)
+			})
 		} else {
-			exit(c)
+			ui.Text(c, delay).FontSize(11.5).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
 		}
-		ui.Text(c, delay).FontSize(11.5).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
 	})
 }
 
@@ -2504,6 +2825,20 @@ func speedLine(c *ui.Context, p *pal, t Tick) ui.Element {
 			ui.Text(c, "↑ "+uv).FontSize(15).FontWeight(600).FontFeatures("tnum").TextColor(p.ink2)
 			ui.Text(c, uu).FontSize(11.5).TextColor(p.mute)
 		})
+	})
+}
+
+// sharedBars is the last 90 seconds' bars, hh tall, under the map and in
+// its expanded view: one box between them, which grows and moves as the
+// map opens rather than one set of bars going and another coming, the
+// same seconds in both.
+func (u *UI) sharedBars(c *ui.Context, p *pal, hh float32) ui.Element {
+	slot := ui.Box(c.Key("bars-slot")).Height(hh).FillWidth().Shrink(0)
+	if shareCell == "" {
+		return slot.Children(func() { u.trafficBars(c, p, 90).Fill() })
+	}
+	return slot.Children(func() {
+		u.shareBox(c, "bars", func(c *ui.Context) ui.Element { return u.trafficBars(c, p, 90) })
 	})
 }
 
@@ -2564,14 +2899,21 @@ func (u *UI) appsNormal(c *ui.Context, p *pal) {
 					ui.Row(c).Gap(6).Grow(1).Shrink(1).MinWidth(0).Children(func() {
 						u.share(c, appMatch{a.App}, "app:"+a.App, func(c *ui.Context) ui.Element {
 							// At most most of the room, so the host still shows.
-							return ui.Text(c, a.App).FontSize(12).TextColor(p.ink).MaxLines(1).Ellipsis("…").Shrink(0).MaxWidth(110)
+							return ui.Text(c, a.App).FontSize(12).TextColor(p.ink).MaxLines(1).Ellipsis("…").Shrink(0).MaxWidth(110).Transition(colorsMove)
 						})
 						ui.Text(c, a.Host).FontSize(12).TextColor(p.mute).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
 					})
 					ui.Box(c).Width(64).Height(3).Radius(p.r(2)).Background(p.hair).Shrink(0).Children(func() {
 						ui.Box(c).WidthPercent(float32(a.Down) / float32(peak) * 100).FillHeight().Radius(p.r(2)).Background(p.routeColor(a.Route))
 					})
-					ui.Text(c, fmtRate(a.Down)).FontSize(12).FontFeatures("tnum").TextColor(p.ink2).Width(70).Shrink(0).NoWrap().TextAlign(ui.End)
+					// Its own width at the column's end, not a box it is
+					// aligned in, so that it travels as the words it is.
+					app, down := a.App, a.Down
+					ui.Row(c).Width(70).Shrink(0).Justify(ui.End).Children(func() {
+						u.share(c, rateMatch{app}, "rate:"+app, func(c *ui.Context) ui.Element {
+							return ui.Text(c, fmtRate(down)).FontSize(12).FontFeatures("tnum").TextColor(p.ink2).NoWrap().Transition(colorsMove)
+						})
+					})
 				})
 			}
 		})
@@ -2589,9 +2931,9 @@ func (u *UI) appsExpanded(c *ui.Context, p *pal) {
 		peak = max(peak, a.Down)
 	}
 	u.detailHead(c, p, "apps", i18n.T("谁在用", "Who's using it"), func() { detailTitle(c, p, i18n.T("应用", "Apps")) }, func() {
-		btn(c, p, i18n.T("在活动中查看 →", "View in Log →")).OnClick(func() { u.page = "activity" })
+		btn(c, p, i18n.T("在活动中查看 →", "View in Activity →")).OnClick(func() { u.act.showAllConns(); u.page = "activity" })
 	})
-	ui.Scroll(c).Grow(1).Padding(14, 26, 18, 26).Children(func() {
+	ui.Scroll(c.Key("apps-x")).Grow(1).Padding(14, 26, 18, 26).Children(func() {
 		u.lanCards(c, p)
 		for _, a := range apps {
 			app := a.App
@@ -2635,8 +2977,37 @@ func (u *UI) eventLine(c *ui.Context, p *pal, ev Event, i int) {
 		if ev.Failed {
 			where += i18n.T(" · 失败", " · Failed")
 		}
-		ui.RichText(c, ui.Span{Text: ev.Text, Color: col, Size: 11.5}, ui.Span{Text: "  " + where, Color: p.mute, Size: 11.5}).MaxLines(1).Ellipsis("…").Grow(1).Shrink(1).MinWidth(0)
+		// The words are a piece of their own, which 刚刚's other views
+		// have too: they travel between them.
+		u.eventText(c, p, ev, i, 11.5, col)
+		ui.Text(c, where).FontSize(11.5).TextColor(p.mute).MaxLines(1).Ellipsis("…").Grow(1).Shrink(1).MinWidth(0)
 	})
+}
+
+// eventText is an event's words, shared between 刚刚's views.
+func (u *UI) eventText(c *ui.Context, p *pal, ev Event, i int, size float32, col ui.Color) ui.Element {
+	key := fmt.Sprintf("ev:%d:%d", ev.Time.UnixNano(), i)
+	return u.share(c, eventMatch{key}, key, func(c *ui.Context) ui.Element {
+		return ui.Text(c, ev.Text).FontSize(size).TextColor(col).NoWrap().Shrink(0).Transition(colorsMove)
+	})
+}
+
+// routeExitMatch is the Match of route rid's exit in 分组策略: the default
+// route's own, apart from the hero's exit, which is the same node.
+func routeExitMatch(rid string) any {
+	if rid == routes.Default {
+		return exitMatch{"routes:" + rid}
+	}
+	return exitMatch{rid}
+}
+
+// colorsMove eases a shared piece's colors from view to view: its copy
+// is one element on its way, built as each view has it.
+var colorsMove = ui.ElementTransition{Animation: &motion, Colors: true}
+
+// heroLogo is the logo's line on top of the hero, shared by its views.
+func (u *UI) heroLogo(c *ui.Context, p *pal, h float32) ui.Element {
+	return u.share(c, logoMatch{}, "logo", func(c *ui.Context) ui.Element { return logoMark(c, p.ink2, h) }).Margin(0, 2, 0, 0)
 }
 
 // events are 刚刚's events: those held while paused, the live ones otherwise.
@@ -2701,8 +3072,10 @@ func (u *UI) eventsNormal(c *ui.Context, p *pal) {
 }
 
 func (u *UI) eventsExpanded(c *ui.Context, p *pal) {
-	u.detailHead(c, p, "events", i18n.T("刚刚", "Just now"), func() { detailTitle(c, p, i18n.T("实时事件", "Live events")) }, nil)
-	ui.Scroll(c).Grow(1).Padding(8, 26, 8, 26).Gap(7).Children(func() {
+	u.detailHead(c, p, "events", i18n.T("刚刚", "Just now"), func() { detailTitle(c, p, i18n.T("实时事件", "Live events")) }, func() {
+		btn(c.Key("all-conns"), p, i18n.T("全部连接 →", "All connections →")).OnClick(func() { u.act.showAllConns(); u.page = "activity" })
+	})
+	ui.Scroll(c.Key("events-x")).Grow(1).Padding(8, 26, 8, 26).Gap(7).Children(func() {
 		for i, ev := range u.events() {
 			u.eventLine(c, p, ev, i)
 		}
@@ -2717,4 +3090,54 @@ func rulesWord(n int) string {
 		return "rule"
 	}
 	return "rules"
+}
+
+// compactRouteRows are the groups in 分组策略's taller compact view: each
+// on its exit, its color down the side, its share of today and its delay.
+func (u *UI) compactRouteRows(c *ui.Context, p *pal, rows []RouteView) {
+	for i, r := range rows {
+		rid := r.ID
+		row := ui.Row(c.Key(rid)).Gap(10).AlignItems(ui.Stretch).Padding(8, 0)
+		if i > 0 {
+			row.BorderWidth(1, 0, 0, 0).BorderColor(p.hair2)
+		}
+		row.Children(func() {
+			ui.Box(c).Width(3).Radius(p.r(2)).Background(p.routeColor(rid)).Shrink(0)
+			ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
+				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+					ui.Row(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+						u.share(c, routeNameMatch{rid}, "route:"+rid, func(c *ui.Context) ui.Element {
+							return ui.Text(c, r.Name).FontSize(11).FontWeight(600).TextColor(p.mute).SingleLine().Shrink(1).MinWidth(0).
+								Transition(colorsMove)
+						})
+					})
+					if r.Share > 0 {
+						ui.Text(c, fmt.Sprintf("%d%%", int(r.Share*100+.5))).FontSize(11).FontFeatures("tnum").TextColor(p.faint).NoWrap().Shrink(0)
+					}
+				})
+				ui.Row(c).Gap(8).AlignItems(ui.Center).MinWidth(0).Children(func() {
+					n, ok := u.node(r.Node)
+					if !ok {
+						ui.Text(c, u.exitWord(r)).FontSize(13.5).FontWeight(600).TextColor(p.ink2).SingleLine().Grow(1).Basis(0).MinWidth(0)
+						return
+					}
+					// The same node, name and delay as the board's row
+					// has: they travel between the two lists.
+					u.share(c, routeExitMatch(rid), "exit:"+rid, func(c *ui.Context) ui.Element {
+						return flagged(c, p, n, 13.5, func() {
+							ui.Text(c, n.Display).FontSize(13.5).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0).Tooltip(n.Display)
+						}).Grow(1).Shrink(1).Basis(0).MinWidth(0)
+					})
+					if p.timedOut(n.Delay, n.Tested) {
+						failTag(c, p, fmtDelay(n), 10.5)
+					} else if n.Tested {
+						u.share(c, delayMatch{rid}, "delay:"+rid, func(c *ui.Context) ui.Element {
+							return ui.Text(c, fmtDelay(n)).FontSize(11.5).FontWeight(600).FontFeatures("tnum").TextColor(delayColor(p, n.Delay, n.Tested)).NoWrap().Shrink(0).
+								Transition(colorsMove)
+						})
+					}
+				})
+			})
+		})
+	}
 }

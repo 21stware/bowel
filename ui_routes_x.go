@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -35,9 +36,22 @@ func (u *UI) matchOrder() (rest []RouteView, other RouteView, hasOther bool) {
 		rest = append(rest, r)
 	}
 	if u.snap.Imported == nil {
+		// The groups of the settings as shown: one just made is listed
+		// before the core has it, and one deleted is gone at once.
+		s := u.shownSettings()
+		built := routes.Build(s.Routing, s.Rules)
+		known := func(id string) bool {
+			return slices.ContainsFunc(built, func(g routes.Route) bool { return g.ID == id })
+		}
+		rest = slices.DeleteFunc(rest, func(r RouteView) bool { return !known(r.ID) })
+		for _, g := range built {
+			if g.ID != routes.Default && !slices.ContainsFunc(rest, func(r RouteView) bool { return r.ID == g.ID }) {
+				rest = append(rest, RouteView{ID: g.ID, Name: routes.Title(g)})
+			}
+		}
 		// In the order of the settings as shown, so that a group moved is
 		// in its new place at once.
-		order := u.shownSettings().Routing.GroupOrder()
+		order := s.Routing.GroupOrder()
 		slices.SortStableFunc(rest, func(a, b RouteView) int {
 			return cmp.Compare(slices.Index(order, a.ID), slices.Index(order, b.ID))
 		})
@@ -52,7 +66,8 @@ func (u *UI) openGroup(rid string) {
 		return
 	}
 	h.sub, h.query, h.region, h.picking = rid, "", "", ""
-	u.routes.svc, u.routes.armed = "", ""
+	u.routes.group, u.routes.svc, u.routes.armed, u.routes.reveal = rid, "", "", ""
+	u.routes.nameOf, u.routes.nameErr = "", ""
 	u.clearRuleDraft()
 	u.closeRuleSetImport()
 }
@@ -67,23 +82,60 @@ func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
 	// The group open: the one asked for, else the first, so the detail is
 	// never empty. h.sub stays as it was until a group is chosen.
 	sel := h.sub
-	if !slices.ContainsFunc(list, func(r RouteView) bool { return r.ID == sel }) {
+	inner := u.innerGroups()
+	if _, ok := innerGroup(inner, sel); ok {
+		// a group of the imported config that only other groups use
+	} else if !slices.ContainsFunc(list, func(r RouteView) bool { return r.ID == sel }) {
 		sel = ""
 		if len(list) > 0 {
 			sel = list[0].ID
 		}
 	}
+	if u.snap.Imported == nil {
+		s := u.shownSettings()
+		u.routes.order = u.orderOf(s, routes.Build(s.Routing, s.Rules)) // for 开发者网络 and the hidden rules
+	}
 	ui.Row(c).Grow(1).Basis(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
-		ui.Column(c.Key("xlist")).Width(routeListW).Shrink(0).Background(p.paper).BorderWidth(0, 1, 0, 0).BorderColor(p.hair).Children(func() {
+		// The list is the cell's own paper: a press on it where nothing
+		// answers, its head or the space under the groups, puts the cell
+		// back, as a press on the hero's head does.
+		xl := ui.ButtonBase(c.Key("xlist"))
+		lw := float32(routeListW)
+		opening := h.listFrom > routeListW
+		if opening {
+			// Just opened from the board: as wide as the cell was, then
+			// narrowing to its column while the detail comes in beside it.
+			xl.Jump("w", h.listFrom)
+			h.listFrom = 0
+		}
+		// Done before the rows' copies land, so that they don't chase it.
+		narrow := motion
+		narrow.Duration = 400 * time.Millisecond
+		lw = xl.AnimateTo("w", routeListW, narrow)
+		xl.Column().AlignItems(ui.Stretch).Width(lw).Shrink(0).Background(p.paper).BorderWidth(0, 1, 0, 0).BorderColor(p.hair).
+			Cursor(ui.CursorDefault).Role(ui.RoleGroup).Label(i18n.T("分组策略", "Route groups")).OnClick(func() { h.x, h.sub = "", "" }).Children(func() {
 			kickAt = ui.Point{X: 18, Y: 16}
-			ui.Row(c).Gap(8).Padding(16, 18, 10, 18).AlignItems(ui.Center).Children(func() {
+			// The title and, at its end, ＋ 新建路由组: the kicker's middle
+			// is the button's, 16 DIPs down as kickAt says. Under a config's
+			// routing there are no groups to make, and the order is its own.
+			// Laid out at the column's width all the way: while the list
+			// narrows, only its edge moves, and nothing in it reflows.
+			ui.Row(c).Gap(8).Height(46).Width(routeListW).Padding(0, 10, 0, 18).AlignItems(ui.Center).Children(func() {
 				cellKicker(c, p, "routes", i18n.T("分组策略", "Route groups"))
+				if u.snap.Imported == nil { // how the order works, on the ⓘ
+					infoTip(c, p, "order-info", i18n.T("从上到下匹配：第一个有规则能认出这个连接的路由组决定它走哪里，规则写得多具体都不改变这个顺序。拖动可以调整顺序。", "Tried from the top down: the first group with a rule that knows a connection decides where it goes, however specific a rule below is. Drag to reorder.")).Margin(0, 0, 0, -2)
+				}
 				ui.Spacer(c)
-				if u.snap.Mode == "rule" || u.snap.Imported != nil {
-					ui.Text(c, i18n.T("从上往下匹配", "Tried top down")).FontSize(11).TextColor(p.faint).NoWrap()
+				if u.snap.Imported == nil {
+					quietBtn(c.Key("new"), p, i18n.T("＋ 新建路由组", "＋ New route group")).Shrink(0).OnClick(u.newGroupHere)
+				} else {
+					ui.Text(c, i18n.T("从上往下匹配", "Tried top down")).FontSize(11).TextColor(p.faint).NoWrap().Margin(0, 8, 0, 0)
 				}
 			})
-			ui.Scroll(c.Key("nrows")).Grow(1).Basis(0).MinHeight(0).Children(func() {
+			ui.Scroll(c.Key("nrows")).Grow(1).Basis(0).MinHeight(0).Width(routeListW - 1).Children(func() {
+				if u.snap.Imported == nil {
+					ui.Column(c).Padding(0, 8, 4, 8).Children(func() { u.devItem(c, p) })
+				}
 				for _, r := range rest {
 					u.narrowRow(c, p, r, sel)
 				}
@@ -91,15 +143,35 @@ func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
 					u.restLine(c, p, other)
 					u.narrowRow(c, p, other, sel)
 				}
-			})
-			ui.Column(c).Gap(2).Padding(8, 10, 12, 10).AlignItems(ui.Start).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
-				if u.snap.Imported == nil {
-					quietBtn(c.Key("new"), p, i18n.T("＋ 新建路由组", "＋ New route group")).OnClick(u.newGroupHere)
+				if len(inner) > 0 {
+					ui.Text(c, i18n.T("只被其他组使用的组", "Groups only other groups use")).FontSize(11).TextColor(p.mute).Padding(12, 16, 4, 18).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
+					ui.Column(c).Gap(2).Padding(0, 8, 8, 8).Children(func() {
+						for _, g := range inner {
+							u.importedItem(c, p, g, "g:"+g.Name == sel)
+						}
+					})
 				}
-				quietBtn(c.Key("manage"), p, i18n.T("管理路由组 →", "Manage route groups →")).OnClick(func() { u.openRoutes(sel, "") })
 			})
 		})
-		ui.Column(c.Key("detail")).Grow(1).Basis(0).MinWidth(0).Background(p.sheet).Children(func() {
+		// The detail at its own width all the way, pushed out at the right
+		// while the list narrows, and coming in as it does.
+		d := ui.Column(c.Key("detail")).Width(max(0, w-routeListW)).Shrink(0).Background(p.sheet)
+		if opening {
+			d.Jump("in", 0)
+		}
+		in := motion
+		in.Delay = 60 * time.Millisecond
+		q := d.AnimateTo("in", 1, in)
+		d.Opacity(min(1, q*1.4)).Children(func() {
+			u.routesTop(c, p)
+			if g, ok := innerGroup(inner, sel); ok {
+				ui.Row(c).Shrink(0).Padding(8, 22, 0, 22).Children(func() {
+					ui.Spacer(c)
+					iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(0, -10, 0, 0).OnClick(func() { h.x, h.sub = "", "" })
+				})
+				ui.Scroll(c.Key("inner:"+g.Name)).Grow(1).Basis(0).MinHeight(0).Padding(0, 22, 18, 22).Children(func() { u.importedGroupDetail(c, p, g) })
+				return
+			}
 			if sel != "" {
 				u.routeDetail(c, p, sel, rest, w-routeListW)
 			}
@@ -145,14 +217,14 @@ func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
 	rid := r.ID
 	on := rid == sel
 	b := ui.ButtonBase(c.Key(rid)).Row().Gap(9).Height(routeNarrowH).Shrink(0).Padding(0, 14, 0, 18).AlignItems(ui.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Label(r.Name)
+		Label(r.Name)
 	switch {
 	case on:
 		b.Background(p.sheet)
 	case b.Hovered():
 		b.Background(p.hover)
 	}
-	if !u.active(rid) {
+	if !u.inMode(rid) {
 		b.Opacity(.35)
 	}
 	movable := routes.Movable(rid) && u.snap.Imported == nil
@@ -166,6 +238,7 @@ func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
 	hasNode := ok && !r.Direct && r.Broken == ""
 	down := lockSays != "" || r.Broken != "" || hasNode && n.Tested && n.Delay <= 0
 	b.OnClick(func() { u.openGroup(rid) }).Children(func() {
+		u.shareBox(c, "card:"+rid, rowLine(p))
 		mark()
 		switch {
 		case down:
@@ -318,7 +391,7 @@ func (u *UI) matchPlace(c *ui.Context, p *pal, rid string, rest []RouteView) {
 	kicker(c, p, fmt.Sprintf(i18n.T("第 %d / %d 个匹配", "Tried %d of %d"), at+1, len(rest))).
 		Tooltip(i18n.T("排在前面的先匹配；也可以在左边拖动", "Groups higher up are tried first; you can also drag them on the left"))
 	movable := u.snap.Imported == nil && routes.Movable(rid)
-	arrow := func(key, glyph, label string, to int) {
+	arrow := func(key string, glyph *ui.SVG, label string, to int) {
 		b := ui.ButtonBase(c.Key(key)).Size(20, 20).Shrink(0).Radius(p.r(5)).Justify(ui.Center).AlignItems(ui.Center).Label(label).Tooltip(label)
 		ok := movable && to >= 0 && to < len(rest) && routes.Movable(rest[to].ID)
 		col := p.mute
@@ -336,11 +409,11 @@ func (u *UI) matchPlace(c *ui.Context, p *pal, rid string, rest []RouteView) {
 				u.changeRouting(func(s *settings.Settings) { s.Routing.MoveGroup(rid, target) }, nil)
 			})
 		}
-		b.Children(func() { ui.Text(c, glyph).FontSize(12).FontWeight(700).TextColor(col) })
+		b.Children(func() { ui.Icon(c, glyph).Size(13, 13).TextColor(col) })
 	}
 	ui.Box(c).Width(4)
-	arrow("up", "↑", i18n.T("提前匹配", "Try earlier"), at-1)
-	arrow("down", "↓", i18n.T("推后匹配", "Try later"), at+1)
+	arrow("up", arrowUpIcon, i18n.T("提前匹配", "Try earlier"), at-1)
+	arrow("down", arrowDnIcon, i18n.T("推后匹配", "Try later"), at+1)
 }
 
 // detailTab is one of the detail's two tabs, underlined while chosen.
@@ -539,7 +612,12 @@ func (u *UI) groupRulesTab(c *ui.Context, p *pal, r RouteView, all []routes.Rout
 	sc := ui.Scroll(c.Key("rules:"+r.ID)).Grow(1).Basis(0).MinHeight(0).Padding(12, 22, 18, 22)
 	// 我添加的 keeps its place while the group shows, as in 路由组.
 	mineUp := *ui.Local(sc, "mine-up", func() bool { return hasMine(group) })
-	sc.Children(func() { u.groupServices(c, p, all, group, mineUp) })
+	sc.Children(func() {
+		u.groupServices(c, p, all, group, mineUp)
+		if !routes.Fixed(group.ID) {
+			u.groupDelete(c, p, all, group)
+		}
+	})
 }
 
 // ddButton is a dropdown: label and a chevron, opening the menu build fills.
@@ -551,6 +629,26 @@ func ddButton(c *ui.Context, p *pal, key, label string, build func(m *ui.Menu)) 
 	b.Children(func() {
 		p.word(c, label).FontSize(12).FontWeight(500).TextColor(p.ink).NoWrap()
 		chevron(c, p.ink2, false)
+	})
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		m.MaxWidth(320)
+		build(m)
+	})
+	return b
+}
+
+// scopePill is one of 自动最快's range choices in the look of 提供商's
+// 自动更新: what it is, muted, what is chosen, and a chevron opening build.
+func scopePill(c *ui.Context, p *pal, key, label, value string, build func(m *ui.Menu)) ui.Element {
+	b := ui.ButtonBase(c.Key(key)).Row().Gap(5).Padding(5, 9).Radius(p.r(7)).Border(1, p.hair2).AlignItems(ui.Center).Shrink(0).
+		Label(label + " " + value)
+	if b.Hovered() {
+		b.BorderColor(p.ink)
+	}
+	b.Children(func() {
+		p.word(c, label).FontSize(11.5).TextColor(p.mute).NoWrap()
+		p.word(c, value).FontSize(12).FontWeight(600).TextColor(p.ink).NoWrap()
+		chevron(c, p.mute, false)
 	})
 	b.PopoverMenuButton(func(m *ui.Menu) {
 		m.MaxWidth(320)
@@ -589,8 +687,8 @@ func (u *UI) regionMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
 		}
 		return n
 	}
-	label := pickedWord(q.Regions, func(s string) string { return s }, i18n.T("全部地区", "All regions"), i18n.T("%d 个地区", "%d regions"))
-	ddButton(c, p, "regions-menu", label, func(m *ui.Menu) {
+	label := pickedWord(q.Regions, func(s string) string { return s }, i18n.T("全部", "All"), i18n.T("%d 个", "%d"))
+	scopePill(c, p, "regions-menu", i18n.T("地区", "Where"), label, func(m *ui.Menu) {
 		if m.Item(i18n.T("全部地区", "All regions")).ID("all").Radio(len(q.Regions) == 0).Chosen() {
 			u.changePolicy(rid, func(q *routes.Policy) { q.Regions = nil })
 		}
@@ -626,11 +724,11 @@ func (u *UI) providerMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
 		}
 		return n
 	}
-	label := pickedWord(q.Providers, u.providerName, i18n.T("全部来源", "All sources"), i18n.T("%d 个来源", "%d sources"))
+	label := pickedWord(q.Providers, u.providerName, i18n.T("全部", "All"), i18n.T("%d 个", "%d"))
 	if q.ExceptProviders && len(q.Providers) > 0 {
 		label = fmt.Sprintf(i18n.T("除了 %s", "All but %s"), label)
 	}
-	ddButton(c, p, "providers-menu", label, func(m *ui.Menu) {
+	scopePill(c, p, "providers-menu", i18n.T("来源", "From"), label, func(m *ui.Menu) {
 		if m.Item(i18n.T("全部来源", "All sources")).ID("all").Radio(len(q.Providers) == 0).Chosen() {
 			u.changePolicy(rid, func(q *routes.Policy) { q.Providers, q.ExceptProviders = nil, false })
 		}
@@ -646,6 +744,17 @@ func (u *UI) providerMenu(c *ui.Context, p *pal, rid string, q routes.Policy) {
 						q.ExceptProviders = false // 全部 again, which starts over at 只用
 					}
 				})
+			}
+		}
+		// What the picked ones are: the only ones used, or the ones left
+		// out (a provider added later is then used too).
+		if len(q.Providers) > 0 {
+			m.Separator()
+			if m.Item(i18n.T("只用所选", "Only these")).ID("only").Radio(!q.ExceptProviders).Chosen() {
+				u.changePolicy(rid, func(q *routes.Policy) { q.ExceptProviders = false })
+			}
+			if m.Item(i18n.T("排除所选", "All but these")).ID("except").Radio(q.ExceptProviders).Chosen() {
+				u.changePolicy(rid, func(q *routes.Policy) { q.ExceptProviders = true })
 			}
 		}
 	})

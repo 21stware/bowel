@@ -6,7 +6,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
-	"github.com/oboo/moho/internal/qr"
 )
 
 // Sharing with the LAN, on 谁在用: on the board a switch that lets the
@@ -34,30 +33,6 @@ func (u *UI) lanShare(c *ui.Context, p *pal) {
 	if toggle(c.Key("lan"), p, &on).Label(i18n.T("允许局域网连接", "Allow LAN connections")).Shrink(0).Changed() && u.app != nil {
 		u.do(func() error { return u.app.setLan(on) })
 	}
-}
-
-// lanQR is the setup page's QR code, made once for its address, and
-// whether it is up enlarged.
-type lanQR struct {
-	url  string
-	bmp  *ui.Bitmap
-	open bool
-}
-
-// lanQRBitmap is the code of url, made again only when url changes.
-func (u *UI) lanQRBitmap(url string) *ui.Bitmap {
-	q := &u.lanq
-	if url == "" {
-		q.url, q.bmp, q.open = "", nil, false
-		return nil
-	}
-	if q.url != url {
-		q.url, q.bmp = url, nil
-		if code, err := qr.Encode(url); err == nil {
-			q.bmp = ui.NewBitmap(code).Pixelated()
-		}
-	}
-	return q.bmp
 }
 
 // lanCards are 允许局域网连接 and 网关模式, side by side, with what both
@@ -97,68 +72,26 @@ func (u *UI) lanCards(c *ui.Context, p *pal) {
 	if gatewaySupported() && u.gatewayShownOn() && t.Gateway.Firewall {
 		ui.Column(c.Key("lan-fw")).Margin(-4, 0, 14, 0).Children(func() { gatewayTip(c, p, p.warn, firewallTip()) })
 	}
-	u.lanQRDialog(c, p)
 	if gatewaySupported() {
 		u.gwAutoDialog(c, p)
 	}
 }
 
-// lanBody is 允许局域网连接's card: on, the address to fill in and the code
-// a phone scans for the setup page; off, the port this Mac alone uses.
+// lanBody is 允许局域网连接's card: on, the address to fill in; off, the
+// port this Mac alone uses.
 func (u *UI) lanBody(c *ui.Context, p *pal) {
 	t := u.snap.Takeover
 	if !t.Lan {
-		u.lanQRBitmap("") // forget the page's code, and close it
-		ui.Text(c, fmt.Sprintf(i18n.T("本地端口 %d · 现在只有这台 Mac 能用", "Local port %d · Only this Mac can use it now"), t.Port)).FontSize(12).TextColor(p.mute)
+		ui.Text(c, fmt.Sprintf("%s %d", i18n.T("本地端口", "Local port"), t.Port)).FontSize(12).TextColor(p.mute)
 		return
 	}
-	bmp := u.lanQRBitmap(t.LanSetup)
-	ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
-		ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
-			if t.LanAddr == "" {
-				ui.Text(c, i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first.")).FontSize(12).TextColor(p.mute)
-				return
-			}
-			copyLine(c, p, "lan-copy", "", t.LanAddr, u.toast)
-			ui.Text(c, fmt.Sprintf(i18n.T("端口 %d · HTTP 和 SOCKS5 用同一个端口", "Port %d · HTTP and SOCKS5 share one port"), t.Port)).FontSize(11).TextColor(p.mute)
-			if bmp != nil {
-				ui.Text(c, i18n.T("手机扫码打开设置页：照着填代理，地址点一下就能复制，也有 PAC 自动配置的网址。",
-					"Scan with a phone for the setup page: what to fill in, addresses copied with a tap, and a PAC address for automatic setup.")).FontSize(11).LineHeight(1.45).TextColor(p.mute).Margin(3, 0, 0, 0)
-			}
-		})
-		if bmp != nil {
-			// Black on white in either theme, as scanners expect.
-			ui.ButtonBase(c.Key("lan-qr")).Size(74, 74).Padding(5).Radius(p.r(6)).Background(ui.Hex("#ffffff")).Border(1, p.hair).Shrink(0).
-				Label(i18n.T("设置页的二维码，点一下放大", "The setup page's QR code: click to enlarge")).OnClick(func() { u.lanq.open = true }).Children(func() {
-				ui.Image(c, bmp).Fill()
-			})
+	ui.Column(c).Gap(3).Children(func() {
+		if t.LanAddr == "" {
+			ui.Text(c, i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first.")).FontSize(12).TextColor(p.mute)
+			return
 		}
-	})
-}
-
-// lanQRDialog is the setup page's code enlarged, with its address.
-func (u *UI) lanQRDialog(c *ui.Context, p *pal) {
-	q := &u.lanq
-	ui.Modal(c.Key("lan-qr-dialog"), &q.open, func() {
-		ui.Column(c).Gap(12).Width(340).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, i18n.T("用手机扫码", "Scan with a phone")).FontSize(18).FontWeight(700).TextColor(p.ink)
-			if q.bmp != nil {
-				ui.Box(c).Size(264, 264).Padding(12).Radius(p.r(10)).Background(ui.Hex("#ffffff")).Children(func() {
-					ui.Image(c, q.bmp).Fill().Label(i18n.T("二维码", "QR code"))
-				})
-			}
-			ui.Text(c, i18n.T("打开的设置页会告诉设备代理的地址和端口。只在允许局域网连接时能打开。",
-				"The page it opens tells the device the proxy's address and port. It opens only while LAN connections are allowed.")).FontSize(12).LineHeight(1.45).TextColor(p.mute).AlignSelf(ui.Stretch)
-			ui.Text(c, q.url).Font(actMono).FontSize(11.5).TextColor(p.ink2).Selectable().AlignSelf(ui.Stretch)
-			ui.Row(c).Gap(8).AlignSelf(ui.Stretch).Children(func() {
-				btn(c.Key("lan-qr-copy"), p, i18n.T("复制网址", "Copy URL")).OnClick(func() {
-					c.WriteClipboard(q.url)
-					u.toast(fmt.Sprintf(i18n.T("已复制 %s", "Copied %s"), q.url))
-				})
-				ui.Box(c).Grow(1)
-				btn(c.Key("lan-qr-done"), p, i18n.T("完成", "Done")).OnClick(func() { q.open = false })
-			})
-		})
+		copyLine(c, p, "lan-copy", "", t.LanAddr, u.toast)
+		ui.Text(c, fmt.Sprintf(i18n.T("端口 %d · HTTP 和 SOCKS5 用同一个端口", "Port %d · HTTP and SOCKS5 share one port"), t.Port)).FontSize(11).TextColor(p.mute)
 	})
 }
 
@@ -173,7 +106,6 @@ func (u *UI) gwBody(c *ui.Context, p *pal) {
 		ui.Text(c, status).FontSize(12).TextColor(p.ink2).Shrink(1).MinWidth(0)
 	})
 	if !u.gatewayShownOn() {
-		ui.Text(c, gatewayDesc()).FontSize(11.5).TextColor(p.mute)
 		return
 	}
 	if g.IP == "" {

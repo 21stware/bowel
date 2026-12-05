@@ -16,12 +16,12 @@ import (
 // traffic under it: the last 90 seconds, then what a range of time carried
 // by route, by exit and by site. The map's pane is one element in every
 // view, so it grows and shrinks with the cell rather than being drawn anew.
-func (u *UI) anaCell(c *ui.Context, p *pal, v string, box ui.Rect) {
+func (u *UI) anaCell(c *ui.Context, p *pal, v string, box ui.Rect) ui.Element {
 	mh := box.H
 	if v == "expanded" {
 		mh = max(min(box.H, 300), box.H*.7)
 	}
-	ui.Column(c.Key("ana")).Fill().Children(func() {
+	return ui.Column(c.Key("ana")).Fill().Children(func() {
 		ui.Box(c.Key("map-pane")).Height(mh).Shrink(0).
 			Transition(ui.ElementTransition{Animation: &motion, Size: true}).
 			Children(func() { u.mapCell(c, p, v, ui.Rect{X: box.X, Y: box.Y, W: box.W, H: mh}) })
@@ -74,7 +74,7 @@ func (u *UI) speedDetail(c *ui.Context, p *pal) {
 	t := u.tick
 	ui.Column(c.Key("speed-detail")).Children(func() {
 		u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element { return speedLine(c, p, t) }).Margin(0, 0, 10, 0)
-		u.trafficBars(c, p, 90).Height(110)
+		u.sharedBars(c, p, 110)
 		ui.Text(c, i18n.T("最近 90 秒 · 按路由着色", "Last 90 seconds · Colored by route")).FontSize(11).TextColor(p.mute).Margin(6, 0, 0, 0)
 	})
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -15,24 +16,30 @@ func importedFixture() *UI {
 		{Name: "Japan", Kind: "url-test", Route: "default", Rules: 3, Now: "JP-01", Exit: node, Members: []MemberView{{Name: "JP-01", Node: node, Tested: true, Delay: 88}, {Name: "JP-02"}}},
 		{Name: "Hidden", Kind: "fallback", Now: "JP-02", Exit: "JP-02", Members: []MemberView{{Name: "JP-02"}}},
 	}}
+	// Under a config's routing the routes are its groups, as the app
+	// makes them.
+	u.snap.Routes = []RouteView{
+		{ID: "g1", Name: "Streaming", Group: "Streaming", Rules: 9, Node: node},
+		{ID: "default", Name: "其他流量", Group: "Japan", Rules: 3, Node: node},
+	}
 	return u
 }
 
 func TestImportedPageShowsTheGroups(t *testing.T) {
 	u := importedFixture()
-	u.page = "routes"
+	u.openRoutes("", "")
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	shot(t, tt, "imported-routes")
-	for _, s := range []string{"Full config", "Streaming", "Japan", "手动选择", "自动最快", "改回 Bowel 路由", "DIRECT", "路由组"} {
-		if !tt.HasText(s) {
+	for _, s := range []string{"Full config", "Streaming", "Japan", "手动选择", "改回 Bowel 路由", "DIRECT", "路由组", "Hidden"} {
+		if !hasTextPart(tt, s) {
 			t.Errorf("page lacks %q: %q", s, tt.Texts())
 		}
 	}
-	if tt.HasText("＋ 新建路由组") {
-		t.Error("new route groups are offered while the config's routing is in use")
+	if slices.Contains(tt.Texts(), "＋ 新建路由组") || slices.Contains(tt.Texts(), "测试一个地址") {
+		t.Errorf("new route groups or testing an address are offered while the config's routing is in use: %q", tt.Texts())
 	}
-	if tt.HasText("不会生效") {
+	if hasTextPart(tt, "不会生效") {
 		t.Errorf("a config that has nothing unused says something is: %q", tt.Texts())
 	}
 	// What of the config's own settings is not used is named.
@@ -40,17 +47,25 @@ func TestImportedPageShowsTheGroups(t *testing.T) {
 	tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	shot(t, tt, "imported-routes-unused")
-	if !tt.HasText("这份配置里的 dns、tun、listeners 不会生效：DNS、TUN 和本机端口用的是 Bowel 自己的设置。") || !tt.HasText("新建路由组、改规则和测试一个地址现在不可用") {
+	if !tt.HasText("这份配置里的 dns、tun、listeners 不会生效：DNS、TUN 和本机端口用的是 Bowel 自己的设置。") || !hasTextPart(tt, "新建路由组、改规则和测试一个地址现在不可用") {
 		t.Errorf("unused settings: %q", tt.Texts())
 	}
 	u.snap.Imported.Unused = nil
-	// A group only rules' targets lead to is read-only in its own words.
-	u.routes.group = "Japan"
-	tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
+	// A group the core chooses in says so.
+	u.openGroup("default")
+	tt.Frame()
 	tt.Advance(time.Second)
 	shot(t, tt, "imported-routes-urltest")
-	if !tt.HasText("自动最快 · 3 条规则指向这里 · 由内核自己选择") {
+	if !hasTextPart(tt, "由内核自己选择") || !hasTextPart(tt, "自动最快") {
 		t.Errorf("url-test group: %q", tt.Texts())
+	}
+	// One only other groups point at opens from the list too.
+	if err := tt.Click("Hidden"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if !tt.HasText("顺序备用 · 没有规则直接指向这里 · 由内核自己选择") {
+		t.Errorf("inner group: %q", tt.Texts())
 	}
 }
 
@@ -60,15 +75,36 @@ func TestProviderOffersItsRouting(t *testing.T) {
 	u.page = "providers"
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
-	shot(t, tt, "imported-offer")
-	if !tt.HasText("这份配置带 2 个路由组、5 条规则") || !tt.HasText("使用它们") {
-		t.Errorf("no offer: %q", tt.Texts())
+	// Not on the page: in 更多, its nodes only or its config, the one in
+	// use ticked; the config asks before it pauses the rules.
+	if tt.HasText("使用它们") || hasTextPart(tt, "这份配置带") {
+		t.Errorf("the page offers the routing: %q", tt.Texts())
 	}
+	if err := tt.Click("更多"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	shot(t, tt, "imported-offer")
+	for _, s := range []string{"仅使用节点", "使用其提供配置", "2 个路由组、5 条规则"} {
+		if !tt.HasText(s) {
+			t.Errorf("更多 lacks %q: %q", s, tt.Texts())
+		}
+	}
+	u.snap.RuleSets = map[string]RuleSetView{"x": {}} // something of the user's to pause
+	if err := tt.Click("使用其提供配置"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if !u.prov.useOpen || !tt.HasText("确认使用") || !hasTextPart(tt, "会暂停") {
+		t.Errorf("no question before the rules pause: %v %q", u.prov.useOpen, tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(time.Second)
 	u.snap.Providers[0].Routing = ProviderRouting{Groups: 2, Rules: 5, InUse: true}
 	tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	if !tt.HasText("正在使用它的 2 个路由组") || !tt.HasText("改回 Bowel 路由") {
-		t.Errorf("not in use: %q", tt.Texts())
+	if tt.HasText("正在使用它的 2 个路由组") {
+		t.Errorf("the page says the routing is used, besides 更多: %q", tt.Texts())
 	}
 	u.snap.Providers[0].Routing = ProviderRouting{Problem: "「r」指向本地文件"}
 	tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
@@ -92,8 +128,14 @@ func TestProviderOffersItsRouting(t *testing.T) {
 	tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	shot(t, tt, "imported-needs-file")
-	if files() != before+1 || !tt.HasText("重新读取") {
-		t.Errorf("no file to choose or read again: %q", tt.Texts())
+	if files() != before+1 {
+		t.Errorf("no file to choose: %q", tt.Texts())
+	}
+	u.prov.open = u.snap.Providers[2].ID
+	tt.Frame()
+	tt.Advance(time.Second)
+	if !tt.HasText("重新读取") {
+		t.Errorf("a local file can't be read again: %q", tt.Texts())
 	}
 }
 
@@ -119,7 +161,7 @@ func TestProviderAsksAboutItsRoutingWhenAdded(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.prov.offer != "" || tt.HasText("只用节点") || !tt.HasText("使用它们") || !tt.HasText("这份配置带 2 个路由组、5 条规则") {
+	if u.prov.offer != "" || tt.HasText("只用节点") || tt.HasText("使用它们") {
 		t.Errorf("after 只用节点: offer %q, %q", u.prov.offer, tt.Texts())
 	}
 	// Nodes alone, a config that can't be used, one already in use: no question.
@@ -137,7 +179,7 @@ func TestProviderAsksAboutItsRoutingWhenAdded(t *testing.T) {
 // says what that replaces before it does.
 func TestImportedPageOffersItsDNS(t *testing.T) {
 	u := importedFixture()
-	u.page = "routes"
+	u.openRoutes("", "")
 	u.snap.Imported.Unused = []string{"dns", "hosts"}
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
@@ -220,7 +262,7 @@ func TestImportedGroupListsANodeTwice(t *testing.T) {
 	u := importedFixture()
 	g := &u.snap.Imported.Groups[0]
 	g.Members = append(g.Members, MemberView{Name: "JP-01"}, MemberView{Name: "JP-02"}, MemberView{Name: "JP-01"})
-	u.page = "routes"
+	u.openRoutes("", "")
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 }

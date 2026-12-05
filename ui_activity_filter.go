@@ -1,0 +1,834 @@
+package main
+
+// The connections' filter (活动 → 连接): one bar holds every condition, as a
+// chip, and the words typed after them. A condition is a field, 是 or 不是,
+// and one value or more, any of which matches; conditions hold together.
+// The words match any field, and keep the app: route: node: host: (and
+// src: net:) tokens they always took. 状态 is not a condition: it is the
+// view, one at a time and each with its count, beside the result's title,
+// which names what 断开 closes.
+//
+// Three ways in, one result: ＋ 筛选 (a field, then its values); typing,
+// which offers the fields and values that hold the words, the words
+// themselves first so that Enter never surprises; or "route:" and the
+// like, which offer that field's values. A row's 只看这个应用 / 只看这台设备,
+// a device's 查看它的连接 and the home page's apps add a condition too.
+//
+// Design: prototype/activity.html.
+
+import (
+	"fmt"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/oboo/moho/internal/i18n"
+)
+
+// actCond is one condition of the filter.
+type actCond struct {
+	Field  string
+	Neg    bool
+	Values []string
+}
+
+// actField is what a condition can be about: its words, and the keys the
+// bar takes before a colon for it (the first shows in the placeholder).
+type actField struct {
+	id     string
+	zh, en string
+	keys   []string
+}
+
+var actFields = []actField{
+	{"src", "来源", "Source", []string{"src", "dev", "device", "来源", "设备"}},
+	{"app", "应用", "App", []string{"app", "应用"}},
+	{"route", "路由组", "Route", []string{"route", "group", "路由", "路由组"}},
+	{"node", "节点", "Node", []string{"node", "exit", "节点", "出口"}},
+	{"net", "协议", "Network", []string{"net", "proto", "协议", "网络"}},
+	{"host", "域名", "Host", []string{"host", "domain", "域名", "目标"}},
+}
+
+// actSrcLocal is the source value of this computer's own connections.
+const actSrcLocal = "local"
+
+func actFieldOf(id string) actField {
+	for _, f := range actFields {
+		if f.id == id {
+			return f
+		}
+	}
+	return actField{id: id, zh: id, en: id}
+}
+
+func (f actField) title() string { return i18n.T(f.zh, f.en) }
+
+// actFieldIDs are the fields the filter offers: 来源 where there can be
+// devices through the gateway.
+func actFieldIDs() []string {
+	var out []string
+	for _, f := range actFields {
+		if f.id == "src" && !gatewaySupported() {
+			continue
+		}
+		out = append(out, f.id)
+	}
+	return out
+}
+
+// actOpt is a value a field can take, and what the interface calls it.
+type actOpt struct{ v, label string }
+
+// ---- The conditions ----
+
+func (a *activityUI) cond(field string) *actCond {
+	for i := range a.conds {
+		if a.conds[i].Field == field {
+			return &a.conds[i]
+		}
+	}
+	return nil
+}
+
+// setCond makes field's condition values (是), or takes it out when there
+// are none.
+func (a *activityUI) setCond(field string, values ...string) {
+	a.conds = slices.DeleteFunc(a.conds, func(c actCond) bool { return c.Field == field })
+	if len(values) > 0 {
+		a.conds = append(a.conds, actCond{Field: field, Values: values})
+	}
+}
+
+// toggleValue puts v in field's condition or takes it out; a condition
+// left without values goes.
+func (a *activityUI) toggleValue(field, v string) {
+	c := a.cond(field)
+	if c == nil {
+		a.conds = append(a.conds, actCond{Field: field, Neg: a.popNeg, Values: []string{v}})
+		a.popNeg = false
+		return
+	}
+	if i := slices.Index(c.Values, v); i >= 0 {
+		c.Values = slices.Delete(c.Values, i, i+1)
+	} else {
+		c.Values = append(c.Values, v)
+	}
+	if len(c.Values) == 0 {
+		a.setCond(field)
+	}
+}
+
+// filtered says whether anything narrows the connections but the status.
+func (a *activityUI) filtered() bool {
+	return len(a.conds) > 0 || strings.TrimSpace(a.q) != ""
+}
+
+// clearFilter takes every condition and the words out.
+func (a *activityUI) clearFilter() {
+	a.conds, a.q, a.pop = nil, "", false
+}
+
+// showConnsOf opens the connections of one value of a field, in every
+// status: a device's, an app's, a host's.
+func (a *activityUI) showConnsOf(field, v string) {
+	a.logTab, a.devTab, a.open, a.pop = false, false, "", false
+	a.conds, a.q = []actCond{{Field: field, Values: []string{v}}}, ""
+	a.status = slices.Index(actStatuses, "all")
+}
+
+// showAllConns opens every connection there is: the
+// status 全部 and no filter.
+func (a *activityUI) showAllConns() {
+	a.logTab, a.devTab, a.open = false, false, ""
+	a.clearFilter()
+	a.status = slices.Index(actStatuses, "all")
+}
+
+// condsSig is the conditions in a string, for the filter's signature.
+func (a *activityUI) condsSig() string {
+	var b strings.Builder
+	for _, c := range a.conds {
+		fmt.Fprintf(&b, "%s|%v|%s\x01", c.Field, c.Neg, strings.Join(c.Values, "\x02"))
+	}
+	return b.String()
+}
+
+// actDevNames are the devices through the gateway by address, as the
+// interface names them.
+func (u *UI) actDevNames() map[string]string {
+	if len(u.snap.Devices) == 0 {
+		return nil
+	}
+	m := make(map[string]string, len(u.snap.Devices))
+	for _, d := range u.snap.Devices {
+		if d.IP != "" {
+			m[d.IP] = deviceTitle(d)
+		}
+	}
+	return m
+}
+
+// actHost is the host a connection went to, or its address.
+func actHost(c Conn) string {
+	if c.Host != "" {
+		return c.Host
+	}
+	return c.IP
+}
+
+// actFieldValue says whether c has value v of field.
+func actFieldValue(field string, c Conn, v string, devs map[string]string) bool {
+	switch field {
+	case "src":
+		_, dev := devs[c.Source]
+		if v == actSrcLocal {
+			return !dev
+		}
+		return dev && c.Source == v
+	case "app":
+		return c.App == v
+	case "route":
+		return c.Route == v
+	case "node":
+		return actNode(c) == v
+	case "net":
+		return strings.EqualFold(c.Network, v)
+	case "host":
+		return actHost(c) == v
+	}
+	return false
+}
+
+// actCondsMatch says whether c meets every condition.
+func (a *activityUI) condsMatch(c Conn, devs map[string]string) bool {
+	for _, cd := range a.conds {
+		if cd.Field == "src" && !gatewaySupported() {
+			continue
+		}
+		hit := slices.ContainsFunc(cd.Values, func(v string) bool { return actFieldValue(cd.Field, c, v, devs) })
+		if hit == cd.Neg {
+			return false
+		}
+	}
+	return true
+}
+
+// actOptions are the values field can take: those the connections have
+// (the routes and devices there are), and those chosen, which a chip must
+// still find.
+func (u *UI) actOptions(field string) []actOpt {
+	a := &u.act
+	var out []actOpt
+	seen := map[string]bool{}
+	add := func(v, label string) {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			out = append(out, actOpt{v, label})
+		}
+	}
+	words := func(of func(Conn) string) {
+		var vs []string
+		for _, c := range a.conns {
+			if v := of(c); v != "" && !seen[v] {
+				seen[v] = true
+				vs = append(vs, v)
+			}
+		}
+		sort.Slice(vs, func(i, j int) bool { return strings.ToLower(vs[i]) < strings.ToLower(vs[j]) })
+		for _, v := range vs {
+			out = append(out, actOpt{v, v})
+		}
+	}
+	switch field {
+	case "src":
+		add(actSrcLocal, i18n.T("本机", "This computer"))
+		for _, d := range u.snap.Devices {
+			add(d.IP, deviceTitle(d))
+		}
+	case "app":
+		words(func(c Conn) string { return c.App })
+	case "route":
+		for _, r := range u.snap.Routes {
+			add(r.ID, r.Name)
+		}
+	case "node":
+		words(actNode)
+	case "net":
+		add("TCP", "TCP")
+		add("UDP", "UDP")
+	case "host":
+		words(actHost)
+	}
+	if c := a.cond(field); c != nil {
+		for _, v := range c.Values {
+			add(v, v)
+		}
+	}
+	return out
+}
+
+// actOptLabel is what the interface calls value v of field.
+func (u *UI) actOptLabel(field, v string) string {
+	for _, o := range u.actOptions(field) {
+		if o.v == v {
+			return o.label
+		}
+	}
+	return v
+}
+
+// actActive is how many active connections have value v of field.
+func (u *UI) actActive(field, v string, devs map[string]string) int {
+	n := 0
+	for _, c := range u.act.conns {
+		if c.Status == "active" && actFieldValue(field, c, v, devs) {
+			n++
+		}
+	}
+	return n
+}
+
+// ---- What typing offers ----
+
+// actSug is an offer under the bar: the words as they are, a field, or a
+// value of one. key is what the combobox chooses.
+type actSug struct {
+	kind, field, v, label, key string
+}
+
+// actSuggest is what the words in the bar offer.
+func (u *UI) actSuggest(q string) []actSug {
+	t := strings.TrimSpace(q)
+	if t == "" {
+		return nil
+	}
+	kw := actSug{kind: "kw", label: t, key: "kw"}
+	val := func(f, v, label string) actSug {
+		return actSug{kind: "val", field: f, v: v, label: label, key: "v:" + f + "\x00" + v}
+	}
+	// The last word, "route:游", offers that field's values; the words
+	// stay a search of their own, first.
+	words := strings.Fields(t)
+	last := words[len(words)-1]
+	if k, rest, ok := strings.Cut(strings.ReplaceAll(last, "：", ":"), ":"); ok {
+		for _, id := range actFieldIDs() {
+			if !slices.Contains(actFieldOf(id).keys, strings.ToLower(k)) {
+				continue
+			}
+			out := []actSug{kw}
+			rest = strings.ToLower(rest)
+			for _, o := range u.actOptions(id) {
+				if len(out) > 9 {
+					break
+				}
+				if rest == "" || strings.Contains(strings.ToLower(o.label), rest) {
+					out = append(out, val(id, o.v, o.label))
+				}
+			}
+			return out
+		}
+	}
+	out := []actSug{kw}
+	lt := strings.ToLower(last)
+	for _, id := range actFieldIDs() {
+		f := actFieldOf(id)
+		if strings.Contains(strings.ToLower(f.title()), lt) || slices.ContainsFunc(f.keys, func(k string) bool { return strings.HasPrefix(k, lt) }) {
+			out = append(out, actSug{kind: "field", field: id, label: f.title(), key: "f:" + id})
+		}
+	}
+	n := 0
+	for _, id := range actFieldIDs() {
+		for _, o := range u.actOptions(id) {
+			if n < 8 && strings.Contains(strings.ToLower(o.label), lt) {
+				out = append(out, val(id, o.v, o.label))
+				n++
+			}
+		}
+	}
+	return out
+}
+
+// actPick takes what the combobox chose.
+func (u *UI) actPick(key string, sugs []actSug) {
+	a := &u.act
+	for _, s := range sugs {
+		if s.key != key {
+			continue
+		}
+		switch s.kind {
+		case "field":
+			a.q = actDropLast(a.q)
+			a.pop, a.popField, a.popPill, a.popQ, a.popNeg = true, s.field, false, "", false
+		case "val":
+			if c := a.cond(s.field); c == nil || !slices.Contains(c.Values, s.v) {
+				a.toggleValue(s.field, s.v)
+			}
+			a.q = actDropLast(a.q)
+		}
+		return
+	}
+}
+
+// actDropLast is q without its last word: the words that became a
+// condition go.
+func actDropLast(q string) string {
+	w := strings.Fields(q)
+	if len(w) == 0 {
+		return ""
+	}
+	return strings.Join(w[:len(w)-1], " ")
+}
+
+// actPlaceholder names the keys the bar takes.
+func actPlaceholder(chips bool) string {
+	var keys []string
+	for _, id := range actFieldIDs() {
+		keys = append(keys, actFieldOf(id).keys[0]+":")
+	}
+	if chips {
+		return i18n.T("再加关键字，或 ", "More words, or ") + strings.Join(keys, " ")
+	}
+	return i18n.T("搜索关键字，或按字段 ", "Search, or by field ") + strings.Join(keys, " ")
+}
+
+// ---- The bar ----
+
+func (u *UI) actFilterBar(c *ui.Context, p *pal) {
+	a := &u.act
+	devs := u.actDevNames()
+	ui.Column(c).Padding(0, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
+		// The filter, and at its right where an address would go.
+		ui.Row(c).Gap(8).AlignItems(ui.Start).Margin(10, 0, 8, 0).Children(func() {
+			bar := ui.Row(c.Key("fbar")).Wrap().GapX(6).GapY(4).AlignItems(ui.Center).Padding(3, 4, 3, 10).
+				MinHeight(34).Radius(p.r(9)).Border(1, p.hair).Background(p.card).Grow(1).Basis(0).MinWidth(0)
+			var input ui.Element
+			bar.Children(func() {
+				for _, cd := range slices.Clone(a.conds) {
+					if cd.Field == "src" && !gatewaySupported() {
+						continue
+					}
+					u.actChip(c, p, cd, devs)
+				}
+				input = u.actFilterInput(c, p)
+				u.actAddButton(c, p, devs)
+			})
+			if input.Focused() {
+				bar.BorderColor(p.ink)
+			}
+			u.addressTester(c, p)
+		})
+		u.actResultHead(c, p)
+	})
+}
+
+// actFilterInput is where the words go: a combobox whose offers are
+// actSuggest's. Backspace in it while empty takes the last chip out.
+func (u *UI) actFilterInput(c *ui.Context, p *pal) ui.Element {
+	a := &u.act
+	cb := ui.ComboboxBase(c.Key("fq"), &a.q)
+	// The suggestions closing while the bar keeps the focus, and nothing
+	// chosen (asked below), was Escape: it clears the words too.
+	escaped := a.sugOpen && !cb.Open() && cb.Input.Focused()
+	cb.Input.Grow(1).MinWidth(200).Padding(4, 2).FontSize(12.5).TextColor(p.ink).
+		Placeholder(actPlaceholder(len(a.conds) > 0)).Label(i18n.T("筛选连接", "Filter connections"))
+	// The editor takes Backspace for itself, so it is caught before it.
+	cb.Input.OnTextKey(func(k ui.TextKey) bool {
+		if k.Mods != 0 {
+			return false
+		}
+		switch {
+		case k.Key == ui.KeyBackspace && k.Text() == "" && len(a.conds) > 0:
+			a.conds = a.conds[:len(a.conds)-1]
+			return true
+		}
+		return false
+	})
+	// Escape clears the words, as the search field this replaced did.
+	if cb.Input.Shortcut(0, ui.KeyEscape) && a.q != "" {
+		a.q = ""
+	}
+	sugs := u.actSuggest(a.q)
+	devs := u.actDevNames()
+	// Words that match no field or value are a search, which Enter or
+	// nothing at all makes: no list for them, so Escape clears them.
+	if !slices.ContainsFunc(sugs, func(s actSug) bool { return s.kind != "kw" }) {
+		cb.SetOpen(false)
+		a.sugOpen = false
+		return cb.Input
+	}
+	cb.Popup(func(panel ui.Element) {
+		panel.Margin(6, 0, 0, 0).Padding(6).Radius(p.r(10)).Background(p.sheet).Border(1, p.hair).
+			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, .16)).MinWidth(340)
+		ui.Scroll(c.Key("sugs")).MaxHeight(actSelectMaxHeight).Children(func() {
+			last := ""
+			for _, s := range sugs {
+				if s.kind != last && s.kind != "kw" {
+					head := i18n.T("筛选为", "Filter to")
+					if s.kind == "field" {
+						head = i18n.T("按字段筛选", "By field")
+					}
+					p.word(c, head).FontSize(10).FontWeight(600).LetterSpacing(.8).TextColor(p.mute).Padding(8, 8, 3, 8)
+				}
+				last = s.kind
+				item := u.actMenuRow(cb.Item(s.key), p)
+				item.Children(func() {
+					switch s.kind {
+					case "kw":
+						p.word(c, i18n.T("关键字", "Words")).FontSize(10.5).TextColor(p.mute).Width(52).Shrink(0)
+						ui.Text(c, fmt.Sprintf(i18n.T("搜索 “%s”", "Search “%s”"), s.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…")
+						ui.Text(c, "↵").FontSize(11).TextColor(p.faint)
+					case "field":
+						p.word(c, i18n.T("字段", "Field")).FontSize(10.5).TextColor(p.mute).Width(52).Shrink(0)
+						ui.Text(c, fmt.Sprintf(i18n.T("按 %s 筛选…", "Filter by %s…"), s.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0)
+						chevronRight(c, p.faint)
+					default:
+						p.word(c, actFieldOf(s.field).title()).FontSize(10.5).TextColor(p.mute).Width(52).Shrink(0)
+						if s.field == "route" {
+							swatch(c, p.routeColor(s.v), 8).Shrink(0)
+						}
+						p.lab(ui.Text(c, s.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…")
+						if cd := a.cond(s.field); cd != nil && slices.Contains(cd.Values, s.v) {
+							ui.Text(c, "✓").FontSize(12).FontWeight(700).TextColor(p.good)
+						} else if n := u.actActive(s.field, s.v, devs); n > 0 {
+							ui.Text(c, fmt.Sprint(n)).FontSize(11).FontFeatures("tnum").TextColor(p.mute)
+						}
+					}
+				})
+			}
+		})
+	})
+	if key, ok := cb.Chosen(); ok {
+		u.actPick(key, sugs)
+	} else if escaped {
+		a.q = ""
+	}
+	a.sugOpen = cb.Open()
+	return cb.Input
+}
+
+// actMenuRow styles a row of a popover's list.
+func (u *UI) actMenuRow(e ui.Element, p *pal) ui.Element {
+	e.Row().Gap(8).AlignItems(ui.Center).Padding(6, 8).Radius(p.r(6)).Cursor(ui.CursorPointer)
+	if e.Highlighted() || e.Hovered() {
+		e.Background(p.hover)
+	}
+	return e
+}
+
+// chevronRight is the mark of a row that leads on.
+func chevronRight(c *ui.Context, col ui.Color) {
+	ui.Box(c).Size(6, 9).Shrink(0).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
+		var path ui.Path
+		path.MoveTo(r.X+1, r.Y+1).LineTo(r.X+r.W-1, r.Y+r.H/2).LineTo(r.X+1, r.Y+r.H-1).Cap(ui.RoundCap)
+		pt.StrokePath(&path, 1.3, col)
+	})
+}
+
+// actChip is one condition: a press edits it, × takes it out.
+func (u *UI) actChip(c *ui.Context, p *pal, cd actCond, devs map[string]string) {
+	a := &u.act
+	f := actFieldOf(cd.Field)
+	var labels []string
+	for _, v := range cd.Values {
+		labels = append(labels, u.actOptLabel(cd.Field, v))
+	}
+	shown := strings.Join(labels, "、")
+	more := ""
+	if len(labels) > 2 {
+		shown, more = strings.Join(labels[:2], "、"), fmt.Sprintf(" +%d", len(labels)-2)
+	}
+	open := a.pop && a.popPill && a.popField == cd.Field
+	chip := ui.Row(c.Key("chip:"+cd.Field)).AlignItems(ui.Center).Radius(p.r(6)).Background(p.hair2).Border(1, p.hair).MaxWidth(360).Shrink(1).MinWidth(0)
+	if open {
+		chip.Border(1.5, p.ink)
+	}
+	chip.Children(func() {
+		b := ui.ButtonBase(c.Key("edit")).Row().Gap(5).AlignItems(ui.Center).Padding(2, 4, 2, 8).Shrink(1).MinWidth(0).
+			Label(f.title() + " " + shown).OnClick(func() {
+			if open {
+				a.pop = false
+				return
+			}
+			a.pop, a.popField, a.popPill, a.popQ = true, cd.Field, true, ""
+		})
+		b.Children(func() {
+			p.word(c, f.title()).FontSize(12).TextColor(p.mute).NoWrap()
+			op, opCol, opW := i18n.T("是", "is"), p.mute, 500
+			if cd.Neg {
+				op, opCol, opW = i18n.T("不是", "is not"), p.signal, 600
+			}
+			p.word(c, op).FontSize(11).FontWeight(opW).TextColor(opCol).NoWrap()
+			p.lab(ui.Text(c, shown)).FontSize(12).FontWeight(600).TextColor(p.ink).NoWrap().Shrink(1).MinWidth(0).Ellipsis("…")
+			if more != "" {
+				ui.Text(c, more).FontSize(12).TextColor(p.mute).NoWrap()
+			}
+		})
+		x := ui.ButtonBase(c.Key("x")).Padding(0, 7, 0, 3).FillHeight().AlignItems(ui.Center).
+			Label(i18n.T("去掉这个条件", "Remove this condition")).Tooltip(i18n.T("去掉这个条件", "Remove this condition")).
+			OnClick(func() {
+				a.setCond(cd.Field)
+				if a.popField == cd.Field {
+					a.pop = false
+				}
+			})
+		col := p.mute
+		if x.Hovered() {
+			col = p.signal
+		}
+		x.Children(func() { ui.Text(c, "×").FontSize(13).TextColor(col) })
+		if open {
+			u.actPopover(c, p, chip, devs)
+		}
+	})
+}
+
+// actAddButton is ＋ 筛选, and the popover it opens: the fields, then a
+// field's values.
+func (u *UI) actAddButton(c *ui.Context, p *pal, devs map[string]string) {
+	a := &u.act
+	open := a.pop && !a.popPill
+	b := ui.ButtonBase(c.Key("fadd")).Padding(3, 9).Margin(0, 0, 0, 0).Radius(p.r(6)).Shrink(0).OnClick(func() {
+		if open {
+			a.pop = false
+			return
+		}
+		a.pop, a.popField, a.popPill, a.popQ, a.popNeg = true, "", false, "", false
+	})
+	col := p.ink2
+	if open || b.Hovered() {
+		b.Background(p.hair2)
+		col = p.ink
+	}
+	b.Children(func() {
+		p.word(c, i18n.T("＋ 筛选", "＋ Filter")).FontSize(12).FontWeight(600).TextColor(col).NoWrap()
+	})
+	if open {
+		u.actPopover(c, p, b, devs)
+	}
+}
+
+// actPopover is the filter's popover under anchor: the fields while none
+// is chosen, else the chosen field's values to tick.
+func (u *UI) actPopover(c *ui.Context, p *pal, anchor ui.Element, devs map[string]string) {
+	a := &u.act
+	ui.PopoverBase(c.Key("fpop"), anchor, &a.pop, func(panel ui.Element) {
+		panel.Margin(6, 0, 0, 0).Padding(6).Radius(p.r(10)).Background(p.sheet).Border(1, p.hair).
+			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, .16)).Width(290)
+		if a.popField == "" {
+			u.actFieldList(c, p)
+			return
+		}
+		u.actValueList(c, p, devs)
+	})
+}
+
+func (u *UI) actFieldList(c *ui.Context, p *pal) {
+	a := &u.act
+	ui.Column(c).Children(func() {
+		for _, id := range actFieldIDs() {
+			f := actFieldOf(id)
+			hint := fmt.Sprintf(i18n.T("%d 个", "%d"), len(u.actOptions(id)))
+			if cd := a.cond(id); cd != nil {
+				hint = fmt.Sprintf(i18n.T("已选 %d 项", "%d chosen"), len(cd.Values))
+			}
+			row := u.actMenuRow(ui.ButtonBase(c.Key("field:"+id)), p).OnClick(func() {
+				a.popField, a.popQ, a.popNeg = id, "", false
+				if a.cond(id) != nil {
+					a.popPill = true // hang it from its chip
+				}
+			})
+			row.Children(func() {
+				p.word(c, f.title()).FontSize(12.5).TextColor(p.ink).Grow(1)
+				ui.Text(c, hint).FontSize(11).TextColor(p.mute).NoWrap()
+				chevronRight(c, p.faint)
+			})
+		}
+		ui.Text(c, i18n.T("也可以直接在框里输入，比如 route:游戏 或 app:cur", "Or type in the bar, as route:game or app:cur")).
+			FontSize(11).TextColor(p.mute).Padding(8, 8, 4, 8).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Margin(4, 0, 0, 0)
+	})
+}
+
+func (u *UI) actValueList(c *ui.Context, p *pal, devs map[string]string) {
+	a := &u.act
+	field := a.popField
+	f := actFieldOf(field)
+	cd := a.cond(field)
+	opts := u.actOptions(field)
+	if field == "route" { // the busiest first: a long list of groups, most idle
+		n := map[string]int{}
+		for _, o := range opts {
+			n[o.v] = u.actActive(field, o.v, devs)
+		}
+		sort.SliceStable(opts, func(i, j int) bool { return n[opts[i].v] > n[opts[j].v] })
+	}
+	ui.Column(c).Children(func() {
+		ui.Row(c).AlignItems(ui.Center).Padding(4, 6, 8, 6).Children(func() {
+			p.word(c, f.title()).FontSize(13).FontWeight(700).TextColor(p.ink).Grow(1)
+			neg := 0
+			if (cd != nil && cd.Neg) || (cd == nil && a.popNeg) {
+				neg = 1
+			}
+			was := neg
+			actSeg(c.Key("neg"), p, &neg, []string{i18n.T("是", "is"), i18n.T("不是", "is not")})
+			if neg != was {
+				if cd != nil {
+					cd.Neg = neg == 1
+				} else {
+					a.popNeg = neg == 1
+				}
+			}
+		})
+		if len(opts) > 8 {
+			ui.SearchField(c.Key("popq"), &a.popQ).Placeholder(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).
+				Label(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).AutoFocus().Margin(0, 2, 6, 2)
+		}
+		q := strings.ToLower(strings.TrimSpace(a.popQ))
+		ui.Scroll(c.Key("vals")).MaxHeight(actSelectMaxHeight).Children(func() {
+			shown := false
+			for _, o := range opts {
+				if q != "" && !strings.Contains(strings.ToLower(o.label), q) {
+					continue
+				}
+				shown = true
+				on := cd != nil && slices.Contains(cd.Values, o.v)
+				row := u.actMenuRow(ui.ButtonBase(c.Key("val:"+o.v)), p).Label(o.label).OnClick(func() { a.toggleValue(field, o.v) })
+				row.Children(func() {
+					box := ui.Box(c).Size(14, 14).Shrink(0).Radius(p.r(4)).Border(1, p.faint).Justify(ui.Center).AlignItems(ui.Center)
+					if on {
+						box.Background(p.ink).Border(0, p.ink).Children(func() { ui.Text(c, "✓").FontSize(10).FontWeight(700).TextColor(p.paper) })
+					}
+					if field == "route" {
+						swatch(c, p.routeColor(o.v), 8).Shrink(0)
+					}
+					t := p.lab(ui.Text(c, o.label)).FontSize(12).TextColor(p.ink2).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…")
+					if on {
+						t.TextColor(p.ink).FontWeight(600)
+					}
+					n := u.actActive(field, o.v, devs)
+					label := "—"
+					if n > 0 {
+						label = fmt.Sprintf(i18n.T("%d 个活跃", "%d active"), n)
+					}
+					ui.Text(c, label).FontSize(11).FontFeatures("tnum").TextColor(p.mute).NoWrap()
+				})
+			}
+			if !shown {
+				ui.Text(c, i18n.T("没有匹配的项", "Nothing matches")).FontSize(12).TextColor(p.mute).Padding(10, 8)
+			}
+		})
+		note := ""
+		if field == "src" {
+			note = i18n.T("本机是这台电脑上的应用，其余是经过网关的设备", "This computer is its own apps; the rest are devices through the gateway")
+		}
+		if note != "" || cd != nil {
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(8, 8, 2, 8).Margin(4, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
+				ui.Text(c, note).FontSize(11).TextColor(p.mute).Grow(1).MinWidth(0)
+				if cd != nil {
+					link(c.Key("clear-cond"), p, i18n.T("清除", "Clear"), func() { a.setCond(field); a.pop = false })
+				}
+			})
+		}
+	})
+}
+
+// ---- The result's title ----
+
+// actResultHead is what the filter keeps, in words, the 断开 of exactly
+// that, and the status it is seen in, each status with its count.
+func (u *UI) actResultHead(c *ui.Context, p *pal) {
+	a := &u.act
+	rows := u.actFiltered()
+	var live []string
+	for _, cn := range rows {
+		if cn.Status == "active" {
+			live = append(live, cn.ID)
+		}
+	}
+	armed := !a.armedAt.IsZero() && c.Now().Sub(a.armedAt) < actArmFor && a.armedSig == a.sig()
+	if armed {
+		c.After(actArmFor - c.Now().Sub(a.armedAt))
+	}
+	st := a.statusID()
+	n := len(rows)
+	if len(a.conns) == 0 && (st == "active" || st == "all") {
+		n = u.tick.Active // before the first fetch, taken over or not
+	}
+	word := map[string]string{"active": i18n.T("活跃", "active "), "closed": i18n.T("已关闭", "closed "), "failed": i18n.T("失败", "failed "), "blocked": i18n.T("已拦截", "blocked ")}[st]
+	counts := u.actCounts()
+	ui.Row(c).Gap(14).Padding(0, 0, 10, 0).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Gap(12).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+			ui.Row(c).Gap(4).AlignItems(ui.Baseline).Shrink(0).Children(func() {
+				if a.filtered() {
+					p.word(c, i18n.T("筛选出", "Showing")).FontSize(13).TextColor(p.ink2).NoWrap()
+				}
+				disp(ui.Text(c, fmt.Sprint(n)), p).FontSize(18).FontWeight(700).FontFeatures("tnum").TextColor(p.ink).NoWrap()
+				p.word(c, fmt.Sprintf(i18n.T("个%s连接", "%sconnections"), word)).FontSize(13).TextColor(p.ink2).NoWrap()
+			})
+			if len(live) > 0 || armed {
+				label := i18n.T("全部断开", "Close all")
+				switch {
+				case armed:
+					label = fmt.Sprintf(i18n.T("确认断开 %d 个？", "Close %d? Click again"), len(live))
+				case st == "all":
+					label = fmt.Sprintf(i18n.T("断开其中 %d 个活跃", "Close the %d active"), len(live))
+				case a.filtered():
+					label = fmt.Sprintf(i18n.T("断开这 %d 个", "Close these %d"), len(live))
+				}
+				b := ui.ButtonBase(c.Key("closeall")).Padding(4, 10).Radius(p.r(7)).Shrink(0)
+				col := p.signal
+				switch {
+				case armed:
+					b.Background(p.signal)
+					col = ui.Hex("#ffffff")
+				case b.Hovered():
+					b.Border(1, p.signal)
+				default:
+					b.Border(1, p.hair)
+				}
+				b.OnClick(func() {
+					if armed {
+						a.armedAt = time.Time{}
+						a.close(u, live)
+						return
+					}
+					a.armedAt, a.armedSig = c.Now(), a.sig()
+				}).Children(func() { p.word(c, label).FontSize(12).FontWeight(500).TextColor(col).NoWrap() })
+			}
+			if a.filtered() {
+				clr := ui.ButtonBase(c.Key("clear")).Shrink(0).OnClick(a.clearFilter)
+				col := p.mute
+				if clr.Hovered() {
+					col = p.ink
+				}
+				clr.Children(func() { p.word(c, i18n.T("清除筛选", "Clear filter")).FontSize(12).TextColor(col).NoWrap() })
+			}
+		})
+		actSeg(c.Key("status"), p, &a.status, []string{
+			fmt.Sprintf(i18n.T("活跃 %d", "Active %d"), counts["active"]), fmt.Sprintf(i18n.T("已关闭 %d", "Closed %d"), counts["closed"]),
+			fmt.Sprintf(i18n.T("失败 %d", "Failed %d"), counts["failed"]), fmt.Sprintf(i18n.T("已拦截 %d", "Blocked %d"), counts["blocked"]),
+			fmt.Sprintf(i18n.T("全部 %d", "All %d"), counts["all"])}).Shrink(0)
+	})
+}
+
+// actCounts are the connections the filter keeps in each status, and in
+// all: the status control's numbers.
+func (u *UI) actCounts() map[string]int {
+	a := &u.act
+	key := a.q + "\x00" + a.condsSig()
+	if key == a.countsKey && sameSlice(a.conns, a.countsOf) && a.counts != nil {
+		return a.counts
+	}
+	devs := u.actDevNames()
+	m := map[string]int{}
+	for _, c := range a.conns {
+		if a.condsMatch(c, devs) && u.actMatch(c, a.q, devs) {
+			m[c.Status]++
+			m["all"]++
+		}
+	}
+	a.counts, a.countsOf, a.countsKey = m, a.conns, key
+	return m
+}

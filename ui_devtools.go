@@ -136,7 +136,7 @@ func (u *UI) modeToolsLine(c *ui.Context, p *pal) {
 	if n == 0 {
 		return
 	}
-	ui.ButtonBase(c.Key("tools-line")).Margin(6, 0, 0, 0).AlignSelf(ui.Start).OnClick(func() {
+	ui.ButtonBase(c.Key("tools-line")).AlignSelf(ui.Start).OnClick(func() {
 		u.home.x, u.home.sub, u.home.toolsList = "hero", "", true
 	}).Children(func() {
 		ui.Text(c, fmt.Sprintf(i18n.T("%d 个开发工具未接入流量 ›", "%d developer tools aren't on the proxy ›"), n)).FontSize(11.5).FontWeight(600).TextColor(p.warn).NoWrap()

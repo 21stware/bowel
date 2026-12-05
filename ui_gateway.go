@@ -87,8 +87,6 @@ func (u *UI) gatewayStatus(p *pal) (ui.Color, string) {
 		return p.warn, i18n.T("请在系统弹窗中确认…", "Confirm in the system dialog…")
 	case u.gw.flipping || u.pending("gateway"):
 		return p.faint, i18n.T("正在应用…", "Applying…")
-	case !g.Wanted && !g.Ready:
-		return p.faint, i18n.T("未使用 · 首次开启需要授权一次", "Not in use · Needs authorization the first time")
 	case !g.Wanted:
 		return p.faint, i18n.T("未使用", "Not in use")
 	case g.Status == "checking":

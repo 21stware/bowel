@@ -91,10 +91,11 @@ func TestHomeOffFollowsObserved(t *testing.T) {
 			tt.Advance(2 * time.Second)
 			shot(t, tt, "off-"+c.name)
 			// The status and its guidance stay, and say nothing false.
-			for _, s := range []string{"未接管", direct} {
-				if !hasTextPart(tt, s) {
-					t.Errorf("no %q: %q", s, tt.Texts())
-				}
+			if !hasTextPart(tt, "未接管") {
+				t.Errorf("no 未接管: %q", tt.Texts())
+			}
+			if hasTextPart(tt, direct) { // the headline says it
+				t.Errorf("the hero says again it isn't taken over: %q", tt.Texts())
 			}
 			if hasTextPart(tt, "流量不经过 Bowel") {
 				t.Errorf("the board says no traffic passes: %q", tt.Texts())
@@ -153,7 +154,7 @@ func TestActivityOffFollowsObserved(t *testing.T) {
 			if c.seen && !hasTextPart(tt, "Bowel 现在没有接管流量，只有代理指向 Bowel 端口的应用会出现在这里。") {
 				t.Errorf("no note above the connections: %q", tt.Texts())
 			}
-			if want := map[string]string{"active": "1 个连接", "history": "0 个连接", "nothing": "0 个连接"}[c.name]; !tt.HasText(want) {
+			if want := map[string]string{"active": "1", "history": "0", "nothing": "0"}[c.name]; !tt.HasText(want) || !tt.HasText("个活跃连接") {
 				t.Errorf("no %q: %q", want, tt.Texts())
 			}
 		})
@@ -168,7 +169,7 @@ func TestActivityOffBeforeFetch(t *testing.T) {
 	u.act.apply(nil, nil)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	if !tt.HasText("1 个连接") {
+	if !tt.HasText("1") || !tt.HasText("个活跃连接") {
 		t.Errorf("head ignores the monitor's count: %q", tt.Texts())
 	}
 	if hasTextPart(tt, "流量现在不经过 Bowel") {

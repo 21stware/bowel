@@ -84,7 +84,7 @@ func (u *UI) providerView(id string) ProviderView {
 
 // provChainBtn is 复合节点…, which opens the dialog for a new one.
 func (u *UI) provChainBtn(c *ui.Context, p *pal) {
-	u.provBtn(c.Key("chain-btn"), p, i18n.T("复合节点…", "Composite node…"), false).Height(36).
+	u.provBtn(c.Key("chain-btn"), p, i18n.T("创建复合节点…", "Create composite node…"), false).Height(36).
 		Tooltip(i18n.T("先经过一个节点（入口），再从另一个节点（落地）出去", "Go through one node (the entry), then out by another (the landing)")).
 		OnClick(func() { u.provChainOpen(nil) })
 }
@@ -136,7 +136,7 @@ func (u *UI) chainSelect(c *ui.Context, p *pal, key, label string, cur *string, 
 			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).MinWidth(220)
 		// A subscription can have many more nodes than the window is tall:
 		// they scroll in the panel, not past it.
-		ui.Scroll(c.Key(key+"-options")).MaxHeight(actSelectMaxHeight).Children(func() {
+		ui.Scroll(c.Key(key + "-options")).MaxHeight(actSelectMaxHeight).Children(func() {
 			for i, v := range vals {
 				it := sel.Item(v).Padding(5, 10).Radius(p.r(6))
 				if it.Highlighted() {

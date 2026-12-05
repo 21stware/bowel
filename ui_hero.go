@@ -43,13 +43,13 @@ func (u *UI) heroHeadline(rid string) (text string, ex NodeView, ok bool, bad bo
 
 // heroStateLine is the line beside BOWEL: whether bowel takes over, and
 // where the hero's group goes, which a press there changes.
-func (u *UI) heroStateLine(c *ui.Context, p *pal) {
+func (u *UI) heroStateLine(c *ui.Context, p *pal) ui.Element {
 	s := u.snap
 	t := s.Takeover
 	say := func(text string, col ui.Color) {
-		ui.Text(c, text).FontSize(12).FontWeight(500).TextColor(col).NoWrap().Shrink(1).MinWidth(0).Ellipsis("…")
+		ui.Text(c, text).FontSize(12).FontWeight(500).TextColor(col).SingleLine().Shrink(1).MinWidth(0).Ellipsis("…")
 	}
-	ui.Row(c.Key("hero-state")).Gap(5).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
+	return ui.Row(c.Key("hero-state")).Gap(5).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
 		switch {
 		case u.pending("takeover"):
 			shimmer(ui.Text(c, i18n.T("正在接管…", "Taking over…")).FontSize(12).FontWeight(500).TextColor(p.ink2).NoWrap(), true, p)
@@ -71,6 +71,25 @@ func (u *UI) heroStateLine(c *ui.Context, p *pal) {
 			}
 		}
 	})
+}
+
+// heroSwitch is the switch that takes over, shared by every view of the
+// hero so that it moves with the cell instead of fading out and in.
+func (u *UI) heroSwitch(c *ui.Context, p *pal) ui.Element {
+	return u.share(c, heroSwitchMatch{}, "switch", func(c *ui.Context) ui.Element {
+		on := u.snap.Takeover.On
+		sw := toggle(c.Key("master"), p, &on).Label(i18n.T("接管", "Take over")).Disabled(u.pending("takeover")).Shrink(0)
+		if sw.Changed() && u.app != nil {
+			u.do(func() error { return u.app.setTakeover(on) })
+		}
+		return sw
+	})
+}
+
+// heroState is heroStateLine, shared by the views of the hero as the
+// switch is.
+func (u *UI) heroState(c *ui.Context, p *pal) ui.Element {
+	return u.share(c, heroStateMatch{}, "state", func(c *ui.Context) ui.Element { return u.heroStateLine(c, p) })
 }
 
 // heroGroupMenu is the name of the group the hero shows; pressed, it lists
@@ -107,17 +126,26 @@ func (u *UI) heroHead(c *ui.Context, p *pal, expanded bool, room float32) {
 	r := u.route(rid)
 	headline, ex, ok, bad := u.heroHeadline(rid)
 	switching := u.pending("node:" + rid)
-	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-		cellKicker(c, p, "hero", "BOWEL").Shrink(0)
-		u.heroStateLine(c, p)
-	})
-	ui.Row(c).Gap(14).Margin(10, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+	// The logo and the state on top of the board's hero; expanded, the
+	// exit says it in a third smaller type and that line leaves, up with
+	// the board's view as it folds (the group's menu goes to its share).
+	if !expanded {
+		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+			u.heroLogo(c, p, 15)
+			u.heroState(c, p)
+		})
+	}
+	big, small, top := float32(38), float32(24), float32(10)
+	if expanded {
+		big, small, top = 26, 20, 0
+	}
+	ui.Row(c).Gap(14).Margin(top, 0, 0, 0).AlignItems(ui.Center).Children(func() {
 		fit := room - 64 // the switch and the gap
 		if ok && p.pick != "" {
 			fit -= 10 // the far padding of the box or block round the name
 		}
-		size, _ := heroSize(c, headline, fit, ok, 38, 24)
-		u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
+		size, _ := heroSize(c, headline, fit, ok, big, small)
+		el := u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
 			text := func() ui.Element {
 				col := p.ink
 				switch {
@@ -153,13 +181,15 @@ func (u *UI) heroHead(c *ui.Context, p *pal, expanded bool, room float32) {
 			}
 			return text().Grow(1).Shrink(1).Basis(0).MinWidth(0)
 		})
-		on := s.Takeover.On
-		if toggle(c.Key("master"), p, &on).Label(i18n.T("接管", "Take over")).Disabled(u.pending("takeover")).Shrink(0).Changed() && u.app != nil {
-			u.do(func() error { return u.app.setTakeover(on) })
+		if expanded {
+			heroExit = heroExitAt{el: el, size: size}
 		}
+		u.heroSwitch(c, p)
 	})
-	// The line under the exit: where it is, what it is, how steady.
-	ui.Row(c.Key("hero-deck")).Gap(8).Margin(8, 0, 0, 0).AlignItems(ui.Center).MinWidth(0).Children(func() {
+	// The line under the exit: where it is, what it is, how steady. Not
+	// taken over, the headline says it all.
+	deck := switching || bad || s.Takeover.On
+	ui.Row(c.Key("hero-deck")).Gap(8).Margin(map[bool]float32{true: 8}[deck], 0, 0, 0).AlignItems(ui.Center).MinWidth(0).Children(func() {
 		line := func(text string, col ui.Color) {
 			ui.Text(c, text).FontSize(12.5).TextColor(col).MaxLines(2).Ellipsis("…").Shrink(1).MinWidth(0)
 		}
@@ -169,7 +199,6 @@ func (u *UI) heroHead(c *ui.Context, p *pal, expanded bool, room float32) {
 		case bad:
 			line(i18n.T("网页流量没有经过 Bowel", "Web traffic isn't going through Bowel"), p.ink2)
 		case !s.Takeover.On:
-			line(i18n.T("应用直接连接互联网，除非代理指向 Bowel 的端口。", "Apps connect to the internet directly, unless they are pointed at Bowel’s port."), p.ink2)
 		case ok:
 			ui.Text(c, placeName(ex)).FontSize(12.5).TextColor(p.ink2).NoWrap().Shrink(0)
 			locTag(c, p, ex.Where.Source)
@@ -218,14 +247,19 @@ func (u *UI) heroHead(c *ui.Context, p *pal, expanded bool, room float32) {
 		}
 	}
 	ui.Row(c.Key("hero-share")).Gap(12).Margin(8, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-		share := fmt.Sprintf(i18n.T("「%s」约占今日 %d%% 的流量", "%s is about %d%% of today's traffic"), r.Name, int(r.Share*100+.5))
+		// Which group the hero shows is chosen here, where the board has
+		// it beside the state.
+		share := fmt.Sprintf(i18n.T("约占今日 %d%% 的流量", "about %d%% of today's traffic"), int(r.Share*100+.5))
 		switch {
 		case s.Mode == "global" && (rid == routes.Default || !r.Locked):
 			share = i18n.T("全局模式：所有流量走这里", "Global mode: all traffic goes here")
 		case s.Mode == "direct":
 			share = i18n.T("直连模式：不经过节点", "Direct mode: no node")
 		}
-		ui.Text(c, share).FontSize(12.5).TextColor(p.ink2).Shrink(1).MinWidth(0).MaxLines(1).Ellipsis("…")
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
+			u.heroGroupMenu(c, p)
+			ui.Text(c, share).FontSize(12.5).TextColor(p.ink2).Shrink(1).MinWidth(0).MaxLines(1).Ellipsis("…")
+		})
 		link := func(key, text string, do func()) {
 			ui.ButtonBase(c.Key(key)).Shrink(0).OnClick(do).Children(func() {
 				ui.Text(c, text).FontSize(12.5).FontWeight(600).TextColor(p.ink).Underline().NoWrap()
@@ -300,8 +334,10 @@ func (u *UI) modeWords(c *ui.Context, p *pal, room float32) {
 				} else if b.Hovered() {
 					col = p.ink2
 				}
-				shimmer(dispIn(ui.Text(c, modeWord(m)), p, col).FontSize(size).FontWeight(600).TextColor(col).
-					Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond}), on && u.pending("mode"), p)
+				// Each word flies to its card's title when the cell opens.
+				u.share(c, modeWordMatch{m}, "mode:"+m, func(c *ui.Context) ui.Element {
+					return shimmer(dispIn(ui.Text(c, modeWord(m)), p, col).FontSize(size).FontWeight(600).TextColor(col).NoWrap(), on && u.pending("mode"), p)
+				})
 				if on {
 					// The underline is one element that flies from word to word.
 					ui.Box(c).Height(3).Background(p.ink).Margin(4, 0, 0, 0).Opacity(flyAlpha()).Transition(fly(modeMatch{}))
@@ -319,7 +355,7 @@ func (u *UI) heroHint(c *ui.Context, p *pal) {
 	s := u.snap
 	t := s.Takeover
 	warn := func(key, text string, col ui.Color, busy bool, do func()) {
-		ui.ButtonBase(c.Key(key)).Margin(10, 0, 0, 0).AlignSelf(ui.Start).OnClick(do).Children(func() {
+		ui.ButtonBase(c.Key(key)).AlignSelf(ui.Start).OnClick(do).Children(func() {
 			shimmer(ui.Text(c, text).FontSize(11.5).FontWeight(600).TextColor(col).MaxLines(1).Ellipsis("…").Tooltip(text), busy, p)
 		})
 	}
@@ -332,13 +368,13 @@ func (u *UI) heroHint(c *ui.Context, p *pal) {
 		warn("retake", text, p.signal, u.pending("retake"), func() { u.issueAction("retake") })
 		return
 	case t.On && t.System.Wanted && t.System.Status == "error":
-		ui.Text(c, i18n.T("接管失败 · ", "Takeover failed · ")+t.System.Detail).FontSize(11.5).FontWeight(600).TextColor(p.signal).Margin(10, 0, 0, 0).MaxLines(1).Ellipsis("…").Tooltip(t.System.Detail)
+		ui.Text(c, i18n.T("接管失败 · ", "Takeover failed · ")+t.System.Detail).FontSize(11.5).FontWeight(600).TextColor(p.signal).MaxLines(1).Ellipsis("…").Tooltip(t.System.Detail)
 		return
 	case len(s.Nodes) == 0 && s.Mode != "direct":
 		warn("add-provider-hint", i18n.T("添加一个提供商的订阅，节点会出现在分组里 ›", "Add a provider's subscription and its nodes show up in the groups ›"), p.ink, false, func() { u.page = "providers" })
 		return
 	case t.Lock != nil:
-		ui.Column(c).Margin(4, 0, 0, 0).Children(func() { u.lockWord(c, p) })
+		u.lockWord(c, p)
 		return
 	case len(toolsMissing(s.Tools)) > 0:
 		u.modeToolsLine(c, p)
@@ -358,7 +394,7 @@ func (u *UI) heroHint(c *ui.Context, p *pal) {
 	if !t.On {
 		note = i18n.T("接管后生效，现在也可以先选好。", "Takes effect once taken over; you can choose now.")
 	}
-	ui.Text(c, note).FontSize(12).TextColor(p.mute).Margin(10, 0, 0, 0).MaxLines(1).Ellipsis("…").Tooltip(note)
+	ui.Text(c, note).FontSize(12).TextColor(p.mute).MaxLines(1).Ellipsis("…").Tooltip(note)
 }
 
 func (u *UI) heroNormal(c *ui.Context, p *pal) {
@@ -366,45 +402,171 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 	room := col.LayoutBounds().W - 52 // its padding
 	col.Children(func() {
 		u.heroHead(c, p, false, room)
-		ui.Spacer(c)
+		// The room the cell has over its lines goes half over the modes and
+		// half under their hint, so neither gap is tight while the other
+		// is loose; under the modes' underline, which leaves 7, 8 more.
+		ui.Spacer(c).MinHeight(14)
 		u.modeWords(c, p, room)
-		u.heroHint(c, p)
-		ui.Box(c).Height(1).BorderStyle(ui.BorderDashed).BorderWidth(1, 0, 0, 0).BorderColor(p.hair).Margin(10, 0, 0, 0)
+		ui.Column(c).Margin(8, 0, 0, 0).Children(func() { u.heroHint(c, p) })
+		ui.Spacer(c).MinHeight(14)
+		ui.Box(c).Height(1).BorderStyle(ui.BorderDashed).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
 		u.entryWord(c, p, "tun", "TUN", u.snap.Takeover.Tun)
 	})
 }
 
 func (u *UI) heroExpanded(c *ui.Context, p *pal, w float32) {
 	h := &u.home
-	kickAt = ui.Point{X: 26, Y: 16}
-	// The head stays as it was, on the cell's paper; a press on it where
-	// nothing answers puts the cell back.
-	head := ui.ButtonBase(c.Key("hero-head")).Column().AlignItems(ui.Stretch).Padding(16, 26, 14, 26).Background(p.paper).
-		BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Cursor(ui.CursorDefault).Label(i18n.T("收起", "Collapse")).
-		OnClick(func() { h.x, h.sub = "", "" })
-	head.Children(func() {
-		ui.Row(c).AlignItems(ui.Start).Children(func() {
-			ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(func() {
-				u.heroHead(c, p, true, min(w-52-40, 640))
+	kickAt = ui.Point{X: 26, Y: 18}
+	shut := func() { h.x, h.sub = "", "" }
+	// All of it scrolls, the head too, which is where the board had it; a
+	// press on the head where nothing answers puts the cell back.
+	sc := ui.Scroll(c.Key("hero-scroll")).Grow(1).Basis(0).MinHeight(0)
+	st := ui.Local(sc, "scroll", func() ui.ScrollState { return ui.ScrollState{} })
+	sc.TrackScroll(st).Children(func() {
+		head := ui.ButtonBase(c.Key("hero-head")).Column().AlignItems(ui.Stretch).Padding(18, 26, 14, 26).Background(p.paper).
+			BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Cursor(ui.CursorDefault).Role(ui.RoleGroup).OnClick(shut) // its × says how to close, to a screen reader
+		head.Children(func() {
+			ui.Row(c).AlignItems(ui.Start).Children(func() {
+				ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(func() {
+					u.heroHead(c, p, true, min(w-52-40, 640))
+				})
+				iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(-4, -6, 0, 12).OnClick(shut)
 			})
-			iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(-4, -6, 0, 12).OnClick(func() { h.x, h.sub = "", "" })
+		})
+		ui.Column(c).Padding(16, 26, 18, 26).AlignItems(ui.Stretch).Children(func() {
+			kicker(c, p, i18n.T("模式", "Mode"))
+			u.modeCards(c, p)
+			ui.Box(c).Height(22)
+			kicker(c, p, i18n.T("接管范围", "What it takes over"))
+			u.takeoverSections(c, p)
+			u.toolsSection(c, p)
+			u.sourcesSection(c, p)
 		})
 	})
-	ui.Scroll(c.Key("hero-scroll")).Grow(1).Padding(16, 26, 18, 26).Children(func() {
-		kicker(c, p, i18n.T("模式", "Mode"))
-		u.modeCards(c, p)
-		ui.Box(c).Height(22)
-		kicker(c, p, i18n.T("接管范围", "What it takes over"))
-		u.takeoverSections(c, p)
-		u.toolsSection(c, p)
-		u.sourcesSection(c, p)
+	u.heroBar(c, p, st.Y, u.heroExitMorph(sc, st.Y), shut)
+}
+
+// heroExitAt is the expanded head's exit as last built, and its type size.
+type heroExitAt struct {
+	el   ui.Element
+	size float32
+}
+
+var heroExit heroExitAt
+
+// heroBarText is the size of the exit in the bar the head collapses to.
+const heroBarText = 16
+
+// heroMorph is the head's exit on its way into the bar: k from 0, where
+// the head shows it, to 1, where the bar does; the exit's place in the
+// cell then, its height and its type size.
+type heroMorph struct {
+	k       float32
+	x, y, h float32
+	size    float32
+	ok      bool
+}
+
+// heroMorphSpan is how far the head scrolls while its exit goes into the
+// bar.
+const heroMorphSpan = 56
+
+// heroExitMorph measures the head's exit for the bar, which draws it on
+// its way, and hides the head's own while it does.
+func (u *UI) heroExitMorph(sc ui.Element, y float32) heroMorph {
+	at := heroExit
+	heroExit = heroExitAt{}
+	if at.el == (ui.Element{}) || at.size <= 0 {
+		return heroMorph{}
+	}
+	b, v := at.el.LayoutBounds(), sc.LayoutBounds()
+	if b.H <= 0 {
+		return heroMorph{}
+	}
+	m := heroMorph{k: min(max(y/heroMorphSpan, 0), 1), x: b.X - v.X, y: b.Y - v.Y, h: b.H, size: at.size, ok: true}
+	if m.k > 0 {
+		at.el.Opacity(0) // the bar's copy shows it
+	}
+	return m
+}
+
+// heroBar is the head collapsed: as the head scrolls away, a bar along the
+// top with the exit, the mode, the switch and ×. The exit comes from the
+// head, shrinking to the bar's size and going to its place, and the rest
+// comes in with it, with the scrolling, not on a timer, so it follows the
+// hand.
+func (u *UI) heroBar(c *ui.Context, p *pal, y float32, m heroMorph, shut func()) {
+	k := m.k
+	if !m.ok {
+		const from, span = 24, 56 // no exit measured: by the scroll alone
+		k = min(max((y-from)/span, 0), 1)
+	}
+	if k <= 0 {
+		return
+	}
+	rid := u.heroRoute()
+	headline, ex, ok, bad := u.heroHeadline(rid)
+	col := p.ink
+	switch {
+	case bad:
+		col = p.signal
+	case !u.snap.Takeover.On:
+		col = p.mute
+	}
+	ui.Box(c.Key("hero-bar-paper")).Absolute().Left(0).Top(0).Right(0).Height(50).Background(p.paper).
+		BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Opacity(min(1, k*2.5)).IgnoreInput(true)
+	exit := func(size float32) ui.Element {
+		text := func() ui.Element {
+			return disp(ui.Text(c, headline), p).FontSize(size).FontWeight(700).LetterSpacing(-.8 * size / heroBig).TextColor(col).SingleLine().Shrink(1).MinWidth(0).Tooltip(headline)
+		}
+		if ok {
+			return flagged(c, p, ex, size, func() { text() }).Shrink(1).MinWidth(0)
+		}
+		return text()
+	}
+	// The paper is whole early, so what scrolls under it doesn't show
+	// through; the bar's own controls come once the exit is nearly there.
+	rest := k
+	if m.ok {
+		rest = max(0, (k-.8)/.2)
+	}
+	bar := ui.Row(c.Key("hero-bar")).Absolute().Left(0).Top(0).Right(0).Height(50).Padding(0, 20, 0, 26).Gap(12).AlignItems(ui.Center).Opacity(rest)
+	if k < 1 {
+		bar.IgnoreInput(true)
+	}
+	bar.Children(func() {
+		if m.ok {
+			// Its room, kept while the copy below is on its way.
+			ui.Box(c.Key("exit-room")).Width(u.home.heroBarExitW).Height(1).Shrink(1)
+		} else {
+			exit(heroBarText)
+		}
+		ui.Text(c, modeWord(u.snap.Mode)).FontSize(12).TextColor(p.mute).NoWrap().Shrink(0)
+		ui.Spacer(c)
+		on := u.snap.Takeover.On
+		if toggle(c.Key("bar-master"), p, &on).Label(i18n.T("接管", "Take over")).Disabled(u.pending("takeover")).Shrink(0).Changed() && u.app != nil {
+			u.do(func() error { return u.app.setTakeover(on) })
+		}
+		iconBtn(c.Key("bar-collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(0, -6, 0, 0).OnClick(shut)
 	})
+	if !m.ok {
+		return
+	}
+	// The exit, at the head's size, scaled down to the bar's on the way.
+	q := 1 + (float32(heroBarText)/m.size-1)*k
+	lerp := func(a, b float32) float32 { return a + (b-a)*k }
+	x, top := lerp(m.x, 26), lerp(m.y, (50-m.h*float32(heroBarText)/m.size)/2) // m.y is where the scroll has it
+	e := ui.Row(c.Key("hero-bar-exit")).Absolute().Left(x).Top(top).AlignItems(ui.Center).MaxWidth(max(0, u.home.winW*.5)).
+		TransformOrigin(0, 0).Scale(q, q).IgnoreInput(k < 1).Children(func() { exit(m.size) })
+	if w := e.LayoutBounds().W * float32(heroBarText) / m.size; w > 0 {
+		u.home.heroBarExitW = w
+	}
 }
 
 // modeCards are the three modes as cards side by side, one of them picked.
 func (u *UI) modeCards(c *ui.Context, p *pal) {
 	s := u.snap
-	ui.Row(c.Key("mode-cards")).Gap(10).Margin(10, 0, 0, 0).Children(func() {
+	ui.Row(c.Key("mode-cards")).Gap(10).Margin(10, 0, 0, 0).AlignItems(ui.Stretch).Children(func() {
 		for _, m := range [][3]string{
 			{"rule", i18n.T("规则", "Rule"), i18n.T("按规则把流量分到不同路由。日常就用这个。", "Sends traffic to routes by rule. Use this day to day.")},
 			{"global", i18n.T("全局", "Global"), i18n.T("所有流量都走节点，规则暂停。临时需要时用。", "All traffic goes through a node and rules are paused. For when you need it briefly.")},
@@ -430,7 +592,9 @@ func (u *UI) modeCards(c *ui.Context, p *pal) {
 					if on {
 						dot.Border(4, p.ink)
 					}
-					shimmer(disp(ui.Text(c, m[1]), p).FontSize(17).FontWeight(700).TextColor(p.ink), on && u.pending("mode"), p)
+					u.share(c, modeWordMatch{id}, "mode:"+id, func(c *ui.Context) ui.Element {
+						return shimmer(disp(ui.Text(c, m[1]), p).FontSize(17).FontWeight(700).TextColor(p.ink).NoWrap(), on && u.pending("mode"), p)
+					})
 					if on {
 						ui.Text(c, i18n.T("当前", "Current")).FontSize(11).TextColor(p.mute)
 					}

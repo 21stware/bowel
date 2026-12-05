@@ -53,7 +53,7 @@ func regionsFixture(tt *testing.T) (*UI, *ui.Tester) {
 		}
 	}
 	u.selectGroup("ai")
-	u.routes.pol = true
+	u.home.dtab = "" // the group's strategy
 	te := ui.NewTester(u.view, 1600, 760)
 	te.Advance(time.Second)
 	return u, te
@@ -97,10 +97,10 @@ func menuOf(t *testing.T, te *ui.Tester, button string) []string {
 func TestRegionMenu(t *testing.T) {
 	u, te := regionsFixture(t)
 	want := []string{"全部地区", "-", "HK", "JP", "SG", "US", "KR", "GB", "-", "DE", "FR", "PH", "-", "调整常用地区…"}
-	if m := menuOf(t, te, "全部地区"); !slices.Equal(m, want) {
+	if m := menuOf(t, te, "地区 全部"); !slices.Equal(m, want) {
 		t.Errorf("menu %q, want %q", m, want)
 	}
-	clickRegion(t, te, "全部地区")
+	clickRegion(t, te, "地区 全部")
 	shot(t, te, "regions-menu")
 	if err := te.ChooseMenuItem("PH"); err != nil {
 		t.Fatal(err)
@@ -109,16 +109,16 @@ func TestRegionMenu(t *testing.T) {
 	if q := u.policy("ai"); !slices.Equal(q.Regions, []string{"PH"}) {
 		t.Errorf("regions: %v", q.Regions)
 	}
-	if m := menuOf(t, te, "PH"); !slices.Equal(m, want) {
+	if m := menuOf(t, te, "地区 PH"); !slices.Equal(m, want) {
 		t.Errorf("with PH chosen: %q", m)
 	}
-	clickRegion(t, te, "PH")
+	clickRegion(t, te, "地区 PH")
 	if err := te.ChooseMenuItem("HK"); err != nil {
 		t.Fatal(err)
 	}
 	te.Advance(100 * time.Millisecond)
 	wantChips(t, te, []string{"PH、HK"}, nil)
-	clickRegion(t, te, "PH、HK")
+	clickRegion(t, te, "地区 PH、HK")
 	if err := te.ChooseMenuItem("全部地区"); err != nil {
 		t.Fatal(err)
 	}
@@ -132,12 +132,12 @@ func TestRegionMenu(t *testing.T) {
 // a subscription's new regions land in the rest.
 func TestCommonRegionsEdit(t *testing.T) {
 	u, te := regionsFixture(t)
-	clickRegion(t, te, "全部地区") // the group's range
+	clickRegion(t, te, "地区 全部") // the group's range
 	if err := te.ChooseMenuItem("HK"); err != nil {
 		t.Fatal(err)
 	}
 	te.Advance(100 * time.Millisecond)
-	clickRegion(t, te, "HK")
+	clickRegion(t, te, "地区 HK")
 	if err := te.ChooseMenuItem("调整常用地区…"); err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +162,7 @@ func TestCommonRegionsEdit(t *testing.T) {
 	}
 	clickRegion(t, te, "完成")
 	want := []string{"全部地区", "-", "JP", "SG", "US", "KR", "FR", "GB", "-", "DE", "HK", "PH", "-", "调整常用地区…"}
-	if m := menuOf(t, te, "HK"); !slices.Equal(m, want) {
+	if m := menuOf(t, te, "地区 HK"); !slices.Equal(m, want) {
 		t.Errorf("after editing: %q, want %q", m, want)
 	}
 
@@ -170,11 +170,11 @@ func TestCommonRegionsEdit(t *testing.T) {
 	u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: "BR 0", Display: "BR 0", Provider: "a", Tested: true,
 		Where: Located{Place: &Place{Country: "BR"}, Source: "name"}})
 	te.Frame()
-	if m := menuOf(t, te, "HK"); !slices.Contains(m[slices.Index(m, "GB"):], "BR") {
+	if m := menuOf(t, te, "地区 HK"); !slices.Contains(m[slices.Index(m, "GB"):], "BR") {
 		t.Errorf("BR isn't among the rest: %q", m)
 	}
 
-	clickRegion(t, te, "HK")
+	clickRegion(t, te, "地区 HK")
 	if err := te.ChooseMenuItem("调整常用地区…"); err != nil {
 		t.Fatal(err)
 	}

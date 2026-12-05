@@ -1,6 +1,6 @@
 package main
 
-// A device's own route, where the devices are listed (日志 → 设备): the
+// A device's own route, where the devices are listed (活动 → 设备): the
 // row says it, and the device's detail chooses it.
 
 import (

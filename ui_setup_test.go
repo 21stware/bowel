@@ -106,7 +106,7 @@ func TestSetupSecondStep(t *testing.T) {
 		if u.setup.on || tt.HasText("暂不接管，先进入主界面") {
 			t.Errorf("taking over did not end the first run")
 		}
-		if !tt.HasText("日志") {
+		if !tt.HasText("活动") {
 			t.Errorf("the tabs did not come back: %q", tt.Texts())
 		}
 	}
@@ -153,7 +153,7 @@ func TestSetupSkip(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.setup.on || u.page != "home" || !tt.HasText("日志") {
+	if u.setup.on || u.page != "home" || !tt.HasText("活动") {
 		t.Errorf("skip did not open the board: on=%v page=%q", u.setup.on, u.page)
 	}
 }

@@ -1,13 +1,13 @@
 package main
 
-// Provider: where nodes come from. A head with the count and 全部更新, an
-// add bar that takes whatever is pasted (a subscription URL, node links,
-// Clash YAML) and says what it will become, and one row per provider:
-// usage, expiry, the delays of its nodes, auto-update and its actions.
-// A row opens to its nodes, where they leave, and which routes use them.
+// Provider: where nodes come from. The add bar on top takes whatever is
+// pasted (a subscription URL, node links, Clash YAML) and says at its end
+// what it will become. Under it, the sources in a list on the left, each
+// with how long it has left and how many of its nodes answer, and the one
+// chosen on the right: its name and quota, its actions (删除, 更新, 测速,
+// 分享, 启用) and its nodes in a table to filter, sort, group and tick.
 //
-// Design: docs/product-ia.md (§5 Provider) and prototype/index.html
-// (providers, provRow).
+// Design: prototype/groups.html (#providers).
 
 import (
 	"context"
@@ -20,9 +20,11 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/core"
+	"github.com/oboo/moho/internal/geo"
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/qr"
+	"github.com/oboo/moho/internal/routes"
 )
 
 type providersUI struct {
@@ -30,18 +32,37 @@ type providersUI struct {
 	focus bool   // give the add bar the focus in the next frame
 	empty bool   // the list was empty in the last frame
 
-	open    string    // the provider whose nodes show, "" for none
-	view    ui.Rect   // where the list was in the last frame: the rows that meet it are on screen
-	offer   string    // the provider just added whose config brings a routing: it is asked about once
-	confirm string    // the provider whose 删除 asks to be pressed again
-	confAt  time.Time // when it started asking
+	open  string  // the provider shown on the right; the first listed when "" or gone
+	view  ui.Rect // where the node table was in the last frame: the rows that meet it are on screen
+	offer string  // the provider just added whose config brings a routing: it is asked about once
 
 	renaming string // the provider being renamed
 	newName  string
 
 	popup bool // a select's options are open (they take Escape)
 
-	usedW float32 // how wide the nodes' 被哪些路由使用 column was, the frame before
+	usedW float32 // how wide the nodes' 正在用 column was, the frame before
+
+	// The node table: what it shows of the chosen provider.
+	q        string          // keywords, comma separated: a node matching any shows
+	states   map[string]bool // the states shown; none means all
+	regions  map[string]bool // the countries shown (their codes, "" unknown); none means all
+	stOpen   bool            // the states' options are open
+	regOpen  bool            // the regions'
+	sortCol  string          // the column the rows are sorted by, "" their source's order
+	sortDir  int             // 1 up, -1 down
+	group    string          // "", "place", "proto" or "ms"
+	drawn    string          // the grouping the table builds with this pass (provTable)
+	shut     map[string]bool // the groups folded, by group and key
+	tid      string          // the route whose main target the delays are of; "" the default
+	testOpen bool            // 测速's targets are open
+	gauge    bool            // the quota's details are open
+
+	delOpen bool   // 删除 asks, in a dialog, what it takes with it
+	delID   string // of which provider
+
+	useOpen bool   // 使用其提供配置 asks, in a dialog, to pause the rules
+	useID   string // of which provider
 
 	// The camera's dialog: scanning for a code to add.
 	camOpen  bool
@@ -81,9 +102,6 @@ func (u *UI) provDetect(s string) (string, error) {
 	return string(k), err
 }
 
-// provConfirmFor is how long 删除 asks to be pressed again.
-const provConfirmFor = 4 * time.Second
-
 // provKindWord is a provider kind in the interface's language.
 func provKindWord(kind string) string {
 	switch kind {
@@ -108,51 +126,33 @@ func (u *UI) providersPage(c *ui.Context, p *pal) {
 		pr.focus = true // nothing to list: the add bar is the page
 	}
 	pr.empty = empty
-	if pr.confirm != "" {
-		if left := provConfirmFor - c.Now().Sub(pr.confAt); left > 0 {
-			c.After(left) // stop asking then
-		} else {
-			pr.confirm = ""
-		}
-	}
 	u.provPaste(c)
 	pr.popup = false
 	u.provCameraTick()
 
 	ui.Column(c).Fill().Children(func() {
-		u.provHead(c, p)
 		u.provAddBar(c, p)
-		list := ui.Scroll(c).Grow(1).Padding(0, 26, 18, 26)
-		pr.view = list.Bounds()
-		list.Children(func() {
-			if empty {
-				u.provEmpty(c, p)
-				return
-			}
-			ui.Column(c).Children(func() {
-				for _, pv := range u.snap.Providers {
-					u.provRow(c, p, pv)
-				}
+		if empty {
+			ui.Scroll(c).Grow(1).Padding(0, 26, 18, 26).Children(func() { u.provEmpty(c, p) })
+			return
+		}
+		pv := u.provCur()
+		ui.Row(c).Grow(1).Basis(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
+			u.provSide(c, p)
+			ui.Column(c.Key("main:" + pv.ID)).Grow(1).Basis(0).MinWidth(0).Children(func() {
+				u.provDetail(c, p, pv)
 			})
 		})
 	})
 	u.provCameraDialog(c, p)
 	u.provShareDialog(c, p)
 	u.provChainDialog(c, p)
-	// Escape steps back: from renaming, from 确认删除, from an open row.
-	// Declared after the rows, and only while there is something to step
-	// back from and no select's options are open, which take Escape.
-	if !pr.popup && (pr.renaming != "" || pr.confirm != "" || pr.open != "") {
-		c.OnWindowShortcut(0, ui.KeyEscape, func() {
-			switch {
-			case pr.renaming != "":
-				pr.renaming = ""
-			case pr.confirm != "":
-				pr.confirm = ""
-			default:
-				pr.open = ""
-			}
-		})
+	u.provDeleteDialog(c, p)
+	u.provUseDialog(c, p)
+	// Escape steps back from renaming. Declared after the rest, and only
+	// while renaming and no select's options are open, which take Escape.
+	if !pr.popup && pr.renaming != "" {
+		c.OnWindowShortcut(0, ui.KeyEscape, func() { pr.renaming = "" })
 	}
 }
 
@@ -176,63 +176,115 @@ func (u *UI) provPaste(c *ui.Context) {
 	}
 }
 
-// ---- Head ----
+// ---- Add bar ----
 
-func (u *UI) provHead(c *ui.Context, p *pal) {
-	nodes, warn, subs := 0, 0, 0
+// provAddBar is the field, what to add from (a code, a composite node, a
+// file), 添加, and 全部更新 for the subscriptions.
+func (u *UI) provAddBar(c *ui.Context, p *pal) {
+	subs := 0
 	for _, pv := range u.snap.Providers {
-		nodes += pv.Nodes
-		if pv.Warn != "" || pv.Error != "" {
-			warn++
-		}
 		if pv.Kind == "subscription" && pv.Enabled {
 			subs++
 		}
 	}
-	title := fmt.Sprintf(i18n.T("%d 个来源", "%d sources"), len(u.snap.Providers))
-	sub := nodesCount(nodes)
-	if warn > 0 {
-		sub += fmt.Sprintf(i18n.T(" · %d 个需要关注", " · %d need attention"), warn)
-	}
-	pageHead(c, p, i18n.T("提供商", "Provider"), title, sub, true, func() {
-		if subs > 0 {
-			busy := u.pending("providers")
-			label := i18n.T("全部更新", "Update all")
-			if busy {
-				label = fmt.Sprintf(i18n.T("正在更新 %d 个订阅…", "Updating %d subscriptions…"), subs)
-			}
-			b := ui.ButtonBase(c).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair).Label(i18n.T("全部更新", "Update all"))
-			if b.Hovered() {
-				b.BorderColor(p.ink)
-			}
-			b.OnClick(func() {
-				if u.app != nil && !busy {
-					u.do(func() error { return u.app.updateAll(bg()) })
-				}
-			}).Children(func() {
-				shimmer(p.word(c, label).FontSize(12).FontWeight(500).TextColor(p.ink), busy, p)
-			})
-		}
-	})
-}
-
-// ---- Add bar ----
-
-func (u *UI) provAddBar(c *ui.Context, p *pal) {
-	ui.Column(c).Gap(8).Margin(0, 26).Padding(12, 0, 14, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Start).Children(func() {
-			in := u.provField(c, p, u.provAdd).Lines(1, 5).Grow(1).Basis(0).Padding(9, 12).Radius(p.r(10)).
+	// 扫码 in front of the field, 选择文件 at its end, 添加, and past a
+	// line 创建复合节点…; 全部更新 heads the list.
+	ui.Row(c).Gap(10).Padding(14, 26, 12, 26).AlignItems(ui.Start).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
+		u.provScanIcon(c, p)
+		ui.Box(c.Key("field")).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			in := u.provField(c, p, u.provAdd).Lines(1, 5).FillWidth().Padding(9, 42, 9, 12).Radius(p.r(10)).
 				Background(p.card).Border(1, p.hair).FontSize(13)
 			if in.Focused() {
 				in.BorderColor(p.ink)
 			}
-			u.provScanBtn(c, p)
-			u.provChainBtn(c, p)
-			u.provFileBtn(c, p, u.toast)
-			u.provAddBtn(c, p, func() { u.provAdd(u.prov.input) })
+			u.provHint(c, p)
+			u.provFileIcon(c, p, u.toast).Absolute().Top(5).Right(6)
 		})
-		u.provDetectLine(c, p)
+		u.provAddBtn(c, p, func() { u.provAdd(u.prov.input) })
+		ui.Box(c).Width(1).Height(22).Margin(7, 2).Background(p.hair)
+		u.provChainBtn(c, p)
 	})
+}
+
+// provUpdateAll is 全部更新, at the top of the list, while there are
+// subscriptions to update.
+func (u *UI) provUpdateAll(c *ui.Context, p *pal) {
+	subs := 0
+	for _, pv := range u.snap.Providers {
+		if pv.Kind == "subscription" && pv.Enabled {
+			subs++
+		}
+	}
+	if subs == 0 {
+		return
+	}
+	busy := u.pending("providers")
+	label := i18n.T("全部更新", "Update all")
+	if busy {
+		label = fmt.Sprintf(i18n.T("正在更新 %d 个订阅…", "Updating %d subscriptions…"), subs)
+	}
+	b := ui.ButtonBase(c.Key("update-all")).Row().Gap(7).Height(32).Padding(0, 10).Margin(0, 0, 6, 0).AlignItems(ui.Center).Radius(p.r(8)).
+		Label(i18n.T("全部更新", "Update all"))
+	col := p.ink2
+	if b.Hovered() {
+		b.Background(p.hover)
+		col = p.ink
+	}
+	b.OnClick(func() {
+		if u.app != nil && !busy {
+			u.do(func() error { return u.app.updateAll(bg()) })
+		}
+	}).Children(func() {
+		ui.Icon(c, refreshIcon).Size(14, 14).Shrink(0).TextColor(col)
+		shimmer(p.word(c, label).FontSize(12.5).FontWeight(600).TextColor(col).NoWrap(), busy, p)
+		ui.Spacer(c)
+		ui.Text(c, fmt.Sprintf("%d", subs)).FontSize(11).FontFeatures("tnum").TextColor(p.faint).NoWrap()
+	})
+	ui.Box(c).Height(1).Margin(0, 10, 6, 10).Background(p.hair2)
+}
+
+// provHint says, at the end of the add bar's first line, what its text
+// will be added as, or why it can't: over a fade, so it takes no line of
+// its own.
+func (u *UI) provHint(c *ui.Context, p *pal) {
+	text := strings.TrimSpace(u.prov.input)
+	if text == "" {
+		return // the placeholder says what goes in
+	}
+	kind, err := u.provDetect(text)
+	ui.Row(c.Key("hint")).Absolute().Top(1).Right(1).Height(34).Padding(0, 12, 0, 44).Gap(5).AlignItems(ui.Center).
+		Radius(0, p.r(10), 0, 0).IgnoreInput(true).MaxWidthPercent(70).
+		LinearGradient(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{{Color: p.card.Alpha(0), At: 0}, {Color: p.card, At: .2}, {Color: p.card, At: 1}}}).
+		Children(func() {
+			if err != nil {
+				ui.Text(c, err.Error()).FontSize(12).FontWeight(600).TextColor(p.warn).SingleLine().Shrink(1)
+				return
+			}
+			ui.Text(c, provKindWord(kind)).FontSize(12).FontWeight(700).TextColor(p.ink).NoWrap().Shrink(0)
+			ui.Text(c, "· "+provHintDetail(kind, provider.Unwrap(text))).FontSize(12).TextColor(p.mute).SingleLine().Shrink(1)
+		})
+}
+
+// provHintDetail is provDetectDetail, short enough for the end of a line.
+func provHintDetail(kind, text string) string {
+	switch kind {
+	case "subscription":
+		return fmt.Sprintf(i18n.T("%s，回车添加", "%s, Enter to add"), provHost(text))
+	case "link":
+		return provDetectDetail(kind, text) + i18n.T("，回车添加", ", Enter to add")
+	case "file":
+		return i18n.T("Clash 配置，回车添加", "Clash config, Enter to add")
+	}
+	return ""
+}
+
+// provHost is the host of a URL.
+func provHost(s string) string {
+	if _, rest, ok := strings.Cut(s, "://"); ok {
+		s = rest
+	}
+	s, _, _ = strings.Cut(s, "/")
+	return s
 }
 
 // provField is the text area that takes what is pasted, for the add bar
@@ -258,8 +310,25 @@ func (u *UI) provField(c *ui.Context, p *pal, add func(string)) ui.Element {
 
 // provFileBtn is 选择文件…; fail hears what went wrong.
 func (u *UI) provFileBtn(c *ui.Context, p *pal, fail func(string)) {
+	u.provBtn(c, p, i18n.T("选择文件…", "Choose file…"), false).Height(36).OnClick(func() { u.provPickFile(fail) })
+}
+
+// provFileIcon is 选择文件… as an icon at the end of the add bar's field.
+func (u *UI) provFileIcon(c *ui.Context, p *pal, fail func(string)) ui.Element {
+	b := ui.ButtonBase(c.Key("file")).Size(28, 28).Justify(ui.Center).AlignItems(ui.Center).Radius(p.r(7)).
+		Label(i18n.T("选择文件…", "Choose file…")).Tooltip(i18n.T("上传 Clash 配置或节点文件", "Upload a Clash config or a file of nodes"))
+	col := p.mute
+	if b.Hovered() {
+		b.Background(p.hover)
+		col = p.ink
+	}
+	return b.OnClick(func() { u.provPickFile(fail) }).Children(func() { ui.Icon(c, uploadIcon).Size(16, 16).TextColor(col) })
+}
+
+// provPickFile asks for a file and adds it; fail hears what went wrong.
+func (u *UI) provPickFile(fail func(string)) {
 	adding := u.pending("add")
-	u.provBtn(c, p, i18n.T("选择文件…", "Choose file…"), false).Height(36).OnClick(func() {
+	{
 		if u.app == nil || adding {
 			return
 		}
@@ -273,7 +342,7 @@ func (u *UI) provFileBtn(c *ui.Context, p *pal, fail func(string)) {
 				u.win.Update(func() { u.provAdded(added) })
 			}
 		}()
-	})
+	}
 }
 
 // provAddBtn is 添加, which shimmers while it adds.
@@ -298,7 +367,8 @@ func (u *UI) provAddBtn(c *ui.Context, p *pal, click func()) {
 	})
 }
 
-// provDetectLine says what the add bar's text will be added as.
+// provDetectLine says what the add bar's text will be added as, on a line
+// of its own: the first run's field, which has the room.
 func (u *UI) provDetectLine(c *ui.Context, p *pal) {
 	text := strings.TrimSpace(u.prov.input)
 	ui.Row(c).Gap(6).AlignItems(ui.Baseline).Children(func() {
@@ -319,12 +389,7 @@ func (u *UI) provDetectLine(c *ui.Context, p *pal) {
 func provDetectDetail(kind, text string) string {
 	switch kind {
 	case "subscription":
-		host := text
-		if _, rest, ok := strings.Cut(host, "://"); ok {
-			host = rest
-		}
-		host, _, _ = strings.Cut(host, "/")
-		return fmt.Sprintf(i18n.T("下载 %s 的节点，之后按设定自动更新", "Downloads the nodes from %s, then updates them on schedule"), host)
+		return fmt.Sprintf(i18n.T("下载 %s 的节点，之后按设定自动更新", "Downloads the nodes from %s, then updates them on schedule"), provHost(text))
 	case "link":
 		n, schemes := 0, []string{}
 		for _, l := range strings.Split(text, "\n") {
@@ -371,73 +436,232 @@ func (u *UI) provSubmit(input string, fail func(string)) {
 	}()
 }
 
-// provAdded opens the provider just added. One whose config brings a routing
-// of its own is asked about there and then: it is the moment someone knows
-// what they added, and the line under the name is easy to miss.
+// provAdded shows the provider just added. One whose config brings a
+// routing of its own is asked about there and then: it is the moment
+// someone knows what they added, and the line under the name is easy to
+// miss.
 func (u *UI) provAdded(pv ProviderView) {
-	u.prov.open = pv.ID
+	u.provSelect(pv.ID)
 	if pv.Routing.Groups > 0 && pv.Routing.Problem == "" && !pv.Routing.InUse {
 		u.prov.offer = pv.ID
 	}
 }
 
-// ---- Rows ----
-
-func (u *UI) provRow(c *ui.Context, p *pal, pv ProviderView) {
+// provSelect shows provider id, its table as it comes: no filter.
+func (u *UI) provSelect(id string) {
 	pr := &u.prov
-	open := pr.open == pv.ID
-	busy := u.pending("provider:"+pv.ID) || u.pending("providers") && pv.Kind == "subscription" && pv.Enabled
+	if pr.open == id {
+		return
+	}
+	pr.open, pr.q, pr.states, pr.regions = id, "", nil, nil
+	pr.renaming, pr.gauge, pr.testOpen, pr.stOpen, pr.regOpen = "", false, false, false, false
+}
+
+// ---- The list of sources ----
+
+// provListed are the providers in the list's order: the enabled ones that
+// bring nodes by themselves, then 本地节点 (node links and composite
+// nodes), then the disabled ones; each part in the providers' own order.
+func (u *UI) provListed() (main, local, off []ProviderView) {
+	for _, pv := range u.snap.Providers {
+		switch {
+		case !pv.Enabled:
+			off = append(off, pv)
+		case pv.Kind == "link" || pv.Kind == "composite":
+			local = append(local, pv)
+		default:
+			main = append(main, pv)
+		}
+	}
+	return
+}
+
+// provCur is the provider shown: the one chosen, or the first listed.
+func (u *UI) provCur() ProviderView {
+	pr := &u.prov
+	for _, pv := range u.snap.Providers {
+		if pv.ID == pr.open {
+			return pv
+		}
+	}
+	main, local, off := u.provListed()
+	all := append(append(slices.Clone(main), local...), off...)
+	if len(all) == 0 {
+		return ProviderView{}
+	}
+	pr.open = ""
+	u.provSelect(all[0].ID)
+	return all[0]
+}
+
+func (u *UI) provSide(c *ui.Context, p *pal) {
+	main, local, off := u.provListed()
+	section := func(s string) {
+		ui.Text(c, s).FontSize(10.5).FontWeight(600).LetterSpacing(1.2).TextColor(p.mute).Padding(12, 10, 4, 10).SingleLine()
+	}
+	ui.Column(c.Key("side")).Width(200).Shrink(0).BorderWidth(0, 1, 0, 0).BorderColor(p.hair2).Children(func() {
+		ui.Scroll(c.Key("list")).Grow(1).Basis(0).MinHeight(0).Padding(10, 8, 12, 10).Gap(1).Children(func() {
+			u.provUpdateAll(c, p)
+			for _, pv := range main {
+				u.provItem(c, p, pv)
+			}
+			if len(local) > 0 {
+				if len(main) > 0 {
+					ui.Box(c).Height(1).Margin(8, 10).Background(p.hair2)
+				}
+				section(i18n.T("本地节点", "LOCAL NODES"))
+				for _, pv := range local {
+					u.provItem(c, p, pv)
+				}
+			}
+			if len(off) > 0 {
+				section(i18n.T("已停用", "DISABLED"))
+				for _, pv := range off {
+					u.provItem(c, p, pv)
+				}
+			}
+		})
+	})
+}
+
+// provNodesOf are provider id's nodes in the snapshot, in its order.
+func (u *UI) provNodesOf(id string) []NodeView {
 	var nodes []NodeView
 	for _, n := range u.snap.Nodes {
-		if n.Provider == pv.ID {
+		if n.Provider == id {
 			nodes = append(nodes, n)
 		}
 	}
-	ui.Column(c.Key(pv.ID)).Transition(provRowMotion).Children(func() {
-		row := ui.ButtonBase(c.Key("row")).Row().Gap(18).Padding(14, 8).AlignItems(ui.Center).
-			BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Transition(ui.ElementTransition{Colors: true, Duration: 160 * time.Millisecond})
-		switch {
-		case open:
-			row.Background(p.paper2).BorderColor(ui.Color{})
-		case row.Hovered():
-			row.Background(p.hover)
-		}
-		if !pv.Enabled {
-			row.Opacity(.45)
-		}
-		sorts := len(u.snap.Providers) > 1
-		mark := func() {}
-		if sorts {
-			mark = u.sortsProvider(c, p, row, pv.ID)
-		}
-		row.OnClick(func() {
-			if pr.open == pv.ID {
-				pr.open = ""
-			} else {
-				pr.open = pv.ID
+	return nodes
+}
+
+// provBusy says whether provider pv is being updated or read.
+func (u *UI) provBusy(pv ProviderView) bool {
+	return u.pending("provider:"+pv.ID) || u.pending("providers") && pv.Kind == "subscription" && pv.Enabled
+}
+
+// provItem is a source in the list: its name and how long it has left,
+// then how many of its nodes answer, over all, and a strip of them.
+func (u *UI) provItem(c *ui.Context, p *pal, pv ProviderView) {
+	pr := &u.prov
+	on := pr.open == pv.ID
+	busy := u.provBusy(pv)
+	b := ui.ButtonBase(c.Key(pv.ID)).Column().Gap(5).Padding(8, 9).Radius(p.r(8)).AlignItems(ui.Stretch).Label(pv.Name)
+	switch {
+	case on:
+		b.Background(p.hair2)
+	case b.Hovered():
+		b.Background(p.hover)
+	}
+	sorts := len(u.snap.Providers) > 1
+	mark := func() {}
+	if sorts {
+		mark = u.sortsProvider(c, p, b, pv.ID)
+	}
+	nodes := u.provNodesOf(pv.ID)
+	counts := provCounts(nodes, pr.tid, nil)
+	b.OnClick(func() { u.provSelect(pv.ID) }).Children(func() {
+		mark()
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(u.provDot(p, pv, counts)).Shrink(0)
+			name := ui.Text(c, pv.Name).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
+			if !pv.Enabled {
+				name.TextColor(p.mute)
 			}
-		}).Children(func() {
-			mark()
-			if sorts {
-				gc := p.faint
-				if row.Hovered() {
-					gc = p.ink2
-				}
-				grip(c, gc, 10).Margin(0, -10, 0, -2)
-			}
-			u.provName(c, p, pv, busy, nodes)
-			if pv.Chain != nil {
-				provChainCell(c, p, pv, nodes)
-			} else {
-				provUsage(c, p, pv)
-			}
-			provHealth(c, p, nodes, pv.Enabled && pv.NamesUnresolved)
-			u.provAuto(c, p, pv)
-			u.provOps(c, p, pv, busy, open)
+			shimmer(name, busy, p)
+			left, col := provLeft(p, pv)
+			ui.Text(c, left).FontSize(11.5).FontFeatures("tnum").TextColor(col).NoWrap().Shrink(0)
 		})
-		if open {
-			ui.Column(c.Key("nodes")).Background(p.paper2).Padding(0, 18, 12, 18).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).
-				Transition(provRowMotion).Children(func() { u.provNodes(c, p, pv, nodes) })
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(0, 0, 0, 15).Children(func() {
+			total := counts.total()
+			word := fmt.Sprintf("%d/%d", counts.good+counts.slow, total)
+			switch {
+			case !pv.Enabled:
+				word = nodesCount(max(pv.Nodes, len(nodes)))
+			case total == 0:
+				word = "—"
+			case counts.untested == total:
+				word = provStateWord(stUntested)
+			}
+			ui.Text(c, word).FontSize(11).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
+			provStrip(c, p, counts, pv.Enabled)
+			if sorts {
+				gc := ui.Color{} // shown when pointed at: it says the list can be reordered
+				if b.Hovered() {
+					gc = p.faint
+				}
+				grip(c, gc, 10)
+			}
+		})
+	})
+}
+
+// provDot is a source's light: red for an error or no node answering,
+// amber for a warning about its quota or slow nodes, green otherwise.
+func (u *UI) provDot(p *pal, pv ProviderView, n provCount) ui.Color {
+	switch {
+	case !pv.Enabled:
+		return p.faint
+	case pv.Error != "" || pv.Warn == provider.Expired || pv.Warn == provider.Spent:
+		return p.signal
+	case n.total() > 0 && n.good+n.slow == 0 && n.bad > 0:
+		return p.signal
+	case pv.Warn != "":
+		return p.warn
+	}
+	return p.good
+}
+
+// provLeft is how long a source has left: until it expires, or that it
+// doesn't, in a color that says how soon.
+func provLeft(p *pal, pv ProviderView) (string, ui.Color) {
+	us := pv.Usage
+	switch {
+	case !pv.Enabled:
+		return i18n.T("已停用", "Disabled"), p.faint
+	case pv.Warn == provider.Expired:
+		return i18n.T("已到期", "Expired"), p.signal
+	case pv.Warn == provider.Spent:
+		return i18n.T("流量用完", "Used up"), p.signal
+	case us == nil || us.Expire <= 0:
+		return i18n.T("不过期", "Never expires"), p.mute
+	}
+	col := p.mute
+	if pv.Warn == provider.Expire || pv.Warn == provider.Quota {
+		col = p.warn
+	}
+	d := time.Until(time.Unix(us.Expire, 0))
+	switch {
+	case d <= 0:
+		return i18n.T("已到期", "Expired"), p.signal
+	case d < 24*time.Hour:
+		return i18n.T("今天到期", "Expires today"), p.warn
+	}
+	return provDays(int((d + 12*time.Hour).Hours() / 24)), col
+}
+
+// provDays is "n 天", "n days".
+func provDays(n int) string {
+	if i18n.En() && n == 1 {
+		return "1 day"
+	}
+	return fmt.Sprintf(i18n.T("%d 天", "%d days"), n)
+}
+
+// provStrip is a source's nodes in a thin bar: how many answer, are slow,
+// fail, or are yet to be tested, in that order.
+func provStrip(c *ui.Context, p *pal, n provCount, enabled bool) {
+	ui.Row(c).Height(3).Grow(1).Basis(0).MinWidth(0).Gap(1).Radius(p.r(2)).ClipX().Background(p.hair2).Children(func() {
+		if !enabled {
+			return
+		}
+		for i, part := range []struct {
+			n   int
+			col ui.Color
+		}{{n.good, p.good}, {n.slow, p.warn}, {n.bad, p.signal}, {n.untested, p.hair}} {
+			if part.n > 0 {
+				ui.Box(c.Key(i)).Grow(float32(part.n)).Basis(0).FillHeight().Background(part.col)
+			}
 		}
 	})
 }
@@ -445,9 +669,9 @@ func (u *UI) provRow(c *ui.Context, p *pal, pv ProviderView) {
 // provDrag is a provider being dragged to another's place, by its id.
 type provDrag string
 
-// sortsProvider makes provider id's row b one to drag to another's place,
+// sortsProvider makes provider id's item b one to drag to another's place,
 // and the place of one dragged to it: the order of the providers is that
-// of their nodes everywhere. mark, called among the row's children, draws
+// of their nodes everywhere. mark, called among the item's children, draws
 // the edge the dragged one would come in at.
 func (u *UI) sortsProvider(c *ui.Context, p *pal, b ui.Element, id string) (mark func()) {
 	b.Drag(provDrag(id)).Tooltip(i18n.T("拖动调整顺序，节点按这个顺序排列", "Drag to reorder; nodes are listed in this order"))
@@ -490,154 +714,156 @@ func (u *UI) moveProvider(id, to string) {
 	}
 }
 
-func (u *UI) provName(c *ui.Context, p *pal, pv ProviderView, busy bool, nodes []NodeView) {
-	ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
-		shimmer(disp(ui.Text(c, pv.Name), p).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(1), busy, p)
-		src := provKindWord(pv.Kind)
-		if pv.Source != "" {
-			src += " · " + pv.Source
+// ---- The source shown ----
+
+func (u *UI) provDetail(c *ui.Context, p *pal, pv ProviderView) {
+	nodes := u.provNodesOf(pv.ID)
+	u.provHeader(c, p, pv, nodes)
+	ui.Column(c.Key("body")).Grow(1).Basis(0).MinHeight(0).Background(p.card).BorderWidth(1, 0, 0, 0).BorderColor(p.hair).Children(func() {
+		u.provTable(c, p, pv, nodes)
+	})
+}
+
+// provHeader is the source's name, quota and when it was updated, its
+// actions, and under them what it is and what needs saying about it.
+func (u *UI) provHeader(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView) {
+	pr := &u.prov
+	busy := u.provBusy(pv)
+	ui.Column(c).Gap(6).Padding(14, 26, 12, 26).Children(func() {
+		ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+			// When the window is narrow, when it was updated goes under the
+			// name rather than squeezing it.
+			ui.Row(c).Wrap().GapX(12).GapY(4).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(0).Children(func() {
+				if pr.renaming == pv.ID {
+					in := ui.TextInput(c.Key("rename"), &pr.newName).Width(260).Padding(3, 8).Radius(p.r(7)).Background(p.card).
+						Border(1, p.ink).FontSize(18).FontWeight(700).Label(i18n.T("名称", "Name")).AutoFocus()
+					// Enter keeps the name, as moving the focus away does;
+					// Escape (the page's) goes back.
+					if in.Submitted() || in.FocusLeft() && pr.renaming == pv.ID {
+						u.provRename(pv.ID, pr.newName)
+					}
+					ui.Text(c, i18n.T("回车保存 · Esc 取消", "Enter to save · Esc to cancel")).FontSize(11).TextColor(p.mute).NoWrap()
+				} else {
+					name := ui.ButtonBase(c.Key("name")).Label(i18n.T("重命名", "Rename")).Tooltip(i18n.T("点击重命名", "Click to rename")).Shrink(1).MinWidth(0).MaxWidth(340)
+					name.OnClick(func() { pr.renaming, pr.newName = pv.ID, pv.Name }).Children(func() {
+						t := shimmer(disp(ui.Text(c, pv.Name), p).FontSize(24).FontWeight(700).TextColor(p.ink).SingleLine(), busy, p)
+						if name.Hovered() {
+							t.DottedUnderline()
+						}
+					})
+				}
+				u.provGauge(c, p, pv)
+				u.provMeta(c, p, pv, busy)
+			})
+			u.provActions(c, p, pv, busy)
+		})
+		u.provLines(c, p, pv, nodes)
+	})
+}
+
+// provGauge is the quota as a ring of what is left and the days to go;
+// pressed, it opens the numbers.
+func (u *UI) provGauge(c *ui.Context, p *pal, pv ProviderView) {
+	us := pv.Usage
+	if us == nil || us.Total <= 0 && us.Expire <= 0 {
+		return
+	}
+	pr := &u.prov
+	used := us.Upload + us.Download
+	frac := float32(1)
+	if us.Total > 0 {
+		frac = max(0, 1-float32(used)/float32(us.Total))
+	}
+	col := p.good
+	switch pv.Warn {
+	case provider.Expired, provider.Spent:
+		col = p.signal
+	case provider.Quota, provider.Expire:
+		col = p.warn
+	}
+	left, lcol := provLeft(p, pv)
+	b := ui.ButtonBase(c.Key("gauge")).Row().Gap(6).AlignItems(ui.Center).Padding(3, 8, 3, 4).Radius(p.r(99)).Shrink(0).
+		Label(i18n.T("剩余流量", "Data left")).Tooltip(i18n.T("剩余流量和到期时间", "Data left and expiry"))
+	if b.Hovered() || pr.gauge {
+		b.Background(p.hover)
+	}
+	b.OnClick(func() { pr.gauge = !pr.gauge }).Children(func() {
+		if us.Total > 0 {
+			ui.Box(c).Size(20, 20).Shrink(0).Draw(func(pt *ui.Painter, r ui.Rect) {
+				cx, cy, rad := r.X+r.W/2, r.Y+r.H/2, r.W/2-2
+				var ring, arc ui.Path
+				ring.Circle(cx, cy, rad)
+				pt.StrokePath(&ring, 3, p.hair)
+				if frac > 0 {
+					arc.Circle(cx, cy, rad)
+					arc.Trim(0, frac)
+					arc.Cap(ui.RoundCap)
+					pt.StrokePath(&arc, 3, col)
+				}
+			})
 		}
-		if pv.Chain != nil {
-			src += " · " + chainLine(pv.Chain)
-		}
-		ui.Text(c, src).FontSize(11.5).TextColor(p.mute).MaxLines(1)
+		ui.Text(c, left).FontSize(13).FontWeight(600).FontFeatures("tnum").TextColor(lcol).NoWrap()
+	})
+	ui.PopoverBase(c.Key("gauge-pop"), b, &pr.gauge, func(panel ui.Element) {
+		panel.AttachTo(b, ui.AnchorBottomStart, ui.AnchorTopStart).Margin(6, 0, 0, 0).Padding(14, 16).Radius(p.r(12)).
+			Background(p.sheet).Border(1, p.hair).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).Width(250)
+		ui.Column(c).Gap(10).Children(func() {
+			if us.Total > 0 {
+				ui.Row(c).Gap(4).AlignItems(ui.Baseline).Children(func() {
+					disp(ui.Text(c, fmtBytes(max(0, us.Total-used))), p).FontSize(22).FontWeight(700).TextColor(p.ink).NoWrap()
+					ui.Text(c, "/ "+fmtBytes(us.Total)).FontSize(12).TextColor(p.mute).NoWrap()
+				})
+				ui.Box(c).Height(4).Radius(p.r(2)).Background(p.hair).Children(func() {
+					ui.Box(c).WidthPercent(frac * 100).FillHeight().Radius(p.r(2)).Background(col)
+				})
+			}
+			kv := func(k, v string, vc ui.Color) {
+				ui.Row(c).Gap(12).Children(func() {
+					ui.Text(c, k).FontSize(12).TextColor(p.mute).NoWrap()
+					ui.Spacer(c)
+					ui.Text(c, v).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(vc).NoWrap()
+				})
+			}
+			if us.Total > 0 {
+				kv(i18n.T("剩余", "Left"), fmt.Sprintf("%d%%", int(frac*100+.5)), p.ink)
+				kv(i18n.T("已用", "Used"), fmtBytes(used), p.ink)
+			} else {
+				kv(i18n.T("流量", "Data"), i18n.T("不限流量", "Unlimited"), p.ink)
+			}
+			if us.Expire > 0 {
+				t := time.Unix(us.Expire, 0)
+				kv(i18n.T("到期", "Expires"), t.Format("2006-01-02"), p.ink)
+				kv(i18n.T("还剩", "Time left"), left, lcol)
+			} else {
+				kv(i18n.T("到期", "Expires"), i18n.T("不过期", "Never expires"), p.ink)
+			}
+		})
+	})
+}
+
+// provMeta is when a subscription was updated and how often it updates by
+// itself; what the others are needs no line.
+func (u *UI) provMeta(c *ui.Context, p *pal, pv ProviderView, busy bool) {
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
 		var meta string
 		switch {
 		case busy:
 			meta = i18n.T("正在更新…", "Updating…")
-		default:
-			count := max(pv.Nodes, len(nodes))
-			meta = nodesCount(count)
-			if pv.Kind == "subscription" || !pv.UpdatedAt.IsZero() {
-				meta += i18n.T(" · 更新于 ", " · updated ") + ago(pv.UpdatedAt)
+		case pv.Kind == "subscription" || !pv.UpdatedAt.IsZero():
+			meta = i18n.T("更新于 ", "Updated ") + ago(pv.UpdatedAt)
+		}
+		if us := pv.Usage; us == nil || us.Total <= 0 && us.Expire <= 0 {
+			if meta != "" {
+				meta += " · "
 			}
-			if !pv.Enabled {
-				meta += i18n.T(" · 已停用", " · disabled")
-			}
+			meta += i18n.T("不限流量 · 不过期", "Unlimited · never expires")
 		}
-		shimmer(ui.Text(c, meta).FontSize(11.5).TextColor(p.mute).MaxLines(1), busy, p)
-		if pv.Error != "" {
-			ui.Text(c, pv.Error).FontSize(11.5).TextColor(p.signal).MaxLines(2)
+		if meta != "" {
+			shimmer(ui.Text(c, meta).FontSize(12).TextColor(p.mute).NoWrap(), busy, p)
 		}
-		u.provRouting(c, p, pv)
-		provDialers(c, p, pv, nodes)
-	})
-}
-
-// provUsage is the quota: used of total, a bar, and the expiry.
-func provUsage(c *ui.Context, p *pal, pv ProviderView) {
-	ui.Column(c).Width(172).Gap(5).Children(func() {
-		us := pv.Usage
-		if us == nil || us.Total <= 0 && us.Expire <= 0 {
-			ui.Text(c, i18n.T("不限流量 · 不过期", "Unlimited · never expires")).FontSize(11).TextColor(p.mute)
-			return
-		}
-		col, strong := p.mute, p.ink
-		if pv.Warn != "" {
-			col, strong = p.warn, p.warn
-		}
-		used := us.Upload + us.Download
-		if us.Total > 0 {
-			ui.Row(c).Gap(4).AlignItems(ui.Baseline).Children(func() {
-				ui.Text(c, i18n.T("已用", "Used")).FontSize(11).TextColor(col)
-				ui.Text(c, fmtBytes(used)).FontSize(11).FontWeight(700).TextColor(strong)
-				ui.Text(c, "/ "+fmtBytes(us.Total)).FontSize(11).TextColor(col)
-			})
-			frac := min(1, float32(used)/float32(us.Total))
-			bar := p.ink
-			if pv.Warn == provider.Quota || pv.Warn == provider.Spent {
-				bar = p.warn
-			}
-			ui.Box(c).Height(3).Radius(p.r(2)).Background(p.hair).Children(func() {
-				ui.Box(c).WidthPercent(frac * 100).FillHeight().Radius(p.r(2)).Background(bar)
-			})
-		} else {
-			ui.Text(c, i18n.T("不限流量", "Unlimited")).FontSize(11).TextColor(col)
-		}
-		exp := i18n.T("不过期", "Never expires")
-		ecol := p.mute
-		if us.Expire > 0 {
-			exp = provExpiry(time.Unix(us.Expire, 0))
-			if pv.Warn == provider.Expire || pv.Warn == provider.Expired {
-				ecol = p.warn
-			}
-		}
-		ui.Text(c, exp).FontSize(11).TextColor(ecol)
-	})
-}
-
-func provExpiry(t time.Time) string {
-	d := time.Until(t)
-	switch {
-	case d <= 0:
-		return i18n.T("已过期", "Expired")
-	case d < 24*time.Hour:
-		return i18n.T("今天到期", "Expires today")
-	case d < 60*24*time.Hour:
-		return fmt.Sprintf(i18n.T("%d 天后到期", "Expires in %d days"), int((d+12*time.Hour).Hours()/24))
-	}
-	return fmt.Sprintf(i18n.T("%s 到期", "Expires %s"), t.Format("2006-01-02"))
-}
-
-// provHealth is one bar per node, fastest first (taller is faster, a
-// failed node a full bar in the signal color), over how many answered.
-// Untested nodes get no bars: a row of stubs says nothing. unresolved:
-// most of the failed ones failed because their names did not resolve.
-func provHealth(c *ui.Context, p *pal, nodes []NodeView, unresolved bool) {
-	var ns []NodeView
-	ok := 0
-	for _, n := range nodes {
-		if n.Tested {
-			ns = append(ns, n)
-			if n.Delay > 0 {
-				ok++
-			}
-		}
-	}
-	rank := func(n NodeView) int {
-		if n.Delay <= 0 {
-			return 1 << 19
-		}
-		return n.Delay
-	}
-	slices.SortStableFunc(ns, func(a, b NodeView) int { return rank(a) - rank(b) })
-	const most = 40
-	tested := len(ns)
-	if len(ns) > most {
-		ns = ns[:most]
-	}
-	ui.Column(c).Width(124).Gap(5).Tooltip(i18n.T("各节点延迟，从快到慢", "Each node's delay, fastest first")).Children(func() {
-		switch {
-		case len(nodes) == 0:
-			ui.Text(c, "—").FontSize(11).TextColor(p.faint)
-			return
-		case tested == 0:
-			ui.Text(c, i18n.T("未测速", "Not tested")).FontSize(11).TextColor(p.faint)
-			return
-		}
-		ui.Row(c).Height(16).Gap(2).AlignItems(ui.End).Children(func() {
-			for i, n := range ns {
-				h := float32(16)
-				if n.Delay > 0 {
-					h = max(3, 16-float32(n.Delay)/15)
-				}
-				b := ui.Box(c.Key(i)).Height(h).Radius(p.r(1)).Background(delayColor(p, n.Delay, true).Alpha(.8))
-				if len(ns) <= 16 {
-					b.Width(5)
-				} else {
-					b.Grow(1).Basis(0)
-				}
-			}
-		})
-		col := p.mute
-		if ok == 0 {
-			col = p.signal
-		}
-		ui.Text(c, fmt.Sprintf(i18n.T("%d/%d 可用", "%d/%d up"), ok, tested)).FontSize(11).TextColor(col).NoWrap()
-		if unresolved {
-			ui.Text(c.Key("names"), i18n.T("节点域名未解析", "Node names not resolved")).FontSize(11).TextColor(p.signal).NoWrap().
-				Tooltip(i18n.T("失败的节点大多是域名没有解析出来，可能要用这个 Provider 自己的 DNS：在 设置 › DNS › 节点域名策略 里为这些域名指定它的服务器",
-					"Most of the failed nodes' names did not resolve, so they may need this Provider's own DNS: give them its server in Settings › DNS › Policy for node names"))
+		if pv.Kind == "subscription" {
+			ui.Text(c, "·").FontSize(12).TextColor(p.faint).Shrink(0)
+			u.provAuto(c, p, pv)
 		}
 	})
 }
@@ -654,149 +880,358 @@ func provAutoWord(h int) string {
 
 // provAuto is the auto-update interval of a subscription.
 func (u *UI) provAuto(c *ui.Context, p *pal, pv ProviderView) {
-	ui.Row(c).Width(176).Justify(ui.End).Children(func() {
-		if pv.Kind != "subscription" {
-			return
-		}
-		cur := provAutoWord(pv.AutoUpdate)
-		hours := provAutoHours
-		if !slices.Contains(hours, max(0, pv.AutoUpdate)) {
-			hours = append(slices.Clone(hours), pv.AutoUpdate)
-		}
-		opts := make([]string, len(hours))
-		for i, h := range hours {
-			opts[i] = provAutoWord(h)
-		}
-		sel := ui.SelectBase(c.Key("auto"), &cur)
-		sel.Trigger.Row().Gap(5).Padding(5, 9).Radius(p.r(7)).Border(1, p.hair2).AlignItems(ui.Center).Label(i18n.T("自动更新", "Auto update")).Children(func() {
-			ui.Text(c, i18n.T("自动更新", "Auto-update")).FontSize(11.5).TextColor(p.mute).NoWrap()
-			ui.Text(c, cur).FontSize(12).FontWeight(600).TextColor(p.ink).NoWrap()
-			chevron(c, p.mute, false)
-		})
-		if sel.Open() {
-			u.prov.popup = true
-		}
-		if sel.Trigger.Hovered() || sel.Open() {
-			sel.Trigger.BorderColor(p.ink)
-		}
-		sel.Popup(func(panel ui.Element) {
-			panel.Margin(4, 0, 0, 0).Padding(4).Radius(p.r(9)).Background(p.sheet).Border(1, p.hair).
-				Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).MinWidth(130)
-			for _, o := range opts {
-				it := sel.Item(o).Padding(5, 10).Radius(p.r(6))
-				if it.Highlighted() {
-					it.Background(p.hair2)
+	cur := provAutoWord(pv.AutoUpdate)
+	hours := provAutoHours
+	if !slices.Contains(hours, max(0, pv.AutoUpdate)) {
+		hours = append(slices.Clone(hours), pv.AutoUpdate)
+	}
+	opts := make([]string, len(hours))
+	for i, h := range hours {
+		opts[i] = provAutoWord(h)
+	}
+	sel := ui.SelectBase(c.Key("auto"), &cur)
+	sel.Trigger.Row().Gap(5).Padding(3, 7).Radius(p.r(7)).Border(1, p.hair2).AlignItems(ui.Center).Shrink(0).Label(i18n.T("自动更新", "Auto update")).Children(func() {
+		ui.Text(c, i18n.T("自动更新", "Auto-update")).FontSize(11.5).TextColor(p.mute).NoWrap()
+		ui.Text(c, cur).FontSize(12).FontWeight(600).TextColor(p.ink).NoWrap()
+		chevron(c, p.mute, false)
+	})
+	if sel.Open() {
+		u.prov.popup = true
+	}
+	if sel.Trigger.Hovered() || sel.Open() {
+		sel.Trigger.BorderColor(p.ink)
+	}
+	sel.Popup(func(panel ui.Element) {
+		panel.Margin(4, 0, 0, 0).Padding(4).Radius(p.r(9)).Background(p.sheet).Border(1, p.hair).
+			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).MinWidth(130)
+		for _, o := range opts {
+			it := sel.Item(o).Padding(5, 10).Radius(p.r(6))
+			if it.Highlighted() {
+				it.Background(p.hair2)
+			}
+			it.Children(func() {
+				w := ui.Text(c, o).FontSize(12).TextColor(p.ink)
+				if o == provAutoWord(pv.AutoUpdate) {
+					w.FontWeight(700)
 				}
-				it.Children(func() {
-					w := ui.Text(c, o).FontSize(12).TextColor(p.ink)
-					if o == provAutoWord(pv.AutoUpdate) {
-						w.FontWeight(700)
+			})
+		}
+	})
+	if sel.Trigger.Changed() {
+		h := 0
+		if i := slices.Index(opts, cur); i >= 0 {
+			h = hours[i]
+		}
+		id := pv.ID
+		if u.app != nil {
+			u.do(func() error { return u.app.setAutoUpdate(id, h) })
+		}
+	}
+}
+
+// provActions are 更新 (or 重新读取), 测速, for a composite node 修改入口和
+// 落地, 更多 (with 分享 and 删除); then 启用, which off is 停用.
+func (u *UI) provActions(c *ui.Context, p *pal, pv ProviderView, busy bool) {
+	id := pv.ID
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(func() {
+		if pv.Enabled {
+			switch pv.Kind {
+			case "subscription":
+				label := i18n.T("更新", "Update")
+				b := u.provBtn(c.Key("update"), p, label, false)
+				b.OnClick(func() {
+					if u.app != nil && !busy {
+						u.do(func() error { return u.app.updateProvider(bg(), id) })
+					}
+				})
+			case "file":
+				u.provBtn(c.Key("reload"), p, i18n.T("重新读取", "Reload"), false).OnClick(func() {
+					if u.app != nil && !busy {
+						u.do(func() error { return u.app.reloadProvider(bg(), id) })
 					}
 				})
 			}
-		})
-		if sel.Trigger.Changed() {
-			h := 0
-			if i := slices.Index(opts, cur); i >= 0 {
-				h = hours[i]
-			}
-			id := pv.ID
-			if u.app != nil {
-				u.do(func() error { return u.app.setAutoUpdate(id, h) })
-			}
 		}
-	})
-}
-
-// provOpsW is the width of a row's actions: 测速, 更新 (or 重新读取)
-// and the chevron.
-const provOpsW = 176
-
-// provOps is the row's actions — 测速 its nodes, and 更新 a subscription
-// or 启用 a disabled source — and the chevron. 停用 and 删除 sit in the
-// open row.
-func (u *UI) provOps(c *ui.Context, p *pal, pv ProviderView, busy, open bool) {
-	id := pv.ID
-	ui.Row(c).Width(provOpsW).Gap(10).Justify(ui.End).AlignItems(ui.Center).Children(func() {
 		if pv.Enabled && pv.Nodes > 0 {
-			testing := u.pending("test-provider:" + id)
-			label := i18n.T("测速", "Test")
-			if testing {
-				label = i18n.T("测速中…", "Testing…")
-			}
-			b := u.provBtn(c.Key("test"), p, label, false).Disabled(testing).
-				Tooltip(provTestTip(pv))
-			b.OnClick(func() {
-				if u.app != nil && !testing {
-					u.do(func() error { return u.app.testProvider(bg(), id) })
-				}
-			})
+			u.provTestBtn(c, p, pv)
 		}
-		switch {
-		case !pv.Enabled:
-			u.provBtn(c.Key("toggle"), p, i18n.T("启用", "Enable"), false).OnClick(func() {
-				if u.app != nil {
-					u.do(func() error { return u.app.setProviderEnabled(id, true) })
-				}
-			})
-		case pv.Kind == "subscription":
-			u.provBtn(c.Key("update"), p, i18n.T("更新", "Update"), false).OnClick(func() {
-				if u.app != nil && !busy {
-					u.do(func() error { return u.app.updateProvider(bg(), id) })
-				}
-			})
-		case pv.Kind == "file":
-			u.provBtn(c.Key("reload"), p, i18n.T("重新读取", "Reload"), false).OnClick(func() {
-				if u.app != nil && !busy {
-					u.do(func() error { return u.app.reloadProvider(bg(), id) })
-				}
-			})
+		if pv.Chain != nil {
+			u.provBtn(c.Key("chain-edit"), p, i18n.T("修改入口和落地", "Change entry and landing"), false).OnClick(func() { u.provChainOpen(&pv) })
 		}
-		chevron(c, p.mute, open)
+		u.provMore(c, p, pv)
+		on := pv.Enabled
+		ui.Row(c.Key("enabled")).Gap(7).AlignItems(ui.Center).Margin(0, 0, 0, 4).
+			Tooltip(i18n.T("关掉就是停用：节点不参与路由组，设置都保留", "Off disables it: its nodes leave the route groups, its settings stay")).
+			Children(func() {
+				sw := toggle(c, p, &on).Label(i18n.T("启用", "Enabled"))
+				if on != pv.Enabled {
+					if !on && pv.Routing.InUse {
+						u.toast(i18n.T("这份配置的路由已停用，现在用的是 Bowel 路由。重新启用后恢复", "This config's routing has stopped and Bowel's is in use. It comes back when you enable the Provider"))
+					}
+					if u.app != nil {
+						u.do(func() error { return u.app.setProviderEnabled(id, on) })
+					}
+				}
+				_ = sw
+				word := i18n.T("启用", "Enabled")
+				if !pv.Enabled {
+					word = i18n.T("已停用", "Disabled")
+				}
+				ui.Text(c, word).FontSize(12).FontWeight(600).TextColor(p.ink2).NoWrap()
+			})
 	})
 }
 
-// provManage is 停用 (or 启用) and 删除, which asks to be pressed again.
-func (u *UI) provManage(c *ui.Context, p *pal, pv ProviderView) {
+// provMore is 更多: where the source comes from, whether its config's own
+// routing is used (仅使用节点 or 使用其提供配置, the one in use ticked),
+// 分享 and 删除.
+func (u *UI) provMore(c *ui.Context, p *pal, pv ProviderView) {
 	pr := &u.prov
 	id := pv.ID
-	toggle := i18n.T("停用", "Disable")
-	if !pv.Enabled {
-		toggle = i18n.T("启用", "Enable")
-	}
-	on := !pv.Enabled
-	u.provBtn(c.Key("toggle-btn"), p, toggle, false).OnClick(func() {
-		if pv.Routing.InUse {
-			u.toast(i18n.T("这份配置的路由已停用，现在用的是 Bowel 路由。重新启用后恢复", "This config's routing has stopped and Bowel's is in use. It comes back when you enable the Provider"))
+	r := pv.Routing
+	b := btnChevron(c.Key("more"), p, i18n.T("更多", "More"), false).Label(i18n.T("更多", "More"))
+	b.PopoverMenuButton(func(m *ui.Menu) {
+		m.MaxWidth(360)
+		if pv.Source != "" {
+			m.Item(provKindWord(pv.Kind) + " · " + pv.Source).Disabled(true)
+			m.Separator()
 		}
-		if u.app != nil {
-			u.do(func() error { return u.app.setProviderEnabled(id, on) })
+		if r.Problem == "" && r.Groups > 0 && pv.Enabled {
+			if m.Item(i18n.T("仅使用节点", "Use its nodes only")).Checked(!r.InUse).Chosen() && r.InUse {
+				u.useRouting("")
+			}
+			if m.Item(i18n.T("使用其提供配置", "Use its config")).
+				Subtitle(fmt.Sprintf(i18n.T("%d 个路由组、%d 条规则", "%d route groups, %d rules"), r.Groups, r.Rules)).
+				Checked(r.InUse).Chosen() && !r.InUse {
+				if len(u.shownSettings().Rules)+len(u.snap.RuleSets) > 0 {
+					pr.useID, pr.useOpen = id, true
+				} else {
+					pr.offer = ""
+					u.useRouting(id)
+				}
+			}
+			m.Separator()
 		}
-	})
-	asking := pr.confirm == id
-	del := i18n.T("删除", "Delete")
-	if asking {
-		del = i18n.T("确认删除", "Confirm delete")
-	}
-	u.provBtn(c.Key("delete"), p, del, asking).OnClick(func() {
-		if !asking {
-			pr.confirm, pr.confAt = id, c.Now()
-			return
+		if pv.Kind == "subscription" || pv.Kind == "link" {
+			if m.Item(i18n.T("分享", "Share")).Subtitle(i18n.T("二维码和链接", "QR code and link")).Chosen() {
+				u.provShareOpen(id)
+			}
 		}
-		pr.confirm = ""
-		if pr.open == id {
-			pr.open = ""
-		}
-		if pv.Routing.InUse {
-			u.toast(i18n.T("已改回 Bowel 路由", "Back on Bowel's routing"))
-		}
-		if u.app != nil {
-			u.do(func() error { return u.app.deleteProvider(id) })
+		if m.Item(i18n.T("删除", "Delete")).Danger().Chosen() {
+			pr.delID, pr.delOpen = id, true
 		}
 	})
 }
 
-// provBtn is btn, or a danger one asking to be pressed again.
+// provUseDialog asks before a config's routing is used, as it pauses the
+// user's own rules and rule sets.
+func (u *UI) provUseDialog(c *ui.Context, p *pal) {
+	pr := &u.prov
+	pv := u.providerView(pr.useID)
+	if pv.ID == "" {
+		pr.useOpen = false
+	}
+	rules, sets := len(u.shownSettings().Rules), len(u.snap.RuleSets)
+	ui.Modal(c.Key("use"), &pr.useOpen, func() {
+		id := pv.ID
+		ui.Column(c).Gap(12).Width(400).Children(func() {
+			ui.Text(c, fmt.Sprintf(i18n.T("使用「%s」提供的配置？", "Use the config of “%s”?"), pv.Name)).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(2)
+			ui.Text(c, fmt.Sprintf(i18n.T("按它的 %d 个路由组、%d 条规则分流。你的 %d 条规则和 %d 个规则集会暂停，改回「仅使用节点」后恢复。", "Traffic is sorted by its %d route groups and %d rules. Your %d rules and %d rule sets pause until you go back to its nodes only."), pv.Routing.Groups, pv.Routing.Rules, rules, sets)).
+				FontSize(12.5).LineHeight(1.45).TextColor(p.ink2)
+			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
+				ui.Spacer(c)
+				u.provBtn(c.Key("use-cancel"), p, i18n.T("取消", "Cancel"), false).OnClick(func() { pr.useOpen = false })
+				btn(c.Key("use-do"), p, i18n.T("确认使用", "Use it")).OnClick(func() {
+					pr.useOpen, pr.offer = false, ""
+					u.useRouting(id)
+				})
+			})
+		})
+	})
+}
+
+// provTarget is what 测速 can test the nodes on: a route's main target.
+type provTarget struct {
+	route, verb, host string
+}
+
+// provTargets are the routes' main targets, the default's first, each
+// once.
+func (u *UI) provTargets() []provTarget {
+	var out []provTarget
+	var urls []string
+	add := func(r RouteView) {
+		if r.ID == "" || r.Direct || r.Main.URL != "" && slices.Contains(urls, r.Main.URL) || slices.ContainsFunc(out, func(t provTarget) bool { return t.route == r.ID }) {
+			return
+		}
+		urls = append(urls, r.Main.URL)
+		verb := i18n.T("检测连通性", "Check connectivity")
+		if r.ID != routes.Default {
+			verb = fmt.Sprintf(i18n.T("%s可用性", "%s availability"), r.Name)
+		}
+		out = append(out, provTarget{route: r.ID, verb: verb, host: provHost(r.Main.URL)})
+	}
+	add(u.route(routes.Default))
+	for _, r := range u.snap.Routes {
+		add(r)
+	}
+	return out
+}
+
+// provTestBtn is 测速: a dropdown of what to test the nodes on, which
+// while the test runs is 停止.
+func (u *UI) provTestBtn(c *ui.Context, p *pal, pv ProviderView) {
+	pr := &u.prov
+	id := pv.ID
+	if u.pending("test-provider:" + id) {
+		b := ui.ButtonBase(c.Key("test")).Row().Gap(6).AlignItems(ui.Center).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair).Label(i18n.T("停止", "Stop"))
+		if b.Hovered() {
+			b.BorderColor(p.ink)
+		}
+		b.OnClick(func() {
+			if u.app != nil {
+				go u.app.stopProviderTest(id)
+			}
+		}).Children(func() {
+			ui.Box(c).Size(8, 8).Radius(p.r(2)).Background(p.signal).Shrink(0)
+			shimmer(p.word(c, i18n.T("停止", "Stop")).FontSize(12).FontWeight(500).TextColor(p.ink).NoWrap(), true, p)
+		})
+		return
+	}
+	b := btnChevron(c.Key("test"), p, i18n.T("测速", "Test"), pr.testOpen).Tooltip(provTestTip(pv))
+	if pr.testOpen {
+		b.BorderColor(p.ink)
+	}
+	b.OnClick(func() { pr.testOpen = !pr.testOpen })
+	ui.PopoverBase(c.Key("test-pop"), b, &pr.testOpen, func(panel ui.Element) {
+		panel.AttachTo(b, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0).Padding(4).Radius(p.r(10)).
+			Background(p.sheet).Border(1, p.hair).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).Width(330)
+		cur := pr.tid
+		if cur == "" {
+			cur = routes.Default
+		}
+		for _, t := range u.provTargets() {
+			it := ui.ButtonBase(c.Key("t:"+t.route)).Row().Gap(8).AlignItems(ui.Baseline).Padding(8, 10).Radius(p.r(6)).Label(t.verb)
+			if it.Hovered() {
+				it.Background(p.hover)
+			}
+			route := t.route
+			it.OnClick(func() {
+				pr.testOpen = false
+				pr.tid = route
+				if route == routes.Default {
+					pr.tid = ""
+				}
+				if u.app != nil {
+					u.do(func() error { return u.app.testProviderOn(bg(), id, route) })
+				}
+			}).Children(func() {
+				ui.Text(c, t.verb).FontSize(12.5).FontWeight(600).TextColor(p.ink).NoWrap()
+				ui.Text(c, t.host).FontSize(11.5).TextColor(p.mute).SingleLine().Grow(1).Basis(0).MinWidth(0)
+				mark := ui.Text(c, "✓").FontSize(12).TextColor(p.good).Width(12)
+				if t.route != cur {
+					mark.Opacity(0)
+				}
+			})
+		}
+		ui.Column(c).Gap(3).Padding(8, 10, 5, 10).Margin(4, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
+			n := fmt.Sprintf(i18n.T("测 %d 个节点", "Tests %d nodes"), pv.Nodes)
+			if h := len(pv.Hidden); h > 0 {
+				n += fmt.Sprintf(i18n.T("，不使用的 %d 个不测", "; the %d not in use are skipped"), h)
+			}
+			ui.Text(c, n).FontSize(11.5).TextColor(p.mute)
+			ui.Text(c, i18n.T("列表里看得到的节点会自动测连通性", "Nodes on screen are checked for connectivity by themselves")).FontSize(11.5).TextColor(p.mute)
+		})
+	})
+}
+
+// provLines are what the source is, and what needs saying about it: its
+// error, the routing its config brings, nodes that can't connect, names
+// that don't resolve, a composite node's entry now.
+func (u *UI) provLines(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView) {
+	// Where it comes from is in 更多; a composite node's line says what it
+	// is made of and the entry now.
+	if pv.Chain != nil {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, provKindWord(pv.Kind)+" · "+chainLine(pv.Chain)).FontSize(11.5).TextColor(p.mute).SingleLine().Shrink(1)
+			now := "—"
+			for _, n := range nodes {
+				if n.Entry != "" {
+					now = n.Entry
+				}
+			}
+			ui.Row(c).Gap(4).AlignItems(ui.Baseline).Shrink(0).Tooltip(i18n.T("新连接从这个节点进；已经打开的连接还走它们打开时的入口", "New connections go in by this node; open ones keep the entry they were opened with")).Children(func() {
+				ui.Text(c, i18n.T("当前入口", "Current entry")).FontSize(11.5).TextColor(p.mute).NoWrap()
+				ui.Text(c, now).FontSize(11.5).FontWeight(600).TextColor(p.ink2).NoWrap()
+			})
+		})
+	}
+	if pv.Error != "" {
+		ui.Text(c, pv.Error).FontSize(11.5).TextColor(p.signal).MaxLines(2)
+	}
+	u.provRouting(c, p, pv, false)
+	provDialers(c, p, pv, nodes)
+	if pv.Enabled && pv.NamesUnresolved {
+		ui.Text(c.Key("names"), i18n.T("节点域名未解析", "Node names not resolved")).FontSize(11.5).TextColor(p.signal).NoWrap().
+			Tooltip(i18n.T("失败的节点大多是域名没有解析出来，可能要用这个 Provider 自己的 DNS：在 设置 › DNS › 节点域名策略 里为这些域名指定它的服务器",
+				"Most of the failed nodes' names did not resolve, so they may need this Provider's own DNS: give them its server in Settings › DNS › Policy for node names"))
+	}
+}
+
+// provDeleteDialog is 删除's question: what goes with the source, what it
+// does to the routes, and that 启用 off only sets it aside.
+func (u *UI) provDeleteDialog(c *ui.Context, p *pal) {
+	pr := &u.prov
+	pv := u.providerView(pr.delID)
+	if pv.ID == "" {
+		pr.delOpen = false
+	}
+	ui.Modal(c.Key("delete"), &pr.delOpen, func() {
+		id := pv.ID
+		ui.Column(c).Gap(12).Width(400).Children(func() {
+			ui.Text(c, fmt.Sprintf(i18n.T("删除「%s」？", "Delete “%s”?"), pv.Name)).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(2)
+			ui.Text(c, fmt.Sprintf(i18n.T("它的 %s会一起移除，删除后要重新添加才能找回。只想暂时不用，关掉「启用」就行。", "Its %s go with it, and only adding it again brings them back. To set it aside for now, turn “Enabled” off."), nodesCount(pv.Nodes))).
+				FontSize(12.5).LineHeight(1.45).TextColor(p.ink2)
+			var hits []string
+			for _, r := range u.snap.Routes {
+				if r.Node != "" && providerOf(r.Node) == id {
+					hits = append(hits, fmt.Sprintf(i18n.T("「%s」正在用它的 %s，会换到别的节点", "“%s” uses its %s and will move to another node"), r.Name, u.nodeDisplay(r.Node)))
+				}
+			}
+			if pv.Routing.InUse {
+				hits = append(hits, i18n.T("正在使用它的路由组，删除后改回 Bowel 路由", "Its route groups are in use; deleting goes back to Bowel's routing"))
+			}
+			ui.Column(c).Gap(5).Padding(10, 12).Radius(p.r(8)).Background(p.hair2).Children(func() {
+				if len(hits) == 0 {
+					ui.Text(c, i18n.T("没有路由组正在用它的节点，删除不影响现在的流量。", "No route group uses its nodes now; deleting doesn't change current traffic.")).FontSize(12).TextColor(p.mute)
+					return
+				}
+				ui.Text(c, i18n.T("会影响", "This affects")).FontSize(10.5).FontWeight(600).LetterSpacing(.8).TextColor(p.mute)
+				for i, h := range hits {
+					ui.Text(c.Key(i), h).FontSize(12).TextColor(p.ink)
+				}
+			})
+			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
+				ui.Spacer(c)
+				u.provBtn(c.Key("del-cancel"), p, i18n.T("取消", "Cancel"), false).OnClick(func() { pr.delOpen = false })
+				u.provBtn(c.Key("del-do"), p, i18n.T("删除", "Delete"), true).OnClick(func() {
+					pr.delOpen = false
+					if pr.open == id {
+						pr.open = ""
+					}
+					if pv.Routing.InUse {
+						u.toast(i18n.T("已改回 Bowel 路由", "Back on Bowel's routing"))
+					}
+					if u.app != nil {
+						u.do(func() error { return u.app.deleteProvider(id) })
+					}
+				})
+			})
+		})
+	})
+}
+
+// provBtn is btn, or a danger one.
 func (u *UI) provBtn(c *ui.Context, p *pal, label string, danger bool) ui.Element {
 	b := ui.ButtonBase(c).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair).Label(label)
 	col := p.ink
@@ -808,267 +1243,6 @@ func (u *UI) provBtn(c *ui.Context, p *pal, label string, danger bool) ui.Elemen
 		b.BorderColor(p.ink)
 	}
 	return b.Children(func() { p.word(c, label).FontSize(12).FontWeight(500).TextColor(col).NoWrap() })
-}
-
-// ---- A provider's nodes ----
-
-func (u *UI) provNodes(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView) {
-	pr := &u.prov
-	cols := func(cells ...func()) {
-		widths := []float32{22, 0, 0, 100, 0, 64, 64, 26}
-		grow := []float32{0, 1.4, 1.2, 0, 1, 0, 0, 0}
-		for i, cell := range cells {
-			e := ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0)
-			if widths[i] > 0 {
-				e.Width(widths[i])
-			} else {
-				e.Grow(grow[i]).Basis(0)
-			}
-			if i >= 5 {
-				e.Justify(ui.End)
-			}
-			e.Children(cell)
-		}
-	}
-	head := func(s string) func() {
-		return func() { ui.Text(c, s).FontSize(10.5).FontWeight(600).LetterSpacing(.8).TextColor(p.mute) }
-	}
-	ui.Row(c).Gap(12).Padding(9, 0, 7, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
-		cols(func() {}, head(i18n.T("节点", "Node")), head(i18n.T("出口位置", "Exit location")), head(i18n.T("协议", "Protocol")), head(i18n.T("被哪些路由使用", "Used by routes")), head("Ping"), head("URL"), func() {})
-	})
-	if len(nodes) == 0 {
-		msg := i18n.T("这个来源还没有节点。", "This source has no nodes yet.")
-		if !pv.Enabled {
-			msg = i18n.T("已停用：启用后它的节点会出现在这里。", "Disabled: enable it and its nodes show up here.")
-		} else if pv.Error != "" {
-			msg = i18n.T("没有拿到节点：", "Couldn't get nodes: ") + pv.Error
-		}
-		ui.Text(c, msg).FontSize(12).TextColor(p.mute).Padding(10, 0)
-	}
-	for _, n := range nodes {
-		row := ui.Row(c.Key(n.Name)).Gap(12).Padding(7, 0).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2)
-		// Every row is laid out, however many: only those the list has
-		// room for are on screen, as the last frame placed them. A frame
-		// that is the first to lay a row out marks it a frame later, which
-		// a shown window has every second.
-		if b := row.Bounds(); b.H > 0 && b.Y < pr.view.Y+pr.view.H && b.Y+b.H > pr.view.Y {
-			u.see(n.Name, u.route("default").Main.URL)
-			u.seePing(n.Name)
-		}
-		row.Children(func() {
-			cols(
-				func() { flagBadge(c, p, nodeFlag(n), 11) },
-				func() {
-					ui.Text(c, n.Display).FontSize(12.5).FontWeight(700).TextColor(p.ink).MaxLines(1).Shrink(1)
-					if n.MissingDialer != "" {
-						ui.Text(c, fmt.Sprintf(i18n.T("经 %s", "via %s"), n.MissingDialer)).FontSize(11).TextColor(p.signal).NoWrap().Shrink(0)
-					}
-				},
-				func() {
-					place := ui.Text(c, placeName(n)).FontSize(12).TextColor(p.ink2).MaxLines(1).Shrink(1)
-					if net := exitNet(n.Where); net != "" {
-						place.Tooltip(net)
-					}
-					locTag(c, p, n.Where.Source)
-				},
-				func() { ui.Text(c, n.Type).FontSize(12).TextColor(p.mute).MaxLines(1) },
-				func() { u.provUsedBy(c, p, n.Name) },
-				func() {
-					if n.Composite {
-						ui.Text(c, "—").FontSize(12).TextColor(p.faint).Tooltip(i18n.T("复合节点不测 Ping：流量先到入口，Ping 落地测不到它走的路。看右边的延迟", "A composite node has no ping: its traffic goes to the entry first, which a ping of the landing doesn't measure. See the delay"))
-						return
-					}
-					ui.Text(c, fmtMs(n.Ping, n.Ping > 0)).FontSize(12).FontWeight(600).TextColor(delayColor(p, n.Ping, n.Ping > 0)).NoWrap()
-				},
-				func() {
-					if p.timedOut(n.Delay, n.Tested) {
-						failTag(c, p, fmtDelay(n), 11)
-						return
-					}
-					ui.Text(c, fmtDelay(n)).FontSize(12).FontWeight(600).TextColor(delayColor(p, n.Delay, n.Tested)).NoWrap()
-				},
-				func() {
-					if n.Composite {
-						return // it is the one node: 删除 takes it
-					}
-					label := i18n.T("移除这个节点", "Remove this node")
-					iconBtn(c.Key("hide"), p, "×", 15, label).Tooltip(label).Margin(-6, -6, -6, 0).OnClick(func() { u.provHide(n.Name, n.Display) })
-				},
-			)
-		})
-	}
-	if more := pv.Nodes - len(nodes); more > 0 && len(nodes) > 0 {
-		ui.Row(c).Gap(12).Padding(7, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
-			ui.Box(c).Width(22)
-			ui.Text(c, fmt.Sprintf(i18n.T("还有 %d 个节点…", "%d more nodes…"), more)).FontSize(12).TextColor(p.mute)
-		})
-	}
-	u.provHidden(c, p, pv)
-	// The source, and the name.
-	ui.Row(c).Gap(8).Padding(10, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, i18n.T("来源", "Source")).FontSize(12).TextColor(p.mute)
-		src := pv.Source
-		if src == "" {
-			src = map[string]string{"link": i18n.T("粘贴的节点链接", "Pasted node links"), "file": i18n.T("本地文件", "Local file")}[pv.Kind]
-		}
-		if pv.Chain != nil {
-			src = chainLine(pv.Chain)
-		}
-		ui.Text(c, src).Font("SF Mono, Menlo").FontSize(11.5).TextColor(p.ink2).MaxLines(1).Grow(1).Basis(0).MinWidth(0)
-		if pr.renaming == pv.ID {
-			in := ui.TextInput(c.Key("rename"), &pr.newName).Width(220).Padding(4, 9).Radius(p.r(7)).Background(p.card).
-				Border(1, p.ink).FontSize(12.5).Label(i18n.T("名称", "Name")).AutoFocus()
-			// Enter keeps the name, as moving the focus away does; Escape
-			// (the page's) goes back.
-			if in.Submitted() || in.FocusLeft() && pr.renaming == pv.ID {
-				u.provRename(pv.ID, pr.newName)
-			}
-			ui.Text(c, i18n.T("回车保存 · Esc 取消", "Enter to save · Esc to cancel")).FontSize(11).TextColor(p.mute).NoWrap()
-			return
-		}
-		if pv.Kind == "subscription" || pv.Kind == "link" {
-			u.provBtn(c.Key("copy-btn"), p, provCopyWord(pv.Kind), false).OnClick(func() {
-				text, err := u.provShareText(pv.ID)
-				if err != nil {
-					u.toasts = append(u.toasts, err.Error())
-					return
-				}
-				c.WriteClipboard(text)
-				u.toasts = append(u.toasts, i18n.T("已复制", "Copied ")+provCopyWhat(pv.Kind))
-			})
-			u.provBtn(c.Key("qr-btn"), p, i18n.T("二维码", "QR code"), false).OnClick(func() { u.provShareOpen(pv.ID) })
-		}
-		if pv.Chain != nil {
-			u.provBtn(c.Key("chain-edit"), p, i18n.T("修改入口和落地", "Change entry and landing"), false).OnClick(func() { u.provChainOpen(&pv) })
-		}
-		u.provBtn(c.Key("rename-btn"), p, i18n.T("重命名", "Rename"), false).OnClick(func() {
-			pr.renaming, pr.newName = pv.ID, pv.Name
-		})
-		ui.Box(c).Width(1).Height(18).Margin(0, 4).Background(p.hair)
-		u.provManage(c, p, pv)
-	})
-}
-
-// provUsedBy lists the routes that use node, as many as its column has
-// room for, the rest in a +N that names them all when pointed at, so a
-// narrow window doesn't push the names over the Ping column (issue 265).
-func (u *UI) provUsedBy(c *ui.Context, p *pal, node string) {
-	var used []RouteView
-	for _, r := range u.snap.Routes {
-		if r.Node != "" && r.Node == node {
-			used = append(used, r)
-		}
-	}
-	if len(used) == 0 {
-		ui.Text(c, "—").FontSize(12).TextColor(p.faint)
-		return
-	}
-	box := ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(0).Clip()
-	room := box.LayoutBounds().W
-	// The room is the last frame's: when it changed, as a window being
-	// made narrower changes it, one more frame fits the chips to it.
-	if room > 0 && room != u.prov.usedW {
-		u.prov.usedW = room
-		c.Invalidate()
-	}
-	shown := fitChips(room, len(used), func(i int) float32 {
-		w, _ := c.MeasureText(0, ui.Span{Text: used[i].Name, Size: 12})
-		return 8 + 5 + w // the swatch, the gap, the name
-	}, func(n int) float32 {
-		w, _ := c.MeasureText(0, ui.Span{Text: fmt.Sprintf("+%d", n), Size: 11, Weight: 600})
-		return w + 12 // its padding
-	})
-	box.Children(func() {
-		for _, r := range used[:shown] {
-			ui.Row(c.Key(r.ID)).Gap(5).AlignItems(ui.Center).Shrink(0).Children(func() {
-				swatch(c, p.routeColor(r.ID), 8)
-				ui.Text(c, r.Name).FontSize(12).TextColor(p.ink).NoWrap()
-			})
-		}
-		if rest := len(used) - shown; rest > 0 {
-			names := make([]string, len(used))
-			for i, r := range used {
-				names[i] = r.Name
-			}
-			ui.Text(c.Key("more"), fmt.Sprintf("+%d", rest)).FontSize(11).FontWeight(600).TextColor(p.ink2).NoWrap().Shrink(0).
-				Padding(1, 6).Radius(p.r(99)).Background(p.hair2).Tooltip(strings.Join(names, i18n.T("、", ", ")))
-		}
-	})
-}
-
-// fitChips is how many of n chips, chip(i) wide and 6 apart, fit in room,
-// with a more(rest) wide +N after them for the rest. It is all of them
-// when they fit, or before the room is known; at least none.
-func fitChips(room float32, n int, chip func(int) float32, more func(int) float32) int {
-	const gap = 6
-	if room <= 0 {
-		return n
-	}
-	ws := make([]float32, n)
-	total := float32(0)
-	for i := range n {
-		ws[i] = chip(i)
-		total += ws[i]
-		if i > 0 {
-			total += gap
-		}
-	}
-	if total <= room {
-		return n
-	}
-	used := float32(0)
-	for k := range n {
-		next := used + ws[k]
-		if k > 0 {
-			next += gap
-		}
-		if next+gap+more(n-k-1) > room {
-			return k
-		}
-		used = next
-	}
-	return n
-}
-
-// provHide removes node (its full name) from its provider. It can be
-// brought back from the list of removed nodes, so it doesn't ask first.
-func (u *UI) provHide(node, shown string) {
-	if u.app == nil {
-		return
-	}
-	u.do(func() error {
-		picked, err := u.app.hideNode(node, true)
-		if err != nil {
-			return err
-		}
-		msg := fmt.Sprintf(i18n.T("已移除 %s，订阅更新后也不会回来", "Removed %s; it stays removed when the subscription updates"), shown)
-		if len(picked) > 0 {
-			msg += fmt.Sprintf(i18n.T("。手动选了它的路由组：%s", ". Route groups that picked it by hand: %s"), strings.Join(picked, i18n.T("、", ", ")))
-		}
-		u.toast(msg)
-		return nil
-	})
-}
-
-// provHidden lists the nodes the user removed from pv, each with 恢复.
-func (u *UI) provHidden(c *ui.Context, p *pal, pv ProviderView) {
-	if len(pv.Hidden) == 0 {
-		return
-	}
-	ui.Column(c.Key("hidden")).Gap(2).Padding(10, 0, 4, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
-		ui.Text(c, fmt.Sprintf(i18n.T("已移除的节点 · %d", "Removed nodes · %d"), len(pv.Hidden))).FontSize(10.5).FontWeight(600).LetterSpacing(.8).TextColor(p.mute)
-		for _, name := range pv.Hidden {
-			node := name + core.NodeSep + pv.ID
-			ui.Row(c.Key("hidden:"+name)).Gap(12).Padding(4, 0).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, name).FontSize(12.5).TextColor(p.mute).MaxLines(1).Grow(1).Basis(0).MinWidth(0)
-				u.provBtn(c.Key("restore"), p, i18n.T("恢复", "Restore"), false).OnClick(func() {
-					if u.app != nil {
-						u.do(func() error { _, err := u.app.hideNode(node, false); return err })
-					}
-				})
-			})
-		}
-	})
 }
 
 func (u *UI) provRename(id, name string) {
@@ -1127,4 +1301,81 @@ func nodesCount(n int) string {
 		return "1 node"
 	}
 	return fmt.Sprintf("%d nodes", n)
+}
+
+// provExpiry is when a quota expires, in words.
+func provExpiry(t time.Time) string {
+	d := time.Until(t)
+	switch {
+	case d <= 0:
+		return i18n.T("已过期", "Expired")
+	case d < 24*time.Hour:
+		return i18n.T("今天到期", "Expires today")
+	case d < 60*24*time.Hour:
+		return fmt.Sprintf(i18n.T("%d 天后到期", "Expires in %d days"), int((d+12*time.Hour).Hours()/24))
+	}
+	return fmt.Sprintf(i18n.T("%s 到期", "Expires %s"), t.Format("2006-01-02"))
+}
+
+// provHide takes node (its full name) out of use, or brings it back: route
+// groups don't pick a node out of use, and it stays out when the
+// subscription updates. Brought back by a tick, so it doesn't ask first.
+func (u *UI) provHide(node, shown string) {
+	if u.app == nil {
+		return
+	}
+	u.do(func() error {
+		picked, err := u.app.hideNode(node, true)
+		if err != nil {
+			return err
+		}
+		msg := fmt.Sprintf(i18n.T("已移除 %s，订阅更新后也不会回来", "Removed %s; it stays removed when the subscription updates"), shown)
+		if len(picked) > 0 {
+			msg += fmt.Sprintf(i18n.T("。手动选了它的路由组：%s", ". Route groups that picked it by hand: %s"), strings.Join(picked, i18n.T("、", ", ")))
+		}
+		u.toast(msg)
+		return nil
+	})
+}
+
+// provRestore brings back node (its full name) taken out of use.
+func (u *UI) provRestore(node string) {
+	if u.app != nil {
+		u.do(func() error { _, err := u.app.hideNode(node, false); return err })
+	}
+}
+
+// provHideMany takes nodes out of use or brings them back, together.
+func (u *UI) provHideMany(nodes []string, hide bool) {
+	if u.app == nil || len(nodes) == 0 {
+		return
+	}
+	u.do(func() error {
+		picked, err := u.app.hideNodes(nodes, hide)
+		if err != nil {
+			return err
+		}
+		if hide {
+			msg := fmt.Sprintf(i18n.T("已移除 %d 个节点，订阅更新后也不会回来", "Removed %d nodes; they stay removed when the subscription updates"), len(nodes))
+			if len(picked) > 0 {
+				msg += fmt.Sprintf(i18n.T("。手动选了它们的路由组：%s", ". Route groups that picked them by hand: %s"), strings.Join(picked, i18n.T("、", ", ")))
+			}
+			u.toast(msg)
+		}
+		return nil
+	})
+}
+
+// provNodeName is the full name of node name of provider id.
+func provNodeName(id, name string) string { return name + core.NodeSep + id }
+
+// provRegionName is a country's name, by its code.
+func provRegionName(cc string) string {
+	if cc == "" {
+		return i18n.T("位置未知", "Unknown location")
+	}
+	if pl, ok := geo.Country(cc); ok {
+		return geo.Display(pl.City)
+	}
+	return cc
 }
