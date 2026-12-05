@@ -221,7 +221,12 @@ func (t *tui) view() []string {
 		}
 		tabs += label + "   "
 	}
-	h := t.h - 6 // the page's lines
+	footer, detail := t.footer()
+	h := t.h - 6                    // the page's lines
+	showDivider := detail && h >= 3 // after the divider, keep the header and one data row
+	if showDivider {
+		h--
+	}
 	var body []string
 	switch {
 	case t.help:
@@ -233,7 +238,8 @@ func (t *tui) view() []string {
 	default:
 		body = t.pageLines(h)
 	}
-	out := []string{clip(head, t.w), "", clip(tabs, t.w), t.paint(gray, strings.Repeat("─", t.w))}
+	divider := t.paint(gray, strings.Repeat("─", t.w))
+	out := []string{clip(head, t.w), "", clip(tabs, t.w), divider}
 	for i := 0; i < h; i++ {
 		if i < len(body) {
 			out = append(out, clip(body[i], t.w))
@@ -241,27 +247,52 @@ func (t *tui) view() []string {
 			out = append(out, "")
 		}
 	}
-	// The last two lines: what is being typed, asked or said, then the keys.
-	return append(out, clip(t.footer(), t.w), clip(t.hintBar(), t.w))
+	if showDivider {
+		out = append(out, divider)
+	}
+	// The last lines: what is being typed, asked or said, then the keys.
+	return append(out, clip(footer, t.w), clip(t.hintBar(), t.w))
 }
 
 // footer is the line above the keys: what is being typed or asked, what
-// is under way, or what just happened.
-func (t *tui) footer() string {
+// is under way, or what just happened. The second result says whether the
+// text is the selected setting's detail.
+func (t *tui) footer() (string, bool) {
 	switch {
 	case t.input != nil:
-		return " " + t.paint(bold, t.input.label+": ") + string(t.input.buf) + "█  " + t.paint(gray, i18n.T("回车确认 · Esc 取消", "Enter to confirm · Esc to cancel"))
+		return " " + t.paint(bold, t.input.label+": ") + string(t.input.buf) + "█  " + t.paint(gray, i18n.T("回车确认 · Esc 取消", "Enter to confirm · Esc to cancel")), false
 	case t.confirm != nil:
-		return " " + t.paint(yellow, t.confirm.msg) + "  " + t.paint(bold, "Y") + t.paint(gray, " / n")
+		return " " + t.paint(yellow, t.confirm.msg) + "  " + t.paint(bold, "Y") + t.paint(gray, " / n"), false
 	case t.busy != "":
-		return " " + t.paint(gray, t.busy)
+		return " " + t.paint(gray, t.busy), false
 	case t.msg != "" && time.Since(t.msgAt) < 6*time.Second:
 		if t.msgErr {
-			return " " + t.paint(red, "✗ "+t.msg)
+			return " " + t.paint(red, "✗ "+t.msg), false
 		}
-		return " " + t.paint(green, "✓ ") + t.msg
+		return " " + t.paint(green, "✓ ") + t.msg, false
 	}
-	return ""
+	if detail := t.selectedSettingDetail(); detail != "" {
+		return " " + detail, true
+	}
+	return "", false
+}
+
+// selectedSettingDetail is the settings row's key and short description.
+// Overlays and pages other than Settings leave the footer to their own
+// messages; a key without a description stands on its own.
+func (t *tui) selectedSettingDetail() string {
+	if t.tab != tabSettings || t.help || t.choose != nil || t.pick != nil {
+		return ""
+	}
+	i := t.sel[tabSettings]
+	if i < 0 || i >= len(t.setKeys) {
+		return ""
+	}
+	key := t.setKeys[i]
+	if about := settingAbout(key); about != "" {
+		return key + " · " + about
+	}
+	return key
 }
 
 // hint is a key and what it does, for the bar at the bottom.
@@ -569,24 +600,41 @@ func (t *tui) pageLines(h int) []string {
 		table([]string{i18n.T("名称", "Name"), i18n.T("类型", "Kind"), i18n.T("节点", "Nodes"), i18n.T("流量", "Traffic"), i18n.T("到期", "Expires"), i18n.T("更新于", "Updated"), i18n.T("状态", "State")},
 			rows, i18n.T("还没有 Provider。按 a 添加。", "No Providers yet. Press a to add one."), h)
 	case tabSettings:
+		nameWidth, valueWidth, choicesWidth := settingColumnBudgets(t.w)
+		heads := []string{
+			clip(i18n.T("设置", "Setting"), nameWidth),
+			clip(i18n.T("值", "Value"), valueWidth),
+			clip(i18n.T("可选值", "Choices"), choicesWidth),
+		}
 		var rows [][]cell
 		for _, k := range t.setKeys {
-			v := plain(t.set.Settings[k])
-			if dispWidth(v) > 48 {
-				v = clip(v, 48)
-			}
+			raw := plain(t.set.Settings[k])
+			v := clip(raw, valueWidth)
 			val := t2(v)
-			switch v {
+			switch raw {
 			case "true":
 				val.color = green
 			case "false":
 				val.color = gray
 			}
-			rows = append(rows, []cell{t2(k), val, {strings.Join(t.set.Choices[k], " | "), gray}})
+			choices := clip(strings.Join(t.set.Choices[k], " | "), choicesWidth)
+			rows = append(rows, []cell{t2(clip(settingName(k), nameWidth)), val, {choices, gray}})
 		}
-		table([]string{i18n.T("设置", "Setting"), i18n.T("值", "Value"), i18n.T("可选值", "Choices")}, rows, "", h)
+		table(heads, rows, "", h)
 	}
 	return out
+}
+
+// settingColumnBudgets divides the settings table's width among its three
+// display columns independently. A long enum or value must not push the
+// name out of view; each column keeps a useful prefix on a narrow terminal.
+// One column is the row marker and two spaces separate each pair.
+func settingColumnBudgets(w int) (name, value, choices int) {
+	available := max(w-5, 3)
+	name = max(available*2/5, 1)
+	value = max(available/4, 1)
+	choices = max(available-name-value, 1)
+	return name, value, choices
 }
 
 // t2 is t, where a *tui is called t.
