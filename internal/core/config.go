@@ -18,6 +18,10 @@ import (
 	"github.com/oboo/moho/internal/routes"
 )
 
+// TunFD is the descriptor of a TUN device the system made for the core,
+// which then makes none of its own; 0 where the core makes it (desktops).
+var TunFD int
+
 // LocalDNSPort is where the core's resolver listens on this Mac, when it
 // has one and devices on the LAN don't use it. A development build moves
 // it, to run beside the released app.
@@ -470,6 +474,20 @@ func BuildConfig(in Input) ([]byte, error) {
 		}
 		if o.TunDevice != "" {
 			tun["device"] = o.TunDevice
+		}
+		if TunFD > 0 {
+			// The system made the device (Android's VpnService) and routes
+			// to it: the core reads the descriptor it was handed.
+			tun["file-descriptor"] = TunFD
+			tun["auto-route"], tun["auto-detect-interface"], tun["strict-route"] = false, false, false
+			delete(tun, "device")
+			// The core's own sockets go around the VPN, so the system stack,
+			// which answers TCP from a socket of its own on the device's
+			// address, can't: gvisor answers inside the core. The address
+			// and DNS are the ones VpnService gave the device.
+			tun["stack"], tun["mtu"] = "gvisor", 1500
+			tun["inet4-address"] = []string{"198.18.0.1/30"}
+			tun["dns-hijack"] = []string{"any:53"}
 		}
 		if len(dev.TunExclude) > 0 {
 			tun["route-exclude-address"] = dev.TunExclude

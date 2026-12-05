@@ -60,10 +60,8 @@ func TestAnaDetail(t *testing.T) {
 		}
 		// The app's answer counts from when it started.
 		sp := fixtureSpent(24 * time.Hour)
-		sp.Since = time.Date(2026, 12, 4, 9, 30, 0, 0, time.Local)
-		if time.Now().Before(sp.Since.Add(time.Hour)) {
-			sp.Since = time.Now().Add(-time.Hour)
-		}
+		// Inside the 24 hours, whatever day the test runs on.
+		sp.Since = time.Now().Add(-3 * time.Hour).Truncate(time.Minute)
 		u.home.ana.spent = sp
 		tt.Frame()
 		tt.Advance(time.Second)
