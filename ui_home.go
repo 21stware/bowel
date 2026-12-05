@@ -2272,7 +2272,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			// Ping, with the recent tests as dots under it: one column, not
 			// two, so the name keeps the room.
 			ui.Column(c).Width(nodeColW).Shrink(0).Gap(4).AlignItems(ui.End).Children(func() {
-				ui.Text(c, fmtMs(n.Ping, n.Ping > 0)).FontSize(12).FontFeatures("tnum").NoWrap().TextColor(delayColor(p, n.Ping, n.Ping > 0))
+				ui.Text(c, fmtMs(n.Ping, n.Ping > 0)).FontSize(12).FontFeatures("tnum").Width(nodeColW).NoWrap().TextAlign(ui.End).TextColor(delayColor(p, n.Ping, n.Ping > 0))
 				if testing {
 					ui.Box(c).Size(36, 5).Radius(p.r(2.5)).Background(sub.Alpha(.2))
 				} else {
