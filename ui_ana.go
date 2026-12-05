@@ -17,14 +17,24 @@ import (
 // by route, by exit and by site. The map's pane is one element in every
 // view, so it grows and shrinks with the cell rather than being drawn anew.
 func (u *UI) anaCell(c *ui.Context, p *pal, v string, box ui.Rect) ui.Element {
+	phone := onPhone(c)
+	if v == "expanded" && phone {
+		return u.anaPhone(c, p, box)
+	}
 	mh := box.H
 	if v == "expanded" {
 		mh = max(min(box.H, 300), box.H*.7)
 	}
 	return ui.Column(c.Key("ana")).Fill().Children(func() {
-		ui.Box(c.Key("map-pane")).Height(mh).Shrink(0).
-			Transition(ui.ElementTransition{Animation: &motion, Size: true}).
-			Children(func() { u.mapCell(c, p, v, ui.Rect{X: box.X, Y: box.Y, W: box.W, H: mh}) })
+		pane := ui.Box(c.Key("map-pane")).Shrink(0)
+		if phone {
+			// Folding back from the phone's page, a pane of its own: it
+			// shrinks from the height it had there (phonePaneH).
+			pane.Height(u.phonePaneH(pane, v, mh))
+		} else {
+			pane.Height(mh).Transition(ui.ElementTransition{Animation: &motion, Size: true})
+		}
+		pane.Children(func() { u.mapCell(c, p, v, ui.Rect{X: box.X, Y: box.Y, W: box.W, H: mh}) })
 		if v != "expanded" {
 			return
 		}
@@ -40,12 +50,64 @@ func (u *UI) anaCell(c *ui.Context, p *pal, v string, box ui.Rect) ui.Element {
 	})
 }
 
+// anaPhone is the expanded 分析 at a phone's width: one page that
+// scrolls, the map over the traffic and 明细, each a column of its own.
+//
+// It opens as the desktop's does: the map grows from the height it had on
+// the board, laid out at its final size, and 明细 fades in under it a
+// moment later.
+func (u *UI) anaPhone(c *ui.Context, p *pal, box ui.Rect) ui.Element {
+	mh := min(max(box.H*.42, 220), 340)
+	return ui.Scroll(c.Key("ana")).Fill().Children(func() {
+		ui.Column(c).Children(func() {
+			pane := ui.Box(c.Key("map-pane")).Shrink(0).Clip()
+			pane.Height(u.phonePaneH(pane, "expanded", mh)).
+				Children(func() { u.mapCell(c, p, "expanded", ui.Rect{X: box.X, Y: box.Y, W: box.W, H: mh}) })
+			ui.Box(c).Height(1).Shrink(0).Background(p.hair)
+			// Last in the column, so its fade covers nothing after it.
+			in := ui.Column(c.Key("ana-detail")).Shrink(0).Padding(14, anaPhonePad, 22, anaPhonePad)
+			open := motion
+			open.Delay = 110 * time.Millisecond
+			if u.home.ana.fresh {
+				in.Jump("open", 0)
+			}
+			in.Opacity(in.AnimateTo("open", 1, open)).Children(func() {
+				u.speedDetail(c, p)
+				u.anaDetail(c, p, box.W-2*anaPhonePad)
+			})
+		})
+	})
+}
+
+// phonePaneH is the height of the map's pane at a phone's width, moving to
+// target. The pane is a new element when the view changes (the board's
+// column, the expanded page's scroll), so it starts from the height the
+// last view's pane had rather than at its target.
+func (u *UI) phonePaneH(pane ui.Element, v string, target float32) float32 {
+	a := &u.home.ana
+	a.fresh = a.paneView != v
+	if a.fresh && a.paneH > 0 {
+		pane.Jump("h", a.paneH)
+	}
+	a.paneView = v
+	a.paneH = pane.AnimateTo("h", target, motion)
+	return a.paneH
+}
+
+// anaPhonePad is the phone's margin of 明细.
+const anaPhonePad = 16
+
 // anaState is what the expanded 分析 remembers: the range chosen, and what
 // the app last said that range carried.
 type anaState struct {
 	rng   int // an index of anaRanges
 	spent Spent
 	at    time.Time // when spent was asked for
+	// At a phone's width (phonePaneH): the view the map's pane was last
+	// drawn in, its height then, and whether this frame is a new view's.
+	paneView string
+	paneH    float32
+	fresh    bool
 }
 
 var anaRanges = []time.Duration{time.Minute, 10 * time.Minute, time.Hour, 24 * time.Hour}
@@ -85,36 +147,66 @@ func (u *UI) anaDetail(c *ui.Context, p *pal, w float32) {
 	t := u.tick
 	a := &u.home.ana
 	sp, ok := u.spentNow()
-	ui.Row(c.Key("ana-head")).Gap(12).Margin(18, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Baseline).Grow(1).Shrink(1).MinWidth(0).Children(func() {
-			kicker(c, p, fmt.Sprintf(i18n.T("明细 · 今日 ↓ %s ↑ %s · 本月 ↓ %s", "Details · Today ↓ %s ↑ %s · This month ↓ %s"), fmtBytes(t.TodayDown), fmtBytes(t.TodayUp), fmtBytes(t.MonthDown))).Shrink(1).MinWidth(0)
-			// The ledger lives in memory: a range longer than the app has
-			// been counting says where it starts.
+	phone := onPhone(c)
+	if phone {
+		// The words over the range: on a phone they don't fit side by side.
+		ui.Column(c.Key("ana-head")).Gap(8).Margin(18, 0, 0, 0).Shrink(0).Children(func() {
+			kicker(c, p, i18n.T("明细", "Details"))
+			ui.Text(c, fmt.Sprintf(i18n.T("今日 ↓ %s ↑ %s · 本月 ↓ %s", "Today ↓ %s ↑ %s · This month ↓ %s"), fmtBytes(t.TodayDown), fmtBytes(t.TodayUp), fmtBytes(t.MonthDown))).
+				FontSize(13).FontFeatures("tnum").TextColor(p.ink2)
 			if ok && sp.Since.After(time.Now().Add(-sp.Range+time.Minute)) {
-				ui.Text(c, fmt.Sprintf(i18n.T("从 %s 开始计", "Counted from %s"), sp.Since.Format("15:04"))).FontSize(11).TextColor(p.mute).NoWrap().Shrink(0).
-					Tooltip(i18n.T("Bowel 启动后才开始按时间记录流量", "Bowel records traffic by time only since it started"))
+				ui.Text(c, fmt.Sprintf(i18n.T("从 %s 开始计", "Counted from %s"), sp.Since.Format("15:04"))).FontSize(12).TextColor(p.mute)
 			}
+			actSeg(c.Key("ana-range"), p, &a.rng, anaRangeLabels()).AlignSelf(ui.Start)
 		})
-		actSeg(c.Key("ana-range"), p, &a.rng, anaRangeLabels()).Shrink(0)
-	})
+	} else {
+		ui.Row(c.Key("ana-head")).Gap(12).Margin(18, 0, 0, 0).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Gap(10).AlignItems(ui.Baseline).Grow(1).Shrink(1).MinWidth(0).Children(func() {
+				kicker(c, p, fmt.Sprintf(i18n.T("明细 · 今日 ↓ %s ↑ %s · 本月 ↓ %s", "Details · Today ↓ %s ↑ %s · This month ↓ %s"), fmtBytes(t.TodayDown), fmtBytes(t.TodayUp), fmtBytes(t.MonthDown))).Shrink(1).MinWidth(0)
+				// The ledger lives in memory: a range longer than the app has
+				// been counting says where it starts.
+				if ok && sp.Since.After(time.Now().Add(-sp.Range+time.Minute)) {
+					ui.Text(c, fmt.Sprintf(i18n.T("从 %s 开始计", "Counted from %s"), sp.Since.Format("15:04"))).FontSize(11).TextColor(p.mute).NoWrap().Shrink(0).
+						Tooltip(i18n.T("Bowel 启动后才开始按时间记录流量", "Bowel records traffic by time only since it started"))
+				}
+			})
+			actSeg(c.Key("ana-range"), p, &a.rng, anaRangeLabels()).Shrink(0)
+		})
+	}
+	// section is one of 明细's tables: side by side they share the width;
+	// on a phone each is as tall as its rows, one under another.
+	section := func(key string) ui.Element {
+		if phone {
+			return ui.Column(c.Key(key)).Shrink(0)
+		}
+		return ui.Column(c.Key(key)).Grow(1).Basis(0).MinWidth(0)
+	}
 	byRoute := func() {
-		ui.Column(c.Key("ana-routes")).Grow(1).Basis(0).MinWidth(0).Children(func() {
+		section("ana-routes").Children(func() {
 			kicker(c, p, i18n.T("按分组", "By group"))
 			u.anaRoutes(c, p, sp)
 		})
 	}
 	byPlace := func() {
-		ui.Column(c.Key("ana-places")).Grow(1).Basis(0).MinWidth(0).Children(func() {
+		section("ana-places").Children(func() {
 			kicker(c, p, i18n.T("按出口", "By exit"))
 			u.anaPlaces(c, p)
 		})
 	}
-	if w >= 720 {
+	if w >= 720 && !phone {
 		ui.Row(c.Key("ana-grid")).Gap(26).Margin(14, 0, 0, 0).AlignItems(ui.Start).Children(func() { byRoute(); byPlace() })
 	} else {
-		ui.Column(c.Key("ana-grid")).Gap(18).Margin(14, 0, 0, 0).Children(func() { byRoute(); byPlace() })
+		grid := ui.Column(c.Key("ana-grid")).Gap(18).Margin(14, 0, 0, 0)
+		if phone {
+			grid.Shrink(0)
+		}
+		grid.Children(func() { byRoute(); byPlace() })
 	}
-	ui.Column(c.Key("ana-hosts")).Margin(20, 0, 0, 0).Children(func() {
+	hosts := ui.Column(c.Key("ana-hosts")).Margin(20, 0, 0, 0)
+	if phone {
+		hosts.Shrink(0)
+	}
+	hosts.Children(func() {
 		kicker(c, p, i18n.T("流量最多的网站", "Busiest sites"))
 		u.anaHostRows(c, p, sp, ok)
 	})
@@ -122,7 +214,11 @@ func (u *UI) anaDetail(c *ui.Context, p *pal, w float32) {
 
 // anaRow is a line of 明细's tables.
 func anaRow(c *ui.Context, p *pal, key string) ui.Element {
-	return ui.ButtonBase(c.Key(key)).Row().Gap(10).Height(30).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2)
+	b := ui.ButtonBase(c.Key(key)).Row().Gap(10).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2)
+	if onPhone(c) {
+		return b.MinHeight(48) // a finger's row, as tall as its lines
+	}
+	return b.Height(30)
 }
 
 func anaNote(c *ui.Context, p *pal, text string) {
@@ -152,6 +248,7 @@ func (u *UI) anaRoutes(c *ui.Context, p *pal, sp Spent) {
 	for _, v := range sp.ByRoute {
 		peak = max(peak, v)
 	}
+	phone := onPhone(c)
 	ui.Column(c).Margin(6, 0, 0, 0).Children(func() {
 		for _, r := range u.snap.Routes {
 			rid := r.ID
@@ -161,6 +258,13 @@ func (u *UI) anaRoutes(c *ui.Context, p *pal, sp Spent) {
 			}
 			if b.Hovered() {
 				b.Background(p.hover)
+			}
+			if phone {
+				// Two lines: the name and what it carried; under them the
+				// bar, what it carries now and its node's delay.
+				b.Column().AlignItems(ui.Stretch).Gap(6).Padding(8, 0).Justify(ui.Center)
+				b.Children(func() { u.anaRoutePhone(c, p, r, sp, peak) })
+				continue
 			}
 			b.Children(func() {
 				swatch(c, p.routeColor(rid), 8).Shrink(0)
@@ -184,6 +288,34 @@ func (u *UI) anaRoutes(c *ui.Context, p *pal, sp Spent) {
 				anaDelay(c, p, n, ok && !r.Direct)
 			})
 		}
+	})
+}
+
+// anaRoutePhone is a row of 按分组 on a phone, in two lines.
+func (u *UI) anaRoutePhone(c *ui.Context, p *pal, r RouteView, sp Spent, peak int64) {
+	rid := r.ID
+	ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+		swatch(c, p.routeColor(rid), 8).Shrink(0)
+		ui.Text(c, r.Name).FontSize(14).FontWeight(650).TextColor(p.ink).Grow(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
+		val := fmtBytes(sp.ByRoute[rid])
+		if r.Reject {
+			val = fmt.Sprintf(i18n.T("拦截 %d 次", "Blocked %d×"), sp.Blocked)
+		}
+		ui.Text(c, val).FontSize(13.5).FontFeatures("tnum").TextColor(p.ink).NoWrap().Shrink(0)
+	})
+	ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(0, 0, 0, 18).Children(func() {
+		share := float32(0)
+		if !r.Reject {
+			share = float32(sp.ByRoute[rid]) / float32(peak) * 100
+		}
+		ui.Box(c).Grow(1).Shrink(1).MinWidth(24).Height(4).Radius(p.r(2)).Background(p.hair2).Children(func() {
+			ui.Box(c).WidthPercent(share).FillHeight().Radius(p.r(2)).Background(p.routeColor(rid))
+		})
+		if !r.Reject {
+			ui.Text(c, "↓ "+fmtRate(u.tick.ByRoute[rid])).FontSize(12).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
+		}
+		n, ok := u.node(r.Node)
+		anaDelay(c, p, n, ok && !r.Direct)
 	})
 }
 
@@ -276,14 +408,27 @@ func (u *UI) anaHostRows(c *ui.Context, p *pal, sp Spent, ok bool) {
 		return
 	}
 	ui.Column(c).Margin(6, 0, 0, 0).Children(func() {
+		phone := onPhone(c)
 		for i, h := range sp.Hosts {
+			col := p.faint
+			where := h.App
+			if h.Route != "" {
+				col = p.routeColor(h.Route)
+				where += " · " + u.route(h.Route).Name
+			}
+			if phone {
+				// Two lines: the site and its bytes; under them who and which route.
+				ui.Column(c.Key(i)).Gap(3).Padding(8, 0).MinHeight(52).Justify(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
+					ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+						swatch(c, col, 8).Shrink(0)
+						ui.Text(c, h.Host).FontSize(14).FontWeight(650).TextColor(p.ink).Grow(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
+						ui.Text(c, fmtBytes(h.Bytes)).FontSize(13.5).FontFeatures("tnum").TextColor(p.ink).NoWrap().Shrink(0)
+					})
+					ui.Text(c, where).FontSize(12.5).TextColor(p.mute).MaxLines(1).Ellipsis("…").Padding(0, 0, 0, 18)
+				})
+				continue
+			}
 			ui.Row(c.Key(i)).Gap(10).Height(30).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
-				col := p.faint
-				where := h.App
-				if h.Route != "" {
-					col = p.routeColor(h.Route)
-					where += " · " + u.route(h.Route).Name
-				}
 				swatch(c, col, 8).Shrink(0)
 				ui.Text(c, h.Host).FontSize(12.5).FontWeight(650).TextColor(p.ink).Width(220).Shrink(1).MinWidth(60).MaxLines(1).Ellipsis("…").Tooltip(h.Host)
 				ui.Text(c, where).FontSize(11.5).TextColor(p.mute).Grow(1).Shrink(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")

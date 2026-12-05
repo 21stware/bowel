@@ -47,9 +47,10 @@ type activityUI struct {
 
 	// Devices: the query, the filter (all, online, offline) and the one
 	// whose comings and goings show.
-	devQ    string
-	devSt   int
-	devOpen string
+	devQ     string
+	devSt    int
+	devOpen  string
+	devConds []actCond
 
 	// Connections: the words typed in the filter, its conditions, and
 	// the status they are seen in.
@@ -78,11 +79,28 @@ type activityUI struct {
 
 	// Logs. errSeen is the last line seen on the logs: the errors after it
 	// are new, and the head says so.
-	level   int // index in actLevels
-	logQ    string
-	errSeen int64
+	level    int // index in actLevels
+	logQ     string
+	logConds []actCond
+	errSeen  int64
 
 	paused bool
+
+	// The phone's layout (ui_activity_phone.go): whether the page is at a
+	// phone's width this frame, and its sheets: a connection's detail (open
+	// names it), a line of the log (logOpen names it), the sort, the
+	// address tester.
+	phone               bool
+	connSheet, logSheet bool
+	testSheet           bool
+	// searching says the dock's search has the focus; qGen is bumped by
+	// its 取消, to drop it.
+	searching bool
+	qGen      int
+	logOpen   int64
+	// What the sheets showed last, which they keep showing as they go away.
+	shownConn Conn
+	shownLog  LogLine
 
 	// Data, written only on the main thread.
 	conns   []Conn
@@ -456,6 +474,10 @@ func (u *UI) activityPage(c *ui.Context, p *pal) {
 	if a.logTab {
 		a.errSeen = a.lastSeq // the errors on the screen are seen
 	}
+	if a.phone = onPhone(c); a.phone {
+		u.actPhonePage(c, p) // ui_activity_phone.go
+		return
+	}
 	// Escape closes an open connection's detail; with none open it puts
 	// the window away (view). An open popover of the filter closes first.
 	if a.open != "" && !a.pop {
@@ -493,7 +515,7 @@ func (a *activityUI) newErrors() int {
 
 // showErrors opens the logs on their errors.
 func (a *activityUI) showErrors() {
-	a.logTab, a.devTab, a.logQ = true, false, ""
+	a.logTab, a.devTab, a.logQ, a.logConds = true, false, "", nil
 	a.level = slices.IndexFunc(actLevels, func(l struct{ id, zh, en, tag string }) bool { return l.id == "error" })
 }
 
@@ -861,10 +883,36 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 		return func() { ui.Text(c, s).Font(actMono).FontSize(11.5).TextColor(col) }
 	}
 	host := actHost(cn)
-	ui.Column(c.Key("detail")).Padding(12, 18, 16, 26).Background(p.paper2).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).
-		Transition(ui.ElementTransition{Animation: &motion, Enter: &ui.Motion{Collapse: true, Opacity: 0}}).ClipY().
-		Children(func() {
-			ui.Row(c).Gap(18).Children(func() {
+	// On a phone it is a sheet's (ui_activity_phone.go): one column, the
+	// pairs over the buttons, which wrap.
+	phone := a.phone
+	if phone {
+		kv = func(rows func(pair func(k string, v func()))) {
+			ui.Grid(c).ColumnTracks(ui.FitContent(), ui.Fr(1)).GapX(12).GapY(8).MinWidth(0).Children(func() {
+				rows(func(k string, v func()) {
+					ui.Text(c, k).FontSize(13).TextColor(p.mute).NoWrap()
+					ui.Box(c).MinWidth(0).Children(v)
+				})
+			})
+		}
+		mono = func(s string, col ui.Color) func() {
+			return func() { ui.Text(c, s).Font(actMono).FontSize(12.5).TextColor(col).Selectable() }
+		}
+	}
+	box := ui.Column(c.Key("detail"))
+	if phone {
+		box.Padding(4, 16, 16, 16)
+	} else {
+		box.Padding(12, 18, 16, 26).Background(p.paper2).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).
+			Transition(ui.ElementTransition{Animation: &motion, Enter: &ui.Motion{Collapse: true, Opacity: 0}}).ClipY()
+	}
+	box.Children(func() {
+		inner := ui.Row(c).Gap(18)
+		if phone {
+			inner.Column().Gap(14).AlignItems(ui.Stretch)
+		}
+		inner.Children(func() {
+			left := func() {
 				kv(func(pair func(string, func())) {
 					if fromDev {
 						pair(i18n.T("来源", "Source"), mono(dev+" · "+cn.Source, p.ink))
@@ -885,6 +933,8 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 						pair(i18n.T("开始", "Started"), mono(cn.Start.Format("15:04:05"), p.ink))
 					}
 				})
+			}
+			right := func() {
 				kv(func(pair func(string, func())) {
 					rule := cn.Rule
 					if cn.Payload != "" {
@@ -898,7 +948,12 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 								mineTag(c, p)
 							}
 							if group, svc, ok := u.ruleHome(cn); ok {
-								ui.ButtonBase(c.Key("see-rule")).Shrink(0).OnClick(func() { u.openRoutes(group, svc) }).Children(func() {
+								ui.ButtonBase(c.Key("see-rule")).Shrink(0).OnClick(func() {
+									u.openRoutes(group, svc)
+									if phone { // the sheet is the activity page's, which goes
+										a.open = ""
+									}
+								}).Children(func() {
 									ui.Text(c, i18n.T("查看", "View")).FontSize(11.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
 								})
 							}
@@ -925,7 +980,22 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 						pair(i18n.T("错误", "Error"), mono(msg, p.signal))
 					}
 				})
-				ui.Column(c).Gap(6).MinWidth(96).Shrink(0).Children(func() {
+			}
+			actions := func() {
+				var acts ui.Element
+				if phone {
+					acts = ui.Row(c).Wrap().Gap(8)
+				} else {
+					acts = ui.Column(c).Gap(6).MinWidth(96).Shrink(0)
+				}
+				// leave is what a button that shows another list does on a
+				// phone too: the sheet goes, so the list is in sight.
+				leave := func() {
+					if phone {
+						a.open = ""
+					}
+				}
+				acts.Children(func() {
 					if cn.Status == "active" {
 						b := ui.ButtonBase(c.Key("kill")).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair).OnClick(func() { a.close(u, []string{cn.ID}) })
 						if b.Hovered() {
@@ -943,19 +1013,30 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 						u.toasts = append(u.toasts, i18n.T("已复制 ", "Copied ")+host)
 					})
 					if fromDev {
-						btn(c.Key("only-dev"), p, i18n.T("只看这台设备", "Only this device")).OnClick(func() { a.showConnsOf("src", cn.Source) })
+						btn(c.Key("only-dev"), p, i18n.T("只看这台设备", "Only this device")).OnClick(func() { a.showConnsOf("src", cn.Source); leave() })
 					} else if cn.App != "" {
-						btn(c.Key("only-app"), p, i18n.T("只看这个应用", "Only this app")).OnClick(func() { a.showConnsOf("app", cn.App) })
+						btn(c.Key("only-app"), p, i18n.T("只看这个应用", "Only this app")).OnClick(func() { a.showConnsOf("app", cn.App); leave() })
 					}
-					btn(c.Key("logs"), p, i18n.T("相关日志", "Related logs")).OnClick(func() { a.relatedLogs(host) })
+					btn(c.Key("logs"), p, i18n.T("相关日志", "Related logs")).OnClick(func() { a.relatedLogs(host); leave() })
 				})
-			})
-			// A connection that failed or was refused shows the log's lines
-			// about its host here, so its reason is in sight.
-			if cn.Status == "failed" || cn.Status == "blocked" {
-				u.actInlineLogs(c, p, host)
+			}
+			// On a phone the buttons come first, in sight as the sheet opens.
+			if phone {
+				actions()
+				left()
+				right()
+			} else {
+				left()
+				right()
+				actions()
 			}
 		})
+		// A connection that failed or was refused shows the log's lines
+		// about its host here, so its reason is in sight.
+		if cn.Status == "failed" || cn.Status == "blocked" {
+			u.actInlineLogs(c, p, host)
+		}
+	})
 }
 
 // relatedLogs opens the logs on the lines about host, of every level.
@@ -1029,18 +1110,142 @@ func (u *UI) actChain(c *ui.Context, p *pal, cn Conn) {
 
 func (a *activityUI) filteredLogs() []LogLine {
 	lv := actLevels[min(max(a.level, 0), len(actLevels)-1)].id
-	q := strings.ToLower(strings.TrimSpace(a.logQ))
 	var out []LogLine
 	for _, l := range a.logs {
-		if lv != "" && actLevel(l.Level) != lv {
-			continue
+		if (lv == "" || actLevel(l.Level) == lv) && a.logKept(l) {
+			out = append(out, l)
 		}
-		if q != "" && !strings.Contains(strings.ToLower(l.Text), q) {
-			continue
-		}
-		out = append(out, l)
 	}
 	return out
+}
+
+// logKept says whether the log's words and conditions keep l, whatever
+// its level.
+func (a *activityUI) logKept(l LogLine) bool {
+	text := strings.ToLower(l.Text)
+	return actWordsMatch(text, a.logQ) && actCondsHold(a.logConds, func(f, v string) bool { return actLogHas(f, l, text, v) })
+}
+
+// The log's fields: what kind of line it is, as its [TCP] says, and the
+// apps and route groups it names.
+var actLogFields = []actField{
+	{"kind", "类型", "Kind", []string{"kind", "type", "类型"}},
+	{"app", "应用", "App", []string{"app", "应用"}},
+	{"route", "路由组", "Route", []string{"route", "group", "路由", "路由组"}},
+}
+
+// actLogOther is the kind of a line without a [TCP] or the like.
+const actLogOther = "other"
+
+// actLogKind is the kind a line's leading [TCP], [UDP] or [DNS] says.
+func actLogKind(text string) string {
+	if strings.HasPrefix(text, "[") {
+		if i := strings.IndexByte(text, ']'); i > 1 && i <= 8 {
+			return strings.ToUpper(text[1:i])
+		}
+	}
+	return actLogOther
+}
+
+// actLogHas says whether l, whose text in lower case is text, has value v
+// of field: its kind, or an app or route group it names.
+func actLogHas(field string, l LogLine, text, v string) bool {
+	switch field {
+	case "kind":
+		return actLogKind(l.Text) == v
+	case "app", "route":
+		return strings.Contains(text, strings.ToLower(v))
+	}
+	return false
+}
+
+// levelCounts are the lines the log's filter keeps at each level, and in
+// all: the level control's numbers.
+func (a *activityUI) levelCounts() map[string]int {
+	m := map[string]int{}
+	for _, l := range a.logs {
+		if a.logKept(l) {
+			m[actLevel(l.Level)]++
+			m[""]++
+		}
+	}
+	return m
+}
+
+// logCount is how many lines have value v of field.
+func (a *activityUI) logCount(field, v string) int {
+	n := 0
+	for _, l := range a.logs {
+		if actLogHas(field, l, strings.ToLower(l.Text), v) {
+			n++
+		}
+	}
+	return n
+}
+
+// actLogSrc is the log's filter. Its apps and route groups are those the
+// lines name.
+func (u *UI) actLogSrc() *actSrc {
+	a := &u.act
+	s := &actSrc{
+		key: "log-", q: &a.logQ, conds: &a.logConds, fields: actLogFields,
+		count:    a.logCount,
+		countFmt: func(n int) string { return fmt.Sprintf(i18n.T("%d 行", "%d lines"), n) },
+		label:    i18n.T("筛选日志", "Filter the log"),
+		example:  i18n.T("也可以直接在框里输入，比如 kind:dns 或 app:arc", "Or type in the bar, as kind:dns or app:arc"),
+		note: func(f string) string {
+			if f == "app" || f == "route" {
+				return i18n.T("提到它的行", "The lines that name it")
+			}
+			return ""
+		},
+		swatch: u.actRouteSwatch("route", true),
+	}
+	s.options = func(field string) []actOpt {
+		var out []actOpt
+		named := func(v string) {
+			if v != "" && !slices.ContainsFunc(out, func(o actOpt) bool { return o.v == v }) && a.logCount(field, v) > 0 {
+				out = append(out, actOpt{v, v})
+			}
+		}
+		switch field {
+		case "kind":
+			var kinds []string
+			for _, l := range a.logs {
+				if k := actLogKind(l.Text); !slices.Contains(kinds, k) {
+					kinds = append(kinds, k)
+				}
+			}
+			sort.Strings(kinds) // 其他 last
+			if i := slices.Index(kinds, actLogOther); i >= 0 {
+				kinds = append(slices.Delete(kinds, i, i+1), actLogOther)
+			}
+			for _, k := range kinds {
+				label := k
+				if k == actLogOther {
+					label = i18n.T("其他", "Other")
+				}
+				out = append(out, actOpt{k, label})
+			}
+		case "app":
+			var apps []string
+			for _, c := range a.conns {
+				if c.App != "" && !slices.Contains(apps, c.App) {
+					apps = append(apps, c.App)
+				}
+			}
+			sort.Slice(apps, func(i, j int) bool { return strings.ToLower(apps[i]) < strings.ToLower(apps[j]) })
+			for _, v := range apps {
+				named(v)
+			}
+		case "route":
+			for _, r := range u.snap.Routes {
+				named(r.Name)
+			}
+		}
+		return out
+	}
+	return s
 }
 
 // actLevel folds the names a level goes by into the four of actLevels.
@@ -1056,26 +1261,24 @@ func actLevel(s string) string {
 	return "info"
 }
 
-// actSearchDress dresses a tab's search as the connections' filter is, at the
-// same place, so that switching tabs moves nothing.
-func actSearchDress(f ui.Element, p *pal) ui.Element {
-	return f.Height(34).Radius(p.r(9)).Background(p.card).Border(1, p.hair)
-}
-
 func (u *UI) actLogBar(c *ui.Context, p *pal) {
 	a := &u.act
-	ui.Row(c).Gap(14).Padding(10, 26, 8, 26).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
-		actSearchDress(ui.SearchField(c.Key("lq"), &a.logQ).Placeholder(i18n.T("搜索日志", "Search logs")).Label(i18n.T("搜索日志", "Search logs")), p).Grow(1)
-		labels := make([]string, len(actLevels))
-		for i, l := range actLevels {
-			labels[i] = i18n.T(l.zh, l.en)
-		}
-		actSeg(c.Key("level"), p, &a.level, labels)
-		lines := a.filteredLogs()
-		b := btn(c.Key("export"), p, fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines))).
-			Tooltip(i18n.T("导出现在列出的行：当前的级别和搜索都算在内", "Exports the lines listed now: the level and the search as they are")).
-			Disabled(len(lines) == 0)
-		b.OnClick(func() { u.actExportLogs(lines) })
+	s := u.actLogSrc()
+	lines := a.filteredLogs()
+	counts := a.levelCounts()
+	u.actBar(c, p, s, nil, func() {
+		actResultLine(c, p, s, len(lines), i18n.T("行日志", "log lines"), func() {
+			b := btn(c.Key("export"), p, fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines))).
+				Tooltip(i18n.T("导出现在列出的行：当前的级别和筛选都算在内", "Exports the lines listed now: the level and the filter as they are")).
+				Disabled(len(lines) == 0).Shrink(0)
+			b.OnClick(func() { u.actExportLogs(lines) })
+		}, func() {
+			labels := make([]string, len(actLevels))
+			for i, l := range actLevels {
+				labels[i] = i18n.T(l.zh, l.en) + " " + strconv.Itoa(counts[l.id])
+			}
+			actSeg(c.Key("level"), p, &a.level, labels).Shrink(0)
+		})
 	})
 }
 
@@ -1086,13 +1289,25 @@ func (u *UI) actExportLogs(lines []LogLine) {
 		fmt.Fprintf(&b, "%s %-4s %s\n", l.Time.Format("2006-01-02 15:04:05"), actLogTag(l.Level), l.Text)
 	}
 	text, n := b.String(), len(lines)
+	name := "bowel-log-" + time.Now().Format("2006-01-02-150405") + ".log"
 	go func() {
-		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-			Parent: u.win, Title: i18n.T("导出日志", "Export log"),
-			DefaultPath: "bowel-log-" + time.Now().Format("2006-01-02-150405") + ".log",
-		})
-		if err == nil && path != "" {
-			err = os.WriteFile(path, []byte(text), 0o644)
+		var path string
+		var err error
+		if onAndroid {
+			// A phone's app has no path into another's folders: the file is
+			// made in bowel's own, and the system's picker takes a copy.
+			tmp := filepath.Join(u.app.dataDir, name)
+			if err = os.WriteFile(tmp, []byte(text), 0o644); err == nil {
+				path, err = mygo.Dialog.SaveCopy(tmp, name)
+				os.Remove(tmp)
+			}
+		} else {
+			path, err = mygo.Dialog.Save(mygo.SaveDialogOptions{
+				Parent: u.win, Title: i18n.T("导出日志", "Export log"), DefaultPath: name,
+			})
+			if err == nil && path != "" {
+				err = os.WriteFile(path, []byte(text), 0o644)
+			}
 		}
 		switch {
 		case err != nil:
@@ -1153,16 +1368,12 @@ func (u *UI) actLogList(c *ui.Context, p *pal) {
 
 // ---- Devices: who uses the gateway ----
 
-// actDevices are the devices the query and the filter leave.
+// actDevices are the devices the filter and the status leave.
 func (u *UI) actDevices() []DeviceView {
 	a := &u.act
-	q := strings.ToLower(strings.TrimSpace(a.devQ))
 	var out []DeviceView
 	for _, d := range u.snap.Devices {
-		if (a.devSt == 1 && !d.Online) || (a.devSt == 2 && d.Online) {
-			continue
-		}
-		if q != "" && !strings.Contains(strings.ToLower(deviceTitle(d)+" "+d.IP+" "+d.MAC), q) {
+		if (a.devSt == 1 && !d.Online) || (a.devSt == 2 && d.Online) || !u.devKept(d) {
 			continue
 		}
 		out = append(out, d)
@@ -1170,11 +1381,119 @@ func (u *UI) actDevices() []DeviceView {
 	return out
 }
 
+// devKept says whether the devices' words and conditions keep d, online
+// or not: the words match its name, address or MAC.
+func (u *UI) devKept(d DeviceView) bool {
+	a := &u.act
+	hay := strings.ToLower(deviceTitle(d) + " " + d.IP + " " + d.MAC)
+	return actWordsMatch(hay, a.devQ) && actCondsHold(a.devConds, func(f, v string) bool { return actDevHas(f, d, v) })
+}
+
+// The devices' fields: how each came to the gateway, and where its
+// traffic goes.
+var actDevFields = []actField{
+	{"via", "接入", "Joined", []string{"via", "join", "接入"}},
+	{"route", "路由", "Route", []string{"route", "group", "路由", "路由组"}},
+}
+
+// The route values of a device that has no group of its own.
+const (
+	actDevRules  = "rules"
+	actDevBypass = "bypass"
+)
+
+// actDevRoute is where d's traffic goes, as a value of the route field.
+func actDevRoute(d DeviceView) string {
+	switch {
+	case d.Bypass:
+		return actDevBypass
+	case d.Route == "":
+		return actDevRules
+	}
+	return d.Route
+}
+
+func actDevHas(field string, d DeviceView, v string) bool {
+	switch field {
+	case "via":
+		return d.Via == v
+	case "route":
+		return actDevRoute(d) == v
+	}
+	return false
+}
+
+// actDevSrc is the devices' filter.
+func (u *UI) actDevSrc() *actSrc {
+	a := &u.act
+	count := func(f, v string) int {
+		n := 0
+		for _, d := range u.snap.Devices {
+			if actDevHas(f, d, v) {
+				n++
+			}
+		}
+		return n
+	}
+	s := &actSrc{
+		key: "dev-", q: &a.devQ, conds: &a.devConds, fields: actDevFields, count: count,
+		countFmt: func(n int) string { return fmt.Sprintf(i18n.T("%d 台", "%d"), n) },
+		label:    i18n.T("筛选设备", "Filter devices"),
+		example:  i18n.T("也可以直接在框里输入名字、IP、MAC，或 via:手动", "Or type a name, IP or MAC in the bar, or via:manual"),
+		note: func(f string) string {
+			if f == "via" {
+				return i18n.T("自动：地址由 Bowel 分配；手动：在设备上把网关指向这里", "Automatic: Bowel gave it its address; manual: pointed here on the device")
+			}
+			return ""
+		},
+	}
+	routeSwatch := u.actRouteSwatch("route", false)
+	s.swatch = func(p *pal, f, v string) (ui.Color, bool) {
+		if v == actDevRules || v == actDevBypass {
+			return ui.Color{}, false
+		}
+		return routeSwatch(p, f, v)
+	}
+	s.options = func(field string) []actOpt {
+		var out []actOpt
+		switch field {
+		case "via":
+			out = []actOpt{{"auto", i18n.T("自动", "Automatic")}, {"manual", i18n.T("手动", "Manual")}}
+		case "route":
+			out = []actOpt{{actDevRules, i18n.T("按规则分流", "By the rules")}}
+			for _, d := range u.snap.Devices {
+				if v := actDevRoute(d); v != actDevRules && v != actDevBypass && !slices.ContainsFunc(out, func(o actOpt) bool { return o.v == v }) {
+					name := d.RouteName
+					if name == "" {
+						name = u.route(v).Name
+					}
+					out = append(out, actOpt{v, name})
+				}
+			}
+			out = append(out, actOpt{actDevBypass, i18n.T("不经过网关", "Left out of the gateway")})
+		}
+		return out
+	}
+	return s
+}
+
 func (u *UI) actDevBar(c *ui.Context, p *pal) {
 	a := &u.act
-	ui.Row(c).Gap(14).Padding(10, 26, 8, 26).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
-		actSearchDress(ui.SearchField(c.Key("dq"), &a.devQ).Placeholder(i18n.T("搜索设备或地址", "Search devices or addresses")).Label(i18n.T("搜索设备或地址", "Search devices or addresses")), p).Grow(1)
-		actSeg(c.Key("dev-st"), p, &a.devSt, []string{i18n.T("全部", "All"), i18n.T("在线", "Online"), i18n.T("离线", "Offline")})
+	s := u.actDevSrc()
+	all, on := 0, 0
+	for _, d := range u.snap.Devices {
+		if u.devKept(d) {
+			all++
+			if d.Online {
+				on++
+			}
+		}
+	}
+	u.actBar(c, p, s, nil, func() {
+		actResultLine(c, p, s, len(u.actDevices()), i18n.T("台设备", "devices"), nil, func() {
+			actSeg(c.Key("dev-st"), p, &a.devSt, []string{fmt.Sprintf(i18n.T("全部 %d", "All %d"), all),
+				fmt.Sprintf(i18n.T("在线 %d", "Online %d"), on), fmt.Sprintf(i18n.T("离线 %d", "Offline %d"), all-on)}).Shrink(0)
+		})
 	})
 }
 
