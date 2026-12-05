@@ -203,9 +203,38 @@ func (s Settings) Hero(ids []string) string {
 // Appearances are the choices of Appearance.
 var Appearances = []string{"system", "light", "dark"}
 
-// Skins are the choices of Skin; the interface (skins.go) draws each.
-var Skins = []string{"paper", "broadsheet", "phosphor", "neon", "blueprint", "sakura",
+// BuiltinSkins are the skin packs built into the app (skins/<id>/skin.json),
+// in the order they are offered: the choices of Skin for what has no packs
+// of its own, as the phone's bridge.
+var BuiltinSkins = []string{"paper", "broadsheet", "phosphor", "neon", "blueprint", "sakura",
 	"shanshui", "celadon", "dunhuang", "dusk", "aurora", "obsidian", "riso", "mrrobot", "machine", "samaritan", "christmas"}
+
+// Skins are the choices of Skin: the built-in packs and those installed.
+// The desktop sets them from its packs (SetSkins).
+var Skins = slices.Clone(BuiltinSkins)
+
+var skinsMu sync.RWMutex
+
+// SetSkins sets the choices of Skin.
+func SetSkins(ids []string) {
+	skinsMu.Lock()
+	Skins = slices.Clone(ids)
+	skinsMu.Unlock()
+}
+
+// SkinIDs are the choices of Skin, now.
+func SkinIDs() []string {
+	skinsMu.RLock()
+	defer skinsMu.RUnlock()
+	return slices.Clone(Skins)
+}
+
+// KnownSkin says whether id is one of the choices of Skin.
+func KnownSkin(id string) bool {
+	skinsMu.RLock()
+	defer skinsMu.RUnlock()
+	return slices.Contains(Skins, id)
+}
 
 // BorderStyles are the choices of Borders.
 var BorderStyles = []string{"straight", "twisted"}
@@ -472,7 +501,7 @@ func (s Settings) Validate() error {
 	if !slices.Contains(Appearances, s.Appearance) {
 		return fmt.Errorf(i18n.T("未知外观: %s", "Unknown appearance: %s"), s.Appearance)
 	}
-	if s.Skin != "" && !slices.Contains(Skins, s.Skin) { // "" is paper
+	if s.Skin != "" && !KnownSkin(s.Skin) { // "" is paper
 		return fmt.Errorf(i18n.T("未知皮肤: %s", "Unknown skin: %s"), s.Skin)
 	}
 	if s.Borders != "" && !slices.Contains(BorderStyles, s.Borders) { // "" is straight

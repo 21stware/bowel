@@ -37,6 +37,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "site"
 OUT = ROOT / "build" / "site"
 TABLE = ROOT / "scripts" / "site-i18n.json"
+SKINS_TABLE = ROOT / "scripts" / "site-skins-i18n.json"
 SITE = "https://bowel.dev/"
 
 # Each language: its directory, its <html lang>, its Open Graph locale, and
@@ -69,15 +70,16 @@ NOW = re.compile(r"(<summary[^>]*>.*?<b>)[^<]*(</b></summary>)", re.S)
 class Table:
     """site-i18n.json for one language, remembering which strings were asked for."""
 
-    def __init__(self, lang):
+    def __init__(self, lang, table=TABLE):
         self.lang = lang
-        self.rows = json.loads(TABLE.read_text(encoding="utf-8"))
+        self.table = table
+        self.rows = json.loads(table.read_text(encoding="utf-8"))
         self.used = set()
 
     def __call__(self, zh):
         row = self.rows.get(zh)
         if row is None or not row.get(self.lang):
-            sys.exit("build-site: site-i18n.json has no %s for: %s" % (self.lang, zh))
+            sys.exit("build-site: %s has no %s for: %s" % (self.table.name, self.lang, zh))
         self.used.add(zh)
         return row[self.lang]
 
@@ -173,6 +175,58 @@ def render(html, lang):
     return html
 
 
+def render_skins(html, lang):
+    """The skin gallery, site/skins/index.html, in one language. It is
+    simpler than the landing page: its links are absolute, and gallery.js
+    draws the packs from /skins/index.json."""
+    info = LANGS[lang]
+    tr = None if lang in WRITTEN else Table(lang, SKINS_TABLE)
+    base = lang if lang in WRITTEN else "zh"
+    other = "en" if base == "zh" else "zh"
+    html = SPAN[other].sub("", html)
+    html = SPAN[base].sub(lambda m: tr(m.group(1)) if tr else m.group(1), html)
+    html = BLOCK[other].sub("", html)
+    if tr:
+        def text(m):
+            if m.group(1):
+                return m.group(1) + tr(m.group(2)) + m.group(3)
+            return m.group(4) + tr(m.group(5)) + m.group(6)
+        html = BLOCK[base].sub(lambda m: HEAD_TEXT.sub(text, m.group(1)).replace(
+            '"%sskins/"' % SITE, '"%s%sskins/"' % (SITE, info["dir"])), html)
+    else:
+        html = BLOCK[base].sub(lambda m: m.group(1), html)
+    html = TAG_WITH_EN.sub(lambda m: attrs(m.group(0), lang, tr), html)
+    # Links to the landing page and the docs go to this language's, as the
+    # landing page's own do (docs/ is Chinese and English; ja reads English).
+    docs = {"zh": "/docs/", "zh-Hant": "/docs/", "en": "/en/docs/", "ja": "/en/docs/"}[lang]
+    html = html.replace('href="/"', 'href="/%s"' % info["dir"]).replace('href="/docs/"', 'href="%s"' % docs)
+    html, n = HTML_TAG.subn('<html lang="%s" class="%s">' % (info["html"], lang if lang in WRITTEN else lang.lower()), html)
+    if n != 1:
+        sys.exit("build-site: skins/index.html's <html> tag is not the one this script expects")
+    html, n = NOW.subn(lambda m: m.group(1) + info["name"] + m.group(2), html)
+    here = '<a href="/%sskins/" hreflang="%s" lang="%s">' % (info["dir"], info["html"], info["html"])
+    if n != 1 or html.count(here) != 1:
+        sys.exit("build-site: the skin gallery's language menu is not the one this script expects")
+    html = html.replace(here, here[:-1] + ' aria-current="page">')
+    left = re.search(r'<span class="(zh|en)"|<!--/?(zh|en)-->|\sen:[\w-]+=', html)
+    if left:
+        sys.exit("build-site: %s skin gallery still has language markup: %s" % (lang, left.group(0)))
+    if tr and tr.unused():
+        sys.exit("build-site: site-skins-i18n.json has strings the page no longer has: %s" % "; ".join(tr.unused()))
+    return html
+
+
+def build_skins():
+    """Writes the skin gallery's page in each language. The index and the
+    packs it draws are CI's (internal/skingallery/cmd/skinindex), put in
+    build/site/skins/ after this."""
+    html = (SRC / "skins" / "index.html").read_text(encoding="utf-8")
+    for lang, info in LANGS.items():
+        d = OUT / info["dir"] / "skins"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / "index.html").write_text(render_skins(html, lang), encoding="utf-8")
+
+
 def main():
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -182,6 +236,10 @@ def main():
         d = OUT / info["dir"]
         d.mkdir(exist_ok=True)
         (d / "index.html").write_text(render(html, lang), encoding="utf-8")
+    build_skins()
+    if "--no-docs" in sys.argv:  # the landing page and the skin gallery alone, without Node.js
+        print("built %s (no docs)" % OUT.relative_to(ROOT))
+        return
     site_docs.build(OUT)
     print("built %s" % OUT.relative_to(ROOT))
 

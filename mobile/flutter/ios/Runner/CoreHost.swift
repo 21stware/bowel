@@ -71,6 +71,12 @@ final class CoreHost: NSObject, BridgeSinkProtocol {
       }
     case "setVPN":
       setVPN(on: (args["on"] as? Bool) == true, result)
+    case "skinsDir":
+      // Where the skin gallery unpacks packs (SkinRegistry.loadInstalled):
+      // the app's own, not the group the VPN shares, which never draws.
+      let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?.appendingPathComponent("skins")
+      if let url { try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
+      result(url?.path)
     default:
       result(FlutterMethodNotImplemented)
     }

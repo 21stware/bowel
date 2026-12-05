@@ -8,14 +8,15 @@ import 'app/shell.dart';
 import 'app/state.dart';
 import 'board/board.dart';
 import 'pages/activity.dart';
-import 'pages/deco.dart';
 import 'pages/frame.dart';
 import 'pages/launch.dart';
 import 'pages/providers.dart';
 import 'pages/settings.dart';
 import 'pages/sheet.dart';
 import 'pages/setup.dart';
-import 'ui/christmas.dart';
+import 'skin/gallery.dart';
+import 'skin/registry.dart';
+import 'skin/view.dart';
 import 'ui/focus.dart';
 import 'ui/skin.dart';
 
@@ -26,6 +27,9 @@ Future<void> main() async {
   Shell.instance.onTabSelected = (i) => app.selectTab(i, fromShell: true);
   app.onAddLink = (url, host) => linkSheet(app, url, host);
   await Shell.instance.start();
+  await SkinRegistry.instance.loadBuiltin();
+  // the packs downloaded from the gallery, over the built-ins they update
+  await SkinGallery.instance.loadInstalled();
   await app.load();
   runApp(BowelApp(app: app, ready: app.attachCore()));
 }
@@ -45,7 +49,8 @@ class BowelApp extends StatelessWidget {
       title: 'Bowel',
       theme: ThemeData(fontFamily: systemFamily, splashFactory: NoSplash.splashFactory, highlightColor: Colors.transparent),
       builder: (context, child) => _Canvas(child: child!),
-      home: AnimatedBuilder(animation: app, builder: (context, _) => _Root(app: app, ready: ready)),
+      // the gallery installing or removing a pack redraws too
+      home: AnimatedBuilder(animation: Listenable.merge([app, SkinRegistry.instance]), builder: (context, _) => _Root(app: app, ready: ready)),
     );
   }
 }
@@ -144,8 +149,12 @@ class _RootState extends State<_Root> {
                       still: app.skinStill,
                       child: Stack(fit: StackFit.expand, children: [
                         app.setup != 0 ? _setup(app, frame) : _Tabs(app: app),
-                        // Christmas's snowbank lies on the tab bar where Flutter draws one
-                        IgnorePointer(child: Deco(bank: app.setup == 0 && (frame.nativeBar || frame.drawnTopBar || Platform.isIOS))),
+                        // the skin's window surface, laid out in the safe area
+                        SkinSurface(
+                          name: 'window',
+                          insets: EdgeInsets.only(top: frame.top + frame.overscan.top, bottom: frame.homeIndicator + frame.overscan.bottom),
+                          tabBar: app.setup == 0 && !(frame.nativeBar || frame.drawnTopBar || Platform.isIOS),
+                        ),
                       ]),
                     ),
                   );

@@ -1268,7 +1268,7 @@ func nodesCount(n int) string {
 
 // provExpiry is when a quota expires, in words.
 func provExpiry(t time.Time) string {
-	d := time.Until(t)
+	d := t.Sub(uiNow())
 	switch {
 	case d <= 0:
 		return i18n.T("已过期", "Expired")

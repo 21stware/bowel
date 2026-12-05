@@ -1379,7 +1379,7 @@ func (a *App) ipv6Report() map[string]any {
 // settingChoices are the values of the settings that take one of a few.
 func settingChoices() map[string][]string {
 	return map[string][]string{
-		"ipv6": core.IPv6Modes, "language": i18n.Languages, "appearance": settings.Appearances, "borders": settings.BorderStyles, "skin": settings.Skins,
+		"ipv6": core.IPv6Modes, "language": i18n.Languages, "appearance": settings.Appearances, "borders": settings.BorderStyles, "skin": settings.SkinIDs(),
 		"logLevel": settings.LogLevels, "mode": {"rule", "global", "direct"}, "mcpPolicy": settings.MCPPolicies,
 		"dnsMode": core.DNSModes, "tunStack": core.TunStacks, "findProcess": core.FindProcess, "fingerprint": core.Fingerprints,
 	}

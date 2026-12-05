@@ -78,7 +78,7 @@ func (u *UI) heroStateLine(c *ui.Context, p *pal) ui.Element {
 func (u *UI) heroSwitch(c *ui.Context, p *pal) ui.Element {
 	return u.share(c, heroSwitchMatch{}, "switch", func(c *ui.Context) ui.Element {
 		on := u.snap.Takeover.On
-		sw := toggle(c.Key("master"), p, &on).Label(i18n.T("接管", "Take over")).Disabled(u.pending("takeover")).Shrink(0)
+		sw := bigToggle(c.Key("master"), p, &on).Label(i18n.T("接管", "Take over")).Disabled(u.pending("takeover")).Shrink(0)
 		if sw.Changed() && u.app != nil {
 			u.do(func() error { return u.app.setTakeover(on) })
 		}

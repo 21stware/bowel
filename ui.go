@@ -26,6 +26,7 @@ import (
 	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
+	"github.com/oboo/moho/internal/skinpack"
 )
 
 type UI struct {
@@ -134,15 +135,10 @@ type pal struct {
 	dark bool
 	// The skin's (skins.go): font is the face of text, display of big
 	// type; round scales corners, 0 square; glow, when not clear, haloes
-	// big type and what is filled with the accent; deco is the texture laid
-	// over a window.
+	// big type and what is filled with the accent.
 	font, display string
 	round         float32
 	glow          ui.Color
-	deco          func(pt *ui.Painter, r ui.Rect, p *pal)
-	// bake has deco painted once into a bitmap that frames draw, for a
-	// texture that costs much to paint (skin_bake.go).
-	bake bool
 	// What a skin may also change, each as every skin had it when left
 	// zero. pick is how what is chosen shows: "" filled or raised,
 	// "bracket" a dashed box with corner brackets and no fill, "block"
@@ -153,40 +149,20 @@ type pal struct {
 	// bracket box, "cross" a crosshair with a boxed name. console is a
 	// terminal's manners: a square switch, the sidebar's icons in gray,
 	// a primary button that can't be pressed as an outline, no halo
-	// around what is filled, and a failure as a solid tag. snow lays snow
-	// on the top edges of the title bar's tabs, its pills and the round
-	// buttons (snowCap). wrap dresses the round primary button as a
-	// present, a gold ribbon round it and a bow on top (giftWrap).
+	// around what is filled, and a failure as a solid tag.
 	pick, tags, marker string
 	caps, console      bool
 	label              string
-	snow, wrap         bool
-	// scene is what the skin sets on the map's ground, over its land and
-	// under the routes, in a map not too small to hold it.
-	scene func(pt *ui.Painter, r ui.Rect, p *pal)
-	// still is set on the copy a window's texture is drawn with while
-	// another window is in use: what moves in it holds still (snowfall).
-	still bool
+	// pack is the skin's pack, which draws over the window, the map and
+	// some controls (skin_pack.go); nil draws nothing.
+	pack *skinpack.Pack
 }
 
-var lightPal = pal{
-	paper: ui.Hex("#f6f4ef"), paper2: ui.Hex("#efece5"), card: ui.Hex("#fbfaf7"), sheet: ui.Hex("#fdfcf9"),
-	ink: ui.Hex("#151413"), ink2: ui.Hex("#3b3936"), mute: ui.Hex("#8b877e"), faint: ui.Hex("#c2bdb2"),
-	hair: ui.RGBA(21, 20, 19, .11), hair2: ui.RGBA(21, 20, 19, .06), hover: ui.RGBA(21, 20, 19, .035),
-	signal: ui.Hex("#e2462b"), good: ui.Hex("#2c9a5a"), warn: ui.Hex("#cf8a12"),
-	route: map[string]ui.Color{"default": ui.Hex("#2f5bea"), "ai": ui.Hex("#7a4de0"), "media": ui.Hex("#e0457b"), "dev": ui.Hex("#0e9db1"), "direct": ui.Hex("#9a968c")},
-	font:  sans, display: sans, round: 1,
-}
-
-var darkPal = pal{
-	dark:  true,
-	paper: ui.Hex("#171615"), paper2: ui.Hex("#1c1b1a"), card: ui.Hex("#201f1d"), sheet: ui.Hex("#242321"),
-	ink: ui.Hex("#f3f1ec"), ink2: ui.Hex("#cfccc5"), mute: ui.Hex("#8e8a82"), faint: ui.Hex("#4d4a45"),
-	hair: ui.RGBA(244, 243, 238, .11), hair2: ui.RGBA(244, 243, 238, .06), hover: ui.RGBA(244, 243, 238, .04),
-	signal: ui.Hex("#ff5a3c"), good: ui.Hex("#3fc07a"), warn: ui.Hex("#f0a630"),
-	route: map[string]ui.Color{"default": ui.Hex("#5b80ff"), "ai": ui.Hex("#9a74ff"), "media": ui.Hex("#ff5f93"), "dev": ui.Hex("#22c3d6"), "direct": ui.Hex("#77736b")},
-	font:  sans, display: sans, round: 1,
-}
+// lightPal and darkPal are the default skin's palettes, 纸墨's.
+var lightPal, darkPal = func() (pal, pal) {
+	k := skinByID("paper")
+	return *k.light, *k.dark
+}()
 
 // themeAccent is the theme color the windows draw with: the settings'
 // Accent, which each window's view sets (useAccent) before it draws.
@@ -272,13 +248,7 @@ func (p *pal) setAccent(a string) {
 		return
 	}
 	p.accent = ui.Hex(accentHex(a, p.dark))
-	// Text on it: whichever of near-black and white reads better.
-	dark := ui.Hex("#171615")
-	if contrast(dark, p.accent) >= contrast(ui.Hex("#ffffff"), p.accent) {
-		p.onAccent = dark
-	} else {
-		p.onAccent = ui.Hex("#ffffff")
-	}
+	p.onAccent = inkOn(p.accent, p.ink)
 	p.accentLine = p.accent
 	if contrast(p.accent, p.paper) < 2.2 {
 		p.accentLine = p.ink
@@ -296,6 +266,84 @@ func accentTheme(t *ui.Theme, p *pal) {
 	t.InactiveAccent = p.accent
 	t.Focus = p.accentLine.Alpha(.55)
 	t.Selection = p.accentLine.Alpha(.25)
+}
+
+// inkOn is the text drawn on a fill of color fill, in a skin whose own
+// text is ink. Pure black or white on a bright color reads as a sticker
+// laid on it, and a color halfway between them takes neither well; so the
+// text is the fill's own hue, darkened (or, on a dark fill, lightened)
+// until it reads:
+//
+//   - dark or light: whichever of black and white reads better on it;
+//   - dark, and the skin's ink is a colored dark that reads (riso's blue
+//     ink): that ink, so a control does not hold two darks side by side;
+//   - dark otherwise: the fill's hue at a little of its chroma, its
+//     lightness lowered until it reads at 7:1, or at 85% of black's
+//     contrast where black itself reads at less (never under 4.5:1);
+//   - light: near white, with a trace of the fill's hue, or plain white
+//     where that trace would take it under 4.5:1.
+func inkOn(fill, ink ui.Color) ui.Color {
+	black, white := contrast(ui.Hex("#000000"), fill), contrast(ui.Hex("#ffffff"), fill)
+	_, fc, fh := oklchOf(fill)
+	if white > black {
+		// The trace of hue costs a little contrast: where that takes it
+		// under 4.5:1, plain white.
+		if t := ui.Oklch(.985, min(fc*.15, .025), fh).SRGB(); contrast(t, fill) >= 4.5 {
+			return t
+		}
+		return ui.Hex("#ffffff")
+	}
+	if il, ic, _ := oklchOf(ink); il < .45 && ic >= .03 && contrast(ink, fill) >= 4.45 {
+		return ink
+	}
+	want := min(7, max(4.5, black*.85))
+	c := float32(min(fc*.45, .08))
+	for l := float32(.40); l > .10; l -= .005 {
+		if t := ui.Oklch(l, c, fh).SRGB(); contrast(t, fill) >= want {
+			return t
+		}
+	}
+	return ui.Oklch(.10, c, fh).SRGB()
+}
+
+// oklchOf is c in OKLCH: lightness 0 to 1, chroma and hue in degrees.
+func oklchOf(c ui.Color) (l, ch, h float32) {
+	lin := func(v uint8) float64 {
+		s := float64(v) / 255
+		if s <= .04045 {
+			return s / 12.92
+		}
+		return math.Pow((s+.055)/1.055, 2.4)
+	}
+	r, g, b := lin(c.R), lin(c.G), lin(c.B)
+	lc := math.Cbrt(.4122214708*r + .5363325363*g + .0514459929*b)
+	mc := math.Cbrt(.2119034982*r + .6806995451*g + .1073969566*b)
+	sc := math.Cbrt(.0883024619*r + .2817188376*g + .6299787005*b)
+	L := .2104542553*lc + .7936177850*mc - .0040720468*sc
+	A := 1.9779984951*lc - 2.4285922050*mc + .4505937099*sc
+	B := .0259040371*lc + .7827717662*mc - .8086757660*sc
+	H := math.Mod(math.Atan2(B, A)*180/math.Pi+360, 360)
+	return float32(L), float32(math.Hypot(A, B)), float32(H)
+}
+
+// toContrast is c at the opacity over bg that sets it want:1 apart from
+// bg, or opaque where it is no farther even so: a texture as loud in
+// every skin, though one skin's ink stands 12:1 from its paper and
+// another's 18:1.
+func toContrast(c, bg ui.Color, want float64) ui.Color {
+	if contrast(c, bg) <= want {
+		return c
+	}
+	lo, hi := float32(0), float32(1)
+	for range 12 {
+		mid := (lo + hi) / 2
+		if contrast(c.Alpha(mid).Over(bg), bg) < want {
+			lo = mid
+		} else {
+			hi = mid
+		}
+	}
+	return c.Alpha(hi)
 }
 
 // contrast is WCAG's contrast ratio of two opaque colors, 1 to 21.
@@ -458,7 +506,7 @@ func (u *UI) titleBar(c *ui.Context, p *pal) {
 			track.Background(p.hair2)
 		}
 		track.Children(func() {
-			snowCap(c, p, p.r(10))
+			adorn(c, p, "tab-track", p.r(10))
 			for _, pg := range pages {
 				id := pg.id
 				on := u.page == id
@@ -616,7 +664,7 @@ func (u *UI) statePill(c *ui.Context, p *pal) {
 		pill.Background(bg.Mix(p.hover, .5))
 	}
 	pill.Children(func() {
-		snowCap(c, p, 999)
+		adorn(c, p, "status-pill", 999)
 		ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
 			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(dot).Shrink(0).Transition(ui.ElementTransition{Colors: true})
 			switch {
@@ -941,9 +989,9 @@ func pill(c *ui.Context, p *pal, label string, primary bool) ui.Element {
 		b.Border(1, p.hair)
 	}
 	return b.Children(func() {
-		snowCap(c, p, 999)
+		adorn(c, p, "round-button", 999)
 		if primary {
-			giftWrap(c, p)
+			adorn(c, p, "primary-button", 999)
 		}
 		col := p.ink
 		if primary {
@@ -1052,22 +1100,45 @@ func splitRate(b int64) (string, string) {
 	return v, unit + "/s"
 }
 
-// toggle is a switch: the toolkit's, or in a skin with a terminal's
-// manners a square box whose square knob takes the theme color when on.
-func toggle(c *ui.Context, p *pal, on *bool) ui.Element {
-	if !p.console {
-		return ui.Switch(c, on)
-	}
-	sw := ui.SwitchBase(c, on).Size(36, 20).BorderWidth(1).BorderColor(p.hair)
+// toggle is a switch, 36×20 as the toolkit's; bigToggle is the one that
+// takes over, beside the big word for the state, 44×26.
+func toggle(c *ui.Context, p *pal, on *bool) ui.Element { return switchOf(c, p, on, 36, 20) }
+
+func bigToggle(c *ui.Context, p *pal, on *bool) ui.Element { return switchOf(c, p, on, 44, 26) }
+
+// switchOf is a switch w×h DIPs: a pill whose white knob slides to the
+// end on a fill of the theme color, as the toolkit's; or, in a skin with
+// a terminal's manners, a square box whose square knob takes the theme
+// color when on. Off, the pill is the ink at 2:1 on the paper, in every
+// skin: the toolkit's off is its hairline's color, which a pale skin draws
+// so faint that the white knob all but vanishes into the paper.
+func switchOf(c *ui.Context, p *pal, on *bool, w, h float32) ui.Element {
 	var target float32
 	if *on {
 		target = 1
-		sw.BorderColor(p.accentLine)
 	}
+	if p.console {
+		sw := ui.SwitchBase(c, on).Size(w, h).BorderWidth(1).BorderColor(p.hair)
+		if *on {
+			sw.BorderColor(p.accentLine)
+		}
+		pos := sw.Animate("knob", target, 140*time.Millisecond)
+		return sw.Draw(func(pt *ui.Painter, r ui.Rect) {
+			in := h / 5
+			d := h - 2*in
+			pt.Fill(ui.Rect{X: r.X + in + pos*(r.W-d-2*in), Y: r.Y + in, W: d, H: d}, p.mute.Mix(p.accent, pos), 0)
+		})
+	}
+	sw := ui.SwitchBase(c, on).Size(w, h).Radius(h / 2)
 	pos := sw.Animate("knob", target, 140*time.Millisecond)
+	off := toContrast(p.ink, p.paper, 2).Over(p.paper)
+	sw.Background(off.Mix(p.accent, pos))
 	return sw.Draw(func(pt *ui.Painter, r ui.Rect) {
-		const in, d = 4, 12
-		pt.Fill(ui.Rect{X: r.X + in + pos*(r.W-d-2*in), Y: r.Y + in, W: d, H: d}, p.mute.Mix(p.accent, pos), 0)
+		in := float32(2)
+		d := r.H - 2*in
+		knob := ui.Rect{X: r.X + in + pos*(r.W-r.H), Y: r.Y + in, W: d, H: d}
+		pt.Shadow(knob, d/2, 0, 1, 3, 0, ui.RGBA(0, 0, 0, .25))
+		pt.Fill(knob, ui.RGB(255, 255, 255), d/2)
 	})
 }
 
@@ -1152,11 +1223,15 @@ func siteColor(p *pal, ms int, tested bool) ui.Color {
 	return p.signal
 }
 
+// uiNow is the wall clock for the times the interface shows relative to
+// now ("3 min ago", "expires today"); a cover render pins it (skin_cli.go).
+var uiNow = time.Now
+
 func ago(t time.Time) string {
 	if t.IsZero() {
 		return "—"
 	}
-	d := time.Since(t)
+	d := uiNow().Sub(t)
 	switch {
 	case d < time.Minute:
 		return i18n.T("刚刚", "Just now")
