@@ -934,22 +934,45 @@ func splitRate(b int64) (string, string) {
 	return v, unit + "/s"
 }
 
-// toggle is a switch: the toolkit's, or in a skin with a terminal's
-// manners a square box whose square knob takes the theme color when on.
-func toggle(c *ui.Context, p *pal, on *bool) ui.Element {
-	if !p.console {
-		return ui.Switch(c, on)
-	}
-	sw := ui.SwitchBase(c, on).Size(36, 20).BorderWidth(1).BorderColor(p.hair)
+// toggle is a switch, 36×20 as the toolkit's; bigToggle is the one that
+// takes over, beside the big word for the state, 44×26.
+func toggle(c *ui.Context, p *pal, on *bool) ui.Element { return switchOf(c, p, on, 36, 20) }
+
+func bigToggle(c *ui.Context, p *pal, on *bool) ui.Element { return switchOf(c, p, on, 44, 26) }
+
+// switchOf is a switch w×h DIPs: a pill whose white knob slides to the
+// end on a fill of the theme color, as the toolkit's; or, in a skin with
+// a terminal's manners, a square box whose square knob takes the theme
+// color when on. Off, the pill is the ink at 2:1 on the paper, in every
+// skin: the toolkit's off is its hairline's color, which a pale skin draws
+// so faint that the white knob all but vanishes into the paper.
+func switchOf(c *ui.Context, p *pal, on *bool, w, h float32) ui.Element {
 	var target float32
 	if *on {
 		target = 1
-		sw.BorderColor(p.accentLine)
 	}
+	if p.console {
+		sw := ui.SwitchBase(c, on).Size(w, h).BorderWidth(1).BorderColor(p.hair)
+		if *on {
+			sw.BorderColor(p.accentLine)
+		}
+		pos := sw.Animate("knob", target, 140*time.Millisecond)
+		return sw.Draw(func(pt *ui.Painter, r ui.Rect) {
+			in := h / 5
+			d := h - 2*in
+			pt.Fill(ui.Rect{X: r.X + in + pos*(r.W-d-2*in), Y: r.Y + in, W: d, H: d}, p.mute.Mix(p.accent, pos), 0)
+		})
+	}
+	sw := ui.SwitchBase(c, on).Size(w, h).Radius(h / 2)
 	pos := sw.Animate("knob", target, 140*time.Millisecond)
+	off := toContrast(p.ink, p.paper, 2).Over(p.paper)
+	sw.Background(off.Mix(p.accent, pos))
 	return sw.Draw(func(pt *ui.Painter, r ui.Rect) {
-		const in, d = 4, 12
-		pt.Fill(ui.Rect{X: r.X + in + pos*(r.W-d-2*in), Y: r.Y + in, W: d, H: d}, p.mute.Mix(p.accent, pos), 0)
+		in := float32(2)
+		d := r.H - 2*in
+		knob := ui.Rect{X: r.X + in + pos*(r.W-r.H), Y: r.Y + in, W: d, H: d}
+		pt.Shadow(knob, d/2, 0, 1, 3, 0, ui.RGBA(0, 0, 0, .25))
+		pt.Fill(knob, ui.RGB(255, 255, 255), d/2)
 	})
 }
 
