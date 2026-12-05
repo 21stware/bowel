@@ -542,7 +542,7 @@ func (u *UI) actHead(c *ui.Context, p *pal) {
 				ui.Text(c, fmt.Sprintf(i18n.T("%d 台设备在线", "%d devices online"), on)).FontSize(12).FontWeight(600).TextColor(p.ink2).NoWrap().Shrink(0)
 			}
 			sub := fmt.Sprintf(i18n.T("↓ %s · ↑ %s · 今日 %s", "↓ %s · ↑ %s · Today %s"), fmtRate(u.tick.Down), fmtRate(u.tick.Up), fmtBytes(u.tick.TodayDown+u.tick.TodayUp))
-			ui.Text(c, sub).FontSize(11.5).FontFeatures("tnum").TextColor(p.faint).NoWrap().Shrink(1).MinWidth(0).Ellipsis("…")
+			ui.Text(c, sub).FontSize(11.5).FontFeatures("tnum").TextColor(p.faint).SingleLine().Shrink(1).MinWidth(0).Ellipsis("…")
 			if n := a.newErrors(); n > 0 && !a.logTab {
 				label := fmt.Sprintf(i18n.T("%d 条错误日志", "%d error logs"), n)
 				e := ui.ButtonBase(c.Key("errors")).Row().Gap(6).AlignItems(ui.Center).Shrink(0).Label(label).
@@ -560,7 +560,9 @@ func (u *UI) actHead(c *ui.Context, p *pal) {
 // actLive is the 实时 / 已暂停 mark and the button that toggles it.
 func (u *UI) actLive(c *ui.Context, p *pal) {
 	a := &u.act
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+	// Neither gives way: the traffic beside them does, cut short (a
+	// window as narrow as a phone on its side).
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
 		col, label := p.good, i18n.T("实时", "Live")
 		if a.paused {
 			col, label = p.faint, i18n.T("已暂停", "Paused")
@@ -572,7 +574,7 @@ func (u *UI) actLive(c *ui.Context, p *pal) {
 	if a.paused {
 		label = i18n.T("▶ 继续", "▶ Resume")
 	}
-	btn(c.Key("pause"), p, label).OnClick(func() { a.paused = !a.paused })
+	btn(c.Key("pause"), p, label).Shrink(0).OnClick(func() { a.paused = !a.paused })
 }
 
 // actSeg is the prototype's .seg: a track of labels, the one chosen raised.
@@ -662,7 +664,7 @@ func (u *UI) actTable(c *ui.Context, p *pal) {
 		ui.Row(c).Gap(10).Padding(8, 26).Background(p.hair2).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(p.faint)
 			ui.Text(c, i18n.T("Bowel 现在没有接管流量，只有代理指向 Bowel 端口的应用会出现在这里。", "Bowel is not taking over traffic; only apps pointed at its port show up here.")).FontSize(12).TextColor(p.ink2).Grow(1)
-			btn(c, p, i18n.T("去代理开启 →", "Turn on in Proxy →")).OnClick(func() { u.page = "home" })
+			btn(c, p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).OnClick(func() { u.page = "home" })
 		})
 	}
 	head := ui.Row(c).Gap(actGap).Padding(9, actPadX+26, 7, actPadX+26).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).ClipX()
@@ -719,7 +721,7 @@ func (u *UI) actTable(c *ui.Context, p *pal) {
 				}
 				ui.Text(c, head).FontSize(17).FontWeight(700).TextColor(p.ink2)
 				ui.Text(c, i18n.T("开启接管后，经过 Bowel 的连接会显示在这里。", "Turn on Takeover, and connections through Bowel show up here.")).FontSize(12.5).TextColor(p.mute)
-				btn(c, p, i18n.T("去代理开启 →", "Turn on in Proxy →")).Margin(10, 0, 0, 0).OnClick(func() { u.page = "home" })
+				btn(c, p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).Margin(10, 0, 0, 0).OnClick(func() { u.page = "home" })
 				return
 			}
 			ui.Text(c, i18n.T("没有符合条件的连接", "No matching connections")).FontSize(12.5).TextColor(p.mute)
@@ -1189,7 +1191,8 @@ func (u *UI) actDevList(c *ui.Context, p *pal) {
 			msg := i18n.T("没有符合条件的设备", "No matching devices")
 			switch {
 			case !g.Wanted:
-				msg = i18n.T("网关没有打开。在「代理」页的「接管」里打开后，经过这台电脑的设备会列在这里。", "The gateway is off. Turn it on under Takeover on the Proxy page, and the devices that go through this computer are listed here.")
+				msg = u.homeTab("网关没有打开。在「主控」页的「接管」里打开后，经过这台电脑的设备会列在这里。", "The gateway is off. Turn it on under Takeover on the Control page, and the devices that go through this computer are listed here.",
+					"网关没有打开。在「代理」页的「接管」里打开后，经过这台电脑的设备会列在这里。", "The gateway is off. Turn it on under Takeover on the Proxy page, and the devices that go through this computer are listed here.")
 			case len(u.snap.Devices) == 0:
 				msg = i18n.T("还没有设备经过这里", "No device has come through yet")
 			}

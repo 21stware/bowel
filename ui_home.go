@@ -77,6 +77,9 @@ type homeUI struct {
 	legendW float32
 	// winW and winH are the window's size the board was last built for.
 	winW, winH float32
+	// short: the board is a short one (shortBoard), whose route groups
+	// scroll rather than fold into a row of how many more.
+	short bool
 	// listFrom is the board's width of 分组策略 as it opens, which its
 	// list narrows from; 0 once it has.
 	listFrom float32
@@ -519,6 +522,16 @@ var cells = []cell{
 
 const sqRow, sqCol = 78, 190
 
+// shortBoard is the height under which the board is a short one: a phone
+// on its side, or a tablet's window as short (never the desktop's, whose
+// window is 660 high at least). Its tracks, shortCols and shortRows, give
+// the hero room
+// and squeeze who is using it and what just happened into strips along the
+// bottom (normalView), as an open cell squeezes the others.
+const shortBoard = 480
+
+var shortCols, shortRows = [3]float32{460, 300, 300}, [3]float32{330, 150, 120}
+
 // boardH is the board's height in the tracks' units.
 const boardH = 686
 
@@ -642,8 +655,15 @@ func (u *UI) homePage(c *ui.Context, p *pal) {
 		h.boxAnim = &turnBack
 	}
 	cols, rows := u.tracks(h.x)
-	final := boxes(cols, rows, w, hh)
 	ncols, nrows := u.tracks("")
+	h.short = hh < shortBoard
+	if hh < shortBoard && h.x == "" {
+		cols, rows = shortCols, shortRows
+	}
+	if hh < shortBoard {
+		ncols, nrows = shortCols, shortRows
+	}
+	final := boxes(cols, rows, w, hh)
 	normal := boxes(ncols, nrows, w, hh)
 	h.frame++
 	h.placed = 0
@@ -1192,6 +1212,16 @@ func (u *UI) viewOf(c *ui.Context, p *pal, id, v string, box ui.Rect) {
 }
 
 func (u *UI) normalView(c *ui.Context, p *pal, id string, box ui.Rect) {
+	if u.phone.shown { // a phone's own board (ui_phone_home.go)
+		u.phoneCellNormal(c, p, id, box)
+		return
+	}
+	// On a short board (shortRows), a cell too short for its view shows
+	// its strip, as squeezed.
+	if box.H < 120 && id != "hero" {
+		u.compactView(c, p, id, variant(box))
+		return
+	}
 	switch id {
 	case "hero":
 		u.heroNormal(c, p)
@@ -1205,6 +1235,10 @@ func (u *UI) normalView(c *ui.Context, p *pal, id string, box ui.Rect) {
 }
 
 func (u *UI) expandedView(c *ui.Context, p *pal, id string, w float32) {
+	if u.phone.shown {
+		u.phoneCellExpanded(c, p, id, w)
+		return
+	}
 	switch id {
 	case "hero":
 		u.heroExpanded(c, p, w)
@@ -1319,6 +1353,10 @@ func (u *UI) compactWith(c *ui.Context, p *pal, v, cell, label string, beside fu
 }
 
 func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
+	if u.phone.shown {
+		u.phoneStrip(c, p, id, v)
+		return
+	}
 	s := u.snap
 	switch id {
 	case "hero":
@@ -2688,7 +2726,7 @@ func (u *UI) routesNormal(c *ui.Context, p *pal, w, h float32) {
 	if other != nil {
 		total++
 	}
-	if h > 0 && total > room {
+	if h > 0 && total > room && !u.home.short {
 		keep := max(1, room-2)
 		if other == nil {
 			keep = max(1, room-1)

@@ -68,6 +68,7 @@ type UI struct {
 	clog   changelogUI
 	panel  panelUI
 	gw     gatewayUI
+	phone  phoneUI // the window at a phone's width (ui_phone_shell.go)
 }
 
 func newUI(a *App) *UI { return &UI{app: a, page: "home", home: newHomeUI()} }
@@ -372,30 +373,33 @@ func (u *UI) view(c *ui.Context) {
 		}
 	}
 
+	phone := onPhone(c)
+	u.phone.shown = phone
 	ui.Column(c).Fill().Background(p.paper).Children(func() {
-		if !u.setup.on {
-			ui.Column(c.Key("main")).Grow(1).Children(func() {
-				u.titleBar(c, p)
-				// Pages switch at once: a tab is a place, not a story.
-				ui.Box(c).Grow(1).Children(func() {
-					ui.Column(c.Key(u.page)).Absolute().Fill().Children(func() {
-						switch u.page {
-						case "activity":
-							u.activityPage(c, p)
-						case "providers":
-							u.providersPage(c, p)
-						default:
-							u.homePage(c, p)
-						}
-					})
-				})
+		if !u.setup.on && phone {
+			// A phone's width: one column, tabs at the bottom (ui_phone_shell.go).
+			u.phoneView(c, p)
+		} else if !u.setup.on {
+			// Android's or a TV's, 600 wide or more: the pages down the
+			// left, on the navigation rail (ui_phone_rail.go), in place of
+			// the title bar's tabs, light and settings button.
+			rail := railShown(c)
+			ui.Row(c.Key("main-row")).Grow(1).Children(func() {
+				if rail {
+					u.navRail(c, p)
+				}
+				u.mainPages(c, p, rail)
 			})
 		}
 		// After the main column: leaving, it fades off what it covered.
 		if u.setup.on {
 			ui.Box(c.Key("setup")).Absolute().Fill().Background(p.paper).Transition(setupLeave).Children(func() { u.setupPage(c, p) })
 		}
-		skinDeco(c, p, "window")
+		// At a phone's width the shell lays it over its pages, clear of the
+		// tabs (phoneView).
+		if !phone || u.setup.on {
+			skinDeco(c, p, "window")
+		}
 		u.quitDialog(c, p)
 		u.lockDialog(c, p)
 		u.dropDialog(c, p)
@@ -408,6 +412,29 @@ func (u *UI) view(c *ui.Context) {
 	if !u.setup.on && !c.FocusTakesText() {
 		escAway(c, u.hideWindow)
 	}
+}
+
+// mainPages is the window's column of pages, under the title bar or, with
+// the navigation rail (rail), beside it.
+func (u *UI) mainPages(c *ui.Context, p *pal, rail bool) {
+	ui.Column(c.Key("main")).Grow(1).MinWidth(0).FillHeight().Children(func() {
+		if !rail {
+			u.titleBar(c, p)
+		}
+		// Pages switch at once: a tab is a place, not a story.
+		ui.Box(c).Grow(1).Children(func() {
+			ui.Column(c.Key(u.page)).Absolute().Fill().Children(func() {
+				switch u.page {
+				case "activity":
+					u.activityPage(c, p)
+				case "providers":
+					u.providersPage(c, p)
+				default:
+					u.homePage(c, p)
+				}
+			})
+		})
+	})
 }
 
 // hideWindow puts the main window away: bowel stays in the tray.
@@ -642,18 +669,24 @@ func (u *UI) statePill(c *ui.Context, p *pal) {
 		}
 	})
 	ui.PopoverBase(c.Key("state-why"), pill, &u.stateOpen, func(panel ui.Element) {
-		panel.AttachTo(pill, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0).
-			Padding(5).Radius(p.r(12)).Background(p.sheet).Border(1, p.hair).Shadow(0, 16, 40, 0, ui.RGBA(0, 0, 0, .2)).
-			Width(340)
-		ui.Column(c).Children(func() {
-			if len(items) == 0 {
-				u.stateCalm(c, p)
-				return
-			}
-			for i, it := range items {
-				u.stateEntry(c, p, it, i > 0)
-			}
-		})
+		panel.AttachTo(pill, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0)
+		u.stateList(c, p, panel, items)
+	})
+}
+
+// stateList fills the state's popover panel: the items, or the calm line.
+// The title bar's pill opens it, and the navigation rail's light.
+func (u *UI) stateList(c *ui.Context, p *pal, panel ui.Element, items []stateItem) {
+	panel.Padding(5).Radius(p.r(12)).Background(p.sheet).Border(1, p.hair).Shadow(0, 16, 40, 0, ui.RGBA(0, 0, 0, .2)).
+		Width(340)
+	ui.Column(c).Children(func() {
+		if len(items) == 0 {
+			u.stateCalm(c, p)
+			return
+		}
+		for i, it := range items {
+			u.stateEntry(c, p, it, i > 0)
+		}
 	})
 }
 

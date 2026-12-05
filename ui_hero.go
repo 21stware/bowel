@@ -296,7 +296,11 @@ func (u *UI) heroHead(c *ui.Context, p *pal, expanded bool, room float32) {
 // openHeroGroup opens the group the hero shows, where its node is chosen.
 func (u *UI) openHeroGroup() {
 	h := &u.home
-	h.x, h.sub, h.query, h.region = "routes", u.heroRoute(), "", ""
+	rid := u.heroRoute()
+	if u.phone.shown { // the group a phone's controls show
+		rid = u.phoneHeroRoute()
+	}
+	h.x, h.sub, h.query, h.region = "routes", rid, "", ""
 }
 
 // modeWords are the three modes, the one in use in ink, each in its own
