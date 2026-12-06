@@ -1060,7 +1060,10 @@ func (u *UI) actResultHead(c *ui.Context, p *pal) {
 			}
 		})
 		if a.phone {
-			return // the status is the phone's row of chips (actPhoneStatus)
+			// The status is in the filter sheet; the order the rows are in
+			// shows at the line's end, as a table's head shows it.
+			u.actPhoneSortMark(c, p)
+			return
 		}
 		actSeg(c.Key("status"), p, &a.status, actStatusLabels(counts)).Shrink(0)
 	})

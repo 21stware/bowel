@@ -469,15 +469,40 @@ func actDevViewLabels(all, on int) []string {
 
 // actSortLabel is the sort in words, its direction an arrow.
 func actSortLabel(key string, asc bool) string {
+	return actSortTitle(key) + map[bool]string{true: " ↑", false: " ↓"}[asc]
+}
+
+// actSortTitle is the name of the column the rows are sorted by.
+func actSortTitle(key string) string {
 	if key == "" {
 		key = "rate"
 	}
 	for _, col := range actCols {
 		if col.sort == key {
-			return actColTitle(col) + map[bool]string{true: " ↑", false: " ↓"}[asc]
+			return actColTitle(col)
 		}
 	}
 	return key
+}
+
+// actPhoneSortMark is the order the connections are in, at the end of the
+// result's line: the column's name and its arrow in ink, as the desktop's
+// head marks the column it sorts by. A tap opens the sort in the filter
+// sheet, where it changes.
+func (u *UI) actPhoneSortMark(c *ui.Context, p *pal) {
+	a := &u.act
+	title := actSortTitle(a.sort)
+	// A finger's height, its room taken from the line's padding.
+	b := ui.ButtonBase(c.Key("sortmark")).Row().Gap(3).AlignItems(ui.Center).MinHeight(phoneTap).Margin(-8, 0).Padding(0, 0, 0, space2).Shrink(0).
+		Label(i18n.T("排序：", "Sorted by ") + actSortLabel(a.sort, a.asc)).OnClick(func() { a.pop, a.popField = true, actDimSort })
+	col := p.ink
+	if b.Pressed() {
+		col = p.ink2
+	}
+	b.Children(func() {
+		tableHeadText(c, p, title, col)
+		sortMark(c, a.asc, col)
+	})
 }
 
 // ---- Connections ----
@@ -494,9 +519,17 @@ func (u *UI) actPhoneConns(c *ui.Context, p *pal) {
 	}
 	a.list.Key = func(i int) any { return rows[i].ID }
 	a.list.KeepOffset = true
+	a.list.MoveAnimation = &motion // as the desktop's table: rows glide as they sort again
 	devs := u.actDevNames()
-	ui.List(c.Key("pconns"), &a.list, len(rows), func(i int) { u.actPhoneConnRow(c, p, rows[i], devs) }).
-		Grow(1).Padding(0, actPhonePad, 16, actPhonePad).Children(func() {
+	list := ui.List(c.Key("pconns"), &a.list, len(rows), func(i int) { u.actPhoneConnRow(c, p, rows[i], devs) }).
+		Grow(1).Padding(0, actPhonePad, 16, actPhonePad)
+	// As the desktop's (hold): under a finger, or with a sheet open, the
+	// rows keep their order, so the one about to be tapped stays put.
+	if hold := len(rows) > 0 && (list.Hovered() || a.open != ""); hold != a.hold {
+		a.hold = hold
+		c.Invalidate()
+	}
+	list.Children(func() {
 		if len(rows) > 0 {
 			return
 		}
@@ -525,11 +558,10 @@ func (u *UI) actPhoneConnRow(c *ui.Context, p *pal, cn Conn, devs map[string]str
 	if host == "" {
 		host = cn.IP
 	}
-	row := ui.ButtonBase(c.Key(id)).Column().AlignItems(ui.Stretch).Gap(4).Padding(10, 0).MinHeight(58).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).
+	// The whole host, route and rule are in the row's sheet, a tap away.
+	row := tableRowRule(ui.ButtonBase(c.Key(id)).Column().AlignItems(ui.Stretch).Gap(4).Padding(tableRowYTouch, 0).MinHeight(58), p).
 		Label(cn.App + " " + actTarget(cn)).OnClick(func() { a.open = id })
-	if a.open == id {
-		row.Background(p.paper2)
-	}
+	tableRowOpenTouch(row, p, a.open == id)
 	ink, ink2 := p.ink, p.ink2
 	if cn.Status != "active" {
 		ink, ink2 = p.ink2, p.mute
@@ -565,7 +597,7 @@ func (u *UI) actPhoneConnRow(c *ui.Context, p *pal, cn Conn, devs map[string]str
 			default:
 				right = "↓ " + fmtBytes(cn.Down) + " ↑ " + fmtBytes(cn.Up)
 			}
-			ui.Text(c, right).FontSize(14).FontWeight(600).FontFeatures("tnum").TextColor(col).NoWrap().Shrink(0)
+			cellNum(c, right, 14, col).FontWeight(600).Shrink(0)
 		})
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(0, 0, 0, 15).Children(func() {
 			swatch(c, p.routeColor(cn.Route), 8).Shrink(0)
@@ -845,11 +877,11 @@ func (u *UI) actPhoneLogRow(c *ui.Context, p *pal, l LogLine) {
 	a := &u.act
 	tag, text := actLogColors(p, l.Level)
 	seq := l.Seq
-	row := ui.ButtonBase(c.Key(l.Seq)).Column().AlignItems(ui.Stretch).Gap(3).Padding(8, 0).MinHeight(44).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).
+	// The log's rows are the desktop's, compact: its row padding, not a
+	// card's. Three lines of a line at most; its sheet has it whole.
+	row := tableRowRule(ui.ButtonBase(c.Key(l.Seq)).Column().AlignItems(ui.Stretch).Gap(3).Padding(tableRowY, 0).MinHeight(44), p).
 		Label(l.Text).OnClick(func() { a.logOpen = seq })
-	if a.logOpen == seq {
-		row.Background(p.paper2)
-	}
+	tableRowOpenTouch(row, p, a.logOpen == seq)
 	row.Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, l.Time.Format("15:04:05")).Font(actMono).FontSize(11).FontFeatures("tnum").TextColor(p.faint).NoWrap()
@@ -923,17 +955,17 @@ func (u *UI) actPhoneDevList(c *ui.Context, p *pal) {
 		}
 		for _, d := range devs {
 			open := a.devOpen == devKey(d)
-			row := ui.ButtonBase(c.Key("pdev-"+devKey(d))).Column().AlignItems(ui.Stretch).Gap(4).Padding(10, 0).MinHeight(58).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).
-				Label(deviceTitle(d)).OnClick(func() {
+			title := deviceTitle(d)
+			row := tableRowRule(ui.ButtonBase(c.Key("pdev-"+devKey(d))).Column().AlignItems(ui.Stretch).Gap(4).Padding(tableRowYTouch, 0).MinHeight(58), p).
+				Label(title).OnClick(func() {
 				if open {
 					a.devOpen = ""
 				} else {
 					a.devOpen = devKey(d)
 				}
 			})
-			if open {
-				row.Background(p.paper2)
-			}
+			tableRowOpenTouch(row, p, open)
+			cut, line := false, ""
 			row.Children(func() {
 				dot, name := p.faint, p.mute
 				if d.Online {
@@ -941,7 +973,7 @@ func (u *UI) actPhoneDevList(c *ui.Context, p *pal) {
 				}
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					ui.Box(c).Size(7, 7).Radius(p.r(3.5)).Background(dot).Shrink(0)
-					dispIn(ui.Text(c, deviceTitle(d)), p, name).FontSize(15).FontWeight(600).TextColor(name).Grow(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
+					cut = cellClip(dispIn(ui.Text(c, title), p, name).FontSize(15).FontWeight(600).TextColor(name).Grow(1).Basis(0).MinWidth(0), title).Truncated()
 					actDevRouteTag(c, p, d)
 					chevron(c, p.mute, open)
 				})
@@ -950,12 +982,17 @@ func (u *UI) actPhoneDevList(c *ui.Context, p *pal) {
 					if d.Via == "auto" {
 						via = i18n.T("自动", "Automatic")
 					}
-					ui.Text(c, d.IP+" · "+via+" · "+deviceNow(d)).FontSize(13).TextColor(p.mute).Grow(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
+					line = d.IP + " · " + via + " · " + deviceNow(d)
+					if cellClip(ui.Text(c, line).FontSize(13).TextColor(p.mute).Grow(1).Basis(0).MinWidth(0), line).Truncated() {
+						cut = true
+					}
 					if d.Down+d.Up > 0 {
-						ui.Text(c, "↓ "+fmtBytes(d.Down)+" ↑ "+fmtBytes(d.Up)).FontSize(13).FontFeatures("tnum").TextColor(p.ink2).NoWrap().Shrink(0)
+						cellNum(c, "↓ "+fmtBytes(d.Down)+" ↑ "+fmtBytes(d.Up), 13, p.ink2).Shrink(0)
 					}
 				})
 			})
+			// The name or its line cut short shows whole on a long press.
+			u.holdFull(row, cut, title+"\n"+line)
 			if open {
 				u.actDevEvents(c, p, d)
 			}

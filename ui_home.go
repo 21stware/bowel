@@ -47,6 +47,13 @@ type homeUI struct {
 	// route's main target (fastest first), "name", "ping", "down" or
 	// "source" (the providers' order, then each provider's own node order).
 	sortBy string
+	// nodeHold is whether the pointer or a finger is on the node picker's
+	// list, and nodeHeld its nodes as last shown, by name: held, the nodes
+	// keep their order as delays come in (holdOrder), and sort again once
+	// it leaves. heldFor is the route and order they were sorted for.
+	nodeHold bool
+	nodeHeld []string
+	heldFor  string
 	// picking is the route whose 自动最快 range is being picked by hand:
 	// its node list then has every node the regions and sources allow,
 	// and a click ticks one instead of fixing on it.
@@ -2155,6 +2162,21 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 		sort.SliceStable(list, func(i, j int) bool { return place(list[i]) < place(list[j]) })
 	} else {
 		sortNodes(list, func(p pick) NodeView { return p.n }, h.sortBy)
+		// Held while the same nodes show for the same order: a search or
+		// a region changing them sorts them afresh.
+		held, prev := map[string]bool{}, make([]pick, len(h.nodeHeld))
+		for i, name := range h.nodeHeld {
+			held[name], prev[i].n.Name = true, name
+		}
+		same := h.heldFor == rid+"\x00"+h.sortBy && len(held) == len(list) &&
+			!slices.ContainsFunc(list, func(p pick) bool { return !held[p.n.Name] })
+		if h.nodeHold && same {
+			list = holdOrder(list, prev, func(p pick) string { return p.n.Name })
+		}
+		h.nodeHeld, h.heldFor = h.nodeHeld[:0], rid+"\x00"+h.sortBy
+		for _, p := range list {
+			h.nodeHeld = append(h.nodeHeld, p.n.Name)
+		}
 		if h.pickFor != "" {
 			h.pickOrder, h.pickFor, h.pickSortBy = nil, "", ""
 		}
@@ -2181,7 +2203,9 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 	// saying so: a different container would move the search field, which
 	// would lose the focus mid-word.
 	if len(list) == 0 {
-		u.detailScroll(ui.List(c.Key("nodes"), h.nodeList(), 2, func(i int) {
+		nl := h.nodeList()
+		nl.Header = nil
+		u.detailScroll(ui.List(c.Key("nodes"), nl, 2, func(i int) {
 			if i == 0 {
 				ui.Column(c.Key("\x00head")).Children(head)
 				return
@@ -2199,31 +2223,17 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 	downloads := slices.ContainsFunc(list, func(p pick) bool { return p.head == "" && p.n.Download != nil })
 	// The columns' names, over the columns at the rows' end.
 	columns := func() {
-		ui.Row(c).Gap(nodeGap).Padding(7, nodeRowX, 5, nodeRowX).AlignItems(ui.Center).Children(func() {
+		// The head's background, the detail's sheet, hides the rows it pins over.
+		tableHeadRule(ui.Row(c.Key("\x00cols")).Gap(nodeGap).Padding(7, nodeRowX, 5, nodeRowX).AlignItems(ui.Center).Background(p.sheet), p).Children(func() {
 			// A column's name orders the nodes by it when clicked; the one
 			// they are ordered by is in ink, with an arrow: up for a name,
 			// A to Z, down for a delay, fastest first.
 			columnHead := func(key, s, tip string, start bool) {
-				on := h.sortBy == key
-				col := p.mute
-				b := ui.ButtonBase(c.Key("sort" + key)).Shrink(0).Row().Gap(3).AlignItems(ui.Center).OnClick(func() { h.setNodeSort(key) })
-				if on {
-					col = p.ink
-				} else if b.Hovered() {
-					col = p.ink2
-				}
+				b := tableSortHead(c, p, "sort"+key, s, h.sortBy == key, start, start, !start, func() { h.setNodeSort(key) }).Shrink(0)
 				if !start {
-					b.Width(nodeColW).Justify(ui.End)
+					b.Width(nodeColW)
 				}
-				b.Tooltip(tip + i18n.T("。点击按它排序", ". Click to sort by it")).Children(func() {
-					if on && !start {
-						ui.Icon(c, sortDownIcon).Size(10, 10).Shrink(0).TextColor(col)
-					}
-					ui.Text(c, s).FontSize(10.5).FontWeight(600).LetterSpacing(.4).TextColor(col).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
-					if on && start {
-						ui.Icon(c, sortUpIcon).Size(10, 10).Shrink(0).TextColor(col)
-					}
-				})
+				b.Tooltip(tip + i18n.T("。点击按它排序", ". Click to sort by it"))
 			}
 			if byOrder {
 				ui.Box(c).Width(14).Shrink(0)
@@ -2246,15 +2256,20 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			}
 		})
 	}
-	u.detailScroll(ui.List(c.Key("nodes"), h.nodeList(), len(list)+1, func(i int) {
-		if i == 0 {
-			ui.Column(c.Key("\x00head")).Children(func() {
-				head()
-				columns()
-			})
+	// The columns' names are a row of their own, which stays at the top
+	// as the nodes scroll under it.
+	nl := h.nodeList()
+	nl.Header = func(i int) bool { return i == 1 }
+	lst := u.detailScroll(ui.List(c.Key("nodes"), nl, len(list)+2, func(i int) {
+		switch i {
+		case 0:
+			ui.Column(c.Key("\x00head")).Children(head)
+			return
+		case 1:
+			columns()
 			return
 		}
-		item := list[i-1]
+		item := list[i-2]
 		if item.head != "" {
 			ui.Text(c.Key(item.head), item.head).FontSize(11.5).FontWeight(700).TextColor(p.mute).Padding(12, nodeRowX, 6, nodeRowX)
 			return
@@ -2273,14 +2288,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 		ink, sub := p.ink, p.mute
 		// The current node is marked quietly: a faint wash and a thin bar at
 		// the left edge, not an inverted row that outshines the whole sheet.
-		switch {
-		case on && row.Hovered():
-			row.Background(p.ink.Alpha(.09))
-		case on:
-			row.Background(p.ink.Alpha(.06))
-		case row.Hovered():
-			row.Background(p.hover)
-		}
+		tableRowFill(row, p, on)
 		row.OnClick(func() {
 			switch {
 			case picking:
@@ -2407,6 +2415,10 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			})
 		})
 	}).Grow(1))
+	if hold := !picking && lst.Hovered(); hold != h.nodeHold {
+		h.nodeHold = hold
+		c.Invalidate()
+	}
 }
 
 // nodeColW is the width of the node rows' Ping and main target columns.

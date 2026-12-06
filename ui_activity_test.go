@@ -119,9 +119,10 @@ func TestActivityList(t *testing.T) {
 		t.Errorf("rows not sorted by rate: %v", ys(tt, order...))
 	}
 	// Ascending after a click on 速率.
-	if err := tt.Click("速率 ↓"); err != nil {
+	if err := clickHead(tt, "速率"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Advance(time.Second) // the rows glide to their new places
 	if !u.act.asc || !above(tt, "www.youtube.com", "registry-1.docker.io") {
 		t.Errorf("速率 did not reverse: asc %v %v", u.act.asc, ys(tt, order...))
 	}
@@ -186,8 +187,8 @@ func TestActivitySortWords(t *testing.T) {
 		}
 		tt.Advance(time.Second)
 		sorted(c.head, c.key, true)
-		if !tt.HasText(c.head + " ↑") {
-			t.Errorf("%s: the head does not show ↑: %q", c.head, tt.Texts())
+		if !tt.HasText(c.head) {
+			t.Errorf("%s: the head is gone: %q", c.head, tt.Texts())
 		}
 		if !above(tt, c.first, c.last) {
 			t.Errorf("%s: %s not above %s: %v", c.head, c.first, c.last, ys(tt, c.first, c.last))
@@ -198,7 +199,7 @@ func TestActivitySortWords(t *testing.T) {
 				t.Errorf("应用 A to Z: the row with no app is not last but %s", rows[len(rows)-1].App)
 			}
 		}
-		if err := clickHead(tt, c.head+" ↑"); err != nil {
+		if err := clickHead(tt, c.head); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)

@@ -273,7 +273,7 @@ func (u *UI) anaRoutes(c *ui.Context, p *pal, sp Spent) {
 			}
 			b.Children(func() {
 				swatch(c, p.routeColor(rid), 8).Shrink(0)
-				ui.Text(c, r.Name).FontSize(12.5).FontWeight(650).TextColor(p.ink).Width(76).Shrink(0).MaxLines(1).Ellipsis("…")
+				cellClip(ui.Text(c, r.Name).FontSize(12.5).FontWeight(650).TextColor(p.ink).Width(76).Shrink(0), r.Name)
 				share := float32(0)
 				if !r.Reject {
 					share = float32(sp.ByRoute[rid]) / float32(peak) * 100
@@ -286,8 +286,10 @@ func (u *UI) anaRoutes(c *ui.Context, p *pal, sp Spent) {
 					val = fmt.Sprintf(i18n.T("拦截 %d 次", "Blocked %d×"), sp.Blocked)
 				}
 				ui.Text(c, val).FontSize(12.5).FontFeatures("tnum").TextColor(p.ink).NoWrap().Shrink(0)
-				if !r.Reject {
-					ui.Text(c, "↓ "+fmtRate(u.tick.ByRoute[rid])).FontSize(11.5).FontFeatures("tnum").TextColor(p.mute).Width(76).TextAlign(ui.End).NoWrap().Shrink(0)
+				if r.Reject {
+					ui.Box(c).Width(76).Shrink(0) // no rate: its count stays in the bytes' column
+				} else {
+					cellNum(c, "↓ "+fmtRate(u.tick.ByRoute[rid]), 11.5, p.mute).Width(76).Shrink(0)
 				}
 				n, ok := u.node(r.Node)
 				anaDelay(c, p, n, ok && !r.Direct)
@@ -393,8 +395,9 @@ func (u *UI) anaPlaces(c *ui.Context, p *pal) {
 			}
 			b.Children(func() {
 				flagBadge(c, p, nodeFlag(e.node), 14)
-				ui.Text(c, placeName(e.node)).FontSize(12.5).FontWeight(650).TextColor(p.ink).MaxWidth(110).Shrink(0).MaxLines(1).Ellipsis("…")
-				ui.Text(c, strings.Join(names, i18n.T("、", ", "))).FontSize(11.5).TextColor(p.mute).Grow(1).Shrink(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
+				cellClip(ui.Text(c, placeName(e.node)).FontSize(12.5).FontWeight(650).TextColor(p.ink).MaxWidth(110).Shrink(0), placeName(e.node))
+				joined := strings.Join(names, i18n.T("、", ", "))
+				cellClip(ui.Text(c, joined).FontSize(11.5).TextColor(p.mute).Grow(1).Shrink(1).Basis(0).MinWidth(0), joined)
 				if hist := e.node.History; len(hist) > 0 {
 					hist = hist[max(0, len(hist)-10):]
 					stabilityBars(c, p, hist, 3, 12).Shrink(0).Tooltip(fmt.Sprintf(i18n.T("最近 %d 次测速", "Last %d tests"), len(hist)))
@@ -435,9 +438,9 @@ func (u *UI) anaHostRows(c *ui.Context, p *pal, sp Spent, ok bool) {
 			}
 			ui.Row(c.Key(i)).Gap(10).Height(30).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
 				swatch(c, col, 8).Shrink(0)
-				ui.Text(c, h.Host).FontSize(12.5).FontWeight(650).TextColor(p.ink).Width(220).Shrink(1).MinWidth(60).MaxLines(1).Ellipsis("…").Tooltip(h.Host)
-				ui.Text(c, where).FontSize(11.5).TextColor(p.mute).Grow(1).Shrink(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
-				ui.Text(c, fmtBytes(h.Bytes)).FontSize(12.5).FontFeatures("tnum").TextColor(p.ink).NoWrap().Shrink(0)
+				cellClip(ui.Text(c, h.Host).FontSize(12.5).FontWeight(650).TextColor(p.ink).Width(220).Shrink(1).MinWidth(60), h.Host)
+				cellClip(ui.Text(c, where).FontSize(11.5).TextColor(p.mute).Grow(1).Shrink(1).Basis(0).MinWidth(0), where)
+				cellNum(c, fmtBytes(h.Bytes), 12.5, p.ink).Shrink(0)
 			})
 		}
 	})

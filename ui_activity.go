@@ -113,9 +113,14 @@ type activityUI struct {
 	// rows is actFiltered's last answer, and what it was for: a frame
 	// asks for it more than once, and each frame after it until the
 	// connections or the filters change.
-	rows    []Conn
-	rowsOf  []Conn
-	rowsKey string
+	rows     []Conn
+	rowsOf   []Conn
+	rowsKey  string
+	rowsSort string // the filters and the order rows were sorted by
+	// hold keeps the rows' order while the pointer is over them or one
+	// is open (holdOrder): a table sorted by rate would otherwise move a
+	// row away from under the click about to land on it.
+	hold bool
 
 	// counts is actCounts' last answer, as rows is actFiltered's.
 	counts    map[string]int
@@ -287,14 +292,21 @@ func (u *UI) actMatch(c Conn, q string, devs map[string]string) bool {
 func (u *UI) actFiltered() []Conn {
 	a := &u.act
 	now := uiNow()
-	key := a.sig() + "\x00" + a.sort + "\x00" + strconv.FormatBool(a.asc)
+	sorted := a.sig() + "\x00" + a.sort + "\x00" + strconv.FormatBool(a.asc)
+	key := sorted + "\x00" + strconv.FormatBool(a.hold)
 	if a.sort == "dur" { // the order of the live ones changes with time
 		key += "\x00" + strconv.FormatInt(now.Unix(), 10)
 	}
 	if key == a.rowsKey && sameSlice(a.conns, a.rowsOf) {
 		return a.rows
 	}
-	a.rows, a.rowsOf, a.rowsKey = u.actFilter(now), a.conns, key
+	rows := u.actFilter(now)
+	if a.hold && sorted == a.rowsSort {
+		// Only the numbers changed: the rows stay where they are, new
+		// ones under them, until the pointer leaves.
+		rows = holdOrder(rows, a.rows, func(c Conn) string { return c.ID })
+	}
+	a.rows, a.rowsOf, a.rowsKey, a.rowsSort = rows, a.conns, key, sorted
 	return a.rows
 }
 
@@ -634,13 +646,16 @@ type actCol struct {
 	end    bool // numbers: aligned right, and sorted largest first
 }
 
+// The columns that grow keep a least width small enough that every
+// column fits beside a tablet's rail, 880 wide (a 960 dp screen): cut,
+// their words show whole as a tooltip.
 var actCols = []actCol{
 	{w: 12},
 	{zh: "应用", en: "App", sort: "app", w: 72}, // 来源 where there is a gateway: actColTitle
-	{zh: "目标", en: "Target", sort: "host", grow: 1.45, min: 150},
+	{zh: "目标", en: "Target", sort: "host", grow: 1.45, min: 120},
 	{zh: "协议", en: "Net", w: 36},
-	{zh: "命中规则", en: "Rule", sort: "rule", grow: 1.2, min: 100},
-	{zh: "路由 · 出口", en: "Route · Exit", sort: "exit", grow: 1.2, min: 120},
+	{zh: "命中规则", en: "Rule", sort: "rule", grow: 1.2, min: 80},
+	{zh: "路由 · 出口", en: "Route · Exit", sort: "exit", grow: 1.2, min: 110},
 	{zh: "速率", en: "Rate", sort: "rate", w: 76, end: true},
 	{zh: "下载", en: "Down", sort: "down", w: 66, end: true},
 	{zh: "上传", en: "Up", sort: "up", w: 66, end: true},
@@ -689,46 +704,39 @@ func (u *UI) actTable(c *ui.Context, p *pal) {
 			btn(c, p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).OnClick(func() { u.page = "home" })
 		})
 	}
-	head := ui.Row(c).Gap(actGap).Padding(9, actPadX+26, 7, actPadX+26).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).ClipX()
+	head := tableHeadRule(ui.Row(c).Gap(actGap).Margin(0, 26).Padding(tableHeadTop, actPadX, tableHeadBottom, actPadX).AlignItems(ui.Center).ClipX(), p)
 	head.Children(func() {
 		for i, col := range actCols {
 			if col.sort == "" {
-				t := p.word(c, actColTitle(col)).FontSize(10.5).FontWeight(600).LetterSpacing(.8).TextColor(p.mute).NoWrap().Ellipsis("…")
-				actCell(t, i)
+				actCell(tableHeadText(c, p, actColTitle(col), p.mute).Ellipsis("…"), i)
 				continue
 			}
 			key := col.sort
 			on := a.sort == key || a.sort == "" && key == "rate"
-			label := actColTitle(col)
-			if on {
-				label += map[bool]string{true: " ↑", false: " ↓"}[a.asc]
-			}
 			// Words sort A to Z first, numbers largest first.
-			words, justify := !col.end, ui.End
-			if words {
-				justify = ui.Start
-			}
-			b := ui.ButtonBase(c.Key("sort:" + key)).Row().Justify(justify).OnClick(func() {
+			words := !col.end
+			actCell(tableSortHead(c, p, "sort:"+key, actColTitle(col), on, a.asc, words, col.end, func() {
 				if on {
 					a.asc = !a.asc
 				} else {
 					a.sort, a.asc = key, words
 				}
-			})
-			actCell(b, i).Children(func() {
-				colr := p.mute
-				if on {
-					colr = p.ink
-				}
-				p.word(c, label).FontSize(10.5).FontWeight(600).LetterSpacing(.8).TextColor(colr).NoWrap()
-			})
+			}), i)
 		}
 	})
 	a.list.Key = func(i int) any { return rows[i].ID }
 	a.list.KeepOffset = true
+	// Sorted again as the numbers change, rows glide to their places
+	// rather than jump; under the pointer they hold still (hold).
+	a.list.MoveAnimation = &motion
 	devs := u.actDevNames()
 	list := ui.List(c.Key("conns"), &a.list, len(rows), func(i int) { u.actRow(c, p, i, rows[i], devs) }).
 		Grow(1).Padding(0, 26, 16, 26).RowWidth(actRowWidth())
+	if hold := len(rows) > 0 && (list.Hovered() || a.open != ""); hold != a.hold {
+		// Let go, the rows sort again in the next frame.
+		a.hold = hold
+		c.Invalidate()
+	}
 	list.Children(func() {
 		if len(rows) > 0 {
 			return
@@ -757,14 +765,9 @@ func (u *UI) actRow(c *ui.Context, p *pal, i int, cn Conn, devs map[string]strin
 	open := a.open == cn.ID
 	id := cn.ID
 	ui.Column(c.Key(id)).Children(func() {
-		row := ui.ButtonBase(c.Key("row")).Row().Gap(actGap).Padding(8, actPadX).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).
+		row := tableRowRule(ui.ButtonBase(c.Key("row")).Row().Gap(actGap).Padding(tableRowY, actPadX).AlignItems(ui.Center), p).
 			Label(cn.App + " " + actTarget(cn)).Cursor(ui.CursorPointer)
-		switch {
-		case open:
-			row.Background(p.paper2)
-		case row.Hovered():
-			row.Background(p.hover)
-		}
+		tableRowOpen(row, p, open)
 		row.OnClick(func() {
 			if a.open == id {
 				a.open = ""
@@ -794,18 +797,20 @@ func (u *UI) actRow(c *ui.Context, p *pal, i int, cn Conn, devs map[string]strin
 				// A device through the gateway: its name, marked as one.
 				actCell(ui.Row(c).Gap(5).AlignItems(ui.Center), 1).Children(func() {
 					ui.Text(c, "LAN").FontSize(8.5).FontWeight(700).LetterSpacing(.4).TextColor(p.mute).Padding(1, 3).Radius(p.r(3)).Border(1, p.hair).Shrink(0)
-					actClip(ui.Text(c, d).FontSize(12).TextColor(ink2)).Shrink(1).MinWidth(0)
+					cellClip(ui.Text(c, d).FontSize(12).TextColor(ink2), d).Shrink(1).MinWidth(0)
 				})
 			} else {
-				actCell(actClip(ui.Text(c, cn.App).FontSize(12).TextColor(ink2)), 1)
+				actCell(cellClip(ui.Text(c, cn.App).FontSize(12).TextColor(ink2), cn.App), 1)
 			}
 			host := cn.Host
 			if host == "" {
 				host = cn.IP
 			}
-			actCell(actClip(ui.RichText(c, ui.Span{Text: host, Size: 12, Weight: 600, Color: ink}, ui.Span{Text: fmt.Sprintf(":%d", cn.Port), Size: 11, Color: p.mute})), 2)
+			hostPort := fmt.Sprintf(":%d", cn.Port)
+			actCell(cellClip(ui.RichText(c, ui.Span{Text: host, Size: 12, Weight: 600, Color: ink}, ui.Span{Text: hostPort, Size: 11, Color: p.mute}), host+hostPort), 2)
 			actCell(ui.Text(c, strings.ToUpper(cn.Network)).FontSize(11.5).TextColor(p.mute).NoWrap(), 3)
-			actCell(actClip(ui.Text(c, u.actRuleWord(cn)).FontSize(11.5).TextColor(p.mute)), 4)
+			rule := u.actRuleWord(cn)
+			actCell(cellClip(ui.Text(c, rule).FontSize(11.5).TextColor(p.mute), rule), 4)
 			actCell(ui.Row(c).Gap(6).AlignItems(ui.Center), 5).Children(func() {
 				swatch(c, p.routeColor(cn.Route), 8).Shrink(0)
 				spans := []ui.Span{{Text: u.actRouteName(cn), Size: 12, Color: ink2}}
@@ -818,14 +823,18 @@ func (u *UI) actRow(c *ui.Context, p *pal, i int, cn Conn, devs map[string]strin
 				} else if cn.Node != "" || !u.route(cn.Route).Direct {
 					spans = append(spans, ui.Span{Text: " · " + actNode(cn), Size: 12, Color: ink2})
 				}
-				actClip(ui.RichText(c, spans...)).Grow(1).Shrink(1).MinWidth(0)
+				var whole string
+				for _, sp := range spans {
+					whole += sp.Text
+				}
+				cellClip(ui.RichText(c, spans...), whole).Grow(1).Shrink(1).MinWidth(0)
 			})
 			rate := "—"
 			if cn.Status == "active" {
 				rate = fmtRate(cn.DownRate + cn.UpRate)
 			}
 			num := func(i int, s string, col ui.Color) {
-				actCell(ui.Text(c, s).FontSize(12).FontFeatures("tnum").TextColor(col).NoWrap().TextAlign(ui.End), i)
+				actCell(cellNum(c, s, 12, col), i)
 			}
 			num(6, rate, ink)
 			if (cn.Status == "failed" || cn.Status == "blocked") && cn.Down == 0 && cn.Up == 0 {
@@ -1346,7 +1355,7 @@ func (u *UI) actLogLine(c *ui.Context, p *pal, l LogLine) {
 	case "error":
 		col, text = p.signal, p.signal
 	}
-	ui.Row(c.Key(l.Seq)).Gap(12).Padding(5, 4).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+	tableRowRule(ui.Row(c.Key(l.Seq)).Gap(12).Padding(5, 4), p).Children(func() {
 		ui.Text(c, l.Time.Format("15:04:05")).Font(actMono).FontSize(11.5).FontFeatures("tnum").TextColor(p.faint).Width(64).Shrink(0)
 		ui.Text(c, actLogTag(l.Level)).Font(actMono).FontSize(11.5).FontWeight(700).TextColor(col).Width(40).Shrink(0)
 		ui.Text(c, l.Text).Font(actMono).FontSize(11.5).LineHeight(1.5).TextColor(text).Grow(1).Shrink(1).MinWidth(0).Selectable()
@@ -1358,6 +1367,8 @@ func (u *UI) actLogList(c *ui.Context, p *pal) {
 	lines := a.filteredLogs()
 	a.logList.Key = func(i int) any { return lines[i].Seq }
 	a.logList.FollowEnd = true
+	// New lines come up from below rather than jump in.
+	a.logList.FollowAnimation = &motion
 	ui.List(c.Key("logs"), &a.logList, len(lines), func(i int) { u.actLogLine(c, p, lines[i]) }).Grow(1).Padding(0, 26, 16, 26).Children(func() {
 		if len(lines) > 0 {
 			return
@@ -1509,6 +1520,29 @@ func (u *UI) actDevList(c *ui.Context, p *pal) {
 	a := &u.act
 	g := u.snap.Takeover.Gateway
 	devs := u.actDevices()
+	if len(devs) > 0 {
+		// The head stays over the rows as they scroll.
+		head := func(s string, w float32, end bool) {
+			t := tableHeadText(c, p, s, p.mute)
+			if end {
+				t.TextAlign(ui.End)
+			}
+			if w > 0 {
+				t.Width(w).Shrink(0)
+			} else {
+				t.Grow(1).Basis(0).MinWidth(0)
+			}
+		}
+		tableHeadRule(ui.Row(c.Key("dev-head")).Gap(12).Margin(0, 26).Padding(tableHeadTop, 4, tableHeadBottom, 4).AlignItems(ui.Center), p).Children(func() {
+			ui.Box(c).Width(7).Shrink(0)
+			head(i18n.T("设备", "Device"), 0, false)
+			head(i18n.T("地址", "Address"), actDevCols[0], false)
+			head(i18n.T("接入", "Via"), actDevCols[1], false)
+			head(i18n.T("现在", "Now"), actDevCols[2], false)
+			head(i18n.T("流量", "Traffic"), actDevCols[3], true)
+			ui.Box(c).Width(10).Shrink(0)
+		})
+	}
 	ui.Scroll(c.Key("devices")).Grow(1).Padding(0, 26, 16, 26).Children(func() {
 		if len(devs) == 0 {
 			msg := i18n.T("没有符合条件的设备", "No matching devices")
@@ -1522,35 +1556,16 @@ func (u *UI) actDevList(c *ui.Context, p *pal) {
 			ui.Text(c, msg).FontSize(12.5).TextColor(p.mute).Padding(40, 0).TextAlign(ui.Center).FillWidth()
 			return
 		}
-		head := func(s string, w float32) {
-			t := ui.Text(c, s).FontSize(10.5).FontWeight(600).LetterSpacing(.8).TextColor(p.mute).NoWrap()
-			if w > 0 {
-				t.Width(w).Shrink(0)
-			} else {
-				t.Grow(1).Basis(0).MinWidth(0)
-			}
-		}
-		ui.Row(c).Gap(12).Padding(9, 4, 7, 4).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
-			ui.Box(c).Width(7).Shrink(0)
-			head(i18n.T("设备", "Device"), 0)
-			head(i18n.T("地址", "Address"), actDevCols[0])
-			head(i18n.T("接入", "Via"), actDevCols[1])
-			head(i18n.T("现在", "Now"), actDevCols[2])
-			head(i18n.T("流量", "Traffic"), actDevCols[3])
-			ui.Box(c).Width(10).Shrink(0)
-		})
 		for _, d := range devs {
 			open := a.devOpen == devKey(d)
-			row := ui.ButtonBase(c.Key("dev-"+devKey(d))).Padding(9, 4).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).OnClick(func() {
+			row := tableRowRule(ui.ButtonBase(c.Key("dev-"+devKey(d))).Padding(tableRowY, 4), p).OnClick(func() {
 				if open {
 					a.devOpen = ""
 				} else {
 					a.devOpen = devKey(d)
 				}
 			})
-			if row.Hovered() || open {
-				row.Background(p.hover)
-			}
+			tableRowOpen(row, p, open)
 			row.Children(func() {
 				ui.Row(c).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
 					dot, name := p.faint, p.mute
@@ -1558,7 +1573,8 @@ func (u *UI) actDevList(c *ui.Context, p *pal) {
 						dot, name = p.good, p.ink
 					}
 					ui.Box(c).Size(7, 7).Radius(p.r(3.5)).Background(dot).Shrink(0)
-					dispIn(ui.Text(c, deviceTitle(d)), p, name).FontSize(15).FontWeight(600).TextColor(name).Grow(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
+					title := deviceTitle(d)
+					cellClip(dispIn(ui.Text(c, title), p, name).FontSize(textRow).FontWeight(600).TextColor(name).Grow(1).Basis(0).MinWidth(0), title)
 					actDevRouteTag(c, p, d) // ui_gateway_devices.go
 					ui.Text(c, d.IP).Font(actMono).FontSize(11.5).FontFeatures("tnum").TextColor(p.ink2).Width(actDevCols[0]).Shrink(0).NoWrap()
 					via := i18n.T("手动", "Manual")
@@ -1566,12 +1582,13 @@ func (u *UI) actDevList(c *ui.Context, p *pal) {
 						via = i18n.T("自动", "Automatic")
 					}
 					ui.Text(c, via).FontSize(12).TextColor(p.ink2).Width(actDevCols[1]).Shrink(0).NoWrap()
-					ui.Text(c, deviceNow(d)).FontSize(12).TextColor(p.mute).Width(actDevCols[2]).Shrink(0).MaxLines(1).Ellipsis("…")
+					now := deviceNow(d)
+					cellClip(ui.Text(c, now).FontSize(12).TextColor(p.mute).Width(actDevCols[2]).Shrink(0), now)
 					traffic := "—"
 					if d.Down+d.Up > 0 {
 						traffic = "↓ " + fmtBytes(d.Down) + "  ↑ " + fmtBytes(d.Up)
 					}
-					ui.Text(c, traffic).FontSize(12).FontFeatures("tnum").TextColor(p.ink2).Width(actDevCols[3]).Shrink(0).NoWrap()
+					cellNum(c, traffic, 12, p.ink2).Width(actDevCols[3]).Shrink(0)
 					chevron(c, p.mute, open)
 				})
 			})
