@@ -235,7 +235,11 @@ func (u *UI) settingsView(c *ui.Context) {
 	// Escape clears a search, then closes the window as ⌘W does; not in a
 	// text field, whose edit is kept only as the focus leaves it. The
 	// search field, focused, clears itself on Escape.
-	if !c.FocusTakesText() {
+	// A TV's window opens with the focus on the search field, which takes no
+	// Back while it is empty: Android's own back would then put the whole
+	// app away, with the settings still open in it.
+	onEmptyFind := tvMode() && u.set.query == "" && u.set.findH.Focused(c)
+	if !c.FocusTakesText() || onEmptyFind {
 		escAway(c, func() {
 			if u.set.rec.on { // as the recording takes it, when the click came in this frame
 				u.endHotkeyRec()

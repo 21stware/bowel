@@ -129,6 +129,10 @@ var settingTexts = map[string]settingText{
 		name:  words{"开机不自动连接", "Don't connect at boot"},
 		about: words{"Android 重启后不自动打开 VPN", "On Android, leave the VPN off after a restart"},
 	},
+	"noNotifySpeed": {
+		name:  words{"通知里不显示网速", "No speeds in the notification"},
+		about: words{"Android 上 VPN 的通知只说正在接管", "On Android, the VPN's notification only says it is taking over"},
+	},
 	"tailnet": {
 		name:  words{"内置 Tailscale", "Built-in Tailscale"},
 		about: words{"不装官方 App 也能加入 tailnet", "Join a tailnet without the official app"},
