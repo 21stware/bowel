@@ -77,18 +77,18 @@ func phoneBtn(c *ui.Context, p *pal, label string, primary bool) ui.Element {
 	})
 }
 
-// phoneBtnSmall 是放在一行里的次要按钮：36 高、描边，不和这一行的主角
-// 抢眼（首页出口旁的「换节点」）。点按区域仍按 44 算（上下各留 4）。
+// phoneBtnSmall 是放在一行里的次要按钮：34 高、描边，不和这一行的主角
+// 抢眼（首页出口那一行上的「换节点」）。
 func phoneBtnSmall(c *ui.Context, p *pal, label string) ui.Element {
 	rad := p.r(10)
-	b := ui.ButtonBase(c).Row().Height(36).Margin(4, 0).Padding(0, 14).AlignItems(ui.Center).Justify(ui.Center).Radius(rad).
+	b := ui.ButtonBase(c).Row().Height(34).Padding(0, 12).AlignItems(ui.Center).Justify(ui.Center).Radius(rad).
 		Border(1, p.hair).Label(label).Shrink(0)
 	if b.Pressed() {
 		b.Background(p.hair2)
 	}
-	size := float32(14)
+	size := float32(13)
 	if (p.caps || p.mono()) && latin(label) {
-		size = 13
+		size = 12
 	}
 	return b.Children(func() {
 		adorn(c, p, "round-button", rad)

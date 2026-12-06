@@ -124,9 +124,10 @@ func TestPhoneHomeBoard(t *testing.T) {
 	if u.home.x != "" {
 		t.Errorf("a press on the open map's paper left it open")
 	}
-	// The controls' cell opens from a press on its paper, not only its corner.
+	// The controls' cell opens from a press on its paper, not only its
+	// corner: here between whose exit it is and 换节点, on their line.
 	h := at("", "hero")
-	tt.ClickAt(h.X+h.W-80, h.Y+30)
+	tt.ClickAt(h.X+h.W*.6, h.Y+20)
 	actPhoneSettle(tt)
 	if u.home.x != "hero" {
 		t.Errorf("a press on the controls' cell didn't open it: %q", u.home.x)

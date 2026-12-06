@@ -110,14 +110,14 @@ const phoneHeroH = 260
 // shows and no band of nothing is left under a list.
 const (
 	phoneHeadH  = 40
-	phoneGroupH = 40
+	phoneGroupH = 38
 )
 
 // phoneRoutesH is 分组策略's height on the board for n groups, with the
 // room left for the map and it: its head, as many lines as fit with the
 // map at least mapMin tall, and a margin under the last.
 func phoneRoutesH(n int, room float32) float32 {
-	const mapMin = 160
+	const mapMin = 120
 	fit := int((room - mapMin - phoneHeadH - space2) / phoneGroupH)
 	n = max(1, min(n, fit))
 	return phoneHeadH + float32(n)*phoneGroupH + space2
@@ -363,10 +363,13 @@ func (u *UI) phoneHeroNormal(c *ui.Context, p *pal) {
 	headline, ex, ok, bad := u.heroHeadline(rid)
 	ui.Column(c).Fill().Children(func() {
 		ui.Column(c).Padding(0, phoneX, space3, phoneX).Gap(space1).Children(func() {
+			// Whose exit, and on its right what is wrong and the change of
+			// node: the exit's line below is the name's and its delay's alone.
 			ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
 				u.phoneHeroGroup(c, p, rid)
 				ui.Spacer(c)
 				u.phoneIssueChip(c, p)
+				u.phoneSwapButton(c, p, rid)
 			})
 			ui.Row(c).Gap(space2).MinHeight(phoneTap).AlignItems(ui.Center).Children(func() {
 				col := p.ink
@@ -394,7 +397,6 @@ func (u *UI) phoneHeroNormal(c *ui.Context, p *pal) {
 							ui.Span{Text: " ms", Size: 12, Color: p.mute}).FontFeatures("tnum").NoWrap()
 					}
 				}
-				u.phoneSwapButton(c, p, rid)
 			})
 			modes := []string{"rule", "global", "direct"}
 			labels := []string{panelModeWord("rule"), panelModeWord("global"), panelModeWord("direct")}
@@ -456,7 +458,7 @@ func (u *UI) phoneHeroGroup(c *ui.Context, p *pal, rid string) {
 	// Its label is a kicker, as the other cells' heads, on the same line
 	// from the top (phoneCellHead).
 	head := ui.ButtonBase(c.Key("hero-route")).Row().Gap(6).MinHeight(phoneHeadH).AlignItems(ui.Center).AlignSelf(ui.Start).
-		Padding(0, space2).Margin(0, -space2).Radius(p.r(8)).Label(label)
+		Padding(0, space2).Margin(0, -space2).Radius(p.r(8)).Label(label).Shrink(1).MinWidth(0)
 	if picks {
 		head.Label(label + " · " + i18n.T("换一个路由组显示", "Show another route group")).OnClick(func() { u.phone.heroPick = true })
 		if head.Pressed() {
