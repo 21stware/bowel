@@ -45,8 +45,9 @@ const (
 	tvBody  = 18
 	tvGap   = 14
 	tvCardR = 14
-	// tvRevealRoom is what a scroll shows past the focus: the next row's edge.
-	tvRevealRoom = 24
+	// tvRevealRoom is what a scroll shows past the focus: its shadow
+	// (tvFocusRoom) and the next row's edge.
+	tvRevealRoom = 48
 )
 
 // tvShell is what the TV's window keeps between frames.
@@ -197,7 +198,7 @@ func (u *UI) tvTopBar(c *ui.Context, p *pal) {
 	tabs := map[string]ui.Element{}
 	ui.Row(c.Key("tv-top")).Shrink(0).Padding(tvTop, tvX, 8, tvX).Gap(6).AlignItems(ui.Center).Children(func() {
 		// The mark alone, no name: a TV shows the app's whole window.
-		logoMark(c, p.ink2, 26).Margin(0, 26, 0, 4)
+		logoMark(c, p.ink, 34).Margin(0, 24, 0, 0)
 		// Up into the pages lands on the one shown, not on whichever is
 		// nearest to where the focus was, as on a TV's launcher.
 		row := ui.Row(c.Key("tv-tabs")).Gap(4).AlignItems(ui.Center)
@@ -225,8 +226,12 @@ func (u *UI) tvTopBar(c *ui.Context, p *pal) {
 						col, w = p.ink, 700
 					}
 					p.word(c, label).FontSize(tvBody).FontWeight(w).TextColor(col).NoWrap()
-					// The page shown: a short rule under its name.
-					tvRule(c, p, on, b.Focused()).Size(18, 2).Margin(4, 0, 0, 0)
+					// The page shown: a short rule under its name, laid
+					// apart from it, so that the name sits on the bar's
+					// middle, level with the mark and the clock.
+					ui.Row(c).Absolute().Left(0).Right(0).Bottom(5).Justify(ui.Center).IgnoreInput(true).Children(func() {
+						tvRule(c, p, on, b.Focused()).Size(18, 2)
+					})
 				})
 			}
 		})
@@ -242,24 +247,38 @@ func tvSection(c *ui.Context, p *pal, label string) {
 
 // tvCard is a card the remote lands on: flat, rounded, pressed by OK. The
 // focus (ui.SpatialFocus) fills it with the theme's ink and turns its words
-// to paper, and lifts it a little.
+// to paper.
 func tvCard(c *ui.Context, key string, p *pal, label string) ui.Element {
 	b := ui.ButtonBase(c.Key(key)).Column().AlignItems(ui.Stretch).Radius(p.r(tvCardR)).Background(p.card).Padding(16, 20).Gap(4).Label(label)
-	return tvLift(b, p, 1.03)
+	return tvFocusRoom(b, p)
 }
 
-// tvLift grows what has the focus a little over its neighbors, and lets it
-// settle back as the focus leaves: the ink says where the focus is, the
-// size only that it moved. by is how much larger: wide rows grow less.
-func tvLift(b ui.Element, p *pal, by float32) ui.Element {
+// tvFocusRoom marks what the remote's focus may land on. The focus is the
+// capsule in the theme's ink (ui.SpatialFocus) lifted off the page by a
+// soft shadow of that ink, laid over its neighbors: raised as a TV's focus
+// is, without growing or moving. Nothing animates, so a press of the
+// remote redraws in one frame only the place the focus left and the one it
+// reached, not the screen over the frames of an animation, which a TV
+// box's GPU draws slowly.
+func tvFocusRoom(b ui.Element, p *pal) ui.Element {
 	// The capsule draws no ring; the ring's reach is what a scroll keeps
 	// in view around the focus, so a row scrolled in isn't flush with the
 	// screen's edge.
 	b.FocusRingOffset(tvRevealRoom)
 	if !b.Focused() {
-		return b.AnimatePose(ui.Pose{}, ui.Snappy)
+		return b
 	}
-	return b.ZIndex(2).AnimatePose(ui.Pose{Scale: by}, ui.Snappy)
+	return b.ZIndex(2).Shadow(0, 14, 36, -4, tvLiftShade(p))
+}
+
+// tvLiftShade is the shadow under the focus: the ink's own, deep enough
+// to read across a room on paper, and darker on a dark skin, where the
+// paper is near black.
+func tvLiftShade(p *pal) ui.Color {
+	if p.dark {
+		return ui.RGBA(0, 0, 0, .55)
+	}
+	return p.ink.Alpha(.34)
 }
 
 // ---- 主页 ----
@@ -482,7 +501,7 @@ func (u *UI) tvModes(c *ui.Context, p *pal) {
 			}
 			u.tvRefocus(b, key)
 			words[m] = b
-			tvLift(b, p, 1.04)
+			tvFocusRoom(b, p)
 			if p.brackets() {
 				picked(b, p, on)
 			}
@@ -703,8 +722,8 @@ func (u *UI) tvPicker(c *ui.Context, p *pal) {
 				return
 			}
 			// Wider than the rows by the focus's room on each side, so that a row's
-			// capsule is not cut in from the list's edge, its own fill showing.
-			ui.Scroll(c.Key("tv-nodes")).Grow(1).Basis(0).MinHeight(0).Margin(6, -12, 0, -12).Padding(0, 12).Children(func() {
+			// capsule and its shadow (tvFocusRoom) are not cut at the list's edge.
+			ui.Scroll(c.Key("tv-nodes")).Grow(1).Basis(0).MinHeight(0).Margin(6, -40, 0, -40).Padding(0, 40).Children(func() {
 				nodes := u.tvNodes(rid)
 				if len(nodes) == 0 {
 					ui.Text(c, i18n.T("还没有节点：在「提供商」里从手机添加。", "No nodes yet: add some under Providers, from a phone.")).FontSize(tvBody).TextColor(p.mute).Margin(12, 0, 0, 0)
@@ -756,7 +775,7 @@ func (u *UI) tvNodeRow(c *ui.Context, p *pal, r RouteView, n NodeView, first *bo
 	if on {
 		b.Background(p.card)
 	}
-	tvLift(b, p, 1.02)
+	tvFocusRoom(b, p)
 	if on || *first && r.Node == "" {
 		if s := u.tvs(); s.refocus != "tv-picked:"+rid {
 			s.refocus = "tv-picked:" + rid
@@ -796,7 +815,7 @@ func (u *UI) tvFullLink(c *ui.Context, p *pal, label string) {
 	key := "tv-full:" + u.page
 	b := ui.ButtonBase(c.Key(key)).Row().Height(62).Padding(0, 22).Gap(14).Radius(p.r(tvCardR)).AlignItems(ui.Center).
 		Margin(tvGap+10, 0, 0, 0).Border(1, p.hair2).Label(label).OnClick(func() { u.tvs().full = u.page })
-	tvLift(b, p, 1.02)
+	tvFocusRoom(b, p)
 	u.tvRefocus(b, key)
 	sub := i18n.T("桌面版的完整页面，每个功能都在这里", "The desktop's full page: every feature is here")
 	if u.page == "settings" { // the TV's own pages (ui_tv_settings.go)
@@ -883,7 +902,7 @@ func (u *UI) tvRecvView(c *ui.Context, p *pal, title string) {
 				ui.Spacer(c)
 				btn := func(key, label string, do func()) ui.Element {
 					b := ui.ButtonBase(c.Key(key)).Row().Height(46).Padding(0, 26).Radius(23).AlignItems(ui.Center).Background(p.card).Label(label).OnClick(do)
-					tvLift(b, p, 1.06)
+					tvFocusRoom(b, p)
 					b.Children(func() {
 						p.word(c, label).FontSize(tvBody - 1).FontWeight(700).TextColor(p.ink).NoWrap()
 					})

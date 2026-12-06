@@ -29,7 +29,7 @@ func (u *UI) tvLook(c *ui.Context, p *pal) {
 // on the skin worn.
 func (u *UI) tvSkins(c *ui.Context, p *pal, cur *skin) {
 	cards := map[string]ui.Element{}
-	sc := ui.ScrollHorizontal(c.Key("tv-skins")).Gap(14).FillWidth().Shrink(0).Margin(0, -12, 4, -12).Padding(8, 12)
+	sc := ui.ScrollHorizontal(c.Key("tv-skins")).Gap(14).FillWidth().Shrink(0).Margin(-16, -40, -36, -40).Padding(24, 40, 48, 40) // room for the focus's shadow (tvFocusRoom)
 	defer func() {
 		if e, ok := cards[cur.id]; ok {
 			sc.FocusEntry(e)
@@ -48,7 +48,7 @@ func (u *UI) tvSkins(c *ui.Context, p *pal, cur *skin) {
 				}
 				u.tvRefocus(b, key)
 				cards[k.id] = b
-				tvLift(b, p, 1.05)
+				tvFocusRoom(b, p)
 				b.Children(func() {
 					tvSkinSwatch(c, p, k, on).Height(80).FillWidth()
 					ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(0, 4).Children(func() {
@@ -131,7 +131,7 @@ func (u *UI) tvAppearance(c *ui.Context, p *pal, s settings.Settings, cur *skin)
 			}
 			u.tvRefocus(b, key)
 			words[i] = b
-			tvLift(b, p, 1.04)
+			tvFocusRoom(b, p)
 			if p.brackets() {
 				picked(b, p, on)
 			}
@@ -197,7 +197,7 @@ func (u *UI) tvAccents(c *ui.Context, p *pal, s settings.Settings, cur *skin) {
 			}
 			u.tvRefocus(b, key)
 			dots[i] = b
-			tvLift(b, p, 1.06)
+			tvFocusRoom(b, p)
 			focused := b.Focused()
 			if focused {
 				name = w.name // the one OK would pick

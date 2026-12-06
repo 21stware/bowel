@@ -21,6 +21,7 @@ var (
 	eglDestroyContext      func(display, context uintptr) uint32
 	eglGetCurrentContext   func() uintptr
 	eglGetError            func() int32
+	eglSurfaceAttrib       func(display, surface uintptr, attribute, value int32) uint32
 )
 
 const (
@@ -34,6 +35,10 @@ const (
 	eglBlueSize       = 0x3022
 	eglAlphaSize      = 0x3021
 	eglContextVersion = 0x3098
+
+	eglSwapBehavior             = 0x3093
+	eglBufferPreserved          = 0x3094
+	eglSwapBehaviorPreservedBit = 0x0400
 )
 
 func loadEGL() error {
@@ -46,6 +51,7 @@ func loadEGL() error {
 		"eglCreateContext": &eglCreateContext, "eglCreateWindowSurface": &eglCreateWindowSurface,
 		"eglMakeCurrent": &eglMakeCurrent, "eglSwapBuffers": &eglSwapBuffers, "eglDestroySurface": &eglDestroySurface,
 		"eglDestroyContext": &eglDestroyContext, "eglGetCurrentContext": &eglGetCurrentContext, "eglGetError": &eglGetError,
+		"eglSurfaceAttrib": &eglSurfaceAttrib,
 	} {
 		sym, err := purego.Dlsym(lib, name)
 		if err != nil || sym == 0 {
@@ -63,8 +69,16 @@ func loadEGL() error {
 // background, and Attach makes one on the next ANativeWindow with the
 // same configuration, rather than a new context whose programs compile
 // again (#2055).
+//
+// Where EGL keeps a window's buffer across a swap (EGL_BUFFER_PRESERVED),
+// Preserved tells so: a frame then need draw only what changed since the
+// last (gl.Renderer.Partial), as a focus moving on a TV's remote, where a
+// GPU of a TV box takes tens of milliseconds to draw a whole screen.
 type Window struct {
 	display, config, context, surface uintptr
+	preservable                       bool
+	// Preserved is whether the surface keeps its buffer across a swap.
+	Preserved bool
 }
 
 // NewWindow makes a context and a surface for an ANativeWindow, the
@@ -80,11 +94,18 @@ func NewWindow(native uintptr) (*Window, error) {
 	if w.display == 0 || eglInitialize(w.display, nil, nil) == 0 {
 		return nil, fmt.Errorf("gl: EGL has no display (%#x)", eglGetError())
 	}
-	attribs := []int32{eglRenderableType, eglOpenGLES3Bit, eglSurfaceType, eglWindowBit,
+	// A configuration whose window surfaces can keep their buffer across
+	// a swap, else any.
+	attribs := []int32{eglRenderableType, eglOpenGLES3Bit, eglSurfaceType, eglWindowBit | eglSwapBehaviorPreservedBit,
 		eglRedSize, 8, eglGreenSize, 8, eglBlueSize, 8, eglAlphaSize, 8, eglNone}
 	var n int32
+	w.preservable = true
 	if eglChooseConfig(w.display, &attribs[0], &w.config, 1, &n) == 0 || n == 0 {
-		return nil, fmt.Errorf("gl: EGL has no configuration of OpenGL ES 3 (%#x)", eglGetError())
+		w.preservable = false
+		attribs[3] = eglWindowBit
+		if eglChooseConfig(w.display, &attribs[0], &w.config, 1, &n) == 0 || n == 0 {
+			return nil, fmt.Errorf("gl: EGL has no configuration of OpenGL ES 3 (%#x)", eglGetError())
+		}
 	}
 	ctxAttribs := []int32{eglContextVersion, 3, eglNone}
 	if w.context = eglCreateContext(w.display, w.config, 0, &ctxAttribs[0]); w.context == 0 {
@@ -117,6 +138,7 @@ func (w *Window) Attach(native uintptr) error {
 		w.Detach()
 		return err
 	}
+	w.Preserved = w.preservable && !noPartial && eglSurfaceAttrib(w.display, w.surface, eglSwapBehavior, eglBufferPreserved) != 0
 	return nil
 }
 
@@ -131,6 +153,7 @@ func (w *Window) Detach() {
 		eglDestroySurface(w.display, w.surface)
 		w.surface = 0
 	}
+	w.Preserved = false
 }
 
 // MakeCurrent makes the window's context current on this thread, drawing

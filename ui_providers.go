@@ -612,6 +612,13 @@ func (u *UI) provItem(c *ui.Context, p *pal, pv ProviderView) {
 	counts := provCounts(nodes, pr.tid, nil)
 	b.OnClick(func() { u.provSelect(pv.ID) }).Children(func() {
 		mark()
+		// The item is dragged by its left edge, the dot's column, as a
+		// route group by its grip: the rest of it scrolls the list under a
+		// finger and opens the source.
+		var handle ui.Element
+		if sorts {
+			handle = u.provHandle(c, b, pv.ID)
+		}
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(u.provDot(p, pv, counts)).Shrink(0)
 			name := ui.Text(c, pv.Name).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
@@ -636,11 +643,18 @@ func (u *UI) provItem(c *ui.Context, p *pal, pv ProviderView) {
 			ui.Text(c, word).FontSize(11).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
 			provStrip(c, p, counts, pv.Enabled)
 			if sorts {
-				gc := ui.Color{} // shown when pointed at: it says the list can be reordered
-				if b.Hovered() {
+				// Under the dot, in the line's indent: shown when pointed
+				// at, it says the list can be reordered, and where from.
+				gc := ui.Color{}
+				switch {
+				case handle.Hovered() || handle.Dragging():
+					gc = p.ink2
+				case b.Hovered():
 					gc = p.faint
 				}
-				grip(c, gc, 10)
+				ui.Box(c).Absolute().Left(-2).Top(0).Bottom(0).Width(10).Justify(ui.Center).IgnoreInput(true).AccessHidden(true).Children(func() { grip(c, gc, 10) })
+				// Where the grip was: the strip keeps its length.
+				ui.Box(c).Size(10, 10).Shrink(0)
 			}
 		})
 	})
@@ -719,15 +733,28 @@ func provStrip(c *ui.Context, p *pal, n provCount, enabled bool) {
 // provDrag is a provider being dragged to another's place, by its id.
 type provDrag string
 
-// sortsProvider makes provider id's item b one to drag to another's place,
-// and the place of one dragged to it: the order of the providers is that
-// of their nodes everywhere. mark, called among the item's children, draws
-// the edge the dragged one would come in at.
-func (u *UI) sortsProvider(c *ui.Context, p *pal, b ui.Element, id string) (mark func()) {
-	b.Drag(provDrag(id)).Tooltip(i18n.T("拖动调整顺序，节点按这个顺序排列", "Drag to reorder; nodes are listed in this order"))
-	if b.Dragging() {
+// provHandle is what provider id's item b is dragged by: its left edge,
+// the dot's column, as tall as the item. While it drags, the item fades
+// where it was.
+func (u *UI) provHandle(c *ui.Context, b ui.Element, id string) ui.Element {
+	h := ui.Box(c.Key("handle")).Absolute().Left(0).Top(0).Bottom(0).Width(provHandleW).ZIndex(1).
+		Drag(provDrag(id)).Cursor(ui.CursorGrab).Tooltip(i18n.T("拖动调整顺序，节点按这个顺序排列", "Drag to reorder; nodes are listed in this order")).AccessHidden(true)
+	if h.Dragging() {
 		b.Opacity(.35)
+		h.Cursor(ui.CursorGrabbing)
 	}
+	return h
+}
+
+// provHandleW is how wide an item's handle is: its padding, the dot and the
+// gap after it, up to the name.
+const provHandleW = 9 + 7 + 8
+
+// sortsProvider makes provider id's item b the place of one dragged to it:
+// the order of the providers is that of their nodes everywhere. It is
+// dragged by its handle (provHandle). mark, called among the item's
+// children, draws the edge the dragged one would come in at.
+func (u *UI) sortsProvider(c *ui.Context, p *pal, b ui.Element, id string) (mark func()) {
 	if d, ok := ui.Drop[provDrag](b); ok && string(d) != id {
 		u.moveProvider(string(d), id)
 	}

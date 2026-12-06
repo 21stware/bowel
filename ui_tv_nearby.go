@@ -210,7 +210,7 @@ func (u *UI) tvNearbyAsk(c *ui.Context, p *pal) {
 				} else {
 					b.Border(1, p.hair2)
 				}
-				tvLift(b, p, 1.03)
+				tvFocusRoom(b, p)
 				b.Children(func() {
 					ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 						p.word(c, title).FontSize(tvBody + 1).FontWeight(800).TextColor(p.ink)
@@ -268,7 +268,7 @@ func tvDialogButton(c *ui.Context, p *pal, key, label string, main bool, do func
 	} else {
 		b.Background(p.card)
 	}
-	tvLift(b, p, 1.06)
+	tvFocusRoom(b, p)
 	b.Children(func() {
 		p.word(c, label).FontSize(tvBody - 1).FontWeight(700).TextColor(col).NoWrap()
 	})

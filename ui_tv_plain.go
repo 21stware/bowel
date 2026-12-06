@@ -8,9 +8,9 @@ import "github.com/oboo/moho/internal/skinpack"
 // anew in every frame costs more than the rest of the frame, while the
 // map's pulse around you redraws the window whole twenty times a second at
 // rest. So on a TV a skin lays only its static layers over the window,
-// baked into a bitmap once (skin_bake.go) and laid as one image after;
-// what twinkles, plays or falls (snow), and a static layer too busy to
-// bake, isn't drawn, and the map holds still: the pulse and the comets
+// baked into a bitmap once (skin_bake.go) and laid as one image after,
+// those of many paths too (baked a few times over, till all have drawn);
+// what twinkles, plays or falls (snow) isn't drawn, and the map holds still: the pulse and the comets
 // drawn where they stand at rest, asking for no frames. Desktops and
 // phones draw as before: each asks tvPlain first.
 

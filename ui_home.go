@@ -155,6 +155,7 @@ type homeUI struct {
 	devAt         devNetsKey
 
 	mapView mapView               // the expanded map's pan and zoom
+	eases   map[string]*paintEase // the map's values eased as it paints (ui_map.go)
 	pinch   homePinch             // the touchpad pinch going on (ui_pinch.go)
 	walls   map[string]*wallPaths // twisted borders' paths, by cell
 	lines   map[string]*linePaths
@@ -238,7 +239,15 @@ func fly(m any) ui.ElementTransition {
 	if noFly {
 		return ui.ElementTransition{Duration: -1}
 	}
-	return ui.ElementTransition{Animation: &motion, Match: m, Fly: arriving}
+	t := ui.ElementTransition{Animation: &motion, Match: m, Fly: arriving}
+	if _, speed := m.(speedMatch); speed && onAndroid {
+		// The speed's width changes with its digits every second: eased,
+		// each tick would build the window again for half a second, for a
+		// line that draws the same at either width. It still flies and
+		// moves as the others do.
+		t.Position, t.Colors, t.Shadows = true, true, true
+	}
+	return t
 }
 
 const foldOut = 200 * time.Millisecond

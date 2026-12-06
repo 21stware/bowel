@@ -268,13 +268,10 @@ func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
 		case on:
 			u.slideIn(ui.Box(c).Absolute().Left(0).Top(0).Bottom(0).Width(2).Background(p.routeColor(rid)).IgnoreInput(true), fromLeft)
 		}
-		// The grip is always there: the rows are what the order is.
+		// The grip is always there: the rows are what the order is. It is
+		// the handle too, the row's left edge up to the swatch.
 		if movable {
-			col := p.faint
-			if b.Hovered() || b.Dragging() {
-				col = p.ink2
-			}
-			u.slideIn(ui.Column(c).Absolute().Left(4).Top(0).Bottom(0).Width(9).Justify(ui.Center).IgnoreInput(true), fromLeft).Children(func() { grip(c, col, 8) })
+			u.slideIn(u.groupGrip(c, p, b, rid, 17), fromLeft)
 		}
 		u.shareMark(c, rid, func(c *ui.Context) ui.Element { return swatch(c, p.routeColor(rid), 9).Shrink(0) })
 		ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {

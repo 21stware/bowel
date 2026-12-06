@@ -794,6 +794,30 @@ func dragOnto(t *testing.T, tt *ui.Tester, from, to string) {
 	tt.Advance(200 * time.Millisecond)
 }
 
+// dragByGrip drags the row from by its grip, its left edge (groupGrip,
+// provHandle), onto the row to.
+func dragByGrip(t *testing.T, tt *ui.Tester, from, to string) {
+	t.Helper()
+	a, ok := tt.Find(from)
+	if !ok {
+		t.Fatalf("no %q: %q", from, tt.Texts())
+	}
+	b, ok := tt.Find(to)
+	if !ok {
+		t.Fatalf("no %q: %q", to, tt.Texts())
+	}
+	ax, ay := a.X+8, a.Y+a.H/2
+	bx, by := b.X+b.W/2, b.Y+b.H/2
+	tt.Press(ax, ay)
+	tt.Frame()
+	for i := 1; i <= 4; i++ {
+		tt.Move(ax+(bx-ax)*float32(i)/4, ay+(by-ay)*float32(i)/4)
+		tt.Frame()
+	}
+	tt.Release(bx, by)
+	tt.Advance(200 * time.Millisecond)
+}
+
 // TestDragToReorder: a route group dragged onto another takes its place,
 // and so does a rule set within its group; 直连 and 拦截 move too, only
 // 其他流量 neither moves nor takes a place. The list says what the order
@@ -816,36 +840,36 @@ func TestDragToReorder(t *testing.T) {
 		}
 		return out
 	}
-	dragOnto(t, tt, "OpenAI", "AI 服务")
+	dragByGrip(t, tt, "OpenAI", "AI 服务")
 	if got, want := order(), []string{routes.Default, routes.Reject, g, "ai", "media", "dev", "direct"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging up: %v, want %v", got, want)
 	}
 	shot(t, tt, "routes-reordered")
-	dragOnto(t, tt, "OpenAI", "开发")
+	dragByGrip(t, tt, "OpenAI", "开发")
 	if got, want := order(), []string{routes.Default, routes.Reject, "ai", "media", "dev", g, "direct"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging down: %v, want %v", got, want)
 	}
-	dragOnto(t, tt, "拦截", "开发")
+	dragByGrip(t, tt, "拦截", "开发")
 	if got, want := order(), []string{routes.Default, "ai", "media", "dev", routes.Reject, g, "direct"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging 拦截 down: %v, want %v", got, want)
 	}
-	dragOnto(t, tt, "拦截", "AI 服务")
+	dragByGrip(t, tt, "拦截", "AI 服务")
 	if got, want := order(), []string{routes.Default, routes.Reject, "ai", "media", "dev", g, "direct"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging 拦截 back to the top: %v, want %v", got, want)
 	}
-	dragOnto(t, tt, "OpenAI", "直连")
+	dragByGrip(t, tt, "OpenAI", "直连")
 	if got, want := order(), []string{routes.Default, routes.Reject, "ai", "media", "dev", "direct", g}; !slices.Equal(got, want) {
 		t.Errorf("after dragging past 直连: %v, want %v", got, want)
 	}
 	shot(t, tt, "routes-reordered-fixed")
 	before := order()
-	dragOnto(t, tt, "其他流量", "流媒体")
-	dragOnto(t, tt, "流媒体", "其他流量")
+	dragByGrip(t, tt, "其他流量", "流媒体")
+	dragByGrip(t, tt, "流媒体", "其他流量")
 	if got := order(); !slices.Equal(got, before) {
 		t.Errorf("the default route moved or gave up its place: %v", got)
 	}
-	dragOnto(t, tt, "OpenAI", "直连") // back where the rest of the test has it
-	dragOnto(t, tt, "拦截", "直连")
+	dragByGrip(t, tt, "OpenAI", "直连") // back where the rest of the test has it
+	dragByGrip(t, tt, "拦截", "直连")
 	if got, want := order(), []string{routes.Default, "ai", "media", "dev", g, "direct", routes.Reject}; !slices.Equal(got, want) {
 		t.Fatalf("back again: %v, want %v", got, want)
 	}
@@ -899,7 +923,7 @@ func TestHomeRoutesDrag(t *testing.T) {
 		return ra.Y < rb.Y
 	}
 	order := func() []string { return u.shownSettings().Routing.GroupOrder() }
-	dragOnto(t, tt, "拦截", "流媒体")
+	dragByGrip(t, tt, "拦截", "流媒体")
 	tt.Advance(time.Second) // the names glide to their rows
 	if got, want := order(), []string{routes.Default, "ai", "media", routes.Reject, "dev", "direct"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging 拦截 onto 流媒体: %v, want %v", got, want)
@@ -907,7 +931,7 @@ func TestHomeRoutesDrag(t *testing.T) {
 	if !above("AI 服务", "拦截") {
 		t.Error("拦截 isn't shown below AI 服务")
 	}
-	dragOnto(t, tt, "直连", "流媒体")
+	dragByGrip(t, tt, "直连", "流媒体")
 	tt.Advance(time.Second)
 	if got, want := order(), []string{routes.Default, "ai", "direct", "media", routes.Reject, "dev"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging 直连 onto 流媒体: %v, want %v", got, want)
@@ -916,7 +940,7 @@ func TestHomeRoutesDrag(t *testing.T) {
 	if u.home.sub != "" {
 		t.Errorf("a drag opened group %q", u.home.sub)
 	}
-	dragOnto(t, tt, "AI 服务", "其他流量")
+	dragByGrip(t, tt, "AI 服务", "其他流量")
 	if got, want := order(), []string{routes.Default, "ai", "direct", "media", routes.Reject, "dev"}; !slices.Equal(got, want) {
 		t.Errorf("after a drop on 其他流量: %v", got)
 	}
@@ -1246,7 +1270,7 @@ func TestRoutesSayWhatNeverMatches(t *testing.T) {
 		t.Errorf("no word on the rule just added: %q", tt.Texts())
 	}
 
-	dragOnto(t, tt, "开发", "AI 服务")
+	dragByGrip(t, tt, "开发", "AI 服务")
 	tt.Advance(time.Second)
 	if hasTextPart(tt, "不会生效") {
 		t.Errorf("with 开发 above AI 服务: %q", tt.Texts())
@@ -1411,5 +1435,64 @@ func TestOutOfRangeSaid(t *testing.T) {
 	tt.Frame()
 	if hasTextPart(tt, "不在范围内") {
 		t.Errorf("an in-range hit is said to be out: %q", tt.Texts())
+	}
+}
+
+// TestGroupGripDrags: in 分组策略 open, a group is dragged to another's
+// place by its grip, the row's left edge; the rest of the row is not a
+// handle: a finger on it scrolls the list, and the mouse dragging it moves
+// nothing.
+func TestGroupGripDrags(t *testing.T) {
+	u := fixtureUI()
+	u.home.x = "routes"
+	tt := ui.NewTesterWith(u.view, 1060, 520, ui.TesterOptions{})
+	tt.Advance(2 * time.Second)
+	rest, _, _ := u.matchOrder()
+	order := func() string { return strings.Join(u.shownSettings().Routing.GroupOrder(), " ") }
+	before := order()
+	first, ok := tt.Find(rest[0].Name)
+	if !ok {
+		t.Fatalf("no %q in the list", rest[0].Name)
+	}
+
+	// A finger on the row's middle scrolls the list (short as it is here).
+	tt.Wheel(first.X+120, first.Y+first.H/2, 0, 300)
+	tt.Advance(time.Second)
+	scrolled, _ := tt.Find(rest[0].Name)
+	if scrolled.Y >= first.Y {
+		t.Fatalf("the list doesn't scroll at 520 tall: %v then %v", first, scrolled)
+	}
+	x, y := scrolled.X+120, scrolled.Y+scrolled.H/2
+	tt.FingerDown(x, y)
+	for i := 1; i <= 10; i++ {
+		tt.FingerMove(x, y+float32(i)*20)
+		tt.Advance(16 * time.Millisecond)
+	}
+	tt.FingerUp(x, y+200)
+	tt.Advance(time.Second)
+	if back, _ := tt.Find(rest[0].Name); back.Y != first.Y || order() != before {
+		t.Fatalf("a finger on the row didn't scroll the list back: %v (was %v), order %q", back, first, order())
+	}
+
+	a, _ := tt.Find(rest[0].Name)
+	b, _ := tt.Find(rest[2].Name)
+	drag := func(x float32) {
+		tt.Press(x, a.Y+a.H/2)
+		for i := 1; i <= 12; i++ {
+			tt.Move(x, a.Y+a.H/2+float32(i)*(b.Y+b.H-4-a.Y-a.H/2)/12)
+			tt.Advance(16 * time.Millisecond)
+		}
+		tt.Release(x, b.Y+b.H-4)
+		tt.Advance(time.Second)
+	}
+	// The row's middle is no handle.
+	drag(a.X + 120)
+	if order() != before {
+		t.Fatalf("dragging the row's middle reordered: %q", order())
+	}
+	// Its grip is.
+	drag(a.X + 8)
+	if order() == before {
+		t.Fatal("dragging the grip didn't reorder")
 	}
 }

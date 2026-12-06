@@ -42,9 +42,15 @@ type baked struct {
 	// of a bake's paths may find no room in the atlas, which the runtime
 	// makes room in for the frame it paints next (MyGo v0.11.1 says nothing
 	// of it to a canvas's painter), and a bake that missed some would show
-	// without them for as long as it is kept.
-	again bool
+	// without them for as long as it is kept. It is how many more times,
+	// soon after, without waiting for a frame asked for otherwise: a TV
+	// bakes layers of more paths than others (paintLayers), whose masks
+	// may take the atlas more frames to find room for.
+	again int
 }
+
+// bakeAgainAfter is how soon a bake is baked again (baked.again).
+const bakeAgainAfter = 40 * time.Millisecond
 
 // bakes are the textures baked by place. Views are built and painted on
 // one goroutine.
@@ -72,11 +78,14 @@ func paintBaked(pt *ui.Painter, r ui.Rect, place string, look uint64, paint func
 		bakes[place] = b
 	}
 	now := pt.Now()
-	if b.again && b.cv != nil && b.key == key {
-		b.again = false
+	if b.again > 0 && b.cv != nil && b.key == key {
+		b.again--
 		b.cv.Draw(pt, func(cp *ui.Painter) {
 			cp.Transform(ui.Scaling(s, s), 0, 0, func() { paint(cp, ui.Rect{W: r.W, H: r.H}, s) })
 		})
+		if b.again > 0 {
+			pt.After(bakeAgainAfter)
+		}
 	}
 	if b.cv == nil || b.key != key {
 		if b.sized != key {
@@ -96,7 +105,11 @@ func paintBaked(pt *ui.Painter, r ui.Rect, place string, look uint64, paint func
 			})
 		})
 		b.key, b.cv = key, cv
-		b.again = true
+		b.again = 1
+		if tvPlain() {
+			b.again = 3
+		}
+		pt.After(bakeAgainAfter)
 	}
 	pt.Image(b.cv.Bitmap(), ui.Rect{X: r.X, Y: r.Y, W: float32(key.w) / s, H: float32(key.h) / s}, ui.FillBox)
 }

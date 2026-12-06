@@ -630,15 +630,12 @@ type (
 	setDrag   string
 )
 
-// sortsGroup makes group id's row b one to drag to another group's place,
-// and the place of a group dragged to it. mark, called among the row's
-// children, draws the edge the dragged group would come in at: under this
-// one if it comes from above, over it if from below.
+// sortsGroup makes group id's row b the place of a group dragged to it.
+// mark, called among the row's children, draws the edge the dragged group
+// would come in at: under this one if it comes from above, over it if from
+// below. The group is dragged by its grip (groupGrip), not by the row: the
+// rest of the row scrolls the list under a finger, and opens the group.
 func (u *UI) sortsGroup(c *ui.Context, p *pal, b ui.Element, id string) (mark func()) {
-	b.Drag(groupDrag(id)).Tooltip(i18n.T("拖动调整顺序", "Drag to reorder"))
-	if b.Dragging() {
-		b.Opacity(.35)
-	}
 	if d, ok := ui.Drop[groupDrag](b); ok && string(d) != id {
 		u.changeRouting(func(s *settings.Settings) { s.Routing.MoveGroup(string(d), id) }, nil)
 	}
@@ -655,6 +652,23 @@ func (u *UI) sortsGroup(c *ui.Context, p *pal, b ui.Element, id string) (mark fu
 			line.Top(0)
 		}
 	}
+}
+
+// groupGrip is the handle group id's row b is dragged by: the row's left
+// edge, w wide and as tall as the row, with the grip drawn in it 4 DIPs in. While it
+// drags, the row fades where it was.
+func (u *UI) groupGrip(c *ui.Context, p *pal, b ui.Element, id string, w float32) ui.Element {
+	g := ui.Column(c.Key("grip")).Absolute().Left(0).Top(0).Bottom(0).Width(w).Padding(0, 0, 0, 4).Justify(ui.Center).AlignItems(ui.Start).
+		Drag(groupDrag(id)).Cursor(ui.CursorGrab).Tooltip(i18n.T("拖动调整顺序", "Drag to reorder")).AccessHidden(true)
+	col := p.faint
+	if b.Hovered() || g.Hovered() || g.Dragging() {
+		col = p.ink2
+	}
+	if g.Dragging() {
+		b.Opacity(.35)
+		g.Cursor(ui.CursorGrabbing)
+	}
+	return g.Children(func() { grip(c, col, 8) })
 }
 
 // grip is three bars, the mark of a row that can be dragged, in a box of

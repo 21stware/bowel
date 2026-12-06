@@ -521,8 +521,9 @@ func TestProviderUsedByFits(t *testing.T) {
 	}
 }
 
-// TestProviderRowsDrag (#272): a provider dragged onto another takes its
-// place, at once in the list; a click still chooses one.
+// TestProviderRowsDrag (#272): a provider dragged by its left edge onto
+// another takes its place, at once in the list; dragged by its middle, it
+// stays (a finger there scrolls the list); a click still chooses one.
 func TestProviderRowsDrag(t *testing.T) {
 	u := providersUIFixture()
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -540,6 +541,11 @@ func TestProviderRowsDrag(t *testing.T) {
 	}
 	open := u.prov.open
 	dragOnto(t, tt, "服务商 B", "服务商 A")
+	tt.Advance(time.Second)
+	if !slices.Equal(ids(), was) {
+		t.Fatalf("dragging the middle of one reordered: %v, was %v", ids(), was)
+	}
+	dragByGrip(t, tt, "机场 B", "机场 A")
 	tt.Advance(time.Second)
 	moved := ids()
 	if moved[0] != was[1] || moved[1] != was[0] {

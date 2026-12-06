@@ -401,14 +401,16 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	}
 	yx, yy := place("you", you, .5, .55)
 	type drawn struct {
-		x, y, w, a float32
-		col        ui.Color
-		label      string
-		known      bool
-		head       bool
-		route      string
-		draw       float32 // how much of the arc is drawn, 0–1
-		off        float32 // where its comets are in the flow's cycle
+		x, y   float32
+		w, a   *paintEase // eased as the map paints (paintEase)
+		col    ui.Color
+		label  string
+		known  bool
+		head   bool
+		route  string
+		wv, av float32 // w and a as painted now
+		draw   float32 // how much of the arc is drawn, 0–1
+		off    float32 // where its comets are in the flow's cycle
 	}
 	var ds []drawn
 	ex, exOK := u.exitNode()
@@ -437,7 +439,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			draw: e.AnimateTo("d"+a.route, draw, ui.Animation{Duration: 1100 * time.Millisecond, Ease: ui.CubicBezier(.45, 0, .2, 1)}),
 			off:  float32(i) * .37,
 			x:    tx, y: ty,
-			w: e.AnimateTo("w"+a.route, w, ease), a: e.AnimateTo("a"+a.route, al, ease),
+			w: h.paintEase(v+"/w"+a.route, w), a: h.paintEase(v+"/a"+a.route, al),
 			col: p.routeColor(a.route), label: label, known: known, route: a.route,
 			head: exOK && a.place != nil && ex.Where.Place != nil && ex.Where.Place.City == a.place.City,
 		})
@@ -476,7 +478,10 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		return s
 	}
 
-	e.Draw(func(pt *ui.Painter, r ui.Rect) {
+	// The land (and the skin's surface) and what goes over it are two
+	// drawings: a frame that only paints again, for the comets, paints
+	// what moves and leaves the land's thousands of dots as they were.
+	paint := func(pt *ui.Painter, r ui.Rect, land bool) {
 		if tvNoMap() {
 			return // a TV shows the numbers, not the map (ui_tv_plain.go)
 		}
@@ -540,12 +545,25 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		dot := toContrast(p.ink, ground, 1+float64(grid))
 		shift = home
 		lx, ly := at(anchorX, anchorY)
-		landDots(pr, r, pitch, lx, ly, func(x, y float32) {
-			x, y = round((x-d/2)*q)/q, round((y-d/2)*q)/q
-			pt.Fill(ui.Rect{X: x, Y: y, W: d, H: d}, dot, d/2)
-		})
-		if !small {
-			mapSurface(pt, r, p, still)
+		if land {
+			landDots(pr, r, pitch, lx, ly, func(x, y float32) {
+				x, y = round((x-d/2)*q)/q, round((y-d/2)*q)/q
+				pt.Fill(ui.Rect{X: x, Y: y, W: d, H: d}, dot, d/2)
+			})
+			if !small {
+				mapSurface(pt, r, p, still)
+			}
+			return
+		}
+		// The arcs' width and alpha, eased here so that easing them paints
+		// again rather than building the window.
+		easing := false
+		for i := range ds {
+			ds[i].wv, ds[i].av = ds[i].w.at(pt), ds[i].a.at(pt)
+			easing = easing || ds[i].w.moving(pt) || ds[i].a.moving(pt)
+		}
+		if easing {
+			pt.AnimationFrame()
 		}
 		if turnsTrace != nil {
 			turnsTrace(copies)
@@ -561,7 +579,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				return ox, oy, mx - dy*.22, my - l*.28, tx, ty
 			}
 			for _, d := range ds {
-				if d.a < .01 || d.draw < .01 {
+				if d.av < .01 || d.draw < .01 {
 					continue
 				}
 				x0, y0, cx, cy, x1, y1 := curve(d)
@@ -570,16 +588,16 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				if d.draw < 1 {
 					path.Trim(0, d.draw)
 				}
-				w := max(d.w, .5)
+				w := max(d.wv, .5)
 				if !d.known {
 					path.Dash(0, 3, 5)
-					pt.StrokePath(&path, w, d.col.Alpha(d.a))
+					pt.StrokePath(&path, w, d.col.Alpha(d.av))
 					continue
 				}
 				// Fainter where it leaves you, full at the exit.
 				ang := float32(math.Atan2(float64(x1-x0), float64(y0-y1)) * 180 / math.Pi)
-				pt.StrokePathGradient(&path, w, ui.LinearGradient{From: d.col.Alpha(d.a * .3), To: d.col.Alpha(d.a * .8), Angle: ang})
-				if d.a < .5 || !flowing || d.draw < .99 {
+				pt.StrokePathGradient(&path, w, ui.LinearGradient{From: d.col.Alpha(d.av * .3), To: d.col.Alpha(d.av * .8), Angle: ang})
+				if d.av < .5 || !flowing || d.draw < .99 {
 					continue
 				}
 				// Comets: data on the move, two to an arc, a little quicker in
@@ -625,7 +643,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			var marks []*mapMark
 			seen := map[string]bool{}
 			for _, d := range ds {
-				if d.a < .05 || seen[d.label] {
+				if d.av < .05 || seen[d.label] {
 					continue
 				}
 				seen[d.label] = true
@@ -803,7 +821,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		case !small:
 			pt.AnimationFrameRate(20) // the pulse, a step every 50 ms
 		}
-	})
+	}
+	e.Draw(func(pt *ui.Painter, r ui.Rect) { paint(pt, r, true) }).
+		DrawOver(func(pt *ui.Painter, r ui.Rect) { paint(pt, r, false) })
 
 	// The stats at the top right.
 	var statsH float32
@@ -1077,3 +1097,66 @@ const (
 	cardStagger = 40 * time.Millisecond
 	cardsOut    = 140 * time.Millisecond
 )
+
+// paintEase is a value of the map eased as it paints, with the map's
+// 700 ms curve: an arc's width, which follows its route's share of the
+// traffic every second. Eased by AnimateTo, each tick would build the
+// whole window again for half a second; eased here, the frames on the way
+// only paint the map's routes again. A new target starts its curve from
+// where the value is, at the first painting after it was set.
+type paintEase struct {
+	from, to float32
+	at0      time.Time
+	next     float32
+	pending  bool
+}
+
+var mapEase = ui.CubicBezier(.32, .86, .22, 1)
+
+const mapEaseFor = 700 * time.Millisecond
+
+// paintEase returns the eased value under key, going to target.
+func (h *homeUI) paintEase(key string, target float32) *paintEase {
+	if h.eases == nil {
+		h.eases = map[string]*paintEase{}
+	}
+	pe := h.eases[key]
+	if pe == nil {
+		pe = &paintEase{from: target, to: target}
+		h.eases[key] = pe
+		return pe
+	}
+	goal := pe.to
+	if pe.pending {
+		goal = pe.next
+	}
+	if target != goal {
+		pe.next, pe.pending = target, true
+	}
+	return pe
+}
+
+func (pe *paintEase) value(now time.Time) float32 {
+	t := float32(now.Sub(pe.at0)) / float32(mapEaseFor)
+	if t >= 1 || pe.at0.IsZero() {
+		return pe.to
+	}
+	return pe.from + (pe.to-pe.from)*mapEase(max(t, 0))
+}
+
+// at is the value as pt paints it.
+func (pe *paintEase) at(pt *ui.Painter) float32 {
+	now := pt.Now()
+	if pe.pending {
+		pe.from, pe.to, pe.at0, pe.pending = pe.value(now), pe.next, now, false
+		if pt.Preferences().ReduceMotion {
+			pe.from = pe.to
+		}
+	}
+	return pe.value(now)
+}
+
+// moving reports whether the value is still on its way.
+func (pe *paintEase) moving(pt *ui.Painter) bool {
+	return pe.pending || !pe.at0.IsZero() && pt.Now().Sub(pe.at0) < mapEaseFor
+}
