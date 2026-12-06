@@ -152,7 +152,15 @@ class _ProvidersPageState extends State<ProvidersPage> {
   }
 }
 
-String _autoWord(int h) => switch (h) { 0 => tr('不自动更新', 'Never'), 1 => tr('每小时', 'Hourly'), 24 => tr('每天', 'Daily'), 168 => tr('每周', 'Weekly'), _ => tr('每 {0} 小时', 'Every {0} hours', [h]) };
+/// An auto-update interval of m minutes, in words.
+String _autoWord(int m) => switch (m) {
+  0 => tr('不自动更新', 'Never'),
+  60 => tr('每小时', 'Hourly'),
+  1440 => tr('每天', 'Daily'),
+  10080 => tr('每周', 'Weekly'),
+  _ when m % 60 != 0 => tr('每 {0} 分钟', 'Every {0} minutes', [m]),
+  _ => tr('每 {0} 小时', 'Every {0} hours', [m ~/ 60]),
+};
 
 void _share(AppState app, ProviderInfo p) async {
   final out = await app.ask('shareProvider', {'id': p.id});
@@ -212,7 +220,7 @@ void _more(AppState app, ProviderInfo p) {
       case 'share':
         _share(app, p);
       case 'auto':
-        pickSheet<int>(app, tr('自动更新', 'Auto update'), [for (final h in const [0, 1, 6, 12, 24, 168]) PickOption(h, _autoWord(h))], (h) => app.setProviderAuto(p, h), value: p.autoUpdate);
+        pickSheet<int>(app, tr('自动更新', 'Auto update'), [for (final m in const [0, 30, 60, 360, 720, 1440, 10080]) PickOption(m, _autoWord(m))], (m) => app.setProviderAuto(p, m), value: p.autoUpdate);
       case 'enable':
         app.setProviderEnabled(p, !p.enabled);
       case 'delete':

@@ -679,8 +679,10 @@ type providerView struct {
 	UpdatedAt  time.Time `json:"updatedAt"`
 	Error      string    `json:"error"`
 	Nodes      int       `json:"nodes"`
-	AutoUpdate int       `json:"autoUpdate"`
-	Usage      *struct {
+	AutoUpdate int       `json:"autoUpdate"` // hours, rounded up
+	// AutoUpdateMinutes is the interval itself; 0 never.
+	AutoUpdateMinutes int `json:"autoUpdateMinutes"`
+	Usage             *struct {
 		Upload   int64 `json:"upload"`
 		Download int64 `json:"download"`
 		Total    int64 `json:"total"`

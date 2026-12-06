@@ -129,10 +129,12 @@ type providerData struct {
 	Error   string `json:"error,omitempty"`
 	Updated int64  `json:"updated"`
 	Enabled bool   `json:"enabled"`
-	// AutoUpdate is in hours; 0 is off.
-	AutoUpdate int    `json:"autoUpdate"`
-	Source     string `json:"source,omitempty"`   // a subscription's host, never its token
-	Warn       string `json:"warnKind,omitempty"` // what provider.Usage.Warn says
+	// AutoUpdate is in hours, rounded up; 0 is off. AutoUpdateMinutes is
+	// the interval itself.
+	AutoUpdate        int    `json:"autoUpdate"`
+	AutoUpdateMinutes int    `json:"autoUpdateMinutes"`
+	Source            string `json:"source,omitempty"`   // a subscription's host, never its token
+	Warn              string `json:"warnKind,omitempty"` // what provider.Usage.Warn says
 	// usage and site are what judge's reminder needs, set when Warn is.
 	usage  provider.Usage
 	site   string
@@ -250,7 +252,7 @@ func (x *bridge) view() viewData {
 			names = fullNames(x.store.Names(p.ID), p.ID)
 		}
 		pv := providerData{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Nodes: len(names), Error: p.Error, Updated: p.UpdatedAt.UnixMilli(),
-			Enabled: p.Enabled, AutoUpdate: p.AutoUpdate, Source: maskSource(p), UsedBy: used[p.ID], Hidden: p.Hidden, Routing: x.providerRouting(p, st.ImportedRouting)}
+			Enabled: p.Enabled, AutoUpdate: (p.IntervalMinutes() + 59) / 60, AutoUpdateMinutes: p.IntervalMinutes(), Source: maskSource(p), UsedBy: used[p.ID], Hidden: p.Hidden, Routing: x.providerRouting(p, st.ImportedRouting)}
 		broken := false
 		if p.Chain != nil {
 			pv.Chain = x.chainOf(p, px)

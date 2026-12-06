@@ -432,16 +432,18 @@ type Usage struct {
 }
 
 type ProviderView struct {
-	ID         string    `json:"id"`
-	Name       string    `json:"name"`
-	Kind       string    `json:"kind"`   // subscription, link, file
-	Source     string    `json:"source"` // masked URL or file path
-	Enabled    bool      `json:"enabled"`
-	AutoUpdate int       `json:"autoUpdate"` // hours, 0 never
-	UpdatedAt  time.Time `json:"updatedAt"`
-	Usage      *Usage    `json:"usage,omitempty"`
-	Error      string    `json:"error,omitempty"`
-	Nodes      int       `json:"nodes"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Kind       string `json:"kind"`   // subscription, link, file
+	Source     string `json:"source"` // masked URL or file path
+	Enabled    bool   `json:"enabled"`
+	AutoUpdate int    `json:"autoUpdate"` // hours rounded up, 0 never
+	// AutoUpdateMinutes is the interval itself, in minutes; 0 never.
+	AutoUpdateMinutes int       `json:"autoUpdateMinutes"`
+	UpdatedAt         time.Time `json:"updatedAt"`
+	Usage             *Usage    `json:"usage,omitempty"`
+	Error             string    `json:"error,omitempty"`
+	Nodes             int       `json:"nodes"`
 	// Hidden are the nodes the user removed, by their names in the
 	// provider's content; they come back with 恢复.
 	Hidden []string `json:"hidden,omitempty"`

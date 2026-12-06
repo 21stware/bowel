@@ -81,7 +81,7 @@ func stressFixture() Snapshot {
 	for i := 0; i < 40; i++ {
 		pv := ProviderView{ID: fmt.Sprintf("p%02d", i), Kind: []string{"subscription", "link", "file"}[i%3], Enabled: i%5 != 4, Nodes: 10 + i*37,
 			Source:    "https://very-long-subscription-host.example-airport-domain.com/api/v1/client/subscribe?token=0123456789abcdef0123456789abcdef&flag=clash",
-			UpdatedAt: time.Now().Add(-time.Duration(i*7) * time.Hour), AutoUpdate: []int{0, 1, 6, 12, 24, 168}[i%6]}
+			UpdatedAt: time.Now().Add(-time.Duration(i*7) * time.Hour), AutoUpdateMinutes: []int{0, 30, 60, 360, 720, 1440}[i%6]}
 		if i < 4 {
 			pv.ID = provs[i]
 		}

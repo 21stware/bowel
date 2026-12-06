@@ -609,8 +609,12 @@ func addNodes(px, nodes map[string]mihomo.Proxy) {
 func (a *App) loop() {
 	fast := time.NewTicker(2 * time.Second)
 	slow := time.NewTicker(10 * time.Minute)
+	// due asks which subscriptions are due, often enough that one set to
+	// half an hour updates about then; asking reads nothing from disk.
+	due := time.NewTicker(time.Minute)
 	defer fast.Stop()
 	defer slow.Stop()
+	defer due.Stop()
 	a.refresh()
 	last := time.Now()
 	for {
@@ -625,8 +629,10 @@ func (a *App) loop() {
 			}
 			last = time.Now()
 			a.refresh()
+		case <-due.C:
+			a.autoUpdateProviders(time.Now())
 		case <-slow.C:
-			a.autoUpdate()
+			a.autoUpdateRuleSets()
 			a.locateExits(false)
 		}
 	}
@@ -2257,17 +2263,34 @@ func (a *App) updateAll(ctx context.Context) error {
 	return errors.Join(errs...)
 }
 
+// autoUpdate downloads the subscriptions and the rule sets that are due.
 func (a *App) autoUpdate() {
-	ids := a.providers.Due(time.Now())
+	a.autoUpdateProviders(time.Now())
+	a.autoUpdateRuleSets()
+}
+
+// autoUpdateProviders downloads the subscriptions that are due, and has the
+// core load them only if one of them came back different. Loading is a
+// reload of the core's config: every node is tested again and every
+// connection through a subscription's node is closed, which a subscription
+// checked each half hour must not cost when it says what it said (#460).
+// It reports whether the core was given a new config.
+func (a *App) autoUpdateProviders(now time.Time) bool {
+	ids := a.providers.Due(now)
+	changed := false
 	for _, id := range ids {
-		if _, err := a.providers.Update(context.Background(), a.http, id); err != nil {
+		_, diff, err := a.providers.UpdateChanged(context.Background(), a.http, id)
+		if err != nil {
 			log.Println("auto update:", err)
 		}
+		changed = changed || diff
 	}
-	if len(ids) > 0 {
+	if changed {
 		_ = a.applyConfig()
+	} else if len(ids) > 0 {
+		a.emit() // when it was updated, its usage, or why it failed
 	}
-	a.autoUpdateRuleSets()
+	return changed
 }
 
 func (a *App) setProviderEnabled(id string, on bool) error {
@@ -2300,8 +2323,10 @@ func (a *App) moveProvider(id, to string) error {
 	return a.applyConfig()
 }
 
-func (a *App) setAutoUpdate(id string, hours int) error {
-	_, err := a.providers.SetAutoUpdate(id, hours)
+// setAutoUpdate sets how often a subscription updates by itself, in
+// minutes; 0 never.
+func (a *App) setAutoUpdate(id string, minutes int) error {
+	_, err := a.providers.SetAutoUpdateMinutes(id, minutes)
 	a.emit()
 	return err
 }
@@ -3365,7 +3390,7 @@ speed:
 
 func (a *App) providerView(p provider.Provider) ProviderView {
 	v := ProviderView{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Source: maskSource(p), Enabled: p.Enabled,
-		AutoUpdate: p.AutoUpdate, UpdatedAt: p.UpdatedAt, Error: p.Error, Hidden: p.Hidden}
+		AutoUpdate: (p.IntervalMinutes() + 59) / 60, AutoUpdateMinutes: p.IntervalMinutes(), UpdatedAt: p.UpdatedAt, Error: p.Error, Hidden: p.Hidden}
 	v.Routing = a.providerRouting(p)
 	if ch := p.Chain; ch != nil {
 		_, kind := a.providers.Landing(p.ID)
