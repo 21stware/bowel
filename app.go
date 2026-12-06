@@ -276,6 +276,7 @@ func newApp() (*App, error) {
 		gw: gateway.New(osGateway(), filepath.Join(data, "gateway-before.json")),
 	}
 	ps.Vet = a.vetUpdate
+	platformSetup(a)
 	a.startSpeed()
 	a.loadDownloadPicks()
 	a.tunStale.Store(stale)
@@ -335,6 +336,9 @@ func storeDir(data, name, goos string) string {
 // among the resources.
 func bundledCore() string {
 	if p := os.Getenv("MOHO_CORE"); p != "" {
+		return p
+	}
+	if p := platformCore(); p != "" {
 		return p
 	}
 	name := core.BinName
@@ -421,7 +425,9 @@ func (a *App) start() {
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
 	a.openWindow()
-	a.setupTray()
+	if !onAndroid { // a phone has no tray: mygo would only log that it can't
+		a.setupTray()
+	}
 	a.startHotkey()
 	a.copyGeo()
 	geodata.Use(a.core.Dir)
@@ -568,7 +574,8 @@ func (a *App) pollEvery() time.Duration {
 	if time.Now().Unix()-a.watchedAt.Load() < 5 {
 		return time.Second
 	}
-	if st := a.settings.Get(); st.TraySpeed && (a.takeoverOn(st) || trafficNow(a.tick())) {
+	// A phone has no menu bar to show the rates in.
+	if st := a.settings.Get(); !onAndroid && st.TraySpeed && (a.takeoverOn(st) || trafficNow(a.tick())) {
 		return traySpeedEvery
 	}
 	return 5 * time.Second
@@ -1278,7 +1285,8 @@ func (a *App) setTakeover(on bool) error {
 	_, err := a.settings.Update(func(s *settings.Settings) {
 		s.Paused = !on
 		if on && !s.SystemProxy && !s.Tun {
-			s.SystemProxy = true
+			s.SystemProxy = !onAndroid // Android has no system proxy: the VPN
+			s.Tun = onAndroid
 		}
 	})
 	if err != nil {
@@ -1288,6 +1296,11 @@ func (a *App) setTakeover(on bool) error {
 }
 
 func (a *App) setSystemProxy(on bool) error {
+	if onAndroid {
+		// Android has no system proxy: taking over is the VPN, TUN's.
+		_, _ = a.settings.Update(func(s *settings.Settings) { s.SystemProxy = false })
+		return a.setTun(on)
+	}
 	done := a.begin("entry:sys")
 	defer done()
 	if _, err := a.settings.Update(func(s *settings.Settings) {
