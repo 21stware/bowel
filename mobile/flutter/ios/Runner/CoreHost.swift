@@ -2,6 +2,7 @@ import Bridge
 import Flutter
 import Foundation
 import NetworkExtension
+import UIKit
 
 /// Connects Flutter to the Go bridge and the Packet Tunnel extension.
 ///
@@ -217,6 +218,112 @@ final class CoreHost: NSObject, BridgeSinkProtocol {
           self?.manager = manager
           done(error == nil ? manager : nil, error)
         }
+      }
+    }
+  }
+}
+
+/// 附近的 Bowel on iOS: this device announced as _bowel._tcp, and the others
+/// found, by Bonjour. Go serves the offers on the port it reports
+/// (mobile/bridge/nearby.go); this only says where.
+final class NearbyHost: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
+  static let service = "_bowel._tcp."
+
+  private let channel: FlutterMethodChannel
+  private var published: NetService?
+  private var browser: NetServiceBrowser?
+  private var resolving: [NetService] = []
+  private var found: [String: [String: String]] = [:]
+  private var browseSelf = ""
+
+  init(messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "bowel/nearby", binaryMessenger: messenger)
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      self?.handle(call, result: result)
+    }
+  }
+
+  private func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    let args = call.arguments as? [String: Any] ?? [:]
+    switch call.method {
+    case "deviceName":
+      result(UIDevice.current.name)
+    case "register":
+      register(port: args["port"] as? Int ?? 0, txt: [
+        "id": args["id"] as? String ?? "", "name": args["name"] as? String ?? "",
+        "kind": args["kind"] as? String ?? "", "ver": args["ver"] as? String ?? "",
+      ])
+      result(nil)
+    case "unregister":
+      published?.stop()
+      published = nil
+      result(nil)
+    case "browse":
+      browse(ms: args["ms"] as? Int ?? 2500, me: args["self"] as? String ?? "", result: result)
+    case "wifi":
+      result(nil) // the SSID needs an entitlement and location access
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func register(port: Int, txt: [String: String]) {
+    published?.stop()
+    published = nil
+    guard port > 0, let id = txt["id"], !id.isEmpty else { return }
+    let s = NetService(domain: "local.", type: NearbyHost.service, name: id, port: Int32(port))
+    s.setTXTRecord(NetService.data(fromTXTRecord: txt.mapValues { Data($0.utf8) }))
+    s.publish()
+    published = s
+  }
+
+  private func browse(ms: Int, me: String, result: @escaping FlutterResult) {
+    browser?.stop()
+    resolving.forEach { $0.stop() }
+    resolving = []
+    found = [:]
+    browseSelf = me
+    let b = NetServiceBrowser()
+    b.delegate = self
+    b.searchForServices(ofType: NearbyHost.service, inDomain: "local.")
+    browser = b
+    DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(ms)) { [weak self] in
+      guard let self else { return }
+      b.stop()
+      self.resolving.forEach { $0.stop() }
+      self.resolving = []
+      result(Array(self.found.values))
+    }
+  }
+
+  func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
+    guard service.name != browseSelf else { return }
+    service.delegate = self
+    resolving.append(service)
+    service.resolve(withTimeout: 3)
+  }
+
+  func netServiceDidResolveAddress(_ sender: NetService) {
+    var txt: [String: String] = [:]
+    if let data = sender.txtRecordData() {
+      for (k, v) in NetService.dictionary(fromTXTRecord: data) {
+        txt[k] = String(data: v, encoding: .utf8) ?? ""
+      }
+    }
+    guard let id = txt["id"], !id.isEmpty, id != browseSelf else { return }
+    for a in sender.addresses ?? [] {
+      let ip: String? = a.withUnsafeBytes { raw in
+        guard let sa = raw.baseAddress?.assumingMemoryBound(to: sockaddr.self), sa.pointee.sa_family == sa_family_t(AF_INET) else { return nil }
+        var sin = raw.load(as: sockaddr_in.self)
+        var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+        guard inet_ntop(AF_INET, &sin.sin_addr, &buf, socklen_t(INET_ADDRSTRLEN)) != nil else { return nil }
+        return String(cString: buf)
+      }
+      if let ip {
+        txt["addr"] = "\(ip):\(sender.port)"
+        found[id] = txt
+        return
       }
     }
   }

@@ -119,6 +119,24 @@ Widget _small(String icon, String label, VoidCallback? onTap) {
   });
 }
 
+/// An arrow that moves its row up or down. The row it is in is keyed, so a
+/// remote's focus goes along with the row; at the end of the list the arrow
+/// is faint and does nothing, but keeps the focus rather than dropping it.
+Widget _arrow(bool up, Future<void> Function()? move) {
+  return _small(up ? 'up' : 'down', up ? tr('上移', 'Move up') : tr('下移', 'Move down'), move == null ? (keyDriven ? () {} : null) : () => _moved(move));
+}
+
+/// Runs a move, then keeps what has the focus in view: its row may have
+/// gone past the edge of the list.
+Future<void> _moved(Future<void> Function() move) async {
+  await move();
+  if (!keyDriven) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    final c = FocusManager.instance.primaryFocus?.context;
+    if (c != null && c.mounted) c.findRenderObject()?.showOnScreen(duration: focusMotion(c), curve: focusCurve);
+  });
+}
+
 /// 路由组: which groups there are and in what order, and where an address
 /// would go.
 class RoutesPage extends StatefulWidget {
@@ -249,6 +267,7 @@ class _RoutesPageState extends State<RoutesPage> {
             for (final g in all)
               if (g['id'] != 'default')
                 Padding(
+                  key: ValueKey('group:${g['id']}'),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: _groupRow(context, l, app, g, movable),
                 ),
@@ -295,48 +314,59 @@ class _RoutesPageState extends State<RoutesPage> {
   Widget _groupRow(BuildContext context, Look l, AppState app, Map g, List<String> movable) {
     final id = g['id'] as String;
     final at = movable.indexOf(id);
-    void move(int to) => app.routeOp('moveGroup', {'id': id, 'to': movable[to]});
+    Future<void> move(int to) => app.routeOp('moveGroup', {'id': id, 'to': movable[to]});
     final rc = _cfgOf(app, id);
     final direct = g['direct'] == true;
     final count = _list(g, 'services').where((s) => s['mine'] != true && s['off'] != true).length;
     final small = l.text(12.5, color: l.mute, lh: 17);
-    return Tap(
-      onTap: () => pushPage(context, GroupPage(app: app, id: id)),
-      child: hairBottom(
-        l,
-        Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(children: [
-            Square(l.route(id), size: 12),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Flexible(child: Line1(g['name'] as String? ?? id, l.text(15, lh: 21))),
-                  if (g['locked'] == true) ...[const SizedBox(width: 5), lockMark(l)],
-                ]),
-                if (direct)
-                  Line1('${_noNodeWord(g)} · ${tr('{0} 个服务', count == 1 ? '{0} service' : '{0} services', [count])}', small)
-                else
-                  Row(children: [
-                    Flexible(child: Line1(_policyWord(app, g, rc), small)),
-                    Text(' → ', style: l.text(12.5, color: l.faint, lh: 17)),
-                    Flexible(child: Line1(_exitWord(app, g, rc), l.text(12.5, color: rc?.broken != null ? l.signalT : l.ink2, lh: 17))),
+    void open() => pushPage(context, GroupPage(app: app, id: id));
+    // The arrows sit beside the row's own button, not inside it: a remote
+    // moves left and right only to what is beside the focus.
+    return hairBottom(
+      l,
+      Row(children: [
+        Expanded(
+          child: Tap(
+            onTap: open,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 56),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(children: [
+                Square(l.route(id), size: 12),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Flexible(child: Line1(g['name'] as String? ?? id, l.text(15, lh: 21))),
+                      if (g['locked'] == true) ...[const SizedBox(width: 5), lockMark(l)],
+                    ]),
+                    if (direct)
+                      Line1('${_noNodeWord(g)} · ${tr('{0} 个服务', count == 1 ? '{0} service' : '{0} services', [count])}', small)
+                    else
+                      Row(children: [
+                        Flexible(child: Line1(_policyWord(app, g, rc), small)),
+                        Text(' → ', style: l.text(12.5, color: l.faint, lh: 17)),
+                        Flexible(child: Line1(_exitWord(app, g, rc), l.text(12.5, color: rc?.broken != null ? l.signalT : l.ink2, lh: 17))),
+                      ]),
                   ]),
+                ),
+                if (!direct) ...[const SizedBox(width: 10), Text(_delayWord(rc), maxLines: 1, style: l.text(12.5, color: l.mute, lh: 17))],
               ]),
             ),
-            if (!direct) ...[const SizedBox(width: 10), Text(_delayWord(rc), maxLines: 1, style: l.text(12.5, color: l.mute, lh: 17))],
-            if (at >= 0) ...[
-              _small('up', tr('上移', 'Move up'), at == 0 ? null : () => move(at - 1)),
-              _small('down', tr('下移', 'Move down'), at == movable.length - 1 ? null : () => move(at + 1)),
-            ] else
-              const SizedBox(width: 76),
-            const SizedBox(width: 4),
-            Ic('chev', size: 15, color: l.mute),
-          ]),
+          ),
         ),
-      ),
+        if (at >= 0) ...[
+          _arrow(true, at == 0 ? null : () => move(at - 1)),
+          _arrow(false, at == movable.length - 1 ? null : () => move(at + 1)),
+        ] else
+          const SizedBox(width: 76),
+        // The chevron opens the group under a finger; a remote has the row.
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: open,
+          child: Padding(padding: const EdgeInsets.only(left: 4), child: Ic('chev', size: 15, color: l.mute)),
+        ),
+      ]),
     );
   }
 }
@@ -489,17 +519,22 @@ class _GroupPageState extends State<GroupPage> {
   }
 
   void _show(String service) {
-    _openServices.add(service);
+    if (service != groupSites) _openServices.add(service);
     _scrollTo = service;
   }
+
+  /// 测试地址, which 测速站点… in the node list brings into view.
+  final _sitesKey = GlobalKey();
 
   /// Once the asked-for service is on the page, scrolls to it.
   void _scrollWhenReady(Map g) {
     final target = _scrollTo;
-    if (target == null || !_list(g, 'services').any((s) => s['id'] == target)) return;
+    if (target == null) return;
+    final sites = target == groupSites;
+    if (!sites && !_list(g, 'services').any((s) => s['id'] == target)) return;
     _scrollTo = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final c = _serviceKeys[target]?.currentContext;
+      final c = (sites ? _sitesKey : _serviceKeys[target])?.currentContext;
       if (c != null && c.mounted) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 320), curve: easeCard, alignment: .1);
     });
   }
@@ -569,11 +604,11 @@ class _GroupPageState extends State<GroupPage> {
     pickSheet<String>(app, tr('加入备用列表', 'Add to fallback list'), [for (final n in _nodes) if (!have.contains(n['name'])) _nodeOption(n)], (v) => app.routeOp('setOrder', {'id': id, 'order': [...have, v]}), search: _nodes.length > 8);
   }
 
-  void _moveOrder(Map g, int i, int by) {
+  Future<void> _moveOrder(Map g, int i, int by) {
     final list = [..._strs(g, 'order')];
     final v = list.removeAt(i);
     list.insert(i + by, v);
-    app.routeOp('setOrder', {'id': id, 'order': list});
+    return app.routeOp('setOrder', {'id': id, 'order': list});
   }
 
   void _scope({List<String>? regions, List<String>? providers, bool? except, List<String>? picks, bool? picksExcept}) {
@@ -790,17 +825,21 @@ class _GroupPageState extends State<GroupPage> {
       kids.add(navRow(l, tr('节点', 'Node'), fixed.isEmpty ? tr('未选择', 'None chosen') : _nodeDisplay(app, fixed), onTap: () => _pickFixed(g)));
     } else {
       for (final (i, n) in order.indexed) {
-        kids.add(hairBottom(
-          l,
-          Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Row(children: [
-              SizedBox(width: 22, child: Text('${i + 1}', style: l.text(13, color: l.mute, lh: 18))),
-              Expanded(child: Line1(_nodeDisplay(app, n), l.text(14.5, lh: 20))),
-              _small('up', tr('上移', 'Move up'), i == 0 ? null : () => _moveOrder(g, i, -1)),
-              _small('down', tr('下移', 'Move down'), i == order.length - 1 ? null : () => _moveOrder(g, i, 1)),
-              _small('x', tr('移除', 'Remove'), () => app.routeOp('setOrder', {'id': id, 'order': [...order]..removeAt(i)})),
-            ]),
+        // Keyed by the node, so the focus on its arrow moves with it.
+        kids.add(KeyedSubtree(
+          key: ValueKey('order:$n'),
+          child: hairBottom(
+            l,
+            Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(children: [
+                SizedBox(width: 22, child: Text('${i + 1}', style: l.text(13, color: l.mute, lh: 18))),
+                Expanded(child: Line1(_nodeDisplay(app, n), l.text(14.5, lh: 20))),
+                _arrow(true, i == 0 ? null : () => _moveOrder(g, i, -1)),
+                _arrow(false, i == order.length - 1 ? null : () => _moveOrder(g, i, 1)),
+                _small('x', tr('移除', 'Remove'), () => app.routeOp('setOrder', {'id': id, 'order': [...order]..removeAt(i)})),
+              ]),
+            ),
           ),
         ));
       }
@@ -868,7 +907,7 @@ class _GroupPageState extends State<GroupPage> {
       });
     }
 
-    return Shown(app: app, route: id, child: section(l, tr('测试地址', 'Test URLs'), [
+    return Shown(key: _sitesKey, app: app, route: id, child: section(l, tr('测试地址', 'Test URLs'), [
       for (final (i, t) in targets.indexed)
         navRow(l, t['name'] as String, i == 0 ? tr('主要', 'Primary') : wordOf(t), sub: t['url'] as String, onTap: () => menu(i)),
       Padding(
@@ -1134,8 +1173,8 @@ class _GroupPageState extends State<GroupPage> {
           ),
           // Rule sets apply in the order listed, which the desktop drags.
           if (set != null && sets.length > 1) ...[
-            _small('up', tr('上移', 'Move up'), at == 0 ? null : () => app.routeOp('moveRuleSet', {'id': sid, 'to': sets[at - 1]})),
-            _small('down', tr('下移', 'Move down'), at == sets.length - 1 ? null : () => app.routeOp('moveRuleSet', {'id': sid, 'to': sets[at + 1]})),
+            _arrow(true, at == 0 ? null : () => app.routeOp('moveRuleSet', {'id': sid, 'to': sets[at - 1]})),
+            _arrow(false, at == sets.length - 1 ? null : () => app.routeOp('moveRuleSet', {'id': sid, 'to': sets[at + 1]})),
           ],
           if (!mine) Toggle(on: !off, scale: .82, label: s['name'] as String?, onTap: () => app.routeOp('toggleService', {'id': sid})),
         ]),
@@ -1254,6 +1293,7 @@ class _GroupPageState extends State<GroupPage> {
         return SubPage(
           title: g['name'] as String? ?? id,
           eager: true,
+          fold: true,
           actions: [
             // A service in the default route would change nothing.
             if (g['pointless'] != true) Btn(tr('添加服务', 'Add a service'), minH: 44, onTap: () => _addService(g)),

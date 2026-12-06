@@ -113,6 +113,8 @@ type App struct {
 	writtenLine     string       // what noteWritten last put in the log
 	proxies         map[string]mihomo.Proxy
 	provNodes       map[string][]string // provider id → node names, in the provider's order
+	// testStops end the providers' tests that run now, by provider id.
+	testStops map[string]func()
 	// nodesSig is the names /proxies had when provNodes was read, at
 	// nodesAt: the providers' lists are read again when they change.
 	nodesSig uint64
@@ -168,6 +170,10 @@ type App struct {
 	// winShown is whether the main window is shown, kept from its events
 	// for goroutines that may not wait on the main thread to ask.
 	winShown atomic.Bool
+	// away is whether a phone's app is in the background (app_android.go):
+	// its frames stop there, and so do the polls only the window needs,
+	// while the VPN keeps the process running. Never set on desktops.
+	away atomic.Bool
 	// hk is the global shortcut that shows and hides it (app_hotkey.go).
 	hk       hotkeyState
 	tray     *mygo.Tray
@@ -211,6 +217,7 @@ func newApp() (*App, error) {
 		return nil, err
 	}
 	migrateData(data)
+	migrateFlutter(data) // Android: the Flutter app's, which this one updates
 	fresh := !exists(filepath.Join(data, "settings.json"))
 	st, err := settings.Open(data)
 	if err != nil {
@@ -269,6 +276,7 @@ func newApp() (*App, error) {
 		gw: gateway.New(osGateway(), filepath.Join(data, "gateway-before.json")),
 	}
 	ps.Vet = a.vetUpdate
+	platformSetup(a)
 	a.startSpeed()
 	a.loadDownloadPicks()
 	a.tunStale.Store(stale)
@@ -328,6 +336,9 @@ func storeDir(data, name, goos string) string {
 // among the resources.
 func bundledCore() string {
 	if p := os.Getenv("MOHO_CORE"); p != "" {
+		return p
+	}
+	if p := platformCore(); p != "" {
 		return p
 	}
 	name := core.BinName
@@ -414,7 +425,9 @@ func (a *App) start() {
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
 	a.openWindow()
-	a.setupTray()
+	if !onAndroid { // a phone has no tray: mygo would only log that it can't
+		a.setupTray()
+	}
 	a.startHotkey()
 	a.copyGeo()
 	geodata.Use(a.core.Dir)
@@ -428,6 +441,7 @@ func (a *App) start() {
 		}
 	}()
 	go a.loop()
+	platformStart(a) // Android: the tile, the notification, the VPN coming back
 	go a.updateLoop()
 	go a.webdavLoop()
 	go a.devLoop()
@@ -436,6 +450,7 @@ func (a *App) start() {
 	go a.debugDriver()
 	a.startMCP()
 	a.startCLI()
+	a.startNearby()
 }
 
 func (a *App) openWindow() {
@@ -559,7 +574,8 @@ func (a *App) pollEvery() time.Duration {
 	if time.Now().Unix()-a.watchedAt.Load() < 5 {
 		return time.Second
 	}
-	if st := a.settings.Get(); st.TraySpeed && (a.takeoverOn(st) || trafficNow(a.tick())) {
+	// A phone has no menu bar to show the rates in.
+	if st := a.settings.Get(); !onAndroid && st.TraySpeed && (a.takeoverOn(st) || trafficNow(a.tick())) {
 		return traySpeedEvery
 	}
 	return 5 * time.Second
@@ -597,14 +613,42 @@ func (a *App) loop() {
 	defer fast.Stop()
 	defer slow.Stop()
 	a.refresh()
+	last := time.Now()
 	for {
 		select {
 		case <-fast.C:
+			// In a phone's background nothing shows what a refresh reads:
+			// the jobs it runs (scheduled downloads, the lock's fallback)
+			// still come, less often. Coming back refreshes at once
+			// (setAway).
+			if a.away.Load() && time.Since(last) < awayRefreshEvery {
+				continue
+			}
+			last = time.Now()
 			a.refresh()
 		case <-slow.C:
 			a.autoUpdate()
 			a.locateExits(false)
 		}
+	}
+}
+
+// awayRefreshEvery is how often loop refreshes while a phone's app is in
+// the background.
+const awayRefreshEvery = 30 * time.Second
+
+// setAway follows a phone's app into the background and back (Power's
+// suspend and resume, app_android.go). Away, the window counts as hidden,
+// so the monitor polls as for a hidden window and the window's own tests
+// stop; back, everything is read at once rather than at the next turn.
+func (a *App) setAway(away bool) {
+	if a.away.Swap(away) == away {
+		return
+	}
+	a.winShown.Store(!away)
+	if !away {
+		a.mon.Wake()
+		go a.refresh()
 	}
 }
 
@@ -801,10 +845,18 @@ func (a *App) lockFallback(s settings.Settings, cs core.Status) bool {
 	return a.takeoverOn(s) && !s.SystemProxy && locks(s) && a.tunLost(s, cs)
 }
 
+// noSystemProxy is onAndroid, which has no system proxy: its takeover is
+// the VPN, TUN's (app_android.go), so nothing here turns one on, whatever
+// a settings file says. A test sets it.
+var noSystemProxy = onAndroid
+
 // proxyWanted says whether the system proxy is to point at the core: for
 // takeover, for the exit lock while takeover is off, or for the exit lock
 // while the TUN that takeover goes by is lost.
 func (a *App) proxyWanted(s settings.Settings) bool {
+	if noSystemProxy {
+		return false
+	}
 	if a.takeoverOn(s) && s.SystemProxy || a.guarding(s) {
 		return true
 	}
@@ -871,6 +923,7 @@ func (a *App) applyConfigKeep(keep, sameNodes bool) error {
 	a.mu.Unlock()
 	a.tests.Forget() // and the core has none of its results any more, but what carry holds
 	a.syncGateway()
+	a.tailnetApplied() // Android's built-in Tailscale (app_tailnet.go)
 	a.refresh()
 	return nil
 }
@@ -946,7 +999,7 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		Tun:     tun,
 		Guard:   a.guarding(s),
 		Gateway: a.gatewayOn(s), GatewayLAN: a.stunLAN(s), GatewayAddr: a.gatewayAddr(s),
-		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: a.probePort, Controller: a.core.ControllerFields(),
+		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: a.probePort, Controller: a.core.ControllerFields(), Finish: coreFinish,
 		Options: tunOptions(s, tun), Dev: dev, IPv6Usable: a.devEnv().IPv6.Usable, Imported: im, Devices: a.deviceRoutes(s),
 	})
 }
@@ -1240,7 +1293,8 @@ func (a *App) setTakeover(on bool) error {
 	_, err := a.settings.Update(func(s *settings.Settings) {
 		s.Paused = !on
 		if on && !s.SystemProxy && !s.Tun {
-			s.SystemProxy = true
+			s.SystemProxy = !onAndroid // Android has no system proxy: the VPN
+			s.Tun = onAndroid
 		}
 	})
 	if err != nil {
@@ -1250,6 +1304,11 @@ func (a *App) setTakeover(on bool) error {
 }
 
 func (a *App) setSystemProxy(on bool) error {
+	if onAndroid {
+		// Android has no system proxy: taking over is the VPN, TUN's.
+		_, _ = a.settings.Update(func(s *settings.Settings) { s.SystemProxy = false })
+		return a.setTun(on)
+	}
 	done := a.begin("entry:sys")
 	defer done()
 	if _, err := a.settings.Update(func(s *settings.Settings) {
@@ -1291,6 +1350,55 @@ func (a *App) setTun(on bool) error {
 		a.awaitTunUp() // so that what is answered is what the core did
 	}
 	return err
+}
+
+// setWay picks how it takes over, "sys" or "tun", the other way going
+// off; 接管 alone turns it on and off, so a pick leaves it as it is.
+// Both at once is the settings window's, with setBoth.
+func (a *App) setWay(way string) error {
+	done := a.begin("entry:" + way)
+	defer done()
+	tunOn := way == "tun" || noSystemProxy // no system proxy to pick: the VPN
+	if tunOn {
+		if err := tun.DeviceReady(); err != nil {
+			return err
+		}
+		if a.tunNeedsInstall() {
+			if err := a.installTun(); err != nil {
+				return err
+			}
+		} else {
+			a.retryTunCore()
+		}
+	}
+	s, err := a.settings.Update(func(s *settings.Settings) {
+		s.SystemProxy, s.Tun = !tunOn, tunOn
+	})
+	if err != nil {
+		return err
+	}
+	err = a.afterTakeover()
+	if tunOn && !s.Paused && err == nil {
+		a.awaitTunUp()
+	}
+	return err
+}
+
+// setBoth keeps the system proxy on beside TUN, or, off, leaves TUN alone.
+// Without a system proxy (noSystemProxy) it is TUN alone either way.
+func (a *App) setBoth(on bool) error {
+	if !on || noSystemProxy {
+		return a.setWay("tun")
+	}
+	if err := a.setWay("tun"); err != nil {
+		return err
+	}
+	done := a.begin("entry:sys")
+	defer done()
+	if _, err := a.settings.Update(func(s *settings.Settings) { s.SystemProxy = true }); err != nil {
+		return err
+	}
+	return a.afterTakeover()
 }
 
 // tunNeedsInstall is whether turning TUN on takes an authorization. On
@@ -1397,7 +1505,12 @@ func (a *App) afterTakeover() error {
 func (a *App) setLan(on bool) error {
 	done := a.begin("lan")
 	defer done()
-	if _, err := a.settings.Update(func(s *settings.Settings) { s.AllowLan = on }); err != nil {
+	if _, err := a.settings.Update(func(s *settings.Settings) {
+		s.AllowLan = on
+		if on && onAndroid {
+			lanLogin(s) // a phone's shared port is never open to anyone (droidlock.go)
+		}
+	}); err != nil {
 		return err
 	}
 	return a.applyConfig()
@@ -1431,7 +1544,7 @@ func (a *App) setMode(mode string) error {
 		a.refresh()
 		return nil
 	}
-	if s := a.settings.Get(); !s.DevOff {
+	if s := a.settings.Get(); !s.DevOff || canTailnet && s.Tailnet.On {
 		// The mode is part of the rules then, so they are what changes.
 		dev := overlayOf(s, a.devEnv())
 		if !dev.Empty() {
@@ -1509,14 +1622,15 @@ func migrateData(dir string) {
 }
 
 // appOnly says whether next differs from old only in what the core does
-// not see: the language, starting hidden, the menu bar's speed, the theme
+// not see: the language, starting hidden, the menu bar's speed (and the
+// VPN notification's), the theme
 // color, the appearance, the skin and whether it moves, the board's
 // borders and the route its first card shows.
 func appOnly(old, next settings.Settings) bool {
 	next.Language, next.StartHidden, next.Accent, next.Appearance = old.Language, old.StartHidden, old.Accent, old.Appearance
 	next.Skin, next.Borders, next.CommonRegions, next.HeroRoute = old.Skin, old.Borders, old.CommonRegions, old.HeroRoute
 	next.SkinStill = old.SkinStill
-	next.TraySpeed, next.TraySpeedTwoLines = old.TraySpeed, old.TraySpeedTwoLines
+	next.TraySpeed, next.TraySpeedTwoLines, next.NoNotifySpeed = old.TraySpeed, old.TraySpeedTwoLines, old.NoNotifySpeed
 	next.ToggleShortcut = old.ToggleShortcut
 	next.MCPPolicy = old.MCPPolicy                  // the MCP server's, not the core's
 	if routingCoreSame(old.Routing, next.Routing) { // a strategy is a selector's position
@@ -1569,6 +1683,7 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 		if p == a.probePort {
 			return fmt.Errorf(i18n.T("端口 %d 已被 Bowel 自己占用", "Port %d is taken by Bowel itself"), p)
 		}
+		a.nearbyYield(p) // 附近的 Bowel listens anywhere: the core's port comes first
 		l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
 		if err != nil {
 			return fmt.Errorf(i18n.T("端口 %d 被其他程序占用", "Port %d is taken by another program"), p)
@@ -1801,8 +1916,18 @@ func (a *App) testRoute(ctx context.Context, routeID string) error {
 // The row of a config in use lists its own subscriptions' nodes too, which
 // carry no marker of the source.
 func (a *App) testProvider(ctx context.Context, id string) error {
+	return a.testProviderOn(ctx, id, routes.Default)
+}
+
+// testProviderOn is testProvider on route's main target: what the nodes
+// do for the traffic that route carries. stopProviderTest ends it early.
+func (a *App) testProviderOn(ctx context.Context, id, route string) error {
 	if _, err := a.core.Client(); err != nil {
 		return err
+	}
+	url := mainURLs(a.settings.Get())[route]
+	if url == "" {
+		return errors.New(i18n.T("没有这条路由", "No such route"))
 	}
 	a.mu.Lock()
 	nodes := slices.Clone(a.provNodes[id])
@@ -1815,7 +1940,18 @@ func (a *App) testProvider(ctx context.Context, id string) error {
 	defer done()
 	ctx, cancel := context.WithTimeout(ctx, testWait)
 	defer cancel()
-	url := mainURLs(a.settings.Get())[routes.Default]
+	stopped := false
+	a.mu.Lock()
+	if a.testStops == nil {
+		a.testStops = map[string]func(){}
+	}
+	a.testStops[id] = func() { stopped = true; cancel() }
+	a.mu.Unlock()
+	defer func() {
+		a.mu.Lock()
+		delete(a.testStops, id)
+		a.mu.Unlock()
+	}()
 	list := make([]speed.Target, len(nodes))
 	for i, n := range nodes {
 		list[i] = speed.Target{Node: n, URL: url}
@@ -1831,10 +1967,23 @@ func (a *App) testProvider(ctx context.Context, id string) error {
 	a.tests.Now(ctx, list)
 	wg.Wait()
 	a.readTests()
-	if ctx.Err() != nil {
+	a.mu.Lock()
+	byHand := stopped
+	a.mu.Unlock()
+	if ctx.Err() != nil && !byHand {
 		return errors.New(i18n.T("还没有测完，其余的结果会陆续出来", "Not all tested yet; the rest of the results will follow"))
 	}
 	return nil
+}
+
+// stopProviderTest ends provider id's test, if one runs: what was tested
+// so far stays.
+func (a *App) stopProviderTest(id string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if stop := a.testStops[id]; stop != nil {
+		stop() // under a.mu, where the test reads what it set
+	}
 }
 
 func (a *App) locate(ctx context.Context, node string) error {
@@ -2197,6 +2346,49 @@ func (a *App) hideNode(node string, hide bool) (pickedBy []string, err error) {
 	return pickedBy, a.applyConfig()
 }
 
+// hideNodes is hideNode for several nodes at once, of any providers, with
+// one apply: a group of nodes taken out or brought back together.
+func (a *App) hideNodes(nodes []string, hide bool) (pickedBy []string, err error) {
+	byProv := map[string][]string{}
+	var ids []string
+	for _, node := range nodes {
+		i := strings.LastIndex(node, core.NodeSep)
+		if i < 0 {
+			return nil, fmt.Errorf(i18n.T("「%s」不是来自 Provider 的节点", "%s is no Provider's node"), node)
+		}
+		id := node[i+len(core.NodeSep):]
+		if _, ok := byProv[id]; !ok {
+			ids = append(ids, id)
+		}
+		byProv[id] = append(byProv[id], node[:i])
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	for _, id := range ids {
+		done := a.begin("provider:" + id)
+		defer done()
+	}
+	for _, id := range ids {
+		for _, name := range byProv[id] {
+			if _, err := a.providers.Hide(id, name, hide); err != nil {
+				return nil, err
+			}
+		}
+	}
+	a.dropImported()
+	if hide {
+		for _, node := range nodes {
+			for _, t := range a.pickedBy(node) {
+				if !slices.Contains(pickedBy, t) {
+					pickedBy = append(pickedBy, t)
+				}
+			}
+		}
+	}
+	return pickedBy, a.applyConfig()
+}
+
 // pickedBy are the titles of the route groups that name node in their
 // strategy: as their fixed node, on their list, or in their inclusion range.
 func (a *App) pickedBy(node string) []string {
@@ -2225,6 +2417,9 @@ func (a *App) addRule(r routes.UserRule) (int, error) {
 	}
 	if err := appRuleWorks(r); err != nil {
 		return 0, err
+	}
+	if appSkipsBowel(r, excludedApps(a.settings.Get())) { // vpn_rules.go
+		return 0, skipsBowelErr(r.Value)
 	}
 	if err := a.updateSettings(func(s *settings.Settings) {
 		s.Routing.Claim(s.Rules, r)
@@ -2530,7 +2725,7 @@ func (a *App) convConn(c monitor.Conn) Conn {
 		ID: c.ID, App: c.App, Process: c.Process, Host: c.Host, IP: c.IP, Port: c.Port, Network: c.Network,
 		Rule: c.Rule, Payload: c.Payload, Route: a.routeOfGroup(group, c.Rule),
 		Down: c.Down, Up: c.Up, DownRate: c.DownRate, UpRate: c.UpRate, Start: c.Start, End: c.End,
-		Status: c.Status, Error: c.Error,
+		Status: c.Status, Error: c.Error, Source: c.Source,
 	}
 	for i := len(c.Chains) - 1; i >= 0; i-- {
 		if a.isBackupStep(c.Chains[i]) {
@@ -2605,7 +2800,8 @@ func (a *App) buildTick() Tick {
 	t := Tick{Down: n.Down, Up: n.Up, ByRoute: map[string]int64{}, Active: n.Active,
 		TodayDown: n.TodayDown, TodayUp: n.TodayUp, MonthDown: n.MonthDown, Apps: []AppRate{}, Events: []Event{},
 		// Only "always" asks the core to look every connection up.
-		AppsUnknown: n.Unnamed && a.settings.Get().FindProcess == "always"}
+		AppsUnknown: n.Unnamed && a.settings.Get().FindProcess == "always",
+		Failed:      a.mon.Usage(10*time.Minute, 0).Failed}
 	for g, v := range n.ByGroup {
 		// A DIRECT group can be the direct route or the default's DIRECT; count it as direct.
 		id := a.routeOfGroup(g, "x")
@@ -2955,7 +3151,11 @@ func (a *App) snapshot() Snapshot {
 	}
 
 	// The one light, and the news line.
-	snap.State, snap.Issue = a.judge(on, s, cs, tk, snap, sw)
+	var all []*Issue
+	snap.State, all = a.judgeAll(on, s, cs, tk, snap, sw)
+	if len(all) > 0 {
+		snap.Issue, snap.More = all[0], all[1:]
+	}
 	return snap
 }
 
@@ -3024,58 +3224,83 @@ func (a *App) switchStale(n *switchNote, px map[string]mihomo.Proxy, s settings.
 }
 
 func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, snap Snapshot, sw *switchSay) (State, *Issue) {
+	st, all := a.judgeAll(on, s, cs, tk, snap, sw)
+	if len(all) == 0 {
+		return st, nil
+	}
+	return st, all[0]
+}
+
+// judgeAll is the light and every issue, most important first: the first
+// sets the light and is the news line, as judge gives it; the rest are what
+// the title bar's light lists when pressed. A core that isn't running, or
+// can't open its port, is the one issue: nothing after it can be judged.
+func (a *App) judgeAll(on bool, s settings.Settings, cs core.Status, tk Takeover, snap Snapshot, sw *switchSay) (State, []*Issue) {
 	if !judgedOn(on) { // a container's ports are always on: app_container_status.go
 		return StateOff, nil
 	}
 	if cs.State == core.Failed {
-		return StateError, &Issue{Level: "error", Text: i18n.T("内核未运行", "The core isn't running"), Detail: firstLine(cs.Error)}
+		return StateError, []*Issue{{Level: "error", Text: i18n.T("内核未运行", "The core isn't running"), Detail: firstLine(cs.Error)}}
 	}
 	if cs.State == core.Running && cs.Error != "" {
-		return StateError, &Issue{Level: "error", Text: i18n.T("代理端口打不开", "The proxy port can't be opened"), Detail: firstLine(cs.Error)}
+		return StateError, []*Issue{{Level: "error", Text: i18n.T("代理端口打不开", "The proxy port can't be opened"), Detail: firstLine(cs.Error)}}
+	}
+	st := StateOK
+	var all []*Issue
+	add := func(s State, is *Issue) {
+		if len(all) == 0 {
+			st = s
+		}
+		all = append(all, is)
 	}
 	if tk.System.Status == "error" {
 		is := &Issue{Level: "error", Text: i18n.T("没能接管系统代理", "Couldn't take over the system proxy"), Detail: tk.System.Detail, Action: "retake", Label: i18n.T("重新接管", "Take over again")}
 		if a.proxyAdmin.Load() {
 			offerAuthorization(is)
 		}
-		return StateError, is
+		add(StateError, is)
 	}
 	if tk.System.Status == "hijacked" {
-		return StateError, &Issue{Level: "error", Text: i18n.T("系统代理被其他程序改掉了", "Another program changed the system proxy"), Detail: i18n.T("网页流量现在没有经过 Bowel。", "Web traffic isn't going through Bowel now."), Action: "retake", Label: i18n.T("重新接管", "Take over again")}
+		add(StateError, &Issue{Level: "error", Text: i18n.T("系统代理被其他程序改掉了", "Another program changed the system proxy"), Detail: i18n.T("网页流量现在没有经过 Bowel。", "Web traffic isn't going through Bowel now."), Action: "retake", Label: i18n.T("重新接管", "Take over again")})
 	}
 	if is := lockIssue(tk.Lock); is != nil {
 		if is.Level == "error" {
-			return StateError, is
+			add(StateError, is)
+		} else {
+			is.Short = tunShort()
+			add(StateDegraded, is)
 		}
-		is.Short = tunShort()
-		return StateDegraded, is
 	}
 	if tk.Tun.Wanted && tk.Tun.Status == "error" && a.tunDown(cs) != "" {
-		return StateDegraded, &Issue{Level: "warn", Short: tunShort(), Text: i18n.T("TUN 没有生效", "TUN isn't working"), Detail: tk.Tun.Detail}
+		add(StateDegraded, &Issue{Level: "warn", Short: tunShort(), Text: i18n.T("TUN 没有生效", "TUN isn't working"), Detail: tk.Tun.Detail})
 	}
 	if g := tk.Gateway; g.Status == "error" {
-		return StateDegraded, &Issue{Level: "warn", Short: i18n.T("网关未生效", "Gateway off"), Text: i18n.T("网关模式没有生效", "Gateway mode isn't working"), Detail: g.Detail}
+		add(StateDegraded, &Issue{Level: "warn", Short: i18n.T("网关未生效", "Gateway off"), Text: i18n.T("网关模式没有生效", "Gateway mode isn't working"), Detail: g.Detail})
 	}
+	noNodes := false
 	if names := lockedNames(snap.Routes); len(snap.Nodes) == 0 && (s.Mode != "direct" || names != "") {
 		is := &Issue{Level: "warn", Short: i18n.T("没有节点", "No nodes"), Text: i18n.T("还没有节点，流量正在直连", "No nodes yet; traffic is going direct"), Action: "providers", Label: i18n.T("添加提供商", "Add Provider")}
 		if names != "" {
 			// Not all of it: what the lock holds has nowhere to go.
 			is.Detail = fmt.Sprintf(i18n.T("出口锁定正在拦下 %s 的连接，不会改走直连。添加节点，或解除出口锁定。", "The exit lock is refusing %s's connections rather than sending them direct. Add nodes, or unlock."), names)
 		}
-		return StateDegraded, is
+		add(StateDegraded, is)
+		// Every group is down for want of nodes: that is the one issue
+		// about the groups, and the switches and tests below need nodes.
+		noNodes = true
 	}
 	// A plan that has ended is why its nodes are down: said before the
 	// groups and switches that follow from it.
 	if is := a.renewIssue(snap.Providers, provider.Expired, provider.Spent); is != nil {
-		return StateDegraded, is
+		add(StateDegraded, is)
 	}
-	if sw != nil {
-		return StateDegraded, &Issue{Level: "warn", Short: i18n.T("已换节点", "Node switched"), Text: fmt.Sprintf(i18n.T("%s：%s 不可用，已换到 %s", "%s: %s is down, switched to %s"), sw.title, sw.from, sw.to), Action: "activity", Label: i18n.T("查看", "View")}
+	if sw != nil && !noNodes {
+		add(StateDegraded, &Issue{Level: "warn", Short: i18n.T("已换节点", "Node switched"), Text: fmt.Sprintf(i18n.T("%s：%s 不可用，已换到 %s", "%s: %s is down, switched to %s"), sw.title, sw.from, sw.to), Action: "activity", Label: i18n.T("查看", "View")})
 	}
 	var broken []RouteView
 	for _, r := range snap.Routes {
 		// A locked group goes by its own node in every mode.
-		if r.Broken != "" && (s.Mode == "rule" || r.ID == routes.Default || r.Locked) {
+		if r.Broken != "" && !noNodes && (s.Mode == "rule" || r.ID == routes.Default || r.Locked) {
 			broken = append(broken, r)
 		}
 	}
@@ -3089,17 +3314,25 @@ func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, s
 		}
 		return 1
 	})
-	if len(broken) > 0 {
-		is := a.brokenIssue(broken[0], snap.Nodes, len(broken)-1)
+	// The first says how many more there are, for where it is said alone
+	// (the tray, the panel); each has its own way to fix it after it.
+	for i, r := range broken {
+		also := 0
+		if i == 0 {
+			also = len(broken) - 1
+		}
+		is := a.brokenIssue(r, snap.Nodes, also)
 		is.Short = i18n.T("节点不通", "Node down")
-		if broken[0].Locked {
+		if r.Locked {
 			is.Short = i18n.T("锁定拦截中", "Lock refusing")
 		}
-		return StateDegraded, is
+		add(StateDegraded, is)
 	}
 	now := time.Now()
+	// One failed test is said: the first, as the light went by before.
+speed:
 	for _, r := range snap.Routes {
-		if r.Direct || r.Node == "" {
+		if noNodes || r.Direct || r.Node == "" || slices.ContainsFunc(broken, func(b RouteView) bool { return b.ID == r.ID }) {
 			continue
 		}
 		for _, n := range snap.Nodes {
@@ -3114,32 +3347,33 @@ func (a *App) judge(on bool, s settings.Settings, cs core.Status, tk Takeover, s
 				if n.Refused {
 					short = i18n.T("节点被拒", "Node refused")
 				}
-				return StateDegraded, &Issue{Level: "warn", Short: short, Text: text, Detail: detail}
+				add(StateDegraded, &Issue{Level: "warn", Short: short, Text: text, Detail: detail})
+				break speed
 			}
 		}
 	}
 	if is := a.renewIssue(snap.Providers, provider.Quota, provider.Expire); is != nil {
-		return StateDegraded, is
+		add(StateDegraded, is)
 	}
 	if is := a.importedIssue(s, snap); is != nil {
-		return StateOK, is
+		add(StateOK, is)
 	}
 	if is := a.dnsIssue(s, cs); is != nil {
 		is.Short = i18n.T("DNS 未接管", "DNS bypassed")
-		return StateDegraded, is
+		add(StateDegraded, is)
 	}
 	// The takeover works, so the light stays green; the user's list does not.
 	if tk.System.Status == "on" && tk.System.Detail != "" {
-		return StateOK, &Issue{Level: "warn", Text: tk.System.Detail, Detail: i18n.T("被拒绝的内容在日志和 bowel status --json 的 takeover.written 里。", "What was refused is in the log and in takeover.written of bowel status --json.")}
+		add(StateOK, &Issue{Level: "warn", Text: tk.System.Detail, Detail: i18n.T("被拒绝的内容在日志和 bowel status --json 的 takeover.written 里。", "What was refused is in the log and in takeover.written of bowel status --json.")})
 	}
 	// Nothing is wrong yet, so the light stays green.
 	if s.Tun && a.tunStale.Load() {
-		return StateOK, &Issue{Level: "warn", Text: i18n.T("TUN 内核需要更新", "The TUN core needs updating"), Detail: i18n.T("Bowel 升级后带了新内核，TUN 还在用旧的。授权一次就能换上，网络会中断几秒。", "This version of Bowel has a newer core and TUN still runs the old one. One authorization replaces it; the network drops for a few seconds."), Action: "tun-update", Label: i18n.T("更新", "Update")}
+		add(StateOK, &Issue{Level: "warn", Text: i18n.T("TUN 内核需要更新", "The TUN core needs updating"), Detail: i18n.T("Bowel 升级后带了新内核，TUN 还在用旧的。授权一次就能换上，网络会中断几秒。", "This version of Bowel has a newer core and TUN still runs the old one. One authorization replaces it; the network drops for a few seconds."), Action: "tun-update", Label: i18n.T("更新", "Update")})
 	}
 	if is := a.tunDNSIssue(s, cs, tk); is != nil {
-		return StateOK, is
+		add(StateOK, is)
 	}
-	return StateOK, nil
+	return st, all
 }
 
 func (a *App) providerView(p provider.Provider) ProviderView {
@@ -3223,11 +3457,19 @@ var _ = geo.Place{} // locate's places are geo.Places
 
 // lanAddr is where other devices on the LAN reach the mixed port.
 func lanAddr(port int) string {
+	if ip := lanHost(); ip != "" {
+		return fmt.Sprintf("%s:%d", ip, port)
+	}
+	return ""
+}
+
+// lanHost is this computer's address on the LAN, "" when it has none.
+func lanHost() string {
 	ifs, _ := net.Interfaces()
 	for _, ifc := range ifs {
 		addrs, _ := ifc.Addrs()
 		if ip := lanIP(ifc.Flags, addrs); ip != "" {
-			return fmt.Sprintf("%s:%d", ip, port)
+			return ip
 		}
 	}
 	return ""

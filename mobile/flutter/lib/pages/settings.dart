@@ -12,6 +12,7 @@ import '../skin/registry.dart';
 import 'frame.dart';
 import 'keep_alive.dart';
 import 'lan.dart';
+import 'nearby.dart';
 import 'options.dart';
 import 'receive.dart';
 import 'routing.dart';
@@ -218,6 +219,7 @@ class _SettingsHomeState extends State<_SettingsHome> {
                 navRow(l, tr('我的规则', 'My rules'), app.imported != null ? tr('已暂停', 'Paused') : tr('{0} 条', '{0}', [app.userRules]), sub: app.appRules ? tr('让某个域名、关键词、IP 段或 App 走指定路由', 'Send a domain, keyword, IP range or app through a chosen route') : tr('让某个域名、关键词或 IP 段走指定路由', 'Send a domain, keyword or IP range through a chosen route'), onTap: () => pushPage(context, MyRulesPage(app: app))),
               ]),
               section(l, tr('备份与恢复', 'Backup and restore'), [
+                navRow(l, tr('附近的 Bowel', 'Nearby Bowel'), '', sub: Shell.instance.tv ? tr('手机扫码把配置发到这台电视，或把这台的发给别人', "A phone scans to send its configuration here, or send this one's") : tr('把配置发给同一网络里的 Bowel', 'Send the configuration to a Bowel on the same network'), onTap: () => pushPage(context, NearbyPage(app: app))),
                 navRow(l, tr('备份与恢复', 'Backup and restore'), '', onTap: () => pushPage(context, WebdavPage(app: app))),
               ]),
               section(l, tr('通用', 'General'), [

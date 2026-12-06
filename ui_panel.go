@@ -108,7 +108,7 @@ func (u *UI) panelHead(c *ui.Context, p *pal) {
 		// While the switch applies, and while the core it started comes up,
 		// the word shimmers.
 		starting := u.pending("takeover") || (s.Takeover.On && s.Core.State == "starting")
-		shimmer(disp(ui.Text(c, word), p).FontSize(21).FontWeight(700).LetterSpacing(-.3).TextColor(p.ink), starting, p)
+		shimmer(disp(ui.Text(c, word), p).FontSize(textTitle).FontWeight(700).LetterSpacing(-.3).TextColor(p.ink), starting, p)
 		if s.Takeover.On && s.Mode != "rule" {
 			ui.Text(c, "· "+panelModeName(s.Mode)).FontSize(12).FontWeight(500).TextColor(p.mute)
 		}
@@ -339,26 +339,20 @@ func (u *UI) panelMode(c *ui.Context, p *pal) {
 	ui.Row(c).Padding(10, 16).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, i18n.T("模式", "Mode")).FontSize(12.5).FontWeight(500).TextColor(p.ink2)
 		ui.Spacer(c)
-		ui.Row(c).Gap(2).Padding(2).Radius(p.r(8)).Background(p.hair2).Children(func() {
+		segTrack(ui.Row(c), p, ctlS).Children(func() {
 			for _, m := range []string{"rule", "global", "direct"} {
 				on := s.Mode == m
-				b := ui.ButtonBase(c.Key("mode-"+m)).Padding(3, 13).Radius(p.r(6)).Label(panelModeName(m))
-				if on && !p.brackets() {
-					b.Background(p.card).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .12))
-				}
-				picked(b, p, on).OnClick(func() {
+				b := ui.ButtonBase(c.Key("mode-" + m)).Label(panelModeName(m))
+				col, w := segItem(b, p, on)
+				b.Padding(0, 12).OnClick(func() {
 					if !on && u.app != nil {
 						u.do(func() error { return u.app.setMode(m) })
 					}
 				}).Children(func() {
-					w, col := 500, p.ink2
-					if on {
-						w, col = 650, p.ink
-						if u.pending("mode") {
-							col = p.mute
-						}
+					if on && u.pending("mode") {
+						col = p.mute
 					}
-					p.word(c, panelModeWord(m)).FontSize(12.5).FontWeight(w).TextColor(col)
+					ctlWord(c, p, panelModeWord(m), col, w)
 				})
 			}
 		})

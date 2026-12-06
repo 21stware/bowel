@@ -14,9 +14,10 @@ import (
 	"github.com/oboo/moho/internal/routes"
 )
 
-// TestRoutesPickApp: with 应用 chosen, the editor lists the applications
-// running and those with connections, these first; a click puts the name in
-// the rule, ready to add, and what is typed narrows the list.
+// TestRoutesPickApp: with 应用 chosen, the field is a dropdown of the
+// applications running and those with connections, these first; presses
+// pick several, 添加 adds a rule for each, and what is typed in its box
+// narrows the list.
 func TestRoutesPickApp(t *testing.T) {
 	withAppRules(t, true)
 	u := routesFixture()
@@ -40,44 +41,69 @@ func TestRoutesPickApp(t *testing.T) {
 	claude := displayApp("Claude.app")
 	tt := ui.NewTester(u.view, 1060, 2200)
 	tt.Advance(time.Second)
+	if !hasTextPart(tt, "在下拉里选一个或几个正在运行的应用") {
+		t.Errorf("the hint doesn't point at the dropdown: %q", tt.Texts())
+	}
+	if tt.HasText("有连接的应用") {
+		t.Errorf("the apps show before the dropdown opens: %q", tt.Texts())
+	}
+	if err := tt.Click("选择应用"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(200 * time.Millisecond)
 	for _, s := range []string{"有连接的应用", "正在运行的应用", claude, "Telegram.exe", displayApp("Zed.app")} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q: %q", s, tt.Texts())
 		}
 	}
-	if !hasTextPart(tt, "在下面点一个正在运行的应用") {
-		t.Errorf("the hint doesn't point at the list: %q", tt.Texts())
-	}
 	shot(t, tt, "routes-pick-app")
-	// By the chip's own label: the group has a service called Claude too.
+	// By the option's own label: the group has a service called Claude too.
 	if err := tt.Click("Claude.app，3 个连接"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	if err := tt.Click("Telegram.exe"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
-	if u.routes.rule != "Claude.app" || !hasTextPart(tt, "添加后：Claude.app · 应用") {
-		t.Fatalf("after the click: rule %q, %q", u.routes.rule, tt.Texts())
+	tt.Frame()
+	if !slices.Equal(u.routes.apps, []string{"Claude.app", "Telegram.exe"}) || !hasTextPart(tt, "添加后：Claude.app、Telegram.exe · 应用") {
+		t.Fatalf("after two presses: apps %q, %q", u.routes.apps, tt.Texts())
 	}
-	// The choice made, the others are still there to change it.
-	if !tt.HasText("Telegram.exe") {
-		t.Errorf("the list narrowed to the choice: %q", tt.Texts())
+	// The dropdown stays open for more.
+	if !tt.HasText(displayApp("Zed.app")) {
+		t.Errorf("the dropdown shut after a pick: %q", tt.Texts())
 	}
-	tt.Key(0, ui.KeyEnter)
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if err := tt.Click("添加"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	tt.Frame()
 	got := u.shownSettings().Rules
-	if want := (routes.UserRule{Kind: routes.KindApp, Value: "Claude.app", Route: "ai"}); len(got) != 1 || got[0] != want {
-		t.Fatalf("rules after Enter: %+v", got)
+	want := []routes.UserRule{{Kind: routes.KindApp, Value: "Claude.app", Route: "ai"}, {Kind: routes.KindApp, Value: "Telegram.exe", Route: "ai"}}
+	if !slices.Equal(got, want) {
+		t.Fatalf("rules after 添加: %+v", got)
+	}
+	if len(u.routes.apps) != 0 {
+		t.Errorf("the picks stay after adding: %q", u.routes.apps)
 	}
 
 	// Typing narrows the list; a name no app has is still welcome.
 	tt.Advance(100 * time.Millisecond)
+	if err := tt.Click("选择应用"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	typeInto(t, tt, "新规则", "tele")
 	if !tt.HasText("Telegram.exe") || tt.HasText(displayApp("Zed.app")) || tt.HasText("有连接的应用") {
 		t.Errorf("typed tele: %q", tt.Texts())
 	}
+	u.routes.rule = ""
+	tt.Frame()
 	typeInto(t, tt, "新规则", "zz")
-	if !hasTextPart(tt, "没有名字含「zz」的应用在运行") {
+	if !hasTextPart(tt, "没有名字含「zz」的应用在运行") || !tt.HasText("使用「zz」") {
 		t.Errorf("typed zz: %q", tt.Texts())
 	}
 }
@@ -131,6 +157,10 @@ func TestRoutesAppNoteSafari(t *testing.T) {
 	if hasTextPart(tt, "WebKit") {
 		t.Fatalf("a note before anything is chosen: %q", tt.Texts())
 	}
+	if err := tt.Click("选择应用"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if err := tt.Click("Zed.app"); err != nil {
 		t.Fatal(err)
 	}
@@ -142,6 +172,8 @@ func TestRoutesAppNoteSafari(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
+	tt.Key(0, ui.KeyEscape) // the dropdown shut, to see the note under it
+	tt.Advance(time.Second)
 	if !hasTextPart(tt, "这条规则管不到网页") {
 		t.Fatalf("no word that Safari's rule misses its pages: %q", tt.Texts())
 	}
@@ -150,8 +182,8 @@ func TestRoutesAppNoteSafari(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.routes.rule != routes.WebKitProcess {
-		t.Fatalf("the rule is %q, want the WebKit process", u.routes.rule)
+	if !slices.Equal(u.routes.apps, []string{"Zed.app", routes.WebKitProcess}) {
+		t.Fatalf("picked %q, want Zed and the WebKit process in Safari's place", u.routes.apps)
 	}
 	if !hasTextPart(tt, "这条规则会把它们一起管到") || tt.HasText("改用 WebKit 网络进程") {
 		t.Errorf("the WebKit process's rule doesn't say what it takes: %q", tt.Texts())

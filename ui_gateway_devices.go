@@ -1,6 +1,6 @@
 package main
 
-// A device's own route, where the devices are listed (日志 → 设备): the
+// A device's own route, where the devices are listed (活动 → 设备): the
 // row says it, and the device's detail chooses it.
 
 import (
@@ -81,10 +81,11 @@ func (u *UI) actDevRoute(c *ui.Context, p *pal, d DeviceView) {
 	}
 	ui.Row(c.Key("dev-route-"+who)).Gap(10).AlignItems(ui.Center).Margin(0, 0, 6, 0).Children(func() {
 		ui.Text(c, i18n.T("路由", "Route")).FontSize(11.5).FontWeight(600).TextColor(p.mute).Shrink(0)
-		sel := ui.Select(c.Key("pick"), &cur, labels).Label(i18n.T("这台设备的路由", "This device's route")).Width(230)
+		sel, changed := selectMenu(c.Key("pick"), p, &cur, labels, nil)
+		sel.Label(i18n.T("这台设备的路由", "This device's route")).Width(230)
 		if u.pending("gateway:device") {
 			sel.Opacity(.45)
-		} else if sel.Changed() {
+		} else if changed {
 			id := ids[max(0, slices.Index(labels, cur))]
 			u.do(func() error {
 				ch, err := u.app.planDevice(who, id)

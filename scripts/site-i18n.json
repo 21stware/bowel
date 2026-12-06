@@ -379,9 +379,9 @@
     "zh-Hant": "原生繪製",
     "ja": "ネイティブ描画"
   },
-  "桌面版界面由 Go 编写，GPU 直接渲染，没有 WebView。Android 版使用 Flutter，卡片和皮肤与桌面版相同。": {
-    "zh-Hant": "桌面版介面以 Go 編寫，由 GPU 直接算繪，沒有 WebView。Android 版使用 Flutter，卡片和外觀主題與桌面版相同。",
-    "ja": "デスクトップ版のインターフェイスは Go で書かれ、GPU で直接描画します。WebView は使いません。Android 版は Flutter 製で、カードとスキンはデスクトップ版と同じです。"
+  "桌面版和 Android 版的界面都由 Go 编写，GPU 直接渲染，没有 WebView。手机、平板和电视各有自己的布局，卡片和皮肤与桌面版相同。": {
+    "zh-Hant": "桌面版和 Android 版的介面都以 Go 編寫，由 GPU 直接算繪，沒有 WebView。手機、平板和電視各有自己的版面，卡片和外觀主題與桌面版相同。",
+    "ja": "デスクトップ版と Android 版のインターフェイスはどちらも Go で書かれ、GPU で直接描画します。WebView は使いません。スマートフォン、タブレット、テレビにはそれぞれ専用のレイアウトがあり、カードとスキンはデスクトップ版と同じです。"
   },
   "可搜索的设置": {
     "zh-Hant": "可搜尋的設定",
@@ -455,9 +455,9 @@
     "zh-Hant": "Bowel 暫時無法在 Linux 上設定系統代理，需要讓應用程式自行連到它的混合連接埠，預設是 7899。Android 版可以選擇不經過 VPN 的 App。",
     "ja": "Bowel は今のところ Linux でシステムプロキシを設定できないため、アプリから Bowel の混合ポート（デフォルトは 7899）に接続してください。Android 版では、VPN を通さないアプリを選べます。"
   },
-  "代理内核基于 <a href=\"https://github.com/MetaCubeX/mihomo\">mihomo</a>（GPL-3.0），作为独立进程运行。桌面版界面基于 <a href=\"https://github.com/egoist/mygo\">MyGo</a>，Android 版基于 <a href=\"https://flutter.dev\">Flutter</a>。": {
-    "zh-Hant": "代理核心採用 <a href=\"https://github.com/MetaCubeX/mihomo\">mihomo</a>（GPL-3.0），以獨立程序執行。桌面版介面採用 <a href=\"https://github.com/egoist/mygo\">MyGo</a>，Android 版採用 <a href=\"https://flutter.dev\">Flutter</a>。",
-    "ja": "プロキシコアは <a href=\"https://github.com/MetaCubeX/mihomo\">mihomo</a>（GPL-3.0）で、独立したプロセスとして動作します。デスクトップ版のインターフェイスは <a href=\"https://github.com/egoist/mygo\">MyGo</a>、Android 版は <a href=\"https://flutter.dev\">Flutter</a> で作られています。"
+  "代理内核基于 <a href=\"https://github.com/MetaCubeX/mihomo\">mihomo</a>（GPL-3.0），作为独立进程运行。桌面版和 Android 版的界面基于 <a href=\"https://github.com/egoist/mygo\">MyGo</a>。": {
+    "zh-Hant": "代理核心採用 <a href=\"https://github.com/MetaCubeX/mihomo\">mihomo</a>（GPL-3.0），以獨立程序執行。桌面版和 Android 版的介面採用 <a href=\"https://github.com/egoist/mygo\">MyGo</a>。",
+    "ja": "プロキシコアは <a href=\"https://github.com/MetaCubeX/mihomo\">mihomo</a>（GPL-3.0）で、独立したプロセスとして動作します。デスクトップ版と Android 版のインターフェイスは <a href=\"https://github.com/egoist/mygo\">MyGo</a> で作られています。"
   },
   "工作原理": {
     "zh-Hant": "運作原理",

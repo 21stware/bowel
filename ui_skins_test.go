@@ -88,7 +88,8 @@ func TestSkins(t *testing.T) {
 func TestSkinPick(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Settings = settings.Defaults.Clone()
-	tt := ui.NewTesterWith(u.settingsView, 760, 900, ui.TesterOptions{})
+	u.set.section = "look" // the skins are under 外观
+	tt := ui.NewTesterWith(u.settingsView, 760, 1300, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if err := tt.Click("霓虹"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
@@ -103,7 +104,7 @@ func TestSkinPick(t *testing.T) {
 	}
 	home := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	home.Frame()
-	r, g, b, _ := home.Image().At(530, 400).RGBA()
+	r, g, b, _ := home.Image().At(200, 370).RGBA()
 	if q := skinByID("neon").dark.paper; r>>8 > uint32(q.R)+24 || g>>8 > uint32(q.G)+24 || b>>8 > uint32(q.B)+24 {
 		t.Errorf("the main window draws %d %d %d, not on neon's paper", r>>8, g>>8, b>>8)
 	}
@@ -151,7 +152,7 @@ func TestMrRobotSkin(t *testing.T) {
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true, Now: time.Unix(0, 0).Add(cursorBlinkAt)})
 	tt.Frame()
 	// Between the scan lines, in the middle, where the texture is lightest.
-	r, g, b, _ := tt.Image().At(530, 401).RGBA()
+	r, g, b, _ := tt.Image().At(200, 370).RGBA()
 	if q := p.paper; r>>8 > uint32(q.R)+24 || g>>8 > uint32(q.G)+24 || b>>8 > uint32(q.B)+24 {
 		t.Errorf("the main window draws %d %d %d, not on its paper", r>>8, g>>8, b>>8)
 	}
@@ -194,6 +195,7 @@ func TestMrRobotSkin(t *testing.T) {
 // leaves the core alone.
 func TestSkinMotionSwitch(t *testing.T) {
 	u, dark := skinned(fixtureUI(), "christmas")
+	u.set.section = "look"
 	tt := ui.NewTesterWith(u.settingsView, 760, 2000, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
 	sw, ok := tt.AccessByRole(ui.RoleSwitch, "皮肤动效")
@@ -317,8 +319,8 @@ func TestMachineSkin(t *testing.T) {
 	u.snap.Settings = s
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true})
 	tt.Frame()
-	if !near(tt, 530, 401, p.paper, 24) {
-		t.Errorf("the main window does not draw on its paper at 530, 401: %v", tt.Image().At(530, 401))
+	if !near(tt, 200, 370, p.paper, 24) {
+		t.Errorf("the main window does not draw on its paper at 200, 370: %v", tt.Image().At(200, 370))
 	}
 	// A bracket's upright arm, top left, and a tick on the top edge.
 	if !lighter(tt, 6, 14, p.paper, 60) {
@@ -378,8 +380,8 @@ func TestSamaritanSkin(t *testing.T) {
 		u.snap.Settings = s
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Frame()
-		if !near(tt, 530, 401, p.paper, 24) {
-			t.Errorf("%s: the main window does not draw on its paper at 530, 401: %v", app, tt.Image().At(530, 401))
+		if !near(tt, 200, 370, p.paper, 24) {
+			t.Errorf("%s: the main window does not draw on its paper at 200, 370: %v", app, tt.Image().At(200, 370))
 		}
 		if near(tt, 6, 14, p.paper, 30) {
 			t.Errorf("%s: no bracket in the window's corner: %v", app, tt.Image().At(6, 14))
@@ -464,9 +466,10 @@ func TestFailTag(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no failed connection among %q", id, tt.Texts())
 		}
-		// Beside the word, inside a tag's padding.
+		// Beside the word, inside a tag's padding; on two rows, since a
+		// console skin's scanlines dim every other one.
 		x, y := int(r.X)-3, int(r.Y+r.H/2)
-		if block := near(tt, x, y, p.signal, 45); block != p.console {
+		if block := near(tt, x, y, p.signal, 45) || near(tt, x, y+1, p.signal, 45); block != p.console {
 			t.Errorf("%s: beside 失败 is %v, a block %v", id, tt.Image().At(x, y), block)
 		}
 	}
@@ -565,7 +568,7 @@ func TestConsoleQuiet(t *testing.T) {
 	}
 	// Just above the chosen tab, where a halo would spill, against the
 	// same height above a tab that is not chosen.
-	other, _ := tt.Find("日志")
+	other, _ := tt.Find("活动")
 	y := int(r.Y) - 6
 	warm := func(x int) int {
 		r, g, _, _ := tt.Image().At(x, y).RGBA()
@@ -614,7 +617,7 @@ func TestMachineCaps(t *testing.T) {
 	u, dark := skinned(fixtureUI(), "machine")
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
-	for _, s := range []string{"代理", "日志", "提供商", "路由组"} {
+	for _, s := range []string{"代理", "活动", "提供商", "路由组"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %s among %q", s, tt.Texts())
 		}
@@ -635,7 +638,7 @@ func TestMachineCaps(t *testing.T) {
 			}
 		}
 	}
-	caps(fixtureUI, []string{"Proxy", "Log", "Provider", "Routes", "Settings"}, nil)
+	caps(fixtureUI, []string{"Proxy", "Activity", "Provider", "Settings"}, nil)
 	tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
 	if _, ok := tt.AccessByRole(ui.RoleButton, "Proxy"); !ok {
@@ -646,7 +649,8 @@ func TestMachineCaps(t *testing.T) {
 	}
 	// The Provider page's small buttons are buttons like the others.
 	// Add is as wide as it is made, whatever it says.
-	caps(providersUIFixture, []string{"Update all", "Scan QR", "Update"}, nil)
+	// 扫码 is an icon now, and 全部更新 fills the list's width.
+	caps(providersUIFixture, []string{"Create composite node…", "Update", "More"}, nil)
 	u, _ = skinned(providersUIFixture(), "machine")
 	tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
@@ -658,9 +662,9 @@ func TestMachineCaps(t *testing.T) {
 		u := actUI()
 		u.snap.Routes = slices.Clone(u.snap.Routes)
 		u.snap.Routes[1].Name = "Netflix"
-		u.act.app = "curl"
+		u.act.conds = []actCond{{Field: "route", Values: []string{u.snap.Routes[1].ID}}, {Field: "app", Values: []string{"curl"}}}
 		return u
-	}, []string{"All routes"}, []string{"Netflix", "curl"})
+	}, []string{"Clear filter"}, []string{"Netflix", "curl"})
 	u, dark = skinned(fixtureUI(), "paper")
 	tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
@@ -748,14 +752,6 @@ func TestBracketPick(t *testing.T) {
 		// The tab's top left corner, 16 before and 4 above its word.
 		if corner := anyNear(tt, int(r.X)-18, int(r.Y)-6, int(r.X)-12, int(r.Y), p.accentLine, 40); brackets && !corner {
 			t.Errorf("%s: no bracket at the chosen tab's corner", id)
-		}
-		r, ok = tt.Find("规则")
-		if !ok {
-			t.Fatalf("%s: no mode among %q", id, tt.Texts())
-		}
-		// Before the chosen mode's word, where its box begins.
-		if box := anyNear(tt, int(r.X)-12, int(r.Y)-8, int(r.X), int(r.Y+r.H/2), p.accentLine, 40); box != brackets {
-			t.Errorf("%s: a box round the chosen mode %v", id, box)
 		}
 		r, ok = tt.Find("香港 03 IPLC")
 		if !ok {
@@ -914,18 +910,23 @@ func TestMonoSkinsFit(t *testing.T) {
 			}
 		}
 
-		// English has the longer words before the filters; the routes'
-		// names are the fixture's in either.
+		// English has the longer words around the filter; the routes'
+		// names are the fixture's in either. They are the route field's
+		// values, in the filter's popover.
 		for _, lang := range []string{"en", "zh"} {
 			i18n.Set(lang)
 			u, _ = skinned(actUI(), id)
+			u.act.pop, u.act.popField = true, "route"
 			tt = ui.NewTesterWith(u.view, 1060, 760, opts)
 			tt.Advance(time.Second)
 			// Find gives what shows of a text: two characters at 12 are
-			// 24 wide, and less is a filter cut off.
+			// 24 wide, and less is a value cut off.
 			for _, name := range []string{"直连", "拦截"} {
-				if chip, ok := tt.Find(name); !ok || chip.W < 23 {
-					t.Errorf("%s, %s: the route filter %s shows %.0f wide", id, lang, name, chip.W)
+				// The table shows the names too: the value's row is the
+				// button named by it alone, and its text is all of it.
+				v, ok := tt.AccessByRole(ui.RoleButton, name)
+				if !ok || v.Bounds.W < 100 {
+					t.Errorf("%s, %s: the route value %s is %.0f wide (found %v)", id, lang, name, v.Bounds.W, ok)
 				}
 			}
 		}
@@ -976,7 +977,7 @@ func TestCapsKeepNames(t *testing.T) {
 		{"log", actUI, main, 1060, 760},
 		{"log, failed", func() *UI { u := actUI(); u.act.status = slices.Index(actStatuses, "failed"); return u }, main, 1060, 760},
 		{"provider", providersUIFixture, main, 1060, 760},
-		{"routes", func() *UI { u := fixtureUI(); u.page = "routes"; return u }, main, 1060, 760},
+		{"routes", func() *UI { u := fixtureUI(); u.openRoutes("", ""); return u }, main, 1060, 760},
 		{"settings", fixtureUI, func(u *UI) func(*ui.Context) { return u.settingsView }, 760, 1500},
 		{"panel", fixtureUI, func(u *UI) func(*ui.Context) { return u.panelView }, 320, 640},
 	}

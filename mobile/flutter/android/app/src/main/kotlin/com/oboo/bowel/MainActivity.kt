@@ -45,6 +45,8 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         MethodChannel(messenger, "bowel/shell").setMethodCallHandler(::onShell)
+        val nearby = Nearby(this)
+        MethodChannel(messenger, "bowel/nearby").setMethodCallHandler(nearby::handle)
         MethodChannel(messenger, "bowel/keepalive").setMethodCallHandler { call, result -> KeepAlive.handle(this, call, result) }
         coreChannel = MethodChannel(messenger, "bowel/core").also {
             it.setMethodCallHandler(::onCore)
@@ -72,7 +74,8 @@ class MainActivity : FlutterActivity() {
 
     private fun keepLink(intent: Intent?) {
         val data = intent?.data ?: return
-        if (intent.action == Intent.ACTION_VIEW && data.scheme.equals("bowel", ignoreCase = true)) {
+        val bowelDev = data.scheme.equals("https", ignoreCase = true) && data.host.equals("bowel.dev", ignoreCase = true) && data.path == "/s"
+        if (intent.action == Intent.ACTION_VIEW && (data.scheme.equals("bowel", ignoreCase = true) || bowelDev)) {
             pendingLink = data.toString()
         }
     }

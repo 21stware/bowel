@@ -21,10 +21,16 @@ func TestRouteNamesClearOfNodes(t *testing.T) {
 	const cellW = 340
 	tt := ui.NewTester(func(c *ui.Context) {
 		p := windowPal(c, palette(c))
-		ui.Column(c).Width(cellW).Children(func() { u.routesNormal(c, p, cellW) })
-	}, cellW, 300)
+		// Tall enough for every group, 拦截 included.
+		ui.Column(c).Width(cellW).Children(func() { u.routesNormal(c, p, cellW, 400) })
+	}, cellW, 400)
 	tt.Advance(time.Second)
 	shot(t, tt, "routes-cell-long-names")
+	for _, want := range []string{"拦截", "已拦截"} {
+		if !tt.HasText(want) {
+			t.Errorf("the collapsed cell lacks %q: %q", want, tt.Texts())
+		}
+	}
 	capW := float32((cellW - 32) * routeNameShare) // the cell's padding is 16
 
 	// What each name needs on one line, laid out on its own.

@@ -93,35 +93,6 @@ func (u *UI) addedWord(all []routes.Route) string {
 	return u.shadowWord(all, sh) + i18n.T("。要它生效，把这个路由组拖到上面去。", ". For it to, drag this group up.")
 }
 
-// devItem is the developer networks at the top of the list: before every
-// group, and with the user's rules that go before them.
-func (u *UI) devItem(c *ui.Context, p *pal) {
-	o := u.routes.order
-	if o.dev.Empty() {
-		return
-	}
-	b := ui.ButtonBase(c.Key("devnets:")).Column().Gap(2).Padding(8, 10).Radius(p.r(8)).AlignItems(ui.Stretch)
-	if b.Hovered() {
-		b.Background(p.hover)
-	}
-	b.Tooltip(i18n.T("在设置的「开发者网络」里查看和调整", "See and change it under Developer networks in Settings")).OnClick(u.openDevnet).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			swatch(c, p.faint, 9).Shrink(0)
-			ui.Text(c, i18n.T("开发者网络", "Developer networks")).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
-			ui.Text(c, "›").FontSize(13).TextColor(p.mute).Shrink(0)
-		})
-		line := i18n.T("Tailscale、VPN 和开发环境 · 总在最前，不能拖动", "Tailscale, VPNs, dev setups · always first, fixed")
-		if ts := u.snap.Dev.Env.Tailscale; ts.Installed {
-			line = "Tailscale " + meshWord(u.shownSettings(), ts) + " · " + i18n.T("总在最前", "always first")
-		}
-		ui.Text(c, line).FontSize(11.5).TextColor(p.mute).SingleLine().Margin(0, 0, 0, 17)
-		if n := len(o.ahead); n > 0 {
-			ui.Text(c, fmt.Sprintf(i18n.T("你的 %d 条规则在这些网络里，排在它前面", "%d of your rules are inside them and go before it"), n)).
-				FontSize(11.5).TextColor(p.ink2).SingleLine().Margin(0, 0, 0, 17)
-		}
-	})
-}
-
 // hiddenBanner tells of the user's rules a group above takes all of: they
 // never match, and the list is where to change that.
 func (u *UI) hiddenBanner(c *ui.Context, p *pal, all []routes.Route) {

@@ -18,12 +18,11 @@ func TestNodeSearchKeepsFocusWhenNothingMatches(t *testing.T) {
 	u.home.x, u.home.sub = "routes", "media"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	// The field sits just before 全部测速.
-	b, ok := tt.Find("全部测速")
+	f, ok := tt.AccessByRole(ui.RoleTextField, "搜索节点")
 	if !ok {
-		t.Fatalf("no 全部测速: %q", tt.Texts())
+		t.Fatalf("no search: %q", tt.Texts())
 	}
-	tt.ClickAt(b.X-regionBarGap-regionSearchW/2, b.Y+b.H/2)
+	tt.ClickAt(f.Bounds.X+f.Bounds.W/2, f.Bounds.Y+f.Bounds.H/2)
 	tt.Frame()
 	if on, _ := tt.TextInputActive(); !on {
 		t.Fatal("clicking the search did not focus it")
@@ -93,10 +92,10 @@ func TestNodeSortHeaderClick(t *testing.T) {
 	u.home.x, u.home.sub = "routes", "media"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	for _, tc := range []struct{ label, key, shown string }{
-		{"名称", "name", "名称 ↑"},
-		{"来源顺序", "source", "来源顺序 ↑"},
-		{"Ping", "ping", "↓ Ping"},
+	for _, tc := range []struct{ label, key string }{
+		{"名称", "name"},
+		{"来源顺序", "source"},
+		{"Ping", "ping"},
 	} {
 		b, ok := tt.Find(tc.label)
 		if !ok {
@@ -104,7 +103,7 @@ func TestNodeSortHeaderClick(t *testing.T) {
 		}
 		tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
 		tt.Frame()
-		if u.home.sortBy != tc.key || !tt.HasText(tc.shown) {
+		if u.home.sortBy != tc.key || !tt.HasText(tc.label) {
 			t.Fatalf("after clicking %s: sortBy %q, texts %q", tc.label, u.home.sortBy, tt.Texts())
 		}
 	}
@@ -116,6 +115,7 @@ func sourceOrderUI() *UI {
 	u := routesFixture()
 	u.page = "home"
 	u.home.x, u.home.sub = "routes", "media"
+	u.home.dtab = "" // the group's strategy
 	hk := &Place{Country: "HK", City: "香港", Flag: "🇭🇰"}
 	jp := &Place{Country: "JP", City: "东京", Flag: "🇯🇵"}
 	sg := &Place{Country: "SG", City: "新加坡", Flag: "🇸🇬"}
@@ -216,9 +216,7 @@ func TestNodeSourceOrderPickingFreezesAndRebuilds(t *testing.T) {
 	u.home.sortBy = "name"
 	tt := ui.NewTester(u.view, 1060, 1200)
 	tt.Advance(time.Second)
-	if err := tt.Click("挑选…"); err != nil {
-		t.Fatal(err)
-	}
+	startPicking(t, tt, "全部")
 	tt.Frame()
 	nameOrder := []string{"a-2", "b-2", "a-1", "b-1"}
 	if got := sourceRows(tt, u); !slices.Equal(got, nameOrder) {
@@ -316,7 +314,7 @@ func TestNodeSourceHeaderFitsWithDownloads(t *testing.T) {
 	}
 	tt := ui.NewTester(u.view, 760, 1200)
 	tt.Advance(time.Second)
-	for _, label := range []string{"名称", "来源顺序 ↑", "Ping", "下载"} {
+	for _, label := range []string{"名称", "来源顺序", "Ping", "下载"} {
 		r, ok := tt.Find(label)
 		if !ok {
 			t.Fatalf("no %q header with downloads: %q", label, tt.Texts())
@@ -325,7 +323,7 @@ func TestNodeSourceHeaderFitsWithDownloads(t *testing.T) {
 			t.Errorf("%q header runs out of a narrow window: %v", label, r)
 		}
 	}
-	source, _ := tt.Find("来源顺序 ↑")
+	source, _ := tt.Find("来源顺序")
 	ping, _ := tt.Find("Ping")
 	if source.X+source.W > ping.X {
 		t.Errorf("source header overlaps Ping: %v and %v", source, ping)

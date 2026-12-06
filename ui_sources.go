@@ -111,20 +111,6 @@ func (u *UI) fixSource(src devtools.Source) {
 	}
 }
 
-// modeSourcesLine is the line on the 模式 cell, only when a source is down
-// and the tools' line is not already there.
-func (u *UI) modeSourcesLine(c *ui.Context, p *pal) {
-	down := sourcesDown(u.snap.Sources)
-	if len(down) == 0 || len(toolsMissing(u.snap.Tools)) > 0 {
-		return
-	}
-	ui.ButtonBase(c.Key("sources-line")).Margin(6, 0, 0, 0).AlignSelf(ui.Start).OnClick(func() {
-		u.home.x, u.home.sub, u.home.srcList = "mode", "", true
-	}).Children(func() {
-		ui.Text(c, sourcesLine(down)+" ›").FontSize(11.5).FontWeight(600).TextColor(p.warn).NoWrap()
-	})
-}
-
 func sourcesLine(down []devtools.Source) string {
 	if len(down) == 1 {
 		return fmt.Sprintf(i18n.T("%s 的下载源连不上", "%s can't reach its source"), down[0].Tool)
@@ -155,7 +141,7 @@ func (u *UI) sourcesSection(c *ui.Context, p *pal) {
 			fixable = append(fixable, s)
 		}
 	}
-	line, col := fmt.Sprintf(i18n.T("%d 个下载源都通", "All %d download sources answer"), len(list)), p.ink
+	line, col := fmt.Sprintf(i18n.T("%d 个下载源都通", "All %d download sources answer"), len(list)), p.ink2
 	if len(down) > 0 {
 		line, col = sourcesLine(down), p.warn
 	}
@@ -163,80 +149,79 @@ func (u *UI) sourcesSection(c *ui.Context, p *pal) {
 	if h.srcList {
 		label = i18n.T("收起", "Hide")
 	}
-	section(c, p, i18n.T("依赖源", "Download sources"), "", func() {
-		ui.Text(c, line).FontSize(13).FontWeight(600).TextColor(col)
-	}, func() {
-		ui.Row(c).Gap(8).Children(func() {
-			if len(fixable) > 0 {
-				pill(c.Key("sources-fix"), p, i18n.T("一键修复", "Fix"), true).OnClick(func() {
-					for _, s := range fixable {
-						u.fixSource(s)
-					}
-				})
-			}
-			btnChevron(c.Key("sources-toggle"), p, label, h.srcList).OnClick(func() { h.srcList = !h.srcList })
-		})
+	toggle := func() { h.srcList = !h.srcList }
+	secHead(c.Key("sources-head"), p, i18n.T("依赖源", "Download sources"), line, col, toggle, func() {
+		if len(fixable) > 0 {
+			secLink(c.Key("sources-fix"), p, i18n.T("一键修复", "Fix")).OnClick(func() {
+				for _, s := range fixable {
+					u.fixSource(s)
+				}
+			})
+		}
+		btnChevron(c.Key("sources-toggle"), p, label, h.srcList).OnClick(toggle)
 	})
 	if !h.srcList {
 		return
 	}
-	nested(c, p, func() {
-		for _, s := range list {
-			u.sourceRow(c, p, s)
+	rowsCard(c.Key("sources"), p, func() {
+		for i, s := range list {
+			u.sourceRow(c, p, s, i == 0)
 		}
 	})
 }
 
-// sourceRow is one tool: what it downloads from now and how that answers,
-// the fix when it does not, and the other ways only when asked for.
-func (u *UI) sourceRow(c *ui.Context, p *pal, src devtools.Source) {
+// sourceRow is one tool, on the tools' columns: what it downloads from
+// now and how that answers, the fix when it does not, and the other ways
+// only when asked for.
+func (u *UI) sourceRow(c *ui.Context, p *pal, src devtools.Source, first bool) {
 	h := &u.home
 	open := h.srcOpen == src.ID
 	busy := u.pending("source:" + src.ID)
 	now, measured := src.ProbeOf(src.Mirror)
-	ui.Column(c.Key(src.ID)).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
-		ui.Row(c).Gap(14).Padding(10, 0).AlignItems(ui.Center).Children(func() {
-			disp(ui.Text(c, src.Tool), p).FontSize(15).FontWeight(700).TextColor(p.ink).Width(86).Shrink(0)
-			say, col := u.wayName(src, src.Mirror), p.ink2
-			if src.Mirror != "" {
-				say = fmt.Sprintf(i18n.T("镜像 %s", "Mirror %s"), say)
-			}
-			if w := msWord(now, measured); w != "" {
-				say += " · " + w
-			}
-			if src.Down() {
-				col = p.signal
-			}
+	way := u.wayName(src, src.Mirror)
+	if src.Mirror != "" {
+		way = fmt.Sprintf(i18n.T("镜像 %s", "Mirror %s"), way)
+	}
+	flip := func() {
+		if open {
+			h.srcOpen = ""
+		} else {
+			h.srcOpen = src.ID
+		}
+	}
+	ui.Column(c.Key(src.ID)).Children(func() {
+		gridRow(c, p, first, src.Tool, way, func() {
 			if busy {
-				say = i18n.T("正在切换…", "Switching…")
+				shimmer(ui.Text(c, i18n.T("正在切换…", "Switching…")).FontSize(12).FontWeight(600).NoWrap(), true, p)
+				return
 			}
-			shimmer(ui.Text(c, say).FontSize(12.5).FontWeight(600).TextColor(col).SingleLine().Grow(1).Basis(0).MinWidth(0), busy, p)
+			col := p.good
+			if src.Down() {
+				col = p.warn
+			}
+			ui.Text(c, msWord(now, measured)).FontSize(12).FontWeight(600).TextColor(col).NoWrap()
+		}, func() {
 			if busy {
 				return
 			}
 			if kind, m := u.sourceFix(src); kind != "" {
-				btn(c.Key("fix"), p, i18n.T("修复", "Fix")).Tooltip(fixWord(kind, m)).OnClick(func() { u.fixSource(src) })
+				tb(c.Key("fix"), p, i18n.T("修复", "Fix"), true).Tooltip(fixWord(kind, m)).OnClick(func() { u.fixSource(src) })
 			}
 			label := i18n.T("换源", "Change")
 			if open {
 				label = i18n.T("收起", "Hide")
 			}
-			btnChevron(c.Key("ways"), p, label, open).OnClick(func() {
-				if open {
-					h.srcOpen = ""
-				} else {
-					h.srcOpen = src.ID
+			tb(c.Key("ways"), p, label, false).OnClick(flip)
+		}, func() {
+			if !open {
+				return
+			}
+			ui.Column(c).Margin(6, 0, 0, 0).Children(func() {
+				for _, m := range append([]string{""}, src.Mirrors...) {
+					u.sourceWay(c, p, src, m, busy)
 				}
 			})
-		})
-		if !open {
-			return
-		}
-		nested(c, p, func() {
-			for _, m := range append([]string{""}, src.Mirrors...) {
-				u.sourceWay(c, p, src, m, busy)
-			}
-		})
+		}, flip)
 	})
 }
 

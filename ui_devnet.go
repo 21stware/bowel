@@ -25,7 +25,7 @@ func (u *UI) devnetSection(c *ui.Context, p *pal, s settings.Settings) {
 		ui.Text(c, w).FontSize(12).TextColor(p.accentLine).Padding(9, 0, 0, 0)
 	}
 
-	optHeading(c, p, i18n.T("这台 Mac 上的网络", "Networks on this Mac"))
+	optHeading(c, p, phoneSays(i18n.T("这台 Mac 上的网络", "Networks on this Mac")))
 	devFact(c, p, "Tailscale", i18n.T("每 20 秒看一次，变了自动更新", "Checked every 20 seconds and updated as it changes"), tailscaleWord(d.Env.Tailscale))
 	if len(d.Env.VPNs) > 0 {
 		var names []string
@@ -60,8 +60,14 @@ func (u *UI) devnetSection(c *ui.Context, p *pal, s settings.Settings) {
 		})
 	})
 	if d.Exports != "" {
-		u.mcpSnippet(c, p, "devexports", i18n.T("终端代理", "Terminal proxy"), i18n.T("命令行工具不看系统代理。贴到终端里，内网地址会自动跳过代理", "Command-line tools ignore the system proxy. Paste this into a terminal; internal addresses skip the proxy"), d.Exports)
-		u.mcpSnippet(c, p, "devunsets", i18n.T("关闭终端代理", "Turn off the terminal proxy"), i18n.T("贴到同一个终端窗口里，恢复不走代理；关掉窗口也一样", "Paste it into the same terminal window to stop using the proxy. Closing the window does the same"), d.Unsets)
+		on, off := i18n.T("命令行工具不看系统代理。贴到终端里，内网地址会自动跳过代理", "Command-line tools ignore the system proxy. Paste this into a terminal; internal addresses skip the proxy"),
+			i18n.T("贴到同一个终端窗口里，恢复不走代理；关掉窗口也一样", "Paste it into the same terminal window to stop using the proxy. Closing the window does the same")
+		if onAndroid { // a phone's terminal is an app such as Termux
+			on = i18n.T("在 Termux 等终端 App 里用：贴进去，命令行工具就走代理，内网地址自动跳过", "For a terminal app such as Termux: paste this in and command-line tools use the proxy; internal addresses skip it")
+			off = i18n.T("贴到同一个终端 App 里，恢复不走代理；退出那个会话也一样", "Paste it into the same terminal app to stop using the proxy. Ending that session does the same")
+		}
+		u.cmdSnippet(c, p, "devexports", i18n.T("终端代理", "Terminal proxy"), on, d.Exports)
+		u.cmdSnippet(c, p, "devunsets", i18n.T("关闭终端代理", "Turn off the terminal proxy"), off, d.Unsets)
 	}
 }
 
@@ -110,4 +116,58 @@ func meshWord(s settings.Settings, ts devnet.Tailscale) string {
 func (u *UI) openDevnet() {
 	u.set.section, u.set.query, u.set.lit = "devnet", "", nil
 	u.openSettings()
+	if onAndroid && !u.setup.on { // the settings tab, and its page pushed
+		u.phonePush("/settings/sec/devnet")
+	}
+}
+
+// ---- In the 接管 cell ----
+//
+// The developer networks are what 接管 leaves alone: a row of the cell on
+// the board, its switch 设置's 自动放行开发者网络, and a section of the
+// cell open, which is that page.
+
+func devnetWord() string { return i18n.T("开发者网络", "Developer networks") }
+
+// devnetState says whether they are kept direct.
+func (u *UI) devnetState() string {
+	if u.shownSettings().DevOff {
+		return i18n.T("没有自动放行", "Not kept direct")
+	}
+	return i18n.T("自动直连", "Kept direct")
+}
+
+// devnetFacts are what was found, a line each: Tailscale, the other VPNs
+// and the domains the system's own DNS answers.
+func (u *UI) devnetFacts() [][2]string {
+	d := u.snap.Dev
+	facts := [][2]string{{"Tailscale", meshWord(u.shownSettings(), d.Env.Tailscale)}}
+	if !d.Env.Tailscale.Installed {
+		facts[0][1] = tailscaleWord(d.Env.Tailscale)
+	}
+	vpn := i18n.T("没有", "None")
+	if n := len(d.Env.VPNs); n > 0 {
+		var names []string
+		for _, t := range d.Env.VPNs {
+			names = append(names, t.Iface)
+		}
+		vpn = strings.Join(names, " · ")
+	}
+	facts = append(facts, [2]string{i18n.T("其他 VPN", "Other VPNs"), vpn})
+	if len(d.Env.Resolvers) > 0 {
+		var names []string
+		for _, r := range d.Env.Resolvers {
+			names = append(names, r.Domain)
+		}
+		facts = append(facts, [2]string{i18n.T("分流 DNS", "Split DNS"), strings.Join(names, " · ")})
+	}
+	return facts
+}
+
+// devnetSwitch is 自动放行开发者网络.
+func (u *UI) devnetSwitch(c *ui.Context, p *pal) {
+	on := !u.shownSettings().DevOff
+	if toggle(c.Key("devnet-switch"), p, &on).Label(i18n.T("自动放行开发者网络", "Keep developer networks direct")).Shrink(0).Changed() {
+		u.setOpt(func(s *settings.Settings) { s.DevOff = !on })
+	}
 }

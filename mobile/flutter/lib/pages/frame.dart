@@ -81,12 +81,40 @@ Widget pageTitle(Look l, String text) => Padding(
       child: Text(text, style: l.text(30, weight: 700, display: true, lh: 36)),
     );
 
+/// A page's title that folds to one small line while its list is scrolled
+/// down, and opens again as it is scrolled back.
+class FoldingTitle extends StatelessWidget {
+  const FoldingTitle(this.text, {super.key, required this.folded});
+  final String text;
+  final bool folded;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = Skin.of(context);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: folded ? 1 : 0),
+      duration: const Duration(milliseconds: 260),
+      curve: easeCard,
+      builder: (context, t, _) {
+        final size = 30 + (17 - 30) * t, lh = 36 + (24 - 36) * t;
+        return Padding(
+          padding: EdgeInsets.fromLTRB(16, 8 - 4 * t, 16, 4 * t),
+          child: Text(text, maxLines: folded ? 1 : null, overflow: folded ? TextOverflow.ellipsis : null, style: l.text(size, weight: 700, display: true, lh: lh)),
+        );
+      },
+    );
+  }
+}
+
 /// A list page: the list runs under the floating bar, and search and add
 /// float just above it, with a fade so rows don't collide with them.
 class ListPage extends StatelessWidget {
-  const ListPage({super.key, required this.title, required this.list, this.dock, this.dockH = 0, this.marginTop = 8});
+  const ListPage({super.key, required this.title, required this.list, this.dock, this.dockH = 0, this.marginTop = 8, this.head});
 
   final String title;
+
+  /// Takes the place of the title, as one that folds does.
+  final Widget? head;
 
   /// Receives the padding the list should leave at its bottom.
   final Widget Function(double bottom) list;
@@ -101,7 +129,7 @@ class ListPage extends StatelessWidget {
     final clearance = f.barReserve;
     if (!f.nativeBar) {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        pageTitle(l, title),
+        head ?? pageTitle(l, title),
         SizedBox(height: marginTop),
         // a focused row stands out past the list's sides
         Expanded(child: ClipRect(clipper: const SideRoomClip(), child: list(10))),
@@ -117,7 +145,7 @@ class ListPage extends StatelessWidget {
     final fade = clearance + dockH + 20;
     return Stack(fit: StackFit.expand, children: [
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        pageTitle(l, title),
+        head ?? pageTitle(l, title),
         SizedBox(height: marginTop),
         Expanded(child: ClipRect(clipper: const SideRoomClip(), child: list(dock == null ? clearance + 10 : clearance + dockH + 10))),
       ]),

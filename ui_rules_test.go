@@ -42,8 +42,8 @@ func TestActivityRouteMenu(t *testing.T) {
 	}
 }
 
-// TestRoutesShowMine: the route list counts the user's rules in, and
-// offers to manage them.
+// TestRoutesShowMine: a group's detail counts the user's rules in, and
+// the list offers to manage them, at the group open.
 func TestRoutesShowMine(t *testing.T) {
 	u := fixtureUI()
 	for i := range u.snap.Routes {
@@ -52,18 +52,19 @@ func TestRoutesShowMine(t *testing.T) {
 			u.snap.Routes[i].Rules += 2
 		}
 	}
-	u.home.x = "routes"
+	u.home.x, u.home.sub = "routes", "ai"
 	tt := ui.NewTester(u.view, 1180, 760)
 	tt.Advance(2 * time.Second)
 	if !hasTextPart(tt, "含你加的 2 条") {
 		t.Errorf("no count of the user's rules: %q", tt.Texts())
 	}
 	shot(t, tt, "home-routes-mine")
-	if err := tt.Click("管理路由组"); err != nil {
-		t.Fatal(err)
-	}
-	if u.page != "routes" {
-		t.Errorf("管理路由组 went to %q", u.page)
+	// 路由组, the tab, is gone: what led there opens the group here.
+	u.page = "activity"
+	u.openRoutes("ai", "")
+	tt.Advance(time.Second)
+	if u.page != "home" || u.home.x != "routes" || u.home.sub != "ai" || u.routes.group != "ai" {
+		t.Errorf("openRoutes went to %q, %q/%q", u.page, u.home.x, u.home.sub)
 	}
 }
 
@@ -154,12 +155,22 @@ func TestRoutesAddAppRule(t *testing.T) {
 	if !hasTextPart(tt, "只管这台电脑上的应用") {
 		t.Errorf("no word on what an app rule covers: %q", tt.Texts())
 	}
+	// A name no app running has: typed in the dropdown's box, Enter
+	// picks it, and 添加 adds it.
+	if err := tt.Click("选择应用"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	typeInto(t, tt, "新规则", "Telegram.exe")
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
 	if !hasTextPart(tt, "添加后：Telegram.exe · 应用") {
 		t.Errorf("no preview: %q", tt.Texts())
 	}
 	shot(t, tt, "routes-app-rule")
-	tt.Key(0, ui.KeyEnter)
+	if err := tt.Click("添加"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	tt.Frame()
 	got := u.shownSettings().Rules

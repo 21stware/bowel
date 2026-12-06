@@ -13,7 +13,7 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 [mihomo](https://github.com
 - [接管、TUN 与出口锁定](takeover.zh-CN.md)：系统代理和 TUN、各系统上 TUN 要的授权、锁定一个路由组的出口
 - [设置参考](settings.zh-CN.md)：设置窗口里每一项的作用、默认值和对应的 mihomo 配置键，以及 Android 上有哪些
 - [组网与 VPN](headscale.zh-CN.md)：和 Tailscale、WireGuard、ZeroTier、EasyTier、公司 VPN 一起用，Android 内置的 Tailscale 节点接自建的 Headscale，把 WireGuard 当节点用
-- [Android](android.zh-CN.md)：系统 VPN 和始终开启、快速设置开关、不走 Bowel 的 App、电视盒子和从手机设置、备份到文件或 WebDAV、页面在哪里
+- [Android](android.zh-CN.md)：系统 VPN 和让它一直开着、快速设置开关、不走 Bowel 的 App、电视的界面和从手机设置、手机和平板上页面在哪里
 - [链式代理（复合节点）](chain.zh-CN.md)：先经过入口节点、再从落地节点出去，比如经服务商连自己的家宽或 VPS；UDP、出问题时怎么看、自己写的 `dialer-proxy`
 - [分享与链接](share.zh-CN.md)：分享提供商、Bowel 认得的订阅和节点链接、别的客户端的安装链接、`bowel://` 链接
 - [已知限制](limits.zh-CN.md)：各平台缺少的功能和测试程度、TUN 的授权、导入的配置里哪些不用

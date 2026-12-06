@@ -29,7 +29,7 @@ Bowel is a <a href="https://github.com/MetaCubeX/mihomo">mihomo</a> (Clash Meta)
   </picture>
 </p>
 
-The desktop interface is built in Go and rendered directly via the GPU, with no WebView. The Android app is built with Flutter and has the same cards and skins.
+The interface is built in Go and rendered directly via the GPU, with no WebView, on the desktop and on Android alike. Phones, tablets and TVs get layouts of their own, with the same cards and skins.
 
 ## What's different
 
@@ -152,7 +152,7 @@ Or download the file for your platform from [Releases](https://github.com/21stwa
 - **macOS**: Drag Bowel into Applications. The app is signed with a Developer ID and notarized by Apple.
 - **Windows**: Run the installer. It isn't code-signed, so Windows may warn you before it runs.
 - **Linux**: Install the `.deb` or `.rpm`. For a user install in `~/.local`, download `install.sh` and the `.tar.gz` from the same release, then run `sh install.sh bowel-<version>-linux-<arch>.tar.gz` without unpacking the archive. This is separate from the package-repository script above.
-- **Android**: Install the APK, allowing your browser to install apps if asked. Android asks for VPN permission the first time you connect.
+- **Android**: Install the APK, allowing your browser to install apps if asked. It installs over an older Bowel and keeps its settings and Providers. Android asks for VPN permission the first time you connect.
 - **iOS**: Not released yet.
 
 Then add a provider (a subscription URL, node links or a QR code) and turn on takeover: [Install and get started](https://bowel.dev/en/docs/install/#first-steps).
@@ -169,7 +169,7 @@ Some features depend on the platform:
 | MCP server | Yes | Yes | Yes | No |
 | Command line and `bowel daemon` | Yes | Yes | Yes | No |
 | Route by app (rules) | Yes | Yes, never run on a real machine by us | Yes | Android 10 or later |
-| Apps that skip Bowel (exclusion list) | None | None | None | Yes, applies after a reconnect |
+| Apps that skip Bowel (exclusion list) | None | None | None | Yes |
 
 Routing by app is a kind of rule in a route group (App), and on Android the exclusion list is something else: an app on it skips the VPN, where no rule reaches it. Both are in [Route groups and nodes](https://bowel.dev/en/docs/routes/#routing-by-app).
 
@@ -230,10 +230,17 @@ GOOS=linux GOARCH=amd64 ./scripts/fetch-core.sh
 go tool mygo build -platform linux/amd64 .
 ```
 
-The mobile apps are in `mobile/` and need Flutter and gomobile; Android also needs the Android SDK and NDK:
+The Android app is built with MyGo too, from the same code. It needs JDK 17 and the Android SDK, with `ANDROID_HOME` set and the NDK version that `mobile/android/build.sh` pins installed. The APK is written to `build/android/`; `-platform android/arm` builds the 32-bit one:
 
 ```bash
-./mobile/android/build.sh       # Android: mihomo, the launcher and the bridge
+JNI_DIR=$PWD/internal/droidvpn/kotlin/src/main/jniLibs ./mobile/android/build.sh mihomo  # the core, for the VPN
+GOOS=android ./scripts/fetch-core.sh            # the core's notices and the geo data
+go tool mygo build -platform android/arm64 .
+```
+
+The iOS app, which isn't released, is in `mobile/` and needs Flutter and gomobile:
+
+```bash
 ./mobile/bridge/build.sh        # iOS: the bridge and the tunnel
 go generate ./...               # the app's translations and skins, from the desktop's
 cd mobile/flutter && flutter run
@@ -251,8 +258,8 @@ Bowel was called Moho. The Go module is still `github.com/oboo/moho` and the bun
 ## Credits
 
 - [mihomo](https://github.com/MetaCubeX/mihomo): the proxy core, GPL-3.0. The released apps run it as a separate program and do not link it. iOS has to link it, which is why the iOS app isn't released.
-- [MyGo](https://github.com/egoist/mygo): the native Go UI toolkit.
-- [Flutter](https://flutter.dev): the mobile apps' interface.
+- [MyGo](https://github.com/egoist/mygo): the native Go UI toolkit, on the desktop and on Android.
+- [Flutter](https://flutter.dev): the iOS app's interface.
 - [Raise Sans](resources/windows/fonts/): the typeface of the Windows and Linux apps, made from [Figtree](https://github.com/erikdkennedy/figtree) and [Noto Sans SC](https://github.com/notofonts/noto-cjk), SIL OFL 1.1. The macOS and mobile apps use the system's fonts.
 
 ## Contributors

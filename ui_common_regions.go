@@ -9,7 +9,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
-	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 )
 
@@ -72,42 +71,8 @@ func movedEarlier(list []string, v string) []string {
 	return list
 }
 
-// regionChips is the 地区 row's choices: all, the common regions and any
-// other that is chosen, with the remaining ones behind 更多. Which regions
-// are common only decides what is shown: q.Regions is the group's range.
-func (u *UI) regionChips(c *ui.Context, p *pal, rid string, q routes.Policy, label func(string) (string, string)) {
-	saved := u.shownSettings().CommonRegions
-	counts := regionCounts(u.snap.Nodes)
-	if u.home.regionsEdit {
-		u.commonEditor(c, p, saved, counts, label)
-		return
-	}
-	common, rest := regionLists(saved, q.Regions, counts)
-	folded := slices.DeleteFunc(slices.Clone(rest), func(r string) bool { return slices.Contains(q.Regions, r) })
-	shown := rest
-	if !u.home.regionsMore {
-		shown = slices.DeleteFunc(slices.Clone(rest), func(r string) bool { return slices.Contains(folded, r) })
-	}
-	plain := func(key, text string, on bool, onClick func()) { chip(c, p, key, text, text, on, onClick) }
-	plain("all", i18n.T("全部", "All"), len(q.Regions) == 0, func() { u.changePolicy(rid, func(q *routes.Policy) { q.Regions = nil }) })
-	for _, r := range append(common, shown...) {
-		text, widest := label(r)
-		chip(c, p, r, text, widest, slices.Contains(q.Regions, r), func() {
-			u.changePolicy(rid, func(q *routes.Policy) { q.Regions = toggled(q.Regions, r) })
-		})
-	}
-	switch {
-	case u.home.regionsMore:
-		plain("less", i18n.T("收起", "Less"), false, func() { u.home.regionsMore = false })
-		plain("edit", i18n.T("调整常用", "Edit common"), false, func() { u.home.regionsEdit = true })
-	case len(folded) > 0:
-		plain("more", fmt.Sprintf(i18n.T("更多 %d", "%d more"), len(folded)), false, func() { u.home.regionsMore = true })
-	case len(saved) > 0: // every region is common: still the way to change that
-		plain("more", i18n.T("更多", "More"), false, func() { u.home.regionsMore = true })
-	}
-}
-
-// commonEditor is the 地区 row while the common regions are being chosen. A
+// commonEditor is the 地区 row while the common regions are being chosen
+// (调整常用地区… in its menu, regionMenu): the common ones lead that menu. A
 // change applies to every route group at once. The first one turns the
 // regions picked by node count into the user's own list; taking out the last
 // goes back to picking.

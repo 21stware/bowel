@@ -29,7 +29,7 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
   </picture>
 </p>
 
-桌面版界面使用 Go 开发并通过 GPU 渲染，不使用 WebView。Android 版使用 Flutter 开发，卡片和皮肤与桌面版相同。
+桌面版和 Android 版的界面都使用 Go 开发并通过 GPU 渲染，不使用 WebView。手机、平板和电视各有自己的布局，卡片和皮肤与桌面版相同。
 
 ## 有什么不同
 
@@ -152,7 +152,7 @@ docker run -d --name bowel --restart unless-stopped -p 7899:7899 -v bowel:/data 
 - **macOS**：把 Bowel 拖进「应用程序」。安装包用 Developer ID 签名，并经过 Apple 公证。
 - **Windows**：运行安装程序。安装包没有代码签名，运行前 Windows 可能会弹出提示。
 - **Linux**：安装 `.deb` 或 `.rpm`。要安装到当前用户的 `~/.local`，从同一个 Release 下载 `install.sh` 和 `.tar.gz`，不用解压，运行 `sh install.sh bowel-<版本>-linux-<架构>.tar.gz`。这个脚本与上面添加软件源的脚本不同。
-- **Android**：安装 APK，如有提示请允许浏览器安装应用。首次连接时系统会请求 VPN 权限。
+- **Android**：安装 APK，如有提示请允许浏览器安装应用。它会覆盖安装旧版 Bowel，保留原来的设置和 Provider。首次连接时系统会请求 VPN 权限。
 - **iOS**：暂未发布。
 
 打开后添加一个 Provider（订阅链接、节点链接或扫码），打开接管：见[安装与开始使用](https://bowel.dev/docs/install/#开始使用)。
@@ -169,7 +169,7 @@ docker run -d --name bowel --restart unless-stopped -p 7899:7899 -v bowel:/data 
 | MCP 服务器 | 支持 | 支持 | 支持 | 不支持 |
 | 命令行和 `bowel daemon` | 支持 | 支持 | 支持 | 不支持 |
 | 按 App 分流（规则） | 支持 | 支持，我们未在真机上运行过 | 支持 | Android 10 及以上 |
-| 不走 Bowel 的 App（排除列表） | 没有 | 没有 | 没有 | 支持，重新连接后生效 |
+| 不走 Bowel 的 App（排除列表） | 没有 | 没有 | 没有 | 支持 |
 
 按 App 分流是路由组里的一种规则（「应用」）；Android 上的排除列表是另一回事：列表里的 App 完全不经过 VPN，规则也管不到它。两者见[路由组与节点](https://bowel.dev/docs/routes/#按-app-分流)。
 
@@ -230,10 +230,17 @@ GOOS=linux GOARCH=amd64 ./scripts/fetch-core.sh
 go tool mygo build -platform linux/amd64 .
 ```
 
-移动端代码在 `mobile/`，需要 Flutter 和 gomobile，Android 还需要 Android SDK 和 NDK：
+Android 版也用 MyGo 构建，和桌面版是同一份代码。需要 JDK 17 和 Android SDK，设好 `ANDROID_HOME`，并装好 `mobile/android/build.sh` 里指定版本的 NDK。APK 输出到 `build/android/`；`-platform android/arm` 构建 32 位版：
 
 ```bash
-./mobile/android/build.sh       # Android：mihomo、启动器和桥接层
+JNI_DIR=$PWD/internal/droidvpn/kotlin/src/main/jniLibs ./mobile/android/build.sh mihomo  # VPN 用的内核
+GOOS=android ./scripts/fetch-core.sh            # 内核的许可声明和 Geo 数据
+go tool mygo build -platform android/arm64 .
+```
+
+尚未发布的 iOS 版在 `mobile/`，需要 Flutter 和 gomobile：
+
+```bash
 ./mobile/bridge/build.sh        # iOS：桥接层和隧道
 go generate ./...               # 从桌面端生成 App 的翻译和皮肤
 cd mobile/flutter && flutter run
@@ -251,8 +258,8 @@ Bowel 原名 Moho。Go 模块仍是 `github.com/oboo/moho`，Bundle ID 仍是 `d
 ## 致谢
 
 - [mihomo](https://github.com/MetaCubeX/mihomo)：代理内核，GPL-3.0。已发布的版本把它作为独立进程运行，不链接它的代码。iOS 必须链接它，因此 iOS 版暂未发布。
-- [MyGo](https://github.com/egoist/mygo)：原生 Go UI 框架。
-- [Flutter](https://flutter.dev)：移动端界面框架。
+- [MyGo](https://github.com/egoist/mygo)：原生 Go UI 框架，用于桌面版和 Android 版。
+- [Flutter](https://flutter.dev)：iOS 版的界面框架。
 - [Raise Sans](resources/windows/fonts/)：Windows 和 Linux 版的界面字体，由 [Figtree](https://github.com/erikdkennedy/figtree) 与[思源黑体](https://github.com/notofonts/noto-cjk)合成，SIL OFL 1.1。macOS 版和手机版用系统字体。
 
 ## 贡献者

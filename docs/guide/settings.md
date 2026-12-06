@@ -329,24 +329,18 @@ The running config is written by Bowel from the settings; an edit made to it by 
 
 ## Android
 
-On Android the settings are on the Settings tab, grouped differently from the desktop:
+On Android the settings are the Settings tab; on a tablet, or a phone turned on its side, the Settings item of the rail on the left. At the top is Takeover, the VPN switch. Below it come the desktop's pages, in the same groups and order, with these differences:
 
-- **Connection**: the VPN switch; Apps that skip Bowel (they connect directly, outside the VPN; changes apply after the VPN reconnects); Always-on VPN (opens the system's settings); Hide from Recents; Tailscale.
-- **Appearance**: skin, color mode, borders and theme color, as on the desktop. The phone has seven of the skins: Paper, Broadsheet, Phosphor, Neon, Blueprint, Sakura and Christmas. With Christmas picked, Skin motion shows under them, as on the desktop: off, the falling snow and the twinkling lights hold still. They also hold still while Bowel is in the background and when the system asks for less motion (remove animations). Skin motion is the phone's own setting and isn't in a backup.
-- **Routes and rules**: route groups and My rules.
-- **Backup and restore**: a local file and WebDAV, with the same configuration file password, merge and overwrite imports, Undo last import, and auto-backup interval as the desktop.
-- **General**: language, Core options, Check for updates, About and licenses.
+- **Common** has one more page, **Background & VPN**:
+  - Unrestricted battery use: whether Android's battery optimization applies to Bowel; Open asks the system to lift it.
+  - Allow starting in the background: on phones whose maker adds its own manager of background apps; Open goes there.
+  - Always-on VPN: opens the system's VPN settings, where Bowel can be made the always-on VPN, which the system brings back when it stops.
+  - Restore the VPN after a restart: on by default. If the VPN was on when the phone turned off, it connects again after the phone starts.
+  - Hide from recent apps: Bowel doesn't show when switching apps.
+  - Apps that skip Bowel: these apps go online directly, outside the VPN, where no rule reaches them. A change applies the next time the VPN connects; while it is on, the VPN reconnects at once. See [Android](android.md#apps-that-skip-bowel).
+- **Devices & data** has one more page, **Tailscale**: Bowel's own Tailscale node; see [Mesh networks and VPNs](headscale.md#on-android).
+- **General** has Language, and under Notification, Show network speed in the notification (on by default). There is no Open at login, Start hidden or global shortcut.
+- **Inbound**: there is no gateway mode. On a phone, Allow LAN connections always comes with a login: turning it on adds a user name and password under Authentication and shows them; without one, the phone doesn't share.
+- There is no **MCP** page.
 
-Core options is part of the desktop's Core, DNS, Sniffing and GeoData pages, with Reset at the top right too:
-
-| Group | What it has |
-| --- | --- |
-| Basic | Log level, Default test URL, IPv6, Unified delay, TCP concurrency, Disable TCP Keep-Alive, Keep-Alive interval, TLS fingerprint |
-| Auto select | Test interval, Switch tolerance, Provider check interval |
-| DNS | DNS mode, DNS servers, DNS for resolving DNS servers (bootstrap), Fallback DNS, DNS for node addresses (servers for node names), DNS for node addresses by domain (policy for node names), DNS by domain, Fake IP range, Fake IP exceptions, Hosts, Route DNS requests by rules, Use Hosts, Use system Hosts, Prefer DoH/3, Flush DNS cache (while the VPN is on) |
-| Domain sniffing | As the desktop's Sniffing page |
-| Geo data | Auto update, Update interval, GeoIP, GeoSite and MMDB URLs, Update now |
-
-IPv6 on Android is a single switch: on is On, and there is no Auto; a setting carried over as Auto shows as on.
-
-Android doesn't have: Open at login, the global shortcut, Start hidden, and the menu bar speed on the General page; the whole Inbound page (on a phone, takeover is the VPN); Process matching, Outbound interface and Download test file on the Core page; the Built-in DNS switch and servers for direct connections on the DNS page; and the TUN, Developer networks, Controller and MCP pages.
+On a phone the search field is at the bottom of the list, above the tabs, and a page opens over the list; back returns to it.

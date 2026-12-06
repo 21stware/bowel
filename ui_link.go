@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/nearby"
 	"github.com/oboo/moho/internal/provider"
 )
 
@@ -35,6 +36,15 @@ func (a *App) onOpenURL(raw string) {
 		log.Println("link: open skin", id)
 		if u := a.uiRef(); u != nil {
 			u.openSkinLink(id) // ui_skin_link.go
+		}
+		return
+	}
+	// A Bowel's code, https://bowel.dev/s#<address>, the camera scanned.
+	if addr, ok := nearby.ParseLink(raw); ok {
+		log.Println("link: send to the Bowel at", addr)
+		a.showWindow()
+		if u := a.uiRef(); u != nil {
+			u.openNearbyLink(addr) // ui_link_nearby.go
 		}
 		return
 	}
@@ -81,7 +91,7 @@ func (u *UI) linkDialog(c *ui.Context, p *pal) {
 	}
 	k := &u.link
 	ui.Modal(c.Key("link-ask"), &k.open, func() {
-		ui.Column(c).Gap(10).Width(420).Children(func() {
+		ui.Column(c).Gap(10).Width(dialogW(c, 420)).Children(func() {
 			if k.err != "" {
 				ui.Text(c, i18n.T("打不开这个链接", "Can't open this link")).FontSize(18).FontWeight(700).TextColor(p.ink)
 				ui.Text(c, k.err).FontSize(12.5).TextColor(p.ink2)

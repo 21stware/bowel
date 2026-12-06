@@ -70,6 +70,8 @@ type bridge struct {
 
 	setMu sync.Mutex // one change of the config at a time
 
+	near nearbyState // 附近的 Bowel (nearby.go)
+
 	impMu   sync.Mutex // guards imp and impInfo, never held with mu
 	imp     importedCache
 	impInfo map[string]routingInfo
@@ -656,6 +658,21 @@ func Call(method, payload string) (string, error) {
 			return "", err
 		}
 		return encode(map[string]any{"ok": true})
+	case "nearbyStart":
+		return encodeErr(x.nearbyStart(args.Kind, args.Name))
+	case "nearbyInfo":
+		return encode(x.nearbyInfo())
+	case "nearbySetName":
+		return encodeErr(x.nearbySetName(args.Name))
+	case "nearbyHello":
+		return encodeErr(nearbyHello(ctx, args.Input))
+	case "nearbySend":
+		return "null", x.nearbySend(args.Host, args.Via, args.Name)
+	case "nearbyCancel":
+		x.nearbyCancel()
+		return "null", nil
+	case "nearbyAnswer":
+		return "null", x.nearbyAnswer(args.ID, args.Op)
 	case "undoImport":
 		if err := x.undoImport(ctx); err != nil {
 			return "", err
@@ -667,6 +684,7 @@ func Call(method, payload string) (string, error) {
 
 type callArgs struct {
 	Mode      string          `json:"mode"`
+	Via       string          `json:"via"`
 	Route     string          `json:"route"`
 	Node      string          `json:"node"`
 	Input     string          `json:"input"`
@@ -709,6 +727,13 @@ type callArgs struct {
 	// Chain is what addComposite and editComposite make a composite node
 	// of; Input is then its landing's link, when Chain takes none.
 	Chain provider.Chain `json:"chain"`
+}
+
+func encodeErr[T any](v T, err error) (string, error) {
+	if err != nil {
+		return "", err
+	}
+	return encode(v)
 }
 
 func encode(v any) (string, error) {

@@ -17,7 +17,9 @@ import (
 
 // gatewaySupported says whether this system can be made a gateway, and
 // so whether the interface offers it.
-func gatewaySupported() bool { return gateway.Supported() }
+// Android builds gateway's Linux files (GOOS android counts as linux) but
+// an app there can't forward a network's traffic: no gateway on Android.
+func gatewaySupported() bool { return gateway.Supported() && !onAndroid }
 
 // tunInstallHint is TUN's status before its one authorization, which
 // each system asks for in its own dialog. Windows asks at every start of
@@ -25,6 +27,10 @@ func gatewaySupported() bool { return gateway.Supported() }
 func tunInstallHint() string { return tunInstallHintOn(runtime.GOOS) }
 
 func tunInstallHintOn(goos string) string {
+	if goos == "android" {
+		// No administrator: the VPN's permission, asked once, is all.
+		return i18n.T("未使用 · 接管时由 VPN 承载，不需要管理员授权", "Not in use · Carried by the VPN while taking over; no administrator's authorization needed")
+	}
 	if goos == "darwin" {
 		return i18n.T("未使用 · 第一次开启时，macOS 会请求管理员授权", "Not in use · The first time it's turned on, macOS asks for an administrator's authorization")
 	}
@@ -85,4 +91,17 @@ func toolSubOf(t devtools.Tool) string {
 		return "zsh"
 	}
 	return ""
+}
+
+// actIdleNote says, above the connections, that Bowel is not taking over
+// and which apps show up all the same: on Android, where Bowel takes over
+// with its VPN, the way to see them all; elsewhere, those pointed at its
+// port.
+func actIdleNote() string { return actIdleNoteOn(runtime.GOOS) }
+
+func actIdleNoteOn(goos string) string {
+	if goos == "android" {
+		return i18n.T("Bowel 现在没有接管流量。开启接管后，经过 Bowel VPN 的应用会出现在这里。", "Bowel is not taking over traffic. Turn takeover on, and the apps going through Bowel's VPN show up here.")
+	}
+	return i18n.T("Bowel 现在没有接管流量，只有代理指向 Bowel 端口的应用会出现在这里。", "Bowel is not taking over traffic; only apps pointed at its port show up here.")
 }

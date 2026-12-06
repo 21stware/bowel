@@ -42,6 +42,9 @@ type settingsUI struct {
 	toasts  []string
 	// section is the page the sidebar has chosen.
 	section string
+	// winSec: at a phone's width, the page the window shows over its list,
+	// "" the list (ui_phone_settings.go).
+	winSec string
 	// query is the sidebar's search; while it holds words the pane shows
 	// the options of every section that match them, in place of section.
 	query string
@@ -66,6 +69,15 @@ type settingsUI struct {
 // openSettings brings up the settings window, opening it the first time.
 // On the main thread.
 func (u *UI) openSettings() {
+	// Android: settings are a tab of the window (ui_phone_settings.go), not
+	// a window of their own; only the first run, with no tabs yet, opens it.
+	if onAndroid && !u.setup.on {
+		u.page = "settings"
+		if u.win != nil {
+			u.win.Invalidate()
+		}
+		return
+	}
 	if w := u.set.win.Load(); w != nil {
 		w.Show()
 		w.Focus()
@@ -76,7 +88,7 @@ func (u *UI) openSettings() {
 		return
 	}
 	w := mygo.NewWindow(mygo.WindowOptions{
-		Title: i18n.T("设置", "Settings"), Width: 760, Height: 560, MinWidth: 680, MinHeight: 440,
+		Title: i18n.T("设置", "Settings"), Width: 760, Height: 660, MinWidth: 680, MinHeight: 440,
 		TitleBarStyle: mygo.TitleBarHidden, StateKey: "settings",
 		TrafficLightPosition: &mygo.Point{X: 18, Y: 18},
 		TitleBarHeight:       50, // as the main window: the controls fill the bar on Windows and Linux
@@ -191,16 +203,12 @@ var gear = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewB
 // settingsButton is the title bar's last control: a gear and its name. It
 // opens the settings window.
 func (u *UI) settingsButton(c *ui.Context, p *pal) {
-	b := ui.ButtonBase(c.Key("settings")).Padding(4, 11).Radius(p.r(7)).Shrink(0).Tooltip(i18n.T("设置", "Settings") + " " + shortcutLabel(","))
-	col := p.ink2
-	if b.Hovered() {
-		b.Background(p.hair2)
-	}
+	b := ui.ButtonBase(c.Key("settings")).Tooltip(i18n.T("设置", "Settings") + " " + shortcutLabel(","))
+	col := ctlFrame(b, p, ctlQuiet, ctlS)
+	b.Gap(5)
 	b.OnClick(u.openSettings).Children(func() {
-		ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, gear).Size(14, 14).TextColor(col)
-			p.word(c, i18n.T("设置", "Settings")).FontSize(13).FontWeight(600).TextColor(col)
-		})
+		ui.Icon(c, gear).Size(ctlIcon, ctlIcon).TextColor(col)
+		p.word(c, i18n.T("设置", "Settings")).FontSize(13).FontWeight(600).TextColor(col)
 	})
 }
 
@@ -212,6 +220,7 @@ func (u *UI) settingsView(c *ui.Context) {
 	// The window keeps the system's face, as the Mac's own settings do,
 	// unless the skin has a face of its own.
 	applyTheme(c, p, p.font != sans)
+	settingsFocus(c, p)
 	c.Root().CaretColor(p.ink)
 	for _, m := range u.set.toasts {
 		c.Toast(m)
@@ -226,7 +235,11 @@ func (u *UI) settingsView(c *ui.Context) {
 	// Escape clears a search, then closes the window as ⌘W does; not in a
 	// text field, whose edit is kept only as the focus leaves it. The
 	// search field, focused, clears itself on Escape.
-	if !c.FocusTakesText() {
+	// A TV's window opens with the focus on the search field, which takes no
+	// Back while it is empty: Android's own back would then put the whole
+	// app away, with the settings still open in it.
+	onEmptyFind := tvMode() && u.set.query == "" && u.set.findH.Focused(c)
+	if !c.FocusTakesText() || onEmptyFind {
 		escAway(c, func() {
 			if u.set.rec.on { // as the recording takes it, when the click came in this frame
 				u.endHotkeyRec()
@@ -236,8 +249,16 @@ func (u *UI) settingsView(c *ui.Context) {
 				u.set.query = ""
 				return
 			}
+			if u.set.winSec != "" && onPhone(c) { // a phone's back: to the list first
+				u.set.winSec = ""
+				return
+			}
 			u.closeWin(&u.set.win)
 		})
+	}
+	if onPhone(c) {
+		u.phoneSettingsWindow(c, p)
+		return
 	}
 	sec := u.settingsSection()
 	words := searchWords(u.set.query)
@@ -245,17 +266,24 @@ func (u *UI) settingsView(c *ui.Context) {
 	if len(words) > 0 {
 		title, scroll = i18n.T("搜索", "Search"), "search"
 	}
+	padX := float32(26)
+	if settingsNarrow(c) {
+		padX = 14
+	}
 	ui.Row(c).Absolute().Fill().AlignItems(ui.Stretch).Background(p.paper).Children(func() {
 		u.settingsSidebar(c, p)
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
 			// The pane's title, in the title bar, which it drags by.
-			ui.Row(c).Height(max(c.TitleBar().Height, 50)).Shrink(0).Padding(0, c.TitleBar().Right+26, 0, 26).Gap(12).AlignItems(ui.Center).DragWindow().Children(func() {
-				disp(ui.Text(c, title), p).FontSize(17).FontWeight(700).TextColor(p.ink).Grow(1)
+			ui.Row(c).Height(max(c.TitleBar().Height, 50)).Shrink(0).Padding(0, c.TitleBar().Right+padX, 0, padX).Gap(12).AlignItems(ui.Center).DragWindow().Children(func() {
+				disp(ui.Text(c, title), p).FontSize(textSection).FontWeight(700).TextColor(p.ink).Grow(1)
+				if sec.id == "nearby" && len(words) == 0 {
+					u.nearbyNetChip(c, p)
+				}
 				if busy := u.pending("settings"); busy {
 					shimmer(ui.Text(c, i18n.T("正在应用…", "Applying…")).FontSize(12).FontWeight(500).TextColor(p.mute), busy, p)
 				}
 			})
-			ui.Scroll(c.Key(scroll)).Grow(1).Padding(0, 26, 24, 26).Children(func() {
+			ui.Scroll(c.Key(scroll)).Grow(1).Padding(0, padX, 24, padX).Children(func() {
 				if len(words) > 0 {
 					u.searchResults(c, p, words)
 				} else {
@@ -270,6 +298,15 @@ func (u *UI) settingsView(c *ui.Context) {
 		})
 		skinDeco(c, p, "settings")
 	})
+}
+
+// settingsFocus rings what has the keyboard focus in the settings in the
+// ink, a little out from its edge: the theme's ring is the accent, which
+// a switch that is on is filled with, and there the ring would vanish.
+func settingsFocus(c *ui.Context, p *pal) {
+	t := *c.Theme()
+	t.Focus, t.FocusRingWidth, t.FocusRingOffset = p.ink.Alpha(.75), 2, 2
+	c.SetTheme(&t)
 }
 
 // settingsSection is a page of the settings window, as the sidebar lists it.
@@ -290,8 +327,9 @@ func icon(shapes string) *ui.SVG {
 var settingsSections []settingsSection
 
 func init() {
-	settingsSections = []settingsSection{
+	all := []settingsSection{
 		{"general", "通用", "General", icon(`<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>`), (*UI).generalSection},
+		{"look", "外观", "Appearance", icon(`<path d="M12 3a9 9 0 1 0 0 18c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A4.6 4.6 0 0 0 21 9.8C21 6 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10.5" cy="7" r="1.2"/><circle cx="15.5" cy="7.5" r="1.2"/>`), (*UI).lookSection},
 		{"inbound", "入站", "Inbound", icon(`<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>`), (*UI).inboundSection},
 		{"core", "内核", "Core", icon(`<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/>`), (*UI).coreSection},
 		{"dns", "DNS", "DNS", icon(`<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>`), (*UI).dnsSection},
@@ -301,9 +339,50 @@ func init() {
 		{"geo", "GeoData", "GeoData", icon(`<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>`), (*UI).geoSection},
 		{"controller", "外部控制", "Controller", icon(`<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>`), (*UI).controllerSection},
 		{"mcp", "MCP", "MCP", icon(`<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M9 13v2M15 13v2"/>`), (*UI).mcpSection},
+		{"nearby", "附近的 Bowel", "Nearby", icon(`<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>`), (*UI).nearbySection},
 		{"backup", "备份与恢复", "Backup & restore", icon(`<path d="M7 18a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6-1.5A4 4 0 0 1 18 18"/><path d="M12 19v-6"/><path d="m9 15 3-3 3 3"/>`), (*UI).backupSection},
 		{"about", "关于", "About", icon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>`), (*UI).aboutSection},
 	}
+	// The sections in the groups' order (settingsGroups): every one is
+	// listed by a group, so none drops out of the window.
+	for _, g := range settingsGroups {
+		for _, id := range g.ids {
+			if i := slices.IndexFunc(all, func(sec settingsSection) bool { return sec.id == id }); i >= 0 {
+				settingsSections = append(settingsSections, all[i])
+				all = slices.Delete(all, i, i+1)
+			}
+		}
+	}
+	settingsSections = append(settingsSections, all...) // a section a group forgot still shows, last
+	if onAndroid {                                      // no MCP server runs on Android (app_mcp.go), nor any agent to use one
+		settingsSections = slices.DeleteFunc(settingsSections, func(sec settingsSection) bool { return sec.id == "mcp" })
+	}
+}
+
+// settingsGroups order the sections and gather them under a few names, in
+// the desktop's sidebar, the phone's list and the TV's: what most people
+// change first, then what joins Bowel to other devices and keeps its data,
+// then the core's own options, which a default suits; 关于, with what
+// resets, last. The TV's 手机 (ui_tv.go) goes first where it is added.
+var settingsGroups = []struct {
+	zh, en string
+	ids    []string
+}{
+	{"常用", "Common", []string{"phone", "general", "look", "tun", "inbound", "dns"}},
+	{"设备与数据", "Devices & data", []string{"nearby", "devnet", "tailnet", "backup"}}, // tailnet: Android's alone (ui_tailnet.go)
+	{"高级", "Advanced", []string{"core", "sniffer", "geo", "controller", "mcp"}},
+	{"", "", []string{"about"}},
+}
+
+// groupSections are the sections of group g there are on this platform.
+func groupSections(ids []string) []settingsSection {
+	var out []settingsSection
+	for _, id := range ids {
+		if sec := sectionByID(id); sec.id != "" {
+			out = append(out, sec)
+		}
+	}
+	return out
 }
 
 // settingsSection is the page chosen in the sidebar, the first at first.
@@ -358,10 +437,22 @@ func sideItem(c *ui.Context, p *pal, id string, icon *ui.SVG, label string, on b
 
 // settingsSidebar lists the sections, under the window's controls, with
 // the core's version and state at its foot.
+// settingsNarrow is a window too narrow for the section list and the
+// options at their full widths, as a tablet held upright (640 wide, with
+// the rail): the list and the margins give the options room for two skin
+// cards a row and words beside their controls.
+func settingsNarrow(c *ui.Context) bool {
+	w, _ := c.Size()
+	return w > 0 && w < 720
+}
+
 func (u *UI) settingsSidebar(c *ui.Context, p *pal) {
 	w := float32(196)
 	if p.mono() {
 		w = 220 // "Developer networks" in a monospace
+	}
+	if settingsNarrow(c) {
+		w -= 12 // a tablet held upright: the options get the room
 	}
 	ui.Column(c).Width(w).Shrink(0).Background(p.paper2).BorderWidth(0, 1, 0, 0).BorderColor(p.hair2).Children(func() {
 		ui.Row(c).Height(max(c.TitleBar().Height, 50)).Shrink(0).DragWindow()
@@ -377,12 +468,32 @@ func (u *UI) settingsSidebar(c *ui.Context, p *pal) {
 			sel = ""
 		}
 		ui.Sidebar(c.Key("nav"), &sel, func() {
-			for _, sec := range settingsSections {
+			item := func(sec settingsSection) {
 				if p.console {
 					sideItem(c, p, sec.id, sec.icon, sec.name(), sel == sec.id)
-					continue
+					return
 				}
 				ui.SidebarItem(c.Key(sec.id), sec.id, sec.icon, sec.name())
+			}
+			// The sections under their groups' names (settingsGroups);
+			// 关于, in a group of its own, after a gap.
+			for gi, g := range settingsGroups {
+				secs := groupSections(g.ids)
+				if len(secs) == 0 {
+					continue
+				}
+				if g.zh == "" {
+					ui.Box(c.Key(gi)).Height(10)
+					for _, sec := range secs {
+						item(sec)
+					}
+					continue
+				}
+				ui.SidebarSection(c.Key(gi), i18n.T(g.zh, g.en), nil, func() {
+					for _, sec := range secs {
+						item(sec)
+					}
+				})
 			}
 		}).Grow(1).Padding(0, 10).Background(p.paper2).Label(i18n.T("设置", "Settings"))
 		if sel != "" && (sel != u.set.section || u.set.query != "") {
@@ -470,6 +581,12 @@ func (u *UI) searchResults(c *ui.Context, p *pal, words []string) {
 	for _, sec := range settingsSections {
 		f.sec, f.head = sec.name(), func() { u.searchHead(c, p, sec) }
 		f.jump = func(title string) { u.searchJump(sec.id, title) }
+		if onPhone(c) { // a phone has no sidebar: the section is a page pushed
+			f.jump = func(title string) {
+				u.searchJump(sec.id, title)
+				u.phoneShowSection(sec.id)
+			}
+		}
 		ui.Column(c.Key(sec.id)).Children(func() { sec.body(u, c, p, s) })
 	}
 	if f.hits == 0 {
@@ -488,7 +605,12 @@ func (u *UI) searchHead(c *ui.Context, p *pal, sec settingsSection) {
 			b.Background(p.hair2)
 			col = p.ink2
 		}
-		b.OnClick(func() { u.searchJump(sec.id, "") }).Children(func() {
+		b.OnClick(func() {
+			u.searchJump(sec.id, "")
+			if onPhone(c) {
+				u.phoneShowSection(sec.id)
+			}
+		}).Children(func() {
 			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Icon(c, sec.icon).Size(13, 13).TextColor(col)
 				ui.Text(c, sec.name()).FontSize(11.5).FontWeight(700).TextColor(col)
@@ -603,56 +725,120 @@ func sectionNote(c *ui.Context, p *pal, s string) {
 	if searching() {
 		return
 	}
-	ui.Text(c, s).FontSize(12).TextColor(p.mute).Padding(0, 0, 6, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair)
+	sc := optSc(c)
+	if optTV { // the TV's options are cards: no rule between them and this
+		ui.Text(c, s).FontSize(sc.desc).TextColor(p.mute).Padding(0, 2, sc.padY, 2)
+		return
+	}
+	ui.Text(c, s).FontSize(sc.desc).TextColor(p.mute).Padding(0, 0, sc.padY/2+1, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair)
 }
 
+// androidRows is onAndroid as the settings' rows go by it, leaving out
+// those Android has no use for; a test sets it to see Android's rows.
+var androidRows = onAndroid
+
 func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
-	sectionNote(c, p, i18n.T("Bowel 自己的偏好", "Bowel's own preferences"))
+	note := i18n.T("Bowel 自己的偏好：语言、启动和快捷键", "Bowel's own preferences: language, startup and shortcuts")
+	if androidRows {
+		note = i18n.T("Bowel 自己的偏好：语言和通知", "Bowel's own preferences: language and the notification")
+	}
+	sectionNote(c, p, note)
 	optRow(c, p, i18n.T("语言", "Language"), i18n.T("界面使用的语言", "The language of the interface"), func() {
 		names := make([]string, len(i18n.Languages))
 		for i, l := range i18n.Languages {
 			names[i] = i18n.Names[l]
 		}
 		sel := max(0, slices.Index(i18n.Languages, s.Language))
-		if actSeg(c.Key("lang"), p, &sel, names).Changed() && i18n.Languages[sel] != s.Language {
+		if optSeg(c, p, "lang", i18n.T("语言", "Language"), &sel, names) && i18n.Languages[sel] != s.Language {
 			l := i18n.Languages[sel]
 			i18n.Set(l) // at once; the app saves it after
 			u.setOpt(func(s *settings.Settings) { s.Language = l })
 		}
 	})
-	optWide(c, p, i18n.T("皮肤", "Skin"), i18n.T("整个界面的颜色、字体、圆角与质感；主题色随之换成皮肤自己的", "The whole interface's colors, type, corners and texture; the theme color changes to the skin's own"), func() {
-		ui.Row(c).Wrap().Gap(10).Children(func() {
-			for i := range skins {
-				u.skinCard(c, p, &skins[i], skinByID(s.Skin).id == skins[i].id)
+
+	// Android has no open at login nor global shortcut (mygo: unsupported).
+	// What a restart brings back there is the VPN, with no window
+	// (BootReceiver): 开机后恢复 VPN in the VPN's section (ui_vpn_android.go),
+	// so 静默启动 has nothing to hide.
+	if !androidRows {
+		optHeading(c, p, i18n.T("启动", "Startup"))
+		loginDesc := loginLabel(runtime.GOOS)
+		if u.snap.LoginNeedsAdmin && u.snap.OpenAtLogin {
+			loginDesc = loginAdminNote()
+		}
+		u.optToggle(c, p, "login", i18n.T("开机启动", "Open at login"), loginDesc, u.snap.OpenAtLogin, false, func(on bool) {
+			u.snap.OpenAtLogin = on // shown at once; the next snapshot says what the system did
+			if u.app != nil {
+				go func() {
+					if err := u.app.setOpenAtLogin(on); err != nil {
+						u.settingsToast(err.Error())
+						u.app.refresh()
+					}
+				}()
 			}
 		})
-	})
-	u.skinGallerySection(c, p, s) // ui_skin_gallery.go
-	u.optSwitch(c, p, "skinmotion", i18n.T("皮肤动效", "Skin motion"),
-		i18n.T("飘雪、闪烁的彩灯这类会动的装饰；关掉后静止不动，不再占用 CPU", "Decorations that move, as falling snow and twinkling lights; off, they hold still and use no CPU"),
-		!s.SkinStill, func(s *settings.Settings, on bool) { s.SkinStill = !on })
-	optRow(c, p, i18n.T("外观", "Appearance"), i18n.T("浅色、深色，或跟随 Mac 的设置", "Light, dark, or as the Mac is set"), func() {
+		// 静默启动 is only for an open at login (app.go): shown under it.
+		optSub(c, p, u.snap.OpenAtLogin || s.StartHidden, func() {
+			u.optSwitch(c, p, "hidden", i18n.T("静默启动", "Start hidden"), startHiddenDesc(), s.StartHidden,
+				func(s *settings.Settings, on bool) { s.StartHidden = on })
+		})
+		u.hotkeyOption(c, p, s)
+	}
+
+	optHeading(c, p, trayHeading(runtime.GOOS))
+	title, desc := traySpeedLabel(runtime.GOOS)
+	if androidRows {
+		// The VPN's notification has always shown the rates: on unless
+		// turned off, where the menu bar's are off unless asked for.
+		u.optSwitch(c, p, "trayspeed", title, desc, !s.NoNotifySpeed,
+			func(s *settings.Settings, on bool) { s.NoNotifySpeed = !on })
+		return
+	}
+	u.optSwitch(c, p, "trayspeed", title, desc, s.TraySpeed,
+		func(s *settings.Settings, on bool) { s.TraySpeed = on })
+	// Only the menu bar stacks them: the Windows tray tells them in a
+	// tooltip, and a Linux indicator's label is one line.
+	if traySpeedStacks(runtime.GOOS) {
+		optSub(c, p, s.TraySpeed, func() {
+			title, desc := traySpeedTwoLinesLabel()
+			u.optSwitch(c, p, "trayspeed2", title, desc, s.TraySpeedTwoLines,
+				func(s *settings.Settings, on bool) { s.TraySpeedTwoLines = on })
+		})
+	}
+}
+
+// trayHeading names the group of the options for the menu bar's icon, as
+// the system goos calls the place.
+func trayHeading(goos string) string {
+	switch goos {
+	case "windows", "linux":
+		return i18n.T("托盘", "Tray")
+	case "android":
+		return i18n.T("通知", "Notification")
+	}
+	return i18n.T("菜单栏", "Menu bar")
+}
+
+// lookSection is 外观: the short rows first, light or dark, the theme
+// color, the board's borders and the skin's motion, so that a remote or a
+// thumb reaches them at once; then the skins, a large grid, and the skins
+// to install under them.
+func (u *UI) lookSection(c *ui.Context, p *pal, s settings.Settings) {
+	sectionNote(c, p, i18n.T("皮肤、深浅色和主题色", "The skin, light or dark, and the theme color"))
+	optRow(c, p, i18n.T("深浅色", "Light and dark"), phoneSays(i18n.T("浅色、深色，或跟随 Mac 的设置", "Light, dark, or as the Mac is set")), func() {
 		if f := skinByID(s.Skin).fixed(); f != "" {
 			word := i18n.T("这款皮肤只有深色", "This skin is dark only")
 			if f == "light" {
 				word = i18n.T("这款皮肤只有浅色", "This skin is light only")
 			}
-			ui.Text(c, word).FontSize(12).TextColor(p.mute)
+			ui.Text(c, word).FontSize(optSc(c).value).TextColor(p.mute)
 			return
 		}
 		names := []string{i18n.T("跟随系统", "System"), i18n.T("浅色", "Light"), i18n.T("深色", "Dark")}
 		sel := max(0, slices.Index(settings.Appearances, s.Appearance))
-		if actSeg(c.Key("appearance"), p, &sel, names).Changed() && settings.Appearances[sel] != s.Appearance {
+		if optSeg(c, p, "appearance", i18n.T("深浅色", "Light and dark"), &sel, names) && settings.Appearances[sel] != s.Appearance {
 			a := settings.Appearances[sel]
 			u.setOpt(func(s *settings.Settings) { s.Appearance = a })
-		}
-	})
-	optRow(c, p, i18n.T("边框", "Borders"), i18n.T("首页各块之间的线：笔直，或像 logo 一样弯曲", "The lines between the home board's blocks: straight, or bending like the logo's"), func() {
-		names := []string{i18n.T("笔直", "Straight"), i18n.T("弯曲", "Twisted")}
-		sel := max(0, slices.Index(settings.BorderStyles, s.Borders))
-		if actSeg(c.Key("borders"), p, &sel, names).Changed() && settings.BorderStyles[sel] != s.Borders {
-			b := settings.BorderStyles[sel]
-			u.setOpt(func(s *settings.Settings) { s.Borders = b })
 		}
 	})
 	optRow(c, p, i18n.T("主题色", "Theme color"), i18n.T("按钮、开关和选中项的颜色", "The color of buttons, switches and what is selected"), func() {
@@ -680,37 +866,41 @@ func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
 			u.setOpt(func(s *settings.Settings) { s.Accent = v })
 		}).Margin(0, 0, 0, 6)
 	})
-	loginDesc := loginLabel(runtime.GOOS)
-	if u.snap.LoginNeedsAdmin && u.snap.OpenAtLogin {
-		loginDesc = loginAdminNote()
-	}
-	optRow(c, p, i18n.T("开机启动", "Open at login"), loginDesc, func() {
-		on := u.snap.OpenAtLogin
-		if toggle(c.Key("login"), p, &on).Label(i18n.T("开机启动", "Open at login")).Changed() {
-			u.snap.OpenAtLogin = on // shown at once; the next snapshot says what the system did
-			if u.app != nil {
-				go func() {
-					if err := u.app.setOpenAtLogin(on); err != nil {
-						u.settingsToast(err.Error())
-						u.app.refresh()
-					}
-				}()
-			}
+	optRow(c, p, i18n.T("边框", "Borders"), i18n.T("首页各块之间的线：笔直，或像 logo 一样弯曲", "The lines between the home board's blocks: straight, or bending like the logo's"), func() {
+		names := []string{i18n.T("笔直", "Straight"), i18n.T("弯曲", "Twisted")}
+		sel := max(0, slices.Index(settings.BorderStyles, s.Borders))
+		if optSeg(c, p, "borders", i18n.T("边框", "Borders"), &sel, names) && settings.BorderStyles[sel] != s.Borders {
+			b := settings.BorderStyles[sel]
+			u.setOpt(func(s *settings.Settings) { s.Borders = b })
 		}
 	})
-	u.hotkeyOption(c, p, s)
-	u.optSwitch(c, p, "hidden", i18n.T("静默启动", "Start hidden"), i18n.T("开机启动时只留在菜单栏，不打开窗口", "When opened at login, stay in the menu bar without a window"), s.StartHidden,
-		func(s *settings.Settings, on bool) { s.StartHidden = on })
-	title, desc := traySpeedLabel(runtime.GOOS)
-	u.optSwitch(c, p, "trayspeed", title, desc, s.TraySpeed,
-		func(s *settings.Settings, on bool) { s.TraySpeed = on })
-	// Only the menu bar stacks them: the Windows tray tells them in a
-	// tooltip, and a Linux indicator's label is one line.
-	if traySpeedStacks(runtime.GOOS) {
-		title, desc := traySpeedTwoLinesLabel()
-		u.optSwitch(c, p, "trayspeed2", title, desc, s.TraySpeedTwoLines,
-			func(s *settings.Settings, on bool) { s.TraySpeedTwoLines = on }, !s.TraySpeed)
-	}
+	u.optSwitch(c, p, "skinmotion", i18n.T("皮肤动效", "Skin motion"),
+		i18n.T("飘雪、闪烁的彩灯这类会动的装饰；关掉后静止不动，不再占用 CPU", "Decorations that move, as falling snow and twinkling lights; off, they hold still and use no CPU"),
+		!s.SkinStill, func(s *settings.Settings, on bool) { s.SkinStill = !on })
+	optWide(c, p, i18n.T("皮肤", "Skin"), i18n.T("整个界面的颜色、字体、圆角与质感；主题色随之换成皮肤自己的", "The whole interface's colors, type, corners and texture; the theme color changes to the skin's own"), func() {
+		// As many columns as cards skinCardW wide fit the width the grid
+		// had last frame, which they share: no column of empty room at the
+		// right on a wide window, two on a tablet held upright.
+		grid := ui.Grid(c.Key("skins")).Gap(10).Grow(1).MinWidth(0)
+		win, _ := c.Size()
+		cols, ok := skinCols[int(win)]
+		if !ok {
+			cols = 3
+		}
+		if w := grid.LayoutBounds().W; w > 0 {
+			if fit := max(1, int((w+10)/(skinCardW+10))); fit != cols {
+				// Drawn with the wrong count: draw again with this one.
+				skinCols[int(win)] = fit
+				c.Invalidate()
+			}
+		}
+		grid.Columns(cols).Children(func() {
+			for i := range skins {
+				u.skinCard(c, p, &skins[i], skinByID(s.Skin).id == skins[i].id)
+			}
+		})
+	})
+	u.skinGallerySection(c, p, s) // the skins to install, under the built-in ones (ui_skin_gallery.go)
 }
 
 // traySpeedTwoLinesLabel names the option that puts the menu bar's rates on
@@ -748,6 +938,9 @@ func traySpeedLabel(goos string) (title, desc string) {
 	case "linux":
 		return i18n.T("在托盘图标旁显示网速", "Show network speed beside the tray icon"),
 			i18n.T("接管时，实时的下载和上传速度显示在图标旁边；有些桌面的面板不显示这段文字", "While taken over, the live download and upload rates stand beside the icon; some desktops’ panels don’t show this text")
+	case "android":
+		return i18n.T("在通知栏显示网速", "Show network speed in the notification"),
+			i18n.T("接管时，实时的下载和上传速度显示在 VPN 的通知里", "While taken over, the live download and upload rates show in the VPN's notification")
 	}
 	return i18n.T("在菜单栏显示网速", "Show network speed in the menu bar"),
 		i18n.T("接管时，实时的下载和上传速度显示在图标旁边", "While taken over, the live download and upload rates stand beside the icon")
@@ -756,11 +949,21 @@ func traySpeedLabel(goos string) (title, desc string) {
 // skinCard is one skin to pick: a small board in its own colors, faces,
 // corners and texture, as the Mac's appearance draws it, with its name
 // under it; ringed when it is the one in use.
+// skinCardW is a skin card's narrowest width, its ring included; the
+// cards share what is left of a row.
+const skinCardW = 157
+
+// skinCols is how many skin cards a row held last time in a window as
+// wide as the key, the count to draw with until the grid's width says
+// otherwise. Keyed by the window's width, so two windows showing the
+// skins do not each redraw for the other's count.
+var skinCols = map[int]int{}
+
 func (u *UI) skinCard(c *ui.Context, p *pal, k *skin, on bool) {
 	sp := *k.pal(p.dark)
 	sp.setAccent(k.accent)
 	ring := ui.Transparent
-	b := ui.ButtonBase(c.Key("skin-" + k.id)).Column().Width(158).Gap(7).Padding(4).Radius(p.r(12)).
+	b := ui.ButtonBase(c.Key("skin-" + k.id)).Column().MinWidth(0).Gap(7).Padding(4).Radius(p.r(12)).
 		Label(k.name()).Tooltip(k.note())
 	switch {
 	case on && p.brackets():
@@ -775,7 +978,7 @@ func (u *UI) skinCard(c *ui.Context, p *pal, k *skin, on bool) {
 			u.setOpt(func(s *settings.Settings) { skinPick(s, k.id) })
 		}
 	}).Children(func() {
-		ui.Box(c).Height(92).Radius(max(sp.r(8), 2)).Background(sp.paper).Border(1, p.hair).Clip().Children(func() {
+		ui.Box(c).AlignSelf(ui.Stretch).Height(92).Radius(max(sp.r(8), 2)).Background(sp.paper).Border(1, p.hair).Clip().Children(func() {
 			ui.Column(c).Padding(9, 10).Gap(5).Children(func() {
 				ui.Row(c).Gap(3).Children(func() {
 					lit(ui.Box(c).Size(26, 8).Radius(sp.r(4)).Background(sp.accent), &sp)
@@ -852,21 +1055,33 @@ func (u *UI) inboundSection(c *ui.Context, p *pal, s settings.Settings) {
 	lan := i18n.T("同一网络里的设备可以把 Bowel 当代理用", "Devices on the same network can use Bowel as their proxy")
 	if s.AllowLan && u.snap.Takeover.LanAddr != "" {
 		lan = i18n.T("其他设备连 ", "Other devices connect to ") + u.snap.Takeover.LanAddr
-	}
-	optRow(c, p, i18n.T("允许局域网连接", "Allow LAN connections"), lan, func() {
-		on := s.AllowLan
-		if toggle(c.Key("lan"), p, &on).Label(i18n.T("允许局域网连接", "Allow LAN connections")).Changed() {
-			u.setOpt(func(s *settings.Settings) { s.AllowLan = on })
+		if user, pass, ok := lanLoginOf(s); ok && onAndroid {
+			lan += fmt.Sprintf(i18n.T("，用户名 %s，密码 %s", ", user %s, password %s"), user, pass)
 		}
-	})
-	optWide(c, p, i18n.T("允许的地址", "Allowed addresses"), i18n.T("只有这些网段的设备能连，如 192.168.0.0/16", "Only devices in these networks may connect, as 192.168.0.0/16"), func() {
-		u.optList(c, p, "lanips", i18n.T("允许的地址", "Allowed addresses"), s.LanAllowedIPs, func(v []string) {
-			u.setOpt(func(s *settings.Settings) { s.LanAllowedIPs = v })
+	}
+	if s.AllowLan && onAndroid && len(usersOf(s.Authentication)) == 0 {
+		// A phone shares only with a login (droidlock.go): say so, not "on".
+		lan = i18n.T("没有认证：手机不会共享给局域网。在下面的「认证」里加一个用户名:密码", "No login: the phone doesn't share with the LAN. Add a user:password under Authentication below")
+	}
+	u.optToggle(c, p, "lan", i18n.T("允许局域网连接", "Allow LAN connections"), lan, s.AllowLan, false, func(on bool) {
+		u.setOpt(func(s *settings.Settings) {
+			s.AllowLan = on
+			if on && onAndroid {
+				lanLogin(s) // as setLan: a phone's shared port is never open to anyone
+			}
 		})
 	})
-	optWide(c, p, i18n.T("认证", "Authentication"), i18n.T("用户名:密码；局域网设备要先登录，本机不用", "user:password; LAN devices sign in first, this Mac never does"), func() {
-		u.optList(c, p, "auth", i18n.T("认证", "Authentication"), s.Authentication, func(v []string) {
-			u.setOpt(func(s *settings.Settings) { s.Authentication = v })
+	// Who may connect, and how they sign in: only while the LAN may.
+	optSub(c, p, s.AllowLan, func() {
+		optWide(c, p, i18n.T("允许的地址", "Allowed addresses"), i18n.T("只有这些网段的设备能连，如 192.168.0.0/16", "Only devices in these networks may connect, as 192.168.0.0/16"), func() {
+			u.optList(c, p, "lanips", i18n.T("允许的地址", "Allowed addresses"), s.LanAllowedIPs, func(v []string) {
+				u.setOpt(func(s *settings.Settings) { s.LanAllowedIPs = v })
+			})
+		})
+		optWide(c, p, i18n.T("认证", "Authentication"), i18n.T("用户名:密码；局域网设备要先登录，本机不用", "user:password; LAN devices sign in first, this Mac never does"), func() {
+			u.optList(c, p, "auth", i18n.T("认证", "Authentication"), s.Authentication, func(v []string) {
+				u.setOpt(func(s *settings.Settings) { s.Authentication = v })
+			})
 		})
 	})
 
@@ -898,15 +1113,16 @@ func ipv6Note(mode core.IPv6Mode, st devnet.IPv6State) string {
 
 func (u *UI) coreSection(c *ui.Context, p *pal, s settings.Settings) {
 	sectionNote(c, p, i18n.T("mihomo 自己的行为", "How mihomo itself behaves"))
-	optRow(c, p, i18n.T("日志级别", "Log level"), i18n.T("「日志」页里内核日志的详细程度", "How detailed the core's log on the Log page is"), func() {
-		u.optChoice(c, p, "log", settings.LogLevels, s.LogLevel, func(v string) {
+	optRow(c, p, i18n.T("日志级别", "Log level"), i18n.T("「活动 · 日志」里内核日志的详细程度", "How detailed the core's log under Activity · Log is"), func() {
+		// Five levels: a menu, not a row of segments.
+		u.optSelect(c, p, "log", i18n.T("日志级别", "Log level"), settings.LogLevels, settings.LogLevels, s.LogLevel, func(v string) {
 			u.setOpt(func(s *settings.Settings) { s.LogLevel = v })
 		})
 	})
 	optRow(c, p, "IPv6", ipv6Note(s.IPv6, u.snap.Dev.Env.IPv6), func() {
 		labels := []string{i18n.T("关闭", "Off"), i18n.T("自动", "Auto"), i18n.T("开启", "On")}
 		sel := max(0, slices.Index(core.IPv6Modes, string(s.IPv6)))
-		if actSeg(c.Key("ipv6"), p, &sel, labels).Changed() && core.IPv6Modes[sel] != string(s.IPv6) {
+		if optSeg(c, p, "ipv6", "IPv6", &sel, labels) && core.IPv6Modes[sel] != string(s.IPv6) {
 			u.setOpt(func(s *settings.Settings) { s.IPv6 = core.IPv6Mode(core.IPv6Modes[sel]) })
 		}
 	})
@@ -915,7 +1131,7 @@ func (u *UI) coreSection(c *ui.Context, p *pal, s settings.Settings) {
 	u.optSwitch(c, p, "tcpc", i18n.T("TCP 并发", "TCP concurrent"), i18n.T("一个域名有多个 IP 时同时连，用最先连上的", "When a domain has several IPs, dial them all and use the first to connect"), s.TCPConcurrent,
 		func(s *settings.Settings, on bool) { s.TCPConcurrent = on })
 	optRow(c, p, i18n.T("进程匹配", "Process matching"), i18n.T("找出连接来自哪个 App；strict 只在规则用到时找", "Find the app behind a connection; strict only when a rule needs it"), func() {
-		u.optChoice(c, p, "findproc", core.FindProcess, s.FindProcess, func(v string) {
+		u.optChoice(c, p, "findproc", i18n.T("进程匹配", "Process matching"), core.FindProcess, s.FindProcess, func(v string) {
 			u.setOpt(func(s *settings.Settings) { s.FindProcess = v })
 		})
 	})
@@ -987,7 +1203,7 @@ func (u *UI) dnsSection(c *ui.Context, p *pal, s settings.Settings) {
 	u.optSwitch(c, p, "dns", i18n.T("内置 DNS", "Built-in DNS"), i18n.T("不开 TUN 时也由 mihomo 解析域名，而不是系统", "Let mihomo resolve domains instead of the system, even without TUN"), s.DNS || tunOn,
 		func(s *settings.Settings, on bool) { s.DNS = on }, tunOn)
 	optRow(c, p, i18n.T("增强模式", "Enhanced mode"), i18n.T("fake-ip 更快；redir-host 返回真实 IP，兼容性更好", "fake-ip is faster; redir-host returns real IPs and is more compatible"), func() {
-		u.optChoice(c, p, "dnsmode", core.DNSModes, s.DNSMode, func(v string) {
+		u.optChoice(c, p, "dnsmode", i18n.T("增强模式", "Enhanced mode"), core.DNSModes, s.DNSMode, func(v string) {
 			u.setOpt(func(s *settings.Settings) { s.DNSMode = v })
 		})
 	})
@@ -1095,9 +1311,19 @@ func (u *UI) snifferSection(c *ui.Context, p *pal, s settings.Settings) {
 }
 
 func (u *UI) tunSection(c *ui.Context, p *pal, s settings.Settings) {
-	sectionNote(c, p, i18n.T("在「代理」页的接管里开关", "Turned on and off under Takeover on the Proxy page"))
+	sectionNote(c, p, u.homeTab("在「主控」页的接管里选用", "Picked under Takeover on the Control page", "在「代理」页的接管里选用", "Picked under Takeover on the Proxy page"))
+	// Android has no system proxy, and its VpnService names the device:
+	// neither row is there.
+	if !androidRows {
+		u.optToggle(c, p, "both", i18n.T("同时开系统代理", "System proxy too"), i18n.T("TUN 之外也设系统代理；「代理」页只选其一", "Set the system proxy beside TUN; the Proxy page picks one or the other"),
+			s.SystemProxy && s.Tun, u.pending("entry:sys") || u.pending("entry:tun"), func(on bool) {
+				if u.app != nil {
+					u.do(func() error { return u.app.setBoth(on) })
+				}
+			})
+	}
 	optRow(c, p, i18n.T("协议栈", "Stack"), i18n.T("mixed：TCP 用 system，UDP 用 gVisor；mips：内核自己的协议栈", "mixed: system for TCP, gVisor for UDP; mips: the core's own stack"), func() {
-		u.optChoice(c, p, "stack", core.TunStacks, s.TunStack, func(v string) {
+		u.optChoice(c, p, "stack", i18n.T("协议栈", "Stack"), core.TunStacks, s.TunStack, func(v string) {
 			u.setOpt(func(s *settings.Settings) { s.TunStack = v })
 		})
 	})
@@ -1107,12 +1333,14 @@ func (u *UI) tunSection(c *ui.Context, p *pal, s settings.Settings) {
 		func(s *settings.Settings, on bool) { s.AutoDetectInterface = on })
 	u.optSwitch(c, p, "einat", i18n.T("端点独立 NAT", "Endpoint-independent NAT"), i18n.T("改善游戏和语音通话的 UDP；略增开销", "Better UDP for games and calls, at a little cost"), s.EndpointIndependentNAT,
 		func(s *settings.Settings, on bool) { s.EndpointIndependentNAT = on })
-	optRow(c, p, i18n.T("网卡名", "Device"), i18n.T("TUN 网卡的名字，如 utun1024；留空由系统分配", "The TUN device's name, as utun1024; empty lets the system pick"), func() {
-		u.optText(c, p, "device", i18n.T("网卡名", "Device"), s.TunDevice, 120, func(v string) {
-			v = strings.TrimSpace(v)
-			u.setOpt(func(s *settings.Settings) { s.TunDevice = v })
-		}).Placeholder(i18n.T("自动", "Automatic"))
-	})
+	if !androidRows {
+		optRow(c, p, i18n.T("网卡名", "Device"), i18n.T("TUN 网卡的名字，如 utun1024；留空由系统分配", "The TUN device's name, as utun1024; empty lets the system pick"), func() {
+			u.optText(c, p, "device", i18n.T("网卡名", "Device"), s.TunDevice, 120, func(v string) {
+				v = strings.TrimSpace(v)
+				u.setOpt(func(s *settings.Settings) { s.TunDevice = v })
+			}).Placeholder(i18n.T("自动", "Automatic"))
+		})
+	}
 	optRow(c, p, "MTU", i18n.T("一个包最大多少字节", "The largest packet, in bytes"), func() {
 		u.optNumber(c, p, "mtu", "MTU", s.TunMTU, "", func(v int) {
 			u.setOpt(func(s *settings.Settings) { s.TunMTU = v })
@@ -1193,7 +1421,7 @@ func (u *UI) aboutSection(c *ui.Context, p *pal, _ settings.Settings) {
 		ui.Row(c).AlignItems(ui.Center).Gap(14).Padding(4, 0, 18, 0).Children(func() {
 			logoTile(c, p, 56)
 			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, "Bowel").FontSize(21).FontWeight(700).TextColor(p.ink)
+				ui.Text(c, "Bowel").FontSize(textTitle).FontWeight(700).TextColor(p.ink)
 				ui.Text(c, moho).FontSize(12.5).TextColor(p.mute)
 			})
 		})
@@ -1239,25 +1467,74 @@ func (u *UI) aboutSection(c *ui.Context, p *pal, _ settings.Settings) {
 			}
 		})
 	})
-	optRow(c, p, i18n.T("恢复默认", "Restore defaults"), i18n.T("内核的选项回到 Bowel 的默认；端口、局域网、接管和语言不变", "The core's options go back to Bowel's defaults; the port, LAN, takeover and language stay"), func() {
-		btn(c.Key("reset"), p, i18n.T("恢复默认", "Restore defaults")).OnClick(func() {
-			u.setOpt((*settings.Settings).ResetCore)
-		})
-	})
+	optHeading(c, p, i18n.T("重置", "Reset"))
+	u.optDanger(c, p, "reset", i18n.T("恢复默认", "Restore defaults"), i18n.T("内核的选项回到 Bowel 的默认；端口、局域网、接管和语言不变", "The core's options go back to Bowel's defaults; the port, LAN, takeover and language stay"),
+		i18n.T("恢复默认", "Restore defaults"), func() { u.setOpt((*settings.Settings).ResetCore) })
 }
 
 // ---- Parts ----
 
-// optHeading starts a group of options within a section.
+// optScale is the settings' one type scale and row rhythm on a platform:
+// a row's title, the line under it, a value or a control's word, a group's
+// heading; how tall a row is at least, the room above and below its words,
+// and between its words and its control. Every row of every section takes
+// it, so a page reads in one rhythm.
+type optScale struct {
+	title, desc, value, head float32
+	rowH, padY, gap          float32
+}
+
+var (
+	// optDesk: the settings window and a tablet's page.
+	optDesk = optScale{title: 13, desc: 11.5, value: 12.5, head: 11.5, rowH: 52, padY: 11, gap: 18}
+	// optPhone: a finger's rows (phoneRowH), the phone's type scale (ui_phone.go).
+	optPhone = optScale{title: 16, desc: 13, value: 15, head: 13, rowH: phoneRowH, padY: 10, gap: 8}
+	// optTVScale: read across a room (tvBody, tvSmall), rows the remote lands on.
+	optTVScale = optScale{title: tvBody + 1, desc: tvSmall, value: tvSmall + 2, head: tvSmall, rowH: 72, padY: 12, gap: 24}
+)
+
+// optSc is the scale the settings being drawn take.
+func optSc(c *ui.Context) optScale {
+	switch {
+	case optTV:
+		return optTVScale
+	case onPhone(c):
+		return optPhone
+	}
+	return optDesk
+}
+
+// optHeading starts a group of options within a section: a quiet word,
+// in the muted ink (faint is for marks, not words), set apart above.
 func optHeading(c *ui.Context, p *pal, s string) {
 	if searching() {
 		return
 	}
-	p.word(c, s).FontSize(11.5).FontWeight(700).TextColor(p.faint).Padding(20, 0, 2, 0)
+	sc := optSc(c)
+	p.word(c, s).FontSize(sc.head).FontWeight(700).TextColor(p.mute).Padding(sc.rowH*0.42, 0, 2, 0)
+}
+
+// optSub draws the options that depend on the one above them, in from its
+// edge, only while they apply (show). A search shows them always: it must
+// find every option.
+func optSub(c *ui.Context, p *pal, show bool, body func()) {
+	if !show && !searching() {
+		return
+	}
+	if searching() {
+		body()
+		return
+	}
+	in := float32(16)
+	if optTV {
+		in = 28
+	}
+	ui.Column(c).Padding(0, 0, 0, in).Children(body)
 }
 
 // optLabel is an option's name and what it does.
 func optLabel(c *ui.Context, p *pal, title, desc string) ui.Element {
+	sc := optSc(c)
 	return ui.Column(c).Gap(2).Children(func() {
 		if f := optFind; f != nil && f.jump != nil {
 			// Among search results, the title opens the option's page.
@@ -1269,23 +1546,45 @@ func optLabel(c *ui.Context, p *pal, title, desc string) ui.Element {
 				col = p.accentLine
 			}
 			b.OnClick(func() { jump(title) }).Children(func() {
-				ui.Text(c, title).FontSize(13).FontWeight(600).TextColor(col)
+				ui.Text(c, title).FontSize(sc.title).FontWeight(600).TextColor(col)
 			})
 		} else {
-			optFlash(ui.Text(c, title).FontSize(13).FontWeight(600).TextColor(p.ink).AlignSelf(ui.Start), p, title, desc)
+			optFlash(ui.Text(c, title).FontSize(sc.title).FontWeight(600).TextColor(p.ink).AlignSelf(ui.Start), p, title, desc)
 		}
-		ui.Text(c, desc).FontSize(11.5).TextColor(p.mute)
+		if desc != "" {
+			ui.Text(c, desc).FontSize(sc.desc).LineHeight(1.35).TextColor(p.mute)
+		}
 	})
 }
 
 // optRow is an option with its control on the right.
+// optLabelMinW is the narrowest an option's words get beside its control.
+const optLabelMinW = 180
+
 func optRow(c *ui.Context, p *pal, title, desc string, control func()) {
 	if !optMatch(title, desc) {
 		return
 	}
-	ui.Row(c).Gap(18).Padding(11, 0).MinHeight(52).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
-		optLabel(c, p, title, desc).Grow(1).Basis(0).MinWidth(0)
-		ui.Row(c).Shrink(0).Gap(6).AlignItems(ui.Center).Children(control)
+	sc := optSc(c)
+	if optTV {
+		tvOptRow(c, p, title, desc, control)
+		return
+	}
+	if onPhone(c) {
+		// A phone: the control beside the words when both fit, else on a
+		// line of its own under them.
+		ui.Row(c).Wrap().Gap(sc.gap).Padding(sc.padY, 0).MinHeight(sc.rowH).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+			optLabel(c, p, title, desc).Grow(1).Basis(180).MinWidth(0)
+			ui.Row(c).Shrink(0).MinHeight(phoneTap).Gap(8).AlignItems(ui.Center).MaxWidthPercent(100).Children(control)
+		})
+		return
+	}
+	// The words keep room for a few words a line; a control too wide to
+	// leave them that, as the four languages on a narrow tablet, goes on a
+	// line of its own under them.
+	ui.Row(c).Wrap().Gap(sc.gap).Padding(sc.padY, 0).MinHeight(sc.rowH).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+		optLabel(c, p, title, desc).Grow(1).Basis(optLabelMinW).MinWidth(0)
+		ui.Row(c).Shrink(0).Gap(6).AlignItems(ui.Center).MaxWidthPercent(100).Children(control)
 	})
 }
 
@@ -1294,37 +1593,136 @@ func optWide(c *ui.Context, p *pal, title, desc string, control func()) {
 	if !optMatch(title, desc) {
 		return
 	}
-	ui.Column(c).Gap(8).Padding(11, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+	sc := optSc(c)
+	if optTV {
+		tvOptWide(c, p, title, desc, control)
+		return
+	}
+	ui.Column(c).Gap(sc.gap/2).Padding(sc.padY+1, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
 		optLabel(c, p, title, desc)
 		ui.Row(c).Children(control)
 	})
 }
 
+// optDangerFor is how long a destructive action waits for its second press.
+const optDangerFor = 4 * time.Second
+
+// optDangerAt is when each destructive action, by its key, was pressed
+// once; the main thread's alone.
+var optDangerAt = map[string]time.Time{}
+
+// optDanger is an option that takes something away: set apart under its
+// own heading by the caller, its button in the signal color, and done only
+// on a second press within optDangerFor, the button asking for it.
+func (u *UI) optDanger(c *ui.Context, p *pal, key, title, desc, label string, run func()) {
+	optRow(c, p, title, desc, func() {
+		at, ok := optDangerAt[key]
+		armed := ok && c.Now().Sub(at) < optDangerFor
+		if armed {
+			c.After(optDangerFor - c.Now().Sub(at))
+		} else if ok {
+			delete(optDangerAt, key)
+		}
+		word := label
+		if armed {
+			word = i18n.T("再按一次确认", "Press again to confirm")
+		}
+		press := func() {
+			if armed {
+				delete(optDangerAt, key)
+				run()
+				return
+			}
+			optDangerAt[key] = c.Now()
+		}
+		if !optTV && !onPhone(c) {
+			// The form controls' danger button (ui_controls.go), filled
+			// while it asks for the second press.
+			k := ctlDanger
+			if armed {
+				k = ctlDangerArmed
+			}
+			button(c.Key(key), p, word, k, ctlS).OnClick(press)
+			return
+		}
+		sc := optSc(c)
+		b := ui.ButtonBase(c.Key(key)).Row().AlignItems(ui.Center).Justify(ui.Center).Radius(p.r(7)).Shrink(0).Label(word)
+		switch {
+		case optTV:
+			b.Height(52).Padding(0, 24).Radius(p.r(tvCardR))
+			tvFocusRoom(b, p)
+		case onPhone(c):
+			b.MinHeight(phoneTap).Padding(0, 16).Radius(p.r(10))
+		}
+		col := p.signal
+		switch {
+		case armed:
+			b.Background(p.signal)
+			col = ui.Hex("#ffffff")
+		case b.Hovered():
+			b.Border(1, p.signal)
+		default:
+			b.Border(1, p.hair)
+		}
+		b.OnClick(press).Children(func() { p.word(c, word).FontSize(sc.value - 0.5).FontWeight(600).TextColor(col).NoWrap() })
+	})
+}
+
 func (u *UI) optSwitch(c *ui.Context, p *pal, key, title, desc string, val bool, set func(*settings.Settings, bool), disabled ...bool) {
+	u.optToggle(c, p, key, title, desc, val, len(disabled) > 0 && disabled[0], func(on bool) {
+		u.setOpt(func(s *settings.Settings) { set(s, on) })
+	})
+}
+
+// optToggle is an option that is on or off, change taking the new value:
+// a switch at the row's right; on a phone the whole row, a finger's size.
+func (u *UI) optToggle(c *ui.Context, p *pal, key, title, desc string, val, off bool, change func(bool)) {
+	if onPhone(c) && !searching() {
+		u.phoneSwitch(c, p, key, title, desc, val, off, change)
+		return
+	}
 	optRow(c, p, title, desc, func() {
 		on := val
 		sw := toggle(c.Key(key), p, &on).Label(title)
-		if len(disabled) > 0 && disabled[0] {
+		if off {
 			sw.Disabled(true)
 		}
 		if sw.Changed() {
-			u.setOpt(func(s *settings.Settings) { set(s, on) })
+			change(on)
 		}
 	})
 }
 
 // optChoice is a segmented choice among a few values.
-func (u *UI) optChoice(c *ui.Context, p *pal, key string, values []string, val string, set func(string)) {
+func (u *UI) optChoice(c *ui.Context, p *pal, key, title string, values []string, val string, set func(string)) {
 	sel := max(0, slices.Index(values, val))
-	if actSeg(c.Key(key), p, &sel, values).Changed() && values[sel] != val {
+	if optSeg(c, p, key, title, &sel, values) && values[sel] != val {
 		set(values[sel])
 	}
 }
 
 // optSelect is a drop-down choice among values, shown as labels.
 func (u *UI) optSelect(c *ui.Context, p *pal, key, label string, values, labels []string, val string, set func(string)) {
+	if optTV {
+		u.tvChoiceBtn(c, p, key, label, labels, max(0, slices.Index(values, val)), func(i int) {
+			if values[i] != val {
+				set(values[i])
+			}
+		})
+		return
+	}
+	if onPhone(c) {
+		phoneChoice(c, p, key, label, labels, max(0, slices.Index(values, val)), func(i int) {
+			if values[i] != val {
+				set(values[i])
+			}
+		})
+		return
+	}
 	cur := labels[max(0, slices.Index(values, val))]
-	if ui.Select(c.Key(key), &cur, labels).Label(label).Width(140).Changed() {
+	sel, changed := selectMenu(c.Key(key), p, &cur, labels, nil)
+	sel.Label(label).Width(140)
+	if changed {
 		if v := values[max(0, slices.Index(labels, cur))]; v != val {
 			set(v)
 		}
@@ -1334,6 +1732,15 @@ func (u *UI) optSelect(c *ui.Context, p *pal, key, label string, values, labels 
 // optText is a text option. It shows the saved value until edited, and
 // keeps the edit on Enter or when the focus leaves it. width 0 fills the row.
 func (u *UI) optText(c *ui.Context, p *pal, key, label, saved string, width float32, commit func(string)) ui.Element {
+	if optTV && !optTVField && optTVUI != nil {
+		// A TV's row shows the value; OK opens the field in a panel.
+		return optTVUI.tvEditBtn(c, p, key, label, saved, func(c *ui.Context, p *pal) {
+			in := u.optText(c, p, key, label, saved, 0, commit).AutoFocus()
+			if optSecret[key] {
+				in.Password()
+			}
+		})
+	}
 	f := u.set.field(key)
 	focused := f.h.Focused(c)
 	// The frame the focus leaves on is no longer focused, but still holds
@@ -1342,15 +1749,25 @@ func (u *UI) optText(c *ui.Context, p *pal, key, label, saved string, width floa
 		f.text = saved
 	}
 	f.editing = focused
-	in := ui.TextInput(c.Key(key), &f.text).Bind(&f.h).Label(label).Padding(5, 9).Radius(p.r(7)).
-		Background(p.card).Border(1, p.hair).FontSize(12.5).Font("SF Mono, Menlo")
+	in := ctlField(ui.TextInput(c.Key(key), &f.text).Bind(&f.h).Label(label), p, ctlM).Font("SF Mono, Menlo")
+	if optTV {
+		// Large enough to read across a room; OK opens it for typing.
+		in.MinHeight(48).Padding(10, 14).FontSize(optTVScale.value).Radius(p.r(10))
+		if width > 0 {
+			width = max(width*1.6, 180)
+		}
+	} else if onPhone(c) {
+		in.Height(phoneTap).Padding(0, 12).FontSize(15).Radius(p.r(10))
+		// One width for every short field, so their left edges line up
+		// down a page; it fits beside the words at 360 wide.
+		if width > 0 {
+			width = optPhoneFieldW
+		}
+	}
 	if width > 0 {
 		in.Width(width)
 	} else {
 		in.Grow(1).Basis(0).MinWidth(0)
-	}
-	if focused {
-		in.BorderColor(p.ink)
 	}
 	changed := strings.TrimSpace(f.text) != saved
 	f.keep = nil
@@ -1376,6 +1793,9 @@ func (u *UI) keepEdits() {
 	}
 }
 
+// optPhoneFieldW is a short text or number field's width on a phone.
+const optPhoneFieldW = 140
+
 // optNumber is a whole-number option, kept as optText keeps text, with
 // its unit after it.
 func (u *UI) optNumber(c *ui.Context, p *pal, key, label string, saved int, unit string, commit func(int)) {
@@ -1392,19 +1812,32 @@ func (u *UI) optNumber(c *ui.Context, p *pal, key, label string, saved int, unit
 		}
 	})
 	if unit != "" {
-		ui.Text(c, unit).FontSize(12).TextColor(p.mute).Width(26)
+		sc := optSc(c)
+		ui.Text(c, unit).FontSize(sc.desc + 0.5).TextColor(p.mute).MinWidth(26)
 	}
 }
 
 // optList is a list option: its entries as chips; Enter or a comma adds
 // what was typed, each chip's button takes it out. Every change applies.
 func (u *UI) optList(c *ui.Context, p *pal, key, label string, saved []string, commit func([]string)) {
+	if optTV && !optTVField && optTVUI != nil {
+		// A TV's row shows the entries; OK opens the list in a panel.
+		optTVUI.tvEditBtn(c, p, key, label, strings.Join(saved, ", "), func(c *ui.Context, p *pal) {
+			u.optList(c, p, key, label, saved, commit)
+		})
+		return
+	}
 	f := u.set.field(key)
 	if !slices.Equal(f.base, saved) { // saved anew, or a change refused
 		f.list, f.base = slices.Clone(saved), slices.Clone(saved)
 	}
 	// The field edits f.list between frames; a difference is an edit.
-	ui.TokenField(c.Key(key), &f.list, nil).Label(label).Grow(1).Basis(0).MinWidth(0).FontSize(12.5)
+	tf := ui.TokenField(c.Key(key), &f.list, nil).Label(label).Grow(1).Basis(0).MinWidth(0).FontSize(12.5)
+	if optTV {
+		tf.MinHeight(48).FontSize(optTVScale.value).Radius(p.r(10)).AutoFocus()
+	} else if onPhone(c) { // a finger's height, as optText's, and a word on how to add
+		tf.MinHeight(phoneTap).FontSize(15).Radius(p.r(10)).Placeholder(i18n.T("输入后按回车添加", "Type, then Enter to add"))
+	}
 	if !slices.Equal(f.list, f.base) {
 		var clean []string
 		for _, e := range f.list {

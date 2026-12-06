@@ -46,8 +46,8 @@ func TestSkinRenderApp(t *testing.T) {
 			t.Errorf("%s: %v, want 1060x760", surface, b)
 		}
 		// The dark Christmas paper, not a blank image.
-		if r, g, b, _ := img.At(530, 400).RGBA(); r>>8 > 80 || g>>8 > 80 || b>>8 > 80 {
-			t.Errorf("%s: not on the pack's dark paper at the middle: %d %d %d", surface, r>>8, g>>8, b>>8)
+		if r, g, b, _ := img.At(200, 370).RGBA(); r>>8 > 80 || g>>8 > 80 || b>>8 > 80 {
+			t.Errorf("%s: not on the pack's dark paper under 主控's modes: %d %d %d", surface, r>>8, g>>8, b>>8)
 		}
 	}
 	if skinpack.Get("frost") != nil || skinByID("frost").id == "frost" {

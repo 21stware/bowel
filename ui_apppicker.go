@@ -136,11 +136,13 @@ func (u *UI) appChip(c *ui.Context, p *pal, a appChoice) {
 	if a.Conns > 0 {
 		label = fmt.Sprintf(i18n.T("%s，%d 个连接", "%s, %d connections"), a.Name, a.Conns)
 	}
-	b := ui.ButtonBase(c.Key("app:"+strings.ToLower(a.Name))).Padding(3, 10, 3, 4).Radius(p.r(99)).Border(1, p.hair).
-		Shrink(0).MaxWidth(240).Label(label)
+	b := ui.ButtonBase(c.Key("app:"+strings.ToLower(a.Name))).Height(ctlChipH).Padding(0, 10, 0, 4).Radius(p.r(99)).Border(1, p.hair).
+		AlignItems(ui.Center).Shrink(0).MaxWidth(240).Label(label).Role(ui.RoleRadio).Checked(on)
 	switch {
 	case on:
 		b.Background(p.hair2).BorderColor(p.ink)
+	case b.Pressed():
+		b.Background(p.hair)
 	case b.Hovered():
 		b.Background(p.hover)
 	}
@@ -179,7 +181,11 @@ func (u *UI) appNoteView(c *ui.Context, p *pal, app string) {
 		ui.Text(c, note).FontSize(12).TextColor(p.ink).Grow(1).Basis(0).MinWidth(0)
 		if routes.UsesWebKit(app) {
 			btn(c.Key("use-webkit"), p, i18n.T("改用 WebKit 网络进程", "Use the WebKit process")).OnClick(func() {
-				st.rule, st.ruleErr, st.conflict, st.focusRule = routes.WebKitProcess, "", nil, true
+				// The process in the app's place among those picked.
+				if i := slices.Index(st.apps, app); i >= 0 {
+					st.apps = slices.Compact(slices.Replace(slices.Clone(st.apps), i, i+1, routes.WebKitProcess))
+				}
+				st.rule, st.ruleErr, st.conflict = routes.WebKitProcess, "", nil
 			})
 		}
 	})

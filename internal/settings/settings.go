@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -108,9 +109,10 @@ type Settings struct {
 	TraySpeedTwoLines bool `json:"traySpeedTwoLines,omitempty"`
 	// ToggleShortcut is the system-wide key that shows the main window, or
 	// hides it when it is in front (#338), as an accelerator such as
-	// "Ctrl+Alt+B" or "Super+Shift+Space". "" for none, the default: the
-	// user records one in 设置.
-	ToggleShortcut string `json:"toggleShortcut,omitempty"`
+	// "Ctrl+Alt+B" or "Super+Shift+Space". On the Mac ⌘⇧B by default
+	// (DefaultToggleShortcut); "" for none, which is saved as such, so that
+	// one taken away in 设置 stays away.
+	ToggleShortcut string `json:"toggleShortcut"`
 
 	// MCPPolicy is what happens when an agent asks, over MCP, to change
 	// something: "ask" the user each time, "allow" it, or "deny" it.
@@ -121,8 +123,31 @@ type Settings struct {
 	// can't run beside bowel: Android lets one app at a time be the VPN.
 	Tailnet Tailnet `json:"tailnet,omitzero"`
 
+	// Nearby is this machine as the other Bowels on its network see it
+	// (internal/nearby): its own, never exported.
+	Nearby Nearby `json:"nearby,omitzero"`
+
+	// Android. VPNExcluded is the packages whose traffic stays out of the
+	// VPN (不走 Bowel 的 App). HideFromRecents keeps the app out of the
+	// recent apps. NoBootStart leaves the VPN off after a restart, where it
+	// otherwise comes back if it was on. NoNotifySpeed keeps the rates out
+	// of the VPN's notification, which has always shown them: TraySpeed's
+	// default, off, would have taken them away on an update.
+	VPNExcluded     []string `json:"vpnExcluded,omitempty"`
+	HideFromRecents bool     `json:"hideFromRecents,omitempty"`
+	NoBootStart     bool     `json:"noBootStart,omitempty"`
+	NoNotifySpeed   bool     `json:"noNotifySpeed,omitempty"`
+
 	// The core's options, the 设置 window's; their keys sit at this level.
 	core.Options
+}
+
+// Nearby is how this Bowel shows itself to the others nearby.
+type Nearby struct {
+	// ID tells this install apart, random and kept; made on first start.
+	ID string `json:"id,omitempty"`
+	// Name is what the others list; "" is the computer's own name.
+	Name string `json:"name,omitempty"`
 }
 
 // Tailnet is the core's own Tailscale: a node of the tailnet that lives in
@@ -265,21 +290,32 @@ func PolicyLooser(from, to string) bool {
 var LogLevels = []string{"debug", "info", "warning", "error", "silent"}
 
 var Defaults = Settings{
-	Language:    "zh",
-	Accent:      "#DDFB4C",
-	Appearance:  "system",
-	Borders:     "straight",
-	Skin:        "paper",
-	MCPPolicy:   "ask",
-	SystemProxy: true,
-	Paused:      true,
-	Mode:        "rule",
-	MixedPort:   7899,
-	Bypass:      []string{"localhost", "127.0.0.1", "*.local", "169.254/16", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "timestamp.apple.com"},
-	LogLevel:    "info",
-	TestURL:     "http://cp.cloudflare.com/generate_204",
-	DownloadURL: "https://speed.cloudflare.com/__down?bytes=50000000",
-	Options:     core.DefaultOptions,
+	Language:       "zh",
+	Accent:         "#DDFB4C",
+	Appearance:     "system",
+	Borders:        "straight",
+	Skin:           "paper",
+	MCPPolicy:      "ask",
+	ToggleShortcut: DefaultToggleShortcut(runtime.GOOS),
+	SystemProxy:    true,
+	Paused:         true,
+	Mode:           "rule",
+	MixedPort:      7899,
+	Bypass:         []string{"localhost", "127.0.0.1", "*.local", "169.254/16", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "timestamp.apple.com"},
+	LogLevel:       "info",
+	TestURL:        "http://cp.cloudflare.com/generate_204",
+	DownloadURL:    "https://speed.cloudflare.com/__down?bytes=50000000",
+	Options:        core.DefaultOptions,
+}
+
+// DefaultToggleShortcut is the shortcut that shows the window until one
+// is recorded: ⌘⇧B on the Mac. Elsewhere none, as Ctrl and Win with
+// Shift+B are taken there by browsers and the system.
+func DefaultToggleShortcut(goos string) string {
+	if goos == "darwin" {
+		return "Shift+Super+B"
+	}
+	return ""
 }
 
 type Store struct {
@@ -374,8 +410,12 @@ func (s *Settings) takeMachine(from Settings) {
 	s.DevOff, s.DevOffScenarios, s.DevExtra = from.DevOff, from.DevOffScenarios, from.DevExtra
 	s.ExtController, s.ExtSecret = from.ExtController, from.ExtSecret
 	s.Tailnet = from.Tailnet
+	s.Nearby = from.Nearby
 	s.ToggleShortcut = from.ToggleShortcut // the keyboard's and the system's: ⌘ is Win elsewhere
 	s.SkinStill = from.SkinStill           // what this machine's GPU and the user's patience bear
+	// This phone's apps and its own choices.
+	s.VPNExcluded, s.HideFromRecents, s.NoBootStart = from.VPNExcluded, from.HideFromRecents, from.NoBootStart
+	s.NoNotifySpeed = from.NoNotifySpeed
 }
 
 // Portable is s as it is exported: the settings of the machine are the
@@ -428,6 +468,7 @@ func (s Settings) Clone() Settings {
 	s.Routing = s.Routing.Clone()
 	s.CommonRegions = slices.Clone(s.CommonRegions)
 	s.GatewayDevices = slices.Clone(s.GatewayDevices)
+	s.VPNExcluded = slices.Clone(s.VPNExcluded)
 	s.Options = s.Options.Clone()
 	if s.RouteTargets != nil {
 		m := make(map[string][]routes.Target, len(s.RouteTargets))

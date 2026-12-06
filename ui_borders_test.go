@@ -23,10 +23,10 @@ func TestBordersTwisted(t *testing.T) {
 	if len(u.home.walls) != 0 {
 		t.Fatalf("walls with no cell focused: %v", u.home.walls)
 	}
-	u.home.x = "mode"
+	u.home.x = "hero"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	if u.home.walls["mode"] == nil {
+	if u.home.walls["hero"] == nil {
 		t.Fatal("no wall round the focused cell")
 	}
 	u.home.x = ""
@@ -37,7 +37,7 @@ func TestBordersTwisted(t *testing.T) {
 	}
 	// Straight, as by default: none of it.
 	u.snap.Settings.Borders = "straight"
-	u.home.x = "mode"
+	u.home.x = "hero"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	if u.home.lines != nil || u.home.walls != nil {

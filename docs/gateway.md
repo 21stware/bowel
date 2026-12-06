@@ -194,7 +194,7 @@ and, once the device points at G, any page that shows the visitor's address show
 
 Every device follows the same route groups, unless it is given a route of its own: then **all** of its traffic goes one way, whatever the groups' rules would do with it. A TV to 流媒体, so that every app on it leaves by the streaming node; a camera or a smart plug to 直连, so that it never uses a node; a guest's tablet to 拦截, so that it gets nothing through G; or a device left out of the gateway altogether.
 
-In the app: **日志 → 设备**, open the device, and choose under *路由*. From a terminal:
+In the app: **活动 → 设备**, open the device, and choose under *路由*. From a terminal:
 
 ```bash
 bowel gateway devices                         # the Route column says what each has

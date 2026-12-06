@@ -1,0 +1,62 @@
+package main
+
+// The order of providers, route groups and rule sets, by a TV's remote: on
+// the desktop's pages a TV shows (tvFull) the order is dragged, which a
+// remote cannot do, so under tvMode() each such row has ↑ and ↓ beside it,
+// as a phone's rows have (provPhoneMore, routesPhoneRow).
+
+import (
+	"fmt"
+	"strconv"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/oboo/moho/internal/i18n"
+)
+
+// tvMoves is a row's ↑ and ↓ on a TV, reached from the row with →. key
+// names the row, name is said with each; up or down is nil at that end.
+// The focus stays with the row as it moves: on the button pressed, or on
+// the other one once the row reaches the end.
+func (u *UI) tvMoves(c *ui.Context, p *pal, key, name string, up, down func()) ui.Element {
+	s := u.tvs()
+	moves := [2]func(){up, down}
+	labels := [2]string{
+		fmt.Sprintf(i18n.T("上移 %s", "Move %s up"), name),
+		fmt.Sprintf(i18n.T("下移 %s", "Move %s down"), name),
+	}
+	var bs [2]ui.Element
+	col := ui.Column(c.Key("tv-moves:" + key)).Gap(2).Shrink(0).Justify(ui.Center)
+	col.Children(func() {
+		for i, mark := range []string{"↑", "↓"} {
+			on := moves[i] != nil
+			b := ui.ButtonBase(c.Key(i)).Size(34, 24).Radius(p.r(8)).Justify(ui.Center).AlignItems(ui.Center).
+				Border(1, p.hair).Label(labels[i]).Disabled(!on)
+			tvFocusRoom(b, p)
+			b.OnClick(func() {
+				if moves[i] != nil {
+					moves[i]()
+					s.refocus = "tv-moved:" + key + ":" + strconv.Itoa(i)
+				}
+			})
+			ink := p.ink
+			if !on {
+				ink = p.faint
+				b.BorderColor(p.hair2)
+			}
+			b.Children(func() { ui.Text(c, mark).FontSize(15).FontWeight(600).TextColor(ink) })
+			bs[i] = b
+		}
+	})
+	for i := range 2 {
+		if s.refocus == "tv-moved:"+key+":"+strconv.Itoa(i) {
+			s.refocus = ""
+			if moves[i] == nil { // at the end now: the way back
+				i = 1 - i
+			}
+			bs[i].Focus()
+			break
+		}
+	}
+	return col
+}

@@ -331,7 +331,8 @@ func TestTunCoreFailureKeepsACore(t *testing.T) {
 
 	// "tun on" in the error state is a retry, not "already on".
 	code, out, errOut := run("", "tun", "on")
-	if code != 0 || strings.Contains(out, "already") {
+	// It fails as the retry did (internal/cli says so since #428), and says why.
+	if code != 1 || strings.Contains(out, "already") {
 		t.Fatalf("tun on: %d %q %q", code, out, errOut)
 	}
 	if !strings.Contains(errOut+out, "quit unexpectedly") {

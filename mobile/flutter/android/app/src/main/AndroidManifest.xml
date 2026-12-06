@@ -9,6 +9,9 @@
     <!-- 后台保活 asks to be left out of battery optimization. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- 附近的 Bowel: the network's name, shown on its page. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- Android TV: an entry on its launcher, and no touchscreen needed. -->
     <uses-feature android:name="android.software.leanback" android:required="false"/>
@@ -52,6 +55,14 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="bowel"/>
+            </intent-filter>
+            <!-- https://bowel.dev/s#<address>: a Bowel's code, scanned with the
+                 camera, opens here to send this configuration there. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="https" android:host="bowel.dev" android:path="/s"/>
             </intent-filter>
         </activity>
         <!-- The QR scanner: portrait, as the rest of the app is held. -->

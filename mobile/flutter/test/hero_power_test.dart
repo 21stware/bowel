@@ -2,12 +2,13 @@ import 'package:bowel/app/state.dart';
 import 'package:bowel/board/cards.dart';
 import 'package:bowel/board/fly.dart';
 import 'package:bowel/ui/skin.dart';
+import 'package:flutter/material.dart' show DefaultMaterialLocalizations, Material, MaterialType;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _hero(AppState app, double height) => Directionality(
       textDirection: TextDirection.ltr,
-      child: Skin(
+      child: Localizations(locale: const Locale('en'), delegates: const [DefaultMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate], child: Material(type: MaterialType.transparency, child: Skin(
         look: Look.of('paper', false),
         child: Align(
           alignment: Alignment.topLeft,
@@ -25,7 +26,7 @@ Widget _hero(AppState app, double height) => Directionality(
             ),
           ),
         ),
-      ),
+      ),))
     );
 
 void main() {

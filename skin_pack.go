@@ -151,8 +151,12 @@ func skinSurface(c *ui.Context, p *pal, surface, place string) {
 	if s == nil || len(s.Layers) == 0 {
 		return
 	}
+	layers := tvStillLayers(s.Layers) // a TV's, those baked once (ui_tv_plain.go)
+	if len(layers) == 0 {
+		return
+	}
 	still := !c.WindowActive()
-	for i, run := range layerRuns(s.Layers) {
+	for i, run := range layerRuns(layers) {
 		at := fmt.Sprintf("%s/%s/%d", place, surface, i)
 		ui.Box(c.Key("skin-" + surface + "-" + fmt.Sprint(i))).Absolute().Fill().IgnoreInput(true).AccessHidden(true).
 			Draw(func(pt *ui.Painter, r ui.Rect) { paintLayers(pt, r, p, run, at, still) })
@@ -264,7 +268,10 @@ func paintLayers(pt *ui.Painter, r ui.Rect, p *pal, layers []*skinpack.Layer, pl
 			// A layer of many paths or texts draws in the frame: baked, the
 			// masks the atlas had no room for would be missing for as long
 			// as the bake is kept.
-			if pk.Masks(l, r.W, r.H, env) > bakeMasksMax {
+			// A TV bakes it all the same, baking it again until the atlas
+			// has had room for all (paintBaked): drawn in every frame, it
+			// costs a TV's GPU more than the rest (ui_tv_plain.go).
+			if pk.Masks(l, r.W, r.H, env) > bakeMasksMax && !tvPlain() {
 				flush()
 				pk.DrawLayer(pt, r, l, env)
 				continue

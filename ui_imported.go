@@ -42,10 +42,12 @@ func groupKindWord(kind string) string {
 	return kind
 }
 
-// provRouting is the row's line about the routing its config brings: an
-// offer, what is in use, or why it can't be. It is an offer and never done
+// provRouting is the line about the routing a config brings: the question
+// once it is added, or why it can't be used. Whether it is used is chosen
+// in the provider's 更多; with lines, where there is none, a line says
+// whether it is used, with the way to change it. It is an offer and never done
 // by itself: a subscription's update must not change anyone's routing.
-func (u *UI) provRouting(c *ui.Context, p *pal, pv ProviderView) {
+func (u *UI) provRouting(c *ui.Context, p *pal, pv ProviderView, lines bool) {
 	r := pv.Routing
 	if r.Problem != "" {
 		ui.Text(c, i18n.T("带路由组，但不能使用：", "Has route groups that can't be used: ")+r.Problem).FontSize(11.5).TextColor(p.mute).MaxLines(2)
@@ -73,45 +75,46 @@ func (u *UI) provRouting(c *ui.Context, p *pal, pv ProviderView) {
 	}
 	pr := &u.prov
 	if r.InUse {
+		// Which is used, its nodes only or its config, is ticked in 更多;
+		// where there is no 更多, as in the first run, a line says it.
 		if pr.offer == id {
 			pr.offer = ""
 		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, fmt.Sprintf(i18n.T("正在使用它的 %d 个路由组", "Using its %d route groups"), r.Groups)).FontSize(11.5).FontWeight(600).TextColor(p.ink).NoWrap()
-			link(c.Key("routing"), p, i18n.T("改回 Bowel 路由", "Back to Bowel's routing"), func() { u.useRouting("") })
-		})
+		if lines {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, fmt.Sprintf(i18n.T("正在使用它的 %d 个路由组", "Using its %d route groups"), r.Groups)).FontSize(11.5).FontWeight(600).TextColor(p.ink).NoWrap()
+				link(c.Key("routing"), p, i18n.T("改回 Bowel 路由", "Back to Bowel's routing"), func() { u.useRouting("") })
+			})
+		}
 		return
 	}
-	asking := pr.confirm == "use:"+id
-	rules, sets := len(u.shownSettings().Rules), len(u.snap.RuleSets)
-	use := func(label string) {
-		if asking {
-			label = fmt.Sprintf(i18n.T("确认使用（暂停 %d 条规则、%d 个规则集）", "Confirm (pauses %d rules and %d rule sets)"), rules, sets)
-		}
-		btn(c.Key("routing"), p, label).OnClick(func() {
-			if !asking && rules+sets > 0 {
-				pr.confirm, pr.confAt = "use:"+id, c.Now()
+	use := func(key, label string) {
+		btn(c.Key(key), p, label).OnClick(func() {
+			if len(u.shownSettings().Rules)+len(u.snap.RuleSets) > 0 {
+				pr.useID, pr.useOpen = id, true
 				return
 			}
-			pr.confirm, pr.offer = "", ""
+			pr.offer = ""
 			u.useRouting(id)
 		})
 	}
-	if pr.offer == id {
-		// Just added: the question is put once, in words that say what
-		// either answer does. Left unanswered, nothing changes.
-		ui.Column(c.Key("offer")).Gap(6).Margin(4, 0, 0, 0).Children(func() {
-			ui.Text(c, fmt.Sprintf(i18n.T("这份配置自带 %d 个路由组、%d 条规则。要按它的路由分流，还是只用它的节点？", "This config has %d route groups and %d rules of its own. Route by them, or only use its nodes?"), r.Groups, r.Rules)).FontSize(12).TextColor(p.ink).MaxLines(2)
+	if pr.offer != id {
+		if lines {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				use(i18n.T("按它的路由分流", "Route by this config"))
-				btn(c.Key("nodes-only"), p, i18n.T("只用节点", "Nodes only")).OnClick(func() { pr.offer = "" })
+				ui.Text(c, fmt.Sprintf(i18n.T("这份配置带 %d 个路由组、%d 条规则", "This config has %d route groups and %d rules"), r.Groups, r.Rules)).FontSize(11.5).TextColor(p.mute).NoWrap()
+				use("routing", i18n.T("使用它们", "Use them"))
 			})
-		})
+		}
 		return
 	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, fmt.Sprintf(i18n.T("这份配置带 %d 个路由组、%d 条规则", "This config has %d route groups and %d rules"), r.Groups, r.Rules)).FontSize(11.5).TextColor(p.mute).NoWrap()
-		use(i18n.T("使用它们", "Use them"))
+	// Just added: the question is put once, in words that say what either
+	// answer does. Left unanswered, nothing changes; 更多 has both after.
+	ui.Column(c.Key("offer")).Gap(6).Margin(4, 0, 0, 0).Children(func() {
+		ui.Text(c, fmt.Sprintf(i18n.T("这份配置自带 %d 个路由组、%d 条规则。要按它的路由分流，还是只用它的节点？", "This config has %d route groups and %d rules of its own. Route by them, or only use its nodes?"), r.Groups, r.Rules)).FontSize(12).TextColor(p.ink).MaxLines(2)
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			use("routing", i18n.T("按它的路由分流", "Route by this config"))
+			btn(c.Key("nodes-only"), p, i18n.T("只用节点", "Nodes only")).OnClick(func() { pr.offer = "" })
+		})
 	})
 }
 
@@ -161,52 +164,6 @@ func link(c *ui.Context, p *pal, label string, click func()) {
 	})
 }
 
-// importedPage stands in for 路由组: where each group goes and what it can
-// point at, and what is out of reach while the config's routing is used.
-func (u *UI) importedPage(c *ui.Context, p *pal) {
-	im := u.snap.Imported
-	st := &u.routes
-	at := 0
-	for i, g := range im.Groups {
-		if g.Name == st.group {
-			at = i
-		}
-	}
-	ui.Column(c).Fill().Children(func() {
-		pageHead(c, p, i18n.T("路由组 · 来自这份配置", "Routes · From this config"), im.Name,
-			fmt.Sprintf(i18n.T("%d 个路由组 · %d 条规则，按配置里的顺序生效", "%d route groups · %d rules, in the config's order"), len(im.Groups), im.Rules), true, func() {
-				btn(c.Key("back"), p, i18n.T("改回 Bowel 路由", "Back to Bowel's routing")).OnClick(func() { u.useRouting("") })
-			})
-		note := i18n.T("新建路由组、改规则和测试一个地址现在不可用；实际命中了哪条规则，可以在「活动」里看。", "New route groups, rule changes and testing an address aren't available now; Activity shows which rule each connection matched.")
-		if im.PausedRules+im.PausedSets > 0 {
-			note = fmt.Sprintf(i18n.T("你的 %d 条规则和 %d 个规则集已暂停，改回 Bowel 路由后恢复。", "Your %d rules and %d rule sets are paused until you go back to Bowel's routing. "), im.PausedRules, im.PausedSets) + note
-		}
-		if len(im.Unused) > 0 {
-			ui.Text(c, note).FontSize(12).TextColor(p.mute).Padding(0, 26, 4, 26)
-			// Someone who wrote them expects them to work.
-			note = fmt.Sprintf(i18n.T("这份配置里的 %s 不会生效：DNS、TUN 和本机端口用的是 Bowel 自己的设置。", "Not used from this config: %s. DNS, TUN and local ports follow Bowel's own settings."), strings.Join(im.Unused, i18n.T("、", ", ")))
-		}
-		if len(im.DNSFill) == 0 {
-			st.fillDNS = false
-			ui.Text(c, note).FontSize(12).TextColor(p.mute).Padding(0, 26, 12, 26)
-		} else {
-			ui.Text(c, note).FontSize(12).TextColor(p.mute).Padding(0, 26, 4, 26)
-			u.importedDNSFill(c, p, im)
-		}
-		ui.Row(c).Grow(1).Basis(0).MinHeight(0).Padding(0, 26, 18, 26).Gap(18).AlignItems(ui.Stretch).Children(func() {
-			ui.Scroll(c.Key("list")).Width(244).Shrink(0).Gap(2).Children(func() {
-				for i, g := range im.Groups {
-					u.importedItem(c, p, g, i == at)
-				}
-			})
-			if len(im.Groups) > 0 {
-				g := im.Groups[at]
-				ui.Scroll(c.Key("main:"+g.Name)).Grow(1).Basis(0).MinWidth(0).Padding(0, 12, 0, 0).Children(func() { u.importedGroupDetail(c, p, g) })
-			}
-		})
-	})
-}
-
 // importedDNSFill offers to copy the config's DNS servers, policy, fake-ip
 // filter and hosts into the settings: once, on request, and after saying
 // what it replaces. They are settings from then on. The config's DNS is
@@ -252,6 +209,8 @@ func (u *UI) importedDNSFill(c *ui.Context, p *pal, im *ImportedView) {
 	})
 }
 
+// importedItem is a group of the imported config that is no route, only
+// what other groups point at, in the routes cell's list.
 func (u *UI) importedItem(c *ui.Context, p *pal, g GroupView, on bool) {
 	b := ui.ButtonBase(c.Key(g.Name)).Column().Gap(2).Padding(8, 10).Radius(p.r(8)).AlignItems(ui.Stretch)
 	switch {
@@ -261,7 +220,7 @@ func (u *UI) importedItem(c *ui.Context, p *pal, g GroupView, on bool) {
 		b.Background(p.hover)
 	}
 	name := g.Name
-	b.OnClick(func() { u.routes.group = name }).Children(func() {
+	b.OnClick(func() { u.openGroup("g:" + name) }).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			col := p.hair
 			if g.Route != "" {
