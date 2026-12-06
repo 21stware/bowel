@@ -4,7 +4,7 @@
 
 ## 系统代理还是 TUN
 
-- **系统代理**：Bowel 把系统的代理设置指向自己。浏览器和大多数应用都跟随它；命令行工具、SDK、Docker 和不少游戏不跟随。
+- **系统代理**：Bowel 把系统的代理设置指向自己。浏览器和大多数应用都跟随它；命令行工具、SDK、Docker 和不少游戏不跟随。Linux 上按后端可用性判定（GNOME 的 `org.gnome.system.proxy` 或 KDE 的），不按桌面名称——Hyprland 等 WM 会话若带 GNOME 代理 schema（如 Omarchy）同样可用，见[已知限制](limits.zh-CN.md)。
 - **TUN**：一块虚拟网卡，接住那些不读系统代理的程序的流量。开着系统代理还有东西直连时，就用它。
 
 在 macOS 和 Linux 上，「开发工具」还能逐个设置 Docker、终端和 Git：Bowel 列出哪些没有接入，点一下写好它们自己的配置，撤销时原样删除。
