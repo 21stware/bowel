@@ -111,14 +111,15 @@ const phoneHeroH = 260
 const (
 	phoneHeadH  = 40
 	phoneGroupH = 38
+	// phoneMapMin is the least the map gives way to the groups.
+	phoneMapMin = 120
 )
 
 // phoneRoutesH is 分组策略's height on the board for n groups, with the
 // room left for the map and it: its head, as many lines as fit with the
 // map at least mapMin tall, and a margin under the last.
 func phoneRoutesH(n int, room float32) float32 {
-	const mapMin = 120
-	fit := int((room - mapMin - phoneHeadH - space2) / phoneGroupH)
+	fit := int((room - phoneMapMin - phoneHeadH - space2) / phoneGroupH)
 	n = max(1, min(n, fit))
 	return phoneHeadH + float32(n)*phoneGroupH + space2
 }
@@ -143,7 +144,7 @@ func phoneBoardN(w, h float32, open string, groups int) map[string]ui.Rect {
 	if open == "" {
 		heroH, pairH := float32(phoneHeroH), float32(100)
 		rest := h - heroH - pairH - 3*gap
-		mapH := max(140, rest-phoneRoutesH(groups, rest))
+		mapH := max(phoneMapMin, rest-phoneRoutesH(groups, rest))
 		y := float32(0)
 		out["map"] = ui.Rect{W: w, H: mapH}
 		y += mapH + gap
