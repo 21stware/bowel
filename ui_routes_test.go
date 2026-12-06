@@ -823,9 +823,9 @@ func dragOnto(t *testing.T, tt *ui.Tester, from, to string) {
 	tt.Advance(200 * time.Millisecond)
 }
 
-// dragGroupOnto drags route group from by its grip, the row's left edge
-// (groupGrip), onto group to.
-func dragGroupOnto(t *testing.T, tt *ui.Tester, from, to string) {
+// dragByGrip drags the row from by its grip, its left edge (groupGrip,
+// provHandle), onto the row to.
+func dragByGrip(t *testing.T, tt *ui.Tester, from, to string) {
 	t.Helper()
 	a, ok := tt.Find(from)
 	if !ok {
@@ -869,36 +869,36 @@ func TestDragToReorder(t *testing.T) {
 		}
 		return out
 	}
-	dragGroupOnto(t, tt, "OpenAI", "AI 服务")
+	dragByGrip(t, tt, "OpenAI", "AI 服务")
 	if got, want := order(), []string{routes.Default, routes.Reject, g, "ai", "media", "dev", "direct"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging up: %v, want %v", got, want)
 	}
 	shot(t, tt, "routes-reordered")
-	dragGroupOnto(t, tt, "OpenAI", "开发")
+	dragByGrip(t, tt, "OpenAI", "开发")
 	if got, want := order(), []string{routes.Default, routes.Reject, "ai", "media", "dev", g, "direct"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging down: %v, want %v", got, want)
 	}
-	dragGroupOnto(t, tt, "拦截", "开发")
+	dragByGrip(t, tt, "拦截", "开发")
 	if got, want := order(), []string{routes.Default, "ai", "media", "dev", routes.Reject, g, "direct"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging 拦截 down: %v, want %v", got, want)
 	}
-	dragGroupOnto(t, tt, "拦截", "AI 服务")
+	dragByGrip(t, tt, "拦截", "AI 服务")
 	if got, want := order(), []string{routes.Default, routes.Reject, "ai", "media", "dev", g, "direct"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging 拦截 back to the top: %v, want %v", got, want)
 	}
-	dragGroupOnto(t, tt, "OpenAI", "直连")
+	dragByGrip(t, tt, "OpenAI", "直连")
 	if got, want := order(), []string{routes.Default, routes.Reject, "ai", "media", "dev", "direct", g}; !slices.Equal(got, want) {
 		t.Errorf("after dragging past 直连: %v, want %v", got, want)
 	}
 	shot(t, tt, "routes-reordered-fixed")
 	before := order()
-	dragGroupOnto(t, tt, "其他流量", "流媒体")
-	dragGroupOnto(t, tt, "流媒体", "其他流量")
+	dragByGrip(t, tt, "其他流量", "流媒体")
+	dragByGrip(t, tt, "流媒体", "其他流量")
 	if got := order(); !slices.Equal(got, before) {
 		t.Errorf("the default route moved or gave up its place: %v", got)
 	}
-	dragGroupOnto(t, tt, "OpenAI", "直连") // back where the rest of the test has it
-	dragGroupOnto(t, tt, "拦截", "直连")
+	dragByGrip(t, tt, "OpenAI", "直连") // back where the rest of the test has it
+	dragByGrip(t, tt, "拦截", "直连")
 	if got, want := order(), []string{routes.Default, "ai", "media", "dev", g, "direct", routes.Reject}; !slices.Equal(got, want) {
 		t.Fatalf("back again: %v, want %v", got, want)
 	}
@@ -952,7 +952,7 @@ func TestHomeRoutesDrag(t *testing.T) {
 		return ra.Y < rb.Y
 	}
 	order := func() []string { return u.shownSettings().Routing.GroupOrder() }
-	dragGroupOnto(t, tt, "拦截", "流媒体")
+	dragByGrip(t, tt, "拦截", "流媒体")
 	tt.Advance(time.Second) // the names glide to their rows
 	if got, want := order(), []string{routes.Default, "ai", "media", routes.Reject, "dev", "direct"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging 拦截 onto 流媒体: %v, want %v", got, want)
@@ -960,7 +960,7 @@ func TestHomeRoutesDrag(t *testing.T) {
 	if !above("AI 服务", "拦截") {
 		t.Error("拦截 isn't shown below AI 服务")
 	}
-	dragGroupOnto(t, tt, "直连", "流媒体")
+	dragByGrip(t, tt, "直连", "流媒体")
 	tt.Advance(time.Second)
 	if got, want := order(), []string{routes.Default, "ai", "direct", "media", routes.Reject, "dev"}; !slices.Equal(got, want) {
 		t.Errorf("after dragging 直连 onto 流媒体: %v, want %v", got, want)
@@ -969,7 +969,7 @@ func TestHomeRoutesDrag(t *testing.T) {
 	if u.home.sub != "" {
 		t.Errorf("a drag opened group %q", u.home.sub)
 	}
-	dragGroupOnto(t, tt, "AI 服务", "其他流量")
+	dragByGrip(t, tt, "AI 服务", "其他流量")
 	if got, want := order(), []string{routes.Default, "ai", "direct", "media", routes.Reject, "dev"}; !slices.Equal(got, want) {
 		t.Errorf("after a drop on 其他流量: %v", got)
 	}
@@ -1298,7 +1298,7 @@ func TestRoutesSayWhatNeverMatches(t *testing.T) {
 		t.Errorf("no word on the rule just added: %q", tt.Texts())
 	}
 
-	dragGroupOnto(t, tt, "开发", "AI 服务")
+	dragByGrip(t, tt, "开发", "AI 服务")
 	tt.Advance(time.Second)
 	if hasTextPart(tt, "不会生效") {
 		t.Errorf("with 开发 above AI 服务: %q", tt.Texts())
