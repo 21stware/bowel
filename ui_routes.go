@@ -576,7 +576,7 @@ func (u *UI) nodeDisplay(name string) string {
 	if n, ok := u.node(name); ok {
 		return n.Display
 	}
-	return geo.Visible(display(name))
+	return geo.Label(display(name))
 }
 
 // nodeFlag2 is a node's flag as text, with a space after it.

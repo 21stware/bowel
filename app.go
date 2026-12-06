@@ -24,7 +24,6 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-	"unicode"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/netproxy"
@@ -2611,30 +2610,18 @@ func display(node string) string {
 // all of a pasted link provider goes by the provider's name. That name was
 // taken from the link's #fragment, so renaming the provider renames the node
 // for people; mihomo keeps the node's name, and with it the choices made.
-// Either goes without the characters providers hide in a name
-// (geo.Visible), so that a name is found by what it reads as.
+// Either goes without the characters providers hide in a name, so that a
+// name is found by what it reads as, and without its flag emoji, which the
+// interface draws before the name itself (geo.Label).
 // provNodes is the providers' nodes, as a.provNodes.
 func (a *App) label(provNodes map[string][]string, node string) string {
 	id := providerOf(node)
 	if len(provNodes[id]) == 1 {
 		if p, ok := a.providers.Get(id); ok && (p.Kind == provider.Link || p.Kind == provider.Composite) {
-			return trimFlag(geo.Visible(p.Name))
+			return geo.Label(p.Name)
 		}
 	}
-	return trimFlag(geo.Visible(display(node)))
-}
-
-// trimFlag drops a flag emoji leading a name ("🇺🇸美国纽约" is "美国纽约"):
-// the interface draws the place's flag before the name itself. A name that
-// is nothing but a flag stays.
-func trimFlag(s string) string {
-	t := strings.TrimLeftFunc(s, func(r rune) bool {
-		return r >= 0x1F1E6 && r <= 0x1F1FF || unicode.IsSpace(r)
-	})
-	if t == "" {
-		return s
-	}
-	return t
+	return geo.Label(display(node))
 }
 
 // display is a node's label; not with a.mu held.
@@ -2662,7 +2649,7 @@ func (a *App) nodeShown(provNodes map[string][]string, node string) string {
 	if !ok {
 		return shown // the provider is gone: the node alone is truer than a bare id
 	}
-	name := trimFlag(geo.Visible(p.Name))
+	name := geo.Label(p.Name)
 	if name == "" || name == shown {
 		return shown // a link provider's only node already goes by its name
 	}
