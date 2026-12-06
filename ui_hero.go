@@ -365,6 +365,11 @@ func (u *UI) heroNodeButtons(c *ui.Context, p *pal, rid string) {
 				}
 				if it.Chosen() && key != cur {
 					u.setPolicyType(rid, key)
+					// The first 顺序选择 is not applied yet (ui_routes_draft.go):
+					// on to the group's nodes, where its list and 应用更改 are.
+					if u.drafted(rid) {
+						u.home.x, u.home.sub, u.home.query, u.home.region = "hero", "", "", ""
+					}
 				}
 			}
 		})

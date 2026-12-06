@@ -25,6 +25,14 @@ import (
 )
 
 type routesUI struct {
+	// drafts are the groups' unapplied changes to their nodes, by group
+	// (ui_routes_draft.go); orderFocus is the button of an order's row
+	// that is to take the focus, which follows a row moved from the
+	// keyboard, within orderFocusFrames more frames (focusOrder).
+	drafts           map[string]*policyDraft
+	orderFocus       string
+	orderFocusFrames int
+
 	group string // the group shown
 	svc   string // the service open, "" for none
 	pol   bool   // the strategy card is open
@@ -202,25 +210,44 @@ func (u *UI) setRule(r routes.UserRule, removed bool) {
 	}, func() { u.app.reroute(r, keep) })
 }
 
-// policy is route rid's policy as the page shows it.
+// policy is route rid's policy as the page shows it: the settings', with
+// the group's unapplied changes if it has any (savedPolicy is without).
 func (u *UI) policy(rid string) routes.Policy {
-	q := u.shownSettings().Routing.Policy(rid)
-	if q.Mode == "" {
-		q.Mode = routes.ModeAuto
+	q := u.savedPolicy(rid)
+	if d := u.draft(rid); d != nil {
+		q = draftOnto(q, d.base, d.cur)
 	}
 	return q
 }
 
+// setStrategy switches group rid to mode. That is a selector's position,
+// set at once, but for the first switch to 顺序选择: its list is the
+// config's, so it begins in the group's draft, with the list it is seeded
+// with. Choosing another strategy takes that switch out of the draft again.
 func (u *UI) setStrategy(rid, mode string) {
 	if u.policy(rid).Mode == mode {
 		return
 	}
 	cur := u.route(rid).Node
 	u.home.region, u.home.query, u.home.picking = "", "", ""
-	u.changeRouting(func(s *settings.Settings) { s.Routing.SetStrategy(rid, mode, cur) }, nil)
+	saved := u.savedPolicy(rid)
+	if mode == routes.ModeOrder && saved.Mode != routes.ModeOrder && len(saved.Order) == 0 {
+		u.draftPolicy(rid, func(q *routes.Policy) {
+			if len(q.Order) == 0 && cur != "" {
+				q.Order = []string{cur}
+			}
+			q.Mode = routes.ModeOrder
+		})
+		return
+	}
+	u.undraftMode(rid)
+	if saved.Mode != mode {
+		u.changeRouting(func(s *settings.Settings) { s.Routing.SetStrategy(rid, mode, cur) }, nil)
+	}
 }
 
-// changePolicy edits a group's strategy settings.
+// changePolicy edits a group's strategy settings at once. Which nodes it
+// may use is changed in its draft instead (draftPolicy).
 func (u *UI) changePolicy(rid string, fn func(*routes.Policy)) {
 	u.changeRouting(func(s *settings.Settings) { s.Routing.ChangePolicy(rid, fn) }, nil)
 }
@@ -505,12 +532,12 @@ func (u *UI) nodesMenu(c *ui.Context, p *pal, rid string, q routes.Policy) scope
 	return scopeField{key: "nodes-menu", label: i18n.T("节点", "Nodes"), value: value, set: len(q.Nodes) > 0 || picking,
 		reset: func() {
 			h.picking = ""
-			u.changePolicy(rid, func(q *routes.Policy) { q.Nodes, q.ExceptNodes = nil, false })
+			u.draftPolicy(rid, func(q *routes.Policy) { q.Nodes, q.ExceptNodes = nil, false })
 		},
 		build: func(m *ui.Menu) {
 			if m.Item(i18n.T("全部节点", "All nodes")).ID("all").Radio(len(q.Nodes) == 0 && !picking).Chosen() {
 				h.picking = ""
-				u.changePolicy(rid, func(q *routes.Policy) { q.Nodes, q.ExceptNodes = nil, false })
+				u.draftPolicy(rid, func(q *routes.Policy) { q.Nodes, q.ExceptNodes = nil, false })
 			}
 			pick := i18n.T("在列表里挑选…", "Pick in the list…")
 			if len(q.Nodes) > 0 {
@@ -522,10 +549,10 @@ func (u *UI) nodesMenu(c *ui.Context, p *pal, rid string, q routes.Policy) scope
 			if picking || len(q.Nodes) > 0 {
 				m.Separator()
 				if m.Item(i18n.T("只用所选", "Only these")).ID("only").Radio(!q.ExceptNodes).Chosen() {
-					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = false })
+					u.draftPolicy(rid, func(q *routes.Policy) { q.ExceptNodes = false })
 				}
 				if m.Item(i18n.T("排除所选", "All but these")).ID("except").Radio(q.ExceptNodes).Chosen() {
-					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptNodes = true })
+					u.draftPolicy(rid, func(q *routes.Policy) { q.ExceptNodes = true })
 				}
 			}
 		}}

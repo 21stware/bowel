@@ -7,7 +7,10 @@ package main
 // route group's traffic included. Now that one restart leaves all of it
 // as it is: the core runs on by itself (core.Manager.Detach), a marker in
 // the data folder names it, and the new version takes it over (TakeOver)
-// and reloads its config, which closes nothing.
+// and reloads its config. A reload keeps the listeners, the TUN device and
+// the connections that go direct, but closes those through a
+// subscription's node (mihomo's proxy providers close them when they are
+// read again), so these are made again; nothing goes out unproxied.
 //
 // The new version takes over only the core it would run itself: the same
 // executable (the bundled core, or the copy TUN runs on) and the version

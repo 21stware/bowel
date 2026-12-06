@@ -825,3 +825,55 @@ func TestFromProvider(t *testing.T) {
 		t.Error("clone")
 	}
 }
+
+// TestMoveOrder: a node of a group's order takes another's place, the ones
+// between shifting by one, and moves by places up to either end; nothing
+// moves for a node the order doesn't have, or a group there isn't.
+func TestMoveOrder(t *testing.T) {
+	var p Plan
+	p.ensure()
+	set := func() {
+		p.ChangePolicy("ai", func(q *Policy) { q.Mode, q.Order = ModeOrder, []string{"a", "b", "c", "d"} })
+	}
+	order := func() string { return strings.Join(p.Policy("ai").Order, "") }
+	set()
+	if !p.MoveOrder("ai", "d", "b") || order() != "adbc" {
+		t.Errorf("d onto b: %s", order())
+	}
+	set()
+	if !p.MoveOrder("ai", "a", "c") || order() != "bcad" {
+		t.Errorf("a onto c: %s", order())
+	}
+	set()
+	for _, c := range [][2]string{{"a", "a"}, {"x", "a"}, {"a", "x"}, {"", ""}} {
+		if p.MoveOrder("ai", c[0], c[1]) || order() != "abcd" {
+			t.Errorf("%q onto %q moved: %s", c[0], c[1], order())
+		}
+	}
+	if p.MoveOrder("nope", "a", "b") || p.ShiftOrder("nope", "a", 1) {
+		t.Error("moved in a group there isn't")
+	}
+	for _, c := range []struct {
+		node  string
+		by    int
+		moved bool
+		want  string
+	}{
+		{"b", -1, true, "bacd"}, {"b", 1, true, "acbd"}, {"a", -1, false, "abcd"}, {"d", 1, false, "abcd"},
+		{"b", -9, true, "bacd"}, {"b", 9, true, "acdb"}, {"b", 0, false, "abcd"}, {"x", 1, false, "abcd"},
+	} {
+		set()
+		if got := p.ShiftOrder("ai", c.node, c.by); got != c.moved || order() != c.want {
+			t.Errorf("%s by %d: moved %v, %s; want %v, %s", c.node, c.by, got, order(), c.moved, c.want)
+		}
+	}
+	// One node, and none: nowhere to go.
+	p.ChangePolicy("ai", func(q *Policy) { q.Order = []string{"a"} })
+	if p.ShiftOrder("ai", "a", 1) || p.ShiftOrder("ai", "a", -1) {
+		t.Error("the only node moved")
+	}
+	p.ChangePolicy("ai", func(q *Policy) { q.Order = nil })
+	if p.ShiftOrder("ai", "a", 1) || p.MoveOrder("ai", "a", "b") {
+		t.Error("moved in an empty order")
+	}
+}

@@ -703,7 +703,11 @@ func (u *UI) tvPicker(c *ui.Context, p *pal) {
 					key, label := t[0], t[1]
 					on := cur == key
 					b := ui.ButtonBase(c.Key("tv-policy:"+key)).Column().Height(46).Padding(0, 18).Radius(23).AlignItems(ui.Center).Justify(ui.Center).
-						Background(p.card).Role(ui.RoleRadio).Checked(on).Label(label).OnClick(func() { u.setPolicyType(rid, key) })
+						Background(p.card).Role(ui.RoleRadio).Checked(on).Label(label).OnClick(func() {
+						// A TV's list has no draft to apply: at once, as before.
+						u.setPolicyType(rid, key)
+						u.applyDraft(rid)
+					})
 					pills[key] = b
 					b.Children(func() {
 						// The way chosen: in ink over a short rule, as a page's
