@@ -665,6 +665,23 @@ func expecting(g map[string]any, url string) map[string]any {
 	return g
 }
 
+// A route's fallback group is there to leave a dead node, so it looks more
+// often than the automatic groups do, and sooner after connections fail
+// (issue 460). Neither is a setting.
+const (
+	// BackupInterval is how often, in seconds, the core tests the steps of
+	// a fallback group in use: what a node that takes connections and then
+	// stalls, or one carrying only UDP, waits for, since the core counts
+	// neither as a failure. A shorter test interval of the user's wins.
+	BackupInterval = 60
+	// BackupMaxFailed is the core's max-failed-times: that many connections
+	// failing within one test timeout (5 s) of the first make it test the
+	// steps at once. The core's own 5 needs five connections at the same
+	// moment. 2 is the least there is: the core only starts counting at the
+	// first failure and compares at the second, so 1 reads as 2.
+	BackupMaxFailed = 2
+)
+
 // templateRouting is the groups and rules of Moho's own route groups.
 func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any, use []string, withNodes func(map[string]any, ...string) map[string]any) ([]any, []string, error) {
 	var groups []any
@@ -700,7 +717,10 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 		groups = append(groups, auto)
 		members := []string{routes.Auto(r)}
 		if order, ok := in.Orders[r.ID]; ok {
-			backup := expecting(map[string]any{"name": routes.Backup(r), "type": "fallback", "url": mainURL, "interval": o.URLTestInterval, "lazy": true}, mainURL)
+			// The interval is the group's own: it has no "use", so the
+			// test is of its steps alone, one request each, and only
+			// while traffic passes through it.
+			backup := expecting(map[string]any{"name": routes.Backup(r), "type": "fallback", "url": mainURL, "interval": min(o.URLTestInterval, BackupInterval), "max-failed-times": BackupMaxFailed, "lazy": true}, mainURL)
 			var steps []string
 			for i, n := range order {
 				step := routes.BackupStep(r, i)
