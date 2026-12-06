@@ -139,3 +139,73 @@ func TestMoveFlutterDataNothing(t *testing.T) {
 		t.Error("a fresh install should make nothing")
 	}
 }
+
+// A run cut short after the providers moved, on a phone with no
+// settings.json, leaves only the folder to tell by: the next run goes on,
+// and the app's own choices still arrive.
+func TestMoveFlutterDataGoesOn(t *testing.T) {
+	app, old, data := flutterPhone(t)
+	for _, name := range []string{"settings.json", "providers", "rulesets", "stats.json"} {
+		_ = os.RemoveAll(filepath.Join(old, name)) // moved, or never there
+	}
+	moved, err := moveFlutterData(old, data, app)
+	if err != nil || !moved {
+		t.Fatalf("moved %v, %v", moved, err)
+	}
+	st, err := settings.Open(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := st.Get(); s.Skin != "xmas" || !s.Tun {
+		t.Errorf("the app's choices: skin %q, tun %v", s.Skin, s.Tun)
+	}
+	if exists(old) {
+		t.Error("the old folder should be gone")
+	}
+}
+
+// What this app made first stands in the way of the Flutter app's: that
+// stays in the old folder, which is then not deleted.
+func TestMoveFlutterDataLeavesWhatStayed(t *testing.T) {
+	app, old, data := flutterPhone(t)
+	if err := os.MkdirAll(filepath.Join(data, "providers"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if moved, err := moveFlutterData(old, data, app); err != nil || !moved {
+		t.Fatalf("moved %v, %v", moved, err)
+	}
+	if !exists(filepath.Join(old, "providers", "p1.json")) {
+		t.Error("the providers that could not move were deleted")
+	}
+}
+
+// The Flutter app kept no color with a skin whose own it drew; here the
+// settings hold the color. A list of apps is not added twice.
+func TestFlutterPrefsSkinColor(t *testing.T) {
+	var other *skin
+	for i := range skins {
+		if skins[i].accent != settings.Defaults.Accent {
+			other = &skins[i]
+			break
+		}
+	}
+	if other == nil {
+		t.Skip("every skin has the default color")
+	}
+	s := settings.Defaults.Clone()
+	p := flutterPrefs{values: map[string]string{"skin": other.id, "accent": "", "vpnExcluded": "a.b,c.d"}}
+	p.apply(&s)
+	p.apply(&s)
+	if s.Accent != other.accent {
+		t.Errorf("accent %q, want the skin's %q", s.Accent, other.accent)
+	}
+	if len(s.VPNExcluded) != 2 {
+		t.Errorf("apps added twice: %v", s.VPNExcluded)
+	}
+	// A color of the user's own stays.
+	s = settings.Defaults.Clone()
+	flutterPrefs{values: map[string]string{"skin": other.id, "accent": "#123456"}}.apply(&s)
+	if s.Accent != "#123456" {
+		t.Errorf("accent %q, want the user's", s.Accent)
+	}
+}

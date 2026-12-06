@@ -55,14 +55,18 @@ func migrateFlutter(data string) {
 // moveFlutterData moves what old, the Flutter app's files/core, holds into
 // data, with the choices the Flutter app kept in appDir (the package's
 // folder: shared_prefs, no_backup) put into the settings. It does nothing
-// when data has settings already, or old has none. settings.json moves last:
-// a run cut short goes on where it stopped the next time, and what was moved
-// before stays.
+// when data has settings already, or there is no old: this app never makes
+// files/core, and a finished move removes it, so the folder alone says there
+// is something to move. (Its settings.json does not: the bridge writes it
+// only once a setting changes, and a run cut short after the providers moved
+// leaves nothing else to tell by.) settings.json moves last: a run cut short
+// goes on where it stopped the next time, and what was moved before stays.
 func moveFlutterData(old, data, appDir string) (bool, error) {
-	if exists(filepath.Join(data, "settings.json")) || !flutterHas(old) {
+	if exists(filepath.Join(data, "settings.json")) || !exists(old) {
 		return false, nil
 	}
 	var errs []error
+	kept := false // something of the Flutter app's stayed behind, in the way of this app's own
 	for to, names := range flutterData {
 		dir := filepath.Join(data, to)
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -74,6 +78,7 @@ func moveFlutterData(old, data, appDir string) (bool, error) {
 				continue
 			}
 			if _, err := os.Lstat(dst); err == nil {
+				kept = true
 				continue // this app's own, made before
 			}
 			if err := os.Rename(from, dst); err != nil {
@@ -97,26 +102,19 @@ func moveFlutterData(old, data, appDir string) (bool, error) {
 	}); err != nil {
 		return false, err
 	}
+	// The rules are in the settings now: a run cut short here must not add
+	// them a second time.
+	_ = os.Remove(filepath.Join(old, flutterOldRules))
 	if err := os.Rename(filepath.Join(old, "settings.json"), filepath.Join(data, "settings.json")); err != nil {
 		return false, err
 	}
 	// What is left is the bridge's own: the core's config it wrote, its
-	// rule-set caches and logs. This app writes its own.
-	_ = os.RemoveAll(old)
-	return true, nil
-}
-
-// flutterHas reports whether old holds the Flutter app's data. Its bridge
-// writes settings.json only once a setting changes, so a phone whose user
-// changed none has providers and no settings: those move too, and the
-// settings are written here, the defaults with the app's own choices.
-func flutterHas(old string) bool {
-	for _, name := range []string{"settings.json", "providers", "rulesets", "stats.json"} {
-		if exists(filepath.Join(old, name)) {
-			return true
-		}
+	// rule-set caches and logs. This app writes its own. What could not move
+	// stays where it is, for a person to find, and is not deleted.
+	if !kept {
+		_ = os.RemoveAll(old)
 	}
-	return false
+	return true, nil
 }
 
 // readFlutterRules is the rules of the bridge's old list, if it is still there.

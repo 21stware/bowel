@@ -4,6 +4,7 @@ import (
 	"encoding/xml"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/oboo/moho/internal/settings"
@@ -50,13 +51,19 @@ func (p flutterPrefs) apply(s *settings.Settings) {
 	str("skin", &s.Skin)
 	str("appearance", &s.Appearance)
 	str("accent", &s.Accent)
+	// No color of the user's own there meant the skin's (the Flutter app's
+	// setSkin stored ""); here the settings hold the color itself (skinPick).
+	if sk := skinByID(s.Skin); p.values["accent"] == "" && p.values["skin"] != "" && sk.id == s.Skin {
+		s.Accent = sk.accent
+	}
 	str("borders", &s.Borders)
 	if v, ok := p.values["skinStill"]; ok {
 		s.SkinStill = v == "1"
 	}
 	if v := p.values["vpnExcluded"]; v != "" {
 		for _, pkg := range strings.Split(v, ",") {
-			if pkg = strings.TrimSpace(pkg); pkg != "" {
+			// Not twice, when a run cut short after the settings were written starts over.
+			if pkg = strings.TrimSpace(pkg); pkg != "" && !slices.Contains(s.VPNExcluded, pkg) {
 				s.VPNExcluded = append(s.VPNExcluded, pkg)
 			}
 		}
