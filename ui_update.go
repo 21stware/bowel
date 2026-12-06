@@ -20,6 +20,9 @@ import (
 // ---- What the update says ----
 
 func updateInstallHint() string {
+	if onAndroid {
+		return i18n.T("在浏览器里下载安装包，下载完点开安装", "Downloads the installer in the browser; open it to install")
+	}
 	return i18n.T("在后台下载并装好，期间网络不受影响；装好后再决定什么时候重启", "Downloads and installs in the background without touching the network; you choose when to restart")
 }
 
@@ -63,9 +66,12 @@ func (u *UI) updateLine() *updateLine {
 		}
 		switch up.Status {
 		case updateAvailable:
+			if updateHidden(up) {
+				return nil
+			}
 			return &updateLine{dot: "accent", percent: -1, text: fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version), open: open, tip: tip,
 				short: i18n.T("有新版本", "Update available"), detail: updateInstallHint(),
-				actions: []updateAction{{"update-start", i18n.T("升级", "Update"), updateInstallHint(), func() { go u.app.startUpdate() }}}}
+				actions: append([]updateAction{{"update-start", updateStartLabel(), updateInstallHint(), func() { go u.app.startUpdate() }}}, u.updateExtraActions(up)...)}
 		case updateReady:
 			return &updateLine{dot: "accent", percent: -1, text: fmt.Sprintf(i18n.T("%s 已就绪 · 重启以完成更新", "%s is ready · restart to finish"), up.Version), open: open, tip: tip,
 				short: i18n.T("重启以完成更新", "Restart to update"), detail: updateRestartHint(),
@@ -203,7 +209,7 @@ func (u *UI) updateRow(c *ui.Context, p *pal) {
 		}
 		optRow(c, p, title, desc, func() { log(); check() })
 	case up.Status == updateAvailable:
-		optRow(c, p, title, fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version)+"，"+updateInstallHint(), func() { log(); start(i18n.T("升级", "Update")) })
+		optRow(c, p, title, fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version)+"，"+updateInstallHint(), func() { log(); start(updateStartLabel()) })
 	case up.Status == updateReady:
 		optRow(c, p, title, fmt.Sprintf(i18n.T("新版本 %s 已装好，重启后生效。", "Version %s is installed and takes effect after a restart. "), up.Version)+updateRestartHint(), func() {
 			log()

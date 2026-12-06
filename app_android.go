@@ -56,6 +56,7 @@ func platformCore() string {
 // platformSetup makes the app's TUN Android's.
 func platformSetup(a *App) {
 	core.TunFD = 3
+	lockCore(a) // every listener asks for a login (app_android_listen.go)
 	osTun.installed = func(string) bool { return true }
 	osTun.needsRule = func(string) bool { return false }
 	osTun.install = func(string, string) error { return nil }

@@ -92,6 +92,17 @@ func (u *UI) lanBody(c *ui.Context, p *pal) {
 		}
 		copyLine(c, p, "lan-copy", "", t.LanAddr, u.toast)
 		ui.Text(c, fmt.Sprintf(i18n.T("端口 %d · HTTP 和 SOCKS5 用同一个端口", "Port %d · HTTP and SOCKS5 share one port"), t.Port)).FontSize(11).TextColor(p.mute)
+		if !onAndroid {
+			return
+		}
+		// A phone shares only with a login (droidlock.go): the devices fill it in.
+		user, pass, ok := lanLoginOf(u.shownSettings())
+		if !ok {
+			ui.Text(c, i18n.T("没有认证，还没共享：在设置 › 入站 › 认证里加一个用户名:密码", "No login, so not shared yet: add a user:password under Settings › Inbound › Authentication")).FontSize(12).TextColor(p.warn)
+			return
+		}
+		copyLine(c, p, "lan-user", i18n.T("用户名", "User"), user, u.toast)
+		copyLine(c, p, "lan-pass", i18n.T("密码", "Password"), pass, u.toast)
 	})
 }
 

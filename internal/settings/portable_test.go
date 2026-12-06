@@ -20,6 +20,7 @@ var machineKeys = []string{
 	"devNetOff", "devNetOffScenarios", "devNetExtra",
 	"extController", "extSecret",
 	"mcpPolicy", "tailnet", "toggleShortcut", "skinStill",
+	"vpnExcluded", "hideFromRecents", "noBootStart",
 }
 
 // portableKeys are the settings that travel. A new setting belongs in one

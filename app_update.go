@@ -54,6 +54,9 @@ type foundUpdate struct {
 	Notes   string
 	Date    time.Time
 	install func(ctx context.Context, progress func(done, total int64)) error
+	// open, when set, gets the update in place of install: on Android, the
+	// APK in the browser (app_update_apk.go).
+	open func()
 }
 
 // osUpdate is what installs updates. Tests replace it, so that they can
@@ -112,6 +115,9 @@ func (a *App) updateView() *UpdateView {
 // updateLoop looks for new versions for as long as the app runs. Builds
 // that cannot update themselves, as those of a package manager, never look.
 func (a *App) updateLoop() {
+	if platformUpdate != nil {
+		platformUpdate(a)
+	}
 	if !osUpdate.enabled() {
 		return
 	}
@@ -170,6 +176,11 @@ func (a *App) startUpdate() {
 		return
 	}
 	found := u.found
+	if found.open != nil {
+		u.mu.Unlock()
+		found.open()
+		return
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	u.status, u.percent, u.errText, u.cancel, u.done = updateDownloading, 0, "", cancel, done

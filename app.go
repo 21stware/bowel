@@ -213,6 +213,7 @@ func newApp() (*App, error) {
 		return nil, err
 	}
 	migrateData(data)
+	migrateFlutter(data) // Android: the Flutter app's, which this one updates
 	fresh := !exists(filepath.Join(data, "settings.json"))
 	st, err := settings.Open(data)
 	if err != nil {
@@ -430,6 +431,7 @@ func (a *App) start() {
 		}
 	}()
 	go a.loop()
+	platformStart(a) // Android: the tile, the notification, the VPN coming back
 	go a.updateLoop()
 	go a.webdavLoop()
 	go a.devLoop()
@@ -873,6 +875,7 @@ func (a *App) applyConfigKeep(keep, sameNodes bool) error {
 	a.mu.Unlock()
 	a.tests.Forget() // and the core has none of its results any more, but what carry holds
 	a.syncGateway()
+	a.tailnetApplied() // Android's built-in Tailscale (app_tailnet.go)
 	a.refresh()
 	return nil
 }
@@ -948,7 +951,7 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		Tun:     tun,
 		Guard:   a.guarding(s),
 		Gateway: a.gatewayOn(s), GatewayLAN: a.stunLAN(s), GatewayAddr: a.gatewayAddr(s),
-		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: a.probePort, Controller: a.core.ControllerFields(),
+		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: a.probePort, Controller: a.core.ControllerFields(), Finish: coreFinish,
 		Options: tunOptions(s, tun), Dev: dev, IPv6Usable: a.devEnv().IPv6.Usable, Imported: im, Devices: a.deviceRoutes(s),
 	})
 }
@@ -1399,7 +1402,12 @@ func (a *App) afterTakeover() error {
 func (a *App) setLan(on bool) error {
 	done := a.begin("lan")
 	defer done()
-	if _, err := a.settings.Update(func(s *settings.Settings) { s.AllowLan = on }); err != nil {
+	if _, err := a.settings.Update(func(s *settings.Settings) {
+		s.AllowLan = on
+		if on && onAndroid {
+			lanLogin(s) // a phone's shared port is never open to anyone (droidlock.go)
+		}
+	}); err != nil {
 		return err
 	}
 	return a.applyConfig()
@@ -1433,7 +1441,7 @@ func (a *App) setMode(mode string) error {
 		a.refresh()
 		return nil
 	}
-	if s := a.settings.Get(); !s.DevOff {
+	if s := a.settings.Get(); !s.DevOff || canTailnet && s.Tailnet.On {
 		// The mode is part of the rules then, so they are what changes.
 		dev := overlayOf(s, a.devEnv())
 		if !dev.Empty() {

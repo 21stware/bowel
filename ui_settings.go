@@ -852,11 +852,23 @@ func (u *UI) inboundSection(c *ui.Context, p *pal, s settings.Settings) {
 	lan := i18n.T("同一网络里的设备可以把 Bowel 当代理用", "Devices on the same network can use Bowel as their proxy")
 	if s.AllowLan && u.snap.Takeover.LanAddr != "" {
 		lan = i18n.T("其他设备连 ", "Other devices connect to ") + u.snap.Takeover.LanAddr
+		if user, pass, ok := lanLoginOf(s); ok && onAndroid {
+			lan += fmt.Sprintf(i18n.T("，用户名 %s，密码 %s", ", user %s, password %s"), user, pass)
+		}
+	}
+	if s.AllowLan && onAndroid && len(usersOf(s.Authentication)) == 0 {
+		// A phone shares only with a login (droidlock.go): say so, not "on".
+		lan = i18n.T("没有认证：手机不会共享给局域网。在下面的「认证」里加一个用户名:密码", "No login: the phone doesn't share with the LAN. Add a user:password under Authentication below")
 	}
 	optRow(c, p, i18n.T("允许局域网连接", "Allow LAN connections"), lan, func() {
 		on := s.AllowLan
 		if toggle(c.Key("lan"), p, &on).Label(i18n.T("允许局域网连接", "Allow LAN connections")).Changed() {
-			u.setOpt(func(s *settings.Settings) { s.AllowLan = on })
+			u.setOpt(func(s *settings.Settings) {
+				s.AllowLan = on
+				if on && onAndroid {
+					lanLogin(s) // as setLan: a phone's shared port is never open to anyone
+				}
+			})
 		}
 	})
 	optWide(c, p, i18n.T("允许的地址", "Allowed addresses"), i18n.T("只有这些网段的设备能连，如 192.168.0.0/16", "Only devices in these networks may connect, as 192.168.0.0/16"), func() {

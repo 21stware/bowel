@@ -109,6 +109,9 @@ type Input struct {
 	Orders     map[string][]string
 	ProbePort  int
 	Controller map[string]any
+	// Finish, when set, changes the finished config last: Android locks
+	// its listeners there (app_android_listen.go).
+	Finish func(cfg map[string]any) error
 
 	// Dev keeps the machine's own networks off the proxy; see devnet.
 	Dev devnet.Overlay
@@ -587,6 +590,11 @@ func BuildConfig(in Input) ([]byte, error) {
 		cfg["dns"] = dns
 	}
 	nodeDNS(cfg["dns"].(map[string]any), o)
+	if in.Finish != nil {
+		if err := in.Finish(cfg); err != nil {
+			return nil, err
+		}
+	}
 	return yaml.Marshal(cfg)
 }
 
