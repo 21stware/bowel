@@ -131,7 +131,7 @@ func (u *UI) provPhoneItem(c *ui.Context, p *pal, pv ProviderView) {
 			case counts.untested == total:
 				word = nodesCount(total)
 			}
-			ui.Text(c, word).FontSize(14).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
+			cellNum(c, word, 14, p.mute).Shrink(0)
 			phoneChevron(c, p.faint, false)
 		})
 		if us := pv.Usage; us != nil && us.Total > 0 {
@@ -154,7 +154,7 @@ func (u *UI) provPhoneItem(c *ui.Context, p *pal, pv ProviderView) {
 			ui.Text(c, line).FontSize(13).TextColor(p.mute).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 			if left != "" {
 				ui.Spacer(c)
-				ui.Text(c, left).FontSize(13).FontFeatures("tnum").TextColor(col).NoWrap().Shrink(0)
+				cellNum(c, left, 13, col).Shrink(0)
 			}
 		})
 	})
@@ -377,7 +377,7 @@ func (u *UI) provPhoneMeta(c *ui.Context, p *pal, pv ProviderView, busy bool) {
 		labels[i] = provAutoWord(h)
 	}
 	id := pv.ID
-	provPhonePill(c, p, "auto:"+id, i18n.T("自动更新", "Auto-update"), labels, max(0, slices.Index(hours, pv.AutoUpdate)), func(i int) {
+	provPhonePill(c, p, "auto:"+id, i18n.T("自动更新", "Auto-update"), labels, max(0, slices.Index(hours, pv.AutoUpdate)), nil, func(i int) {
 		h := hours[i]
 		if u.app != nil {
 			u.do(func() error { return u.app.setAutoUpdate(id, h) })
@@ -511,6 +511,14 @@ func (u *UI) provPhoneNodes(c *ui.Context, p *pal, pv ProviderView, nodes []Node
 	pr.drawn = pr.group
 	rows := u.provRowsOf(pv, nodes)
 	shown := u.provShown(rows)
+	// Sorted by a number the tests change (a delay), the nodes hold still
+	// under a finger, as the desktop's connections under the pointer. Not
+	// in groups, whose order the rows' places make.
+	sig := fmt.Sprint(pv.ID, pr.q, pr.states, pr.regions, pr.sortCol, pr.sortDir, pr.drawn)
+	if pr.hold && sig == pr.heldSig && pr.sortCol != "" && pr.drawn == "" {
+		shown = holdOrder(shown, pr.held, func(r provNode) string { return r.n.Name })
+	}
+	pr.held, pr.heldSig = shown, sig
 	ws := provKeywords(pr.q)
 	var counts provCount
 	regions := map[string]int{}
@@ -553,21 +561,28 @@ func (u *UI) provPhoneNodes(c *ui.Context, p *pal, pv ProviderView, nodes []Node
 					}
 					u.provMulti(c, p, "regions", i18n.T("全部地区", "All regions"), -1, &pr.regOpen, &pr.regions, rgOpts)
 				}
-				groups := []string{"", "place", "proto", "ms"}
-				gl := provGroupWords()
-				if len(gl) == len(groups) {
-					provPhonePill(c, p, "group", i18n.T("分组", "Group"), gl, max(0, slices.Index(groups, pr.group)), func(i int) { pr.group = groups[i] })
-				} else {
-					u.provGroupSelect(c, p)
-				}
+				// The sort before the grouping, in sight at a phone's width:
+				// sorted by a column, its arrow follows its name, in ink, as
+				// on the desktop's head.
 				sorts := []string{"", "name", "place", "delay", "ping", "proto", "hist", "use"}
 				sl := []string{i18n.T("来源顺序", "Source order"), i18n.T("节点名", "Name"), i18n.T("出口位置", "Exit location"), i18n.T("延迟", "Delay"), "Ping", i18n.T("协议", "Protocol"), i18n.T("最近 12 次", "Last 12"), i18n.T("正在用", "In use by")}
-				provPhonePill(c, p, "sort", i18n.T("排序", "Sort"), sl, max(0, slices.Index(sorts, pr.sortCol)), func(i int) {
+				var mark func()
+				if pr.sortCol != "" {
+					mark = func() { sortMark(c, pr.sortDir > 0, p.ink) }
+				}
+				provPhonePill(c, p, "sort", i18n.T("排序", "Sort"), sl, max(0, slices.Index(sorts, pr.sortCol)), mark, func(i int) {
 					pr.sortCol, pr.sortDir = sorts[i], 1
 					if sorts[i] == "" {
 						pr.sortDir = 0
 					}
 				})
+				groups := []string{"", "place", "proto", "ms"}
+				gl := provGroupWords()
+				if len(gl) == len(groups) {
+					provPhonePill(c, p, "group", i18n.T("分组", "Group"), gl, max(0, slices.Index(groups, pr.group)), nil, func(i int) { pr.group = groups[i] })
+				} else {
+					u.provGroupSelect(c, p)
+				}
 				if len(pr.states) > 0 || len(pr.regions) > 0 || pr.q != "" {
 					link(c.Key("clear"), p, i18n.T("清除", "Clear"), func() { pr.states, pr.regions, pr.q = nil, nil, "" })
 				}
@@ -586,7 +601,12 @@ func (u *UI) provPhoneNodes(c *ui.Context, p *pal, pv ProviderView, nodes []Node
 	case len(shown) == 0:
 		ui.Text(c, i18n.T("没有符合条件的节点。", "No node matches.")).FontSize(14).TextColor(p.mute).Padding(space3, phoneX)
 	}
-	ui.Column(c.Key("nodes")).Children(func() {
+	nodesCol := ui.Column(c.Key("nodes"))
+	if hold := len(shown) > 0 && nodesCol.Hovered(); hold != pr.hold {
+		pr.hold = hold
+		c.Invalidate()
+	}
+	nodesCol.Children(func() {
 		last := "\x00"
 		for i, r := range shown {
 			if pr.drawn != "" {
@@ -622,7 +642,10 @@ func (u *UI) provPhoneNodes(c *ui.Context, p *pal, pv ProviderView, nodes []Node
 func (u *UI) provPhoneNode(c *ui.Context, p *pal, r provNode) {
 	pr := &u.prov
 	n := r.n
-	row := ui.Row(c.Key(n.Name)).MinHeight(phoneRowH).Padding(space1, phoneX, space1, space1).Gap(space1).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2)
+	row := tableRowRule(ui.Row(c.Key(n.Name)).MinHeight(phoneRowH).Padding(space1, phoneX, space1, space1).Gap(space1).AlignItems(ui.Center), p)
+	cut := false
+	// A name cut short shows whole on a long press of its row.
+	defer func() { u.holdFull(row, cut, n.Display) }()
 	if b := row.Bounds(); !r.hidden && b.H > 0 && b.Y < pr.view.Y+pr.view.H && b.Y+b.H > pr.view.Y {
 		u.see(n.Name, u.route("default").Main.URL)
 		u.seePing(n.Name)
@@ -652,10 +675,11 @@ func (u *UI) provPhoneNode(c *ui.Context, p *pal, r provNode) {
 				if pr.drawn != "place" && !r.hidden {
 					flagBadge(c, p, nodeFlag(n), 14)
 				}
-				name := ui.Text(c, n.Display).FontSize(15).FontWeight(700).TextColor(p.ink).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+				name := cellClip(ui.Text(c, n.Display).FontSize(15).FontWeight(700).TextColor(p.ink).Shrink(1).MinWidth(0), n.Display)
 				if r.hidden {
 					name.FontWeight(500).TextColor(p.mute)
 				}
+				cut = name.Truncated()
 				if n.MissingDialer != "" {
 					ui.Text(c, fmt.Sprintf(i18n.T("经 %s", "via %s"), n.MissingDialer)).FontSize(12).TextColor(p.signal).NoWrap().Shrink(0)
 				}
@@ -666,7 +690,7 @@ func (u *UI) provPhoneNode(c *ui.Context, p *pal, r provNode) {
 				case p.timedOut(n.Delay, n.Tested):
 					failTag(c, p, fmtDelay(n), 12)
 				default:
-					ui.Text(c, fmtDelay(n)).FontSize(14).FontWeight(600).FontFeatures("tnum").TextColor(delayColor(p, n.Delay, n.Tested)).NoWrap()
+					cellNum(c, fmtDelay(n), 14, delayColor(p, n.Delay, n.Tested)).FontWeight(600)
 				}
 			})
 			if r.hidden {
@@ -680,7 +704,7 @@ func (u *UI) provPhoneNode(c *ui.Context, p *pal, r provNode) {
 				}
 				if !n.Composite && n.Ping > 0 {
 					ui.Text(c, "· Ping").FontSize(13).TextColor(p.mute).NoWrap().Shrink(0)
-					ui.Text(c, fmtMs(n.Ping, true)).FontSize(13).FontWeight(600).TextColor(delayColor(p, n.Ping, true)).NoWrap().Shrink(0)
+					cellNum(c, fmtMs(n.Ping, true), 13, delayColor(p, n.Ping, true)).FontWeight(600).Shrink(0)
 				}
 				ui.Spacer(c)
 				if len(n.History) > 0 {
@@ -732,7 +756,8 @@ func provPhoneBtn(c *ui.Context, p *pal, label string, menu bool) ui.Element {
 
 // provPhonePill is a choice as the desktop's selects draw it (自动更新 ·
 // 每 12 小时 ⌄), a finger's height; pressed, its choices in a sheet.
-func provPhonePill(c *ui.Context, p *pal, key, title string, labels []string, sel int, set func(int)) {
+// mark, when given, follows the choice (the sort's arrow).
+func provPhonePill(c *ui.Context, p *pal, key, title string, labels []string, sel int, mark func(), set func(int)) {
 	open := phoneSheetOpen("pill:" + key)
 	cur := ""
 	if sel >= 0 && sel < len(labels) {
@@ -746,6 +771,9 @@ func provPhonePill(c *ui.Context, p *pal, key, title string, labels []string, se
 	b.OnClick(func() { *open = true }).Children(func() {
 		ui.Text(c, title).FontSize(13).TextColor(p.mute).NoWrap()
 		ui.Text(c, cur).FontSize(14).FontWeight(600).TextColor(p.ink).NoWrap()
+		if mark != nil {
+			mark()
+		}
 		chevron(c, p.mute, false)
 	})
 	opts := make([]phoneOpt, len(labels))

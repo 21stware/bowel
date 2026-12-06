@@ -44,15 +44,21 @@ type providersUI struct {
 	usedW float32 // how wide the nodes' 正在用 column was, the frame before
 
 	// The node table: what it shows of the chosen provider.
-	q        string          // keywords, comma separated: a node matching any shows
-	states   map[string]bool // the states shown; none means all
-	regions  map[string]bool // the countries shown (their codes, "" unknown); none means all
-	stOpen   bool            // the states' options are open
-	regOpen  bool            // the regions'
-	sortCol  string          // the column the rows are sorted by, "" their source's order
-	sortDir  int             // 1 up, -1 down
-	group    string          // "", "place", "proto" or "ms"
-	drawn    string          // the grouping the table builds with this pass (provTable)
+	q       string          // keywords, comma separated: a node matching any shows
+	states  map[string]bool // the states shown; none means all
+	regions map[string]bool // the countries shown (their codes, "" unknown); none means all
+	stOpen  bool            // the states' options are open
+	regOpen bool            // the regions'
+	sortCol string          // the column the rows are sorted by, "" their source's order
+	sortDir int             // 1 up, -1 down
+	group   string          // "", "place", "proto" or "ms"
+	drawn   string          // the grouping the table builds with this pass (provTable)
+	// The phone's nodes as they were last shown, what they were sorted and
+	// filtered by, and whether a finger is on them: while it is, a sort by
+	// delay keeps their order as the tests come in (holdOrder).
+	held     []provNode
+	heldSig  string
+	hold     bool
 	shut     map[string]bool // the groups folded, by group and key
 	tid      string          // the route whose main target the delays are of; "" the default
 	testOpen bool            // 测速's targets are open

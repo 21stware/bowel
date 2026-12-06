@@ -341,7 +341,10 @@ func msToggle(set map[string]bool, x string, all []string) map[string]bool {
 // The table's columns: their widths, or how they grow.
 var (
 	provColW    = []float32{18, 0, 0, 92, 76, 52, 72, 0}
-	provColGrow = []float32{0, 1.5, 1.1, 0, 0, 0, 0, 1}
+	provColGrow = []float32{0, 2, 1.1, 0, 0, 0, 0, 1}
+	// provColMin is the least a column that grows keeps: the node's name
+	// leads, so a narrow window cuts the place and the routes first.
+	provColMin = []float32{0, 110, 0, 0, 0, 0, 0, 0}
 )
 
 func provCols(c *ui.Context, cells ...func()) {
@@ -350,7 +353,7 @@ func provCols(c *ui.Context, cells ...func()) {
 		if provColW[i] > 0 {
 			e.Width(provColW[i]).Shrink(0)
 		} else {
-			e.Grow(provColGrow[i]).Basis(0)
+			e.Grow(provColGrow[i]).Basis(0).MinWidth(provColMin[i])
 		}
 		if i == 5 || i == 6 {
 			e.Justify(ui.End)
@@ -418,9 +421,10 @@ func (u *UI) provTable(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView)
 	// The head: a tick for all, and columns to sort by.
 	head := func(col, label string, end bool) func() {
 		return func() {
-			b := ui.ButtonBase(c.Key("h:" + col)).Row().Gap(4).AlignItems(ui.Center).Label(label)
 			on := pr.sortCol == col
-			b.OnClick(func() {
+			// A click orders by the column, a second reverses it, a
+			// third goes back to the source's order.
+			tableSortHead(c, p, "h:"+col, label, on, pr.sortDir > 0, true, end, func() {
 				switch {
 				case !on:
 					pr.sortCol, pr.sortDir = col, 1
@@ -429,34 +433,14 @@ func (u *UI) provTable(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView)
 				default:
 					pr.sortCol, pr.sortDir = "", 0
 				}
-			}).Children(func() {
-				col := p.mute
-				if on || b.Hovered() {
-					col = p.ink
-				}
-				ui.Text(c, label).FontSize(10.5).FontWeight(600).LetterSpacing(.6).TextColor(col).NoWrap().Shrink(1)
-				arrow := "↕"
-				switch {
-				case on && pr.sortDir > 0:
-					arrow = "↑"
-				case on:
-					arrow = "↓"
-				}
-				a := ui.Text(c, arrow).FontSize(10).TextColor(p.faint)
-				if on {
-					a.TextColor(p.ink)
-				}
-			})
-			if end {
-				b.Justify(ui.End)
-			}
+			}).Grow(1)
 		}
 	}
 	delayHead := i18n.T("延迟", "Delay")
 	if pr.tid != "" {
 		delayHead = u.route(pr.tid).Name
 	}
-	ui.Row(c.Key("head")).Gap(12).Margin(0, 26).Padding(6, 4).BorderWidth(1, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+	tableHeadRule(ui.Row(c.Key("head")).Gap(12).Margin(0, 26).Padding(tableHeadTop, 4, tableHeadBottom, 4), p).Children(func() {
 		provCols(c,
 			func() { u.provManyCheck(c, p, "all", shown) },
 			head("name", i18n.T("节点", "Node"), false), head("place", i18n.T("出口位置", "Exit location"), false), head("proto", i18n.T("协议", "Protocol"), false),
@@ -718,7 +702,7 @@ func (u *UI) provGroupRow(c *ui.Context, p *pal, key string, members []provNode)
 func (u *UI) provNodeRow(c *ui.Context, p *pal, pv ProviderView, r provNode) {
 	pr := &u.prov
 	n := r.n
-	row := ui.Row(c.Key(n.Name)).Gap(12).Padding(7, 4).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2)
+	row := tableRowRule(ui.Row(c.Key(n.Name)).Gap(12).Padding(tableRowY, 4).AlignItems(ui.Center), p)
 	// Every row is laid out, however many: only those the list has room
 	// for are on screen, as the last frame placed them. A frame that is
 	// the first to lay a row out marks it a frame later, which a shown
@@ -757,7 +741,12 @@ func (u *UI) provNodeRow(c *ui.Context, p *pal, pv ProviderView, r provNode) {
 				if pr.drawn != "place" && !r.hidden {
 					flagBadge(c, p, nodeFlag(n), 14)
 				}
-				name := ui.Text(c, n.Display).FontSize(12.5).FontWeight(700).TextColor(p.ink).MaxLines(1).Shrink(1).Tooltip(provStateWord(r.st))
+				name := ui.Text(c, n.Display).FontSize(12.5).FontWeight(700).TextColor(p.ink).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
+				if tip := provStateWord(r.st); name.Truncated() {
+					name.Tooltip(n.Display + " · " + tip)
+				} else {
+					name.Tooltip(tip)
+				}
 				if r.hidden {
 					name.FontWeight(500).TextColor(p.mute)
 				}
@@ -770,9 +759,11 @@ func (u *UI) provNodeRow(c *ui.Context, p *pal, pv ProviderView, r provNode) {
 					dash()
 					return
 				}
-				place := ui.Text(c, placeName(n)).FontSize(12).TextColor(p.ink2).MaxLines(1).Shrink(1)
+				place := ui.Text(c, placeName(n)).FontSize(12).TextColor(p.ink2).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
 				if net := exitNet(n.Where); net != "" {
 					place.Tooltip(net)
+				} else if place.Truncated() {
+					place.Tooltip(placeName(n))
 				}
 				locTag(c, p, n.Where.Source)
 			},
@@ -781,7 +772,7 @@ func (u *UI) provNodeRow(c *ui.Context, p *pal, pv ProviderView, r provNode) {
 					dash()
 					return
 				}
-				ui.Text(c, n.Type).FontSize(12).TextColor(p.mute).MaxLines(1)
+				cellClip(ui.Text(c, n.Type).FontSize(12).TextColor(p.mute), n.Type)
 			},
 			func() {
 				if r.hidden || len(n.History) == 0 {
@@ -797,7 +788,7 @@ func (u *UI) provNodeRow(c *ui.Context, p *pal, pv ProviderView, r provNode) {
 				case n.Composite:
 					ui.Text(c, "—").FontSize(12).TextColor(p.faint).Tooltip(i18n.T("复合节点不测 Ping：流量先到入口，Ping 落地测不到它走的路。看右边的延迟", "A composite node has no ping: its traffic goes to the entry first, which a ping of the landing doesn't measure. See the delay"))
 				default:
-					ui.Text(c, fmtMs(n.Ping, n.Ping > 0)).FontSize(12).FontWeight(600).TextColor(delayColor(p, n.Ping, n.Ping > 0)).NoWrap()
+					cellNum(c, fmtMs(n.Ping, n.Ping > 0), 12, delayColor(p, n.Ping, n.Ping > 0)).FontWeight(600)
 				}
 			},
 			func() {
@@ -807,7 +798,7 @@ func (u *UI) provNodeRow(c *ui.Context, p *pal, pv ProviderView, r provNode) {
 				case p.timedOut(n.Delay, n.Tested):
 					failTag(c, p, fmtDelay(n), 11)
 				default:
-					ui.Text(c, fmtDelay(n)).FontSize(12).FontWeight(600).TextColor(delayColor(p, n.Delay, n.Tested)).NoWrap()
+					cellNum(c, fmtDelay(n), 12, delayColor(p, n.Delay, n.Tested)).FontWeight(600)
 				}
 			},
 			func() {
