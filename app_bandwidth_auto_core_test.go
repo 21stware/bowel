@@ -16,6 +16,7 @@ import (
 	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
+	"github.com/oboo/moho/internal/speed"
 )
 
 // throttledExit is exitTo with the way back held to bytesPerSec: a node
@@ -75,7 +76,11 @@ func throttledExit(t *testing.T, upstream string, bytesPerSec int) (port int, do
 // back on its automatic choice.
 func TestDownloadPickEndToEnd(t *testing.T) {
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/204" {
+		// Only the download is endless. Every exit leads here whatever the
+		// CONNECT asked for, so the core's own health checks (a HEAD to
+		// cp.cloudflare.com/generate_204) land here too: a HEAD's body is
+		// thrown away without an error, and the loop below would never end.
+		if r.URL.Path != "/down" || r.Method != http.MethodGet {
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
@@ -194,9 +199,12 @@ func TestDownloadPickEndToEnd(t *testing.T) {
 	pick = again
 
 	// The pick goes down: back on the automatic group, which leaves it out.
+	// It takes speed.DownAfter failed tests in a row to read as down.
 	fastDown.Store(true)
-	if err := a.testRoute(ctx, "media"); err != nil {
-		t.Fatal(err)
+	for range speed.DownAfter {
+		if err := a.testRoute(ctx, "media"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	a.refresh() // and one more: a select the core dropped is sent again
 	a.refresh()
