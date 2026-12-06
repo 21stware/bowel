@@ -103,7 +103,7 @@ func phoneCellName(id string) string {
 
 // phoneHeroH is the controls' cell: the group, the exit, the mode, and
 // the switches of the takeover and of TUN.
-const phoneHeroH = 260
+const phoneHeroH = 244
 
 // A cell's head on the board (its kicker), and a group's line in 分组策略:
 // the board is laid out by them, so that each cell is as tall as what it
@@ -232,6 +232,7 @@ func (u *UI) homePhone(c *ui.Context, p *pal) {
 	})
 	u.phoneStateSheet(c, p)
 	u.phoneHeroSheet(c, p)
+	u.phoneModeSheet(c, p)
 }
 
 // phoneCellNormal is what cell id shows on the board, at r's size.
@@ -363,52 +364,95 @@ func (u *UI) phoneHeroNormal(c *ui.Context, p *pal) {
 	rid := u.phoneHeroRoute()
 	headline, ex, ok, bad := u.heroHeadline(rid)
 	ui.Column(c).Fill().Children(func() {
-		ui.Column(c).Padding(0, phoneX, space3, phoneX).Gap(space1).Children(func() {
-			// Whose exit, and on its right what is wrong and the change of
-			// node: the exit's line below is the name's and its delay's alone.
+		ui.Column(c).Padding(0, phoneX, space2, phoneX).Children(func() {
+			// Whose exit, and on its right what is wrong and the mode: the
+			// exit below is the cell's one big thing.
 			ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
 				u.phoneHeroGroup(c, p, rid)
 				ui.Spacer(c)
 				u.phoneIssueChip(c, p)
-				u.phoneSwapButton(c, p, rid)
+				u.phoneModeChip(c, p)
 			})
-			ui.Row(c).Gap(space2).MinHeight(phoneTap).AlignItems(ui.Center).Children(func() {
+			// The exit: its name and its delay, large; a press anywhere on
+			// it changes the node, which the line under the name says.
+			swap, swapLabel, swapName := u.phoneSwap(rid)
+			row := ui.ButtonBase(c.Key("pick-node")).Row().MinHeight(68).Padding(space2, space3).Margin(0, -space3).Gap(space3).
+				AlignItems(ui.Center).Radius(p.r(12))
+			if swap {
+				row.Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), swapName)).OnClick(func() { u.phoneOpenCell("routes", rid) })
+				if row.Pressed() {
+					row.Background(p.hair2)
+				}
+			}
+			row.Children(func() {
 				col := p.ink
 				if bad {
 					col = p.signal
 				} else if !ok {
 					col = p.ink2
 				}
-				// The exit's name is the one the strip and the open controls
-				// show: it flies between them (share).
-				u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
-					text := func() {
-						shimmer(disp(ui.Text(c, headline), p).FontSize(22).FontWeight(700).LetterSpacing(-.3).TextColor(col).SingleLine().Ellipsis("…").Grow(1).Shrink(1).Basis(0).MinWidth(0), u.pending("node:"+rid), p)
+				ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
+					// The exit's name is the one the strip and the open
+					// controls show: it flies between them (share).
+					u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
+						text := func() {
+							shimmer(disp(ui.Text(c, headline), p).FontSize(26).FontWeight(700).LetterSpacing(-.4).TextColor(col).SingleLine().Ellipsis("…").Grow(1).Shrink(1).Basis(0).MinWidth(0), u.pending("node:"+rid), p)
+						}
+						if ok {
+							return flagged(c, p, ex, 26, text)
+						}
+						return ui.Row(c).Children(text)
+					}).Shrink(1).MinWidth(0)
+					if swap {
+						ui.Text(c, swapLabel).FontSize(13).FontWeight(500).TextColor(p.mute).SingleLine().Ellipsis("…")
 					}
-					if ok {
-						return flagged(c, p, ex, 22, text)
-					}
-					return ui.Row(c).Children(text)
-				}).Grow(1).Shrink(1).Basis(0).MinWidth(0)
+				})
 				if ok && ex.Tested {
 					if p.timedOut(ex.Delay, ex.Tested) {
-						failTag(c, p, fmtDelay(ex), 13)
+						failTag(c, p, fmtDelay(ex), 14)
 					} else {
-						ui.RichText(c, ui.Span{Text: fmt.Sprint(ex.Delay), Size: 17, Weight: 700, Color: delayColor(p, ex.Delay, ex.Tested)},
-							ui.Span{Text: " ms", Size: 12, Color: p.mute}).FontFeatures("tnum").NoWrap()
+						ui.RichText(c, ui.Span{Text: fmt.Sprint(ex.Delay), Size: 22, Weight: 700, Color: delayColor(p, ex.Delay, ex.Tested)},
+							ui.Span{Text: " ms", Size: 13, Color: p.mute}).FontFeatures("tnum").NoWrap()
 					}
 				}
-			})
-			modes := []string{"rule", "global", "direct"}
-			labels := []string{panelModeWord("rule"), panelModeWord("global"), panelModeWord("direct")}
-			phoneSeg(c, p, modes, labels, u.snap.Mode, u.pending("mode"), func(m string) {
-				if u.app != nil {
-					u.do(func() error { return u.app.setMode(m) })
+				if swap {
+					phoneChevron(c, p.faint, false)
 				}
 			})
 		})
 		u.phoneMasterRow(c, p)
 		u.phoneTunRow(c, p)
+	})
+}
+
+// phoneModeChip is the mode, on the controls' first line: a press opens
+// the three with what each does (phoneModeSheet). The mode is changed
+// seldom, so it takes a word rather than a row of its own.
+func (u *UI) phoneModeChip(c *ui.Context, p *pal) {
+	m := u.snap.Mode
+	word := panelModeWord(m)
+	k := ui.ButtonBase(c.Key("mode-chip")).Row().Height(32).Padding(0, 12).Gap(6).Radius(p.r(16)).AlignItems(ui.Center).Shrink(0).
+		Background(p.hair2).Label(i18n.T("模式", "Mode") + " · " + word).OnClick(func() { u.phone.modePick = true })
+	if k.Pressed() {
+		k.Background(p.hair)
+	}
+	k.Children(func() {
+		shimmer(p.word(c, word).FontSize(13).FontWeight(600).TextColor(p.ink).NoWrap(), u.pending("mode"), p)
+		chevron(c, p.mute, false)
+	})
+}
+
+// phoneModeSheet chooses the mode: rule, global, direct, each with what
+// it does.
+func (u *UI) phoneModeSheet(c *ui.Context, p *pal) {
+	var opts []phoneOpt
+	for _, m := range []string{"rule", "global", "direct"} {
+		opts = append(opts, phoneOpt{ID: m, Label: panelModeWord(m), Sub: u.modeNoteNow(m)})
+	}
+	phonePick(c, p, &u.phone.modePick, i18n.T("模式", "Mode"), opts, u.snap.Mode, func(m string) {
+		if m != u.snap.Mode && u.app != nil {
+			u.do(func() error { return u.app.setMode(m) })
+		}
 	})
 }
 
@@ -478,12 +522,23 @@ func (u *UI) phoneHeroGroup(c *ui.Context, p *pal, rid string) {
 // mode, where no exit is used; for a group other than 其他流量 it names
 // the group, so that it isn't taken for the one most traffic uses.
 func (u *UI) phoneSwapButton(c *ui.Context, p *pal, rid string) {
-	if u.snap.Mode == "direct" {
+	swap, label, name := u.phoneSwap(rid)
+	if !swap {
 		return
+	}
+	phoneBtnSmall(c.Key("pick-node"), p, label).Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), name)).
+		OnClick(func() { u.phoneOpenCell("routes", rid) })
+}
+
+// phoneSwap is whether the exit of group rid may be changed from the
+// controls, the words that say so, and the group's name.
+func (u *UI) phoneSwap(rid string) (bool, string, string) {
+	if u.snap.Mode == "direct" {
+		return false, "", ""
 	}
 	r := u.route(rid)
 	if r.Direct && (!routes.ChoosesExit(rid) || u.snap.Imported != nil) {
-		return
+		return false, "", ""
 	}
 	label := i18n.T("换节点", "Change node")
 	if rid != routes.Default {
@@ -492,8 +547,7 @@ func (u *UI) phoneSwapButton(c *ui.Context, p *pal, rid string) {
 			label = i18n.T("换此组节点", "Change its node")
 		}
 	}
-	phoneBtnSmall(c.Key("pick-node"), p, label).Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), r.Name)).
-		OnClick(func() { u.phoneOpenCell("routes", rid) })
+	return true, label, r.Name
 }
 
 // phoneMasterRow is the switch that takes over, a row of its own: the whole

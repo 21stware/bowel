@@ -46,6 +46,8 @@ type phoneUI struct {
 	router *ui.Router
 	// heroPick: the sheet choosing the group whose exit the home shows.
 	heroPick bool
+	// modePick: the sheet choosing the mode (phoneModeChip).
+	modePick bool
 	// open is the home's cell open, "" for none, and want that one is:
 	// home.x, which says it, as on the desktop's board, as the last frame
 	// had it (ui_phone_home.go).

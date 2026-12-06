@@ -25,7 +25,7 @@ func TestPhoneHomeBoard(t *testing.T) {
 		}
 	}
 	m := u.phone.cells["map"]
-	if m.H < 140 || u.phone.cells["hero"].Y+u.phone.cells["hero"].H > 800 {
+	if m.H < phoneMapMin || u.phone.cells["hero"].Y+u.phone.cells["hero"].H > 800 {
 		t.Fatalf("board doesn't fit one screen: %v", u.phone.cells)
 	}
 	board := u.phone.board
@@ -466,4 +466,29 @@ func TestPhoneMapGrows(t *testing.T) {
 		t.Fatalf("folding, the pane is %v at once (board %v, page %v)", h, from, to)
 	}
 	actPhoneSettle(tt)
+}
+
+// TestPhoneModeChip: the mode is a chip on the controls' first line; a
+// press opens the three modes, each with what it does.
+func TestPhoneModeChip(t *testing.T) {
+	u := fixtureUI()
+	u.snap.Mode = "rule"
+	tt := ui.NewTester(u.view, 390, 800)
+	tt.SetInsets(32, 0, 16, 0)
+	actPhoneSettle(tt)
+	r, ok := tt.Find("规则")
+	if !ok {
+		t.Fatalf("no mode chip: %q", tt.Texts())
+	}
+	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	actPhoneSettle(tt)
+	if !u.phone.modePick {
+		t.Fatal("a press on the chip didn't open the modes")
+	}
+	shot(t, tt, "phone-mode-sheet")
+	for _, m := range []string{"rule", "global", "direct"} {
+		if !tt.HasText(panelModeWord(m)) || !tt.HasText(u.modeNoteNow(m)) {
+			t.Errorf("the sheet lacks %s or what it does: %q", m, tt.Texts())
+		}
+	}
 }
