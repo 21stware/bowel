@@ -306,6 +306,7 @@ func (u *UI) narrowEntry(c *ui.Context, p *pal, r RouteView, sel string) ui.Elem
 				if r.Locked {
 					lockMark(c, p, r, 11)
 				}
+				u.draftMark(c, p, rid)
 			})
 			exit := func(c *ui.Context) ui.Element {
 				word, col := u.exitWord(r), p.mute
@@ -746,6 +747,9 @@ func (u *UI) setPolicyType(rid, key string) {
 	default:
 		cur := u.route(rid).Node
 		u.home.region, u.home.query, u.home.picking = "", "", ""
+		if key != routes.ModeOrder {
+			u.undraftMode(rid) // another strategy than the one its draft switches to
+		}
 		u.changeRouting(func(s *settings.Settings) {
 			s.Routing.ChangePolicy(rid, func(q *routes.Policy) { q.Direct = false })
 			s.Routing.SetStrategy(rid, key, cur)
@@ -803,9 +807,12 @@ func (u *UI) groupPolicyTab(c *ui.Context, p *pal, r RouteView, w float32) {
 	}
 	if q.Direct {
 		u.detailScroll(ui.Scroll(c.Key("pol:"+rid)).Grow(1).Basis(0).MinHeight(0).Padding(0, 0, space2, 0)).Children(lead)
+		u.draftBar(c, p, rid)
 		return
 	}
 	u.nodePicker(c, p, rid, w, lead)
+	// Under the nodes, where it stays as they scroll.
+	u.draftBar(c, p, rid)
 }
 
 // groupRulesTab is the detail's 分组规则: the group's services, each going
@@ -1008,14 +1015,14 @@ func (u *UI) regionMenu(c *ui.Context, p *pal, rid string, q routes.Policy) scop
 	}
 	label := pickedWord(q.Regions, func(s string) string { return s }, i18n.T("全部", "All"), i18n.T("%d 个", "%d"))
 	return scopeField{key: "regions-menu", label: i18n.T("地区", "Where"), value: label, set: len(q.Regions) > 0,
-		reset: func() { u.changePolicy(rid, func(q *routes.Policy) { q.Regions = nil }) },
+		reset: func() { u.draftPolicy(rid, func(q *routes.Policy) { q.Regions = nil }) },
 		build: func(m *ui.Menu) {
 			if m.Item(i18n.T("全部地区", "All regions")).ID("all").Radio(len(q.Regions) == 0).Chosen() {
-				u.changePolicy(rid, func(q *routes.Policy) { q.Regions = nil })
+				u.draftPolicy(rid, func(q *routes.Policy) { q.Regions = nil })
 			}
 			item := func(r string) {
 				if m.Item(r).ID("r:" + r).Checked(slices.Contains(q.Regions, r)).Trailing(fmt.Sprint(inRange(r))).Chosen() {
-					u.changePolicy(rid, func(q *routes.Policy) { q.Regions = toggled(q.Regions, r) })
+					u.draftPolicy(rid, func(q *routes.Policy) { q.Regions = toggled(q.Regions, r) })
 				}
 			}
 			for i, group := range [][]string{common, rest} {
@@ -1050,10 +1057,10 @@ func (u *UI) providerMenu(c *ui.Context, p *pal, rid string, q routes.Policy) sc
 		label = fmt.Sprintf(i18n.T("除了 %s", "All but %s"), label)
 	}
 	return scopeField{key: "providers-menu", label: i18n.T("来源", "From"), value: label, set: len(q.Providers) > 0,
-		reset: func() { u.changePolicy(rid, func(q *routes.Policy) { q.Providers, q.ExceptProviders = nil, false }) },
+		reset: func() { u.draftPolicy(rid, func(q *routes.Policy) { q.Providers, q.ExceptProviders = nil, false }) },
 		build: func(m *ui.Menu) {
 			if m.Item(i18n.T("全部来源", "All sources")).ID("all").Radio(len(q.Providers) == 0).Chosen() {
-				u.changePolicy(rid, func(q *routes.Policy) { q.Providers, q.ExceptProviders = nil, false })
+				u.draftPolicy(rid, func(q *routes.Policy) { q.Providers, q.ExceptProviders = nil, false })
 			}
 			m.Separator()
 			for _, pv := range u.snap.Providers {
@@ -1062,7 +1069,7 @@ func (u *UI) providerMenu(c *ui.Context, p *pal, rid string, q routes.Policy) sc
 				}
 				id := pv.ID
 				if m.Item(pv.Name).ID("p:" + id).Checked(slices.Contains(q.Providers, id)).Trailing(fmt.Sprint(inRange(id))).Chosen() {
-					u.changePolicy(rid, func(q *routes.Policy) {
+					u.draftPolicy(rid, func(q *routes.Policy) {
 						if q.Providers = toggled(q.Providers, id); len(q.Providers) == 0 {
 							q.ExceptProviders = false // 全部 again, which starts over at 只用
 						}
@@ -1074,10 +1081,10 @@ func (u *UI) providerMenu(c *ui.Context, p *pal, rid string, q routes.Policy) sc
 			if len(q.Providers) > 0 {
 				m.Separator()
 				if m.Item(i18n.T("只用所选", "Only these")).ID("only").Radio(!q.ExceptProviders).Chosen() {
-					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptProviders = false })
+					u.draftPolicy(rid, func(q *routes.Policy) { q.ExceptProviders = false })
 				}
 				if m.Item(i18n.T("排除所选", "All but these")).ID("except").Radio(q.ExceptProviders).Chosen() {
-					u.changePolicy(rid, func(q *routes.Policy) { q.ExceptProviders = true })
+					u.draftPolicy(rid, func(q *routes.Policy) { q.ExceptProviders = true })
 				}
 			}
 		}}

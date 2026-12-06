@@ -125,7 +125,7 @@ func TestOrderRowsAlign(t *testing.T) {
 	// Two nodes no group uses, so each name shows once, in its row.
 	u.snap.Nodes[1].Ping, u.snap.Nodes[2].Ping = 777, 999
 	in, out := u.snap.Nodes[1], u.snap.Nodes[2]
-	u.changePolicy("ai", func(q *routes.Policy) { q.Order = []string{in.Name} })
+	u.draftPolicy("ai", func(q *routes.Policy) { q.Order = []string{in.Name} })
 	tt.Frame()
 	tt.Advance(200 * time.Millisecond)
 	// With macOS's taller PingFang lines the second pickable row falls

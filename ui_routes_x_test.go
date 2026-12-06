@@ -243,7 +243,7 @@ func TestRoutesXTabs(t *testing.T) {
 // direct.
 func TestRoutesXStrategies(t *testing.T) {
 	u, tt := routesXFixture("ai")
-	pol := func() routes.Policy { return u.shownSettings().Routing.Policy("ai") }
+	pol := func() routes.Policy { return u.policy("ai") } // the first 顺序选择 is its draft's
 	// click presses one of the strategies: the list's 直连 row says 直接连接
 	// too, so 直接连接 is found as the one after 顺序选择.
 	click := func(s string) {

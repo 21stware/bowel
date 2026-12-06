@@ -999,6 +999,7 @@ func (u *UI) issueButtons(c *ui.Context, p *pal, is *Issue) {
 	}
 	if id, ok := strings.CutPrefix(is.Action, "fix:"); ok {
 		ui.ButtonBase(c.Key("all-auto")).Shrink(0).Padding(5, 6).Margin(-5, -6).OnClick(func() {
+			u.undraftScope(id) // the range is set here, at once: not the draft's any more
 			u.changePolicy(id, func(q *routes.Policy) {
 				q.Mode, q.Regions = routes.ModeAuto, nil
 				q.Providers, q.ExceptProviders = nil, false

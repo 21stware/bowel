@@ -2392,16 +2392,25 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			switch {
 			case picking:
 				name := n.Name
-				u.changePolicy(rid, func(q *routes.Policy) { q.Nodes = toggled(q.Nodes, name) })
+				u.draftPolicy(rid, func(q *routes.Policy) { q.Nodes = toggled(q.Nodes, name) })
 			case ordered:
 			case adding:
-				u.changePolicy(rid, func(q *routes.Policy) { q.Order = append(q.Order, n.Name) })
+				u.draftPolicy(rid, func(q *routes.Policy) { q.Order = append(slices.Clone(q.Order), n.Name) })
 			case !on || q.Mode != routes.ModeFixed:
 				u.do(func() error { return u.app.selectNode(rid, n.Name) })
 			}
-		}).Children(func() {
+		})
+		dropMark := func() {}
+		if ordered {
+			dropMark = u.sortsOrder(c, p, row, rid, n.Name, q.Order)
+		}
+		row.Children(func() {
 			if on {
 				ui.Box(c).Absolute().Left(0).Top(0).Bottom(0).Width(2).Background(p.ink)
+			}
+			if ordered {
+				dropMark()
+				u.orderGrip(c, p, row, rid, n.Name)
 			}
 			if byOrder {
 				place := ""
@@ -2495,19 +2504,21 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 				}
 				at := item.place - 1
 				name := n.Name
-				if at > 0 {
-					iconBtn(c.Key("up"), p, "↑", 13, i18n.T("上移", "Move up")).Margin(-6, -6, -6, 0).OnClick(func() {
-						u.changePolicy(rid, func(q *routes.Policy) {
-							if i := slices.Index(q.Order, name); i > 0 {
-								q.Order[i-1], q.Order[i] = q.Order[i], q.Order[i-1]
-							}
-						})
-					})
-				} else {
-					ui.Box(c).Width(26).Shrink(0)
+				// ↑ and ↓ move the row without a pointer; the focus stays
+				// on the row as it moves (shiftOrder).
+				move := func(what, glyph, label string, by int, there bool) {
+					if !there {
+						ui.Box(c).Width(26).Shrink(0)
+						return
+					}
+					b := iconBtn(c.Key(what), p, glyph, 13, label).Margin(-6, -6, -6, 0)
+					u.takesOrderFocus(c, b, rid, name, what)
+					b.OnClick(func() { u.shiftOrder(rid, name, by) })
 				}
+				move("up", "↑", i18n.T("上移", "Move up"), -1, at > 0)
+				move("down", "↓", i18n.T("下移", "Move down"), 1, at < len(q.Order)-1)
 				iconBtn(c.Key("rm"), p, "×", 15, i18n.T("移除", "Remove")).Margin(-6, -6, -6, 0).OnClick(func() {
-					u.changePolicy(rid, func(q *routes.Policy) {
+					u.draftPolicy(rid, func(q *routes.Policy) {
 						q.Order = slices.DeleteFunc(slices.Clone(q.Order), func(s string) bool { return s == name })
 					})
 				})
@@ -2521,9 +2532,9 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 }
 
 // nodeColW is the width of the node rows' Ping and main target columns.
-// nodeActW is the width of the actions after them in 顺序备用: two icon
-// buttons (each 26 wide in the row, its last 6 DIPs hanging into the
-// row's padding) nodeActGap apart.
+// nodeActW is the width of the actions after them in 顺序备用: three icon
+// buttons, ↑ ↓ ×, (each 26 wide in the row, its last 6 DIPs hanging into
+// the row's padding) nodeActGap apart.
 // nodeRowX is a node row's inset at either side, nodeGap the room between
 // its columns and nodeMarkW the width of the ✓ at its end: tighter than
 // the sheet's paneX, as a row has several columns to fit.
@@ -2536,7 +2547,7 @@ const (
 const (
 	nodeColW   = 56
 	nodeActGap = 10
-	nodeActW   = 2*26 + nodeActGap
+	nodeActW   = 3*26 + 2*nodeActGap
 )
 
 // siteStrip shows how long the route's other test sites take through the

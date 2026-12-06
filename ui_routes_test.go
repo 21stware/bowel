@@ -405,6 +405,13 @@ func TestStrategyPicker(t *testing.T) {
 	if !hasTextPart(tt, "备用顺序 · 1") || !hasTextPart(tt, "点击加入") {
 		t.Errorf("order: %q", tt.Texts())
 	}
+	// The first switch to 顺序选择 is a draft, whose bar under the list
+	// takes the room of a row: a short scroll brings the node back in view.
+	if !tt.HasText("应用更改") {
+		t.Errorf("no bar for the unapplied switch: %q", tt.Texts())
+	}
+	tt.Wheel(600, 500, 0, 100)
+	tt.Advance(100 * time.Millisecond)
 	// Not the node the hero shows, whose name is in its headline too.
 	if err := tt.Click(u.snap.Nodes[1].Display); err != nil {
 		t.Fatal(err)
@@ -414,6 +421,8 @@ func TestStrategyPicker(t *testing.T) {
 		t.Errorf("after adding: %+v", q)
 	}
 	shot(t, tt, "routes-order")
+	tt.Wheel(600, 500, 0, -100)
+	tt.Advance(100 * time.Millisecond)
 	if err := tt.Click("选定节点"); err != nil {
 		t.Fatal(err)
 	}
@@ -1101,7 +1110,7 @@ func TestPickNodes(t *testing.T) {
 		}
 	}
 	// A pick that is gone is said.
-	u.changePolicy("ai", func(q *routes.Policy) { q.Nodes = append(q.Nodes, "gone‹x") })
+	u.draftPolicy("ai", func(q *routes.Policy) { q.Nodes = append(q.Nodes, "gone‹x") })
 	tt = ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	if !hasTextPart(tt, "有 1 个已不在订阅里") {
@@ -1197,7 +1206,7 @@ func TestPickNodesExcept(t *testing.T) {
 	if hasA || !hasB {
 		t.Fatalf("nodes outside exclusion should be listed: %q", tt.Texts())
 	}
-	u.changePolicy("ai", func(q *routes.Policy) { q.Nodes = append(q.Nodes, "gone‹x") })
+	u.draftPolicy("ai", func(q *routes.Policy) { q.Nodes = append(q.Nodes, "gone‹x") })
 	tt.Frame()
 	if !hasTextPart(tt, "有 1 个排除项已不在订阅里") {
 		t.Fatalf("missing exclusion: %q", tt.Texts())
@@ -1346,7 +1355,7 @@ func TestPickingKeepsOrder(t *testing.T) {
 	if err := tt.Click("完成"); err != nil {
 		t.Fatal(err)
 	}
-	u.changePolicy("ai", func(q *routes.Policy) { q.Nodes = nil }) // the whole range, to see its order
+	u.draftPolicy("ai", func(q *routes.Policy) { q.Nodes = nil }) // the whole range, to see its order
 	tt.Advance(100 * time.Millisecond)
 	tt.Frame()
 	if got := rows(tt); len(got) == 0 || got[0] != u.snap.Nodes[n-1].Display {

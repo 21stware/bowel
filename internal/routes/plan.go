@@ -609,6 +609,43 @@ func (p *Plan) SetStrategy(id, mode, current string) {
 	})
 }
 
+// MoveOrder gives node the place of to in the order of a group in
+// ModeOrder, as MoveGroup does a group: the nodes between the two shift by
+// one, as rows do when one is dragged onto another. It reports whether
+// anything moved: not if either is missing from the order.
+func (q *Policy) MoveOrder(node, to string) bool {
+	from, at := slices.Index(q.Order, node), slices.Index(q.Order, to)
+	if from < 0 || at < 0 || from == at {
+		return false
+	}
+	q.Order = slices.Insert(slices.Delete(slices.Clone(q.Order), from, from+1), at, node)
+	return true
+}
+
+// ShiftOrder moves node by places in the order, up for a negative number
+// and down for a positive one, stopping at either end. It reports whether
+// anything moved.
+func (q *Policy) ShiftOrder(node string, by int) bool {
+	from := slices.Index(q.Order, node)
+	if from < 0 {
+		return false
+	}
+	at := min(max(from+by, 0), len(q.Order)-1)
+	return q.MoveOrder(node, q.Order[at])
+}
+
+// MoveOrder gives node the place of to in group id's order (Policy.MoveOrder).
+func (p *Plan) MoveOrder(id, node, to string) bool {
+	g := p.group(id)
+	return g != nil && g.Policy.MoveOrder(node, to)
+}
+
+// ShiftOrder moves node by places in group id's order (Policy.ShiftOrder).
+func (p *Plan) ShiftOrder(id, node string, by int) bool {
+	g := p.group(id)
+	return g != nil && g.Policy.ShiftOrder(node, by)
+}
+
 // SetLocked turns group id's exit lock on or off. Locking a group that
 // goes direct by choice puts it back on its nodes: the lock says it leaves
 // by one. False if the group can't be locked.
