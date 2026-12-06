@@ -134,7 +134,11 @@ func Sheet(c *ui.Context, open *bool, o SheetOptions, content func()) {
 		}
 		var panel ui.Element
 		back.Children(func() {
-			panel = ui.Column(c).Absolute().Left(0).Right(0).Bottom(0).Height(height).
+			// The paper goes on a window's height under the window's
+			// bottom (Bowel's patch), so that the sheet pulled or sprung
+			// up past its height never shows what is under it there.
+			below := winH
+			panel = ui.Column(c).Absolute().Left(0).Right(0).Bottom(-below).Height(height+below).
 				Background(bg).Radius(overlayRadius(), overlayRadius(), 0, 0).
 				Shadow(0, -2, 16, 0, ui.RGBA(0, 0, 0, 0.18)).Role(ui.RoleDialog).Label(o.Label)
 			// Clicks in it stay in it.
@@ -151,6 +155,7 @@ func Sheet(c *ui.Context, open *bool, o SheetOptions, content func()) {
 			panel.Draggable(&s.offset, ui.DraggableOptions{
 				Axis:      ui.Vertical,
 				Bounds:    &ui.Rect{H: closedY},
+				Band:      sheetBand,
 				Snap:      ui.Nearest(points...),
 				Animation: anim,
 				Settle:    sheetThrow(closedY),
@@ -159,7 +164,7 @@ func Sheet(c *ui.Context, open *bool, o SheetOptions, content func()) {
 				if !o.NoGrabber {
 					ui.Box(c).Width(36).Height(5).Radius(2.5).Background(t.TextMuted.Alpha(0.35)).AlignSelf(ui.Center).Margin(8, 0, 4, 0)
 				}
-				ui.Column(c).Grow(1).Basis(0).Padding(0, 0, bottom, 0).Children(content)
+				ui.Column(c).Grow(1).Basis(0).Padding(0, 0, bottom+below, 0).Children(content)
 			})
 		})
 		was := s.offset
@@ -201,6 +206,10 @@ func Sheet(c *ui.Context, open *bool, o SheetOptions, content func()) {
 		}
 	})
 }
+
+// sheetBand is the most a sheet goes up past its tallest height, pulled
+// as far as a finger can (Bowel's patch): it gives, and comes back.
+const sheetBand = 24
 
 type sheetKey struct{ open *bool }
 

@@ -20,6 +20,11 @@ type DraggableOptions struct {
 	// go; Rigid stops it at them.
 	Bounds *Rect
 	Rigid  bool
+	// Band, if set, is the most the pointer drags the element past
+	// Bounds, far as it pulls; else the size of its parent (Bowel's
+	// patch: a sheet pulled up past its height goes a few points, not
+	// off the window's bottom).
+	Band float32
 	// Snap, if set, chooses where the element comes to rest once let go,
 	// from where the throw would carry it (Project, held within Bounds):
 	// as the nearest of a sheet's heights or of a pager's pages (Nearest).
@@ -121,7 +126,7 @@ func (e *node) Draggable(offset *Point, o DraggableOptions) *node {
 		*r = dragRec{own: r.own}
 		r.hold(*offset, now)
 	}
-	r.frame, r.axes, r.rigid = rt.frame, axes, o.Rigid
+	r.frame, r.axes, r.rigid, r.bandMax = rt.frame, axes, o.Rigid, o.Band
 	r.bounded = o.Bounds != nil
 	if r.bounded {
 		r.bounds = *o.Bounds
@@ -257,6 +262,7 @@ type dragRec struct {
 	axes             Orientation
 	bounds           Rect
 	bounded, rigid   bool
+	bandMax          float32
 	pressing, caught bool
 	from             Point
 	// own is the offset of a Draggable without one.
@@ -336,6 +342,9 @@ func (r *dragRec) band(e *node, p Point) Point {
 	w, h := e.st.w, e.st.h
 	if e.parent != nil && e.parent.st != nil {
 		w, h = e.parent.st.w, e.parent.st.h
+	}
+	if r.bandMax > 0 {
+		w, h = r.bandMax, r.bandMax
 	}
 	b := r.bounds
 	if r.axes&Horizontal != 0 {
