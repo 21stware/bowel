@@ -182,6 +182,11 @@ func (a *App) devLoop() {
 		if a.isQuitting() {
 			return
 		}
+		// A phone's app in the background: its networks are read again on
+		// the first turn after it comes back.
+		if a.away.Load() {
+			continue
+		}
 		a.devSync()
 		// Without a window nothing shows the tools or the sources.
 		if a.tools.ticks++; a.tools.ticks%toolsEvery == 0 && !a.headless {

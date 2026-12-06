@@ -77,7 +77,7 @@ func (u *UI) lanSwitches(c *ui.Context, p *pal) {
 func (u *UI) gwGuide(c *ui.Context, p *pal) {
 	g := u.snap.Takeover.Gateway
 	if g.IP == "" {
-		ui.Text(c, i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first.")).FontSize(12).TextColor(p.mute)
+		ui.Text(c, phoneSays(i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first."))).FontSize(12).TextColor(p.mute)
 		return
 	}
 	copyLine(c, p, "gw-copy", i18n.T("网关和 DNS 都填", "Gateway and DNS:"), g.IP, u.toast)
@@ -88,7 +88,7 @@ func (u *UI) gwGuide(c *ui.Context, p *pal) {
 		warn(i18n.T("地址由 DHCP 分配，可能会变：建议改成固定地址", "Its address comes from DHCP and may change: fix it"), gatewayDHCPTip())
 	}
 	if g.WiFi {
-		warn(i18n.T("这台 Mac 用 Wi‑Fi 上网，设备速度受 Wi‑Fi 影响", "This Mac is on Wi‑Fi: devices go as fast as it does"), gatewayWiFiTip())
+		warn(phoneSays(i18n.T("这台 Mac 用 Wi‑Fi 上网，设备速度受 Wi‑Fi 影响", "This Mac is on Wi‑Fi: devices go as fast as it does")), gatewayWiFiTip())
 	}
 	a := g.Auto
 	ui.Row(c.Key("gw-auto-link")).Gap(8).AlignItems(ui.Center).Margin(2, 0, 0, 0).Children(func() {
@@ -120,7 +120,7 @@ func (u *UI) gwAutoDialog(c *ui.Context, p *pal) {
 	}
 	ui.Modal(c.Key("gw-auto-dialog"), &u.gw.dialog, func() {
 		g := u.snap.Takeover.Gateway
-		ui.Column(c).Gap(12).Width(480).Children(func() {
+		ui.Column(c).Gap(12).Width(dialogW(c, 480)).Children(func() {
 			ui.Text(c, i18n.T("让新设备自动接入", "Let new devices join automatically")).FontSize(18).FontWeight(700).TextColor(p.ink)
 			ui.Text(c, i18n.T("由 Bowel 给局域网分配地址：新设备连上 Wi‑Fi 就走 Bowel，不用一台台设置网关。",
 				"Bowel hands out the LAN's addresses: a new device follows Bowel as soon as it joins the Wi‑Fi, with no gateway to set on each one.")).FontSize(13).LineHeight(1.5).TextColor(p.ink2)
