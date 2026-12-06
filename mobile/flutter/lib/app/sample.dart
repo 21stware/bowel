@@ -99,7 +99,9 @@ class ProviderInfo {
 
   final String id, name, kind, updated, source;
   final bool long, enabled, subscription, shareable;
-  final int nodes, autoUpdate;
+  final int nodes;
+  /// Every how many minutes it updates by itself; 0 never.
+  final int autoUpdate;
   final List<String> usedBy;
   /// The names of the nodes the user removed, as its content has them.
   final List<String> hidden;
