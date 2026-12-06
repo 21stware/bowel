@@ -32,6 +32,9 @@ type routesUI struct {
 	// or back to its list, so the side arriving slides in this frame.
 	pushed, popped bool
 	test           string // 测试一个地址
+	// phoneSort: on a phone, the list of groups shows ↑ and ↓ on each row
+	// to reorder them, as a desktop drags (ui_phone_routes.go).
+	phoneSort bool
 	// fillDNS: the imported config's page is asking before it copies the
 	// config's DNS into the settings.
 	fillDNS bool
@@ -819,6 +822,10 @@ func (u *UI) groupServices(c *ui.Context, p *pal, all []routes.Route, r routes.R
 }
 
 func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Route) {
+	if onPhone(c) { // a finger's buttons, and the menu in a sheet
+		u.servicesHeadPhone(c, p, all, r)
+		return
+	}
 	st := &u.routes
 	n := 0
 	for _, s := range r.Services {
@@ -826,7 +833,11 @@ func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Ro
 			n++
 		}
 	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 0, 8, 0).Children(func() {
+	head := ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 0, 8, 0)
+	if onPhone(c) { // the buttons go on a line of their own when they don't fit
+		head.Wrap()
+	}
+	head.Children(func() {
 		ui.Text(c, fmt.Sprintf(i18n.T("服务 · %d", "Services · %d"), n)).FontSize(11.5).FontWeight(700).TextColor(p.mute).NoWrap().Shrink(0)
 		if routes.Pointless(r.ID) { // nothing put here would change anything
 			return
@@ -1373,7 +1384,7 @@ func (u *UI) groupDeleteDialog(c *ui.Context, p *pal, all []routes.Route, r rout
 	builtins := slices.ContainsFunc(r.Services, func(s routes.Service) bool { return s.Builtin })
 	ui.Modal(c.Key("del-dialog"), &st.delOpen, func() {
 		drop := st.delDrop && rules+services > 0
-		ui.Column(c).Gap(12).Width(400).Children(func() {
+		ui.Column(c).Gap(12).Width(dialogW(c, 400)).Children(func() {
 			ui.Text(c, fmt.Sprintf(i18n.T("删除「%s」？", "Delete “%s”?"), routes.Title(r))).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(2)
 			text := i18n.T("分组的服务和规则会交给另一个分组，流量从那里出去。", "The group's services and rules go to another group, and their traffic leaves from there.")
 			if len(r.Services) == 0 {
@@ -1421,4 +1432,23 @@ func (u *UI) groupDeleteDialog(c *ui.Context, p *pal, all []routes.Route, r rout
 			})
 		})
 	})
+}
+
+// pullService moves service id of another group into group rid, and opens it.
+func (u *UI) pullService(rid, id string) {
+	st := &u.routes
+	u.changeRouting(func(s *settings.Settings) { s.Routing.MoveService(s.Rules, id, rid) }, nil)
+	st.svc, st.reveal = id, id
+	u.clearRuleDraft()
+}
+
+// newService adds a service to group rid, and opens it.
+func (u *UI) newService(rid string) {
+	st := &u.routes
+	base := i18n.T("新服务", "New service")
+	s := u.shownSettings().Clone()
+	id := s.Routing.AddService(s.Rules, rid, base)
+	u.changeRouting(func(s *settings.Settings) { s.Routing.AddService(s.Rules, rid, base) }, nil)
+	st.svc, st.reveal = id, id // it is listed last, often out of view
+	u.clearRuleDraft()
 }

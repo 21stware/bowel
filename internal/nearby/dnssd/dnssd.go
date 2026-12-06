@@ -1,3 +1,5 @@
+//go:build !android
+
 // Package dnssd advertises this Bowel on the local network and finds the
 // others, by multicast DNS (the _bowel._tcp service of internal/nearby).
 //

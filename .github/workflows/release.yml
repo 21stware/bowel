@@ -283,73 +283,90 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version-file: mobile/bridge/go.mod
-          cache-dependency-path: mobile/bridge/go.sum
+          go-version-file: go.mod
 
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          cache: true
-
       - name: Install the NDK that mobile/android/build.sh pins
         run: |
           ndk="$(sed -n 's/^NDK_VERSION=//p' mobile/android/build.sh)"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" >/dev/null
 
-      - name: Fetch the geo data
+      - name: Build mihomo for the VPN module
         env:
+          JNI_DIR: ${{ github.workspace }}/internal/droidvpn/kotlin/src/main/jniLibs
+        run: ./mobile/android/build.sh mihomo
+
+      # The core's GPL notices, which say how build.sh changed it, and
+      # GeoSite.dat and GeoIP.dat, in the APK's resources. The app puts the
+      # geo data next to the core on its first start: without it a new
+      # install's first config check downloads it, and waits on GitHub.
+      - name: Fetch the core's notices and the geo data
+        env:
+          GOOS: android
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/fetch-core.sh
 
-      - name: Install gomobile
-        working-directory: mobile/bridge
+      # The app replaces the Flutter one users have, as an update: Android
+      # takes it only with the same package, the same key and a larger
+      # versionCode. The Flutter APKs were split per ABI, which made theirs
+      # 1000 (armv7) or 2000 (arm64) plus the run number, so MyGo's default
+      # (major*10000 + minor*100 + patch, 414 for 0.4.14) would be refused as
+      # a downgrade: major*1000000 + minor*10000 + patch*100 is above both and
+      # keeps growing. The package is set here and not in mygo.json, so that
+      # development builds stay dev.moho.app beside an installed release.
+      - name: Make the build the release's Android app
         run: |
-          version="$(go list -m -f '{{.Version}}' golang.org/x/mobile)"
-          go install "golang.org/x/mobile/cmd/gomobile@$version" "golang.org/x/mobile/cmd/gobind@$version"
-          gomobile init
-
-      - name: Build mihomo, the launcher and the bridge
-        run: ./mobile/android/build.sh
+          IFS=. read -r major minor patch <<<"${VERSION%%-*}"
+          code=$((major * 1000000 + minor * 10000 + patch * 100))
+          jq --argjson code "$code" \
+            '.android += {identifier: "com.oboo.bowel", versionCode: $code}' mygo.json >"$RUNNER_TEMP/mygo.json"
+          mv "$RUNNER_TEMP/mygo.json" mygo.json
 
       - name: Install the release key
         if: env.PUBLISH == 'true'
-        working-directory: mobile/flutter/android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
-          {
-            echo "storeFile=$RUNNER_TEMP/release.keystore"
-            echo "storePassword=$ANDROID_KEYSTORE_PASSWORD"
-            echo "keyAlias=$ANDROID_KEY_ALIAS"
-            echo "keyPassword=$ANDROID_KEY_PASSWORD"
-          } > key.properties
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode >"$RUNNER_TEMP/release.keystore"
+          jq --arg ks "$RUNNER_TEMP/release.keystore" --arg alias "$ANDROID_KEY_ALIAS" \
+            '.android += {keystore: $ks, keyAlias: $alias}' mygo.json >"$RUNNER_TEMP/mygo.json"
+          mv "$RUNNER_TEMP/mygo.json" mygo.json
 
       - name: Build the app
-        working-directory: mobile/flutter
+        env:
+          MYGO_ANDROID_KEYSTORE_PASSWORD: ${{ env.PUBLISH == 'true' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
+          MYGO_ANDROID_KEY_PASSWORD: ${{ env.PUBLISH == 'true' && secrets.ANDROID_KEY_PASSWORD || '' }}
         run: |
           # One APK per ABI, so a phone does not download a TV box's libraries.
           # The arm64 one keeps the name the app's update check and the site look for.
-          flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 \
-            --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER"
-          mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "bowel-$VERSION-android-arm64.apk"
-          mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "bowel-$VERSION-android-armv7.apk"
+          mkdir -p dist
+          go tool mygo build -platform android/arm64 .
+          mv "build/android/bowel-$VERSION.apk" "dist/bowel-$VERSION-android-arm64.apk"
+          go tool mygo build -platform android/arm .
+          mv "build/android/bowel-$VERSION.apk" "dist/bowel-$VERSION-android-armv7.apk"
+
+      - name: Check that it updates the Flutter app
+        run: |
+          aapt="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)"
+          for apk in dist/*.apk; do
+            "$aapt" dump badging "$apk" | head -1 | tee /dev/stderr |
+              grep -q "package: name='com.oboo.bowel' versionCode='[0-9]\{5,\}'"
+            # And that it carries the core's notices and the geo data.
+            for f in licenses/mihomo/LICENSE licenses/mihomo/SOURCE.txt geo/GeoSite.dat geo/GeoIP.dat; do
+              unzip -l "$apk" | grep -q "assets/resources/$f" || { echo "$apk has no $f" >&2; exit 1; }
+            done
+          done
 
       - uses: actions/upload-artifact@v7
         with:
           name: android
           if-no-files-found: error
-          path: |
-            mobile/flutter/bowel-*-android-arm64.apk
-            mobile/flutter/bowel-*-android-armv7.apk
+          path: dist/bowel-*-android-*.apk
 
   ios:
     if: github.event_name != 'push'

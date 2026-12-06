@@ -86,6 +86,22 @@ type activityUI struct {
 
 	paused bool
 
+	// The phone's layout (ui_activity_phone.go): whether the page is at a
+	// phone's width this frame, and its sheets: a connection's detail (open
+	// names it), a line of the log (logOpen names it), the sort, the
+	// address tester.
+	phone               bool
+	connSheet, logSheet bool
+	testSheet           bool
+	// searching says the dock's search has the focus; qGen is bumped by
+	// its 取消, to drop it.
+	searching bool
+	qGen      int
+	logOpen   int64
+	// What the sheets showed last, which they keep showing as they go away.
+	shownConn Conn
+	shownLog  LogLine
+
 	// Data, written only on the main thread.
 	conns   []Conn
 	logs    []LogLine
@@ -458,6 +474,10 @@ func (u *UI) activityPage(c *ui.Context, p *pal) {
 	if a.logTab {
 		a.errSeen = a.lastSeq // the errors on the screen are seen
 	}
+	if a.phone = onPhone(c); a.phone {
+		u.actPhonePage(c, p) // ui_activity_phone.go
+		return
+	}
 	// Escape closes an open connection's detail; with none open it puts
 	// the window away (view). An open popover of the filter closes first.
 	if a.open != "" && !a.pop {
@@ -544,7 +564,7 @@ func (u *UI) actHead(c *ui.Context, p *pal) {
 				ui.Text(c, fmt.Sprintf(i18n.T("%d 台设备在线", "%d devices online"), on)).FontSize(12).FontWeight(600).TextColor(p.ink2).NoWrap().Shrink(0)
 			}
 			sub := fmt.Sprintf(i18n.T("↓ %s · ↑ %s · 今日 %s", "↓ %s · ↑ %s · Today %s"), fmtRate(u.tick.Down), fmtRate(u.tick.Up), fmtBytes(u.tick.TodayDown+u.tick.TodayUp))
-			ui.Text(c, sub).FontSize(11.5).FontFeatures("tnum").TextColor(p.faint).NoWrap().Shrink(1).MinWidth(0).Ellipsis("…")
+			ui.Text(c, sub).FontSize(11.5).FontFeatures("tnum").TextColor(p.faint).SingleLine().Shrink(1).MinWidth(0).Ellipsis("…")
 			if n := a.newErrors(); n > 0 && !a.logTab {
 				label := fmt.Sprintf(i18n.T("%d 条错误日志", "%d error logs"), n)
 				e := ui.ButtonBase(c.Key("errors")).Row().Gap(6).AlignItems(ui.Center).Shrink(0).Label(label).
@@ -562,7 +582,9 @@ func (u *UI) actHead(c *ui.Context, p *pal) {
 // actLive is the 实时 / 已暂停 mark and the button that toggles it.
 func (u *UI) actLive(c *ui.Context, p *pal) {
 	a := &u.act
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+	// Neither gives way: the traffic beside them does, cut short (a
+	// window as narrow as a phone on its side).
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
 		col, label := p.good, i18n.T("实时", "Live")
 		if a.paused {
 			col, label = p.faint, i18n.T("已暂停", "Paused")
@@ -574,7 +596,7 @@ func (u *UI) actLive(c *ui.Context, p *pal) {
 	if a.paused {
 		label = i18n.T("▶ 继续", "▶ Resume")
 	}
-	btn(c.Key("pause"), p, label).OnClick(func() { a.paused = !a.paused })
+	btn(c.Key("pause"), p, label).Shrink(0).OnClick(func() { a.paused = !a.paused })
 }
 
 // actSeg is the prototype's .seg: a track of labels, the one chosen raised.
@@ -664,7 +686,7 @@ func (u *UI) actTable(c *ui.Context, p *pal) {
 		ui.Row(c).Gap(10).Padding(8, 26).Background(p.hair2).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(p.faint)
 			ui.Text(c, i18n.T("Bowel 现在没有接管流量，只有代理指向 Bowel 端口的应用会出现在这里。", "Bowel is not taking over traffic; only apps pointed at its port show up here.")).FontSize(12).TextColor(p.ink2).Grow(1)
-			btn(c, p, i18n.T("去代理开启 →", "Turn on in Proxy →")).OnClick(func() { u.page = "home" })
+			btn(c, p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).OnClick(func() { u.page = "home" })
 		})
 	}
 	head := ui.Row(c).Gap(actGap).Padding(9, actPadX+26, 7, actPadX+26).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).ClipX()
@@ -721,7 +743,7 @@ func (u *UI) actTable(c *ui.Context, p *pal) {
 				}
 				ui.Text(c, head).FontSize(17).FontWeight(700).TextColor(p.ink2)
 				ui.Text(c, i18n.T("开启接管后，经过 Bowel 的连接会显示在这里。", "Turn on Takeover, and connections through Bowel show up here.")).FontSize(12.5).TextColor(p.mute)
-				btn(c, p, i18n.T("去代理开启 →", "Turn on in Proxy →")).Margin(10, 0, 0, 0).OnClick(func() { u.page = "home" })
+				btn(c, p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).Margin(10, 0, 0, 0).OnClick(func() { u.page = "home" })
 				return
 			}
 			ui.Text(c, i18n.T("没有符合条件的连接", "No matching connections")).FontSize(12.5).TextColor(p.mute)
@@ -861,10 +883,36 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 		return func() { ui.Text(c, s).Font(actMono).FontSize(11.5).TextColor(col) }
 	}
 	host := actHost(cn)
-	ui.Column(c.Key("detail")).Padding(12, 18, 16, 26).Background(p.paper2).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).
-		Transition(ui.ElementTransition{Animation: &motion, Enter: &ui.Motion{Collapse: true, Opacity: 0}}).ClipY().
-		Children(func() {
-			ui.Row(c).Gap(18).Children(func() {
+	// On a phone it is a sheet's (ui_activity_phone.go): one column, the
+	// pairs over the buttons, which wrap.
+	phone := a.phone
+	if phone {
+		kv = func(rows func(pair func(k string, v func()))) {
+			ui.Grid(c).ColumnTracks(ui.FitContent(), ui.Fr(1)).GapX(12).GapY(8).MinWidth(0).Children(func() {
+				rows(func(k string, v func()) {
+					ui.Text(c, k).FontSize(13).TextColor(p.mute).NoWrap()
+					ui.Box(c).MinWidth(0).Children(v)
+				})
+			})
+		}
+		mono = func(s string, col ui.Color) func() {
+			return func() { ui.Text(c, s).Font(actMono).FontSize(12.5).TextColor(col).Selectable() }
+		}
+	}
+	box := ui.Column(c.Key("detail"))
+	if phone {
+		box.Padding(4, 16, 16, 16)
+	} else {
+		box.Padding(12, 18, 16, 26).Background(p.paper2).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).
+			Transition(ui.ElementTransition{Animation: &motion, Enter: &ui.Motion{Collapse: true, Opacity: 0}}).ClipY()
+	}
+	box.Children(func() {
+		inner := ui.Row(c).Gap(18)
+		if phone {
+			inner.Column().Gap(14).AlignItems(ui.Stretch)
+		}
+		inner.Children(func() {
+			left := func() {
 				kv(func(pair func(string, func())) {
 					if fromDev {
 						pair(i18n.T("来源", "Source"), mono(dev+" · "+cn.Source, p.ink))
@@ -885,6 +933,8 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 						pair(i18n.T("开始", "Started"), mono(cn.Start.Format("15:04:05"), p.ink))
 					}
 				})
+			}
+			right := func() {
 				kv(func(pair func(string, func())) {
 					rule := cn.Rule
 					if cn.Payload != "" {
@@ -898,7 +948,12 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 								mineTag(c, p)
 							}
 							if group, svc, ok := u.ruleHome(cn); ok {
-								ui.ButtonBase(c.Key("see-rule")).Shrink(0).OnClick(func() { u.openRoutes(group, svc) }).Children(func() {
+								ui.ButtonBase(c.Key("see-rule")).Shrink(0).OnClick(func() {
+									u.openRoutes(group, svc)
+									if phone { // the sheet is the activity page's, which goes
+										a.open = ""
+									}
+								}).Children(func() {
 									ui.Text(c, i18n.T("查看", "View")).FontSize(11.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
 								})
 							}
@@ -925,7 +980,26 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 						pair(i18n.T("错误", "Error"), mono(msg, p.signal))
 					}
 				})
-				ui.Column(c).Gap(6).MinWidth(96).Shrink(0).Children(func() {
+			}
+			actions := func() {
+				var acts func(func())
+				if phone {
+					// One line that scrolls sideways: wrapped, the last button
+					// sat alone on a second line.
+					acts = func(body func()) {
+						ui.ScrollHorizontal(c.Key("acts")).Children(func() { ui.Row(c).Gap(8).AlignItems(ui.Center).Children(body) })
+					}
+				} else {
+					acts = func(body func()) { ui.Column(c).Gap(6).MinWidth(96).Shrink(0).Children(body) }
+				}
+				// leave is what a button that shows another list does on a
+				// phone too: the sheet goes, so the list is in sight.
+				leave := func() {
+					if phone {
+						a.open = ""
+					}
+				}
+				acts(func() {
 					if cn.Status == "active" {
 						b := ui.ButtonBase(c.Key("kill")).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair).OnClick(func() { a.close(u, []string{cn.ID}) })
 						if b.Hovered() {
@@ -943,19 +1017,30 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 						u.toasts = append(u.toasts, i18n.T("已复制 ", "Copied ")+host)
 					})
 					if fromDev {
-						btn(c.Key("only-dev"), p, i18n.T("只看这台设备", "Only this device")).OnClick(func() { a.showConnsOf("src", cn.Source) })
+						btn(c.Key("only-dev"), p, i18n.T("只看这台设备", "Only this device")).OnClick(func() { a.showConnsOf("src", cn.Source); leave() })
 					} else if cn.App != "" {
-						btn(c.Key("only-app"), p, i18n.T("只看这个应用", "Only this app")).OnClick(func() { a.showConnsOf("app", cn.App) })
+						btn(c.Key("only-app"), p, i18n.T("只看这个应用", "Only this app")).OnClick(func() { a.showConnsOf("app", cn.App); leave() })
 					}
-					btn(c.Key("logs"), p, i18n.T("相关日志", "Related logs")).OnClick(func() { a.relatedLogs(host) })
+					btn(c.Key("logs"), p, i18n.T("相关日志", "Related logs")).OnClick(func() { a.relatedLogs(host); leave() })
 				})
-			})
-			// A connection that failed or was refused shows the log's lines
-			// about its host here, so its reason is in sight.
-			if cn.Status == "failed" || cn.Status == "blocked" {
-				u.actInlineLogs(c, p, host)
+			}
+			// On a phone the buttons come first, in sight as the sheet opens.
+			if phone {
+				actions()
+				left()
+				right()
+			} else {
+				left()
+				right()
+				actions()
 			}
 		})
+		// A connection that failed or was refused shows the log's lines
+		// about its host here, so its reason is in sight.
+		if cn.Status == "failed" || cn.Status == "blocked" {
+			u.actInlineLogs(c, p, host)
+		}
+	})
 }
 
 // relatedLogs opens the logs on the lines about host, of every level.
@@ -1208,13 +1293,25 @@ func (u *UI) actExportLogs(lines []LogLine) {
 		fmt.Fprintf(&b, "%s %-4s %s\n", l.Time.Format("2006-01-02 15:04:05"), actLogTag(l.Level), l.Text)
 	}
 	text, n := b.String(), len(lines)
+	name := "bowel-log-" + time.Now().Format("2006-01-02-150405") + ".log"
 	go func() {
-		path, err := mygo.Dialog.Save(mygo.SaveDialogOptions{
-			Parent: u.win, Title: i18n.T("导出日志", "Export log"),
-			DefaultPath: "bowel-log-" + time.Now().Format("2006-01-02-150405") + ".log",
-		})
-		if err == nil && path != "" {
-			err = os.WriteFile(path, []byte(text), 0o644)
+		var path string
+		var err error
+		if onAndroid {
+			// A phone's app has no path into another's folders: the file is
+			// made in bowel's own, and the system's picker takes a copy.
+			tmp := filepath.Join(u.app.dataDir, name)
+			if err = os.WriteFile(tmp, []byte(text), 0o644); err == nil {
+				path, err = mygo.Dialog.SaveCopy(tmp, name)
+				os.Remove(tmp)
+			}
+		} else {
+			path, err = mygo.Dialog.Save(mygo.SaveDialogOptions{
+				Parent: u.win, Title: i18n.T("导出日志", "Export log"), DefaultPath: name,
+			})
+			if err == nil && path != "" {
+				err = os.WriteFile(path, []byte(text), 0o644)
+			}
 		}
 		switch {
 		case err != nil:
@@ -1417,7 +1514,8 @@ func (u *UI) actDevList(c *ui.Context, p *pal) {
 			msg := i18n.T("没有符合条件的设备", "No matching devices")
 			switch {
 			case !g.Wanted:
-				msg = i18n.T("网关没有打开。在「代理」页的「接管」里打开后，经过这台电脑的设备会列在这里。", "The gateway is off. Turn it on under Takeover on the Proxy page, and the devices that go through this computer are listed here.")
+				msg = u.homeTab("网关没有打开。在「主控」页的「接管」里打开后，经过这台电脑的设备会列在这里。", "The gateway is off. Turn it on under Takeover on the Control page, and the devices that go through this computer are listed here.",
+					"网关没有打开。在「代理」页的「接管」里打开后，经过这台电脑的设备会列在这里。", "The gateway is off. Turn it on under Takeover on the Proxy page, and the devices that go through this computer are listed here.")
 			case len(u.snap.Devices) == 0:
 				msg = i18n.T("还没有设备经过这里", "No device has come through yet")
 			}

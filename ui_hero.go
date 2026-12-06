@@ -25,6 +25,21 @@ func (u *UI) heroHeadline(rid string) (text string, ex NodeView, ok bool, bad bo
 	ex, ok = u.heroExit(rid)
 	text = i18n.T("直接连接", "Direct")
 	switch {
+	case !s.Takeover.On && u.phone.shown:
+		// A phone's controls show the exit as it would be: only its state
+		// line says it is off.
+		ex, ok = u.phoneExit(rid)
+		switch {
+		case ok:
+			text = ex.Display
+		case len(s.Nodes) == 0 && s.Mode != "direct":
+			text = i18n.T("还没有节点", "No nodes yet")
+		case s.Mode == "direct":
+		case chosen && r.Direct:
+			text = noNodeWord(r)
+		default:
+			text = u.exitWord(r)
+		}
 	case !s.Takeover.On:
 		text = i18n.T("未接管", "Not taken over")
 	case s.Takeover.System.Wanted && s.Takeover.System.Status == "hijacked":
@@ -95,7 +110,19 @@ func (u *UI) heroState(c *ui.Context, p *pal) ui.Element {
 // heroGroupMenu is the name of the group the hero shows; pressed, it lists
 // the groups it can show.
 func (u *UI) heroGroupMenu(c *ui.Context, p *pal) {
-	rid := u.heroRoute()
+	rid := u.heroRouteOn(c)
+	if onPhone(c) && !u.phoneHeroPicks() {
+		// The phone's global mode: all traffic leaves by this one.
+		name := u.route(rid).Name
+		switch u.snap.Mode {
+		case "global":
+			name += " · " + i18n.T("全局模式", "Global mode")
+		case "direct":
+			name = i18n.T("直连模式", "Direct mode")
+		}
+		ui.Text(c, name).FontSize(12).FontWeight(650).TextColor(p.ink).NoWrap()
+		return
+	}
 	say := i18n.T("换一个路由组显示", "Show another route group")
 	b := ui.ButtonBase(c.Key("hero-route")).Row().Gap(4).AlignItems(ui.Center).Padding(1, 6).Margin(-1, -2).Radius(p.r(5)).
 		Label(say).Tooltip(say)
@@ -122,7 +149,7 @@ func (u *UI) heroGroupMenu(c *ui.Context, p *pal) {
 // width, of the last frame.
 func (u *UI) heroHead(c *ui.Context, p *pal, expanded bool, room float32) {
 	s := u.snap
-	rid := u.heroRoute()
+	rid := u.heroRouteOn(c)
 	r := u.route(rid)
 	headline, ex, ok, bad := u.heroHeadline(rid)
 	switching := u.pending("node:" + rid)
@@ -339,10 +366,23 @@ func (u *UI) heroNodeButtons(c *ui.Context, p *pal, rid string) {
 	})
 }
 
+// heroRouteOn is the group the hero shows: on a phone, phoneHeroRoute;
+// the desktop's is the one chosen, whatever the mode.
+func (u *UI) heroRouteOn(c *ui.Context) string {
+	if onPhone(c) {
+		return u.phoneHeroRoute()
+	}
+	return u.heroRoute()
+}
+
 // openHeroGroup opens the group the hero shows, where its node is chosen.
 func (u *UI) openHeroGroup() {
 	h := &u.home
-	h.x, h.sub, h.query, h.region = "routes", u.heroRoute(), "", ""
+	rid := u.heroRoute()
+	if u.phone.shown { // the group a phone's controls show
+		rid = u.phoneHeroRoute()
+	}
+	h.x, h.sub, h.query, h.region = "routes", rid, "", ""
 }
 
 // modeWords are the three modes, the one in use in ink, each in its own
@@ -464,7 +504,7 @@ func (u *UI) heroNormal(c *ui.Context, p *pal) {
 // that change it.
 func (u *UI) heroBoardExit(c *ui.Context, p *pal, room, h float32) {
 	s := u.snap
-	rid := u.heroRoute()
+	rid := u.heroRouteOn(c)
 	r := u.route(rid)
 	chosen := rid != routes.Default
 	headline, ex, ok, bad := u.heroHeadline(rid)
@@ -643,6 +683,10 @@ func (u *UI) heroBoardExit(c *ui.Context, p *pal, room, h float32) {
 // the nodes of the group it shows, to pick from as in that group's own
 // page. One paper from top to bottom: the head is not set apart.
 func (u *UI) heroExpanded(c *ui.Context, p *pal, w float32) {
+	if onPhone(c) {
+		u.heroExpandedPhone(c, p, w)
+		return
+	}
 	h := &u.home
 	kickAt = ui.Point{X: 26, Y: 18}
 	shut := func() { h.x, h.sub = "", "" }
@@ -662,12 +706,54 @@ func (u *UI) heroExpanded(c *ui.Context, p *pal, w float32) {
 		})
 	})
 	heroExit = heroExitAt{} // nothing scrolls it away into a bar here
-	rid := u.heroRoute()
+	rid := u.heroRouteOn(c)
 	ui.Column(c.Key("hero-nodes")).Grow(1).Basis(0).MinHeight(0).Children(func() {
 		h.inHero = true
 		u.groupPolicyTab(c, p, u.route(rid), w)
 		h.inHero = false
 	})
+}
+
+// heroExpandedPhone is 主控 opened on a phone: all of it scrolls, the head
+// too, with what it takes over under the mode; the desktop's (heroExpanded)
+// has those in 接管's own cell.
+func (u *UI) heroExpandedPhone(c *ui.Context, p *pal, w float32) {
+	h := &u.home
+	kickAt = ui.Point{X: 26, Y: 18}
+	shut := func() { h.x, h.sub = "", "" }
+	// All of it scrolls, the head too, which is where the board had it; a
+	// press on the head where nothing answers puts the cell back.
+	sc := ui.Scroll(c.Key("hero-scroll")).Grow(1).Basis(0).MinHeight(0)
+	st := ui.Local(sc, "scroll", func() ui.ScrollState { return ui.ScrollState{} })
+	sc.TrackScroll(st).Children(func() {
+		was := shareScroll
+		shareScroll = st // the shared pieces in it go as far as it scrolls
+		defer func() { shareScroll = was }()
+		head := ui.ButtonBase(c.Key("hero-head")).Column().AlignItems(ui.Stretch).Padding(18, 26, 14, 26).Background(p.paper).
+			BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Cursor(ui.CursorDefault).Role(ui.RoleGroup).OnClick(shut) // its × says how to close, to a screen reader
+		head.Children(func() {
+			ui.Row(c).AlignItems(ui.Start).Children(func() {
+				ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(func() {
+					u.heroHead(c, p, true, min(w-52-40, 640))
+				})
+				iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(-4, -6, 0, 12).OnClick(shut)
+			})
+		})
+		ui.Column(c).Padding(16, 26, 18, 26).AlignItems(ui.Stretch).Children(func() {
+			kicker(c, p, i18n.T("模式", "Mode"))
+			u.modeCards(c, p)
+			ui.Box(c).Height(22)
+			kicker(c, p, i18n.T("接管范围", "What it takes over"))
+			// A phone has no system proxy to set: taking over is its VPN,
+			// and TUN is how that VPN carries the traffic.
+			u.phoneVPNSection(c, p)
+			ui.Box(c).Height(14)
+			u.tunCard(c, p)
+			u.toolsSection(c, p)
+			u.sourcesSection(c, p)
+		})
+	})
+	u.heroBar(c, p, st.Y, u.heroExitMorph(sc, st.Y), shut)
 }
 
 // heroExitAt is the expanded head's exit as last built, and its type size.
@@ -728,7 +814,7 @@ func (u *UI) heroBar(c *ui.Context, p *pal, y float32, m heroMorph, shut func())
 	if k <= 0 {
 		return
 	}
-	rid := u.heroRoute()
+	rid := u.heroRouteOn(c)
 	headline, ex, ok, bad := u.heroHeadline(rid)
 	col := p.ink
 	switch {
@@ -790,7 +876,15 @@ func (u *UI) heroBar(c *ui.Context, p *pal, y float32, m heroMorph, shut func())
 // modeCards are the three modes as cards side by side, one of them picked.
 func (u *UI) modeCards(c *ui.Context, p *pal) {
 	s := u.snap
-	ui.Row(c.Key("mode-cards")).Gap(10).Margin(10, 0, 0, 0).AlignItems(ui.Stretch).Children(func() {
+	// A phone has no room for three side by side: one under the other.
+	phone := onPhone(c)
+	var cards ui.Element
+	if phone {
+		cards = ui.Column(c.Key("mode-cards"))
+	} else {
+		cards = ui.Row(c.Key("mode-cards"))
+	}
+	cards.Gap(10).Margin(10, 0, 0, 0).AlignItems(ui.Stretch).Children(func() {
 		for _, m := range [][3]string{
 			{"rule", i18n.T("规则", "Rule"), i18n.T("按规则把流量分到不同路由。日常就用这个。", "Sends traffic to routes by rule. Use this day to day.")},
 			{"global", i18n.T("全局", "Global"), i18n.T("所有流量都走节点，规则暂停。临时需要时用。", "All traffic goes through a node and rules are paused. For when you need it briefly.")},
@@ -798,8 +892,12 @@ func (u *UI) modeCards(c *ui.Context, p *pal) {
 		} {
 			id := m[0]
 			on := s.Mode == id
-			b := ui.ButtonBase(c.Key(id)).Column().AlignItems(ui.Stretch).Gap(6).Padding(12, 14).Grow(1).Shrink(1).Basis(0).MinWidth(0).Radius(p.r(10)).Border(1, p.hair).
-				Label(m[1]).OnClick(func() {
+			b := ui.ButtonBase(c.Key(id)).Column().AlignItems(ui.Stretch).Gap(6).Padding(12, 14).MinWidth(0).Radius(p.r(10)).Border(1, p.hair).
+				Label(m[1])
+			if !phone {
+				b.Grow(1).Shrink(1).Basis(0)
+			}
+			b.OnClick(func() {
 				if !on {
 					u.do(func() error { return u.app.setMode(id) })
 				}
@@ -827,5 +925,24 @@ func (u *UI) modeCards(c *ui.Context, p *pal) {
 				ui.Text(c, m[2]).FontSize(12).TextColor(p.mute)
 			})
 		}
+	})
+}
+
+// phoneVPNSection is what taking over is on a phone: the system's VPN,
+// which every app's traffic goes through, and whether it is up.
+func (u *UI) phoneVPNSection(c *ui.Context, p *pal) {
+	on := u.snap.Takeover.On
+	ui.Column(c.Key("vpn")).Gap(4).Padding(14, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+		ui.Row(c).Gap(10).AlignItems(ui.Baseline).Children(func() {
+			disp(ui.Text(c, "VPN"), p).FontSize(18).FontWeight(700).TextColor(p.ink)
+			word, col := i18n.T("未连接", "Not connected"), p.mute
+			if on {
+				word, col = i18n.T("已连接", "Connected"), p.good
+			}
+			shimmer(ui.Text(c, word).FontSize(13).FontWeight(600).TextColor(col), u.pending("takeover"), p)
+		})
+		ui.Text(c, i18n.T("接管时，Bowel 建立一条 VPN，所有应用的流量都经过它分流；第一次接管时，安卓会问是否允许 Bowel 建立 VPN 连接。",
+			"Taking over, Bowel sets up a VPN that every app's traffic goes through and is routed by; the first time, Android asks whether to let Bowel set up a VPN connection.")).
+			FontSize(12.5).LineHeight(1.45).TextColor(p.mute)
 	})
 }

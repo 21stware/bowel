@@ -9,7 +9,11 @@
 #
 # ./build.sh          everything
 # ./build.sh core     only the two executables
+# ./build.sh mihomo   mihomo alone, for the MyGo app (internal/droidvpn),
+#                     which hands it the TUN descriptor itself
+# JNI_DIR puts the executables in <JNI_DIR>/<abi> in place of the Flutter app's.
 set -euo pipefail
+mode="${1:-all}"
 
 MIHOMO_VERSION=v1.19.33
 NDK_VERSION=28.2.13676358
@@ -78,13 +82,14 @@ build_for() {
 	local abi="$1" cc="$clang/$2"
 	shift 2
 	local build_env=(GOOS=android CGO_ENABLED=1 CC="$cc" "$@")
-	local jni="$app/src/main/jniLibs/$abi"
+	local jni="${JNI_DIR:-$app/src/main/jniLibs}/$abi"
 	mkdir -p "$jni"
 
 	echo "building mihomo $MIHOMO_VERSION for $abi"
 	(cd "$patched" && env "${build_env[@]}" go build -trimpath -buildmode=pie -tags with_gvisor \
 		-ldflags "-s -w -X github.com/metacubex/mihomo/constant.Version=$MIHOMO_VERSION" \
 		-o "$jni/libmihomo.so" .)
+	[ "$mode" != mihomo ] || return 0
 
 	echo "building launcher for $abi"
 	(cd "$here/launcher" && env "${build_env[@]}" go build -trimpath -buildmode=pie \
@@ -93,7 +98,7 @@ build_for() {
 build_for arm64-v8a aarch64-linux-android24-clang GOARCH=arm64
 build_for armeabi-v7a armv7a-linux-androideabi24-clang GOARCH=arm GOARM=7
 
-[ "${1:-all}" = core ] && exit 0
+[ "$mode" = all ] || exit 0
 
 echo "building bridge.aar"
 # gomobile runs go from temporary folders, where auto-switching picks an older

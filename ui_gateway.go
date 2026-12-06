@@ -103,8 +103,8 @@ func (u *UI) gatewayStatus(p *pal) (ui.Color, string) {
 
 // gatewayDesc says what gateway mode is, beside its switch.
 func gatewayDesc() string {
-	return i18n.T("让手机、电视、游戏机把这台 Mac 当网关，按 Bowel 的规则上网。会同时打开 TUN",
-		"Phones, TVs and consoles use this Mac as their gateway and follow Bowel's rules. Turns TUN on too")
+	return phoneSays(i18n.T("让手机、电视、游戏机把这台 Mac 当网关，按 Bowel 的规则上网。会同时打开 TUN",
+		"Phones, TVs and consoles use this Mac as their gateway and follow Bowel's rules. Turns TUN on too"))
 }
 
 // gatewayGuide is the gateway while it is wanted: the two addresses to
@@ -114,7 +114,7 @@ func (u *UI) gatewayGuide(c *ui.Context, p *pal, toast func(string)) {
 	g := u.snap.Takeover.Gateway
 	ui.Column(c.Key("gw-guide")).Gap(6).Children(func() {
 		if g.IP == "" {
-			ui.Text(c, i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first.")).FontSize(12).TextColor(p.mute)
+			ui.Text(c, phoneSays(i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first."))).FontSize(12).TextColor(p.mute)
 			return
 		}
 		u.gatewayAddr(c, p, "gw-copy-gateway", i18n.T("网关", "Gateway"), g.IP, toast)
@@ -255,14 +255,14 @@ func (u *UI) gatewayAddr(c *ui.Context, p *pal, key, label, addr string, toast f
 // gatewayDHCPTip: this Mac's address may change, and has to be fixed
 // before the automatic step.
 func gatewayDHCPTip() string {
-	return i18n.T("这台 Mac 的地址是自动获取的（DHCP），可能会变：在系统的网络设置里改成手动的固定地址。设为内网代理网关之前必须先改。",
-		"This Mac gets its address from DHCP, so it may change: set a fixed (manual) address in the system's network settings. It has to be fixed before this Mac can become the LAN's gateway for every device.")
+	return phoneSays(i18n.T("这台 Mac 的地址是自动获取的（DHCP），可能会变：在系统的网络设置里改成手动的固定地址。设为内网代理网关之前必须先改。",
+		"This Mac gets its address from DHCP, so it may change: set a fixed (manual) address in the system's network settings. It has to be fixed before this Mac can become the LAN's gateway for every device."))
 }
 
 // gatewayWiFiTip: every device's traffic crosses this Mac's Wi-Fi.
 func gatewayWiFiTip() string {
-	return i18n.T("这台 Mac 走的是 Wi‑Fi：其他设备的流量都要经过它，改用网线会更快更稳。",
-		"This Mac is on Wi‑Fi: every device's traffic goes through it, so a cable is faster and steadier.")
+	return phoneSays(i18n.T("这台 Mac 走的是 Wi‑Fi：其他设备的流量都要经过它，改用网线会更快更稳。",
+		"This Mac is on Wi‑Fi: every device's traffic goes through it, so a cable is faster and steadier."))
 }
 
 func gatewayTip(c *ui.Context, p *pal, dot ui.Color, text string) {

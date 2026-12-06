@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -60,6 +61,9 @@ func actFieldOf(id string) actField {
 		if f.id == id {
 			return f
 		}
+	}
+	if id == actRuleField.id {
+		return actRuleField
 	}
 	return actField{id: id, zh: id, en: id}
 }
@@ -198,6 +202,8 @@ func actFieldValue(field string, c Conn, v string, devs map[string]string) bool 
 		return strings.EqualFold(c.Network, v)
 	case "host":
 		return actHost(c) == v
+	case "rule": // the phone's filter sheet only (actRuleField)
+		return actRule(c) == v
 	}
 	return false
 }
@@ -261,6 +267,8 @@ func (u *UI) actOptions(field string) []actOpt {
 		add("UDP", "UDP")
 	case "host":
 		words(actHost)
+	case "rule":
+		words(actRule)
 	}
 	if c := a.cond(field); c != nil {
 		for _, v := range c.Values {
@@ -621,7 +629,11 @@ func (u *UI) actBar(c *ui.Context, p *pal, s *actSrc, right, result func()) {
 // view, as the connections' status.
 func actResultLine(c *ui.Context, p *pal, s *actSrc, n int, word string, actions func(), view func()) {
 	ui.Row(c).Gap(14).Padding(0, 0, 10, 0).MinHeight(28).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+		what := ui.Row(c).Gap(12).AlignItems(ui.Center).Grow(1).MinWidth(0)
+		if onPhone(c) {
+			what.Wrap().GapY(6) // its buttons go under the count rather than off the edge
+		}
+		what.Children(func() {
 			ui.Row(c).Gap(4).AlignItems(ui.Baseline).Shrink(0).Children(func() {
 				if s.filtered() {
 					p.word(c, i18n.T("筛选出", "Showing")).FontSize(13).TextColor(p.ink2).NoWrap()
@@ -649,12 +661,24 @@ func actResultLine(c *ui.Context, p *pal, s *actSrc, n int, word string, actions
 // actSuggest's. Backspace in it while empty takes the last chip out.
 func (u *UI) actFilterInput(c *ui.Context, p *pal, s *actSrc) ui.Element {
 	a := &u.act
-	cb := ui.ComboboxBase(c.Key(s.key+"fq"), s.q)
+	key := s.key + "fq"
+	if a.phone { // 取消 makes a new one, which drops the focus (actPhoneDock)
+		key += strconv.Itoa(a.qGen)
+	}
+	cb := ui.ComboboxBase(c.Key(key), s.q)
 	// The suggestions closing while the bar keeps the focus, and nothing
 	// chosen (asked below), was Escape: it clears the words too.
 	escaped := a.sugOpen && !cb.Open() && cb.Input.Focused()
-	cb.Input.Grow(1).MinWidth(200).Padding(4, 2).FontSize(12.5).TextColor(p.ink).
-		Placeholder(s.placeholder(len(*s.conds) > 0)).Label(s.label)
+	minW, size := float32(200), float32(12.5)
+	if a.phone { // the bar is the phone's width, and the chips are under it
+		minW, size = 0, 15
+	}
+	hint := s.placeholder(len(*s.conds) > 0)
+	if a.phone { // the field syntax is in the filter sheet's note
+		hint = i18n.T("搜索", "Search")
+	}
+	cb.Input.Grow(1).MinWidth(minW).Padding(4, 2).FontSize(size).TextColor(p.ink).
+		Placeholder(hint).Label(s.label)
 	// The editor takes Backspace for itself, so it is caught before it.
 	cb.Input.OnTextKey(func(k ui.TextKey) bool {
 		if k.Mods != 0 {
@@ -681,7 +705,10 @@ func (u *UI) actFilterInput(c *ui.Context, p *pal, s *actSrc) ui.Element {
 	}
 	cb.Popup(func(panel ui.Element) {
 		panel.Margin(6, 0, 0, 0).Padding(6).Radius(p.r(10)).Background(p.sheet).Border(1, p.hair).
-			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, .16)).MinWidth(340)
+			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, .16))
+		if !a.phone {
+			panel.MinWidth(340)
+		}
 		ui.Scroll(c.Key("sugs")).MaxHeight(actSelectMaxHeight).Children(func() {
 			last := ""
 			for _, sg := range sugs {
@@ -732,6 +759,9 @@ func (u *UI) actFilterInput(c *ui.Context, p *pal, s *actSrc) ui.Element {
 // actMenuRow styles a row of a popover's list.
 func (u *UI) actMenuRow(e ui.Element, p *pal) ui.Element {
 	e.Row().Gap(8).AlignItems(ui.Center).Padding(6, 8).Radius(p.r(6)).Cursor(ui.CursorPointer)
+	if u.act.phone {
+		e.MinHeight(48) // a finger's row, in the phone's filter sheet
+	}
 	if e.Highlighted() || e.Hovered() {
 		e.Background(p.hover)
 	}
@@ -978,7 +1008,11 @@ func (u *UI) actResultHead(c *ui.Context, p *pal) {
 	word := map[string]string{"active": i18n.T("活跃", "active "), "closed": i18n.T("已关闭", "closed "), "failed": i18n.T("失败", "failed "), "blocked": i18n.T("已拦截", "blocked ")}[st]
 	counts := u.actCounts()
 	ui.Row(c).Gap(14).Padding(0, 0, 10, 0).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+		what := ui.Row(c).Gap(12).AlignItems(ui.Center).Grow(1).MinWidth(0)
+		if a.phone {
+			what.Wrap().GapY(6).MinHeight(28)
+		}
+		what.Children(func() {
 			ui.Row(c).Gap(4).AlignItems(ui.Baseline).Shrink(0).Children(func() {
 				if a.filtered() {
 					p.word(c, i18n.T("筛选出", "Showing")).FontSize(13).TextColor(p.ink2).NoWrap()
@@ -1025,11 +1059,19 @@ func (u *UI) actResultHead(c *ui.Context, p *pal) {
 				clr.Children(func() { p.word(c, i18n.T("清除筛选", "Clear filter")).FontSize(12).TextColor(col).NoWrap() })
 			}
 		})
-		actSeg(c.Key("status"), p, &a.status, []string{
-			fmt.Sprintf(i18n.T("活跃 %d", "Active %d"), counts["active"]), fmt.Sprintf(i18n.T("已关闭 %d", "Closed %d"), counts["closed"]),
-			fmt.Sprintf(i18n.T("失败 %d", "Failed %d"), counts["failed"]), fmt.Sprintf(i18n.T("已拦截 %d", "Blocked %d"), counts["blocked"]),
-			fmt.Sprintf(i18n.T("全部 %d", "All %d"), counts["all"])}).Shrink(0)
+		if a.phone {
+			return // the status is the phone's row of chips (actPhoneStatus)
+		}
+		actSeg(c.Key("status"), p, &a.status, actStatusLabels(counts)).Shrink(0)
 	})
+}
+
+// actStatusLabels are the status control's labels, each with its count.
+func actStatusLabels(counts map[string]int) []string {
+	return []string{
+		fmt.Sprintf(i18n.T("活跃 %d", "Active %d"), counts["active"]), fmt.Sprintf(i18n.T("已关闭 %d", "Closed %d"), counts["closed"]),
+		fmt.Sprintf(i18n.T("失败 %d", "Failed %d"), counts["failed"]), fmt.Sprintf(i18n.T("已拦截 %d", "Blocked %d"), counts["blocked"]),
+		fmt.Sprintf(i18n.T("全部 %d", "All %d"), counts["all"])}
 }
 
 // actCounts are the connections the filter keeps in each status, and in

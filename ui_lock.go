@@ -122,7 +122,7 @@ func (u *UI) lockDialog(c *ui.Context, p *pal) {
 	open := true
 	r := u.route(u.lockAsk)
 	ui.Modal(c.Key("lock-ask"), &open, func() {
-		ui.Column(c).Gap(10).Width(420).Children(func() {
+		ui.Column(c).Gap(10).Width(dialogW(c, 420)).Children(func() {
 			disp(ui.Text(c, i18n.T("锁定「", "Lock the exit of ")+r.Name+i18n.T("」的出口", "")), p).FontSize(18).FontWeight(700).TextColor(p.ink)
 			for _, line := range []string{
 				i18n.T("这个路由组的流量只走节点。下面这些时候，它的连接会断开，不会改走本机网络：", "This group's traffic only goes through a node. At these times its connections are cut rather than sent over this machine's network:"),

@@ -93,7 +93,7 @@ func TestStatePopoverListsEveryIssue(t *testing.T) {
 	u.snap.More = []*Issue{
 		{Level: "error", Text: "「AI 服务」固定的 洛杉矶 VPS 不通", Detail: "固定节点不会自动切换，这个路由组现在连不上。", Action: "fix:ai", Label: "换节点"},
 		{Level: "error", Text: "「流媒体」的节点都不通", Action: "fix:media", Label: "换节点"},
-		{Level: "warn", Text: "机场 A 的订阅 3 天后到期", Detail: "到期后节点会失效。", Action: "site:https://example.com", Label: "去续费"},
+		{Level: "warn", Text: "服务商 A 的订阅 3 天后到期", Detail: "到期后节点会失效。", Action: "site:https://example.com", Label: "去续费"},
 		{Level: "warn", Text: "DNS 没有交给 Bowel", Action: "take-dns", Label: "接管 DNS"},
 	}
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -103,7 +103,7 @@ func TestStatePopoverListsEveryIssue(t *testing.T) {
 			t.Errorf("the pill lacks %q: %q", s, tt.Texts())
 		}
 	}
-	if tt.HasText("机场 A 的订阅 3 天后到期") {
+	if tt.HasText("服务商 A 的订阅 3 天后到期") {
 		t.Error("the rest show before the light is pressed")
 	}
 	if err := tt.Click("+5"); err != nil {
@@ -112,7 +112,7 @@ func TestStatePopoverListsEveryIssue(t *testing.T) {
 	tt.Advance(time.Second)
 	for _, s := range []string{
 		"网页流量现在没有经过 Bowel。", "「AI 服务」固定的 洛杉矶 VPS 不通", "固定节点不会自动切换，这个路由组现在连不上。",
-		"「流媒体」的节点都不通", "机场 A 的订阅 3 天后到期", "到期后节点会失效。", "去续费", "DNS 没有交给 Bowel", "接管 DNS",
+		"「流媒体」的节点都不通", "服务商 A 的订阅 3 天后到期", "到期后节点会失效。", "去续费", "DNS 没有交给 Bowel", "接管 DNS",
 		"新版本 9.9.9", "升级",
 	} {
 		if !tt.HasText(s) {

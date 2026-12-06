@@ -73,6 +73,10 @@ func (u *UI) openGroup(rid string) {
 }
 
 func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
+	if onPhone(c) { // one column: the list, a group's detail a page pushed (ui_phone_routes.go)
+		u.routesPhoneList(c, p)
+		return
+	}
 	h := &u.home
 	rest, other, hasOther := u.matchOrder()
 	list := slices.Clone(rest)
@@ -374,9 +378,19 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 		}
 		wrap.Children(func() {
 			title := ui.Row(c.Key("title")).Gap(10).AlignItems(ui.Center).Shrink(0)
+			if onPhone(c) { // what the group covers and its lock go under the name
+				title.Wrap().GapY(6)
+			}
 			title.Children(func() {
-				swatch(c, p.routeColor(rid), 12).Shrink(0)
-				if found {
+				switch {
+				case onPhone(c):
+					// The page's head says the name already: here only 重命名,
+					// which edits it in a sheet.
+					if found && !routes.Fixed(group.ID) {
+						u.groupRenamePhone(c, p, all, group)
+					}
+				case found:
+					swatch(c, p.routeColor(rid), 12).Shrink(0)
 					// As wide as the name, so what it covers follows it.
 					name := st.name
 					if st.nameOf != rid {
@@ -384,7 +398,8 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 					}
 					tw, _ := c.MeasureText(0, ui.Span{Text: name, Size: 21, Weight: 700})
 					u.groupName(c, p, all, group, 21).Width(min(tw+12, max(120, w*.55))).Shrink(0)
-				} else {
+				default:
+					swatch(c, p.routeColor(rid), 12).Shrink(0)
 					ui.Text(c, r.Name).FontSize(textTitle).FontWeight(700).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
 				}
 				// The lock, put on in 更多, still shows by the name, and
@@ -417,12 +432,12 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 					u.serviceToggle(c, p, svc)
 				}
 				u.groupMore(c, p, all, group, found, rid, svc, onSvc)
-				if f < 1 {
+				if f < 1 && !onPhone(c) { // a phone's page has its back instead
 					detailClose(c, p, "collapse", u).Margin(0, -8, 0, 0)
 				}
 			})
 			h.titleH = title.LayoutBounds().H
-			if found && st.nameErr != "" && st.nameOf == rid {
+			if found && st.nameErr != "" && st.nameOf == rid && !onPhone(c) {
 				ui.Text(c, st.nameErr).FontSize(11.5).TextColor(p.signal).Padding(4, 0, 0, 22)
 			}
 		})
@@ -438,7 +453,7 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 			}
 			u.detailTab(c, p, "", i18n.T("当前分组的代理策略", "This group's strategy"), "")
 			u.detailTab(c, p, "rules", i18n.T("分组规则", "Group rules"), count)
-			if f > 0 {
+			if f > 0 && !onPhone(c) {
 				ui.Spacer(c)
 				detailClose(c, p, "collapse-tabs", u).AlignSelf(ui.Center).Margin(0, -8, 0, 0).Opacity(f)
 			}

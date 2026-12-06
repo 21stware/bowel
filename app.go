@@ -170,6 +170,10 @@ type App struct {
 	// winShown is whether the main window is shown, kept from its events
 	// for goroutines that may not wait on the main thread to ask.
 	winShown atomic.Bool
+	// away is whether a phone's app is in the background (app_android.go):
+	// its frames stop there, and so do the polls only the window needs,
+	// while the VPN keeps the process running. Never set on desktops.
+	away atomic.Bool
 	// hk is the global shortcut that shows and hides it (app_hotkey.go).
 	hk       hotkeyState
 	tray     *mygo.Tray
@@ -213,6 +217,7 @@ func newApp() (*App, error) {
 		return nil, err
 	}
 	migrateData(data)
+	migrateFlutter(data) // Android: the Flutter app's, which this one updates
 	fresh := !exists(filepath.Join(data, "settings.json"))
 	st, err := settings.Open(data)
 	if err != nil {
@@ -271,6 +276,7 @@ func newApp() (*App, error) {
 		gw: gateway.New(osGateway(), filepath.Join(data, "gateway-before.json")),
 	}
 	ps.Vet = a.vetUpdate
+	platformSetup(a)
 	a.startSpeed()
 	a.loadDownloadPicks()
 	a.tunStale.Store(stale)
@@ -330,6 +336,9 @@ func storeDir(data, name, goos string) string {
 // among the resources.
 func bundledCore() string {
 	if p := os.Getenv("MOHO_CORE"); p != "" {
+		return p
+	}
+	if p := platformCore(); p != "" {
 		return p
 	}
 	name := core.BinName
@@ -416,7 +425,9 @@ func (a *App) start() {
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
 	a.openWindow()
-	a.setupTray()
+	if !onAndroid { // a phone has no tray: mygo would only log that it can't
+		a.setupTray()
+	}
 	a.startHotkey()
 	a.copyGeo()
 	geodata.Use(a.core.Dir)
@@ -430,6 +441,7 @@ func (a *App) start() {
 		}
 	}()
 	go a.loop()
+	platformStart(a) // Android: the tile, the notification, the VPN coming back
 	go a.updateLoop()
 	go a.webdavLoop()
 	go a.devLoop()
@@ -562,7 +574,8 @@ func (a *App) pollEvery() time.Duration {
 	if time.Now().Unix()-a.watchedAt.Load() < 5 {
 		return time.Second
 	}
-	if st := a.settings.Get(); st.TraySpeed && (a.takeoverOn(st) || trafficNow(a.tick())) {
+	// A phone has no menu bar to show the rates in.
+	if st := a.settings.Get(); !onAndroid && st.TraySpeed && (a.takeoverOn(st) || trafficNow(a.tick())) {
 		return traySpeedEvery
 	}
 	return 5 * time.Second
@@ -600,14 +613,42 @@ func (a *App) loop() {
 	defer fast.Stop()
 	defer slow.Stop()
 	a.refresh()
+	last := time.Now()
 	for {
 		select {
 		case <-fast.C:
+			// In a phone's background nothing shows what a refresh reads:
+			// the jobs it runs (scheduled downloads, the lock's fallback)
+			// still come, less often. Coming back refreshes at once
+			// (setAway).
+			if a.away.Load() && time.Since(last) < awayRefreshEvery {
+				continue
+			}
+			last = time.Now()
 			a.refresh()
 		case <-slow.C:
 			a.autoUpdate()
 			a.locateExits(false)
 		}
+	}
+}
+
+// awayRefreshEvery is how often loop refreshes while a phone's app is in
+// the background.
+const awayRefreshEvery = 30 * time.Second
+
+// setAway follows a phone's app into the background and back (Power's
+// suspend and resume, app_android.go). Away, the window counts as hidden,
+// so the monitor polls as for a hidden window and the window's own tests
+// stop; back, everything is read at once rather than at the next turn.
+func (a *App) setAway(away bool) {
+	if a.away.Swap(away) == away {
+		return
+	}
+	a.winShown.Store(!away)
+	if !away {
+		a.mon.Wake()
+		go a.refresh()
 	}
 }
 
@@ -874,6 +915,7 @@ func (a *App) applyConfigKeep(keep, sameNodes bool) error {
 	a.mu.Unlock()
 	a.tests.Forget() // and the core has none of its results any more, but what carry holds
 	a.syncGateway()
+	a.tailnetApplied() // Android's built-in Tailscale (app_tailnet.go)
 	a.refresh()
 	return nil
 }
@@ -949,7 +991,7 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		Tun:     tun,
 		Guard:   a.guarding(s),
 		Gateway: a.gatewayOn(s), GatewayLAN: a.stunLAN(s), GatewayAddr: a.gatewayAddr(s),
-		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: a.probePort, Controller: a.core.ControllerFields(),
+		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: a.probePort, Controller: a.core.ControllerFields(), Finish: coreFinish,
 		Options: tunOptions(s, tun), Dev: dev, IPv6Usable: a.devEnv().IPv6.Usable, Imported: im, Devices: a.deviceRoutes(s),
 	})
 }
@@ -1243,7 +1285,8 @@ func (a *App) setTakeover(on bool) error {
 	_, err := a.settings.Update(func(s *settings.Settings) {
 		s.Paused = !on
 		if on && !s.SystemProxy && !s.Tun {
-			s.SystemProxy = true
+			s.SystemProxy = !onAndroid // Android has no system proxy: the VPN
+			s.Tun = onAndroid
 		}
 	})
 	if err != nil {
@@ -1253,6 +1296,11 @@ func (a *App) setTakeover(on bool) error {
 }
 
 func (a *App) setSystemProxy(on bool) error {
+	if onAndroid {
+		// Android has no system proxy: taking over is the VPN, TUN's.
+		_, _ = a.settings.Update(func(s *settings.Settings) { s.SystemProxy = false })
+		return a.setTun(on)
+	}
 	done := a.begin("entry:sys")
 	defer done()
 	if _, err := a.settings.Update(func(s *settings.Settings) {
@@ -1448,7 +1496,12 @@ func (a *App) afterTakeover() error {
 func (a *App) setLan(on bool) error {
 	done := a.begin("lan")
 	defer done()
-	if _, err := a.settings.Update(func(s *settings.Settings) { s.AllowLan = on }); err != nil {
+	if _, err := a.settings.Update(func(s *settings.Settings) {
+		s.AllowLan = on
+		if on && onAndroid {
+			lanLogin(s) // a phone's shared port is never open to anyone (droidlock.go)
+		}
+	}); err != nil {
 		return err
 	}
 	return a.applyConfig()
@@ -1482,7 +1535,7 @@ func (a *App) setMode(mode string) error {
 		a.refresh()
 		return nil
 	}
-	if s := a.settings.Get(); !s.DevOff {
+	if s := a.settings.Get(); !s.DevOff || canTailnet && s.Tailnet.On {
 		// The mode is part of the rules then, so they are what changes.
 		dev := overlayOf(s, a.devEnv())
 		if !dev.Empty() {

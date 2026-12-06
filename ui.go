@@ -11,6 +11,7 @@ import (
 	"embed"
 	"fmt"
 	"math"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -47,6 +48,13 @@ type UI struct {
 	closes int
 	snap   Snapshot
 	tick   Tick
+	// snapSeq counts the snapshots taken (setSnapshot), for what is
+	// worked out from one to be kept until the next.
+	snapSeq int
+	// tickLast is the last tick setTick was given, and tickSame how many
+	// in a row were the same; read and written on the monitor's goroutine.
+	tickLast Tick
+	tickSame int
 
 	page string // home, activity, providers
 	// drop is a backup dropped on the window, waiting for its password.
@@ -70,6 +78,7 @@ type UI struct {
 	panel  panelUI
 	gw     gatewayUI
 	near   nearbyUI
+	phone  phoneUI // the window at a phone's width (ui_phone_shell.go)
 }
 
 func newUI(a *App) *UI { return &UI{app: a, page: "home", home: newHomeUI()} }
@@ -77,15 +86,33 @@ func newUI(a *App) *UI { return &UI{app: a, page: "home", home: newHomeUI()} }
 func (u *UI) setSnapshot(s Snapshot) {
 	if u.win == nil {
 		u.snap = s
+		u.snapSeq++
 		return
 	}
-	u.win.Update(func() { u.snap = s; u.settingsRedraw() })
+	u.win.Update(func() { u.snap = s; u.snapSeq++; u.settingsRedraw() })
 }
+
+// tickIdle is how many ticks the same in a row leave the window as it is,
+// on a phone: the 90 seconds of history are then all that tick, and
+// another one draws nothing new.
+const tickIdle = 90
 
 func (u *UI) setTick(t Tick) {
 	if u.win == nil {
 		u.tick = t
 		return
+	}
+	// On a phone, idle, the page is not drawn anew every second for
+	// nothing (setTick runs on the monitor's one goroutine).
+	if onAndroid {
+		if reflect.DeepEqual(t, u.tickLast) {
+			u.tickSame++
+		} else {
+			u.tickLast, u.tickSame = t, 0
+		}
+		if u.tickSame >= tickIdle {
+			return
+		}
 	}
 	u.win.Update(func() { u.tick = t; u.home.pushTick(t) })
 }
@@ -395,7 +422,7 @@ var motion = ui.Animation{Duration: 520 * time.Millisecond, Ease: ui.CubicBezier
 func (u *UI) view(c *ui.Context) {
 	defer u.watch("window")()
 	useLook(u.shownSettings())
-	p := windowPal(c, palette(c))
+	p := tvLook(windowPal(c, palette(c))) // a TV's, read from afar (ui_tv_skins.go)
 	applyTheme(c, p, true)
 	// The caret in ink: the accent may be too pale for a line on paper.
 	c.Root().CaretColor(p.ink)
@@ -421,43 +448,144 @@ func (u *UI) view(c *ui.Context) {
 		}
 	}
 
+	phone := onPhone(c)
+	u.phone.shown = phone
 	ui.Column(c).Fill().Background(p.paper).Children(func() {
-		if !u.setup.on {
-			ui.Column(c.Key("main")).Grow(1).Children(func() {
-				u.titleBar(c, p)
-				// Pages switch at once: a tab is a place, not a story.
-				ui.Box(c).Grow(1).Children(func() {
-					ui.Column(c.Key(u.page)).Absolute().Fill().Children(func() {
-						switch u.page {
-						case "activity":
-							u.activityPage(c, p)
-						case "providers":
-							u.providersPage(c, p)
-						default:
-							u.homePage(c, p)
-						}
-					})
-				})
+		if !u.setup.on && phone {
+			// A phone's width: one column, tabs at the bottom (ui_phone_shell.go).
+			u.phoneView(c, p)
+		} else if !u.setup.on && tvNative() {
+			u.tvView(c, p) // a TV's own window, for a remote (ui_tv_shell.go)
+		} else if !u.setup.on {
+			// Android's or a TV's, 600 wide or more: the pages down the
+			// left, on the navigation rail (ui_phone_rail.go), in place of
+			// the title bar's tabs, light and settings button.
+			rail := railShown(c)
+			ui.Row(c.Key("main-row")).Grow(1).Children(func() {
+				if rail {
+					u.navRail(c, p)
+				}
+				u.mainPages(c, p, rail)
 			})
 		}
 		// After the main column: leaving, it fades off what it covered.
 		if u.setup.on {
 			ui.Box(c.Key("setup")).Absolute().Fill().Background(p.paper).Transition(setupLeave).Children(func() { u.setupPage(c, p) })
 		}
-		skinDeco(c, p, "window")
+		// At a phone's width the shell lays it over its pages, clear of the
+		// tabs (phoneView).
+		if !phone || u.setup.on {
+			skinDeco(c, p, "window")
+		}
 		u.quitDialog(c, p)
 		u.lockDialog(c, p)
 		u.dropDialog(c, p)
 		u.linkDialog(c, p)
-		u.nearbyDialog(c, p)
+		if tvNative() {
+			u.tvNearbyAsk(c, p) // for a remote (ui_tv_nearby.go)
+		} else {
+			u.nearbyDialog(c, p)
+		}
+		if onAndroid || onTV {
+			u.tvFrame(c, p) // a phone's dialog for a TV's links (ui_tv.go)
+		}
 	})
 	// Escape with nothing left to step back from puts the window away, as
 	// its × does. Declared after the pages, whose steps back come first,
 	// and not in the first setup or in a text field, where it would lose
 	// what was typed.
 	if !u.setup.on && !c.FocusTakesText() {
-		escAway(c, u.hideWindow)
+		switch {
+		case phone:
+			// Android's back is Escape: a page pushed goes back first, then
+			// another tab comes back to 代理. On 代理 itself it is not taken,
+			// and the system puts the app in the background.
+			if u.phoneTakesBack() {
+				escAway(c, u.phoneEscape)
+			}
+		case tvNative():
+			if u.tvTakesBack() { // on 主页 the system's: the app goes away
+				escAway(c, u.tvBack)
+			}
+		case !onAndroid:
+			// (Android's window, hidden, would come back empty.)
+			escAway(c, u.hideWindow)
+		case u.page != "home":
+			// A tablet's back: a search cleared, then to 代理; there it is
+			// the system's.
+			escAway(c, func() {
+				if u.page == "settings" && u.set.query != "" {
+					u.set.query = ""
+					return
+				}
+				u.page = "home"
+			})
+		}
 	}
+}
+
+// mainPages is the window's column of pages, under the title bar or, with
+// the navigation rail (rail), beside it.
+func (u *UI) mainPages(c *ui.Context, p *pal, rail bool) {
+	ui.Column(c.Key("main")).Grow(1).MinWidth(0).FillHeight().Children(func() {
+		if !rail {
+			u.titleBar(c, p)
+		}
+		// Pages switch at once: a tab is a place, not a story.
+		ui.Box(c).Grow(1).Children(func() {
+			ui.Column(c.Key(u.page)).Absolute().Fill().Children(func() {
+				switch u.page {
+				case "activity":
+					u.activityPage(c, p)
+				case "providers":
+					u.providersPage(c, p)
+				case "settings":
+					// Only Android's, as wide as a tablet: there the
+					// settings are a page of the window (openSettings).
+					u.settingsPage(c, p)
+				default:
+					u.homePage(c, p)
+				}
+			})
+		})
+	})
+}
+
+// settingsPage is the settings as a page of the main window, on an
+// Android tablet or a phone turned wide, where they have no window of
+// their own: the settings window's sidebar of sections and its pane, as
+// a list and its detail, which a wide screen has room for side by side.
+func (u *UI) settingsPage(c *ui.Context, p *pal) {
+	for _, m := range u.set.toasts {
+		c.Toast(m)
+	}
+	u.set.toasts = nil
+	sec := u.settingsSection()
+	words := searchWords(u.set.query)
+	title, scroll := sec.name(), sec.id
+	if len(words) > 0 {
+		title, scroll = i18n.T("搜索", "Search"), "search"
+	}
+	ui.Row(c.Key("settings-page")).Absolute().Fill().AlignItems(ui.Stretch).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
+		u.settingsSidebar(c, p)
+		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			ui.Row(c).Height(56).Shrink(0).Padding(0, 26).Gap(12).AlignItems(ui.Center).Children(func() {
+				disp(ui.Text(c, title), p).FontSize(textSection).FontWeight(700).TextColor(p.ink).Grow(1)
+				if busy := u.pending("settings"); busy {
+					shimmer(ui.Text(c, i18n.T("正在应用…", "Applying…")).FontSize(12).FontWeight(500).TextColor(p.mute), busy, p)
+				}
+			})
+			ui.Scroll(c.Key("set:"+scroll)).Grow(1).Padding(0, 26, 24, 26).Children(func() {
+				if len(words) > 0 {
+					u.searchResults(c, p, words)
+					return
+				}
+				optLit = u.set.lighting(sec.id)
+				defer func() { optLit = nil }()
+				ui.Column(c).Children(func() { sec.body(u, c, p, u.shownSettings()) })
+			})
+		})
+	})
 }
 
 // hideWindow puts the main window away: bowel stays in the tray.
@@ -535,7 +663,13 @@ func (u *UI) titleBar(c *ui.Context, p *pal) {
 		})
 		ui.Spacer(c)
 		u.statePill(c, p)
-		u.settingsButton(c, p)
+		// An Android tablet's settings are a page (settingsPage): the
+		// button shows it is the one open.
+		set := ui.Box(c.Key("settings-on")).Radius(p.r(7)).Shrink(0)
+		if u.page == "settings" {
+			set.Background(p.hair2)
+		}
+		set.Children(func() { u.settingsButton(c, p) })
 	})
 }
 
@@ -692,18 +826,24 @@ func (u *UI) statePill(c *ui.Context, p *pal) {
 		}
 	})
 	ui.PopoverBase(c.Key("state-why"), pill, &u.stateOpen, func(panel ui.Element) {
-		panel.AttachTo(pill, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0).
-			Padding(5).Radius(p.r(12)).Background(p.sheet).Border(1, p.hair).Shadow(0, 16, 40, 0, ui.RGBA(0, 0, 0, .2)).
-			Width(340)
-		ui.Column(c).Children(func() {
-			if len(items) == 0 {
-				u.stateCalm(c, p)
-				return
-			}
-			for i, it := range items {
-				u.stateEntry(c, p, it, i > 0)
-			}
-		})
+		panel.AttachTo(pill, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0)
+		u.stateList(c, p, panel, items)
+	})
+}
+
+// stateList fills the state's popover panel: the items, or the calm line.
+// The title bar's pill opens it, and the navigation rail's light.
+func (u *UI) stateList(c *ui.Context, p *pal, panel ui.Element, items []stateItem) {
+	panel.Padding(5).Radius(p.r(12)).Background(p.sheet).Border(1, p.hair).Shadow(0, 16, 40, 0, ui.RGBA(0, 0, 0, .2)).
+		Width(340)
+	ui.Column(c).Children(func() {
+		if len(items) == 0 {
+			u.stateCalm(c, p)
+			return
+		}
+		for i, it := range items {
+			u.stateEntry(c, p, it, i > 0)
+		}
 	})
 }
 
@@ -1119,23 +1259,35 @@ func switchOf(c *ui.Context, p *pal, on *bool, w, h float32) ui.Element {
 	if *on {
 		target = 1
 	}
+	sw := ui.SwitchBase(c, on).Size(w, h)
+	return switchFace(sw, p, sw.Animate("knob", target, 140*time.Millisecond), false)
+}
+
+// switchFace draws a switch on e, its knob at pos (0 off, 1 on): the look
+// of switchOf, which the phone's switch rows share (phoneSwitchMark). A
+// dim switch (one that cannot be changed) draws in the hairlines.
+func switchFace(e ui.Element, p *pal, pos float32, dim bool) ui.Element {
 	if p.console {
-		sw := ui.SwitchBase(c, on).Size(w, h).BorderWidth(1).BorderColor(p.hair)
-		if *on {
-			sw.BorderColor(p.accentLine)
+		e.BorderWidth(1).BorderColor(p.hair)
+		if pos > .5 && !dim {
+			e.BorderColor(p.accentLine)
 		}
-		pos := sw.Animate("knob", target, 140*time.Millisecond)
-		return sw.Draw(func(pt *ui.Painter, r ui.Rect) {
-			in := h / 5
-			d := h - 2*in
-			pt.Fill(ui.Rect{X: r.X + in + pos*(r.W-d-2*in), Y: r.Y + in, W: d, H: d}, p.mute.Mix(p.accent, pos), 0)
+		on := p.accent
+		if dim {
+			on = p.hair
+		}
+		return e.Draw(func(pt *ui.Painter, r ui.Rect) {
+			in := r.H / 5
+			d := r.H - 2*in
+			pt.Fill(ui.Rect{X: r.X + in + pos*(r.W-d-2*in), Y: r.Y + in, W: d, H: d}, p.mute.Mix(on, pos), 0)
 		})
 	}
-	sw := ui.SwitchBase(c, on).Size(w, h).Radius(h / 2)
-	pos := sw.Animate("knob", target, 140*time.Millisecond)
-	off := toContrast(p.ink, p.paper, 2).Over(p.paper)
-	sw.Background(off.Mix(p.accent, pos))
-	return sw.Draw(func(pt *ui.Painter, r ui.Rect) {
+	off, on := toContrast(p.ink, p.paper, 2).Over(p.paper), p.accent
+	if dim {
+		off, on = p.hair2, p.hair
+	}
+	e.Radius(9999).Background(off.Mix(on, pos))
+	return e.Draw(func(pt *ui.Painter, r ui.Rect) {
 		in := float32(2)
 		d := r.H - 2*in
 		knob := ui.Rect{X: r.X + in + pos*(r.W-r.H), Y: r.Y + in, W: d, H: d}

@@ -1,3 +1,5 @@
+//go:build !android
+
 package dnssd
 
 import (
@@ -48,8 +50,8 @@ type instance struct {
 type browser struct {
 	self  string
 	mu    sync.Mutex
-	inst  map[string]*instance    // by instance name
-	addrs map[string]netip.Addr   // host → IPv4
+	inst  map[string]*instance  // by instance name
+	addrs map[string]netip.Addr // host → IPv4
 	order []string
 }
 

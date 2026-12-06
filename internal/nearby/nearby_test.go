@@ -61,7 +61,9 @@ func TestOfferAnswers(t *testing.T) {
 }
 
 func TestOfferImportFailed(t *testing.T) {
-	addr := serve(t, &Server{Receive: func(ctx context.Context, o Offer) (Answer, error) { return Overwrite, errors.New("core would not start") }})
+	addr := serve(t, &Server{Receive: func(ctx context.Context, o Offer) (Answer, error) {
+		return Overwrite, errors.New("core would not start")
+	}})
 	a, err := Send(context.Background(), addr, me, bundle(t), ViaList)
 	if a != Failed || err == nil {
 		t.Fatalf("send = %v, %v", a, err)

@@ -94,6 +94,9 @@ type homeUI struct {
 	legendW float32
 	// winW and winH are the window's size the board was last built for.
 	winW, winH float32
+	// short: the board is a short one (shortBoard), whose route groups
+	// scroll rather than fold into a row of how many more.
+	short bool
 	// listFrom is the board's width of 分组策略 as it opens, which its
 	// list narrows from; 0 once it has.
 	listFrom float32
@@ -131,6 +134,10 @@ type homeUI struct {
 	// Element is not kept beyond the call that built it.
 	pieces []*ui.Handle
 	placed int
+
+	// devNetsShown's answer, and what it was for.
+	dev, devKnown bool
+	devAt         devNetsKey
 
 	mapView mapView               // the expanded map's pan and zoom
 	pinch   homePinch             // the touchpad pinch going on (ui_pinch.go)
@@ -513,6 +520,11 @@ func (u *UI) drawShared(c *ui.Context, cell string, in ui.Element, lift, live bo
 	}
 	h.viewSize[cell] = view
 	for _, s := range shared {
+		if keys[s.key] {
+			// A piece of this key has its copy already: a second would take
+			// the same keys (share-, share-old-), and draw over the first.
+			continue
+		}
 		keys[s.key] = true
 		k := cell + "/" + s.key
 		had := h.hadCopy(k)
@@ -654,6 +666,19 @@ var cells = []cell{
 }
 
 const sqRow, sqCol = 78, 190
+
+// shortBoard is the height under which the board is a short one: a phone
+// on its side, or a tablet's window as short (never the desktop's, whose
+// window is 660 high at least). Its tracks, shortCols and shortRows, give
+// the hero room
+// and squeeze who is using it and what just happened into strips along the
+// bottom (normalView), as an open cell squeezes the others.
+const shortBoard = 480
+
+// Across the board's five rows, of 600: the hero over 230, 分组策略 over
+// 240 (tall enough to list every group in a scroll, not squeezed into a
+// strip) and the strip along the bottom 130.
+var shortCols, shortRows = []float32{460, 300, 300}, []float32{150, 80, 190, 50, 130}
 
 // boardH is the board's height in the tracks' units.
 const boardH = 686
@@ -805,8 +830,15 @@ func (u *UI) homePage(c *ui.Context, p *pal) {
 		h.boxAnim = &turnBack
 	}
 	cols, rows := u.tracks(h.x)
-	final := boxes(cols, rows, w, hh)
 	ncols, nrows := u.tracks("")
+	h.short = hh < shortBoard
+	if hh < shortBoard && h.x == "" {
+		cols, rows = shortCols, shortRows
+	}
+	if hh < shortBoard {
+		ncols, nrows = shortCols, shortRows
+	}
+	final := boxes(cols, rows, w, hh)
 	normal := boxes(ncols, nrows, w, hh)
 	h.frame++
 	h.placed = 0
@@ -1360,6 +1392,16 @@ func (u *UI) viewOf(c *ui.Context, p *pal, id, v string, box ui.Rect) {
 }
 
 func (u *UI) normalView(c *ui.Context, p *pal, id string, box ui.Rect) {
+	if u.phone.shown { // a phone's own board (ui_phone_home.go)
+		u.phoneCellNormal(c, p, id, box)
+		return
+	}
+	// On a short board (shortRows), a cell too short for its view shows
+	// its strip, as squeezed.
+	if box.H < 120 && id != "hero" {
+		u.compactView(c, p, id, variant(box))
+		return
+	}
 	switch id {
 	case "hero":
 		u.heroNormal(c, p)
@@ -1375,6 +1417,10 @@ func (u *UI) normalView(c *ui.Context, p *pal, id string, box ui.Rect) {
 }
 
 func (u *UI) expandedView(c *ui.Context, p *pal, id string, w float32) {
+	if u.phone.shown {
+		u.phoneCellExpanded(c, p, id, w)
+		return
+	}
 	switch id {
 	case "hero":
 		u.heroExpanded(c, p, w)
@@ -1491,6 +1537,10 @@ func (u *UI) compactWith(c *ui.Context, p *pal, v, cell, label string, beside fu
 }
 
 func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
+	if u.phone.shown {
+		u.phoneStrip(c, p, id, v)
+		return
+	}
 	s := u.snap
 	switch id {
 	case "hero":
@@ -2882,6 +2932,26 @@ func routeNameColumn(widths []float32, avail float32) float32 {
 // routeRowH is a route's row on the board.
 const routeRowH = 34
 
+// devNetsShown is whether the board lists 开发者网络: the developer
+// networks route anything. Building that (overlayOf: every route, compiled)
+// costs too much for every frame, so it is kept until the snapshot or the
+// settings shown change.
+func (u *UI) devNetsShown() bool {
+	h := &u.home
+	k := devNetsKey{u.snapSeq, u.set.seq, u.set.over == nil}
+	if h.devAt != k || !h.devKnown {
+		h.devAt, h.devKnown = k, true
+		h.dev = u.snap.Imported == nil && !overlayOf(u.shownSettings(), u.snap.Dev.Env).Empty()
+	}
+	return h.dev
+}
+
+// devNetsKey says which snapshot and settings devNetsShown was worked out for.
+type devNetsKey struct {
+	snap, set int
+	saved     bool
+}
+
 func (u *UI) routesNormal(c *ui.Context, p *pal, w, h float32) {
 	var shown []RouteView
 	var other *RouteView
@@ -2895,6 +2965,8 @@ func (u *UI) routesNormal(c *ui.Context, p *pal, w, h float32) {
 	}
 	// The developer networks first, as in the list they open: before
 	// every group, and kept direct.
+	// Only a phone's board has the row; the desktop lists them in 分组策略.
+	dev := onPhone(c) && u.devNetsShown()
 	if u.snap.Imported == nil { // in the order they match
 		order := u.shownSettings().Routing.GroupOrder()
 		slices.SortStableFunc(shown, func(a, b RouteView) int {
@@ -2904,12 +2976,15 @@ func (u *UI) routesNormal(c *ui.Context, p *pal, w, h float32) {
 	// As many rows as fit, 其他流量 last whatever: it is where the rest
 	// goes. What doesn't fit is one row more that says how many.
 	room := int((h - 16 - 18 - 30) / routeRowH)
+	if dev {
+		room--
+	}
 	var hidden []RouteView
 	total := len(shown)
 	if other != nil {
 		total++
 	}
-	if h > 0 && total > room {
+	if h > 0 && total > room && !u.home.short {
 		keep := max(1, room-2)
 		if other == nil {
 			keep = max(1, room-1)
@@ -2925,10 +3000,27 @@ func (u *UI) routesNormal(c *ui.Context, p *pal, w, h float32) {
 		nw, _ := c.MeasureText(0, ui.Span{Text: r.Name, Size: 12.5, Weight: 600})
 		widths = append(widths, nw)
 	}
-	nameW := routeNameColumn(widths, w-32)
+	devName := i18n.T("开发者网络", "Developer networks")
+	all := widths
+	if dev {
+		nw, _ := c.MeasureText(0, ui.Span{Text: devName, Size: 12.5, Weight: 600})
+		all = append(slices.Clone(widths), nw)
+	}
+	nameW := routeNameColumn(all, w-32)
 	pad(c, 16).Children(func() {
 		cellKicker(c, p, "routes", i18n.T("分组策略", "Route groups"))
-		ui.Column(c.Key("routes-normal")).Grow(1).MinHeight(0).Margin(6, 0, 0, 0).ClipY().Children(func() {
+		var list ui.Element
+		if u.home.short {
+			// A phone on its side: too short for more than a row or two,
+			// so every group is there, a scroll away.
+			list = ui.Scroll(c.Key("routes-normal"))
+		} else {
+			list = ui.Column(c.Key("routes-normal"))
+		}
+		list.Grow(1).MinHeight(0).Margin(6, 0, 0, 0).ClipY().Children(func() {
+			if dev {
+				u.devRow(c, p, devName, nameW)
+			}
 			for i, r := range shown {
 				u.routeRow(c, p, r, nameW, widths[i] > nameW)
 			}
@@ -2936,6 +3028,28 @@ func (u *UI) routesNormal(c *ui.Context, p *pal, w, h float32) {
 				u.routesMore(c, p, hidden)
 			}
 		})
+	})
+}
+
+// devRow is the developer networks' row on the board: kept direct, before
+// every group; it opens the list, where they are at the top.
+func (u *UI) devRow(c *ui.Context, p *pal, name string, nameW float32) {
+	b := ui.ButtonBase(c.Key("devnets")).Row().Gap(10).Height(routeRowH).Shrink(0).AlignItems(ui.Center).
+		OnClick(func() { u.home.x, u.home.sub, u.home.query, u.home.region = "routes", "", "", "" })
+	b.Children(func() {
+		u.shareBox(c, "card:devnets", rowLine(p))
+		u.shareMark(c, "devnets", func(c *ui.Context) ui.Element { return swatch(c, p.faint, 8).Shrink(0) })
+		u.share(c, routeNameMatch{"devnets"}, "route:devnets", func(c *ui.Context) ui.Element {
+			return ui.Text(c, name).FontSize(12.5).FontWeight(600).TextColor(p.ink).Width(nameW).Shrink(0).SingleLine().Transition(colorsMove)
+		})
+		if u.anyLocked() {
+			ui.Box(c).Size(11, 11).Shrink(0).Margin(0, 0, 0, -4)
+		}
+		word := i18n.T("直接连接", "Direct")
+		if ts := u.snap.Dev.Env.Tailscale; ts.Installed {
+			word = "Tailscale " + meshWord(u.shownSettings(), ts)
+		}
+		ui.Text(c, word).FontSize(14).FontWeight(600).TextColor(p.ink).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 	})
 }
 
@@ -3118,7 +3232,7 @@ func (u *UI) appsNormal(c *ui.Context, p *pal, box ui.Rect) {
 				ui.Text(c, i18n.T("现在没有经过 Bowel 的连接", "No connections through Bowel right now")).FontSize(12).TextColor(p.mute)
 			}
 			for i, a := range apps {
-				if i >= 2 {
+				if i >= homeRows(2) {
 					break
 				}
 				ui.Row(c.Key(a.App)).Gap(10).AlignItems(ui.Center).Transition(ui.ElementTransition{Animation: &motion}).Children(func() {
@@ -3302,6 +3416,37 @@ func (u *UI) eventsFoot(c *ui.Context, p *pal) {
 		})
 		link(c.Key("events-log"), p, i18n.T("完整日志 →", "Full log →"), func() { u.act.showLogs(); u.page = "activity" })
 	})
+}
+
+func (u *UI) eventsNormal(c *ui.Context, p *pal) {
+	pad(c, 14).Children(func() {
+		cellKicker(c, p, "events", i18n.T("刚刚", "Just now"))
+		evs := u.events()
+		ui.Column(c).Gap(5).Margin(8, 0, 0, 0).Grow(1).MinHeight(0).ClipY().Children(func() {
+			if len(evs) == 0 {
+				ui.Text(c, i18n.T("没有经过 Bowel 的流量", "No traffic through Bowel")).FontSize(11.5).TextColor(p.mute)
+			}
+			for i, ev := range evs {
+				if i >= homeRows(6) {
+					break
+				}
+				u.eventLine(c, p, ev, i)
+			}
+		})
+		u.eventsFoot(c, p)
+	})
+}
+
+func (u *UI) eventsExpanded(c *ui.Context, p *pal) {
+	u.detailHead(c, p, "events", i18n.T("刚刚", "Just now"), func() { detailTitle(c, p, i18n.T("实时事件", "Live events")) }, func() {
+		btn(c.Key("all-conns"), p, i18n.T("全部连接 →", "All connections →")).OnClick(func() { u.act.showAllConns(); u.page = "activity" })
+	})
+	scrollShares(ui.Scroll(c.Key("events-x")).Grow(1).Padding(8, paneX, 8, paneX).Gap(7), func() {
+		for i, ev := range u.events() {
+			u.eventLine(c, p, ev, i)
+		}
+	})
+	ui.Column(c).Padding(0, paneX, 14, paneX).Children(func() { u.eventsFoot(c, p) })
 }
 
 // rulesWord is "rule" or "rules" for n, in English; Chinese has no plural

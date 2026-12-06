@@ -193,7 +193,7 @@ func (u *UI) provChainDialog(c *ui.Context, p *pal) {
 	f := &u.prov.chain
 	ids, nodes := u.chainSegments()
 	ui.Modal(c.Key("chain"), &f.open, func() {
-		ui.Column(c).Gap(14).Width(420).Children(func() {
+		ui.Column(c).Gap(14).Width(dialogW(c, 420)).Children(func() {
 			title := i18n.T("新建复合节点", "New composite node")
 			if f.id != "" {
 				title = i18n.T("修改复合节点", "Change composite node")

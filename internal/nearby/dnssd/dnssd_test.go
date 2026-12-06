@@ -41,8 +41,8 @@ func TestFindsItself(t *testing.T) {
 func TestUnescape(t *testing.T) {
 	for in, want := range map[string]string{
 		`name=Aobo\226\128\153s Mac Mini`: "name=Aobo’s Mac Mini",
-		`name=a\"b\\c`:                   `name=a"b\c`,
-		"name=plain":                     "name=plain",
+		`name=a\"b\\c`:                    `name=a"b\c`,
+		"name=plain":                      "name=plain",
 	} {
 		if got := unescape(in); got != want {
 			t.Errorf("unescape(%q) = %q, want %q", in, got, want)

@@ -172,6 +172,9 @@ func (a *App) setNearbyName(name string) error {
 }
 
 func nearbyKind() string {
+	if k := nearbyHostKind(); k != "" {
+		return k
+	}
 	switch runtime.GOOS {
 	case "darwin":
 		return nearby.KindMac
@@ -182,6 +185,9 @@ func nearbyKind() string {
 }
 
 var computerName = sync.OnceValue(func() string {
+	if s := hostDeviceName(); s != "" {
+		return s
+	}
 	if runtime.GOOS == "darwin" {
 		if out, err := nowindow.Command("scutil", "--get", "ComputerName").Output(); err == nil {
 			if s := strings.TrimSpace(string(out)); s != "" {

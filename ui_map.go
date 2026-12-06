@@ -293,7 +293,12 @@ const mapPitch = 7
 
 func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	s := u.snap
-	on := s.Takeover.On
+	phone := onPhone(c)
+	// On a phone, not taken over, the routes and their exits show as they
+	// are, not grayed (only the state line says it is off); nothing moves
+	// along them, as nothing goes.
+	flowing := s.Takeover.On
+	on := flowing || phone
 	// What to draw.
 	var you *Place
 	if s.You != nil {
@@ -320,7 +325,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			continue
 		}
 		u.see(n.Name, r.Main.URL)
-		a := arc{route: r.ID, node: n.On(r.ID), place: n.Where.Place, share: r.Share, live: u.active(r.ID)}
+		a := arc{route: r.ID, node: n.On(r.ID), place: n.Where.Place, share: r.Share, live: u.active(r.ID) || phone && u.inMode(r.ID)}
 		arcs = append(arcs, a)
 		if a.place != nil {
 			places = append(places, a.place)
@@ -465,6 +470,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	}
 
 	e.Draw(func(pt *ui.Painter, r ui.Rect) {
+		if tvNoMap() {
+			return // a TV shows the numbers, not the map (ui_tv_plain.go)
+		}
 		// shift moves what is drawn by a turn of the world (copies).
 		var shift float32
 		at := func(x, y float32) (float32, float32) { return r.X + x*r.W + shift, r.Y + y*r.H }
@@ -473,6 +481,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		// frame that builds the view again would build the whole window,
 		// many times a second, for a few dots.
 		now := pt.Now().UnixMilli()
+		if tvPlain() {
+			now = 0 // a TV's map holds still (ui_tv_plain.go)
+		}
 		phase := float32(now%mapFlowPeriod) / mapFlowPeriod
 		comets := false
 		// The land goes round the world, and so do you, the routes and the
@@ -561,7 +572,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				// Fainter where it leaves you, full at the exit.
 				ang := float32(math.Atan2(float64(x1-x0), float64(y0-y1)) * 180 / math.Pi)
 				pt.StrokePathGradient(&path, w, ui.LinearGradient{From: d.col.Alpha(d.a * .3), To: d.col.Alpha(d.a * .8), Angle: ang})
-				if d.a < .5 || !on || d.draw < .99 {
+				if d.a < .5 || !flowing || d.draw < .99 {
 					continue
 				}
 				// Comets: data on the move, two to an arc, a little quicker in
@@ -735,6 +746,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			pt.RichText(ox+9, oy-22, 0, youName)
 		}
 		switch {
+		case tvPlain():
+		case comets && phone:
+			pt.AnimationFrameRate(30) // a phone's battery: smooth enough
 		case comets:
 			pt.AnimationFrameRate(60)
 		case !small:
@@ -762,7 +776,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	if v != "expanded" && !leaving {
 		u.home.cardsAt = time.Time{} // gone
 	}
-	if v == "expanded" || leaving {
+	// At a phone's width the cards would cover the map: the groups list
+	// on the home says the same, each row leading to its group.
+	if (v == "expanded" || leaving) && box.W >= phoneWidth {
 		fresh := v == "expanded" && !u.home.cardsAt.Equal(since)
 		gone := float32(1)
 		if leaving {

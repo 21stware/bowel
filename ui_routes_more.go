@@ -44,11 +44,34 @@ func (u *UI) addressTester(c *ui.Context, p *pal) {
 	// the label, the field, and the answer in what is left.
 	// One box, as the filter beside it: the field inside has no frame of
 	// its own, and its focus shows on the box's.
-	bar := ui.Row(c.Key("tester")).Shrink(0).Width(testerW).Height(34).Padding(0, space1, 0, space3).Gap(space2).AlignItems(ui.Center).Radius(p.r(9)).Background(p.card).Border(1, p.hair)
+	// On a phone it is the screen's width less 活动's margins (it sits in a
+	// sheet that scrolls sideways, so it cannot take its width from there),
+	// a finger's height, and the field and the answer share what is left.
+	phone := onPhone(c)
+	bar := ui.Row(c.Key("tester")).Shrink(0).Height(34).Padding(0, space1, 0, space3).Gap(space2).AlignItems(ui.Center).Radius(p.r(9)).Background(p.card).Border(1, p.hair)
+	if phone {
+		sw, _ := c.Size()
+		bar.Width(max(200, min(testerW, sw-2*actPhonePad-8))).Height(phoneTap).Radius(p.r(10))
+	} else if sw, _ := c.Size(); railShown(c) && sw < 1100 {
+		// Beside the navigation rail, in a window as narrow as a phone on
+		// its side: a third of the page, the filter the rest.
+		bar.Width(min(testerW, max(220, (sw-railW)/3)))
+	} else {
+		bar.Width(testerW)
+	}
 	bar.Children(func() {
-		ui.Text(c, i18n.T("测试", "Test")).FontSize(12).FontWeight(600).TextColor(p.ink2).NoWrap().Shrink(0)
+		lfs, ffs := float32(12), float32(12.5)
+		if phone {
+			lfs, ffs = 14, 15
+		}
+		ui.Text(c, i18n.T("测试", "Test")).FontSize(lfs).FontWeight(600).TextColor(p.ink2).NoWrap().Shrink(0)
 		f := ui.TextInputBase(c.Key("test"), &u.routes.test).Label(i18n.T("测试地址", "Address to test")).Placeholder(i18n.T("域名或 IP", "Domain or IP")).
-			Padding(4, 2).FontSize(12.5).TextColor(p.ink).Width(172).Shrink(0)
+			Padding(4, 2).FontSize(ffs).TextColor(p.ink)
+		if phone {
+			f.Grow(1).Basis(0).MinWidth(0).Shrink(1)
+		} else {
+			f.Width(172).Shrink(0)
+		}
 		if f.Focused() {
 			bar.BorderColor(p.ink2)
 		}

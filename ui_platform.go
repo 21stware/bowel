@@ -25,6 +25,10 @@ func gatewaySupported() bool { return gateway.Supported() }
 func tunInstallHint() string { return tunInstallHintOn(runtime.GOOS) }
 
 func tunInstallHintOn(goos string) string {
+	if goos == "android" {
+		// No administrator: the VPN's permission, asked once, is all.
+		return i18n.T("未使用 · 接管时由 VPN 承载，不需要管理员授权", "Not in use · Carried by the VPN while taking over; no administrator's authorization needed")
+	}
 	if goos == "darwin" {
 		return i18n.T("未使用 · 第一次开启时，macOS 会请求管理员授权", "Not in use · The first time it's turned on, macOS asks for an administrator's authorization")
 	}

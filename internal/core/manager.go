@@ -1174,6 +1174,13 @@ func lastLines(s string, n int) string {
 	return strings.Join(lines, "\n")
 }
 
+// Args are the arguments, working directory and environment a core started
+// here runs with, for a Spawn that starts it another way (Android, where it
+// is handed the VPN's TUN descriptor).
+func (m *Manager) Args() (args []string, dir string, env []string) {
+	return []string{"-d", m.Dir, "-f", m.ConfigPath()}, m.Dir, m.env()
+}
+
 func (m *Manager) env() []string {
 	env := os.Environ()
 	if len(m.SafePaths) > 0 {

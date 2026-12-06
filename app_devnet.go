@@ -106,13 +106,13 @@ func (a *App) ensureIPv6(s settings.Settings) {
 // overlayOf is what s and env add to the core's config and the bypass list.
 func overlayOf(s settings.Settings, env devnet.Env) devnet.Overlay {
 	if s.DevOff {
-		return devnet.Overlay{}
+		return withTailnet(s, devnet.Overlay{})
 	}
 	var proxied []string
 	if s.ImportedRouting == "" { // the user's rules are paused under an imported config
 		proxied = proxiedRules(routes.Build(s.Routing, s.Rules), s.Rules)
 	}
-	return devnet.Compile(devnet.Options{Disabled: s.DevOffScenarios, Extra: s.DevExtra, Proxied: proxied}, env)
+	return withTailnet(s, devnet.Compile(devnet.Options{Disabled: s.DevOffScenarios, Extra: s.DevExtra, Proxied: proxied}, env))
 }
 
 // proxiedRules are the user's active rules that lead to a proxy or a block,

@@ -1,0 +1,3 @@
+/build
+# mobile/android/build.sh puts the core here (JNI_DIR)
+/src/main/jniLibs/

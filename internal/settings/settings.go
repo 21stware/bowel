@@ -127,6 +127,14 @@ type Settings struct {
 	// (internal/nearby): its own, never exported.
 	Nearby Nearby `json:"nearby,omitzero"`
 
+	// Android. VPNExcluded is the packages whose traffic stays out of the
+	// VPN (不走 Bowel 的 App). HideFromRecents keeps the app out of the
+	// recent apps. NoBootStart leaves the VPN off after a restart, where it
+	// otherwise comes back if it was on.
+	VPNExcluded     []string `json:"vpnExcluded,omitempty"`
+	HideFromRecents bool     `json:"hideFromRecents,omitempty"`
+	NoBootStart     bool     `json:"noBootStart,omitempty"`
+
 	// The core's options, the 设置 window's; their keys sit at this level.
 	core.Options
 }
@@ -402,6 +410,8 @@ func (s *Settings) takeMachine(from Settings) {
 	s.Nearby = from.Nearby
 	s.ToggleShortcut = from.ToggleShortcut // the keyboard's and the system's: ⌘ is Win elsewhere
 	s.SkinStill = from.SkinStill           // what this machine's GPU and the user's patience bear
+	// This phone's apps and its own choices.
+	s.VPNExcluded, s.HideFromRecents, s.NoBootStart = from.VPNExcluded, from.HideFromRecents, from.NoBootStart
 }
 
 // Portable is s as it is exported: the settings of the machine are the
@@ -454,6 +464,7 @@ func (s Settings) Clone() Settings {
 	s.Routing = s.Routing.Clone()
 	s.CommonRegions = slices.Clone(s.CommonRegions)
 	s.GatewayDevices = slices.Clone(s.GatewayDevices)
+	s.VPNExcluded = slices.Clone(s.VPNExcluded)
 	s.Options = s.Options.Clone()
 	if s.RouteTargets != nil {
 		m := make(map[string][]routes.Target, len(s.RouteTargets))

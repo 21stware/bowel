@@ -113,6 +113,22 @@ var settingTexts = map[string]settingText{
 		name:  words{"agent 变更时", "When an agent makes a change"},
 		about: words{"读取总是允许；修改时先问你、直接允许，或一律拒绝", "Reading is always allowed; a change asks you first, goes through, or is refused"},
 	},
+	"nearby": {
+		name:  words{"附近的 Bowel", "Nearby Bowel"},
+		about: words{"附近的其他 Bowel 看到的这台机器的名字", "The name other Bowels on this network see"},
+	},
+	"vpnExcluded": {
+		name:  words{"不走 Bowel 的 App", "Apps that skip Bowel"},
+		about: words{"Android 上这些 App 的流量不进 VPN", "On Android, these apps' traffic stays out of the VPN"},
+	},
+	"hideFromRecents": {
+		name:  words{"在最近任务中隐藏", "Hide from recent apps"},
+		about: words{"Android 上不在最近任务列表里显示 Bowel", "On Android, keep Bowel out of the recent apps"},
+	},
+	"noBootStart": {
+		name:  words{"开机不自动连接", "Don't connect at boot"},
+		about: words{"Android 重启后不自动打开 VPN", "On Android, leave the VPN off after a restart"},
+	},
 	"tailnet": {
 		name:  words{"内置 Tailscale", "Built-in Tailscale"},
 		about: words{"不装官方 App 也能加入 tailnet", "Join a tailnet without the official app"},

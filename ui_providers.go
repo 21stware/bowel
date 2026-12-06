@@ -119,6 +119,20 @@ func provKindWord(kind string) string {
 
 var provRowMotion = ui.ElementTransition{Animation: &motion, Enter: &ui.Motion{Collapse: true}, Exit: &ui.Motion{Collapse: true}}
 
+// provDialogs are the providers' dialogs: scanning, sharing, a chain,
+// deleting, using a config's routing.
+func (u *UI) provDialogs(c *ui.Context, p *pal) {
+	u.provCameraDialog(c, p)
+	u.provShareDialog(c, p)
+	u.provChainDialog(c, p)
+	u.provDeleteDialog(c, p)
+	u.provUseDialog(c, p)
+}
+
+// provNarrowW is the least width of a source's detail, beside the
+// navigation rail: its table's columns and the filters over them.
+const provNarrowW = 600
+
 func (u *UI) providersPage(c *ui.Context, p *pal) {
 	pr := &u.prov
 	empty := len(u.snap.Providers) == 0
@@ -131,6 +145,10 @@ func (u *UI) providersPage(c *ui.Context, p *pal) {
 	u.provCameraTick()
 
 	ui.Column(c).Fill().Children(func() {
+		if onPhone(c) { // one column: the list, the details a page pushed (ui_phone_providers.go)
+			u.provPhoneList(c, p)
+			return
+		}
 		u.provAddBar(c, p)
 		if empty {
 			ui.Scroll(c).Grow(1).Padding(0, 26, 18, 26).Children(func() { u.provEmpty(c, p) })
@@ -139,16 +157,31 @@ func (u *UI) providersPage(c *ui.Context, p *pal) {
 		pv := u.provCur()
 		ui.Row(c).Grow(1).Basis(0).MinHeight(0).AlignItems(ui.Stretch).Children(func() {
 			u.provSide(c, p)
+			// Beside the navigation rail, in a window as narrow as a phone
+			// on its side, the source's columns would run into each other:
+			// it keeps a table's width and scrolls sideways instead.
+			if sw, _ := c.Size(); railShown(c) && sw < 1100 {
+				sc := ui.ScrollHorizontal(c.Key("main-x")).Grow(1).Basis(0).MinWidth(0)
+				// As wide as the room there is (the last frame's), when that is
+				// wide enough.
+				w := max(provNarrowW, sc.LayoutBounds().W)
+				sc.Children(func() {
+					ui.Column(c.Key("main:" + pv.ID)).Width(w).FillHeight().Children(func() {
+						u.provDetail(c, p, pv)
+					})
+				})
+				return
+			}
 			ui.Column(c.Key("main:" + pv.ID)).Grow(1).Basis(0).MinWidth(0).Children(func() {
 				u.provDetail(c, p, pv)
 			})
 		})
 	})
-	u.provCameraDialog(c, p)
-	u.provShareDialog(c, p)
-	u.provChainDialog(c, p)
-	u.provDeleteDialog(c, p)
-	u.provUseDialog(c, p)
+	// On a phone a source's page pushed over this one would cover them:
+	// that page has them then (provPhoneDetail).
+	if !onPhone(c) || !u.phoneRouter().CanGoBack() {
+		u.provDialogs(c, p)
+	}
 	// Escape steps back from renaming. Declared after the rest, and only
 	// while renaming and no select's options are open, which take Escape.
 	if !pr.popup && pr.renaming != "" {
@@ -201,6 +234,7 @@ func (u *UI) provAddBar(c *ui.Context, p *pal) {
 			u.provFileIcon(c, p, u.toast).Absolute().Top(5).Right(6)
 		})
 		u.provAddBtn(c, p, func() { u.provAdd(u.prov.input) })
+		u.tvSendBtn(c, p) // a TV's, once it has providers (ui_tv.go)
 		ui.Box(c).Width(1).Height(22).Margin(7, 2).Background(p.hair)
 		u.provChainBtn(c, p)
 	})
@@ -1017,7 +1051,7 @@ func (u *UI) provUseDialog(c *ui.Context, p *pal) {
 	rules, sets := len(u.shownSettings().Rules), len(u.snap.RuleSets)
 	ui.Modal(c.Key("use"), &pr.useOpen, func() {
 		id := pv.ID
-		ui.Column(c).Gap(12).Width(400).Children(func() {
+		ui.Column(c).Gap(12).Width(dialogW(c, 400)).Children(func() {
 			ui.Text(c, fmt.Sprintf(i18n.T("使用「%s」提供的配置？", "Use the config of “%s”?"), pv.Name)).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(2)
 			ui.Text(c, fmt.Sprintf(i18n.T("按它的 %d 个路由组、%d 条规则分流。你的 %d 条规则和 %d 个规则集会暂停，改回「仅使用节点」后恢复。", "Traffic is sorted by its %d route groups and %d rules. Your %d rules and %d rule sets pause until you go back to its nodes only."), pv.Routing.Groups, pv.Routing.Rules, rules, sets)).
 				FontSize(12.5).LineHeight(1.45).TextColor(p.ink2)
@@ -1151,7 +1185,7 @@ func (u *UI) provDeleteDialog(c *ui.Context, p *pal) {
 	}
 	ui.Modal(c.Key("delete"), &pr.delOpen, func() {
 		id := pv.ID
-		ui.Column(c).Gap(12).Width(400).Children(func() {
+		ui.Column(c).Gap(12).Width(dialogW(c, 400)).Children(func() {
 			ui.Text(c, fmt.Sprintf(i18n.T("删除「%s」？", "Delete “%s”?"), pv.Name)).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(2)
 			ui.Text(c, fmt.Sprintf(i18n.T("它的 %s会一起移除，删除后要重新添加才能找回。只想暂时不用，关掉「启用」就行。", "Its %s go with it, and only adding it again brings them back. To set it aside for now, turn “Enabled” off."), nodesCount(pv.Nodes))).
 				FontSize(12.5).LineHeight(1.45).TextColor(p.ink2)
@@ -1220,6 +1254,9 @@ func (u *UI) provRename(id, name string) {
 // ---- Empty ----
 
 func (u *UI) provEmpty(c *ui.Context, p *pal) {
+	if u.tvEmpty(c, p) { // a TV: from a phone (ui_tv.go)
+		return
+	}
 	ui.Column(c).Gap(6).Padding(30, 0, 0, 0).MaxWidth(720).Children(func() {
 		disp(ui.Text(c, i18n.T("还没有节点来源", "No node sources yet")), p).FontSize(textPage).FontWeight(700).TextColor(p.ink)
 		ui.Text(c, i18n.T("粘贴到上面，回车添加。", "Paste one above and press Enter to add it.")).FontSize(13).TextColor(p.mute)
