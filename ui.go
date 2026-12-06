@@ -1143,7 +1143,7 @@ func pill(c *ui.Context, p *pal, label string, primary bool) ui.Element {
 func btn(c *ui.Context, p *pal, label string) ui.Element {
 	if optTV { // a TV's settings (ui_tv_settings.go): large enough for a room
 		b := ui.ButtonBase(c).Row().Height(48).Padding(0, 20).AlignItems(ui.Center).Radius(24).Border(1, p.hair).Label(label)
-		tvLift(b, p, 1.05)
+		tvFocusRoom(b, p)
 		return b.Children(func() { p.word(c, label).FontSize(optTVScale.value).FontWeight(600).TextColor(p.ink).NoWrap() })
 	}
 	return button(c, p, label, ctlPlain, ctlS)

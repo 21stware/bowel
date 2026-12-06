@@ -98,7 +98,7 @@ func (u *UI) tvSettingsSection(c *ui.Context, p *pal, sec settingsSection) {
 		ui.Row(c).Gap(16).AlignItems(ui.Center).Margin(10, 0, 6, 0).Children(func() {
 			back := ui.ButtonBase(c.Key("tv-sec-back")).Row().Height(48).Padding(0, 18).Gap(8).Radius(24).AlignItems(ui.Center).
 				Background(p.card).Label(i18n.T("返回全部设置", "Back to all settings")).OnClick(u.tvBack)
-			tvLift(back, p, 1.05)
+			tvFocusRoom(back, p)
 			if s.refocus == "" {
 				back.AutoFocus()
 			}
@@ -147,7 +147,7 @@ func (u *UI) tvChoiceBtn(c *ui.Context, p *pal, key, title string, labels []stri
 	}
 	b := ui.ButtonBase(c.Key("tv-choice:"+key)).Row().Height(48).Padding(0, 14, 0, 20).Gap(10).Radius(24).AlignItems(ui.Center).
 		Border(1, p.hair).Label(title + ", " + cur).Shrink(1).MinWidth(0)
-	tvLift(b, p, 1.05)
+	tvFocusRoom(b, p)
 	u.tvRefocus(b, "tv-choice:"+key)
 	b.OnClick(func() {
 		u.tvs().choice = &tvChoice{key: key, title: title, labels: labels, sel: sel, set: set}
@@ -187,7 +187,7 @@ func (u *UI) tvChoicePanel(c *ui.Context, p *pal) {
 					if on {
 						b.Background(p.card).AutoFocus()
 					}
-					tvLift(b, p, 1.02)
+					tvFocusRoom(b, p)
 					b.Children(func() {
 						p.word(c, l).FontSize(tvBody + 1).FontWeight(map[bool]int{true: 700, false: 500}[on]).TextColor(p.ink).Grow(1).Basis(0).MinWidth(0)
 						if on {
@@ -229,7 +229,7 @@ func (u *UI) tvEditBtn(c *ui.Context, p *pal, key, title, value string, draw fun
 	}
 	b := ui.ButtonBase(c.Key("tv-edit:"+key)).Row().Height(48).Padding(0, 14, 0, 20).Gap(10).Radius(24).AlignItems(ui.Center).
 		Border(1, p.hair).Label(title + ", " + shown).Shrink(1).MinWidth(0)
-	tvLift(b, p, 1.05)
+	tvFocusRoom(b, p)
 	u.tvRefocus(b, "tv-edit:"+key)
 	b.OnClick(func() {
 		u.tvs().edit = &tvEdit{key: key, title: title, draw: draw}
@@ -283,7 +283,7 @@ func (u *UI) tvEditPanel(c *ui.Context, p *pal) {
 				ui.Spacer(c)
 				b := ui.ButtonBase(c.Key("tv-edit-done")).Row().Height(48).Padding(0, 28).Radius(24).AlignItems(ui.Center).
 					Background(p.card).Label(i18n.T("完成", "Done")).OnClick(u.tvEditClose)
-				tvLift(b, p, 1.05)
+				tvFocusRoom(b, p)
 				b.Children(func() {
 					p.word(c, i18n.T("完成", "Done")).FontSize(tvBody - 1).FontWeight(700).TextColor(p.ink).NoWrap()
 				})

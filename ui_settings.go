@@ -1621,7 +1621,7 @@ func (u *UI) optDanger(c *ui.Context, p *pal, key, title, desc, label string, ru
 		switch {
 		case optTV:
 			b.Height(52).Padding(0, 24).Radius(p.r(tvCardR))
-			tvLift(b, p, 1.04)
+			tvFocusRoom(b, p)
 		case onPhone(c):
 			b.MinHeight(phoneTap).Padding(0, 16).Radius(p.r(10))
 		}
