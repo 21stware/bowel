@@ -91,6 +91,14 @@ flutter {
     source = "../.."
 }
 
+// Every pack in the repository's skins/ into the Flutter assets, before
+// Flutter bundles them (mobile/flutter/tool/bundle_skins.sh).
+val bundleSkins by tasks.registering(Exec::class) {
+    workingDir = rootProject.file("..")
+    commandLine("sh", "tool/bundle_skins.sh")
+}
+tasks.named("preBuild") { dependsOn(bundleSkins) }
+
 dependencies {
     // Built by mobile/android/build.sh. It does not link mihomo.
     implementation(files("libs/bridge.aar"))

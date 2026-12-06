@@ -5,12 +5,11 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../app/i18n.dart';
 import '../app/sample.dart';
-import 'christmas.dart';
+import '../skin/view.dart';
 import 'flags.dart';
 import 'focus.dart';
 import 'logo_path.dart';
 import 'skin.dart';
-import 'skin_data.dart';
 
 /// The shared easing of cards, accordions and flights.
 const easeCard = Cubic(.32, .86, .22, 1);
@@ -61,7 +60,7 @@ class LogoTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = Skin.of(context);
-    final fill = (skinDefs[l.id] ?? skinDefs['paper']!).accentD;
+    final fill = skinAccent(l.id, true);
     const ink = Color(0xFF171615), white = Color(0xFFFFFFFF);
     final line = contrast(ink, fill) >= contrast(white, fill) ? ink : white;
     return ExcludeSemantics(
@@ -306,7 +305,7 @@ class Seg<T> extends StatelessWidget {
         ],
       ),
     );
-    return SnowCapped(seed: seedOf(options.map((o) => o.$2).join()), radius: l.r(11), child: box);
+    return Adorn(target: 'tab-track', seed: seedOf(options.map((o) => o.$2).join()), radius: l.r(11), child: box);
   }
 }
 
@@ -351,8 +350,8 @@ class Chip extends StatelessWidget {
             ),
           ),
         );
-        // snow lies on a chip that's filled in, not on the outline of one that isn't
-        return on || lit ? SnowCapped(seed: seedOf(text), radius: l.r(18), child: box) : box;
+        // a skin's drawings lie on a chip that's filled in, not on the outline of one that isn't
+        return Adorn(target: 'round-button', seed: seedOf(text), radius: l.r(18), show: on || lit, child: box);
       }),
     );
   }
@@ -361,12 +360,15 @@ class Chip extends StatelessWidget {
 enum BtnKind { accent, outline, quiet, danger, plain }
 
 class Btn extends StatelessWidget {
-  const Btn(this.text, {super.key, required this.onTap, this.kind = BtnKind.quiet, this.minH = 40, this.padH = 14, this.fontSize = 14, this.leading, this.expand = false, this.child});
+  const Btn(this.text, {super.key, required this.onTap, this.kind = BtnKind.quiet, this.minH = 40, this.padH = 14, this.fontSize = 14, this.leading, this.expand = false, this.child, this.radius = 20});
 
   final String text;
   final VoidCallback? onTap;
   final BtnKind kind;
   final double minH, padH, fontSize;
+
+  /// Its corners: a pill, or a field's beside one.
+  final double radius;
   final Widget? leading;
   final bool expand;
 
@@ -385,13 +387,13 @@ class Btn extends StatelessWidget {
     };
     return Tap(
       onTap: onTap,
-      radius: 20,
+      radius: radius,
       look: FocusLook.invert,
       child: Builder(builder: (context) {
         final lit = focusLit(context);
         final inv = invertedOf(l, fill: bg);
-        // At Christmas the theme-colored button is wrapped as a present.
-        final wrap = kind == BtnKind.accent && festive(l);
+        // A skin that adorns the primary button paints its face, under its drawings.
+        final wrap = kind == BtnKind.accent && !lit && Adorn.has(l, 'primary-button');
         final box = AnimatedContainer(
           duration: keyDriven ? focusMotion(context) : Duration.zero,
           curve: focusCurve,
@@ -401,7 +403,7 @@ class Btn extends StatelessWidget {
           alignment: expand ? Alignment.center : null,
           decoration: BoxDecoration(
             color: lit ? inv.fill : (wrap ? null : bg),
-            borderRadius: l.br(20),
+            borderRadius: l.br(radius),
             border: kind == BtnKind.outline ? Border.all(color: l.ink, width: 1.5) : null,
             boxShadow: kind == BtnKind.accent && !lit ? l.lit : const [],
           ),
@@ -416,8 +418,8 @@ class Btn extends StatelessWidget {
             ),
           ),
         );
-        if (wrap) return Wrapped(fill: bg!, radius: l.r(20), seed: seedOf(text), child: box);
-        return bg == null && kind != BtnKind.outline ? box : SnowCapped(seed: seedOf(text), radius: l.r(20), child: box);
+        if (wrap) return Adorn(target: 'primary-button', fill: bg, radius: l.r(radius), seed: seedOf(text), child: box);
+        return Adorn(target: 'round-button', seed: seedOf(text), radius: l.r(radius), show: bg != null || kind == BtnKind.outline, child: box);
       }),
     );
   }
@@ -454,7 +456,7 @@ class IconBox extends StatelessWidget {
           decoration: BoxDecoration(color: lit ? inv.fill : (on ? l.accent : l.paper2), borderRadius: l.br(12)),
           child: _withMark(l, lit && on, invertContent(lit ? inv.on : null, g)),
         );
-        return SnowCapped(seed: seedOf(icon), radius: l.r(12), child: box);
+        return Adorn(target: 'round-button', seed: seedOf(icon), radius: l.r(12), child: box);
       }),
     );
   }

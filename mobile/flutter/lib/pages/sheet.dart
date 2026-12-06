@@ -98,12 +98,15 @@ class _Panel extends StatelessWidget {
 }
 
 class PickOption<T> {
-  const PickOption(this.value, this.title, {this.sub, this.danger = false, this.leading});
+  const PickOption(this.value, this.title, {this.sub, this.danger = false, this.leading, this.gapBefore = false});
   final T value;
   final String title;
   final String? sub;
   final bool danger;
   final Widget? leading;
+
+  /// Starts a part of its own, as a menu's line between its kinds of item.
+  final bool gapBefore;
 }
 
 /// A list to pick one from. Long lists get a search. keepOpen leaves the sheet
@@ -152,7 +155,8 @@ class _PickListState<T> extends State<_PickList<T>> {
           minWidth: c.maxWidth + 24,
           maxWidth: c.maxWidth + 24,
           child: ListView(shrinkWrap: true, padding: const EdgeInsets.symmetric(horizontal: 12), clipBehavior: Clip.none, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
-          for (final o in shown)
+          for (final o in shown) ...[
+            if (o.gapBefore && o != shown.first) const SizedBox(height: 12),
             FocusMark((widget.checked?.call(o.value) ?? (o.value == widget.value)) || widget.struck?.call(o.value) == true ? 'picked' : '', child: Tap(
               bleed: 12,
               onTap: () {
@@ -176,6 +180,7 @@ class _PickListState<T> extends State<_PickList<T>> {
                 ]),
               ),
             )),
+          ],
           ]),
         ))),
       ),

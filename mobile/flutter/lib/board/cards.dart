@@ -7,9 +7,11 @@ import '../app/sample.dart';
 import '../app/shown.dart';
 import '../app/state.dart';
 import '../pages/sheet.dart' show PickOption, pickSheet;
+import '../skin/view.dart';
 import '../ui/atoms.dart';
 import '../ui/focus.dart';
 import '../ui/skin.dart';
+import '../ui/space.dart';
 import 'fly.dart';
 
 final bool _android = Platform.isAndroid;
@@ -192,7 +194,8 @@ class _Foot extends StatelessWidget {
     return _Hairline(
       child: Container(
         constraints: const BoxConstraints(minHeight: 62),
-        padding: const EdgeInsets.fromLTRB(16, 8, 12, 10),
+        // the same inset on both sides as the list over it, so × lines up with 测速
+        padding: const EdgeInsets.fromLTRB(paneX, space2, paneX, 10),
         child: Row(children: [
           // A long language pans here rather than running under the close button.
           Expanded(
@@ -266,11 +269,16 @@ class _StatePill extends StatelessWidget {
       final m = s.mode == 'rule' ? tr('规则', 'Rules') : (s.mode == 'global' ? tr('全局', 'Global') : tr('直连', 'Direct'));
       kids = [Dot(l.good), const SizedBox(width: 7), text(tr('正常', 'OK')), const SizedBox(width: 7), Text('VPN · $m', style: l.text(12.5, color: l.mute, lh: 18))];
     }
-    return Container(
-      height: 30,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(color: l.paper2, borderRadius: l.br(15)),
-      child: Row(mainAxisSize: MainAxisSize.min, children: kids),
+    return Adorn(
+      target: 'status-pill',
+      radius: 999,
+      seed: 31,
+      child: Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        decoration: BoxDecoration(color: l.paper2, borderRadius: l.br(15)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: kids),
+      ),
     );
   }
 }
@@ -377,7 +385,7 @@ class _SpeedCard extends StatelessWidget {
         ),
         Unroll(
           step: 2,
-          child: Text.rich(TextSpan(style: upStyle, children: [TextSpan(text: '↑ $up '), TextSpan(text: '$upUnit · ${tr('今日 {0}', 'Today {0}', [today])}', style: smallLow)]), strutStyle: strutOf(upStyle), maxLines: 1, softWrap: false),
+          child: Text.rich(TextSpan(style: upStyle, children: [TextSpan(text: '↑ $up '), TextSpan(text: '$upUnit · ${tr('今日 {0}', 'Today {0}', [today])}', style: smallLow)]), strutStyle: strutOf(upStyle), maxLines: 1, softWrap: false, overflow: TextOverflow.ellipsis),
         ),
         const Spacer(),
         const Unroll(step: 4, child: TrafficStack(38, 16)),
@@ -411,7 +419,8 @@ class _SpeedCard extends StatelessWidget {
           ),
       ]),
       footer: [
-        Seg<String>(options: [('day', tr('今天', 'Today')), ('week', tr('7 天', '7 days')), ('month', tr('30 天', '30 days'))], value: s.range, onChanged: (v) => s.set(() => s.range = v)),
+        // narrow, beside the squeezed column: English's three fit unpanned
+        Seg<String>(options: [('day', tr('今天', 'Today')), ('week', tr('7 天', '7 days')), ('month', tr('30 天', '30 days'))], value: s.range, padH: space2 + 1, fontSize: 13, onChanged: (v) => s.set(() => s.range = v)),
       ],
     );
   }
@@ -546,15 +555,18 @@ class _RoutesCard extends StatelessWidget {
     final all = others.where((r) => !r.direct).toList();
     final px = all.length > 3 ? all.sublist(0, 3) : all; // the rest are one tap away
     if (kind == 'normal') {
-      final nameWidth = _nameColumn(px, l.text(14.5, weight: 600, lh: 20));
+      // 拦截 too, as the desktop lists it, where a row is free: the groups
+      // that leave by a node come first on a phone's three rows.
+      final rows = [...px, if (px.length < 3) ?s.reject];
+      final nameWidth = _nameColumn(rows, l.text(14.5, weight: 600, lh: 20));
       return _pad(bottom: 2, [
         _flyText('k-routes', all.length > 3 ? tr('分流 · {0} 条', 'By rule · {0}', [all.length]) : tr('分流', 'By rule'), l.text(12, weight: 500, color: l.mute, lh: 18, ls: .08)),
-        for (final (i, r) in px.indexed)
+        for (final (i, r) in rows.indexed)
           Unroll(
             step: (i + 1) * 2,
             child: Tap(
-              onTap: () => s.openSub(r.id),
-              child: i == px.length - 1 ? _routeLine(l, r, nameWidth) : _Hairline(top: false, child: _routeLine(l, r, nameWidth)),
+              onTap: r.direct ? () => s.showGroup(r.id) : () => s.openSub(r.id),
+              child: i == rows.length - 1 ? _routeLine(l, r, nameWidth) : _Hairline(top: false, child: _routeLine(l, r, nameWidth)),
             ),
           ),
       ]);
@@ -591,7 +603,7 @@ class _RoutesCard extends StatelessWidget {
         title: Shim(active: s.pending == 'node:${sub.id}', child: _flyExit('exit-${sub.id}', n, _h3(l))),
         body: _PickerList(s: s, route: sub),
         above: _PickerTool(s: s, route: sub),
-        footer: [IconBox('chev', flip: true, onTap: s.subBack, label: tr('返回路由', 'Back to routes')), ..._pickerFoot(s, sub)],
+        footer: [IconBox('chev', flip: true, onTap: s.subBack, label: tr('返回路由', 'Back to routes')), ..._pickerFoot(s, sub, rules: true)],
       );
     }
     return _Detail(
@@ -600,7 +612,7 @@ class _RoutesCard extends StatelessWidget {
       kicker: _detKicker(l, 'routes', tr('路由', 'Route')),
       title: Text(tr('每类流量走哪里', 'Where each kind of traffic goes'), style: _h3(l)),
       body: ListView(padding: EdgeInsets.zero, clipBehavior: Clip.none, children: [
-        for (final (i, r) in s.routes.indexed)
+        for (final (i, r) in [...s.routes, ?s.reject].indexed)
           Unroll(step: (i * 2).clamp(0, 8), child: _routeDetail(l, r)),
       ]),
       footer: [Btn(tr('管理路由组', 'Manage route groups'), minH: 44, padH: 12, fontSize: 13.5, onTap: s.showRoutes)],
@@ -620,12 +632,25 @@ class _RoutesCard extends StatelessWidget {
   }
 
   Widget _routeLine(Look l, RouteCfg r, double nameWidth) {
+    if (r.direct) {
+      return SizedBox(
+        height: 44,
+        child: Row(children: [
+          Square(l.route(r.id)),
+          const SizedBox(width: space2),
+          // flies to its row in the open list, as the others' names do
+          SizedBox(width: nameWidth, child: Align(alignment: Alignment.centerLeft, child: _flyText('rn-${r.id}', r.name, l.text(14.5, weight: 600, lh: 20)))),
+          const SizedBox(width: space2),
+          Expanded(child: Line1(_noNode(r), l.text(14.5, weight: 600, color: l.ink2, lh: 20))),
+        ]),
+      );
+    }
     final n = node(r.node!);
     return SizedBox(
       height: 44,
       child: Row(children: [
         Square(l.route(r.id)),
-        const SizedBox(width: 9),
+        const SizedBox(width: space2),
         SizedBox(
           width: nameWidth,
           child: Row(children: [
@@ -633,7 +658,7 @@ class _RoutesCard extends StatelessWidget {
             if (r.locked) ...[const SizedBox(width: 4), lockMark(l)],
           ]),
         ),
-        const SizedBox(width: 9),
+        const SizedBox(width: space2),
         Expanded(child: Align(alignment: Alignment.centerLeft, child: Shim(active: s.pending == 'node:${r.id}', child: _flyExit('exit-${r.id}', n, l.text(14.5, weight: 600, lh: 20))))),
         const SizedBox(width: 8),
         Text(n.word(r.id), maxLines: 1, style: l.text(13, color: l.mute, lh: 18)),
@@ -643,6 +668,8 @@ class _RoutesCard extends StatelessWidget {
 
   Widget _routeDetail(Look l, RouteCfg r) {
     final n = r.direct ? null : node(r.node!);
+    final blocked = identical(r, s.reject);
+    final pct = blocked ? '' : '${((share[r.id] ?? 0) * 100).round()}%';
     final ms = l.text(12.5, color: l.mute, lh: 18);
     final content = _Hairline(
       child: Container(
@@ -650,7 +677,7 @@ class _RoutesCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(padding: const EdgeInsets.only(top: 5), child: Square(l.route(r.id))),
-          const SizedBox(width: 9),
+          const SizedBox(width: space2),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -661,42 +688,36 @@ class _RoutesCard extends StatelessWidget {
                   child: Align(
                     alignment: Alignment.centerRight,
                     child: n == null
-                        ? Text(tr('直接连接', 'Direct'), style: l.text(14.5, weight: 600, lh: 20))
+                        ? Text(_noNode(r), style: l.text(14.5, weight: 600, lh: 20))
                         : (r.id == 'default' ? ExitName(n, l.text(14.5, weight: 600, lh: 20)) : _flyExit('exit-${r.id}', n, l.text(14.5, weight: 600, lh: 20))),
                   ),
                 ),
               ]),
               const SizedBox(height: 1),
               Row(children: [
-                Expanded(child: Line1(rulesOf[r.id]!, l.text(12.5, color: l.mute, lh: 18))),
-                const SizedBox(width: 9),
-                Text('${n != null ? '${n.word(r.id)} · ' : ''}${(share[r.id]! * 100).round()}%', maxLines: 1, style: ms),
+                Expanded(child: Line1(rulesOf[r.id] ?? '', l.text(12.5, color: l.mute, lh: 18))),
+                const SizedBox(width: space2),
+                Text([if (n != null) n.word(r.id), if (pct.isNotEmpty) pct].join(' · '), maxLines: 1, style: ms),
               ]),
             ]),
           ),
         ]),
       ),
     );
-    return r.direct ? content : FocusMark('route:${r.id}', child: Tap(onTap: () => s.openSub(r.id), child: content));
+    // A group without a node has no exit to choose: it opens its services and rules.
+    return FocusMark('route:${r.id}', child: Tap(onTap: r.direct ? () => s.showGroup(r.id) : () => s.openSub(r.id), child: content));
   }
+
+  String _noNode(RouteCfg r) => identical(r, s.reject) ? tr('已拦截', 'Blocked') : tr('直接连接', 'Direct');
 }
 
 // ---- choosing an exit ----
 
-List<Widget> _pickerFoot(AppState s, RouteCfg r) => [
+/// The open card's foot while it lists exits: the strategy, and for a route
+/// the way to its services and rules. Search and 测速 are over the list.
+List<Widget> _pickerFoot(AppState s, RouteCfg r, {bool rules = false}) => [
       _strategyBtn(s, r),
-      IconBox('search', on: s.searching, label: tr('搜索节点', 'Search nodes'), onTap: () => s.set(() {
-            s.searching = !s.searching;
-            s.nodeQuery = '';
-          })),
-      Btn(
-        tr('测速', 'Test'),
-        minH: 44,
-        padH: 12,
-        fontSize: 13.5,
-        onTap: s.testing ? null : s.test,
-        child: s.testing ? _ShimLabel(tr('测速中', 'Testing'), 13.5) : null,
-      ),
+      if (rules) Btn(tr('服务和规则', 'Services and rules'), minH: touchH, padH: space3, fontSize: 13.5, onTap: () => s.showGroup(r.id)),
     ];
 
 class _ShimLabel extends StatelessWidget {
@@ -708,88 +729,243 @@ class _ShimLabel extends StatelessWidget {
   Widget build(BuildContext context) => Shim(active: true, child: Text(text, maxLines: 1, style: Skin.of(context).text(size, weight: 600, lh: size * 1.4)));
 }
 
+/// What narrows the node list, as the desktop's one row: a box with the
+/// search and ＋ 筛选, and 测速 beside it, a menu of the tests. A condition
+/// that is set (a region, an order other than by delay) shows as a chip:
+/// tapped it changes, × takes it back. A phone has no width for the chips
+/// in the box too, so they go on a line of their own under it.
 class _PickerTool extends StatelessWidget {
-  const _PickerTool({required this.s, this.route});
+  const _PickerTool({required this.s, required this.route});
   final AppState s;
-
-  /// The route being changed, when the card has its services to link to.
-  final RouteCfg? route;
+  final RouteCfg route;
 
   @override
   Widget build(BuildContext context) {
     final l = Skin.of(context);
-    final child = s.searching
-        ? Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: SearchField(hint: tr('搜索节点', 'Search nodes'), minH: 40, autofocus: true, onChanged: (v) => s.set(() => s.nodeQuery = v)),
-          )
-        : SizedBox(
-            height: 36,
-            child: Row(children: [
-              Expanded(child: _regionChips(l)),
-              if (route != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 6, right: 16),
-                  child: Btn(tr('服务和规则', 'Services and rules'), minH: 36, padH: 10, fontSize: 13, onTap: () => s.showGroup(route!.id)),
-                ),
-            ]),
-          );
+    final conditions = [
+      if (s.region != 'all') _Condition(key: const ValueKey('cond-region'), label: tr('地区', 'Region'), value: _regionWord(s.region), leading: s.region == 'none' ? null : FlagDot(s.region, 15), onTap: () => _pickRegion(s), onClear: () => s.set(() => s.region = 'all')),
+      if (s.nodeSort != 'delay') _Condition(key: const ValueKey('node-sort'), label: tr('排序', 'Order'), value: _sortWord(s.nodeSort), onTap: () => _pickSort(s), onClear: () => s.set(() => s.nodeSort = 'delay')),
+    ];
     return Unroll(
-      child: _Hairline(child: Padding(padding: const EdgeInsets.fromLTRB(0, 8, 0, 6), child: child)),
+      child: _Hairline(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(paneX, space2, paneX, space2),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              Expanded(child: _FilterBox(s: s)),
+              const SizedBox(width: space2),
+              _testBtn(l),
+            ]),
+            if (conditions.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: space2),
+                child: Wrap(spacing: space2, runSpacing: space2, children: conditions),
+              ),
+          ]),
+        ),
+      ),
     );
   }
 
-  /// Says how the nodes are ordered; a tap asks which order to use.
-  Widget _sortBtn() => Builder(builder: (context) {
-        final l = Skin.of(context);
-        final name = switch (s.nodeSort) {
-          'name' => tr('按名字', 'By name'),
-          'source' => tr('按来源', 'By source'),
-          _ => tr('按延迟', 'By delay'),
-        };
-        return Btn(
-          name,
-          key: const ValueKey('node-sort'),
-          minH: 36,
-          padH: 10,
-          fontSize: 13,
-          onTap: () => pickSheet<String>(
-            s,
-            tr('节点排序', 'Node order'),
-            [
-              PickOption('delay', tr('按延迟', 'By delay')),
-              PickOption('name', tr('按名字', 'By name')),
-              PickOption('source', tr('按来源', 'By source')),
-            ],
-            (v) => s.set(() => s.nodeSort = v),
-            value: s.nodeSort,
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Text(name, maxLines: 1, softWrap: false, style: l.text(13, weight: 600, lh: 13 * 1.4)),
-            const SizedBox(width: 3),
-            Ic('down', size: 14, color: l.mute),
-          ]),
-        );
-      });
+  Widget _testBtn(Look l) {
+    // its corners the field's beside it, as one row
+    if (s.testing) return Btn(tr('测速', 'Test'), minH: controlH, padH: space3, fontSize: 13.5, radius: 11, onTap: null, child: _ShimLabel(tr('测速中', 'Testing'), 13.5));
+    return Btn(
+      tr('测速', 'Test'),
+      key: const ValueKey('node-test'),
+      radius: 11,
+      minH: controlH,
+      padH: space3,
+      fontSize: 13.5,
+      onTap: () => pickSheet<String>(
+        s,
+        tr('测速', 'Test'),
+        [
+          PickOption('delay', tr('全部测速', 'Test all'), sub: tr('测列表里每个节点的延迟，在这个分组的测速站点上', "Tests the delay of every node listed, on this group's test sites")),
+          PickOption('sites', tr('测速站点…', 'Test sites…'), sub: tr('延迟按第一个站点测，其余的经当前节点测来参考', 'Delays are tested on the first site; the rest only through the current node, for reference'), gapBefore: true),
+        ],
+        (v) => v == 'delay' ? s.test() : s.showGroup(route.id, service: groupSites),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text(tr('测速', 'Test'), maxLines: 1, softWrap: false, style: l.text(13.5, weight: 600, lh: 13.5 * 1.4)),
+        const SizedBox(width: space1),
+        Ic('down', size: 14, color: l.mute),
+      ]),
+    );
+  }
+}
 
-  Widget _regionChips(Look l) {
-    final count = <String, int>{};
-    for (final n in nodes) {
-      count[n.flag] = (count[n.flag] ?? 0) + 1;
-    }
-    final keys = count.keys.where((k) => k.isNotEmpty).toList()..sort((a, b) => count[b]!.compareTo(count[a]!));
-    Widget chip(String v, String text, String? flag, int c) => Padding(
-          padding: const EdgeInsets.only(right: 6),
-          child: Chip(text: text, on: s.region == v, count: c, leading: flag == null ? null : FlagDot(flag, 15), onTap: () => s.set(() => s.region = v)),
-        );
-    // The order comes first, where the strip starts, and scrolls away with
-    // the regions instead of taking room from them on a narrow phone.
-    return ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16), children: [
-      Padding(padding: const EdgeInsets.only(right: 10), child: Center(child: _sortBtn())),
-      chip('all', tr('全部', 'All'), null, nodes.length),
-      for (final k in keys) chip(k, regionName(k), k, count[k]!),
-      if (count[''] != null) chip('none', tr('未识别', 'Unidentified'), '', count['']!),
-    ]);
+String _regionWord(String region) => switch (region) {
+      'all' => tr('全部', 'All'),
+      'none' => tr('未识别', 'Unidentified'),
+      _ => regionName(region),
+    };
+
+String _sortWord(String sort) => switch (sort) {
+      'name' => tr('按名字', 'By name'),
+      'source' => tr('按来源', 'By source'),
+      _ => tr('按延迟', 'By delay'),
+    };
+
+/// Which region's nodes the list shows, each counted.
+void _pickRegion(AppState s) {
+  final count = <String, int>{};
+  for (final n in nodes) {
+    count[n.flag] = (count[n.flag] ?? 0) + 1;
+  }
+  final keys = count.keys.where((k) => k.isNotEmpty).toList()..sort((a, b) => count[b]!.compareTo(count[a]!));
+  pickSheet<String>(
+    s,
+    tr('地区', 'Region'),
+    [
+      PickOption('all', tr('全部', 'All'), sub: '${nodes.length}'),
+      for (final k in keys) PickOption(k, regionName(k), sub: '${count[k]}', leading: FlagDot(k, 18)),
+      if (count[''] != null) PickOption('none', tr('未识别', 'Unidentified'), sub: '${count['']}'),
+    ],
+    (v) => s.set(() => s.region = v),
+    value: s.region,
+    search: keys.length > 12,
+  );
+}
+
+/// How the nodes are ordered.
+void _pickSort(AppState s) => pickSheet<String>(
+      s,
+      tr('节点排序', 'Node order'),
+      [
+        PickOption('delay', tr('按延迟', 'By delay')),
+        PickOption('name', tr('按名字', 'By name')),
+        PickOption('source', tr('按来源', 'By source')),
+      ],
+      (v) => s.set(() => s.nodeSort = v),
+      value: s.nodeSort,
+    );
+
+/// The search, and at its end ＋ 筛选: every condition, with what it is set to.
+class _FilterBox extends StatefulWidget {
+  const _FilterBox({required this.s});
+  final AppState s;
+
+  @override
+  State<_FilterBox> createState() => _FilterBoxState();
+}
+
+class _FilterBoxState extends State<_FilterBox> {
+  late final _c = TextEditingController(text: widget.s.nodeQuery);
+  bool _lit = false;
+
+  @override
+  void didUpdateWidget(_FilterBox old) {
+    super.didUpdateWidget(old);
+    // the card opened again, or another route: the search starts empty
+    if (widget.s.nodeQuery.isEmpty && _c.text.isNotEmpty) _c.clear();
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _set(String v) => widget.s.set(() => widget.s.nodeQuery = v);
+
+  void _add() {
+    final s = widget.s;
+    pickSheet<String>(
+      s,
+      tr('筛选', 'Filter'),
+      [
+        PickOption('region', tr('地区', 'Region'), sub: _regionWord(s.region)),
+        PickOption('sort', tr('排序', 'Order'), sub: _sortWord(s.nodeSort)),
+      ],
+      (v) => v == 'region' ? _pickRegion(s) : _pickSort(s),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = Skin.of(context);
+    return AnimatedContainer(
+      duration: focusMotion(context),
+      curve: focusCurve,
+      constraints: const BoxConstraints(minHeight: controlH),
+      padding: const EdgeInsets.only(left: space3),
+      decoration: BoxDecoration(color: _lit ? liftedSurface(l) : l.paper2, borderRadius: l.br(11), boxShadow: _lit ? liftShadow(l) : const []),
+      child: Row(children: [
+        Ic('search', size: 18, color: _lit ? l.ink : l.ink2),
+        const SizedBox(width: space2),
+        Expanded(
+          child: BareField(
+            hint: tr('搜索节点', 'Search nodes'),
+            label: tr('搜索节点', 'Search nodes'),
+            controller: _c,
+            onChanged: _set,
+            liftBox: false,
+            onLit: (v) => setState(() => _lit = v),
+          ),
+        ),
+        if (_c.text.isNotEmpty)
+          Tap(
+            label: tr('清除搜索', 'Clear the search'),
+            onTap: () {
+              _c.clear();
+              _set('');
+            },
+            child: SizedBox(width: 32, height: controlH, child: Center(child: Ic('x', size: 15, color: l.mute))),
+          ),
+        Tap(
+          key: const ValueKey('node-filter'),
+          label: tr('＋ 筛选', '＋ Filter'),
+          radius: 8,
+          onTap: _add,
+          child: Container(
+            height: controlH,
+            padding: const EdgeInsets.symmetric(horizontal: space3),
+            alignment: Alignment.center,
+            child: Text(tr('＋ 筛选', '＋ Filter'), maxLines: 1, softWrap: false, style: l.text(13, weight: 500, color: l.ink2, lh: 18)),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A condition the list is narrowed by: tapped it changes, × takes it back.
+class _Condition extends StatelessWidget {
+  const _Condition({super.key, required this.label, required this.value, required this.onTap, required this.onClear, this.leading});
+  final String label, value;
+  final VoidCallback onTap, onClear;
+  final Widget? leading;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = Skin.of(context);
+    final h = controlH - space1;
+    return Container(
+      decoration: BoxDecoration(color: l.paper2, borderRadius: l.br(h / 2)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Tap(
+          onTap: onTap,
+          radius: h / 2,
+          child: Container(
+            height: h,
+            padding: const EdgeInsets.only(left: space3, right: space1),
+            alignment: Alignment.center,
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('$label ', maxLines: 1, style: l.text(13, color: l.mute, lh: 18)),
+              if (leading != null) ...[leading!, const SizedBox(width: space1)],
+              Text(value, maxLines: 1, style: l.text(13, weight: 600, color: l.ink, lh: 18)),
+            ]),
+          ),
+        ),
+        Tap(
+          onTap: onClear,
+          radius: h / 2,
+          label: tr('去掉这个条件', 'Remove this condition'),
+          child: SizedBox(width: h, height: h, child: Center(child: Ic('x', size: 14, color: l.mute))),
+        ),
+      ]),
+    );
   }
 }
 
@@ -856,11 +1032,11 @@ class _PickRow extends StatelessWidget {
       onTap: () => s.pickNode(route.id, n.name),
       child: Container(
         constraints: const BoxConstraints(minHeight: 58),
-        padding: const EdgeInsets.fromLTRB(16, 6, 14, 6),
+        padding: const EdgeInsets.fromLTRB(paneX, 6, paneX, 6),
         decoration: BoxDecoration(color: on ? l.hover : null, border: Border(bottom: BorderSide(color: l.hair2))),
         child: Row(children: [
           FlagDot(n.flag, 24),
-          const SizedBox(width: 11),
+          const SizedBox(width: space3),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Shim(active: switching, child: _flyText('pick-${n.name}', n.name, l.text(15, weight: 600, lh: 22))),
@@ -882,7 +1058,7 @@ class _PickRow extends StatelessWidget {
               child: s.testing ? const Skeleton() : Text(n.word(route.id), maxLines: 1, style: l.text(13.5, color: latColor(l, delay), lh: 20)),
             ),
           ),
-          const SizedBox(width: 11),
+          const SizedBox(width: space3),
           SizedBox(width: 17, child: on ? Ic('check', size: 17, color: l.ink) : null),
         ]),
       ),
@@ -1145,7 +1321,7 @@ class _HeroCard extends StatelessWidget {
         kicker: _detKicker(l, 'hero', tr('其他流量的出口', 'Exit for other traffic')),
         title: Shim(active: busy, child: _flyExit('exit-default', n, _h3(l))),
         body: _PickerList(s: s, route: r0),
-        above: _PickerTool(s: s),
+        above: _PickerTool(s: s, route: r0),
         footer: _pickerFoot(s, r0),
         // a phone on its side, or a keyboard, leaves the node list no room for it
         below: c.maxHeight < _roomForPower ? null : _PowerButton(s),

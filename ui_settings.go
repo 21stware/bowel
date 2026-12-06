@@ -250,7 +250,7 @@ func (u *UI) settingsView(c *ui.Context) {
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
 			// The pane's title, in the title bar, which it drags by.
 			ui.Row(c).Height(max(c.TitleBar().Height, 50)).Shrink(0).Padding(0, c.TitleBar().Right+26, 0, 26).Gap(12).AlignItems(ui.Center).DragWindow().Children(func() {
-				disp(ui.Text(c, title), p).FontSize(17).FontWeight(700).TextColor(p.ink).Grow(1)
+				disp(ui.Text(c, title), p).FontSize(textSection).FontWeight(700).TextColor(p.ink).Grow(1)
 				if busy := u.pending("settings"); busy {
 					shimmer(ui.Text(c, i18n.T("正在应用…", "Applying…")).FontSize(12).FontWeight(500).TextColor(p.mute), busy, p)
 				}
@@ -627,6 +627,7 @@ func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
 			}
 		})
 	})
+	u.skinGallerySection(c, p, s) // ui_skin_gallery.go
 	u.optSwitch(c, p, "skinmotion", i18n.T("皮肤动效", "Skin motion"),
 		i18n.T("飘雪、闪烁的彩灯这类会动的装饰；关掉后静止不动，不再占用 CPU", "Decorations that move, as falling snow and twinkling lights; off, they hold still and use no CPU"),
 		!s.SkinStill, func(s *settings.Settings, on bool) { s.SkinStill = !on })
@@ -790,9 +791,9 @@ func (u *UI) skinCard(c *ui.Context, p *pal, k *skin, on bool) {
 					}
 				})
 			})
-			if sp.deco != nil {
+			if sp.pack.Surface("card") != nil {
 				place := "pick-" + k.id
-				ui.Box(c).Absolute().Fill().IgnoreInput(true).Draw(func(pt *ui.Painter, r ui.Rect) { paintTexture(pt, r, &sp, place) })
+				ui.Box(c).Absolute().Fill().IgnoreInput(true).Draw(func(pt *ui.Painter, r ui.Rect) { cardSurface(pt, r, &sp, place) })
 			}
 		})
 		ui.Row(c).Gap(6).Padding(0, 2, 2, 2).AlignItems(ui.Center).Children(func() {
@@ -1192,7 +1193,7 @@ func (u *UI) aboutSection(c *ui.Context, p *pal, _ settings.Settings) {
 		ui.Row(c).AlignItems(ui.Center).Gap(14).Padding(4, 0, 18, 0).Children(func() {
 			logoTile(c, p, 56)
 			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, "Bowel").FontSize(21).FontWeight(700).TextColor(p.ink)
+				ui.Text(c, "Bowel").FontSize(textTitle).FontWeight(700).TextColor(p.ink)
 				ui.Text(c, moho).FontSize(12.5).TextColor(p.mute)
 			})
 		})
@@ -1323,7 +1324,9 @@ func (u *UI) optChoice(c *ui.Context, p *pal, key string, values []string, val s
 // optSelect is a drop-down choice among values, shown as labels.
 func (u *UI) optSelect(c *ui.Context, p *pal, key, label string, values, labels []string, val string, set func(string)) {
 	cur := labels[max(0, slices.Index(values, val))]
-	if ui.Select(c.Key(key), &cur, labels).Label(label).Width(140).Changed() {
+	sel, changed := selectMenu(c.Key(key), p, &cur, labels, nil)
+	sel.Label(label).Width(140)
+	if changed {
 		if v := values[max(0, slices.Index(labels, cur))]; v != val {
 			set(v)
 		}

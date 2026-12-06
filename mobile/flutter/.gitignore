@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# The built-in skin packs, copied flat from ../../skins by tool/bundle_skins.sh.
+/assets/skins/*
+!/assets/skins/.gitkeep

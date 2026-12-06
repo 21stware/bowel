@@ -92,10 +92,10 @@ func TestNodeSortHeaderClick(t *testing.T) {
 	u.home.x, u.home.sub = "routes", "media"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	for _, tc := range []struct{ label, key, shown string }{
-		{"名称", "name", "名称 ↑"},
-		{"来源顺序", "source", "来源顺序 ↑"},
-		{"Ping", "ping", "↓ Ping"},
+	for _, tc := range []struct{ label, key string }{
+		{"名称", "name"},
+		{"来源顺序", "source"},
+		{"Ping", "ping"},
 	} {
 		b, ok := tt.Find(tc.label)
 		if !ok {
@@ -103,7 +103,7 @@ func TestNodeSortHeaderClick(t *testing.T) {
 		}
 		tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
 		tt.Frame()
-		if u.home.sortBy != tc.key || !tt.HasText(tc.shown) {
+		if u.home.sortBy != tc.key || !tt.HasText(tc.label) {
 			t.Fatalf("after clicking %s: sortBy %q, texts %q", tc.label, u.home.sortBy, tt.Texts())
 		}
 	}
@@ -314,7 +314,7 @@ func TestNodeSourceHeaderFitsWithDownloads(t *testing.T) {
 	}
 	tt := ui.NewTester(u.view, 760, 1200)
 	tt.Advance(time.Second)
-	for _, label := range []string{"名称", "来源顺序 ↑", "Ping", "下载"} {
+	for _, label := range []string{"名称", "来源顺序", "Ping", "下载"} {
 		r, ok := tt.Find(label)
 		if !ok {
 			t.Fatalf("no %q header with downloads: %q", label, tt.Texts())
@@ -323,7 +323,7 @@ func TestNodeSourceHeaderFitsWithDownloads(t *testing.T) {
 			t.Errorf("%q header runs out of a narrow window: %v", label, r)
 		}
 	}
-	source, _ := tt.Find("来源顺序 ↑")
+	source, _ := tt.Find("来源顺序")
 	ping, _ := tt.Find("Ping")
 	if source.X+source.W > ping.X {
 		t.Errorf("source header overlaps Ping: %v and %v", source, ping)

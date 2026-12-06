@@ -93,7 +93,7 @@ func (u *UI) heroStateLine(c *ui.Context, p *pal) ui.Element {
 func (u *UI) heroSwitch(c *ui.Context, p *pal) ui.Element {
 	return u.share(c, heroSwitchMatch{}, "switch", func(c *ui.Context) ui.Element {
 		on := u.snap.Takeover.On
-		sw := toggle(c.Key("master"), p, &on).Label(i18n.T("接管", "Take over")).Disabled(u.pending("takeover")).Shrink(0)
+		sw := bigToggle(c.Key("master"), p, &on).Label(i18n.T("接管", "Take over")).Disabled(u.pending("takeover")).Shrink(0)
 		if sw.Changed() && u.app != nil {
 			u.do(func() error { return u.app.setTakeover(on) })
 		}
@@ -133,7 +133,7 @@ func (u *UI) heroGroupMenu(c *ui.Context, p *pal) {
 		ui.Text(c, u.route(rid).Name).FontSize(12).FontWeight(650).TextColor(p.ink).NoWrap()
 		chevron(c, p.ink2, false)
 	})
-	b.PopoverMenuButton(func(m *ui.Menu) {
+	b.Menu(func(m *ui.Menu) {
 		m.MaxWidth(340)
 		m.Item(i18n.T("这里显示哪个路由组的出口：", "Show the exit of:")).Disabled(true)
 		for _, r := range u.heroChoices() {

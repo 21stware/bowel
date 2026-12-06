@@ -116,6 +116,14 @@ func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
 		narrow := motion
 		narrow.Duration = 400 * time.Millisecond
 		lw = xl.AnimateTo("w", routeListW, narrow)
+		// What the list has that the board's rows lack waits until the
+		// cell is nearly in place and the rows' pieces nearly landed, then
+		// comes in from the side it sits on (slideIn): shown at once, it
+		// rides up from the bottom with the growing cell.
+		if opening {
+			xl.Jump("extra", 0)
+		}
+		h.listIn = xl.AnimateTo("extra", 1, listExtra)
 		xl.Column().AlignItems(ui.Stretch).Width(lw).Shrink(0).Background(p.paper).BorderWidth(0, 1, 0, 0).BorderColor(p.hair).
 			Cursor(ui.CursorDefault).Role(ui.RoleGroup).Label(i18n.T("分组策略", "Route groups")).OnClick(func() { h.x, h.sub = "", "" }).Children(func() {
 			kickAt = ui.Point{X: 18, Y: 16}
@@ -127,13 +135,13 @@ func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
 			ui.Row(c).Gap(8).Height(46).Width(routeListW).Padding(0, 10, 0, 18).AlignItems(ui.Center).Children(func() {
 				cellKicker(c, p, "routes", i18n.T("分组策略", "Route groups"))
 				if u.snap.Imported == nil { // how the order works, on the ⓘ
-					infoTip(c, p, "order-info", i18n.T("从上到下匹配：第一个有规则能认出这个连接的路由组决定它走哪里，规则写得多具体都不改变这个顺序。拖动可以调整顺序。", "Tried from the top down: the first group with a rule that knows a connection decides where it goes, however specific a rule below is. Drag to reorder.")).Margin(0, 0, 0, -2)
+					u.slideIn(infoTip(c, p, "order-info", i18n.T("从上到下匹配：第一个有规则能认出这个连接的路由组决定它走哪里，规则写得多具体都不改变这个顺序。拖动可以调整顺序。", "Tried from the top down: the first group with a rule that knows a connection decides where it goes, however specific a rule below is. Drag to reorder.")).Margin(0, 0, 0, -2), fromLeft)
 				}
 				ui.Spacer(c)
 				if u.snap.Imported == nil {
-					quietBtn(c.Key("new"), p, i18n.T("＋ 新建路由组", "＋ New route group")).Shrink(0).OnClick(u.newGroupHere)
+					u.slideIn(quietBtn(c.Key("new"), p, i18n.T("＋ 新建路由组", "＋ New route group")).Shrink(0).OnClick(u.newGroupHere), fromRight)
 				} else {
-					ui.Text(c, i18n.T("从上往下匹配", "Tried top down")).FontSize(11).TextColor(p.faint).NoWrap().Margin(0, 8, 0, 0)
+					u.slideIn(ui.Text(c, i18n.T("从上往下匹配", "Tried top down")).FontSize(11).TextColor(p.faint).NoWrap().Margin(0, 8, 0, 0), fromRight)
 				}
 			})
 			scrollShares(ui.Scroll(c.Key("nrows")).Grow(1).Basis(0).MinHeight(0).Width(routeListW-1), func() {
@@ -148,8 +156,8 @@ func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
 					u.narrowRow(c, p, other, sel)
 				}
 				if len(inner) > 0 {
-					ui.Text(c, i18n.T("只被其他组使用的组", "Groups only other groups use")).FontSize(11).TextColor(p.mute).Padding(12, 16, 4, 18).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
-					ui.Column(c).Gap(2).Padding(0, 8, 8, 8).Children(func() {
+					u.slideIn(ui.Text(c, i18n.T("只被其他组使用的组", "Groups only other groups use")).FontSize(11).TextColor(p.mute).Padding(12, 16, 4, 18).BorderWidth(1, 0, 0, 0).BorderColor(p.hair), fromLeft)
+					u.slideIn(ui.Column(c).Gap(2).Padding(0, 8, 8, 8), fromLeft).Children(func() {
 						for _, g := range inner {
 							u.importedItem(c, p, g, "g:"+g.Name == sel)
 						}
@@ -212,7 +220,23 @@ func (u *UI) restLine(c *ui.Context, p *pal, other RouteView) {
 	if other.Share > 0 {
 		text = fmt.Sprintf(i18n.T("以上规则都没命中 · 今日还剩 %d%% 的流量", "None of the rules above matched · %d%% of today's traffic is left"), int(other.Share*100+.5))
 	}
-	ui.Text(c, text).FontSize(11).TextColor(p.mute).MaxLines(2).Padding(9, 16, 5, 18).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
+	u.slideIn(ui.Text(c, text).FontSize(11).TextColor(p.mute).MaxLines(2).Padding(9, 16, 5, 18).BorderWidth(1, 0, 0, 0).BorderColor(p.hair), fromLeft)
+}
+
+// listExtra is how what only 分组策略's list has comes in: after the
+// cell's growth has done most of its way (motion is quick at first).
+var listExtra = ui.Animation{Duration: 320 * time.Millisecond, Ease: ui.EaseOut, Delay: 220 * time.Millisecond}
+
+const fromLeft, fromRight = -18, 18
+
+// slideIn brings e, a piece of the list the board's rows lack, in from
+// the side it sits on, from (DIPs) away, as the list opens.
+func (u *UI) slideIn(e ui.Element, from float32) ui.Element {
+	q := u.home.listIn
+	if q >= 1 {
+		return e
+	}
+	return e.Translate(from*(1-q), 0).Opacity(q)
 }
 
 // narrowRow is a group in the list: the grip to drag it by, its color,
@@ -222,10 +246,7 @@ func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
 	on := rid == sel
 	b := ui.ButtonBase(c.Key(rid)).Row().Gap(9).Height(routeNarrowH).Shrink(0).Padding(0, 14, 0, 18).AlignItems(ui.Center).
 		Label(r.Name)
-	switch {
-	case on:
-		b.Background(p.sheet)
-	case b.Hovered():
+	if !on && b.Hovered() {
 		b.Background(p.hover)
 	}
 	if !u.inMode(rid) {
@@ -242,13 +263,16 @@ func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
 	hasNode := ok && !r.Direct && r.Broken == ""
 	down := lockSays != "" || r.Broken != "" || hasNode && n.Tested && n.Delay <= 0
 	b.OnClick(func() { u.openGroup(rid) }).Children(func() {
+		if on { // the open group's paper, which the board's row lacks
+			u.slideIn(ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Background(p.sheet).IgnoreInput(true).ZIndex(-1), fromLeft)
+		}
 		u.shareBox(c, "card:"+rid, rowLine(p))
 		mark()
 		switch {
 		case down:
-			ui.Box(c).Absolute().Left(0).Top(0).Bottom(0).Width(2).Background(p.signal).IgnoreInput(true)
+			u.slideIn(ui.Box(c).Absolute().Left(0).Top(0).Bottom(0).Width(2).Background(p.signal).IgnoreInput(true), fromLeft)
 		case on:
-			ui.Box(c).Absolute().Left(0).Top(0).Bottom(0).Width(2).Background(p.routeColor(rid)).IgnoreInput(true)
+			u.slideIn(ui.Box(c).Absolute().Left(0).Top(0).Bottom(0).Width(2).Background(p.routeColor(rid)).IgnoreInput(true), fromLeft)
 		}
 		// The grip is always there: the rows are what the order is.
 		if movable {
@@ -256,9 +280,9 @@ func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
 			if b.Hovered() || b.Dragging() {
 				col = p.ink2
 			}
-			ui.Column(c).Absolute().Left(4).Top(0).Bottom(0).Width(9).Justify(ui.Center).IgnoreInput(true).Children(func() { grip(c, col, 8) })
+			u.slideIn(ui.Column(c).Absolute().Left(4).Top(0).Bottom(0).Width(9).Justify(ui.Center).IgnoreInput(true), fromLeft).Children(func() { grip(c, col, 8) })
 		}
-		swatch(c, p.routeColor(rid), 9).Shrink(0)
+		u.shareMark(c, rid, func(c *ui.Context) ui.Element { return swatch(c, p.routeColor(rid), 9).Shrink(0) })
 		ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
 			ui.Row(c).Gap(5).AlignItems(ui.Center).MinWidth(0).Children(func() {
 				u.share(c, routeNameMatch{rid}, "route:"+rid, func(c *ui.Context) ui.Element {
@@ -301,14 +325,14 @@ func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
 			if hasNode && n.Tested && !p.timedOut(n.Delay, n.Tested) {
 				u.share(c, delayMatch{rid}, "delay:"+rid, delay)
 			} else {
-				delay(c)
+				u.slideIn(delay(c), fromRight)
 			}
 			share := int(r.Share*100 + .5)
 			line := fmt.Sprintf("%d%%", share)
 			if rid != routes.Default {
 				line = fmt.Sprintf(i18n.T("%d 条 · %d%%", "%d · %d%%"), r.Rules, share)
 			}
-			ui.Text(c, line).FontSize(10.5).FontFeatures("tnum").TextColor(p.faint).NoWrap().
+			u.slideIn(ui.Text(c, line).FontSize(10.5).FontFeatures("tnum").TextColor(p.faint).NoWrap(), fromRight).
 				Tooltip(fmt.Sprintf(i18n.T("%d 条规则 · 约占今日 %d%% 的流量", "%d rules · about %d%% of today's traffic"), r.Rules, share))
 		})
 	})
@@ -358,9 +382,8 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 				title.Wrap().GapY(6)
 			}
 			title.Children(func() {
-				phone := onPhone(c)
 				switch {
-				case phone:
+				case onPhone(c):
 					// The page's head says the name already: here only 重命名,
 					// which edits it in a sheet.
 					if found && !routes.Fixed(group.ID) {
@@ -379,6 +402,18 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 					swatch(c, p.routeColor(rid), 12).Shrink(0)
 					ui.Text(c, r.Name).FontSize(textTitle).FontWeight(700).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
 				}
+				// The lock, put on in 更多, still shows by the name, and
+				// says so when it can't hold.
+				if on := u.snap.Imported == nil && u.shownSettings().Routing.Locked(rid); on || r.Locked {
+					ui.Row(c.Key("locked")).Gap(4).AlignItems(ui.Center).Shrink(0).Children(func() {
+						word, col := i18n.T("已锁定出口", "Exit locked"), p.mute
+						if w, _ := lockNow(r); w != "" {
+							word, col = w, p.signal
+						}
+						lockMark(c, p, r, 12)
+						ui.Text(c, word).FontSize(12).FontWeight(600).TextColor(col).NoWrap()
+					})
+				}
 				// What the group covers is its rules tab; the examples a
 				// summary lists (OpenAI · Claude · …) aren't repeated here.
 				var parts []string
@@ -390,12 +425,13 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 				}
 				sub := strings.Join(parts, " · ")
 				ui.Text(c, sub).FontSize(12).TextColor(p.mute).SingleLine().Grow(1).Basis(0).MinWidth(0).Tooltip(sub)
-				if !imported && routes.Lockable(rid) && !u.policy(rid).Direct {
-					u.lockPill(c, p, rid)
+				// On a service's page, its 停用 where 出口锁定 was; the rest of
+				// what can be done, to it and to the group, in 更多.
+				svc, onSvc := u.openService(group, found)
+				if onSvc {
+					u.serviceToggle(c, p, svc)
 				}
-				if found && !routes.Fixed(group.ID) {
-					u.groupDelete(c, p, all, group)
-				}
+				u.groupMore(c, p, all, group, found, rid, svc, onSvc)
 				if f < 1 && !onPhone(c) { // a phone's page has its back instead
 					detailClose(c, p, "collapse", u).Margin(0, -8, 0, 0)
 				}
@@ -428,6 +464,119 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 		return
 	}
 	u.groupPolicyTab(c, p, r, w)
+}
+
+// openService is the service whose page 分组规则 shows, if it does.
+func (u *UI) openService(group routes.Route, found bool) (routes.Service, bool) {
+	st := &u.routes
+	if !found || u.home.dtab != "rules" || st.svc == "" {
+		return routes.Service{}, false
+	}
+	i := slices.IndexFunc(group.Services, func(s routes.Service) bool { return s.ID == st.svc })
+	if i < 0 {
+		return routes.Service{}, false
+	}
+	return group.Services[i], true
+}
+
+// serviceToggle is 停用 or 启用 of the service whose page shows, in the
+// group's title, for a service that can be turned off.
+func (u *UI) serviceToggle(c *ui.Context, p *pal, s routes.Service) {
+	if !s.Builtin && s.Source == "" {
+		return
+	}
+	label := i18n.T("停用", "Turn off")
+	if s.Off {
+		label = i18n.T("启用", "Turn on")
+	}
+	btn(c.Key("svc-off"), p, label).Shrink(0).OnClick(func() {
+		u.changeRouting(func(st *settings.Settings) { st.Routing.ToggleService(s.ID) }, nil)
+	})
+}
+
+// groupMore is 更多 at the end of the open group's title: on a service's
+// page, moving it to another group (a submenu), giving it a group of its
+// own, resetting or deleting it; for the group, its exit lock and
+// deleting it.
+func (u *UI) groupMore(c *ui.Context, p *pal, all []routes.Route, group routes.Route, found bool, rid string, s routes.Service, onSvc bool) {
+	st := &u.routes
+	canLock := u.snap.Imported == nil && routes.Lockable(rid) && !u.policy(rid).Direct
+	canDel := found && !routes.Fixed(group.ID)
+	svcActs := onSvc && !s.Mine
+	if found && st.delOf == group.ID {
+		u.groupDeleteDialog(c, p, all, group)
+	}
+	if !canLock && !canDel && !svcActs {
+		return
+	}
+	n := 0
+	for _, o := range group.Services {
+		if !o.Mine {
+			n++
+		}
+	}
+	canSplit := svcActs && !group.Direct && n >= 2
+	b := ui.ButtonBase(c.Key("more")).Row().Gap(5).AlignItems(ui.Center).Padding(5, 9, 5, 11).Radius(p.r(7)).Border(1, p.hair).Shrink(0).
+		Label(i18n.T("更多", "More"))
+	if b.Hovered() {
+		b.BorderColor(p.ink)
+	}
+	b.Children(func() {
+		p.word(c, i18n.T("更多", "More")).FontSize(12).FontWeight(500).TextColor(p.ink).NoWrap()
+		chevron(c, p.ink2, false)
+	})
+	b.Menu(func(m *ui.Menu) {
+		m.MaxWidth(300)
+		if svcActs {
+			m.Submenu(i18n.T("移动到", "Move to"), func(m *ui.Menu) {
+				gl, gids := groupChoices(all, "")
+				for i, id := range gids {
+					if id == s.Group {
+						continue
+					}
+					if m.Item(gl[i]).Chosen() {
+						u.changeRouting(func(st *settings.Settings) { st.Routing.MoveService(st.Rules, s.ID, id) }, nil)
+						u.selectGroup(id)
+						st.svc, st.reveal = s.ID, s.ID
+					}
+				}
+			})
+			if canSplit && m.Item(i18n.T("单独成组", "Own group")).Chosen() {
+				next := u.shownSettings().Clone()
+				id := next.Routing.SplitService(next.Rules, s.ID)
+				u.changeRouting(func(st *settings.Settings) { st.Routing.SplitService(st.Rules, s.ID) }, nil)
+				u.selectGroup(id)
+				st.svc = s.ID
+			}
+			if s.Builtin && s.Changed && m.Item(i18n.T("恢复默认", "Reset")).Chosen() {
+				u.changeRouting(func(st *settings.Settings) { st.Rules = st.Routing.RemoveService(st.Rules, s.ID) }, nil)
+			}
+			if !s.Builtin && m.Item(i18n.T("删除服务", "Delete service")).Danger().Chosen() {
+				u.popService()
+				var after func()
+				if s.Source != "" {
+					after = func() { u.app.ruleSets.Delete(s.ID) } // once the core no longer reads it
+				}
+				u.changeRouting(func(st *settings.Settings) { st.Rules = st.Routing.RemoveService(st.Rules, s.ID) }, after)
+			}
+			if canLock || canDel {
+				m.Separator()
+			}
+		}
+		if canLock {
+			on := u.shownSettings().Routing.Locked(rid)
+			tip := lockSay()
+			if w, say := lockNow(u.route(rid)); on && w != "" {
+				tip = say
+			}
+			if m.Item(i18n.T("出口锁定", "Exit lock")).Checked(on).Tooltip(tip).Chosen() {
+				u.setLocked(rid, !on)
+			}
+		}
+		if canDel && m.Item(i18n.T("删除分组", "Delete group")).Danger().Chosen() {
+			st.delOf, st.delOpen, st.delDrop, st.delTo = group.ID, true, false, routes.Default
+		}
+	})
 }
 
 // detailClose is the open group's ×, which puts the cell back.
@@ -682,25 +831,86 @@ func (u *UI) groupRulesTab(c *ui.Context, p *pal, r RouteView, all []routes.Rout
 	}
 	st := &u.routes
 	st.order = u.orderOf(u.shownSettings(), all)
-	if i := slices.IndexFunc(group.Services, func(s routes.Service) bool { return s.ID == st.svc }); i >= 0 {
-		u.servicePage(c, p, all, group, group.Services[i])
-		return
+	find := func(id string) (routes.Service, bool) {
+		if i := slices.IndexFunc(group.Services, func(s routes.Service) bool { return s.ID == id }); id != "" && i >= 0 {
+			return group.Services[i], true
+		}
+		return routes.Service{}, false
 	}
-	// The list, sliding back in from the left when a service's page was
-	// just left.
-	sc := u.detailScroll(ui.Scroll(c.Key("rules:"+r.ID)).Grow(1).Basis(0).MinHeight(0).Padding(12, paneX, 18, paneX))
-	if st.popped {
-		st.popped = false
-		sc.Jump("in", 0)
+	// A stack, as iOS's navigation: a service's page slides in over the
+	// list from the right edge, whole, the list going a third of the way
+	// off to the left under it and dimming; going back, the reverse. One
+	// spring moves both, so that a page turned back on its way goes on
+	// from where it shows, as fast.
+	top, pushed := find(st.svc)
+	if pushed {
+		st.stacked = st.svc
+	} else if t, ok := find(st.stacked); ok {
+		top = t // still sliding back off
 	}
-	q := sc.AnimateTo("in", 1, motion)
-	sc.Translate(-24*(1-q), 0).Opacity(min(1, .4+q))
-	// 我添加的 keeps its place while the group shows, as in 路由组.
-	mineUp := *ui.Local(sc, "mine-up", func() bool { return hasMine(group) })
-	sc.Children(func() {
-		u.groupServices(c, p, all, group, mineUp)
+	stack := ui.Column(c.Key("rules-stack:" + r.ID)).Grow(1).Basis(0).MinHeight(0).Clip()
+	at := float32(0)
+	if pushed {
+		at = 1
+	}
+	pos := stack.AnimateTo("nav", at, stackMove)
+	if !pushed && pos <= 0 {
+		st.stacked, top = "", routes.Service{}
+	}
+	w := stack.LayoutBounds().W
+	if w <= 0 {
+		w = 560
+	}
+	list := func() {
+		l := ui.Column(c.Key("stack-list")).Absolute().Left(0).Top(0).Right(0).Bottom(0)
+		if pos > 0 {
+			l.Translate(-w*stackPeek*pos, 0).IgnoreInput(true)
+		}
+		l.Children(func() {
+			sc := u.detailScroll(ui.Scroll(c.Key("rules:"+r.ID)).Grow(1).Basis(0).MinHeight(0).Padding(12, paneX, 18, paneX))
+			// 我添加的 keeps its place while the group shows, as in 路由组.
+			mineUp := *ui.Local(sc, "mine-up", func() bool { return hasMine(group) })
+			sc.Children(func() { u.groupServices(c, p, all, group, mineUp) })
+			if pos > 0 { // under the page coming over it
+				ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Background(ui.RGBA(0, 0, 0, .08*pos)).IgnoreInput(true).AccessHidden(true)
+			}
+		})
+	}
+	page := func() {
+		pg := ui.Column(c.Key("stack-page:" + top.ID)).Absolute().Left(0).Top(0).Right(0).Bottom(0).ZIndex(1).Background(p.sheet)
+		if pos < 1 {
+			pg.Translate(w*(1-pos), 0).Shadow(-4, 0, 16, 0, ui.RGBA(0, 0, 0, .12*min(1, pos*3)))
+			if !pushed {
+				pg.IgnoreInput(true).AccessHidden(true)
+			}
+		}
+		pg.Children(func() { u.servicePage(c, p, all, group, top) })
+	}
+	stack.Children(func() {
+		// The one arriving is built last: the header folds by its scroll.
+		paged := top.ID != "" && pos > 0
+		if pushed {
+			if pos < 1 {
+				list()
+			}
+			page()
+			return
+		}
+		if paged {
+			page()
+		}
+		list()
 	})
 }
+
+// stackMove is how 分组规则's stack moves: a spring without bounce, as
+// UIKit's push, quick to start and settling softly. 500 ms dragged: the
+// last of its way read as a page still creeping in.
+var stackMove = ui.Animation{Spring: ui.SpringOptions{Duration: 380 * time.Millisecond}}
+
+// stackPeek is how far the list goes off to the left under a page, of its
+// width, as UIKit's parallax.
+const stackPeek = .3
 
 // pushService goes on from 分组规则's list to service id's page.
 func (u *UI) pushService(id string) {
@@ -722,14 +932,8 @@ func (u *UI) popService() {
 // servicePage is service s on a page of its own, gone on to from
 // 分组规则's list: a way back to it, the service's name, and its editor.
 func (u *UI) servicePage(c *ui.Context, p *pal, all []routes.Route, group routes.Route, s routes.Service) {
-	st := &u.routes
 	page := ui.Column(c.Key("svc:" + s.ID)).Grow(1).Basis(0).MinHeight(0)
-	if st.pushed {
-		st.pushed = false
-		page.Jump("in", 0)
-	}
-	q := page.AnimateTo("in", 1, motion)
-	page.Translate(32*(1-q), 0).Opacity(min(1, .3+q)).Children(func() {
+	page.Children(func() {
 		ui.Row(c.Key("svc-head")).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(8, paneX, 8, 12).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
 			back := ui.ButtonBase(c.Key("back")).Row().Gap(6).AlignItems(ui.Center).Padding(5, 10, 5, 8).Radius(p.r(7)).Shrink(0).
 				Label(i18n.T("返回分组规则", "Back to group rules")).Tooltip(i18n.T("返回分组规则 · Esc", "Back to group rules · Esc"))
@@ -770,7 +974,7 @@ func scopePill(c *ui.Context, p *pal, key, label, value string, build func(m *ui
 		p.word(c, value).FontSize(12).FontWeight(600).TextColor(p.ink).NoWrap()
 		chevron(c, p.mute, false)
 	})
-	b.PopoverMenuButton(func(m *ui.Menu) {
+	b.Menu(func(m *ui.Menu) {
 		m.MaxWidth(320)
 		build(m)
 	})

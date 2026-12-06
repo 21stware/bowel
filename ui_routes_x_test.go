@@ -117,7 +117,7 @@ func TestRoutesXOpensFirst(t *testing.T) {
 }
 
 // TestRoutesXHead: the detail's header is the group's title, with × at
-// its end after 删除分组 (no place in the order above it); scrolled down,
+// its end after 更多 (no place in the order above it); scrolled down,
 // the title folds away and × goes to the tabs' end, and scrolled up again
 // it comes back.
 func TestRoutesXHead(t *testing.T) {
@@ -127,16 +127,16 @@ func TestRoutesXHead(t *testing.T) {
 	if hasTextPart(tt, "个匹配") || tt.HasText("提前匹配") || tt.HasText("推后匹配") {
 		t.Errorf("the place in the order still shows: %q", tt.Texts())
 	}
-	del, ok := tt.AccessByRole(ui.RoleButton, "删除分组")
+	del, ok := tt.AccessByRole(ui.RoleMenuButton, "更多")
 	if !ok {
-		t.Fatalf("no 删除分组: %q", tt.Texts())
+		t.Fatalf("no 更多: %q", tt.Texts())
 	}
 	x, ok := tt.AccessByRole(ui.RoleButton, "收起")
 	if !ok {
 		t.Fatalf("no ×: %q", tt.Texts())
 	}
 	if x.Bounds.X < del.Bounds.X+del.Bounds.W || abs32(x.Bounds.Y+x.Bounds.H/2-(del.Bounds.Y+del.Bounds.H/2)) > 2 {
-		t.Errorf("× %v isn't after 删除分组 %v", x.Bounds, del.Bounds)
+		t.Errorf("× %v isn't after 更多 %v", x.Bounds, del.Bounds)
 	}
 	tab, _ := tt.AccessByRole(ui.RoleButton, "分组规则")
 	topWas := tab.Bounds.Y
@@ -157,8 +157,8 @@ func TestRoutesXHead(t *testing.T) {
 	if tab.Bounds.Y > topWas-20 {
 		t.Errorf("the title didn't fold: tabs at %v, were at %v", tab.Bounds.Y, topWas)
 	}
-	if _, ok := tt.AccessByRole(ui.RoleButton, "删除分组"); ok {
-		t.Error("删除分组 still reachable with the title folded")
+	if _, ok := tt.AccessByRole(ui.RoleMenuButton, "更多"); ok {
+		t.Error("更多 still reachable with the title folded")
 	}
 	x, ok = tt.AccessByRole(ui.RoleButton, "收起")
 	if !ok || abs32(x.Bounds.Y+x.Bounds.H/2-(tab.Bounds.Y+tab.Bounds.H/2)) > 4 {
@@ -173,8 +173,8 @@ func TestRoutesXHead(t *testing.T) {
 	if abs32(tab.Bounds.Y-topWas) > 1 {
 		t.Errorf("the title didn't come back: tabs at %v, were at %v", tab.Bounds.Y, topWas)
 	}
-	if _, ok := tt.AccessByRole(ui.RoleButton, "删除分组"); !ok {
-		t.Error("删除分组 didn't come back")
+	if _, ok := tt.AccessByRole(ui.RoleMenuButton, "更多"); !ok {
+		t.Error("更多 didn't come back")
 	}
 }
 

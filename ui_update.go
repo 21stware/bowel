@@ -368,7 +368,7 @@ func (u *UI) changelogView(c *ui.Context) {
 	}
 	ui.Column(c).Absolute().Fill().Background(p.paper).Children(func() {
 		ui.Row(c).Height(max(c.TitleBar().Height, 50)).Shrink(0).Padding(0, c.TitleBar().Right+26, 0, 92).Gap(12).AlignItems(ui.Center).DragWindow().Children(func() {
-			disp(ui.Text(c, i18n.T("更新内容", "What's new")), p).FontSize(17).FontWeight(700).TextColor(p.ink).Grow(1)
+			disp(ui.Text(c, i18n.T("更新内容", "What's new")), p).FontSize(textSection).FontWeight(700).TextColor(p.ink).Grow(1)
 			if len(list) < len(all) {
 				ui.ButtonBase(c.Key("all")).Shrink(0).OnClick(func() { u.clog.from, u.clog.next = "", false }).Children(func() {
 					ui.Text(c, i18n.T("查看全部版本", "All versions")).FontSize(12.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
@@ -388,7 +388,7 @@ func (u *UI) changelogView(c *ui.Context) {
 func (u *UI) changelogEntry(c *ui.Context, p *pal, e changelogEntry) {
 	ui.Column(c.Key(e.Version)).Gap(8).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			disp(ui.Text(c, e.Version), p).FontSize(17).FontWeight(700).TextColor(p.ink)
+			disp(ui.Text(c, e.Version), p).FontSize(textSection).FontWeight(700).TextColor(p.ink)
 			if e.Version == u.snap.Version {
 				changelogTag(c, p, i18n.T("当前版本", "Current"), true)
 			}

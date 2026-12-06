@@ -21,11 +21,10 @@ func TestBandwidthInNodeList(t *testing.T) {
 		u.home.x, u.home.sub = "routes", "media"
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-		openRouteTest(t, tt)
-		if !tt.HasText("测下载") || !tt.HasText("全部测速") {
-			t.Fatalf("no download test in 测速: %q", tt.Texts())
+		items := routeTestItems(t, tt)
+		if !slices.Contains(items, "测下载") || !slices.Contains(items, "全部测速") {
+			t.Fatalf("no download test in 测速: %q", items)
 		}
-		u.home.testOpen = false
 		tt.Advance(time.Second)
 		if slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasSuffix(s, "Mbps") }) {
 			t.Error("a download column before any test")
@@ -82,9 +81,10 @@ func TestBandwidthOfTheRowsShown(t *testing.T) {
 		tt.Frame()
 		tt.Advance(time.Second)
 		openRouteTest(t, tt)
-		if err := tt.Click("测下载"); err != nil {
-			t.Fatalf("%s: %v", why, err)
+		if err := tt.ChooseMenuItem("测下载"); err != nil {
+			t.Fatalf("%s: %v: %q", why, err, tt.Menu())
 		}
+		tt.Frame()
 		tt.Advance(time.Second)
 		got := slices.Sorted(slices.Values(u.home.bwPlan.Nodes))
 		u.home.bwOpen = false
@@ -161,9 +161,8 @@ func TestChooseByDownload(t *testing.T) {
 	}
 	// The download test is a round now, which chooses.
 	tt.Frame()
-	openRouteTest(t, tt)
-	if !tt.HasText("现在测一轮") || tt.HasText("测下载") {
-		t.Errorf("the download button in a group that chooses by it: %q", tt.Texts())
+	if items := routeTestItems(t, tt); !slices.Contains(items, "现在测一轮") || slices.Contains(items, "测下载") {
+		t.Errorf("the download button in a group that chooses by it: %q", items)
 	}
 	u.home.bwPlan = bandwidthPlan{Nodes: []string{u.snap.Nodes[0].Name, u.snap.Nodes[5].Name}, MaxBytes: 2 * scheduledCap, Cap: scheduledCap, URL: "https://speed.cloudflare.com/__down?bytes=50000000", Round: true}
 	u.home.bwOpen = true
@@ -206,10 +205,14 @@ func TestChooseByDownload(t *testing.T) {
 // 测下载 (or 现在测一轮).
 func openRouteTest(t *testing.T, tt *ui.Tester) {
 	t.Helper()
-	if err := tt.Click("测速"); err != nil {
-		t.Fatalf("no 测速: %v: %q", err, tt.Texts())
-	}
-	tt.Advance(300 * time.Millisecond)
+	openMenu(t, tt, "测速")
+}
+
+// routeTestItems are the items of the node list's 测速 menu, which it
+// opens and shuts.
+func routeTestItems(t *testing.T, tt *ui.Tester) []string {
+	t.Helper()
+	return menuItems(t, tt, "测速")
 }
 
 // TestRouteTestMenu: the node list's 测速 holds the delay test, the
@@ -228,15 +231,16 @@ func TestRouteTestMenu(t *testing.T) {
 	openRouteTest(t, tt)
 	shot(t, tt, "route-test-menu")
 	for _, want := range []string{"全部测速", "测下载", "测速站点…"} {
-		if !tt.HasText(want) {
-			t.Errorf("no %q in 测速's menu: %q", want, tt.Texts())
+		if !slices.Contains(tt.Menu(), want) {
+			t.Errorf("no %q in 测速's menu: %q", want, tt.Menu())
 		}
 	}
-	if err := tt.Click("测速站点…"); err != nil {
+	if err := tt.ChooseMenuItem("测速站点…"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Frame()
 	tt.Advance(time.Second)
-	if !u.home.targetsOpen || u.home.testOpen {
-		t.Errorf("测速站点… didn't open the sites (targets %v, menu %v)", u.home.targetsOpen, u.home.testOpen)
+	if !u.home.targetsOpen || tt.Menu() != nil {
+		t.Errorf("测速站点… didn't open the sites (targets %v, menu %q)", u.home.targetsOpen, tt.Menu())
 	}
 }

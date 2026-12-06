@@ -385,11 +385,31 @@ func phoneTabBarShown(c *ui.Context) bool {
 // c's width, so that a page can end above it: the snow and presents of a
 // Christmas skin; nothing in a skin whose texture is a wash.
 func decoFoot(p *pal, c *ui.Context) float32 {
-	if p.deco == nil || !p.snow {
+	if !packFoot(p) {
 		return 0
 	}
 	w, _ := c.Size()
 	return 46*min(1, w/1000) + 6
+}
+
+// packFoot reports whether p's pack lays something along the window's
+// bottom edge (a snowbank's ridge), which a page ends above.
+func packFoot(p *pal) bool {
+	if p.pack == nil || tvPlain() {
+		return false
+	}
+	sf := p.pack.Surface("window")
+	if sf == nil {
+		return false
+	}
+	for _, l := range sf.Layers {
+		for _, it := range l.Items {
+			if m, ok := it.(map[string]any); ok && m["edge"] == "bottom" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // phoneSubPage is a page pushed over the tabs: a bar with the way back

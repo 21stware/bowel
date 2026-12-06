@@ -65,6 +65,29 @@ func typeInto(t *testing.T, tt *ui.Tester, label, text string) {
 	tt.Frame()
 }
 
+// chooseMore opens 更多 at the end of the open group's title and chooses
+// the item at path in its menu.
+func chooseMore(tt *ui.Tester, path ...string) error {
+	if err := tt.Click("更多"); err != nil {
+		return err
+	}
+	tt.Frame()
+	return tt.ChooseMenuItem(path...)
+}
+
+// moreItems are the items of 更多's menu, which it opens and shuts.
+func moreItems(t *testing.T, tt *ui.Tester) []string {
+	t.Helper()
+	if err := tt.Click("更多"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	tt.Frame()
+	items := tt.Menu()
+	tt.CloseMenu()
+	tt.Frame()
+	return items
+}
+
 // TestRoutesTab: the tab lists the groups, shows one's services, and opens
 // a service's rules.
 func TestRoutesTab(t *testing.T) {
@@ -76,7 +99,7 @@ func TestRoutesTab(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
-		for _, want := range []string{"当前分组的代理策略", "Claude", "OpenAI", "＋ 新建路由组", "＋ 新建服务", "删除分组"} {
+		for _, want := range []string{"当前分组的代理策略", "Claude", "OpenAI", "＋ 新建路由组", "＋ 新建服务", "更多"} {
 			if !hasTextPart(tt, want) {
 				t.Errorf("tab lacks %q: %q", want, tt.Texts())
 			}
@@ -343,7 +366,7 @@ func TestRoutesNewAndDelete(t *testing.T) {
 		t.Fatalf("selected %q", u.routes.group)
 	}
 	shot(t, tt, "routes-new-group")
-	if err := tt.Click("删除分组"); err != nil {
+	if err := chooseMore(tt, "删除分组"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(100 * time.Millisecond)
@@ -611,10 +634,13 @@ func TestRuleSetRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(100 * time.Millisecond)
-	for _, want := range []string{"https://raw.example/rules/global.yaml", "349 条规则，跳过 2 条不支持的", "每天自动更新", "*.anthropic.com", "还有 348 条", "更新", "停用", "删除", "移到…"} {
+	for _, want := range []string{"https://raw.example/rules/global.yaml", "349 条规则，跳过 2 条不支持的", "每天自动更新", "*.anthropic.com", "还有 348 条", "更新", "停用"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("editor lacks %q: %q", want, tt.Texts())
 		}
+	}
+	if items := moreItems(t, tt); !slices.Contains(items, "移动到") || !slices.Contains(items, "删除服务") {
+		t.Errorf("更多 lacks moving or deleting the rule set: %q", items)
 	}
 	if _, ok := tt.AccessByRole(ui.RoleTextField, "新规则"); ok {
 		t.Error("a list someone else keeps has an input for new rules")
@@ -753,8 +779,8 @@ func TestGroupExitChoice(t *testing.T) {
 	if _, ok := tt.AccessByRole(ui.RoleTextField, "路由组名字"); !ok {
 		t.Error("a group that goes direct can't be renamed")
 	}
-	if !hasTextPart(tt, "删除分组") {
-		t.Errorf("a group that goes direct can't be deleted: %q", tt.Texts())
+	if items := moreItems(t, tt); !slices.Contains(items, "删除分组") {
+		t.Errorf("a group that goes direct can't be deleted: %q", items)
 	}
 	if err := tt.Click("当前分组的代理策略"); err != nil {
 		t.Fatal(err)

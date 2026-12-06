@@ -1,7 +1,9 @@
 package i18n
 
-// The strings of the skins (skins.go and the settings' 皮肤), kept apart
-// from the main tables so that work on other parts merges cleanly.
+// The strings of the skins (the settings' 皮肤), kept apart from the main
+// tables so that work on other parts merges cleanly. The desktop takes
+// skins' names and notes from their packs (skins/<id>/skin.json); those
+// here are for the phone's app, which asks for them until it reads packs.
 
 func init() {
 	for k, v := range jaSkins {

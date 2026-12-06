@@ -489,17 +489,22 @@ class _GroupPageState extends State<GroupPage> {
   }
 
   void _show(String service) {
-    _openServices.add(service);
+    if (service != groupSites) _openServices.add(service);
     _scrollTo = service;
   }
+
+  /// 测试地址, which 测速站点… in the node list brings into view.
+  final _sitesKey = GlobalKey();
 
   /// Once the asked-for service is on the page, scrolls to it.
   void _scrollWhenReady(Map g) {
     final target = _scrollTo;
-    if (target == null || !_list(g, 'services').any((s) => s['id'] == target)) return;
+    if (target == null) return;
+    final sites = target == groupSites;
+    if (!sites && !_list(g, 'services').any((s) => s['id'] == target)) return;
     _scrollTo = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final c = _serviceKeys[target]?.currentContext;
+      final c = (sites ? _sitesKey : _serviceKeys[target])?.currentContext;
       if (c != null && c.mounted) Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 320), curve: easeCard, alignment: .1);
     });
   }
@@ -868,7 +873,7 @@ class _GroupPageState extends State<GroupPage> {
       });
     }
 
-    return Shown(app: app, route: id, child: section(l, tr('测试地址', 'Test URLs'), [
+    return Shown(key: _sitesKey, app: app, route: id, child: section(l, tr('测试地址', 'Test URLs'), [
       for (final (i, t) in targets.indexed)
         navRow(l, t['name'] as String, i == 0 ? tr('主要', 'Primary') : wordOf(t), sub: t['url'] as String, onTap: () => menu(i)),
       Padding(
@@ -1254,6 +1259,7 @@ class _GroupPageState extends State<GroupPage> {
         return SubPage(
           title: g['name'] as String? ?? id,
           eager: true,
+          fold: true,
           actions: [
             // A service in the default route would change nothing.
             if (g['pointless'] != true) Btn(tr('添加服务', 'Add a service'), minH: 44, onTap: () => _addService(g)),

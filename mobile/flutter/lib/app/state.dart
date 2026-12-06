@@ -9,6 +9,9 @@ import 'i18n.dart';
 import 'sample.dart';
 import 'shell.dart';
 
+/// What [AppState.showGroup] brings into view for a group's test sites.
+const groupSites = '+sites';
+
 class RouteCfg {
   RouteCfg(this.id, this.name, this.node, {this.auto = false}) : direct = node == null;
 
@@ -51,7 +54,7 @@ class AppState extends ChangeNotifier {
   String? issueText;
   String? x, sub, pending;
   String mode = 'rule', region = 'all', range = 'day';
-  bool searching = false, testing = false;
+  bool testing = false;
   String nodeQuery = '';
 
   /// How the node picker orders its nodes: 'delay' (fastest first), 'name'
@@ -229,7 +232,6 @@ class AppState extends ChangeNotifier {
       x = id;
       sub = null;
       region = 'all';
-      searching = false;
       nodeQuery = '';
     });
   }
@@ -245,7 +247,6 @@ class AppState extends ChangeNotifier {
       x = 'routes';
       sub = routeId;
       region = 'all';
-      searching = false;
       nodeQuery = '';
     });
   }
@@ -501,10 +502,11 @@ class AppState extends ChangeNotifier {
     openRoutesPage?.call();
   }
 
-  /// Opens a route group's services and rules, from any tab.
-  void showGroup(String id) {
+  /// Opens a route group's services and rules, from any tab; `service`
+  /// brings one of them into view, or [groupSites] its test sites.
+  void showGroup(String id, {String? service}) {
     selectTab(3);
-    openGroupPage?.call(id);
+    openGroupPage?.call(id, service: service);
   }
 
   void setOnDemand(bool want) {
@@ -1339,7 +1341,7 @@ class AppState extends ChangeNotifier {
       if (sub != null && !routes.any((r) => r.id == sub)) sub = null;
     }
     share = {for (final r in routes) r.id: share[r.id] ?? 0};
-    rulesOf = {for (final r in routes) r.id: rules[r.id] ?? ''};
+    rulesOf = {for (final r in [...routes, ?blocked]) r.id: rules[r.id] ?? ''};
     _seenView = true;
   }
 

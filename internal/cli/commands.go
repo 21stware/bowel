@@ -150,6 +150,8 @@ func tree() *Command {
 				Examples: []string{"claude mcp add --scope user bowel -- bowel mcp", "bowel mcp token", "docker exec bowel bowel mcp token -q"}, Run: local("mcp")},
 			{Name: "devtools", Raw: true, Args: "off", Short: words{"撤销 Bowel 写进开发者工具的配置", "Undo what Bowel wrote into developer tools"},
 				Examples: []string{"bowel devtools off"}, Run: local("devtools")},
+			{Name: "skin", Raw: true, Args: "<check|render|new> …", Short: words{"写皮肤包用：检查、渲染成图片、从内置皮肤新建", "For writing skin packs: check one, render it to an image, start one from a built-in skin"},
+				Examples: []string{"bowel skin check ./aurora", "bowel skin render ./aurora --appearance dark -o aurora.png", "bowel skin new frost --from paper"}, Run: local("skin")},
 			{Name: "completion", Args: "<bash|zsh|fish|powershell>", Min: 1, Max: 1, Choices: shells, Short: words{"输出 shell 补全脚本", "Print a shell's completion script"},
 				Examples: []string{"bowel completion zsh > ~/.zfunc/_bowel", "bowel completion bash > /etc/bash_completion.d/bowel", "bowel completion fish > ~/.config/fish/completions/bowel.fish"}, Run: runCompletion},
 			{Name: "version", Short: words{"显示版本", "Show the version"}, Examples: []string{"bowel version"}, Run: runVersion},

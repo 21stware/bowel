@@ -155,12 +155,22 @@ func TestRoutesAddAppRule(t *testing.T) {
 	if !hasTextPart(tt, "只管这台电脑上的应用") {
 		t.Errorf("no word on what an app rule covers: %q", tt.Texts())
 	}
+	// A name no app running has: typed in the dropdown's box, Enter
+	// picks it, and 添加 adds it.
+	if err := tt.Click("选择应用"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	typeInto(t, tt, "新规则", "Telegram.exe")
+	tt.Key(0, ui.KeyEnter)
+	tt.Frame()
 	if !hasTextPart(tt, "添加后：Telegram.exe · 应用") {
 		t.Errorf("no preview: %q", tt.Texts())
 	}
 	shot(t, tt, "routes-app-rule")
-	tt.Key(0, ui.KeyEnter)
+	if err := tt.Click("添加"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	tt.Frame()
 	got := u.shownSettings().Rules

@@ -49,7 +49,7 @@ func (u *UI) provShareText(id string) (string, error) {
 
 // provScanBtn is 扫码: the ways to read a code.
 func (u *UI) provScanBtn(c *ui.Context, p *pal) {
-	u.provBtn(c.Key("scan"), p, i18n.T("扫码", "Scan QR"), false).Height(36).PopoverMenuButton(u.provScanMenu)
+	u.provBtn(c.Key("scan"), p, i18n.T("扫码", "Scan QR"), false).Height(36).Menu(u.provScanMenu)
 }
 
 // provScanIcon is 扫码 as an icon, in front of the add bar's field.
@@ -62,7 +62,7 @@ func (u *UI) provScanIcon(c *ui.Context, p *pal) {
 		col = p.ink
 	}
 	b.Children(func() { ui.Icon(c, scanIcon).Size(17, 17).TextColor(col) })
-	b.PopoverMenuButton(u.provScanMenu)
+	b.Menu(u.provScanMenu)
 }
 
 // provScanMenu are the ways to read a code.

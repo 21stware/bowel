@@ -94,43 +94,51 @@ func sourceMark(c *ui.Context, col ui.Color, s routes.Service, size float32) ui.
 
 // kindSelect chooses a rule's kind into *kind, each kind with its mark, as
 // the rules list shows them.
-func kindSelect(c *ui.Context, p *pal, kind *string) ui.Element {
+func kindSelect(c *ui.Context, p *pal, kind *string) (ui.Element, bool) {
+	return kindPicker(c, p, kind, false)
+}
+
+// kindPicker is kindSelect, or, inline, kindLabel: the label at the start
+// of a field, its own part of the field's box, without one of its own.
+// It reports whether a choice changed *kind.
+func kindPicker(c *ui.Context, p *pal, kind *string, inline bool) (ui.Element, bool) {
+	picked := false
 	kinds := routeKinds()
 	labels := routeKindLabels()
 	if !slices.Contains(kinds, *kind) {
 		*kind = ""
 	}
 	name := func(k string) string { return labels[max(0, slices.Index(kinds, k))] }
-	sel := ui.SelectBase(c, kind)
-	b := sel.Trigger
-	b.Row().Gap(7).AlignItems(ui.Center).Width(140).Shrink(0).Padding(5, 9).Radius(p.r(7)).Background(p.card).Border(1, p.hair).
-		Label(i18n.T("匹配方式", "Match"))
-	if b.Hovered() || sel.Open() {
-		b.BorderColor(p.ink)
+	b := ui.ButtonBase(c)
+	b.Row().Gap(7).AlignItems(ui.Center).Shrink(0).Label(i18n.T("匹配方式", "Match"))
+	if inline {
+		b.Gap(6).Padding(0, 8, 0, 10).Background(p.hair2).BorderWidth(0, 1, 0, 0).BorderColor(p.hair)
+		if b.Hovered() {
+			b.Background(p.hover)
+		}
+	} else {
+		b.Width(140).Padding(5, 9).Radius(p.r(7)).Background(p.card).Border(1, p.hair)
+		if b.Hovered() {
+			b.BorderColor(p.ink)
+		}
 	}
 	b.Children(func() {
 		ui.Icon(c, kindIcon(*kind)).Size(14, 14).Shrink(0).TextColor(p.ink2)
-		p.word(c, name(*kind)).FontSize(12).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
+		w := p.word(c, name(*kind)).FontSize(12).TextColor(p.ink).SingleLine()
+		if inline {
+			w.NoWrap()
+		} else {
+			w.Grow(1).Basis(0).MinWidth(0)
+		}
 		chevron(c, p.mute, false)
 	})
-	sel.Popup(func(panel ui.Element) {
-		panel.Margin(4, 0, 0, 0).Padding(4).Radius(p.r(9)).Background(p.card).Border(1, p.hair).
-			Shadow(0, 6, 20, 0, ui.RGBA(0, 0, 0, .18)).MinWidth(180)
+	// The system's menu, as every menu here.
+	b.Menu(func(m *ui.Menu) {
 		for _, k := range kinds {
-			item := sel.Item(k).Row().Gap(8).AlignItems(ui.Center).Padding(6, 9).Radius(p.r(6)).Label(name(k))
-			col := p.ink2
-			switch {
-			case item.Highlighted():
-				item.Background(p.hover)
-				col = p.ink
-			case k == *kind:
-				item.Background(p.hair2)
+			if m.Item(name(k)).Radio(k == *kind).Chosen() && k != *kind {
+				*kind, picked = k, true
 			}
-			item.Children(func() {
-				ui.Icon(c, kindIcon(k)).Size(14, 14).Shrink(0).TextColor(col)
-				p.word(c, name(k)).FontSize(12.5).TextColor(p.ink).NoWrap()
-			})
 		}
 	})
-	return b
+	return b, picked
 }

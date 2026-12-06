@@ -1224,4 +1224,71 @@ void main() {
     expect(find.textContaining('不能在这里加规则或服务'), findsOneWidget);
     expect(find.text('添加服务'), findsNothing);
   });
+
+  testWidgets('the node list\'s 测速 is a menu: 全部测速 tests, 测速站点… opens the group at its test sites', (tester) async {
+    final app = AppState()
+      ..x = 'routes'
+      ..sub = 'ai';
+    String? opened, at;
+    app.openGroupPage = (id, {service}) {
+      opened = id;
+      at = service;
+    };
+    await tester.pumpWidget(_host(app, _card(app)));
+    await tester.pump(const Duration(seconds: 1));
+    final sheet = find.byType(SheetHost);
+    await tester.tap(find.byKey(const ValueKey('node-test')));
+    await _settle(tester);
+    expect(find.descendant(of: sheet, matching: find.text('全部测速')), findsOneWidget);
+    await tester.tap(find.descendant(of: sheet, matching: find.text('全部测速')));
+    await tester.pump();
+    expect(app.testing, isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    expect(app.testing, isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('node-test')));
+    await _settle(tester);
+    await tester.tap(find.descendant(of: sheet, matching: find.text('测速站点…')));
+    await _settle(tester);
+    expect((opened, at), ('ai', groupSites));
+  });
+
+  testWidgets('the routes card lists 拦截 too, which opens its group, as 直连 does', (tester) async {
+    final app = AppState()
+      ..x = 'routes'
+      ..reject = RouteCfg('reject', '拦截', null);
+    String? opened;
+    app.openGroupPage = (id, {service}) => opened = id;
+    await tester.pumpWidget(_host(app, _card(app)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('拦截'), findsOneWidget);
+    expect(find.text('已拦截'), findsOneWidget);
+    await tester.tap(find.text('拦截'));
+    await _settle(tester);
+    expect(opened, 'reject');
+    await tester.tap(find.text('直连'));
+    await _settle(tester);
+    expect(opened, 'direct');
+  });
+
+  testWidgets('a group\'s title folds while its page is scrolled down and opens as it comes back; a short page keeps it', (tester) async {
+    final app = _app();
+    await tester.pumpWidget(_host(app, GroupPage(app: app, id: 'ai'), height: 560));
+    await _settle(tester);
+    double titleSize() => tester.widget<Text>(find.text('AI 服务').first).style!.fontSize!;
+    expect(titleSize(), 30);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+    await _settle(tester);
+    expect(titleSize(), 17);
+    await tester.drag(find.byType(ListView).first, const Offset(0, 60));
+    await _settle(tester);
+    expect(titleSize(), 30);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(_host(app, GroupPage(app: app, id: 'reject'), height: 900));
+    await _settle(tester);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+    await _settle(tester);
+    expect(tester.widget<Text>(find.text('拦截').first).style!.fontSize, 30);
+  });
 }
