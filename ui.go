@@ -1116,41 +1116,32 @@ func shimmer(e ui.Element, on bool, p *pal) ui.Element {
 	}}).TextColor(p.ink)
 }
 
-// pill is the prototype's round button: the accent, or a hairline ghost.
+// pill is a dialog's or a card's own button, ctlM tall: the accent, or
+// the hairline of every other button; with the skin's adornments.
 func pill(c *ui.Context, p *pal, label string, primary bool) ui.Element {
-	// Capitals are wider, and so is a monospace: a little smaller and
-	// closer, the three under the exit's name stay inside their cell.
-	size, padX := float32(12.5), float32(14)
-	if (p.caps || p.mono()) && latin(label) {
-		size, padX = 11.5, 11
-	}
-	b := ui.ButtonBase(c).Padding(7, padX).Radius(p.r(999))
+	k := ctlPlain
 	if primary {
-		lit(b.Background(p.accent), p)
-	} else {
-		b.Border(1, p.hair)
+		k = ctlPrimary
+	}
+	b := ui.ButtonBase(c).Label(label)
+	col := ctlFrame(b, p, k, ctlM)
+	if (p.caps || p.mono()) && latin(label) {
+		// Capitals are wider, and so is a monospace: closer, the three
+		// under the exit's name stay inside their cell.
+		b.Padding(0, 10)
 	}
 	return b.Children(func() {
-		adorn(c, p, "round-button", 999)
+		adorn(c, p, "round-button", p.r(ctlR))
 		if primary {
-			adorn(c, p, "primary-button", 999)
+			adorn(c, p, "primary-button", p.r(ctlR))
 		}
-		col := p.ink
-		if primary {
-			col = p.onAccent
-		}
-		p.word(c, label).FontSize(size).FontWeight(600).TextColor(col)
+		ctlWord(c, p, label, col, 600)
 	})
 }
 
-// btn is a small outlined button.
+// btn is a small outlined button, ctlS tall (ui_controls.go).
 func btn(c *ui.Context, p *pal, label string) ui.Element {
-	b := ui.ButtonBase(c).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair)
-	if b.Hovered() {
-		b.BorderColor(p.ink)
-	}
-	// A label never breaks: "ドメインをコピー" on two lines reads as two buttons.
-	return b.Children(func() { p.word(c, label).FontSize(12).FontWeight(500).TextColor(p.ink).NoWrap() })
+	return button(c, p, label, ctlPlain, ctlS)
 }
 
 // chevron is the mark of something that opens: a small drawn V, pointing
@@ -1180,21 +1171,14 @@ const (
 // btnChevron is btn with a chevron after its label: a button that opens
 // (down) or closes (up) what is under it.
 func btnChevron(c *ui.Context, p *pal, label string, up bool) ui.Element {
-	b := ui.ButtonBase(c).Row().Gap(5).AlignItems(ui.Center).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair)
-	if b.Hovered() {
-		b.BorderColor(p.ink)
-	}
-	return b.Children(func() {
-		p.word(c, label).FontSize(12).FontWeight(500).TextColor(p.ink).NoWrap()
-		chevron(c, p.ink, up)
-	})
+	return selectBtn(c, p, label, ctlS, up)
 }
 
 // iconBtn is a bare glyph button (‹, ×) with a 32pt target and a hover
 // wash, so it is not just the few pixels of the glyph. Callers pull it
 // into place with negative margins where the glyph has to line up.
 func iconBtn(c *ui.Context, p *pal, glyph string, size float32, label string) ui.Element {
-	b := ui.ButtonBase(c).Size(32, 32).Shrink(0).Radius(p.r(8)).Justify(ui.Center).AlignItems(ui.Center).
+	b := ui.ButtonBase(c).Size(ctlM, ctlM).Shrink(0).Radius(p.r(ctlR + 1)).Justify(ui.Center).AlignItems(ui.Center).
 		Label(label).Tooltip(label + " · Esc")
 	col := p.mute
 	if b.Pressed() {

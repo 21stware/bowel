@@ -224,16 +224,20 @@ func (u *UI) provAddBar(c *ui.Context, p *pal) {
 	// line 创建复合节点…; 全部更新 heads the list.
 	ui.Row(c).Gap(10).Padding(14, 26, 12, 26).AlignItems(ui.Start).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
 		u.provScanIcon(c, p)
-		ui.Box(c.Key("field")).Grow(1).Basis(0).MinWidth(0).Children(func() {
-			in := u.provField(c, p, u.provAdd).Lines(1, 5).FillWidth().Padding(9, 42, 9, 12).Radius(p.r(10)).
-				Background(p.card).Border(1, p.hair).FontSize(13)
-			if in.Focused() {
-				in.BorderColor(p.ink)
+		box := ui.Box(c.Key("field")).Grow(1).Basis(0).MinWidth(0)
+		box.Children(func() {
+			in := u.provField(c, p, u.provAdd).Lines(1, 5).FillWidth().Padding(9, 42, 9, 12).Radius(p.r(ctlR)).
+				Background(p.card).Border(1, p.hair).FontSize(13).FocusRing(false)
+			// A placeholder breaks onto a line the field doesn't grow for:
+			// where the long one would (a tablet upright), the short one.
+			if w := box.LayoutBounds().W; w > 0 && w < 360 {
+				in.Placeholder(i18n.T("粘贴订阅或节点链接", "Paste a link"))
 			}
+			fieldState(in, p, in.Focused())
 			u.provHint(c, p)
 			u.provFileIcon(c, p, u.toast).Absolute().Top(5).Right(6)
 		})
-		u.provAddBtn(c, p, func() { u.provAdd(u.prov.input) })
+		u.provAddBtn(c, p, ctlL, func() { u.provAdd(u.prov.input) })
 		u.tvSendBtn(c, p) // a TV's, once it has providers (ui_tv.go)
 		ui.Box(c).Width(1).Height(22).Margin(7, 2).Background(p.hair)
 		u.provChainBtn(c, p)
@@ -287,7 +291,7 @@ func (u *UI) provHint(c *ui.Context, p *pal) {
 	}
 	kind, err := u.provDetect(text)
 	ui.Row(c.Key("hint")).Absolute().Top(1).Right(1).Height(34).Padding(0, 12, 0, 44).Gap(5).AlignItems(ui.Center).
-		Radius(0, p.r(10), 0, 0).IgnoreInput(true).MaxWidthPercent(70).
+		Radius(0, p.r(ctlR), 0, 0).IgnoreInput(true).MaxWidthPercent(70).
 		LinearGradient(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{{Color: p.card.Alpha(0), At: 0}, {Color: p.card, At: .2}, {Color: p.card, At: 1}}}).
 		Children(func() {
 			if err != nil {
@@ -336,7 +340,9 @@ func (u *UI) provField(c *ui.Context, p *pal, add func(string)) ui.Element {
 			return false // Shift+Enter breaks the line
 		})
 	if pr.focus {
-		in.Focus()
+		if focusUnasked() {
+			in.Focus()
+		}
 		pr.focus = false
 	}
 	return in
@@ -344,7 +350,7 @@ func (u *UI) provField(c *ui.Context, p *pal, add func(string)) ui.Element {
 
 // provFileBtn is 选择文件…; fail hears what went wrong.
 func (u *UI) provFileBtn(c *ui.Context, p *pal, fail func(string)) {
-	u.provBtn(c, p, i18n.T("选择文件…", "Choose file…"), false).Height(36).OnClick(func() { u.provPickFile(fail) })
+	button(c, p, i18n.T("选择文件…", "Choose file…"), ctlPlain, ctlM).OnClick(func() { u.provPickFile(fail) })
 }
 
 // provFileIcon is 选择文件… as an icon at the end of the add bar's field.
@@ -379,25 +385,29 @@ func (u *UI) provPickFile(fail func(string)) {
 	}
 }
 
-// provAddBtn is 添加, which shimmers while it adds.
-func (u *UI) provAddBtn(c *ui.Context, p *pal, click func()) {
+// provAddBtn is 添加, h tall, which shimmers while it adds; with nothing
+// to add it can't be pressed.
+func (u *UI) provAddBtn(c *ui.Context, p *pal, h float32, click func()) {
 	adding := u.pending("add")
 	label := i18n.T("添加", "Add")
 	if adding {
 		label = i18n.T("添加中…", "Adding…")
 	}
-	b := ui.ButtonBase(c).Height(barH).MinWidth(84).Padding(0, 18).Justify(ui.Center).Radius(p.r(999)).Background(p.accent).Label(i18n.T("添加", "Add"))
-	fg := p.onAccent
-	switch empty := strings.TrimSpace(u.prov.input) == "" && !adding; {
+	b := ui.ButtonBase(c).Label(i18n.T("添加", "Add")).MinWidth(84)
+	fg := ctlFrame(b, p, ctlPrimary, h)
+	switch empty := strings.TrimSpace(u.prov.input) == ""; {
+	case adding:
+		// Busy: the toolkit's dimming would fade the shimmer that says so.
+		b.Disabled(true).DimDisabled(false).Busy(true)
 	case empty && p.console:
 		// A dim block of a red theme color reads as an error: an outline.
-		b.Background(ui.Color{}).BorderWidth(1).BorderColor(p.hair)
+		b.AccessDisabled(true).Background(ui.Color{}).BorderColor(p.hair)
 		fg = p.mute
 	case empty:
-		b.Opacity(.35)
+		fg = ctlOff(b, p)
 	}
 	b.OnClick(click).Children(func() {
-		shimmer(p.word(c, label).FontSize(12.5).FontWeight(600).TextColor(fg), adding, p).TextColor(fg)
+		shimmer(ctlWord(c, p, label, fg, 600), adding, p).TextColor(fg)
 	})
 }
 
@@ -923,13 +933,12 @@ func (u *UI) provAuto(c *ui.Context, p *pal, pv ProviderView) {
 	for i, h := range hours {
 		opts[i] = provAutoWord(h)
 	}
-	b := ui.ButtonBase(c.Key("auto")).Row().Gap(5).Height(buttonH).Padding(0, 9).Radius(p.r(7)).Border(1, p.hair2).AlignItems(ui.Center).Shrink(0).Label(i18n.T("自动更新", "Auto update"))
-	if b.Hovered() {
-		b.BorderColor(p.ink)
-	}
+	b := ui.ButtonBase(c.Key("auto")).Label(i18n.T("自动更新", "Auto update"))
+	col := ctlFrame(b, p, ctlPlain, ctlS)
+	b.PaddingRight(ctlPadX(ctlS) - 2)
 	b.Children(func() {
-		ui.Text(c, i18n.T("自动更新", "Auto-update")).FontSize(11.5).TextColor(p.mute).NoWrap()
-		ui.Text(c, cur).FontSize(12).FontWeight(600).TextColor(p.ink).NoWrap()
+		ui.Text(c, i18n.T("自动更新", "Auto-update")).FontSize(12).TextColor(p.mute).NoWrap()
+		ctlWord(c, p, cur, col, 600)
 		chevron(c, p.mute, false)
 	})
 	changed := false
@@ -1057,7 +1066,7 @@ func (u *UI) provUseDialog(c *ui.Context, p *pal) {
 				FontSize(12.5).LineHeight(1.45).TextColor(p.ink2)
 			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
 				ui.Spacer(c)
-				u.provBtn(c.Key("use-cancel"), p, i18n.T("取消", "Cancel"), false).OnClick(func() { pr.useOpen = false })
+				button(c.Key("use-cancel"), p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).OnClick(func() { pr.useOpen = false })
 				btn(c.Key("use-do"), p, i18n.T("确认使用", "Use it")).OnClick(func() {
 					pr.useOpen, pr.offer = false, ""
 					u.useRouting(id)
@@ -1101,10 +1110,8 @@ func (u *UI) provTestBtn(c *ui.Context, p *pal, pv ProviderView) {
 	pr := &u.prov
 	id := pv.ID
 	if u.pending("test-provider:" + id) {
-		b := ui.ButtonBase(c.Key("test")).Row().Gap(6).AlignItems(ui.Center).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair).Label(i18n.T("停止", "Stop"))
-		if b.Hovered() {
-			b.BorderColor(p.ink)
-		}
+		b := ui.ButtonBase(c.Key("test")).Label(i18n.T("停止", "Stop")).Busy(true)
+		ctlFrame(b, p, ctlPlain, ctlS)
 		b.OnClick(func() {
 			if u.app != nil {
 				go u.app.stopProviderTest(id)
@@ -1210,8 +1217,8 @@ func (u *UI) provDeleteDialog(c *ui.Context, p *pal) {
 			})
 			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
 				ui.Spacer(c)
-				u.provBtn(c.Key("del-cancel"), p, i18n.T("取消", "Cancel"), false).OnClick(func() { pr.delOpen = false })
-				u.provBtn(c.Key("del-do"), p, i18n.T("删除", "Delete"), true).OnClick(func() {
+				button(c.Key("del-cancel"), p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).OnClick(func() { pr.delOpen = false })
+				button(c.Key("del-do"), p, i18n.T("删除", "Delete"), ctlDangerArmed, ctlM).OnClick(func() {
 					pr.delOpen = false
 					if pr.open == id {
 						pr.open = ""
@@ -1230,16 +1237,10 @@ func (u *UI) provDeleteDialog(c *ui.Context, p *pal) {
 
 // provBtn is btn, or a danger one.
 func (u *UI) provBtn(c *ui.Context, p *pal, label string, danger bool) ui.Element {
-	b := ui.ButtonBase(c).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair).Label(label)
-	col := p.ink
-	switch {
-	case danger:
-		b.Background(p.signal).BorderColor(p.signal)
-		col = ui.Hex("#ffffff")
-	case b.Hovered():
-		b.BorderColor(p.ink)
+	if danger {
+		return button(c, p, label, ctlDangerArmed, ctlS)
 	}
-	return b.Children(func() { p.word(c, label).FontSize(12).FontWeight(500).TextColor(col).NoWrap() })
+	return button(c, p, label, ctlPlain, ctlS)
 }
 
 func (u *UI) provRename(id, name string) {

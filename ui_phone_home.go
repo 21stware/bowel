@@ -422,11 +422,13 @@ const phoneExitSize = 32
 func (u *UI) phoneModeChip(c *ui.Context, p *pal) {
 	m := u.snap.Mode
 	word := panelModeWord(m)
-	k := ui.ButtonBase(c.Key("mode-chip")).Row().Height(32).Padding(0, 12).Gap(6).Radius(p.r(16)).AlignItems(ui.Center).Shrink(0).
-		Background(p.hair2).Label(i18n.T("模式", "Mode") + " · " + word).OnClick(func() { u.phone.modePick = true })
+	k := ui.ButtonBase(c.Key("mode-chip")).Row().Padding(0, 12).Gap(6).AlignItems(ui.Center).Shrink(0).
+		Label(i18n.T("模式", "Mode") + " · " + word).OnClick(func() { u.phone.modePick = true })
+	fill := p.hair2
 	if k.Pressed() {
-		k.Background(p.hair)
+		fill = p.hair
 	}
+	touchFace(k, ctlM, fill, ui.Color{}, 0, p.r(ctlM/2))
 	k.Children(func() {
 		shimmer(p.word(c, word).FontSize(13).FontWeight(600).TextColor(p.ink).NoWrap(), u.pending("mode"), p)
 		chevron(c, p.mute, false)
@@ -654,8 +656,9 @@ func (u *UI) phoneIssueChip(c *ui.Context, p *pal) {
 	if len(items) > 1 {
 		label += fmt.Sprintf(" +%d", len(items)-1)
 	}
-	k := ui.ButtonBase(c.Key("state-issue")).Row().Height(32).Padding(0, 10).Gap(6).Radius(16).AlignItems(ui.Center).Shrink(1).MinWidth(0).
-		Background(it.dotColor(p).Alpha(.16)).Label(i18n.T("查看状态", "See how things stand") + " · " + label).OnClick(func() { u.stateOpen = true })
+	k := ui.ButtonBase(c.Key("state-issue")).Row().Padding(0, 10).Gap(6).AlignItems(ui.Center).Shrink(1).MinWidth(0).
+		Label(i18n.T("查看状态", "See how things stand") + " · " + label).OnClick(func() { u.stateOpen = true })
+	touchFace(k, ctlM, it.dotColor(p).Alpha(.16), ui.Color{}, 0, ctlM/2)
 	k.Children(func() {
 		ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(it.dotColor(p)).Shrink(0)
 		ui.Text(c, label).FontSize(12).FontWeight(600).TextColor(p.ink).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)

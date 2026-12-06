@@ -18,12 +18,8 @@ import (
 // webdavTextInput is a plain single-line field bound to f.
 func webdavTextInput(c *ui.Context, p *pal, key, label, placeholder string, f *optField) func() {
 	return func() {
-		in := ui.TextInput(c.Key(key), &f.text).Bind(&f.h).Label(label).
-			Padding(5, 9).Radius(p.r(7)).Background(p.card).Border(1, p.hair).
-			FontSize(12.5).Font("SF Mono, Menlo").Width(280).Placeholder(placeholder)
-		if f.h.Focused(c) {
-			in.BorderColor(p.ink)
-		}
+		in := ui.TextInput(c.Key(key), &f.text).Bind(&f.h).Label(label).Placeholder(placeholder)
+		ctlField(in, p, ctlM).Font("SF Mono, Menlo").Width(280)
 	}
 }
 
@@ -32,12 +28,8 @@ func webdavTextInput(c *ui.Context, p *pal, key, label, placeholder string, f *o
 // empty keeps the saved one).
 func webdavPassInput(c *ui.Context, p *pal, key, label, placeholder string, f *optField) func() {
 	return func() {
-		in := ui.TextInput(c.Key(key), &f.text).Bind(&f.h).Label(label).
-			Padding(5, 9).Radius(p.r(7)).Background(p.card).Border(1, p.hair).
-			FontSize(12.5).Font("SF Mono, Menlo").Width(220).Placeholder(placeholder).Password()
-		if f.h.Focused(c) {
-			in.BorderColor(p.ink)
-		}
+		in := ui.TextInput(c.Key(key), &f.text).Bind(&f.h).Label(label).Placeholder(placeholder).Password()
+		ctlField(in, p, ctlM).Font("SF Mono, Menlo").Width(220)
 	}
 }
 

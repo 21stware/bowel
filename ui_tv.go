@@ -331,7 +331,7 @@ func (u *UI) tvSetupBtn(c *ui.Context, p *pal) {
 	if !onAndroid {
 		return
 	}
-	u.provBtn(c.Key("tv-send"), p, i18n.T("从手机发送链接", "Send a link from a phone"), false).Height(36).
+	u.provBtn(c.Key("tv-send"), p, i18n.T("从手机发送链接", "Send a link from a phone"), false).Height(ctlM).
 		OnClick(func() { u.tvOpen(false) })
 }
 

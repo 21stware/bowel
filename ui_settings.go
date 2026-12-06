@@ -203,16 +203,12 @@ var gear = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewB
 // settingsButton is the title bar's last control: a gear and its name. It
 // opens the settings window.
 func (u *UI) settingsButton(c *ui.Context, p *pal) {
-	b := ui.ButtonBase(c.Key("settings")).Padding(4, 11).Radius(p.r(7)).Shrink(0).Tooltip(i18n.T("设置", "Settings") + " " + shortcutLabel(","))
-	col := p.ink2
-	if b.Hovered() {
-		b.Background(p.hair2)
-	}
+	b := ui.ButtonBase(c.Key("settings")).Tooltip(i18n.T("设置", "Settings") + " " + shortcutLabel(","))
+	col := ctlFrame(b, p, ctlQuiet, ctlS)
+	b.Gap(5)
 	b.OnClick(u.openSettings).Children(func() {
-		ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, gear).Size(14, 14).TextColor(col)
-			p.word(c, i18n.T("设置", "Settings")).FontSize(13).FontWeight(600).TextColor(col)
-		})
+		ui.Icon(c, gear).Size(ctlIcon, ctlIcon).TextColor(col)
+		p.word(c, i18n.T("设置", "Settings")).FontSize(13).FontWeight(600).TextColor(col)
 	})
 }
 
@@ -1440,10 +1436,9 @@ func (u *UI) optText(c *ui.Context, p *pal, key, label, saved string, width floa
 		f.text = saved
 	}
 	f.editing = focused
-	in := ui.TextInput(c.Key(key), &f.text).Bind(&f.h).Label(label).Padding(5, 9).Radius(p.r(7)).
-		Background(p.card).Border(1, p.hair).FontSize(12.5).Font("SF Mono, Menlo")
+	in := ctlField(ui.TextInput(c.Key(key), &f.text).Bind(&f.h).Label(label), p, ctlM).Font("SF Mono, Menlo")
 	if onPhone(c) {
-		in.MinHeight(phoneTap).Padding(10, 12).FontSize(15).Radius(p.r(10))
+		in.Height(phoneTap).Padding(0, 12).FontSize(15).Radius(p.r(10))
 		// One width for every short field, so their left edges line up
 		// down a page; it fits beside the words at 360 wide.
 		if width > 0 {
@@ -1454,9 +1449,6 @@ func (u *UI) optText(c *ui.Context, p *pal, key, label, saved string, width floa
 		in.Width(width)
 	} else {
 		in.Grow(1).Basis(0).MinWidth(0)
-	}
-	if focused {
-		in.BorderColor(p.ink)
 	}
 	changed := strings.TrimSpace(f.text) != saved
 	f.keep = nil

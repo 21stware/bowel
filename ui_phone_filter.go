@@ -308,7 +308,7 @@ func phoneFilterSection(c *ui.Context, p *pal, st *phoneFilterState, spec phoneF
 			}
 			if !d.Single && len(pk.Values) > 0 {
 				ui.Row(c).Padding(4, phoneX, 0, phoneX).Children(func() {
-					b := ui.ButtonBase(c.Key("clear")).MinHeight(36).Padding(0, 2).AlignItems(ui.Center).
+					b := ui.ButtonBase(c.Key("clear")).MinHeight(ctlTouch).Padding(0, 2).AlignItems(ui.Center).
 						Label(i18n.T("清除", "Clear") + " " + d.Title).
 						OnClick(func() { st.draft[d.ID] = phoneFilterPick{} })
 					b.Children(func() {
@@ -353,26 +353,31 @@ func phoneFilterSummary(d phoneFilterDim, pk phoneFilterPick) string {
 // phoneFilterMode is 包含 / 排除, a dimension's choice turned about.
 func phoneFilterMode(c *ui.Context, p *pal, st *phoneFilterState, d phoneFilterDim) {
 	pk := st.draft[d.ID]
-	ui.Row(c).Gap(4).Padding(2, phoneX, 8, phoneX).Children(func() {
-		ui.Row(c).Gap(2).Padding(3).Radius(p.r(10)).Background(p.paper2).Children(func() {
+	// The track's face is as tall as before, its segments' 3 in from it;
+	// it and they take a finger's height (touchFace), the room around it
+	// taken in by as much.
+	ui.Row(c).Gap(4).Padding(0, phoneX, 6, phoneX).Children(func() {
+		track := ui.Row(c).Gap(2).Padding(0, 3)
+		touchFace(track, ctlTouchFace+6, p.paper2, ui.Color{}, 0, p.r(10))
+		track.Children(func() {
 			for _, ex := range []bool{false, true} {
 				word := i18n.T("只看选中的", "Only these")
 				if ex {
 					word = i18n.T("排除选中的", "All but these")
 				}
 				on := pk.Exclude == ex
-				b := ui.ButtonBase(c.Key(fmt.Sprint("mode:", ex))).MinHeight(34).Padding(0, 12).Radius(p.r(8)).AlignItems(ui.Center).Justify(ui.Center).
-					Checked(on).Label(word).Transition(ui.ElementTransition{Colors: true, Duration: 150 * time.Millisecond}).
+				b := ui.ButtonBase(c.Key(fmt.Sprint("mode:", ex))).Padding(0, 12).AlignItems(ui.Center).Justify(ui.Center).
+					Checked(on).Label(word).
 					OnClick(func() {
 						pk := st.draft[d.ID]
 						pk.Exclude = ex
 						st.draft[d.ID] = pk
 					})
-				col := p.mute
+				col, fill := p.mute, ui.Color{}
 				if on {
-					b.Background(p.paper)
-					col = p.ink
+					col, fill = p.ink, p.paper
 				}
+				touchFace(b, ctlTouchFace, fill, ui.Color{}, 0, p.r(8))
 				b.Children(func() { p.word(c, word).FontSize(13).FontWeight(600).TextColor(col).NoWrap() })
 			}
 		})

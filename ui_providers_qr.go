@@ -49,18 +49,14 @@ func (u *UI) provShareText(id string) (string, error) {
 
 // provScanBtn is 扫码: the ways to read a code.
 func (u *UI) provScanBtn(c *ui.Context, p *pal) {
-	u.provBtn(c.Key("scan"), p, i18n.T("扫码", "Scan QR"), false).Height(36).Menu(u.provScanMenu)
+	selectBtn(c.Key("scan"), p, i18n.T("扫码", "Scan QR"), ctlM, false).Menu(u.provScanMenu)
 }
 
 // provScanIcon is 扫码 as an icon, in front of the add bar's field.
 func (u *UI) provScanIcon(c *ui.Context, p *pal) {
-	b := ui.ButtonBase(c.Key("scan")).Size(barH, barH).Shrink(0).Justify(ui.Center).AlignItems(ui.Center).Radius(p.r(10)).
-		Border(1, p.hair).Background(p.card).Label(i18n.T("扫码", "Scan QR")).Tooltip(i18n.T("扫码", "Scan QR"))
-	col := p.ink2
-	if b.Hovered() {
-		b.BorderColor(p.ink)
-		col = p.ink
-	}
+	b := ui.ButtonBase(c.Key("scan")).Label(i18n.T("扫码", "Scan QR")).Tooltip(i18n.T("扫码", "Scan QR"))
+	col := ctlFrame(b, p, ctlPlain, ctlL)
+	b.Width(ctlL).Padding(0)
 	b.Children(func() { ui.Icon(c, scanIcon).Size(17, 17).TextColor(col) })
 	b.Menu(u.provScanMenu)
 }
@@ -221,7 +217,7 @@ func (u *UI) provCameraDialog(c *ui.Context, p *pal) {
 		w := dialogW(c, 520)
 		ui.Column(c).Gap(12).Width(w).Children(func() {
 			ui.Text(c, i18n.T("用摄像头扫描二维码", "Scan a QR code with the camera")).FontSize(18).FontWeight(700).TextColor(p.ink)
-			ui.Box(c).Width(w).Height(w*292/520).Radius(p.r(10)).Background(ui.Hex("#000000")).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Width(w).Height(w * 292 / 520).Radius(p.r(10)).Background(ui.Hex("#000000")).Justify(ui.Center).AlignItems(ui.Center).Children(func() {
 				switch {
 				case pr.camFrame != nil:
 					// Mirrored, as a mirror shows you: the code moves the way
@@ -238,7 +234,7 @@ func (u *UI) provCameraDialog(c *ui.Context, p *pal) {
 			}
 			ui.Text(c, note).FontSize(12).TextColor(col)
 			ui.Row(c).Justify(ui.End).Children(func() {
-				u.provBtn(c.Key("cam-cancel"), p, i18n.T("取消", "Cancel"), false).OnClick(func() { pr.camOpen = false })
+				button(c.Key("cam-cancel"), p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).OnClick(func() { pr.camOpen = false })
 			})
 		})
 	})
@@ -374,21 +370,21 @@ func (u *UI) provShareDialog(c *ui.Context, p *pal) {
 			}
 			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).AlignSelf(ui.Stretch).Children(func() {
 				if pr.shareText != "" {
-					u.provBtn(c.Key("share-copy"), p, provCopyWord(kind), false).OnClick(func() {
+					button(c.Key("share-copy"), p, provCopyWord(kind), ctlPlain, ctlM).OnClick(func() {
 						c.WriteClipboard(pr.shareText)
 						u.toasts = append(u.toasts, i18n.T("已复制", "Copied ")+provCopyWhat(kind))
 					})
 				}
 				if code := pr.shareCode; code != nil {
 					name := u.providerName(pr.shareID)
-					u.provBtn(c.Key("share-save"), p, i18n.T("存储图片…", "Save image…"), false).OnClick(func() {
+					button(c.Key("share-save"), p, i18n.T("存储图片…", "Save image…"), ctlPlain, ctlM).OnClick(func() {
 						if u.app != nil {
 							u.do(func() error { return u.app.saveQR(bg(), name, code) })
 						}
 					})
 				}
 				ui.Box(c).Grow(1)
-				u.provBtn(c.Key("share-done"), p, i18n.T("完成", "Done"), false).OnClick(func() { pr.shareOpen = false })
+				button(c.Key("share-done"), p, i18n.T("完成", "Done"), ctlPlain, ctlM).OnClick(func() { pr.shareOpen = false })
 			})
 		})
 	})

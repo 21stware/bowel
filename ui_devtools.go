@@ -320,21 +320,17 @@ func tb(c *ui.Context, p *pal, label string, primary bool) ui.Element {
 }
 
 func tbIn(c *ui.Context, p *pal, label string, primary, warn bool) ui.Element {
-	b := ui.ButtonBase(c).Padding(3, 10).Radius(p.r(999))
-	col := p.ink
-	switch {
-	case warn:
-		b.Background(p.warn)
-		col = ui.RGB(255, 255, 255)
-	case primary:
-		b.Background(p.ink)
-		col = p.paper
-	case b.Hovered():
-		b.Background(p.hair2).Border(1, p.hair)
-	default:
-		b.Border(1, p.hair)
+	b := ui.ButtonBase(c).Label(label)
+	k := ctlPlain
+	if primary {
+		k = ctlPrimary
 	}
-	return b.Children(func() { p.word(c, label).FontSize(12).FontWeight(600).TextColor(col).NoWrap() })
+	col := ctlFrame(b, p, k, ctlS)
+	if warn {
+		b.Background(p.warn).BorderColor(p.warn)
+		col = ui.RGB(255, 255, 255)
+	}
+	return b.Children(func() { ctlWord(c, p, label, col, 600) })
 }
 
 func (u *UI) toolsUndoAll(c *ui.Context, p *pal) {

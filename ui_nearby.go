@@ -205,10 +205,9 @@ func (u *UI) nearbySection(c *ui.Context, p *pal, s settings.Settings) {
 	}
 	optRow(c, p, i18n.T("直接输入地址", "Send to an address"), i18n.T("没搜到时，填对方 Bowel 的局域网地址", "When it isn't found: the other Bowel's address on this network"), func() {
 		f := u.set.field("nearby-addr")
-		ui.TextInput(c.Key("nearby-addr"), &f.text).Bind(&f.h).Label(i18n.T("地址", "Address")).Placeholder("192.168.1.x").
-			Padding(5, 9).Radius(p.r(7)).Background(p.card).Border(1, p.hair).FontSize(12.5).Width(150).
-			OnSubmit(func() { u.nearbySendAddr(f.text) })
-		btn(c.Key("nearby-addr-go"), p, i18n.T("发送", "Send")).OnClick(func() { u.nearbySendAddr(f.text) })
+		ctlField(ui.TextInput(c.Key("nearby-addr"), &f.text).Bind(&f.h).Label(i18n.T("地址", "Address")).Placeholder("192.168.1.x"), p, ctlM).
+			Width(150).OnSubmit(func() { u.nearbySendAddr(f.text) })
+		button(c.Key("nearby-addr-go"), p, i18n.T("发送", "Send"), ctlPlain, ctlM).OnClick(func() { u.nearbySendAddr(f.text) })
 	})
 
 	if !searching() {

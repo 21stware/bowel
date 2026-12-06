@@ -601,8 +601,8 @@ func (u *UI) actFilterBar(c *ui.Context, p *pal) {
 func (u *UI) actBar(c *ui.Context, p *pal, s *actSrc, right, result func()) {
 	ui.Column(c).Padding(0, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Start).Margin(10, 0, 8, 0).Children(func() {
-			bar := ui.Row(c.Key(s.key+"fbar")).Wrap().GapX(6).GapY(4).AlignItems(ui.Center).Padding(3, 4, 3, 10).
-				MinHeight(34).Radius(p.r(9)).Border(1, p.hair).Background(p.card).Grow(1).Basis(0).MinWidth(0)
+			bar := ui.Row(c.Key(s.key+"fbar")).Wrap().GapX(6).GapY(4).AlignItems(ui.Center).Padding(2, 2, 2, 10).
+				MinHeight(ctlM).Radius(p.r(ctlR)).Border(1, p.hair).Background(p.card).Grow(1).Basis(0).MinWidth(0)
 			var input ui.Element
 			bar.Children(func() {
 				for _, cd := range slices.Clone(*s.conds) {
@@ -613,9 +613,7 @@ func (u *UI) actBar(c *ui.Context, p *pal, s *actSrc, right, result func()) {
 				input = u.actFilterInput(c, p, s)
 				u.actAddButton(c, p, s)
 			})
-			if input.Focused() {
-				bar.BorderColor(p.ink)
-			}
+			fieldState(bar, p, input.Focused())
 			if right != nil {
 				right()
 			}
@@ -674,10 +672,17 @@ func (u *UI) actFilterInput(c *ui.Context, p *pal, s *actSrc) ui.Element {
 		minW, size = 0, 15
 	}
 	hint := s.placeholder(len(*s.conds) > 0)
+	// Where the bar is narrow (a tablet upright), the hint was cut in the
+	// middle of a key: it names the first two, and an ellipsis.
+	if w := cb.Input.LayoutBounds().W; w > 0 && w < 380 && len(s.fields) > 2 {
+		short := *s
+		short.fields = s.fields[:2]
+		hint = short.placeholder(len(*s.conds) > 0) + " …"
+	}
 	if a.phone { // the field syntax is in the filter sheet's note
 		hint = i18n.T("搜索", "Search")
 	}
-	cb.Input.Grow(1).MinWidth(minW).Padding(4, 2).FontSize(size).TextColor(p.ink).
+	cb.Input.Grow(1).MinWidth(minW).Padding(4, 2).FontSize(size).TextColor(p.ink).FocusRing(false).
 		Placeholder(hint).Label(s.label)
 	// The editor takes Backspace for itself, so it is caught before it.
 	cb.Input.OnTextKey(func(k ui.TextKey) bool {
@@ -840,21 +845,21 @@ func (u *UI) actChip(c *ui.Context, p *pal, s *actSrc, cd actCond) {
 func (u *UI) actAddButton(c *ui.Context, p *pal, s *actSrc) {
 	a := &u.act
 	open := a.pop && !a.popPill
-	b := ui.ButtonBase(c.Key(s.key+"fadd")).Padding(3, 9).Margin(0, 0, 0, 0).Radius(p.r(6)).Shrink(0).OnClick(func() {
+	label := i18n.T("＋ 筛选", "＋ Filter")
+	b := ui.ButtonBase(c.Key(s.key + "fadd")).Label(label).Expanded(open).OnClick(func() {
 		if open {
 			a.pop = false
 			return
 		}
 		a.pop, a.popField, a.popPill, a.popQ, a.popNeg = true, "", false, "", false
 	})
-	col := p.ink2
-	if open || b.Hovered() {
+	col := ctlFrame(b, p, ctlQuiet, ctlChipH)
+	b.Radius(p.r(ctlR-1)).Padding(0, 9)
+	if open {
 		b.Background(p.hair2)
 		col = p.ink
 	}
-	b.Children(func() {
-		p.word(c, i18n.T("＋ 筛选", "＋ Filter")).FontSize(12).FontWeight(600).TextColor(col).NoWrap()
-	})
+	b.Children(func() { ctlWord(c, p, label, col, 600).FontSize(12) })
 	if open {
 		u.actPopover(c, p, s, b)
 	}
@@ -932,8 +937,11 @@ func (u *UI) actValueList(c *ui.Context, p *pal, s *actSrc) {
 			}
 		})
 		if len(opts) > 8 {
-			ui.SearchField(c.Key(s.key+"popq"), &a.popQ).Placeholder(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).
-				Label(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).AutoFocus().Margin(0, 2, 6, 2)
+			sf := ui.SearchField(c.Key(s.key+"popq"), &a.popQ).Placeholder(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).
+				Label(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).Margin(0, 2, 6, 2)
+			if focusUnasked() {
+				sf.AutoFocus()
+			}
 		}
 		q := strings.ToLower(strings.TrimSpace(a.popQ))
 		ui.Scroll(c.Key("vals")).MaxHeight(actSelectMaxHeight).Children(func() {
@@ -1030,17 +1038,12 @@ func (u *UI) actResultHead(c *ui.Context, p *pal) {
 				case a.filtered():
 					label = fmt.Sprintf(i18n.T("断开这 %d 个", "Close these %d"), len(live))
 				}
-				b := ui.ButtonBase(c.Key("closeall")).Padding(4, 10).Radius(p.r(7)).Shrink(0)
-				col := p.signal
-				switch {
-				case armed:
-					b.Background(p.signal)
-					col = ui.Hex("#ffffff")
-				case b.Hovered():
-					b.Border(1, p.signal)
-				default:
-					b.Border(1, p.hair)
+				b := ui.ButtonBase(c.Key("closeall")).Label(label)
+				kind := ctlDanger
+				if armed {
+					kind = ctlDangerArmed
 				}
+				col := ctlFrame(b, p, kind, ctlS)
 				b.OnClick(func() {
 					if armed {
 						a.armedAt = time.Time{}
@@ -1048,7 +1051,7 @@ func (u *UI) actResultHead(c *ui.Context, p *pal) {
 						return
 					}
 					a.armedAt, a.armedSig = c.Now(), a.sig()
-				}).Children(func() { p.word(c, label).FontSize(12).FontWeight(500).TextColor(col).NoWrap() })
+				}).Children(func() { ctlWord(c, p, label, col, 500) })
 			}
 			if a.filtered() {
 				clr := ui.ButtonBase(c.Key("clear")).Shrink(0).OnClick(a.clearFilter)
