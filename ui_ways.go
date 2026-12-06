@@ -161,7 +161,7 @@ func takeoverWord() string { return i18n.T("开发者配置", "Developer setup")
 // section.
 func (u *UI) takeoverNormal(c *ui.Context, p *pal) {
 	dashed := func() {
-		ui.Box(c).Height(1).Margin(6, 0).BorderStyle(ui.BorderDashed).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
+		ui.Box(c).Height(1).Margin(3, 0).BorderStyle(ui.BorderDashed).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
 	}
 	openAt := func(key, sec string, body func()) {
 		ui.ButtonBase(c.Key(key)).Column().AlignItems(ui.Stretch).Justify(ui.Start).Cursor(ui.CursorPointer).OnClick(func() {
@@ -177,7 +177,13 @@ func (u *UI) takeoverNormal(c *ui.Context, p *pal) {
 	pad(c, 14).Children(func() {
 		cellKicker(c, p, "takeover", takeoverWord())
 		ui.Column(c).Margin(6, 0, 0, 0).Children(func() {
-			u.wayLine(c, p)
+			if onAndroid {
+				// No system proxy on Android: taking over is the VPN, and
+				// TUN how it carries the traffic, as the phone's own 主控.
+				u.vpnTunRows(c, p)
+			} else {
+				u.wayLine(c, p)
+			}
 			dashed()
 			openAt("lan-rows", "lan", func() { u.lanSwitches(c, p) })
 			dashed()
@@ -189,6 +195,24 @@ func (u *UI) takeoverNormal(c *ui.Context, p *pal) {
 			openAt("dev-row", "dev", func() { u.devnetRow(c, p) })
 		})
 	})
+}
+
+// vpnTunRows is the way on an Android board: TUN, the VPN, which is what
+// 接管's switch turns on there (setTakeover), so with no switch of its own.
+func (u *UI) vpnTunRows(c *ui.Context, p *pal) {
+	t := u.snap.Takeover
+	busy := u.pending("entry:tun") || u.pending("takeover")
+	status, active := u.tunStatus()
+	dot := p.faint
+	switch {
+	case !t.On && !busy:
+		status = i18n.T("接管时建立 VPN，所有应用经过它", "Taking over sets up a VPN every app goes through")
+	case active:
+		dot = p.good
+	case t.Tun.Status == "error" && !busy:
+		dot = p.signal
+	}
+	u.sideSwitch(c, p, "tun", "TUN", t.On, busy, dot, status, func() {})
 }
 
 // toolsRow is the developer tools on the board: how many aren't brought

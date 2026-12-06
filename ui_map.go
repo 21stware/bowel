@@ -451,6 +451,13 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		anchorX, anchorY = yx, yy
 	}
 	small := box.W < 300 || box.H < 170
+	// On a phone's board the map is a strip at the top, with the speed in
+	// a corner (phoneMapSpeed). Short as it is, it names every place, not
+	// only the exit in use: each name, and 你's, goes where it is clear of
+	// the others, the speed and the strip's edge, and one with no clear
+	// side is left out, the exit's first, then 你's, then the others'.
+	strip := phone && v == "normal"
+	bare := small && !strip // marks with no names, but the exit's
 	// The caption and the legend, or the route cards, as last laid out:
 	// the names on the map keep off them.
 	var keepOff []ui.Rect
@@ -642,7 +649,11 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			}
 			youName := plate(ui.Span{Text: p.cap(i18n.T("你", "You")), Font: p.labelFace(), Size: 13, Weight: 700, Color: col})
 			yw, yh := pt.MeasureText(0, youName)
-			taken := append(slices.Clone(keepOff), ui.Rect{X: ox - 8, Y: oy - 8, W: 16, H: 16}, ui.Rect{X: ox + 9, Y: oy - 22, W: yw, H: yh})
+			youDot, youBox := ui.Rect{X: ox - 8, Y: oy - 8, W: 16, H: 16}, ui.Rect{X: ox + 9, Y: oy - 22, W: yw, H: yh}
+			if strip {
+				youBox = ui.Rect{} // placed with the names, below
+			}
+			taken := append(slices.Clone(keepOff), youDot, youBox)
 			for _, m := range marks {
 				taken = append(taken, m.box(p))
 			}
@@ -656,32 +667,63 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				return 1
 			})
 			onMap := ui.Rect{X: r.X + 6, Y: r.Y, W: r.W - 12, H: r.H}
+			if strip {
+				onMap = ui.Rect{X: r.X + 6, Y: r.Y + 4, W: r.W - 12, H: r.H - 8}
+			}
+			// pick is the first of sides clear of the map's edge and what is
+			// taken, or else the one that covers least, and what it covers.
+			pick := func(sides []ui.Rect) (ui.Rect, float32) {
+				best, least := sides[0], float32(-1)
+				for _, s := range sides {
+					cost := float32(0)
+					if s.X < onMap.X || s.Y < onMap.Y || s.X+s.W > onMap.X+onMap.W || s.Y+s.H > onMap.Y+onMap.H {
+						cost = 4 * (s.W*s.H - overlap(s, onMap)) // off the map is worse than over something
+					}
+					for _, o := range taken {
+						cost += overlap(s, o)
+					}
+					if least < 0 || cost < least {
+						best, least = s, cost
+					}
+					if cost < 1 { // clear, but for a hair
+						break
+					}
+				}
+				return best, least
+			}
+			// On the strip 你's name goes after the exit's, before the
+			// others': above right of you as on a larger map, or on the
+			// first other side that is clear.
+			youPlaced := !strip
+			placeYou := func() {
+				youPlaced = true
+				b, cost := pick([]ui.Rect{
+					{X: ox + 9, Y: oy - 22, W: yw, H: yh}, {X: ox + 9, Y: oy - yh/2, W: yw, H: yh},
+					{X: ox - 9 - yw, Y: oy - yh/2, W: yw, H: yh}, {X: ox - 9 - yw, Y: oy - 22, W: yw, H: yh},
+					{X: ox - yw/2, Y: oy + 9, W: yw, H: yh}, {X: ox - yw/2, Y: oy - 9 - yh, W: yw, H: yh},
+				})
+				if cost < 1 {
+					youBox = b
+					taken[len(keepOff)+1] = b
+				}
+			}
 			var traced []mapName
 			for _, m := range marks {
+				if !youPlaced && !m.head {
+					placeYou()
+				}
 				tx, ty := m.x, m.y
 				// place puts a name w×h DIPs gap DIPs beside the mark, or below
-				// or above it, and says where.
+				// or above it, and says where; on the strip, nowhere (an
+				// empty rect) where no side is clear.
 				place := func(gap, w, h float32) ui.Rect {
 					half := m.box(p).W / 2
-					sides := [...]ui.Rect{
+					best, cost := pick([]ui.Rect{
 						{X: tx + gap, Y: ty - h/2, W: w, H: h}, {X: tx - gap - w, Y: ty - h/2, W: w, H: h},
 						{X: tx - w/2, Y: ty + half + 3, W: w, H: h}, {X: tx - w/2, Y: ty - half - 3 - h, W: w, H: h},
-					}
-					best, least := sides[0], float32(-1)
-					for _, s := range sides {
-						cost := float32(0)
-						if s.X < onMap.X || s.Y < onMap.Y || s.X+s.W > onMap.X+onMap.W || s.Y+s.H > onMap.Y+onMap.H {
-							cost = 4 * (s.W*s.H - overlap(s, onMap)) // off the map is worse than over something
-						}
-						for _, o := range taken {
-							cost += overlap(s, o)
-						}
-						if least < 0 || cost < least {
-							best, least = s, cost
-						}
-						if cost < 1 { // clear, but for a hair
-							break
-						}
+					})
+					if strip && cost >= 1 {
+						return ui.Rect{}
 					}
 					taken = append(taken, best)
 					traced = append(traced, mapName{m.label, m.box(p), best})
@@ -691,16 +733,17 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 					var ring ui.Path
 					ring.Circle(tx, ty, 9).Dash(0, 2, 3)
 					pt.StrokePath(&ring, 1.5, p.warn)
-					if !small {
+					if !bare {
 						span := plate(ui.Span{Text: m.label, Font: p.font, Size: 12, Weight: 700, Color: p.warn})
 						lw, lh := pt.MeasureText(0, span)
-						b := place(14, lw, lh)
-						pt.RichText(b.X, b.Y, 0, span)
+						if b := place(14, lw, lh); b.W > 0 {
+							pt.RichText(b.X, b.Y, 0, span)
+						}
 					}
 					continue
 				}
 				if p.marker != "" {
-					skinMarker(pt, p, ground, tx, ty, m.label, m.head, small, place)
+					skinMarker(pt, p, ground, tx, ty, m.label, m.head, bare, place)
 					continue
 				}
 				rad := float32(4)
@@ -715,23 +758,27 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 					w = 2.5
 				}
 				pt.StrokePath(ring.Circle(tx, ty, rad), w, p.ink)
-				if !small || m.head {
+				if !bare || m.head {
 					size, weight := float32(11.5), 600
 					if m.head {
 						size, weight = 13, 700
 					}
 					span := plate(ui.Span{Text: m.label, Font: p.font, Size: size, Weight: weight, Color: p.ink})
 					lw, lh := pt.MeasureText(0, span)
-					b := place(10, lw, lh)
-					pt.RichText(b.X, b.Y, 0, span)
+					if b := place(10, lw, lh); b.W > 0 {
+						pt.RichText(b.X, b.Y, 0, span)
+					}
 				}
+			}
+			if !youPlaced {
+				placeYou()
 			}
 			// You.
 			if youTrace != nil && shift == home {
 				youTrace(ox, oy, lx, ly)
 			}
 			if mapTrace != nil && shift == home {
-				mapTrace(r, append(traced, mapName{"你", taken[len(keepOff)], taken[len(keepOff)+1]}))
+				mapTrace(r, append(traced, mapName{"你", youDot, youBox}))
 			}
 			var you ui.Path
 			if p.marker != "" {
@@ -743,7 +790,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			pulse := float32(math.Mod(float64(now)/60, 14))
 			var ring ui.Path
 			pt.StrokePath(ring.Circle(ox, oy, 8+pulse), 1, col.Alpha(max(0, .3-pulse/46)))
-			pt.RichText(ox+9, oy-22, 0, youName)
+			if youBox.W > 0 {
+				pt.RichText(youBox.X, youBox.Y, 0, youName)
+			}
 		}
 		switch {
 		case tvPlain():
@@ -767,6 +816,19 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			statsH = st.H
 		}
 		keepOff = append(keepOff, st)
+	}
+	if strip {
+		// The speed keeps to a corner clear of you, the exits, and the
+		// names of you and the exit in use, where they are likely to go.
+		near := func(x, y, r float32) ui.Rect { return ui.Rect{X: x*box.W - r, Y: y*box.H - r, W: 2 * r, H: 2 * r} }
+		avoid := []ui.Rect{near(yx, yy, 10), {X: yx*box.W + 6, Y: yy*box.H - 24, W: 30, H: 22}}
+		for _, d := range ds {
+			avoid = append(avoid, near(d.x, d.y, 10))
+			if d.head {
+				avoid = append(avoid, ui.Rect{X: d.x*box.W + 8, Y: d.y*box.H - 11, W: 14*float32(len([]rune(d.label))) + 8, H: 22})
+			}
+		}
+		keepOff = append(keepOff, u.phoneMapSpeed(c, p, box.W, box.H, ground, avoid))
 	}
 	u.home.legendW = 0 // the legend, if drawn, says again
 	// The routes' cards, in the expanded map: they come in one after
@@ -958,6 +1020,9 @@ func skinMarker(pt *ui.Painter, p *pal, ground ui.Color, tx, ty float32, label s
 	}
 	lw, lh := pt.MeasureText(0, span)
 	frame := place(side/2+6, lw+2*padX, lh+2*padY)
+	if frame.W == 0 {
+		return // no clear side for it on a phone's strip
+	}
 	switch {
 	case cross && head:
 		pt.Fill(frame, p.accent, 0)

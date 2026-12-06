@@ -17,7 +17,9 @@ import (
 
 // gatewaySupported says whether this system can be made a gateway, and
 // so whether the interface offers it.
-func gatewaySupported() bool { return gateway.Supported() }
+// Android builds gateway's Linux files (GOOS android counts as linux) but
+// an app there can't forward a network's traffic: no gateway on Android.
+func gatewaySupported() bool { return gateway.Supported() && !onAndroid }
 
 // tunInstallHint is TUN's status before its one authorization, which
 // each system asks for in its own dialog. Windows asks at every start of

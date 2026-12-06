@@ -59,12 +59,17 @@ func (u *UI) setupPage(c *ui.Context, p *pal) {
 		u.provPaste(c)
 	}
 	fill, line := setupColors(p)
-	// A phone's width has no room for the art beside the steps: the steps
-	// take the screen, below the bar with 设置.
-	narrow := onPhone(c)
+	// A phone's width has no room for the art beside the steps, nor has a
+	// tablet held upright (the art's 44% leaves its steps under 360 DIPs,
+	// and the art then covered 添加): the steps take the screen, below the
+	// bar with 设置.
+	w, h := c.Size()
+	narrow := onPhone(c) || (w > 0 && (w < 820 || h > w))
 	pt, pr, pb, pl := float32(64), float32(56), float32(28), float32(64)
-	if narrow {
+	if onPhone(c) {
 		pt, pr, pb, pl = 72, 20, 24, 20
+	} else if narrow {
+		pt, pr, pb, pl = 72, 48, 28, 48
 	}
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		ui.Box(c.Key("steps")).Grow(1).Basis(0).MinWidth(0).Children(func() {
@@ -84,6 +89,9 @@ func (u *UI) setupPage(c *ui.Context, p *pal) {
 			u.setupArt(c, p, fill, line, ready)
 		}
 	})
+	if narrow { // 设置 is on paper, not on the art
+		line = p.ink2
+	}
 	u.setupBar(c, p, line)
 	u.provCameraDialog(c, p)
 }

@@ -10,6 +10,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"math"
 	"slices"
 	"sort"
@@ -97,6 +98,13 @@ type homeUI struct {
 	// short: the board is a short one (shortBoard), whose route groups
 	// scroll rather than fold into a row of how many more.
 	short bool
+	// column: the board is one column that scrolls (columnBoard), as a
+	// tablet held upright has it. colScroll is its scroll; colY where it
+	// was as a cell opened, which the open board is laid at, so the cells
+	// fly from where they showed and back.
+	column    bool
+	colScroll ui.ScrollState
+	colY      float32
 	// listFrom is the board's width of 分组策略 as it opens, which its
 	// list narrows from; 0 once it has.
 	listFrom float32
@@ -655,10 +663,16 @@ type cell struct {
 	cols []int // columns 1–3
 }
 
-// The board: the hero (exit, mode and takeover) down the left, the map
-// along the top beside it with the traffic under it, the route groups
-// under them, two rows and two columns, and under the hero the
-// connections: who is using it and what just happened.
+// The board, in the order it is read: top left the switch, whether it
+// takes over and where traffic leaves (主控), beside the map; under it how
+// it takes over, the proxy's ways (开发者配置), beside the route groups;
+// along the bottom the traffic and who is using it.
+//
+//	[主控][map ][map ]
+//	[主控][map ][map ]
+//	[代理][分组][分组]
+//	[代理][分组][分组]
+//	[代理][流量][连接]
 var cells = []cell{
 	{"hero", []int{1, 2}, []int{1}}, {"map", []int{1, 2}, []int{2, 3}},
 	{"takeover", []int{3, 4, 5}, []int{1}}, {"routes", []int{3, 4}, []int{2, 3}},
@@ -679,6 +693,39 @@ const shortBoard = 480
 // 240 (tall enough to list every group in a scroll, not squeezed into a
 // strip) and the strip along the bottom 130.
 var shortCols, shortRows = []float32{460, 300, 300}, []float32{150, 80, 190, 50, 130}
+
+// columnBoard is the width under which the board, tall enough not to be
+// a short one, is one column that scrolls: a tablet held upright, beside
+// the rail (the phone's own home is under phoneWidth; the desktop's window
+// is 960 wide at least). Two columns there left 主控's lines cut short and
+// a third of the page empty under 开发者配置.
+const columnBoard = 700
+
+// columnOrder is the column's order: 主控, the map, 开发者配置, 分组策略,
+// 流量 and 连接.
+var columnOrder = []string{"hero", "map", "takeover", "routes", "traffic", "apps"}
+
+// columnBoxes are the cells one under the other in a board w wide, each as
+// tall as it needs (分组策略 every group), and the column's height.
+func (u *UI) columnBoxes(w float32) (map[string]ui.Rect, float32) {
+	groups := len(u.snap.Routes) + 1 // and 开发者网络's
+	takeH := float32(250)
+	if len(u.snap.Sources) > 0 {
+		takeH += 48 // 下载源's row
+	}
+	hs := map[string]float32{
+		"hero": 340, "map": max(260, w*.5), "takeover": takeH,
+		"routes":  16 + 18 + 30 + routeRowH*float32(groups) + 12,
+		"traffic": 210, "apps": 250,
+	}
+	out := map[string]ui.Rect{}
+	var y float32
+	for _, id := range columnOrder {
+		out[id] = ui.Rect{Y: y, W: w, H: hs[id]}
+		y += hs[id] + 1
+	}
+	return out, y - 1
+}
 
 // boardH is the board's height in the tracks' units.
 const boardH = 686
@@ -840,6 +887,26 @@ func (u *UI) homePage(c *ui.Context, p *pal) {
 	}
 	final := boxes(cols, rows, w, hh)
 	normal := boxes(ncols, nrows, w, hh)
+	// Upright on a tablet, one column that scrolls; a cell opens over the
+	// page where it is scrolled to, the page's size, the others staying as
+	// they are under it, and the page stays there while it is open.
+	wasColumn := h.column
+	h.column = w > 0 && w < columnBoard && hh >= shortBoard
+	contentH := hh
+	if h.column {
+		col, colH := u.columnBoxes(w)
+		normal, contentH = col, max(colH, hh)
+		if !wasColumn {
+			h.colScroll.Y = 0
+		}
+		if h.x == "" {
+			final, h.colY = col, h.colScroll.Y
+		} else {
+			h.colScroll.Y = h.colY
+			final = maps.Clone(col)
+			final[h.x] = ui.Rect{Y: h.colY, W: w, H: hh}
+		}
+	}
 	h.frame++
 	h.placed = 0
 	for k, r := range h.copies {
@@ -847,14 +914,17 @@ func (u *UI) homePage(c *ui.Context, p *pal) {
 			delete(h.copies, k)
 		}
 	}
-	board.Children(func() {
+	inner := func() {
 		for _, cl := range cells {
+			if h.column && cl.id == h.x {
+				continue // last, over the others
+			}
 			u.cell(c, p, cl, final[cl.id], normal[cl.id])
 		}
-		// The gateway's automatic step, which its switch in the hero, on
-		// the board or open, asks in.
-		if gatewaySupported() {
-			u.gwAutoDialog(c, p)
+		for _, cl := range cells {
+			if h.column && cl.id == h.x {
+				u.cell(c, p, cl, final[cl.id], normal[cl.id])
+			}
 		}
 		if !twisted {
 			return
@@ -862,10 +932,24 @@ func (u *UI) homePage(c *ui.Context, p *pal) {
 		// Over the cells, as they are drawn on the cells' edges: the lines,
 		// then the walls over them.
 		for _, cl := range cells {
-			h.line(c, p, cl.id, final[cl.id], w, hh)
+			h.line(c, p, cl.id, final[cl.id], w, contentH)
 		}
 		for _, cl := range cells {
-			h.wall(c, p, cl.id, final[cl.id], w, hh)
+			h.wall(c, p, cl.id, final[cl.id], w, contentH)
+		}
+	}
+	board.Children(func() {
+		if h.column {
+			ui.Scroll(c.Key("column")).Absolute().Fill().TrackScroll(&h.colScroll).Children(func() {
+				ui.Box(c.Key("column-in")).Width(w).Height(contentH).Children(inner)
+			})
+		} else {
+			inner()
+		}
+		// The gateway's automatic step, which its switch in the hero, on
+		// the board or open, asks in.
+		if gatewaySupported() {
+			u.gwAutoDialog(c, p)
 		}
 	})
 }
@@ -875,11 +959,12 @@ func (u *UI) cell(c *ui.Context, p *pal, cl cell, box, normalBox ui.Rect) {
 	v := "normal"
 	if h.x == cl.id {
 		v = "expanded"
-	} else if h.x != "" {
+	} else if h.x != "" && !h.column { // in the column, the open one covers the others
 		v = "compact"
 	}
 	e := ui.ButtonBase(c.Key(cl.id)).Absolute().Left(box.X).Top(box.Y).Size(box.W, box.H).Clip().
-		Background(p.paper).Transition(ui.ElementTransition{Animation: h.boxAnim, Colors: true, Position: true, Size: true})
+		Background(p.paper).Transition(ui.ElementTransition{Animation: h.boxAnim, Colors: true, Position: true, Size: true}).
+		FocusRingOffset(-3) // inside: the board clips what goes past a cell, and Tab's ring on a cell showed nowhere
 	if v == "expanded" {
 		// Open, the cell is a place, not a button: what is in it must
 		// reach assistive technology, which a button's insides don't.
@@ -1412,6 +1497,12 @@ func (u *UI) normalView(c *ui.Context, p *pal, id string, box ui.Rect) {
 	case "traffic":
 		u.trafficNormal(c, p, box)
 	case "takeover":
+		if u.home.short {
+			// A phone on its side: its rows scroll, as 分组策略's do,
+			// rather than the last showing half.
+			scrollShares(ui.Scroll(c.Key("takeover-scroll")).Grow(1).Basis(0).MinHeight(0), func() { u.takeoverNormal(c, p) })
+			return
+		}
 		u.takeoverNormal(c, p)
 	}
 }
@@ -1437,7 +1528,7 @@ func (u *UI) expandedView(c *ui.Context, p *pal, id string, w float32) {
 
 // pad is the padding of a normal view.
 func pad(c *ui.Context, top float32) ui.Element {
-	kickAt = ui.Point{X: 26, Y: top}
+	kickAt = ui.Point{X: paneX, Y: top}
 	return ui.Column(c).Fill().Padding(top, paneX, 18, paneX)
 }
 
@@ -1451,7 +1542,7 @@ func cellKicker(c *ui.Context, p *pal, cell, text string) ui.Element {
 
 // detailHead is the header of an expanded view: its label, a title, controls, and ×.
 func (u *UI) detailHead(c *ui.Context, p *pal, cell, label string, title func(), right func()) {
-	kickAt = ui.Point{X: 26, Y: 16}
+	kickAt = ui.Point{X: paneX, Y: 16}
 	// The label has a line of its own, so the controls and × center on the
 	// title rather than on label and title together, which left them
 	// floating between the two.
@@ -3159,6 +3250,9 @@ func speedLine(c *ui.Context, p *pal, t Tick) ui.Element {
 			disp(ui.Text(c, "↓ "+dv), p).FontSize(textPage).FontWeight(600).FontFeatures("tnum").TextColor(p.ink).NoWrap()
 			ui.Text(c, du).FontSize(11.5).TextColor(p.mute).NoWrap()
 		})
+		if cellNarrow {
+			return // the download alone: the upload is the open 流量's
+		}
 		ui.Row(c).AlignItems(ui.Baseline).Gap(3).Shrink(0).Children(func() {
 			ui.Text(c, "↑ "+uv).FontSize(15).FontWeight(600).FontFeatures("tnum").TextColor(p.ink2).NoWrap()
 			ui.Text(c, uu).FontSize(11.5).TextColor(p.mute).NoWrap()
@@ -3217,7 +3311,17 @@ func (u *UI) trafficBars(c *ui.Context, p *pal, n int) ui.Element {
 
 // ---- Apps ----
 
+// cellNarrow is whether the cell being built is too narrow for its lines'
+// furniture: a tablet upright gives 连接 and 流量 under 200 DIPs each. Its
+// lines then keep their words and drop what sits beside them (an app's
+// host and bar, an event's time, the foot's count, the upload speed),
+// rather than run over each other.
+var cellNarrow bool
+
 func (u *UI) appsNormal(c *ui.Context, p *pal, box ui.Rect) {
+	cellNarrow = box.W < 260
+	defer func() { cellNarrow = false }()
+	narrow := cellNarrow
 	apps := u.tick.Apps
 	var peak int64 = 1
 	for _, a := range apps {
@@ -3241,11 +3345,15 @@ func (u *UI) appsNormal(c *ui.Context, p *pal, box ui.Rect) {
 							// At most most of the room, so the host still shows.
 							return ui.Text(c, a.App).FontSize(12).TextColor(p.ink).MaxLines(1).Ellipsis("…").Shrink(0).MaxWidth(110).Transition(colorsMove)
 						})
-						ui.Text(c, a.Host).FontSize(12).TextColor(p.mute).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
+						if !narrow {
+							ui.Text(c, a.Host).FontSize(12).TextColor(p.mute).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
+						}
 					})
-					ui.Box(c).Width(56).Height(3).Radius(p.r(2)).Background(p.hair).Shrink(0).Children(func() {
-						ui.Box(c).WidthPercent(float32(a.Down) / float32(peak) * 100).FillHeight().Radius(p.r(2)).Background(p.routeColor(a.Route))
-					})
+					if !narrow {
+						ui.Box(c).Width(56).Height(3).Radius(p.r(2)).Background(p.hair).Shrink(0).Children(func() {
+							ui.Box(c).WidthPercent(float32(a.Down) / float32(peak) * 100).FillHeight().Radius(p.r(2)).Background(p.routeColor(a.Route))
+						})
+					}
 					// Its own width at the column's end, not a box it is
 					// aligned in, so that it travels as the words it is.
 					app, down := a.App, a.Down
@@ -3330,7 +3438,9 @@ func (u *UI) appsExpanded(c *ui.Context, p *pal) {
 
 func (u *UI) eventLine(c *ui.Context, p *pal, ev Event, i int) {
 	ui.Row(c.Key(ev.Time.UnixNano() + int64(i))).Gap(8).Transition(ui.ElementTransition{Animation: &motion, Enter: &ui.Motion{Y: -4}}).Children(func() {
-		ui.Text(c, ev.Time.Format("04:05")).FontSize(11.5).FontFeatures("tnum").TextColor(p.faint).Width(40)
+		if !cellNarrow {
+			ui.Text(c, ev.Time.Format("04:05")).FontSize(11.5).FontFeatures("tnum").TextColor(p.faint).Width(40)
+		}
 		col := p.ink2
 		if ev.Failed {
 			col = p.signal
@@ -3344,6 +3454,12 @@ func (u *UI) eventLine(c *ui.Context, p *pal, ev Event, i int) {
 		}
 		// The words are a piece of their own, which 刚刚's other views
 		// have too: they travel between them.
+		if cellNarrow {
+			// Its words alone, ellipsized at the cell's edge: not the shared
+			// piece, which keeps its whole line to fly with.
+			ui.Text(c, ev.Text).FontSize(11.5).TextColor(col).MaxLines(1).Ellipsis("…").Grow(1).Shrink(1).MinWidth(0)
+			return
+		}
 		u.eventText(c, p, ev, i, 11.5, col)
 		ui.Text(c, where).FontSize(11.5).TextColor(p.mute).MaxLines(1).Ellipsis("…").Grow(1).Shrink(1).MinWidth(0)
 	})
@@ -3402,7 +3518,11 @@ func (u *UI) eventsFoot(c *ui.Context, p *pal) {
 			st = fmt.Sprintf(i18n.T("已暂停 · %d 条新事件", "Paused · %d new"), n)
 		}
 		st = fmt.Sprintf(i18n.T("%d 个连接 · ", "%d connections · "), u.tick.Active) + st
-		ui.Text(c, st).FontSize(11).TextColor(p.mute).Grow(1).NoWrap().Shrink(1).MinWidth(0).MaxLines(1).Ellipsis("…")
+		if cellNarrow {
+			ui.Spacer(c)
+		} else {
+			ui.Text(c, st).FontSize(11).TextColor(p.mute).Grow(1).NoWrap().Shrink(1).MinWidth(0).MaxLines(1).Ellipsis("…")
+		}
 		label := i18n.T("暂停", "Pause")
 		if h.paused != nil {
 			label = i18n.T("继续", "Resume")

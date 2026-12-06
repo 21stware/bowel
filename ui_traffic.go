@@ -20,6 +20,8 @@ func trafficWord() string { return i18n.T("流量", "Traffic") }
 func (u *UI) trafficNormal(c *ui.Context, p *pal, box ui.Rect) {
 	t := u.tick
 	kickAt = ui.Point{X: paneX, Y: 14}
+	cellNarrow = box.W < 230
+	defer func() { cellNarrow = false }()
 	if box.W < 480 {
 		// Beside 连接, narrow: the speed over the bars, the totals beside it.
 		ui.Column(c).Fill().Padding(14, paneX, 12, paneX).Gap(6).Children(func() {

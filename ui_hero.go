@@ -64,6 +64,11 @@ func (u *UI) heroStateLine(c *ui.Context, p *pal) ui.Element {
 	say := func(text string, col ui.Color) {
 		ui.Text(c, text).FontSize(12).FontWeight(500).TextColor(col).SingleLine().Shrink(1).MinWidth(0).Ellipsis("…")
 	}
+	// lead is a word that keeps whole: narrow, the words after it give way
+	// first, never "正…".
+	lead := func(text string, col ui.Color) {
+		ui.Text(c, text).FontSize(12).FontWeight(500).TextColor(col).NoWrap().Shrink(0)
+	}
 	return ui.Row(c.Key("hero-state")).Gap(5).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
 		switch {
 		case u.pending("takeover"):
@@ -75,11 +80,11 @@ func (u *UI) heroStateLine(c *ui.Context, p *pal) ui.Element {
 		case s.Mode == "direct":
 			say(i18n.T("正在接管 · 直连模式", "Taking over · Direct mode"), p.ink2)
 		default:
-			lead := i18n.T("正在接管 ·", "Taking over ·")
+			w := i18n.T("正在接管 ·", "Taking over ·")
 			if s.Mode == "global" {
-				lead = i18n.T("正在接管 · 全局 ·", "Taking over · Global ·")
+				w = i18n.T("正在接管 · 全局 ·", "Taking over · Global ·")
 			}
-			say(lead, p.ink2)
+			lead(w, p.ink2)
 			u.heroGroupMenu(c, p)
 			if s.Mode == "rule" {
 				say(i18n.T("从这里出去", "leaves here"), p.ink2)
@@ -526,6 +531,12 @@ func (u *UI) heroBoardExit(c *ui.Context, p *pal, room, h float32) {
 	// lose their label; then the note goes.
 	tight := h > 0 && h < 300
 	noNote := h > 0 && h < 250
+	// As short as a phone on its side: the name, then one line with the
+	// delay leading; the buttons are the open hero's, a press away.
+	cramped := h > 0 && h < 200
+	if cramped && ok {
+		size, _ = heroSize(c, headline, fit, ok, 28, heroLeast)
+	}
 	top := map[bool]float32{false: 14, true: 8}[tight]
 	u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
 		text := func() ui.Element {
@@ -574,6 +585,10 @@ func (u *UI) heroBoardExit(c *ui.Context, p *pal, room, h float32) {
 		case ok:
 			ui.Column(c).Gap(4).Children(func() {
 				ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
+					if cramped && ex.Tested && ex.Delay > 0 {
+						ui.Text(c, fmtDelay(ex)).FontSize(13.5).FontWeight(650).FontFeatures("tnum").TextColor(delayColor(p, ex.Delay, ex.Tested)).NoWrap().Shrink(0)
+						ui.Text(c, "·").FontSize(13.5).TextColor(p.ink2)
+					}
 					ui.Text(c, placeName(ex)).FontSize(13.5).TextColor(p.ink2).NoWrap().Shrink(0)
 					locTag(c, p, ex.Where.Source)
 					lead := "· "
@@ -618,6 +633,9 @@ func (u *UI) heroBoardExit(c *ui.Context, p *pal, room, h float32) {
 			say(i18n.T("添加一个提供商（订阅链接、节点链接或配置文件），节点就会出现在这里。现在所有流量都在直接连接。", "Add a provider (a subscription link, node link or config file) and its nodes show up here. For now all traffic connects directly."), p.ink2)
 		}
 	})
+	if cramped {
+		return
+	}
 	ui.Spacer(c).MinHeight(8)
 	if ok && s.Takeover.On {
 		ui.Row(c).Gap(18).AlignItems(ui.Baseline).Children(func() {

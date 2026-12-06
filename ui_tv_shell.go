@@ -263,7 +263,13 @@ func (u *UI) tvHome(c *ui.Context, p *pal) {
 			})
 			u.tvTraffic(c, p)
 		})
-		tvSection(c, p, i18n.T("分组", "Route groups"))
+		// How many, so that groups past the first row, under the screen's
+		// edge, are known to be there.
+		label := i18n.T("分组", "Route groups")
+		if n := len(u.phoneGroupsShown()); n > tvGroupsPerRow {
+			label += fmt.Sprintf(" · %d", n)
+		}
+		tvSection(c, p, label)
 		u.tvGroups(c, p)
 		u.tvFullLink(c, p, i18n.T("全部分组与规则", "All groups and rules"))
 	})
@@ -363,7 +369,13 @@ func (u *UI) tvHero(c *ui.Context, p *pal) {
 				ui.Text(c, fmtDelay(ex)).FontSize(tvSmall + 1).FontWeight(600).FontFeatures("tnum").TextColor(dcol).NoWrap().Shrink(0)
 			}
 			if ok && len(ex.History) > 0 {
-				stabilityBars(c, p, ex.History, 4, 16).Shrink(0).Margin(0, 0, 0, 4)
+				// In the focus's capsule, in the capsule's text color: the
+				// ink would be the capsule's own and vanish.
+				ink := p.ink.Alpha(.7)
+				if b.Focused() {
+					ink = p.paper.Alpha(.8)
+				}
+				stabilityBarsIn(c, p, ink, ex.History, 4, 16).Shrink(0).Margin(0, 0, 0, 4)
 			}
 		})
 	})

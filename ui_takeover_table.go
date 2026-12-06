@@ -19,29 +19,36 @@ import (
 // takeoverTable is the rows.
 func (u *UI) takeoverTable(c *ui.Context, p *pal) {
 	t := u.snap.Takeover
-	u.wayRow(c, p, "sys", i18n.T("系统代理", "System proxy"), i18n.T("浏览器和大多数应用", "Browsers and most apps"), func() {
-		status := i18n.T("未使用", "Not in use")
-		switch {
-		case u.pending("entry:sys"):
-			status = i18n.T("正在应用…", "Applying…")
-		case t.System.Status == "on":
-			status = i18n.T("生效中", "Active")
-			if t.System.Detail != "" {
-				status += " · " + t.System.Detail
+	// Android has no system proxy: taking over is its VPN, which TUN
+	// carries, and 接管's switch turns both (setTakeover); so the VPN
+	// stands where the system proxy would, and TUN has no switch.
+	if onAndroid {
+		u.phoneVPNSection(c, p)
+	} else {
+		u.wayRow(c, p, "sys", i18n.T("系统代理", "System proxy"), i18n.T("浏览器和大多数应用", "Browsers and most apps"), func() {
+			status := i18n.T("未使用", "Not in use")
+			switch {
+			case u.pending("entry:sys"):
+				status = i18n.T("正在应用…", "Applying…")
+			case t.System.Status == "on":
+				status = i18n.T("生效中", "Active")
+				if t.System.Detail != "" {
+					status += " · " + t.System.Detail
+				}
+			case t.System.Status == "hijacked":
+				status = i18n.T("被其他程序改掉了 · ", "Changed by another app · ") + t.System.Detail
+			case t.System.Status == "error":
+				status = i18n.T("接管失败 · ", "Takeover failed · ") + t.System.Detail
 			}
-		case t.System.Status == "hijacked":
-			status = i18n.T("被其他程序改掉了 · ", "Changed by another app · ") + t.System.Detail
-		case t.System.Status == "error":
-			status = i18n.T("接管失败 · ", "Takeover failed · ") + t.System.Detail
-		}
-		kv(c, p, [][2]string{{i18n.T("状态", "Status"), status}, {i18n.T("地址", "Address"), fmt.Sprintf("HTTP / HTTPS / SOCKS → 127.0.0.1:%d", t.Port)},
-			{i18n.T("自检", "Self-check"), i18n.T("每 2 秒确认系统代理仍指向 Bowel", "Checks every 2 seconds that the system proxy still points at Bowel")}, {i18n.T("不走代理", "Bypass"), strings.Join(t.Bypass, ", ")}})
-	}, func() {
-		on := t.On && t.System.Wanted
-		if toggle(c.Key("sys"), p, &on).Disabled(u.pending("entry:sys")).Changed() {
-			u.do(func() error { return u.app.setSystemProxy(on) })
-		}
-	})
+			kv(c, p, [][2]string{{i18n.T("状态", "Status"), status}, {i18n.T("地址", "Address"), fmt.Sprintf("HTTP / HTTPS / SOCKS → 127.0.0.1:%d", t.Port)},
+				{i18n.T("自检", "Self-check"), i18n.T("每 2 秒确认系统代理仍指向 Bowel", "Checks every 2 seconds that the system proxy still points at Bowel")}, {i18n.T("不走代理", "Bypass"), strings.Join(t.Bypass, ", ")}})
+		}, func() {
+			on := t.On && t.System.Wanted
+			if toggle(c.Key("sys"), p, &on).Disabled(u.pending("entry:sys")).Changed() {
+				u.do(func() error { return u.app.setSystemProxy(on) })
+			}
+		})
+	}
 	u.wayRow(c, p, "tun", "TUN", i18n.T("所有应用，包括不认系统代理的，比如 EA App", "All apps, including those that ignore the system proxy, such as EA App"), func() {
 		status := i18n.T("未使用", "Not in use")
 		switch {
@@ -70,6 +77,9 @@ func (u *UI) takeoverTable(c *ui.Context, p *pal) {
 		}
 		kv(c, p, rows)
 	}, func() {
+		if onAndroid {
+			return
+		}
 		on := t.On && t.Tun.Wanted
 		if toggle(c.Key("tun"), p, &on).Disabled(u.pending("entry:tun")).Changed() {
 			u.do(func() error { return u.app.setTun(on) })

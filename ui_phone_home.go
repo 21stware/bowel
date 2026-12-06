@@ -252,6 +252,61 @@ func (u *UI) phoneCellNormal(c *ui.Context, p *pal, id string, r ui.Rect) {
 	}
 }
 
+// phoneSpeedTrace, if set, sees where the map strip's speed was laid out.
+var phoneSpeedTrace func(r ui.Rect)
+
+// phoneMapSpeed is how fast traffic comes in now, on the phone's map strip
+// (a phone has no 流量 cell): ↓ and the rate, small, on a patch of the
+// map's ground, in the corner of the w×h strip that covers least of avoid
+// (you, the exits and their likely names, in the strip's DIPs). Top left
+// wins a tie. It is the same piece as the speed of the open map
+// (speedDetail), so it travels as the map opens. It returns where it was
+// last laid out, for the names on the map to keep off.
+func (u *UI) phoneMapSpeed(c *ui.Context, p *pal, w, h float32, ground ui.Color, avoid []ui.Rect) ui.Rect {
+	const mx, my = 12, 8
+	// About "↓ 12.3 MB/s" at 12 DIPs, with its patch.
+	sw, sh := float32(96), float32(20)
+	type corner struct{ right, bottom bool }
+	best, least := corner{}, float32(-1)
+	for _, k := range []corner{{}, {right: true}, {bottom: true}, {true, true}} {
+		at := ui.Rect{X: mx, Y: my, W: sw, H: sh}
+		if k.right {
+			at.X = w - mx - sw
+		}
+		if k.bottom {
+			at.Y = h - my - sh
+		}
+		cost := float32(0)
+		for _, a := range avoid {
+			cost += overlap(at, a)
+		}
+		if least < 0 || cost < least-1 {
+			best, least = k, cost
+		}
+	}
+	box := ui.Box(c.Key("map-speed")).Absolute().Padding(1, 4).Radius(p.r(3)).Background(ground.Alpha(.86)).IgnoreInput(true)
+	if best.right {
+		box.Right(mx)
+	} else {
+		box.Left(mx)
+	}
+	if best.bottom {
+		box.Bottom(my)
+	} else {
+		box.Top(my)
+	}
+	box.Children(func() {
+		u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element {
+			return ui.Text(c, "↓ "+fmtRate(u.tick.Down)).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(p.ink).NoWrap()
+		})
+	})
+	r := box.LayoutBounds()
+	if phoneSpeedTrace != nil {
+		phoneSpeedTrace(r)
+	}
+	return r
+}
+
 // phoneCellHead is a cell's label on the board, as the desktop's kicker,
 // and what is beside it.
 func phoneCellHead(c *ui.Context, p *pal, label string, beside func()) {
@@ -350,10 +405,10 @@ func (u *UI) phoneEventsNormal(c *ui.Context, p *pal) {
 				if ev.Failed {
 					col = p.signal
 				}
-				ui.Row(c.Key(i)).Gap(space2).AlignItems(ui.Baseline).Children(func() {
-					ui.Text(c, ev.Time.Format("04:05")).FontSize(12).FontFeatures("tnum").TextColor(p.faint).Shrink(0)
-					ui.Text(c, ev.Text).FontSize(13).TextColor(col).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
-				})
+				// No time on a half-width cell: the host is what's read,
+				// and with the time before it it was cut to a dozen
+				// letters. The open cell has the times.
+				ui.Text(c.Key(i), ev.Text).FontSize(13).TextColor(col).SingleLine().Ellipsis("…").Tooltip(ev.Time.Format("15:04:05") + " " + ev.Text)
 			}
 		})
 	})
@@ -408,7 +463,7 @@ func (u *UI) phoneHeroNormal(c *ui.Context, p *pal) {
 			})
 		})
 		u.phoneMasterRow(c, p)
-		u.phoneTunRow(c, p)
+		u.phoneWayRow(c, p)
 	})
 }
 
@@ -600,23 +655,26 @@ func (u *UI) phoneMasterRow(c *ui.Context, p *pal) {
 	})
 }
 
-// phoneTunRow is TUN's switch under the takeover's, with how it stands:
-// the settings' TUN card's switch (tunCard), on the first screen.
-func (u *UI) phoneTunRow(c *ui.Context, p *pal) {
-	t := u.snap.Takeover
-	busy := u.pending("entry:tun")
-	on := t.On && t.Tun.Wanted
-	label := i18n.T("使用 TUN", "Use TUN")
-	row := phoneRow(c.Key("tun-row"), p).Label(label).Role(ui.RoleSwitch).Checked(on)
-	if !busy && u.app != nil {
-		row.OnClick(func() {
-			next := !on
-			u.do(func() error { return u.app.setTun(next) })
-		})
+// phoneWayRow is how 接管 takes over, under its switch, as on the
+// desktop's board (wayLine): one switch, and the way under it. On Android
+// the way is always TUN, the VPN (setTakeover, setSystemProxy): it says so
+// and how TUN stands, with no switch of its own beside 接管's, which did
+// the same thing. In a phone-wide window on a computer the two ways are
+// there to pick, as on the board.
+func (u *UI) phoneWayRow(c *ui.Context, p *pal) {
+	if !onAndroid {
+		ui.Column(c.Key("way-row")).Padding(0, phoneX, space2, phoneX).Children(func() { u.wayLine(c, p) })
+		return
 	}
-	row.Children(func() {
+	t := u.snap.Takeover
+	busy := u.pending("entry:tun") || u.pending("takeover")
+	ui.Row(c.Key("tun-row")).MinHeight(phoneRowH).Padding(space2, phoneX).Gap(space3).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, i18n.T("方式", "Way")).FontSize(13).TextColor(p.mute).Shrink(0)
 		p.word(c, "TUN").FontSize(16).FontWeight(600).TextColor(p.ink).Shrink(0)
 		status, active := u.tunStatus()
+		if !t.On && !busy {
+			status = i18n.T("接管时建立 VPN，所有应用经过它", "Taking over sets up a VPN every app goes through")
+		}
 		st := ui.Text(c, status).FontSize(13).TextColor(p.mute).SingleLine().Ellipsis("…").Grow(1).Basis(0).MinWidth(0)
 		switch {
 		case active:
@@ -625,10 +683,6 @@ func (u *UI) phoneTunRow(c *ui.Context, p *pal) {
 			st.TextColor(p.signal)
 		}
 		shimmer(st, busy, p)
-		v := on
-		if toggle(c.Key("tun"), p, &v).Label(label).Disabled(busy).AccessHidden(true).Shrink(0).Changed() && u.app != nil {
-			u.do(func() error { return u.app.setTun(v) })
-		}
 	})
 }
 

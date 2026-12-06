@@ -15,7 +15,7 @@ import (
 // sideSwitch is a row of the hero's under its dashed line, as TUN's: the
 // word, lit while in use, where it stands, and its switch.
 func (u *UI) sideSwitch(c *ui.Context, p *pal, id, word string, lit, busy bool, dot ui.Color, text string, sw func()) {
-	ui.Row(c.Key(id)).Gap(12).Padding(6, 0).AlignItems(ui.Center).Children(func() {
+	ui.Row(c.Key(id)).Gap(12).Padding(4, 0).AlignItems(ui.Center).Children(func() {
 		ui.Row(c).Wrap().Justify(ui.Start).GapX(12).GapY(2).AlignItems(ui.Baseline).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(func() {
 			col := p.faint
 			if lit {
@@ -23,7 +23,7 @@ func (u *UI) sideSwitch(c *ui.Context, p *pal, id, word string, lit, busy bool, 
 			}
 			// The word flies to the title of its card when the cell opens.
 			u.share(c, entryMatch{id}, "entry:"+id, func(c *ui.Context) ui.Element {
-				return shimmer(dispIn(ui.Text(c, word), p, col).FontSize(20).FontWeight(600).TextColor(col).NoWrap(), busy, p)
+				return shimmer(dispIn(ui.Text(c, word), p, col).FontSize(16).FontWeight(600).TextColor(col).NoWrap(), busy, p)
 			}).Shrink(0).Grow(1)
 			tcol := p.mute
 			if dot == p.signal || dot == p.warn {
