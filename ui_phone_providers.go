@@ -175,7 +175,7 @@ func (u *UI) provPhoneDock(c *ui.Context, p *pal) {
 			ui.Box(c.Key("field")).Grow(1).Basis(0).MinWidth(0).Children(func() {
 				in := u.provField(c, p, u.provAdd).Lines(1, 4).FillWidth().MinHeight(phoneTap).Padding(11, 12).Radius(p.r(12)).
 					Background(p.card).Border(1, p.hair).FontSize(15).
-					Placeholder(i18n.T("粘贴订阅或节点链接", "Paste a subscription or node link"))
+					Placeholder(i18n.T("粘贴订阅或节点链接", "Paste a link")) // the longer English wrapped in the one line
 				if in.Focused() {
 					in.BorderColor(p.ink)
 				}

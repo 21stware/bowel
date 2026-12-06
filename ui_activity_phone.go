@@ -110,6 +110,9 @@ func (u *UI) actPhoneHead(c *ui.Context, p *pal, result func()) {
 			ui.Spacer(c)
 			if n := a.newErrors(); n > 0 && !a.logTab {
 				label := fmt.Sprintf(i18n.T("%d 条错误", "%d errors"), n)
+				if n == 1 {
+					label = i18n.T("1 条错误", "1 error")
+				}
 				e := ui.ButtonBase(c.Key("errors")).Row().Gap(6).AlignItems(ui.Center).Shrink(0).MinHeight(36).
 					Label(i18n.T("打开日志，只看错误", "Open the log, errors only")).OnClick(a.showErrors)
 				// A chip, tinted with the signal's color: a thing to tap, not a link.
