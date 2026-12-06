@@ -642,7 +642,7 @@ func (u *UI) provPhoneNode(c *ui.Context, p *pal, r provNode) {
 				if pr.drawn != "place" && !r.hidden {
 					flagBadge(c, p, nodeFlag(n), 14)
 				}
-				name := ui.Text(c, n.Display).FontSize(14.5).FontWeight(700).TextColor(p.ink).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+				name := ui.Text(c, n.Display).FontSize(15).FontWeight(700).TextColor(p.ink).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 				if r.hidden {
 					name.FontWeight(500).TextColor(p.mute)
 				}

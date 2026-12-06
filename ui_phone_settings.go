@@ -46,10 +46,11 @@ func phoneListRow(c *ui.Context, p *pal, key string, icon *ui.SVG, title, sub, v
 
 // phoneBtn 是 44 高的按钮；primary 填主题色。
 func phoneBtn(c *ui.Context, p *pal, label string, primary bool) ui.Element {
-	b := ui.ButtonBase(c).Row().Height(phoneTap).Padding(0, 16).AlignItems(ui.Center).Justify(ui.Center).Radius(p.r(12)).Label(label).Shrink(0)
+	rad := p.r(12)
+	b := ui.ButtonBase(c).Row().Height(phoneTap).Padding(0, 16).AlignItems(ui.Center).Justify(ui.Center).Radius(rad).Label(label).Shrink(0)
 	col := p.ink
 	if primary {
-		b.Background(p.accent)
+		lit(b.Background(p.accent), p)
 		col = p.onAccent
 	} else {
 		b.Border(1, p.hair)
@@ -61,7 +62,19 @@ func phoneBtn(c *ui.Context, p *pal, label string, primary bool) ui.Element {
 			b.Background(p.hair2)
 		}
 	}
-	return b.Children(func() { p.word(c, label).FontSize(15).FontWeight(600).TextColor(col).NoWrap() })
+	// As the desktop's pill: the skin's adornments, and capitals or a
+	// monospace a size smaller so a label stays one line.
+	size := float32(15)
+	if (p.caps || p.mono()) && latin(label) {
+		size = 14
+	}
+	return b.Children(func() {
+		adorn(c, p, "round-button", rad)
+		if primary {
+			adorn(c, p, "primary-button", rad)
+		}
+		p.word(c, label).FontSize(size).FontWeight(600).TextColor(col).NoWrap()
+	})
 }
 
 // dialogW 是对话框内容的宽：桌面是 w；手机上不超过屏幕宽减去对话框的
@@ -213,18 +226,9 @@ func (u *UI) phoneSwitch(c *ui.Context, p *pal, key, title, desc string, val, of
 }
 
 // phoneSwitchMark 画开关本身（不接点击，点击归它所在的行）；pos 0 关 1 开。
+// 样子与桌面的 switchOf 相同（switchFace），只是大到手指好认。
 func phoneSwitchMark(c *ui.Context, p *pal, pos float32, off bool) ui.Element {
-	track, on := p.hair, p.accent
-	if off {
-		track, on = p.hair2, p.hair
-	}
-	return ui.Box(c).Size(51, 31).Shrink(0).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
-		pt.Fill(r, track.Mix(on, pos), r.H/2)
-		d := r.H - 4
-		k := ui.Rect{X: r.X + 2 + pos*(r.W-d-4), Y: r.Y + 2, W: d, H: d}
-		pt.Shadow(k, d/2, 0, 1, 3, 0, ui.RGBA(0, 0, 0, 0.25))
-		pt.Fill(k, ui.RGB(255, 255, 255), d/2)
-	})
+	return switchFace(ui.Box(c).Size(51, 31).Shrink(0).AccessHidden(true), p, pos, off)
 }
 
 // ---- 设置 tab ----

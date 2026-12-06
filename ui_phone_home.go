@@ -321,7 +321,7 @@ func (u *UI) phoneEventsNormal(c *ui.Context, p *pal) {
 					col = p.signal
 				}
 				ui.Row(c.Key(i)).Gap(6).Children(func() {
-					ui.Text(c, ev.Time.Format("04:05")).FontSize(11).FontFeatures("tnum").TextColor(p.faint).Shrink(0)
+					ui.Text(c, ev.Time.Format("04:05")).FontSize(12).FontFeatures("tnum").TextColor(p.faint).Shrink(0)
 					ui.Text(c, ev.Text).FontSize(12).TextColor(col).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 				})
 			}

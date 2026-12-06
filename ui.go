@@ -1247,23 +1247,35 @@ func switchOf(c *ui.Context, p *pal, on *bool, w, h float32) ui.Element {
 	if *on {
 		target = 1
 	}
+	sw := ui.SwitchBase(c, on).Size(w, h)
+	return switchFace(sw, p, sw.Animate("knob", target, 140*time.Millisecond), false)
+}
+
+// switchFace draws a switch on e, its knob at pos (0 off, 1 on): the look
+// of switchOf, which the phone's switch rows share (phoneSwitchMark). A
+// dim switch (one that cannot be changed) draws in the hairlines.
+func switchFace(e ui.Element, p *pal, pos float32, dim bool) ui.Element {
 	if p.console {
-		sw := ui.SwitchBase(c, on).Size(w, h).BorderWidth(1).BorderColor(p.hair)
-		if *on {
-			sw.BorderColor(p.accentLine)
+		e.BorderWidth(1).BorderColor(p.hair)
+		if pos > .5 && !dim {
+			e.BorderColor(p.accentLine)
 		}
-		pos := sw.Animate("knob", target, 140*time.Millisecond)
-		return sw.Draw(func(pt *ui.Painter, r ui.Rect) {
-			in := h / 5
-			d := h - 2*in
-			pt.Fill(ui.Rect{X: r.X + in + pos*(r.W-d-2*in), Y: r.Y + in, W: d, H: d}, p.mute.Mix(p.accent, pos), 0)
+		on := p.accent
+		if dim {
+			on = p.hair
+		}
+		return e.Draw(func(pt *ui.Painter, r ui.Rect) {
+			in := r.H / 5
+			d := r.H - 2*in
+			pt.Fill(ui.Rect{X: r.X + in + pos*(r.W-d-2*in), Y: r.Y + in, W: d, H: d}, p.mute.Mix(on, pos), 0)
 		})
 	}
-	sw := ui.SwitchBase(c, on).Size(w, h).Radius(h / 2)
-	pos := sw.Animate("knob", target, 140*time.Millisecond)
-	off := toContrast(p.ink, p.paper, 2).Over(p.paper)
-	sw.Background(off.Mix(p.accent, pos))
-	return sw.Draw(func(pt *ui.Painter, r ui.Rect) {
+	off, on := toContrast(p.ink, p.paper, 2).Over(p.paper), p.accent
+	if dim {
+		off, on = p.hair2, p.hair
+	}
+	e.Radius(9999).Background(off.Mix(on, pos))
+	return e.Draw(func(pt *ui.Painter, r ui.Rect) {
 		in := float32(2)
 		d := r.H - 2*in
 		knob := ui.Rect{X: r.X + in + pos*(r.W-r.H), Y: r.Y + in, W: d, H: d}

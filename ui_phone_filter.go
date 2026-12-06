@@ -269,7 +269,7 @@ func phoneFilterSection(c *ui.Context, p *pal, st *phoneFilterState, spec phoneF
 			if chosen {
 				col, w = p.ink2, 600
 			}
-			p.word(c, summary).FontSize(13.5).FontWeight(w).TextColor(col).NoWrap().Ellipsis("…").Grow(1).MinWidth(0).TextAlign(ui.End)
+			p.word(c, summary).FontSize(14).FontWeight(w).TextColor(col).NoWrap().Ellipsis("…").Grow(1).MinWidth(0).TextAlign(ui.End)
 			chevron(c, p.mute, open)
 		})
 		if !open {
@@ -301,7 +301,7 @@ func phoneFilterSection(c *ui.Context, p *pal, st *phoneFilterState, spec phoneF
 				}
 			}
 			if len(opts) == 0 {
-				ui.Text(c, i18n.T("没有可选的", "Nothing to choose")).FontSize(13.5).TextColor(p.faint).Padding(8, phoneX)
+				ui.Text(c, i18n.T("没有可选的", "Nothing to choose")).FontSize(14).TextColor(p.faint).Padding(8, phoneX)
 			}
 			for _, o := range opts {
 				phoneFilterRow(c.Key("o:"+o.ID), p, st, d, o)
@@ -312,7 +312,7 @@ func phoneFilterSection(c *ui.Context, p *pal, st *phoneFilterState, spec phoneF
 						Label(i18n.T("清除", "Clear") + " " + d.Title).
 						OnClick(func() { st.draft[d.ID] = phoneFilterPick{} })
 					b.Children(func() {
-						p.word(c, i18n.T("清除这一项", "Clear this")).FontSize(13.5).FontWeight(600).TextColor(p.mute).Underline()
+						p.word(c, i18n.T("清除这一项", "Clear this")).FontSize(14).FontWeight(600).TextColor(p.mute).Underline()
 					})
 				})
 			}

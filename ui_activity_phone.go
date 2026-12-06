@@ -127,7 +127,7 @@ func (u *UI) actPhoneHead(c *ui.Context, p *pal, result func()) {
 			}
 			sub = fmt.Sprintf(i18n.T("%d / %d 台设备在线 · ", "%d / %d devices online · "), on, len(u.snap.Devices)) + sub
 		}
-		ui.Text(c, sub).FontSize(12.5).FontFeatures("tnum").TextColor(p.mute).NoWrap().Ellipsis("…").Margin(0, 0, 8, 0)
+		ui.Text(c, sub).FontSize(13).FontFeatures("tnum").TextColor(p.mute).NoWrap().Ellipsis("…").Margin(0, 0, 8, 0)
 		result()
 	})
 }
@@ -342,8 +342,8 @@ func actPhoneRemovable(c *ui.Context, p *pal, what, value string, open, remove f
 		b := ui.ButtonBase(c.Key("edit")).Row().Gap(5).AlignItems(ui.Center).Padding(0, 2, 0, 13).FillHeight().Shrink(1).MinWidth(0).
 			Label(what + " " + value).OnClick(open)
 		b.Children(func() {
-			p.word(c, what).FontSize(12.5).TextColor(p.paper.Alpha(.7)).NoWrap()
-			p.lab(ui.Text(c, value)).FontSize(13.5).FontWeight(600).TextColor(p.paper).NoWrap().Shrink(1).MinWidth(0).Ellipsis("…")
+			p.word(c, what).FontSize(13).TextColor(p.paper.Alpha(.7)).NoWrap()
+			p.lab(ui.Text(c, value)).FontSize(14).FontWeight(600).TextColor(p.paper).NoWrap().Shrink(1).MinWidth(0).Ellipsis("…")
 		})
 		x := ui.ButtonBase(c.Key("x")).Size(36, 36).Justify(ui.Center).AlignItems(ui.Center).
 			Label(i18n.T("去掉", "Remove") + " " + what).OnClick(remove)
@@ -448,7 +448,7 @@ func (u *UI) actPhoneConns(c *ui.Context, p *pal) {
 	if !u.snap.Takeover.On && len(a.conns) > 0 {
 		ui.Row(c).Gap(10).Padding(8, actPhonePad).Background(p.hair2).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, i18n.T("Bowel 现在没有接管流量，只有代理指向 Bowel 端口的应用会出现在这里。", "Bowel is not taking over traffic; only apps pointed at its port show up here.")).
-				FontSize(12.5).TextColor(p.ink2).Grow(1).Basis(0).MinWidth(0)
+				FontSize(13).TextColor(p.ink2).Grow(1).Basis(0).MinWidth(0)
 			btn(c, p, i18n.T("去开启 →", "Turn on →")).Shrink(0).OnClick(func() { u.page = "home" })
 		})
 	}
@@ -543,7 +543,7 @@ func (u *UI) actPhoneConnRow(c *ui.Context, p *pal, cn Conn, devs map[string]str
 			default:
 				right = "↓ " + fmtBytes(cn.Down) + " ↑ " + fmtBytes(cn.Up)
 			}
-			ui.Text(c, right).FontSize(12.5).FontFeatures("tnum").TextColor(col).NoWrap().Shrink(0)
+			ui.Text(c, right).FontSize(13).FontFeatures("tnum").TextColor(col).NoWrap().Shrink(0)
 		})
 	})
 }
@@ -820,7 +820,7 @@ func (u *UI) actPhoneLogRow(c *ui.Context, p *pal, l LogLine) {
 		if k := actLogKind(l.Text); k != actLogOther {
 			body = strings.TrimSpace(body[strings.IndexByte(body, ']')+1:]) // the kind is in the line above
 		}
-		ui.Text(c, body).Font(actMono).FontSize(12.5).LineHeight(1.4).TextColor(text).MaxLines(3).Ellipsis("…")
+		ui.Text(c, body).Font(actMono).FontSize(13).LineHeight(1.4).TextColor(text).MaxLines(3).Ellipsis("…")
 	})
 }
 
@@ -908,9 +908,9 @@ func (u *UI) actPhoneDevList(c *ui.Context, p *pal) {
 					if d.Via == "auto" {
 						via = i18n.T("自动", "Automatic")
 					}
-					ui.Text(c, d.IP+" · "+via+" · "+deviceNow(d)).FontSize(12.5).TextColor(p.mute).Grow(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
+					ui.Text(c, d.IP+" · "+via+" · "+deviceNow(d)).FontSize(13).TextColor(p.mute).Grow(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
 					if d.Down+d.Up > 0 {
-						ui.Text(c, "↓ "+fmtBytes(d.Down)+" ↑ "+fmtBytes(d.Up)).FontSize(12.5).FontFeatures("tnum").TextColor(p.ink2).NoWrap().Shrink(0)
+						ui.Text(c, "↓ "+fmtBytes(d.Down)+" ↑ "+fmtBytes(d.Up)).FontSize(13).FontFeatures("tnum").TextColor(p.ink2).NoWrap().Shrink(0)
 					}
 				})
 			})

@@ -42,7 +42,7 @@ type paintSpec struct {
 }
 
 func (e *paintEngine) font(style Style) *Font {
-	key := paintSpec{style.Family, style.FontSize(), style.weight(), style.Italic}
+	key := paintSpec{style.Family, style.FontSize(), paintWeight(style.weight()), style.Italic}
 	if f, ok := e.fonts[key]; ok {
 		return f
 	}
@@ -194,3 +194,15 @@ func (e *paintEngine) register(data []byte, family string) error {
 // text moving sideways (a page pushed in) would rasterize each, through a
 // call into the platform's text stack.
 func (e *paintEngine) positions(*Font, float32, bool) (int, bool) { return 1, true }
+
+// paintWeight sets text a step heavier than asked, up to bold (400 → 500,
+// 500 → 600, 600 → 700): on a phone's small, dense screen, at arm's length
+// or across a room, Roboto at desktop weights reads thin and grey.
+// Bold and heavier are as asked. (Bowel's patch; the desktop engines take
+// the weight as it is.)
+func paintWeight(w int) int {
+	if w >= 700 {
+		return w
+	}
+	return min(w+100, 700)
+}
