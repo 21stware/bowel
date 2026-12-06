@@ -50,15 +50,17 @@ Android has one VPN at a time, so while Bowel is on, the Tailscale, WireGuard, Z
 
 ### Built-in Tailscale
 
-Open Settings › Tailscale.
+Open Settings › Tailscale, under Devices & data.
 
-1. **Control server**: Headscale's address, such as `https://headscale.example.com`. http works too, for a Headscale without TLS. Empty is Tailscale's own server.
-2. **MagicDNS domain**: shown once a control server is set. Fill in the `base_domain` of Headscale's config, such as `tail.example.com`. Bowel can't ask the node for it, so it has to be written here; without it the tailnet's devices are reachable only by their `100.x` addresses. It can't be the control server's domain or one above it (not `example.com` for `headscale.example.com`), or the login page would be sent into the node before it has logged in. Headscale refuses such a `base_domain` too.
-3. **Device name**: the name on the tailnet; empty is `bowel-android`.
-4. Turn on Built-in Tailscale. Bowel's VPN has to be on, and the Tailscale app off.
+1. Turn on Built-in Tailscale. Bowel's VPN has to be on, and the Tailscale app off. The rows below show once it is on.
+2. **Control server**: Headscale's address, such as `https://headscale.example.com`. http works too, for a Headscale without TLS. Empty is Tailscale's own server.
+3. **MagicDNS domain**: shown once a control server is set. Fill in the `base_domain` of Headscale's config, such as `tail.example.com`. Bowel can't ask the node for it, so it has to be written here; without it the tailnet's devices are reachable only by their `100.x` addresses. It can't be the control server's domain or one above it (not `example.com` for `headscale.example.com`), or the login page would be sent into the node before it has logged in. Headscale refuses such a `base_domain` too.
+4. **Device name**: the name on the tailnet; empty is `bowel-android`.
 5. Log in, either way:
    - **In a browser**: Log in › Open the login link, and register the device on the server as Headscale's page says.
-   - **With an auth key**: under "Optional: log in without a browser", fill in a key made on the server with `headscale preauthkeys create`. Hex keys and `hskey-auth-…` keys both work. The key is used only for the first login, after which Bowel keeps the login, so a one-off key is best.
+   - **With an auth key**: fill in Auth key with a key made on the server with `headscale preauthkeys create`. Hex keys and `hskey-auth-…` keys both work. The key is used only for the first login, after which Bowel keeps the login, so a one-off key is best.
+
+Log in automatically, on by default, brings the tailnet up with the VPN, so Log in isn't needed each time.
 
 Once logged in, `100.64.0.0/10`, `*.ts.net` and the names under the MagicDNS domain go through the built-in node in every mode, and everything else as before. Bowel fetches subscriptions that live on the tailnet through it too.
 

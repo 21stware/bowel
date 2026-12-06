@@ -57,8 +57,8 @@ curl -fsSL https://21stware.github.io/packages/install.sh | sh
 | MCP 服务器 | 支持 | 支持 | 支持 | 不支持 |
 | 命令行和 `bowel daemon` | 支持 | 支持 | 支持 | 不支持 |
 | 按 App 分流（规则） | 支持 | 支持，我们未在真机上运行过 | 支持 | Android 10 及以上 |
-| 不走 Bowel 的 App（排除列表） | 没有 | 没有 | 没有 | 支持，重新连接后生效 |
-| 测下载 | 支持 | 支持 | 支持 | 不支持 |
+| 不走 Bowel 的 App（排除列表） | 没有 | 没有 | 没有 | 支持 |
+| 测下载 | 支持 | 支持 | 支持 | 支持 |
 
 各平台缺少什么、各自试到了什么程度，见[已知限制](limits.zh-CN.md)；Android 特有的功能见 [Android](android.zh-CN.md)。各系统底下具体怎么做，见 [platform parity](../platform-parity.md)（英文）。
 

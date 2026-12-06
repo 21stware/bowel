@@ -12,7 +12,7 @@ Once made, a composite node is a node like any other: pick it by hand, put it in
 
 ## Making one
 
-1. Open Provider and click 「Composite node…」 next to the add bar. On Android, tap 「More ways to add」 at the right of the add bar, then 「Composite node…」.
+1. Open Provider and click 「Composite node…」 next to the add bar. On a phone, tap ＋ (「More ways to add」) in the add bar at the bottom, then 「Create composite node…」.
 2. **Landing**: one of
    - **Paste a node link** (recommended): `ss://`, `vmess://`, `trojan://`, `hysteria2://` and the like, one link, with a name (the part after `#`). The composite node takes that name.
    - **Pick an existing node** from another provider. When its subscription updates and the node's password or port changes, the composite node follows.
@@ -23,7 +23,7 @@ Once made, a composite node is a node like any other: pick it by hand, put it in
 
 Its row says what it is made of, such as 「Entry 服务商 A · fastest → landing 家宽」, and 「Current entry」 is the node new connections go in by now. Connections already open keep the entry they were opened with. To change the entry or the landing, open the row and click 「Change entry and landing」.
 
-On Android these are under its name in its row. To change the entry or the landing, tap 「Change entry and landing」 in 「More」, or tap its node.
+On a phone, tap the composite node in the Provider tab: its page has 「Change entry and landing」 beside 「More」.
 
 ## UDP
 

@@ -15,7 +15,7 @@ Bowel sorts traffic by purpose into route groups, and each group has its own nod
 | Block | Connections matching its rules are refused |
 | Other | Traffic no rule matched |
 
-Groups are matched in order, top to bottom, and only Other stays last. Drag a group's handle in the route group list to move it (on Android, the up and down arrows; [without the window](#without-the-window), `bowel route move`): with Block at the top, for instance, its rules win over equally specific rules in other groups. You can add groups of your own.
+Groups are matched in order, top to bottom, and only Other stays last. Drag a group's handle in the route group list to move it (on a phone, Reorder at the bottom of the list, then the up and down arrows; [without the window](#without-the-window), `bowel route move`): with Block at the top, for instance, its rules win over equally specific rules in other groups. You can add groups of your own.
 
 Addresses on the LAN, Tailscale and company VPNs go direct whatever the groups say, in global mode too; [developer networks](../dev-network.md) says which and why.
 
@@ -55,7 +55,7 @@ A low delay says a node answers a small request quickly, not that it downloads f
 - Fastest can also choose by download speed: set By to Download speed, and every 6, 12 or 24 hours a round tests the five nodes in scope with the lowest delay (and the one in use), 20 MB at most each, and moves to the fastest download; the node in use stays if it came within a fifth of it. Downloads then reads Test round now: it runs the round at once and switches by its result, and the next round is counted from then. Rounds run with takeover off too, since apps pointed at Bowel's port go by the groups all the same.
 - When three or more nodes come out within a fifth of each other, your own line is likely the limit.
 - The test file is Cloudflare's by default; change it under Settings › Testing › Download test file.
-- The test you start yourself is desktop only for now: the phone and the command line have none. Choosing by download speed can be set from the command line too: `bowel route strategy <group> --by download --every 12`.
+- On a phone it is the same Test menu above the node list. The command line has no test you start yourself. Choosing by download speed can be set from the command line too: `bowel route strategy <group> --by download --every 12`.
 
 ## Without the window
 
@@ -74,13 +74,13 @@ Every command is in [the command line page](../cli.md#route-groups). While a Pro
 
 ## Rules
 
-A rule sends matching connections to a route group: by a domain, a keyword, an IP range, a GeoSite / GeoIP list, or an app. Rules live on the Routes page (Settings › Route groups on Android): each route group holds **services**, such as OpenAI and Claude in the AI group, and a service is a set of rules. Open a service to add a rule (choosing its Match), or to edit, turn off or delete one.
+A rule sends matching connections to a route group: by a domain, a keyword, an IP range, a GeoSite / GeoIP list, or an app. Rules live on the Routes page (on a phone, open a group from the Route groups cell on the Control tab): each route group holds **services**, such as OpenAI and Claude in the AI group, and a service is a set of rules. Open a service to add a rule (choosing its Match), or to edit, turn off or delete one.
 
 Rules made with Send via… on the Log page go into that group's Added by me service; see [Sending a site by another route group](activity.md#sending-a-site-by-another-route-group).
 
 ### Testing an address
 
-Test an address, at the top of the Routes page: type a domain or an IP, and Bowel says which route group, service and rule it meets and where it leaves now; View goes to that rule. When no domain rule matches, mainland sites and the LAN go Direct by GeoSite / GeoIP, and the rest is Other. On Android, type it into the search field at the top of the Route groups page.
+Test an address, at the top of the Routes page: type a domain or an IP, and Bowel says which route group, service and rule it meets and where it leaves now; View goes to that rule. When no domain rule matches, mainland sites and the LAN go Direct by GeoSite / GeoIP, and the rest is Other. On a phone, tap Test at the bottom of the Activity tab.
 
 From the command line:
 
@@ -93,23 +93,22 @@ In the Log, each connection shows its app, destination, rule, exit and speed, an
 
 ### Managing services
 
-Open a route group; on a service (on Android, its menu) you can:
+Open a route group; on a service you can:
 
-- **Move to…** (Move to another group on Android): hand the whole service to another route group, say GitHub from Dev to the AI group's nodes.
+- **Move to…**: hand the whole service to another route group, say GitHub from Dev to the AI group's nodes.
 - **Move a service here…**: bring another group's service into this one.
 - **Own group**: split the service off into a new route group, so it can have a node of its own. Offered when the group has two services or more.
-- **Turn off / Turn on**: off, its traffic goes back to Other, and its rules are kept. On Android it is the switch beside the service.
+- **Turn off / Turn on**: off, its traffic goes back to Other, and its rules are kept.
 - **Reset**: puts back the rules of a built-in service you changed.
 - **Renaming and Delete**: only for services of your own (＋ New service). Built-in services can't be renamed or deleted; turn off one you don't want.
 
 ### Rule sets
 
-＋ Import rule set (on Android, Import rule set under a group's Add a service) brings in rules someone else maintains, whole, as one service: paste a link to a rule set, or Choose file… for a local `.yaml` or `.list` file. Bowel downloads and checks it first, and says how many rules it has and how many unsupported ones it skipped; one already imported is pointed out, with its group.
+＋ Import rule set (on a phone, at the top of a group's services) brings in rules someone else maintains, whole, as one service: paste a link to a rule set, or Choose file… for a local `.yaml` or `.list` file. Bowel downloads and checks it first, and says how many rules it has and how many unsupported ones it skipped; one already imported is pointed out, with its group.
 
 - Matching traffic goes by the group it is in, tried where it stands like the group's other rules: groups above go first.
 - A rule set from a link updates daily, or with Update; a local file doesn't update by itself, and has Read again. When an update fails, the last rules stay in use.
 - It moves, turns off and goes like any other service; only its rules are kept by the source and can't be edited one by one.
-- On Android, pasting a rule set's link where a rule is added offers Import rule set instead; a complete config pasted there can have the rules it sends to one target imported.
 
 ### Order, and rules that never match
 
@@ -127,4 +126,4 @@ A route group on Fastest has a Where row in its range: click All or some regions
 
 An App rule hands all of one app's connections to a group, and pinning that group to a fixed node sends the app through one node. It works on macOS, Windows, Linux and Android 10 or later. On macOS, a rule for Safari misses its pages: they are loaded by the system's WebKit network process, and Bowel offers to use that process instead.
 
-On Android, Settings › Apps that skip Bowel is something else: an app on that list stays outside the VPN and connects directly, where no rule reaches it. Bowel has no mode that proxies only the apps you select.
+On Android, Settings › Background & VPN › Apps that skip Bowel is something else: an app on that list stays outside the VPN and connects directly, where no rule reaches it. Bowel has no mode that proxies only the apps you select.
