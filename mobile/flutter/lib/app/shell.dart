@@ -115,8 +115,8 @@ class Shell {
   }
 
   /// Opens the camera; the first QR code it reads, or null if cancelled.
-  Future<String?> scanQR() => _channel.invokeMethod<String>('scanQR', {
-        'aim': tr('对准订阅或节点的二维码', 'Point at a subscription or node QR code'),
+  Future<String?> scanQR({String? aim}) => _channel.invokeMethod<String>('scanQR', {
+        'aim': aim ?? tr('对准订阅或节点的二维码', 'Point at a subscription or node QR code'),
         'settings': tr('打开系统设置', 'Open Settings'),
         'cancel': tr('取消', 'Cancel'),
         'denied': tr('相机权限已关闭，请在系统设置中允许 Bowel 使用相机', 'Camera access is off. Allow Bowel to use the camera in Settings.'),

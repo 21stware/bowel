@@ -10,6 +10,7 @@ import 'board/board.dart';
 import 'pages/activity.dart';
 import 'pages/frame.dart';
 import 'pages/launch.dart';
+import 'pages/nearby.dart';
 import 'pages/providers.dart';
 import 'pages/settings.dart';
 import 'pages/sheet.dart';
@@ -26,12 +27,13 @@ Future<void> main() async {
   final app = AppState();
   Shell.instance.onTabSelected = (i) => app.selectTab(i, fromShell: true);
   app.onAddLink = (url, host) => linkSheet(app, url, host);
+  app.onNearbyLink = (link) => nearbyOpenLink(app, link);
   await Shell.instance.start();
   await SkinRegistry.instance.loadBuiltin();
   // the packs downloaded from the gallery, over the built-ins they update
   await SkinGallery.instance.loadInstalled();
   await app.load();
-  runApp(BowelApp(app: app, ready: app.attachCore()));
+  runApp(BowelApp(app: app, ready: app.attachCore().then((_) => attachNearby(app))));
 }
 
 class BowelApp extends StatelessWidget {

@@ -69,6 +69,7 @@ type UI struct {
 	clog   changelogUI
 	panel  panelUI
 	gw     gatewayUI
+	near   nearbyUI
 }
 
 func newUI(a *App) *UI { return &UI{app: a, page: "home", home: newHomeUI()} }
@@ -448,6 +449,7 @@ func (u *UI) view(c *ui.Context) {
 		u.lockDialog(c, p)
 		u.dropDialog(c, p)
 		u.linkDialog(c, p)
+		u.nearbyDialog(c, p)
 	})
 	// Escape with nothing left to step back from puts the window away, as
 	// its × does. Declared after the pages, whose steps back come first,
