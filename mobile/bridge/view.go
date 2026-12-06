@@ -274,7 +274,7 @@ func (x *bridge) view() viewData {
 			// Provider's name, so renaming the Provider renames the node, as
 			// on the desktop.
 			if len(names) == 1 && (p.Kind == provider.Link || p.Kind == provider.Composite) {
-				nv.Display = geo.Visible(pname)
+				nv.Display = geo.Label(pname)
 			}
 			v.Nodes = append(v.Nodes, nv)
 		}
@@ -529,7 +529,7 @@ func providerOf(node string) string {
 }
 
 func nodeView(name, provider string, p mihomo.Proxy, rd reading) nodeData {
-	n := nodeData{Name: name, Display: geo.Visible(display(name)), Provider: provider, Type: p.Type, Where: placeOf(name), Source: "按名称"}
+	n := nodeData{Name: name, Display: geo.Label(display(name)), Provider: provider, Type: p.Type, Where: placeOf(name), Source: "按名称"}
 	if n.Where.City == "" && n.Where.Country == "" {
 		n.Source = "未知"
 	}
