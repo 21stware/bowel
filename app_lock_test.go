@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -272,5 +273,61 @@ func TestNoneAlive(t *testing.T) {
 	}
 	if !noneAlive([]NodeView{down, down}, "ai") {
 		t.Error("every node failed its test")
+	}
+}
+
+// TestJudgeAllListsEveryIssue: past the first issue, which the light and
+// the news line keep as before, the others are listed too, each broken
+// group with its own way to fix it; with no nodes, the groups say nothing
+// more than that.
+func TestJudgeAllListsEveryIssue(t *testing.T) {
+	a := &App{}
+	cs := core.Status{State: core.Running}
+	dead := NodeView{Name: "n", Display: "n", Tested: true, Routes: map[string]NodeTest{}}
+	ai := RouteView{ID: "ai", Name: "AI 服务", Broken: "fixed", Policy: routes.Policy{Mode: routes.ModeFixed, Fixed: "n"}}
+	media := RouteView{ID: "media", Name: "流媒体", Broken: "all"}
+	snap := Snapshot{Nodes: []NodeView{dead}, Routes: []RouteView{ai, media}}
+	tk := Takeover{System: Entry{Status: "hijacked"}}
+	st, all := a.judgeAll(true, settings.Settings{Mode: "rule"}, cs, tk, snap, nil)
+	wantSt, first := a.judge(true, settings.Settings{Mode: "rule"}, cs, tk, snap, nil)
+	if st != wantSt || len(all) == 0 || all[0] != first && *all[0] != *first {
+		t.Fatalf("the first issue isn't judge's: %v %+v, %v %+v", st, all, wantSt, first)
+	}
+	if st != StateError || all[0].Action != "retake" {
+		t.Errorf("first: %v %+v", st, all[0])
+	}
+	var actions []string
+	for _, is := range all {
+		actions = append(actions, is.Action)
+	}
+	if !slices.Equal(actions, []string{"retake", "fix:ai", "fix:media"}) {
+		t.Errorf("actions %q", actions)
+	}
+	if !strings.Contains(all[1].Text, "另有 1 个") || strings.Contains(all[2].Text, "另有") {
+		t.Errorf("only the first group says how many more: %q, %q", all[1].Text, all[2].Text)
+	}
+
+	snap = Snapshot{Routes: []RouteView{ai, media}}
+	_, all = a.judgeAll(true, settings.Settings{Mode: "rule"}, cs, Takeover{}, snap, nil)
+	if len(all) != 1 || all[0].Action != "providers" {
+		t.Errorf("no nodes: %+v", all)
+	}
+}
+
+// Without a system proxy (Android) nothing wants one: not a settings file
+// that still says SystemProxy, nor the exit lock, which has the VPN there.
+func TestNoSystemProxyWantsNone(t *testing.T) {
+	a := lockApp(t, "/tun")
+	t.Cleanup(func() { noSystemProxy = onAndroid })
+	noSystemProxy = true
+	for _, s := range []settings.Settings{
+		{SystemProxy: true},
+		{SystemProxy: true, Tun: true},
+		lockedSettings(settings.Settings{Paused: true}),
+		lockedSettings(settings.Settings{}),
+	} {
+		if a.proxyWanted(s) {
+			t.Errorf("%+v wants the system proxy", s)
+		}
 	}
 }

@@ -47,9 +47,32 @@ func TestHomeGateway(t *testing.T) {
 		u.home.x = "takeover"
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-		shot(t, tt, "gateway-x-takeover"+suffix)
-		if !tt.HasText("192.168.31.28") || !tt.HasText("内网代理") || !tt.HasText("DHCP 服务器 192.168.31.1") || !tt.HasText("重新检测") {
-			t.Fatalf("takeover detail: %q", tt.Texts())
+		shot(t, tt, "gateway-x-hero"+suffix)
+		// The card: the one address for both, the two warnings, and the
+		// way to the automatic step, which is in its dialog.
+		for _, w := range []string{"192.168.31.28", "网关和 DNS 都填", "让新设备自动接入 ›", "⚠ 地址由 DHCP 分配，可能会变：建议改成固定地址", "⚠ 这台 Mac 用 Wi‑Fi 上网，设备速度受 Wi‑Fi 影响"} {
+			if !tt.HasText(w) {
+				t.Fatalf("hero detail: no %q in %q", w, tt.Texts())
+			}
+		}
+		if tt.HasText("内网代理") {
+			t.Fatalf("the automatic step shows outside its dialog: %q", tt.Texts())
+		}
+		heroScrollTo(tt, "让新设备自动接入 ›")
+		if err := tt.Click("让新设备自动接入 ›"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+		shot(t, tt, "gateway-x-hero-auto"+suffix)
+		if !tt.HasText("内网代理") || !tt.HasText("DHCP 服务器 192.168.31.1") || !tt.HasText("重新检测") || !tt.HasText("手动的固定地址") {
+			t.Fatalf("auto dialog: %q", tt.Texts())
+		}
+		if err := tt.Click("完成"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+		if u.gw.dialog || tt.HasText("内网代理") {
+			t.Fatalf("the dialog stays: %q", tt.Texts())
 		}
 		if dark {
 			continue
@@ -123,8 +146,10 @@ func TestSettingsGatewayLanguages(t *testing.T) {
 	}
 }
 
-// The step to automatic, as the line under the addresses says it: nothing
-// in the way, on, a second server, and the question before turning off.
+// The step to automatic, in the 让新设备自动接入 dialog: nothing in the
+// way, on, a second server, the question before turning off, from the
+// dialog, from the card's 关闭 and from the gateway's switch, and the
+// states before it is on.
 func TestGatewayAutoLine(t *testing.T) {
 	needGateway(t)
 	u := gatewayFixture()
@@ -142,28 +167,84 @@ func TestGatewayAutoLine(t *testing.T) {
 			}
 		}
 	}
+	click := func(s string) {
+		t.Helper()
+		heroScrollTo(tt, s)
+		if err := tt.Click(s); err != nil {
+			t.Fatalf("%s: %v in %q", s, err, tt.Texts())
+		}
+		tt.Advance(time.Second)
+	}
 	g.Auto.Servers = nil
+	show("closed", "让新设备自动接入 ›")
+	click("让新设备自动接入 ›")
 	show("free", "可以设为内网代理网关", "确认开启")
+	click("完成")
 
 	g.Auto.Wanted, g.Auto.Status, g.Auto.Pool, g.Auto.Leases = true, "on", "192.168.31.100 – 192.168.31.249", 4
-	// On macOS PingFang pushes the gateway section's controls past the
-	// expanded cell's bottom; scroll it into view as a user does.
-	tt.Wheel(530, 500, 0, 400)
-	show("on", "生效中 · 自动", "已开启", "查看设备")
-	if err := tt.Click("关闭"); err != nil {
-		t.Fatal(err)
-	}
+	show("on-card", "生效中 · 自动", "新设备自动接入 · 已开", "详情")
+	click("详情")
+	show("on", "已开启", "查看设备")
+	click("关闭")
 	show("ask", "关闭后，从这里领到地址的设备会断网", "仍然关闭")
-	if err := tt.Click("取消"); err != nil {
-		t.Fatal(err)
-	}
+	click("取消")
 	show("on-again", "已开启")
+	click("完成")
+
+	// The card's 关闭 asks the same, in the dialog; closing it answers no.
+	click("关闭")
+	show("ask-card", "关闭后，从这里领到地址的设备会断网", "仍然关闭")
+	if u.gw.ask != "manual" || !u.gw.dialog {
+		t.Fatalf("ask %q, dialog %v", u.gw.ask, u.gw.dialog)
+	}
+	u.gw.dialog = false
+	tt.Frame()
+	if u.gw.ask != "" {
+		t.Errorf("the question outlives its dialog: %q", u.gw.ask)
+	}
+	// So does turning the gateway off.
+	u.setGateway(true, func(string) {})
+	tt.Advance(time.Second)
+	heroScrollTo(tt, "网关模式")
+	sw, ok := tt.AccessByRole(ui.RoleSwitch, "网关模式")
+	if !ok {
+		t.Fatal("no gateway card")
+	}
+	tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
+	show("ask-switch", "关闭后，从这里领到地址的设备会断网", "仍然关闭")
+	if u.gw.ask != "off" || !u.gw.dialog {
+		t.Fatalf("switch: ask %q, dialog %v", u.gw.ask, u.gw.dialog)
+	}
+	click("仍然关闭")
+	if u.snap.Takeover.Gateway.Wanted {
+		t.Error("仍然关闭 left the gateway on")
+	}
+	u.gw.dialog = false
+	u.setGateway(true, func(string) {})
 
 	g.Auto.Status, g.Auto.Detail = "error", "192.168.31.1 也在分配地址，设备会在两边之间来回"
+	show("conflict-card", "没有在分配地址")
+	click("详情")
 	show("conflict", "192.168.31.1 也在分配地址，设备会在两边之间来回", "重新检测")
+	click("完成")
+
+	// Before it is on: unchecked, checking, a failed check, a router
+	// handing out addresses, and a system without it.
+	g.Auto = AutoView{Supported: true, Status: "off"}
+	u.gw.dialog = true
+	show("unchecked", "还没有检测局域网里的 DHCP 服务器", "检测")
+	g.Auto.Checking = true
+	show("checking", "正在检测局域网里的 DHCP 服务器…")
+	g.Auto.Checking, g.Auto.CheckError = false, "没有权限"
+	show("check-error", "没有权限", "重新检测")
+	g.Auto.CheckError, g.Auto.Checked, g.Auto.Servers = "", time.Now(), []string{"192.168.31.1"}
+	show("router", "DHCP 服务器 192.168.31.1", "关闭它的 DHCP 后，可以将当前服务设为内网代理网关")
+	g.Auto.Supported = false
+	show("unsupported", "这个系统上还不能设为内网代理网关")
+	u.gw.dialog = false
 
 	// The board says it in a word.
-	g.Auto.Status, g.Auto.Detail = "on", ""
+	g.Auto = AutoView{Supported: true, Wanted: true, Status: "on"}
 	u.home.x = ""
 	show("board", "自动")
 	if err := tt.Click("查看设备"); err == nil {
@@ -198,7 +279,30 @@ func TestActivityDevices(t *testing.T) {
 	if !tt.HasText("第一次经过这里") || !tt.HasText("a4:83:e7:01:02:03") {
 		t.Errorf("no record of the TV: %q", tt.Texts())
 	}
-	if err := tt.Click("离线"); err != nil { // the filter
+	// The devices' filter: words match a name, address or MAC; 接入 and 路由
+	// are conditions; the status's numbers follow them.
+	for q, want := range map[string]int{"31.40": 1, "a4:83": 1, "tv": 2} {
+		u.act.devQ = q
+		if n := len(u.actDevices()); n != want {
+			t.Errorf("%q keeps %d devices, want %d", q, n, want)
+		}
+	}
+	u.act.devQ = ""
+	u.act.devConds = []actCond{{Field: "via", Values: []string{"manual"}}}
+	if n := len(u.actDevices()); n != 1 {
+		t.Errorf("via manual keeps %d devices", n)
+	}
+	u.act.devConds = []actCond{{Field: "route", Values: []string{actDevRules}}, {Field: "via", Neg: true, Values: []string{"manual"}}}
+	if n := len(u.actDevices()); n != 2 {
+		t.Errorf("by the rules, not manual, keeps %d devices", n)
+	}
+	tt.Frame()
+	if !tt.HasText("筛选出") || !tt.HasText("全部 2") || !tt.HasText("离线 1") {
+		t.Errorf("filtered devices: %q", tt.Texts())
+	}
+	u.act.devConds = nil
+	tt.Frame()
+	if err := tt.Click("离线 1"); err != nil { // the filter
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -221,5 +325,23 @@ func needGateway(t *testing.T) {
 	t.Helper()
 	if !gatewaySupported() {
 		t.Skip("no gateway on this system")
+	}
+}
+
+// heroScrollTo scrolls the open hero until s is well inside it: the LAN's
+// cards are under the takeover's, and 连接's strip is under the hero.
+func heroScrollTo(tt *ui.Tester, s string) {
+	const h = 760 // the tests' window
+	for i := 0; i < 20; i++ {
+		r, ok := tt.Find(s)
+		if !ok || r.Y > 120 && r.Y+r.H < h-140 {
+			return
+		}
+		dy := float32(120)
+		if r.Y <= 120 {
+			dy = -120
+		}
+		tt.Scroll(300, 400, 0, dy)
+		tt.Advance(300 * time.Millisecond)
 	}
 }

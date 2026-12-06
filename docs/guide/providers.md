@@ -2,7 +2,7 @@
 
 A provider is where nodes come from: a service's subscription link, node links you paste, or a Clash / mihomo config file. The nodes of all providers together are what the route groups pick from (see [Route groups and nodes](routes.md)).
 
-On a computer it is the window's Provider page; on Android, the Provider tab at the bottom.
+On a computer it is the window's Provider page. On Android it is the Provider tab: at the bottom on a phone held upright; on a tablet or a phone on its side, in the rail at the left, where the page is the computer's one, as below.
 
 <img src="../../site/shots/providers-en.webp" width="880" alt="Providers">
 
@@ -33,10 +33,12 @@ Other ways:
 
 ### On Android
 
-Paste a subscription or node link into the field at the bottom of the page. Beside it:
+On a phone held upright, paste a subscription or node link into the field at the bottom of the page and tap Add. Beside it:
 
-- The scan button: scan a QR code with the camera (on devices that have one).
-- More ways to add: Send a link from a phone (scan on a phone and paste it there instead of typing here; on a TV this button sits beside the field), Choose a YAML file, Read a QR code from Photos, Paste link from clipboard, Composite node… and Update all subscriptions.
+- Scan QR (while the field is empty): scan with the camera, read a picture, or read a picture on the clipboard.
+- ＋, More ways to add: Paste from the clipboard, Send a link from a phone (scan a code on another phone and paste the link there instead of typing it here), the same three ways to read a QR code, Choose file… and Create composite node….
+
+Update all, at the top right of the tab, updates every subscription.
 
 ## What a row shows
 
@@ -50,21 +52,21 @@ On a computer, each provider is a row:
 
 Click a row to open its nodes: node, exit location, protocol, "Used by routes" (the route groups using that node now), ping and delay. At the bottom of the open row are the source and the buttons Copy link, QR code, Rename, Disable and Delete. Escape closes it.
 
-On Android, tap a provider to open its nodes (grouped by region when there are many, with a search); the row shows the kind, usage, source and "Used by" which route groups. Update and More in the open provider act on it.
+On a phone, tap a provider to open its page: its usage and when it was updated, Update (Reload for a file), Test, More and the Enabled switch, then its nodes, with a keyword filter, status, region, grouping and sort.
 
 ## Managing them
 
-| Action | On a computer | Android (More in the open provider) |
+| Action | On a computer | On a phone (the provider's page) |
 | --- | --- | --- |
-| Rename | Rename in the open row; Enter saves, Escape cancels | Rename |
-| Disable / enable | Disable in the open row; a disabled row has Enable on it | Disable / Enable |
-| Reorder | Drag the row (with two providers or more) | Reorder, with move up and move down |
-| Auto-update interval | Auto-update on the row: off, every 6, 12 or 24 h | Auto update: never, hourly, every 6 or 12 hours, daily, weekly |
-| Update | Update on a subscription's row; Update all in the page head updates every enabled subscription | Update in the open provider; Update all subscriptions under More ways to add |
-| Reload | Reload on a local file's row | — |
-| Test | Test on the row: the ping and delay of every node of this source | Test at the bottom of an open provider with many nodes |
-| Share | Copy link (Copy links for node links) and QR code in the open row | Share: a QR code and Copy link |
-| Delete | Delete in the open row, then Confirm delete | Delete, confirmed; its nodes go with it |
+| Rename | Rename in the open row; Enter saves, Escape cancels | More › Rename |
+| Disable / enable | Disable in the open row; a disabled row has Enable on it | The Enabled switch |
+| Reorder | Drag the row (with two providers or more) | More › Move up, Move down |
+| Auto-update interval | Auto-update on the row: off, every 6, 12 or 24 h | Auto-update on a subscription's page, with the same choices |
+| Update | Update on a subscription's row; Update all in the page head updates every enabled subscription | Update; Update all at the top of the Provider tab |
+| Reload | Reload on a local file's row | Reload |
+| Test | Test on the row: the ping and delay of every node of this source | Test |
+| Share | Copy link (Copy links for node links) and QR code in the open row | More › Share: the same QR code and copy button |
+| Delete | Delete in the open row, then Confirm delete | More › Delete, confirmed |
 
 The menu of the menu bar icon (right-click it on macOS and Windows; on Linux, the tray icon's menu) has a Provider submenu, one item per provider: untick one to disable it, tick it to enable it again.
 
@@ -77,7 +79,7 @@ Some notes:
 
 ## Removing a single node
 
-For a node you don't want, click × at the end of its row in the open provider (Remove this node) on a computer, or tap the node on Android and choose Remove this node. It doesn't ask first:
+For a node you don't want, click × at the end of its row in the open provider (Remove this node) on a computer, or, on a phone, untick the box at the start of the node's row (tick it again to bring it back). It doesn't ask first:
 
 - It stays removed when the subscription updates.
 - Route groups that picked it by hand are named in the message, and need another node.
@@ -103,6 +105,6 @@ When a subscription or file is a complete config with route groups and rules of 
 - Updates of the subscription keep its routing in use. Deleting the provider goes back to Bowel's routing.
 - When a config has route groups that can't be used, the row says why; if what it lacks is a local file it refers to, Choose file… there adds it.
 
-Android does the same: the row has Use them or Use Bowel's routing, and the confirmation says which rules pause.
+On a phone, a provider with routing of its own has Use its nodes only and Use its config under More, the one in use ticked; when you have rules or rule sets of your own, Bowel asks first.
 
 From the command line, `bowel routing <provider>` uses a config's routing and `bowel routing bowel` goes back; see [the command line page](../cli.md#route-groups).

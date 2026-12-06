@@ -57,8 +57,8 @@ Only one client should take over the system proxy or TUN at a time. Coming from 
 | MCP server | Yes | Yes | Yes | No |
 | Command line and `bowel daemon` | Yes | Yes | Yes | No |
 | Route by app (rules) | Yes | Yes, never run on a real machine by us | Yes | Android 10 or later |
-| Apps that skip Bowel (exclusion list) | None | None | None | Yes, applies after a reconnect |
-| Download test | Yes | Yes | Yes | No |
+| Apps that skip Bowel (exclusion list) | None | None | None | Yes |
+| Download test | Yes | Yes | Yes | Yes |
 
 What each platform lacks and how far each has been tested is in [Known limits](limits.md); what is Android's own is in [Android](android.md). What each system does underneath is in [platform parity](../platform-parity.md).
 

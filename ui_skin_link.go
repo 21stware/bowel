@@ -39,13 +39,13 @@ func skinLinkID(raw string) (id string, ok bool) {
 	return id, true
 }
 
-// openSkinLink shows 设置 > 通用 with the gallery open on skin id (or on
+// openSkinLink shows 设置 > 外观 with the gallery open on skin id (or on
 // every skin, for a link with none), reading the gallery if it hasn't been
 // read. On the main thread.
 func (u *UI) openSkinLink(id string) {
 	g := &skinGal
 	g.open, g.focus = true, id
-	u.set.section, u.set.query, u.set.lit = "general", "", nil
+	u.set.section, u.set.query, u.set.lit = "look", "", nil
 	if st := skinStoreFor(u.app); st != nil && !g.loading && (g.idx == nil || g.err != "") {
 		u.fetchSkinIndex(uiNow(), st)
 	}

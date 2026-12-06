@@ -9,7 +9,7 @@ In Providers, open a provider:
 - **Copy link** / **Copy links**: puts the subscription link or the node links on the clipboard, for the other person to paste.
 - **QR code**: shows the same as a QR code, with Save image…. Bowel, Clash Meta, Shadowrocket and other clients can scan it.
 
-On Android, tap a provider's More and choose Share for the same QR code and Copy link; when the content is too long for a QR code, only the link can be copied.
+On a phone, open the provider in the Provider tab and choose Share under More: the same QR code and copy button.
 
 Only subscriptions and node links can be shared. A local YAML file has no link to send; to share it, send the file itself.
 

@@ -59,9 +59,21 @@ func (u *UI) setupPage(c *ui.Context, p *pal) {
 		u.provPaste(c)
 	}
 	fill, line := setupColors(p)
+	// A phone's width has no room for the art beside the steps, nor has a
+	// tablet held upright (the art's 44% leaves its steps under 360 DIPs,
+	// and the art then covered 添加): the steps take the screen, below the
+	// bar with 设置.
+	w, h := c.Size()
+	narrow := onPhone(c) || (w > 0 && (w < 820 || h > w))
+	pt, pr, pb, pl := float32(64), float32(56), float32(28), float32(64)
+	if onPhone(c) {
+		pt, pr, pb, pl = 72, 20, 24, 20
+	} else if narrow {
+		pt, pr, pb, pl = 72, 48, 28, 48
+	}
 	ui.Row(c).Fill().AlignItems(ui.Stretch).Children(func() {
 		ui.Box(c.Key("steps")).Grow(1).Basis(0).MinWidth(0).Children(func() {
-			step := ui.Column(c.Key(ready)).Absolute().Fill().Padding(64, 56, 28, 64).Transition(setupStep)
+			step := ui.Column(c.Key(ready)).Absolute().Fill().Padding(pt, pr, pb, pl).Transition(setupStep)
 			step.Children(func() {
 				ui.Column(c).Grow(1).Basis(0).MinHeight(0).Justify(ui.Center).Children(func() {
 					if ready {
@@ -73,8 +85,13 @@ func (u *UI) setupPage(c *ui.Context, p *pal) {
 				u.setupFoot(c, p, ready)
 			})
 		})
-		u.setupArt(c, p, fill, line, ready)
+		if !narrow {
+			u.setupArt(c, p, fill, line, ready)
+		}
 	})
+	if narrow { // 设置 is on paper, not on the art
+		line = p.ink2
+	}
 	u.setupBar(c, p, line)
 	u.provCameraDialog(c, p)
 }
@@ -106,7 +123,11 @@ func (u *UI) setupBar(c *ui.Context, p *pal, line ui.Color) {
 // setupTitle is a step's words: who is speaking, the headline, and a line.
 func setupTitle(c *ui.Context, p *pal, kick, title, lede string) {
 	kicker(c, p, kick)
-	disp(ui.Text(c, title), p).FontSize(52).FontWeight(700).LetterSpacing(-1.1).TextColor(p.ink).
+	size, track := float32(52), float32(-1.1)
+	if onPhone(c) { // 52 takes a phone's width for three characters a line
+		size, track = 34, -.6
+	}
+	disp(ui.Text(c, title), p).FontSize(size).FontWeight(700).LetterSpacing(track).TextColor(p.ink).
 		Margin(12, 0, 0, 0).Balance().ContentTransition(morphText)
 	ui.Text(c, lede).FontSize(15).TextColor(p.ink2).Margin(12, 0, 0, 0)
 }
@@ -133,11 +154,26 @@ func (u *UI) setupCard(c *ui.Context, p *pal) {
 	card.Children(func() {
 		u.provField(c, p, func(in string) { u.provSubmit(in, u.setupFail) }).
 			Lines(4, 7).Padding(15, 18, 6, 18).FontSize(14)
-		ui.Row(c).Gap(8).Padding(4, 10, 10, 12).AlignItems(ui.Center).Children(func() {
+		ways := func() {
 			u.provScanBtn(c, p)
 			u.provFileBtn(c, p, u.setupFail)
+			u.tvSetupBtn(c, p) // Android's 从手机发送链接 (ui_tv.go)
+		}
+		add := func() { u.provAddBtn(c, p, ctlM, func() { u.provSubmit(u.prov.input, u.setupFail) }) }
+		if onPhone(c) {
+			// A phone's width has no room for the ways in and 添加 on one
+			// line: the ways wrap, and 添加 has the line under them.
+			ui.Row(c).Wrap().Gap(8).Padding(4, 10, 0, 12).AlignItems(ui.Center).Children(ways)
+			ui.Row(c).Padding(8, 10, 10, 12).Children(func() {
+				ui.Spacer(c)
+				add()
+			})
+			return
+		}
+		ui.Row(c).Gap(8).Padding(4, 10, 10, 12).AlignItems(ui.Center).Children(func() {
+			ways()
 			ui.Spacer(c)
-			u.provAddBtn(c, p, func() { u.provSubmit(u.prov.input, u.setupFail) })
+			add()
 		})
 	})
 }
@@ -188,8 +224,15 @@ func (u *UI) setupReady(c *ui.Context, p *pal) {
 	}
 	// A complete config is asked about here too: someone who added one for
 	// its routing would otherwise leave this page on bowel's.
-	ui.Column(c.Key("routing")).Margin(10, 0, 0, 0).Children(func() { u.provRouting(c, p, pv) })
-	ui.Column(c).Gap(10).Margin(28, 0, 0, 0).Children(func() { u.entryChoices(c, p) })
+	ui.Column(c.Key("routing")).Margin(10, 0, 0, 0).Children(func() { u.provRouting(c, p, pv, true) })
+	u.provUseDialog(c, p) // 使用它们 asks there before pausing the rules
+	ui.Column(c).Gap(10).Margin(28, 0, 0, 0).Children(func() {
+		if onAndroid { // no system proxy there: the VPN is the one way in
+			u.choice(c, p, "tun", "VPN", i18n.T("所有应用 · 首次需要在系统弹窗里允许", "All apps · Allow it in the system dialog the first time"))
+			return
+		}
+		u.entryChoices(c, p)
+	})
 }
 
 // ---- The foot: where you are, and the way out ----

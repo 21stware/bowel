@@ -5,14 +5,14 @@ import 'package:bowel/board/cards.dart';
 import 'package:bowel/board/fly.dart';
 import 'package:bowel/pages/frame.dart';
 import 'package:bowel/pages/sheet.dart';
-import 'package:bowel/ui/atoms.dart';
 import 'package:bowel/ui/skin.dart';
+import 'package:flutter/material.dart' show DefaultMaterialLocalizations, Material, MaterialType;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Widget _hero(AppState app) => Directionality(
   textDirection: TextDirection.ltr,
-  child: MediaQuery(
+  child: Localizations(locale: const Locale('en'), delegates: const [DefaultMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate], child: Material(type: MaterialType.transparency, child: MediaQuery(
     data: const MediaQueryData(size: Size(390, 800)),
     child: Skin(
       look: Look.of('paper', false),
@@ -56,6 +56,7 @@ Widget _hero(AppState app) => Directionality(
       ),
     ),
   ),
+  )),
 );
 
 Node _n(String name) => Node(name, '', '', '', '', '', -1, const []);
@@ -73,17 +74,19 @@ Future<void> _pump(WidgetTester tester, AppState app) async {
   await _settle(tester);
 }
 
-Finder get _sortButton => find.byKey(const ValueKey('node-sort'));
+Finder get _sortChip => find.byKey(const ValueKey('node-sort'));
+Finder get _filterButton => find.byKey(const ValueKey('node-filter'));
 Finder get _sheet => find.byType(SheetHost);
+Finder _inSheet(String label) => find.descendant(of: _sheet, matching: find.text(label));
 
+/// Picks the order from ＋ 筛选's 排序, as a first choice is made.
 Future<void> _chooseSort(WidgetTester tester, String label) async {
-  await tester.tap(_sortButton);
+  await tester.tap(_filterButton);
   await _settle(tester);
-  expect(
-    find.descendant(of: _sheet, matching: find.text(label)),
-    findsOneWidget,
-  );
-  await tester.tap(find.descendant(of: _sheet, matching: find.text(label)));
+  await tester.tap(_inSheet('排序'));
+  await _settle(tester);
+  expect(_inSheet(label), findsOneWidget);
+  await tester.tap(_inSheet(label));
   await _settle(tester);
 }
 
@@ -175,41 +178,40 @@ void main() {
     expect(naturalCompare('a01', 'a1'), 0);
   });
 
-  testWidgets('the sort button opens a three-option picker', (tester) async {
+  testWidgets('the order is one of ＋ 筛选\'s conditions: a chip once changed, which changes it, and × takes it back', (tester) async {
     final app = AppState()..x = 'hero';
     expect(app.nodeSort, 'delay');
     await _pump(tester, app);
-    expect(find.text('按延迟'), findsOneWidget);
-    expect(
-      find.descendant(of: _sortButton, matching: find.byType(Ic)),
-      findsOneWidget,
-    );
+    // by delay, as it starts, is no condition
+    expect(_sortChip, findsNothing);
 
-    await tester.tap(_sortButton);
+    await tester.tap(_filterButton);
     await _settle(tester);
-    expect(
-      find.descendant(of: _sheet, matching: find.text('节点排序')),
-      findsOneWidget,
-    );
+    expect(_inSheet('筛选'), findsOneWidget);
+    expect(_inSheet('按延迟'), findsOneWidget, reason: '排序 says what it is set to');
+    await tester.tap(_inSheet('排序'));
+    await _settle(tester);
+    expect(_inSheet('节点排序'), findsOneWidget);
     for (final label in ['按延迟', '按名字', '按来源']) {
-      expect(
-        find.descendant(of: _sheet, matching: find.text(label)),
-        findsOneWidget,
-      );
+      expect(_inSheet(label), findsOneWidget);
     }
-
-    await tester.tap(find.descendant(of: _sheet, matching: find.text('按名字')));
+    await tester.tap(_inSheet('按名字'));
     await _settle(tester);
     expect(app.nodeSort, 'name');
-    expect(find.text('按名字'), findsOneWidget);
+    expect(find.descendant(of: _sortChip, matching: find.text('按名字')), findsOneWidget);
 
-    await _chooseSort(tester, '按来源');
+    // the chip asks again
+    await tester.tap(find.descendant(of: _sortChip, matching: find.text('按名字')));
+    await _settle(tester);
+    await tester.tap(_inSheet('按来源'));
+    await _settle(tester);
     expect(app.nodeSort, 'source');
-    expect(find.text('按来源'), findsOneWidget);
 
-    await _chooseSort(tester, '按延迟');
+    // and × is back to by delay
+    await tester.tap(find.descendant(of: _sortChip, matching: find.bySemanticsLabel('去掉这个条件')));
+    await _settle(tester);
     expect(app.nodeSort, 'delay');
-    expect(find.text('按延迟'), findsOneWidget);
+    expect(_sortChip, findsNothing);
   });
 
   testWidgets(

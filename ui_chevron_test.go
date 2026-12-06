@@ -90,28 +90,17 @@ func TestNoTriangleGlyphs(t *testing.T) {
 	}
 }
 
-// TestChevronTurns: a group's 节点策略 head has no glyph for its mark
-// either way, and the head stays where it is when it opens.
+// TestChevronTurns: a group's strategy, with its dropdowns, shows no
+// glyph for a chevron.
 func TestChevronTurns(t *testing.T) {
 	u := routesFixture()
 	u.selectGroup("ai")
+	u.home.dtab = ""
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	shot(t, tt, "routes-chevron-shut")
-	before, ok := tt.Find("节点策略")
-	if !ok {
-		t.Fatalf("no head: %q", tt.Texts())
-	}
-	if err := tt.Click("节点策略"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
-	shot(t, tt, "routes-chevron-open")
-	if !u.routes.pol {
-		t.Fatal("the head didn't open")
-	}
-	if after, _ := tt.Find("节点策略"); after != before {
-		t.Errorf("the head moved when it opened: %v, then %v", before, after)
+	shot(t, tt, "routes-chevron")
+	if !tt.HasText("＋ 筛选") {
+		t.Fatalf("no strategy: %q", tt.Texts())
 	}
 	for _, s := range tt.Texts() {
 		if strings.ContainsAny(s, "▾▴▼▲") {
@@ -126,10 +115,10 @@ func TestChevronTurns(t *testing.T) {
 func TestOrderRowsAlign(t *testing.T) {
 	u := routesFixture()
 	u.selectGroup("ai")
-	u.routes.pol = true
+	u.home.dtab = "" // the group's strategy
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	if err := tt.Click("顺序备用"); err != nil {
+	if err := tt.Click("顺序选择"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(200 * time.Millisecond)

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -27,13 +28,10 @@ func TestEscapePutsTheWindowAway(t *testing.T) {
 	tt.Frame()
 	tt.Advance(time.Second)
 
+	// The routes cell shows its list beside the group: no step between.
 	escape(tt)
-	if u.home.x != "routes" || u.home.sub != "" || u.closes != 0 {
-		t.Fatalf("first Escape: x %q sub %q closes %d, want the route list", u.home.x, u.home.sub, u.closes)
-	}
-	escape(tt)
-	if u.home.x != "" || u.closes != 0 {
-		t.Fatalf("second Escape: x %q closes %d, want the whole board", u.home.x, u.closes)
+	if u.home.x != "" || u.home.sub != "" || u.closes != 0 {
+		t.Fatalf("first Escape: x %q sub %q closes %d, want the whole board", u.home.x, u.home.sub, u.closes)
 	}
 	tt.KeyRepeat(0, ui.KeyEscape)
 	tt.Advance(time.Second)
@@ -61,7 +59,7 @@ func TestEscapeInTheLog(t *testing.T) {
 		t.Fatalf("Escape with a connection open: open %q closes %d", u.act.open, u.closes)
 	}
 
-	if err := tt.Click("搜索连接"); err != nil {
+	if err := tt.Click("筛选连接"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -69,11 +67,23 @@ func TestEscapeInTheLog(t *testing.T) {
 	if u.closes != 0 {
 		t.Fatalf("Escape in an empty search field hid the window")
 	}
-	tt.Type("qq")
+	tt.Type("zzzz")
 	tt.Advance(time.Second)
 	escape(tt)
 	if u.act.q != "" || u.closes != 0 {
 		t.Fatalf("Escape in the search field: q %q closes %d, want it cleared", u.act.q, u.closes)
+	}
+	// Words that match a value (the app Arc) list it: Escape clears
+	// them all the same, and the list goes with them.
+	u.act.apply(actFixtureConns(), nil)
+	tt.Type("arc")
+	tt.Advance(time.Second)
+	if !tt.HasText("筛选为") {
+		t.Fatalf("arc suggests nothing: %q", tt.Texts())
+	}
+	escape(tt)
+	if u.act.q != "" || u.closes != 0 || tt.HasText("筛选为") {
+		t.Fatalf("Escape with suggestions: q %q closes %d, want them cleared", u.act.q, u.closes)
 	}
 	escape(tt)
 	if u.closes != 0 {
@@ -87,22 +97,16 @@ func TestEscapeInTheLog(t *testing.T) {
 	}
 }
 
-// TestEscapeLeavesSelectsAndSetup: open options take Escape, and the
-// first setup never hides on it.
+// TestEscapeLeavesSelectsAndSetup: a select's options open, and the first
+// setup never hides on Escape.
 func TestEscapeLeavesSelectsAndSetup(t *testing.T) {
 	u := providersUIFixture()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	if err := tt.Click("每 12 小时"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
-	if !tt.HasText("每 24 小时") {
-		t.Fatalf("auto-update options did not open: %q", tt.Texts())
-	}
-	escape(tt)
-	if tt.HasText("每 24 小时") || u.closes != 0 {
-		t.Fatalf("Escape with options open: closes %d, options still open %v", u.closes, tt.HasText("每 24 小时"))
+	// The options are the system's menu now, which takes Escape itself:
+	// it never reaches the window, so only that they open is checked.
+	if m := menuItems(t, tt, "每 12 小时"); !slices.Contains(m, "每 24 小时") || u.closes != 0 {
+		t.Fatalf("auto-update options did not open: %q (closes %d)", m, u.closes)
 	}
 
 	u = setupFixture()

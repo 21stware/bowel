@@ -28,8 +28,16 @@ func (a *App) runningApps() []appChoice {
 	for _, c := range a.connections() {
 		conns = append(conns, c.Process)
 	}
-	return appChoices(procinfo.Running(), conns)
+	running := procinfo.Running()
+	if platformApps != nil {
+		running = append(running, platformApps()...)
+	}
+	return appChoices(running, conns)
 }
+
+// platformApps adds the apps a platform knows without running programs to
+// read: Android's packages on the launcher (app_android_system.go).
+var platformApps func() []string
 
 // appChoices are the applications of the running programs and of the
 // connections' (their paths, or names), each once: those with connections

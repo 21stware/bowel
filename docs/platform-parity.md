@@ -54,7 +54,7 @@ Two things go by this name, and only the first is in the table above.
 | A rule that sends an app to a route group (`routes.KindApp`) | yes | yes | yes in code, not run by us | yes: the VPN service asks the system which app owns a connection, for the core | no: the system gives no way to ask; a rule brought over from a desktop is kept, shown, and can be deleted | not released |
 | A list of apps that stay outside Bowel | none | none | none | yes | yes | not released |
 
-The list on Android (Settings, "Apps that skip Bowel", 不走 Bowel 的 App) only excludes: `BowelVpnService` calls `addDisallowedApplication` for each package when the VPN starts, so a change applies at the next connection, and an excluded app connects directly where no rule sees it. There is no mode that proxies only chosen apps (`addAllowedApplication` is not used). The app refuses a rule for a package on the saved list, and marks a rule whose app was put on the list afterwards; both read the saved list, not what the running VPN started with, which is why their words say "after a reconnect".
+The list on Android (Settings › Background & VPN, "Apps that skip Bowel", 不走 Bowel 的 App) only excludes: the VPN service (`TunService`, in `internal/droidvpn`) calls `addDisallowedApplication` for each package when the VPN starts, and an excluded app connects directly where no rule sees it. A change to the list while the VPN is up stops the core, and the VPN comes back up with the new list at once (`androidApply`, `app_android_system.go`). There is no mode that proxies only chosen apps (`addAllowedApplication` is not used). The app refuses a rule for a package on the saved list, and marks a rule whose app was put on the list afterwards; both read the saved list.
 
 ## Not needed, and why
 

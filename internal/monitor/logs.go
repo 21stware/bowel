@@ -126,6 +126,7 @@ func (m *Monitor) addLog(l mihomo.Log, now time.Time) {
 	if isBlocked {
 		if !m.repeated(blocked, now) {
 			m.blocked = push(m.blocked, m.connOf(blocked, owner, "blocked", now), maxClosed)
+			m.ledger.addBlocked(now)
 		}
 		return
 	}
@@ -138,6 +139,7 @@ func (m *Monitor) addLog(l mihomo.Log, now time.Time) {
 	}
 	c := m.connOf(f, m.ownerOf(f), "failed", now)
 	m.closed = push(m.closed, c, maxClosed)
+	m.ledger.addFailed(now)
 	m.events = push(m.events, Event{Time: now, App: c.App, Host: f.Host, Chains: c.Chains, Failed: true, Error: f.Error}, maxEvents)
 }
 

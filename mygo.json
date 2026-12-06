@@ -3,7 +3,9 @@
   "identifier": "dev.moho.app",
   "version": "0.4.13",
   "out": "build",
-  "urlSchemes": ["bowel"],
+  "urlSchemes": [
+    "bowel"
+  ],
   "updates": {
     "publicKey": "swwtdEhMxc+h4Tt910EY87sEMQu3Oe3I+ZFScLiu4dE=",
     "github": "21stware/bowel"
@@ -18,5 +20,27 @@
     "infoPlist": {
       "NSCameraUsageDescription": "bowel 用摄像头扫描订阅或节点的二维码。"
     }
+  },
+  "android": {
+    "adaptiveIcon": {
+      "foreground": "assets/icon/android-foreground.png",
+      "background": "#DDFB4C"
+    },
+    "extractNativeLibs": true,
+    "v1Signing": true,
+    "tvBanner": "assets/android/tv_banner.xml",
+    "appLinks": [
+      "bowel.dev/s"
+    ],
+    "launcherAlias": "com.oboo.bowel.MainActivity",
+    "abis": [
+      "arm64",
+      "arm"
+    ],
+    "permissions": [
+      "FOREGROUND_SERVICE",
+      "FOREGROUND_SERVICE_SPECIAL_USE",
+      "POST_NOTIFICATIONS"
+    ]
   }
 }

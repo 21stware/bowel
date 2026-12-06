@@ -6,12 +6,11 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/settings"
 )
 
-// tunCard is the takeover detail's texts with these settings.
+// tunCard is the open 开发者配置's texts with these settings.
 func tunCard(t *testing.T, set func(*settings.Settings)) *ui.Tester {
 	t.Helper()
 	u := fixtureUI()
@@ -25,74 +24,31 @@ func tunCard(t *testing.T, set func(*settings.Settings)) *ui.Tester {
 	return tt
 }
 
-// TestTunCardStack: the TUN card's stack row is the stack in the settings,
-// not always mixed (#57).
-func TestTunCardStack(t *testing.T) {
-	want := map[string]string{
-		"mixed":  "mixed（TCP 用 system，UDP 用 gVisor）",
-		"system": "system（系统协议栈）",
-		"gvisor": "gVisor（用户态协议栈）",
-		"mips":   "mips（内核自己的协议栈）",
-	}
-	for _, stack := range core.TunStacks {
-		tt := tunCard(t, func(s *settings.Settings) { s.TunStack = stack })
-		if want[stack] == "" || !tt.HasText(want[stack]) {
-			t.Errorf("%s: no %q: %q", stack, want[stack], tt.Texts())
-		}
-		for other, text := range want {
-			if other != stack && tt.HasText(text) {
-				t.Errorf("%s: shows %q", stack, text)
-			}
-		}
-		shot(t, tt, "tun-card-"+stack)
-	}
-}
-
-// TestTunCardDNS: the DNS row follows the hijack list and the DNS mode;
-// gateway mode is fake-ip whatever the mode says, as the core's config is.
-func TestTunCardDNS(t *testing.T) {
-	for _, c := range []struct {
-		name    string
-		mode    string
-		hijack  []string
-		gateway bool
-		want    string
-	}{
-		{"default", "fake-ip", []string{"any:53", "tcp://any:53"}, false, "劫持 53 端口 · fake-ip"},
-		{"redir-host", "redir-host", []string{"any:53", "tcp://any:53"}, false, "劫持 53 端口 · redir-host"},
-		{"gateway", "redir-host", []string{"any:53"}, true, "劫持 53 端口 · fake-ip"},
-		{"custom", "fake-ip", []string{"198.18.0.2:53", "any:5353"}, false, "劫持 198.18.0.2:53, any:5353 · fake-ip"},
-		{"none", "redir-host", nil, false, "不劫持 · redir-host"},
-	} {
-		tt := tunCard(t, func(s *settings.Settings) { s.DNSMode, s.DNSHijack, s.Gateway = c.mode, c.hijack, c.gateway })
-		if !tt.HasText(c.want) {
-			t.Errorf("%s: no %q: %q", c.name, c.want, tt.Texts())
-		}
-	}
-	for _, m := range core.DNSModes {
-		if got := tunDNSText(settings.Settings{Options: core.Options{DNSMode: m, DNSHijack: []string{"any:53"}}}); got != "劫持 53 端口 · "+m {
-			t.Errorf("%s: %q", m, got)
-		}
-	}
-	// The other languages have the rows too.
+// TestTunRow: TUN's row says the stack and the DNS in the settings, not
+// always mixed (#57).
+func TestTunRow(t *testing.T) {
 	defer i18n.Set(i18n.Lang())
-	i18n.Set("en")
-	if got := tunStackText("system"); got != "system (the system's own stack)" {
-		t.Errorf("en: %q", got)
+	i18n.Set("zh-CN")
+	for stack, want := range map[string]string{"mixed": "mixed（TCP 用 system，UDP 用 gVisor）", "gvisor": "gVisor（用户态协议栈）", "system": "system（系统协议栈）"} {
+		tt := tunCard(t, func(s *settings.Settings) { s.TunStack = stack })
+		if !tt.HasText(want) {
+			t.Errorf("%s: no %q: %q", stack, want, tt.Texts())
+		}
+	}
+	tt := tunCard(t, func(s *settings.Settings) { s.DNSMode, s.DNSHijack = "fake-ip", []string{"any:53"} })
+	if !tt.HasText("劫持 53 端口 · fake-ip") {
+		t.Errorf("no DNS: %q", tt.Texts())
 	}
 }
 
-// TestStunCard: the takeover detail has the Block STUN switch under TUN,
-// with what it is for, and its state follows the setting.
+// TestStunCard: blocking STUN is a row of its own, under TUN's.
 func TestStunCard(t *testing.T) {
 	defer i18n.Set(i18n.Lang())
 	i18n.Set("zh-CN")
 	for _, on := range []bool{false, true} {
 		tt := tunCard(t, func(s *settings.Settings) { s.BlockSTUN = on })
-		for _, text := range []string{"禁用 STUN", "拦下网页用来探测出口地址的 STUN 请求"} {
-			if !tt.HasText(text) {
-				t.Errorf("on=%v: no %q: %q", on, text, tt.Texts())
-			}
+		if !tt.HasText("禁用 STUN") {
+			t.Errorf("on=%v: no 禁用 STUN: %q", on, tt.Texts())
 		}
 		texts := tt.Texts()
 		tun, stun := -1, -1

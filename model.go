@@ -40,7 +40,10 @@ type RuleSetView struct {
 type Snapshot struct {
 	State State  `json:"state"`
 	Issue *Issue `json:"issue,omitempty"`
-	Core  Core   `json:"core"`
+	// More are the issues after Issue, in the order judged: the title
+	// bar's light lists them all when pressed.
+	More []*Issue `json:"more,omitempty"`
+	Core Core     `json:"core"`
 	// Mode is "rule", "global" or "direct".
 	Mode     string   `json:"mode"`
 	Takeover Takeover `json:"takeover"`
@@ -539,6 +542,8 @@ type Tick struct {
 	TodayDown int64            `json:"todayDown"`
 	TodayUp   int64            `json:"todayUp"`
 	MonthDown int64            `json:"monthDown"`
+	// Failed is how many dials failed in the last 10 minutes.
+	Failed int `json:"failed"`
 	// AppsUnknown: the core can't tell which program on this computer
 	// opened a connection (monitor.Snapshot.Unnamed), so no rule for an
 	// application matches. On macOS it takes how the core is signed: one
@@ -589,6 +594,9 @@ type Conn struct {
 	End      time.Time `json:"end,omitzero"`
 	Status   string    `json:"status"` // active, closed, failed, blocked
 	Error    string    `json:"error,omitempty"`
+	// Source is the client's address: this computer's own, or a device's
+	// on the LAN that goes through the gateway (DeviceView.IP).
+	Source string `json:"source,omitempty"`
 }
 
 type LogLine struct {

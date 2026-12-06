@@ -165,27 +165,46 @@ func (a *App) restartColima(o devtools.Options) error {
 
 // changeTool does one of devtools' kinds to a tool.
 func (a *App) changeTool(id, kind string) error {
-	defer a.begin("tool:" + id)()
-	o := a.toolOptions()
-	var err error
-	switch kind {
-	case devtools.KindApply, devtools.KindUpdate:
-		err = devtools.Apply(o, id)
-	case devtools.KindDirect:
-		err = devtools.Direct(o, id)
-	case devtools.KindUndo:
-		_, err = devtools.Undo(o, id)
-	default:
-		err = fmt.Errorf("devtools: unknown change %q", kind)
-	}
+	c, err := a.planTool(id, kind)
 	if err != nil {
 		return err
 	}
-	if id == devtools.Dockerd {
+	return a.commitTool(c)
+}
+
+// planTool works out what a change would write, writing nothing: what the
+// preview shows before 写入.
+func (a *App) planTool(id, kind string) (devtools.Change, error) {
+	return devtools.Plan(a.toolOptions(), id, kind)
+}
+
+// commitTool writes a planned change, unless a file has changed since the
+// plan read it: then what was shown is not what would be written.
+func (a *App) commitTool(c devtools.Change) error {
+	defer a.begin("tool:" + c.ID)()
+	o := a.toolOptions()
+	err := devtools.Commit(o, c)
+	if err != nil {
+		return err
+	}
+	if c.ID == devtools.Dockerd {
 		err = a.restartColima(o)
 	}
 	a.refreshTools()
 	return err
+}
+
+// testTool runs a tool's check: whether what it sends reaches bowel.
+func (a *App) testTool(id string) devtools.Check {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	return devtools.Test(ctx, a.toolOptions(), id)
+}
+
+// redetectTools reads the tools again, saying so while it does.
+func (a *App) redetectTools() {
+	defer a.begin("tools-detect")()
+	a.refreshTools()
 }
 
 // undoAllTools removes everything bowel wrote.

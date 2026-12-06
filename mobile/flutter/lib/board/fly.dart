@@ -71,20 +71,38 @@ class _Rising extends Transform {
 }
 
 class _Snap {
-  _Snap({required this.rect, required this.tag});
+  _Snap({required this.rect, required this.tag, this.reached});
   final Rect rect;
   final FlyTag tag;
 
-  TextStyle? get style => tag.style;
+  /// The size a flight that was turned back had reached, in place of the tag's own.
+  final TextStyle? reached;
+
+  TextStyle? get style => reached ?? tag.style;
   String get text => tag.text;
 }
 
 class _Flight {
-  _Flight({required this.id, required this.from, required this.to, required this.controller});
+  _Flight({required this.id, required this.from, required this.to, required this.controller, this.finalCell});
 
   final String id;
-  final _Snap from, to;
+  final _Snap from;
   final AnimationController controller;
+
+  /// Where it lands: measured again on every frame, so a list scrolled
+  /// while the card is still opening carries the piece along with it.
+  _Snap to;
+  final Rect Function(String cell)? finalCell;
+
+  /// Where the piece is drawn at this moment, and at what size.
+  _Snap get now {
+    final t = easeCard.transform(controller.value);
+    if (to.tag.isBox) return _Snap(rect: Rect.lerp(from.rect, to.rect, t)!, tag: to.tag);
+    if (!moved) return controller.value < .5 ? from : to;
+    final at = Offset.lerp(from.rect.topLeft, to.rect.topLeft, t)!;
+    final size = Size.lerp(from.rect.size, to.rect.size, t)!;
+    return _Snap(rect: at & size, tag: to.tag, reached: lerpStyle(from.style!, to.style!, t));
+  }
 
   bool get same => from.text.replaceAll(' ', '') == to.text.replaceAll(' ', '');
   bool get moved {
@@ -130,8 +148,11 @@ class FlyHostState extends State<FlyHost> with TickerProviderStateMixin {
   /// Runs `change` and flies every shared piece from where it was to where it
   /// ends up. `finalCell` gives a cell's rect once the morph has finished.
   void morph(VoidCallback change, {required Rect Function(String cell) finalCell, Map<String, String>? alias}) {
-    _finishAll();
-    final before = _snapNow();
+    // A piece still on its way is turned back from where it is drawn, at
+    // the size it has reached, not from where its view has it laid out:
+    // a quick open-close-open never jumps.
+    final running = {for (final f in _flights) f.id: f};
+    final before = _snapNow()..addAll({for (final f in _flights) f.id: f.now});
     alias?.forEach((target, source) {
       before.remove(target);
       final s = before[source];
@@ -149,20 +170,58 @@ class FlyHostState extends State<FlyHost> with TickerProviderStateMixin {
       }
       final flying = <String>{};
       for (final e in after.entries) {
+        final old = running.remove(e.key);
+        // Still bound where it was going, as a squeezed card's piece is
+        // when another card opens: it keeps its own pace, with its cell,
+        // instead of starting over and trailing it.
+        if (old != null && _flights.contains(old) && _sameLanding(old.to, e.value)) {
+          flying.add(e.key);
+          continue;
+        }
+        if (old != null && _flights.remove(old)) old.controller.dispose();
         final o = before[e.key];
         if (o == null) continue;
-        final f = _Flight(id: e.key, from: o, to: e.value, controller: AnimationController(vsync: this, duration: const Duration(milliseconds: 560)));
+        final f = _Flight(id: e.key, from: o, to: e.value, finalCell: finalCell, controller: AnimationController(vsync: this, duration: const Duration(milliseconds: 560)));
         if (!f.moved && f.same) {
           f.controller.dispose();
           continue;
         }
         _flights.add(f);
         flying.add(e.key);
+        // on the clock's tick, before the frame is built: the views are
+        // all in place then, none half taken down
+        f.controller.addListener(() => _aim(f));
         f.controller.forward().whenComplete(() => _land(f));
+      }
+      // what was flying and has no place in the new views
+      for (final old in running.values) {
+        if (_flights.remove(old)) old.controller.dispose();
       }
       _hide(flying);
       setState(() {});
     });
+  }
+
+  bool _sameLanding(_Snap a, _Snap b) =>
+      a.text == b.text &&
+      (a.rect.topLeft - b.rect.topLeft).distance < 1 &&
+      (a.rect.width - b.rect.width).abs() < 1 &&
+      ((a.style?.fontSize ?? 0) - (b.style?.fontSize ?? 0)).abs() < .5;
+
+  /// Measures where flight [f] lands now; the last place when its piece
+  /// can't be measured, as when it is scrolled out of its card.
+  void _aim(_Flight f) {
+    if (!mounted) return;
+    final host = context.findRenderObject() as RenderBox?;
+    if (host == null || !host.attached) return;
+    // a leaving view has the same piece, and measures as nothing
+    for (final t in _tags) {
+      if (!t.mounted || t.widget.id != f.id) continue;
+      final s = t.measure(host, f.finalCell);
+      if (s == null) continue;
+      f.to = s;
+      return;
+    }
   }
 
   void _land(_Flight f) {
@@ -172,15 +231,6 @@ class FlyHostState extends State<FlyHost> with TickerProviderStateMixin {
     final still = _flights.map((x) => x.id).toSet();
     _hide(still);
     setState(() {});
-  }
-
-  void _finishAll() {
-    if (_flights.isEmpty) return;
-    for (final f in _flights) {
-      f.controller.dispose();
-    }
-    _flights.clear();
-    _hide(const {});
   }
 
   @override
@@ -221,7 +271,7 @@ class _FlightView extends StatelessWidget {
         if (!f.moved) return _swap(f, ms);
         final t = easeCard.transform(c.value);
         final r = Offset.lerp(f.from.rect.topLeft, f.to.rect.topLeft, t)!;
-        final style = _lerp(f.from.style!, f.to.style!, t);
+        final style = lerpStyle(f.from.style!, f.to.style!, t);
         // the width eases too, so a long name ends in its ellipsis as it lands
         final width = f.from.rect.width + (f.to.rect.width - f.from.rect.width) * t;
         final landing = _floating(f.to.tag.build(style), width);
@@ -262,12 +312,14 @@ class _FlightView extends StatelessWidget {
   Widget _floating(Widget child, double width) =>
       IgnorePointer(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: width + 1), child: child));
 
-  TextStyle _lerp(TextStyle a, TextStyle b, double t) => b.copyWith(
-        fontSize: a.fontSize! + (b.fontSize! - a.fontSize!) * t,
-        color: Color.lerp(a.color, b.color, t),
-        letterSpacing: (a.letterSpacing ?? 0) + ((b.letterSpacing ?? 0) - (a.letterSpacing ?? 0)) * t,
-      );
 }
+
+/// A text style part way from [a] to [b].
+TextStyle lerpStyle(TextStyle a, TextStyle b, double t) => b.copyWith(
+      fontSize: a.fontSize! + (b.fontSize! - a.fontSize!) * t,
+      color: Color.lerp(a.color, b.color, t),
+      letterSpacing: (a.letterSpacing ?? 0) + ((b.letterSpacing ?? 0) - (a.letterSpacing ?? 0)) * t,
+    );
 
 class _BottomUp extends CustomClipper<Rect> {
   const _BottomUp(this.t);

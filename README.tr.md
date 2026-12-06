@@ -32,7 +32,7 @@ Bowel; macOS, Windows, Linux ve Android için <a href="https://github.com/MetaCu
   </picture>
 </p>
 
-Masaüstü arayüzü Go ile geliştirilmiştir ve WebView olmadan doğrudan GPU üzerinden çizilir. Android uygulaması Flutter ile geliştirilmiştir ve aynı kartlara ve temalara sahiptir.
+Arayüz Go ile geliştirilmiştir ve hem masaüstünde hem Android'de WebView olmadan doğrudan GPU üzerinden çizilir. Telefonların, tabletlerin ve TV'lerin kendi düzenleri vardır; kartlar ve temalar aynıdır.
 
 ## Farkı ne
 
@@ -155,7 +155,7 @@ Veya platformunuz için dosyayı [Releases](https://github.com/21stware/bowel/re
 - **macOS**: Bowel'ı Applications klasörüne sürükleyin. Uygulama bir Developer ID ile imzalanmış ve Apple tarafından noter onayından geçirilmiştir.
 - **Windows**: Kurulum dosyasını çalıştırın. Kod imzalı değildir, bu nedenle Windows çalıştırmadan önce uyarı verebilir.
 - **Linux**: `.deb` veya `.rpm` paketini kurun. `~/.local` içine kullanıcı kurulumu için aynı sürümden `install.sh` ve `.tar.gz` dosyalarını indirin, ardından arşivi açmadan `sh install.sh bowel-<version>-linux-<arch>.tar.gz` komutunu çalıştırın. Bu, yukarıdaki paket deposu betiğinden ayrıdır.
-- **Android**: İstenirse tarayıcınızın uygulama yüklemesine izin vererek APK'yı kurun. Android ilk kez bağlandığınızda VPN izni ister.
+- **Android**: İstenirse tarayıcınızın uygulama yüklemesine izin vererek APK'yı kurun. Eski bir Bowel'ın üzerine kurulur; ayarlar ve sağlayıcılar korunur. Android ilk kez bağlandığınızda VPN izni ister.
 - **iOS**: Henüz yayınlanmadı.
 
 Ardından bir sağlayıcı (abonelik URL'si, düğüm bağlantıları veya QR kodu) ekleyin ve devralmayı açın: [Kurulum ve başlangıç](https://bowel.dev/en/docs/install/#first-steps).
@@ -172,7 +172,7 @@ Bazı özellikler platforma bağlıdır:
 | MCP sunucusu | Evet | Evet | Evet | Hayır |
 | Komut satırı ve `bowel daemon` | Evet | Evet | Evet | Hayır |
 | Uygulamaya göre yönlendirme (kurallar) | Evet | Evet, tarafımızca gerçek bir makinede hiç çalıştırılmadı | Evet | Android 10 veya üzeri |
-| Bowel'ı atlayan uygulamalar (hariç tutma listesi) | Yok | Yok | Yok | Evet, yeniden bağlandıktan sonra uygulanır |
+| Bowel'ı atlayan uygulamalar (hariç tutma listesi) | Yok | Yok | Yok | Evet |
 
 Uygulamaya göre yönlendirme bir rota grubundaki bir kural türüdür (App), Android'deki hariç tutma listesi ise başka bir şeydir: listedeki bir uygulama VPN'i atlar ve hiçbir kural ona ulaşmaz. Her ikisi de [Rota grupları ve düğümler](https://bowel.dev/en/docs/routes/#routing-by-app) sayfasında açıklanmıştır.
 
@@ -233,10 +233,17 @@ GOOS=linux GOARCH=amd64 ./scripts/fetch-core.sh
 go tool mygo build -platform linux/amd64 .
 ```
 
-Mobil uygulamalar `mobile/` içindedir ve Flutter ile gomobile gerektirir; Android ayrıca Android SDK ve NDK gerektirir:
+Android uygulaması da aynı koddan MyGo ile derlenir. JDK 17 ve Android SDK gerekir; `ANDROID_HOME` ayarlı olmalı ve `mobile/android/build.sh` içinde belirtilen NDK sürümü kurulu olmalıdır. APK `build/android/` içine yazılır; 32 bit sürüm için `-platform android/arm` kullanın:
 
 ```bash
-./mobile/android/build.sh       # Android: mihomo, the launcher and the bridge
+JNI_DIR=$PWD/internal/droidvpn/kotlin/src/main/jniLibs ./mobile/android/build.sh mihomo  # the core, for the VPN
+GOOS=android ./scripts/fetch-core.sh            # the core's notices and the geo data
+go tool mygo build -platform android/arm64 .
+```
+
+Henüz yayınlanmamış iOS uygulaması `mobile/` içindedir ve Flutter ile gomobile gerektirir:
+
+```bash
 ./mobile/bridge/build.sh        # iOS: the bridge and the tunnel
 go generate ./...               # the app's translations and skins, from the desktop's
 cd mobile/flutter && flutter run
@@ -254,8 +261,8 @@ Bowel eskiden Moho olarak adlandırılıyordu. Go modülü hâlâ `github.com/ob
 ## Teşekkürler
 
 - [mihomo](https://github.com/MetaCubeX/mihomo): vekil sunucu çekirdeği, GPL-3.0. Yayınlanan uygulamalar onu ayrı bir program olarak çalıştırır ve bağlamaz (linklemez). iOS bağlamak zorundadır, bu yüzden iOS uygulaması yayınlanmamaktadır.
-- [MyGo](https://github.com/egoist/mygo): yerel Go arayüz araç takımı.
-- [Flutter](https://flutter.dev): mobil uygulamaların arayüzü.
+- [MyGo](https://github.com/egoist/mygo): yerel Go arayüz araç takımı; masaüstünde ve Android'de.
+- [Flutter](https://flutter.dev): iOS uygulamasının arayüzü.
 - [Raise Sans](resources/windows/fonts/): Windows ve Linux uygulamalarının yazı tipi; [Figtree](https://github.com/erikdkennedy/figtree) ve [Noto Sans SC](https://github.com/notofonts/noto-cjk) yazı tiplerinden oluşturulmuştur, SIL OFL 1.1. macOS ve mobil uygulamalar sistem yazı tiplerini kullanır.
 
 ## Katkıda bulunanlar

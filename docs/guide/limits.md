@@ -8,7 +8,7 @@ This page lists what Bowel can't do yet, what each platform lacks, and how far e
 | --- | --- |
 | Gateway mode | Windows, Android. On Windows forwarding has to be switched per adapter and the firewall needs rules, and each needs trying on Windows before it is written, so the interface doesn't offer it |
 | Developer tools (terminal, Git, Docker) | Windows, Android. On Windows, Download sources (npm, pip, Go, Cargo) work and the rest isn't shown. On Linux, Docker means Colima only; the system's own dockerd isn't supported yet |
-| Download test | Neither Android nor the command line has the download test you start yourself; see [Download test](routes.md#download-test) |
+| Download test | The command line has no download test you start yourself; see [Download test](routes.md#download-test) |
 | MCP server, command line and `bowel daemon` | Android |
 | Scanning QR codes with the camera | Windows, Linux. Scanning the screen and reading a picture file do the same meanwhile |
 | Scanning QR codes on the screen | Android. On Linux it needs one of grim, spectacle, gnome-screenshot, maim, scrot or ImageMagick |

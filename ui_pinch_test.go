@@ -27,12 +27,12 @@ func TestPinchFoldsCell(t *testing.T) {
 		tt.Advance(2 * time.Second)
 	}
 
-	u.home.x = "mode"
+	u.home.x = "hero"
 	settle()
-	x, y := at("模式与开发工具")
+	x, y := at("模式")
 	tt.Pinch(x, y, .95)
 	tt.Frame()
-	if u.home.x != "mode" {
+	if u.home.x != "hero" {
 		t.Fatalf("a little pinch folded the cell: x %q", u.home.x)
 	}
 	tt.Pinch(x, y, .85) // .95 × .85, the same pinch going on
@@ -44,7 +44,7 @@ func TestPinchFoldsCell(t *testing.T) {
 	// Pinching out over a cell opens it; the rest of that pinch, either
 	// way, does no more.
 	settle()
-	x, y = at("模式")
+	x, y = at("香港 03 IPLC")
 	tt.Pinch(x, y, 1.1)
 	tt.Frame()
 	if u.home.x != "" {
@@ -52,17 +52,17 @@ func TestPinchFoldsCell(t *testing.T) {
 	}
 	tt.Pinch(x, y, 1.15)
 	tt.Frame()
-	if u.home.x != "mode" {
-		t.Fatalf("after pinching out over 模式: x %q", u.home.x)
+	if u.home.x != "hero" {
+		t.Fatalf("after pinching out over the hero: x %q", u.home.x)
 	}
 	tt.Pinch(x, y, .5)
 	tt.Frame()
-	if u.home.x != "mode" {
+	if u.home.x != "hero" {
 		t.Fatal("the pinch that opened the cell folded it again")
 	}
 	// A pause ends the pinch: the next one folds it.
 	settle()
-	x, y = at("模式与开发工具")
+	x, y = at("模式")
 	tt.Pinch(x, y, .8)
 	tt.Frame()
 	if u.home.x != "" {
@@ -73,10 +73,11 @@ func TestPinchFoldsCell(t *testing.T) {
 	settle()
 	u.home.x = "map"
 	settle()
-	tt.Pinch(530, 420, 2)
+	// On the map: the top of the cell, which is one row of the board.
+	tt.Pinch(530, 250, 2)
 	tt.Frame()
 	z := u.home.mapView.zoom
-	tt.Pinch(530, 420, .6)
+	tt.Pinch(530, 250, .6)
 	tt.Frame()
 	if u.home.x != "map" {
 		t.Fatalf("pinching the map folded it: x %q", u.home.x)

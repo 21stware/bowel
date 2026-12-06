@@ -1,8 +1,8 @@
 package main
 
 import (
-	"fmt"
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -39,14 +39,18 @@ func TestCompositeRow(t *testing.T) {
 	u := compositeFixture()
 	tt := ui.NewTesterWith(u.view, 1060, 900, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	for _, s := range []string{"复合节点…", "复合节点 · 入口 服务商 A · 自动最快 → 落地 家宽", "当前入口", "香港 03 IPLC"} {
+	if !tt.HasText("创建复合节点…") || !tt.HasText("家宽") {
+		t.Errorf("list lacks the composite node: %q", tt.Texts())
+	}
+	if err := tt.Click("家宽"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	for _, s := range []string{"复合节点 · 入口 服务商 A · 自动最快 → 落地 家宽", "当前入口", "香港 03 IPLC"} {
 		if !tt.HasText(s) {
-			t.Errorf("list lacks %q: %q", s, tt.Texts())
+			t.Errorf("head lacks %q: %q", s, tt.Texts())
 		}
 	}
-	u.prov.open = "c1"
-	tt.Frame()
-	tt.Advance(time.Second)
 	shot(t, tt, "providers-composite")
 	if !tt.HasText("修改入口和落地") || !tt.HasText("182 ms") {
 		t.Errorf("open row: %q", tt.Texts())
@@ -90,7 +94,7 @@ func TestCompositeDialog(t *testing.T) {
 	u := compositeFixture()
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	if err := tt.Click("复合节点…"); err != nil {
+	if err := tt.Click("创建复合节点…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -187,35 +191,35 @@ func providerNode(t *testing.T, a *App, id, node string) mihomo.Proxy {
 	return mihomo.Proxy{}
 }
 
-// An entry select with more nodes than fit scrolls inside its panel: the
-// options don't run past it, over the dialog and out of the window.
+// An entry select with more nodes than fit offers every one of them (the
+// system's menu scrolls them), and the last can be chosen.
 func TestCompositeEntryManyNodes(t *testing.T) {
 	u := compositeFixture()
 	for i := 1; i <= 40; i++ {
 		name := fmt.Sprintf("东京 · 家宽 · %02d · AnyTLS", i)
 		u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: name, Display: name, Provider: "a", Type: "AnyTLS", UDP: true, History: []int{}})
 	}
+	u.prov.open = "b" // 服务商 A's nodes, not in the table behind the dialog
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	if err := tt.Click("复合节点…"); err != nil {
+	if err := tt.Click("创建复合节点…"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
 	if err := tt.Click("自动选最快的节点（推荐）"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Advance(time.Second)
+	tt.Frame()
 	shot(t, tt, "providers-composite-entry-many")
-	top, _ := tt.Find("东京 · 家宽 · 01 · AnyTLS")
-	tt.Wheel(top.X+20, top.Y, 0, 5000)
-	tt.Advance(time.Second)
+	// The system's menu scrolls them itself: every node is in it.
 	last := "东京 · 家宽 · 40 · AnyTLS"
-	if r, _ := tt.Find(last); r.Y < 0 || r.Y+r.H > 760 {
-		t.Fatalf("the last node is at %v, out of the window", r)
+	if m := tt.Menu(); !slices.Contains(m, "东京 · 家宽 · 01 · AnyTLS") || !slices.Contains(m, last) {
+		t.Fatalf("the entry menu lacks the nodes: %q", m)
 	}
-	if err := tt.Click(last); err != nil {
+	if err := tt.ChooseMenuItem(last); err != nil {
 		t.Fatal(err)
 	}
+	tt.Frame()
 	tt.Advance(time.Second)
 	if u.prov.chain.entry != last {
 		t.Errorf("entry = %q, want %q", u.prov.chain.entry, last)

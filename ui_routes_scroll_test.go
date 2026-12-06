@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -29,26 +30,53 @@ func manyRoutesUI() *UI {
 }
 
 func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
-	t.Run("routesNormal scrolls and clicks", func(t *testing.T) {
+	t.Run("routesNormal shows what fits and opens the rest", func(t *testing.T) {
 		u := manyRoutesUI()
 		tt := ui.NewTester(func(c *ui.Context) {
 			p := windowPal(c, palette(c))
-			ui.Column(c).Size(340, 220).Clip().Children(func() { u.routesNormal(c, p, 340) })
+			ui.Column(c).Size(340, 220).Clip().Children(func() { u.routesNormal(c, p, 340, 220) })
 		}, 340, 220)
 		tt.Advance(time.Second)
+		shot(t, tt, "routes-normal-overflow")
 
-		g14Before, _ := tt.Find("Group14")
-		tt.Wheel(170, 120, 0, 500)
-		tt.Advance(time.Second)
-
-		g14After, ok := tt.Find("Group14")
-		if !ok || g14After.Y >= 220 || g14After.Y <= 0 || g14After.H == 0 {
-			t.Fatalf("Group14 not scrolled into 220px cell: got %+v (before %+v)", g14After, g14Before)
+		if _, ok := tt.Find("Group01"); !ok {
+			t.Fatalf("first group missing: %q", tt.Texts())
 		}
-		tt.Click("Group14")
+		if _, ok := tt.Find("其他流量"); !ok {
+			t.Errorf("其他流量 not on the board: %q", tt.Texts())
+		}
+		if _, ok := tt.Find("Group14"); ok {
+			t.Errorf("Group14 shown in a cell with no room for it")
+		}
+		more, ok := tt.Find("个分组策略")
+		if !ok {
+			for _, s := range tt.Texts() {
+				if strings.Contains(s, "个分组策略") {
+					ok = true
+				}
+			}
+		}
+		if !ok || more.Y >= 220 {
+			t.Fatalf("no +N row in view: %q", tt.Texts())
+		}
+		tt.Click("Group01")
 		tt.Advance(time.Second)
-		if u.home.x != "routes" || u.home.sub != "custom-14" {
-			t.Errorf("clicking scrolled Group14: got x=%q sub=%q, want routes/custom-14", u.home.x, u.home.sub)
+		if u.home.x != "routes" || u.home.sub != "custom-1" {
+			t.Errorf("clicking Group01: got x=%q sub=%q, want routes/custom-1", u.home.x, u.home.sub)
+		}
+		u.home.x, u.home.sub = "", ""
+		tt.Advance(time.Second)
+		for _, s := range tt.Texts() {
+			if strings.HasPrefix(s, "+") && strings.Contains(s, "个分组策略") {
+				if err := tt.Click(s); err != nil {
+					t.Fatal(err)
+				}
+				break
+			}
+		}
+		tt.Advance(time.Second)
+		if u.home.x != "routes" || u.home.sub != "" {
+			t.Errorf("clicking +N: got x=%q sub=%q, want routes and the list", u.home.x, u.home.sub)
 		}
 	})
 
@@ -69,7 +97,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		}
 		zoomBefore := u.home.mapView.zoom
 
-		tt.Wheel(g1Before.X+20, g1Before.Y+20, 0, 600)
+		tt.Wheel(g1Before.X+20, g1Before.Y+20, 0, 2000) // to the end of the cards
 		tt.Advance(time.Second)
 		shot(t, tt, "map-expanded-many-routes-after")
 
@@ -94,7 +122,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 		tt.Advance(time.Second)
 
-		tt.Wheel(900, 480, 0, -120)
+		tt.Wheel(600, 250, 0, -120) // on the map, left of the cards
 		tt.Advance(time.Second)
 		if u.home.mapView.zoom == 0 {
 			t.Errorf("scrolling map below few route cards did not zoom map")

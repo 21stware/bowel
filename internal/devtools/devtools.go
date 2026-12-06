@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/url"
@@ -436,29 +437,27 @@ func (o Options) dockerSocket() string { return o.path(".colima/default/docker.s
 
 // engine asks Colima's Docker daemon, without the docker command.
 func (o Options) engine(ctx context.Context, path string) ([]byte, error) {
+	_, b, err := o.engineGet(ctx, path)
+	return b, err
+}
+
+// engineGet is engine with the status of the answer.
+func (o Options) engineGet(ctx context.Context, path string) (int, []byte, error) {
 	hc := http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", o.dockerSocket())
 	}}}
 	defer hc.CloseIdleConnections()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://docker"+path, nil)
 	if err != nil {
-		return nil, err
+		return 0, nil, err
 	}
 	res, err := hc.Do(req)
 	if err != nil {
-		return nil, err
+		return 0, nil, err
 	}
 	defer res.Body.Close()
-	var b strings.Builder
-	buf := make([]byte, 64<<10)
-	for {
-		n, rerr := res.Body.Read(buf)
-		b.Write(buf[:n])
-		if rerr != nil {
-			break
-		}
-	}
-	return []byte(b.String()), nil
+	b, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	return res.StatusCode, b, err
 }
 
 // daemonProxy is the proxy the running daemon uses. ok: it answered.
@@ -616,14 +615,6 @@ func (o Options) readDockerConfig() (map[string]json.RawMessage, error) {
 		return nil, fmt.Errorf("~/%s: %w", dockerConfig, err)
 	}
 	return m, nil
-}
-
-func (o Options) writeDockerConfig(m map[string]json.RawMessage) error {
-	b, err := json.MarshalIndent(m, "", "\t")
-	if err != nil {
-		return err
-	}
-	return write(o.path(dockerConfig), string(b)+"\n", 0o600)
 }
 
 func containerValue(m map[string]json.RawMessage) string {
@@ -857,140 +848,54 @@ func Detect(ctx context.Context, o Options) []Tool {
 	return append(out, o.readGitSSH(ctx))
 }
 
-// ---- Changing ----
-
-func (o Options) writeBlock(rel string, place func(string, []string) string, lines []string, mode os.FileMode) error {
-	text, err := read(o.path(rel))
-	if err != nil {
-		return err
+// Absent names the programs bowel can connect that a Detect result found
+// no trace of, nil before there is a result. Only these are named:
+// bowel knows nothing to write for any other.
+func Absent(list []Tool) []string {
+	has := func(id string) bool { return slices.ContainsFunc(list, func(t Tool) bool { return t.ID == id }) }
+	if !has(Shell) { // every result has it
+		return nil
 	}
-	return write(o.path(rel), place(strip(text), lines), mode)
+	var out []string
+	if !has(Dockerd) {
+		out = append(out, "Colima")
+	}
+	if !has(GitHTTPS) {
+		out = append(out, "Git")
+	}
+	if !has(Langs) {
+		out = append(out, "Go · pip · Homebrew")
+	}
+	return out
 }
+
+// ---- Changing ----
 
 // Apply points a tool at the proxy, replacing what bowel wrote before.
 func Apply(o Options, id string) error {
-	if !Supported() {
-		return errUnsupported
+	c, err := o.planApply(id)
+	if err != nil {
+		return err
 	}
-	switch id {
-	case Dockerd:
-		text, err := read(o.path(colimaConfig))
-		if err != nil {
-			return err
-		}
-		out, err := setColimaProxies(text, o.colimaBlock())
-		if err != nil {
-			return err
-		}
-		var f colimaFile
-		if err := yaml.Unmarshal([]byte(out), &f); err != nil {
-			return fmt.Errorf("colima.yaml: %w", err)
-		}
-		if err := write(o.path(colimaConfig), out, 0o644); err != nil {
-			return err
-		}
-		return o.remember(id)
-	case Containers:
-		m, err := o.readDockerConfig()
-		if err != nil {
-			return err
-		}
-		if _, ours := o.loadWritten()[id]; !ours && containerValue(m) != "" {
-			return fmt.Errorf("~/%s already has its own proxies", dockerConfig)
-		}
-		raw, err := json.Marshal(map[string]containerProxy{"default": o.containerProxies()})
-		if err != nil {
-			return err
-		}
-		m["proxies"] = raw
-		if err := o.writeDockerConfig(m); err != nil {
-			return err
-		}
-		return o.remember(id)
-	case Shell:
-		rel := o.shellRel()
-		if rel == "" {
-			return errors.New(i18n.T("Bowel 只会接入 zsh 和 bash 的终端环境", "Bowel only connects the terminals of zsh and bash"))
-		}
-		if o.netcat() == "" && o.shell() != "bash" {
-			return errNoNetcat()
-		}
-		return o.writeBlock(rel, appended, o.shellBlock(), 0o644)
-	case GitSSH:
-		if o.netcat() == "" {
-			return errNoNetcat()
-		}
-		// At the top: ssh takes the first value it meets.
-		return o.writeBlock(sshFile, prepended, o.sshBlock(), 0o600)
-	}
-	return fmt.Errorf("devtools: %s has no proxy setting of its own", id)
+	return o.commit(c)
 }
 
 // Direct takes a tool off the proxy that it would otherwise inherit.
 func Direct(o Options, id string) error {
-	if id != GitHTTPS {
-		return fmt.Errorf("devtools: %s cannot be made direct", id)
+	c, err := o.planDirect(id)
+	if err != nil {
+		return err
 	}
-	return o.writeBlock(gitFile, appended, directBlock(), 0o644)
+	return o.commit(c)
 }
 
 // Undo removes what bowel wrote for a tool. changed: there was something.
 func Undo(o Options, id string) (changed bool, err error) {
-	switch id {
-	case Dockerd:
-		text, err := read(o.path(colimaConfig))
-		if err != nil {
-			return false, err
-		}
-		_, ours := o.loadWritten()[id]
-		if !ours && block(text) == nil {
-			return false, nil
-		}
-		if out := dropColimaProxies(text); out != text {
-			if err := write(o.path(colimaConfig), out, 0o644); err != nil {
-				return false, err
-			}
-			changed = true
-		}
-		return changed, o.forget(id)
-	case Containers:
-		if _, ours := o.loadWritten()[id]; !ours {
-			return false, nil
-		}
-		m, err := o.readDockerConfig()
-		if err != nil {
-			return false, err
-		}
-		if _, ok := m["proxies"]; ok {
-			delete(m, "proxies")
-			if err := o.writeDockerConfig(m); err != nil {
-				return false, err
-			}
-			changed = true
-		}
-		return changed, o.forget(id)
+	c, err := o.planUndo(id)
+	if err != nil {
+		return false, err
 	}
-	// Whatever shell is the user's now, a block in the other's file is
-	// bowel's too.
-	rels := map[string][]string{Shell: {shellFile, bashFile}, GitHTTPS: {gitFile}, GitSSH: {sshFile}}[id]
-	if rels == nil {
-		return false, fmt.Errorf("devtools: unknown tool %s", id)
-	}
-	for _, rel := range rels {
-		text, err := read(o.path(rel))
-		if err != nil {
-			return changed, err
-		}
-		out := strip(text)
-		if out == text {
-			continue
-		}
-		if err := write(o.path(rel), out, 0o644); err != nil {
-			return changed, err
-		}
-		changed = true
-	}
-	return changed, nil
+	return len(c.Files) > 0, o.commit(c)
 }
 
 // UndoAll undoes every tool it can, and names those it changed.

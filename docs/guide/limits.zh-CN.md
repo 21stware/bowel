@@ -8,7 +8,7 @@
 | --- | --- |
 | 网关模式 | Windows、Android。Windows 上要按网卡分别打开转发、给防火墙加规则，都需要在 Windows 上试过再做，所以界面上不提供 |
 | 开发工具（终端、Git、Docker） | Windows、Android。Windows 上「下载源」（npm、pip、Go、Cargo）可以用，其余不显示。Linux 上 Docker 只支持 Colima，系统自己的 dockerd 还不支持 |
-| 测下载 | Android 和命令行都没有自己点的「测下载」；见[测下载](routes.zh-CN.md#测下载) |
+| 测下载 | 命令行没有自己点的「测下载」；见[测下载](routes.zh-CN.md#测下载) |
 | MCP 服务器、命令行和 `bowel daemon` | Android |
 | 用摄像头扫描二维码 | Windows、Linux。扫描屏幕上的二维码和读取图片文件可以代替 |
 | 扫描屏幕上的二维码 | Android。Linux 上需要装有 grim、spectacle、gnome-screenshot、maim、scrot 或 ImageMagick 中的一个 |

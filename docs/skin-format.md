@@ -1,12 +1,12 @@
 # Skin packs
 
-A skin is data, not code. Each skin is a folder, `skins/<id>/`, holding one `skin.json` and the images it names. The desktop (Go) and the phones (Flutter) read the same file and draw it with the same small vocabulary of shapes. The apps ship a few packs built in (`go:embed`; Flutter assets). The rest are downloaded from the gallery and can be installed and removed in the app, with no app release.
+A skin is data, not code. Each skin is a folder, `skins/<id>/`, holding one `skin.json` and the images it names. The Go app, on the desktop and on Android, and the iOS app (Flutter) read the same file and draw it with the same small vocabulary of shapes. The apps ship a few packs built in (`go:embed`; Flutter assets). The rest are downloaded from the gallery and can be installed and removed in the app, with no app release.
 
 This page is the contract. The Go renderer, the Flutter renderer, the checker and the gallery all follow it, and anyone writing a skin, an agent or a person, needs nothing else. `skins/christmas/skin.json` is the reference: it uses nearly every feature. `skins/paper/skin.json` is the smallest real pack.
 
 ## Changes
 
-What the engines (`internal/skinpack` on the desktop, `lib/skin/` on the phone) settled while porting the built-in skins. Where this list and the sections below disagree, this list wins.
+What the engines (`internal/skinpack` in the Go app, `lib/skin/` in the Flutter app) settled while porting the built-in skins. Where this list and the sections below disagree, this list wins.
 
 Conventions the spec left open:
 
@@ -354,7 +354,7 @@ Targets are fixed by the app. These are the places that call `snowCap` and `gift
 | `status-pill` | the title bar's status pill | 999 (capsule) |
 | `round-button` | every round button (`ui.go`'s button builder) | 999 |
 | `primary-button` | the primary round button, drawn after `round-button`'s items | 999 |
-| `tab-bar` | the phone's own bottom tab bar, which Flutter draws on Android; the desktop has none. New: packs that use it set `minApp` to the release that ships it | 0 |
+| `tab-bar` | the Flutter app's own bottom tab bar; the Go app, Android's included, draws no `tab-bar` items. New: packs that use it set `minApp` to the release that ships it | 0 |
 
 `adorn` keys use these names, for example `"tab-track": [ … ]`. Items there draw in the control's box. `$radius` is its corner radius, and `$w` and `$h` are its size. A new target is an app change, listed here with the `minApp` that has it.
 

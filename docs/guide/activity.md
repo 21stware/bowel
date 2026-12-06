@@ -36,13 +36,13 @@ While Bowel is not taking over, only apps pointed at its port show up here, and 
 - The route group: All routes or one group.
 - The App and Network (TCP, UDP) menus on the right.
 
-On Android: the search box (which also takes `host:`, `route:` and `node:`), and under it a row for the status (Blocked appears once something was blocked), the route, the protocol and the order.
+On a phone, the search box is at the bottom, within the thumb's reach, and takes the same words. Filter beside it opens a sheet with the status and the fields (node, route group, rule, app, source, network, host), each value with its count; a field can be turned into "is not". The conditions chosen show above the search, and a tap removes one.
 
-**Sorting.** On a computer, click a column's title: app, target, rule, route · exit, rate, down, up and time all sort, numbers largest first. On Android, By time, By speed or By traffic.
+**Sorting.** On a computer, click a column's title: app, target, rule, route · exit, rate, down, up and time all sort, numbers largest first. On a phone, choose Sort and Order (descending or ascending) in the Filter sheet.
 
-**Pausing.** While it updates live the head says Live; ❙❙ Pause holds the moment so you can read it, and ▶ Resume goes on. On Android it is the pause button beside the search box.
+**Pausing.** While it updates live the head says Live; ❙❙ Pause holds the moment so you can read it, and ▶ Resume goes on. On a phone, tap Live at the bottom to pause, and again to resume.
 
-**Closing.** An active connection has a close button at the end of its row. Close filtered (Disconnect these on Android) closes every active connection the filters show, after a second click.
+**Closing.** An active connection has a close button at the end of its row. Close filtered (on a phone, the button in the line above the list) closes every active connection the filters show, after a second click.
 
 **Details.** Click a connection to open it: process, target and target IP, network, start time, the rule it met, the chain, the exit and the traffic; and for a failed one, the error.
 
@@ -63,7 +63,7 @@ Send via… in a connection's details adds a rule there and then:
 
 A connection with no domain gets a rule for its IP. Once the rule is added, the old connections are closed and reconnect the new way. These rules go into the group's Added by me service, where the Routes page can change or remove them; see [Route groups and nodes](routes.md#rules).
 
-On Android, "Send openai.com via…" in a connection's details lists the route groups.
+On a phone, tap a connection: the same details, Send via… included, open in a sheet from the bottom.
 
 While a provider's own config routes the traffic there is no Send via…; see [Providers](providers.md#a-complete-config-its-routing-or-only-its-nodes).
 
@@ -71,7 +71,7 @@ While a provider's own config routes the traffic there is no Send via…; see [P
 
 On a computer, the Core log tab is the output of the mihomo core, the last 2,000 lines. It can be searched, and narrowed to Debug, Info, Warning or Error. That choice only filters what is shown; how much the core writes is Log level under Settings › Core.
 
-On Android, switch the Activity tab to Logs; All and Warnings filter it, and Copy logs copies it, to paste when asking for help.
+On a phone, switch to Log at the top of Activity. Filter chooses the level (All, Debug, Info, Warning, Error); Export these N lines saves what is listed, to attach when asking for help; tap a line to see it whole and copy it.
 
 ### Devices
 

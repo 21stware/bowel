@@ -51,7 +51,7 @@ func TestSettingsWindow(t *testing.T) {
 		u := fixtureUI()
 		u.snap.Settings = settings.Defaults.Clone()
 		u.snap.ConfigPath = "/Users/me/Library/Application Support/bowel/core/config.yaml"
-		tt := ui.NewTesterWith(u.settingsView, 760, 560, ui.TesterOptions{Dark: dark})
+		tt := ui.NewTesterWith(u.settingsView, 760, 660, ui.TesterOptions{Dark: dark})
 		tt.Advance(time.Second)
 		if !tt.HasText("通用") || !tt.HasText("语言") || tt.HasText("混合端口") {
 			t.Fatalf("settings window opens on %q", tt.Texts())
@@ -109,7 +109,7 @@ func TestSettingsWindow(t *testing.T) {
 				t.Error("the switch did not put the menu bar's speed on two lines")
 			}
 		}
-		tt.SetSize(760, 560)
+		tt.SetSize(760, 660)
 		tt.Frame()
 
 		// A choice applies at once.
@@ -117,9 +117,8 @@ func TestSettingsWindow(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if err := tt.Click("warning"); err != nil {
-			t.Fatal(err)
-		}
+		// Five levels: a menu (optSelect), not segments.
+		choose(t, tt, "info", "warning")
 		tt.Frame()
 		if got := u.shownSettings().LogLevel; got != "warning" {
 			t.Errorf("log level %q after clicking warning", got)
@@ -237,7 +236,7 @@ func TestSettingsWindow(t *testing.T) {
 		if got := u.shownSettings().HealthInterval; got != 120 {
 			t.Errorf("health check interval %d after the window closed, want 120", got)
 		}
-		tt.SetSize(760, 560)
+		tt.SetSize(760, 660)
 		tt.Frame()
 
 		// Restoring the defaults keeps the ports.
@@ -248,6 +247,16 @@ func TestSettingsWindow(t *testing.T) {
 		b, ok := tt.AccessByRole(ui.RoleButton, "恢复默认")
 		if !ok {
 			t.Fatal("no restore button")
+		}
+		// The first press only asks for a second: nothing is reset yet.
+		tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+		tt.Frame()
+		if got := u.shownSettings(); got.LogLevel != "warning" {
+			t.Fatalf("one press reset the options: log %s", got.LogLevel)
+		}
+		b, ok = tt.AccessByRole(ui.RoleButton, "再按一次确认")
+		if !ok {
+			t.Fatal("the restore button does not ask to be pressed again")
 		}
 		tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
 		tt.Frame()
@@ -263,8 +272,9 @@ func TestSettingsWindow(t *testing.T) {
 func TestSettingsSections(t *testing.T) {
 	defer i18n.Set("zh")
 	want := map[string][]string{
-		"general":    {"开机启动", "静默启动"},
-		"inbound":    {"HTTP 端口", "SOCKS 端口", "允许的地址", "认证"},
+		"general":    {"语言", "开机启动", "全局快捷键"},
+		"look":       {"皮肤", "深浅色", "主题色", "边框", "皮肤动效"},
+		"inbound":    {"HTTP 端口", "SOCKS 端口", "允许局域网连接"},
 		"core":       {"进程匹配", "TLS 指纹", "出站网卡", "保活间隔", "自动测速间隔", "切换容差", "健康检查间隔"},
 		"dns":        {"Fake-IP 网段", "引导服务器", "备用服务器", "域名策略", "遵循规则", "Hosts", "清除 DNS 缓存"},
 		"sniffer":    {"域名嗅探", "覆盖目标地址", "QUIC", "跳过"},
@@ -277,7 +287,7 @@ func TestSettingsSections(t *testing.T) {
 		i18n.Set(lang)
 		u := fixtureUI()
 		u.snap.Settings = settings.Defaults.Clone()
-		tt := ui.NewTesterWith(u.settingsView, 760, 560, ui.TesterOptions{})
+		tt := ui.NewTesterWith(u.settingsView, 760, 660, ui.TesterOptions{})
 		tt.Advance(time.Second)
 		for _, sec := range settingsSections {
 			if err := tt.Click(sec.name()); err != nil {
@@ -304,7 +314,7 @@ func TestSettingsSections(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Settings = settings.Defaults.Clone()
 	u.snap.ControllerTCP = "127.0.0.1:53111"
-	tt := ui.NewTesterWith(u.settingsView, 760, 560, ui.TesterOptions{})
+	tt := ui.NewTesterWith(u.settingsView, 760, 660, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if err := tt.Click("外部控制"); err != nil {
 		t.Fatal(err)
@@ -651,6 +661,57 @@ func TestAboutProjectLinks(t *testing.T) {
 			}
 		case <-time.After(5 * time.Second):
 			t.Errorf("%s: %s opened nothing", c.lang, c.button)
+		}
+	}
+}
+
+// On Android the rows that cannot work there are not shown: no open at
+// login, starting hidden or global shortcut (mygo has none there), no
+// system proxy beside TUN and no device name (VpnService names it). Its
+// notification's speed is on until turned off. The desktop keeps them all.
+func TestSettingsAndroidRows(t *testing.T) {
+	t.Cleanup(func() { androidRows = onAndroid })
+	gone := map[string][]string{
+		"general": {"开机启动", "静默启动", "全局快捷键"},
+		"tun":     {"同时开系统代理", "网卡名"},
+	}
+	for _, android := range []bool{false, true} {
+		androidRows = android
+		u := fixtureUI()
+		u.snap.Settings = settings.Defaults.Clone()
+		u.snap.OpenAtLogin = true // 静默启动 shows under it
+		tt := ui.NewTesterWith(u.settingsView, 760, 2000, ui.TesterOptions{})
+		tt.Advance(time.Second)
+		for _, sec := range settingsSections {
+			if gone[sec.id] == nil {
+				continue
+			}
+			if err := tt.Click(sec.name()); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			for _, w := range gone[sec.id] {
+				if tt.HasText(w) == android {
+					t.Errorf("android %v: %s shows %q: %v", android, sec.id, w, tt.HasText(w))
+				}
+			}
+		}
+		if !android {
+			continue
+		}
+		if err := tt.Click("通用"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		title, _ := traySpeedLabel(runtime.GOOS)
+		sw, ok := tt.AccessByRole(ui.RoleSwitch, title)
+		if !ok || !sw.Checked {
+			t.Fatalf("the notification's speed switch: %+v %v", sw, ok)
+		}
+		tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
+		tt.Frame()
+		if s := u.shownSettings(); !s.NoNotifySpeed || s.TraySpeed {
+			t.Errorf("turned off: no notify speed %v, tray speed %v", s.NoNotifySpeed, s.TraySpeed)
 		}
 	}
 }

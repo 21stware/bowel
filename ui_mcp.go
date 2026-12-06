@@ -112,6 +112,34 @@ func (u *UI) mcpSection(c *ui.Context, p *pal, s settings.Settings) {
 }
 
 // mcpSnippet is a block of text to copy, with its button.
+// cmdSnippet is a command to paste into a terminal: one line that
+// scrolls sideways, all of it selected at a click, and copied with the
+// button beside it.
+func (u *UI) cmdSnippet(c *ui.Context, p *pal, key, title, desc, text string) {
+	optWide(c, p, title, desc, func() {
+		ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(8).AlignItems(ui.Center).Children(func() {
+			v := text
+			in := ui.TextInput(c.Key(key+"-line"), &v).ReadOnly(true).Label(title).
+				FontSize(11.5).Font("SF Mono, Menlo").TextColor(p.ink2).
+				Padding(7, 10).Radius(p.r(7)).Background(p.card).Border(1, p.hair).Grow(1).Basis(0).MinWidth(0)
+			// Pressed into, it selects the whole command, ready to copy: once
+			// the press is over, which would put the caret where it let go.
+			st := ui.Local(in, "focus", func() [2]bool { return [2]bool{} }) // focused, to select
+			if f := in.Focused(); f != st[0] {
+				st[0], st[1] = f, f
+			}
+			if st[1] && !in.Pressed() {
+				st[1] = false
+				in.SetTextSelection(0, len([]rune(text)))
+			}
+			btn(c.Key(key), p, i18n.T("复制", "Copy")).Shrink(0).OnClick(func() {
+				c.WriteClipboard(text)
+				u.settingsToast(i18n.T("已复制", "Copied ") + title)
+			})
+		})
+	})
+}
+
 func (u *UI) mcpSnippet(c *ui.Context, p *pal, key, title, desc, text string) {
 	optWide(c, p, title, desc, func() {
 		ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(8).AlignItems(ui.Start).Children(func() {

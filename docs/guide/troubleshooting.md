@@ -8,7 +8,7 @@ This page is ordered by the messages Bowel shows: copy the line you see and sear
 - **The tray or menu bar**: the grayed line in the menu.
 - **The command line**: at the end of the first line of `bowel status`; `bowel status --json` has `text` and `detail` under `issue`.
 - **A provider's error**: on that provider's row on the Providers page.
-- **Android**: the red or yellow line on the home card.
+- **Android**: on a phone, a chip on the controls at the bottom of the Control tab, with how many more there are; tap it for the list and their buttons. On a tablet or a phone on its side, the light at the top of the rail.
 
 ## Subscriptions and providers
 
@@ -211,19 +211,13 @@ A development build of your own, or a copy the system's package manager updates,
 
 ## Android
 
-When the VPN fails on Android, the home card says why.
+When the VPN fails on Android, the message shows where the others do: on a phone, the chip on the Control tab's controls; on a tablet, the light at the top of the rail.
 
-### Bowel no longer has permission to run a VPN.
+### The VPN permission was not given
 
-The system didn't let Bowel set up the VPN. Usually another VPN app (another proxy client included) was turned on later and took the system VPN, or Bowel's VPN permission was revoked in the system settings. Turn the other VPN off and turn Bowel's VPN on again; the system asks once more whether to allow it.
+Android's dialog asking whether Bowel may set up a VPN was declined. Turn takeover on again and allow it.
 
-### The core did not start in time.
-
-The VPN was set up, but the core wasn't ready within 30 seconds, so Bowel stopped. Turn it on again. If it keeps happening, see what the core wrote on the Logs page.
-
-### A line with Start TUN listening error
-
-The core couldn't use the VPN device the system gave it, so Bowel stops it rather than leave the phone's traffic with nowhere to go. The message is the core's own line. Turn the VPN off and on, and [open an issue](#what-to-attach-to-an-issue) with that line.
+Android also has one VPN at a time: when another VPN app (another proxy client or the Tailscale app included) is turned on, the system takes the VPN from Bowel and Bowel's takeover turns off. Turn the other VPN off and turn Bowel's on again.
 
 ### Other lines from the core
 
@@ -243,7 +237,7 @@ The full core log is:
 
 - On the desktop: the Core log tab of the Log page, which filters by level and searches. Set how detailed it is with Log level under Settings › Core; `debug` helps while you look into something.
 - On the command line: `bowel logs` shows the last 50 lines, `bowel logs -f` keeps printing, `bowel logs -f --level warning` shows only warnings and errors.
-- On Android: the Logs page.
+- On Android: Log on the Activity tab.
 
 ## What to attach to an issue
 

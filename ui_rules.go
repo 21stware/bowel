@@ -97,7 +97,7 @@ func (u *UI) routeExit(rv RouteView) string {
 // Safari is the WebKit process's connection, shared with other apps.
 func (u *UI) actRouteBtn(c *ui.Context, p *pal, cn Conn) {
 	mine, hasMine := u.ruleOf(cn)
-	btn(c.Key("route"), p, i18n.T("让它走…", "Send via…")).PopoverMenuButton(func(m *ui.Menu) {
+	btnChevron(c.Key("route"), p, i18n.T("让它走…", "Send via…"), false).Menu(func(m *ui.Menu) {
 		m.MaxWidth(340)
 		items := func(m *ui.Menu, r routes.UserRule) {
 			for _, rv := range u.snap.Routes {

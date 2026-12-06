@@ -358,8 +358,8 @@ func (r *stressReport) write() {
 	r.t.Logf("stress: %d frames, %d findings → %s", r.shots, len(r.found), filepath.Join(r.dir, "report.txt"))
 }
 
-// TestActivityEveryLanguage: the app filter's "all apps" is saved in the
-// language the interface showed, and keeps every connection in each.
+// TestActivityEveryLanguage: with no condition, every language keeps
+// every active connection.
 func TestActivityEveryLanguage(t *testing.T) {
 	defer i18n.Set("zh")
 	for _, lang := range i18n.Languages {
@@ -368,7 +368,7 @@ func TestActivityEveryLanguage(t *testing.T) {
 		tt := ui.NewTester(u.view, 1060, 760)
 		tt.Advance(time.Second)
 		if n := len(u.actFiltered()); n != 13 {
-			t.Errorf("%s: %d active connections show, want 13 (app filter %q)", lang, n, u.act.app)
+			t.Errorf("%s: %d active connections show, want 13 (conditions %+v)", lang, n, u.act.conds)
 		}
 		if !hasTextPart(tt, "registry-1.docker.io") {
 			t.Errorf("%s: the list is empty", lang)
@@ -424,7 +424,7 @@ func stressHome(r *stressReport, tag string, w, h int) {
 	tt := ui.NewTester(u.view, w, h)
 	tt.Advance(time.Second)
 	r.snap(tt, "home-"+tag, w, h)
-	for _, id := range []string{"hero", "map", "mode", "takeover", "routes", "speed", "apps", "events"} {
+	for _, id := range []string{"hero", "takeover", "map", "routes", "apps", "traffic"} {
 		u.home.x, u.home.sub = id, ""
 		tt.Frame()
 		tt.Advance(2 * time.Second)
@@ -442,7 +442,7 @@ func stressHome(r *stressReport, tag string, w, h int) {
 	last := ranked[len(ranked)-1].Display
 	// Wheel over the list just under its toolbar: a node's name may be
 	// the exit's too, and then Find lands on the header instead.
-	if box, ok := tt.Find(i18n.T("全部测速", "Test all")); ok {
+	if box, ok := tt.Find(i18n.T("测速", "Test")); ok {
 		for i := 0; i < 400 && !visible(tt, last, w, h); i++ {
 			tt.Wheel(box.X-120, box.Y+box.H+80, 0, 120) // under a row's height of the shortest list
 			tt.Advance(100 * time.Millisecond)

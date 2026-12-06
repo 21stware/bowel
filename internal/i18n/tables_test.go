@@ -16,7 +16,9 @@ import (
 
 // notShown are Chinese literals that are names, not words for people:
 // they stay Chinese in every language.
-var notShown = []string{"·自动"}
+// The phone's word swap (ui_phone_settings.go phoneWords) is data too: it
+// replaces words already translated.
+var notShown = []string{"·自动", "电脑", "手机", "電腦", "手機"}
 
 // skipFiles hold Chinese that is data or is translated elsewhere
 // (geo.Display has its own tables); provider/info.go has the words
@@ -37,7 +39,7 @@ func TestTablesCoverSource(t *testing.T) {
 		// every one of its place names.
 		rel = filepath.ToSlash(rel)
 		if d.IsDir() {
-			if strings.HasPrefix(d.Name(), ".") || d.Name() == "prototype" || d.Name() == "resources" || d.Name() == "scripts" {
+			if strings.HasPrefix(d.Name(), ".") || d.Name() == "prototype" || d.Name() == "third_party" || d.Name() == "resources" || d.Name() == "scripts" {
 				return filepath.SkipDir
 			}
 			return nil

@@ -23,7 +23,7 @@ func TestFirstLockAsks(t *testing.T) {
 	u := lockFixture()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	if err := tt.Click("出口锁定"); err != nil {
+	if err := chooseMore(tt, "出口锁定"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(time.Second)
@@ -52,7 +52,7 @@ func TestFirstLockCancel(t *testing.T) {
 	u := lockFixture()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	if err := tt.Click("出口锁定"); err != nil {
+	if err := chooseMore(tt, "出口锁定"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -76,7 +76,7 @@ func TestLaterLockIsAClick(t *testing.T) {
 	u.home.sub = "media"
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	if err := tt.Click("出口锁定"); err != nil {
+	if err := chooseMore(tt, "出口锁定"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -137,7 +137,7 @@ func TestFirstLockSaysProxyOnly(t *testing.T) {
 	u := lockFixture()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	if err := tt.Click("出口锁定"); err != nil {
+	if err := chooseMore(tt, "出口锁定"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(time.Second)

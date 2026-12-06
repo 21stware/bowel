@@ -50,15 +50,17 @@ Android 同一时间只能有一个 VPN，Bowel 开着时，官方的 Tailscale�
 
 ### 内置 Tailscale
 
-打开「设置 → Tailscale」。
+打开「设置 → Tailscale」，在「设备与数据」下面。
 
-1. **控制服务器**：填 Headscale 的地址，例如 `https://headscale.example.com`，http 也可以（没配 TLS 的 Headscale 也能接）。留空就用 Tailscale 官方的服务器。
-2. **MagicDNS 域名**：填了控制服务器后才有这一行，填 Headscale 配置里的 `base_domain`，例如 `tail.example.com`。Bowel 没法从节点那里知道这个域名，所以要手填；不填的话只能用 `100.x` 地址访问组网里的设备。这个域名不能是控制服务器的域名或它的上级，例如控制服务器是 `headscale.example.com` 时不能填 `example.com`，不然登录页也会被送进还没登录的节点（Headscale 自己也不让这样配）。
-3. **设备名**：在 tailnet 里显示的名字，留空是 `bowel-android`。
-4. 打开「内置 Tailscale」。要先开启 Bowel 的 VPN，并关掉官方 Tailscale App。
+1. 打开「内置 Tailscale」。要先开启 Bowel 的 VPN，并关掉官方 Tailscale App。打开后才显示下面这些行。
+2. **控制服务器**：填 Headscale 的地址，例如 `https://headscale.example.com`，http 也可以（没配 TLS 的 Headscale 也能接）。留空就用 Tailscale 官方的服务器。
+3. **MagicDNS 域名**：填了控制服务器后才有这一行，填 Headscale 配置里的 `base_domain`，例如 `tail.example.com`。Bowel 没法从节点那里知道这个域名，所以要手填；不填的话只能用 `100.x` 地址访问组网里的设备。这个域名不能是控制服务器的域名或它的上级，例如控制服务器是 `headscale.example.com` 时不能填 `example.com`，不然登录页也会被送进还没登录的节点（Headscale 自己也不让这样配）。
+4. **设备名**：在 tailnet 里显示的名字，留空是 `bowel-android`。
 5. 登录，二选一：
    - **用浏览器**：点「登录」→「打开登录链接」，按 Headscale 页面上说的，在服务器上注册这台设备。
-   - **用 auth key**：在「可选：不用浏览器登录」下填 auth key。先在 Headscale 上用 `headscale preauthkeys create` 生成一个，十六进制的和 `hskey-auth-…` 开头的都能用。key 只在第一次登录时用，之后登录状态保存在 Bowel 里，所以建议用一次性的 key。
+   - **用 auth key**：在「Auth key」里填一个 key。先在 Headscale 上用 `headscale preauthkeys create` 生成，十六进制的和 `hskey-auth-…` 开头的都能用。key 只在第一次登录时用，之后登录状态保存在 Bowel 里，所以建议用一次性的 key。
+
+「自动登录」默认打开：开 VPN 时自动连上 tailnet，不用每次点「登录」。
 
 登录后，`100.64.0.0/10`、`*.ts.net` 和填的 MagicDNS 域名下的名字，在三种模式下都走内置节点，其余流量照旧。Bowel 自己从 tailnet 里取订阅时也走它。
 

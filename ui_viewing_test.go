@@ -72,7 +72,7 @@ func TestPickerMarksOnlyTheRowsItDraws(t *testing.T) {
 	}
 	// Scrolled, it is other rows.
 	before := slices.Clone(v.pings)
-	tt.Scroll(700, 1000, 0, 4000)
+	tt.Scroll(700, 1000, 0, 4000) // over the group, right of the list
 	tt.Advance(time.Second)
 	v = u.seen["window"]
 	if n := len(v.pings); n < 5 || n > 40 || slices.Contains(v.pings, before[0]) {

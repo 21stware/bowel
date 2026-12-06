@@ -69,7 +69,7 @@ func (u *UI) bandwidthDialog(c *ui.Context, p *pal, r RouteView) {
 	h := &u.home
 	plan := h.bwPlan
 	ui.Modal(c.Key("bandwidth-dialog"), &h.bwOpen, func() {
-		ui.Column(c).Gap(12).Width(440).Children(func() {
+		ui.Column(c).Gap(12).Width(dialogW(c, 440)).Children(func() {
 			ui.Text(c, fmt.Sprintf(i18n.T("测%s的下载速度", "Test downloads on %s"), r.Name)).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(1)
 			if len(plan.Nodes) == 0 {
 				ui.Text(c, i18n.T("列表里的节点还没有测得通延迟的。先点「全部测速」，再来测下载。", "None of the nodes listed has answered a delay test yet. Click Test all first, then test downloads.")).FontSize(12).TextColor(p.mute)
