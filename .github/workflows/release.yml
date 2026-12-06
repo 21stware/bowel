@@ -152,8 +152,13 @@ jobs:
 
   macos:
     needs: check
+    name: macos ${{ matrix.arch }}
     # Compiling the Icon Composer app icon needs Xcode 26 or later.
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, amd64]
     steps:
       - uses: actions/checkout@v7
 
@@ -164,11 +169,11 @@ jobs:
       - name: Fetch the mihomo core and geo data
         env:
           GH_TOKEN: ${{ github.token }}
-          MIHOMO_SOURCE_DIR: dist
-        # Apple silicon and Intel: each app bundles the core of its own.
-        run: |
-          GOARCH=arm64 ./scripts/fetch-core.sh
-          GOARCH=amd64 ./scripts/fetch-core.sh
+          GOARCH: ${{ matrix.arch }}
+          # Only arm64 attaches the mihomo source archive so prepare-release.sh
+          # receives a single copy.
+          MIHOMO_SOURCE_DIR: ${{ matrix.arch == 'arm64' && 'dist' || '' }}
+        run: ./scripts/fetch-core.sh
 
       - name: Import the Developer ID certificate
         if: env.PUBLISH == 'true'
@@ -190,29 +195,33 @@ jobs:
       - name: Build, sign and notarize
         if: env.PUBLISH == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
           export NOTARY_KEY="$RUNNER_TEMP/AuthKey_$NOTARY_KEY_ID.p8"
+          trap 'rm -f "$NOTARY_KEY"' EXIT
           printf '%s' "$NOTARY_KEY_P8" > "$NOTARY_KEY"
-          ./scripts/release.sh
-          rm "$NOTARY_KEY"
+          ./scripts/release.sh "${{ matrix.arch }}"
 
       - name: Build without publishing
         if: env.PUBLISH != 'true'
-        run: go tool mygo build -platform darwin/arm64,darwin/amd64 -skip-notarize -sign - .
+        run: |
+          t0="$(date +%s)"
+          go tool mygo build -platform "darwin/${{ matrix.arch }}" -skip-notarize -sign - .
+          echo "timing: macos build (darwin/${{ matrix.arch }}, ad-hoc) $(( $(date +%s) - t0 ))s"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: macos
+          name: macos-${{ matrix.arch }}
           if-no-files-found: error
           path: |
-            build/darwin-*/bowel-*.dmg
-            build/darwin-*/bowel-*-darwin-*.tar.gz
-            build/darwin-*/bowel-*.delta
-            build/darwin-*/update-darwin-*.json
+            build/darwin-${{ matrix.arch }}/bowel-*.dmg
+            build/darwin-${{ matrix.arch }}/bowel-*-darwin-*.tar.gz
+            build/darwin-${{ matrix.arch }}/bowel-*.delta
+            build/darwin-${{ matrix.arch }}/update-darwin-*.json
             dist/mihomo-*-source.tar.gz
 
   desktop:
@@ -245,6 +254,7 @@ jobs:
 
       - name: Build
         env:
+          GH_TOKEN: ${{ github.token }}
           # Only a release signs updates: a run by hand publishes nothing.
           MYGO_UPDATER_PRIVATE_KEY: ${{ env.PUBLISH == 'true' && secrets.MYGO_UPDATER_PRIVATE_KEY || '' }}
         run: go tool mygo build -platform "${{ matrix.goos }}/${{ matrix.goarch }}" .
@@ -276,8 +286,16 @@ jobs:
   android:
     needs: check
     runs-on: ubuntu-latest
+    # Content-addressed mihomo/launcher/bridge artifacts are cached as OCI
+    # artifacts in GHCR so tag releases share them without the 7-day eviction
+    # or per-tag scope isolation of actions/cache.
+    permissions:
+      contents: read
+      packages: write
     env:
       VERSION: ${{ needs.check.outputs.version }}
+      ORAS_VERSION: 1.4.0
+      ORAS_SHA256: d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1
     steps:
       - uses: actions/checkout@v7
 
@@ -285,6 +303,87 @@ jobs:
         with:
           go-version-file: mobile/bridge/go.mod
           cache-dependency-path: mobile/bridge/go.sum
+
+      - name: Compute Android native cache keys
+        id: cache_keys
+        run: |
+          core_tag="$(./scripts/android-cache-key.sh core)"
+          bridge_tag="$(./scripts/android-cache-key.sh bridge)"
+          cache_repo="ghcr.io/${GITHUB_REPOSITORY,,}/android-cache"
+          echo "core_tag=$core_tag" >> "$GITHUB_OUTPUT"
+          echo "bridge_tag=$bridge_tag" >> "$GITHUB_OUTPUT"
+          echo "cache_repo=$cache_repo" >> "$GITHUB_OUTPUT"
+          echo "Android core cache:   $cache_repo:$core_tag"
+          echo "Android bridge cache: $cache_repo:$bridge_tag"
+          echo "--- core key metadata ---"
+          ./scripts/android-cache-key.sh core --describe | grep -v '^file '
+          echo "--- bridge key metadata ---"
+          ./scripts/android-cache-key.sh bridge --describe | grep -v '^file '
+
+      - name: Restore cached mihomo, launcher and bridge from GHCR
+        id: android_cache
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CACHE_REPO: ${{ steps.cache_keys.outputs.cache_repo }}
+          CORE_TAG: ${{ steps.cache_keys.outputs.core_tag }}
+          BRIDGE_TAG: ${{ steps.cache_keys.outputs.bridge_tag }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          archive="$RUNNER_TEMP/oras.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" \
+            "https://github.com/oras-project/oras/releases/download/v${ORAS_VERSION}/oras_${ORAS_VERSION}_linux_amd64.tar.gz"
+          echo "${ORAS_SHA256}  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP/bin" oras
+          rm -f "$archive"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+
+          core_hit=false
+          bridge_hit=false
+          ghcr_ready=false
+          if printf '%s' "$GH_TOKEN" | oras login ghcr.io -u "$GITHUB_ACTOR" --password-stdin; then
+            ghcr_ready=true
+          else
+            echo "::warning::Could not log in to ghcr.io; building Android native artifacts without OCI cache"
+          fi
+
+          app="mobile/flutter/android/app"
+          mkdir -p "$app/libs" "$app/src/main/jniLibs"
+          if [ "$ghcr_ready" = true ]; then
+            t0="$(date +%s)"
+            out="$RUNNER_TEMP/android-core-pull"
+            mkdir -p "$out"
+            if oras pull "${CACHE_REPO}:${CORE_TAG}" -o "$out" && [ -s "$out/android-core.tar.zst" ] && \
+               tar -I 'zstd -d' -xf "$out/android-core.tar.zst" -C "$app"; then
+              if [ -s "$app/src/main/jniLibs/arm64-v8a/libmihomo.so" ] && \
+                 [ -s "$app/src/main/jniLibs/arm64-v8a/liblauncher.so" ] && \
+                 [ -s "$app/src/main/jniLibs/armeabi-v7a/libmihomo.so" ] && \
+                 [ -s "$app/src/main/jniLibs/armeabi-v7a/liblauncher.so" ]; then
+                chmod +x \
+                  "$app/src/main/jniLibs/arm64-v8a/libmihomo.so" \
+                  "$app/src/main/jniLibs/arm64-v8a/liblauncher.so" \
+                  "$app/src/main/jniLibs/armeabi-v7a/libmihomo.so" \
+                  "$app/src/main/jniLibs/armeabi-v7a/liblauncher.so"
+                core_hit=true
+              fi
+            fi
+            echo "timing: android core cache restore $(( $(date +%s) - t0 ))s (hit=$core_hit)"
+
+            t0="$(date +%s)"
+            out="$RUNNER_TEMP/android-bridge-pull"
+            mkdir -p "$out"
+            if oras pull "${CACHE_REPO}:${BRIDGE_TAG}" -o "$out" && [ -s "$out/android-bridge.tar.zst" ] && \
+               tar -I 'zstd -d' -xf "$out/android-bridge.tar.zst" -C "$app"; then
+              if [ -s "$app/libs/bridge.aar" ]; then
+                bridge_hit=true
+              fi
+            fi
+            echo "timing: android bridge cache restore $(( $(date +%s) - t0 ))s (hit=$bridge_hit)"
+          fi
+
+          echo "ghcr_ready=$ghcr_ready" >> "$GITHUB_OUTPUT"
+          echo "core_hit=$core_hit" >> "$GITHUB_OUTPUT"
+          echo "bridge_hit=$bridge_hit" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v6
         with:
@@ -296,7 +395,18 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-linux-${{ hashFiles('mobile/flutter/android/**/*.gradle*', 'mobile/flutter/android/gradle/wrapper/gradle-wrapper.properties', 'mobile/flutter/pubspec.lock') }}
+          restore-keys: |
+            gradle-linux-
+
       - name: Install the NDK that mobile/android/build.sh pins
+        if: steps.android_cache.outputs.core_hit != 'true' || steps.android_cache.outputs.bridge_hit != 'true'
         run: |
           ndk="$(sed -n 's/^NDK_VERSION=//p' mobile/android/build.sh)"
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" >/dev/null
@@ -307,6 +417,7 @@ jobs:
         run: ./scripts/fetch-core.sh
 
       - name: Install gomobile
+        if: steps.android_cache.outputs.bridge_hit != 'true'
         working-directory: mobile/bridge
         run: |
           version="$(go list -m -f '{{.Version}}' golang.org/x/mobile)"
@@ -314,7 +425,51 @@ jobs:
           gomobile init
 
       - name: Build mihomo, the launcher and the bridge
-        run: ./mobile/android/build.sh
+        if: steps.android_cache.outputs.core_hit != 'true' || steps.android_cache.outputs.bridge_hit != 'true'
+        run: |
+          if [ "${{ steps.android_cache.outputs.core_hit }}" != true ]; then
+            ./mobile/android/build.sh core
+          fi
+          if [ "${{ steps.android_cache.outputs.bridge_hit }}" != true ]; then
+            ./mobile/android/build.sh bridge
+          fi
+
+      - name: Save Android native cache to GHCR
+        if: steps.android_cache.outputs.ghcr_ready == 'true' && (steps.android_cache.outputs.core_hit != 'true' || steps.android_cache.outputs.bridge_hit != 'true')
+        env:
+          CACHE_REPO: ${{ steps.cache_keys.outputs.cache_repo }}
+          CORE_TAG: ${{ steps.cache_keys.outputs.core_tag }}
+          BRIDGE_TAG: ${{ steps.cache_keys.outputs.bridge_tag }}
+        run: |
+          app="mobile/flutter/android/app"
+          push_cache() {
+            local name="$1" tag="$2" archive="$3"
+            shift 3
+            local t0 stage
+            t0="$(date +%s)"
+            stage="$RUNNER_TEMP/android-${name}-push"
+            mkdir -p "$stage"
+            tar -I 'zstd -T0 -3' -cf "$stage/$archive" -C "$app" "$@"
+            (
+              cd "$stage"
+              oras push \
+                --artifact-type application/vnd.21stware.bowel.android-cache.v1 \
+                --annotation "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+                "${CACHE_REPO}:${tag}" \
+                "${archive}:application/zstd"
+            ) || echo "::warning::Failed to push ${CACHE_REPO}:${tag} to GHCR"
+            echo "timing: android $name cache save $(( $(date +%s) - t0 ))s"
+          }
+          if [ "${{ steps.android_cache.outputs.core_hit }}" != true ]; then
+            push_cache core "$CORE_TAG" android-core.tar.zst \
+              src/main/jniLibs/arm64-v8a/libmihomo.so \
+              src/main/jniLibs/arm64-v8a/liblauncher.so \
+              src/main/jniLibs/armeabi-v7a/libmihomo.so \
+              src/main/jniLibs/armeabi-v7a/liblauncher.so
+          fi
+          if [ "${{ steps.android_cache.outputs.bridge_hit }}" != true ]; then
+            push_cache bridge "$BRIDGE_TAG" android-bridge.tar.zst libs/bridge.aar
+          fi
 
       - name: Install the release key
         if: env.PUBLISH == 'true'
@@ -336,10 +491,12 @@ jobs:
       - name: Build the app
         working-directory: mobile/flutter
         run: |
+          t0="$(date +%s)"
           # One APK per ABI, so a phone does not download a TV box's libraries.
           # The arm64 one keeps the name the app's update check and the site look for.
           flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 \
             --build-name="$VERSION" --build-number="$GITHUB_RUN_NUMBER"
+          echo "timing: android flutter build apk $(( $(date +%s) - t0 ))s"
           mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "bowel-$VERSION-android-arm64.apk"
           mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "bowel-$VERSION-android-armv7.apk"
 
@@ -651,3 +808,18 @@ jobs:
           git add bucket/bowel.json
           # To the branch the bucket was made with: BucketTemplate's is master.
           git diff --cached --quiet || { git commit -m "bowel $VERSION" && git push origin HEAD; }
+
+  timing:
+    if: ${{ !cancelled() }}
+    needs: [check, macos, desktop, android, ios, publish, docker, linux-repos, homebrew, mcp-registry, aur, winget, scoop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Summarize job and step timings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release-timing.sh
