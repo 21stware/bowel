@@ -170,6 +170,10 @@ type App struct {
 	// winShown is whether the main window is shown, kept from its events
 	// for goroutines that may not wait on the main thread to ask.
 	winShown atomic.Bool
+	// away is whether a phone's app is in the background (app_android.go):
+	// its frames stop there, and so do the polls only the window needs,
+	// while the VPN keeps the process running. Never set on desktops.
+	away atomic.Bool
 	// hk is the global shortcut that shows and hides it (app_hotkey.go).
 	hk       hotkeyState
 	tray     *mygo.Tray
@@ -602,14 +606,42 @@ func (a *App) loop() {
 	defer fast.Stop()
 	defer slow.Stop()
 	a.refresh()
+	last := time.Now()
 	for {
 		select {
 		case <-fast.C:
+			// In a phone's background nothing shows what a refresh reads:
+			// the jobs it runs (scheduled downloads, the lock's fallback)
+			// still come, less often. Coming back refreshes at once
+			// (setAway).
+			if a.away.Load() && time.Since(last) < awayRefreshEvery {
+				continue
+			}
+			last = time.Now()
 			a.refresh()
 		case <-slow.C:
 			a.autoUpdate()
 			a.locateExits(false)
 		}
+	}
+}
+
+// awayRefreshEvery is how often loop refreshes while a phone's app is in
+// the background.
+const awayRefreshEvery = 30 * time.Second
+
+// setAway follows a phone's app into the background and back (Power's
+// suspend and resume, app_android.go). Away, the window counts as hidden,
+// so the monitor polls as for a hidden window and the window's own tests
+// stop; back, everything is read at once rather than at the next turn.
+func (a *App) setAway(away bool) {
+	if a.away.Swap(away) == away {
+		return
+	}
+	a.winShown.Store(!away)
+	if !away {
+		a.mon.Wake()
+		go a.refresh()
 	}
 }
 
