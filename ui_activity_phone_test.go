@@ -27,14 +27,14 @@ func TestActivityPhone(t *testing.T) {
 			t.Errorf("phone activity lacks %q: %q", want, tt.Texts())
 		}
 	}
-	// The tools are at the bottom: the search's row under the list, the
-	// sources under that, the whole of it inside the page.
+	// The sources are the head's tabs, over the result's line; the tools
+	// are at the bottom, the search's row under the list, inside the page.
+	src, _ := tt.Find("连接")
 	head, _ := tt.Find("个活跃连接")
 	row, _ := tt.Find("registry-1.docker.io:443")
 	filter, _ := tt.Find("筛选")
-	src, _ := tt.Find("连接")
-	if !(head.Y < row.Y && row.Y+row.H <= filter.Y && filter.Y < src.Y && src.Y+src.H <= H) {
-		t.Errorf("not head %v < row %v < 筛选 %v < 连接 %v ≤ %d", head, row, filter, src, H)
+	if !(src.Y+src.H <= head.Y && head.Y < row.Y && row.Y+row.H <= filter.Y && filter.Y+filter.H <= H) {
+		t.Errorf("not 连接 %v < head %v < row %v < 筛选 %v ≤ %d", src, head, row, filter, H)
 	}
 	if filter.Y < H/2 {
 		t.Errorf("筛选 at %v is not at the bottom", filter)

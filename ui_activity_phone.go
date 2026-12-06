@@ -16,9 +16,9 @@ import (
 
 // The activity page at a phone's width (onPhone): one column, rows of two
 // lines a finger can tap, what a desktop row opens into in a sheet. The top
-// holds the title and the numbers; what is done sits at the bottom, over
-// the tab bar, in the thumb's reach: the conditions in force, the search,
-// 筛选, 测试, 实时, and 连接 / 日志 / 设备. Everything the desktop's page
+// holds the title, the numbers and 连接 / 日志 / 设备 as tabs; what is done
+// sits at the bottom, over the tab bar, in the thumb's reach: the
+// conditions in force, the search, 筛选, 测试 and 实时. Everything the desktop's page
 // does has its place: the filter by field, the status, level and online
 // views and the sort (the filter sheet), the address tester (a sheet),
 // 全部断开, 导出 and 清除筛选 (the result's line).
@@ -44,10 +44,10 @@ func (u *UI) actPhonePage(c *ui.Context, p *pal) {
 	default:
 		s = u.actPhoneConnSrc()
 	}
-	// The head is what is seen: the title and the numbers. What is done
-	// is at the bottom, over the tab bar, where the thumb is: the filter's
-	// conditions, the search and its tools, then 连接 / 日志 / 设备. The
-	// list takes the room between, so the bottom never covers it.
+	// The head is what is seen: the title, the numbers and the tabs. What
+	// is done is at the bottom, over the tab bar, where the thumb is: the
+	// filter's conditions, the search and its tools. The list takes the
+	// room between, so the bottom never covers it.
 	ui.Column(c.Key("act-phone")).Fill().OnUnmount(func() {
 		a.open, a.logOpen, a.pop, a.testSheet = "", 0, false, false
 	}).Children(func() {
@@ -138,13 +138,64 @@ func (u *UI) actPhoneHead(c *ui.Context, p *pal, result func()) {
 			}
 			sub = fmt.Sprintf(i18n.T("%d / %d 台设备在线 · ", "%d / %d devices online · "), on, len(u.snap.Devices)) + sub
 		}
-		ui.Text(c, sub).FontSize(13).FontFeatures("tnum").TextColor(p.mute).NoWrap().Ellipsis("…").Margin(0, 0, 8, 0)
-		result()
+		ui.Text(c, sub).FontSize(13).FontFeatures("tnum").TextColor(p.mute).NoWrap().Ellipsis("…").Margin(0, 0, space1, 0)
+		u.actPhoneTabs(c, p)
+	})
+	// What the tab shows, in a line over its list: how many, and what can
+	// be done with them.
+	ui.Column(c).Padding(space3, actPhonePad, 0, actPhonePad).Children(result)
+}
+
+// actPhoneTabs are 连接 / 日志 / 设备 as the head's tabs: words, the one
+// open in ink over a bar of the accent sitting on the head's line, the
+// others quieter. The bar slides to the tab chosen.
+func (u *UI) actPhoneTabs(c *ui.Context, p *pal) {
+	a := &u.act
+	ids, labels := []string{"conns", "logs"}, []string{i18n.T("连接", "Connections"), i18n.T("日志", "Log")}
+	if gatewaySupported() {
+		on := 0
+		for _, d := range u.snap.Devices {
+			if d.Online {
+				on++
+			}
+		}
+		ids, labels = append(ids, "devices"), append(labels, fmt.Sprintf(i18n.T("设备 %d", "Devices %d"), on))
+	}
+	cur := "conns"
+	switch {
+	case a.logTab:
+		cur = "logs"
+	case a.devTab:
+		cur = "devices"
+	}
+	ui.Row(c.Key("act-src")).Gap(space1).Margin(0, -space2).Role(ui.RoleTabList).Children(func() {
+		for i, id := range ids {
+			sel := id == cur
+			b := ui.ButtonBase(c.Key("tab:"+id)).Column().AlignItems(ui.Center).Justify(ui.End).Height(phoneTap).Padding(0, space2).
+				Role(ui.RoleTab).AccessSelected(sel).Label(labels[i])
+			picked(b, p, sel).OnClick(func() {
+				if !sel {
+					a.logTab, a.devTab, a.pop = id == "logs", id == "devices", false
+				}
+			}).Children(func() {
+				w, col := 500, p.mute
+				if sel {
+					w, col = 700, p.ink
+				} else if b.Pressed() {
+					col = p.ink2
+				}
+				p.word(c, labels[i]).FontSize(16).FontWeight(w).TextColor(col).NoWrap().Grow(1).Padding(space2, 0, 0, 0).AlignSelf(ui.Center)
+				bar := ui.Box(c).Height(3).FillWidth().Radius(p.r(2)).Margin(space1, 0, -1, 0)
+				if sel {
+					bar.Background(p.accentLine)
+				}
+			})
+		}
 	})
 }
 
-// actPhoneDock is the bottom of the page: the conditions in force, the
-// search with 筛选, 测试 and 实时, and the three sources.
+// actPhoneDock is the bottom of the page: the conditions in force, and the
+// search with 筛选, 测试 and 实时.
 func (u *UI) actPhoneDock(c *ui.Context, p *pal, s *actSrc) {
 	a := &u.act
 	ui.Column(c.Key("act-dock")).Shrink(0).Background(p.paper).BorderWidth(1, 0, 0, 0).BorderColor(p.hair).Padding(8, 0, 8, 0).Gap(8).Children(func() {
@@ -223,28 +274,6 @@ func (u *UI) actPhoneDock(c *ui.Context, p *pal, s *actSrc) {
 					Transition(actDockFade).OnClick(func() { a.testSheet = true })
 			}
 			u.actPhoneLive(c, p)
-		})
-		ids, labels := []string{"conns", "logs"}, []string{i18n.T("连接", "Connections"), i18n.T("日志", "Log")}
-		if gatewaySupported() {
-			on := 0
-			for _, d := range u.snap.Devices {
-				if d.Online {
-					on++
-				}
-			}
-			ids, labels = append(ids, "devices"), append(labels, fmt.Sprintf(i18n.T("设备 %d", "Devices %d"), on))
-		}
-		cur := "conns"
-		switch {
-		case a.logTab:
-			cur = "logs"
-		case a.devTab:
-			cur = "devices"
-		}
-		ui.Column(c).Padding(0, actPhonePad).Children(func() {
-			phoneSeg(c.Key("act-src"), p, ids, labels, cur, false, func(id string) {
-				a.logTab, a.devTab, a.pop = id == "logs", id == "devices", false
-			})
 		})
 	})
 }
