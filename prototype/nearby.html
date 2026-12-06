@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<title>Bowel · 附近的 Bowel 原型</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f6f4ef; --card: #fbfaf7; --sheet: #fdfcf9;
+  --ink: #151413; --ink-2: #3b3936; --mute: #8b877e; --faint: #c2bdb2;
+  --hair: rgba(21,20,19,.11); --hair-2: rgba(21,20,19,.06); --hover: rgba(21,20,19,.035);
+  --accent: #6b9a10; --on-accent: #10140a;
+  --signal: #e2462b; --good: #2c9a5a; --warn: #cf8a12;
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", system-ui, sans-serif;
+  --desk: radial-gradient(120% 100% at 30% 0%, #d8d3c8 0%, #b9b3a6 100%);
+  --motion: cubic-bezier(.32,.86,.22,1);
+  font: 13px/1.45 var(--sans);
+  -webkit-font-smoothing: antialiased;
+}
+:root.dark {
+  color-scheme: dark;
+  --paper: #141413; --card: #1d1c1a; --sheet: #1f1e1c;
+  --ink: #f1eee7; --ink-2: #cfcbc2; --mute: #8e8a81; --faint: #4f4c46;
+  --hair: rgba(241,238,231,.11); --hair-2: rgba(241,238,231,.06); --hover: rgba(241,238,231,.04);
+  --accent: #a4d04a; --on-accent: #10140a;
+  --signal: #ff5a3c; --good: #3fc07a; --warn: #f0a630;
+  --desk: radial-gradient(120% 100% at 30% 0%, #34312c 0%, #191816 100%);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--desk); color: var(--ink); overflow: hidden; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; text-align: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+.kicker { font-size: 10.5px; font-weight: 600; letter-spacing: .14em; color: var(--mute); white-space: nowrap; }
+.stage { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; }
+.slot { position: absolute; top: 18px; width: 660px; height: 700px; }
+.slot.a { left: 40px; } .slot.b { left: 740px; }
+.cap { height: 26px; color: rgba(21,20,19,.62); font-size: 12px; font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
+.dark .cap { color: rgba(241,238,231,.55); }
+.cap b { font-size: 14px; color: rgba(21,20,19,.85); }
+.dark .cap b { color: rgba(241,238,231,.85); }
+.cap .seg { margin-left: auto; }
+.frame { position: absolute; top: 34px; }
+
+.btn { padding: 7px 13px; border-radius: 999px; font-weight: 700; font-size: 13px; box-shadow: inset 0 0 0 1.5px var(--ink); white-space: nowrap; transition: transform .15s var(--motion), background .2s; }
+.btn:active { transform: scale(.97); }
+.btn.solid { background: var(--accent); color: var(--on-accent); box-shadow: none; }
+.btn:hover { background: var(--hair-2); }
+.btn.solid:hover { background: color-mix(in srgb, var(--accent) 88%, var(--ink)); }
+.btn.sm { padding: 4px 11px; font-size: 12px; }
+.link { font-size: 12px; font-weight: 600; color: var(--mute); white-space: nowrap; }
+.link:hover { color: var(--ink); }
+.seg { display: inline-flex; background: var(--hair-2); border-radius: 8px; padding: 2px; }
+.seg button { padding: 3px 10px; border-radius: 6px; font-size: 12px; color: var(--mute); font-weight: 600; }
+.seg button.on { color: var(--ink); background: var(--sheet); box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 0 0 .5px var(--hair); }
+.qr { width: 96px; height: 96px; border-radius: 6px; box-shadow: 0 0 0 1px var(--hair); flex: none; }
+@keyframes swapIn { from { opacity: 0; transform: translateY(-8px) scale(.985); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes drop { from { transform: translateY(-100%); } }
+@keyframes rise { from { transform: translateY(100%); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes blink { from { opacity: .25; } }
+
+.wchip { display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 16%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); white-space: nowrap; }
+.wchip svg { width: 17px; height: 17px; }
+.wchip span { font-size: 11px; font-weight: 600; color: var(--mute); }
+.wchip b { font-size: 15px; font-weight: 800; letter-spacing: -.01em; }
+
+/* ---------- mac ---------- */
+.win { width: 640px; height: 640px; background: var(--paper); border-radius: 12px; overflow: hidden; box-shadow: 0 40px 90px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.2); display: flex; flex-direction: column; }
+.tbar { height: 44px; flex: none; display: flex; align-items: center; padding: 0 16px; position: relative; }
+.lights { display: flex; gap: 8px; }
+.lights i { width: 12px; height: 12px; border-radius: 50%; }
+.tbar .who { position: absolute; left: 0; right: 0; text-align: center; font-weight: 700; pointer-events: none; }
+.tbar .who small { color: var(--mute); font-weight: 500; margin-left: 6px; }
+.content { flex: 1; min-height: 0; overflow: auto; padding: 6px 26px 26px; position: relative; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 2px; }
+.head h2 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+.lede { color: var(--mute); font-size: 12.5px; margin: 0 0 10px; }
+.sec { margin-top: 16px; }
+.sec > .kicker { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.sec > .kicker .link { margin-left: auto; letter-spacing: 0; display: inline-flex; gap: 6px; align-items: center; }
+.box { border-radius: 11px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); }
+.row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; }
+.row .t { flex: 1; min-width: 0; }
+.row .t b { display: block; font-weight: 600; }
+.row .t small { display: block; font-size: 11.5px; color: var(--mute); margin-top: 1px; }
+.namefield { font: inherit; font-size: 12.5px; color: var(--ink); background: var(--hair-2); border: 0; border-radius: 6px; padding: 4px 8px; width: 170px; outline: none; }
+.spin { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--faint); border-top-color: var(--ink); animation: spin .8s linear infinite; flex: none; }
+.peer { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; animation: swapIn .4s var(--motion) both; }
+.peer + .peer { border-top: 1px solid var(--hair-2); }
+.dev { width: 34px; height: 34px; border-radius: 9px; background: var(--hair-2); display: grid; place-items: center; color: var(--ink-2); }
+.dev svg { width: 19px; height: 19px; }
+.peer b, .peer small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peer b { font-weight: 600; }
+.peer small { font-size: 11.5px; color: var(--mute); }
+.searching { padding: 14px; color: var(--mute); font-size: 12px; display: flex; gap: 8px; align-items: center; }
+.addr { padding: 9px 14px 11px; border-top: 1px dashed var(--hair); font-size: 11.5px; color: var(--mute); display: flex; gap: 8px; align-items: center; }
+.addr input { font: inherit; font-size: 12px; color: var(--ink); background: var(--hair-2); border: 0; border-radius: 6px; padding: 3px 8px; width: 130px; outline: none; }
+.qrrow { display: flex; gap: 16px; align-items: center; padding: 14px; }
+.qrrow .t b { display: block; font-weight: 600; font-size: 13.5px; }
+.qrrow .t p { margin: 3px 0 0; font-size: 11.5px; color: var(--mute); line-height: 1.5; }
+.pending { margin-top: 10px; padding: 10px 13px; border-radius: 10px; background: color-mix(in srgb, var(--warn) 13%, transparent); display: flex; gap: 10px; align-items: center; font-size: 12.5px; animation: swapIn .35s var(--motion) both; }
+.pending i { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); animation: blink .7s ease-in-out infinite alternate; flex: none; }
+.pending .link { margin-left: auto; }
+.inbox { position: absolute; inset: 44px 0 0 0; background: rgba(0,0,0,.16); display: none; place-items: start center; z-index: 5; }
+.inbox.show { display: grid; }
+.sheet { width: 440px; max-width: calc(100% - 28px); padding: 20px 22px 16px; border-radius: 0 0 14px 14px; background: var(--sheet); box-shadow: 0 30px 70px rgba(0,0,0,.28), 0 0 0 1px var(--hair); animation: drop .38s var(--motion) both; }
+.mact { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.from { display: flex; gap: 11px; align-items: center; }
+.from .dev { width: 38px; height: 38px; flex: none; }
+.from b { font-size: 15.5px; display: block; line-height: 1.25; }
+.from small { color: var(--mute); font-size: 11.5px; }
+.gets { margin: 12px 0 0; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--hair); }
+.gets div { display: grid; grid-template-columns: auto 1fr; gap: 10px; padding: 6px 11px; font-size: 12px; }
+.gets div + div { border-top: 1px solid var(--hair-2); }
+.gets span { color: var(--mute); }
+.gets b { text-align: right; }
+.gets em { font-style: normal; color: var(--good); font-weight: 600; }
+.keep { font-size: 11px; color: var(--mute); margin-top: 6px; }
+.chs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.ch { padding: 10px 11px 11px; border-radius: 11px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); display: grid; grid-template-columns: 14px 1fr; gap: 3px 9px; align-items: center; }
+.ch .rd { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); transition: box-shadow .3s var(--motion); }
+.ch.on .rd { box-shadow: inset 0 0 0 4.5px var(--ink); }
+.ch b { font-size: 14.5px; font-weight: 800; }
+.ch small { grid-column: 2; font-size: 11.2px; color: var(--mute); line-height: 1.42; }
+.ch.on { box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--sheet); }
+.toast { position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 16px); opacity: 0; background: var(--ink); color: var(--paper); padding: 8px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600; z-index: 30; pointer-events: none; transition: transform .38s var(--motion), opacity .2s; white-space: nowrap; }
+.toast.show { transform: translate(-50%, 0); opacity: 1; }
+.win { position: relative; }
+
+/* ---------- phone ---------- */
+.phone { width: 318px; height: 640px; border-radius: 48px; background: #0d0d0c; padding: 11px; box-shadow: 0 40px 90px rgba(0,0,0,.32), inset 0 0 0 1.5px #3a3936; }
+.screen { position: relative; width: 100%; height: 100%; border-radius: 38px; overflow: hidden; background: var(--paper); display: flex; flex-direction: column; }
+.island { position: absolute; top: 10px; left: 50%; width: 92px; height: 26px; margin-left: -46px; border-radius: 14px; background: #000; z-index: 40; }
+.sbar { height: 46px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 6px 28px 0; font-weight: 700; font-size: 13.5px; }
+.phead { padding: 2px 16px 4px; }
+.phead .top { display: flex; align-items: center; justify-content: space-between; }
+.phead .back { font-size: 13px; color: var(--mute); font-weight: 600; }
+.phead h2 { margin: 6px 0 0; font-size: 24px; letter-spacing: -.01em; }
+.pbody { flex: 1; min-height: 0; overflow: auto; padding: 4px 14px 24px; }
+.pbody .box { border-radius: 14px; }
+.pbody .sec { margin-top: 14px; }
+.pbody .namefield { width: 130px; }
+.pbody .peer { padding: 10px 12px; gap: 10px; }
+.bigscan { margin-top: 12px; width: 100%; display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 14px; background: var(--accent); color: var(--on-accent); }
+.bigscan svg { width: 26px; height: 26px; flex: none; }
+.bigscan b { display: block; font-size: 15px; }
+.bigscan small { display: block; font-size: 11.5px; opacity: .75; }
+.psheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; padding: 8px 16px 26px; border-radius: 22px 22px 0 0; background: var(--sheet); box-shadow: 0 -20px 50px rgba(0,0,0,.25); animation: rise .45s var(--motion) both; }
+.psheet .grab { width: 36px; height: 5px; border-radius: 3px; background: var(--faint); margin: 0 auto 12px; }
+.pscrim { position: absolute; inset: 0; background: rgba(0,0,0,.25); z-index: 19; animation: fade .3s both; }
+.psheet .chs { grid-template-columns: 1fr; gap: 6px; }
+.pact { display: grid; grid-template-columns: 1fr 1.6fr; gap: 8px; margin-top: 14px; }
+.pact .btn { text-align: center; padding: 11px 0; font-size: 14px; }
+.camera { position: absolute; inset: 0; z-index: 30; background: #111; color: #fff; display: grid; place-items: center; animation: fade .2s both; }
+.camera .fr { width: 190px; height: 190px; border-radius: 18px; box-shadow: 0 0 0 2px rgba(255,255,255,.85), 0 0 0 999px rgba(0,0,0,.35); display: grid; place-items: center; }
+.camera .fr .qr { width: 150px; height: 150px; opacity: .9; }
+.camera .cc { position: absolute; bottom: 70px; left: 0; right: 0; text-align: center; font-size: 13px; padding: 0 20px; }
+.camera .cc small { display: block; opacity: .6; font-size: 11.5px; margin-top: 3px; }
+.camera .x { position: absolute; top: 54px; left: 20px; font-size: 13px; font-weight: 600; color: #fff; }
+.phone.android { border-radius: 36px; }
+.phone.android .screen { border-radius: 27px; }
+.phone.android .island { width: 14px; height: 14px; margin-left: -7px; top: 14px; border-radius: 50%; }
+.phone.android .sbar { height: 40px; padding: 4px 22px 0; font-size: 12.5px; font-weight: 600; }
+.phone.android .phead .back { font-size: 18px; color: var(--ink); }
+.phone.android .bigscan, .phone.android .box { border-radius: 18px; }
+.navbar { position: absolute; left: 50%; bottom: 8px; width: 108px; height: 4px; margin-left: -54px; border-radius: 2px; background: var(--ink); opacity: .55; z-index: 25; }
+
+/* ---------- Android TV: laid out at 960×540, scaled into a 600px set ---------- */
+.tvframe { width: 600px; height: 344px; padding: 7px; border-radius: 8px; background: #0b0b0a; box-shadow: 0 40px 90px rgba(0,0,0,.32), inset 0 0 0 1.5px #2c2b29; }
+.tvscreen { width: 586px; height: 330px; overflow: hidden; border-radius: 2px; position: relative; background: var(--paper); }
+.tvui { position: absolute; left: 0; top: 0; width: 960px; height: 540px; transform: scale(.6104); transform-origin: 0 0; padding: 30px 46px; font-size: 22px; overflow: hidden; }
+.tvstand { width: 180px; height: 28px; margin: 0 auto; background: linear-gradient(#1c1b19, #0b0b0a); clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%); }
+.remote { margin: 14px auto 0; width: 420px; text-align: center; font-size: 11.5px; color: rgba(21,20,19,.6); line-height: 1.6; }
+.dark .remote { color: rgba(241,238,231,.55); }
+.remote kbd { font: inherit; font-weight: 700; padding: 0 5px; border-radius: 4px; box-shadow: inset 0 0 0 1px currentColor; }
+.remote .on { color: var(--accent); font-weight: 700; }
+.tvui .head h2 { font-size: 36px; }
+.tvui .wchip { padding: 10px 22px 10px 18px; gap: 12px; }
+.tvui .wchip svg { width: 30px; height: 30px; }
+.tvui .wchip span { font-size: 18px; }
+.tvui .wchip b { font-size: 30px; }
+.tvpage { transition: transform .45s var(--motion); }
+.tvhero { display: flex; align-items: center; gap: 44px; margin: 34px 0 0 20px; height: 340px; }
+.tvhero .qr { width: 300px; height: 300px; }
+.tvhero b { display: block; font-size: 32px; line-height: 1.3; letter-spacing: -.01em; max-width: 440px; }
+.tvhero small { display: block; font-size: 21px; color: var(--mute); margin-top: 10px; }
+.tvshare { margin-top: 34px; }
+.tvshare h3 { margin: 0 0 16px; font-size: 28px; display: flex; align-items: baseline; gap: 16px; }
+.tvshare h3 span { font-size: 18px; color: var(--mute); font-weight: 600; }
+.tvshare .pending { margin: 0 0 14px; font-size: 20px; padding: 14px 20px; border-radius: 14px; }
+.tvshare .pending i { width: 12px; height: 12px; }
+.tvui .searching { font-size: 18px; padding: 8px 4px; }
+.tvf { transition: transform .25s var(--motion), background .2s, color .2s, box-shadow .2s; }
+.tvf.f { background: var(--ink) !important; color: var(--paper) !important; transform: scale(1.03); box-shadow: 0 12px 30px rgba(0,0,0,.25) !important; }
+.tvf.f small, .tvf.f .go { color: color-mix(in srgb, var(--paper) 70%, transparent) !important; }
+.tvf.f .dev { background: rgba(255,255,255,.14); color: var(--paper); }
+.tvpeer { width: 100%; display: flex; align-items: center; gap: 14px; padding: 14px 20px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); margin-bottom: 10px; }
+.tvpeer .dev { width: 46px; height: 46px; border-radius: 12px; flex: none; }
+.tvpeer .dev svg { width: 26px; height: 26px; }
+.tvpeer > span:nth-child(2) { flex: 1; min-width: 0; }
+.tvpeer b { display: block; font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tvpeer small { color: var(--mute); font-size: 16px; display: block; }
+.tvpeer .go { font-size: 18px; font-weight: 700; color: var(--mute); flex: none; }
+.tvsearch { padding: 8px 18px; border-radius: 999px; font-size: 17px; font-weight: 700; color: var(--ink-2); box-shadow: inset 0 0 0 1.5px var(--faint); }
+.tvdlg { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center; animation: fade .3s both; z-index: 5; }
+.tvdlg .in { width: 800px; padding: 30px 36px 28px; border-radius: 26px; background: var(--sheet); box-shadow: 0 40px 100px rgba(0,0,0,.4); animation: swapIn .35s var(--motion) both; display: grid; grid-template-columns: 1fr 300px; gap: 0 32px; }
+.tvdlg .from { grid-column: 1 / -1; margin-bottom: 18px; }
+.tvdlg .from .dev { width: 58px; height: 58px; border-radius: 14px; }
+.tvdlg .from .dev svg { width: 32px; height: 32px; }
+.tvdlg .from b { font-size: 30px; }
+.tvdlg .from small { font-size: 18px; }
+.tvdlg .gets { margin: 0; border-radius: 14px; }
+.tvdlg .gets div { font-size: 18px; padding: 9px 16px; }
+.tvdlg .keep { font-size: 16px; margin-top: 10px; }
+.tvbtns { display: flex; flex-direction: column; gap: 12px; }
+.tvb { padding: 14px 20px; border-radius: 16px; background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); }
+.tvb b { display: block; font-size: 24px; }
+.tvb small { display: block; font-size: 15px; color: var(--mute); margin-top: 2px; }
+
+/* ---------- demo ---------- */
+.demo { position: absolute; left: 40px; bottom: 22px; display: flex; gap: 14px; align-items: center; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, var(--sheet) 88%, transparent); box-shadow: 0 10px 30px rgba(0,0,0,.14), 0 0 0 1px var(--hair); font-size: 12px; color: var(--mute); }
+.demo label { display: flex; gap: 8px; align-items: center; }
+.notes { position: absolute; left: 440px; right: 40px; bottom: 18px; font-size: 11.5px; line-height: 1.5; color: rgba(21,20,19,.66); columns: 2; column-gap: 28px; }
+.dark .notes { color: rgba(241,238,231,.6); }
+.notes b { color: rgba(21,20,19,.88); }
+.dark .notes b { color: rgba(241,238,231,.88); }
+.notes p { margin: 0 0 4px; break-inside: avoid; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="slot a" id="slot-a"></div>
+  <div class="slot b" id="slot-b"></div>
+  <div class="demo">
+    <label>外观 <span class="seg" id="segDark"><button data-dark="0" class="on">浅色</button><button data-dark="1">深色</button></span></label>
+    <button class="link" id="reset">重来 ↺</button>
+  </div>
+  <div class="notes" id="notes"></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const ic = (p) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I = {
+  laptop: ic(`<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>`),
+  desk: ic(`<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M9 20h6M12 16v4"/>`),
+  phone: ic(`<rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/>`),
+  tv: ic(`<rect x="2.5" y="4" width="19" height="13" rx="1.5"/><path d="M8 21h8M12 17v4"/>`),
+  scan: ic(`<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/>`),
+  wifi: ic(`<path d="M2.5 9a14 14 0 0 1 19 0"/><path d="M5.5 12.5a9.5 9.5 0 0 1 13 0"/><path d="M8.7 15.8a5 5 0 0 1 6.6 0"/><circle cx="12" cy="19" r="1.1" fill="currentColor"/>`),
+  search: ic(`<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>`),
+};
+const SSID = "Home-5G";
+
+// ---- each slot is any device; two of a kind get different names and addresses
+const KINDS = {
+  mac: { label: "Mac", os: "macOS", ic: I.laptop, names: ["oboo 的 MacBook Pro", "小林的 MacBook Air"], ips: ["192.168.1.23", "192.168.1.31"] },
+  ios: { label: "iPhone", os: "iOS", ic: I.phone, names: ["oboo 的 iPhone", "小林的 iPhone"], ips: ["192.168.1.47", "192.168.1.48"] },
+  android: { label: "Android", os: "Android", ic: I.phone, names: ["oboo 的 Pixel 8", "小林的 Galaxy S24"], ips: ["192.168.1.52", "192.168.1.53"] },
+  tv: { label: "Android TV", os: "Android TV", ic: I.tv, names: ["客厅电视", "卧室电视"], ips: ["192.168.1.60", "192.168.1.61"] },
+};
+const S = {
+  kind: { a: "ios", b: "tv" }, names: {}, req: null,
+  mode: { a: "merge", b: "merge" }, searching: { a: false, b: false }, found: { a: [], b: [] },
+  tvF: { a: -1, b: -1 }, tvD: { a: 0, b: 0 }, keys: "b",
+};
+const SIDES = ["a", "b"];
+const idx = (side) => (S.kind.a === S.kind.b && side === "b" ? 1 : 0);
+const other = (side) => (side === "a" ? "b" : "a");
+const kindOf = (side) => S.kind[side];
+const isTV = (side) => kindOf(side) === "tv";
+const isPhone = (side) => kindOf(side) === "ios" || kindOf(side) === "android";
+const hasQR = (side) => !isPhone(side);
+const dev = (id) => id === "imac" ? { id, name: "书房 iMac", ip: "192.168.1.40", os: "macOS", ic: I.desk }
+  : { id, name: S.names[id], ip: KINDS[kindOf(id)].ips[idx(id)], os: KINDS[kindOf(id)].os, ic: KINDS[kindOf(id)].ic };
+
+function search(side) {
+  S.searching[side] = true; S.found[side] = []; render();
+  setTimeout(() => { S.found[side] = [other(side)]; render(); }, 600);
+  setTimeout(() => { S.found[side] = [other(side), "imac"]; S.searching[side] = false; render(); }, 1200);
+}
+function send(from, to, via) {
+  if (to === "imac") return toast(from, "已发给书房 iMac（演示里只有另一边会回应）");
+  S.req = { from, to, via }; S.tvD[to] = 0; render();
+}
+function answer(side, k) {
+  const from = S.req.from, name = dev(side).name, sender = dev(from).name;
+  S.req = null;
+  if (k === "reject") toast(from, `${name} 没有接收`);
+  else { toast(side, k === "merge" ? `已合并 ${sender} 的配置` : `已换成 ${sender} 的配置`); toast(from, `${name} 已接收`); }
+  render();
+}
+
+// ---- shared pieces
+const chip = () => `<span class="wchip">${I.wifi}<span>Wi-Fi</span><b>${SSID}</b></span>`;
+const qrHTML = (side) => qrSVG(`https://bowel.dev/s#${dev(side).ip}:7901`);
+const searchIc = I.search.replace("<svg", '<svg width="12" height="12"');
+function pendingHTML(side, tv) {
+  if (!S.req || S.req.from !== side) return "";
+  return `<div class="pending"><i></i><span>已发给 <b>${dev(S.req.to).name}</b>，等对方确认</span><button class="link${tv ? " tvf" : ""}" ${tv ? "data-f" : ""} data-cancel>取消</button></div>`;
+}
+function listHTML(side, tv) {
+  const rows = S.found[side].map((id) => {
+    const d = dev(id);
+    return tv
+      ? `<button class="tvpeer tvf" data-f data-send="${side}:${id}"><span class="dev">${d.ic}</span><span><b>${d.name}</b><small>${d.os} · ${d.ip}</small></span><span class="go">分享 →</span></button>`
+      : `<div class="peer"><div class="dev">${d.ic}</div><div style="min-width:0"><b>${d.name}</b><small>${d.os} · ${d.ip}</small></div><button class="btn sm" data-send="${side}:${id}">发送配置</button></div>`;
+  }).join("");
+  return rows + (S.searching[side] ? `<div class="searching"><span class="spin"></span>正在搜索…</div>` : "");
+}
+function getsHTML() {
+  return `<div class="gets">
+    <div><span>订阅</span><b>5 个 · <em>2 个你没有</em></b></div>
+    <div><span>规则</span><b class="num">32 条</b></div>
+    <div><span>规则集</span><b class="num">4 个</b></div>
+    <div><span>分流方案</span><b>开发者</b></div>
+    <div><span>其他设置</span><b>DNS、嗅探、外观等</b></div>
+  </div><div class="keep">你的端口、TUN、局域网共享这些本机设置不会变。</div>`;
+}
+function fromHTML() {
+  const d = dev(S.req.from);
+  return `<div class="from"><div class="dev">${d.ic}</div><div><b>${d.name}</b><small>${S.req.via === "qr" ? "扫了你的码，" : ""}想把配置发给你</small></div></div>`;
+}
+function choiceHTML(side) {
+  const m = S.mode[side];
+  return `<div class="chs">
+    <button class="ch${m === "merge" ? " on" : ""}" data-mode="${side}:merge"><span class="rd"></span><b>合并</b><small>只添加你没有的，你原来的都不动</small></button>
+    <button class="ch${m === "overwrite" ? " on" : ""}" data-mode="${side}:overwrite"><span class="rd"></span><b>覆盖</b><small>换成对方的配置</small></button>
+  </div>`;
+}
+
+// ---- frames: built when a slot's device changes; contents filled on every render
+function capHTML(side) {
+  return `<div class="cap"><b>${dev(side).name}</b><span>${KINDS[kindOf(side)].os}</span>
+    <span class="seg">${Object.entries(KINDS).map(([k, v]) => `<button data-kind="${side}:${k}" class="${k === kindOf(side) ? "on" : ""}">${v.label}</button>`).join("")}</span></div>`;
+}
+function buildFrame(side) {
+  const k = kindOf(side), el = $("slot-" + side);
+  if (k === "mac") el.innerHTML = `<div id="cap-${side}"></div><div class="frame win" style="left:10px">
+      <div class="tbar"><div class="lights"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div><div class="who">设置<small>附近的 Bowel</small></div></div>
+      <main class="content" id="body-${side}"></main>
+      <div class="inbox" id="inbox-${side}"><div class="sheet" id="sheet-${side}"></div></div>
+      <div class="toast" id="toast-${side}"></div></div>`;
+  else if (k === "tv") el.innerHTML = `<div id="cap-${side}"></div><div class="frame" style="left:30px;top:60px" data-tvslot="${side}">
+      <div class="tvframe"><div class="tvscreen"><div class="tvui" id="body-${side}"></div><div class="toast" id="toast-${side}"></div></div></div>
+      <div class="tvstand"></div><div class="remote" id="remote-${side}"></div></div>`;
+  else el.innerHTML = `<div id="cap-${side}"></div><div class="frame phone${k === "android" ? " android" : ""}" style="left:171px"><div class="screen">
+      <div class="island"></div>
+      <div class="sbar"><span class="num">9:41</span><span style="font-size:11px">${k === "android" ? "▾ ▴ ▮" : "Wi-Fi ▮▮▮"}</span></div>
+      <div class="phead"><div class="top"><span class="back">${k === "android" ? "←" : "‹ 设置"}</span>${chip()}</div><h2>附近的 Bowel</h2></div>
+      <div class="pbody" id="body-${side}"></div>
+      <div id="sheet-${side}"></div><div id="cam-${side}"></div>
+      <div class="toast" id="toast-${side}"></div>
+      ${k === "android" ? `<div class="navbar"></div>` : ""}</div></div>`;
+}
+
+// ---- a Mac
+function macBody(side) {
+  return `
+    <div class="head"><h2>附近的 Bowel</h2>${chip()}</div>
+    <p class="lede">把配置发给同一个 Wi-Fi 里的 Bowel，对方确认后接收。</p>
+    ${pendingHTML(side)}
+    <div class="sec"><div class="kicker">附近的 Bowel <button class="link" data-search="${side}">${searchIc}搜索</button></div>
+      <div class="box">${listHTML(side)}
+        <div class="addr">没搜到？直接输入地址 <input placeholder="192.168.1.x" data-addr="${side}"><button class="btn sm" data-addrgo="${side}">发送</button></div>
+      </div>
+    </div>
+    <div class="sec"><div class="kicker">扫码发给我</div>
+      <div class="box"><div class="qrrow">${qrHTML(side)}
+        <div class="t"><b>用装了 Bowel 的手机扫码</b><p>相机、微信扫一扫都可以。手机的配置会发到这台电脑，这里确认后才接收。</p></div>
+      </div></div>
+    </div>
+    <div class="sec"><div class="kicker">名字</div>
+      <div class="box"><div class="row"><div class="t"><b>这台电脑的名字</b><small>附近的 Bowel 看到的</small></div><input class="namefield" value="${S.names[side]}" data-name="${side}"></div></div>
+    </div>`;
+}
+function macInbox(side) {
+  const ib = $("inbox-" + side);
+  if (S.req && S.req.to === side) {
+    ib.classList.add("show");
+    $("sheet-" + side).innerHTML = `${fromHTML()}${getsHTML()}${choiceHTML(side)}<div class="mact"><button class="btn" data-ans="${side}:reject">拒绝</button><button class="btn solid" data-ans="${side}:${S.mode[side]}">接收</button></div>`;
+  } else ib.classList.remove("show");
+}
+
+// ---- a phone
+function phoneBody(side) {
+  return `
+    ${pendingHTML(side)}
+    <button class="bigscan" data-scan="${side}">${I.scan}<div><b>扫码发送</b><small>扫电脑或电视上的码，把这台手机的配置发过去</small></div></button>
+    <div class="sec"><div class="kicker">附近的 Bowel <button class="link" data-search="${side}">${searchIc}搜索</button></div>
+      <div class="box">${listHTML(side)}</div>
+    </div>
+    <div class="sec"><div class="kicker">名字</div>
+      <div class="box"><div class="row"><div class="t"><b>这台手机</b></div><input class="namefield" value="${S.names[side]}" data-name="${side}"></div></div>
+    </div>`;
+}
+function phoneInbox(side) {
+  const box = $("sheet-" + side);
+  if (S.req && S.req.to === side) {
+    if (!box.dataset.open) { box.dataset.open = 1; box.innerHTML = `<div class="pscrim"></div><div class="psheet"><div class="grab"></div><div id="pin-${side}"></div></div>`; }
+    $("pin-" + side).innerHTML = `${fromHTML()}${getsHTML()}${choiceHTML(side)}<div class="pact"><button class="btn" data-ans="${side}:reject">拒绝</button><button class="btn solid" data-ans="${side}:${S.mode[side]}">接收</button></div>`;
+  } else { box.innerHTML = ""; delete box.dataset.open; }
+}
+const camT = {};
+function scanCamera(side) {
+  const o = other(side), cam = $("cam-" + side);
+  const target = hasQR(o) ? qrHTML(o) : "";
+  cam.innerHTML = `<div class="camera"><button class="x" data-camx="${side}">取消</button><div class="fr">${target}</div><div class="cc">${hasQR(o) ? `对准电脑或电视上的码<small>正在识别…</small>` : `对准电脑或电视上的码<small>另一边是手机，手机不显示码；用列表发送</small>`}</div></div>`;
+  cam.querySelector("[data-camx]").onclick = () => { clearTimeout(camT[side]); cam.innerHTML = ""; };
+  if (hasQR(o)) camT[side] = setTimeout(() => { cam.innerHTML = ""; send(side, o, "qr"); }, 1300);
+}
+
+// ---- a TV: the QR is the screen; ↓ brings up sharing, the page follows the focus
+const TVB = [["merge", "接收并合并", "只添加你没有的，你原来的都不动"], ["overwrite", "接收并覆盖", "换成对方的配置"], ["reject", "拒绝", "什么都不变"]];
+function tvBody(side) {
+  const dlg = S.req && S.req.to === side;
+  const page = `<div class="tvpage" id="tvpage-${side}">
+    <div class="head"><h2>附近的 Bowel</h2>${chip()}</div>
+    <div class="tvhero">${qrHTML(side)}<div><b>用装了 Bowel、连着同一 Wi-Fi 的手机扫码</b><small>相机、微信扫一扫都可以</small></div></div>
+    <div class="tvshare" id="tvshare-${side}">
+      <h3>分享给别人 ${S.tvF[side] < 0 ? `<span>按 ↓ 选择设备</span>` : ""}</h3>
+      ${pendingHTML(side, true)}
+      ${listHTML(side, true)}
+      <button class="tvsearch tvf" data-f data-search="${side}">${S.searching[side] ? "搜索中…" : "没找到？重新搜索"}</button>
+    </div></div>`;
+  const box = dlg ? `<div class="tvdlg"><div class="in">${fromHTML()}<div>${getsHTML()}</div>
+      <div class="tvbtns">${TVB.map(([k, t, d]) => `<button class="tvb tvf" data-d data-ans="${side}:${k}"><b>${t}</b><small>${d}</small></button>`).join("")}</div></div></div>` : "";
+  $("body-" + side).innerHTML = page + box;
+  $("remote-" + side).innerHTML = `${S.keys === side ? `<span class="on">● 键盘在控制这台电视</span>` : `点一下电视，键盘就控制它`}<br>遥控器：<kbd>↑</kbd><kbd>↓</kbd> 移动，<kbd>OK</kbd>（回车）确认，<kbd>返回</kbd>（Esc）拒绝`;
+  tvFocus(side);
+}
+function tvFocus(side) {
+  const body = $("body-" + side), dlg = S.req && S.req.to === side;
+  const fs = [...body.querySelectorAll("[data-f]")], ds = [...body.querySelectorAll("[data-d]")];
+  S.tvF[side] = Math.max(-1, Math.min(S.tvF[side], fs.length - 1));
+  fs.forEach((e, i) => e.classList.toggle("f", !dlg && i === S.tvF[side]));
+  ds.forEach((e, i) => e.classList.toggle("f", i === S.tvD[side]));
+  const pg = $("tvpage-" + side), sh = $("tvshare-" + side);
+  if (pg && sh) pg.style.transform = S.tvF[side] >= 0 && !dlg ? `translateY(${-(sh.offsetTop - 40)}px)` : "";
+}
+addEventListener("keydown", (e) => {
+  const side = S.keys;
+  if (!isTV(side) || e.target.tagName === "INPUT") return;
+  const body = $("body-" + side), dlg = S.req && S.req.to === side;
+  const els = body.querySelectorAll(dlg ? "[data-d]" : "[data-f]"), st = dlg ? S.tvD : S.tvF, lo = dlg ? 0 : -1;
+  if (["ArrowDown", "ArrowRight"].includes(e.key)) st[side] = Math.min(els.length - 1, st[side] + 1);
+  else if (["ArrowUp", "ArrowLeft"].includes(e.key)) st[side] = Math.max(lo, st[side] - 1);
+  else if (e.key === "Enter") { e.preventDefault(); els[st[side]] && els[st[side]].click(); return; }
+  else if (e.key === "Escape" && dlg) return answer(side, "reject");
+  else return;
+  e.preventDefault(); if (dlg) tvFocus(side); else { tvBody(side); wire(); }
+});
+
+// ---- render
+function render() {
+  SIDES.forEach((side) => {
+    $("cap-" + side).innerHTML = capHTML(side);
+    const k = kindOf(side);
+    if (k === "mac") { $("body-" + side).innerHTML = macBody(side); macInbox(side); }
+    else if (k === "tv") tvBody(side);
+    else { $("body-" + side).innerHTML = phoneBody(side); phoneInbox(side); }
+  });
+  wire();
+  renderNotes();
+}
+function wire() {
+  const on = (sel, fn) => document.querySelectorAll(sel).forEach((b) => (b.onclick = (ev) => fn(b, ev)));
+  on("[data-kind]", (b) => { const [s, k] = b.dataset.kind.split(":"); setKind(s, k); });
+  on("[data-search]", (b) => search(b.dataset.search));
+  on("[data-send]", (b) => { const [f, t] = b.dataset.send.split(":"); send(f, t, "list"); });
+  on("[data-cancel]", () => { const f = S.req.from; S.req = null; render(); toast(f, "已取消"); });
+  on("[data-mode]", (b) => { const [s, m] = b.dataset.mode.split(":"); S.mode[s] = m; render(); });
+  on("[data-ans]", (b) => { const [s, k] = b.dataset.ans.split(":"); answer(s, k); });
+  on("[data-scan]", (b) => scanCamera(b.dataset.scan));
+  on("[data-addrgo]", (b) => {
+    const s = b.dataset.addrgo, v = document.querySelector(`[data-addr="${s}"]`).value.trim();
+    send(s, v === "" || v === dev(other(s)).ip ? other(s) : "imac", "list");
+  });
+  document.querySelectorAll("[data-name]").forEach((i) => (i.onchange = () => { S.names[i.dataset.name] = i.value || S.names[i.dataset.name]; render(); }));
+  document.querySelectorAll("[data-tvslot]").forEach((f) => (f.onpointerdown = () => { if (S.keys !== f.dataset.tvslot) { S.keys = f.dataset.tvslot; render(); } }));
+}
+function setKind(side, k) {
+  S.kind[side] = k; buildFrame(side); reset();
+}
+
+function renderNotes() {
+  $("notes").innerHTML = `
+    <p><b>怎么玩</b>：两边各自在标题右边选设备，任意两台都行。哪边都能「发送配置」，另一边确认。手机点「扫码发送」，等于扫了另一边电脑或电视的码。电视用方向键和回车操作。</p>
+    <p><b>只有一个动作：发送</b>。每台都能发，对方确认（合并 / 覆盖 / 拒绝）才接收；成功就关掉，只留一条提示。</p>
+    <p><b>二维码是「发给我」</b>：电脑和电视显示自己的码，手机扫码就是把手机的配置发过去。码里只有地址，拍到也拿不走订阅。</p>
+    <p><b>码里是 https 链接</b>（bowel.dev/s#地址）：iPhone 相机、安卓相机、微信都认；装了 Bowel 直接进 App，地址在 # 后面，不经过服务器。</p>
+    <p><b>电视</b>：一屏只有二维码；按 ↓ 到「分享给别人」，按 ↑ 回来。</p>
+    <p><b>Wi-Fi 名在右上角</b>；搜不到点「搜索」，电脑上还能直接输入地址。</p>`;
+}
+
+// ---- toast, QR, demo
+const toastT = {};
+function toast(side, msg) {
+  if (side === "imac") return;
+  const id = "toast-" + side;
+  setTimeout(() => { const t = $(id); if (!t) return; t.textContent = msg; t.classList.add("show"); clearTimeout(toastT[id]); toastT[id] = setTimeout(() => { const t2 = $(id); t2 && t2.classList.remove("show"); }, 2800); }, 30);
+}
+function qrSVG(txt) {
+  let h = 2166136261; for (const c of txt) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+  const rnd = () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
+  const N = 25, fin = (x, y) => x < 8 && y < 8 || x > N - 9 && y < 8 || x < 8 && y > N - 9;
+  let m = "";
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!fin(x, y) && rnd() < .5) m += `M${x} ${y}h1v1h-1z`;
+  const f = (x, y) => `M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z`;
+  return `<svg class="qr" viewBox="-2 -2 ${N + 4} ${N + 4}"><rect x="-2" y="-2" width="${N + 4}" height="${N + 4}" rx="2" fill="#fff"/><path fill="#111" fill-rule="evenodd" d="${f(0, 0)}${f(N - 7, 0)}${f(0, N - 7)}${m}"/></svg>`;
+}
+function reset() {
+  S.req = null; S.mode = { a: "merge", b: "merge" }; S.tvF = { a: -1, b: -1 }; S.tvD = { a: 0, b: 0 };
+  SIDES.forEach((s) => { S.names[s] = KINDS[kindOf(s)].names[idx(s)]; const c = $("cam-" + s); if (c) c.innerHTML = ""; });
+  if (!isTV(S.keys)) S.keys = isTV("b") ? "b" : "a";
+  render(); search("a"); search("b");
+}
+$("segDark").querySelectorAll("button").forEach((b) => (b.onclick = () => { $("segDark").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); document.documentElement.classList.toggle("dark", b.dataset.dark === "1"); }));
+$("reset").onclick = reset;
+function fit() { const s = Math.min(innerWidth / 1440, innerHeight / 900); $("stage").style.transform = `scale(${s})`; $("stage").style.left = `${(innerWidth - 1440 * s) / 2}px`; }
+addEventListener("resize", fit); fit();
+SIDES.forEach(buildFrame);
+reset();
+</script>
+</body>
+</html>

@@ -250,7 +250,10 @@ func (u *UI) settingsView(c *ui.Context) {
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
 			// The pane's title, in the title bar, which it drags by.
 			ui.Row(c).Height(max(c.TitleBar().Height, 50)).Shrink(0).Padding(0, c.TitleBar().Right+26, 0, 26).Gap(12).AlignItems(ui.Center).DragWindow().Children(func() {
-				disp(ui.Text(c, title), p).FontSize(17).FontWeight(700).TextColor(p.ink).Grow(1)
+				disp(ui.Text(c, title), p).FontSize(textSection).FontWeight(700).TextColor(p.ink).Grow(1)
+				if sec.id == "nearby" && len(words) == 0 {
+					u.nearbyNetChip(c, p)
+				}
 				if busy := u.pending("settings"); busy {
 					shimmer(ui.Text(c, i18n.T("正在应用…", "Applying…")).FontSize(12).FontWeight(500).TextColor(p.mute), busy, p)
 				}
@@ -301,6 +304,7 @@ func init() {
 		{"geo", "GeoData", "GeoData", icon(`<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>`), (*UI).geoSection},
 		{"controller", "外部控制", "Controller", icon(`<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>`), (*UI).controllerSection},
 		{"mcp", "MCP", "MCP", icon(`<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M9 13v2M15 13v2"/>`), (*UI).mcpSection},
+		{"nearby", "附近的 Bowel", "Nearby", icon(`<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/>`), (*UI).nearbySection},
 		{"backup", "备份与恢复", "Backup & restore", icon(`<path d="M7 18a4 4 0 0 1 0-8 5.5 5.5 0 0 1 10.6-1.5A4 4 0 0 1 18 18"/><path d="M12 19v-6"/><path d="m9 15 3-3 3 3"/>`), (*UI).backupSection},
 		{"about", "关于", "About", icon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/>`), (*UI).aboutSection},
 	}
@@ -898,7 +902,7 @@ func ipv6Note(mode core.IPv6Mode, st devnet.IPv6State) string {
 
 func (u *UI) coreSection(c *ui.Context, p *pal, s settings.Settings) {
 	sectionNote(c, p, i18n.T("mihomo 自己的行为", "How mihomo itself behaves"))
-	optRow(c, p, i18n.T("日志级别", "Log level"), i18n.T("「日志」页里内核日志的详细程度", "How detailed the core's log on the Log page is"), func() {
+	optRow(c, p, i18n.T("日志级别", "Log level"), i18n.T("「活动 · 日志」里内核日志的详细程度", "How detailed the core's log under Activity · Log is"), func() {
 		u.optChoice(c, p, "log", settings.LogLevels, s.LogLevel, func(v string) {
 			u.setOpt(func(s *settings.Settings) { s.LogLevel = v })
 		})
@@ -1095,7 +1099,13 @@ func (u *UI) snifferSection(c *ui.Context, p *pal, s settings.Settings) {
 }
 
 func (u *UI) tunSection(c *ui.Context, p *pal, s settings.Settings) {
-	sectionNote(c, p, i18n.T("在「代理」页的接管里开关", "Turned on and off under Takeover on the Proxy page"))
+	sectionNote(c, p, i18n.T("在「代理」页的接管里选用", "Picked under Takeover on the Proxy page"))
+	optRow(c, p, i18n.T("同时开系统代理", "System proxy too"), i18n.T("TUN 之外也设系统代理；「代理」页只选其一", "Set the system proxy beside TUN; the Proxy page picks one or the other"), func() {
+		on := s.SystemProxy && s.Tun
+		if toggle(c.Key("both"), p, &on).Label(i18n.T("同时开系统代理", "System proxy too")).Disabled(u.pending("entry:sys") || u.pending("entry:tun")).Changed() && u.app != nil {
+			u.do(func() error { return u.app.setBoth(on) })
+		}
+	})
 	optRow(c, p, i18n.T("协议栈", "Stack"), i18n.T("mixed：TCP 用 system，UDP 用 gVisor；mips：内核自己的协议栈", "mixed: system for TCP, gVisor for UDP; mips: the core's own stack"), func() {
 		u.optChoice(c, p, "stack", core.TunStacks, s.TunStack, func(v string) {
 			u.setOpt(func(s *settings.Settings) { s.TunStack = v })
@@ -1193,7 +1203,7 @@ func (u *UI) aboutSection(c *ui.Context, p *pal, _ settings.Settings) {
 		ui.Row(c).AlignItems(ui.Center).Gap(14).Padding(4, 0, 18, 0).Children(func() {
 			logoTile(c, p, 56)
 			ui.Column(c).Gap(2).Children(func() {
-				ui.Text(c, "Bowel").FontSize(21).FontWeight(700).TextColor(p.ink)
+				ui.Text(c, "Bowel").FontSize(textTitle).FontWeight(700).TextColor(p.ink)
 				ui.Text(c, moho).FontSize(12.5).TextColor(p.mute)
 			})
 		})
@@ -1324,7 +1334,9 @@ func (u *UI) optChoice(c *ui.Context, p *pal, key string, values []string, val s
 // optSelect is a drop-down choice among values, shown as labels.
 func (u *UI) optSelect(c *ui.Context, p *pal, key, label string, values, labels []string, val string, set func(string)) {
 	cur := labels[max(0, slices.Index(values, val))]
-	if ui.Select(c.Key(key), &cur, labels).Label(label).Width(140).Changed() {
+	sel, changed := selectMenu(c.Key(key), p, &cur, labels, nil)
+	sel.Label(label).Width(140)
+	if changed {
 		if v := values[max(0, slices.Index(labels, cur))]; v != val {
 			set(v)
 		}

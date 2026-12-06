@@ -585,6 +585,105 @@ void main() {
     expect(find.byType(GroupPage), findsNothing);
   });
 
+  group('a remote', () {
+    // Keys drive, as on a TV: arrows move the focus, OK presses.
+    Widget remote(Widget child) => Actions(actions: WidgetsApp.defaultActions, child: Shortcuts(shortcuts: WidgetsApp.defaultShortcuts, child: child));
+    String? focused() {
+      String? label;
+      FocusManager.instance.primaryFocus?.context?.visitAncestorElements((e) {
+        final w = e.widget;
+        if (w is Tap) {
+          label = w.label ?? 'row';
+          return false;
+        }
+        return true;
+      });
+      return label;
+    }
+
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey key) async {
+      await tester.sendKeyEvent(key);
+      await _settle(tester);
+    }
+
+    setUp(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional);
+    tearDown(() => FocusManager.instance.highlightStrategy = FocusHighlightStrategy.automatic);
+
+    testWidgets('reaches a route group\'s arrows beside its row, and its focus goes with the group', (tester) async {
+      var order = ['default', 'ai', 'solo', 'direct', 'reject'];
+      _fakeCore(
+        routing: () {
+          final r = _routing();
+          final groups = (r['groups'] as List).cast<Map>();
+          r['groups'] = [for (final id in order) groups.firstWhere((g) => g['id'] == id)];
+          return r;
+        },
+        onRouteOp: (a) {
+          if (a['op'] != 'moveGroup') return;
+          final to = order.indexOf(a['to'] as String);
+          order.remove(a['id']);
+          order.insert(to, a['id'] as String);
+        },
+      );
+      final app = _app();
+      await tester.pumpWidget(remote(_host(app, RoutesPage(app: app))));
+      await _settle(tester);
+      Focus.of(tester.element(find.text('AI 服务'))).requestFocus();
+      await _settle(tester);
+      expect(focused(), 'row');
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focused(), '上移');
+      await press(tester, LogicalKeyboardKey.arrowRight);
+      expect(focused(), '下移');
+      await press(tester, LogicalKeyboardKey.select);
+      expect(_ops.single, allOf(containsPair('op', 'moveGroup'), containsPair('id', 'ai'), containsPair('to', 'solo')));
+      expect(order, ['default', 'solo', 'ai', 'direct', 'reject']);
+      // AI 服务 is last of those that move now: its 下移 does nothing, and
+      // keeps the focus, on its own row.
+      expect(focused(), '下移');
+      final y = tester.getCenter(find.text('AI 服务')).dy;
+      expect((FocusManager.instance.primaryFocus!.rect.center.dy - y).abs(), lessThan(20));
+      expect(tester.getCenter(find.text('单项')).dy, lessThan(y));
+      await press(tester, LogicalKeyboardKey.select);
+      expect(_ops, hasLength(1));
+      expect(find.byType(GroupPage), findsNothing);
+    });
+
+    testWidgets('moves a node down the backup order, the focus going with it', (tester) async {
+      var order = ['a|东京 01', 'b|香港 02', 'c|新加坡 03'];
+      Map withOrder(Map r) {
+        for (final g in r['groups'] as List) {
+          if (g['id'] == 'ai') {
+            g['mode'] = 'order';
+            g['order'] = order;
+          }
+        }
+        return r;
+      }
+
+      _moreNodes = [{'name': 'c|新加坡 03', 'display': '新加坡 03', 'provider': 'P1', 'providerId': 'p1', 'country': 'SG', 'flag': 'sg', 'delay': 90}];
+      _fakeCore(routing: () => withOrder(_routing()), onRouteOp: (a) => a['op'] == 'setOrder' ? order = [...(a['order'] as List).cast<String>()] : null);
+      final app = AppState()..routing = withOrder(_routing());
+      await tester.pumpWidget(remote(_host(app, GroupPage(app: app, id: 'ai'))));
+      await _settle(tester);
+      Focus.of(tester.element(find.descendant(of: find.bySemanticsLabel('下移').first, matching: find.byType(Center)).first)).requestFocus();
+      await _settle(tester);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(order, ['b|香港 02', 'a|东京 01', 'c|新加坡 03']);
+      await press(tester, LogicalKeyboardKey.select);
+      expect(order, ['b|香港 02', 'c|新加坡 03', 'a|东京 01']);
+      // At the bottom now: the focus stays on 东京's 下移, which does nothing.
+      expect(focused(), '下移');
+      expect((FocusManager.instance.primaryFocus!.rect.center.dy - tester.getCenter(find.text('东京 01')).dy).abs(), lessThan(20));
+      await press(tester, LogicalKeyboardKey.select);
+      expect(order, ['b|香港 02', 'c|新加坡 03', 'a|东京 01']);
+      await press(tester, LogicalKeyboardKey.arrowLeft);
+      expect(focused(), '上移');
+      await press(tester, LogicalKeyboardKey.select);
+      expect(order, ['b|香港 02', 'a|东京 01', 'c|新加坡 03']);
+    });
+  });
+
   testWidgets('the default route shows last, under what the rules above missed, wherever the plan keeps it', (tester) async {
     final app = _app();
     await tester.pumpWidget(_host(app, RoutesPage(app: app)));
@@ -1043,7 +1142,8 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(_host(app, RoutesPage(app: app)));
     await _settle(tester);
-    expect(find.bySemanticsLabel('出口锁定'), findsOneWidget, reason: 'the list marks the locked group');
+    // The mark is read as part of its row, which the arrows no longer split.
+    expect(find.bySemanticsLabel(RegExp('出口锁定')), findsOneWidget, reason: 'the list marks the locked group');
     expect(tester.takeException(), isNull);
   });
 
@@ -1223,5 +1323,72 @@ void main() {
     await _settle(tester);
     expect(find.textContaining('不能在这里加规则或服务'), findsOneWidget);
     expect(find.text('添加服务'), findsNothing);
+  });
+
+  testWidgets('the node list\'s 测速 is a menu: 全部测速 tests, 测速站点… opens the group at its test sites', (tester) async {
+    final app = AppState()
+      ..x = 'routes'
+      ..sub = 'ai';
+    String? opened, at;
+    app.openGroupPage = (id, {service}) {
+      opened = id;
+      at = service;
+    };
+    await tester.pumpWidget(_host(app, _card(app)));
+    await tester.pump(const Duration(seconds: 1));
+    final sheet = find.byType(SheetHost);
+    await tester.tap(find.byKey(const ValueKey('node-test')));
+    await _settle(tester);
+    expect(find.descendant(of: sheet, matching: find.text('全部测速')), findsOneWidget);
+    await tester.tap(find.descendant(of: sheet, matching: find.text('全部测速')));
+    await tester.pump();
+    expect(app.testing, isTrue);
+    await tester.pump(const Duration(seconds: 2));
+    expect(app.testing, isFalse);
+
+    await tester.tap(find.byKey(const ValueKey('node-test')));
+    await _settle(tester);
+    await tester.tap(find.descendant(of: sheet, matching: find.text('测速站点…')));
+    await _settle(tester);
+    expect((opened, at), ('ai', groupSites));
+  });
+
+  testWidgets('the routes card lists 拦截 too, which opens its group, as 直连 does', (tester) async {
+    final app = AppState()
+      ..x = 'routes'
+      ..reject = RouteCfg('reject', '拦截', null);
+    String? opened;
+    app.openGroupPage = (id, {service}) => opened = id;
+    await tester.pumpWidget(_host(app, _card(app)));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('拦截'), findsOneWidget);
+    expect(find.text('已拦截'), findsOneWidget);
+    await tester.tap(find.text('拦截'));
+    await _settle(tester);
+    expect(opened, 'reject');
+    await tester.tap(find.text('直连'));
+    await _settle(tester);
+    expect(opened, 'direct');
+  });
+
+  testWidgets('a group\'s title folds while its page is scrolled down and opens as it comes back; a short page keeps it', (tester) async {
+    final app = _app();
+    await tester.pumpWidget(_host(app, GroupPage(app: app, id: 'ai'), height: 560));
+    await _settle(tester);
+    double titleSize() => tester.widget<Text>(find.text('AI 服务').first).style!.fontSize!;
+    expect(titleSize(), 30);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+    await _settle(tester);
+    expect(titleSize(), 17);
+    await tester.drag(find.byType(ListView).first, const Offset(0, 60));
+    await _settle(tester);
+    expect(titleSize(), 30);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(_host(app, GroupPage(app: app, id: 'reject'), height: 900));
+    await _settle(tester);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -200));
+    await _settle(tester);
+    expect(tester.widget<Text>(find.text('拦截').first).style!.fontSize, 30);
   });
 }

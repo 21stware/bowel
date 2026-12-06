@@ -53,7 +53,7 @@ func regionsFixture(tt *testing.T) (*UI, *ui.Tester) {
 		}
 	}
 	u.selectGroup("ai")
-	u.routes.pol = true
+	u.home.dtab = "" // the group's strategy
 	te := ui.NewTester(u.view, 1600, 760)
 	te.Advance(time.Second)
 	return u, te
@@ -81,33 +81,57 @@ func wantChips(t *testing.T, te *ui.Tester, shown, hidden []string) {
 	}
 }
 
-// TestRegionRow: the row leads with the common regions, folds the rest,
-// and a chosen region never folds.
-func TestRegionRow(t *testing.T) {
+// menuOf opens the dropdown showing button and returns its items, closing
+// it again.
+func menuOf(t *testing.T, te *ui.Tester, button string) []string {
+	t.Helper()
+	clickRegion(t, te, button)
+	m := te.Menu()
+	te.CloseMenu() // the system's menu: Escape would go to the window
+	te.Advance(100 * time.Millisecond)
+	return m
+}
+
+// TestRegionMenu: the 地区 menu leads with the common regions, then the
+// rest by code; a region chosen from the rest stays where it is, ticked.
+func TestRegionMenu(t *testing.T) {
 	u, te := regionsFixture(t)
-	wantChips(t, te, []string{"HK 9", "GB 4", "更多 3"}, []string{"PH 3", "DE 2", "FR 1", "调整常用"})
-	shot(t, te, "regions-folded")
-
-	clickRegion(t, te, "更多 3")
-	wantChips(t, te, []string{"HK 9", "PH 3", "FR 1", "收起", "调整常用"}, []string{"更多 3"})
-	shot(t, te, "regions-more")
-
-	clickRegion(t, te, "PH 3")
+	want := []string{"全部地区", "-", "HK", "JP", "SG", "US", "KR", "GB", "-", "DE", "FR", "PH", "-", "调整常用地区…"}
+	chooseScope(t, te, "地区", "PH") // not set, it is in ＋ 筛选
 	if q := u.policy("ai"); !slices.Equal(q.Regions, []string{"PH"}) {
 		t.Errorf("regions: %v", q.Regions)
 	}
-	clickRegion(t, te, "收起")
-	wantChips(t, te, []string{"PH 3", "更多 2"}, []string{"DE 2", "FR 1"})
+	if m := menuOf(t, te, "地区 PH"); !slices.Equal(m, want) {
+		t.Errorf("with PH chosen: %q", m)
+	}
+	clickRegion(t, te, "地区 PH")
+	shot(t, te, "regions-menu")
+	if err := te.ChooseMenuItem("HK"); err != nil {
+		t.Fatal(err)
+	}
+	te.Advance(100 * time.Millisecond)
+	wantChips(t, te, []string{"PH、HK"}, nil)
+	clickRegion(t, te, "地区 PH、HK")
+	if err := te.ChooseMenuItem("全部地区"); err != nil {
+		t.Fatal(err)
+	}
+	te.Advance(100 * time.Millisecond)
+	if q := u.policy("ai"); len(q.Regions) != 0 {
+		t.Errorf("after 全部地区: %v", q.Regions)
+	}
 }
 
 // TestCommonRegionsEdit: editing the list keeps what groups have chosen, and
-// a subscription's new regions land behind 更多.
+// a subscription's new regions land in the rest.
 func TestCommonRegionsEdit(t *testing.T) {
 	u, te := regionsFixture(t)
-	clickRegion(t, te, "HK 9") // the group's range
-	clickRegion(t, te, "更多 3")
-	clickRegion(t, te, "调整常用")
-	wantChips(t, te, []string{"点选常用地区", "完成"}, []string{"恢复默认", "收起"})
+	chooseScope(t, te, "地区", "HK") // the group's range
+	clickRegion(t, te, "地区 HK")
+	if err := te.ChooseMenuItem("调整常用地区…"); err != nil {
+		t.Fatal(err)
+	}
+	te.Advance(100 * time.Millisecond)
+	wantChips(t, te, []string{"点选常用地区", "完成"}, []string{"恢复默认"})
 	shot(t, te, "regions-edit")
 
 	clickRegion(t, te, "HK 9") // out of the common list
@@ -126,17 +150,24 @@ func TestCommonRegionsEdit(t *testing.T) {
 		t.Errorf("the group's range changed: %v", q.Regions)
 	}
 	clickRegion(t, te, "完成")
-	clickRegion(t, te, "收起")
-	wantChips(t, te, []string{"HK 9", "FR 1", "更多 2"}, []string{"PH 3", "完成"}) // HK is chosen, so it stays
+	want := []string{"全部地区", "-", "JP", "SG", "US", "KR", "FR", "GB", "-", "DE", "HK", "PH", "-", "调整常用地区…"}
+	if m := menuOf(t, te, "地区 HK"); !slices.Equal(m, want) {
+		t.Errorf("after editing: %q, want %q", m, want)
+	}
 
 	// The subscription brings a region nobody listed.
 	u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: "BR 0", Display: "BR 0", Provider: "a", Tested: true,
 		Where: Located{Place: &Place{Country: "BR"}, Source: "name"}})
 	te.Frame()
-	wantChips(t, te, []string{"更多 3"}, []string{"BR 1"})
+	if m := menuOf(t, te, "地区 HK"); !slices.Contains(m[slices.Index(m, "GB"):], "BR") {
+		t.Errorf("BR isn't among the rest: %q", m)
+	}
 
-	clickRegion(t, te, "更多 3")
-	clickRegion(t, te, "调整常用")
+	clickRegion(t, te, "地区 HK")
+	if err := te.ChooseMenuItem("调整常用地区…"); err != nil {
+		t.Fatal(err)
+	}
+	te.Advance(100 * time.Millisecond)
 	clickRegion(t, te, "恢复默认")
 	if got := u.shownSettings().CommonRegions; got != nil {
 		t.Errorf("after reset: %v", got)

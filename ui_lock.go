@@ -108,7 +108,7 @@ func (u *UI) lockChip(c *ui.Context, p *pal, rid string) {
 	b.OnClick(func() { u.setLocked(rid, !on) }).Children(func() {
 		ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, lockIcon).Size(12, 12).Shrink(0).TextColor(p.ink)
-			ui.Text(c, i18n.T("出口锁定", "Exit lock")).FontSize(13.5).FontWeight(600).TextColor(p.ink).NoWrap()
+			ui.Text(c, i18n.T("出口锁定", "Exit lock")).FontSize(textRow).FontWeight(600).TextColor(p.ink).NoWrap()
 		})
 		ui.Text(c, sub).FontSize(11.5).TextColor(subCol).NoWrap()
 	})

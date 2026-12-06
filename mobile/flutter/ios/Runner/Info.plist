@@ -6,6 +6,12 @@
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>找到同一网络里的 Bowel，互相发送配置</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_bowel._tcp</string>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>扫描订阅或节点的二维码</string>
 	<key>CFBundleDisplayName</key>

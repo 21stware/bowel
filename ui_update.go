@@ -33,13 +33,17 @@ type updateAction struct {
 	click           func()
 }
 
-// updateLine is the update as one line, for the title bar and the panel.
+// updateLine is the update as one line, for the title bar's light and
+// its popover, and for the panel.
 type updateLine struct {
-	dot     string // "accent", "signal" or ""
-	text    string
-	tip     string
-	percent int // of the bar, -1 for none
-	busy    bool
+	dot  string // "accent", "signal" or ""
+	text string
+	// short is what the title bar's light says when the update heads its
+	// list; detail, what the popover says under text.
+	short, detail string
+	tip           string
+	percent       int // of the bar, -1 for none
+	busy          bool
 	// open, when set, makes the text a link to the new version's notes.
 	open    func()
 	actions []updateAction
@@ -60,20 +64,22 @@ func (u *UI) updateLine() *updateLine {
 		switch up.Status {
 		case updateAvailable:
 			return &updateLine{dot: "accent", percent: -1, text: fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version), open: open, tip: tip,
+				short: i18n.T("有新版本", "Update available"), detail: updateInstallHint(),
 				actions: []updateAction{{"update-start", i18n.T("升级", "Update"), updateInstallHint(), func() { go u.app.startUpdate() }}}}
 		case updateReady:
 			return &updateLine{dot: "accent", percent: -1, text: fmt.Sprintf(i18n.T("%s 已就绪 · 重启以完成更新", "%s is ready · restart to finish"), up.Version), open: open, tip: tip,
+				short: i18n.T("重启以完成更新", "Restart to update"), detail: updateRestartHint(),
 				actions: []updateAction{{"update-restart", i18n.T("立即重启", "Restart now"), updateRestartHint(), func() { go u.app.restartUpdate() }}}}
 		case updateDownloading:
 			if up.Percent >= 100 {
-				return &updateLine{percent: -1, busy: true, text: i18n.T("正在安装…", "Installing…")}
+				return &updateLine{percent: -1, busy: true, text: i18n.T("正在安装…", "Installing…"), short: i18n.T("正在安装…", "Installing…")}
 			}
-			return &updateLine{percent: up.Percent, text: fmt.Sprintf(i18n.T("下载 %d%%", "Downloading %d%%"), up.Percent),
+			return &updateLine{percent: up.Percent, text: fmt.Sprintf(i18n.T("下载 %d%%", "Downloading %d%%"), up.Percent), short: fmt.Sprintf(i18n.T("下载 %d%%", "Downloading %d%%"), up.Percent),
 				actions: []updateAction{{"update-cancel", i18n.T("取消", "Cancel"), "", func() { go u.app.cancelUpdate() }}}}
 		case updateRestarting:
-			return &updateLine{percent: -1, busy: true, text: i18n.T("正在重启…", "Restarting…")}
+			return &updateLine{percent: -1, busy: true, text: i18n.T("正在重启…", "Restarting…"), short: i18n.T("正在重启…", "Restarting…")}
 		case updateFailed:
-			return &updateLine{dot: "signal", percent: -1, text: i18n.T("升级失败", "Update failed"), tip: up.Error,
+			return &updateLine{dot: "signal", percent: -1, text: i18n.T("升级失败", "Update failed"), tip: up.Error, short: i18n.T("升级失败", "Update failed"), detail: firstLine(up.Error),
 				actions: []updateAction{{"update-retry", i18n.T("重试", "Retry"), updateInstallHint(), func() { go u.app.startUpdate() }}}}
 		}
 	}
@@ -84,9 +90,11 @@ func (u *UI) updateLine() *updateLine {
 	dismiss := updateAction{"update-dismiss", i18n.T("知道了", "Dismiss"), "", func() { go u.app.dismissUpdated() }}
 	if !just.OK {
 		return &updateLine{dot: "signal", percent: -1, text: fmt.Sprintf(i18n.T("升级没有完成，现在仍是 %s", "The update did not finish: still on %s"), u.snap.Version),
+			short:   i18n.T("升级没有完成", "Update didn't finish"),
 			actions: []updateAction{dismiss}}
 	}
-	return &updateLine{dot: "accent", percent: -1, text: fmt.Sprintf(i18n.T("已升级到 %s", "Updated to %s"), just.To),
+	done := fmt.Sprintf(i18n.T("已升级到 %s", "Updated to %s"), just.To)
+	return &updateLine{dot: "accent", percent: -1, text: done, short: done,
 		actions: []updateAction{{"update-log", i18n.T("查看更新内容", "See what's new"), "", func() {
 			u.panelClose()
 			u.openChangelog(just.From)
@@ -126,33 +134,6 @@ func (l *updateLine) dotColor(p *pal) ui.Color {
 		return p.signal
 	}
 	return p.accent
-}
-
-// updateNotice is the update in the title bar, before the state.
-func (u *UI) updateNotice(c *ui.Context, p *pal) {
-	l := u.updateLine()
-	if l == nil {
-		return
-	}
-	ui.Row(c.Key("update")).Gap(8).AlignItems(ui.Center).Shrink(0).Margin(0, 10, 0, 0).Children(func() {
-		if l.dot != "" {
-			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(l.dotColor(p)).Shrink(0)
-		}
-		if l.percent >= 0 {
-			updateBar(c, p, l.percent)
-		}
-		updateText(c, p, l, func(c *ui.Context) ui.Element {
-			return ui.Text(c, l.text).FontSize(12.5).FontWeight(500).TextColor(p.ink).NoWrap()
-		})
-		for _, a := range l.actions {
-			ui.ButtonBase(c.Key(a.key)).Shrink(0).Padding(5, 6).Margin(-5, -6).OnClick(a.click).Children(func() {
-				t := ui.Text(c, a.label).FontSize(12.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
-				if a.tip != "" {
-					t.Tooltip(a.tip)
-				}
-			})
-		}
-	})
 }
 
 // panelUpdate is the update in the menu bar panel, under the issue.
@@ -387,7 +368,7 @@ func (u *UI) changelogView(c *ui.Context) {
 	}
 	ui.Column(c).Absolute().Fill().Background(p.paper).Children(func() {
 		ui.Row(c).Height(max(c.TitleBar().Height, 50)).Shrink(0).Padding(0, c.TitleBar().Right+26, 0, 92).Gap(12).AlignItems(ui.Center).DragWindow().Children(func() {
-			disp(ui.Text(c, i18n.T("更新内容", "What's new")), p).FontSize(17).FontWeight(700).TextColor(p.ink).Grow(1)
+			disp(ui.Text(c, i18n.T("更新内容", "What's new")), p).FontSize(textSection).FontWeight(700).TextColor(p.ink).Grow(1)
 			if len(list) < len(all) {
 				ui.ButtonBase(c.Key("all")).Shrink(0).OnClick(func() { u.clog.from, u.clog.next = "", false }).Children(func() {
 					ui.Text(c, i18n.T("查看全部版本", "All versions")).FontSize(12.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
@@ -407,7 +388,7 @@ func (u *UI) changelogView(c *ui.Context) {
 func (u *UI) changelogEntry(c *ui.Context, p *pal, e changelogEntry) {
 	ui.Column(c.Key(e.Version)).Gap(8).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			disp(ui.Text(c, e.Version), p).FontSize(17).FontWeight(700).TextColor(p.ink)
+			disp(ui.Text(c, e.Version), p).FontSize(textSection).FontWeight(700).TextColor(p.ink)
 			if e.Version == u.snap.Version {
 				changelogTag(c, p, i18n.T("当前版本", "Current"), true)
 			}

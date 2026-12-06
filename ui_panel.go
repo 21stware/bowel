@@ -108,7 +108,7 @@ func (u *UI) panelHead(c *ui.Context, p *pal) {
 		// While the switch applies, and while the core it started comes up,
 		// the word shimmers.
 		starting := u.pending("takeover") || (s.Takeover.On && s.Core.State == "starting")
-		shimmer(disp(ui.Text(c, word), p).FontSize(21).FontWeight(700).LetterSpacing(-.3).TextColor(p.ink), starting, p)
+		shimmer(disp(ui.Text(c, word), p).FontSize(textTitle).FontWeight(700).LetterSpacing(-.3).TextColor(p.ink), starting, p)
 		if s.Takeover.On && s.Mode != "rule" {
 			ui.Text(c, "· "+panelModeName(s.Mode)).FontSize(12).FontWeight(500).TextColor(p.mute)
 		}

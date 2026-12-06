@@ -49,7 +49,25 @@ func (u *UI) provShareText(id string) (string, error) {
 
 // provScanBtn is 扫码: the ways to read a code.
 func (u *UI) provScanBtn(c *ui.Context, p *pal) {
-	u.provBtn(c.Key("scan"), p, i18n.T("扫码", "Scan QR"), false).Height(36).PopoverMenuButton(func(m *ui.Menu) {
+	u.provBtn(c.Key("scan"), p, i18n.T("扫码", "Scan QR"), false).Height(36).Menu(u.provScanMenu)
+}
+
+// provScanIcon is 扫码 as an icon, in front of the add bar's field.
+func (u *UI) provScanIcon(c *ui.Context, p *pal) {
+	b := ui.ButtonBase(c.Key("scan")).Size(barH, barH).Shrink(0).Justify(ui.Center).AlignItems(ui.Center).Radius(p.r(10)).
+		Border(1, p.hair).Background(p.card).Label(i18n.T("扫码", "Scan QR")).Tooltip(i18n.T("扫码", "Scan QR"))
+	col := p.ink2
+	if b.Hovered() {
+		b.BorderColor(p.ink)
+		col = p.ink
+	}
+	b.Children(func() { ui.Icon(c, scanIcon).Size(17, 17).TextColor(col) })
+	b.Menu(u.provScanMenu)
+}
+
+// provScanMenu are the ways to read a code.
+func (u *UI) provScanMenu(m *ui.Menu) {
+	{
 		if m.Item(i18n.T("用摄像头扫描", "Scan with the camera")).
 			Subtitle(i18n.T("对准手机或纸上的二维码", "Hold up a code on a phone or paper")).Chosen() {
 			u.provCameraOpen()
@@ -71,7 +89,7 @@ func (u *UI) provScanBtn(c *ui.Context, p *pal) {
 				return s, err
 			})
 		}
-	})
+	}
 }
 
 // provQR reads a code off the main thread and puts what it says in the

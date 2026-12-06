@@ -378,7 +378,16 @@ class _LatDots extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = Skin.of(context);
-    final List<int> shown = tones.length > 48 ? List.generate(48, (i) => tones[i * tones.length ~/ 48]) : tones;
+    // 48 at most, and no more than a narrow phone's row has room for: a dot
+    // and the gap after it are 7 wide.
+    return LayoutBuilder(builder: (context, c) {
+      final most = c.maxWidth.isFinite ? (c.maxWidth / 7).floor().clamp(1, 48) : 48;
+      final List<int> shown = tones.length > most ? List.generate(most, (i) => tones[i * tones.length ~/ most]) : tones;
+      return _dots(l, shown);
+    });
+  }
+
+  Widget _dots(Look l, List<int> shown) {
     return Row(mainAxisSize: MainAxisSize.min, children: [
       for (final v in shown)
         Padding(

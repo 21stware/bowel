@@ -23,9 +23,13 @@ func TestUpdateNotesLink(t *testing.T) {
 	u := updateFixture(updateAvailable)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
+	if err := tt.Click("有新版本"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
 	r, ok := tt.Find("新版本 9.9.9")
 	if !ok {
-		t.Fatalf("no notice: %q", tt.Texts())
+		t.Fatalf("no update in the popover: %q", tt.Texts())
 	}
 	if _, ok := tt.AccessByRole(ui.RoleButton, "新版本 9.9.9"); !ok {
 		t.Error("the text is no button")
@@ -50,6 +54,13 @@ func TestUpdateNoNotesNoLink(t *testing.T) {
 	u.snap.Update.Notes = ""
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
+	if err := tt.Click("有新版本"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if !tt.HasText("新版本 9.9.9") {
+		t.Fatalf("no update in the popover: %q", tt.Texts())
+	}
 	_ = tt.Click("新版本 9.9.9")
 	if u.clog.next {
 		t.Error("opened notes that are not there")
@@ -59,18 +70,28 @@ func TestUpdateNoNotesNoLink(t *testing.T) {
 	}
 }
 
-// TestUpdateReadyLine: once installed, the title bar and the panel say so
-// and offer the restart, which is not made for the user.
+// TestUpdateReadyLine: once installed, the title bar's light and the
+// panel say so and offer the restart, which is not made for the user.
 func TestUpdateReadyLine(t *testing.T) {
 	u := updateFixture(updateReady)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	for _, s := range []string{"9.9.9 已就绪 · 重启以完成更新", "立即重启"} {
-		if !tt.HasText(s) {
-			t.Errorf("title bar lacks %q: %q", s, tt.Texts())
+	for _, s := range []string{"重启以完成更新", "立即重启"} {
+		if r, ok := tt.Find(s); !ok || r.Y > 50 {
+			t.Errorf("the light lacks %q: %q", s, tt.Texts())
 		}
 	}
-	r, _ := tt.Find("立即重启")
+	if err := tt.Click("重启以完成更新"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	for _, s := range []string{"9.9.9 已就绪 · 重启以完成更新", "立即重启"} {
+		if !tt.HasText(s) {
+			t.Errorf("the popover lacks %q: %q", s, tt.Texts())
+		}
+	}
+	a, _ := tt.AccessByRole(ui.RoleButton, "立即重启")
+	r := a.Bounds
 	tt.Move(r.X+r.W/2, r.Y+r.H/2)
 	tt.Advance(2 * time.Second)
 	if !hasTextPart(tt, "网络会中断几秒") {

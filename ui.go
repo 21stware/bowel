@@ -32,8 +32,9 @@ import (
 type UI struct {
 	// quitOpen: the dialog saying what quitting will break is up.
 	quitOpen bool
-	// stateOpen: the light's panel, with the issue whole, is up.
-	stateOpen bool
+	// stateOpen: the light's popover, with every issue whole, is up;
+	// stateHad, that the last frame had an issue or the update to list.
+	stateOpen, stateHad bool
 	// lockAsk is the route group whose exit lock, the first one, waits for
 	// the dialog saying what it does; "" when none does.
 	lockAsk string
@@ -68,6 +69,7 @@ type UI struct {
 	clog   changelogUI
 	panel  panelUI
 	gw     gatewayUI
+	near   nearbyUI
 }
 
 func newUI(a *App) *UI { return &UI{app: a, page: "home", home: newHomeUI()} }
@@ -408,7 +410,7 @@ func (u *UI) view(c *ui.Context) {
 		c.OnShortcut(ui.Cmd, ui.Key1, func() { u.page = "home" })
 		c.OnShortcut(ui.Cmd, ui.Key2, func() { u.page = "activity" })
 		c.OnShortcut(ui.Cmd, ui.Key3, func() { u.page = "providers" })
-		c.OnShortcut(ui.Cmd, ui.Key4, func() { u.page = "routes" })
+		c.OnShortcut(ui.Cmd, ui.Key4, func() { u.openRoutes("", "") }) // where 路由组 was
 		// ⌘V outside a text field, on another page, with a link or node list on
 		// the clipboard: open Provider with it in the add bar. Provider's own
 		// page handles ⌘V itself.
@@ -431,8 +433,6 @@ func (u *UI) view(c *ui.Context) {
 							u.activityPage(c, p)
 						case "providers":
 							u.providersPage(c, p)
-						case "routes":
-							u.routesPage(c, p)
 						default:
 							u.homePage(c, p)
 						}
@@ -449,6 +449,7 @@ func (u *UI) view(c *ui.Context) {
 		u.lockDialog(c, p)
 		u.dropDialog(c, p)
 		u.linkDialog(c, p)
+		u.nearbyDialog(c, p)
 	})
 	// Escape with nothing left to step back from puts the window away, as
 	// its × does. Declared after the pages, whose steps back come first,
@@ -489,9 +490,8 @@ func escAway(c *ui.Context, away func()) {
 // pages are the window's tabs, named in each language.
 var pages = []struct{ id, zh, en string }{
 	{"home", "代理", "Proxy"},
-	{"activity", "日志", "Log"},
+	{"activity", "活动", "Activity"},
 	{"providers", "提供商", "Provider"},
-	{"routes", "路由组", "Routes"},
 }
 
 // titleBarHeight is how tall titleBar is; the pages have the rest of the window.
@@ -533,8 +533,7 @@ func (u *UI) titleBar(c *ui.Context, p *pal) {
 				})
 			}
 		})
-		u.notice(c, p)
-		u.updateNotice(c, p)
+		ui.Spacer(c)
 		u.statePill(c, p)
 		u.settingsButton(c, p)
 	})
@@ -574,51 +573,257 @@ func (u *UI) stateColor(p *pal) ui.Color {
 	return p.faint
 }
 
-// statePill is the one light and its word. With an issue it is a button:
-// the title bar's line shortens to fit, and a click shows it whole, with
-// its detail and its action.
+// stateItem is one thing the light's popover lists: an issue the app
+// judged, or the update. Each says what it is and has its own actions.
+type stateItem struct {
+	key   string
+	level string // error, warn, info: its dot
+	// short is what the pill says when the item heads the list.
+	short  string
+	text   string
+	detail string
+	issue  *Issue      // its actions are issueButtons'
+	up     *updateLine // its actions are the update's
+}
+
+// stateItems are the issues, most important first, then the update.
+func (u *UI) stateItems() []stateItem {
+	var out []stateItem
+	if u.snap.State != StateOff {
+		for i, is := range append([]*Issue{u.snap.Issue}, u.snap.More...) {
+			if is == nil {
+				continue
+			}
+			lv := "warn"
+			if is.Level == "error" {
+				lv = "error"
+			}
+			out = append(out, stateItem{key: fmt.Sprint("issue-", i), level: lv, short: is.Text, text: is.Text, detail: is.Detail, issue: is})
+		}
+	}
+	if l := u.updateLine(); l != nil {
+		lv := "info"
+		if l.dot == "signal" {
+			lv = "error"
+		}
+		out = append(out, stateItem{key: "update", level: lv, short: l.short, text: l.text, detail: l.detail, up: l})
+	}
+	return out
+}
+
+// updating is the update running after its button was pressed: the pill
+// shows its progress in place of anything else.
+func (u *UI) updating() (*updateLine, bool) {
+	up := u.snap.Update
+	if up == nil || (up.Status != updateDownloading && up.Status != updateRestarting) {
+		return nil, false
+	}
+	return u.updateLine(), true
+}
+
+// pillText is what the pill says while updating.
+func pillProgress(up *UpdateView) string {
+	switch {
+	case up.Status == updateRestarting:
+		return i18n.T("正在重启…", "Restarting…")
+	case up.Percent >= 100:
+		return i18n.T("正在安装…", "Installing…")
+	}
+	return fmt.Sprintf(i18n.T("正在更新 %d%%", "Updating %d%%"), up.Percent)
+}
+
+// statePill is the one light and its word, as the prototype's .state: the
+// most important issue and how many more, the update, or the update's
+// progress; with none of them, the state. Pressed, it lists every issue,
+// each with its actions, or says how things stand.
 func (u *UI) statePill(c *ui.Context, p *pal) {
-	is := u.snap.Issue
-	if is == nil || u.snap.State == StateOff {
+	items := u.stateItems()
+	// The last issue gone, the list that showed it goes too; a dialog
+	// opened from it takes Escape and the window.
+	if len(items) == 0 && u.stateHad || u.quitOpen || u.lockAsk != "" || u.drop.open || u.link.open {
 		u.stateOpen = false
 	}
-	pill := ui.ButtonBase(c.Key("state")).Padding(4, 11).Radius(p.r(999)).Background(p.hair2).Shrink(0)
-	if is != nil && u.snap.State != StateOff {
-		if pill.Hovered() || u.stateOpen {
-			pill.Background(p.hover)
+	u.stateHad = len(items) > 0
+	l, progress := u.updating()
+	bg, dot, strong := p.hair2, u.stateColor(p), p.ink
+	switch {
+	case progress:
+		bg, dot = p.accent.Alpha(.2), p.accent
+	case len(items) > 0 && items[0].up != nil:
+		bg, dot = p.accent.Alpha(.2), items[0].up.dotColor(p)
+		if items[0].level == "error" {
+			bg, strong = p.signal.Alpha(.14), p.signal
 		}
-		pill.Tooltip(i18n.T("查看原因", "See why")).OnClick(func() { u.stateOpen = !u.stateOpen })
-	} else {
-		pill.Cursor(ui.CursorDefault)
+	case u.snap.State == StateError:
+		bg, strong = p.signal.Alpha(.14), p.signal
+	case u.snap.State == StateDegraded:
+		bg, strong = p.warn.Alpha(.16), p.warn
+	}
+	pill := ui.ButtonBase(c.Key("state")).Padding(4, 11).Radius(p.r(999)).Background(bg).Shrink(1).MinWidth(0).MaxWidth(460).Clip().
+		Transition(ui.ElementTransition{Colors: true}).
+		Tooltip(i18n.T("查看状态", "See how things stand")).OnClick(func() { u.stateOpen = !u.stateOpen })
+	if pill.Hovered() || u.stateOpen {
+		pill.Background(bg.Mix(p.hover, .5))
 	}
 	pill.Children(func() {
 		adorn(c, p, "status-pill", 999)
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(u.stateColor(p)).Transition(ui.ElementTransition{Colors: true})
-			p.word(c, stateWord(u.snap.State, u.snap.Issue)).FontSize(12).FontWeight(600).TextColor(p.ink2)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
+			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(dot).Shrink(0).Transition(ui.ElementTransition{Colors: true})
+			switch {
+			case progress:
+				shimmer(p.word(c, pillProgress(u.snap.Update)).FontSize(12).FontWeight(600).TextColor(p.ink).FontFeatures("tnum").NoWrap(), l != nil && l.busy, p)
+			case len(items) > 0:
+				top := items[0]
+				p.word(c, top.short).FontSize(12).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+				if len(items) > 1 {
+					ui.Text(c, fmt.Sprintf("+%d", len(items)-1)).FontSize(11).FontWeight(600).TextColor(p.mute).NoWrap().Shrink(0)
+				}
+				if a := top.firstAction(); a != "" {
+					ui.Text(c, "·").FontSize(12).TextColor(p.mute).Shrink(0)
+					ui.Text(c, a).FontSize(12).FontWeight(700).TextColor(strong).NoWrap().Shrink(0)
+				}
+			default:
+				p.word(c, stateName(u.snap.State)).FontSize(12).FontWeight(600).TextColor(p.ink2).NoWrap()
+			}
 		})
+		if progress && u.snap.Update.Percent > 0 {
+			pct := float32(min(100, u.snap.Update.Percent))
+			ui.Box(c.Key("state-bar")).Absolute().Left(0).Bottom(0).Height(2).WidthPercent(pct).Background(p.accent)
+		}
 	})
-	if is == nil {
-		return
-	}
 	ui.PopoverBase(c.Key("state-why"), pill, &u.stateOpen, func(panel ui.Element) {
 		panel.AttachTo(pill, ui.AnchorBottomEnd, ui.AnchorTopEnd).Margin(6, 0, 0, 0).
-			Padding(14, 16).Radius(p.r(12)).Background(p.sheet).Border(1, p.hair).Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).
-			Width(320)
-		ui.Column(c).Gap(8).Children(func() {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(u.stateColor(p)).Shrink(0)
-				p.word(c, stateWord(u.snap.State, is)).FontSize(12).FontWeight(600).TextColor(p.mute)
-			})
-			ui.Text(c, is.Text).FontSize(13.5).FontWeight(600).TextColor(p.ink)
-			if is.Detail != "" {
-				ui.Text(c, is.Detail).FontSize(12.5).LineHeight(1.45).TextColor(p.ink2)
+			Padding(5).Radius(p.r(12)).Background(p.sheet).Border(1, p.hair).Shadow(0, 16, 40, 0, ui.RGBA(0, 0, 0, .2)).
+			Width(340)
+		ui.Column(c).Children(func() {
+			if len(items) == 0 {
+				u.stateCalm(c, p)
+				return
 			}
-			if is.Action != "" {
-				ui.Row(c).Gap(14).Margin(4, 0, 0, 0).Children(func() { u.issueButtons(c, p, is) })
+			for i, it := range items {
+				u.stateEntry(c, p, it, i > 0)
 			}
 		})
 	})
+}
+
+// firstAction is the label of the item's first action, which the pill
+// names after the item.
+func (it stateItem) firstAction() string {
+	if it.issue != nil {
+		return it.issue.Label
+	}
+	if it.up != nil && len(it.up.actions) > 0 {
+		return it.up.actions[0].label
+	}
+	return ""
+}
+
+func (it stateItem) dotColor(p *pal) ui.Color {
+	switch it.level {
+	case "error":
+		return p.signal
+	case "info":
+		return p.accent
+	}
+	return p.warn
+}
+
+// stateEntry is one item of the popover: its dot, what it is, more about
+// it, and its actions.
+func (u *UI) stateEntry(c *ui.Context, p *pal, it stateItem, rule bool) {
+	ui.Column(c.Key(it.key)).Children(func() {
+		if rule {
+			ui.Box(c).Height(1).Background(p.hair2).Margin(0, 12)
+		}
+		ui.Row(c).Gap(11).Padding(11, 12, 12, 12).AlignItems(ui.Start).Children(func() {
+			ui.Box(c).Size(8, 8).Radius(p.r(4)).Background(it.dotColor(p)).Margin(5, 0, 0, 0).Shrink(0)
+			ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
+				if it.up != nil {
+					updateText(c, p, it.up, func(c *ui.Context) ui.Element {
+						return ui.Text(c, it.text).FontSize(13).FontWeight(650).TextColor(p.ink)
+					})
+				} else {
+					ui.Text(c, it.text).FontSize(13).FontWeight(650).LineHeight(1.35).TextColor(p.ink)
+				}
+				if it.detail != "" {
+					ui.Text(c, it.detail).FontSize(12).LineHeight(1.5).TextColor(p.ink2)
+				}
+				ui.Row(c).Gap(14).AlignItems(ui.Center).Margin(6, 0, 0, 0).Children(func() {
+					if it.issue != nil {
+						u.issueButtons(c, p, it.issue)
+						return
+					}
+					if it.up.percent >= 0 {
+						updateBar(c, p, it.up.percent)
+					}
+					for _, a := range it.up.actions {
+						ui.ButtonBase(c.Key(a.key)).Shrink(0).Padding(5, 6).Margin(-5, -6).OnClick(func() {
+							u.stateOpen = false
+							a.click()
+						}).Children(func() {
+							t := ui.Text(c, a.label).FontSize(12.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
+							if a.tip != "" {
+								t.Tooltip(a.tip)
+							}
+						})
+					}
+				})
+			})
+		})
+	})
+}
+
+// stateCalm is the popover with nothing to fix: how things stand.
+func (u *UI) stateCalm(c *ui.Context, p *pal) {
+	off := u.snap.State == StateOff
+	ui.Row(c.Key("calm")).Gap(11).Padding(11, 12, 12, 12).AlignItems(ui.Start).Children(func() {
+		col := p.good
+		if off {
+			col = p.faint
+		}
+		ui.Box(c).Size(8, 8).Radius(p.r(4)).Background(col).Margin(5, 0, 0, 0).Shrink(0)
+		ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			title, line := i18n.T("一切正常", "All good"), u.calmLine()
+			if off {
+				title, line = stateName(StateOff), i18n.T("所有应用直接上网。打开主区域的总开关开始接管。", "Every app goes online directly. Turn on the main switch to take over.")
+			}
+			ui.Text(c, title).FontSize(13).FontWeight(650).TextColor(p.ink)
+			ui.Text(c, line).FontSize(12).LineHeight(1.5).FontFeatures("tnum").TextColor(p.ink2)
+			ui.Row(c).Margin(6, 0, 0, 0).Children(func() {
+				ui.ButtonBase(c.Key("state-log")).Shrink(0).Padding(5, 6).Margin(-5, -6).OnClick(func() {
+					u.stateOpen = false
+					u.page = "activity"
+				}).Children(func() {
+					ui.Text(c, i18n.T("查看日志", "View log")).FontSize(12.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
+				})
+			})
+		})
+	})
+}
+
+// calmLine is how things stand when nothing is wrong: how many exits the
+// route groups go out by, their average delay, and the connections open.
+func (u *UI) calmLine() string {
+	seen := map[string]bool{}
+	sum, tested := 0, 0
+	for _, r := range u.snap.Routes {
+		if r.Direct || r.Node == "" || seen[r.Node] {
+			continue
+		}
+		seen[r.Node] = true
+		if n, ok := u.node(r.Node); ok {
+			if n = n.On(r.ID); n.Tested && n.Delay > 0 {
+				sum += n.Delay
+				tested++
+			}
+		}
+	}
+	avg := "—"
+	if tested > 0 {
+		avg = fmt.Sprint(sum / tested)
+	}
+	return fmt.Sprintf(i18n.T("%d 个出口 · 平均 %s ms · %d 个连接", "%d exits · %s ms on average · %d connections"), len(seen), avg, u.tick.Active)
 }
 
 func (u *UI) providerWarn() bool {
@@ -630,36 +835,7 @@ func (u *UI) providerWarn() bool {
 	return false
 }
 
-// notice is what needs attention, in the title bar after the tabs: only
-// when degraded or broken. It takes the room left, and shortens.
-func (u *UI) notice(c *ui.Context, p *pal) {
-	row := ui.Row(c).Grow(1).Basis(0).Shrink(1).Gap(8).AlignItems(ui.Center)
-	is := u.snap.Issue
-	if is == nil || u.snap.State == StateOff {
-		return
-	}
-	col := p.warn
-	if is.Level == "error" {
-		col = p.signal
-	}
-	row.Children(func() {
-		ui.Row(c.Key("notice")).Gap(8).AlignItems(ui.Center).Shrink(1).
-			Transition(ui.ElementTransition{Animation: &motion, Enter: &ui.Motion{Opacity: 0}, Exit: &ui.Motion{Opacity: 0}}).
-			Children(func() {
-				ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(col).Shrink(0)
-				t := ui.Text(c, is.Text).FontSize(12.5).FontWeight(500).TextColor(p.ink).SingleLine().Shrink(1)
-				if is.Detail != "" {
-					t.Tooltip(is.Detail)
-				} else {
-					t.Tooltip(is.Text)
-				}
-				u.issueButtons(c, p, is)
-			})
-	})
-}
-
-// issueButtons are an issue's actions, in the title bar's line and in the
-// panel the light opens.
+// issueButtons are an issue's actions, in the popover the light opens.
 func (u *UI) issueButtons(c *ui.Context, p *pal, is *Issue) {
 	if is.Action != "" {
 		busy := (is.Action == "retake" || is.Action == "tun-update" || is.Action == authorizeNet) && u.pending(is.Action)
@@ -702,6 +878,8 @@ func (u *UI) issueAction(action string) {
 	case authorizeNet:
 		u.do(u.app.authorizeNetsetup)
 	case "activity":
+		// An issue's details are in the core's log.
+		u.act.showLogs()
 		u.page = "activity"
 	case "providers":
 		u.page = "providers"
@@ -745,31 +923,21 @@ var openWeb = openURL
 // browse opens one of bowel's own websites in the default browser.
 func (u *UI) browse(url string) { u.do(func() error { return openWeb(url) }) }
 
-// fixRoute opens where a broken group's strategy can be changed: its card
-// when already on 路由组, otherwise its expansion on 代理.
+// fixRoute opens where a broken group's strategy can be changed: the
+// group, on its strategy, in 代理's routes.
 func (u *UI) fixRoute(id string) {
-	if u.page == "routes" {
-		u.selectGroup(id)
-		u.routes.pol = true
-		return
-	}
-	u.page = "home"
-	u.home.query, u.home.region, u.home.picking = "", "", ""
-	if id == u.heroRoute() { // the hero shows it
-		u.home.x, u.home.sub = "hero", ""
-	} else {
-		u.home.x, u.home.sub = "routes", id
-	}
+	u.openRoutes(id, "")
+	u.home.dtab = ""
 }
 
 // ---- Shared parts ----
 
 // kicker is the small spaced label above a section.
 func kicker(c *ui.Context, p *pal, s string) ui.Element {
-	return p.word(c, s).FontSize(10.5).FontWeight(600).LetterSpacing(1.5).TextColor(p.mute)
+	return p.word(c, s).FontSize(textLabel).FontWeight(600).LetterSpacing(1.5).TextColor(p.mute)
 }
 
-// pageHead is the head of a list page (日志, 提供商): kicker, big count
+// pageHead is the head of a list page (活动, 提供商): kicker, big count
 // and a muted line beside it, with the page's own controls on the right.
 // One function, so switching between the pages doesn't shift the head.
 // morph animates the count as it changes; leave it off for counts that
@@ -1116,9 +1284,13 @@ func (u *UI) trafficSeen() bool {
 
 // active says whether a route carries traffic in the current mode.
 func (u *UI) active(id string) bool {
-	if !u.snap.Takeover.On {
-		return false
-	}
+	return u.snap.Takeover.On && u.inMode(id)
+}
+
+// inMode says whether the mode lets route id carry traffic, taken over or
+// not: the lists dim only the groups the mode leaves out, so that they
+// stay readable, and can be set up, before anything is taken over.
+func (u *UI) inMode(id string) bool {
 	switch u.snap.Mode {
 	case "global":
 		return id == "default"

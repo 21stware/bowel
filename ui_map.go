@@ -11,7 +11,6 @@ import (
 	"encoding/base64"
 	"math"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -32,6 +31,12 @@ var turnsTrace func(shifts []float32)
 // mapTrace, if set, sees the map's box and the names written on it in
 // each frame, with their marks; for tests.
 var mapTrace func(r ui.Rect, names []mapName)
+
+// legendTrace, if set, sees the rows of the map's legend as laid out.
+var legendTrace func(rows []ui.Rect)
+
+// cardTrace, if set, sees a route card's node name and delay as laid out.
+var cardTrace func(route string, name, delay ui.Rect)
 
 type mapName struct {
 	text        string
@@ -77,6 +82,10 @@ func unwrap(lon, around float64) float64 {
 	return lon
 }
 
+// maxLonSpan is the most of the world, in degrees of longitude, a map
+// shows across.
+const maxLonSpan = 300
+
 func fit(places []*Place, around float64, aspect float64) projection {
 	lon0, lon1, lat0, lat1 := 1e9, -1e9, 1e9, -1e9
 	for _, pl := range places {
@@ -94,6 +103,12 @@ func fit(places []*Place, around float64, aspect float64) projection {
 	if w*k/h < aspect {
 		w = h * aspect / k
 	} else {
+		h = w * k / aspect
+	}
+	// A strip wider than a turn of the world would show it twice over: it
+	// shows a band of it instead, at most 300° across.
+	if w > maxLonSpan {
+		w = maxLonSpan
 		h = w * k / aspect
 	}
 	// Never beyond the poles: a tall, narrow area shows more ocean, not 120°N.
@@ -319,21 +334,31 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	span := float32(1)
 	if v == "expanded" && box.W > 600 {
 		span = (box.W - 300) / box.W
+	} else if lw := u.home.legendW; v != "expanded" && lw > 0 && box.W > 3*lw {
+		// The legend takes the right of the map: fit the places left of it.
+		span = (box.W - lw - 28) / box.W
 	}
 	aspect := float64(box.W * span / max(box.H, 1))
 	fitted := fit(places, around, aspect)
 	fitted.span = span
-	// The caption takes the top 50 DIPs of a cell's map: a short one
-	// zooms out until the places, and their labels, sit under it.
+	// The stats take the top 44 DIPs of a cell's map, and the legend's
+	// last line the bottom 24: a short one zooms out until the places, and
+	// their labels, sit between them.
 	if v != "expanded" && box.W >= 300 && box.H >= 170 && len(places) > 0 {
-		north := places[0].Lat
+		north, south := places[0].Lat, places[0].Lat
 		for _, pl := range places {
-			north = math.Max(north, pl.Lat)
+			north, south = math.Max(north, pl.Lat), math.Min(south, pl.Lat)
 		}
-		g := float64(50 / box.H)
+		g := float64(44 / box.H)
 		if lat1 := (north - g*fitted.lat0) / (1 - g); lat1 > fitted.lat1 {
 			grow := (fitted.lon1 - fitted.lon0) * ((lat1-fitted.lat0)/(fitted.lat1-fitted.lat0) - 1) / 2
 			fitted.lat1 = lat1
+			fitted.lon0, fitted.lon1 = fitted.lon0-grow, fitted.lon1+grow
+		}
+		g = float64(24 / box.H)
+		if lat0 := (south - g*fitted.lat1) / (1 - g); lat0 < fitted.lat0 {
+			grow := (fitted.lon1 - fitted.lon0) * ((fitted.lat1-lat0)/(fitted.lat1-fitted.lat0) - 1) / 2
+			fitted.lat0 = lat0
 			fitted.lon0, fitted.lon1 = fitted.lon0-grow, fitted.lon1+grow
 		}
 	}
@@ -717,31 +742,41 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		}
 	})
 
-	// Caption and legend.
-	live := 0
-	for _, a := range arcs {
-		if a.live {
-			live++
+	// The stats at the top right.
+	var statsH float32
+	if !small && box.W >= 420 {
+		st := u.mapStats(c, p).LayoutBounds()
+		if statsTrace != nil {
+			statsTrace(st)
 		}
-	}
-	caption := i18n.T("开始接管后，这里会画出流量去往的出口。", "Once takeover starts, the exits your traffic goes to are drawn here.")
-	if on && len(arcs) == 0 {
-		caption = i18n.T("还没有节点：添加提供商后，这里会画出流量去往的出口。", "No nodes yet: add a provider and the exits your traffic goes to are drawn here.")
-	} else if on {
-		caption = strings.ReplaceAll(i18n.T("从你出发的 {n} 条线路　线越粗流量越大，光点是正在传输的数据。", "{n} routes from you · thicker lines carry more traffic, dots are data on the move."), "{n}", itoa(live))
-		if v == "expanded" {
-			caption = i18n.T("出口地图　拖动平移 · 捏合缩放 · 轻点收起", "Exit map · drag to pan · pinch to zoom · tap to close")
+		if st.W > 0 {
+			statsH = st.H
 		}
+		keepOff = append(keepOff, st)
 	}
-	if !small {
-		// On a patch of the ground, as the names are: the dots run under it.
-		t := ui.Text(c, caption).FontSize(11).TextColor(p.mute).Absolute().Left(16).Top(14).MaxWidth(box.W-32).
-			Padding(2, 4).Radius(p.r(3)).Background(ground.Alpha(.86))
-		keepOff = append(keepOff, t.LayoutBounds())
+	u.home.legendW = 0 // the legend, if drawn, says again
+	// The routes' cards, in the expanded map: they come in one after
+	// another from the right as it opens, and fade as it shuts.
+	since := u.home.shown["map"].since
+	leaving := v != "expanded" && !u.home.cardsAt.IsZero() && c.Now().Sub(since) < cardsOut
+	if v != "expanded" && !leaving {
+		u.home.cardsAt = time.Time{} // gone
 	}
-	if v == "expanded" {
-		ui.Scroll(c.Key("map-routes")).Absolute().Right(18).Top(50).MaxHeight(max(0, box.H-68)).Width(270).Gap(8).Children(func() {
-			for _, a := range arcs {
+	if v == "expanded" || leaving {
+		fresh := v == "expanded" && !u.home.cardsAt.Equal(since)
+		gone := float32(1)
+		if leaving {
+			gone = 1 - float32(c.Now().Sub(since))/float32(cardsOut)
+			c.After(16 * time.Millisecond)
+		} else {
+			u.home.cardsAt = since
+		}
+		sc := ui.Scroll(c.Key("map-routes")).Absolute().Right(18).Top(max(50, 16+statsH+14)).MaxHeight(max(0, box.H-max(50, 16+statsH+14)-18)).Width(270).Gap(8)
+		if leaving {
+			sc.Opacity(gone * gone).IgnoreInput(true).AccessHidden(true)
+		}
+		sc.Children(func() {
+			for i, a := range arcs {
 				rid := a.route
 				// A long node name ends in … within the card, the delay
 				// keeps its line at the right, and the card's tooltip
@@ -749,14 +784,25 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				b := ui.ButtonBase(c.Key(rid)).Row().Gap(10).Padding(8, 10).Radius(p.r(8)).Background(p.sheet.Alpha(.88)).Border(1, p.hair).AlignItems(ui.Center).
 					Tooltip(a.node.Display).
 					OnClick(func() { u.home.x, u.home.sub = "routes", rid })
-				if !a.live {
-					b.Opacity(.4)
+				in := cardIn
+				in.Delay = cardsAfter + time.Duration(i)*cardStagger
+				if fresh {
+					b.Jump("in", 0)
 				}
+				q := b.AnimateTo("in", 1, in)
+				op := q
+				if !a.live {
+					op *= .4
+				}
+				b.Opacity(op).Translate(18*(1-q), 0)
+				var nameEl, delayEl ui.Element
+				var traced int
 				b.Children(func() {
 					swatch(c, p.routeColor(rid), 8).Shrink(0)
 					ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 						flagged(c, p, a.node, 14, func() {
-							ui.Text(c, a.node.Display).FontSize(14).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
+							traced++
+							nameEl = ui.Text(c, a.node.Display).FontSize(14).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
 						}).MinWidth(0)
 						ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
 							place := ui.Text(c, u.route(rid).Name+" · "+placeName(a.node)).FontSize(11.5).TextColor(p.mute).SingleLine().Shrink(1).MinWidth(0)
@@ -767,22 +813,43 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 						})
 					})
 					if p.timedOut(a.node.Delay, a.node.Tested) {
-						failTag(c, p, fmtDelay(a.node), 11)
+						traced++
+						delayEl = failTag(c, p, fmtDelay(a.node), 11)
 					} else {
-						ui.Text(c, fmtDelay(a.node)).FontSize(12).FontFeatures("tnum").TextColor(delayColor(p, a.node.Delay, a.node.Tested)).NoWrap().Shrink(0)
+						traced++
+						delayEl = ui.Text(c, fmtDelay(a.node)).FontSize(12).FontFeatures("tnum").TextColor(delayColor(p, a.node.Delay, a.node.Tested)).NoWrap().Shrink(0)
 					}
 				})
-				keepOff = append(keepOff, b.LayoutBounds())
+				if cardTrace != nil && traced == 2 {
+					cardTrace(rid, nameEl.LayoutBounds(), delayEl.LayoutBounds())
+				}
+				if !leaving {
+					keepOff = append(keepOff, b.LayoutBounds())
+				}
 			}
 		})
-	} else if !small && on {
-		ui.Scroll(c.Key("map-legend")).Absolute().Right(20).Bottom(14).MaxHeight(max(0, box.H-56)).Gap(3).AlignItems(ui.End).Children(func() {
+	}
+	// The legend is the board's: with another cell open, the routes say
+	// their colors there themselves.
+	if v != "expanded" && !small && on && u.home.x == "" {
+		var rows []ui.Rect
+		defer func() {
+			if legendTrace != nil {
+				legendTrace(rows)
+			}
+			u.home.legendW = 0
+			for _, r := range rows {
+				u.home.legendW = max(u.home.legendW, r.W)
+			}
+		}()
+		ui.Scroll(c.Key("map-legend")).Absolute().Right(20).Bottom(14).MaxHeight(max(0, box.H-14-statsH-16-8)).Gap(3).AlignItems(ui.End).Children(func() {
 			for _, a := range arcs {
 				row := ui.Row(c).Gap(6).AlignItems(ui.Center).Opacity(map[bool]float32{true: 1, false: .35}[a.live]).Children(func() {
 					ui.Text(c, u.route(a.route).Name).FontSize(11).TextColor(p.ink2)
 					ui.Box(c).Size(14, 2).Radius(p.r(1)).Background(p.routeColor(a.route))
 				})
 				keepOff = append(keepOff, row.LayoutBounds())
+				rows = append(rows, row.LayoutBounds())
 			}
 		})
 	}
@@ -919,3 +986,13 @@ func (m *mapMark) box(p *pal) ui.Rect {
 func overlap(a, b ui.Rect) float32 {
 	return max(0, min(a.X+a.W, b.X+b.W)-max(a.X, b.X)) * max(0, min(a.Y+a.H, b.Y+b.H)-max(a.Y, b.Y))
 }
+
+// How the expanded map's cards come and go: each a little after the one
+// above it, once the map has room for them, and all at once on the way out.
+var cardIn = ui.Animation{Duration: 360 * time.Millisecond, Ease: ui.CubicBezier(.32, .86, .22, 1)}
+
+const (
+	cardsAfter  = 120 * time.Millisecond
+	cardStagger = 40 * time.Millisecond
+	cardsOut    = 140 * time.Millisecond
+)

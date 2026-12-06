@@ -40,7 +40,7 @@ func TestSourcesQuiet(t *testing.T) {
 	if tt.HasText("连不上") {
 		t.Error("the cell warns with nothing down")
 	}
-	u.home.x = "mode"
+	u.home.x, u.home.goSec = "takeover", "sources"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	toolsShot(t, tt, "sources-quiet")
@@ -64,18 +64,20 @@ func TestSourcesDown(t *testing.T) {
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	toolsShot(t, tt, "sources-card")
-	if !tt.HasText("pip 的下载源连不上 ›") {
+	if !tt.HasText("pip 的下载源连不上") {
 		t.Fatal("the cell doesn't say a source is down")
 	}
-	if err := tt.Click("pip 的下载源连不上 ›"); err != nil {
+	if err := tt.Click("pip 的下载源连不上"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.home.x != "mode" || !u.home.srcList {
+	if u.home.x != "takeover" || !u.home.srcList {
 		t.Fatalf("the line opened %q, list %v", u.home.x, u.home.srcList)
 	}
 	toolsShot(t, tt, "sources-down")
-	for _, s := range []string{"pip 的下载源连不上", "一键修复", "镜像 pypi.tuna.tsinghua.edu.cn · 连不上", "修复", "镜像 registry.npmmirror.com · 31 ms", "官方源 · 走「开发」 · 142 ms"} {
+	// The way in use is beside the name, how it answers in the column
+	// shared with the tools' state.
+	for _, s := range []string{"pip 的下载源连不上", "一键修复", "镜像 pypi.tuna.tsinghua.edu.cn", "连不上", "修复", "镜像 registry.npmmirror.com", "31 ms", "官方源 · 走「开发」", "142 ms"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q", s)
 		}
@@ -91,7 +93,7 @@ func TestSourcesDown(t *testing.T) {
 func TestSourceWays(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Sources = sourcesFixture(false)
-	u.home.x, u.home.srcList = "mode", true
+	u.home.x, u.home.srcList, u.home.goSec = "takeover", true, "sources"
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	if tt.HasText("mirrors.cloud.tencent.com") {

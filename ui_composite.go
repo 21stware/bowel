@@ -84,7 +84,7 @@ func (u *UI) providerView(id string) ProviderView {
 
 // provChainBtn is 复合节点…, which opens the dialog for a new one.
 func (u *UI) provChainBtn(c *ui.Context, p *pal) {
-	u.provBtn(c.Key("chain-btn"), p, i18n.T("复合节点…", "Composite node…"), false).Height(36).
+	u.provBtn(c.Key("chain-btn"), p, i18n.T("创建复合节点…", "Create composite node…"), false).Height(barH).Justify(ui.Center).
 		Tooltip(i18n.T("先经过一个节点（入口），再从另一个节点（落地）出去", "Go through one node (the entry), then out by another (the landing)")).
 		OnClick(func() { u.provChainOpen(nil) })
 }
@@ -120,37 +120,17 @@ func (u *UI) chainSelect(c *ui.Context, p *pal, key, label string, cur *string, 
 	if i := slices.Index(vals, *cur); i >= 0 {
 		shown = words[i]
 	}
-	sel := ui.SelectBase(c.Key(key), cur)
-	sel.Trigger.Row().Gap(6).Padding(7, 10).Radius(p.r(8)).Border(1, p.hair).Background(p.card).AlignItems(ui.Center).Label(label).Children(func() {
+	b := ui.ButtonBase(c.Key(key)).Row().Gap(6).Padding(7, 10).Radius(p.r(8)).Border(1, p.hair).Background(p.card).AlignItems(ui.Center).Label(label)
+	if b.Hovered() {
+		b.BorderColor(p.ink)
+	}
+	b.Children(func() {
 		ui.Text(c, shown).FontSize(12.5).TextColor(p.ink).MaxLines(1).Grow(1).Basis(0).MinWidth(0)
 		chevron(c, p.mute, false)
 	})
-	if sel.Open() {
-		u.prov.popup = true
-	}
-	if sel.Trigger.Hovered() || sel.Open() {
-		sel.Trigger.BorderColor(p.ink)
-	}
-	sel.Popup(func(panel ui.Element) {
-		panel.Margin(4, 0, 0, 0).Padding(4).Radius(p.r(9)).Background(p.sheet).Border(1, p.hair).
-			Shadow(0, 8, 24, 0, ui.RGBA(0, 0, 0, .14)).MinWidth(220)
-		// A subscription can have many more nodes than the window is tall:
-		// they scroll in the panel, not past it.
-		ui.Scroll(c.Key(key+"-options")).MaxHeight(actSelectMaxHeight).Children(func() {
-			for i, v := range vals {
-				it := sel.Item(v).Padding(5, 10).Radius(p.r(6))
-				if it.Highlighted() {
-					it.Background(p.hair2)
-				}
-				it.Children(func() {
-					w := ui.Text(c, words[i]).FontSize(12).TextColor(p.ink).MaxLines(1)
-					if v == *cur {
-						w.FontWeight(700)
-					}
-				})
-			}
-		})
-	})
+	// The system's menu scrolls a subscription's many nodes itself.
+	var changed bool
+	b.Menu(func(m *ui.Menu) { radioItems(m, cur, vals, words, &changed) })
 }
 
 // chainNodeOpts are a provider's nodes for a select: their names in its

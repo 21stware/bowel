@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"runtime"
 	"testing"
 	"time"
 
@@ -53,15 +54,16 @@ func TestHotkeyLabel(t *testing.T) {
 	}
 }
 
-// TestHotkeyRecord: 全局快捷键 starts empty; a click records the next keys,
+// TestHotkeyRecord: 全局快捷键 is ⌘⇧B on the Mac by default; empty, a click records the next keys,
 // keys typing uses are not taken, Escape gives up without closing the
 // window, and Backspace takes the shortcut away.
 func TestHotkeyRecord(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Settings = settings.Defaults.Clone()
-	if u.snap.Settings.ToggleShortcut != "" {
-		t.Fatalf("a shortcut by default: %q", u.snap.Settings.ToggleShortcut)
+	if got, want := u.snap.Settings.ToggleShortcut, settings.DefaultToggleShortcut(runtime.GOOS); got != want {
+		t.Fatalf("the shortcut by default: %q, want %q", got, want)
 	}
+	u.snap.Settings.ToggleShortcut = "" // as after Backspace: from empty
 	tt := ui.NewTester(u.settingsView, 760, 1600)
 	tt.Advance(time.Second)
 	if !tt.HasText("全局快捷键") || !tt.HasText("点击录制") {

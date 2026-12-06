@@ -14,6 +14,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/routes"
+	"github.com/oboo/moho/internal/settings"
 )
 
 // shot saves the tester's frame when MOHO_SHOTS names a directory.
@@ -39,11 +41,11 @@ func TestHomeBoard(t *testing.T) {
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		tt.Advance(time.Second)
 		shot(t, tt, "home"+suffix)
-		for _, id := range []string{"hero", "map", "mode", "takeover", "routes", "speed", "apps", "events"} {
+		for _, id := range []string{"hero", "takeover", "map", "traffic", "routes", "apps"} {
 			u.home.x, u.home.sub = id, ""
 			tt.Frame()
 			tt.Advance(2 * time.Second)
-			if dark && id != "takeover" {
+			if dark && id != "hero" {
 				continue
 			}
 			shot(t, tt, "x-"+id+suffix)
@@ -64,33 +66,27 @@ func TestHomeBoard(t *testing.T) {
 	}
 }
 
-// Switching between expanded cells changes the exit summary from 17pt to
-// 24pt. Its fourth character must stay on the first line throughout.
+// Switching between expanded cells changes the hero's summary from a strip
+// to a column. The direct exit's title keeps to one line throughout.
 func TestDirectExitStaysOnOneLine(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Mode = "direct"
 	u.home.x = "routes"
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	u.home.x = "mode"
+	u.home.x = "map"
 	tt.Frame()
 	for elapsed := time.Duration(0); elapsed < time.Second; elapsed += 16 * time.Millisecond {
-		im := tt.Image()
-		// Below the title's first line, the direct exit has no subtitle.
-		for y := 120; y < 150; y++ {
-			for x := 18; x < 116; x++ {
-				if im.RGBAAt(x, y).R < 96 {
-					t.Fatalf("ink below the direct exit title at %v (%d,%d)", elapsed, x, y)
-				}
-			}
+		if r, ok := tt.Find("直接连接"); ok && r.H > 30 {
+			t.Fatalf("the direct exit wraps at %v: %+v", elapsed, r)
 		}
 		tt.Advance(16 * time.Millisecond)
 	}
 }
 
-// What the exit's cell holds fits it at every height the window can have:
-// its buttons show whole, and the latency stays clear of the note over it,
-// with a name too long for one line and the exit's IP there too.
+// What the hero holds fits it at every height the window can have: the
+// TUN row at its foot shows whole, under the modes, with a name too long
+// for one line and in every skin.
 func TestExitFitsItsCell(t *testing.T) {
 	defer i18n.Set("zh")
 	for _, id := range []string{"paper", "samaritan", "machine"} {
@@ -108,26 +104,19 @@ func TestExitFitsItsCell(t *testing.T) {
 
 					_, rows := u.tracks("")
 					board := float32(sz[1]) - 50 // under the title bar
-					end := 50 + (board-2)*rows[0]/(rows[0]+rows[1]+rows[2])
-					label := i18n.T("自动选最快", "Auto-pick fastest")
-					btn, ok := tt.Find(label)
-					if !ok {
-						btn, ok = tt.Find(strings.ToUpper(label))
+					var sum float32
+					for _, r := range rows {
+						sum += r
 					}
-					// Find gives what shows of the label, which its button
-					// pads by 7.
-					if !ok || btn.H < 12 || btn.Y+btn.H+7 > end+.5 {
-						t.Errorf("%s: the buttons' label is at %.0f–%.0f in a cell that ends at %.0f", at, btn.Y, btn.Y+btn.H, end)
+					// 主控 is the first two rows; 接管, with TUN, is under it.
+					end := 50 + (board-4)*(rows[0]+rows[1])/sum + 1
+					btn, ok := tt.Find(i18n.T("换节点", "Change node"))
+					if !ok || btn.H < 12 || btn.Y+btn.H > end+.5 {
+						t.Errorf("%s: the buttons (%+v) run out of 主控, which ends at %.0f", at, btn, end)
 					}
-					note, ok := tt.Find(fmt.Sprintf(i18n.T("没命中规则的流量从这里出去，约占 %d%%。", "Traffic no rule matches leaves through here, about %d%%."), 31))
-					ms, ok2 := tt.Find("ms")
-					if !ok || !ok2 {
-						t.Fatalf("%s: no note or latency among %q", at, tt.Texts())
-					}
-					// The number beside "ms" is 38 high on the same baseline,
-					// its digits some 28 of that.
-					if top := ms.Y + ms.H*.8 - 28; note.Y+note.H > top+2 {
-						t.Errorf("%s: the note ends at %.0f, under the latency that starts at %.0f", at, note.Y+note.H, top)
+					tun, ok := tt.Find("TUN")
+					if !ok || tun.Y < end {
+						t.Errorf("%s: TUN (%+v) is not in 接管, under %.0f", at, tun, end)
 					}
 				}
 			}
@@ -142,27 +131,31 @@ func TestBoardStaysWhenOff(t *testing.T) {
 	u.snap.Takeover.On, u.snap.State = false, StateOff
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	for _, s := range []string{"未接管", "模式", "接管", "系统代理", "TUN"} {
+	for _, s := range []string{"未接管", "TUN", "局域网", "分组策略", "流量", "完整日志 →"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q on the board: %q", s, tt.Texts())
 		}
 	}
-	if err := tt.Click("模式"); err != nil {
+	if err := tt.Click("所有应用直接上网"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.home.x != "mode" {
-		t.Errorf("the mode cell did not open: %q", u.home.x)
+	if u.home.x != "hero" {
+		t.Errorf("the hero did not open: %q", u.home.x)
 	}
 }
 
-// Only the switch changes a way of taking over: a click on its name opens
-// the cell, and a click on the switch stays on the board.
+// 接管 turns it on and off; the ways under it are picked, not switched:
+// a press on either stays on the board, and a press on a row with no
+// control of its own opens the cell.
 func TestEntrySwitches(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	for _, label := range []string{"使用系统代理", "使用 TUN"} {
+	if _, ok := tt.AccessByRole(ui.RoleSwitch, "使用 TUN"); ok {
+		t.Error("TUN still has a switch of its own on the board")
+	}
+	for _, label := range []string{"接管", "TUN", "系统代理"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
@@ -171,12 +164,12 @@ func TestEntrySwitches(t *testing.T) {
 			t.Fatalf("%s opened cell %q", label, u.home.x)
 		}
 	}
-	if err := tt.Click("系统代理"); err != nil {
+	if err := tt.Click("局域网"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
 	if u.home.x != "takeover" {
-		t.Errorf("the name opened %q", u.home.x)
+		t.Errorf("the LAN's name opened %q", u.home.x)
 	}
 }
 
@@ -184,7 +177,7 @@ func TestHomeMidMorph(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	u.home.x = "takeover"
+	u.home.x = "hero"
 	tt.Frame()
 	tt.Advance(180 * time.Millisecond)
 	shot(t, tt, "morph-180ms")
@@ -217,7 +210,7 @@ func TestHeader(t *testing.T) {
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	shot(t, tt, "header")
-	tabs := []string{"代理", "日志", "提供商"}
+	tabs := []string{"代理", "活动", "提供商"}
 	var prev ui.Rect
 	for i, s := range tabs {
 		r, ok := tt.Find(s)
@@ -234,29 +227,34 @@ func TestHeader(t *testing.T) {
 	}
 	n, ok := tt.Find("还没有节点，流量正在直连")
 	if !ok || n.Y > 50 || n.X <= prev.X {
-		t.Errorf("the notice is not in the title bar after the tabs: %+v %v", n, ok)
+		t.Errorf("the issue is not in the title bar's light after the tabs: %+v %v", n, ok)
 	}
 	// A tab switches the page in the same frame: no fade.
-	if err := tt.Click("日志"); err != nil {
+	if err := tt.Click("活动"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if u.page != "activity" || !tt.HasText("内核日志") || tt.HasText("此刻速度") {
+	if u.page != "activity" || !tt.HasText("日志") || !tt.HasText("筛选连接") || tt.HasText("此刻速度") {
 		t.Errorf("page %q after one frame: %q", u.page, tt.Texts())
 	}
-	if err := tt.Click("添加提供商"); err != nil {
+	// The issue's action is in the light's popover.
+	if err := tt.Click("还没有节点，流量正在直连"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Advance(time.Second)
+	popClick(t, tt, "添加提供商")
 	tt.Frame()
 	if u.page != "providers" {
-		t.Errorf("the notice's action went to %q", u.page)
+		t.Errorf("the issue's action went to %q", u.page)
 	}
 	shot(t, tt, "header-providers")
 }
 
-// TestNoticeShortens: a long notice ends in "…" before what follows it
-// in the title bar, so the update, the state and 设置 look as they do
-// with no notice, at every width the window can be (#262 in the group).
+// TestNoticeShortens: a long issue ends in "…" inside the title bar's
+// light, which keeps its first action and how many more there are in
+// view, never reaches the tabs, and leaves 设置 where it is with no issue,
+// at every width the window can be (#262 in the group), with the update
+// waiting or not.
 func TestNoticeShortens(t *testing.T) {
 	issues := []*Issue{
 		{Level: "warn", Text: "其他流量：🇯🇵 [IPLC]AWS日本03 | 电信移动联通推荐 不可用，已换到 🇭🇰 香港 02", Action: "activity", Label: "查看"},
@@ -277,34 +275,28 @@ func TestNoticeShortens(t *testing.T) {
 	for _, w := range []int{960, 1060, 1280} {
 		for _, up := range []bool{false, true} {
 			bare := render(w, nil, up)
-			first := "部分可用"
-			if up {
-				first = "新版本 9.9.9"
-			}
-			f, ok := bare.Find(first)
+			gear, ok := bare.Find("设置")
 			if !ok {
-				t.Fatalf("no %q at %v: %q", first, w, bare.Texts())
+				t.Fatalf("no 设置 at %v: %q", w, bare.Texts())
 			}
-			x0 := int(f.X) - 20
-			want := bare.Image()
 			for i, is := range issues {
 				tt := render(w, is, up)
 				shot(t, tt, fmt.Sprintf("notice-%d-%d-%v", w, i, up))
-				last := is.Label
-				if strings.HasPrefix(is.Action, "fix:") {
-					last = "改用全部节点自动"
+				if g, _ := tt.Find("设置"); g != gear {
+					t.Errorf("width %d, issue %d, update %v: 设置 moved from %+v to %+v", w, i, up, gear, g)
 				}
-				if b, ok := tt.Find(last); !ok || int(b.X+b.W) > x0 {
-					t.Errorf("width %d, issue %d, update %v: %q at %+v, past x %d", w, i, up, last, b, x0)
+				tabs, _ := tt.Find("提供商")
+				b := statePillBounds(t, tt)
+				if b.X < tabs.X+tabs.W || b.X+b.W > gear.X {
+					t.Errorf("width %d, issue %d, update %v: the light %+v runs past the tabs (to %v) or 设置 (%v)", w, i, up, b, tabs.X+tabs.W, gear.X)
 				}
-				got := tt.Image()
-			pixels:
-				for y := 0; y < 50; y++ {
-					for x := x0; x < w; x++ {
-						if got.RGBAAt(x, y) != want.RGBAAt(x, y) {
-							t.Errorf("width %d, issue %d, update %v: the notice reaches %q and what follows, at %d,%d", w, i, up, first, x, y)
-							break pixels
-						}
+				want := []string{is.Label}
+				if up {
+					want = append(want, "+1")
+				}
+				for _, s := range want {
+					if r, ok := tt.Find(s); !ok || r.X+r.W > b.X+b.W || r.X < b.X {
+						t.Errorf("width %d, issue %d, update %v: %q at %+v, outside the light %+v", w, i, up, s, r, b)
 					}
 				}
 			}
@@ -316,7 +308,7 @@ func TestNoticeShortens(t *testing.T) {
 // the exit's name, go with the cell as it moves and get to their places
 // as its box does, on the same curve, rather than chasing them.
 func TestSharedPiecesKeepUp(t *testing.T) {
-	for _, move := range []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps"} {
+	for _, move := range []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps", ">map", "map>"} {
 		from, to, _ := strings.Cut(move, ">")
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, 1060, 760)
@@ -437,16 +429,20 @@ func TestMapCardLongName(t *testing.T) {
 	shot(t, tt, "x-map-long-name")
 	// The cards are 270 wide, 18 from the right, with 10 of padding.
 	right := float32(w - 18 - 10)
-	r, ok := tt.Find(name)
+	var r, d ui.Rect
+	var ok bool
+	cardTrace = func(rid string, name, delay ui.Rect) {
+		if rid == "media" {
+			r, d, ok = name, delay, true
+		}
+	}
+	tt.Frame()
+	cardTrace = nil
 	if !ok {
 		t.Fatalf("no card for the long name: %q", tt.Texts())
 	}
 	if r.X+r.W > right {
 		t.Errorf("the name ends at %v, past the card's padding at %v", r.X+r.W, right)
-	}
-	d, ok := tt.Find("143 ms")
-	if !ok {
-		t.Fatalf("no delay: %q", tt.Texts())
 	}
 	if d.X+d.W > right || d.Y < r.Y-10 || d.Y > r.Y+r.H+10 {
 		t.Errorf("the delay at %+v is not beside the name at %+v within the card", d, r)
@@ -611,9 +607,11 @@ func TestMapNamesKeepClear(t *testing.T) {
 				tt.Advance(2 * time.Second)
 				var box ui.Rect
 				var names []mapName
+				var rows []ui.Rect
 				mapTrace = func(r ui.Rect, n []mapName) { box, names = r, slices.Clone(n) }
+				legendTrace = func(r []ui.Rect) { rows = slices.Clone(r) }
 				tt.Frame()
-				mapTrace = nil
+				mapTrace, legendTrace = nil, nil
 				at := fmt.Sprintf("%s, %s, %dx%d", k.name, skin, size[0], size[1])
 				shot(t, tt, "map-names-"+strings.ReplaceAll(at, ", ", "-"))
 				for _, w := range k.want {
@@ -622,8 +620,8 @@ func TestMapNamesKeepClear(t *testing.T) {
 					}
 				}
 				var legend []ui.Rect
-				for _, r := range s.Routes[1:] {
-					if b, ok := tt.Find(r.Name); ok && inside(b, box) {
+				for _, b := range rows {
+					if inside(b, box) {
 						legend = append(legend, b)
 					}
 				}
@@ -681,69 +679,77 @@ func TestMapZoomAt(t *testing.T) {
 	}
 }
 
-// TestRegionChips draws the node picker's region chips, 🇹🇼 (which the emoji
-// font may not draw) among them.
-func TestRegionChips(t *testing.T) {
+// TestRegionMenus: the node picker's regions are menus with each region's
+// nodes counted, 🇹🇼 (which the emoji font may not draw) among them: the
+// range's 地区 in 自动最快, the list's filter in the others.
+func TestRegionMenus(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
+		u.snap.Settings = settings.Defaults.Clone()
 		tw := &Place{Country: "TW", City: "台北", Flag: "🇹🇼", Lat: 25.03, Lon: 121.57}
 		u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: "台北 01​‹b", Display: "台北 01", Provider: "b", Type: "Trojan", Delay: 96, Tested: true, Where: Located{Place: tw, Source: "name"}})
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		u.home.x, u.home.sub = "routes", "ai"
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-		for _, s := range []string{"TW", "Unknown", "未知"} {
-			if tt.HasText(s) {
-				goto found
-			}
+		chooseScope(t, tt, "地区", "TW")
+		if m := menuOf(t, tt, "地区 TW"); !slices.Contains(m, "TW") || !slices.Contains(m, "调整常用地区…") {
+			t.Errorf("the range's regions: %q", m)
 		}
-		t.Errorf("chips lack TW / unknown: %q", tt.Texts())
-	found:
-		shot(t, tt, "region-chips"+map[bool]string{false: "", true: "-dark"}[dark])
+		if q := u.policy("ai"); !slices.Equal(q.Regions, []string{"TW"}) {
+			t.Errorf("range after choosing TW: %v", q.Regions)
+		}
+
+		u.setStrategy("ai", routes.ModeFixed)
+		tt.Frame()
+		tt.Advance(time.Second)
+		chooseScope(t, tt, "地区", "🇹🇼 TW")
+		m := menuOf(t, tt, "地区 🇹🇼 TW")
+		if !slices.Contains(m, "🇹🇼 TW") || !slices.Contains(m, "未知") && !slices.Contains(m, "Unknown") {
+			t.Errorf("the filter's regions: %q", m)
+		}
+		shot(t, tt, "region-menu"+map[bool]string{false: "", true: "-dark"}[dark])
+		if u.home.region != "TW" || !tt.HasText("🇹🇼 TW") || !tt.HasText("台北 01") || tt.HasText("香港 02") {
+			t.Errorf("filtered to TW: region %q, %q", u.home.region, tt.Texts())
+		}
 	}
 }
 
-// TestRouteBackTarget keeps the route detail's ‹ a real target, not just
-// the glyph's few pixels, and Escape stepping back one level at a time
-// even after the click took the focused ‹ away.
-func TestRouteBackTarget(t *testing.T) {
+// TestRouteCollapseTarget keeps the routes cell's × a real target, not
+// just the glyph's few pixels, and Escape folding the cell from a group,
+// as the list and the group show side by side.
+func TestRouteCollapseTarget(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	u.home.x, u.home.sub = "routes", "ai"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	r, ok := tt.Find("返回路由")
+	r, ok := tt.Find("收起")
 	if !ok {
-		t.Fatalf("no back button: %q", tt.Texts())
+		t.Fatalf("no ×: %q", tt.Texts())
 	}
 	if r.W < 30 || r.H < 30 {
-		t.Fatalf("back button is %.0f×%.0f, want at least 30×30", r.W, r.H)
+		t.Fatalf("× is %.0f×%.0f, want at least 30×30", r.W, r.H)
 	}
 	tt.Move(r.X+r.W/2, r.Y+r.H/2)
 	tt.Frame()
-	shot(t, tt, "x-routes-ai-back-hover")
-	// A corner of the target, well off the glyph, still goes back.
-	tt.ClickAt(r.X+3, r.Y+r.H-3)
+	shot(t, tt, "x-routes-ai-collapse-hover")
+	tt.ClickAt(r.X+3, r.Y+r.H-3) // a corner, well off the glyph
 	tt.Frame()
-	if u.home.x != "routes" || u.home.sub != "" {
-		t.Fatalf("after ‹: x %q sub %q, want the route list", u.home.x, u.home.sub)
+	if u.home.x != "" || u.home.sub != "" {
+		t.Fatalf("after ×: x %q sub %q, want the board", u.home.x, u.home.sub)
 	}
 
 	// Off every control: a tooltip under the pointer takes the first Escape.
 	tt.Move(1040, 740)
 	tt.Advance(time.Second)
-	u.home.sub = "ai"
+	u.home.x, u.home.sub = "routes", "ai"
 	tt.Frame()
-	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
-	if u.home.x != "routes" || u.home.sub != "" {
-		t.Fatalf("Escape in a route: x %q sub %q, want the route list", u.home.x, u.home.sub)
-	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
 	if u.home.x != "" {
-		t.Fatalf("Escape in the route list left x %q", u.home.x)
+		t.Fatalf("Escape in a group left x %q", u.home.x)
 	}
 }
 
@@ -796,7 +802,7 @@ func TestInactiveWindowFades(t *testing.T) {
 func TestHomeBackInPlace(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1061, 800)
-	labels := []string{"模式", "接管", "此刻速度", "谁在用", "刚刚"}
+	labels := []string{"换节点", "分组策略", "完整日志 →", "流量", "最近 90 秒 · 颜色 = 路由"}
 	where := func() (out []ui.Rect) {
 		t.Helper()
 		for _, s := range labels {
@@ -816,9 +822,9 @@ func TestHomeBackInPlace(t *testing.T) {
 		t.Errorf("the board moved after the window opened:\n%v\n%v", opened, settled)
 	}
 	if low := settled[2]; low.Y < 800-736+500 {
-		t.Fatalf("the board doesn't use the window's height: 此刻速度 at %v", low)
+		t.Fatalf("the board doesn't use the window's height: 完整日志 at %v", low)
 	}
-	u.page = "routes"
+	u.page = "activity"
 	tt.Frame()
 	tt.Advance(time.Second)
 	u.page = "home"
@@ -829,43 +835,38 @@ func TestHomeBackInPlace(t *testing.T) {
 	}
 }
 
-// On the system proxy alone, an app that ignores it never reaches bowel,
-// and the board has to say beside TUN's switch that TUN is what takes it.
-// The word about the one authorization gives way: the card and the system's
-// own prompt say that.
-func TestBoardSaysWhatTunIsForBesideItsSwitch(t *testing.T) {
-	const hint = "不认系统代理的应用要开它"
-	u := fixtureUI() // the system proxy in use, TUN never authorized
+// The board's ways say where the picked one stands: in use, waiting for
+// 接管, or both on, which the settings window set.
+func TestBoardWayLine(t *testing.T) {
+	u := fixtureUI() // the system proxy in use
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	if !tt.HasText(hint) {
-		t.Errorf("system proxy alone: no %q on the board: %q", hint, tt.Texts())
+	if !tt.HasText("生效中") {
+		t.Errorf("system proxy: no 生效中: %q", tt.Texts())
 	}
-
 	u.snap.Takeover.Tun = Entry{Wanted: true, Status: "on"}
 	tt.Frame()
 	tt.Advance(time.Second)
-	if tt.HasText(hint) {
-		t.Errorf("TUN in use: the board still says %q", hint)
+	if !tt.HasText("两个都开着 · 在设置里改") {
+		t.Errorf("both: %q", tt.Texts())
 	}
-
-	// Nothing taken over: the rows say where they stand, as before.
 	u.snap.Takeover.Tun = Entry{Status: "install"}
 	u.snap.Takeover.On, u.snap.State = false, StateOff
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	if tt.HasText(hint) || !tt.HasText("未使用 · 首次需要授权") {
-		t.Errorf("not taken over: TUN's row should say it needs authorizing once: %q", tt.Texts())
+	if !tt.HasText("接管后生效") {
+		t.Errorf("not taken over: %q", tt.Texts())
 	}
 }
 
-// The card has the room to name one such app.
+// Each way's row says what it takes: TUN names an app that ignores the
+// system proxy.
 func TestTakeoverCardNamesAnAppThatIgnoresTheSystemProxy(t *testing.T) {
 	u := fixtureUI()
 	u.home.x = "takeover"
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	if !tt.HasText("所有应用，包括不认系统代理的，比如 EA App") {
+	if !tt.HasText("所有应用，包括不认系统代理的，比如 EA App") || !tt.HasText("TUN") {
 		t.Errorf("TUN's line in the card: %q", tt.Texts())
 	}
 }

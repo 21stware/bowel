@@ -3,6 +3,7 @@ package main
 import (
 	"image"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -19,10 +20,12 @@ func TestProviderShareQR(t *testing.T) {
 	u.prov.open = "a"
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	for _, s := range []string{"复制订阅链接", "二维码"} {
-		if !tt.HasText(s) {
-			t.Fatalf("open row lacks %q: %q", s, tt.Texts())
-		}
+	// 更多 › 分享 opens the code and the link, to copy or save.
+	choose(t, tt, "更多", "分享")
+	tt.Advance(time.Second)
+	shot(t, tt, "providers-share")
+	if !u.prov.shareOpen || u.prov.shareCode == nil || !tt.HasText(sub) || !tt.HasText("存储图片…") {
+		t.Fatalf("share dialog: open=%v %q", u.prov.shareOpen, tt.Texts())
 	}
 	if err := tt.Click("复制订阅链接"); err != nil {
 		t.Fatal(err)
@@ -30,15 +33,6 @@ func TestProviderShareQR(t *testing.T) {
 	tt.Advance(time.Second)
 	if got := tt.Clipboard(); got != sub {
 		t.Errorf("clipboard = %q", got)
-	}
-
-	if err := tt.Click("二维码"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
-	shot(t, tt, "providers-share")
-	if !u.prov.shareOpen || u.prov.shareCode == nil || !tt.HasText(sub) || !tt.HasText("存储图片…") {
-		t.Fatalf("share dialog: open=%v %q", u.prov.shareOpen, tt.Texts())
 	}
 	// The code it shows reads back as the link.
 	if got, err := qr.Decode(u.prov.shareCode); err != nil || got[0] != sub {
@@ -61,8 +55,8 @@ func TestProviderShareQR(t *testing.T) {
 	}
 	tt.Frame()
 	tt.Advance(time.Second)
-	if tt.HasText("二维码") {
-		t.Errorf("a file offers a QR code")
+	if m := menuItems(t, tt, "更多"); slices.Contains(m, "分享") || !slices.Contains(m, "删除") {
+		t.Errorf("a file offers 分享: %q", m)
 	}
 }
 
@@ -70,19 +64,17 @@ func TestProviderScanMenu(t *testing.T) {
 	u := providersUIFixture()
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	if err := tt.Click("扫码"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
+	openMenu(t, tt, "扫码")
 	shot(t, tt, "providers-scan-menu")
 	for _, s := range []string{"用摄像头扫描", "扫描屏幕上的二维码", "从图片读取…", "从剪贴板里的图片读取"} {
-		if !tt.HasText(s) {
-			t.Errorf("scan menu lacks %q: %q", s, tt.Texts())
+		if !slices.Contains(tt.Menu(), s) {
+			t.Errorf("scan menu lacks %q: %q", s, tt.Menu())
 		}
 	}
 	// A code read fills the add bar, to be checked before 添加.
-	tt.Key(0, ui.KeyEscape)
+	tt.CloseMenu()
 	u.provQRRead("trojan://pw@hk.example.com:443#香港")
+	tt.Frame() // as the window's Update does
 	tt.Advance(time.Second)
 	if u.prov.input == "" || !tt.HasText("节点链接") {
 		t.Errorf("add bar after a read: %q %q", u.prov.input, tt.Texts())

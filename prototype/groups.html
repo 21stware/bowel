@@ -66,6 +66,19 @@ input, select { font: inherit; color: inherit; }
 .main { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
 .page { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 
+.st-wrap { position: relative; }
+button.state-mini { cursor: pointer; }
+button.state-mini:hover { box-shadow: inset 0 0 0 1px var(--hair); }
+.state-mini em { font-style: normal; font-size: 10.5px; font-weight: 700; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--ink); color: var(--paper); display: inline-grid; place-items: center; margin-left: 2px; }
+.state-mini.error em { background: var(--signal); color: #fff; } .state-mini.degraded em { background: var(--warn); color: #fff; }
+.st-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 60; width: 380px; padding: 6px; border-radius: 12px; background: var(--sheet); box-shadow: 0 18px 50px rgba(0,0,0,.22), 0 0 0 .5px var(--hair); display: grid; gap: 2px; text-align: left; color: var(--ink); font-size: 12.5px; }
+.st-pop .it { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; padding: 10px; border-radius: 8px; line-height: 1.5; }
+.st-pop .it + .it { border-top: 1px solid var(--hair-2); }
+.st-pop .label { font-size: 10px; font-weight: 800; letter-spacing: .12em; color: #fff; background: var(--signal); padding: 2px 6px; align-self: start; margin-top: 2px; }
+.st-pop .it.warn .label { background: var(--warn); }
+.st-pop .acts { grid-column: 2; display: flex; gap: 14px; }
+.st-pop .act { font-weight: 600; font-size: 12px; border-bottom: 1.5px solid currentColor; }
+.st-pop .none { padding: 12px; color: var(--mute); }
 /* ---------- cards (sections that expand into a drawer) ---------- */
 .card { position: relative; cursor: pointer; transition: background .15s; }
 .card:hover { background: var(--hover); }
@@ -275,27 +288,262 @@ select.sel { border: 1px solid var(--hair); background: var(--card); border-radi
 .live.paused i { background: var(--faint); animation: none; }
 @keyframes pulse { 50% { opacity: .3; } }
 
-/* ---------- provider page ---------- */
+/* ---------- add bar (the route groups' tester uses it) ---------- */
 .addbar { margin: 0 26px; padding: 12px 0 14px; border-bottom: 1px solid var(--hair); flex: none; display: grid; gap: 8px; }
 .addbar .row { display: flex; gap: 10px; }
 .addbar input { flex: 1; border: 1px solid var(--hair); background: var(--card); border-radius: 10px; padding: 10px 12px; outline: none; }
 .addbar input:focus { border-color: var(--ink); }
-.detect { font-size: 12px; color: var(--mute); }
-.detect b { color: var(--ink); }
-.plist { flex: 1; overflow: auto; padding: 0 26px 16px; }
-.prow { display: grid; grid-template-columns: 1fr 150px 120px 120px 150px; gap: 18px; align-items: center; padding: 14px 4px; border-bottom: 1px solid var(--hair-2); cursor: pointer; }
-.prow:hover { background: var(--hover); }
-.prow.open { background: var(--paper-2); border-bottom-color: transparent; }
-.prow .pn b { font: 700 18px/1.2 var(--serif); display: block; }
-.prow .pn small { font-size: 11.5px; color: var(--mute); }
-.prow .q { display: grid; gap: 4px; font-size: 11px; color: var(--mute); }
-.prow .q b { color: var(--ink); }
-.prow .q.warn, .prow .q.warn b { color: var(--warn); }
-.prow .q.warn .bar i { background: var(--warn) !important; }
-.prow .hl { display: flex; gap: 1.5px; align-items: flex-end; height: 20px; }
-.prow .hl i { flex: 1; }
-.prow .ops { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
-.prow.off { opacity: .45; }
+
+/* ---------- provider page: adding on top, one provider at a time below ---------- */
+.pv-add { padding: 14px 26px 12px; border-bottom: 1px solid var(--hair); flex: none; display: grid; gap: 8px; }
+.pv-add .row { display: flex; gap: 8px; align-items: flex-start; }
+.pv-add textarea { flex: 1; height: 34px; resize: none; border: 1px solid var(--hair); background: var(--card); border-radius: 10px; padding: 8px 12px; outline: none; font: 12.5px/1.4 var(--sans); color: var(--ink); overflow: hidden; }
+.pv-add textarea.multi { height: 64px; font: 11.5px/1.45 var(--mono); overflow: auto; }
+.pv-add textarea:focus { border-color: var(--ink); }
+.pv-add .row .btn, .pv-add .row .pill { height: 34px; }
+.pv-add .row .sep { width: 1px; align-self: stretch; background: var(--hair); margin: 4px 4px; }
+.pv-add .detect { font-size: 12px; color: var(--mute); line-height: 1.5; display: flex; gap: 10px; align-items: center; }
+.pv-add .detect b { color: var(--ink); }
+.pv-add .detect .nope b { color: var(--signal); }
+.pv-prev { display: grid; grid-template-columns: 70px minmax(0, 1fr) auto; gap: 7px 12px; align-items: center; font-size: 12.5px; padding: 12px 14px; border-radius: 10px; background: var(--paper-2); }
+.pv-prev > .k { color: var(--mute); }
+.pv-prev .rf { margin-right: 2px; }
+.pv-prev > .acts { grid-column: 3; grid-row: 1 / span 9; align-self: end; display: flex; gap: 8px; }
+.pv-prev input { border: 1px solid var(--hair); background: var(--card); border-radius: 7px; padding: 4px 8px; outline: none; font-size: 12.5px; width: 220px; }
+
+.pvp { flex: 1; min-height: 0; display: flex; }
+.pv-side { width: 236px; flex: none; display: flex; flex-direction: column; border-right: 1px solid var(--hair-2); }
+.pv-list { flex: 1; min-height: 0; overflow: auto; padding: 10px 10px 12px 16px; display: grid; gap: 1px; align-content: start; }
+.pv-list .grp { font-size: 10.5px; font-weight: 600; letter-spacing: .12em; color: var(--mute); padding: 12px 10px 4px; }
+.pv-item { display: grid; grid-template-columns: 7px minmax(0, 1fr) auto; gap: 5px 9px; align-items: center; width: 100%; padding: 8px 10px 9px; border-radius: 8px; text-align: left; }
+.pv-item:hover { background: var(--hover); }
+.pv-item.on { background: var(--hair-2); }
+.pv-item .st { width: 7px; height: 7px; border-radius: 50%; background: var(--good); }
+.pv-item .st.warn { background: var(--warn); } .pv-item .st.bad { background: var(--signal); } .pv-item .st.off { background: var(--faint); }
+.pv-item b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-item .rw { font-size: 11.5px; color: var(--mute); white-space: nowrap; }
+.pv-item .rw.warn { color: var(--warn); font-weight: 600; } .pv-item .rw.bad { color: var(--signal); font-weight: 600; }
+.pv-item .l2 { grid-column: 2 / -1; display: flex; gap: 8px; align-items: center; }
+.pv-item .l2 small { font-size: 11.5px; color: var(--mute); white-space: nowrap; width: 46px; flex: none; }
+.pv-item.off b, .pv-item.off .l2 small { color: var(--faint); }
+.pv-strip { flex: 1; display: flex; gap: 1px; height: 5px; min-width: 0; }
+.pv-strip i { flex: 1; border-radius: 1px; background: var(--good); opacity: .8; }
+.pv-strip i.slow { background: var(--warn); } .pv-strip i.bad { background: var(--signal); } .pv-strip i.off { background: var(--hair); opacity: 1; }
+.pv-strip.dim i { background: var(--hair); opacity: 1; }
+.pv-list .div { height: 1px; background: var(--hair-2); margin: 8px 10px; }
+
+.pv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pv-h { padding: 13px 26px 10px; flex: none; display: grid; gap: 8px; }
+.pv-h .l1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pv-h h3 { margin: 0; font: 700 22px/1.2 var(--serif); white-space: nowrap; flex: none; max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
+.pv-h h3 button:hover { text-decoration: underline dotted var(--faint); text-underline-offset: 5px; }
+.pv-h h3 input { font: 700 22px/1.2 var(--serif); border: 0; border-bottom: 1.5px solid var(--ink); background: none; outline: none; padding: 0; width: 240px; color: var(--ink); }
+.pv-h .sub { font-size: 12px; color: var(--mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-h .sub .sw { margin: 0 3px 0 6px; }
+.pv-h .right { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; }
+.pv-m { display: flex; flex-wrap: wrap; align-items: center; row-gap: 6px; font-size: 12px; color: var(--ink-2); }
+.pv-m > span { display: inline-flex; gap: 7px; align-items: center; padding: 0 14px; border-left: 1px solid var(--hair); white-space: nowrap; }
+.pv-m > span:first-child { padding-left: 0; border-left: 0; }
+.pv-m b { font: 600 15px var(--sans); color: var(--ink); letter-spacing: -.01em; }
+.pv-m b.warn { color: var(--warn); } .pv-m b.bad { color: var(--signal); }
+.pv-m .muted { color: var(--mute); }
+.pv-m .bar { display: block; width: 64px; position: relative; overflow: visible; }
+.pv-m .bar em { position: absolute; top: -3px; width: 1.5px; height: 9px; background: var(--ink-2); }
+.pv-m .fl { gap: 2px; }
+.pv-m .fl button { padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+.pv-m .fl button:hover { background: var(--hover); }
+.pv-m .fl button.on { background: var(--ink); color: var(--paper); }
+.pv-m .fl button small { font-size: 11px; margin-left: 2px; opacity: .75; }
+.pv-sw { display: inline-flex; gap: 7px; align-items: center; font-size: 12px; font-weight: 600; padding: 0 4px; }
+.pv-sw i { width: 30px; height: 18px; border-radius: 9px; background: var(--good); position: relative; transition: background .2s; }
+.pv-sw i::after { content: ""; position: absolute; top: 2px; left: 14px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .2s; }
+.pv-sw.off { color: var(--mute); } .pv-sw.off i { background: var(--faint); } .pv-sw.off i::after { left: 2px; }
+
+.pv-banner { margin: 0 26px 8px; padding: 7px 12px; border-radius: 9px; display: flex; gap: 10px; align-items: center; font-size: 12.5px; background: color-mix(in srgb, var(--warn) 10%, transparent); flex: none; }
+.pv-banner.bad { background: color-mix(in srgb, var(--signal) 10%, transparent); }
+.pv-banner.off { background: var(--hair-2); color: var(--ink-2); }
+.pv-banner.ok { background: color-mix(in srgb, var(--good) 10%, transparent); }
+.pv-banner.ask { background: var(--card); box-shadow: inset 0 0 0 1px var(--hair); display: grid; gap: 6px; }
+.pv-banner.ask ul { margin: 0; padding-left: 18px; color: var(--ink-2); }
+.pv-banner .acts { margin-left: auto; display: flex; gap: 8px; flex: none; }
+.pv-banner.ask .acts { margin-left: 0; }
+
+.pv-tabs { display: flex; gap: 20px; padding: 0 26px; flex: none; font-size: 13px; border-bottom: 1px solid var(--hair-2); }
+.pv-tabs button { color: var(--mute); padding: 4px 0 7px; border-bottom: 1.5px solid transparent; margin-bottom: -1px; }
+.pv-tabs button.on { color: var(--ink); font-weight: 600; border-color: var(--ink); }
+.pv-tabs button small { font-size: 11px; color: var(--mute); margin-left: 3px; font-weight: 500; }
+.pv-body { flex: 1; min-height: 0; overflow: auto; padding: 0 26px 18px; }
+
+/* Nodes: what to test against, which state, then the table. */
+.pv-box { position: sticky; top: 0; z-index: 2; background: var(--paper); padding-top: 10px; }
+.pv-r1, .pv-r2 { display: flex; gap: 10px; align-items: center; }
+.pv-r2 { padding: 8px 0 6px; }
+.pv-r1 select.sel, .pv-r2 select.sel { padding: 4px 6px; }
+.pv-tgt { display: inline-flex; gap: 6px; align-items: center; font-size: 12px; color: var(--mute); white-space: nowrap; }
+.pv-states { display: flex; gap: 2px; }
+.pv-st { display: inline-flex; gap: 6px; align-items: center; padding: 4px 9px; border-radius: 7px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.pv-st:hover { background: var(--hover); }
+.pv-st.on { background: var(--hair-2); color: var(--ink); font-weight: 600; box-shadow: inset 0 0 0 1px var(--hair); }
+.pv-st i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-2); }
+.pv-st i.good { background: var(--good); } .pv-st i.slow { background: var(--warn); } .pv-st i.bad { background: var(--signal); } .pv-st i.off { background: none; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.pv-st .num { color: var(--mute); font-weight: 500; }
+.pv-r1 .r, .pv-r2 .r { margin-left: auto; display: flex; gap: 8px; align-items: center; flex: none; white-space: nowrap; }
+.pv-r2 .pv-regs { flex: 1; }
+.pv-r1 .pill, .pv-r1 .btn { white-space: nowrap; }
+.pv-run { font-size: 11.5px; color: var(--mute); white-space: nowrap; }
+.pv-stack { display: flex; height: 3px; gap: 1px; margin-top: 8px; border-radius: 2px; overflow: hidden; }
+.pv-stack i { display: block; transition: flex-grow .3s; }
+.pv-r2 .qinput { flex: none; width: 200px; padding: 4px 9px; }
+.pv-fchip { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; padding: 3px 8px; border-radius: 6px; background: var(--ink); color: var(--paper); }
+
+.pv-tr { display: grid; grid-template-columns: 18px minmax(0, 1.45fr) minmax(0, 1fr) 76px 80px 92px minmax(0, .8fr) 22px; gap: 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--hair-2); font-size: 12px; position: relative; }
+.pv-tr:hover { background: var(--hover); }
+.pv-tr.h { font-size: 10.5px; letter-spacing: .08em; color: var(--mute); font-weight: 600; border-top: 1px solid var(--hair); }
+.pv-tr.h:hover { background: none; }
+.pv-tr .nn { display: flex; gap: 7px; align-items: center; min-width: 0; }
+.pv-tr .nn b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pv-tr .nn input { font: 600 12px var(--sans); border: 0; border-bottom: 1.5px solid var(--ink); background: none; outline: none; padding: 0; width: 140px; color: var(--ink); }
+.pv-tr .mult { font: 600 10px var(--sans); padding: 0 4px; border-radius: 3px; flex: none; color: var(--warn); box-shadow: inset 0 0 0 1px currentColor; }
+.pv-tr .mult.lo { color: var(--good); }
+.pv-tr .pl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+.pv-tr .pr { color: var(--mute); white-space: nowrap; }
+.pv-tr .hs { display: flex; gap: 2px; align-items: flex-end; height: 14px; }
+.pv-tr .hs i { width: 4px; border-radius: 1px; background: var(--ink-2); opacity: .55; }
+.pv-tr .hs i.x { background: var(--signal); opacity: .85; }
+.pv-tr .lat { text-align: right; white-space: nowrap; border-radius: 5px; padding: 2px 0; }
+.pv-tr .lat:hover { text-decoration: underline; }
+.pv-tr .lat.why { font-size: 11.5px; font-weight: 600; color: var(--signal); }
+.pv-tr .lat.fresh { animation: pvfresh 1s ease-out; }
+@keyframes pvfresh { from { background: color-mix(in srgb, var(--good) 22%, transparent); } to { background: transparent; } }
+.pv-tr .ru { display: flex; gap: 8px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.pv-tr .ru span { display: inline-flex; gap: 5px; align-items: center; }
+.pv-tr.off .nn b, .pv-tr.off .pl, .pv-tr.off .pr { color: var(--faint); }
+.pv-tr.off .hs { opacity: .35; }
+.pv-tr .more { color: var(--mute); font-size: 15px; line-height: 1; text-align: center; border-radius: 5px; }
+.pv-tr .more:hover { background: var(--hair-2); color: var(--ink); }
+.pv-sub { font-size: 11px; font-weight: 600; letter-spacing: .06em; color: var(--mute); padding: 12px 4px 4px; border-bottom: 1px solid var(--hair-2); }
+.pv-ck { width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--faint); display: grid; place-items: center; }
+.pv-ck.on { background: var(--ink); box-shadow: none; }
+.pv-ck.on::after { content: ""; width: 7px; height: 4px; border: 1.8px solid var(--paper); border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
+.pv-menu { position: absolute; right: 4px; top: 100%; z-index: 5; width: 168px; padding: 4px; border-radius: 9px; background: var(--sheet); box-shadow: 0 10px 30px rgba(0,0,0,.18), 0 0 0 .5px var(--hair); display: grid; }
+.pv-menu button { padding: 6px 9px; border-radius: 6px; font-size: 12px; text-align: left; }
+.pv-menu button:hover { background: var(--hover); }
+.pv-menu button.danger { color: var(--signal); }
+.pv-menu button.armed { background: var(--signal); color: #fff; }
+.pv-note { padding: 10px 4px 0; font-size: 12px; color: var(--mute); line-height: 1.55; }
+.pv-note code { font: 11.5px var(--mono); color: var(--ink-2); }
+
+.pv-set { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 18px; padding-top: 4px; }
+.pv-set > .l { padding: 12px 0; font-size: 12.5px; color: var(--mute); border-top: 1px solid var(--hair-2); }
+.pv-set > .c { padding: 10px 0; border-top: 1px solid var(--hair-2); display: grid; gap: 6px; align-content: start; font-size: 12.5px; }
+.pv-set > .l:first-child, .pv-set > .l:first-child + .c { border-top: 0; }
+.pv-set .row { display: flex; gap: 8px; align-items: center; }
+.pv-set code { font: 11.5px var(--mono); color: var(--ink-2); overflow-wrap: anywhere; }
+.pv-log { display: grid; grid-template-columns: 86px 14px minmax(0, 1fr); gap: 4px 8px; font-size: 12px; }
+.pv-log .t { color: var(--mute); }
+.pv-log i { width: 7px; height: 7px; border-radius: 50%; background: var(--good); align-self: center; }
+.pv-log i.bad { background: var(--signal); }
+.pv-log .bad { color: var(--signal); }
+
+.rf { display: inline-block; flex: none; border-radius: 50%; box-shadow: 0 0 0 .75px rgba(21,20,19,.14); vertical-align: -3px; }
+.rf.none { box-shadow: none; border: 1px dashed var(--faint); display: inline-grid; place-items: center; color: var(--mute); font-weight: 700; }
+.rf.none.txt { border-style: solid; border-color: var(--hair); background: var(--hair-2); }
+.pv-h .sub .auto { display: inline-flex; gap: 4px; align-items: center; }
+.pv-h .sub .auto select { padding: 1px 4px; font-size: 11.5px; }
+.pv-regs { display: flex; gap: 3px; align-items: center; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.pv-rg { display: inline-flex; gap: 5px; align-items: center; padding: 3px 8px 3px 4px; border-radius: 999px; font-size: 12px; color: var(--ink-2); white-space: nowrap; box-shadow: inset 0 0 0 1px var(--hair-2); }
+.pv-rg:hover { background: var(--hover); }
+.pv-rg .num { color: var(--mute); font-size: 11px; }
+.pv-rg.on { box-shadow: inset 0 0 0 1.5px var(--ink); color: var(--ink); font-weight: 600; background: var(--card); }
+.pv-tr.h button { display: inline-flex; gap: 3px; align-items: center; color: inherit; font-weight: inherit; letter-spacing: inherit; width: 100%; }
+.pv-tr.h button i { font-style: normal; opacity: 0; font-size: 10px; }
+.pv-tr.h button:hover i { opacity: .6; }
+.pv-tr.h button.sorted { color: var(--ink); }
+.pv-tr.h button.sorted i { opacity: 1; }
+.pv-main { background: var(--paper); }
+:root { --tbl: #ffffff; } :root.dark { --tbl: #1c1b19; }
+.pv-main > .pv-body { background: var(--tbl); border-top: 1px solid var(--hair); }
+.pv-body .pv-box, .pv-body .pv-tr.h { background: var(--tbl); }
+.pv-h h3 { font-size: 26px; }
+.pv-h .l1 { gap: 12px; }
+.pv-h .sub .stale { color: var(--warn); }
+.pv-gauge { position: relative; flex: none; }
+.pv-gauge .ring { display: inline-flex; gap: 6px; align-items: center; font: 600 14px var(--sans); padding: 2px 8px 2px 2px; border-radius: 999px; }
+.pv-gauge .ring:hover { background: var(--hover); }
+.pv-gauge .ring .warn { color: var(--warn); } .pv-gauge .ring .bad { color: var(--signal); }
+.pv-pop { position: absolute; top: 34px; left: 0; z-index: 12; width: 240px; padding: 14px 16px; border-radius: 12px; background: var(--sheet); box-shadow: 0 14px 40px rgba(0,0,0,.2), 0 0 0 .5px var(--hair); display: grid; gap: 10px; font-size: 12px; }
+.pv-pop .big b { font: 600 24px var(--sans); letter-spacing: -.02em; }
+.pv-popbar { height: 6px; border-radius: 3px; background: var(--hair); overflow: hidden; }
+.pv-popbar i { display: block; height: 100%; border-radius: 3px; }
+.pv-pop .kv { display: grid; grid-template-columns: auto 1fr; gap: 5px 14px; }
+.pv-pop .kv span { color: var(--mute); }
+.pv-pop .kv b { font-weight: 600; text-align: right; } .pv-pop .kv b.warn { color: var(--warn); } .pv-pop .kv b.bad { color: var(--signal); }
+.pv-dd { position: relative; }
+.pv-dd .btn i { font-style: normal; color: var(--mute); font-size: 10px; margin-left: 2px; }
+.pv-dd .btn.on { box-shadow: inset 0 0 0 1px var(--ink); }
+.pv-dd .btn.stop .sq { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--signal); margin-right: 6px; }
+.pv-ddpop { position: absolute; top: calc(100% + 4px); right: 0; z-index: 9; width: 330px; padding: 4px; border-radius: 10px; background: var(--sheet); box-shadow: 0 14px 40px rgba(0,0,0,.18), 0 0 0 .5px var(--hair); display: grid; }
+.pv-ddpop > button { display: grid; grid-template-columns: auto minmax(0, 1fr) 14px; gap: 8px; align-items: baseline; padding: 8px 10px; border-radius: 6px; font-size: 12.5px; text-align: left; }
+.pv-ddpop > button:hover { background: var(--hover); }
+.pv-ddpop > button b { font-weight: 600; }
+.pv-ddpop > button .muted { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-ddpop > button i { font-style: normal; color: var(--good); }
+.pv-ddpop .ft { padding: 8px 10px 5px; margin-top: 4px; border-top: 1px solid var(--hair-2); font-size: 11.5px; color: var(--mute); }
+.pv-ms .dot { width: 7px; height: 7px; border-radius: 50%; justify-self: center; }
+.pv-msbtn .dot + .dot { margin-left: -3px; }
+.dot.good { background: var(--good); } .dot.slow { background: var(--warn); } .dot.bad { background: var(--signal); } .dot.off { box-shadow: inset 0 0 0 1.5px var(--faint); }
+.pv-r1 .qinput { flex: none; width: 210px; padding: 4px 9px; }
+.pv-r2 { display: flex; gap: 10px; align-items: center; padding: 0 0 8px; }
+.pv-r1 { padding-bottom: 8px; }
+.pv-ms { position: relative; }
+.pv-msbtn { display: inline-flex; gap: 6px; align-items: center; padding: 4px 9px; border-radius: 8px; font-size: 12px; box-shadow: inset 0 0 0 1px var(--hair); background: var(--card); }
+.pv-msbtn:hover { box-shadow: inset 0 0 0 1px var(--ink); }
+.pv-msbtn.on { box-shadow: inset 0 0 0 1.5px var(--ink); font-weight: 600; }
+.pv-msbtn .rf + .rf { margin-left: -9px; box-shadow: 0 0 0 1.5px var(--card); }
+.pv-msbtn > span:not(.dot):not(.rf) { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-msbtn i { font-style: normal; color: var(--mute); font-size: 10px; }
+.pv-mspop { position: absolute; top: calc(100% + 4px); left: 0; z-index: 8; width: 230px; padding: 4px; border-radius: 10px; background: var(--sheet); box-shadow: 0 14px 40px rgba(0,0,0,.18), 0 0 0 .5px var(--hair); display: grid; }
+.pv-mspop > button { display: grid; grid-template-columns: 14px 16px minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 6px 8px; border-radius: 6px; font-size: 12.5px; text-align: left; }
+.pv-mspop > button:hover { background: var(--hover); }
+.pv-mspop .ft { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 4px; margin-top: 4px; border-top: 1px solid var(--hair-2); font-size: 12px; }
+.pv-ck.mix { background: var(--ink); box-shadow: none; }
+.pv-ck.mix::after { content: ""; width: 7px; height: 1.8px; background: var(--paper); border-radius: 1px; }
+.pv-grp { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; align-items: center; padding: 12px 4px 6px; border-bottom: 1px solid var(--hair); font-size: 12px; }
+.pv-grp .gh { display: flex; gap: 10px; align-items: center; text-align: left; }
+.pv-grp .gh:hover .gl { text-decoration: underline; text-underline-offset: 3px; }
+.pv-grp .gh > i { font-style: normal; color: var(--mute); font-size: 10px; width: 8px; }
+.pv-grp .gl { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; font-size: 12.5px; }
+.pill.danger { background: var(--signal); color: #fff; }
+.pv-sheet.narrow { width: 420px; }
+.pv-sheet p { margin: 0; font-size: 12.5px; line-height: 1.55; }
+.pv-imp { padding: 10px 12px; border-radius: 9px; background: var(--paper-2); display: grid; gap: 4px; font-size: 12.5px; }
+.pv-imp .k { font-size: 10.5px; font-weight: 600; letter-spacing: .12em; color: var(--mute); margin-bottom: 2px; }
+.pv-in { flex: 1; position: relative; min-width: 0; display: flex; }
+.pv-in textarea { flex: 1; min-width: 0; }
+.pv-hint { position: absolute; right: 1px; top: 1px; height: 32px; display: flex; gap: 8px; align-items: center; padding: 0 12px 0 56px; border-radius: 0 9px 9px 0; font-size: 12px; color: var(--mute); white-space: nowrap; pointer-events: none;
+  background: linear-gradient(to right, transparent, var(--card) 44px); }
+.pv-in textarea.multi + .pv-hint { top: auto; bottom: 1px; border-radius: 0 0 9px 0; }
+.pv-hint b { color: var(--ink); font-weight: 600; }
+.pv-hint.bad, .pv-hint.bad b { color: var(--signal); }
+.pv-hint .lk { pointer-events: auto; color: var(--ink-2); }
+.pv-body.grouped .pv-tr { grid-template-columns: 44px minmax(0, 1.45fr) minmax(0, 1fr) 76px 80px 92px minmax(0, .8fr) 22px; }
+.pv-body.grouped .pv-tr > .pv-ck { justify-self: start; width: 14px; height: 14px; flex: none; }
+.pv-body.grouped .pv-tr.in > .pv-ck { margin-left: 26px; }
+.pv-body.grouped .pv-tr.in::before { content: ""; position: absolute; left: 10px; top: 0; bottom: 0; width: 1px; background: var(--hair); }
+.pv-body.grouped .pv-grp { grid-template-columns: 18px minmax(0, 1fr); }
+/* The share sheet. */
+.pv-modal { position: absolute; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(0,0,0,.26); }
+.pv-sheet { width: 520px; max-height: 620px; overflow: auto; padding: 18px 20px 16px; border-radius: 14px; background: var(--sheet); box-shadow: 0 24px 60px rgba(0,0,0,.35); display: grid; gap: 12px; }
+.pv-sheet h4 { margin: 0; font: 700 19px/1.3 var(--serif); display: flex; align-items: center; }
+.pv-sheet h4 .x { margin-left: auto; font: 400 18px var(--sans); color: var(--mute); }
+.pv-sheet .acts { display: flex; gap: 8px; align-items: center; }
+.pv-sheet .acts .r { margin-left: auto; display: flex; gap: 8px; }
+.pv-sheet .warnbox { font-size: 12px; line-height: 1.5; padding: 9px 11px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 11%, transparent); color: var(--ink-2); }
+.pv-sheet .warnbox b { color: var(--warn); }
+.pv-share { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 16px; align-items: start; }
+.pv-share svg { width: 168px; height: 168px; border-radius: 8px; background: #fff; padding: 8px; box-shadow: inset 0 0 0 1px var(--hair); }
+.pv-share .info { display: grid; gap: 8px; font-size: 12px; color: var(--ink-2); line-height: 1.5; }
+.pv-share code { font: 11px/1.5 var(--mono); padding: 7px 9px; border-radius: 7px; background: var(--paper-2); overflow-wrap: anywhere; display: block; max-height: 74px; overflow: hidden; }
 
 /* ---------- developer tools, inside 模式与规则 ---------- */
 .dv-card { display: block; margin-top: 6px; font-size: 11.5px; font-weight: 600; color: var(--warn); }
@@ -374,12 +622,9 @@ button.pk:hover code { text-decoration: underline; text-underline-offset: 3px; }
 .step.skip .v, .step.skip .k { color: var(--faint); }
 .step.last .ln::after { display: none; }
 .dv-none { padding: 10px 4px 0; border-top: 1px solid var(--hair-2); font-size: 12px; color: var(--mute); line-height: 1.5; }
-.pnodes { background: var(--paper-2); padding: 0 18px 12px 18px; border-bottom: 1px solid var(--hair); }
-.pn-row { display: grid; grid-template-columns: 22px 1.4fr 1.2fr 110px 1fr 60px; gap: 12px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--hair-2); font-size: 12px; }
-.pn-row.h { font-size: 10.5px; color: var(--mute); letter-spacing: .08em; font-weight: 600; }
 
 /* ---------- demo (not product) ---------- */
-.demo { position: absolute; left: 190px; top: 796px; width: 1060px; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; padding: 10px 16px; border-radius: 12px; background: rgba(20,20,20,.82); color: #eee; font-size: 12px; backdrop-filter: blur(20px); }
+.demo { display: none !important; position: absolute; left: 190px; top: 796px; width: 1060px; display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; padding: 10px 16px; border-radius: 12px; background: rgba(20,20,20,.82); color: #eee; font-size: 12px; backdrop-filter: blur(20px); }
 .demo h4 { margin: 0; font-size: 10.5px; letter-spacing: .1em; color: #999; }
 .demo .g { display: flex; gap: 8px; align-items: center; }
 .demo .seg { background: rgba(255,255,255,.1); }
@@ -818,7 +1063,6 @@ const S = {
   pending: {}, x: null, sub: null, pendingNode: null,
   nd: { region: "all", q: "" },
   act: { dst: "all", dopen: null, tab: "conn", q: "", status: "active", route: "all", app: "all", net: "all", sort: ["rate", -1], paused: false, open: 8, armed: false, lv: "all" },
-  prov: { open: "a" },
   devView: "real",
   dev: { quit: null, list: false, open: null, ask: null, word: "", armed: false, items: [] },
   set: { open: false, sec: "general", group: "default", pol: false, polIn: false, reveal: false, svc: null, armed: null, err: "", draft: null, sdraft: null, serr: "", focus: null, text: "", kind: "", rerr: "", conflict: null, test: "api.anthropic.com", delTo: "default" },
@@ -870,7 +1114,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const STRATEGY = { auto: "自动最快", order: "顺序备用", fixed: "固定节点" };
 const REGIONS = [["HK", "🇭🇰", "香港"], ["JP", "🇯🇵", "日本"], ["SG", "🇸🇬", "新加坡"], ["US", "🇺🇸", "美国"]];
 const inRegion = (n, id) => id === "all" || (id === "?" ? n.src === "unknown" : n.place === id || (id === "JP" && n.place === "OS"));
-const gone = (n) => { const p = prov(n.prov); return !!(p.off || p.expired || (S.sim.jp && (n.place === "JP" || n.place === "OS"))); };
+const gone = (n) => { const p = prov(n.prov); return !!(n.off || p.off || p.expired || (S.sim.jp && (n.place === "JP" || n.place === "OS"))); };
 const alive = (n) => n.ms > 0 && !gone(n);
 const byMs = (a, b) => (a.ms || 9999) - (b.ms || 9999);
 const fastest = (list) => [...list].filter(alive).sort(byMs)[0];
@@ -927,14 +1171,18 @@ function brokenSay(r) {
   if (r.why === "order") return `「${esc(r.name)}」备用列表里的节点都不通，这个路由组现在连不上。`;
   return `「${esc(r.name)}」的范围（${esc(scopeWord(r.p))}）里没有可用节点，这个路由组现在连不上。`;
 }
-function newsOf() {
-  const bad = ROUTES.filter((r) => r.broken);
-  if (bad.length) {
-    const r = bad[0];
+// What is wrong, or was handled, gathered behind the status in the title
+// bar: no bar across the window, the person opens it when they want to.
+function issuesOf() {
+  const out = [];
+  if (S.state === "error") out.push({ lv: "bad", label: "异常", text: "系统代理被其他程序改掉了，网页流量现在没有经过 Moho。", acts: `<button class="act" data-fix>${busy("fix") ? '<span class="shimmer">正在重新接管…</span>' : "重新接管"}</button>` });
+  for (const r of ROUTES.filter((x) => x.broken)) {
     const fix = r.why === "fixed" ? "换节点" : r.why === "order" ? "调整顺序" : "改范围";
-    return `<div class="breaking"><span class="label">异常</span><span>${brokenSay(r)}${bad.length > 1 ? `另有 ${bad.length - 1} 个路由组也是。` : ""}</span><button class="act" data-g-route="${r.id}">${fix}</button><button class="act" style="margin-left:0" data-unbreak="${r.id}">改用全部节点自动</button></div>`;
+    out.push({ lv: "bad", label: "异常", text: brokenSay(r), acts: `<button class="act" data-g-route="${r.id}">${fix}</button><button class="act" data-unbreak="${r.id}">改用全部节点自动</button>` });
   }
-  return S.notice ? `<div class="breaking warn"><span class="label">已处理</span><span>${S.notice}</span><button class="act" data-notice-x>知道了</button></div>` : "";
+  if (S.notice) out.push({ lv: "warn", label: "已处理", text: S.notice, acts: `<button class="act" data-notice-x>知道了</button>` });
+  if (devSwap()) out.push({ lv: "warn", label: "已处理", text: "「开发」的东京 01 连续 3 次超时，已自动换到大阪 01。", acts: `<button class="act" data-page="activity">查看</button>` });
+  return out;
 }
 
 // ------------------------------------------------------------------
@@ -1006,24 +1254,24 @@ function render() {
   syncTraffic();
   if (devSwap()) route("dev").node = "os1";
   $("tabs").innerHTML = [["home", "代理"], ["activity", "日志"], ["providers", "提供商"], ["routes", "路由组"]].map(([id, l]) =>
-    `<button class="tab ${S.page === id ? "on" : ""}" data-page="${id}">${l}${id === "providers" ? '<span class="dot" title="机场 B 流量快用完"></span>' : ""}</button>`).join("");
+    `<button class="tab ${S.page === id ? "on" : ""}" data-page="${id}">${l}${id === "providers" && pTabDot() ? `<span class="dot" title="${esc(pTabDot().name)}：${pProblems(pTabDot())[0].short}"></span>` : ""}</button>`).join("");
   const shown = S.state === "ok" && ROUTES.some((r) => r.broken) ? "error" : S.state;
   const word = { ok: "正常", degraded: "降级", error: "异常", off: "未接管" }[shown];
-  $("tbr").innerHTML = `<span class="state-mini ${shown}"><i></i>${word}</span><button class="setbtn" data-settings title="设置 ⌘,"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>设置</button>`;
-  $("breaking").innerHTML = S.state === "error"
-    ? `<div class="breaking"><span class="label">异常</span><span>系统代理被其他程序改掉了，网页流量现在没有经过 Moho。</span><button class="act" data-fix>${busy("fix") ? '<span class="shimmer">正在重新接管…</span>' : "重新接管"}</button></div>`
-    : newsOf() ? newsOf() : devSwap()
-    ? `<div class="breaking warn"><span class="label">已处理</span><span>「开发」的东京 01 连续 3 次超时，已自动换到大阪 01。</span><button class="act" data-page="activity">查看</button></div>` : "";
+  const iss = issuesOf();
+  $("tbr").innerHTML = `<span class="st-wrap"><button class="state-mini ${shown} ${iss.length ? "has" : ""}" data-state-pop><i></i>${word}${iss.length ? `<em>${iss.length}</em>` : ""}</button>
+    ${S.statePop ? `<div class="st-pop">${iss.length ? iss.map((x) => `<div class="it ${x.lv}"><span class="label">${x.label}</span><span class="tx">${x.text}</span><span class="acts">${x.acts}</span></div>`).join("") : '<div class="none">一切正常。</div>'}</div>` : ""}</span><button class="setbtn" data-settings title="设置 ⌘,"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>设置</button>`;
+  $("breaking").innerHTML = "";
   if (S.page === "home") {
     if (!$("board")) buildBoard();
     updateBoard();
   } else {
     stopMap();
     if (S.page === "routes") renderRoutes();
+    else if (S.page === "providers") renderProviders();
     else {
-      const sc = document.querySelector(".tbl, .plist")?.scrollTop;
-      $("page").innerHTML = S.page === "activity" ? activity() : providers();
-      if (sc) { const el = document.querySelector(".tbl, .plist"); if (el) el.scrollTop = sc; }
+      const sc = document.querySelector(".tbl")?.scrollTop;
+      $("page").innerHTML = activity();
+      if (sc) { const el = document.querySelector(".tbl"); if (el) el.scrollTop = sc; }
     }
   }
   renderDemo();
@@ -1971,38 +2219,670 @@ function devSection() {
 }
 devReset();
 
-function providers() {
-  const total = NODES.length + PROVIDERS.reduce((a, p) => a + (p.extra || 0), 0);
-  return `<div class="p-head">
-      <div><div class="kicker">提供商 · 节点从哪里来</div><h2>${PROVIDERS.length} 个来源<small class="num">${total} 个节点 · 1 个需要关注</small></h2></div>
-      <div class="right"><button class="btn" data-updall>${busy("updall") ? '<span class="shimmer">正在更新 2 个订阅…</span>' : "全部更新"}</button></div>
-    </div>
-    <div class="addbar">
-      <div class="row"><input id="addp" placeholder="粘贴订阅链接，或 vmess:// trojan:// hysteria2:// vless:// 等节点链接" /><button class="btn">选择文件…</button><button class="pill sm" data-add>${busy("add") ? "添加中…" : "添加"}</button></div>
-      <div class="detect" id="detect">自动识别：订阅（Clash / mihomo / Base64）、单个节点链接、YAML 文件。在任何页面按 ⌘V 粘贴链接也会来到这里。</div>
-    </div>
-    <div class="plist">${PROVIDERS.map(provRow).join("")}</div>`;
+// ==================================================================
+// Providers: where nodes come from.
+//
+// On top, adding: paste anything (or ⌘V anywhere) and it says what it
+// will become; a subscription is read and previewed before it is added.
+// Below, one source at a time: subscriptions and files on the left, each
+// with the time it has left and how many of its nodes work, and the nodes
+// added one by one gathered in 本地节点. On the right the source's name
+// and its few numbers on one line, then its nodes: test them against
+// what a route group actually reaches (a node can be fast and still be
+// refused by api.anthropic.com), see which work, are slow or flaky, or
+// fail, filter to them, and stop using the bad ones.
+// ==================================================================
+const PLOC = { TW: ["台北", "🇹🇼"], KR: ["首尔", "🇰🇷"], GB: ["伦敦", "🇬🇧"], SJ: ["圣何塞", "🇺🇸"], LAN: ["公司内网", "🏢"] };
+const REGION_OF = { OS: "JP", SJ: "US" };
+const REGION_NAME = { HK: "香港", JP: "日本", SG: "新加坡", US: "美国", DE: "德国", TW: "台湾", KR: "韩国", GB: "英国", LAN: "内网", "?": "未知" };
+const pFlag = (n) => (!n.place ? "◌" : PLACES[n.place] ? PLACES[n.place].flag : PLOC[n.place][1]);
+const pPlace = (n) => (!n.place ? "位置未知" : PLACES[n.place] ? PLACES[n.place].name : PLOC[n.place][0]);
+const pRegion = (n) => (!n.place ? "?" : REGION_OF[n.place] || n.place);
+const regionFlag = (r) => (r === "?" ? "◌" : r === "LAN" ? "🏢" : ({ HK: "🇭🇰", JP: "🇯🇵", SG: "🇸🇬", US: "🇺🇸", DE: "🇩🇪", TW: "🇹🇼", KR: "🇰🇷", GB: "🇬🇧" })[r]);
+
+function seeded(s) { return () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const hash = (t) => [...t].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7);
+const PROTOS = ["Shadowsocks", "Trojan", "VMess", "VLESS", "Hysteria2"];
+// The nodes of a provider that the rest of the prototype does not route
+// through: generated once, so the page has a real list to work with.
+function genNodes(pid, spec, seed) {
+  const r = seeded(seed), out = [];
+  for (const [place, city, count, base, from = 1] of spec) {
+    for (let i = 0; i < count; i++) {
+      const tag = r(), m = r();
+      out.push({
+        id: `${pid}-${place}-${i}`, prov: pid, place: place === "?" ? null : place, src: place === "?" ? "unknown" : r() < 0.6 ? "probe" : "name",
+        name: `${city} ${String(from + i).padStart(2, "0")}${tag < 0.14 ? " IPLC" : tag < 0.24 ? " 原生" : ""}`,
+        ms: r() < 0.07 ? 0 : Math.round(base + r() * 70), proto: PROTOS[Math.floor(r() * PROTOS.length)],
+        mult: m < 0.1 ? 2 : m < 0.18 ? 0.5 : 1, gen: true,
+      });
+    }
+  }
+  return out;
 }
-function provRow(p) {
-  const ns = NODES.filter((n) => n.prov === p.id), open = S.prov.open === p.id, upd = busy("upd:" + p.id) || (busy("updall") && p.total);
-  const count = ns.length + (p.extra || 0);
-  const hl = Array.from({ length: Math.min(count, 30) }, (_, i) => (ns.length ? ns[i % ns.length].ms : 80 + Math.random() * 150)).map((m) => (m > 0 ? m * (0.8 + Math.random() * .5) : 0)).sort((a, b) => (a || 999) - (b || 999));
-  return `<div class="prow ${open ? "open" : ""} ${p.off ? "off" : ""}" data-prov="${p.id}">
-      <div class="pn"><b class="${upd ? "shimmer" : ""}">${p.name}</b><small>${p.kind} · ${upd ? "正在更新…" : `${count} 个节点${p.upd ? ` · ${p.upd}更新` : ""}${p.off ? " · 已停用" : ""}`}</small></div>
-      ${p.total ? `<div class="q ${p.warn ? "warn" : ""}"><span class="num">已用 <b>${p.used}</b> / ${p.total} GB</span><span class="bar"><i style="width:${(p.used / p.total) * 100}%;background:var(--ink)"></i></span><span>${p.expired ? "已到期" : p.expire}</span></div>` : `<div class="q"><span>不限流量 · 不过期</span></div>`}
-      <div class="hl" title="各节点延迟，从快到慢">${hl.map((m) => `<i style="height:${m <= 0 ? 20 : Math.max(3, 20 - m / 12)}px;background:${tone(m)};opacity:.7"></i>`).join("")}</div>
-      <div class="q"><span>${p.total ? `自动更新 <b>${p.auto}</b>` : "—"}</span></div>
-      <div class="ops">${p.total ? `<button class="btn" data-upd="${p.id}">更新</button>` : ""}<button class="btn" data-provoff="${p.id}">${p.off ? "启用" : "停用"}</button><span class="muted">${open ? "▴" : "▾"}</span></div>
-    </div>
-    ${open ? `<div class="pnodes">
-      <div class="pn-row h"><span></span><span>节点</span><span>出口位置</span><span>协议</span><span>被哪些路由使用</span><span style="text-align:right">延迟</span></div>
-      ${ns.map((n) => `<div class="pn-row"><span>${flag(n)}</span><b>${n.name}</b><span>${placeName(n)} ${locTag(n)}</span><span class="muted">${n.proto}</span>
-        <span>${ROUTES.filter((r) => r.node === n.id).map((r) => `<span class="sw" style="background:var(${r.color})"></span> ${r.name}`).join("　") || '<span class="muted">—</span>'}</span>
-        <span class="num" style="text-align:right;color:${tone(n.ms)}">${n.ms > 0 ? n.ms + " ms" : "超时"}</span></div>`).join("")}
-      ${p.extra ? `<div class="pn-row"><span></span><span class="muted">还有 ${p.extra} 个节点…</span></div>` : ""}
-      <div style="display:flex;gap:8px;padding-top:10px;font-size:12px;align-items:center" class="muted">来源：<span style="font-family:var(--mono)">${p.url}</span><span style="margin-left:auto;display:flex;gap:8px"><button class="btn">编辑</button><button class="btn danger">删除</button></span></div>
-    </div>` : ""}`;
+const PX = {
+  a: genNodes("a", [["HK", "香港", 8, 48, 4], ["JP", "东京", 6, 96, 3], ["SG", "新加坡", 5, 120, 2], ["US", "洛杉矶", 5, 160], ["TW", "台北", 4, 70], ["KR", "首尔", 3, 88], ["DE", "法兰克福", 2, 230], ["GB", "伦敦", 2, 240]], 11),
+  b: genNodes("b", [["HK", "香港", 5, 60, 2], ["OS", "大阪", 3, 110, 2], ["SG", "新加坡", 4, 130], ["SJ", "圣何塞", 3, 170]], 23),
+  e: genNodes("e", [["LAN", "办公室", 3, 12]], 5),
+};
+// Usage is in GB; burn is the daily use the subscription reports over the
+// last 7 days (every device on the account), macDay this Mac's share.
+Object.assign(prov("a"), { kind: "sub", host: "sub.example-a.com", url: "https://sub.example-a.com/api/v1/client/subscribe?token=8f2c••••••••91ad", used: 186, total: 500, burn: 5.2, macDay: 4.7, expDays: 55, expDate: "1 月 28 日", upd: "10 分钟前", auto: 12, via: "direct", fails: 0,
+  hist: [["今天 09:12", true, "+2 −0"], ["昨天 21:12", true, "无变化"], ["昨天 09:12", true, "−1：大阪 03 下线"], ["12 月 2 日", true, "无变化"]], tested: "8 分钟前" });
+Object.assign(prov("b"), { kind: "sub", host: "b.example.net", url: "https://b.example.net/link/Qm9idXNlcg••••••••?clash=1", used: 188, total: 200, burn: 2.1, macDay: 0.4, expDays: 28, expDate: "1 月 1 日", upd: "3 天前", auto: 24, via: "direct", fails: 3,
+  err: "直连和经由代理都连不上 b.example.net", hist: [["今天 08:00", false, "直连和经由代理都超时"], ["昨天 08:00", false, "直连和经由代理都超时"], ["12 月 2 日", false, "直连和经由代理都超时"], ["12 月 1 日", true, "+0 −1"]], tested: "3 天前" });
+Object.assign(prov("c"), { kind: "link", local: true, url: "hysteria2://••••@la.my-vps.net:443?sni=la.my-vps.net#LA" });
+Object.assign(prov("d"), { kind: "link", local: true, url: "vless://••••@relay7.example.org:443?type=ws&security=tls#Relay-7" });
+Object.assign(prov("e"), { kind: "file", url: "~/Documents/office.yaml", tested: "2 周前" });
+PROVIDERS.forEach((p) => { delete p.extra; delete p.warn; delete p.expire; });
+
+// What a node is tested against: the main target of each route group, so
+// "fast" means fast for what it will carry.
+const TARGETS = [
+  { id: "gen", name: "连通性", verb: "检测连通性", host: "www.gstatic.com" },
+  { id: "ai", name: "AI 服务", verb: "AI 服务可用性", host: "api.anthropic.com", route: "ai" },
+  { id: "media", name: "流媒体", verb: "流媒体解锁", host: "www.netflix.com", route: "media" },
+  { id: "dev", name: "开发", verb: "开发服务可用性", host: "github.com", route: "dev" },
+];
+const targets = () => TARGETS.filter((t) => !t.route || route(t.route));
+const STATE_WORD = { good: "可用", slow: "慢或不稳", bad: "不通", off: "不使用" };
+
+S.prov = { open: "b", q: "", regions: new Set(), keep: new Set(), states: new Set(), sort: null, group: "", shut: new Set(), tid: "gen", menu: null, menuDel: false, rename: false, renameNode: null, ask: null, armed: false, flash: null, share: null, reveal: false, copied: false, run: null, fresh: new Set(), localTested: "8 分钟前",
+  add: { text: "", step: "input", preview: null, name: "", auto: 12 } };
+
+const pvAll = () => PROVIDERS.filter((p) => !p.gone);
+const pvLocals = () => pvAll().filter((p) => p.local);
+const pvSources = () => pvAll().filter((p) => !p.local);
+const ownNodes = (q) => [...NODES.filter((n) => n.prov === q.id), ...(PX[q.id] || [])];
+const localP = () => ({ id: "local", name: "本地节点", kind: "local", tested: S.prov.localTested });
+const cur = () => (S.prov.open === "local" ? localP() : prov(S.prov.open));
+const pNodes = (p) => (p.id === "local" ? pvLocals().flatMap(ownNodes) : ownNodes(p));
+const pLive = (p) => pNodes(p).filter((n) => !n.off);
+const nodeById = (id) => NODES.find((n) => n.id === id) || Object.values(PX).flat().find((n) => n.id === id);
+const provOf = (n) => prov(n.prov);
+const autoWord = (h) => (!h ? "关闭" : h === 24 ? "每天" : `每 ${h} 小时`);
+const gb = (v) => (v >= 100 ? Math.round(v) : v >= 10 ? v.toFixed(0) : v.toFixed(1)) + " GB";
+const median = (a) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.floor(s.length / 2)]; };
+
+// The last 12 tests of a node on a target; 0 is a failure.
+function genHist(n, ms, salt) {
+  const r = seeded(hash(n.id + salt)), flaky = r() < 0.16;
+  return Array.from({ length: 12 }, (_, i) => {
+    if (!(ms > 0)) return i < 7 && r() < 0.7 ? Math.round(120 + r() * 80) : 0;
+    if (flaky && r() < 0.35) return 0;
+    return Math.round(ms * (0.8 + r() * 0.45));
+  });
 }
+// How a node does on a target: delay, why it fails, and its history.
+function res(n, tid) {
+  if (tid === "gen") { if (!n.hist) n.hist = genHist(n, n.ms, "gen"); return { ms: n.ms, why: n.ms > 0 ? "" : "超时", hist: n.hist }; }
+  n.tests ||= {};
+  if (!n.tests[tid]) {
+    const r = seeded(hash(n.id + tid));
+    let ms = n.ms > 0 ? Math.round(n.ms * (1 + r() * 0.25) + (tid === "ai" ? 20 : 10)) : 0, why = n.ms > 0 ? "" : "超时";
+    if (ms && tid === "ai" && pRegion(n) === "HK") { ms = 0; why = "地区不支持"; }
+    if (ms && tid === "media" && r() < 0.35) { ms = 0; why = "不解锁"; }
+    n.tests[tid] = { ms, why, hist: why && why !== "超时" ? Array(12).fill(0) : genHist(n, ms, tid) };
+  }
+  return n.tests[tid];
+}
+function nodeState(n, tid) {
+  if (n.off) return "off";
+  const p = provOf(n);
+  if (p.off || p.expired) return "bad";
+  const t = res(n, tid);
+  if (!(t.ms > 0)) return "bad";
+  return t.ms >= 200 || t.hist.filter((v) => !(v > 0)).length >= 3 ? "slow" : "good";
+}
+const fails = (n, tid) => res(n, tid).hist.filter((v) => !(v > 0)).length;
+
+// How long it lasts: the sooner of running out and expiring.
+function runway(p) {
+  if (p.kind !== "sub") return null;
+  if (p.expired) return { days: 0, by: "expire" };
+  const q = p.burn > 0 ? Math.floor((p.total - p.used) / p.burn) : Infinity;
+  return q < p.expDays ? { days: q, by: "quota" } : { days: p.expDays, by: "expire" };
+}
+// Route groups that go out through this source right now.
+function pRoutes(p) {
+  const ids = p.id === "local" ? pvLocals().map((q) => q.id) : [p.id];
+  return ROUTES.filter((r) => !r.direct && !r.broken && ids.includes(node(r.node)?.prov));
+}
+// What turning it off would do to the route groups: try it, then undo.
+function pImpact(p) {
+  const was = new Map(ROUTES.map((r) => [r.id, { node: r.node, broken: r.broken }])), off = p.off;
+  p.off = true; resolveRoutes();
+  const out = [];
+  for (const r of ROUTES) {
+    if (r.direct) continue;
+    const b = was.get(r.id);
+    if (r.broken && !b.broken) out.push({ bad: true, text: `「${r.name}」会连不上：${r.why === "fixed" ? `它固定用 ${node(b.node).name}` : r.why === "order" ? "备用列表里没有别的可用节点" : "范围里没有别的节点"}` });
+    else if (!r.broken && r.node !== b.node) out.push({ bad: false, text: `「${r.name}」会从 ${node(b.node).name} 换到 ${node(r.node).name}` });
+  }
+  p.off = off; resolveRoutes();
+  return out;
+}
+function pProblems(p) {
+  if (p.off || p.kind === "local") return [];
+  const out = [], rw = runway(p), n = pLive(p).length;
+  if (p.expired) out.push({ lv: "bad", short: "已到期", text: `已到期，${n} 个节点都不能用`, act: ["upd", "已续费，更新"] });
+  else if (rw && rw.days <= 7) out.push({ lv: "warn", short: rw.by === "quota" ? `约 ${rw.days} 天后流量用完` : `${rw.days} 天后到期`, act: null });
+  return out;
+}
+const pLevel = (p) => (p.off ? "off" : pProblems(p).some((x) => x.lv === "bad") ? "bad" : pProblems(p).length ? "warn" : "ok");
+const pTabDot = () => pvSources().find((p) => pLevel(p) === "warn" || pLevel(p) === "bad");
+const runKey = (p) => S.prov.run && S.prov.run.key === p.id;
+
+// ---- Adding, on top ----
+function detectAdd(v) {
+  v = v.trim();
+  if (!v) return { kind: null };
+  const dup = pvAll().find((p) => p.host && v.includes(p.host));
+  if (dup) return { kind: "dup", dup, say: `已经添加过：<b>${esc(dup.name)}</b>` };
+  const links = v.split(/\s+/).filter((l) => /^(vmess|vless|trojan|ss|ssr|hysteria2?|hy2|tuic|wireguard|anytls):\/\//i.test(l));
+  if (links.length) return { kind: "link", links, say: `<b>${links.length} 个节点</b> · ${[...new Set(links.map((l) => /^(\w+):/.exec(l)[1].toUpperCase()))].join("、")}，回车加入本地节点` };
+  if (/^https?:\/\//i.test(v)) { let h = ""; try { h = new URL(v).hostname; } catch { /* as typed */ } return { kind: "sub", host: h, say: `<b>订阅</b> · ${esc(h)}，回车读取` }; }
+  if (/proxies:/.test(v)) return { kind: "yaml", say: "<b>Clash YAML</b>，回车读取里面的节点" };
+  return { kind: "bad", say: '<b>认不出来</b>，检查是否复制完整' };
+}
+function pvAdd() {
+  const A = S.prov.add, det = detectAdd(A.text), reading = busy("pv-read"), multi = A.text.includes("\n");
+  const can = ["sub", "link", "yaml"].includes(det.kind);
+  let below = "";
+  if (A.step === "preview") {
+    const P = A.preview;
+    below = `<div class="pv-prev">
+        <span class="k">名称</span><span><input id="pv-newname" value="${esc(A.name)}" spellcheck="false" /></span>
+        <span class="acts"><button class="btn" data-pv="add-x">取消</button><button class="pill sm" data-pv="add-do">${busy("pv-add") ? '<span class="shimmer">添加中…</span>' : "添加"}</button></span>
+        <span class="k">节点</span><span>${P.n} 个 · ${P.regs.map(([r, c]) => `${rflag(r, 15)} ${c}`).join("　")}<span class="muted">　另有 ${P.info} 条剩余流量、到期之类的说明，不当作节点</span></span>
+        <span class="k">流量</span><span>${P.total} GB，已用 ${P.used} GB · ${P.exp}到期</span>
+        <span class="k">自动更新</span><span><div class="seg">${[[0, "关闭"], [12, "每 12 小时"], [24, "每天"]].map(([v, l]) => `<button class="${A.auto === v ? "on" : ""}" data-pv="add-auto|${v}">${l}</button>`).join("")}</div></span>
+      </div>`;
+  }
+  // What it will become, or why not: at the end of the field, over a fade.
+  const hint = A.step !== "preview" && A.text.trim() ? `<span class="pv-hint ${det.kind === "dup" || det.kind === "bad" ? "bad" : ""}">${reading ? '<span class="shimmer">正在读取订阅…</span>' : det.say}${det.kind === "dup" ? `<button class="lk" data-pv="open|${det.dup.id}">去看看</button>` : ""}</span>` : "";
+  return `<div class="pv-add">
+      <div class="row"><div class="pv-in"><textarea id="pv-addtext" class="${multi ? "multi" : ""}" rows="1" spellcheck="false" placeholder="粘贴订阅链接、节点链接或 Clash YAML，回车添加。在任何页面按 ⌘V 也会来这里">${esc(A.text)}</textarea>${hint}</div>
+        <button class="btn">选择文件…</button><button class="btn">扫码…</button>
+        <button class="pill sm" data-pv="add-go" ${can && A.step !== "preview" ? "" : 'disabled style="opacity:.35"'}>${det.kind === "sub" ? "读取" : "添加"}</button>
+        <span class="sep"></span>
+        <button class="btn" data-pv="upd-all">${busy("pvu:all") ? '<span class="shimmer">正在更新…</span>' : "全部更新"}</button></div>
+      ${below}
+    </div>`;
+}
+
+// ---- Sidebar ----
+function pvStrip(p) {
+  const nodes = pNodes(p).slice().sort((a, b) => ["good", "slow", "bad", "off"].indexOf(nodeState(a, "gen")) - ["good", "slow", "bad", "off"].indexOf(nodeState(b, "gen"))).slice(0, 40);
+  return `<span class="pv-strip ${p.off ? "dim" : ""}">${nodes.map((n) => `<i class="${nodeState(n, "gen")}"></i>`).join("")}</span>`;
+}
+function pvItem(p) {
+  const rw = runway(p), live = pLive(p), ok = live.filter((n) => nodeState(n, "gen") !== "bad").length;
+  const tag = p.off ? `<span class="rw">已停用</span>` : p.expired ? `<span class="rw bad">已到期</span>` : rw ? `<span class="rw ${rw.days <= 7 ? "warn" : ""}">${rw.by === "quota" ? "约 " : ""}${rw.days} 天</span>` : `<span class="rw">不过期</span>`;
+  const upd = busy("pvu:" + p.id) || (busy("pvu:all") && p.kind === "sub");
+  return `<button class="pv-item ${S.prov.open === p.id ? "on" : ""} ${p.off ? "off" : ""}" data-pv="open|${p.id}"><i class="st ${p.id === "local" ? "ok" : pLevel(p)}"></i><b class="${upd ? "shimmer" : ""}">${esc(p.name)}</b>${tag}
+    <span class="l2"><small class="num">${p.off ? `${live.length} 个` : `${ok}/${live.length}`}</small>${pvStrip(p)}</span></button>`;
+}
+function pvList() {
+  const on = pvSources().filter((p) => !p.off), off = pvSources().filter((p) => p.off);
+  return `<aside class="pv-side"><div class="pv-list">${on.map(pvItem).join("")}
+    ${pvLocals().length ? `<div class="div"></div>${pvItem(localP())}` : ""}
+    ${off.length ? `<div class="grp">已停用</div>${off.map(pvItem).join("")}` : ""}</div></aside>`;
+}
+
+// ---- One source: name and numbers ----
+// Round flags, as the app draws them (assets/flags, ui.go flagBadge); a
+// dashed ring while the place is not known.
+const FLAG_CC = { HK: "hk", JP: "jp", OS: "jp", SG: "sg", US: "us", SJ: "us", DE: "de", TW: "tw", KR: "kr", GB: "gb" };
+function rflag(code, d = 16) {
+  const cc = FLAG_CC[code];
+  if (cc) return `<img class="rf" src="../assets/flags/${cc}.svg" width="${d}" height="${d}" alt="">`;
+  if (code === "LAN") return `<span class="rf none txt" style="width:${d}px;height:${d}px;font-size:${Math.round(d * 0.5)}px">内</span>`;
+  return `<span class="rf none" style="width:${d}px;height:${d}px"></span>`;
+}
+const nodeRflag = (n, d) => rflag(n.place, d);
+
+function pvHeader(p) {
+  const X = S.prov, local = p.kind === "local";
+  const upd = busy("pvu:" + p.id) || (busy("pvu:all") && p.kind === "sub");
+  const name = X.rename && !local ? `<input id="pv-name" value="${esc(p.name)}" spellcheck="false" />` : local ? esc(p.name) : `<button data-pv="rename" title="改名">${esc(p.name)}</button>`;
+  // How much is left, as a ring after the name; its details on a click.
+  let gauge = "";
+  const rw = runway(p);
+  if (rw) {
+    const left = Math.max(0, p.total - p.used), pct = p.expired ? 0 : left / p.total, cls = p.expired ? "bad" : rw.days <= 7 ? "warn" : "";
+    const R = 9, C = 2 * Math.PI * R;
+    const ring = `<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="${R}" fill="none" stroke="var(--hair)" stroke-width="3.2"/>
+      <circle cx="12" cy="12" r="${R}" fill="none" stroke="${cls ? `var(--${cls === "bad" ? "signal" : "warn"})` : "var(--good)"}" stroke-width="3.2" stroke-linecap="round" stroke-dasharray="${C * pct} ${C}" transform="rotate(-90 12 12)"/></svg>`;
+    const pop = X.pop ? `<div class="pv-pop" data-stop>
+        <div class="big"><b class="num">${gb(left)}</b><span class="muted"> / ${gb(p.total)}</span></div>
+        <div class="pv-popbar"><i style="width:${pct * 100}%;background:${cls ? `var(--${cls === "bad" ? "signal" : "warn"})` : "var(--good)"}"></i></div>
+        <div class="kv"><span>剩余</span><b class="num">${Math.round(pct * 100)}%</b>
+          <span>${rw.by === "quota" ? "用完" : "到期"}</span><b class="${cls}">${p.expired ? "已到期" : `${rw.by === "quota" ? "约 " : ""}${rw.days} 天后`}</b>
+          <span>到期</span><b>${p.expDate}</b>
+          <span>日均</span><b>${p.burn} GB</b></div>
+        ${p.burn - p.macDay > 1 ? `<div class="muted">这台 Mac 每天约 ${p.macDay} GB，其余来自你的其他设备。</div>` : ""}
+      </div>` : "";
+    gauge = `<span class="pv-gauge"><button class="ring" data-pv="pop" title="剩余流量">${ring}<span class="${cls}">${p.expired ? "已到期" : `${rw.by === "quota" ? "约 " : ""}${rw.days} 天`}</span></button>${pop}</span>`;
+  }
+  const meta = p.kind === "sub"
+    ? `<span class="sub">${upd ? '<span class="shimmer">正在更新…</span>' : `<span>${p.upd}更新</span>`}
+        · <label class="auto">自动 <select class="sel" id="pv-auto">${[[0, "关闭"], [6, "每 6 小时"], [12, "每 12 小时"], [24, "每天"]].map(([v, l]) => `<option value="${v}" ${p.auto === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></span>`
+    : `<span class="sub">${p.kind === "file" ? `${esc(p.url)} · 改动后自动重新读取` : "不限流量 · 不会自动更新"}</span>`;
+  const rightOf = (TEST) => local
+    ? `${TEST}<button class="btn" data-pv="share|local">分享全部</button>`
+    : `<button class="btn danger" data-pv="del|${p.id}">删除</button>
+       <button class="btn" data-pv="upd|${p.id}">${upd ? `<span class="shimmer">${p.kind === "sub" ? "更新中…" : "读取中…"}</span>` : p.kind === "sub" ? "更新" : "重新读取"}</button>
+       ${TEST}<button class="btn" data-pv="share|${p.id}">分享</button>
+       <button class="pv-sw ${p.off ? "off" : ""}" data-pv="${p.off ? "on" : "off"}|${p.id}" title="关掉就是停用：节点不参与路由组，设置都保留"><i></i>${p.off ? "已停用" : "启用"}</button>`;
+  // Testing is something done: a dropdown among the actions. While it runs
+  // the same button stops it.
+  const R = X.run && X.run.key === p.id ? X.run : null;
+  const list = pvOrdered(p), testable = list.filter((n) => !n.off), filtered = list.length < pNodes(p).length;
+  const tested = local ? X.localTested : p.tested;
+  const test = `<span class="pv-dd">${R
+      ? `<button class="btn stop" data-pv="stop"><span class="sq"></span>停止 <span class="num muted">${R.i}/${R.ids.length}</span></button>`
+      : `<button class="btn ${X.testOpen ? "on" : ""}" data-pv="test-open" ${p.off || !testable.length ? "disabled" : ""}>测速 <i>▾</i></button>`}
+      ${X.testOpen && !R ? `<div class="pv-ddpop" data-stop>${targets().map((t) => `<button data-pv="test|${t.id}"><b>${t.verb}</b><span class="muted">${t.host}</span>${t.id === X.tid ? '<i class="ok">✓</i>' : "<i></i>"}</button>`).join("")}
+        <div class="ft">${filtered ? `只测筛选出的 ${testable.length} 个` : `测 ${testable.length} 个`}${list.length > testable.length ? `，不使用的 ${list.length - testable.length} 个不测` : ""}<br>${tested}测过 · 连通性每 10 分钟自动测一次</div></div>` : ""}</span>`;
+  return `<div class="pv-h"><div class="l1"><h3>${name}</h3>${gauge}${meta}<div class="right">${rightOf(test)}</div></div></div>`;
+}
+function pvBanner(p) {
+  const X = S.prov;
+  if (X.ask === "off") {
+    const imp = pImpact(p);
+    return `<div class="pv-banner ask"><b>停用「${esc(p.name)}」？它的节点不再参与路由组，设置都保留。</b>
+      <ul>${imp.map((x) => `<li class="${x.bad ? "nope" : ""}">${x.text}</li>`).join("")}</ul>
+      <div class="acts"><button class="pill sm" data-pv="off-do|${p.id}">停用</button><button class="btn" data-pv="ask-x">取消</button></div></div>`;
+  }
+  if (X.flash && X.flash.id === p.id) return `<div class="pv-banner ${X.flash.ok ? "ok" : "bad"}"><span>${X.flash.text}</span><span class="acts"><button class="lk" data-pv="flash-x">知道了</button></span></div>`;
+  if (p.expired) return `<div class="pv-banner bad"><span>已到期，节点都不能用。续费后点「更新」。</span></div>`;
+  return "";
+}
+function pvDelModal() {
+  const id = S.prov.del; if (!id) return "";
+  const p = prov(id), imp = pImpact(p);
+  return `<div class="pv-modal" data-pv="del-x"><div class="pv-sheet narrow" data-stop>
+      <h4>删除「${esc(p.name)}」？</h4>
+      <p class="muted">它的 ${pNodes(p).length} 个节点会一起移除。删除后要重新粘贴链接才能加回来；只想暂时不用，关掉「启用」就行。</p>
+      ${imp.length ? `<div class="pv-imp"><div class="k">会影响</div>${imp.map((x) => `<div class="${x.bad ? "nope" : ""}">${x.text}</div>`).join("")}</div>` : `<div class="pv-imp"><div class="muted">没有路由组在用它，删除不影响现在的流量。</div></div>`}
+      <div class="acts"><div class="r"><button class="btn" data-pv="del-x">取消</button><button class="pill sm danger" data-pv="del-do|${p.id}">删除</button></div></div>
+    </div></div>`;
+}
+
+// ---- One source: its nodes ----
+// The table keeps the subscription's own order. A click on a column head
+// sorts by it (again: the other way, a third time: back); nothing else
+// moves a row — not testing, not ticking a node off, not a filter it no
+// longer matches (it stays until the filter changes).
+const COLS = {
+  name: (a, b) => a.name.localeCompare(b.name, "zh"),
+  place: (a, b) => pPlace(a).localeCompare(pPlace(b), "zh"),
+  proto: (a, b) => a.proto.localeCompare(b.proto),
+  stab: (a, b) => fails(a, S.prov.tid) - fails(b, S.prov.tid),
+  ms: (a, b) => (res(a, S.prov.tid).ms || 1e4) - (res(b, S.prov.tid).ms || 1e4),
+  use: (a, b) => usedBy(b).length - usedBy(a).length,
+};
+const usedBy = (n) => ROUTES.filter((r) => !r.direct && !r.broken && r.node === n.id);
+const MS_BANDS = [["< 100 ms", 100], ["100 – 200 ms", 200], ["200 ms 以上", 1e4]];
+function groupOf(n) {
+  const X = S.prov;
+  if (X.group === "place") { const r = pRegion(n); return [r, `${rflag(r, 16)} ${REGION_NAME[r]}`]; }
+  if (X.group === "proto") return [n.proto, n.proto];
+  if (X.group === "ms") {
+    if (n.off) return ["z", "不使用"];
+    const t = res(n, X.tid);
+    if (!(t.ms > 0) || provOf(n).expired) return ["y", "不通"];
+    const i = MS_BANDS.findIndex(([, max]) => t.ms < max);
+    return [String(i), MS_BANDS[i][0]];
+  }
+  return null;
+}
+// Keywords: any of them, split by commas.
+const keywords = () => S.prov.q.split(/[,，]/).map((w) => w.trim().toLowerCase()).filter(Boolean);
+const hits = (n, ws) => !ws.length || ws.some((w) => n.name.toLowerCase().includes(w) || n.proto.toLowerCase().includes(w) || pPlace(n).includes(w));
+function pvOrdered(p) {
+  const X = S.prov, tid = X.tid, ws = keywords();
+  const list = pNodes(p).filter((n) => X.keep.has(n.id) || ((!X.regions.size || X.regions.has(pRegion(n))) && (!X.states.size || X.states.has(nodeState(n, tid))) && hits(n, ws)));
+  if (X.sort) { const [k, dir] = X.sort; list.sort((a, b) => COLS[k](a, b) * dir); }
+  if (X.group) { const key = (n) => groupOf(n)[0]; const idx = new Map(); list.forEach((n) => { if (!idx.has(key(n))) idx.set(key(n), idx.size); });
+    const ord = X.group === "ms" ? (k) => k : (k) => idx.get(k); list.sort((a, b) => (ord(key(a)) > ord(key(b)) ? 1 : ord(key(a)) < ord(key(b)) ? -1 : 0)); }
+  return list;
+}
+// A checkbox for many nodes: on when all are used, mixed when some are.
+function manyCk(nodes, act) {
+  const on = nodes.filter((n) => !n.off).length, cls = !nodes.length ? "" : on === nodes.length ? "on" : on ? "mix" : "";
+  return `<button class="pv-ck ${cls}" data-pv="${act}" title="${cls === "on" ? "这些都不再使用" : "这些都恢复使用"}"></button>`;
+}
+function pvNodes(p) {
+  const X = S.prov, tid = X.tid, T = targets().find((t) => t.id === tid) || targets()[0], all = pNodes(p), R = X.run && X.run.key === p.id ? X.run : null;
+  const counts = { good: 0, slow: 0, bad: 0, off: 0 };
+  all.filter((n) => (!X.regions.size || X.regions.has(pRegion(n))) && hits(n, keywords())).forEach((n) => counts[nodeState(n, tid)]++);
+  const list = pvOrdered(p), total = counts.good + counts.slow + counts.bad + counts.off;
+  // Availability: a multi-select like regions.
+  const STS = ["good", "slow", "bad", "off"];
+  const stWord = !X.states.size ? `全部状态 <span class="num muted">${total}</span>` : STS.filter((k) => X.states.has(k)).map((k) => STATE_WORD[k]).join("、");
+  const stSel = `<div class="pv-ms">
+      <button class="pv-msbtn ${X.states.size ? "on" : ""}" data-pv="st-open">${X.states.size ? STS.filter((k) => X.states.has(k)).map((k) => `<span class="dot ${k}"></span>`).join("") : ""}<span>${stWord}</span><i>▾</i></button>
+      ${X.stOpen ? `<div class="pv-mspop" data-stop>${STS.map((k) => `<button data-pv="state|${k}"><span class="pv-ck ${!X.states.size || X.states.has(k) ? "on" : ""}"></span><span class="dot ${k}"></span><span class="nm">${STATE_WORD[k]}</span><span class="num muted">${counts[k]}</span></button>`).join("")}
+        <div class="ft"><button class="lk" data-pv="state-x">全选</button><button class="btn" data-pv="st-open">完成</button></div></div>` : ""}
+    </div>`;
+  const by = {}; all.forEach((n) => { const r = pRegion(n); by[r] = (by[r] || 0) + 1; });
+  const regs = Object.entries(by).sort((a, b) => b[1] - a[1]);
+  // Regions: one multi-select, its picks shown beside it.
+  const regWord = !X.regions.size ? "全部地区" : [...X.regions].map((r) => REGION_NAME[r]).join("、");
+  const regSel = regs.length > 1 ? `<div class="pv-ms">
+      <button class="pv-msbtn ${X.regions.size ? "on" : ""}" data-pv="reg-open">${X.regions.size ? [...X.regions].slice(0, 4).map((r) => rflag(r, 14)).join("") : ""}<span>${regWord}</span><i>▾</i></button>
+      ${X.regOpen ? `<div class="pv-mspop" data-stop>${regs.map(([r, c]) => `<button data-pv="region|${r}"><span class="pv-ck ${!X.regions.size || X.regions.has(r) ? "on" : ""}"></span>${rflag(r, 16)}<span class="nm">${REGION_NAME[r]}</span><span class="num muted">${c}</span></button>`).join("")}
+        <div class="ft"><button class="lk" data-pv="region-x">全选</button><button class="btn" data-pv="reg-open">完成</button></div></div>` : ""}
+    </div>` : "";
+  const placeGroup = X.group === "place", protoGroup = X.group === "proto";
+  const head = (k, l, right) => `<button class="${X.sort && X.sort[0] === k ? "sorted" : ""}" data-pv="sort|${k}" ${right ? 'style="justify-content:flex-end"' : ""}>${l}<i>${X.sort && X.sort[0] === k ? (X.sort[1] > 0 ? "↑" : "↓") : "↕"}</i></button>`;
+  const why = tid === "ai" ? "AI 服务不接受部分地区（例如香港）的连接，这些节点连通也用不了；要让它避开，去路由组改范围。" : tid === "media" ? "「不解锁」是节点能连上，但 Netflix 认出它是代理，不给看。" : "";
+  const box = `<div class="pv-box">
+      <div class="pv-r1"><label class="qinput"><input id="pv-q" placeholder="关键字，多个用逗号分开" spellcheck="false" value="${esc(X.q)}" /></label>
+        ${stSel}${regSel}${X.states.size || X.regions.size ? `<button class="lk" data-pv="filters-x">清除</button>` : ""}
+        <div class="r"><label class="pv-tgt">分组 <select class="sel" id="pv-group">${[["", "不分组"], ["place", "按出口位置"], ["proto", "按协议"], ["ms", "按延迟"]].map(([v, l]) => `<option value="${v}" ${(X.group || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select></label></div></div>
+      <div class="pv-tr h">${manyCk(list, "ck-all")}${head("name", "节点")}${head("place", "出口位置")}${protoGroup ? "<span></span>" : head("proto", "协议")}${head("stab", "最近 12 次")}${head("ms", tid === "gen" ? "延迟" : T.name, true)}${head("use", "正在用")}<span></span></div>
+    </div>`;
+  const row = (n) => {
+    const t = res(n, tid), st = nodeState(n, tid), rs = usedBy(n);
+    const waiting = R && R.ids.includes(n.id) && !R.done.has(n.id), dead = provOf(n).expired || provOf(n).off;
+    const f = t.hist.filter((v) => !(v > 0)).length, hmax = Math.max(...t.hist, 1);
+    const hs = `<span class="hs" title="最近 12 次：${f ? `失败 ${f} 次` : "都成功"}">${t.hist.map((v) => v > 0 ? `<i style="height:${Math.max(3, 14 * (1 - v / (hmax * 1.25)))}px"></i>` : '<i class="x" style="height:14px"></i>').join("")}</span>`;
+    const lat = n.off ? `<span class="lat muted">—</span>` : waiting ? `<span class="lat shimmer num">测速中</span>`
+      : dead ? `<span class="lat why">${provOf(n).expired ? "已到期" : "已停用"}</span>`
+      : t.ms > 0 ? `<button class="lat num ${X.fresh.has(n.id) ? "fresh" : ""}" style="color:${tone(t.ms)}" data-pv="node-test|${n.id}" title="单独测一次">${t.ms} ms</button>`
+      : `<button class="lat why ${X.fresh.has(n.id) ? "fresh" : ""}" data-pv="node-test|${n.id}" title="单独测一次">${t.why}</button>`;
+    const nm = X.renameNode === n.id ? `<input id="pv-nname" value="${esc(n.name)}" spellcheck="false" />` : `<b title="${STATE_WORD[st]}">${esc(n.name)}</b>`;
+    const local = provOf(n).local;
+    return `<div class="pv-tr ${n.off ? "off" : ""} ${X.group ? "in" : ""}">
+      <button class="pv-ck ${n.off ? "" : "on"}" data-pv="node-off|${n.id}" title="${n.off ? "恢复使用" : "不再使用：路由组不会选它，更新订阅后仍保持"}"></button>
+      <span class="nn">${placeGroup ? "" : nodeRflag(n, 18)}${nm}${n.mult && n.mult !== 1 ? `<span class="mult ${n.mult < 1 ? "lo" : ""}" title="${n.mult > 1 ? `用 1 GB 扣 ${n.mult} GB 流量` : `用 1 GB 只扣 ${n.mult} GB`}">${n.mult}×</span>` : ""}</span>
+      <span class="pl">${placeGroup && pRegion(n) === n.place ? "" : pPlace(n) + " "}${locTag(n)}</span>
+      <span class="pr">${protoGroup ? "" : n.proto}</span>
+      ${hs}${lat}
+      <span class="ru">${rs.map((r) => `<span><i class="sw" style="background:var(${r.color})"></i>${esc(r.name)}</span>`).join("") || '<span class="muted">—</span>'}</span>
+      <button class="more" data-pv="menu|${n.id}">⋯</button>
+      ${X.menu === n.id ? `<div class="pv-menu"><button data-pv="node-test|${n.id}">单独测速</button><button data-pv="share-node|${n.id}">分享这个节点</button><button data-pv="copied">复制节点链接</button>${local ? `<button data-pv="node-rename|${n.id}">改名</button>` : ""}<button data-pv="node-off|${n.id}">${n.off ? "恢复使用" : "不再使用"}</button>${local ? `<button class="danger ${X.menuDel ? "armed" : ""}" data-pv="node-del|${n.id}">${X.menuDel ? "再点一次删除" : "删除"}</button>` : ""}</div>` : ""}
+    </div>`;
+  };
+  let rows = "";
+  if (X.group) {
+    const groups = [];
+    for (const n of list) { const [k, label] = groupOf(n); let g = groups.at(-1); if (!g || g.k !== k) groups.push(g = { k, label, nodes: [] }); g.nodes.push(n); }
+    for (const g of groups) {
+      const shut = X.shut.has(X.group + g.k), ok = g.nodes.filter((n) => nodeState(n, tid) !== "bad" && !n.off).length;
+      const ms = g.nodes.filter((n) => !n.off).map((n) => res(n, tid).ms).filter((v) => v > 0);
+      rows += `<div class="pv-grp">${manyCk(g.nodes, `ck-grp|${g.k}`)}<button class="gh" data-pv="fold|${g.k}"><i>${shut ? "▸" : "▾"}</i><span class="gl">${g.label}</span><span class="muted">${ok}/${g.nodes.length} 可用${ms.length ? ` · 最快 ${Math.min(...ms)} ms` : ""}</span></button></div>`;
+      if (!shut) rows += g.nodes.map(row).join("");
+    }
+  } else rows = list.map(row).join("");
+  return `${box}${rows || `<div class="pv-note">没有符合条件的节点。</div>`}
+    <div class="pv-note">${why ? why + "<br>" : ""}慢或不稳：延迟 200 ms 以上，或最近 12 次里失败 3 次以上。取消勾选的节点路由组不会选它，更新订阅后仍保持。</div>`;
+}
+function pvMain(p) {
+  return `<section class="pv-main">${pvHeader(p)}${pvBanner(p)}<div class="pv-body ${S.prov.group ? "grouped" : ""}">${pvNodes(p)}</div></section>`;
+}
+
+// ---- Share ----
+function qrSVG(seed) {
+  const N = 29, r = seeded(seed), cells = [];
+  const finder = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7" fill="#111"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" fill="#111"/>`;
+  const inF = (x, y) => (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (!inF(x, y) && r() < 0.48) cells.push(`<rect x="${x}" y="${y}" width="1" height="1"/>`);
+  return `<svg viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges"><g fill="#111">${cells.join("")}</g>${finder(0, 0)}${finder(N - 7, 0)}${finder(0, N - 7)}</svg>`;
+}
+function pvShareSheet() {
+  const X = S.prov.share; if (!X) return "";
+  let title, info, text, seed;
+  if (X.node) {
+    const n = nodeById(X.node), q = provOf(n);
+    title = `分享节点「${esc(n.name)}」`; seed = hash(n.id);
+    text = q.local ? q.url : `${n.proto.toLowerCase()}://••••@${n.id}.example.net:443#${encodeURIComponent(n.name)}`;
+    info = `只包含这一个节点。对方能用它连接，消耗的是${q.kind === "sub" ? `「${esc(q.name)}」的流量` : "这个节点的带宽"}。`;
+  } else if (X.id === "local") {
+    const n = pvLocals().length; title = "分享本地节点"; seed = 77;
+    text = `bowel://import?nodes=${btoa("local" + n).replace(/=/g, "")}••••••••`;
+    info = `把 ${n} 个本地节点打成一段链接。`;
+  } else {
+    const p = prov(X.id); seed = hash(p.id);
+    if (p.kind === "sub") {
+      const mode = X.mode || "nodes";
+      const seg = `<div class="seg"><button class="${mode === "nodes" ? "on" : ""}" data-pv="share-mode|nodes">节点链接</button><button class="${mode === "sub" ? "on" : ""}" data-pv="share-mode|sub">订阅地址</button></div>`;
+      title = `分享「${esc(p.name)}」`;
+      if (mode === "sub") {
+        text = p.url; seed += 7;
+        info = `${seg}<div class="warnbox"><b>拿到订阅地址的人等于拿到你的账号：</b>共用流量和设备数，能看到到期时间，机场可能因多人使用封号。只发给自己的其他设备。</div>`;
+      } else {
+        const ok = pLive(p).filter((n) => nodeState(n, "gen") !== "bad").length;
+        text = `bowel://import?nodes=${btoa(p.id + ok).replace(/=/g, "")}••••••••`;
+        info = `${seg}<div>把现在可用的 <b>${ok} 个节点</b>打成一段链接，不含订阅地址。对方看不到你的账号，也不会随机场更新；你续费前它们一直能用。</div>`;
+      }
+    } else { title = `导出「${esc(p.name)}」`; text = p.url; info = "本地文件不生成二维码，可以导出一份 YAML 发给对方。"; }
+  }
+  return `<div class="pv-modal" data-pv="share-x"><div class="pv-sheet" data-stop><h4>${title}<button class="x" data-pv="share-x">×</button></h4>
+    <div class="pv-share">${qrSVG(seed)}<div class="info">${info}<code>${esc(text)}</code></div></div>
+    <div class="acts"><span class="opt-d">用另一台装了 bowel 的设备扫码，或在手机相机里打开</span><div class="r"><button class="btn" data-pv="copied">${S.prov.copied ? "已复制 ✓" : "复制链接"}</button><button class="btn">存为图片</button></div></div></div></div>`;
+}
+
+// ---- Page ----
+function providersPage() {
+  if (S.prov.open !== "local" || !pvLocals().length) if (!pvSources().some((p) => p.id === S.prov.open)) S.prov.open = pvSources()[0]?.id || (pvLocals().length ? "local" : null);
+  const p = cur();
+  return `${pvAdd()}${p ? `<div class="pvp">${pvList()}${pvMain(p)}</div>` : `<div class="pv-note" style="padding:40px 26px">还没有节点。把订阅链接或节点链接粘贴到上面。</div>`}${pvShareSheet()}${pvDelModal()}`;
+}
+let pvHTML = "", pvShown = null;
+function renderProviders() {
+  const pg = $("page"), html = providersPage();
+  const there = !!pg.querySelector(".pvp");
+  if (there && html === pvHTML) return;
+  const side = there ? pg.querySelector(".pv-list").scrollTop : 0, body = there && pvShown === S.prov.open + S.prov.tab ? pg.querySelector(".pv-body")?.scrollTop || 0 : 0;
+  const ae = document.activeElement, fid = pg.contains(ae) && /INPUT|TEXTAREA/.test(ae.tagName) ? ae.id : "", caret = fid ? ae.selectionStart : 0;
+  pg.innerHTML = html; pvHTML = html; pvShown = S.prov.open + S.prov.tab;
+  if (pg.querySelector(".pv-list")) pg.querySelector(".pv-list").scrollTop = side;
+  if (pg.querySelector(".pv-body")) pg.querySelector(".pv-body").scrollTop = body;
+  const want = S.prov.focus || fid;
+  if (want && $(want)) { const i = $(want); i.focus(); if (S.prov.focus) { if (i.id !== "pv-addtext") i.select?.(); else i.setSelectionRange(i.value.length, i.value.length); S.prov.focus = null; } else i.setSelectionRange(caret, caret); }
+}
+
+// ---- Doing ----
+// One test of a node on a target: a new delay, appended to its history.
+function retest(n, tid) {
+  const t = res(n, tid), q = provOf(n);
+  if (q.off || q.expired) return;
+  let ms = t.ms;
+  if (t.why && t.why !== "超时") ms = 0;
+  else if (ms > 0) ms = Math.random() < 0.04 ? 0 : Math.max(8, Math.round(ms * (0.85 + Math.random() * 0.3)));
+  else if (n.gen && Math.random() < 0.3) ms = 150 + Math.round(Math.random() * 80);
+  const hist = [...t.hist.slice(1), ms];
+  if (tid === "gen") { n.ms = ms; n.hist = hist; } else Object.assign(t, { ms, hist, why: ms > 0 ? "" : t.why || "超时" });
+}
+function runTest(key, list, tid) {
+  if (S.prov.run) return;
+  const ids = list.filter((n) => !n.off).map((n) => n.id);
+  if (!ids.length) return;
+  const R = S.prov.run = { key, tid, ids, i: 0, done: new Set() };
+  S.prov.fresh = new Set();
+  const step = () => {
+    if (S.prov.run !== R) return;
+    const n = nodeById(R.ids[R.i]); retest(n, tid); R.done.add(n.id); S.prov.fresh.add(n.id); R.i++;
+    if (R.i >= R.ids.length) {
+      S.prov.run = null;
+      if (key === "local") S.prov.localTested = "刚刚"; else if (prov(key)) prov(key).tested = "刚刚";
+      resolveRoutes(); render(); setTimeout(() => { S.prov.fresh = new Set(); pvHTML = ""; }, 1100); return;
+    }
+    render(); setTimeout(step, 35 + Math.random() * 70);
+  };
+  render(); setTimeout(step, 250);
+}
+function pvUpdate(p, all) {
+  const key = all ? "pvu:all" : "pvu:" + p.id;
+  apply(key, 1500, () => {
+    const list = all ? pvSources().filter((x) => !x.off) : [p];
+    for (const x of list) {
+      if (x.kind !== "sub") continue;
+      const wasFail = x.fails, renewed = x.expired; x.fails = 0; x.upd = "刚刚";
+      if (renewed) { x.expired = false; x.expDays = 30; x.expDate = "2027 年 1 月 3 日"; x.used = 0; }
+      x.hist.unshift(["刚刚", true, wasFail ? "直连失败，经由代理成功 · 无变化" : "无变化"]);
+    }
+  });
+}
+function pvAddGo() {
+  const A = S.prov.add, det = detectAdd(A.text);
+  if (det.kind === "link") {
+    const added = det.links.map((l, i) => {
+      const id = "l" + Date.now().toString(36) + i, proto = /^(\w+):/.exec(l)[1].toLowerCase();
+      const label = decodeURIComponent((l.split("#")[1] || "").trim()) || `${proto.toUpperCase()} 节点 ${pvLocals().length + 1}`;
+      PX[id] = [{ id: id + "-n", prov: id, place: null, src: "unknown", name: label, ms: 120 + Math.round(Math.random() * 90), proto: proto === "hy2" ? "Hysteria2" : proto.charAt(0).toUpperCase() + proto.slice(1), mult: 1, gen: true }];
+      const p = { id, name: label, kind: "link", local: true, url: l.replace(/\/\/[^@]+@/, "//••••@") };
+      PROVIDERS.push(p); return PX[id][0];
+    });
+    Object.assign(S.prov, { open: "local", regions: new Set(), keep: new Set(), states: new Set(), q: "", flash: { id: "local", ok: true, text: `已加入本地节点：${added.map((n) => esc(n.name)).join("、")}。正在实测出口位置。` } });
+    S.prov.add = { text: "", step: "input", preview: null, name: "", auto: 12 };
+    render();
+    setTimeout(() => { added.forEach((n, i) => { n.place = ["JP", "SG", "US"][i % 3]; n.src = "probe"; }); render(); }, 1800);
+    return;
+  }
+  apply("pv-read", 1300, () => {
+    const base = (det.host || "新订阅").replace(/^(sub|api|www)\./, "").split(".")[0];
+    A.preview = { kind: det.kind, host: det.host, n: 24, regs: [["HK", 8], ["JP", 6], ["US", 6], ["SG", 4]], total: 300, used: 0, exp: "2027 年 3 月 1 日", info: 2 };
+    A.name = det.kind === "yaml" ? "导入的配置" : base.charAt(0).toUpperCase() + base.slice(1);
+    A.step = "preview"; A.auto = 12; S.prov.focus = "pv-newname";
+  });
+}
+function pvAddDo() {
+  const A = S.prov.add, P = A.preview;
+  apply("pv-add", 900, () => {
+    const id = "n" + Date.now().toString(36);
+    PX[id] = genNodes(id, [["HK", "香港", 8, 52], ["JP", "东京", 6, 100], ["US", "洛杉矶", 6, 165], ["SG", "新加坡", 4, 125]], hash(id));
+    const p = { id, name: A.name || "新订阅", kind: "sub", host: P.host, url: A.text.trim().replace(/(token=|\/)([\w-]{6})[\w-]+$/, "$1$2••••"), used: 0, total: P.total, burn: 0, macDay: 0, expDays: 87, expDate: P.exp, upd: "刚刚", auto: A.auto, via: "direct", fails: 0, hist: [["刚刚", true, `读取到 ${P.n} 个节点`]], tested: "刚刚" };
+    PROVIDERS.push(p);
+    S.prov.add = { text: "", step: "input", preview: null, name: "", auto: 12 };
+    Object.assign(S.prov, { open: id, regions: new Set(), keep: new Set(), states: new Set(), q: "", flash: { id, ok: true, text: `已添加「${esc(p.name)}」：${P.n} 个节点，正在实测出口位置。范围是“全部来源”的路由组会自动用上它。` } });
+  });
+}
+// A multi-select where nothing picked means everything: unticking one from
+// "all" keeps the rest, and ticking the last one back means no filter again.
+function msToggle(set, x, all) {
+  const s = new Set(set.size ? set : all);
+  s.has(x) ? s.delete(x) : s.add(x);
+  return s.size === all.length ? new Set() : s;
+}
+function pvSelect(id) { Object.assign(S.prov, { open: id, regions: new Set(), keep: new Set(), states: new Set(), q: "", menu: null, rename: false, ask: null, armed: false, reveal: false, renameNode: null, flash: S.prov.flash?.id === id ? S.prov.flash : null }); }
+
+document.addEventListener("click", (e) => {
+  if (S.page !== "providers") return;
+  const t = e.target.closest("[data-pv]"), X = S.prov;
+  if (!t) {
+    if (e.target.closest("[data-stop]")) return;
+    if (X.menu || X.pop || X.regOpen || X.stOpen || X.testOpen) { X.menu = null; X.menuDel = false; X.pop = false; X.regOpen = false; X.stOpen = false; X.testOpen = false; render(); }
+    return;
+  }
+  if (t.classList.contains("pv-modal") && e.target.closest("[data-stop]")) return;
+  const [a, x, y] = t.dataset.pv.split("|"), p = (x && x !== "local" && prov(x)) || cur();
+  if (a !== "menu" && a !== "node-del") { X.menu = null; X.menuDel = false; }
+  if (a !== "pop") X.pop = false;
+  if (a !== "region" && a !== "reg-open") X.regOpen = false;
+  if (a !== "state" && a !== "st-open") X.stOpen = false;
+  if (a !== "test-open") X.testOpen = false;
+  if (a !== "del") X.armed = false;
+  if (a !== "copied") X.copied = false;
+  switch (a) {
+    case "open": pvSelect(x); return render();
+    case "region": X.regions = msToggle(X.regions, x, [...new Set(pNodes(cur()).map(pRegion))]); X.keep = new Set(); return render();
+    case "region-x": X.regions = new Set(); X.keep = new Set(); return render();
+    case "state": X.states = msToggle(X.states, x, ["good", "slow", "bad", "off"]); X.keep = new Set(); return render();
+    case "filters-x": X.states = new Set(); X.regions = new Set(); X.keep = new Set(); return render();
+    case "state-x": X.states = new Set(); X.keep = new Set(); return render();
+    case "st-open": X.stOpen = !X.stOpen; return render();
+    case "test-open": X.testOpen = !X.testOpen; return render();
+    case "sort": X.sort = !X.sort || X.sort[0] !== x ? [x, 1] : X.sort[1] > 0 ? [x, -1] : null; return render();
+    case "group": X.group = x; return render();
+    case "fold": { const k = X.group + x; X.shut.has(k) ? X.shut.delete(k) : X.shut.add(k); return render(); }
+    case "menu": X.menu = X.menu === x ? null : x; X.menuDel = false; return render();
+    case "rename": X.rename = true; X.focus = "pv-name"; return render();
+    case "test": { const list = pvOrdered(cur()); list.forEach((n) => X.keep.add(n.id)); X.tid = x; X.testOpen = false; return runTest(cur().id, list, x); }
+    case "stop": X.run = null; return render();
+    case "node-test": { const n = nodeById(x); if (X.run) return; return runTest(cur().id, [n], X.tid); }
+    case "node-off": { const n = nodeById(x); X.keep.add(n.id); return simulate(() => { n.off = !n.off; }); }
+    case "node-rename": X.renameNode = x; X.focus = "pv-nname"; return render();
+    case "node-del":
+      if (!X.menuDel) { X.menuDel = true; return render(); }
+      { const q = provOf(nodeById(x)); X.menu = null; X.menuDel = false; return simulate(() => { q.off = true; q.gone = true; }); }
+    case "off-these": case "on-these": {
+      const P = cur(), st = X.states, list = pNodes(P).filter((n) => (!X.regions.size || X.regions.has(pRegion(n))) && st.has(nodeState(n, X.tid)));
+      return simulate(() => { list.forEach((n) => { n.off = a === "off-these"; X.keep.add(n.id); }); });
+    }
+    case "upd": return pvUpdate(p, false);
+    case "upd-all": return pvUpdate(null, true);
+    case "reveal": X.reveal = !X.reveal; return render();
+    case "copied": X.copied = true; return render();
+    case "off": if (p.off) return; if (pImpact(p).length) { X.ask = "off"; X.flash = null; return render(); } return simulate(() => { p.off = true; });
+    case "off-do": X.ask = null; return simulate(() => { p.off = true; });
+    case "on": X.ask = null; return simulate(() => { p.off = false; });
+    case "ask-x": X.ask = null; return render();
+    case "flash-x": X.flash = null; return render();
+    case "del": X.del = p.id; X.ask = null; return render();
+    case "del-x": X.del = null; return render();
+    case "del-do": X.del = null; return simulate(() => { p.off = true; p.gone = true; X.flash = null; X.open = pvSources()[0]?.id; });
+    case "pop": X.pop = !X.pop; return render();
+    case "reg-open": X.regOpen = !X.regOpen; return render();
+    case "ck-all": case "ck-grp": {
+      const list = pvOrdered(cur()).filter((n) => a === "ck-all" || groupOf(n)[0] === x), turnOff = list.every((n) => !n.off);
+      return simulate(() => { list.forEach((n) => { n.off = turnOff; X.keep.add(n.id); }); });
+    }
+    case "share": X.share = { id: x, mode: "nodes" }; return render();
+    case "share-node": X.share = { node: x }; return render();
+    case "share-mode": X.share.mode = x; return render();
+    case "share-x": X.share = null; return render();
+    case "add-go": return pvAddGo();
+    case "add-x": X.add = { text: "", step: "input", preview: null, name: "", auto: 12 }; return render();
+    case "add-auto": X.add.auto = +x; return render();
+    case "add-do": return pvAddDo();
+  }
+});
+document.addEventListener("input", (e) => {
+  if (S.page !== "providers") return;
+  const id = e.target.id, v = e.target.value;
+  if (id === "pv-q") { S.prov.q = v; S.prov.keep = new Set(); render(); }
+  if (id === "pv-addtext") { S.prov.add.text = v; S.prov.add.step = "input"; render(); }
+  if (id === "pv-newname") S.prov.add.name = v;
+});
+document.addEventListener("change", (e) => {
+  if (S.page !== "providers") return;
+  if (e.target.id === "pv-group") { S.prov.group = e.target.value; render(); }
+  if (e.target.id === "pv-auto") { cur().auto = +e.target.value; render(); }
+});
+function commitNames(input) {
+  const X = S.prov, v = input.value.trim();
+  if (input.id === "pv-name") { if (v) prov(X.open).name = v; X.rename = false; }
+  if (input.id === "pv-nname") { const n = nodeById(X.renameNode); if (v) { n.name = v; provOf(n).name = v; } X.renameNode = null; }
+}
+document.addEventListener("keydown", (e) => {
+  if (S.page !== "providers") return;
+  const X = S.prov;
+  if ((e.target.id === "pv-name" || e.target.id === "pv-nname") && (e.key === "Enter" || e.key === "Escape")) {
+    if (e.key === "Enter") commitNames(e.target); else { X.rename = false; X.renameNode = null; }
+    e.stopImmediatePropagation(); return render();
+  }
+  if (e.key === "Enter" && e.target.id === "pv-addtext" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (["sub", "link", "yaml"].includes(detectAdd(X.add.text).kind)) pvAddGo(); }
+  if (e.key === "Enter" && e.target.id === "pv-newname" && !e.isComposing) pvAddDo();
+  if (e.key === "Escape" && (X.share || X.ask || X.menu || X.del || X.pop || X.regOpen || X.stOpen || X.testOpen || X.add.text)) { e.stopImmediatePropagation(); if (X.share || X.ask || X.menu || X.del || X.pop || X.regOpen || X.stOpen || X.testOpen) { X.share = null; X.ask = null; X.menu = null; X.del = null; X.pop = false; X.regOpen = false; X.stOpen = false; X.testOpen = false; } else X.add = { text: "", step: "input", preview: null, name: "", auto: 12 }; render(); }
+}, true);
+document.addEventListener("focusout", (e) => {
+  if ((e.target.id === "pv-name" && S.prov.rename) || (e.target.id === "pv-nname" && S.prov.renameNode)) { commitNames(e.target); setTimeout(render); }
+});
+// ⌘V outside a text field, on any page: into the add bar.
+document.addEventListener("paste", (e) => {
+  if (/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  const text = e.clipboardData?.getData("text") || "";
+  if (!text.trim()) return;
+  e.preventDefault();
+  S.page = "providers"; S.x = null; S.sub = null;
+  S.prov.add = { text, step: "input", preview: null, name: "", auto: 12 }; S.prov.focus = "pv-addtext";
+  render();
+});
 
 // ==================================================================
 // Settings window: the real one's sidebar. Nothing about routes is here;
@@ -2476,7 +3356,12 @@ function setMode(m) {
 // ==================================================================
 // Events
 // ==================================================================
-const ACTIONS = "[data-src-more],[data-src-pick],[data-src-official],[data-src-do],[data-src-cancel],[data-rs-open],[data-rs-x],[data-rs-file],[data-rs-add],[data-rs-upd],[data-dv-quit],[data-dv-card],[data-dv-list],[data-dv-open],[data-dv-ask],[data-dv-do],[data-dv-cancel],[data-dv-test],[data-dv-recheck],[data-dv-undoall],[data-set],[data-page],[data-mode],[data-entry],[data-gw],[data-gw-check],[data-gw-auto],[data-gw-ask],[data-gw-st],[data-gw-open],[data-expand],[data-collapse],[data-pick],[data-region],[data-test],[data-lan],[data-fix],[data-acttab],[data-astatus],[data-aroute],[data-sort],[data-kill],[data-conn],[data-pause],[data-closeall],[data-lv],[data-upd],[data-updall],[data-provoff],[data-add],[data-goapp],[data-prov],[data-sub-open],[data-sub-back],[data-strat],[data-scope],[data-o-add],[data-o-up],[data-o-del],[data-settings],[data-unbreak],[data-notice-x],[data-sim],[data-sw-close],[data-sw-sec],[data-g-route],[data-rg-new],[data-rg-open],[data-go-rg],[data-pol],[data-rg-del],[data-rg-del-x],[data-goto],[data-s-new],[data-s-open],[data-s-split],[data-s-off],[data-s-reset],[data-s-del],[data-r-off],[data-r-del],[data-r-add],[data-cf-move],[data-cf-x]";
+const ACTIONS = "[data-src-more],[data-src-pick],[data-src-official],[data-src-do],[data-src-cancel],[data-rs-open],[data-rs-x],[data-rs-file],[data-rs-add],[data-rs-upd],[data-dv-quit],[data-dv-card],[data-dv-list],[data-dv-open],[data-dv-ask],[data-dv-do],[data-dv-cancel],[data-dv-test],[data-dv-recheck],[data-dv-undoall],[data-set],[data-page],[data-mode],[data-entry],[data-gw],[data-gw-check],[data-gw-auto],[data-gw-ask],[data-gw-st],[data-gw-open],[data-expand],[data-collapse],[data-pick],[data-region],[data-test],[data-lan],[data-fix],[data-acttab],[data-astatus],[data-aroute],[data-sort],[data-kill],[data-conn],[data-pause],[data-closeall],[data-lv],[data-goapp],[data-sub-open],[data-sub-back],[data-strat],[data-scope],[data-o-add],[data-o-up],[data-o-del],[data-settings],[data-unbreak],[data-notice-x],[data-sim],[data-sw-close],[data-sw-sec],[data-g-route],[data-rg-new],[data-rg-open],[data-go-rg],[data-pol],[data-rg-del],[data-rg-del-x],[data-goto],[data-s-new],[data-s-open],[data-s-split],[data-s-off],[data-s-reset],[data-s-del],[data-r-off],[data-r-del],[data-r-add],[data-cf-move],[data-cf-x]";
+// The status's list opens on a click and closes on any other.
+document.addEventListener("click", (e) => {
+  if (e.target.closest("[data-state-pop]")) { S.statePop = !S.statePop; e.stopImmediatePropagation(); render(); return; }
+  if (S.statePop && !(e.target.closest(".st-pop") && !e.target.closest("button"))) { S.statePop = false; if (!e.target.closest("[data-pv], " + ACTIONS)) render(); }
+}, true);
 document.addEventListener("click", (e) => {
   const t = e.target.closest(ACTIONS);
   if (!t) {
@@ -2601,12 +3486,7 @@ document.addEventListener("click", (e) => {
     filtered().forEach((c) => { if (c.status === "active") { c.status = "closed"; c.rate = 0; } }); S.act.armed = false; return render();
   }
   if (d.lv) { S.act.lv = d.lv; return render(); }
-  if (d.upd) return apply("upd:" + d.upd, 1500, () => { prov(d.upd).upd = "刚刚"; });
-  if (d.updall !== undefined) return apply("updall", 1800, () => PROVIDERS.forEach((p) => { if (p.total) p.upd = "刚刚"; }));
-  if (d.provoff) { const p = prov(d.provoff); p.off = !p.off; return render(); }
-  if (d.add !== undefined) return apply("add", 1400, () => {});
   if (d.goapp) { S.page = "activity"; S.x = null; S.act.tab = "conn"; S.act.app = d.goapp; S.act.status = "all"; return render(); }
-  if (d.prov) { S.prov.open = S.prov.open === d.prov ? null : d.prov; return render(); }
   if (d.dvQuit) {
     const k = d.dvQuit;
     if (k === "open") S.dev.quit = devAtRisk().length ? "ask" : "none";
@@ -2648,10 +3528,6 @@ function onInput(e) {
   if (id === "rule-text") { S.set.text = e.target.value; S.set.rerr = ""; S.set.conflict = null; render(); }
   if (id === "rs-text") { S.rs.text = e.target.value; rsCheck(); render(); }
   if (id === "addr-test") { S.set.test = e.target.value; render(); }
-  if (id === "addp") {
-    const v = e.target.value.trim(), m = /^(vmess|vless|trojan|ss|ssr|hysteria2?|hy2|tuic|wireguard|anytls):\/\//i.exec(v);
-    $("detect").innerHTML = !v ? "自动识别：订阅（Clash / mihomo / Base64）、单个节点链接、YAML 文件。" : m ? `识别为 <b>节点链接 · ${m[1].toUpperCase()}</b>，会作为一个单独的 Provider 加入；添加后实测出口位置。` : /^https?:\/\//.test(v) ? `识别为 <b>订阅</b>，添加后读取节点、流量和到期时间，默认每 12 小时更新。` : "无法识别，请检查内容。";
-  }
 }
 document.addEventListener("input", (e) => { if (!e.isComposing) onInput(e); });
 document.addEventListener("compositionend", onInput);
@@ -2710,6 +3586,7 @@ setInterval(() => {
 
 fit();
 if (location.hash === "#ruleset") { S.page = "routes"; S.set.group = "ai"; }
+if (location.hash === "#providers") S.page = "providers";
 render();
 
 </script>
