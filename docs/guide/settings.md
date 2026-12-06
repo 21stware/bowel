@@ -135,20 +135,20 @@ With the built-in DNS off and TUN off, the core still has a resolver, because no
 
 | Setting | What it does | mihomo | Default |
 | --- | --- | --- | --- |
-| Upstream servers | The servers that resolve names as a rule: DoH or DoT links, or IPs; at least one | `dns.nameserver` | `https://doh.pub/dns-query`, `https://dns.alidns.com/dns-query` |
-| Bootstrap servers | Resolve the servers above by name; must be IPs, at least one | `dns.default-nameserver` | `223.5.5.5`, `119.29.29.29` |
+| Upstream servers | The servers that resolve names as a rule: DoH or DoT links, or IPs; at least one | `dns.nameserver` | `https://cloudflare-dns.com/dns-query`, `https://dns.google/dns-query` |
+| Bootstrap servers | Resolve the servers above by name; must be IPs, at least one | `dns.default-nameserver` | `1.1.1.1`, `8.8.8.8` |
 | Fallback servers | Asked when the upstream answer looks wrong, as a foreign IP; may be empty | `dns.fallback` | Empty |
 | Servers for node names | Only resolve the nodes' addresses; may be empty | `dns.proxy-server-nameserver` | Empty |
 | Policy for node names | One `domain=server` per entry, only for those nodes' addresses, as `+.example.com=https://dns.example/dns-query`; other nodes stay as they are | `dns.proxy-server-nameserver-policy` | Empty |
 | Servers for direct connections | Resolve names that connect directly; empty uses the upstream servers, `system` the system's DNS | `dns.direct-nameserver`, with `direct-nameserver-follow-policy` | Empty |
-| Nameserver policy | One `domain=server` per entry, as `geosite:cn=223.5.5.5`; a domain may repeat | `dns.nameserver-policy` | Empty |
+| Nameserver policy | One `domain=server` per entry, as `+.corp.example=10.0.0.53`; a domain may repeat | `dns.nameserver-policy` | Empty |
 | Respect rules | DNS queries follow the routing rules too; needs servers for node names | `dns.respect-rules` | Off |
 | Prefer HTTP/3 | Use HTTP/3 with DoH servers that support it | `dns.prefer-h3` | Off |
 
 Each set of servers has one job:
 
 - **Upstream servers** answer nearly every query. The defaults are DoH servers in mainland China: fast, but they answer with the addresses seen from there.
-- **Bootstrap servers** break the chicken-and-egg: an upstream given by name (`doh.pub`) has to be found by IP before it can be asked, so these must be IPs.
+- **Bootstrap servers** break the chicken-and-egg: an upstream given by name (`dns.google`) has to be found by IP before it can be asked, so these must be IPs.
 - **Fallback servers** are asked again when the upstream's answer looks wrong, such as a foreign IP. Also, the names of a route group with the exit lock are asked of the fallback servers through that group's node; with none, of `1.1.1.1` and `8.8.8.8` over DoH, not of the upstream, since servers in mainland China asked from abroad are slow and answer for the wrong place.
 - **Servers for node names** only resolve the nodes' own addresses. Fill them in when your provider's node names are poisoned upstream, or when Respect rules is on: that sends DNS queries through the proxy, and a node has to be resolved before it can be reached, so that one lookup can't go through the proxy.
 - **Policy for node names** gives the nodes under some domains servers of their own and leaves every other node as it is. Use it when one provider's node names resolve only through its own DoH: `+.example.com=https://dns.example/dns-query` sends that provider's nodes to its DoH, and your other providers' nodes are not asked of it. Nodes the policy doesn't match go to the servers for node names, or to the upstream servers when those are empty.
@@ -205,7 +205,7 @@ With it on, the system can no longer send traffic around TUN by another interfac
 
 Some systems send DNS queries straight to the router, past TUN, and then Bowel can't tell which domain a program wants. This setting brings the queries into TUN. It only acts while TUN is on and DNS hijack isn't empty:
 
-- **macOS**: while TUN is on, every network service's DNS is set to a public address such as `223.5.5.5`, so that queries enter TUN; they are put back when TUN goes off or Bowel quits. The old settings are kept on disk, so after a crash the next start puts them back.
+- **macOS**: while TUN is on, every network service's DNS is set to a public address such as `1.0.0.1`, so that queries enter TUN; they are put back when TUN goes off or Bowel quits. The old settings are kept on disk, so after a crash the next start puts them back.
 - **Windows**: while TUN is on, the firewall stops queries to other DNS servers (as the router's); the rules go when the core stops. It turns on strict route with it.
 
 With it off, the system's DNS settings are left as they are.

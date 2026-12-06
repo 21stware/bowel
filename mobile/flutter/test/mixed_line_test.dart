@@ -20,7 +20,7 @@ void main() {
     }
   });
 
-  const lines = ['↑ 212 KB/s · 今日 2.26 GB', '香港 03 IPLC', 'Shadowsocks · 来自 机场 A'];
+  const lines = ['↑ 212 KB/s · 今日 2.26 GB', '香港 03 IPLC', 'Shadowsocks · 来自 服务商 A'];
 
   // The sizes of the speed and of the exit's name; at a card's smaller lines
   // this pair's difference rounds away.

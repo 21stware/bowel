@@ -30,17 +30,17 @@ func TestExpiredPlanIsSaidFirst(t *testing.T) {
 	}
 	a := &App{providers: store}
 	ended := &Usage{Expire: time.Now().Add(-time.Hour).Unix()}
-	pv := ProviderView{ID: p.ID, Name: "机场 A", Enabled: true, Usage: ended, Warn: provider.Expired}
+	pv := ProviderView{ID: p.ID, Name: "服务商 A", Enabled: true, Usage: ended, Warn: provider.Expired}
 	snap := Snapshot{Nodes: []NodeView{{Name: "a"}}, Routes: []RouteView{{ID: routes.Default, Name: "默认", Broken: "scope"}}, Providers: []ProviderView{pv}}
 	cs := core.Status{State: core.Running}
 	st, is := a.judge(true, settings.Settings{Mode: "rule"}, cs, Takeover{}, snap, nil)
-	if st != StateDegraded || is == nil || !strings.Contains(is.Text, "机场 A") || is.Action != "site:https://renew.example.com" {
+	if st != StateDegraded || is == nil || !strings.Contains(is.Text, "服务商 A") || is.Action != "site:https://renew.example.com" {
 		t.Fatalf("expired: %v %+v", st, is)
 	}
 
 	pv.Warn, pv.Usage = provider.Expire, &Usage{Expire: time.Now().Add(72 * time.Hour).Unix()}
 	snap.Providers = []ProviderView{pv}
-	if _, is := a.judge(true, settings.Settings{Mode: "rule"}, cs, Takeover{}, snap, nil); is == nil || strings.Contains(is.Text, "机场 A") {
+	if _, is := a.judge(true, settings.Settings{Mode: "rule"}, cs, Takeover{}, snap, nil); is == nil || strings.Contains(is.Text, "服务商 A") {
 		t.Fatalf("a broken group goes before a plan ending soon: %+v", is)
 	}
 	snap.Routes = nil

@@ -23,7 +23,7 @@ func TestLinkAsksBeforeAdding(t *testing.T) {
 	u.askLink(l, nil)
 	u.link.add = func(_ context.Context, src string) (ProviderView, error) {
 		added <- src
-		return ProviderView{Name: "机场 A"}, nil
+		return ProviderView{Name: "服务商 A"}, nil
 	}
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)

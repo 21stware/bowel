@@ -24,7 +24,7 @@ Map _node(String name, {int delay = 120, bool tested = true, Map<String, int>? r
       'name': '$name${_sep}p1',
       'display': name,
       'provider': 'p1',
-      'providerName': '机场 A',
+      'providerName': '服务商 A',
       'type': 'ss',
       'delay': delay,
       'tested': tested,
@@ -41,7 +41,7 @@ Map _view() => {
       'mode': 'rule',
       'nodes': _nodes,
       'providers': [
-        {'id': 'p1', 'name': '机场 A', 'kind': 'subscription', 'nodes': _nodes.length, 'enabled': true, 'updated': 0},
+        {'id': 'p1', 'name': '服务商 A', 'kind': 'subscription', 'nodes': _nodes.length, 'enabled': true, 'updated': 0},
       ],
       'routes': [
         {'id': 'default', 'name': '默认', 'node': '东京 01${_sep}p1', 'auto': true},
@@ -99,12 +99,12 @@ Map _routing() => {
         },
       ],
       'nodes': [
-        {'name': '东京 01${_sep}p1', 'display': '东京 01', 'provider': '机场 A', 'providerId': 'p1', 'country': 'JP', 'flag': 'jp', 'delay': 120, 'routes': <String, int>{}},
-        {'name': '香港 02${_sep}p1', 'display': '香港 02', 'provider': '机场 A', 'providerId': 'p1', 'country': 'HK', 'flag': 'hk', 'delay': 300, 'routes': {'ai': 90}},
+        {'name': '东京 01${_sep}p1', 'display': '东京 01', 'provider': '服务商 A', 'providerId': 'p1', 'country': 'JP', 'flag': 'jp', 'delay': 120, 'routes': <String, int>{}},
+        {'name': '香港 02${_sep}p1', 'display': '香港 02', 'provider': '服务商 A', 'providerId': 'p1', 'country': 'HK', 'flag': 'hk', 'delay': 300, 'routes': {'ai': 90}},
       ],
       'regions': <Map>[],
       'providers': [
-        {'id': 'p1', 'name': '机场 A'},
+        {'id': 'p1', 'name': '服务商 A'},
       ],
       'kinds': <Map>[],
     };
@@ -320,9 +320,9 @@ void main() {
 
     await tester.tap(find.text('未选择'));
     await _settle(tester);
-    expect(find.text('机场 A · 90 ms'), findsOneWidget);
-    expect(find.text('机场 A · 300 ms'), findsNothing, reason: "the default route's delay");
-    expect(find.text('机场 A'), findsOneWidget, reason: '东京 01 has no test on this target');
+    expect(find.text('服务商 A · 90 ms'), findsOneWidget);
+    expect(find.text('服务商 A · 300 ms'), findsNothing, reason: "the default route's delay");
+    expect(find.text('服务商 A'), findsOneWidget, reason: '东京 01 has no test on this target');
   });
 
   // A hundred rows of 50, one under the other, on a screen 760 high.

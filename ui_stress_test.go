@@ -76,7 +76,7 @@ func stressFixture() Snapshot {
 	s.Exit = &Exit{Node: nodes[1].Name, Where: nodes[1].Where}
 	s.RuleCount = 123456
 
-	longName := map[bool]string{false: "超长名字的机场提供商名称——包含了非常非常多的汉字以测试截断", true: "An Extremely Long Provider Name That Goes On And On Premium Plus"}
+	longName := map[bool]string{false: "超长名字的服务商提供商名称——包含了非常非常多的汉字以测试截断", true: "An Extremely Long Provider Name That Goes On And On Premium Plus"}
 	var ps []ProviderView
 	for i := 0; i < 40; i++ {
 		pv := ProviderView{ID: fmt.Sprintf("p%02d", i), Kind: []string{"subscription", "link", "file"}[i%3], Enabled: i%5 != 4, Nodes: 10 + i*37,
@@ -87,7 +87,7 @@ func stressFixture() Snapshot {
 		}
 		pv.Name = longName[i%2 == 1]
 		if i%3 == 2 {
-			pv.Name = fmt.Sprintf("机场 %d", i)
+			pv.Name = fmt.Sprintf("服务商 %d", i)
 		}
 		if pv.Kind == "file" {
 			pv.Source = "/Users/someone/Library/Mobile Documents/com~apple~CloudDocs/Proxies/very/deep/folder/config-with-a-long-name.yaml"

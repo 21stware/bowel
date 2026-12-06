@@ -16,14 +16,14 @@ import (
 )
 
 // compositeFixture is the providers page with a composite node: a home
-// line reached through the fastest of 机场 A.
+// line reached through the fastest of 服务商 A.
 func compositeFixture() *UI {
 	u := providersUIFixture()
 	u.snap.Providers = append(u.snap.Providers, ProviderView{ID: "c1", Name: "家宽", Kind: "composite", Enabled: true, Nodes: 1,
-		Chain: &ChainView{Landing: "家宽", LandingKind: "ss", EntryFrom: "a", EntryName: "机场 A"}})
+		Chain: &ChainView{Landing: "家宽", LandingKind: "ss", EntryFrom: "a", EntryName: "服务商 A"}})
 	for i := range u.snap.Nodes {
 		if u.snap.Nodes[i].Provider == "a" {
-			u.snap.Nodes[i].UDP = false // the first of 机场 A carries no UDP
+			u.snap.Nodes[i].UDP = false // the first of 服务商 A carries no UDP
 			break
 		}
 	}
@@ -39,7 +39,7 @@ func TestCompositeRow(t *testing.T) {
 	u := compositeFixture()
 	tt := ui.NewTesterWith(u.view, 1060, 900, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	for _, s := range []string{"复合节点…", "复合节点 · 入口 机场 A · 自动最快 → 落地 家宽", "当前入口", "香港 03 IPLC"} {
+	for _, s := range []string{"复合节点…", "复合节点 · 入口 服务商 A · 自动最快 → 落地 家宽", "当前入口", "香港 03 IPLC"} {
 		if !tt.HasText(s) {
 			t.Errorf("list lacks %q: %q", s, tt.Texts())
 		}
@@ -59,7 +59,7 @@ func TestCompositeRow(t *testing.T) {
 	if !f.open || f.id != "c1" || f.entryFrom != "a" || f.entry != "" || !f.hadLink {
 		t.Fatalf("form = %+v", f)
 	}
-	for _, s := range []string{"修改复合节点", "粘贴一条节点链接", "机场 A", "自动选最快的节点（推荐）", "保存"} {
+	for _, s := range []string{"修改复合节点", "粘贴一条节点链接", "服务商 A", "自动选最快的节点（推荐）", "保存"} {
 		if !tt.HasText(s) {
 			t.Errorf("dialog lacks %q: %q", s, tt.Texts())
 		}

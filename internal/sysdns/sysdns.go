@@ -18,8 +18,23 @@ import (
 // Placeholder is what a service's DNS servers are set to while TUN is on.
 // Any address that routes into TUN would do, since dns-hijack answers in
 // its place. These are public resolvers so that, should they ever be left
-// behind, names still resolve.
-var Placeholder = []string{"223.5.5.5", "119.29.29.29"}
+// behind, names still resolve, and a pair few people set themselves, so
+// that a user's own servers are not taken for it.
+var Placeholder = []string{"1.0.0.1", "8.8.4.4"}
+
+// older are the placeholders earlier versions set, which a service may
+// still have after an update.
+var older = [][]string{{"223.5.5.5", "119.29.29.29"}}
+
+// Is says whether servers are a placeholder, this version's or an older one's.
+func Is(servers []string) bool {
+	return slices.Equal(servers, Placeholder) || slices.ContainsFunc(older, func(o []string) bool { return slices.Equal(servers, o) })
+}
+
+// part says whether s is one of a placeholder's addresses.
+func part(s string) bool {
+	return slices.Contains(Placeholder, s) || slices.ContainsFunc(older, func(o []string) bool { return slices.Contains(o, s) })
+}
 
 // Service is one network service's DNS servers as the user set them; none
 // means the service uses what its network hands out.
@@ -45,7 +60,7 @@ func (s Saved) of(name string) (Service, bool) {
 }
 
 // Held says whether sv has the placeholder.
-func Held(sv Service) bool { return slices.Equal(sv.Servers, Placeholder) }
+func Held(sv Service) bool { return Is(sv.Servers) }
 
 // HeldAll says whether every service of cur has the placeholder, and there
 // is at least one.
@@ -128,7 +143,7 @@ func Usable(list []string) []string {
 	var out []string
 	for _, s := range list {
 		ip, err := netip.ParseAddr(s)
-		if err != nil || ip.Zone() != "" || ip.IsLoopback() || fake.Contains(ip) || slices.Contains(Placeholder, s) || slices.Contains(out, s) {
+		if err != nil || ip.Zone() != "" || ip.IsLoopback() || fake.Contains(ip) || part(s) || slices.Contains(out, s) {
 			continue
 		}
 		out = append(out, s)

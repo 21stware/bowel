@@ -95,7 +95,7 @@ func (u *UI) bandwidthDialog(c *ui.Context, p *pal, r RouteView) {
 					})
 				}
 			})
-			ui.Text(c, fmt.Sprintf(i18n.T("最多会用掉约 %s 流量（每个节点最多 %s）。订阅按流量计费的话请留意；有的机场不允许测速。", "This uses up to about %s of traffic (%s at most per node). Mind it if your subscription is metered; some providers don't allow speed tests."), fmtBytes(plan.MaxBytes), fmtBytes(plan.Cap))).FontSize(12).TextColor(p.ink2)
+			ui.Text(c, fmt.Sprintf(i18n.T("最多会用掉约 %s 流量（每个节点最多 %s）。订阅按流量计费的话请留意；有的服务商不允许测速。", "This uses up to about %s of traffic (%s at most per node). Mind it if your subscription is metered; some providers don't allow speed tests."), fmtBytes(plan.MaxBytes), fmtBytes(plan.Cap))).FontSize(12).TextColor(p.ink2)
 			ui.Text(c, fmt.Sprintf(i18n.T("测速文件：%s（可以在设置里换）", "Test file: %s (you can change it in Settings)"), plan.URL)).FontSize(11).TextColor(p.mute).MaxLines(2).Ellipsis("…").Tooltip(plan.URL)
 			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).AlignItems(ui.Center).Children(func() {
 				ui.Box(c).Grow(1)
@@ -135,5 +135,5 @@ func (u *UI) downloadSay(r RouteView, q routes.Policy) string {
 		state = fmt.Sprintf(i18n.T("%s测的：%s 下载最快（%s），一直用它；不通了先换回延迟最低的，下一轮 %s。", "Tested %s: %s downloaded fastest (%s) and is used; if it stops answering, the lowest delay is used. Next round %s."),
 			ago(d.At), u.nodeDisplay(d.Node), fmtMbps(&DownloadTest{Mbps: d.Mbps}), d.Next.Local().Format("15:04"))
 	}
-	return state + cost + i18n.T("按流量计费或不允许测速的机场请留意。", " Mind it if your subscription is metered or forbids speed tests.")
+	return state + cost + i18n.T("按流量计费或不允许测速的服务商请留意。", " Mind it if your subscription is metered or forbids speed tests.")
 }

@@ -4,9 +4,9 @@ A proxy chain sends traffic to one node first (the **entry**) and out by another
 
 What people use it for:
 
-- A home line or VPS that can't be reached directly from where you are, or only slowly: go through an airport node first, then on to it
-- Letting AI services and other sites see your own home line's or VPS's IP rather than an airport's shared exit
-- An airport exit that keeps getting Cloudflare challenges: leave by a cleaner one
+- A home line or VPS that can't be reached directly from where you are, or only slowly: go through a node of your subscription first, then on to it
+- Letting AI services and other sites see your own home line's or VPS's IP rather than a subscription's shared exit
+- A shared exit that keeps getting Cloudflare challenges: leave by a cleaner one
 
 Once made, a composite node is a node like any other: pick it by hand, put it in a route group, let a group pick it as the fastest, test it.
 
@@ -16,12 +16,12 @@ Once made, a composite node is a node like any other: pick it by hand, put it in
 2. **Landing**: one of
    - **Paste a node link** (recommended): `ss://`, `vmess://`, `trojan://`, `hysteria2://` and the like, one link, with a name (the part after `#`). The composite node takes that name.
    - **Pick an existing node** from another provider. When its subscription updates and the node's password or port changes, the composite node follows.
-3. **Entry**: choose the provider the entry is in, usually your airport subscription, then the node
+3. **Entry**: choose the provider the entry is in, usually your subscription, then the node
    - **The fastest node, picked by itself** (recommended, the default): the fastest of that provider's nodes; a dead entry is replaced on its own.
    - **One fixed node**: always go in by that node.
 4. Click 「Create」. The composite node shows up in the provider list, named after the landing; you can rename it.
 
-Its row says what it is made of, such as 「Entry 机场 A · fastest → landing 家宽」, and 「Current entry」 is the node new connections go in by now. Connections already open keep the entry they were opened with. To change the entry or the landing, open the row and click 「Change entry and landing」.
+Its row says what it is made of, such as 「Entry 服务商 A · fastest → landing 家宽」, and 「Current entry」 is the node new connections go in by now. Connections already open keep the entry they were opened with. To change the entry or the landing, open the row and click 「Change entry and landing」.
 
 On Android these are under its name in its row. To change the entry or the landing, tap 「Change entry and landing」 in 「More」, or tap its node.
 
@@ -44,8 +44,8 @@ Bowel can only go by what the subscription says (`udp: true`). A node listed wit
 When the entry or the landing can't be used, the composite node's row says in red which one and why, for example:
 
 - The landing node 家宽 is no longer in 我的 VPS (the subscription renamed or dropped it)
-- 机场 A, which has the entry, is turned off
-- 机场 A has no node that carries UDP, and a hysteria2 landing goes by UDP alone
+- 服务商 A, which has the entry, is turned off
+- 服务商 A has no node that carries UDP, and a hysteria2 landing goes by UDP alone
 
 Until then it takes no traffic; the other nodes and route groups go on as they were. Fix the segment (restore the node, turn the provider back on, or pick another with 「Change entry and landing」) and it comes back.
 

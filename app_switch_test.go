@@ -36,7 +36,7 @@ func switchFixture(t *testing.T) (*App, string, string, string) {
 	if solo, err = ps.Rename(solo.ID, "Ohio"); err != nil {
 		t.Fatal(err)
 	}
-	if pair, err = ps.Rename(pair.ID, "某 IPLC 机场"); err != nil {
+	if pair, err = ps.Rename(pair.ID, "某 IPLC 服务商"); err != nil {
 		t.Fatal(err)
 	}
 	a := &App{providers: ps, settings: st}
@@ -53,7 +53,7 @@ func switchFixture(t *testing.T) (*App, string, string, string) {
 func TestNodeShown(t *testing.T) {
 	a, from, to, soloNode := switchFixture(t)
 
-	if got, want := a.nodeShown(a.provNodes, to), "[某 IPLC 机场]B-02"; got != want {
+	if got, want := a.nodeShown(a.provNodes, to), "[某 IPLC 服务商]B-02"; got != want {
 		t.Errorf("two providers: %q, want %q", got, want)
 	}
 	// A link provider's only node already goes by the provider's name: it is
@@ -163,7 +163,7 @@ func TestSwitchForRendersAndClears(t *testing.T) {
 	if say == nil {
 		t.Fatal("the switch is not said")
 	}
-	if say.from != "[某 IPLC 机场]A-IPLC" || say.to != "[某 IPLC 机场]B-02" {
+	if say.from != "[某 IPLC 服务商]A-IPLC" || say.to != "[某 IPLC 服务商]B-02" {
 		t.Errorf("names: %q → %q", say.from, say.to)
 	}
 	if say.title != routes.Title(r) {

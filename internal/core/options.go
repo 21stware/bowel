@@ -187,13 +187,13 @@ var (
 )
 
 // DefaultNameservers are the resolvers DNS uses when none are given.
-var DefaultNameservers = []string{"https://doh.pub/dns-query", "https://dns.alidns.com/dns-query"}
+var DefaultNameservers = []string{"https://cloudflare-dns.com/dns-query", "https://dns.google/dns-query"}
 
 // LockedNameservers are the resolvers a locked group's names are asked of,
-// through its node, when the user gives no fallback servers. The node is
-// abroad, and so are these: DefaultNameservers, asked from there, answer
-// slowly or not at all, and for the country they are in. They are written
-// by address, so the node needs no name of theirs looked up first.
+// through its node, when the user gives no fallback servers: the user's own
+// servers may be ones of the network they are on, which answer slowly or
+// not at all from where the node is, and for the country they are in. They
+// are written by address, so the node needs no name of theirs looked up first.
 var LockedNameservers = []string{"https://1.1.1.1/dns-query", "https://8.8.8.8/dns-query"}
 
 // NameserverHosts are the addresses of the DNS servers Moho knows by name,
@@ -203,9 +203,11 @@ var LockedNameservers = []string{"https://1.1.1.1/dns-query", "https://8.8.8.8/d
 // fake address, no name resolves at all. With the addresses written down the
 // question is never asked.
 var NameserverHosts = map[string][]string{
-	"dns.alidns.com": {"223.5.5.5", "223.6.6.6"},
-	"doh.pub":        {"1.12.12.12", "120.53.53.53"},
-	"dot.pub":        {"1.12.12.12", "120.53.53.53"},
+	"cloudflare-dns.com": {"1.1.1.1", "1.0.0.1"},
+	"dns.google":         {"8.8.8.8", "8.8.4.4"},
+	"dns.alidns.com":     {"223.5.5.5", "223.6.6.6"},
+	"doh.pub":            {"1.12.12.12", "120.53.53.53"},
+	"dot.pub":            {"1.12.12.12", "120.53.53.53"},
 }
 
 // nameserverHost is the name in a DNS server's address: "" for one written
@@ -236,7 +238,7 @@ var DefaultOptions = Options{
 
 	DNSMode:            "fake-ip",
 	Nameservers:        DefaultNameservers,
-	DefaultNameservers: []string{"223.5.5.5", "119.29.29.29"},
+	DefaultNameservers: []string{"1.1.1.1", "8.8.8.8"},
 	FakeIPRange:        "198.18.0.1/16",
 	FakeIPFilter:       []string{"*.lan", "*.local", "localhost.ptlogin2.qq.com", "+.stun.*.*", "+.msftconnecttest.com", "+.msftncsi.com", "time.*.com", "+.ntp.org"},
 	UseHosts:           true,
@@ -479,7 +481,7 @@ func (o Options) ExtPort() int {
 }
 
 // ipServer says whether a resolver is given by its IP, as the bootstrap
-// ones must be: "223.5.5.5", "223.5.5.5:53", "tls://1.1.1.1".
+// ones must be: "1.1.1.1", "1.1.1.1:53", "tls://1.1.1.1".
 func ipServer(s string) bool {
 	if _, rest, ok := strings.Cut(s, "://"); ok {
 		s = rest

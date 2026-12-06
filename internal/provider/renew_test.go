@@ -36,8 +36,8 @@ func TestUsageWarn(t *testing.T) {
 	if d := (&Usage{Expire: now.Unix() + 3*day - 3600}).DaysLeft(now); d != 3 {
 		t.Errorf("days left %d", d)
 	}
-	text, _ := Reminder("机场 A", Expire, &Usage{Expire: now.Unix() + 3*day}, now)
-	if !strings.Contains(text, "3") || !strings.Contains(text, "机场 A") {
+	text, _ := Reminder("服务商 A", Expire, &Usage{Expire: now.Unix() + 3*day}, now)
+	if !strings.Contains(text, "3") || !strings.Contains(text, "服务商 A") {
 		t.Errorf("reminder %q", text)
 	}
 }

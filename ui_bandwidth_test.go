@@ -175,7 +175,7 @@ func TestChooseByDownload(t *testing.T) {
 	u.home.bwOpen = true
 	tt.Frame()
 	tt.Advance(time.Second)
-	if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "现在就测一轮") }) || !tt.HasText("最多会用掉约 40.0 MB 流量（每个节点最多 20.0 MB）。订阅按流量计费的话请留意；有的机场不允许测速。") {
+	if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.HasPrefix(s, "现在就测一轮") }) || !tt.HasText("最多会用掉约 40.0 MB 流量（每个节点最多 20.0 MB）。订阅按流量计费的话请留意；有的服务商不允许测速。") {
 		t.Errorf("the round's dialog: %q", tt.Texts())
 	}
 	shot(t, tt, "bandwidth-round-dialog")

@@ -95,13 +95,13 @@ Tap _tap(WidgetTester tester, Finder f) => tester.widget<Tap>(f);
 
 List<String> _shown() => [for (final p in providers) p.id];
 
-/// Opens 机场 B and, from its 更多, 调整顺序.
+/// Opens 服务商 B and, from its 更多, 调整顺序.
 Future<AppState> _openSheet(WidgetTester tester) async {
   final app = AppState();
   await app.attachCore();
   await tester.pumpWidget(_host(app));
   await _settle(tester);
-  await tester.tap(find.text('机场 B').first);
+  await tester.tap(find.text('服务商 B').first);
   await _settle(tester);
   expect(app.openProvider, 1);
   await tester.tap(find.text(tr('更多', 'More')));
@@ -115,7 +115,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    _order = [('p1', '机场 A'), ('p2', '机场 B'), ('p3', '机场 C')];
+    _order = [('p1', '服务商 A'), ('p2', '服务商 B'), ('p3', '服务商 C')];
     _calls.clear();
     _refuse = false;
     language = 'zh';
@@ -135,7 +135,7 @@ void main() {
     await _settle(tester);
     expect(_calls.single, {'id': 'p2', 'to': 'p1'});
     expect(_shown(), ['p2', 'p1', 'p3'], reason: 'the list moves at once');
-    expect(app.openProvider, 0, reason: '机场 B is still the open one');
+    expect(app.openProvider, 0, reason: '服务商 B is still the open one');
     expect(app.sheet, isNotNull, reason: 'the sheet stays for another move');
 
     await _push(tester);
@@ -170,12 +170,12 @@ void main() {
   });
 
   testWidgets('with one Provider there is nothing to reorder', (tester) async {
-    _order = [('p1', '机场 A')];
+    _order = [('p1', '服务商 A')];
     final app = AppState();
     await app.attachCore();
     await tester.pumpWidget(_host(app));
     await _settle(tester);
-    await tester.tap(find.text('机场 A').first);
+    await tester.tap(find.text('服务商 A').first);
     await _settle(tester);
     await tester.tap(find.text('更多'));
     await _settle(tester);
@@ -188,8 +188,8 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       addTearDown(() => language = 'zh');
-      _order = [for (var i = 0; i < 12; i++) ('p$i', '一个名字特别特别长的机场 · 第 $i 个订阅 · 美国 洛杉矶 CN2 GIA')];
-      _order[1] = ('p1', '机场 B');
+      _order = [for (var i = 0; i < 12; i++) ('p$i', '一个名字特别特别长的服务商 · 第 $i 个订阅 · 美国 洛杉矶 CN2 GIA')];
+      _order[1] = ('p1', '服务商 B');
       language = lang;
       await _openSheet(tester);
       expect(_arrow('p0', tr('上移', 'Move up')), findsOneWidget);

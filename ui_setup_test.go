@@ -95,7 +95,7 @@ func TestSetupSecondStep(t *testing.T) {
 		tt.Advance(2 * time.Second)
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		shot(t, tt, "setup-ready"+suffix)
-		for _, s := range []string{"个节点已就绪", "来自 机场 A", "系统代理", "TUN", "暂不接管，先进入主界面"} {
+		for _, s := range []string{"个节点已就绪", "来自 服务商 A", "系统代理", "TUN", "暂不接管，先进入主界面"} {
 			if !tt.HasText(s) {
 				t.Errorf("second step lacks %q: %q", s, tt.Texts())
 			}

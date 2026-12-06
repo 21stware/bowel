@@ -28,7 +28,7 @@ func TestProviderList(t *testing.T) {
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		shot(t, tt, "providers"+suffix)
 		for _, s := range []string{"提供商", "4 个来源", "62 个节点 · 2 个需要关注", "全部更新",
-			"机场 A", "机场 B", "自建 · 洛杉矶 VPS", "订阅 · https://sub.example-a.com/…", "已用", "/ 100 GB", "48 天后到期",
+			"服务商 A", "服务商 B", "自建 · 洛杉矶 VPS", "订阅 · https://sub.example-a.com/…", "已用", "/ 100 GB", "48 天后到期",
 			"不限流量 · 不过期", "4/5 可用", "每 12 小时", "关闭", "更新", "启用", "订阅下载失败：403 Forbidden"} {
 			if !tt.HasText(s) {
 				t.Errorf("list lacks %q: %q", s, tt.Texts())
@@ -36,7 +36,7 @@ func TestProviderList(t *testing.T) {
 		}
 
 		// A row opens to its nodes.
-		if err := tt.Click("机场 A"); err != nil {
+		if err := tt.Click("服务商 A"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
@@ -85,7 +85,7 @@ func TestProviderList(t *testing.T) {
 		tt.Type(" 新")
 		tt.Frame()
 		shot(t, tt, "providers-rename")
-		if u.prov.newName != "机场 A 新" {
+		if u.prov.newName != "服务商 A 新" {
 			t.Errorf("typed name = %q", u.prov.newName)
 		}
 		tt.Key(0, ui.KeyEscape)
@@ -218,13 +218,13 @@ func TestProviderRowsAnimate(t *testing.T) {
 	tt.Advance(150 * time.Millisecond)
 	shot(t, tt, "providers-row-leaving")
 	tt.Advance(time.Second)
-	if tt.HasText("机场 B") || !tt.HasText("3 个来源") {
+	if tt.HasText("服务商 B") || !tt.HasText("3 个来源") {
 		t.Errorf("removed row stays: %q", tt.Texts())
 	}
 	u.snap.Providers = append(u.snap.Providers, gone)
 	tt.Frame()
 	tt.Advance(time.Second)
-	if !tt.HasText("机场 B") {
+	if !tt.HasText("服务商 B") {
 		t.Errorf("added row missing")
 	}
 }
@@ -393,7 +393,7 @@ func TestProviderRowsDrag(t *testing.T) {
 	if len(was) < 3 {
 		t.Fatalf("the fixture has %d providers", len(was))
 	}
-	dragOnto(t, tt, "自建 · 洛杉矶 VPS", "机场 A")
+	dragOnto(t, tt, "自建 · 洛杉矶 VPS", "服务商 A")
 	tt.Advance(time.Second)
 	moved := ids()
 	if moved[0] != was[2] || moved[1] != was[0] || moved[2] != was[1] {
@@ -402,7 +402,7 @@ func TestProviderRowsDrag(t *testing.T) {
 	if u.prov.open != "" {
 		t.Errorf("a drag opened row %q", u.prov.open)
 	}
-	a, _ := tt.Find("机场 A")
+	a, _ := tt.Find("服务商 A")
 	b, _ := tt.Find("自建 · 洛杉矶 VPS")
 	if b.Y >= a.Y {
 		t.Error("the moved row isn't shown first")
