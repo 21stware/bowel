@@ -50,6 +50,37 @@ func migrateFlutter(data string) {
 	case moved:
 		log.Println("android: moved the Flutter app's data to", data)
 	}
+	if err := moveFlutterSkins(filepath.Join(files, "skins"), filepath.Join(data, "skins")); err != nil {
+		log.Println("android: moving the Flutter app's skins:", err)
+	}
+}
+
+// moveFlutterSkins moves the packs the Flutter app's gallery unpacked into
+// old (files/skins, its MainActivity's skinsDir) to dir, this app's store
+// (newSkinStore). Both keep them through internal/skingallery, a folder for
+// each pack, so they move as they are. A pack this app has already stays
+// this app's. It goes by old alone, whatever the settings say: a phone that
+// moved its data with a build from before this still has its packs there.
+func moveFlutterSkins(old, dir string) error {
+	ents, err := os.ReadDir(old)
+	if err != nil {
+		return nil // no gallery packs
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	var errs []error
+	for _, e := range ents {
+		dst := filepath.Join(dir, e.Name())
+		if _, err := os.Lstat(dst); err == nil || !e.IsDir() {
+			continue
+		}
+		if err := os.Rename(filepath.Join(old, e.Name()), dst); err != nil {
+			errs = append(errs, err)
+		}
+	}
+	_ = os.Remove(old) // once it is empty
+	return errors.Join(errs...)
 }
 
 // moveFlutterData moves what old, the Flutter app's files/core, holds into

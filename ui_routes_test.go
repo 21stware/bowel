@@ -1499,3 +1499,29 @@ func TestGroupGripDrags(t *testing.T) {
 		t.Fatal("dragging the grip didn't reorder")
 	}
 }
+
+func TestRuleNamesTellKindsApart(t *testing.T) {
+	got := ruleNames([]routes.Rule{{Kind: routes.KindGeo, Value: "private"}, {Kind: routes.KindGeoIP, Value: "private"}})
+	if got[0] == got[1] || got[0] == "private" || got[1] == "private" {
+		t.Errorf("two lists of one name read %q", got)
+	}
+	got = ruleNames([]routes.Rule{{Kind: routes.KindGeo, Value: "cn"}, {Kind: routes.KindGeoIP, Value: "CN"}})
+	if got[0] == "cn" || got[1] == "CN" {
+		t.Errorf("cn and CN read alike: %q", got)
+	}
+	got = ruleNames([]routes.Rule{{Kind: routes.KindSuffix, Value: "a.com"}, {Kind: routes.KindDomain, Value: "b.com"}})
+	if got[0] != "*.a.com" || got[1] != "b.com" {
+		t.Errorf("rules that read apart changed: %q", got)
+	}
+}
+
+func TestServicesListedCountsMineWithRules(t *testing.T) {
+	r := routes.Route{Services: []routes.Service{{ID: "a"}, {ID: "b"}, {Mine: true}}}
+	if n := servicesListed(r); n != 2 {
+		t.Errorf("empty 我添加的 counted: %d", n)
+	}
+	r.Services[2].Rules = []routes.Rule{{Kind: routes.KindDomain, Value: "x.com"}}
+	if n := servicesListed(r); n != 3 {
+		t.Errorf("我添加的 with a rule is a row, counted %d", n)
+	}
+}

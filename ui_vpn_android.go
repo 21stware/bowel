@@ -208,11 +208,7 @@ func (u *UI) vpnAppsPage(c *ui.Context, p *pal, shown bool) {
 							ui.Text(c, a.Package).FontSize(12).TextColor(p.mute).MaxLines(1)
 						}
 					})
-					ui.Box(c).Size(22, 22).Shrink(0).Radius(p.r(6)).BorderWidth(1.5).BorderColor(p.hair).Children(func() {
-						if on {
-							ui.Box(c).Fill().Radius(p.r(6)).Background(p.accent)
-						}
-					})
+					phoneFilterMark(c, p, on, false, p.ink) // the box the activity filter's rows have
 				})
 			}
 		})
