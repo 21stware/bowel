@@ -456,6 +456,10 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
         }
 
         override fun surfaceCreated(h: SurfaceHolder) {
+            // The view takes the keys from the start: else a remote's
+            // first arrow only gives it the focus, and is lost to the app
+            // (Bowel patch, Android TV).
+            if (!hasFocus()) requestFocus()
             native = MyGoNative.nativeWindow(h.surface)
             drawnOnSurface = false
             tellSurface(true)

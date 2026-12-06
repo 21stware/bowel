@@ -1,13 +1,33 @@
 package main
 
-// A TV draws plainly: what it shows, not what decorates it. Its GPU (a
-// Mali-G52 in the OnePlus TV) shades a 1080p frame in tens of milliseconds,
-// and a skin's texture laid over the whole window costs more than the
-// rest of the frame, while the map's pulse around you redraws the window
-// whole twenty times a second at rest. So on a TV no skin lays its
-// texture (or its snow) over the window, and the map holds still: the
-// pulse and the comets drawn where they stand at rest, asking for no
-// frames. Desktops and phones draw as before: each asks tvPlain first.
+import "github.com/oboo/moho/internal/skinpack"
+
+// A TV draws plainly: what it shows, and of what decorates it only what
+// costs nothing more frame after frame. Its GPU (a Mali-G52 in the OnePlus
+// TV) shades a 1080p frame in tens of milliseconds; a skin's texture drawn
+// anew in every frame costs more than the rest of the frame, while the
+// map's pulse around you redraws the window whole twenty times a second at
+// rest. So on a TV a skin lays only its static layers over the window,
+// baked into a bitmap once (skin_bake.go) and laid as one image after;
+// what twinkles, plays or falls (snow), and a static layer too busy to
+// bake, isn't drawn, and the map holds still: the pulse and the comets
+// drawn where they stand at rest, asking for no frames. Desktops and
+// phones draw as before: each asks tvPlain first.
+
+// tvStillLayers are those of layers a window lays: on a TV, its static
+// ones only; elsewhere all of them.
+func tvStillLayers(layers []*skinpack.Layer) []*skinpack.Layer {
+	if !tvPlain() {
+		return layers
+	}
+	var out []*skinpack.Layer
+	for _, l := range layers {
+		if l.Motion == "" || l.Motion == "static" {
+			out = append(out, l)
+		}
+	}
+	return out
+}
 
 // tvPlain reports whether the window draws plainly, as a TV does.
 func tvPlain() bool { return tvMode() }

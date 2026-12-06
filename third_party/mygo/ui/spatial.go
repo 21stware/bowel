@@ -122,7 +122,7 @@ func (rt *engine) spatialEditKey(k keyEvent) bool {
 			return true
 		}
 		for _, key := range []Key{KeyUp, KeyDown, KeyLeft, KeyRight} {
-			if rt.spatialMove(key) {
+			if rt.spatialMove(key, false) {
 				rt.requestFrame()
 				return true
 			}
@@ -224,8 +224,12 @@ func (rt *engine) spatialCommitted() {
 	}
 	key := n.pending
 	n.pending = 0
-	if rt.spatialMove(key) {
+	if rt.spatialMove(key, true) {
 		rt.requestFrame()
+	} else if rt.scrollKey(0, key) {
+		// Still nothing of the page that way in view: on, a line a
+		// frame, until something comes in or the page ends.
+		n.pending = key
 	}
 }
 
@@ -324,7 +328,7 @@ func (rt *engine) spatialKey(k keyEvent) bool {
 		return false
 	}
 	rt.spatial.pending = 0
-	if rt.spatialMove(k.key) {
+	if rt.spatialMove(k.key, true) {
 		rt.requestFrame()
 		return true
 	}
@@ -341,7 +345,11 @@ func (rt *engine) spatialKey(k keyEvent) bool {
 // spatialMove moves the focus to the nearest element the arrow points
 // to, in the dialog on top if one shows, or, with the focus on none of
 // them, to the one at the top left. It reports whether it moved it.
-func (rt *engine) spatialMove(key Key) bool {
+// With scrollFirst, it doesn't take the focus out of the container that
+// scrolls around it while that can still scroll that way: the rows above,
+// scrolled out of view, come before the tabs over the page; the caller
+// scrolls instead and looks again.
+func (rt *engine) spatialMove(key Key, scrollFirst bool) bool {
 	items := rt.spatial.items
 	m := rt.modal
 	from := -1
@@ -399,16 +407,110 @@ func (rt *engine) spatialMove(key Key) bool {
 			if lca < bestLCA {
 				continue
 			}
+		case !beam && spatialFarEdge(key, src, it.r) < spatialNearEdge(key, src, items[best].r):
+			// Off to the side both, one wholly nearer the arrow's way: down
+			// goes to the next row, however far along it its places are.
+		case !beam && spatialFarEdge(key, src, items[best].r) < spatialNearEdge(key, src, it.r):
+			continue
 		case score >= bestScore:
 			continue
 		}
 		best, bestBeam, bestScore, bestLCA = i, beam, score, lca
 	}
+	if from >= 0 && scrollFirst {
+		if sc := rt.spatialScrolls(key); sc != 0 && (best < 0 || !rt.spatialHolds(sc, items[best].id)) {
+			return false
+		}
+	}
 	if best < 0 {
 		return false
 	}
-	rt.focusSpatial(items[best].id)
+	to := items[best].id
+	if from >= 0 {
+		to = rt.spatialEnter(items, best, anc)
+	}
+	rt.focusSpatial(to)
 	return true
+}
+
+// spatialScrolls returns the innermost container around the focus that
+// scrolls the arrow's way and can still go that way, 0 when none.
+func (rt *engine) spatialScrolls(key Key) uint64 {
+	for s := rt.states[rt.focused]; s != nil && s.parent != 0; {
+		s = rt.states[s.parent]
+		if s == nil {
+			break
+		}
+		var can bool
+		switch key {
+		case KeyUp:
+			can = s.flags&flagScrollY != 0 && s.scrollY > 0.5
+		case KeyDown:
+			can = s.flags&flagScrollY != 0 && s.scrollY < s.contentH-float64(s.h)-0.5
+		case KeyLeft:
+			can = s.flags&flagScrollX != 0 && s.scrollX > 0.5
+		case KeyRight:
+			can = s.flags&flagScrollX != 0 && s.scrollX < s.contentW-float64(s.w)-0.5
+		}
+		if can {
+			return s.id
+		}
+	}
+	return 0
+}
+
+// spatialHolds reports whether element outer holds element id.
+func (rt *engine) spatialHolds(outer, id uint64) bool {
+	for s := rt.states[id]; s != nil && s.parent != 0; {
+		if s.parent == outer {
+			return true
+		}
+		s = rt.states[s.parent]
+	}
+	return false
+}
+
+// spatialEnter is where an arrow from the element whose holders are anc
+// lands, given that best is where it would: an element around best that
+// names its entry (FocusEntry), and doesn't hold the one the arrow left,
+// takes it to its entry instead, as a row of tabs takes it to the tab
+// shown. An entry scrolled out of its row is gone to all the same, and
+// the focus scrolls it in: down into a row of choices lands on the one
+// chosen however far along it is. It decides at the key, so arrows
+// pressed faster than frames come each go where they should.
+func (rt *engine) spatialEnter(items []spatialItem, best int, anc map[uint64]int) uint64 {
+	for s := rt.states[items[best].id]; s != nil; s = rt.states[s.parent] {
+		if _, in := anc[s.id]; in {
+			return items[best].id // moving inside it
+		}
+		if s.spatialEntry != 0 && s.spatialEntryAt+1 >= rt.frame {
+			for _, it := range items {
+				if it.id == s.spatialEntry && it.modal == items[best].modal {
+					return it.id
+				}
+			}
+			if e := rt.states[s.spatialEntry]; e != nil && rt.spatialHolds(s.id, e.id) {
+				return e.id
+			}
+		}
+		if s.parent == 0 {
+			break
+		}
+	}
+	return items[best].id
+}
+
+// FocusEntry has an arrow that brings the focus into e from outside land
+// on entry, wherever in e it would: a row of tabs, the tab shown; the
+// ways of choosing, the one chosen. Call it every frame. Only with
+// SpatialFocus (Bowel patch).
+func (e Element) FocusEntry(entry Element) Element {
+	n, in := e.node(), entry.node()
+	if n == nil || in == nil || !n.hasState() || !in.hasState() {
+		return e
+	}
+	n.st.spatialEntry, n.st.spatialEntryAt = in.id, n.c.rt.frame
+	return e
 }
 
 // spatialAncestors maps the elements holding id, and id, to how deep

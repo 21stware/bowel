@@ -2105,6 +2105,11 @@ func (e *node) focus(reveal bool) {
 			rt.reveal(e.id)
 		}
 	}
+	// A remote has no pointer: the focus a page gives is the one it
+	// steers by, shown from the start (Bowel patch, ui.SpatialFocus).
+	if SpatialFocus {
+		rt.focusVisible = true
+	}
 }
 
 // AutoFocus gives the element the keyboard focus in the frame it appears,

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleSta
 
 import 'core.dart';
 import 'i18n.dart';
+import 'nearby.dart';
 import 'sample.dart';
 import 'shell.dart';
 
@@ -628,11 +629,19 @@ class AppState extends ChangeNotifier {
   /// addLink once confirmed (pages/providers.dart linkSheet); set by main.
   void Function(String url, String host)? onAddLink;
 
+  /// Opens a Bowel's code (https://bowel.dev/s#…) the camera scanned, to send
+  /// this configuration there once confirmed (pages/nearby.dart); set by main.
+  void Function(String link)? onNearbyLink;
+
   /// The bowel:// link Android opened the app with, if any. Any web page can
   /// open one, so it is only shown here: nothing is added until confirmed.
   Future<void> takeLink() async {
     final raw = await Shell.instance.takeLink();
     if (raw == null || raw.isEmpty) return;
+    if (Nearby.isLink(raw)) {
+      onNearbyLink?.call(raw);
+      return;
+    }
     final out = await ask('parseLink', {'input': raw});
     if (out is! Map) return;
     final why = out['error'] as String?;
@@ -1080,6 +1089,8 @@ class AppState extends ChangeNotifier {
           _applyTick(value as Map);
         case 'conns':
           _applyConns(value as List);
+        case String n when n.startsWith('nearby'):
+          Nearby.instance.event(n, value);
       }
     };
     await core.start();

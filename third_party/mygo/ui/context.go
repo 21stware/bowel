@@ -888,7 +888,11 @@ type state struct {
 	vx, vy, vw, vh float32
 	reposed        bool
 	parent         uint64
-	flags          uint32
+	// spatialEntry is the element the focus lands on when an arrow brings
+	// it into this one from outside (Element.FocusEntry), as built in
+	// frame spatialEntryAt (Bowel patch, ui.SpatialFocus).
+	spatialEntry, spatialEntryAt uint64
+	flags                        uint32
 	// hoverBuilt tells that the pass building the element read its hover
 	// (Hovered): its hover changing builds the view anew. hoverLook tells
 	// that the last frame's painting did, as a button's styleFn picks its

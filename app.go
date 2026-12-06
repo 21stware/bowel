@@ -440,6 +440,7 @@ func (a *App) start() {
 	go a.debugDriver()
 	a.startMCP()
 	a.startCLI()
+	a.startNearby()
 }
 
 func (a *App) openWindow() {

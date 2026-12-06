@@ -77,6 +77,7 @@ type UI struct {
 	clog   changelogUI
 	panel  panelUI
 	gw     gatewayUI
+	near   nearbyUI
 	phone  phoneUI // the window at a phone's width (ui_phone_shell.go)
 }
 
@@ -453,6 +454,8 @@ func (u *UI) view(c *ui.Context) {
 		if !u.setup.on && phone {
 			// A phone's width: one column, tabs at the bottom (ui_phone_shell.go).
 			u.phoneView(c, p)
+		} else if !u.setup.on && tvNative() {
+			u.tvView(c, p) // a TV's own window, for a remote (ui_tv_shell.go)
 		} else if !u.setup.on {
 			// Android's or a TV's, 600 wide or more: the pages down the
 			// left, on the navigation rail (ui_phone_rail.go), in place of
@@ -478,6 +481,11 @@ func (u *UI) view(c *ui.Context) {
 		u.lockDialog(c, p)
 		u.dropDialog(c, p)
 		u.linkDialog(c, p)
+		if tvNative() {
+			u.tvNearbyAsk(c, p) // for a remote (ui_tv_nearby.go)
+		} else {
+			u.nearbyDialog(c, p)
+		}
 		if onAndroid || onTV {
 			u.tvFrame(c, p) // a phone's dialog for a TV's links (ui_tv.go)
 		}
@@ -494,6 +502,10 @@ func (u *UI) view(c *ui.Context) {
 			// and the system puts the app in the background.
 			if u.phoneTakesBack() {
 				escAway(c, u.phoneEscape)
+			}
+		case tvNative():
+			if u.tvTakesBack() { // on 主页 the system's: the app goes away
+				escAway(c, u.tvBack)
 			}
 		case !onAndroid:
 			// (Android's window, hidden, would come back empty.)

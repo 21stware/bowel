@@ -181,6 +181,47 @@ func TestSpatialFocusScrollsWhenNothingThatWay(t *testing.T) {
 	}
 }
 
+// Up a page scrolled down under a bar of tabs goes back up its rows,
+// scrolling them in, before it leaves the page for the tabs: a row
+// scrolled out of view is still the nearest that way. (A TV's 设置 page,
+// whose rows above the focus were off the screen, sent Up to the tabs.)
+func TestSpatialFocusScrollsBackBeforeLeaving(t *testing.T) {
+	spatialOn(t)
+	tt := NewTester(func(c *Context) {
+		Column(c).Fill().Children(func() {
+			Button(c, "Tab").OnClick(func() {})
+			Scroll(c.Key("page")).Grow(1).Basis(0).MinHeight(0).Children(func() {
+				for i := range 12 {
+					Button(c.Key(i), fmt.Sprintf("Row %d", i)).OnClick(func() {})
+					// Text between the rows, as a section's title.
+					Box(c).Height(60)
+				}
+			})
+		})
+	}, 400, 300)
+	tt.Key(0, KeyDown) // Tab
+	for range 9 {
+		tt.Key(0, KeyDown)
+	}
+	if !tt.Focused("Row 8") {
+		t.Fatalf("downs did not reach Row 8 (focused %d)", tt.rt.focused)
+	}
+	for i := 7; i >= 0; i-- {
+		tt.Key(0, KeyUp)
+		tt.Frame() // the frames a line's scroll at a time takes
+		if !tt.Focused(fmt.Sprintf("Row %d", i)) {
+			if tt.Focused("Tab") {
+				t.Fatalf("up from Row %d left the page for the tab", i+1)
+			}
+			t.Fatalf("up from Row %d did not focus Row %d", i+1, i)
+		}
+	}
+	tt.Key(0, KeyUp)
+	if !tt.Focused("Tab") {
+		t.Fatal("up from the first row, the page at its top, did not reach the tab")
+	}
+}
+
 // The focus moving down a long list scrolls each row into view.
 func TestSpatialFocusRevealsRows(t *testing.T) {
 	spatialOn(t)
@@ -613,5 +654,69 @@ func TestSpatialFocusBackLeavesField(t *testing.T) {
 	tt.Key(0, KeyEscape)
 	if !tt.Focused("Chip") || text != "abc" {
 		t.Fatalf("back on the closed field: focus on Chip %v, text %q", tt.Focused("Chip"), text)
+	}
+}
+
+// Down into a sideways row whose entry, the one chosen, is scrolled out
+// of it lands on the entry all the same, scrolled into view.
+func TestSpatialFocusEntryOutOfView(t *testing.T) {
+	spatialOn(t)
+	tt := NewTester(func(c *Context) {
+		Column(c).Fill().Children(func() {
+			Button(c, "Tab").OnClick(func() {})
+			var entry Element
+			row := ScrollHorizontal(c.Key("row")).FillWidth()
+			row.Children(func() {
+				for i := range 12 {
+					b := Button(c.Key(i), fmt.Sprintf("Card %d", i)).Width(120).Shrink(0).OnClick(func() {})
+					if i == 9 {
+						entry = b
+					}
+				}
+			})
+			row.FocusEntry(entry)
+		})
+	}, 400, 300)
+	tt.Key(0, KeyDown) // the first focus
+	tt.Key(0, KeyUp)
+	if !tt.Focused("Tab") {
+		t.Fatalf("up did not reach the tab (focused %d)", tt.rt.focused)
+	}
+	tt.Key(0, KeyDown)
+	tt.Frame()
+	if !tt.Focused("Card 9") {
+		t.Fatalf("down into the row did not land on its entry, Card 9 (focused %d)", tt.rt.focused)
+	}
+	if r, _ := tt.Find("Card 9"); r.X < 0 || r.X+r.W > 400 {
+		t.Fatalf("Card 9 focused out of view at %v", r)
+	}
+}
+
+// Down from a place at the right, with the rows below shorter, goes to
+// the next row, not to one further down that reaches nearer sideways.
+func TestSpatialFocusNextRowFirst(t *testing.T) {
+	spatialOn(t)
+	tt := NewTester(func(c *Context) {
+		Column(c).Fill().Gap(20).Children(func() {
+			Row(c).Children(func() {
+				Box(c).Grow(1)
+				Button(c, "Right").Width(80).AutoFocus().OnClick(func() {})
+			})
+			Row(c).Children(func() {
+				Button(c, "Near row").Width(80).OnClick(func() {})
+			})
+			Row(c).Gap(10).Children(func() {
+				for i := range 4 {
+					Button(c.Key(i), fmt.Sprintf("Far %d", i)).Width(60).Shrink(0).OnClick(func() {})
+				}
+			})
+		})
+	}, 600, 300)
+	if !tt.Focused("Right") {
+		t.Fatalf("could not reach Right (focused %d)", tt.rt.focused)
+	}
+	tt.Key(0, KeyDown)
+	if !tt.Focused("Near row") {
+		t.Fatalf("down from Right skipped the next row (focused %d)", tt.rt.focused)
 	}
 }

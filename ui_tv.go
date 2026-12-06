@@ -166,7 +166,9 @@ func (u *UI) tvFrame(c *ui.Context, p *pal) {
 	if t.settings {
 		title = i18n.T("在手机上设置", "Set up from a phone")
 	}
-	if onPhone(c) {
+	if tvNative() {
+		u.tvRecvView(c, p, title) // the TV's own (ui_tv_shell.go)
+	} else if onPhone(c) {
 		phoneSheet(c, p, &t.open, title, "", func() {
 			ui.Column(c).Padding(0, phoneX, space4, phoneX).Gap(12).Children(func() { u.tvPanel(c, p, false) })
 		})
@@ -187,6 +189,10 @@ func (u *UI) tvFrame(c *ui.Context, p *pal) {
 	}
 	if t.wasOpen && !t.open && !t.inline {
 		t.drop() // closed: the address stops working
+		if tvNative() {
+			s := u.tvs()
+			s.refocus = s.recvFrom // back on the row it was opened from
+		}
 	}
 	t.wasOpen = t.open
 }

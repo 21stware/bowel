@@ -121,6 +121,10 @@ type Settings struct {
 	// can't run beside bowel: Android lets one app at a time be the VPN.
 	Tailnet Tailnet `json:"tailnet,omitzero"`
 
+	// Nearby is this machine as the other Bowels on its network see it
+	// (internal/nearby): its own, never exported.
+	Nearby Nearby `json:"nearby,omitzero"`
+
 	// Android. VPNExcluded is the packages whose traffic stays out of the
 	// VPN (不走 Bowel 的 App). HideFromRecents keeps the app out of the
 	// recent apps. NoBootStart leaves the VPN off after a restart, where it
@@ -131,6 +135,14 @@ type Settings struct {
 
 	// The core's options, the 设置 window's; their keys sit at this level.
 	core.Options
+}
+
+// Nearby is how this Bowel shows itself to the others nearby.
+type Nearby struct {
+	// ID tells this install apart, random and kept; made on first start.
+	ID string `json:"id,omitempty"`
+	// Name is what the others list; "" is the computer's own name.
+	Name string `json:"name,omitempty"`
 }
 
 // Tailnet is the core's own Tailscale: a node of the tailnet that lives in
@@ -382,6 +394,7 @@ func (s *Settings) takeMachine(from Settings) {
 	s.DevOff, s.DevOffScenarios, s.DevExtra = from.DevOff, from.DevOffScenarios, from.DevExtra
 	s.ExtController, s.ExtSecret = from.ExtController, from.ExtSecret
 	s.Tailnet = from.Tailnet
+	s.Nearby = from.Nearby
 	s.ToggleShortcut = from.ToggleShortcut // the keyboard's and the system's: ⌘ is Win elsewhere
 	s.SkinStill = from.SkinStill           // what this machine's GPU and the user's patience bear
 	// This phone's apps and its own choices.

@@ -15,6 +15,14 @@
   "tags": ["technical", "dark"],
   "accent": "#FFD166",
   "look": {"font": "sans", "display": "din", "round": 0.25},
+  "light": {
+    "paper": "#eef3f9", "paper2": "#e4ebf4", "card": "#f7fafd", "sheet": "#ffffff",
+    "ink": "#0e3363", "ink2": "#2b4f80", "mute": "#56739a", "faint": "#b3c3d8",
+    "hair": "#0e3363@0.22", "hair2": "#0e3363@0.1", "hover": "#0e3363@0.045",
+    "signal": "#d2452a", "good": "#12805a", "warn": "#a86f00",
+    "route": {"default": "#0e3363", "ai": "#a87800", "media": "#cc3d63", "dev": "#0a7fa6", "direct": "#8197b5"},
+    "glow": null
+  },
   "dark": {
     "paper": "#0e3363", "paper2": "#113a6e", "card": "#123e76", "sheet": "#15457f",
     "ink": "#f0f7ff", "ink2": "#c7def6", "mute": "#86abd4", "faint": "#3f6ca3",
