@@ -9,10 +9,20 @@
 #
 # ./build.sh          everything
 # ./build.sh core     only the two executables
+# ./build.sh bridge   only bridge.aar
 set -euo pipefail
 
 MIHOMO_VERSION=v1.19.33
 NDK_VERSION=28.2.13676358
+
+TARGET="${1:-all}"
+case "$TARGET" in
+all | core | bridge) ;;
+*)
+	echo "usage: $0 [all|core|bridge]" >&2
+	exit 1
+	;;
+esac
 
 here="$(cd "$(dirname "$0")" && pwd)"
 # The SDK Flutter builds with, whatever the shell's ANDROID_HOME says. A fresh
@@ -23,6 +33,49 @@ export ANDROID_HOME ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
 
 app="$here/../flutter/android/app"
 mkdir -p "$app/libs"
+
+t_all="$(date +%s)"
+summary_rows=""
+record_timing() {
+	echo "timing: android $1 ${2}s"
+	summary_rows="${summary_rows}| $1 | ${2}s |
+"
+}
+write_summary() {
+	local total="$(( $(date +%s) - t_all ))"
+	echo "timing: android build.sh ($TARGET) total ${total}s"
+	if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+		{
+			echo "### Android native build timing (\`$TARGET\`)"
+			echo ""
+			echo "| Component | Duration |"
+			echo "|---|---:|"
+			printf '%s' "$summary_rows"
+			echo "| **Total** | **${total}s** |"
+			echo ""
+		} >>"$GITHUB_STEP_SUMMARY"
+	fi
+}
+build_bridge() {
+	local t0 root
+	t0="$(date +%s)"
+	echo "building bridge.aar"
+	# gomobile runs go from temporary folders, where auto-switching picks an older
+	# toolchain: pin the one in use here.
+	root="$(go env GOROOT)"
+	export PATH="$root/bin:$HOME/go/bin:$PATH" GOTOOLCHAIN=local
+	(
+		cd "$here/../bridge"
+		gomobile bind -target=android/arm64,android/arm -androidapi 24 -trimpath -ldflags="-s -w" \
+			-o "$app/libs/bridge.aar" .
+	)
+	record_timing "bridge.aar" "$(( $(date +%s) - t0 ))"
+}
+if [ "$TARGET" = bridge ]; then
+	build_bridge
+	write_summary
+	exit 0
+fi
 
 # The NDK names its prebuilt toolchains darwin-x86_64, linux-x86_64 and
 # windows-x86_64. uname -s says Darwin or Linux, but MINGW64_NT-10.0-… under
@@ -81,25 +134,27 @@ build_for() {
 	local jni="$app/src/main/jniLibs/$abi"
 	mkdir -p "$jni"
 
+	local t0
+	t0="$(date +%s)"
 	echo "building mihomo $MIHOMO_VERSION for $abi"
 	(cd "$patched" && env "${build_env[@]}" go build -trimpath -buildmode=pie -tags with_gvisor \
 		-ldflags "-s -w -X github.com/metacubex/mihomo/constant.Version=$MIHOMO_VERSION" \
 		-o "$jni/libmihomo.so" .)
+	record_timing "mihomo ($abi)" "$(( $(date +%s) - t0 ))"
 
+	t0="$(date +%s)"
 	echo "building launcher for $abi"
 	(cd "$here/launcher" && env "${build_env[@]}" go build -trimpath -buildmode=pie \
 		-ldflags "-s -w" -o "$jni/liblauncher.so" .)
+	record_timing "launcher ($abi)" "$(( $(date +%s) - t0 ))"
 }
 build_for arm64-v8a aarch64-linux-android24-clang GOARCH=arm64
 build_for armeabi-v7a armv7a-linux-androideabi24-clang GOARCH=arm GOARM=7
 
-[ "${1:-all}" = core ] && exit 0
+if [ "$TARGET" = core ]; then
+	write_summary
+	exit 0
+fi
 
-echo "building bridge.aar"
-# gomobile runs go from temporary folders, where auto-switching picks an older
-# toolchain: pin the one in use here.
-root="$(go env GOROOT)"
-export PATH="$root/bin:$HOME/go/bin:$PATH" GOTOOLCHAIN=local
-cd "$here/../bridge"
-gomobile bind -target=android/arm64,android/arm -androidapi 24 -trimpath -ldflags="-s -w" \
-	-o "$app/libs/bridge.aar" .
+build_bridge
+write_summary
