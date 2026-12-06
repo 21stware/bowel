@@ -106,13 +106,13 @@ func TestHomeOffFollowsObserved(t *testing.T) {
 			if got := hasTextPart(tt, "curl → example.com"); got != c.seen {
 				t.Errorf("event shown = %v, want %v", got, c.seen)
 			}
-			if want := map[string]string{"active": "1 个连接", "history": "0 个连接", "nothing": "0 个连接"}[c.name]; !tt.HasText(want) {
+			if want := map[string]string{"active": "1 个连接", "history": "0 个连接", "nothing": "0 个连接"}[c.name]; !hasTextPart(tt, want) {
 				t.Errorf("no %q: %q", want, tt.Texts())
 			}
-			// The graph: the strip above the map's last line.
-			foot, ok := tt.Find("颜色 = 路由")
+			// The graph: the strip above 流量's last line.
+			foot, ok := tt.Find("最近 90 秒 · 颜色 = 路由")
 			if !ok {
-				t.Fatalf("no traffic on the map: %q", tt.Texts())
+				t.Fatalf("no traffic in 流量: %q", tt.Texts())
 			}
 			bars := ui.Rect{X: foot.X + foot.W - 300, Y: foot.Y - 41, W: 300, H: 36}
 			n := inked(tt, bars)

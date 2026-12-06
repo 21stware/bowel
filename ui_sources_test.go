@@ -40,7 +40,7 @@ func TestSourcesQuiet(t *testing.T) {
 	if tt.HasText("连不上") {
 		t.Error("the cell warns with nothing down")
 	}
-	u.home.x = "hero"
+	u.home.x, u.home.goSec = "takeover", "sources"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	toolsShot(t, tt, "sources-quiet")
@@ -64,14 +64,14 @@ func TestSourcesDown(t *testing.T) {
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	toolsShot(t, tt, "sources-card")
-	if !tt.HasText("pip 的下载源连不上 ›") {
+	if !tt.HasText("pip 的下载源连不上") {
 		t.Fatal("the cell doesn't say a source is down")
 	}
-	if err := tt.Click("pip 的下载源连不上 ›"); err != nil {
+	if err := tt.Click("pip 的下载源连不上"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.home.x != "hero" || !u.home.srcList {
+	if u.home.x != "takeover" || !u.home.srcList {
 		t.Fatalf("the line opened %q, list %v", u.home.x, u.home.srcList)
 	}
 	toolsShot(t, tt, "sources-down")
@@ -93,7 +93,7 @@ func TestSourcesDown(t *testing.T) {
 func TestSourceWays(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Sources = sourcesFixture(false)
-	u.home.x, u.home.srcList = "hero", true
+	u.home.x, u.home.srcList, u.home.goSec = "takeover", true, "sources"
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	if tt.HasText("mirrors.cloud.tencent.com") {

@@ -9,7 +9,6 @@ package main
 import (
 	"context"
 	"encoding/base64"
-	"fmt"
 	"math"
 	"slices"
 	"time"
@@ -83,6 +82,10 @@ func unwrap(lon, around float64) float64 {
 	return lon
 }
 
+// maxLonSpan is the most of the world, in degrees of longitude, a map
+// shows across.
+const maxLonSpan = 300
+
 func fit(places []*Place, around float64, aspect float64) projection {
 	lon0, lon1, lat0, lat1 := 1e9, -1e9, 1e9, -1e9
 	for _, pl := range places {
@@ -100,6 +103,12 @@ func fit(places []*Place, around float64, aspect float64) projection {
 	if w*k/h < aspect {
 		w = h * aspect / k
 	} else {
+		h = w * k / aspect
+	}
+	// A strip wider than a turn of the world would show it twice over: it
+	// shows a band of it instead, at most 300° across.
+	if w > maxLonSpan {
+		w = maxLonSpan
 		h = w * k / aspect
 	}
 	// Never beyond the poles: a tall, narrow area shows more ocean, not 120°N.
@@ -332,21 +341,21 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	aspect := float64(box.W * span / max(box.H, 1))
 	fitted := fit(places, around, aspect)
 	fitted.span = span
-	// The caption and the speed under it take the top 74 DIPs of a cell's
-	// map, and the traffic bars the bottom 60: a short one zooms out until
-	// the places, and their labels, sit between them.
+	// The stats take the top 44 DIPs of a cell's map, and the legend's
+	// last line the bottom 24: a short one zooms out until the places, and
+	// their labels, sit between them.
 	if v != "expanded" && box.W >= 300 && box.H >= 170 && len(places) > 0 {
 		north, south := places[0].Lat, places[0].Lat
 		for _, pl := range places {
 			north, south = math.Max(north, pl.Lat), math.Min(south, pl.Lat)
 		}
-		g := float64(74 / box.H)
+		g := float64(44 / box.H)
 		if lat1 := (north - g*fitted.lat0) / (1 - g); lat1 > fitted.lat1 {
 			grow := (fitted.lon1 - fitted.lon0) * ((lat1-fitted.lat0)/(fitted.lat1-fitted.lat0) - 1) / 2
 			fitted.lat1 = lat1
 			fitted.lon0, fitted.lon1 = fitted.lon0-grow, fitted.lon1+grow
 		}
-		g = float64(60 / box.H)
+		g = float64(24 / box.H)
 		if lat0 := (south - g*fitted.lat1) / (1 - g); lat0 < fitted.lat0 {
 			grow := (fitted.lon1 - fitted.lon0) * ((fitted.lat1-lat0)/(fitted.lat1-fitted.lat0) - 1) / 2
 			fitted.lat0 = lat0
@@ -733,9 +742,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 		}
 	})
 
-	// The stats at the top right; the speed keeps left of them as last
-	// laid out.
-	capW := box.W * .62
+	// The stats at the top right.
 	var statsH float32
 	if !small && box.W >= 420 {
 		st := u.mapStats(c, p).LayoutBounds()
@@ -743,40 +750,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			statsTrace(st)
 		}
 		if st.W > 0 {
-			capW = min(capW, box.W-20-st.W-20-16)
 			statsH = st.H
 		}
 		keepOff = append(keepOff, st)
-	}
-	if !small {
-		// How fast traffic moves now, at the top left; expanded, it sits
-		// under the map.
-		if v != "expanded" {
-			t := ui.Column(c.Key("map-speed")).Absolute().Left(20).Top(16).MaxWidth(capW).IgnoreInput(true).Children(func() {
-				u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element { return speedLine(c, p, u.tick) })
-			})
-			keepOff = append(keepOff, t.LayoutBounds())
-		}
-	} else {
-		// The same piece as the board's speed, small: it shrinks into
-		// the strip rather than one going and another coming.
-		t := u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element {
-			return ui.Text(c, "↓ "+fmtRate(u.tick.Down)).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(p.ink).NoWrap()
-		}).Absolute().Left(14).Top(10).IgnoreInput(true)
-		keepOff = append(keepOff, t.LayoutBounds())
-	}
-	// The traffic of the last minute along the bottom, by route color.
-	bars := !small && v != "expanded"
-	if bars {
-		b := ui.Column(c.Key("map-bars")).Absolute().Left(20).Right(min(box.W*.4, 170)).Bottom(12).Gap(5).IgnoreInput(true).Children(func() {
-			u.sharedBars(c, p, 34)
-			ui.Row(c).Children(func() {
-				t := u.tick
-				ui.Text(c, fmt.Sprintf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t.TodayDown), fmtBytes(t.MonthDown))).FontSize(11).TextColor(p.mute).Grow(1)
-				ui.Text(c, i18n.T("颜色 = 路由", "Color = route")).FontSize(11).TextColor(p.mute)
-			})
-		})
-		keepOff = append(keepOff, b.LayoutBounds())
 	}
 	u.home.legendW = 0 // the legend, if drawn, says again
 	// The routes' cards, in the expanded map: they come in one after
@@ -853,7 +829,9 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			}
 		})
 	}
-	if v != "expanded" && !small && on {
+	// The legend is the board's: with another cell open, the routes say
+	// their colors there themselves.
+	if v != "expanded" && !small && on && u.home.x == "" {
 		var rows []ui.Rect
 		defer func() {
 			if legendTrace != nil {
@@ -864,7 +842,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				u.home.legendW = max(u.home.legendW, r.W)
 			}
 		}()
-		ui.Scroll(c.Key("map-legend")).Absolute().Right(20).Bottom(14).MaxHeight(max(0, box.H-56-statsH)).Gap(3).AlignItems(ui.End).Children(func() {
+		ui.Scroll(c.Key("map-legend")).Absolute().Right(20).Bottom(14).MaxHeight(max(0, box.H-14-statsH-16-8)).Gap(3).AlignItems(ui.End).Children(func() {
 			for _, a := range arcs {
 				row := ui.Row(c).Gap(6).AlignItems(ui.Center).Opacity(map[bool]float32{true: 1, false: .35}[a.live]).Children(func() {
 					ui.Text(c, u.route(a.route).Name).FontSize(11).TextColor(p.ink2)

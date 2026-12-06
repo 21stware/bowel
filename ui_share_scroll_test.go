@@ -24,9 +24,9 @@ func TestSharedCopiesScrollWithView(t *testing.T) {
 	shareFrame = func(k string, shows, _ ui.Rect, move bool) { copies[k] = frame{shows, move} }
 	defer func() { shareFrame = nil }()
 
-	u.home.x = "hero"
+	u.home.x = "takeover"
 	tt.Frame()
-	const key = "hero/entry:tun"
+	const key = "takeover/entry:tun"
 	// The scroll takes from about half way: the copies are still landing.
 	for i := 0; i < 28; i++ {
 		tt.Advance(16 * time.Millisecond)
@@ -35,9 +35,9 @@ func TestSharedCopiesScrollWithView(t *testing.T) {
 		t.Fatalf("%s has landed already: nothing to test", key)
 	}
 	probe := func() float32 {
-		r, ok := tt.Find("接管范围")
+		r, ok := tt.Find("本地端口")
 		if !ok {
-			t.Fatalf("no 接管范围: %q", tt.Texts())
+			t.Fatalf("no 本地端口: %q", tt.Texts())
 		}
 		return r.Y
 	}

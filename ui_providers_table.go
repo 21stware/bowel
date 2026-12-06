@@ -411,7 +411,7 @@ func (u *UI) provTable(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView)
 			link(c.Key("clear"), p, i18n.T("清除", "Clear"), func() { pr.states, pr.regions, pr.q = nil, nil, "" })
 		}
 		ui.Spacer(c)
-		ui.Text(c, i18n.T("分组", "Group")).FontSize(12).TextColor(p.mute).NoWrap()
+		ui.Text(c, i18n.T("分组方式", "Group by")).FontSize(12).TextColor(p.mute).NoWrap()
 		u.provGroupSelect(c, p)
 	})
 
@@ -603,7 +603,7 @@ func (u *UI) provGroupSelect(c *ui.Context, p *pal) {
 	words := provGroupWords()
 	cur := pr.group
 	shown := words[max(0, slices.Index(provGroupVals, cur))]
-	b := ui.ButtonBase(c.Key("group")).Row().Gap(6).Padding(5, 9).Radius(p.r(8)).Border(1, p.hair).Background(p.card).AlignItems(ui.Center).Shrink(0).Label(i18n.T("分组", "Group"))
+	b := ui.ButtonBase(c.Key("group")).Row().Gap(6).Padding(5, 9).Radius(p.r(8)).Border(1, p.hair).Background(p.card).AlignItems(ui.Center).Shrink(0).Label(i18n.T("分组方式", "Group by"))
 	if b.Hovered() {
 		b.BorderColor(p.ink)
 	}

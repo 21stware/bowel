@@ -97,7 +97,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		}
 		zoomBefore := u.home.mapView.zoom
 
-		tt.Wheel(g1Before.X+20, g1Before.Y+20, 0, 600)
+		tt.Wheel(g1Before.X+20, g1Before.Y+20, 0, 2000) // to the end of the cards
 		tt.Advance(time.Second)
 		shot(t, tt, "map-expanded-many-routes-after")
 
@@ -122,7 +122,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 		tt.Advance(time.Second)
 
-		tt.Wheel(900, 480, 0, -120)
+		tt.Wheel(600, 250, 0, -120) // on the map, left of the cards
 		tt.Advance(time.Second)
 		if u.home.mapView.zoom == 0 {
 			t.Errorf("scrolling map below few route cards did not zoom map")

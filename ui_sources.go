@@ -111,20 +111,6 @@ func (u *UI) fixSource(src devtools.Source) {
 	}
 }
 
-// modeSourcesLine is the line on the 模式 cell, only when a source is down
-// and the tools' line is not already there.
-func (u *UI) modeSourcesLine(c *ui.Context, p *pal) {
-	down := sourcesDown(u.snap.Sources)
-	if len(down) == 0 || len(toolsMissing(u.snap.Tools)) > 0 {
-		return
-	}
-	ui.ButtonBase(c.Key("sources-line")).AlignSelf(ui.Start).OnClick(func() {
-		u.home.x, u.home.sub, u.home.srcList = "hero", "", true
-	}).Children(func() {
-		ui.Text(c, sourcesLine(down)+" ›").FontSize(11.5).FontWeight(600).TextColor(p.warn).NoWrap()
-	})
-}
-
 func sourcesLine(down []devtools.Source) string {
 	if len(down) == 1 {
 		return fmt.Sprintf(i18n.T("%s 的下载源连不上", "%s can't reach its source"), down[0].Tool)
@@ -163,7 +149,8 @@ func (u *UI) sourcesSection(c *ui.Context, p *pal) {
 	if h.srcList {
 		label = i18n.T("收起", "Hide")
 	}
-	secHead(c.Key("sources-head"), p, i18n.T("依赖源", "Download sources"), line, col, func() {
+	toggle := func() { h.srcList = !h.srcList }
+	secHead(c.Key("sources-head"), p, i18n.T("依赖源", "Download sources"), line, col, toggle, func() {
 		if len(fixable) > 0 {
 			secLink(c.Key("sources-fix"), p, i18n.T("一键修复", "Fix")).OnClick(func() {
 				for _, s := range fixable {
@@ -171,7 +158,7 @@ func (u *UI) sourcesSection(c *ui.Context, p *pal) {
 				}
 			})
 		}
-		btnChevron(c.Key("sources-toggle"), p, label, h.srcList).OnClick(func() { h.srcList = !h.srcList })
+		btnChevron(c.Key("sources-toggle"), p, label, h.srcList).OnClick(toggle)
 	})
 	if !h.srcList {
 		return
@@ -195,6 +182,13 @@ func (u *UI) sourceRow(c *ui.Context, p *pal, src devtools.Source, first bool) {
 	if src.Mirror != "" {
 		way = fmt.Sprintf(i18n.T("镜像 %s", "Mirror %s"), way)
 	}
+	flip := func() {
+		if open {
+			h.srcOpen = ""
+		} else {
+			h.srcOpen = src.ID
+		}
+	}
 	ui.Column(c.Key(src.ID)).Children(func() {
 		gridRow(c, p, first, src.Tool, way, func() {
 			if busy {
@@ -217,13 +211,7 @@ func (u *UI) sourceRow(c *ui.Context, p *pal, src devtools.Source, first bool) {
 			if open {
 				label = i18n.T("收起", "Hide")
 			}
-			tb(c.Key("ways"), p, label, false).OnClick(func() {
-				if open {
-					h.srcOpen = ""
-				} else {
-					h.srcOpen = src.ID
-				}
-			})
+			tb(c.Key("ways"), p, label, false).OnClick(flip)
 		}, func() {
 			if !open {
 				return
@@ -233,7 +221,7 @@ func (u *UI) sourceRow(c *ui.Context, p *pal, src devtools.Source, first bool) {
 					u.sourceWay(c, p, src, m, busy)
 				}
 			})
-		})
+		}, flip)
 	})
 }
 

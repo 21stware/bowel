@@ -29,7 +29,7 @@ func TestPinchFoldsCell(t *testing.T) {
 
 	u.home.x = "hero"
 	settle()
-	x, y := at("接管范围")
+	x, y := at("模式")
 	tt.Pinch(x, y, .95)
 	tt.Frame()
 	if u.home.x != "hero" {
@@ -44,7 +44,7 @@ func TestPinchFoldsCell(t *testing.T) {
 	// Pinching out over a cell opens it; the rest of that pinch, either
 	// way, does no more.
 	settle()
-	x, y = at("规则")
+	x, y = at("香港 03 IPLC")
 	tt.Pinch(x, y, 1.1)
 	tt.Frame()
 	if u.home.x != "" {
@@ -62,7 +62,7 @@ func TestPinchFoldsCell(t *testing.T) {
 	}
 	// A pause ends the pinch: the next one folds it.
 	settle()
-	x, y = at("接管范围")
+	x, y = at("模式")
 	tt.Pinch(x, y, .8)
 	tt.Frame()
 	if u.home.x != "" {
@@ -73,10 +73,11 @@ func TestPinchFoldsCell(t *testing.T) {
 	settle()
 	u.home.x = "map"
 	settle()
-	tt.Pinch(530, 420, 2)
+	// On the map: the top of the cell, which is one row of the board.
+	tt.Pinch(530, 250, 2)
 	tt.Frame()
 	z := u.home.mapView.zoom
-	tt.Pinch(530, 420, .6)
+	tt.Pinch(530, 250, .6)
 	tt.Frame()
 	if u.home.x != "map" {
 		t.Fatalf("pinching the map folded it: x %q", u.home.x)

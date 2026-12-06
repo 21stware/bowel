@@ -380,11 +380,11 @@ func TestRoutesXImported(t *testing.T) {
 	}
 }
 
-// TestOpenCellsCloseOnBlank: a press on the blank part of an open 谁在用,
-// 实时事件 or the routes list puts the board back; a press on what answers
-// in it does what it does.
+// TestOpenCellsCloseOnBlank: a press on the blank part of an open 连接,
+// 流量 or the routes list puts the board back; a press on what answers in
+// it does what it does.
 func TestOpenCellsCloseOnBlank(t *testing.T) {
-	for _, tc := range []struct{ cell, title string }{{"apps", "应用"}, {"events", "实时事件"}, {"routes", "分组策略"}} {
+	for _, tc := range []struct{ cell, title string }{{"apps", "应用与实时事件"}, {"traffic", "流量分析"}, {"routes", "分组策略"}} {
 		u := fixtureUI()
 		u.home.x = tc.cell
 		tt := ui.NewTester(u.view, 1060, 760)
@@ -393,10 +393,20 @@ func TestOpenCellsCloseOnBlank(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no %q: %q", tc.cell, tc.title, tt.Texts())
 		}
-		tt.ClickAt(title.X+4, 745) // under what the cell lists, in its own column
+		// Under what the cell lists; 流量 is a row of the board, with
+		// 分组策略 under it, so its blank part is its head's, right of its
+		// title.
+		x, y := title.X+4, float32(745)
+		if tc.cell == "routes" { // its rows end above 流量 and 连接
+			y = 640
+		}
+		if tc.cell == "traffic" {
+			x, y = title.X+300, title.Y+title.H/2
+		}
+		tt.ClickAt(x, y)
 		tt.Advance(time.Second)
 		if u.home.x != "" {
-			t.Errorf("%s: a press on its blank part left it open", tc.cell)
+			t.Errorf("%s: a press on its blank part (%v, %v; title %+v) left it %q", tc.cell, x, y, title, u.home.x)
 		}
 	}
 	u := fixtureUI()

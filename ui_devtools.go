@@ -130,19 +130,6 @@ func toolsAtRisk(list []devtools.Tool) []devtools.Tool {
 	return out
 }
 
-// modeToolsLine is the line on the 模式 cell.
-func (u *UI) modeToolsLine(c *ui.Context, p *pal) {
-	n := len(toolsMissing(u.snap.Tools))
-	if n == 0 {
-		return
-	}
-	ui.ButtonBase(c.Key("tools-line")).AlignSelf(ui.Start).OnClick(func() {
-		u.home.x, u.home.sub, u.home.toolsList = "hero", "", true
-	}).Children(func() {
-		ui.Text(c, fmt.Sprintf(i18n.T("%d 个开发工具未接入流量 ›", "%d developer tools aren't on the proxy ›"), n)).FontSize(11.5).FontWeight(600).TextColor(p.warn).NoWrap()
-	})
-}
-
 // The columns that the tools' rows and the sources' rows share, so that
 // the two lists line up: name and why, the state, the buttons.
 const (
@@ -228,14 +215,15 @@ func (u *UI) toolsSection(c *ui.Context, p *pal) {
 		label = i18n.T("收起", "Hide")
 	}
 	u.toolPreviewDialog(c, p)
-	secHead(c.Key("tools-head"), p, i18n.T("开发工具", "Developer tools"), line, col, func() {
+	toggle := func() { h.toolsList = !h.toolsList }
+	secHead(c.Key("tools-head"), p, i18n.T("开发工具", "Developer tools"), line, col, toggle, func() {
 		if u.pending("tools-detect") {
 			shimmer(ui.Text(c, i18n.T("正在检测…", "Detecting…")).FontSize(11.5).FontWeight(600).NoWrap(), true, p)
 		} else {
 			secLink(c.Key("tools-detect"), p, i18n.T("重新检测", "Detect again")).OnClick(func() { u.redetectTools() })
 		}
 		u.toolsUndoAll(c, p)
-		btnChevron(c.Key("tools-toggle"), p, label, h.toolsList).OnClick(func() { h.toolsList = !h.toolsList })
+		btnChevron(c.Key("tools-toggle"), p, label, h.toolsList).OnClick(toggle)
 	})
 	if !h.toolsList {
 		return
@@ -269,8 +257,11 @@ func (u *UI) redetectTools() {
 
 // secHead is the head of a section of the expanded 模式 cell: its kicker,
 // a sentence, and its controls on the right.
-func secHead(c *ui.Context, p *pal, title, line string, col ui.Color, controls func()) {
-	ui.Row(c).Gap(10).Margin(22, 0, 8, 0).AlignItems(ui.Center).Children(func() {
+// A press anywhere on it but its controls does toggle, showing or hiding
+// its rows, rather than going through to the cell, which would close.
+func secHead(c *ui.Context, p *pal, title, line string, col ui.Color, toggle func(), controls func()) {
+	b := ui.ButtonBase(c).Row().Gap(10).Margin(22, 0, 8, 0).AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).Role(ui.RoleGroup).OnClick(toggle)
+	b.Children(func() {
 		kicker(c, p, title).NoWrap()
 		ui.Text(c, line).FontSize(12).FontWeight(600).TextColor(col).Grow(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Shrink(0).Children(controls)
@@ -294,8 +285,15 @@ func rowsCard(c *ui.Context, p *pal, rows func()) {
 
 // gridRow is one row on the shared columns: name and what it is, state,
 // buttons, then a line under all three and whatever opens under it.
-func gridRow(c *ui.Context, p *pal, first bool, name, sub string, state func(), acts func(), under func()) {
-	r := ui.Column(c).Padding(9, 14)
+// A press on it where nothing answers does click, if there is one, and
+// never goes through to the cell, which would close.
+func gridRow(c *ui.Context, p *pal, first bool, name, sub string, state func(), acts func(), under func(), click func()) {
+	r := ui.ButtonBase(c.Key("row")).Column().AlignItems(ui.Stretch).Justify(ui.Start).Padding(9, 14).Cursor(ui.CursorDefault).Role(ui.RoleGroup)
+	if click != nil {
+		r.Cursor(ui.CursorPointer).OnClick(click)
+	} else {
+		r.OnClick(func() {})
+	}
 	if !first {
 		r.BorderWidth(1, 0, 0, 0).BorderColor(p.hair2)
 	}
@@ -385,7 +383,7 @@ func (u *UI) toolRow(c *ui.Context, p *pal, t devtools.Tool, first bool) {
 			if why != "" {
 				ui.Text(c, why).FontSize(11.5).TextColor(col).Margin(2, 0, 0, 0).MaxLines(2).Ellipsis("…").Tooltip(why)
 			}
-		})
+		}, nil)
 	})
 }
 

@@ -11,8 +11,8 @@ import (
 )
 
 // TestHeroShowsChosenRoute: with a route group chosen for it, the hero is
-// that group's: its name, its node in use, its share; and 换节点 opens the
-// group, with its own nodes and strategy.
+// that group's: its name, its node in use, its share; and 换节点 opens
+// 主控 at the group's own nodes and strategy.
 func TestHeroShowsChosenRoute(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Settings.HeroRoute = "ai"
@@ -28,25 +28,31 @@ func TestHeroShowsChosenRoute(t *testing.T) {
 		}
 	}
 
-	u.home.x = "hero"
-	tt.Frame()
+	// 换节点 opens 主控 itself, at the group's nodes and strategy.
+	if err := tt.Click("换节点"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Advance(2 * time.Second)
 	shot(t, tt, "hero-route-ai-expanded")
-	for _, want := range []string{"洛杉矶 VPS", "约占今日 8% 的流量", "AI 服务", "换节点 →"} {
+	if u.home.x != "hero" {
+		t.Fatalf("换节点 opened %q %q", u.home.x, u.home.sub)
+	}
+	for _, want := range []string{"洛杉矶 VPS", "约占今日 8% 的流量", "AI 服务", "自动最快", "选定节点", "搜索节点"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("expanded hero lacks %q: %q", want, tt.Texts())
 		}
 	}
-	if err := tt.Click("换节点 →"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(2 * time.Second)
-	if u.home.x != "routes" || u.home.sub != "ai" {
-		t.Fatalf("换节点 opened %q %q", u.home.x, u.home.sub)
-	}
-	for _, want := range []string{"当前分组的代理策略", "自动最快", "分组规则"} {
-		if !hasTextPart(tt, want) {
-			t.Errorf("the group lacks %q: %q", want, tt.Texts())
+}
+
+// TestHeroStrategyMenu: the board's 主控 has the buttons that change the
+// exit: another node, the fastest, or none.
+func TestHeroStrategyMenu(t *testing.T) {
+	u := fixtureUI()
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+	for _, w := range []string{"换节点", "自动选最快", "直接连接"} {
+		if !tt.HasText(w) {
+			t.Errorf("no %q among %q", w, tt.Texts())
 		}
 	}
 }

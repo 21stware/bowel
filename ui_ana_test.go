@@ -24,7 +24,7 @@ func fixtureSpent(d time.Duration) Spent {
 	}
 }
 
-// The expanded 分析 lays out 明细 under the 90-second chart: the range,
+// The open 流量 lays out 明细 under the 90-second chart: the range,
 // the routes with their bytes (拦截 its count), the exits, the busiest
 // sites. A range the app has said nothing of shows no numbers.
 func TestAnaDetail(t *testing.T) {
@@ -32,18 +32,19 @@ func TestAnaDetail(t *testing.T) {
 		u := fixtureUI()
 		u.tick.Failed = 2
 		u.home.ana.spent = fixtureSpent(time.Minute)
-		u.home.x = "map"
+		u.home.x = "traffic"
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(2 * time.Second)
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		shot(t, tt, "ana-detail"+suffix)
-		tt.Scroll(600, 600, 0, 230)
+		// Over 流量's detail, in the one row the cell has.
+		tt.Scroll(600, 480, 0, 230)
 		tt.Advance(time.Second)
 		shot(t, tt, "ana-detail-tables"+suffix)
-		tt.Scroll(600, 600, 0, -60)
+		tt.Scroll(600, 480, 0, -60)
 		tt.Advance(time.Second)
 		for _, s := range []string{"最近 90 秒 · 按路由着色", "按分组", "按出口", "流量最多的网站", "1 分钟", "24 小时",
-			"拦截 37 次", "812 MB", "api.openai.com", "ChatGPT · AI 服务", "香港", "平均延迟", "失败"} {
+			"拦截 37 次", "812 MB", "api.openai.com", "ChatGPT · AI 服务", "香港"} {
 			if !tt.HasText(s) {
 				t.Errorf("no %q in %q", s, tt.Texts())
 			}
@@ -60,10 +61,8 @@ func TestAnaDetail(t *testing.T) {
 		}
 		// The app's answer counts from when it started.
 		sp := fixtureSpent(24 * time.Hour)
-		sp.Since = time.Date(2026, 12, 4, 9, 30, 0, 0, time.Local)
-		if time.Now().Before(sp.Since.Add(time.Hour)) {
-			sp.Since = time.Now().Add(-time.Hour)
-		}
+		// An hour ago: inside the 24 hours whatever day the test runs.
+		sp.Since = time.Now().Add(-time.Hour).Truncate(time.Minute)
 		u.home.ana.spent = sp
 		tt.Frame()
 		tt.Advance(time.Second)
@@ -71,15 +70,16 @@ func TestAnaDetail(t *testing.T) {
 			t.Errorf("no start of the counting in %q", tt.Texts())
 		}
 		shot(t, tt, "ana-detail-24h")
-		tt.Scroll(600, 600, 0, 2000)
+		tt.Scroll(600, 480, 0, 2000)
 		tt.Advance(time.Second)
 		shot(t, tt, "ana-detail-24h-scrolled")
 		// A row opens its route.
 		for i := 0; i < 20; i++ {
-			if r, ok := tt.Find("拦截 37 次"); ok && r.Y > 520 && r.Y < 640 && r.H > 0 {
+			// Well inside what shows of 流量's detail.
+			if r, ok := tt.Find("拦截 37 次"); ok && r.Y > 400 && r.Y < 540 && r.H > 0 {
 				break
 			}
-			tt.Scroll(600, 600, 0, -40)
+			tt.Scroll(600, 480, 0, -40)
 			tt.Advance(300 * time.Millisecond)
 		}
 		if err := tt.Click("拦截 37 次"); err != nil {
@@ -96,7 +96,7 @@ func TestAnaDetail(t *testing.T) {
 func TestAnaDetailNarrow(t *testing.T) {
 	u := fixtureUI()
 	u.home.ana.spent = fixtureSpent(time.Minute)
-	u.home.x = "map"
+	u.home.x = "traffic"
 	tt := ui.NewTester(u.view, 760, 900)
 	tt.Advance(2 * time.Second)
 	shot(t, tt, "ana-detail-narrow")

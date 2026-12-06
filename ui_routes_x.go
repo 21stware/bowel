@@ -120,7 +120,7 @@ func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
 			xl.Jump("extra", 0)
 		}
 		h.listIn = xl.AnimateTo("extra", 1, listExtra)
-		xl.Column().AlignItems(ui.Stretch).Width(lw).Shrink(0).Background(p.paper).BorderWidth(0, 1, 0, 0).BorderColor(p.hair).
+		xl.Column().AlignItems(ui.Stretch).Width(lw).Shrink(0).Background(p.sheet).BorderWidth(0, 1, 0, 0).BorderColor(p.hair).
 			Cursor(ui.CursorDefault).Role(ui.RoleGroup).Label(i18n.T("分组策略", "Route groups")).OnClick(func() { h.x, h.sub = "", "" }).Children(func() {
 			kickAt = ui.Point{X: 18, Y: 16}
 			// The title and, at its end, ＋ 新建路由组: the kicker's middle
@@ -141,9 +141,6 @@ func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
 				}
 			})
 			scrollShares(ui.Scroll(c.Key("nrows")).Grow(1).Basis(0).MinHeight(0).Width(routeListW-1), func() {
-				if u.snap.Imported == nil {
-					ui.Column(c).Padding(0, 8, 4, 8).Children(func() { u.devItem(c, p) })
-				}
 				for _, r := range rest {
 					u.narrowRow(c, p, r, sel)
 				}
@@ -259,8 +256,8 @@ func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
 	hasNode := ok && !r.Direct && r.Broken == ""
 	down := lockSays != "" || r.Broken != "" || hasNode && n.Tested && n.Delay <= 0
 	b.OnClick(func() { u.openGroup(rid) }).Children(func() {
-		if on { // the open group's paper, which the board's row lacks
-			u.slideIn(ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Background(p.sheet).IgnoreInput(true).ZIndex(-1), fromLeft)
+		if on { // the open group, on the panel's own paper as the list is
+			u.slideIn(ui.Box(c).Absolute().Left(0).Top(0).Right(0).Bottom(0).Background(p.hover).IgnoreInput(true).ZIndex(-1), fromLeft)
 		}
 		u.shareBox(c, "card:"+rid, rowLine(p))
 		mark()
@@ -357,15 +354,18 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 	// tabs' end.
 	folds := u.headFolds(st.nameErr != "" && st.nameOf == rid, h.titleH)
 	h.dsc = nil // the body, built after, reports its scroll anew
-	head := ui.Column(c.Key("head")).Shrink(0)
+	// Its head is the cell's paper too: a press on it where nothing
+	// answers puts the cell back, as on the list's head.
+	head := ui.ButtonBase(c.Key("head")).Column().AlignItems(ui.Stretch).Justify(ui.Start).Shrink(0).Cursor(ui.CursorDefault).Role(ui.RoleGroup).
+		OnClick(func() { h.x, h.sub = "", "" })
 	gone := float32(0)
 	if folds {
 		gone = 1
 	}
 	f := head.AnimateTo("fold", gone, motion)
 	// Folded, the tabs come up near the top too: space1 over them, not
-	// space4 and their own space2.
-	head.Padding(space4-(space4-space1)*f, paneX, 0, paneX).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
+	// space3 and their own space1.
+	head.Padding(space3-(space3-space1)*f, paneX, 0, paneX).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
 		// Clipped as it folds; out into the padding as far as × hangs, so
 		// that the clip leaves × whole.
 		wrap := ui.Column(c.Key("title-fold")).Clip().Margin(0, -8, 0, 0).Padding(0, 8, 0, 0)
@@ -426,7 +426,7 @@ func (u *UI) routeDetail(c *ui.Context, p *pal, rid string, rest []RouteView, w 
 				ui.Text(c, st.nameErr).FontSize(11.5).TextColor(p.signal).Padding(4, 0, 0, 22)
 			}
 		})
-		ui.Row(c.Key("tabs")).Gap(space5).Margin(space2*(1-f), 0, 0, 0).Children(func() {
+		ui.Row(c.Key("tabs")).Gap(space5).Margin(space1*(1-f), 0, 0, 0).Children(func() {
 			count := ""
 			switch {
 			case imported:
@@ -618,7 +618,7 @@ func (u *UI) headFolds(held bool, full float32) bool {
 func (u *UI) detailTab(c *ui.Context, p *pal, key, label, count string) {
 	h := &u.home
 	on := h.dtab == key
-	b := ui.ButtonBase(c.Key("tab:"+key)).Row().Gap(4).AlignItems(ui.Baseline).Padding(6, 0, 8, 0).BorderWidth(0, 0, 2, 0).
+	b := ui.ButtonBase(c.Key("tab:"+key)).Row().Gap(4).AlignItems(ui.Baseline).Padding(4, 0, 6, 0).BorderWidth(0, 0, 2, 0).
 		BorderColor(ui.RGBA(0, 0, 0, 0)).Label(label)
 	col, wgt := p.mute, 500
 	switch {

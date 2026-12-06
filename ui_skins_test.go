@@ -103,7 +103,7 @@ func TestSkinPick(t *testing.T) {
 	}
 	home := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	home.Frame()
-	r, g, b, _ := home.Image().At(530, 400).RGBA()
+	r, g, b, _ := home.Image().At(200, 370).RGBA()
 	if q := skinByID("neon").dark.paper; r>>8 > uint32(q.R)+24 || g>>8 > uint32(q.G)+24 || b>>8 > uint32(q.B)+24 {
 		t.Errorf("the main window draws %d %d %d, not on neon's paper", r>>8, g>>8, b>>8)
 	}
@@ -151,7 +151,7 @@ func TestMrRobotSkin(t *testing.T) {
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true, Now: time.Unix(0, 0).Add(cursorBlinkAt)})
 	tt.Frame()
 	// Between the scan lines, in the middle, where the texture is lightest.
-	r, g, b, _ := tt.Image().At(530, 401).RGBA()
+	r, g, b, _ := tt.Image().At(200, 370).RGBA()
 	if q := p.paper; r>>8 > uint32(q.R)+24 || g>>8 > uint32(q.G)+24 || b>>8 > uint32(q.B)+24 {
 		t.Errorf("the main window draws %d %d %d, not on its paper", r>>8, g>>8, b>>8)
 	}
@@ -317,8 +317,8 @@ func TestMachineSkin(t *testing.T) {
 	u.snap.Settings = s
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true})
 	tt.Frame()
-	if !near(tt, 530, 401, p.paper, 24) {
-		t.Errorf("the main window does not draw on its paper at 530, 401: %v", tt.Image().At(530, 401))
+	if !near(tt, 200, 370, p.paper, 24) {
+		t.Errorf("the main window does not draw on its paper at 200, 370: %v", tt.Image().At(200, 370))
 	}
 	// A bracket's upright arm, top left, and a tick on the top edge.
 	if !lighter(tt, 6, 14, p.paper, 60) {
@@ -378,8 +378,8 @@ func TestSamaritanSkin(t *testing.T) {
 		u.snap.Settings = s
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Frame()
-		if !near(tt, 530, 401, p.paper, 24) {
-			t.Errorf("%s: the main window does not draw on its paper at 530, 401: %v", app, tt.Image().At(530, 401))
+		if !near(tt, 200, 370, p.paper, 24) {
+			t.Errorf("%s: the main window does not draw on its paper at 200, 370: %v", app, tt.Image().At(200, 370))
 		}
 		if near(tt, 6, 14, p.paper, 30) {
 			t.Errorf("%s: no bracket in the window's corner: %v", app, tt.Image().At(6, 14))
@@ -750,14 +750,6 @@ func TestBracketPick(t *testing.T) {
 		// The tab's top left corner, 16 before and 4 above its word.
 		if corner := anyNear(tt, int(r.X)-18, int(r.Y)-6, int(r.X)-12, int(r.Y), p.accentLine, 40); brackets && !corner {
 			t.Errorf("%s: no bracket at the chosen tab's corner", id)
-		}
-		r, ok = tt.Find("规则")
-		if !ok {
-			t.Fatalf("%s: no mode among %q", id, tt.Texts())
-		}
-		// Before the chosen mode's word, where its box begins.
-		if box := anyNear(tt, int(r.X)-12, int(r.Y)-8, int(r.X), int(r.Y+r.H/2), p.accentLine, 40); box != brackets {
-			t.Errorf("%s: a box round the chosen mode %v", id, box)
 		}
 		r, ok = tt.Find("香港 03 IPLC")
 		if !ok {

@@ -17,7 +17,7 @@ import (
 // much of it as showed, never all of it or none at once, and two views of
 // a cell never show over each other.
 func TestSharedPiecesMonkey(t *testing.T) {
-	cells := []string{"", "hero", "routes", "map", "apps", "events"}
+	cells := []string{"", "hero", "takeover", "routes", "map", "apps", "traffic"}
 	for seed := int64(1); seed <= 6; seed++ {
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, 1060, 760)
@@ -167,7 +167,7 @@ func TestHeroExitOneLine(t *testing.T) {
 		}
 	}
 	tt := ui.NewTester(u.view, 1060, 760)
-	for _, x := range []string{"", "hero", "routes", "map", "apps", "events"} {
+	for _, x := range []string{"", "hero", "takeover", "routes", "map", "apps", "traffic"} {
 		u.home.x = x
 		tt.Frame()
 		tt.Advance(2 * time.Second)
@@ -176,10 +176,11 @@ func TestHeroExitOneLine(t *testing.T) {
 			t.Errorf("%q: no exit name in the hero: %v", x, r)
 			continue
 		}
-		// Squeezed, it is 17 DIPs: a line is about 24 tall, two 46.
+		// Squeezed, it is 17 DIPs, or 24 in a wide strip (连接 open,
+		// the hero over it): a line is 24 or 34 tall, two 46 or more.
 		line := float32(60)
 		if x != "" && x != "hero" {
-			line = 32
+			line = 40
 		}
 		if r.H > line {
 			t.Errorf("%q: the exit's name is %.0f DIPs tall, more than a line", x, r.H)

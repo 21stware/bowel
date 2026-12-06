@@ -8,106 +8,74 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 )
 
-// Sharing with the LAN, on 谁在用: on the board a switch that lets the
-// LAN's devices connect to the port, and expanded two cards side by side,
-// that one and gateway mode, where devices need no proxy at all.
+// Sharing with the LAN, in the hero: on the board two switches under
+// TUN, one letting the LAN's devices connect to the port, one gateway
+// mode, where devices need no proxy at all; open, a card for each.
 
-// lanShare is the board's switch, with the gateway's state beside it when
-// it is wanted.
-func (u *UI) lanShare(c *ui.Context, p *pal) {
-	t := u.snap.Takeover
-	if gatewaySupported() && t.Gateway.Wanted {
-		// When all is well, where it stands in a word; when not, what is wrong.
-		dot, text := u.gatewayStatus(p)
-		if dot == p.good {
-			text = gatewayStep(t.Gateway)
-		}
-		ui.Row(c.Key("gw-word")).Gap(5).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
-			ui.Box(c).Size(6, 6).Radius(p.r(3)).Background(dot).Shrink(0)
-			ui.Text(c, i18n.T("网关", "Gateway")).FontSize(11).TextColor(p.ink2).NoWrap().Shrink(0)
-			ui.Text(c, text).FontSize(11).TextColor(p.mute).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
-		})
-	}
-	ui.Text(c, i18n.T("共享给局域网", "Share with LAN")).FontSize(11).TextColor(p.ink2).NoWrap().Shrink(0)
-	on := t.Lan
-	if toggle(c.Key("lan"), p, &on).Label(i18n.T("允许局域网连接", "Allow LAN connections")).Shrink(0).Changed() && u.app != nil {
-		u.do(func() error { return u.app.setLan(on) })
-	}
-}
-
-// lanCards are 允许局域网连接 and 网关模式, side by side, with what both
-// need under them.
-func (u *UI) lanCards(c *ui.Context, p *pal) {
-	t := u.snap.Takeover
-	card := func(key, title, sub string, sw func(), body func()) {
-		ui.Column(c.Key(key)).Gap(8).Padding(14, 16).Grow(1).Shrink(1).Basis(0).MinWidth(0).Radius(p.r(10)).Border(1, p.hair).Background(p.card).Children(func() {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-				disp(ui.Text(c, title), p).FontSize(15).FontWeight(700).TextColor(p.ink).Grow(1)
-				sw()
+// sideSwitch is a row of the hero's under its dashed line, as TUN's: the
+// word, lit while in use, where it stands, and its switch.
+func (u *UI) sideSwitch(c *ui.Context, p *pal, id, word string, lit, busy bool, dot ui.Color, text string, sw func()) {
+	ui.Row(c.Key(id)).Gap(12).Padding(6, 0).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Wrap().Justify(ui.Start).GapX(12).GapY(2).AlignItems(ui.Baseline).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(func() {
+			col := p.faint
+			if lit {
+				col = p.ink
+			}
+			// The word flies to the title of its card when the cell opens.
+			u.share(c, entryMatch{id}, "entry:"+id, func(c *ui.Context) ui.Element {
+				return shimmer(dispIn(ui.Text(c, word), p, col).FontSize(20).FontWeight(600).TextColor(col).NoWrap(), busy, p)
+			}).Shrink(0).Grow(1)
+			tcol := p.mute
+			if dot == p.signal || dot == p.warn {
+				tcol = dot
+			}
+			ui.Row(c).Gap(6).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
+				ui.Box(c).Size(6, 6).Radius(p.r(3)).Background(dot).Shrink(0)
+				shimmer(ui.Text(c, text).FontSize(11.5).TextColor(tcol).Shrink(1).MinWidth(0).MaxLines(1).Ellipsis("…"), busy, p)
 			})
-			ui.Text(c, sub).FontSize(11.5).TextColor(p.mute)
-			ui.Box(c).Height(1).Margin(1, 0).BorderStyle(ui.BorderDashed).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
-			body()
 		})
-	}
-	ui.Row(c.Key("lan-cards")).Gap(12).AlignItems(ui.Start).Margin(0, 0, 14, 0).Children(func() {
-		card("lan-card", i18n.T("允许局域网连接", "Allow LAN connections"), i18n.T("设备手动把代理设成这台 Mac", "Devices set this Mac as their proxy by hand"), func() {
-			on := t.Lan
-			if toggle(c.Key("lan"), p, &on).Label(i18n.T("允许局域网连接", "Allow LAN connections")).Changed() && u.app != nil {
-				u.do(func() error { return u.app.setLan(on) })
-			}
-		}, func() { u.lanBody(c, p) })
-		if !gatewaySupported() {
-			return
-		}
-		card("gw-card", i18n.T("网关模式", "Gateway mode"), i18n.T("设备不用设代理，网关和 DNS 指向这台 Mac", "Devices set no proxy: their gateway and DNS point at this Mac"), func() {
-			ask := u.gw.ask
-			u.gatewaySwitch(c, p, "gateway", u.toast)
-			if u.gw.ask != "" && ask == "" { // off while devices have their addresses here: ask in the dialog
-				u.gw.dialog, u.gw.askHere = true, true
-			}
-		}, func() { u.gwBody(c, p) })
+		ui.Row(c).Shrink(0).Children(sw)
 	})
-	// The firewall stands in the way of both: its note under them.
-	if gatewaySupported() && u.gatewayShownOn() && t.Gateway.Firewall {
-		ui.Column(c.Key("lan-fw")).Margin(-4, 0, 14, 0).Children(func() { gatewayTip(c, p, p.warn, firewallTip()) })
-	}
-	if gatewaySupported() {
-		u.gwAutoDialog(c, p)
-	}
 }
 
-// lanBody is 允许局域网连接's card: on, the address to fill in; off, the
-// port this Mac alone uses.
-func (u *UI) lanBody(c *ui.Context, p *pal) {
+func lanWord() string     { return i18n.T("局域网", "LAN") }
+func gatewayWord() string { return i18n.T("网关", "Gateway") }
+
+// lanSwitches are 局域网 and 网关 on the board.
+func (u *UI) lanSwitches(c *ui.Context, p *pal) {
 	t := u.snap.Takeover
-	if !t.Lan {
-		ui.Text(c, fmt.Sprintf("%s %d", i18n.T("本地端口", "Local port"), t.Port)).FontSize(12).TextColor(p.mute)
+	dot, text := p.faint, i18n.T("未使用", "Not in use")
+	switch {
+	case t.Lan && t.LanAddr == "":
+		dot, text = p.warn, i18n.T("还没有局域网地址", "No LAN address yet")
+	case t.Lan:
+		dot, text = p.good, fmt.Sprintf("%s:%d", t.LanAddr, t.Port)
+	}
+	u.sideSwitch(c, p, "lan", lanWord(), t.Lan, false, dot, text, func() {
+		on := t.Lan
+		if toggle(c.Key("switch"), p, &on).Label(i18n.T("允许局域网连接", "Allow LAN connections")).Changed() && u.app != nil {
+			u.do(func() error { return u.app.setLan(on) })
+		}
+	})
+	if !gatewaySupported() {
 		return
 	}
-	ui.Column(c).Gap(3).Children(func() {
-		if t.LanAddr == "" {
-			ui.Text(c, i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first.")).FontSize(12).TextColor(p.mute)
-			return
+	dot, text = u.gatewayStatus(p)
+	busy := u.gw.flipping || u.pending("gateway")
+	u.sideSwitch(c, p, "gateway", gatewayWord(), u.gatewayShownOn(), busy, dot, text, func() {
+		ask := u.gw.ask
+		u.gatewaySwitch(c, p, "switch", u.toast)
+		if u.gw.ask != "" && ask == "" { // off while devices have their addresses here: ask in the dialog
+			u.gw.dialog, u.gw.askHere = true, true
 		}
-		copyLine(c, p, "lan-copy", "", t.LanAddr, u.toast)
-		ui.Text(c, fmt.Sprintf(i18n.T("端口 %d · HTTP 和 SOCKS5 用同一个端口", "Port %d · HTTP and SOCKS5 share one port"), t.Port)).FontSize(11).TextColor(p.mute)
 	})
 }
 
-// gwBody is 网关模式's card: where it stands, and on, the one address to
-// fill in, what about this Mac stands in the way, one line each, and the
-// way to the automatic step.
-func (u *UI) gwBody(c *ui.Context, p *pal) {
+// gwGuide is the gateway on: the one address to fill in, what about this
+// Mac stands in the way, one line each, and the way to the automatic
+// step.
+func (u *UI) gwGuide(c *ui.Context, p *pal) {
 	g := u.snap.Takeover.Gateway
-	dot, status := u.gatewayStatus(p)
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(6, 6).Radius(p.r(3)).Background(dot).Shrink(0)
-		ui.Text(c, status).FontSize(12).TextColor(p.ink2).Shrink(1).MinWidth(0)
-	})
-	if !u.gatewayShownOn() {
-		return
-	}
 	if g.IP == "" {
 		ui.Text(c, i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first.")).FontSize(12).TextColor(p.mute)
 		return

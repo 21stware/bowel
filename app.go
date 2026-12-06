@@ -1296,6 +1296,54 @@ func (a *App) setTun(on bool) error {
 	return err
 }
 
+// setWay picks how it takes over, "sys" or "tun", the other way going
+// off; 接管 alone turns it on and off, so a pick leaves it as it is.
+// Both at once is the settings window's, with setBoth.
+func (a *App) setWay(way string) error {
+	done := a.begin("entry:" + way)
+	defer done()
+	tunOn := way == "tun"
+	if tunOn {
+		if err := tun.DeviceReady(); err != nil {
+			return err
+		}
+		if a.tunNeedsInstall() {
+			if err := a.installTun(); err != nil {
+				return err
+			}
+		} else {
+			a.retryTunCore()
+		}
+	}
+	s, err := a.settings.Update(func(s *settings.Settings) {
+		s.SystemProxy, s.Tun = !tunOn, tunOn
+	})
+	if err != nil {
+		return err
+	}
+	err = a.afterTakeover()
+	if tunOn && !s.Paused && err == nil {
+		a.awaitTunUp()
+	}
+	return err
+}
+
+// setBoth keeps the system proxy on beside TUN, or, off, leaves TUN alone.
+func (a *App) setBoth(on bool) error {
+	if !on {
+		return a.setWay("tun")
+	}
+	if err := a.setWay("tun"); err != nil {
+		return err
+	}
+	done := a.begin("entry:sys")
+	defer done()
+	if _, err := a.settings.Update(func(s *settings.Settings) { s.SystemProxy = true }); err != nil {
+		return err
+	}
+	return a.afterTakeover()
+}
+
 // tunNeedsInstall is whether turning TUN on takes an authorization. On
 // Linux an installation from before the polkit rule, or whose rule names
 // another device than the settings now do, is one that does.

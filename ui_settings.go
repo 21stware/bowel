@@ -1099,7 +1099,13 @@ func (u *UI) snifferSection(c *ui.Context, p *pal, s settings.Settings) {
 }
 
 func (u *UI) tunSection(c *ui.Context, p *pal, s settings.Settings) {
-	sectionNote(c, p, i18n.T("在「代理」页的接管里开关", "Turned on and off under Takeover on the Proxy page"))
+	sectionNote(c, p, i18n.T("在「代理」页的接管里选用", "Picked under Takeover on the Proxy page"))
+	optRow(c, p, i18n.T("同时开系统代理", "System proxy too"), i18n.T("TUN 之外也设系统代理；「代理」页只选其一", "Set the system proxy beside TUN; the Proxy page picks one or the other"), func() {
+		on := s.SystemProxy && s.Tun
+		if toggle(c.Key("both"), p, &on).Label(i18n.T("同时开系统代理", "System proxy too")).Disabled(u.pending("entry:sys") || u.pending("entry:tun")).Changed() && u.app != nil {
+			u.do(func() error { return u.app.setBoth(on) })
+		}
+	})
 	optRow(c, p, i18n.T("协议栈", "Stack"), i18n.T("mixed：TCP 用 system，UDP 用 gVisor；mips：内核自己的协议栈", "mixed: system for TCP, gVisor for UDP; mips: the core's own stack"), func() {
 		u.optChoice(c, p, "stack", core.TunStacks, s.TunStack, func(v string) {
 			u.setOpt(func(s *settings.Settings) { s.TunStack = v })

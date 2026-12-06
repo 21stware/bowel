@@ -17,26 +17,8 @@ import (
 // by route, by exit and by site. The map's pane is one element in every
 // view, so it grows and shrinks with the cell rather than being drawn anew.
 func (u *UI) anaCell(c *ui.Context, p *pal, v string, box ui.Rect) ui.Element {
-	mh := box.H
-	if v == "expanded" {
-		mh = max(min(box.H, 300), box.H*.7)
-	}
 	return ui.Column(c.Key("ana")).Fill().Children(func() {
-		ui.Box(c.Key("map-pane")).Height(mh).Shrink(0).
-			Transition(ui.ElementTransition{Animation: &motion, Size: true}).
-			Children(func() { u.mapCell(c, p, v, ui.Rect{X: box.X, Y: box.Y, W: box.W, H: mh}) })
-		if v != "expanded" {
-			return
-		}
-		ui.Box(c).Height(1).Shrink(0).Background(p.hair)
-		in := ui.Scroll(c.Key("ana-detail")).Grow(1).Padding(14, 26, 22, 26)
-		open := motion
-		open.Delay = 110 * time.Millisecond
-		q := in.AnimateTo("open", 1, open)
-		in.Opacity(q).Children(func() {
-			u.speedDetail(c, p)
-			u.anaDetail(c, p, box.W-52)
-		})
+		ui.Box(c.Key("map-pane")).Fill().Children(func() { u.mapCell(c, p, v, box) })
 	})
 }
 
@@ -68,7 +50,7 @@ func (u *UI) spentNow() (Spent, bool) {
 	return a.spent, a.spent.Range == d
 }
 
-// speedDetail is the traffic under the expanded map: how fast now, and the
+// speedDetail is the top of the open 流量: how fast now, and the
 // last 90 seconds by route.
 func (u *UI) speedDetail(c *ui.Context, p *pal) {
 	t := u.tick
@@ -97,19 +79,29 @@ func (u *UI) anaDetail(c *ui.Context, p *pal, w float32) {
 		})
 		actSeg(c.Key("ana-range"), p, &a.rng, anaRangeLabels()).Shrink(0)
 	})
+	// Side by side they share the width; stacked, each is as tall as it
+	// is (a zero basis would fold them over each other in the scroll).
+	wide := w >= 720
+	table := func(key string) ui.Element {
+		e := ui.Column(c.Key(key))
+		if wide {
+			e.Grow(1).Basis(0).MinWidth(0)
+		}
+		return e
+	}
 	byRoute := func() {
-		ui.Column(c.Key("ana-routes")).Grow(1).Basis(0).MinWidth(0).Children(func() {
+		table("ana-routes").Children(func() {
 			kicker(c, p, i18n.T("按分组", "By group"))
 			u.anaRoutes(c, p, sp)
 		})
 	}
 	byPlace := func() {
-		ui.Column(c.Key("ana-places")).Grow(1).Basis(0).MinWidth(0).Children(func() {
+		table("ana-places").Children(func() {
 			kicker(c, p, i18n.T("按出口", "By exit"))
 			u.anaPlaces(c, p)
 		})
 	}
-	if w >= 720 {
+	if wide {
 		ui.Row(c.Key("ana-grid")).Gap(26).Margin(14, 0, 0, 0).AlignItems(ui.Start).Children(func() { byRoute(); byPlace() })
 	} else {
 		ui.Column(c.Key("ana-grid")).Gap(18).Margin(14, 0, 0, 0).Children(func() { byRoute(); byPlace() })

@@ -212,14 +212,21 @@ func (u *UI) heroHead(c *ui.Context, p *pal, expanded bool, room float32) {
 			ui.Spacer(c)
 			if hist := ex.History; len(hist) > 0 {
 				hist = hist[max(0, len(hist)-8):] // the last eight, as the routes show
-				stabilityBars(c, p, hist, 3, 12).Shrink(0).Tooltip(fmt.Sprintf(i18n.T("最近 %d 次测速", "Last %d tests"), len(hist)))
+				stabilityBars(c, p, hist, 3, 16).Shrink(0).Tooltip(fmt.Sprintf(i18n.T("最近 %d 次测速", "Last %d tests"), len(hist)))
 			}
+			// The delay big enough to read at a glance: it is what says
+			// whether the exit is any good.
 			if !ex.Tested {
 				ui.Text(c, i18n.T("还没测速", "Not tested yet")).FontSize(12).TextColor(p.mute).NoWrap().Shrink(0)
 			} else if p.timedOut(ex.Delay, ex.Tested) {
-				failTag(c, p, fmtDelay(ex), 11)
+				failTag(c, p, fmtDelay(ex), 13)
 			} else {
-				ui.Text(c, fmtDelay(ex)).FontSize(12).FontWeight(600).FontFeatures("tnum").TextColor(delayColor(p, ex.Delay, ex.Tested)).NoWrap().Shrink(0)
+				dv, unit, _ := strings.Cut(fmtDelay(ex), " ")
+				col := delayColor(p, ex.Delay, ex.Tested)
+				ui.Row(c).Gap(2).AlignItems(ui.Baseline).Shrink(0).Children(func() {
+					disp(ui.Text(c, dv), p).FontSize(22).FontWeight(650).FontFeatures("tnum").TextColor(col).NoWrap()
+					ui.Text(c, unit).FontSize(11.5).FontWeight(600).TextColor(col).NoWrap()
+				})
 			}
 		case rid != routes.Default && r.Direct && s.Mode != "direct":
 			line(fmt.Sprintf(i18n.T("%s 的流量不经过节点，约占 %d%%。", "%s traffic uses no node, about %d%%."), r.Name, int(r.Share*100+.5)), p.ink2)
@@ -236,11 +243,9 @@ func (u *UI) heroHead(c *ui.Context, p *pal, expanded bool, room float32) {
 			})
 		}
 	})
-	if !expanded {
-		return
-	}
-	// Expanded: the exit's address, the group's share with the way to
-	// change its node, and what the exit lock holds.
+	// Under it, on the board as open: the exit's address, the group's
+	// share with the way to change its node, and what the exit lock
+	// holds.
 	if ok {
 		if net := exitNet(ex.Where); net != "" {
 			ui.Text(c, i18n.T("出口 IP ", "Exit IP ")+net).FontSize(12).FontFeatures("tnum").TextColor(p.mute).Margin(4, 0, 0, 0).MaxLines(1).Ellipsis("…").Tooltip(net)
@@ -257,7 +262,9 @@ func (u *UI) heroHead(c *ui.Context, p *pal, expanded bool, room float32) {
 			share = i18n.T("直连模式：不经过节点", "Direct mode: no node")
 		}
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
-			u.heroGroupMenu(c, p)
+			if expanded { // the board has it beside the state
+				u.heroGroupMenu(c, p)
+			}
 			ui.Text(c, share).FontSize(12.5).TextColor(p.ink2).Shrink(1).MinWidth(0).MaxLines(1).Ellipsis("…")
 		})
 		link := func(key, text string, do func()) {
@@ -269,8 +276,9 @@ func (u *UI) heroHead(c *ui.Context, p *pal, expanded bool, room float32) {
 		case len(s.Nodes) == 0:
 		case r.Direct && s.Mode == "rule" && s.Imported == nil && routes.ChoosesExit(rid):
 			link("use-node", i18n.T("改为走节点", "Use a node"), func() { u.setExitDirect(rid, false) })
+		case expanded: // the nodes are right under it
 		case !r.Direct || routes.ChoosesExit(rid) && s.Imported == nil:
-			link("change-node", i18n.T("换节点 →", "Change node →"), func() { u.openHeroGroup() })
+			u.heroNodeButtons(c, p, rid)
 		}
 	})
 	var locked []string
@@ -293,6 +301,44 @@ func (u *UI) heroHead(c *ui.Context, p *pal, expanded bool, room float32) {
 	}
 }
 
+// heroNodeButtons are 换节点, which opens 主控 at its nodes, and the
+// group's strategy, which a menu changes in place.
+func (u *UI) heroNodeButtons(c *ui.Context, p *pal, rid string) {
+	ui.Row(c.Key("hero-node-btns")).Gap(8).Shrink(0).AlignItems(ui.Center).Children(func() {
+		btn(c.Key("change-node"), p, i18n.T("换节点", "Change node")).Shrink(0).OnClick(func() {
+			u.home.x, u.home.sub, u.home.query, u.home.region = "hero", "", "", ""
+		})
+		if u.snap.Imported != nil || !routes.ChoosesExit(rid) {
+			return // the config's own kind is its strategy
+		}
+		q := u.policy(rid)
+		cur := q.Mode
+		if q.Direct {
+			cur = "direct"
+		}
+		label := cur
+		for _, t := range policyTypes() {
+			if t[0] == cur {
+				label = t[1]
+			}
+		}
+		locked := u.shownSettings().Routing.Locked(rid)
+		b := btnChevron(c.Key("hero-policy"), p, label, false).Shrink(0).Label(i18n.T("节点策略", "Node strategy")).Tooltip(i18n.T("节点策略", "Node strategy"))
+		b.Menu(func(m *ui.Menu) {
+			for _, t := range policyTypes() {
+				key := t[0]
+				it := m.Item(t[1]).Radio(key == cur)
+				if key == "direct" && locked && key != cur {
+					it.Disabled(true)
+				}
+				if it.Chosen() && key != cur {
+					u.setPolicyType(rid, key)
+				}
+			}
+		})
+	})
+}
+
 // openHeroGroup opens the group the hero shows, where its node is chosen.
 func (u *UI) openHeroGroup() {
 	h := &u.home
@@ -309,7 +355,7 @@ func (u *UI) modeWords(c *ui.Context, p *pal, room float32) {
 			w := float32(18 * 2)
 			for _, m := range []string{"rule", "global", "direct"} {
 				mw, _ := c.MeasureText(0, ui.Span{Text: modeWord(m), Size: size, Weight: 600})
-				w += mw
+				w += mw + round(size*.8) + round(size*.28) // its mark
 			}
 			if w <= room {
 				break
@@ -334,9 +380,13 @@ func (u *UI) modeWords(c *ui.Context, p *pal, room float32) {
 				} else if b.Hovered() {
 					col = p.ink2
 				}
-				// Each word flies to its card's title when the cell opens.
-				u.share(c, modeWordMatch{m}, "mode:"+m, func(c *ui.Context) ui.Element {
-					return shimmer(dispIn(ui.Text(c, modeWord(m)), p, col).FontSize(size).FontWeight(600).TextColor(col).NoWrap(), on && u.pending("mode"), p)
+				// Each word, and its mark, flies to its card's title when
+				// the cell opens.
+				ui.Row(c).Gap(round(size * .28)).AlignItems(ui.Center).Children(func() {
+					u.modeIcon(c, m, round(size*.8), col)
+					u.share(c, modeWordMatch{m}, "mode:"+m, func(c *ui.Context) ui.Element {
+						return shimmer(dispIn(ui.Text(c, modeWord(m)), p, col).FontSize(size).FontWeight(600).TextColor(col).NoWrap(), on && u.pending("mode"), p)
+					})
 				})
 				if on {
 					// The underline is one element that flies from word to word.
@@ -351,7 +401,7 @@ func (u *UI) modeWords(c *ui.Context, p *pal, room float32) {
 
 // heroHint is the one line under the modes: the first thing that needs
 // doing, or else what the mode does.
-func (u *UI) heroHint(c *ui.Context, p *pal) {
+func (u *UI) heroHint(c *ui.Context, p *pal, quiet bool) {
 	s := u.snap
 	t := s.Takeover
 	warn := func(key, text string, col ui.Color, busy bool, do func()) {
@@ -376,12 +426,6 @@ func (u *UI) heroHint(c *ui.Context, p *pal) {
 	case t.Lock != nil:
 		u.lockWord(c, p)
 		return
-	case len(toolsMissing(s.Tools)) > 0:
-		u.modeToolsLine(c, p)
-		return
-	case len(sourcesDown(s.Sources)) > 0:
-		u.modeSourcesLine(c, p)
-		return
 	}
 	note := map[string]string{
 		"rule":   fmt.Sprintf(i18n.T("按 %[1]d 条规则分流；没命中的归「其他流量」。", "%d %s sort the traffic; what none matches is Other."), s.RuleCount, rulesWord(s.RuleCount)),
@@ -391,8 +435,8 @@ func (u *UI) heroHint(c *ui.Context, p *pal) {
 	if s.Mode == "rule" && s.Imported != nil {
 		note = fmt.Sprintf(i18n.T("按「%[1]s」自带的 %[2]d 条规则分流。", "Split by the %[2]d rules of %[1]s."), s.Imported.Name, s.Imported.Rules)
 	}
-	if !t.On {
-		note = i18n.T("接管后生效，现在也可以先选好。", "Takes effect once taken over; you can choose now.")
+	if !t.On || quiet {
+		return // the headline says it, or there is no room
 	}
 	ui.Text(c, note).FontSize(12).TextColor(p.mute).MaxLines(1).Ellipsis("…").Tooltip(note)
 }
@@ -400,53 +444,230 @@ func (u *UI) heroHint(c *ui.Context, p *pal) {
 func (u *UI) heroNormal(c *ui.Context, p *pal) {
 	col := pad(c, 18)
 	room := col.LayoutBounds().W - 52 // its padding
+	h := col.LayoutBounds().H
 	col.Children(func() {
-		u.heroHead(c, p, false, room)
-		// The room the cell has over its lines goes half over the modes and
-		// half under their hint, so neither gap is tight while the other
-		// is loose; under the modes' underline, which leaves 7, 8 more.
-		ui.Spacer(c).MinHeight(14)
-		u.modeWords(c, p, room)
-		ui.Column(c).Margin(8, 0, 0, 0).Children(func() { u.heroHint(c, p) })
-		ui.Spacer(c).MinHeight(14)
-		ui.Box(c).Height(1).BorderStyle(ui.BorderDashed).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
-		u.entryWord(c, p, "tun", "TUN", u.snap.Takeover.Tun)
+		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+			u.heroLogo(c, p, 15)
+			u.heroState(c, p)
+			ui.Spacer(c)
+			u.heroSwitch(c, p)
+		})
+		u.heroBoardExit(c, p, room, h)
+		// Short, the cell keeps the hint only for what needs doing.
+		ui.Column(c).Margin(10, 0, 0, 0).Children(func() { u.heroHint(c, p, h > 0 && h < 300) })
 	})
 }
 
+// heroBoardExit is the exit as the board shows it: the node's name big
+// with its flag, where it is and who it comes from, how much traffic
+// leaves through it, its delay big with the last tests, and the buttons
+// that change it.
+func (u *UI) heroBoardExit(c *ui.Context, p *pal, room, h float32) {
+	s := u.snap
+	rid := u.heroRoute()
+	r := u.route(rid)
+	chosen := rid != routes.Default
+	headline, ex, ok, bad := u.heroHeadline(rid)
+	switching := u.pending("node:" + rid)
+	fit := room
+	if ok && p.pick != "" && room > 10 {
+		fit -= 10 // the far padding of the box or block round the name
+	}
+	size, _ := heroSize(c, headline, fit, ok, heroBig, heroSmall)
+	// What doesn't fit gives way as the cell gets shorter: the note keeps
+	// to one line, then the exit's IP goes, then the name gets smaller.
+	short := ok && h > 0 && h < 340
+	if short {
+		size, _ = heroSize(c, headline, fit, ok, heroShort, heroLeast)
+	}
+	noNet := h > 0 && h < 400
+	oneNote := h > 0 && h < 420
+	// Shorter still, the gaps close, the delay gets smaller and its tests
+	// lose their label; then the note goes.
+	tight := h > 0 && h < 300
+	noNote := h > 0 && h < 250
+	top := map[bool]float32{false: 14, true: 8}[tight]
+	u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
+		text := func() ui.Element {
+			colr := p.ink
+			switch {
+			case bad:
+				colr = p.signal
+			case !s.Takeover.On:
+				colr = p.mute
+			}
+			t := disp(ui.Text(c, headline), p).FontSize(size).FontWeight(700).LetterSpacing(-.8 * size / heroBig).TextColor(colr).
+				MaxLines(1).Ellipsis("…").Tooltip(headline).ContentTransition(morphText)
+			return shimmer(t, switching, p)
+		}
+		if ok && p.pick != "" {
+			return ui.Row(c).Margin(top-4, 0, -4, -10).Children(func() {
+				box := flagged(c, p, ex, size, func() {
+					t := text().Shrink(1).MinWidth(0)
+					if p.pick == "block" {
+						t.TextColor(p.onAccent)
+					}
+				}).Padding(4, 10).Shrink(1).MinWidth(0)
+				if p.pick == "block" {
+					box.Background(p.accent)
+				} else {
+					box.Draw(func(pt *ui.Painter, r ui.Rect) { bracketBox(pt, r, p.accentLine, true) })
+				}
+			})
+		}
+		if ok {
+			return flagged(c, p, ex, size, func() { text().Shrink(1).MinWidth(0) }).Margin(top, 0, 0, 0)
+		}
+		return text().Margin(top, 0, 0, 0)
+	})
+
+	say := func(text string, col ui.Color) {
+		ui.Text(c, text).FontSize(13.5).TextColor(col)
+	}
+	ui.Box(c).Margin(top-4, 0, 0, 0).Children(func() {
+		switch {
+		case switching:
+			shimmer(ui.Text(c, i18n.T("正在切换并测速…", "Switching and testing…")).FontSize(13.5).TextColor(p.ink2), true, p)
+		case bad:
+			say(i18n.T("网页流量没有经过 Bowel", "Web traffic isn't going through Bowel"), p.ink2)
+		case !s.Takeover.On: // the headline says it
+		case ok:
+			ui.Column(c).Gap(4).Children(func() {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
+					ui.Text(c, placeName(ex)).FontSize(13.5).TextColor(p.ink2).NoWrap().Shrink(0)
+					locTag(c, p, ex.Where.Source)
+					lead := "· "
+					if ex.Type != "" {
+						lead += ex.Type + " · "
+					}
+					ui.RichText(c, ui.Span{Text: lead + i18n.T("来自 ", "From "), Size: 13.5, Color: p.ink2},
+						ui.Span{Text: u.providerName(ex.Provider), Size: 13.5, Weight: 600, Color: p.ink}).
+						MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0).Tooltip(u.providerName(ex.Provider))
+				})
+				if net := exitNet(ex.Where); net != "" && !noNet {
+					ui.Text(c, i18n.T("出口 IP ", "Exit IP ")+net).FontSize(12.5).FontFeatures("tnum").TextColor(p.mute).
+						MaxLines(1).Ellipsis("…").Tooltip(net)
+				}
+				note := fmt.Sprintf(i18n.T("没命中规则的流量从这里出去，约占 %d%%。", "Traffic no rule matches leaves through here, about %d%%."), int(u.route("default").Share*100+.5))
+				if s.Mode == "global" {
+					note = i18n.T("全局模式下，所有流量都从这里出去。", "In global mode, all traffic leaves through here.")
+				}
+				if chosen {
+					note = fmt.Sprintf(i18n.T("%s 的流量从这里出去，约占 %d%%。", "%s traffic leaves through here, about %d%%."), r.Name, int(r.Share*100+.5))
+					if s.Mode == "global" && !r.Locked {
+						note = fmt.Sprintf(i18n.T("全局模式下 %s 的流量也走全局的出口，回到规则模式后才从这里出去。", "In global mode %s traffic takes the global exit too; back in rule mode it leaves through here."), r.Name)
+					}
+				}
+				if noNote {
+					return
+				}
+				t := ui.Text(c, note).FontSize(13.5).TextColor(p.ink2)
+				if oneNote {
+					t.MaxLines(1).Ellipsis("…").Tooltip(note)
+				}
+			})
+		case chosen && r.Direct && s.Mode != "direct":
+			say(fmt.Sprintf(i18n.T("%s 的流量不经过节点，约占 %d%%。", "%s traffic uses no node, about %d%%."), r.Name, int(r.Share*100+.5)), p.ink2)
+		case chosen && len(s.Nodes) > 0 && s.Mode != "direct":
+			say(fmt.Sprintf(i18n.T("%s 现在没有能用的节点：换一个节点，或者改它的节点范围。", "%s has no node it can use now: pick another, or change its range of nodes."), r.Name), p.signal)
+		case u.route("default").Direct && s.Mode == "rule" && len(s.Nodes) > 0:
+			say(fmt.Sprintf(i18n.T("没命中规则的流量不经过节点，约占 %d%%。命中规则的流量仍走各自的节点。", "Traffic no rule matches uses no node, about %d%%. Traffic rules match still takes its own nodes."), int(u.route("default").Share*100+.5)), p.ink2)
+		case s.Mode == "direct":
+			say(i18n.T("直连模式：所有流量不经过任何节点，规则暂停。适合排查网络问题。", "Direct mode: no traffic goes through any node and rules are paused. Useful for troubleshooting the network."), p.ink2)
+		default:
+			say(i18n.T("添加一个提供商（订阅链接、节点链接或配置文件），节点就会出现在这里。现在所有流量都在直接连接。", "Add a provider (a subscription link, node link or config file) and its nodes show up here. For now all traffic connects directly."), p.ink2)
+		}
+	})
+	ui.Spacer(c).MinHeight(8)
+	if ok && s.Takeover.On {
+		ui.Row(c).Gap(18).AlignItems(ui.Baseline).Children(func() {
+			if !ex.Tested {
+				ui.Text(c, i18n.T("还没测速", "Not tested yet")).FontSize(15).FontWeight(500).TextColor(p.mute)
+				return
+			}
+			ui.Row(c).AlignItems(ui.Baseline).Gap(3).Children(func() {
+				d, dsize := fmt.Sprint(ex.Delay), map[bool]float32{false: 38, true: 30}[tight]
+				if ex.Delay <= 0 {
+					d, dsize = failWord(ex.Refused), 26
+				}
+				if p.timedOut(ex.Delay, ex.Tested) {
+					failTag(c, p, d, 20)
+					return
+				}
+				disp(ui.Text(c, d), p).FontSize(dsize).NoWrap().FontWeight(600).LetterSpacing(-1).FontFeatures("tnum").TextColor(delayColor(p, ex.Delay, ex.Tested)).ContentTransition(morphText)
+				if ex.Delay > 0 {
+					ui.Text(c, "ms").FontSize(14).FontWeight(500).TextColor(p.mute)
+				}
+			})
+			if len(ex.History) > 0 && tight {
+				stabilityBars(c, p, ex.History, 5, 16).Tooltip(fmt.Sprintf(i18n.T("最近 %d 次测速", "Last %d tests"), len(ex.History)))
+			} else if len(ex.History) > 0 {
+				ui.Column(c).Gap(4).Children(func() {
+					ui.Text(c, fmt.Sprintf(i18n.T("最近 %d 次测速", "Last %d tests"), len(ex.History))).FontSize(10.5).LetterSpacing(.6).TextColor(p.mute).NoWrap()
+					stabilityBars(c, p, ex.History, 5, 20)
+				})
+			}
+		})
+	}
+	row := ui.Row(c.Key("hero-node-btns")).Gap(10).Margin(top, 0, 0, 0)
+	row.Children(func() {
+		change := func() { u.home.x, u.home.sub, u.home.query, u.home.region = "hero", "", "", "" }
+		switch {
+		case ok && s.Takeover.On:
+			pill(c, p, i18n.T("换节点", "Change node"), true).OnClick(change)
+			g := pill(c, p, i18n.T("自动选最快", "Auto-pick fastest"), false)
+			if r.Auto && !p.brackets() {
+				g.Border(1.5, p.ink)
+			}
+			picked(g, p, r.Auto)
+			g.OnClick(func() {
+				if !r.Auto {
+					u.do(func() error { return u.app.selectNode(rid, "") })
+				}
+			})
+			// A locked group never goes direct (exitChoice).
+			if s.Mode == "rule" && s.Imported == nil && (!chosen || routes.ChoosesExit(rid) && !r.Locked) {
+				pill(c, p, i18n.T("直接连接", "Direct"), false).OnClick(func() { u.setExitDirect(rid, true) })
+			}
+		case len(s.Nodes) == 0 && s.Mode != "direct":
+			pill(c, p, i18n.T("添加提供商", "Add provider"), true).OnClick(func() { u.page = "providers" })
+		case r.Direct && s.Mode == "rule" && s.Imported == nil && routes.ChoosesExit(rid):
+			pill(c, p, i18n.T("改为走节点", "Use a node"), true).OnClick(func() { u.setExitDirect(rid, false) })
+		case chosen && !r.Direct && s.Takeover.On && s.Mode != "direct":
+			pill(c, p, i18n.T("换节点", "Change node"), true).OnClick(change)
+		}
+	})
+}
+
+// heroExpanded is 主控 open: the head as on the board, the modes, and
+// the nodes of the group it shows, to pick from as in that group's own
+// page. One paper from top to bottom: the head is not set apart.
 func (u *UI) heroExpanded(c *ui.Context, p *pal, w float32) {
 	h := &u.home
 	kickAt = ui.Point{X: 26, Y: 18}
 	shut := func() { h.x, h.sub = "", "" }
-	// All of it scrolls, the head too, which is where the board had it; a
-	// press on the head where nothing answers puts the cell back.
-	sc := ui.Scroll(c.Key("hero-scroll")).Grow(1).Basis(0).MinHeight(0)
-	st := ui.Local(sc, "scroll", func() ui.ScrollState { return ui.ScrollState{} })
-	sc.TrackScroll(st).Children(func() {
-		was := shareScroll
-		shareScroll = st // the shared pieces in it go as far as it scrolls
-		defer func() { shareScroll = was }()
-		head := ui.ButtonBase(c.Key("hero-head")).Column().AlignItems(ui.Stretch).Padding(18, 26, 14, 26).Background(p.paper).
-			BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Cursor(ui.CursorDefault).Role(ui.RoleGroup).OnClick(shut) // its × says how to close, to a screen reader
-		head.Children(func() {
-			ui.Row(c).AlignItems(ui.Start).Children(func() {
-				ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(func() {
-					u.heroHead(c, p, true, min(w-52-40, 640))
-				})
-				iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(-4, -6, 0, 12).OnClick(shut)
+	// A press on the head where nothing answers puts the cell back.
+	head := ui.ButtonBase(c.Key("hero-head")).Column().AlignItems(ui.Stretch).Justify(ui.Start).Shrink(0).Padding(18, 26, 6, 26).
+		Cursor(ui.CursorDefault).Role(ui.RoleGroup).OnClick(shut) // its × says how to close, to a screen reader
+	head.Children(func() {
+		ui.Row(c).AlignItems(ui.Start).Children(func() {
+			ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Children(func() {
+				u.heroHead(c, p, true, min(w-52-40, 640))
 			})
+			iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(-4, -6, 0, 12).OnClick(shut)
 		})
-		ui.Column(c).Padding(16, 26, 18, 26).AlignItems(ui.Stretch).Children(func() {
+		ui.Column(c).Margin(14, 0, 0, 0).Children(func() {
 			kicker(c, p, i18n.T("模式", "Mode"))
 			u.modeCards(c, p)
-			ui.Box(c).Height(22)
-			kicker(c, p, i18n.T("接管范围", "What it takes over"))
-			u.takeoverSections(c, p)
-			u.toolsSection(c, p)
-			u.sourcesSection(c, p)
 		})
 	})
-	u.heroBar(c, p, st.Y, u.heroExitMorph(sc, st.Y), shut)
+	heroExit = heroExitAt{} // nothing scrolls it away into a bar here
+	rid := u.heroRoute()
+	ui.Column(c.Key("hero-nodes")).Grow(1).Basis(0).MinHeight(0).Children(func() {
+		h.inHero = true
+		u.groupPolicyTab(c, p, u.route(rid), w)
+		h.inHero = false
+	})
 }
 
 // heroExitAt is the expanded head's exit as last built, and its type size.
@@ -591,10 +812,11 @@ func (u *UI) modeCards(c *ui.Context, p *pal) {
 			b.Transition(ui.ElementTransition{Colors: true, Duration: 150 * time.Millisecond})
 			b.Children(func() {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					dot := ui.Box(c).Size(12, 12).Radius(p.r(6)).Border(1.5, p.faint).Shrink(0)
+					col := p.mute
 					if on {
-						dot.Border(4, p.ink)
+						col = p.ink
 					}
+					u.modeIcon(c, id, 17, col)
 					u.share(c, modeWordMatch{id}, "mode:"+id, func(c *ui.Context) ui.Element {
 						return shimmer(disp(ui.Text(c, m[1]), p).FontSize(17).FontWeight(700).TextColor(p.ink).NoWrap(), on && u.pending("mode"), p)
 					})

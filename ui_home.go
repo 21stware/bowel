@@ -30,6 +30,10 @@ type homeUI struct {
 	region string // node picker filter: "", a country, or "?"
 	query  string
 	nodes  ui.ListState
+	// heroNodes is 主控's node list, a List of its own: on the way from
+	// it to its group's page, both show at once.
+	heroNodes ui.ListState
+	inHero    bool // the node list being built is 主控's
 	// The open group's header folds its title away while its body is
 	// scrolled down, and back as it is scrolled up (headFolds): dsc is
 	// the body's scroll, as it last built, dscWas the one read the frame
@@ -69,7 +73,10 @@ type homeUI struct {
 	bwPlan bandwidthPlan
 	// The developer tools in the 模式 cell: the list shown, and the change
 	// waiting for its second click.
-	toolsList  bool
+	toolsList bool
+	// goSec is the section of the open 接管 cell to bring into view:
+	// "lan", "tools", "dev" or "sources"; "" for its top.
+	goSec      string
 	toolArmed  string
 	toolsArmed bool
 	toolsAt    time.Time
@@ -632,18 +639,18 @@ func (u *UI) drawShared(c *ui.Context, cell string, in ui.Element, lift, live bo
 
 type cell struct {
 	id   string
-	rows []int // rows 1–3
+	rows []int // rows 1–4
 	cols []int // columns 1–3
 }
 
-// The board: the hero (exit, mode and takeover) at the top left, the
-// analysis (the map over the traffic) beside it over two rows, the route
-// groups under the hero over two rows, and who is using it and what just
-// happened along the bottom.
+// The board: the hero (exit, mode and takeover) down the left, the map
+// along the top beside it with the traffic under it, the route groups
+// under them, two rows and two columns, and under the hero the
+// connections: who is using it and what just happened.
 var cells = []cell{
-	{"hero", []int{1}, []int{1}}, {"routes", []int{2, 3}, []int{1}},
-	{"map", []int{1, 2}, []int{2, 3}},
-	{"apps", []int{3}, []int{2}}, {"events", []int{3}, []int{3}},
+	{"hero", []int{1, 2}, []int{1}}, {"map", []int{1, 2}, []int{2, 3}},
+	{"takeover", []int{3, 4, 5}, []int{1}}, {"routes", []int{3, 4}, []int{2, 3}},
+	{"traffic", []int{5}, []int{2}}, {"apps", []int{5}, []int{3}},
 }
 
 const sqRow, sqCol = 78, 190
@@ -651,45 +658,65 @@ const sqRow, sqCol = 78, 190
 // boardH is the board's height in the tracks' units.
 const boardH = 686
 
+// nCols, nRows are the board's tracks.
+const nCols, nRows = 3, 5
+
 // tracks are the board's column widths and row heights (relative) for the
 // state: normal, or a cell expanded. The open cell's rows share what the
-// squeezed rows, strips, leave.
-func (u *UI) tracks(x string) (cols, rows [3]float32) {
-	cols, rows = [3]float32{400, 330, 330}, [3]float32{286, 198, 202}
+// squeezed rows, strips, leave. The map is twice the traffic's height.
+func (u *UI) tracks(x string) (cols, rows []float32) {
+	// 主控 and the map (rows 1–2) are two fifths of the board's height;
+	// under them 开发者配置 (3–5), 分组策略 (3–4), and 流量 with 连接.
+	cols, rows = []float32{400, 330, 330}, []float32{180, 94, 134, 138, 140}
 	for _, c := range cells {
 		if c.id != x {
 			continue
 		}
-		big := (boardH - float32(3-len(c.rows))*sqRow) / float32(len(c.rows))
+		big := (boardH - float32(nRows-len(c.rows))*sqRow) / float32(len(c.rows))
 		for i := range rows {
 			rows[i] = sqRow
 			if slices.Contains(c.rows, i+1) {
 				rows[i] = big
 			}
 		}
-		if len(c.cols) == 2 {
-			cols = [3]float32{sqCol, (1060 - sqCol) / 2, (1060 - sqCol) / 2}
-		} else {
-			cols = [3]float32{sqCol, sqCol, sqCol}
-			cols[c.cols[0]-1] = 1060 - 2*sqCol
+		// 主控 open picks a node from a list: it takes half of two of the
+		// 接管 cell's squeezed rows too.
+		if x == "hero" {
+			rows[2], rows[3] = sqRow/2, sqRow/2
+			rows[0] += sqRow / 2
+			rows[1] += sqRow / 2
+		}
+		// Its columns share what the squeezed ones leave.
+		wide := (1060 - float32(nCols-len(c.cols))*sqCol) / float32(len(c.cols))
+		for i := range cols {
+			cols[i] = sqCol
+			if slices.Contains(c.cols, i+1) {
+				cols[i] = wide
+			}
 		}
 	}
 	return cols, rows
 }
 
 // boxes turns tracks into cell rectangles for a board of w×h (1 DIP gaps).
-func boxes(cols, rows [3]float32, w, h float32) map[string]ui.Rect {
-	scale := func(a [3]float32, total float32) [3]float32 {
-		sum := a[0] + a[1] + a[2]
-		var out [3]float32
-		for i := range a {
-			out[i] = (total - 2) * a[i] / sum
+func boxes(cols, rows []float32, w, h float32) map[string]ui.Rect {
+	// sizes scales a to total less its gaps; at are where they start.
+	sizes := func(a []float32, total float32) (out, at []float32) {
+		var sum float32
+		for _, v := range a {
+			sum += v
 		}
-		return out
+		gaps := float32(len(a) - 1)
+		var x float32
+		for _, v := range a {
+			out = append(out, (total-gaps)*v/sum)
+			at = append(at, x)
+			x += out[len(out)-1] + 1
+		}
+		return out, at
 	}
-	cw, rh := scale(cols, w), scale(rows, h)
-	x := [3]float32{0, cw[0] + 1, cw[0] + cw[1] + 2}
-	y := [3]float32{0, rh[0] + 1, rh[0] + rh[1] + 2}
+	cw, x := sizes(cols, w)
+	rh, y := sizes(rows, h)
 	out := map[string]ui.Rect{}
 	for _, c := range cells {
 		r := ui.Rect{X: x[c.cols[0]-1], Y: y[c.rows[0]-1]}
@@ -792,6 +819,11 @@ func (u *UI) homePage(c *ui.Context, p *pal) {
 		for _, cl := range cells {
 			u.cell(c, p, cl, final[cl.id], normal[cl.id])
 		}
+		// The gateway's automatic step, which its switch in the hero, on
+		// the board or open, asks in.
+		if gatewaySupported() {
+			u.gwAutoDialog(c, p)
+		}
 		if !twisted {
 			return
 		}
@@ -825,7 +857,7 @@ func (u *UI) cell(c *ui.Context, p *pal, cl cell, box, normalBox ui.Rect) {
 	}
 	if v != "expanded" && cl.id != "map" || cl.id == "map" && v != "expanded" {
 		e.OnClick(func() { u.home.x, u.home.sub, u.home.query, u.home.region = cl.id, "", "", "" })
-	} else if cl.id == "map" || cl.id == "apps" || cl.id == "events" {
+	} else if cl.id == "map" || cl.id == "apps" || cl.id == "traffic" || cl.id == "hero" || cl.id == "takeover" {
 		// Open, a press where nothing in it answers puts it back.
 		e.OnClick(func() { u.home.x, u.home.sub = "", "" })
 	}
@@ -1334,9 +1366,11 @@ func (u *UI) normalView(c *ui.Context, p *pal, id string, box ui.Rect) {
 	case "routes":
 		u.routesNormal(c, p, box.W, box.H)
 	case "apps":
-		u.appsNormal(c, p)
-	case "events":
-		u.eventsNormal(c, p)
+		u.appsNormal(c, p, box)
+	case "traffic":
+		u.trafficNormal(c, p, box)
+	case "takeover":
+		u.takeoverNormal(c, p)
 	}
 }
 
@@ -1348,8 +1382,10 @@ func (u *UI) expandedView(c *ui.Context, p *pal, id string, w float32) {
 		u.routesExpanded(c, p, w)
 	case "apps":
 		u.appsExpanded(c, p)
-	case "events":
-		u.eventsExpanded(c, p)
+	case "traffic":
+		u.trafficExpanded(c, p, w)
+	case "takeover":
+		u.takeoverExpanded(c, p)
 	}
 }
 
@@ -1576,13 +1612,13 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 			top = u.tick.Apps[0].App
 			sub = fmtRate(u.tick.Apps[0].Down) + " · " + sub
 		}
-		u.compact(c, p, v, id, i18n.T("谁在用", "Who's using it"), func(size float32) {
+		u.compact(c, p, v, id, connsWord(), func(size float32) {
 			u.share(c, appMatch{top}, "app:"+top, func(c *ui.Context) ui.Element {
 				return disp(ui.Text(c, top), p).FontSize(size).FontWeight(600).TextColor(p.ink).NoWrap()
 			})
 		}, sub, func() {
 			for i, a := range u.tick.Apps {
-				if i == 0 || i > 3 {
+				if i == 0 || i > 2 {
 					continue
 				}
 				app, down := a.App, a.Down
@@ -1595,33 +1631,17 @@ func (u *UI) compactView(c *ui.Context, p *pal, id, v string) {
 					})
 				})
 			}
-		})
-	case "events":
-		route := ""
-		if len(u.tick.Events) > 0 {
-			route = u.route(u.tick.Events[0].Route).Name
-		}
-		if v == "strip" {
-			u.compact(c, p, v, id, i18n.T("刚刚", "Just now"), func(float32) {
-				if len(u.tick.Events) > 0 {
-					u.eventText(c, p, u.tick.Events[0], 0, 12.5, p.ink2)
-				}
-			}, route, nil)
-			return
-		}
-		u.compact(c, p, v, id, i18n.T("刚刚", "Just now"), func(size float32) {
-			ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(p.good)
-				disp(ui.Text(c, i18n.T("实时", "Live")), p).FontSize(size).FontWeight(600).TextColor(p.ink)
-			})
-		}, "", func() {
-			for i, ev := range u.tick.Events {
-				if i >= 4 {
+			for i, ev := range u.events() {
+				if i >= 3 {
 					break
 				}
-				u.eventText(c, p, ev, i, 12, p.ink2)
+				u.eventText(c, p, ev, i, 12, p.mute)
 			}
 		})
+	case "traffic":
+		u.trafficCompact(c, p, v)
+	case "takeover":
+		u.takeoverCompact(c, p, v)
 	}
 }
 
@@ -1867,6 +1887,14 @@ const (
 // (lead, then the strategy's range, the regions, the notes and the test
 // sites) is the list's first row, so it scrolls away with the nodes and
 // leaves them the sheet: only the sheet's own header stays.
+// nodeList is the state of the node list being built.
+func (h *homeUI) nodeList() *ui.ListState {
+	if h.inHero {
+		return &h.heroNodes
+	}
+	return &h.nodes
+}
+
 func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func()) {
 	h := &u.home
 	r := u.route(rid)
@@ -2103,7 +2131,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 	// saying so: a different container would move the search field, which
 	// would lose the focus mid-word.
 	if len(list) == 0 {
-		u.detailScroll(ui.List(c.Key("nodes"), &h.nodes, 2, func(i int) {
+		u.detailScroll(ui.List(c.Key("nodes"), h.nodeList(), 2, func(i int) {
 			if i == 0 {
 				ui.Column(c.Key("\x00head")).Children(head)
 				return
@@ -2168,7 +2196,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 			}
 		})
 	}
-	u.detailScroll(ui.List(c.Key("nodes"), &h.nodes, len(list)+1, func(i int) {
+	u.detailScroll(ui.List(c.Key("nodes"), h.nodeList(), len(list)+1, func(i int) {
 		if i == 0 {
 			ui.Column(c.Key("\x00head")).Children(func() {
 				head()
@@ -2823,8 +2851,8 @@ func (u *UI) entryWord(c *ui.Context, p *pal, id, word string, e Entry) {
 func kv(c *ui.Context, p *pal, rows [][2]string) {
 	ui.Column(c).Gap(5).Children(func() {
 		for _, r := range rows {
-			ui.Row(c).Gap(12).Children(func() {
-				ui.Text(c, r[0]).FontSize(12).TextColor(p.mute).Width(110)
+			ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
+				ui.Text(c, r[0]).FontSize(12).TextColor(p.mute).Width(110).Shrink(0)
 				ui.Text(c, r[1]).FontSize(12).TextColor(p.ink).Grow(1)
 			})
 		}
@@ -2867,7 +2895,6 @@ func (u *UI) routesNormal(c *ui.Context, p *pal, w, h float32) {
 	}
 	// The developer networks first, as in the list they open: before
 	// every group, and kept direct.
-	dev := u.snap.Imported == nil && !overlayOf(u.shownSettings(), u.snap.Dev.Env).Empty()
 	if u.snap.Imported == nil { // in the order they match
 		order := u.shownSettings().Routing.GroupOrder()
 		slices.SortStableFunc(shown, func(a, b RouteView) int {
@@ -2877,9 +2904,6 @@ func (u *UI) routesNormal(c *ui.Context, p *pal, w, h float32) {
 	// As many rows as fit, 其他流量 last whatever: it is where the rest
 	// goes. What doesn't fit is one row more that says how many.
 	room := int((h - 16 - 18 - 30) / routeRowH)
-	if dev {
-		room--
-	}
 	var hidden []RouteView
 	total := len(shown)
 	if other != nil {
@@ -2901,19 +2925,10 @@ func (u *UI) routesNormal(c *ui.Context, p *pal, w, h float32) {
 		nw, _ := c.MeasureText(0, ui.Span{Text: r.Name, Size: 12.5, Weight: 600})
 		widths = append(widths, nw)
 	}
-	devName := i18n.T("开发者网络", "Developer networks")
-	all := widths
-	if dev {
-		nw, _ := c.MeasureText(0, ui.Span{Text: devName, Size: 12.5, Weight: 600})
-		all = append(slices.Clone(widths), nw)
-	}
-	nameW := routeNameColumn(all, w-32)
+	nameW := routeNameColumn(widths, w-32)
 	pad(c, 16).Children(func() {
 		cellKicker(c, p, "routes", i18n.T("分组策略", "Route groups"))
 		ui.Column(c.Key("routes-normal")).Grow(1).MinHeight(0).Margin(6, 0, 0, 0).ClipY().Children(func() {
-			if dev {
-				u.devRow(c, p, devName, nameW)
-			}
 			for i, r := range shown {
 				u.routeRow(c, p, r, nameW, widths[i] > nameW)
 			}
@@ -2921,28 +2936,6 @@ func (u *UI) routesNormal(c *ui.Context, p *pal, w, h float32) {
 				u.routesMore(c, p, hidden)
 			}
 		})
-	})
-}
-
-// devRow is the developer networks' row on the board: kept direct, before
-// every group; it opens the list, where they are at the top.
-func (u *UI) devRow(c *ui.Context, p *pal, name string, nameW float32) {
-	b := ui.ButtonBase(c.Key("devnets")).Row().Gap(10).Height(routeRowH).Shrink(0).AlignItems(ui.Center).
-		OnClick(func() { u.home.x, u.home.sub, u.home.query, u.home.region = "routes", "", "", "" })
-	b.Children(func() {
-		u.shareBox(c, "card:devnets", rowLine(p))
-		u.shareMark(c, "devnets", func(c *ui.Context) ui.Element { return swatch(c, p.faint, 8).Shrink(0) })
-		u.share(c, routeNameMatch{"devnets"}, "route:devnets", func(c *ui.Context) ui.Element {
-			return ui.Text(c, name).FontSize(12.5).FontWeight(600).TextColor(p.ink).Width(nameW).Shrink(0).SingleLine().Transition(colorsMove)
-		})
-		if u.anyLocked() {
-			ui.Box(c).Size(11, 11).Shrink(0).Margin(0, 0, 0, -4)
-		}
-		word := i18n.T("直接连接", "Direct")
-		if ts := u.snap.Dev.Env.Tailscale; ts.Installed {
-			word = "Tailscale " + meshWord(u.shownSettings(), ts)
-		}
-		ui.Text(c, word).FontSize(14).FontWeight(600).TextColor(p.ink).Grow(1).Shrink(1).MinWidth(0).SingleLine()
 	})
 }
 
@@ -3048,13 +3041,13 @@ func speedLine(c *ui.Context, p *pal, t Tick) ui.Element {
 	return ui.Row(c).Gap(20).AlignItems(ui.Baseline).Children(func() {
 		dv, du := splitRate(t.Down)
 		uv, uu := splitRate(t.Up)
-		ui.Row(c).AlignItems(ui.Baseline).Gap(3).Children(func() {
-			disp(ui.Text(c, "↓ "+dv), p).FontSize(textPage).FontWeight(600).FontFeatures("tnum").TextColor(p.ink)
-			ui.Text(c, du).FontSize(11.5).TextColor(p.mute)
+		ui.Row(c).AlignItems(ui.Baseline).Gap(3).Shrink(0).Children(func() {
+			disp(ui.Text(c, "↓ "+dv), p).FontSize(textPage).FontWeight(600).FontFeatures("tnum").TextColor(p.ink).NoWrap()
+			ui.Text(c, du).FontSize(11.5).TextColor(p.mute).NoWrap()
 		})
-		ui.Row(c).AlignItems(ui.Baseline).Gap(3).Children(func() {
-			ui.Text(c, "↑ "+uv).FontSize(15).FontWeight(600).FontFeatures("tnum").TextColor(p.ink2)
-			ui.Text(c, uu).FontSize(11.5).TextColor(p.mute)
+		ui.Row(c).AlignItems(ui.Baseline).Gap(3).Shrink(0).Children(func() {
+			ui.Text(c, "↑ "+uv).FontSize(15).FontWeight(600).FontFeatures("tnum").TextColor(p.ink2).NoWrap()
+			ui.Text(c, uu).FontSize(11.5).TextColor(p.mute).NoWrap()
 		})
 	})
 }
@@ -3110,20 +3103,22 @@ func (u *UI) trafficBars(c *ui.Context, p *pal, n int) ui.Element {
 
 // ---- Apps ----
 
-func (u *UI) appsNormal(c *ui.Context, p *pal) {
+func (u *UI) appsNormal(c *ui.Context, p *pal, box ui.Rect) {
 	apps := u.tick.Apps
 	var peak int64 = 1
 	for _, a := range apps {
 		peak = max(peak, a.Down)
 	}
 	pad(c, 14).Children(func() {
-		cellKicker(c, p, "apps", i18n.T("谁在用", "Who's using it"))
-		ui.Column(c).Gap(4).Margin(8, 0, 0, 0).Grow(1).Children(func() {
+		cellKicker(c, p, "apps", connsWord())
+		// Who is using it, the busiest two, then what just happened, as
+		// many lines as there is room for.
+		ui.Column(c).Gap(4).Margin(8, 0, 0, 0).Shrink(0).Children(func() {
 			if len(apps) == 0 {
 				ui.Text(c, i18n.T("现在没有经过 Bowel 的连接", "No connections through Bowel right now")).FontSize(12).TextColor(p.mute)
 			}
 			for i, a := range apps {
-				if i >= 4 {
+				if i >= 2 {
 					break
 				}
 				ui.Row(c.Key(a.App)).Gap(10).AlignItems(ui.Center).Transition(ui.ElementTransition{Animation: &motion}).Children(func() {
@@ -3134,13 +3129,13 @@ func (u *UI) appsNormal(c *ui.Context, p *pal) {
 						})
 						ui.Text(c, a.Host).FontSize(12).TextColor(p.mute).MaxLines(1).Ellipsis("…").Shrink(1).MinWidth(0)
 					})
-					ui.Box(c).Width(64).Height(3).Radius(p.r(2)).Background(p.hair).Shrink(0).Children(func() {
+					ui.Box(c).Width(56).Height(3).Radius(p.r(2)).Background(p.hair).Shrink(0).Children(func() {
 						ui.Box(c).WidthPercent(float32(a.Down) / float32(peak) * 100).FillHeight().Radius(p.r(2)).Background(p.routeColor(a.Route))
 					})
 					// Its own width at the column's end, not a box it is
 					// aligned in, so that it travels as the words it is.
 					app, down := a.App, a.Down
-					ui.Row(c).Width(70).Shrink(0).Justify(ui.End).Children(func() {
+					ui.Row(c).Width(64).Shrink(0).Justify(ui.End).Children(func() {
 						u.share(c, rateMatch{app}, "rate:"+app, func(c *ui.Context) ui.Element {
 							return ui.Text(c, fmtRate(down)).FontSize(12).FontFeatures("tnum").TextColor(p.ink2).NoWrap().Transition(colorsMove)
 						})
@@ -3148,12 +3143,28 @@ func (u *UI) appsNormal(c *ui.Context, p *pal) {
 				})
 			}
 		})
-		ui.Row(c).Gap(8).Margin(6, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, fmt.Sprintf(i18n.T("%d 个连接", "%d connections"), u.tick.Active)).FontSize(11).TextColor(p.mute).Grow(1).NoWrap()
-			u.lanShare(c, p)
+		ui.Box(c).Height(1).Margin(7, 0, 6, 0).Shrink(0).BorderStyle(ui.BorderDashed).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
+		evs := u.events()
+		ui.Column(c).Gap(5).Grow(1).MinHeight(0).ClipY().Children(func() {
+			if len(evs) == 0 {
+				ui.Text(c, i18n.T("没有经过 Bowel 的流量", "No traffic through Bowel")).FontSize(11.5).TextColor(p.mute)
+			}
+			// Whole lines only, as many as its height leaves room for.
+			n := min(6, max(1, int((box.H-125)/20)))
+			for i, ev := range evs {
+				if i >= n {
+					break
+				}
+				u.eventLine(c, p, ev, i)
+			}
 		})
+		u.eventsFoot(c, p)
 	})
 }
+
+// connsWord is the connections cell's name: who is using it and what
+// just happened, together.
+func connsWord() string { return i18n.T("连接", "Connections") }
 
 func (u *UI) appsExpanded(c *ui.Context, p *pal) {
 	apps := u.tick.Apps
@@ -3161,11 +3172,11 @@ func (u *UI) appsExpanded(c *ui.Context, p *pal) {
 	for _, a := range apps {
 		peak = max(peak, a.Down)
 	}
-	u.detailHead(c, p, "apps", i18n.T("谁在用", "Who's using it"), func() { detailTitle(c, p, i18n.T("应用", "Apps")) }, func() {
+	u.detailHead(c, p, "apps", connsWord(), func() { detailTitle(c, p, i18n.T("应用与实时事件", "Apps and live events")) }, func() {
 		btn(c, p, i18n.T("在活动中查看 →", "View in Activity →")).OnClick(func() { u.act.showAllConns(); u.page = "activity" })
 	})
 	scrollShares(ui.Scroll(c.Key("apps-x")).Grow(1).Padding(14, paneX, 18, paneX), func() {
-		u.lanCards(c, p)
+		kicker(c, p, i18n.T("谁在用", "Who's using it"))
 		for _, a := range apps {
 			app := a.App
 			// The hover reaches out past the text, which keeps to the cards' edge.
@@ -3179,18 +3190,26 @@ func (u *UI) appsExpanded(c *ui.Context, p *pal) {
 					return ui.Text(c, app).FontSize(15).FontWeight(700).TextColor(p.ink).Width(160).Shrink(0).MaxLines(1).Ellipsis("…").Tooltip(app)
 				})
 				ui.Text(c, a.Host).FontSize(12).TextColor(p.mute).Grow(1).Shrink(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
-				ui.Box(c).Width(140).Height(3).Radius(p.r(2)).Background(p.hair).Shrink(0).Children(func() {
+				ui.Box(c).Width(100).Height(3).Radius(p.r(2)).Background(p.hair).Shrink(0).Children(func() {
 					ui.Box(c).WidthPercent(float32(a.Down) / float32(peak) * 100).FillHeight().Radius(p.r(2)).Background(p.routeColor(a.Route))
 				})
-				ui.Text(c, fmtRate(a.Down)).FontSize(12).FontFeatures("tnum").TextColor(p.ink).Width(90).Shrink(0).NoWrap().TextAlign(ui.End)
-				ui.Text(c, fmt.Sprintf(i18n.T("%d 连接", "%d conns"), a.Conns)).FontSize(12).TextColor(p.mute).MinWidth(60).Shrink(0).NoWrap()
+				ui.Text(c, fmtRate(a.Down)).FontSize(12).FontFeatures("tnum").TextColor(p.ink).Width(80).Shrink(0).NoWrap().TextAlign(ui.End)
+				ui.Text(c, fmt.Sprintf(i18n.T("%d 连接", "%d conns"), a.Conns)).FontSize(12).TextColor(p.mute).MinWidth(54).Shrink(0).NoWrap()
 				ui.Text(c, "›").FontSize(13).TextColor(p.mute).Shrink(0)
 			})
 		}
 		if len(apps) == 0 {
 			ui.Text(c, i18n.T("现在没有经过 Bowel 的连接", "No connections through Bowel right now")).FontSize(12.5).TextColor(p.mute).Padding(20, 0)
 		}
+		ui.Box(c).Height(22)
+		kicker(c, p, i18n.T("实时事件", "Live events"))
+		ui.Column(c.Key("events-x")).Gap(7).Margin(8, 0, 0, 0).Children(func() {
+			for i, ev := range u.events() {
+				u.eventLine(c, p, ev, i)
+			}
+		})
 	})
+	ui.Column(c).Padding(0, paneX, 14, paneX).Children(func() { u.eventsFoot(c, p) })
 }
 
 // ---- Events ----
@@ -3268,7 +3287,8 @@ func (u *UI) eventsFoot(c *ui.Context, p *pal) {
 			}
 			st = fmt.Sprintf(i18n.T("已暂停 · %d 条新事件", "Paused · %d new"), n)
 		}
-		ui.Text(c, st).FontSize(11).TextColor(p.mute).Grow(1).NoWrap().Shrink(1).MinWidth(0)
+		st = fmt.Sprintf(i18n.T("%d 个连接 · ", "%d connections · "), u.tick.Active) + st
+		ui.Text(c, st).FontSize(11).TextColor(p.mute).Grow(1).NoWrap().Shrink(1).MinWidth(0).MaxLines(1).Ellipsis("…")
 		label := i18n.T("暂停", "Pause")
 		if h.paused != nil {
 			label = i18n.T("继续", "Resume")
@@ -3282,37 +3302,6 @@ func (u *UI) eventsFoot(c *ui.Context, p *pal) {
 		})
 		link(c.Key("events-log"), p, i18n.T("完整日志 →", "Full log →"), func() { u.act.showLogs(); u.page = "activity" })
 	})
-}
-
-func (u *UI) eventsNormal(c *ui.Context, p *pal) {
-	pad(c, 14).Children(func() {
-		cellKicker(c, p, "events", i18n.T("刚刚", "Just now"))
-		evs := u.events()
-		ui.Column(c).Gap(5).Margin(8, 0, 0, 0).Grow(1).MinHeight(0).ClipY().Children(func() {
-			if len(evs) == 0 {
-				ui.Text(c, i18n.T("没有经过 Bowel 的流量", "No traffic through Bowel")).FontSize(11.5).TextColor(p.mute)
-			}
-			for i, ev := range evs {
-				if i >= 6 {
-					break
-				}
-				u.eventLine(c, p, ev, i)
-			}
-		})
-		u.eventsFoot(c, p)
-	})
-}
-
-func (u *UI) eventsExpanded(c *ui.Context, p *pal) {
-	u.detailHead(c, p, "events", i18n.T("刚刚", "Just now"), func() { detailTitle(c, p, i18n.T("实时事件", "Live events")) }, func() {
-		btn(c.Key("all-conns"), p, i18n.T("全部连接 →", "All connections →")).OnClick(func() { u.act.showAllConns(); u.page = "activity" })
-	})
-	scrollShares(ui.Scroll(c.Key("events-x")).Grow(1).Padding(8, paneX, 8, paneX).Gap(7), func() {
-		for i, ev := range u.events() {
-			u.eventLine(c, p, ev, i)
-		}
-	})
-	ui.Column(c).Padding(0, paneX, 14, paneX).Children(func() { u.eventsFoot(c, p) })
 }
 
 // rulesWord is "rule" or "rules" for n, in English; Chinese has no plural

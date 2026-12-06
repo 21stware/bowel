@@ -40,6 +40,24 @@ func TestDevnetSection(t *testing.T) {
 		t.Errorf("exports %s", u.snap.Dev.Exports)
 	}
 	shot(t, tt, "settings-devnet-full")
+
+	// The command is one line; a click into it selects all of it, so
+	// that ⌘C takes the whole command.
+	in, ok := tt.AccessByRole(ui.RoleTextField, "终端代理")
+	if !ok {
+		t.Fatal("no field for the command")
+	}
+	if in.Bounds.H > 40 {
+		t.Errorf("the command takes %.0f high: not one line", in.Bounds.H)
+	}
+	tt.ClickAt(in.Bounds.X+20, in.Bounds.Y+in.Bounds.H/2)
+	tt.Frame()
+	tt.Frame()
+	tt.Key(ui.Cmd, ui.KeyC)
+	tt.Frame()
+	if got := tt.Clipboard(); got != u.snap.Dev.Exports {
+		t.Errorf("a click and ⌘C copied %q, not the command %q", got, u.snap.Dev.Exports)
+	}
 }
 
 func TestTailscaleWord(t *testing.T) {
@@ -54,11 +72,13 @@ func TestTailscaleWord(t *testing.T) {
 	}
 }
 
-// TestMeshRow: the developer networks are the list's first item, fixed,
-// since their rules go before every group's; it says how Tailscale is and
-// opens 设置 > 开发者网络. 直连 no longer speaks of them.
+// TestMeshRow: the developer networks are a row of the 接管 cell on the
+// board, which says how Tailscale is and opens the cell at 设置's page
+// for them; the route list no longer has them, and 直连 no longer
+// speaks of them.
 func TestMeshRow(t *testing.T) {
 	u := routesFixture()
+	u.home.x = "" // the board
 	open := func() *ui.Tester {
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 		tt.Advance(time.Second)
@@ -70,23 +90,22 @@ func TestMeshRow(t *testing.T) {
 	u.snap.Dev.Env.Tailscale = devnet.Tailscale{Installed: true, State: "Running", Iface: "utun4",
 		Peers: []devnet.Peer{{Name: "mybox"}, {Name: "nas"}}}
 	tt := open()
-	if !hasTextPart(tt, "Tailscale 已连接 · 2 台设备") {
+	if !hasTextPart(tt, "已连接 · 2 台设备") {
 		t.Fatalf("no state: %q", tt.Texts())
 	}
-	dev, _ := tt.Find("开发者网络")
-	first, _ := tt.Find("拦截")
-	if dev.Y >= first.Y {
-		t.Errorf("the developer networks at %v, not above the first group at %v", dev, first)
-	}
-	shot(t, tt, "routes-developer-networks")
+	shot(t, tt, "board-developer-networks")
 	if err := tt.Click("开发者网络"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if u.set.opened != 1 || u.set.section != "devnet" {
-		t.Errorf("opened %d, section %q", u.set.opened, u.set.section)
+	tt.Advance(2 * time.Second)
+	if u.home.x != "takeover" || !tt.HasText("自动放行开发者网络") {
+		t.Errorf("the cell opened %q: %q", u.home.x, tt.Texts())
 	}
+	u.home.x = "routes"
 	tt = open()
+	if tt.HasText("开发者网络") && hasTextPart(tt, "总在最前") {
+		t.Errorf("the route list still has the developer networks: %q", tt.Texts())
+	}
 	if err := tt.Click("直连"); err != nil {
 		t.Fatal(err)
 	}
@@ -94,6 +113,7 @@ func TestMeshRow(t *testing.T) {
 	if hasTextPart(tt, "MagicDNS") {
 		t.Errorf("直连 still speaks of Tailscale: %q", tt.Texts())
 	}
+	u.home.x = ""
 
 	for want, c := range map[string]struct {
 		s  func(*settings.Settings)

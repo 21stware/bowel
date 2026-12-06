@@ -44,25 +44,26 @@ func TestHomeGateway(t *testing.T) {
 			t.Fatalf("board: %q", tt.Texts())
 		}
 		shot(t, tt, "gateway-home"+suffix)
-		u.home.x = "apps"
+		u.home.x = "takeover"
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-		shot(t, tt, "gateway-x-apps"+suffix)
+		shot(t, tt, "gateway-x-hero"+suffix)
 		// The card: the one address for both, the two warnings, and the
 		// way to the automatic step, which is in its dialog.
 		for _, w := range []string{"192.168.31.28", "网关和 DNS 都填", "让新设备自动接入 ›", "⚠ 地址由 DHCP 分配，可能会变：建议改成固定地址", "⚠ 这台 Mac 用 Wi‑Fi 上网，设备速度受 Wi‑Fi 影响"} {
 			if !tt.HasText(w) {
-				t.Fatalf("apps detail: no %q in %q", w, tt.Texts())
+				t.Fatalf("hero detail: no %q in %q", w, tt.Texts())
 			}
 		}
 		if tt.HasText("内网代理") {
 			t.Fatalf("the automatic step shows outside its dialog: %q", tt.Texts())
 		}
+		heroScrollTo(tt, "让新设备自动接入 ›")
 		if err := tt.Click("让新设备自动接入 ›"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
-		shot(t, tt, "gateway-x-apps-auto"+suffix)
+		shot(t, tt, "gateway-x-hero-auto"+suffix)
 		if !tt.HasText("内网代理") || !tt.HasText("DHCP 服务器 192.168.31.1") || !tt.HasText("重新检测") || !tt.HasText("手动的固定地址") {
 			t.Fatalf("auto dialog: %q", tt.Texts())
 		}
@@ -152,7 +153,7 @@ func TestSettingsGatewayLanguages(t *testing.T) {
 func TestGatewayAutoLine(t *testing.T) {
 	needGateway(t)
 	u := gatewayFixture()
-	u.home.x = "apps"
+	u.home.x = "takeover"
 	g := &u.snap.Takeover.Gateway
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	show := func(name string, want ...string) {
@@ -168,6 +169,7 @@ func TestGatewayAutoLine(t *testing.T) {
 	}
 	click := func(s string) {
 		t.Helper()
+		heroScrollTo(tt, s)
 		if err := tt.Click(s); err != nil {
 			t.Fatalf("%s: %v in %q", s, err, tt.Texts())
 		}
@@ -203,13 +205,12 @@ func TestGatewayAutoLine(t *testing.T) {
 	// So does turning the gateway off.
 	u.setGateway(true, func(string) {})
 	tt.Advance(time.Second)
-	// The expanded cell reads as one button to screen readers, so the
-	// switch is found beside the card's title, which grows up to it.
-	r, ok := tt.Find("网关模式")
+	heroScrollTo(tt, "网关模式")
+	sw, ok := tt.AccessByRole(ui.RoleSwitch, "网关模式")
 	if !ok {
 		t.Fatal("no gateway card")
 	}
-	tt.ClickAt(r.X+r.W+10+12, r.Y+r.H/2)
+	tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
 	show("ask-switch", "关闭后，从这里领到地址的设备会断网", "仍然关闭")
 	if u.gw.ask != "off" || !u.gw.dialog {
 		t.Fatalf("switch: ask %q, dialog %v", u.gw.ask, u.gw.dialog)
@@ -324,5 +325,23 @@ func needGateway(t *testing.T) {
 	t.Helper()
 	if !gatewaySupported() {
 		t.Skip("no gateway on this system")
+	}
+}
+
+// heroScrollTo scrolls the open hero until s is well inside it: the LAN's
+// cards are under the takeover's, and 连接's strip is under the hero.
+func heroScrollTo(tt *ui.Tester, s string) {
+	const h = 760 // the tests' window
+	for i := 0; i < 20; i++ {
+		r, ok := tt.Find(s)
+		if !ok || r.Y > 120 && r.Y+r.H < h-140 {
+			return
+		}
+		dy := float32(120)
+		if r.Y <= 120 {
+			dy = -120
+		}
+		tt.Scroll(300, 400, 0, dy)
+		tt.Advance(300 * time.Millisecond)
 	}
 }

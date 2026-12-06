@@ -48,11 +48,11 @@ func TestToolsInHero(t *testing.T) {
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	toolsShot(t, tt, "card")
-	if !tt.HasText("3 个开发工具未接入流量 ›") {
-		t.Error("the hero doesn't say how many are missing")
+	if !tt.HasText("3 个未接入流量") {
+		t.Error("开发者配置 doesn't say how many are missing")
 	}
 
-	u.home.x, u.home.toolsList = "hero", true
+	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	toolsShot(t, tt, "list")
@@ -114,7 +114,7 @@ func TestColimaButtonAsksTwice(t *testing.T) {
 	needTools(t)
 	u := fixtureUI()
 	u.snap.Tools = toolsFixture()
-	u.home.x, u.home.toolsList = "hero", true
+	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
 	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	if err := tt.Click("接入"); err != nil {
@@ -131,7 +131,7 @@ func TestShellRowCopies(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Tools = toolsFixture()
 	u.snap.Dev.Exports = "export a=1"
-	u.home.x, u.home.toolsList = "hero", true
+	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
 	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	if !tt.HasText("复制命令") {
@@ -187,7 +187,7 @@ func TestToolPreview(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Tools = toolsFixture()[5:] // Git SSH, not connected
 	u.snap.Tools = append([]devtools.Tool{{ID: devtools.Shell, State: devtools.On, Source: devtools.SourceOwn}}, u.snap.Tools...)
-	u.home.x, u.home.toolsList = "hero", true
+	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
 	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	if err := tt.Click("接入"); err != nil {
@@ -242,7 +242,7 @@ func TestColimaPreviewSaysRestart(t *testing.T) {
 	}
 	u := fixtureUI()
 	u.snap.Tools = toolsFixture()
-	u.home.x, u.home.toolsList = "hero", true
+	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
 	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	if err := tt.Click("接入"); err != nil {
@@ -274,7 +274,7 @@ func TestToolTestButton(t *testing.T) {
 		{ID: devtools.Langs, State: devtools.On, Source: devtools.SourceFollow},
 		{ID: devtools.GitSSH, State: devtools.On, Source: devtools.SourceBowel, Applied: devtools.AppliedProxy, Port: 7899, Guard: devtools.GuardAuto},
 	}
-	u.home.x, u.home.toolsList = "hero", true
+	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
 	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	if n := strings.Count(strings.Join(tt.Texts(), "\n"), "测试\n"); n != 1 && !tt.HasText("测试") {
@@ -315,7 +315,7 @@ func TestToolsFoot(t *testing.T) {
 		{ID: devtools.Shell, State: devtools.On, Source: devtools.SourceOwn},
 		{ID: devtools.GitSSH, State: devtools.Off, Source: devtools.SourceNone},
 	}
-	u.home.x, u.home.toolsList = "hero", true
+	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
 	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	for _, s := range []string{"没装的：Colima · Git · Go · pip · Homebrew", "在终端里撤销全部：", "bowel devtools off", "重新检测"} {
@@ -332,7 +332,7 @@ func TestToolsAndSourcesShots(t *testing.T) {
 		u := fixtureUI()
 		u.snap.Tools = toolsFixture()
 		u.snap.Sources = sourcesFixture(true)
-		u.home.x, u.home.toolsList, u.home.srcList, u.home.srcOpen = "hero", true, true, devtools.SourcePyPI
+		u.home.x, u.home.toolsList, u.home.srcList, u.home.srcOpen, u.home.goSec = "takeover", true, true, devtools.SourcePyPI, "tools"
 		tt := ui.NewTesterWith(u.view, 1060, 1000, ui.TesterOptions{Dark: dark})
 		tt.Advance(2 * time.Second)
 		tt.Scroll(300, 600, 0, 2000)

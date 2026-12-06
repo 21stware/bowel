@@ -41,7 +41,7 @@ func TestHomeBoard(t *testing.T) {
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		tt.Advance(time.Second)
 		shot(t, tt, "home"+suffix)
-		for _, id := range []string{"hero", "map", "routes", "apps", "events"} {
+		for _, id := range []string{"hero", "takeover", "map", "traffic", "routes", "apps"} {
 			u.home.x, u.home.sub = id, ""
 			tt.Frame()
 			tt.Advance(2 * time.Second)
@@ -104,20 +104,19 @@ func TestExitFitsItsCell(t *testing.T) {
 
 					_, rows := u.tracks("")
 					board := float32(sz[1]) - 50 // under the title bar
-					end := 50 + (board-2)*rows[0]/(rows[0]+rows[1]+rows[2])
+					var sum float32
+					for _, r := range rows {
+						sum += r
+					}
+					// 主控 is the first two rows; 接管, with TUN, is under it.
+					end := 50 + (board-4)*(rows[0]+rows[1])/sum + 1
+					btn, ok := tt.Find(i18n.T("换节点", "Change node"))
+					if !ok || btn.H < 12 || btn.Y+btn.H > end+.5 {
+						t.Errorf("%s: the buttons (%+v) run out of 主控, which ends at %.0f", at, btn, end)
+					}
 					tun, ok := tt.Find("TUN")
-					if !ok {
-						t.Fatalf("%s: no TUN among %q", at, tt.Texts())
-					}
-					if tun.H < 12 || tun.Y+tun.H > end+.5 {
-						t.Errorf("%s: TUN is at %.0f–%.0f in a cell that ends at %.0f", at, tun.Y, tun.Y+tun.H, end)
-					}
-					mode, ok := tt.Find(i18n.T("规则", "Rule"))
-					if !ok {
-						mode, ok = tt.Find(strings.ToUpper(i18n.T("规则", "Rule")))
-					}
-					if !ok || mode.Y+mode.H > tun.Y {
-						t.Errorf("%s: the modes (%+v) run into TUN (%+v)", at, mode, tun)
+					if !ok || tun.Y < end {
+						t.Errorf("%s: TUN (%+v) is not in 接管, under %.0f", at, tun, end)
 					}
 				}
 			}
@@ -132,7 +131,7 @@ func TestBoardStaysWhenOff(t *testing.T) {
 	u.snap.Takeover.On, u.snap.State = false, StateOff
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	for _, s := range []string{"未接管", "规则", "全局", "直连", "TUN", "分组策略", "谁在用", "刚刚"} {
+	for _, s := range []string{"未接管", "TUN", "局域网", "分组策略", "流量", "完整日志 →"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q on the board: %q", s, tt.Texts())
 		}
@@ -146,13 +145,17 @@ func TestBoardStaysWhenOff(t *testing.T) {
 	}
 }
 
-// Only the switch changes a way of taking over: a click on its name opens
-// the cell, and a click on the switch stays on the board.
+// 接管 turns it on and off; the ways under it are picked, not switched:
+// a press on either stays on the board, and a press on a row with no
+// control of its own opens the cell.
 func TestEntrySwitches(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	for _, label := range []string{"接管", "使用 TUN"} {
+	if _, ok := tt.AccessByRole(ui.RoleSwitch, "使用 TUN"); ok {
+		t.Error("TUN still has a switch of its own on the board")
+	}
+	for _, label := range []string{"接管", "TUN", "系统代理"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
@@ -161,12 +164,12 @@ func TestEntrySwitches(t *testing.T) {
 			t.Fatalf("%s opened cell %q", label, u.home.x)
 		}
 	}
-	if err := tt.Click("TUN"); err != nil {
+	if err := tt.Click("局域网"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.home.x != "hero" {
-		t.Errorf("the name opened %q", u.home.x)
+	if u.home.x != "takeover" {
+		t.Errorf("the LAN's name opened %q", u.home.x)
 	}
 }
 
@@ -799,7 +802,7 @@ func TestInactiveWindowFades(t *testing.T) {
 func TestHomeBackInPlace(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1061, 800)
-	labels := []string{"规则", "分组策略", "刚刚", "谁在用", "颜色 = 路由"}
+	labels := []string{"换节点", "分组策略", "完整日志 →", "流量", "最近 90 秒 · 颜色 = 路由"}
 	where := func() (out []ui.Rect) {
 		t.Helper()
 		for _, s := range labels {
@@ -819,7 +822,7 @@ func TestHomeBackInPlace(t *testing.T) {
 		t.Errorf("the board moved after the window opened:\n%v\n%v", opened, settled)
 	}
 	if low := settled[2]; low.Y < 800-736+500 {
-		t.Fatalf("the board doesn't use the window's height: 刚刚 at %v", low)
+		t.Fatalf("the board doesn't use the window's height: 完整日志 at %v", low)
 	}
 	u.page = "activity"
 	tt.Frame()
@@ -832,43 +835,38 @@ func TestHomeBackInPlace(t *testing.T) {
 	}
 }
 
-// On the system proxy alone, an app that ignores it never reaches bowel,
-// and the board has to say beside TUN's switch that TUN is what takes it.
-// The word about the one authorization gives way: the card and the system's
-// own prompt say that.
-func TestBoardSaysWhatTunIsForBesideItsSwitch(t *testing.T) {
-	const hint = "不认系统代理的应用要开它"
-	u := fixtureUI() // the system proxy in use, TUN never authorized
+// The board's ways say where the picked one stands: in use, waiting for
+// 接管, or both on, which the settings window set.
+func TestBoardWayLine(t *testing.T) {
+	u := fixtureUI() // the system proxy in use
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	if !tt.HasText(hint) {
-		t.Errorf("system proxy alone: no %q on the board: %q", hint, tt.Texts())
+	if !tt.HasText("生效中") {
+		t.Errorf("system proxy: no 生效中: %q", tt.Texts())
 	}
-
 	u.snap.Takeover.Tun = Entry{Wanted: true, Status: "on"}
 	tt.Frame()
 	tt.Advance(time.Second)
-	if tt.HasText(hint) {
-		t.Errorf("TUN in use: the board still says %q", hint)
+	if !tt.HasText("两个都开着 · 在设置里改") {
+		t.Errorf("both: %q", tt.Texts())
 	}
-
-	// Nothing taken over: the rows say where they stand, as before.
 	u.snap.Takeover.Tun = Entry{Status: "install"}
 	u.snap.Takeover.On, u.snap.State = false, StateOff
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	if tt.HasText(hint) || !tt.HasText("未使用 · 首次需要授权") {
-		t.Errorf("not taken over: TUN's row should say it needs authorizing once: %q", tt.Texts())
+	if !tt.HasText("接管后生效") {
+		t.Errorf("not taken over: %q", tt.Texts())
 	}
 }
 
-// The card doesn't explain what TUN takes: its title and switch say it.
+// Each way's row says what it takes: TUN names an app that ignores the
+// system proxy.
 func TestTakeoverCardNamesAnAppThatIgnoresTheSystemProxy(t *testing.T) {
 	u := fixtureUI()
-	u.home.x = "hero"
+	u.home.x = "takeover"
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	if tt.HasText("所有应用，包括不认系统代理的，比如 EA App") || !tt.HasText("TUN") {
+	if !tt.HasText("所有应用，包括不认系统代理的，比如 EA App") || !tt.HasText("TUN") {
 		t.Errorf("TUN's line in the card: %q", tt.Texts())
 	}
 }
