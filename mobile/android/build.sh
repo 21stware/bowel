@@ -22,7 +22,10 @@ here="$(cd "$(dirname "$0")" && pwd)"
 # The SDK Flutter builds with, whatever the shell's ANDROID_HOME says. A fresh
 # checkout, as in CI, has no local.properties yet and goes by ANDROID_HOME.
 props="$here/../flutter/android/local.properties"
-[ ! -f "$props" ] || ANDROID_HOME="$(sed -n 's/^sdk.dir=//p' "$props")"
+sdk=""
+[ ! -f "$props" ] || sdk="$(sed -n 's/^sdk.dir=//p' "$props")"
+# A local.properties that names only Flutter's SDK leaves ANDROID_HOME alone.
+[ -z "$sdk" ] || ANDROID_HOME="$sdk"
 export ANDROID_HOME ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
 
 app="$here/../flutter/android/app"
