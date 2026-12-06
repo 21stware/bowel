@@ -31,7 +31,7 @@ Map _node(String name, String provider, String providerName) => {
 
 final _calls = <(String, Map)>[];
 
-/// Whether the view has the composite node c1, landing 家宽 through 机场 A.
+/// Whether the view has the composite node c1, landing 家宽 through 服务商 A.
 bool _withComposite = false;
 
 /// What addComposite answers: null for done, or why not.
@@ -41,12 +41,12 @@ Map _view() => {
       'vpn': 'on',
       'mode': 'rule',
       'nodes': [
-        _node('东京 01', 'p1', '机场 A'),
-        _node('香港 02', 'p1', '机场 A'),
+        _node('东京 01', 'p1', '服务商 A'),
+        _node('香港 02', 'p1', '服务商 A'),
         if (_withComposite) _node('家宽', 'c1', '家宽'),
       ],
       'providers': [
-        {'id': 'p1', 'name': '机场 A', 'kind': 'subscription', 'nodes': 2, 'enabled': true, 'updated': 0},
+        {'id': 'p1', 'name': '服务商 A', 'kind': 'subscription', 'nodes': 2, 'enabled': true, 'updated': 0},
         if (_withComposite)
           {
             'id': 'c1',
@@ -55,7 +55,7 @@ Map _view() => {
             'nodes': 1,
             'enabled': true,
             'updated': 0,
-            'chain': {'landing': '家宽', 'landingKind': 'ss', 'entryFrom': 'p1', 'entryName': '机场 A', 'now': '东京 01'},
+            'chain': {'landing': '家宽', 'landingKind': 'ss', 'entryFrom': 'p1', 'entryName': '服务商 A', 'now': '东京 01'},
           },
       ],
       'routes': <Map>[],
@@ -64,7 +64,7 @@ Map _view() => {
 const _segments = [
   {
     'id': 'p1',
-    'name': '机场 A',
+    'name': '服务商 A',
     'subscription': true,
     'nodes': [
       {'name': '东京 01', 'display': '东京 01', 'type': 'ss', 'udp': true},
@@ -169,7 +169,7 @@ void main() {
     compositeSheet(app);
     await _settle(tester);
     expect(find.text('新建复合节点'), findsOneWidget);
-    expect(find.text('机场 A'), findsWidgets, reason: 'the first subscription is the entry');
+    expect(find.text('服务商 A'), findsWidgets, reason: 'the first subscription is the entry');
     expect(find.text('自动选最快的节点（推荐）'), findsOneWidget);
 
     await tester.enterText(_field, 'ss://YWVzLTEyOC1nY206eA==@192.0.2.9:8388#家宽');
@@ -196,7 +196,7 @@ void main() {
     compositeSheet(app);
     await _settle(tester);
     await _tapRow(tester, '落地从哪来');
-    await tester.tap(_inSheet('机场 A'));
+    await tester.tap(_inSheet('服务商 A'));
     await _settle(tester);
     expect(find.text('落地节点'), findsOneWidget);
     expect(_field, findsNothing);
@@ -213,7 +213,7 @@ void main() {
     final app = await _open(tester);
     await tester.tap(find.text('家宽').first);
     await _settle(tester);
-    expect(find.text('入口 机场 A · 自动最快 → 落地 家宽'), findsOneWidget);
+    expect(find.text('入口 服务商 A · 自动最快 → 落地 家宽'), findsOneWidget);
     expect(find.text('当前入口 · 东京 01'), findsOneWidget);
 
     await tester.tap(find.text('家宽').last);

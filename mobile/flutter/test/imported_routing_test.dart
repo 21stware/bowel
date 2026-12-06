@@ -27,7 +27,7 @@ Map _view() => {
       'providers': [
         {
           'id': 'p1',
-          'name': '机场 A',
+          'name': '服务商 A',
           'kind': 'subscription',
           'nodes': 2,
           'enabled': true,
@@ -36,7 +36,7 @@ Map _view() => {
         },
       ],
       'routes': <Map>[],
-      if (_inUse) 'imported': {'provider': 'p1', 'name': '机场 A', 'rules': 3, 'pausedRules': 1, 'pausedSets': 0, 'unused': <String>[]},
+      if (_inUse) 'imported': {'provider': 'p1', 'name': '服务商 A', 'rules': 3, 'pausedRules': 1, 'pausedSets': 0, 'unused': <String>[]},
     };
 
 Map _routing() => {
@@ -47,7 +47,7 @@ Map _routing() => {
       'kinds': <Map>[],
       'imported': {
         'provider': 'p1',
-        'name': '机场 A',
+        'name': '服务商 A',
         'rules': 3,
         'pausedRules': 1,
         'pausedSets': 2,

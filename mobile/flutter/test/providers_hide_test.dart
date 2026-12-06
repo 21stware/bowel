@@ -18,7 +18,7 @@ Map _node(String name) => {
       'name': '$name${_sep}p1',
       'display': name,
       'provider': 'p1',
-      'providerName': '机场 A',
+      'providerName': '服务商 A',
       'type': 'ss',
       'delay': 120,
       'where': {'country': 'JP', 'city': ''},
@@ -39,7 +39,7 @@ Map _view() => {
       'mode': 'rule',
       'nodes': [for (final n in _shown) _node(n)],
       'providers': [
-        {'id': 'p1', 'name': '机场 A', 'kind': 'subscription', 'nodes': _shown.length, 'enabled': true, 'updated': 0, if (_hidden.isNotEmpty) 'hidden': _hidden},
+        {'id': 'p1', 'name': '服务商 A', 'kind': 'subscription', 'nodes': _shown.length, 'enabled': true, 'updated': 0, if (_hidden.isNotEmpty) 'hidden': _hidden},
       ],
       'routes': <Map>[],
     };
@@ -127,7 +127,7 @@ void main() {
     await tester.pumpWidget(_host(app));
     await _settle(tester);
 
-    await tester.tap(find.text('机场 A').first);
+    await tester.tap(find.text('服务商 A').first);
     await _settle(tester);
     expect(find.text('东京 01'), findsOneWidget);
     expect(find.textContaining('已移除的节点'), findsNothing);
@@ -168,14 +168,14 @@ void main() {
     await _settle(tester);
     expect(_viewing['nodes'] ?? const [], isEmpty, reason: 'closed, it shows no node');
 
-    await tester.tap(find.text('机场 A').first);
+    await tester.tap(find.text('服务商 A').first);
     await _settle(tester);
     expect(_viewing['nodes'], unorderedEquals([
       {'node': '东京 01${_sep}p1', 'route': 'default'},
       {'node': '香港 02${_sep}p1', 'route': 'default'},
     ]));
 
-    await tester.tap(find.text('机场 A').first);
+    await tester.tap(find.text('服务商 A').first);
     await _settle(tester);
     expect(_viewing['nodes'], isEmpty);
   });
@@ -192,7 +192,7 @@ void main() {
       language = lang;
       await tester.pumpWidget(_host(app));
       await _settle(tester);
-      await tester.tap(find.text('机场 A').first);
+      await tester.tap(find.text('服务商 A').first);
       await _settle(tester);
       expect(find.text(tr('放回', 'Restore')), findsOneWidget);
       await tester.tap(find.text('香港 02'));

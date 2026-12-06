@@ -218,7 +218,7 @@ var settingTexts = map[string]settingText{
 	},
 	"nameserverPolicy": {
 		name:  words{"域名策略", "Nameserver policy"},
-		about: words{"域名=服务器，如 geosite:cn=223.5.5.5", "domain=server, as geosite:cn=223.5.5.5"},
+		about: words{"域名=服务器，如 +.corp.example=10.0.0.53", "domain=server, as +.corp.example=10.0.0.53"},
 	},
 	"fakeIpRange": {
 		name:  words{"Fake-IP 网段", "Fake-IP range"},

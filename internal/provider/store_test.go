@@ -57,7 +57,7 @@ func TestSubscriptionLifecycle(t *testing.T) {
 			t.Error("no User-Agent")
 		}
 		w.Header().Set("Subscription-Userinfo", "upload=1; download=2; total=10; expire=1798732800")
-		w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''%E6%9C%BA%E5%9C%BA%20A")
+		w.Header().Set("Content-Disposition", "attachment; filename*=UTF-8''%E6%9C%8D%E5%8A%A1%E5%95%86%20A")
 		_, _ = w.Write([]byte(body))
 	}))
 	defer srv.Close()
@@ -70,7 +70,7 @@ func TestSubscriptionLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Name != "机场 A" || p.Kind != Subscription || p.Usage == nil || p.Usage.Total != 10 || !p.Enabled || p.AutoUpdate != 12 {
+	if p.Name != "服务商 A" || p.Kind != Subscription || p.Usage == nil || p.Usage.Total != 10 || !p.Enabled || p.AutoUpdate != 12 {
 		t.Fatalf("added %+v", p)
 	}
 	if b, _ := os.ReadFile(s.Path(p.ID)); string(b) != body {

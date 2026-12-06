@@ -78,7 +78,7 @@ func actFixtureLogs() []LogLine {
 		{"info", "[TCP] Docker → registry-1.docker.io:443 命中 DOMAIN-SUFFIX(docker.io) → 开发[东京 01]"},
 		{"info", "[UDP] Zoom → zoom.us:8801 命中 GEOSITE(zoom) → 默认[香港 02]"},
 		{"debug", "[DNS] chatgpt.com → 104.18.32.47"},
-		{"warning", "机场 B 流量已用 94%"},
+		{"warning", "服务商 B 流量已用 94%"},
 		{"info", "[TCP] com.apple.WebKit.Networking → www.bilibili.com:443 命中 GEOSITE(cn) → 直连"},
 		{"error", "[TCP] Netflix → ipv4-c001-hkg001.1.oca.nflxvideo.net:443 connect failed: connection refused"},
 	}

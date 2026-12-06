@@ -15,7 +15,7 @@ const airNodes = "proxies:\n" +
 func compositeStore(t *testing.T) (*Store, Provider) {
 	t.Helper()
 	s, _ := Open(t.TempDir())
-	air, err := s.create(Provider{Kind: Subscription, Name: "机场", Enabled: true}, []byte(airNodes))
+	air, err := s.create(Provider{Kind: Subscription, Name: "服务商", Enabled: true}, []byte(airNodes))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +78,7 @@ func TestCompositeFollowsLanding(t *testing.T) {
 	}
 	s.SetEnabled(air.ID, false)
 	os.WriteFile(s.Path(home.ID), []byte("trojan://p@new.example:443#家"), 0o600)
-	if got := s.Problem(p.ID); !strings.Contains(got, "机场") {
+	if got := s.Problem(p.ID); !strings.Contains(got, "服务商") {
 		t.Errorf("an entry turned off: %q", got)
 	}
 	s.SetEnabled(air.ID, true)

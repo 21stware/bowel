@@ -523,22 +523,6 @@
     "zh-Hant": "docs/",
     "ja": "en/docs/"
   },
-  "赞助商": {
-    "zh-Hant": "贊助商",
-    "ja": "スポンサー"
-  },
-  "赞助 Bowel": {
-    "zh-Hant": "贊助 Bowel",
-    "ja": "Bowel のスポンサーになる"
-  },
-  "Bowel 的用户大多是开发者。赞助商的 logo 和介绍会放在这里和 GitHub 的 README 里，也可以给 Bowel 用户一个专属优惠码。": {
-    "zh-Hant": "Bowel 的使用者大多是開發者。贊助商的 logo 和介紹會放在這裡和 GitHub 的 README 裡，也可以給 Bowel 使用者一個專屬優惠碼。",
-    "ja": "Bowel のユーザーの多くは開発者です。スポンサーのロゴと紹介はこのページと GitHub の README に載り、Bowel ユーザー向けの専用クーポンコードも用意できます。"
-  },
-  "在 Telegram 上联系 @marchovis": {
-    "zh-Hant": "在 Telegram 上聯絡 @marchovis",
-    "ja": "Telegram で @marchovis に連絡する"
-  },
   "skins/": {
     "zh-Hant": "zh-tw/skins/",
     "ja": "ja/skins/"

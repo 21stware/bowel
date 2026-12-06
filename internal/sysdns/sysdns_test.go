@@ -135,3 +135,18 @@ func TestLocal(t *testing.T) {
 		t.Errorf("nothing known: %v", got)
 	}
 }
+
+// A service still holding the placeholder an earlier version set is held,
+// and those addresses are not taken for the network's own servers.
+func TestOlderPlaceholder(t *testing.T) {
+	old := []string{"223.5.5.5", "119.29.29.29"}
+	if !Is(old) || !Is(Placeholder) || Is([]string{"1.1.1.1", "8.8.8.8"}) {
+		t.Errorf("Is: older %v, current %v, a user's own %v", Is(old), Is(Placeholder), Is([]string{"1.1.1.1", "8.8.8.8"}))
+	}
+	if !Held(Service{Name: "Wi-Fi", Servers: old}) {
+		t.Error("a service with the older placeholder is not held")
+	}
+	if got := Usable(append(old, "9.9.9.9")); !slices.Equal(got, []string{"9.9.9.9"}) {
+		t.Errorf("Usable kept an older placeholder: %v", got)
+	}
+}

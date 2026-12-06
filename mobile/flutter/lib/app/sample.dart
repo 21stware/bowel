@@ -202,14 +202,14 @@ List<Node> nodes = _buildNodes();
 
 List<Node> _buildNodes() {
   final out = <Node>[
-    const Node('香港 03 IPLC', 'hk', '香港', '实测', 'Shadowsocks', '机场 A', 41, [9, 10, 9, 11, 10, 9, 10, 9, 10, 10]),
-    const Node('香港 02', 'hk', '香港', '实测', 'Trojan', '机场 A', 64, [5, 6, 4, 5, 3, 6, 5, 5, 6, 5]),
-    const Node('香港 01', 'hk', '香港', '按名称', 'Trojan', '机场 B', 72, [3, 4, 3, 4, 3, 3, 4, 3, 4, 4]),
-    Node('东京 01', 'jp', '东京', '实测', 'VMess', '机场 A', 118, _h(3)),
-    Node('新加坡 01', 'sg', '新加坡', '实测', 'Shadowsocks', '机场 A', 143, _h(3)),
+    const Node('香港 03 IPLC', 'hk', '香港', '实测', 'Shadowsocks', '服务商 A', 41, [9, 10, 9, 11, 10, 9, 10, 9, 10, 10]),
+    const Node('香港 02', 'hk', '香港', '实测', 'Trojan', '服务商 A', 64, [5, 6, 4, 5, 3, 6, 5, 5, 6, 5]),
+    const Node('香港 01', 'hk', '香港', '按名称', 'Trojan', '服务商 B', 72, [3, 4, 3, 4, 3, 3, 4, 3, 4, 4]),
+    Node('东京 01', 'jp', '东京', '实测', 'VMess', '服务商 A', 118, _h(3)),
+    Node('新加坡 01', 'sg', '新加坡', '实测', 'Shadowsocks', '服务商 A', 143, _h(3)),
     Node('洛杉矶 VPS', 'us', '洛杉矶', '实测', 'Hysteria2', '自建', 168, _h(3)),
     Node('Relay-7 专线', '', '', '未知', 'VLESS', '朋友分享的专线', 212, _h(3)),
-    Node('东京 02', 'jp', '东京', '按名称', 'VMess', '机场 B', 0, _h(2)),
+    Node('东京 02', 'jp', '东京', '按名称', 'VMess', '服务商 B', 0, _h(2)),
   ];
 
   var seed = 20261109;
@@ -243,7 +243,7 @@ List<Node> _buildNodes() {
   for (final (f, count, lines, base, spread) in c) {
     for (var i = 1; i <= count; i++) {
       final mark = i % 5 == 0 ? ' x1.5' : (i % 11 == 0 ? ' x2' : '');
-      add('机场 C', f, '${regions[f]} ${lines[i % lines.length]} ${nn(i)}$mark', protos[i % protos.length], base, spread);
+      add('服务商 C', f, '${regions[f]} ${lines[i % lines.length]} ${nn(i)}$mark', protos[i % protos.length], base, spread);
     }
   }
   const d = [
@@ -258,12 +258,12 @@ List<Node> _buildNodes() {
   ];
   for (final (f, count, stem, base, spread) in d) {
     for (var i = 1; i <= count; i++) {
-      add('机场 D', f, '$stem-${nn(i)}', 'Trojan', base, spread);
+      add('服务商 D', f, '$stem-${nn(i)}', 'Trojan', base, spread);
     }
   }
   // subscriptions often smuggle their account info in as fake nodes
   for (final n in const ['剩余流量：110.0 GB', '套餐到期：2027-01-12']) {
-    out.add(Node(n, '', '', '未知', 'Shadowsocks', '机场 D', 0, _h(2)));
+    out.add(Node(n, '', '', '未知', 'Shadowsocks', '服务商 D', 0, _h(2)));
   }
   return out;
 }
@@ -377,17 +377,17 @@ List<Conn> conns = const [
 List<(String, String, String)> logs = const [
   ('38:27', 'warn', '连接 x.com 失败：节点超时'),
   ('38:21', 'info', '流媒体 自动切换到 新加坡 01'),
-  ('38:02', 'info', 'Provider 机场 A 已更新，18 个节点'),
+  ('38:02', 'info', 'Provider 服务商 A 已更新，18 个节点'),
   ('37:48', 'warn', '东京 02 测速超时'),
   ('36:15', 'info', '配置已重新加载'),
   ('36:14', 'info', '内核已启动'),
 ];
 
 List<ProviderInfo> providers = const [
-  ProviderInfo(name: '机场 C', kind: '订阅', long: true, used: 41, usage: '已用 412 GB / 1000 GB', expires: '2027-06-30 到期', updated: '刚刚更新'),
-  ProviderInfo(name: '机场 D', kind: '订阅', long: true, used: 78, usage: '已用 390 GB / 500 GB', expires: '2027-01-12 到期', updated: '3 小时前更新'),
-  ProviderInfo(name: '机场 A', kind: '订阅', nodes: 18, used: 62, usage: '已用 186 GB / 300 GB', expires: '2027-03-01 到期', updated: '2 小时前更新', tones: [1, 1, 1, 1, 1, 1, 2, 2, 2, 3]),
-  ProviderInfo(name: '机场 B', kind: '订阅', nodes: 12, used: 94, usage: '已用 94 GB / 100 GB', expires: '4 天后到期', updated: '昨天更新', tones: [1, 1, 2, 2, 2, 3, 3, 0], warn: '流量快用完，4 天后到期'),
+  ProviderInfo(name: '服务商 C', kind: '订阅', long: true, used: 41, usage: '已用 412 GB / 1000 GB', expires: '2027-06-30 到期', updated: '刚刚更新'),
+  ProviderInfo(name: '服务商 D', kind: '订阅', long: true, used: 78, usage: '已用 390 GB / 500 GB', expires: '2027-01-12 到期', updated: '3 小时前更新'),
+  ProviderInfo(name: '服务商 A', kind: '订阅', nodes: 18, used: 62, usage: '已用 186 GB / 300 GB', expires: '2027-03-01 到期', updated: '2 小时前更新', tones: [1, 1, 1, 1, 1, 1, 2, 2, 2, 3]),
+  ProviderInfo(name: '服务商 B', kind: '订阅', nodes: 12, used: 94, usage: '已用 94 GB / 100 GB', expires: '4 天后到期', updated: '昨天更新', tones: [1, 1, 2, 2, 2, 3, 3, 0], warn: '流量快用完，4 天后到期'),
   ProviderInfo(name: '自建 洛杉矶 VPS', kind: '节点链接', nodes: 1, updated: '本机添加', tones: [2]),
   ProviderInfo(name: '朋友分享的专线', kind: '节点链接', nodes: 1, updated: '本机添加', tones: [3]),
 ];

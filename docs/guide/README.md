@@ -14,7 +14,7 @@ They are also on the website, at [bowel.dev/en/docs/](https://bowel.dev/en/docs/
 - [Settings reference](settings.md): what each setting in the Settings window does, its default and its mihomo key, and which ones Android has
 - [Mesh networks and VPNs](headscale.md): using Bowel alongside Tailscale, WireGuard, ZeroTier, EasyTier and company VPNs, Android's built-in Tailscale node on a self-hosted Headscale, and WireGuard as a node
 - [Android](android.md): the system VPN and always-on VPN, the Quick Settings tile, apps that skip Bowel, TV boxes and setting them up from a phone, backup to a file or WebDAV, where things are
-- [Proxy chains (composite nodes)](chain.md): going in by an entry node and out by a landing node, such as an airport node in front of your own home line or VPS; UDP, what a broken chain says, `dialer-proxy` in your own config
+- [Proxy chains (composite nodes)](chain.md): going in by an entry node and out by a landing node, such as a subscription's node in front of your own home line or VPS; UDP, what a broken chain says, `dialer-proxy` in your own config
 - [Sharing and links](share.md): sharing a provider, the subscription and node links Bowel understands, other clients' install links, `bowel://` links
 - [Known limits](limits.md): what each platform lacks, how far each is tested, TUN's authorization, what an imported config doesn't bring
 - [Questions](faq.md): moving from another Clash client, protocols, the order of route groups, DNS for nodes, the traffic tests use, no network after takeover goes off, data, the license
