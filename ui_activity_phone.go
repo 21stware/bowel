@@ -103,17 +103,25 @@ func (u *UI) actPhoneConnSrc() *actSrc {
 // traffic, and the result's line (how many, 全部断开 or 导出, 清除筛选).
 func (u *UI) actPhoneHead(c *ui.Context, p *pal, result func()) {
 	a := &u.act
-	ui.Column(c).Padding(8, actPhonePad, 0, actPhonePad).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
+	ui.Column(c).Padding(0, actPhonePad, 0, actPhonePad).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).MinHeight(40).Children(func() {
-			disp(ui.Text(c, i18n.T("活动", "Activity")), p).FontSize(24).FontWeight(700).TextColor(p.ink).NoWrap().Role(ui.RoleHeading)
+			// The tabs' one title: as big, and as high, as 提供商's and 设置's.
+			phoneTitle(c, p, i18n.T("活动", "Activity")).Padding(space3, 0, space1, 0).NoWrap()
 			ui.Spacer(c)
 			if n := a.newErrors(); n > 0 && !a.logTab {
 				label := fmt.Sprintf(i18n.T("%d 条错误", "%d errors"), n)
 				e := ui.ButtonBase(c.Key("errors")).Row().Gap(6).AlignItems(ui.Center).Shrink(0).MinHeight(36).
 					Label(i18n.T("打开日志，只看错误", "Open the log, errors only")).OnClick(a.showErrors)
-				e.Children(func() {
+				// A chip, tinted with the signal's color: a thing to tap, not a link.
+				chip := ui.Row(c).Gap(6).AlignItems(ui.Center).Height(30).Padding(0, 8, 0, 10).Radius(p.r(9999)).
+					Background(p.paper.Mix(p.signal, .12))
+				if e.Pressed() {
+					chip.Background(p.paper.Mix(p.signal, .2))
+				}
+				chip.Children(func() {
 					ui.Box(c).Size(6, 6).Radius(p.r(3)).Background(p.signal)
-					ui.Text(c, label).FontSize(13).FontWeight(600).Underline().TextColor(p.signal).NoWrap()
+					ui.Text(c, label).FontSize(13).FontWeight(600).FontFeatures("tnum").TextColor(p.signal).NoWrap()
+					phoneChevron(c, p.signal, false).Size(12, 12)
 				})
 			}
 		})
@@ -476,8 +484,8 @@ func (u *UI) actPhoneConns(c *ui.Context, p *pal) {
 	})
 }
 
-// actPhoneConnRow is a connection in two lines: the host and the rule it
-// matched; the route and exit, and its traffic. A tap opens its sheet.
+// actPhoneConnRow is a connection in two lines: the host and its traffic;
+// the route and exit, and the rule it matched. A tap opens its sheet.
 func (u *UI) actPhoneConnRow(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 	a := &u.act
 	id := cn.ID
@@ -512,7 +520,20 @@ func (u *UI) actPhoneConnRow(c *ui.Context, p *pal, cn Conn, devs map[string]str
 			}
 			actClip(ui.RichText(c, ui.Span{Text: host, Size: 15, Weight: 600, Color: hostCol}, ui.Span{Text: fmt.Sprintf(":%d", cn.Port), Size: 12, Color: p.mute})).
 				Grow(1).Shrink(1).Basis(0).MinWidth(0)
-			actClip(ui.Text(c, u.actRuleWord(cn)).FontSize(12).TextColor(p.mute)).Shrink(1).MinWidth(0).MaxWidth(150)
+			// What it moves, by the host: the number the eye looks for.
+			var right string
+			col := ink2
+			switch {
+			case cn.Status == "failed":
+				right, col = i18n.T("失败", "Failed"), p.signal
+			case cn.Status == "blocked":
+				right, col = i18n.T("已拦截", "Blocked"), p.warn
+			case cn.Status == "active" && cn.DownRate+cn.UpRate > 0:
+				right, col = fmtRate(cn.DownRate+cn.UpRate), ink
+			default:
+				right = "↓ " + fmtBytes(cn.Down) + " ↑ " + fmtBytes(cn.Up)
+			}
+			ui.Text(c, right).FontSize(14).FontWeight(600).FontFeatures("tnum").TextColor(col).NoWrap().Shrink(0)
 		})
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(0, 0, 0, 15).Children(func() {
 			swatch(c, p.routeColor(cn.Route), 8).Shrink(0)
@@ -530,20 +551,9 @@ func (u *UI) actPhoneConnRow(c *ui.Context, p *pal, cn Conn, devs map[string]str
 			} else if cn.Node != "" || !u.route(cn.Route).Direct {
 				spans = append(spans, ui.Span{Text: " · " + actNode(cn), Size: 13, Color: ink2})
 			}
-			actClip(ui.RichText(c, spans...)).Grow(1).Shrink(1).Basis(0).MinWidth(0)
-			var right string
-			col := ink2
-			switch {
-			case cn.Status == "failed":
-				right, col = i18n.T("失败", "Failed"), p.signal
-			case cn.Status == "blocked":
-				right, col = i18n.T("已拦截", "Blocked"), p.warn
-			case cn.Status == "active" && cn.DownRate+cn.UpRate > 0:
-				right, col = fmtRate(cn.DownRate+cn.UpRate), ink
-			default:
-				right = "↓ " + fmtBytes(cn.Down) + " ↑ " + fmtBytes(cn.Up)
-			}
-			ui.Text(c, right).FontSize(13).FontFeatures("tnum").TextColor(col).NoWrap().Shrink(0)
+			actClip(ui.RichText(c, spans...)).Shrink(1).MinWidth(0)
+			// The rule it matched, quieter, after where it went.
+			actClip(ui.Text(c, u.actRuleWord(cn)).FontSize(12).TextColor(p.mute)).Grow(1).Shrink(2).Basis(0).MinWidth(0).TextAlign(ui.End)
 		})
 	})
 }

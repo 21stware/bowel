@@ -550,7 +550,7 @@ func (u *UI) provMulti(c *ui.Context, p *pal, key, allWord string, total int, op
 	b := ui.ButtonBase(c.Key(key)).Row().Gap(6).AlignItems(ui.Center).Padding(5, 9).Radius(p.r(8)).Background(p.card).Border(1, p.hair).Label(allWord).Shrink(1).MinWidth(0)
 	fs := float32(12)
 	if onPhone(c) { // a finger's height, as the page's other controls (provPhoneH)
-		b.Height(provPhoneH).Padding(0, 12)
+		b.Height(provChipH).Padding(0, 12).Radius(p.r(9999)).Shrink(0)
 		fs = 14
 	}
 	if len(picked) > 0 {

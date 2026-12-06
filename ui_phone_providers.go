@@ -45,6 +45,14 @@ func (u *UI) provPhoneList(c *ui.Context, p *pal) {
 					u.provPhoneItem(c, p, pv)
 				}
 			}
+			// With other sections under it, the first has its title too.
+			if len(main) > 0 && len(local)+len(off) > 0 {
+				word := i18n.T("订阅", "Subscriptions")
+				if slices.ContainsFunc(main, func(pv ProviderView) bool { return pv.Kind != "subscription" }) {
+					word = i18n.T("订阅和配置文件", "Subscriptions and files")
+				}
+				phoneSec(c, p, word).Padding(space2, phoneX, 4, phoneX)
+			}
 			list(main)
 			if len(local) > 0 {
 				phoneSec(c, p, i18n.T("本地节点", "Local nodes"))
@@ -526,40 +534,42 @@ func (u *UI) provPhoneNodes(c *ui.Context, p *pal, pv ProviderView, nodes []Node
 		if in.Focused() {
 			in.BorderColor(p.ink)
 		}
-		ui.Row(c).Wrap().Gap(space2).AlignItems(ui.Center).Children(func() {
-			var stOpts []provOpt
-			for _, st := range provStates {
-				if st == stUntested && counts.untested == 0 && !pr.states[st] {
-					continue
+		// The four choices on one line that scrolls sideways, as chips:
+		// on two lines of boxes they stood taller than the nodes' head.
+		ui.ScrollHorizontal(c.Key("chips")).Margin(0, -phoneX).Children(func() {
+			ui.Row(c).Gap(space2).AlignItems(ui.Center).Padding(0, phoneX).Children(func() {
+				var stOpts []provOpt
+				for _, st := range provStates {
+					if st == stUntested && counts.untested == 0 && !pr.states[st] {
+						continue
+					}
+					stOpts = append(stOpts, provOpt{key: st, word: provStateWord(st), count: counts.of(st), mark: func() { provDot(c, p, st) }})
 				}
-				stOpts = append(stOpts, provOpt{key: st, word: provStateWord(st), count: counts.of(st), mark: func() { provDot(c, p, st) }})
-			}
-			u.provMulti(c, p, "states", i18n.T("全部状态", "All states"), counts.total()+counts.off, &pr.stOpen, &pr.states, stOpts)
-			if len(regionOrder) > 1 {
-				var rgOpts []provOpt
-				for _, cc := range regionOrder {
-					rgOpts = append(rgOpts, provOpt{key: cc, word: provRegionName(cc), count: regions[cc], mark: func() { flagBadge(c, p, provFlagOf(cc), 14) }})
+				u.provMulti(c, p, "states", i18n.T("全部状态", "All states"), counts.total()+counts.off, &pr.stOpen, &pr.states, stOpts)
+				if len(regionOrder) > 1 {
+					var rgOpts []provOpt
+					for _, cc := range regionOrder {
+						rgOpts = append(rgOpts, provOpt{key: cc, word: provRegionName(cc), count: regions[cc], mark: func() { flagBadge(c, p, provFlagOf(cc), 14) }})
+					}
+					u.provMulti(c, p, "regions", i18n.T("全部地区", "All regions"), -1, &pr.regOpen, &pr.regions, rgOpts)
 				}
-				u.provMulti(c, p, "regions", i18n.T("全部地区", "All regions"), -1, &pr.regOpen, &pr.regions, rgOpts)
-			}
-			if len(pr.states) > 0 || len(pr.regions) > 0 || pr.q != "" {
-				link(c.Key("clear"), p, i18n.T("清除", "Clear"), func() { pr.states, pr.regions, pr.q = nil, nil, "" })
-			}
-		})
-		ui.Row(c).Wrap().Gap(space2).AlignItems(ui.Center).Children(func() {
-			groups := []string{"", "place", "proto", "ms"}
-			gl := provGroupWords()
-			if len(gl) == len(groups) {
-				provPhonePill(c, p, "group", i18n.T("分组", "Group"), gl, max(0, slices.Index(groups, pr.group)), func(i int) { pr.group = groups[i] })
-			} else {
-				u.provGroupSelect(c, p)
-			}
-			sorts := []string{"", "name", "place", "delay", "ping", "proto", "hist", "use"}
-			sl := []string{i18n.T("来源顺序", "Source order"), i18n.T("节点名", "Name"), i18n.T("出口位置", "Exit location"), i18n.T("延迟", "Delay"), "Ping", i18n.T("协议", "Protocol"), i18n.T("最近 12 次", "Last 12"), i18n.T("正在用", "In use by")}
-			provPhonePill(c, p, "sort", i18n.T("排序", "Sort"), sl, max(0, slices.Index(sorts, pr.sortCol)), func(i int) {
-				pr.sortCol, pr.sortDir = sorts[i], 1
-				if sorts[i] == "" {
-					pr.sortDir = 0
+				groups := []string{"", "place", "proto", "ms"}
+				gl := provGroupWords()
+				if len(gl) == len(groups) {
+					provPhonePill(c, p, "group", i18n.T("分组", "Group"), gl, max(0, slices.Index(groups, pr.group)), func(i int) { pr.group = groups[i] })
+				} else {
+					u.provGroupSelect(c, p)
+				}
+				sorts := []string{"", "name", "place", "delay", "ping", "proto", "hist", "use"}
+				sl := []string{i18n.T("来源顺序", "Source order"), i18n.T("节点名", "Name"), i18n.T("出口位置", "Exit location"), i18n.T("延迟", "Delay"), "Ping", i18n.T("协议", "Protocol"), i18n.T("最近 12 次", "Last 12"), i18n.T("正在用", "In use by")}
+				provPhonePill(c, p, "sort", i18n.T("排序", "Sort"), sl, max(0, slices.Index(sorts, pr.sortCol)), func(i int) {
+					pr.sortCol, pr.sortDir = sorts[i], 1
+					if sorts[i] == "" {
+						pr.sortDir = 0
+					}
+				})
+				if len(pr.states) > 0 || len(pr.regions) > 0 || pr.q != "" {
+					link(c.Key("clear"), p, i18n.T("清除", "Clear"), func() { pr.states, pr.regions, pr.q = nil, nil, "" })
 				}
 			})
 		})
@@ -701,6 +711,10 @@ func (u *UI) provUsed(node string) bool {
 // desktop's look, a finger's height.
 const provPhoneH = 40
 
+// provChipH is the filter's chips under the field: lower than a button,
+// still a finger's height with the line's gaps.
+const provChipH = 36
+
 // provPhoneBtn is the desktop's provBtn at a finger's height; menu adds
 // its chevron, as the desktop's 测速 and 更多 have.
 func provPhoneBtn(c *ui.Context, p *pal, label string, menu bool) ui.Element {
@@ -724,7 +738,7 @@ func provPhonePill(c *ui.Context, p *pal, key, title string, labels []string, se
 	if sel >= 0 && sel < len(labels) {
 		cur = labels[sel]
 	}
-	b := ui.ButtonBase(c.Key(key)).Row().Gap(6).AlignItems(ui.Center).Height(provPhoneH).Padding(0, 12).Radius(p.r(8)).Border(1, p.hair2).Background(p.card).
+	b := ui.ButtonBase(c.Key(key)).Row().Gap(6).AlignItems(ui.Center).Height(provChipH).Padding(0, 12).Radius(p.r(9999)).Border(1, p.hair).Background(p.card).
 		Label(title + ", " + cur).Shrink(0)
 	if b.Pressed() || *open {
 		b.BorderColor(p.ink)

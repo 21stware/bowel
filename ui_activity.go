@@ -982,11 +982,15 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 				})
 			}
 			actions := func() {
-				var acts ui.Element
+				var acts func(func())
 				if phone {
-					acts = ui.Row(c).Wrap().Gap(8)
+					// One line that scrolls sideways: wrapped, the last button
+					// sat alone on a second line.
+					acts = func(body func()) {
+						ui.ScrollHorizontal(c.Key("acts")).Children(func() { ui.Row(c).Gap(8).AlignItems(ui.Center).Children(body) })
+					}
 				} else {
-					acts = ui.Column(c).Gap(6).MinWidth(96).Shrink(0)
+					acts = func(body func()) { ui.Column(c).Gap(6).MinWidth(96).Shrink(0).Children(body) }
 				}
 				// leave is what a button that shows another list does on a
 				// phone too: the sheet goes, so the list is in sight.
@@ -995,7 +999,7 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 						a.open = ""
 					}
 				}
-				acts.Children(func() {
+				acts(func() {
 					if cn.Status == "active" {
 						b := ui.ButtonBase(c.Key("kill")).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair).OnClick(func() { a.close(u, []string{cn.ID}) })
 						if b.Hovered() {

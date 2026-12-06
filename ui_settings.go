@@ -1406,7 +1406,10 @@ func (u *UI) optList(c *ui.Context, p *pal, key, label string, saved []string, c
 		f.list, f.base = slices.Clone(saved), slices.Clone(saved)
 	}
 	// The field edits f.list between frames; a difference is an edit.
-	ui.TokenField(c.Key(key), &f.list, nil).Label(label).Grow(1).Basis(0).MinWidth(0).FontSize(12.5)
+	tf := ui.TokenField(c.Key(key), &f.list, nil).Label(label).Grow(1).Basis(0).MinWidth(0).FontSize(12.5)
+	if onPhone(c) { // a finger's height, as optText's, and a word on how to add
+		tf.MinHeight(phoneTap).FontSize(15).Radius(p.r(10)).Placeholder(i18n.T("输入后按回车添加", "Type, then Enter to add"))
+	}
 	if !slices.Equal(f.list, f.base) {
 		var clean []string
 		for _, e := range f.list {
