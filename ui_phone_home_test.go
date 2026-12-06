@@ -224,8 +224,15 @@ func TestPhoneHeroGroup(t *testing.T) {
 	if u.phoneHeroRoute() != routes.Default {
 		t.Errorf("global shows %q", u.phoneHeroRoute())
 	}
-	if !tt.HasText("全局模式 · 所有流量走这里") || tt.HasText("换「AI 服务」") || !tt.HasText("换节点") {
+	// 换节点 is a round button by the exit, its label naming the group.
+	if !tt.HasText("全局模式 · 所有流量走这里") || hasTextPart(tt, "换「AI 服务」") || !tt.HasText("换「其他流量」的节点") {
 		t.Errorf("global mode: %q", tt.Texts())
+	}
+	// The name has the line; the button by it is no wider than a finger.
+	if name, ok := tt.Find("香港 03 IPLC"); ok {
+		if b, _ := tt.Find("换「其他流量」的节点"); b.W > phoneTap || name.W < 150 {
+			t.Errorf("the exit's name %v, its button %v", name, b)
+		}
 	}
 	u.phone.heroPick = true
 	actPhoneSettle(tt)
@@ -236,7 +243,7 @@ func TestPhoneHeroGroup(t *testing.T) {
 	u.snap.Mode = "direct"
 	actPhoneSettle(tt)
 	shot(t, tt, "phone-hero-direct")
-	if tt.HasText("换节点") || tt.HasText("换「AI 服务」") || !tt.HasText("直连模式 · 所有流量不经过节点") {
+	if hasTextPart(tt, "的节点") || !tt.HasText("直连模式 · 所有流量不经过节点") {
 		t.Errorf("direct mode still offers a node change")
 	}
 }
@@ -371,10 +378,29 @@ func TestPhoneCellsInPlace(t *testing.T) {
 	if !u.phoneTakesBack() {
 		t.Error("back has nothing to do")
 	}
+	// Back goes to the list it came from, then folds the cell.
+	if err := tt.Click("返回分组列表"); err != nil {
+		t.Fatal(err)
+	}
+	actPhoneSettle(tt)
+	if u.home.x != "routes" || u.home.sub != "" || !tt.HasText("按顺序匹配") {
+		t.Errorf("back from a group of the list: x %q sub %q", u.home.x, u.home.sub)
+	}
 	u.phoneEscape()
 	actPhoneSettle(tt)
 	if u.home.x != "" {
 		t.Errorf("back left %q open", u.home.x)
+	}
+	// From 换节点, back goes to the controls at once.
+	u.phoneOpenCell("routes", "ai")
+	actPhoneSettle(tt)
+	if !tt.HasText("返回主控") {
+		t.Errorf("换节点's group has no back to the controls: %q", tt.Texts())
+	}
+	u.phoneEscape()
+	actPhoneSettle(tt)
+	if u.home.x != "" {
+		t.Errorf("back from 换节点's group left %q open", u.home.x)
 	}
 
 	// 谁在用: an app's row opens in place.

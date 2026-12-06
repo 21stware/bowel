@@ -45,6 +45,7 @@ func (u *UI) phoneOpenCell(id, sub string) {
 	u.phoneExpand(id)
 	if id == "routes" && sub != "" {
 		u.openGroup(sub)
+		u.phone.groupDirect = true
 	}
 }
 
@@ -52,7 +53,7 @@ func (u *UI) phoneOpenCell(id, sub string) {
 func (u *UI) phoneExpand(id string) {
 	h := &u.home
 	h.x, h.sub, h.query, h.region = id, "", "", ""
-	u.phone.row, u.phone.dragging = "", false
+	u.phone.row, u.phone.dragging, u.phone.groupDirect = "", false, false
 	u.phoneSyncCell()
 }
 
@@ -373,18 +374,9 @@ func (u *UI) phoneHeroNormal(c *ui.Context, p *pal) {
 				u.phoneIssueChip(c, p)
 				u.phoneModeChip(c, p)
 			})
-			// The exit: its name and its delay, large; a press anywhere on
-			// it changes the node, which the line under the name says.
-			swap, swapLabel, swapName := u.phoneSwap(rid)
-			row := ui.ButtonBase(c.Key("pick-node")).Row().MinHeight(68).Padding(space2, space3).Margin(0, -space3).Gap(space3).
-				AlignItems(ui.Center).Radius(p.r(12))
-			if swap {
-				row.Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), swapName)).OnClick(func() { u.phoneOpenCell("routes", rid) })
-				if row.Pressed() {
-					row.Background(p.hair2)
-				}
-			}
-			row.Children(func() {
+			// The exit: its name, large, its delay under it, and on its
+			// right 换节点, the one press that changes the node.
+			ui.Row(c).MinHeight(76).Padding(space1, 0, space2, 0).Gap(space3).AlignItems(ui.Center).Children(func() {
 				col := p.ink
 				if bad {
 					col = p.signal
@@ -396,34 +388,33 @@ func (u *UI) phoneHeroNormal(c *ui.Context, p *pal) {
 					// controls show: it flies between them (share).
 					u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
 						text := func() {
-							shimmer(disp(ui.Text(c, headline), p).FontSize(26).FontWeight(700).LetterSpacing(-.4).TextColor(col).SingleLine().Ellipsis("…").Grow(1).Shrink(1).Basis(0).MinWidth(0), u.pending("node:"+rid), p)
+							shimmer(disp(ui.Text(c, headline), p).FontSize(phoneExitSize).FontWeight(700).LetterSpacing(-.5).TextColor(col).SingleLine().Ellipsis("…").Grow(1).Shrink(1).Basis(0).MinWidth(0), u.pending("node:"+rid), p)
 						}
 						if ok {
-							return flagged(c, p, ex, 26, text)
+							return flagged(c, p, ex, phoneExitSize, text)
 						}
 						return ui.Row(c).Children(text)
 					}).Shrink(1).MinWidth(0)
-					if swap {
-						ui.Text(c, swapLabel).FontSize(13).FontWeight(500).TextColor(p.mute).SingleLine().Ellipsis("…")
+					if ok && ex.Tested {
+						if p.timedOut(ex.Delay, ex.Tested) {
+							failTag(c, p, fmtDelay(ex), 14).AlignSelf(ui.Start)
+						} else {
+							ui.RichText(c, ui.Span{Text: fmt.Sprint(ex.Delay), Size: 17, Weight: 700, Color: delayColor(p, ex.Delay, ex.Tested)},
+								ui.Span{Text: " ms", Size: 13, Color: p.mute}).FontFeatures("tnum").NoWrap()
+						}
 					}
 				})
-				if ok && ex.Tested {
-					if p.timedOut(ex.Delay, ex.Tested) {
-						failTag(c, p, fmtDelay(ex), 14)
-					} else {
-						ui.RichText(c, ui.Span{Text: fmt.Sprint(ex.Delay), Size: 22, Weight: 700, Color: delayColor(p, ex.Delay, ex.Tested)},
-							ui.Span{Text: " ms", Size: 13, Color: p.mute}).FontFeatures("tnum").NoWrap()
-					}
-				}
-				if swap {
-					phoneChevron(c, p.faint, false)
-				}
+				u.phoneSwapIcon(c, p, rid)
 			})
 		})
 		u.phoneMasterRow(c, p)
 		u.phoneTunRow(c, p)
 	})
 }
+
+// phoneExitSize is the exit's name on the phone's controls: the cell's
+// one big thing.
+const phoneExitSize = 32
 
 // phoneModeChip is the mode, on the controls' first line: a press opens
 // the three with what each does (phoneModeSheet). The mode is changed
@@ -529,6 +520,29 @@ func (u *UI) phoneSwapButton(c *ui.Context, p *pal, rid string) {
 	phoneBtnSmall(c.Key("pick-node"), p, label).Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), name)).
 		OnClick(func() { u.phoneOpenCell("routes", rid) })
 }
+
+// phoneSwapIcon is 换节点 by the exit on the controls: a round button with
+// the swap mark, which leaves the name its line in any language; its
+// label says what it does.
+func (u *UI) phoneSwapIcon(c *ui.Context, p *pal, rid string) {
+	swap, _, name := u.phoneSwap(rid)
+	if !swap {
+		return
+	}
+	b := ui.ButtonBase(c.Key("pick-node")).Size(phoneTap, phoneTap).Shrink(0).Radius(p.r(phoneTap/2)).Border(1, p.hair).
+		AlignItems(ui.Center).Justify(ui.Center).Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), name)).
+		OnClick(func() { u.phoneOpenCell("routes", rid) })
+	if b.Pressed() {
+		b.Background(p.hair2)
+	}
+	b.Children(func() {
+		adorn(c, p, "round-button", p.r(phoneTap/2))
+		ui.Icon(c, phoneSwapMark).Size(20, 20).TextColor(p.ink).AccessHidden(true)
+	})
+}
+
+// phoneSwapMark is two arrows going opposite ways: one exit for another.
+var phoneSwapMark = icon(`<path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8"/>`)
 
 // phoneSwap is whether the exit of group rid may be changed from the
 // controls, the words that say so, and the group's name.

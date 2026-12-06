@@ -194,9 +194,23 @@ func (u *UI) phoneRoutesExpanded(c *ui.Context, p *pal, w float32) {
 // the list again.
 func (u *UI) phoneGroupStrip(c *ui.Context, p *pal, sel string) {
 	h := &u.home
-	kickAt = ui.Point{X: phoneX, Y: 16}
+	// Back, before the title: to the list, or to the controls when 换节点
+	// opened the group (as Android's back, phoneEscape). The title sits
+	// after it, where the kicker flies to.
+	const backW, backPull = 36, 10
+	kickAt = ui.Point{X: phoneX + backW - backPull + 2, Y: 16}
 	ui.Column(c.Key("group-strip")).Shrink(0).Gap(8).Padding(16, 0, 10, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Background(p.paper).Children(func() {
-		ui.Row(c).Padding(0, phoneX).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Padding(0, phoneX).AlignItems(ui.Center).Gap(2).Children(func() {
+			label := i18n.T("返回分组列表", "Back to the groups")
+			if u.phone.groupDirect {
+				label = i18n.T("返回主控", "Back to Control")
+			}
+			back := ui.ButtonBase(c.Key("group-back")).Size(backW, backW).Margin(-10, 0, -10, -backPull).Radius(p.r(backW / 2)).
+				AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Label(label).OnClick(u.phoneEscape)
+			if back.Pressed() {
+				back.Background(p.hair2)
+			}
+			back.Children(func() { phoneChevron(c, p.ink, true) })
 			cellKicker(c, p, "routes", i18n.T("分组策略", "Route groups"))
 			ui.Spacer(c)
 			iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(-10, -8, -10, 0).OnClick(u.phoneFold)
@@ -222,7 +236,7 @@ func (u *UI) phoneGroupStrip(c *ui.Context, p *pal, sel string) {
 						}
 					})
 				}
-				chip("all", i18n.T("全部", "All"), ui.Color{}, false, func() { h.sub = "" })
+				chip("all", i18n.T("全部", "All"), ui.Color{}, false, func() { h.sub, u.phone.groupDirect = "", false })
 				rest, other, hasOther := u.matchOrder()
 				if hasOther {
 					rest = append(rest, other)

@@ -48,6 +48,9 @@ type phoneUI struct {
 	heroPick bool
 	// modePick: the sheet choosing the mode (phoneModeChip).
 	modePick bool
+	// groupDirect: the group open in 分组策略 came from 换节点 on the
+	// controls, not from the list, so back goes to the controls.
+	groupDirect bool
 	// open is the home's cell open, "" for none, and want that one is:
 	// home.x, which says it, as on the desktop's board, as the last frame
 	// had it (ui_phone_home.go).
@@ -141,6 +144,11 @@ func (u *UI) phoneEscape() {
 		// a service's page in a group's rules; then the cell folds.
 		if h.x == "routes" && h.dtab == "rules" && u.routes.svc != "" {
 			u.popService()
+			return
+		}
+		// A group shown from the list goes back to the list first.
+		if h.x == "routes" && h.sub != "" && !u.phone.groupDirect {
+			h.sub = ""
 			return
 		}
 		u.phoneFold()
