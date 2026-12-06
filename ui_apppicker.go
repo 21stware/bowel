@@ -136,11 +136,13 @@ func (u *UI) appChip(c *ui.Context, p *pal, a appChoice) {
 	if a.Conns > 0 {
 		label = fmt.Sprintf(i18n.T("%s，%d 个连接", "%s, %d connections"), a.Name, a.Conns)
 	}
-	b := ui.ButtonBase(c.Key("app:"+strings.ToLower(a.Name))).Padding(3, 10, 3, 4).Radius(p.r(99)).Border(1, p.hair).
-		Shrink(0).MaxWidth(240).Label(label)
+	b := ui.ButtonBase(c.Key("app:"+strings.ToLower(a.Name))).Height(ctlChipH).Padding(0, 10, 0, 4).Radius(p.r(99)).Border(1, p.hair).
+		AlignItems(ui.Center).Shrink(0).MaxWidth(240).Label(label).Role(ui.RoleRadio).Checked(on)
 	switch {
 	case on:
 		b.Background(p.hair2).BorderColor(p.ink)
+	case b.Pressed():
+		b.Background(p.hair)
 	case b.Hovered():
 		b.Background(p.hover)
 	}

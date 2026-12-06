@@ -113,15 +113,16 @@ func (u *UI) actPhoneHead(c *ui.Context, p *pal, result func()) {
 				if n == 1 {
 					label = i18n.T("1 条错误", "1 error")
 				}
-				e := ui.ButtonBase(c.Key("errors")).Row().Gap(6).AlignItems(ui.Center).Shrink(0).MinHeight(36).
+				// A chip, tinted with the signal's color: a thing to tap, not a
+				// link. Its face is ctlM; the press takes a finger's height.
+				e := ui.ButtonBase(c.Key("errors")).Row().Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 8, 0, 10).
 					Label(i18n.T("打开日志，只看错误", "Open the log, errors only")).OnClick(a.showErrors)
-				// A chip, tinted with the signal's color: a thing to tap, not a link.
-				chip := ui.Row(c).Gap(6).AlignItems(ui.Center).Height(30).Padding(0, 8, 0, 10).Radius(p.r(9999)).
-					Background(p.paper.Mix(p.signal, .12))
+				fill := p.paper.Mix(p.signal, .12)
 				if e.Pressed() {
-					chip.Background(p.paper.Mix(p.signal, .2))
+					fill = p.paper.Mix(p.signal, .2)
 				}
-				chip.Children(func() {
+				touchFace(e, ctlM, fill, ui.Color{}, 0, p.r(9999))
+				e.Children(func() {
 					ui.Box(c).Size(6, 6).Radius(p.r(3)).Background(p.signal)
 					ui.Text(c, label).FontSize(13).FontWeight(600).FontFeatures("tnum").TextColor(p.signal).NoWrap()
 					phoneChevron(c, p.signal, false).Size(12, 12)
@@ -216,7 +217,8 @@ func (u *UI) actPhoneDock(c *ui.Context, p *pal, s *actSrc) {
 				ui.Icon(c, actSearchIcon).Size(19, 19).Shrink(0).TextColor(p.mute).AccessHidden(true)
 				input = u.actFilterInput(c, p, s)
 				if *s.q != "" {
-					x := ui.ButtonBase(c.Key(s.key+"pq-x")).Size(32, 32).Shrink(0).Radius(p.r(16)).Justify(ui.Center).AlignItems(ui.Center).
+					// A finger's square, out to the field's edge.
+					x := ui.ButtonBase(c.Key(s.key+"pq-x")).Size(ctlTouch, ctlTouch).Margin(0, -6, 0, 0).Shrink(0).Radius(p.r(ctlTouch / 2)).Justify(ui.Center).AlignItems(ui.Center).
 						Label(i18n.T("清空搜索", "Clear the search")).OnClick(func() { *s.q = "" })
 					x.Children(func() { ui.Text(c, "×").FontSize(17).TextColor(p.mute) })
 				}
@@ -377,7 +379,9 @@ func (u *UI) actPhoneCondChip(c *ui.Context, p *pal, s *actSrc, cd actCond) {
 
 // actPhoneRemovable is a chip of what is in force: what, the value, and ×.
 func actPhoneRemovable(c *ui.Context, p *pal, what, value string, open, remove func()) {
-	chip := ui.Row(c).AlignItems(ui.Center).MinHeight(36).Radius(p.r(18)).Background(p.ink).Shrink(0).MaxWidth(280)
+	// Its face is provChipH; it and its × take a finger's height.
+	chip := ui.Row(c).AlignItems(ui.Center).Shrink(0).MaxWidth(280)
+	touchFace(chip, provChipH, p.ink, ui.Color{}, 0, p.r(provChipH/2))
 	chip.Children(func() {
 		b := ui.ButtonBase(c.Key("edit")).Row().Gap(5).AlignItems(ui.Center).Padding(0, 2, 0, 13).FillHeight().Shrink(1).MinWidth(0).
 			Label(what + " " + value).OnClick(open)
@@ -385,7 +389,7 @@ func actPhoneRemovable(c *ui.Context, p *pal, what, value string, open, remove f
 			p.word(c, what).FontSize(13).TextColor(p.paper.Alpha(.7)).NoWrap()
 			p.lab(ui.Text(c, value)).FontSize(14).FontWeight(600).TextColor(p.paper).NoWrap().Shrink(1).MinWidth(0).Ellipsis("…")
 		})
-		x := ui.ButtonBase(c.Key("x")).Size(36, 36).Justify(ui.Center).AlignItems(ui.Center).
+		x := ui.ButtonBase(c.Key("x")).Size(ctlTouch, ctlTouch).Margin(0, 0, 0, -4).Justify(ui.Center).AlignItems(ui.Center).
 			Label(i18n.T("去掉", "Remove") + " " + what).OnClick(remove)
 		x.Children(func() { ui.Text(c, "×").FontSize(16).TextColor(p.paper.Alpha(.8)) })
 	})

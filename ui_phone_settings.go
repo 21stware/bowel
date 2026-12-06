@@ -81,11 +81,12 @@ func phoneBtn(c *ui.Context, p *pal, label string, primary bool) ui.Element {
 // 抢眼（首页出口那一行上的「换节点」）。
 func phoneBtnSmall(c *ui.Context, p *pal, label string) ui.Element {
 	rad := p.r(10)
-	b := ui.ButtonBase(c).Row().Height(34).Padding(0, 12).AlignItems(ui.Center).Justify(ui.Center).Radius(rad).
-		Border(1, p.hair).Label(label).Shrink(0)
+	b := ui.ButtonBase(c).Row().Padding(0, 12).AlignItems(ui.Center).Justify(ui.Center).Label(label).Shrink(0)
+	fill := ui.Color{}
 	if b.Pressed() {
-		b.Background(p.hair2)
+		fill = p.hair2
 	}
+	touchFace(b, ctlTouchFace, fill, p.hair, 1, rad)
 	size := float32(13)
 	if (p.caps || p.mono()) && latin(label) {
 		size = 12

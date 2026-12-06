@@ -21,14 +21,7 @@ func selectMenu(c *ui.Context, p *pal, cur *string, options, words []string) (ui
 	if i := slices.Index(options, *cur); i >= 0 {
 		shown = words[i]
 	}
-	b := ui.ButtonBase(c).Row().Gap(6).AlignItems(ui.Center).Padding(6, 10).Radius(p.r(7)).Background(p.card).Border(1, p.hair)
-	if b.Hovered() {
-		b.BorderColor(p.ink)
-	}
-	b.Children(func() {
-		ui.Text(c, shown).FontSize(12.5).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
-		chevron(c, p.mute, false)
-	})
+	b := selectBtn(c, p, shown, ctlM, false)
 	changed := false
 	b.Menu(func(m *ui.Menu) {
 		radioItems(m, cur, options, words, &changed)

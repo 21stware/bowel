@@ -159,7 +159,7 @@ func (u *UI) setupCard(c *ui.Context, p *pal) {
 			u.provFileBtn(c, p, u.setupFail)
 			u.tvSetupBtn(c, p) // Android's 从手机发送链接 (ui_tv.go)
 			ui.Spacer(c)
-			u.provAddBtn(c, p, func() { u.provSubmit(u.prov.input, u.setupFail) })
+			u.provAddBtn(c, p, ctlM, func() { u.provSubmit(u.prov.input, u.setupFail) })
 		})
 	})
 }

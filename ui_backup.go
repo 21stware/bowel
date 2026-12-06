@@ -21,11 +21,8 @@ func (u *UI) backupRows(c *ui.Context, p *pal) {
 		i18n.T("可选。填了，导出的文件就用它加密，导入加密的文件时也填在这里；不填，导出的文件不加密，里面有订阅链接和节点信息",
 			"Optional. With one, an exported file is encrypted with it, and it opens an encrypted file on import; without, an exported file is not encrypted and holds your subscription links and nodes"), func() {
 			in := ui.TextInput(c.Key("backup-pass"), &pass.text).Bind(&pass.h).Label(i18n.T("配置文件密码", "Configuration file password")).
-				Padding(5, 9).Radius(p.r(7)).Background(p.card).Border(1, p.hair).FontSize(12.5).Font("SF Mono, Menlo").Width(170).
 				Placeholder(i18n.T("不加密", "No encryption")).Password()
-			if pass.h.Focused(c) {
-				in.BorderColor(p.ink)
-			}
+			ctlField(in, p, ctlM).Font("SF Mono, Menlo").Width(170)
 		})
 	optRow(c, p, i18n.T("导出配置", "Export configuration"),
 		i18n.T("把设置、Provider、规则和规则集存成一个文件，换电脑或重装时用；端口、局域网、TUN 等本机设置不在里面",

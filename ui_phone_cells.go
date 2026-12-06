@@ -196,16 +196,20 @@ func (u *UI) phoneGroupStrip(c *ui.Context, p *pal, sel string) {
 	h := &u.home
 	// Back, before the title: to the list, or to the controls when 换节点
 	// opened the group (as Android's back, phoneEscape). The title sits
-	// after it, where the kicker flies to.
-	const backW, backPull = 36, 10
+	// after it, where the kicker flies to. It is a finger's square, pulled
+	// out to keep the title where a smaller one put it.
+	const backW, backPull = ctlTouch, 18
 	kickAt = ui.Point{X: phoneX + backW - backPull + 2, Y: 16}
-	ui.Column(c.Key("group-strip")).Shrink(0).Gap(8).Padding(16, 0, 10, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Background(p.paper).Children(func() {
+	// The chips take a finger's height and show ctlTouchFace of it: the
+	// gap and the foot are less by the rest, as their faces stood before.
+	chipRoom := float32(ctlTouch-ctlTouchFace) / 2
+	ui.Column(c.Key("group-strip")).Shrink(0).Gap(8-chipRoom).Padding(16, 0, 10-chipRoom, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Background(p.paper).Children(func() {
 		ui.Row(c).Padding(0, phoneX).AlignItems(ui.Center).Gap(2).Children(func() {
 			label := i18n.T("返回分组列表", "Back to the groups")
 			if u.phone.groupDirect {
 				label = i18n.T("返回主控", "Back to Control")
 			}
-			back := ui.ButtonBase(c.Key("group-back")).Size(backW, backW).Margin(-10, 0, -10, -backPull).Radius(p.r(backW / 2)).
+			back := ui.ButtonBase(c.Key("group-back")).Size(backW, backW).Margin(-14, 0, -14, -backPull).Radius(p.r(backW / 2)).
 				AlignItems(ui.Center).Justify(ui.Center).Shrink(0).Label(label).OnClick(u.phoneEscape)
 			if back.Pressed() {
 				back.Background(p.hair2)
@@ -213,19 +217,20 @@ func (u *UI) phoneGroupStrip(c *ui.Context, p *pal, sel string) {
 			back.Children(func() { phoneChevron(c, p.ink, true) })
 			cellKicker(c, p, "routes", i18n.T("分组策略", "Route groups"))
 			ui.Spacer(c)
-			iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Margin(-10, -8, -10, 0).OnClick(u.phoneFold)
+			iconBtn(c.Key("collapse"), p, "×", 18, i18n.T("收起", "Collapse")).Size(ctlTouch, ctlTouch).Margin(-16, -14, -16, 0).OnClick(u.phoneFold)
 		})
 		ui.ScrollHorizontal(c.Key("group-chips")).Shrink(0).Children(func() {
 			ui.Row(c).Gap(6).Padding(0, phoneX).Children(func() {
 				chip := func(key, label string, col ui.Color, on bool, press func()) {
-					b := ui.ButtonBase(c.Key(key)).Row().Height(34).Padding(0, 12).Gap(6).Radius(17).AlignItems(ui.Center).Shrink(0).
-						Border(1, p.hair).Label(label).Checked(on).OnClick(press)
+					b := ui.ButtonBase(c.Key(key)).Row().Padding(0, 12).Gap(6).AlignItems(ui.Center).Shrink(0).
+						Label(label).Checked(on).OnClick(press)
+					fill, edge, ew := ui.Color{}, p.hair, float32(1)
 					if on {
-						b.Border(1.5, p.ink).Background(p.card)
+						fill, edge, ew = p.card, p.ink, 1.5
 					} else if b.Pressed() {
-						b.Background(p.hair2)
+						fill = p.hair2
 					}
-					b.Transition(ui.ElementTransition{Colors: true, Duration: 150 * time.Millisecond})
+					touchFace(b, ctlTouchFace, fill, edge, ew, ctlTouchFace/2)
 					b.Children(func() {
 						if col != (ui.Color{}) {
 							swatch(c, col, 8).Shrink(0)

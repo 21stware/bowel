@@ -84,7 +84,7 @@ func (u *UI) providerView(id string) ProviderView {
 
 // provChainBtn is 复合节点…, which opens the dialog for a new one.
 func (u *UI) provChainBtn(c *ui.Context, p *pal) {
-	u.provBtn(c.Key("chain-btn"), p, i18n.T("创建复合节点…", "Create composite node…"), false).Height(barH).Justify(ui.Center).
+	button(c.Key("chain-btn"), p, i18n.T("创建复合节点…", "Create composite node…"), ctlPlain, ctlL).
 		Tooltip(i18n.T("先经过一个节点（入口），再从另一个节点（落地）出去", "Go through one node (the entry), then out by another (the landing)")).
 		OnClick(func() { u.provChainOpen(nil) })
 }
@@ -120,14 +120,7 @@ func (u *UI) chainSelect(c *ui.Context, p *pal, key, label string, cur *string, 
 	if i := slices.Index(vals, *cur); i >= 0 {
 		shown = words[i]
 	}
-	b := ui.ButtonBase(c.Key(key)).Row().Gap(6).Padding(7, 10).Radius(p.r(8)).Border(1, p.hair).Background(p.card).AlignItems(ui.Center).Label(label)
-	if b.Hovered() {
-		b.BorderColor(p.ink)
-	}
-	b.Children(func() {
-		ui.Text(c, shown).FontSize(12.5).TextColor(p.ink).MaxLines(1).Grow(1).Basis(0).MinWidth(0)
-		chevron(c, p.mute, false)
-	})
+	b := selectBtn(c.Key(key), p, shown, ctlM, false).Label(label)
 	// The system's menu scrolls a subscription's many nodes itself.
 	var changed bool
 	b.Menu(func(m *ui.Menu) { radioItems(m, cur, vals, words, &changed) })
@@ -220,10 +213,8 @@ func (u *UI) provChainDialog(c *ui.Context, p *pal) {
 					hint = i18n.T("留空就用原来的链接", "Leave it empty to keep the link it has")
 				}
 				in := ui.TextAreaBase(c.Key("chain-link"), &f.link).Lines(1, 3).Placeholder(hint).Label(i18n.T("落地节点链接", "Landing node link")).
-					Padding(8, 10).Radius(p.r(8)).Background(p.card).Border(1, p.hair).FontSize(12.5)
-				if in.Focused() {
-					in.BorderColor(p.ink)
-				}
+					Padding(8, 10).Radius(p.r(ctlR)).Background(p.card).Border(1, p.hair).FontSize(ctlFont).FocusRing(false)
+				fieldState(in, p, in.Focused())
 			} else {
 				vals, words := chainNodeOpts(nodes[f.from])
 				if !slices.Contains(vals, f.landing) && len(vals) > 0 {
@@ -265,21 +256,25 @@ func (u *UI) provChainDialog(c *ui.Context, p *pal) {
 			busy := u.pending("add") || f.id != "" && u.pending("provider:"+f.id)
 			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
 				ui.Box(c).Grow(1)
-				u.provBtn(c.Key("chain-cancel"), p, i18n.T("取消", "Cancel"), false).OnClick(func() { f.open = false })
+				button(c.Key("chain-cancel"), p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).OnClick(func() { f.open = false })
 				label := i18n.T("创建", "Create")
 				if f.id != "" {
 					label = i18n.T("保存", "Save")
 				}
-				b := ui.ButtonBase(c.Key("chain-ok")).Padding(6, 16).Radius(p.r(999)).Background(p.accent).Label(label)
-				if len(ids) == 0 || busy {
-					b.Opacity(.35)
+				b := ui.ButtonBase(c.Key("chain-ok")).Label(label)
+				fg := ctlFrame(b, p, ctlPrimary, ctlM)
+				switch {
+				case busy:
+					b.Disabled(true).DimDisabled(false).Busy(true)
+				case len(ids) == 0:
+					fg = ctlOff(b, p)
 				}
 				b.OnClick(func() {
 					if len(ids) > 0 && !busy {
 						u.provChainSubmit()
 					}
 				}).Children(func() {
-					shimmer(p.word(c, label).FontSize(12.5).FontWeight(600).TextColor(p.onAccent), busy, p).TextColor(p.onAccent)
+					shimmer(ctlWord(c, p, label, fg, 600), busy, p).TextColor(fg)
 				})
 			})
 		})

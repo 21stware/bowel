@@ -110,21 +110,21 @@ func kindPicker(c *ui.Context, p *pal, kind *string, inline bool) (ui.Element, b
 	}
 	name := func(k string) string { return labels[max(0, slices.Index(kinds, k))] }
 	b := ui.ButtonBase(c)
-	b.Row().Gap(7).AlignItems(ui.Center).Shrink(0).Label(i18n.T("匹配方式", "Match"))
 	if inline {
-		b.Gap(6).Padding(0, 8, 0, 10).Background(p.hair2).BorderWidth(0, 1, 0, 0).BorderColor(p.hair)
-		if b.Hovered() {
+		b.Row().AlignItems(ui.Center).Shrink(0).Gap(ctlGap).Padding(0, 8, 0, 10).Background(p.hair2).BorderWidth(0, 1, 0, 0).BorderColor(p.hair)
+		if b.Pressed() {
+			b.Background(p.hair)
+		} else if b.Hovered() {
 			b.Background(p.hover)
 		}
 	} else {
-		b.Width(140).Padding(5, 9).Radius(p.r(7)).Background(p.card).Border(1, p.hair)
-		if b.Hovered() {
-			b.BorderColor(p.ink)
-		}
+		ctlFrame(b, p, ctlPlain, ctlM)
+		b.Width(140).PaddingRight(ctlPadX(ctlM) - 2)
 	}
+	b.Label(i18n.T("匹配方式", "Match"))
 	b.Children(func() {
-		ui.Icon(c, kindIcon(*kind)).Size(14, 14).Shrink(0).TextColor(p.ink2)
-		w := p.word(c, name(*kind)).FontSize(12).TextColor(p.ink).SingleLine()
+		ui.Icon(c, kindIcon(*kind)).Size(ctlIcon, ctlIcon).Shrink(0).TextColor(p.ink2)
+		w := p.word(c, name(*kind)).FontSize(ctlFont).TextColor(p.ink).SingleLine()
 		if inline {
 			w.NoWrap()
 		} else {

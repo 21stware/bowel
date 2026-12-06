@@ -48,7 +48,7 @@ func (u *UI) addressTester(c *ui.Context, p *pal) {
 	// sheet that scrolls sideways, so it cannot take its width from there),
 	// a finger's height, and the field and the answer share what is left.
 	phone := onPhone(c)
-	bar := ui.Row(c.Key("tester")).Shrink(0).Height(34).Padding(0, space1, 0, space3).Gap(space2).AlignItems(ui.Center).Radius(p.r(9)).Background(p.card).Border(1, p.hair)
+	bar := ui.Row(c.Key("tester")).Shrink(0).Height(ctlM).Padding(0, space1, 0, space3).Gap(space2).AlignItems(ui.Center).Radius(p.r(ctlR)).Background(p.card).Border(1, p.hair)
 	if phone {
 		sw, _ := c.Size()
 		bar.Width(max(200, min(testerW, sw-2*actPhonePad-8))).Height(phoneTap).Radius(p.r(10))
@@ -66,15 +66,13 @@ func (u *UI) addressTester(c *ui.Context, p *pal) {
 		}
 		ui.Text(c, i18n.T("测试", "Test")).FontSize(lfs).FontWeight(600).TextColor(p.ink2).NoWrap().Shrink(0)
 		f := ui.TextInputBase(c.Key("test"), &u.routes.test).Label(i18n.T("测试地址", "Address to test")).Placeholder(i18n.T("域名或 IP", "Domain or IP")).
-			Padding(4, 2).FontSize(ffs).TextColor(p.ink)
+			Padding(4, 2).FontSize(ffs).TextColor(p.ink).FocusRing(false)
 		if phone {
 			f.Grow(1).Basis(0).MinWidth(0).Shrink(1)
 		} else {
 			f.Width(172).Shrink(0)
 		}
-		if f.Focused() {
-			bar.BorderColor(p.ink2)
-		}
+		fieldState(bar, p, f.Focused())
 		ui.Row(c).Grow(1).Basis(0).MinWidth(0).Justify(ui.End).AlignItems(ui.Center).Children(func() { u.testerPath(c, p, s, all) })
 	})
 }

@@ -2105,7 +2105,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 		// Under the strategy's segments, as one group with them.
 		ui.Row(c).Gap(regionBarGap).Padding(0, regionBarPad, space4, regionBarPad).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).AlignItems(ui.Start).Children(func() {
 			bar := ui.Row(c.Key("nfbar")).Wrap().GapX(6).GapY(4).AlignItems(ui.Center).Padding(2, 2, 2, 10).
-				MinHeight(controlH).Radius(p.r(8)).Border(1, p.hair2).Grow(1).Basis(0).MinWidth(0)
+				MinHeight(ctlM).Radius(p.r(ctlR)).Background(p.card).Border(1, p.hair).Grow(1).Basis(0).MinWidth(0)
 			var input ui.Element
 			bar.Children(func() {
 				var fields []scopeField
@@ -2117,7 +2117,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 				defer scopeAdd(c, p, fields)
 				searchGlyph(c, p.faint)
 				input = ui.TextInputBase(c.Key("q"), &h.query).Grow(1).Basis(0).MinWidth(regionSearchW/2).Padding(4, 4).
-					FontSize(12.5).TextColor(p.ink).Placeholder(i18n.T("搜索节点", "Search nodes")).Label(i18n.T("搜索节点", "Search nodes"))
+					FontSize(ctlFont).TextColor(p.ink).FocusRing(false).Placeholder(i18n.T("搜索节点", "Search nodes")).Label(i18n.T("搜索节点", "Search nodes"))
 				if input.Shortcut(0, ui.KeyEscape) && h.query != "" {
 					h.query = ""
 				}
@@ -2131,11 +2131,7 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 					x.Children(func() { ui.Text(c, "×").FontSize(13).TextColor(col) })
 				}
 			})
-			if input.Focused() {
-				bar.BorderColor(p.ink2)
-			} else if bar.Hovered() {
-				bar.BorderColor(p.hair)
-			}
+			fieldState(bar, p, input.Focused())
 			u.routeTestBtn(c, p, rid, testing, downloading, q.ByDownload() && !r.Direct, func() []string { return shown })
 		})
 		if !tabs && h.regionsEdit {
@@ -2620,12 +2616,12 @@ func (u *UI) targetsDialog(c *ui.Context, p *pal, r RouteView) {
 			if len(r.Targets) < routes.MaxTargets {
 				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 					label := i18n.T("网址，比如 www.bilibili.com", "An address, like www.bbc.com")
-					in := ui.TextInput(c.Key("target-new"), &h.targetsNew).Grow(1).Shrink(1).Basis(0).MinWidth(0).Padding(4, 9).Radius(p.r(7)).
-						Background(p.card).Border(1, p.hair).FontSize(12.5).Label(label).Placeholder(label)
+					in := ctlField(ui.TextInput(c.Key("target-new"), &h.targetsNew).Label(label).Placeholder(label), p, ctlM).
+						Grow(1).Shrink(1).Basis(0).MinWidth(0)
 					if in.Submitted() && strings.TrimSpace(h.targetsNew) != "" && !busy {
 						add()
 					}
-					btn(c.Key("target-add"), p, i18n.T("添加", "Add")).Shrink(0).Disabled(busy || strings.TrimSpace(h.targetsNew) == "").OnClick(add)
+					button(c.Key("target-add"), p, i18n.T("添加", "Add"), ctlPlain, ctlM).Disabled(busy || strings.TrimSpace(h.targetsNew) == "").OnClick(add)
 				})
 			}
 			if h.targetsErr != "" {

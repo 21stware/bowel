@@ -224,18 +224,18 @@ func (u *UI) hotkeyOption(c *ui.Context, p *pal, s settings.Settings) {
 	optRow(c, p, title, desc, func() {
 		r := &u.set.rec
 		saved := s.ToggleShortcut
-		b := ui.ButtonBase(c.Key("hotkey")).Row().Gap(6).AlignItems(ui.Center).Justify(ui.Center).
-			MinWidth(132).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair).Background(p.card).Label(title)
+		b := ui.ButtonBase(c.Key("hotkey")).Label(title)
+		ctlFrame(b, p, ctlPlain, ctlM)
+		b.MinWidth(132)
 		if r.on {
-			b.BorderColor(p.accentLine)
+			// Recording: the accent, as a field taking keys.
+			b.BorderColor(p.accentLine).Shadow(0, 0, 0, 3, p.accentLine.Alpha(.16))
 			if r.focus {
 				b.Focus()
 				r.focus = false
 			} else if b.FocusLeft() {
 				u.endHotkeyRec()
 			}
-		} else if b.Hovered() {
-			b.BorderColor(p.ink)
 		}
 		b.HandleInput(func(ev ui.InputEvent) bool { return u.hotkeyInput(ev, saved) })
 		b.OnClick(func() {

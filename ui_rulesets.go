@@ -89,7 +89,9 @@ func (u *UI) ruleSetImport(c *ui.Context, p *pal, all []routes.Route, r routes.R
 	u.checkDraft(all)
 	if d.focus {
 		d.focus = false
-		d.input.Focus(c)
+		if focusUnasked() {
+			d.input.Focus(c)
+		}
 	}
 	ready := d.checked != nil && !d.importing
 	add := func() {
@@ -115,8 +117,8 @@ func (u *UI) ruleSetImport(c *ui.Context, p *pal, all []routes.Route, r routes.R
 	ui.Column(c.Key("import")).Gap(6).Padding(12, 14).Margin(0, 0, 10, 0).Radius(p.r(10)).Background(p.card).Border(1, p.hair).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			in := ui.TextInput(c.Key("src"), &d.text).Bind(&d.input).Label(i18n.T("规则集来源", "Rule set source")).
-				Placeholder("https://example.com/rules.yaml").
-				Padding(5, 9).Radius(p.r(7)).Background(p.paper).Border(1, p.hair).FontSize(12.5).Font(actMono).Grow(1).Basis(0).MinWidth(0)
+				Placeholder("https://example.com/rules.yaml")
+			ctlField(in, p, ctlM).Font(actMono).Grow(1).Basis(0).MinWidth(0)
 			if in.Submitted() {
 				add()
 			}

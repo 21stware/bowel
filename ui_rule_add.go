@@ -30,9 +30,7 @@ func (u *UI) appsField(c *ui.Context, p *pal, box ui.Element) {
 	u.loadApps()
 	tr := ui.ButtonBase(c.Key("apps-pick")).Row().Gap(6).AlignItems(ui.Center).Padding(0, 9).Grow(1).Basis(0).MinWidth(0).
 		Label(i18n.T("选择应用", "Choose apps"))
-	if tr.Hovered() || st.appsOpen {
-		box.BorderColor(p.ink)
-	}
+	fieldState(box, p, st.appsOpen)
 	tr.OnClick(func() {
 		st.appsOpen = !st.appsOpen
 		if st.appsOpen {
@@ -65,11 +63,13 @@ func (u *UI) appsPanel(c *ui.Context, p *pal) {
 	pk := &st.picker
 	if st.focusRule {
 		st.focusRule = false
-		st.ruleH.Focus(c)
+		if focusUnasked() {
+			st.ruleH.Focus(c)
+		}
 	}
 	in := ui.TextInput(c.Key("rule"), &st.rule).Bind(&st.ruleH).Label(i18n.T("新规则", "New rule")).
-		Placeholder(i18n.T("搜索，或写应用、进程的名字", "Search, or type an app's or a program's name")).
-		Padding(5, 9).Radius(p.r(7)).Background(p.paper).Border(1, p.hair).FontSize(12.5).Font(actMono)
+		Placeholder(i18n.T("搜索，或写应用、进程的名字", "Search, or type an app's or a program's name"))
+	ctlField(in, p, ctlM).Font(actMono)
 	if in.Changed() {
 		st.ruleErr, st.conflict, st.added = "", nil, ""
 	}

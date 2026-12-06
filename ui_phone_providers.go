@@ -733,10 +733,10 @@ func (u *UI) provUsed(node string) bool {
 
 // provPhoneH is the height of the page's buttons, selects and filters: the
 // desktop's look, a finger's height.
-const provPhoneH = 40
+const provPhoneH = ctlTouch
 
-// provChipH is the filter's chips under the field: lower than a button,
-// still a finger's height with the line's gaps.
+// provChipH is the face of the filter's chips under the field: lower than
+// a button, a finger's height to press (touchFace).
 const provChipH = 36
 
 // provPhoneBtn is the desktop's provBtn at a finger's height; menu adds
@@ -763,11 +763,12 @@ func provPhonePill(c *ui.Context, p *pal, key, title string, labels []string, se
 	if sel >= 0 && sel < len(labels) {
 		cur = labels[sel]
 	}
-	b := ui.ButtonBase(c.Key(key)).Row().Gap(6).AlignItems(ui.Center).Height(provChipH).Padding(0, 12).Radius(p.r(9999)).Border(1, p.hair).Background(p.card).
-		Label(title + ", " + cur).Shrink(0)
+	b := ui.ButtonBase(c.Key(key)).Row().Gap(6).AlignItems(ui.Center).Padding(0, 12).Label(title + ", " + cur).Shrink(0)
+	edge, fill := p.hair, p.card
 	if b.Pressed() || *open {
-		b.BorderColor(p.ink)
+		edge, fill = p.ink, p.hair2.Over(p.card)
 	}
+	touchFace(b, provChipH, fill, edge, 1, p.r(9999))
 	b.OnClick(func() { *open = true }).Children(func() {
 		ui.Text(c, title).FontSize(13).TextColor(p.mute).NoWrap()
 		ui.Text(c, cur).FontSize(14).FontWeight(600).TextColor(p.ink).NoWrap()

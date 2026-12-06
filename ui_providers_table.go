@@ -390,10 +390,10 @@ func (u *UI) provTable(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView)
 
 	// The filters, and the grouping, on one line.
 	ui.Row(c.Key("filters")).Gap(8).Padding(10, 26, 8, 26).AlignItems(ui.Center).Children(func() {
-		in := ui.TextInput(c.Key("q"), &pr.q).Width(210).Padding(5, 9).Radius(p.r(8)).Background(p.card).Border(1, p.hair).FontSize(12).
-			Placeholder(i18n.T("关键字，多个用逗号分开", "Keywords, separated by commas")).Label(i18n.T("筛选节点", "Filter nodes"))
-		if in.Focused() {
-			in.BorderColor(p.ink)
+		in := ctlField(ui.TextInput(c.Key("q"), &pr.q).Placeholder(i18n.T("关键字，多个用逗号分开", "Keywords, separated by commas")).
+			Label(i18n.T("筛选节点", "Filter nodes")), p, ctlM).Width(210)
+		if in.Shortcut(0, ui.KeyEscape) && pr.q != "" {
+			pr.q = ""
 		}
 		var stOpts []provOpt
 		for _, st := range provStates {
@@ -531,16 +531,24 @@ func (u *UI) provMulti(c *ui.Context, p *pal, key, allWord string, total int, op
 	for i, o := range opts {
 		all[i] = o.key
 	}
-	b := ui.ButtonBase(c.Key(key)).Row().Gap(6).AlignItems(ui.Center).Padding(5, 9).Radius(p.r(8)).Background(p.card).Border(1, p.hair).Label(allWord).Shrink(1).MinWidth(0)
-	fs := float32(12)
-	if onPhone(c) { // a finger's height, as the page's other controls (provPhoneH)
-		b.Height(provChipH).Padding(0, 12).Radius(p.r(9999)).Shrink(0)
+	b := ui.ButtonBase(c.Key(key)).Label(allWord).Expanded(*open)
+	ctlFrame(b, p, ctlPlain, ctlM)
+	b.Shrink(1).MinWidth(0).PaddingRight(ctlPadX(ctlM) - 2)
+	fs := float32(ctlFont)
+	switch {
+	case onPhone(c): // a finger's height, as the page's other controls (provPhoneH)
+		edge, ew := p.hair, float32(1)
+		if len(picked) > 0 {
+			edge, ew = p.ink, 1.5
+		} else if *open {
+			edge = p.ink
+		}
+		touchFace(b.Background(ui.Color{}).Border(0, ui.Color{}), provChipH, p.card, edge, ew, p.r(9999)).Padding(0, 12).Shrink(0)
 		fs = 14
-	}
-	if len(picked) > 0 {
+	case len(picked) > 0:
 		b.Border(1.5, p.ink)
-	} else if b.Hovered() || *open {
-		b.BorderColor(p.ink)
+	case *open:
+		b.BorderColor(p.mute)
 	}
 	b.OnClick(func() { *open = !*open }).Children(func() {
 		if len(picked) == 0 {
@@ -596,14 +604,7 @@ func (u *UI) provGroupSelect(c *ui.Context, p *pal) {
 	words := provGroupWords()
 	cur := pr.group
 	shown := words[max(0, slices.Index(provGroupVals, cur))]
-	b := ui.ButtonBase(c.Key("group")).Row().Gap(6).Padding(5, 9).Radius(p.r(8)).Border(1, p.hair).Background(p.card).AlignItems(ui.Center).Shrink(0).Label(i18n.T("分组方式", "Group by"))
-	if b.Hovered() {
-		b.BorderColor(p.ink)
-	}
-	b.Children(func() {
-		ui.Text(c, shown).FontSize(12).TextColor(p.ink).NoWrap()
-		chevron(c, p.mute, false)
-	})
+	b := selectBtn(c.Key("group"), p, shown, ctlM, false).Label(i18n.T("分组方式", "Group by"))
 	changed := false
 	b.Menu(func(m *ui.Menu) { radioItems(m, &cur, provGroupVals, words, &changed) })
 	if changed {

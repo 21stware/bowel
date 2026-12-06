@@ -190,13 +190,10 @@ func (u *UI) routesExpanded(c *ui.Context, p *pal, w float32) {
 
 // quietBtn is a button that is only its label until the pointer is on it.
 func quietBtn(c *ui.Context, p *pal, label string) ui.Element {
-	b := ui.ButtonBase(c).Padding(5, 8).Radius(p.r(6))
-	col := p.ink2
-	if b.Hovered() {
-		b.Background(p.hover)
-		col = p.ink
-	}
-	return b.Children(func() { p.word(c, label).FontSize(12).FontWeight(500).TextColor(col).NoWrap() })
+	b := ui.ButtonBase(c).Label(label)
+	col := ctlFrame(b, p, ctlQuiet, ctlS)
+	b.Padding(0, 8)
+	return b.Children(func() { ctlWord(c, p, label, col, 500) })
 }
 
 // newGroupHere makes a route group and opens it on its rules, its name
@@ -516,15 +513,7 @@ func (u *UI) groupMore(c *ui.Context, p *pal, all []routes.Route, group routes.R
 		}
 	}
 	canSplit := svcActs && !group.Direct && n >= 2
-	b := ui.ButtonBase(c.Key("more")).Row().Gap(5).AlignItems(ui.Center).Padding(5, 9, 5, 11).Radius(p.r(7)).Border(1, p.hair).Shrink(0).
-		Label(i18n.T("更多", "More"))
-	if b.Hovered() {
-		b.BorderColor(p.ink)
-	}
-	b.Children(func() {
-		p.word(c, i18n.T("更多", "More")).FontSize(12).FontWeight(500).TextColor(p.ink).NoWrap()
-		chevron(c, p.ink2, false)
-	})
+	b := btnChevron(c.Key("more"), p, i18n.T("更多", "More"), false)
 	b.Menu(func(m *ui.Menu) {
 		m.MaxWidth(300)
 		if svcActs {
@@ -669,19 +658,15 @@ func (u *UI) lockPill(c *ui.Context, p *pal, rid string) {
 		word, tip, col = w, say, p.signal
 	}
 	// The size and corners of 删除分组 beside it (btn): one row, one kind of button.
-	b := ui.ButtonBase(c.Key("lock")).Row().Gap(5).AlignItems(ui.Center).Padding(5, 11).Radius(p.r(7)).Shrink(0).
-		Label(i18n.T("出口锁定", "Exit lock")).Tooltip(tip)
-	switch {
-	case on:
-		b.Background(p.ink.Alpha(.07)).Border(1, col)
-	case b.Hovered():
-		b.Border(1, p.ink)
-	default:
-		b.Border(1, p.hair)
+	b := ui.ButtonBase(c.Key("lock")).Label(i18n.T("出口锁定", "Exit lock")).Tooltip(tip).Role(ui.RoleCheckBox).Checked(on)
+	ctlFrame(b, p, ctlPlain, ctlS)
+	b.Gap(5)
+	if on {
+		b.Background(p.ink.Alpha(.07)).BorderColor(col)
 	}
 	b.OnClick(func() { u.setLocked(rid, !on) }).Children(func() {
 		ui.Icon(c, lockIcon).Size(12, 12).Shrink(0).TextColor(col)
-		p.word(c, word).FontSize(12).FontWeight(600).TextColor(col).NoWrap()
+		ctlWord(c, p, word, col, 600)
 	})
 }
 
@@ -705,27 +690,19 @@ func (u *UI) policySeg(c *ui.Context, p *pal, rid string) {
 		cur = "direct"
 	}
 	locked := u.shownSettings().Routing.Locked(rid)
-	ui.Row(c.Key("policy")).Height(controlH).Padding(2).Radius(p.r(8)).Background(p.hair2).Children(func() {
+	segTrack(ui.Row(c.Key("policy")), p, controlH).Shrink(1).Children(func() {
 		for _, t := range policyTypes() {
 			key, label := t[0], t[1]
 			on := cur == key
-			b := ui.ButtonBase(c.Key(key)).Grow(1).Basis(0).MinWidth(0).AlignSelf(ui.Stretch).Padding(0, 4).Radius(p.r(6)).Justify(ui.Center).AlignItems(ui.Center).Label(label)
-			if on && !p.brackets() {
-				b.Background(p.card).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .12))
-			}
-			col, wgt := p.ink, 500
-			if on {
-				wgt = 650
-			}
+			b := ui.ButtonBase(c.Key(key)).Grow(1).Basis(0).MinWidth(0).Label(label)
+			col, wgt := segItem(b, p, on)
+			b.Padding(0, 4)
 			// A locked group never goes direct: its lock comes off first.
 			if key == "direct" && locked && !on {
 				b.Disabled(true).Tooltip(i18n.T("已锁定出口，先关掉出口锁定", "The exit is locked; turn the lock off first"))
-				col = p.faint
-			} else if !on && b.Hovered() {
-				b.Background(p.hover)
 			}
-			picked(b, p, on).OnClick(func() { u.setPolicyType(rid, key) }).Children(func() {
-				p.word(c, label).FontSize(12).FontWeight(wgt).TextColor(col).NoWrap()
+			b.OnClick(func() { u.setPolicyType(rid, key) }).Children(func() {
+				ctlWord(c, p, label, col, wgt).Ellipsis("…").Shrink(1).MinWidth(0)
 			})
 		}
 	})
@@ -935,20 +912,16 @@ func (u *UI) servicePage(c *ui.Context, p *pal, all []routes.Route, group routes
 	page := ui.Column(c.Key("svc:" + s.ID)).Grow(1).Basis(0).MinHeight(0)
 	page.Children(func() {
 		ui.Row(c.Key("svc-head")).Gap(6).AlignItems(ui.Center).Shrink(0).Padding(8, paneX, 8, 12).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
-			back := ui.ButtonBase(c.Key("back")).Row().Gap(6).AlignItems(ui.Center).Padding(5, 10, 5, 8).Radius(p.r(7)).Shrink(0).
-				Label(i18n.T("返回分组规则", "Back to group rules")).Tooltip(i18n.T("返回分组规则 · Esc", "Back to group rules · Esc"))
-			col := p.ink2
-			if back.Hovered() {
-				back.Background(p.hover)
-				col = p.ink
-			}
+			back := ui.ButtonBase(c.Key("back")).Label(i18n.T("返回分组规则", "Back to group rules")).Tooltip(i18n.T("返回分组规则 · Esc", "Back to group rules · Esc"))
+			col := ctlFrame(back, p, ctlQuiet, ctlS)
+			back.Padding(0, 10, 0, 8)
 			back.OnClick(u.popService).Children(func() {
 				ui.Box(c).Size(6, 10).Shrink(0).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
 					var path ui.Path
 					path.MoveTo(r.X+r.W-1, r.Y+1).LineTo(r.X+1, r.Y+r.H/2).LineTo(r.X+r.W-1, r.Y+r.H-1).Cap(ui.RoundCap)
 					pt.StrokePath(&path, 1.4, col)
 				})
-				p.word(c, i18n.T("分组规则", "Group rules")).FontSize(12).FontWeight(500).TextColor(col).NoWrap()
+				ctlWord(c, p, i18n.T("分组规则", "Group rules"), col, 500)
 			})
 			ui.Text(c, "/").FontSize(12).TextColor(p.faint).Shrink(0)
 			sourceMark(c, p.mute, s, 15).Margin(0, 0, 0, 2)

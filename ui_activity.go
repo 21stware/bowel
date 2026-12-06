@@ -614,18 +614,11 @@ func (u *UI) actLive(c *ui.Context, p *pal) {
 // actSeg is the prototype's .seg: a track of labels, the one chosen raised.
 func actSeg(c *ui.Context, p *pal, sel *int, labels []string) ui.Element {
 	seg := ui.SegmentedBase(c, sel, len(labels))
-	seg.Track.Padding(2).Radius(p.r(8)).Background(p.hair2).Gap(0).Children(func() {
+	segTrack(seg.Track, p, ctlS).Children(func() {
 		for i, l := range labels {
-			s := seg.Segment(i).Padding(3, 11).Radius(p.r(6))
-			col, w := p.ink2, 500
-			if i == *sel {
-				if !p.brackets() {
-					s.Background(p.card).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .12))
-				}
-				col, w = p.ink, 600
-			}
-			picked(s, p, i == *sel)
-			s.Children(func() { p.word(c, l).FontSize(12).FontWeight(w).TextColor(col).NoWrap() })
+			s := seg.Segment(i)
+			col, w := segItem(s, p, i == *sel)
+			s.Children(func() { ctlWord(c, p, l, col, w) })
 		}
 	})
 	return seg.Track
@@ -741,7 +734,18 @@ func (u *UI) actTable(c *ui.Context, p *pal) {
 		if len(rows) > 0 {
 			return
 		}
-		ui.Column(c).Padding(48, 0).Gap(6).AlignItems(ui.Center).Children(func() {
+		// Where the rows are wider than the page and the list scrolls
+		// sideways (a tablet upright), as wide as the page, so that it is
+		// centered in what is seen, not off to the right.
+		empty := ui.Column(c).Padding(48, 0).Gap(6).AlignItems(ui.Center)
+		w, _ := c.Size()
+		if railShown(c) {
+			w -= railW
+		}
+		if w -= 52; w > 0 && w < actRowWidth() {
+			empty.Width(w)
+		}
+		empty.Children(func() {
 			if !u.snap.Takeover.On && len(a.conns) == 0 {
 				// Only when nothing was observed: a connection the first fetch
 				// has yet to list, or traffic a moment ago, went through bowel.
@@ -1010,13 +1014,7 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 				}
 				acts(func() {
 					if cn.Status == "active" {
-						b := ui.ButtonBase(c.Key("kill")).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair).OnClick(func() { a.close(u, []string{cn.ID}) })
-						if b.Hovered() {
-							b.BorderColor(p.signal)
-						}
-						b.Children(func() {
-							p.word(c, i18n.T("断开", "Close")).FontSize(12).FontWeight(500).TextColor(p.signal)
-						})
+						dangerBtn(c.Key("kill"), p, i18n.T("断开", "Close"), false).OnClick(func() { a.close(u, []string{cn.ID}) })
 					}
 					if u.snap.Imported == nil {
 						u.actRouteBtn(c, p, cn)

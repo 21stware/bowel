@@ -94,7 +94,7 @@ func (u *UI) removeButtons(c *ui.Context, p *pal, st *skingallery.Store, id, key
 	if builtin {
 		label = i18n.T("确认还原", "Confirm revert")
 	}
-	u.provBtn(c.Key(key+"-confirm"), p, label, true).OnClick(func() {
+	button(c.Key(key+"-confirm"), p, label, ctlDangerArmed, ctlM).OnClick(func() {
 		g.confirm = ""
 		u.removeSkin(st, id)
 	})

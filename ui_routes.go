@@ -271,10 +271,13 @@ func chipStruck(c *ui.Context, p *pal, key, label, widest string, on, struck boo
 		}
 		return r
 	}, widest))
-	b := ui.ButtonBase(c.Key(key)).Padding(3, 10).Radius(p.r(99)).Shrink(0).MinWidth(tw + 20).Justify(ui.Center)
+	b := ui.ButtonBase(c.Key(key)).Height(ctlChipH).Padding(0, 10).Radius(p.r(99)).Shrink(0).MinWidth(tw + 20).
+		Justify(ui.Center).AlignItems(ui.Center).Role(ui.RoleCheckBox).Checked(on)
 	switch {
 	case on:
 		b.Background(p.hair2)
+	case b.Pressed():
+		b.Background(p.hair)
 	case b.Hovered():
 		b.Background(p.hover)
 	}
@@ -345,15 +348,11 @@ func scopeChip(c *ui.Context, p *pal, f scopeField) {
 
 // scopeAdd is ＋ 筛选: each filter a submenu, its value beside it.
 func scopeAdd(c *ui.Context, p *pal, fields []scopeField) {
-	b := ui.ButtonBase(c.Key("fadd")).Padding(4, 9).Radius(p.r(6)).Shrink(0).Label(i18n.T("＋ 筛选", "＋ Filter"))
-	col := p.mute
-	if b.Hovered() {
-		b.Background(p.hair2)
-		col = p.ink
-	}
-	b.Children(func() {
-		p.word(c, i18n.T("＋ 筛选", "＋ Filter")).FontSize(12).FontWeight(500).TextColor(col).NoWrap()
-	})
+	label := i18n.T("＋ 筛选", "＋ Filter")
+	b := ui.ButtonBase(c.Key("fadd")).Label(label)
+	col := ctlFrame(b, p, ctlQuiet, ctlChipH)
+	b.Radius(p.r(ctlR-1)).Padding(0, 9)
+	b.Children(func() { ctlWord(c, p, label, col, 600).FontSize(12) })
 	b.Menu(func(m *ui.Menu) {
 		m.MaxWidth(320)
 		for _, f := range fields {
@@ -454,15 +453,14 @@ func (u *UI) routeTestBtn(c *ui.Context, p *pal, rid string, testing, downloadin
 		if downloading {
 			label = i18n.T("下载测速中…", "Downloading…")
 		}
-		b := ui.ButtonBase(c.Key("test")).Row().Gap(6).AlignItems(ui.Center).Padding(0, 11).Height(controlH).Radius(p.r(8)).Border(1, p.hair).
-			Shrink(0).Label(label).Disabled(true)
-		b.Children(func() {
-			shimmer(p.word(c, label).FontSize(12).FontWeight(500).TextColor(p.ink).NoWrap(), true, p)
-		})
+		// Busy: the toolkit's dimming would fade the shimmer that says so.
+		b := ui.ButtonBase(c.Key("test")).Label(label).Disabled(true).DimDisabled(false).Busy(true)
+		col := ctlFrame(b, p, ctlPlain, ctlM)
+		b.Children(func() { shimmer(ctlWord(c, p, label, col, 500), true, p) })
 		h.testOpen = false
 		return
 	}
-	b := btnChevron(c.Key("test"), p, i18n.T("测速", "Test"), false).Height(controlH).Radius(p.r(8)).Shrink(0).Label(i18n.T("测速", "Test"))
+	b := selectBtn(c.Key("test"), p, i18n.T("测速", "Test"), ctlM, false)
 	bwLabel := i18n.T("测下载", "Downloads")
 	bwTip := i18n.T("经延迟最低的几个节点各下载一个测速文件，比较真实的下载速度；会用掉一些流量，开始前会先告诉你", "Download a test file through the few nodes with the lowest delay, to compare real download speeds. It uses some traffic; you're told how much before it starts")
 	if byDownload {
@@ -873,8 +871,8 @@ func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Ro
 			}
 		}
 		// As tall as the menu beside them: one row of controls.
-		btn(c.Key("import-set"), p, i18n.T("＋ 导入规则集", "＋ Import rule set")).Height(controlH).Justify(ui.Center).Shrink(0).OnClick(u.openRuleSetImport)
-		btn(c.Key("new-svc"), p, i18n.T("＋ 新建服务", "＋ New service")).Height(controlH).Justify(ui.Center).Shrink(0).OnClick(func() {
+		button(c.Key("import-set"), p, i18n.T("＋ 导入规则集", "＋ Import rule set"), ctlPlain, ctlM).OnClick(u.openRuleSetImport)
+		button(c.Key("new-svc"), p, i18n.T("＋ 新建服务", "＋ New service"), ctlPlain, ctlM).OnClick(func() {
 			base := i18n.T("新服务", "New service")
 			s := u.shownSettings().Clone()
 			id := s.Routing.AddService(s.Rules, r.ID, base)
@@ -983,18 +981,12 @@ func (u *UI) serviceEditor(c *ui.Context, p *pal, all []routes.Route, r routes.R
 	})
 }
 
+// dangerBtn takes something away; armed, it asks to be pressed again.
 func dangerBtn(c *ui.Context, p *pal, label string, armed bool) ui.Element {
-	b := ui.ButtonBase(c).Padding(5, 11).Radius(p.r(7)).Border(1, p.hair)
-	col := p.signal
 	if armed {
-		// White on the red, as provBtn's: the skin's onAccent is made for
-		// its accent and reads dark on some skins.
-		b.Background(p.signal).BorderColor(p.signal)
-		col = ui.Hex("#ffffff")
-	} else if b.Hovered() {
-		b.BorderColor(p.signal)
+		return button(c, p, label, ctlDangerArmed, ctlS)
 	}
-	return b.Children(func() { p.word(c, label).FontSize(12).FontWeight(500).TextColor(col).NoWrap() })
+	return button(c, p, label, ctlDanger, ctlS)
 }
 
 func (u *UI) serviceName(c *ui.Context, p *pal, all []routes.Route, s routes.Service) {
@@ -1005,8 +997,7 @@ func (u *UI) serviceName(c *ui.Context, p *pal, all []routes.Route, s routes.Ser
 	ui.Column(c).Gap(4).Children(func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, i18n.T("名字", "Name")).FontSize(12).TextColor(p.mute).NoWrap().Shrink(0)
-			in := ui.TextInput(c.Key("sname"), &st.sname).Label(i18n.T("服务名字", "Service name")).Padding(4, 8).Radius(p.r(6)).
-				Background(p.paper).Border(1, p.hair).FontSize(12.5).Width(220)
+			in := ctlField(ui.TextInput(c.Key("sname"), &st.sname).Label(i18n.T("服务名字", "Service name")), p, ctlS).Width(220)
 			if st.snameErr != "" {
 				in.BorderColor(p.signal)
 			}
@@ -1143,8 +1134,8 @@ func (u *UI) ruleEdit(c *ui.Context, p *pal, all []routes.Route, s routes.Servic
 	c.OnWindowShortcut(0, ui.KeyEscape, func() { st.editing, st.editErr = "", "" })
 	ui.Column(c.Key(l.Text)).Gap(4).Padding(6, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			in := ui.TextInput(c.Key("edit"), &st.editVal).Label(i18n.T("编辑规则", "Edit rule")).AutoFocus().
-				Padding(5, 9).Radius(p.r(7)).Background(p.paper).Border(1, p.hair).FontSize(12.5).Font(actMono).Grow(1).Basis(0).MinWidth(0)
+			in := ctlField(ui.TextInput(c.Key("edit"), &st.editVal).Label(i18n.T("编辑规则", "Edit rule")).AutoFocus(), p, ctlM).
+				Font(actMono).Grow(1).Basis(0).MinWidth(0)
 			if st.editErr != "" || typed && err != nil {
 				in.BorderColor(p.signal)
 			}
@@ -1190,7 +1181,9 @@ func (u *UI) ruleInput(c *ui.Context, p *pal, all []routes.Route, s routes.Servi
 	st := &u.routes
 	if st.focusRule {
 		st.focusRule = false
-		st.ruleH.Focus(c)
+		if focusUnasked() {
+			st.ruleH.Focus(c)
+		}
 	}
 	typed := strings.TrimSpace(st.rule) != ""
 	r, err := routes.ParseRule(st.kind, st.rule, s.Group)
@@ -1227,7 +1220,7 @@ func (u *UI) ruleInput(c *ui.Context, p *pal, all []routes.Route, s routes.Servi
 	// 应用 the field is a dropdown of the apps, several at once.
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 0, 0, 0).Children(func() {
 		box := ui.Row(c.Key("rule-box")).AlignItems(ui.Stretch).Height(controlH).Grow(1).Basis(0).MinWidth(0).
-			Radius(p.r(7)).Background(p.paper).Border(1, p.hair).Clip()
+			Radius(p.r(ctlR)).Background(p.card).Border(1, p.hair).Clip()
 		box.Children(func() {
 			if _, changed := kindLabel(c.Key("kind"), p, &st.kind); changed {
 				st.ruleErr, st.conflict, st.added = "", nil, ""
@@ -1246,10 +1239,8 @@ func (u *UI) ruleInput(c *ui.Context, p *pal, all []routes.Route, s routes.Servi
 				hint = i18n.T("22、6881-6889 或 udp 3478-3481", "22, 6881-6889 or udp 3478-3481")
 			}
 			in := ui.TextInput(c.Key("rule"), &st.rule).Bind(&st.ruleH).Label(i18n.T("新规则", "New rule")).
-				Placeholder(hint).Padding(0, 9).Background(p.paper).BorderWidth(0, 0, 0, 0).FontSize(12.5).Font(actMono).Grow(1).Basis(0).MinWidth(0)
-			if in.Focused() {
-				box.BorderColor(p.ink)
-			}
+				Placeholder(hint).Padding(0, 9).Background(p.card).BorderWidth(0, 0, 0, 0).FontSize(ctlFont).Font(actMono).Grow(1).Basis(0).MinWidth(0).FocusRing(false)
+			fieldState(box, p, in.Focused())
 			if in.Changed() {
 				st.ruleErr, st.conflict, st.added = "", nil, ""
 			}
@@ -1257,7 +1248,7 @@ func (u *UI) ruleInput(c *ui.Context, p *pal, all []routes.Route, s routes.Servi
 				add()
 			}
 		})
-		b := btn(c.Key("add"), p, i18n.T("添加", "Add")).Height(controlH).Justify(ui.Center).Shrink(0)
+		b := button(c.Key("add"), p, i18n.T("添加", "Add"), ctlPlain, ctlM)
 		if ready {
 			b.OnClick(add)
 		} else {
@@ -1407,8 +1398,8 @@ func (u *UI) groupDeleteDialog(c *ui.Context, p *pal, all []routes.Route, r rout
 			}
 			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
 				ui.Spacer(c)
-				u.provBtn(c.Key("del-cancel"), p, i18n.T("取消", "Cancel"), false).OnClick(func() { st.delOpen = false })
-				u.provBtn(c.Key("del-do"), p, i18n.T("删除", "Delete"), true).OnClick(func() {
+				button(c.Key("del-cancel"), p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).OnClick(func() { st.delOpen = false })
+				button(c.Key("del-do"), p, i18n.T("删除", "Delete"), ctlDangerArmed, ctlM).OnClick(func() {
 					st.delOpen = false
 					to := st.delTo
 					var gone []string
