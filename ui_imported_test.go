@@ -80,20 +80,20 @@ func TestProviderOffersItsRouting(t *testing.T) {
 	if tt.HasText("使用它们") || hasTextPart(tt, "这份配置带") {
 		t.Errorf("the page offers the routing: %q", tt.Texts())
 	}
-	if err := tt.Click("更多"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
+	openMenu(t, tt, "更多")
 	shot(t, tt, "imported-offer")
-	for _, s := range []string{"仅使用节点", "使用其提供配置", "2 个路由组、5 条规则"} {
-		if !tt.HasText(s) {
-			t.Errorf("更多 lacks %q: %q", s, tt.Texts())
+	// "2 个路由组、5 条规则" is 使用其提供配置's subtitle, which tt.Menu
+	// doesn't read.
+	for _, s := range []string{"仅使用节点", "使用其提供配置"} {
+		if !slices.Contains(tt.Menu(), s) {
+			t.Errorf("更多 lacks %q: %q", s, tt.Menu())
 		}
 	}
 	u.snap.RuleSets = map[string]RuleSetView{"x": {}} // something of the user's to pause
-	if err := tt.Click("使用其提供配置"); err != nil {
+	if err := tt.ChooseMenuItem("使用其提供配置"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Frame()
 	tt.Advance(time.Second)
 	if !u.prov.useOpen || !tt.HasText("确认使用") || !hasTextPart(tt, "会暂停") {
 		t.Errorf("no question before the rules pause: %v %q", u.prov.useOpen, tt.Texts())

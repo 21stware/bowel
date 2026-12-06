@@ -87,7 +87,7 @@ func menuOf(t *testing.T, te *ui.Tester, button string) []string {
 	t.Helper()
 	clickRegion(t, te, button)
 	m := te.Menu()
-	te.Key(0, ui.KeyEscape)
+	te.CloseMenu() // the system's menu: Escape would go to the window
 	te.Advance(100 * time.Millisecond)
 	return m
 }

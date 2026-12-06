@@ -3,7 +3,6 @@ package main
 import (
 	"cmp"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -217,23 +216,14 @@ func TestRoutesAddGeoRule(t *testing.T) {
 		t.Errorf("after moving: %+v %v", sv, ok)
 	}
 
-	kind, ok := tt.AccessByRole(ui.RolePopUpButton, "匹配方式")
-	if !ok {
-		t.Fatalf("no kind picker: %q", tt.Texts())
+	openMenu(t, tt, "匹配方式")
+	if kinds := tt.Menu(); !slices.Contains(kinds, "GeoIP 地址库") || !slices.Contains(kinds, "GeoSite 域名库") {
+		t.Fatalf("kinds offered: %q", kinds)
 	}
-	tt.ClickAt(kind.Bounds.X+kind.Bounds.W/2, kind.Bounds.Y+kind.Bounds.H/2)
+	if err := tt.ChooseMenuItem("GeoIP 地址库"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
-	opts := map[string]ui.AccessInfo{}
-	for _, a := range tt.AccessAll() {
-		if a.Role == ui.RoleOption {
-			opts[a.Name] = a
-		}
-	}
-	geoip, ok := opts["GeoIP 地址库"]
-	if _, site := opts["GeoSite 域名库"]; !ok || !site {
-		t.Fatalf("kinds offered: %v", slices.Collect(maps.Keys(opts)))
-	}
-	tt.ClickAt(geoip.Bounds.X+geoip.Bounds.W/2, geoip.Bounds.Y+geoip.Bounds.H/2)
 	tt.Advance(100 * time.Millisecond)
 	if !hasTextPart(tt, "写 GeoIP 列表的名字") {
 		t.Errorf("no word on GeoIP lists: %q", tt.Texts())
@@ -323,28 +313,9 @@ func TestRoutesEditRule(t *testing.T) {
 	// The groups to pick from are in the sidebar's order, without 其他流量:
 	// a rule there would change nothing.
 	edit("x.example.com")
-	sel, ok := tt.AccessByRole(ui.RolePopUpButton, "路由组")
-	if !ok {
-		t.Fatalf("no route select: %q", tt.Texts())
-	}
-	tt.ClickAt(sel.Bounds.X+sel.Bounds.W/2, sel.Bounds.Y+sel.Bounds.H/2)
-	tt.Frame()
-	var opts []ui.AccessInfo
-	for _, a := range tt.AccessAll() {
-		if a.Role == ui.RoleOption {
-			opts = append(opts, a)
-		}
-	}
-	slices.SortFunc(opts, func(a, b ui.AccessInfo) int { return cmp.Compare(a.Bounds.Y, b.Bounds.Y) })
-	var names []string
-	for _, o := range opts {
-		names = append(names, o.Name)
-	}
-	if want := []string{"拦截", "AI 服务", "流媒体", "开发", "直连"}; !slices.Equal(names, want) {
+	if names, want := menuItems(t, tt, "路由组"), []string{"拦截", "AI 服务", "流媒体", "开发", "直连"}; !slices.Equal(names, want) {
 		t.Errorf("route options %q, want %q", names, want)
 	}
-	tt.Key(0, ui.KeyEscape)
-	tt.Frame()
 
 	u.selectGroup("ai")
 	if u.routes.editing != "" {

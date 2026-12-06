@@ -191,8 +191,8 @@ func providerNode(t *testing.T, a *App, id, node string) mihomo.Proxy {
 	return mihomo.Proxy{}
 }
 
-// An entry select with more nodes than fit scrolls inside its panel: the
-// options don't run past it, over the dialog and out of the window.
+// An entry select with more nodes than fit offers every one of them (the
+// system's menu scrolls them), and the last can be chosen.
 func TestCompositeEntryManyNodes(t *testing.T) {
 	u := compositeFixture()
 	for i := 1; i <= 40; i++ {
@@ -209,18 +209,17 @@ func TestCompositeEntryManyNodes(t *testing.T) {
 	if err := tt.Click("自动选最快的节点（推荐）"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Advance(time.Second)
+	tt.Frame()
 	shot(t, tt, "providers-composite-entry-many")
-	top, _ := tt.Find("东京 · 家宽 · 01 · AnyTLS")
-	tt.Wheel(top.X+20, top.Y, 0, 5000)
-	tt.Advance(time.Second)
+	// The system's menu scrolls them itself: every node is in it.
 	last := "东京 · 家宽 · 40 · AnyTLS"
-	if r, _ := tt.Find(last); r.Y < 0 || r.Y+r.H > 760 {
-		t.Fatalf("the last node is at %v, out of the window", r)
+	if m := tt.Menu(); !slices.Contains(m, "东京 · 家宽 · 01 · AnyTLS") || !slices.Contains(m, last) {
+		t.Fatalf("the entry menu lacks the nodes: %q", m)
 	}
-	if err := tt.Click(last); err != nil {
+	if err := tt.ChooseMenuItem(last); err != nil {
 		t.Fatal(err)
 	}
+	tt.Frame()
 	tt.Advance(time.Second)
 	if u.prov.chain.entry != last {
 		t.Errorf("entry = %q, want %q", u.prov.chain.entry, last)

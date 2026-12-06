@@ -10,7 +10,7 @@ package i18n
 // something else by.
 
 var jaFlutter = map[string]string{
-	"按延迟":                "遅延順",
+	"筛选":                 "絞り込み",
 	"按名字":                "名前順",
 	"按来源":                "ソース順",
 	"节点排序":               "ノードの並べ替え",
@@ -508,7 +508,7 @@ var jaFlutter = map[string]string{
 }
 
 var hantFlutter = map[string]string{
-	"按延迟":                "依延遲",
+	"筛选":                 "篩選",
 	"按名字":                "依名字",
 	"按来源":                "依來源",
 	"节点排序":               "節點排序",

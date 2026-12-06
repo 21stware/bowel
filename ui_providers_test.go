@@ -73,19 +73,14 @@ func TestProviderList(t *testing.T) {
 		tt.Advance(time.Second)
 
 		// The auto-update interval opens its options.
-		if err := tt.Click("每 12 小时"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Advance(time.Second)
-		if !tt.HasText("每 24 小时") || u.prov.open != "a" {
-			t.Errorf("auto-update options did not open: open=%q %q", u.prov.open, tt.Texts())
+		// They are the system's menu, which takes Escape itself.
+		openMenu(t, tt, "每 12 小时")
+		if !slices.Contains(tt.Menu(), "每 24 小时") || u.prov.open != "a" {
+			t.Errorf("auto-update options did not open: open=%q %q", u.prov.open, tt.Menu())
 		}
 		shot(t, tt, "providers-auto")
-		tt.Key(0, ui.KeyEscape)
+		tt.CloseMenu()
 		tt.Advance(time.Second)
-		if tt.HasText("每 24 小时") {
-			t.Errorf("Escape did not close the options")
-		}
 
 		// Pressing the name renames it, in a small input.
 		if err := tt.Click("重命名"); err != nil {
@@ -112,21 +107,20 @@ func TestProviderList(t *testing.T) {
 
 		// 更多 says where it comes from, and has 分享 and 删除; 删除 asks in
 		// a dialog what it takes with it; 取消 leaves it.
-		if err := tt.Click("更多"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Advance(time.Second)
+		openMenu(t, tt, "更多")
+		more := tt.Menu()
 		for _, s := range []string{"订阅 · https://sub.example-a.com/…", "分享", "删除"} {
-			if !tt.HasText(s) {
-				t.Errorf("更多 lacks %q: %q", s, tt.Texts())
+			if !slices.Contains(more, s) {
+				t.Errorf("更多 lacks %q: %q", s, more)
 			}
 		}
-		if hasTextPart(tt, "仅使用节点") {
-			t.Errorf("a list of nodes offers a config's routing: %q", tt.Texts())
+		if slices.ContainsFunc(more, func(s string) bool { return strings.Contains(s, "仅使用节点") }) {
+			t.Errorf("a list of nodes offers a config's routing: %q", more)
 		}
-		if err := tt.Click("删除"); err != nil {
+		if err := tt.ChooseMenuItem("删除"); err != nil {
 			t.Fatal(err)
 		}
+		tt.Frame()
 		tt.Advance(time.Second)
 		for _, s := range []string{"删除「机场 A」？", "会影响", "取消"} {
 			if !tt.HasText(s) {
@@ -259,13 +253,7 @@ func TestProviderGroupPicked(t *testing.T) {
 	want := map[string]string{"按出口位置": "place", "按协议": "proto", "按延迟": "ms", "不分组": ""}
 	cur := "不分组"
 	for _, w := range []string{"按出口位置", "按协议", "按延迟", "按出口位置", "不分组"} {
-		if err := tt.Click(cur); err != nil {
-			t.Fatal(err)
-		}
-		tt.Advance(time.Second)
-		if err := tt.Click(w); err != nil {
-			t.Fatal(err)
-		}
+		choose(t, tt, cur, w)
 		cur = w
 		tt.Advance(time.Second)
 		if u.prov.group != want[w] {
@@ -437,25 +425,23 @@ func TestProviderRowTest(t *testing.T) {
 	u := providersUIFixture()
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	if err := tt.Click("测速"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Advance(time.Second)
+	openMenu(t, tt, "测速")
 	for _, s := range []string{"检测连通性", "AI 服务可用性", "流媒体可用性", "开发可用性", "测 42 个节点"} {
-		if !tt.HasText(s) {
-			t.Errorf("targets lack %q: %q", s, tt.Texts())
+		if !slices.Contains(tt.Menu(), s) {
+			t.Errorf("targets lack %q: %q", s, tt.Menu())
 		}
 	}
-	if tt.HasText("直连可用性") {
+	if slices.Contains(tt.Menu(), "直连可用性") {
 		t.Errorf("a direct route is offered")
 	}
 	shot(t, tt, "providers-test-targets")
-	if err := tt.Click("AI 服务可用性"); err != nil {
+	if err := tt.ChooseMenuItem("AI 服务可用性"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Frame()
 	tt.Advance(time.Second)
-	if u.prov.tid != "ai" || u.prov.testOpen || !tt.HasText("AI 服务") {
-		t.Errorf("after choosing AI: tid=%q open=%v", u.prov.tid, u.prov.testOpen)
+	if u.prov.tid != "ai" || tt.Menu() != nil || !tt.HasText("AI 服务") {
+		t.Errorf("after choosing AI: tid=%q menu=%q", u.prov.tid, tt.Menu())
 	}
 	u.snap.Pending = append(u.snap.Pending, "test-provider:a")
 	tt.Frame()
