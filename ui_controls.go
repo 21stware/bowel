@@ -250,7 +250,13 @@ func segItem(s ui.Element, p *pal, on bool) (ui.Color, int) {
 	s.AlignSelf(ui.Stretch).Padding(0, 10).Radius(p.r(ctlR - 1)).Justify(ui.Center).AlignItems(ui.Center)
 	if on {
 		if !p.brackets() {
-			s.Background(p.card).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .14))
+			// On a dark paper the card is all but the track's color, so
+			// the raised one is lifted toward the ink.
+			lift := p.card
+			if p.dark {
+				lift = p.paper.Mix(p.ink, .14)
+			}
+			s.Background(lift).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .14))
 		}
 		picked(s, p, true)
 		return p.ink, 600

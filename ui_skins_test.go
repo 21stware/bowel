@@ -88,7 +88,8 @@ func TestSkins(t *testing.T) {
 func TestSkinPick(t *testing.T) {
 	u := fixtureUI()
 	u.snap.Settings = settings.Defaults.Clone()
-	tt := ui.NewTesterWith(u.settingsView, 760, 900, ui.TesterOptions{})
+	u.set.section = "look" // the skins are under 外观
+	tt := ui.NewTesterWith(u.settingsView, 760, 1300, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if err := tt.Click("霓虹"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
@@ -194,6 +195,7 @@ func TestMrRobotSkin(t *testing.T) {
 // leaves the core alone.
 func TestSkinMotionSwitch(t *testing.T) {
 	u, dark := skinned(fixtureUI(), "christmas")
+	u.set.section = "look"
 	tt := ui.NewTesterWith(u.settingsView, 760, 2000, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
 	sw, ok := tt.AccessByRole(ui.RoleSwitch, "皮肤动效")

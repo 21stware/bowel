@@ -9,7 +9,6 @@ package main
 
 import (
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -205,7 +204,7 @@ var phonePicked = map[string]int{}
 // optSeg 是设置里的单选：桌面是一排分段（actSeg），手机是 phoneChoice。
 // 返回这一帧改没改。
 func optSeg(c *ui.Context, p *pal, key, title string, sel *int, labels []string) bool {
-	if onPhone(c) {
+	if optTV || onPhone(c) {
 		changed := false
 		if v, ok := phonePicked[key]; ok {
 			delete(phonePicked, key)
@@ -213,7 +212,11 @@ func optSeg(c *ui.Context, p *pal, key, title string, sel *int, labels []string)
 				*sel, changed = v, true
 			}
 		}
-		phoneChoice(c, p, key, title, labels, *sel, func(i int) { phonePicked[key] = i })
+		if optTV { // the TV's list, at the right (ui_tv_settings.go)
+			optTVUI.tvChoiceBtn(c, p, key, title, labels, *sel, func(i int) { phonePicked[key] = i })
+		} else {
+			phoneChoice(c, p, key, title, labels, *sel, func(i int) { phonePicked[key] = i })
+		}
 		return changed
 	}
 	return actSeg(c.Key(key), p, sel, labels).Changed()
@@ -253,25 +256,6 @@ func phoneSwitchMark(c *ui.Context, p *pal, pos float32, off bool) ui.Element {
 
 // ---- 设置 tab ----
 
-// settingsGroups 是手机上设置首页的分组：每组几行，一行进一页。
-var settingsGroups = []struct {
-	zh, en string
-	ids    []string
-}{
-	{"常用", "Common", []string{"general", "tun", "dns"}},
-	{"网络", "Network", []string{"inbound", "core", "sniffer", "geo", "devnet", "tailnet"}}, // tailnet: Android's alone (ui_tailnet.go)
-	{"高级", "Advanced", []string{"controller", "mcp", "backup"}},
-	{"", "", []string{"about"}},
-}
-
-func init() {
-	if onAndroid { // no MCP on Android: see settingsSections
-		for i := range settingsGroups {
-			settingsGroups[i].ids = slices.DeleteFunc(slices.Clone(settingsGroups[i].ids), func(id string) bool { return id == "mcp" })
-		}
-	}
-}
-
 // phoneSays is s, written for a Mac, as a phone says it: i18n has made the
 // Mac the computer off macOS (internal/i18n/computer.go); on Android the
 // computer is the phone.
@@ -298,6 +282,15 @@ func (u *UI) phoneSectionValue(id string) string {
 	switch id {
 	case "general":
 		return i18n.Names[s.Language]
+	case "look":
+		return skinByID(s.Skin).name()
+	case "inbound":
+		return fmt.Sprint(s.MixedPort)
+	case "dns":
+		if !s.DNS && u.snap.Takeover.Tun.Status != "on" {
+			return i18n.T("系统", "System")
+		}
+		return s.DNSMode
 	case "tun":
 		// What the TUN setting does, said beside 接管: on while taking over,
 		// else used the next time it does — not "on" under a switched-off VPN.
@@ -330,8 +323,8 @@ func (u *UI) phoneSettingsToasts(c *ui.Context) {
 	u.set.toasts = nil
 }
 
-// phoneSettingsHome 是设置 tab：大标题、搜索、分组列表；搜索时列出相符的
-// 选项，像桌面一样能直接改。
+// phoneSettingsHome 是设置 tab：大标题、分组列表，搜索在最下面（单手够得
+// 到）；搜索时列出相符的选项，像桌面一样能直接改。
 func (u *UI) phoneSettingsHome(c *ui.Context, p *pal) {
 	u.phoneSettingsList(c, p, u.phoneOpenSection, true)
 }
@@ -347,10 +340,6 @@ func (u *UI) phoneSettingsList(c *ui.Context, p *pal, open func(id string), main
 			if busy := u.pending("settings"); busy {
 				shimmer(ui.Text(c, i18n.T("正在应用…", "Applying…")).FontSize(13).FontWeight(500).TextColor(p.mute), busy, p)
 			}
-		})
-		ui.Row(c).Shrink(0).Padding(0, phoneX, space1, phoneX).Children(func() {
-			ui.SearchField(c.Key("find"), &u.set.query).Bind(&u.set.findH).Height(phoneTap).FontSize(15).
-				Placeholder(i18n.T("搜索设置", "Search settings")).Label(i18n.T("搜索设置", "Search settings")).Grow(1).Basis(0).MinWidth(0)
 		})
 		ui.Scroll(c.Key("phone-set")).Grow(1).Basis(0).MinHeight(0).Padding(0, 0, space5, 0).Children(func() {
 			if len(words) > 0 {
@@ -369,11 +358,11 @@ func (u *UI) phoneSettingsList(c *ui.Context, p *pal, open func(id string), main
 					ui.Box(c).Height(space4)
 				}
 				ui.Column(c.Key(gi)).Children(func() {
-					for i, id := range g.ids {
+					for i, s := range groupSections(g.ids) {
 						if i > 0 {
 							phoneRule(c, p)
 						}
-						s := sectionByID(id)
+						id := s.id
 						phoneListRow(c, p, "sec:"+id, s.icon, s.name(), "", u.phoneSectionValue(id)).OnClick(func() { open(id) })
 					}
 				})
@@ -396,6 +385,13 @@ func (u *UI) phoneSettingsList(c *ui.Context, p *pal, open func(id string), main
 				}
 				ui.Text(c, ver+" · "+coreStateWord(cs.State)).FontSize(13).TextColor(p.mute)
 			})
+		})
+		// The search at the bottom, within a thumb's reach: on the tab bar,
+		// and on the keyboard while it is up (the root keeps above it, and
+		// the tab bar hides). What it finds lists in the page above it.
+		ui.Row(c).Shrink(0).Padding(space2, phoneX, space2, phoneX).Background(p.paper).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
+			ui.SearchField(c.Key("find"), &u.set.query).Bind(&u.set.findH).Height(phoneTap).FontSize(15).
+				Placeholder(i18n.T("搜索设置", "Search settings")).Label(i18n.T("搜索设置", "Search settings")).Grow(1).Basis(0).MinWidth(0)
 		})
 	})
 }

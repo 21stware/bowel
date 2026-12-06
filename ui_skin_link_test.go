@@ -67,7 +67,7 @@ func TestSkinLinkDownloadAndUse(t *testing.T) {
 	u.snap.Settings = settings.Defaults.Clone()
 	u.set.section = "about"
 	u.openSkinLink("blueprint-pro")
-	if u.set.section != "general" || u.set.opened != 1 || !skinGal.open || skinGal.focus != "blueprint-pro" {
+	if u.set.section != "look" || u.set.opened != 1 || !skinGal.open || skinGal.focus != "blueprint-pro" {
 		t.Fatalf("the link didn't open the gallery on its skin: section %q, opened %d, %+v", u.set.section, u.set.opened, skinGal)
 	}
 	tt := ui.NewTesterWith(u.settingsView, 900, 1180, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})

@@ -1141,6 +1141,11 @@ func pill(c *ui.Context, p *pal, label string, primary bool) ui.Element {
 
 // btn is a small outlined button, ctlS tall (ui_controls.go).
 func btn(c *ui.Context, p *pal, label string) ui.Element {
+	if optTV { // a TV's settings (ui_tv_settings.go): large enough for a room
+		b := ui.ButtonBase(c).Row().Height(48).Padding(0, 20).AlignItems(ui.Center).Radius(24).Border(1, p.hair).Label(label)
+		tvLift(b, p, 1.05)
+		return b.Children(func() { p.word(c, label).FontSize(optTVScale.value).FontWeight(600).TextColor(p.ink).NoWrap() })
+	}
 	return button(c, p, label, ctlPlain, ctlS)
 }
 
@@ -1228,7 +1233,12 @@ func splitRate(b int64) (string, string) {
 
 // toggle is a switch, 36×20 as the toolkit's; bigToggle is the one that
 // takes over, beside the big word for the state, 44×26.
-func toggle(c *ui.Context, p *pal, on *bool) ui.Element { return switchOf(c, p, on, 36, 20) }
+func toggle(c *ui.Context, p *pal, on *bool) ui.Element {
+	if optTV { // a TV's settings: larger, and still ringed by the remote's focus
+		return switchOf(c, p, on, 48, 28)
+	}
+	return switchOf(c, p, on, 36, 20)
+}
 
 func bigToggle(c *ui.Context, p *pal, on *bool) ui.Element { return switchOf(c, p, on, 44, 26) }
 

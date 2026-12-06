@@ -107,7 +107,7 @@ func (u *UI) tvAppearance(c *ui.Context, p *pal, s settings.Settings, cur *skin)
 			word = i18n.T("这款皮肤只有浅色", "This skin is light only")
 		}
 		tvLine(c, p).Children(func() {
-			ui.Text(c, i18n.T("亮暗", "Light and dark")).FontSize(tvBody).TextColor(p.ink2).Grow(1)
+			ui.Text(c, i18n.T("深浅色", "Light and dark")).FontSize(tvBody).TextColor(p.ink2).Grow(1)
 			ui.Text(c, word).FontSize(tvSmall).TextColor(p.mute).NoWrap()
 		})
 		return
@@ -118,7 +118,7 @@ func (u *UI) tvAppearance(c *ui.Context, p *pal, s settings.Settings, cur *skin)
 	row := ui.Row(c.Key("tv-looks")).Gap(10).Margin(6, 0, 6, 0).AlignItems(ui.Center)
 	defer func() { row.FocusEntry(words[sel]) }()
 	row.Children(func() {
-		ui.Text(c, i18n.T("亮暗", "Light and dark")).FontSize(tvBody).TextColor(p.ink2).Width(110).Shrink(0).Padding(0, 0, 0, 2)
+		ui.Text(c, i18n.T("深浅色", "Light and dark")).FontSize(tvBody).TextColor(p.ink2).Width(110).Shrink(0).Padding(0, 0, 0, 2)
 		for i, a := range settings.Appearances {
 			on := i == sel
 			key := "tv-look:" + a
