@@ -73,6 +73,12 @@ type tvShell struct {
 	// open, from the row nearFrom.
 	nearCode bool
 	nearFrom string
+	// setSec is the section open in 全部设置 (ui_tv_settings.go), "" for
+	// its list; choice is a choice of it open in a list at the right.
+	setSec string
+	choice *tvChoice
+	// edit is a text or list option open in the panel at the right.
+	edit *tvEdit
 }
 
 var tvShells = map[*UI]*tvShell{}
@@ -139,6 +145,8 @@ func (u *UI) tvView(c *ui.Context, p *pal) {
 	if s.pick != "" {
 		u.tvPicker(c, p)
 	}
+	u.tvChoicePanel(c, p) // ui_tv_settings.go
+	u.tvEditPanel(c, p)
 	u.tvNearbyCode(c, p)
 	// The settings' toasts (附近的 Bowel's outcomes), which the settings
 	// window shows elsewhere.
@@ -160,8 +168,14 @@ func (u *UI) tvTakesBack() bool {
 func (u *UI) tvBack() {
 	s := u.tvs()
 	switch {
+	case s.choice != nil:
+		s.refocus, s.choice = "tv-choice:"+s.choice.key, nil
+	case s.edit != nil:
+		u.tvEditClose()
 	case s.pick != "":
 		s.refocus, s.pick = "tv-group:"+s.pick, ""
+	case s.full == "settings" && s.setSec != "":
+		s.refocus, s.setSec = "tv-sec:"+s.setSec, ""
 	case s.full != "":
 		s.refocus, s.full = "tv-full:"+u.page, ""
 	default:
@@ -196,7 +210,7 @@ func (u *UI) tvTopBar(c *ui.Context, p *pal) {
 				b := ui.ButtonBase(c.Key("tv-tab:"+id)).Column().Height(42).Padding(0, 16).Radius(21).AlignItems(ui.Center).Justify(ui.Center).
 					Role(ui.RoleTab).Label(label).Checked(on).OnClick(func() {
 					s := u.tvs()
-					s.full, s.pick = "", ""
+					s.full, s.pick, s.setSec, s.choice, s.edit = "", "", "", nil, nil
 					u.page = id
 				})
 				u.tvRefocus(b, "tv-tab:"+id)
@@ -772,10 +786,14 @@ func (u *UI) tvFullLink(c *ui.Context, p *pal, label string) {
 		Margin(tvGap+10, 0, 0, 0).Border(1, p.hair2).Label(label).OnClick(func() { u.tvs().full = u.page })
 	tvLift(b, p, 1.02)
 	u.tvRefocus(b, key)
+	sub := i18n.T("桌面版的完整页面，每个功能都在这里", "The desktop's full page: every feature is here")
+	if u.page == "settings" { // the TV's own pages (ui_tv_settings.go)
+		sub = i18n.T("每一项设置，都能用遥控器改", "Every setting, each changed by the remote")
+	}
 	b.Children(func() {
 		ui.Column(c).Gap(1).Grow(1).Basis(0).MinWidth(0).Children(func() {
 			p.word(c, label).FontSize(tvBody).FontWeight(700).TextColor(p.ink).NoWrap()
-			ui.Text(c, i18n.T("桌面版的完整页面，每个功能都在这里", "The desktop's full page: every feature is here")).FontSize(tvSmall - 1).TextColor(p.mute).SingleLine().Ellipsis("…")
+			ui.Text(c, sub).FontSize(tvSmall - 1).TextColor(p.mute).SingleLine().Ellipsis("…")
 		})
 		ui.Text(c, "›").FontSize(26).FontWeight(300).TextColor(p.mute).Shrink(0)
 	})
@@ -791,7 +809,7 @@ func (u *UI) tvFull(c *ui.Context, p *pal) {
 		case "providers":
 			u.providersPage(c, p)
 		case "settings":
-			u.settingsPage(c, p)
+			u.tvSettingsAll(c, p) // the TV's own, not the desktop's window (ui_tv_settings.go)
 		default:
 			u.homePage(c, p)
 		}

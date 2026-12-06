@@ -685,7 +685,7 @@ func (u *UI) actTable(c *ui.Context, p *pal) {
 	if !u.snap.Takeover.On && len(a.conns) > 0 {
 		ui.Row(c).Gap(10).Padding(8, 26).Background(p.hair2).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(p.faint)
-			ui.Text(c, i18n.T("Bowel 现在没有接管流量，只有代理指向 Bowel 端口的应用会出现在这里。", "Bowel is not taking over traffic; only apps pointed at its port show up here.")).FontSize(12).TextColor(p.ink2).Grow(1)
+			ui.Text(c, actIdleNote()).FontSize(12).TextColor(p.ink2).Grow(1)
 			btn(c, p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).OnClick(func() { u.page = "home" })
 		})
 	}

@@ -148,7 +148,8 @@ func TestSkinGalleryInstallRemove(t *testing.T) {
 
 	u := fixtureUI()
 	u.snap.Settings = settings.Defaults.Clone()
-	tt := ui.NewTesterWith(u.settingsView, 900, 1180, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	u.set.section = "look"
+	tt := ui.NewTesterWith(u.settingsView, 900, 1700, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Advance(time.Second)
 	// pump runs what the downloads send back until want holds.
 	pump := func(what string, want func() bool) {
@@ -317,7 +318,8 @@ func TestSkinGalleryRevertAsks(t *testing.T) {
 
 	u := fixtureUI()
 	u.snap.Settings = settings.Defaults.Clone()
-	tt := ui.NewTesterWith(u.settingsView, 900, 1180, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	u.set.section = "look"
+	tt := ui.NewTesterWith(u.settingsView, 900, 1700, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Advance(time.Second)
 	if err := tt.Click("还原内置"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
@@ -360,7 +362,8 @@ func TestSkinGalleryRefusesForgedIndex(t *testing.T) {
 
 	u := fixtureUI()
 	u.snap.Settings = settings.Defaults.Clone()
-	tt := ui.NewTesterWith(u.settingsView, 900, 1180, ui.TesterOptions{})
+	u.set.section = "look"
+	tt := ui.NewTesterWith(u.settingsView, 900, 1700, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if err := tt.Click("皮肤库…"); err != nil {
 		t.Fatal(err)
@@ -470,7 +473,8 @@ func TestSkinGalleryLostAnswer(t *testing.T) {
 
 	u := fixtureUI()
 	u.snap.Settings = settings.Defaults.Clone()
-	tt := ui.NewTesterWith(u.settingsView, 900, 1180, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	u.set.section = "look"
+	tt := ui.NewTesterWith(u.settingsView, 900, 1700, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.Advance(time.Second)
 	if err := tt.Click("皮肤库…"); err != nil {
 		t.Fatal(err)

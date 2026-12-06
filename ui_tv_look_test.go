@@ -20,7 +20,7 @@ func TestTVLook(t *testing.T) {
 	u.page = "settings"
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(time.Second)
-	for _, s := range []string{"外观", "亮暗", "主题色"} {
+	for _, s := range []string{"外观", "深浅色", "主题色"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in %q", s, tt.Texts())
 		}

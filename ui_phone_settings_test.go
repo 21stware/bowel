@@ -102,7 +102,7 @@ func TestPhoneSettingsTab(t *testing.T) {
 	if stack == "" {
 		stack = "mixed"
 	}
-	if err := tt.Click("stack, " + stack); err != nil {
+	if err := tt.Click("协议栈, " + stack); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()

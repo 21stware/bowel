@@ -90,3 +90,16 @@ func toolSubOf(t devtools.Tool) string {
 	}
 	return ""
 }
+
+// actIdleNote says, above the connections, that Bowel is not taking over
+// and which apps show up all the same: on Android, where Bowel takes over
+// with its VPN, the way to see them all; elsewhere, those pointed at its
+// port.
+func actIdleNote() string { return actIdleNoteOn(runtime.GOOS) }
+
+func actIdleNoteOn(goos string) string {
+	if goos == "android" {
+		return i18n.T("Bowel 现在没有接管流量。开启接管后，经过 Bowel VPN 的应用会出现在这里。", "Bowel is not taking over traffic. Turn takeover on, and the apps going through Bowel's VPN show up here.")
+	}
+	return i18n.T("Bowel 现在没有接管流量，只有代理指向 Bowel 端口的应用会出现在这里。", "Bowel is not taking over traffic; only apps pointed at its port show up here.")
+}

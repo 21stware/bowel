@@ -218,12 +218,14 @@ func (u *UI) tvSettings(c *ui.Context, p *pal) {
 			func(on bool) error { return u.app.setLan(on) })
 		u.tvLook(c, p) // ui_tv_look.go
 		u.tvNearby(c, p)
+		// Every other option, in the TV's own pages (ui_tv_settings.go),
+		// before 关于, which says only what this is.
+		u.tvFullLink(c, p, i18n.T("全部设置", "All settings"))
 		tvSection(c, p, i18n.T("关于", "About"))
 		ui.Row(c).MinHeight(64).Padding(10, 22).Gap(16).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "Bowel").FontSize(tvBody + 1).FontWeight(700).TextColor(p.ink).Grow(1)
 			ui.Text(c, u.snap.Version).FontSize(tvSmall + 1).FontFeatures("tnum").TextColor(p.mute).NoWrap()
 		})
-		u.tvFullLink(c, p, i18n.T("全部设置", "All settings"))
 	})
 }
 
