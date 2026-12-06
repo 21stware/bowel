@@ -268,10 +268,10 @@ func paintLayers(pt *ui.Painter, r ui.Rect, p *pal, layers []*skinpack.Layer, pl
 			// A layer of many paths or texts draws in the frame: baked, the
 			// masks the atlas had no room for would be missing for as long
 			// as the bake is kept.
-			if pk.Masks(l, r.W, r.H, env) > bakeMasksMax {
-				if tvPlain() {
-					continue // drawn every frame: not on a TV (ui_tv_plain.go)
-				}
+			// A TV bakes it all the same, baking it again until the atlas
+			// has had room for all (paintBaked): drawn in every frame, it
+			// costs a TV's GPU more than the rest (ui_tv_plain.go).
+			if pk.Masks(l, r.W, r.H, env) > bakeMasksMax && !tvPlain() {
 				flush()
 				pk.DrawLayer(pt, r, l, env)
 				continue

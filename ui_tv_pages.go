@@ -18,7 +18,7 @@ func (u *UI) tvRow(c *ui.Context, key string, p *pal, label string) ui.Element {
 	b := ui.ButtonBase(c.Key(key)).Row().MinHeight(64).Padding(10, 22).Gap(16).Radius(p.r(tvCardR)).AlignItems(ui.Center).
 		Margin(0, 0, 10, 0).Background(p.card).Label(label)
 	u.tvRefocus(b, key)
-	return tvLift(b, p, 1.02)
+	return tvFocusRoom(b, p)
 }
 
 // tvLine is a row that only says something: no focus lands on it.
