@@ -154,12 +154,26 @@ func (u *UI) setupCard(c *ui.Context, p *pal) {
 	card.Children(func() {
 		u.provField(c, p, func(in string) { u.provSubmit(in, u.setupFail) }).
 			Lines(4, 7).Padding(15, 18, 6, 18).FontSize(14)
-		ui.Row(c).Gap(8).Padding(4, 10, 10, 12).AlignItems(ui.Center).Children(func() {
+		ways := func() {
 			u.provScanBtn(c, p)
 			u.provFileBtn(c, p, u.setupFail)
 			u.tvSetupBtn(c, p) // Android's 从手机发送链接 (ui_tv.go)
+		}
+		add := func() { u.provAddBtn(c, p, ctlM, func() { u.provSubmit(u.prov.input, u.setupFail) }) }
+		if onPhone(c) {
+			// A phone's width has no room for the ways in and 添加 on one
+			// line: the ways wrap, and 添加 has the line under them.
+			ui.Row(c).Wrap().Gap(8).Padding(4, 10, 0, 12).AlignItems(ui.Center).Children(ways)
+			ui.Row(c).Padding(8, 10, 10, 12).Children(func() {
+				ui.Spacer(c)
+				add()
+			})
+			return
+		}
+		ui.Row(c).Gap(8).Padding(4, 10, 10, 12).AlignItems(ui.Center).Children(func() {
+			ways()
 			ui.Spacer(c)
-			u.provAddBtn(c, p, ctlM, func() { u.provSubmit(u.prov.input, u.setupFail) })
+			add()
 		})
 	})
 }

@@ -40,6 +40,24 @@ private const val TAG = "droidvpn"
 
 fun makeVPN(): VPN = AndroidVPN()
 
+// The VPN's notification (the speeds, the mode, Disconnect) shows only with
+// the permission from Android 13 on, which the Flutter app asked for as its
+// VPN started: so here. Only with a window to ask in; the system itself
+// stops asking after two noes, and the VPN runs either way.
+private fun askForNotifications() {
+    val a = Native.activity ?: return
+    if (Build.VERSION.SDK_INT < 33) return
+    val perm = android.Manifest.permission.POST_NOTIFICATIONS
+    if (a.checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) return
+    a.runOnUiThread {
+        try {
+            a.requestPermissions(arrayOf(perm), 0x6d7b)
+        } catch (e: Exception) {
+            Log.w(TAG, "asking for notifications", e)
+        }
+    }
+}
+
 private class AndroidVPN : VPN {
     override fun libDir(): String = Native.context.applicationInfo.nativeLibraryDir
 
@@ -62,6 +80,7 @@ private class AndroidVPN : VPN {
 
     override fun open(o: Options): Long {
         if (VpnService.prepare(Native.context) != null) throw IOException("the app may not be the VPN: ask first (Prepare)")
+        askForNotifications()
         // A service just shut is still alive till its onDestroy, which closes
         // its device: a start that reached it now would have its new device
         // closed under the core. Wait for it to go first.
