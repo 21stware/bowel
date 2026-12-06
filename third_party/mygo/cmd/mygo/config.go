@@ -359,7 +359,8 @@ type Android struct {
 	// AppLinks are the hosts of the app's https deep links, verified by
 	// Android (android:autoVerify), which reach mygo.App.OnOpenURL: each
 	// serves /.well-known/assetlinks.json naming the app. "*.example.com"
-	// takes its subdomains.
+	// takes its subdomains; "example.com/s" only that path, leaving the
+	// host's other pages to the browser.
 	AppLinks []string `json:"appLinks"`
 	// AdaptiveIcon is the launcher icon of Android 8.0 and later, which the
 	// launcher masks and moves. Without it, launchers show icon as it is.
@@ -389,6 +390,13 @@ type Android struct {
 	// declares LEANBACK_LAUNCHER, and leanback and a touchscreen as not
 	// required, so TVs install it from a store too; phones are unchanged.
 	TVBanner string `json:"tvBanner"`
+	// LauncherAlias is the fully qualified name the launcher's entry has,
+	// for an app moving to MyGo from one whose launcher activity had
+	// another: launchers keep home-screen icons and pinned shortcuts by
+	// that name, and drop them when it vanishes. The entry is then an
+	// activity-alias of MyGoActivity under this name, and MyGoActivity
+	// itself has none, so the launcher shows one icon.
+	LauncherAlias string `json:"launcherAlias"`
 }
 
 // AndroidAdaptiveIcon is an icon of two layers.
@@ -629,10 +637,14 @@ func (c *Config) validateMobile() error {
 		}
 		names[name] = true
 	}
-	for _, h := range c.Android.AppLinks {
-		if !hostRe.MatchString(h) {
-			return fmt.Errorf("android.appLinks: %q is not a host, as example.com or *.example.com, without https://", h)
+	for _, l := range c.Android.AppLinks {
+		h, path := appLinkParts(l)
+		if !hostRe.MatchString(h) || path != "" && !appLinkPathRe.MatchString(path) {
+			return fmt.Errorf("android.appLinks: %q is not a host, as example.com or *.example.com, or a host and path, as example.com/s, without https://", l)
 		}
+	}
+	if a := c.Android.LauncherAlias; a != "" && !packageRe.MatchString(a) {
+		return fmt.Errorf("android.launcherAlias: %q is not a fully qualified class name, as com.example.app.MainActivity", a)
 	}
 	if a := c.Android.AdaptiveIcon; a != nil {
 		if a.Foreground == "" {
@@ -691,7 +703,18 @@ var (
 	extRe    = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_+-]*$`)
 	// packageRe matches an Android package, as Android's build takes it.
 	packageRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`)
+	// appLinkPathRe matches the path of an app link, as /s or /open/app.
+	appLinkPathRe = regexp.MustCompile(`^(/[a-zA-Z0-9._~-]+)+$`)
 )
+
+// appLinkParts splits an entry of android.appLinks into its host and its
+// path, "" when it takes the host's every link.
+func appLinkParts(l string) (host, path string) {
+	if i := strings.IndexByte(l, '/'); i >= 0 {
+		return l[:i], l[i:]
+	}
+	return l, ""
+}
 
 // forAndroid is the configuration of the Android app: its identifier is
 // android.identifier, when it is set.

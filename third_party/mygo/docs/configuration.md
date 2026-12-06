@@ -183,13 +183,14 @@ See [Linux](distribution.md#linux).
 | `permissions` | | permissions the manifest declares besides INTERNET and notifications, as `CAMERA` |
 | `keystore` | the debug key | the keystore of the upload key that signs release builds, its passwords from `MYGO_ANDROID_KEYSTORE_PASSWORD` and `MYGO_ANDROID_KEY_PASSWORD` |
 | `keyAlias` | | the alias of the upload key in the keystore |
-| `appLinks` | | the domains the app opens links of, as `example.com` |
+| `appLinks` | | the domains the app opens links of, as `example.com`, or a domain and the one path it opens, as `example.com/s` |
 | `adaptiveIcon` | | the launcher's icon, in layers: `foreground`, a square PNG, and `background`, a color |
 | `splash` | the theme's | the color that shows as the app launches, as `#102030` |
 | `extractNativeLibs` | `false` | extracts the native libraries on install, so the app can exec an executable it ships as `lib<name>.so` (see [Executables](mobile/building.md#executables)) |
 | `abis` | all three | the ABIs the app is built for, as `arm64`, `arm` or `amd64`: for native modules with prebuilt libraries for some only, as an executable (see [Executables](mobile/building.md#executables)) |
 | `v1Signing` | `false` | signs the APK with the JAR signature (v1) too, which some phones' installers still ask for |
 | `tvBanner` | | the banner of Android TV's launcher, a 320x180dp PNG or vector drawable (`.xml`): the app then has an entry on a TV's launcher and needs no touchscreen |
+| `launcherAlias` | | the launcher entry's fully qualified name, for an app replacing one whose launcher activity had another, as `com.example.app.MainActivity`: launchers keep its home-screen icons. The entry is an activity-alias of MyGo's activity, the only one the launcher shows |
 
 See [Building and publishing for phones](mobile/building.md).
 

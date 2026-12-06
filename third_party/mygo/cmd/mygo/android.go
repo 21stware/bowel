@@ -302,11 +302,17 @@ func androidManifest(c *Config, plugins mobilePlugins) []byte {
             android:launchMode="singleTask"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode|fontScale|density|locale|layoutDirection"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
+`)
+	launcher := `            <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />` + leanback + `
             </intent-filter>
-`)
+`
+	// With a launcherAlias the entry is the alias's alone: one icon.
+	alias := c.Android.LauncherAlias
+	if alias == "" {
+		b.WriteString(launcher)
+	}
 	for _, s := range c.URLSchemes {
 		fmt.Fprintf(&b, `            <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -316,17 +322,31 @@ func androidManifest(c *Config, plugins mobilePlugins) []byte {
             </intent-filter>
 `, s)
 	}
-	for _, h := range c.Android.AppLinks {
+	for _, l := range c.Android.AppLinks {
 		// One filter a host: Android verifies the hosts of a filter together.
+		// A path keeps the host's other pages in the browser.
+		h, path := appLinkParts(l)
+		data := fmt.Sprintf("android:host=%q", h)
+		if path != "" {
+			data += fmt.Sprintf(" android:path=%q", path)
+		}
 		fmt.Fprintf(&b, `            <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host=%q />
+                <data android:scheme="https" %s />
             </intent-filter>
-`, h)
+`, data)
 	}
 	b.WriteString("        </activity>\n")
+	if alias != "" {
+		fmt.Fprintf(&b, `        <activity-alias
+            android:name=%q
+            android:targetActivity="dev.mygo.MyGoActivity"
+            android:exported="true">
+%s        </activity-alias>
+`, alias, launcher)
+	}
 	for _, x := range plugins.manifestApplication() {
 		b.WriteString(x + "\n")
 	}
