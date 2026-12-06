@@ -103,7 +103,25 @@ func phoneCellName(id string) string {
 
 // phoneHeroH is the controls' cell: the group, the exit, the mode, and
 // the switches of the takeover and of TUN.
-const phoneHeroH = 252
+const phoneHeroH = 260
+
+// A cell's head on the board (its kicker), and a group's line in 分组策略:
+// the board is laid out by them, so that each cell is as tall as what it
+// shows and no band of nothing is left under a list.
+const (
+	phoneHeadH  = 40
+	phoneGroupH = 40
+)
+
+// phoneRoutesH is 分组策略's height on the board for n groups, with the
+// room left for the map and it: its head, as many lines as fit with the
+// map at least mapMin tall, and a margin under the last.
+func phoneRoutesH(n int, room float32) float32 {
+	const mapMin = 160
+	fit := int((room - mapMin - phoneHeadH - space2) / phoneGroupH)
+	n = max(1, min(n, fit))
+	return phoneHeadH + float32(n)*phoneGroupH + space2
+}
 
 // phoneStripH is a squeezed cell's height: a line, as the desktop's strips.
 const phoneStripH = 52
@@ -114,13 +132,18 @@ const phoneStripH = 52
 // With open open: it takes what the others leave, squeezed into strips in
 // their order, 谁在用 and 刚刚 still side by side unless one is open.
 func phoneBoard(w, h float32, open string) map[string]ui.Rect {
+	return phoneBoardN(w, h, open, 6)
+}
+
+// phoneBoardN is phoneBoard with groups lines in 分组策略.
+func phoneBoardN(w, h float32, open string, groups int) map[string]ui.Rect {
 	const gap = 1
 	out := map[string]ui.Rect{}
 	half := (w - gap) / 2
 	if open == "" {
-		heroH, pairH := float32(phoneHeroH), float32(84)
+		heroH, pairH := float32(phoneHeroH), float32(100)
 		rest := h - heroH - pairH - 3*gap
-		mapH := max(140, rest*.46)
+		mapH := max(140, rest-phoneRoutesH(groups, rest))
 		y := float32(0)
 		out["map"] = ui.Rect{W: w, H: mapH}
 		y += mapH + gap
@@ -183,8 +206,12 @@ func (u *UI) homePhone(c *ui.Context, p *pal) {
 	if h.boardTurn {
 		h.boxAnim = &turnBack
 	}
-	final := phoneBoard(w, bh, h.x)
-	normal := phoneBoard(w, bh, "")
+	groups := len(u.phoneGroupsShown())
+	if u.devNetsShown() {
+		groups++
+	}
+	final := phoneBoardN(w, bh, h.x, groups)
+	normal := phoneBoardN(w, bh, "", groups)
 	u.phone.cells = normal
 	h.frame++
 	h.placed = 0
@@ -227,7 +254,7 @@ func (u *UI) phoneCellNormal(c *ui.Context, p *pal, id string, r ui.Rect) {
 func phoneCellHead(c *ui.Context, p *pal, label string, beside func()) {
 	// The title is the cell's, which glides between its views (cellKicker).
 	kickAt = ui.Point{X: phoneX, Y: 14}
-	ui.Row(c).Padding(14, phoneX, 6, phoneX).Gap(space2).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Height(phoneHeadH).Padding(14, phoneX, 0, phoneX).Gap(space2).AlignItems(ui.Start).Children(func() {
 		cellKicker(c, p, "", label).Shrink(0)
 		if beside != nil {
 			beside()
@@ -248,7 +275,7 @@ func (u *UI) phoneRoutesNormal(c *ui.Context, p *pal, r ui.Rect) {
 		phoneCellHead(c, p, i18n.T("分组策略", "Route groups"), func() {
 			ui.Text(c, fmt.Sprintf(i18n.T("%d 组", "%d groups"), n)).FontSize(12).TextColor(p.faint)
 		})
-		fit := int((r.H - 38) / 36)
+		fit := int((r.H - phoneHeadH) / phoneGroupH)
 		i := 0
 		if dev && fit > 0 {
 			word := i18n.T("直接连接", "Direct")
@@ -277,9 +304,9 @@ func (u *UI) phoneRoutesNormal(c *ui.Context, p *pal, r ui.Rect) {
 // phoneGroupLine is a group on the board: its color, its name, and after
 // them its exit (trail).
 func phoneGroupLine(c *ui.Context, p *pal, col ui.Color, name string, trail func()) ui.Element {
-	return ui.Row(c).Height(36).Padding(0, phoneX).Gap(space2).AlignItems(ui.Center).Children(func() {
-		swatch(c, col, 9)
-		ui.Text(c, name).FontSize(14).FontWeight(600).TextColor(p.ink).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).MaxWidth(150)
+	return ui.Row(c).Height(phoneGroupH).Padding(0, phoneX).Gap(space3).AlignItems(ui.Center).Children(func() {
+		swatch(c, col, 10)
+		ui.Text(c, name).FontSize(15).FontWeight(600).TextColor(p.ink).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0).MaxWidth(170)
 		ui.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(space2).Justify(ui.End).AlignItems(ui.Center).Children(trail)
 	})
 }
@@ -290,14 +317,14 @@ func (u *UI) phoneAppsNormal(c *ui.Context, p *pal) {
 	t := u.tick
 	ui.Column(c).Fill().Children(func() {
 		phoneCellHead(c, p, i18n.T("谁在用", "Who's using it"), nil)
-		ui.Column(c).Padding(0, phoneX).Gap(2).Children(func() {
-			ui.RichText(c, ui.Span{Text: fmt.Sprint(t.Active), Size: 22, Weight: 700, Color: p.ink},
-				ui.Span{Text: i18n.T(" 个连接", " connections"), Size: 12, Color: p.mute}).FontFeatures("tnum").NoWrap()
+		ui.Column(c).Padding(0, phoneX).Gap(space1).Children(func() {
+			ui.RichText(c, ui.Span{Text: fmt.Sprint(t.Active), Size: 24, Weight: 700, Color: p.ink},
+				ui.Span{Text: i18n.T(" 个连接", " connections"), Size: 13, Color: p.mute}).FontFeatures("tnum").NoWrap().LineHeight(1)
 			sub := i18n.T("现在没人在用", "Nobody right now")
 			if len(t.Apps) > 0 {
 				sub = t.Apps[0].App + " · " + fmtRate(t.Apps[0].Down)
 			}
-			ui.Text(c, sub).FontSize(12).TextColor(p.mute).SingleLine().Ellipsis("…")
+			ui.Text(c, sub).FontSize(13).TextColor(p.mute).SingleLine().Ellipsis("…")
 		})
 	})
 }
@@ -307,9 +334,9 @@ func (u *UI) phoneEventsNormal(c *ui.Context, p *pal) {
 	evs := u.events()
 	ui.Column(c).Fill().Children(func() {
 		phoneCellHead(c, p, i18n.T("刚刚", "Just now"), nil)
-		ui.Column(c).Padding(0, phoneX).Gap(4).Children(func() {
+		ui.Column(c).Padding(0, phoneX).Gap(space1).Children(func() {
 			if len(evs) == 0 {
-				ui.Text(c, i18n.T("没有经过 Bowel 的流量", "No traffic through Bowel")).FontSize(12).TextColor(p.mute).MaxLines(2)
+				ui.Text(c, i18n.T("没有经过 Bowel 的流量", "No traffic through Bowel")).FontSize(13).TextColor(p.mute).MaxLines(2)
 				return
 			}
 			for i, ev := range evs {
@@ -320,9 +347,9 @@ func (u *UI) phoneEventsNormal(c *ui.Context, p *pal) {
 				if ev.Failed {
 					col = p.signal
 				}
-				ui.Row(c.Key(i)).Gap(6).Children(func() {
+				ui.Row(c.Key(i)).Gap(space2).AlignItems(ui.Baseline).Children(func() {
 					ui.Text(c, ev.Time.Format("04:05")).FontSize(12).FontFeatures("tnum").TextColor(p.faint).Shrink(0)
-					ui.Text(c, ev.Text).FontSize(12).TextColor(col).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+					ui.Text(c, ev.Text).FontSize(13).TextColor(col).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 				})
 			}
 		})
@@ -335,7 +362,7 @@ func (u *UI) phoneHeroNormal(c *ui.Context, p *pal) {
 	rid := u.phoneHeroRoute()
 	headline, ex, ok, bad := u.heroHeadline(rid)
 	ui.Column(c).Fill().Children(func() {
-		ui.Column(c).Padding(space1, phoneX, space2, phoneX).Gap(2).Children(func() {
+		ui.Column(c).Padding(0, phoneX, space3, phoneX).Gap(space1).Children(func() {
 			ui.Row(c).Gap(space2).AlignItems(ui.Center).Children(func() {
 				u.phoneHeroGroup(c, p, rid)
 				ui.Spacer(c)
@@ -352,10 +379,10 @@ func (u *UI) phoneHeroNormal(c *ui.Context, p *pal) {
 				// show: it flies between them (share).
 				u.share(c, exitMatch{"default"}, "exit", func(c *ui.Context) ui.Element {
 					text := func() {
-						shimmer(disp(ui.Text(c, headline), p).FontSize(21).FontWeight(700).TextColor(col).SingleLine().Ellipsis("…").Grow(1).Shrink(1).Basis(0).MinWidth(0), u.pending("node:"+rid), p)
+						shimmer(disp(ui.Text(c, headline), p).FontSize(22).FontWeight(700).LetterSpacing(-.3).TextColor(col).SingleLine().Ellipsis("…").Grow(1).Shrink(1).Basis(0).MinWidth(0), u.pending("node:"+rid), p)
 					}
 					if ok {
-						return flagged(c, p, ex, 21, text)
+						return flagged(c, p, ex, 22, text)
 					}
 					return ui.Row(c).Children(text)
 				}).Grow(1).Shrink(1).Basis(0).MinWidth(0)
@@ -426,7 +453,9 @@ func (u *UI) phoneHeroGroup(c *ui.Context, p *pal, rid string) {
 	case "direct":
 		label = i18n.T("直连模式 · 所有流量不经过节点", "Direct mode · no traffic goes by a node")
 	}
-	head := ui.ButtonBase(c.Key("hero-route")).Row().Gap(6).MinHeight(phoneTap).AlignItems(ui.Center).AlignSelf(ui.Start).
+	// Its label is a kicker, as the other cells' heads, on the same line
+	// from the top (phoneCellHead).
+	head := ui.ButtonBase(c.Key("hero-route")).Row().Gap(6).MinHeight(phoneHeadH).AlignItems(ui.Center).AlignSelf(ui.Start).
 		Padding(0, space2).Margin(0, -space2).Radius(p.r(8)).Label(label)
 	if picks {
 		head.Label(label + " · " + i18n.T("换一个路由组显示", "Show another route group")).OnClick(func() { u.phone.heroPick = true })
@@ -435,7 +464,7 @@ func (u *UI) phoneHeroGroup(c *ui.Context, p *pal, rid string) {
 		}
 	}
 	head.Children(func() {
-		p.word(c, label).FontSize(13).FontWeight(600).TextColor(p.mute).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+		kicker(c, p, label).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 		if picks {
 			chevron(c, p.mute, false)
 		}
@@ -460,7 +489,7 @@ func (u *UI) phoneSwapButton(c *ui.Context, p *pal, rid string) {
 			label = i18n.T("换此组节点", "Change its node")
 		}
 	}
-	phoneBtn(c.Key("pick-node"), p, label, true).Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), r.Name)).
+	phoneBtnSmall(c.Key("pick-node"), p, label).Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), r.Name)).
 		OnClick(func() { u.phoneOpenCell("routes", rid) })
 }
 
@@ -507,7 +536,7 @@ func (u *UI) phoneTunRow(c *ui.Context, p *pal) {
 	busy := u.pending("entry:tun")
 	on := t.On && t.Tun.Wanted
 	label := i18n.T("使用 TUN", "Use TUN")
-	row := phoneRow(c.Key("tun-row"), p).MinHeight(48).Label(label).Role(ui.RoleSwitch).Checked(on)
+	row := phoneRow(c.Key("tun-row"), p).Label(label).Role(ui.RoleSwitch).Checked(on)
 	if !busy && u.app != nil {
 		row.OnClick(func() {
 			next := !on
@@ -515,7 +544,7 @@ func (u *UI) phoneTunRow(c *ui.Context, p *pal) {
 		})
 	}
 	row.Children(func() {
-		p.word(c, "TUN").FontSize(15).FontWeight(600).TextColor(p.ink).Shrink(0)
+		p.word(c, "TUN").FontSize(16).FontWeight(600).TextColor(p.ink).Shrink(0)
 		status, active := u.tunStatus()
 		st := ui.Text(c, status).FontSize(13).TextColor(p.mute).SingleLine().Ellipsis("…").Grow(1).Basis(0).MinWidth(0)
 		switch {

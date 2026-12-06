@@ -608,7 +608,13 @@ func phoneSeg(c *ui.Context, p *pal, ids, labels []string, on string, busy bool,
 			b := ui.ButtonBase(c.Key("seg:" + id)).Grow(1).Basis(0).Height(phoneTap - 4).Radius(p.r(9)).AlignItems(ui.Center).Justify(ui.Center).
 				Role(ui.RoleRadio).Checked(sel).Label(labels[i])
 			if sel && !p.brackets() {
-				b.Background(p.card).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .12))
+				// Raised off the track: on a dark paper the card is all but
+				// the track's own color, so it is lifted toward the ink.
+				lift := p.card
+				if p.dark {
+					lift = p.paper.Mix(p.ink, .16)
+				}
+				b.Background(lift).Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, .18))
 			} else if b.Pressed() {
 				b.Background(p.hair2)
 			}

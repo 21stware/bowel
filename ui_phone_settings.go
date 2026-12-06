@@ -77,6 +77,25 @@ func phoneBtn(c *ui.Context, p *pal, label string, primary bool) ui.Element {
 	})
 }
 
+// phoneBtnSmall 是放在一行里的次要按钮：36 高、描边，不和这一行的主角
+// 抢眼（首页出口旁的「换节点」）。点按区域仍按 44 算（上下各留 4）。
+func phoneBtnSmall(c *ui.Context, p *pal, label string) ui.Element {
+	rad := p.r(10)
+	b := ui.ButtonBase(c).Row().Height(36).Margin(4, 0).Padding(0, 14).AlignItems(ui.Center).Justify(ui.Center).Radius(rad).
+		Border(1, p.hair).Label(label).Shrink(0)
+	if b.Pressed() {
+		b.Background(p.hair2)
+	}
+	size := float32(14)
+	if (p.caps || p.mono()) && latin(label) {
+		size = 13
+	}
+	return b.Children(func() {
+		adorn(c, p, "round-button", rad)
+		p.word(c, label).FontSize(size).FontWeight(600).TextColor(p.ink).NoWrap()
+	})
+}
+
 // dialogW 是对话框内容的宽：桌面是 w；手机上不超过屏幕宽减去对话框的
 // 边距，免得伸出屏幕。
 func dialogW(c *ui.Context, w float32) float32 {
