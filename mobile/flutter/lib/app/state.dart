@@ -740,8 +740,9 @@ class AppState extends ChangeNotifier {
     _send('setProviderEnabled', {'id': p.id, 'on': on});
   }
 
-  void setProviderAuto(ProviderInfo p, int hours) {
-    _send('setAutoUpdate', {'id': p.id, 'hours': hours});
+  /// Every how many minutes p updates by itself; 0 never.
+  void setProviderAuto(ProviderInfo p, int minutes) {
+    _send('setAutoUpdate', {'id': p.id, 'minutes': minutes});
   }
 
   /// Routes by p's own groups and rules, or by bowel's again for null.
@@ -1282,7 +1283,7 @@ class AppState extends ChangeNotifier {
       tones: [for (final n in own) latTone(n.delay)],
       warn: (p['error'] as String?) ?? warnKind,
       enabled: enabled,
-      autoUpdate: p['autoUpdate'] as int? ?? 0,
+      autoUpdate: p['autoUpdateMinutes'] as int? ?? (p['autoUpdate'] as int? ?? 0) * 60,
       source: p['source'] as String? ?? '',
       usedBy: (p['usedBy'] as List? ?? const []).cast<String>(),
       hidden: (p['hidden'] as List? ?? const []).cast<String>(),

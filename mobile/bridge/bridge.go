@@ -537,7 +537,7 @@ func Call(method, payload string) (string, error) {
 	case "setProviderEnabled":
 		return "null", x.setProviderEnabled(ctx, args.ID, args.On)
 	case "setAutoUpdate":
-		return "null", x.setAutoUpdate(args.ID, args.Hours)
+		return "null", x.setAutoUpdate(args.ID, args.intervalMinutes())
 	case "shareProvider":
 		return encode(x.shareProvider(args.ID))
 	case "decodeQR":
@@ -682,6 +682,15 @@ func Call(method, payload string) (string, error) {
 	return "", fmt.Errorf("unknown method %q", method)
 }
 
+// intervalMinutes is setAutoUpdate's interval: its minutes when given, the
+// hours of an interface that knows no other when not.
+func (a callArgs) intervalMinutes() int {
+	if a.Minutes != 0 {
+		return a.Minutes
+	}
+	return a.Hours * 60
+}
+
 type callArgs struct {
 	Mode      string          `json:"mode"`
 	Via       string          `json:"via"`
@@ -695,6 +704,7 @@ type callArgs struct {
 	Path      string          `json:"path"`
 	Host      string          `json:"host"`
 	Hours     int             `json:"hours"`
+	Minutes   int             `json:"minutes"`
 	Op        string          `json:"op"`
 	To        string          `json:"to"`
 	Drop      bool            `json:"drop"` // deleteGroup's: the user's rules and services in it go too
@@ -876,15 +886,33 @@ func (x *bridge) autoUpdate() {
 		x.updating = false
 		x.mu.Unlock()
 	}()
-	if ids := x.store.Due(time.Now()); len(ids) > 0 {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
-		for _, id := range ids {
-			_, _ = x.store.Update(ctx, x.httpClient(), id)
-		}
-		_ = x.applyConfig(ctx)
-	}
+	x.updateDue(time.Now())
 	x.updateRuleSets(time.Now())
+}
+
+// updateDue downloads the subscriptions due at now, and has the core load
+// them only if one came back different: loading is a reload of its config,
+// which tests every node again and closes the connections through a
+// subscription's nodes, too much for one checked each half hour that says
+// what it said (#460). It reports whether the config was applied.
+func (x *bridge) updateDue(now time.Time) bool {
+	ids := x.store.Due(now)
+	if len(ids) == 0 {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	changed := false
+	for _, id := range ids {
+		_, diff, _ := x.store.UpdateChanged(ctx, x.httpClient(), id)
+		changed = changed || diff
+	}
+	if changed {
+		_ = x.applyConfig(ctx)
+	} else {
+		x.push() // when it was updated, its usage, or why it failed
+	}
+	return changed
 }
 
 func (x *bridge) addProvider(ctx context.Context, input string) error {
@@ -1119,8 +1147,8 @@ func (x *bridge) setProviderEnabled(ctx context.Context, id string, on bool) err
 	return x.applyConfig(ctx)
 }
 
-func (x *bridge) setAutoUpdate(id string, hours int) error {
-	if _, err := x.store.SetAutoUpdate(id, hours); err != nil {
+func (x *bridge) setAutoUpdate(id string, minutes int) error {
+	if _, err := x.store.SetAutoUpdateMinutes(id, minutes); err != nil {
 		return err
 	}
 	x.push()

@@ -970,27 +970,39 @@ func (u *UI) provMeta(c *ui.Context, p *pal, pv ProviderView, busy bool) {
 	})
 }
 
-// provAutoHours are the auto-update intervals offered, in hours; 0 is off.
-var provAutoHours = []int{0, 6, 12, 24}
+// provAutoMinutes are the auto-update intervals offered, in minutes; 0 is
+// off.
+var provAutoMinutes = []int{0, 30, 60, 6 * 60, 12 * 60, 24 * 60}
 
-func provAutoWord(h int) string {
-	if h <= 0 {
+// provAutoWord says an interval of m minutes.
+func provAutoWord(m int) string {
+	switch {
+	case m <= 0:
 		return i18n.T("关闭", "Off")
+	case m%60 != 0:
+		return fmt.Sprintf(i18n.T("每 %d 分钟", "Every %d min"), m)
 	}
-	return fmt.Sprintf(i18n.T("每 %d 小时", "Every %d h"), h)
+	return fmt.Sprintf(i18n.T("每 %d 小时", "Every %d h"), m/60)
+}
+
+// provAutoOptions are the intervals a subscription's menu offers, with its
+// own when that is none of provAutoMinutes, and the words for them.
+func provAutoOptions(pv ProviderView) (mins []int, words []string) {
+	mins = provAutoMinutes
+	if !slices.Contains(mins, max(0, pv.AutoUpdateMinutes)) {
+		mins = append(slices.Clone(mins), pv.AutoUpdateMinutes)
+	}
+	words = make([]string, len(mins))
+	for i, m := range mins {
+		words[i] = provAutoWord(m)
+	}
+	return mins, words
 }
 
 // provAuto is the auto-update interval of a subscription.
 func (u *UI) provAuto(c *ui.Context, p *pal, pv ProviderView) {
-	cur := provAutoWord(pv.AutoUpdate)
-	hours := provAutoHours
-	if !slices.Contains(hours, max(0, pv.AutoUpdate)) {
-		hours = append(slices.Clone(hours), pv.AutoUpdate)
-	}
-	opts := make([]string, len(hours))
-	for i, h := range hours {
-		opts[i] = provAutoWord(h)
-	}
+	cur := provAutoWord(pv.AutoUpdateMinutes)
+	mins, opts := provAutoOptions(pv)
 	b := ui.ButtonBase(c.Key("auto")).Label(i18n.T("自动更新", "Auto update"))
 	col := ctlFrame(b, p, ctlPlain, ctlS)
 	b.PaddingRight(ctlPadX(ctlS) - 2)
@@ -1004,7 +1016,7 @@ func (u *UI) provAuto(c *ui.Context, p *pal, pv ProviderView) {
 	if changed {
 		h := 0
 		if i := slices.Index(opts, cur); i >= 0 {
-			h = hours[i]
+			h = mins[i]
 		}
 		id := pv.ID
 		if u.app != nil {

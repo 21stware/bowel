@@ -52,7 +52,7 @@ func fixture() Snapshot {
 		Exit:  &Exit{Node: nodes[0].Name, Where: nodes[0].Where},
 		You:   &Located{Place: place("CN", "上海", "🇨🇳", 31.2, 121.5), Source: "probe"},
 		Providers: []ProviderView{
-			{ID: "a", Name: "服务商 A", Kind: "subscription", Source: "https://sub.example-a.com/…", Enabled: true, AutoUpdate: 12, UpdatedAt: demoNow().Add(-10 * time.Minute), Usage: &Usage{Download: 31 << 30, Total: 100 << 30}, Nodes: 42},
+			{ID: "a", Name: "服务商 A", Kind: "subscription", Source: "https://sub.example-a.com/…", Enabled: true, AutoUpdate: 12, AutoUpdateMinutes: 720, UpdatedAt: demoNow().Add(-10 * time.Minute), Usage: &Usage{Download: 31 << 30, Total: 100 << 30}, Nodes: 42},
 			{ID: "b", Name: "服务商 B", Kind: "subscription", Source: "https://b.example.net/…", Enabled: true, UpdatedAt: demoNow().Add(-72 * time.Hour), Usage: &Usage{Download: 188 << 30, Total: 200 << 30}, Nodes: 18, Warn: "quota"},
 			{ID: "c", Name: "自建 · 洛杉矶 VPS", Kind: "link", Enabled: true, Nodes: 1},
 			{ID: "d", Name: "朋友分享的专线", Kind: "link", Enabled: true, Nodes: 1},

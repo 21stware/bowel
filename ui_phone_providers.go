@@ -149,7 +149,7 @@ func (u *UI) provPhoneItem(c *ui.Context, p *pal, pv ProviderView) {
 			left, col := provLeft(p, pv)
 			line := provKindWord(pv.Kind)
 			if pv.Kind == "subscription" {
-				line += " · " + i18n.T("自动更新：", "Auto-update: ") + provAutoWord(pv.AutoUpdate)
+				line += " · " + i18n.T("自动更新：", "Auto-update: ") + provAutoWord(pv.AutoUpdateMinutes)
 			}
 			ui.Text(c, line).FontSize(13).TextColor(p.mute).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
 			if left != "" {
@@ -368,17 +368,10 @@ func (u *UI) provPhoneMeta(c *ui.Context, p *pal, pv ProviderView, busy bool) {
 	if pv.Kind != "subscription" {
 		return
 	}
-	hours := provAutoHours
-	if !slices.Contains(hours, max(0, pv.AutoUpdate)) {
-		hours = append(slices.Clone(hours), pv.AutoUpdate)
-	}
-	labels := make([]string, len(hours))
-	for i, h := range hours {
-		labels[i] = provAutoWord(h)
-	}
+	mins, labels := provAutoOptions(pv)
 	id := pv.ID
-	provPhonePill(c, p, "auto:"+id, i18n.T("自动更新", "Auto-update"), labels, max(0, slices.Index(hours, pv.AutoUpdate)), nil, func(i int) {
-		h := hours[i]
+	provPhonePill(c, p, "auto:"+id, i18n.T("自动更新", "Auto-update"), labels, max(0, slices.Index(mins, max(0, pv.AutoUpdateMinutes))), nil, func(i int) {
+		h := mins[i]
 		if u.app != nil {
 			u.do(func() error { return u.app.setAutoUpdate(id, h) })
 		}
