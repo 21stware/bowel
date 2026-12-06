@@ -10,6 +10,7 @@ package geo
 import (
 	"fmt"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -287,6 +288,54 @@ func Visible(s string) string {
 	}
 	return t
 }
+
+// Label is a node's name as the interface shows it: Visible, and without the
+// flag emoji in it, wherever in the name a provider put one, since the
+// interface draws the node's flag on its own ("美国🇺🇸_洛杉矶_01" is
+// "美国_洛杉矶_01", "🇭🇰 香港 01" is "香港 01"). The spaces and separators a
+// flag leaves at an end, or doubled, go with it. A name that is nothing but a
+// flag stays.
+func Label(s string) string {
+	s = Visible(s)
+	if !strings.ContainsFunc(s, isRI) {
+		return s
+	}
+	var b strings.Builder
+	space := false // the last rune kept is a space
+	cut := false   // a flag was just dropped
+	for _, r := range s {
+		if isRI(r) {
+			cut = true
+			continue
+		}
+		if unicode.IsSpace(r) && (b.Len() == 0 || space && cut) {
+			continue // no space at the start, nor two where a flag was
+		}
+		if !unicode.IsSpace(r) {
+			cut = false
+		}
+		space = unicode.IsSpace(r)
+		b.WriteRune(r)
+	}
+	t := b.String()
+	// The separator a flag at an end stood beside: "🇭🇰 | 香港", "香港-🇭🇰".
+	trimmed := strings.TrimFunc(s, unicode.IsSpace)
+	if r, _ := utf8.DecodeRuneInString(trimmed); isRI(r) {
+		t = strings.TrimLeftFunc(t, separator)
+	}
+	if r, _ := utf8.DecodeLastRuneInString(trimmed); isRI(r) {
+		t = strings.TrimRightFunc(t, separator)
+	}
+	t = strings.TrimFunc(t, unicode.IsSpace)
+	if t == "" {
+		return s
+	}
+	return t
+}
+
+func isRI(r rune) bool { return r >= riA && r <= riZ }
+
+func separator(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("-_|·:,/", r) }
 
 func (m match) place() Place {
 	if m.t.city != nil {

@@ -107,7 +107,7 @@ func TestAppFlows(t *testing.T) {
 	var hk, jp NodeView
 	for _, n := range s.Nodes {
 		switch n.Display {
-		case "香港 01": // the flag is drawn, not in the label (trimFlag)
+		case "香港 01": // the flag is drawn, not in the label (geo.Label)
 			hk = n
 		case "JP-Tokyo-02":
 			jp = n

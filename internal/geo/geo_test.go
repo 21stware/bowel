@@ -324,3 +324,25 @@ func TestData(t *testing.T) {
 		}
 	}
 }
+
+// TestLabel drops a flag wherever a provider put it in a name (#440).
+func TestLabel(t *testing.T) {
+	for in, want := range map[string]string{
+		"美国🇺🇸_洛杉矶_01":   "美国_洛杉矶_01",
+		"香港🇭🇰_04":       "香港_04",
+		"🇭🇰 香港 01":      "香港 01",
+		"🇺🇸美国纽约":        "美国纽约",
+		"香港 🇭🇰 01":      "香港 01",
+		"🇭🇰 | 香港 IPLC":  "香港 IPLC",
+		"JP-Tokyo-🇯🇵":   "JP-Tokyo",
+		"🇯🇵🇺🇸 中转":       "中转",
+		"🇭🇰":            "🇭🇰",
+		"H​K 🇭🇰 01":     "HK 01",
+		"Plain-Node 01": "Plain-Node 01",
+		"_01 🇭🇰":        "_01",
+	} {
+		if got := Label(in); got != want {
+			t.Errorf("Label(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
