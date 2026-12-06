@@ -1456,11 +1456,14 @@ func TestGroupGripDrags(t *testing.T) {
 	}
 
 	// A finger on the row's middle scrolls the list (short as it is here).
+	// A row scrolled out above is laid out empty where it was, so the
+	// scroll is read off a row that stays in view.
+	probe, _ := tt.Find(rest[3].Name)
 	tt.Wheel(first.X+120, first.Y+first.H/2, 0, 300)
 	tt.Advance(time.Second)
-	scrolled, _ := tt.Find(rest[0].Name)
-	if scrolled.Y >= first.Y {
-		t.Fatalf("the list doesn't scroll at 520 tall: %v then %v", first, scrolled)
+	scrolled, _ := tt.Find(rest[3].Name)
+	if scrolled.Y >= probe.Y {
+		t.Fatalf("the list doesn't scroll at 520 tall: %v then %v", probe, scrolled)
 	}
 	x, y := scrolled.X+120, scrolled.Y+scrolled.H/2
 	tt.FingerDown(x, y)
@@ -1470,7 +1473,7 @@ func TestGroupGripDrags(t *testing.T) {
 	}
 	tt.FingerUp(x, y+200)
 	tt.Advance(time.Second)
-	if back, _ := tt.Find(rest[0].Name); back.Y != first.Y || order() != before {
+	if back, _ := tt.Find(rest[0].Name); back != first || order() != before {
 		t.Fatalf("a finger on the row didn't scroll the list back: %v (was %v), order %q", back, first, order())
 	}
 

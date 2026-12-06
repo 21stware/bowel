@@ -545,7 +545,7 @@ func TestProviderRowsDrag(t *testing.T) {
 	if !slices.Equal(ids(), was) {
 		t.Fatalf("dragging the middle of one reordered: %v, was %v", ids(), was)
 	}
-	dragByGrip(t, tt, "机场 B", "机场 A")
+	dragByGrip(t, tt, "服务商 B", "服务商 A")
 	tt.Advance(time.Second)
 	moved := ids()
 	if moved[0] != was[1] || moved[1] != was[0] {

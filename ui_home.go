@@ -2266,7 +2266,10 @@ func (u *UI) nodePicker(c *ui.Context, p *pal, rid string, w float32, lead func(
 		}
 		same := h.heldFor == rid+"\x00"+h.sortBy && len(held) == len(list) &&
 			!slices.ContainsFunc(list, func(p pick) bool { return !held[p.n.Name] })
-		if h.nodeHold && same {
+		// Only a measured order (delay, Ping, speed) moves on its own; the
+		// source and name orders follow the providers at once.
+		measured := h.sortBy != "source" && h.sortBy != "name"
+		if h.nodeHold && same && measured {
 			list = holdOrder(list, prev, func(p pick) string { return p.n.Name })
 		}
 		h.nodeHeld, h.heldFor = h.nodeHeld[:0], rid+"\x00"+h.sortBy
