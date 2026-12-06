@@ -46,7 +46,17 @@ type Server struct {
 	mu   sync.Mutex
 	srv  *http.Server
 	port int
+	// declined is when the person here last turned down an address's offer.
+	declined map[string]time.Time
 }
+
+// bodyTimeout is how long an offer's configuration may take to arrive: one
+// sent a trickle at a time would hold the one offer at a time forever.
+var bodyTimeout = 30 * time.Second
+
+// declinedWait is how long an address turned down is refused, so a stranger
+// can't put the question again and again.
+var declinedWait = time.Minute
 
 const (
 	helloPath = "/nearby/v1/hello"
@@ -146,14 +156,29 @@ func (s *Server) offer(w http.ResponseWriter, r *http.Request) {
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 		from.Addr = host // where it came from; its port is its own business
 	}
+	if s.declinedLately(from.Addr) {
+		// A turn-down to older senders; newer ones say to wait (Send).
+		writeJSON(w, http.StatusTooManyRequests, reply{Answer: Reject, Error: "declined lately"})
+		return
+	}
 	if !s.busy.CompareAndSwap(false, true) {
 		writeJSON(w, http.StatusConflict, reply{Answer: Busy})
 		return
 	}
 	defer s.busy.Store(false)
+	rc := http.NewResponseController(w)
+	_ = rc.SetReadDeadline(time.Now().Add(bodyTimeout))
 	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBundle))
+	// Cleared before waiting: the server reads on to hear the sender leave,
+	// and a deadline passing there would withdraw the offer. net/http
+	// clears it too as the body ends; this doesn't lean on that.
+	_ = rc.SetReadDeadline(time.Time{})
 	if err != nil {
-		http.Error(w, "too big", http.StatusRequestEntityTooLarge)
+		if _, big := errors.AsType[*http.MaxBytesError](err); big {
+			http.Error(w, "too big", http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "the configuration didn't arrive", http.StatusRequestTimeout)
+		}
 		return
 	}
 	b, err := backup.Decode(data, "")
@@ -176,6 +201,9 @@ func (s *Server) offer(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), wait)
 	defer cancel()
 	a, err := s.Receive(ctx, Offer{From: from, Via: via, Bundle: data, Decoded: b})
+	if a == Reject && err == nil {
+		s.decline(from.Addr)
+	}
 	switch {
 	case err != nil && a.Taken():
 		writeJSON(w, http.StatusOK, reply{Answer: Failed, Error: err.Error()})
@@ -189,6 +217,30 @@ func (s *Server) offer(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeJSON(w, http.StatusOK, reply{Answer: a})
 	}
+}
+
+// declinedLately says whether an offer from host was turned down here less
+// than declinedWait ago.
+func (s *Server) declinedLately(host string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at, ok := s.declined[host]
+	return ok && time.Since(at) < declinedWait
+}
+
+// decline notes that the person here turned down an offer from host.
+func (s *Server) decline(host string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.declined == nil {
+		s.declined = map[string]time.Time{}
+	}
+	for h, at := range s.declined {
+		if time.Since(at) >= declinedWait {
+			delete(s.declined, h)
+		}
+	}
+	s.declined[host] = time.Now()
 }
 
 func encodeFrom(d Device) string {

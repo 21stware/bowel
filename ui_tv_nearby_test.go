@@ -63,9 +63,10 @@ func TestTVNearby(t *testing.T) {
 	}
 }
 
-// TestTVNearbyAsk: an offer sent here asks on the TV's own dialog, the
-// focus on 接收; the remote picks overwrite, accepts or declines, and back
-// declines.
+// TestTVNearbyAsk: an offer sent here asks on the TV's own dialog, with
+// the sender's address by its name and the focus on 拒绝, so a stray OK
+// takes nothing; the remote reaches 接收, picks overwrite, accepts or
+// declines, and back declines.
 func TestTVNearbyAsk(t *testing.T) {
 	asTV(t)
 	ui.SpatialFocus = true
@@ -75,9 +76,10 @@ func TestTVNearbyAsk(t *testing.T) {
 		keys []ui.Key
 		want nearby.Answer
 	}{
-		{"merge", []ui.Key{ui.KeyEnter}, nearby.Merge},
+		{"stray ok", []ui.Key{ui.KeyEnter}, nearby.Reject},
+		{"merge", []ui.Key{ui.KeyRight, ui.KeyEnter}, nearby.Merge},
 		{"overwrite", []ui.Key{ui.KeyUp, ui.KeyRight, ui.KeyEnter, ui.KeyDown, ui.KeyEnter}, nearby.Overwrite},
-		{"decline", []ui.Key{ui.KeyLeft, ui.KeyEnter}, nearby.Reject},
+		{"decline", []ui.Key{ui.KeyRight, ui.KeyLeft, ui.KeyEnter}, nearby.Reject},
 		{"back", []ui.Key{ui.KeyEscape}, nearby.Reject},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -90,10 +92,13 @@ func TestTVNearbyAsk(t *testing.T) {
 			}
 			tt := ui.NewTester(u.view, 960, 540)
 			tt.Advance(time.Second)
-			if got := tvFocused(tt); got != "接收" {
-				t.Fatalf("asked with the focus on %q, want 接收", got)
+			if got := tvFocused(tt); got != "拒绝" {
+				t.Fatalf("asked with the focus on %q, want 拒绝", got)
 			}
-			if c.name == "merge" {
+			if !tt.HasText("192.168.1.31") {
+				t.Errorf("no sender's address in %q", tt.Texts())
+			}
+			if c.name == "stray ok" {
 				shot(t, tt, "tvn-nearby-ask")
 			}
 			tvWalk(tt, c.keys...)

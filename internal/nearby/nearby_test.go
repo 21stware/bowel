@@ -3,10 +3,15 @@ package nearby
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/oboo/moho/internal/backup"
 )
@@ -150,5 +155,128 @@ func TestLinks(t *testing.T) {
 	}
 	if Link("192.168.1.60:7901") != "https://bowel.dev/s#192.168.1.60:7901" {
 		t.Error(Link("192.168.1.60:7901"))
+	}
+}
+
+func TestLocal(t *testing.T) {
+	for s, want := range map[string]bool{
+		"192.168.1.20":         true,
+		"10.0.0.2":             true,
+		"172.16.5.4":           true,
+		"127.0.0.1":            true,
+		"169.254.10.1":         true,
+		"::1":                  true,
+		"fe80::1":              true,
+		"::ffff:192.168.1.20":  true,  // the same IPv4, as a dual-stack socket sees it
+		"100.64.1.2":           false, // Tailscale's IPv4, a peer anywhere
+		"::ffff:100.64.1.2":    false,
+		"fd7a:115c:a1e0::1":    false, // Tailscale's IPv6
+		"fc00::1":              false,
+		"8.8.8.8":              false,
+		"2001:4860:4860::8888": false,
+	} {
+		if got := Local(netip.MustParseAddr(s)); got != want {
+			t.Errorf("Local(%s) = %v, want %v", s, got, want)
+		}
+	}
+}
+
+func TestShortName(t *testing.T) {
+	long := "A" + strings.Repeat("客", 25) // 76 bytes
+	got := ShortName(long)
+	if !utf8.ValidString(got) || len(got) > MaxName || got != "A"+strings.Repeat("客", 19) {
+		t.Fatalf("ShortName = %q (%d bytes)", got, len(got))
+	}
+	if ShortName("客厅电视") != "客厅电视" {
+		t.Fatal("cut a short name")
+	}
+}
+
+// A sender that trickles its configuration lets go of the one offer at a
+// time when the time to send it runs out.
+func TestSlowBody(t *testing.T) {
+	defer func(d time.Duration) { bodyTimeout = d }(bodyTimeout)
+	bodyTimeout = 200 * time.Millisecond
+	addr := serve(t, &Server{Receive: func(ctx context.Context, o Offer) (Answer, error) { return Merge, nil }})
+	conn, err := net.Dial("tcp", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	fmt.Fprintf(conn, "POST %s HTTP/1.1\r\nHost: %s\r\n%s: %s\r\nContent-Length: 1000\r\n\r\nPK", offerPath, addr, fromHead, encodeFrom(me))
+	time.Sleep(50 * time.Millisecond)
+	if a, err := Send(context.Background(), addr, me, bundle(t), ViaList); err != nil || a != Busy {
+		t.Fatalf("send while it trickles = %v, %v; want busy", a, err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if a, err := Send(context.Background(), addr, me, bundle(t), ViaList); err != nil || a != Merge {
+		t.Fatalf("send after = %v, %v; want merge", a, err)
+	}
+}
+
+// The time to send the configuration doesn't bound the wait for an answer
+// (net/http clears the deadline as the body ends, and so does offer).
+func TestAnswerAfterBodyTimeout(t *testing.T) {
+	defer func(d time.Duration) { bodyTimeout = d }(bodyTimeout)
+	bodyTimeout = 100 * time.Millisecond
+	addr := serve(t, &Server{Receive: func(ctx context.Context, o Offer) (Answer, error) {
+		select {
+		case <-time.After(400 * time.Millisecond):
+			return Merge, nil
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	}})
+	if a, err := Send(context.Background(), addr, me, bundle(t), ViaList); err != nil || a != Merge {
+		t.Fatalf("send = %v, %v; want merge", a, err)
+	}
+}
+
+// Turned down, an address is refused for a while, and the sender is told
+// to wait; an offer that timed out isn't held against it.
+func TestDeclinedWait(t *testing.T) {
+	defer func(d time.Duration) { declinedWait = d }(declinedWait)
+	var asked atomic.Int32
+	ans := Expired
+	addr := serve(t, &Server{Timeout: 50 * time.Millisecond, Receive: func(ctx context.Context, o Offer) (Answer, error) {
+		asked.Add(1)
+		if ans == Expired {
+			<-ctx.Done()
+			return "", ctx.Err()
+		}
+		return ans, nil
+	}})
+	send := func(want Answer, refused bool, times int32) {
+		t.Helper()
+		a, err := Send(context.Background(), addr, me, bundle(t), ViaList)
+		if a != want || (err != nil) != refused || asked.Load() != times {
+			t.Fatalf("send = %v, %v, asked %d times; want %v, refused %v, asked %d", a, err, asked.Load(), want, refused, times)
+		}
+	}
+	send(Expired, false, 1)
+	send(Expired, false, 2)
+	ans = Reject
+	send(Reject, false, 3)
+	send(Reject, true, 3)
+	declinedWait = 0
+	send(Reject, false, 4)
+}
+
+// A receiver that redirects doesn't get the configuration sent on.
+func TestNoRedirect(t *testing.T) {
+	var hit atomic.Bool
+	elsewhere := serve(t, &Server{Receive: func(ctx context.Context, o Offer) (Answer, error) { hit.Store(true); return Merge, nil }})
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://"+elsewhere+r.URL.RequestURI(), http.StatusTemporaryRedirect)
+	})}
+	go srv.Serve(ln)
+	t.Cleanup(func() { srv.Close() })
+	a, err := Send(context.Background(), ln.Addr().String(), me, bundle(t), ViaList)
+	if err == nil || a.Taken() || hit.Load() {
+		t.Fatalf("send = %v, %v; carried on: %v", a, err, hit.Load())
 	}
 }

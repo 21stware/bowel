@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // Service is the DNS-SD service type every Bowel advertises.
@@ -110,11 +111,28 @@ func ParseLink(s string) (string, bool) {
 }
 
 // Local says whether a is on a local network, where offers may come from
-// and go to: private, link-local or loopback. A port forwarded from the
-// internet reaches none of it.
+// and go to: an IPv4 private range, link-local or loopback. A port forwarded
+// from the internet reaches none of it. IPv6 unique-local (fc00::/7) is not
+// local here: Tailscale and ZeroTier hand those out to peers anywhere, and
+// discovery finds only IPv4 addresses anyway.
 func Local(a netip.Addr) bool {
 	a = a.Unmap()
-	return a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLoopback()
+	return a.Is4() && a.IsPrivate() || a.IsLinkLocalUnicast() || a.IsLoopback()
+}
+
+// MaxName is the most bytes a name given here may be.
+const MaxName = 60
+
+// ShortName is name cut to MaxName bytes, on a character's boundary.
+func ShortName(name string) string {
+	if len(name) <= MaxName {
+		return name
+	}
+	cut := MaxName
+	for cut > 0 && !utf8.RuneStart(name[cut]) {
+		cut--
+	}
+	return name[:cut]
 }
 
 // localHost says whether a host:port is on a local network.

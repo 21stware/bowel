@@ -122,9 +122,7 @@ func (x *bridge) nearbySetName(name string) (map[string]any, error) {
 		name = ""
 	}
 	x.near.mu.Unlock()
-	if len(name) > 60 {
-		name = name[:60]
-	}
+	name = nearby.ShortName(name)
 	if _, err := x.set.Update(func(s *settings.Settings) { s.Nearby.Name = name }); err != nil {
 		return nil, err
 	}

@@ -3,6 +3,7 @@ package bridge
 import (
 	"encoding/json"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,6 +104,10 @@ func TestNearbyName(t *testing.T) {
 	}
 	// Its own name again is no name of its own: it follows the device's.
 	if info, _ := x.nearbySetName("OnePlus 12"); info["custom"] != false {
+		t.Fatalf("info = %v", info)
+	}
+	// Cut to 60 bytes, never inside a character.
+	if info, _ := x.nearbySetName("A" + strings.Repeat("客", 25)); info["name"] != "A"+strings.Repeat("客", 19) {
 		t.Fatalf("info = %v", info)
 	}
 	if x.set.Get().Nearby.ID == "" {

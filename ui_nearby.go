@@ -229,12 +229,12 @@ func (u *UI) nearbySection(c *ui.Context, p *pal, s settings.Settings) {
 			}
 			ui.Column(c).Gap(3).Grow(1).Basis(0).MinWidth(0).Children(func() {
 				ui.Text(c, i18n.T("用装了 Bowel 的手机扫码", "Scan with a phone that has Bowel")).FontSize(13).FontWeight(600).TextColor(p.ink)
-				ui.Text(c, i18n.T("相机、微信扫一扫都可以。手机的配置会发到这台电脑，这里确认后才接收。", "The camera or WeChat will do. The phone's configuration comes here, and is taken once you confirm.")).FontSize(11.5).TextColor(p.mute)
+				ui.Text(c, phoneSays(i18n.T("相机、微信扫一扫都可以。手机的配置会发到这台电脑，这里确认后才接收。", "The camera or WeChat will do. The phone's configuration comes here, and is taken once you confirm."))).FontSize(11.5).TextColor(p.mute)
 			})
 		})
 	}
 
-	optRow(c, p, i18n.T("这台电脑的名字", "This computer's name"), i18n.T("附近的 Bowel 看到的", "What the Bowels nearby see"), func() {
+	optRow(c, p, phoneSays(i18n.T("这台电脑的名字", "This computer's name")), i18n.T("附近的 Bowel 看到的", "What the Bowels nearby see"), func() {
 		name := s.Nearby.Name
 		if name == "" {
 			name = computerName()
@@ -264,8 +264,12 @@ func (u *UI) nearbyDialog(c *ui.Context, p *pal) {
 		return
 	}
 	ui.Modal(c.Key("nearby-ask"), &k.open, func() {
-		ui.Column(c).Gap(10).Width(440).Children(func() {
-			ui.Text(c, k.from.Name).FontSize(18).FontWeight(700).TextColor(p.ink)
+		ui.Column(c).Gap(10).Width(dialogW(c, 440)).Children(func() {
+			// The address beside the name, which anyone can choose.
+			ui.Row(c).Gap(8).AlignItems(ui.Baseline).Children(func() {
+				ui.Text(c, k.from.Name).FontSize(18).FontWeight(700).TextColor(p.ink).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…")
+				ui.Text(c, k.from.Addr).FontSize(11.5).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
+			})
 			sub := i18n.T("想把配置发给你", "wants to send you its configuration")
 			if k.via == nearby.ViaQR {
 				sub = i18n.T("扫了你的码，想把配置发给你", "scanned your code and wants to send you its configuration")

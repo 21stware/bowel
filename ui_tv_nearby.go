@@ -4,8 +4,9 @@ package main
 // network, OK on one sends this configuration there; the code a phone
 // scans to send here; and, when one sends here, a dialog of the TV's own
 // that asks merge or overwrite, take it or not. Typing (an address, this
-// TV's name) is done on a phone, from 在手机上设置. The sending and the
-// answering are the desktop's (ui_nearby.go, app_nearby.go).
+// TV's name) is done in 全部设置 › 附近的 Bowel, the desktop's section
+// (nearbySection). The sending and the answering are the desktop's
+// (ui_nearby.go, app_nearby.go).
 
 import (
 	"fmt"
@@ -83,7 +84,7 @@ func (u *UI) tvNearby(c *ui.Context, p *pal) {
 	b.Children(func() {
 		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
 			shimmer(p.word(c, again).FontSize(tvBody+1).FontWeight(700).TextColor(p.ink), n.searching, p)
-			ui.Text(c, i18n.T("没找到时，在手机上设置里可以直接填对方的地址", "Not listed? On a phone, Settings can send to an address")).FontSize(tvSmall).TextColor(p.mute).SingleLine().Ellipsis("…")
+			ui.Text(c, i18n.T("没找到时，在全部设置 › 附近的 Bowel 里可以直接填对方的地址", "Not listed? All settings › Nearby takes its address")).FontSize(tvSmall).TextColor(p.mute).SingleLine().Ellipsis("…")
 		})
 	})
 	b = u.tvRow(c, "tv-near-code", p, i18n.T("扫码发给这台电视", "Scan to send to this TV")).OnClick(func() {
@@ -173,7 +174,11 @@ func (u *UI) tvNearbyAsk(c *ui.Context, p *pal) {
 	}
 	tvDialog(c, p, "tv-near-ask", func() { answer(nearby.Reject) }, func() {
 		ui.Column(c).Gap(4).Children(func() {
-			disp(ui.Text(c, k.from.Name), p).FontSize(30).FontWeight(800).TextColor(p.ink)
+			// The address beside the name, which anyone can choose.
+			ui.Row(c).Gap(14).AlignItems(ui.Baseline).Children(func() {
+				disp(ui.Text(c, k.from.Name), p).FontSize(30).FontWeight(800).TextColor(p.ink).Shrink(1).MinWidth(0).SingleLine().Ellipsis("…")
+				ui.Text(c, k.from.Addr).FontSize(tvSmall).FontFeatures("tnum").TextColor(p.mute).NoWrap().Shrink(0)
+			})
 			sub := i18n.T("想把配置发给你", "wants to send you its configuration")
 			if k.via == nearby.ViaQR {
 				sub = i18n.T("扫了你的码，想把配置发给你", "scanned your code and wants to send you its configuration")
@@ -224,22 +229,21 @@ func (u *UI) tvNearbyAsk(c *ui.Context, p *pal) {
 			choice(configmerge.Compatible, i18n.T("合并", "Merge"), i18n.T("只添加你没有的订阅，你原来的都不动", "Adds only the subscriptions you lack; nothing of yours changes"))
 			choice(configmerge.Overwrite, i18n.T("覆盖", "Overwrite"), i18n.T("换成对方的配置，可以在「备份与恢复」撤销", "Takes theirs instead; undo it under Backup & restore"))
 		})
-		// Down from the choices lands on 接收, the step after choosing.
+		// Down from the choices lands on 接收, the step after choosing. The
+		// offer comes unasked, so it opens on 拒绝: a stray OK takes nothing.
 		var yes ui.Element
 		buttons := ui.Row(c.Key("tv-near-buttons")).Gap(12)
 		defer func() { buttons.FocusEntry(yes) }()
 		buttons.Children(func() {
 			ui.Spacer(c)
-			tvDialogButton(c, p, "tv-near-no", i18n.T("拒绝", "Decline"), false, func() { answer(nearby.Reject) })
-			b := tvDialogButton(c, p, "tv-near-yes", i18n.T("接收", "Accept"), true, func() {
+			tvDialogButton(c, p, "tv-near-no", i18n.T("拒绝", "Decline"), false, func() { answer(nearby.Reject) }).AutoFocus()
+			yes = tvDialogButton(c, p, "tv-near-yes", i18n.T("接收", "Accept"), true, func() {
 				if k.mode == configmerge.Overwrite {
 					answer(nearby.Overwrite)
 				} else {
 					answer(nearby.Merge)
 				}
 			})
-			b.AutoFocus()
-			yes = b
 		})
 	})
 }

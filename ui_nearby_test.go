@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/configmerge"
+	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/nearby"
 	"github.com/oboo/moho/internal/settings"
@@ -65,8 +66,9 @@ func TestNearbyPage(t *testing.T) {
 	}
 }
 
-// TestNearbyDialog: an offer asks who sends it and what it holds; 接收
-// answers merge or overwrite as chosen, and closing it turns it down.
+// TestNearbyDialog: an offer asks who sends it, from what address, and
+// what it holds; 接收 answers merge or overwrite as chosen, and closing it
+// turns it down.
 func TestNearbyDialog(t *testing.T) {
 	defer i18n.Set("zh")
 	for _, lang := range []string{"zh", "en"} {
@@ -84,7 +86,7 @@ func TestNearbyDialog(t *testing.T) {
 			}
 			tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 			tt.Advance(time.Second)
-			for _, w := range []string{"oboo 的 iPhone", i18n.T("合并", "Merge"), i18n.T("覆盖", "Overwrite"), i18n.T("接收", "Accept"), i18n.T("拒绝", "Decline")} {
+			for _, w := range []string{"oboo 的 iPhone", "192.168.1.31", i18n.T("合并", "Merge"), i18n.T("覆盖", "Overwrite"), i18n.T("接收", "Accept"), i18n.T("拒绝", "Decline")} {
 				if !tt.HasText(w) {
 					t.Errorf("%s: the dialog lacks %q: %q", lang, w, tt.Texts())
 				}
@@ -120,5 +122,18 @@ func TestNearbyDialog(t *testing.T) {
 				t.Errorf("%s %q: the dialog stays", lang, c.pick)
 			}
 		}
+	}
+}
+
+// TestNearbyLeavesTheCoresPort: an extra port at 7901, the guides' own
+// example, is the core's; offers are then taken on another.
+func TestNearbyLeavesTheCoresPort(t *testing.T) {
+	s := settings.Defaults.Clone()
+	if got := nearbyStartPort(s); got != nearby.DefaultPort {
+		t.Fatalf("port %d, want %d", got, nearby.DefaultPort)
+	}
+	s.ExtraPorts = append(s.ExtraPorts, core.ExtraPort{Port: nearby.DefaultPort, Route: "proxy"})
+	if got := nearbyStartPort(s); got != 0 {
+		t.Fatalf("port %d on the core's own, want any free one", got)
 	}
 }

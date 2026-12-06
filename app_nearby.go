@@ -46,15 +46,42 @@ var nearbyHere nearbyRun
 // startNearby serves offers and announces this Bowel, and keeps the
 // announcement up as the network and the name change.
 func (a *App) startNearby() {
+	// Not on a port the core is to listen on (the guides' own example of an
+	// extra port is 7901): this starts before the core does and would take
+	// it. The announcement and the link carry whichever port it is.
+	a.startNearbyOn(nearbyStartPort(a.settings.Get()))
+}
+
+// nearbyStartPort is the port to take offers on: the usual one, or any free
+// one when the core is to listen there.
+func nearbyStartPort(s settings.Settings) int {
+	if slices.Contains(listenPorts(s), nearby.DefaultPort) {
+		return 0
+	}
+	return nearby.DefaultPort
+}
+
+// nearbyYield moves the server off port, which the core is about to be
+// given, and reports whether it was there.
+func (a *App) nearbyYield(port int) bool {
+	if port == 0 || nearbyPort() != port {
+		return false
+	}
+	stopNearby()
+	a.startNearbyOn(0)
+	return true
+}
+
+func (a *App) startNearbyOn(port int) {
 	a.nearbyID()
 	r := &nearbyHere
 	srv := &nearby.Server{Self: a.nearbySelf, Receive: a.nearbyReceive}
-	if _, err := srv.Start(nearby.DefaultPort); err != nil {
+	if _, err := srv.Start(port); err != nil {
 		log.Println("nearby:", err)
 		return
 	}
 	r.mu.Lock()
-	r.srv, r.stop = srv, make(chan struct{})
+	r.srv, r.stop, r.shown = srv, make(chan struct{}), "" // announced again, at this port
 	stop := r.stop
 	r.mu.Unlock()
 	go func() {
@@ -161,9 +188,7 @@ func (a *App) setNearbyName(name string) error {
 	if name == computerName() {
 		name = ""
 	}
-	if len(name) > 60 {
-		name = name[:60]
-	}
+	name = nearby.ShortName(name)
 	if _, err := a.settings.Update(func(s *settings.Settings) { s.Nearby.Name = name }); err != nil {
 		return err
 	}

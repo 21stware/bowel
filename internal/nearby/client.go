@@ -15,14 +15,18 @@ import (
 )
 
 // client goes straight to the address: never through a proxy, Bowel's own
-// included, which would take the request off the local network.
-var client = &http.Client{Transport: &http.Transport{
-	Proxy:               nil,
-	DialContext:         (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
-	MaxIdleConns:        4,
-	IdleConnTimeout:     30 * time.Second,
-	TLSHandshakeTimeout: 5 * time.Second,
-}}
+// included, which would take the request off the local network. Nor does it
+// follow a redirect, which would carry the configuration to another host.
+var client = &http.Client{
+	Transport: &http.Transport{
+		Proxy:               nil,
+		DialContext:         (&net.Dialer{Timeout: 5 * time.Second}).DialContext,
+		MaxIdleConns:        4,
+		IdleConnTimeout:     30 * time.Second,
+		TLSHandshakeTimeout: 5 * time.Second,
+	},
+	CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+}
 
 // Hello asks the Bowel at addr who it is. Its Addr is addr.
 func Hello(ctx context.Context, addr string) (Device, error) {
@@ -74,12 +78,18 @@ func Send(ctx context.Context, addr string, from Device, bundle []byte, via stri
 		return "", unreachable(err)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode/100 == 3 {
+		return "", unreachable(fmt.Errorf("HTTP %d", resp.StatusCode))
+	}
 	var r reply
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&r); err != nil || r.Answer == "" {
 		return "", unreachable(fmt.Errorf("HTTP %d", resp.StatusCode))
 	}
 	if r.Answer == Failed {
 		return Failed, fmt.Errorf(i18n.T("对方导入失败：%s", "The import failed there: %s"), r.Error)
+	}
+	if r.Answer == Reject && resp.StatusCode == http.StatusTooManyRequests {
+		return Reject, errors.New(i18n.T("对方刚拒绝过，一分钟后再发", "They just turned one down; send again in a minute"))
 	}
 	return r.Answer, nil
 }
