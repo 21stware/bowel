@@ -839,12 +839,7 @@ func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Ro
 		return
 	}
 	st := &u.routes
-	n := 0
-	for _, s := range r.Services {
-		if !s.Mine {
-			n++
-		}
-	}
+	n := servicesListed(r)
 	head := ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(4, 0, 8, 0)
 	if onPhone(c) { // the buttons go on a line of their own when they don't fit
 		head.Wrap()
@@ -897,6 +892,38 @@ func (u *UI) servicesHead(c *ui.Context, p *pal, all []routes.Route, r routes.Ro
 	})
 }
 
+// servicesListed is the count over a group's services: those it has, and
+// 我添加的 once it holds rules, which is then a row like them. Empty, that
+// row is only where a rule is added, and is not counted.
+func servicesListed(r routes.Route) int {
+	n := 0
+	for _, s := range r.Services {
+		if !s.Mine || len(s.Rules) > 0 {
+			n++
+		}
+	}
+	return n
+}
+
+// ruleNames is how the first rules of a service read in its row. Two that
+// read alike, as GeoSite's private and GeoIP's, or cn and CN, say their
+// kind.
+func ruleNames(live []routes.Rule) []string {
+	shown := make([]string, 0, len(live))
+	for _, l := range live {
+		shown = append(shown, l.Shown())
+	}
+	for i, l := range live {
+		for j, o := range live {
+			if j != i && o.Kind != l.Kind && strings.EqualFold(o.Shown(), l.Shown()) {
+				shown[i] = fmt.Sprintf(i18n.T("%s（%s）", "%s (%s)"), l.Shown(), routes.KindName(l.Kind))
+				break
+			}
+		}
+	}
+	return shown
+}
+
 func (u *UI) serviceRow(c *ui.Context, p *pal, all []routes.Route, r routes.Route, s routes.Service) {
 	st := &u.routes
 	live := s.Live()
@@ -908,10 +935,7 @@ func (u *UI) serviceRow(c *ui.Context, p *pal, all []routes.Route, r routes.Rout
 	case s.Off:
 		sub = i18n.T("已停用，这些流量回到「其他流量」", "Off: its traffic goes back to Other")
 	case len(live) > 0:
-		shown := make([]string, 0, 2)
-		for _, l := range live[:min(2, len(live))] {
-			shown = append(shown, l.Shown())
-		}
+		shown := ruleNames(live[:min(2, len(live))])
 		sub = fmt.Sprintf(i18n.T("%d 条规则 · %s", "%d rules · %s"), len(live), strings.Join(shown, i18n.T("、", ", ")))
 		if len(live) > 2 {
 			sub += i18n.T(" 等", " and more")

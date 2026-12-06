@@ -245,12 +245,7 @@ func (u *UI) routesPhoneDetail(c *ui.Context, p *pal, rid string) {
 // 导入规则集 and 新建服务 as buttons of one height and one size, wrapping
 // as the width asks; 移入服务's choices come up in a sheet, by group.
 func (u *UI) servicesHeadPhone(c *ui.Context, p *pal, all []routes.Route, r routes.Route) {
-	n := 0
-	for _, s := range r.Services {
-		if !s.Mine {
-			n++
-		}
-	}
+	n := servicesListed(r)
 	ui.Column(c).Gap(8).Padding(4, 0, 10, 0).Children(func() {
 		ui.Text(c, fmt.Sprintf(i18n.T("服务 · %d", "Services · %d"), n)).FontSize(13).FontWeight(600).TextColor(p.mute).NoWrap()
 		if routes.Pointless(r.ID) { // nothing put here would change anything

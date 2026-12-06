@@ -209,3 +209,33 @@ func TestFlutterPrefsSkinColor(t *testing.T) {
 		t.Errorf("accent %q, want the user's", s.Accent)
 	}
 }
+
+func TestMoveFlutterSkins(t *testing.T) {
+	root := t.TempDir()
+	old, dir := filepath.Join(root, "skins"), filepath.Join(root, "bowel", "skins")
+	for _, f := range []string{"old/neon/skin.json", "old/both/skin.json", "new/both/skin.json"} {
+		at := filepath.Join(map[string]string{"old": old, "new": dir}[filepath.Dir(filepath.Dir(f))], filepath.Base(filepath.Dir(f)), "skin.json")
+		if err := os.MkdirAll(filepath.Dir(at), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(at, []byte(filepath.Dir(filepath.Dir(f))), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := moveFlutterSkins(old, dir); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "neon", "skin.json")); string(b) != "old" {
+		t.Errorf("the Flutter app's pack did not move: %q", b)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "both", "skin.json")); string(b) != "new" {
+		t.Errorf("this app's own pack was replaced: %q", b)
+	}
+	if !exists(filepath.Join(old, "both")) {
+		t.Error("the pack that stayed behind was deleted")
+	}
+	// Nothing there: nothing made.
+	if err := moveFlutterSkins(filepath.Join(root, "none"), filepath.Join(root, "made")); err != nil || exists(filepath.Join(root, "made")) {
+		t.Errorf("no packs: err %v, folder made %v", err, exists(filepath.Join(root, "made")))
+	}
+}
