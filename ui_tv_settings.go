@@ -149,6 +149,11 @@ func (u *UI) tvChoiceBtn(c *ui.Context, p *pal, key, title string, labels []stri
 		Border(1, p.hair).Label(title + ", " + cur).Shrink(1).MinWidth(0)
 	tvFocusRoom(b, p)
 	u.tvRefocus(b, "tv-choice:"+key)
+	// The open list picks by this frame's choice, as tvEditBtn's panel
+	// draws this frame's field: the value may have changed since it opened.
+	if ch := u.tvs().choice; ch != nil && ch.key == key {
+		ch.labels, ch.sel, ch.set = labels, sel, set
+	}
 	b.OnClick(func() {
 		u.tvs().choice = &tvChoice{key: key, title: title, labels: labels, sel: sel, set: set}
 	}).Children(func() {
@@ -231,6 +236,13 @@ func (u *UI) tvEditBtn(c *ui.Context, p *pal, key, title, value string, draw fun
 		Border(1, p.hair).Label(title + ", " + shown).Shrink(1).MinWidth(0)
 	tvFocusRoom(b, p)
 	u.tvRefocus(b, "tv-edit:"+key)
+	// The open panel draws this frame's field, not the one it opened
+	// with: that one holds the value saved then, and would take each
+	// entry after the first back to it. The page is drawn before the
+	// panel (tvView), so the panel draws it the same frame.
+	if e := u.tvs().edit; e != nil && e.key == key {
+		e.draw = draw
+	}
 	b.OnClick(func() {
 		u.tvs().edit = &tvEdit{key: key, title: title, draw: draw}
 	}).Children(func() {

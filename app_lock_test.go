@@ -313,3 +313,21 @@ func TestJudgeAllListsEveryIssue(t *testing.T) {
 		t.Errorf("no nodes: %+v", all)
 	}
 }
+
+// Without a system proxy (Android) nothing wants one: not a settings file
+// that still says SystemProxy, nor the exit lock, which has the VPN there.
+func TestNoSystemProxyWantsNone(t *testing.T) {
+	a := lockApp(t, "/tun")
+	t.Cleanup(func() { noSystemProxy = onAndroid })
+	noSystemProxy = true
+	for _, s := range []settings.Settings{
+		{SystemProxy: true},
+		{SystemProxy: true, Tun: true},
+		lockedSettings(settings.Settings{Paused: true}),
+		lockedSettings(settings.Settings{}),
+	} {
+		if a.proxyWanted(s) {
+			t.Errorf("%+v wants the system proxy", s)
+		}
+	}
+}

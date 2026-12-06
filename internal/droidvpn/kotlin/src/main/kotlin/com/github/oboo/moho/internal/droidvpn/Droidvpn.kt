@@ -48,8 +48,16 @@ private class AndroidVPN : VPN {
         val answer = CompletableFuture<Boolean>()
         PrepareActivity.pending = answer
         val start = Intent(Native.context, PrepareActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        (Native.activity ?: Native.context).startActivity(start)
-        return answer.get(5, TimeUnit.MINUTES)
+        val window = Native.activity
+        (window ?: Native.context).startActivity(start)
+        // Go waits holding its apply. With no window Android may block the
+        // start silently (background activity starts, Android 10+): then
+        // nobody answers, and a minute is long enough to say so.
+        return try {
+            answer.get(if (window != null) 5L * 60 else 60L, TimeUnit.SECONDS)
+        } finally {
+            if (PrepareActivity.pending === answer) PrepareActivity.pending = null
+        }
     }
 
     override fun open(o: Options): Long {
@@ -60,12 +68,27 @@ private class AndroidVPN : VPN {
         val deadline = System.currentTimeMillis() + 3000
         while (TunService.instance?.stopping == true && System.currentTimeMillis() < deadline) Thread.sleep(20)
         val opened = CompletableFuture<ParcelFileDescriptor>()
-        TunService.request = Request(o, opened)
-        val start = Intent(Native.context, TunService::class.java)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Native.context.startForegroundService(start) else Native.context.startService(start)
-        val tun = opened.get(20, TimeUnit.SECONDS)
-        // The service keeps its own; Go gets a copy, its to close.
-        return tun.dup().detachFd().toLong()
+        val r = Request(o, opened)
+        TunService.request = r
+        try {
+            val start = Intent(Native.context, TunService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Native.context.startForegroundService(start) else Native.context.startService(start)
+            val tun = opened.get(20, TimeUnit.SECONDS)
+            // The service keeps its own; Go gets a copy, its to close.
+            return tun.dup().detachFd().toLong()
+        } catch (e: Exception) {
+            // Go has given up on this device: one that comes up late would
+            // route everything to nothing that reads it.
+            opened.thenAccept { late ->
+                Handler(Looper.getMainLooper()).post {
+                    val s = TunService.running
+                    if (s != null && s.tun === late) s.shut() else late.close()
+                }
+            }
+            throw e
+        } finally {
+            if (TunService.request === r) TunService.request = null
+        }
     }
 
     override fun shut() {
@@ -233,8 +256,22 @@ class PrepareActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        // Made again (a rotation): the dialog asked before still answers,
+        // to this one's onActivityResult.
+        if (state != null) return
         val ask = VpnService.prepare(this)
-        if (ask == null) finishWith(true) else startActivityForResult(ask, 1)
+        if (ask == null) {
+            finishWith(true)
+            return
+        }
+        try {
+            startActivityForResult(ask, 1)
+        } catch (e: Exception) {
+            // Some TVs' and vendors' builds leave the system's dialog out
+            // (com.android.vpndialogs): no way to ask, so not given.
+            Log.w(TAG, "no VPN dialog", e)
+            finishWith(false)
+        }
     }
 
     @Deprecated("startActivityForResult is all a VpnService consent has")

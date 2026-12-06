@@ -3,9 +3,8 @@ package main
 // The settings a phone's browser edits for a TV, served by a linkReceiver
 // (tvreceive.go): what takes typing, which a remote makes slow. Each form
 // does what the same setting does in the app, through the same calls. The
-// Flutter app's PhoneSettings (mobile/flutter/lib/pages/phone_settings.dart);
-// its Tailscale and 不走 Bowel 的 App sections are left out until this app
-// has those settings on Android.
+// Flutter app's PhoneSettings (mobile/flutter/lib/pages/phone_settings.dart),
+// with its Tailscale and 不走 Bowel 的 App sections on Android.
 
 import (
 	"context"
@@ -20,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/i18n"
@@ -55,6 +55,8 @@ func (pp *phonePanel) body(open string) string {
 		pp.providers(open),
 		pp.rules(open),
 		pp.ruleSets(open),
+		pp.tailnet(open, s),
+		pp.apps(open, s),
 		pp.accent(open, s),
 		pp.core(open, s),
 	}, "")
@@ -207,6 +209,49 @@ func (pp *phonePanel) ruleSets(open string) string {
 	}
 	inner := phSelect("route", i18n.T("导入到", "Into"), groups, "", "") + phField("link", i18n.T("规则集链接", "Rule set link"), "", "https://…", "url", "")
 	return phSection("sets", i18n.T("导入规则集", "Import a rule set"), phForm("set", "sets", inner, i18n.T("导入", "Import")), "", open == "sets")
+}
+
+// recvAndroid is whether the page has the sections only Android's app has
+// (Tailscale, 不走 Bowel 的 App); tests turn it on.
+var recvAndroid = onAndroid
+
+func (pp *phonePanel) tailnet(open string, s settings.Settings) string {
+	if !recvAndroid || !canTailnet {
+		return ""
+	}
+	t := s.Tailnet
+	on, was := "", ""
+	if t.On {
+		on, was = " checked", "1"
+	}
+	// The key is never sent back to the page: a field says whether one is set.
+	keyHint := "tskey-auth-…"
+	if t.ControlURL != "" {
+		keyHint = "hskey-auth-…"
+	}
+	if t.AuthKey != "" {
+		keyHint = i18n.T("已设置，留空不改", "Set. Leave empty to keep it")
+	}
+	inner := `<label class="check"><input type="checkbox" name="on" value="1"` + on + `>` + he(i18n.T("内置 Tailscale", "Built-in Tailscale")) + `</label>` +
+		// What the page showed, so a stale page doesn't flip the switch back.
+		`<input type="hidden" name="wasOn" value="` + was + `">` +
+		phField("hostname", i18n.T("设备名", "Device name"), t.Hostname, tailnetHostname, "", i18n.T("留空用 bowel-android。已登录时改名会同步到 tailnet。", "Empty is bowel-android. Renaming while logged in renames it on the tailnet.")) +
+		phField("controlUrl", i18n.T("控制服务器", "Control server"), t.ControlURL, "https://headscale.example.com", "url", i18n.T("留空用 Tailscale 官方的服务器。改了会退出登录。", "Empty is Tailscale's own server. Changing it logs out.")) +
+		phField("domain", i18n.T("MagicDNS 域名", "MagicDNS domain"), t.Domain, "tail.example.com", "", i18n.T("Headscale 配置里的 base_domain", "Headscale's base_domain")) +
+		phField("authKey", "Auth key", "", keyHint, "password", i18n.T("只在第一次登录时用。建议用一次性的 key。", "Used only for the first login. A one-off key is best."))
+	if t.AuthKey != "" {
+		inner += `<label class="check"><input type="checkbox" name="clearKey" value="1">` + he(i18n.T("清除已设置的 auth key", "Clear the auth key set")) + `</label>`
+	}
+	return phSection("tail", "Tailscale", phForm("tailnet", "tail", inner, i18n.T("保存", "Save")), "", open == "tail")
+}
+
+func (pp *phonePanel) apps(open string, s settings.Settings) string {
+	if !recvAndroid {
+		return ""
+	}
+	inner := phArea("apps", i18n.T("包名", "Package names"), packagesText(s.VPNExcluded), "com.example.app", 6,
+		i18n.T("一行一个。这些 App 直接联网，不经过 VPN。", "One a line. These apps go online directly, not through the VPN."))
+	return phSection("apps", i18n.T("不走 Bowel 的 App", "Apps that skip Bowel"), phForm("apps", "apps", inner, i18n.T("保存", "Save")), "", open == "apps")
 }
 
 func (pp *phonePanel) accent(open string, s settings.Settings) string {
@@ -451,6 +496,16 @@ func (pp *phonePanel) submit(form url.Values) (string, bool) {
 		return ok(fmt.Sprintf(i18n.T("主题色已改为 %s", "Theme color is now %s"), hex))
 	case "core":
 		return pp.saveCore(form)
+	case "tailnet":
+		if !recvAndroid || !canTailnet {
+			break
+		}
+		return pp.saveTailnet(form)
+	case "apps":
+		if !recvAndroid {
+			break
+		}
+		return pp.saveApps(form)
 	}
 	return no(i18n.T("不认识这个表单，请刷新页面", "That form isn't known. Reload the page."))
 }
@@ -589,4 +644,114 @@ func (pp *phonePanel) saveCore(form url.Values) (string, bool) {
 		return fmt.Sprintf(i18n.T("没有保存：%s", "Not saved: %s"), err), true
 	}
 	return fmt.Sprintf(i18n.T("已保存 %d 项", "Saved %d"), len(patch)), false
+}
+
+// The longest a Tailscale field may be: a page on the LAN posts them, and
+// the settings file keeps them.
+const (
+	recvHostMax   = 63 // a DNS label's
+	recvURLMax    = 2048
+	recvDomainMax = 253
+	recvKeyMax    = 512
+	// recvAppsMax is the most packages the list takes from the page, far
+	// above a phone's apps.
+	recvAppsMax = 1000
+	// recvPackageMax is Android's longest package name.
+	recvPackageMax = 255
+)
+
+// recvPrintable says whether s has no control characters, which no field
+// here holds.
+func recvPrintable(s string) bool { return !strings.ContainsFunc(s, unicode.IsControl) }
+
+// saveTailnet saves the Tailscale form as the app's Tailscale page does:
+// another control server logs out (tailnetMoved), and the key is changed
+// only when one is written or 清除 is checked.
+func (pp *phonePanel) saveTailnet(form url.Values) (string, bool) {
+	host := strings.TrimSpace(form.Get("hostname"))
+	control := strings.TrimSpace(form.Get("controlUrl"))
+	domain := strings.TrimSpace(form.Get("domain"))
+	key := strings.TrimSpace(form.Get("authKey"))
+	switch {
+	case !recvPrintable(host + control + domain + key):
+		return i18n.T("不认识这个表单，请刷新页面", "That form isn't known. Reload the page."), true
+	case len(host) > recvHostMax: // what it may hold, Settings.Validate says
+		return i18n.T("设备名只能用字母、数字和连字符", "The device name may only have letters, digits and hyphens"), true
+	case len(control) > recvURLMax:
+		return i18n.T("控制服务器要是 http 或 https 链接", "The control server must be an http or https link"), true
+	case len(domain) > recvDomainMax:
+		return i18n.T("MagicDNS 域名的写法不对，例如 tail.example.com", "Malformed MagicDNS domain: write it as tail.example.com"), true
+	case len(key) > recvKeyMax:
+		return i18n.T("auth key 太长", "The auth key is too long"), true
+	}
+	id := newTailnetStateID()
+	moved := false
+	err := pp.a.updateSettings(func(s *settings.Settings) {
+		was := s.Tailnet
+		s.Tailnet = recvTailnet(form, was, host, control, domain, key)
+		moved = tailnetMoved(was, &s.Tailnet, id)
+	})
+	if err != nil {
+		return fmt.Sprintf(i18n.T("没有保存：%s", "Not saved: %s"), err), true
+	}
+	if moved {
+		pp.a.tailnetForget(id)
+	}
+	return i18n.T("Tailscale 设置已保存", "Tailscale settings saved"), false
+}
+
+// recvTailnet is t with the Tailscale form's fields, trimmed: the switch
+// only when the person changed it on the page (wasOn is what the page
+// showed, so a stale page doesn't flip it back), the key only when one is
+// written or 清除 is checked.
+func recvTailnet(form url.Values, t settings.Tailnet, host, control, domain, key string) settings.Tailnet {
+	if on := form.Get("on") == "1"; on != (form.Get("wasOn") == "1") {
+		t.On = on
+	}
+	t.Hostname, t.ControlURL, t.Domain = host, control, domain
+	switch {
+	case key != "":
+		t.AuthKey = key
+	case form.Get("clearKey") == "1":
+		t.AuthKey = ""
+	}
+	return t
+}
+
+// recvAppsSplit is what separates package names in the list, as the
+// Flutter app took them: spaces, lines, commas, 、.
+var recvAppsSplit = regexp.MustCompile(`[\s,，、]+`)
+
+// saveApps saves the list of apps that skip Bowel, in place of the one
+// there. Every word must be a package name.
+func (pp *phonePanel) saveApps(form url.Values) (string, bool) {
+	var ids []string
+	for _, x := range recvAppsSplit.Split(form.Get("apps"), -1) {
+		if x == "" || slices.Contains(ids, x) {
+			continue
+		}
+		if len(x) > recvPackageMax || !packageWholeRe.MatchString(x) {
+			return fmt.Sprintf(i18n.T("「%s」不是包名，例如 com.example.app", "%s isn't a package name, as com.example.app"), recvShort(x)), true
+		}
+		ids = append(ids, x)
+		if len(ids) > recvAppsMax {
+			return fmt.Sprintf(i18n.T("最多 %d 个 App", "At most %d apps"), recvAppsMax), true
+		}
+	}
+	if err := pp.a.updateSettings(func(s *settings.Settings) { s.VPNExcluded = ids }); err != nil {
+		return fmt.Sprintf(i18n.T("没有保存：%s", "Not saved: %s"), err), true
+	}
+	if len(ids) == 0 {
+		return i18n.T("所有 App 都走 Bowel", "Every app goes through Bowel"), false
+	}
+	return fmt.Sprintf(i18n.T("已保存，%d 个 App 不走 Bowel", "Saved: %d apps skip Bowel"), len(ids)), false
+}
+
+// recvShort is a word of the form as a message quotes it: not all of a
+// long one.
+func recvShort(s string) string {
+	if r := []rune(s); len(r) > 40 {
+		return string(r[:40]) + "…"
+	}
+	return s
 }

@@ -25,8 +25,8 @@ func (u *UI) backupRows(c *ui.Context, p *pal) {
 			ctlField(in, p, ctlM).Font("SF Mono, Menlo").Width(170)
 		})
 	optRow(c, p, i18n.T("导出配置", "Export configuration"),
-		i18n.T("把设置、Provider、规则和规则集存成一个文件，换电脑或重装时用；端口、局域网、TUN 等本机设置不在里面",
-			"Saves the settings, Providers, rules and rule sets as one file, for another computer or a reinstall; this machine's own settings (ports, LAN, TUN…) are left out"), func() {
+		phoneSays(i18n.T("把设置、Provider、规则和规则集存成一个文件，换电脑或重装时用；端口、局域网、TUN 等本机设置不在里面",
+			"Saves the settings, Providers, rules and rule sets as one file, for another computer or a reinstall; this machine's own settings (ports, LAN, TUN…) are left out")), func() {
 			u.backupAction(c, p, "config-export", i18n.T("导出…", "Export…"), func() (string, error) {
 				path, err := u.app.exportConfigDialog(bg(), pass.text)
 				if err != nil || path == "" {

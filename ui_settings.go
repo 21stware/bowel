@@ -729,8 +729,16 @@ func sectionNote(c *ui.Context, p *pal, s string) {
 	ui.Text(c, s).FontSize(sc.desc).TextColor(p.mute).Padding(0, 0, sc.padY/2+1, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair)
 }
 
+// androidRows is onAndroid as the settings' rows go by it, leaving out
+// those Android has no use for; a test sets it to see Android's rows.
+var androidRows = onAndroid
+
 func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
-	sectionNote(c, p, i18n.T("Bowel 自己的偏好：语言、启动和快捷键", "Bowel's own preferences: language, startup and shortcuts"))
+	note := i18n.T("Bowel 自己的偏好：语言、启动和快捷键", "Bowel's own preferences: language, startup and shortcuts")
+	if androidRows {
+		note = i18n.T("Bowel 自己的偏好：语言和通知", "Bowel's own preferences: language and the notification")
+	}
+	sectionNote(c, p, note)
 	optRow(c, p, i18n.T("语言", "Language"), i18n.T("界面使用的语言", "The language of the interface"), func() {
 		names := make([]string, len(i18n.Languages))
 		for i, l := range i18n.Languages {
@@ -744,31 +752,44 @@ func (u *UI) generalSection(c *ui.Context, p *pal, s settings.Settings) {
 		}
 	})
 
-	optHeading(c, p, i18n.T("启动", "Startup"))
-	loginDesc := loginLabel(runtime.GOOS)
-	if u.snap.LoginNeedsAdmin && u.snap.OpenAtLogin {
-		loginDesc = loginAdminNote()
-	}
-	u.optToggle(c, p, "login", i18n.T("开机启动", "Open at login"), loginDesc, u.snap.OpenAtLogin, false, func(on bool) {
-		u.snap.OpenAtLogin = on // shown at once; the next snapshot says what the system did
-		if u.app != nil {
-			go func() {
-				if err := u.app.setOpenAtLogin(on); err != nil {
-					u.settingsToast(err.Error())
-					u.app.refresh()
-				}
-			}()
+	// Android has no open at login nor global shortcut (mygo: unsupported).
+	// What a restart brings back there is the VPN, with no window
+	// (BootReceiver): 开机后恢复 VPN in the VPN's section (ui_vpn_android.go),
+	// so 静默启动 has nothing to hide.
+	if !androidRows {
+		optHeading(c, p, i18n.T("启动", "Startup"))
+		loginDesc := loginLabel(runtime.GOOS)
+		if u.snap.LoginNeedsAdmin && u.snap.OpenAtLogin {
+			loginDesc = loginAdminNote()
 		}
-	})
-	// 静默启动 is only for an open at login (app.go): shown under it.
-	optSub(c, p, u.snap.OpenAtLogin || s.StartHidden, func() {
-		u.optSwitch(c, p, "hidden", i18n.T("静默启动", "Start hidden"), startHiddenDesc(), s.StartHidden,
-			func(s *settings.Settings, on bool) { s.StartHidden = on })
-	})
-	u.hotkeyOption(c, p, s)
+		u.optToggle(c, p, "login", i18n.T("开机启动", "Open at login"), loginDesc, u.snap.OpenAtLogin, false, func(on bool) {
+			u.snap.OpenAtLogin = on // shown at once; the next snapshot says what the system did
+			if u.app != nil {
+				go func() {
+					if err := u.app.setOpenAtLogin(on); err != nil {
+						u.settingsToast(err.Error())
+						u.app.refresh()
+					}
+				}()
+			}
+		})
+		// 静默启动 is only for an open at login (app.go): shown under it.
+		optSub(c, p, u.snap.OpenAtLogin || s.StartHidden, func() {
+			u.optSwitch(c, p, "hidden", i18n.T("静默启动", "Start hidden"), startHiddenDesc(), s.StartHidden,
+				func(s *settings.Settings, on bool) { s.StartHidden = on })
+		})
+		u.hotkeyOption(c, p, s)
+	}
 
 	optHeading(c, p, trayHeading(runtime.GOOS))
 	title, desc := traySpeedLabel(runtime.GOOS)
+	if androidRows {
+		// The VPN's notification has always shown the rates: on unless
+		// turned off, where the menu bar's are off unless asked for.
+		u.optSwitch(c, p, "trayspeed", title, desc, !s.NoNotifySpeed,
+			func(s *settings.Settings, on bool) { s.NoNotifySpeed = !on })
+		return
+	}
 	u.optSwitch(c, p, "trayspeed", title, desc, s.TraySpeed,
 		func(s *settings.Settings, on bool) { s.TraySpeed = on })
 	// Only the menu bar stacks them: the Windows tray tells them in a
@@ -892,8 +913,6 @@ func loginLabel(goos string) string {
 		return i18n.T("登录 Windows 时自动打开 Bowel", "Open Bowel when you sign in to Windows")
 	case "linux":
 		return i18n.T("登录桌面时自动打开 Bowel", "Open Bowel when you log in to the desktop")
-	case "android":
-		return i18n.T("手机开机后自动打开 Bowel", "Open Bowel when the phone starts")
 	}
 	return i18n.T("登录 Mac 时自动打开 Bowel", "Open Bowel when you log in to this Mac")
 }
@@ -1289,12 +1308,16 @@ func (u *UI) snifferSection(c *ui.Context, p *pal, s settings.Settings) {
 
 func (u *UI) tunSection(c *ui.Context, p *pal, s settings.Settings) {
 	sectionNote(c, p, u.homeTab("在「主控」页的接管里选用", "Picked under Takeover on the Control page", "在「代理」页的接管里选用", "Picked under Takeover on the Proxy page"))
-	u.optToggle(c, p, "both", i18n.T("同时开系统代理", "System proxy too"), i18n.T("TUN 之外也设系统代理；「代理」页只选其一", "Set the system proxy beside TUN; the Proxy page picks one or the other"),
-		s.SystemProxy && s.Tun, u.pending("entry:sys") || u.pending("entry:tun"), func(on bool) {
-			if u.app != nil {
-				u.do(func() error { return u.app.setBoth(on) })
-			}
-		})
+	// Android has no system proxy, and its VpnService names the device:
+	// neither row is there.
+	if !androidRows {
+		u.optToggle(c, p, "both", i18n.T("同时开系统代理", "System proxy too"), i18n.T("TUN 之外也设系统代理；「代理」页只选其一", "Set the system proxy beside TUN; the Proxy page picks one or the other"),
+			s.SystemProxy && s.Tun, u.pending("entry:sys") || u.pending("entry:tun"), func(on bool) {
+				if u.app != nil {
+					u.do(func() error { return u.app.setBoth(on) })
+				}
+			})
+	}
 	optRow(c, p, i18n.T("协议栈", "Stack"), i18n.T("mixed：TCP 用 system，UDP 用 gVisor；mips：内核自己的协议栈", "mixed: system for TCP, gVisor for UDP; mips: the core's own stack"), func() {
 		u.optChoice(c, p, "stack", i18n.T("协议栈", "Stack"), core.TunStacks, s.TunStack, func(v string) {
 			u.setOpt(func(s *settings.Settings) { s.TunStack = v })
@@ -1306,12 +1329,14 @@ func (u *UI) tunSection(c *ui.Context, p *pal, s settings.Settings) {
 		func(s *settings.Settings, on bool) { s.AutoDetectInterface = on })
 	u.optSwitch(c, p, "einat", i18n.T("端点独立 NAT", "Endpoint-independent NAT"), i18n.T("改善游戏和语音通话的 UDP；略增开销", "Better UDP for games and calls, at a little cost"), s.EndpointIndependentNAT,
 		func(s *settings.Settings, on bool) { s.EndpointIndependentNAT = on })
-	optRow(c, p, i18n.T("网卡名", "Device"), i18n.T("TUN 网卡的名字，如 utun1024；留空由系统分配", "The TUN device's name, as utun1024; empty lets the system pick"), func() {
-		u.optText(c, p, "device", i18n.T("网卡名", "Device"), s.TunDevice, 120, func(v string) {
-			v = strings.TrimSpace(v)
-			u.setOpt(func(s *settings.Settings) { s.TunDevice = v })
-		}).Placeholder(i18n.T("自动", "Automatic"))
-	})
+	if !androidRows {
+		optRow(c, p, i18n.T("网卡名", "Device"), i18n.T("TUN 网卡的名字，如 utun1024；留空由系统分配", "The TUN device's name, as utun1024; empty lets the system pick"), func() {
+			u.optText(c, p, "device", i18n.T("网卡名", "Device"), s.TunDevice, 120, func(v string) {
+				v = strings.TrimSpace(v)
+				u.setOpt(func(s *settings.Settings) { s.TunDevice = v })
+			}).Placeholder(i18n.T("自动", "Automatic"))
+		})
+	}
 	optRow(c, p, "MTU", i18n.T("一个包最大多少字节", "The largest packet, in bytes"), func() {
 		u.optNumber(c, p, "mtu", "MTU", s.TunMTU, "", func(v int) {
 			u.setOpt(func(s *settings.Settings) { s.TunMTU = v })

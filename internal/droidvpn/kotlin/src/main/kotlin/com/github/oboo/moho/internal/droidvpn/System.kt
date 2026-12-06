@@ -27,8 +27,11 @@ class BootReceiver : BroadcastReceiver() {
     }
 }
 
-/** The Quick Settings tile: the VPN on or off, as the app's switch. */
-class VpnTile : TileService() {
+/**
+ * The Quick Settings tile: the VPN on or off, as the app's switch. The
+ * manifest declares it as com.oboo.bowel.BowelTileService, its subclass.
+ */
+open class VpnTile : TileService() {
     override fun onStartListening() {
         TunService.onChange = ::refresh
         refresh()

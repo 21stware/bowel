@@ -60,8 +60,11 @@ type UI struct {
 	// drop is a backup dropped on the window, waiting for its password.
 	drop dropState
 	// link is a bowel:// link waiting to be confirmed (ui_link.go).
-	link   linkAsk
-	toasts []string
+	link linkAsk
+	// nearLink is a Bowel's code the camera opened Bowel with, waiting
+	// to be confirmed (ui_link_nearby.go).
+	nearLink nearbyLinkAsk
+	toasts   []string
 	// seeing is the list the frame being drawn adds to, drawn each window's
 	// last one, and seen what the app was told of each (watch).
 	seeing *viewing
@@ -481,6 +484,7 @@ func (u *UI) view(c *ui.Context) {
 		u.lockDialog(c, p)
 		u.dropDialog(c, p)
 		u.linkDialog(c, p)
+		u.nearbyLinkDialog(c, p)
 		if tvNative() {
 			u.tvNearbyAsk(c, p) // for a remote (ui_tv_nearby.go)
 		} else {

@@ -268,11 +268,9 @@ func phoneSays(s string) string {
 
 var phoneWords = strings.NewReplacer("电脑", "手机", "電腦", "手機", "パソコン", "スマホ", "computer", "phone", "Computer", "Phone")
 
-// startHiddenDesc is what 静默启动 does.
+// startHiddenDesc is what 静默启动 does. Not on Android, which shows no
+// such row (generalSection).
 func startHiddenDesc() string {
-	if onAndroid {
-		return i18n.T("开机启动时只在后台运行，不打开界面", "When opened at startup, run in the background without opening the app")
-	}
 	return i18n.T("开机启动时只留在菜单栏，不打开窗口", "When opened at login, stay in the menu bar without a window")
 }
 

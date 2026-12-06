@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -337,5 +338,154 @@ func TestPhonePanel(t *testing.T) {
 	}
 	if _, bad := pp.submit(url.Values{"do": {"nope"}}); !bad {
 		t.Error("an unknown form done")
+	}
+}
+
+// TestPhonePanelAndroid: Android's sections, Tailscale and 不走 Bowel 的 App,
+// as the Flutter app's page had them. A page on the LAN posts them, so
+// every field is bounded and checked, and the auth key never goes back to
+// the page.
+func TestPhonePanelAndroid(t *testing.T) {
+	recvAndroid, canTailnet = true, true
+	t.Cleanup(func() { recvAndroid, canTailnet = onAndroid, onAndroid })
+	a, _ := routingApp(t, nil)
+	pp := newPhonePanel(a)
+	page := pp.body("")
+	for _, s := range []string{`name="do" value="tailnet"`, `name="do" value="apps"`, `name="authKey"`, `name="controlUrl"`, `id="tail"`, `id="apps"`} {
+		if !strings.Contains(page, s) {
+			t.Errorf("no %s", s)
+		}
+	}
+
+	// The apps: any separators, each once; every word a package.
+	if msg, bad := pp.submit(url.Values{"do": {"apps"}, "apps": {"com.tencent.mm\ncom.a.b, com.tencent.mm、org.x_y.z"}}); bad {
+		t.Fatal(msg)
+	}
+	if got := a.settings.Get().VPNExcluded; strings.Join(got, " ") != "com.tencent.mm com.a.b org.x_y.z" {
+		t.Errorf("excluded %q", got)
+	}
+	if !strings.Contains(pp.body("apps"), "com.a.b\ncom.tencent.mm\norg.x_y.z</textarea>") {
+		t.Error("the page doesn't show the list one a line")
+	}
+	many := make([]string, recvAppsMax+1)
+	for i := range many {
+		many[i] = "com.example.app" + strconv.Itoa(i)
+	}
+	for _, bad := range []string{
+		"com.a.b\nnot a package",
+		"com.a.b <script>alert(1)</script>",
+		"com." + strings.Repeat("a", recvPackageMax),
+		strings.Join(many, "\n"),
+	} {
+		if msg, ok := pp.submit(url.Values{"do": {"apps"}, "apps": {bad}}); !ok {
+			t.Errorf("%.40q taken: %s", bad, msg)
+		}
+	}
+	if got := a.settings.Get().VPNExcluded; len(got) != 3 {
+		t.Errorf("a refused list changed it: %q", got)
+	}
+	if msg, bad := pp.submit(url.Values{"do": {"apps"}, "apps": {"  \n"}}); bad || len(a.settings.Get().VPNExcluded) != 0 {
+		t.Errorf("emptied: %s %q", msg, a.settings.Get().VPNExcluded)
+	}
+
+	// Tailscale: a self-hosted server, a key the page never shows again.
+	// The switch stays off: on, the core would start the node
+	// (TestRecvTailnet has the switch).
+	tail := func(kv ...string) url.Values {
+		s := a.settings.Get().Tailnet
+		v := url.Values{"do": {"tailnet"}, "hostname": {s.Hostname}, "controlUrl": {s.ControlURL}, "domain": {s.Domain}}
+		if s.On {
+			v.Set("on", "1")
+			v.Set("wasOn", "1")
+		}
+		for i := 0; i+1 < len(kv); i += 2 {
+			v.Set(kv[i], kv[i+1])
+		}
+		return v
+	}
+	if msg, bad := pp.submit(tail("hostname", "living-room", "controlUrl", "https://hs.example.com", "domain", "tail.example.com", "authKey", "hskey-auth-secret1")); bad {
+		t.Fatal(msg)
+	}
+	tn := a.settings.Get().Tailnet
+	if tn.On || tn.Hostname != "living-room" || tn.ControlURL != "https://hs.example.com" || tn.Domain != "tail.example.com" || tn.AuthKey != "hskey-auth-secret1" || tn.StateID == "" {
+		t.Fatalf("saved %+v", tn)
+	}
+	if page := pp.body("tail"); strings.Contains(page, "hskey-auth-secret1") || !strings.Contains(page, `name="clearKey"`) {
+		t.Error("the page shows the key, or can't clear it")
+	}
+	// An empty key keeps the one set; a page that showed the switch on
+	// (stale) doesn't turn it on.
+	if msg, bad := pp.submit(tail("on", "1", "wasOn", "1", "hostname", "den")); bad {
+		t.Fatal(msg)
+	}
+	if tn = a.settings.Get().Tailnet; tn.AuthKey != "hskey-auth-secret1" || tn.On || tn.Hostname != "den" {
+		t.Errorf("after a save without a key: %+v", tn)
+	}
+	for name, form := range map[string]url.Values{
+		"ftp control":        tail("controlUrl", "ftp://hs.example.com"),
+		"a control too long": tail("controlUrl", "https://hs.example.com/"+strings.Repeat("a", recvURLMax)),
+		"spaced name":        tail("hostname", "my tv"),
+		"long name":          tail("hostname", strings.Repeat("a", recvHostMax+1)),
+		"control char":       tail("authKey", "hskey\x00auth"),
+		"spaced key":         tail("authKey", "hskey auth"),
+		"long key":           tail("authKey", strings.Repeat("k", recvKeyMax+1)),
+		"domain above":       tail("domain", "example.com"),
+		"long domain":        tail("domain", strings.Repeat("a.", recvDomainMax/2+1)+"com"),
+	} {
+		if msg, bad := pp.submit(form); !bad {
+			t.Errorf("%s taken: %s", name, msg)
+		}
+	}
+	if a.settings.Get().Tailnet != tn {
+		t.Errorf("a refused form changed it: %+v", a.settings.Get().Tailnet)
+	}
+	// Another control server logs out: the key and the node's state go.
+	if msg, bad := pp.submit(tail("controlUrl", "https://other.example.net", "domain", "")); bad {
+		t.Fatal(msg)
+	}
+	if moved := a.settings.Get().Tailnet; moved.AuthKey != "" || moved.StateID == tn.StateID {
+		t.Errorf("moved without logging out: %+v", moved)
+	}
+	if msg, bad := pp.submit(tail("authKey", "hskey-auth-2")); bad {
+		t.Fatal(msg)
+	}
+	if msg, bad := pp.submit(tail("clearKey", "1")); bad || a.settings.Get().Tailnet.AuthKey != "" {
+		t.Errorf("cleared: %s %+v", msg, a.settings.Get().Tailnet)
+	}
+
+	// Elsewhere the sections and their forms are not there.
+	recvAndroid = false
+	if page := pp.body(""); strings.Contains(page, `value="tailnet"`) || strings.Contains(page, `value="apps"`) {
+		t.Error("the sections show off Android")
+	}
+	if _, bad := pp.submit(url.Values{"do": {"apps"}, "apps": {"com.a.b"}}); !bad {
+		t.Error("the apps form done off Android")
+	}
+}
+
+// The Tailscale form's switch changes only when the person changed it on
+// the page, and its key only when one is written or 清除 is checked.
+func TestRecvTailnet(t *testing.T) {
+	on := settings.Tailnet{On: true, AuthKey: "tskey-old", Hostname: "tv"}
+	for _, tc := range []struct {
+		form   url.Values
+		was    settings.Tailnet
+		on     bool
+		key    string
+		reason string
+	}{
+		{url.Values{"on": {"1"}}, settings.Tailnet{}, true, "", "turned on"},
+		{url.Values{"wasOn": {"1"}}, on, false, "tskey-old", "turned off"},
+		{url.Values{"on": {"1"}, "wasOn": {"1"}}, settings.Tailnet{}, false, "", "a stale page showed it on"},
+		{url.Values{}, on, true, "tskey-old", "a stale page showed it off"},
+		{url.Values{"on": {"1"}, "wasOn": {"1"}, "clearKey": {"1"}}, on, true, "", "key cleared"},
+	} {
+		got := recvTailnet(tc.form, tc.was, "h", "", "", "")
+		if got.On != tc.on || got.AuthKey != tc.key || got.Hostname != "h" {
+			t.Errorf("%s: %+v", tc.reason, got)
+		}
+	}
+	if got := recvTailnet(url.Values{"clearKey": {"1"}}, on, "", "", "", "tskey-new"); got.AuthKey != "tskey-new" {
+		t.Errorf("a key written loses to 清除: %+v", got)
 	}
 }

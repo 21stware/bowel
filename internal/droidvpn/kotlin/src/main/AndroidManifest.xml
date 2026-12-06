@@ -43,8 +43,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
             </intent-filter>
         </receiver>
+        <!-- The tile under the Flutter app's name: Quick Settings keeps a
+             tile by its component, and drops one whose class vanished. -->
         <service
-            android:name="com.github.oboo.moho.internal.droidvpn.VpnTile"
+            android:name="com.oboo.bowel.BowelTileService"
             android:exported="true"
             android:icon="@drawable/ic_stat_bowel"
             android:label="Bowel"

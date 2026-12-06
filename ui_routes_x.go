@@ -234,8 +234,32 @@ func (u *UI) slideIn(e ui.Element, from float32) ui.Element {
 }
 
 // narrowRow is a group in the list: the grip to drag it by, its color,
-// name and exit, and its delay over its rules and share.
+// name and exit, and its delay over its rules and share. On a TV, whose
+// remote cannot drag it, ↑ and ↓ beside it (tvMoves).
 func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
+	rid := r.ID
+	if !tvMode() || !routes.Movable(rid) || u.snap.Imported != nil {
+		u.narrowEntry(c, p, r, sel)
+		return
+	}
+	ui.Row(c.Key("tv:"+rid)).Gap(4).Padding(0, 8, 0, 0).AlignItems(ui.Center).Children(func() {
+		u.narrowEntry(c, p, r, sel).Grow(1).Basis(0).MinWidth(0)
+		// A phone's ↑ and ↓ (routesPhoneRow): 其他流量 stays last.
+		order := u.shownSettings().Routing.GroupOrder()
+		at := slices.Index(order, rid)
+		var up, down func()
+		if at > 0 && routes.Movable(order[at-1]) {
+			up = func() { u.routesPhoneMoveTo(rid, order[at-1]) }
+		}
+		if at >= 0 && at < len(order)-1 && routes.Movable(order[at+1]) {
+			down = func() { u.routesPhoneMoveTo(rid, order[at+1]) }
+		}
+		u.tvMoves(c, p, "group:"+rid, r.Name, up, down)
+	})
+}
+
+// narrowEntry is narrowRow's own: the row, dragged to reorder.
+func (u *UI) narrowEntry(c *ui.Context, p *pal, r RouteView, sel string) ui.Element {
 	rid := r.ID
 	on := rid == sel
 	b := ui.ButtonBase(c.Key(rid)).Row().Gap(9).Height(routeNarrowH).Shrink(0).Padding(0, 14, 0, 18).AlignItems(ui.Center).
@@ -327,6 +351,7 @@ func (u *UI) narrowRow(c *ui.Context, p *pal, r RouteView, sel string) {
 				Tooltip(fmt.Sprintf(i18n.T("%d 条规则 · 约占今日 %d%% 的流量", "%d rules · about %d%% of today's traffic"), r.Rules, share))
 		})
 	})
+	return b
 }
 
 // routeDetail is the open group: where it is in the order, its name, what

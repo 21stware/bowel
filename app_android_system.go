@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/droidvpn"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
@@ -109,19 +110,26 @@ var vpnExcluded atomic.Pointer[string]
 // vpnEvent does what the system's side asked.
 func (a *App) vpnEvent(ev string) {
 	var err error
-	switch {
-	case ev == "on":
-		if !a.tunWanted(a.settings.Get()) {
-			err = a.setTakeover(true)
-		}
-	case ev == "off", ev == "revoked":
-		// Revoked: the user turned the VPN off in the system's settings, or
-		// another app took it. Either way it is off, as the switch says.
-		if a.takeoverOn(a.settings.Get()) {
-			err = a.setTakeover(false)
-		}
-	case strings.HasPrefix(ev, "mode:"):
+	// Revoked: the user turned the VPN off in the system's settings, or
+	// another app took it. Either way it is off, as the switch says.
+	s := a.settings.Get()
+	failed := a.core.Status().State == core.Failed
+	switch vpnEventAction(ev, a.takeoverOn(s), a.tunWanted(s), vpnCoreUp.Load(), failed) {
+	case "takeover on":
+		err = a.setTakeover(true)
+	case "takeover off":
+		err = a.setTakeover(false)
+	case "apply": // the core runs another way than the settings say
+		err = a.applyConfigIfChanged()
+	}
+	if strings.HasPrefix(ev, "mode:") {
 		err = a.setMode(strings.TrimPrefix(ev, "mode:"))
+	}
+	if (ev == "off" || ev == "revoked") && vpnCoreUp.Load() && !a.tunWanted(a.settings.Get()) {
+		// The config without the VPN was refused, and the core on it runs
+		// on: off is off all the same, and the VPN goes with it.
+		log.Println("android: VPN", ev+": stopping the core on it")
+		a.core.Stop()
 	}
 	if err != nil {
 		log.Println("android: VPN", ev+":", err)
@@ -138,6 +146,6 @@ func (a *App) vpnNotes(v droidvpn.VPN) {
 			continue
 		}
 		s := a.settings.Get()
-		v.Notify(vpnStatus(s.Mode, s.AllowLan, a.mon.Split()))
+		v.Notify(vpnStatus(s.Mode, s.AllowLan, !s.NoNotifySpeed, a.mon.Split()))
 	}
 }

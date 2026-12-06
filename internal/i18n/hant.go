@@ -1171,6 +1171,7 @@ var hantTable = map[string]string{
 	"%d 行":              "%d 行",
 	"筛选日志":              "篩選日誌",
 	"没有允许 Bowel 建立 VPN": "沒有允許 Bowel 建立 VPN",
+	"VPN 还没建立就被关掉了":     "VPN 還沒建立就被關掉了",
 	"也可以直接在框里输入，比如 kind:dns 或 app:arc": "也可以直接在框裡輸入，例如 kind:dns 或 app:arc",
 	"提到它的行": "提到它的行",
 	"其他":    "其他",

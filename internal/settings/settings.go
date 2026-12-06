@@ -130,10 +130,13 @@ type Settings struct {
 	// Android. VPNExcluded is the packages whose traffic stays out of the
 	// VPN (不走 Bowel 的 App). HideFromRecents keeps the app out of the
 	// recent apps. NoBootStart leaves the VPN off after a restart, where it
-	// otherwise comes back if it was on.
+	// otherwise comes back if it was on. NoNotifySpeed keeps the rates out
+	// of the VPN's notification, which has always shown them: TraySpeed's
+	// default, off, would have taken them away on an update.
 	VPNExcluded     []string `json:"vpnExcluded,omitempty"`
 	HideFromRecents bool     `json:"hideFromRecents,omitempty"`
 	NoBootStart     bool     `json:"noBootStart,omitempty"`
+	NoNotifySpeed   bool     `json:"noNotifySpeed,omitempty"`
 
 	// The core's options, the 设置 window's; their keys sit at this level.
 	core.Options
@@ -412,6 +415,7 @@ func (s *Settings) takeMachine(from Settings) {
 	s.SkinStill = from.SkinStill           // what this machine's GPU and the user's patience bear
 	// This phone's apps and its own choices.
 	s.VPNExcluded, s.HideFromRecents, s.NoBootStart = from.VPNExcluded, from.HideFromRecents, from.NoBootStart
+	s.NoNotifySpeed = from.NoNotifySpeed
 }
 
 // Portable is s as it is exported: the settings of the machine are the

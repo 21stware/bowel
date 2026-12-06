@@ -16,11 +16,26 @@ import (
 )
 
 var (
-	scanOnce    sync.Once
-	scanner     droidscan.Scanner
-	scannerErr  error
+	scanMu      sync.Mutex
+	scanner     droidscan.Scanner // made by the first scan that could
+	newScanner  = droidscan.NewScanner
 	scanRunning bool // on the UI's thread only
 )
+
+// theScanner is the scanner, made the first time it is asked for. A
+// failure is not kept: a later tap tries again.
+func theScanner() (droidscan.Scanner, error) {
+	scanMu.Lock()
+	defer scanMu.Unlock()
+	if scanner == nil {
+		s, err := newScanner()
+		if err != nil {
+			return nil, err
+		}
+		scanner = s
+	}
+	return scanner, nil
+}
 
 // provScanPhone opens Android's scanner and fills the add bar with what it
 // reads, as the camera's dialog does on a desktop.
@@ -30,10 +45,10 @@ func (u *UI) provScanPhone() {
 	}
 	scanRunning = true
 	go func() {
-		scanOnce.Do(func() { scanner, scannerErr = droidscan.NewScanner() })
-		text, err := "", scannerErr
+		text := ""
+		sc, err := theScanner()
 		if err == nil {
-			text, err = scanner.Scan(scanLook())
+			text, err = sc.Scan(scanLook())
 		}
 		u.win.Update(func() {
 			scanRunning = false

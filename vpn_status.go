@@ -11,15 +11,19 @@ import (
 
 // vpnStatus is the notification's text, as the Flutter app's: the proxy's
 // and the direct speeds, the mode and LAN sharing in its header, and buttons
-// to the next mode and to disconnect.
-func vpnStatus(mode string, lan bool, sp monitor.Split) droidvpn.Status {
+// to the next mode and to disconnect. Without speeds (Settings.NoNotifySpeed)
+// it says only that it takes over.
+func vpnStatus(mode string, lan, speeds bool, sp monitor.Split) droidvpn.Status {
 	pd, pu, dd, du := sp.ProxyDown, sp.ProxyUp, sp.DirectDown, sp.DirectUp
 	proxy, direct := i18n.T("代理", "Proxy"), i18n.T("直连", "Direct")
 	st := droidvpn.Status{
 		Text:      i18n.T("正在接管这台手机的流量", "Taking over this phone's traffic"),
 		StopLabel: i18n.T("断开", "Disconnect"),
 	}
-	if pd+pu+dd+du > 0 {
+	if tvMode() {
+		st.Text = i18n.T("正在接管这台电视的流量", "Taking over this TV's traffic")
+	}
+	if speeds && pd+pu+dd+du > 0 {
 		st.Text = fmt.Sprintf("%s ↓%s · %s ↓%s", proxy, speedText(pd), direct, speedText(dd))
 		st.Big = fmt.Sprintf("%s  ↓%s  ↑%s\n%s  ↓%s  ↑%s", proxy, speedText(pd), speedText(pu), direct, speedText(dd), speedText(du))
 	}

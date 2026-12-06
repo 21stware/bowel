@@ -591,8 +591,32 @@ func (u *UI) provBusy(pv ProviderView) bool {
 }
 
 // provItem is a source in the list: its name and how long it has left,
-// then how many of its nodes answer, over all, and a strip of them.
+// then how many of its nodes answer, over all, and a strip of them. On a
+// TV, whose remote cannot drag it, ↑ and ↓ beside it (tvMoves).
 func (u *UI) provItem(c *ui.Context, p *pal, pv ProviderView) {
+	list := u.snap.Providers
+	if !tvMode() || len(list) < 2 {
+		u.provEntry(c, p, pv)
+		return
+	}
+	ui.Row(c.Key("tv:" + pv.ID)).Gap(4).AlignItems(ui.Center).Children(func() {
+		u.provEntry(c, p, pv).Grow(1).Basis(0).MinWidth(0)
+		// A phone's 上移 and 下移 (provPhoneMore): next to the one before
+		// or after in the order, whichever part of the list it is in.
+		at := slices.IndexFunc(list, func(o ProviderView) bool { return o.ID == pv.ID })
+		var up, down func()
+		if at > 0 {
+			up = func() { u.moveProvider(pv.ID, list[at-1].ID) }
+		}
+		if at >= 0 && at < len(list)-1 {
+			down = func() { u.moveProvider(pv.ID, list[at+1].ID) }
+		}
+		u.tvMoves(c, p, "prov:"+pv.ID, pv.Name, up, down)
+	})
+}
+
+// provEntry is provItem's own: the item, dragged to reorder.
+func (u *UI) provEntry(c *ui.Context, p *pal, pv ProviderView) ui.Element {
 	pr := &u.prov
 	on := pr.open == pv.ID
 	busy := u.provBusy(pv)
@@ -658,6 +682,7 @@ func (u *UI) provItem(c *ui.Context, p *pal, pv ProviderView) {
 			}
 		})
 	})
+	return b
 }
 
 // provDot is a source's light: red for an error or no node answering,

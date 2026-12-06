@@ -1,0 +1,89 @@
+package i18n
+
+// The strings of what the Flutter app had and the MyGo app brought back
+// (a Bowel's code opened by the camera, ui_link_nearby.go; the list of apps
+// that skip Bowel copied and pasted, ui_vpn_android.go; the TV's set up
+// from a phone, tvreceive_settings.go; App rules for apps that skip Bowel),
+// kept apart from the main tables so that work on other parts merges
+// cleanly.
+
+func init() {
+	for k, v := range jaParity {
+		jaTable[k] = v
+	}
+	for k, v := range hantParity {
+		hantTable[k] = v
+	}
+}
+
+var jaParity = map[string]string{
+	"把配置发给 %s？": "%s に設定を送りますか？",
+	"订阅、规则和其他设置都会发过去，%s 确认后才会接收。":                              "サブスクリプション、ルール、その他の設定をすべて送ります。%s が確認すると受け取られます。",
+	"导入导出的是不走 Bowel 的包名，每行一个；别的客户端\"只代理选中 App\"的列表，在这里意思正好相反。": "読み込み・書き出しは Bowel を通らないパッケージ名を 1 行に 1 つ扱います。ほかのクライアントの「選んだアプリだけプロキシ」のリストは、ここでは逆の意味になります。",
+	"从剪贴板导入":                "クリップボードから読み込む",
+	"导出到剪贴板":                "クリップボードに書き出す",
+	"剪贴板是空的":                "クリップボードは空です",
+	"剪贴板里没有包名":              "クリップボードにパッケージ名がありません",
+	"还没有不走 Bowel 的 App":     "Bowel を通らないアプリはまだありません",
+	"加到现有的里":                "今のものに追加",
+	"替换现有的":                 "今のものを置き換える",
+	"已复制 %d 个包名":            "%d 個のパッケージ名をコピーしました",
+	"导入 %d 个不走 Bowel 的 App": "Bowel を通らないアプリ %d 個を読み込む",
+	"现在有 %d 个":              "現在 %d 個",
+	"现有的 %d 个会恢复走 Bowel":    "今の %d 個は Bowel を通るように戻ります",
+	"已导入 %d 个":              "%d 個を読み込みました",
+	"已导入 %d 个，其中 %d 个本机没有，装上后生效":    "%d 個を読み込みました。うち %d 個はこの端末になく、インストール後に反映されます",
+	"已设置，留空不改":                      "設定済み。空欄なら変更しません",
+	"留空用 Tailscale 官方的服务器。改了会退出登录。": "空欄なら Tailscale 公式のサーバーを使います。変更するとログアウトします。",
+	"Headscale 配置里的 base_domain":    "Headscale の設定の base_domain",
+	"只在第一次登录时用。建议用一次性的 key。":        "最初のログインにだけ使います。使い捨ての key をおすすめします。",
+	"清除已设置的 auth key":               "設定済みの auth key を消す",
+	"包名":                            "パッケージ名",
+	"一行一个。这些 App 直接联网，不经过 VPN。":     "1 行に 1 つ。これらのアプリは VPN を通さず直接接続します。",
+	"所有 App 都走 Bowel":               "すべてのアプリが Bowel を通ります",
+	"已保存，%d 个 App 不走 Bowel":         "保存しました。%d 個のアプリが Bowel を通りません",
+	"Tailscale 设置已保存":               "Tailscale の設定を保存しました",
+	"auth key 太长":                   "auth key が長すぎます",
+	"「%s」不是包名，例如 com.example.app":   "「%s」はパッケージ名ではありません。例：com.example.app",
+	"最多 %d 个 App":                   "アプリは %d 個まで",
+	"%s 有一条走「%s」的规则。重新连接 VPN 后它不经过 Bowel，这条规则不再生效。":                                  "%s には「%s」へのルールがあります。VPN を再接続すると Bowel を通らなくなり、このルールは効かなくなります。",
+	"已设为不走 Bowel，重新连接后规则不生效":                                                         "Bowel を通さない設定のため、再接続後はルールが効きません",
+	"%s 已设为不走 Bowel（设置 ›「不走 Bowel 的 App」），重新连接 VPN 后它的连接不经过 Bowel，这条规则不会生效。先在那里打开它。": "%s は Bowel を通さない設定です（設定 ›「Bowel を通さないアプリ」）。VPN を再接続するとその接続は Bowel を通らず、このルールは効きません。先にそこでオンにしてください。",
+	"不走 Bowel": "Bowel を通らない",
+}
+
+var hantParity = map[string]string{
+	"把配置发给 %s？": "把設定傳給 %s？",
+	"订阅、规则和其他设置都会发过去，%s 确认后才会接收。":                              "訂閱、規則和其他設定都會傳過去，%s 確認後才會接收。",
+	"导入导出的是不走 Bowel 的包名，每行一个；别的客户端\"只代理选中 App\"的列表，在这里意思正好相反。": "匯入匯出的是不走 Bowel 的套件名稱，每行一個；其他用戶端「只代理選中 App」的清單，在這裡意思正好相反。",
+	"从剪贴板导入":                "從剪貼簿匯入",
+	"导出到剪贴板":                "匯出到剪貼簿",
+	"剪贴板是空的":                "剪貼簿是空的",
+	"剪贴板里没有包名":              "剪貼簿裡沒有套件名稱",
+	"还没有不走 Bowel 的 App":     "還沒有不走 Bowel 的 App",
+	"加到现有的里":                "加到現有的裡",
+	"替换现有的":                 "取代現有的",
+	"已复制 %d 个包名":            "已複製 %d 個套件名稱",
+	"导入 %d 个不走 Bowel 的 App": "匯入 %d 個不走 Bowel 的 App",
+	"现在有 %d 个":              "現在有 %d 個",
+	"现有的 %d 个会恢复走 Bowel":    "現有的 %d 個會恢復走 Bowel",
+	"已导入 %d 个":              "已匯入 %d 個",
+	"已导入 %d 个，其中 %d 个本机没有，装上后生效":    "已匯入 %d 個，其中 %d 個本機沒有，裝上後生效",
+	"已设置，留空不改":                      "已設定，留空不改",
+	"留空用 Tailscale 官方的服务器。改了会退出登录。": "留空用 Tailscale 官方的伺服器。改了會登出。",
+	"Headscale 配置里的 base_domain":    "Headscale 設定裡的 base_domain",
+	"只在第一次登录时用。建议用一次性的 key。":        "只在第一次登入時用。建議用一次性的 key。",
+	"清除已设置的 auth key":               "清除已設定的 auth key",
+	"包名":                            "套件名稱",
+	"一行一个。这些 App 直接联网，不经过 VPN。":     "一行一個。這些 App 直接連網，不經過 VPN。",
+	"所有 App 都走 Bowel":               "所有 App 都走 Bowel",
+	"已保存，%d 个 App 不走 Bowel":         "已儲存，%d 個 App 不走 Bowel",
+	"Tailscale 设置已保存":               "Tailscale 設定已儲存",
+	"auth key 太长":                   "auth key 太長",
+	"「%s」不是包名，例如 com.example.app":   "「%s」不是套件名稱，例如 com.example.app",
+	"最多 %d 个 App":                   "最多 %d 個 App",
+	"%s 有一条走「%s」的规则。重新连接 VPN 后它不经过 Bowel，这条规则不再生效。":                                  "%s 有一條走「%s」的規則。重新連線 VPN 後它不經過 Bowel，這條規則不再生效。",
+	"已设为不走 Bowel，重新连接后规则不生效":                                                         "已設為不走 Bowel，重新連線後規則不生效",
+	"%s 已设为不走 Bowel（设置 ›「不走 Bowel 的 App」），重新连接 VPN 后它的连接不经过 Bowel，这条规则不会生效。先在那里打开它。": "%s 已設為不走 Bowel（設定 ›「不走 Bowel 的 App」），重新連線 VPN 後它的連線不經過 Bowel，這條規則不會生效。先在那裡打開它。",
+	"不走 Bowel": "不走 Bowel",
+}

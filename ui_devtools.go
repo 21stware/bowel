@@ -530,7 +530,7 @@ func (u *UI) toolPreviewDialog(c *ui.Context, p *pal) {
 	}
 	t := pv.tool
 	ui.Modal(c.Key("tool-preview"), &pv.open, func() {
-		ui.Column(c).Gap(10).Width(520).Children(func() {
+		ui.Column(c).Gap(10).Width(dialogW(c, 520)).Children(func() {
 			disp(ui.Text(c, fmt.Sprintf(i18n.T("%s：写入前看一下", "%s: look before it's written"), toolName(t.ID))), p).FontSize(18).FontWeight(700).TextColor(p.ink)
 			switch {
 			case pv.err != "":

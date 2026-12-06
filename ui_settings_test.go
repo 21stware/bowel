@@ -664,3 +664,54 @@ func TestAboutProjectLinks(t *testing.T) {
 		}
 	}
 }
+
+// On Android the rows that cannot work there are not shown: no open at
+// login, starting hidden or global shortcut (mygo has none there), no
+// system proxy beside TUN and no device name (VpnService names it). Its
+// notification's speed is on until turned off. The desktop keeps them all.
+func TestSettingsAndroidRows(t *testing.T) {
+	t.Cleanup(func() { androidRows = onAndroid })
+	gone := map[string][]string{
+		"general": {"开机启动", "静默启动", "全局快捷键"},
+		"tun":     {"同时开系统代理", "网卡名"},
+	}
+	for _, android := range []bool{false, true} {
+		androidRows = android
+		u := fixtureUI()
+		u.snap.Settings = settings.Defaults.Clone()
+		u.snap.OpenAtLogin = true // 静默启动 shows under it
+		tt := ui.NewTesterWith(u.settingsView, 760, 2000, ui.TesterOptions{})
+		tt.Advance(time.Second)
+		for _, sec := range settingsSections {
+			if gone[sec.id] == nil {
+				continue
+			}
+			if err := tt.Click(sec.name()); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			for _, w := range gone[sec.id] {
+				if tt.HasText(w) == android {
+					t.Errorf("android %v: %s shows %q: %v", android, sec.id, w, tt.HasText(w))
+				}
+			}
+		}
+		if !android {
+			continue
+		}
+		if err := tt.Click("通用"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		title, _ := traySpeedLabel(runtime.GOOS)
+		sw, ok := tt.AccessByRole(ui.RoleSwitch, title)
+		if !ok || !sw.Checked {
+			t.Fatalf("the notification's speed switch: %+v %v", sw, ok)
+		}
+		tt.ClickAt(sw.Bounds.X+sw.Bounds.W/2, sw.Bounds.Y+sw.Bounds.H/2)
+		tt.Frame()
+		if s := u.shownSettings(); !s.NoNotifySpeed || s.TraySpeed {
+			t.Errorf("turned off: no notify speed %v, tray speed %v", s.NoNotifySpeed, s.TraySpeed)
+		}
+	}
+}

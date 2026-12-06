@@ -2591,7 +2591,7 @@ func (u *UI) targetsDialog(c *ui.Context, p *pal, r RouteView) {
 		}()
 	}
 	ui.Modal(c.Key("targets-dialog"), &h.targetsOpen, func() {
-		ui.Column(c).Gap(12).Width(440).Children(func() {
+		ui.Column(c).Gap(12).Width(dialogW(c, 440)).Children(func() {
 			ui.Text(c, fmt.Sprintf(i18n.T("%s的测速站点", "Test sites of %s"), r.Name)).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(1)
 			ui.Text(c, i18n.T("第一个是主目标：节点列表的延迟和自动选择都按它。其余的只经当前节点测，用来参考。", "The first is the main target: the node list's delays and Auto go by it. The others are only tested through the current node, for reference.")).FontSize(12).TextColor(p.mute)
 			ui.Column(c).Children(func() {

@@ -64,7 +64,17 @@ private class AndroidScanner : Scanner {
             }
         }
         val start = Intent(Native.context, ScanActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        (Native.activity ?: Native.context).startActivity(start)
+        try {
+            (Native.activity ?: Native.context).startActivity(start)
+        } catch (e: Exception) {
+            // No screen will finish this scan: let the next one start, and
+            // tell those waiting on it why it failed.
+            synchronized(ScanActivity) {
+                if (ScanActivity.pending === answer) ScanActivity.pending = null
+            }
+            answer.completeExceptionally(e)
+            throw e
+        }
         try {
             return answer.get()
         } catch (e: ExecutionException) {

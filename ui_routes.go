@@ -925,41 +925,76 @@ func (u *UI) serviceRow(c *ui.Context, p *pal, all []routes.Route, r routes.Rout
 		row.ScrollIntoView(ui.ScrollIntoViewOptions{Animation: &ui.Smooth})
 	}
 	row.Children(func() {
-		b := ui.ButtonBase(c.Key("head")).Row().Gap(10).Padding(9, paneX).AlignItems(ui.Center)
-		over := false
-		if s.Source != "" { // rule sets apply in the order they are listed in
-			b.Drag(setDrag(s.ID))
-			if id, ok := ui.Drop[setDrag](b); ok {
-				u.changeRouting(func(st *settings.Settings) { st.Routing.MoveRuleSet(string(id), s.ID) }, nil)
-			}
-			id, ok := ui.DragOver[setDrag](b)
-			over = ok && string(id) != s.ID
+		if !tvMode() || s.Source == "" {
+			u.serviceHead(c, p, s, sub, subBad)
+			return
 		}
-		switch {
-		case over: // it would take this one's place
-			b.Background(p.hair)
-		case b.Hovered():
-			b.Background(p.hover)
-		}
-		if s.Off {
-			b.Opacity(.5)
-		}
-		// A press goes on to the service's own page (servicePage), with a
-		// way back to this list.
-		b.Label(routes.ServiceTitle(s)).OnClick(func() { u.pushService(s.ID) }).Children(func() {
-			// Where its rules come from leads it, as a rule's kind does.
-			sourceMark(c, p.mute, s, 16)
-			ui.Column(c).Gap(2).Grow(1).Basis(0).MinWidth(0).Children(func() {
-				ui.Text(c, routes.ServiceTitle(s)).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine()
-				subCol := p.mute
-				if subBad {
-					subCol = p.signal
+		// On a TV, whose remote cannot drag a rule set, ↑ and ↓ beside it
+		// (tvMoves), among the group's rule sets as dragging moves it.
+		ui.Row(c.Key("tv")).Gap(4).Padding(0, paneX, 0, 0).AlignItems(ui.Center).Children(func() {
+			u.serviceHead(c, p, s, sub, subBad).Grow(1).Basis(0).MinWidth(0)
+			var sets []string
+			for _, o := range r.Services {
+				if o.Source != "" {
+					sets = append(sets, o.ID)
 				}
-				ui.Text(c, sub).FontSize(11.5).TextColor(subCol).SingleLine()
-			})
-			chevronRight(c, p.mute)
+			}
+			at := slices.Index(sets, s.ID)
+			move := func(to string) func() {
+				return func() {
+					u.changeRouting(func(st *settings.Settings) { st.Routing.MoveRuleSet(s.ID, to) }, nil)
+				}
+			}
+			var up, down func()
+			if at > 0 {
+				up = move(sets[at-1])
+			}
+			if at >= 0 && at < len(sets)-1 {
+				down = move(sets[at+1])
+			}
+			u.tvMoves(c, p, "set:"+s.ID, routes.ServiceTitle(s), up, down)
 		})
 	})
+}
+
+// serviceHead is serviceRow's own: the service's row, which opens it; a
+// rule set's is dragged to reorder.
+func (u *UI) serviceHead(c *ui.Context, p *pal, s routes.Service, sub string, subBad bool) ui.Element {
+	b := ui.ButtonBase(c.Key("head")).Row().Gap(10).Padding(9, paneX).AlignItems(ui.Center)
+	over := false
+	if s.Source != "" { // rule sets apply in the order they are listed in
+		b.Drag(setDrag(s.ID))
+		if id, ok := ui.Drop[setDrag](b); ok {
+			u.changeRouting(func(st *settings.Settings) { st.Routing.MoveRuleSet(string(id), s.ID) }, nil)
+		}
+		id, ok := ui.DragOver[setDrag](b)
+		over = ok && string(id) != s.ID
+	}
+	switch {
+	case over: // it would take this one's place
+		b.Background(p.hair)
+	case b.Hovered():
+		b.Background(p.hover)
+	}
+	if s.Off {
+		b.Opacity(.5)
+	}
+	// A press goes on to the service's own page (servicePage), with a
+	// way back to this list.
+	b.Label(routes.ServiceTitle(s)).OnClick(func() { u.pushService(s.ID) }).Children(func() {
+		// Where its rules come from leads it, as a rule's kind does.
+		sourceMark(c, p.mute, s, 16)
+		ui.Column(c).Gap(2).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			ui.Text(c, routes.ServiceTitle(s)).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine()
+			subCol := p.mute
+			if subBad {
+				subCol = p.signal
+			}
+			ui.Text(c, sub).FontSize(11.5).TextColor(subCol).SingleLine()
+		})
+		chevronRight(c, p.mute)
+	})
+	return b
 }
 
 func (u *UI) serviceEditor(c *ui.Context, p *pal, all []routes.Route, r routes.Route, s routes.Service) {
@@ -1068,6 +1103,10 @@ func (u *UI) ruleRow(c *ui.Context, p *pal, s routes.Service, l routes.Rule, hid
 	if !l.Builtin && l.User(s).Unlisted() {
 		ui.Text(c, unlistedWord()).FontSize(11).TextColor(p.signal).NoWrap().Shrink(0)
 	}
+	// Its app was put on the list of apps that skip Bowel after it (vpn_rules.go).
+	if !l.Builtin && appSkipsBowel(l.User(s), excludedApps(u.shownSettings())) {
+		ui.Text(c, skipsBowelWord()).FontSize(11).TextColor(p.signal).Shrink(0)
+	}
 	if routes.Resolvable(l.Kind) {
 		on := l.Resolve
 		if ui.Checkbox(c.Key("r"), &on, resolveWord()).FontSize(11).Shrink(0).Changed() {
@@ -1128,6 +1167,10 @@ func (u *UI) ruleEdit(c *ui.Context, p *pal, all []routes.Route, s routes.Servic
 			return
 		}
 		st.editErr = ""
+		if appSkipsBowel(next, excludedApps(u.shownSettings())) {
+			st.editErr = skipsBowelErr(next.Value).Error()
+			return
+		}
 		if next.Mihomo() != old.Mihomo() {
 			if from, ok := routes.FindRule(all, next.Mihomo()); ok {
 				if from.ID == s.ID && next.Route == s.Group {

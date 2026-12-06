@@ -770,6 +770,9 @@ func (u *UI) tvNodeRow(c *ui.Context, p *pal, r RouteView, n NodeView, first *bo
 	u.see(n.Name, r.Main.URL)
 	b := ui.ButtonBase(c.Key("tv-node:"+n.Name)).Row().MinHeight(58).Padding(8, 18).Gap(14).Radius(p.r(12)).AlignItems(ui.Center).
 		Margin(0, 0, 6, 0).Label(n.Display).Role(ui.RoleRadio).Checked(on).OnClick(func() {
+		if u.app == nil { // a test's or demo's UI, with no app behind it
+			return
+		}
 		u.do(func() error { return u.app.selectNode(rid, n.Name) })
 	})
 	if on {

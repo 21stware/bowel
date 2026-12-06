@@ -27,7 +27,12 @@
       "background": "#DDFB4C"
     },
     "extractNativeLibs": true,
+    "v1Signing": true,
     "tvBanner": "assets/android/tv_banner.xml",
+    "appLinks": [
+      "bowel.dev/s"
+    ],
+    "launcherAlias": "com.oboo.bowel.MainActivity",
     "abis": [
       "arm64",
       "arm"

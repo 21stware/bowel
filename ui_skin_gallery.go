@@ -73,7 +73,7 @@ func removeText(st *skingallery.Store, id, name, version string) string {
 	if st.IsBuiltin(id) {
 		return fmt.Sprintf(i18n.T("删除下载的「%s」%s，换回内置的版本", "Deletes the downloaded “%s” %s and goes back to the built-in one"), name, version)
 	}
-	return fmt.Sprintf(i18n.T("「%s」会从这台电脑删除，之后可以在皮肤库重新下载", "“%s” is deleted from this computer; you can download it again from the gallery"), name)
+	return fmt.Sprintf(phoneSays(i18n.T("「%s」会从这台电脑删除，之后可以在皮肤库重新下载", "“%s” is deleted from this computer; you can download it again from the gallery")), name)
 }
 
 // removeButtons are 删除 (or 还原内置), and once pressed, 取消 and the
@@ -371,7 +371,7 @@ func (u *UI) skinGalleryDialog(c *ui.Context, p *pal, st *skingallery.Store, s s
 		g.focus = ""
 	}
 	ui.Modal(c.Key("skin-gallery-dialog"), &g.open, func() {
-		ui.Column(c).Gap(10).Width(660).Children(func() {
+		ui.Column(c).Gap(10).Width(dialogW(c, 660)).Children(func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, i18n.T("皮肤库", "Skin gallery")).FontSize(18).FontWeight(700).TextColor(p.ink)
 				ui.Box(c).Grow(1)

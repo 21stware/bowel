@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -53,6 +54,9 @@ var droidState struct {
 	query    string
 	findH    ui.Handle
 	pickOpen bool
+	// pasted is the packages the last import read, while it asks add or
+	// replace.
+	pasted []string
 }
 
 func droidKeep() droidvpn.KeepAlive {
@@ -166,13 +170,18 @@ func (u *UI) vpnAppsPage(c *ui.Context, p *pal, shown bool) {
 		}
 		return 0
 	})
-	set := func(pkg string, on bool) {
+	set := func(a droidvpn.App, on bool) {
+		pkg := a.Package
 		u.setOpt(func(s *settings.Settings) {
 			s.VPNExcluded = slices.DeleteFunc(slices.Clone(s.VPNExcluded), func(p string) bool { return p == pkg })
 			if on {
 				s.VPNExcluded = append(s.VPNExcluded, pkg)
 			}
 		})
+		// Its rule sees none of its traffic once it skips Bowel (vpn_rules.go).
+		if route, ok := appRuleRoute(s.Rules, pkg); ok && on {
+			u.toast(fmt.Sprintf(i18n.T("%s 有一条走「%s」的规则。重新连接 VPN 后它不经过 Bowel，这条规则不再生效。", "%s has a rule to %s. Once the VPN reconnects it skips Bowel and that rule stops matching."), a.Name, u.routeName(route)))
+		}
 	}
 	ui.Column(c).Fill().Background(p.paper).Children(func() {
 		ui.Row(c).Shrink(0).Padding(space1, phoneX).Children(func() {
@@ -181,6 +190,7 @@ func (u *UI) vpnAppsPage(c *ui.Context, p *pal, shown bool) {
 		})
 		ui.Text(c, i18n.T("改动在下次连上 VPN 时生效；开着时会马上重连。", "Changes apply when the VPN connects; while it is on, it reconnects now.")).
 			FontSize(13).TextColor(p.mute).Padding(0, phoneX, space2, phoneX)
+		u.vpnAppsCopyPaste(c, p, s.VPNExcluded, apps)
 		ui.Scroll(c.Key("vpn-apps")).Grow(1).Basis(0).MinHeight(0).Children(func() {
 			if shown && len(apps) == 0 {
 				ui.Text(c, i18n.T("没有读到这台手机上的 App", "No apps could be read on this phone")).FontSize(14).TextColor(p.mute).Padding(space4, phoneX)
@@ -191,7 +201,7 @@ func (u *UI) vpnAppsPage(c *ui.Context, p *pal, shown bool) {
 				}
 				on := out[a.Package]
 				pkg := a.Package
-				phoneRow(c.Key("app:"+pkg), p).FillWidth().Role(ui.RoleCheckBox).Checked(on).Label(a.Name).OnClick(func() { set(pkg, !on) }).Children(func() {
+				phoneRow(c.Key("app:"+pkg), p).FillWidth().Role(ui.RoleCheckBox).Checked(on).Label(a.Name).OnClick(func() { set(a, !on) }).Children(func() {
 					ui.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
 						ui.Text(c, a.Name).FontSize(16).TextColor(p.ink).MaxLines(1)
 						if a.Name != a.Package {
@@ -206,5 +216,59 @@ func (u *UI) vpnAppsPage(c *ui.Context, p *pal, shown bool) {
 				})
 			}
 		})
+	})
+}
+
+// vpnAppsCopyPaste is the list as text, as the Flutter app had it: copied
+// to the clipboard, and pasted to add to the apps left out or to take their
+// place (vpn_packages.go has the text's form).
+func (u *UI) vpnAppsCopyPaste(c *ui.Context, p *pal, had []string, apps []droidvpn.App) {
+	ask := phoneSheetOpen("vpn-import")
+	set := func(next []string) {
+		u.setOpt(func(s *settings.Settings) { s.VPNExcluded = next })
+	}
+	installed := make([]string, len(apps))
+	for i, a := range apps {
+		installed[i] = a.Package
+	}
+	ui.Text(c, i18n.T("导入导出的是不走 Bowel 的包名，每行一个；别的客户端\"只代理选中 App\"的列表，在这里意思正好相反。",
+		"Import and export carry the package names that skip Bowel, one per line; another client's list of apps to proxy means the opposite here.")).
+		FontSize(13).TextColor(p.mute).Padding(0, phoneX, space2, phoneX)
+	ui.Row(c).Shrink(0).Gap(space2).Padding(0, phoneX, space2, phoneX).Children(func() {
+		u.provBtn(c.Key("vpn-import"), p, i18n.T("从剪贴板导入", "Import"), false).OnClick(func() {
+			// Read on the tap only: Android tells the person each time an
+			// app reads the clipboard.
+			text := c.ReadClipboard()
+			got := parsePackages(text)
+			droidState.pasted = got
+			switch {
+			case len(got) == 0 && strings.TrimSpace(text) == "":
+				u.toast(i18n.T("剪贴板是空的", "The clipboard is empty"))
+			case len(got) == 0:
+				u.toast(i18n.T("剪贴板里没有包名", "No package names on the clipboard"))
+			case importAsks(had, got):
+				*ask = true
+			default:
+				set(importExcluded(had, got, false))
+				u.toast(importedText(got, installed))
+			}
+		})
+		u.provBtn(c.Key("vpn-export"), p, i18n.T("导出到剪贴板", "Export"), false).OnClick(func() {
+			if len(had) == 0 {
+				u.toast(i18n.T("还没有不走 Bowel 的 App", "No apps skip Bowel yet"))
+				return
+			}
+			c.WriteClipboard(packagesText(had))
+			u.toast(fmt.Sprintf(i18n.T("已复制 %d 个包名", "Copied %d package names"), len(had)))
+		})
+	})
+	got := droidState.pasted
+	take := func(replace bool) {
+		set(importExcluded(had, got, replace))
+		u.toast(importedText(got, installed))
+	}
+	phoneActions(c, p, ask, fmt.Sprintf(i18n.T("导入 %d 个不走 Bowel 的 App", "Import %d apps that skip Bowel"), len(got)), "", []phoneAction{
+		{label: i18n.T("加到现有的里", "Add to the current ones"), sub: fmt.Sprintf(i18n.T("现在有 %d 个", "%d now"), len(had)), run: func() { take(false) }},
+		{label: i18n.T("替换现有的", "Replace the current ones"), sub: fmt.Sprintf(i18n.T("现有的 %d 个会恢复走 Bowel", "The %d now will go through Bowel again"), len(had)), run: func() { take(true) }},
 	})
 }

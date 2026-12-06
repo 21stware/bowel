@@ -27,7 +27,7 @@ func (u *UI) lanCards(c *ui.Context, p *pal) {
 		})
 	}
 	ui.Row(c.Key("lan-cards")).Gap(12).AlignItems(ui.Start).Margin(0, 0, 14, 0).Children(func() {
-		card("lan-card", i18n.T("允许局域网连接", "Allow LAN connections"), i18n.T("设备手动把代理设成这台 Mac", "Devices set this Mac as their proxy by hand"), func() {
+		card("lan-card", i18n.T("允许局域网连接", "Allow LAN connections"), phoneSays(i18n.T("设备手动把代理设成这台 Mac", "Devices set this Mac as their proxy by hand")), func() {
 			on := t.Lan
 			if toggle(c.Key("lan"), p, &on).Label(i18n.T("允许局域网连接", "Allow LAN connections")).Changed() && u.app != nil {
 				u.do(func() error { return u.app.setLan(on) })
@@ -36,7 +36,7 @@ func (u *UI) lanCards(c *ui.Context, p *pal) {
 		if !gatewaySupported() {
 			return
 		}
-		card("gw-card", i18n.T("网关模式", "Gateway mode"), i18n.T("设备不用设代理，网关和 DNS 指向这台 Mac", "Devices set no proxy: their gateway and DNS point at this Mac"), func() {
+		card("gw-card", i18n.T("网关模式", "Gateway mode"), phoneSays(i18n.T("设备不用设代理，网关和 DNS 指向这台 Mac", "Devices set no proxy: their gateway and DNS point at this Mac")), func() {
 			ask := u.gw.ask
 			u.gatewaySwitch(c, p, "gateway", u.toast)
 			if u.gw.ask != "" && ask == "" { // off while devices have their addresses here: ask in the dialog
@@ -63,7 +63,7 @@ func (u *UI) lanBody(c *ui.Context, p *pal) {
 	}
 	ui.Column(c).Gap(3).Children(func() {
 		if t.LanAddr == "" {
-			ui.Text(c, i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first.")).FontSize(12).TextColor(p.mute)
+			ui.Text(c, phoneSays(i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first."))).FontSize(12).TextColor(p.mute)
 			return
 		}
 		copyLine(c, p, "lan-copy", "", t.LanAddr, u.toast)

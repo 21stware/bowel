@@ -172,7 +172,7 @@ func TestTVSettingsWalkEverySection(t *testing.T) {
 // tvBoxOf is where the element named name is now.
 func tvBoxOf(tt *ui.Tester, name string) (bool, ui.Rect) {
 	for _, a := range tt.AccessAll() {
-		if a.Name == name {
+		if a.Name == name && a.Role == ui.RoleTextField {
 			return true, a.Bounds
 		}
 	}
@@ -230,4 +230,71 @@ func TestTVSettingsEditByRemote(t *testing.T) {
 	if got := tvFocused(tt); got != "Fake-IP 网段, 198.19.0.1/16" {
 		t.Fatalf("after the panel the focus is on %q, want its row", got)
 	}
+}
+
+// A list and a text option on a TV take entry after entry in their open
+// panel: each one is kept, none takes the last one's place, and the field
+// shows what was kept, not what was there when the panel opened.
+func TestTVSettingsEditPanelKeepsEach(t *testing.T) {
+	u, tt := tvSetFixture(t)
+	u.snap.Settings.Nameservers = nil
+	s := u.tvs()
+	s.full, s.setSec, u.set.section = "settings", "dns", "dns"
+	tt.Frame()
+	tt.Advance(time.Second)
+	for i := 0; i < 20 && !strings.HasPrefix(tvFocused(tt), "上游服务器, "); i++ {
+		tvPress(tt, ui.KeyDown)
+	}
+	if got := tvFocused(tt); got != "上游服务器, 未填写" {
+		t.Fatalf("down to 上游服务器: focus on %q", got)
+	}
+	tvPress(tt, ui.KeyEnter)
+	if s.edit == nil || s.edit.key != "ns" {
+		t.Fatalf("OK opened %+v, want the list's panel", s.edit)
+	}
+	tvPress(tt, ui.KeyEnter) // open it for typing
+	for _, e := range []string{"1.1.1.1", "8.8.8.8"} {
+		tt.Type(e)
+		tvPress(tt, ui.KeyEnter)
+	}
+	if got := u.shownSettings().Nameservers; strings.Join(got, " ") != "1.1.1.1 8.8.8.8" {
+		t.Fatalf("entered 1.1.1.1 then 8.8.8.8, the list is %q", got)
+	}
+	for i := 0; i < 3 && s.edit != nil; i++ {
+		tvPress(tt, ui.KeyEscape)
+	}
+
+	// A text field, after its value is kept and the focus leaves it.
+	for i := 0; i < 20 && !strings.HasPrefix(tvFocused(tt), "Fake-IP 网段, "); i++ {
+		tvPress(tt, ui.KeyUp)
+	}
+	tvPress(tt, ui.KeyEnter)
+	if s.edit == nil || s.edit.key != "fakerange" {
+		t.Fatalf("OK opened %+v, want Fake-IP 网段's panel", s.edit)
+	}
+	tvPress(tt, ui.KeyEnter)
+	tt.Key(ui.Cmd, ui.KeyA)
+	tt.Type("198.19.0.1/16")
+	tvPress(tt, ui.KeyEnter)
+	tvPress(tt, ui.KeyEscape) // out of typing, the panel still open
+	if s.edit == nil {
+		t.Fatal("back out of typing closed the panel")
+	}
+	tvPress(tt, ui.KeyDown) // on to 完成, out of the field
+	if got := tvFocused(tt); got != "完成" {
+		t.Fatalf("down from the field: focus on %q, want 完成", got)
+	}
+	if ok, f := tvField(tt, "Fake-IP 网段"); !ok || f.Value != "198.19.0.1/16" {
+		t.Fatalf("after keeping 198.19.0.1/16 the field shows %q", f.Value)
+	}
+}
+
+// tvField is the text field named name.
+func tvField(tt *ui.Tester, name string) (bool, ui.AccessInfo) {
+	for _, a := range tt.AccessAll() {
+		if a.Name == name && a.Role == ui.RoleTextField {
+			return true, a
+		}
+	}
+	return false, ui.AccessInfo{}
 }

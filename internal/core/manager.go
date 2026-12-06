@@ -115,6 +115,12 @@ type Manager struct {
 	// half of Spawn: what Spawn started is not the app's to end as a
 	// process.
 	Attach func(pid int) Process
+	// Renew, if set, is asked before a running core reloads cfg, under
+	// Apply's lock: true stops that core once cfg has passed the check, and
+	// cfg starts a new one. Android's core can't reload a TUN that changes
+	// (TunKey), nor take TUN up or down: whether it reads the VPN's
+	// descriptor is fixed at its start.
+	Renew func(cfg []byte) bool
 
 	// applyMu makes Apply one at a time: two at once share the file the
 	// next config is written to, and one would rename it from under the
@@ -382,9 +388,13 @@ func (m *Manager) Apply(cfg []byte) error {
 		return m.Test(tmp)
 	}
 	c, err := m.Client()
-	if err != nil { // no core to ask
+	renew := err == nil && m.Renew != nil && m.Renew(cfg)
+	if err != nil || renew { // no core to ask, or one that can't take cfg in
 		if err := test(); err != nil {
-			return err
+			return err // a running core stays as it is
+		}
+		if renew {
+			m.Stop()
 		}
 		if err := os.Rename(tmp, m.ConfigPath()); err != nil {
 			return err

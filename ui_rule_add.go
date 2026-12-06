@@ -140,12 +140,17 @@ func (u *UI) appOption(c *ui.Context, p *pal, a appChoice) {
 	if o.Hovered() {
 		o.Background(p.hover)
 	}
+	// An app that skips Bowel takes no rule: picking it says why.
+	skips := appSkipsBowel(routes.UserRule{Kind: routes.KindApp, Value: a.Name}, excludedApps(u.shownSettings()))
 	o.OnClick(func() {
 		st.apps = slices.DeleteFunc(slices.Clone(st.apps), func(x string) bool { return strings.EqualFold(x, a.Name) })
-		if !on {
+		st.ruleErr, st.conflict, st.added = "", nil, ""
+		switch {
+		case skips && !on:
+			st.ruleErr = skipsBowelErr(a.Name).Error()
+		case !on:
 			st.apps = append(st.apps, a.Name)
 		}
-		st.ruleErr, st.conflict, st.added = "", nil, ""
 	}).Children(func() {
 		ui.Box(c).Size(16, 16).Shrink(0).Radius(p.r(4)).Border(1, p.hair).Justify(ui.Center).AlignItems(ui.Center).AccessHidden(true).Children(func() {
 			if on {
@@ -153,7 +158,14 @@ func (u *UI) appOption(c *ui.Context, p *pal, a appChoice) {
 			}
 		})
 		u.appIcon(c, p, a, 18)
-		ui.Text(c, displayApp(a.Name)).FontSize(12.5).FontWeight(500).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
+		col := p.ink
+		if skips {
+			col = p.mute
+		}
+		ui.Text(c, displayApp(a.Name)).FontSize(12.5).FontWeight(500).TextColor(col).SingleLine().Grow(1).Basis(0).MinWidth(0)
+		if skips {
+			ui.Text(c, i18n.T("不走 Bowel", "skips Bowel")).FontSize(11).TextColor(p.mute).NoWrap().Shrink(0)
+		}
 		if a.Conns > 0 {
 			ui.Text(c, fmt.Sprintf(i18n.T("%d 个连接", "%d conns"), a.Conns)).FontSize(11).TextColor(p.mute).NoWrap().Shrink(0)
 		}
@@ -196,6 +208,9 @@ func (u *UI) addApps(all []routes.Route, s routes.Service) {
 	// order they were picked.
 	for _, a := range slices.Backward(st.apps) {
 		r, err := routes.ParseRule(routes.KindApp, a, s.Group)
+		if err == nil && appSkipsBowel(r, excludedApps(u.shownSettings())) {
+			err = skipsBowelErr(a) // vpn_rules.go
+		}
 		if err != nil {
 			st.ruleErr = fmt.Sprintf("%s：%v", a, err)
 			keep = append(keep, a)

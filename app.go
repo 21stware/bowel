@@ -845,10 +845,18 @@ func (a *App) lockFallback(s settings.Settings, cs core.Status) bool {
 	return a.takeoverOn(s) && !s.SystemProxy && locks(s) && a.tunLost(s, cs)
 }
 
+// noSystemProxy is onAndroid, which has no system proxy: its takeover is
+// the VPN, TUN's (app_android.go), so nothing here turns one on, whatever
+// a settings file says. A test sets it.
+var noSystemProxy = onAndroid
+
 // proxyWanted says whether the system proxy is to point at the core: for
 // takeover, for the exit lock while takeover is off, or for the exit lock
 // while the TUN that takeover goes by is lost.
 func (a *App) proxyWanted(s settings.Settings) bool {
+	if noSystemProxy {
+		return false
+	}
 	if a.takeoverOn(s) && s.SystemProxy || a.guarding(s) {
 		return true
 	}
@@ -1350,7 +1358,7 @@ func (a *App) setTun(on bool) error {
 func (a *App) setWay(way string) error {
 	done := a.begin("entry:" + way)
 	defer done()
-	tunOn := way == "tun"
+	tunOn := way == "tun" || noSystemProxy // no system proxy to pick: the VPN
 	if tunOn {
 		if err := tun.DeviceReady(); err != nil {
 			return err
@@ -1377,8 +1385,9 @@ func (a *App) setWay(way string) error {
 }
 
 // setBoth keeps the system proxy on beside TUN, or, off, leaves TUN alone.
+// Without a system proxy (noSystemProxy) it is TUN alone either way.
 func (a *App) setBoth(on bool) error {
-	if !on {
+	if !on || noSystemProxy {
 		return a.setWay("tun")
 	}
 	if err := a.setWay("tun"); err != nil {
@@ -1613,14 +1622,15 @@ func migrateData(dir string) {
 }
 
 // appOnly says whether next differs from old only in what the core does
-// not see: the language, starting hidden, the menu bar's speed, the theme
+// not see: the language, starting hidden, the menu bar's speed (and the
+// VPN notification's), the theme
 // color, the appearance, the skin and whether it moves, the board's
 // borders and the route its first card shows.
 func appOnly(old, next settings.Settings) bool {
 	next.Language, next.StartHidden, next.Accent, next.Appearance = old.Language, old.StartHidden, old.Accent, old.Appearance
 	next.Skin, next.Borders, next.CommonRegions, next.HeroRoute = old.Skin, old.Borders, old.CommonRegions, old.HeroRoute
 	next.SkinStill = old.SkinStill
-	next.TraySpeed, next.TraySpeedTwoLines = old.TraySpeed, old.TraySpeedTwoLines
+	next.TraySpeed, next.TraySpeedTwoLines, next.NoNotifySpeed = old.TraySpeed, old.TraySpeedTwoLines, old.NoNotifySpeed
 	next.ToggleShortcut = old.ToggleShortcut
 	next.MCPPolicy = old.MCPPolicy                  // the MCP server's, not the core's
 	if routingCoreSame(old.Routing, next.Routing) { // a strategy is a selector's position
@@ -1673,6 +1683,7 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 		if p == a.probePort {
 			return fmt.Errorf(i18n.T("端口 %d 已被 Bowel 自己占用", "Port %d is taken by Bowel itself"), p)
 		}
+		a.nearbyYield(p) // 附近的 Bowel listens anywhere: the core's port comes first
 		l, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", p))
 		if err != nil {
 			return fmt.Errorf(i18n.T("端口 %d 被其他程序占用", "Port %d is taken by another program"), p)
@@ -2406,6 +2417,9 @@ func (a *App) addRule(r routes.UserRule) (int, error) {
 	}
 	if err := appRuleWorks(r); err != nil {
 		return 0, err
+	}
+	if appSkipsBowel(r, excludedApps(a.settings.Get())) { // vpn_rules.go
+		return 0, skipsBowelErr(r.Value)
 	}
 	if err := a.updateSettings(func(s *settings.Settings) {
 		s.Routing.Claim(s.Rules, r)
