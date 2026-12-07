@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // The 设置 window's rows for backing the configuration up to a WebDAV
@@ -21,9 +19,7 @@ import (
 // webdavTextInput is a plain single-line field bound to f.
 func webdavTextInput(p *pal, key, label, placeholder string, f *optField) func() {
 	return func() {
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.text in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		in := ui.TextInput(&f.text).Placeholder(placeholder).Key(key).Bind(&f.h).Label(label)
+		in := ui.TextInput(f.text).Placeholder(placeholder).Key(key).Label(label)
 		ctlField(in, p, ctlM).Style(style.Font("SF Mono, Menlo"), style.Width(280))
 	}
 }
@@ -33,9 +29,7 @@ func webdavTextInput(p *pal, key, label, placeholder string, f *optField) func()
 // empty keeps the saved one).
 func webdavPassInput(p *pal, key, label, placeholder string, f *optField) func() {
 	return func() {
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.text in a *ui.Signal and pass it
-		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
-		in := ui.TextInput(&f.text).Placeholder(placeholder).Password(true).Key(key).Bind(&f.h).Label(label)
+		in := ui.TextInput(f.text).Placeholder(placeholder).Password(true).Key(key).Label(label)
 		ctlField(in, p, ctlM).Style(style.Font("SF Mono, Menlo"), style.Width(220))
 	}
 }
@@ -49,20 +43,21 @@ func (u *UI) webdavRows(p *pal) {
 	autoF := u.set.field("webdav-auto")
 
 	// Show the saved, non-secret values once, when the page first opens.
-	// (Filling them on every draw would undo a field the user cleared.)
+	// (Filling them each time it is made would undo a field the user
+	// cleared.)
 	if u.app != nil && !urlF.init {
 		urlF.init = true
 		cfg := u.app.webdavConfig()
 		set := func(f *optField, v string) {
 			if v != "" {
-				f.text = v
+				f.text.Set(v)
 			}
 		}
 		set(urlF, cfg.URL)
 		set(userF, cfg.User)
 		set(dirF, cfg.Dir)
 		if cfg.AutoMinutes > 0 {
-			autoF.text = strconv.Itoa(cfg.AutoMinutes / 60)
+			autoF.text.Set(strconv.Itoa(cfg.AutoMinutes / 60))
 		}
 	}
 
@@ -84,7 +79,7 @@ func (u *UI) webdavRows(p *pal) {
 	optRow(p, i18n.T("清除备份文件密码", "Clear backup file password"),
 		i18n.T("删掉已保存的备份文件密码；之后上传的备份不再加密", "Remove the saved backup password; later uploads are not encrypted"),
 		func() {
-			u.backupAction(p, "webdav-bp-clear", i18n.T("清除", "Clear"), func() (string, error) {
+			u.backupAction(p, "webdav-bp-clear", i18n.T("清除", "Clear"), func(v map[string]string) (string, error) {
 				if u.app == nil {
 					return "", nil
 				}
@@ -100,12 +95,12 @@ func (u *UI) webdavRows(p *pal) {
 	optRow(p, i18n.T("保存 WebDAV 设置", "Save WebDAV settings"),
 		i18n.T("保存上面的服务器、账号和密码", "Save the server, user and password above"),
 		func() {
-			u.backupAction(p, "webdav-save", i18n.T("保存", "Save"), func() (string, error) {
+			u.backupAction(p, "webdav-save", i18n.T("保存", "Save"), func(v map[string]string) (string, error) {
 				if u.app == nil {
 					return "", nil
 				}
 				hours := 0
-				if s := strings.TrimSpace(autoF.text); s != "" {
+				if s := strings.TrimSpace(v["webdav-auto"]); s != "" {
 					n, err := strconv.Atoi(s)
 					if err != nil || n < 0 || n > 720 {
 						return "", errors.New(i18n.T("自动备份间隔需为 0–720 小时", "The auto-backup interval must be 0–720 hours"))
@@ -114,19 +109,22 @@ func (u *UI) webdavRows(p *pal) {
 				}
 				cur := u.app.webdavConfig()
 				bp := cur.BackupPassword
-				if bpF.text != "" {
-					bp = bpF.text
+				if v["webdav-bp"] != "" {
+					bp = v["webdav-bp"]
 				}
 				err := u.app.saveWebDAV(webdavConfig{
-					URL:            strings.TrimSpace(urlF.text),
-					User:           strings.TrimSpace(userF.text),
-					Password:       passF.text, // blank keeps the saved one (bound to url+user)
-					Dir:            strings.TrimSpace(dirF.text),
+					URL:            strings.TrimSpace(v["webdav-url"]),
+					User:           strings.TrimSpace(v["webdav-user"]),
+					Password:       v["webdav-pass"], // blank keeps the saved one (bound to url+user)
+					Dir:            strings.TrimSpace(v["webdav-dir"]),
 					BackupPassword: bp,
 					AutoMinutes:    hours * 60,
 				})
 				if err == nil {
-					passF.text, bpF.text = "", ""
+					u.settingsUpdate(func() { // the secrets typed go, as saved
+						passF.text.Set("")
+						bpF.text.Set("")
+					})
 				}
 				return i18n.T("已保存 WebDAV 设置", "Saved WebDAV settings"), err
 			})
@@ -134,7 +132,7 @@ func (u *UI) webdavRows(p *pal) {
 	optRow(p, i18n.T("备份到 WebDAV", "Back up to WebDAV"),
 		i18n.T("把当前配置上传到 WebDAV（latest.bowel + 一份带时间的副本）", "Upload the configuration (latest.bowel and a timestamped copy)"),
 		func() {
-			u.backupAction(p, "webdav-backup", i18n.T("备份", "Back up"), func() (string, error) {
+			u.backupAction(p, "webdav-backup", i18n.T("备份", "Back up"), func(v map[string]string) (string, error) {
 				if u.app == nil {
 					return "", nil
 				}
@@ -145,7 +143,7 @@ func (u *UI) webdavRows(p *pal) {
 		i18n.T("下载 latest.bowel，只补本机没有的 Provider；不覆盖、不删除本机已有的，设置和规则集都不动",
 			"Download latest.bowel and add only the Providers this machine lacks; nothing here is replaced or deleted, and the settings and rule sets stay"),
 		func() {
-			u.backupAction(p, "webdav-restore-merge", i18n.T("恢复", "Restore"), func() (string, error) {
+			u.backupAction(p, "webdav-restore-merge", i18n.T("恢复", "Restore"), func(v map[string]string) (string, error) {
 				if u.app == nil {
 					return "", nil
 				}
@@ -156,7 +154,7 @@ func (u *UI) webdavRows(p *pal) {
 		i18n.T("下载 latest.bowel，用备份替换本机的 Provider、规则集和设置；本机设置保留，导入后可撤销",
 			"Download latest.bowel and replace this machine's Providers, rule sets and settings with it; this machine's own settings stay, and the import can be undone"),
 		func() {
-			u.backupAction(p, "webdav-restore", i18n.T("恢复", "Restore"), func() (string, error) {
+			u.backupAction(p, "webdav-restore", i18n.T("恢复", "Restore"), func(v map[string]string) (string, error) {
 				if u.app == nil {
 					return "", nil
 				}

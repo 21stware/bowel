@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // A Bowel's code opened from outside: the phone's camera (or WeChat)
@@ -21,9 +19,11 @@ import (
 
 // nearbyLinkAsk is the Bowel a code named, waiting for the person.
 type nearbyLinkAsk struct {
-	open bool
+	open *ui.Signal[bool]
 	to   nearby.Device
 }
+
+func newNearbyLinkAsk() nearbyLinkAsk { return nearbyLinkAsk{open: ui.NewSignal(false)} }
 
 // nearbyHello asks the Bowel at an address who it is; tests replace it.
 var nearbyHello = nearby.Hello
@@ -42,37 +42,30 @@ func (u *UI) openNearbyLink(addr string) {
 // nearbyLinkHello is the answer of the Bowel a code named. Main thread.
 func (u *UI) nearbyLinkHello(d nearby.Device, err error) {
 	if err != nil {
-		u.set.toasts = append(u.set.toasts, err.Error())
+		u.setToast(err.Error())
 		return
 	}
-	u.nearLink = nearbyLinkAsk{open: true, to: d}
+	u.nearLink.to = d
+	u.nearLink.open.Set(true)
 }
 
 // nearbyLinkDialog asks before a code's link sends anything.
 func (u *UI) nearbyLinkDialog(p *pal) {
-	if !u.nearLink.open {
-		return
-	}
 	k := &u.nearLink
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep k.open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&k.open, func() {
+	ui.Dialog(k.open, func(panel ui.Element) {
+		panel.Key("nearby-link-ask")
 		ui.Column().Style(s.Gap(10), s.Width(dialogW(420))).Children(func() {
 			ui.Textf(i18n.T("把配置发给 %s？", "Send the configuration to %s?"), k.to.Name).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink))
 			// The address and the kind beside the name, which anyone can choose.
 			ui.Text(nearbyKindWord(k.to.Kind)+" · "+k.to.Addr).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.mute))
 			ui.Textf(i18n.T("订阅、规则和其他设置都会发过去，%s 确认后才会接收。", "Subscriptions, rules and the other settings all go; %s takes them once it confirms."), k.to.Name).Style(s.FontSize(12.5), s.TextColor(p.ink2))
 			ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0)).Children(func() {
-				// TODO(mygo 1.0): pill no longer takes a context: give the key to the element it makes with .Key
-				pill(p, i18n.T("发送", "Send"), true).OnClick(func() {
-					d := k.to
-					*k = nearbyLinkAsk{}
-					u.nearbySendTo(d, nearby.ViaQR)
+				pill(p, i18n.T("发送", "Send"), true).Key("nearby-link-send").OnClick(func() {
+					k.open.Set(false)
+					u.nearbySendTo(k.to, nearby.ViaQR)
 				})
-				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-				btn(p, i18n.T("取消", "Cancel")).OnClick(func() { *k = nearbyLinkAsk{} })
+				btn(p, i18n.T("取消", "Cancel")).Key("nearby-link-cancel").OnClick(func() { k.open.Set(false) })
 			})
 		})
-	}).Key("nearby-link-ask")
-
+	})
 }

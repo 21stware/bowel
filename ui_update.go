@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -55,9 +53,11 @@ type updateLine struct {
 	actions []updateAction
 }
 
-// updateLine is what there is to say about updating, nil for nothing.
+// updateLine is what there is to say about updating, nil for nothing. Read
+// in a binding, it follows the snapshot.
 func (u *UI) updateLine() *updateLine {
-	if up := u.snap.Update; up != nil {
+	snap := u.snap.Get()
+	if up := snap.Update; up != nil {
 		var open func()
 		tip := ""
 		if up.Notes != "" {
@@ -92,13 +92,13 @@ func (u *UI) updateLine() *updateLine {
 				actions: []updateAction{{"update-retry", i18n.T("重试", "Retry"), updateInstallHint(), func() { go u.app.startUpdate() }}}}
 		}
 	}
-	just := u.snap.UpdateInfo.Just
+	just := snap.UpdateInfo.Just
 	if just == nil {
 		return nil
 	}
 	dismiss := updateAction{"update-dismiss", i18n.T("知道了", "Dismiss"), "", func() { go u.app.dismissUpdated() }}
 	if !just.OK {
-		return &updateLine{dot: "signal", percent: -1, text: fmt.Sprintf(i18n.T("升级没有完成，现在仍是 %s", "The update did not finish: still on %s"), u.snap.Version),
+		return &updateLine{dot: "signal", percent: -1, text: fmt.Sprintf(i18n.T("升级没有完成，现在仍是 %s", "The update did not finish: still on %s"), snap.Version),
 			short:   i18n.T("升级没有完成", "Update didn't finish"),
 			actions: []updateAction{dismiss}}
 	}
@@ -111,11 +111,23 @@ func (u *UI) updateLine() *updateLine {
 		}}, dismiss}}
 }
 
+// key is what the line shows: the same key, the same line.
+func (l *updateLine) key() string {
+	if l == nil {
+		return ""
+	}
+	k := fmt.Sprint(l.dot, "|", l.text, "|", l.tip, "|", l.percent, "|", l.busy, "|", l.open != nil)
+	for _, a := range l.actions {
+		k += "|" + a.key + ":" + a.label
+	}
+	return k
+}
+
 // updateText is the line's words, made by text, and returned to be laid
 // out. With notes to read they are a link to them, underlined under the
 // pointer only: the actions beside them are underlined always, and two
 // links at rest read as one.
-func updateText(p *pal, l *updateLine, text func(*ui.Context) ui.Element) ui.Element {
+func updateText(p *pal, l *updateLine, text func() ui.Element) ui.Element {
 	if l.open == nil {
 		t := text()
 		if l.tip != "" {
@@ -123,14 +135,8 @@ func updateText(p *pal, l *updateLine, text func(*ui.Context) ui.Element) ui.Ele
 		}
 		return shimmer(t, l.busy, p)
 	}
-	b := ui.ButtonBase().Key("update-notes").Style(s.Justify(s.Start)).Label(l.text).Tooltip(l.tip).OnClick(l.open)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	hover := b.Hovered()
-	return b.Children(func() {
-		if t := text(); hover {
-			t.Underline()
-		}
-	})
+	b := ui.ButtonBase().Key("update-notes").Group().Style(s.Justify(s.Start)).Label(l.text).Tooltip(l.tip).OnClick(l.open)
+	return b.Children(func() { text().Style(s.GroupHover(s.Underline(true))) })
 }
 
 func updateBar(p *pal, percent int) {
@@ -146,100 +152,122 @@ func (l *updateLine) dotColor(p *pal) s.Color {
 	return p.accent
 }
 
-// panelUpdate is the update in the menu bar panel, under the issue.
+// panelUpdate is the update in the menu bar panel, under the issue: made
+// anew as what it says changes.
 func (u *UI) panelUpdate(p *pal) {
-	l := u.updateLine()
-	if l == nil {
-		return
-	}
-	col := p.accent
-	if l.dot == "signal" {
-		col = p.signal
-	}
-	// TODO(mygo 1.0): .Background(col.Alpha(.11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Row().Key("update").Style(s.Margin(0, 10, 10, 10), s.Padding(8, 10), s.Radius(p.r(8)), s.Background(col.Alpha(.11)), s.Gap(10), s.Align(s.Center)).Children(func() {
-		// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Style(s.Width(3), s.Height(14), s.Radius(p.r(2)), s.Background(col))
-		updateText(p, l, func() ui.Element {
-			return ui.Text(l.text).Style(s.FontSize(12), s.TextColor(p.ink))
-		}).Style(s.Grow(1), s.Basis(0))
-		if l.percent >= 0 {
-			updateBar(p, l.percent)
+	ui.DynamicOn(func() string { return u.updateLine().key() }, func(string) {
+		l := ui.Untrack(u.updateLine)
+		if l == nil {
+			return
 		}
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for _, a := range l.actions {
-			ui.ButtonBase().Key(a.key).Label(a.label).OnClick(a.click).Children(func() {
-				ui.Text(a.label).Style(s.FontSize(12), s.FontWeight(650), s.Underline(true), s.NoWrap(true), s.TextColor(p.ink))
-			})
-		}
+		col := l.dotColor(p)
+		ui.Row().Key("update").Style(s.Margin(0, 10, 10, 10), s.Padding(8, 10), s.Radius(p.r(8)), s.Background(col.Alpha(.11)), s.Gap(10), s.Align(s.Center)).Children(func() {
+			ui.Box().Style(s.Width(3), s.Height(14), s.Radius(p.r(2)), s.Background(col))
+			updateText(p, l, func() ui.Element {
+				return ui.Text(l.text).Style(s.FontSize(12), s.TextColor(p.ink))
+			}).Style(s.Grow(1), s.Basis(0))
+			if l.percent >= 0 {
+				updateBar(p, l.percent)
+			}
+			for _, a := range l.actions {
+				ui.ButtonBase().Key(a.key).Label(a.label).OnClick(a.click).Children(func() {
+					ui.Text(a.label).Style(s.FontSize(12), s.FontWeight(650), s.Underline(true), s.NoWrap(true), s.TextColor(p.ink))
+				})
+			}
+		})
 	})
 }
 
 // updateRow is 软件更新 on the 关于 page: where the user can look for a new
-// version and install it without waiting for the reminder.
+// version and install it without waiting for the reminder. Its words follow
+// the update; its buttons are made anew as what they can do changes.
 func (u *UI) updateRow(p *pal) {
-	info, up := u.snap.UpdateInfo, u.snap.Update
 	title := i18n.T("软件更新", "Software update")
-	current := fmt.Sprintf(i18n.T("当前版本 %s", "Version %s"), u.snap.Version)
-	// 更新内容 is the new version's, once one is found with notes; its
-	// window links to the versions before.
-	log := func() {
-		if up != nil && up.Notes != "" {
-			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-			btn(p, fmt.Sprintf(i18n.T("%s 更新内容", "What's new in %s"), up.Version)).OnClick(u.openUpdateNotes)
-			return
+	desc := func() string {
+		snap := u.snap.Get()
+		info, up := snap.UpdateInfo, snap.Update
+		switch {
+		case !info.Can:
+			return i18n.T("这个版本不能自己升级：开发版，或由系统的包管理器负责更新", "This copy cannot update itself: it is a development build, or its package manager updates it")
+		case up == nil && info.Checking:
+			return i18n.T("正在检查…", "Checking…")
+		case up == nil && info.Latest:
+			return fmt.Sprintf(i18n.T("已是最新版本 %s", "%s is the latest version"), snap.Version)
+		case up == nil:
+			return fmt.Sprintf(i18n.T("当前版本 %s", "Version %s"), snap.Version)
+		case up.Status == updateAvailable:
+			return fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version) + "，" + updateInstallHint()
+		case up.Status == updateReady:
+			return fmt.Sprintf(i18n.T("新版本 %s 已装好，重启后生效。", "Version %s is installed and takes effect after a restart. "), up.Version) + updateRestartHint()
+		case up.Status == updateDownloading && up.Percent < 100:
+			return fmt.Sprintf(i18n.T("下载 %d%%", "Downloading %d%%"), up.Percent)
+		case up.Status == updateFailed:
+			return i18n.T("升级失败", "Update failed") + "：" + firstLine(up.Error)
+		case up.Status == updateRestarting:
+			return i18n.T("正在重启…", "Restarting…")
 		}
-		// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-		btn(p, i18n.T("更新内容", "What's new")).OnClick(func() { u.openChangelog("") })
+		return i18n.T("正在安装…", "Installing…")
 	}
-	check := func() {
-		// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-		shimmer(btn(p, i18n.T("检查更新", "Check for updates")).OnClick(func() {
-			if u.app != nil {
-				go func() {
-					if err := u.app.checkUpdateNow(); err != nil {
-						u.settingsToast(fmt.Sprintf(i18n.T("检查更新失败：%s", "Could not check for updates: %s"), firstLine(err.Error())))
-					}
-				}()
+	// What the buttons are made from.
+	type row struct {
+		can, checking          bool
+		status, version, notes string
+		percent                int
+	}
+	now := func() row {
+		snap := u.snap.Get()
+		r := row{can: snap.UpdateInfo.Can, checking: snap.UpdateInfo.Checking, percent: -1}
+		if up := snap.Update; up != nil {
+			r.status, r.version, r.notes = string(up.Status), up.Version, up.Notes
+			if up.Status == updateDownloading && up.Percent < 100 {
+				r.percent = up.Percent
 			}
-		}), info.Checking, p)
-	}
-	start := func(label string) {
-		// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-		btn(p, label).OnClick(func() { go u.app.startUpdate() })
-	}
-	switch {
-	case !info.Can:
-		optRow(p, title, i18n.T("这个版本不能自己升级：开发版，或由系统的包管理器负责更新", "This copy cannot update itself: it is a development build, or its package manager updates it"), log)
-	case up == nil:
-		desc := current
-		if info.Checking {
-			desc = i18n.T("正在检查…", "Checking…")
-		} else if info.Latest {
-			desc = fmt.Sprintf(i18n.T("已是最新版本 %s", "%s is the latest version"), u.snap.Version)
 		}
-		optRow(p, title, desc, func() { log(); check() })
-	case up.Status == updateAvailable:
-		optRow(p, title, fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version)+"，"+updateInstallHint(), func() { log(); start(updateStartLabel()) })
-	case up.Status == updateReady:
-		optRow(p, title, fmt.Sprintf(i18n.T("新版本 %s 已装好，重启后生效。", "Version %s is installed and takes effect after a restart. "), up.Version)+updateRestartHint(), func() {
-			log()
-			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-			btn(p, i18n.T("立即重启", "Restart now")).OnClick(func() { go u.app.restartUpdate() })
-		})
-	case up.Status == updateDownloading && up.Percent < 100:
-		optRow(p, title, fmt.Sprintf(i18n.T("下载 %d%%", "Downloading %d%%"), up.Percent), func() {
-			updateBar(p, up.Percent)
-			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-			btn(p, i18n.T("取消", "Cancel")).OnClick(func() { go u.app.cancelUpdate() })
-		})
-	case up.Status == updateFailed:
-		optRow(p, title, i18n.T("升级失败", "Update failed")+"："+firstLine(up.Error), func() { log(); start(i18n.T("重试", "Retry")) })
-	case up.Status == updateRestarting:
-		optRow(p, title, i18n.T("正在重启…", "Restarting…"), func() {})
-	default:
-		optRow(p, title, i18n.T("正在安装…", "Installing…"), func() {})
+		return r
 	}
+	optRow(p, title, desc, func() {
+		ui.DynamicOn(now, func(r row) {
+			// 更新内容 is the new version's, once one is found with notes;
+			// its window links to the versions before.
+			log := func() {
+				if r.status != "" && r.notes != "" {
+					btn(p, fmt.Sprintf(i18n.T("%s 更新内容", "What's new in %s"), r.version)).Key("update-notes").OnClick(u.openUpdateNotes)
+					return
+				}
+				btn(p, i18n.T("更新内容", "What's new")).Key("changelog").OnClick(func() { u.openChangelog("") })
+			}
+			start := func(label string) {
+				btn(p, label).Key("update-start").OnClick(func() { go u.app.startUpdate() })
+			}
+			switch {
+			case !r.can:
+				log()
+			case r.status == "":
+				log()
+				shimmer(btn(p, i18n.T("检查更新", "Check for updates")).Key("update-check").OnClick(func() {
+					if u.app != nil {
+						go func() {
+							if err := u.app.checkUpdateNow(); err != nil {
+								u.settingsToast(fmt.Sprintf(i18n.T("检查更新失败：%s", "Could not check for updates: %s"), firstLine(err.Error())))
+							}
+						}()
+					}
+				}), r.checking, p)
+			case r.status == updateAvailable:
+				log()
+				start(updateStartLabel())
+			case r.status == updateReady:
+				log()
+				btn(p, i18n.T("立即重启", "Restart now")).Key("update-restart").OnClick(func() { go u.app.restartUpdate() })
+			case r.percent >= 0:
+				updateBar(p, r.percent)
+				btn(p, i18n.T("取消", "Cancel")).Key("update-cancel").OnClick(func() { go u.app.cancelUpdate() })
+			case r.status == updateFailed:
+				log()
+				start(i18n.T("重试", "Retry"))
+			}
+		})
+	})
 }
 
 // ---- The changelog ----
@@ -305,7 +333,7 @@ func changelogSince(all []changelogEntry, from string) []changelogEntry {
 // nextEntry is the new version that was found, as an entry of the
 // changelog, when its release has notes.
 func (u *UI) nextEntry() (changelogEntry, bool) {
-	up := u.snap.Update
+	up := u.snap.Get().Update
 	if up == nil || strings.TrimSpace(up.Notes) == "" {
 		return changelogEntry{}, false
 	}
@@ -320,11 +348,15 @@ func (u *UI) nextEntry() (changelogEntry, bool) {
 type changelogUI struct {
 	win atomic.Pointer[mygo.Window]
 	// from is the version the list goes back to, "" for all of them.
-	from string
+	from *ui.Signal[string]
 	// next: the list is the new version that was found, alone.
-	next bool
+	next *ui.Signal[bool]
 	// md is how the notes show as Markdown, shared by every version's.
 	md markdown.Options
+}
+
+func newChangelogUI() changelogUI {
+	return changelogUI{from: ui.NewSignal(""), next: ui.NewSignal(false)}
 }
 
 // openChangelog shows the changes since from, or all of them. On the main
@@ -336,13 +368,12 @@ func (u *UI) openChangelog(from string) { u.showChangelog(from, false) }
 func (u *UI) openUpdateNotes() { u.showChangelog("", true) }
 
 func (u *UI) showChangelog(from string, next bool) {
-	u.clog.from, u.clog.next = from, next
+	u.clog.from.Set(from)
+	u.clog.next.Set(next)
 	if u.app == nil {
 		return
 	}
 	if w := u.clog.win.Load(); w != nil {
-		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
-		w.Invalidate()
 		w.Show()
 		w.Focus()
 		return
@@ -365,64 +396,84 @@ func (u *UI) showChangelog(from string, next bool) {
 	w.Focus()
 	mygo.App.Focus()
 	// A first frame with this much new text can come out with its glyphs
-	// missing, and nothing here changes to draw it again.
+	// missing, and nothing here changes to paint it again.
 	time.AfterFunc(100*time.Millisecond, w.Invalidate)
 }
 
 func (u *UI) changelogView() {
 	c := ui.Current()
-	useLook(u.shownSettings())
-	p := windowPal(palette())
-	applyTheme(p, p.font != sans)
-	// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
-	c.OnShortcut(ui.Cmd, ui.KeyW, func() { u.closeWin(&u.clog.win) })
+	ui.Shortcut(ui.Cmd, ui.KeyW, func() { u.closeWin(&u.clog.win) })
 	escAway(func() { u.closeWin(&u.clog.win) })
-	all := parseChangelog(changelogText)
-	// The new version, found and not yet run, heads the list: this one's
-	// CHANGELOG.md was written before it.
-	next, hasNext := u.nextEntry()
-	if hasNext && !slices.ContainsFunc(all, func(e changelogEntry) bool { return e.Version == next.Version }) {
-		all = append([]changelogEntry{next}, all...)
-	}
-	list := changelogSince(all, u.clog.from)
-	if u.clog.next && hasNext && all[0].Next {
-		list = all[:1]
-	}
-	ui.Column().Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Background(p.paper)).Children(func() {
-		// TODO(mygo 1.0): .Height(max(c.TitleBar().Height, 50)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Padding(c.TitleBar().Right + 26) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Row().Style(s.Height(max(c.TitleBar().Height, 50)), s.NoShrink(true), s.Padding(0, c.TitleBar().Right+26, 0, 92), s.Gap(12), s.Align(s.Center)).DragWindow().Children(func() {
-			disp(ui.Text(i18n.T("更新内容", "What's new")), p).Style(s.FontSize(textSection), s.FontWeight(700), s.TextColor(p.ink), s.Grow(1))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if len(list) < len(all) {
-				ui.ButtonBase().Key("all").Style(s.NoShrink(true)).OnClick(func() { u.clog.from, u.clog.next = "", false }).Children(func() {
-					ui.Text(i18n.T("查看全部版本", "All versions")).Style(s.FontSize(12.5), s.FontWeight(600), s.Underline(true), s.TextColor(p.ink), s.NoWrap(true))
-				})
+	ui.DynamicOn(func() setLook { return u.setLookIn(c) }, func(lk setLook) {
+		lk.use()
+		p := windowPal(palette())
+		applyTheme(p.font != sans)
+		ui.Column().Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Background(p.paper)).Children(func() {
+			// The list as it is, made anew as it changes.
+			type at struct {
+				from, next, current, before, up string
+				alone                           bool
 			}
-		})
-		ui.ScrollView().Key("list").Style(s.Grow(1), s.Padding(6, 26, 24, 26)).Children(func() {
-			ui.Column().Style(s.Gap(24)).Children(func() {
-				for _, e := range list {
-					u.changelogEntry(p, e)
+			now := func() at {
+				snap := u.snap.Get()
+				k := at{from: u.clog.from.Get(), alone: u.clog.next.Get(), current: snap.Version, before: snap.UpdateInfo.From}
+				if up := snap.Update; up != nil {
+					k.up = fmt.Sprint(up.Version, up.Status, len(up.Notes), up.Date)
 				}
+				return k
+			}
+			ui.DynamicOn(now, func(k at) {
+				all := parseChangelog(changelogText)
+				// The new version, found and not yet run, heads the list: this
+				// one's CHANGELOG.md was written before it.
+				var next changelogEntry
+				var hasNext bool
+				ui.Untrack(func() bool { next, hasNext = u.nextEntry(); return hasNext })
+				if hasNext && !slices.ContainsFunc(all, func(e changelogEntry) bool { return e.Version == next.Version }) {
+					all = append([]changelogEntry{next}, all...)
+				}
+				list := changelogSince(all, k.from)
+				if k.alone && hasNext && all[0].Next {
+					list = all[:1]
+				}
+				ui.Row().Style(s.Height(func() float32 { return max(c.TitleBar().Get().Height, 50) }), s.NoShrink(true),
+					s.PaddingRight(func() float32 { return c.TitleBar().Get().Right + 26 }), s.PaddingLeft(92), s.Gap(12), s.Align(s.Center)).DragWindow().Children(func() {
+					disp(ui.Text(i18n.T("更新内容", "What's new")), p).Style(s.FontSize(textSection), s.FontWeight(700), s.TextColor(p.ink), s.Grow(1))
+					if len(list) < len(all) {
+						ui.ButtonBase().Key("all").Style(s.NoShrink(true)).Label(i18n.T("查看全部版本", "All versions")).OnClick(func() {
+							u.clog.from.Set("")
+							u.clog.next.Set(false)
+						}).Children(func() {
+							ui.Text(i18n.T("查看全部版本", "All versions")).Style(s.FontSize(12.5), s.FontWeight(600), s.Underline(true), s.TextColor(p.ink), s.NoWrap(true))
+						})
+					}
+				})
+				ui.ScrollView().Key("list").Style(s.Grow(1), s.Padding(6, 26, 24, 26)).Children(func() {
+					ui.Column().Style(s.Gap(24)).Children(func() {
+						snap := ui.Untrack(u.snap.Get)
+						for _, e := range list {
+							u.changelogEntry(p, e, snap)
+						}
+					})
+				})
 			})
 		})
 	})
 }
 
-func (u *UI) changelogEntry(p *pal, e changelogEntry) {
+func (u *UI) changelogEntry(p *pal, e changelogEntry, snap Snapshot) {
 	ui.Column().Key(e.Version).Style(s.Gap(8)).Children(func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			disp(ui.Text(e.Version), p).Style(s.FontSize(textSection), s.FontWeight(700), s.TextColor(p.ink))
-			if e.Version == u.snap.Version {
+			if e.Version == snap.Version {
 				changelogTag(p, i18n.T("当前版本", "Current"), true)
 			}
-			if e.Version == u.snap.UpdateInfo.From {
+			if e.Version == snap.UpdateInfo.From {
 				changelogTag(p, i18n.T("升级前版本", "Before the update"), false)
 			}
 			if e.Next {
 				label := i18n.T("新版本", "New version")
-				if up := u.snap.Update; up != nil && up.Status == updateReady {
+				if up := snap.Update; up != nil && up.Status == updateReady {
 					label = i18n.T("已装好，待重启", "Installed, restart to finish")
 				}
 				changelogTag(p, label, false)
@@ -467,9 +518,7 @@ func changelogTag(p *pal, label string, now bool) {
 	if now {
 		bg, col = p.accent, p.onAccent
 	}
-	// TODO(mygo 1.0): .Background(bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(s.Padding(2, 8), s.Radius(p.r(999)), s.Background(bg)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(label).Style(s.FontSize(11), s.FontWeight(650), s.TextColor(col), s.NoWrap(true))
 	})
 }

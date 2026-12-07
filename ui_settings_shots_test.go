@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -7,6 +5,7 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +14,11 @@ import (
 
 	"github.com/oboo/moho/internal/settings"
 )
+
+// settingsShotsWindow is every window the settings show in: the shots
+// wait until those are ported (port_stubs_test.go).
+var settingsShotsWindow = append(slices.Clone(focusWindow), "ui_phone_shell.go", "ui_phone_settings.go", "ui_phone_home.go",
+	"ui_skin_gallery.go", "ui_tv_shell.go", "ui_tv_settings.go", "ui_tv_focus.go")
 
 // TestSettingsShots draws every settings section on each platform, to look
 // the settings over before and after a change: the desktop's window, a
@@ -26,6 +30,7 @@ func TestSettingsShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("MOHO_SETTINGS_SHOTS not set")
 	}
+	needsPorted(t, settingsShotsWindow...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -59,8 +64,10 @@ func TestSettingsShots(t *testing.T) {
 	prefs := ui.Preferences{ReduceMotion: true}
 	mk := func(skin string) *UI {
 		u := fixtureUI()
-		u.snap.Settings = settings.Defaults.Clone()
-		skinPick(&u.snap.Settings, skin)
+		u.editSnap(func(s *Snapshot) {
+			s.Settings = settings.Defaults.Clone()
+			skinPick(&s.Settings, skin)
+		})
 		return u
 	}
 	defer func(was bool) { railTest = was }(railTest)
@@ -75,14 +82,14 @@ func TestSettingsShots(t *testing.T) {
 		for _, sec := range settingsSections {
 			// The desktop's window, tall enough for the whole section.
 			u := mk(lk.skin)
-			u.set.section = sec.id
+			u.set.section.Set(sec.id)
 			tt := ui.NewTesterWith(u.settingsView, 760, 2200, opt)
 			tt.Advance(time.Second)
 			tt.Frame() // grids that size from the last frame
 			save(tt, "desk-"+look+"-"+sec.id)
 			// A phone's page for it, upright.
 			u = mk(lk.skin)
-			u.page = "settings"
+			u.page.Set("settings")
 			tt = ui.NewTesterWith(u.view, phoneW, 2400, opt)
 			tt.Advance(time.Second)
 			tt.Frame() // grids that size from the last frame
@@ -94,14 +101,16 @@ func TestSettingsShots(t *testing.T) {
 			// A tablet's page.
 			railTest = true
 			u = mk(lk.skin)
-			u.page, u.set.section = "settings", sec.id
+			u.page.Set("settings")
+			u.set.section.Set(sec.id)
 			tt = ui.NewTesterWith(u.view, 1024, 2000, opt)
 			tt.Advance(time.Second)
 			tt.Frame() // grids that size from the last frame
 			save(tt, "tablet-"+look+"-"+sec.id)
 			// And upright, as narrow as the OnePlus Pad's.
 			u = mk(lk.skin)
-			u.page, u.set.section = "settings", sec.id
+			u.page.Set("settings")
+			u.set.section.Set(sec.id)
 			tt = ui.NewTesterWith(u.view, 680, 2000, opt)
 			tt.Advance(time.Second)
 			tt.Frame() // grids that size from the last frame
@@ -110,14 +119,14 @@ func TestSettingsShots(t *testing.T) {
 		}
 		// The phone's list, upright and on its side.
 		u := mk(lk.skin)
-		u.page = "settings"
+		u.page.Set("settings")
 		tt := ui.NewTesterWith(u.view, phoneW, phoneH, opt)
 		tt.Advance(time.Second)
 		tt.Frame() // grids that size from the last frame
 		save(tt, "phone-"+look+"-list")
 		railTest = true
 		u = mk(lk.skin)
-		u.page = "settings"
+		u.page.Set("settings")
 		tt = ui.NewTesterWith(u.view, phoneH, phoneW, opt)
 		tt.Advance(time.Second)
 		tt.Frame() // grids that size from the last frame
@@ -129,7 +138,7 @@ func TestSettingsShots(t *testing.T) {
 			onTV = true
 			defer func() { onTV, settingsSections = was, secs }()
 			u := mk(lk.skin)
-			u.page = "settings"
+			u.page.Set("settings")
 			tt := ui.NewTesterWith(u.view, 960, 540, opt)
 			tt.SetScale(2)
 			tt.Advance(time.Second)
@@ -139,11 +148,8 @@ func TestSettingsShots(t *testing.T) {
 			tt.Advance(time.Second)
 			tt.Frame() // grids that size from the last frame
 			save(tt, "tv-"+look+"-settings-all")
-			// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
-			ui.SpatialFocus = true
-			defer func() { ui.SpatialFocus = false }()
 			u = mk(lk.skin)
-			u.page = "settings"
+			u.page.Set("settings")
 			u.tvs().full = "settings"
 			tt = ui.NewTesterWith(u.view, 960, 540, opt)
 			tt.SetScale(2)
@@ -184,12 +190,13 @@ func TestTVSettingsWalkthroughShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("MOHO_SETTINGS_SHOTS not set")
 	}
+	needsPorted(t, settingsShotsWindow...)
 	for _, look := range []struct {
 		skin string
 		dark bool
 	}{{"paper", true}, {"riso", false}} {
 		u, tt := tvSetFixture(t)
-		skinPick(&u.snap.Settings, look.skin)
+		u.editSnap(func(s *Snapshot) { skinPick(&s.Settings, look.skin) })
 		tt = ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: look.dark, Preferences: ui.Preferences{ReduceMotion: true}})
 		tt.SetScale(2)
 		tt.Advance(time.Second)

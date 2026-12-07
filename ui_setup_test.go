@@ -1,8 +1,8 @@
-//go:build mygo0
-
 package main
 
 import (
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,18 +11,32 @@ import (
 	"github.com/oboo/moho/internal/settings"
 )
 
+// setupWindow is what the first run goes through: the add bar is the
+// Provider page's, and the board comes after. The tests wait until those
+// are ported (port_stubs_test.go).
+var setupWindow = append(slices.Clone(lockWindow), "ui_providers.go")
+
 // setupFixture is a window opened with nothing: no sources, no nodes.
-func setupFixture() *UI {
+func setupFixture(t *testing.T) *UI {
+	needsPorted(t, setupWindow...)
 	u := fixtureUI()
-	u.snap.Providers, u.snap.Nodes = nil, nil
-	u.snap.Takeover.On = false
-	u.setup.on = true
+	u.editSnap(func(s *Snapshot) {
+		s.Providers, s.Nodes = nil, nil
+		s.Takeover.On = false
+	})
+	u.setup.on.Set(true)
 	return u
+}
+
+// setupSources gives u's snapshot the fixture's first source and nodes.
+func setupSources(u *UI) {
+	full := fixture()
+	u.editSnap(func(s *Snapshot) { s.Providers, s.Nodes = slices.Clone(full.Providers[:1]), full.Nodes })
 }
 
 func TestSetupFirstStep(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		u := setupFixture()
+		u := setupFixture(t)
 		u.prov.focus = true
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(2 * time.Second)
@@ -46,7 +60,7 @@ func TestSetupFirstStep(t *testing.T) {
 }
 
 func TestSetupTellsWhatItWillAdd(t *testing.T) {
-	u := setupFixture()
+	u := setupFixture(t)
 	u.prov.detect = func(string) (string, error) { return "subscription", nil }
 	u.prov.focus = true
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -58,7 +72,7 @@ func TestSetupTellsWhatItWillAdd(t *testing.T) {
 		t.Errorf("no detection under the card: %q", tt.Texts())
 	}
 	// A failure stays under the card until the text changes.
-	u.setup.err, u.setup.errFor = "订阅下载失败：403 Forbidden", u.prov.input
+	u.setup.err.Set(setupErr{"订阅下载失败：403 Forbidden", strings.TrimSpace(u.prov.input)})
 	tt.Frame()
 	tt.Advance(time.Second)
 	shot(t, tt, "setup-error")
@@ -73,9 +87,9 @@ func TestSetupTellsWhatItWillAdd(t *testing.T) {
 }
 
 func TestSetupAddingFlows(t *testing.T) {
-	u := setupFixture()
+	u := setupFixture(t)
 	u.prov.input = "https://sub.example.com/x"
-	u.snap.Pending = []string{"add"}
+	u.editSnap(func(s *Snapshot) { s.Pending = []string{"add"} })
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(1500 * time.Millisecond)
 	tt.Advance(300 * time.Millisecond)
@@ -88,11 +102,10 @@ func TestSetupAddingFlows(t *testing.T) {
 // A source added moves on to taking over; taking over ends the first run.
 func TestSetupSecondStep(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		u := setupFixture()
-		full := fixture()
+		u := setupFixture(t)
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(2 * time.Second)
-		u.snap.Providers, u.snap.Nodes = full.Providers[:1], full.Nodes
+		setupSources(u)
 		tt.Frame()
 		tt.Advance(2 * time.Second)
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
@@ -102,33 +115,33 @@ func TestSetupSecondStep(t *testing.T) {
 				t.Errorf("second step lacks %q: %q", s, tt.Texts())
 			}
 		}
-		u.snap.Takeover.On = true
+		u.editSnap(func(s *Snapshot) { s.Takeover.On = true })
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-		if u.setup.on || tt.HasText("暂不接管，先进入主界面") {
+		if u.setup.on.Peek() || tt.HasText("暂不接管，先进入主界面") {
 			t.Errorf("taking over did not end the first run")
 		}
 		if !tt.HasText("活动") {
 			t.Errorf("the tabs did not come back: %q", tt.Texts())
 		}
+		noUntracked(t, tt)
 	}
 }
 
 // A complete config added in the first run is asked about there: its routing
 // would otherwise go unmentioned until someone read its row.
 func TestSetupAsksAboutAConfigsRouting(t *testing.T) {
-	u := setupFixture()
-	full := fixture()
+	u := setupFixture(t)
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
-	u.snap.Providers, u.snap.Nodes = full.Providers[:1], full.Nodes
+	setupSources(u)
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	if tt.HasText("按它的路由分流") || tt.HasText("使用它们") {
 		t.Errorf("a list of nodes is asked about: %q", tt.Texts())
 	}
-	u.snap.Providers[0].Routing = ProviderRouting{Groups: 2, Rules: 5}
-	u.provAdded(u.snap.Providers[0])
+	u.editSnap(func(s *Snapshot) { s.Providers[0].Routing = ProviderRouting{Groups: 2, Rules: 5} })
+	u.provAdded(u.snap.Peek().Providers[0])
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	shot(t, tt, "setup-ready-routing")
@@ -137,38 +150,40 @@ func TestSetupAsksAboutAConfigsRouting(t *testing.T) {
 			t.Errorf("second step lacks %q: %q", s, tt.Texts())
 		}
 	}
-	u.snap.Providers[0].Routing.InUse = true
+	u.editSnap(func(s *Snapshot) { s.Providers[0].Routing.InUse = true })
 	tt.Frame()
 	tt.Advance(time.Second)
 	shot(t, tt, "setup-ready-routing-used")
-	if !tt.HasText("正在使用它的 2 个路由组") || tt.HasText("只用节点") || !u.setup.on {
+	if !tt.HasText("正在使用它的 2 个路由组") || tt.HasText("只用节点") || !u.setup.on.Peek() {
 		t.Errorf("in use: %q", tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 func TestSetupSkip(t *testing.T) {
-	u := setupFixture()
-	u.page = "providers"
+	u := setupFixture(t)
+	u.page.Set("providers")
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
 	if err := tt.Click("稍后再添加"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.setup.on || u.page != "home" || !tt.HasText("活动") {
-		t.Errorf("skip did not open the board: on=%v page=%q", u.setup.on, u.page)
+	if u.setup.on.Peek() || u.page.Peek() != "home" || !tt.HasText("活动") {
+		t.Errorf("skip did not open the board: on=%v page=%q", u.setup.on.Peek(), u.page.Peek())
 	}
+	noUntracked(t, tt)
 }
 
 // The tab shortcuts have no tabs to go to.
 func TestSetupKeepsTheWindow(t *testing.T) {
-	u := setupFixture()
+	u := setupFixture(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	tt.Key(ui.Cmd, ui.Key3)
 	tt.Advance(time.Second)
-	if u.page != "home" || !u.setup.on {
-		t.Errorf("⌘3 moved behind the first run: page=%q on=%v", u.page, u.setup.on)
+	if u.page.Peek() != "home" || !u.setup.on.Peek() {
+		t.Errorf("⌘3 moved behind the first run: page=%q on=%v", u.page.Peek(), u.setup.on.Peek())
 	}
 }
 
@@ -178,9 +193,11 @@ func TestSetupLooks(t *testing.T) {
 	for _, k := range skins {
 		for _, lang := range i18n.Languages {
 			i18n.Set(lang)
-			u := setupFixture()
-			u.snap.Settings = settings.Defaults.Clone()
-			skinPick(&u.snap.Settings, k.id)
+			u := setupFixture(t)
+			u.editSnap(func(s *Snapshot) {
+				s.Settings = settings.Defaults.Clone()
+				skinPick(&s.Settings, k.id)
+			})
 			tt := ui.NewTesterWith(u.view, 960, 660, ui.TesterOptions{Dark: k.fixed() == "dark"})
 			tt.Advance(2 * time.Second)
 			shot(t, tt, "setup-"+k.id+"-"+lang)

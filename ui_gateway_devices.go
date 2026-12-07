@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // A device's own route, where the devices are listed (活动 → 设备): the
@@ -40,13 +38,11 @@ func deviceRouteWord(d DeviceView) string {
 
 // actDevRouteTag is the route beside the device's name in its row.
 func actDevRouteTag(p *pal, d DeviceView) {
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if w := deviceRouteWord(d); w != "" {
+	if w := deviceRouteWord(d); w != "" { // d is the row's, made anew as it changes
 		col := p.ink2
 		if d.Away {
 			col = p.faint
 		}
-		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		p.lab(ui.Text(w)).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(col), s.NoWrap(true), s.NoShrink(true))
 	}
 }
@@ -69,9 +65,11 @@ func deviceRouteChoices(all []RouteView, imported bool) (labels, ids []string) {
 	return append(labels, i18n.T("不经过网关", "Leave out of the gateway")), append(ids, deviceBypass)
 }
 
-// actDevRoute chooses the device's route, in its detail.
+// actDevRoute chooses the device's route, in its detail: d as the detail
+// is made, which is made anew as the device changes.
 func (u *UI) actDevRoute(p *pal, d DeviceView) {
-	labels, ids := deviceRouteChoices(u.snap.Routes, u.snap.Imported != nil)
+	snap := ui.Untrack(u.snap.Get)
+	labels, ids := deviceRouteChoices(snap.Routes, snap.Imported != nil)
 	at := 0
 	switch {
 	case d.Bypass:
@@ -79,20 +77,18 @@ func (u *UI) actDevRoute(p *pal, d DeviceView) {
 	case d.Route != "":
 		at = max(0, slices.Index(ids, d.Route))
 	}
-	cur := labels[at]
 	who := d.IP
 	if who == "" || d.MAC != "" {
 		who = d.MAC
 	}
+	busy := func() bool { return u.pending("gateway:device") }
 	ui.Row().Key("dev-route-"+who).Style(s.Gap(10), s.Align(s.Center), s.Margin(0, 0, 6, 0)).Children(func() {
 		ui.Text(i18n.T("路由", "Route")).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(p.mute), s.NoShrink(true))
-		// TODO(mygo 1.0): selectMenu no longer takes a context: give the key to the element it makes with .Key
-		sel, changed := selectMenu(p, &cur, labels, nil)
-		sel.Label(i18n.T("这台设备的路由", "This device's route")).Width(230)
-		if u.pending("gateway:device") {
-			sel.Style(ui.LiveOpacity(.45))
-		} else if changed {
-			id := ids[max(0, slices.Index(labels, cur))]
+		cur := mirror(func() string { return labels[at] }, func(l string) {
+			if ui.Untrack(busy) {
+				return
+			}
+			id := ids[max(0, slices.Index(labels, l))]
 			u.do(func() error {
 				ch, err := u.app.planDevice(who, id)
 				if err != nil {
@@ -101,7 +97,14 @@ func (u *UI) actDevRoute(p *pal, d DeviceView) {
 				_, _, err = u.app.setDeviceRoute(ch)
 				return err
 			})
-		}
+		})
+		selectMenu(p, cur, labels, nil).Key("dev-route").Label(i18n.T("这台设备的路由", "This device's route")).
+			Style(s.Width(230), s.Opacity(func() float32 {
+				if busy() {
+					return .45
+				}
+				return 1
+			}))
 	})
 	if d.Note != "" {
 		ui.Text(d.Note).Style(s.FontSize(11.5), s.TextColor(p.mute), s.Margin(0, 0, 6, 0))

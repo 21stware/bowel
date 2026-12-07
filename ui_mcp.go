@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // 设置 > MCP: what agents may do, how to connect one, and what they did.
@@ -41,17 +39,17 @@ func mcpJSON(exe string) string {
 	return string(b)
 }
 
-func (u *UI) mcpSection(p *pal, s settings.Settings) {
+func (u *UI) mcpSection(p *pal, _ settings.Settings) {
 	sectionNote(p, i18n.T("让 Claude Code 等 agent 通过 MCP 读取并修改 Bowel 的配置", "Let agents such as Claude Code read and change Bowel's configuration over MCP"))
 	optRow(p, i18n.T("agent 变更时", "When an agent makes a change"), i18n.T("读取总是允许；修改时先问你、直接允许，或一律拒绝", "Reading is always allowed; a change asks you first, goes through, or is refused"), func() {
 		names := []string{i18n.T("询问", "Ask"), i18n.T("始终允许", "Always allow"), i18n.T("不允许", "Don't allow")}
-		sel := max(0, slices.Index(settings.MCPPolicies, s.Policy()))
-		// TODO(mygo 1.0): actSeg no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if actSeg(p, &sel, names).Changed() && settings.MCPPolicies[sel] != s.Policy() {
-			v := settings.MCPPolicies[sel]
+		u.optSegment(p, "mcppolicy", i18n.T("agent 变更时", "When an agent makes a change"), names, func() int {
+			s := u.shownSettings()
+			return max(0, slices.Index(settings.MCPPolicies, s.Policy()))
+		}, func(i int) {
+			v := settings.MCPPolicies[i]
 			u.setOpt(func(s *settings.Settings) { s.MCPPolicy = v })
-		}
+		})
 	})
 
 	optHeading(p, i18n.T("接入 agent", "Connect an agent"))
@@ -61,65 +59,73 @@ func (u *UI) mcpSection(p *pal, s settings.Settings) {
 	if searching() {
 		return
 	}
+	// The server's state and the agents' changes are the app's, outside
+	// the snapshot: made anew as it says they changed (settingsRedraw).
+	ui.Column().Style(style.Padding(11, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.DynamicOn(u.set.outside.Get, func(int) { kv(p, u.mcpRows()) })
+	})
+
+	optHeading(p, i18n.T("最近的 agent 变更", "Recent agent changes"))
+	ui.Column().Children(func() {
+		ui.DynamicOn(u.set.outside.Get, func(int) { u.mcpChanges(p) })
+	})
+}
+
+// mcpRows are the MCP server's state, as kv lists them.
+func (u *UI) mcpRows() [][2]string {
 	state := i18n.T("运行中", "Running")
 	if e := mcpErr.Load(); e == nil {
 		state = "—"
 	} else if *e != "" {
 		state = i18n.T("未运行", "Stopped") + " · " + firstLine(*e)
 	}
-	ui.Column().Style(style.Padding(11, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		sock := "—"
-		if u.app != nil {
-			sock = mcpSocket(u.app.dataDir)
+	sock := "—"
+	if u.app != nil {
+		sock = mcpSocket(u.app.dataDir)
+	}
+	rows := [][2]string{{i18n.T("服务", "Server"), state}, {i18n.T("套接字", "Socket"), sock}}
+	// Only when BOWEL_MCP_HTTP turned it on: most never will.
+	if h := mcpHTTP.Load(); h != nil {
+		v := h.URL
+		if h.Error != "" {
+			v = i18n.T("未运行", "Stopped") + " · " + firstLine(h.Error)
 		}
-		rows := [][2]string{{i18n.T("服务", "Server"), state}, {i18n.T("套接字", "Socket"), sock}}
-		// Only when BOWEL_MCP_HTTP turned it on: most never will.
-		if h := mcpHTTP.Load(); h != nil {
-			v := h.URL
-			if h.Error != "" {
-				v = i18n.T("未运行", "Stopped") + " · " + firstLine(h.Error)
-			}
-			rows = append(rows, [2]string{"HTTP", v})
-		}
-		kv(p, rows)
-	})
+		rows = append(rows, [2]string{"HTTP", v})
+	}
+	return rows
+}
 
-	optHeading(p, i18n.T("最近的 agent 变更", "Recent agent changes"))
+// mcpChanges lists what the agents changed lately, newest first.
+func (u *UI) mcpChanges(p *pal) {
 	list := agentChanges()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(list) == 0 {
 		ui.Text(i18n.T("还没有", "None yet")).Style(style.FontSize(12), style.TextColor(p.mute), style.Padding(8, 0))
 		return
 	}
-	ui.Column().Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for i, ch := range list {
-			ui.Row().Key("chg"+strconv.Itoa(i)).Style(style.Gap(10), style.Padding(7, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-				ui.Text(ch.At.Format("15:04:05")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.Font("SF Mono, Menlo"), style.NoShrink(true))
-				word, col := i18n.T("已应用", "Applied"), p.good
-				switch ch.Outcome {
-				case "denied":
-					word, col = i18n.T("被拒绝", "Denied"), p.warn
-				case "failed":
-					word, col = i18n.T("失败", "Failed"), p.signal
-				}
-				if ch.Outcome == "failed" && p.console {
-					failTag(p, word, 10.5)
-				} else {
-					// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(word).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(col), style.NoShrink(true))
-				}
-				line := ch.Client + " · " + ch.What.String()
-				if ch.Error != "" {
-					line += " · " + firstLine(ch.Error)
-				}
-				ui.Text(line).Style(style.FontSize(12), style.TextColor(p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(line)
-			})
-		}
-	})
+	for i, ch := range list {
+		ui.Row().Key("chg"+strconv.Itoa(i)).Style(style.Gap(10), style.Padding(7, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Text(ch.At.Format("15:04:05")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.Font("SF Mono, Menlo"), style.NoShrink(true))
+			word, col := i18n.T("已应用", "Applied"), p.good
+			switch ch.Outcome {
+			case "denied":
+				word, col = i18n.T("被拒绝", "Denied"), p.warn
+			case "failed":
+				word, col = i18n.T("失败", "Failed"), p.signal
+			}
+			if ch.Outcome == "failed" && p.console {
+				failTag(p, word, 10.5)
+			} else {
+				ui.Text(word).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(col), style.NoShrink(true))
+			}
+			line := ch.Client + " · " + ch.What.String()
+			if ch.Error != "" {
+				line += " · " + firstLine(ch.Error)
+			}
+			ui.Text(line).Style(style.FontSize(12), style.TextColor(p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(line)
+		})
+	}
 }
 
-// mcpSnippet is a block of text to copy, with its button.
 // cmdSnippet is a command to paste into a terminal: one line that
 // scrolls sideways, all of it selected at a click, and copied with the
 // button beside it.
@@ -127,24 +133,39 @@ func (u *UI) cmdSnippet(p *pal, key, title, desc, text string) {
 	c := ui.Current()
 	optWide(p, title, desc, func() {
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(8), style.Align(style.Center)).Children(func() {
-			v := text
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-			in := ui.TextInput(&v).Key(key+"-line").ReadOnly(true).Label(title).
+			in := ui.TextInput(ui.NewSignal(text)).ReadOnly(true)
+			in.Key(key+"-line").Label(title).
 				Style(style.FontSize(11.5), style.Font("SF Mono, Menlo"), style.TextColor(p.ink2), style.Padding(7, 10), style.Radius(p.r(7)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.Grow(1), style.Basis(0), style.MinWidth(0))
-			// Pressed into, it selects the whole command, ready to copy: once
-			// the press is over, which would put the caret where it let go.
-			// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-			st := ui.Local(in, "focus", func() [2]bool { return [2]bool{} }) // focused, to select
-			if f := in.Focused(); f != st[0] {
-				st[0], st[1] = f, f
-			}
-			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-			if st[1] && !in.Pressed() {
-				st[1] = false
-				in.SetTextSelection(0, len([]rune(text)))
-			}
-			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-			btn(p, i18n.T("复制", "Copy")).Style(style.NoShrink(true)).OnClick(func() {
+			// Focused, it selects the whole command, ready to copy: by a
+			// press, once the press is over, which would put the caret
+			// where it let go.
+			all := func() { in.SetTextSelection(0, len([]rune(text))) }
+			pressing, armed := false, false
+			in.OnPointer(func(ev ui.PointerEvent) {
+				switch ev.Kind {
+				case ui.PointerPress:
+					pressing = true
+				case ui.PointerRelease, ui.PointerCancel:
+					pressing = false
+					if armed {
+						armed = false
+						all()
+					}
+				}
+			})
+			in.OnFocus(func(on bool) {
+				armed = false
+				if on {
+					c.After(0, func() {
+						if pressing {
+							armed = true
+						} else {
+							all()
+						}
+					})
+				}
+			})
+			btn(p, i18n.T("复制", "Copy")).Key(key + "-copy").Style(style.NoShrink(true)).OnClick(func() {
 				c.WriteClipboard(text)
 				u.settingsToast(i18n.T("已复制", "Copied ") + title)
 			})
@@ -157,9 +178,7 @@ func (u *UI) mcpSnippet(p *pal, key, title, desc, text string) {
 	optWide(p, title, desc, func() {
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(8), style.Align(style.Start)).Children(func() {
 			ui.Text(text).Style(style.FontSize(11.5), style.Font("SF Mono, Menlo"), style.TextColor(p.ink2), style.Padding(7, 10), style.Radius(p.r(7)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.Grow(1), style.Basis(0), style.MinWidth(0)).Selectable()
-
-			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-			btn(p, i18n.T("复制", "Copy")).OnClick(func() {
+			btn(p, i18n.T("复制", "Copy")).Key(key + "-copy").OnClick(func() {
 				c.WriteClipboard(text)
 				u.settingsToast(i18n.T("已复制", "Copied ") + title)
 			})

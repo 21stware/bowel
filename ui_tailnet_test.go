@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -18,19 +16,21 @@ func onTailnetPage(t *testing.T) {
 	groups := slices.Clone(settingsGroups)
 	tailnetRegister()
 	settingsGroups[1].ids = append(slices.Clone(settingsGroups[1].ids), "tailnet")
-	t.Cleanup(func() {
-		settingsSections, settingsGroups = secs, groups
-		tnUI.busy, tnUI.copy, tnUI.confirm, tnUI.logOpen = false, "", false, false
-	})
+	t.Cleanup(func() { settingsSections, settingsGroups = secs, groups })
 }
+
+// tailnetWindow is what the phone's window goes through to the page: the
+// tests wait until those are ported (port_stubs_test.go).
+var tailnetWindow = []string{"ui_phone_shell.go", "ui_phone_settings.go", "ui_phone_home.go", "ui_phone_rail.go"}
 
 // 设置 › Tailscale on a phone: the switch, then the node's settings, the
 // login with its link, the log, and logging out after asking.
 func TestPhoneTailnetPage(t *testing.T) {
+	needsPorted(t, tailnetWindow...)
 	onTailnetPage(t)
 	u := fixtureUI()
-	u.page = "settings"
-	u.snap.Core.State = "running"
+	u.page.Set("settings")
+	u.editSnap(func(s *Snapshot) { s.Core.State = "running" })
 	tt := ui.NewTester(u.view, phoneW, phoneH)
 	tt.Advance(time.Second)
 	if err := tt.Click("Tailscale"); err != nil {
@@ -82,7 +82,7 @@ func TestPhoneTailnetPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if !tnUI.confirm || !tt.HasText("退出 Tailscale 登录") {
+	if !u.set.tn.confirm || !tt.HasText("退出 Tailscale 登录") {
 		t.Fatalf("logging out did not ask: %q", tt.Texts())
 	}
 	shot(t, tt, "phone-tailnet-logout")
@@ -93,17 +93,21 @@ func TestPhoneTailnetPage(t *testing.T) {
 	if tn := u.shownSettings().Tailnet; tn.StateID == "" || tn.AuthKey != "" {
 		t.Errorf("logging out kept the node: %+v", tn)
 	}
+	noUntracked(t, tt)
 }
 
 // A self-hosted control server asks for its MagicDNS domain; the page is
 // also /settings/tailnet.
 func TestPhoneTailnetHeadscale(t *testing.T) {
+	needsPorted(t, tailnetWindow...)
 	onTailnetPage(t)
 	u := fixtureUI()
-	u.page = "settings"
-	u.snap.Settings.Tailnet.On = true
-	u.snap.Settings.Tailnet.ControlURL = "https://hs.example.com"
-	u.snap.Core.State = "stopped"
+	u.page.Set("settings")
+	u.editSnap(func(s *Snapshot) {
+		s.Settings.Tailnet.On = true
+		s.Settings.Tailnet.ControlURL = "https://hs.example.com"
+		s.Core.State = "stopped"
+	})
 	tt := ui.NewTester(u.view, phoneW, phoneH)
 	tt.Advance(time.Second)
 	u.phonePush("/settings/tailnet")
@@ -114,4 +118,5 @@ func TestPhoneTailnetHeadscale(t *testing.T) {
 		}
 	}
 	shot(t, tt, "phone-tailnet-headscale")
+	noUntracked(t, tt)
 }

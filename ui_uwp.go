@@ -11,24 +11,24 @@ import (
 // uwpRow is the System proxy option that lets Windows' packaged apps
 // reach it (issue #320): how many may, and the buttons that allow them
 // all or undo what bowel allowed. The count is read when the page is
-// first drawn and after each change, not at each frame.
+// first made and after each change, not as it is shown.
 func (u *UI) uwpRow(p *pal) {
 	if !uwploop.Supported {
 		return
 	}
-	if u.set.uwp == nil && !u.set.uwpReading && u.app != nil {
+	if u.set.uwp.Peek() == nil && !u.set.uwpReading && u.app != nil {
 		u.uwpReload()
 	}
-	st := u.set.uwp
-	optRow(p, uwpTitle(), uwpDesc(st), func() {
-		if st == nil || !st.All() {
+	st := u.set.uwp.Get
+	optRow(p, uwpTitle(), func() string { return uwpDesc(st()) }, func() {
+		optShow(func() bool { s := st(); return s == nil || !s.All() }, func() {
 			u.uwpAction(p, "uwp-allow", i18n.T("全部允许", "Allow all"),
 				i18n.T("UWP 应用现在可以使用代理了", "UWP apps can now use the proxy"), func() error { return u.app.uwpAllow() })
-		}
-		if st != nil && st.Added > 0 {
+		})
+		optShow(func() bool { s := st(); return s != nil && s.Added > 0 }, func() {
 			u.uwpAction(p, "uwp-undo", i18n.T("撤销", "Undo"),
 				i18n.T("已撤销 Bowel 允许的 UWP 应用", "Undid the UWP apps Bowel allowed"), func() error { return u.app.uwpUndo() })
-		}
+		})
 	})
 }
 
@@ -54,10 +54,10 @@ func (u *UI) uwpReload() {
 		u.settingsUpdate(func() {
 			u.set.uwpReading = false
 			if err != nil {
-				u.set.toasts = append(u.set.toasts, err.Error())
+				u.setToast(err.Error())
 				st = uwploop.Status{}
 			}
-			u.set.uwp = &st
+			u.set.uwp.Set(&st)
 		})
 	}()
 }
@@ -66,28 +66,22 @@ func (u *UI) uwpReload() {
 // in Windows' prompt: that says nothing, and after either the count is
 // read again.
 func (u *UI) uwpAction(p *pal, key, label, done string, run func() error) {
-	if u.set.busy[key] {
-		label += "…"
-	}
-	// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-	btn(p, label).OnClick(func() {
-		if u.app == nil || u.set.busy[key] {
+	busy := func() bool { return u.set.busy.Get()[key] }
+	actionBtn(p, label, busy).Key(key).OnClick(func() {
+		if u.app == nil || u.set.busy.Peek()[key] {
 			return
 		}
-		if u.set.busy == nil {
-			u.set.busy = map[string]bool{}
-		}
-		u.set.busy[key] = true
+		u.setBusy(key, true)
 		go func() {
 			err := run()
 			u.settingsUpdate(func() {
-				delete(u.set.busy, key)
+				u.setBusy(key, false)
 				switch {
 				case errors.Is(err, uwploop.ErrCanceled):
 				case err != nil:
-					u.set.toasts = append(u.set.toasts, err.Error())
+					u.setToast(err.Error())
 				default:
-					u.set.toasts = append(u.set.toasts, done)
+					u.setToast(done)
 				}
 				u.uwpReload()
 			})
