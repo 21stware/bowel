@@ -1707,9 +1707,6 @@ func (u *UI) groupDeleteDialog(p *pal) {
 				ids, names = append(ids, g.ID), append(names, routes.Title(g))
 			}
 		}
-		if !slices.Contains(ids, st.delTo.Peek()) {
-			st.delTo.Set(routes.Default)
-		}
 		rules, services := routes.Own(r, u.settingsNow().Rules)
 		builtins := slices.ContainsFunc(r.Services, func(s routes.Service) bool { return s.Builtin })
 		drop := func() bool { return st.delDrop.Get() && rules+services > 0 }

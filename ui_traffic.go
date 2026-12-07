@@ -62,8 +62,7 @@ func (u *UI) trafficExpanded(p *pal, w float32) {
 	u.detailHead(p, "traffic", trafficWord(), func() { detailTitle(p, i18n.T("流量分析", "Traffic analysis")) }, nil)
 	open := motion
 	open.Delay = 110 * time.Millisecond
-	q := ui.NewAnimated(0, open)
-	q.Set(1)
+	q := animateIn(0, 1, open)
 	in := ui.ScrollView().Key("ana-detail").Style(s.Grow(1), s.Padding(14, paneX, 22, paneX), ui.LiveOpacity(q))
 	scrollShares(in, func() {
 		u.speedDetail(p)

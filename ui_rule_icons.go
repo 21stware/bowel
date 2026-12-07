@@ -104,9 +104,12 @@ func kindSelect(p *pal, kind *ui.Signal[string], changed func()) ui.Element {
 func kindPicker(p *pal, kind *ui.Signal[string], inline bool, changed func()) ui.Element {
 	kinds := routeKinds()
 	labels := routeKindLabels()
-	if !slices.Contains(kinds, kind.Peek()) {
-		kind.Set("")
-	}
+	// A kind it has no choice for is none.
+	ui.Watch(func() bool { return slices.Contains(kinds, kind.Get()) }, func(known, _ bool) {
+		if !known {
+			kind.Set("")
+		}
+	})
 	name := func(k string) string { return labels[max(0, slices.Index(kinds, k))] }
 	b := ui.ButtonBase()
 	if inline {

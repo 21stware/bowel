@@ -550,6 +550,16 @@ const sans = "Raise Sans, PingFang SC, system-ui"
 // motion is the one curve of the interface (the prototype's cubic-bezier(.32,.86,.22,1)).
 var motion = ui.Animation{Duration: 520 * time.Millisecond, Ease: ui.CubicBezier(.32, .86, .22, 1)}
 
+// animateIn is a value at from that heads to to as a says once it is made:
+// a view's body writes no signal, so the start is posted.
+func animateIn(from, to float32, a ui.Animation) *ui.Animated {
+	x := ui.NewAnimated(from, a)
+	if from != to {
+		ui.Current().Post(func() { x.Set(to) })
+	}
+	return x
+}
+
 // ---- The window ----
 
 // look is what the window's palette is made from. The window's tree is

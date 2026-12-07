@@ -60,8 +60,7 @@ func (u *UI) anaPhone(p *pal, box ui.Rect) ui.Element {
 			if fresh {
 				from = 0
 			}
-			q := ui.NewAnimated(from, open)
-			q.Set(1)
+			q := animateIn(from, 1, open)
 			ui.Column().Key("ana-detail").Style(s.NoShrink(true), s.Padding(14, anaPhonePad, 22, anaPhonePad), ui.LiveOpacity(q)).Children(func() {
 				u.speedDetail(p)
 				u.anaDetail(p, box.W-2*anaPhonePad)
@@ -83,8 +82,7 @@ func (u *UI) phonePaneH(v string, target float32) (h *ui.Animated, fresh bool) {
 		from = a.paneH
 	}
 	a.paneView = v
-	h = ui.NewAnimated(from, motion)
-	h.Set(target)
+	h = animateIn(from, target, motion)
 	ui.Effect(func() { a.paneH = h.Get() })
 	return h, fresh
 }

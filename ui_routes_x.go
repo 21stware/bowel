@@ -141,23 +141,20 @@ func (u *UI) routesExpanded(p *pal, w float32) {
 	// Done before the rows' copies land, so that they don't chase it.
 	narrow := motion
 	narrow.Duration = 400 * time.Millisecond
-	lw := ui.NewAnimated(routeListW, narrow)
 	// What the list has that the board's rows lack waits until the cell is
 	// nearly in place and the rows' pieces nearly landed, then comes in
 	// from the side it sits on (slideIn): shown at once, it rides up from
 	// the bottom with the growing cell.
-	st.listIn = ui.NewAnimated(1, listExtra)
 	in := motion
 	in.Delay = 60 * time.Millisecond
-	din := ui.NewAnimated(1, in)
+	var start float32 = 1 // where what comes in starts: in place, unless opening
+	var lwFrom float32 = routeListW
 	if opening {
-		lw.Jump(from)
-		lw.Animate(routeListW, narrow)
-		st.listIn.Jump(0)
-		st.listIn.Animate(1, listExtra)
-		din.Jump(0)
-		din.Animate(1, in)
+		start, lwFrom = 0, from
 	}
+	lw := animateIn(lwFrom, routeListW, narrow)
+	st.listIn = animateIn(start, 1, listExtra)
+	din := animateIn(start, 1, in)
 	ui.Row().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
 		// The list is the cell's own paper: a press on it where nothing
 		// answers, its head or the space under the groups, puts the cell

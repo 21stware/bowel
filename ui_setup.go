@@ -336,8 +336,7 @@ func (u *UI) setupArt(p *pal, fill, line style.Color) {
 	box := ui.Box().Key("art").Style(style.Width(style.Percent(44)), style.NoShrink(true), style.Background(fill)).AccessHidden(true)
 	drawIn := motion
 	drawIn.Duration = 1500 * time.Millisecond
-	k := ui.NewAnimated(0, drawIn)
-	k.Set(1)
+	k := animateIn(0, 1, drawIn)
 	beads := motion
 	beads.Duration = 900 * time.Millisecond
 	worn := ui.AnimateTo(func() float32 {

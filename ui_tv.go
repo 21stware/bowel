@@ -408,9 +408,11 @@ func tvSettingsOnce(u *UI) {
 	}
 	sec := settingsSection{"phone", "手机", "Phone", icon(`<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>`), (*UI).tvPhoneSection}
 	settingsSections = append([]settingsSection{sec}, settingsSections...)
-	if s := u.set.section.Peek(); s == "" || s == "general" {
-		u.set.section.Set("phone")
-	}
+	ui.Current().Post(func() {
+		if s := u.set.section.Peek(); s == "" || s == "general" {
+			u.set.section.Set("phone")
+		}
+	})
 }
 
 // tvPhoneSection is 设置 › 手机.

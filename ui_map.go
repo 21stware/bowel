@@ -393,8 +393,14 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	h := &u.hero
 	phone := ui.Untrack(onPhone)
 	expanded := v == "expanded"
-	if !expanded && h.mapView.Peek() != (mapView{}) {
-		h.mapView.Set(mapView{})
+	if !expanded {
+		// Only the open map moves: one that isn't is where it fits, and
+		// opens again there.
+		ui.Watch(func() bool { return h.mapView.Get() != (mapView{}) }, func(moved, _ bool) {
+			if moved {
+				h.mapView.Set(mapView{})
+			}
+		})
 	}
 	small := box.W < 300 || box.H < 170
 	// On a phone's board the map is a strip at the top, with the speed in

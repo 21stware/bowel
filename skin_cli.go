@@ -276,13 +276,20 @@ func renderApp(dir, id string, mapOpen, dark bool, lang string, w, h int, scale 
 		skinPick(&s.Settings, id)
 		s.Settings.Appearance = map[bool]string{false: "light", true: "dark"}[dark]
 	})
-	tt := ui.NewTesterWith(u.view, float32(w), float32(h), ui.TesterOptions{Dark: dark, Now: time.Unix(0, 0),
+	view := u.view
+	if mapOpen {
+		// The map opens as the window does: a view writes no signal, so
+		// the change is posted.
+		view = func() {
+			u.view()
+			ui.Current().Post(func() { u.home.x.Set("map") })
+		}
+	}
+	tt := ui.NewTesterWith(view, float32(w), float32(h), ui.TesterOptions{Dark: dark, Now: time.Unix(0, 0),
 		ReduceMotion: true})
 	tt.SetScale(scale)
 	tt.Advance(time.Second)
 	if mapOpen {
-		u.home.x.Set("map")
-		tt.Frame()
 		tt.Advance(2 * time.Second)
 	}
 	tt.Frame()

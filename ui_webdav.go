@@ -48,17 +48,19 @@ func (u *UI) webdavRows(p *pal) {
 	if u.app != nil && !urlF.init {
 		urlF.init = true
 		cfg := u.app.webdavConfig()
-		set := func(f *optField, v string) {
-			if v != "" {
-				f.text.Set(v)
+		ui.Current().Post(func() {
+			set := func(f *optField, v string) {
+				if v != "" {
+					f.text.Set(v)
+				}
 			}
-		}
-		set(urlF, cfg.URL)
-		set(userF, cfg.User)
-		set(dirF, cfg.Dir)
-		if cfg.AutoMinutes > 0 {
-			autoF.text.Set(strconv.Itoa(cfg.AutoMinutes / 60))
-		}
+			set(urlF, cfg.URL)
+			set(userF, cfg.User)
+			set(dirF, cfg.Dir)
+			if cfg.AutoMinutes > 0 {
+				autoF.text.Set(strconv.Itoa(cfg.AutoMinutes / 60))
+			}
+		})
 	}
 
 	optRow(p, i18n.T("服务器地址", "WebDAV URL"),
