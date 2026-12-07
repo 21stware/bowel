@@ -2004,7 +2004,7 @@ func (u *UI) optText(p *pal, key, label string, saved func() string, width float
 	}
 	if optTV && !optTVField && optTVUI != nil {
 		// A TV's row shows the value; OK opens the field in a panel.
-		return optTVUI.tvEditBtn(p, key, label, ui.Untrack(saved), func(_ *ui.Context, p *pal) {
+		return optTVUI.tvEditBtn(p, key, label, saved, func(_ *ui.Context, p *pal) {
 			if optSecret[key] {
 				o.password = true
 			}
@@ -2111,7 +2111,7 @@ func (u *UI) optNumber(p *pal, key, label string, saved func() int, unit string,
 func (u *UI) optList(p *pal, key, label string, saved func() []string, commit func([]string)) {
 	if optTV && !optTVField && optTVUI != nil {
 		// A TV's row shows the entries; OK opens the list in a panel.
-		optTVUI.tvEditBtn(p, key, label, strings.Join(ui.Untrack(saved), ", "), func(_ *ui.Context, p *pal) {
+		optTVUI.tvEditBtn(p, key, label, func() string { return strings.Join(saved(), ", ") }, func(_ *ui.Context, p *pal) {
 			u.optList(p, key, label, saved, commit)
 		})
 		return

@@ -82,7 +82,8 @@ func TestShortBoardHeroWhole(t *testing.T) {
 // under the screen's edge.
 func TestTVHomeRemote(t *testing.T) {
 	asTV(t)
-	t.Skip("needs the TV remote's spatial focus, not carried into MyGo 1.0 yet (third_party/mygo/PATCHES.md)")
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(time.Second)

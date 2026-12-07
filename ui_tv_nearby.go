@@ -279,14 +279,17 @@ func (u *UI) tvNearbyAsk(p *pal) {
 // while open says so; back closes it with shut.
 func tvDialog(p *pal, key string, open func() bool, shut func(), body func()) {
 	ui.Show(open, func() {
-		ui.Box().Key(key+"-scrim").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, .6)), style.Align(style.Center), style.Justify(style.Center),
-			ui.Animate(&tvFade), style.Enter(style.Opacity(0)), style.Exit(style.Opacity(0))).Modal().
-			Children(func() {
-				escAway(shut)
-				ui.Column().Key(key).Style(style.Width(780), style.Padding(30, 34), style.Gap(20), style.Radius(p.r(24)), style.Background(p.paper), style.BorderWidth(1), style.BorderColor(p.hair2),
-					ui.Animate(&tvSlide), style.Enter(style.Y(24), style.Scale(.96), style.Opacity(0))).
-					Children(body)
-			})
+		// In an overlay, as Modal wants: the remote's arrows stay in it.
+		ui.Overlay(func() {
+			ui.Box().Key(key+"-scrim").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, .6)), style.Align(style.Center), style.Justify(style.Center),
+				ui.Animate(&tvFade), style.Enter(style.Opacity(0)), style.Exit(style.Opacity(0))).Modal().
+				Children(func() {
+					escAway(shut)
+					ui.Column().Key(key).Style(style.Width(780), style.Padding(30, 34), style.Gap(20), style.Radius(p.r(24)), style.Background(p.paper), style.BorderWidth(1), style.BorderColor(p.hair2),
+						ui.Animate(&tvSlide), style.Enter(style.Y(24), style.Scale(.96), style.Opacity(0))).
+						Children(body)
+				})
+		})
 	})
 }
 

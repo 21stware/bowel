@@ -836,11 +836,13 @@ func (u *UI) tvCanPick(r RouteView) bool {
 // shows while open says so.
 func tvSheet(p *pal, key string, w float32, open func() bool, back func(), body func()) {
 	ui.Show(open, func() {
-		ui.Box().Key(key+"-scrim").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, .55)),
-			ui.Animate(&tvFade), style.Enter(style.Opacity(0)), style.Exit(style.Opacity(0))).Modal().Children(func() {
-			escAway(back)
-			ui.Column().Key(key).Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Right(0), style.Width(w), style.Background(p.paper), style.BorderColor(p.hair2), style.Padding(tvTop+8, tvX, tvTop, tvX-4), style.BorderWidth(0, 0, 0, 1),
-				ui.Animate(&tvSlide), style.Enter(style.X(80), style.Opacity(0)), style.Exit(style.X(80), style.Opacity(0))).Children(body)
+		ui.Overlay(func() { // as Modal wants: the remote's arrows stay in it
+			ui.Box().Key(key+"-scrim").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, .55)),
+				ui.Animate(&tvFade), style.Enter(style.Opacity(0)), style.Exit(style.Opacity(0))).Modal().Children(func() {
+				escAway(back)
+				ui.Column().Key(key).Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Right(0), style.Width(w), style.Background(p.paper), style.BorderColor(p.hair2), style.Padding(tvTop+8, tvX, tvTop, tvX-4), style.BorderWidth(0, 0, 0, 1),
+					ui.Animate(&tvSlide), style.Enter(style.X(80), style.Opacity(0)), style.Exit(style.X(80), style.Opacity(0))).Children(body)
+			})
 		})
 	})
 }

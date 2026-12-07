@@ -609,6 +609,11 @@ func (u *UI) window(p *pal) {
 	c := ui.Current()
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
 		ui.DynamicOn(func() string { return u.shellIn(c) }, func(sh string) {
+			if tvRemote.Load() {
+				// A remote's arrows move the focus by where things are, on
+				// the first run's page too, which has no rail to turn it on.
+				c.SetSpatialFocus(true)
+			}
 			switch sh {
 			case "phone":
 				// A phone's width: one column, tabs at the bottom (ui_phone_shell.go).
