@@ -625,7 +625,7 @@ func (u *UI) settingsSidebar(p *pal, page bool) {
 		w = 220 // "Developer networks" in a monospace
 	}
 	ui.Column().Style(style.Width(func() float32 {
-		if !page && settingsNarrow() {
+		if settingsNarrow() {
 			return w - 12 // a tablet held upright: the options get the room
 		}
 		return w

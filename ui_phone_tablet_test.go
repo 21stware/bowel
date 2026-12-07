@@ -25,7 +25,10 @@ func TestTabletSettingsPage(t *testing.T) {
 		if tt.HasText("分组策略") {
 			t.Errorf("%s: the home is drawn under settings", name)
 		}
-		for _, s := range []string{"搜索设置", "通用", "外观"} {
+		if _, ok := tt.AccessByRole(ui.RoleTextField, "搜索设置"); !ok {
+			t.Errorf("%s: no 搜索设置", name)
+		}
+		for _, s := range []string{"通用", "外观"} {
 			if !tt.HasText(s) {
 				t.Errorf("%s: no %q: %q", name, s, tt.Texts())
 			}

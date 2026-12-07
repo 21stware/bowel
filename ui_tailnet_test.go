@@ -62,6 +62,7 @@ func TestPhoneTailnetPage(t *testing.T) {
 	// The node waits for its login: the link, and the buttons for it.
 	tnet.take(`level=info msg="[Tailscale](Tailscale-net) tsnet starting with hostname bowel-android"`)
 	tnet.take(`level=info msg="[Tailscale](Tailscale-net) To start this tsnet server, restart with TS_AUTHKEY set, or go to: https://login.tailscale.com/a/abc"`)
+	u.set.outside.Update(func(n int) int { return n + 1 }) // as settingsRedraw, after the lines the core says (tailnetApplied)
 	tt.Frame()
 	tt.Advance(time.Second)
 	shot(t, tt, "phone-tailnet-login")
