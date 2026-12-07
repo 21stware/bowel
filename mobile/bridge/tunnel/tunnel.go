@@ -70,6 +70,11 @@ func Start(dir string, fd int32, memLimitMB int32) error {
 
 	C.SetHomeDir(dir)
 	sock := filepath.Join(dir, SocketName)
+	// The MyGo app's config names the socket its core manager reaches the
+	// core by (core.Manager.ControllerFields); the Flutter app's names none.
+	if s, _ := cfg["external-controller-unix"].(string); s != "" {
+		sock = s
+	}
 	_ = os.Remove(sock)
 	if err := hub.Parse(patched, hub.WithExternalControllerUnix(sock)); err != nil {
 		return err
