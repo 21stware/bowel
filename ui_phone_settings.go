@@ -155,7 +155,20 @@ type phoneAction struct {
 // phoneActions 是操作菜单：外壳的 phoneSheet 里一行一项，危险的红字、
 // 放最后、前面隔一条 8 高的色带。点一项就关并执行。acts 开着时跟着变。
 func phoneActions(p *pal, open *ui.Signal[bool], title, sub string, acts func() []phoneAction) {
-	phoneSheet(p, open, title, sub, func() {
+	need := func() float32 {
+		as := acts()
+		subs, band := 0, float32(0)
+		for i, a := range as {
+			if a.sub != "" {
+				subs++
+			}
+			if a.danger && i > 0 && band == 0 {
+				band = 8
+			}
+		}
+		return phoneRowsNeed(len(as), subs) + band
+	}
+	phoneSheetFit(p, open, title, sub, need, func() {
 		ui.Dynamic(func() {
 			band := false
 			for i, a := range acts() {

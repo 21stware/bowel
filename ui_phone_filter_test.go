@@ -3,7 +3,6 @@ package main
 import (
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -117,10 +116,11 @@ func TestPhoneFilterSheet(t *testing.T) {
 	noUntracked(t, tt)
 }
 
-// TestPhoneFilterSheetFits: the sheet is as tall as what it holds — the
-// providers' one section of five states well under the window, the
-// activity's sections taller — and opening a section changes its height
-// over about 200 ms, not at once; it never passes phoneSheetMax.
+// TestPhoneFilterSheetFits: the sheet is as tall as what it holds as it
+// opens — the providers' one section of five states well under the
+// window, the activity's sections taller — and it never passes
+// phoneSheetMax. A section opened or closed while it is up scrolls in it:
+// MyGo's sheet keeps its height while it shows (phoneFilterSheet).
 func TestPhoneFilterSheetFits(t *testing.T) {
 	const W, H = 390, 800
 	open := ui.NewSignal(true)
@@ -149,8 +149,7 @@ func TestPhoneFilterSheetFits(t *testing.T) {
 		t.Errorf("重置 at %v is under the window", reset)
 	}
 
-	// The activity's: taller with 出口 open than with 状态; on the way
-	// between the two, between them.
+	// The activity's, with 状态 open, under the most it may be.
 	u := actUI(t)
 	at := ui.NewTester(u.view, W, H)
 	phoneSettle(at)
@@ -164,22 +163,13 @@ func TestPhoneFilterSheetFits(t *testing.T) {
 	if y0 < 40 {
 		t.Errorf("the activity's sheet is at %v, the most it may be", y0)
 	}
-	// 状态 closed, every section closed: the heads alone, shorter.
+	// 状态 closed, every section closed: the sheet stays where it is.
 	if err := at.Click("状态 · 活跃"); err != nil {
 		t.Fatal(err)
 	}
-	for range 3 {
-		at.Frame()
-		at.Advance(16 * time.Millisecond)
-	}
-	mid := top()
 	phoneSettle(at)
-	y1 := top()
-	if !(y1 > y0+40) {
-		t.Errorf("closed, the sheet is not shorter: %v then %v", y0, y1)
-	}
-	if !(mid > y0 && mid < y1) {
-		t.Errorf("the height jumped: %v, %v on the way, %v", y0, mid, y1)
+	if y1 := top(); y1 != y0 {
+		t.Errorf("a section closed moved the sheet: %v then %v", y0, y1)
 	}
 	shot(t, at, "phone-filter-fit-activity-net")
 	noUntracked(t, tt)

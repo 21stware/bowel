@@ -471,7 +471,7 @@ func (u *UI) provPhoneTest(p *pal, pv ProviderView) {
 		if h := len(pv.Hidden); h > 0 {
 			n += fmt.Sprintf(i18n.T("，不使用的 %d 个不测", "; the %d not in use are skipped"), h)
 		}
-		phoneSheet(p, open, i18n.T("测速", "Test"), n, func() {
+		phoneSheetFit(p, open, i18n.T("测速", "Test"), n, func() float32 { return phoneRowsNeed(len(opts), len(opts)) }, func() {
 			for i, o := range opts {
 				if i > 0 {
 					phoneRule(p)

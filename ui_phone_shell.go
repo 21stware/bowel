@@ -526,6 +526,11 @@ func phoneSheetOf(p *pal, open *ui.Signal[bool], title, sub func() string, need 
 	ui.DynamicOn(detent, func(d float32) {
 		mobile.Sheet(open, mobile.SheetOptions{Detents: []float32{d}, Background: p.sheet, Label: ui.Untrack(title)}, func() {
 			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
+				// Pulled up past its height, the sheet gives a little and
+				// keeps its height: its paper goes on under it, so the page
+				// never shows below it.
+				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(-400), style.Height(400), style.Background(p.sheet)).
+					IgnoreInput(true).AccessHidden(true)
 				ui.Show(func() bool { return title() != "" }, func() {
 					ui.Column().Style(style.Padding(4, phoneX, space2, phoneX), style.Gap(2), style.NoShrink(true)).Children(func() {
 						p.wordOf(title).Style(style.FontSize(17), style.FontWeight(650), style.TextColor(p.ink))
@@ -575,6 +580,12 @@ func phoneSheetMax(h, top float32) float32 {
 	return min(1, max(.4, (h-top-56)/h))
 }
 
+// phoneRowsNeed is how tall n rows of a sheet are, subs of them with a
+// line under the label, with the rules between them: a sheet's need.
+func phoneRowsNeed(n, subs int) float32 {
+	return float32(n)*(phoneRowH+1) + float32(subs)*18
+}
+
 // phoneOpt is a choice of phonePick.
 type phoneOpt struct {
 	ID, Label, Sub, Trail string
@@ -586,13 +597,13 @@ type phoneOpt struct {
 func phonePick(p *pal, open *ui.Signal[bool], title string, opts func() []phoneOpt, cur func() string, pick func(id string)) {
 	need := func() float32 {
 		os := opts()
-		n := float32(len(os)) * (phoneRowH + 1)
+		subs := 0
 		for _, o := range os {
 			if o.Sub != "" {
-				n += 18
+				subs++
 			}
 		}
-		return n
+		return phoneRowsNeed(len(os), subs)
 	}
 	phoneSheetFit(p, open, title, "", need, func() {
 		ui.For(opts, func(o phoneOpt) string { return o.ID }, func(o phoneOpt) {

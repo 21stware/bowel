@@ -87,9 +87,10 @@ func TestPhonePickFits(t *testing.T) {
 	noUntracked(t, tt)
 }
 
-// TestPhoneSheetPulledUp: a sheet pulled up past its height gives a few
-// points and no more, and its paper still reaches the window's bottom:
-// the page under it never shows below it. Let go, it goes back.
+// TestPhoneSheetPulledUp: a sheet pulled up past its height gives a third
+// of the pull, as MyGo's sheets do, and no more, and its paper still
+// reaches the window's bottom: the page under it never shows below it.
+// Let go, it goes back.
 func TestPhoneSheetPulledUp(t *testing.T) {
 	// A phone on its side lays out wide, with no sheets: upright only.
 	sheetPulledUp(t, phoneW, phoneH)
@@ -125,7 +126,7 @@ func sheetPulledUp(t *testing.T, W, H float32) {
 	}
 	shot(t, tt, fmt.Sprintf("phone-sheet-pulled-up-%.0f", W))
 	up, _ := tt.Find("模式")
-	if lift := sheet.Y - up.Y; lift > 24 || lift < 4 {
+	if lift := sheet.Y - up.Y; lift > 200/3+1 || lift < 4 {
 		t.Errorf("pulled up 200, the sheet went %.0f", lift)
 	}
 	// Under its last row, to the window's bottom: its paper, nothing else.

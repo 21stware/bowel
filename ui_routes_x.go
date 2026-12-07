@@ -1099,7 +1099,7 @@ func (u *UI) groupRulesTab(p *pal, r RouteView, group routes.Route, found bool) 
 			l.Children(func() {
 				var sc ui.Element
 				sc, listSc = u.detailScrollState(ui.ScrollView().Key("rules:"+r.ID).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(12, paneX, 18, paneX)))
-				sc.Children(func() { u.groupServices(p, nil, group, mineUp) })
+				sc.Children(func() { u.groupServices(p, u.builtNow(), group, mineUp) })
 				// Under the page coming over it.
 				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0),
 					style.Background(func() style.Color { return style.RGBA(0, 0, 0, .08*pos.Get()) })).IgnoreInput(true).AccessHidden(true)
