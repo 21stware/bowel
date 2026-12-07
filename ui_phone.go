@@ -72,3 +72,13 @@ func (u *UI) homeTab(zh, en, deskZh, deskEn string) string {
 	}
 	return i18n.T(deskZh, deskEn)
 }
+
+// railTest shows the rail where the platform has none (the tests run on a
+// computer).
+var railTest bool
+
+// railShown reports whether the window has the rail: Android or a TV, at
+// 600 DIPs or more. Read in a binding, it follows the window's width.
+func railShown() bool {
+	return (onAndroid || onTV || railTest) && ui.Current().Size().Get().Width >= phoneWidth
+}

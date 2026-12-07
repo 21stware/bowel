@@ -39,19 +39,6 @@ func railKey(id string) string { return "rail:" + id }
 // the window has no spatial focus (a phone, a tablet).
 var railFocus func(c *ui.Context, u *UI, items map[string]ui.Element, page string) = tvRailFocus
 
-// railTest shows the rail where the platform has none (the tests run on a
-// computer).
-var railTest bool
-
-// railShown reports whether the window has the rail: Android or a TV, at
-// 600 DIPs or more.
-func railShown() bool {
-	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
-	return (onAndroid || onTV || railTest) && w >= phoneWidth
-}
-
 // railSelect shows page id, as a press on its item does or the remote's
 // OK on it: on the page shown, 主控 folds its cell open.
 func (u *UI) railSelect(id string) {
