@@ -18,7 +18,7 @@ func lockFixture(t *testing.T) *UI {
 	needsPorted(t, lockWindow...)
 	u := windowFixture(t)
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
-	u.home.x, u.home.sub = "routes", "ai"
+	u.home.open("routes", "ai")
 	return u
 }
 
@@ -91,7 +91,7 @@ func TestFirstLockCancel(t *testing.T) {
 func TestLaterLockIsAClick(t *testing.T) {
 	u := lockFixture(t)
 	setRoute(u, "ai", func(r *RouteView) { r.Locked = true })
-	u.home.sub = "media"
+	u.home.sub.Set("media")
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
 	if err := chooseMore(tt, "出口锁定"); err != nil {
@@ -120,7 +120,7 @@ func TestLockedBoardWhenOff(t *testing.T) {
 		t.Errorf("no mark saying the group is refused: %q", tt.Texts())
 	}
 	shot(t, tt, "lock-off-board")
-	u.home.x = "routes"
+	u.home.x.Set("routes")
 	tt.Advance(2 * time.Second)
 	if !hasTextPart(tt, refusedSay()) {
 		t.Errorf("the route list doesn't say why the group fails: %q", tt.Texts())
@@ -199,7 +199,7 @@ func TestLockWhenTunIsLost(t *testing.T) {
 		t.Errorf("the padlock doesn't say the lock isn't holding: %q", tt.Texts())
 	}
 	shot(t, tt, "lock-tun-lost-unheld")
-	u.home.x = "routes"
+	u.home.x.Set("routes")
 	tt.Advance(2 * time.Second)
 	if !hasTextPart(tt, unheldSay()) {
 		t.Errorf("the group's row doesn't say the lock isn't holding: %q", tt.Texts())

@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -18,9 +16,10 @@ import (
 // right, at the desktop's sizes; and the kicker of a cell starts where its
 // rows do (paneX), not two DIPs off.
 func TestBoardReadingOrder(t *testing.T) {
+	needsPorted(t, homeWindow...)
 	for _, sz := range [][2]int{{960, 660}, {1060, 760}, {1440, 900}} {
 		u := fixtureUI()
-		tt := ui.NewTester(u.view, sz[0], sz[1])
+		tt := ui.NewTester(u.view, float32(sz[0]), float32(sz[1]))
 		actPhoneSettle(tt)
 		cols, rows := u.tracks("")
 		bx := boxes(cols, rows, float32(sz[0]), float32(sz[1]))
@@ -50,11 +49,12 @@ func TestBoardReadingOrder(t *testing.T) {
 // not cut off under the node's line; the state line keeps "正在接管"
 // whole; and 分组策略 still lists every group.
 func TestShortBoardHeroWhole(t *testing.T) {
+	needsPorted(t, homeWindow...)
 	railTest = true
 	defer func() { railTest = false }()
 	u := fixtureUI()
 	for _, h := range []int{363, 335} {
-		tt := ui.NewTester(u.view, 792, h)
+		tt := ui.NewTester(u.view, 792, float32(h))
 		tt.SetInsets(0, 48, 0, 32)
 		actPhoneSettle(tt)
 		shot(t, tt, "short-board-hero")
@@ -70,7 +70,7 @@ func TestShortBoardHeroWhole(t *testing.T) {
 		if !tt.HasText("正在接管 ·") {
 			t.Errorf("%d: the state line cut 正在接管: %q", h, tt.Texts())
 		}
-		for _, r := range u.snap.Routes {
+		for _, r := range u.snap.Peek().Routes {
 			if _, ok := tt.Find(r.Name); !ok {
 				t.Errorf("%d: route group %q not on the short board", h, r.Name)
 			}
@@ -83,10 +83,9 @@ func TestShortBoardHeroWhole(t *testing.T) {
 // them when a row can't show them all, as the rows past the first are
 // under the screen's edge.
 func TestTVHomeRemote(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_tv.go", "ui_tv_shell.go")...)
 	asTV(t)
-	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	t.Skip("needs the TV remote's spatial focus, not carried into MyGo 1.0 yet (third_party/mygo/PATCHES.md)")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(time.Second)
@@ -104,6 +103,7 @@ func TestTVHomeRemote(t *testing.T) {
 	if n := len(u.phoneGroupsShown()); n > tvGroupsPerRow && !tt.HasText(fmt.Sprintf("分组 · %d", n)) {
 		t.Errorf("the groups' heading doesn't count %d: %q", n, tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 // TestPhoneOneTakeoverSwitch: the phone's home follows the board: 接管 is
@@ -111,6 +111,7 @@ func TestTVHomeRemote(t *testing.T) {
 // computer's phone-wide window 系统代理 or TUN; on Android TUN alone, the
 // VPN, which 接管's switch turns on), so TUN has no switch of its own.
 func TestPhoneOneTakeoverSwitch(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_phone_shell.go", "ui_phone_rail.go")...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, phoneW, phoneH)
 	tt.SetInsets(32, 0, 16, 0)
@@ -131,9 +132,10 @@ func TestPhoneOneTakeoverSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	actPhoneSettle(tt)
-	if u.page != "home" || u.home.x != "" {
-		t.Errorf("picking TUN went to %q / %q", u.page, u.home.x)
+	if u.page.Peek() != "home" || u.home.x.Peek() != "" {
+		t.Errorf("picking TUN went to %q / %q", u.page.Peek(), u.home.x.Peek())
 	}
+	noUntracked(t, tt)
 }
 
 // TestPadUprightCells: a board just wide enough for two columns (a tablet
@@ -143,6 +145,7 @@ func TestPhoneOneTakeoverSwitch(t *testing.T) {
 // ellipsis at the cell's edge) and its foot's 暂停 clear of 完整日志, with
 // the count, which the open cell has, left out.
 func TestPadUprightCells(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_phone_shell.go", "ui_phone_rail.go")...)
 	railTest = true
 	defer func() { railTest = false }()
 	u := fixtureUI()
@@ -151,7 +154,7 @@ func TestPadUprightCells(t *testing.T) {
 	tt.SetInsets(30, 0, 16, 0)
 	actPhoneSettle(tt)
 	shot(t, tt, "pad-upright-board")
-	if u.home.column {
+	if u.home.layout().column {
 		t.Fatal("a column at 790 wide: not the narrow cells' case")
 	}
 	pause, ok := tt.Find("暂停")
@@ -170,7 +173,7 @@ func TestPadUprightCells(t *testing.T) {
 			t.Errorf("the foot still has its count: %q", s)
 		}
 	}
-	for _, a := range u.tick.Apps {
+	for _, a := range u.tick.Peek().Apps {
 		n, ok := tt.Find(a.App)
 		if !ok {
 			continue
@@ -185,17 +188,19 @@ func TestPadUprightCells(t *testing.T) {
 			t.Errorf("event %q runs past the screen: %v", ev.Text, e)
 		}
 	}
+	noUntracked(t, tt)
 }
 
 // TestSetupUpright: a tablet held upright has no room for the art beside
 // the first step: the steps take the width, and 添加 is on the screen at
 // the paste box's right, not under the art.
 func TestSetupUpright(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_setup.go", "ui_phone_shell.go", "ui_phone_rail.go")...)
 	railTest = true
 	defer func() { railTest = false }()
 	for _, sz := range [][2]int{{640, 960}, {960, 640}} {
 		u := setupFixture()
-		tt := ui.NewTester(u.view, sz[0], sz[1])
+		tt := ui.NewTester(u.view, float32(sz[0]), float32(sz[1]))
 		tt.SetInsets(30, 0, 16, 0)
 		actPhoneSettle(tt)
 		shot(t, tt, fmt.Sprintf("setup-%dx%d", sz[0], sz[1]))
@@ -223,13 +228,14 @@ func TestSetupUpright(t *testing.T) {
 // scrolled to and shuts back there. On its side, and on the desktop, the
 // board is as it was.
 func TestPadUprightColumn(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_phone_shell.go", "ui_phone_rail.go")...)
 	railTest = true
 	defer func() { railTest = false }()
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 640, 960)
 	tt.SetInsets(30, 0, 16, 0)
 	actPhoneSettle(tt)
-	if !u.home.column {
+	if !u.home.layout().column {
 		t.Fatal("no column at 640×960")
 	}
 	bx, total := u.columnBoxes(560)
@@ -250,36 +256,37 @@ func TestPadUprightColumn(t *testing.T) {
 		}
 	}
 	// Down to the end: 连接's foot is on the page.
-	u.home.colScroll.Y = 1e6
+	u.home.colScroll.ScrollTo(0, 1e6)
 	actPhoneSettle(tt)
 	if f, ok := tt.Find("完整日志 →"); !ok || f.Y+f.H > 960 || f.X+f.W > 640 {
 		t.Errorf("连接's foot not on the page at the end: %v %v", f, ok)
 	}
-	at := u.home.colScroll.Y
+	at := u.home.colScroll.Y()
 	if at <= 0 {
 		t.Fatalf("the column didn't scroll: %v", at)
 	}
 	// The map opens over the page and shuts back where it was.
-	u.home.x = "map"
+	u.home.x.Set("map")
 	actPhoneSettle(tt)
-	if u.home.colScroll.Y != at {
-		t.Errorf("opening the map scrolled the page: %v, was %v", u.home.colScroll.Y, at)
+	if u.home.colScroll.Y() != at {
+		t.Errorf("opening the map scrolled the page: %v, was %v", u.home.colScroll.Y(), at)
 	}
 	if !tt.HasText("洛杉矶") {
 		t.Errorf("the open map shows no places: %q", tt.Texts())
 	}
-	u.home.x = ""
+	u.home.x.Set("")
 	actPhoneSettle(tt)
-	if u.home.colScroll.Y != at {
-		t.Errorf("shutting the map moved the page: %v, was %v", u.home.colScroll.Y, at)
+	if u.home.colScroll.Y() != at {
+		t.Errorf("shutting the map moved the page: %v, was %v", u.home.colScroll.Y(), at)
 	}
 	for _, sz := range [][2]int{{960, 640}, {960, 660}, {1440, 900}} {
-		tt := ui.NewTester(u.view, sz[0], sz[1])
+		tt := ui.NewTester(u.view, float32(sz[0]), float32(sz[1]))
 		actPhoneSettle(tt)
-		if u.home.column {
+		if u.home.layout().column {
 			t.Errorf("%v: a column", sz)
 		}
 	}
+	noUntracked(t, tt)
 }
 
 // The dialog lists a route's targets, the first as the main one.
@@ -287,13 +294,28 @@ func TestTargetsDialog(t *testing.T) {
 	u := fixtureUI()
 	r := RouteView{ID: "media", Name: "流媒体", Main: routes.Target{Name: "YouTube", URL: "https://www.youtube.com/generate_204"},
 		Targets: routes.DefaultTargets("media"), Sites: []SiteDelay{{Name: "Netflix", URL: "https://www.netflix.com", Delay: 321, Tested: true}}}
-	u.snap.Routes = []RouteView{r}
-	u.home.targetsOpen = true
-	tt := ui.NewTesterWith(func() { u.targetsDialog(palette(), r) }, 800, 600, ui.TesterOptions{})
+	u.editSnap(func(s *Snapshot) { s.Routes = []RouteView{r} })
+	u.home.targetsOpen.Set(true)
+	tt := ui.NewTesterWith(func() { u.targetsDialog(palette(), r.ID) }, 800, 600, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	for _, want := range []string{"YouTube", "Netflix", "主目标", "设为主目标", "恢复默认"} {
 		if !tt.HasText(want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
+	noUntracked(t, tt)
+}
+
+// homeWindow is the files a window test of the board goes through besides
+// ui_home.go: the cells' views, the title bar's, the activity page's.
+var homeWindow = []string{"ui_activity.go", "ui_activity_filter.go", "ui_ana.go", "ui_devnet.go", "ui_hero.go", "ui_imported.go", "ui_lan.go", "ui_map.go", "ui_phone_cells.go", "ui_phone_home.go", "ui_routes.go", "ui_routes_draft.go", "ui_routes_x.go", "ui_rules.go", "ui_settings.go", "ui_traffic.go", "ui_update.go", "ui_ways.go"}
+
+// panelWindow is the files the menu bar's panel goes through.
+var panelWindow = []string{"ui_imported.go", "ui_rules.go", "ui_update.go"}
+
+func abs32(v float32) float32 {
+	if v < 0 {
+		return -v
+	}
+	return v
 }

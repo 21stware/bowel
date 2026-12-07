@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -12,6 +10,7 @@ import (
 )
 
 func TestHoldOrder(t *testing.T) {
+	needsPorted(t, homeWindow...)
 	type row struct {
 		id   string
 		rate int
@@ -34,6 +33,7 @@ func TestHoldOrder(t *testing.T) {
 // 连接, sorted by rate, holds its rows still under the pointer as the
 // rates change, and sorts again once the pointer leaves.
 func TestActivityHoldsOrderUnderPointer(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	u := actUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -53,20 +53,20 @@ func TestActivityHoldsOrderUnderPointer(t *testing.T) {
 		tt.Advance(time.Second)
 	}
 	box, _ := findPart(tt, "registry-1.docker.io")
-	tt.Move(box.X, box.Y+box.H/2)
+	tt.MoveTo(ui.Point{X: box.X, Y: box.Y + box.H/2})
 	tt.Advance(time.Second)
 	bump()
 	if !u.act.hold || !above(tt, first, last) {
 		t.Errorf("under the pointer the rows moved: hold %v, %v", u.act.hold, ys(tt, first, last))
 	}
-	tt.Move(500, 40)
+	tt.MoveTo(ui.Point{X: 500, Y: 40})
 	tt.Advance(time.Second)
 	tt.Advance(time.Second)
 	if u.act.hold || !above(tt, last, first) {
 		t.Errorf("the pointer left and the rows were not sorted again: hold %v, %v", u.act.hold, ys(tt, last, first))
 	}
 	// Under the pointer, a click on a column still sorts by it.
-	tt.Move(box.X, box.Y+box.H/2)
+	tt.MoveTo(ui.Point{X: box.X, Y: box.Y + box.H/2})
 	tt.Advance(time.Second)
 	if err := clickHead(tt, "时长"); err != nil {
 		t.Fatal(err)
@@ -75,11 +75,13 @@ func TestActivityHoldsOrderUnderPointer(t *testing.T) {
 	if rows := u.actFiltered(); u.act.sort != "dur" || rows[0].App != "Slack" {
 		t.Errorf("时长 under the pointer: sort %q, %s first", u.act.sort, rows[0].App)
 	}
+	noUntracked(t, tt)
 }
 
 // A table's numbers end where their column's name ends, and a cell cut
 // short shows whole in a tooltip.
 func TestActivityTableAlignsAndShowsWhatItCuts(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	u := actUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -118,24 +120,28 @@ func TestActivityTableAlignsAndShowsWhatItCuts(t *testing.T) {
 		if !ok {
 			t.Fatalf("no %q", name)
 		}
-		tt.Move(box.X+box.W/2, box.Y+box.H/2)
+		tt.MoveTo(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
 		tt.Advance(2 * time.Second)
 		if got := count(name) == 2; got != tip {
 			t.Errorf("hovering %q: tooltip %v, want %v", name, got, tip)
 		}
-		tt.Move(500, 40)
+		tt.MoveTo(ui.Point{X: 500, Y: 40})
 		tt.Advance(2 * time.Second)
 	}
+	noUntracked(t, tt)
 }
 
 // 设备's head stays where it is as the devices scroll under it.
 func TestActivityDevicesHeadStays(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	u := gatewayFixture()
 	now := time.Now()
 	for i := range 40 {
-		u.snap.Devices = append(u.snap.Devices, DeviceView{IP: fmt.Sprintf("192.168.31.%d", 100+i), Name: fmt.Sprintf("Device-%02d", i), Via: "auto", Online: true, Seen: now, Down: int64(i) << 20})
+		u.editSnap(func(s *Snapshot) {
+			s.Devices = append(s.Devices, DeviceView{IP: fmt.Sprintf("192.168.31.%d", 100+i), Name: fmt.Sprintf("Device-%02d", i), Via: "auto", Online: true, Seen: now, Down: int64(i) << 20})
+		})
 	}
-	u.page = "activity"
+	u.page.Set("activity")
 	u.act.showDevices()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -144,8 +150,8 @@ func TestActivityDevicesHeadStays(t *testing.T) {
 		t.Fatalf("no head: %q", tt.Texts())
 	}
 	row, _ := tt.Find("Device-05")
-	tt.Move(500, 500)
-	tt.Scroll(500, 500, 0, 200)
+	tt.MoveTo(ui.Point{X: 500, Y: 500})
+	tt.Scroll(ui.Point{X: 500, Y: 500}, 0, 200)
 	tt.Advance(time.Second)
 	if h, _ := tt.Find("地址"); h != head {
 		t.Errorf("the head moved from %v to %v", head, h)
@@ -153,26 +159,29 @@ func TestActivityDevicesHeadStays(t *testing.T) {
 	if r, _ := tt.Find("Device-05"); r.Y >= row.Y {
 		t.Errorf("the rows did not scroll: %v then %v", row, r)
 	}
+	noUntracked(t, tt)
 }
 
 // A route group's nodes keep the columns' names at the top as they scroll.
 func TestNodeColumnsPin(t *testing.T) {
+	needsPorted(t, homeWindow...)
 	u := fixtureUI()
-	base := u.snap.Nodes[0]
+	base := u.snap.Peek().Nodes[0]
 	for i := range 40 {
 		n := base
 		n.Name, n.Display = fmt.Sprintf("extra-%02d", i), fmt.Sprintf("Extra %02d", i)
-		u.snap.Nodes = append(u.snap.Nodes, n)
+		u.editSnap(func(s *Snapshot) { s.Nodes = append(s.Nodes, n) })
 	}
-	u.home.x, u.home.sub = "routes", "ai"
+	u.home.x.Set("routes")
+	u.home.sub.Set("ai")
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	if _, ok := tt.Find("Ping"); !ok {
 		t.Fatalf("no column names: %q", tt.Texts())
 	}
-	tt.Move(450, 600)
+	tt.MoveTo(ui.Point{X: 450, Y: 600})
 	for range 6 {
-		tt.Scroll(450, 600, 0, 300)
+		tt.Scroll(ui.Point{X: 450, Y: 600}, 0, 300)
 		tt.Advance(time.Second)
 	}
 	if _, ok := tt.Find("Extra 30"); !ok {
@@ -181,12 +190,14 @@ func TestNodeColumnsPin(t *testing.T) {
 	if _, ok := tt.Find("Ping"); !ok {
 		t.Errorf("the column names scrolled away: %q", tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 // Beside a tablet's rail (a 960 dp screen leaves about 880), 连接's
 // columns all fit, 时长 whole, with the page's margin at the right: the
 // table doesn't scroll sideways there.
 func TestActivityTableFitsATablet(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	if w := actRowWidth(); w > 880-2*26 {
 		t.Errorf("the rows need %v, more than the %v a tablet leaves", w, 880-2*26)
 	}
@@ -202,4 +213,5 @@ func TestActivityTableFitsATablet(t *testing.T) {
 		}
 	}
 	t.Fatal("no 时长 head")
+	noUntracked(t, tt)
 }

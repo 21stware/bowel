@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // What the interface costs while it sits there: how many times a second
@@ -19,8 +17,8 @@ import (
 // perfUI is the stress UI on a page, its builds counted in builds.
 func perfUI(page, borders string, builds *int) (*UI, *ui.Tester) {
 	u := stressUI()
-	u.page = page
-	u.snap.Settings.Borders = borders
+	u.page.Set(page)
+	u.editSnap(func(s *Snapshot) { s.Settings.Borders = borders })
 	if page == "activity" {
 		u.act.apply(stressConns(3000), stressLogs(5000))
 	}
@@ -33,6 +31,7 @@ func perfUI(page, borders string, builds *int) (*UI, *ui.Tester) {
 // own, as the map's comets, repaints its drawing; building the view would
 // lay out the whole window at the display's rate.
 func TestIdleBuilds(t *testing.T) {
+	needsPorted(t, homeWindow...)
 	for _, tc := range []struct{ page, borders string }{
 		{"home", "straight"}, {"home", "twisted"}, {"activity", "straight"},
 	} {
@@ -62,12 +61,13 @@ func BenchmarkFrameActivity(b *testing.B)    { benchFrame(b, "activity", "straig
 // BenchmarkTick is the once-a-second update: a new Tick, and the frame
 // it brings.
 func BenchmarkTick(b *testing.B) {
+	needsPorted(b, homeWindow...)
 	var n int
 	u, tt := perfUI("home", "straight", &n)
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		t := stressTick(i)
-		u.tick = t
+		u.tick.Set(t)
 		u.home.pushTick(t)
 		tt.Frame()
 	}
@@ -76,6 +76,7 @@ func BenchmarkTick(b *testing.B) {
 // BenchmarkIdleSecond is a second of the home page with nothing changing:
 // the frames its drawings that move ask for.
 func BenchmarkIdleSecond(b *testing.B) {
+	needsPorted(b, homeWindow...)
 	var n int
 	_, tt := perfUI("home", "straight", &n)
 	b.ResetTimer()
@@ -87,11 +88,12 @@ func BenchmarkIdleSecond(b *testing.B) {
 // BenchmarkIdleSecondSkins is BenchmarkIdleSecond in each skin: what its
 // texture, painted over the window, adds.
 func BenchmarkIdleSecondSkins(b *testing.B) {
+	needsPorted(b, homeWindow...)
 	for _, k := range skins {
 		b.Run(k.id, func(b *testing.B) {
 			var n int
 			u, tt := perfUI("home", "straight", &n)
-			u.snap.Settings.Skin = k.id
+			u.editSnap(func(s *Snapshot) { s.Settings.Skin = k.id })
 			tt.Advance(time.Second)
 			b.ResetTimer()
 			for i := 0; i < b.N; i++ {

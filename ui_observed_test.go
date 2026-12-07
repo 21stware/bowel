@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -29,7 +27,7 @@ var observedCases = []observedCase{
 		for i := 0; i < 30; i++ {
 			u.home.pushTick(now)
 		}
-		u.tick = now
+		u.tick.Set(now)
 		u.act.apply([]Conn{{ID: "m1", App: "curl", Host: "example.com", Port: 443, Network: "tcp", Route: "default", Node: "香港 03 IPLC",
 			Down: 1 << 20, DownRate: 48000, Start: time.Now().Add(-20 * time.Second), Status: "active"}}, nil)
 	}},
@@ -40,18 +38,18 @@ var observedCases = []observedCase{
 		}
 		// Now: no connection and no bytes; the event and the closed
 		// connection are what is left.
-		u.tick = Tick{ByRoute: map[string]int64{}, TodayDown: 9 << 20, TodayUp: 1 << 20,
-			Events: []Event{{Time: time.Now().Add(-40 * time.Second), Text: "curl → example.com", Route: "default", Node: "香港 03 IPLC"}}}
+		u.tick.Set(Tick{ByRoute: map[string]int64{}, TodayDown: 9 << 20, TodayUp: 1 << 20,
+			Events: []Event{{Time: time.Now().Add(-40 * time.Second), Text: "curl → example.com", Route: "default", Node: "香港 03 IPLC"}}})
 		for i := 0; i < 10; i++ {
-			u.home.pushTick(u.tick)
+			u.home.pushTick(u.tick.Peek())
 		}
 		u.act.apply([]Conn{{ID: "m1", App: "curl", Host: "example.com", Port: 443, Network: "tcp", Route: "default", Node: "香港 03 IPLC",
 			Down: 1 << 20, Start: time.Now().Add(-60 * time.Second), End: time.Now().Add(-40 * time.Second), Status: "closed"}}, nil)
 	}},
 	{"nothing", false, func(u *UI) {
-		u.tick = Tick{ByRoute: map[string]int64{}}
+		u.tick.Set(Tick{ByRoute: map[string]int64{}})
 		for i := 0; i < 30; i++ {
-			u.home.pushTick(u.tick)
+			u.home.pushTick(u.tick.Peek())
 		}
 		u.act.apply(nil, nil)
 	}},
@@ -60,8 +58,9 @@ var observedCases = []observedCase{
 // observedUI is the fixture not taken over, with nothing seen yet.
 func observedUI(c observedCase) *UI {
 	u := fixtureUI()
-	u.snap.Takeover.On, u.snap.State, u.snap.Issue = false, StateOff, nil
-	u.tick, u.home.hist = Tick{}, nil
+	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State, s.Issue = false, StateOff, nil })
+	u.tick.Set(Tick{})
+	u.home.hist.Set(nil)
 	c.set(u)
 	return u
 }
@@ -85,6 +84,7 @@ func inked(tt *ui.Tester, r ui.Rect) int {
 }
 
 func TestHomeOffFollowsObserved(t *testing.T) {
+	needsPorted(t, homeWindow...)
 	const idle, direct = "没有经过 Bowel 的流量", "应用直接连接互联网，除非代理指向 Bowel 的端口。"
 	for _, c := range observedCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -127,11 +127,12 @@ func TestHomeOffFollowsObserved(t *testing.T) {
 }
 
 func TestActivityOffFollowsObserved(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	const gone, wont = "流量现在不经过 Bowel", "新的连接不会经过这里"
 	for _, c := range observedCases {
 		t.Run(c.name, func(t *testing.T) {
 			u := observedUI(c)
-			u.page = "activity"
+			u.page.Set("activity")
 			tt := ui.NewTester(u.view, 1060, 760)
 			tt.Advance(time.Second)
 			shot(t, tt, "activity-off-"+c.name)
@@ -166,8 +167,9 @@ func TestActivityOffFollowsObserved(t *testing.T) {
 // Before the first fetch of connections the head tells the monitor's
 // count, taken over or not, and the page does not say nothing passes.
 func TestActivityOffBeforeFetch(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	u := observedUI(observedCases[0])
-	u.page = "activity"
+	u.page.Set("activity")
 	u.act.apply(nil, nil)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -177,9 +179,11 @@ func TestActivityOffBeforeFetch(t *testing.T) {
 	if hasTextPart(tt, "流量现在不经过 Bowel") {
 		t.Errorf("Log says no traffic passes with a connection active: %q", tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 func TestPanelOffFollowsObserved(t *testing.T) {
+	needsPorted(t, panelWindow...)
 	const none, some = "流量不经过 Bowel", "只有代理指向 Bowel 端口的应用经过 Bowel"
 	for _, c := range observedCases {
 		t.Run(c.name, func(t *testing.T) {

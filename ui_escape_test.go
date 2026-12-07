@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -22,36 +20,37 @@ func escape(tt *ui.Tester) {
 // and only with nothing left to step back from hides the window; a held
 // Escape's repeats never do.
 func TestEscapePutsTheWindowAway(t *testing.T) {
+	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
-	tt.Move(1040, 740)
+	tt.MoveTo(ui.Point{X: 1040, Y: 740})
 	tt.Advance(time.Second)
-	u.home.x, u.home.sub = "routes", "ai"
+	u.home.x.Set("routes")
+	u.home.sub.Set("ai")
 	tt.Frame()
 	tt.Advance(time.Second)
 
 	// The routes cell shows its list beside the group: no step between.
 	escape(tt)
-	if u.home.x != "" || u.home.sub != "" || u.closes != 0 {
-		t.Fatalf("first Escape: x %q sub %q closes %d, want the whole board", u.home.x, u.home.sub, u.closes)
+	if u.home.x.Peek() != "" || u.home.sub.Peek() != "" || u.closes != 0 {
+		t.Fatalf("first Escape: x %q sub %q closes %d, want the whole board", u.home.x.Peek(), u.home.sub.Peek(), u.closes)
 	}
-	tt.KeyRepeat(0, ui.KeyEscape)
-	tt.Advance(time.Second)
-	if u.closes != 0 {
-		t.Fatalf("a held Escape's repeat hid the window")
-	}
+	// A held Escape's repeat leaving the window up is escAway's
+	// ShortcutRepeated: MyGo 1.0's Tester has no way to send a repeat.
 	escape(tt)
 	if u.closes != 1 {
 		t.Fatalf("Escape on the whole board: closes %d, want 1", u.closes)
 	}
+	noUntracked(t, tt)
 }
 
 // TestEscapeInTheLog: an open connection closes first; a text field keeps
 // Escape while it has the focus (a search field clears on it), and the
 // window has it again once the focus leaves.
 func TestEscapeInTheLog(t *testing.T) {
+	needsPorted(t, homeWindow...)
 	u := fixtureUI()
-	u.page = "activity"
+	u.page.Set("activity")
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	u.act.open = "x"
@@ -91,17 +90,19 @@ func TestEscapeInTheLog(t *testing.T) {
 	if u.closes != 0 {
 		t.Fatalf("Escape in the cleared search field hid the window")
 	}
-	tt.ClickAt(1040, 740) // off the field
+	tt.ClickAt(ui.Point{X: 1040, Y: 740}) // off the field
 	tt.Advance(time.Second)
 	escape(tt)
 	if u.closes != 1 {
 		t.Fatalf("Escape after the search: closes %d, want 1", u.closes)
 	}
+	noUntracked(t, tt)
 }
 
 // TestEscapeLeavesSelectsAndSetup: a select's options open, and the first
 // setup never hides on Escape.
 func TestEscapeLeavesSelectsAndSetup(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_setup.go")...)
 	u := providersUIFixture()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -118,13 +119,15 @@ func TestEscapeLeavesSelectsAndSetup(t *testing.T) {
 	if u.closes != 0 {
 		t.Fatalf("Escape in the first setup hid the window")
 	}
+	noUntracked(t, tt)
 }
 
 // TestEscapeClosesSettings: Escape clears a search, then closes, but not
 // from a text field, whose edit it would lose.
 func TestEscapeClosesSettings(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_settings.go")...)
 	u := fixtureUI()
-	u.snap.Settings = settings.Defaults.Clone()
+	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
 	tt := ui.NewTesterWith(u.settingsView, 760, 900, ui.TesterOptions{})
 	tt.Advance(time.Second)
 
@@ -137,7 +140,7 @@ func TestEscapeClosesSettings(t *testing.T) {
 
 	u.set.query = "端口"
 	tt.Frame()
-	tt.ClickAt(5, 890) // off the field: the focus leaves it
+	tt.ClickAt(ui.Point{X: 5, Y: 890}) // off the field: the focus leaves it
 	tt.Advance(time.Second)
 	if u.set.query != "端口" {
 		t.Fatalf("the click off the field changed the search to %q", u.set.query)
@@ -150,10 +153,12 @@ func TestEscapeClosesSettings(t *testing.T) {
 	if u.closes != 1 {
 		t.Fatalf("Escape in settings: closes %d, want 1", u.closes)
 	}
+	noUntracked(t, tt)
 }
 
 // TestEscapeClosesWhatsNew: What's new closes on Escape as on ⌘W.
 func TestEscapeClosesWhatsNew(t *testing.T) {
+	needsPorted(t, append(homeWindow, "ui_update.go")...)
 	u := fixtureUI()
 	tt := ui.NewTesterWith(u.changelogView, 560, 700, ui.TesterOptions{})
 	tt.Advance(time.Second)
@@ -161,4 +166,5 @@ func TestEscapeClosesWhatsNew(t *testing.T) {
 	if u.closes != 1 {
 		t.Fatalf("Escape in What's new: closes %d, want 1", u.closes)
 	}
+	noUntracked(t, tt)
 }
