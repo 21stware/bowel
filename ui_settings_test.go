@@ -76,7 +76,7 @@ func TestSettingsWindow(t *testing.T) {
 		}
 
 		// The speed beside the menu bar icon is there to ask for, and off.
-		if err := tt.Click("通用"); err != nil {
+		if err := sideClick(tt, "通用"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
