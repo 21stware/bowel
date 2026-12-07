@@ -1,7 +1,8 @@
 // Command port-stubs writes port_stubs.go and port_stubs_test.go at the
 // module's root, for the port to MyGo 1.0 (tmp/20261207-mygo-1.0/port-guide.md):
 // each declaration of a file not yet ported, one marked `//go:build mygo0`,
-// with its type kept and its body a panic, so that the files already
+// with its type kept and its body a panic (a parameterless new… returns
+// the zero value, as newUI calls them), so that the files already
 // ported build, vet and test on their own. Types that no longer exist in
 // 1.0 become any. Run it from the module's root after tagging or
 // untagging a file; both files are ignored by git, and this command goes
@@ -178,6 +179,13 @@ func (g *gen) fun(fn *types.Func) {
 	var s bytes.Buffer
 	types.WriteSignature(&s, sig, g.qual)
 	g.buf.WriteString(invalid.ReplaceAllString(s.String(), "any"))
+	// A constructor of a page's state (newHomeUI) is called by newUI, which
+	// the ported files' tests need: it makes the zero state instead.
+	if sig.Recv() == nil && sig.Params().Len() == 0 && sig.Results().Len() == 1 && strings.HasPrefix(fn.Name(), "new") {
+		fmt.Fprintf(&g.buf, " { var r %s; return r }\n", g.typ(sig.Results().At(0).Type()))
+		g.n++
+		return
+	}
 	fmt.Fprintf(&g.buf, " { panic(%q) }\n", "not ported to MyGo 1.0: "+fn.Name())
 	g.n++
 }

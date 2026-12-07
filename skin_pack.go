@@ -157,13 +157,14 @@ func skinSurface(p *pal, surface, place string) {
 	if len(layers) == 0 {
 		return
 	}
-	// TODO(mygo 1.0): c.WindowActive() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
-	still := !c.WindowActive()
-	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+	// An inactive window's skin holds still: each box repaints as the
+	// window comes and goes.
+	active := c.WindowActive()
 	for i, run := range layerRuns(layers) {
 		at := fmt.Sprintf("%s/%s/%d", place, surface, i)
-		ui.Box().Key("skin-"+surface+"-"+fmt.Sprint(i)).Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).IgnoreInput(true).AccessHidden(true).
-			Draw(func(pt *ui.Painter, r ui.Rect) { paintLayers(pt, r, p, run, at, still) })
+		e := ui.Box().Key("skin-"+surface+"-"+fmt.Sprint(i)).Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).IgnoreInput(true).AccessHidden(true)
+		repaintOn(e, active.Get)
+		e.Draw(func(pt *ui.Painter, r ui.Rect) { paintLayers(pt, r, p, run, at, !active.Peek()) })
 	}
 }
 

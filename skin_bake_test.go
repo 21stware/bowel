@@ -77,7 +77,7 @@ func textureImage(p *pal, place string, w, h int, scale float32, live bool) *ima
 			}
 			windowLayers(pt, r, p, place)
 		})
-	}, w, h)
+	}, float32(w), float32(h))
 	tt.SetScale(scale)
 	tt.Advance(time.Second)
 	tt.Frame()
@@ -133,10 +133,8 @@ func TestBakedTextureLooksLive(t *testing.T) {
 func TestTextureBakedOnce(t *testing.T) {
 	var calls int
 	paint := func(pt *ui.Painter, r ui.Rect, bake float32) { calls++ }
-	var n int
 	tt := ui.NewTester(func() {
-		n++
-		ui.Box().Key(itoa(n)).Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(pt *ui.Painter, r ui.Rect) { paintBaked(pt, r, "test-once", 1, paint) })
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(pt *ui.Painter, r ui.Rect) { paintBaked(pt, r, "test-once", 1, paint) })
 	}, 800, 500)
 	calls = 0
 	tt.SetScale(2)
@@ -148,7 +146,7 @@ func TestTextureBakedOnce(t *testing.T) {
 		t.Fatalf("after 6 frames: %d paintings, want 2 (the bake and the one after)", calls)
 	}
 	for i := 1; i <= 3; i++ {
-		tt.SetSize(800+10*i, 500)
+		tt.Resize(float32(800+10*i), 500)
 		tt.Advance(16 * time.Millisecond)
 	}
 	if calls == 2 {

@@ -48,19 +48,31 @@ func lockNow(r RouteView) (word, say string) {
 
 // lockMark is the lock beside a group's name: quiet while the group goes by
 // a node, in the signal color while its traffic is refused or the lock
-// does not hold.
-func lockMark(p *pal, r RouteView, size float32) ui.Element {
-	col, tip := p.mute, i18n.T("出口锁定：", "Exit lock: ")+lockSay()
-	if _, say := lockNow(r); say != "" {
-		col, tip = p.signal, say
+// does not hold. r is the group, followed: a row's store's Get, or a
+// function reading the snapshot.
+func lockMark(p *pal, r func() RouteView, size float32) ui.Element {
+	say := func() string {
+		_, say := lockNow(r())
+		return say
 	}
-	// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	col := func() style.Color {
+		if say() != "" {
+			return p.signal
+		}
+		return p.mute
+	}
+	tip := func() string {
+		if s := say(); s != "" {
+			return s
+		}
+		return i18n.T("出口锁定：", "Exit lock: ") + lockSay()
+	}
 	return ui.Icon(lockIcon).Style(style.Width(size), style.Height(size), style.NoShrink(true), style.TextColor(col)).Tooltip(tip).Label(tip)
 }
 
 // anyLocked says whether a group shown has the lock.
 func (u *UI) anyLocked() bool {
-	for _, r := range u.snap.Routes {
+	for _, r := range u.snap.Get().Routes {
 		if r.Locked {
 			return true
 		}
@@ -69,72 +81,93 @@ func (u *UI) anyLocked() bool {
 }
 
 // setLocked turns group rid's lock on or off. The first lock is said
-// before it is put on; the ones after it are a click.
+// before it is put on (lockDialog); the ones after it are a click.
 func (u *UI) setLocked(rid string, on bool) {
-	if on && !u.anyLocked() && u.lockAsk == "" {
-		u.lockAsk = rid
+	if on && !u.anyLocked() && u.lockAsk.Peek() == "" {
+		u.lockAsk.Set(rid)
 		return
 	}
-	u.lockAsk = ""
+	u.lockAsk.Set("")
 	u.changeRouting(func(s *settings.Settings) { s.Routing.SetLocked(rid, on) }, func() { u.app.closeRoute(rid) })
 }
 
 // lockChip is the lock's choice in a group's detail, after 走节点 and
-// 直接连接, as tall as they are: chosen while the group is locked.
+// 直接连接, as tall as they are: chosen while the group is locked. An
+// imported setup has none.
 func (u *UI) lockChip(p *pal, rid string) {
-	if u.snap.Imported != nil || !routes.Lockable(rid) {
+	if !routes.Lockable(rid) {
 		return
 	}
-	r := u.route(rid)
-	on := u.shownSettings().Routing.Locked(rid)
-	sub, subCol := i18n.T("只走节点，不改走直连", "Node only, never direct"), p.mute
-	tip := lockSay()
-	if word, say := lockNow(r); on && word != "" {
-		sub, subCol, tip = word, p.signal, say
-	} else if on {
-		sub = i18n.T("已锁定 · 走不了就断开", "Locked · cut if no node")
-	}
-	b := ui.ButtonBase().Key("lock").Style(style.Direction(style.Vertical), style.Gap(1), style.NoShrink(true), style.Padding(9, 12), style.Radius(p.r(8)), style.Align(style.Start)).
-		Label(i18n.T("出口锁定", "Exit lock")).Tooltip(tip)
-	switch {
-	case on && p.brackets():
-		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-		picked(b.Border(1, p.hair), p, on)
-	case on:
-		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-		b.Border(1.5, p.ink)
-	default:
-		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-		b.Border(1, p.hair)
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if b.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(p.hover)
+	ui.Show(func() bool { return u.snap.Get().Imported == nil }, func() {
+		on := func() bool { return u.shownSettings().Routing.Locked(rid) }
+		// word and say are how the lock stands while on, "" while it holds.
+		word := func() string {
+			w, _ := lockNow(u.route(rid))
+			if !on() {
+				return ""
+			}
+			return w
 		}
-	}
-	b.OnClick(func() { u.setLocked(rid, !on) }).Children(func() {
-		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
-			ui.Icon(lockIcon).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(p.ink))
-			ui.Text(i18n.T("出口锁定", "Exit lock")).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+		sub := func() string {
+			switch w := word(); {
+			case w != "":
+				return w
+			case on():
+				return i18n.T("已锁定 · 走不了就断开", "Locked · cut if no node")
+			}
+			return i18n.T("只走节点，不改走直连", "Node only, never direct")
+		}
+		subCol := func() style.Color {
+			if word() != "" {
+				return p.signal
+			}
+			return p.mute
+		}
+		tip := func() string {
+			if _, say := lockNow(u.route(rid)); word() != "" {
+				return say
+			}
+			return lockSay()
+		}
+		b := ui.ButtonBase().Key("lock").Style(style.Direction(style.Vertical), style.Gap(1), style.NoShrink(true), style.Padding(9, 12), style.Radius(p.r(8)), style.Align(style.Start),
+			style.BorderWidth(1), style.BorderColor(p.hair), style.Hover(style.Background(p.hover))).
+			Label(i18n.T("出口锁定", "Exit lock")).Tooltip(tip)
+		// Chosen, it takes no hover: in a skin that brackets, the brackets
+		// say so; in the others, a heavier frame in ink.
+		if p.brackets() {
+			b.Style(style.When(on, style.Hover(style.Background(style.Transparent))))
+			picked(b, p, on)
+		} else {
+			b.Style(style.When(on, style.BorderWidth(1.5), style.BorderColor(p.ink), style.Hover(style.Background(style.Transparent))))
+		}
+		b.OnClick(func() { u.setLocked(rid, !on()) }).Children(func() {
+			ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+				ui.Icon(lockIcon).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(p.ink))
+				ui.Text(i18n.T("出口锁定", "Exit lock")).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+			})
+			ui.Text(sub).Style(style.FontSize(11.5), style.TextColor(subCol), style.NoWrap(true))
 		})
-		// TODO(mygo 1.0): .TextColor(subCol) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(sub).Style(style.FontSize(11.5), style.TextColor(subCol), style.NoWrap(true))
 	})
 }
 
-// lockDialog says what the first lock does before it is put on.
+// lockDialog says what the first lock does before it is put on: it is open
+// while lockAsk names a group, and closing it (Escape, a press outside)
+// lets the group be.
 func (u *UI) lockDialog(p *pal) {
-	if u.lockAsk == "" {
-		return
-	}
-	open := true
-	r := u.route(u.lockAsk)
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&open, func() {
+	open := ui.NewSignal(false)
+	ui.Watch(func() bool { return u.lockAsk.Get() != "" }, func(v, _ bool) { open.Set(v) })
+	ui.Watch(open.Get, func(v, _ bool) {
+		if !v {
+			u.lockAsk.Set("")
+		}
+	})
+	ui.Dialog(open, func(panel ui.Element) {
+		panel.Key("lock-ask")
+		// Made as it opens, for the group it was opened for.
+		rid := u.lockAsk.Peek()
+		name := u.snap.Peek().route(rid).Name
 		ui.Column().Style(style.Gap(10), style.Width(dialogW(420))).Children(func() {
-			disp(ui.Text(i18n.T("锁定「", "Lock the exit of ")+r.Name+i18n.T("」的出口", "")), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+			disp(ui.Text(i18n.T("锁定「", "Lock the exit of ")+name+i18n.T("」的出口", "")), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
 			for _, line := range []string{
 				i18n.T("这个路由组的流量只走节点。下面这些时候，它的连接会断开，不会改走本机网络：", "This group's traffic only goes through a node. At these times its connections are cut rather than sent over this machine's network:"),
 				i18n.T("· 关闭接管时：其他流量照常直连，只有它被拦下", "· With takeover off: everything else goes direct as usual, only this is refused"),
@@ -146,19 +179,12 @@ func (u *UI) lockDialog(p *pal) {
 				ui.Text(line).Style(style.FontSize(12.5), style.TextColor(p.ink2))
 			}
 			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
-				rid := u.lockAsk
-				// TODO(mygo 1.0): pill no longer takes a context: give the key to the element it makes with .Key
-				pill(p, i18n.T("锁定", "Lock"), true).OnClick(func() {
-					u.lockAsk = ""
+				pill(p, i18n.T("锁定", "Lock"), true).Key("lock-yes").OnClick(func() {
+					u.lockAsk.Set("")
 					u.changeRouting(func(s *settings.Settings) { s.Routing.SetLocked(rid, true) }, func() { u.app.closeRoute(rid) })
 				})
-				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-				btn(p, i18n.T("取消", "Cancel")).OnClick(func() { u.lockAsk = "" })
+				btn(p, i18n.T("取消", "Cancel")).Key("lock-no").OnClick(func() { u.lockAsk.Set("") })
 			})
 		})
-	}).Key("lock-ask")
-
-	if !open {
-		u.lockAsk = ""
-	}
+	})
 }

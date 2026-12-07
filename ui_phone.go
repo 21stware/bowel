@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import "github.com/egoist/mygo/ui"
@@ -16,10 +14,9 @@ const phoneWidth = 600
 // desktop's; Android's text engine sets them a step heavier
 // (third_party/mygo/internal/text/paint_android.go, paintWeight).
 
-// onPhone is whether c is laid out at a phone's width.
+// onPhone is whether the window is laid out at a phone's width, followed
+// where it is read in a binding.
 func onPhone() bool {
-	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
+	w := ui.Current().Size().Get().Width
 	return w > 0 && w < phoneWidth
 }

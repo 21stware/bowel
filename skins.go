@@ -115,30 +115,46 @@ func (p *pal) r(v float32) float32 { return v * p.round }
 // baseRadius is the toolkit's own radius for controls.
 var baseRadius = ui.LightTheme().Radius
 
-// applyTheme makes p the toolkit's theme for what is drawn: its colors,
-// its corners and, when font, its face.
-func applyTheme(p *pal, font bool) {
-	c := ui.Current()
-	t := *c.Theme()
+// applyTheme makes the skin's palettes (themeSkin), with the theme color,
+// the toolkit's themes for the window, light and dark, which follows the
+// system's appearance between them: their colors, their corners and, when
+// font, their face.
+func applyTheme(font bool) {
+	k := skinByID(themeSkin)
+	light, dark := k.pal(false), k.pal(true)
+	for _, p := range []*pal{light, dark} {
+		if p.accentOf != themeAccent {
+			p.setAccent(themeAccent)
+		}
+	}
+	ui.Current().SetThemes(themeOf(light, font), themeOf(dark, font))
+}
+
+// themeOf is the toolkit's theme in p's colors.
+func themeOf(p *pal, font bool) *ui.Theme {
+	t := ui.LightTheme()
+	if p.dark {
+		t = ui.DarkTheme()
+	}
 	t.Dark = p.dark
 	t.Background, t.Text, t.TextMuted, t.Border = p.paper, p.ink, p.mute, p.hair
 	t.Surface, t.SurfaceHover = p.card, p.paper2
-	accentTheme(&t, p)
+	accentTheme(t, p)
 	t.Inverse, t.InverseText = p.ink, p.paper
 	t.Radius = baseRadius * p.round
 	if font {
 		t.Font = p.font
 	}
-	c.SetTheme(&t)
+	return t
 }
 
 // disp is big type in p's skin: its display face, and its glow.
 func disp(e ui.Element, p *pal) ui.Element {
 	if p.display != "" && p.display != p.font {
-		e.Font(p.display)
+		e.Style(style.Font(p.display))
 	}
 	if p.glow.A > 0 {
-		e.TextShadow(0, 0, 12, p.glow)
+		e.Style(ui.TextShadow(0, 0, 12, p.glow))
 	}
 	return e
 }
@@ -162,7 +178,7 @@ func (p *pal) mono() bool { return p.font == faceMono || p.font == facePlex }
 // unless it has a terminal's manners: there only the big type glows.
 func lit(e ui.Element, p *pal) ui.Element {
 	if p.glow.A > 0 && !p.console {
-		e.Shadow(0, 0, 14, 0, p.accent.Alpha(.5))
+		e.Style(style.Shadow(style.BoxShadow{Blur: 14, Color: p.accent.Alpha(.5)}))
 	}
 	return e
 }
@@ -203,12 +219,21 @@ func bracketBox(pt *ui.Painter, r ui.Rect, col style.Color, ticks bool) {
 	pt.Fill(ui.Rect{X: r.X + r.W, Y: cy - 1, W: tick, H: 2}, col, 0)
 }
 
-// picked marks e as the one chosen in a skin that says so with brackets;
-// the fill or the ring the other skins give it is the caller's to leave
-// out. It takes e's Draw.
-func picked(e ui.Element, p *pal, on bool) ui.Element {
-	if on && p.brackets() {
-		e.Draw(func(pt *ui.Painter, r ui.Rect) { bracketBox(pt, r, p.accentLine, false) })
+// picked marks e as the one chosen in a skin that says so with brackets,
+// while on, a value or a binding; the fill or the ring the other skins
+// give it is the caller's to leave out. It takes e's Draw.
+func picked[V bool | func() bool](e ui.Element, p *pal, on V) ui.Element {
+	if !p.brackets() {
+		return e
+	}
+	get := boolOf(on)
+	e.Draw(func(pt *ui.Painter, r ui.Rect) {
+		if ui.Untrack(get) {
+			bracketBox(pt, r, p.accentLine, false)
+		}
+	})
+	if _, follows := any(on).(func() bool); follows {
+		repaintOn(e, get)
 	}
 	return e
 }

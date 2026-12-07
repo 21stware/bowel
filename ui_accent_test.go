@@ -67,9 +67,10 @@ func TestAccentShots(t *testing.T) {
 	if testing.Short() {
 		t.Skip()
 	}
+	needsPorted(t, "ui_home.go", "ui_titlebar.go")
 	for _, a := range []string{"#4B3BF5", "#FF6A3D"} {
 		u := fixtureUI()
-		u.snap.Settings.Accent = a
+		u.editSnap(func(s *Snapshot) { s.Settings.Accent = a })
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 		tt.Frame()
 		shot(t, tt, "accent-"+a[1:])

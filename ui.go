@@ -1,9 +1,10 @@
 package main
 
-// The native interface: one window of MyGo's `ui`, drawn on the GPU. The
-// view reads u.snap and u.tick on the main thread; the app pushes new ones
-// with setSnapshot and setTick. Actions run on goroutines through u.do,
-// which turns errors into toasts.
+// The native interface: one window of MyGo's `ui`, drawn on the GPU. Its
+// view runs once; what it shows follows the signals and stores here: the
+// app pushes a new snapshot and tick with setSnapshot and setTick, which
+// the views read in bindings (u.snap.Get().Get, u.snap.Select). Actions run on
+// goroutines through u.do, which turns errors into toasts.
 //
 // Design: docs/product-ia.md (§4–5.1) and prototype/index.html (v8).
 
@@ -33,13 +34,14 @@ import (
 
 type UI struct {
 	// quitOpen: the dialog saying what quitting will break is up.
-	quitOpen bool
+	quitOpen *ui.Signal[bool]
 	// stateOpen: the light's popover, with every issue whole, is up;
 	// stateHad, that the last frame had an issue or the update to list.
-	stateOpen, stateHad bool
+	stateOpen *ui.Signal[bool]
+	stateHad  bool
 	// lockAsk is the route group whose exit lock, the first one, waits for
 	// the dialog saying what it does; "" when none does.
-	lockAsk string
+	lockAsk *ui.Signal[string]
 	// panelCopied is when the panel last copied the terminal proxy command.
 	panelCopied time.Time
 	app         *App
@@ -47,8 +49,15 @@ type UI struct {
 	// closes counts the windows ⌘W or Escape put away (hideWindow, closeWin), for the
 	// tests, which have none.
 	closes int
-	snap   Snapshot
-	tick   Tick
+	// snap is the app's last snapshot, tick its last second of traffic:
+	// read them in bindings (Get, Select) to follow them, Peek in handlers.
+	snap *ui.Store[Snapshot]
+	tick *ui.Store[Tick]
+	// over is the settings as the settings show them while a change is
+	// being saved, nil when they are the snapshot's (shownSettings);
+	// overSeq counts the changes, so that only the last one's end clears it.
+	over    *ui.Signal[*settings.Settings]
+	overSeq int
 	// snapSeq counts the snapshots taken (setSnapshot), for what is
 	// worked out from one to be kept until the next.
 	snapSeq int
@@ -57,7 +66,7 @@ type UI struct {
 	tickLast Tick
 	tickSame int
 
-	page string // home, activity, providers
+	page *ui.Signal[string] // home, activity, providers
 	// drop is a backup dropped on the window, waiting for its password.
 	drop dropState
 	// link is a bowel:// link waiting to be confirmed (ui_link.go).
@@ -65,7 +74,7 @@ type UI struct {
 	// nearLink is a Bowel's code the camera opened Bowel with, waiting
 	// to be confirmed (ui_link_nearby.go).
 	nearLink nearbyLinkAsk
-	toasts   []string
+	toasts   *ui.Signal[[]string]
 	// seeing is the list the frame being drawn adds to, drawn each window's
 	// last one, and seen what the app was told of each (watch).
 	seeing *viewing
@@ -85,15 +94,41 @@ type UI struct {
 	phone  phoneUI // the window at a phone's width (ui_phone_shell.go)
 }
 
-func newUI(a *App) *UI { return &UI{app: a, page: "home", home: newHomeUI()} }
+func newUI(a *App) *UI {
+	return &UI{
+		app:       a,
+		page:      ui.NewSignal("home"),
+		home:      newHomeUI(),
+		quitOpen:  ui.NewSignal(false),
+		stateOpen: ui.NewSignal(false),
+		lockAsk:   ui.NewSignal(""),
+		snap:      ui.NewStore(Snapshot{}),
+		tick:      ui.NewStore(Tick{}),
+		over:      ui.NewSignal[*settings.Settings](nil),
+		toasts:    ui.NewSignalFunc([]string(nil), nil),
+	}
+}
 
 func (u *UI) setSnapshot(s Snapshot) {
 	if u.win == nil {
-		u.snap = s
+		u.snap.Set(s)
 		u.snapSeq++
 		return
 	}
-	u.win.Update(func() { u.snap = s; u.snapSeq++; u.settingsRedraw() })
+	u.win.Update(func() { u.snap.Set(s); u.snapSeq++; u.settingsRedraw() })
+}
+
+// editSnap changes the snapshot in place, as a test sets up the state it
+// shows; the views follow it as they follow setSnapshot.
+func (u *UI) editSnap(fn func(s *Snapshot)) { u.snap.Update(fn) }
+
+// shownSettings is the settings the windows show: the snapshot's, or the
+// change being saved (over). Read in a binding, it follows both.
+func (u *UI) shownSettings() settings.Settings {
+	if o := u.over.Get(); o != nil {
+		return *o
+	}
+	return u.snap.Get().Settings
 }
 
 // tickIdle is how many ticks the same in a row leave the window as it is,
@@ -103,7 +138,7 @@ const tickIdle = 90
 
 func (u *UI) setTick(t Tick) {
 	if u.win == nil {
-		u.tick = t
+		u.tick.Set(t)
 		return
 	}
 	// On a phone, idle, the page is not drawn anew every second for
@@ -118,7 +153,49 @@ func (u *UI) setTick(t Tick) {
 			return
 		}
 	}
-	u.win.Update(func() { u.tick = t; u.home.pushTick(t) })
+	u.win.Update(func() { u.tick.Set(t); u.home.pushTick(t) })
+}
+
+// changeRouting changes the settings, route groups as setOpt changes an
+// option: at once in what the windows show (over), and then in the app.
+// after runs off the main thread once the change is saved and applied.
+func (u *UI) changeRouting(fn func(*settings.Settings), after func()) {
+	next := u.shownSettings().Clone()
+	fn(&next)
+	u.over.Set(&next)
+	u.overSeq++
+	if u.app == nil { // a test's UI, with no app behind it
+		return
+	}
+	seq := u.overSeq
+	go func() {
+		err := u.app.updateSettings(fn)
+		if err == nil && after != nil {
+			after()
+		}
+		saved := u.app.settings.Get()
+		u.win.Update(func() {
+			u.snap.Update(func(s *Snapshot) { s.Settings = saved })
+			if u.overSeq == seq {
+				u.over.Set(nil)
+			}
+			if err != nil {
+				u.toasts.Update(func(m []string) []string { return append(m, err.Error()) })
+			}
+		})
+	}()
+}
+
+// dialogW is how wide a dialog's content is, w on a desktop; on a phone no
+// wider than the screen less the dialog's margins, so that it stays on it.
+// It follows the window's width.
+func dialogW(w float32) func() float32 {
+	return func() float32 {
+		if !onPhone() {
+			return w
+		}
+		return max(200, min(w, ui.Current().Size().Get().Width-2*phoneX-48))
+	}
 }
 
 // do runs an action off the main thread; a failure becomes a toast.
@@ -134,11 +211,11 @@ func (u *UI) toast(msg string) {
 	if u.win == nil {
 		return
 	}
-	u.win.Update(func() { u.toasts = append(u.toasts, msg) })
+	u.win.Update(func() { u.toasts.Update(func(m []string) []string { return append(m, msg) }) })
 }
 
 func (u *UI) pending(key string) bool {
-	for _, p := range u.snap.Pending {
+	for _, p := range u.snap.Get().Pending {
 		if p == key {
 			return true
 		}
@@ -188,6 +265,9 @@ type pal struct {
 	// pack is the skin's pack, which draws over the window, the map and
 	// some controls (skin_pack.go); nil draws nothing.
 	pack *skinpack.Pack
+	// active is whether the window is drawn active (windowPal); nil is
+	// always, as the menu bar's panel, which keeps its accent.
+	active ui.Reader[bool]
 }
 
 // lightPal and darkPal are the default skin's palettes, 纸墨's.
@@ -212,17 +292,49 @@ func useAccent(a string) {
 // windowPal is p for a window that fades when it loses the user's input,
 // as AppKit fades an inactive window's selection: there the accent, what
 // is chosen and what to press, goes a quiet gray with ink on it, and the
-// accent's lines and selected text go muted. The menu bar's panel and the
-// QR hint, never the active window, keep the accent.
+// accent's lines and selected text go muted. The colors that fade are
+// p.acc, p.onAcc and p.accLine, bindings that follow the window; the
+// toolkit's own controls fade to the theme's InactiveAccent. The menu
+// bar's panel and the QR hint, never the active window, keep the accent.
 func windowPal(p *pal) *pal {
-	c := ui.Current()
-	// TODO(mygo 1.0): c.WindowActive() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
-	if c.WindowActive() {
-		return p
-	}
 	q := *p
-	q.accent, q.onAccent, q.accentLine = p.paper.Mix(p.ink, inactiveMix(p)), p.ink, p.mute
+	q.active = ui.Current().WindowActive()
 	return &q
+}
+
+// drawnActive says whether p's window is drawn active, followed in a
+// binding.
+func (p *pal) drawnActive() bool { return p.active == nil || p.active.Get() }
+
+// acc is the accent as a fill, faded to a quiet gray while the window is
+// not drawn active: give it to a style attribute, as s.Background(p.acc()).
+func (p *pal) acc() func() style.Color {
+	return func() style.Color {
+		if p.drawnActive() {
+			return p.accent
+		}
+		return p.paper.Mix(p.ink, inactiveMix(p))
+	}
+}
+
+// onAcc is text on acc: onAccent, or ink on the gray.
+func (p *pal) onAcc() func() style.Color {
+	return func() style.Color {
+		if p.drawnActive() {
+			return p.onAccent
+		}
+		return p.ink
+	}
+}
+
+// accLine is accentLine, muted while the window is not drawn active.
+func (p *pal) accLine() func() style.Color {
+	return func() style.Color {
+		if p.drawnActive() {
+			return p.accentLine
+		}
+		return p.mute
+	}
 }
 
 // inactiveMix is how much ink the inactive gray takes over the paper: a
@@ -234,7 +346,8 @@ func inactiveMix(p *pal) float32 {
 	return .14
 }
 
-// palette is the skin's palette (themeSkin) for the Mac's appearance.
+// palette is the skin's palette (themeSkin) for the window's appearance
+// as it is now; the root view makes the tree anew when it changes (look).
 func palette() *pal {
 	c := ui.Current()
 	p := skinByID(themeSkin).pal(c.Theme().Dark)
@@ -426,117 +539,201 @@ var motion = ui.Animation{Duration: 520 * time.Millisecond, Ease: ui.CubicBezier
 
 // ---- The window ----
 
+// look is what the window's palette is made from. The window's tree is
+// made anew when it changes, which is seldom (a skin, a theme color, the
+// system's appearance): the colors the views read from the palette are
+// then fixed for the tree that uses them, and only what changes with the
+// state is bound.
+type look struct {
+	skin, accent string
+	still, dark  bool
+}
+
+// look is the look now, followed where it is read in a binding.
+func (u *UI) look() look {
+	s := u.shownSettings()
+	return look{s.Skin, s.Accent, s.SkinStill, ui.Current().Theme().Dark}
+}
+
+// use makes l the look of what is drawn next (useLook).
+func (l look) use() {
+	useAccent(l.accent)
+	themeSkin, themeStill = l.skin, l.still
+}
+
 func (u *UI) view() {
 	c := ui.Current()
 	defer u.watch("window")()
-	useLook(u.shownSettings())
-	p := tvLook(windowPal(palette())) // a TV's, read from afar (ui_tv_skins.go)
-	applyTheme(p, true)
-	// The caret in ink: the accent may be too pale for a line on paper.
-	c.Root().Style(style.CaretColor(p.ink))
-	for _, m := range u.toasts {
-		c.Toast(m)
-	}
-	u.toasts = nil
-	u.setupTick()
-	// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
-	c.OnShortcut(ui.Cmd, ui.KeyW, u.hideWindow)
-	c.OnShortcut(ui.Cmd, ui.KeyComma, u.openSettings)
-	if !u.setup.on {
-		c.OnShortcut(ui.Cmd, ui.Key1, func() { u.page = "home" })
-		c.OnShortcut(ui.Cmd, ui.Key2, func() { u.page = "activity" })
-		c.OnShortcut(ui.Cmd, ui.Key3, func() { u.page = "providers" })
-		c.OnShortcut(ui.Cmd, ui.Key4, func() { u.openRoutes("", "") }) // where 路由组 was
-		// ⌘V outside a text field, on another page, with a link or node list on
-		// the clipboard: open Provider with it in the add bar. Provider's own
-		// page handles ⌘V itself.
-		// TODO(mygo 1.0): c.Shortcut is gone: use ui.Shortcut(mods, key, func() { … })
-		if u.page != "providers" && !c.FocusTakesText() && c.Shortcut(ui.Cmd, ui.KeyV) {
-			// TODO(mygo 1.0): c.ReadClipboard is gone: c.Clipboard().Text() (Data for other formats)
-			if s := strings.TrimSpace(c.ReadClipboard()); strings.Contains(s, "://") || strings.Contains(s, "proxies:") {
-				u.page, u.prov.input, u.prov.focus = "providers", s, true
-			}
-		}
-	}
+	u.showToasts()
+	u.shortcuts()
+	u.escapes()
+	ui.DynamicOn(u.look, func(lk look) {
+		lk.use()
+		applyTheme(true)
+		p := tvLook(windowPal(palette())) // a TV's, read from afar (ui_tv_skins.go)
+		// The caret in ink: the accent may be too pale for a line on paper.
+		c.Root().Style(style.CaretColor(p.ink))
+		u.window(p)
+	})
+}
 
-	phone := onPhone()
-	u.phone.shown = phone
+// window is the window's tree in p's palette.
+func (u *UI) window(p *pal) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if !u.setup.on && phone {
-			// A phone's width: one column, tabs at the bottom (ui_phone_shell.go).
-			u.phoneView(p)
-		} else if !u.setup.on && tvNative() {
-			u.tvView(p) // a TV's own window, for a remote (ui_tv_shell.go)
-		} else if !u.setup.on {
-			// Android's or a TV's, 600 wide or more: the pages down the
-			// left, on the navigation rail (ui_phone_rail.go), in place of
-			// the title bar's tabs, light and settings button.
-			rail := railShown()
-			ui.Row().Key("main-row").Style(style.Grow(1)).Children(func() {
-				if rail {
-					u.navRail(p)
-				}
-				u.mainPages(p, rail)
-			})
-		}
+		ui.DynamicOn(u.shell, func(sh string) {
+			switch sh {
+			case "phone":
+				// A phone's width: one column, tabs at the bottom (ui_phone_shell.go).
+				u.phoneView(p)
+			case "tv":
+				u.tvView(p) // a TV's own window, for a remote (ui_tv_shell.go)
+			case "main", "rail":
+				// Android's or a TV's, 600 wide or more: the pages down the
+				// left, on the navigation rail (ui_phone_rail.go), in place of
+				// the title bar's tabs, light and settings button.
+				rail := sh == "rail"
+				ui.Row().Key("main-row").Style(style.Grow(1)).Children(func() {
+					if rail {
+						u.navRail(p)
+					}
+					u.mainPages(p, rail)
+				})
+			}
+		})
 		// After the main column: leaving, it fades off what it covered.
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if u.setup.on {
-			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-			ui.Box().Key("setup").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Transition(setupLeave).Children(func() { u.setupPage(p) })
-		}
+		ui.Show(func() bool { return u.setup.on }, func() {
+			// TODO(mygo 1.0): the setup screen's leaving (setupLeave) is an s.Exit of ui.Animate(&ui.Transition{…}) on this box
+			ui.Box().Key("setup").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() { u.setupPage(p) })
+		})
 		// At a phone's width the shell lays it over its pages, clear of the
 		// tabs (phoneView).
-		if !phone || u.setup.on {
-			skinDeco(p, "window")
-		}
+		ui.Show(func() bool { return u.shell() != "phone" }, func() { skinDeco(p, "window") })
 		u.quitDialog(p)
 		u.lockDialog(p)
 		u.dropDialog(p)
 		u.linkDialog(p)
 		u.nearbyLinkDialog(p)
-		if tvNative() {
+		ui.Show(tvNative, func() {
 			u.tvNearbyAsk(p) // for a remote (ui_tv_nearby.go)
-		} else {
+		}, func() {
 			u.nearbyDialog(p)
-		}
+		})
 		if onAndroid || onTV {
 			u.tvFrame(p) // a phone's dialog for a TV's links (ui_tv.go)
 		}
 	})
-	// Escape with nothing left to step back from puts the window away, as
-	// its × does. Declared after the pages, whose steps back come first,
-	// and not in the first setup or in a text field, where it would lose
-	// what was typed.
-	if !u.setup.on && !c.FocusTakesText() {
-		switch {
-		case phone:
+}
+
+// shell is which window the pages are in: "setup" for the first setup,
+// "phone" at a phone's width, "tv" a TV's own, "rail" the pages beside
+// the navigation rail, or "main" under the title bar.
+func (u *UI) shell() string {
+	switch {
+	case u.setup.on:
+		return "setup"
+	case onPhone():
+		return "phone"
+	case tvNative():
+		return "tv"
+	case railShown():
+		return "rail"
+	}
+	return "main"
+}
+
+// showToasts shows the toasts u.toast adds, as they come.
+func (u *UI) showToasts() {
+	c := ui.Current()
+	ui.Watch(func() int { return len(u.toasts.Get()) }, func(n, _ int) {
+		if n == 0 {
+			return
+		}
+		for _, m := range u.toasts.Peek() {
+			c.Toast(m)
+		}
+		u.toasts.Set(nil)
+	})
+}
+
+// shortcuts are the window's keys: ⌘W puts it away, ⌘, opens the
+// settings, ⌘1–4 the pages, and ⌘V outside a text field, on another page,
+// with a link or node list on the clipboard, opens Provider with it in
+// the add bar. Provider's own page handles ⌘V itself.
+func (u *UI) shortcuts() {
+	c := ui.Current()
+	ui.Shortcut(ui.Cmd, ui.KeyW, u.hideWindow)
+	ui.Shortcut(ui.Cmd, ui.KeyComma, u.openSettings)
+	page := func(fn func()) func() {
+		return func() {
+			if !u.setup.on {
+				fn()
+			}
+		}
+	}
+	ui.Shortcut(ui.Cmd, ui.Key1, page(func() { u.page.Set("home") }))
+	ui.Shortcut(ui.Cmd, ui.Key2, page(func() { u.page.Set("activity") }))
+	ui.Shortcut(ui.Cmd, ui.Key3, page(func() { u.page.Set("providers") }))
+	ui.Shortcut(ui.Cmd, ui.Key4, page(func() { u.openRoutes("", "") })) // where 路由组 was
+	ui.Shortcut(ui.Cmd, ui.KeyV, page(func() {
+		if u.page.Peek() == "providers" || c.FocusTakesText() {
+			return
+		}
+		if s := strings.TrimSpace(c.Clipboard().Text()); strings.Contains(s, "://") || strings.Contains(s, "proxies:") {
+			u.page.Set("providers")
+			u.prov.input, u.prov.focus = s, true
+		}
+	}))
+}
+
+// escapes declares what Escape does with nothing left to step back from:
+// it puts the window away, as its × does. Declared before the pages,
+// whose steps back come first, and not in the first setup or in a text
+// field, where it would lose what was typed.
+func (u *UI) escapes() {
+	c := ui.Current()
+	ui.DynamicOn(func() string {
+		switch sh := u.shell(); {
+		case sh == "setup":
+		case sh == "phone":
 			// Android's back is Escape: a page pushed goes back first, then
 			// another tab comes back to 代理. On 代理 itself it is not taken,
 			// and the system puts the app in the background.
 			if u.phoneTakesBack() {
-				escAway(u.phoneEscape)
+				return "phone"
 			}
-		case tvNative():
+		case sh == "tv":
 			if u.tvTakesBack() { // on 主页 the system's: the app goes away
-				escAway(u.tvBack)
+				return "tv"
 			}
 		case !onAndroid:
 			// (Android's window, hidden, would come back empty.)
-			escAway(u.hideWindow)
-		case u.page != "home":
+			return "hide"
+		case u.page.Get() != "home":
 			// A tablet's back: a search cleared, then to 代理; there it is
 			// the system's.
-			escAway(func() {
-				if u.page == "settings" && u.set.query != "" {
-					u.set.query = ""
-					return
-				}
-				u.page = "home"
-			})
+			return "tablet"
 		}
+		return ""
+	}, func(k string) {
+		away := map[string]func(){"phone": u.phoneEscape, "tv": u.tvBack, "hide": u.hideWindow, "tablet": u.tabletBack}[k]
+		if away == nil {
+			return
+		}
+		escAway(func() {
+			if !c.FocusTakesText() {
+				away()
+			}
+		})
+	})
+}
+
+// tabletBack is Escape on a tablet's page other than 代理.
+func (u *UI) tabletBack() {
+	if u.page.Peek() == "settings" && u.set.query != "" {
+		u.set.query = ""
+		return
 	}
+	u.page.Set("home")
 }
 
 // mainPages is the window's column of pages, under the title bar or, with
@@ -548,58 +745,21 @@ func (u *UI) mainPages(p *pal, rail bool) {
 		}
 		// Pages switch at once: a tab is a place, not a story.
 		ui.Box().Style(style.Grow(1)).Children(func() {
-			ui.Column().Key(u.page).Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-				switch u.page {
-				case "activity":
-					u.activityPage(p)
-				case "providers":
-					u.providersPage(p)
-				case "settings":
-					// Only Android's, as wide as a tablet: there the
-					// settings are a page of the window (openSettings).
-					u.settingsPage(p)
-				default:
-					u.homePage(p)
-				}
-			})
-		})
-	})
-}
-
-// settingsPage is the settings as a page of the main window, on an
-// Android tablet or a phone turned wide, where they have no window of
-// their own: the settings window's sidebar of sections and its pane, as
-// a list and its detail, which a wide screen has room for side by side.
-func (u *UI) settingsPage(p *pal) {
-	c := ui.Current()
-	for _, m := range u.set.toasts {
-		c.Toast(m)
-	}
-	u.set.toasts = nil
-	sec := u.settingsSection()
-	words := searchWords(u.set.query)
-	title, scroll := sec.name(), sec.id
-	if len(words) > 0 {
-		title, scroll = i18n.T("搜索", "Search"), "search"
-	}
-	ui.Row().Key("settings-page").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-		u.settingsSidebar(p)
-		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-			ui.Row().Style(style.Height(56), style.NoShrink(true), style.Padding(0, 26), style.Gap(12), style.Align(style.Center)).Children(func() {
-				disp(ui.Text(title), p).Style(style.FontSize(textSection), style.FontWeight(700), style.TextColor(p.ink), style.Grow(1))
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if busy := u.pending("settings"); busy {
-					shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.mute)), busy, p)
-				}
-			})
-			ui.ScrollView().Key("set:"+scroll).Style(style.Grow(1), style.Padding(0, 26, 24, 26)).Children(func() {
-				if len(words) > 0 {
-					u.searchResults(p, words)
-					return
-				}
-				optLit = u.set.lighting(sec.id)
-				defer func() { optLit = nil }()
-				ui.Column().Children(func() { sec.body(u, p, u.shownSettings()) })
+			ui.DynamicOn(u.page.Get, func(pg string) {
+				ui.Column().Key(pg).Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+					switch pg {
+					case "activity":
+						u.activityPage(p)
+					case "providers":
+						u.providersPage(p)
+					case "settings":
+						// Only Android's, as wide as a tablet: there the
+						// settings are a page of the window (openSettings).
+						u.settingsPage(p)
+					default:
+						u.homePage(p)
+					}
+				})
 			})
 		})
 	})
@@ -621,21 +781,22 @@ func (u *UI) closeWin(w *atomic.Pointer[mygo.Window]) {
 	}
 }
 
-// escAway declares Escape as a window's way out: away runs on a press,
-// not on the repeats of one held down, which would carry a step back
-// on through the window it was in.
+// escAway declares Escape as a window's way out for as long as the
+// component calling it lasts: away runs on a press, not on the repeats of
+// one held down, which would carry a step back on through the window it
+// was in.
 func escAway(away func()) {
 	c := ui.Current()
-	// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
-	c.OnWindowShortcut(0, ui.KeyEscape, func() {
+	ui.Shortcut(0, ui.KeyEscape, func() {
 		if !c.ShortcutRepeated() {
 			away()
 		}
 	})
 }
 
-// titleBarHeight is how tall titleBar is; the pages have the rest of the window.
-func titleBarHeight() float32 { c := ui.Current(); return max(c.TitleBar().Height, 50) }
+// titleBarHeight is how tall titleBar is; the pages have the rest of the
+// window. It follows the title bar where it is read in a binding.
+func titleBarHeight() float32 { return max(ui.Current().TitleBar().Get().Height, 50) }
 
 // stateName is a state in the interface's language.
 func stateName(s State) string {
@@ -660,7 +821,7 @@ func stateWord(s State, is *Issue) string {
 }
 
 func (u *UI) stateColor(p *pal) style.Color {
-	switch u.snap.State {
+	switch u.snap.Get().State {
 	case StateOK:
 		return p.good
 	case StateDegraded:
@@ -687,8 +848,8 @@ type stateItem struct {
 // stateItems are the issues, most important first, then the update.
 func (u *UI) stateItems() []stateItem {
 	var out []stateItem
-	if u.snap.State != StateOff {
-		for i, is := range append([]*Issue{u.snap.Issue}, u.snap.More...) {
+	if u.snap.Get().State != StateOff {
+		for i, is := range append([]*Issue{u.snap.Get().Issue}, u.snap.Get().More...) {
 			if is == nil {
 				continue
 			}
@@ -712,7 +873,7 @@ func (u *UI) stateItems() []stateItem {
 // updating is the update running after its button was pressed: the pill
 // shows its progress in place of anything else.
 func (u *UI) updating() (*updateLine, bool) {
-	up := u.snap.Update
+	up := u.snap.Get().Update
 	if up == nil || (up.Status != updateDownloading && up.Status != updateRestarting) {
 		return nil, false
 	}
@@ -757,7 +918,7 @@ func (it stateItem) dotColor(p *pal) style.Color {
 func (u *UI) calmLine() string {
 	seen := map[string]bool{}
 	sum, tested := 0, 0
-	for _, r := range u.snap.Routes {
+	for _, r := range u.snap.Get().Routes {
 		if r.Direct || r.Node == "" || seen[r.Node] {
 			continue
 		}
@@ -773,11 +934,11 @@ func (u *UI) calmLine() string {
 	if tested > 0 {
 		avg = fmt.Sprint(sum / tested)
 	}
-	return fmt.Sprintf(i18n.T("%d 个出口 · 平均 %s ms · %d 个连接", "%d exits · %s ms on average · %d connections"), len(seen), avg, u.tick.Active)
+	return fmt.Sprintf(i18n.T("%d 个出口 · 平均 %s ms · %d 个连接", "%d exits · %s ms on average · %d connections"), len(seen), avg, u.tick.Get().Active)
 }
 
 func (u *UI) providerWarn() bool {
-	for _, pv := range u.snap.Providers {
+	for _, pv := range u.snap.Get().Providers {
 		if pv.Warn != "" || pv.Error != "" {
 			return true
 		}
@@ -786,7 +947,7 @@ func (u *UI) providerWarn() bool {
 }
 
 func (u *UI) issueAction(action string) {
-	u.stateOpen = false
+	u.stateOpen.Set(false)
 	switch action {
 	case "retake":
 		u.do(u.app.retake)
@@ -799,9 +960,9 @@ func (u *UI) issueAction(action string) {
 	case "activity":
 		// An issue's details are in the core's log.
 		u.act.showLogs()
-		u.page = "activity"
+		u.page.Set("activity")
 	case "providers":
-		u.page = "providers"
+		u.page.Set("providers")
 	default:
 		if id, ok := strings.CutPrefix(action, "fix:"); ok {
 			u.fixRoute(id)
@@ -880,19 +1041,25 @@ func pageHead(p *pal, kick, title, sub string, morph bool, right func()) {
 }
 
 // shimmer makes a text show that what it names is being applied: a band
-// of ink passes over it, as the prototype's .shimmer.
+// of ink passes over it, as the prototype's .shimmer, for as long as the
+// component lasts. Off, e is as it was.
 func shimmer(e ui.Element, on bool, p *pal) ui.Element {
 	if !on {
 		return e
 	}
-	t := e.Loop("shimmer", 1100*time.Millisecond, ui.Linear)
-	return e.TextColor(p.faint).MaskLinearGradient(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
-		{Color: style.RGBA(0, 0, 0, .35), At: 0},
-		{Color: style.RGBA(0, 0, 0, .35), At: max(0, t-.25)},
-		{Color: style.RGBA(0, 0, 0, 1), At: t},
-		{Color: style.RGBA(0, 0, 0, .35), At: min(1, t+.25)},
-		{Color: style.RGBA(0, 0, 0, .35), At: 1},
-	}}).TextColor(p.ink)
+	t := ui.Loop(1100*time.Millisecond, ui.Linear)
+	dim := style.RGBA(0, 0, 0, .35)
+	ui.Effect(func() {
+		at := t.Get()
+		e.Mask(ui.Mask{Image: ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{
+			{Color: dim, At: 0},
+			{Color: dim, At: max(0, at-.25)},
+			{Color: style.RGBA(0, 0, 0, 1), At: at},
+			{Color: dim, At: min(1, at+.25)},
+			{Color: dim, At: 1},
+		}}})
+	})
+	return e.Style(style.TextColor(p.ink))
 }
 
 // pill is a dialog's or a card's own button, ctlM tall: the accent, or
@@ -907,8 +1074,7 @@ func pill(p *pal, label string, primary bool) ui.Element {
 	if (p.caps || p.mono()) && latin(label) {
 		// Capitals are wider, and so is a monospace: closer, the three
 		// under the exit's name stay inside their cell.
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		b.Padding(0, 10)
+		b.Style(style.Padding(0, 10))
 	}
 	return b.Children(func() {
 		adorn(p, "round-button", p.r(ctlR))
@@ -921,7 +1087,6 @@ func pill(p *pal, label string, primary bool) ui.Element {
 
 // btn is a small outlined button, ctlS tall (ui_controls.go).
 func btn(p *pal, label string) ui.Element {
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if optTV { // a TV's settings (ui_tv_settings.go): large enough for a room
 		b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 20), style.Align(style.Center), style.Radius(24), style.BorderWidth(1), style.BorderColor(p.hair)).Label(label)
 		tvFocusRoom(b, p)
@@ -936,10 +1101,15 @@ func btn(p *pal, label string) ui.Element {
 // down while it is shut and up while it is open. Both are the one shape
 // mirrored, so they are the same size in the same place; the font's two
 // small triangles are not (the up one is drawn smaller).
-func chevron(col style.Color, up bool) ui.Element {
-	return ui.Box().Style(style.Width(chevronW), style.Height(chevronH), style.NoShrink(true)).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
+func chevron[V bool | func() bool](col style.Color, up V) ui.Element {
+	get := boolOf(up)
+	e := ui.Box().Style(style.Width(chevronW), style.Height(chevronH), style.NoShrink(true)).AccessHidden(true)
+	if _, follows := any(up).(func() bool); follows {
+		repaintOn(e, get)
+	}
+	return e.Draw(func(pt *ui.Painter, r ui.Rect) {
 		tip, ends := r.Y+r.H-chevronInset, r.Y+chevronInset
-		if up {
+		if ui.Untrack(get) {
 			tip, ends = ends, tip
 		}
 		var path ui.Path
@@ -966,23 +1136,11 @@ func btnChevron(p *pal, label string, up bool) ui.Element {
 // wash, so it is not just the few pixels of the glyph. Callers pull it
 // into place with negative margins where the glyph has to line up.
 func iconBtn(p *pal, glyph string, size float32, label string) ui.Element {
-	b := ui.ButtonBase().Style(style.Width(ctlM), style.Height(ctlM), style.NoShrink(true), style.Radius(p.r(ctlR+1)), style.Justify(style.Center), style.Align(style.Center)).
+	b := ui.ButtonBase().Group().Style(style.Width(ctlM), style.Height(ctlM), style.NoShrink(true), style.Radius(p.r(ctlR+1)), style.Justify(style.Center), style.Align(style.Center),
+		style.Hover(style.Background(p.hair2)), style.Pressed(style.Background(p.hair))).
 		Label(label).Tooltip(label + " · Esc")
-	col := p.mute
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Pressed() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hair)
-		col = p.ink
-	} else if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hair2)
-		col = p.ink
-	}
 	return b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(glyph).Style(style.FontSize(size), style.TextColor(col))
+		ui.Text(glyph).Style(style.FontSize(size), style.TextColor(p.mute), style.GroupHover(style.TextColor(p.ink)), style.GroupPressed(style.TextColor(p.ink)))
 	})
 }
 
@@ -1023,14 +1181,14 @@ func splitRate(b int64) (string, string) {
 
 // toggle is a switch, 36×20 as the toolkit's; bigToggle is the one that
 // takes over, beside the big word for the state, 44×26.
-func toggle(p *pal, on *bool) ui.Element {
+func toggle(p *pal, on *ui.Signal[bool]) ui.Element {
 	if optTV { // a TV's settings: larger, and still ringed by the remote's focus
 		return switchOf(p, on, 48, 28)
 	}
 	return switchOf(p, on, 36, 20)
 }
 
-func bigToggle(p *pal, on *bool) ui.Element { return switchOf(p, on, 44, 26) }
+func bigToggle(p *pal, on *ui.Signal[bool]) ui.Element { return switchOf(p, on, 44, 26) }
 
 // switchOf is a switch w×h DIPs: a pill whose white knob slides to the
 // end on a fill of the theme color, as the toolkit's; or, in a skin with
@@ -1038,44 +1196,54 @@ func bigToggle(p *pal, on *bool) ui.Element { return switchOf(p, on, 44, 26) }
 // color when on. Off, the pill is the ink at 2:1 on the paper, in every
 // skin: the toolkit's off is its hairline's color, which a pale skin draws
 // so faint that the white knob all but vanishes into the paper.
-func switchOf(p *pal, on *bool, w, h float32) ui.Element {
-	var target float32
-	if *on {
-		target = 1
-	}
+func switchOf(p *pal, on *ui.Signal[bool], w, h float32) ui.Element {
 	sw := ui.SwitchBase(on).Style(style.Width(w), style.Height(h))
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-	return switchFace(sw, p, sw.Animate("knob", target, 140*time.Millisecond), false)
+	knob := ui.AnimateTo(func() float32 {
+		if on.Get() {
+			return 1
+		}
+		return 0
+	}, ui.Animation{Duration: 140 * time.Millisecond})
+	return switchFace(sw, p, knob.Get, false)
 }
 
-// switchFace draws a switch on e, its knob at pos (0 off, 1 on): the look
-// of switchOf, which the phone's switch rows share (phoneSwitchMark). A
-// dim switch (one that cannot be changed) draws in the hairlines.
-func switchFace(e ui.Element, p *pal, pos float32, dim bool) ui.Element {
+// switchFace draws a switch on e, its knob at pos (0 off, 1 on), which it
+// follows: the look of switchOf, which the phone's switch rows share
+// (phoneSwitchMark). A dim switch (one that cannot be changed) draws in
+// the hairlines.
+func switchFace(e ui.Element, p *pal, pos func() float32, dim bool) ui.Element {
+	ui.Effect(func() {
+		pos()
+		e.Repaint()
+	})
 	if p.console {
-		e.BorderWidth(1).BorderColor(p.hair)
-		if pos > .5 && !dim {
-			e.BorderColor(p.accentLine)
-		}
+		e.Style(style.BorderWidth(1), style.BorderColor(func() style.Color {
+			if pos() > .5 && !dim {
+				return p.accentLine
+			}
+			return p.hair
+		}))
 		on := p.accent
 		if dim {
 			on = p.hair
 		}
 		return e.Draw(func(pt *ui.Painter, r ui.Rect) {
+			at := ui.Untrack(pos)
 			in := r.H / 5
 			d := r.H - 2*in
-			pt.Fill(ui.Rect{X: r.X + in + pos*(r.W-d-2*in), Y: r.Y + in, W: d, H: d}, p.mute.Mix(on, pos), 0)
+			pt.Fill(ui.Rect{X: r.X + in + at*(r.W-d-2*in), Y: r.Y + in, W: d, H: d}, p.mute.Mix(on, at), 0)
 		})
 	}
 	off, on := toContrast(p.ink, p.paper, 2).Over(p.paper), p.accent
 	if dim {
 		off, on = p.hair2, p.hair
 	}
-	e.Radius(9999).Background(off.Mix(on, pos))
+	e.Style(style.Radius(9999), style.Background(func() style.Color { return off.Mix(on, pos()) }))
 	return e.Draw(func(pt *ui.Painter, r ui.Rect) {
+		at := ui.Untrack(pos)
 		in := float32(2)
 		d := r.H - 2*in
-		knob := ui.Rect{X: r.X + in + pos*(r.W-r.H), Y: r.Y + in, W: d, H: d}
+		knob := ui.Rect{X: r.X + in + at*(r.W-r.H), Y: r.Y + in, W: d, H: d}
 		pt.Shadow(knob, d/2, 0, 1, 3, 0, style.RGBA(0, 0, 0, .25))
 		pt.Fill(knob, style.RGB(255, 255, 255), d/2)
 	})
@@ -1092,7 +1260,6 @@ func failTag(p *pal, text string, size float32) ui.Element {
 	}
 	e := ui.Row().Style(style.Padding(1, 5), style.NoShrink(true), style.Background(p.signal))
 	e.Children(func() {
-		// TODO(mygo 1.0): .TextColor(on) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		p.word(text).Style(style.FontSize(size), style.FontWeight(700), style.TextColor(on), style.NoWrap(true))
 	})
 	return e
@@ -1186,7 +1353,7 @@ func ago(t time.Time) string {
 // ---- Lookups ----
 
 func (u *UI) node(name string) (NodeView, bool) {
-	for _, n := range u.snap.Nodes {
+	for _, n := range u.snap.Get().Nodes {
 		if n.Name == name {
 			return n, true
 		}
@@ -1194,8 +1361,11 @@ func (u *UI) node(name string) (NodeView, bool) {
 	return NodeView{}, false
 }
 
-func (u *UI) route(id string) RouteView {
-	for _, r := range u.snap.Routes {
+func (u *UI) route(id string) RouteView { return u.snap.Get().route(id) }
+
+// route is group id as s shows it, or the zero RouteView.
+func (s Snapshot) route(id string) RouteView {
+	for _, r := range s.Routes {
 		if r.ID == id {
 			return r
 		}
@@ -1204,7 +1374,7 @@ func (u *UI) route(id string) RouteView {
 }
 
 func (u *UI) providerName(id string) string {
-	for _, pv := range u.snap.Providers {
+	for _, pv := range u.snap.Get().Providers {
 		if pv.ID == id {
 			return pv.Name
 		}
@@ -1217,19 +1387,19 @@ func (u *UI) providerName(id string) string {
 // history the graph draws. It does not ask whether bowel has taken over:
 // an application pointed at the mixed port passes traffic either way.
 func (u *UI) trafficSeen() bool {
-	return u.tick.Active > 0 || len(u.tick.Events) > 0 || len(u.act.conns) > 0 || u.home.moved()
+	return u.tick.Get().Active > 0 || len(u.tick.Get().Events) > 0 || len(u.act.conns) > 0 || u.home.moved()
 }
 
 // active says whether a route carries traffic in the current mode.
 func (u *UI) active(id string) bool {
-	return u.snap.Takeover.On && u.inMode(id)
+	return u.snap.Get().Takeover.On && u.inMode(id)
 }
 
 // inMode says whether the mode lets route id carry traffic, taken over or
 // not: the lists dim only the groups the mode leaves out, so that they
 // stay readable, and can be set up, before anything is taken over.
 func (u *UI) inMode(id string) bool {
-	switch u.snap.Mode {
+	switch u.snap.Get().Mode {
 	case "global":
 		return id == "default"
 	case "direct":
@@ -1250,7 +1420,6 @@ func nodeFlag(n NodeView) string {
 // name's text (size) sitting on its baseline, as a small picture in a line
 // of text does.
 func flagged(p *pal, n NodeView, size float32, name func()) ui.Element {
-	// TODO(mygo 1.0): .Gap(round(size * .34)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Row().Style(style.Gap(round(size*.34)), style.Align(style.Baseline)).Children(func() {
 		flagBadge(p, nodeFlag(n), round(size*.8))
 		name()
@@ -1277,7 +1446,8 @@ func flagBadge(p *pal, flag string, d float32) ui.Element {
 		default:
 			pt.Fill(r, p.hair2, rad)
 			span := ui.Span{Text: cc, Style: style.Of(style.FontSize(d*.4), style.FontWeight(700), style.TextColor(p.ink2))}
-			tw, th := pt.MeasureText(0, span)
+			l := pt.ShapeText(cc, span.Style, 0)
+			tw, th := l.Width, l.Height
 			pt.RichText(r.X+(r.W-tw)/2, r.Y+(r.H-th)/2, 0, span)
 		}
 		pt.Border(r, p.ink.Alpha(.12), .75, rad)
@@ -1364,17 +1534,14 @@ func tag(p *pal, text string, col style.Color) ui.Element {
 	fg := col
 	switch p.tags {
 	case "solid":
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(col)
+		b.Style(style.Background(col))
 		if fg = p.paper; contrast(p.ink, col) > contrast(fg, col) {
 			fg = p.ink
 		}
 	case "outline":
-		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-		b.Border(1, col.Alpha(.6))
+		b.Style(style.BorderWidth(1), style.BorderColor(col.Alpha(.6)))
 	default:
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(col.Alpha(.12))
+		b.Style(style.Background(col.Alpha(.12)))
 	}
 	b.Children(func() {
 		p.word(text).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(fg), style.NoWrap(true))
@@ -1414,14 +1581,23 @@ func (p *pal) word(s string) ui.Element {
 	return e
 }
 
+// wordOf is word for text that changes: get, followed.
+func (p *pal) wordOf(get func() string) ui.Element {
+	e := p.lab(ui.Text(func() string { return p.cap(get()) }))
+	if p.caps {
+		e.Label(get)
+	}
+	return e
+}
+
 // lab sets e, a short label, in p's label face, spaced a little where it
 // is in capitals. Set a letter spacing of the label's own after it.
 func (p *pal) lab(e ui.Element) ui.Element {
 	if p.label != "" {
-		e.Font(p.label)
+		e.Style(style.Font(p.label))
 	}
 	if p.caps {
-		e.LetterSpacing(.6)
+		e.Style(style.LetterSpacing(.6))
 	}
 	return e
 }

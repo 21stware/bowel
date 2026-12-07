@@ -169,35 +169,6 @@ func (u *UI) clearRuleDraft() {
 	r.editing, r.editErr, r.added = "", "", ""
 }
 
-// changeRouting changes route groups as setOpt changes an option, at once
-// on the page and then in the app, from the main window.
-func (u *UI) changeRouting(fn func(*settings.Settings), after func()) {
-	next := u.shownSettings().Clone()
-	fn(&next)
-	u.set.over = &next
-	u.set.seq++
-	if u.app == nil {
-		return
-	}
-	seq := u.set.seq
-	go func() {
-		err := u.app.updateSettings(fn)
-		if err == nil && after != nil {
-			after()
-		}
-		saved := u.app.settings.Get()
-		u.win.Update(func() {
-			u.snap.Settings = saved
-			if u.set.seq == seq {
-				u.set.over = nil
-			}
-			if err != nil {
-				u.toasts = append(u.toasts, err.Error())
-			}
-		})
-	}()
-}
-
 // setRule puts r in the rules, or takes it out, and closes the connections
 // it matches that go elsewhere, so that the change shows.
 func (u *UI) setRule(r routes.UserRule, removed bool) {

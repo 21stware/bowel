@@ -163,14 +163,6 @@ func (s *settingsUI) field(key string) *optField {
 	return f
 }
 
-// shown is the settings the page shows.
-func (u *UI) shownSettings() settings.Settings {
-	if u.set.over != nil {
-		return *u.set.over
-	}
-	return u.snap.Settings
-}
-
 // setOpt changes an option: at once on the page, and in the app. When the
 // app is done the page shows the settings as saved, kept or not.
 func (u *UI) setOpt(fn func(*settings.Settings)) { u.setOptThen(fn, nil) }
@@ -335,10 +327,6 @@ type settingsSection struct {
 }
 
 func (sec settingsSection) name() string { return i18n.T(sec.zh, sec.en) }
-
-func icon(shapes string) *ui.SVG {
-	return ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">` + shapes + `</svg>`))
-}
 
 // settingsSections is filled in init: its bodies reach the window that
 // lists it, which a variable's initializer may not.
@@ -2014,5 +2002,44 @@ func (u *UI) optAction(p *pal, key, label, done string, run func() error) {
 				}
 			})
 		}()
+	})
+}
+
+// settingsPage is the settings as a page of the main window, on an
+// Android tablet or a phone turned wide, where they have no window of
+// their own: the settings window's sidebar of sections and its pane, as
+// a list and its detail, which a wide screen has room for side by side.
+func (u *UI) settingsPage(p *pal) {
+	c := ui.Current()
+	for _, m := range u.set.toasts {
+		c.Toast(m)
+	}
+	u.set.toasts = nil
+	sec := u.settingsSection()
+	words := searchWords(u.set.query)
+	title, scroll := sec.name(), sec.id
+	if len(words) > 0 {
+		title, scroll = i18n.T("搜索", "Search"), "search"
+	}
+	ui.Row().Key("settings-page").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		u.settingsSidebar(p)
+		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+			ui.Row().Style(style.Height(56), style.NoShrink(true), style.Padding(0, 26), style.Gap(12), style.Align(style.Center)).Children(func() {
+				disp(ui.Text(title), p).Style(style.FontSize(textSection), style.FontWeight(700), style.TextColor(p.ink), style.Grow(1))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+				if busy := u.pending("settings"); busy {
+					shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.mute)), busy, p)
+				}
+			})
+			ui.ScrollView().Key("set:"+scroll).Style(style.Grow(1), style.Padding(0, 26, 24, 26)).Children(func() {
+				if len(words) > 0 {
+					u.searchResults(p, words)
+					return
+				}
+				optLit = u.set.lighting(sec.id)
+				defer func() { optLit = nil }()
+				ui.Column().Children(func() { sec.body(u, p, u.shownSettings()) })
+			})
+		})
 	})
 }

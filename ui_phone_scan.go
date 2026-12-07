@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // 安卓上的扫码：桌面在对话框里读摄像头的画面（qr.OpenCamera），安卓没有

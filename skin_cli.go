@@ -225,7 +225,7 @@ func skinRender(dir string, flags map[string]string, out io.Writer) error {
 				}
 			}
 		})
-	}, w, h, ui.TesterOptions{Dark: dark, Now: time.Unix(0, 0)})
+	}, float32(w), float32(h), ui.TesterOptions{Dark: dark, Now: time.Unix(0, 0)})
 	tt.SetScale(float32(scale))
 	tt.Frame()
 	return savePNG(dest, tt.Image(), out, fmt.Sprintf("%s: %s %s %dx%d at %gx\n", dest, pk.ID, surface, w, h, scale))
@@ -271,10 +271,12 @@ func renderApp(dir, id string, mapOpen, dark bool, lang string, w, h int, scale 
 	demoNow, uiNow = at, at
 
 	u := fixtureUI()
-	u.snap.Settings = settings.Defaults.Clone()
-	skinPick(&u.snap.Settings, id)
-	u.snap.Settings.Appearance = map[bool]string{false: "light", true: "dark"}[dark]
-	tt := ui.NewTesterWith(u.view, w, h, ui.TesterOptions{Dark: dark, Now: time.Unix(0, 0),
+	u.editSnap(func(s *Snapshot) {
+		s.Settings = settings.Defaults.Clone()
+		skinPick(&s.Settings, id)
+		s.Settings.Appearance = map[bool]string{false: "light", true: "dark"}[dark]
+	})
+	tt := ui.NewTesterWith(u.view, float32(w), float32(h), ui.TesterOptions{Dark: dark, Now: time.Unix(0, 0),
 		Preferences: ui.Preferences{ReduceMotion: true}})
 	tt.SetScale(scale)
 	tt.Advance(time.Second)

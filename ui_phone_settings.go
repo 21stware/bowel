@@ -109,18 +109,6 @@ func phoneBtnSmall(p *pal, label string) ui.Element {
 	})
 }
 
-// dialogW 是对话框内容的宽：桌面是 w；手机上不超过屏幕宽减去对话框的
-// 边距，免得伸出屏幕。
-func dialogW(w float32) float32 {
-	c := ui.Current()
-	if !onPhone() {
-		return w
-	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	sw, _ := c.Size()
-	return max(200, min(w, sw-2*phoneX-48))
-}
-
 // phoneSheets 是各个面板开着没有，按 key 记；只在主线程读写。
 var phoneSheets = map[string]*bool{}
 
