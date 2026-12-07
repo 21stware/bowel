@@ -1,6 +1,6 @@
-# mygo v1.0.0-beta.3 + Bowel 的补丁
+# mygo v1.0.0-beta.4 + Bowel 的补丁
 
-原样拷自 `github.com/egoist/mygo@v1.0.0-beta.3`（7ad1896ab），只改下面这些（go.mod 里 replace 到这里）。上游误提交的三个测试二进制 `ui.test`、`mygo.test`、`text.test`（共 63 MB）没拷。升级 mygo 时把这些补丁带过去，或者等它们进了上游再去掉 replace。
+原样拷自 `github.com/egoist/mygo@v1.0.0-beta.4`（12323e499），只改下面这些（go.mod 里 replace 到这里）。上游误提交的三个测试二进制 `ui.test`、`mygo.test`、`text.test`（共 63 MB）没拷。升级 mygo 时把这些补丁带过去，或者等它们进了上游再去掉 replace。
 
 0.11.1 上的「着色器超出 60 个 varying 时 PACKED 重链」已由上游 #2689 收进 1.0（着色器正好 60 个），不再带。
 
