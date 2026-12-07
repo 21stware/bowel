@@ -13,6 +13,7 @@
 | internal/text/paint_android.go | `paintWeight`：安卓上字重比要求的重一级，到粗体为止（400→500、500→600、600/650→700，700 及以上不变） | 桌面字重在手机/电视的 Roboto 上发虚发灰；只改安卓的 Paint 引擎，桌面不变（统一字重，pilot 会话加） |
 | internal/text/shadow.go (+_test) | σ≥3 的文字阴影用三遍盒式模糊 | 大阴影高斯模糊每字 ~11ms → 0.6ms |
 | internal/mobile/android/app/src/main/res/values-v31/themes.xml | Android 12+ 的系统启动画面不放图标（`windowSplashScreenAnimatedIcon` 透明），只留背景色 | 系统默认在冷启动时把 app 图标放在中间，接着 Bowel 自己的开场（线条 logo）又画一遍，像闪了两次（pilot 会话加） |
+| internal/gpu/gl/egl_android.go, ui/gpu_android.go | 安卓 EGL 选能在交换后保留缓冲的配置（`EGL_SWAP_BEHAVIOR_PRESERVED_BIT`，没有就退回任意配置），surface 上设 `EGL_BUFFER_PRESERVED`，`Window.Preserved` 说明是否生效；生效时 `windowRenderer` 打开 `gl.Renderer.Partial`，每个新 surface 都 Invalidate，帧只重画变化区域（与 Linux 的 GtkGLArea 相同的路径）。`MYGO_PARTIAL=0` 仍可关 | 原来安卓上有变化就整屏重画：Mali-G52 电视按一次方向键整屏一帧 GPU 约 66–105 ms；之后焦点左右移动一帧约 24 ms、页签约 2 ms（电视性能，mygo-android 会话加）。1.0 自己也有只画局部（#2924），两者叠起来对不对由上游 PR 核对 |
 
 ## 还没搬过来的（0.11.1 副本里有，1.0 引擎上要重写）
 
