@@ -543,3 +543,72 @@ func TestSpatialFocusNearerRowInBeam(t *testing.T) {
 		}
 	}
 }
+
+// TestSpatialFocusTie checks that of two elements as near, the buttons
+// over and under the middle of the one beside them, the first in the page
+// takes the focus, wherever layout's rounding put them: Right from the
+// one beside them, and as the one with the focus goes away.
+func TestSpatialFocusTie(t *testing.T) {
+	clicked := ""
+	for i := range 40 {
+		top, h := float32(i)*0.37, 23+float32(i%7)*0.29
+		shown := NewSignal(true)
+		tt := spatialTester(func() {
+			Row().Style(style.Gap(10), style.Padding(top, 0, 0, 0)).Children(func() {
+				Show(shown, func() { tile("Sort", &clicked, style.Height(2*h+7.3)) })
+				Column().Style(style.Gap(7.3)).Children(func() {
+					tile("Up", &clicked, style.Height(h))
+					tile("Down", &clicked, style.Height(h))
+				})
+			})
+		}, 600, 400)
+		if got := focusedOf(tt, "Sort", "Up", "Down"); got != "Sort" {
+			t.Fatalf("top %v: shown with the focus on %q, want Sort", top, got)
+		}
+		tt.Key(0, KeyRight)
+		if got := focusedOf(tt, "Sort", "Up", "Down"); got != "Up" {
+			t.Errorf("top %v, height %v: Right went to %q, want Up", top, h, got)
+		}
+		tt.Key(0, KeyLeft)
+		shown.Set(false)
+		tt.Frame()
+		if got := focusedOf(tt, "Sort", "Up", "Down"); got != "Up" {
+			t.Errorf("top %v, height %v: Sort gone, the focus went to %q, want Up", top, h, got)
+		}
+	}
+}
+
+// TestSpatialFocusTouching checks that an element ending where another
+// starts, the way of the arrow, is not wholly nearer than it, wherever
+// layout's rounding put the two: Right from a tall button goes to the one
+// in line with it over the small one at its top corner that ends where it
+// starts.
+func TestSpatialFocusTouching(t *testing.T) {
+	clicked := ""
+	for i := range 40 {
+		off := float32(i) * 0.37
+		h1, h2 := 3+float32(i%11)*0.173, 10+float32(i%7)*0.29
+		tt := spatialTester(func() {
+			Row().Style(style.Padding(off, 0, 0, off)).Children(func() {
+				tile("Src", &clicked, style.Width(20), style.Height(260))
+				Column().Children(func() {
+					Row().Children(func() {
+						Box().Style(style.Width(h1))
+						tile("A", &clicked, style.Width(h2))
+					})
+					Row().Children(func() {
+						Box().Style(style.Width(h1 + h2))
+						tile("B", &clicked, style.Width(20), style.Height(180))
+					})
+				})
+			})
+		}, 600, 400)
+		if got := focusedOf(tt, "Src", "A", "B"); got != "Src" {
+			t.Fatalf("offset %v: shown with the focus on %q, want Src", off, got)
+		}
+		tt.Key(0, KeyRight)
+		if got := focusedOf(tt, "Src", "A", "B"); got != "B" {
+			t.Errorf("offset %v, A %v wide: Right went to %q, want B", off, h2, got)
+		}
+	}
+}
