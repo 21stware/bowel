@@ -137,19 +137,22 @@ func (u *UI) phoneRoutesExpanded(p *pal, w float32) {
 	coming := motion
 	coming.Delay = 50 * time.Millisecond
 	ui.Box().Key("routes-x").Style(style.Width(style.Fill), style.Height(style.Fill), style.Overflow(style.Clip)).Children(func() {
-		ui.Column().Key("list-view").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill),
-			style.Y(func() float32 { return -40 * t.Get() })).
-			Style(ui.LiveOpacity(func() float32 { v := 1 - t.Get(); return v * v })).
-			IgnoreInput(chosen).AccessHidden(chosen).
-			Children(func() {
-				u.detailHead(p, "routes", i18n.T("分组策略", "Route groups"), func() {
-					detailTitle(p, i18n.T("按顺序匹配", "Matched in order"))
-				}, nil)
-				// The groups' whole management, in place: every group, those
-				// only other groups use apart, new and reorder; a group shows
-				// here (phoneGroupInPlace). The settings' list.
-				u.routesPhoneList(p)
-			})
+		// Gone up and faded, the list is gone, its controls with it.
+		ui.Show(func() bool { return t.Get() < .999 }, func() {
+			ui.Column().Key("list-view").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill),
+				style.Y(func() float32 { return -40 * t.Get() })).
+				Style(ui.LiveOpacity(func() float32 { v := 1 - t.Get(); return v * v })).
+				IgnoreInput(chosen).AccessHidden(chosen).
+				Children(func() {
+					u.detailHead(p, "routes", i18n.T("分组策略", "Route groups"), func() {
+						detailTitle(p, i18n.T("按顺序匹配", "Matched in order"))
+					}, nil)
+					// The groups' whole management, in place: every group, those
+					// only other groups use apart, new and reorder; a group shows
+					// here (phoneGroupInPlace). The settings' list.
+					u.routesPhoneList(p)
+				})
+		})
 		ui.Show(chosen, func() {
 			ui.Column().Key("group-view").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(p.sheet),
 				style.Enter(style.Opacity(0), style.Y(12)), style.Exit(style.Opacity(0)),
@@ -185,9 +188,11 @@ func (u *UI) phoneGroupStrip(p *pal, sel func() string) {
 	const chipRoom = float32(ctlTouch-ctlTouchFace) / 2
 	ui.Column().Key("group-strip").Style(style.NoShrink(true), style.Gap(8-chipRoom), style.Padding(16, 0, 10-chipRoom, 0), style.BorderColor(p.hair), style.Background(p.paper), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Row().Style(style.Padding(0, phoneX), style.Align(style.Center), style.Gap(2)).Children(func() {
-			label := i18n.T("返回分组列表", "Back to the groups")
-			if u.phone.groupDirect { // as the group was opened
-				label = i18n.T("返回主控", "Back to Control")
+			label := func() string {
+				if u.phone.groupDirect.Get() { // as the group was opened
+					return i18n.T("返回主控", "Back to Control")
+				}
+				return i18n.T("返回分组列表", "Back to the groups")
 			}
 			ui.ButtonBase().Key("group-back").Style(style.Width(backW), style.Height(backW), style.Margin(-14, 0, -14, -backPull), style.Radius(p.r(backW/2)), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
 				style.Pressed(style.Background(p.hair2))).Label(label).OnClick(u.phoneEscape).
@@ -217,7 +222,7 @@ func (u *UI) phoneGroupStrip(p *pal, sel func() string) {
 					})
 				}
 				chip("all", i18n.T("全部", "All"), style.Color{}, func() {
-					u.phone.groupDirect = false
+					u.phone.groupDirect.Set(false)
 					u.phoneSetGroup("")
 				})
 				// The groups are those of the settings, made anew as they

@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -49,7 +50,7 @@ func (u *UI) phoneOpenCell(id, sub string) {
 	u.phoneExpand(id)
 	if id == "routes" && sub != "" {
 		u.phoneSetGroup(sub)
-		u.phone.groupDirect = true
+		u.phone.groupDirect.Set(true)
 	}
 }
 
@@ -61,7 +62,7 @@ func (u *UI) phoneExpand(id string) {
 	u.phoneSetGroup("")
 	u.phone.row.Set("")
 	u.phone.dragging.Set(false)
-	u.phone.groupDirect = false
+	u.phone.groupDirect.Set(false)
 	u.phoneSetCell(id)
 }
 
@@ -195,12 +196,13 @@ func phoneBoardN(w, h float32, open string, groups int) map[string]ui.Rect {
 	return out
 }
 
-// phoneBoardSize is the board's size: the scroll's it is in, the window
-// less the tabs before that is laid out, and at least 540 tall: short (the
-// keyboard up, a small screen), it scrolls rather than squeezing the cells.
-func phoneBoardSize(sc ui.Element) (float32, float32) {
+// phoneBoardSize is the board's size: the scroll's it is in (sc, its
+// Size), the window less the tabs before that is laid out, and at least
+// 540 tall: short (the keyboard up, a small screen), it scrolls rather
+// than squeezing the cells.
+func phoneBoardSize(sc ui.Reader[ui.Size]) (float32, float32) {
 	c := ui.Current()
-	view := sc.Size().Get()
+	view := sc.Get()
 	w, h := view.Width, view.Height
 	if w <= 0 {
 		w = c.Size().Get().Width
@@ -224,8 +226,9 @@ func (u *UI) phoneBoardGroups() int {
 // the sheets of the state and of the group over it.
 func (u *UI) homePhone(p *pal) {
 	sc := ui.ScrollView().Key("home-phone").Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
+	scSize := sc.Size()
 	size := ui.NewMemo(func() ui.Size {
-		w, h := phoneBoardSize(sc)
+		w, h := phoneBoardSize(scSize)
 		return ui.Size{Width: w, Height: h}
 	})
 	groups := ui.NewMemo(u.phoneBoardGroups)
@@ -256,8 +259,8 @@ type phoneCellView struct {
 }
 
 // phoneCell is cell id's box on the board, at its place with the cell
-// open: it moves there on the desktop's motion, and its view crosses over
-// as it changes.
+// open: it moves there on cellMove, and its view crosses over as it
+// changes.
 func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 	open := u.home.x
 	place := func() ui.Rect { return at(id, open.Get()) }
@@ -278,13 +281,28 @@ func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 	box := ui.ButtonBase().Key("cell:"+id).Style(style.Position(style.Absolute), style.Overflow(style.Clip), style.Background(p.paper),
 		style.Left(func() float32 { return place().X }), style.Top(func() float32 { return place().Y }),
 		style.Width(func() float32 { return place().W }), style.Height(func() float32 { return place().H }),
-		ui.Animate(&ui.Transition{Animation: motion, Position: true, Size: true})).
-		Label(phoneCellName(id)).Disabled(func() bool { return !shut() }).
+		ui.Animate(&ui.Transition{Animation: cellMove, Position: true, Size: true})).
+		Label(phoneCellName(id)).
 		OnClick(func() {
-			if ui.Untrack(shut) {
+			switch {
+			case ui.Untrack(shut):
 				u.phoneExpand(id)
+			case id == "map" || id == "apps" || id == "hero":
+				// Open, a press where nothing in it answers puts it back,
+				// as the desktop's.
+				u.phoneFold()
 			}
 		})
+	// Open, the cell is a place, not a button: what is in it must reach
+	// assistive technology and take presses, which a button's insides, or
+	// a disabled one's, don't.
+	ui.Effect(func() {
+		if shut() {
+			box.Role(ui.RoleButton)
+		} else {
+			box.Role(ui.RoleRegion)
+		}
+	})
 	box.Children(func() {
 		ui.DynamicOn(view, func(cv phoneCellView) {
 			// The view going fades out quickly; the one coming opens as it
@@ -308,6 +326,13 @@ func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 		})
 	})
 }
+
+// cellMove is how a phone's cells move: a spring without bounce, critically
+// damped, of a period of 320 ms, which keeps within 5% of motion's curve
+// all the way. Turned back on its way, a cell goes back from where it
+// shows, as fast; on a curve the turn kept the curve's time, and a cell
+// nearly there jumped back.
+var cellMove = ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond}}
 
 // phoneCellNormal is what cell id shows on the board, at r's size.
 func (u *UI) phoneCellNormal(p *pal, id string, r ui.Rect) {
@@ -927,8 +952,9 @@ func (u *UI) phoneExitCard(p *pal) {
 // phoneHeroSheet chooses the group whose exit the home shows: the
 // desktop's menu on the group's name. It goes when there is no choice.
 func (u *UI) phoneHeroSheet(p *pal) {
-	ui.Watch(u.phoneHeroPicks, func(picks, _ bool) {
-		if !picks {
+	// It stays shut while there is no group to pick, asked open or not.
+	ui.Watch(func() bool { return u.phone.heroPick.Get() && !u.phoneHeroPicks() }, func(none, _ bool) {
+		if none {
 			u.phone.heroPick.Set(false)
 		}
 	})

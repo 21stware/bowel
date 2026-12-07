@@ -51,7 +51,7 @@ type phoneUI struct {
 	// groupDirect: the group open in 分组策略 came from 换节点 on the
 	// controls, not from the list, so back goes to the controls. Read in
 	// handlers only.
-	groupDirect bool
+	groupDirect *ui.Signal[bool]
 	// row is the row of 谁在用 or 刚刚 open in its place, its details
 	// under it ("app:<name>", "ev:<when>"), "" for none.
 	row *ui.Signal[string]
@@ -69,12 +69,13 @@ func newPhoneUI() phoneUI {
 		// No Transition: pages slide as the system's own do, which mygo's
 		// Router picks by platform: Android's activity transition and
 		// predictive back, iOS's navigation push.
-		router:     ui.NewRouter("/"),
-		heroPick:   ui.NewSignal(false),
-		modePick:   ui.NewSignal(false),
-		row:        ui.NewSignal(""),
-		dragging:   ui.NewSignal(false),
-		splashDone: ui.NewSignal(false),
+		router:      ui.NewRouter("/"),
+		heroPick:    ui.NewSignal(false),
+		modePick:    ui.NewSignal(false),
+		row:         ui.NewSignal(""),
+		dragging:    ui.NewSignal(false),
+		splashDone:  ui.NewSignal(false),
+		groupDirect: ui.NewSignal(false),
 	}
 }
 
@@ -118,7 +119,7 @@ func (u *UI) phoneEscape() {
 			return
 		}
 		// A group shown from the list goes back to the list first.
-		if h.x.Peek() == "routes" && u.home.sub.Peek() != "" && !u.phone.groupDirect {
+		if h.x.Peek() == "routes" && u.home.sub.Peek() != "" && !u.phone.groupDirect.Peek() {
 			u.phoneSetGroup("")
 			return
 		}
@@ -535,7 +536,8 @@ func phoneSheetOf(p *pal, open *ui.Signal[bool], title, sub func() string, need 
 				})
 				ui.ScrollView().Key("sheet-body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space5, 0)).Children(func() {
 					m := ui.Column().Key("sheet-measure").Style(style.NoShrink(true)).Children(body)
-					ui.Watch(func() float32 { return m.Size().Get().Height }, func(h, _ float32) {
+					ms := m.Size()
+					ui.Watch(func() float32 { return ms.Get().Height }, func(h, _ float32) {
 						if h > 0 {
 							measured = h
 						}

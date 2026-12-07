@@ -93,7 +93,7 @@ func TestPhoneBack(t *testing.T) {
 		t.Fatalf("back from a group of the list: open %q sub %q", u.home.x.Peek(), u.home.sub.Peek())
 	}
 	u.phoneEscape()
-	if u.home.x.Peek() != "" || u.home.x.Peek() != "" {
+	if u.home.x.Peek() != "" {
 		t.Fatalf("back left %q open (home.x %q)", u.home.x.Peek(), u.home.x.Peek())
 	}
 	u.page.Set("activity")
@@ -245,7 +245,7 @@ func TestPhoneHomeBoard(t *testing.T) {
 		tt.Advance(16 * time.Millisecond)
 	}
 	shot(t, tt, "phone-map-open")
-	if u.home.x.Peek() != "map" || u.home.x.Peek() != "map" {
+	if u.home.x.Peek() != "map" {
 		t.Fatalf("map not open: %q", u.home.x.Peek())
 	}
 	for _, c := range []struct{ text, id string }{{"分组策略", "routes"}, {"谁在用", "apps"}, {"刚刚", "events"}} {
@@ -274,7 +274,7 @@ func TestPhoneHomeBoard(t *testing.T) {
 	// Back folds it.
 	tt.Key(0, ui.KeyEscape)
 	phoneSettle(tt)
-	if u.home.x.Peek() != "" || u.home.x.Peek() != "" {
+	if u.home.x.Peek() != "" {
 		t.Fatalf("still open after back: %q", u.home.x.Peek())
 	}
 

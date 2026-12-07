@@ -229,9 +229,10 @@ func (u *UI) provDesk(p *pal) {
 			// it keeps a table's width and scrolls sideways instead.
 			ui.Show(func() bool { return railShown() && ui.Current().Size().Get().Width < 1100 }, func() {
 				sc := ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.Basis(0), style.MinWidth(0)).Key("main-x")
+				room := sc.Size()
 				sc.Children(func() {
 					// As wide as the room there is, when that is wide enough.
-					ui.Column().Style(style.Width(func() float32 { return max(provNarrowW, sc.Size().Get().Width) }), style.Height(style.Fill)).Children(func() {
+					ui.Column().Style(style.Width(func() float32 { return max(provNarrowW, room.Get().Width) }), style.Height(style.Fill)).Children(func() {
 						u.provDetail(p, cur)
 					})
 				})
