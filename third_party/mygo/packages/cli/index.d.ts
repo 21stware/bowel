@@ -401,7 +401,8 @@ export interface AndroidConfig {
   /**
    * The hosts of the app's https deep links, verified by Android, which reach
    * `App.OnOpenURL`: each serves `/.well-known/assetlinks.json` naming the
-   * app. `*.example.com` takes its subdomains.
+   * app. `*.example.com` takes its subdomains; `example.com/s` only that
+   * path, leaving the host's other pages to the browser.
    */
   appLinks?: string[];
   /** The launcher icon of Android 8.0 and later, which the launcher masks and moves. Without it, launchers show `icon` as it is. */
@@ -434,6 +435,13 @@ export interface AndroidConfig {
    * (LEANBACK_LAUNCHER), and needs no touchscreen.
    */
   tvBanner?: string;
+  /**
+   * The fully qualified name of the launcher's entry, for an app moving to
+   * MyGo from one whose launcher activity had another: launchers keep
+   * home-screen icons by it. The entry is then an activity-alias of
+   * MyGoActivity under this name, the only one the launcher shows.
+   */
+  launcherAlias?: string;
 }
 
 /** An icon of two layers. */
