@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image/color"
 	"os"
 	"strings"
 	"testing"
@@ -191,6 +192,67 @@ func TestTVShellPickByRemote(t *testing.T) {
 		t.Fatalf("back: pick %q, focus on %q", u.tvs().pick.Peek(), tvFocused(tt))
 	}
 }
+
+// TestTVFocusHasNoRing: the remote's focus on a card is its lift, with no
+// ring: the ring's reach is only the room a scroll keeps around it, a
+// card's width past it, where a ring crossed the page.
+func TestTVFocusHasNoRing(t *testing.T) {
+	asTV(t)
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
+	u := fixtureUI()
+	tt := ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{})
+	tt.Advance(time.Second)
+	tt.Frame()
+	name, r := tvFocusedBox(tt)
+	if name == "" {
+		t.Fatal("no focus")
+	}
+	img := tt.Image()
+	scale := float32(img.Bounds().Dx()) / 960
+	ring := 0
+	// Down the page from the card's foot, past where a ring at the reveal
+	// room would cross: the theme's focus color, not paper or shadow.
+	x := int((r.X + r.W + 8) * scale)
+	for y := int((r.Y + r.H) * scale); y < int((r.Y+r.H+tvRevealRoom+12)*scale) && y < img.Bounds().Dy(); y++ {
+		c := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
+		if int(c.G)-int(c.B) > 40 && int(c.G)-int(c.R) > 10 {
+			ring++
+		}
+	}
+	if ring > 0 {
+		t.Errorf("a ring around the focus at %v: %d pixels of it under its corner", r, ring)
+	}
+}
+
+// TestTVFocusOutlined: the focused card is outlined in the theme's ink,
+// which shows on a dark skin, where its lift's shadow does not.
+func TestTVFocusOutlined(t *testing.T) {
+	asTV(t)
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
+	for _, dark := range []bool{true, false} {
+		u := fixtureUI()
+		tt := ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: dark})
+		tt.Advance(time.Second)
+		tt.Frame()
+		name, r := tvFocusedBox(tt)
+		if name == "" {
+			t.Fatal("no focus")
+		}
+		img := tt.Image()
+		scale := float32(img.Bounds().Dx()) / 960
+		at := func(y float32) color.NRGBA {
+			return color.NRGBAModel.Convert(img.At(int((r.X+r.W/2)*scale), int(y*scale))).(color.NRGBA)
+		}
+		edge, paper := at(r.Y-1.5), at(r.Y-30)
+		if d := max(absDiff(edge.R, paper.R), absDiff(edge.G, paper.G), absDiff(edge.B, paper.B)); d < 120 {
+			t.Errorf("dark %v: above the focus %q at %v is %v, on paper %v: no outline", dark, name, r, edge, paper)
+		}
+	}
+}
+
+func absDiff(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
 
 // TestTVShellLook takes the TV's window as a TV shows it, dark and with
 // the remote's focus, at each stop of a walk: only with MOHO_SHOTS.

@@ -319,24 +319,28 @@ func tvSection(p *pal, label string) {
 	ui.Text(label).Style(style.FontSize(tvSmall), style.FontWeight(600), style.TextColor(p.mute), style.Padding(tvGap+12, 2, 10, 2))
 }
 
-// tvCard is a card the remote lands on: flat, rounded, pressed by OK. The
-// focus fills it with the theme's ink and turns its words to paper.
+// tvCard is a card the remote lands on: flat, rounded, pressed by OK, and
+// lifted by the focus (tvFocusRoom).
 func tvCard(key string, p *pal, label string) ui.Element {
 	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Radius(p.r(tvCardR)), style.Background(p.card), style.Padding(16, 20), style.Gap(4)).Label(label)
 	return tvFocusRoom(b, p)
 }
 
 // tvFocusRoom marks what the remote's focus may land on. The focus is
-// lifted off the page by a soft shadow of the ink, laid over its
-// neighbors: raised as a TV's focus is, without growing or moving.
+// outlined in the ink and lifted off the page by a soft shadow of it, laid
+// over its neighbors: raised as a TV's focus is, without growing or moving.
 // Nothing animates, so a press of the remote redraws in one frame only the
 // place the focus left and the one it reached, not the screen over the
 // frames of an animation, which a TV box's GPU draws slowly.
 func tvFocusRoom(b ui.Element, p *pal) ui.Element {
 	// The ring's reach is what a scroll keeps in view around the focus, so
-	// a row scrolled in isn't flush with the screen's edge.
-	b.FocusRingOffset(tvRevealRoom)
-	return b.Style(style.Focused(style.ZIndex(2), style.Shadow(style.BoxShadow{Y: 14, Blur: 36, Spread: -4, Color: tvLiftShade(p)})))
+	// a row scrolled in isn't flush with the screen's edge; the ring itself
+	// is not drawn, a card's width out from the card.
+	b.FocusRingOffset(tvRevealRoom).FocusRing(false)
+	// The ink's outline, 3 DIPs, shows where the lift's shadow does not:
+	// on a dark skin, whose paper is near black.
+	return b.Style(style.Focused(style.ZIndex(2), style.Shadow(style.BoxShadow{Spread: 3, Color: p.ink},
+		style.BoxShadow{Y: 14, Blur: 36, Spread: -4, Color: tvLiftShade(p)})))
 }
 
 // tvLiftShade is the shadow under the focus: the ink's own, deep enough
