@@ -102,6 +102,7 @@ func newUI(a *App) *UI {
 		drop:      newDropState(),
 		hero:      newHeroUI(),
 		act:       newActivityUI(),
+		phone:     newPhoneUI(),
 		quitOpen:  ui.NewSignal(false),
 		stateOpen: ui.NewSignal(false),
 		lockAsk:   ui.NewSignal(""),
