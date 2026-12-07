@@ -6,6 +6,7 @@
 
 | 文件 | 改了什么 | 为什么 |
 |---|---|---|
+| internal/mobile/sigsys_android.c | 库加载时装一个 SIGSYS 处理：seccomp 拦下的系统调用改成返回 ENOSYS（arm/arm64/x86/x86_64 设返回寄存器），别的 SIGSYS 交还原来的处理（debuggerd） | Go 第一次起子进程时调用 pidfd_open（os.checkPidfd），Android 12 以下 seccomp 不许、发 SIGSYS；可执行文件的 runtime 会忽略它（golang/go#69065），但 app 是共享库，runtime 不接管 SIGSYS，debuggerd 直接杀掉 app：Android 10 电视（armv7）一启动就崩（电视移植，tv 会话加） |
 
 ## 还没搬过来的（0.11.1 副本里有，1.0 引擎上要重写）
 
