@@ -46,7 +46,7 @@ func (u *UI) pinchCell(e ui.Element, id string) {
 			h.fold()
 			pp.done = true
 		case pp.scale >= pinchOpen && x != id:
-			u.openCell(id, "")
+			u.home.open(id, "")
 			pp.done = true
 		}
 	})

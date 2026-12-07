@@ -17,7 +17,7 @@ func TestTVDrawsNoMap(t *testing.T) {
 		var you bool
 		mapTrace = func(ui.Rect, []mapName) { you = true }
 		defer func() { mapTrace = nil }()
-		tt.Frame()
+		tt.Advance(100 * time.Millisecond) // the map paints again on a timer of its own (AnimationFrameRate)
 		return you, tt
 	}
 	if you, _ := drawn(); !you {

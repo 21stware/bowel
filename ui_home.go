@@ -120,8 +120,12 @@ func newHomeUI() homeUI {
 }
 
 // open opens cell x on group sub ("" for its first), with the node
-// picker's search and region cleared.
+// picker's search and region cleared; in one column, over the page where
+// it is scrolled to.
 func (h *homeUI) open(x, sub string) {
+	if h.layout().column && h.x.Peek() == "" {
+		h.colY.Set(h.colScroll.Y())
+	}
 	h.x.Set(x)
 	h.sub.Set(sub)
 	h.query.Set("")
@@ -584,7 +588,7 @@ func (u *UI) cell(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 	e.OnClick(func() {
 		switch {
 		case h.x.Peek() != id:
-			u.openCell(id, "")
+			u.home.open(id, "")
 		case id != "routes":
 			// Open, a press where nothing in it answers puts it back. The
 			// routes cell shows its list and a group side by side.
@@ -2841,21 +2845,11 @@ func (u *UI) routeRows(p *pal, w, h float32, short, phone bool) []routeRowItem {
 	return out
 }
 
-// openCell opens cell id on group sub ("" for its first), as clicking it
-// does; in one column, over the page where it is scrolled to.
-func (u *UI) openCell(id, sub string) {
-	h := &u.home
-	if h.layout().column && h.x.Peek() == "" {
-		h.colY.Set(h.colScroll.Y())
-	}
-	h.open(id, sub)
-}
-
 // devRow is the developer networks' row on the board: kept direct, before
 // every group; it opens the list, where they are at the top.
 func (u *UI) devRow(p *pal, r routeRowItem) {
 	b := ui.ButtonBase().Key("devnets").Style(style.Direction(style.Horizontal), style.Gap(10), style.Height(routeRowH), style.NoShrink(true), style.Align(style.Center)).
-		OnClick(func() { u.openCell("routes", "") })
+		OnClick(func() { u.home.open("routes", "") })
 	b.Children(func() {
 		u.shareBox("card:devnets", rowLine(p))
 		u.shareMark("devnets", func() ui.Element { return swatch(p.faint, 8).Style(style.NoShrink(true)) })
@@ -2873,7 +2867,7 @@ func (u *UI) devRow(p *pal, r routeRowItem) {
 // colors, how many, how many are down, and the way to all of them.
 func (u *UI) routesMore(p *pal, r routeRowItem) {
 	b := ui.ButtonBase().Key("routes-more").Style(style.Direction(style.Horizontal), style.Gap(8), style.Height(routeRowH), style.Align(style.Center)).Group().
-		OnClick(func() { u.openCell("routes", "") })
+		OnClick(func() { u.home.open("routes", "") })
 	b.Children(func() {
 		ui.Row().Style(style.Gap(3), style.NoShrink(true)).Children(func() {
 			for _, rid := range r.hidden {
@@ -2897,7 +2891,7 @@ func (u *UI) routeRow(p *pal, r routeRowItem) {
 			if r.opens {
 				sub = rid
 			}
-			u.openCell("routes", sub)
+			u.home.open("routes", sub)
 		})
 	if r.dim {
 		b.Style(ui.LiveOpacity(.35))

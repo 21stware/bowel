@@ -268,7 +268,7 @@ func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 		case o == "":
 			return phoneCellView{"normal", r.W, r.H}
 		case o == id:
-			return phoneCellView{"open", r.W, 0}
+			return phoneCellView{"open", r.W, r.H}
 		case r.W < at("map", o).W*.75:
 			return phoneCellView{"mini", 0, 0}
 		}
@@ -296,6 +296,10 @@ func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 				case "normal":
 					u.phoneCellNormal(p, id, ui.Rect{W: cv.w, H: cv.h})
 				case "open":
+					if id == "map" { // the map and 明细, one page (anaPhone)
+						u.anaCell(p, "expanded", ui.Rect{W: cv.w, H: cv.h})
+						return
+					}
 					u.phoneCellExpanded(p, id, cv.w)
 				default:
 					u.phoneStrip(p, id, cv.v)
@@ -309,7 +313,7 @@ func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 func (u *UI) phoneCellNormal(p *pal, id string, r ui.Rect) {
 	switch id {
 	case "map":
-		u.mapCell(p, "normal", ui.Rect{W: r.W, H: r.H})
+		u.anaCell(p, "normal", ui.Rect{W: r.W, H: r.H})
 	case "routes":
 		u.phoneRoutesNormal(p, r)
 	case "apps":
@@ -321,7 +325,7 @@ func (u *UI) phoneCellNormal(p *pal, id string, r ui.Rect) {
 	}
 }
 
-// phoneSpeedTrace, if set, sees where the map strip's speed was laid out.
+// phoneSpeedTrace, if set, sees where the map strip's speed is drawn.
 var phoneSpeedTrace func(r ui.Rect)
 
 // phoneMapSpeed is how fast traffic comes in now, on the phone's map strip
@@ -355,9 +359,6 @@ func (u *UI) phoneMapSpeed(p *pal, w, h float32, ground style.Color, avoid []ui.
 		Children(func() {
 			ui.Text(func() string { return "↓ " + fmtRate(u.tick.Get().Down) }).Style(style.FontSize(12), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
 		})
-	if phoneSpeedTrace != nil {
-		phoneSpeedTrace(best)
-	}
 	return best
 }
 

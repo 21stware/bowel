@@ -614,7 +614,12 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 			keepOff = append(keepOff, st)
 		}
 		if strip {
-			keepOff = append(keepOff, speed)
+			// The speed's place is the strip's; the rest is the window's.
+			sp := ui.Rect{X: r.X + speed.X, Y: r.Y + speed.Y, W: speed.W, H: speed.H}
+			if phoneSpeedTrace != nil {
+				phoneSpeedTrace(sp)
+			}
+			keepOff = append(keepOff, sp)
 		}
 		for rid, c := range cards {
 			keepOff = append(keepOff, c.card.LayoutBounds())

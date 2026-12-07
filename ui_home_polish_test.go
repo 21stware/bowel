@@ -259,7 +259,7 @@ func TestPadUprightColumn(t *testing.T) {
 		t.Fatalf("the column didn't scroll: %v", at)
 	}
 	// The map opens over the page and shuts back where it was.
-	u.home.x.Set("map")
+	u.home.open("map", "")
 	actPhoneSettle(tt)
 	if u.home.colScroll.Y() != at {
 		t.Errorf("opening the map scrolled the page: %v, was %v", u.home.colScroll.Y(), at)
@@ -267,7 +267,7 @@ func TestPadUprightColumn(t *testing.T) {
 	if !tt.HasText("洛杉矶") {
 		t.Errorf("the open map shows no places: %q", tt.Texts())
 	}
-	u.home.x.Set("")
+	u.home.fold()
 	actPhoneSettle(tt)
 	if u.home.colScroll.Y() != at {
 		t.Errorf("shutting the map moved the page: %v, was %v", u.home.colScroll.Y(), at)
