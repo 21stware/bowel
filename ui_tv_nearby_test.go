@@ -38,7 +38,6 @@ func tvNearOffer(u *UI, k nearbyAsk) {
 // the code to send here opens and closes by remote, the focus back on
 // its row.
 func TestTVNearby(t *testing.T) {
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
@@ -80,7 +79,6 @@ func TestTVNearby(t *testing.T) {
 // takes nothing; the remote reaches 接收, picks overwrite, accepts or
 // declines, and back declines.
 func TestTVNearbyAsk(t *testing.T) {
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })

@@ -113,7 +113,6 @@ func tvWalk(tt *ui.Tester, keys ...ui.Key) []string {
 // two rows), up comes back the same way to the pages along the top, and
 // left and right stay in a row.
 func TestTVShellRemote(t *testing.T) {
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
@@ -154,7 +153,6 @@ func TestTVShellRemote(t *testing.T) {
 // focus on the one in use; down and OK uses another; back closes the
 // list with the focus on the card again.
 func TestTVShellPickByRemote(t *testing.T) {
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
@@ -203,7 +201,6 @@ func TestTVShellLook(t *testing.T) {
 	if os.Getenv("MOHO_SHOTS") == "" {
 		t.Skip()
 	}
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
@@ -236,7 +233,6 @@ func TestTVShellLook(t *testing.T) {
 // focus on 关闭, in the TV's own dialog; back closes it, with the focus on
 // the row again.
 func TestTVShellPhoneCode(t *testing.T) {
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
@@ -262,7 +258,6 @@ func TestTVShellPhoneCode(t *testing.T) {
 // starting up) each go where they should: up then right from the
 // takeover is 活动, not 主页 again.
 func TestTVShellFastKeys(t *testing.T) {
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
@@ -282,7 +277,6 @@ func TestTVShellFastKeys(t *testing.T) {
 // is the pages along the top: the card's lift doesn't make the page
 // scroll first.
 func TestTVShellUpFromHero(t *testing.T) {
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })

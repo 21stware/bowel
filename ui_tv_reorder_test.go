@@ -24,7 +24,6 @@ func tvKeys(t *testing.T, tt *ui.Tester, want string, keys ...ui.Key) {
 // remote's focus on; setup runs on the UI before its first frame.
 func tvFullFixture(t *testing.T, page string, setup func(u *UI)) (*UI, *ui.Tester) {
 	t.Helper()
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })

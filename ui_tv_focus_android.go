@@ -11,7 +11,7 @@ import (
 
 // On a TV the remote drives the app: its arrows move the focus to the
 // nearest button that way, OK clicks it, and the ring is thick enough to
-// see from the sofa (tvRemote, tvSpatialFocus). The device module that
+// see from the sofa (tvRemote, SetSpatialFocus). The device module that
 // tells a TV comes up some time after the app is ready, so it is asked
 // until it answers, for up to half a minute.
 func init() {

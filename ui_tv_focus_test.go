@@ -7,22 +7,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// needsSpatial skips t until the vendored MyGo moves the focus by where
-// things are (Context.SetSpatialFocus), as a remote's arrows need.
-func needsSpatial(t testing.TB) {
-	t.Helper()
-	var c *ui.Context
-	if _, ok := any(c).(interface{ SetSpatialFocus(bool) }); !ok {
-		t.Skip("needs spatial focus (ui.Context.SetSpatialFocus) in the vendored MyGo")
-	}
-}
-
 // A rail of three pages beside two rows of content, as a TV shows it: the
 // left arrow back to the rail lands on the page shown (the tab list's
 // checked one), the right arrow goes into the content, and choosing a page
 // on the rail keeps the focus on it.
 func TestTVRailFocus(t *testing.T) {
-	needsSpatial(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
 	page := ui.NewSignal("settings")

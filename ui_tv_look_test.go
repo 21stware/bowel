@@ -13,7 +13,6 @@ import (
 // down to light and dark lands on the one set, and OK sets another; down
 // to the theme colors lands on the one set.
 func TestTVLook(t *testing.T) {
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })

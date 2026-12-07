@@ -118,7 +118,7 @@ func (u *UI) tvView(p *pal) {
 	c := ui.Current()
 	s := u.tvs()
 	s.c = c
-	tvSpatialFocus(c)
+	c.SetSpatialFocus(true) // the arrows move the focus by where things are, as a remote's do
 	// A page the TV has none of, as 设置's window on a desktop, is 主页.
 	ui.Watch(func() bool { return !tvHasPage(u.page.Get()) }, func(off, _ bool) {
 		if off {

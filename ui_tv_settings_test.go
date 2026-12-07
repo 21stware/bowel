@@ -13,7 +13,6 @@ import (
 // tvSetFixture is a TV's window on 设置 › 全部设置, the remote's focus on.
 func tvSetFixture(t *testing.T) (*UI, *ui.Tester) {
 	t.Helper()
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })

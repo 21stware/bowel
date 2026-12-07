@@ -11,27 +11,16 @@ import (
 // are, in the TV's own window (tvView) and on the navigation rail.
 var tvRemote atomic.Bool
 
-// tvSpatialFocus has the arrows of c's window move the focus by where
-// things are, as a remote's do, where the toolkit can (SetSpatialFocus).
-// It reports whether it could.
-func tvSpatialFocus(c *ui.Context) bool {
-	sp, ok := any(c).(interface{ SetSpatialFocus(bool) })
-	if ok {
-		sp.SetSpatialFocus(true)
-	}
-	return ok
-}
-
 // tvRailFocus keeps the remote's focus sensible on the navigation rail
 // (railFocus, called as the rail's items are made and each time the page
 // shown changes): the page changing while the focus is on the rail takes
 // the focus with it. The arrows go between the rail and the page by where
-// things are (tvSpatialFocus). It does nothing without a remote.
+// things are (SetSpatialFocus). It does nothing without a remote.
 func tvRailFocus(u *UI, items map[string]ui.Element, page string) {
 	if !tvRemote.Load() {
 		return
 	}
-	tvSpatialFocus(ui.Current())
+	ui.Current().SetSpatialFocus(true)
 	cur, ok := items[page]
 	if !ok {
 		return

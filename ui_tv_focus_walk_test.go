@@ -21,7 +21,6 @@ func tvFocused(tt *ui.Tester) string {
 // on 添加提供商 (not 设置, alone at the top right), down goes to the
 // buttons under it, along them, and back up into the box.
 func TestTVSetupRemote(t *testing.T) {
-	needsSpatial(t)
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
