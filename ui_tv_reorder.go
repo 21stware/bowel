@@ -32,9 +32,7 @@ func (u *UI) tvMoves(p *pal, key, name string, up, down func()) ui.Element {
 			break
 		}
 	}
-	// A hair below the row's middle: → from the row is then nearer ↑ than
-	// ↓, not a tie the spatial focus settles by rounding.
-	return ui.Column().Key("tv-moves:"+key).Style(style.Gap(2), style.NoShrink(true), style.Justify(style.Center), style.Padding(2, 0, 0, 0)).Children(func() {
+	return ui.Column().Key("tv-moves:"+key).Style(style.Gap(2), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
 		for i, mark := range []string{"↑", "↓"} {
 			on := moves[i] != nil
 			ink, edge := p.ink, p.hair
