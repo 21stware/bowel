@@ -21,6 +21,16 @@
       "NSCameraUsageDescription": "bowel 用摄像头扫描订阅或节点的二维码。"
     }
   },
+  "ios": {
+    "identifier": "com.oboo.bowel",
+    "infoPlist": {
+      "NSCameraUsageDescription": "bowel 用摄像头扫描订阅或节点的二维码。",
+      "NSLocalNetworkUsageDescription": "找到同一网络里的 Bowel，互相发送配置。",
+      "NSBonjourServices": [
+        "_bowel._tcp"
+      ]
+    }
+  },
   "android": {
     "adaptiveIcon": {
       "foreground": "assets/icon/android-foreground.png",
