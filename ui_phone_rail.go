@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // The navigation rail: Material 3's, down the left edge, where the window
@@ -32,19 +30,20 @@ const railW float32 = 80
 // which the TV's focus code finds it.
 func railKey(id string) string { return "rail:" + id }
 
-// railFocus, when set, is called each frame the rail is built, with its
-// items by id and the page shown: the TV's remote focus there (which item
-// to focus coming back from the page, the page to go into with right).
-// It is the TV's (tvRailFocus, ui_tv_focus.go), which does nothing where
-// the window has no spatial focus (a phone, a tablet).
-var railFocus func(c *ui.Context, u *UI, items map[string]ui.Element, page string) = tvRailFocus
+// railFocus, when set, is called as the rail's items are made and each
+// time the page shown changes, with its items by id and the page shown:
+// the TV's remote focus there (which item to focus coming back from the
+// page, the page to go into with right). It is the TV's (tvRailFocus,
+// ui_tv_focus.go), which does nothing where the window has no spatial
+// focus (a phone, a tablet).
+var railFocus func(u *UI, items map[string]ui.Element, page string) = tvRailFocus
 
 // railSelect shows page id, as a press on its item does or the remote's
 // OK on it: on the page shown, 主控 folds its cell open.
 func (u *UI) railSelect(id string) {
 	switch {
-	case u.page != id:
-		u.page = id
+	case u.page.Peek() != id:
+		u.page.Set(id)
 	case id == "home" && u.home.x != "":
 		u.home.x, u.home.sub = "", ""
 	}
@@ -54,10 +53,6 @@ func (u *UI) railSelect(id string) {
 // the system's buttons there (the safe area's left, which the window's root
 // keeps).
 func (u *UI) navRail(p *pal) {
-	page := u.page
-	if !phoneTabKnown(page) {
-		page = "home"
-	}
 	items := map[string]ui.Element{}
 	// The window's root keeps it inside the safe area already; on the
 	// paper, as the page, so the strip under the hole is of a piece with it.
@@ -65,10 +60,9 @@ func (u *UI) navRail(p *pal) {
 	rail.Children(func() {
 		u.railState(p)
 		ui.Box().Style(s.Height(6), s.NoShrink(true))
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for _, t := range phoneTabs {
+		for _, t := range phoneTabs { // the tabs are fixed
 			id := t.id
-			on := page == id
+			on := func() bool { return u.phoneTab() == id }
 			label := i18n.T(t.zh, t.en)
 			// Material 3's rail item: the indicator and the label under it,
 			// 56 high, as wide as the rail; so the four and the light fit a
@@ -79,40 +73,50 @@ func (u *UI) navRail(p *pal) {
 			items[id] = b
 		}
 	})
-	if railFocus != nil {
-		railFocus(u, items, page)
-	}
+	ui.Watch(u.phoneTab, func(page, _ string) {
+		if railFocus != nil {
+			railFocus(u, items, page)
+		}
+	})
 }
 
 // railState is the state light at the rail's top: the dot of how things
 // stand, and its word; a press opens the list the title bar's pill opens.
 func (u *UI) railState(p *pal) {
-	items := u.stateItems()
-	if len(items) == 0 && u.stateHad || u.quitOpen || u.lockAsk != "" || u.drop.open || u.link.open {
-		u.stateOpen = false
+	// The last issue gone, the list that showed it goes too; a dialog
+	// opened over it closes it (the drop's and the link's flags are read
+	// as they are when the others change: they are plain until their
+	// screen is ported).
+	ui.Watch(func() bool { return len(u.stateItems()) > 0 }, func(has, had bool) {
+		if had && !has {
+			u.stateOpen.Set(false)
+		}
+	})
+	ui.Watch(func() bool {
+		return u.quitOpen.Get() || u.lockAsk.Get() != "" || u.drop.open || u.link.open
+	}, func(v, _ bool) {
+		if v {
+			u.stateOpen.Set(false)
+		}
+	})
+	word := func() string {
+		snap := u.snap.Get()
+		return stateWord(snap.State, snap.Issue)
 	}
-	u.stateHad = len(items) > 0
-	word := stateWord(u.snap.State, u.snap.Issue)
-	b := ui.ButtonBase().Key("rail-state").Style(s.Direction(s.Vertical), s.Width(railW), s.MinHeight(44), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Gap(4)).
-		Label(i18n.T("查看状态", "See how things stand") + " · " + word).OnClick(func() { u.stateOpen = !u.stateOpen })
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() || u.stateOpen {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hair2)
-	}
+	b := ui.ButtonBase().Key("rail-state").Style(s.Direction(s.Vertical), s.Width(railW), s.MinHeight(44), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Gap(4),
+		s.Pressed(s.Background(p.hair2)), s.When(u.stateOpen.Get, s.Background(p.hair2))).
+		Label(func() string { return i18n.T("查看状态", "See how things stand") + " · " + word() }).
+		OnClick(func() { u.stateOpen.Set(!u.stateOpen.Peek()) })
 	b.Children(func() {
-		// TODO(mygo 1.0): .Background(u.stateColor(p)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Style(s.Width(10), s.Height(10), s.Radius(p.r(5)), s.Background(u.stateColor(p)))
+		ui.Box().Style(s.Width(10), s.Height(10), s.Radius(p.r(5)), s.Background(func() s.Color { return u.stateColor(p) }))
 		ui.Text(word).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.MaxWidth(railW-8), s.Ellipsis("…"))
 	})
 	// The list opens beside the light, over the page, as the pill's opens
-	// under it.
-	// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep u.stateOpen in a *ui.Signal and pass it
-	ui.PopoverBase(b, &u.stateOpen, func(panel ui.Element) {
-		panel.AttachTo(b, s.AnchorTopEnd, s.AnchorTopStart).Margin(0, 0, 0, 6)
-		u.stateList(p, panel, items)
-	}).Key("rail-state-why")
-
+	// under it; made as it opens, with the issues of then.
+	ui.PopoverBase(b, u.stateOpen, func(panel ui.Element) {
+		panel.Key("rail-state-why")
+		u.stateList(p, panel, ui.Untrack(u.stateItems))
+	}, ui.Placement{Side: ui.SideRight, Align: s.Start, Offset: 6})
 }
 
 // homeTab is in ui_phone.go: the settings call it.

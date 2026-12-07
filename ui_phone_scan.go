@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // 安卓上的扫码：桌面在对话框里读摄像头的画面（qr.OpenCamera），安卓没有
@@ -68,14 +66,14 @@ func (u *UI) provScanned(text string, err error) {
 			u.provQR(u.app.qrImageFile)
 		}
 	case errors.Is(err, droidscan.ErrNoCamera):
-		u.toasts = append(u.toasts, i18n.T("扫码要用相机：在系统设置里允许 Bowel 使用相机", "Scanning needs the camera: allow Bowel to use it in the system's settings"))
+		u.scanToast(i18n.T("扫码要用相机：在系统设置里允许 Bowel 使用相机", "Scanning needs the camera: allow Bowel to use it in the system's settings"))
 	case err != nil:
-		u.toasts = append(u.toasts, err.Error())
+		u.scanToast(err.Error())
 	case text == "":
 	default:
 		s, err := provider.FromQR([]string{text})
 		if err != nil {
-			u.toasts = append(u.toasts, err.Error())
+			u.scanToast(err.Error())
 			return
 		}
 		u.provQRRead(s)
@@ -103,4 +101,9 @@ func scanLook() droidscan.Look {
 		Settings:      i18n.T("去设置", "Open settings"),
 		Cancel:        i18n.T("取消", "Cancel"),
 	}
+}
+
+// scanToast shows msg as a toast, on the UI's thread.
+func (u *UI) scanToast(msg string) {
+	u.toasts.Update(func(m []string) []string { return append(m, msg) })
 }

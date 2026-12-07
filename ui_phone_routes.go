@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // 手机上的路由组：设置 → 路由组推进来的列表（/settings/routes），一行一个
@@ -31,10 +29,14 @@ func init() {
 		if err != nil {
 			id = r.Param("id")
 		}
-		r.Title(u.routesPhoneTitle(id))
-		if u.phoneShown(r) && u.home.sub != id {
-			u.openGroup(id)
-		}
+		r.Title(func() string { return u.routesPhoneTitle(id) })
+		// Each time it shows, back from a page over it too: its group is
+		// the one open, as it changes only when another was.
+		ui.Watch(func() bool { return u.phoneShown(r) }, func(shown, _ bool) {
+			if shown && u.home.sub != id {
+				u.openGroup(id)
+			}
+		})
 		u.routesPhoneDetail(p, id)
 	})
 }
@@ -48,173 +50,219 @@ func (u *UI) routesPhoneOpen(rid string) {
 
 // routesPhoneList 是路由组的列表：从上往下匹配的说明，开发者网络，一行一个
 // 路由组（颜色、名字、出口、延迟），其他流量在最后；底部是调整顺序和新建。
+// 调整顺序是这一页自己的：再推进来时不在调整。
 func (u *UI) routesPhoneList(p *pal) {
-	rest, other, hasOther := u.matchOrder()
-	inner := u.innerGroups()
-	imported := u.snap.Imported != nil
-	if !imported {
-		s := u.shownSettings()
-		u.routes.order = u.orderOf(s, routes.Build(s.Routing, s.Rules))
+	sorting := ui.NewSignal(false)
+	imported := func() bool { return u.snap.Get().Imported != nil }
+	sortingNow := func() bool { return sorting.Get() && !imported() }
+	rest := func() []RouteView {
+		rest, _, _ := u.matchOrder()
+		return rest
 	}
-	sorting := u.routes.phoneSort && !imported
 	ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 		ui.ScrollView().Key("phone-routes").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space4, 0)).Children(func() {
 			ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.routesTop(p) })
-			note := i18n.T("从上到下匹配：第一个有规则能认出这个连接的路由组决定它走哪里。", "Tried from the top down: the first group with a rule that knows a connection decides where it goes.")
-			if imported {
-				note = i18n.T("用的是这份配置自己的路由组，从上往下匹配。", "This config's own route groups are in use, tried top down.")
-			} else if sorting {
-				note = i18n.T("按 ↑ ↓ 调整顺序，改动马上生效。其他流量总在最后。", "Press ↑ ↓ to reorder; changes apply at once. Other traffic is always last.")
-			}
-			ui.Text(note).Style(style.FontSize(13), style.LineHeight(1.4), style.TextColor(p.mute), style.Padding(space2, phoneX, space2, phoneX))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if !imported && !sorting {
-				ui.Column().Style(style.Padding(0, space2)).Children(func() { u.devItem(p) })
-			}
-			order := u.shownSettings().Routing.GroupOrder()
-			for i, rv := range rest {
-				if i > 0 {
-					phoneRule(p)
+			ui.Text(func() string {
+				switch {
+				case imported():
+					return i18n.T("用的是这份配置自己的路由组，从上往下匹配。", "This config's own route groups are in use, tried top down.")
+				case sortingNow():
+					return i18n.T("按 ↑ ↓ 调整顺序，改动马上生效。其他流量总在最后。", "Press ↑ ↓ to reorder; changes apply at once. Other traffic is always last.")
 				}
-				u.routesPhoneRow(p, rv, sorting, order)
+				return i18n.T("从上到下匹配：第一个有规则能认出这个连接的路由组决定它走哪里。", "Tried from the top down: the first group with a rule that knows a connection decides where it goes.")
+			}).Style(style.FontSize(13), style.LineHeight(1.4), style.TextColor(p.mute), style.Padding(space2, phoneX, space2, phoneX))
+			ui.Show(func() bool { return !imported() && !sortingNow() }, func() {
+				ui.Column().Style(style.Padding(0, space2)).Children(func() { u.devItem(p) })
+			})
+			ui.For(rest, func(r RouteView) string { return r.ID }, func(r RouteView) {
+				rid := r.ID
+				ui.Column().Children(func() {
+					ui.Show(func() bool { rs := rest(); return len(rs) > 0 && rs[0].ID != rid }, func() { phoneRule(p) })
+					u.routesPhoneRow(p, rid, sortingNow)
+				})
+			})
+			ui.DynamicOn(func() string {
+				_, other, has := u.matchOrder()
+				if !has {
+					return ""
+				}
+				return other.ID
+			}, func(other string) {
+				if other == "" {
+					return
+				}
+				ui.Column().Style(style.Padding(space2, 0, 0, 0)).Children(func() {
+					u.restLine(p, ui.Untrack(func() RouteView {
+						_, rv, _ := u.matchOrder()
+						return rv
+					}))
+				})
+				u.routesPhoneRow(p, other, func() bool { return false })
+			})
+			inner := func() []GroupView {
+				if sortingNow() {
+					return nil
+				}
+				return u.innerGroups()
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if hasOther {
-				ui.Column().Style(style.Padding(space2, 0, 0, 0)).Children(func() { u.restLine(p, other) })
-				u.routesPhoneRow(p, other, false, order)
-			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if len(inner) > 0 && !sorting {
+			ui.Show(func() bool { return len(inner()) > 0 }, func() {
 				phoneSec(p, i18n.T("只被其他组使用的组", "Groups only other groups use"))
-				for i, g := range inner {
-					if i > 0 {
-						phoneRule(p)
-					}
-					name := g.Name
-					col := p.hair
-					if g.Route != "" {
-						col = p.routeColor(g.Route)
-					}
-					// TODO(mygo 1.0): phoneRow no longer takes a context: give the key to the element it makes with .Key
-					phoneRow(p).Style(style.Width(style.Fill)).Label(name).OnClick(func() { u.routesPhoneOpen("g:" + name) }).Children(func() {
-						swatch(col, 10).Style(style.NoShrink(true))
+			})
+			ui.For(inner, func(g GroupView) string { return g.Name }, func(g GroupView) {
+				name := g.Name
+				ui.Column().Children(func() {
+					ui.Show(func() bool { gs := inner(); return len(gs) > 0 && gs[0].Name != name }, func() { phoneRule(p) })
+					phoneRow(p).Key("inner:" + name).Style(style.Width(style.Fill)).Label(name).OnClick(func() { u.routesPhoneOpen("g:" + name) }).Children(func() {
+						group := func() GroupView {
+							gv, _ := innerGroup(u.innerGroups(), name)
+							return gv
+						}
+						swatch(p.hair, 10).Style(style.NoShrink(true), style.Background(func() style.Color {
+							if r := group().Route; r != "" {
+								return p.routeColor(r)
+							}
+							return p.hair
+						}))
 						ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
 							ui.Text(name).Style(style.FontSize(16), style.FontWeight(500), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"))
-							ui.Text(groupKindWord(g.Kind)+" · "+u.groupNowWord(g)).Style(style.FontSize(13), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
+							ui.Text(func() string {
+								gv := group()
+								return groupKindWord(gv.Kind) + " · " + u.groupNowWord(gv)
+							}).Style(style.FontSize(13), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
 						})
 						phoneChevron(p.faint, false)
 					})
-				}
-			}
-		})
-		if imported {
-			return
-		}
-		ui.Row().Key("dock").Style(style.NoShrink(true), style.Gap(space2), style.Padding(space2, phoneX, space2, phoneX), style.BorderColor(p.hair2), style.Background(p.paper), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-			label := i18n.T("调整顺序", "Reorder")
-			if sorting {
-				label = i18n.T("完成", "Done")
-			}
-			// TODO(mygo 1.0): phoneBtn no longer takes a context: give the key to the element it makes with .Key
-			phoneBtn(p, label, sorting).OnClick(func() { u.routes.phoneSort = !u.routes.phoneSort })
-			ui.Spacer()
-			if !sorting {
-				// TODO(mygo 1.0): phoneBtn no longer takes a context: give the key to the element it makes with .Key
-				phoneBtn(p, i18n.T("＋ 新建路由组", "＋ New route group"), false).OnClick(func() {
-					u.newGroupHere()
-					u.phonePush("/home/group/" + url.PathEscape(u.home.sub))
 				})
-			}
+			})
+		})
+		ui.Show(func() bool { return !imported() }, func() {
+			ui.Row().Key("dock").Style(style.NoShrink(true), style.Gap(space2), style.Padding(space2, phoneX, space2, phoneX), style.BorderColor(p.hair2), style.Background(p.paper), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.DynamicOn(sorting.Get, func(sort bool) {
+					label := i18n.T("调整顺序", "Reorder")
+					if sort {
+						label = i18n.T("完成", "Done")
+					}
+					phoneBtn(p, label, sort).Key("sort").OnClick(func() { sorting.Set(!sorting.Peek()) })
+					ui.Spacer()
+					if !sort {
+						phoneBtn(p, i18n.T("＋ 新建路由组", "＋ New route group"), false).Key("new-group").OnClick(func() {
+							u.newGroupHere()
+							u.phonePush("/home/group/" + url.PathEscape(u.home.sub))
+						})
+					}
+				})
+			})
 		})
 	})
 }
 
-// routesPhoneRow 是列表里的一个路由组；sorting 时右边是 ↑ ↓（够不着的
-// 那头变灰），否则是延迟和 ›，点了推进详情。
-func (u *UI) routesPhoneRow(p *pal, r RouteView, sorting bool, order []string) {
-	rid := r.ID
+// routeRowFace is what a group's row in the list shows, its row made
+// again as it changes.
+type routeRowFace struct {
+	name, line, delay string
+	locked, chevron   bool
+	col, lineCol      style.Color
+	delayCol          style.Color
+	// sorting: ↑ and ↓ in place of the delay, to move it before up or
+	// after down ("" where it can't).
+	sorting  bool
+	up, down string
+}
+
+// routeRowFace is group rid's row as the snapshot has it; while sorting,
+// with its ↑ and ↓.
+func (u *UI) routeRowFace(p *pal, rid string, sorting bool) routeRowFace {
+	r := u.route(rid)
 	_, lockSays := lockNow(r)
 	n, ok := u.node(r.Node)
 	n = n.On(rid)
 	hasNode := ok && !r.Direct && r.Broken == ""
 	down := lockSays != "" || r.Broken != "" || hasNode && n.Tested && n.Delay <= 0
-	movable := routes.Movable(rid)
-	// TODO(mygo 1.0): phoneRow no longer takes a context: give the key to the element it makes with .Key
-	b := phoneRow(p).Style(style.Width(style.Fill)).Label(r.Name)
+	f := routeRowFace{name: r.Name, locked: r.Locked, col: p.routeColor(rid), lineCol: p.mute, sorting: sorting}
+	if down {
+		f.col = p.signal
+	}
+	word := u.exitWord(r)
+	if r.Broken != "" && !r.Direct || lockSays != "" {
+		f.lineCol = p.signal
+	}
+	if hasNode {
+		word = n.Display
+	}
+	f.line = word
+	if rid != routes.Default {
+		f.line += " · " + fmt.Sprintf(i18n.T("%d 条规则", "%d rules"), r.Rules)
+	}
 	if sorting {
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		b.Padding(space1, space2, space1, phoneX)
-	}
-	// No graying by mode here: the list is where groups are set up, whatever
-	// the mode or takeover is now.
-	if !sorting {
-		b.OnClick(func() { u.routesPhoneOpen(rid) })
-	}
-	b.Children(func() {
-		col := p.routeColor(rid)
-		if down {
-			col = p.signal
+		order := u.shownSettings().Routing.GroupOrder()
+		at := slices.Index(order, rid)
+		if movable := routes.Movable(rid); movable && at >= 0 {
+			if at > 0 && routes.Movable(order[at-1]) {
+				f.up = order[at-1]
+			}
+			if at < len(order)-1 && routes.Movable(order[at+1]) {
+				f.down = order[at+1]
+			}
 		}
-		swatch(col, 10).Style(style.NoShrink(true))
-		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-				ui.Text(r.Name).Style(style.FontSize(16), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
-				if r.Locked {
-					lockMark(p, r, 12)
-				}
+		return f
+	}
+	f.delay, f.delayCol, f.chevron = "—", p.mute, true
+	if hasNode {
+		u.see(n.Name, r.Main.URL)
+		f.delay, f.delayCol = fmtDelay(n), delayColor(p, n.Delay, n.Tested)
+	}
+	return f
+}
+
+// routesPhoneRow 是列表里的一个路由组；sorting 时右边是 ↑ ↓（够不着的
+// 那头变灰），否则是延迟和 ›，点了推进详情。
+func (u *UI) routesPhoneRow(p *pal, rid string, sorting func() bool) {
+	ui.DynamicOn(func() routeRowFace { return u.routeRowFace(p, rid, sorting()) }, func(f routeRowFace) {
+		b := phoneRow(p).Key("route:" + rid).Style(style.Width(style.Fill)).Label(f.name)
+		if f.sorting {
+			b.Style(style.Padding(space1, space2, space1, phoneX))
+		} else {
+			// No graying by mode here: the list is where groups are set
+			// up, whatever the mode or takeover is now.
+			b.OnClick(func() { u.routesPhoneOpen(rid) })
+		}
+		b.Children(func() {
+			swatch(f.col, 10).Style(style.NoShrink(true))
+			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+					ui.Text(f.name).Style(style.FontSize(16), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+					if f.locked {
+						lockMark(p, func() RouteView { return u.route(rid) }, 12)
+					}
+				})
+				ui.Text(f.line).Style(style.FontSize(13), style.TextColor(f.lineCol), style.SingleLine(true), style.Ellipsis("…"))
 			})
-			word, wc := u.exitWord(r), p.mute
-			if r.Broken != "" && !r.Direct || lockSays != "" {
-				wc = p.signal
+			if f.sorting {
+				u.routesPhoneMove(p, "up:"+rid, "↑", i18n.T("上移", "Move up"), f.up != "", func() { u.routesPhoneMoveTo(rid, f.up) })
+				u.routesPhoneMove(p, "down:"+rid, "↓", i18n.T("下移", "Move down"), f.down != "", func() { u.routesPhoneMoveTo(rid, f.down) })
+				return
 			}
-			if hasNode {
-				word = n.Display
-			}
-			line := word
-			if rid != routes.Default {
-				line += " · " + fmt.Sprintf(i18n.T("%d 条规则", "%d rules"), r.Rules)
-			}
-			// TODO(mygo 1.0): .TextColor(wc) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(line).Style(style.FontSize(13), style.TextColor(wc), style.SingleLine(true), style.Ellipsis("…"))
+			ui.Text(f.delay).Style(style.FontSize(14), style.FontFeatures("tnum"), style.TextColor(f.delayCol), style.NoWrap(true), style.NoShrink(true))
+			phoneChevron(p.faint, false)
 		})
-		if sorting {
-			at := slices.Index(order, rid)
-			canUp := movable && at > 0 && routes.Movable(order[at-1])
-			canDown := movable && at >= 0 && at < len(order)-1 && routes.Movable(order[at+1])
-			u.routesPhoneMove(p, "up:"+rid, "↑", i18n.T("上移", "Move up"), canUp, func() { u.routesPhoneMoveTo(rid, order[at-1]) })
-			u.routesPhoneMove(p, "down:"+rid, "↓", i18n.T("下移", "Move down"), canDown, func() { u.routesPhoneMoveTo(rid, order[at+1]) })
-			return
-		}
-		d, dc := "—", p.mute
-		if hasNode {
-			u.see(n.Name, r.Main.URL)
-			d, dc = fmtDelay(n), delayColor(p, n.Delay, n.Tested)
-		}
-		// TODO(mygo 1.0): .TextColor(dc) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text(d).Style(style.FontSize(14), style.FontFeatures("tnum"), style.TextColor(dc), style.NoWrap(true), style.NoShrink(true))
-		phoneChevron(p.faint, false)
 	})
 }
 
-// routesPhoneMove 是排序时的 ↑ 或 ↓：44×44。
+// routesPhoneMove 是排序时的 ↑ 或 ↓：44×44；on 为 false 时变灰、按不动。
 func (u *UI) routesPhoneMove(p *pal, key, mark, label string, on bool, move func()) {
 	b := ui.ButtonBase().Key(key).Style(style.Width(phoneTap), style.Height(phoneTap), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.Radius(p.r(10)), style.BorderWidth(1), style.BorderColor(p.hair)).Label(label).Disabled(!on)
 	col := p.ink
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if !on {
+	if on {
+		b.Style(style.Pressed(style.Background(p.hair2)))
+	} else {
 		col = p.faint
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		b.BorderColor(p.hair2)
-	} else if b.Pressed() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hair2)
+		b.Style(style.BorderColor(p.hair2))
 	}
 	b.OnClick(func() {
 		if on {
 			move()
 		}
 	}).Children(func() {
-		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(mark).Style(style.FontSize(18), style.FontWeight(600), style.TextColor(col))
 	})
 }
@@ -224,7 +272,9 @@ func (u *UI) routesPhoneMoveTo(id, to string) {
 	u.changeRouting(func(s *settings.Settings) { s.Routing.MoveGroup(id, to) }, nil)
 }
 
-// routesPhoneTitle is the title of group rid's page.
+// routesPhoneTitle is the title of group rid's page. Read in a binding, it
+// follows the snapshot (and the name being typed, once the routes' state
+// is signals).
 func (u *UI) routesPhoneTitle(rid string) string {
 	if g, ok := innerGroup(u.innerGroups(), rid); ok {
 		return g.Name
@@ -241,31 +291,43 @@ func (u *UI) routesPhoneTitle(rid string) string {
 // routesPhoneDetail 是一个路由组的详情：桌面右边那一栏（策略、规则两个
 // 标签），整屏宽，可以直接嵌进别的页面（首页「分组策略」展开态）。
 // 它画的是 u.home.sub 那一组的编辑状态：嵌进去之前先 u.openGroup(rid)
-// （ 换了组才调，每帧调会清掉编辑中的东西）。
+// （ 换了组才调，每次都调会清掉编辑中的东西）。它按组的种类（只被
+// 别的组用的、已删除的、路由组）和窗口的宽重建。
 func (u *UI) routesPhoneDetail(p *pal, rid string) {
 	c := ui.Current()
-	rest, _, _ := u.matchOrder()
-	inner := u.innerGroups()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if g, ok := innerGroup(inner, rid); ok {
-		ui.ScrollView().Key("inner:"+g.Name).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, phoneX, space5, phoneX)).Children(func() { u.importedGroupDetail(p, g) })
-		return
+	type shown struct {
+		kind string // "inner", "gone" or "route"
+		w    float32
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if u.route(rid).ID == "" {
-		ui.Text(i18n.T("这个路由组已经删除。", "This route group is gone.")).Style(style.FontSize(15), style.TextColor(p.mute), style.Padding(space4, phoneX))
-		return
-	}
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, _ := c.Size()
-	ui.Column().Key("detail").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Background(p.sheet)).Children(func() {
-		u.routeDetail(p, rid, rest, w)
+	ui.DynamicOn(func() shown {
+		if _, ok := innerGroup(u.innerGroups(), rid); ok {
+			return shown{kind: "inner"}
+		}
+		if u.route(rid).ID == "" {
+			return shown{kind: "gone"}
+		}
+		return shown{"route", c.Size().Get().Width}
+	}, func(v shown) {
+		switch v.kind {
+		case "inner":
+			g, _ := innerGroup(u.innerGroups(), rid)
+			ui.ScrollView().Key("inner:"+g.Name).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, phoneX, space5, phoneX)).Children(func() { u.importedGroupDetail(p, g) })
+		case "gone":
+			ui.Text(i18n.T("这个路由组已经删除。", "This route group is gone.")).Style(style.FontSize(15), style.TextColor(p.mute), style.Padding(space4, phoneX))
+		default:
+			rest, _, _ := u.matchOrder()
+			ui.Column().Key("detail").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Background(p.sheet)).Children(func() {
+				u.routeDetail(p, rid, rest, v.w)
+			})
+		}
 	})
 }
 
 // servicesHeadPhone is servicesHead on a phone: the count, then 移入服务,
 // 导入规则集 and 新建服务 as buttons of one height and one size, wrapping
-// as the width asks; 移入服务's choices come up in a sheet, by group.
+// as the width asks; 移入服务's choices come up in a sheet, by group. It
+// is made with the group as it is (all, r): its caller makes it again as
+// they change.
 func (u *UI) servicesHeadPhone(p *pal, all []routes.Route, r routes.Route) {
 	n := servicesListed(r)
 	ui.Column().Style(style.Gap(8), style.Padding(4, 0, 10, 0)).Children(func() {
@@ -294,28 +356,22 @@ func (u *UI) servicesHeadPhone(p *pal, all []routes.Route, r routes.Route) {
 		}
 		open := phoneSheetOpen("pull:" + r.ID)
 		ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
-			// TODO(mygo 1.0): provPhoneBtn no longer takes a context: give the key to the element it makes with .Key
-			b := provPhoneBtn(p, i18n.T("移入服务…", "Move here…"), true).Style(style.Grow(1))
+			b := provPhoneBtn(p, i18n.T("移入服务…", "Move here…"), true).Key("pull").Style(style.Grow(1))
 			if len(pulls) == 0 {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
 				b.Disabled(true).Style(ui.LiveOpacity(.5))
 			} else {
-				b.OnClick(func() { *open = true })
+				b.OnClick(func() { open.Set(true) })
 			}
-			// TODO(mygo 1.0): provPhoneBtn no longer takes a context: give the key to the element it makes with .Key
-			provPhoneBtn(p, i18n.T("＋ 导入规则集", "＋ Import rule set"), false).Style(style.Grow(1), style.Justify(style.Center)).OnClick(u.openRuleSetImport)
-			// TODO(mygo 1.0): provPhoneBtn no longer takes a context: give the key to the element it makes with .Key
-			provPhoneBtn(p, i18n.T("＋ 新建服务", "＋ New service"), false).Style(style.Grow(1), style.Justify(style.Center)).OnClick(func() { u.newService(r.ID) })
+			provPhoneBtn(p, i18n.T("＋ 导入规则集", "＋ Import rule set"), false).Key("ruleset").Style(style.Grow(1), style.Justify(style.Center)).OnClick(u.openRuleSetImport)
+			provPhoneBtn(p, i18n.T("＋ 新建服务", "＋ New service"), false).Key("new-svc").Style(style.Grow(1), style.Justify(style.Center)).OnClick(func() { u.newService(r.ID) })
 		})
 		rid := r.ID
 		phoneSheet(p, open, i18n.T("移入已有服务", "Move a service here"), i18n.T("从其他路由组移到这里", "From another route group"), func() {
 			for gi, g := range pulls {
 				if len(pulls) > 1 { // a heading only where there are groups to tell apart
-					// TODO(mygo 1.0): phoneSec no longer takes a context: give the key to the element it makes with .Key
 					h := phoneSec(p, g.group)
 					if gi == 0 {
-						// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-						h.Padding(4, phoneX, 4, phoneX)
+						h.Style(style.Padding(4, phoneX, 4, phoneX))
 					}
 				}
 				for i, s := range g.svcs {
@@ -323,9 +379,8 @@ func (u *UI) servicesHeadPhone(p *pal, all []routes.Route, r routes.Route) {
 						phoneRule(p)
 					}
 					id, title := s.ID, routes.ServiceTitle(s)
-					// TODO(mygo 1.0): phoneRow no longer takes a context: give the key to the element it makes with .Key
-					phoneRow(p).Style(style.Width(style.Fill)).Label(title).OnClick(func() {
-						*open = false
+					phoneRow(p).Key("pull:" + id).Style(style.Width(style.Fill)).Label(title).OnClick(func() {
+						open.Set(false)
 						u.pullService(rid, id)
 					}).Children(func() {
 						ui.Text(title).Style(style.FontSize(15), style.FontWeight(500), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0), style.MaxLines(2), style.Ellipsis("…"))
@@ -345,63 +400,76 @@ func (u *UI) servicesHeadPhone(p *pal, all []routes.Route, r routes.Route) {
 func (u *UI) groupRenamePhone(p *pal, all []routes.Route, g routes.Route) {
 	st := &u.routes
 	open := phoneSheetOpen("rename:" + g.ID)
-	// TODO(mygo 1.0): provPhoneBtn no longer takes a context: give the key to the element it makes with .Key
-	provPhoneBtn(p, i18n.T("重命名", "Rename"), false).OnClick(func() {
-		*open = true
+	provPhoneBtn(p, i18n.T("重命名", "Rename"), false).Key("rename").OnClick(func() {
+		open.Set(true)
 		st.focusName = true
 	})
-	phoneSheetFit(p, open, i18n.T("重命名路由组", "Rename route group"), "", 120, func() {
+	phoneSheetFit(p, open, i18n.T("重命名路由组", "Rename route group"), "", func() float32 { return 120 }, func() {
 		ui.Column().Style(style.Gap(8), style.Padding(4, phoneX, 0, phoneX)).Children(func() {
 			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.MinHeight(phoneTap), style.Padding(0, 8)).Children(func() {
 				swatch(p.routeColor(g.ID), 12).Style(style.NoShrink(true))
 				u.groupName(p, all, g, 17).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 			})
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if st.nameErr != "" && st.nameOf == g.ID {
-				ui.Text(st.nameErr).Style(style.FontSize(13), style.TextColor(p.signal))
-			}
+			// What is wrong with the name typed (the routes' state, plain
+			// until that screen's port makes it signals).
+			ui.Text(func() string {
+				if st.nameOf == g.ID {
+					return st.nameErr
+				}
+				return ""
+			}).Style(style.FontSize(13), style.TextColor(p.signal))
 			ui.Row().Children(func() {
 				ui.Spacer()
-				// TODO(mygo 1.0): phoneBtn no longer takes a context: give the key to the element it makes with .Key
-				phoneBtn(p, i18n.T("完成", "Done"), true).OnClick(func() { *open = false })
+				phoneBtn(p, i18n.T("完成", "Done"), true).Key("rename-done").OnClick(func() { open.Set(false) })
 			})
 		})
 	})
 }
 
+// devShown is what the developer networks' item says, made again as it
+// changes.
+type devShown struct {
+	empty bool
+	line  string
+	ahead int
+}
+
 // devItem is the developer networks at the top of the list: before every
 // group, and with the user's rules that go before them.
 func (u *UI) devItem(p *pal) {
-	o := u.routes.order
-	if o.dev.Empty() {
-		return
-	}
-	b := ui.ButtonBase().Key("devnets:").Style(style.Direction(style.Vertical), style.Gap(2), style.Padding(8, 10), style.Radius(p.r(8)), style.Align(style.Stretch))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hover)
-	}
-	b.Tooltip(i18n.T("在设置的「开发者网络」里查看和调整", "See and change it under Developer networks in Settings")).OnClick(u.openDevnet).Children(func() {
-		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			u.shareMark("devnets", func() ui.Element { return swatch(p.faint, 9).Style(style.NoShrink(true)) })
-			ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				// The board's row's name flies here.
-				u.share(routeNameMatch{"devnets"}, "route:devnets", func() ui.Element {
-					return ui.Text(i18n.T("开发者网络", "Developer networks")).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-				})
-			})
-			u.slideIn(ui.Text("›").Style(style.FontSize(13), style.TextColor(p.mute), style.NoShrink(true)), fromRight)
-		})
+	ui.DynamicOn(func() devShown {
+		s := u.shownSettings()
+		o := u.orderOf(s, routes.Build(s.Routing, s.Rules))
+		if o.dev.Empty() {
+			return devShown{empty: true}
+		}
 		line := i18n.T("Tailscale、VPN 和开发环境 · 总在最前，不能拖动", "Tailscale, VPNs, dev setups · always first, fixed")
-		if ts := u.snap.Dev.Env.Tailscale; ts.Installed {
-			line = "Tailscale " + meshWord(u.shownSettings(), ts) + " · " + i18n.T("总在最前", "always first")
+		if ts := u.snap.Get().Dev.Env.Tailscale; ts.Installed {
+			line = "Tailscale " + meshWord(s, ts) + " · " + i18n.T("总在最前", "always first")
 		}
-		u.slideIn(ui.Text(line).Style(style.FontSize(11.5), style.TextColor(p.mute), style.SingleLine(true), style.Margin(0, 0, 0, 17)), fromLeft)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if n := len(o.ahead); n > 0 {
-			u.slideIn(ui.Textf(i18n.T("你的 %d 条规则在这些网络里，排在它前面", "%d of your rules are inside them and go before it"), n).
-				Style(style.FontSize(11.5), style.TextColor(p.ink2), style.SingleLine(true), style.Margin(0, 0, 0, 17)), fromLeft)
+		return devShown{line: line, ahead: len(o.ahead)}
+	}, func(v devShown) {
+		if v.empty {
+			return
 		}
+		b := ui.ButtonBase().Key("devnets:").Style(style.Direction(style.Vertical), style.Gap(2), style.Padding(8, 10), style.Radius(p.r(8)), style.Align(style.Stretch),
+			style.Hover(style.Background(p.hover)))
+		b.Tooltip(i18n.T("在设置的「开发者网络」里查看和调整", "See and change it under Developer networks in Settings")).OnClick(u.openDevnet).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				u.shareMark("devnets", func(*ui.Context) ui.Element { return swatch(p.faint, 9).Style(style.NoShrink(true)) })
+				ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+					// The board's row's name flies here.
+					u.share(routeNameMatch{"devnets"}, "route:devnets", func(*ui.Context) ui.Element {
+						return ui.Text(i18n.T("开发者网络", "Developer networks")).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+					})
+				})
+				u.slideIn(ui.Text("›").Style(style.FontSize(13), style.TextColor(p.mute), style.NoShrink(true)), fromRight)
+			})
+			u.slideIn(ui.Text(v.line).Style(style.FontSize(11.5), style.TextColor(p.mute), style.SingleLine(true), style.Margin(0, 0, 0, 17)), fromLeft)
+			if v.ahead > 0 {
+				u.slideIn(ui.Textf(i18n.T("你的 %d 条规则在这些网络里，排在它前面", "%d of your rules are inside them and go before it"), v.ahead).
+					Style(style.FontSize(11.5), style.TextColor(p.ink2), style.SingleLine(true), style.Margin(0, 0, 0, 17)), fromLeft)
+			}
+		})
 	})
 }
