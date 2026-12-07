@@ -20,6 +20,8 @@
 | ui/spatial.go (+spatial_test.go), ui/engine.go, ui/input.go, ui/textinput.go, internal/uimigrate/uiapi.go, docs/ui/input.md | 上游 #2980（未合，egoist/mygo `feat/spatial-focus` c38c69f56，加上同一分支后来的两个平局修复 4ae41d5fc「距离差不到 1/16 像素算平局、页面里靠前的赢」和 3aab37574「边缘差不到 1/16 像素算相接」）原样带进来：`Context.SetSpatialFocus(true)` 后方向键按元素位置移焦点，OK 点按，文本框、菜单按钮、滑块各自拿该拿的方向键。uiapi.go 那段因为本副本的方法表少了 `ShapeRichText` 手工合；PR 里 SurfaceWindow.kt 把 DPAD_CENTER 映射成 Enter 的那行没带，上面那条已经有 | 电视遥控器在 1.0 上要靠它拿焦点（ui_tv_shell.go、ui_tv_focus.go 直接调）；#2980 合进上游 tag 后升级时删掉这条 |
 | cmd/mygo/config.go, ios.go, mobile_dev.go (+mobile_config_test.go), packages/cli/index.d.ts, docs/configuration.md, docs/mobile/building.md（及 docs-zh） | 上游 egoist/mygo#2991 原样搬来：新配置 `ios.identifier`，iOS 构建和它的开发版（`<identifier>.dev`）用它当包 ID，别的平台仍用顶层 `identifier`，照 `android.identifier`（#2404）的做法 | iOS 版已发的包 ID 是 `com.oboo.bowel`，顶层是 `dev.moho.app`；改顶层会连带改桌面三端的数据目录、钥匙串和更新，不改则 iOS 装成另一个 app，不能原地升级 Flutter 版（iOS 移植，port-mobile-ios 会话加）。上游合并后去掉 |
 | cmd/mygo/config.go, ios.go (+ios_sign_test.go), packages/cli/index.d.ts, docs/configuration.md, docs/mobile/building.md（及 docs-zh） | 上游 egoist/mygo#2992 原样搬来：`ios.distribution` 可设 `unsigned`，真机构建不找描述文件、不签名，直接出 .ipa（app 和扩展都不签） | Bowel 的 CI 一直发未签名的 .ipa（原来是 `flutter build ios --no-codesign`），给用户自己签或侧载；mygo 原来真机构建一定先找描述文件，找不到就报错，CI 上没有 Oboo 的证书（iOS 移植，port-mobile-ios 会话加）。上游合并后去掉 |
+| internal/gpu/vulkan/pipelines.go, trim.go (+frames_test.go) | 没有缓存时，第一帧不等写不透明核心的通用管线：先用叠加的通用管线画（像素一样，float16 本来就这样画），写不透明的那条在后台编；管线编完、后台没活了调一次 glibc 的 `malloc_trim(0)` | Linux 上 1.0 改用 Vulkan，新 home 第一次启动驱动要编两条大通用着色器（各约 0.9 s）再编约 20 条小的：首帧 1.7–3.1 s、空闲内存 410–610 MB（0.11 GL 是 0.3 s、270 MB）；驱动编完释放的内存 glibc 留在进程里，Bowel 常驻托盘就一直占着。要提上游 |
+
 
 ## 还没搬过来的（0.11.1 副本里有，1.0 引擎上要重写）
 
