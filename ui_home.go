@@ -2662,17 +2662,6 @@ func (u *UI) lockWord(p *pal) {
 	})
 }
 
-func kv(p *pal, rows [][2]string) {
-	ui.Column().Style(style.Gap(5)).Children(func() {
-		for _, r := range rows {
-			ui.Row().Style(style.Gap(12), style.Align(style.Start)).Children(func() {
-				ui.Text(r[0]).Style(style.FontSize(12), style.TextColor(p.mute), style.Width(110), style.NoShrink(true))
-				ui.Text(r[1]).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1))
-			})
-		}
-	})
-}
-
 // ---- Routes ----
 
 // The names on the board share one column, so the nodes beside them line

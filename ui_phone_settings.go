@@ -266,23 +266,7 @@ func phoneSwitchMark(p *pal, pos float32, off bool) ui.Element {
 
 // ---- 设置 tab ----
 
-// phoneSays is s, written for a Mac, as a phone says it: i18n has made the
-// Mac the computer off macOS (internal/i18n/computer.go); on Android the
-// computer is the phone.
-func phoneSays(s string) string {
-	if !onAndroid {
-		return s
-	}
-	return phoneWords.Replace(s)
-}
-
-var phoneWords = strings.NewReplacer("电脑", "手机", "電腦", "手機", "パソコン", "スマホ", "computer", "phone", "Computer", "Phone")
-
-// startHiddenDesc is what 静默启动 does. Not on Android, which shows no
-// such row (generalSection).
-func startHiddenDesc() string {
-	return i18n.T("开机启动时只留在菜单栏，不打开窗口", "When opened at login, stay in the menu bar without a window")
-}
+// phoneSays and startHiddenDesc are in ui_phone.go: the settings call them.
 
 // phoneSectionValue 是设置首页上一页的那一行右边显示的值。
 func (u *UI) phoneSectionValue(id string) string {

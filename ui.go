@@ -109,6 +109,13 @@ func newUI(a *App) *UI {
 		tick:      ui.NewStore(Tick{}),
 		over:      ui.NewSignal[*settings.Settings](nil),
 		toasts:    ui.NewSignalFunc([]string(nil), nil),
+		set:       newSettingsUI(),
+		setup:     newSetupUI(),
+		clog:      newChangelogUI(),
+		gw:        newGatewayUI(),
+		near:      newNearbyUI(),
+		link:      newLinkAsk(),
+		nearLink:  newNearbyLinkAsk(),
 	}
 	u.routes = newRoutesUI(u)
 	return u
@@ -606,9 +613,8 @@ func (u *UI) window(p *pal) {
 			}
 		})
 		// After the main column: leaving, it fades off what it covered.
-		ui.Show(func() bool { return u.setup.on }, func() {
-			// TODO(mygo 1.0): the setup screen's leaving (setupLeave) is an s.Exit of ui.Animate(&ui.Transition{…}) on this box
-			ui.Box().Key("setup").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() { u.setupPage(p) })
+		ui.Show(u.setup.on.Get, func() {
+			ui.Box().Key("setup").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper), setupLeaves).Children(func() { u.setupPage(p) })
 		})
 		// At a phone's width the shell lays it over its pages, clear of the
 		// tabs (phoneView).
@@ -634,7 +640,7 @@ func (u *UI) window(p *pal) {
 // the navigation rail, or "main" under the title bar.
 func (u *UI) shell() string {
 	switch {
-	case u.setup.on:
+	case u.setup.on.Get():
 		return "setup"
 	case onPhone():
 		return "phone"
@@ -670,7 +676,7 @@ func (u *UI) shortcuts() {
 	ui.Shortcut(ui.Cmd, ui.KeyComma, u.openSettings)
 	page := func(fn func()) func() {
 		return func() {
-			if !u.setup.on {
+			if !u.setup.on.Peek() {
 				fn()
 			}
 		}
@@ -734,8 +740,8 @@ func (u *UI) escapes() {
 
 // tabletBack is Escape on a tablet's page other than 代理.
 func (u *UI) tabletBack() {
-	if u.page.Peek() == "settings" && u.set.query != "" {
-		u.set.query = ""
+	if u.page.Peek() == "settings" && u.set.query.Peek() != "" {
+		u.set.query.Set("")
 		return
 	}
 	u.page.Set("home")

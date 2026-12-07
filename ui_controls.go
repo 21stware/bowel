@@ -304,3 +304,23 @@ func boolOf[V bool | func() bool](v V) func() bool {
 func repaintOn(e ui.Element, get func() bool) {
 	ui.Watch(get, func(bool, bool) { e.Repaint() })
 }
+
+// kv is rows of a name and its value, the names in a column.
+func kv(p *pal, rows [][2]string) {
+	ui.Column().Style(style.Gap(5)).Children(func() {
+		for _, r := range rows {
+			ui.Row().Style(style.Gap(12), style.Align(style.Start)).Children(func() {
+				ui.Text(r[0]).Style(style.FontSize(12), style.TextColor(p.mute), style.Width(110), style.NoShrink(true))
+				ui.Text(r[1]).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1))
+			})
+		}
+	})
+}
+
+// dangerBtn takes something away; armed, it asks to be pressed again.
+func dangerBtn(p *pal, label string, armed bool) ui.Element {
+	if armed {
+		return button(p, label, ctlDangerArmed, ctlS)
+	}
+	return button(p, label, ctlDanger, ctlS)
+}

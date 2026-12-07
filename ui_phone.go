@@ -1,6 +1,12 @@
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/oboo/moho/internal/i18n"
+)
 
 // phoneWidth is the width under which a page lays itself out for a phone:
 // one column, sheets for menus, room for a thumb. Desktop windows are wider
@@ -19,4 +25,50 @@ const phoneWidth = 600
 func onPhone() bool {
 	w := ui.Current().Size().Get().Width
 	return w > 0 && w < phoneWidth
+}
+
+// phoneDef is a page registered with phonePage.
+type phoneDef struct {
+	pattern string
+	build   func(u *UI, c *ui.Context, p *pal, r *ui.Route)
+}
+
+var phonePages []phoneDef
+
+// phonePage registers a page pushed over the tabs at a path matching
+// pattern ("/settings/routes", "/settings/routes/{id}"): build draws its
+// body, under the shell's bar with its back button and r's title
+// (r.Title). The body scrolls by itself, in a ui.Scroll of its own. Call
+// it in an init: it is here, not with the shell (ui_phone_shell.go), so
+// that a file's init can call it while the shell waits to be ported.
+func phonePage(pattern string, build func(u *UI, c *ui.Context, p *pal, r *ui.Route)) {
+	phonePages = append(phonePages, phoneDef{pattern, build})
+}
+
+// phoneSays is s, written for a Mac, as a phone says it: i18n has made the
+// Mac the computer off macOS (internal/i18n/computer.go); on Android the
+// computer is the phone.
+func phoneSays(s string) string {
+	if !onAndroid {
+		return s
+	}
+	return phoneWords.Replace(s)
+}
+
+var phoneWords = strings.NewReplacer("电脑", "手机", "電腦", "手機", "パソコン", "スマホ", "computer", "phone", "Computer", "Phone")
+
+// startHiddenDesc is what 静默启动 does. Not on Android, which shows no
+// such row (generalSection).
+func startHiddenDesc() string {
+	return i18n.T("开机启动时只留在菜单栏，不打开窗口", "When opened at login, stay in the menu bar without a window")
+}
+
+// homeTab is a text that names the home page by its tab: 主控 where the
+// tabs or the rail call it so (a phone's width, Android, a TV), 代理 under
+// the desktop's title bar.
+func (u *UI) homeTab(zh, en, deskZh, deskEn string) string {
+	if u.phone.shown || onAndroid || onTV || railTest {
+		return i18n.T(zh, en)
+	}
+	return i18n.T(deskZh, deskEn)
 }

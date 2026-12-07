@@ -1231,14 +1231,6 @@ type ruleItem struct {
 	l routes.Rule
 }
 
-// dangerBtn takes something away; armed, it asks to be pressed again.
-func dangerBtn(p *pal, label string, armed bool) ui.Element {
-	if armed {
-		return button(p, label, ctlDangerArmed, ctlS)
-	}
-	return button(p, label, ctlDanger, ctlS)
-}
-
 func (u *UI) serviceName(p *pal, s routes.Service) {
 	st := &u.routes
 	sid := s.ID

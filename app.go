@@ -457,7 +457,7 @@ func (a *App) openWindow() {
 	// Before the window, so that its first frame already knows what there
 	// is: nothing to list opens on the first-run screen.
 	u.setSnapshot(a.snapshot())
-	u.setup.on = len(u.snap.Peek().Providers) == 0
+	u.setup.on.Set(len(u.snap.Peek().Providers) == 0)
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title: "Bowel", Width: 1060, Height: 760, MinWidth: 960, MinHeight: 660,
 		TitleBarStyle: mygo.TitleBarHidden, StateKey: "main",

@@ -128,12 +128,4 @@ func (u *UI) railState(p *pal) {
 
 }
 
-// homeTab is a text that names the home page by its tab: 主控 where the
-// tabs or the rail call it so (a phone's width, Android, a TV), 代理 under
-// the desktop's title bar.
-func (u *UI) homeTab(zh, en, deskZh, deskEn string) string {
-	if u.phone.shown || onAndroid || onTV || railTest {
-		return i18n.T(zh, en)
-	}
-	return i18n.T(deskZh, deskEn)
-}
+// homeTab is in ui_phone.go: the settings call it.

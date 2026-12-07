@@ -86,22 +86,7 @@ type phoneUI struct {
 	splashDone          bool
 }
 
-// phoneDef is a page registered with phonePage.
-type phoneDef struct {
-	pattern string
-	build   func(u *UI, c *ui.Context, p *pal, r *ui.Route)
-}
-
-var phonePages []phoneDef
-
-// phonePage registers a page pushed over the tabs at a path matching
-// pattern ("/settings/routes", "/settings/routes/{id}"): build draws its
-// body, under the shell's bar with its back button and r's title
-// (r.Title). The body scrolls by itself, in a ui.Scroll of its own. Call
-// it in an init.
-func phonePage(pattern string, build func(u *UI, c *ui.Context, p *pal, r *ui.Route)) {
-	phonePages = append(phonePages, phoneDef{pattern, build})
-}
+// phonePage, phoneDef and phonePages are in ui_phone.go: inits call it.
 
 // phoneSettingsTab draws the 设置 tab, set by the settings' file in an
 // init; nil, the tab holds the desktop's settings window as it is.

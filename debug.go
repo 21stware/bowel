@@ -84,7 +84,7 @@ func (a *App) debugRun(dir, cmd string) string {
 		u.win.Update(func() { u.home.open("routes", arg) })
 	case "tools":
 		u.win.Update(func() {
-			u.setup.on = false
+			u.setup.on.Set(false)
 			u.page.Set("home")
 			u.home.open("mode", "")
 			u.showTools()
