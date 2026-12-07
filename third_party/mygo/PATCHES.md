@@ -12,6 +12,7 @@
 | internal/text/paint_android.go | `positions` 返回 1（整像素） | 与安卓 Paint 默认一致；横向移动的文字不用每字光栅 4 份 |
 | internal/text/paint_android.go | `paintWeight`：安卓上字重比要求的重一级，到粗体为止（400→500、500→600、600/650→700，700 及以上不变） | 桌面字重在手机/电视的 Roboto 上发虚发灰；只改安卓的 Paint 引擎，桌面不变（统一字重，pilot 会话加） |
 | internal/text/shadow.go (+_test) | σ≥3 的文字阴影用三遍盒式模糊 | 大阴影高斯模糊每字 ~11ms → 0.6ms |
+| internal/mobile/android/app/src/main/res/values-v31/themes.xml | Android 12+ 的系统启动画面不放图标（`windowSplashScreenAnimatedIcon` 透明），只留背景色 | 系统默认在冷启动时把 app 图标放在中间，接着 Bowel 自己的开场（线条 logo）又画一遍，像闪了两次（pilot 会话加） |
 
 ## 还没搬过来的（0.11.1 副本里有，1.0 引擎上要重写）
 
