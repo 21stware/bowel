@@ -241,6 +241,13 @@ var uiMethods = set(
 	"WindowToLocal",
 )
 
+// elementReaders are Element's methods taking nothing and returning a value that is not an element.
+var elementReaders = set(
+	"AttachedPlacement", "Bounds", "FocusVisible", "FocusWithin", "Focused", "ID",
+	"LayoutBounds", "SelectedTexts", "Selecting", "Shown", "Size", "Transitioning",
+	"Truncated", "Valid",
+)
+
 // elementFuncs are the functions of package ui returning an element or its parts.
 var elementFuncs = set(
 	"Accordion", "AccordionBase", "AccordionItem", "Autocomplete", "Avatar", "BackButton",
@@ -269,9 +276,10 @@ var contextMethods = set(
 	"DisableAnimations", "FocusTakesText", "Instant", "KeyDown", "KeysDown", "Locale",
 	"Modifiers", "NativeGlassSupported", "Now", "OpenURL", "OpenURLThen", "Post",
 	"Preferences", "Region", "Root", "SafeArea", "SetMenuPresentation", "SetSpatialFocus",
-	"SetTheme", "SetThemes", "SetTooltipStyle", "SetZoom", "ShapeText", "ShortcutRepeated",
-	"Size", "TextSystem", "Theme", "TitleBar", "Toast", "ToastAction", "Vibrancy",
-	"WindowActive", "WindowHidden", "WriteClipboard", "WriteClipboardThen", "Zoom",
+	"SetTheme", "SetThemes", "SetTooltipStyle", "SetZoom", "ShapeRichText", "ShapeText",
+	"ShortcutRepeated", "Size", "TextSystem", "Theme", "TitleBar", "Toast", "ToastAction",
+	"Vibrancy", "WindowActive", "WindowHidden", "WriteClipboard", "WriteClipboardThen",
+	"Zoom",
 )
 
 // stylesElsewhere are 0.x's style methods that some elements of 1.0 have

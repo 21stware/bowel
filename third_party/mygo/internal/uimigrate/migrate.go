@@ -90,9 +90,10 @@ func Files(sources map[string][]byte) (map[string]Result, error) {
 		key := filepath.Dir(name) + "\x00" + f.Name.Name
 		facts := takes[key]
 		if facts == nil {
-			facts = &packageFacts{funcs: map[string]int{}, elements: map[string]bool{}}
+			facts = &packageFacts{funcs: map[string]int{}, elements: map[string]bool{}, elementFields: map[string]bool{}, otherFields: map[string]bool{}}
 			takes[key] = facts
 		}
+		facts.addFields(f, alias)
 		for _, decl := range f.Decls {
 			d, ok := decl.(*ast.FuncDecl)
 			if !ok {
@@ -223,6 +224,45 @@ type packageFacts struct {
 	// elements are its functions and methods returning an element of
 	// ui, by name.
 	elements map[string]bool
+	// elementFields are the fields of its structs holding a ui.Element,
+	// by name.
+	elementFields map[string]bool
+	// otherFields are the fields of its structs holding something else,
+	// by name: a name in both is not taken for an element's.
+	otherFields map[string]bool
+}
+
+// addFields adds the fields of f's structs that hold a ui.Element.
+func (p *packageFacts) addFields(f *ast.File, alias string) {
+	ast.Inspect(f, func(n ast.Node) bool {
+		if st, ok := n.(*ast.StructType); ok {
+			for _, field := range st.Fields.List {
+				fields := p.otherFields
+				if isPlainElement(field.Type, alias) {
+					fields = p.elementFields
+				}
+				for _, name := range field.Names {
+					fields[name.Name] = true
+				}
+			}
+		}
+		return true
+	})
+}
+
+// isPlainElement reports whether e is ui.Element, or a pointer to one:
+// the element whose methods are all 1.0's Element's, where a
+// *ui.SplitElement has a Gap of its own.
+func isPlainElement(e ast.Expr, alias string) bool {
+	if star, ok := e.(*ast.StarExpr); ok {
+		e = star.X
+	}
+	sel, ok := e.(*ast.SelectorExpr)
+	if !ok || sel.Sel.Name != "Element" {
+		return false
+	}
+	id, ok := sel.X.(*ast.Ident)
+	return ok && id.Name == alias
 }
 
 func importName(f *ast.File, path string) string {
@@ -341,7 +381,8 @@ type migration struct {
 
 func newMigration(fs *token.FileSet, f *ast.File, alias string, facts *packageFacts) *migration {
 	if facts == nil {
-		facts = &packageFacts{funcs: map[string]int{}, elements: map[string]bool{}}
+		facts = &packageFacts{funcs: map[string]int{}, elements: map[string]bool{}, elementFields: map[string]bool{}, otherFields: map[string]bool{}}
+		facts.addFields(f, alias)
 	}
 	m := &migration{
 		fs: fs, f: f, ui: alias, facts: facts,
@@ -545,19 +586,20 @@ func (m *migration) isContext(e ast.Expr) bool {
 
 func (m *migration) run() {
 	m.setParents()
-	// The context parameters of functions and function literals.
+	// The context parameters of functions, function literals, and callback types.
 	ast.Inspect(m.f, func(n ast.Node) bool {
-		var ft *ast.FuncType
-		var body *ast.BlockStmt
 		switch n := n.(type) {
 		case *ast.FuncDecl:
-			ft, body = n.Type, n.Body
+			m.removeContextParam(n.Type, n.Body)
 		case *ast.FuncLit:
-			ft, body = n.Type, n.Body
-		default:
-			return true
+			m.removeContextParam(n.Type, n.Body)
+		case *ast.FuncType:
+			switch m.parents[n].(type) {
+			case *ast.FuncDecl, *ast.FuncLit:
+			default:
+				m.removeContextParam(n, nil)
+			}
 		}
-		m.removeContextParam(ft, body)
 		return true
 	})
 	m.setParents()
@@ -637,6 +679,7 @@ func (m *migration) rewriteStatements() {
 // the handler each becomes when its if holds no else.
 var polls = map[string]string{
 	"Clicked":         "OnClick",
+	"Chosen":          "OnClick",
 	"Submitted":       "OnSubmit",
 	"PressedOutside":  "OnPressOutside",
 	"PressedInside":   "OnPressInside",
@@ -648,6 +691,7 @@ var polls = map[string]string{
 // themselves.
 var pollHints = map[string]string{
 	"Clicked":             "Clicked() is gone: run the code in .OnClick(func() { … })",
+	"Chosen":              "Chosen() is gone: run the code in .OnClick(func() { … })",
 	"Submitted":           "Submitted() is gone: run the code in .OnSubmit(func() { … })",
 	"Changed":             "Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too",
 	"Hovered":             "Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })",
@@ -699,7 +743,7 @@ func (m *migration) pollToHandler(stmt ast.Stmt) ast.Stmt {
 			Fun:  &ast.SelectorExpr{X: &ast.Ident{Name: m.ui, NamePos: sel.Pos()}, Sel: ast.NewIdent("Shortcut")},
 			Args: append(append([]ast.Expr{}, call.Args...), body),
 		}
-	case polls[sel.Sel.Name] != "" && m.rootedAtUI(sel.X):
+	case polls[sel.Sel.Name] != "" && (m.rootedAtUI(sel.X) || (sel.Sel.Name == "Chosen" && m.rootedAtMenu(sel.X))):
 		handler = polls[sel.Sel.Name]
 		newCall = &ast.CallExpr{
 			Fun:  &ast.SelectorExpr{X: sel.X, Sel: &ast.Ident{Name: handler, NamePos: sel.Sel.Pos()}},
@@ -837,19 +881,38 @@ func exprString(e ast.Expr) string {
 }
 
 // rootedAtUI reports whether e is a chain of calls starting with an
-// element, as ui.Button(…).Label(…), or a variable holding one.
+// element, as ui.Button(…).Label(…), or a variable holding one: one made
+// in the function, or a parameter, variable or field of type ui.Element,
+// or an element of a base's parts.
 func (m *migration) rootedAtUI(e ast.Expr) bool {
 	for {
 		switch x := e.(type) {
 		case *ast.Ident:
-			return x.Obj != nil && m.elements[x.Obj]
+			if x.Obj == nil {
+				return false
+			}
+			if m.elements[x.Obj] {
+				return true
+			}
+			switch d := x.Obj.Decl.(type) {
+			case *ast.Field:
+				return isPlainElement(d.Type, m.ui)
+			case *ast.ValueSpec:
+				return d.Type != nil && isPlainElement(d.Type, m.ui)
+			}
+			return false
+		case *ast.SelectorExpr:
+			if id, ok := x.X.(*ast.Ident); ok && id.Obj == nil && m.imported(id.Name) {
+				return false // a package's
+			}
+			return m.facts.elementFields[x.Sel.Name] && !m.facts.otherFields[x.Sel.Name] || partsElements[x.Sel.Name] && m.partsType(x.X) != ""
 		case *ast.CallExpr:
 			if m.rootName(x) != "" {
 				return true
 			}
 			sel, ok := x.Fun.(*ast.SelectorExpr)
-			if !ok {
-				return false
+			if !ok || len(x.Args) == 0 && elementReaders[sel.Sel.Name] {
+				return false // el.Bounds() is a ui.Rect
 			}
 			e = sel.X
 		default:
@@ -1094,12 +1157,29 @@ func (m *migration) findLocals() {
 					m.themes[id.Obj] = true
 				}
 			}
-			if name := m.rootName(rhs); name != "" && (elementFuncs[name] || !uiNames[name] && !strings.HasPrefix(name, "New")) {
+			if name := m.rootName(rhs); name != "" && m.isElementMaker(name) {
 				m.elements[id.Obj] = true
 			}
 		}
 		return true
 	})
+}
+
+// isElementMaker reports whether name (from rootName) is a function or method
+// that returns a ui element, excluding functions that moved to package style
+// (like ui.Hex or ui.RGB) and value helpers.
+func (m *migration) isElementMaker(name string) bool {
+	if elementFuncs[name] || m.facts.elements[name] || name == "Root" {
+		return true
+	}
+	if to, ok := renames[name]; ok && elementFuncs[to] {
+		return true
+	}
+	switch name {
+	case "ScrollBoth", "ScrollHorizontal", "Outline", "Modal", "ToastBase":
+		return true
+	}
+	return false
 }
 
 // dropThemes drops t := c.Theme() where nothing uses t any more.
@@ -1342,6 +1422,11 @@ func (m *migration) rewriteSelector(sel *ast.SelectorExpr) ast.Expr {
 		}
 		return sel
 	}
+	// parts.Track of ui.SegmentedBase → parts.Group.
+	if sel.Sel.Name == "Track" && m.partsType(sel.X) == "SegmentedParts" {
+		sel.Sel = &ast.Ident{Name: "Group", NamePos: sel.Sel.Pos()}
+		return sel
+	}
 	// t.TextMuted with t := c.Theme(), c.Theme().TextMuted → s.Palette.TextMuted,
 	// except inside Mix/MixOklab/Over where Palette tokens would mix as black.
 	if paletteColors[sel.Sel.Name] && !m.inColorBlend(sel) {
@@ -1518,6 +1603,33 @@ func (m *migration) isPainter(e ast.Expr) bool {
 	return ok && m.isUI(star.X, "Painter")
 }
 
+// rootedAtMenu reports whether e is a call chain rooted at a *ui.Menu
+// parameter, such as m.Item("Copy").
+func (m *migration) rootedAtMenu(e ast.Expr) bool {
+	for {
+		switch x := e.(type) {
+		case *ast.Ident:
+			if x.Obj == nil {
+				return false
+			}
+			f, ok := x.Obj.Decl.(*ast.Field)
+			if !ok {
+				return false
+			}
+			star, ok := f.Type.(*ast.StarExpr)
+			return ok && m.isUI(star.X, "Menu")
+		case *ast.CallExpr:
+			sel, ok := x.Fun.(*ast.SelectorExpr)
+			if !ok {
+				return false
+			}
+			e = sel.X
+		default:
+			return false
+		}
+	}
+}
+
 // rewriteMethod rewrites the calls of methods, and of other packages'
 // functions, whose arguments changed in a way the syntax tells: it
 // returns nil for the others.
@@ -1546,6 +1658,8 @@ func (m *migration) rewriteMethod(call *ast.CallExpr, fun ast.Expr) ast.Expr {
 		if lit, ok := a[1].(*ast.CompositeLit); ok {
 			m.todo(call, "p.FocusRing takes one radius in 1.0, not four: p.FocusRing(r, radius) (was "+exprString(lit)+")")
 		}
+	case m.isPainter(sel.X) && name == "MeasureText":
+		m.todoOnce(call, methodHints["MeasureText"])
 	case (name == "Tab" || name == "Segment") && len(a) == 1 && m.fromBase(sel.X):
 		// The n-th call is tab n.
 		m.todo(call, "."+name+"() takes no index in 1.0: the first call makes "+strings.ToLower(name)+" 0, the next "+strings.ToLower(name)+" 1, so call it in their order (it was "+exprString(a[0])+")")
@@ -1575,10 +1689,50 @@ func (m *migration) rewriteMethod(call *ast.CallExpr, fun ast.Expr) ast.Expr {
 }
 
 // fromBase reports whether e is the parts of ui.TabsBase or
-// ui.SegmentedBase, or a variable holding them.
+// ui.SegmentedBase, or a variable or parameter holding them.
 func (m *migration) fromBase(e ast.Expr) bool {
-	name := m.baseRoot(e)
-	return name == "TabsBase" || name == "SegmentedBase"
+	name := m.partsType(e)
+	return name == "TabsParts" || name == "SegmentedParts"
+}
+
+// partsElements are the fields of the parts of bases holding an element,
+// 0.x's and 1.0's: SegmentedParts' Track is Group in 1.0.
+var partsElements = set("Root", "Trigger", "Input", "Group", "Button", "Arrow", "List", "Row", "Track")
+
+// partsType is the type of the parts of a base that e is, as
+// "SegmentedParts": the call of the base, a variable it made, or a
+// parameter or variable of that type; "" for another value.
+func (m *migration) partsType(e ast.Expr) string {
+	if id, ok := e.(*ast.Ident); ok && id.Obj != nil {
+		var t ast.Expr
+		switch d := id.Obj.Decl.(type) {
+		case *ast.Field:
+			t = d.Type
+		case *ast.ValueSpec:
+			t = d.Type
+		}
+		if star, ok := t.(*ast.StarExpr); ok {
+			t = star.X
+		}
+		if t != nil && m.isUI(t, "") && strings.HasSuffix(t.(*ast.SelectorExpr).Sel.Name, "Parts") {
+			return t.(*ast.SelectorExpr).Sel.Name
+		}
+	}
+	if name := m.baseRoot(e); strings.HasSuffix(name, "Base") {
+		return strings.TrimSuffix(name, "Base") + "Parts"
+	}
+	return ""
+}
+
+// imported reports whether name is the name of a package f imports.
+func (m *migration) imported(name string) bool {
+	for _, im := range m.f.Imports {
+		p, _ := strconv.Unquote(im.Path.Value)
+		if im.Name != nil && im.Name.Name == name || im.Name == nil && filepath.Base(p) == name {
+			return true
+		}
+	}
+	return false
 }
 
 // baseRoot is rootName of e, or of what the variable e was made with.
@@ -1651,7 +1805,14 @@ func (m *migration) leftovers() {
 		case *ast.CallExpr:
 			m.changedCall(x)
 			sel, ok := x.Fun.(*ast.SelectorExpr)
-			if !ok || !m.rootedAtUI(sel.X) {
+			if !ok {
+				return true
+			}
+			if sel.Sel.Name == "Chosen" && m.rootedAtMenu(sel.X) {
+				m.todo(x, pollHints["Chosen"])
+				return true
+			}
+			if !m.rootedAtUI(sel.X) {
 				return true
 			}
 			if root := m.rootName(sel.X); uiNames[root] && !elementFuncs[root] {
@@ -1661,7 +1822,7 @@ func (m *migration) leftovers() {
 				return true // of a base's parts, as TabsParts.Tab
 			}
 			name := sel.Sel.Name
-			if m.isMethod(name, sel.X) {
+			if m.isMethod(name, sel.X, len(x.Args)) {
 				return true
 			}
 			if hint, ok := pollHints[name]; ok {
@@ -1669,7 +1830,7 @@ func (m *migration) leftovers() {
 				return true
 			}
 			if _, ok := styleMethods[name]; ok && methodHints[name] == "" {
-				m.todo(x, "."+name+" is an attribute now: put s."+name+"(…) in the element's Style, given a signal or a function of the state")
+				m.todo(x, m.attrHint(name, x.Args))
 				return true
 			}
 			hint, ok := methodHints[name]
@@ -1781,12 +1942,11 @@ func (m *migration) flowIn(n ast.Node) {
 	ast.Inspect(n, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.FuncLit:
-			// Into the children of elements, not into handlers.
-			call, ok := m.parents[x].(*ast.CallExpr)
-			if !ok {
+			// Into the children of elements, not into handlers or paint callbacks.
+			if m.isCallback(x) {
 				return false
 			}
-			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && strings.HasPrefix(sel.Sel.Name, "On") || m.isUI(call.Fun, "Shortcut") {
+			if _, ok := m.parents[x].(*ast.CallExpr); !ok {
 				return false
 			}
 			return true
@@ -1998,6 +2158,21 @@ func (m *migration) identReadsState(id *ast.Ident, seen map[*ast.Object]bool) bo
 	return true
 }
 
+// isCallback reports whether lit is an event handler or a paint callback
+// (On…, ui.Shortcut, Draw, DrawOver), whose body runs on events or paints
+// rather than once as the view is built.
+func (m *migration) isCallback(lit *ast.FuncLit) bool {
+	call, ok := m.parents[lit].(*ast.CallExpr)
+	if !ok {
+		return false
+	}
+	if m.isUI(call.Fun, "Shortcut") {
+		return true
+	}
+	sel, ok := call.Fun.(*ast.SelectorExpr)
+	return ok && (strings.HasPrefix(sel.Sel.Name, "On") || sel.Sel.Name == "Draw" || sel.Sel.Name == "DrawOver")
+}
+
 // makesElements reports whether n calls ui's functions outside the
 // handlers it holds.
 func (m *migration) makesElements(n ast.Node) bool {
@@ -2007,10 +2182,8 @@ func (m *migration) makesElements(n ast.Node) bool {
 			return false
 		}
 		if lit, ok := x.(*ast.FuncLit); ok {
-			if call, ok := m.parents[lit].(*ast.CallExpr); ok {
-				if sel, ok := call.Fun.(*ast.SelectorExpr); ok && strings.HasPrefix(sel.Sel.Name, "On") || m.isUI(call.Fun, "Shortcut") {
-					return false
-				}
+			if m.isCallback(lit) {
+				return false
 			}
 			return true
 		}

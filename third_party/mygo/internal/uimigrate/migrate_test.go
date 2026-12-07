@@ -1,9 +1,14 @@
 package uimigrate
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -347,6 +352,15 @@ func TestOtherCode(t *testing.T) {
 			want:  []string{`if ui.Checkbox(a.checked, "Field").Changed() {`, "a.save()"},
 			notes: []string{"Changed() is gone"},
 		},
+		{
+			// 1.0 code: what an element's reader returns is not the
+			// element (Rect's Contains), and a field named as an element's
+			// field of another struct holds something else.
+			name: "1.0 element readers and fields",
+			src: "package app\n\nimport \"github.com/egoist/mygo/ui\"\n\ntype values struct{ edge *ui.Signal[float32] }\n\n" +
+				"type app struct {\n\tinput, edge ui.Element\n\tsh          values\n}\n\n" +
+				"func (a *app) on(p ui.Point) bool {\n\tvar st ui.Element\n\treturn a.input.Bounds().Contains(p) || st.Bounds().Contains(p) || a.sh.edge.Get() > 0\n}\n",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := File("app.go", []byte(tc.src))
@@ -543,3 +557,155 @@ func view(c *ui.Context, q *ui.Signal[string], img *ui.Bitmap, sh ui.TextShadow,
 	}
 }
 
+// TestAttrHints checks that the TODO at each style method the migration
+// leaves names attributes and values that packages style and ui have
+// (#3002: s.InsetShadow, which style has not).
+func TestAttrHints(t *testing.T) {
+	// The exported names of a package, true for those that can be
+	// called: functions and types.
+	exported := func(dir string) map[string]bool {
+		names := map[string]bool{}
+		pkgs, err := parser.ParseDir(token.NewFileSet(), dir, func(fi fs.FileInfo) bool {
+			return !strings.HasSuffix(fi.Name(), "_test.go")
+		}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range pkgs {
+			for _, f := range p.Files {
+				for name, obj := range f.Scope.Objects {
+					if ast.IsExported(name) {
+						names[name] = names[name] || obj.Kind == ast.Fun || obj.Kind == ast.Typ
+					}
+				}
+			}
+		}
+		return names
+	}
+	pkgs := map[string]map[string]bool{"s": exported("../../style"), "ui": exported("../../ui")}
+	f, err := parser.ParseFile(token.NewFileSet(), "a.go", "package a\n\nimport \"github.com/egoist/mygo/ui\"\n", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := newMigration(token.NewFileSet(), f, "ui", nil)
+	name := regexp.MustCompile(`\b(s|ui)\.([A-Za-z]+)(\(?)`)
+	for method := range styleMethods {
+		if methodHints[method] != "" {
+			continue
+		}
+		for n := range 6 {
+			hint := m.attrHint(method, make([]ast.Expr, n))
+			for _, sub := range name.FindAllStringSubmatch(hint, -1) {
+				callable, ok := pkgs[sub[1]][sub[2]]
+				if !ok || sub[3] != "" && !callable {
+					t.Errorf("the TODO at .%s with %d arguments names %s.%s%s, which is not there: %s", method, n, sub[1], sub[2], sub[3], hint)
+				}
+			}
+		}
+	}
+	if m.styleUsed || m.timeUsed {
+		t.Error("a TODO's text made the file import package style or time")
+	}
+}
+
+func TestMigrateRealWorldFixes(t *testing.T) {
+	src := []byte(`package p
+
+import "github.com/egoist/mygo/ui"
+
+type section struct {
+	body func(c *ui.Context)
+}
+
+func wrap(c *ui.Context, fn func(*ui.Context)) {
+	defer helper(c)
+	fn(c)
+}
+
+func helper(c *ui.Context) {}
+
+func view(c *ui.Context, tab *ui.Signal[int], active *bool) {
+	// 1. Two-arg .Size(w, h) becomes s.Width(w), s.Height(h), while 0-arg .Size() stays.
+	box := ui.Box(c).Size(24, 32)
+	_ = box.Size()
+
+	// 2. Color locals from ui.Hex / ui.RGB are not elements, so .Alpha / .Mix get no TODO.
+	fg := ui.Hex("#ffffff")
+	bg := ui.RGB(10, 20, 30)
+	ui.Box(c).Background(fg.Alpha(0.5).Mix(bg, 0.2))
+
+	// 3. Control flow inside Draw / DrawOver runs on every paint, not once at build time.
+	ui.Box(c).Draw(func(p *ui.Painter, r ui.Rect) {
+		if *active {
+			_ = p.MeasureText(0, ui.Span{Text: "hi"})
+			p.Transform(ui.Rotation(45), 0, 0, func() {})
+		}
+	})
+
+	// 4. SegmentedParts.Track becomes Group.
+	seg := ui.SegmentedBase(c, tab, 2)
+	seg.Track().Children(func() {
+		seg.Segment(0).Children(func() { ui.Text(c, "A") })
+	})
+
+	// 5. MenuItem.Chosen() becomes .OnClick(func() { ... }).
+	ui.Button(c, "Menu").ContextMenu(func(m *ui.Menu) {
+		if m.Item("Copy").Chosen() {
+			helper(c)
+		}
+	})
+
+	// 6. Leftover style method hints name the actual 1.0 attributes.
+	box.Center()
+	box.AlignItems(ui.Center)
+	box.Size(10, 20)
+}
+`)
+	got, err := File("p.go", src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := string(got.Source)
+	for _, want := range []string{
+		`body func()`,
+		`func wrap(fn func())`,
+		`defer helper()`,
+		`fn()`,
+		`box := ui.Box().Style(s.Width(24), s.Height(32))`,
+		`_ = box.Size()`,
+		`seg.Group().Children(func() {`,
+		`m.Item("Copy").OnClick(func() {`,
+		`put s.Align(s.Center), s.Justify(s.Center)`,
+		`put s.Align(…)`,
+		`put s.Width(…), s.Height(…)`,
+		`MeasureText is gone: lay the text out with ui.ShapeText`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q in:\n%s", want, out)
+		}
+	}
+	for _, wrong := range []string{
+		`.Alpha is not in 1.0`,
+		`.Mix is not in 1.0`,
+		`this if runs once`,
+		`put s.Center(…)`,
+		`put s.AlignItems(…)`,
+		`put s.Size(…)`,
+		`seg.Track()`,
+		`m.Item("Copy").Chosen()`,
+		`defer helper(c)`,
+		`func(*ui.Context)`,
+	} {
+		if strings.Contains(out, wrong) {
+			t.Errorf("unexpected %q in:\n%s", wrong, out)
+		}
+	}
+	// Idempotent: a second pass makes no further changes.
+	again, err := File("p.go", got.Source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again.Changed {
+		t.Errorf("second pass changed output:\n%s", again.Source)
+	}
+}

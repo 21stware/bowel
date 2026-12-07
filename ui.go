@@ -364,7 +364,8 @@ func inactiveMix(p *pal) float32 {
 // as it is now; the root view makes the tree anew when it changes (look).
 func palette() *pal {
 	c := ui.Current()
-	p := skinByID(themeSkin).pal(c.Theme().Dark)
+	// Once on purpose: the looks that callers redraw on carry the theme.
+	p := skinByID(themeSkin).pal(ui.Untrack(func() bool { return c.Theme().Dark }))
 	if p.accentOf != themeAccent {
 		p.setAccent(themeAccent)
 	}
