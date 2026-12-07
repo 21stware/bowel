@@ -149,10 +149,10 @@ func (u *UI) setupBar(p *pal, line func() style.Color) {
 // kick and title are values or bindings.
 func setupTitle[K, T string | func() string](p *pal, kick K, title T, lede string) {
 	p.wordOf(strOf(kick)).Style(style.FontSize(textLabel), style.FontWeight(600), style.LetterSpacing(1.5), style.TextColor(p.mute)) // kicker's
-	size, track := float32(52), float32(-1.1)
-	if ui.Untrack(onPhone) { // 52 takes a phone's width for three characters a line
-		size, track = 34, -.6
-	}
+	// 52 takes a phone's width for three characters a line. Followed: a
+	// phone's window may come to its width after the page is built.
+	size := func() float32 { return map[bool]float32{false: 52, true: 34}[onPhone()] }
+	track := func() float32 { return map[bool]float32{false: -1.1, true: -.6}[onPhone()] }
 	disp(ui.Text(strOf(title)), p).Style(style.FontSize(size), style.FontWeight(700), style.LetterSpacing(track), style.TextColor(p.ink), style.Margin(12, 0, 0, 0), style.Balance(true)).ContentTransition(morphText)
 	ui.Text(lede).Style(style.FontSize(15), style.TextColor(p.ink2), style.Margin(12, 0, 0, 0))
 }

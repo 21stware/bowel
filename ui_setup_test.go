@@ -53,6 +53,24 @@ func TestSetupFirstStep(t *testing.T) {
 	}
 }
 
+// TestSetupTitleFollowsTheWidth: the headline takes a phone's size when
+// the window comes to a phone's width after it was built, as an iPhone's
+// does once it is sized: one line, not the desktop's two.
+func TestSetupTitleFollowsTheWidth(t *testing.T) {
+	u := setupFixture(t)
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+	tt.Resize(390, 844)
+	tt.Advance(time.Second)
+	r, ok := tt.Find("为开发者，一通到底")
+	if !ok {
+		t.Fatalf("no headline: %q", tt.Texts())
+	}
+	if r.H > 60 {
+		t.Errorf("headline at %v: still the desktop's size at a phone's width", r)
+	}
+}
+
 func TestSetupTellsWhatItWillAdd(t *testing.T) {
 	u := setupFixture(t)
 	u.prov.detect = func(string) (string, error) { return "subscription", nil }
