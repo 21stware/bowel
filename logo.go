@@ -84,7 +84,6 @@ var logoPoints = []float64{
 // logo's line, as the first run's art draws them.
 func logoTile(p *pal, size float32) ui.Element {
 	fill, line := setupColors(p)
-	// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(size*.225), style.Background(fill)).AccessHidden(true).
 		Draw(func(pt *ui.Painter, r ui.Rect) { setupDraw(pt, r, line, 1, -1, 0, nil) })
 }

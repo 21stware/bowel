@@ -210,7 +210,6 @@ func skinRender(dir string, flags map[string]string, out io.Writer) error {
 		paper = pp.Card
 	}
 	tt := ui.NewTesterWith(func() {
-		// TODO(mygo 1.0): .Background(paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(paper)).Draw(func(p *ui.Painter, r ui.Rect) {
 			if surface == "adorn" {
 				renderAdorn(p, r, pk, pp, env)
