@@ -138,7 +138,8 @@ See [macOS](distribution.md#macos).
 | `certificate` | | a code signing certificate (`.pfx`) for the executable, the unsigned executables and libraries among the resources, and the installer; its password comes from `MYGO_WINDOWS_CERTIFICATE_PASSWORD` |
 | `signCommand` | | instead of `certificate`, a command that signs a file, with `%1` for its path |
 | `timestampUrl` | `http://timestamp.digicert.com` | the time stamping server of `certificate` |
-| `installerInclude` | | an NSIS script that the installer includes, e.g. `build/installer.nsh`, whose `customInit`, `customInstall` and `customUnInstall` macros run when the installer starts, at the end of the install, and in the uninstall before the app's folder is removed; `customUnPage` adds an uninstaller page before the confirm page, and `customUnConfirmShow` and `customUnConfirmLeave` run on the confirm page. See [installer hooks](distribution.md#installer-hooks) |
+| `installerInclude` | | an NSIS script that the installer includes, e.g. `build/installer.nsh`, whose `customInit`, `customInstall`, `customUnInstallBefore` and `customUnInstall` macros run when the installer starts, at the end of the install, in the uninstall right after closing the app (before deleting shortcuts and registry keys), and in the uninstall before the app's folder is removed; `customUnPage` adds an uninstaller page before the confirm page, and `customUnConfirmShow` and `customUnConfirmLeave` run on the confirm page. See [installer hooks](distribution.md#installer-hooks) |
+| `packageIdentity` | | external-location MSIX (sparse) package identity (`{ name, publisher, applicationId }`) declared as an `<msix>` element in the embedded Win32 application manifest |
 
 See [Windows](distribution.md#windows).
 
@@ -183,14 +184,12 @@ See [Linux](distribution.md#linux).
 | `permissions` | | permissions the manifest declares besides INTERNET and notifications, as `CAMERA` |
 | `keystore` | the debug key | the keystore of the upload key that signs release builds, its passwords from `MYGO_ANDROID_KEYSTORE_PASSWORD` and `MYGO_ANDROID_KEY_PASSWORD` |
 | `keyAlias` | | the alias of the upload key in the keystore |
-| `appLinks` | | the domains the app opens links of, as `example.com`, or a domain and the one path it opens, as `example.com/s` |
+| `appLinks` | | the domains the app opens links of, as `example.com` |
 | `adaptiveIcon` | | the launcher's icon, in layers: `foreground`, a square PNG, and `background`, a color |
 | `splash` | the theme's | the color that shows as the app launches, as `#102030` |
 | `extractNativeLibs` | `false` | extracts the native libraries on install, so the app can exec an executable it ships as `lib<name>.so` (see [Executables](mobile/building.md#executables)) |
 | `abis` | all three | the ABIs the app is built for, as `arm64`, `arm` or `amd64`: for native modules with prebuilt libraries for some only, as an executable (see [Executables](mobile/building.md#executables)) |
 | `v1Signing` | `false` | signs the APK with the JAR signature (v1) too, which some phones' installers still ask for |
-| `tvBanner` | | the banner of Android TV's launcher, a 320x180dp PNG or vector drawable (`.xml`): the app then has an entry on a TV's launcher and needs no touchscreen |
-| `launcherAlias` | | the launcher entry's fully qualified name, for an app replacing one whose launcher activity had another, as `com.example.app.MainActivity`: launchers keep its home-screen icons. The entry is an activity-alias of MyGo's activity, the only one the launcher shows |
 
 See [Building and publishing for phones](mobile/building.md).
 

@@ -2,8 +2,6 @@ package gl
 
 import (
 	"fmt"
-	"math"
-	"runtime"
 	"strings"
 	"sync"
 	"unsafe"
@@ -158,9 +156,6 @@ func load() error {
 		gl(&glCheckFramebufferState, "glCheckFramebufferStatus")
 		gl(&glDeleteFramebuffers, "glDeleteFramebuffers")
 		gl(&glBlitFramebuffer, "glBlitFramebuffer")
-		if runtime.GOARCH == "arm" {
-			softFloatArgs(gl)
-		}
 		if len(missing) > 0 {
 			errLoad = fmt.Errorf("gl: libGLESv3 lacks %s", strings.Join(missing, ", "))
 			return
@@ -168,32 +163,6 @@ func load() error {
 		errLoad = loadEGL()
 	})
 	return errLoad
-}
-
-// softFloatArgs registers the functions taking floats again for 32-bit
-// ARM, passing each float's bits as an integer. Android's armeabi-v7a
-// libraries take floats in the core registers (softfp), while purego,
-// under Go's hard-float GOARM=7, puts them in the VFP ones: the library
-// read zeros, glClearColor cleared to transparent and glUniform2f scaled
-// every vertex to the origin, so the window showed nothing (a Mali-G52
-// television, Android 10).
-func softFloatArgs(gl func(f any, name string)) {
-	var clearColor func(r, g, b, a uint32)
-	var uniform2f func(location int32, x, y uint32)
-	var uniform1f func(location int32, v uint32)
-	gl(&clearColor, "glClearColor")
-	gl(&uniform2f, "glUniform2f")
-	gl(&uniform1f, "glUniform1f")
-	if clearColor == nil || uniform2f == nil || uniform1f == nil {
-		return
-	}
-	glClearColor = func(r, g, b, a float32) {
-		clearColor(math.Float32bits(r), math.Float32bits(g), math.Float32bits(b), math.Float32bits(a))
-	}
-	glUniform2f = func(location int32, x, y float32) {
-		uniform2f(location, math.Float32bits(x), math.Float32bits(y))
-	}
-	glUniform1f = func(location int32, v float32) { uniform1f(location, math.Float32bits(v)) }
 }
 
 func currentContext() uintptr {

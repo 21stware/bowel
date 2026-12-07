@@ -31,31 +31,9 @@ layout(location = 13) in vec4 aTransform2; // the projective row's g and h, and 
 
 uniform vec2 uSize;
 
-#if defined(CLASSES)
-// The programs of classes (CLASSES in the fragment part) draw instances
-// that are not transformed: no map to pass on, and the kind plus 8 times
-// how the clip applies, 3 where it holds the whole quad (as Transform1.w
-// says otherwise), in x; the rest as aParams.
-flat out vec4 vParams;
-#elif defined(PACKED)
-// GPUs that take fewer varyings (Mali's 60 components) get the same values
-// in 14 vectors instead of 16: no vWorld, which the fragment computes from
-// the local point where the map is affine (in perspective it reads
-// gl_FragCoord), the projective row's g and h in the w of the other rows,
-// and the flags in those w and in Transform2.z above the kind in vParams.x
-// (kind + 16 * (Transform0.w + 2 * Transform1.w + 8 * Transform2.z)).
-flat out vec4 vPacked0;
-flat out vec4 vPacked1;
-flat out vec4 vPackedParams;
-#else
-// The frame point times its projective divisor, and the divisor: they
-// interpolate in perspective to what divides into the frame point.
-out vec3 vWorld;
 flat out vec4 vTransform0;
 flat out vec4 vTransform1;
 flat out vec4 vTransform2;
-flat out vec4 vParams;
-#endif
 out vec4 vPoint; // the position in pixels, and the texture coordinates
 flat out vec4 vRect;
 flat out vec4 vRadii;
@@ -67,6 +45,7 @@ flat out vec4 vGrad;
 flat out vec4 vWidths;
 flat out vec4 vClip;
 flat out vec4 vClipRadii;
+flat out vec4 vParams;
 
 // frameH returns the frame point of local p, in homogeneous coordinates.
 vec3 frameH(vec2 p) {
@@ -97,26 +76,9 @@ void main() {
 	h = frameH(p);
 	gl_Position = vec4(h.xy / uSize * vec2(2.0, -2.0) + h.z * vec2(-1.0, 1.0), 0.0, h.z);
 	vPoint = vec4(p, aUV.xy + (p - aRect.xy) / aRect.zw * (aUV.zw - aUV.xy));
-#if defined(CLASSES)
-	// A square clip holding the whole quad and what a fragment's pixel
-	// reaches beyond it covers its fragments by exactly 1: none computes it.
-	float mode = aTransform1.w;
-	if (mode < 0.5 && !any(notEqual(aClipRadii, vec4(0.0))) && all(lessThanEqual(aClip.xy, r.xy - 1.0)) &&
-		all(greaterThanEqual(aClip.xy + aClip.zw, r.xy + r.zw + 1.0))) {
-		mode = 3.0;
-	}
-	vParams = vec4(aParams.x + 8.0 * mode, aParams.yzw);
-#elif defined(PACKED)
-	vPacked0 = vec4(aTransform0.xyz, aTransform2.x);
-	vPacked1 = vec4(aTransform1.xyz, aTransform2.y);
-	vPackedParams = vec4(aParams.x + 16.0 * (aTransform0.w + 2.0 * aTransform1.w + 8.0 * aTransform2.z), aParams.yzw);
-#else
-	vWorld = h;
 	vTransform0 = aTransform0;
 	vTransform1 = aTransform1;
 	vTransform2 = aTransform2;
-	vParams = aParams;
-#endif
 	vRect = aRect;
 	vRadii = aRadii;
 	vInner = aInner;
@@ -127,25 +89,16 @@ void main() {
 	vWidths = aUV;
 	vClip = aClip;
 	vClipRadii = aClipRadii;
+	vParams = aParams;
 }
 
 #endif
 
 #if defined(FRAGMENT) || defined(EFFECT)
 
-#if defined(CLASSES)
-flat in vec4 vParams;
-#elif defined(PACKED)
-flat in vec4 vPacked0;
-flat in vec4 vPacked1;
-flat in vec4 vPackedParams;
-#else
-in vec3 vWorld;
 flat in vec4 vTransform0;
 flat in vec4 vTransform1;
 flat in vec4 vTransform2;
-flat in vec4 vParams;
-#endif
 in vec4 vPoint;
 flat in vec4 vRect;
 flat in vec4 vRadii;
@@ -157,33 +110,7 @@ flat in vec4 vGrad;
 flat in vec4 vWidths;
 flat in vec4 vClip;
 flat in vec4 vClipRadii;
-
-#if defined(CLASSES)
-// What the general shader's functions read and the classes' never call:
-// their instances are not transformed.
-vec3 vWorld;
-vec4 vTransform0, vTransform1, vTransform2;
-void unpack() {}
-#elif defined(PACKED)
-// The varyings as the unpacked shader has them, set first by every main.
-vec3 vWorld;
-vec4 vTransform0, vTransform1, vTransform2, vParams;
-void unpack() {
-	float flags = floor(vPackedParams.x / 16.0 + 0.001);
-	float t1w = floor(mod(flags, 8.0) / 2.0 + 0.001);
-	vTransform0 = vec4(vPacked0.xyz, mod(flags, 2.0));
-	vTransform1 = vec4(vPacked1.xyz, t1w);
-	vTransform2 = vec4(vPacked0.w, vPacked1.w, floor(flags / 8.0 + 0.001), 0.0);
-	vParams = vec4(vPackedParams.x - 16.0 * flags, vPackedParams.yzw);
-	// Only read where the map is affine: its divisor is then 1.
-	vWorld = vec3(dot(vTransform0.xyz, vec3(vPoint.xy, 1.0)), dot(vTransform1.xyz, vec3(vPoint.xy, 1.0)), 1.0);
-}
-#else
-// Every main calls it first; without PACKED it has nothing to do. (A
-// function, not an empty function-like macro, which Adreno's compiler
-// refuses.)
-void unpack() {}
-#endif
+flat in vec4 vParams;
 
 uniform sampler2D uMask;
 uniform sampler2D uColor;
@@ -236,10 +163,13 @@ struct Frame {
 Frame frameOf() {
 	Frame f;
 	f.persp = any(notEqual(vTransform2.xy, vec2(0.0)));
-	// In perspective, the pixel's center, as interpolating drifts: the
-	// frame's y goes down, the window's up.
-	f.s = f.persp ? vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) : vWorld.xy / vWorld.z;
 	vec3 r0 = vTransform0.xyz, r1 = vTransform1.xyz, r2 = vec3(vTransform2.xy, 1.0 - 2.0 * vTransform2.z);
+	// In perspective, the pixel's center, as interpolating drifts: the
+	// frame's y goes down, the window's up. Otherwise the map of the local
+	// point, which takes no varying of its own: OpenGL ES 3.0 promises 60
+	// components, which the others take (#2687).
+	vec3 p = vec3(vPoint.xy, 1.0);
+	f.s = f.persp ? vec2(gl_FragCoord.x, uSize.y - gl_FragCoord.y) : vec2(dot(r0, p), dot(r1, p)) / dot(r2, p);
 	f.c0 = cross(r1, r2);
 	f.c1 = cross(r2, r0);
 	f.c2 = cross(r0, r1);
@@ -581,146 +511,7 @@ float dash(vec2 p, vec4 rect, vec4 w) {
 	return coverage(k - 2.0 * floor(k * 0.5) < 0.5 ? -edge : edge);
 }
 
-#ifdef CLASSES
-// The fragment shaders of the classes of batches (gpu.Class), for GPUs on
-// which the general one below runs at a fraction of its speed (Mali, whose
-// registers its every path fills): CLASSES is a bit (1 << gpu.Class) for
-// each class drawn, and PLAIN, FILL, SHADOW, GLYPH, SUBPIXEL and IMAGE are
-// each 1 when it is. A class's instances are not transformed (their map is
-// the identity, Transform0.w 0), so each path is the general shader's with
-// its local point the frame's and its coverage rectCoverage: the same
-// pixels, without the code for maps. As shader.hlsl's classes.hlsl.
-
-// classClip returns how much of the fragment at p the clip covers, as
-// clipCoverage does for an instance not transformed, mode saying how it
-// applies (3: it holds the quad).
-float classClip(vec2 p, float mode) {
-	if (mode > 2.5)
-		return 1.0;
-	if (mode < 0.5)
-		return rectCoverage(p, vClip, vClipRadii);
-	if (mode > 1.5)
-		return rectCoverage(p, vClip, vec4(0.0)) * texture(uClipMask, (p - vClipRadii.xy) / vClipRadii.zw).a;
-	return texture(uClipMask, (p - vClip.xy) / vClip.zw).a;
-}
-
 void main() {
-	vec2 p = vPoint.xy;
-	vec2 tex = vPoint.zw;
-	float mode = floor(vParams.x / 8.0);
-	float kind = vParams.x - 8.0 * mode;
-	vec4 res = vec4(0.0);
-#if IMAGE
-	vec2 dtex = fwidth(tex);
-#endif
-#if FILL
-	if (kind < 0.5) { // plain ones as well, when the shader draws both
-		float outer = rectCoverage(p, vRect, vRadii);
-		bool borderPaint = vParams.y > 1.5;
-		vec4 pc = paint(p, vParams.z, vRect, vColor, vColor2, vGrad);
-		res = (borderPaint ? premul(vColor) : pc) * outer;
-		vec4 bw = vWidths; // top, right, bottom, left
-		if (any(greaterThan(bw, vec4(0.0)))) {
-			vec4 ir = vec4(vRect.xy + bw.wx, vRect.zw - bw.yz - bw.wx);
-			float innerCov = (ir.z > 0.0 && ir.w > 0.0) ? rectCoverage(p, ir, vInner) : 0.0;
-			float bc = clamp(outer - innerCov, 0.0, 1.0);
-			float dashed = vParams.y - (borderPaint ? 2.0 : 0.0);
-			if (dashed > 0.5) {
-				bc *= dash(p, vRect, bw);
-			}
-			vec4 b = (borderPaint ? pc * vec4(vBorder.rgb * vBorder.a, vBorder.a) : premul(vBorder)) * bc;
-			res = b + res * (1.0 - b.a);
-		}
-	}
-#elif PLAIN
-	if (CLASSES == 2 || kind < 0.5) {
-		res = premul(vColor) * rectCoverage(p, vRect, vRadii);
-	}
-#endif
-#if SHADOW
-	if (CLASSES == 8 || kind > 0.5 && kind < 1.5) {
-		float sigma = vParams.z;
-		if (vParams.y > 0.5) {
-			// An inner shadow: inside the box, what the hole, blurred, leaves.
-			float hole = 0.0;
-			if (vWidths.z > 0.0 && vWidths.w > 0.0) {
-				float corner = max(max(vInner.x, vInner.y), max(vInner.z, vInner.w));
-				hole = sigma > 0.0 ? boxShadow(p, vWidths, sigma, corner) : rectCoverage(p, vWidths, vInner);
-			}
-			res = premul(vColor) * (rectCoverage(p, vRect, vRadii) * (1.0 - hole));
-		} else {
-			// Outside the box casting it, where the blur is worth computing.
-			float outside = 1.0;
-			if (vWidths.z > 0.0 && vWidths.w > 0.0) {
-				outside = 1.0 - rectCoverage(p, vWidths, vInner);
-			}
-			float s = 0.0;
-			if (outside > 0.0) {
-				float corner = max(max(vRadii.x, vRadii.y), max(vRadii.z, vRadii.w));
-				s = sigma > 0.0 ? boxShadow(p, vRect, sigma, corner) : rectCoverage(p, vRect, vRadii);
-			}
-			res = premul(vColor) * (s * outside);
-		}
-	}
-#endif
-#if GLYPH
-	if (CLASSES == 16 || kind > 1.5 && kind < 2.5) {
-		vec4 c = paint(p, vParams.z, vRect, vColor, vColor2, vGrad);
-		res = c * textCoverage(texture(uMask, tex).r, unpremul(c), vInner.x, vInner.y, vRadii);
-	}
-#endif
-#if IMAGE
-	if (kind > 2.5 && kind < 3.5) {
-		res = texture(uColor, tex) * vColor.a;
-	} else if (kind > 3.5 && kind < 4.5) {
-		if (vParams.y > 1.5) {
-			// A frame of video: its luma and its chroma, converted.
-			float code = vParams.y - 2.0;
-			float gray = code > 7.5 ? 1.0 : 0.0;
-			vec2 cs = vec2(textureSize(uImage, 0)) / (2.0 * vec2(textureSize(uChroma, 0)));
-			res = vec4(yuvToRGB(sampleImage(uImage, tex, vWidths, vParams.z, dtex).r,
-								sampleImage(uChroma, tex * cs, vWidths * cs.xyxy, vParams.z, dtex * cs).rg,
-								code - 8.0 * gray),
-					   1.0);
-			if (gray > 0.5) {
-				res.rgb = vec3(dot(res.rgb, vec3(0.2126, 0.7152, 0.0722)));
-			}
-		} else {
-			res = sampleImage(uImage, tex, vWidths, vParams.z, dtex);
-			if (vParams.y > 0.5) {
-				res.rgb = vec3(dot(res.rgb, vec3(0.2126, 0.7152, 0.0722)));
-			}
-		}
-		res = tint(res, vColor) * rectCoverage(p, vRect, vRadii);
-	}
-#endif
-	float clip = classClip(p, mode);
-#if SUBPIXEL
-	if (CLASSES == 32 || kind > 4.5) {
-		vec4 c = paint(p, vParams.z, vRect, vColor, vColor2, vGrad);
-		vec3 straight = unpremul(c);
-		vec3 a = subpixelCoverage(texture(uColor, tex).rgb, straight, vInner.x, vInner.y, vRadii);
-		vec3 w = a * c.a * clip * vParams.w;
-		float wa = (w.r + w.g + w.b) / 3.0;
-#ifdef DUAL
-		fragColor = vec4(straight * w, wa);
-		fragAlpha = vec4(w, wa);
-#else
-		fragColor = vec4(straight * wa, wa);
-#endif
-		return;
-	}
-#endif
-	fragColor = res * clip * vParams.w;
-#ifdef DUAL
-	fragAlpha = fragColor.aaaa;
-#endif
-}
-
-#else
-
-void main() {
-	unpack();
 	Frame fr = frameOf();
 	vec2 p = vPoint.xy;
 	vec2 tex = vPoint.zw;
@@ -863,8 +654,6 @@ void main() {
 		return;
 	}
 }
-
-#endif // CLASSES
 
 #endif
 

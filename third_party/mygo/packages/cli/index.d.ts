@@ -302,14 +302,32 @@ export interface WindowsConfig {
   timestampUrl?: string;
   /**
    * An NSIS script that the installer includes, e.g. `build/installer.nsh`:
-   * the macros it defines among `customInit`, `customInstall` and
-   * `customUnInstall` run when the installer starts, at the end of the
-   * install, and in the uninstall before the app's folder is removed;
-   * `customUnPage` (left with `customUnPageLeave`) adds an uninstaller
-   * page before the confirm page, and `customUnConfirmShow` and
-   * `customUnConfirmLeave` run as the confirm page shows and is left.
+   * the macros it defines among `customInit`, `customInstall`,
+   * `customUnInstallBefore` and `customUnInstall` run when the installer
+   * starts, at the end of the install, in the uninstall right after closing
+   * the app (before deleting shortcuts and registry keys), and in the
+   * uninstall before the app's folder is removed; `customUnPage` (left with
+   * `customUnPageLeave`) adds an uninstaller page before the confirm page,
+   * and `customUnConfirmShow` and `customUnConfirmLeave` run as the confirm
+   * page shows and is left.
    */
   installerInclude?: string;
+  /**
+   * The identity of an external-location MSIX (sparse) package that the app
+   * registers apart, declared in an `<msix>` element of the executable's
+   * manifest, so that Windows gives the executable the package's identity.
+   */
+  packageIdentity?: WindowsPackageIdentity;
+}
+
+/** An external-location MSIX package, as its `AppxManifest.xml` names it. */
+export interface WindowsPackageIdentity {
+  /** The package's name, its `Identity` element's `Name`. */
+  name: string;
+  /** The package's publisher, its `Identity` element's `Publisher`, e.g. `CN=Example`. */
+  publisher: string;
+  /** The `Id` of the package's `Application` element for the executable. */
+  applicationId: string;
 }
 
 /** Linux packaging. */
@@ -383,8 +401,7 @@ export interface AndroidConfig {
   /**
    * The hosts of the app's https deep links, verified by Android, which reach
    * `App.OnOpenURL`: each serves `/.well-known/assetlinks.json` naming the
-   * app. `*.example.com` takes its subdomains; `example.com/s` only that
-   * path, leaving the host's other pages to the browser.
+   * app. `*.example.com` takes its subdomains.
    */
   appLinks?: string[];
   /** The launcher icon of Android 8.0 and later, which the launcher masks and moves. Without it, launchers show `icon` as it is. */
@@ -411,19 +428,6 @@ export interface AndroidConfig {
    * (default: `false`).
    */
   v1Signing?: boolean;
-  /**
-   * The banner of Android TV's launcher, a 320x180dp PNG or vector
-   * drawable (.xml): with it the app is on a TV's launcher
-   * (LEANBACK_LAUNCHER), and needs no touchscreen.
-   */
-  tvBanner?: string;
-  /**
-   * The fully qualified name of the launcher's entry, for an app moving to
-   * MyGo from one whose launcher activity had another: launchers keep
-   * home-screen icons by it. The entry is then an activity-alias of
-   * MyGoActivity under this name, the only one the launcher shows.
-   */
-  launcherAlias?: string;
 }
 
 /** An icon of two layers. */

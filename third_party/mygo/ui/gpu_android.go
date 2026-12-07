@@ -27,9 +27,7 @@ func newGPURenderer(n platform.SurfaceNative) (gpuRenderer, error) {
 	// nothing and is not swapped: the surface keeps showing the last
 	// one, and the GPU, which the views' frames share, stays free (#2339).
 	r.Unchanged = true
-	wr := &windowRenderer{Renderer: r, w: w}
-	wr.partial()
-	return wr, nil
+	return &windowRenderer{Renderer: r, w: w}, nil
 }
 
 // windowRenderer draws a frame and shows it: an EGL window's buffers keep
@@ -45,14 +43,6 @@ func newGPURenderer(n platform.SurfaceNative) (gpuRenderer, error) {
 type windowRenderer struct {
 	*gl.Renderer
 	w *gl.Window
-}
-
-// partial has frames draw only what changed, where the surface keeps its
-// buffer across a swap (gl.Window.Preserved): a focus moving across a TV
-// redraws the two places it left and reached, not the screen.
-func (r *windowRenderer) partial() {
-	r.Renderer.Partial = r.w.Preserved
-	r.Renderer.Invalidate()
 }
 
 func (r *windowRenderer) Render(s *scene.Scene) error {
@@ -80,7 +70,5 @@ func (r *windowRenderer) Attach(n platform.SurfaceNative) error {
 	if n.Window == 0 {
 		return errors.New("ui: no window to draw into")
 	}
-	err := r.w.Attach(n.Window)
-	r.partial()
-	return err
+	return r.w.Attach(n.Window)
 }

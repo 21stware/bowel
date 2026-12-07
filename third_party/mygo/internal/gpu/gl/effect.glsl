@@ -41,7 +41,6 @@ vec3 sampleBackdrop(Effect e, vec2 q) {
 // effect
 
 void main() {
-	unpack();
 	Frame fr = frameOf();
 	vec2 p = vPoint.xy;
 	Effect e = Effect(vRect, abs(vRadii), vInner, vColor, vColor2, vBorder, vGrad, vWidths, vParams.z,

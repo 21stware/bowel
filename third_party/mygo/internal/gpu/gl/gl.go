@@ -1,20 +1,20 @@
 //go:build (linux && !android && (amd64 || arm64)) || js || android
 
 // Package gl draws scenes with OpenGL 3.3, OpenGL ES 3.0 or WebGL 2 into
-// the framebuffer bound when Render is called: the one GTK's GtkGLArea
-// binds while it emits its render signal, or a canvas's (package web). Every op of a scene is an instanced
+// the framebuffer bound when Render is called: a canvas's (package web),
+// an Android window's surface, or, in tests on Linux, an offscreen
+// framebuffer (Offscreen). Every op of a scene is an instanced
 // quad drawn by one shader (shader.glsl, compiled when the renderer
 // starts), from the instances package gpu builds; clips are scissor
 // rectangles, with the innermost rounded clip computed in the shader, as
 // in packages d3d11 and metal. GL functions come from libepoxy on Linux,
-// which GTK resolves its own through, called with purego (no cgo), and
+// called with purego (no cgo), from EGL and GLES on Android, and
 // from the current WebGL 2 context in browsers (load_js.go), through
 // syscall/js.
 package gl
 
 import (
 	_ "embed"
-	"errors"
 	"fmt"
 	"image"
 	"os"
@@ -158,10 +158,6 @@ type Renderer struct {
 	// the effects drawn, made as first drawn.
 	header  string
 	effects map[*scene.Effect]*effectProgram
-	// classes holds, for each set of classes of batches (gpu.Batch.Classes),
-	// the program drawing them, made as first drawn, where the general
-	// one is slow (Classes); one whose program is 0 draws with the general.
-	classes [1 << gpu.NumClasses]*classProgram
 	// ubo holds the uniforms of the shader being drawn (package ui/shader),
 	// laid out in shaderBytes, which binding point 0 reads.
 	ubo         uint32
@@ -179,8 +175,8 @@ type Renderer struct {
 	b gpu.Builder
 
 	// Partial has frames draw only what changed since the last one, into
-	// a framebuffer that keeps what was drawn (a GtkGLArea's, between
-	// reallocations, which Invalidate tells): diff finds what changed, and
+	// a framebuffer that keeps what was drawn (between reallocations,
+	// which Invalidate tells): diff finds what changed, and
 	// pipelines what the ops draw with; held tells that the framebuffer
 	// holds the last frame drawn. redrew is how much of it was drawn, for
 	// FrameInfo.
@@ -211,19 +207,12 @@ const (
 var noPartial = os.Getenv("MYGO_PARTIAL") == "0"
 
 // Invalidate tells that the framebuffer no longer holds the last frame
-// drawn, as a GtkGLArea makes its buffers anew as it is allocated, at the
-// same size too: the next frame draws whole.
+// drawn, as when its buffers were made anew, at the same size too: the
+// next frame draws whole.
 func (r *Renderer) Invalidate() { r.held = false }
 
 // effectProgram is the program of an effect and the location of its
 // uSize, or why it has none.
-// classProgram is the program of some classes of batches (CLASSES in
-// shader.glsl), 0 when it does not link.
-type classProgram struct {
-	program uint32
-	uSize   int32
-}
-
 type effectProgram struct {
 	program uint32
 	uSize   int32
@@ -256,10 +245,6 @@ func New() (*Renderer, error) {
 	return r, nil
 }
 
-// testPacked has init take the packed shader, as GPUs with fewer varyings
-// do, for the tests to draw with it where every GPU links the other.
-var testPacked bool
-
 // init creates the program, buffers and textures in the current context.
 func (r *Renderer) init() error {
 	if !hasContext() {
@@ -285,30 +270,25 @@ func (r *Renderer) init() error {
 		}
 		header += "precision highp float;\nprecision highp int;\n"
 	}
-	program, err := link(header+"#define VERTEX\n"+shaderSource, header+"#define FRAGMENT\n"+shaderSource)
-	if err == nil && testPacked {
-		glDeleteProgram(program)
-		err = errors.New("gl: packed for the test")
-	}
-	if err != nil {
-		// GPUs with fewer varyings than the shader's 16 vectors (Mali's 60
-		// components) link it with the values packed in 14 (PACKED in
-		// shader.glsl); the effects then take the same header.
-		packed := header + "#define PACKED\n"
-		p, perr := link(packed+"#define VERTEX\n"+shaderSource, packed+"#define FRAGMENT\n"+shaderSource)
-		if perr != nil {
-			return err
-		}
-		program, header = p, packed
-		// Those GPUs (Mali) run the general shader, whose every path
-		// takes registers, at a fraction of the speed of one holding a
-		// class's: batches draw with shaders of their classes. And they
-		// draw in tiles, discarding the fragments a later opaque one
-		// covers: large opaque fills draw their cores without blending.
-		r.b.Classes, r.b.Opaque = true, true
-	}
 	r.header = header
-	r.program = program
+	vs, err := compile(glVertexShader, header+"#define VERTEX\n"+shaderSource)
+	if err != nil {
+		return err
+	}
+	defer glDeleteShader(vs)
+	fs, err := compile(glFragmentShader, header+"#define FRAGMENT\n"+shaderSource)
+	if err != nil {
+		return err
+	}
+	defer glDeleteShader(fs)
+	r.program = glCreateProgram()
+	glAttachShader(r.program, vs)
+	glAttachShader(r.program, fs)
+	glLinkProgram(r.program)
+	var ok int32
+	if glGetProgramiv(r.program, glLinkStatus, &ok); ok == 0 {
+		return fmt.Errorf("gl: cannot link the shader: %s", programLog(r.program))
+	}
 	glUseProgram(r.program)
 	r.uSize = glGetUniformLocation(r.program, "uSize")
 	glUniform1i(glGetUniformLocation(r.program, "uMask"), 0)
@@ -344,71 +324,6 @@ func (r *Renderer) init() error {
 		return fmt.Errorf("gl: setting up failed (error %#x)", e)
 	}
 	return nil
-}
-
-// classSets are the sets of classes (gpu.Batch.Classes) that have programs
-// of their own, from those holding least, as Direct3D 11's: a batch draws
-// with the first that holds its classes.
-var classSets = []uint32{
-	1 << gpu.ClassPlain, 1 << gpu.ClassImage, 1 << gpu.ClassShadow, 1<<gpu.ClassShadow | 1<<gpu.ClassPlain,
-	1 << gpu.ClassGlyph, 1 << gpu.ClassSubpixel, 1<<gpu.ClassPlain | 1<<gpu.ClassGlyph,
-	1<<gpu.ClassPlain | 1<<gpu.ClassSubpixel, 1 << gpu.ClassFill,
-	1<<gpu.ClassPlain | 1<<gpu.ClassFill | 1<<gpu.ClassShadow | 1<<gpu.ClassGlyph | 1<<gpu.ClassSubpixel | 1<<gpu.ClassImage,
-}
-
-// classDefines returns the defines of the program of the classes cl.
-func classDefines(cl uint32) string {
-	s := fmt.Sprintf("#define CLASSES %d\n", cl)
-	for _, c := range []struct {
-		name  string
-		class gpu.Class
-	}{{"PLAIN", gpu.ClassPlain}, {"FILL", gpu.ClassFill}, {"SHADOW", gpu.ClassShadow}, {"GLYPH", gpu.ClassGlyph}, {"SUBPIXEL", gpu.ClassSubpixel}, {"IMAGE", gpu.ClassImage}} {
-		s += fmt.Sprintf("#define %s %d\n", c.name, cl>>c.class&1)
-	}
-	return s
-}
-
-// classProgram returns the program batch bt draws with when its classes
-// have one (gpu.Builder.Classes), linked the first time, and nil when it
-// draws with the general program.
-func (r *Renderer) classProgram(bt *gpu.Batch) *classProgram {
-	if !r.b.Classes {
-		return nil
-	}
-	cl := bt.Classes()
-	if cl&(1<<gpu.ClassGeneral) != 0 || cl >= 1<<gpu.NumClasses {
-		return nil
-	}
-	p := r.classes[cl]
-	if p == nil {
-		p = &classProgram{}
-		for _, set := range classSets {
-			if cl&^set != 0 {
-				continue
-			}
-			if q := r.classes[set]; q != nil {
-				p = q
-				break
-			}
-			defs := r.header + classDefines(set)
-			program, err := link(defs+"#define VERTEX\n"+shaderSource, defs+"#define FRAGMENT\n"+shaderSource)
-			if err == nil {
-				p.program = program
-				glUseProgram(program)
-				p.uSize = glGetUniformLocation(program, "uSize")
-				for name, unit := range map[string]int32{"uMask": 0, "uColor": 1, "uImage": 2, "uClipMask": 4, "uStops": stopsUnit, "uChroma": chromaUnit} {
-					glUniform1i(glGetUniformLocation(program, name), unit)
-				}
-			}
-			r.classes[set] = p
-			break
-		}
-		r.classes[cl] = p
-	}
-	if p.program == 0 {
-		return nil
-	}
-	return p
 }
 
 // effectProgram returns the program of e, compiled the first time from its
@@ -760,8 +675,8 @@ func (r *Renderer) Render(s *scene.Scene) error {
 		return nil
 	}
 	if c := currentContext(); c != r.context {
-		// GTK realized the area again, with a new context: the old one
-		// took the objects with it.
+		// A new context, as a canvas's lost and restored one: the old
+		// one took the objects with it.
 		r.forget()
 		r.context = c
 		if err := r.init(); err != nil {
@@ -827,6 +742,7 @@ func (r *Renderer) drawFrame(s *scene.Scene) error {
 	r.redrew = redrewWhole
 	if known && r.part.Set(damage, s.Width, s.Height, func(d []image.Rectangle) []image.Rectangle { return r.diff.AddBackdrops(s, d) }) {
 		part, r.redrew = &r.part, redrewPart
+		r.b.BoundBatches(r.diff.Bounds())
 	}
 	r.held = false
 	if err := r.drawBuilt(built, &r.b, part); err != nil {
@@ -866,8 +782,6 @@ func (r *Renderer) batchKey(i int) uint64 {
 	program := r.program
 	if bt.Effect != nil {
 		program = r.effectProgram(bt.Effect).program
-	} else if p := r.classProgram(bt); p != nil {
-		program = p.program
 	}
 	key := uint64(program) << 1
 	if bt.Hole {
@@ -981,6 +895,11 @@ func (r *Renderer) drawScene(s *scene.Scene, b *gpu.Builder) error {
 // buildScene builds the instances of s with b, with the textures they
 // read, and returns the scene built.
 func (r *Renderer) buildScene(s *scene.Scene, b *gpu.Builder) (*scene.Scene, error) {
+	if b == &r.b {
+		// The frames' builder replays what did not change since the last
+		// frame, as the Differ finds it (gpu.Builder.Differ).
+		b.Differ = &r.diff
+	}
 	b.BlurredImage, b.Chroma = r.blurImage, r.chromaTexture
 	s = b.Build(s, r.imageTexture)
 	b.BlurredImage, b.Chroma = nil, nil
@@ -1040,23 +959,25 @@ func (r *Renderer) drawBuilt(s *scene.Scene, b *gpu.Builder, part *gpu.Part) err
 	glBindBuffer(glArrayBuffer, r.buf)
 	glBufferData(glArrayBuffer, len(b.Instances)*gpu.InstanceSize, unsafe.Pointer(&b.Instances[0]), glStreamDraw)
 	r.bindState(s)
-	bound, program, hole, opaque := uintptr(r.empty), r.program, false, false
-	for _, bt := range b.Batches {
+	bound, program, hole := uintptr(r.empty), r.program, false
+	for i, bt := range b.Batches {
 		sc := bt.Scissor
 		sc.Left, sc.Top = max(sc.Left, 0), max(sc.Top, 0)
 		sc.Right, sc.Bottom = min(sc.Right, int32(s.Width)), min(sc.Bottom, int32(s.Height))
+		if part != nil {
+			// Where its instances draw (gpu.Builder.BoundBatches).
+			sc = b.Within(i, sc)
+		}
 		if bt.Count == 0 || !meets(sc, areas) {
 			continue
 		}
-		want, wantSize := r.program, r.uSize
+		want := r.program
 		if bt.Effect != nil {
 			p := r.effectProgram(bt.Effect)
 			if p.program == 0 {
 				continue
 			}
 			want = p.program
-		} else if p := r.classProgram(&bt); p != nil {
-			want, wantSize = p.program, p.uSize
 		}
 		if bt.Backdrop != 0 {
 			// The effect shows what is drawn so far.
@@ -1067,17 +988,7 @@ func (r *Renderer) drawBuilt(s *scene.Scene, b *gpu.Builder, part *gpu.Part) err
 			glActiveTexture(glTexture0 + 3)
 			glBindTexture(glTexture2D, r.backdrop[0].tex)
 			glActiveTexture(glTexture0 + 2)
-			bound, program, hole, opaque = uintptr(r.empty), r.program, false, false
-		}
-		if bt.Opaque != opaque {
-			// The cores of opaque fills write their color as it is
-			// (gpu.Builder.Opaque).
-			opaque = bt.Opaque
-			if opaque {
-				glDisable(glBlend)
-			} else {
-				glEnable(glBlend)
-			}
+			bound, program, hole = uintptr(r.empty), r.program, false
 		}
 		if bt.Hole != hole {
 			hole = bt.Hole
@@ -1088,8 +999,6 @@ func (r *Renderer) drawBuilt(s *scene.Scene, b *gpu.Builder, part *gpu.Part) err
 			glUseProgram(program)
 			if bt.Effect != nil {
 				glUniform2f(r.effects[bt.Effect].uSize, float32(s.Width), float32(s.Height))
-			} else if program != r.program {
-				glUniform2f(wantSize, float32(s.Width), float32(s.Height))
 			}
 		}
 		if bt.Image != 0 && bt.Image != bound {
@@ -1420,7 +1329,6 @@ func (r *Renderer) forget() {
 	r.program, r.vao, r.buf, r.empty, r.ubo = 0, 0, 0, 0, 0
 	r.down, r.blur, r.passVAO = passProgram{}, passProgram{}, 0
 	clear(r.effects)
-	r.classes = [len(r.classes)]*classProgram{}
 	r.grab, r.backdrop, r.backdropFB = texture{}, [2]texture{}, [2]uint32{}
 	r.mask, r.color = texture{}, texture{}
 	clear(r.images)
@@ -1488,17 +1396,6 @@ func (r *Renderer) Release() {
 	for _, p := range r.effects {
 		if p.program != 0 {
 			glDeleteProgram(p.program)
-		}
-	}
-	for i := range r.classes {
-		// Sets of classes share their programs: each is deleted once.
-		if p := r.classes[i]; p != nil && p.program != 0 {
-			glDeleteProgram(p.program)
-			for j := i + 1; j < len(r.classes); j++ {
-				if r.classes[j] == p {
-					r.classes[j] = nil
-				}
-			}
 		}
 	}
 	for _, p := range []uint32{r.down.program, r.blur.program} {
