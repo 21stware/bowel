@@ -1,11 +1,10 @@
-//go:build mygo0
-
 package main
 
 import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -43,10 +42,23 @@ func toolsShot(t *testing.T, tt *ui.Tester, name string) {
 	}
 }
 
+// toolsWindow is the files the window-level tests below go through: they
+// wait until those are ported (port_stubs_test.go).
+var toolsWindow = append([]string{"ui_ways.go"}, lockWindow...)
+
+// toolsParts is the tools' section of the 模式 cell over tools, with the
+// quit dialog, as the window has them: they run while the window's other
+// files wait to be ported.
+func toolsParts(t *testing.T, tools []devtools.Tool) (*UI, *ui.Tester) {
+	t.Helper()
+	return toolsPartsOf(t, snapUI(), tools)
+}
+
 func TestToolsInHero(t *testing.T) {
 	needTools(t)
+	needsPorted(t, toolsWindow...)
 	u := fixtureUI()
-	u.snap.Tools = toolsFixture()
+	u.editSnap(func(s *Snapshot) { s.Tools = toolsFixture() })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	toolsShot(t, tt, "card")
@@ -54,7 +66,8 @@ func TestToolsInHero(t *testing.T) {
 		t.Error("开发者配置 doesn't say how many are missing")
 	}
 
-	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
+	u.home.x, u.home.goSec = "takeover", "tools"
+	u.showTools()
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	toolsShot(t, tt, "list")
@@ -71,17 +84,47 @@ func TestToolsInHero(t *testing.T) {
 	if tt.HasText("编辑规则…") {
 		t.Error("rules are still here")
 	}
+	noUntracked(t, tt)
+}
+
+// The section's head counts what is missing; its rows show under 查看.
+func TestToolsSection(t *testing.T) {
+	needTools(t)
+	u, tt := toolsParts(t, toolsFixture())
+	for _, s := range []string{"开发工具", "3 个开发工具未接入流量", "收起", "Docker 拉镜像", "不走", "接入", "更新地址", "跟随终端", "改为直连", "全部撤销 1"} {
+		if !tt.HasText(s) {
+			t.Errorf("no %q in %q", s, tt.Texts())
+		}
+	}
+	if err := tt.Click("收起"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if u.toolsState().list.Peek() || tt.HasText("Docker 拉镜像") || !tt.HasText("查看") {
+		t.Errorf("收起 left the rows: %q", tt.Texts())
+	}
+	// A tool brought on follows: the head counts one less.
+	u.editSnap(func(s *Snapshot) {
+		s.Tools = slices.Clone(s.Tools)
+		s.Tools[0].State = devtools.On
+	})
+	tt.Advance(time.Second)
+	if !tt.HasText("2 个开发工具未接入流量") {
+		t.Errorf("the head didn't follow: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
 }
 
 func TestQuitDialog(t *testing.T) {
-	u := fixtureUI()
-	u.snap.Tools = toolsFixture()
-	u.snap.Tools[0].State, u.snap.Tools[0].Applied, u.snap.Tools[0].Source = devtools.On, devtools.AppliedProxy, devtools.SourceBowel
-	if got := len(toolsAtRisk(u.snap.Tools)); got != 2 {
+	tools := toolsFixture()
+	tools[0].State, tools[0].Applied, tools[0].Source = devtools.On, devtools.AppliedProxy, devtools.SourceBowel
+	if got := len(toolsAtRisk(tools)); got != 2 {
 		t.Fatalf("at risk: %d", got)
 	}
-	u.quitOpen = true
-	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
+	u := snapUI()
+	u.editSnap(func(s *Snapshot) { s.Tools = tools })
+	tt := ui.NewTester(func() { u.quitDialog(palette()) }, 1060, 760)
+	u.quitOpen.Set(true)
 	tt.Advance(time.Second)
 	toolsShot(t, tt, "quit")
 	for _, s := range []string{"退出后，2 个工具会连不上", "撤销 1 项后退出", "仍然退出"} {
@@ -89,11 +132,20 @@ func TestQuitDialog(t *testing.T) {
 			t.Errorf("no %q", s)
 		}
 	}
+	if err := tt.Click("取消"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if u.quitOpen.Peek() || tt.HasText("仍然退出") {
+		t.Errorf("取消 left the dialog: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
 }
 
 func TestPanelCopiesTerminalCommand(t *testing.T) {
+	needsPorted(t, "ui_panel.go")
 	u := fixtureUI()
-	u.snap.Dev.Exports = "export http_proxy=x"
+	u.editSnap(func(s *Snapshot) { s.Dev.Exports = "export http_proxy=x" })
 	tt := ui.NewTesterWith(u.panelView, 320, 620, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	toolsShot(t, tt, "panel")
@@ -109,36 +161,50 @@ func TestPanelCopiesTerminalCommand(t *testing.T) {
 	if !tt.HasText("复制终端代理命令") {
 		t.Errorf("the label didn't come back: %q", tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 // A button that restarts Colima asks twice; the others act on the first click.
 func TestColimaButtonAsksTwice(t *testing.T) {
 	needTools(t)
-	u := fixtureUI()
-	u.snap.Tools = toolsFixture()
-	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
-	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
-	tt.Advance(2 * time.Second)
+	u, tt := toolsParts(t, toolsFixture())
 	if err := tt.Click("接入"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if u.home.toolArmed != devtools.Dockerd+devtools.KindApply || !tt.HasText("再点一次，会重启 Colima") {
-		t.Errorf("armed %q, texts %q", u.home.toolArmed, tt.Texts())
+	if got := u.toolsState().armed.Peek(); got != devtools.Dockerd+devtools.KindApply || !tt.HasText("再点一次，会重启 Colima") {
+		t.Errorf("armed %q, texts %q", got, tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 func TestShellRowCopies(t *testing.T) {
 	needTools(t)
-	u := fixtureUI()
-	u.snap.Tools = toolsFixture()
-	u.snap.Dev.Exports = "export a=1"
-	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
-	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
-	tt.Advance(2 * time.Second)
-	if !tt.HasText("复制命令") {
-		t.Error("no copy button")
+	u := snapUI()
+	u.editSnap(func(s *Snapshot) { s.Dev.Exports = "export a=1" })
+	_, tt := toolsPartsOf(t, u, toolsFixture())
+	if err := tt.Click("复制命令"); err != nil {
+		t.Fatal(err)
 	}
+	tt.Frame()
+	if got := tt.Clipboard(); got != "export a=1" {
+		t.Errorf("copied %q", got)
+	}
+	noUntracked(t, tt)
+}
+
+// toolsPartsOf is toolsParts over u.
+func toolsPartsOf(t *testing.T, u *UI, tools []devtools.Tool) (*UI, *ui.Tester) {
+	t.Helper()
+	u.editSnap(func(s *Snapshot) { s.Tools = tools })
+	u.showTools()
+	tt := ui.NewTester(func() {
+		p := palette()
+		ui.Column().Children(func() { u.toolsSection(p) })
+		u.quitDialog(p)
+	}, 1060, 1400)
+	tt.Advance(2 * time.Second)
+	return u, tt
 }
 
 // needTools skips a test of the developer tools' rows on a system where
@@ -186,12 +252,8 @@ func fakeTools(t *testing.T) (o devtools.Options, wrote *[]devtools.Change, test
 func TestToolPreview(t *testing.T) {
 	needTools(t)
 	o, wrote, _ := fakeTools(t)
-	u := fixtureUI()
-	u.snap.Tools = toolsFixture()[5:] // Git SSH, not connected
-	u.snap.Tools = append([]devtools.Tool{{ID: devtools.Shell, State: devtools.On, Source: devtools.SourceOwn}}, u.snap.Tools...)
-	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
-	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
-	tt.Advance(2 * time.Second)
+	// Git SSH, not connected.
+	_, tt := toolsParts(t, append([]devtools.Tool{{ID: devtools.Shell, State: devtools.On, Source: devtools.SourceOwn}}, toolsFixture()[5:]...))
 	if err := tt.Click("接入"); err != nil {
 		t.Fatal(err)
 	}
@@ -229,6 +291,7 @@ func TestToolPreview(t *testing.T) {
 	if len(*wrote) != 1 || len((*wrote)[0].Files) != 1 || (*wrote)[0].Files[0].After != want.Files[0].After {
 		t.Errorf("wrote %+v", *wrote)
 	}
+	noUntracked(t, tt)
 }
 
 // Colima's button still asks twice, and the preview it then shows says
@@ -242,16 +305,12 @@ func TestColimaPreviewSaysRestart(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(o.Home, ".colima/default/colima.yaml"), []byte("cpu: 2\ndocker: {}\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	u := fixtureUI()
-	u.snap.Tools = toolsFixture()
-	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
-	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
-	tt.Advance(2 * time.Second)
+	u, tt := toolsParts(t, toolsFixture())
 	if err := tt.Click("接入"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if u.home.tools.preview.open {
+	if u.toolsState().open.Peek() {
 		t.Fatal("the first press opened the preview")
 	}
 	if err := tt.Click("再点一次，会重启 Colima"); err != nil {
@@ -264,6 +323,7 @@ func TestColimaPreviewSaysRestart(t *testing.T) {
 			t.Errorf("no %q in %q", s, tt.Texts())
 		}
 	}
+	noUntracked(t, tt)
 }
 
 // 测试 is offered only on a tool that goes through Bowel and has a check;
@@ -271,25 +331,25 @@ func TestColimaPreviewSaysRestart(t *testing.T) {
 func TestToolTestButton(t *testing.T) {
 	needTools(t)
 	_, _, tested := fakeTools(t)
-	u := fixtureUI()
-	u.snap.Tools = []devtools.Tool{
+	u, tt := toolsParts(t, []devtools.Tool{
 		{ID: devtools.Langs, State: devtools.On, Source: devtools.SourceFollow},
 		{ID: devtools.GitSSH, State: devtools.On, Source: devtools.SourceBowel, Applied: devtools.AppliedProxy, Port: 7899, Guard: devtools.GuardAuto},
-	}
-	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
-	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
-	tt.Advance(2 * time.Second)
+	})
 	if n := strings.Count(strings.Join(tt.Texts(), "\n"), "测试\n"); n != 1 && !tt.HasText("测试") {
 		t.Fatalf("buttons: %q", tt.Texts())
 	}
 	if err := tt.Click("测试"); err != nil {
 		t.Fatal(err)
 	}
+	// The result comes back through the window (Context.Post), which the
+	// tester runs as it advances.
+	k := u.toolsState().checks
 	for i := 0; i < 100; i++ {
-		if running, _, done := u.home.toolChecks().get(devtools.GitSSH); done && !running {
+		_, done := k.done.Peek()[devtools.GitSSH]
+		if done && !k.running.Peek()[devtools.GitSSH] {
 			break
 		}
-		time.Sleep(10 * time.Millisecond)
+		tt.Advance(10 * time.Millisecond)
 	}
 	tt.Advance(time.Second)
 	shot(t, tt, "tools-tested")
@@ -300,7 +360,10 @@ func TestToolTestButton(t *testing.T) {
 		t.Errorf("no result in %q", tt.Texts())
 	}
 	// Once its state changes the result says nothing about it.
-	u.snap.Tools[1].State = devtools.Stale
+	u.editSnap(func(s *Snapshot) {
+		s.Tools = slices.Clone(s.Tools)
+		s.Tools[1].State = devtools.Stale
+	})
 	tt.Frame()
 	if tt.HasText("✓ ssh") {
 		t.Error("an old result shows")
@@ -308,36 +371,35 @@ func TestToolTestButton(t *testing.T) {
 	if tt.HasText("测试") {
 		t.Error("测试 on a tool that doesn't go through Bowel")
 	}
+	noUntracked(t, tt)
 }
 
 func TestToolsFoot(t *testing.T) {
 	needTools(t)
-	u := fixtureUI()
-	u.snap.Tools = []devtools.Tool{
+	_, tt := toolsParts(t, []devtools.Tool{
 		{ID: devtools.Shell, State: devtools.On, Source: devtools.SourceOwn},
 		{ID: devtools.GitSSH, State: devtools.Off, Source: devtools.SourceNone},
-	}
-	u.home.x, u.home.toolsList, u.home.goSec = "takeover", true, "tools"
-	tt := ui.NewTesterWith(u.view, 1060, 1400, ui.TesterOptions{})
-	tt.Advance(2 * time.Second)
+	})
 	for _, s := range []string{"没装的：Colima · Git · Go · pip · Homebrew", "在终端里撤销全部：", "bowel devtools off", "重新检测"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in %q", s, tt.Texts())
 		}
 	}
+	noUntracked(t, tt)
 }
 
 // The two lists on their shared columns, light and dark, for MOHO_SHOTS.
 func TestToolsAndSourcesShots(t *testing.T) {
 	needTools(t)
+	needsPorted(t, append([]string{"ui_sources.go"}, toolsWindow...)...)
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
-		u.snap.Tools = toolsFixture()
-		u.snap.Sources = sourcesFixture(true)
-		u.home.x, u.home.toolsList, u.home.srcList, u.home.srcOpen, u.home.goSec = "takeover", true, true, devtools.SourcePyPI, "tools"
+		u.editSnap(func(s *Snapshot) { s.Tools, s.Sources = toolsFixture(), sourcesFixture(true) })
+		u.home.x, u.home.srcList, u.home.srcOpen, u.home.goSec = "takeover", true, devtools.SourcePyPI, "tools"
+		u.showTools()
 		tt := ui.NewTesterWith(u.view, 1060, 1000, ui.TesterOptions{Dark: dark})
 		tt.Advance(2 * time.Second)
-		tt.Scroll(300, 600, 0, 2000)
+		tt.Scroll(ui.Point{X: 300, Y: 600}, 0, 2000)
 		tt.Advance(time.Second)
 		shot(t, tt, map[bool]string{false: "tools-sources", true: "tools-sources-dark"}[dark])
 		for _, s := range []string{"开发工具", "依赖源", "pip", "镜像 pypi.tuna.tsinghua.edu.cn", "使用中", "bowel devtools off"} {
@@ -345,5 +407,6 @@ func TestToolsAndSourcesShots(t *testing.T) {
 				t.Errorf("no %q", s)
 			}
 		}
+		noUntracked(t, tt)
 	}
 }

@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -16,11 +14,18 @@ import (
 	"github.com/oboo/moho/internal/routes"
 )
 
+// pickWindow is the files the rule editor's tests go through: the routing
+// screen and its editor, in the window. Until they are ported these tests
+// set the editor's state as the stubs have it, in plain fields; the
+// routing screen's port makes them signals.
+var pickWindow = append([]string{"ui_routes_x.go", "ui_rule_add.go", "ui_rules.go", "ui_routes_test.go", "ui_rules_test.go"}, lockWindow...)
+
 // TestRoutesPickApp: with 应用 chosen, the field is a dropdown of the
 // applications running and those with connections, these first; presses
 // pick several, 添加 adds a rule for each, and what is typed in its box
 // narrows the list.
 func TestRoutesPickApp(t *testing.T) {
+	needsPorted(t, pickWindow...)
 	withAppRules(t, true)
 	u := routesFixture()
 	u.selectGroup("ai")
@@ -108,6 +113,7 @@ func TestRoutesPickApp(t *testing.T) {
 	if !hasTextPart(tt, "没有名字含「zz」的应用在运行") || !tt.HasText("使用「zz」") {
 		t.Errorf("typed zz: %q", tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 // TestPickable: what is typed narrows the applications, without regard to
@@ -124,6 +130,7 @@ func TestPickable(t *testing.T) {
 // TestRoutesPickAppNone: where there is nothing to pick (no process list
 // and no connections), the hint doesn't point at a list below.
 func TestRoutesPickAppNone(t *testing.T) {
+	needsPorted(t, pickWindow...)
 	withAppRules(t, true)
 	u := routesFixture()
 	u.selectGroup("ai")
@@ -135,6 +142,7 @@ func TestRoutesPickAppNone(t *testing.T) {
 	if hasTextPart(tt, "在下面点一个正在运行的应用") || !hasTextPart(tt, "写应用或进程的名字") {
 		t.Errorf("hint with nothing to pick: %q", tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 // webKitPath is where the core says the WebKit networking process is, on
@@ -148,6 +156,7 @@ func TestRoutesAppNoteSafari(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("bundles and the WebKit process are macOS's")
 	}
+	needsPorted(t, pickWindow...)
 	withAppRules(t, true)
 	u := routesFixture()
 	u.selectGroup("ai")
@@ -191,6 +200,7 @@ func TestRoutesAppNoteSafari(t *testing.T) {
 		t.Errorf("the WebKit process's rule doesn't say what it takes: %q", tt.Texts())
 	}
 	shot(t, tt, "routes-app-note-webkit")
+	noUntracked(t, tt)
 }
 
 // TestActivityWebKitMenu: a page in Safari is the WebKit process's
@@ -201,7 +211,7 @@ func TestActivityWebKitMenu(t *testing.T) {
 		t.Skip("the WebKit process is macOS's")
 	}
 	withAppRules(t, true)
-	u := actUI()
+	u := actUI(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	if err := tt.Click("www.bilibili.com:443"); err != nil {
@@ -220,4 +230,5 @@ func TestActivityWebKitMenu(t *testing.T) {
 		t.Errorf("the menu offers a rule for Safari.app: %q", m)
 	}
 	shot(t, tt, "activity-route-menu-webkit")
+	noUntracked(t, tt)
 }

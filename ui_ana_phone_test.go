@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -12,6 +10,7 @@ import (
 // head, 按分组, 按出口 and 流量最多的网站 one under another, none over
 // another's rows.
 func TestAnaPhone(t *testing.T) {
+	needsPorted(t, append([]string{"ui_ana.go", "ui_phone_home.go", "ui_phone_shell.go"}, lockWindow...)...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 390, 800)
 	actPhoneSettle(tt)
@@ -32,13 +31,13 @@ func TestAnaPhone(t *testing.T) {
 	// Each group's row is under 按分组 and over 按出口.
 	g, _ := tt.Find("按分组")
 	e, _ := tt.Find("按出口")
-	for _, r := range u.snap.Routes {
+	for _, r := range u.snap.Peek().Routes {
 		if b, ok := tt.Find(r.Name); ok && (b.Y < g.Y+g.H || b.Y > e.Y) {
 			t.Errorf("row %q at %v is not between 按分组 %v and 按出口 %v", r.Name, b, g, e)
 		}
 	}
 	// Scrolled down, the tables show; the range is there to change.
-	tt.Wheel(200, 300, 0, 900) // in the open map: the strips of the other cells are under it
+	tt.Wheel(ui.Point{X: 200, Y: 300}, 0, 900, false, 0) // in the open map: the strips of the other cells are under it
 	actPhoneSettle(tt)
 	shot(t, tt, "ana-phone-scrolled")
 	if r, ok := tt.Find("按出口"); !ok || r.H <= 0 {
@@ -47,4 +46,5 @@ func TestAnaPhone(t *testing.T) {
 	if !tt.HasText("24 小时") {
 		t.Errorf("no range control: %q", tt.Texts())
 	}
+	noUntracked(t, tt)
 }
