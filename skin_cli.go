@@ -277,7 +277,7 @@ func renderApp(dir, id string, mapOpen, dark bool, lang string, w, h int, scale 
 		s.Settings.Appearance = map[bool]string{false: "light", true: "dark"}[dark]
 	})
 	tt := ui.NewTesterWith(u.view, float32(w), float32(h), ui.TesterOptions{Dark: dark, Now: time.Unix(0, 0),
-		Preferences: ui.Preferences{ReduceMotion: true}})
+		ReduceMotion: true})
 	tt.SetScale(scale)
 	tt.Advance(time.Second)
 	if mapOpen {

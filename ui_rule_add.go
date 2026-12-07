@@ -49,9 +49,10 @@ func (u *UI) appsField(p *pal, box ui.Element) {
 		})
 		chevron(p.mute, st.appsOpen.Get)
 	})
+	trSize := tr.Size()
 	ui.PopoverBase(tr, st.appsOpen, func(panel ui.Element) {
 		panel.Key("apps-pop").Style(style.Margin(4, 0, 0, 0), style.Padding(6), style.Radius(p.r(9)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
-			style.Shadow(style.BoxShadow{Y: 6, Blur: 20, Color: style.RGBA(0, 0, 0, .18)}), style.Width(func() float32 { return max(260, tr.Size().Get().Width) }), style.Gap(4))
+			style.Shadow(style.BoxShadow{Y: 6, Blur: 20, Color: style.RGBA(0, 0, 0, .18)}), style.Width(func() float32 { return max(260, trSize.Get().Width) }), style.Gap(4))
 		panel.Children(func() { u.appsPanel(p) })
 	})
 }

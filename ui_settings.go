@@ -851,8 +851,14 @@ func (s *settingsUI) lighting(sec string) *optLight {
 	if l == nil || l.sec != sec || time.Since(l.at) > litFor+100*time.Millisecond {
 		return nil
 	}
+	if lightTrace != nil {
+		lightTrace(l)
+	}
 	return l
 }
+
+// lightTrace, if set, sees the light a section is made with.
+var lightTrace func(l *optLight)
 
 // lights tells whether an option, by its title and what it does, is lit.
 // Without a title named, a word may be in the section's name, as in the
@@ -1105,9 +1111,10 @@ func (u *UI) lookSection(p *pal, s settings.Settings) {
 		// As many columns as cards skinCardW wide fit the grid's width,
 		// which they share: no column of empty room at the right on a
 		// wide window, two on a tablet held upright.
-		var grid ui.Element
-		grid = ui.Box().Key("skins").Ref(&grid).Style(style.Gap(10), style.Grow(1), style.MinWidth(0), style.Columns(func() style.TrackList {
-			return style.Repeat(skinColsFor(grid.Size().Get().Width), style.Fr(1))
+		grid := ui.Box().Key("skins")
+		gw := grid.Size()
+		grid.Style(style.Gap(10), style.Grow(1), style.MinWidth(0), style.Columns(func() style.TrackList {
+			return style.Repeat(skinColsFor(gw.Get().Width), style.Fr(1))
 		}))
 		in := skinByID(s.Skin).id
 		grid.Children(func() {

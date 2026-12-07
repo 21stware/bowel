@@ -148,7 +148,7 @@ var galleryUpdate = func(u *UI, fn func()) {
 }
 
 // galleryToast says msg in the settings window; on the main thread.
-func (u *UI) galleryToast(msg string) { u.set.toasts = append(u.set.toasts, msg) }
+func (u *UI) galleryToast(msg string) { u.setToast(msg) }
 
 // pickSkinFolder asks for a pack's folder; "" when none was chosen. Tests
 // replace it.

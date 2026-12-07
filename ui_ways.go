@@ -29,7 +29,7 @@ type modeIconMatch struct{ mode string }
 // modeIcon is a mode's mark, shared by the board's word and the card's
 // title as the word is, so the two fly together.
 func (u *UI) modeIcon(m string, size float32, col style.Color) ui.Element {
-	return u.share(modeIconMatch{m}, "modeicon:"+m, func(*ui.Context) ui.Element {
+	return u.share(modeIconMatch{m}, "modeicon:"+m, func() ui.Element {
 		return ui.Icon(modeIcons[m]).Style(style.Width(size), style.Height(size), style.TextColor(col), style.NoShrink(true)).AccessHidden(true)
 	})
 }
@@ -130,7 +130,7 @@ func (u *UI) wayLine(p *pal) {
 							word = append(word, style.GroupHover(style.TextColor(p.mute)))
 						}
 						// The word flies to its card's title when the cell opens.
-						u.share(entryMatch{id}, "entry:"+id, func(*ui.Context) ui.Element {
+						u.share(entryMatch{id}, "entry:"+id, func() ui.Element {
 							return shimmer(dispIn(ui.Text(wayWord(id)), p, col).Style(word...), l.busy, p)
 						})
 						line := ui.Box().Style(style.Height(2), style.Margin(3, 0, 0, 0), style.AlignSelf(style.Stretch))
@@ -180,10 +180,10 @@ func (u *UI) takeoverNormal(p *pal) {
 	}
 	openAt := func(key, sec string, body func()) {
 		ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.Cursor(style.CursorPointer)).OnClick(func() {
-			u.home.x, u.home.sub = "takeover", ""
+			u.home.open("takeover", "")
 			switch sec { // the list a row speaks of comes open
 			case "tools":
-				u.home.toolsList = true
+				u.showTools()
 			case "sources":
 				u.hero.srcList.Set(true)
 			case "lan": // 局域网 is the local port's row, among the ways
@@ -343,7 +343,8 @@ func (u *UI) takeoverExpanded(p *pal) {
 	// asked for it.
 	sec := func(id string, body func()) {
 		e := ui.Column().Key("sec-" + id).Children(body)
-		ui.Watch(func() bool { return h.goSec.Get() == id && e.Size().Get().Height > 0 }, func(go_, _ bool) {
+		eh := e.Size()
+		ui.Watch(func() bool { return h.goSec.Get() == id && eh.Get().Height > 0 }, func(go_, _ bool) {
 			if go_ {
 				h.goSec.Set("")
 				e.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Start, Animation: &ui.Smooth})

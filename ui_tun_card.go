@@ -90,7 +90,7 @@ func (u *UI) tunCard(p *pal) {
 	tunWanted := func() bool { t := u.snap.Get().Takeover; return t.On && t.Tun.Wanted }
 	ui.Column().Key("tun-card").Style(style.Padding(12, 14), style.Radius(p.r(11)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			u.share(entryMatch{"tun"}, "entry:tun", func(*ui.Context) ui.Element {
+			u.share(entryMatch{"tun"}, "entry:tun", func() ui.Element {
 				return disp(ui.Text("TUN"), p).Style(style.FontSize(16), style.FontWeight(800), style.TextColor(p.ink), style.NoWrap(true))
 			}).Style(style.NoShrink(true))
 			ui.Text(func() string { s, _ := u.tunStatus(); return s }).Style(style.FontSize(12), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.TextColor(func() style.Color {
@@ -144,21 +144,23 @@ func (u *UI) tunStackOpt(p *pal) {
 			labels[i] = tunStackLabels[v]
 		}
 		ui.DynamicOn(func() string { return u.shownSettings().TunStack }, func(now string) {
-			sel := max(0, slices.Index(core.TunStacks, now))
-			pick := func() {
-				if v := core.TunStacks[sel]; v != now {
+			at := max(0, slices.Index(core.TunStacks, now))
+			pick := func(i int) {
+				if v := core.TunStacks[i]; v != now {
 					u.setOpt(func(s *settings.Settings) { s.TunStack = v })
 				}
 			}
 			// Four segments run past a phone's card: there it is a choice
 			// in a sheet, as in 设置 → TUN.
 			if onPhone() {
-				if optSeg(p, "tun-stack", i18n.T("协议栈", "Stack"), &sel, labels) {
-					pick()
+				if optSeg(p, "tun-stack", i18n.T("协议栈", "Stack"), &at, labels) {
+					pick(at)
 				}
 				return
 			}
-			actSeg(p, &sel, labels).Style(style.AlignSelf(style.Start)).OnChange(pick)
+			sel := ui.NewSignal(at)
+			ui.Watch(sel.Get, func(i, _ int) { pick(i) })
+			actSeg(p, sel, labels).Style(style.AlignSelf(style.Start))
 		})
 	})
 }
@@ -181,12 +183,13 @@ func (u *UI) tunDNSOpt(p *pal) {
 			if d.gateway {
 				mode = "fake-ip"
 			}
-			sel := max(0, slices.Index(tunDNSModes, mode))
-			actSeg(p, &sel, []string{"fake-ip", i18n.T("真实 IP", "Real IP")}).Style(style.AlignSelf(style.Start)).Disabled(d.gateway).OnChange(func() {
-				if v := tunDNSModes[sel]; !d.gateway && v != d.mode {
+			sel := ui.NewSignal(max(0, slices.Index(tunDNSModes, mode)))
+			ui.Watch(sel.Get, func(i, _ int) {
+				if v := tunDNSModes[i]; !d.gateway && v != d.mode {
 					u.setOpt(func(s *settings.Settings) { s.DNSMode = v })
 				}
 			})
+			actSeg(p, sel, []string{"fake-ip", i18n.T("真实 IP", "Real IP")}).Style(style.AlignSelf(style.Start)).Disabled(d.gateway)
 			if d.gateway {
 				tunOptNote(p, i18n.T("当网关时总是 fake-ip", "Always fake-ip while a gateway"))
 			}

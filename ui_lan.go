@@ -36,7 +36,7 @@ func (u *UI) sideSwitch[L, B bool | func() bool, D s.Color | func() s.Color, T s
 					col = p.ink
 				}
 				// The word flies to the title of its card when the cell opens.
-				u.share(entryMatch{id}, "entry:"+id, func(*ui.Context) ui.Element {
+				u.share(entryMatch{id}, "entry:"+id, func() ui.Element {
 					return shimmer(dispIn(ui.Text(word), p, col).Style(s.FontSize(16), s.FontWeight(600), s.TextColor(col), s.NoWrap(true)), st.busy, p)
 				}).Style(s.NoShrink(true), s.Grow(1))
 				tcol := p.mute

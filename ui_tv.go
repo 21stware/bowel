@@ -408,13 +408,13 @@ func tvSettingsOnce(u *UI) {
 	}
 	sec := settingsSection{"phone", "手机", "Phone", icon(`<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>`), (*UI).tvPhoneSection}
 	settingsSections = append([]settingsSection{sec}, settingsSections...)
-	if u.set.section == "" || u.set.section == "general" {
-		u.set.section = "phone"
+	if s := u.set.section.Peek(); s == "" || s == "general" {
+		u.set.section.Set("phone")
 	}
 }
 
 // tvPhoneSection is 设置 › 手机.
-func (u *UI) tvPhoneSection(_ *ui.Context, p *pal, _ settings.Settings) {
+func (u *UI) tvPhoneSection(p *pal, _ settings.Settings) {
 	sectionNote(p, i18n.T("用手机浏览器添加 Provider、规则，改主题色和内核选项", "Add Providers and rules, and change the theme color and core options, in a phone's browser"))
 	optRow(p, i18n.T("在手机上设置", "Set up from a phone"), i18n.T("显示二维码，用手机扫码打开设置页", "Shows a code: scan it with a phone to open the settings page"), func() {
 		u.provBtn(p, i18n.T("打开", "Open"), false).Key("tv-phone-open").OnClick(func() { u.tvOpen(true) })

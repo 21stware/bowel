@@ -20,10 +20,9 @@ func trafficWord() string { return i18n.T("流量", "Traffic") }
 // totals at the left, the bars beside them. box is the cell's, as the
 // board built it; the board builds the cell again when it changes.
 func (u *UI) trafficNormal(p *pal, box ui.Rect) {
-	kickAt = ui.Point{X: paneX, Y: 14}
 	cellNarrow = box.W < 230
 	defer func() { cellNarrow = false }()
-	speed := func(*ui.Context) ui.Element { return speedLine(p, u.tick.Peek()) }
+	speed := func() ui.Element { return speedLine(p, u.tick.Peek()) }
 	if box.W < 480 {
 		// Beside 连接, narrow: the speed over the bars, the totals beside it.
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 12, paneX), s.Gap(6)).Children(func() {
@@ -81,7 +80,7 @@ func (u *UI) trafficCompact(p *pal, v string) {
 		list = func() { u.sharedBars(p, 40) }
 	}
 	u.compact(p, v, "traffic", trafficWord(), func(size float32) {
-		u.share(speedMatch{}, "speed", func(*ui.Context) ui.Element {
+		u.share(speedMatch{}, "speed", func() ui.Element {
 			return disp(ui.Text(func() string { return "↓ " + fmtRate(u.tick.Get().Down) }), p).Style(s.FontSize(size), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true))
 		})
 	}, sub, list)

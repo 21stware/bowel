@@ -106,15 +106,15 @@ func (u *UI) appNoteView(p *pal, app string) {
 
 // useWebKit puts the WebKit process in app's place among the apps picked
 // for new rules, and in the new rule.
-//
-// The rule editor's state is the routing screen's (routesUI), in plain
-// fields until its port makes them signals; then these lines Set them.
 func (u *UI) useWebKit(app string) {
 	st := &u.routes
-	if i := slices.Index(st.apps, app); i >= 0 {
-		st.apps = slices.Compact(slices.Replace(slices.Clone(st.apps), i, i+1, routes.WebKitProcess))
+	if apps := st.apps.Peek(); slices.Contains(apps, app) {
+		i := slices.Index(apps, app)
+		st.apps.Set(slices.Compact(slices.Replace(slices.Clone(apps), i, i+1, routes.WebKitProcess)))
 	}
-	st.rule, st.ruleErr, st.conflict = routes.WebKitProcess, "", nil
+	st.rule.Set(routes.WebKitProcess)
+	st.ruleErr.Set("")
+	st.conflict.Set(nil)
 }
 
 // displayApp is an application's name as a person knows it: a macOS

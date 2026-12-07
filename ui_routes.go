@@ -89,8 +89,6 @@ type routesUI struct {
 	// makes of it while that holds.
 	order *ui.Memo[routeOrder]
 	added *ui.Signal[string]
-
-	cell cellState // home's, until its port (cellState)
 }
 
 // newRoutesUI makes the routes cell's state for u.
@@ -116,50 +114,24 @@ func newRoutesUI(u *UI) routesUI {
 		dsc:    ui.NewSignal[*ui.ScrollState](nil),
 		order:  ui.NewMemoFunc(u.orderNow, nil),
 		added:  str(),
-		cell:   newCellState(),
 	}
 }
 
-// cellState is the home board's state that the routes cell reads and
-// sets: which cell is expanded and which group in it, the detail's tab,
-// the node list's filters, and the dialogs of its 测速. It is home's
-// (homeUI's x, sub, dtab, …), held here as signals until home's port
-// makes its own: then each accessor below returns home's, and nothing
-// that calls one changes.
-type cellState struct {
-	x, sub, tab, region, query, picking *ui.Signal[string]
-	targetsNew, targetsErr              *ui.Signal[string]
-	regionsEdit, targetsOpen, bwOpen    *ui.Signal[bool]
-	listFrom                            *ui.Signal[float32]
-	bwPlan                              *ui.Signal[bandwidthPlan]
-}
-
-func newCellState() cellState {
-	str := func() *ui.Signal[string] { return ui.NewSignal("") }
-	no := func() *ui.Signal[bool] { return ui.NewSignal(false) }
-	return cellState{
-		x: str(), sub: str(), tab: str(), region: str(), query: str(), picking: str(),
-		targetsNew: str(), targetsErr: str(),
-		regionsEdit: no(), targetsOpen: no(), bwOpen: no(),
-		listFrom: ui.NewSignal[float32](0),
-		bwPlan:   ui.NewSignalFunc(bandwidthPlan{}, nil),
-	}
-}
-
-func (u *UI) cellX() *ui.Signal[string]             { return u.routes.cell.x }
-func (u *UI) cellSub() *ui.Signal[string]           { return u.routes.cell.sub }
-func (u *UI) cellTab() *ui.Signal[string]           { return u.routes.cell.tab }
-func (u *UI) cellRegion() *ui.Signal[string]        { return u.routes.cell.region }
-func (u *UI) cellQuery() *ui.Signal[string]         { return u.routes.cell.query }
-func (u *UI) cellPicking() *ui.Signal[string]       { return u.routes.cell.picking }
-func (u *UI) cellRegionsEdit() *ui.Signal[bool]     { return u.routes.cell.regionsEdit }
-func (u *UI) cellListFrom() *ui.Signal[float32]     { return u.routes.cell.listFrom }
-func (u *UI) cellTargetsOpen() *ui.Signal[bool]     { return u.routes.cell.targetsOpen }
-func (u *UI) cellTargetsNew() *ui.Signal[string]    { return u.routes.cell.targetsNew }
-func (u *UI) cellTargetsErr() *ui.Signal[string]    { return u.routes.cell.targetsErr }
-func (u *UI) cellBwOpen() *ui.Signal[bool]          { return u.routes.cell.bwOpen }
-func (u *UI) cellBwPlan() *ui.Signal[bandwidthPlan] { return u.routes.cell.bwPlan }
-func (u *UI) closeCell()                            { u.cellX().Set(""); u.cellSub().Set("") }
+// The board's state the routes cell reads and sets (homeUI's): which cell
+// is expanded and which group in it, the detail's tab, the node list's
+// filters, and the dialogs of its 测速.
+func (u *UI) cellX() *ui.Signal[string]          { return u.home.x }
+func (u *UI) cellSub() *ui.Signal[string]        { return u.home.sub }
+func (u *UI) cellTab() *ui.Signal[string]        { return u.home.dtab }
+func (u *UI) cellRegion() *ui.Signal[string]     { return u.home.region }
+func (u *UI) cellQuery() *ui.Signal[string]      { return u.home.query }
+func (u *UI) cellPicking() *ui.Signal[string]    { return u.home.picking }
+func (u *UI) cellRegionsEdit() *ui.Signal[bool]  { return u.home.regionsEdit }
+func (u *UI) cellTargetsOpen() *ui.Signal[bool]  { return u.home.targetsOpen }
+func (u *UI) cellTargetsNew() *ui.Signal[string] { return u.home.targetsNew }
+func (u *UI) cellTargetsErr() *ui.Signal[string] { return u.home.targetsErr }
+func (u *UI) cellBwOpen() *ui.Signal[bool]       { return u.home.bwOpen }
+func (u *UI) closeCell()                         { u.cellX().Set(""); u.cellSub().Set("") }
 func (u *UI) clearNodeFilter() {
 	u.cellRegion().Set("")
 	u.cellQuery().Set("")
@@ -590,9 +562,9 @@ func (u *UI) routeTestBtn(p *pal, rid string, testing, downloading, byDownload b
 		m.Item(bwLabel).Subtitle(bwTip).OnClick(func() {
 			nodes := shown()
 			if u.app != nil {
-				u.cellBwPlan().Set(u.app.planBandwidth(rid, nodes))
+				u.home.bwPlan = u.app.planBandwidth(rid, nodes)
 			} else { // a test's UI: the rows the plan is made from
-				u.cellBwPlan().Set(bandwidthPlan{Nodes: nodes, Cap: speed.DownloadCap, MaxBytes: int64(len(nodes)) * speed.DownloadCap, URL: settings.Defaults.DownloadURL})
+				u.home.bwPlan = bandwidthPlan{Nodes: nodes, Cap: speed.DownloadCap, MaxBytes: int64(len(nodes)) * speed.DownloadCap, URL: settings.Defaults.DownloadURL}
 			}
 			u.cellBwOpen().Set(true)
 		})
@@ -855,8 +827,9 @@ func (u *UI) testerPath(p *pal) {
 		id, rule, set, _, sure := routes.ExplainConn(conn, routes.Active(all, s.Rules), all, u.matchRuleSet())
 		seen := false
 		if !sure && host != "" {
-			for i := len(u.act.conns) - 1; i >= 0; i-- {
-				if cn := u.act.conns[i]; (cn.Host == host || cn.IP == host) && cn.Route != "" {
+			conns := u.act.conns.Get()
+			for i := len(conns) - 1; i >= 0; i-- {
+				if cn := conns[i]; (cn.Host == host || cn.IP == host) && cn.Route != "" {
 					id, rule, seen = cn.Route, actRule(cn), true
 					break
 				}

@@ -1125,9 +1125,6 @@ func (u *UI) actPhoneDevRow(p *pal, d DeviceView) {
 
 // actHoldFull is the table's holdFull: row shows full on a long press
 // while cut says it is cut short.
-//
-// holdFull takes cut as the value it had before 1.0 until the table's
-// port (ui_table.go) makes it a binding; then this passes cut through.
 func actHoldFull(u *UI, row ui.Element, cut func() bool, full string) {
-	u.holdFull(row, ui.Untrack(cut), full)
+	u.holdFull(row, cut, full)
 }

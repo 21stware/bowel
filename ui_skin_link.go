@@ -47,7 +47,9 @@ func (u *UI) openSkinLink(id string) {
 	g := &skinGal
 	g.update(func(s *skinGalleryState) { s.focus = id })
 	g.open.Set(true)
-	u.set.section, u.set.query, u.set.lit = "look", "", nil
+	u.set.query.Set("")
+	u.set.lit = nil
+	u.set.section.Set("look")
 	if st := skinStoreFor(u.app); st != nil {
 		if s := g.st.Peek(); !s.loading && (s.idx == nil || s.err != "") {
 			u.fetchSkinIndex(st)

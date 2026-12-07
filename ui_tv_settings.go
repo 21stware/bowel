@@ -113,7 +113,7 @@ func (u *UI) tvSettingsSection(p *pal, sec settingsSection) {
 		optTV, optTVUI = true, u
 		optLit = u.set.lighting(sec.id)
 		defer func() { optTV, optTVUI, optLit = false, nil, nil }()
-		ui.Column().Children(func() { sec.body(u, ui.Current(), p, ui.Untrack(u.shownSettings)) })
+		ui.Column().Children(func() { sec.body(u, p, ui.Untrack(u.shownSettings)) })
 	})
 }
 

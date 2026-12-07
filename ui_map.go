@@ -279,7 +279,7 @@ func (u *UI) mapInput(e ui.Element, fitted func() projection, box ui.Rect) {
 			h.mapPress = nil
 			dragging.Set(false)
 			if pr != nil && !pr.dragged && ev.Kind == ui.PointerRelease {
-				u.home.x = ""
+				u.home.fold()
 			}
 		}
 	})
@@ -890,7 +890,8 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	statsH := func() float32 { return 0 }
 	if !small && box.W >= 420 {
 		stats = u.mapStats(p)
-		statsH = func() float32 { return stats.Size().Get().Height }
+		sh := stats.Size()
+		statsH = func() float32 { return sh.Get().Height }
 	}
 	if strip {
 		// The speed keeps to a corner clear of you, the exits, and the
@@ -958,7 +959,7 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 						return .4
 					})).
 					Tooltip(func() string { return arc(rid).node.Display }).
-					OnClick(func() { u.home.x, u.home.sub = "routes", rid })
+					OnClick(func() { u.home.open("routes", rid) })
 				els := &mapCardEls{card: b}
 				cards[rid] = els
 				ui.OnCleanup(func() { delete(cards, rid) })
@@ -991,7 +992,7 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	}
 	// The legend is the board's: with another cell open, the routes say
 	// their colors there themselves.
-	if !expanded && !small && u.home.x == "" {
+	if !expanded && !small && u.home.x.Peek() == "" {
 		ui.Show(func() bool { return u.snap.Get().Takeover.On || phone }, func() {
 			l := ui.ScrollView().Key("map-legend").Style(style.Position(style.Absolute), style.Right(20), style.Bottom(14), style.MaxHeight(func() float32 { return max(0, box.H-14-statsH()-16-8) }), style.Gap(3), style.Align(style.End)).Children(func() {
 				ui.For(routes, func(rid string) string { return rid }, func(rid string) {
@@ -1009,7 +1010,8 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 				})
 			})
 			// The places fit left of it (fitMap).
-			ui.Watch(func() float32 { return l.Size().Get().Width }, func(w, _ float32) { h.legendW.Set(w) })
+			lw := l.Size()
+			ui.Watch(func() float32 { return lw.Get().Width }, func(w, _ float32) { h.legendW.Set(w) })
 			ui.OnCleanup(func() { h.legendW.Set(0) })
 		})
 	}

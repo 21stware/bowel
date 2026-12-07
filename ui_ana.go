@@ -140,7 +140,7 @@ func (u *UI) askSpent() {
 // last 90 seconds by route.
 func (u *UI) speedDetail(p *pal) {
 	ui.Column().Key("speed-detail").Children(func() {
-		u.share(speedMatch{}, "speed", func(*ui.Context) ui.Element { return speedLine(p, u.tick.Peek()) }).Style(s.Margin(0, 0, 10, 0))
+		u.share(speedMatch{}, "speed", func() ui.Element { return speedLine(p, u.tick.Peek()) }).Style(s.Margin(0, 0, 10, 0))
 		u.sharedBars(p, 110)
 		ui.Text(i18n.T("最近 90 秒 · 按路由着色", "Last 90 seconds · Colored by route")).Style(s.FontSize(11), s.TextColor(p.mute), s.Margin(6, 0, 0, 0))
 	})
@@ -167,8 +167,7 @@ func (u *UI) anaDetail(p *pal, w float32) {
 		return ""
 	}
 	rng := func() ui.Element {
-		sel := a.rng.Peek()
-		return actSeg(p, &sel, anaRangeLabels()).OnChange(func() { a.rng.Set(sel) })
+		return actSeg(p, a.rng, anaRangeLabels())
 	}
 	if phone {
 		// The words over the range: on a phone they don't fit side by side.
@@ -334,7 +333,7 @@ func (u *UI) anaRoutes(p *pal) {
 	ui.Column().Style(s.Margin(6, 0, 0, 0)).Children(func() {
 		ui.For(func() []RouteView { return u.snap.Get().Routes }, func(r RouteView) string { return r.ID }, func(r RouteView) {
 			rid := r.ID
-			b := anaRow(p, "ana-r-"+rid).OnClick(func() { u.home.x, u.home.sub = "routes", rid })
+			b := anaRow(p, "ana-r-"+rid).OnClick(func() { u.home.open("routes", rid) })
 			if !r.Reject {
 				b.Tooltip(func() string {
 					return fmt.Sprintf(i18n.T("约占今日 %d%% · 此刻 ↓ %s", "About %d%% of today · Now ↓ %s"), int(r.Share*100+.5), fmtRate(u.tick.Get().ByRoute[rid]))
@@ -439,7 +438,7 @@ func (u *UI) anaPlaces(p *pal) {
 						top = r
 					}
 				}
-				anaRow(p, "ana-p-"+e.key).OnClick(func() { u.home.x, u.home.sub = "routes", top.ID }).Tooltip(e.node.Display).Children(func() {
+				anaRow(p, "ana-p-"+e.key).OnClick(func() { u.home.open("routes", top.ID) }).Tooltip(e.node.Display).Children(func() {
 					flagBadge(p, nodeFlag(e.node), 14)
 					cellClip(ui.Text(placeName(e.node)).Style(s.FontSize(12.5), s.FontWeight(650), s.TextColor(p.ink), s.MaxWidth(110), s.NoShrink(true)), placeName(e.node))
 					joined := strings.Join(names, i18n.T("、", ", "))

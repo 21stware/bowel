@@ -80,27 +80,10 @@ type homeUI struct {
 	// test.
 	bwOpen *ui.Signal[bool]
 	bwPlan bandwidthPlan
-	// The developer tools in the 模式 cell: the list shown, and the change
-	// waiting for its second click.
-	toolsList bool
-	// goSec is the section of the open 接管 cell to bring into view:
-	// "lan", "tools", "dev" or "sources"; "" for its top.
-	goSec      string
-	toolArmed  string
-	toolsArmed bool
-	toolsAt    time.Time
-	tools      toolsUI // the preview before a write, and the tests' results
-	// The download sources under them: the list shown, and the source
-	// whose other ways are listed.
-	srcList bool
-	srcOpen string
-	srcAt   time.Time
+	tools  toolsUI // the developer tools' preview before a write, and the tests' results
 	// paused holds 刚刚's events as they were when it was paused; nil while
 	// they run.
 	paused *ui.Signal[[]Event]
-	// legendW is how wide the map's legend was last laid out: the places
-	// are fitted left of it.
-	legendW float32
 	// colScroll is the one column's scroll (columnBoard), as a tablet held
 	// upright has it; colY where it was as a cell opened, which the open
 	// board is laid at, so the cells fly from where they showed and back.
@@ -115,17 +98,12 @@ type homeUI struct {
 	// listIn is how far what 分组策略's list has that the board's lacks
 	// has come in, 0 to 1 (slideIn).
 	listIn float32
-	// heroBarExitW is the exit's width at the bar's size, as last drawn.
-	heroBarExitW float32
-	hist         *ui.Signal[[]Tick] // the last 90 seconds
-	ana          anaState           // the expanded 分析's range (ui_ana.go)
+	hist   *ui.Signal[[]Tick] // the last 90 seconds
 	// The expanded map's cards: the view they came in for, till they have
 	// faded after it.
 	cardsAt time.Time
 
-	mapView mapView               // the expanded map's pan and zoom
-	eases   map[string]*paintEase // the map's values eased as it paints (ui_map.go)
-	pinch   homePinch             // the touchpad pinch going on (ui_pinch.go)
+	pinch homePinch // the touchpad pinch going on (ui_pinch.go)
 }
 
 func newHomeUI() homeUI {
@@ -489,8 +467,8 @@ func (u *UI) homePage(p *pal) {
 		}
 		escAway(func() {
 			switch {
-			case u.routes.editing != "":
-			case h.x.Peek() == "routes" && h.dtab.Peek() == "rules" && u.routes.svc != "":
+			case u.routes.editing.Peek() != "":
+			case h.x.Peek() == "routes" && h.dtab.Peek() == "rules" && u.routes.svc.Peek() != "":
 				u.popService()
 			default:
 				h.fold()
@@ -613,12 +591,26 @@ func (u *UI) cell(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 			h.fold()
 		}
 	})
+	// Open, the cell is a place, not a button: what is in it must reach
+	// assistive technology, which a button's insides don't.
+	ui.Effect(func() {
+		if open() {
+			e.Role(ui.RoleRegion)
+		} else {
+			e.Role(ui.RoleButton)
+		}
+	})
 	u.pinchCell(e, id)
 	e.Children(func() {
 		if id == "map" {
 			// The map stays one view that grows; its pieces fly as the
-			// others' do.
-			ui.DynamicOn(view, func(v string) { u.anaCell(p, v, ui.Untrack(box)) })
+			// others' do. It is made again for a new size, which it is
+			// fitted to (mapCell).
+			type at struct {
+				v    string
+				w, h float32
+			}
+			ui.DynamicOn(func() at { b := box(); return at{view(), b.W, b.H} }, func(a at) { u.anaCell(p, a.v, ui.Untrack(box)) })
 			return
 		}
 		was := ""
@@ -655,11 +647,6 @@ func (u *UI) cellView(p *pal, i int, id, v string, lay *ui.Memo[boardLayout]) {
 		in.Style(style.Enter(viewFold), style.When(func() bool { return h.x.Get() != "routes" }, style.Exit(viewFold)))
 	default:
 		in.Style(style.Enter(viewFold), style.Exit(viewFold))
-	}
-	if v == "expanded" {
-		// Open, what is in the cell must reach assistive technology, which
-		// a button's insides don't.
-		in.Role(ui.RoleRegion)
 	}
 	in.Children(func() {
 		// Made again only as the cell's size at rest changes, as the
@@ -1067,7 +1054,7 @@ func (u *UI) normalView(p *pal, id string, box ui.Rect) {
 	}
 	switch id {
 	case "hero":
-		u.heroNormal(p)
+		u.heroNormal(p, box)
 	case "routes":
 		u.routesNormal(p, box.W, box.H)
 	case "apps":
@@ -1953,9 +1940,9 @@ func (u *UI) pickHead(p *pal, rid string, lead func(), list *ui.Memo[pickList]) 
 	}
 	ui.Row().Style(style.Gap(regionBarGap), style.Padding(0, regionBarPad, space4, regionBarPad), style.BorderColor(p.hair2), style.Align(style.Start), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		bar := ui.Row().Key("nfbar").Style(style.Wrap(true), style.GapX(6), style.GapY(4), style.Align(style.Center), style.Padding(2, 2, 2, 10), style.MinHeight(ctlM), style.Radius(p.r(ctlR)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.Grow(1), style.Basis(0), style.MinWidth(0))
-		// The chips are made again as the range or the regions change; the
-		// search keeps its text in h.query.
-		scope := func() string { return fmt.Sprint(u.policy(rid), u.nodeRegions()) }
+		// The chips are made again as the range, the regions or picking
+		// change; the search keeps its text in h.query.
+		scope := func() string { return fmt.Sprint(u.policy(rid), u.nodeRegions(), u.cellPicking().Get() == rid) }
 		bar.Children(func() {
 			ui.DynamicOn(scope, func(string) {
 				q := ui.Untrack(func() routes.Policy { return u.policy(rid) })
@@ -2142,6 +2129,9 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow) {
 	})
 	dropMark := func() {}
 	if ordered {
+		// Its click does nothing, and its ↑ ↓ × must reach assistive
+		// technology, which a button's insides don't: a group, not a button.
+		row.Role(ui.RoleGroup)
 		dropMark = u.sortsOrder(p, row, rid, n.Name, it.order)
 	}
 	row.Children(func() {

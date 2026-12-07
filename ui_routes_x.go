@@ -72,6 +72,21 @@ func (u *UI) listedIDs() []string {
 	return ids
 }
 
+// listedRoute is group rid as the list shows it: the snapshot's, or, made
+// before the core has it, the settings' (matchOrder).
+func (u *UI) listedRoute(rid string) RouteView {
+	if r := u.route(rid); r.ID != "" {
+		return r
+	}
+	rest, _, _ := u.matchOrder()
+	for _, r := range rest {
+		if r.ID == rid {
+			return r
+		}
+	}
+	return RouteView{}
+}
+
 // openGroup shows group rid's detail in the expanded routes cell.
 func (u *UI) openGroup(rid string) {
 	if u.cellSub().Peek() == rid {
@@ -117,15 +132,12 @@ func (u *UI) routesExpanded(p *pal, w float32) {
 		return
 	}
 	st := &u.routes
-	c := ui.Current()
 	sel := ui.NewMemo(u.shownGroup)
 	// Just opened from the board: as wide as the cell was, then narrowing
 	// to its column while the detail comes in beside it.
-	from := u.cellListFrom().Peek()
+	from := u.home.listFrom
 	opening := from > routeListW
-	if opening {
-		c.Post(func() { u.cellListFrom().Set(0) })
-	}
+	u.home.listFrom = 0
 	// Done before the rows' copies land, so that they don't chase it.
 	narrow := motion
 	narrow.Duration = 400 * time.Millisecond
@@ -153,9 +165,7 @@ func (u *UI) routesExpanded(p *pal, w float32) {
 		xl := ui.ButtonBase().Key("xlist").Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Width(lw.Get), style.NoShrink(true), style.Background(p.sheet),
 			style.BorderWidth(0, 1, 0, 0), style.BorderColor(p.hair), style.Cursor(style.CursorDefault))
 		xl.Role(ui.RoleGroup).Label(i18n.T("分组策略", "Route groups")).OnClick(u.closeCell).Children(func() {
-			kickAt = ui.Point{X: 18, Y: 16}
-			// The title and, at its end, ＋ 新建路由组: the kicker's middle
-			// is the button's, 16 DIPs down as kickAt says. Under a config's
+			// The title and, at its end, ＋ 新建路由组. Under a config's
 			// routing there are no groups to make, and the order is its own.
 			// Laid out at the column's width all the way: while the list
 			// narrows, only its edge moves, and nothing in it reflows.
@@ -305,7 +315,7 @@ func (u *UI) narrowRow(p *pal, rid string, sel func() string) {
 			if at >= 0 && at < len(order)-1 && routes.Movable(order[at+1]) {
 				down = func() { u.routesPhoneMoveTo(rid, order[at+1]) }
 			}
-			u.tvMoves(p, "group:"+rid, u.routeNow(rid).Name, up, down)
+			u.tvMoves(p, "group:"+rid, ui.Untrack(func() RouteView { return u.listedRoute(rid) }).Name, up, down)
 		})
 	})
 }
@@ -313,7 +323,7 @@ func (u *UI) narrowRow(p *pal, rid string, sel func() string) {
 // narrowEntry is narrowRow's own: the row, dragged to reorder. What it
 // shows follows the group.
 func (u *UI) narrowEntry(p *pal, rid string, sel func() string) ui.Element {
-	r := func() RouteView { return u.route(rid) }
+	r := func() RouteView { return u.listedRoute(rid) }
 	on := func() bool { return sel() == rid }
 	b := ui.ButtonBase().Key(rid).Style(style.Direction(style.Horizontal), style.Gap(9), style.Height(routeNarrowH), style.NoShrink(true), style.Padding(0, 14, 0, 18), style.Align(style.Center),
 		style.Hover(style.Background(p.hover)), style.Opacity(func() float32 {
@@ -357,11 +367,11 @@ func (u *UI) narrowEntry(p *pal, rid string, sel func() string) ui.Element {
 		if movable {
 			u.slideIn(u.groupGrip(p, b, rid, 17), fromLeft)
 		}
-		u.shareMark(rid, func(*ui.Context) ui.Element { return swatch(p.routeColor(rid), 9).Style(style.NoShrink(true)) })
+		u.shareMark(rid, func() ui.Element { return swatch(p.routeColor(rid), 9).Style(style.NoShrink(true)) })
 		ui.Column().Style(style.Gap(3), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 			ui.Row().Style(style.Gap(5), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 				name := func() string { return r().Name }
-				u.share(routeNameMatch{rid}, "route:"+rid, func(*ui.Context) ui.Element {
+				u.share(routeNameMatch{rid}, "route:"+rid, func() ui.Element {
 					return ui.Text(name).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(name)
 				})
 				ui.Show(func() bool { return r().Locked }, func() { lockMark(p, r, 11) })
@@ -369,7 +379,7 @@ func (u *UI) narrowEntry(p *pal, rid string, sel func() string) ui.Element {
 			})
 			// 其他流量's too: the board's row has its own, apart from the
 			// hero's exit, which is the same node.
-			u.share(routeExitMatch(rid), "exit:"+rid, func(*ui.Context) ui.Element { return u.narrowExit(p, rid) })
+			u.share(routeExitMatch(rid), "exit:"+rid, func() ui.Element { return u.narrowExit(p, rid) })
 		})
 		ui.Column().Style(style.Width(62), style.NoShrink(true), style.Gap(3), style.Align(style.End)).Children(func() { u.narrowDelay(p, rid) })
 	})
@@ -438,13 +448,13 @@ func (u *UI) narrowDelay(p *pal, rid string) {
 			n = n.On(rid)
 			col = delayColor(p, n.Delay, n.Tested)
 		}
-		text := func(*ui.Context) ui.Element {
+		text := func() ui.Element {
 			return ui.Text(d.word).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(col), style.NoWrap(true))
 		}
 		if d.flies {
 			u.share(delayMatch{rid}, "delay:"+rid, text)
 		} else {
-			u.slideIn(text(nil), fromRight)
+			u.slideIn(text(), fromRight)
 		}
 		line := fmt.Sprintf("%d%%", d.share)
 		if rid != routes.Default {
@@ -471,12 +481,12 @@ func (u *UI) routeDetail(p *pal, rid string, rest []RouteView, w float32) {
 	// The title folds away while the body is scrolled down, leaving the
 	// tabs, and comes back as it is scrolled up; × goes with it to the
 	// tabs' end.
-	var title ui.Element
+	var title ui.Reader[ui.Size] // the title row's size, once it is made
 	full := func() float32 {
-		if title == (ui.Element{}) {
+		if title == nil {
 			return 0
 		}
-		return title.Size().Get().Height
+		return title.Get().Height
 	}
 	held := func() bool { return st.nameErr.Get() != "" && st.nameOf.Get() == rid }
 	folded := u.headFolds(held, full)
@@ -511,7 +521,8 @@ func (u *UI) routeDetail(p *pal, rid string, rest []RouteView, w float32) {
 		wrap.Children(func() {
 			// A phone's layout or a desktop's, chosen as the detail is made.
 			phone := ui.Untrack(onPhone)
-			row := ui.Row().Key("title").Ref(&title).Style(style.Gap(10), style.Align(style.Center), style.NoShrink(true))
+			row := ui.Row().Key("title").Style(style.Gap(10), style.Align(style.Center), style.NoShrink(true))
+			title = row.Size()
 			if phone { // what the group covers and its lock go under the name
 				row.Style(style.Wrap(true), style.GapY(6))
 			}
@@ -1071,8 +1082,9 @@ func (u *UI) groupRulesTab(p *pal, r RouteView, group routes.Route, found bool) 
 		}
 	})
 	stack := ui.Column().Key("rules-stack:"+r.ID).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Overflow(style.Clip))
+	stackSize := stack.Size()
 	width := func() float32 {
-		if w := stack.Size().Get().Width; w > 0 {
+		if w := stackSize.Get().Width; w > 0 {
 			return w
 		}
 		return 560
@@ -1229,8 +1241,6 @@ func pickedWord(picks []string, name func(string) string, all, many string) stri
 // regionMenu is 自动最快's 地区: the regions to pick the fastest in, each
 // with how many of its nodes the sources leave, the common ones first.
 func (u *UI) regionMenu(p *pal, rid string, q routes.Policy) scopeField {
-	counts := regionCounts(u.snap.Peek().Nodes)
-	common, rest := regionLists(u.shownSettings().CommonRegions, q.Regions, counts)
 	inRange := func(r string) int {
 		n := 0
 		for _, v := range u.snap.Peek().Nodes {
@@ -1244,6 +1254,9 @@ func (u *UI) regionMenu(p *pal, rid string, q routes.Policy) scopeField {
 	return scopeField{key: "regions-menu", label: i18n.T("地区", "Where"), value: label, set: len(q.Regions) > 0,
 		reset: func() { u.draftPolicy(rid, func(q *routes.Policy) { q.Regions = nil }) },
 		build: func(m *ui.Menu) {
+			// Read as the menu opens: the common list may have been edited
+			// since the field was made.
+			common, rest := regionLists(ui.Untrack(u.shownSettings).CommonRegions, q.Regions, regionCounts(u.snap.Peek().Nodes))
 			m.Item(i18n.T("全部地区", "All regions")).ID("all").Radio(len(q.Regions) == 0).OnClick(func() {
 				u.draftPolicy(rid, func(q *routes.Policy) { q.Regions = nil })
 			})

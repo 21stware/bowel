@@ -23,27 +23,19 @@ import (
 // The state of 附近的 Bowel the TV reads, kept by ui_nearby.go: the TV's
 // pages read it only through these, followed where that file keeps it in
 // signals.
-func (u *UI) tvNearFound() []nearby.Device  { return u.near.found }
-func (u *UI) tvNearSearching() bool         { return u.near.searching }
-func (u *UI) tvNearSending() *nearby.Device { return u.near.sending }
+func (u *UI) tvNearFound() []nearby.Device  { return u.near.found.Get() }
+func (u *UI) tvNearSearching() bool         { return u.near.searching.Get() }
+func (u *UI) tvNearSending() *nearby.Device { return u.near.sending.Get() }
 
 // tvNearAsk is the offer waiting here, nil while none does.
-func (u *UI) tvNearAsk() *nearbyAsk {
-	if u.near.ask.reply == nil {
-		return nil
-	}
-	return &u.near.ask
-}
+func (u *UI) tvNearAsk() *nearbyAsk { return u.near.ask.Get() }
 
 // tvNearAnswer answers the offer waiting here, once.
 func (u *UI) tvNearAnswer(a nearby.Answer) {
-	k := &u.near.ask
-	reply := k.reply
-	if reply == nil {
-		return
+	if k := u.near.ask.Peek(); k != nil {
+		k.answer(a) // before the Set: the window's Watch turns down what is let go unanswered
+		u.near.ask.Set(nil)
 	}
-	*k = nearbyAsk{}
-	reply <- a
 }
 
 // tvNearby is 设置's part for 附近的 Bowel.

@@ -41,7 +41,14 @@ func (u *UI) titleBar(p *pal) {
 				b := ui.ButtonBase().Key(id).Style(style.Padding(4, 16), style.Radius(p.r(7)))
 				if !p.brackets() {
 					// lit's glow, while it is the tab shown.
-					b.Style(style.When(on, style.Background(p.acc())))
+					// The accent follows the window, so it can't go in a When.
+					acc := p.acc()
+					b.Style(style.Background(func() style.Color {
+						if on() {
+							return acc()
+						}
+						return style.Transparent
+					}))
 					if p.glow.A > 0 && !p.console {
 						b.Style(style.When(on, style.Shadow(style.BoxShadow{Blur: 14, Color: p.accent.Alpha(.5)})))
 					}
@@ -131,7 +138,7 @@ func (u *UI) statePill(p *pal) {
 		}
 	})
 	ui.Watch(func() bool {
-		return u.quitOpen.Get() || u.lockAsk.Get() != "" || u.drop.open.Get() || u.link.open
+		return u.quitOpen.Get() || u.lockAsk.Get() != "" || u.drop.open.Get() || u.link.open.Get()
 	}, func(v, _ bool) {
 		if v {
 			u.stateOpen.Set(false)
@@ -141,8 +148,16 @@ func (u *UI) statePill(p *pal) {
 	bg := func() style.Color { return face.Get().bg }
 	lifted := func() style.Color { return face.Get().bg.Mix(p.hover, .5) }
 	colors := ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut}, Colors: true})
-	pill := ui.ButtonBase().Key("state").Style(style.Padding(4, 11), style.Radius(p.r(999)), style.Background(bg), style.Shrink(1), style.MinWidth(0), style.MaxWidth(460), style.Overflow(style.Clip), colors,
-		style.Hover(style.Background(lifted)), style.When(u.stateOpen.Get, style.Background(lifted))).
+	pillHot := ui.NewSignal(false)
+	pill := ui.ButtonBase().Key("state").OnHover(pillHot.Set).Style(style.Padding(4, 11), style.Radius(p.r(999)), style.Shrink(1), style.MinWidth(0), style.MaxWidth(460), style.Overflow(style.Clip), colors,
+		// Lifted while hovered or open; the face follows the state, so its
+		// colors can't go in Hover or When.
+		style.Background(func() style.Color {
+			if u.stateOpen.Get() || pillHot.Get() {
+				return lifted()
+			}
+			return bg()
+		})).
 		Tooltip(i18n.T("查看状态", "See how things stand")).OnClick(func() { u.stateOpen.Set(!u.stateOpen.Peek()) })
 	pill.Children(func() {
 		adorn(p, "status-pill", 999)
@@ -214,7 +229,7 @@ func (u *UI) stateEntry(p *pal, it stateItem, rule bool) {
 			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(4)), style.Background(it.dotColor(p)), style.Margin(5, 0, 0, 0), style.NoShrink(true))
 			ui.Column().Style(style.Gap(3), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 				if it.up != nil {
-					updateText(p, it.up, func(*ui.Context) ui.Element {
+					updateText(p, it.up, func() ui.Element {
 						return ui.Text(it.text).Style(style.FontSize(13), style.FontWeight(650), style.TextColor(p.ink))
 					})
 				} else {

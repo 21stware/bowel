@@ -50,17 +50,17 @@ func (u *UI) devnetSection(p *pal, s settings.Settings) {
 	optHeading(p, i18n.T("场景", "Scenarios"))
 	for _, sc := range devnet.Scenarios() {
 		id := sc.ID
-		u.optSwitch(p, "dev-"+id, sc.Name(), sc.Desc(), !slices.Contains(s.DevOffScenarios, id), func(s *settings.Settings, on bool) {
+		u.optSwitch(p, "dev-"+id, sc.Name(), sc.Desc(), func() bool { return !slices.Contains(u.shownSettings().DevOffScenarios, id) }, func(s *settings.Settings, on bool) {
 			s.DevOffScenarios = slices.DeleteFunc(s.DevOffScenarios, func(x string) bool { return x == id })
 			if !on {
 				s.DevOffScenarios = append(s.DevOffScenarios, id)
 			}
-		}, s.DevOff)
+		}, func() bool { return u.shownSettings().DevOff })
 	}
 
 	optHeading(p, i18n.T("更多", "More"))
 	optWide(p, i18n.T("我的内网", "My internal networks"), i18n.T("公司的域名后缀或网段，如 corp.example、10.8.0.0/16，同时用于系统代理、DNS、规则和 TUN", "Your company's domain suffixes or networks, as corp.example or 10.8.0.0/16; used by the system proxy, DNS, rules and TUN alike"), func() {
-		u.optList(p, "devextra", i18n.T("我的内网", "My internal networks"), s.DevExtra, func(v []string) {
+		u.optList(p, "devextra", i18n.T("我的内网", "My internal networks"), func() []string { return u.shownSettings().DevExtra }, func(v []string) {
 			u.setOpt(func(s *settings.Settings) { s.DevExtra = v })
 		})
 	})
@@ -124,9 +124,11 @@ func meshWord(s settings.Settings, ts devnet.Tailscale) string {
 
 // openDevnet shows 设置 > 开发者网络.
 func (u *UI) openDevnet() {
-	u.set.section, u.set.query, u.set.lit = "devnet", "", nil
+	u.set.query.Set("")
+	u.set.lit = nil
+	u.set.section.Set("devnet")
 	u.openSettings()
-	if onAndroid && !u.setup.on { // the settings tab, and its page pushed
+	if onAndroid && !u.setup.on.Peek() { // the settings tab, and its page pushed
 		u.phonePush("/settings/sec/devnet")
 	}
 }

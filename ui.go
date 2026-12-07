@@ -561,10 +561,13 @@ type look struct {
 	still, dark  bool
 }
 
-// look is the look now, followed where it is read in a binding.
-func (u *UI) look() look {
+// lookIn is the look of c's window now, followed where it is read in a
+// binding. It takes the window rather than reading ui.Current: a change
+// to the snapshot made outside the window (a test's editSnap) runs the
+// bindings that read it there.
+func (u *UI) lookIn(c *ui.Context) look {
 	s := u.shownSettings()
-	return look{s.Skin, s.Accent, s.SkinStill, ui.Current().Theme().Dark}
+	return look{s.Skin, s.Accent, s.SkinStill, c.Theme().Dark}
 }
 
 // use makes l the look of what is drawn next (useLook).
@@ -579,7 +582,7 @@ func (u *UI) view() {
 	u.showToasts()
 	u.shortcuts()
 	u.escapes()
-	ui.DynamicOn(u.look, func(lk look) {
+	ui.DynamicOn(func() look { return u.lookIn(c) }, func(lk look) {
 		lk.use()
 		applyTheme(true)
 		p := tvLook(windowPal(palette())) // a TV's, read from afar (ui_tv_skins.go)

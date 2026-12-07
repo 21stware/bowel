@@ -25,6 +25,7 @@ package main
 
 import (
 	"slices"
+	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -217,6 +218,9 @@ func (u *UI) discardDraft(rid string) { u.setDraft(rid, nil) }
 func (u *UI) applyDraft(rid string) {
 	d := u.draftNow(rid)
 	if d == nil {
+		if u.routes.drafts.Peek()[rid] != nil { // one that is none any more: forgotten
+			u.setDraft(rid, nil)
+		}
 		return
 	}
 	base, cur := clonePolicy(d.base), clonePolicy(d.cur)
@@ -348,10 +352,24 @@ func (u *UI) takesOrderFocus(b ui.Element, rid, node, what string) {
 		if !asked {
 			return
 		}
-		r.orderFocus.Set("")
-		c.Post(func() { b.Focus() })
+		// The list makes the row moved anew as it lays it out, after the
+		// button asked first took the focus: the ask stays a moment, for
+		// the new one to take it too.
+		c.Post(func() {
+			if b.Valid() && r.orderFocus.Peek() == key {
+				b.Focus()
+			}
+		})
+		c.After(orderFocusFor, func() {
+			if r.orderFocus.Peek() == key {
+				r.orderFocus.Set("")
+			}
+		})
 	})
 }
+
+// orderFocusFor is how long focusOrder's ask lasts.
+const orderFocusFor = 200 * time.Millisecond
 
 // shiftOrder moves node by places in group rid's order, in its draft, and
 // keeps the focus on the row: on the button pressed, or on the other one

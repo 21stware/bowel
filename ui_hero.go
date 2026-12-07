@@ -209,7 +209,7 @@ func (u *UI) heroStateLine(p *pal) ui.Element {
 // heroSwitch is the switch that takes over, shared by every view of the
 // hero so that it moves with the cell instead of fading out and in.
 func (u *UI) heroSwitch(p *pal) ui.Element {
-	return u.share(heroSwitchMatch{}, "switch", func(*ui.Context) ui.Element {
+	return u.share(heroSwitchMatch{}, "switch", func() ui.Element {
 		return u.takeoverSwitch(p, bigToggle).Key("takeover")
 	})
 }
@@ -226,7 +226,7 @@ func (u *UI) takeoverSwitch(p *pal, mk func(*pal, *ui.Signal[bool]) ui.Element) 
 // heroState is heroStateLine, shared by the views of the hero as the
 // switch is.
 func (u *UI) heroState(p *pal) ui.Element {
-	return u.share(heroStateMatch{}, "state", func(*ui.Context) ui.Element { return u.heroStateLine(p) })
+	return u.share(heroStateMatch{}, "state", func() ui.Element { return u.heroStateLine(p) })
 }
 
 // heroGroupMenu is the name of the group the hero shows; pressed, it lists
@@ -347,7 +347,7 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 			size, _ := heroSize(n.headline, fit, n.ok, big, small)
 			return heroExitLook{n.ok, n.flag, size, n.switching}
 		}, func(l heroExitLook) {
-			el := u.share(exitMatch{"default"}, "exit", func(*ui.Context) ui.Element {
+			el := u.share(exitMatch{"default"}, "exit", func() ui.Element {
 				text := func(block bool) ui.Element { return heroExitText(p, now, l.size, l.switching, block) }
 				ex := u.heroEx(ui.Untrack(now.Get).rid)
 				if l.ok && p.pick != "" {
@@ -379,12 +379,12 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 	})
 	// The line under the exit: where it is, what it is, how steady. Not
 	// taken over, the headline says it all.
-	ui.Row().Key("hero-deck").Style(style.Gap(8), style.Margin(func() float32 {
+	ui.Row().Key("hero-deck").Style(style.Gap(8), style.MarginTop(func() float32 {
 		if n := now.Get(); n.switching || n.bad || n.on {
 			return 8
 		}
 		return 0
-	}, 0, 0, 0), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+	}), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 		line := func(text string, col style.Color) {
 			ui.Text(text).Style(style.FontSize(12.5), style.TextColor(col), style.MaxLines(2), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 		}
@@ -532,7 +532,7 @@ func heroShareWord(n heroNow) string {
 func (u *UI) heroNodeButtons(p *pal, rid string) {
 	ui.Row().Key("hero-node-btns").Style(style.Gap(8), style.NoShrink(true), style.Align(style.Center)).Children(func() {
 		btn(p, i18n.T("换节点", "Change node")).Key("hero-change").Style(style.NoShrink(true)).OnClick(func() {
-			u.home.x, u.home.sub, u.home.query, u.home.region = "hero", "", "", ""
+			u.home.open("hero", "")
 		})
 		type strategy struct {
 			shown  bool
@@ -575,7 +575,7 @@ func (u *UI) heroNodeButtons(p *pal, rid string) {
 						// The first 顺序选择 is not applied yet (ui_routes_draft.go):
 						// on to the group's nodes, where its list and 应用更改 are.
 						if u.drafted(rid) {
-							u.home.x, u.home.sub, u.home.query, u.home.region = "hero", "", "", ""
+							u.home.open("hero", "")
 						}
 					})
 				}
@@ -604,7 +604,7 @@ func (u *UI) openHeroGroup() {
 	if u.phone.shown { // the group a phone's controls show
 		rid = u.phoneHeroRoute()
 	}
-	h.x, h.sub, h.query, h.region = "routes", rid, "", ""
+	h.open("routes", rid)
 }
 
 // modeWords are the three modes, the one in use in ink, each in its own
@@ -655,14 +655,14 @@ func (u *UI) modeWords(p *pal, room float32) {
 					// the cell opens.
 					ui.Row().Style(style.Gap(round(size*.28)), style.Align(style.Center)).Children(func() {
 						u.modeIcon(m, round(size*.8), l.col)
-						u.share(modeWordMatch{m}, "mode:"+m, func(*ui.Context) ui.Element {
+						u.share(modeWordMatch{m}, "mode:"+m, func() ui.Element {
 							return shimmer(dispIn(ui.Text(modeWord(m)), p, l.col).Style(style.FontSize(size), style.FontWeight(600), style.TextColor(l.col), style.NoWrap(true)), l.busy, p)
 						})
 					})
 				})
 				ui.Show(on, func() {
 					// The underline is one element that flies from word to word.
-					ui.Box().Style(style.Height(3), style.Background(p.ink), style.Margin(4, 0, 0, 0), style.Opacity(flyAlpha()), fly(modeMatch{}).(style.Attr))
+					ui.Box().Style(style.Height(3), style.Background(p.ink), style.Margin(4, 0, 0, 0), fly(modeMatch{}))
 				}, func() {
 					ui.Box().Style(style.Height(3), style.Margin(4, 0, 0, 0))
 				})
@@ -719,22 +719,19 @@ func (u *UI) heroHint(p *pal, quiet bool) {
 	})
 }
 
-func (u *UI) heroNormal(p *pal) {
-	col := pad(18)
-	size := func() ui.Size { return col.Size().Get() }
-	col.Children(func() {
+// heroNormal is the hero's normal view, in a cell of box's size: made
+// again as that changes (cellView).
+func (u *UI) heroNormal(p *pal, box ui.Rect) {
+	pad(18).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			u.heroLogo(p, 15)
 			u.heroState(p)
 			ui.Spacer()
 			u.heroSwitch(p)
 		})
-		// What shows gives way as the cell gets smaller (heroBoardExit).
-		ui.DynamicOn(size, func(s ui.Size) { u.heroBoardExit(p, s.Width-52, s.Height) }) // 52: its padding
+		u.heroBoardExit(p, box.W-52, box.H) // 52: its padding
 		// Short, the cell keeps the hint only for what needs doing.
-		ui.Column().Style(style.Margin(10, 0, 0, 0)).Children(func() {
-			ui.DynamicOn(func() bool { h := size().Height; return h > 0 && h < 300 }, func(quiet bool) { u.heroHint(p, quiet) })
-		})
+		ui.Column().Style(style.Margin(10, 0, 0, 0)).Children(func() { u.heroHint(p, box.H > 0 && box.H < 300) })
 	})
 }
 
@@ -771,7 +768,7 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 		}
 		return heroExitLook{n.ok, n.flag, size, n.switching}
 	}, func(l heroExitLook) {
-		u.share(exitMatch{"default"}, "exit", func(*ui.Context) ui.Element {
+		u.share(exitMatch{"default"}, "exit", func() ui.Element {
 			text := func(block bool) ui.Element { return heroExitText(p, now, l.size, l.switching, block) }
 			ex := u.heroEx(ui.Untrack(now.Get).rid)
 			if l.ok && p.pick != "" {
@@ -891,7 +888,7 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 	ui.Row().Key("hero-node-btns").Style(style.Gap(10), style.Margin(top, 0, 0, 0)).Children(func() {
 		ui.DynamicOn(now.Get, func(n heroNow) {
 			rid, chosen := n.rid, n.rid != routes.Default
-			change := func() { u.home.x, u.home.sub, u.home.query, u.home.region = "hero", "", "", "" }
+			change := func() { u.home.open("hero", "") }
 			switch {
 			case n.ok && n.on:
 				pill(p, i18n.T("换节点", "Change node"), true).OnClick(change)
@@ -929,8 +926,7 @@ func (u *UI) heroExpanded(p *pal, w float32) {
 		return
 	}
 	h := &u.home
-	kickAt = ui.Point{X: 26, Y: 18}
-	shut := func() { h.x, h.sub = "", "" }
+	shut := func() { h.fold() }
 	// A press on the head where nothing answers puts the cell back.
 	head := ui.ButtonBase().Key("hero-head").Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.NoShrink(true), style.Padding(18, 26, 6, 26), style.Cursor(style.CursorDefault)).Role(ui.RoleGroup).OnClick(shut) // its × says how to close, to a screen reader
 	head.Children(func() {
@@ -948,9 +944,7 @@ func (u *UI) heroExpanded(p *pal, w float32) {
 	heroExit = heroExitAt{} // nothing scrolls it away into a bar here
 	ui.Column().Key("hero-nodes").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 		ui.DynamicOn(func() string { return u.heroRouteFor(false) }, func(rid string) {
-			h.inHero = true
 			u.groupPolicyTab(p, ui.Untrack(func() RouteView { return u.route(rid) }), w)
-			h.inHero = false
 		})
 	})
 }
@@ -960,8 +954,7 @@ func (u *UI) heroExpanded(p *pal, w float32) {
 // has those in 接管's own cell.
 func (u *UI) heroExpandedPhone(p *pal, w float32) {
 	h := &u.home
-	kickAt = ui.Point{X: 26, Y: 18}
-	shut := func() { h.x, h.sub = "", "" }
+	shut := func() { h.fold() }
 	// All of it scrolls, the head too, which is where the board had it; a
 	// press on the head where nothing answers puts the cell back.
 	sc := ui.ScrollView().Key("hero-scroll").Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
@@ -969,9 +962,6 @@ func (u *UI) heroExpandedPhone(p *pal, w float32) {
 	morph := u.heroExitMorph(sc, st.Y)
 	u.hero.exitInBar = func() bool { return morph().k > 0 }
 	sc.TrackScroll(st).Children(func() {
-		was := shareScroll
-		shareScroll = st // the shared pieces in it go as far as it scrolls
-		defer func() { shareScroll = was }()
 		head := ui.ButtonBase().Key("hero-head").Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Padding(18, 26, 14, 26), style.Background(p.paper), style.BorderColor(p.hair), style.Cursor(style.CursorDefault), style.BorderWidth(0, 0, 1, 0)).Role(ui.RoleGroup).OnClick(shut) // its × says how to close, to a screen reader
 		head.Children(func() {
 			ui.Row().Style(style.Align(style.Start)).Children(func() {
@@ -1048,6 +1038,7 @@ func (u *UI) heroExitMorph(sc ui.Element, y func() float32) func() heroMorph {
 // comes in with it, with the scrolling, not on a timer, so it follows the
 // hand.
 func (u *UI) heroBar(p *pal, y func() float32, m func() heroMorph, shut func()) {
+	win := ui.Current().Size() // read in bindings: Current is the window's only while it builds
 	k := func() float32 {
 		if mm := m(); mm.ok {
 			return mm.k
@@ -1111,15 +1102,16 @@ func (u *UI) heroBar(p *pal, y func() float32, m func() heroMorph, shut func()) 
 			e := ui.Row().Key("hero-bar-exit").Style(style.Position(style.Absolute),
 				style.Left(func() float32 { return lerp(m().x, 26) }),
 				style.Top(func() float32 { mm := m(); return lerp(mm.y, (50-mm.h*heroBarText/mm.size)/2) }), // mm.y is where the scroll has it
-				style.Align(style.Center), style.MaxWidth(func() float32 { return max(0, u.home.winW*.5) }),
+				style.Align(style.Center), style.MaxWidth(func() float32 { return max(0, win.Get().Width*.5) }),
 				style.Origin(0, 0), style.Scale(func() float32 { mm := m(); return 1 + (heroBarText/mm.size-1)*mm.k })).
 				IgnoreInput(func() bool { return m().k < 1 })
 			e.Children(func() {
 				ui.DynamicOn(func() float32 { return m().size }, exit)
 			})
+			ew := e.Size()
 			ui.Watch(func() float32 {
 				if s := m().size; s > 0 {
-					return e.Size().Get().Width * heroBarText / s
+					return ew.Get().Width * heroBarText / s
 				}
 				return 0
 			}, func(w, _ float32) {
@@ -1191,7 +1183,7 @@ func (u *UI) modeCards(p *pal) {
 							col = p.ink
 						}
 						u.modeIcon(id, 17, col)
-						u.share(modeWordMatch{id}, "mode:"+id, func(*ui.Context) ui.Element {
+						u.share(modeWordMatch{id}, "mode:"+id, func() ui.Element {
 							return shimmer(disp(ui.Text(m[1]), p).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true)), l.busy, p)
 						})
 						if l.on {

@@ -129,8 +129,8 @@ func (u *UI) takeoverTable(p *pal) {
 		})
 	}, func() {
 		// Turned off while devices have their addresses here, the switch
-		// asks in the dialog: gatewaySwitch opens it (ui_gateway.go).
-		u.gatewaySwitch(p, "gateway", u.toast)
+		// asks in the dialog, which gatewaySwitchAsk opens.
+		u.gatewaySwitchAsk(p, "gateway", u.toast)
 	})
 }
 
@@ -144,7 +144,7 @@ func kvOf(p *pal, rows func() [][2]string) {
 func (u *UI) wayRow(p *pal, id, title, sub string, content func(), control func()) {
 	ui.Row().Style(style.Gap(18), style.Padding(14, 0), style.BorderColor(p.hair2), style.Align(style.Start), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Column().Style(style.Width(180), style.Gap(3)).Children(func() {
-			u.share(entryMatch{id}, "entry:"+id, func(*ui.Context) ui.Element {
+			u.share(entryMatch{id}, "entry:"+id, func() ui.Element {
 				return disp(ui.Text(title), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
 			}).Style(style.AlignSelf(style.Start))
 			if sub != "" {
