@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -30,20 +28,21 @@ func fixtureSpent(d time.Duration) Spent {
 // the routes with their bytes (拦截 its count), the exits, the busiest
 // sites. A range the app has said nothing of shows no numbers.
 func TestAnaDetail(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
-		u.tick.Failed = 2
-		u.home.ana.spent = fixtureSpent(time.Minute)
+		u.tick.Update(func(t *Tick) { t.Failed = 2 })
+		u.hero.ana.spent.Set(fixtureSpent(time.Minute))
 		u.home.x = "traffic"
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(2 * time.Second)
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		shot(t, tt, "ana-detail"+suffix)
 		// Over 流量's detail, in the one row the cell has.
-		tt.Scroll(600, 480, 0, 230)
+		tt.Scroll(ui.Point{X: 600, Y: 480}, 0, 230)
 		tt.Advance(time.Second)
 		shot(t, tt, "ana-detail-tables"+suffix)
-		tt.Scroll(600, 480, 0, -60)
+		tt.Scroll(ui.Point{X: 600, Y: 480}, 0, -60)
 		tt.Advance(time.Second)
 		for _, s := range []string{"最近 90 秒 · 按路由着色", "按分组", "按出口", "流量最多的网站", "1 分钟", "24 小时",
 			"拦截 37 次", "812 MB", "api.openai.com", "ChatGPT · AI 服务", "香港"} {
@@ -58,21 +57,21 @@ func TestAnaDetail(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
-		if u.home.ana.rng != 3 || tt.HasText("api.openai.com") || !tt.HasText("这段时间没有记录到流量") {
+		if u.hero.ana.rng.Peek() != 3 || tt.HasText("api.openai.com") || !tt.HasText("这段时间没有记录到流量") {
 			t.Errorf("24 hours, not yet asked for, shows %q", tt.Texts())
 		}
 		// The app's answer counts from when it started.
 		sp := fixtureSpent(24 * time.Hour)
 		// An hour ago: inside the 24 hours whatever day the test runs.
 		sp.Since = time.Now().Add(-time.Hour).Truncate(time.Minute)
-		u.home.ana.spent = sp
+		u.hero.ana.spent.Set(sp)
 		tt.Frame()
 		tt.Advance(time.Second)
 		if !tt.HasText("从 " + sp.Since.Format("15:04") + " 开始计") {
 			t.Errorf("no start of the counting in %q", tt.Texts())
 		}
 		shot(t, tt, "ana-detail-24h")
-		tt.Scroll(600, 480, 0, 2000)
+		tt.Scroll(ui.Point{X: 600, Y: 480}, 0, 2000)
 		tt.Advance(time.Second)
 		shot(t, tt, "ana-detail-24h-scrolled")
 		// A row opens its route.
@@ -81,7 +80,7 @@ func TestAnaDetail(t *testing.T) {
 			if r, ok := tt.Find("拦截 37 次"); ok && r.Y > 400 && r.Y < 540 && r.H > 0 {
 				break
 			}
-			tt.Scroll(600, 480, 0, -40)
+			tt.Scroll(ui.Point{X: 600, Y: 480}, 0, -40)
 			tt.Advance(300 * time.Millisecond)
 		}
 		if err := tt.Click("拦截 37 次"); err != nil {
@@ -91,13 +90,15 @@ func TestAnaDetail(t *testing.T) {
 		if u.home.x != "routes" || u.home.sub != "reject" {
 			t.Errorf("the 拦截 row opened %q %q", u.home.x, u.home.sub)
 		}
+		noUntracked(t, tt)
 	}
 }
 
 // Narrow, the two tables stack and nothing runs off the window.
 func TestAnaDetailNarrow(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
-	u.home.ana.spent = fixtureSpent(time.Minute)
+	u.hero.ana.spent.Set(fixtureSpent(time.Minute))
 	u.home.x = "traffic"
 	tt := ui.NewTester(u.view, 760, 900)
 	tt.Advance(2 * time.Second)
@@ -107,15 +108,17 @@ func TestAnaDetailNarrow(t *testing.T) {
 	if !ok || !ok2 || r.Y <= g.Y {
 		t.Errorf("按出口 %+v not under 按分组 %+v", r, g)
 	}
+	noUntracked(t, tt)
 }
 
 // The stats at the map's top right keep clear of the caption, the speed
 // and the legend, in each skin and size.
 func TestMapStatsKeepClear(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	for _, skin := range []string{"paper", "machine", "samaritan"} {
-		for _, size := range [][2]int{{1060, 760}, {1280, 800}, {1646, 1077}} {
+		for _, size := range [][2]float32{{1060, 760}, {1280, 800}, {1646, 1077}} {
 			u, dark := skinned(fixtureUI(), skin)
-			u.tick.Failed = 3
+			u.tick.Update(func(t *Tick) { t.Failed = 3 })
 			tt := ui.NewTesterWith(u.view, size[0], size[1], ui.TesterOptions{Dark: dark})
 			tt.Advance(2 * time.Second)
 			var st ui.Rect
@@ -140,6 +143,7 @@ func TestMapStatsKeepClear(t *testing.T) {
 			if !tt.HasText("平均延迟") || !tt.HasText("3") {
 				t.Errorf("%s %v: %q", skin, size, tt.Texts())
 			}
+			noUntracked(t, tt)
 		}
 	}
 }

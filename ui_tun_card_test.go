@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -15,11 +13,14 @@ import (
 // tunCard is the open 开发者配置's texts with these settings.
 func tunCard(t *testing.T, set func(*settings.Settings)) *ui.Tester {
 	t.Helper()
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
-	u.snap.Settings = settings.Defaults.Clone()
-	u.snap.Settings.Tun = true
-	set(&u.snap.Settings)
-	u.snap.Takeover.Tun = Entry{Wanted: true, Status: "on"}
+	u.editSnap(func(s *Snapshot) {
+		s.Settings = settings.Defaults.Clone()
+		s.Settings.Tun = true
+		set(&s.Settings)
+		s.Takeover.Tun = Entry{Wanted: true, Status: "on"}
+	})
 	u.home.x = "takeover"
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
@@ -36,11 +37,13 @@ func TestTunRow(t *testing.T) {
 		if !tt.HasText(want) {
 			t.Errorf("%s: no %q: %q", stack, want, tt.Texts())
 		}
+		noUntracked(t, tt)
 	}
 	tt := tunCard(t, func(s *settings.Settings) { s.DNSMode, s.DNSHijack = "fake-ip", []string{"any:53"} })
 	if !tt.HasText("劫持 53 端口 · fake-ip") {
 		t.Errorf("no DNS: %q", tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 // TestStunCard: blocking STUN is a row of its own, under TUN's.
@@ -66,5 +69,6 @@ func TestStunCard(t *testing.T) {
 			t.Errorf("on=%v: Block STUN is not under TUN: %q", on, texts)
 		}
 		shot(t, tt, map[bool]string{false: "stun-card-off", true: "stun-card-on"}[on])
+		noUntracked(t, tt)
 	}
 }

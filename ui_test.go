@@ -1,13 +1,8 @@
-//go:build mygo0
-
 package main
 
 import (
 	"fmt"
-	"image/png"
 	"math"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -22,6 +17,7 @@ import (
 )
 
 func TestHomeBoard(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
@@ -42,22 +38,23 @@ func TestHomeBoard(t *testing.T) {
 		tt.Advance(2 * time.Second)
 		shot(t, tt, "x-routes-ai"+suffix)
 		u.home.x = ""
-		u.snap.Takeover.On = false
-		u.snap.State = StateOff
+		u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State = false, StateOff })
 		tt.Frame()
 		tt.Advance(2 * time.Second)
 		shot(t, tt, "off"+suffix)
 		if !tt.HasText("未接管") {
 			t.Errorf("off board lacks its headline: %q", tt.Texts())
 		}
+		noUntracked(t, tt)
 	}
 }
 
 // Switching between expanded cells changes the hero's summary from a strip
 // to a column. The direct exit's title keeps to one line throughout.
 func TestDirectExitStaysOnOneLine(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
-	u.snap.Mode = "direct"
+	u.editSnap(func(s *Snapshot) { s.Mode = "direct" })
 	u.home.x = "routes"
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -69,28 +66,32 @@ func TestDirectExitStaysOnOneLine(t *testing.T) {
 		}
 		tt.Advance(16 * time.Millisecond)
 	}
+	noUntracked(t, tt)
 }
 
 // What the hero holds fits it at every height the window can have: the
 // TUN row at its foot shows whole, under the modes, with a name too long
 // for one line and in every skin.
 func TestExitFitsItsCell(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	defer i18n.Set("zh")
 	for _, id := range []string{"paper", "samaritan", "machine"} {
 		for _, lang := range []string{"zh", "en"} {
 			i18n.Set(lang)
 			for _, name := range []string{"香港 03 IPLC", "US CN2-NTT Raksmart", "Origin-Hysteria2-443 Los Angeles Premium"} {
-				for _, sz := range [][2]int{{960, 660}, {1060, 660}, {960, 700}, {960, 720}, {960, 740}, {1060, 760}, {1060, 800}, {1060, 840}} {
+				for _, sz := range [][2]float32{{960, 660}, {1060, 660}, {960, 700}, {960, 720}, {960, 740}, {1060, 760}, {1060, 800}, {1060, 840}} {
 					u, dark := skinned(fixtureUI(), id)
-					n := &u.snap.Nodes[0]
-					n.Display = name
-					n.Where.IP, n.Where.ASN, n.Where.Org = "203.0.113.7", 64500, "Example Networks"
+					u.editSnap(func(s *Snapshot) {
+						n := &s.Nodes[0]
+						n.Display = name
+						n.Where.IP, n.Where.ASN, n.Where.Org = "203.0.113.7", 64500, "Example Networks"
+					})
 					tt := ui.NewTesterWith(u.view, sz[0], sz[1], ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
 					tt.Advance(300 * time.Millisecond)
-					at := fmt.Sprintf("%s, %s, %dx%d, %q", id, lang, sz[0], sz[1], name)
+					at := fmt.Sprintf("%s, %s, %.0fx%.0f, %q", id, lang, sz[0], sz[1], name)
 
 					_, rows := u.tracks("")
-					board := float32(sz[1]) - 50 // under the title bar
+					board := sz[1] - 50 // under the title bar
 					var sum float32
 					for _, r := range rows {
 						sum += r
@@ -105,6 +106,7 @@ func TestExitFitsItsCell(t *testing.T) {
 					if !ok || tun.Y < end {
 						t.Errorf("%s: TUN (%+v) is not in 接管, under %.0f", at, tun, end)
 					}
+					noUntracked(t, tt)
 				}
 			}
 		}
@@ -114,8 +116,9 @@ func TestExitFitsItsCell(t *testing.T) {
 // Not taken over is the same board: nothing moves or goes away when the
 // last way in is turned off, and the cells still open.
 func TestBoardStaysWhenOff(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
-	u.snap.Takeover.On, u.snap.State = false, StateOff
+	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State = false, StateOff })
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
 	for _, s := range []string{"未接管", "TUN", "局域网", "分组策略", "流量", "完整日志 →"} {
@@ -130,12 +133,14 @@ func TestBoardStaysWhenOff(t *testing.T) {
 	if u.home.x != "hero" {
 		t.Errorf("the hero did not open: %q", u.home.x)
 	}
+	noUntracked(t, tt)
 }
 
 // 接管 turns it on and off; the ways under it are picked, not switched:
 // a press on either stays on the board, and a press on a row with no
 // control of its own opens the cell.
 func TestEntrySwitches(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
@@ -158,9 +163,11 @@ func TestEntrySwitches(t *testing.T) {
 	if u.home.x != "takeover" {
 		t.Errorf("the LAN's name opened %q", u.home.x)
 	}
+	noUntracked(t, tt)
 }
 
 func TestHomeMidMorph(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -170,30 +177,36 @@ func TestHomeMidMorph(t *testing.T) {
 	shot(t, tt, "morph-180ms")
 	tt.Advance(160 * time.Millisecond)
 	shot(t, tt, "morph-340ms")
+	noUntracked(t, tt)
 }
 
 func TestPasteAnywhere(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	tt.SetClipboard("hello")
 	tt.Key(ui.Cmd, ui.KeyV)
 	tt.Frame()
-	if u.page != "home" {
-		t.Fatalf("plain text switched the page to %q", u.page)
+	if u.page.Peek() != "home" {
+		t.Fatalf("plain text switched the page to %q", u.page.Peek())
 	}
 	tt.SetClipboard(" trojan://pw@example.com:443#东京 \n")
 	tt.Key(ui.Cmd, ui.KeyV)
 	tt.Frame()
-	if u.page != "providers" || u.prov.input != "trojan://pw@example.com:443#东京" {
-		t.Fatalf("page %q, input %q", u.page, u.prov.input)
+	if u.page.Peek() != "providers" || u.prov.input != "trojan://pw@example.com:443#东京" {
+		t.Fatalf("page %q, input %q", u.page.Peek(), u.prov.input)
 	}
+	noUntracked(t, tt)
 }
 
 func TestHeader(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
-	u.snap.State = StateDegraded
-	u.snap.Issue = &Issue{Level: "warn", Text: "还没有节点，流量正在直连", Action: "providers", Label: "添加提供商"}
+	u.editSnap(func(s *Snapshot) {
+		s.State = StateDegraded
+		s.Issue = &Issue{Level: "warn", Text: "还没有节点，流量正在直连", Action: "providers", Label: "添加提供商"}
+	})
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	shot(t, tt, "header")
@@ -221,8 +234,8 @@ func TestHeader(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if u.page != "activity" || !tt.HasText("日志") || !tt.HasText("筛选连接") || tt.HasText("此刻速度") {
-		t.Errorf("page %q after one frame: %q", u.page, tt.Texts())
+	if u.page.Peek() != "activity" || !tt.HasText("日志") || !tt.HasText("筛选连接") || tt.HasText("此刻速度") {
+		t.Errorf("page %q after one frame: %q", u.page.Peek(), tt.Texts())
 	}
 	// The issue's action is in the light's popover.
 	if err := tt.Click("还没有节点，流量正在直连"); err != nil {
@@ -231,10 +244,11 @@ func TestHeader(t *testing.T) {
 	tt.Advance(time.Second)
 	popClick(t, tt, "添加提供商")
 	tt.Frame()
-	if u.page != "providers" {
-		t.Errorf("the issue's action went to %q", u.page)
+	if u.page.Peek() != "providers" {
+		t.Errorf("the issue's action went to %q", u.page.Peek())
 	}
 	shot(t, tt, "header-providers")
+	noUntracked(t, tt)
 }
 
 // TestNoticeShortens: a long issue ends in "…" inside the title bar's
@@ -243,39 +257,44 @@ func TestHeader(t *testing.T) {
 // at every width the window can be (#262 in the group), with the update
 // waiting or not.
 func TestNoticeShortens(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	issues := []*Issue{
 		{Level: "warn", Text: "其他流量：🇯🇵 [IPLC]AWS日本03 | 电信移动联通推荐 不可用，已换到 🇭🇰 香港 02", Action: "activity", Label: "查看"},
 		{Level: "warn", Text: "其他流量：🇯🇵 [IPLC]AWS日本03 | 电信移动联通推荐 x2.0 不可用，已换到 🇭🇰 [IPLC]香港HKT 05 | 电信移动联通推荐 x1.5 | Netflix | Disney+", Action: "activity", Label: "查看"},
 		{Level: "error", Text: "「其他流量」固定的 🇯🇵 [IPLC]AWS日本03 | 电信移动联通推荐 不通", Action: "fix:default", Label: "换节点"},
 	}
-	render := func(w int, is *Issue, up bool) *ui.Tester {
+	render := func(w float32, is *Issue, up bool) *ui.Tester {
 		u := fixtureUI()
-		u.snap.State = StateDegraded
-		u.snap.Issue = is
-		if up {
-			u.snap.Update = &UpdateView{Status: updateAvailable, Version: "9.9.9"}
-		}
+		u.editSnap(func(s *Snapshot) {
+			s.State = StateDegraded
+			s.Issue = is
+			if up {
+				s.Update = &UpdateView{Status: updateAvailable, Version: "9.9.9"}
+			}
+		})
 		tt := ui.NewTester(u.view, w, 760)
 		tt.Advance(time.Second)
 		return tt
 	}
-	for _, w := range []int{960, 1060, 1280} {
+	for _, w := range []float32{960, 1060, 1280} {
 		for _, up := range []bool{false, true} {
 			bare := render(w, nil, up)
 			gear, ok := bare.Find("设置")
 			if !ok {
 				t.Fatalf("no 设置 at %v: %q", w, bare.Texts())
 			}
+			noUntracked(t, bare)
 			for i, is := range issues {
 				tt := render(w, is, up)
-				shot(t, tt, fmt.Sprintf("notice-%d-%d-%v", w, i, up))
+				shot(t, tt, fmt.Sprintf("notice-%.0f-%d-%v", w, i, up))
+				noUntracked(t, tt)
 				if g, _ := tt.Find("设置"); g != gear {
-					t.Errorf("width %d, issue %d, update %v: 设置 moved from %+v to %+v", w, i, up, gear, g)
+					t.Errorf("width %.0f, issue %d, update %v: 设置 moved from %+v to %+v", w, i, up, gear, g)
 				}
 				tabs, _ := tt.Find("提供商")
 				b := statePillBounds(t, tt)
 				if b.X < tabs.X+tabs.W || b.X+b.W > gear.X {
-					t.Errorf("width %d, issue %d, update %v: the light %+v runs past the tabs (to %v) or 设置 (%v)", w, i, up, b, tabs.X+tabs.W, gear.X)
+					t.Errorf("width %.0f, issue %d, update %v: the light %+v runs past the tabs (to %v) or 设置 (%v)", w, i, up, b, tabs.X+tabs.W, gear.X)
 				}
 				want := []string{is.Label}
 				if up {
@@ -283,7 +302,7 @@ func TestNoticeShortens(t *testing.T) {
 				}
 				for _, s := range want {
 					if r, ok := tt.Find(s); !ok || r.X+r.W > b.X+b.W || r.X < b.X {
-						t.Errorf("width %d, issue %d, update %v: %q at %+v, outside the light %+v", w, i, up, s, r, b)
+						t.Errorf("width %.0f, issue %d, update %v: %q at %+v, outside the light %+v", w, i, up, s, r, b)
 					}
 				}
 			}
@@ -295,6 +314,7 @@ func TestNoticeShortens(t *testing.T) {
 // the exit's name, go with the cell as it moves and get to their places
 // as its box does, on the same curve, rather than chasing them.
 func TestSharedPiecesKeepUp(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	for _, move := range []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps", ">map", "map>"} {
 		from, to, _ := strings.Cut(move, ">")
 		u := fixtureUI()
@@ -343,6 +363,7 @@ func TestSharedPiecesKeepUp(t *testing.T) {
 		if moved == 0 {
 			t.Errorf("%s: no shared piece moved", move)
 		}
+		noUntracked(t, tt)
 	}
 }
 
@@ -350,50 +371,52 @@ func TestSharedPiecesKeepUp(t *testing.T) {
 // wheel turns, keeps the place under the pointer where it is, and folds
 // up on a click that doesn't drag.
 func TestMapPanZoom(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	u.home.x = "map"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	v := &u.home.mapView
+	v := u.hero.mapView.Peek
 
-	tt.Press(300, 300)
+	tt.Press(ui.Point{X: 300, Y: 300}, 0)
 	for i := 1; i <= 10; i++ {
-		tt.Move(300+float32(i)*12, 300+float32(i)*6)
+		tt.MoveTo(ui.Point{X: 300 + float32(i)*12, Y: 300 + float32(i)*6})
 	}
-	tt.Release(420, 360)
+	tt.Release(ui.Point{X: 420, Y: 360})
 	tt.Advance(100 * time.Millisecond)
 	if u.home.x != "map" {
 		t.Fatal("a drag folded the map up")
 	}
-	if v.dlon >= 0 || v.dlat <= 0 {
-		t.Errorf("dragging right and down should show what is west and north: dlon %.1f dlat %.1f", v.dlon, v.dlat)
+	if v().dlon >= 0 || v().dlat <= 0 {
+		t.Errorf("dragging right and down should show what is west and north: dlon %.1f dlat %.1f", v().dlon, v().dlat)
 	}
 
-	before := *v
-	tt.Pinch(400, 300, 2)
+	before := v()
+	tt.Pinch(ui.Point{X: 400, Y: 300}, 2)
 	tt.Advance(100 * time.Millisecond)
-	if v.zoom < 1.9 || v.zoom > 2.1 {
-		t.Errorf("pinching by 2 zoomed to %.2f", v.zoom)
+	if v().zoom < 1.9 || v().zoom > 2.1 {
+		t.Errorf("pinching by 2 zoomed to %.2f", v().zoom)
 	}
-	tt.Wheel(400, 300, 0, 200)
+	tt.Wheel(ui.Point{X: 400, Y: 300}, 0, 200, false, 0)
 	tt.Advance(100 * time.Millisecond)
-	if v.zoom >= 2 {
-		t.Errorf("the wheel turned toward the user should zoom out: %.2f", v.zoom)
+	if v().zoom >= 2 {
+		t.Errorf("the wheel turned toward the user should zoom out: %.2f", v().zoom)
 	}
-	if *v == before {
+	if v() == before {
 		t.Error("nothing changed")
 	}
 	shot(t, tt, "x-map-zoomed")
 
-	tt.ClickAt(400, 300)
+	tt.ClickAt(ui.Point{X: 400, Y: 300})
 	tt.Advance(time.Second)
 	if u.home.x != "" {
 		t.Error("a click on the map should fold it up")
 	}
-	if *v != (mapView{}) {
-		t.Errorf("the view should reset once folded: %+v", *v)
+	if v() != (mapView{}) {
+		t.Errorf("the view should reset once folded: %+v", v())
 	}
+	noUntracked(t, tt)
 }
 
 // On the expanded map, a node name too long for its route card ends in …
@@ -401,13 +424,16 @@ func TestMapPanZoom(t *testing.T) {
 // (#288: the name ran past the card and pushed "194 ms" onto two lines
 // over its edge).
 func TestMapCardLongName(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	const name = "新加坡 01 Hysteria2 IPv6 直连 · 家宽 · 0.5x 倍率 · 解锁 Netflix"
 	u := fixtureUI()
-	for i := range u.snap.Nodes {
-		if u.snap.Nodes[i].Display == "新加坡 01" {
-			u.snap.Nodes[i].Display = name
+	u.editSnap(func(s *Snapshot) {
+		for i := range s.Nodes {
+			if s.Nodes[i].Display == "新加坡 01" {
+				s.Nodes[i].Display = name
+			}
 		}
-	}
+	})
 	const w, h = 1060, 760
 	tt := ui.NewTester(u.view, w, h)
 	u.home.x = "map"
@@ -437,6 +463,7 @@ func TestMapCardLongName(t *testing.T) {
 	if d.H > 24 {
 		t.Errorf("the delay takes %v DIPs of height: it broke onto two lines", d.H)
 	}
+	noUntracked(t, tt)
 }
 
 // The world goes round: the land repeats east and west, and so do you,
@@ -445,12 +472,13 @@ func TestMapCardLongName(t *testing.T) {
 // turn; and zoomed out to the whole world in a wide window, each turn
 // that shows draws them, every one on a land dot as the first is.
 func TestMapGoesRound(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	u.home.x = "map"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	v := &u.home.mapView
+	v := u.hero.mapView.Peek
 	var x, y, lx, ly float32
 	var names []mapName
 	var turns []float32
@@ -461,8 +489,8 @@ func TestMapGoesRound(t *testing.T) {
 	tt.Frame()
 	x0, y0, names0 := x, y, names
 
-	v.dlon += 360
-	v.moved = true
+	u.hero.mapMoved = true
+	u.hero.mapView.Update(func(m mapView) mapView { m.dlon += 360; return m })
 	tt.Frame()
 	if abs32(x-x0) > .5 || abs32(y-y0) > .5 {
 		t.Errorf("a whole turn east: you at %.1f,%.1f, were at %.1f,%.1f", x, y, x0, y0)
@@ -473,14 +501,14 @@ func TestMapGoesRound(t *testing.T) {
 
 	// Dragged far west, many turns' worth.
 	for i := 0; i < 40; i++ {
-		tt.Press(200, 300)
+		tt.Press(ui.Point{X: 200, Y: 300}, 0)
 		for j := 1; j <= 5; j++ {
-			tt.Move(200+float32(j)*80, 300)
+			tt.MoveTo(ui.Point{X: 200 + float32(j)*80, Y: 300})
 		}
-		tt.Release(600, 300)
+		tt.Release(ui.Point{X: 600, Y: 300})
 		tt.Advance(16 * time.Millisecond)
-		if v.dlon < -180 || v.dlon > 180 {
-			t.Fatalf("drag %d: the pan is %.1f°, past half a turn", i, v.dlon)
+		if v().dlon < -180 || v().dlon > 180 {
+			t.Fatalf("drag %d: the pan is %.1f°, past half a turn", i, v().dlon)
 		}
 	}
 	if len(turns) == 0 {
@@ -489,19 +517,19 @@ func TestMapGoesRound(t *testing.T) {
 
 	// The whole world, in a window wide enough to show more than a turn of
 	// it: the map zooms out until its width is the world's.
-	tt.SetSize(2600, 700)
+	tt.Resize(2600, 700)
 	tt.Advance(time.Second)
 	for i := 0; i < 30; i++ {
-		tt.Wheel(1200, 300, 0, 400)
+		tt.Wheel(ui.Point{X: 1200, Y: 300}, 0, 400, false, 0)
 		tt.Advance(16 * time.Millisecond)
 	}
 	// The routes dragged to the right edge: the turn west of them shows
 	// at the left.
-	tt.Press(900, 300)
+	tt.Press(ui.Point{X: 900, Y: 300}, 0)
 	for j := 1; j <= 10; j++ {
-		tt.Move(900+float32(j)*100, 300)
+		tt.MoveTo(ui.Point{X: 900 + float32(j)*100, Y: 300})
 	}
-	tt.Release(1900, 300)
+	tt.Release(ui.Point{X: 1900, Y: 300})
 	tt.Advance(16 * time.Millisecond)
 	tt.Frame()
 	if len(turns) < 2 {
@@ -511,6 +539,7 @@ func TestMapGoesRound(t *testing.T) {
 		t.Errorf("zoomed out: you at %.1f,%.1f but the land's dots go from %.1f,%.1f", x, y, lx, ly)
 	}
 	shot(t, tt, "x-map-round")
+	noUntracked(t, tt)
 }
 
 // As the map zooms, you go with it smoothly: one of the land's dots stays
@@ -519,10 +548,11 @@ func TestMapGoesRound(t *testing.T) {
 // you), and where you are not known you stay put in the view rather than
 // ease after it.
 func TestMapZoomKeepsYou(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	for _, known := range []bool{true, false} {
 		u := fixtureUI()
 		if !known {
-			u.snap.You = nil
+			u.editSnap(func(s *Snapshot) { s.You = nil })
 		}
 		tt := ui.NewTester(u.view, 1060, 760)
 		u.home.x = "map"
@@ -533,7 +563,7 @@ func TestMapZoomKeepsYou(t *testing.T) {
 		tt.Frame()
 		x0, y0 := x, y
 		for i, s := range []float32{1.2, 1.2, 1.2, 1 / 1.2, 1 / 1.2} {
-			tt.Pinch(300, 250, s)
+			tt.Pinch(ui.Point{X: 300, Y: 250}, s)
 			tt.Advance(16 * time.Millisecond)
 			if known && (x != lx || y != ly) {
 				t.Errorf("step %d: you at %.1f,%.1f but the land's dots go from %.1f,%.1f", i, x, y, lx, ly)
@@ -543,6 +573,7 @@ func TestMapZoomKeepsYou(t *testing.T) {
 			}
 		}
 		youTrace = nil
+		noUntracked(t, tt)
 	}
 }
 
@@ -553,6 +584,7 @@ func TestMapZoomKeepsYou(t *testing.T) {
 // located yet, which wait on one spot. A name beside the legend, or
 // beside you in your own city, goes to another side of its mark.
 func TestMapNamesKeepClear(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	pl := func(cc, city string, lat, lon float64) *Place {
 		return &Place{Country: cc, City: city, Lat: lat, Lon: lon}
 	}
@@ -572,24 +604,25 @@ func TestMapNamesKeepClear(t *testing.T) {
 	}
 	for _, k := range cases {
 		for _, skin := range []string{"paper", "machine", "samaritan"} {
-			for _, size := range [][2]int{{1060, 760}, {1646, 1077}, {2400, 1300}} {
+			for _, size := range [][2]float32{{1060, 760}, {1646, 1077}, {2400, 1300}} {
 				u, dark := skinned(fixtureUI(), skin)
-				s := &u.snap
-				s.You = &Located{Place: k.you, Source: "probe"}
-				s.Exit = nil
-				s.Nodes = nil
-				for i, x := range k.exits {
-					src := "name"
-					if x == nil {
-						src = []string{"locating", "unknown"}[i%2]
+				u.editSnap(func(s *Snapshot) {
+					s.You = &Located{Place: k.you, Source: "probe"}
+					s.Exit = nil
+					s.Nodes = nil
+					for i, x := range k.exits {
+						src := "name"
+						if x == nil {
+							src = []string{"locating", "unknown"}[i%2]
+						}
+						s.Nodes = append(s.Nodes, NodeView{Name: itoa(i), Display: itoa(i), Where: Located{Place: x, Source: src}})
 					}
-					s.Nodes = append(s.Nodes, NodeView{Name: itoa(i), Display: itoa(i), Where: Located{Place: x, Source: src}})
-				}
-				// Nine routes, as many as fill the legend's right side.
-				s.Routes = []RouteView{{ID: "default", Name: "其他流量", Direct: true}}
-				for i, n := range []string{"Netflix", "Self", "V.PS-JP-Yutoo-AnyTLS", "AI", "Apple", "Duolingo", "Global-Media", "Download", "Meta"} {
-					s.Routes = append(s.Routes, RouteView{ID: "r" + itoa(i), Name: n, Node: s.Nodes[i%len(s.Nodes)].Name, Share: .1})
-				}
+					// Nine routes, as many as fill the legend's right side.
+					s.Routes = []RouteView{{ID: "default", Name: "其他流量", Direct: true}}
+					for i, n := range []string{"Netflix", "Self", "V.PS-JP-Yutoo-AnyTLS", "AI", "Apple", "Duolingo", "Global-Media", "Download", "Meta"} {
+						s.Routes = append(s.Routes, RouteView{ID: "r" + itoa(i), Name: n, Node: s.Nodes[i%len(s.Nodes)].Name, Share: .1})
+					}
+				})
 				tt := ui.NewTesterWith(u.view, size[0], size[1], ui.TesterOptions{Dark: dark})
 				tt.Advance(2 * time.Second)
 				var box ui.Rect
@@ -599,7 +632,7 @@ func TestMapNamesKeepClear(t *testing.T) {
 				legendTrace = func(r []ui.Rect) { rows = slices.Clone(r) }
 				tt.Frame()
 				mapTrace, legendTrace = nil, nil
-				at := fmt.Sprintf("%s, %s, %dx%d", k.name, skin, size[0], size[1])
+				at := fmt.Sprintf("%s, %s, %.0fx%.0f", k.name, skin, size[0], size[1])
 				shot(t, tt, "map-names-"+strings.ReplaceAll(at, ", ", "-"))
 				for _, w := range k.want {
 					if !slices.ContainsFunc(names, func(n mapName) bool { return strings.Contains(n.text, w) }) {
@@ -633,6 +666,7 @@ func TestMapNamesKeepClear(t *testing.T) {
 						}
 					}
 				}
+				noUntracked(t, tt)
 			}
 		}
 	}
@@ -666,15 +700,64 @@ func TestMapZoomAt(t *testing.T) {
 	}
 }
 
+// TestFitMapLeavesTheLegend: the places fit left of the legend on a
+// cell's map, and left of the route cards on the expanded one, whatever
+// the legend was.
+func TestFitMapLeavesTheLegend(t *testing.T) {
+	places := []*Place{{Lat: 30, Lon: 120}, {Lat: 35, Lon: 139}}
+	box := ui.Rect{W: 800, H: 400}
+	for _, c := range []struct {
+		v       string
+		legendW float32
+		want    float32
+	}{
+		{"normal", 0, 1},
+		{"normal", 200, (800 - 200 - 28) / 800.},
+		{"normal", 300, 1}, // wider than a third: over the map
+		{"expanded", 200, (800 - 300) / 800.},
+	} {
+		if _, span := fitMap(places, 120, c.v, box, c.legendW); span != c.want {
+			t.Errorf("%s, legend %v: the places fit %v of the width, want %v", c.v, c.legendW, span, c.want)
+		}
+	}
+}
+
+// TestPaintEase: a value eased as the map paints heads for its newest
+// target from where it is, jumps there when told, and keeps a curve of
+// its own.
+func TestPaintEase(t *testing.T) {
+	var h heroUI
+	pe := h.paintEase("k", 0)
+	if h.paintEase("k", 10) != pe || !pe.pending || pe.next != 10 {
+		t.Fatalf("a new target: %+v", *pe)
+	}
+	pe.jump(10)
+	if pe.pending || pe.value(time.Now()) != 10 {
+		t.Fatalf("jumped: %+v", *pe)
+	}
+	at := time.Unix(100, 0)
+	pe.curve(ui.Linear, time.Second)
+	pe.from, pe.to, pe.at0 = 0, 10, at
+	if v := pe.value(at.Add(500 * time.Millisecond)); v != 5 {
+		t.Errorf("half way on a linear second: %v", v)
+	}
+	if v := pe.value(at.Add(2 * time.Second)); v != 10 {
+		t.Errorf("after its second: %v", v)
+	}
+}
+
 // TestRegionMenus: the node picker's regions are menus with each region's
 // nodes counted, 🇹🇼 (which the emoji font may not draw) among them: the
 // range's 地区 in 自动最快, the list's filter in the others.
 func TestRegionMenus(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
-		u.snap.Settings = settings.Defaults.Clone()
 		tw := &Place{Country: "TW", City: "台北", Flag: "🇹🇼", Lat: 25.03, Lon: 121.57}
-		u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: "台北 01​‹b", Display: "台北 01", Provider: "b", Type: "Trojan", Delay: 96, Tested: true, Where: Located{Place: tw, Source: "name"}})
+		u.editSnap(func(s *Snapshot) {
+			s.Settings = settings.Defaults.Clone()
+			s.Nodes = append(s.Nodes, NodeView{Name: "台北 01​‹b", Display: "台北 01", Provider: "b", Type: "Trojan", Delay: 96, Tested: true, Where: Located{Place: tw, Source: "name"}})
+		})
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		u.home.x, u.home.sub = "routes", "ai"
 		tt.Frame()
@@ -699,6 +782,7 @@ func TestRegionMenus(t *testing.T) {
 		if u.home.region != "TW" || !tt.HasText("🇹🇼 TW") || !tt.HasText("台北 01") || tt.HasText("香港 02") {
 			t.Errorf("filtered to TW: region %q, %q", u.home.region, tt.Texts())
 		}
+		noUntracked(t, tt)
 	}
 }
 
@@ -706,6 +790,7 @@ func TestRegionMenus(t *testing.T) {
 // just the glyph's few pixels, and Escape folding the cell from a group,
 // as the list and the group show side by side.
 func TestRouteCollapseTarget(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -719,17 +804,17 @@ func TestRouteCollapseTarget(t *testing.T) {
 	if r.W < 30 || r.H < 30 {
 		t.Fatalf("× is %.0f×%.0f, want at least 30×30", r.W, r.H)
 	}
-	tt.Move(r.X+r.W/2, r.Y+r.H/2)
+	tt.MoveTo(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
 	shot(t, tt, "x-routes-ai-collapse-hover")
-	tt.ClickAt(r.X+3, r.Y+r.H-3) // a corner, well off the glyph
+	tt.ClickAt(ui.Point{X: r.X + 3, Y: r.Y + r.H - 3}) // a corner, well off the glyph
 	tt.Frame()
 	if u.home.x != "" || u.home.sub != "" {
 		t.Fatalf("after ×: x %q sub %q, want the board", u.home.x, u.home.sub)
 	}
 
 	// Off every control: a tooltip under the pointer takes the first Escape.
-	tt.Move(1040, 740)
+	tt.MoveTo(ui.Point{X: 1040, Y: 740})
 	tt.Advance(time.Second)
 	u.home.x, u.home.sub = "routes", "ai"
 	tt.Frame()
@@ -738,12 +823,14 @@ func TestRouteCollapseTarget(t *testing.T) {
 	if u.home.x != "" {
 		t.Fatalf("Escape in a group left x %q", u.home.x)
 	}
+	noUntracked(t, tt)
 }
 
 // TestInactiveWindowFades: the main window's chosen tab is the accent
 // while the window has the user's input, a gray with ink on it while
 // another window has it, and the accent again when it comes back.
 func TestInactiveWindowFades(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
@@ -778,6 +865,7 @@ func TestInactiveWindowFades(t *testing.T) {
 		if c := tab(); !near(c, p.accent) {
 			t.Errorf("dark %v: tab %v after coming back, not the accent %v", dark, c, p.accent)
 		}
+		noUntracked(t, tt)
 	}
 }
 
@@ -787,6 +875,7 @@ func TestInactiveWindowFades(t *testing.T) {
 // moved to the window's size: a blank strip at the bottom and a bounce
 // (issue 68).
 func TestHomeBackInPlace(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1061, 800)
 	labels := []string{"换节点", "分组策略", "完整日志 →", "流量", "最近 90 秒 · 颜色 = 路由"}
@@ -811,44 +900,50 @@ func TestHomeBackInPlace(t *testing.T) {
 	if low := settled[2]; low.Y < 800-736+500 {
 		t.Fatalf("the board doesn't use the window's height: 完整日志 at %v", low)
 	}
-	u.page = "activity"
+	u.page.Set("activity")
 	tt.Frame()
 	tt.Advance(time.Second)
-	u.page = "home"
+	u.page.Set("home")
 	tt.Frame()
 	shot(t, tt, "home-back-first-frame")
 	if back := where(); !slices.Equal(back, settled) {
 		t.Errorf("back on 代理 the board is out of place on its first frame:\n%v\n%v", back, settled)
 	}
+	noUntracked(t, tt)
 }
 
 // The board's ways say where the picked one stands: in use, waiting for
 // 接管, or both on, which the settings window set.
 func TestBoardWayLine(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI() // the system proxy in use
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	if !tt.HasText("生效中") {
 		t.Errorf("system proxy: no 生效中: %q", tt.Texts())
 	}
-	u.snap.Takeover.Tun = Entry{Wanted: true, Status: "on"}
+	u.editSnap(func(s *Snapshot) { s.Takeover.Tun = Entry{Wanted: true, Status: "on"} })
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("两个都开着 · 在设置里改") {
 		t.Errorf("both: %q", tt.Texts())
 	}
-	u.snap.Takeover.Tun = Entry{Status: "install"}
-	u.snap.Takeover.On, u.snap.State = false, StateOff
+	u.editSnap(func(s *Snapshot) {
+		s.Takeover.Tun = Entry{Status: "install"}
+		s.Takeover.On, s.State = false, StateOff
+	})
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	if !tt.HasText("接管后生效") {
 		t.Errorf("not taken over: %q", tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 // Each way's row says what it takes: TUN names an app that ignores the
 // system proxy.
 func TestTakeoverCardNamesAnAppThatIgnoresTheSystemProxy(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.home.x = "takeover"
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -856,4 +951,5 @@ func TestTakeoverCardNamesAnAppThatIgnoresTheSystemProxy(t *testing.T) {
 	if !tt.HasText("所有应用，包括不认系统代理的，比如 EA App") || !tt.HasText("TUN") {
 		t.Errorf("TUN's line in the card: %q", tt.Texts())
 	}
+	noUntracked(t, tt)
 }

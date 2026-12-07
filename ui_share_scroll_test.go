@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -14,6 +12,7 @@ import (
 // around them, in the same frame, rather than leaving them behind to fly
 // after the scroll.
 func TestSharedCopiesScrollWithView(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 520) // short enough for the hero to scroll
 	tt.Frame()
@@ -43,7 +42,7 @@ func TestSharedCopiesScrollWithView(t *testing.T) {
 		}
 		return r.Y
 	}
-	tt.Wheel(300, 400, 0, 120)
+	tt.Wheel(ui.Point{X: 300, Y: 400}, 0, 120, false, 0)
 	scrolled, rode := false, 0
 	for i := 0; i < 12; i++ {
 		was, wasY := copies[key], probe()
@@ -67,4 +66,5 @@ func TestSharedCopiesScrollWithView(t *testing.T) {
 	if !scrolled || rode == 0 {
 		t.Fatalf("the hero didn't scroll while %s was landing (scrolled %v, rode %d)", key, scrolled, rode)
 	}
+	noUntracked(t, tt)
 }

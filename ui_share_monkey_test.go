@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -19,6 +17,7 @@ import (
 // much of it as showed, never all of it or none at once, and two views of
 // a cell never show over each other.
 func TestSharedPiecesMonkey(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	cells := []string{"", "hero", "takeover", "routes", "map", "apps", "traffic"}
 	for seed := int64(1); seed <= 6; seed++ {
 		u := fixtureUI()
@@ -97,6 +96,7 @@ func TestSharedPiecesMonkey(t *testing.T) {
 			}
 		}
 		shareFrame = nil
+		noUntracked(t, tt)
 		t.Logf("seed %d: %d frames, %v a frame on average, %v at most", seed, frames, total/time.Duration(frames), slow)
 
 		keys := make([]string, 0, len(seen))
@@ -161,13 +161,16 @@ func TestSharedPiecesMonkey(t *testing.T) {
 // travels between them as one shape: a name that wrapped in a narrow view
 // would change its shape on the way.
 func TestHeroExitOneLine(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	const long = "香港 03 IPLC 专线 · 低延迟"
-	for i, n := range u.snap.Nodes {
-		if n.Display == "香港 03 IPLC" {
-			u.snap.Nodes[i].Display = long
+	u.editSnap(func(s *Snapshot) {
+		for i, n := range s.Nodes {
+			if n.Display == "香港 03 IPLC" {
+				s.Nodes[i].Display = long
+			}
 		}
-	}
+	})
 	tt := ui.NewTester(u.view, 1060, 760)
 	for _, x := range []string{"", "hero", "takeover", "routes", "map", "apps", "traffic"} {
 		u.home.x = x
@@ -188,4 +191,5 @@ func TestHeroExitOneLine(t *testing.T) {
 			t.Errorf("%q: the exit's name is %.0f DIPs tall, more than a line", x, r.H)
 		}
 	}
+	noUntracked(t, tt)
 }

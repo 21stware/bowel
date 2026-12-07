@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -16,6 +14,7 @@ import (
 // soon as the view they fly into opens round them, not a third of the way
 // off while its rows already show in place.
 func TestTurnedBackPiecesKeepUpWithViews(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Frame()
@@ -54,4 +53,5 @@ func TestTurnedBackPiecesKeepUpWithViews(t *testing.T) {
 	if left > 1-opened {
 		t.Errorf("216 ms after turning back, the pieces have %.0f%% of their way to go while the view they fly into is %.0f%% open", left*100, opened*100)
 	}
+	noUntracked(t, tt)
 }
