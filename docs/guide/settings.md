@@ -340,7 +340,9 @@ On Android the settings are the Settings tab; on a tablet, or a phone turned on 
   - Apps that skip Bowel: these apps go online directly, outside the VPN, where no rule reaches them. A change applies the next time the VPN connects; while it is on, the VPN reconnects at once. See [Android](android.md#apps-that-skip-bowel).
 - **Devices & data** has one more page, **Tailscale**: Bowel's own Tailscale node; see [Mesh networks and VPNs](headscale.md#on-android).
 - **General** has Language, and under Notification, Show network speed in the notification (on by default). There is no Open at login, Start hidden or global shortcut.
-- **Inbound**: there is no gateway mode. On a phone, Allow LAN connections always comes with a login: turning it on adds a user name and password under Authentication and shows them; without one, the phone doesn't share.
+- **Inbound**: Android has no gateway mode. LAN proxy clients must sign in. If no account is configured when you first turn on sharing, Bowel creates the user `bowel` with a random password.
+  - **Android release (MyGo)**: Open **Settings → Inbound**, turn on **Allow LAN connections**, then edit **Authentication**. Enter one `user:password` pair per line.
+  - **Flutter app**: Open **Settings → LAN** and tap **Change login** to save the user name and password together. Tap the eye beside the password to check your entry. To generate a new password for the same user, tap **New password**. Both actions update only the first account.
 - There is no **MCP** page.
 
 On a phone the search field is at the bottom of the list, above the tabs, and a page opens over the list; back returns to it.

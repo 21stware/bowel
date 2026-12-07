@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app/i18n.dart';
 import '../app/state.dart';
 import '../ui/atoms.dart';
+import '../ui/focus.dart';
 import '../ui/skin.dart';
+import 'frame.dart';
 import 'rows.dart';
 import 'sheet.dart';
 
@@ -77,6 +80,14 @@ Future<List<LanAddr>> lanAddrs() async {
   return out;
 }
 
+/// The login shown and edited on this page: the first entry of Authentication.
+({String user, String pass}) lanLogin(List<String> auth) {
+  if (auth.isEmpty) return (user: '', pass: '');
+  final login = auth.first;
+  final i = login.indexOf(':');
+  return i < 0 ? (user: login, pass: '') : (user: login.substring(0, i), pass: login.substring(i + 1));
+}
+
 class _LanPageState extends State<LanPage> {
   Map? _s; // settings
   List<LanAddr> _addrs = const [];
@@ -102,9 +113,14 @@ class _LanPageState extends State<LanPage> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _loadSettings() async {
+    if (!mounted) return;
     final s = await app.ask('settings');
     if (s is Map && mounted) setState(() => _s = s);
+  }
+
+  Future<void> _load() async {
+    await _loadSettings();
     await _loadAddrs();
   }
 
@@ -115,12 +131,16 @@ class _LanPageState extends State<LanPage> {
 
   Future<void> _set(Map<String, Object?> patch) async {
     await app.send('setSettings', {'patch': patch});
-    await _load();
+    await _loadSettings();
   }
 
   Future<void> _copy(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
     app.say(tr('已复制', 'Copied'));
+  }
+
+  void _editLogin(String user, String pass) {
+    app.showSheet((_) => _LanLoginSheet(app: app, user: user, pass: pass, onSaved: _loadSettings));
   }
 
   @override
@@ -132,9 +152,7 @@ class _LanPageState extends State<LanPage> {
         final title = tr('局域网', 'LAN');
         if (_s == null) return SubPage(title: title, children: const []);
         final note = l.text(13, color: l.mute, lh: 18);
-        final login = _auth.isEmpty ? '' : _auth.first;
-        final user = login.contains(':') ? login.substring(0, login.indexOf(':')) : login;
-        final pass = login.contains(':') ? login.substring(login.indexOf(':') + 1) : '';
+        final (:user, :pass) = lanLogin(_auth);
         return SubPage(title: title, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
@@ -168,10 +186,11 @@ class _LanPageState extends State<LanPage> {
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Row(children: [
+                child: Wrap(spacing: 8, runSpacing: 8, children: [
+                  Btn(tr('修改用户名和密码', 'Change login'), minH: 40, onTap: () => _editLogin(user, pass)),
                   Btn(tr('换一个密码', 'New password'), minH: 40, kind: BtnKind.plain, onTap: () => confirmSheet(app, tr('换一个密码', 'New password'), tr('换', 'Change'), () async {
                         await app.send('renewLan');
-                        await _load();
+                        await _loadSettings();
                       }, body: tr('用着旧密码的电脑会连不上，要填新的密码。', 'Computers using the old password will lose the connection until they have the new one.'))),
                 ]),
               ),
@@ -195,5 +214,128 @@ class _LanPageState extends State<LanPage> {
         ]);
       },
     );
+  }
+}
+
+class _LanLoginSheet extends StatefulWidget {
+  const _LanLoginSheet({required this.app, required this.user, required this.pass, required this.onSaved});
+
+  final AppState app;
+  final String user, pass;
+  final Future<void> Function() onSaved;
+
+  @override
+  State<_LanLoginSheet> createState() => _LanLoginSheetState();
+}
+
+class _LanLoginSheetState extends State<_LanLoginSheet> {
+  late final _user = TextEditingController(text: widget.user);
+  late final _pass = TextEditingController(text: widget.pass);
+  String? _err;
+  bool _busy = false;
+  bool _showPassword = false;
+
+  @override
+  void dispose() {
+    _user.dispose();
+    _pass.dispose();
+    super.dispose();
+  }
+
+  void _clearErr() {
+    if (_err != null) setState(() => _err = null);
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    final app = widget.app;
+    final onSaved = widget.onSaved;
+    final sheetId = app.sheetId;
+    setState(() {
+      _busy = true;
+      _err = null;
+    });
+    final err = await app.setLanLogin(_user.text, _pass.text);
+    if (err == null) {
+      if (mounted && app.sheet != null && app.sheetId == sheetId) app.closeSheet();
+      unawaited(onSaved());
+      return;
+    }
+    if (!mounted || app.sheet == null || app.sheetId != sheetId) return;
+    setState(() {
+      _busy = false;
+      _err = err;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = Skin.of(context);
+    Widget field(String label, TextEditingController controller, {bool autofocus = false, bool password = false, TextInputType? keyboardType, ValueChanged<String>? onSubmitted}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(padding: const EdgeInsets.only(top: 10, bottom: 4), child: eyebrow(l, label)),
+            Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: EdgeInsets.fromLTRB(12, password ? 0 : 11, password ? 0 : 12, password ? 0 : 11),
+              decoration: BoxDecoration(color: l.paper2, borderRadius: l.br(11)),
+              child: Row(children: [
+                Expanded(child: BareField(
+                  hint: label,
+                  label: label,
+                  controller: controller,
+                  autofocus: autofocus,
+                  obscureText: password && !_showPassword,
+                  keyboardType: keyboardType,
+                  onChanged: (_) => _clearErr(),
+                  onSubmitted: onSubmitted,
+                )),
+                if (password)
+                  TextFieldTapRegion(
+                    child: Tap(
+                      label: _showPassword ? tr('隐藏密码', 'Hide password') : tr('显示密码', 'Show password'),
+                      onTap: () => setState(() => _showPassword = !_showPassword),
+                      child: SizedBox.square(dimension: 48, child: Icon(_showPassword ? Icons.visibility_off : Icons.visibility, size: 20, color: l.ink2)),
+                    ),
+                  ),
+              ]),
+            ),
+          ],
+        );
+    return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Text(tr('修改用户名和密码', 'Change login'), style: l.text(15, weight: 700, lh: 21)),
+      Flexible(
+        child: ClipRect(
+          clipper: const SideRoomClip(),
+          child: ListView(shrinkWrap: true, clipBehavior: Clip.none, keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                  tr('改了之后，用着旧用户名或密码的电脑会连不上，要填新的。',
+                      'Computers using the old user name or password will lose the connection until they have the new one.'),
+                  style: l.text(12.5, color: l.mute, lh: 17)),
+            ),
+            field(tr('用户名', 'User name'), _user, autofocus: true),
+            field(tr('密码', 'Password'), _pass, password: true, keyboardType: TextInputType.visiblePassword, onSubmitted: (_) => _submit()),
+            if (_err != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_err!, style: l.text(12.5, color: l.signalT, lh: 17))),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: Btn(tr('取消', 'Cancel'), expand: true, minH: 44, onTap: _busy ? null : widget.app.closeSheet)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Btn(
+            tr('保存', 'Save'),
+            kind: BtnKind.accent,
+            expand: true,
+            minH: 44,
+            onTap: _busy ? null : _submit,
+            child: _busy ? Shim(active: true, child: Text(tr('保存', 'Save'), maxLines: 1, style: l.text(14, weight: 600, color: l.onAccent, lh: 19))) : null,
+          ),
+        ),
+      ]),
+    ]);
   }
 }

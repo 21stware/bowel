@@ -733,7 +733,7 @@ class _SearchFieldState extends State<SearchField> {
 
 /// A borderless text input in the skin's type.
 class BareField extends StatefulWidget {
-  const BareField({super.key, required this.hint, this.controller, this.onChanged, this.label, this.maxLines = 1, this.keyboardType, this.autofocus = false, this.onSubmitted, this.liftBox = true, this.onLit});
+  const BareField({super.key, required this.hint, this.controller, this.onChanged, this.label, this.maxLines = 1, this.keyboardType, this.autofocus = false, this.obscureText = false, this.onSubmitted, this.liftBox = true, this.onLit});
 
   final String hint;
   final TextEditingController? controller;
@@ -743,6 +743,7 @@ class BareField extends StatefulWidget {
   final int? maxLines;
   final TextInputType? keyboardType;
   final bool autofocus;
+  final bool obscureText;
 
   /// Focused, lifts the filled box the field sits in. Off where that box
   /// holds more than the field and lifts itself, from [onLit].
@@ -828,10 +829,11 @@ class _BareFieldState extends State<BareField> {
               style: style,
               decoration: const InputDecoration.collapsed(hintText: ''),
               cursorColor: l.accent,
-              maxLines: widget.maxLines,
+              maxLines: widget.obscureText ? 1 : widget.maxLines,
               keyboardType: widget.keyboardType,
+              obscureText: widget.obscureText,
               autocorrect: false,
-              enableSuggestions: widget.keyboardType != TextInputType.visiblePassword,
+              enableSuggestions: !widget.obscureText && widget.keyboardType != TextInputType.visiblePassword,
               onChanged: widget.onChanged,
               onSubmitted: widget.onSubmitted,
               keyboardAppearance: l.isDark ? Brightness.dark : Brightness.light,

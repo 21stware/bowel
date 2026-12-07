@@ -599,6 +599,8 @@ func Call(method, payload string) (string, error) {
 		return "null", x.updateGeo()
 	case "setLan": // share the proxy with the LAN, or stop
 		return "null", x.setLan(ctx, args.On)
+	case "setLanLogin": // a user name and password of the user's own
+		return "null", x.setLanLogin(ctx, args.User, args.Password)
 	case "renewLan": // a new password for it
 		return "null", x.renewLan(ctx)
 	case "tailnet":
@@ -732,7 +734,9 @@ type callArgs struct {
 	Sites string      `json:"sites"`
 	// Webdav is setWebdav's: the server, account and folders to keep.
 	Webdav webdavSettings `json:"webdav"`
-	// Password seals an exported file and opens an imported one.
+	// User and Password are setLanLogin's; Password also seals an exported
+	// file and opens an imported one.
+	User     string `json:"user"`
 	Password string `json:"password"`
 	// Chain is what addComposite and editComposite make a composite node
 	// of; Input is then its landing's link, when Chain takes none.
@@ -824,11 +828,20 @@ func (x *bridge) selectNode(ctx context.Context, routeID, node string) error {
 // change edits the settings with fn, as one step: checked, saved, and made
 // the core's. If the core refuses the result, the old settings come back.
 func (x *bridge) change(ctx context.Context, fn func(*settings.Settings)) error {
+	return x.changeErr(ctx, func(s *settings.Settings) error {
+		fn(s)
+		return nil
+	})
+}
+
+func (x *bridge) changeErr(ctx context.Context, fn func(*settings.Settings) error) error {
 	x.setMu.Lock()
 	defer x.setMu.Unlock()
 	old := x.set.Get()
 	next := old.Clone()
-	fn(&next)
+	if err := fn(&next); err != nil {
+		return err
+	}
 	if err := next.Validate(); err != nil {
 		return err
 	}

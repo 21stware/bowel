@@ -374,6 +374,18 @@ class AppState extends ChangeNotifier {
 
   Future<bool> send(String method, [Map<String, Object?> args = const {}]) => _send(method, args);
 
+  /// Sets the LAN sharing user name and password together; null when saved,
+  /// otherwise why not (for the sheet to show).
+  Future<String?> setLanLogin(String user, String password) async {
+    try {
+      await Core.instance.call('setLanLogin', {'user': user, 'password': password});
+      _toast(tr('已保存', 'Saved'));
+      return null;
+    } catch (e) {
+      return Core.message(e);
+    }
+  }
+
   void say(String text, {int ms = 1600}) => _toast(text, ms: ms);
 
   void _syncTabTitles() => Shell.instance.setTabTitles([tr('代理', 'Proxy'),tr('活动', 'Activity'), 'Provider', tr('设置', 'Settings')]);

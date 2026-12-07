@@ -9,10 +9,12 @@ package bridge
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"runtime"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/i18n"
@@ -41,7 +43,7 @@ func (x *bridge) setLan(ctx context.Context, on bool) error {
 	if on && !canLan {
 		return nil
 	}
-	return x.change(ctx, func(s *settings.Settings) {
+	err := x.change(ctx, func(s *settings.Settings) {
 		s.AllowLan = on
 		if !on {
 			return
@@ -53,19 +55,90 @@ func (x *bridge) setLan(ctx context.Context, on bool) error {
 			s.LanAllowedIPs = slices.Clone(lanPrivate)
 		}
 	})
+	if err != nil {
+		return errors.New(i18n.T("应用局域网设置失败", "Failed to apply LAN sharing"))
+	}
+	return nil
 }
 
-// renewLan gives the login a new password: whoever had the old one has to
-// be given the new one.
+// setLanLogin replaces the first login with user and pass as one update,
+// leaving any other Authentication entries untouched.
+func (x *bridge) setLanLogin(ctx context.Context, user, pass string) error {
+	user, err := validateLanLogin(user, pass)
+	if err != nil {
+		return err
+	}
+	var conflict error
+	err = x.changeErr(ctx, func(s *settings.Settings) error {
+		for _, a := range s.Authentication[min(1, len(s.Authentication)):] {
+			if u, _, ok := strings.Cut(a, ":"); ok && u == user {
+				conflict = fmt.Errorf(i18n.T("用户名「%s」已存在", "User name %q is already in use"), user)
+				return conflict
+			}
+		}
+		entry := user + ":" + pass
+		if len(s.Authentication) == 0 {
+			s.Authentication = []string{entry}
+		} else {
+			s.Authentication[0] = entry
+		}
+		return nil
+	})
+	if conflict != nil {
+		return conflict
+	}
+	if err != nil {
+		return errors.New(i18n.T("应用局域网登录失败", "Failed to apply the LAN login"))
+	}
+	return nil
+}
+
+// renewLan gives the first login a new password while keeping any other
+// Authentication entries: whoever had the old one has to be given the new one.
 func (x *bridge) renewLan(ctx context.Context) error {
-	return x.change(ctx, func(s *settings.Settings) {
+	err := x.change(ctx, func(s *settings.Settings) {
 		user := lanUser
 		if len(s.Authentication) > 0 {
 			if u, _, ok := strings.Cut(s.Authentication[0], ":"); ok && u != "" {
 				user = u
 			}
 		}
-		s.Authentication = []string{user + ":" + lanPassword()}
+		entry := user + ":" + lanPassword()
+		if len(s.Authentication) == 0 {
+			s.Authentication = []string{entry}
+		} else {
+			s.Authentication[0] = entry
+		}
+	})
+	if err != nil {
+		return errors.New(i18n.T("应用局域网登录失败", "Failed to apply the LAN login"))
+	}
+	return nil
+}
+
+func validateLanLogin(user, pass string) (string, error) {
+	if hasLanControl(user) {
+		return "", errors.New(i18n.T("用户名不能包含换行或控制字符", "The user name can't contain line breaks or control characters"))
+	}
+	if hasLanControl(pass) {
+		return "", errors.New(i18n.T("密码不能包含换行或控制字符", "The password can't contain line breaks or control characters"))
+	}
+	user = strings.TrimSpace(user)
+	if user == "" {
+		return "", errors.New(i18n.T("用户名不能为空", "The user name can't be empty"))
+	}
+	if strings.ContainsRune(user, ':') {
+		return "", errors.New(i18n.T("用户名不能包含冒号", "The user name can't contain a colon"))
+	}
+	if strings.TrimSpace(pass) == "" {
+		return "", errors.New(i18n.T("密码不能为空", "The password can't be empty"))
+	}
+	return user, nil
+}
+
+func hasLanControl(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool {
+		return unicode.IsControl(r) || r == '\u2028' || r == '\u2029'
 	})
 }
 

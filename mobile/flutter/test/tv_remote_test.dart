@@ -305,6 +305,18 @@ void main() {
     expect(_exited(calls), isTrue);
   });
 
+  testWidgets('phone sheet ends six logical pixels above the keyboard', (tester) async {
+    final (app, _) = await _open(tester, const Size(390, 844));
+    app.showSheet((_) => const Text('Panel content'));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    await _settle(tester);
+    final panel = find.ancestor(of: find.text('Panel content'), matching: find.byType(Container)).first;
+    expect(tester.getBottomLeft(panel).dy, 844 - 320 - 6);
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await _settle(tester);
+    expect(find.byType(AndroidBar), findsOneWidget);
+  });
+
   testWidgets('under touch a phone is as it was: no ring, and Back closes the card and leaves', (tester) async {
     final (app, calls) = await _open(tester, const Size(390, 844));
     expect(find.byType(AndroidBar), findsOneWidget);

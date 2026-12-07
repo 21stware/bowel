@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 // What the field asks the platform keyboard for when it gets focus. On
 // Android, enableSuggestions: false becomes a visible-password input type,
 // and some keyboards answer that with their secure mode.
-Future<Map<String, dynamic>> _config(WidgetTester tester, TextInputType? type, {int? maxLines = 1}) async {
+Future<Map<String, dynamic>> _config(WidgetTester tester, TextInputType? type, {int? maxLines = 1, bool obscureText = false}) async {
   await tester.pumpWidget(Localizations(
     locale: const Locale('en'),
     delegates: const [DefaultMaterialLocalizations.delegate, DefaultWidgetsLocalizations.delegate],
@@ -16,7 +16,7 @@ Future<Map<String, dynamic>> _config(WidgetTester tester, TextInputType? type, {
       child: Skin(
         look: Look.of('paper', false),
         child: Overlay(initialEntries: [
-          OverlayEntry(builder: (_) => Material(type: MaterialType.transparency, child: BareField(hint: 'hint', keyboardType: type, maxLines: maxLines))),
+          OverlayEntry(builder: (_) => Material(type: MaterialType.transparency, child: BareField(hint: 'hint', keyboardType: type, maxLines: maxLines, obscureText: obscureText))),
         ]),
       ),
     ),
@@ -44,5 +44,11 @@ void main() {
 
   testWidgets('a secret field turns suggestions off', (tester) async {
     expect((await _config(tester, TextInputType.visiblePassword))['enableSuggestions'], isFalse);
+  });
+
+  testWidgets('an obscured field masks text and turns suggestions off', (tester) async {
+    final c = await _config(tester, null, obscureText: true);
+    expect(c['obscureText'], isTrue);
+    expect(c['enableSuggestions'], isFalse);
   });
 }

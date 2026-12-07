@@ -320,7 +320,9 @@ class _TabsState extends State<_Tabs> {
           if (app.toast != null) Toast(app.toast!),
         ]),
       ),
-      if (!frame.nativeBar && !frame.drawnTopBar && !Platform.isIOS) ExcludeFocus(excluding: barShut, child: AndroidBar(app: app, focus: _tabFocus)),
+      // SheetHost measures the IME from the window bottom. A phone tab bar
+      // behind the IME would subtract its own height from the sheet a second time.
+      if (!frame.nativeBar && !frame.drawnTopBar && !Platform.isIOS && (Shell.instance.tv || app.sheet == null || kb == 0)) ExcludeFocus(excluding: barShut, child: AndroidBar(app: app, focus: _tabFocus)),
     ]),
     );
   }
