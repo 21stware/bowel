@@ -100,8 +100,8 @@ func TestProviderOffersItsRouting(t *testing.T) {
 	}
 	tt.Frame()
 	tt.Advance(time.Second)
-	if !u.prov.useOpen || !tt.HasText("确认使用") || !hasTextPart(tt, "会暂停") {
-		t.Errorf("no question before the rules pause: %v %q", u.prov.useOpen, tt.Texts())
+	if !u.prov.useOpen.Peek() || !tt.HasText("确认使用") || !hasTextPart(tt, "会暂停") {
+		t.Errorf("no question before the rules pause: %v %q", u.prov.useOpen.Peek(), tt.Texts())
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(time.Second)
@@ -138,7 +138,7 @@ func TestProviderOffersItsRouting(t *testing.T) {
 	if files() != before+1 {
 		t.Errorf("no file to choose: %q", tt.Texts())
 	}
-	u.prov.open = u.snap.Peek().Providers[2].ID
+	u.prov.open.Set(u.snap.Peek().Providers[2].ID)
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("重新读取") {
@@ -169,15 +169,15 @@ func TestProviderAsksAboutItsRoutingWhenAdded(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.prov.offer != "" || tt.HasText("只用节点") || tt.HasText("使用它们") {
-		t.Errorf("after 只用节点: offer %q, %q", u.prov.offer, tt.Texts())
+	if u.prov.offer.Peek() != "" || tt.HasText("只用节点") || tt.HasText("使用它们") {
+		t.Errorf("after 只用节点: offer %q, %q", u.prov.offer.Peek(), tt.Texts())
 	}
 	// Nodes alone, a config that can't be used, one already in use: no question.
 	for _, r := range []ProviderRouting{{}, {Problem: "x"}, {Groups: 2, Rules: 5, InUse: true}} {
-		u.prov.offer = ""
+		u.prov.offer.Set("")
 		pv := u.snap.Peek().Providers[0]
 		pv.Routing = r
-		if u.provAdded(pv); u.prov.offer != "" {
+		if u.provAdded(pv); u.prov.offer.Peek() != "" {
 			t.Errorf("%+v is asked about", r)
 		}
 	}
@@ -236,7 +236,7 @@ func TestProviderSaysWhatItsNodesDialThrough(t *testing.T) {
 		}
 	}
 	u.page.Set("providers")
-	u.prov.open = id
+	u.prov.open.Set(id)
 	u.snap.Update(func(s *Snapshot) { s.Providers[0].Routing = ProviderRouting{Groups: 2, Rules: 5} })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)

@@ -62,7 +62,6 @@ func (u *UI) setupPage(p *pal) {
 			u.setupLeave()
 		}
 	})
-	u.provCameraTick()
 	ui.Show(func() bool { return !u.setupReadyNow() }, u.provPaste)
 	fill, line := setupColors(p)
 	// A phone's width has no room for the art beside the steps, nor has a
@@ -175,20 +174,15 @@ func (u *UI) setupCard(p *pal) {
 	card = ui.Column().Key("card").Ref(&card).Style(style.Margin(28, 0, 0, 0), style.Radius(p.r(14)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
 		style.FocusWithin(style.BorderColor(p.ink)), ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut}, Colors: true}))
 	card.Children(func() {
-		field := any(u.provField(p, func(in string) { u.provSubmit(in, u.setupFail) }))
-		// Taller than the add bar's: four lines to seven. provField gives a
-		// text area, which has lines.
-		if ta, ok := field.(interface {
-			Lines(min, max int) *ui.TextAreaElement
-		}); ok {
-			ta.Lines(4, 7).Style(style.Padding(15, 18, 6, 18), style.FontSize(14))
-		}
+		// Taller than the add bar's: four lines to seven.
+		u.provField(p, func(in string) { u.provSubmit(in, u.setupFail) }).
+			Lines(4, 7).Style(style.Padding(15, 18, 6, 18), style.FontSize(14))
 		ways := func() {
 			u.provScanBtn(p)
 			u.provFileBtn(p, u.setupFail)
 			u.tvSetupBtn(p) // Android's 从手机发送链接 (ui_tv.go)
 		}
-		add := func() { u.provAddBtn(p, ctlM, func() { u.provSubmit(u.prov.input, u.setupFail) }) }
+		add := func() { u.provAddBtn(p, ctlM, func() { u.provSubmit(u.prov.input.Peek(), u.setupFail) }) }
 		ui.Show(onPhone, func() {
 			// A phone's width has no room for the ways in and 添加 on one
 			// line: the ways wrap, and 添加 has the line under them.
@@ -211,7 +205,7 @@ func (u *UI) setupCard(p *pal) {
 // didn't, or it has been edited since.
 func (u *UI) setupErrNow() string {
 	e := u.setup.err.Get()
-	if e.msg == "" || e.input != strings.TrimSpace(u.prov.input) {
+	if e.msg == "" || e.input != strings.TrimSpace(u.prov.input.Get()) {
 		return ""
 	}
 	return e.msg
@@ -233,7 +227,7 @@ func (u *UI) setupFail(msg string) {
 		return
 	}
 	u.win.Update(func() {
-		u.setup.err.Set(setupErr{msg, strings.TrimSpace(u.prov.input)})
+		u.setup.err.Set(setupErr{msg, strings.TrimSpace(u.prov.input.Peek())})
 	})
 }
 
@@ -266,10 +260,18 @@ func (u *UI) setupReady(p *pal) {
 		ui.Text(func() string { return first().Error }).Style(style.FontSize(12), style.TextColor(p.signal), style.MaxLines(2), style.Margin(10, 0, 0, 0))
 	})
 	// A complete config is asked about here too: someone who added one for
-	// its routing would otherwise leave this page on bowel's. Made anew for
-	// another source.
+	// its routing would otherwise leave this page on bowel's. Made anew as
+	// what the line says changes: the source, its routing, the question.
+	type routingLine struct {
+		id      string
+		r       ProviderRouting
+		on, ask bool
+	}
 	ui.Column().Key("routing").Style(style.Margin(10, 0, 0, 0)).Children(func() {
-		ui.DynamicOn(func() string { return first().ID }, func(string) { u.provRouting(p, ui.Untrack(first), true) })
+		ui.DynamicOn(func() routingLine {
+			pv := first()
+			return routingLine{pv.ID, pv.Routing, pv.Enabled, u.prov.offer.Get() == pv.ID}
+		}, func(routingLine) { u.provRouting(p, ui.Untrack(first), true) })
 	})
 	u.provUseDialog(p) // 使用它们 asks there before pausing the rules
 	ui.Column().Style(style.Gap(10), style.Margin(28, 0, 0, 0)).Children(func() {

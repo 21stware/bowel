@@ -63,8 +63,8 @@ func TestTableShots(t *testing.T) {
 			u.act.showDevices()
 			return u
 		}, nil},
-		{"providers", 1060, 760, providersUIFixture, nil},
-		{"providers-narrow", 960, 660, providersUIFixture, nil},
+		{"providers", 1060, 760, func() *UI { return providersUIFixture(t) }, nil},
+		{"providers-narrow", 960, 660, func() *UI { return providersUIFixture(t) }, nil},
 		{"traffic", 1060, 760, func() *UI {
 			u := fixtureUI()
 			u.hero.ana.spent.Set(fixtureSpent(time.Minute))

@@ -574,7 +574,7 @@ func TestConsoleSidebar(t *testing.T) {
 // outline, not a dim block of a red that reads as an error.
 func TestConsoleQuiet(t *testing.T) {
 	needsPorted(t, append(lockWindow, "ui_providers.go")...)
-	u, dark := skinned(providersUIFixture(), "mrrobot")
+	u, dark := skinned(providersUIFixture(t), "mrrobot")
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
 	r, ok := tt.Find("提供商")
@@ -667,8 +667,8 @@ func TestMachineCaps(t *testing.T) {
 	// The Provider page's small buttons are buttons like the others.
 	// Add is as wide as it is made, whatever it says.
 	// 扫码 is an icon now, and 全部更新 fills the list's width.
-	caps(providersUIFixture, []string{"Create composite node…", "Update", "More"}, nil)
-	u, _ = skinned(providersUIFixture(), "machine")
+	caps(func() *UI { return providersUIFixture(t) }, []string{"Create composite node…", "Update", "More"}, nil)
+	u, _ = skinned(providersUIFixture(t), "machine")
 	tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
 	if _, ok := tt.AccessByRole(ui.RoleButton, "Update all"); !ok {
@@ -901,7 +901,7 @@ func TestMonoSkinsFit(t *testing.T) {
 			t.Errorf("%s: Developer networks needs %.0f and the sidebar gives it %.0f", id, need, r.W)
 		}
 
-		u, _ = skinned(providersUIFixture(), id)
+		u, _ = skinned(providersUIFixture(t), id)
 		u.editSnap(func(s *Snapshot) { s.Providers, s.Nodes = nil, nil })
 		tt = ui.NewTesterWith(u.view, 1060, 760, opts)
 		tt.Advance(time.Second)
@@ -1002,7 +1002,7 @@ func TestCapsKeepNames(t *testing.T) {
 		{"home", fixtureUI, main, 1060, 760},
 		{"log", func() *UI { return actUI(t) }, main, 1060, 760},
 		{"log, failed", func() *UI { u := actUI(t); u.act.status.Set(slices.Index(actStatuses, "failed")); return u }, main, 1060, 760},
-		{"provider", providersUIFixture, main, 1060, 760},
+		{"provider", func() *UI { return providersUIFixture(t) }, main, 1060, 760},
 		{"routes", func() *UI { u := fixtureUI(); u.openRoutes("", ""); return u }, main, 1060, 760},
 		{"settings", fixtureUI, func(u *UI) func() { return u.settingsView }, 760, 1500},
 		{"panel", fixtureUI, func(u *UI) func() { return u.panelView }, 320, 640},

@@ -103,7 +103,7 @@ func TestEscapeInTheLog(t *testing.T) {
 // setup never hides on Escape.
 func TestEscapeLeavesSelectsAndSetup(t *testing.T) {
 	needsPorted(t, append(homeWindow, "ui_setup.go")...)
-	u := providersUIFixture()
+	u := providersUIFixture(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	// The options are the system's menu now, which takes Escape itself:

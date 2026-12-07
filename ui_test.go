@@ -194,8 +194,8 @@ func TestPasteAnywhere(t *testing.T) {
 	tt.SetClipboard(" trojan://pw@example.com:443#东京 \n")
 	tt.Key(ui.Cmd, ui.KeyV)
 	tt.Frame()
-	if u.page.Peek() != "providers" || u.prov.input != "trojan://pw@example.com:443#东京" {
-		t.Fatalf("page %q, input %q", u.page.Peek(), u.prov.input)
+	if u.page.Peek() != "providers" || u.prov.input.Peek() != "trojan://pw@example.com:443#东京" {
+		t.Fatalf("page %q, input %q", u.page.Peek(), u.prov.input.Peek())
 	}
 	noUntracked(t, tt)
 }

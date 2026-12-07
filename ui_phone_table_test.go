@@ -87,7 +87,7 @@ func TestPhoneConnsSortMark(t *testing.T) {
 // marks the order with its arrow.
 func TestPhoneProviderNodesHold(t *testing.T) {
 	clear(phoneSheets)
-	u := providersUIFixture()
+	u := providersUIFixture(t)
 	tt := ui.NewTester(u.view, 390, 844)
 	actPhoneSettle(tt)
 	if err := tt.Click("服务商 A"); err != nil {

@@ -142,7 +142,7 @@ func TestProviderPageMarksOnlyTheRowsInView(t *testing.T) {
 	needsPorted(t, append(homeWindow, "ui_providers.go", "ui_providers_table.go")...)
 	u := viewingUI(300)
 	u.page.Set("providers")
-	u.prov.open = "a"
+	u.prov.open.Set("a")
 	tt := ui.NewTester(u.view, 1060, 760)
 	next := func() viewing { // the frame after says what the last one showed
 		tt.Frame()
@@ -165,7 +165,7 @@ func TestProviderPageMarksItsNodes(t *testing.T) {
 	needsPorted(t, append(homeWindow, "ui_providers.go", "ui_providers_table.go")...)
 	u := viewingUI(8)
 	u.page.Set("providers")
-	u.prov.open = "a"
+	u.prov.open.Set("a")
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Frame() // the rows have their places now
 	v := u.seen["window"]

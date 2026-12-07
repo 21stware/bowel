@@ -753,7 +753,7 @@ func (u *UI) provPhoneNode(p *pal, r provNode, group string) {
 		})
 	})
 	// A name cut short shows whole on a long press of its row.
-	u.holdFull(row, ui.Untrack(cut.Get), n.Display)
+	u.holdFull(row, cut.Get, n.Display)
 }
 
 // provUsed says whether a route group uses node now (provUsedBy's chips).

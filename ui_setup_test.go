@@ -72,7 +72,7 @@ func TestSetupTellsWhatItWillAdd(t *testing.T) {
 		t.Errorf("no detection under the card: %q", tt.Texts())
 	}
 	// A failure stays under the card until the text changes.
-	u.setup.err.Set(setupErr{"订阅下载失败：403 Forbidden", strings.TrimSpace(u.prov.input)})
+	u.setup.err.Set(setupErr{"订阅下载失败：403 Forbidden", strings.TrimSpace(u.prov.input.Peek())})
 	tt.Frame()
 	tt.Advance(time.Second)
 	shot(t, tt, "setup-error")
@@ -88,7 +88,7 @@ func TestSetupTellsWhatItWillAdd(t *testing.T) {
 
 func TestSetupAddingFlows(t *testing.T) {
 	u := setupFixture(t)
-	u.prov.input = "https://sub.example.com/x"
+	u.prov.input.Set("https://sub.example.com/x")
 	u.editSnap(func(s *Snapshot) { s.Pending = []string{"add"} })
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(1500 * time.Millisecond)

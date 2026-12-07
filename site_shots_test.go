@@ -80,7 +80,7 @@ func TestSiteShots(t *testing.T) {
 			u = actUI(t)
 			save(render(u.view, 1060, 760, dark, nil), "activity"+sfx)
 
-			u = providersUIFixture()
+			u = providersUIFixture(t)
 			save(render(u.view, 1060, 760, dark, nil), "providers"+sfx)
 
 			u = fixtureUI()

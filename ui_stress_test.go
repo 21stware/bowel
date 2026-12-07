@@ -562,13 +562,13 @@ func stressProviders(r *stressReport, tag string, w, h int) {
 		r.snap(tt, "providers-end-"+tag, w, h)
 	}
 	// One with many nodes opened.
-	u.prov.open = "a"
+	u.prov.open.Set("a")
 	tt.Frame()
 	tt.Advance(time.Second)
 	r.snap(tt, "providers-open-"+tag, w, h)
 	// The add bar with a long paste.
-	u.prov.open = ""
-	u.prov.input = strings.Repeat("vmess://eyJhZGQiOiJ2ZXJ5LWxvbmctaG9zdC5leGFtcGxlLmNvbSJ9\n", 30)
+	u.prov.open.Set("")
+	u.prov.input.Set(strings.Repeat("vmess://eyJhZGQiOiJ2ZXJ5LWxvbmctaG9zdC5leGFtcGxlLmNvbSJ9\n", 30))
 	tt.Frame()
 	tt.Advance(time.Second)
 	r.snap(tt, "providers-add-"+tag, w, h)

@@ -49,7 +49,7 @@ func TestFormFieldShots(t *testing.T) {
 		{"routes", func() *UI { u := fixtureUI(); u.home.open("routes", "ai"); return u }, main, 1060, 760},
 		{"proxy", func() *UI { u := fixtureUI(); u.home.x.Set("hero"); return u }, main, 1060, 760},
 		{"activity", func() *UI { return actUI(t) }, main, 1060, 760},
-		{"providers", providersUIFixture, main, 1060, 760},
+		{"providers", func() *UI { return providersUIFixture(t) }, main, 1060, 760},
 		{"setup", func() *UI { return setupFixture(t) }, main, 1060, 760},
 	}
 	for _, sec := range []string{"general", "inbound", "dns", "tun", "backup"} {

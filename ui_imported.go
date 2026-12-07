@@ -87,8 +87,8 @@ func (u *UI) provRouting(p *pal, pv ProviderView, lines bool) {
 	if r.InUse {
 		// Which is used, its nodes only or its config, is ticked in 更多;
 		// where there is no 更多, as in the first run, a line says it.
-		if pr.offer == id {
-			pr.offer = ""
+		if pr.offer.Peek() == id {
+			pr.offer.Set("")
 		}
 		if lines {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -98,16 +98,17 @@ func (u *UI) provRouting(p *pal, pv ProviderView, lines bool) {
 		}
 		return
 	}
-	// The offer is the providers page's (u.prov.offer), a plain field: it
-	// is read as the line is made, and an answer here takes it back.
-	asked := ui.NewSignal(pr.offer == id)
+	// The offer is the providers page's (u.prov.offer): it is read as the
+	// line is made, and an answer here takes it back.
+	asked := ui.NewSignal(pr.offer.Peek() == id)
 	use := func(key, label string) {
 		btn(p, label).Key(key).OnClick(func() {
 			if len(u.shownSettings().Rules)+len(u.snap.Peek().RuleSets) > 0 {
-				pr.useID, pr.useOpen = id, true
+				pr.useID = id
+				pr.useOpen.Set(true)
 				return
 			}
-			pr.offer = ""
+			pr.offer.Set("")
 			asked.Set(false)
 			u.useRouting(id)
 		})
@@ -121,7 +122,7 @@ func (u *UI) provRouting(p *pal, pv ProviderView, lines bool) {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				use("routing", i18n.T("按它的路由分流", "Route by this config"))
 				btn(p, i18n.T("只用节点", "Nodes only")).Key("nodes").OnClick(func() {
-					pr.offer = ""
+					pr.offer.Set("")
 					asked.Set(false)
 				})
 			})
