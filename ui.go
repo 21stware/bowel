@@ -95,7 +95,7 @@ type UI struct {
 }
 
 func newUI(a *App) *UI {
-	return &UI{
+	u := &UI{
 		app:       a,
 		page:      ui.NewSignal("home"),
 		home:      newHomeUI(),
@@ -109,6 +109,8 @@ func newUI(a *App) *UI {
 		over:      ui.NewSignal[*settings.Settings](nil),
 		toasts:    ui.NewSignalFunc([]string(nil), nil),
 	}
+	u.routes = newRoutesUI(u)
+	return u
 }
 
 func (u *UI) setSnapshot(s Snapshot) {
