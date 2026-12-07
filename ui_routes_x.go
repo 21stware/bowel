@@ -509,12 +509,14 @@ func (u *UI) routeDetail(p *pal, rid string, rest []RouteView, w float32) {
 			}),
 			ui.LiveOpacity(func() float32 { q := 1 - f.Get(); return q * q })).AccessHidden(folded)
 		wrap.Children(func() {
+			// A phone's layout or a desktop's, chosen as the detail is made.
+			phone := ui.Untrack(onPhone)
 			row := ui.Row().Key("title").Ref(&title).Style(style.Gap(10), style.Align(style.Center), style.NoShrink(true))
-			if ui.Untrack(onPhone) { // what the group covers and its lock go under the name
+			if phone { // what the group covers and its lock go under the name
 				row.Style(style.Wrap(true), style.GapY(6))
 			}
 			row.Children(func() { u.detailTitle(p, rid, all, group, found, imported, w, f) })
-			ui.Show(func() bool { return found && held() && !onPhone() }, func() {
+			ui.Show(func() bool { return found && !phone && held() }, func() {
 				ui.Text(st.nameErr.Get).Style(style.FontSize(11.5), style.TextColor(p.signal), style.Padding(4, 0, 0, 22))
 			})
 		})
