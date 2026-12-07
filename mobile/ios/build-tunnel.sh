@@ -33,7 +33,7 @@ mkdir -p "$out"
 
 # gomobile at the version mobile/bridge pins, kept in build/. It runs go from
 # temporary folders, where auto-switching picks an older toolchain: pin the
-# one the module resolves to (as mobile/bridge/build.sh does).
+# one the module resolves to.
 gobin=$root/build/gomobile
 goroot=$(cd mobile/bridge && go env GOROOT)
 export PATH="$goroot/bin:$gobin:$PATH" GOTOOLCHAIN=local

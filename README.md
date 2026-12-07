@@ -238,15 +238,12 @@ GOOS=android ./scripts/fetch-core.sh            # the core's notices and the geo
 go tool mygo build -platform android/arm64 .
 ```
 
-The iOS app, which isn't released, is in `mobile/` and needs Flutter and gomobile:
+The iOS app, which isn't released, is built with MyGo from the same code as well, and needs Xcode. The core runs in a VPN tunnel built with gomobile, which the simulator can't run; the release workflow shows the device build:
 
 ```bash
-./mobile/bridge/build.sh        # iOS: the bridge and the tunnel
-go generate ./...               # the app's translations and skins, from the desktop's
-cd mobile/flutter && flutter run
+go tool mygo build -platform ios/simulator .   # the app, for the simulator
+./mobile/ios/build-tunnel.sh device            # the tunnel the core runs in, for a device
 ```
-
-The Flutter app's translation table and skins are written from the desktop's Go, and `go test` fails when they are out of date. Its own strings, the ones the desktop does not have, are in `internal/i18n/flutter.go`.
 
 - How it works and where the code is: [docs/architecture.md](docs/architecture.md)
 - The product's information architecture: [docs/product-ia.md](docs/product-ia.md)
@@ -258,8 +255,7 @@ Bowel was called Moho. The Go module is still `github.com/oboo/moho` and the bun
 ## Credits
 
 - [mihomo](https://github.com/MetaCubeX/mihomo): the proxy core, GPL-3.0. The released apps run it as a separate program and do not link it. iOS has to link it, which is why the iOS app isn't released.
-- [MyGo](https://github.com/egoist/mygo): the native Go UI toolkit, on the desktop and on Android.
-- [Flutter](https://flutter.dev): the iOS app's interface.
+- [MyGo](https://github.com/egoist/mygo): the native Go UI toolkit, on the desktop, Android and iOS.
 - [Raise Sans](resources/windows/fonts/): the typeface of the Windows and Linux apps, made from [Figtree](https://github.com/erikdkennedy/figtree) and [Noto Sans SC](https://github.com/notofonts/noto-cjk), SIL OFL 1.1. The macOS and mobile apps use the system's fonts.
 
 ## Contributors

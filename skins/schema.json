@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://bowel.dev/skins/schema.json",
   "title": "Bowel skin pack (skin.json)",
-  "description": "A skin is data, not code: a folder skins/<id>/ holding this file and the images it names. Both the desktop (Go) and phone (Flutter) engines draw it. The full contract is docs/skin-format.md; skins/AGENTS.md walks through writing one. Check with `bowel skin check <dir>`, look with `bowel skin render <dir> -o out.png`.",
+  "description": "A skin is data, not code: a folder skins/<id>/ holding this file and the images it names. The app draws it, on the desktop and on phones, with one engine. The full contract is docs/skin-format.md; skins/AGENTS.md walks through writing one. Check with `bowel skin check <dir>`, look with `bowel skin render <dir> -o out.png`.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -275,7 +275,7 @@
         },
         "tab-bar": {
           "$ref": "#/$defs/items",
-          "description": "The phone's bottom tab bar where Flutter draws it (Android); the desktop has none. $radius is 0. A pack that uses it sets minApp to the release that ships it."
+          "description": "The Flutter app's bottom tab bar, which the Go app does not have. $radius is 0. A pack that uses it sets minApp to the release that ships it."
         }
       },
       "additionalProperties": false,

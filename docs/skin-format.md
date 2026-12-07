@@ -1,12 +1,12 @@
 # Skin packs
 
-A skin is data, not code. Each skin is a folder, `skins/<id>/`, holding one `skin.json` and the images it names. The Go app, on the desktop and on Android, and the iOS app (Flutter) read the same file and draw it with the same small vocabulary of shapes. The apps ship a few packs built in (`go:embed`; Flutter assets). The rest are downloaded from the gallery and can be installed and removed in the app, with no app release.
+A skin is data, not code. Each skin is a folder, `skins/<id>/`, holding one `skin.json` and the images it names. The app, on the desktop, Android and iOS, reads the file and draws it with a small vocabulary of shapes. It ships a few packs built in (`go:embed`). The rest are downloaded from the gallery and can be installed and removed in the app, with no app release.
 
-This page is the contract. The Go renderer, the Flutter renderer, the checker and the gallery all follow it, and anyone writing a skin, an agent or a person, needs nothing else. `skins/christmas/skin.json` is the reference: it uses nearly every feature. `skins/paper/skin.json` is the smallest real pack.
+This page is the contract. The renderer, the checker and the gallery all follow it, and anyone writing a skin, an agent or a person, needs nothing else. `skins/christmas/skin.json` is the reference: it uses nearly every feature. `skins/paper/skin.json` is the smallest real pack.
 
 ## Changes
 
-What the engines (`internal/skinpack` in the Go app, `lib/skin/` in the Flutter app) settled while porting the built-in skins. Where this list and the sections below disagree, this list wins.
+What the engines (`internal/skinpack`, and the Flutter app's before MyGo drew the phone too) settled while porting the built-in skins. Where this list and the sections below disagree, this list wins.
 
 Conventions the spec left open:
 
@@ -292,7 +292,7 @@ Each particle has a hashed depth from 0 (far) to 1 (near). Size, speed, sway and
 "when": { "dark": true, "minWidth": 700, "platform": "desktop", "tabBar": false, "motion": true }
 ```
 
-All the given keys must hold. `platform` is `desktop` or `mobile`. `tabBar` is true where the area has a tab bar under it (Flutter's bank is drawn only where none is). `motion` holds when skins may move: the app is in front, the system doesn't ask for less motion, and 皮肤动效 is on.
+All the given keys must hold. `platform` is `desktop` or `mobile`. `tabBar` is true where the area has a tab bar under it (the Flutter app drew its bank only where none was). `motion` holds when skins may move: the app is in front, the system doesn't ask for less motion, and 皮肤动效 is on.
 
 ### Symbols
 
@@ -354,7 +354,7 @@ Targets are fixed by the app. These are the places that call `snowCap` and `gift
 | `status-pill` | the title bar's status pill | 999 (capsule) |
 | `round-button` | every round button (`ui.go`'s button builder) | 999 |
 | `primary-button` | the primary round button, drawn after `round-button`'s items | 999 |
-| `tab-bar` | the Flutter app's own bottom tab bar; the Go app, Android's included, draws no `tab-bar` items. New: packs that use it set `minApp` to the release that ships it | 0 |
+| `tab-bar` | the Flutter app's own bottom tab bar; the Go app draws no `tab-bar` items. New: packs that use it set `minApp` to the release that ships it | 0 |
 
 `adorn` keys use these names, for example `"tab-track": [ … ]`. Items there draw in the control's box. `$radius` is its corner radius, and `$w` and `$h` are its size. A new target is an app change, listed here with the `minApp` that has it.
 
@@ -395,7 +395,7 @@ Targets are fixed by the app. These are the places that call `snowCap` and `gift
 
 ## Open questions (Flutter)
 
-Found while writing the Flutter engine (`mobile/flutter/lib/skin/`). Where the spec was silent, the engine does what's written here, matching the Go engine where it had already decided. Each needs either a line in the spec or a change to a pack.
+Found while writing the Flutter engine, which drew the phone before MyGo did; kept for what they ask of the spec. Where the spec was silent, the engine does what's written here, matching the Go engine where it had already decided. Each needs either a line in the spec or a change to a pack.
 
 1. **A phone's window area.** The phone lays out `window` in the safe area: under the status bar, over the home indicator. Drawing isn't clipped to it, so light and particles still reach the screen's edges. Should the spec say so?
 2. ~~**Christmas has no garland on the phone.**~~ Resolved on `skin-engine-go` (3bf6ad1): `garland-mobile` and `bulbs-mobile` are `platform: mobile`, with no width scale.
