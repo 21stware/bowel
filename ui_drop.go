@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -12,11 +10,16 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 )
 
-// dropState is a backup dropped on the window, waiting for its password.
+// dropState is a backup dropped on the window, waiting for its password:
+// open while the dialog asks for it.
 type dropState struct {
-	open bool
-	path string
-	pass string
+	open *ui.Signal[bool]
+	path *ui.Signal[string]
+	pass *ui.Signal[string]
+}
+
+func newDropState() dropState {
+	return dropState{open: ui.NewSignal(false), path: ui.NewSignal(""), pass: ui.NewSignal("")}
 }
 
 // dropFiles takes files dropped on the window. A .bowel backup opens the
@@ -26,12 +29,14 @@ func (u *UI) dropFiles(paths []string) {
 	for _, path := range paths {
 		switch strings.ToLower(filepath.Ext(path)) {
 		case ".bowel":
-			u.drop = dropState{open: true, path: path}
+			u.drop.path.Set(path)
+			u.drop.pass.Set("")
+			u.drop.open.Set(true)
 		case ".yaml", ".yml", ".txt", ".conf":
 			name := strings.TrimSuffix(filepath.Base(path), filepath.Ext(path))
 			go func(path, name string) {
 				if err := u.app.addFileAs(path, name); err != nil {
-					u.win.Update(func() { u.toasts = append(u.toasts, err.Error()) })
+					u.toast(err.Error())
 				}
 			}(path, name)
 		}
@@ -41,34 +46,29 @@ func (u *UI) dropFiles(paths []string) {
 // dropDialog asks for the backup's password and imports it: what the 备份与恢复
 // page asks for, without going there first.
 func (u *UI) dropDialog(p *pal) {
-	if !u.drop.open {
-		return
-	}
 	d := &u.drop
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep d.open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&d.open, func() {
-		ui.Column().Style(s.Gap(10), s.Width(380), s.Padding(16), s.Radius(p.r(12)), s.Background(p.sheet), s.BorderWidth(1), s.BorderColor(p.hair), s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 32, Spread: 0, Color: s.RGBA(0, 0, 0, .18)})).Children(func() {
+	ui.Dialog(d.open, func(panel ui.Element) {
+		panel.Key("drop-import")
+		// Made as it opens, for the file dropped.
+		path := d.path.Peek()
+		ui.Column().Style(s.Gap(10), s.Width(dialogW(380))).Children(func() {
 			ui.Text(i18n.T("导入配置备份", "Import a configuration backup")).Style(s.FontSize(16), s.FontWeight(700), s.TextColor(p.ink))
-			ui.Text(filepath.Base(d.path)).Style(s.FontSize(12), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"))
-			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.pass in a *ui.Signal and pass it
-			ctlField(ui.TextInput(&d.pass).Password(true).Placeholder(i18n.T("密码，未加密则留空", "Password; empty if none")).
-				Label(i18n.T("密码", "Password")).AutoFocus(), p, ctlM)
+			ui.Text(filepath.Base(path)).Style(s.FontSize(12), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"))
+			pass := ui.TextInput(d.pass).Password(true).Placeholder(i18n.T("密码，未加密则留空", "Password; empty if none"))
+			ctlField(pass.Label(i18n.T("密码", "Password")).AutoFocus(), p, ctlM)
 			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
-				// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
-				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).OnClick(func() { d.open = false })
-				// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
-				button(p, i18n.T("导入", "Import"), ctlPrimary, ctlM).OnClick(func() {
-					path, pass := d.path, d.pass
-					d.open, d.pass = false, ""
+				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("drop-cancel").OnClick(func() { d.open.Set(false) })
+				button(p, i18n.T("导入", "Import"), ctlPrimary, ctlM).Key("drop-import-go").OnClick(func() {
+					pass := d.pass.Peek()
+					d.open.Set(false)
+					d.pass.Set("")
 					go func() {
 						if err := u.app.importConfig(path, pass); err != nil {
-							u.win.Update(func() { u.toasts = append(u.toasts, err.Error()) })
+							u.toast(err.Error())
 						}
 					}()
 				})
 			})
 		})
-	}).Key("drop-import")
-
+	})
 }

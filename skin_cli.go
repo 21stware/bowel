@@ -281,7 +281,7 @@ func renderApp(dir, id string, mapOpen, dark bool, lang string, w, h int, scale 
 	tt.SetScale(scale)
 	tt.Advance(time.Second)
 	if mapOpen {
-		u.home.x = "map"
+		u.home.x.Set("map")
 		tt.Frame()
 		tt.Advance(2 * time.Second)
 	}

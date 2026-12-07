@@ -1,10 +1,8 @@
-//go:build mygo0
-
 package main
 
 // The menu bar panel (L0 of docs/product-ia.md, "看一眼、改一下"): a flyout
 // hanging from the tray icon. It reads the same u.snap and u.tick as the
-// window; tray.go opens it, closes it and redraws it as they change.
+// window, and follows them as they change; tray.go opens and closes it.
 // Nothing in it moves: it opens, changes and closes at once.
 //
 //	● 正常 · 全局模式               [接管]
@@ -43,11 +41,11 @@ const (
 	panelNodes = 8 // the fastest nodes the panel lists
 )
 
-// panelRedraw redraws the open panel. Safe from any goroutine; queued on
-// the main thread after the window's Update that changed the state.
+// panelRedraw repaints the open panel. Safe from any goroutine. What the
+// panel shows follows u.snap and u.tick by itself; tray.go asks for a
+// repaint after the window's Update that changed them.
 func (u *UI) panelRedraw() {
 	if fl := u.panel.win.Load(); fl != nil {
-		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		fl.Invalidate()
 	}
 }
@@ -71,93 +69,107 @@ func (u *UI) panelShow(apply func()) {
 	u.app.showWindow()
 }
 
-func panelTheme(p *pal) { applyTheme(p, true) }
-
 func (u *UI) panelView() {
 	c := ui.Current()
-	defer u.watch("panel")()
+	u.watch("panel")
 	c.DisableAnimations() // switches and hovers land at once
-	useLook(u.shownSettings())
-	p := palette()
-	panelTheme(p)
-	// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
-	c.OnShortcut(ui.Cmd, ui.KeyO, func() { u.panelShow(nil) })
-	c.OnShortcut(ui.Cmd, ui.KeyQ, u.askQuit)
+	ui.Shortcut(ui.Cmd, ui.KeyO, func() { u.panelShow(nil) })
+	ui.Shortcut(ui.Cmd, ui.KeyQ, u.askQuit)
 	c.Root().Style(style.Background(style.Transparent))
-	// The flyout's CornerRadius cuts it and its Shadow outlines it: no border here.
-	ui.Column().Style(style.Width(panelWidth), style.Radius(p.r(12)), style.Background(p.paper), style.Padding(0, 0, 6, 0)).Children(func() {
-		u.panelHead(p)
-		u.panelIssue(p)
-		u.panelUpdate(p)
-		u.panelSpeed(p)
-		panelRule(p)
-		u.panelNodes(p)
-		panelRule(p)
-		u.panelMode(p)
-		panelRule(p)
-		u.panelCopyProxy(p)
-		panelCmd(p, "open", i18n.T("打开 Bowel", "Open Bowel"), shortcutLabel("O")).OnClick(func() { u.panelShow(nil) })
-		panelCmd(p, "quit", i18n.T("退出 Bowel", "Quit Bowel"), shortcutLabel("Q")).OnClick(u.askQuit)
+	ui.DynamicOn(u.look, func(lk look) {
+		lk.use()
+		applyTheme(true)
+		p := palette()
+		// The flyout's CornerRadius cuts it and its Shadow outlines it: no border here.
+		ui.Column().Style(style.Width(panelWidth), style.Radius(p.r(12)), style.Background(p.paper), style.Padding(0, 0, 6, 0)).Children(func() {
+			u.panelHead(p)
+			u.panelIssue(p)
+			u.panelUpdate(p)
+			u.panelSpeed(p)
+			panelRule(p)
+			u.panelNodes(p)
+			panelRule(p)
+			u.panelMode(p)
+			panelRule(p)
+			u.panelCopyProxy(p)
+			panelCmd(p, "open", i18n.T("打开 Bowel", "Open Bowel"), shortcutLabel("O")).OnClick(func() { u.panelShow(nil) })
+			panelCmd(p, "quit", i18n.T("退出 Bowel", "Quit Bowel"), shortcutLabel("Q")).OnClick(u.askQuit)
+		})
 	})
 }
 
 // panelHead: the state, the mode when it is not the usual one, and the
 // one switch.
 func (u *UI) panelHead(p *pal) {
-	s := u.snap
+	on := ui.NewSignal(u.snap.Peek().Takeover.On)
+	ui.Watch(func() bool { return u.snap.Get().Takeover.On }, func(v, _ bool) { on.Set(v) })
 	ui.Row().Style(style.Padding(14, 16, 12, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
-		// TODO(mygo 1.0): .Background(u.stateColor(p)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(4)), style.Background(u.stateColor(p)))
-		word := stateWord(s.State, s.Issue)
-		if !s.Takeover.On {
-			word = stateName(StateOff)
+		ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(4)), style.Background(func() style.Color { return u.stateColor(p) }))
+		word := func() string {
+			s := u.snap.Get()
+			if !s.Takeover.On {
+				return stateName(StateOff)
+			}
+			return stateWord(s.State, s.Issue)
 		}
 		// While the switch applies, and while the core it started comes up,
 		// the word shimmers.
-		starting := u.pending("takeover") || (s.Takeover.On && s.Core.State == "starting")
-		shimmer(disp(ui.Text(word), p).Style(style.FontSize(textTitle), style.FontWeight(700), style.LetterSpacing(-.3), style.TextColor(p.ink)), starting, p)
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if s.Takeover.On && s.Mode != "rule" {
-			ui.Text("· "+panelModeName(s.Mode)).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.mute))
+		starting := func() bool {
+			s := u.snap.Get()
+			return u.pending("takeover") || (s.Takeover.On && s.Core.State == "starting")
 		}
+		ui.DynamicOn(starting, func(busy bool) {
+			shimmer(disp(ui.Text(word), p).Style(style.FontSize(textTitle), style.FontWeight(700), style.LetterSpacing(-.3), style.TextColor(p.ink)), busy, p)
+		})
+		mode := func() string { return u.snap.Get().Mode }
+		ui.Show(func() bool { return u.snap.Get().Takeover.On && mode() != "rule" }, func() {
+			ui.Text(func() string { return "· " + panelModeName(mode()) }).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.mute))
+		})
 		ui.Spacer()
-		on := s.Takeover.On
-		// TODO(mygo 1.0): bigToggle no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if bigToggle(p, &on).Label(i18n.T("接管", "Takeover")).Disabled(u.pending("takeover")).Changed() {
-			u.do(func() error { return u.app.setTakeover(on) })
-		}
+		bigToggle(p, on).Key("takeover").Label(i18n.T("接管", "Takeover")).Disabled(func() bool { return u.pending("takeover") }).OnChange(func() {
+			v := on.Peek()
+			u.do(func() error { return u.app.setTakeover(v) })
+		})
 	})
 }
 
 // panelIssue is the news line, with its action.
 func (u *UI) panelIssue(p *pal) {
-	is := u.snap.Issue
-	if is == nil || !u.snap.Takeover.On {
-		return
+	issue := func() Issue {
+		s := u.snap.Get()
+		if s.Issue == nil || !s.Takeover.On {
+			return Issue{}
+		}
+		return *s.Issue
 	}
-	col := p.warn
-	if is.Level == "error" {
-		col = p.signal
-	}
-	// TODO(mygo 1.0): .Background(col.Alpha(.11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Row().Key("issue").Style(style.Margin(0, 10, 10, 10), style.Padding(8, 10), style.Radius(p.r(8)), style.Background(col.Alpha(.11)), style.Gap(10), style.Align(style.Start)).
-		Children(func() {
-			// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Style(style.Width(3), style.Height(14), style.Radius(p.r(2)), style.Background(col), style.Margin(1, 0, 0, 0))
-			ui.Text(is.Text).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1), style.Basis(0))
-			if is.Action == "" {
-				return
-			}
-			label, tc := is.Label, p.ink
-			if is.Action == "retake" && u.pending("retake") {
-				label, tc = i18n.T("正在重新接管…", "Retaking…"), p.mute
-			}
-			ui.ButtonBase().Key("act").Label(is.Label).OnClick(func() { u.panelIssueAction(is.Action) }).Children(func() {
-				// TODO(mygo 1.0): .TextColor(tc) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(label).Style(style.FontSize(12), style.FontWeight(650), style.Underline(true), style.NoWrap(true), style.TextColor(tc))
+	ui.DynamicOn(issue, func(is Issue) {
+		if is.Text == "" && is.Action == "" {
+			return
+		}
+		col := p.warn
+		if is.Level == "error" {
+			col = p.signal
+		}
+		ui.Row().Key("issue").Style(style.Margin(0, 10, 10, 10), style.Padding(8, 10), style.Radius(p.r(8)), style.Background(col.Alpha(.11)), style.Gap(10), style.Align(style.Start)).
+			Children(func() {
+				ui.Box().Style(style.Width(3), style.Height(14), style.Radius(p.r(2)), style.Background(col), style.Margin(1, 0, 0, 0))
+				ui.Text(is.Text).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1), style.Basis(0))
+				if is.Action == "" {
+					return
+				}
+				retaking := func() bool { return is.Action == "retake" && u.pending("retake") }
+				label := func() string {
+					if retaking() {
+						return i18n.T("正在重新接管…", "Retaking…")
+					}
+					return is.Label
+				}
+				ui.ButtonBase().Key("act").Label(is.Label).OnClick(func() { u.panelIssueAction(is.Action) }).Children(func() {
+					ui.Text(label).Style(style.FontSize(12), style.FontWeight(650), style.Underline(true), style.NoWrap(true), style.TextColor(p.ink),
+						style.When(retaking, style.TextColor(p.mute)))
+				})
 			})
-		})
+	})
 }
 
 func (u *UI) panelIssueAction(action string) {
@@ -179,7 +191,7 @@ func (u *UI) panelIssueAction(action string) {
 			u.do(u.app.updateTun)
 		}
 	case "activity", "providers":
-		u.panelShow(func() { u.page = action })
+		u.panelShow(func() { u.page.Set(action) })
 	default:
 		u.openSite(action)
 	}
@@ -189,25 +201,25 @@ func (u *UI) panelIssueAction(action string) {
 func (u *UI) panelSpeed(p *pal) {
 	// Not taken over, the rates still show while there is traffic to tell
 	// of: an app pointed at the port passes it either way.
-	if !u.snap.Takeover.On && !u.trafficSeen() {
-		return
-	}
-	t := u.tick
-	ui.Row().Style(style.Padding(0, 16, 12, 16), style.Gap(14), style.Align(style.Baseline)).Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for _, r := range []struct {
-			arrow string
-			v     int64
-		}{{"↓", t.Down}, {"↑", t.Up}} {
-			v, unit := splitRate(r.v)
-			ui.RichText(func() {
-				ui.Text(r.arrow+" ").Style(style.FontSize(12), style.TextColor(p.mute))
-				ui.Text(v).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink))
-				ui.Text(" "+unit).Style(style.FontSize(11), style.TextColor(p.mute))
-			}).Style(style.FontFeatures("tnum"))
-		}
-		ui.Spacer()
-		ui.Text(i18n.T("今日 ", "Today ")+fmtBytes(t.TodayDown+t.TodayUp)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute))
+	shown := func() bool { return u.snap.Get().Takeover.On || u.trafficSeen() }
+	ui.Show(shown, func() {
+		ui.Row().Style(style.Padding(0, 16, 12, 16), style.Gap(14), style.Align(style.Baseline)).Children(func() {
+			for _, r := range []struct {
+				arrow string
+				v     func() int64
+			}{{"↓", func() int64 { return u.tick.Get().Down }}, {"↑", func() int64 { return u.tick.Get().Up }}} {
+				num := func() string { v, _ := splitRate(r.v()); return v }
+				unit := func() string { _, unit := splitRate(r.v()); return " " + unit }
+				ui.RichText(func() {
+					ui.Text(r.arrow+" ").Style(style.FontSize(12), style.TextColor(p.mute))
+					ui.Text(num).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink))
+					ui.Text(unit).Style(style.FontSize(11), style.TextColor(p.mute))
+				}).Style(style.FontFeatures("tnum"))
+			}
+			ui.Spacer()
+			ui.Text(func() string { t := u.tick.Get(); return i18n.T("今日 ", "Today ") + fmtBytes(t.TodayDown+t.TodayUp) }).
+				Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute))
+		})
 	})
 }
 
@@ -215,49 +227,51 @@ func (u *UI) panelSpeed(p *pal) {
 // automatic, the fastest ones, and the way to all of them. Global mode
 // points at the same group, so the list serves rule and global alike.
 func (u *UI) panelNodes(p *pal) {
-	s := u.snap
-	r := u.route("default")
+	// Not taken over, the nodes are listed while traffic is observed: an
+	// app pointed at the port leaves through the node chosen here. A memo,
+	// so that the ticks change the list only as that does.
+	seen := ui.NewMemo(func() bool { return !u.snap.Get().Takeover.On && u.trafficSeen() })
 	ui.Column().Style(style.Padding(8, 6, 6, 6)).Children(func() {
 		ui.Row().Style(style.Margin(0, 10, 4, 10), style.Align(style.Baseline)).Children(func() {
 			kicker(p, i18n.T("节点", "Node"))
 			ui.Spacer()
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if u.pending("node:default") {
+			ui.Show(func() bool { return u.pending("node:default") }, func() {
 				ui.Text(i18n.T("切换中…", "Switching…")).Style(style.FontSize(11), style.TextColor(p.mute))
-			}
+			})
 		})
-		// Not taken over, the nodes are listed while traffic is observed: an
-		// app pointed at the port leaves through the node chosen here.
-		seen := !s.Takeover.On && u.trafficSeen()
-		note := ""
-		switch {
-		case !s.Takeover.On && !seen:
-			note = i18n.T("流量不经过 Bowel", "Traffic isn’t going through Bowel")
-		case s.Mode == "direct":
-			note = i18n.T("直连模式：不经过任何节点", "Direct mode: no node is used")
-		case r.ID == "default" && r.Direct && s.Imported == nil:
-			note = i18n.T("没命中规则的流量直接连接 · 在 Bowel 里可以改", "Traffic no rule matches goes direct · Change it in Bowel")
-		case len(s.Nodes) == 0:
-			note = i18n.T("还没有节点 · 在 Bowel 里添加提供商", "No nodes yet · Add a provider in Bowel")
-		case r.Reject:
-			note = noNodeWord(r)
-		case r.ID == "" || r.Direct:
-			note = i18n.T("直接连接", "Direct connection")
-		}
-		if note != "" {
-			ui.Text(note).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
-			return
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if seen {
-			ui.Text(i18n.T("只有代理指向 Bowel 端口的应用经过 Bowel", "Only apps pointed at Bowel’s port go through it")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
-		}
-		u.panelNodeList(p, r)
+		// Made again as the snapshot changes: a handful of rows.
+		ui.Dynamic(func() {
+			s := u.snap.Get()
+			r := s.route("default")
+			note := ""
+			switch {
+			case !s.Takeover.On && !seen.Get():
+				note = i18n.T("流量不经过 Bowel", "Traffic isn’t going through Bowel")
+			case s.Mode == "direct":
+				note = i18n.T("直连模式：不经过任何节点", "Direct mode: no node is used")
+			case r.ID == "default" && r.Direct && s.Imported == nil:
+				note = i18n.T("没命中规则的流量直接连接 · 在 Bowel 里可以改", "Traffic no rule matches goes direct · Change it in Bowel")
+			case len(s.Nodes) == 0:
+				note = i18n.T("还没有节点 · 在 Bowel 里添加提供商", "No nodes yet · Add a provider in Bowel")
+			case r.Reject:
+				note = noNodeWord(r)
+			case r.ID == "" || r.Direct:
+				note = i18n.T("直接连接", "Direct connection")
+			}
+			if note != "" {
+				ui.Text(note).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
+				return
+			}
+			if seen.Get() {
+				ui.Text(i18n.T("只有代理指向 Bowel 端口的应用经过 Bowel", "Only apps pointed at Bowel’s port go through it")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
+			}
+			u.panelNodeList(p, s, r)
+		})
 	})
 }
 
-func (u *UI) panelNodeList(p *pal, r RouteView) {
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
+// panelNodeList is the rows of route r's nodes in snapshot s.
+func (u *UI) panelNodeList(p *pal, s Snapshot, r RouteView) {
 	if g, ok := u.importedGroup(r); ok {
 		if !g.Selectable {
 			ui.Text(u.groupNowWord(g)+i18n.T(" · 由内核自己选择", " · the core chooses by itself")).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
@@ -279,20 +293,19 @@ func (u *UI) panelNodeList(p *pal, r RouteView) {
 			choose("")
 		}
 	})
-	nodes := make([]NodeView, len(u.snap.Nodes))
-	for i, n := range u.snap.Nodes {
+	nodes := make([]NodeView, len(s.Nodes))
+	for i, n := range s.Nodes {
 		nodes[i] = n.On(r.ID)
 	}
 	sort.SliceStable(nodes, func(i, j int) bool { return rankOf(nodes[i]) < rankOf(nodes[j]) })
 	if len(nodes) > panelNodes {
 		nodes = nodes[:panelNodes]
 	}
-	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for _, n := range nodes {
 		name := n.Name
-		u.see(name, r.Main.URL)
 		chosen := !r.Auto && r.Node == name
 		panelNodeRow(p, name, chosen, func() {
+			u.see(name, r.Main.URL)
 			flagged(p, n, 12.5, func() {
 				ui.Text(n.Display).Style(style.FontSize(12.5), style.TextColor(p.ink), style.MaxLines(1), style.Grow(1), style.Basis(0))
 			}).Style(style.Grow(1), style.Basis(0))
@@ -302,7 +315,6 @@ func (u *UI) panelNodeList(p *pal, r RouteView) {
 			if p.timedOut(n.Delay, n.Tested) {
 				failTag(p, fmtDelay(n), 10.5)
 			} else {
-				// TODO(mygo 1.0): .TextColor(delayColor(p, n.Delay, n.Tested)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(fmtDelay(n)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(delayColor(p, n.Delay, n.Tested)))
 			}
 		}).OnClick(func() {
@@ -313,22 +325,18 @@ func (u *UI) panelNodeList(p *pal, r RouteView) {
 	}
 	panelNodeRow(p, "all", false, func() {
 		ui.Text(i18n.T("全部节点…", "All nodes…")).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.Grow(1))
-		ui.Textf(i18n.T("%d 个", "%d"), len(u.snap.Nodes)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute))
+		ui.Textf(i18n.T("%d 个", "%d"), len(s.Nodes)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute))
 	}).OnClick(func() {
 		u.panelShow(func() {
-			u.page = "home"
-			u.home.x, u.home.sub, u.home.query, u.home.region = "routes", r.ID, "", ""
+			u.page.Set("home")
+			u.home.open("routes", r.ID)
 		})
 	})
 }
 
 func panelNodeRow(p *pal, key string, checked bool, content func()) ui.Element {
-	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Gap(8), style.Padding(5, 10, 5, 6), style.Radius(p.r(6)), style.Align(style.Center))
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hair2)
-	}
+	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Gap(8), style.Padding(5, 10, 5, 6), style.Radius(p.r(6)), style.Align(style.Center),
+		style.Hover(style.Background(p.hair2)))
 	return b.Children(func() {
 		mark := ""
 		if checked {
@@ -358,25 +366,21 @@ func panelModeName(m string) string {
 
 // panelMode: the three modes in one segmented control.
 func (u *UI) panelMode(p *pal) {
-	s := u.snap
 	ui.Row().Style(style.Padding(10, 16), style.Align(style.Center)).Children(func() {
 		ui.Text(i18n.T("模式", "Mode")).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(p.ink2))
 		ui.Spacer()
 		segTrack(ui.Row(), p, ctlS).Children(func() {
 			for _, m := range []string{"rule", "global", "direct"} {
-				on := s.Mode == m
+				on := func() bool { return u.snap.Get().Mode == m }
 				b := ui.ButtonBase().Key("mode-" + m).Label(panelModeName(m))
-				col, w := segItem(b, p, on)
-				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-				b.Padding(0, 12).OnClick(func() {
-					if !on && u.app != nil {
+				word := segItem(b, p, on)
+				b.Style(style.Padding(0, 12)).OnClick(func() {
+					if u.snap.Peek().Mode != m && u.app != nil {
 						u.do(func() error { return u.app.setMode(m) })
 					}
 				}).Children(func() {
-					if on && u.pending("mode") {
-						col = p.mute
-					}
-					ctlWord(p, panelModeWord(m), col, w)
+					ctlWord(p, panelModeWord(m), p.ink2, 500).Style(word,
+						style.When(func() bool { return on() && u.pending("mode") }, style.TextColor(p.mute)))
 				})
 			}
 		})
@@ -384,13 +388,9 @@ func (u *UI) panelMode(p *pal) {
 }
 
 // panelCmd is a command row at the bottom, with its shortcut.
-func panelCmd(p *pal, key, label, kbd string) ui.Element {
-	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Padding(6, 10), style.Margin(0, 6), style.Radius(p.r(7)), style.Align(style.Center)).Label(label)
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hair2)
-	}
+func panelCmd[L string | func() string](p *pal, key string, label L, kbd string) ui.Element {
+	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Padding(6, 10), style.Margin(0, 6), style.Radius(p.r(7)), style.Align(style.Center),
+		style.Hover(style.Background(p.hair2))).Label(label)
 	return b.Children(func() {
 		ui.Text(label).Style(style.FontSize(13), style.TextColor(p.ink), style.Grow(1))
 		ui.Text(kbd).Style(style.FontSize(12), style.TextColor(p.mute))
@@ -398,16 +398,25 @@ func panelCmd(p *pal, key, label, kbd string) ui.Element {
 }
 
 // panelCopyProxy copies the command that puts a terminal window on the
-// proxy. The panel stays open, so the row itself says it is done.
+// proxy. The panel stays open, so the row itself says it is done, for two
+// seconds.
 func (u *UI) panelCopyProxy(p *pal) {
 	c := ui.Current()
-	label := i18n.T("复制终端代理命令", "Copy terminal proxy command")
-	if c.Now().Sub(u.panelCopied) < 2*time.Second {
-		label = i18n.T("已复制", "Copied")
+	copied := ui.NewSignal(false)
+	var cancel func()
+	label := func() string {
+		if copied.Get() {
+			return i18n.T("已复制", "Copied")
+		}
+		return i18n.T("复制终端代理命令", "Copy terminal proxy command")
 	}
 	panelCmd(p, "copy-proxy", label, "").OnClick(func() {
-		c.WriteClipboard(u.snap.Dev.Exports)
-		u.panelCopied = c.Now()
+		c.WriteClipboard(u.snap.Peek().Dev.Exports)
+		copied.Set(true)
+		if cancel != nil {
+			cancel()
+		}
+		cancel = c.After(2*time.Second, func() { copied.Set(false) })
 	})
 }
 

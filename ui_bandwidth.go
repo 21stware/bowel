@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -28,20 +26,18 @@ func fmtMbps(t *DownloadTest) string {
 	return fmt.Sprintf("%.0f Mbps", t.Mbps)
 }
 
-// downloadCell is a node row's download column.
-func downloadCell(p *pal, t *DownloadTest, testing bool) {
+// downloadCell is a node row's download column: faint while a test runs
+// and has nothing yet (testing, a value or a binding).
+func downloadCell[V bool | func() bool](p *pal, t *DownloadTest, testing V) {
 	col := p.ink2
 	if t == nil || t.Failed {
 		col = p.mute
 	}
-	// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	cell := ui.Text(fmtMbps(t)).Style(s.FontSize(12), s.FontFeatures("tnum"), s.Width(nodeColW), s.NoShrink(true), s.NoWrap(true), s.TextAlign(s.End), s.TextColor(col))
+	waiting := boolOf(testing)
+	cell := ui.Text(fmtMbps(t)).Style(s.FontSize(12), s.FontFeatures("tnum"), s.Width(nodeColW), s.NoShrink(true), s.NoWrap(true), s.TextAlign(s.End), s.TextColor(col),
+		s.When(func() bool { return t == nil && waiting() }, s.TextColor(p.mute.Alpha(.5))))
 	if t != nil {
 		cell.Tooltip(fmt.Sprintf(i18n.T("%s测的", "Tested %s"), ago(t.At)))
-	}
-	if testing && t == nil {
-		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-		cell.TextColor(p.mute.Alpha(.5))
 	}
 }
 
@@ -67,23 +63,23 @@ func downloadsAlike(nodes []NodeView) bool {
 	return n >= 3 && hi <= lo*1.2
 }
 
-// bandwidthDialog asks before a download test of route r: which nodes, and
-// how much traffic it may use. Nothing is chosen when it ends, but by a
-// round of a group that chooses by download speed (bandwidthPlan.Round).
-func (u *UI) bandwidthDialog(p *pal, r RouteView) {
+// bandwidthDialog asks before a download test of route group rid: which
+// nodes, and how much traffic it may use. Nothing is chosen when it ends,
+// but by a round of a group that chooses by download speed
+// (bandwidthPlan.Round). It is open while h.bwOpen is, for the plan in
+// h.bwPlan as it opens.
+func (u *UI) bandwidthDialog(p *pal, rid string) {
 	h := &u.home
-	plan := h.bwPlan
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep h.bwOpen in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&h.bwOpen, func() {
+	ui.Dialog(h.bwOpen, func(panel ui.Element) {
+		panel.Key("bandwidth-dialog")
+		plan := h.bwPlan
+		r := u.snap.Peek().route(rid)
 		ui.Column().Style(s.Gap(12), s.Width(dialogW(440))).Children(func() {
 			ui.Textf(i18n.T("测%s的下载速度", "Test downloads on %s"), r.Name).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink), s.MaxLines(1))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(plan.Nodes) == 0 {
 				ui.Text(i18n.T("列表里的节点还没有测得通延迟的。先点「全部测速」，再来测下载。", "None of the nodes listed has answered a delay test yet. Click Test all first, then test downloads.")).Style(s.FontSize(12), s.TextColor(p.mute))
 				ui.Row().Style(s.Justify(s.End)).Children(func() {
-					// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-					btn(p, i18n.T("关闭", "Close")).OnClick(func() { h.bwOpen = false })
+					btn(p, i18n.T("关闭", "Close")).Key("bw-close").OnClick(func() { h.bwOpen.Set(false) })
 				})
 				return
 			}
@@ -93,12 +89,12 @@ func (u *UI) bandwidthDialog(p *pal, r RouteView) {
 			}
 			ui.Text(say).Style(s.FontSize(12), s.TextColor(p.mute))
 			ui.Column().Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, name := range plan.Nodes {
 					ui.Row().Key(name).Style(s.Gap(10), s.Padding(6, 0), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
-						n, _ := u.node(name)
+						n := ui.Untrack(func() NodeView { n, _ := u.node(name); return n })
+						shown := ui.Untrack(func() string { return u.nodeDisplay(name) })
 						ui.Box().Style(s.Width(22), s.NoShrink(true)).Children(func() { flagBadge(p, nodeFlag(n), 12) })
-						ui.Text(u.nodeDisplay(name)).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(p.ink), s.MaxLines(1), s.Ellipsis("…"), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
+						ui.Text(shown).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(p.ink), s.MaxLines(1), s.Ellipsis("…"), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
 						if name == r.Node {
 							ui.Text(i18n.T("当前", "Current")).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
 						}
@@ -109,18 +105,14 @@ func (u *UI) bandwidthDialog(p *pal, r RouteView) {
 			ui.Textf(i18n.T("测速文件：%s（可以在设置里换）", "Test file: %s (you can change it in Settings)"), plan.URL).Style(s.FontSize(11), s.TextColor(p.mute), s.MaxLines(2), s.Ellipsis("…")).Tooltip(plan.URL)
 			ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0), s.Align(s.Center)).Children(func() {
 				ui.Box().Style(s.Grow(1))
-				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-				btn(p, i18n.T("取消", "Cancel")).OnClick(func() { h.bwOpen = false })
-				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-				btn(p, i18n.T("开始测试", "Start")).OnClick(func() {
-					h.bwOpen = false
-					rid := r.ID
+				btn(p, i18n.T("取消", "Cancel")).Key("bw-cancel").OnClick(func() { h.bwOpen.Set(false) })
+				btn(p, i18n.T("开始测试", "Start")).Key("bw-start").OnClick(func() {
+					h.bwOpen.Set(false)
 					u.do(func() error { return u.app.testBandwidth(bg(), rid, plan) })
 				})
 			})
 		})
-	}).Key("bandwidth-dialog")
-
+	})
 }
 
 // defaultDownloadEvery is the hours between scheduled download tests when

@@ -75,11 +75,10 @@ type UI struct {
 	// to be confirmed (ui_link_nearby.go).
 	nearLink nearbyLinkAsk
 	toasts   *ui.Signal[[]string]
-	// seeing is the list the frame being drawn adds to, drawn each window's
-	// last one, and seen what the app was told of each (watch).
-	seeing *viewing
-	drawn  map[string]*viewing
-	seen   map[string]viewing
+	// views is what each window shows that shows a test's result, and seen
+	// what the app was told of each (watch, ui_viewing.go).
+	views map[*ui.Context]*viewSet
+	seen  map[string]viewing
 
 	home   homeUI
 	routes routesUI
@@ -99,6 +98,7 @@ func newUI(a *App) *UI {
 		app:       a,
 		page:      ui.NewSignal("home"),
 		home:      newHomeUI(),
+		drop:      newDropState(),
 		quitOpen:  ui.NewSignal(false),
 		stateOpen: ui.NewSignal(false),
 		lockAsk:   ui.NewSignal(""),
@@ -563,7 +563,7 @@ func (l look) use() {
 
 func (u *UI) view() {
 	c := ui.Current()
-	defer u.watch("window")()
+	u.watch("window")
 	u.showToasts()
 	u.shortcuts()
 	u.escapes()
@@ -1007,7 +1007,7 @@ func (u *UI) browse(url string) { u.do(func() error { return openWeb(url) }) }
 // group, on its strategy, in 代理's routes.
 func (u *UI) fixRoute(id string) {
 	u.openRoutes(id, "")
-	u.home.dtab = ""
+	u.home.dtab.Set("")
 }
 
 // ---- Shared parts ----
