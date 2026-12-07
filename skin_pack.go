@@ -330,7 +330,8 @@ func adorn(p *pal, target string, radius float32) {
 		return
 	}
 	room := pk.Room
-	// TODO(mygo 1.0): .Top(-room) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// The pack is the look's, and the root makes the tree again when the
+	// look changes: room holds still while this box lasts.
 	ui.Box().Key("adorn-"+target).Style(style.Position(style.Absolute), style.Top(-room), style.Left(0), style.Right(0), style.Bottom(0)).IgnoreInput(true).AccessHidden(true).
 		Draw(func(pt *ui.Painter, r ui.Rect) {
 			env := skinEnv(pt, p, r, true)
