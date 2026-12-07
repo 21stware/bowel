@@ -1473,7 +1473,7 @@ func (u *UI) provDeleteDialog(p *pal) {
 			var hits []string
 			for _, r := range snap.Routes {
 				if r.Node != "" && providerOf(r.Node) == id {
-					hits = append(hits, fmt.Sprintf(i18n.T("「%s」正在用它的 %s，会换到别的节点", "“%s” uses its %s and will move to another node"), r.Name, u.nodeDisplay(r.Node)))
+					hits = append(hits, fmt.Sprintf(i18n.T("「%s」正在用它的 %s，会换到别的节点", "“%s” uses its %s and will move to another node"), r.Name, ui.Untrack(func() string { return u.nodeDisplay(r.Node) })))
 				}
 			}
 			if pv.Routing.InUse {

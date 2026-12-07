@@ -499,7 +499,7 @@ func TestActivityOff(t *testing.T) {
 	// Nothing observed: no connection, no event, no history.
 	u.act.conns.Set(nil)
 	u.tick.Set(Tick{})
-	u.home.hist = nil
+	u.home.hist.Set(nil)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	if !hasTextPart(tt, "流量现在不经过 Bowel") || !tt.HasText("0") || !tt.HasText("个活跃连接") {

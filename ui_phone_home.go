@@ -91,7 +91,7 @@ func (u *UI) phoneSetGroup(id string) {
 // whether it did.
 func (u *UI) phoneGroupInPlace(path string) bool {
 	id, ok := strings.CutPrefix(path, "/home/group/")
-	if !ok || !ui.Untrack(onPhone) || u.page.Peek() != "home" || u.home.x.Peek() != "routes" || ui.Untrack(u.phone.router.CanGoBack) {
+	if !ok || u.page.Peek() != "home" || u.home.x.Peek() != "routes" || ui.Untrack(u.phone.router.CanGoBack) || !ui.Untrack(onPhone) {
 		return false
 	}
 	if rid, err := url.PathUnescape(id); err == nil {

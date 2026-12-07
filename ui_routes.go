@@ -228,12 +228,13 @@ func (u *UI) openRoutes(group, svc string) {
 	}
 }
 
-// ruleHome is where in 路由组 the rule a connection matched lives.
+// ruleHome is where in 路由组 the rule a connection matched lives, read
+// once, as ruleOf.
 func (u *UI) ruleHome(cn Conn) (group, svc string, ok bool) {
-	if u.snap.Get().Imported != nil {
+	if u.snap.Peek().Imported != nil {
 		return "", "", false // the rule is the config's: nowhere here to show it
 	}
-	st := u.shownSettings()
+	st := ui.Untrack(u.shownSettings)
 	sv, found := routes.FindMatched(routes.Build(st.Routing, st.Rules), cn.Rule, cn.Payload)
 	return sv.Group, sv.ID, found
 }

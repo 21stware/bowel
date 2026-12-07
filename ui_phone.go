@@ -65,9 +65,10 @@ func startHiddenDesc() string {
 
 // homeTab is a text that names the home page by its tab: 主控 where the
 // tabs or the rail call it so (a phone's width, Android, a TV), 代理 under
-// the desktop's title bar.
+// the desktop's title bar. The width is read once: the window is made
+// anew as it crosses a phone's (shellIn).
 func (u *UI) homeTab(zh, en, deskZh, deskEn string) string {
-	if onPhone() || onAndroid || onTV || railTest {
+	if ui.Untrack(onPhone) || onAndroid || onTV || railTest {
 		return i18n.T(zh, en)
 	}
 	return i18n.T(deskZh, deskEn)

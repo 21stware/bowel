@@ -314,9 +314,8 @@ func (u *UI) routesPhoneDetail(p *pal, rid string) {
 		case "gone":
 			ui.Text(i18n.T("这个路由组已经删除。", "This route group is gone.")).Style(style.FontSize(15), style.TextColor(p.mute), style.Padding(space4, phoneX))
 		default:
-			rest, _, _ := u.matchOrder()
 			ui.Column().Key("detail").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Background(p.sheet)).Children(func() {
-				u.routeDetail(p, rid, rest, v.w)
+				u.routeDetail(p, rid, nil, v.w)
 			})
 		}
 	})
