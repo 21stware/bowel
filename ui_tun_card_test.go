@@ -21,7 +21,7 @@ func tunCard(t *testing.T, set func(*settings.Settings)) *ui.Tester {
 		set(&s.Settings)
 		s.Takeover.Tun = Entry{Wanted: true, Status: "on"}
 	})
-	u.home.x = "takeover"
+	u.home.x.Set("takeover")
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	return tt

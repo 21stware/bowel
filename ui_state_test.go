@@ -155,7 +155,7 @@ func TestStatePopoverListsEveryIssue(t *testing.T) {
 // every state the update goes through stays there and in the popover.
 func TestStatePillUpdate(t *testing.T) {
 	needsPorted(t, homeWindow...)
-	u := updateFixture(updateAvailable)
+	u := updateFixture(t, updateAvailable)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	for _, s := range []string{"有新版本", "升级"} {
@@ -251,7 +251,7 @@ func statePillBounds(t *testing.T, tt *ui.Tester) ui.Rect {
 // bottom as far as the download has come.
 func TestStatePillProgressBar(t *testing.T) {
 	needsPorted(t, homeWindow...)
-	u := updateFixture(updateDownloading)
+	u := updateFixture(t, updateDownloading)
 	u.editSnap(func(s *Snapshot) { s.Update.Percent = 50 })
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)

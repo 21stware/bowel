@@ -38,19 +38,19 @@ func TestTableShots(t *testing.T) {
 		ui   func() *UI
 		open func(u *UI, tt *ui.Tester)
 	}{
-		{"conns", 1060, 760, actUI, nil},
-		{"conns-narrow", 960, 660, actUI, nil},
-		{"conns-tablet", 880, 660, actUI, nil},
-		{"conns-open", 1060, 760, actUI, func(u *UI, tt *ui.Tester) {
+		{"conns", 1060, 760, func() *UI { return actUI(t) }, nil},
+		{"conns-narrow", 960, 660, func() *UI { return actUI(t) }, nil},
+		{"conns-tablet", 880, 660, func() *UI { return actUI(t) }, nil},
+		{"conns-open", 1060, 760, func() *UI { return actUI(t) }, func(u *UI, tt *ui.Tester) {
 			b, _ := findPart(tt, "registry-1.docker.io")
 			tt.ClickAt(ui.Point{X: b.X, Y: b.Y + b.H/2})
 			tt.Advance(time.Second)
 			b, _ = findPart(tt, "www.youtube.com")
 			tt.MoveTo(ui.Point{X: b.X, Y: b.Y + b.H/2}) // a row under the pointer too
 		}},
-		{"logs", 1060, 760, actUI, func(u *UI, tt *ui.Tester) { u.act.showLogs() }},
+		{"logs", 1060, 760, func() *UI { return actUI(t) }, func(u *UI, tt *ui.Tester) { u.act.showLogs() }},
 		{"devices", 1060, 760, func() *UI {
-			u := gatewayFixture()
+			u := gatewayFixture(t)
 			now := time.Now()
 			u.editSnap(func(s *Snapshot) {
 				s.Devices = []DeviceView{
@@ -67,8 +67,8 @@ func TestTableShots(t *testing.T) {
 		{"providers-narrow", 960, 660, providersUIFixture, nil},
 		{"traffic", 1060, 760, func() *UI {
 			u := fixtureUI()
-			u.home.ana.spent = fixtureSpent(time.Minute)
-			u.home.x = "traffic"
+			u.hero.ana.spent.Set(fixtureSpent(time.Minute))
+			u.home.x.Set("traffic")
 			return u
 		}, func(u *UI, tt *ui.Tester) {
 			tt.Advance(time.Second)
@@ -76,15 +76,15 @@ func TestTableShots(t *testing.T) {
 			tt.Advance(time.Second)
 			tt.MoveTo(ui.Point{X: 1, Y: 1})
 		}},
-		{"route-nodes", 1060, 760, fixtureUI, func(u *UI, tt *ui.Tester) { u.home.x, u.home.sub = "routes", "ai" }},
+		{"route-nodes", 1060, 760, fixtureUI, func(u *UI, tt *ui.Tester) { u.home.open("routes", "ai") }},
 		{"route-nodes-scrolled", 1060, 760, fixtureUI, func(u *UI, tt *ui.Tester) {
-			u.home.x, u.home.sub = "routes", "ai"
+			u.home.open("routes", "ai")
 			tt.Advance(time.Second)
 			tt.Scroll(ui.Point{X: 450, Y: 600}, 0, 260)
 			tt.Advance(time.Second)
 			tt.MoveTo(ui.Point{X: 1, Y: 1})
 		}},
-		{"route-rules", 1060, 760, fixtureUI, func(u *UI, tt *ui.Tester) { u.home.x, u.home.sub, u.home.dtab = "routes", "ai", "rules" }},
+		{"route-rules", 1060, 760, fixtureUI, func(u *UI, tt *ui.Tester) { u.home.open("routes", "ai"); u.home.dtab.Set("rules") }},
 	}
 	looks := []struct {
 		skin string
@@ -105,7 +105,7 @@ func TestTableShots(t *testing.T) {
 			if f := skinByID(lk.skin).fixed(); f != "" {
 				dark = f == "dark"
 			}
-			tt := ui.NewTesterWith(u.view, float32(tb.w), float32(tb.h), ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+			tt := ui.NewTesterWith(u.view, float32(tb.w), float32(tb.h), ui.TesterOptions{Dark: dark, ReduceMotion: true})
 			tt.Advance(time.Second)
 			if tb.open != nil {
 				tb.open(u, tt)

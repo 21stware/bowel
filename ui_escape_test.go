@@ -53,10 +53,10 @@ func TestEscapeInTheLog(t *testing.T) {
 	u.page.Set("activity")
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	u.act.open = "x"
+	u.act.open.Set("x")
 	tt.Frame()
 	escape(tt)
-	if u.act.open != "" || u.closes != 0 {
+	if u.act.open.Peek() != "" || u.closes != 0 {
 		t.Fatalf("Escape with a connection open: open %q closes %d", u.act.open, u.closes)
 	}
 
@@ -71,7 +71,7 @@ func TestEscapeInTheLog(t *testing.T) {
 	tt.Type("zzzz")
 	tt.Advance(time.Second)
 	escape(tt)
-	if u.act.q != "" || u.closes != 0 {
+	if u.act.q.Peek() != "" || u.closes != 0 {
 		t.Fatalf("Escape in the search field: q %q closes %d, want it cleared", u.act.q, u.closes)
 	}
 	// Words that match a value (the app Arc) list it: Escape clears
@@ -83,7 +83,7 @@ func TestEscapeInTheLog(t *testing.T) {
 		t.Fatalf("arc suggests nothing: %q", tt.Texts())
 	}
 	escape(tt)
-	if u.act.q != "" || u.closes != 0 || tt.HasText("筛选为") {
+	if u.act.q.Peek() != "" || u.closes != 0 || tt.HasText("筛选为") {
 		t.Fatalf("Escape with suggestions: q %q closes %d, want them cleared", u.act.q, u.closes)
 	}
 	escape(tt)
@@ -112,7 +112,7 @@ func TestEscapeLeavesSelectsAndSetup(t *testing.T) {
 		t.Fatalf("auto-update options did not open: %q (closes %d)", m, u.closes)
 	}
 
-	u = setupFixture()
+	u = setupFixture(t)
 	tt = ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	escape(tt)
@@ -138,15 +138,15 @@ func TestEscapeClosesSettings(t *testing.T) {
 		t.Fatalf("Escape in the empty search field closed settings")
 	}
 
-	u.set.query = "端口"
+	u.set.query.Set("端口")
 	tt.Frame()
 	tt.ClickAt(ui.Point{X: 5, Y: 890}) // off the field: the focus leaves it
 	tt.Advance(time.Second)
-	if u.set.query != "端口" {
+	if u.set.query.Peek() != "端口" {
 		t.Fatalf("the click off the field changed the search to %q", u.set.query)
 	}
 	escape(tt)
-	if u.set.query != "" || u.closes != 0 {
+	if u.set.query.Peek() != "" || u.closes != 0 {
 		t.Fatalf("Escape with a search: query %q closes %d, want it cleared", u.set.query, u.closes)
 	}
 	escape(tt)

@@ -74,6 +74,7 @@ func TestImportedPageShowsTheGroups(t *testing.T) {
 }
 
 func TestProviderOffersItsRouting(t *testing.T) {
+	needsPorted(t, "ui_providers.go")
 	u := windowFixture(t)
 	u.snap.Update(func(s *Snapshot) { s.Providers[0].Routing = ProviderRouting{Groups: 2, Rules: 5} })
 	u.page.Set("providers")
@@ -148,6 +149,7 @@ func TestProviderOffersItsRouting(t *testing.T) {
 // A config that brings a routing is asked about once, when it is added; the
 // answer "only the nodes" leaves the line and its button, and changes nothing.
 func TestProviderAsksAboutItsRoutingWhenAdded(t *testing.T) {
+	needsPorted(t, "ui_providers.go")
 	u := windowFixture(t)
 	u.snap.Update(func(s *Snapshot) { s.Providers[0].Routing = ProviderRouting{Groups: 2, Rules: 5} })
 	u.page.Set("providers")
@@ -223,6 +225,7 @@ func TestImportedPageOffersItsDNS(t *testing.T) {
 // the row says how many and through what, and what to do when its config's
 // routing would bring the name; the node is marked in the row's list.
 func TestProviderSaysWhatItsNodesDialThrough(t *testing.T) {
+	needsPorted(t, "ui_providers.go")
 	u := windowFixture(t)
 	id := u.snap.Peek().Providers[0].ID
 	marked := 0

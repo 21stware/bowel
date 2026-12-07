@@ -28,10 +28,10 @@ var tvSkinPages = []struct {
 	{"providers", func(u *UI) { u.page.Set("providers") }},
 	{"providers-empty", func(u *UI) { u.page.Set("providers"); u.editSnap(func(s *Snapshot) { s.Providers = nil }) }},
 	{"settings", func(u *UI) { u.page.Set("settings") }},
-	{"group", func(u *UI) { u.home.x, u.home.sub = "routes", "ai" }},
+	{"group", func(u *UI) { u.home.open("routes", "ai") }},
 	{"conn", func(u *UI) {
 		u.page.Set("activity")
-		u.act.open = "c04"
+		u.act.open.Set("c04")
 		u.act.apply(actFixtureConns(), actFixtureLogs())
 	}},
 }

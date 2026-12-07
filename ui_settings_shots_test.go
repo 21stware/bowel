@@ -61,7 +61,6 @@ func TestSettingsShots(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	prefs := ui.Preferences{ReduceMotion: true}
 	mk := func(skin string) *UI {
 		u := fixtureUI()
 		u.editSnap(func(s *Snapshot) {
@@ -78,7 +77,7 @@ func TestSettingsShots(t *testing.T) {
 			continue
 		}
 		look := lk.skin + map[bool]string{false: "-light", true: "-dark"}[lk.dark]
-		opt := ui.TesterOptions{Dark: lk.dark, Preferences: prefs}
+		opt := ui.TesterOptions{Dark: lk.dark, ReduceMotion: true}
 		for _, sec := range settingsSections {
 			// The desktop's window, tall enough for the whole section.
 			u := mk(lk.skin)
@@ -150,14 +149,14 @@ func TestSettingsShots(t *testing.T) {
 			save(tt, "tv-"+look+"-settings-all")
 			u = mk(lk.skin)
 			u.page.Set("settings")
-			u.tvs().full = "settings"
+			u.tvs().full.Set("settings")
 			tt = ui.NewTesterWith(u.view, 960, 540, opt)
 			tt.SetScale(2)
 			tt.Advance(time.Second)
 			tt.Frame() // grids that size from the last frame
 			save(tt, "tv-"+look+"-full")
 			for _, sec := range settingsSections {
-				u.tvs().setSec = sec.id
+				u.tvs().setSec.Set(sec.id)
 				tt.Frame()
 				tt.Advance(time.Second)
 				tt.Frame() // grids that size from the last frame
@@ -167,7 +166,7 @@ func TestSettingsShots(t *testing.T) {
 				save(big, "tv-"+look+"-sec-"+sec.id+"-all")
 			}
 			// A choice open, by the remote: down to 语言's value, OK.
-			u.tvs().setSec = "general"
+			u.tvs().setSec.Set("general")
 			tt.Frame()
 			tt.Advance(time.Second)
 			tt.Frame() // grids that size from the last frame
@@ -197,7 +196,7 @@ func TestTVSettingsWalkthroughShots(t *testing.T) {
 	}{{"paper", true}, {"riso", false}} {
 		u, tt := tvSetFixture(t)
 		u.editSnap(func(s *Snapshot) { skinPick(&s.Settings, look.skin) })
-		tt = ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: look.dark, Preferences: ui.Preferences{ReduceMotion: true}})
+		tt = ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: look.dark, ReduceMotion: true})
 		tt.SetScale(2)
 		tt.Advance(time.Second)
 		tt.Frame() // grids that size from the last frame

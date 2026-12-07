@@ -496,7 +496,7 @@ func TestTVStrategyAppliesAtOnce(t *testing.T) {
 			break
 		}
 	}
-	u.tvs().pick = r.ID
+	u.tvs().pick.Set(r.ID)
 	tt.Frame()
 	tvSettle(tt)
 	start := u.overSeq

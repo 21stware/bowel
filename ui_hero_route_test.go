@@ -36,13 +36,16 @@ func TestHeroShowsChosenRoute(t *testing.T) {
 	}
 	tt.Advance(2 * time.Second)
 	shot(t, tt, "hero-route-ai-expanded")
-	if u.home.x != "hero" {
+	if u.home.x.Peek() != "hero" {
 		t.Fatalf("换节点 opened %q %q", u.home.x, u.home.sub)
 	}
-	for _, want := range []string{"洛杉矶 VPS", "约占今日 8% 的流量", "AI 服务", "自动最快", "选定节点", "搜索节点"} {
+	for _, want := range []string{"洛杉矶 VPS", "约占今日 8% 的流量", "AI 服务", "自动最快", "选定节点"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("expanded hero lacks %q: %q", want, tt.Texts())
 		}
+	}
+	if _, ok := tt.AccessByRole(ui.RoleTextField, "搜索节点"); !ok { // its placeholder is no text of the window's
+		t.Errorf("expanded hero lacks 搜索节点: %q", tt.Texts())
 	}
 	noUntracked(t, tt)
 }
@@ -79,7 +82,7 @@ func TestHeroDirectRoute(t *testing.T) {
 			t.Errorf("hero lacks %q: %q", want, tt.Texts())
 		}
 	}
-	u.home.x = "hero"
+	u.home.x.Set("hero")
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	if !hasTextPart(tt, "改为走节点") {
@@ -164,11 +167,11 @@ func TestFixOpensTheGroup(t *testing.T) {
 	u.page.Set("home")
 	u.editSnap(func(s *Snapshot) { s.Settings.HeroRoute = "ai" })
 	u.issueAction("fix:ai")
-	if u.home.x != "routes" || u.home.sub != "ai" {
+	if u.home.x.Peek() != "routes" || u.home.sub.Peek() != "ai" {
 		t.Errorf("fix:ai: %q %q", u.home.x, u.home.sub)
 	}
 	u.issueAction("fix:default")
-	if u.home.x != "routes" || u.home.sub != routes.Default {
+	if u.home.x.Peek() != "routes" || u.home.sub.Peek() != routes.Default {
 		t.Errorf("fix:default: %q %q", u.home.x, u.home.sub)
 	}
 }

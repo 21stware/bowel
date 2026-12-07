@@ -26,13 +26,12 @@ func tvNearbyUI() *UI {
 // ui_nearby.go's, written only here (tvNearFound reads it).
 func tvNearFake(u *UI, found []nearby.Device) {
 	u.near.searched = true
-	u.near.found = found
+	u.near.found.Set(found)
 }
 
 // tvNearOffer has k waiting here, as an offer sent by another Bowel.
 func tvNearOffer(u *UI, k nearbyAsk) {
-	k.open = true
-	u.near.ask = k
+	u.near.ask.Set(&k)
 }
 
 // TestTVNearby: 设置 lists the Bowels found, each a row to send to, and

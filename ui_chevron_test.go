@@ -96,9 +96,9 @@ func TestNoTriangleGlyphs(t *testing.T) {
 // glyph for a chevron.
 func TestChevronTurns(t *testing.T) {
 	needsPorted(t, lockWindow...)
-	u := routesFixture()
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.home.dtab = ""
+	u.home.dtab.Set("")
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	shot(t, tt, "routes-chevron")
@@ -118,9 +118,9 @@ func TestChevronTurns(t *testing.T) {
 // the end sit in the same columns, under the columns' names (issue 68).
 func TestOrderRowsAlign(t *testing.T) {
 	needsPorted(t, append(lockWindow, "ui_routes_order.go", "ui_routes_draft.go", "ui_activity.go")...)
-	u := routesFixture()
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.home.dtab = "" // the group's strategy
+	u.home.dtab.Set("") // the group's strategy
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	if err := tt.Click("顺序选择"); err != nil {

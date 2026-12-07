@@ -79,7 +79,8 @@ func TestTVReorderGroupsAndRuleSets(t *testing.T) {
 			st.Routing.AddRuleSet(st.Rules, "ai", "规则集二", "https://example.com/two.list")
 		})
 		u.openGroup("ai")
-		u.home.x, u.home.dtab = "routes", "rules"
+		u.home.x.Set("routes")
+		u.home.dtab.Set("rules")
 	})
 	order := func() []string { return u.shownSettings().Routing.GroupOrder() }
 	if got := order(); !slices.Equal(got, []string{"default", "reject", "ai", "media", "dev", "direct"}) {

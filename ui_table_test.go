@@ -34,7 +34,7 @@ func TestHoldOrder(t *testing.T) {
 // rates change, and sorts again once the pointer leaves.
 func TestActivityHoldsOrderUnderPointer(t *testing.T) {
 	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
-	u := actUI()
+	u := actUI(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	first, last := "rr3---sn-i3b7kn.googlevideo.com", "www.youtube.com"
@@ -43,7 +43,7 @@ func TestActivityHoldsOrderUnderPointer(t *testing.T) {
 	}
 	// youtube's rate jumps past googlevideo's.
 	bump := func() {
-		conns := slices.Clone(u.act.conns)
+		conns := slices.Clone(u.act.conns.Peek())
 		for i := range conns {
 			if conns[i].Host == last {
 				conns[i].DownRate = 50 << 20
@@ -56,13 +56,13 @@ func TestActivityHoldsOrderUnderPointer(t *testing.T) {
 	tt.MoveTo(ui.Point{X: box.X, Y: box.Y + box.H/2})
 	tt.Advance(time.Second)
 	bump()
-	if !u.act.hold || !above(tt, first, last) {
+	if !u.act.hold.Peek() || !above(tt, first, last) {
 		t.Errorf("under the pointer the rows moved: hold %v, %v", u.act.hold, ys(tt, first, last))
 	}
 	tt.MoveTo(ui.Point{X: 500, Y: 40})
 	tt.Advance(time.Second)
 	tt.Advance(time.Second)
-	if u.act.hold || !above(tt, last, first) {
+	if u.act.hold.Peek() || !above(tt, last, first) {
 		t.Errorf("the pointer left and the rows were not sorted again: hold %v, %v", u.act.hold, ys(tt, last, first))
 	}
 	// Under the pointer, a click on a column still sorts by it.
@@ -72,7 +72,7 @@ func TestActivityHoldsOrderUnderPointer(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if rows := u.actFiltered(); u.act.sort != "dur" || rows[0].App != "Slack" {
+	if rows := u.actFiltered(); u.act.sort.Peek() != "dur" || rows[0].App != "Slack" {
 		t.Errorf("时长 under the pointer: sort %q, %s first", u.act.sort, rows[0].App)
 	}
 	noUntracked(t, tt)
@@ -82,7 +82,7 @@ func TestActivityHoldsOrderUnderPointer(t *testing.T) {
 // short shows whole in a tooltip.
 func TestActivityTableAlignsAndShowsWhatItCuts(t *testing.T) {
 	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
-	u := actUI()
+	u := actUI(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	headEnd := func(name string) float32 {
@@ -134,7 +134,7 @@ func TestActivityTableAlignsAndShowsWhatItCuts(t *testing.T) {
 // 设备's head stays where it is as the devices scroll under it.
 func TestActivityDevicesHeadStays(t *testing.T) {
 	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
-	u := gatewayFixture()
+	u := gatewayFixture(t)
 	now := time.Now()
 	for i := range 40 {
 		u.editSnap(func(s *Snapshot) {
@@ -201,7 +201,7 @@ func TestActivityTableFitsATablet(t *testing.T) {
 	if w := actRowWidth(); w > 880-2*26 {
 		t.Errorf("the rows need %v, more than the %v a tablet leaves", w, 880-2*26)
 	}
-	u := actUI()
+	u := actUI(t)
 	tt := ui.NewTester(u.view, 880, 700)
 	tt.Advance(time.Second)
 	for _, a := range tt.AccessAll() {

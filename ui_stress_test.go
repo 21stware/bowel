@@ -367,7 +367,7 @@ func TestActivityEveryLanguage(t *testing.T) {
 	defer i18n.Set("zh")
 	for _, lang := range i18n.Languages {
 		i18n.Set(lang)
-		u := actUI()
+		u := actUI(t)
 		tt := ui.NewTester(u.view, 1060, 760)
 		tt.Advance(time.Second)
 		if n := len(u.actFiltered()); n != 13 {
@@ -496,7 +496,7 @@ func stressActivity(r *stressReport, tag string, w, h int) {
 	tt := ui.NewTester(u.view, float32(w), float32(h))
 	tt.Advance(time.Second)
 	r.snap(tt, "activity-"+tag, w, h)
-	u.act.status = slices.Index(actStatuses, "all")
+	u.act.status.Set(slices.Index(actStatuses, "all"))
 	tt.Frame()
 	tt.Advance(time.Second)
 	r.snap(tt, "activity-all-"+tag, w, h)
@@ -517,20 +517,20 @@ func stressActivity(r *stressReport, tag string, w, h int) {
 		b, _ := findPart(tt, lastHost)
 		tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 		tt.Advance(time.Second)
-		if u.act.open == "" {
+		if u.act.open.Peek() == "" {
 			r.fail("activity-end-"+tag, "clicking the last row opens no detail")
 		} else if !visible(tt, i18n.T("网络", "Network"), w, h) {
 			r.fail("activity-detail-"+tag, "the last row's detail opens out of sight")
 		}
 		r.snap(tt, "activity-detail-"+tag, w, h)
 	}
-	u.act.open = ""
-	u.act.status = 2 // failed: long errors
+	u.act.open.Set("")
+	u.act.status.Set(2) // failed: long errors
 	tt.Frame()
 	tt.Advance(time.Second)
 	r.snap(tt, "activity-failed-"+tag, w, h)
 	// Logs, 5000 lines, some one long word.
-	u.act.logTab = true
+	u.act.showLogs()
 	tt.Frame()
 	tt.Advance(time.Second)
 	r.snap(tt, "activity-logs-"+tag, w, h)
@@ -585,7 +585,7 @@ func stressSettings(r *stressReport, tag string, w, h int) {
 		}
 		tt.Frame()
 		tt.Advance(500 * time.Millisecond)
-		if u.set.section != sec.id {
+		if u.set.section.Peek() != sec.id {
 			r.fail("settings-"+tag, "clicking %s chose %q", sec.name(), u.set.section)
 		}
 		r.snap(tt, "settings-"+sec.id+"-"+tag, w, h)

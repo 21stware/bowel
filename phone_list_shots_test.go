@@ -102,7 +102,7 @@ func TestPhoneListShots(t *testing.T) {
 			if f := skinByID(lk.skin).fixed(); f != "" {
 				dark = f == "dark"
 			}
-			tt := ui.NewTesterWith(u.view, W, H, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+			tt := ui.NewTesterWith(u.view, W, H, ui.TesterOptions{Dark: dark, ReduceMotion: true})
 			tt.SetInsets(32, 0, 16, 0)
 			actPhoneSettle(tt)
 			if sc.open != nil {

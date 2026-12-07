@@ -590,6 +590,10 @@ func TestSettingsSearch(t *testing.T) {
 func TestSettingsSearchJump(t *testing.T) {
 	needsSections(t)
 	u := snapUI()
+	// The page takes the light as it is made.
+	var lit *optLight
+	lightTrace = func(l *optLight) { lit = l }
+	defer func() { lightTrace = nil }()
 	tt := ui.NewTesterWith(u.settingsView, 760, 560, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	tt.Key(ui.Cmd, ui.KeyF)
@@ -602,8 +606,8 @@ func TestSettingsSearchJump(t *testing.T) {
 	}
 	tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
 	tt.Frame()
-	if u.set.section.Peek() != "core" || u.set.query.Peek() != "" || u.set.lit == nil || u.set.lit.title != "健康检查间隔" {
-		t.Fatalf("after the title: section %q query %q lit %+v", u.set.section.Peek(), u.set.query.Peek(), u.set.lit)
+	if u.set.section.Peek() != "core" || u.set.query.Peek() != "" || lit == nil || lit.title != "健康检查间隔" {
+		t.Fatalf("after the title: section %q query %q lit %+v", u.set.section.Peek(), u.set.query.Peek(), lit)
 	}
 	tt.Advance(250 * time.Millisecond)
 	shot(t, tt, "settings-search-jump")
@@ -641,9 +645,10 @@ func TestSettingsSearchJump(t *testing.T) {
 	if !ok {
 		t.Fatalf("no DNS title among %q", tt.Texts())
 	}
+	lit = nil
 	tt.ClickAt(ui.Point{X: h.Bounds.X + h.Bounds.W/2, Y: h.Bounds.Y + h.Bounds.H/2})
 	tt.Frame()
-	l := u.set.lit
+	l := lit
 	if l == nil || l.sec != "dns" || l.title != "" {
 		t.Fatalf("after the section's title: %+v", l)
 	}

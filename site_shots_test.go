@@ -41,7 +41,7 @@ func TestSiteShots(t *testing.T) {
 	}
 	render := func(view func(), w, h float32, dark bool, settle func(*ui.Tester)) *ui.Tester {
 		// A still picture: what blinks holds on.
-		tt := ui.NewTesterWith(view, w, h, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+		tt := ui.NewTesterWith(view, w, h, ui.TesterOptions{Dark: dark, ReduceMotion: true})
 		tt.SetScale(2)
 		tt.Advance(time.Second)
 		if settle != nil {
@@ -65,19 +65,19 @@ func TestSiteShots(t *testing.T) {
 
 			u = fixtureUI()
 			save(render(u.view, 1060, 760, dark, func(tt *ui.Tester) {
-				u.home.x, u.home.sub = "routes", "ai"
+				u.home.open("routes", "ai")
 				tt.Frame()
 				tt.Advance(2 * time.Second)
 			}), "routes"+sfx)
 
 			u = fixtureUI()
 			save(render(u.view, 1060, 760, dark, func(tt *ui.Tester) {
-				u.home.x = "map"
+				u.home.x.Set("map")
 				tt.Frame()
 				tt.Advance(2 * time.Second)
 			}), "map"+sfx)
 
-			u = actUI()
+			u = actUI(t)
 			save(render(u.view, 1060, 760, dark, nil), "activity"+sfx)
 
 			u = providersUIFixture()
@@ -88,7 +88,7 @@ func TestSiteShots(t *testing.T) {
 
 			for _, sec := range []string{"rules", "mcp"} {
 				u = fixtureUI()
-				u.set.section = sec
+				u.set.section.Set(sec)
 				save(render(u.settingsView, 760, 760, dark, nil), "settings-"+sec+sfx)
 			}
 		}

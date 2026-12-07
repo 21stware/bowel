@@ -25,7 +25,7 @@ func TestHomeBoard(t *testing.T) {
 		tt.Advance(time.Second)
 		shot(t, tt, "home"+suffix)
 		for _, id := range []string{"hero", "takeover", "map", "traffic", "routes", "apps"} {
-			u.home.x, u.home.sub = id, ""
+			u.home.open(id, "")
 			tt.Frame()
 			tt.Advance(2 * time.Second)
 			if dark && id != "hero" {
@@ -33,11 +33,11 @@ func TestHomeBoard(t *testing.T) {
 			}
 			shot(t, tt, "x-"+id+suffix)
 		}
-		u.home.x, u.home.sub = "routes", "ai"
+		u.home.open("routes", "ai")
 		tt.Frame()
 		tt.Advance(2 * time.Second)
 		shot(t, tt, "x-routes-ai"+suffix)
-		u.home.x = ""
+		u.home.x.Set("")
 		u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State = false, StateOff })
 		tt.Frame()
 		tt.Advance(2 * time.Second)
@@ -55,10 +55,10 @@ func TestDirectExitStaysOnOneLine(t *testing.T) {
 	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Mode = "direct" })
-	u.home.x = "routes"
+	u.home.x.Set("routes")
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	u.home.x = "map"
+	u.home.x.Set("map")
 	tt.Frame()
 	for elapsed := time.Duration(0); elapsed < time.Second; elapsed += 16 * time.Millisecond {
 		if r, ok := tt.Find("直接连接"); ok && r.H > 30 {
@@ -86,7 +86,7 @@ func TestExitFitsItsCell(t *testing.T) {
 						n.Display = name
 						n.Where.IP, n.Where.ASN, n.Where.Org = "203.0.113.7", 64500, "Example Networks"
 					})
-					tt := ui.NewTesterWith(u.view, sz[0], sz[1], ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+					tt := ui.NewTesterWith(u.view, sz[0], sz[1], ui.TesterOptions{Dark: dark, ReduceMotion: true})
 					tt.Advance(300 * time.Millisecond)
 					at := fmt.Sprintf("%s, %s, %.0fx%.0f, %q", id, lang, sz[0], sz[1], name)
 
@@ -130,7 +130,7 @@ func TestBoardStaysWhenOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.home.x != "hero" {
+	if u.home.x.Peek() != "hero" {
 		t.Errorf("the hero did not open: %q", u.home.x)
 	}
 	noUntracked(t, tt)
@@ -152,7 +152,7 @@ func TestEntrySwitches(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
-		if u.home.x != "" {
+		if u.home.x.Peek() != "" {
 			t.Fatalf("%s opened cell %q", label, u.home.x)
 		}
 	}
@@ -160,7 +160,7 @@ func TestEntrySwitches(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.home.x != "takeover" {
+	if u.home.x.Peek() != "takeover" {
 		t.Errorf("the LAN's name opened %q", u.home.x)
 	}
 	noUntracked(t, tt)
@@ -171,7 +171,7 @@ func TestHomeMidMorph(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	u.home.x = "hero"
+	u.home.x.Set("hero")
 	tt.Frame()
 	tt.Advance(180 * time.Millisecond)
 	shot(t, tt, "morph-180ms")
@@ -181,7 +181,7 @@ func TestHomeMidMorph(t *testing.T) {
 }
 
 func TestPasteAnywhere(t *testing.T) {
-	needsPorted(t, "ui_home.go")
+	needsPorted(t, "ui_home.go", "ui_providers.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -201,7 +201,7 @@ func TestPasteAnywhere(t *testing.T) {
 }
 
 func TestHeader(t *testing.T) {
-	needsPorted(t, "ui_home.go")
+	needsPorted(t, "ui_home.go", "ui_providers.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) {
 		s.State = StateDegraded
@@ -310,58 +310,52 @@ func TestNoticeShortens(t *testing.T) {
 	}
 }
 
-// TestSharedPiecesKeepUp: the pieces shared between a cell's views, as
-// the exit's name, go with the cell as it moves and get to their places
-// as its box does, on the same curve, rather than chasing them.
-func TestSharedPiecesKeepUp(t *testing.T) {
+// TestSharedPiecesLand: the route groups' names, shared between a cell's
+// views, fly from where they showed in the view that goes, at its size,
+// rather than showing in place at once, and have landed by the time the
+// cell has: none is left on its way.
+func TestSharedPiecesLand(t *testing.T) {
 	needsPorted(t, "ui_home.go")
 	for _, move := range []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps", ">map", "map>"} {
 		from, to, _ := strings.Cut(move, ">")
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, 1060, 760)
-		u.home.x = from
+		u.home.x.Set(from)
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-
-		type sample struct {
-			at         time.Duration
-			copy, here ui.Rect
+		var names []string
+		for _, r := range u.snap.Peek().Routes {
+			names = append(names, r.Name)
 		}
-		var now time.Duration
-		seen := map[string][]sample{}
-		shareTrace = func(k string, cp, at ui.Rect) { seen[k] = append(seen[k], sample{now, cp, at}) }
-		u.home.x = to
+		at := func() map[string]ui.Rect {
+			m := map[string]ui.Rect{}
+			for _, n := range names {
+				if r, ok := tt.Find(n); ok {
+					m[n] = r
+				}
+			}
+			return m
+		}
+		u.home.x.Set(to)
 		tt.Frame()
-		for now = 0; now < 600*time.Millisecond; now += 16 * time.Millisecond {
-			tt.Advance(16 * time.Millisecond)
-		}
-		shareTrace = nil
-
-		gap := func(s sample) float32 { return abs32(s.copy.X-s.here.X) + abs32(s.copy.Y-s.here.Y) }
-		moved := 0
-		for k, ss := range seen {
-			var start float32
-			for _, s := range ss {
-				if s.copy.W > 0 && s.here.W > 0 {
-					start = max(start, gap(s))
-				}
+		tt.Advance(48 * time.Millisecond)
+		early := at()
+		tt.Advance(552 * time.Millisecond)
+		landed := at()
+		tt.Advance(2 * time.Second)
+		flying := 0
+		for n, end := range at() {
+			if r := landed[n]; abs32(r.X-end.X)+abs32(r.Y-end.Y)+abs32(r.W-end.W) > 1 {
+				t.Errorf("%s: %s is at %+v 600 ms in, %+v once still", move, n, r, end)
 			}
-			if start < 8 {
-				continue
-			}
-			moved++
-			for _, s := range ss {
-				// the cell's own box has 13% of its way left at 192 ms
-				if s.at == 192*time.Millisecond && gap(s) > .16*start {
-					t.Errorf("%s: %s has %.0f of %.0f px left at 192 ms", move, k, gap(s), start)
-				}
-				if s.at >= 512*time.Millisecond && gap(s) > 1 {
-					t.Errorf("%s: %s is %.1f px off at %v", move, k, gap(s), s.at)
-				}
+			// Flying, it is scaled from the size it had in the view that went.
+			if r, ok := early[n]; ok && abs32(r.W-end.W) > 1 {
+				flying++
 			}
 		}
-		if moved == 0 {
-			t.Errorf("%s: no shared piece moved", move)
+		// The hero and the speed show no group's name.
+		if move != "hero>speed" && flying == 0 {
+			t.Errorf("%s: no name flew: all showed at their size at once", move)
 		}
 		noUntracked(t, tt)
 	}
@@ -374,7 +368,7 @@ func TestMapPanZoom(t *testing.T) {
 	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
-	u.home.x = "map"
+	u.home.x.Set("map")
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	v := u.hero.mapView.Peek
@@ -385,7 +379,7 @@ func TestMapPanZoom(t *testing.T) {
 	}
 	tt.Release(ui.Point{X: 420, Y: 360})
 	tt.Advance(100 * time.Millisecond)
-	if u.home.x != "map" {
+	if u.home.x.Peek() != "map" {
 		t.Fatal("a drag folded the map up")
 	}
 	if v().dlon >= 0 || v().dlat <= 0 {
@@ -410,7 +404,7 @@ func TestMapPanZoom(t *testing.T) {
 
 	tt.ClickAt(ui.Point{X: 400, Y: 300})
 	tt.Advance(time.Second)
-	if u.home.x != "" {
+	if u.home.x.Peek() != "" {
 		t.Error("a click on the map should fold it up")
 	}
 	if v() != (mapView{}) {
@@ -435,13 +429,7 @@ func TestMapCardLongName(t *testing.T) {
 		}
 	})
 	const w, h = 1060, 760
-	tt := ui.NewTester(u.view, w, h)
-	u.home.x = "map"
-	tt.Frame()
-	tt.Advance(2 * time.Second)
-	shot(t, tt, "x-map-long-name")
-	// The cards are 270 wide, 18 from the right, with 10 of padding.
-	right := float32(w - 18 - 10)
+	// The map paints as what it shows changes: the trace keeps its last.
 	var r, d ui.Rect
 	var ok bool
 	cardTrace = func(rid string, name, delay ui.Rect) {
@@ -449,8 +437,14 @@ func TestMapCardLongName(t *testing.T) {
 			r, d, ok = name, delay, true
 		}
 	}
+	defer func() { cardTrace = nil }()
+	tt := ui.NewTester(u.view, w, h)
+	u.home.x.Set("map")
 	tt.Frame()
-	cardTrace = nil
+	tt.Advance(2 * time.Second)
+	shot(t, tt, "x-map-long-name")
+	// The cards are 270 wide, 18 from the right, with 10 of padding.
+	right := float32(w - 18 - 10)
 	if !ok {
 		t.Fatalf("no card for the long name: %q", tt.Texts())
 	}
@@ -474,11 +468,7 @@ func TestMapCardLongName(t *testing.T) {
 func TestMapGoesRound(t *testing.T) {
 	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
-	tt := ui.NewTester(u.view, 1060, 760)
-	u.home.x = "map"
-	tt.Frame()
-	tt.Advance(2 * time.Second)
-	v := u.hero.mapView.Peek
+	// The map paints as what it shows changes: the traces keep its last.
 	var x, y, lx, ly float32
 	var names []mapName
 	var turns []float32
@@ -486,7 +476,11 @@ func TestMapGoesRound(t *testing.T) {
 	mapTrace = func(_ ui.Rect, n []mapName) { names = slices.Clone(n) }
 	turnsTrace = func(s []float32) { turns = slices.Clone(s) }
 	defer func() { youTrace, mapTrace, turnsTrace = nil, nil, nil }()
+	tt := ui.NewTester(u.view, 1060, 760)
+	u.home.x.Set("map")
 	tt.Frame()
+	tt.Advance(2 * time.Second)
+	v := u.hero.mapView.Peek
 	x0, y0, names0 := x, y, names
 
 	u.hero.mapMoved = true
@@ -554,13 +548,13 @@ func TestMapZoomKeepsYou(t *testing.T) {
 		if !known {
 			u.editSnap(func(s *Snapshot) { s.You = nil })
 		}
-		tt := ui.NewTester(u.view, 1060, 760)
-		u.home.x = "map"
-		tt.Frame()
-		tt.Advance(2 * time.Second)
+		// The map paints as what it shows changes: the trace keeps its last.
 		var x, y, lx, ly float32
 		youTrace = func(a, b, c, d float32) { x, y, lx, ly = a, b, c, d }
+		tt := ui.NewTester(u.view, 1060, 760)
+		u.home.x.Set("map")
 		tt.Frame()
+		tt.Advance(2 * time.Second)
 		x0, y0 := x, y
 		for i, s := range []float32{1.2, 1.2, 1.2, 1 / 1.2, 1 / 1.2} {
 			tt.Pinch(ui.Point{X: 300, Y: 250}, s)
@@ -623,14 +617,15 @@ func TestMapNamesKeepClear(t *testing.T) {
 						s.Routes = append(s.Routes, RouteView{ID: "r" + itoa(i), Name: n, Node: s.Nodes[i%len(s.Nodes)].Name, Share: .1})
 					}
 				})
-				tt := ui.NewTesterWith(u.view, size[0], size[1], ui.TesterOptions{Dark: dark})
-				tt.Advance(2 * time.Second)
+				// The map paints as what it shows changes: the traces
+				// keep its last.
 				var box ui.Rect
 				var names []mapName
 				var rows []ui.Rect
 				mapTrace = func(r ui.Rect, n []mapName) { box, names = r, slices.Clone(n) }
 				legendTrace = func(r []ui.Rect) { rows = slices.Clone(r) }
-				tt.Frame()
+				tt := ui.NewTesterWith(u.view, size[0], size[1], ui.TesterOptions{Dark: dark})
+				tt.Advance(2 * time.Second)
 				mapTrace, legendTrace = nil, nil
 				at := fmt.Sprintf("%s, %s, %.0fx%.0f", k.name, skin, size[0], size[1])
 				shot(t, tt, "map-names-"+strings.ReplaceAll(at, ", ", "-"))
@@ -759,7 +754,7 @@ func TestRegionMenus(t *testing.T) {
 			s.Nodes = append(s.Nodes, NodeView{Name: "台北 01​‹b", Display: "台北 01", Provider: "b", Type: "Trojan", Delay: 96, Tested: true, Where: Located{Place: tw, Source: "name"}})
 		})
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
-		u.home.x, u.home.sub = "routes", "ai"
+		u.home.open("routes", "ai")
 		tt.Frame()
 		tt.Advance(2 * time.Second)
 		chooseScope(t, tt, "地区", "TW")
@@ -779,7 +774,7 @@ func TestRegionMenus(t *testing.T) {
 			t.Errorf("the filter's regions: %q", m)
 		}
 		shot(t, tt, "region-menu"+map[bool]string{false: "", true: "-dark"}[dark])
-		if u.home.region != "TW" || !tt.HasText("🇹🇼 TW") || !tt.HasText("台北 01") || tt.HasText("香港 02") {
+		if u.home.region.Peek() != "TW" || !tt.HasText("🇹🇼 TW") || !tt.HasText("台北 01") || tt.HasText("香港 02") {
 			t.Errorf("filtered to TW: region %q, %q", u.home.region, tt.Texts())
 		}
 		noUntracked(t, tt)
@@ -794,7 +789,7 @@ func TestRouteCollapseTarget(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	u.home.x, u.home.sub = "routes", "ai"
+	u.home.open("routes", "ai")
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	r, ok := tt.Find("收起")
@@ -809,18 +804,18 @@ func TestRouteCollapseTarget(t *testing.T) {
 	shot(t, tt, "x-routes-ai-collapse-hover")
 	tt.ClickAt(ui.Point{X: r.X + 3, Y: r.Y + r.H - 3}) // a corner, well off the glyph
 	tt.Frame()
-	if u.home.x != "" || u.home.sub != "" {
+	if u.home.x.Peek() != "" || u.home.sub.Peek() != "" {
 		t.Fatalf("after ×: x %q sub %q, want the board", u.home.x, u.home.sub)
 	}
 
 	// Off every control: a tooltip under the pointer takes the first Escape.
 	tt.MoveTo(ui.Point{X: 1040, Y: 740})
 	tt.Advance(time.Second)
-	u.home.x, u.home.sub = "routes", "ai"
+	u.home.open("routes", "ai")
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if u.home.x != "" {
+	if u.home.x.Peek() != "" {
 		t.Fatalf("Escape in a group left x %q", u.home.x)
 	}
 	noUntracked(t, tt)
@@ -945,7 +940,7 @@ func TestBoardWayLine(t *testing.T) {
 func TestTakeoverCardNamesAnAppThatIgnoresTheSystemProxy(t *testing.T) {
 	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
-	u.home.x = "takeover"
+	u.home.x.Set("takeover")
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
 	if !tt.HasText("所有应用，包括不认系统代理的，比如 EA App") || !tt.HasText("TUN") {

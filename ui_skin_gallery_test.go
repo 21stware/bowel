@@ -116,7 +116,7 @@ func writePreview(t *testing.T, path, look string, dark bool) {
 	needsPorted(t, lockWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); skinPick(&s.Settings, look) })
-	tt := ui.NewTesterWith(u.view, 1280, 800, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+	tt := ui.NewTesterWith(u.view, 1280, 800, ui.TesterOptions{Dark: dark, ReduceMotion: true})
 	tt.Advance(time.Second)
 	f, err := os.Create(path)
 	if err != nil {
@@ -177,8 +177,8 @@ func TestSkinGalleryInstallRemove(t *testing.T) {
 
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
-	u.set.section = "look"
-	tt := ui.NewTesterWith(u.settingsView, 900, 1700, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	u.set.section.Set("look")
+	tt := ui.NewTesterWith(u.settingsView, 900, 1700, ui.TesterOptions{ReduceMotion: true})
 	tt.Advance(time.Second)
 	// pump runs what the downloads send back until want holds.
 	pump := func(what string, want func() bool) {
@@ -349,8 +349,8 @@ func TestSkinGalleryRevertAsks(t *testing.T) {
 
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
-	u.set.section = "look"
-	tt := ui.NewTesterWith(u.settingsView, 900, 1700, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	u.set.section.Set("look")
+	tt := ui.NewTesterWith(u.settingsView, 900, 1700, ui.TesterOptions{ReduceMotion: true})
 	tt.Advance(time.Second)
 	if err := tt.Click("还原内置"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
@@ -395,7 +395,7 @@ func TestSkinGalleryRefusesForgedIndex(t *testing.T) {
 
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
-	u.set.section = "look"
+	u.set.section.Set("look")
 	tt := ui.NewTesterWith(u.settingsView, 900, 1700, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if err := tt.Click("皮肤库…"); err != nil {
@@ -508,8 +508,8 @@ func TestSkinGalleryLostAnswer(t *testing.T) {
 
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
-	u.set.section = "look"
-	tt := ui.NewTesterWith(u.settingsView, 900, 1700, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	u.set.section.Set("look")
+	tt := ui.NewTesterWith(u.settingsView, 900, 1700, ui.TesterOptions{ReduceMotion: true})
 	tt.Advance(time.Second)
 	if err := tt.Click("皮肤库…"); err != nil {
 		t.Fatal(err)
@@ -604,7 +604,7 @@ func galleryParts(t *testing.T, st *skingallery.Store) (u *UI, tt *ui.Tester, pu
 		i18n.Set("zh")
 	})
 	u = snapUI()
-	tt = ui.NewTesterWith(func() { u.skinGalleryDialog(palette(), st) }, 900, 900, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	tt = ui.NewTesterWith(func() { u.skinGalleryDialog(palette(), st) }, 900, 900, ui.TesterOptions{ReduceMotion: true})
 	tt.Advance(time.Second)
 	pump = func(what string, want func() bool) {
 		t.Helper()
@@ -684,7 +684,7 @@ func TestGalleryDialogDownloads(t *testing.T) {
 	if got := st.Installed(); len(got) != 1 || got[0].ID != "blueprint-pro" || got[0].Version != "2.0.1" {
 		t.Fatalf("installed %+v; toasts %q", got, u.set.toasts)
 	}
-	if !tt.HasText("已下载") || !slices.Contains(u.set.toasts, "已下载「蓝图 Pro」2.0.1") {
+	if !tt.HasText("已下载") || !slices.Contains(u.set.toasts.Peek(), "已下载「蓝图 Pro」2.0.1") {
 		t.Errorf("the card doesn't say 已下载, or no toast: %q, %q", tt.Texts(), u.set.toasts)
 	}
 	if _, ok := tt.Find("删除"); !ok {
@@ -760,7 +760,7 @@ func TestGalleryDialogRevertAsks(t *testing.T) {
 	if fileExists(filepath.Join(st.Dir, "paper", "skin.json")) {
 		t.Error("the downloaded paper stays")
 	}
-	if !slices.Contains(u.set.toasts, "已删除「纸墨」") {
+	if !slices.Contains(u.set.toasts.Peek(), "已删除「纸墨」") {
 		t.Errorf("no toast says it was removed: %q", u.set.toasts)
 	}
 	// The gallery's 2.0.0 is newer than the built-in one again.

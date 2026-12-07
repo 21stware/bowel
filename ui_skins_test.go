@@ -90,7 +90,7 @@ func TestSkinPick(t *testing.T) {
 	needsPorted(t, append(lockWindow, "ui_settings.go")...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
-	u.set.section = "look" // the skins are under 外观
+	u.set.section.Set("look") // the skins are under 外观
 	tt := ui.NewTesterWith(u.settingsView, 760, 1300, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if err := tt.Click("霓虹"); err != nil {
@@ -176,7 +176,7 @@ func TestMrRobotSkin(t *testing.T) {
 	if on != 2 {
 		t.Errorf("the cursor shows in %d of 4 half blinks", on)
 	}
-	still := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true, Preferences: ui.Preferences{ReduceMotion: true}})
+	still := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true, ReduceMotion: true})
 	for i := 0; i < 4; i++ {
 		still.Advance(cursorBlink)
 		if !lit(still) {
@@ -201,7 +201,7 @@ func TestMrRobotSkin(t *testing.T) {
 func TestSkinMotionSwitch(t *testing.T) {
 	needsPorted(t, "ui_settings.go")
 	u, dark := skinned(fixtureUI(), "christmas")
-	u.set.section = "look"
+	u.set.section.Set("look")
 	tt := ui.NewTesterWith(u.settingsView, 760, 2000, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
 	sw, ok := tt.AccessByRole(ui.RoleSwitch, "皮肤动效")
@@ -469,8 +469,8 @@ func TestSquareSwitch(t *testing.T) {
 func TestFailTag(t *testing.T) {
 	needsPorted(t, append(lockWindow, "ui_activity.go")...)
 	for _, id := range []string{"paper", "mrrobot"} {
-		u, dark := skinned(actUI(), id)
-		u.act.status = slices.Index(actStatuses, "failed")
+		u, dark := skinned(actUI(t), id)
+		u.act.status.Set(slices.Index(actStatuses, "failed"))
 		p := palOf(id, dark)
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(time.Second)
@@ -489,8 +489,8 @@ func TestFailTag(t *testing.T) {
 	defer i18n.Set("zh")
 	i18n.Set("en")
 	failed := func() *UI {
-		u := actUI()
-		u.act.status = slices.Index(actStatuses, "failed")
+		u := actUI(t)
+		u.act.status.Set(slices.Index(actStatuses, "failed"))
 		return u
 	}
 	if with, without := capWidths(failed, "Failed"); without[0] == 0 || with[0]-without[0] < capsWiden("Failed") {
@@ -563,7 +563,7 @@ func TestConsoleSidebar(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if u.set.section != "inbound" {
+	if u.set.section.Peek() != "inbound" {
 		t.Errorf("clicking 入站 chose %q", u.set.section)
 	}
 	noUntracked(t, tt)
@@ -676,9 +676,9 @@ func TestMachineCaps(t *testing.T) {
 	}
 	// A route and an app are named by the user, not by the skin.
 	caps(func() *UI {
-		u := actUI()
+		u := actUI(t)
 		u.editSnap(func(s *Snapshot) { s.Routes = slices.Clone(s.Routes); s.Routes[1].Name = "Netflix" })
-		u.act.conds = []actCond{{Field: "route", Values: []string{u.snap.Peek().Routes[1].ID}}, {Field: "app", Values: []string{"curl"}}}
+		u.act.conds.Set([]actCond{{Field: "route", Values: []string{u.snap.Peek().Routes[1].ID}}, {Field: "app", Values: []string{"curl"}}})
 		return u
 	}, []string{"Clear filter"}, []string{"Netflix", "curl"})
 	u, dark = skinned(fixtureUI(), "paper")
@@ -843,7 +843,7 @@ func TestMapMarkers(t *testing.T) {
 	render := func(marker string) image.Image {
 		k.light.marker = marker
 		u, _ := skinned(fixtureUI(), "paper")
-		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{ReduceMotion: true})
 		tt.Advance(time.Second)
 		return tt.Image()
 	}
@@ -939,8 +939,9 @@ func TestMonoSkinsFit(t *testing.T) {
 		// values, in the filter's popover.
 		for _, lang := range []string{"en", "zh"} {
 			i18n.Set(lang)
-			u, _ = skinned(actUI(), id)
-			u.act.pop, u.act.popField = true, "route"
+			u, _ = skinned(actUI(t), id)
+			u.act.pop.Set(true)
+			u.act.popField.Set("route")
 			tt = ui.NewTesterWith(u.view, 1060, 760, opts)
 			tt.Advance(time.Second)
 			// Find gives what shows of a text: two characters at 12 are
@@ -973,7 +974,7 @@ func TestSkinShots(t *testing.T) {
 			tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 			tt.Advance(time.Second)
 			shot(t, tt, "skin-"+k.id+suffix)
-			u.home.x = "routes"
+			u.home.x.Set("routes")
 			tt.Frame()
 			tt.Advance(2 * time.Second)
 			shot(t, tt, "skin-"+k.id+"-routes"+suffix)
@@ -999,8 +1000,8 @@ func TestCapsKeepNames(t *testing.T) {
 		w, h float32
 	}{
 		{"home", fixtureUI, main, 1060, 760},
-		{"log", actUI, main, 1060, 760},
-		{"log, failed", func() *UI { u := actUI(); u.act.status = slices.Index(actStatuses, "failed"); return u }, main, 1060, 760},
+		{"log", func() *UI { return actUI(t) }, main, 1060, 760},
+		{"log, failed", func() *UI { u := actUI(t); u.act.status.Set(slices.Index(actStatuses, "failed")); return u }, main, 1060, 760},
 		{"provider", providersUIFixture, main, 1060, 760},
 		{"routes", func() *UI { u := fixtureUI(); u.openRoutes("", ""); return u }, main, 1060, 760},
 		{"settings", fixtureUI, func(u *UI) func() { return u.settingsView }, 760, 1500},
@@ -1009,7 +1010,7 @@ func TestCapsKeepNames(t *testing.T) {
 	for _, v := range views {
 		names := func(id string) map[string]bool {
 			u, dark := skinned(v.ui(), id)
-			tt := ui.NewTesterWith(v.view(u), v.w, v.h, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
+			tt := ui.NewTesterWith(v.view(u), v.w, v.h, ui.TesterOptions{Dark: dark, ReduceMotion: true})
 			tt.Advance(time.Second)
 			got := map[string]bool{}
 			for _, a := range tt.AccessAll() {

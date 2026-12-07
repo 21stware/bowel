@@ -25,7 +25,7 @@ func TestTVSetupRemote(t *testing.T) {
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
-	u := setupFixture()
+	u := setupFixture(t)
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(2 * time.Second)
 	if got := tvFocused(tt); got != "添加提供商" {

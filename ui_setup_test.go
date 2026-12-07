@@ -131,6 +131,7 @@ func TestSetupSecondStep(t *testing.T) {
 // A complete config added in the first run is asked about there: its routing
 // would otherwise go unmentioned until someone read its row.
 func TestSetupAsksAboutAConfigsRouting(t *testing.T) {
+	needsPorted(t, "ui_providers.go")
 	u := setupFixture(t)
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)

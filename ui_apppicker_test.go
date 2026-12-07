@@ -27,10 +27,10 @@ var pickWindow = append([]string{"ui_routes_x.go", "ui_rule_add.go", "ui_rules.g
 func TestRoutesPickApp(t *testing.T) {
 	needsPorted(t, pickWindow...)
 	withAppRules(t, true)
-	u := routesFixture()
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.routes.svc = routes.MineID("ai")
-	u.routes.kind = routes.KindApp
+	u.routes.svc.Set(routes.MineID("ai"))
+	u.routes.kind.Set(routes.KindApp)
 	icon := image.NewNRGBA(image.Rect(0, 0, 36, 36))
 	for i := range icon.Pix {
 		icon.Pix[i] = 0xc0
@@ -74,8 +74,8 @@ func TestRoutesPickApp(t *testing.T) {
 	}
 	tt.Frame()
 	tt.Frame()
-	if !slices.Equal(u.routes.apps, []string{"Claude.app", "Telegram.exe"}) || !hasTextPart(tt, "添加后：Claude.app、Telegram.exe · 应用") {
-		t.Fatalf("after two presses: apps %q, %q", u.routes.apps, tt.Texts())
+	if !slices.Equal(u.routes.apps.Peek(), []string{"Claude.app", "Telegram.exe"}) || !hasTextPart(tt, "添加后：Claude.app、Telegram.exe · 应用") {
+		t.Fatalf("after two presses: apps %q, %q", u.routes.apps.Peek(), tt.Texts())
 	}
 	// The dropdown stays open for more.
 	if !tt.HasText(displayApp("Zed.app")) {
@@ -93,7 +93,7 @@ func TestRoutesPickApp(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Fatalf("rules after 添加: %+v", got)
 	}
-	if len(u.routes.apps) != 0 {
+	if len(u.routes.apps.Peek()) != 0 {
 		t.Errorf("the picks stay after adding: %q", u.routes.apps)
 	}
 
@@ -107,7 +107,7 @@ func TestRoutesPickApp(t *testing.T) {
 	if !tt.HasText("Telegram.exe") || tt.HasText(displayApp("Zed.app")) || tt.HasText("有连接的应用") {
 		t.Errorf("typed tele: %q", tt.Texts())
 	}
-	u.routes.rule = ""
+	u.routes.rule.Set("")
 	tt.Frame()
 	typeInto(t, tt, "新规则", "zz")
 	if !hasTextPart(tt, "没有名字含「zz」的应用在运行") || !tt.HasText("使用「zz」") {
@@ -132,10 +132,10 @@ func TestPickable(t *testing.T) {
 func TestRoutesPickAppNone(t *testing.T) {
 	needsPorted(t, pickWindow...)
 	withAppRules(t, true)
-	u := routesFixture()
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.routes.svc = routes.MineID("ai")
-	u.routes.kind = routes.KindApp
+	u.routes.svc.Set(routes.MineID("ai"))
+	u.routes.kind.Set(routes.KindApp)
 	u.routes.picker = appPicker{at: time.Now()}
 	tt := ui.NewTester(u.view, 1060, 2200)
 	tt.Advance(time.Second)
@@ -158,10 +158,10 @@ func TestRoutesAppNoteSafari(t *testing.T) {
 	}
 	needsPorted(t, pickWindow...)
 	withAppRules(t, true)
-	u := routesFixture()
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.routes.svc = routes.MineID("ai")
-	u.routes.kind = routes.KindApp
+	u.routes.svc.Set(routes.MineID("ai"))
+	u.routes.kind.Set(routes.KindApp)
 	u.routes.picker = appPicker{at: time.Now(), apps: []appChoice{{Name: "Safari.app", Bundle: "/Applications/Safari.app"}, {Name: "Zed.app", Bundle: "/Applications/Zed.app"}}}
 	tt := ui.NewTester(u.view, 1060, 2200)
 	tt.Advance(time.Second)
@@ -193,7 +193,7 @@ func TestRoutesAppNoteSafari(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if !slices.Equal(u.routes.apps, []string{"Zed.app", routes.WebKitProcess}) {
+	if !slices.Equal(u.routes.apps.Peek(), []string{"Zed.app", routes.WebKitProcess}) {
 		t.Fatalf("picked %q, want Zed and the WebKit process in Safari's place", u.routes.apps)
 	}
 	if !hasTextPart(tt, "这条规则会把它们一起管到") || tt.HasText("改用 WebKit 网络进程") {

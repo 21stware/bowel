@@ -16,7 +16,7 @@ import (
 // out.
 func TestActivityRouteMenu(t *testing.T) {
 	needsPorted(t, "ui_activity.go", "ui_activity_test.go")
-	u := actUI()
+	u := actUI(t)
 	u.snap.Update(func(s *Snapshot) {
 		s.Settings.Rules = []routes.UserRule{{Kind: routes.KindSuffix, Value: "anthropic.com", Route: "ai"}}
 	})
@@ -112,7 +112,7 @@ func TestActivityAppMenu(t *testing.T) {
 	app := routes.AppOf("/Applications/Claude.app/Contents/MacOS/Claude")
 	item := "让 " + app + " 的所有连接走…"
 	open := func(t *testing.T) *ui.Tester {
-		u := actUI()
+		u := actUI(t)
 		tt := ui.NewTester(routesView(u), 1060, 760)
 		tt.Advance(time.Second)
 		if err := tt.Click("api.anthropic.com:443"); err != nil {
@@ -205,7 +205,7 @@ func TestAppsUnknownSaysSo(t *testing.T) {
 	withAppRules(t, true)
 	note := appsUnknownNote()
 	for _, unknown := range []bool{false, true} {
-		u := actUI()
+		u := actUI(t)
 		u.tick.Update(func(t *Tick) { t.AppsUnknown = unknown })
 		tt := ui.NewTester(routesView(u), 1060, 760)
 		tt.Advance(time.Second)

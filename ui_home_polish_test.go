@@ -199,7 +199,7 @@ func TestSetupUpright(t *testing.T) {
 	railTest = true
 	defer func() { railTest = false }()
 	for _, sz := range [][2]int{{640, 960}, {960, 640}} {
-		u := setupFixture()
+		u := setupFixture(t)
 		tt := ui.NewTester(u.view, float32(sz[0]), float32(sz[1]))
 		tt.SetInsets(30, 0, 16, 0)
 		actPhoneSettle(tt)

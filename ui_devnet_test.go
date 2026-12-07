@@ -83,8 +83,8 @@ func TestTailscaleWord(t *testing.T) {
 // speaks of them.
 func TestMeshRow(t *testing.T) {
 	needsPorted(t, "ui_home.go")
-	u := routesFixture()
-	u.home.x = "" // the board
+	u := routesFixture(t)
+	u.home.x.Set("") // the board
 	open := func() *ui.Tester {
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 		tt.Advance(time.Second)
@@ -106,10 +106,10 @@ func TestMeshRow(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.home.x != "takeover" || !tt.HasText("自动放行开发者网络") {
+	if u.home.x.Peek() != "takeover" || !tt.HasText("自动放行开发者网络") {
 		t.Errorf("the cell opened %q: %q", u.home.x, tt.Texts())
 	}
-	u.home.x = "routes"
+	u.home.x.Set("routes")
 	tt = open()
 	if tt.HasText("开发者网络") && hasTextPart(tt, "总在最前") {
 		t.Errorf("the route list still has the developer networks: %q", tt.Texts())
@@ -122,7 +122,7 @@ func TestMeshRow(t *testing.T) {
 		t.Errorf("直连 still speaks of Tailscale: %q", tt.Texts())
 	}
 	noUntracked(t, tt)
-	u.home.x = ""
+	u.home.x.Set("")
 
 	for want, c := range map[string]struct {
 		s  func(*settings.Settings)

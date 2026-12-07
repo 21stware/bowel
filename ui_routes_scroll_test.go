@@ -101,7 +101,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		if !ok1 || !ok14 {
 			t.Fatalf("missing map card labels %q(%v) / %q(%v)", firstLabel, ok1, lastLabel, ok14)
 		}
-		zoomBefore := u.home.mapView.zoom
+		zoomBefore := u.hero.mapView.Peek().zoom
 
 		tt.Wheel(ui.Point{X: g1Before.X + 20, Y: g1Before.Y + 20}, 0, 2000, false, 0) // to the end of the cards
 		tt.Advance(time.Second)
@@ -111,8 +111,8 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		if g14After.Y >= 760 || g14After.Y <= 50 || g14After.H == 0 {
 			t.Fatalf("Group14 card not scrolled into expanded map viewport: got %+v (before %+v)", g14After, g14Before)
 		}
-		if u.home.mapView.zoom != zoomBefore {
-			t.Errorf("scrolling over map route cards zoomed the map: %v -> %v", zoomBefore, u.home.mapView.zoom)
+		if u.hero.mapView.Peek().zoom != zoomBefore {
+			t.Errorf("scrolling over map route cards zoomed the map: %v -> %v", zoomBefore, u.hero.mapView.Peek().zoom)
 		}
 
 		tt.Click(lastLabel)
@@ -130,7 +130,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 
 		tt.Wheel(ui.Point{X: 600, Y: 250}, 0, -120, false, 0) // on the map, left of the cards
 		tt.Advance(time.Second)
-		if u.home.mapView.zoom == 0 {
+		if u.hero.mapView.Peek().zoom == 0 {
 			t.Errorf("scrolling map below few route cards did not zoom map")
 		}
 	})

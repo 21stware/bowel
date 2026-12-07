@@ -66,7 +66,8 @@ func TestToolsInHero(t *testing.T) {
 		t.Error("开发者配置 doesn't say how many are missing")
 	}
 
-	u.home.x, u.home.goSec = "takeover", "tools"
+	u.home.x.Set("takeover")
+	u.hero.goSec.Set("tools")
 	u.showTools()
 	tt.Frame()
 	tt.Advance(2 * time.Second)
@@ -395,7 +396,10 @@ func TestToolsAndSourcesShots(t *testing.T) {
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
 		u.editSnap(func(s *Snapshot) { s.Tools, s.Sources = toolsFixture(), sourcesFixture(true) })
-		u.home.x, u.home.srcList, u.home.srcOpen, u.home.goSec = "takeover", true, devtools.SourcePyPI, "tools"
+		u.home.x.Set("takeover")
+		u.hero.srcList.Set(true)
+		u.hero.srcOpen.Set(devtools.SourcePyPI)
+		u.hero.goSec.Set("tools")
 		u.showTools()
 		tt := ui.NewTesterWith(u.view, 1060, 1000, ui.TesterOptions{Dark: dark})
 		tt.Advance(2 * time.Second)

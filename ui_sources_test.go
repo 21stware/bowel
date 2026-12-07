@@ -41,7 +41,7 @@ func TestSourcesQuiet(t *testing.T) {
 	if tt.HasText("连不上") {
 		t.Error("the cell warns with nothing down")
 	}
-	u.home.x = "takeover"
+	u.home.x.Set("takeover")
 	u.hero.goSec.Set("sources")
 	tt.Frame()
 	tt.Advance(2 * time.Second)
@@ -75,7 +75,7 @@ func TestSourcesDown(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
-	if u.home.x != "takeover" || !u.hero.srcList.Peek() {
+	if u.home.x.Peek() != "takeover" || !u.hero.srcList.Peek() {
 		t.Fatalf("the line opened %q, list %v", u.home.x, u.hero.srcList.Peek())
 	}
 	toolsShot(t, tt, "sources-down")
@@ -99,7 +99,7 @@ func TestSourceWays(t *testing.T) {
 	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Sources = sourcesFixture(false) })
-	u.home.x = "takeover"
+	u.home.x.Set("takeover")
 	u.hero.srcList.Set(true)
 	u.hero.goSec.Set("sources")
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})

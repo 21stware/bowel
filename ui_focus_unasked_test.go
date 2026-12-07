@@ -95,7 +95,7 @@ func TestActivityUpright(t *testing.T) {
 	t.Cleanup(func() { railTest = false })
 	u := fixtureUI()
 	u.page.Set("activity")
-	u.act.q = "zzz-no-such-host"
+	u.act.q.Set("zzz-no-such-host")
 	tt := ui.NewTesterWith(u.view, 640, 960, ui.TesterOptions{Dark: true})
 	tt.Advance(time.Second)
 	tt.Advance(time.Second)
@@ -105,7 +105,7 @@ func TestActivityUpright(t *testing.T) {
 		}
 	}
 	shot(t, tt, "activity-upright")
-	u.act.q = ""
+	u.act.q.Set("")
 	tt.Frame()
 	tt.Frame()
 	shot(t, tt, "activity-upright-hint")

@@ -33,7 +33,7 @@ func TestAnaDetail(t *testing.T) {
 		u := fixtureUI()
 		u.tick.Update(func(t *Tick) { t.Failed = 2 })
 		u.hero.ana.spent.Set(fixtureSpent(time.Minute))
-		u.home.x = "traffic"
+		u.home.x.Set("traffic")
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(2 * time.Second)
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
@@ -74,20 +74,25 @@ func TestAnaDetail(t *testing.T) {
 		tt.Scroll(ui.Point{X: 600, Y: 480}, 0, 2000)
 		tt.Advance(time.Second)
 		shot(t, tt, "ana-detail-24h-scrolled")
-		// A row opens its route.
-		for i := 0; i < 20; i++ {
-			// Well inside what shows of 流量's detail.
-			if r, ok := tt.Find("拦截 37 次"); ok && r.Y > 400 && r.Y < 540 && r.H > 0 {
-				break
+		// A row opens its route, scrolled to where all of it shows (its
+		// box as assistive technology has it, clipped by the scroll).
+		shown := func() bool {
+			for _, a := range tt.AccessAll() {
+				if a.Role == ui.RoleButton && strings.Contains(a.Name, "拦截 37 次") {
+					return a.Bounds.H >= 29
+				}
 			}
-			tt.Scroll(ui.Point{X: 600, Y: 480}, 0, -40)
+			return false
+		}
+		for i := 0; i < 40 && !shown(); i++ {
+			tt.Scroll(ui.Point{X: 600, Y: 600}, 0, -40)
 			tt.Advance(300 * time.Millisecond)
 		}
 		if err := tt.Click("拦截 37 次"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if u.home.x != "routes" || u.home.sub != "reject" {
+		if u.home.x.Peek() != "routes" || u.home.sub.Peek() != "reject" {
 			t.Errorf("the 拦截 row opened %q %q", u.home.x, u.home.sub)
 		}
 		noUntracked(t, tt)
@@ -99,7 +104,7 @@ func TestAnaDetailNarrow(t *testing.T) {
 	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.hero.ana.spent.Set(fixtureSpent(time.Minute))
-	u.home.x = "traffic"
+	u.home.x.Set("traffic")
 	tt := ui.NewTester(u.view, 760, 900)
 	tt.Advance(2 * time.Second)
 	shot(t, tt, "ana-detail-narrow")
@@ -119,13 +124,14 @@ func TestMapStatsKeepClear(t *testing.T) {
 		for _, size := range [][2]float32{{1060, 760}, {1280, 800}, {1646, 1077}} {
 			u, dark := skinned(fixtureUI(), skin)
 			u.tick.Update(func(t *Tick) { t.Failed = 3 })
-			tt := ui.NewTesterWith(u.view, size[0], size[1], ui.TesterOptions{Dark: dark})
-			tt.Advance(2 * time.Second)
+			// The map paints as what it shows changes: the traces keep
+			// its last.
 			var st ui.Rect
 			var rows []ui.Rect
 			statsTrace = func(r ui.Rect) { st = r }
 			legendTrace = func(r []ui.Rect) { rows = slices.Clone(r) }
-			tt.Frame()
+			tt := ui.NewTesterWith(u.view, size[0], size[1], ui.TesterOptions{Dark: dark})
+			tt.Advance(2 * time.Second)
 			statsTrace, legendTrace = nil, nil
 			if st.W == 0 {
 				t.Fatalf("%s %v: no stats", skin, size)

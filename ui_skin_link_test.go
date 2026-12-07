@@ -66,12 +66,12 @@ func TestSkinLinkDownloadAndUse(t *testing.T) {
 
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
-	u.set.section = "about"
+	u.set.section.Set("about")
 	u.openSkinLink("blueprint-pro")
-	if u.set.section != "look" || u.set.opened != 1 || !skinGal.open.Peek() || skinGal.st.Peek().focus != "blueprint-pro" {
+	if u.set.section.Peek() != "look" || u.set.opened != 1 || !skinGal.open.Peek() || skinGal.st.Peek().focus != "blueprint-pro" {
 		t.Fatalf("the link didn't open the gallery on its skin: section %q, opened %d, %+v", u.set.section, u.set.opened, skinGal)
 	}
-	tt := ui.NewTesterWith(u.settingsView, 900, 1180, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+	tt := ui.NewTesterWith(u.settingsView, 900, 1180, ui.TesterOptions{ReduceMotion: true})
 	tt.Advance(time.Second)
 	pump := func(what string, want func() bool) {
 		t.Helper()
@@ -152,7 +152,7 @@ func TestSkinLinkUnknown(t *testing.T) {
 		u := fixtureUI()
 		u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
 		u.openSkinLink(id)
-		tt := ui.NewTesterWith(u.settingsView, 900, 1180, ui.TesterOptions{Preferences: ui.Preferences{ReduceMotion: true}})
+		tt := ui.NewTesterWith(u.settingsView, 900, 1180, ui.TesterOptions{ReduceMotion: true})
 		select {
 		case fn := <-updates:
 			fn()

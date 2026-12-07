@@ -58,7 +58,7 @@ func TestHomeGateway(t *testing.T) {
 			t.Fatalf("board: %q", tt.Texts())
 		}
 		shot(t, tt, "gateway-home"+suffix)
-		u.home.x = "takeover"
+		u.home.x.Set("takeover")
 		tt.Frame()
 		tt.Advance(2 * time.Second)
 		shot(t, tt, "gateway-x-hero"+suffix)
@@ -169,7 +169,7 @@ func TestSettingsGatewayLanguages(t *testing.T) {
 func TestGatewayAutoLine(t *testing.T) {
 	needGateway(t)
 	u := gatewayFixture(t, gatewayHero...)
-	u.home.x = "takeover"
+	u.home.x.Set("takeover")
 	gw := func(fn func(g *GatewayView)) { u.editSnap(func(s *Snapshot) { fn(&s.Takeover.Gateway) }) }
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	show := func(name string, want ...string) {
@@ -267,7 +267,7 @@ func TestGatewayAutoLine(t *testing.T) {
 
 	// The board says it in a word.
 	gw(func(g *GatewayView) { g.Auto = AutoView{Supported: true, Wanted: true, Status: "on"} })
-	u.home.x = ""
+	u.home.x.Set("")
 	show("board", "自动")
 	if err := tt.Click("查看设备"); err == nil {
 		t.Error("the devices link shows on the board")
@@ -306,17 +306,17 @@ func TestActivityDevices(t *testing.T) {
 	// The devices' filter: words match a name, address or MAC; 接入 and 路由
 	// are conditions; the status's numbers follow them.
 	for q, want := range map[string]int{"31.40": 1, "a4:83": 1, "tv": 2} {
-		u.act.devQ = q
+		u.act.devQ.Set(q)
 		if n := len(u.actDevices()); n != want {
 			t.Errorf("%q keeps %d devices, want %d", q, n, want)
 		}
 	}
-	u.act.devQ = ""
-	u.act.devConds = []actCond{{Field: "via", Values: []string{"manual"}}}
+	u.act.devQ.Set("")
+	u.act.devConds.Set([]actCond{{Field: "via", Values: []string{"manual"}}})
 	if n := len(u.actDevices()); n != 1 {
 		t.Errorf("via manual keeps %d devices", n)
 	}
-	u.act.devConds = []actCond{{Field: "route", Values: []string{actDevRules}}, {Field: "via", Neg: true, Values: []string{"manual"}}}
+	u.act.devConds.Set([]actCond{{Field: "route", Values: []string{actDevRules}}, {Field: "via", Neg: true, Values: []string{"manual"}}})
 	if n := len(u.actDevices()); n != 2 {
 		t.Errorf("by the rules, not manual, keeps %d devices", n)
 	}
@@ -324,7 +324,7 @@ func TestActivityDevices(t *testing.T) {
 	if !tt.HasText("筛选出") || !tt.HasText("全部 2") || !tt.HasText("离线 1") {
 		t.Errorf("filtered devices: %q", tt.Texts())
 	}
-	u.act.devConds = nil
+	u.act.devConds.Set(nil)
 	tt.Frame()
 	if err := tt.Click("离线 1"); err != nil { // the filter
 		t.Fatal(err)
@@ -335,7 +335,7 @@ func TestActivityDevices(t *testing.T) {
 	}
 	// With the gateway off there is nothing to list, and it says where to turn it on.
 	u.editSnap(func(s *Snapshot) { s.Devices, s.Takeover.Gateway.Wanted = nil, false })
-	u.act.devSt = 0
+	u.act.devSt.Set(0)
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("网关没有打开。在「代理」页的「接管」里打开后，经过这台电脑的设备会列在这里。") {

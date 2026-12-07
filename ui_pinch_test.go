@@ -77,14 +77,14 @@ func TestPinchFoldsCell(t *testing.T) {
 	// On the map: the top of the cell, which is one row of the board.
 	tt.Pinch(ui.Point{X: 530, Y: 250}, 2)
 	tt.Frame()
-	z := u.home.mapView.zoom
+	z := u.hero.mapView.Peek().zoom
 	tt.Pinch(ui.Point{X: 530, Y: 250}, .6)
 	tt.Frame()
 	if u.home.x.Peek() != "map" {
 		t.Fatalf("pinching the map folded it: x %q", u.home.x.Peek())
 	}
-	if u.home.mapView.zoom >= z {
-		t.Errorf("pinching in left the map's zoom at %v, was %v", u.home.mapView.zoom, z)
+	if u.hero.mapView.Peek().zoom >= z {
+		t.Errorf("pinching in left the map's zoom at %v, was %v", u.hero.mapView.Peek().zoom, z)
 	}
 	noUntracked(t, tt)
 }

@@ -118,8 +118,8 @@ func TestNodeSortHeaderClick(t *testing.T) {
 
 // sourceOrderUI has two provider blocks, with the same display name in each.
 // Its snapshot order is the source order; delay and name both disagree with it.
-func sourceOrderUI() *UI {
-	u := routesFixture()
+func sourceOrderUI(t *testing.T) *UI {
+	u := routesFixture(t)
 	u.page.Set("home")
 	u.home.x.Set("routes")
 	u.home.sub.Set("media")
@@ -167,7 +167,7 @@ func sourceRows(tt *ui.Tester, u *UI) []string {
 
 func TestNodeSourceOrder(t *testing.T) {
 	needsPorted(t, homeWindow...)
-	u := sourceOrderUI()
+	u := sourceOrderUI(t)
 	u.changePolicy("media", func(q *routes.Policy) { q.Mode, q.Fixed = routes.ModeFixed, "a-1" })
 	tt := ui.NewTester(u.view, 1060, 1200)
 	tt.Advance(time.Second)
@@ -225,7 +225,7 @@ func TestNodeSourceOrder(t *testing.T) {
 
 func TestNodeSourceOrderPickingFreezesAndRebuilds(t *testing.T) {
 	needsPorted(t, homeWindow...)
-	u := sourceOrderUI()
+	u := sourceOrderUI(t)
 	u.changePolicy("media", func(q *routes.Policy) {
 		q.Mode, q.Nodes, q.ExceptNodes, q.Regions = routes.ModeAuto, nil, false, nil
 	})
@@ -306,7 +306,7 @@ func TestNodeSourceOrderPickingFreezesAndRebuilds(t *testing.T) {
 
 func TestNodeSourceOrderModeOrderCandidates(t *testing.T) {
 	needsPorted(t, homeWindow...)
-	u := sourceOrderUI()
+	u := sourceOrderUI(t)
 	u.changePolicy("media", func(q *routes.Policy) {
 		q.Mode, q.Order = routes.ModeOrder, []string{"b-2", "a-1"}
 	})
@@ -327,7 +327,7 @@ func TestNodeSourceOrderModeOrderCandidates(t *testing.T) {
 
 func TestNodeSourceHeaderFitsWithDownloads(t *testing.T) {
 	needsPorted(t, homeWindow...)
-	u := sourceOrderUI()
+	u := sourceOrderUI(t)
 	u.home.sortBy.Set("source")
 	for i := range u.snap.Peek().Nodes {
 		u.editSnap(func(s *Snapshot) { s.Nodes[i].Download = &DownloadTest{Mbps: float64(10 + i)} })

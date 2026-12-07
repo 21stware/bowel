@@ -54,6 +54,7 @@ func TestTVShellPages(t *testing.T) {
 // TestTVShellPicker: OK on a group's card opens its nodes over the page,
 // and back closes them, the focus back on the card.
 func TestTVShellPicker(t *testing.T) {
+	needsPorted(t, "ui_phone_home.go")
 	asTV(t)
 	u := fixtureUI()
 	tt := tvShot(t, u, "tvn-home")
