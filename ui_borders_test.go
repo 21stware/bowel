@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -14,9 +12,8 @@ import (
 // TestBordersTwisted: with twisted borders the board draws its lines, and
 // the focused cell's wall twists in and, when the focus goes, out.
 func TestBordersTwisted(t *testing.T) {
-	u := fixtureUI()
-	u.snap.Settings = settings.Defaults.Clone()
-	u.snap.Settings.Borders = "twisted"
+	u := windowFixture(t)
+	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); s.Settings.Borders = "twisted" })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if len(u.home.lines) == 0 {
@@ -38,19 +35,21 @@ func TestBordersTwisted(t *testing.T) {
 		t.Errorf("walls left after the focus went: %v", u.home.walls)
 	}
 	// Straight, as by default: none of it.
-	u.snap.Settings.Borders = "straight"
+	u.editSnap(func(s *Snapshot) { s.Settings.Borders = "straight" })
 	u.home.x = "hero"
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	if u.home.lines != nil || u.home.walls != nil {
 		t.Errorf("straight borders keep twisted ones: %v %v", u.home.lines, u.home.walls)
 	}
+	noUntracked(t, tt)
 }
 
 // TestWobblyFrame: the wall keeps within its swing of the edge, its
 // corners' middles cut it into four sides in order, and the paths built
 // from it close round the cell.
 func TestWobblyFrame(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	r := ui.Rect{X: 10, Y: 20, W: 300, H: 200}
 	pts, cuts := wobblyFrame(r, wallRound, wallSwing, wallWave, 0)
 	if len(pts) == 0 {

@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -26,6 +24,7 @@ func TestSiteShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOWEL_SITE_SHOTS not set")
 	}
+	needsPorted(t, append(lockWindow, "ui_map.go", "ui_activity.go", "ui_providers.go", "ui_panel.go", "ui_settings.go", "ui_rules.go", "ui_mcp.go")...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -40,7 +39,7 @@ func TestSiteShots(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	render := func(view func(*ui.Context), w, h int, dark bool, settle func(*ui.Tester)) *ui.Tester {
+	render := func(view func(), w, h float32, dark bool, settle func(*ui.Tester)) *ui.Tester {
 		// A still picture: what blinks holds on.
 		tt := ui.NewTesterWith(view, w, h, ui.TesterOptions{Dark: dark, Preferences: ui.Preferences{ReduceMotion: true}})
 		tt.SetScale(2)
@@ -97,8 +96,7 @@ func TestSiteShots(t *testing.T) {
 		for _, k := range skins {
 			dark := k.fixed() == "dark"
 			u := fixtureUI()
-			u.snap.Settings = settings.Defaults.Clone()
-			skinPick(&u.snap.Settings, k.id)
+			u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); skinPick(&s.Settings, k.id) })
 			save(render(u.view, 1060, 760, dark, nil), "skin-"+k.id+"-"+lang)
 		}
 	}

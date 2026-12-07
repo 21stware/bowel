@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -67,6 +65,7 @@ func TestChevronMirrors(t *testing.T) {
 	if same {
 		t.Error("up and down point the same way")
 	}
+	noUntracked(t, tt)
 }
 
 // TestNoTriangleGlyphs: nothing the interface shows is a font's triangle;
@@ -96,6 +95,7 @@ func TestNoTriangleGlyphs(t *testing.T) {
 // TestChevronTurns: a group's strategy, with its dropdowns, shows no
 // glyph for a chevron.
 func TestChevronTurns(t *testing.T) {
+	needsPorted(t, lockWindow...)
 	u := routesFixture()
 	u.selectGroup("ai")
 	u.home.dtab = ""
@@ -110,12 +110,14 @@ func TestChevronTurns(t *testing.T) {
 			t.Errorf("a triangle glyph shows: %q", s)
 		}
 	}
+	noUntracked(t, tt)
 }
 
 // TestOrderRowsAlign: in 顺序备用 the nodes in the order and the ones
 // that can be added are laid out alike: names, delays and the action at
 // the end sit in the same columns, under the columns' names (issue 68).
 func TestOrderRowsAlign(t *testing.T) {
+	needsPorted(t, append(lockWindow, "ui_routes_order.go", "ui_routes_draft.go", "ui_activity.go")...)
 	u := routesFixture()
 	u.selectGroup("ai")
 	u.home.dtab = "" // the group's strategy
@@ -126,15 +128,15 @@ func TestOrderRowsAlign(t *testing.T) {
 	}
 	tt.Advance(200 * time.Millisecond)
 	// Two nodes no group uses, so each name shows once, in its row.
-	u.snap.Nodes[1].Ping, u.snap.Nodes[2].Ping = 777, 999
-	in, out := u.snap.Nodes[1], u.snap.Nodes[2]
+	u.editSnap(func(s *Snapshot) { s.Nodes[1].Ping, s.Nodes[2].Ping = 777, 999 })
+	in, out := u.snap.Peek().Nodes[1], u.snap.Peek().Nodes[2]
 	u.draftPolicy("ai", func(q *routes.Policy) { q.Order = []string{in.Name} })
 	tt.Frame()
 	tt.Advance(200 * time.Millisecond)
 	// With macOS's taller PingFang lines the second pickable row falls
 	// under 760px; a short scroll keeps the column header and both rows
 	// in view together.
-	tt.Wheel(600, 500, 0, 100)
+	tt.Wheel(ui.Point{X: 600, Y: 500}, 0, 100, true, 0)
 	tt.Advance(200 * time.Millisecond)
 	shot(t, tt, "routes-order-columns")
 	find := func(s string) ui.Rect {
@@ -168,4 +170,5 @@ func TestOrderRowsAlign(t *testing.T) {
 	if a, b := rm.X+rm.W/2, plus.X+plus.W/2; a != b {
 		t.Errorf("× is centered at %v, ＋ at %v", a, b)
 	}
+	noUntracked(t, tt)
 }

@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -89,8 +87,9 @@ func TestSkins(t *testing.T) {
 // TestSkinPick: a skin's card in the settings picks it and its theme
 // color, and the windows draw in it at once.
 func TestSkinPick(t *testing.T) {
+	needsPorted(t, append(lockWindow, "ui_settings.go")...)
 	u := fixtureUI()
-	u.snap.Settings = settings.Defaults.Clone()
+	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
 	u.set.section = "look" // the skins are under 外观
 	tt := ui.NewTesterWith(u.settingsView, 760, 1300, ui.TesterOptions{})
 	tt.Advance(time.Second)
@@ -111,6 +110,7 @@ func TestSkinPick(t *testing.T) {
 	if q := skinByID("neon").dark.paper; r>>8 > uint32(q.R)+24 || g>>8 > uint32(q.G)+24 || b>>8 > uint32(q.B)+24 {
 		t.Errorf("the main window draws %d %d %d, not on neon's paper", r>>8, g>>8, b>>8)
 	}
+	noUntracked(t, tt)
 }
 
 // TestMrRobotSkin: 黑客军团 keeps the dark and brings its red, with white
@@ -149,8 +149,9 @@ func TestMrRobotSkin(t *testing.T) {
 			t.Errorf("%v on its paper is %.2f:1", col, c)
 		}
 	}
+	needsPorted(t, lockWindow...)
 	u := fixtureUI()
-	u.snap.Settings = s
+	u.editSnap(func(v *Snapshot) { v.Settings = s })
 	// The clock starts on a step of the blink, the same in every run.
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true, Now: time.Unix(0, 0).Add(cursorBlinkAt)})
 	tt.Frame()
@@ -183,7 +184,7 @@ func TestMrRobotSkin(t *testing.T) {
 		}
 	}
 	// Nor when the user asked skins to hold still.
-	u.snap.Settings.SkinStill = true
+	u.editSnap(func(v *Snapshot) { v.Settings.SkinStill = true })
 	held := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true})
 	for i := 0; i < 4; i++ {
 		held.Advance(cursorBlink)
@@ -191,12 +192,14 @@ func TestMrRobotSkin(t *testing.T) {
 			t.Fatal("the cursor blinks with skins held still")
 		}
 	}
+	noUntracked(t, tt)
 }
 
 // TestSkinMotionSwitch: the settings' skin page has a switch for skins'
 // motion, on unless held still; turning it off holds them still, and that
 // leaves the core alone.
 func TestSkinMotionSwitch(t *testing.T) {
+	needsPorted(t, "ui_settings.go")
 	u, dark := skinned(fixtureUI(), "christmas")
 	u.set.section = "look"
 	tt := ui.NewTesterWith(u.settingsView, 760, 2000, ui.TesterOptions{Dark: dark})
@@ -209,7 +212,7 @@ func TestSkinMotionSwitch(t *testing.T) {
 		t.Error("skins' motion is off by default")
 	}
 	b := sw.Bounds
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 	tt.Advance(time.Second)
 	if !u.shownSettings().SkinStill {
 		t.Fatal("turning the switch off does not hold skins still")
@@ -223,6 +226,7 @@ func TestSkinMotionSwitch(t *testing.T) {
 	if !appOnly(old, next) {
 		t.Error("holding skins still reloads the core")
 	}
+	noUntracked(t, tt)
 }
 
 // TestSkinAbilitiesDefault: what a skin may change beyond its colors,
@@ -318,8 +322,9 @@ func TestMachineSkin(t *testing.T) {
 			t.Errorf("%v on its paper is %.2f:1", col, c)
 		}
 	}
+	needsPorted(t, lockWindow...)
 	u := fixtureUI()
-	u.snap.Settings = s
+	u.editSnap(func(v *Snapshot) { v.Settings = s })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true})
 	tt.Frame()
 	if !near(tt, 200, 370, p.paper, 24) {
@@ -332,6 +337,7 @@ func TestMachineSkin(t *testing.T) {
 	if !lighter(tt, 125, 1, p.paper, 40) {
 		t.Errorf("no tick on the window's edge: %v", tt.Image().At(125, 1))
 	}
+	noUntracked(t, tt)
 }
 
 // TestSamaritanSkin: Samaritan follows the appearance, white or dark,
@@ -379,8 +385,9 @@ func TestSamaritanSkin(t *testing.T) {
 		if c := contrast(p.accent, p.paper); c < 3 {
 			t.Errorf("%s: its red on its paper is %.2f:1", app, c)
 		}
+		needsPorted(t, lockWindow...)
 		u := fixtureUI()
-		u.snap.Settings = s
+		u.editSnap(func(v *Snapshot) { v.Settings = s })
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Frame()
 		if !near(tt, 200, 370, p.paper, 24) {
@@ -395,8 +402,7 @@ func TestSamaritanSkin(t *testing.T) {
 // skinned is the fixture in skin id, and whether that skin draws in the dark
 // here.
 func skinned(u *UI, id string) (*UI, bool) {
-	u.snap.Settings = settings.Defaults.Clone()
-	skinPick(&u.snap.Settings, id)
+	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); skinPick(&s.Settings, id) })
 	return u, skinByID(id).fixed() == "dark"
 }
 
@@ -420,6 +426,7 @@ func reddish(tt *ui.Tester, x, y int) bool {
 // square, a box with a square knob in the theme color when on, and they
 // still switch; the others keep the toolkit's round one.
 func TestSquareSwitch(t *testing.T) {
+	needsPorted(t, "ui_settings.go")
 	title, _ := traySpeedLabel(runtime.GOOS)
 	for _, id := range []string{"paper", "mrrobot"} {
 		u, dark := skinned(fixtureUI(), id)
@@ -436,7 +443,7 @@ func TestSquareSwitch(t *testing.T) {
 		if square != p.console {
 			t.Errorf("%s: the switch's corner is %v, square %v", id, tt.Image().At(int(b.X), int(b.Y)+1), square)
 		}
-		tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+		tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
 		tt.Advance(time.Second)
 		if !u.shownSettings().TraySpeed {
 			t.Fatalf("%s: the switch did not switch", id)
@@ -453,12 +460,14 @@ func TestSquareSwitch(t *testing.T) {
 		if p.console && !dimmed(tt, x, y, p.accent) && !dimmed(tt, x, y+1, p.accent) {
 			t.Errorf("%s: no knob in the theme color at the switch's end: %v, and %v a row down", id, tt.Image().At(x, y), tt.Image().At(x, y+1))
 		}
+		noUntracked(t, tt)
 	}
 }
 
 // TestFailTag: a skin whose red also marks what is chosen says a failure
 // in a solid block of the signal color; the others keep the word in it.
 func TestFailTag(t *testing.T) {
+	needsPorted(t, append(lockWindow, "ui_activity.go")...)
 	for _, id := range []string{"paper", "mrrobot"} {
 		u, dark := skinned(actUI(), id)
 		u.act.status = slices.Index(actStatuses, "failed")
@@ -522,6 +531,7 @@ func capsWiden(s string) float32 { return .6*float32(len(s)) + 2 }
 // color, eleven red marks under 黑客军团; the page chosen is in the theme
 // color, focus or not.
 func TestConsoleSidebar(t *testing.T) {
+	needsPorted(t, "ui_settings.go")
 	u, dark := skinned(fixtureUI(), "mrrobot")
 	p := palOf("mrrobot", dark)
 	tt := ui.NewTesterWith(u.settingsView, 760, 760, ui.TesterOptions{Dark: dark})
@@ -556,12 +566,14 @@ func TestConsoleSidebar(t *testing.T) {
 	if u.set.section != "inbound" {
 		t.Errorf("clicking 入站 chose %q", u.set.section)
 	}
+	noUntracked(t, tt)
 }
 
 // TestConsoleQuiet: a skin with a terminal's manners puts no halo around
 // what is filled with its theme color, and 添加 with nothing to add is an
 // outline, not a dim block of a red that reads as an error.
 func TestConsoleQuiet(t *testing.T) {
+	needsPorted(t, append(lockWindow, "ui_providers.go")...)
 	u, dark := skinned(providersUIFixture(), "mrrobot")
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
@@ -590,6 +602,7 @@ func TestConsoleQuiet(t *testing.T) {
 	if skinByID("mrrobot").dark.console != true || skinByID("phosphor").dark.console {
 		t.Error("黑客军团 has a terminal's manners, 荧光屏 keeps its glow")
 	}
+	noUntracked(t, tt)
 }
 
 // TestCap: a skin that sets capitals says a short label in them when all
@@ -616,6 +629,7 @@ func TestCap(t *testing.T) {
 // to assistive technology keeps its case, and sentences and names are not
 // labels. A skin without capitals keeps "Proxy".
 func TestMachineCaps(t *testing.T) {
+	needsPorted(t, append(lockWindow, "ui_providers.go", "ui_activity.go", "ui_activity_filter.go")...)
 	defer i18n.Set("zh")
 	u, dark := skinned(fixtureUI(), "machine")
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
@@ -663,9 +677,8 @@ func TestMachineCaps(t *testing.T) {
 	// A route and an app are named by the user, not by the skin.
 	caps(func() *UI {
 		u := actUI()
-		u.snap.Routes = slices.Clone(u.snap.Routes)
-		u.snap.Routes[1].Name = "Netflix"
-		u.act.conds = []actCond{{Field: "route", Values: []string{u.snap.Routes[1].ID}}, {Field: "app", Values: []string{"curl"}}}
+		u.editSnap(func(s *Snapshot) { s.Routes = slices.Clone(s.Routes); s.Routes[1].Name = "Netflix" })
+		u.act.conds = []actCond{{Field: "route", Values: []string{u.snap.Peek().Routes[1].ID}}, {Field: "app", Values: []string{"curl"}}}
 		return u
 	}, []string{"Clear filter"}, []string{"Netflix", "curl"})
 	u, dark = skinned(fixtureUI(), "paper")
@@ -674,6 +687,7 @@ func TestMachineCaps(t *testing.T) {
 	if !slices.Contains(tt.Texts(), "Proxy") || slices.Contains(tt.Texts(), "PROXY") {
 		t.Errorf("纸墨 has no capitals: %q", tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 // TestTagStyles: a small tag is tinted with its color, or as the skin
@@ -714,6 +728,7 @@ func TestTagStyles(t *testing.T) {
 				t.Errorf("outline: inside is %v, a line %v", tt.Image().At(in, y), edged)
 			}
 		}
+		noUntracked(t, tt)
 	}
 }
 
@@ -737,6 +752,7 @@ func anyNear(tt *ui.Tester, x0, y0, x1, y1 int, col mygostyle.Color, d int) bool
 // a box, and the settings' chosen page is not a yellow row. A skin
 // without brackets keeps its filled tab and draws no box.
 func TestBracketPick(t *testing.T) {
+	needsPorted(t, append(lockWindow, "ui_hero.go", "ui_map.go", "ui_settings.go")...)
 	for _, id := range []string{"paper", "machine"} {
 		u, dark := skinned(fixtureUI(), id)
 		p := palOf(id, dark)
@@ -779,11 +795,13 @@ func TestBracketPick(t *testing.T) {
 	if !anyNear(tt, int(r.X)-26, int(r.Y)-2, int(r.X)-6, int(r.Y+r.H)+2, p.accentLine, 60) {
 		t.Error("the chosen page's icon is not in the theme color")
 	}
+	noUntracked(t, tt)
 }
 
 // TestBlockHero: Samaritan stands the exit's name on a block of its red,
 // which hugs the flag and the name; the tab stays filled.
 func TestBlockHero(t *testing.T) {
+	needsPorted(t, append(lockWindow, "ui_hero.go")...)
 	for _, id := range []string{"paper", "samaritan"} {
 		u, dark := skinned(fixtureUI(), id)
 		p := palOf(id, dark)
@@ -810,6 +828,7 @@ func TestBlockHero(t *testing.T) {
 		if x, y := int(r.X)-8, int(r.Y+r.H/2); !near(tt, x, y, p.accent, 30) {
 			t.Errorf("%s: the chosen tab is not filled: %v", id, tt.Image().At(x, y))
 		}
+		noUntracked(t, tt)
 	}
 }
 
@@ -817,6 +836,7 @@ func TestBlockHero(t *testing.T) {
 // ever, has none of the theme color; a box puts brackets in it round the
 // exit in use; a cross stands that exit's name on a block of it.
 func TestMapMarkers(t *testing.T) {
+	needsPorted(t, append(lockWindow, "ui_map.go")...)
 	k := skinByID("paper")
 	defer func(m string) { k.light.marker = m }(k.light.marker)
 	p := palOf("paper", false)
@@ -863,6 +883,7 @@ func TestMapMarkers(t *testing.T) {
 // under the exit's name stay inside their cell, and the log's route
 // filters go to a second line sooner than be cut off.
 func TestMonoSkinsFit(t *testing.T) {
+	needsPorted(t, append(lockWindow, "ui_settings.go", "ui_providers.go", "ui_hero.go", "ui_activity.go", "ui_activity_filter.go")...)
 	defer i18n.Set("zh")
 	for _, id := range []string{"phosphor", "mrrobot", "machine", "samaritan"} {
 		i18n.Set("en")
@@ -876,12 +897,12 @@ func TestMonoSkinsFit(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no Developer networks among %q", id, tt.Texts())
 		}
-		if need, _ := ui.ShapeText("Developer networks", mygostyle.Of(mygostyle.Font(p.font), mygostyle.FontSize(13), mygostyle.FontWeight(400)), 0).Size(); need > r.W+1 {
+		if need := ui.ShapeText("Developer networks", mygostyle.Of(mygostyle.Font(p.font), mygostyle.FontSize(13), mygostyle.FontWeight(400)), 0).Width; need > r.W+1 {
 			t.Errorf("%s: Developer networks needs %.0f and the sidebar gives it %.0f", id, need, r.W)
 		}
 
 		u, _ = skinned(providersUIFixture(), id)
-		u.snap.Providers, u.snap.Nodes = nil, nil
+		u.editSnap(func(s *Snapshot) { s.Providers, s.Nodes = nil, nil })
 		tt = ui.NewTesterWith(u.view, 1060, 760, opts)
 		tt.Advance(time.Second)
 		if r, ok = tt.Find("Subscription"); !ok {
@@ -937,6 +958,7 @@ func TestMonoSkinsFit(t *testing.T) {
 }
 
 func TestSkinShots(t *testing.T) {
+	needsPorted(t, append(lockWindow, "ui_settings.go")...)
 	if testing.Short() {
 		t.Skip()
 	}
@@ -947,8 +969,7 @@ func TestSkinShots(t *testing.T) {
 			}
 			suffix := map[bool]string{false: "", true: "-dark"}[dark]
 			u := fixtureUI()
-			u.snap.Settings = settings.Defaults.Clone()
-			skinPick(&u.snap.Settings, k.id)
+			u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); skinPick(&s.Settings, k.id) })
 			tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 			tt.Advance(time.Second)
 			shot(t, tt, "skin-"+k.id+suffix)
@@ -967,22 +988,23 @@ func TestSkinShots(t *testing.T) {
 // they are called. On every page, in the settings and in the panel,
 // assistive technology gets each name as 纸墨 has it.
 func TestCapsKeepNames(t *testing.T) {
+	needsPorted(t, append(lockWindow, "ui_activity.go", "ui_providers.go", "ui_settings.go", "ui_panel.go")...)
 	defer i18n.Set("zh")
 	i18n.Set("en")
-	main := func(u *UI) func(*ui.Context) { return u.view }
+	main := func(u *UI) func() { return u.view }
 	views := []struct {
 		name string
 		ui   func() *UI
-		view func(*UI) func(*ui.Context)
-		w, h int
+		view func(*UI) func()
+		w, h float32
 	}{
 		{"home", fixtureUI, main, 1060, 760},
 		{"log", actUI, main, 1060, 760},
 		{"log, failed", func() *UI { u := actUI(); u.act.status = slices.Index(actStatuses, "failed"); return u }, main, 1060, 760},
 		{"provider", providersUIFixture, main, 1060, 760},
 		{"routes", func() *UI { u := fixtureUI(); u.openRoutes("", ""); return u }, main, 1060, 760},
-		{"settings", fixtureUI, func(u *UI) func(*ui.Context) { return u.settingsView }, 760, 1500},
-		{"panel", fixtureUI, func(u *UI) func(*ui.Context) { return u.panelView }, 320, 640},
+		{"settings", fixtureUI, func(u *UI) func() { return u.settingsView }, 760, 1500},
+		{"panel", fixtureUI, func(u *UI) func() { return u.panelView }, 320, 640},
 	}
 	for _, v := range views {
 		names := func(id string) map[string]bool {

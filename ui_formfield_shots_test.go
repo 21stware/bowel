@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -23,6 +21,7 @@ func TestFormFieldShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOWEL_FORM_SHOTS not set")
 	}
+	needsPorted(t, append(lockWindow, "ui_activity.go", "ui_providers.go", "ui_setup.go", "ui_settings.go", "ui_backup.go")...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -40,11 +39,11 @@ func TestFormFieldShots(t *testing.T) {
 	type page struct {
 		name string
 		make func() *UI
-		view func(u *UI) func(*ui.Context)
-		w, h int
+		view func(u *UI) func()
+		w, h float32
 	}
-	main := func(u *UI) func(*ui.Context) { return u.view }
-	set := func(u *UI) func(*ui.Context) { return u.settingsView }
+	main := func(u *UI) func() { return u.view }
+	set := func(u *UI) func() { return u.settingsView }
 	pages := []page{
 		{"home", fixtureUI, main, 1060, 760},
 		{"routes", func() *UI { u := fixtureUI(); u.home.x, u.home.sub = "routes", "ai"; return u }, main, 1060, 760},
@@ -62,8 +61,7 @@ func TestFormFieldShots(t *testing.T) {
 	}{{"paper", false}, {"paper", true}, {"machine", false}, {"sakura", false}, {"obsidian", true}} {
 		for _, pg := range pages {
 			u := pg.make()
-			u.snap.Settings = settings.Defaults.Clone()
-			skinPick(&u.snap.Settings, sk.id)
+			u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); skinPick(&s.Settings, sk.id) })
 			tt := ui.NewTesterWith(pg.view(u), pg.w, pg.h, ui.TesterOptions{Dark: sk.dark, Preferences: ui.Preferences{ReduceMotion: true}})
 			tt.Advance(2 * time.Second)
 			sfx := sk.id
