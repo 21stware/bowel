@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -15,12 +13,12 @@ import (
 // down to light and dark lands on the one set, and OK sets another; down
 // to the theme colors lands on the one set.
 func TestTVLook(t *testing.T) {
+	needsSpatial(t)
 	asTV(t)
-	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	u := fixtureUI()
-	u.page = "settings"
+	u.page.Set("settings")
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(time.Second)
 	for _, s := range []string{"外观", "深浅色", "主题色"} {

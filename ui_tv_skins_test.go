@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -26,13 +24,14 @@ var tvSkinPages = []struct {
 	set  func(u *UI)
 }{
 	{"home", func(u *UI) {}},
-	{"activity", func(u *UI) { u.page = "activity"; u.act.apply(actFixtureConns(), actFixtureLogs()) }},
-	{"providers", func(u *UI) { u.page = "providers" }},
-	{"providers-empty", func(u *UI) { u.page, u.snap.Providers = "providers", nil }},
-	{"settings", func(u *UI) { u.page = "settings" }},
+	{"activity", func(u *UI) { u.page.Set("activity"); u.act.apply(actFixtureConns(), actFixtureLogs()) }},
+	{"providers", func(u *UI) { u.page.Set("providers") }},
+	{"providers-empty", func(u *UI) { u.page.Set("providers"); u.editSnap(func(s *Snapshot) { s.Providers = nil }) }},
+	{"settings", func(u *UI) { u.page.Set("settings") }},
 	{"group", func(u *UI) { u.home.x, u.home.sub = "routes", "ai" }},
 	{"conn", func(u *UI) {
-		u.page, u.act.open = "activity", "c04"
+		u.page.Set("activity")
+		u.act.open = "c04"
 		u.act.apply(actFixtureConns(), actFixtureLogs())
 	}},
 }
@@ -42,11 +41,12 @@ var tvSkinPages = []struct {
 // the desktop's 1060×760 window instead, not on a TV, to compare before and
 // after. Only with MOHO_SHOTS; each skin also gets a sheet of four.
 func TestTVSkinShots(t *testing.T) {
+	needsPorted(t, tvWindow...)
 	dir := os.Getenv("MOHO_SHOTS")
 	if dir == "" {
 		t.Skip()
 	}
-	w, h, tv := 960, 540, true
+	w, h, tv := float32(960), float32(540), true
 	if os.Getenv("MOHO_TV_DESKTOP") != "" {
 		w, h, tv = 1060, 760, false
 	}
@@ -66,8 +66,10 @@ func TestTVSkinShots(t *testing.T) {
 			var imgs []image.Image
 			for _, pg := range tvSkinPages {
 				u := fixtureUI()
-				u.snap.Settings = settings.Defaults.Clone()
-				skinPick(&u.snap.Settings, k.id)
+				u.editSnap(func(s *Snapshot) {
+					s.Settings = settings.Defaults.Clone()
+					skinPick(&s.Settings, k.id)
+				})
 				pg.set(u)
 				tt := ui.NewTesterWith(u.view, w, h, ui.TesterOptions{Dark: dark})
 				tt.Frame()

@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -23,10 +21,10 @@ func tvFocused(tt *ui.Tester) string {
 // on 添加提供商 (not 设置, alone at the top right), down goes to the
 // buttons under it, along them, and back up into the box.
 func TestTVSetupRemote(t *testing.T) {
+	needsSpatial(t)
 	asTV(t)
-	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	u := setupFixture()
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(2 * time.Second)
