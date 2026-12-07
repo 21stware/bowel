@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // Composite nodes in Provider (#152): 复合节点… next to the add bar opens a
@@ -22,26 +20,31 @@ import (
 
 // chainForm is the composite node dialog's state.
 type chainForm struct {
-	open      bool
-	id        string // the composite node changed, "" for a new one
-	from      string // the landing's provider, "" for a link pasted in
-	link      string
-	landing   string // the landing node's name in from's file
-	entryFrom string
-	entry     string // the entry node's name; "" the fastest
-	hadLink   bool   // the node changed has a link pasted in: left empty, it stays
-	linkKind  string // and that link's kind (ss, hysteria2, …)
-	err       string
+	open      *ui.Signal[bool]
+	id        string             // the composite node changed, "" for a new one
+	from      *ui.Signal[string] // the landing's provider, "" for a link pasted in
+	link      *ui.Signal[string]
+	landing   *ui.Signal[string] // the landing node's name in from's file
+	entryFrom *ui.Signal[string]
+	entry     *ui.Signal[string] // the entry node's name; "" the fastest
+	hadLink   bool               // the node changed has a link pasted in: left empty, it stays
+	linkKind  string             // and that link's kind (ss, hysteria2, …)
+	err       *ui.Signal[string]
+}
+
+func newChainForm() chainForm {
+	return chainForm{open: ui.NewSignal(false), from: ui.NewSignal(""), link: ui.NewSignal(""), landing: ui.NewSignal(""),
+		entryFrom: ui.NewSignal(""), entry: ui.NewSignal(""), err: ui.NewSignal("")}
 }
 
 // chainSegments are the providers a composite node can take a segment
 // from: plain ones that are on and have nodes, by id, and their nodes.
-func (u *UI) chainSegments() (ids []string, nodes map[string][]NodeView) {
+func chainSegments(snap Snapshot) (ids []string, nodes map[string][]NodeView) {
 	nodes = map[string][]NodeView{}
-	for _, n := range u.snap.Nodes {
+	for _, n := range snap.Nodes {
 		nodes[n.Provider] = append(nodes[n.Provider], n)
 	}
-	for _, pv := range u.snap.Providers {
+	for _, pv := range snap.Providers {
 		if pv.Chain == nil && pv.Enabled && len(nodes[pv.ID]) > 0 {
 			ids = append(ids, pv.ID)
 		}
@@ -52,32 +55,48 @@ func (u *UI) chainSegments() (ids []string, nodes map[string][]NodeView) {
 // provChainOpen opens the dialog: for composite node pv, or with pv nil
 // for a new one, whose entry is the fastest of the first subscription.
 func (u *UI) provChainOpen(pv *ProviderView) {
-	f := chainForm{open: true}
+	f := &u.prov.chain
+	id, from, landing, entryFrom, entry := "", "", "", "", ""
+	f.hadLink, f.linkKind = false, ""
 	if pv != nil && pv.Chain != nil {
 		ch := pv.Chain
-		f.id, f.from, f.landing, f.entryFrom, f.entry = pv.ID, ch.LandingFrom, ch.Landing, ch.EntryFrom, ch.Entry
+		id, from, landing, entryFrom, entry = pv.ID, ch.LandingFrom, ch.Landing, ch.EntryFrom, ch.Entry
 		f.hadLink = ch.LandingFrom == ""
 		if f.hadLink {
 			f.linkKind = ch.LandingKind
 		}
 	} else {
-		ids, _ := u.chainSegments()
+		snap := u.snap.Peek()
+		ids, _ := chainSegments(snap)
 		for _, id := range ids {
-			if pv := u.providerView(id); pv.Kind == "subscription" {
-				f.entryFrom = id
+			if provByID(snap.Providers, id).Kind == "subscription" {
+				entryFrom = id
 				break
 			}
 		}
-		if f.entryFrom == "" && len(ids) > 0 {
-			f.entryFrom = ids[0]
+		if entryFrom == "" && len(ids) > 0 {
+			entryFrom = ids[0]
 		}
 	}
-	u.prov.chain = f
+	f.id = id
+	f.from.Set(from)
+	f.link.Set("")
+	f.landing.Set(landing)
+	f.entryFrom.Set(entryFrom)
+	f.entry.Set(entry)
+	f.err.Set("")
+	f.open.Set(true)
 }
 
-// providerView is the provider id as the snapshot has it.
+// providerView is the provider id as the snapshot has it; read in a
+// binding, it follows it.
 func (u *UI) providerView(id string) ProviderView {
-	for _, pv := range u.snap.Providers {
+	return provByID(u.snap.Get().Providers, id)
+}
+
+// provByID is the provider id of ps, the zero one if none is.
+func provByID(ps []ProviderView, id string) ProviderView {
+	for _, pv := range ps {
 		if pv.ID == id {
 			return pv
 		}
@@ -87,8 +106,7 @@ func (u *UI) providerView(id string) ProviderView {
 
 // provChainBtn is 复合节点…, which opens the dialog for a new one.
 func (u *UI) provChainBtn(p *pal) {
-	// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
-	button(p, i18n.T("创建复合节点…", "Create composite node…"), ctlPlain, ctlL).
+	button(p, i18n.T("创建复合节点…", "Create composite node…"), ctlPlain, ctlL).Key("chain-new").
 		Tooltip(i18n.T("先经过一个节点（入口），再从另一个节点（落地）出去", "Go through one node (the entry), then out by another (the landing)")).
 		OnClick(func() { u.provChainOpen(nil) })
 }
@@ -118,17 +136,18 @@ func provChainCell(p *pal, pv ProviderView, nodes []NodeView) {
 	})
 }
 
-// chainSelect is one of the dialog's selects: vals, read as words.
-func (u *UI) chainSelect(p *pal, key, label string, cur *string, vals, words []string) {
-	shown := "—"
-	if i := slices.Index(vals, *cur); i >= 0 {
-		shown = words[i]
+// chainSelect is one of the dialog's selects: vals, read as words, into
+// cur. A value of cur none of them shows as —.
+func chainSelect(p *pal, key, label string, cur *ui.Signal[string], vals, words []string) {
+	shown := func() string {
+		if i := slices.Index(vals, cur.Get()); i >= 0 {
+			return words[i]
+		}
+		return "—"
 	}
-	// TODO(mygo 1.0): selectBtn no longer takes a context: give the key to the element it makes with .Key
-	b := selectBtn(p, shown, ctlM, false).Label(label)
 	// The system's menu scrolls a subscription's many nodes itself.
-	var changed bool
-	b.Menu(func(m *ui.Menu) { radioItems(m, cur, vals, words, &changed) })
+	selectBtn(p, shown, ctlM, false).Key(key).Label(label).
+		Menu(func(m *ui.Menu) { radioItems(m, cur, vals, words) })
 }
 
 // chainNodeOpts are a provider's nodes for a select: their names in its
@@ -142,20 +161,22 @@ func chainNodeOpts(nodes []NodeView) (vals, words []string) {
 }
 
 // chainLandingKind is the kind of the landing the form has: the link's
-// scheme, or the chosen node's type.
+// scheme, or the chosen node's type. It follows the form.
 func chainLandingKind(f *chainForm, nodes map[string][]NodeView) string {
-	if f.from == "" {
-		if strings.TrimSpace(f.link) == "" && f.hadLink {
+	from, link := f.from.Get(), strings.TrimSpace(f.link.Get())
+	if from == "" {
+		if link == "" && f.hadLink {
 			return f.linkKind // the link it has stays
 		}
-		scheme, _, ok := strings.Cut(strings.TrimSpace(f.link), "://")
+		scheme, _, ok := strings.Cut(link, "://")
 		if !ok {
 			return ""
 		}
 		return strings.ToLower(scheme)
 	}
-	for _, n := range nodes[f.from] {
-		if display(n.Name) == f.landing {
+	landing := f.landing.Get()
+	for _, n := range nodes[from] {
+		if display(n.Name) == landing {
 			return strings.ToLower(n.Type)
 		}
 	}
@@ -164,18 +185,20 @@ func chainLandingKind(f *chainForm, nodes map[string][]NodeView) string {
 
 // chainNote is what the form says of UDP through its entry, "" for
 // nothing: a landing that goes by UDP alone needs an entry that carries
-// it, and through an entry that doesn't, UDP gets nowhere.
+// it, and through an entry that doesn't, UDP gets nowhere. It follows the
+// form, read in a binding.
 func chainNote(f *chainForm, nodes map[string][]NodeView) (string, bool) {
 	kind := chainLandingKind(f, nodes)
 	udpOnly := provider.AllUDP(kind)
-	if f.entry == "" {
+	entry := f.entry.Get()
+	if entry == "" {
 		if udpOnly {
 			return fmt.Sprintf(i18n.T("%s 落地只走 UDP：只在支持 UDP 的节点里选最快的", "A %s landing goes by UDP alone: the fastest is picked among the nodes that carry UDP"), kind), false
 		}
 		return "", false
 	}
-	for _, n := range nodes[f.entryFrom] {
-		if display(n.Name) != f.entry || n.UDP {
+	for _, n := range nodes[f.entryFrom.Get()] {
+		if display(n.Name) != entry || n.UDP {
 			continue
 		}
 		if udpOnly {
@@ -189,13 +212,18 @@ func chainNote(f *chainForm, nodes map[string][]NodeView) (string, bool) {
 // provChainDialog is the dialog that makes or changes a composite node.
 func (u *UI) provChainDialog(p *pal) {
 	f := &u.prov.chain
-	ids, nodes := u.chainSegments()
-	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep f.open in a *ui.Signal and pass it
-	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
-	ui.Modal(&f.open, func() {
+	ui.Dialog(f.open, func(panel ui.Element) {
+		panel.Key("chain")
+		// Made as it opens, of the providers there are then.
+		id := f.id
+		ids, nodes := chainSegments(u.snap.Peek())
+		names := make([]string, len(ids))
+		for i, id := range ids {
+			names[i] = ui.Untrack(func() string { return u.providerName(id) })
+		}
 		ui.Column().Style(s.Gap(14), s.Width(dialogW(420))).Children(func() {
 			title := i18n.T("新建复合节点", "New composite node")
-			if f.id != "" {
+			if id != "" {
 				title = i18n.T("修改复合节点", "Change composite node")
 			}
 			ui.Text(title).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink))
@@ -206,127 +234,136 @@ func (u *UI) provChainDialog(p *pal) {
 			section := func(name string) {
 				ui.Text(name).Style(s.FontSize(11), s.FontWeight(700), s.LetterSpacing(.6), s.TextColor(p.mute), s.Margin(4, 0, -6, 0))
 			}
-			names := make([]string, len(ids))
-			for i, id := range ids {
-				names[i] = u.providerName(id)
-			}
 
 			section(i18n.T("落地", "LANDING"))
-			u.chainSelect(p, "chain-from", i18n.T("落地从哪来", "Where the landing comes from"), &f.from,
+			chainSelect(p, "chain-from", i18n.T("落地从哪来", "Where the landing comes from"), f.from,
 				append([]string{""}, ids...), append([]string{i18n.T("粘贴一条节点链接", "Paste a node link")}, names...))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if f.from == "" {
-				hint := i18n.T("落地节点的链接：ss://、vmess://、trojan://、hysteria2:// …", "The landing node's link: ss://, vmess://, trojan://, hysteria2:// …")
-				if f.hadLink {
-					hint = i18n.T("留空就用原来的链接", "Leave it empty to keep the link it has")
+			// A provider chosen for the landing starts at its first node.
+			ui.Watch(f.from.Get, func(from, _ string) {
+				vals, _ := chainNodeOpts(nodes[from])
+				if from != "" && !slices.Contains(vals, f.landing.Peek()) && len(vals) > 0 {
+					f.landing.Set(vals[0])
 				}
-				// TODO(mygo 1.0): ui.TextAreaBase takes a signal in 1.0, not a pointer: keep f.link in a *ui.Signal and pass it
-				in := ui.TextAreaBase(&f.link).Lines(1, 3).Placeholder(hint).Key("chain-link").Label(i18n.T("落地节点链接", "Landing node link")).
-					Style(s.Padding(8, 10), s.Radius(p.r(ctlR)), s.Background(p.card), s.BorderWidth(1), s.BorderColor(p.hair), s.FontSize(ctlFont)).FocusRing(false)
-				fieldState(in, p, in.Focused())
-			} else {
-				vals, words := chainNodeOpts(nodes[f.from])
-				if !slices.Contains(vals, f.landing) && len(vals) > 0 {
-					f.landing = vals[0]
+			})
+			ui.DynamicOn(f.from.Get, func(from string) {
+				if from == "" {
+					hint := i18n.T("落地节点的链接：ss://、vmess://、trojan://、hysteria2:// …", "The landing node's link: ss://, vmess://, trojan://, hysteria2:// …")
+					if f.hadLink {
+						hint = i18n.T("留空就用原来的链接", "Leave it empty to keep the link it has")
+					}
+					in := ui.TextAreaBase(f.link).Lines(1, 3).Placeholder(hint).Key("chain-link").Label(i18n.T("落地节点链接", "Landing node link")).
+						Style(s.Padding(8, 10), s.Radius(p.r(ctlR)), s.Background(p.card), s.BorderWidth(1), s.BorderColor(p.hair), s.FontSize(ctlFont)).FocusRing(false)
+					fieldState(in, p)
+					return
 				}
-				u.chainSelect(p, "chain-landing", i18n.T("落地节点", "Landing node"), &f.landing, vals, words)
-			}
+				vals, words := chainNodeOpts(nodes[from])
+				chainSelect(p, "chain-landing", i18n.T("落地节点", "Landing node"), f.landing, vals, words)
+			})
 
 			section(i18n.T("入口", "ENTRY"))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(ids) == 0 {
 				ui.Text(i18n.T("还没有可以当入口的节点：先添加一个订阅", "No node to be the entry yet: add a subscription first")).Style(s.FontSize(12), s.TextColor(p.warn))
 			} else {
-				if !slices.Contains(ids, f.entryFrom) {
-					f.entryFrom, f.entry = ids[0], ""
-				}
-				before := f.entryFrom
-				u.chainSelect(p, "chain-entry-from", i18n.T("入口在哪个提供商", "The entry's provider"), &f.entryFrom, ids, names)
-				if f.entryFrom != before {
-					f.entry = ""
-				}
-				vals, words := chainNodeOpts(nodes[f.entryFrom])
-				if f.entry != "" && !slices.Contains(vals, f.entry) {
-					f.entry = ""
-				}
-				u.chainSelect(p, "chain-entry", i18n.T("入口节点", "Entry node"), &f.entry,
-					append([]string{""}, vals...), append([]string{i18n.T("自动选最快的节点（推荐）", "The fastest node, picked by itself (recommended)")}, words...))
+				chainSelect(p, "chain-entry-from", i18n.T("入口在哪个提供商", "The entry's provider"), f.entryFrom, ids, names)
+				// Another provider for the entry starts at its fastest; an
+				// entry that is gone is too.
+				opened := true
+				ui.Watch(f.entryFrom.Get, func(from, _ string) {
+					if !slices.Contains(ids, from) {
+						opened = false
+						f.entryFrom.Set(ids[0])
+						f.entry.Set("")
+						return
+					}
+					vals, _ := chainNodeOpts(nodes[from])
+					if e := f.entry.Peek(); !opened || e != "" && !slices.Contains(vals, e) {
+						f.entry.Set("")
+					}
+					opened = false
+				})
+				ui.DynamicOn(f.entryFrom.Get, func(from string) {
+					vals, words := chainNodeOpts(nodes[from])
+					chainSelect(p, "chain-entry", i18n.T("入口节点", "Entry node"), f.entry,
+						append([]string{""}, vals...), append([]string{i18n.T("自动选最快的节点（推荐）", "The fastest node, picked by itself (recommended)")}, words...))
+				})
 			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if note, bad := chainNote(f, nodes); note != "" {
+			type noted struct {
+				note string
+				bad  bool
+			}
+			ui.DynamicOn(func() noted { n, bad := chainNote(f, nodes); return noted{n, bad} }, func(n noted) {
+				if n.note == "" {
+					return
+				}
 				col := p.mute
-				if bad {
+				if n.bad {
 					col = p.warn
 				}
-				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(note).Style(s.FontSize(12), s.TextColor(col))
-			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if f.err != "" {
-				ui.Text(f.err).Style(s.FontSize(12), s.TextColor(p.signal))
-			}
+				ui.Text(n.note).Style(s.FontSize(12), s.TextColor(col))
+			})
+			ui.Show(func() bool { return f.err.Get() != "" }, func() {
+				ui.Text(f.err.Get).Style(s.FontSize(12), s.TextColor(p.signal))
+			})
 
-			busy := u.pending("add") || f.id != "" && u.pending("provider:"+f.id)
+			busy := func() bool { return u.pending("add") || id != "" && u.pending("provider:"+id) }
 			ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0)).Children(func() {
 				ui.Box().Style(s.Grow(1))
-				// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
-				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).OnClick(func() { f.open = false })
+				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("chain-cancel").OnClick(func() { f.open.Set(false) })
 				label := i18n.T("创建", "Create")
-				if f.id != "" {
+				if id != "" {
 					label = i18n.T("保存", "Save")
 				}
-				b := ui.ButtonBase().Key("chain-ok").Label(label)
-				fg := ctlFrame(b, p, ctlPrimary, ctlM)
-				switch {
-				case busy:
-					b.Disabled(true).DimDisabled(false).Busy(true)
-				case len(ids) == 0:
-					fg = ctlOff(b, p)
-				}
-				b.OnClick(func() {
-					if len(ids) > 0 && !busy {
-						u.provChainSubmit()
+				ui.DynamicOn(busy, func(busy bool) {
+					b := ui.ButtonBase().Key("chain-ok").Label(label)
+					fg := ctlFrame(b, p, ctlPrimary, ctlM)
+					switch {
+					case busy:
+						b.Disabled(true).DimDisabled(false).Busy(true)
+					case len(ids) == 0:
+						fg = ctlOff(b, p)
 					}
-				}).Children(func() {
-					// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					shimmer(ctlWord(p, label, fg, 600), busy, p).Style(s.TextColor(fg))
+					b.OnClick(func() {
+						if len(ids) > 0 && !busy {
+							u.provChainSubmit()
+						}
+					}).Children(func() { shimmer(ctlWord(p, label, fg, 600), busy, p) })
 				})
 			})
 		})
-	}).Key("chain")
-
+	})
 }
 
 // provChainSubmit makes or changes the composite node the dialog has.
 func (u *UI) provChainSubmit() {
-	f := u.prov.chain
-	ch := provider.Chain{LandingFrom: f.from, EntryFrom: f.entryFrom, Entry: f.entry}
-	if f.from != "" {
-		ch.Landing = f.landing
+	f := &u.prov.chain
+	ch := provider.Chain{LandingFrom: f.from.Peek(), EntryFrom: f.entryFrom.Peek(), Entry: f.entry.Peek()}
+	if ch.LandingFrom != "" {
+		ch.Landing = f.landing.Peek()
 	}
+	id, link := f.id, f.link.Peek()
 	if u.app == nil {
 		return
 	}
 	go func() {
-		var id string
 		var err error
-		if f.id == "" {
+		if id == "" {
 			var pv ProviderView
-			pv, err = u.app.addComposite(ch, f.link)
+			pv, err = u.app.addComposite(ch, link)
 			id = pv.ID
 		} else {
-			id, err = f.id, u.app.editComposite(f.id, ch, f.link)
+			err = u.app.editComposite(id, ch, link)
 		}
 		if u.win == nil {
 			return
 		}
 		u.win.Update(func() {
 			if err != nil {
-				u.prov.chain.err = err.Error()
+				f.err.Set(err.Error())
 				return
 			}
-			u.prov.chain = chainForm{}
-			u.prov.open = id
+			f.open.Set(false)
+			f.link.Set("") // a link may hold a password: keep it no longer
+			u.prov.open.Set(id)
 		})
 	}()
 }

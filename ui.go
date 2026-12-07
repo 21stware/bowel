@@ -116,6 +116,7 @@ func newUI(a *App) *UI {
 		near:      newNearbyUI(),
 		link:      newLinkAsk(),
 		nearLink:  newNearbyLinkAsk(),
+		prov:      newProvidersUI(),
 	}
 	u.routes = newRoutesUI(u)
 	return u
@@ -694,7 +695,7 @@ func (u *UI) shortcuts() {
 		}
 		if s := strings.TrimSpace(c.Clipboard().Text()); strings.Contains(s, "://") || strings.Contains(s, "proxies:") {
 			u.page.Set("providers")
-			u.prov.input, u.prov.focus = s, true
+			u.provFill(s)
 		}
 	}))
 }

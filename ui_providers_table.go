@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // A provider's nodes: a table to filter by keywords, state and region, to
@@ -9,8 +7,12 @@ package main
 
 import (
 	"fmt"
+	"maps"
+	"reflect"
 	"slices"
 	"strings"
+
+	"github.com/egoist/mygo/style"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -55,7 +57,7 @@ func provStateColor(p *pal, st string) s.Color {
 	case stUntested:
 		return p.hair
 	}
-	return s.Color{}
+	return s.Transparent
 }
 
 // provSlowMs is the delay from which a node is slow.
@@ -145,10 +147,11 @@ type provNode struct {
 func provCC(n NodeView) string { return countryCode(nodeFlag(n)) }
 
 // provRowsOf are provider pv's nodes and those taken out of use, as rows.
+// It follows the route tested and the routes, read in a memo.
 func (u *UI) provRowsOf(pv ProviderView, nodes []NodeView) []provNode {
-	tid := u.prov.tid
+	tid := u.prov.tid.Get()
 	use := map[string]int{}
-	for _, r := range u.snap.Routes {
+	for _, r := range u.snap.Get().Routes {
 		if r.Node != "" {
 			use[r.Node]++
 		}
@@ -191,28 +194,30 @@ func provMatches(r provNode, ws []string) bool {
 	return false
 }
 
-// provShown are the rows the filters let through, sorted and grouped.
+// provShown are the rows the filters let through, sorted and grouped. It
+// follows the filters, the sort and the grouping, read in a memo.
 func (u *UI) provShown(rows []provNode) []provNode {
 	pr := &u.prov
-	ws := provKeywords(pr.q)
+	ws := provKeywords(pr.q.Get())
+	states, regions, group := pr.states.Get(), pr.regions.Get(), pr.group.Get()
 	var out []provNode
 	for _, r := range rows {
-		if (len(pr.states) == 0 || pr.states[r.st]) && (len(pr.regions) == 0 || pr.regions[r.cc]) && provMatches(r, ws) {
+		if (len(states) == 0 || states[r.st]) && (len(regions) == 0 || regions[r.cc]) && provMatches(r, ws) {
 			out = append(out, r)
 		}
 	}
-	if cmp := provSorts[pr.sortCol]; cmp != nil {
-		slices.SortStableFunc(out, func(a, b provNode) int { return cmp(a, b) * pr.sortDir })
+	if cmp, dir := provSorts[pr.sortCol.Get()], pr.sortDir.Get(); cmp != nil {
+		slices.SortStableFunc(out, func(a, b provNode) int { return cmp(a, b) * dir })
 	}
-	if pr.drawn != "" {
+	if group != "" {
 		at := map[string]int{}
 		for _, r := range out {
-			if k := provGroupKey(pr.drawn, r); !has(at, k) {
+			if k := provGroupKey(group, r); !has(at, k) {
 				at[k] = len(at)
 			}
 		}
 		order := func(k string) int {
-			if pr.drawn == "ms" {
+			if group == "ms" {
 				return int(k[0])
 			}
 			if k == "~off" {
@@ -221,7 +226,7 @@ func (u *UI) provShown(rows []provNode) []provNode {
 			return at[k]
 		}
 		slices.SortStableFunc(out, func(a, b provNode) int {
-			return order(provGroupKey(pr.drawn, a)) - order(provGroupKey(pr.drawn, b))
+			return order(provGroupKey(group, a)) - order(provGroupKey(group, b))
 		})
 	}
 	return out
@@ -354,159 +359,250 @@ func provCols(cells ...func()) {
 	for i, cell := range cells {
 		e := ui.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0))
 		if provColW[i] > 0 {
-			// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-			e.Width(provColW[i]).Shrink(0)
+			e.Style(s.Width(provColW[i]), s.Shrink(0))
 		} else {
-			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Basis is an attribute now: put s.Basis(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-			e.Grow(provColGrow[i]).Basis(0).MinWidth(provColMin[i])
+			e.Style(s.Grow(provColGrow[i]), s.Basis(0), s.MinWidth(provColMin[i]))
 		}
 		if i == 5 || i == 6 {
-			// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
-			e.Justify(s.End)
+			e.Style(s.Justify(s.End))
 		}
 		e.Children(cell)
 	}
 }
 
-// provTable is the filters, the head and the rows.
-func (u *UI) provTable(p *pal, pv ProviderView, nodes []NodeView) {
-	pr := &u.prov
-	// The grouping this build draws with, read once: a choice from 分组
-	// lands while the frame builds, after the rows below were sorted, and
-	// takes effect in the next pass.
-	pr.drawn = pr.group
-	rows := u.provRowsOf(pv, nodes)
-	shown := u.provShown(rows)
-	ws := provKeywords(pr.q)
-	var counts provCount
-	regions := map[string]int{}
-	var regionOrder []string
-	for _, r := range rows {
-		if (len(pr.regions) == 0 || pr.regions[r.cc]) && provMatches(r, ws) {
-			counts.add(r.st)
-		}
-		if !r.hidden {
-			if _, ok := regions[r.cc]; !ok {
-				regionOrder = append(regionOrder, r.cc)
-			}
-			regions[r.cc]++
-		}
+// provTableItem is a line of the table: a group's head (head, with its
+// members), or a node.
+type provTableItem struct {
+	head    bool
+	group   string // the grouping, "" none
+	key     string // the group's key, of the head and of a node in it
+	members []provNode
+	r       provNode
+}
+
+func (it provTableItem) id() string {
+	if it.head {
+		return "g:" + it.key
 	}
-	slices.SortStableFunc(regionOrder, func(a, b string) int { return regions[b] - regions[a] })
+	return it.r.n.Name
+}
+
+// provTableItems are the lines shown rows make, grouped by group with the
+// groups shut folded.
+func provTableItems(shown []provNode, group string, shut map[string]bool) []provTableItem {
+	var out []provTableItem
+	last := "\x00"
+	for i, r := range shown {
+		k := ""
+		if group != "" {
+			if k = provGroupKey(group, r); k != last {
+				last = k
+				var members []provNode
+				for _, o := range shown[i:] {
+					if provGroupKey(group, o) == k {
+						members = append(members, o)
+					}
+				}
+				out = append(out, provTableItem{head: true, group: group, key: k, members: members})
+			}
+			if shut[group+":"+k] {
+				continue
+			}
+		}
+		out = append(out, provTableItem{group: group, key: k, r: r})
+	}
+	return out
+}
+
+// provTableOf is what the table shows of the source cur: its rows, and those
+// the filters let through, sorted, in lines.
+type provTableOf struct {
+	rows, shown *ui.Memo[[]provNode]
+	items       *ui.Memo[[]provTableItem]
+}
+
+func provSame[T any](a, b T) bool { return reflect.DeepEqual(a, b) }
+
+func (u *UI) provTableOf(cur *ui.Memo[ProviderView]) provTableOf {
+	pr := &u.prov
+	nodes := ui.NewMemoFunc(func() []NodeView { return u.provNodesOf(cur.Get().ID) }, provSame)
+	rows := ui.NewMemoFunc(func() []provNode { return u.provRowsOf(cur.Get(), nodes.Get()) }, provSame)
+	shown := ui.NewMemoFunc(func() []provNode { return u.provShown(rows.Get()) }, provSame)
+	items := ui.NewMemoFunc(func() []provTableItem { return provTableItems(shown.Get(), pr.group.Get(), pr.shut.Get()) }, provSame)
+	return provTableOf{rows, shown, items}
+}
+
+// provFilterMulti are the states' and the regions' multi-selects over rows:
+// each option with how many of the rows the other filters let through
+// have it.
+func (u *UI) provFilterMulti(p *pal, rows *ui.Memo[[]provNode]) {
+	pr := &u.prov
+	counted := func() (counts provCount, regions map[string]int, order []string) {
+		ws := provKeywords(pr.q.Get())
+		sel := pr.regions.Get()
+		regions = map[string]int{}
+		for _, r := range rows.Get() {
+			if (len(sel) == 0 || sel[r.cc]) && provMatches(r, ws) {
+				counts.add(r.st)
+			}
+			if !r.hidden {
+				if _, ok := regions[r.cc]; !ok {
+					order = append(order, r.cc)
+				}
+				regions[r.cc]++
+			}
+		}
+		slices.SortStableFunc(order, func(a, b string) int { return regions[b] - regions[a] })
+		return
+	}
+	stOpts := func() []provOpt {
+		counts, _, _ := counted()
+		var out []provOpt
+		for _, st := range provStates {
+			if st == stUntested && counts.untested == 0 && !pr.states.Get()[st] {
+				continue
+			}
+			out = append(out, provOpt{key: st, word: provStateWord(st), count: counts.of(st), mark: func() { provDot(p, st) }})
+		}
+		return out
+	}
+	total := func() int { counts, _, _ := counted(); return counts.total() + counts.off }
+	u.provMulti(p, "states", i18n.T("全部状态", "All states"), total, pr.stOpen, pr.states, stOpts)
+	ui.Show(func() bool { _, _, order := counted(); return len(order) > 1 }, func() {
+		rgOpts := func() []provOpt {
+			_, regions, order := counted()
+			var out []provOpt
+			for _, cc := range order {
+				out = append(out, provOpt{key: cc, word: provRegionName(cc), count: regions[cc], mark: func() { flagBadge(p, provFlagOf(cc), 14) }})
+			}
+			return out
+		}
+		u.provMulti(p, "regions", i18n.T("全部地区", "All regions"), func() int { return -1 }, pr.regOpen, pr.regions, rgOpts)
+	})
+}
+
+// provTable is the filters, the head and the rows.
+func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
+	pr := &u.prov
+	tab := u.provTableOf(cur)
 
 	// The filters, and the grouping, on one line.
 	ui.Row().Key("filters").Style(s.Gap(8), s.Padding(10, 26, 8, 26), s.Align(s.Center)).Children(func() {
-		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep pr.q in a *ui.Signal and pass it
-		in := ctlField(ui.TextInput(&pr.q).Placeholder(i18n.T("关键字，多个用逗号分开", "Keywords, separated by commas")).Key("q").
-			Label(i18n.T("筛选节点", "Filter nodes")), p, ctlM).Style(s.Width(210))
-		// TODO(mygo 1.0): an element's shortcuts are .OnShortcut(mods, key, fn) in 1.0, or .OnKey(func(ev ui.KeyEvent) bool { … }) returning whether it took the key; window-wide, ui.Shortcut(mods, key, fn)
-		if in.Shortcut(0, ui.KeyEscape) && pr.q != "" {
-			pr.q = ""
-		}
-		var stOpts []provOpt
-		for _, st := range provStates {
-			if st == stUntested && counts.untested == 0 && !pr.states[st] {
-				continue
-			}
-			stOpts = append(stOpts, provOpt{key: st, word: provStateWord(st), count: counts.of(st), mark: func() { provDot(p, st) }})
-		}
-		u.provMulti(p, "states", i18n.T("全部状态", "All states"), counts.total()+counts.off, &pr.stOpen, &pr.states, stOpts)
-		if len(regionOrder) > 1 {
-			var rgOpts []provOpt
-			for _, cc := range regionOrder {
-				rgOpts = append(rgOpts, provOpt{key: cc, word: provRegionName(cc), count: regions[cc], mark: func() { flagBadge(p, provFlagOf(cc), 14) }})
-			}
-			u.provMulti(p, "regions", i18n.T("全部地区", "All regions"), -1, &pr.regOpen, &pr.regions, rgOpts)
-		}
-		if len(pr.states) > 0 || len(pr.regions) > 0 || pr.q != "" {
-			// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
-			link(p, i18n.T("清除", "Clear"), func() { pr.states, pr.regions, pr.q = nil, nil, "" })
-		}
+		ctlField(ui.TextInput(pr.q).Placeholder(i18n.T("关键字，多个用逗号分开", "Keywords, separated by commas")).Key("q").
+			Label(i18n.T("筛选节点", "Filter nodes")), p, ctlM).Style(s.Width(210)).
+			OnShortcut(0, ui.KeyEscape, func() { pr.q.Set("") })
+		u.provFilterMulti(p, tab.rows)
+		ui.Show(func() bool { return len(pr.states.Get()) > 0 || len(pr.regions.Get()) > 0 || pr.q.Get() != "" }, func() {
+			link(p, i18n.T("清除", "Clear"), func() {
+				pr.states.Set(nil)
+				pr.regions.Set(nil)
+				pr.q.Set("")
+			})
+		})
 		ui.Spacer()
 		ui.Text(i18n.T("分组方式", "Group by")).Style(s.FontSize(12), s.TextColor(p.mute), s.NoWrap(true))
 		u.provGroupSelect(p)
 	})
 
 	// The head: a tick for all, and columns to sort by.
-	head := func(col, label string, end bool) func() {
-		return func() {
-			on := pr.sortCol == col
-			// A click orders by the column, a second reverses it, a
-			// third goes back to the source's order.
-			tableSortHead(p, "h:"+col, label, on, pr.sortDir > 0, true, end, func() {
-				switch {
-				case !on:
-					pr.sortCol, pr.sortDir = col, 1
-				case pr.sortDir > 0:
-					pr.sortDir = -1
-				default:
-					pr.sortCol, pr.sortDir = "", 0
-				}
-			}).Style(s.Grow(1))
-		}
-	}
-	delayHead := i18n.T("延迟", "Delay")
-	if pr.tid != "" {
-		delayHead = u.route(pr.tid).Name
+	type sorted struct {
+		col   string
+		up    bool
+		delay string
 	}
 	tableHeadRule(ui.Row().Key("head").Style(s.Gap(12), s.Margin(0, 26), s.Padding(tableHeadTop, 4, tableHeadBottom, 4)), p).Children(func() {
-		provCols(
-			func() { u.provManyCheck(p, "all", shown) },
-			head("name", i18n.T("节点", "Node"), false), head("place", i18n.T("出口位置", "Exit location"), false), head("proto", i18n.T("协议", "Protocol"), false),
-			head("hist", i18n.T("最近 12 次", "Last 12"), false), head("ping", "Ping", true), head("delay", delayHead, true), head("use", i18n.T("正在用", "In use by"), false))
+		ui.DynamicOn(func() sorted {
+			delay := i18n.T("延迟", "Delay")
+			if tid := pr.tid.Get(); tid != "" {
+				delay = u.route(tid).Name
+			}
+			return sorted{pr.sortCol.Get(), pr.sortDir.Get() > 0, delay}
+		}, func(st sorted) {
+			head := func(col, label string, end bool) func() {
+				return func() {
+					on := st.col == col
+					// A click orders by the column, a second reverses it, a
+					// third goes back to the source's order.
+					tableSortHead(p, "h:"+col, label, on, st.up, true, end, func() { u.provSortBy(col) }).Style(s.Grow(1))
+				}
+			}
+			provCols(
+				func() { u.provManyCheck(p, "all", tab.shown.Get) },
+				head("name", i18n.T("节点", "Node"), false), head("place", i18n.T("出口位置", "Exit location"), false), head("proto", i18n.T("协议", "Protocol"), false),
+				head("hist", i18n.T("最近 12 次", "Last 12"), false), head("ping", "Ping", true), head("delay", st.delay, true), head("use", i18n.T("正在用", "In use by"), false))
+		})
 	})
 
-	list := ui.ScrollView().Key("rows").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(0, 26, 18, 26))
-	pr.view = list.Bounds()
-	list.Children(func() {
-		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		switch {
-		case len(rows) == 0:
-			msg := i18n.T("这个来源还没有节点。", "This source has no nodes yet.")
-			if !pv.Enabled {
-				msg = i18n.T("已停用：启用后它的节点会出现在这里。", "Disabled: enable it and its nodes show up here.")
-			} else if pv.Error != "" {
-				msg = i18n.T("没有拿到节点：", "Couldn't get nodes: ") + pv.Error
+	ui.ScrollView().Key("rows").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(0, 26, 18, 26)).Children(func() {
+		ui.DynamicOn(func() string { return provTableMsg(cur.Get(), len(tab.rows.Get()), len(tab.shown.Get())) }, func(msg string) {
+			if msg != "" {
+				ui.Text(msg).Style(s.FontSize(12), s.TextColor(p.mute), s.Padding(10, 4))
 			}
-			ui.Text(msg).Style(s.FontSize(12), s.TextColor(p.mute), s.Padding(10, 4))
-		case len(shown) == 0:
-			ui.Text(i18n.T("没有符合条件的节点。", "No node matches.")).Style(s.FontSize(12), s.TextColor(p.mute), s.Padding(10, 4))
-		}
-		last := "\x00"
-		for i, r := range shown {
-			if pr.drawn != "" {
-				if k := provGroupKey(pr.drawn, r); k != last {
-					last = k
-					var members []provNode
-					for _, o := range shown[i:] {
-						if provGroupKey(pr.drawn, o) == k {
-							members = append(members, o)
-						}
-					}
-					u.provGroupRow(p, k, members)
-				}
-				if pr.shut[pr.drawn+":"+last] {
-					continue
-				}
+		})
+		ui.For(tab.items, provTableItem.id, func(it provTableItem) {
+			if it.head {
+				u.provGroupRow(p, it.group, it.key, it.members)
+				return
 			}
-			u.provNodeRow(p, pv, r)
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if more := pv.Nodes - len(nodes); more > 0 && len(nodes) > 0 && len(shown) > 0 {
+			u.provNodeRow(p, it.r, it.group)
+		})
+		ui.DynamicOn(func() int { return provTableMore(cur.Get(), len(tab.rows.Get()), len(tab.shown.Get())) }, func(more int) {
+			if more == 0 {
+				return
+			}
 			ui.Row().Key("more").Style(s.Gap(12), s.Padding(7, 4), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 				ui.Box().Style(s.Width(18))
 				ui.Textf(i18n.T("还有 %d 个节点…", "%d more nodes…"), more).Style(s.FontSize(12), s.TextColor(p.mute))
 			})
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if len(rows) > 0 {
+		})
+		ui.Show(func() bool { return len(tab.rows.Get()) > 0 }, func() {
 			ui.Textf(i18n.T("慢或不稳：延迟 %d ms 以上，或最近 12 次里失败 3 次以上。取消勾选的节点不再使用：路由组不会选它，订阅更新后仍保持，也不再测速。", "Slow or unsteady: %d ms or more, or 3 failures in the last 12. An unticked node is not in use: route groups don't pick it, it stays so when the subscription updates, and it isn't tested."), provSlowMs).Key("note").
 				Style(s.FontSize(11.5), s.LineHeight(1.5), s.TextColor(p.mute), s.Padding(10, 4, 0, 4))
-		}
+		})
 	})
+}
+
+// provTableMsg is what the table says in place of rows of pv: why it has
+// none (rows), or that none matches (shown); "" when it has some.
+func provTableMsg(pv ProviderView, rows, shown int) string {
+	switch {
+	case rows == 0 && !pv.Enabled:
+		return i18n.T("已停用：启用后它的节点会出现在这里。", "Disabled: enable it and its nodes show up here.")
+	case rows == 0 && pv.Error != "":
+		return i18n.T("没有拿到节点：", "Couldn't get nodes: ") + pv.Error
+	case rows == 0:
+		return i18n.T("这个来源还没有节点。", "This source has no nodes yet.")
+	case shown == 0:
+		return i18n.T("没有符合条件的节点。", "No node matches.")
+	}
+	return ""
+}
+
+// provTableMore is how many nodes pv has that the snapshot leaves out, to
+// say under its rows; 0 for none to say.
+func provTableMore(pv ProviderView, rows, shown int) int {
+	nodes := rows - len(pv.Hidden)
+	if more := pv.Nodes - nodes; more > 0 && nodes > 0 && shown > 0 {
+		return more
+	}
+	return 0
+}
+
+// provSortBy is a press on column col's head: it orders the rows by the
+// column, a second press reverses it, a third goes back to the source's
+// order.
+func (u *UI) provSortBy(col string) {
+	pr := &u.prov
+	switch {
+	case pr.sortCol.Peek() != col:
+		pr.sortCol.Set(col)
+		pr.sortDir.Set(1)
+	case pr.sortDir.Peek() > 0:
+		pr.sortDir.Set(-1)
+	default:
+		pr.sortCol.Set("")
+		pr.sortDir.Set(0)
+	}
 }
 
 // provFlagOf is the flag emoji of country cc.
@@ -521,11 +617,9 @@ func provFlagOf(cc string) string {
 func provDot(p *pal, st string) ui.Element {
 	d := ui.Box().Style(s.Width(7), s.Height(7), s.Radius(p.r(4)), s.NoShrink(true))
 	if st == stOff {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-		return d.Border(1.5, p.faint)
+		return d.Style(s.BorderWidth(1.5), s.BorderColor(p.faint))
 	}
-	// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-	return d.Background(provStateColor(p, st))
+	return d.Style(s.Background(provStateColor(p, st)))
 }
 
 // provOpt is an option of a multi-select.
@@ -536,51 +630,72 @@ type provOpt struct {
 }
 
 // provMulti is a multi-select: a button naming what is picked, opening a
-// list to tick. Nothing picked means all, every box ticked.
-func (u *UI) provMulti(p *pal, key, allWord string, total int, open *bool, sel *map[string]bool, opts []provOpt) {
-	var picked []provOpt
-	for _, o := range opts {
-		if (*sel)[o.key] {
-			picked = append(picked, o)
-		}
-	}
-	all := make([]string, len(opts))
-	for i, o := range opts {
-		all[i] = o.key
-	}
-	b := ui.ButtonBase().Key(key).Label(allWord).Expanded(*open)
-	ctlFrame(b, p, ctlPlain, ctlM)
-	// TODO(mygo 1.0): .PaddingRight is an attribute now: put s.PaddingRight(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-	// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-	b.Shrink(1).MinWidth(0).PaddingRight(ctlPadX(ctlM) - 2)
-	fs := float32(ctlFont)
-	switch {
-	case onPhone(): // a finger's height, as the page's other controls (provPhoneH)
-		edge, ew := p.hair, float32(1)
-		if len(picked) > 0 {
-			edge, ew = p.ink, 1.5
-		} else if *open {
-			edge = p.ink
-		}
-		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		touchFace(b.Background(s.Color{}).Border(0, s.Color{}), provChipH, p.card, edge, ew, p.r(9999)).Style(s.Padding(0, 12), s.NoShrink(true))
-		fs = 14
-	case len(picked) > 0:
-		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-		b.Border(1.5, p.ink)
-	case *open:
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		b.BorderColor(p.mute)
-	}
-	b.OnClick(func() { *open = !*open }).Children(func() {
-		if len(picked) == 0 {
-			ui.Text(allWord).Style(s.FontSize(fs), s.TextColor(p.ink), s.NoWrap(true))
-			if total >= 0 {
-				ui.Text(fmt.Sprint(total)).Style(s.FontSize(fs), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
+// list to tick. Nothing picked means all, every box ticked. total, how
+// many there are in all (-1 for none to say), and opts follow what they
+// read.
+func (u *UI) provMulti(p *pal, key, allWord string, total func() int, open *ui.Signal[bool], sel *ui.Signal[map[string]bool], opts func() []provOpt) {
+	picked := func() []provOpt {
+		var out []provOpt
+		set := sel.Get()
+		for _, o := range opts() {
+			if set[o.key] {
+				out = append(out, o)
 			}
-		} else {
+		}
+		return out
+	}
+	some := func() bool { return len(sel.Get()) > 0 }
+	phone := ui.Untrack(onPhone)
+	b := ui.ButtonBase().Key(key).Label(allWord).Expanded(open.Get)
+	ctlFrame(b, p, ctlPlain, ctlM)
+	b.Style(s.Shrink(1), s.MinWidth(0), s.PaddingRight(ctlPadX(ctlM)-2))
+	fs := float32(ctlFont)
+	if phone { // a finger's height, as the page's other controls (provPhoneH)
+		b.Style(s.Background(s.Transparent), s.BorderWidth(0), s.Padding(0, 12), s.NoShrink(true))
+		edge := func() style.Color {
+			if some() || open.Get() {
+				return p.ink
+			}
+			return p.hair
+		}
+		ew := func() float32 {
+			if some() {
+				return 1.5
+			}
+			return 1
+		}
+		ui.Watch(func() [2]bool { return [2]bool{some(), open.Get()} }, func(_, _ [2]bool) { b.Repaint() })
+		b.Draw(func(pt *ui.Painter, r ui.Rect) {
+			f := ui.Rect{X: r.X, Y: r.Y + (r.H-provChipH)/2, W: r.W, H: provChipH}
+			rad := min(p.r(9999), provChipH/2)
+			pt.Fill(f, p.card, rad)
+			pt.Border(f, ui.Untrack(edge), ui.Untrack(ew), rad)
+		})
+		b.Style(s.Height(ctlTouch))
+		fs = 14
+	} else {
+		b.Style(s.When(open.Get, s.BorderColor(p.mute)), s.When(some, s.BorderWidth(1.5), s.BorderColor(p.ink)))
+	}
+	var sheet *bool // on a phone, the sheet's
+	if phone {
+		sheet = phoneSheetOpen("multi:" + key)
+	}
+	b.OnClick(func() {
+		if sheet != nil {
+			*sheet = true
+			return
+		}
+		open.Set(!open.Peek())
+	}).Children(func() {
+		ui.Dynamic(func() {
+			picked := picked()
+			if len(picked) == 0 {
+				ui.Text(allWord).Style(s.FontSize(fs), s.TextColor(p.ink), s.NoWrap(true))
+				if n := total(); n >= 0 {
+					ui.Text(fmt.Sprint(n)).Style(s.FontSize(fs), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
+				}
+				return
+			}
 			words := make([]string, len(picked))
 			for i, o := range picked {
 				if i < 4 {
@@ -589,57 +704,46 @@ func (u *UI) provMulti(p *pal, key, allWord string, total int, open *bool, sel *
 				words[i] = o.word
 			}
 			ui.Text(strings.Join(words, i18n.T("、", ", "))).Style(s.FontSize(fs), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MaxWidth(170))
-		}
-		chevron(p.mute, *open)
+		})
+		chevron(p.mute, open.Get)
 	})
-	if onPhone() { // a sheet of boxes to tick, applied on 确定
-		provMultiSheet(p, key, open, sel, opts)
+	if phone { // a sheet of boxes to tick, applied on 确定
+		provMultiSheet(p, key, sheet, sel, opts)
 		return
 	}
 	ui.PopoverBase(b, open, func(panel ui.Element) {
-		panel.AttachTo(b, s.AnchorBottomStart, s.AnchorTopStart).Margin(4, 0, 0, 0).Padding(4).Radius(p.r(10)).
-			Background(p.sheet).Border(1, p.hair).Shadow(0, 8, 24, 0, s.RGBA(0, 0, 0, .14)).Width(230)
+		panel.Key(key+"-pop").Style(s.Padding(4), s.Radius(p.r(10)), s.Background(p.sheet), s.BorderWidth(1), s.BorderColor(p.hair),
+			s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: s.RGBA(0, 0, 0, .14)}), s.Width(230))
 		ui.ScrollView().Key(key + "-opts").Style(s.MaxHeight(320)).Children(func() {
-			for _, o := range opts {
-				it := ui.ButtonBase().Key("o:"+o.key).Style(s.Direction(s.Horizontal), s.Gap(9), s.Align(s.Center), s.Padding(6, 8), s.Radius(p.r(6))).Label(o.word)
-				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-				if it.Hovered() {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					it.Background(p.hover)
+			ui.Dynamic(func() {
+				opts, set := opts(), sel.Get()
+				all := make([]string, len(opts))
+				for i, o := range opts {
+					all[i] = o.key
 				}
-				k := o.key
-				it.OnClick(func() { *sel = msToggle(*sel, k, all) }).Children(func() {
-					provCheckMark(p, len(*sel) == 0 || (*sel)[k], false)
-					o.mark()
-					ui.Text(o.word).Style(s.FontSize(12.5), s.TextColor(p.ink), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0))
-					ui.Text(fmt.Sprint(o.count)).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
-				})
-			}
+				for _, o := range opts {
+					k := o.key
+					ui.ButtonBase().Key("o:"+k).Style(s.Direction(s.Horizontal), s.Gap(9), s.Align(s.Center), s.Padding(6, 8), s.Radius(p.r(6)), s.Hover(s.Background(p.hover))).Label(o.word).
+						OnClick(func() { sel.Set(msToggle(sel.Peek(), k, all)) }).Children(func() {
+						provCheckMark(p, len(set) == 0 || set[k], false)
+						o.mark()
+						ui.Text(o.word).Style(s.FontSize(12.5), s.TextColor(p.ink), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0))
+						ui.Text(fmt.Sprint(o.count)).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
+					})
+				}
+			})
 		})
 		ui.Row().Style(s.Gap(8), s.Padding(8, 8, 4, 8), s.Margin(4, 0, 0, 0), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(1, 0, 0, 0)).Children(func() {
-			// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
-			link(p, i18n.T("全选", "Select all"), func() { *sel = nil })
+			link(p, i18n.T("全选", "Select all"), func() { sel.Set(nil) })
 			ui.Spacer()
-			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
-			btn(p, i18n.T("完成", "Done")).OnClick(func() { *open = false })
+			btn(p, i18n.T("完成", "Done")).Key(key + "-done").OnClick(func() { open.Set(false) })
 		})
-	}).Key(key + "-pop")
-
+	}, ui.Placement{Side: ui.SideBottom, Offset: 4})
 }
 
 // provGroupSelect is 分组: none, by exit location, protocol or delay.
 func (u *UI) provGroupSelect(p *pal) {
-	pr := &u.prov
-	words := provGroupWords()
-	cur := pr.group
-	shown := words[max(0, slices.Index(provGroupVals, cur))]
-	// TODO(mygo 1.0): selectBtn no longer takes a context: give the key to the element it makes with .Key
-	b := selectBtn(p, shown, ctlM, false).Label(i18n.T("分组方式", "Group by"))
-	changed := false
-	b.Menu(func(m *ui.Menu) { radioItems(m, &cur, provGroupVals, words, &changed) })
-	if changed {
-		pr.group = cur
-	}
+	selectMenu(p, u.prov.group, provGroupVals, provGroupWords()).Key("group").Label(i18n.T("分组方式", "Group by"))
 }
 
 // provCheckMark draws a tick box: on, mixed (some of many), or off.
@@ -663,39 +767,45 @@ func provCheckMark(p *pal, on, mixed bool) ui.Element {
 
 // provManyCheck is the tick of many rows: on when all are in use, mixed
 // when some are. Pressed, it takes all out of use, or brings all back.
-func (u *UI) provManyCheck(p *pal, key string, rows []provNode) {
-	on := 0
-	for _, r := range rows {
-		if !r.hidden {
-			on++
-		}
-	}
-	all := on == len(rows) && on > 0
-	label := i18n.T("这些都不再使用", "Take these out of use")
-	if !all {
-		label = i18n.T("这些都恢复使用", "Bring these back into use")
-	}
-	b := ui.ButtonBase().Key("ck:"+key).Style(s.Width(18), s.Height(18), s.Justify(s.Center), s.Align(s.Center)).Label(label).Tooltip(label)
-	b.OnClick(func() {
-		var names []string
-		for _, r := range rows {
-			if r.hidden != all && !r.n.Composite {
-				names = append(names, r.n.Name)
+// rows follows what it reads.
+func (u *UI) provManyCheck(p *pal, key string, rows func() []provNode) {
+	type state struct{ all, some, none bool }
+	ui.DynamicOn(func() state {
+		rs := rows()
+		on := 0
+		for _, r := range rs {
+			if !r.hidden {
+				on++
 			}
 		}
-		u.provHideMany(names, all)
-	}).Children(func() { provCheckMark(p, all, on > 0) })
-	if len(rows) == 0 {
-		b.Disabled(true)
-	}
+		return state{on == len(rs) && on > 0, on > 0, len(rs) == 0}
+	}, func(st state) {
+		label := i18n.T("这些都不再使用", "Take these out of use")
+		if !st.all {
+			label = i18n.T("这些都恢复使用", "Bring these back into use")
+		}
+		b := ui.ButtonBase().Key("ck:"+key).Style(s.Width(18), s.Height(18), s.Justify(s.Center), s.Align(s.Center)).Label(label).Tooltip(label)
+		b.OnClick(func() {
+			var names []string
+			for _, r := range ui.Untrack(rows) {
+				if r.hidden != st.all && !r.n.Composite {
+					names = append(names, r.n.Name)
+				}
+			}
+			u.provHideMany(names, st.all)
+		}).Children(func() { provCheckMark(p, st.all, st.some) })
+		if st.none {
+			b.Disabled(true)
+		}
+	})
 }
 
-// provGroupRow heads a group: its tick, name, how many answer, and the
-// fold.
-func (u *UI) provGroupRow(p *pal, key string, members []provNode) {
+// provGroupRow heads a group of group: its tick, name, how many answer,
+// and the fold.
+func (u *UI) provGroupRow(p *pal, group, key string, members []provNode) {
 	pr := &u.prov
-	fold := pr.drawn + ":" + key
-	shut := pr.shut[fold]
+	fold := group + ":" + key
+	shut := func() bool { return pr.shut.Get()[fold] }
 	ok := 0
 	for _, r := range members {
 		if r.st == stGood || r.st == stSlow {
@@ -703,24 +813,23 @@ func (u *UI) provGroupRow(p *pal, key string, members []provNode) {
 		}
 	}
 	ui.Row().Key("g:"+key).Style(s.Gap(12), s.Padding(12, 4, 6, 4), s.Align(s.Center), s.BorderColor(p.hair), s.BorderWidth(0, 0, 1, 0)).Children(func() {
-		ui.Row().Style(s.Width(18), s.NoShrink(true)).Children(func() { u.provManyCheck(p, "g:"+key, members) })
-		b := ui.ButtonBase().Key("fold").Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Justify(s.Start), s.Grow(1), s.Basis(0), s.MinWidth(0)).Label(provGroupWord(pr.drawn, key))
+		ui.Row().Style(s.Width(18), s.NoShrink(true)).Children(func() {
+			u.provManyCheck(p, "g:"+key, func() []provNode { return members })
+		})
+		b := ui.ButtonBase().Key("fold").Group().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Justify(s.Start), s.Grow(1), s.Basis(0), s.MinWidth(0)).Label(provGroupWord(group, key))
 		b.OnClick(func() {
-			if pr.shut == nil {
-				pr.shut = map[string]bool{}
+			next := maps.Clone(pr.shut.Peek())
+			if next == nil {
+				next = map[string]bool{}
 			}
-			pr.shut[fold] = !shut
+			next[fold] = !next[fold]
+			pr.shut.Set(next)
 		}).Children(func() {
-			chevron(p.mute, !shut)
-			if pr.drawn == "place" && !strings.HasSuffix(key, "~off") {
+			chevron(p.mute, func() bool { return !shut() })
+			if group == "place" && !strings.HasSuffix(key, "~off") {
 				flagBadge(p, provFlagOf(key), 16)
 			}
-			t := ui.Text(provGroupWord(pr.drawn, key)).Style(s.FontSize(12.5), s.FontWeight(700), s.TextColor(p.ink), s.NoWrap(true))
-			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-			if b.Hovered() {
-				// TODO(mygo 1.0): .Underline is an attribute now: put s.Underline(…) in the element's Style, given a signal or a function of the state
-				t.Underline()
-			}
+			ui.Text(provGroupWord(group, key)).Style(s.FontSize(12.5), s.FontWeight(700), s.TextColor(p.ink), s.NoWrap(true), s.GroupHover(s.Underline(true)))
 			word := fmt.Sprintf(i18n.T("%d 个 · %d 可用", "%d · %d up"), len(members), ok)
 			if strings.HasSuffix(key, "~off") {
 				word = fmt.Sprint(len(members))
@@ -731,18 +840,17 @@ func (u *UI) provGroupRow(p *pal, key string, members []provNode) {
 }
 
 // provNodeRow is a node: its tick, name, where it leaves, protocol, last
-// tests, ping, delay and the routes using it.
-func (u *UI) provNodeRow(p *pal, pv ProviderView, r provNode) {
-	pr := &u.prov
+// tests, ping, delay and the routes using it; group is the grouping it is
+// shown in, "" none.
+func (u *UI) provNodeRow(p *pal, r provNode, group string) {
 	n := r.n
 	row := tableRowRule(ui.Row().Key(n.Name).Style(s.Gap(12), s.Padding(tableRowY, 4), s.Align(s.Center)), p)
-	// Every row is laid out, however many: only those the list has room
-	// for are on screen, as the last frame placed them. A frame that is
-	// the first to lay a row out marks it a frame later, which a shown
-	// window has every second.
-	if b := row.Bounds(); !r.hidden && b.H > 0 && b.Y < pr.view.Y+pr.view.H && b.Y+b.H > pr.view.Y {
-		u.see(n.Name, u.route("default").Main.URL)
-		u.seePing(n.Name)
+	// What is on screen is tested by itself: the rows in view say so.
+	if !r.hidden {
+		ui.Show(row.InView(ui.InViewOptions{}).Get, func() {
+			u.see(n.Name, ui.Untrack(func() string { return u.route("default").Main.URL }))
+			u.seePing(n.Name)
+		})
 	}
 	dash := func() {
 		ui.Text("—").Style(s.FontSize(12), s.TextColor(p.faint))
@@ -757,38 +865,32 @@ func (u *UI) provNodeRow(p *pal, pv ProviderView, r provNode) {
 				if r.hidden {
 					label = i18n.T("恢复使用", "Bring back into use")
 				}
-				ck := ui.ButtonBase().Key("ck").Style(s.Width(18), s.Height(18), s.Justify(s.Center), s.Align(s.Center)).Label(label).Tooltip(label)
-				if pr.drawn != "" {
-					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
-					ck.Margin(0, 0, 0, 0)
-				}
-				ck.OnClick(func() {
-					if r.hidden {
-						u.provRestore(n.Name)
-					} else {
-						u.provHide(n.Name, n.Display)
-					}
-				}).Children(func() { provCheckMark(p, !r.hidden, false) })
+				ui.ButtonBase().Key("ck").Style(s.Width(18), s.Height(18), s.Justify(s.Center), s.Align(s.Center)).Label(label).Tooltip(label).
+					OnClick(func() {
+						if r.hidden {
+							u.provRestore(n.Name)
+						} else {
+							u.provHide(n.Name, n.Display)
+						}
+					}).Children(func() { provCheckMark(p, !r.hidden, false) })
 			},
 			func() {
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if pr.drawn != "" {
+				if group != "" {
 					ui.Box().Style(s.Width(14), s.NoShrink(true)) // inside its group
 				}
-				if pr.drawn != "place" && !r.hidden {
+				if group != "place" && !r.hidden {
 					flagBadge(p, nodeFlag(n), 14)
 				}
 				name := ui.Text(n.Display).Style(s.FontSize(12.5), s.FontWeight(700), s.TextColor(p.ink), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
-				// TODO(mygo 1.0): .Truncated() returns a ui.Reader[bool] in 1.0: read it with Get in a binding
-				if tip := provStateWord(r.st); name.Truncated() {
-					name.Tooltip(n.Display + " · " + tip)
-				} else {
-					name.Tooltip(tip)
-				}
+				cut, tip := name.Truncated(), provStateWord(r.st)
+				name.Tooltip(func() string {
+					if cut.Get() {
+						return n.Display + " · " + tip
+					}
+					return tip
+				})
 				if r.hidden {
-					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
-					name.FontWeight(500).TextColor(p.mute)
+					name.Style(s.FontWeight(500), s.TextColor(p.mute))
 				}
 				if n.MissingDialer != "" {
 					ui.Textf(i18n.T("经 %s", "via %s"), n.MissingDialer).Style(s.FontSize(11), s.TextColor(p.signal), s.NoWrap(true), s.NoShrink(true))
@@ -800,11 +902,16 @@ func (u *UI) provNodeRow(p *pal, pv ProviderView, r provNode) {
 					return
 				}
 				place := ui.Text(placeName(n)).Style(s.FontSize(12), s.TextColor(p.ink2), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
-				// TODO(mygo 1.0): .Truncated() returns a ui.Reader[bool] in 1.0: read it with Get in a binding
 				if net := exitNet(n.Where); net != "" {
 					place.Tooltip(net)
-				} else if place.Truncated() {
-					place.Tooltip(placeName(n))
+				} else {
+					cut := place.Truncated()
+					place.Tooltip(func() string {
+						if cut.Get() {
+							return placeName(n)
+						}
+						return ""
+					})
 				}
 				locTag(p, n.Where.Source)
 			},
@@ -878,7 +985,6 @@ func provHistory(p *pal, hist []int) {
 				h = max(3, 14*(1-float32(d)/(float32(top)*1.25)))
 				col = delayColor(p, d, true).Alpha(.8)
 			}
-			// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Key(i).Style(s.Width(4), s.Height(h), s.Radius(1), s.Background(col))
 		}
 	})
@@ -888,50 +994,46 @@ func provHistory(p *pal, hist []int) {
 // room for, the rest in a +N that names them all when pointed at, so a
 // narrow window doesn't push the names over the Ping column (issue 265).
 func (u *UI) provUsedBy(p *pal, node string) {
-	c := ui.Current()
-	var used []RouteView
-	for _, r := range u.snap.Routes {
-		if r.Node != "" && r.Node == node {
-			used = append(used, r)
-		}
-	}
-	if len(used) == 0 {
-		ui.Text("—").Style(s.FontSize(12), s.TextColor(p.faint))
-		return
-	}
-	box := ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Overflow(s.Clip))
-	room := box.LayoutBounds().W
-	// The room is the last frame's: when it changed, as a window being
-	// made narrower changes it, one more frame fits the chips to it.
-	if room > 0 && room != u.prov.usedW {
-		u.prov.usedW = room
-		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
-		c.Invalidate()
-	}
-	shown := fitChips(room, len(used), func(i int) float32 {
-		// TODO(mygo 1.0): c.MeasureText is gone: lay the text out with ui.ShapeText, or its spans with ui.ShapeRichText, and read its Width and Height
-		w, _ := c.MeasureText(0, ui.Span{Text: used[i].Name, Style: s.FontSize(12)})
-		return 8 + 5 + w // the swatch, the gap, the name
-	}, func(n int) float32 {
-		w, _ := c.MeasureText(0, ui.Span{Text: fmt.Sprintf("+%d", n), Style: s.Of(s.FontSize(11), s.FontWeight(600))})
-		return w + 12 // its padding
-	})
-	box.Children(func() {
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for _, r := range used[:shown] {
-			ui.Row().Key(r.ID).Style(s.Gap(5), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-				swatch(p.routeColor(r.ID), 8)
-				ui.Text(r.Name).Style(s.FontSize(12), s.TextColor(p.ink), s.NoWrap(true))
-			})
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if rest := len(used) - shown; rest > 0 {
-			names := make([]string, len(used))
-			for i, r := range used {
-				names[i] = r.Name
+	used := ui.NewMemoFunc(func() []RouteView {
+		var out []RouteView
+		for _, r := range u.snap.Get().Routes {
+			if r.Node != "" && r.Node == node {
+				out = append(out, r)
 			}
-			ui.Textf("+%d", rest).Key("more").Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true), s.Padding(1, 6), s.Radius(p.r(99)), s.Background(p.hair2)).Tooltip(strings.Join(names, i18n.T("、", ", ")))
 		}
+		return out
+	}, provSame)
+	ui.Show(func() bool { return len(used.Get()) == 0 }, func() {
+		ui.Text("—").Style(s.FontSize(12), s.TextColor(p.faint))
+	}, func() {
+		box := ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Overflow(s.Clip))
+		// The room is the last frame's: a window made narrower fits the
+		// chips to it a frame later.
+		size := box.Size()
+		box.Children(func() {
+			ui.Dynamic(func() {
+				used := used.Get()
+				shown := fitChips(size.Get().Width, len(used), func(i int) float32 {
+					return 8 + 5 + ui.ShapeText(used[i].Name, s.FontSize(12), 0).Width // the swatch, the gap, the name
+				}, func(n int) float32 {
+					return ui.ShapeText(fmt.Sprintf("+%d", n), s.Of(s.FontSize(11), s.FontWeight(600)), 0).Width + 12 // its padding
+				})
+				for _, r := range used[:shown] {
+					ui.Row().Key(r.ID).Style(s.Gap(5), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+						swatch(p.routeColor(r.ID), 8)
+						ui.Text(r.Name).Style(s.FontSize(12), s.TextColor(p.ink), s.NoWrap(true))
+					})
+				}
+				if rest := len(used) - shown; rest > 0 {
+					names := make([]string, len(used))
+					for i, r := range used {
+						names[i] = r.Name
+					}
+					ui.Textf("+%d", rest).Key("more").Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true), s.Padding(1, 6), s.Radius(p.r(99)), s.Background(p.hair2)).
+						Tooltip(strings.Join(names, i18n.T("、", ", ")))
+				}
+			})
+		})
 	})
 }
 

@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -9,23 +7,58 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/oboo/moho/internal/i18n"
 )
 
-func providersUIFixture() *UI {
+// provWindow is the files the window-level tests below go through, past
+// this screen's own: they wait until those are ported (port_stubs_test.go).
+var provWindow = append(slices.Clone(lockWindow), "ui_table.go", "ui_imported.go", "ui_menus_test.go")
+
+// providersUIFixture is the window on the providers page, once the files
+// it goes through are ported.
+func providersUIFixture(t *testing.T) *UI {
+	needsPorted(t, provWindow...)
 	u := fixtureUI()
-	u.page = "providers"
-	u.snap.Providers[0].Usage.Expire = time.Now().Add(48 * 24 * time.Hour).Unix()
-	u.snap.Providers[1].Usage.Expire = time.Now().Add(5 * 24 * time.Hour).Unix()
-	u.snap.Providers[3].Error = "订阅下载失败：403 Forbidden"
-	u.snap.Providers[3].Enabled = false
+	provFixture(u)
 	return u
+}
+
+// provFixture sets up the providers u shows: one expiring in 48 days, one
+// in 5, one disabled that couldn't download.
+func provFixture(u *UI) {
+	u.page.Set("providers")
+	u.editSnap(func(s *Snapshot) {
+		s.Providers[0].Usage.Expire = time.Now().Add(48 * 24 * time.Hour).Unix()
+		s.Providers[1].Usage.Expire = time.Now().Add(5 * 24 * time.Hour).Unix()
+		s.Providers[3].Error = "订阅下载失败：403 Forbidden"
+		s.Providers[3].Enabled = false
+	})
+}
+
+// provParts makes the providers' parts build makes, over snapUI's
+// snapshot set up as provFixture does, without the window around them.
+func provParts(t *testing.T, w, h float32, build func(u *UI, p *pal)) (*UI, *ui.Tester) {
+	t.Helper()
+	u := snapUI()
+	provFixture(u)
+	return u, provPartsOf(u, w, h, build)
+}
+
+// provPartsOf is provParts over u as the test set it up.
+func provPartsOf(u *UI, w, h float32, build func(u *UI, p *pal)) *ui.Tester {
+	tt := ui.NewTester(func() {
+		p := palette()
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { build(u, p) })
+	}, w, h)
+	tt.Advance(time.Second)
+	return tt
 }
 
 func TestProviderList(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		u := providersUIFixture()
+		u := providersUIFixture(t)
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(time.Second)
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
@@ -39,8 +72,8 @@ func TestProviderList(t *testing.T) {
 				t.Errorf("page lacks %q: %q", s, tt.Texts())
 			}
 		}
-		if u.prov.open != "a" {
-			t.Fatalf("open = %q, want the first listed", u.prov.open)
+		if u.prov.open.Peek() != "a" {
+			t.Fatalf("open = %q, want the first listed", u.prov.open.Peek())
 		}
 		if dark {
 			continue
@@ -52,8 +85,8 @@ func TestProviderList(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
-		if u.prov.open != "d" || !tt.HasText("订阅下载失败：403 Forbidden") || !tt.HasText("不限流量 · 不过期") {
-			t.Errorf("chose %q: %q", u.prov.open, tt.Texts())
+		if u.prov.open.Peek() != "d" || !tt.HasText("订阅下载失败：403 Forbidden") || !tt.HasText("不限流量 · 不过期") {
+			t.Errorf("chose %q: %q", u.prov.open.Peek(), tt.Texts())
 		}
 		if err := tt.Click("服务商 A"); err != nil {
 			t.Fatal(err)
@@ -77,8 +110,8 @@ func TestProviderList(t *testing.T) {
 		// The auto-update interval opens its options.
 		// They are the system's menu, which takes Escape itself.
 		openMenu(t, tt, "每 12 小时")
-		if !slices.Contains(tt.Menu(), "每 24 小时") || u.prov.open != "a" {
-			t.Errorf("auto-update options did not open: open=%q %q", u.prov.open, tt.Menu())
+		if !slices.Contains(tt.Menu(), "每 24 小时") || u.prov.open.Peek() != "a" {
+			t.Errorf("auto-update options did not open: open=%q %q", u.prov.open.Peek(), tt.Menu())
 		}
 		shot(t, tt, "providers-auto")
 		tt.CloseMenu()
@@ -89,21 +122,21 @@ func TestProviderList(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
-		if u.prov.renaming != "a" || !tt.HasText("回车保存 · Esc 取消") || !tt.Focused("名称") {
+		if u.prov.renaming.Peek() != "a" || !tt.HasText("回车保存 · Esc 取消") || !tt.Focused("名称") {
 			t.Errorf("rename did not start: %q", tt.Texts())
 		}
 		tt.Type(" 新")
 		tt.Frame()
 		shot(t, tt, "providers-rename")
-		if u.prov.newName != "服务商 A 新" {
-			t.Errorf("typed name = %q", u.prov.newName)
+		if u.prov.newName.Peek() != "服务商 A 新" {
+			t.Errorf("typed name = %q", u.prov.newName.Peek())
 		}
 		tt.Key(0, ui.KeyEscape)
 		tt.Advance(time.Second)
-		if u.prov.renaming != "" || tt.HasText("回车保存 · Esc 取消") {
+		if u.prov.renaming.Peek() != "" || tt.HasText("回车保存 · Esc 取消") {
 			t.Errorf("Escape did not end renaming")
 		}
-		if u.prov.open != "a" {
+		if u.prov.open.Peek() != "a" {
 			t.Errorf("Escape while renaming left the source")
 		}
 
@@ -134,12 +167,12 @@ func TestProviderList(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
-		if u.prov.delOpen || tt.HasText("删除「服务商 A」？") {
+		if u.prov.delOpen.Peek() || tt.HasText("删除「服务商 A」？") {
 			t.Errorf("取消 did not close the dialog")
 		}
 
 		// Updating shimmers.
-		u.snap.Pending = []string{"providers", "provider:c"}
+		u.editSnap(func(s *Snapshot) { s.Pending = []string{"providers", "provider:c"} })
 		tt.Frame()
 		tt.Advance(300 * time.Millisecond)
 		if !tt.HasText("正在更新 2 个订阅…") || !tt.HasText("正在更新…") {
@@ -151,8 +184,97 @@ func TestProviderList(t *testing.T) {
 
 // The node table: keywords (any of several), states and regions to tick,
 // columns to sort by, groups to fold and tick at once.
+// provHeadParts is the chosen source's quota, when it was updated, its
+// interval and its actions, as its head shows them.
+func provHeadParts(u *UI, p *pal) {
+	cur := ui.NewMemoFunc(u.provCur, provSame[ProviderView])
+	busy := ui.NewMemo(func() bool { return u.provBusy(cur.Get()) })
+	ui.Dynamic(func() {
+		pv, busy := cur.Get(), busy.Get()
+		ui.Row().Style(style.Gap(12)).Children(func() {
+			u.provGauge(p, pv)
+			u.provMeta(p, pv, busy)
+			u.provActions(p, pv, busy)
+		})
+	})
+}
+
+// TestProviderSide is the list beside a source: each with what it has
+// left, and choosing one shows its own.
+func TestProviderSide(t *testing.T) {
+	needsPorted(t, "ui_routes.go") // grip, on a row pointed at
+	u, tt := provParts(t, 1060, 760, func(u *UI, p *pal) {
+		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+			u.provSide(p)
+			provHeadParts(u, p)
+		})
+	})
+	u.prov.open.Set("a")
+	tt.Frame()
+	for _, s := range []string{"全部更新", "服务商 A", "服务商 B", "本地节点", "自建 · 洛杉矶 VPS", "已停用", "朋友分享的专线", "48 天", "5 天"} {
+		if !tt.HasText(s) {
+			t.Errorf("side lacks %q: %q", s, tt.Texts())
+		}
+	}
+	if err := tt.Click("朋友分享的专线"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if u.prov.open.Peek() != "d" || !tt.HasText("不限流量 · 不过期") {
+		t.Errorf("chose %q: %q", u.prov.open.Peek(), tt.Texts())
+	}
+	noUntracked(t, tt)
+}
+
+// TestProviderHead is a source's quota, which opens its numbers, its
+// interval and 更多, which says where it comes from; and its words while
+// it updates.
+func TestProviderHead(t *testing.T) {
+	u, tt := provParts(t, 1060, 760, provHeadParts)
+	u.prov.open.Set("a")
+	tt.Frame()
+	for _, s := range []string{"更新于 10 分钟前", "每 12 小时", "更多", "更新", "测速"} {
+		if !tt.HasText(s) {
+			t.Errorf("head lacks %q: %q", s, tt.Texts())
+		}
+	}
+	if err := tt.Click("剩余流量"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	for _, s := range []string{"/ 100 GB", "69%", "31.0 GB", "到期"} {
+		if !tt.HasText(s) {
+			t.Errorf("quota lacks %q: %q", s, tt.Texts())
+		}
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(time.Second)
+	if m := provMenu(t, tt, "每 12 小时"); !slices.Contains(m, "每 24 小时") {
+		t.Errorf("auto-update options: %q", m)
+	}
+	more := provMenu(t, tt, "更多")
+	for _, s := range []string{"订阅 · https://sub.example-a.com/…", "分享", "删除"} {
+		if !slices.Contains(more, s) {
+			t.Errorf("更多 lacks %q: %q", s, more)
+		}
+	}
+	u.prov.open.Set("d")
+	tt.Frame()
+	if !tt.HasText("不限流量 · 不过期") {
+		t.Errorf("d: %q", tt.Texts())
+	}
+	u.prov.open.Set("a")
+	u.editSnap(func(s *Snapshot) { s.Pending = []string{"provider:a"} })
+	tt.Frame()
+	tt.Advance(300 * time.Millisecond)
+	if !tt.HasText("正在更新…") {
+		t.Errorf("pending lacks its words: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
+
 func TestProviderTable(t *testing.T) {
-	u := providersUIFixture()
+	u := providersUIFixture(t)
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	rows := func() (n int) {
@@ -163,13 +285,13 @@ func TestProviderTable(t *testing.T) {
 		}
 		return n
 	}
-	u.prov.q = "东京，新加坡"
+	u.prov.q.Set("东京，新加坡")
 	tt.Frame()
 	tt.Advance(time.Second)
 	if n := rows(); n != 3 || tt.HasText("香港 02") {
 		t.Errorf("keywords 东京，新加坡 show %d rows: %q", n, tt.Texts())
 	}
-	u.prov.q = ""
+	u.prov.q.Set("")
 
 	// States: all ticked at first; unticking one keeps the others.
 	if err := tt.Click("全部状态"); err != nil {
@@ -181,15 +303,15 @@ func TestProviderTable(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.prov.states[stBad] || !u.prov.states[stGood] || tt.HasText("东京 02") {
-		t.Errorf("unticking 不通: %v %q", u.prov.states, tt.Texts())
+	if st := u.prov.states.Peek(); st[stBad] || !st[stGood] || tt.HasText("东京 02") {
+		t.Errorf("unticking 不通: %v %q", st, tt.Texts())
 	}
 	if err := tt.Click("不通"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.prov.states != nil {
-		t.Errorf("ticking all back leaves a filter: %v", u.prov.states)
+	if st := u.prov.states.Peek(); st != nil {
+		t.Errorf("ticking all back leaves a filter: %v", st)
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(time.Second)
@@ -222,12 +344,12 @@ func TestProviderTable(t *testing.T) {
 	}
 	tt.Click("延迟")
 	tt.Advance(time.Second)
-	if u.prov.sortCol != "" {
-		t.Errorf("a third press keeps the sort: %q", u.prov.sortCol)
+	if c := u.prov.sortCol.Peek(); c != "" {
+		t.Errorf("a third press keeps the sort: %q", c)
 	}
 
 	// Grouped by place, a group folds; its tick stands for its nodes.
-	u.prov.group = "place"
+	u.prov.group.Set("place")
 	tt.Frame()
 	tt.Advance(time.Second)
 	shot(t, tt, "providers-grouped")
@@ -249,7 +371,7 @@ func TestProviderTable(t *testing.T) {
 // throughout or it draws a group twice (a duplicate key, which the
 // Tester panics on).
 func TestProviderGroupPicked(t *testing.T) {
-	u := providersUIFixture()
+	u := providersUIFixture(t)
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	want := map[string]string{"按出口位置": "place", "按协议": "proto", "按延迟": "ms", "不分组": ""}
@@ -258,15 +380,16 @@ func TestProviderGroupPicked(t *testing.T) {
 		choose(t, tt, cur, w)
 		cur = w
 		tt.Advance(time.Second)
-		if u.prov.group != want[w] {
-			t.Errorf("picked %s: group = %q", w, u.prov.group)
+		if g := u.prov.group.Peek(); g != want[w] {
+			t.Errorf("picked %s: group = %q", w, g)
 		}
 	}
 }
 func TestProviderAddBar(t *testing.T) {
-	u := providersUIFixture()
-	tt := ui.NewTester(u.view, 1060, 760)
-	tt.Advance(time.Second)
+	u, tt := provParts(t, 1060, 760, func(u *UI, p *pal) {
+		u.provPaste()
+		u.provAddBar(p)
+	})
 	if tt.HasText("自动识别") {
 		t.Error("the add bar explains itself: its placeholder says what goes in")
 	}
@@ -275,8 +398,8 @@ func TestProviderAddBar(t *testing.T) {
 	tt.SetClipboard("https://sub.example.org/link/abc123?clash=1\n")
 	tt.Key(ui.Cmd, ui.KeyV)
 	tt.Advance(time.Second)
-	if u.prov.input != "https://sub.example.org/link/abc123?clash=1" {
-		t.Fatalf("paste gave %q", u.prov.input)
+	if in := u.prov.input.Peek(); in != "https://sub.example.org/link/abc123?clash=1" {
+		t.Fatalf("paste gave %q", in)
 	}
 	if !tt.HasText("订阅") || !tt.HasText("· sub.example.org，回车添加") {
 		t.Errorf("subscription not detected: %q", tt.Texts())
@@ -286,7 +409,7 @@ func TestProviderAddBar(t *testing.T) {
 	}
 	shot(t, tt, "providers-add-sub")
 
-	u.prov.input = "vmess://eyJhZGQiOiJoay5leGFtcGxlLmNvbSJ9\ntrojan://pw@jp.example.com:443#东京\nhysteria2://pw@us.example.com:443#洛杉矶"
+	u.prov.input.Set("vmess://eyJhZGQiOiJoay5leGFtcGxlLmNvbSJ9\ntrojan://pw@jp.example.com:443#东京\nhysteria2://pw@us.example.com:443#洛杉矶")
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("节点链接") || !tt.HasText("· 3 个节点（vmess · trojan · hysteria2）") {
@@ -294,12 +417,12 @@ func TestProviderAddBar(t *testing.T) {
 	}
 	shot(t, tt, "providers-add-links")
 
-	u.prov.input = "proxies:\n  - name: a\n    type: ss"
+	u.prov.input.Set("proxies:\n  - name: a\n    type: ss")
 	tt.Frame()
 	if !tt.HasText("本地文件") {
 		t.Errorf("yaml not detected: %q", tt.Texts())
 	}
-	u.prov.input = "hello"
+	u.prov.input.Set("hello")
 	tt.Frame()
 	if !tt.HasText("无法识别：请粘贴订阅链接、节点链接或 Clash 配置") {
 		t.Errorf("junk not refused: %q", tt.Texts())
@@ -307,27 +430,29 @@ func TestProviderAddBar(t *testing.T) {
 
 	// A detector set by the test is used.
 	u.prov.detect = func(string) (string, error) { return "file", nil }
-	u.prov.input = "anything"
+	u.prov.input.Set("anything")
 	tt.Frame()
 	if !tt.HasText("本地文件") {
 		t.Errorf("detector not used: %q", tt.Texts())
 	}
 
 	// Adding while pending shimmers.
-	u.snap.Pending = []string{"add"}
+	u.editSnap(func(s *Snapshot) { s.Pending = []string{"add"} })
 	tt.Frame()
 	tt.Advance(300 * time.Millisecond)
 	if !tt.HasText("添加中…") {
 		t.Errorf("adding lacks its word: %q", tt.Texts())
 	}
 	shot(t, tt, "providers-adding")
+	noUntracked(t, tt)
 }
 
 func TestProviderEmpty(t *testing.T) {
 	for _, dark := range []bool{false, true} {
+		needsPorted(t, provWindow...)
 		u := fixtureUI()
-		u.page = "providers"
-		u.snap.Providers = nil
+		u.page.Set("providers")
+		u.editSnap(func(s *Snapshot) { s.Providers = nil })
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(time.Second)
 		for _, s := range []string{"还没有节点来源", "订阅", "节点链接", "本地文件", "trojan://password@hk.example.com:443#香港 01"} {
@@ -347,11 +472,11 @@ func TestProviderEmpty(t *testing.T) {
 
 // Rows come and go with the snapshot.
 func TestProviderRowsAnimate(t *testing.T) {
-	u := providersUIFixture()
+	u := providersUIFixture(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	gone := u.snap.Providers[1]
-	u.snap.Providers = append(u.snap.Providers[:1:1], u.snap.Providers[2:]...)
+	gone := u.snap.Peek().Providers[1]
+	u.editSnap(func(s *Snapshot) { s.Providers = append(s.Providers[:1:1], s.Providers[2:]...) })
 	tt.Frame()
 	tt.Advance(150 * time.Millisecond)
 	shot(t, tt, "providers-row-leaving")
@@ -359,7 +484,7 @@ func TestProviderRowsAnimate(t *testing.T) {
 	if hasExact(tt, "服务商 B") {
 		t.Errorf("removed row stays: %q", tt.Texts())
 	}
-	u.snap.Providers = append(u.snap.Providers, gone)
+	u.editSnap(func(s *Snapshot) { s.Providers = append(s.Providers, gone) })
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("服务商 B") {
@@ -372,12 +497,14 @@ func TestProviderRowsAnimate(t *testing.T) {
 func TestProviderRowUntestedEn(t *testing.T) {
 	i18n.Set("en")
 	defer i18n.Set("zh")
-	u := providersUIFixture()
-	for i := range u.snap.Nodes {
-		if u.snap.Nodes[i].Provider == "a" {
-			u.snap.Nodes[i].Tested, u.snap.Nodes[i].Delay = false, 0
+	u := providersUIFixture(t)
+	u.editSnap(func(s *Snapshot) {
+		for i := range s.Nodes {
+			if s.Nodes[i].Provider == "a" {
+				s.Nodes[i].Tested, s.Nodes[i].Delay = false, 0
+			}
 		}
-	}
+	})
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true})
 	tt.Advance(time.Second)
 	shot(t, tt, "providers-en-untested")
@@ -391,9 +518,9 @@ func TestProviderRowUntestedEn(t *testing.T) {
 // Each node has a tick for whether it is in use; a node taken out of use
 // stays in the table, unticked, to be brought back (#160).
 func TestProviderHiddenNodes(t *testing.T) {
-	u := providersUIFixture()
-	u.prov.open = "a"
-	u.snap.Providers[0].Hidden = []string{"日本 99 已删"}
+	u := providersUIFixture(t)
+	u.prov.open.Set("a")
+	u.editSnap(func(s *Snapshot) { s.Providers[0].Hidden = []string{"日本 99 已删"} })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	shot(t, tt, "providers-hidden")
@@ -406,14 +533,14 @@ func TestProviderHiddenNodes(t *testing.T) {
 	if err := tt.Click("恢复使用"); err != nil {
 		t.Error(err)
 	}
-	u.prov.states = map[string]bool{stOff: true}
+	u.prov.states.Set(map[string]bool{stOff: true})
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !tt.HasText("日本 99 已删") || tt.HasText("香港 02") {
 		t.Errorf("不使用 alone: %q", tt.Texts())
 	}
-	u.prov.states = nil
-	u.snap.Providers[0].Hidden = nil
+	u.prov.states.Set(nil)
+	u.editSnap(func(s *Snapshot) { s.Providers[0].Hidden = nil })
 	tt.Frame()
 	tt.Advance(time.Second)
 	if tt.HasText("日本 99 已删") {
@@ -424,7 +551,7 @@ func TestProviderHiddenNodes(t *testing.T) {
 // 测速 opens what to test on: the routes' main targets. While the test
 // runs it is 停止; a disabled source has none.
 func TestProviderRowTest(t *testing.T) {
-	u := providersUIFixture()
+	u := providersUIFixture(t)
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	openMenu(t, tt, "测速")
@@ -442,18 +569,18 @@ func TestProviderRowTest(t *testing.T) {
 	}
 	tt.Frame()
 	tt.Advance(time.Second)
-	if u.prov.tid != "ai" || tt.Menu() != nil || !tt.HasText("AI 服务") {
-		t.Errorf("after choosing AI: tid=%q menu=%q", u.prov.tid, tt.Menu())
+	if u.prov.tid.Peek() != "ai" || tt.Menu() != nil || !tt.HasText("AI 服务") {
+		t.Errorf("after choosing AI: tid=%q menu=%q", u.prov.tid.Peek(), tt.Menu())
 	}
-	u.snap.Pending = append(u.snap.Pending, "test-provider:a")
+	u.editSnap(func(s *Snapshot) { s.Pending = append(s.Pending, "test-provider:a") })
 	tt.Frame()
 	tt.Advance(time.Second)
 	if !hasExact(tt, "停止") || hasExact(tt, "测速") {
 		t.Errorf("a source being tested doesn't say so: %q", tt.Texts())
 	}
 	shot(t, tt, "providers-testing")
-	u.prov.open = "d"
-	u.snap.Providers[3].Enabled = false
+	u.prov.open.Set("d")
+	u.editSnap(func(s *Snapshot) { s.Providers[3].Enabled = false })
 	tt.Frame()
 	tt.Advance(time.Second)
 	if hasExact(tt, "测速") || hasExact(tt, "停止") {
@@ -466,18 +593,20 @@ func TestProviderRowTest(t *testing.T) {
 // narrow window doesn't put the names past the table (issue 265).
 func TestProviderUsedByFits(t *testing.T) {
 	for _, w := range []int{960, 1600} {
-		u := providersUIFixture()
-		node := u.snap.Nodes[0]
-		u.snap.Nodes[0].Ping = 777
+		u := providersUIFixture(t)
 		var names []string
-		for i := range u.snap.Routes {
-			if r := &u.snap.Routes[i]; !r.Direct {
-				r.Node = node.Name
-				names = append(names, r.Name)
+		u.editSnap(func(s *Snapshot) {
+			node := s.Nodes[0]
+			s.Nodes[0].Ping = 777
+			for i := range s.Routes {
+				if r := &s.Routes[i]; !r.Direct {
+					r.Node = node.Name
+					names = append(names, r.Name)
+				}
 			}
-		}
-		u.prov.open = "a"
-		tt := ui.NewTester(u.view, w, 760)
+		})
+		u.prov.open.Set("a")
+		tt := ui.NewTester(u.view, float32(w), 760)
 		tt.Advance(time.Second)
 		tt.Frame()
 		shot(t, tt, fmt.Sprintf("providers-used-by-%v", w))
@@ -514,7 +643,7 @@ func TestProviderUsedByFits(t *testing.T) {
 			continue
 		}
 		// Pointing at the +N names every route that uses the node.
-		tt.Move(more.X+more.W/2, more.Y+more.H/2)
+		tt.MoveTo(ui.Point{X: more.X + more.W/2, Y: more.Y + more.H/2})
 		tt.Advance(2 * time.Second)
 		shot(t, tt, fmt.Sprintf("providers-used-by-%v-tip", w))
 		if all := strings.Join(names, "、"); !tt.HasText(all) {
@@ -527,12 +656,13 @@ func TestProviderUsedByFits(t *testing.T) {
 // another takes its place, at once in the list; dragged by its middle, it
 // stays (a finger there scrolls the list); a click still chooses one.
 func TestProviderRowsDrag(t *testing.T) {
-	u := providersUIFixture()
+	u := providersUIFixture(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
+	needsPorted(t, "ui_routes_test.go") // dragOnto, dragByGrip
 	ids := func() []string {
 		var out []string
-		for _, pv := range u.snap.Providers {
+		for _, pv := range u.snap.Peek().Providers {
 			out = append(out, pv.ID)
 		}
 		return out
@@ -541,7 +671,7 @@ func TestProviderRowsDrag(t *testing.T) {
 	if len(was) < 3 {
 		t.Fatalf("the fixture has %d providers", len(was))
 	}
-	open := u.prov.open
+	open := u.prov.open.Peek()
 	dragOnto(t, tt, "服务商 B", "服务商 A")
 	tt.Advance(time.Second)
 	if !slices.Equal(ids(), was) {
@@ -553,8 +683,8 @@ func TestProviderRowsDrag(t *testing.T) {
 	if moved[0] != was[1] || moved[1] != was[0] {
 		t.Errorf("after dragging the second onto the first: %v, was %v", moved, was)
 	}
-	if u.prov.open != open {
-		t.Errorf("a drag chose %q", u.prov.open)
+	if got := u.prov.open.Peek(); got != open {
+		t.Errorf("a drag chose %q", got)
 	}
 	a, _ := tt.Find("服务商 A")
 	b, _ := tt.Find("服务商 B")
