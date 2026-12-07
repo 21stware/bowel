@@ -179,6 +179,13 @@ func (g *gen) fun(fn *types.Func) {
 	var s bytes.Buffer
 	types.WriteSignature(&s, sig, g.qual)
 	g.buf.WriteString(invalid.ReplaceAllString(s.String(), "any"))
+	// A test of a file not yet ported is skipped, not failed, so that the
+	// whole suite runs past it.
+	if sig.Recv() == nil && sig.Params().Len() == 1 && sig.Params().At(0).Type().String() == "*testing.T" && sig.Params().At(0).Name() != "" && sig.Params().At(0).Name() != "_" && strings.HasPrefix(fn.Name(), "Test") {
+		fmt.Fprintf(&g.buf, " { %s.Skip(%q) }\n", sig.Params().At(0).Name(), "not ported to MyGo 1.0")
+		g.n++
+		return
+	}
 	// A constructor of a page's state (newHomeUI) is called by newUI, which
 	// the ported files' tests need: it makes the zero state instead.
 	if sig.Recv() == nil && sig.Params().Len() == 0 && sig.Results().Len() == 1 && strings.HasPrefix(fn.Name(), "new") {
