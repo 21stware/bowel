@@ -89,15 +89,10 @@ func actFixtureLogs() []LogLine {
 	return out
 }
 
-// actWindow is the files the window-level tests of the page go through:
-// they wait until those are ported (port_stubs_test.go).
-var actWindow = append([]string{"ui_table.go", "ui_rules.go", "ui_gateway_devices.go", "ui_phone_rail.go", "ui_routes_more.go"}, lockWindow...)
-
 // actUI is the window on the activity page over the fixture's traffic,
 // once the window's files are ported.
 func actUI(t *testing.T) *UI {
 	t.Helper()
-	needsPorted(t, actWindow...)
 	u := fixtureUI()
 	u.page.Set("activity")
 	u.act.apply(actFixtureConns(), actFixtureLogs())
@@ -605,7 +600,6 @@ func findPart(tt *ui.Tester, s string) (ui.Rect, bool) {
 // Seen apps past the window's height scroll in the app's value list, as a
 // Mac's many daemons do.
 func TestActivityAppValuesScroll(t *testing.T) {
-	needsPorted(t, actWindow...)
 	u := fixtureUI()
 	u.page.Set("activity")
 	base := actFixtureConns()[0]

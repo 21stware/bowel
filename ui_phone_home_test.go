@@ -11,20 +11,10 @@ import (
 	"github.com/oboo/moho/internal/routes"
 )
 
-// phoneWindow is the files the phone's window-level tests below go
-// through, from the home's board to the pages its cells open: they wait
-// until those are ported (port_stubs_test.go).
-var phoneWindow = []string{
-	"ui_home.go", "ui_hero.go", "ui_map.go", "ui_panel.go", "ui_routes.go", "ui_routes_more.go", "ui_routes_x.go",
-	"ui_rules.go", "ui_titlebar.go", "ui_tun_card.go", "ui_ways.go", "ui_devnet.go", "ui_settings.go",
-	"ui_activity.go", "ui_activity_phone.go", "ui_providers.go",
-}
-
 // phoneFixture is the window at a phone's width, 390×800 under a status
 // bar and over a home indicator, settled.
 func phoneFixture(t *testing.T) (*UI, *ui.Tester) {
 	t.Helper()
-	needsPorted(t, phoneWindow...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 390, 800)
 	tt.SetInsets(32, 0, 16, 0)
@@ -93,18 +83,18 @@ func TestPhoneBack(t *testing.T) {
 		t.Fatal("back taken on 主控 with nothing open")
 	}
 	u.phoneExpand("routes")
-	u.home.x = "routes"
-	u.phone.sub.Set("ai") // as a press in the list leaves it
+	u.home.x.Set("routes")
+	u.home.sub.Set("ai") // as a press in the list leaves it
 	if !u.phoneTakesBack() {
 		t.Fatal("back not taken with a cell open")
 	}
 	u.phoneEscape()
-	if u.phone.sub.Peek() != "" || u.phone.open.Peek() != "routes" {
-		t.Fatalf("back from a group of the list: open %q sub %q", u.phone.open.Peek(), u.phone.sub.Peek())
+	if u.home.sub.Peek() != "" || u.home.x.Peek() != "routes" {
+		t.Fatalf("back from a group of the list: open %q sub %q", u.home.x.Peek(), u.home.sub.Peek())
 	}
 	u.phoneEscape()
-	if u.phone.open.Peek() != "" || u.home.x != "" {
-		t.Fatalf("back left %q open (home.x %q)", u.phone.open.Peek(), u.home.x)
+	if u.home.x.Peek() != "" || u.home.x.Peek() != "" {
+		t.Fatalf("back left %q open (home.x %q)", u.home.x.Peek(), u.home.x.Peek())
 	}
 	u.page.Set("activity")
 	if !u.phoneTakesBack() {
@@ -120,7 +110,6 @@ func TestPhoneBack(t *testing.T) {
 // shown pressed again folds 主控's open cell. The bar follows the page
 // as it changes from elsewhere, and goes while the keyboard is up.
 func TestPhoneTabBar(t *testing.T) {
-	needsPorted(t, "ui_settings.go") // its gear is the 设置 tab's icon
 	u := snapUI()
 	tt := phonePart(func(p *pal) {
 		ui.Box().Style(style.Grow(1))
@@ -144,8 +133,8 @@ func TestPhoneTabBar(t *testing.T) {
 		t.Fatal(err)
 	}
 	phoneSettle(tt)
-	if u.phone.open.Peek() != "" {
-		t.Errorf("主控 pressed again left %q open", u.phone.open.Peek())
+	if u.home.x.Peek() != "" {
+		t.Errorf("主控 pressed again left %q open", u.home.x.Peek())
 	}
 	tt.SetInsets(32, 0, 300, 0) // the keyboard
 	phoneSettle(tt)
@@ -256,8 +245,8 @@ func TestPhoneHomeBoard(t *testing.T) {
 		tt.Advance(16 * time.Millisecond)
 	}
 	shot(t, tt, "phone-map-open")
-	if u.home.x != "map" || u.phone.open.Peek() != "map" {
-		t.Fatalf("map not open: %q", u.home.x)
+	if u.home.x.Peek() != "map" || u.home.x.Peek() != "map" {
+		t.Fatalf("map not open: %q", u.home.x.Peek())
 	}
 	for _, c := range []struct{ text, id string }{{"分组策略", "routes"}, {"谁在用", "apps"}, {"刚刚", "events"}} {
 		if !inside(c.text, at("map", c.id)) {
@@ -278,15 +267,15 @@ func TestPhoneHomeBoard(t *testing.T) {
 	tt.ClickAt(ui.Point{X: r.X + r.W - 40, Y: r.Y + r.H/2})
 	phoneSettle(tt)
 	shot(t, tt, "phone-strip-routes")
-	if u.home.x != "routes" {
-		t.Fatalf("a press on the groups' strip opened %q", u.home.x)
+	if u.home.x.Peek() != "routes" {
+		t.Fatalf("a press on the groups' strip opened %q", u.home.x.Peek())
 	}
 
 	// Back folds it.
 	tt.Key(0, ui.KeyEscape)
 	phoneSettle(tt)
-	if u.home.x != "" || u.phone.open.Peek() != "" {
-		t.Fatalf("still open after back: %q", u.home.x)
+	if u.home.x.Peek() != "" || u.home.x.Peek() != "" {
+		t.Fatalf("still open after back: %q", u.home.x.Peek())
 	}
 
 	// Turned back on its way: it goes back from where it was, no jump.
@@ -319,8 +308,8 @@ func TestPhoneHomeBoard(t *testing.T) {
 	h := at("", "hero")
 	tt.ClickAt(ui.Point{X: h.X + h.W*.6, Y: h.Y + 20})
 	phoneSettle(tt)
-	if u.home.x != "hero" {
-		t.Errorf("a press on the controls' cell didn't open it: %q", u.home.x)
+	if u.home.x.Peek() != "hero" {
+		t.Errorf("a press on the controls' cell didn't open it: %q", u.home.x.Peek())
 	}
 	noUntracked(t, tt)
 }
@@ -388,7 +377,6 @@ func TestPhoneTabSwitch(t *testing.T) {
 // button; in the direct mode there is no node to change. The takeover's
 // switch is on the first screen.
 func TestPhoneHeroGroup(t *testing.T) {
-	needsPorted(t, phoneWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings.HeroRoute = "ai" })
 	tt := ui.NewTester(u.view, 390, 800)
@@ -498,8 +486,8 @@ func TestPhoneGroupPage(t *testing.T) {
 			t.Errorf("the group's page lacks %q: %q", s, tt.Texts())
 		}
 	}
-	if u.home.sub != "ai" {
-		t.Errorf("the group opened is %q", u.home.sub)
+	if u.home.sub.Peek() != "ai" {
+		t.Errorf("the group opened is %q", u.home.sub.Peek())
 	}
 	noUntracked(t, tt)
 }
@@ -517,8 +505,8 @@ func TestPhoneCellsInPlace(t *testing.T) {
 	u.phoneOpenCell("routes", "ai")
 	phoneSettle(tt)
 	shot(t, tt, "phone-routes-ai")
-	if pushed() || u.home.x != "routes" || u.home.sub != "ai" {
-		t.Fatalf("pushed %v x %q sub %q", pushed(), u.home.x, u.home.sub)
+	if pushed() || u.home.x.Peek() != "routes" || u.home.sub.Peek() != "ai" {
+		t.Fatalf("pushed %v x %q sub %q", pushed(), u.home.x.Peek(), u.home.sub.Peek())
 	}
 	for _, s := range []string{"全部", "AI 服务", "流媒体", "分组规则"} {
 		if !tt.HasText(s) {
@@ -533,8 +521,8 @@ func TestPhoneCellsInPlace(t *testing.T) {
 	tt.Frame()
 	shot(t, tt, "phone-routes-swap-mid")
 	phoneSettle(tt)
-	if u.phone.sub.Peek() == "ai" || pushed() {
-		t.Errorf("the chip didn't show its group in place: sub %q", u.phone.sub.Peek())
+	if u.home.sub.Peek() == "ai" || pushed() {
+		t.Errorf("the chip didn't show its group in place: sub %q", u.home.sub.Peek())
 	}
 	// 全部: the list again, going down from the strip.
 	if err := tt.Click("全部"); err != nil {
@@ -545,8 +533,8 @@ func TestPhoneCellsInPlace(t *testing.T) {
 	shot(t, tt, "phone-routes-list-mid")
 	phoneSettle(tt)
 	shot(t, tt, "phone-routes-list")
-	if u.home.sub != "" || !tt.HasText("按顺序匹配") {
-		t.Errorf("全部 left sub %q", u.home.sub)
+	if u.home.sub.Peek() != "" || !tt.HasText("按顺序匹配") {
+		t.Errorf("全部 left sub %q", u.home.sub.Peek())
 	}
 	// A group from the list: in place too.
 	if err := tt.Click("AI 服务"); err != nil {
@@ -556,8 +544,8 @@ func TestPhoneCellsInPlace(t *testing.T) {
 	tt.Frame()
 	shot(t, tt, "phone-routes-group-mid")
 	phoneSettle(tt)
-	if u.phone.sub.Peek() != "ai" || pushed() {
-		t.Errorf("a group of the list: sub %q pushed %v", u.phone.sub.Peek(), pushed())
+	if u.home.sub.Peek() != "ai" || pushed() {
+		t.Errorf("a group of the list: sub %q pushed %v", u.home.sub.Peek(), pushed())
 	}
 	if !u.phoneTakesBack() {
 		t.Error("back has nothing to do")
@@ -567,13 +555,13 @@ func TestPhoneCellsInPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	phoneSettle(tt)
-	if u.home.x != "routes" || u.phone.sub.Peek() != "" || !tt.HasText("按顺序匹配") {
-		t.Errorf("back from a group of the list: x %q sub %q", u.home.x, u.phone.sub.Peek())
+	if u.home.x.Peek() != "routes" || u.home.sub.Peek() != "" || !tt.HasText("按顺序匹配") {
+		t.Errorf("back from a group of the list: x %q sub %q", u.home.x.Peek(), u.home.sub.Peek())
 	}
 	u.phoneEscape()
 	phoneSettle(tt)
-	if u.home.x != "" {
-		t.Errorf("back left %q open", u.home.x)
+	if u.home.x.Peek() != "" {
+		t.Errorf("back left %q open", u.home.x.Peek())
 	}
 	// From 换节点, back goes to the controls at once.
 	u.phoneOpenCell("routes", "ai")
@@ -583,8 +571,8 @@ func TestPhoneCellsInPlace(t *testing.T) {
 	}
 	u.phoneEscape()
 	phoneSettle(tt)
-	if u.home.x != "" {
-		t.Errorf("back from 换节点's group left %q open", u.home.x)
+	if u.home.x.Peek() != "" {
+		t.Errorf("back from 换节点's group left %q open", u.home.x.Peek())
 	}
 
 	// 谁在用: an app's row opens in place.
@@ -621,8 +609,8 @@ func TestPhoneCellsInPlace(t *testing.T) {
 		}
 		tt.ClickAt(ui.Point{X: g.X + 100, Y: g.Y + g.H/2})
 		phoneSettle(tt)
-		if u.home.x != "routes" || u.phone.sub.Peek() != rv.ID {
-			t.Errorf("the event's group: x %q sub %q", u.home.x, u.phone.sub.Peek())
+		if u.home.x.Peek() != "routes" || u.home.sub.Peek() != rv.ID {
+			t.Errorf("the event's group: x %q sub %q", u.home.x.Peek(), u.home.sub.Peek())
 		}
 	}
 	noUntracked(t, tt)
@@ -633,7 +621,7 @@ func TestPhoneCellsInPlace(t *testing.T) {
 // and 明细 fades in after it; folded, it shrinks back the same way.
 func TestPhoneMapGrows(t *testing.T) {
 	u, tt := phoneFixture(t)
-	from := u.home.ana.paneH
+	from := u.hero.ana.paneH
 	if from <= 0 {
 		t.Fatalf("no map pane on the board: %v", from)
 	}
@@ -641,7 +629,7 @@ func TestPhoneMapGrows(t *testing.T) {
 	var hs []float32
 	for i := range 30 {
 		tt.Frame()
-		hs = append(hs, u.home.ana.paneH)
+		hs = append(hs, u.hero.ana.paneH)
 		if i == 4 || i == 10 {
 			shot(t, tt, fmt.Sprintf("phone-map-grow-%02d", i))
 		}
@@ -666,7 +654,7 @@ func TestPhoneMapGrows(t *testing.T) {
 	tt.Frame()
 	tt.Advance(16 * time.Millisecond)
 	tt.Frame()
-	if h := u.home.ana.paneH; h < from+20 {
+	if h := u.hero.ana.paneH; h < from+20 {
 		t.Fatalf("folding, the pane is %v at once (board %v, page %v)", h, from, to)
 	}
 	phoneSettle(tt)
@@ -675,7 +663,6 @@ func TestPhoneMapGrows(t *testing.T) {
 // TestPhoneModeChip: the mode is a chip on the controls' first line; a
 // press opens the three modes, each with what it does.
 func TestPhoneModeChip(t *testing.T) {
-	needsPorted(t, phoneWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Mode = "rule" })
 	tt := ui.NewTester(u.view, 390, 800)

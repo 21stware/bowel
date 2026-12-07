@@ -44,8 +44,9 @@ func (u *UI) railSelect(id string) {
 	switch {
 	case u.page.Peek() != id:
 		u.page.Set(id)
-	case id == "home" && u.home.x != "":
-		u.home.x, u.home.sub = "", ""
+	case id == "home" && u.home.x.Peek() != "":
+		u.home.x.Set("")
+		u.home.sub.Set("")
 	}
 }
 
@@ -84,16 +85,14 @@ func (u *UI) navRail(p *pal) {
 // stand, and its word; a press opens the list the title bar's pill opens.
 func (u *UI) railState(p *pal) {
 	// The last issue gone, the list that showed it goes too; a dialog
-	// opened over it closes it (the drop's and the link's flags are read
-	// as they are when the others change: they are plain until their
-	// screen is ported).
+	// opened over it closes it.
 	ui.Watch(func() bool { return len(u.stateItems()) > 0 }, func(has, had bool) {
 		if had && !has {
 			u.stateOpen.Set(false)
 		}
 	})
 	ui.Watch(func() bool {
-		return u.quitOpen.Get() || u.lockAsk.Get() != "" || u.drop.open || u.link.open
+		return u.quitOpen.Get() || u.lockAsk.Get() != "" || u.drop.open.Get() || u.link.open.Get()
 	}, func(v, _ bool) {
 		if v {
 			u.stateOpen.Set(false)
@@ -112,10 +111,10 @@ func (u *UI) railState(p *pal) {
 		ui.Text(word).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.MaxWidth(railW-8), s.Ellipsis("…"))
 	})
 	// The list opens beside the light, over the page, as the pill's opens
-	// under it; made as it opens, with the issues of then.
+	// under it.
 	ui.PopoverBase(b, u.stateOpen, func(panel ui.Element) {
 		panel.Key("rail-state-why")
-		u.stateList(p, panel, ui.Untrack(u.stateItems))
+		u.stateList(p, panel)
 	}, ui.Placement{Side: ui.SideRight, Align: s.Start, Offset: 6})
 }
 

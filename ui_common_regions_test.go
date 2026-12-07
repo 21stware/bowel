@@ -56,7 +56,7 @@ func regionsFixture(tt *testing.T) (*UI, *ui.Tester) {
 	}
 	u.selectGroup("ai")
 	u.cellTab().Set("") // the group's strategy
-	te := ui.NewTester(routesView(u), 1600, 760)
+	te := ui.NewTester(u.view, 1600, 760)
 	te.Advance(time.Second)
 	return u, te
 }
@@ -97,7 +97,6 @@ func menuOf(t *testing.T, te *ui.Tester, button string) []string {
 // TestRegionMenu: the 地区 menu leads with the common regions, then the
 // rest by code; a region chosen from the rest stays where it is, ticked.
 func TestRegionMenu(t *testing.T) {
-	strategyTab(t)
 	u, te := regionsFixture(t)
 	want := []string{"全部地区", "-", "HK", "JP", "SG", "US", "KR", "GB", "-", "DE", "FR", "PH", "-", "调整常用地区…"}
 	chooseScope(t, te, "地区", "PH") // not set, it is in ＋ 筛选
@@ -127,7 +126,6 @@ func TestRegionMenu(t *testing.T) {
 // TestCommonRegionsEdit: editing the list keeps what groups have chosen, and
 // a subscription's new regions land in the rest.
 func TestCommonRegionsEdit(t *testing.T) {
-	strategyTab(t)
 	u, te := regionsFixture(t)
 	chooseScope(t, te, "地区", "HK") // the group's range
 	clickRegion(t, te, "地区 HK")

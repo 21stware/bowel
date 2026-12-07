@@ -10,7 +10,6 @@ import (
 // TestTVDrawsNoMap: a TV leaves the map's land, routes and places undrawn
 // (tvNoMap), and keeps the numbers over it; a desktop draws the map.
 func TestTVDrawsNoMap(t *testing.T) {
-	needsPorted(t, tvWindow...)
 	drawn := func() (bool, *ui.Tester) {
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, 1180, 760)

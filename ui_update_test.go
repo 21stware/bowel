@@ -9,14 +9,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// updateWindow is what the title bar's light and the panel go through:
-// the tests of those wait until they are ported (port_stubs_test.go).
-var updateWindow = append(slices.Clone(lockWindow), "ui_panel.go")
-
 // updateFixture is the window with an update of status, once the window's
 // files are ported.
 func updateFixture(t *testing.T, status string) *UI {
-	needsPorted(t, updateWindow...)
 	return updateOn(fixtureUI(), status)
 }
 
@@ -68,7 +63,6 @@ func TestUpdateNotesLink(t *testing.T) {
 
 // TestUpdateNoNotesNoLink: a release without notes has nothing to open.
 func TestUpdateNoNotesNoLink(t *testing.T) {
-	needsPorted(t, updateWindow...)
 	u := updateOn(fixtureUI(), updateAvailable, "")
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)

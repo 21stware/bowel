@@ -105,7 +105,7 @@ func (u *UI) phoneCellGrab(p *pal, w float32) {
 // phoneGroupSel is the group 分组策略 open shows, "" for the list: the one
 // chosen, while it is still there.
 func (u *UI) phoneGroupSel() string {
-	sel := u.phone.sub.Get()
+	sel := u.home.sub.Get()
 	if sel != "" && u.route(sel).ID == "" {
 		if _, ok := innerGroup(u.innerGroups(), sel); !ok {
 			return ""
@@ -113,6 +113,10 @@ func (u *UI) phoneGroupSel() string {
 	}
 	return sel
 }
+
+// leaveFade is how a leaving view fades: quickly, before the one coming
+// is far.
+var leaveFade = ui.Animation{Duration: 120 * time.Millisecond, Ease: ui.EaseOut}
 
 // phoneRoutesExpanded is 分组策略 open: the groups' list, or, a group
 // chosen (phoneGroupSel), the strip of groups over the group, in place.
@@ -310,7 +314,7 @@ func (u *UI) phoneEventsExpanded(p *pal) {
 			open := func() bool { return u.phone.row.Get() == key }
 			ui.Column().Style(style.Width(style.Fill)).Children(func() {
 				phoneRow(p).Style(style.Width(style.Fill), style.MinHeight(44)).Label(ev.Text).Checked(open).OnClick(func() { u.phoneToggleRow(key) }).Children(func() {
-					ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() { u.eventLine(p, ev.Event, 0) })
+					ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() { u.eventLine(p, ev.Event, ev.key, false) })
 					phoneChevronTurn(phoneChevron(p.faint, false), open)
 				})
 				u.phoneRowDetail(p, open, func() {
@@ -339,7 +343,7 @@ func (u *UI) phoneEventsExpanded(p *pal) {
 			})
 		})
 	})
-	ui.Column().Style(style.Padding(0, phoneX, 14, phoneX)).Children(func() { u.eventsFoot(p) })
+	ui.Column().Style(style.Padding(0, phoneX, 14, phoneX)).Children(func() { u.eventsFoot(p, false) })
 }
 
 // phoneToggleRow opens row key in its place, or shuts it if it is open;

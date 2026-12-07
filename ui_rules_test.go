@@ -15,12 +15,11 @@ import (
 // submenu, and, for a connection a rule of the user's matched, taking it
 // out.
 func TestActivityRouteMenu(t *testing.T) {
-	needsPorted(t, "ui_activity.go", "ui_activity_test.go")
 	u := actUI(t)
 	u.snap.Update(func(s *Snapshot) {
 		s.Settings.Rules = []routes.UserRule{{Kind: routes.KindSuffix, Value: "anthropic.com", Route: "ai"}}
 	})
-	tt := ui.NewTester(routesView(u), 1060, 760)
+	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	if err := tt.Click("api.anthropic.com:443"); err != nil {
 		t.Fatal(err)
@@ -57,7 +56,7 @@ func TestRoutesShowMine(t *testing.T) {
 	}
 	u.cellX().Set("routes")
 	u.cellSub().Set("ai")
-	tt := ui.NewTester(routesView(u), 1180, 760)
+	tt := ui.NewTester(u.view, 1180, 760)
 	tt.Advance(2 * time.Second)
 	if !hasTextPart(tt, "含你加的 2 条") {
 		t.Errorf("no count of the user's rules: %q", tt.Texts())
@@ -108,12 +107,11 @@ func withAppRules(t *testing.T, on bool) {
 // also offers to send everything of the connection's application; where it
 // can't, it doesn't.
 func TestActivityAppMenu(t *testing.T) {
-	needsPorted(t, "ui_activity.go", "ui_activity_test.go")
 	app := routes.AppOf("/Applications/Claude.app/Contents/MacOS/Claude")
 	item := "让 " + app + " 的所有连接走…"
 	open := func(t *testing.T) *ui.Tester {
 		u := actUI(t)
-		tt := ui.NewTester(routesView(u), 1060, 760)
+		tt := ui.NewTester(u.view, 1060, 760)
 		tt.Advance(time.Second)
 		if err := tt.Click("api.anthropic.com:443"); err != nil {
 			t.Fatal(err)
@@ -143,7 +141,6 @@ func TestActivityAppMenu(t *testing.T) {
 // TestRoutesAddAppRule: 应用 is a kind of its own in the editor, where it
 // can work; what is typed is a program's name, not a domain.
 func TestRoutesAddAppRule(t *testing.T) {
-	needsPorted(t, "ui_apppicker.go")
 	withAppRules(t, false)
 	if slices.Contains(routeKinds(), routes.KindApp) {
 		t.Error("the editor offers 应用 where it can't work")
@@ -156,7 +153,7 @@ func TestRoutesAddAppRule(t *testing.T) {
 	u.selectGroup("ai")
 	u.routes.svc.Set(routes.MineID("ai"))
 	u.routes.kind.Set(routes.KindApp)
-	tt := ui.NewTester(routesView(u), 1060, 2000) // 我添加的 is the last of the group's services
+	tt := ui.NewTester(u.view, 1060, 2000) // 我添加的 is the last of the group's services
 	tt.Advance(time.Second)
 	if !hasTextPart(tt, "只管这台电脑上的应用") {
 		t.Errorf("no word on what an app rule covers: %q", tt.Texts())
@@ -190,7 +187,7 @@ func TestRoutesAddAppRule(t *testing.T) {
 
 	// With process matching off the core never learns who connects.
 	u.setOpt(func(s *settings.Settings) { s.FindProcess = "off" })
-	tt = ui.NewTester(routesView(u), 1060, 2000)
+	tt = ui.NewTester(u.view, 1060, 2000)
 	tt.Advance(time.Second)
 	if !hasTextPart(tt, "按应用的规则不会生效") {
 		t.Errorf("no warning with process matching off: %q", tt.Texts())
@@ -201,13 +198,12 @@ func TestRoutesAddAppRule(t *testing.T) {
 // its 让它走… menu and 应用 in the editor say that a rule for an app won't
 // match; otherwise none of them does.
 func TestAppsUnknownSaysSo(t *testing.T) {
-	needsPorted(t, "ui_activity.go", "ui_activity_test.go")
 	withAppRules(t, true)
 	note := appsUnknownNote()
 	for _, unknown := range []bool{false, true} {
 		u := actUI(t)
 		u.tick.Update(func(t *Tick) { t.AppsUnknown = unknown })
-		tt := ui.NewTester(routesView(u), 1060, 760)
+		tt := ui.NewTester(u.view, 1060, 760)
 		tt.Advance(time.Second)
 		if tt.HasText(note) != unknown {
 			t.Errorf("unknown %v: the note on the Log is %v", unknown, !unknown)
@@ -232,7 +228,7 @@ func TestAppsUnknownSaysSo(t *testing.T) {
 		r.selectGroup("ai")
 		r.routes.svc.Set(routes.MineID("ai"))
 		r.routes.kind.Set(routes.KindApp)
-		tt = ui.NewTester(routesView(r), 1060, 2000)
+		tt = ui.NewTester(r.view, 1060, 2000)
 		tt.Advance(time.Second)
 		if tt.HasText(note) != unknown || hasTextPart(tt, "只管这台电脑上的应用") == unknown {
 			t.Errorf("unknown %v: the editor says %q", unknown, tt.Texts())

@@ -10,19 +10,9 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// tvWindow is the files the TV's window goes through besides its own: the
-// tests that draw the whole window wait until those are ported
-// (port_stubs_test.go).
-var tvWindow = []string{
-	"ui_home.go", "ui_map.go", "ui_hero.go", "ui_panel.go", "ui_phone_home.go", "ui_activity.go",
-	"ui_providers.go", "ui_routes.go", "ui_routes_x.go", "ui_routes_draft.go", "ui_rules.go",
-	"ui_settings.go", "ui_phone_settings.go", "ui_nearby.go", "ui_tun_card.go",
-}
-
 // asTV draws the window as a TV's, listening on loopback, once the files
 // it goes through are ported.
 func asTV(t *testing.T) {
-	needsPorted(t, tvWindow...)
 	tvLoopback(t)
 }
 
@@ -39,7 +29,6 @@ func tvLoopback(t *testing.T) {
 
 // tvShot is the window at a TV's 960x540 dp.
 func tvShot(t *testing.T, u *UI, name string) *ui.Tester {
-	needsPorted(t, tvWindow...)
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Frame()
 	tt.Advance(500 * time.Millisecond)
@@ -51,7 +40,6 @@ func tvShot(t *testing.T, u *UI, name string) *ui.Tester {
 // phone on the page from the start, and the address takes a link; the
 // desktop's empty page stays as it was.
 func TestTVEmptyProviders(t *testing.T) {
-	needsPorted(t, tvWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Providers = nil })
 	u.page.Set("providers")
@@ -96,7 +84,6 @@ func TestTVEmptyProviders(t *testing.T) {
 // which opens the dialog; closing it stops the address. The desktop has
 // no such button.
 func TestTVSendButton(t *testing.T) {
-	needsPorted(t, tvWindow...)
 	u := fixtureUI()
 	u.page.Set("providers")
 	if tt := tvShot(t, u, "desktop-providers"); tt.HasText("从手机发送链接") {

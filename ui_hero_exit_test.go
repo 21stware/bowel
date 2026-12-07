@@ -11,7 +11,6 @@ import (
 // travels between them as one shape: a name that wrapped in a narrow view
 // would change its shape on the way.
 func TestHeroExitOneLine(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	const short, long = "香港 03 IPLC", "香港 03 IPLC 专线 · 低延迟"
 	name := func(to string) {

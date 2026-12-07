@@ -25,7 +25,6 @@ func wantTexts(t *testing.T, tt *ui.Tester, texts ...string) {
 }
 
 func TestPanelNormal(t *testing.T) {
-	needsPorted(t, panelWindow...)
 	u := fixtureUI()
 	tt := panelTester(u, 640, false)
 	shot(t, tt, "panel")
@@ -43,7 +42,6 @@ func TestPanelNormal(t *testing.T) {
 // TestPanelStill: nothing in the panel moves, so it asks for no frames
 // after the first, nor after a hover.
 func TestPanelStill(t *testing.T) {
-	needsPorted(t, panelWindow...)
 	u := fixtureUI()
 	tt := ui.NewTesterWith(u.panelView, 320, 640, ui.TesterOptions{})
 	tt.Frame()
@@ -63,7 +61,6 @@ func TestPanelStill(t *testing.T) {
 }
 
 func TestPanelPending(t *testing.T) {
-	needsPorted(t, panelWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Pending = []string{"node:default", "mode"} })
 	tt := panelTester(u, 640, false)
@@ -76,7 +73,6 @@ func TestPanelPending(t *testing.T) {
 }
 
 func TestPanelOff(t *testing.T) {
-	needsPorted(t, panelWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Takeover.On = false })
 	u.editSnap(func(s *Snapshot) { s.State = StateOff })
@@ -92,7 +88,6 @@ func TestPanelOff(t *testing.T) {
 }
 
 func TestPanelDirect(t *testing.T) {
-	needsPorted(t, panelWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Mode = "direct" })
 	tt := panelTester(u, 560, false)
@@ -103,7 +98,6 @@ func TestPanelDirect(t *testing.T) {
 }
 
 func TestPanelDegraded(t *testing.T) {
-	needsPorted(t, panelWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.State = StateDegraded })
 	u.editSnap(func(s *Snapshot) {
@@ -115,7 +109,6 @@ func TestPanelDegraded(t *testing.T) {
 }
 
 func TestPanelDark(t *testing.T) {
-	needsPorted(t, panelWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Mode = "global" })
 	tt := panelTester(u, 640, true)

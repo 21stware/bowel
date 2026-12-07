@@ -24,7 +24,6 @@ func TestSiteShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOWEL_SITE_SHOTS not set")
 	}
-	needsPorted(t, append(lockWindow, "ui_map.go", "ui_activity.go", "ui_providers.go", "ui_panel.go", "ui_settings.go", "ui_rules.go", "ui_mcp.go")...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

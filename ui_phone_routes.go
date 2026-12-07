@@ -33,7 +33,7 @@ func init() {
 		// Each time it shows, back from a page over it too: its group is
 		// the one open, as it changes only when another was.
 		ui.Watch(func() bool { return u.phoneShown(r) }, func(shown, _ bool) {
-			if shown && u.home.sub != id {
+			if shown && u.home.sub.Peek() != id {
 				u.openGroup(id)
 			}
 		})
@@ -43,7 +43,7 @@ func init() {
 
 // routesPhoneOpen 打开路由组 rid 的详情页。
 func (u *UI) routesPhoneOpen(rid string) {
-	u.home.sub = "" // as openRoutes: the group opens afresh
+	u.home.sub.Set("") // as openRoutes: the group opens afresh
 	u.openGroup(rid)
 	u.phonePush("/home/group/" + url.PathEscape(rid)) // the shell's page of it (ui_phone_home.go)
 }
@@ -147,7 +147,7 @@ func (u *UI) routesPhoneList(p *pal) {
 					if !sort {
 						phoneBtn(p, i18n.T("＋ 新建路由组", "＋ New route group"), false).Key("new-group").OnClick(func() {
 							u.newGroupHere()
-							u.phonePush("/home/group/" + url.PathEscape(u.home.sub))
+							u.phonePush("/home/group/" + url.PathEscape(u.home.sub.Peek()))
 						})
 					}
 				})
@@ -273,14 +273,13 @@ func (u *UI) routesPhoneMoveTo(id, to string) {
 }
 
 // routesPhoneTitle is the title of group rid's page. Read in a binding, it
-// follows the snapshot (and the name being typed, once the routes' state
-// is signals).
+// follows the snapshot and the name being typed.
 func (u *UI) routesPhoneTitle(rid string) string {
 	if g, ok := innerGroup(u.innerGroups(), rid); ok {
 		return g.Name
 	}
-	if st := &u.routes; st.nameOf == rid && st.nameErr == "" && st.name != "" {
-		return st.name // as it is being renamed, before the core says it back
+	if st := &u.routes; st.nameOf.Get() == rid && st.nameErr.Get() == "" && st.name.Get() != "" {
+		return st.name.Get() // as it is being renamed, before the core says it back
 	}
 	if rv := u.route(rid); rv.ID != "" {
 		return rv.Name
@@ -410,11 +409,10 @@ func (u *UI) groupRenamePhone(p *pal, all []routes.Route, g routes.Route) {
 				swatch(p.routeColor(g.ID), 12).Style(style.NoShrink(true))
 				u.groupName(p, all, g, 17).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 			})
-			// What is wrong with the name typed (the routes' state, plain
-			// until that screen's port makes it signals).
+			// What is wrong with the name typed.
 			ui.Text(func() string {
-				if st.nameOf == g.ID {
-					return st.nameErr
+				if st.nameOf.Get() == g.ID {
+					return st.nameErr.Get()
 				}
 				return ""
 			}).Style(style.FontSize(13), style.TextColor(p.signal))
@@ -456,10 +454,10 @@ func (u *UI) devItem(p *pal) {
 			style.Hover(style.Background(p.hover)))
 		b.Tooltip(i18n.T("在设置的「开发者网络」里查看和调整", "See and change it under Developer networks in Settings")).OnClick(u.openDevnet).Children(func() {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-				u.shareMark("devnets", func(*ui.Context) ui.Element { return swatch(p.faint, 9).Style(style.NoShrink(true)) })
+				u.shareMark("devnets", func() ui.Element { return swatch(p.faint, 9).Style(style.NoShrink(true)) })
 				ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 					// The board's row's name flies here.
-					u.share(routeNameMatch{"devnets"}, "route:devnets", func(*ui.Context) ui.Element {
+					u.share(routeNameMatch{"devnets"}, "route:devnets", func() ui.Element {
 						return ui.Text(i18n.T("开发者网络", "Developer networks")).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 					})
 				})

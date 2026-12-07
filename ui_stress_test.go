@@ -363,7 +363,6 @@ func (r *stressReport) write() {
 // TestActivityEveryLanguage: with no condition, every language keeps
 // every active connection.
 func TestActivityEveryLanguage(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	defer i18n.Set("zh")
 	for _, lang := range i18n.Languages {
 		i18n.Set(lang)
@@ -384,7 +383,6 @@ func TestActivityEveryLanguage(t *testing.T) {
 var mainSizes = [][2]int{{960, 660}, {1060, 760}, {1440, 660}, {960, 1100}, {1920, 1200}}
 
 func TestStress(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	dir := os.Getenv("MOHO_STRESS")
 	if dir == "" {
 		t.Skip("MOHO_STRESS names the directory for the stress frames")

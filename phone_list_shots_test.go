@@ -24,15 +24,14 @@ func TestPhoneListShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOWEL_PHONE_SHOTS not set")
 	}
-	needsPorted(t, append(phoneWindow, "ui_activity_test.go", "ui_activity_phone_test.go", "ui_gateway_test.go", "ui_providers_test.go", "ui_phone_providers.go", "ui_skins_test.go")...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	defer i18n.Set("zh")
 	i18n.Set("zh")
 	const W, H = 390, 844
-	devices := func() *UI {
-		u := gatewayFixture()
+	devices := func(t *testing.T) *UI {
+		u := gatewayFixture(t)
 		now := time.Now()
 		u.editSnap(func(s *Snapshot) {
 			s.Devices = []DeviceView{
@@ -47,20 +46,20 @@ func TestPhoneListShots(t *testing.T) {
 	}
 	scenes := []struct {
 		name string
-		ui   func() *UI
+		ui   func(*testing.T) *UI
 		open func(u *UI, tt *ui.Tester)
 	}{
 		{"conns", actUI, nil},
 		{"conns-open", actUI, func(u *UI, tt *ui.Tester) {
-			u.act.open = "c04"
+			u.act.open.Set("c04")
 			phoneSettle(tt)
-			u.act.connSheet = false // the row as it shows under its sheet
+			u.act.connSheet.Set(false) // the row as it shows under its sheet
 		}},
 		{"logs", actUI, func(u *UI, tt *ui.Tester) { u.act.showLogs() }},
 		{"devices", devices, func(u *UI, tt *ui.Tester) {
 			for _, d := range u.snap.Peek().Devices {
 				if d.Name == "MiTV" {
-					u.act.devOpen = devKey(d)
+					u.act.devOpen.Set(devKey(d))
 				}
 			}
 		}},
@@ -76,11 +75,12 @@ func TestPhoneListShots(t *testing.T) {
 			if err := tt.Click("服务商 A"); err != nil {
 				t.Fatal(err)
 			}
-			u.prov.sortCol, u.prov.sortDir = "delay", 1
+			u.prov.sortCol.Set("delay")
+			u.prov.sortDir.Set(1)
 			phoneSettle(tt)
 			tt.Scroll(ui.Point{X: W / 2, Y: H / 2}, 0, 420)
 		}},
-		{"group-nodes", fixtureUI, func(u *UI, tt *ui.Tester) {
+		{"group-nodes", func(*testing.T) *UI { return fixtureUI() }, func(u *UI, tt *ui.Tester) {
 			u.editSnap(func(s *Snapshot) { s.Mode = "rule" })
 			u.phoneOpenCell("routes", "ai")
 		}},
@@ -96,7 +96,7 @@ func TestPhoneListShots(t *testing.T) {
 		}
 		for _, lk := range looks {
 			clear(phoneSheets)
-			u := sc.ui()
+			u := sc.ui(t)
 			u.editSnap(func(s *Snapshot) {
 				s.Settings = settings.Defaults.Clone()
 				skinPick(&s.Settings, lk.skin)

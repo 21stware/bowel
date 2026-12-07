@@ -1,21 +1,13 @@
 package main
 
 import (
-	"slices"
 	"testing"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 )
 
-// On Android no field takes the focus the user did not ask for: the focus
-// brings the on-screen keyboard up over the page (focusUnasked).
-// focusWindow is what the tests below go through: every page of the
-// window. They wait until those are ported (port_stubs_test.go).
-var focusWindow = append(slices.Clone(lockWindow), "ui_providers.go", "ui_activity.go", "ui_phone_rail.go")
-
 func TestNoUnaskedFocus(t *testing.T) {
-	needsPorted(t, focusWindow...)
 	unaskedFocus = false
 	t.Cleanup(func() { unaskedFocus = !onAndroid })
 	u := fixtureUI()
@@ -36,7 +28,6 @@ func TestNoUnaskedFocus(t *testing.T) {
 // As the tablet had it: the first step, 稍后再添加, then 提供商 in the
 // rail, each a finger's tap.
 func TestNoUnaskedFocusTouch(t *testing.T) {
-	needsPorted(t, focusWindow...)
 	unaskedFocus, railTest = false, true
 	t.Cleanup(func() { unaskedFocus, railTest = !onAndroid, false })
 	u := fixtureUI()
@@ -70,7 +61,6 @@ func TestNoUnaskedFocusTouch(t *testing.T) {
 // A tablet upright (640 wide): the add bar fits, its placeholder the short
 // one (the long one broke onto a line the field cut off; providers-upright).
 func TestProviderAddBarUpright(t *testing.T) {
-	needsPorted(t, focusWindow...)
 	railTest = true
 	t.Cleanup(func() { railTest = false })
 	u := fixtureUI()
@@ -90,7 +80,6 @@ func TestProviderAddBarUpright(t *testing.T) {
 // A tablet upright: 活动's search hint ends on a whole key, and with no
 // connection to list, what says so stands in the middle of what is seen.
 func TestActivityUpright(t *testing.T) {
-	needsPorted(t, focusWindow...)
 	railTest = true
 	t.Cleanup(func() { railTest = false })
 	u := fixtureUI()

@@ -28,7 +28,6 @@ func fixtureSpent(d time.Duration) Spent {
 // the routes with their bytes (拦截 its count), the exits, the busiest
 // sites. A range the app has said nothing of shows no numbers.
 func TestAnaDetail(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
 		u.tick.Update(func(t *Tick) { t.Failed = 2 })
@@ -93,7 +92,7 @@ func TestAnaDetail(t *testing.T) {
 		}
 		tt.Frame()
 		if u.home.x.Peek() != "routes" || u.home.sub.Peek() != "reject" {
-			t.Errorf("the 拦截 row opened %q %q", u.home.x, u.home.sub)
+			t.Errorf("the 拦截 row opened %q %q", u.home.x.Peek(), u.home.sub.Peek())
 		}
 		noUntracked(t, tt)
 	}
@@ -101,7 +100,6 @@ func TestAnaDetail(t *testing.T) {
 
 // Narrow, the two tables stack and nothing runs off the window.
 func TestAnaDetailNarrow(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.hero.ana.spent.Set(fixtureSpent(time.Minute))
 	u.home.x.Set("traffic")
@@ -119,7 +117,6 @@ func TestAnaDetailNarrow(t *testing.T) {
 // The stats at the map's top right keep clear of the caption, the speed
 // and the legend, in each skin and size.
 func TestMapStatsKeepClear(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	for _, skin := range []string{"paper", "machine", "samaritan"} {
 		for _, size := range [][2]float32{{1060, 760}, {1280, 800}, {1646, 1077}} {
 			u, dark := skinned(fixtureUI(), skin)

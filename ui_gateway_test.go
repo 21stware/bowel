@@ -17,8 +17,7 @@ import (
 // gatewayFixture is a UI with the gateway on (manual) and two devices
 // using it, over Wi-Fi with a leased address, so that every tip shows, and
 // with the router still handing out addresses.
-func gatewayFixture(t *testing.T, files ...string) *UI {
-	needsPorted(t, append(slices.Clone(lockWindow), files...)...)
+func gatewayFixture(t *testing.T) *UI {
 	return gatewayOn(fixtureUI())
 }
 
@@ -39,18 +38,12 @@ func gatewayOn(u *UI) *UI {
 	return u
 }
 
-// gatewayHero is what the takeover's detail on the board goes through.
-var gatewayHero = []string{"ui_hero.go", "ui_tun_card.go", "ui_ways.go", "ui_takeover_table.go"}
-
-// gatewayActivity is what 日志 › 设备 goes through.
-var gatewayActivity = []string{"ui_activity.go"}
-
 // TestHomeGateway: the board lists the gateway under the entries, and the
 // takeover's detail has its guide with the address to copy.
 func TestHomeGateway(t *testing.T) {
 	needGateway(t)
 	for _, dark := range []bool{false, true} {
-		u := gatewayFixture(t, gatewayHero...)
+		u := gatewayFixture(t)
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(time.Second)
@@ -168,7 +161,7 @@ func TestSettingsGatewayLanguages(t *testing.T) {
 // states before it is on.
 func TestGatewayAutoLine(t *testing.T) {
 	needGateway(t)
-	u := gatewayFixture(t, gatewayHero...)
+	u := gatewayFixture(t)
 	u.home.x.Set("takeover")
 	gw := func(fn func(g *GatewayView)) { u.editSnap(func(s *Snapshot) { fn(&s.Takeover.Gateway) }) }
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
@@ -277,7 +270,7 @@ func TestGatewayAutoLine(t *testing.T) {
 
 // 日志 › 设备: who uses the gateway, filtered, with each one's record.
 func TestActivityDevices(t *testing.T) {
-	u := gatewayFixture(t, gatewayActivity...)
+	u := gatewayFixture(t)
 	now := time.Now()
 	devices := []DeviceView{
 		{IP: "192.168.31.101", MAC: "a4:83:e7:01:02:03", Name: "Living-Room-TV", Via: "auto", Online: true, Conns: 3, Down: 6_100_000_000, Up: 41_000_000, Seen: now,

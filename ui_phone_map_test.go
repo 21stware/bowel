@@ -17,7 +17,6 @@ import (
 // over something. At two phone sizes, light and dark, in three skins and
 // the two with marks of their own (box, cross), in Chinese and English.
 func TestPhoneMapStripNames(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_skins_test.go")...)
 	defer i18n.Set("zh")
 	for _, lang := range []string{"zh", "en"} {
 		for _, k := range []struct {

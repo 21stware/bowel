@@ -23,7 +23,6 @@ func TestTableShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOWEL_TABLE_SHOTS not set")
 	}
-	needsPorted(t, append(lockWindow, "ui_activity.go", "ui_gateway.go", "ui_gateway_devices.go", "ui_providers.go", "ui_providers_table.go", "ui_traffic.go", "ui_ana.go", "ui_table.go")...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

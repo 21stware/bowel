@@ -67,6 +67,7 @@ func newHeroUI() heroUI {
 type heroNow struct {
 	rid, name, headline    string
 	ok, bad, switching, on bool
+	phone                  bool // for a phone's controls
 	mode                   string
 	nodes                  bool // there are nodes
 	imported               bool // the rules are an imported config's
@@ -92,11 +93,11 @@ func (u *UI) heroNow(p *pal, phone bool) heroNow {
 	t := s.Takeover
 	rid := u.heroRouteFor(phone)
 	r, def := u.route(rid), u.route(routes.Default)
-	n := heroNow{rid: rid, name: r.Name, switching: u.pending("node:" + rid), on: t.On, mode: s.Mode, nodes: len(s.Nodes) > 0, ruleCount: s.RuleCount,
+	n := heroNow{rid: rid, phone: phone, name: r.Name, switching: u.pending("node:" + rid), on: t.On, mode: s.Mode, nodes: len(s.Nodes) > 0, ruleCount: s.RuleCount,
 		direct: r.Direct, auto: r.Auto, locked: r.Locked, choosesExit: routes.ChoosesExit(rid), share: sharePct(r.Share), defShare: sharePct(def.Share), defDirect: def.Direct,
 		hijacked: t.On && t.System.Wanted && t.System.Status == "hijacked", sysErr: t.On && t.System.Wanted && t.System.Status == "error", sysDetail: t.System.Detail, lock: t.Lock != nil}
 	var ex NodeView
-	n.headline, ex, n.ok, n.bad = u.heroHeadline(rid)
+	n.headline, ex, n.ok, n.bad = u.heroHeadline(rid, phone)
 	if s.Imported != nil {
 		n.imported, n.impName, n.impRules = true, s.Imported.Name, s.Imported.Rules
 	}
@@ -114,23 +115,22 @@ func (u *UI) heroNowOf(p *pal, phone bool) *ui.Memo[heroNow] {
 	return ui.NewMemo(func() heroNow { return u.heroNow(p, phone) })
 }
 
-// heroEx is the exit of group rid as it is, read where a heroNow said it
-// changed.
-func (u *UI) heroEx(rid string) NodeView {
-	return ui.Untrack(func() NodeView { _, ex, _, _ := u.heroHeadline(rid); return ex })
+// heroEx is the exit n is of as it is, read where n said it changed.
+func (u *UI) heroEx(n heroNow) NodeView {
+	return ui.Untrack(func() NodeView { _, ex, _, _ := u.heroHeadline(n.rid, n.phone); return ex })
 }
 
 func sharePct(share float64) int { return int(share*100 + .5) }
 
 // heroHeadline is the hero's big line, and whether it is a node's name.
-func (u *UI) heroHeadline(rid string) (text string, ex NodeView, ok bool, bad bool) {
+func (u *UI) heroHeadline(rid string, phone bool) (text string, ex NodeView, ok bool, bad bool) {
 	s := u.snap.Get()
 	r := u.route(rid)
 	chosen := rid != routes.Default
 	ex, ok = u.heroExit(rid)
 	text = i18n.T("直接连接", "Direct")
 	switch {
-	case !s.Takeover.On && u.phone.shown:
+	case !s.Takeover.On && phone:
 		// A phone's controls show the exit as it would be: only its state
 		// line says it is off.
 		ex, ok = u.phoneExit(rid)
@@ -349,7 +349,7 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 		}, func(l heroExitLook) {
 			el := u.share(exitMatch{"default"}, "exit", func() ui.Element {
 				text := func(block bool) ui.Element { return heroExitText(p, now, l.size, l.switching, block) }
-				ex := u.heroEx(ui.Untrack(now.Get).rid)
+				ex := u.heroEx(ui.Untrack(now.Get))
 				if l.ok && p.pick != "" {
 					// A node's name in the skin's box, or on its block,
 					// which juts out of the column so that the flag stays
@@ -396,7 +396,7 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 				line(i18n.T("网页流量没有经过 Bowel", "Web traffic isn't going through Bowel"), p.ink2)
 			case !n.on:
 			case n.ok:
-				ex := u.heroEx(n.rid)
+				ex := u.heroEx(n)
 				ui.Text(n.place).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
 				locTag(p, n.src)
 				lead := "· "
@@ -601,7 +601,7 @@ func (u *UI) heroRouteFor(phone bool) string {
 func (u *UI) openHeroGroup() {
 	h := &u.home
 	rid := u.heroRoute()
-	if u.phone.shown { // the group a phone's controls show
+	if onPhone() { // the group a phone's controls show
 		rid = u.phoneHeroRoute()
 	}
 	h.open("routes", rid)
@@ -770,7 +770,7 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 	}, func(l heroExitLook) {
 		u.share(exitMatch{"default"}, "exit", func() ui.Element {
 			text := func(block bool) ui.Element { return heroExitText(p, now, l.size, l.switching, block) }
-			ex := u.heroEx(ui.Untrack(now.Get).rid)
+			ex := u.heroEx(ui.Untrack(now.Get))
 			if l.ok && p.pick != "" {
 				return ui.Row().Style(style.Margin(top-4, 0, -4, -10)).Children(func() { heroBlock(p, ex, l.size, text) })
 			}
@@ -794,7 +794,7 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 				say(i18n.T("网页流量没有经过 Bowel", "Web traffic isn't going through Bowel"), p.ink2)
 			case !n.on: // the headline says it
 			case n.ok:
-				ex := u.heroEx(n.rid)
+				ex := u.heroEx(n)
 				ui.Column().Style(style.Gap(4)).Children(func() {
 					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 						if cramped && n.tested && n.delay > 0 {
@@ -855,7 +855,7 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 		if !n.ok || !n.on {
 			return
 		}
-		ex := u.heroEx(n.rid)
+		ex := u.heroEx(n)
 		ui.Row().Style(style.Gap(18), style.Align(style.Baseline)).Children(func() {
 			if !ex.Tested {
 				ui.Text(i18n.T("还没测速", "Not tested yet")).Style(style.FontSize(15), style.FontWeight(500), style.TextColor(p.mute))
@@ -1069,7 +1069,7 @@ func (u *UI) heroBar(p *pal, y func() float32, m func() heroMorph, shut func()) 
 					}), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(headline)
 				}
 				if l.ok {
-					flagged(p, u.heroEx(ui.Untrack(now.Get).rid), size, text).Style(style.Shrink(1), style.MinWidth(0))
+					flagged(p, u.heroEx(ui.Untrack(now.Get)), size, text).Style(style.Shrink(1), style.MinWidth(0))
 					return
 				}
 				text()

@@ -100,7 +100,6 @@ func TestRouteNamesClearOfNodes(t *testing.T) {
 }
 
 func TestRouteNameColumn(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	for _, c := range []struct {
 		widths      []float32
 		avail, want float32

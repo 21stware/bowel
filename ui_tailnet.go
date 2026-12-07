@@ -56,7 +56,7 @@ var tailnetIcon = icon(`<circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r=
 type tailnetUI struct {
 	busy    *ui.Signal[bool]   // a login under way
 	copy    *ui.Signal[string] // a link to copy, the browser not having opened it
-	confirm bool               // 退出登录's sheet (phoneActions)
+	confirm *ui.Signal[bool]   // 退出登录's sheet (phoneActions)
 	logOpen *ui.Signal[bool]   // the log shown whole
 }
 
@@ -204,7 +204,7 @@ func (u *UI) tailnetLoginBlock(p *pal) {
 						b.OnClick(u.tailnetLogin)
 					}
 				}
-				phoneBtn(p, i18n.T("退出登录", "Log out"), false).Key("tn-logout").OnClick(func() { tn.confirm = true })
+				phoneBtn(p, i18n.T("退出登录", "Log out"), false).Key("tn-logout").OnClick(func() { tn.confirm.Set(true) })
 			})
 		})
 	})
@@ -214,9 +214,9 @@ func (u *UI) tailnetLoginBlock(p *pal) {
 		}
 		return i18n.T("这台设备会忘掉登录状态，下次要重新登录。在 Tailscale 后台还能看到它，需要的话在那里删除。", "This device forgets its login and will log in anew. It stays in the Tailscale admin console: remove it there if you want.")
 	}
-	phoneActions(p, &tn.confirm, i18n.T("退出 Tailscale 登录", "Log out of Tailscale"), ui.Untrack(body), []phoneAction{{
-		label: i18n.T("退出", "Log out"), danger: true, run: u.tailnetLogout,
-	}})
+	phoneActions(p, tn.confirm, i18n.T("退出 Tailscale 登录", "Log out of Tailscale"), ui.Untrack(body), func() []phoneAction {
+		return []phoneAction{{label: i18n.T("退出", "Log out"), danger: true, run: u.tailnetLogout}}
+	})
 }
 
 // tailnetLogBlock is what the core said of the node, newest last; made

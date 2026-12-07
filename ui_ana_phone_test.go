@@ -10,7 +10,6 @@ import (
 // head, 按分组, 按出口 and 流量最多的网站 one under another, none over
 // another's rows.
 func TestAnaPhone(t *testing.T) {
-	needsPorted(t, append([]string{"ui_ana.go", "ui_phone_home.go", "ui_phone_shell.go"}, lockWindow...)...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 390, 800)
 	actPhoneSettle(tt)

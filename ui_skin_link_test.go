@@ -40,7 +40,6 @@ func TestSkinLinkID(t *testing.T) {
 // A bowel://skin/<id> link opens the settings on the gallery, showing that
 // one skin; 下载并使用 downloads it and puts it on. Nothing downloads before.
 func TestSkinLinkDownloadAndUse(t *testing.T) {
-	needsPorted(t, "ui_settings.go")
 	g := newTestGallery(t, []testPack{
 		{id: "blueprint-pro", version: "2.0.1", minApp: "0.4.0", look: "blueprint", accent: "#3B7BFF",
 			names: map[string]any{"zh": "蓝图 Pro", "en": "Blueprint Pro"},
@@ -132,7 +131,6 @@ func TestSkinLinkDownloadAndUse(t *testing.T) {
 // A link to a skin the gallery doesn't have says so; one with no skin
 // opens the whole gallery.
 func TestSkinLinkUnknown(t *testing.T) {
-	needsPorted(t, "ui_settings.go")
 	g := newTestGallery(t, []testPack{{id: "blueprint-pro", version: "2.0.1", minApp: "0.4.0", look: "blueprint", accent: "#3B7BFF",
 		names: map[string]any{"zh": "蓝图 Pro", "en": "Blueprint Pro"}, notes: map[string]any{"en": "x"}, tags: []any{}}})
 	schema, _ := skingallery.CompileSchema(skinfiles.Schema)

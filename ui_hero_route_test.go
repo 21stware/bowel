@@ -15,7 +15,6 @@ import (
 // that group's: its name, its node in use, its share; and 换节点 opens
 // 主控 at the group's own nodes and strategy.
 func TestHeroShowsChosenRoute(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings.HeroRoute = "ai" })
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -37,7 +36,7 @@ func TestHeroShowsChosenRoute(t *testing.T) {
 	tt.Advance(2 * time.Second)
 	shot(t, tt, "hero-route-ai-expanded")
 	if u.home.x.Peek() != "hero" {
-		t.Fatalf("换节点 opened %q %q", u.home.x, u.home.sub)
+		t.Fatalf("换节点 opened %q %q", u.home.x.Peek(), u.home.sub.Peek())
 	}
 	for _, want := range []string{"洛杉矶 VPS", "约占今日 8% 的流量", "AI 服务", "自动最快", "选定节点"} {
 		if !hasTextPart(tt, want) {
@@ -53,7 +52,6 @@ func TestHeroShowsChosenRoute(t *testing.T) {
 // TestHeroStrategyMenu: the board's 主控 has the buttons that change the
 // exit: another node, the fastest, or none.
 func TestHeroStrategyMenu(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -68,7 +66,6 @@ func TestHeroStrategyMenu(t *testing.T) {
 // TestHeroDirectRoute: a group chosen for the hero that goes without a
 // node says so, and offers to go by a node again.
 func TestHeroDirectRoute(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) {
 		i := slices.IndexFunc(s.Routes, func(r RouteView) bool { return r.ID == "media" })
@@ -94,7 +91,6 @@ func TestHeroDirectRoute(t *testing.T) {
 // TestHeroRouteFallsBack: a group chosen for the hero that is gone, or
 // that has no exit to choose, leaves the hero the default route's.
 func TestHeroRouteFallsBack(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	for _, chosen := range []string{"", "g9", "direct", "reject"} {
 		u := fixtureUI()
 		u.editSnap(func(s *Snapshot) { s.Settings.HeroRoute = chosen })
@@ -114,7 +110,6 @@ func TestHeroRouteFallsBack(t *testing.T) {
 // choosing one shows it from then on; choosing the default route clears
 // the choice.
 func TestHeroRoutePicker(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -162,17 +157,16 @@ func TestHeroRoutePicker(t *testing.T) {
 // TestFixOpensTheGroup: a broken group's notice opens that group, the
 // one the hero shows or another.
 func TestFixOpensTheGroup(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.page.Set("home")
 	u.editSnap(func(s *Snapshot) { s.Settings.HeroRoute = "ai" })
 	u.issueAction("fix:ai")
 	if u.home.x.Peek() != "routes" || u.home.sub.Peek() != "ai" {
-		t.Errorf("fix:ai: %q %q", u.home.x, u.home.sub)
+		t.Errorf("fix:ai: %q %q", u.home.x.Peek(), u.home.sub.Peek())
 	}
 	u.issueAction("fix:default")
 	if u.home.x.Peek() != "routes" || u.home.sub.Peek() != routes.Default {
-		t.Errorf("fix:default: %q %q", u.home.x, u.home.sub)
+		t.Errorf("fix:default: %q %q", u.home.x.Peek(), u.home.sub.Peek())
 	}
 }
 

@@ -13,7 +13,6 @@ import (
 // tunCard is the open 开发者配置's texts with these settings.
 func tunCard(t *testing.T, set func(*settings.Settings)) *ui.Tester {
 	t.Helper()
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) {
 		s.Settings = settings.Defaults.Clone()

@@ -65,7 +65,6 @@ func TestSettingsDependentRows(t *testing.T) {
 		t.Error("静默启动 missing under 开机启动")
 	}
 	u.editSnap(func(s *Snapshot) { s.OpenAtLogin = false })
-	needsSections(t)
 	for q, want := range map[string]string{"认证": "认证", "静默": "静默启动", "允许的地址": "允许的地址"} {
 		u.set.query.Set(q)
 		tt.Advance(time.Second)
@@ -108,7 +107,6 @@ func TestSettingsRestoreAsks(t *testing.T) {
 
 // The phone's list reaches every section, 附近的 Bowel and 外观 too.
 func TestPhoneSettingsListsEverySection(t *testing.T) {
-	needsPorted(t, tailnetWindow...)
 	u := fixtureUI()
 	u.page.Set("settings")
 	tt := ui.NewTester(u.view, phoneW, 2000)
@@ -137,7 +135,6 @@ func TestActIdleNoteByPlatform(t *testing.T) {
 // On a wide window the skin cards grow to fill the row, leaving no column
 // of empty room at the right, and every row's cards are one width.
 func TestSkinCardsFillTheRow(t *testing.T) {
-	needsPorted(t, "ui_skin_gallery.go")
 	for _, w := range []float32{760, 1100, 1400} {
 		u := snapUI()
 		u.set.section.Set("look")
@@ -187,7 +184,6 @@ func TestOptRowKeepsWordsReadable(t *testing.T) {
 // On a phone the search sits at the bottom, under the list and just above
 // the tab bar, and what it finds lists above it.
 func TestPhoneSettingsSearchAtBottom(t *testing.T) {
-	needsPorted(t, tailnetWindow...)
 	u := fixtureUI()
 	u.page.Set("settings")
 	tt := ui.NewTester(u.view, phoneW, phoneH)
@@ -218,7 +214,6 @@ func TestPhoneSettingsSearchAtBottom(t *testing.T) {
 // On a tablet held upright (640 wide, with the rail) the skins stand two
 // a row and the section list's longest name is not cut off.
 func TestSettingsUprightTablet(t *testing.T) {
-	needsPorted(t, append(slices.Clone(focusWindow), "ui_skin_gallery.go")...)
 	defer func(was bool) { railTest = was }(railTest)
 	railTest = true
 	u := fixtureUI()

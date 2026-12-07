@@ -122,17 +122,14 @@ func TestPhoneFilterSheet(t *testing.T) {
 // activity's sections taller — and opening a section changes its height
 // over about 200 ms, not at once; it never passes phoneSheetMax.
 func TestPhoneFilterSheetFits(t *testing.T) {
-	// provMultiSheet still takes the stub's plain open and sel: signals once
-	// ui_phone_providers.go is ported.
-	needsPorted(t, "ui_phone_providers.go", "ui_activity.go", "ui_activity_phone.go", "ui_activity_test.go")
 	const W, H = 390, 800
-	open := true
-	sel := map[string]bool{}
+	open := ui.NewSignal(true)
+	sel := ui.NewSignalFunc(map[string]bool{}, nil)
 	opts := []provOpt{{key: "ok", word: "可用", count: 12}, {key: "slow", word: "慢", count: 3}, {key: "down", word: "不可用", count: 2}, {key: "unk", word: "未测", count: 5}, {key: "off", word: "已停用", count: 1}}
 	view := func() {
 		p := windowPal(palette())
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
-			provMultiSheet(p, "status", &open, &sel, opts)
+			provMultiSheet(p, "status", open, sel, func() []provOpt { return opts })
 		})
 	}
 	tt := ui.NewTester(view, W, H)
@@ -154,7 +151,7 @@ func TestPhoneFilterSheetFits(t *testing.T) {
 
 	// The activity's: taller with 出口 open than with 状态; on the way
 	// between the two, between them.
-	u := actUI()
+	u := actUI(t)
 	at := ui.NewTester(u.view, W, H)
 	phoneSettle(at)
 	if err := at.Click("筛选"); err != nil {

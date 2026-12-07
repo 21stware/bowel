@@ -1182,8 +1182,7 @@ func (u *UI) servicePage(p *pal, s routes.Service) {
 }
 
 // pageChevron is the arrow of a way on to a page (a service's row) or, back,
-// of the way back from it. It is activity's chevronRight, drawn here until
-// that is ported.
+// of the way back from it: activity's chevronRight, with a way back.
 func pageChevron(col style.Color, back bool) {
 	w := float32(1.3)
 	if back {

@@ -676,13 +676,13 @@ func (u *UI) provMulti(p *pal, key, allWord string, total func() int, open *ui.S
 	} else {
 		b.Style(s.When(open.Get, s.BorderColor(p.mute)), s.When(some, s.BorderWidth(1.5), s.BorderColor(p.ink)))
 	}
-	var sheet *bool // on a phone, the sheet's
+	var sheet *ui.Signal[bool] // on a phone, the sheet's
 	if phone {
 		sheet = phoneSheetOpen("multi:" + key)
 	}
 	b.OnClick(func() {
 		if sheet != nil {
-			*sheet = true
+			sheet.Set(true)
 			return
 		}
 		open.Set(!open.Peek())

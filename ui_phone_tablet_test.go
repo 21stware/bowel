@@ -13,7 +13,6 @@ import (
 // in landscape and portrait, and a section picked in the sidebar shows.
 func TestTabletSettingsPage(t *testing.T) {
 	// The whole window, its settings page and 代理 behind it.
-	needsPorted(t, "ui_home.go", "ui_hero.go", "ui_titlebar.go", "ui_settings.go")
 	for _, sz := range [][2]float32{{1280, 800}, {800, 1280}} {
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, sz[0], sz[1])

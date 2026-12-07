@@ -84,7 +84,6 @@ func inked(tt *ui.Tester, r ui.Rect) int {
 }
 
 func TestHomeOffFollowsObserved(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	const idle, direct = "没有经过 Bowel 的流量", "应用直接连接互联网，除非代理指向 Bowel 的端口。"
 	for _, c := range observedCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -127,7 +126,6 @@ func TestHomeOffFollowsObserved(t *testing.T) {
 }
 
 func TestActivityOffFollowsObserved(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	const gone, wont = "流量现在不经过 Bowel", "新的连接不会经过这里"
 	for _, c := range observedCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -167,7 +165,6 @@ func TestActivityOffFollowsObserved(t *testing.T) {
 // Before the first fetch of connections the head tells the monitor's
 // count, taken over or not, and the page does not say nothing passes.
 func TestActivityOffBeforeFetch(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	u := observedUI(observedCases[0])
 	u.page.Set("activity")
 	u.act.apply(nil, nil)
@@ -183,7 +180,6 @@ func TestActivityOffBeforeFetch(t *testing.T) {
 }
 
 func TestPanelOffFollowsObserved(t *testing.T) {
-	needsPorted(t, panelWindow...)
 	const none, some = "流量不经过 Bowel", "只有代理指向 Bowel 端口的应用经过 Bowel"
 	for _, c := range observedCases {
 		t.Run(c.name, func(t *testing.T) {

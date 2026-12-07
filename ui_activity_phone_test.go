@@ -237,14 +237,9 @@ func TestActivityPhoneDesktopSame(t *testing.T) {
 	noUntracked(t, tt)
 }
 
-// actPhoneWindow is the files the phone's page goes through besides the
-// window's: its shell, sheets and filter sheet.
-var actPhoneWindow = append([]string{"ui_phone_shell.go", "ui_phone_filter.go"}, actWindow...)
-
 // actPhoneUI is actUI once the phone's files are ported too.
 func actPhoneUI(t *testing.T) *UI {
 	t.Helper()
-	needsPorted(t, actPhoneWindow...)
 	return actUI(t)
 }
 

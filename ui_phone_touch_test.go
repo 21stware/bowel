@@ -47,7 +47,6 @@ func fingerTall(t *testing.T, tt *ui.Tester, what, label string) {
 // and a condition's chip and ×. BOWEL_PHONE_SHOTS names a directory for
 // the frames, at 390×844.
 func TestPhoneTouchTargets(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_activity_test.go", "ui_activity_phone_test.go")...)
 	// The home: the mode chip and an issue chip.
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Issue = &Issue{Level: "error", Text: "内核没有启动", Short: "内核出错"} })
@@ -76,10 +75,10 @@ func TestPhoneTouchTargets(t *testing.T) {
 	noUntracked(t, tt)
 
 	// The activity: the errors chip, a search with its ×, a condition.
-	ua := actUI()
-	ua.act.errSeen = 0
-	ua.act.q = "goo"
-	ua.act.conds = []actCond{{Field: "net", Values: []string{"UDP"}}}
+	ua := actUI(t)
+	ua.act.errSeen.Set(0)
+	ua.act.q.Set("goo")
+	ua.act.conds.Set([]actCond{{Field: "net", Values: []string{"UDP"}}})
 	ta := ui.NewTester(ua.view, phoneW, phoneH)
 	ta.SetInsets(32, 0, 16, 0)
 	phoneSettle(ta)

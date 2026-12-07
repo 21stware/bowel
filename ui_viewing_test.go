@@ -53,7 +53,6 @@ func on(v viewing, url string) (n int) {
 // route can use. Each is a delay on the route's main target and a ping, and
 // the route's other sites are timed through the node it uses.
 func TestPickerMarksOnlyTheRowsItDraws(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := viewingUI(300)
 	u.home.x.Set("routes")
 	u.home.sub.Set("ai")
@@ -93,7 +92,6 @@ func TestPickerMarksOnlyTheRowsItDraws(t *testing.T) {
 // The board marks what its cells show: each route's node on that route's
 // own main target.
 func TestBoardMarksEachRoutesNode(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := viewingUI(8)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
@@ -111,7 +109,6 @@ func TestBoardMarksEachRoutesNode(t *testing.T) {
 
 // The list of routes shows each route's node as that route tests it.
 func TestRouteListShowsEachRoutesOwnDelay(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := viewingUI(8)
 	u.home.x.Set("routes")
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -125,7 +122,6 @@ func TestRouteListShowsEachRoutesOwnDelay(t *testing.T) {
 
 // The menu bar panel marks the few nodes it lists.
 func TestPanelMarksItsRows(t *testing.T) {
-	needsPorted(t, panelWindow...)
 	u := viewingUI(30)
 	tt := ui.NewTester(u.panelView, panelWidth, 700)
 	tt.Advance(time.Second)
@@ -139,7 +135,6 @@ func TestPanelMarksItsRows(t *testing.T) {
 // A provider's nodes are all laid out, one under the other: the ones the
 // window has no room for are not on screen, and are not marked.
 func TestProviderPageMarksOnlyTheRowsInView(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_providers.go", "ui_providers_table.go")...)
 	u := viewingUI(300)
 	u.page.Set("providers")
 	u.prov.open.Set("a")
@@ -162,7 +157,6 @@ func TestProviderPageMarksOnlyTheRowsInView(t *testing.T) {
 
 // The provider page marks the rows of the provider that is open.
 func TestProviderPageMarksItsNodes(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_providers.go", "ui_providers_table.go")...)
 	u := viewingUI(8)
 	u.page.Set("providers")
 	u.prov.open.Set("a")

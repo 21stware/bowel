@@ -34,9 +34,7 @@ func init() {
 	}
 	settingsSections = append(settingsSections, settingsSection{androidSection, "后台与 VPN", "Background & VPN",
 		icon(`<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/><path d="M10 7.5 12 6l2 1.5v2.2c0 1.4-.9 2.6-2 3-1.1-.4-2-1.6-2-3z"/>`),
-		// The settings' sections still take a context in the stub: (*UI).androidSettings
-		// once ui_settings.go is ported.
-		func(u *UI, _ *ui.Context, p *pal, s settings.Settings) { u.androidSettings(p, s) }})
+		(*UI).androidSettings})
 	for i := range settingsGroups {
 		if settingsGroups[i].zh == "常用" {
 			settingsGroups[i].ids = append(slices.Clone(settingsGroups[i].ids), androidSection)

@@ -14,18 +14,11 @@ import (
 	"github.com/oboo/moho/internal/routes"
 )
 
-// pickWindow is the files the rule editor's tests go through: the routing
-// screen and its editor, in the window. Until they are ported these tests
-// set the editor's state as the stubs have it, in plain fields; the
-// routing screen's port makes them signals.
-var pickWindow = append([]string{"ui_routes_x.go", "ui_rule_add.go", "ui_rules.go", "ui_routes_test.go", "ui_rules_test.go"}, lockWindow...)
-
 // TestRoutesPickApp: with 应用 chosen, the field is a dropdown of the
 // applications running and those with connections, these first; presses
 // pick several, 添加 adds a rule for each, and what is typed in its box
 // narrows the list.
 func TestRoutesPickApp(t *testing.T) {
-	needsPorted(t, pickWindow...)
 	withAppRules(t, true)
 	u := routesFixture(t)
 	u.selectGroup("ai")
@@ -130,7 +123,6 @@ func TestPickable(t *testing.T) {
 // TestRoutesPickAppNone: where there is nothing to pick (no process list
 // and no connections), the hint doesn't point at a list below.
 func TestRoutesPickAppNone(t *testing.T) {
-	needsPorted(t, pickWindow...)
 	withAppRules(t, true)
 	u := routesFixture(t)
 	u.selectGroup("ai")
@@ -156,7 +148,6 @@ func TestRoutesAppNoteSafari(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("bundles and the WebKit process are macOS's")
 	}
-	needsPorted(t, pickWindow...)
 	withAppRules(t, true)
 	u := routesFixture(t)
 	u.selectGroup("ai")

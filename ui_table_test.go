@@ -10,7 +10,6 @@ import (
 )
 
 func TestHoldOrder(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	type row struct {
 		id   string
 		rate int
@@ -33,7 +32,6 @@ func TestHoldOrder(t *testing.T) {
 // 连接, sorted by rate, holds its rows still under the pointer as the
 // rates change, and sorts again once the pointer leaves.
 func TestActivityHoldsOrderUnderPointer(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	u := actUI(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -81,7 +79,6 @@ func TestActivityHoldsOrderUnderPointer(t *testing.T) {
 // A table's numbers end where their column's name ends, and a cell cut
 // short shows whole in a tooltip.
 func TestActivityTableAlignsAndShowsWhatItCuts(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	u := actUI(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -133,7 +130,6 @@ func TestActivityTableAlignsAndShowsWhatItCuts(t *testing.T) {
 
 // 设备's head stays where it is as the devices scroll under it.
 func TestActivityDevicesHeadStays(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	u := gatewayFixture(t)
 	now := time.Now()
 	for i := range 40 {
@@ -164,7 +160,6 @@ func TestActivityDevicesHeadStays(t *testing.T) {
 
 // A route group's nodes keep the columns' names at the top as they scroll.
 func TestNodeColumnsPin(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	base := u.snap.Peek().Nodes[0]
 	for i := range 40 {
@@ -197,7 +192,6 @@ func TestNodeColumnsPin(t *testing.T) {
 // columns all fit, 时长 whole, with the page's margin at the right: the
 // table doesn't scroll sideways there.
 func TestActivityTableFitsATablet(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_activity_table.go")...)
 	if w := actRowWidth(); w > 880-2*26 {
 		t.Errorf("the rows need %v, more than the %v a tablet leaves", w, 880-2*26)
 	}

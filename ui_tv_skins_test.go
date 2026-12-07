@@ -41,7 +41,6 @@ var tvSkinPages = []struct {
 // the desktop's 1060×760 window instead, not on a TV, to compare before and
 // after. Only with MOHO_SHOTS; each skin also gets a sheet of four.
 func TestTVSkinShots(t *testing.T) {
-	needsPorted(t, tvWindow...)
 	dir := os.Getenv("MOHO_SHOTS")
 	if dir == "" {
 		t.Skip()

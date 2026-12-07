@@ -19,14 +19,9 @@ func onTailnetPage(t *testing.T) {
 	t.Cleanup(func() { settingsSections, settingsGroups = secs, groups })
 }
 
-// tailnetWindow is what the phone's window goes through to the page: the
-// tests wait until those are ported (port_stubs_test.go).
-var tailnetWindow = []string{"ui_phone_shell.go", "ui_phone_settings.go", "ui_phone_home.go", "ui_phone_rail.go"}
-
 // 设置 › Tailscale on a phone: the switch, then the node's settings, the
 // login with its link, the log, and logging out after asking.
 func TestPhoneTailnetPage(t *testing.T) {
-	needsPorted(t, tailnetWindow...)
 	onTailnetPage(t)
 	u := fixtureUI()
 	u.page.Set("settings")
@@ -82,7 +77,7 @@ func TestPhoneTailnetPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if !u.set.tn.confirm || !tt.HasText("退出 Tailscale 登录") {
+	if !u.set.tn.confirm.Peek() || !tt.HasText("退出 Tailscale 登录") {
 		t.Fatalf("logging out did not ask: %q", tt.Texts())
 	}
 	shot(t, tt, "phone-tailnet-logout")
@@ -99,7 +94,6 @@ func TestPhoneTailnetPage(t *testing.T) {
 // A self-hosted control server asks for its MagicDNS domain; the page is
 // also /settings/tailnet.
 func TestPhoneTailnetHeadscale(t *testing.T) {
-	needsPorted(t, tailnetWindow...)
 	onTailnetPage(t)
 	u := fixtureUI()
 	u.page.Set("settings")

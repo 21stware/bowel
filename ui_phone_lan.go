@@ -40,9 +40,8 @@ func (u *UI) lanCards(p *pal) {
 		}
 		card("gw-card", i18n.T("网关模式", "Gateway mode"), phoneSays(i18n.T("设备不用设代理，网关和 DNS 指向这台 Mac", "Devices set no proxy: their gateway and DNS point at this Mac")), func() {
 			// Off while devices have their addresses here, it asks in the
-			// automatic step's dialog (gwAutoDialog): the settings' port has
-			// that as gatewaySwitchAsk.
-			u.gatewaySwitch(p, "gateway", u.toast)
+			// automatic step's dialog (gwAutoDialog).
+			u.gatewaySwitchAsk(p, "gateway", u.toast)
 		}, func() { u.gwBody(p) })
 	})
 	if !gatewaySupported() {

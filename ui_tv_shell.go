@@ -412,8 +412,8 @@ type tvHeroNow struct {
 func (u *UI) tvHeroNow(p *pal) tvHeroNow {
 	s := u.snap.Get()
 	h := tvHeroNow{on: s.Takeover.On, busy: u.pending("takeover"), rid: u.phoneHeroRoute()}
-	h.word, _, _, _ = u.phoneTakeoverState(p)
-	h.headline, h.ex, h.ok, h.bad = u.heroHeadline(h.rid)
+	h.word = u.phoneTakeoverState(p).word
+	h.headline, h.ex, h.ok, h.bad = u.heroHeadline(h.rid, false)
 	if !h.on {
 		// Off, the card shows where traffic would go; only its state line
 		// says it is off, as on a phone.

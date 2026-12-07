@@ -714,13 +714,8 @@ func (u *UI) actPhoneConnSheet(p *pal) {
 
 // actSheet is the shell's phoneSheet, open while open says so: its title
 // and line under it follow title and sub.
-//
-// phoneSheet takes the open flag the way it did before 1.0 until the
-// shell's port (ui_phone_shell.go) gives it a signal; then this passes
-// open and the bindings through as they are.
 func actSheet(p *pal, open *ui.Signal[bool], title, sub func() string, body func()) {
-	shown := open.Peek()
-	phoneSheet(p, &shown, ui.Untrack(title), ui.Untrack(sub), body)
+	phoneSheetOf(p, open, title, sub, nil, body)
 }
 
 // actPhoneStatusWord is a connection's status, and since when, in words.
@@ -771,25 +766,7 @@ const (
 // the words searched for stay as they are. The sheet is made as it opens,
 // from the filter as it is then.
 func (u *UI) actPhoneFilterSheet(p *pal, s *actSrc) {
-	a := &u.act
-	ui.DynamicOn(a.pop.Get, func(open bool) {
-		if !open {
-			// Made only to let the sheet go: the spec as it was is enough.
-			actFilterSheet(p, a.pop, phoneFilterSpec{Title: s.label})
-			return
-		}
-		ui.Untrack(func() bool { actFilterSheet(p, a.pop, u.actPhoneFilterSpec(s)); return true })
-	})
-}
-
-// actFilterSheet is the shell's phoneFilterSheet, open while open says so.
-//
-// phoneFilterSheet takes the open flag the way it did before 1.0 until
-// its port (ui_phone_filter.go) gives it a signal; then this passes open
-// through as it is.
-func actFilterSheet(p *pal, open *ui.Signal[bool], spec phoneFilterSpec) {
-	shown := open.Peek()
-	phoneFilterSheet(p, &shown, spec)
+	phoneFilterSheet(p, u.act.pop, func() phoneFilterSpec { return u.actPhoneFilterSpec(s) })
 }
 
 // actPhoneFilterSpec is the filter sheet of s's tab, from the filter as

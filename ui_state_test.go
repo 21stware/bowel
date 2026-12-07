@@ -23,7 +23,6 @@ func popClick(t *testing.T, tt *ui.Tester, name string) {
 // A partly working light says what is wrong, and opens on a click to the
 // issue whole: the pill shortens to fit, the popover does not.
 func TestStatePillShowsWhy(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
 		u.editSnap(func(s *Snapshot) { s.State = StateDegraded })
@@ -71,7 +70,6 @@ func TestStatePillShowsWhy(t *testing.T) {
 
 // Off, the popover says so and how to start.
 func TestStatePopoverOff(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State, s.Issue = false, StateOff, nil })
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -90,7 +88,6 @@ func TestStatePopoverOff(t *testing.T) {
 // first action and how many more; the popover lists each, whole, with
 // every action it has, and the update last.
 func TestStatePopoverListsEveryIssue(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.UpdateInfo.Can = true })
 	u.editSnap(func(s *Snapshot) {
@@ -154,7 +151,6 @@ func TestStatePopoverListsEveryIssue(t *testing.T) {
 // issues; pressed to install, its progress runs inside the pill, and
 // every state the update goes through stays there and in the popover.
 func TestStatePillUpdate(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := updateFixture(t, updateAvailable)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -250,7 +246,6 @@ func statePillBounds(t *testing.T, tt *ui.Tester) ui.Rect {
 // TestStatePillProgressBar: the download's bar runs along the pill's
 // bottom as far as the download has come.
 func TestStatePillProgressBar(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := updateFixture(t, updateDownloading)
 	u.editSnap(func(s *Snapshot) { s.Update.Percent = 50 })
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -278,7 +273,6 @@ func TestStatePillProgressBar(t *testing.T) {
 // TestStateEscapeOrder: Escape closes the light's popover before the
 // expanded cell, and the cell before the window; a dialog comes first.
 func TestStateEscapeOrder(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	u.page.Set("home")
 	u.editSnap(func(s *Snapshot) { s.State = StateDegraded })

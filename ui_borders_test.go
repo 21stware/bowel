@@ -84,7 +84,6 @@ func differ(a, b *image.RGBA, skip image.Rectangle) int {
 // corners' middles cut it into four sides in order, and the paths built
 // from it close round the cell.
 func TestWobblyFrame(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	r := ui.Rect{X: 10, Y: 20, W: 300, H: 200}
 	pts, cuts := wobblyFrame(r, wallRound, wallSwing, wallWave, 0)
 	if len(pts) == 0 {

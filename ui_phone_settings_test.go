@@ -31,8 +31,7 @@ func onScreen(t *testing.T, tt *ui.Tester, s string) {
 // The first run on a phone: the steps take the screen, everything in reach,
 // and it ends as on the desktop.
 func TestPhoneSetupFlow(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_setup.go", "ui_setup_test.go")...)
-	u := setupFixture()
+	u := setupFixture(t)
 	tt := ui.NewTester(u.view, phoneW, phoneH)
 	tt.Advance(2 * time.Second)
 	shot(t, tt, "phone-setup-add")
@@ -53,7 +52,7 @@ func TestPhoneSetupFlow(t *testing.T) {
 	u.editSnap(func(s *Snapshot) { s.Takeover.On = true })
 	tt.Frame()
 	tt.Advance(2 * time.Second)
-	if u.setup.on { // the stub's plain field: a signal once ui_setup.go is ported
+	if u.setup.on.Peek() {
 		t.Errorf("taking over did not end the first run")
 	}
 	shot(t, tt, "phone-setup-done")
@@ -63,7 +62,6 @@ func TestPhoneSetupFlow(t *testing.T) {
 // The 设置 tab is a list of pages; a row pushes its page, whose switches
 // are rows a finger can press.
 func TestPhoneSettingsTab(t *testing.T) {
-	needsPorted(t, phoneWindow...)
 	u := fixtureUI()
 	u.page.Set("settings")
 	tt := ui.NewTester(u.view, phoneW, phoneH)
@@ -128,7 +126,6 @@ func TestPhoneSettingsTab(t *testing.T) {
 // Provider: a list, a source's page pushed, its other actions in a sheet,
 // and the ways to add one at the bottom.
 func TestPhoneProviders(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_phone_providers.go", "ui_providers_qr.go", "ui_providers_table.go")...)
 	u := fixtureUI()
 	u.page.Set("providers")
 	tt := ui.NewTester(u.view, phoneW, phoneH)
@@ -170,7 +167,6 @@ func TestPhoneProviders(t *testing.T) {
 
 // 路由组 on a phone: ↑ and ↓ in place of dragging.
 func TestPhoneRoutesReorder(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_phone_routes.go", "ui_routes_order.go")...)
 	u := fixtureUI()
 	u.page.Set("settings")
 	tt := ui.NewTester(u.view, phoneW, phoneH)
@@ -200,7 +196,6 @@ func TestPhoneRoutesReorder(t *testing.T) {
 // Provider with nothing yet: the page says how to add one, and the add bar
 // is at the bottom.
 func TestPhoneProvidersEmpty(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_phone_providers.go", "ui_providers_qr.go", "ui_providers_table.go")...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Providers, s.Nodes = nil, nil })
 	u.page.Set("providers")
@@ -215,7 +210,6 @@ func TestPhoneProvidersEmpty(t *testing.T) {
 
 // TUN's row agrees with 接管: with the VPN off it does not say 已开启.
 func TestPhoneSettingsTunWord(t *testing.T) {
-	needsPorted(t, phoneWindow...)
 	u := fixtureUI()
 	u.page.Set("settings")
 	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.Settings.Tun = false, true })
@@ -235,8 +229,7 @@ func TestPhoneSettingsTunWord(t *testing.T) {
 
 // 活动's 测试地址 sheet: the tester fits a phone's width.
 func TestPhoneAddressTester(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_activity_test.go")...)
-	u := actUI()
+	u := actUI(t)
 	tt := ui.NewTester(u.view, 360, 780)
 	phoneSettle(tt)
 	if err := tt.Click("测试"); err != nil {
@@ -252,7 +245,7 @@ func TestPhoneAddressTester(t *testing.T) {
 	if r.X < 0 || r.X+r.W > 360 || r.W < 100 {
 		t.Errorf("the field at x %v..%v on a 360 screen", r.X, r.X+r.W)
 	}
-	u.routes.test = "api.openai.com" // the stub's plain field: a signal once ui_routes.go is ported
+	u.routes.test.Set("api.openai.com")
 	tt.Frame()
 	tt.Advance(time.Second)
 	shot(t, tt, "phone-address-tester-answer")
@@ -262,7 +255,6 @@ func TestPhoneAddressTester(t *testing.T) {
 // The TUN card in the expanded hero on a phone: the stack is a choice in a
 // sheet, inside the screen, not four segments run past the card.
 func TestPhoneTunCardStack(t *testing.T) {
-	needsPorted(t, phoneWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings.Tun, s.Settings.TunStack = true, "mixed" })
 	tt := ui.NewTester(u.view, phoneW, phoneH)
@@ -301,7 +293,6 @@ func TestPhoneTunCardStack(t *testing.T) {
 // A source's page opens 分享 and 删除 over itself, not on the list's page
 // under it, where the pushed page would cover them.
 func TestPhoneProviderDialogsOnTop(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_phone_providers.go", "ui_providers_qr.go", "ui_providers_table.go")...)
 	u := fixtureUI()
 	u.page.Set("providers")
 	tt := ui.NewTester(u.view, phoneW, phoneH)
@@ -318,10 +309,11 @@ func TestPhoneProviderDialogsOnTop(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.prov.shareOpen { // the stub's plain fields here and below: signals once ui_providers*.go are ported
+	if u.prov.shareOpen.Peek() {
 		t.Errorf("完成 did not reach the share dialog: it is under the source's page")
 	}
-	u.prov.delID, u.prov.delOpen = "a", true
+	u.prov.delID = "a"
+	u.prov.delOpen.Set(true)
 	tt.Frame()
 	tt.Advance(time.Second)
 	shot(t, tt, "phone-provider-delete")
@@ -329,7 +321,7 @@ func TestPhoneProviderDialogsOnTop(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.prov.delOpen {
+	if u.prov.delOpen.Peek() {
 		t.Errorf("取消 did not reach the delete dialog: it is under the source's page")
 	}
 	noUntracked(t, tt)
@@ -340,25 +332,23 @@ func TestPhoneProviderDialogsOnTop(t *testing.T) {
 func TestPhoneScanned(t *testing.T) {
 	u := snapUI()
 	u.provScanned("", nil)
-	if u.prov.input != "" || len(u.toasts.Peek()) != 0 {
-		t.Errorf("going back: input %q, toasts %q", u.prov.input, u.toasts.Peek())
+	if u.prov.input.Peek() != "" || len(u.toasts.Peek()) != 0 {
+		t.Errorf("going back: input %q, toasts %q", u.prov.input.Peek(), u.toasts.Peek())
 	}
 	u.provScanned("", droidscan.ErrNoCamera)
 	if got := u.toasts.Peek(); len(got) != 1 || !strings.Contains(got[0], "相机") {
 		t.Errorf("a refused camera: %q", got)
 	}
 	// A code is read by provQRRead.
-	needsPorted(t, "ui_providers_qr.go", "ui_providers.go")
 	link := "trojan://secret@hk.example.com:443#HK"
 	u.provScanned(link, nil)
-	if u.prov.input != link { // the stub's plain field: a signal once ui_providers.go is ported
-		t.Errorf("a node's code: input %q", u.prov.input)
+	if u.prov.input.Peek() != link {
+		t.Errorf("a node's code: input %q", u.prov.input.Peek())
 	}
 }
 
 // A source's page, at a desktop's width and a phone's, for comparing.
 func TestProviderDetailShots(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_phone_providers.go", "ui_providers_qr.go", "ui_providers_table.go")...)
 	clear(phoneSheets) // sheets other tests left open
 	u := fixtureUI()
 	u.page.Set("providers")
@@ -384,7 +374,6 @@ func TestProviderDetailShots(t *testing.T) {
 // A group's detail on a phone: 移入服务, 导入规则集 and 新建服务 are buttons
 // of one height, and 移入服务 picks from a sheet, which moves the service.
 func TestPhoneRoutesServicesHead(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_phone_routes.go")...)
 	clear(phoneSheets)
 	u := fixtureUI()
 	u.page.Set("settings")
@@ -456,7 +445,6 @@ func TestPhoneRoutesServicesHead(t *testing.T) {
 
 // 全部状态 on a phone is the shared filter sheet: a tick counts only on 确定.
 func TestPhoneProviderStatesSheet(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_phone_providers.go", "ui_providers_qr.go", "ui_providers_table.go")...)
 	clear(phoneSheets)
 	u := fixtureUI()
 	u.page.Set("providers")
@@ -475,15 +463,15 @@ func TestPhoneProviderStatesSheet(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if len(u.prov.states) != 0 { // the stub's plain fields: signals once ui_providers.go is ported
-		t.Errorf("a tick applied before 确定: %v", u.prov.states)
+	if len(u.prov.states.Peek()) != 0 {
+		t.Errorf("a tick applied before 确定: %v", u.prov.states.Peek())
 	}
 	if err := tt.Click("确定"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if len(u.prov.states) != 1 || u.prov.stOpen {
-		t.Errorf("after 确定: states %v, open %v", u.prov.states, u.prov.stOpen)
+	if len(u.prov.states.Peek()) != 1 || u.prov.stOpen.Peek() {
+		t.Errorf("after 确定: states %v, open %v", u.prov.states.Peek(), u.prov.stOpen.Peek())
 	}
 	shot(t, tt, "phone-provider-states-applied")
 	noUntracked(t, tt)
@@ -492,7 +480,6 @@ func TestPhoneProviderStatesSheet(t *testing.T) {
 // A group's page on a phone doesn't say its name under the head that says
 // it: 重命名 edits it in a sheet. The provider's page doesn't either.
 func TestPhoneGroupRename(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_phone_routes.go")...)
 	clear(phoneSheets)
 	u := fixtureUI()
 	u.page.Set("settings")

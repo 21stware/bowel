@@ -9,13 +9,8 @@ import (
 	"github.com/oboo/moho/internal/settings"
 )
 
-// lockWindow is the files the window-level tests below go through: they
-// wait until those are ported (port_stubs_test.go).
-var lockWindow = []string{"ui_home.go", "ui_routes.go", "ui_routes_x.go", "ui_titlebar.go"}
-
 // lockFixture is the board with route group ai's detail open.
 func lockFixture(t *testing.T) *UI {
-	needsPorted(t, lockWindow...)
 	u := windowFixture(t)
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
 	u.home.open("routes", "ai")
@@ -24,7 +19,6 @@ func lockFixture(t *testing.T) *UI {
 
 // windowFixture is the board, once the window's files are ported.
 func windowFixture(t *testing.T) *UI {
-	needsPorted(t, lockWindow...)
 	return fixtureUI()
 }
 

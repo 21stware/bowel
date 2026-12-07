@@ -31,7 +31,6 @@ func perfUI(page, borders string, builds *int) (*UI, *ui.Tester) {
 // own, as the map's comets, repaints its drawing; building the view would
 // lay out the whole window at the display's rate.
 func TestIdleBuilds(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	for _, tc := range []struct{ page, borders string }{
 		{"home", "straight"}, {"home", "twisted"}, {"activity", "straight"},
 	} {
@@ -61,7 +60,6 @@ func BenchmarkFrameActivity(b *testing.B)    { benchFrame(b, "activity", "straig
 // BenchmarkTick is the once-a-second update: a new Tick, and the frame
 // it brings.
 func BenchmarkTick(b *testing.B) {
-	needsPorted(b, homeWindow...)
 	var n int
 	u, tt := perfUI("home", "straight", &n)
 	b.ResetTimer()
@@ -76,7 +74,6 @@ func BenchmarkTick(b *testing.B) {
 // BenchmarkIdleSecond is a second of the home page with nothing changing:
 // the frames its drawings that move ask for.
 func BenchmarkIdleSecond(b *testing.B) {
-	needsPorted(b, homeWindow...)
 	var n int
 	_, tt := perfUI("home", "straight", &n)
 	b.ResetTimer()
@@ -88,7 +85,6 @@ func BenchmarkIdleSecond(b *testing.B) {
 // BenchmarkIdleSecondSkins is BenchmarkIdleSecond in each skin: what its
 // texture, painted over the window, adds.
 func BenchmarkIdleSecondSkins(b *testing.B) {
-	needsPorted(b, homeWindow...)
 	for _, k := range skins {
 		b.Run(k.id, func(b *testing.B) {
 			var n int

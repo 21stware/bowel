@@ -13,7 +13,6 @@ import (
 // it) goes to the nearby send, not to the subscription dialog, which
 // would refuse it as a link it can't open.
 func TestOpenedLinkDispatch(t *testing.T) {
-	needsPorted(t, "ui_skin_link.go")
 	for raw, want := range map[string]string{
 		"https://bowel.dev/s#192.168.1.60:7901": "192.168.1.60:7901",
 		"https://bowel.dev/s#[fe80::1]:7901":    "[fe80::1]:7901",

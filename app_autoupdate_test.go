@@ -76,7 +76,6 @@ func TestAutoUpdateSameContent(t *testing.T) {
 // longer ones, says minutes as minutes, and lists an interval that is none
 // of its own (set on a phone, or by an older build) so it can be shown.
 func TestProvAutoOptions(t *testing.T) {
-	needsPorted(t, "ui_providers.go")
 	mins, words := provAutoOptions(ProviderView{AutoUpdateMinutes: 30})
 	if len(mins) != len(provAutoMinutes) || len(words) != len(mins) || mins[1] != 30 || mins[2] != 60 {
 		t.Fatalf("options: %v %v", mins, words)

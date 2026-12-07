@@ -20,38 +20,7 @@ import (
 
 // TestSettingsButton: the gear is the title bar's last control, and it
 // and ⌘, open the settings window, leaving the main window's page alone.
-// sectionFiles are the sections whose bodies are in other files, which a
-// test may wait on (port_stubs_test.go) after the rest.
-var sectionFiles = map[string]string{"look": "ui_skin_gallery.go", "devnet": "ui_devnet.go"}
-
-// theirsLast is secs with those sections last.
-func theirsLast(secs []settingsSection) []settingsSection {
-	out := slices.Clone(secs)
-	slices.SortStableFunc(out, func(a, b settingsSection) int {
-		_, ao := sectionFiles[a.id]
-		_, bo := sectionFiles[b.id]
-		switch {
-		case ao == bo:
-			return 0
-		case ao:
-			return 1
-		}
-		return -1
-	})
-	return out
-}
-
-// needsSections skips t while a section's body waits to be ported: a
-// search makes every section.
-func needsSections(t *testing.T) {
-	t.Helper()
-	for _, f := range sectionFiles {
-		needsPorted(t, f)
-	}
-}
-
 func TestSettingsButton(t *testing.T) {
-	needsPorted(t, lockWindow...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -89,10 +58,7 @@ func TestSettingsWindow(t *testing.T) {
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		// Every section from the sidebar; the sidebar on the left, the
 		// section's options on the right.
-		for _, sec := range theirsLast(settingsSections) {
-			if f, ok := sectionFiles[sec.id]; ok {
-				needsPorted(t, f) // last, the rest done
-			}
+		for _, sec := range settingsSections {
 			if err := sideClick(tt, sec.name()); err != nil {
 				t.Fatal(err)
 			}
@@ -321,10 +287,7 @@ func TestSettingsSections(t *testing.T) {
 		u := snapUI()
 		tt := ui.NewTesterWith(u.settingsView, 760, 660, ui.TesterOptions{})
 		tt.Advance(time.Second)
-		for _, sec := range theirsLast(settingsSections) {
-			if f, ok := sectionFiles[sec.id]; ok {
-				needsPorted(t, f) // last, the rest done
-			}
+		for _, sec := range settingsSections {
 			if err := sideClick(tt, sec.name()); err != nil {
 				t.Fatal(err)
 			}
@@ -509,7 +472,6 @@ func TestSettingsLanguage(t *testing.T) {
 // section that match, under their sections' titles; a title or a sidebar
 // item opens its section and ends the search.
 func TestSettingsSearch(t *testing.T) {
-	needsSections(t)
 	u := snapUI()
 	u.editSnap(func(s *Snapshot) {
 		s.Settings.Rules = []routes.UserRule{{Kind: routes.KindSuffix, Value: "anthropic.com", Route: "ai"}}
@@ -588,7 +550,6 @@ func TestSettingsSearch(t *testing.T) {
 // TestSettingsSearchJump: a result's title opens its page, scrolled to it,
 // with its title flashing; a section's title lights all it matched there.
 func TestSettingsSearchJump(t *testing.T) {
-	needsSections(t)
 	u := snapUI()
 	// The page takes the light as it is made.
 	var lit *optLight

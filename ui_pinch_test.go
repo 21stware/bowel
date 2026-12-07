@@ -11,7 +11,6 @@ import (
 // does, once per pinch and not for a little zoom; pinching out over a cell
 // opens it; the expanded map zooms with pinches instead of folding.
 func TestPinchFoldsCell(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)

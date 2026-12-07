@@ -87,7 +87,6 @@ func TestSkins(t *testing.T) {
 // TestSkinPick: a skin's card in the settings picks it and its theme
 // color, and the windows draw in it at once.
 func TestSkinPick(t *testing.T) {
-	needsPorted(t, append(lockWindow, "ui_settings.go")...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
 	u.set.section.Set("look") // the skins are under 外观
@@ -149,7 +148,6 @@ func TestMrRobotSkin(t *testing.T) {
 			t.Errorf("%v on its paper is %.2f:1", col, c)
 		}
 	}
-	needsPorted(t, lockWindow...)
 	u := fixtureUI()
 	u.editSnap(func(v *Snapshot) { v.Settings = s })
 	// The clock starts on a step of the blink, the same in every run.
@@ -199,7 +197,6 @@ func TestMrRobotSkin(t *testing.T) {
 // motion, on unless held still; turning it off holds them still, and that
 // leaves the core alone.
 func TestSkinMotionSwitch(t *testing.T) {
-	needsPorted(t, "ui_settings.go")
 	u, dark := skinned(fixtureUI(), "christmas")
 	u.set.section.Set("look")
 	tt := ui.NewTesterWith(u.settingsView, 760, 2000, ui.TesterOptions{Dark: dark})
@@ -322,7 +319,6 @@ func TestMachineSkin(t *testing.T) {
 			t.Errorf("%v on its paper is %.2f:1", col, c)
 		}
 	}
-	needsPorted(t, lockWindow...)
 	u := fixtureUI()
 	u.editSnap(func(v *Snapshot) { v.Settings = s })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: true})
@@ -385,7 +381,6 @@ func TestSamaritanSkin(t *testing.T) {
 		if c := contrast(p.accent, p.paper); c < 3 {
 			t.Errorf("%s: its red on its paper is %.2f:1", app, c)
 		}
-		needsPorted(t, lockWindow...)
 		u := fixtureUI()
 		u.editSnap(func(v *Snapshot) { v.Settings = s })
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
@@ -426,7 +421,6 @@ func reddish(tt *ui.Tester, x, y int) bool {
 // square, a box with a square knob in the theme color when on, and they
 // still switch; the others keep the toolkit's round one.
 func TestSquareSwitch(t *testing.T) {
-	needsPorted(t, "ui_settings.go")
 	title, _ := traySpeedLabel(runtime.GOOS)
 	for _, id := range []string{"paper", "mrrobot"} {
 		u, dark := skinned(fixtureUI(), id)
@@ -467,7 +461,6 @@ func TestSquareSwitch(t *testing.T) {
 // TestFailTag: a skin whose red also marks what is chosen says a failure
 // in a solid block of the signal color; the others keep the word in it.
 func TestFailTag(t *testing.T) {
-	needsPorted(t, append(lockWindow, "ui_activity.go")...)
 	for _, id := range []string{"paper", "mrrobot"} {
 		u, dark := skinned(actUI(t), id)
 		u.act.status.Set(slices.Index(actStatuses, "failed"))
@@ -531,7 +524,6 @@ func capsWiden(s string) float32 { return .6*float32(len(s)) + 2 }
 // color, eleven red marks under 黑客军团; the page chosen is in the theme
 // color, focus or not.
 func TestConsoleSidebar(t *testing.T) {
-	needsPorted(t, "ui_settings.go")
 	u, dark := skinned(fixtureUI(), "mrrobot")
 	p := palOf("mrrobot", dark)
 	tt := ui.NewTesterWith(u.settingsView, 760, 760, ui.TesterOptions{Dark: dark})
@@ -573,7 +565,6 @@ func TestConsoleSidebar(t *testing.T) {
 // what is filled with its theme color, and 添加 with nothing to add is an
 // outline, not a dim block of a red that reads as an error.
 func TestConsoleQuiet(t *testing.T) {
-	needsPorted(t, append(lockWindow, "ui_providers.go")...)
 	u, dark := skinned(providersUIFixture(t), "mrrobot")
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
@@ -629,7 +620,6 @@ func TestCap(t *testing.T) {
 // to assistive technology keeps its case, and sentences and names are not
 // labels. A skin without capitals keeps "Proxy".
 func TestMachineCaps(t *testing.T) {
-	needsPorted(t, append(lockWindow, "ui_providers.go", "ui_activity.go", "ui_activity_filter.go")...)
 	defer i18n.Set("zh")
 	u, dark := skinned(fixtureUI(), "machine")
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
@@ -752,7 +742,6 @@ func anyNear(tt *ui.Tester, x0, y0, x1, y1 int, col mygostyle.Color, d int) bool
 // a box, and the settings' chosen page is not a yellow row. A skin
 // without brackets keeps its filled tab and draws no box.
 func TestBracketPick(t *testing.T) {
-	needsPorted(t, append(lockWindow, "ui_hero.go", "ui_map.go", "ui_settings.go")...)
 	for _, id := range []string{"paper", "machine"} {
 		u, dark := skinned(fixtureUI(), id)
 		p := palOf(id, dark)
@@ -801,7 +790,6 @@ func TestBracketPick(t *testing.T) {
 // TestBlockHero: Samaritan stands the exit's name on a block of its red,
 // which hugs the flag and the name; the tab stays filled.
 func TestBlockHero(t *testing.T) {
-	needsPorted(t, append(lockWindow, "ui_hero.go")...)
 	for _, id := range []string{"paper", "samaritan"} {
 		u, dark := skinned(fixtureUI(), id)
 		p := palOf(id, dark)
@@ -836,7 +824,6 @@ func TestBlockHero(t *testing.T) {
 // ever, has none of the theme color; a box puts brackets in it round the
 // exit in use; a cross stands that exit's name on a block of it.
 func TestMapMarkers(t *testing.T) {
-	needsPorted(t, append(lockWindow, "ui_map.go")...)
 	k := skinByID("paper")
 	defer func(m string) { k.light.marker = m }(k.light.marker)
 	p := palOf("paper", false)
@@ -883,7 +870,6 @@ func TestMapMarkers(t *testing.T) {
 // under the exit's name stay inside their cell, and the log's route
 // filters go to a second line sooner than be cut off.
 func TestMonoSkinsFit(t *testing.T) {
-	needsPorted(t, append(lockWindow, "ui_settings.go", "ui_providers.go", "ui_hero.go", "ui_activity.go", "ui_activity_filter.go")...)
 	defer i18n.Set("zh")
 	for _, id := range []string{"phosphor", "mrrobot", "machine", "samaritan"} {
 		i18n.Set("en")
@@ -959,7 +945,6 @@ func TestMonoSkinsFit(t *testing.T) {
 }
 
 func TestSkinShots(t *testing.T) {
-	needsPorted(t, append(lockWindow, "ui_settings.go")...)
 	if testing.Short() {
 		t.Skip()
 	}
@@ -989,7 +974,6 @@ func TestSkinShots(t *testing.T) {
 // they are called. On every page, in the settings and in the panel,
 // assistive technology gets each name as 纸墨 has it.
 func TestCapsKeepNames(t *testing.T) {
-	needsPorted(t, append(lockWindow, "ui_activity.go", "ui_providers.go", "ui_settings.go", "ui_panel.go")...)
 	defer i18n.Set("zh")
 	i18n.Set("en")
 	main := func(u *UI) func() { return u.view }

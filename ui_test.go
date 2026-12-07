@@ -17,7 +17,6 @@ import (
 )
 
 func TestHomeBoard(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
@@ -52,7 +51,6 @@ func TestHomeBoard(t *testing.T) {
 // Switching between expanded cells changes the hero's summary from a strip
 // to a column. The direct exit's title keeps to one line throughout.
 func TestDirectExitStaysOnOneLine(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Mode = "direct" })
 	u.home.x.Set("routes")
@@ -73,7 +71,6 @@ func TestDirectExitStaysOnOneLine(t *testing.T) {
 // TUN row at its foot shows whole, under the modes, with a name too long
 // for one line and in every skin.
 func TestExitFitsItsCell(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	defer i18n.Set("zh")
 	for _, id := range []string{"paper", "samaritan", "machine"} {
 		for _, lang := range []string{"zh", "en"} {
@@ -116,7 +113,6 @@ func TestExitFitsItsCell(t *testing.T) {
 // Not taken over is the same board: nothing moves or goes away when the
 // last way in is turned off, and the cells still open.
 func TestBoardStaysWhenOff(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State = false, StateOff })
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -131,7 +127,7 @@ func TestBoardStaysWhenOff(t *testing.T) {
 	}
 	tt.Advance(2 * time.Second)
 	if u.home.x.Peek() != "hero" {
-		t.Errorf("the hero did not open: %q", u.home.x)
+		t.Errorf("the hero did not open: %q", u.home.x.Peek())
 	}
 	noUntracked(t, tt)
 }
@@ -140,7 +136,6 @@ func TestBoardStaysWhenOff(t *testing.T) {
 // a press on either stays on the board, and a press on a row with no
 // control of its own opens the cell.
 func TestEntrySwitches(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
@@ -153,7 +148,7 @@ func TestEntrySwitches(t *testing.T) {
 		}
 		tt.Advance(time.Second)
 		if u.home.x.Peek() != "" {
-			t.Fatalf("%s opened cell %q", label, u.home.x)
+			t.Fatalf("%s opened cell %q", label, u.home.x.Peek())
 		}
 	}
 	if err := tt.Click("局域网"); err != nil {
@@ -161,13 +156,12 @@ func TestEntrySwitches(t *testing.T) {
 	}
 	tt.Advance(2 * time.Second)
 	if u.home.x.Peek() != "takeover" {
-		t.Errorf("the LAN's name opened %q", u.home.x)
+		t.Errorf("the LAN's name opened %q", u.home.x.Peek())
 	}
 	noUntracked(t, tt)
 }
 
 func TestHomeMidMorph(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -181,7 +175,6 @@ func TestHomeMidMorph(t *testing.T) {
 }
 
 func TestPasteAnywhere(t *testing.T) {
-	needsPorted(t, "ui_home.go", "ui_providers.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -201,7 +194,6 @@ func TestPasteAnywhere(t *testing.T) {
 }
 
 func TestHeader(t *testing.T) {
-	needsPorted(t, "ui_home.go", "ui_providers.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) {
 		s.State = StateDegraded
@@ -257,7 +249,6 @@ func TestHeader(t *testing.T) {
 // at every width the window can be (#262 in the group), with the update
 // waiting or not.
 func TestNoticeShortens(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	issues := []*Issue{
 		{Level: "warn", Text: "其他流量：🇯🇵 [IPLC]AWS日本03 | 电信移动联通推荐 不可用，已换到 🇭🇰 香港 02", Action: "activity", Label: "查看"},
 		{Level: "warn", Text: "其他流量：🇯🇵 [IPLC]AWS日本03 | 电信移动联通推荐 x2.0 不可用，已换到 🇭🇰 [IPLC]香港HKT 05 | 电信移动联通推荐 x1.5 | Netflix | Disney+", Action: "activity", Label: "查看"},
@@ -315,7 +306,6 @@ func TestNoticeShortens(t *testing.T) {
 // rather than showing in place at once, and have landed by the time the
 // cell has: none is left on its way.
 func TestSharedPiecesLand(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	for _, move := range []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps", ">map", "map>"} {
 		from, to, _ := strings.Cut(move, ">")
 		u := fixtureUI()
@@ -365,7 +355,6 @@ func TestSharedPiecesLand(t *testing.T) {
 // wheel turns, keeps the place under the pointer where it is, and folds
 // up on a click that doesn't drag.
 func TestMapPanZoom(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	u.home.x.Set("map")
@@ -418,7 +407,6 @@ func TestMapPanZoom(t *testing.T) {
 // (#288: the name ran past the card and pushed "194 ms" onto two lines
 // over its edge).
 func TestMapCardLongName(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	const name = "新加坡 01 Hysteria2 IPv6 直连 · 家宽 · 0.5x 倍率 · 解锁 Netflix"
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) {
@@ -466,7 +454,6 @@ func TestMapCardLongName(t *testing.T) {
 // turn; and zoomed out to the whole world in a wide window, each turn
 // that shows draws them, every one on a land dot as the first is.
 func TestMapGoesRound(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	// The map paints as what it shows changes: the traces keep its last.
 	var x, y, lx, ly float32
@@ -542,7 +529,6 @@ func TestMapGoesRound(t *testing.T) {
 // you), and where you are not known you stay put in the view rather than
 // ease after it.
 func TestMapZoomKeepsYou(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	for _, known := range []bool{true, false} {
 		u := fixtureUI()
 		if !known {
@@ -578,7 +564,6 @@ func TestMapZoomKeepsYou(t *testing.T) {
 // located yet, which wait on one spot. A name beside the legend, or
 // beside you in your own city, goes to another side of its mark.
 func TestMapNamesKeepClear(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	pl := func(cc, city string, lat, lon float64) *Place {
 		return &Place{Country: cc, City: city, Lat: lat, Lon: lon}
 	}
@@ -745,7 +730,6 @@ func TestPaintEase(t *testing.T) {
 // nodes counted, 🇹🇼 (which the emoji font may not draw) among them: the
 // range's 地区 in 自动最快, the list's filter in the others.
 func TestRegionMenus(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
 		tw := &Place{Country: "TW", City: "台北", Flag: "🇹🇼", Lat: 25.03, Lon: 121.57}
@@ -785,7 +769,6 @@ func TestRegionMenus(t *testing.T) {
 // just the glyph's few pixels, and Escape folding the cell from a group,
 // as the list and the group show side by side.
 func TestRouteCollapseTarget(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -805,7 +788,7 @@ func TestRouteCollapseTarget(t *testing.T) {
 	tt.ClickAt(ui.Point{X: r.X + 3, Y: r.Y + r.H - 3}) // a corner, well off the glyph
 	tt.Frame()
 	if u.home.x.Peek() != "" || u.home.sub.Peek() != "" {
-		t.Fatalf("after ×: x %q sub %q, want the board", u.home.x, u.home.sub)
+		t.Fatalf("after ×: x %q sub %q, want the board", u.home.x.Peek(), u.home.sub.Peek())
 	}
 
 	// Off every control: a tooltip under the pointer takes the first Escape.
@@ -816,7 +799,7 @@ func TestRouteCollapseTarget(t *testing.T) {
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
 	if u.home.x.Peek() != "" {
-		t.Fatalf("Escape in a group left x %q", u.home.x)
+		t.Fatalf("Escape in a group left x %q", u.home.x.Peek())
 	}
 	noUntracked(t, tt)
 }
@@ -825,7 +808,6 @@ func TestRouteCollapseTarget(t *testing.T) {
 // while the window has the user's input, a gray with ink on it while
 // another window has it, and the accent again when it comes back.
 func TestInactiveWindowFades(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
@@ -870,7 +852,6 @@ func TestInactiveWindowFades(t *testing.T) {
 // moved to the window's size: a blank strip at the bottom and a bounce
 // (issue 68).
 func TestHomeBackInPlace(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1061, 800)
 	labels := []string{"换节点", "分组策略", "完整日志 →", "流量", "最近 90 秒 · 颜色 = 路由"}
@@ -910,7 +891,6 @@ func TestHomeBackInPlace(t *testing.T) {
 // The board's ways say where the picked one stands: in use, waiting for
 // 接管, or both on, which the settings window set.
 func TestBoardWayLine(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI() // the system proxy in use
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -938,7 +918,6 @@ func TestBoardWayLine(t *testing.T) {
 // Each way's row says what it takes: TUN names an app that ignores the
 // system proxy.
 func TestTakeoverCardNamesAnAppThatIgnoresTheSystemProxy(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.home.x.Set("takeover")
 	tt := ui.NewTester(u.view, 1060, 760)

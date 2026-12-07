@@ -33,7 +33,6 @@ func sourcesFixture(down bool) []devtools.Source {
 // When every source answers the section is one quiet sentence, and the
 // cell says nothing.
 func TestSourcesQuiet(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Sources = sourcesFixture(false) })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
@@ -62,7 +61,6 @@ func TestSourcesQuiet(t *testing.T) {
 // A source that is down is said on the cell, and the section offers the
 // fix without opening anything.
 func TestSourcesDown(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Sources = sourcesFixture(true) })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
@@ -76,7 +74,7 @@ func TestSourcesDown(t *testing.T) {
 	}
 	tt.Advance(2 * time.Second)
 	if u.home.x.Peek() != "takeover" || !u.hero.srcList.Peek() {
-		t.Fatalf("the line opened %q, list %v", u.home.x, u.hero.srcList.Peek())
+		t.Fatalf("the line opened %q, list %v", u.home.x.Peek(), u.hero.srcList.Peek())
 	}
 	toolsShot(t, tt, "sources-down")
 	// The way in use is beside the name, how it answers in the column
@@ -96,7 +94,6 @@ func TestSourcesDown(t *testing.T) {
 
 // The other ways show only for the source asked about.
 func TestSourceWays(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Sources = sourcesFixture(false) })
 	u.home.x.Set("takeover")

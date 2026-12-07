@@ -20,7 +20,6 @@ func escape(tt *ui.Tester) {
 // and only with nothing left to step back from hides the window; a held
 // Escape's repeats never do.
 func TestEscapePutsTheWindowAway(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.MoveTo(ui.Point{X: 1040, Y: 740})
@@ -48,7 +47,6 @@ func TestEscapePutsTheWindowAway(t *testing.T) {
 // Escape while it has the focus (a search field clears on it), and the
 // window has it again once the focus leaves.
 func TestEscapeInTheLog(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	u.page.Set("activity")
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -102,7 +100,6 @@ func TestEscapeInTheLog(t *testing.T) {
 // TestEscapeLeavesSelectsAndSetup: a select's options open, and the first
 // setup never hides on Escape.
 func TestEscapeLeavesSelectsAndSetup(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_setup.go")...)
 	u := providersUIFixture(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -125,7 +122,6 @@ func TestEscapeLeavesSelectsAndSetup(t *testing.T) {
 // TestEscapeClosesSettings: Escape clears a search, then closes, but not
 // from a text field, whose edit it would lose.
 func TestEscapeClosesSettings(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_settings.go")...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
 	tt := ui.NewTesterWith(u.settingsView, 760, 900, ui.TesterOptions{})
@@ -158,7 +154,6 @@ func TestEscapeClosesSettings(t *testing.T) {
 
 // TestEscapeClosesWhatsNew: What's new closes on Escape as on ⌘W.
 func TestEscapeClosesWhatsNew(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_update.go")...)
 	u := fixtureUI()
 	tt := ui.NewTesterWith(u.changelogView, 560, 700, ui.TesterOptions{})
 	tt.Advance(time.Second)

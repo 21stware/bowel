@@ -10,7 +10,7 @@ import (
 // 日志 › 设备: a device's own route stands beside its name, and its detail
 // offers the rules, each route group and leaving it out.
 func TestActivityDeviceRoutes(t *testing.T) {
-	u := gatewayFixture(t, gatewayActivity...)
+	u := gatewayFixture(t)
 	now := time.Now()
 	devices := []DeviceView{
 		{IP: "192.168.31.101", MAC: "a4:83:e7:01:02:03", Name: "Living-Room-TV", Via: "auto", Online: true, Seen: now, Events: []DeviceEvent{}, Route: "media", RouteName: "流媒体"},

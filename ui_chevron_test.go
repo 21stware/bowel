@@ -95,7 +95,6 @@ func TestNoTriangleGlyphs(t *testing.T) {
 // TestChevronTurns: a group's strategy, with its dropdowns, shows no
 // glyph for a chevron.
 func TestChevronTurns(t *testing.T) {
-	needsPorted(t, lockWindow...)
 	u := routesFixture(t)
 	u.selectGroup("ai")
 	u.home.dtab.Set("")
@@ -117,7 +116,6 @@ func TestChevronTurns(t *testing.T) {
 // that can be added are laid out alike: names, delays and the action at
 // the end sit in the same columns, under the columns' names (issue 68).
 func TestOrderRowsAlign(t *testing.T) {
-	needsPorted(t, append(lockWindow, "ui_routes_order.go", "ui_routes_draft.go", "ui_activity.go")...)
 	u := routesFixture(t)
 	u.selectGroup("ai")
 	u.home.dtab.Set("") // the group's strategy

@@ -21,7 +21,7 @@ func draftFixture(t *testing.T, h float32) (u *UI, tt *ui.Tester, applies func()
 	u = routesFixture(t)
 	u.selectGroup("ai")
 	u.cellTab().Set("") // the group's strategy
-	tt = ui.NewTester(routesView(u), 1060, h)
+	tt = ui.NewTester(u.view, 1060, h)
 	tt.Advance(time.Second)
 	start := u.overSeq
 	return u, tt, func() int { return u.overSeq - start }, func() routes.Policy { return u.shownSettings().Routing.Policy("ai") }
@@ -40,7 +40,7 @@ func orderFixture(t *testing.T, at ...int) (u *UI, tt *ui.Tester, applies func()
 	})
 	u.selectGroup("ai")
 	u.cellTab().Set("")
-	tt = ui.NewTester(routesView(u), 1060, 1100)
+	tt = ui.NewTester(u.view, 1060, 1100)
 	tt.Advance(time.Second)
 	start := u.overSeq
 	return u, tt, func() int { return u.overSeq - start }, names
@@ -58,7 +58,6 @@ func clickText(t *testing.T, tt *ui.Tester, s string) {
 // change of its list are the group's draft. Nothing reaches the settings,
 // so the core's config is not reloaded, until 应用更改, which is one change.
 func TestRouteDraftAppliesOnce(t *testing.T) {
-	strategyTab(t)
 	u, tt, applies, saved := draftFixture(t, 1100)
 	if tt.HasText("应用更改") || tt.HasText("未应用") {
 		t.Fatalf("a bar with nothing changed: %q", tt.Texts())
@@ -118,9 +117,8 @@ func TestRouteDraftAppliesOnce(t *testing.T) {
 // TestRouteDraftDiscard: 自动最快's range is the draft's too. 放弃更改 puts
 // back what is in effect, and a draft changed back to that is no draft.
 func TestRouteDraftDiscard(t *testing.T) {
-	strategyTab(t)
 	u, regions := scopeFixture(t)
-	tt := ui.NewTester(routesView(u), 1060, 900)
+	tt := ui.NewTester(u.view, 1060, 900)
 	tt.Advance(time.Second)
 	start := u.overSeq
 	saved := func() routes.Policy { return u.shownSettings().Routing.Policy("ai") }
@@ -170,7 +168,6 @@ func TestRouteDraftDiscard(t *testing.T) {
 // TestRouteDraftInstantEdits: what reloads nothing is still done at once,
 // with a draft pending or not, and neither applies the draft nor loses it.
 func TestRouteDraftInstantEdits(t *testing.T) {
-	strategyTab(t)
 	u, tt, applies, saved := draftFixture(t, 900)
 	clickText(t, tt, "选定节点")
 	if q := saved(); applies() != 1 || q.Mode != routes.ModeFixed || tt.HasText("应用更改") {
@@ -233,7 +230,6 @@ func TestRouteDraftInstantEdits(t *testing.T) {
 // is there after 应用更改; a draft the settings caught up with, or whose
 // group is gone, is forgotten.
 func TestRouteDraftKeepsOtherChanges(t *testing.T) {
-	strategyTab(t)
 	u, tt, applies, saved := draftFixture(t, 900)
 	a, b := u.snap.Peek().Nodes[0].Name, u.snap.Peek().Nodes[1].Name
 	u.draftPolicy("ai", func(q *routes.Policy) { q.Regions = []string{"JP"} })
@@ -333,7 +329,6 @@ func TestDraftOnto(t *testing.T) {
 // neither applies a draft nor loses it. The list marks the group, and the
 // bar is there when it is opened again.
 func TestRouteDraftSurvivesLeaving(t *testing.T) {
-	strategyTab(t)
 	u, tt, applies, saved := draftFixture(t, 900)
 	clickText(t, tt, "顺序选择")
 	u.openGroup("media")
@@ -366,7 +361,6 @@ func TestRouteDraftSurvivesLeaving(t *testing.T) {
 // staying on the row; 应用更改 is pressed from the keyboard too. All of it
 // is the draft's.
 func TestOrderDragAndKeys(t *testing.T) {
-	strategyTab(t)
 	u, tt, applies, names := orderFixture(t, 1, 2, 3)
 	order := func() []string { return u.policy("ai").Order }
 	row := func(i int) ui.Rect {
@@ -484,7 +478,6 @@ func TestOrderDragAndKeys(t *testing.T) {
 // TestTVStrategyAppliesAtOnce: a TV's list of a group's nodes has no draft
 // to apply, so 顺序选择 there is set at once, as it was.
 func TestTVStrategyAppliesAtOnce(t *testing.T) {
-	needsPorted(t, "ui_tv_test.go", "ui_home.go")
 	asTV(t)
 	u := windowFixture(t)
 	u.snap.Update(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })

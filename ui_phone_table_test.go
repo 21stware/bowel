@@ -15,14 +15,10 @@ import (
 // are in shows as a table's head shows it, numbers end at one edge, and
 // text cut short shows whole on a long press.
 
-// phoneActivity is what the phone's activity page goes through.
-var phoneActivity = append([]string{"ui_activity_test.go", "ui_activity_phone_test.go"}, phoneWindow...)
-
 // 连接 on a phone, sorted by rate, holds its rows still under a finger as
 // the rates change, and sorts again once it lifts (the pointer leaves).
 func TestPhoneConnsHoldUnderFinger(t *testing.T) {
-	needsPorted(t, phoneActivity...)
-	u := actUI()
+	u := actUI(t)
 	tt := ui.NewTester(u.view, phoneW, phoneH)
 	phoneSettle(tt)
 	if !u.act.phone {
@@ -33,7 +29,7 @@ func TestPhoneConnsHoldUnderFinger(t *testing.T) {
 		t.Fatalf("not sorted by rate: %v", ys(tt, first, last))
 	}
 	bump := func() {
-		conns := slices.Clone(u.act.conns)
+		conns := slices.Clone(u.act.conns.Peek())
 		for i := range conns {
 			if conns[i].Host == last {
 				conns[i].DownRate = 50 << 20
@@ -46,13 +42,13 @@ func TestPhoneConnsHoldUnderFinger(t *testing.T) {
 	tt.MoveTo(ui.Point{X: box.X, Y: box.Y + box.H/2})
 	phoneSettle(tt)
 	bump()
-	if !u.act.hold || !above(tt, first, last) {
-		t.Errorf("under the finger the rows moved: hold %v, %v", u.act.hold, ys(tt, first, last))
+	if !u.act.hold.Peek() || !above(tt, first, last) {
+		t.Errorf("under the finger the rows moved: hold %v, %v", u.act.hold.Peek(), ys(tt, first, last))
 	}
 	tt.MoveTo(ui.Point{X: 195, Y: 10})
 	phoneSettle(tt)
-	if u.act.hold || !above(tt, last, first) {
-		t.Errorf("the finger lifted and the rows were not sorted again: hold %v, %v", u.act.hold, ys(tt, last, first))
+	if u.act.hold.Peek() || !above(tt, last, first) {
+		t.Errorf("the finger lifted and the rows were not sorted again: hold %v, %v", u.act.hold.Peek(), ys(tt, last, first))
 	}
 	// The rates end at one edge, as a table's numbers do.
 	a, _ := findPart(tt, "1.05 MB/s")
@@ -66,8 +62,7 @@ func TestPhoneConnsHoldUnderFinger(t *testing.T) {
 // result's line, the column's name and its arrow, and a tap on it opens
 // the sort in the filter sheet.
 func TestPhoneConnsSortMark(t *testing.T) {
-	needsPorted(t, phoneActivity...)
-	u := actUI()
+	u := actUI(t)
 	tt := ui.NewTester(u.view, phoneW, phoneH)
 	phoneSettle(tt)
 	title := actSortTitle("")
@@ -80,8 +75,8 @@ func TestPhoneConnsSortMark(t *testing.T) {
 		t.Fatal(err)
 	}
 	phoneSettle(tt)
-	if !u.act.pop || u.act.popField != actDimSort {
-		t.Errorf("the mark opened pop %v field %q", u.act.pop, u.act.popField)
+	if !u.act.pop.Peek() || u.act.popField.Peek() != actDimSort {
+		t.Errorf("the mark opened pop %v field %q", u.act.pop.Peek(), u.act.popField.Peek())
 	}
 }
 
@@ -89,7 +84,6 @@ func TestPhoneConnsSortMark(t *testing.T) {
 // finger as a test comes in, and sort again once it lifts; the sort pill
 // marks the order with its arrow.
 func TestPhoneProviderNodesHold(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_phone_providers.go", "ui_providers_test.go")...)
 	clear(phoneSheets)
 	u := providersUIFixture(t)
 	tt := ui.NewTester(u.view, phoneW, phoneH)
@@ -98,7 +92,8 @@ func TestPhoneProviderNodesHold(t *testing.T) {
 		t.Fatal(err)
 	}
 	phoneSettle(tt)
-	u.prov.sortCol, u.prov.sortDir = "delay", 1
+	u.prov.sortCol.Set("delay")
+	u.prov.sortDir.Set(1)
 	phoneSettle(tt)
 	fast, slow := "香港 03 IPLC", "东京 01"
 	if !above(tt, fast, slow) {
@@ -121,20 +116,19 @@ func TestPhoneProviderNodesHold(t *testing.T) {
 	tt.MoveTo(ui.Point{X: box.X, Y: box.Y + box.H/2})
 	phoneSettle(tt)
 	quicken()
-	if !u.prov.hold || !above(tt, fast, slow) {
-		t.Errorf("under the finger the nodes moved: hold %v, %v", u.prov.hold, ys(tt, fast, slow))
+	if !u.prov.hold.Peek() || !above(tt, fast, slow) {
+		t.Errorf("under the finger the nodes moved: hold %v, %v", u.prov.hold.Peek(), ys(tt, fast, slow))
 	}
 	tt.MoveTo(ui.Point{X: 195, Y: 5})
 	phoneSettle(tt)
-	if u.prov.hold || !above(tt, slow, fast) {
-		t.Errorf("the finger lifted and the nodes were not sorted again: hold %v, %v", u.prov.hold, ys(tt, slow, fast))
+	if u.prov.hold.Peek() || !above(tt, slow, fast) {
+		t.Errorf("the finger lifted and the nodes were not sorted again: hold %v, %v", u.prov.hold.Peek(), ys(tt, slow, fast))
 	}
 }
 
 // A device whose name is cut short shows it whole on a long press.
 func TestPhoneDeviceLongPressShowsName(t *testing.T) {
-	needsPorted(t, append(phoneActivity, "ui_gateway_test.go")...)
-	u := gatewayFixture()
+	u := gatewayFixture(t)
 	long := "Living-Room-TV-in-the-big-room-downstairs-by-the-window"
 	u.editSnap(func(s *Snapshot) {
 		s.Devices = []DeviceView{{IP: "192.168.31.101", Name: long, Via: "auto", Online: true, Down: 6_100_000_000, Up: 41_000_000, Seen: time.Now()}}
@@ -156,7 +150,7 @@ func TestPhoneDeviceLongPressShowsName(t *testing.T) {
 		t.Errorf("a long press didn't show the whole name: %q", tt.Texts())
 	}
 	phoneSettle(tt)
-	if u.act.devOpen != "" {
+	if u.act.devOpen.Peek() != "" {
 		t.Errorf("the long press opened the device too")
 	}
 }

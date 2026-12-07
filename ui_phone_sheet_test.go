@@ -12,7 +12,6 @@ import (
 // in them, not most of the window: each one's title sits low, its last
 // row near the bottom; and none comes higher than 56 under the status bar.
 func TestPhoneSheetFits(t *testing.T) {
-	needsPorted(t, append(phoneWindow, "ui_phone_providers.go", "ui_providers_test.go")...)
 	u := fixtureUI()
 	u.page.Set("providers")
 	tt := ui.NewTester(u.view, phoneW, phoneH)
@@ -98,7 +97,6 @@ func TestPhoneSheetPulledUp(t *testing.T) {
 
 func sheetPulledUp(t *testing.T, W, H float32) {
 	t.Helper()
-	needsPorted(t, phoneWindow...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, W, H)
 	tt.SetInsets(32, 0, 16, 0)

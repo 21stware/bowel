@@ -12,14 +12,9 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 )
 
-// provWindow is the files the window-level tests below go through, past
-// this screen's own: they wait until those are ported (port_stubs_test.go).
-var provWindow = append(slices.Clone(lockWindow), "ui_table.go", "ui_imported.go", "ui_menus_test.go")
-
 // providersUIFixture is the window on the providers page, once the files
 // it goes through are ported.
 func providersUIFixture(t *testing.T) *UI {
-	needsPorted(t, provWindow...)
 	u := fixtureUI()
 	provFixture(u)
 	return u
@@ -202,7 +197,6 @@ func provHeadParts(u *UI, p *pal) {
 // TestProviderSide is the list beside a source: each with what it has
 // left, and choosing one shows its own.
 func TestProviderSide(t *testing.T) {
-	needsPorted(t, "ui_routes.go") // grip, on a row pointed at
 	u, tt := provParts(t, 1060, 760, func(u *UI, p *pal) {
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
 			u.provSide(p)
@@ -449,7 +443,6 @@ func TestProviderAddBar(t *testing.T) {
 
 func TestProviderEmpty(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		needsPorted(t, provWindow...)
 		u := fixtureUI()
 		u.page.Set("providers")
 		u.editSnap(func(s *Snapshot) { s.Providers = nil })
@@ -659,7 +652,6 @@ func TestProviderRowsDrag(t *testing.T) {
 	u := providersUIFixture(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	needsPorted(t, "ui_routes_test.go") // dragOnto, dragByGrip
 	ids := func() []string {
 		var out []string
 		for _, pv := range u.snap.Peek().Providers {

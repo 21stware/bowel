@@ -16,7 +16,6 @@ import (
 // right, at the desktop's sizes; and the kicker of a cell starts where its
 // rows do (paneX), not two DIPs off.
 func TestBoardReadingOrder(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	for _, sz := range [][2]int{{960, 660}, {1060, 760}, {1440, 900}} {
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, float32(sz[0]), float32(sz[1]))
@@ -49,7 +48,6 @@ func TestBoardReadingOrder(t *testing.T) {
 // not cut off under the node's line; the state line keeps "正在接管"
 // whole; and 分组策略 still lists every group.
 func TestShortBoardHeroWhole(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	railTest = true
 	defer func() { railTest = false }()
 	u := fixtureUI()
@@ -83,7 +81,6 @@ func TestShortBoardHeroWhole(t *testing.T) {
 // them when a row can't show them all, as the rows past the first are
 // under the screen's edge.
 func TestTVHomeRemote(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_tv.go", "ui_tv_shell.go")...)
 	asTV(t)
 	t.Skip("needs the TV remote's spatial focus, not carried into MyGo 1.0 yet (third_party/mygo/PATCHES.md)")
 	u := fixtureUI()
@@ -111,7 +108,6 @@ func TestTVHomeRemote(t *testing.T) {
 // computer's phone-wide window 系统代理 or TUN; on Android TUN alone, the
 // VPN, which 接管's switch turns on), so TUN has no switch of its own.
 func TestPhoneOneTakeoverSwitch(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_phone_shell.go", "ui_phone_rail.go")...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, phoneW, phoneH)
 	tt.SetInsets(32, 0, 16, 0)
@@ -145,7 +141,6 @@ func TestPhoneOneTakeoverSwitch(t *testing.T) {
 // ellipsis at the cell's edge) and its foot's 暂停 clear of 完整日志, with
 // the count, which the open cell has, left out.
 func TestPadUprightCells(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_phone_shell.go", "ui_phone_rail.go")...)
 	railTest = true
 	defer func() { railTest = false }()
 	u := fixtureUI()
@@ -195,7 +190,6 @@ func TestPadUprightCells(t *testing.T) {
 // the first step: the steps take the width, and 添加 is on the screen at
 // the paste box's right, not under the art.
 func TestSetupUpright(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_setup.go", "ui_phone_shell.go", "ui_phone_rail.go")...)
 	railTest = true
 	defer func() { railTest = false }()
 	for _, sz := range [][2]int{{640, 960}, {960, 640}} {
@@ -228,7 +222,6 @@ func TestSetupUpright(t *testing.T) {
 // scrolled to and shuts back there. On its side, and on the desktop, the
 // board is as it was.
 func TestPadUprightColumn(t *testing.T) {
-	needsPorted(t, append(homeWindow, "ui_phone_shell.go", "ui_phone_rail.go")...)
 	railTest = true
 	defer func() { railTest = false }()
 	u := fixtureUI()
@@ -306,10 +299,3 @@ func TestTargetsDialog(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
-
-// homeWindow is the files a window test of the board goes through besides
-// ui_home.go: the cells' views, the title bar's, the activity page's.
-var homeWindow = []string{"ui_activity.go", "ui_activity_filter.go", "ui_ana.go", "ui_devnet.go", "ui_hero.go", "ui_imported.go", "ui_lan.go", "ui_map.go", "ui_phone_cells.go", "ui_phone_home.go", "ui_routes.go", "ui_routes_draft.go", "ui_routes_x.go", "ui_rules.go", "ui_settings.go", "ui_traffic.go", "ui_update.go", "ui_ways.go"}
-
-// panelWindow is the files the menu bar's panel goes through.
-var panelWindow = []string{"ui_imported.go", "ui_rules.go", "ui_update.go"}

@@ -113,7 +113,6 @@ func newTestGallery(t *testing.T, packs []testPack) *testGallery {
 // writePreview draws the home window in a built-in skin, small, as the
 // preview CI renders with `bowel skin render`.
 func writePreview(t *testing.T, path, look string, dark bool) {
-	needsPorted(t, lockWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); skinPick(&s.Settings, look) })
 	tt := ui.NewTesterWith(u.view, 1280, 800, ui.TesterOptions{Dark: dark, ReduceMotion: true})
@@ -143,7 +142,6 @@ func writePlain(t *testing.T, path string) {
 // 下载的皮肤 and is removed; a pack for a newer Bowel can't be installed.
 // With MOHO_SHOTS set, it saves each step.
 func TestSkinGalleryInstallRemove(t *testing.T) {
-	needsPorted(t, "ui_settings.go")
 	g := newTestGallery(t, []testPack{
 		{id: "sakura-night", version: "1.2.0", minApp: "0.4.0", look: "sakura", accent: "#E85D8E",
 			names: map[string]any{"zh": "夜樱", "en": "Night Sakura", "ja": "夜桜", "zh-Hant": "夜櫻"},
@@ -321,7 +319,6 @@ func TestSkinGalleryInstallRemove(t *testing.T) {
 // TestSkinGalleryRevertAsks: a newer version of a built-in pack, from the
 // gallery, goes back to the built-in one only on a confirmed 还原内置.
 func TestSkinGalleryRevertAsks(t *testing.T) {
-	needsPorted(t, "ui_settings.go")
 	g := newTestGallery(t, []testPack{{id: "paper", version: "2.0.0", minApp: "0.4.0", accent: "#5B7A1E",
 		names: map[string]any{"zh": "纸墨", "en": "Paper"}, notes: map[string]any{"en": "x"}, tags: []any{}}})
 	schema, _ := skingallery.CompileSchema(skinfiles.Schema)
@@ -380,7 +377,6 @@ func TestSkinGalleryRevertAsks(t *testing.T) {
 // TestSkinGalleryRefusesForgedIndex: an index signed with another key is
 // not shown, and the dialog says why.
 func TestSkinGalleryRefusesForgedIndex(t *testing.T) {
-	needsPorted(t, "ui_settings.go")
 	g := newTestGallery(t, []testPack{{id: "forged", version: "1.0.0", minApp: "0.4.0", accent: "#123456",
 		names: map[string]any{"zh": "伪造", "en": "Forged"}, notes: map[string]any{"en": "x"}, tags: []any{}}})
 	other, _, _ := ed25519.GenerateKey(nil)
@@ -482,7 +478,6 @@ func TestSkinStoreDevBuild(t *testing.T) {
 // old fetch isn't shown; opening the gallery again after a failure fetches
 // again.
 func TestSkinGalleryLostAnswer(t *testing.T) {
-	needsPorted(t, "ui_settings.go")
 	g := newTestGallery(t, []testPack{{id: "sakura-night", version: "1.2.0", minApp: "0.4.0", accent: "#E85D8E",
 		names: map[string]any{"zh": "夜樱", "en": "Night Sakura"}, notes: map[string]any{"en": "x"}, tags: []any{}}})
 	schema, _ := skingallery.CompileSchema(skinfiles.Schema)

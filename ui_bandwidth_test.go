@@ -14,7 +14,6 @@ import (
 // The node list gets a download column once a node has been tested, and
 // the button asks first, saying what it may cost.
 func TestBandwidthInNodeList(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	for _, dark := range []bool{false, true} {
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		u := fixtureUI()
@@ -65,7 +64,6 @@ func TestBandwidthInNodeList(t *testing.T) {
 // range of 自动最快, the region chosen in the others, and the search (issue
 // 267).
 func TestBandwidthOfTheRowsShown(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 1000)
 	u.home.x.Set("routes")
@@ -132,7 +130,6 @@ func TestBandwidthOfTheRowsShown(t *testing.T) {
 
 // With every rate about the same, the list says the line is the limit.
 func TestBandwidthAlikeNote(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 1000)
 	u.home.x.Set("routes")
@@ -154,7 +151,6 @@ func TestBandwidthAlikeNote(t *testing.T) {
 // in the group's policy, and the note says what was chosen and what it
 // costs.
 func TestChooseByDownload(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings.Paused, s.Settings.SystemProxy = false, true })
 	tt := ui.NewTester(u.view, 1060, 1000)
@@ -231,7 +227,6 @@ func routeTestItems(t *testing.T, tt *ui.Tester) []string {
 // TestRouteTestMenu: the node list's 测速 holds the delay test, the
 // download test and the test sites, as 提供商's 测速 holds its tests.
 func TestRouteTestMenu(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 1000)
 	u.home.x.Set("routes")

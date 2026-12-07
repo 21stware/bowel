@@ -232,7 +232,7 @@ func (u *UI) provPhoneDock(p *pal) {
 				return dockScan
 			}, func(st int) {
 				if st == dockScan {
-					u.provPhoneIcon(p, "scan", scanIcon, i18n.T("扫码", "Scan QR")).OnClick(func() { *scan = true })
+					u.provPhoneIcon(p, "scan", scanIcon, i18n.T("扫码", "Scan QR")).OnClick(func() { scan.Set(true) })
 					return
 				}
 				label := i18n.T("添加", "Add")
@@ -245,7 +245,7 @@ func (u *UI) provPhoneDock(p *pal) {
 					}
 				})
 			})
-			u.provPhoneIcon(p, "more", nil, i18n.T("更多添加方式", "More ways to add")).OnClick(func() { *more = true })
+			u.provPhoneIcon(p, "more", nil, i18n.T("更多添加方式", "More ways to add")).OnClick(func() { more.Set(true) })
 		})
 	})
 	paste := phoneAction{label: i18n.T("从剪贴板粘贴", "Paste from the clipboard"), sub: i18n.T("订阅链接、节点链接或 Clash 配置", "A subscription link, node links or a Clash config"), run: func() {
@@ -255,7 +255,7 @@ func (u *UI) provPhoneDock(p *pal) {
 			u.toast(i18n.T("剪贴板里没有文字", "There is no text on the clipboard"))
 		}
 	}}
-	phoneActions(p, scan, i18n.T("扫码添加", "Add by QR code"), "", u.provPhoneScanActs())
+	phoneActions(p, scan, i18n.T("扫码添加", "Add by QR code"), "", u.provPhoneScanActs)
 	acts := []phoneAction{paste}
 	acts = append(acts, u.tvPhoneAction()...) // 从手机发送链接 (ui_tv.go)
 	acts = append(acts, u.provPhoneScanActs()...)
@@ -263,7 +263,7 @@ func (u *UI) provPhoneDock(p *pal) {
 		phoneAction{label: i18n.T("选择文件…", "Choose file…"), sub: i18n.T("上传 Clash 配置或节点文件", "Upload a Clash config or a file of nodes"), run: func() { u.provPickFile(u.toast) }},
 		phoneAction{label: i18n.T("创建复合节点…", "Create composite node…"), sub: i18n.T("先经过一个节点（入口），再从另一个节点（落地）出去", "Go through one node (the entry), then out by another (the landing)"), run: func() { u.provChainOpen(nil) }},
 	)
-	phoneActions(p, more, i18n.T("添加提供商", "Add provider"), "", acts)
+	phoneActions(p, more, i18n.T("添加提供商", "Add provider"), "", func() []phoneAction { return acts })
 }
 
 // provPhoneScanActs 是读二维码的几种方式，桌面「扫码」菜单里的那些。
@@ -386,7 +386,7 @@ func (u *UI) provPhoneRename(p *pal, id string) {
 }
 
 // provPhoneActions 是更新（或重新读取）、测速、链的修改、更多，和启用。
-func (u *UI) provPhoneActions(p *pal, pv ProviderView, busy bool, more *bool) {
+func (u *UI) provPhoneActions(p *pal, pv ProviderView, busy bool, more *ui.Signal[bool]) {
 	id := pv.ID
 	if pv.Enabled {
 		switch pv.Kind {
@@ -410,7 +410,7 @@ func (u *UI) provPhoneActions(p *pal, pv ProviderView, busy bool, more *bool) {
 	if pv.Chain != nil {
 		provPhoneBtn(p, i18n.T("修改入口和落地", "Change entry and landing"), false).Key("chain").OnClick(func() { u.provChainOpen(&pv) })
 	}
-	provPhoneBtn(p, i18n.T("更多", "More"), true).Key("more").OnClick(func() { *more = true })
+	provPhoneBtn(p, i18n.T("更多", "More"), true).Key("more").OnClick(func() { more.Set(true) })
 	ui.Spacer()
 	u.provPhoneEnabled(p, pv)
 }
@@ -462,7 +462,7 @@ func (u *UI) provPhoneTest(p *pal, pv ProviderView) {
 			return
 		}
 		open := phoneSheetOpen("prov-test:" + id)
-		provPhoneBtn(p, i18n.T("测速", "Test"), true).Key("test").OnClick(func() { *open = true })
+		provPhoneBtn(p, i18n.T("测速", "Test"), true).Key("test").OnClick(func() { open.Set(true) })
 		var opts []phoneOpt
 		for _, t := range ui.Untrack(u.provTargets) {
 			opts = append(opts, phoneOpt{ID: t.route, Label: t.verb, Sub: t.host})
@@ -478,7 +478,7 @@ func (u *UI) provPhoneTest(p *pal, pv ProviderView) {
 				}
 				route := o.ID
 				phoneRow(p).Key(route).Style(style.Width(style.Fill)).Label(o.Label).OnClick(func() {
-					*open = false
+					open.Set(false)
 					if route == "default" {
 						pr.tid.Set("")
 					} else {
@@ -506,7 +506,7 @@ func (u *UI) provPhoneTest(p *pal, pv ProviderView) {
 
 // provPhoneMore 是详情的「更多」：重命名、上移下移、用不用它的配置、
 // 分享、删除，桌面「更多」菜单和拖动排序的那些。
-func (u *UI) provPhoneMore(p *pal, pv ProviderView, open *bool) {
+func (u *UI) provPhoneMore(p *pal, pv ProviderView, open *ui.Signal[bool]) {
 	pr := &u.prov
 	id := pv.ID
 	r := pv.Routing
@@ -568,7 +568,7 @@ func (u *UI) provPhoneMore(p *pal, pv ProviderView, open *bool) {
 	if pv.Source != "" {
 		sub = provKindWord(pv.Kind) + " · " + phoneTrim(pv.Source)
 	}
-	phoneActions(p, open, pv.Name, sub, acts)
+	phoneActions(p, open, pv.Name, sub, func() []phoneAction { return acts })
 }
 
 // ---- 节点 ----
@@ -797,7 +797,7 @@ func provPhonePill(p *pal, key, title string, labels []string, sel func() int, m
 	}
 	b := ui.ButtonBase().Key(key).Group().Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Height(ctlTouch), style.Padding(0, 12), style.NoShrink(true)).
 		Label(func() string { return title + ", " + cur() })
-	b.OnClick(func() { *open = true }).Children(func() {
+	b.OnClick(func() { open.Set(true) }).Children(func() {
 		// The face, provChipH tall in a finger's height.
 		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top((ctlTouch-provChipH)/2), style.Height(provChipH), style.Radius(min(p.r(9999), provChipH/2)),
 			style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
@@ -813,13 +813,11 @@ func provPhonePill(p *pal, key, title string, labels []string, sel func() int, m
 	for i, l := range labels {
 		opts[i] = phoneOpt{ID: fmt.Sprint(i), Label: l}
 	}
-	ui.DynamicOn(sel, func(now int) {
-		phonePick(p, open, title, opts, fmt.Sprint(now), func(id string) {
-			var i int
-			if _, err := fmt.Sscan(id, &i); err == nil && i != now {
-				set(i)
-			}
-		})
+	phonePick(p, open, title, func() []phoneOpt { return opts }, func() string { return fmt.Sprint(sel()) }, func(id string) {
+		var i int
+		if _, err := fmt.Sscan(id, &i); err == nil && i != ui.Untrack(sel) {
+			set(i)
+		}
 	})
 }
 
@@ -854,12 +852,12 @@ func (u *UI) provPhoneEnabled(p *pal, pv ProviderView) {
 // provMultiSheet is provMulti's list on a phone: the shared filter sheet,
 // one section of 44-high rows to tick, 重置 and 确定 kept in sight. What is
 // ticked counts only on 确定; nothing ticked, as every box, is all.
-func provMultiSheet(p *pal, key string, open *bool, sel *ui.Signal[map[string]bool], opts func() []provOpt) {
+func provMultiSheet(p *pal, key string, open *ui.Signal[bool], sel *ui.Signal[map[string]bool], opts func() []provOpt) {
 	title := i18n.T("状态", "State")
 	if key == "regions" {
 		title = i18n.T("地区", "Region")
 	}
-	ui.Dynamic(func() {
+	phoneFilterSheet(p, open, func() phoneFilterSpec {
 		d := phoneFilterDim{ID: key, Title: title}
 		var cur []string
 		os, set := opts(), sel.Get()
@@ -870,7 +868,7 @@ func provMultiSheet(p *pal, key string, open *bool, sel *ui.Signal[map[string]bo
 			}
 		}
 		n := len(os)
-		phoneFilterSheet(p, open, phoneFilterSpec{
+		return phoneFilterSpec{
 			Title:  i18n.T("筛选节点", "Filter nodes"), // the section says what of them
 			Dims:   []phoneFilterDim{d},
 			Cur:    phoneFilterPicks{key: {Values: cur}},
@@ -887,6 +885,6 @@ func provMultiSheet(p *pal, key string, open *bool, sel *ui.Signal[map[string]bo
 				}
 				sel.Set(next)
 			},
-		})
+		}
 	})
 }

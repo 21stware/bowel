@@ -13,7 +13,6 @@ import (
 // Searching the nodes until none match keeps the field focused: the empty
 // list still holds the header, so the keys that follow land in the field.
 func TestNodeSearchKeepsFocusWhenNothingMatches(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 1000)
 	u.home.x.Set("routes")
@@ -54,7 +53,6 @@ func TestNodeSearchKeepsFocusWhenNothingMatches(t *testing.T) {
 // by ping with the silent ones last, by source without reordering, and back
 // by the main target's delay.
 func TestNodeSortByColumn(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	ns := []NodeView{
 		{Display: "香港 10", Delay: 50, Tested: true, Ping: 0},
 		{Display: "香港 2", Delay: 300, Tested: true, Ping: 20},
@@ -91,7 +89,6 @@ func TestNodeSortByColumn(t *testing.T) {
 
 // Clicking a column's name in the picker sorts by it.
 func TestNodeSortHeaderClick(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 1000)
 	u.home.x.Set("routes")
@@ -166,7 +163,6 @@ func sourceRows(tt *ui.Tester, u *UI) []string {
 }
 
 func TestNodeSourceOrder(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := sourceOrderUI(t)
 	u.changePolicy("media", func(q *routes.Policy) { q.Mode, q.Fixed = routes.ModeFixed, "a-1" })
 	tt := ui.NewTester(u.view, 1060, 1200)
@@ -224,7 +220,6 @@ func TestNodeSourceOrder(t *testing.T) {
 }
 
 func TestNodeSourceOrderPickingFreezesAndRebuilds(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := sourceOrderUI(t)
 	u.changePolicy("media", func(q *routes.Policy) {
 		q.Mode, q.Nodes, q.ExceptNodes, q.Regions = routes.ModeAuto, nil, false, nil
@@ -305,7 +300,6 @@ func TestNodeSourceOrderPickingFreezesAndRebuilds(t *testing.T) {
 }
 
 func TestNodeSourceOrderModeOrderCandidates(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := sourceOrderUI(t)
 	u.changePolicy("media", func(q *routes.Policy) {
 		q.Mode, q.Order = routes.ModeOrder, []string{"b-2", "a-1"}
@@ -326,7 +320,6 @@ func TestNodeSourceOrderModeOrderCandidates(t *testing.T) {
 }
 
 func TestNodeSourceHeaderFitsWithDownloads(t *testing.T) {
-	needsPorted(t, homeWindow...)
 	u := sourceOrderUI(t)
 	u.home.sortBy.Set("source")
 	for i := range u.snap.Peek().Nodes {

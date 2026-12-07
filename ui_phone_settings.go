@@ -205,7 +205,7 @@ func optSeg(p *pal, key, title string, sel func() int, labels []string, set func
 	default:
 		cur := ui.NewSignal(ui.Untrack(sel))
 		ui.Watch(sel, func(i, _ int) { cur.Set(i) })
-		phoneActSeg(p, cur, labels).Key(key).OnChange(func() { set(cur.Peek()) })
+		actSeg(p, cur, labels).Key(key).OnChange(func() { set(cur.Peek()) })
 	}
 }
 
@@ -285,25 +285,17 @@ func (u *UI) phoneSectionValue(id string) string {
 	return ""
 }
 
-// phoneSettingsToasts 说出设置攒下的提示：手机上没有设置窗口来说它们。
-func (u *UI) phoneSettingsToasts() {
-	c := ui.Current()
-	for _, m := range u.phoneSetToasts() {
-		c.Toast(m)
-	}
-}
-
 // phoneSettingsHome 是设置 tab：大标题、分组列表，搜索在最下面（单手够得
 // 到）；搜索时列出相符的选项，像桌面一样能直接改。
 func (u *UI) phoneSettingsHome(p *pal) {
+	u.showSetToasts() // no settings window says them on a phone
 	u.phoneSettingsList(p, u.phoneOpenSection, true)
 }
 
 // phoneSettingsList 是设置首页的正文；open 打开一页，main 说它在主窗口
 // 的 tab 里（有接管、路由与规则；首次引导时的设置窗口里没有）。
 func (u *UI) phoneSettingsList(p *pal, open func(id string), main bool) {
-	u.phoneSettingsToasts()
-	query := u.phoneSetQuery()
+	query := u.set.query
 	busy := func() bool { return u.pending("settings") }
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
 		ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Padding(0, phoneX, 0, 0)).Children(func() {
@@ -317,7 +309,7 @@ func (u *UI) phoneSettingsList(p *pal, open func(id string), main bool) {
 			// without one.
 			ui.DynamicOn(func() string { return strings.Join(searchWords(query.Get()), " ") }, func(q string) {
 				if q != "" {
-					ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.searchResults(p, strings.Fields(q)) })
+					ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.searchResults(p, strings.Fields(q), ui.Untrack(u.shownSettings)) })
 					return
 				}
 				u.phoneSettingsGroups(p, open, main)
@@ -408,7 +400,7 @@ func (u *UI) phoneTakeover(p *pal) {
 // 那一页，在设置 tab 里推进它。
 func (u *UI) phoneShowSection(id string) {
 	if u.set.win.Load() != nil {
-		u.phoneSetWinSec(id)
+		u.set.winSec.Set(id)
 		return
 	}
 	u.phonePush("/settings/sec/" + id)
@@ -424,11 +416,6 @@ func (u *UI) phoneOpenSection(id string) {
 func (u *UI) phoneSettingsPage(p *pal, r *ui.Route, id string) {
 	sec := sectionByID(id)
 	r.Title(sec.name())
-	ui.Watch(func() bool { return u.phoneShown(r) }, func(shown, _ bool) {
-		if shown {
-			u.phoneSettingsToasts()
-		}
-	})
 	u.phoneSecBody(p, "phone-sec:"+id, sec, style.Padding(0, phoneX, space5, phoneX))
 }
 
@@ -440,7 +427,7 @@ func (u *UI) phoneSecBody(p *pal, key string, sec settingsSection, pad style.Att
 		})
 		optLit = u.set.lighting(sec.id)
 		defer func() { optLit = nil }()
-		ui.Column().Children(func() { u.phoneSecBuild(p, sec) })
+		ui.Column().Children(func() { sec.body(u, p, ui.Untrack(u.shownSettings)) })
 	})
 }
 
@@ -450,16 +437,17 @@ func (u *UI) phoneSecBody(p *pal, key string, sec settingsSection, pad style.Att
 // 就是它（那时还没有底部 tab）。首页和各页同设置 tab，自己管推进和返回：
 // 设置的 winSec 是打开的那一页，"" 是首页。
 func (u *UI) phoneSettingsWindow(p *pal) {
+	u.showSetToasts()
 	safe := ui.Current().SafeArea()
 	ui.Column().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper),
 		style.Padding(func() style.Edges { return style.Edges{Top: safe.Get().Top} })).Children(func() {
-		ui.DynamicOn(u.phoneWinSec, func(id string) {
+		ui.DynamicOn(u.set.winSec.Get, func(id string) {
 			ui.Row().Style(style.Height(52), style.NoShrink(true), style.Padding(0, phoneX, 0, 4), style.Gap(4), style.Align(style.Center)).Children(func() {
 				ui.ButtonBase().Key("back").Style(style.Width(phoneTap), style.Height(phoneTap), style.Radius(p.r(22)), style.Align(style.Center), style.Justify(style.Center),
 					style.Pressed(style.Background(p.hair2))).
 					Label(i18n.T("返回", "Back")).OnClick(func() {
 					if id != "" {
-						u.phoneSetWinSec("")
+						u.set.winSec.Set("")
 					} else {
 						u.closeWin(&u.set.win)
 					}
@@ -472,7 +460,7 @@ func (u *UI) phoneSettingsWindow(p *pal) {
 			})
 			if id == "" {
 				ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
-					u.phoneSettingsList(p, func(id string) { u.phoneSetSection(id); u.phoneSetWinSec(id) }, false)
+					u.phoneSettingsList(p, func(id string) { u.phoneSetSection(id); u.set.winSec.Set(id) }, false)
 				})
 				return
 			}
@@ -484,46 +472,8 @@ func (u *UI) phoneSettingsWindow(p *pal) {
 	})
 }
 
-// ---- 设置那一屏的状态 ----
-//
-// 设置那一屏（ui_settings.go，port/settings）移植前，它的状态在这里还是
-// 桩里的普通字段，那边是信号。读写都只在下面这几处，两边合在一起时各
-// 改一行：phoneSetQuery 换成 u.set.query，phoneWinSec 读 u.set.winSec.Get()，
-// phoneSetWinSec / phoneSetSection 用 Set，phoneSetToasts 换成那一屏的
-// showSetToasts，phoneSecBuild 去掉 c、传 ui.Untrack(u.shownSettings)；搜索结果
-// searchResults 多传一个设置；phoneActSeg 换成 actSeg(p, cur, labels)（活动
-// 那一屏）。
-
-// phoneSetQuery 是设置的搜索。
-func (u *UI) phoneSetQuery() *ui.Signal[string] {
-	q := ui.NewSignal(u.set.query)
-	ui.Watch(q.Get, func(v, _ string) { u.set.query = v })
-	return q
-}
-
-// phoneWinSec 是设置窗口打开的那一页，"" 是首页。
-func (u *UI) phoneWinSec() string { return u.set.winSec }
-
-func (u *UI) phoneSetWinSec(id string) { u.set.winSec = id }
-
 // phoneSetSection 记下打开的一页，清掉搜索点亮的那一项。
-func (u *UI) phoneSetSection(id string) { u.set.section, u.set.lit = id, nil }
-
-// phoneSetToasts 取走设置攒下的提示。
-func (u *UI) phoneSetToasts() []string {
-	m := u.set.toasts
-	u.set.toasts = nil
-	return m
-}
-
-// phoneSecBuild 画一节的正文，用打开时的设置。
-func (u *UI) phoneSecBuild(p *pal, sec settingsSection) {
-	sec.body(u, ui.Current(), p, ui.Untrack(u.shownSettings))
-}
-
-// phoneActSeg is the activity's segments (actSeg) on cur: there it takes the
-// signal, here still the stub's *int, which the segments then don't follow.
-func phoneActSeg(p *pal, cur *ui.Signal[int], labels []string) ui.Element {
-	n := ui.Untrack(cur.Get)
-	return actSeg(p, &n, labels)
+func (u *UI) phoneSetSection(id string) {
+	u.set.section.Set(id)
+	u.set.lit = nil
 }

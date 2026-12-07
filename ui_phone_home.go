@@ -36,7 +36,7 @@ func init() {
 			id = r.Param("id")
 		}
 		r.Title(func() string { return u.routesPhoneTitle(id) })
-		if u.home.sub != id {
+		if u.home.sub.Peek() != id {
 			u.openGroup(id) // once, as the page is made for the group
 		}
 		ui.Column().Key("group:"+id).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() { u.routesPhoneDetail(p, id) })
@@ -56,7 +56,8 @@ func (u *UI) phoneOpenCell(id, sub string) {
 // phoneExpand opens cell id on the board, as a press on it does.
 func (u *UI) phoneExpand(id string) {
 	h := &u.home
-	h.query, h.region = "", ""
+	h.query.Set("")
+	h.region.Set("")
 	u.phoneSetGroup("")
 	u.phone.row.Set("")
 	u.phone.dragging.Set(false)
@@ -72,23 +73,17 @@ func (u *UI) phoneFold() {
 	u.phoneSetCell("")
 }
 
-// phoneSetCell opens cell id on the board, "" for none, and tells the
-// desktop's views, which read home.x.
-func (u *UI) phoneSetCell(id string) {
-	u.home.x = id
-	u.phone.open.Set(id)
-}
+// phoneSetCell opens cell id on the board, "" for none.
+func (u *UI) phoneSetCell(id string) { u.home.x.Set(id) }
 
 // phoneSetGroup shows group id in 分组策略 open, "" for the list, as a
-// press in the list does (openGroup), and tells the desktop's views,
-// which read home.sub.
+// press in the list does (openGroup).
 func (u *UI) phoneSetGroup(id string) {
 	if id == "" {
-		u.home.sub = ""
+		u.home.sub.Set("")
 	} else {
 		u.openGroup(id)
 	}
-	u.phone.sub.Set(id)
 }
 
 // phoneGroupInPlace takes a push of a group's page from 分组策略 open on
@@ -96,7 +91,7 @@ func (u *UI) phoneSetGroup(id string) {
 // whether it did.
 func (u *UI) phoneGroupInPlace(path string) bool {
 	id, ok := strings.CutPrefix(path, "/home/group/")
-	if !ok || !ui.Untrack(onPhone) || u.page.Peek() != "home" || u.phone.open.Peek() != "routes" || ui.Untrack(u.phone.router.CanGoBack) {
+	if !ok || !ui.Untrack(onPhone) || u.page.Peek() != "home" || u.home.x.Peek() != "routes" || ui.Untrack(u.phone.router.CanGoBack) {
 		return false
 	}
 	if rid, err := url.PathUnescape(id); err == nil {
@@ -264,7 +259,7 @@ type phoneCellView struct {
 // open: it moves there on the desktop's motion, and its view crosses over
 // as it changes.
 func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
-	open := u.phone.open
+	open := u.home.x
 	place := func() ui.Rect { return at(id, open.Get()) }
 	view := func() phoneCellView {
 		o := open.Get()
@@ -477,7 +472,7 @@ type phoneHero struct {
 // phoneHeroNow is what the controls show now, followed in a binding.
 func (u *UI) phoneHeroNow() phoneHero {
 	rid := u.phoneHeroRoute()
-	headline, ex, ok, bad := u.heroHeadline(rid)
+	headline, ex, ok, bad := u.heroHeadline(rid, true)
 	return phoneHero{rid, headline, ex, ok, bad, u.pending("node:" + rid)}
 }
 
@@ -870,7 +865,9 @@ func (u *UI) phoneTakeoverState(p *pal) phoneTakeover {
 // phoneStateSheet lists every issue with its actions, or how things stand:
 // the title bar's light, on the desktop. A dialog coming up puts it away.
 func (u *UI) phoneStateSheet(p *pal) {
-	ui.Watch(func() bool { return u.quitOpen.Get() || u.lockAsk.Get() != "" || u.drop.open || u.link.open }, func(other, _ bool) {
+	ui.Watch(func() bool {
+		return u.quitOpen.Get() || u.lockAsk.Get() != "" || u.drop.open.Get() || u.link.open.Get()
+	}, func(other, _ bool) {
 		if other {
 			u.stateOpen.Set(false)
 		}

@@ -21,7 +21,6 @@ func TestFormFieldShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOWEL_FORM_SHOTS not set")
 	}
-	needsPorted(t, append(lockWindow, "ui_activity.go", "ui_providers.go", "ui_setup.go", "ui_settings.go", "ui_backup.go")...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

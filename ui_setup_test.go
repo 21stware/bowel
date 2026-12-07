@@ -11,14 +11,8 @@ import (
 	"github.com/oboo/moho/internal/settings"
 )
 
-// setupWindow is what the first run goes through: the add bar is the
-// Provider page's, and the board comes after. The tests wait until those
-// are ported (port_stubs_test.go).
-var setupWindow = append(slices.Clone(lockWindow), "ui_providers.go")
-
 // setupFixture is a window opened with nothing: no sources, no nodes.
 func setupFixture(t *testing.T) *UI {
-	needsPorted(t, setupWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) {
 		s.Providers, s.Nodes = nil, nil
@@ -131,7 +125,6 @@ func TestSetupSecondStep(t *testing.T) {
 // A complete config added in the first run is asked about there: its routing
 // would otherwise go unmentioned until someone read its row.
 func TestSetupAsksAboutAConfigsRouting(t *testing.T) {
-	needsPorted(t, "ui_providers.go")
 	u := setupFixture(t)
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)

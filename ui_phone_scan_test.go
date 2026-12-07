@@ -14,7 +14,6 @@ func (fakeScanner) Scan(droidscan.Look) (string, error) { return "", nil }
 // A scanner that could not be made is tried again on the next tap, and
 // one that was made is kept.
 func TestScannerRetriesAfterAFailure(t *testing.T) {
-	needsPorted(t, "ui_phone_scan.go")
 	saved := newScanner
 	t.Cleanup(func() { newScanner, scanner = saved, nil })
 	scanner = nil

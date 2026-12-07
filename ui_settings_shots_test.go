@@ -5,7 +5,6 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -14,11 +13,6 @@ import (
 
 	"github.com/oboo/moho/internal/settings"
 )
-
-// settingsShotsWindow is every window the settings show in: the shots
-// wait until those are ported (port_stubs_test.go).
-var settingsShotsWindow = append(slices.Clone(focusWindow), "ui_phone_shell.go", "ui_phone_settings.go", "ui_phone_home.go",
-	"ui_skin_gallery.go", "ui_tv_shell.go", "ui_tv_settings.go", "ui_tv_focus.go")
 
 // TestSettingsShots draws every settings section on each platform, to look
 // the settings over before and after a change: the desktop's window, a
@@ -30,7 +24,6 @@ func TestSettingsShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("MOHO_SETTINGS_SHOTS not set")
 	}
-	needsPorted(t, settingsShotsWindow...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +182,6 @@ func TestTVSettingsWalkthroughShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("MOHO_SETTINGS_SHOTS not set")
 	}
-	needsPorted(t, settingsShotsWindow...)
 	for _, look := range []struct {
 		skin string
 		dark bool

@@ -13,7 +13,6 @@ import (
 )
 
 func TestDevnetSection(t *testing.T) {
-	needsPorted(t, "ui_settings.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) {
 		s.Settings = settings.Defaults.Clone()
@@ -82,7 +81,6 @@ func TestTailscaleWord(t *testing.T) {
 // for them; the route list no longer has them, and 直连 no longer
 // speaks of them.
 func TestMeshRow(t *testing.T) {
-	needsPorted(t, "ui_home.go")
 	u := routesFixture(t)
 	u.home.x.Set("") // the board
 	open := func() *ui.Tester {
@@ -107,7 +105,7 @@ func TestMeshRow(t *testing.T) {
 	}
 	tt.Advance(2 * time.Second)
 	if u.home.x.Peek() != "takeover" || !tt.HasText("自动放行开发者网络") {
-		t.Errorf("the cell opened %q: %q", u.home.x, tt.Texts())
+		t.Errorf("the cell opened %q: %q", u.home.x.Peek(), tt.Texts())
 	}
 	u.home.x.Set("routes")
 	tt = open()

@@ -1042,7 +1042,7 @@ func (u *UI) viewOf(p *pal, id, v string, box ui.Rect) {
 }
 
 func (u *UI) normalView(p *pal, id string, box ui.Rect) {
-	if u.phone.shown { // a phone's own board (ui_phone_home.go)
+	if onPhone() { // a phone's own board (ui_phone_home.go)
 		u.phoneCellNormal(p, id, box)
 		return
 	}
@@ -1073,7 +1073,7 @@ func (u *UI) normalView(p *pal, id string, box ui.Rect) {
 }
 
 func (u *UI) expandedView(p *pal, id string, w float32) {
-	if u.phone.shown {
+	if onPhone() {
 		u.phoneCellExpanded(p, id, w)
 		return
 	}
@@ -1198,7 +1198,7 @@ func (u *UI) compactWith(p *pal, v, cell, label string, beside func(), value fun
 }
 
 func (u *UI) compactView(p *pal, id, v string) {
-	if u.phone.shown {
+	if onPhone() {
 		u.phoneStrip(p, id, v)
 		return
 	}

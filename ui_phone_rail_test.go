@@ -27,18 +27,18 @@ func railItem(tt *ui.Tester, id string) (ui.Rect, bool) {
 func TestNavRail(t *testing.T) {
 	// The whole window: every page the rail leads to, the state's list,
 	// and the activity's settling.
-	needsPorted(t, "ui_home.go", "ui_hero.go", "ui_activity.go", "ui_activity_phone.go", "ui_providers.go", "ui_phone_providers.go",
-		"ui_settings.go", "ui_titlebar.go", "ui_activity_phone_test.go")
 	railTest = true
 	defer func() { railTest = false }()
 	u := fixtureUI()
+	var c *ui.Context
+	shell := func() string { return ui.Untrack(func() string { return u.shellIn(c) }) }
 	// A phone on its side, the hole on the left: 792×363 with 32 on the left
 	// and the system's buttons, 48, on the right.
-	tt := ui.NewTester(u.view, 792, 363)
+	tt := ui.NewTester(func() { c = ui.Current(); u.view() }, 792, 363)
 	tt.SetInsets(0, 48, 0, 32)
 	actPhoneSettle(tt)
 	shot(t, tt, "rail-home")
-	if u.shell() == "phone" {
+	if shell() == "phone" {
 		t.Fatal("the phone's shell at 792 wide")
 	}
 	for _, id := range []string{"home", "activity", "providers", "settings"} {
@@ -103,8 +103,8 @@ func TestNavRail(t *testing.T) {
 	tt.Resize(390, 800)
 	tt.SetInsets(32, 0, 16, 0)
 	actPhoneSettle(tt)
-	if u.shell() != "phone" || u.page.Peek() != "activity" {
-		t.Fatalf("upright: shell %q, page %q", u.shell(), u.page.Peek())
+	if shell() != "phone" || u.page.Peek() != "activity" {
+		t.Fatalf("upright: shell %q, page %q", shell(), u.page.Peek())
 	}
 	// 主控's tab is the bottom tabs', not a rail's.
 	if f, ok := railItem(tt, "home"); !ok || f.Y < 700 {
@@ -117,15 +117,15 @@ func TestNavRail(t *testing.T) {
 	tt.Resize(792, 363)
 	tt.SetInsets(0, 48, 0, 32)
 	actPhoneSettle(tt)
-	if u.home.x != "apps" {
-		t.Fatalf("on its side, cell %q", u.home.x)
+	if u.home.x.Peek() != "apps" {
+		t.Fatalf("on its side, cell %q", u.home.x.Peek())
 	}
 	shot(t, tt, "rail-home-apps")
 	tt.Resize(390, 800)
 	tt.SetInsets(32, 0, 16, 0)
 	actPhoneSettle(tt)
-	if u.home.x != "apps" || u.phone.open.Peek() != "apps" {
-		t.Fatalf("upright again, cell %q / %q", u.home.x, u.phone.open.Peek())
+	if u.home.x.Peek() != "apps" {
+		t.Fatalf("upright again, cell %q", u.home.x.Peek())
 	}
 
 	// A tablet on its side (the OPPO Pad's 1280×800): the rail, and the
@@ -134,8 +134,8 @@ func TestNavRail(t *testing.T) {
 	tt.Resize(1280, 800)
 	tt.SetInsets(24, 0, 0, 0)
 	actPhoneSettle(tt)
-	if f, ok := railItem(tt, "home"); !ok || f.X > 1 || u.shell() == "phone" {
-		t.Fatalf("tablet: rail item at %v, shell %q", f, u.shell())
+	if f, ok := railItem(tt, "home"); !ok || f.X > 1 || shell() == "phone" {
+		t.Fatalf("tablet: rail item at %v, shell %q", f, shell())
 	}
 	shot(t, tt, "rail-tablet")
 	noUntracked(t, tt)
@@ -145,7 +145,6 @@ func TestNavRail(t *testing.T) {
 // and the light, the item of the page shown checked, a press on another
 // showing it, and the light's list opened and closed by its press.
 func TestRailParts(t *testing.T) {
-	needsPorted(t, "ui_titlebar.go") // the light's list (stateList)
 	railTest = true
 	defer func() { railTest = false }()
 	u := snapUI()

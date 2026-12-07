@@ -153,9 +153,7 @@ func (u *UI) tunStackOpt(p *pal) {
 			// Four segments run past a phone's card: there it is a choice
 			// in a sheet, as in 设置 → TUN.
 			if onPhone() {
-				if optSeg(p, "tun-stack", i18n.T("协议栈", "Stack"), &at, labels) {
-					pick(at)
-				}
+				optSeg(p, "tun-stack", i18n.T("协议栈", "Stack"), func() int { return at }, labels, pick)
 				return
 			}
 			sel := ui.NewSignal(at)

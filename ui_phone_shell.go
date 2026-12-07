@@ -52,10 +52,6 @@ type phoneUI struct {
 	// controls, not from the list, so back goes to the controls. Read in
 	// handlers only.
 	groupDirect bool
-	// open is the home's cell open, "" for none; sub the group 分组策略
-	// open shows under its strip, "" for the list. The desktop's home.x
-	// and home.sub follow them (phoneSetCell, phoneSetGroup).
-	open, sub *ui.Signal[string]
 	// row is the row of 谁在用 or 刚刚 open in its place, its details
 	// under it ("app:<name>", "ev:<when>"), "" for none.
 	row *ui.Signal[string]
@@ -76,8 +72,6 @@ func newPhoneUI() phoneUI {
 		router:     ui.NewRouter("/"),
 		heroPick:   ui.NewSignal(false),
 		modePick:   ui.NewSignal(false),
-		open:       ui.NewSignal(""),
-		sub:        ui.NewSignal(""),
 		row:        ui.NewSignal(""),
 		dragging:   ui.NewSignal(false),
 		splashDone: ui.NewSignal(false),
@@ -115,16 +109,16 @@ func (u *UI) phoneEscape() {
 		u.phoneBack()
 		return
 	}
-	if u.page.Peek() == "home" && u.phone.open.Peek() != "" {
+	if u.page.Peek() == "home" && u.home.x.Peek() != "" {
 		// What is under way in the cell first, as the desktop's Escape:
 		// a service's page in a group's rules; then the cell folds.
 		h := &u.home
-		if h.x == "routes" && h.dtab == "rules" && u.routes.svc != "" {
+		if h.x.Peek() == "routes" && h.dtab.Peek() == "rules" && u.routes.svc.Peek() != "" {
 			u.popService()
 			return
 		}
 		// A group shown from the list goes back to the list first.
-		if h.x == "routes" && u.phone.sub.Peek() != "" && !u.phone.groupDirect {
+		if h.x.Peek() == "routes" && u.home.sub.Peek() != "" && !u.phone.groupDirect {
 			u.phoneSetGroup("")
 			return
 		}
@@ -138,7 +132,7 @@ func (u *UI) phoneEscape() {
 // page to go back from, a cell to fold, or a tab other than 主控. Read in
 // a binding, it follows them.
 func (u *UI) phoneTakesBack() bool {
-	return u.phone.router.CanGoBack() || u.page.Get() != "home" || u.phone.open.Get() != ""
+	return u.phone.router.CanGoBack() || u.page.Get() != "home" || u.home.x.Get() != ""
 }
 
 // phoneTabs are the tabs, by the pages of u.page.
@@ -282,7 +276,7 @@ func (u *UI) phoneTabBar(p *pal) {
 				switch {
 				case u.page.Peek() != id:
 					u.page.Set(id)
-				case id == "home" && u.phone.open.Peek() != "":
+				case id == "home" && u.home.x.Peek() != "":
 					u.phoneFold() // the tab shown, pressed again: back to its top
 				}
 			})
@@ -506,6 +500,11 @@ func phoneSheet(p *pal, open *ui.Signal[bool], title, sub string, body func()) {
 // it showed, most of the window the first time. Its height is set as it
 // opens: the sheet's detents hold while it is up.
 func phoneSheetFit(p *pal, open *ui.Signal[bool], title, sub string, need func() float32, body func()) {
+	phoneSheetOf(p, open, func() string { return title }, func() string { return sub }, need, body)
+}
+
+// phoneSheetOf is phoneSheetFit with a head that follows title and sub.
+func phoneSheetOf(p *pal, open *ui.Signal[bool], title, sub func() string, need func() float32, body func()) {
 	c := ui.Current()
 	measured := float32(0)
 	at, was := float32(0), false
@@ -517,23 +516,23 @@ func phoneSheetFit(p *pal, open *ui.Signal[bool], title, sub string, need func()
 				if need != nil {
 					n = need()
 				}
-				return phoneSheetDetent(c.Size().Get().Height, c.SafeArea().Get(), title != "", sub != "", n)
+				return phoneSheetDetent(c.Size().Get().Height, c.SafeArea().Get(), title() != "", sub() != "", n)
 			})
 		}
 		was = o
 		return at
 	}
 	ui.DynamicOn(detent, func(d float32) {
-		mobile.Sheet(open, mobile.SheetOptions{Detents: []float32{d}, Background: p.sheet, Label: title}, func() {
+		mobile.Sheet(open, mobile.SheetOptions{Detents: []float32{d}, Background: p.sheet, Label: ui.Untrack(title)}, func() {
 			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
-				if title != "" {
+				ui.Show(func() bool { return title() != "" }, func() {
 					ui.Column().Style(style.Padding(4, phoneX, space2, phoneX), style.Gap(2), style.NoShrink(true)).Children(func() {
-						p.word(title).Style(style.FontSize(17), style.FontWeight(650), style.TextColor(p.ink))
-						if sub != "" {
+						p.wordOf(title).Style(style.FontSize(17), style.FontWeight(650), style.TextColor(p.ink))
+						ui.Show(func() bool { return sub() != "" }, func() {
 							ui.Text(sub).Style(style.FontSize(13), style.LineHeight(1.35), style.TextColor(p.mute))
-						}
+						})
 					})
-				}
+				})
 				ui.ScrollView().Key("sheet-body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space5, 0)).Children(func() {
 					m := ui.Column().Key("sheet-measure").Style(style.NoShrink(true)).Children(body)
 					ui.Watch(func() float32 { return m.Size().Get().Height }, func(h, _ float32) {

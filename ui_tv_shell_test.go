@@ -22,7 +22,6 @@ func tvSettle(tt *ui.Tester) {
 // along the top, large cards, and the way to the desktop's page; the
 // desktop's window has none of it.
 func TestTVShellPages(t *testing.T) {
-	needsPorted(t, tvWindow...)
 	u := fixtureUI()
 	tt := tvShot(t, u, "tvn-desktop")
 	if tt.HasText("全部设置") || tt.HasText("开启接管") || tt.HasText("关闭接管") {
@@ -54,7 +53,6 @@ func TestTVShellPages(t *testing.T) {
 // TestTVShellPicker: OK on a group's card opens its nodes over the page,
 // and back closes them, the focus back on the card.
 func TestTVShellPicker(t *testing.T) {
-	needsPorted(t, "ui_phone_home.go")
 	asTV(t)
 	u := fixtureUI()
 	tt := tvShot(t, u, "tvn-home")
@@ -197,7 +195,6 @@ func TestTVShellPickByRemote(t *testing.T) {
 // TestTVShellLook takes the TV's window as a TV shows it, dark and with
 // the remote's focus, at each stop of a walk: only with MOHO_SHOTS.
 func TestTVShellLook(t *testing.T) {
-	needsPorted(t, tvWindow...)
 	if os.Getenv("MOHO_SHOTS") == "" {
 		t.Skip()
 	}

@@ -90,7 +90,7 @@ func newSettingsUI() settingsUI {
 		rec:     hotkeyRec{on: ui.NewSignal(false), hint: ui.NewSignal("")},
 		busy:    ui.NewSignalFunc(map[string]bool(nil), maps.Equal),
 		outside: ui.NewSignal(0),
-		tn:      tailnetUI{busy: ui.NewSignal(false), copy: ui.NewSignal(""), logOpen: ui.NewSignal(false)},
+		tn:      tailnetUI{busy: ui.NewSignal(false), copy: ui.NewSignal(""), logOpen: ui.NewSignal(false), confirm: ui.NewSignal(false)},
 	}
 }
 
@@ -1926,11 +1926,10 @@ func (u *UI) optSwitch[D string | func() string, V bool | func() bool](p *pal, k
 // a finger's size. It can't be changed while off, if given, says so.
 func (u *UI) optToggle[D string | func() string](p *pal, key, title string, desc D, val func() bool, off func() bool, change func(bool)) {
 	if ui.Untrack(onPhone) && !searching() {
-		dim := false
-		if off != nil {
-			dim = ui.Untrack(off)
+		if off == nil {
+			off = func() bool { return false }
 		}
-		u.phoneSwitch(p, key, title, ui.Untrack(strOf(desc)), ui.Untrack(val), dim, change)
+		u.phoneSwitch(p, key, title, strOf(desc), val, off, change)
 		return
 	}
 	optRow(p, title, desc, func() {
@@ -1951,7 +1950,7 @@ func (u *UI) optSegment(p *pal, key, title string, labels []string, sel func() i
 		return
 	}
 	if ui.Untrack(onPhone) {
-		phoneChoice(p, key, title, labels, ui.Untrack(sel), set)
+		phoneChoice(p, key, title, labels, sel, set)
 		return
 	}
 	cur := mirror(sel, set)
@@ -1979,7 +1978,7 @@ func (u *UI) optSelect(p *pal, key, label string, values, labels []string, val f
 		return
 	}
 	if ui.Untrack(onPhone) {
-		phoneChoice(p, key, label, labels, ui.Untrack(at), func(i int) { set(values[i]) })
+		phoneChoice(p, key, label, labels, at, func(i int) { set(values[i]) })
 		return
 	}
 	cur := mirror(func() string { return labels[at()] }, func(l string) { set(values[max(0, slices.Index(labels, l))]) })

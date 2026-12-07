@@ -42,10 +42,6 @@ func toolsShot(t *testing.T, tt *ui.Tester, name string) {
 	}
 }
 
-// toolsWindow is the files the window-level tests below go through: they
-// wait until those are ported (port_stubs_test.go).
-var toolsWindow = append([]string{"ui_ways.go"}, lockWindow...)
-
 // toolsParts is the tools' section of the 模式 cell over tools, with the
 // quit dialog, as the window has them: they run while the window's other
 // files wait to be ported.
@@ -56,7 +52,6 @@ func toolsParts(t *testing.T, tools []devtools.Tool) (*UI, *ui.Tester) {
 
 func TestToolsInHero(t *testing.T) {
 	needTools(t)
-	needsPorted(t, toolsWindow...)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Tools = toolsFixture() })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
@@ -144,7 +139,6 @@ func TestQuitDialog(t *testing.T) {
 }
 
 func TestPanelCopiesTerminalCommand(t *testing.T) {
-	needsPorted(t, "ui_panel.go")
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Dev.Exports = "export http_proxy=x" })
 	tt := ui.NewTesterWith(u.panelView, 320, 620, ui.TesterOptions{})
@@ -392,7 +386,6 @@ func TestToolsFoot(t *testing.T) {
 // The two lists on their shared columns, light and dark, for MOHO_SHOTS.
 func TestToolsAndSourcesShots(t *testing.T) {
 	needTools(t)
-	needsPorted(t, append([]string{"ui_sources.go"}, toolsWindow...)...)
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
 		u.editSnap(func(s *Snapshot) { s.Tools, s.Sources = toolsFixture(), sourcesFixture(true) })
