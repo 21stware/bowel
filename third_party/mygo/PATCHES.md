@@ -15,6 +15,7 @@
 | internal/mobile/android/app/src/main/res/values-v31/themes.xml | Android 12+ 的系统启动画面不放图标（`windowSplashScreenAnimatedIcon` 透明），只留背景色 | 系统默认在冷启动时把 app 图标放在中间，接着 Bowel 自己的开场（线条 logo）又画一遍，像闪了两次（pilot 会话加） |
 | internal/gpu/gl/egl_android.go, ui/gpu_android.go | 安卓 EGL 选能在交换后保留缓冲的配置（`EGL_SWAP_BEHAVIOR_PRESERVED_BIT`，没有就退回任意配置），surface 上设 `EGL_BUFFER_PRESERVED`，`Window.Preserved` 说明是否生效；生效时 `windowRenderer` 打开 `gl.Renderer.Partial`，每个新 surface 都 Invalidate，帧只重画变化区域（与 Linux 的 GtkGLArea 相同的路径）。`MYGO_PARTIAL=0` 仍可关 | 原来安卓上有变化就整屏重画：Mali-G52 电视按一次方向键整屏一帧 GPU 约 66–105 ms；之后焦点左右移动一帧约 24 ms、页签约 2 ms（电视性能，mygo-android 会话加）。1.0 自己也有只画局部（#2924），两者叠起来对不对由上游 PR 核对 |
 | internal/mobile/android/mygo/src/main/java/dev/mygo/SurfaceWindow.kt | 遥控器的 `DPAD_CENTER`、`BUTTON_A`、`NUMPAD_ENTER` 映射成 Enter；surfaceCreated 里 `requestFocus()` | 电视遥控器的 OK 键原来没映射；冷启动后第一下方向键被系统拿去给视图分配焦点，要按两下。0.11.1 上属于电视空间焦点那组，Kotlin 这半与引擎无关，先带上 |
+| cmd/mygo/config.go, cmd/mygo/android.go (+android_tv_test.go), packages/cli/index.d.ts, docs/configuration.md | 新配置 `android.tvBanner`（320x180dp 的 PNG 或 vector .xml）：拷成 `res/drawable/mygo_tv_banner`，manifest 加 `android:banner`、`LEANBACK_LAUNCHER`，以及 leanback、touchscreen 两条 `uses-feature required=false`。不设时 manifest 与原来一样 | Android TV 桌面上看得到 app（Flutter 版原有的能力）；mygo 原来只生成普通 LAUNCHER（电视移植，tv 会话加） |
 
 ## 还没搬过来的（0.11.1 副本里有，1.0 引擎上要重写）
 
