@@ -34,8 +34,11 @@ func TestEscapePutsTheWindowAway(t *testing.T) {
 	if u.home.x.Peek() != "" || u.home.sub.Peek() != "" || u.closes != 0 {
 		t.Fatalf("first Escape: x %q sub %q closes %d, want the whole board", u.home.x.Peek(), u.home.sub.Peek(), u.closes)
 	}
-	// A held Escape's repeat leaving the window up is escAway's
-	// ShortcutRepeated: MyGo 1.0's Tester has no way to send a repeat.
+	tt.KeyRepeat(0, ui.KeyEscape)
+	tt.Advance(time.Second)
+	if u.closes != 0 {
+		t.Fatalf("a held Escape's repeat hid the window")
+	}
 	escape(tt)
 	if u.closes != 1 {
 		t.Fatalf("Escape on the whole board: closes %d, want 1", u.closes)
