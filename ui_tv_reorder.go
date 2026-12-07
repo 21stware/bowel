@@ -49,7 +49,7 @@ func (u *UI) tvMoves(p *pal, key, name string, up, down func()) ui.Element {
 				}
 			})
 			b.Children(func() {
-				ui.Text(mark).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(ink))
+				ui.Text(mark).Style(style.FontSize(15), style.FontWeight(600), tvInk(p, ink))
 			})
 		}
 	})

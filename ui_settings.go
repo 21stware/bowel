@@ -1903,7 +1903,11 @@ func (u *UI) optDanger(p *pal, key, title, desc, label string, run func()) {
 			size = optSc().value - .5
 		}
 		b.Style(armedFace).OnClick(press).Children(func() {
-			p.wordOf(word).Style(style.FontSize(size), style.FontWeight(600), style.TextColor(col), style.NoWrap(true))
+			ink := style.TextColor(col)
+			if optTV {
+				ink = tvInk(p, col) // turned in the focus's capsule
+			}
+			p.wordOf(word).Style(style.FontSize(size), style.FontWeight(600), ink, style.NoWrap(true))
 		})
 	})
 }

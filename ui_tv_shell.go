@@ -286,7 +286,7 @@ func (u *UI) tvTopBar(p *pal) {
 				b.Children(func() {
 					p.word(label).Style(style.FontSize(tvBody), style.NoWrap(true),
 						style.FontWeight(func() style.Weight { return tvWeight(on()) }),
-						style.TextColor(func() style.Color {
+						tvInk(p, func() style.Color {
 							if on() {
 								return p.ink
 							}
@@ -302,7 +302,7 @@ func (u *UI) tvTopBar(p *pal) {
 			}
 		})
 		ui.Spacer()
-		ui.Text(tvClock()).Style(style.FontSize(tvBody+2), style.FontWeight(500), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.NoWrap(true))
+		ui.Text(tvClock()).Style(style.FontSize(tvBody+2), style.FontWeight(500), style.FontFeatures("tnum"), tvInk(p, p.ink2), style.NoWrap(true))
 	})
 }
 
@@ -316,7 +316,7 @@ func tvWeight(on bool) style.Weight {
 
 // tvSection is a part's name over it: small, quiet, set a little apart.
 func tvSection(p *pal, label string) {
-	ui.Text(label).Style(style.FontSize(tvSmall), style.FontWeight(600), style.TextColor(p.mute), style.Padding(tvGap+12, 2, 10, 2))
+	ui.Text(label).Style(style.FontSize(tvSmall), style.FontWeight(600), tvInk(p, p.mute), style.Padding(tvGap+12, 2, 10, 2))
 }
 
 // tvCard is a card the remote lands on: flat, rounded, pressed by OK, and
@@ -326,9 +326,10 @@ func tvCard(key string, p *pal, label string) ui.Element {
 	return tvFocusRoom(b, p)
 }
 
-// tvFocusRoom marks what the remote's focus may land on. The focus is
-// outlined in the ink and lifted off the page by a soft shadow of it, laid
-// over its neighbors: raised as a TV's focus is, without growing or moving.
+// tvFocusRoom marks what the remote's focus may land on. The focus is a
+// capsule of the ink, its words turned to the paper (tvInk), lifted off the
+// page by a soft shadow, laid over its neighbors: raised as a TV's focus
+// is, without growing or moving.
 // Nothing animates, so a press of the remote redraws in one frame only the
 // place the focus left and the one it reached, not the screen over the
 // frames of an animation, which a TV box's GPU draws slowly.
@@ -337,10 +338,14 @@ func tvFocusRoom(b ui.Element, p *pal) ui.Element {
 	// a row scrolled in isn't flush with the screen's edge; the ring itself
 	// is not drawn, a card's width out from the card.
 	b.FocusRingOffset(tvRevealRoom).FocusRing(false)
-	// The ink's outline, 3 DIPs, shows where the lift's shadow does not:
-	// on a dark skin, whose paper is near black.
-	return b.Style(style.Focused(style.ZIndex(2), style.Shadow(style.BoxShadow{Spread: 3, Color: p.ink},
-		style.BoxShadow{Y: 14, Blur: 36, Spread: -4, Color: tvLiftShade(p)})))
+	return b.Group().Style(style.Focused(style.ZIndex(2), style.Background(p.ink), style.TextColor(p.paper),
+		style.Shadow(style.BoxShadow{Y: 14, Blur: 36, Spread: -4, Color: tvLiftShade(p)})))
+}
+
+// tvInk is a word's color c, turned to the paper while the focus capsule
+// around it (tvFocusRoom) is on.
+func tvInk[V style.ColorValue](p *pal, c V) style.Attr {
+	return style.Of(style.TextColor(c), style.GroupFocusWithin(style.TextColor(p.paper)))
 }
 
 // tvLiftShade is the shadow under the focus: the ink's own, deep enough
@@ -397,7 +402,7 @@ func (u *UI) tvHome(p *pal) {
 				label += fmt.Sprintf(" · %d", n)
 			}
 			return label
-		}).Style(style.FontSize(tvSmall), style.FontWeight(600), style.TextColor(p.mute), style.Padding(tvGap+12, 2, 10, 2))
+		}).Style(style.FontSize(tvSmall), style.FontWeight(600), tvInk(p, p.mute), style.Padding(tvGap+12, 2, 10, 2))
 		u.tvGroups(p)
 		u.tvFullLink(p, i18n.T("全部分组与规则", "All groups and rules"))
 	})
@@ -475,7 +480,7 @@ func (u *UI) tvHero(p *pal) {
 				return p.ink
 			}
 			text := func(col func() style.Color) ui.Element {
-				t := disp(ui.Text(func() string { return h().headline }), p).Style(style.FontSize(size), style.FontWeight(700), style.LetterSpacing(-.8*size/heroBig), style.TextColor(col), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+				t := disp(ui.Text(func() string { return h().headline }), p).Style(style.FontSize(size), style.FontWeight(700), style.LetterSpacing(-.8*size/heroBig), tvInk(p, col), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 				return tvShimmer(t, func() bool { return u.pending("node:" + h().rid) })
 			}
 			ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
@@ -522,7 +527,7 @@ func (u *UI) tvHero(p *pal) {
 		ui.Row().Style(style.Gap(10), style.Align(style.Baseline)).Children(func() {
 			ui.Show(func() bool { hn := h(); return hn.ok && hn.ex.Tested }, func() {
 				ui.Text(func() string { return fmtDelay(h().ex) }).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true),
-					style.TextColor(func() style.Color {
+					tvInk(p, func() style.Color {
 						if ex := h().ex; ex.Delay > 0 {
 							return delayColor(p, ex.Delay, ex.Tested)
 						}
@@ -625,7 +630,7 @@ func (u *UI) tvStateLine(p *pal, rid func() string) {
 		return strings.TrimSuffix(lead, " ·"), p.ink2
 	}
 	t := ui.Text(func() string { s, _ := line(); return s }).Style(style.FontSize(tvSmall+1), style.FontWeight(500), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0),
-		style.TextColor(func() style.Color { _, c := line(); return c }))
+		tvInk(p, func() style.Color { _, c := line(); return c }))
 	tvShimmer(t, func() bool { return u.pending("takeover") })
 }
 
@@ -660,7 +665,7 @@ func (u *UI) tvModes(p *pal) {
 					if on {
 						col = p.ink
 					}
-					tvShimmer(dispIn(ui.Text(modeWord(m)), p, col).Style(style.FontSize(30), style.FontWeight(600), style.TextColor(col), style.NoWrap(true)), func() bool { return on && busy() })
+					tvShimmer(dispIn(ui.Text(modeWord(m)), p, col).Style(style.FontSize(30), style.FontWeight(600), tvInk(p, col), style.NoWrap(true)), func() bool { return on && busy() })
 				})
 				tvRule(p, on, b.Focused).Style(style.Height(3), style.Width(style.Fill), style.Margin(5, 0, 0, 0))
 			})
@@ -676,7 +681,7 @@ func (u *UI) tvModes(p *pal) {
 			"global": i18n.T("所有流量都走当前出口，规则暂不生效。", "All traffic goes through the current exit; rules are paused."),
 			"direct": i18n.T("所有流量直接连接，不经过任何节点。", "All traffic connects directly, through no node."),
 		}[s.Mode]
-	}).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"), style.Margin(12, 0, 0, 26))
+	}).Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.SingleLine(true), style.Ellipsis("…"), style.Margin(12, 0, 0, 26))
 }
 
 // tvTraffic is the last minute's traffic, as under the desktop's map: the
@@ -690,20 +695,20 @@ func (u *UI) tvTraffic(p *pal) {
 	b.Children(func() {
 		ui.Row().Style(style.Gap(18), style.Align(style.Baseline)).Children(func() {
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(4)).Children(func() {
-				disp(ui.Text(func() string { v, _ := splitRate(t().Down); return "↓ " + v }), p).Style(style.FontSize(36), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
-				ui.Text(func() string { _, unit := splitRate(t().Down); return unit }).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.NoWrap(true))
+				disp(ui.Text(func() string { v, _ := splitRate(t().Down); return "↓ " + v }), p).Style(style.FontSize(36), style.FontWeight(600), style.FontFeatures("tnum"), tvInk(p, p.ink), style.NoWrap(true))
+				ui.Text(func() string { _, unit := splitRate(t().Down); return unit }).Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.NoWrap(true))
 			})
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(4)).Children(func() {
-				ui.Text(func() string { v, _ := splitRate(t().Up); return "↑ " + v }).Style(style.FontSize(tvBody+2), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.NoWrap(true))
-				ui.Text(func() string { _, unit := splitRate(t().Up); return unit }).Style(style.FontSize(tvSmall-1), style.TextColor(p.mute), style.NoWrap(true))
+				ui.Text(func() string { v, _ := splitRate(t().Up); return "↑ " + v }).Style(style.FontSize(tvBody+2), style.FontWeight(600), style.FontFeatures("tnum"), tvInk(p, p.ink2), style.NoWrap(true))
+				ui.Text(func() string { _, unit := splitRate(t().Up); return unit }).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true))
 			})
 		})
 		u.trafficBars(p, 60).Style(style.Grow(1), style.MinHeight(56))
 		ui.Row().Style(style.Gap(10)).Children(func() {
 			ui.Text(func() string {
 				return fmt.Sprintf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t().TodayDown), fmtBytes(t().MonthDown))
-			}).Style(style.FontSize(tvSmall-1), style.TextColor(p.mute), style.NoWrap(true), style.Grow(1))
-			ui.Text(i18n.T("颜色 = 路由", "Color = route")).Style(style.FontSize(tvSmall-1), style.TextColor(p.mute), style.NoWrap(true))
+			}).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true), style.Grow(1))
+			ui.Text(i18n.T("颜色 = 路由", "Color = route")).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true))
 		})
 		// Which color is which: the groups that carry traffic, as the map's
 		// legend.
@@ -719,7 +724,7 @@ func (u *UI) tvTraffic(p *pal) {
 			}, func(l tvLegend) string { return l.id }, func(l tvLegend) {
 				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 					ui.Box().Style(style.Width(12), style.Height(3), style.Radius(1), style.Background(p.routeColor(l.id)), style.NoShrink(true))
-					ui.Text(l.name).Style(style.FontSize(tvSmall-1), style.TextColor(p.ink2), style.NoWrap(true))
+					ui.Text(l.name).Style(style.FontSize(tvSmall-1), tvInk(p, p.ink2), style.NoWrap(true))
 				})
 			})
 		})
@@ -744,7 +749,7 @@ func (u *UI) tvGroups(p *pal) {
 		return strings.Join(ids, "\n")
 	}, func(key string) {
 		if key == "" {
-			ui.Text(i18n.T("还没有分组", "No route groups yet")).Style(style.FontSize(tvBody), style.TextColor(p.mute))
+			ui.Text(i18n.T("还没有分组", "No route groups yet")).Style(style.FontSize(tvBody), tvInk(p, p.mute))
 			return
 		}
 		ids := strings.Split(key, "\n")
@@ -785,14 +790,14 @@ func (u *UI) tvGroupCard(p *pal, rid string) {
 	b.Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			ui.Box().Style(style.Width(10), style.Height(10), style.Radius(3), style.Background(p.routeColor(rid)), style.NoShrink(true))
-			p.wordOf(func() string { return r().Name }).Style(style.FontSize(tvBody+1), style.FontWeight(700), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+			p.wordOf(func() string { return r().Name }).Style(style.FontSize(tvBody+1), style.FontWeight(700), tvInk(p, p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 		})
 		ui.Row().Style(style.Gap(8), style.Align(style.Baseline)).Children(func() {
-			t := ui.Text(func() string { e, _, _ := exit(); return e }).Style(style.FontSize(tvSmall), style.TextColor(p.ink2), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0))
+			t := ui.Text(func() string { e, _, _ := exit(); return e }).Style(style.FontSize(tvSmall), tvInk(p, p.ink2), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0))
 			tvShimmer(t, func() bool { return u.pending("node:" + rid) })
 			ui.Show(func() bool { _, d, _ := exit(); return d != "" }, func() {
 				ui.Text(func() string { _, d, _ := exit(); return d }).Style(style.FontSize(tvSmall), style.FontWeight(600), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true),
-					style.TextColor(func() style.Color { _, _, c := exit(); return c }))
+					tvInk(p, func() style.Color { _, _, c := exit(); return c }))
 			})
 		})
 	})
@@ -877,12 +882,12 @@ func (u *UI) tvPickerBody(p *pal, rid string) {
 	r := func() RouteView { return u.route(rid) }
 	ui.Row().Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		ui.Box().Style(style.Width(14), style.Height(14), style.Radius(4), style.Background(p.routeColor(rid)), style.NoShrink(true))
-		disp(ui.Text(func() string { return r().Name }), p).Style(style.FontSize(32), style.FontWeight(700), style.TextColor(p.ink), style.Grow(1))
+		disp(ui.Text(func() string { return r().Name }), p).Style(style.FontSize(32), style.FontWeight(700), tvInk(p, p.ink), style.Grow(1))
 		ui.Show(func() bool { return u.pending("test:" + rid) }, func() {
-			shimmer(ui.Text(i18n.T("正在测速…", "Testing…")).Style(style.FontSize(tvSmall), style.TextColor(p.mute)), true, p)
+			shimmer(ui.Text(i18n.T("正在测速…", "Testing…")).Style(style.FontSize(tvSmall), tvInk(p, p.mute)), true, p)
 		})
 	})
-	ui.Text(i18n.T("按返回键关闭", "Press back to close")).Style(style.FontSize(tvSmall), style.TextColor(p.faint), style.Margin(2, 0, 0, 0), style.NoShrink(true))
+	ui.Text(i18n.T("按返回键关闭", "Press back to close")).Style(style.FontSize(tvSmall), tvInk(p, p.faint), style.Margin(2, 0, 0, 0), style.NoShrink(true))
 	cur := func() string {
 		if q := u.policy(rid); !q.Direct {
 			return q.Mode
@@ -906,7 +911,7 @@ func (u *UI) tvPickerBody(p *pal, rid string) {
 				// name in the bar is; the others quieter.
 				p.word(label).Style(style.FontSize(tvBody-1), style.NoWrap(true),
 					style.FontWeight(func() style.Weight { return tvWeight(on()) }),
-					style.TextColor(func() style.Color {
+					tvInk(p, func() style.Color {
 						if on() {
 							return p.ink
 						}
@@ -917,7 +922,7 @@ func (u *UI) tvPickerBody(p *pal, rid string) {
 		}
 	})
 	ui.Show(func() bool { return u.policy(rid).Direct }, func() {
-		ui.Text(i18n.T("这个分组的流量不经过节点。", "This group's traffic goes by no node.")).Style(style.FontSize(tvBody), style.TextColor(p.mute), style.Margin(12, 0, 0, 0))
+		ui.Text(i18n.T("这个分组的流量不经过节点。", "This group's traffic goes by no node.")).Style(style.FontSize(tvBody), tvInk(p, p.mute), style.Margin(12, 0, 0, 0))
 	}, func() {
 		// Wider than the rows by the focus's room on each side, so that a
 		// row's capsule and its shadow (tvFocusRoom) are not cut at the
@@ -925,7 +930,7 @@ func (u *UI) tvPickerBody(p *pal, rid string) {
 		ui.ScrollView().Key("tv-nodes").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Margin(6, -40, 0, -40), style.Padding(0, 40)).Children(func() {
 			nodes := func() []NodeView { return u.tvNodes(rid) }
 			ui.Show(func() bool { return len(nodes()) == 0 }, func() {
-				ui.Text(i18n.T("还没有节点：在「提供商」里从手机添加。", "No nodes yet: add some under Providers, from a phone.")).Style(style.FontSize(tvBody), style.TextColor(p.mute), style.Margin(12, 0, 0, 0))
+				ui.Text(i18n.T("还没有节点：在「提供商」里从手机添加。", "No nodes yet: add some under Providers, from a phone.")).Style(style.FontSize(tvBody), tvInk(p, p.mute), style.Margin(12, 0, 0, 0))
 			})
 			// The list's focus starts on the node in use, or the first
 			// while there is none; not on the rows that come later.
@@ -989,7 +994,7 @@ func (u *UI) tvNodeRow(p *pal, rid string, n *ui.Store[NodeView], start bool) {
 		// Made anew as the node's place (its flag) changes.
 		ui.DynamicOn(func() string { return nodeFlag(n.Get()) }, func(string) {
 			flagged(p, n.Peek(), tvBody+2, func() {
-				p.wordOf(func() string { return n.Get().Display }).Style(style.FontSize(tvBody+2), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0),
+				p.wordOf(func() string { return n.Get().Display }).Style(style.FontSize(tvBody+2), tvInk(p, p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0),
 					style.FontWeight(func() style.Weight { return tvWeight(on()) }))
 			}).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		})
@@ -998,7 +1003,7 @@ func (u *UI) tvNodeRow(p *pal, rid string, n *ui.Store[NodeView], start bool) {
 			// to keep its color in the focus's capsule.
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 				ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(p.accentLine), style.NoShrink(true))
-				ui.Text(i18n.T("正在使用", "In use")).Style(style.FontSize(tvSmall), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
+				ui.Text(i18n.T("正在使用", "In use")).Style(style.FontSize(tvSmall), style.FontWeight(600), tvInk(p, p.ink2), style.NoWrap(true))
 			})
 		})
 		ui.DynamicOn(func() string {
@@ -1012,14 +1017,22 @@ func (u *UI) tvNodeRow(p *pal, rid string, n *ui.Store[NodeView], start bool) {
 		}, func(k string) {
 			switch {
 			case k == "untested":
-				ui.Text("—").Style(style.FontSize(tvBody), style.TextColor(p.faint), style.NoShrink(true))
+				ui.Text("—").Style(style.FontSize(tvBody), tvInk(p, p.faint), style.NoShrink(true))
 			case strings.HasPrefix(k, "failed:"): // timed out or refused: in words, in any skin
 				failTag(p, strings.TrimPrefix(k, "failed:"), tvSmall).Style(style.NoShrink(true))
 			default:
+				// A rich text's words follow no group (tvInk): the row's
+				// focus turns them to the paper itself.
+				onInk := func(c style.Color) style.Color {
+					if b.Focused() {
+						return p.paper
+					}
+					return c
+				}
 				ui.RichText(func() {
 					ui.Text(func() string { return fmt.Sprint(n.Get().Delay) }).Style(style.FontSize(tvBody+2), style.FontWeight(700),
-						style.TextColor(func() style.Color { nv := n.Get(); return delayColor(p, nv.Delay, nv.Tested) }))
-					ui.Text(" ms").Style(style.FontSize(tvSmall), style.TextColor(p.mute))
+						style.TextColor(func() style.Color { nv := n.Get(); return onInk(delayColor(p, nv.Delay, nv.Tested)) }))
+					ui.Text(" ms").Style(style.FontSize(tvSmall), style.TextColor(func() style.Color { return onInk(p.mute) }))
 				}).Style(style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true))
 			}
 		})
@@ -1043,10 +1056,10 @@ func (u *UI) tvFullLink(p *pal, label string) {
 	}
 	b.Children(func() {
 		ui.Column().Style(style.Gap(1), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-			p.word(label).Style(style.FontSize(tvBody), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
-			ui.Text(sub).Style(style.FontSize(tvSmall-1), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
+			p.word(label).Style(style.FontSize(tvBody), style.FontWeight(700), tvInk(p, p.ink), style.NoWrap(true))
+			ui.Text(sub).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.SingleLine(true), style.Ellipsis("…"))
 		})
-		ui.Text("›").Style(style.FontSize(26), style.FontWeight(300), style.TextColor(p.mute), style.NoShrink(true))
+		ui.Text("›").Style(style.FontSize(26), style.FontWeight(300), tvInk(p, p.mute), style.NoShrink(true))
 	})
 }
 
@@ -1086,12 +1099,12 @@ func (u *UI) tvRecvView(p *pal, title func() string) {
 		ui.Row().Style(style.Gap(30), style.Align(style.Center)).Children(func() {
 			t.code(p, 260, 12, 16)
 			ui.Column().Style(style.Gap(12), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				disp(ui.Text(title), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink))
-				ui.Text(t.say).Style(style.FontSize(tvSmall), style.LineHeight(1.45), style.TextColor(p.mute))
+				disp(ui.Text(title), p).Style(style.FontSize(30), style.FontWeight(800), tvInk(p, p.ink))
+				ui.Text(t.say).Style(style.FontSize(tvSmall), style.LineHeight(1.45), tvInk(p, p.mute))
 				ui.Show(t.live, func() {
-					ui.Text(t.url).Key("tv-url").Style(style.FontSize(tvBody+2), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(p.ink), style.Padding(8, 12), style.Radius(p.r(10)), style.Background(p.card))
+					ui.Text(t.url).Key("tv-url").Style(style.FontSize(tvBody+2), style.FontWeight(700), style.FontFeatures("tnum"), tvInk(p, p.ink), style.Padding(8, 12), style.Radius(p.r(10)), style.Background(p.card))
 				})
-				ui.Text(t.statusText).Key("tv-status").Style(style.FontSize(tvSmall), style.LineHeight(1.4), style.TextColor(t.statusColor(p)))
+				ui.Text(t.statusText).Key("tv-status").Style(style.FontSize(tvSmall), style.LineHeight(1.4), tvInk(p, t.statusColor(p)))
 			})
 		})
 		ui.Row().Style(style.Gap(12)).Children(func() {

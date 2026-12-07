@@ -78,12 +78,12 @@ func (u *UI) tvSettingsList(p *pal) {
 				first = false
 				val := func() string { return u.phoneSectionValue(id) }
 				b.Children(func() {
-					ui.Icon(sec.icon).Style(style.Width(24), style.Height(24), style.NoShrink(true), style.TextColor(p.ink2))
-					p.word(sec.name()).Style(style.FontSize(tvBody+1), style.FontWeight(700), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+					ui.Icon(sec.icon).Style(style.Width(24), style.Height(24), style.NoShrink(true), tvInk(p, p.ink2))
+					p.word(sec.name()).Style(style.FontSize(tvBody+1), style.FontWeight(700), tvInk(p, p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 					ui.Show(func() bool { return val() != "" }, func() {
-						ui.Text(val).Style(style.FontSize(tvSmall+1), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MaxWidth(style.Percent(40)))
+						ui.Text(val).Style(style.FontSize(tvSmall+1), tvInk(p, p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MaxWidth(style.Percent(40)))
 					})
-					ui.Text("›").Style(style.FontSize(26), style.FontWeight(300), style.TextColor(p.mute), style.NoShrink(true))
+					ui.Text("›").Style(style.FontSize(26), style.FontWeight(300), tvInk(p, p.mute), style.NoShrink(true))
 				})
 			}
 		}
@@ -102,12 +102,12 @@ func (u *UI) tvSettingsSection(p *pal, sec settingsSection) {
 				back.AutoFocus()
 			}
 			back.Children(func() {
-				ui.Text("‹").Style(style.FontSize(24), style.FontWeight(300), style.TextColor(p.ink2))
-				p.word(i18n.T("全部设置", "All settings")).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
+				ui.Text("‹").Style(style.FontSize(24), style.FontWeight(300), tvInk(p, p.ink2))
+				p.word(i18n.T("全部设置", "All settings")).Style(style.FontSize(tvSmall+1), style.FontWeight(600), tvInk(p, p.ink2), style.NoWrap(true))
 			})
-			disp(ui.Text(sec.name()), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+			disp(ui.Text(sec.name()), p).Style(style.FontSize(30), style.FontWeight(800), tvInk(p, p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 			ui.Show(func() bool { return u.pending("settings") }, func() {
-				shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(tvSmall), style.FontWeight(500), style.TextColor(p.mute)), true, p)
+				shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(tvSmall), style.FontWeight(500), tvInk(p, p.mute)), true, p)
 			})
 		})
 		optTV, optTVUI = true, u
@@ -164,8 +164,8 @@ func (u *UI) tvChoiceBtn[S int | func() int](p *pal, key, title string, labels [
 	b.OnClick(func() {
 		u.tvs().choice.Set(&tvChoice{key: key, title: title, labels: labels, sel: ui.Untrack(at), set: set})
 	}).Children(func() {
-		p.wordOf(cur).Style(style.FontSize(optTVScale.value), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
-		ui.Text("›").Style(style.FontSize(24), style.FontWeight(300), style.TextColor(p.mute), style.NoShrink(true))
+		p.wordOf(cur).Style(style.FontSize(optTVScale.value), style.FontWeight(600), tvInk(p, p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+		ui.Text("›").Style(style.FontSize(24), style.FontWeight(300), tvInk(p, p.mute), style.NoShrink(true))
 	})
 	return b
 }
@@ -179,8 +179,8 @@ func (u *UI) tvChoicePanel(p *pal) {
 			if ch == nil {
 				return
 			}
-			disp(ui.Text(ch.title), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink), style.NoShrink(true))
-			ui.Text(i18n.T("按确认键选择，按返回键关闭", "OK picks, back closes")).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.Margin(2, 0, 14, 0), style.NoShrink(true))
+			disp(ui.Text(ch.title), p).Style(style.FontSize(30), style.FontWeight(800), tvInk(p, p.ink), style.NoShrink(true))
+			ui.Text(i18n.T("按确认键选择，按返回键关闭", "OK picks, back closes")).Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.Margin(2, 0, 14, 0), style.NoShrink(true))
 			ui.ScrollView().Key("tv-choice-list").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Margin(0, -12), style.Padding(0, 12)).Children(func() {
 				for i, l := range ch.labels {
 					on := i == ch.sel
@@ -196,7 +196,7 @@ func (u *UI) tvChoicePanel(p *pal) {
 					}
 					tvFocusRoom(b, p)
 					b.Children(func() {
-						p.word(l).Style(style.FontSize(tvBody+1), style.FontWeight(tvWeight(on)), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0))
+						p.word(l).Style(style.FontSize(tvBody+1), style.FontWeight(tvWeight(on)), tvInk(p, p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0))
 						if on {
 							ui.Box().Style(style.Width(10), style.Height(10), style.Radius(5), style.Background(p.accentLine), style.NoShrink(true))
 						}
@@ -250,13 +250,13 @@ func (u *UI) tvEditBtn[V string | func() string](p *pal, key, title string, valu
 		u.tvs().edit.Set(&tvEdit{key: key, title: title, draw: draw})
 	}).Children(func() {
 		p.wordOf(shown).Style(style.FontSize(optTVScale.value), style.FontWeight(600), style.Font("SF Mono, Menlo"), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0),
-			style.TextColor(func() style.Color {
+			tvInk(p, func() style.Color {
 				if val() == "" {
 					return p.mute
 				}
 				return p.ink
 			}))
-		ui.Text("›").Style(style.FontSize(24), style.FontWeight(300), style.TextColor(p.mute), style.NoShrink(true))
+		ui.Text("›").Style(style.FontSize(24), style.FontWeight(300), tvInk(p, p.mute), style.NoShrink(true))
 	})
 	return b
 }
@@ -288,9 +288,9 @@ func (u *UI) tvEditPanel(p *pal) {
 				return
 			}
 			ui.Column().Style(style.Grow(1), style.Gap(14)).Children(func() {
-				disp(ui.Text(e.title), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink), style.NoShrink(true))
+				disp(ui.Text(e.title), p).Style(style.FontSize(30), style.FontWeight(800), tvInk(p, p.ink), style.NoShrink(true))
 				ui.Text(i18n.T("按确认键输入，按返回键关闭；改动在离开输入框时保存", "OK to type, back to close; a change is kept as you leave the field")).
-					Style(style.FontSize(tvSmall), style.LineHeight(1.4), style.TextColor(p.mute), style.NoShrink(true))
+					Style(style.FontSize(tvSmall), style.LineHeight(1.4), tvInk(p, p.mute), style.NoShrink(true))
 				ui.Row().Key("tv-edit-field").Style(style.Margin(8, 0, 0, 0)).Children(func() {
 					optTV, optTVField, optTVUI = true, true, u
 					defer func() { optTV, optTVField, optTVUI = false, false, nil }()
@@ -302,7 +302,7 @@ func (u *UI) tvEditPanel(p *pal) {
 					b := ui.ButtonBase().Key("tv-edit-done").Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 28), style.Radius(24), style.Align(style.Center), style.Background(p.card)).Label(i18n.T("完成", "Done")).OnClick(u.tvEditClose)
 					tvFocusRoom(b, p)
 					b.Children(func() {
-						p.word(i18n.T("完成", "Done")).Style(style.FontSize(tvBody-1), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
+						p.word(i18n.T("完成", "Done")).Style(style.FontSize(tvBody-1), style.FontWeight(700), tvInk(p, p.ink), style.NoWrap(true))
 					})
 				})
 			})

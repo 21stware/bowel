@@ -67,8 +67,8 @@ func (u *UI) tvActivity(p *pal) {
 					col = func() s.Color { return p.ink }
 				}
 				cell.Children(func() {
-					ui.Text(n.label).Style(s.FontSize(tvSmall), s.TextColor(p.mute), s.NoWrap(true))
-					disp(ui.Text(n.value), p).Style(s.FontSize(32), s.FontWeight(700), s.FontFeatures("tnum"), s.TextColor(col), s.NoWrap(true))
+					ui.Text(n.label).Style(s.FontSize(tvSmall), tvInk(p, p.mute), s.NoWrap(true))
+					disp(ui.Text(n.value), p).Style(s.FontSize(32), s.FontWeight(700), s.FontFeatures("tnum"), tvInk(p, col), s.NoWrap(true))
 				})
 			}
 		})
@@ -77,7 +77,7 @@ func (u *UI) tvActivity(p *pal) {
 				tvSection(p, i18n.T("谁在用", "Who's using it"))
 				apps := func() []AppRate { a := t().Apps; return a[:min(len(a), 8)] }
 				ui.Show(func() bool { return len(t().Apps) == 0 }, func() {
-					ui.Text(i18n.T("现在没有经过 Bowel 的连接", "No connections go through Bowel now")).Style(s.FontSize(tvBody), s.TextColor(p.mute))
+					ui.Text(i18n.T("现在没有经过 Bowel 的连接", "No connections go through Bowel now")).Style(s.FontSize(tvBody), tvInk(p, p.mute))
 				})
 				top := func() int64 {
 					top := int64(1)
@@ -91,8 +91,8 @@ func (u *UI) tvActivity(p *pal) {
 					ui.Column().Style(s.Gap(6), s.Padding(10, 4), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 						ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
 							ui.Box().Style(s.Width(10), s.Height(10), s.Radius(3), s.Background(rc), s.NoShrink(true))
-							ui.Text(appName(a.Peek().App)).Style(s.FontSize(tvBody), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.Basis(0), s.MinWidth(0))
-							ui.Text(func() string { return fmtRate(a.Get().Down) }).Style(s.FontSize(tvSmall+1), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
+							ui.Text(appName(a.Peek().App)).Style(s.FontSize(tvBody), s.FontWeight(600), tvInk(p, p.ink), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.Basis(0), s.MinWidth(0))
+							ui.Text(func() string { return fmtRate(a.Get().Down) }).Style(s.FontSize(tvSmall+1), s.FontWeight(600), s.FontFeatures("tnum"), tvInk(p, p.ink2), s.NoWrap(true), s.NoShrink(true))
 						})
 						// Its share of what goes through now, in its group's color.
 						ui.Box().Style(s.Height(3), s.Radius(2), s.Background(p.hair2)).Children(func() {
@@ -107,19 +107,19 @@ func (u *UI) tvActivity(p *pal) {
 			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
 				tvSection(p, i18n.T("刚刚", "Just now"))
 				ui.Show(func() bool { return len(t().Events) == 0 }, func() {
-					ui.Text(i18n.T("还没有新的连接", "No new connections yet")).Style(s.FontSize(tvBody), s.TextColor(p.mute))
+					ui.Text(i18n.T("还没有新的连接", "No new connections yet")).Style(s.FontSize(tvBody), tvInk(p, p.mute))
 				})
 				// Each event as it was: one that is new is a new row.
 				ui.For(func() []Event { e := t().Events; return e[:min(len(e), 8)] }, func(e Event) string {
 					return e.Time.Format(time.RFC3339Nano) + e.Text
 				}, func(e Event) {
 					tvLine(p).Children(func() {
-						ui.Text(e.Time.Format("15:04")).Style(s.FontSize(tvSmall), s.FontFeatures("tnum"), s.TextColor(p.faint), s.NoWrap(true), s.NoShrink(true))
+						ui.Text(e.Time.Format("15:04")).Style(s.FontSize(tvSmall), s.FontFeatures("tnum"), tvInk(p, p.faint), s.NoWrap(true), s.NoShrink(true))
 						col := p.ink
 						if e.Failed {
 							col = p.signal
 						}
-						ui.Text(e.Text).Style(s.FontSize(tvSmall+1), s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.Basis(0), s.MinWidth(0))
+						ui.Text(e.Text).Style(s.FontSize(tvSmall+1), tvInk(p, col), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.Basis(0), s.MinWidth(0))
 					})
 				})
 			})
@@ -152,10 +152,10 @@ func (u *UI) tvProviders(p *pal) {
 			})
 			b := u.tvRow("tv-prov-add", p, i18n.T("从手机发送链接", "Send a link from a phone")).OnClick(func() { u.tvOpenFrom("tv-prov-add", false) })
 			b.Children(func() {
-				ui.Text("+").Style(s.FontSize(26), s.FontWeight(300), s.TextColor(p.ink2), s.NoShrink(true), s.Width(22))
+				ui.Text("+").Style(s.FontSize(26), s.FontWeight(300), tvInk(p, p.ink2), s.NoShrink(true), s.Width(22))
 				ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
-					p.word(i18n.T("从手机发送链接", "Send a link from a phone")).Style(s.FontSize(tvBody+1), s.FontWeight(700), s.TextColor(p.ink))
-					ui.Text(i18n.T("手机扫码后粘贴，不用在这里输入", "Paste it on a phone instead of typing it here")).Style(s.FontSize(tvSmall), s.TextColor(p.mute))
+					p.word(i18n.T("从手机发送链接", "Send a link from a phone")).Style(s.FontSize(tvBody+1), s.FontWeight(700), tvInk(p, p.ink))
+					ui.Text(i18n.T("手机扫码后粘贴，不用在这里输入", "Paste it on a phone instead of typing it here")).Style(s.FontSize(tvSmall), tvInk(p, p.mute))
 				})
 			})
 			u.tvFullLink(p, i18n.T("管理提供商", "Manage providers"))
@@ -187,12 +187,12 @@ func (u *UI) tvProviderRow(p *pal, pv *ui.Store[ProviderView]) {
 	}
 	b.Children(func() {
 		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
-			p.wordOf(func() string { return pv.Get().Name }).Style(s.FontSize(tvBody+1), s.FontWeight(700), s.TextColor(p.ink), s.SingleLine(true), s.Ellipsis("…"))
+			p.wordOf(func() string { return pv.Get().Name }).Style(s.FontSize(tvBody+1), s.FontWeight(700), tvInk(p, p.ink), s.SingleLine(true), s.Ellipsis("…"))
 			ui.Text(func() string { t, _ := say(); return t }).Style(s.FontSize(tvSmall), s.SingleLine(true), s.Ellipsis("…"),
-				s.TextColor(func() s.Color { _, c := say(); return c }))
+				tvInk(p, func() s.Color { _, c := say(); return c }))
 		})
 		ui.Show(func() bool { return pv.Get().Kind != "file" }, func() {
-			tvShimmer(ui.Text(i18n.T("更新", "Update")).Style(s.FontSize(tvSmall+1), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true)), busy)
+			tvShimmer(ui.Text(i18n.T("更新", "Update")).Style(s.FontSize(tvSmall+1), s.FontWeight(600), tvInk(p, p.ink2), s.NoWrap(true), s.NoShrink(true)), busy)
 		})
 	})
 }
@@ -223,10 +223,10 @@ func (u *UI) tvSettings(p *pal) {
 		b := u.tvRow("tv-set-phone", p, i18n.T("在手机上设置", "Set up from a phone")+" · "+open).OnClick(func() { u.tvOpenFrom("tv-set-phone", true) })
 		b.Children(func() {
 			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
-				p.word(i18n.T("在手机上设置", "Set up from a phone")).Style(s.FontSize(tvBody+1), s.FontWeight(700), s.TextColor(p.ink))
-				ui.Text(i18n.T("显示二维码，用手机扫码打开设置页", "Shows a code: scan it with a phone to open the settings page")).Style(s.FontSize(tvSmall), s.TextColor(p.mute))
+				p.word(i18n.T("在手机上设置", "Set up from a phone")).Style(s.FontSize(tvBody+1), s.FontWeight(700), tvInk(p, p.ink))
+				ui.Text(i18n.T("显示二维码，用手机扫码打开设置页", "Shows a code: scan it with a phone to open the settings page")).Style(s.FontSize(tvSmall), tvInk(p, p.mute))
 			})
-			ui.Text(open).Style(s.FontSize(tvSmall+1), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
+			ui.Text(open).Style(s.FontSize(tvSmall+1), s.FontWeight(600), tvInk(p, p.ink2), s.NoWrap(true), s.NoShrink(true))
 		})
 		tvSection(p, i18n.T("网络", "Network"))
 		u.tvSwitchRow(p, "tv-set-tun", "TUN", func() string { st, _ := u.tunStatus(); return st },
@@ -243,8 +243,8 @@ func (u *UI) tvSettings(p *pal) {
 		u.tvFullLink(p, i18n.T("全部设置", "All settings"))
 		tvSection(p, i18n.T("关于", "About"))
 		ui.Row().Style(s.MinHeight(64), s.Padding(10, 22), s.Gap(16), s.Align(s.Center)).Children(func() {
-			ui.Text("Bowel").Style(s.FontSize(tvBody+1), s.FontWeight(700), s.TextColor(p.ink), s.Grow(1))
-			ui.Text(func() string { return u.snap.Get().Version }).Style(s.FontSize(tvSmall+1), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
+			ui.Text("Bowel").Style(s.FontSize(tvBody+1), s.FontWeight(700), tvInk(p, p.ink), s.Grow(1))
+			ui.Text(func() string { return u.snap.Get().Version }).Style(s.FontSize(tvSmall+1), s.FontFeatures("tnum"), tvInk(p, p.mute), s.NoWrap(true))
 		})
 	})
 }
@@ -261,15 +261,15 @@ func (u *UI) tvSwitchRow(p *pal, key, label string, sub func() string, on, busy 
 	})
 	b.Children(func() {
 		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
-			p.word(label).Style(s.FontSize(tvBody+1), s.FontWeight(700), s.TextColor(p.ink))
-			tvShimmer(ui.Text(sub).Style(s.FontSize(tvSmall), s.TextColor(p.mute), s.SingleLine(true), s.Ellipsis("…")), busy)
+			p.word(label).Style(s.FontSize(tvBody+1), s.FontWeight(700), tvInk(p, p.ink))
+			tvShimmer(ui.Text(sub).Style(s.FontSize(tvSmall), tvInk(p, p.mute), s.SingleLine(true), s.Ellipsis("…")), busy)
 		})
 		ui.Text(func() string {
 			if on() {
 				return i18n.T("开", "On")
 			}
 			return i18n.T("关", "Off")
-		}).Style(s.FontSize(tvSmall+1), s.FontWeight(700), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
+		}).Style(s.FontSize(tvSmall+1), s.FontWeight(700), tvInk(p, p.ink2), s.NoWrap(true), s.NoShrink(true))
 		// Bowel's switch, as the phone's switch rows draw it.
 		knob := ui.AnimateTo(func() float32 {
 			if on() {

@@ -45,7 +45,7 @@ func (u *UI) tvNearby(p *pal) {
 	}
 	tvSection(p, i18n.T("附近的 Bowel", "Nearby Bowels"))
 	ui.Text(i18n.T("把这台电视的配置发给同一个网络里的 Bowel，对方确认后接收。", "Send this TV's configuration to a Bowel on the same network; it's taken once they confirm.")).
-		Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.Margin(0, 0, 12, 4))
+		Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.Margin(0, 0, 12, 4))
 	ui.For(u.tvNearFound, func(d nearby.Device) string { return d.ID }, func(d nearby.Device) {
 		u.tvNearRow(p, d)
 	})
@@ -58,7 +58,7 @@ func (u *UI) tvNearby(p *pal) {
 				}
 				return i18n.T("没有找到。对方要开着 Bowel，并连在同一个网络。", "None found. The other device needs Bowel open, on the same network.")
 			}
-			tvShimmer(ui.Text(say).Style(style.FontSize(tvSmall+1), style.TextColor(p.mute)), searching)
+			tvShimmer(ui.Text(say).Style(style.FontSize(tvSmall+1), tvInk(p, p.mute)), searching)
 		})
 	})
 	again := func() string {
@@ -70,8 +70,8 @@ func (u *UI) tvNearby(p *pal) {
 	b := u.tvRow("tv-near-search", p, "").Label(again).OnClick(u.nearbySearch)
 	b.Children(func() {
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-			tvShimmer(p.wordOf(again).Style(style.FontSize(tvBody+1), style.FontWeight(700), style.TextColor(p.ink)), searching)
-			ui.Text(i18n.T("没找到时，在全部设置 › 附近的 Bowel 里可以直接填对方的地址", "Not listed? All settings › Nearby takes its address")).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
+			tvShimmer(p.wordOf(again).Style(style.FontSize(tvBody+1), style.FontWeight(700), tvInk(p, p.ink)), searching)
+			ui.Text(i18n.T("没找到时，在全部设置 › 附近的 Bowel 里可以直接填对方的地址", "Not listed? All settings › Nearby takes its address")).Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.SingleLine(true), style.Ellipsis("…"))
 		})
 	})
 	b = u.tvRow("tv-near-code", p, i18n.T("扫码发给这台电视", "Scan to send to this TV")).OnClick(func() {
@@ -81,19 +81,19 @@ func (u *UI) tvNearby(p *pal) {
 	})
 	b.Children(func() {
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-			p.word(i18n.T("扫码发给这台电视", "Scan to send to this TV")).Style(style.FontSize(tvBody+1), style.FontWeight(700), style.TextColor(p.ink))
-			ui.Text(i18n.T("用装了 Bowel 的手机扫码，手机的配置会发到这里", "A phone with Bowel scans it, and sends its configuration here")).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
+			p.word(i18n.T("扫码发给这台电视", "Scan to send to this TV")).Style(style.FontSize(tvBody+1), style.FontWeight(700), tvInk(p, p.ink))
+			ui.Text(i18n.T("用装了 Bowel 的手机扫码，手机的配置会发到这里", "A phone with Bowel scans it, and sends its configuration here")).Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.SingleLine(true), style.Ellipsis("…"))
 		})
-		ui.Text(i18n.T("打开", "Open")).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
+		ui.Text(i18n.T("打开", "Open")).Style(style.FontSize(tvSmall+1), style.FontWeight(600), tvInk(p, p.ink2), style.NoWrap(true), style.NoShrink(true))
 	})
 	tvLine(p).Style(style.Margin(0, 0, 10, 0)).Children(func() {
-		ui.Text(i18n.T("这台电视的名字", "This TV's name")).Style(style.FontSize(tvSmall+1), style.TextColor(p.mute), style.Grow(1))
+		ui.Text(i18n.T("这台电视的名字", "This TV's name")).Style(style.FontSize(tvSmall+1), tvInk(p, p.mute), style.Grow(1))
 		ui.Text(func() string {
 			if name := u.shownSettings().Nearby.Name; name != "" {
 				return name
 			}
 			return computerName()
-		}).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+		}).Style(style.FontSize(tvSmall+1), style.FontWeight(600), tvInk(p, p.ink), style.NoWrap(true))
 	})
 }
 
@@ -119,21 +119,21 @@ func (u *UI) tvNearRow(p *pal, d nearby.Device) {
 	})
 	b.Children(func() {
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-			p.word(d.Name).Style(style.FontSize(tvBody+1), style.FontWeight(700), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"))
+			p.word(d.Name).Style(style.FontSize(tvBody+1), style.FontWeight(700), tvInk(p, p.ink), style.SingleLine(true), style.Ellipsis("…"))
 			sub := func() string {
 				if waiting() {
 					return i18n.T("已发送，等对方确认 · 按确定取消", "Sent, waiting for them to confirm · OK cancels")
 				}
 				return nearbyKindWord(d.Kind) + " · " + d.Addr
 			}
-			tvShimmer(ui.Text(sub).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…")), waiting)
+			tvShimmer(ui.Text(sub).Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.SingleLine(true), style.Ellipsis("…")), waiting)
 		})
 		ui.Text(func() string {
 			if waiting() {
 				return i18n.T("取消", "Cancel")
 			}
 			return i18n.T("发送", "Send")
-		}).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.NoWrap(true), style.NoShrink(true), style.TextColor(func() style.Color {
+		}).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.NoWrap(true), style.NoShrink(true), tvInk(p, func() style.Color {
 			if other() {
 				return p.faint
 			}
@@ -169,13 +169,13 @@ func (u *UI) tvNearbyCode(p *pal) {
 				}
 			})
 			ui.Column().Style(style.Gap(12), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				disp(ui.Text(i18n.T("扫码发给这台电视", "Scan to send to this TV")), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink))
+				disp(ui.Text(i18n.T("扫码发给这台电视", "Scan to send to this TV")), p).Style(style.FontSize(30), style.FontWeight(800), tvInk(p, p.ink))
 				ui.Text(i18n.T("用装了 Bowel 的手机扫码，相机、微信扫一扫都可以。手机的配置会发到这台电视，这里确认后才接收。", "Scan with a phone that has Bowel: the camera or WeChat will do. The phone's configuration comes to this TV, and is taken once you confirm here.")).
-					Style(style.FontSize(tvSmall), style.LineHeight(1.45), style.TextColor(p.mute))
+					Style(style.FontSize(tvSmall), style.LineHeight(1.45), tvInk(p, p.mute))
 				if link == "" {
-					ui.Text(i18n.T("没有连上局域网", "Not on a local network")).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.TextColor(p.signal))
+					ui.Text(i18n.T("没有连上局域网", "Not on a local network")).Style(style.FontSize(tvSmall+1), style.FontWeight(600), tvInk(p, p.signal))
 				} else {
-					ui.Text(nearbyLinkAddr(link)).Style(style.FontSize(tvBody+2), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(p.ink), style.Padding(8, 12), style.Radius(p.r(10)), style.Background(p.card))
+					ui.Text(nearbyLinkAddr(link)).Style(style.FontSize(tvBody+2), style.FontWeight(700), style.FontFeatures("tnum"), tvInk(p, p.ink), style.Padding(8, 12), style.Radius(p.r(10)), style.Background(p.card))
 				}
 			})
 		})
@@ -207,21 +207,21 @@ func (u *UI) tvNearbyAsk(p *pal) {
 		ui.Column().Style(style.Gap(4)).Children(func() {
 			// The address beside the name, which anyone can choose.
 			ui.Row().Style(style.Gap(14), style.Align(style.Baseline)).Children(func() {
-				disp(ui.Text(k.from.Name), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
-				ui.Text(k.from.Addr).Style(style.FontSize(tvSmall), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+				disp(ui.Text(k.from.Name), p).Style(style.FontSize(30), style.FontWeight(800), tvInk(p, p.ink), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+				ui.Text(k.from.Addr).Style(style.FontSize(tvSmall), style.FontFeatures("tnum"), tvInk(p, p.mute), style.NoWrap(true), style.NoShrink(true))
 			})
 			sub := i18n.T("想把配置发给你", "wants to send you its configuration")
 			if k.via == nearby.ViaQR {
 				sub = i18n.T("扫了你的码，想把配置发给你", "scanned your code and wants to send you its configuration")
 			}
-			ui.Text(nearbyKindWord(k.from.Kind)+" · "+sub).Style(style.FontSize(tvSmall+1), style.TextColor(p.ink2))
+			ui.Text(nearbyKindWord(k.from.Kind)+" · "+sub).Style(style.FontSize(tvSmall+1), tvInk(p, p.ink2))
 		})
 		// What it holds, as the desktop's dialog lists it.
 		ui.Column().Children(func() {
 			line := func(key, val string) {
 				ui.Row().Style(style.Padding(10, 2), style.Gap(10), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-					ui.Text(key).Style(style.FontSize(tvSmall+1), style.TextColor(p.mute), style.Grow(1))
-					ui.Text(val).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.TextColor(p.ink))
+					ui.Text(key).Style(style.FontSize(tvSmall+1), tvInk(p, p.mute), style.Grow(1))
+					ui.Text(val).Style(style.FontSize(tvSmall+1), style.FontWeight(600), tvInk(p, p.ink))
 				})
 			}
 			sum := k.sum
@@ -234,7 +234,7 @@ func (u *UI) tvNearbyAsk(p *pal) {
 			line(i18n.T("规则集", "Rule sets"), fmt.Sprintf(i18n.T("%d 个", "%d"), sum.RuleSets))
 			line(i18n.T("其他设置", "Other settings"), i18n.T("DNS、嗅探、外观等", "DNS, sniffing, looks…"))
 		})
-		ui.Text(i18n.T("你的端口、TUN、局域网共享这些本机设置不会变。", "Your ports, TUN, LAN sharing and the rest of this machine's own settings stay.")).Style(style.FontSize(tvSmall), style.TextColor(p.mute))
+		ui.Text(i18n.T("你的端口、TUN、局域网共享这些本机设置不会变。", "Your ports, TUN, LAN sharing and the rest of this machine's own settings stay.")).Style(style.FontSize(tvSmall), tvInk(p, p.mute))
 		// Up from the buttons lands on the choice made (the radio group's
 		// checked one).
 		ui.Row().Key("tv-near-modes").Role(ui.RoleRadioGroup).Label(i18n.T("接收方式", "How to take it")).FocusGroup(ui.Horizontal).Style(style.Gap(14)).Children(func() {
@@ -247,12 +247,12 @@ func (u *UI) tvNearbyAsk(p *pal) {
 				tvFocusRoom(b, p)
 				b.Children(func() {
 					ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-						p.word(title).Style(style.FontSize(tvBody+1), style.FontWeight(800), style.TextColor(p.ink))
+						p.word(title).Style(style.FontSize(tvBody+1), style.FontWeight(800), tvInk(p, p.ink))
 						ui.Show(on, func() {
 							ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(p.accentLine), style.NoShrink(true))
 						})
 					})
-					ui.Text(desc).Style(style.FontSize(tvSmall), style.TextColor(p.mute))
+					ui.Text(desc).Style(style.FontSize(tvSmall), tvInk(p, p.mute))
 				})
 			}
 			choice(configmerge.Compatible, i18n.T("合并", "Merge"), i18n.T("只添加你没有的订阅，你原来的都不动", "Adds only the subscriptions you lack; nothing of yours changes"))
@@ -303,7 +303,7 @@ func tvDialogButton(p *pal, key, label string, main bool, do func()) ui.Element 
 	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 28), style.Radius(24), style.Align(style.Center), style.Background(bg)).Label(label).OnClick(do)
 	tvFocusRoom(b, p)
 	b.Children(func() {
-		p.word(label).Style(style.FontSize(tvBody-1), style.FontWeight(700), style.TextColor(col), style.NoWrap(true))
+		p.word(label).Style(style.FontSize(tvBody-1), style.FontWeight(700), tvInk(p, col), style.NoWrap(true))
 	})
 	return b
 }

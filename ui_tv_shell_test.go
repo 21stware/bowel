@@ -225,9 +225,9 @@ func TestTVFocusHasNoRing(t *testing.T) {
 	}
 }
 
-// TestTVFocusOutlined: the focused card is outlined in the theme's ink,
-// which shows on a dark skin, where its lift's shadow does not.
-func TestTVFocusOutlined(t *testing.T) {
+// TestTVFocusIsAnInkCapsule: the remote's focus fills a card with the ink,
+// as 0.11's did, its words turned to the paper, in the dark and the light.
+func TestTVFocusIsAnInkCapsule(t *testing.T) {
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
@@ -235,6 +235,8 @@ func TestTVFocusOutlined(t *testing.T) {
 		u := fixtureUI()
 		tt := ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: dark})
 		tt.Advance(time.Second)
+		tvWalk(tt, ui.KeyRight, ui.KeyDown, ui.KeyDown, ui.KeyRight) // a group's card
+		tt.Advance(400 * time.Millisecond)
 		tt.Frame()
 		name, r := tvFocusedBox(tt)
 		if name == "" {
@@ -242,12 +244,27 @@ func TestTVFocusOutlined(t *testing.T) {
 		}
 		img := tt.Image()
 		scale := float32(img.Bounds().Dx()) / 960
-		at := func(y float32) color.NRGBA {
-			return color.NRGBAModel.Convert(img.At(int((r.X+r.W/2)*scale), int(y*scale))).(color.NRGBA)
+		at := func(x, y float32) color.NRGBA {
+			return color.NRGBAModel.Convert(img.At(int(x*scale), int(y*scale))).(color.NRGBA)
 		}
-		edge, paper := at(r.Y-1.5), at(r.Y-30)
-		if d := max(absDiff(edge.R, paper.R), absDiff(edge.G, paper.G), absDiff(edge.B, paper.B)); d < 120 {
-			t.Errorf("dark %v: above the focus %q at %v is %v, on paper %v: no outline", dark, name, r, edge, paper)
+		near := func(a, b color.NRGBA) int {
+			return max(absDiff(a.R, b.R), absDiff(a.G, b.G), absDiff(a.B, b.B))
+		}
+		paper, fill := at(r.X+r.W/2, r.Y-30), at(r.X+r.W-4, r.Y+r.H/2)
+		if d := near(fill, paper); d < 120 {
+			t.Errorf("dark %v: the focus %q at %v is filled %v, on paper %v: no capsule", dark, name, r, fill, paper)
+		}
+		// Its words: pixels of the paper inside the ink.
+		var words int
+		for y := r.Y + 2; y < r.Y+r.H-2; y++ {
+			for x := r.X + 2; x < r.X+r.W-2; x++ {
+				if near(at(x, y), paper) < 40 {
+					words++
+				}
+			}
+		}
+		if words < 300 { // about 800 turned, 24 not
+			t.Errorf("dark %v: the focus %q has %d pixels of the paper: its words are not turned", dark, name, words)
 		}
 	}
 }

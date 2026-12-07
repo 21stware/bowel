@@ -51,7 +51,7 @@ func (u *UI) tvSkins(p *pal, cur *skin) {
 					if on {
 						tvDot(p.accentLine, 8)
 					}
-					ui.Text(k.name()).Style(style.FontSize(tvSmall), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
+					ui.Text(k.name()).Style(style.FontSize(tvSmall), style.FontWeight(600), tvInk(p, p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
 				})
 			})
 		}
@@ -102,8 +102,8 @@ func (u *UI) tvAppearance(p *pal, cur *skin) {
 			word = i18n.T("这款皮肤只有浅色", "This skin is light only")
 		}
 		tvLine(p).Children(func() {
-			ui.Text(i18n.T("深浅色", "Light and dark")).Style(style.FontSize(tvBody), style.TextColor(p.ink2), style.Grow(1))
-			ui.Text(word).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.NoWrap(true))
+			ui.Text(i18n.T("深浅色", "Light and dark")).Style(style.FontSize(tvBody), tvInk(p, p.ink2), style.Grow(1))
+			ui.Text(word).Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.NoWrap(true))
 		})
 		return
 	}
@@ -111,7 +111,7 @@ func (u *UI) tvAppearance(p *pal, cur *skin) {
 	sel := func() int { return max(0, slices.Index(settings.Appearances, u.shownSettings().Appearance)) }
 	// Down into the row lands on the one set (the radio group's checked one).
 	ui.Row().Key("tv-looks").Style(style.Gap(10), style.Margin(6, 0, 6, 0), style.Align(style.Center)).Children(func() {
-		ui.Text(i18n.T("深浅色", "Light and dark")).Style(style.FontSize(tvBody), style.TextColor(p.ink2), style.Width(110), style.NoShrink(true), style.Padding(0, 0, 0, 2))
+		ui.Text(i18n.T("深浅色", "Light and dark")).Style(style.FontSize(tvBody), tvInk(p, p.ink2), style.Width(110), style.NoShrink(true), style.Padding(0, 0, 0, 2))
 		ui.Row().Role(ui.RoleRadioGroup).Label(i18n.T("深浅色", "Light and dark")).FocusGroup(ui.Horizontal).Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			for i, a := range settings.Appearances {
 				on := func() bool { return sel() == i }
@@ -129,7 +129,7 @@ func (u *UI) tvAppearance(p *pal, cur *skin) {
 					picked(b, p, on)
 				}
 				b.Children(func() {
-					ui.Text(names[i]).Style(style.FontSize(tvBody), style.FontWeight(600), style.NoWrap(true), style.TextColor(func() style.Color {
+					ui.Text(names[i]).Style(style.FontSize(tvBody), style.FontWeight(600), style.NoWrap(true), tvInk(p, func() style.Color {
 						if on() {
 							return p.ink
 						}
@@ -177,7 +177,7 @@ func (u *UI) tvAccents(p *pal, s settings.Settings, cur *skin) {
 		return i18n.T("自定", "Custom")
 	}
 	ui.Row().Key("tv-accents").Style(style.Gap(4), style.Margin(6, 0, 6, 0), style.Align(style.Center)).Children(func() {
-		ui.Text(i18n.T("主题色", "Theme color")).Style(style.FontSize(tvBody), style.TextColor(p.ink2), style.Width(110), style.NoShrink(true), style.Padding(0, 0, 0, 2))
+		ui.Text(i18n.T("主题色", "Theme color")).Style(style.FontSize(tvBody), tvInk(p, p.ink2), style.Width(110), style.NoShrink(true), style.Padding(0, 0, 0, 2))
 		// Down into the row lands on the color picked (the radio group's
 		// checked one).
 		ui.Row().Role(ui.RoleRadioGroup).Label(i18n.T("主题色", "Theme color")).FocusGroup(ui.Horizontal).Style(style.Gap(4), style.Align(style.Center)).Children(func() {
@@ -220,7 +220,7 @@ func (u *UI) tvAccents(p *pal, s settings.Settings, cur *skin) {
 				})
 			}
 		})
-		ui.Text(name).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.Margin(0, 0, 0, 6), style.NoWrap(true))
+		ui.Text(name).Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.Margin(0, 0, 0, 6), style.NoWrap(true))
 	})
 }
 
