@@ -1,41 +1,47 @@
-//go:build mygo0
-
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	"sync/atomic"
 
-// tvRail is what the remote's focus remembers of the navigation rail
-// between frames.
-type tvRail struct {
-	in   bool   // the focus was on one of its items
-	page string // the item chosen
+	"github.com/egoist/mygo/ui"
+)
+
+// tvRemote is set once the device is known to be a TV, driven by a remote
+// (ui_tv_focus_android.go): its arrows then move the focus by where things
+// are, in the TV's own window (tvView) and on the navigation rail.
+var tvRemote atomic.Bool
+
+// tvSpatialFocus has the arrows of c's window move the focus by where
+// things are, as a remote's do, where the toolkit can (SetSpatialFocus).
+// It reports whether it could.
+func tvSpatialFocus(c *ui.Context) bool {
+	sp, ok := any(c).(interface{ SetSpatialFocus(bool) })
+	if ok {
+		sp.SetSpatialFocus(true)
+	}
+	return ok
 }
 
-var tvRailState tvRail
-
 // tvRailFocus keeps the remote's focus sensible on the navigation rail
-// (railFocus, called once its items are built each frame): the focus coming
-// back to the rail, by the left arrow from the content, lands on the page
-// shown rather than on the item nearest to where it was; and the page
-// changing while the focus is on the rail takes the focus with it. The
-// right arrow goes into the content by where things are (ui.SpatialFocus).
-// It does nothing without a remote.
+// (railFocus, called as the rail's items are made and each time the page
+// shown changes): the page changing while the focus is on the rail takes
+// the focus with it. The arrows go between the rail and the page by where
+// things are (tvSpatialFocus). It does nothing without a remote.
 func tvRailFocus(u *UI, items map[string]ui.Element, page string) {
-	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
-	if !ui.SpatialFocus {
+	if !tvRemote.Load() {
 		return
 	}
-	s := &tvRailState
+	tvSpatialFocus(ui.Current())
 	cur, ok := items[page]
-	in := false
+	if !ok {
+		return
+	}
 	for _, e := range items {
-		if e.Focused() {
-			in = true
-			break
+		if ui.Untrack(e.Focused) {
+			if e != cur {
+				cur.Focus()
+			}
+			return
 		}
 	}
-	if ok && in && !cur.Focused() && (!s.in || s.page != page) {
-		cur.Focus()
-	}
-	s.in, s.page = in, page
 }

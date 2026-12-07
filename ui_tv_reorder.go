@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // The order of providers, route groups and rule sets, by a TV's remote: on
@@ -9,7 +7,6 @@ package main
 
 import (
 	"fmt"
-	"strconv"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -19,8 +16,8 @@ import (
 
 // tvMoves is a row's ↑ and ↓ on a TV, reached from the row with →. key
 // names the row, name is said with each; up or down is nil at that end.
-// The focus stays with the row as it moves: on the button pressed, or on
-// the other one once the row reaches the end.
+// The focus stays with the row as it moves, made anew where it went: on
+// the button pressed, or on the other one once the row reaches the end.
 func (u *UI) tvMoves(p *pal, key, name string, up, down func()) ui.Element {
 	s := u.tvs()
 	moves := [2]func(){up, down}
@@ -28,41 +25,32 @@ func (u *UI) tvMoves(p *pal, key, name string, up, down func()) ui.Element {
 		fmt.Sprintf(i18n.T("上移 %s", "Move %s up"), name),
 		fmt.Sprintf(i18n.T("下移 %s", "Move %s down"), name),
 	}
-	var bs [2]ui.Element
-	col := ui.Column().Key("tv-moves:"+key).Style(style.Gap(2), style.NoShrink(true), style.Justify(style.Center))
-	col.Children(func() {
-		for i, mark := range []string{"↑", "↓"} {
-			on := moves[i] != nil
-			b := ui.ButtonBase().Key(i).Style(style.Width(34), style.Height(24), style.Radius(p.r(8)), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(p.hair)).Label(labels[i]).Disabled(!on)
-			tvFocusRoom(b, p)
-			b.OnClick(func() {
-				if moves[i] != nil {
-					moves[i]()
-					s.refocus = "tv-moved:" + key + ":" + strconv.Itoa(i)
-				}
-			})
-			ink := p.ink
-			if !on {
-				ink = p.faint
-				// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-				b.BorderColor(p.hair2)
-			}
-			b.Children(func() {
-				// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(mark).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(ink))
-			})
-			bs[i] = b
-		}
-	})
+	keys := [2]string{"tv-moved:" + key + ":0", "tv-moved:" + key + ":1"}
 	for i := range 2 {
-		if s.refocus == "tv-moved:"+key+":"+strconv.Itoa(i) {
-			s.refocus = ""
-			if moves[i] == nil { // at the end now: the way back
-				i = 1 - i
-			}
-			bs[i].Focus()
+		if s.refocus == keys[i] && moves[i] == nil { // at the end now: the way back
+			s.refocus = keys[1-i]
 			break
 		}
 	}
-	return col
+	return ui.Column().Key("tv-moves:"+key).Style(style.Gap(2), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
+		for i, mark := range []string{"↑", "↓"} {
+			on := moves[i] != nil
+			ink, edge := p.ink, p.hair
+			if !on {
+				ink, edge = p.faint, p.hair2
+			}
+			b := ui.ButtonBase().Key(i).Style(style.Width(34), style.Height(24), style.Radius(p.r(8)), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(edge)).Label(labels[i]).Disabled(!on)
+			tvFocusRoom(b, p)
+			u.tvRefocus(b, keys[i])
+			b.OnClick(func() {
+				if moves[i] != nil {
+					moves[i]()
+					u.tvFocusBack(keys[i])
+				}
+			})
+			b.Children(func() {
+				ui.Text(mark).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(ink))
+			})
+		}
+	})
 }

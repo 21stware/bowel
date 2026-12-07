@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // The TV's 活动, 提供商 and 设置 (ui_tv_shell.go): what reads across a room
@@ -39,94 +37,91 @@ func tvPage(key string, body func()) {
 // just went out, side by side; then the desktop's page with every
 // connection.
 func (u *UI) tvActivity(p *pal) {
-	t := u.tick
+	t := u.tick.Get
 	tvPage("tv-activity", func() {
 		// The numbers now, set large in a row, a hairline between them.
 		ui.Row().Style(s.Margin(10, 0, 4, 0), s.Padding(4, 0, 18, 0), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
-			fail := p.ink
-			if t.Failed > 0 {
-				fail = p.signal
-			}
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i, n := range []struct {
-				label, value string
-				col          s.Color
+				label string
+				value func() string
+				col   func() s.Color
 			}{
-				{i18n.T("下载", "Down"), fmtRate(t.Down), p.ink},
-				{i18n.T("上传", "Up"), fmtRate(t.Up), p.ink},
-				{i18n.T("连接", "Connections"), fmt.Sprint(t.Active), p.ink},
-				{i18n.T("失败", "Failed"), fmt.Sprint(t.Failed), fail},
+				{i18n.T("下载", "Down"), func() string { return fmtRate(t().Down) }, nil},
+				{i18n.T("上传", "Up"), func() string { return fmtRate(t().Up) }, nil},
+				{i18n.T("连接", "Connections"), func() string { return fmt.Sprint(t().Active) }, nil},
+				{i18n.T("失败", "Failed"), func() string { return fmt.Sprint(t().Failed) }, func() s.Color {
+					if t().Failed > 0 {
+						return p.signal
+					}
+					return p.ink
+				}},
 			} {
 				cell := ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2), s.Padding(0, 0, 0, 20))
 				if i > 0 {
-					// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-					// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-					cell.BorderWidth(0, 0, 0, 1).BorderColor(p.hair2)
+					cell.Style(s.BorderWidth(0, 0, 0, 1), s.BorderColor(p.hair2))
 				} else {
-					// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-					cell.Padding(0, 0, 0, 2)
+					cell.Style(s.Padding(0, 0, 0, 2))
+				}
+				col := n.col
+				if col == nil {
+					col = func() s.Color { return p.ink }
 				}
 				cell.Children(func() {
 					ui.Text(n.label).Style(s.FontSize(tvSmall), s.TextColor(p.mute), s.NoWrap(true))
-					// TODO(mygo 1.0): .TextColor(n.col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					disp(ui.Text(n.value), p).Style(s.FontSize(32), s.FontWeight(700), s.FontFeatures("tnum"), s.TextColor(n.col), s.NoWrap(true))
+					disp(ui.Text(n.value), p).Style(s.FontSize(32), s.FontWeight(700), s.FontFeatures("tnum"), s.TextColor(col), s.NoWrap(true))
 				})
 			}
 		})
 		ui.Row().Style(s.Gap(tvGap*2), s.Align(s.Start)).Children(func() {
 			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
 				tvSection(p, i18n.T("谁在用", "Who's using it"))
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if len(t.Apps) == 0 {
+				apps := func() []AppRate { a := t().Apps; return a[:min(len(a), 8)] }
+				ui.Show(func() bool { return len(t().Apps) == 0 }, func() {
 					ui.Text(i18n.T("现在没有经过 Bowel 的连接", "No connections go through Bowel now")).Style(s.FontSize(tvBody), s.TextColor(p.mute))
-				}
-				top := int64(1)
-				for _, a := range t.Apps {
-					top = max(top, a.Down+a.Up)
-				}
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				for i, a := range t.Apps {
-					if i == 8 {
-						break
+				})
+				top := func() int64 {
+					top := int64(1)
+					for _, a := range t().Apps {
+						top = max(top, a.Down+a.Up)
 					}
-					rc := p.routeColor(a.Route)
+					return top
+				}
+				ui.ForStore(apps, func(a AppRate) string { return a.App }, func(a *ui.Store[AppRate]) {
+					rc := func() s.Color { return p.routeColor(a.Get().Route) }
 					ui.Column().Style(s.Gap(6), s.Padding(10, 4), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 						ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-							// TODO(mygo 1.0): .Background(rc) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Box().Style(s.Width(10), s.Height(10), s.Radius(3), s.Background(rc), s.NoShrink(true))
-							ui.Text(appName(a.App)).Style(s.FontSize(tvBody), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.Basis(0), s.MinWidth(0))
-							ui.Text(fmtRate(a.Down)).Style(s.FontSize(tvSmall+1), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
+							ui.Text(appName(a.Peek().App)).Style(s.FontSize(tvBody), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.Basis(0), s.MinWidth(0))
+							ui.Text(func() string { return fmtRate(a.Get().Down) }).Style(s.FontSize(tvSmall+1), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
 						})
 						// Its share of what goes through now, in its group's color.
 						ui.Box().Style(s.Height(3), s.Radius(2), s.Background(p.hair2)).Children(func() {
-							// TODO(mygo 1.0): .Background(rc) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .WidthPercent(float32(max(2, 100*(a.Down+a.Up)/top))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.WidthPercent(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							ui.Box().Style(s.Height(3), s.Radius(2), s.Background(rc), s.Width(s.Percent(float32(max(2, 100*(a.Down+a.Up)/top)))))
+							ui.Box().Style(s.Height(3), s.Radius(2), s.Background(rc), s.Width(func() s.Length {
+								v := a.Get()
+								return s.Percent(float32(max(2, 100*(v.Down+v.Up)/top())))
+							}))
 						})
 					})
-				}
+				})
 			})
 			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
 				tvSection(p, i18n.T("刚刚", "Just now"))
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				if len(t.Events) == 0 {
+				ui.Show(func() bool { return len(t().Events) == 0 }, func() {
 					ui.Text(i18n.T("还没有新的连接", "No new connections yet")).Style(s.FontSize(tvBody), s.TextColor(p.mute))
-				}
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-				for i, e := range t.Events {
-					if i == 8 {
-						break
-					}
+				})
+				// Each event as it was: one that is new is a new row.
+				ui.For(func() []Event { e := t().Events; return e[:min(len(e), 8)] }, func(e Event) string {
+					return e.Time.Format(time.RFC3339Nano) + e.Text
+				}, func(e Event) {
 					tvLine(p).Children(func() {
 						ui.Text(e.Time.Format("15:04")).Style(s.FontSize(tvSmall), s.FontFeatures("tnum"), s.TextColor(p.faint), s.NoWrap(true), s.NoShrink(true))
 						col := p.ink
 						if e.Failed {
 							col = p.signal
 						}
-						// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(e.Text).Style(s.FontSize(tvSmall+1), s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.Basis(0), s.MinWidth(0))
 					})
-				}
+				})
 			})
 		})
 		u.tvFullLink(p, i18n.T("全部连接与日志", "All connections and the log"))
@@ -147,50 +142,58 @@ func appName(app string) string {
 // tvProviders is 提供商: each source of nodes, OK updating it; adding one
 // is from a phone, as typing a link with a remote is no way to add it.
 func (u *UI) tvProviders(p *pal) {
-	if len(u.snap.Providers) == 0 {
+	ui.Show(func() bool { return len(u.snap.Get().Providers) == 0 }, func() {
+		tvPage("tv-providers", func() { u.tvEmpty(p) })
+	}, func() {
 		tvPage("tv-providers", func() {
-			u.tvEmpty(p)
-		})
-		return
-	}
-	tvPage("tv-providers", func() {
-		tvSection(p, i18n.T("节点来源", "Node sources"))
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		for _, pv := range u.snap.Providers {
-			pv := pv
-			busy := u.pending("provider:" + pv.ID)
-			say := fmt.Sprintf(i18n.T("%d 个节点", "%d nodes"), pv.Nodes)
-			if !pv.UpdatedAt.IsZero() {
-				say += " · " + fmt.Sprintf(i18n.T("%s更新", "updated %s"), tvAgo(pv.UpdatedAt))
-			}
-			b := u.tvRow("tv-prov:"+pv.ID, p, pv.Name+" · "+i18n.T("更新", "Update"))
-			if !busy && u.app != nil && pv.Kind != "file" {
-				b.OnClick(func() { u.do(func() error { return u.app.updateProvider(bg(), pv.ID) }) })
-			}
+			tvSection(p, i18n.T("节点来源", "Node sources"))
+			ui.ForStore(func() []ProviderView { return u.snap.Get().Providers }, func(pv ProviderView) string { return pv.ID }, func(pv *ui.Store[ProviderView]) {
+				u.tvProviderRow(p, pv)
+			})
+			b := u.tvRow("tv-prov-add", p, i18n.T("从手机发送链接", "Send a link from a phone")).OnClick(func() { u.tvOpenFrom("tv-prov-add", false) })
 			b.Children(func() {
+				ui.Text("+").Style(s.FontSize(26), s.FontWeight(300), s.TextColor(p.ink2), s.NoShrink(true), s.Width(22))
 				ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
-					p.word(pv.Name).Style(s.FontSize(tvBody+1), s.FontWeight(700), s.TextColor(p.ink), s.SingleLine(true), s.Ellipsis("…"))
-					col := p.mute
-					if pv.Error != "" {
-						say, col = pv.Error, p.signal
-					}
-					// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Text(say).Style(s.FontSize(tvSmall), s.TextColor(col), s.SingleLine(true), s.Ellipsis("…"))
+					p.word(i18n.T("从手机发送链接", "Send a link from a phone")).Style(s.FontSize(tvBody+1), s.FontWeight(700), s.TextColor(p.ink))
+					ui.Text(i18n.T("手机扫码后粘贴，不用在这里输入", "Paste it on a phone instead of typing it here")).Style(s.FontSize(tvSmall), s.TextColor(p.mute))
 				})
-				if pv.Kind != "file" {
-					shimmer(ui.Text(i18n.T("更新", "Update")).Style(s.FontSize(tvSmall+1), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true)), busy, p)
-				}
 			})
-		}
-		b := u.tvRow("tv-prov-add", p, i18n.T("从手机发送链接", "Send a link from a phone")).OnClick(func() { u.tvOpenFrom("tv-prov-add", false) })
-		b.Children(func() {
-			ui.Text("+").Style(s.FontSize(26), s.FontWeight(300), s.TextColor(p.ink2), s.NoShrink(true), s.Width(22))
-			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
-				p.word(i18n.T("从手机发送链接", "Send a link from a phone")).Style(s.FontSize(tvBody+1), s.FontWeight(700), s.TextColor(p.ink))
-				ui.Text(i18n.T("手机扫码后粘贴，不用在这里输入", "Paste it on a phone instead of typing it here")).Style(s.FontSize(tvSmall), s.TextColor(p.mute))
-			})
+			u.tvFullLink(p, i18n.T("管理提供商", "Manage providers"))
 		})
-		u.tvFullLink(p, i18n.T("管理提供商", "Manage providers"))
+	})
+}
+
+// tvProviderRow is a provider's row: its name, its nodes and when it was
+// updated, or what went wrong; OK updates it, unless it is a file's.
+func (u *UI) tvProviderRow(p *pal, pv *ui.Store[ProviderView]) {
+	id := pv.Peek().ID
+	busy := func() bool { return u.pending("provider:" + id) }
+	b := u.tvRow("tv-prov:"+id, p, "").Label(func() string { return pv.Get().Name + " · " + i18n.T("更新", "Update") }).OnClick(func() {
+		if u.app == nil || pv.Peek().Kind == "file" || ui.Untrack(busy) {
+			return
+		}
+		u.do(func() error { return u.app.updateProvider(bg(), id) })
+	})
+	say := func() (string, s.Color) {
+		v := pv.Get()
+		if v.Error != "" {
+			return v.Error, p.signal
+		}
+		say := fmt.Sprintf(i18n.T("%d 个节点", "%d nodes"), v.Nodes)
+		if !v.UpdatedAt.IsZero() {
+			say += " · " + fmt.Sprintf(i18n.T("%s更新", "updated %s"), tvAgo(v.UpdatedAt))
+		}
+		return say, p.mute
+	}
+	b.Children(func() {
+		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
+			p.wordOf(func() string { return pv.Get().Name }).Style(s.FontSize(tvBody+1), s.FontWeight(700), s.TextColor(p.ink), s.SingleLine(true), s.Ellipsis("…"))
+			ui.Text(func() string { t, _ := say(); return t }).Style(s.FontSize(tvSmall), s.SingleLine(true), s.Ellipsis("…"),
+				s.TextColor(func() s.Color { _, c := say(); return c }))
+		})
+		ui.Show(func() bool { return pv.Get().Kind != "file" }, func() {
+			tvShimmer(ui.Text(i18n.T("更新", "Update")).Style(s.FontSize(tvSmall+1), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true)), busy)
+		})
 	})
 }
 
@@ -214,7 +217,6 @@ func tvAgo(t time.Time) string {
 // takes typing is done there; the switches a TV needs; then the desktop's
 // settings, every one of them.
 func (u *UI) tvSettings(p *pal) {
-	t := u.snap.Takeover
 	tvPage("tv-settings", func() {
 		tvSection(p, i18n.T("手机", "Phone"))
 		open := i18n.T("打开", "Open")
@@ -227,11 +229,12 @@ func (u *UI) tvSettings(p *pal) {
 			ui.Text(open).Style(s.FontSize(tvSmall+1), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
 		})
 		tvSection(p, i18n.T("网络", "Network"))
-		tun := t.On && t.Tun.Wanted
-		status, _ := u.tunStatus()
-		u.tvSwitchRow(p, "tv-set-tun", "TUN", status, tun, u.pending("entry:tun"), func(on bool) error { return u.app.setTun(on) })
-		u.tvSwitchRow(p, "tv-set-lan", i18n.T("共享给局域网", "Share with LAN"),
-			i18n.T("同一网络的设备可以把代理设成这台电视", "Devices on the same network may use this TV as their proxy"), t.Lan, false,
+		u.tvSwitchRow(p, "tv-set-tun", "TUN", func() string { st, _ := u.tunStatus(); return st },
+			func() bool { t := u.snap.Get().Takeover; return t.On && t.Tun.Wanted },
+			func() bool { return u.pending("entry:tun") }, func(on bool) error { return u.app.setTun(on) })
+		lan := i18n.T("同一网络的设备可以把代理设成这台电视", "Devices on the same network may use this TV as their proxy")
+		u.tvSwitchRow(p, "tv-set-lan", i18n.T("共享给局域网", "Share with LAN"), func() string { return lan },
+			func() bool { return u.snap.Get().Takeover.Lan }, func() bool { return false },
 			func(on bool) error { return u.app.setLan(on) })
 		u.tvLook(p) // ui_tv_look.go
 		u.tvNearby(p)
@@ -241,36 +244,39 @@ func (u *UI) tvSettings(p *pal) {
 		tvSection(p, i18n.T("关于", "About"))
 		ui.Row().Style(s.MinHeight(64), s.Padding(10, 22), s.Gap(16), s.Align(s.Center)).Children(func() {
 			ui.Text("Bowel").Style(s.FontSize(tvBody+1), s.FontWeight(700), s.TextColor(p.ink), s.Grow(1))
-			ui.Text(u.snap.Version).Style(s.FontSize(tvSmall+1), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
+			ui.Text(func() string { return u.snap.Get().Version }).Style(s.FontSize(tvSmall+1), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
 		})
 	})
 }
 
-// tvSwitchRow is a setting that is on or off: the whole row turns it.
-func (u *UI) tvSwitchRow(p *pal, key, label, sub string, on, busy bool, set func(bool) error) {
-	b := u.tvRow(key, p, label).Role(ui.RoleSwitch).Checked(on)
-	if !busy && u.app != nil {
-		b.OnClick(func() {
-			next := !on
-			u.do(func() error { return set(next) })
-		})
-	}
+// tvSwitchRow is a setting that is on or off: the whole row turns it. Its
+// words, whether it is on and whether it is being applied are followed.
+func (u *UI) tvSwitchRow(p *pal, key, label string, sub func() string, on, busy func() bool, set func(bool) error) {
+	b := u.tvRow(key, p, label).Role(ui.RoleSwitch).Checked(on).OnClick(func() {
+		if u.app == nil || ui.Untrack(busy) {
+			return
+		}
+		next := !ui.Untrack(on)
+		u.do(func() error { return set(next) })
+	})
 	b.Children(func() {
 		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
 			p.word(label).Style(s.FontSize(tvBody+1), s.FontWeight(700), s.TextColor(p.ink))
-			shimmer(ui.Text(sub).Style(s.FontSize(tvSmall), s.TextColor(p.mute), s.SingleLine(true), s.Ellipsis("…")), busy, p)
+			tvShimmer(ui.Text(sub).Style(s.FontSize(tvSmall), s.TextColor(p.mute), s.SingleLine(true), s.Ellipsis("…")), busy)
 		})
-		word := i18n.T("关", "Off")
-		if on {
-			word = i18n.T("开", "On")
-		}
-		ui.Text(word).Style(s.FontSize(tvSmall+1), s.FontWeight(700), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
+		ui.Text(func() string {
+			if on() {
+				return i18n.T("开", "On")
+			}
+			return i18n.T("关", "Off")
+		}).Style(s.FontSize(tvSmall+1), s.FontWeight(700), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
 		// Bowel's switch, as the phone's switch rows draw it.
-		pos := float32(0)
-		if on {
-			pos = 1
-		}
-		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-		tvSwitchFace(ui.Box().Key("knob").Style(s.Width(54), s.Height(32), s.NoShrink(true)).AccessHidden(true), p, b.Animate("knob", pos, 160*time.Millisecond))
+		knob := ui.AnimateTo(func() float32 {
+			if on() {
+				return 1
+			}
+			return 0
+		}, ui.Animation{Duration: 160 * time.Millisecond})
+		tvSwitchFace(ui.Box().Key("knob").Style(s.Width(54), s.Height(32), s.NoShrink(true)).AccessHidden(true), p, knob.Get)
 	})
 }

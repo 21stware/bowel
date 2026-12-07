@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // 全部设置 on a TV: every section of the settings, in the TV's own manner
@@ -15,7 +13,6 @@ package main
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -42,20 +39,21 @@ type tvChoice struct {
 
 // tvSettingsAll is 全部设置: the sections' list, or the section open.
 func (u *UI) tvSettingsAll(p *pal) {
-	c := ui.Current()
 	s := u.tvs()
-	if s.setSec != "" && sectionByID(s.setSec).id != "" {
-		u.tvSettingsSection(p, sectionByID(s.setSec))
-		return
-	}
-	s.setSec = ""
-	for _, m := range u.set.toasts {
-		c.Toast(m)
-	}
-	u.set.toasts = nil
+	ui.DynamicOn(s.setSec.Get, func(id string) {
+		if id != "" && sectionByID(id).id != "" {
+			u.tvSettingsSection(p, sectionByID(id))
+			return
+		}
+		u.tvSettingsList(p)
+	})
+}
+
+// tvSettingsList is 全部设置's sections, under their groups.
+func (u *UI) tvSettingsList(p *pal) {
+	s := u.tvs()
 	tvPage("tv-set-all", func() {
 		first := true
-		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, g := range settingsGroups {
 			secs := groupSections(g.ids)
 			if len(secs) == 0 {
@@ -70,20 +68,21 @@ func (u *UI) tvSettingsAll(p *pal) {
 				id := sec.id
 				key := "tv-sec:" + id
 				b := u.tvRow(key, p, sec.name()).OnClick(func() {
-					s.setSec, u.set.section, u.set.lit = id, id, nil
+					u.set.lit = nil
+					s.setSec.Set(id)
 				})
 				if first && s.refocus == "" {
 					// Come in from 设置: the focus on the first section.
 					b.AutoFocus()
 				}
 				first = false
-				val := u.phoneSectionValue(id)
+				val := func() string { return u.phoneSectionValue(id) }
 				b.Children(func() {
 					ui.Icon(sec.icon).Style(style.Width(24), style.Height(24), style.NoShrink(true), style.TextColor(p.ink2))
 					p.word(sec.name()).Style(style.FontSize(tvBody+1), style.FontWeight(700), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
-					if val != "" {
+					ui.Show(func() bool { return val() != "" }, func() {
 						ui.Text(val).Style(style.FontSize(tvSmall+1), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MaxWidth(style.Percent(40)))
-					}
+					})
 					ui.Text("›").Style(style.FontSize(26), style.FontWeight(300), style.TextColor(p.mute), style.NoShrink(true))
 				})
 			}
@@ -94,12 +93,7 @@ func (u *UI) tvSettingsAll(p *pal) {
 // tvSettingsSection is one section as a TV page: a way back with its name,
 // then its options in the TV's measures.
 func (u *UI) tvSettingsSection(p *pal, sec settingsSection) {
-	c := ui.Current()
 	s := u.tvs()
-	for _, m := range u.set.toasts {
-		c.Toast(m)
-	}
-	u.set.toasts = nil
 	tvPage("tv-sec-page:"+sec.id, func() {
 		ui.Row().Style(style.Gap(16), style.Align(style.Center), style.Margin(10, 0, 6, 0)).Children(func() {
 			back := ui.ButtonBase().Key("tv-sec-back").Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 18), style.Gap(8), style.Radius(24), style.Align(style.Center), style.Background(p.card)).Label(i18n.T("返回全部设置", "Back to all settings")).OnClick(u.tvBack)
@@ -112,15 +106,14 @@ func (u *UI) tvSettingsSection(p *pal, sec settingsSection) {
 				p.word(i18n.T("全部设置", "All settings")).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
 			})
 			disp(ui.Text(sec.name()), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if busy := u.pending("settings"); busy {
-				shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(tvSmall), style.FontWeight(500), style.TextColor(p.mute)), busy, p)
-			}
+			ui.Show(func() bool { return u.pending("settings") }, func() {
+				shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(tvSmall), style.FontWeight(500), style.TextColor(p.mute)), true, p)
+			})
 		})
 		optTV, optTVUI = true, u
 		optLit = u.set.lighting(sec.id)
 		defer func() { optTV, optTVUI, optLit = false, nil, nil }()
-		ui.Column().Children(func() { sec.body(u, p, u.shownSettings()) })
+		ui.Column().Children(func() { sec.body(u, ui.Current(), p, ui.Untrack(u.shownSettings)) })
 	})
 }
 
@@ -128,9 +121,6 @@ func (u *UI) tvSettingsSection(p *pal, sec settingsSection) {
 // at the right, where the remote's focus lands.
 func tvOptRow(p *pal, title, desc string, control func()) {
 	sc := optTVScale
-	// TODO(mygo 1.0): .Gap(sc.gap) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Gap(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Padding(sc.padY) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .MinHeight(sc.rowH) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MinHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Gap(sc.gap), style.Padding(sc.padY, 22), style.MinHeight(sc.rowH), style.Margin(0, 0, 10, 0), style.Radius(p.r(tvCardR)), style.Background(p.card), style.Align(style.Center)).Children(func() {
 		optLabel(p, title, desc).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		ui.Row().Style(style.NoShrink(true), style.Gap(10), style.Align(style.Center), style.MaxWidth(style.Percent(60))).Children(control)
@@ -140,7 +130,6 @@ func tvOptRow(p *pal, title, desc string, control func()) {
 // tvOptWide is optWide on a TV: a card, its words over its control.
 func tvOptWide(p *pal, title, desc string, control func()) {
 	sc := optTVScale
-	// TODO(mygo 1.0): .Padding(sc.padY + 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(style.Gap(10), style.Padding(sc.padY+2, 22), style.Margin(0, 0, 10, 0), style.Radius(p.r(tvCardR)), style.Background(p.card)).Children(func() {
 		optLabel(p, title, desc)
 		ui.Row().Children(control)
@@ -148,24 +137,34 @@ func tvOptWide(p *pal, title, desc string, control func()) {
 }
 
 // tvChoiceBtn is a choice on a TV: the value chosen and a ›, which OK
-// opens as a list (tvChoicePanel). set takes the index picked.
-func (u *UI) tvChoiceBtn(p *pal, key, title string, labels []string, sel int, set func(int)) ui.Element {
-	cur := ""
-	if sel >= 0 && sel < len(labels) {
-		cur = labels[sel]
+// opens as a list (tvChoicePanel). sel is the index chosen, a value or a
+// binding; set takes the index picked. Given a value, the button shows
+// what was picked since.
+func (u *UI) tvChoiceBtn[S int | func() int](p *pal, key, title string, labels []string, sel S, set func(int)) ui.Element {
+	at, follows := any(sel).(func() int)
+	if !follows {
+		picked := ui.NewSignal(any(sel).(int))
+		at = picked.Get
+		was := set
+		set = func(i int) {
+			picked.Set(i)
+			was(i)
+		}
 	}
-	b := ui.ButtonBase().Key("tv-choice:"+key).Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 14, 0, 20), style.Gap(10), style.Radius(24), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(p.hair), style.Shrink(1), style.MinWidth(0)).Label(title + ", " + cur)
+	cur := func() string {
+		if i := at(); i >= 0 && i < len(labels) {
+			return labels[i]
+		}
+		return ""
+	}
+	b := ui.ButtonBase().Key("tv-choice:"+key).Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 14, 0, 20), style.Gap(10), style.Radius(24), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(p.hair), style.Shrink(1), style.MinWidth(0)).
+		Label(func() string { return title + ", " + cur() })
 	tvFocusRoom(b, p)
 	u.tvRefocus(b, "tv-choice:"+key)
-	// The open list picks by this frame's choice, as tvEditBtn's panel
-	// draws this frame's field: the value may have changed since it opened.
-	if ch := u.tvs().choice; ch != nil && ch.key == key {
-		ch.labels, ch.sel, ch.set = labels, sel, set
-	}
 	b.OnClick(func() {
-		u.tvs().choice = &tvChoice{key: key, title: title, labels: labels, sel: sel, set: set}
+		u.tvs().choice.Set(&tvChoice{key: key, title: title, labels: labels, sel: ui.Untrack(at), set: set})
 	}).Children(func() {
-		p.word(cur).Style(style.FontSize(optTVScale.value), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+		p.wordOf(cur).Style(style.FontSize(optTVScale.value), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 		ui.Text("›").Style(style.FontSize(24), style.FontWeight(300), style.TextColor(p.mute), style.NoShrink(true))
 	})
 	return b
@@ -175,38 +174,29 @@ func (u *UI) tvChoiceBtn(p *pal, key, title string, labels []string, sel int, se
 // the one chosen first in the focus, OK picks and closes, back closes.
 func (u *UI) tvChoicePanel(p *pal) {
 	s := u.tvs()
-	ch := s.choice
-	if ch == nil {
-		return
-	}
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-	ui.Box().Key("tv-choice-scrim").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, .55))).Modal().
-		Transition(ui.ElementTransition{Enter: &ui.Motion{}, Exit: &ui.Motion{}, Duration: 160 * time.Millisecond}).Children(func() {
-		escAway(u.tvBack) // the window's back is not heard past a modal's edge
-		ui.Column().Key("tv-choice").Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Right(0), style.Width(480), style.Background(p.paper), style.BorderColor(p.hair2), style.Padding(tvTop+8, tvX, tvTop, tvX-4), style.BorderWidth(0, 0, 0, 1)).
-			Transition(ui.ElementTransition{Enter: &ui.Motion{X: 80, Opacity: 1}, Exit: &ui.Motion{X: 80, Opacity: 1}, Animation: &ui.Snappy}).Children(func() {
+	tvSheet(p, "tv-choice", 480, func() bool { return s.choice.Get() != nil }, u.tvBack, func() {
+		ui.DynamicOn(s.choice.Get, func(ch *tvChoice) {
+			if ch == nil {
+				return
+			}
 			disp(ui.Text(ch.title), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink), style.NoShrink(true))
 			ui.Text(i18n.T("按确认键选择，按返回键关闭", "OK picks, back closes")).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.Margin(2, 0, 14, 0), style.NoShrink(true))
 			ui.ScrollView().Key("tv-choice-list").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Margin(0, -12), style.Padding(0, 12)).Children(func() {
-				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for i, l := range ch.labels {
 					on := i == ch.sel
 					b := ui.ButtonBase().Key(fmt.Sprintf("tv-opt:%d", i)).Style(style.Direction(style.Horizontal), style.MinHeight(58), style.Padding(8, 18), style.Gap(14), style.Radius(p.r(12)), style.Align(style.Center), style.Margin(0, 0, 6, 0)).Label(l).Role(ui.RoleRadio).Checked(on).OnClick(func() {
-						s.choice, s.refocus = nil, "tv-choice:"+ch.key
+						s.choice.Set(nil)
+						u.tvFocusBack("tv-choice:" + ch.key)
 						if !on {
 							ch.set(i)
 						}
 					})
 					if on {
-						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-						b.Background(p.card).AutoFocus()
+						b.Style(style.Background(p.card)).AutoFocus()
 					}
 					tvFocusRoom(b, p)
 					b.Children(func() {
-						// TODO(mygo 1.0): .FontWeight(map[bool]int{true: 700, false: 500}[on]) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						p.word(l).Style(style.FontSize(tvBody+1), style.FontWeight(style.Weight(map[bool]int{true: 700, false: 500}[on])), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0))
+						p.word(l).Style(style.FontSize(tvBody+1), style.FontWeight(tvWeight(on)), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0))
 						if on {
 							ui.Box().Style(style.Width(10), style.Height(10), style.Radius(5), style.Background(p.accentLine), style.NoShrink(true))
 						}
@@ -232,33 +222,40 @@ var optTVField bool
 // optSecret are the text options whose value a TV's row does not show.
 var optSecret = map[string]bool{"secret": true, "tn-key": true}
 
-// tvEditBtn is a text or list option on a TV's row: its value, and a ›;
-// OK opens it in the panel (tvEditPanel). On the row, rather than the
-// field itself, so that back leaves the page in one press and the arrows
-// never stop in a field the remote cannot type into.
-func (u *UI) tvEditBtn(p *pal, key, title, value string, draw func(c *ui.Context, p *pal)) ui.Element {
-	shown, col := value, p.ink
-	switch {
-	case optSecret[key] && value != "":
-		shown = "••••••"
-	case value == "":
-		shown, col = i18n.T("未填写", "Not set"), p.mute
+// tvEditBtn is a text or list option on a TV's row: its value, a value or
+// a binding, and a ›; OK opens it in the panel (tvEditPanel). On the row,
+// rather than the field itself, so that back leaves the page in one press
+// and the arrows never stop in a field the remote cannot type into.
+func (u *UI) tvEditBtn[V string | func() string](p *pal, key, title string, value V, draw func(c *ui.Context, p *pal)) ui.Element {
+	val, follows := any(value).(func() string)
+	if !follows {
+		v := any(value).(string)
+		val = func() string { return v }
 	}
-	b := ui.ButtonBase().Key("tv-edit:"+key).Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 14, 0, 20), style.Gap(10), style.Radius(24), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(p.hair), style.Shrink(1), style.MinWidth(0)).Label(title + ", " + shown)
+	shown := func() string {
+		switch v := val(); {
+		case optSecret[key] && v != "":
+			return "••••••"
+		case v == "":
+			return i18n.T("未填写", "Not set")
+		default:
+			return v
+		}
+	}
+	b := ui.ButtonBase().Key("tv-edit:"+key).Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 14, 0, 20), style.Gap(10), style.Radius(24), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(p.hair), style.Shrink(1), style.MinWidth(0)).
+		Label(func() string { return title + ", " + shown() })
 	tvFocusRoom(b, p)
 	u.tvRefocus(b, "tv-edit:"+key)
-	// The open panel draws this frame's field, not the one it opened
-	// with: that one holds the value saved then, and would take each
-	// entry after the first back to it. The page is drawn before the
-	// panel (tvView), so the panel draws it the same frame.
-	if e := u.tvs().edit; e != nil && e.key == key {
-		e.draw = draw
-	}
 	b.OnClick(func() {
-		u.tvs().edit = &tvEdit{key: key, title: title, draw: draw}
+		u.tvs().edit.Set(&tvEdit{key: key, title: title, draw: draw})
 	}).Children(func() {
-		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		p.word(shown).Style(style.FontSize(optTVScale.value), style.FontWeight(600), style.Font("SF Mono, Menlo"), style.TextColor(col), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+		p.wordOf(shown).Style(style.FontSize(optTVScale.value), style.FontWeight(600), style.Font("SF Mono, Menlo"), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0),
+			style.TextColor(func() style.Color {
+				if val() == "" {
+					return p.mute
+				}
+				return p.ink
+			}))
 		ui.Text("›").Style(style.FontSize(24), style.FontWeight(300), style.TextColor(p.mute), style.NoShrink(true))
 	})
 	return b
@@ -268,7 +265,7 @@ func (u *UI) tvEditBtn(p *pal, key, title, value string, draw func(c *ui.Context
 // field would.
 func (u *UI) tvEditClose() {
 	s := u.tvs()
-	e := s.edit
+	e := s.edit.Peek()
 	if e == nil {
 		return
 	}
@@ -277,40 +274,36 @@ func (u *UI) tvEditClose() {
 		f.keep = nil
 		keep()
 	}
-	s.refocus, s.edit = "tv-edit:"+e.key, nil
+	s.edit.Set(nil)
+	u.tvFocusBack("tv-edit:" + e.key)
 }
 
 // tvEditPanel is the open text or list option, at the right over the
 // page: its name, the field, and 完成.
 func (u *UI) tvEditPanel(p *pal) {
 	s := u.tvs()
-	e := s.edit
-	if e == nil {
-		return
-	}
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-	ui.Box().Key("tv-edit-scrim").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, .55))).Modal().
-		Transition(ui.ElementTransition{Enter: &ui.Motion{}, Exit: &ui.Motion{}, Duration: 160 * time.Millisecond}).Children(func() {
-		escAway(u.tvBack)
-		ui.Column().Key("tv-edit").Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Right(0), style.Width(560), style.Background(p.paper), style.Gap(14), style.BorderColor(p.hair2), style.Padding(tvTop+8, tvX, tvTop, tvX-4), style.BorderWidth(0, 0, 0, 1)).
-			Transition(ui.ElementTransition{Enter: &ui.Motion{X: 80, Opacity: 1}, Exit: &ui.Motion{X: 80, Opacity: 1}, Animation: &ui.Snappy}).Children(func() {
-			disp(ui.Text(e.title), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink), style.NoShrink(true))
-			ui.Text(i18n.T("按确认键输入，按返回键关闭；改动在离开输入框时保存", "OK to type, back to close; a change is kept as you leave the field")).
-				Style(style.FontSize(tvSmall), style.LineHeight(1.4), style.TextColor(p.mute), style.NoShrink(true))
-			ui.Row().Key("tv-edit-field").Style(style.Margin(8, 0, 0, 0)).Children(func() {
-				optTV, optTVField = true, true
-				defer func() { optTV, optTVField = false, false }()
-				e.draw(p)
-			})
-			ui.Spacer()
-			ui.Row().Children(func() {
+	tvSheet(p, "tv-edit", 560, func() bool { return s.edit.Get() != nil }, u.tvBack, func() {
+		ui.DynamicOn(s.edit.Get, func(e *tvEdit) {
+			if e == nil {
+				return
+			}
+			ui.Column().Style(style.Grow(1), style.Gap(14)).Children(func() {
+				disp(ui.Text(e.title), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink), style.NoShrink(true))
+				ui.Text(i18n.T("按确认键输入，按返回键关闭；改动在离开输入框时保存", "OK to type, back to close; a change is kept as you leave the field")).
+					Style(style.FontSize(tvSmall), style.LineHeight(1.4), style.TextColor(p.mute), style.NoShrink(true))
+				ui.Row().Key("tv-edit-field").Style(style.Margin(8, 0, 0, 0)).Children(func() {
+					optTV, optTVField, optTVUI = true, true, u
+					defer func() { optTV, optTVField, optTVUI = false, false, nil }()
+					e.draw(ui.Current(), p)
+				})
 				ui.Spacer()
-				b := ui.ButtonBase().Key("tv-edit-done").Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 28), style.Radius(24), style.Align(style.Center), style.Background(p.card)).Label(i18n.T("完成", "Done")).OnClick(u.tvEditClose)
-				tvFocusRoom(b, p)
-				b.Children(func() {
-					p.word(i18n.T("完成", "Done")).Style(style.FontSize(tvBody-1), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
+				ui.Row().Children(func() {
+					ui.Spacer()
+					b := ui.ButtonBase().Key("tv-edit-done").Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 28), style.Radius(24), style.Align(style.Center), style.Background(p.card)).Label(i18n.T("完成", "Done")).OnClick(u.tvEditClose)
+					tvFocusRoom(b, p)
+					b.Children(func() {
+						p.word(i18n.T("完成", "Done")).Style(style.FontSize(tvBody-1), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
+					})
 				})
 			})
 		})

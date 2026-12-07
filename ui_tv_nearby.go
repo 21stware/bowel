@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // 附近的 Bowel on a TV, for a remote: in 设置, the Bowels found on the
@@ -12,7 +10,6 @@ package main
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -23,79 +20,72 @@ import (
 	"github.com/oboo/moho/internal/qr"
 )
 
+// The state of 附近的 Bowel the TV reads, kept by ui_nearby.go: the TV's
+// pages read it only through these, followed where that file keeps it in
+// signals.
+func (u *UI) tvNearFound() []nearby.Device  { return u.near.found }
+func (u *UI) tvNearSearching() bool         { return u.near.searching }
+func (u *UI) tvNearSending() *nearby.Device { return u.near.sending }
+
+// tvNearAsk is the offer waiting here, nil while none does.
+func (u *UI) tvNearAsk() *nearbyAsk {
+	if u.near.ask.reply == nil {
+		return nil
+	}
+	return &u.near.ask
+}
+
+// tvNearAnswer answers the offer waiting here, once.
+func (u *UI) tvNearAnswer(a nearby.Answer) {
+	k := &u.near.ask
+	reply := k.reply
+	if reply == nil {
+		return
+	}
+	*k = nearbyAsk{}
+	reply <- a
+}
+
 // tvNearby is 设置's part for 附近的 Bowel.
 func (u *UI) tvNearby(p *pal) {
-	n := &u.near
-	if !n.searched {
+	if !u.near.searched {
 		u.nearbySearch()
 	}
 	tvSection(p, i18n.T("附近的 Bowel", "Nearby Bowels"))
 	ui.Text(i18n.T("把这台电视的配置发给同一个网络里的 Bowel，对方确认后接收。", "Send this TV's configuration to a Bowel on the same network; it's taken once they confirm.")).
 		Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.Margin(0, 0, 12, 4))
-	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	for _, d := range n.found {
-		d := d
-		key := "tv-near:" + d.ID
-		waiting := n.sending != nil && n.sending.ID == d.ID
-		label := d.Name + " · " + i18n.T("发送配置", "Send configuration")
-		if waiting {
-			label = d.Name + " · " + i18n.T("取消发送", "Cancel")
-		}
-		b := u.tvRow(key, p, label)
-		switch {
-		case waiting:
-			b.OnClick(func() {
-				if n.cancel != nil {
-					n.cancel()
-				}
-			})
-		case n.sending == nil:
-			b.OnClick(func() { u.nearbySendTo(d, nearby.ViaList) })
-		}
-		b.Children(func() {
-			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-				p.word(d.Name).Style(style.FontSize(tvBody+1), style.FontWeight(700), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"))
-				sub := nearbyKindWord(d.Kind) + " · " + d.Addr
-				if waiting {
-					sub = i18n.T("已发送，等对方确认 · 按确定取消", "Sent, waiting for them to confirm · OK cancels")
-				}
-				shimmer(ui.Text(sub).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…")), waiting, p)
-			})
-			word, col := i18n.T("发送", "Send"), p.ink2
-			if n.sending != nil && !waiting {
-				col = p.faint
-			}
-			if waiting {
-				word = i18n.T("取消", "Cancel")
-			}
-			// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Text(word).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.TextColor(col), style.NoWrap(true), style.NoShrink(true))
-		})
-	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if len(n.found) == 0 {
-		say := i18n.T("没有找到。对方要开着 Bowel，并连在同一个网络。", "None found. The other device needs Bowel open, on the same network.")
-		if n.searching {
-			say = i18n.T("正在搜索…", "Searching…")
-		}
+	ui.For(u.tvNearFound, func(d nearby.Device) string { return d.ID }, func(d nearby.Device) {
+		u.tvNearRow(p, d)
+	})
+	searching := u.tvNearSearching
+	ui.Show(func() bool { return len(u.tvNearFound()) == 0 }, func() {
 		tvLine(p).Style(style.Margin(0, 0, 10, 0)).Children(func() {
-			shimmer(ui.Text(say).Style(style.FontSize(tvSmall+1), style.TextColor(p.mute)), n.searching, p)
+			say := func() string {
+				if searching() {
+					return i18n.T("正在搜索…", "Searching…")
+				}
+				return i18n.T("没有找到。对方要开着 Bowel，并连在同一个网络。", "None found. The other device needs Bowel open, on the same network.")
+			}
+			tvShimmer(ui.Text(say).Style(style.FontSize(tvSmall+1), style.TextColor(p.mute)), searching)
 		})
+	})
+	again := func() string {
+		if searching() {
+			return i18n.T("搜索中…", "Searching…")
+		}
+		return i18n.T("重新搜索", "Search again")
 	}
-	again := i18n.T("重新搜索", "Search again")
-	if n.searching {
-		again = i18n.T("搜索中…", "Searching…")
-	}
-	b := u.tvRow("tv-near-search", p, again).OnClick(u.nearbySearch)
+	b := u.tvRow("tv-near-search", p, "").Label(again).OnClick(u.nearbySearch)
 	b.Children(func() {
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-			shimmer(p.word(again).Style(style.FontSize(tvBody+1), style.FontWeight(700), style.TextColor(p.ink)), n.searching, p)
+			tvShimmer(p.wordOf(again).Style(style.FontSize(tvBody+1), style.FontWeight(700), style.TextColor(p.ink)), searching)
 			ui.Text(i18n.T("没找到时，在全部设置 › 附近的 Bowel 里可以直接填对方的地址", "Not listed? All settings › Nearby takes its address")).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
 		})
 	})
 	b = u.tvRow("tv-near-code", p, i18n.T("扫码发给这台电视", "Scan to send to this TV")).OnClick(func() {
 		s := u.tvs()
-		s.nearCode, s.nearFrom = true, "tv-near-code"
+		s.nearFrom = "tv-near-code"
+		s.nearCode.Set(true)
 	})
 	b.Children(func() {
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
@@ -106,37 +96,82 @@ func (u *UI) tvNearby(p *pal) {
 	})
 	tvLine(p).Style(style.Margin(0, 0, 10, 0)).Children(func() {
 		ui.Text(i18n.T("这台电视的名字", "This TV's name")).Style(style.FontSize(tvSmall+1), style.TextColor(p.mute), style.Grow(1))
-		name := u.shownSettings().Nearby.Name
-		if name == "" {
-			name = computerName()
+		ui.Text(func() string {
+			if name := u.shownSettings().Nearby.Name; name != "" {
+				return name
+			}
+			return computerName()
+		}).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+	})
+}
+
+// tvNearRow is Bowel d found nearby: OK sends it this configuration, or
+// withdraws the offer waiting on it.
+func (u *UI) tvNearRow(p *pal, d nearby.Device) {
+	waiting := func() bool { s := u.tvNearSending(); return s != nil && s.ID == d.ID }
+	other := func() bool { return u.tvNearSending() != nil && !waiting() }
+	b := u.tvRow("tv-near:"+d.ID, p, "").Label(func() string {
+		if waiting() {
+			return d.Name + " · " + i18n.T("取消发送", "Cancel")
 		}
-		ui.Text(name).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+		return d.Name + " · " + i18n.T("发送配置", "Send configuration")
+	}).OnClick(func() {
+		switch {
+		case ui.Untrack(waiting):
+			if u.near.cancel != nil {
+				u.near.cancel()
+			}
+		case ui.Untrack(u.tvNearSending) == nil:
+			u.nearbySendTo(d, nearby.ViaList)
+		}
+	})
+	b.Children(func() {
+		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
+			p.word(d.Name).Style(style.FontSize(tvBody+1), style.FontWeight(700), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"))
+			sub := func() string {
+				if waiting() {
+					return i18n.T("已发送，等对方确认 · 按确定取消", "Sent, waiting for them to confirm · OK cancels")
+				}
+				return nearbyKindWord(d.Kind) + " · " + d.Addr
+			}
+			tvShimmer(ui.Text(sub).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…")), waiting)
+		})
+		ui.Text(func() string {
+			if waiting() {
+				return i18n.T("取消", "Cancel")
+			}
+			return i18n.T("发送", "Send")
+		}).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.NoWrap(true), style.NoShrink(true), style.TextColor(func() style.Color {
+			if other() {
+				return p.faint
+			}
+			return p.ink2
+		}))
 	})
 }
 
 // tvNearbyCode is the code a phone scans to send here, over the page.
 func (u *UI) tvNearbyCode(p *pal) {
 	s := u.tvs()
-	if !s.nearCode {
-		return
+	shut := func() {
+		s.nearCode.Set(false)
+		u.tvFocusBack(s.nearFrom)
 	}
-	shut := func() { s.nearCode, s.refocus = false, s.nearFrom }
-	n := &u.near
-	link := nearbyLink()
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if link != n.qrLink {
-		n.qrLink, n.qrBmp = link, nil
-		if link != "" {
-			if code, err := qr.Encode(link); err == nil {
-				n.qrBmp = ui.NewBitmap(code).Pixelated()
+	tvDialog(p, "tv-near-code-box", s.nearCode.Get, shut, func() {
+		// Made as it opens, for the link then.
+		n := &u.near
+		link := nearbyLink()
+		if link != n.qrLink {
+			n.qrLink, n.qrBmp = link, nil
+			if link != "" {
+				if code, err := qr.Encode(link); err == nil {
+					n.qrBmp = ui.NewBitmap(code).Pixelated()
+				}
 			}
 		}
-	}
-	tvDialog(p, "tv-near-code-box", shut, func() {
 		ui.Row().Style(style.Gap(30), style.Align(style.Center)).Children(func() {
 			// Black on white in either skin, as scanners expect.
 			ui.Box().Style(style.Width(260), style.Height(260), style.NoShrink(true), style.Padding(12), style.Radius(p.r(16)), style.Background(style.Hex("#ffffff"))).Children(func() {
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if n.qrBmp != nil {
 					ui.Image(n.qrBmp).Style(style.Width(style.Fill), style.Height(style.Fill)).Label(i18n.T("二维码", "QR code"))
 				}
@@ -145,7 +180,6 @@ func (u *UI) tvNearbyCode(p *pal) {
 				disp(ui.Text(i18n.T("扫码发给这台电视", "Scan to send to this TV")), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink))
 				ui.Text(i18n.T("用装了 Bowel 的手机扫码，相机、微信扫一扫都可以。手机的配置会发到这台电视，这里确认后才接收。", "Scan with a phone that has Bowel: the camera or WeChat will do. The phone's configuration comes to this TV, and is taken once you confirm here.")).
 					Style(style.FontSize(tvSmall), style.LineHeight(1.45), style.TextColor(p.mute))
-				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if link == "" {
 					ui.Text(i18n.T("没有连上局域网", "Not on a local network")).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.TextColor(p.signal))
 				} else {
@@ -171,16 +205,13 @@ func nearbyLinkAddr(link string) string {
 // tvNearbyAsk asks about an offer sent here, for a remote: who sends it
 // and what it holds, merge or overwrite, take it or not. Back declines.
 func (u *UI) tvNearbyAsk(p *pal) {
-	k := &u.near.ask
-	if k.reply == nil {
-		return
-	}
-	answer := func(a nearby.Answer) {
-		reply := k.reply
-		*k = nearbyAsk{}
-		reply <- a
-	}
-	tvDialog(p, "tv-near-ask", func() { answer(nearby.Reject) }, func() {
+	tvDialog(p, "tv-near-ask", func() bool { return u.tvNearAsk() != nil }, func() { u.tvNearAnswer(nearby.Reject) }, func() {
+		// Made as it opens, for the offer then.
+		k := ui.Untrack(u.tvNearAsk)
+		if k == nil {
+			return
+		}
+		mode := ui.NewSignal(k.mode)
 		ui.Column().Style(style.Gap(4)).Children(func() {
 			// The address beside the name, which anyone can choose.
 			ui.Row().Style(style.Gap(14), style.Align(style.Baseline)).Children(func() {
@@ -212,26 +243,22 @@ func (u *UI) tvNearbyAsk(p *pal) {
 			line(i18n.T("其他设置", "Other settings"), i18n.T("DNS、嗅探、外观等", "DNS, sniffing, looks…"))
 		})
 		ui.Text(i18n.T("你的端口、TUN、局域网共享这些本机设置不会变。", "Your ports, TUN, LAN sharing and the rest of this machine's own settings stay.")).Style(style.FontSize(tvSmall), style.TextColor(p.mute))
-		ui.Row().Style(style.Gap(14)).Children(func() {
+		// Up from the buttons lands on the choice made (the radio group's
+		// checked one).
+		ui.Row().Key("tv-near-modes").Role(ui.RoleRadioGroup).Label(i18n.T("接收方式", "How to take it")).FocusGroup(ui.Horizontal).Style(style.Gap(14)).Children(func() {
 			choice := func(m configmerge.Mode, title, desc string) {
-				on := k.mode == m
+				on := func() bool { return mode.Get() == m }
 				key := "tv-near-mode:" + string(m)
-				b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Align(style.Start), style.Gap(4), style.Grow(1), style.Basis(0), style.Padding(14, 18), style.Radius(p.r(tvCardR))).
-					Role(ui.RoleRadio).Checked(on).Label(title).OnClick(func() { k.mode = m })
-				if on {
-					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-					b.Background(p.card)
-				} else {
-					// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-					b.Border(1, p.hair2)
-				}
+				b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Align(style.Start), style.Gap(4), style.Grow(1), style.Basis(0), style.Padding(14, 18), style.Radius(p.r(tvCardR)),
+					style.BorderWidth(1), style.BorderColor(p.hair2), style.When(on, style.Background(p.card), style.BorderColor(style.Transparent))).
+					Role(ui.RoleRadio).Checked(on).Label(title).OnClick(func() { mode.Set(m) })
 				tvFocusRoom(b, p)
 				b.Children(func() {
 					ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 						p.word(title).Style(style.FontSize(tvBody+1), style.FontWeight(800), style.TextColor(p.ink))
-						if on {
+						ui.Show(on, func() {
 							ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(p.accentLine), style.NoShrink(true))
-						}
+						})
 					})
 					ui.Text(desc).Style(style.FontSize(tvSmall), style.TextColor(p.mute))
 				})
@@ -239,22 +266,17 @@ func (u *UI) tvNearbyAsk(p *pal) {
 			choice(configmerge.Compatible, i18n.T("合并", "Merge"), i18n.T("只添加你没有的订阅，你原来的都不动", "Adds only the subscriptions you lack; nothing of yours changes"))
 			choice(configmerge.Overwrite, i18n.T("覆盖", "Overwrite"), i18n.T("换成对方的配置，可以在「备份与恢复」撤销", "Takes theirs instead; undo it under Backup & restore"))
 		})
-		// Down from the choices lands on 接收, the step after choosing. The
-		// offer comes unasked, so it opens on 拒绝: a stray OK takes nothing.
-		var yes ui.Element
-		buttons := ui.Row().Key("tv-near-buttons").Style(style.Gap(12))
-		defer func() {
-			// TODO(mygo 1.0): .FocusEntry is not in 1.0: see docs/ui/migration.md
-			buttons.FocusEntry(yes)
-		}()
-		buttons.Children(func() {
+		// Down from the choices lands on 接收, the step after choosing: 拒绝
+		// is out of the group's way in (TabStop false). The offer comes
+		// unasked, so it opens on 拒绝: a stray OK takes nothing.
+		ui.Row().Key("tv-near-buttons").FocusGroup(ui.Horizontal).Style(style.Gap(12)).Children(func() {
 			ui.Spacer()
-			tvDialogButton(p, "tv-near-no", i18n.T("拒绝", "Decline"), false, func() { answer(nearby.Reject) }).AutoFocus()
-			yes = tvDialogButton(p, "tv-near-yes", i18n.T("接收", "Accept"), true, func() {
-				if k.mode == configmerge.Overwrite {
-					answer(nearby.Overwrite)
+			tvDialogButton(p, "tv-near-no", i18n.T("拒绝", "Decline"), false, func() { u.tvNearAnswer(nearby.Reject) }).TabStop(false).AutoFocus()
+			tvDialogButton(p, "tv-near-yes", i18n.T("接收", "Accept"), true, func() {
+				if mode.Peek() == configmerge.Overwrite {
+					u.tvNearAnswer(nearby.Overwrite)
 				} else {
-					answer(nearby.Merge)
+					u.tvNearAnswer(nearby.Merge)
 				}
 			})
 		})
@@ -262,37 +284,30 @@ func (u *UI) tvNearbyAsk(p *pal) {
 }
 
 // tvDialog is a TV's dialog: a card in the middle over the page dimmed,
-// which back closes with shut.
-func tvDialog(p *pal, key string, shut func(), body func()) {
-	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-	fade := ui.ElementTransition{Enter: &ui.Motion{}, Exit: &ui.Motion{}, Duration: 160 * time.Millisecond}
-	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-	ui.Box().Key(key+"-scrim").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, .6)), style.Align(style.Center), style.Justify(style.Center)).Modal().Transition(fade).
-		Children(func() {
-			escAway(shut)
-			ui.Column().Key(key).Style(style.Width(780), style.Padding(30, 34), style.Gap(20), style.Radius(p.r(24)), style.Background(p.paper), style.BorderWidth(1), style.BorderColor(p.hair2)).
-				Transition(ui.ElementTransition{Enter: &ui.Motion{Y: 24, Scale: .96, Opacity: 1}, Animation: &ui.Snappy}).
-				Children(body)
-		})
+// while open says so; back closes it with shut.
+func tvDialog(p *pal, key string, open func() bool, shut func(), body func()) {
+	ui.Show(open, func() {
+		ui.Box().Key(key+"-scrim").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, .6)), style.Align(style.Center), style.Justify(style.Center),
+			ui.Animate(&tvFade), style.Enter(style.Opacity(0)), style.Exit(style.Opacity(0))).Modal().
+			Children(func() {
+				escAway(shut)
+				ui.Column().Key(key).Style(style.Width(780), style.Padding(30, 34), style.Gap(20), style.Radius(p.r(24)), style.Background(p.paper), style.BorderWidth(1), style.BorderColor(p.hair2),
+					ui.Animate(&tvSlide), style.Enter(style.Y(24), style.Scale(.96), style.Opacity(0))).
+					Children(body)
+			})
+	})
 }
 
 // tvDialogButton is a dialog's button; main is the one it is for, on the
 // theme color.
 func tvDialogButton(p *pal, key, label string, main bool, do func()) ui.Element {
-	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 28), style.Radius(24), style.Align(style.Center)).Label(label).OnClick(do)
-	col := p.ink
+	bg, col := p.card, p.ink
 	if main {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.accent)
-		col = p.onAccent
-	} else {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.card)
+		bg, col = p.accent, p.onAccent
 	}
+	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 28), style.Radius(24), style.Align(style.Center), style.Background(bg)).Label(label).OnClick(do)
 	tvFocusRoom(b, p)
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		p.word(label).Style(style.FontSize(tvBody-1), style.FontWeight(700), style.TextColor(col), style.NoWrap(true))
 	})
 	return b
