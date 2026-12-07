@@ -212,7 +212,7 @@ func (u *UI) tvChoicePanel(p *pal) {
 // option's own field (optText, optList) while optTVField is set.
 type tvEdit struct {
 	key, title, desc string
-	draw             func(c *ui.Context, p *pal)
+	draw             func(p *pal)
 }
 
 // optTVField is set while the TV's panel draws an option's field: optText
@@ -226,7 +226,7 @@ var optSecret = map[string]bool{"secret": true, "tn-key": true}
 // a binding, and a ›; OK opens it in the panel (tvEditPanel). On the row,
 // rather than the field itself, so that back leaves the page in one press
 // and the arrows never stop in a field the remote cannot type into.
-func (u *UI) tvEditBtn[V string | func() string](p *pal, key, title string, value V, draw func(c *ui.Context, p *pal)) ui.Element {
+func (u *UI) tvEditBtn[V string | func() string](p *pal, key, title string, value V, draw func(p *pal)) ui.Element {
 	val, follows := any(value).(func() string)
 	if !follows {
 		v := any(value).(string)
@@ -294,7 +294,7 @@ func (u *UI) tvEditPanel(p *pal) {
 				ui.Row().Key("tv-edit-field").Style(style.Margin(8, 0, 0, 0)).Children(func() {
 					optTV, optTVField, optTVUI = true, true, u
 					defer func() { optTV, optTVField, optTVUI = false, false, nil }()
-					e.draw(ui.Current(), p)
+					e.draw(p)
 				})
 				ui.Spacer()
 				ui.Row().Children(func() {
