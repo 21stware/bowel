@@ -15,7 +15,7 @@
 set -euo pipefail
 mode="${1:-all}"
 
-MIHOMO_VERSION=v1.19.33
+MIHOMO_VERSION=v1.19.34
 NDK_VERSION=28.2.13676358
 
 here="$(cd "$(dirname "$0")" && pwd)"
