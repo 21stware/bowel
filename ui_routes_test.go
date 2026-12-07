@@ -408,7 +408,7 @@ func TestStrategyPicker(t *testing.T) {
 		t.Errorf("no bar for the unapplied switch: %q", tt.Texts())
 	}
 	tt.Wheel(ui.Point{X: 600, Y: 500}, 0, 100, false, 0)
-	tt.Advance(100 * time.Millisecond)
+	tt.Advance(time.Second) // a notch glides for 150 ms
 	// Not the node the hero shows, whose name is in its headline too.
 	if err := tt.Click(u.snap.Peek().Nodes[1].Display); err != nil {
 		t.Fatal(err)
@@ -419,7 +419,7 @@ func TestStrategyPicker(t *testing.T) {
 	}
 	shot(t, tt, "routes-order")
 	tt.Wheel(ui.Point{X: 600, Y: 500}, 0, -100, false, 0)
-	tt.Advance(100 * time.Millisecond)
+	tt.Advance(time.Second) // a notch glides for 150 ms
 	if err := tt.Click("选定节点"); err != nil {
 		t.Fatal(err)
 	}
@@ -1094,7 +1094,7 @@ func TestPickNodes(t *testing.T) {
 	clickInGroup(t, tt, a.Display)
 	tt.Advance(100 * time.Millisecond)
 	tt.Wheel(ui.Point{X: 600, Y: 500}, 0, 200, false, 0)
-	tt.Advance(100 * time.Millisecond)
+	tt.Advance(time.Second) // a notch glides for 150 ms
 	clickInGroup(t, tt, b.Display)
 	tt.Advance(100 * time.Millisecond)
 	q := u.policy("ai")
@@ -1106,7 +1106,7 @@ func TestPickNodes(t *testing.T) {
 		t.Errorf("chip: %q", tt.Texts())
 	}
 	tt.Wheel(ui.Point{X: 600, Y: 500}, 0, -200, false, 0)
-	tt.Advance(100 * time.Millisecond)
+	tt.Advance(time.Second) // a notch glides for 150 ms
 	if err := tt.Click("完成"); err != nil {
 		t.Fatal(err)
 	}
