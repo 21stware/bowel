@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -44,7 +46,6 @@ func (u *UI) tvSkins(p *pal, cur *skin) {
 				k := &skins[i]
 				on := k.id == cur.id
 				key := "tv-skin:" + k.id
-				// TODO(mygo 1.0): .Radius(p.r(tvCardR)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Width(148), style.Gap(8), style.Padding(6), style.Radius(p.r(tvCardR))).
 					Role(ui.RoleRadio).Checked(on).Label(k.name())
 				if !on {
@@ -59,7 +60,6 @@ func (u *UI) tvSkins(p *pal, cur *skin) {
 						if on {
 							tvDot(p.accentLine, 8)
 						}
-						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(k.name()).Style(style.FontSize(tvSmall), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
 					})
 				})
@@ -113,9 +113,7 @@ func (u *UI) tvAppearance(p *pal, s settings.Settings, cur *skin) {
 			word = i18n.T("这款皮肤只有浅色", "This skin is light only")
 		}
 		tvLine(p).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("深浅色", "Light and dark")).Style(style.FontSize(tvBody), style.TextColor(p.ink2), style.Grow(1))
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(word).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.NoWrap(true))
 		})
 		return
@@ -129,7 +127,6 @@ func (u *UI) tvAppearance(p *pal, s settings.Settings, cur *skin) {
 		row.FocusEntry(words[sel])
 	}()
 	row.Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("深浅色", "Light and dark")).Style(style.FontSize(tvBody), style.TextColor(p.ink2), style.Width(110), style.NoShrink(true), style.Padding(0, 0, 0, 2))
 		for i, a := range settings.Appearances {
 			on := i == sel
@@ -194,7 +191,6 @@ func (u *UI) tvAccents(p *pal, s settings.Settings, cur *skin) {
 		name = list[sel].name
 	}
 	row.Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("主题色", "Theme color")).Style(style.FontSize(tvBody), style.TextColor(p.ink2), style.Width(110), style.NoShrink(true), style.Padding(0, 0, 0, 2))
 		for i, w := range list {
 			on := i == sel
@@ -207,7 +203,7 @@ func (u *UI) tvAccents(p *pal, s settings.Settings, cur *skin) {
 			}
 			// Past a small control's size: the focus lays its capsule
 			// under the swatch, as under a card, rather than a thin ring.
-			b := ui.ButtonBase().Key(key).Size(54, 54).Style(style.Radius(27)).Role(ui.RoleRadio).Checked(on).Label(w.name)
+			b := ui.ButtonBase().Key(key).Style(style.Width(54), style.Height(54), style.Radius(27)).Role(ui.RoleRadio).Checked(on).Label(w.name)
 			if !on {
 				b.OnClick(func() { u.setOpt(func(s *settings.Settings) { s.Accent = w.hex }) })
 			}
@@ -234,12 +230,11 @@ func (u *UI) tvAccents(p *pal, s settings.Settings, cur *skin) {
 				}
 			})
 		}
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(name).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.Margin(0, 0, 0, 6), style.NoWrap(true))
 	})
 }
 
 // tvDot is a small round mark of col.
 func tvDot(col style.Color, d float32) ui.Element {
-	return ui.Box().Size(d, d).Style(style.NoShrink(true)).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) { pt.Fill(r, col, r.W/2) })
+	return ui.Box().Style(style.Width(d), style.Height(d), style.NoShrink(true)).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) { pt.Fill(r, col, r.W/2) })
 }

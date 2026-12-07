@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -74,7 +76,6 @@ func (u *UI) heroStateLine(p *pal) ui.Element {
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case u.pending("takeover"):
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			shimmer(ui.Text(i18n.T("正在接管…", "Taking over…")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
 		case t.On && t.System.Wanted && t.System.Status == "hijacked":
 			say(i18n.T("系统代理被改了", "The system proxy was changed"), p.signal)
@@ -131,12 +132,10 @@ func (u *UI) heroGroupMenu(p *pal) {
 		case "direct":
 			name = i18n.T("直连模式", "Direct mode")
 		}
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(name).Style(style.FontSize(12), style.FontWeight(650), style.TextColor(p.ink), style.NoWrap(true))
 		return
 	}
 	say := i18n.T("换一个路由组显示", "Show another route group")
-	// TODO(mygo 1.0): .Radius(p.r(5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key("hero-route").Style(style.Direction(style.Horizontal), style.Gap(4), style.Align(style.Center), style.Padding(1, 6), style.Margin(-1, -2), style.Radius(p.r(5))).
 		Label(say).Tooltip(say)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
@@ -146,7 +145,6 @@ func (u *UI) heroGroupMenu(p *pal) {
 		b.Background(p.ink.Alpha(.06))
 	}
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(u.route(rid).Name).Style(style.FontSize(12), style.FontWeight(650), style.TextColor(p.ink), style.NoWrap(true))
 		chevron(p.ink2, false)
 	})
@@ -245,13 +243,11 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case switching:
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			shimmer(ui.Text(i18n.T("正在切换并测速…", "Switching and testing…")).Style(style.FontSize(12.5), style.TextColor(p.ink2)), true, p)
 		case bad:
 			line(i18n.T("网页流量没有经过 Bowel", "Web traffic isn't going through Bowel"), p.ink2)
 		case !s.Takeover.On:
 		case ok:
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(placeName(ex)).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
 			locTag(p, ex.Where.Source)
 			lead := "· "
@@ -271,7 +267,6 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 			// The delay big enough to read at a glance: it is what says
 			// whether the exit is any good.
 			if !ex.Tested {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("还没测速", "Not tested yet")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 			} else if p.timedOut(ex.Delay, ex.Tested) {
 				failTag(p, fmtDelay(ex), 13)
@@ -296,7 +291,6 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 		default:
 			line(i18n.T("添加提供商后，这里显示正在用的节点", "Once you add a provider, the node in use shows here"), p.ink2)
 			ui.ButtonBase().Key("add-provider").Style(style.NoShrink(true)).OnClick(func() { u.page = "providers" }).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("添加提供商 →", "Add provider →")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink), style.Underline(true), style.NoWrap(true))
 			})
 		}
@@ -307,7 +301,6 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if ok {
 		if net := exitNet(ex.Where); net != "" {
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("出口 IP ", "Exit IP ")+net).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.mute), style.Margin(4, 0, 0, 0), style.MaxLines(1), style.Ellipsis("…")).Tooltip(net)
 		}
 	}
@@ -325,12 +318,10 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 			if expanded { // the board has it beside the state
 				u.heroGroupMenu(p)
 			}
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(share).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.Shrink(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
 		})
 		link := func(key, text string, do func()) {
 			ui.ButtonBase().Key(key).Style(style.NoShrink(true)).OnClick(do).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(text).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink), style.Underline(true), style.NoWrap(true))
 			})
 		}
@@ -355,8 +346,7 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 			say = i18n.T("现在没有接管，这些分组的连接被拦下", "not taken over now, so their connections are refused")
 		}
 		ui.Row().Key("hero-lock").Style(style.Gap(6), style.Margin(6, 0, 0, 0), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(lockIcon).Size(11, 11).Style(style.NoShrink(true), style.TextColor(p.ink2))
+			ui.Icon(lockIcon).Style(style.Width(11), style.Height(11), style.NoShrink(true), style.TextColor(p.ink2))
 			ui.RichText(func() {
 				ui.Text(i18n.T("出口锁定", "Exit lock")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink))
 				ui.Text(" · "+strings.Join(locked, i18n.T("、", ", "))+i18n.T("：", ": ")+say).Style(style.FontSize(12), style.TextColor(p.ink2))
@@ -482,7 +472,6 @@ func (u *UI) modeWords(p *pal, room float32) {
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if on {
 					// The underline is one element that flies from word to word.
-					// TODO(mygo 1.0): .Background(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
 					ui.Box().Style(style.Height(3), style.Background(p.ink), style.Margin(4, 0, 0, 0), style.Opacity(flyAlpha())).Transition(fly(modeMatch{}))
 				} else {
@@ -513,7 +502,6 @@ func (u *UI) heroHint(p *pal, quiet bool) {
 		warn("retake", text, p.signal, u.pending("retake"), func() { u.issueAction("retake") })
 		return
 	case t.On && t.System.Wanted && t.System.Status == "error":
-		// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("接管失败 · ", "Takeover failed · ")+t.System.Detail).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.signal), style.MaxLines(1), style.Ellipsis("…")).Tooltip(t.System.Detail)
 		return
 	case len(s.Nodes) == 0 && s.Mode != "direct":
@@ -534,7 +522,6 @@ func (u *UI) heroHint(p *pal, quiet bool) {
 	if !t.On || quiet {
 		return // the headline says it, or there is no room
 	}
-	// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(note).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…")).Tooltip(note)
 }
 
@@ -638,7 +625,6 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case switching:
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			shimmer(ui.Text(i18n.T("正在切换并测速…", "Switching and testing…")).Style(style.FontSize(13.5), style.TextColor(p.ink2)), true, p)
 		case bad:
 			say(i18n.T("网页流量没有经过 Bowel", "Web traffic isn't going through Bowel"), p.ink2)
@@ -649,10 +635,8 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 					if cramped && ex.Tested && ex.Delay > 0 {
 						// TODO(mygo 1.0): .TextColor(delayColor(p, ex.Delay, ex.Tested)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(fmtDelay(ex)).Style(style.FontSize(13.5), style.FontWeight(650), style.FontFeatures("tnum"), style.TextColor(delayColor(p, ex.Delay, ex.Tested)), style.NoWrap(true), style.NoShrink(true))
-						// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text("·").Style(style.FontSize(13.5), style.TextColor(p.ink2))
 					}
-					// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(placeName(ex)).Style(style.FontSize(13.5), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
 					locTag(p, ex.Where.Source)
 					lead := "· "
@@ -666,7 +650,6 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 						Style(style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(u.providerName(ex.Provider))
 				})
 				if net := exitNet(ex.Where); net != "" && !noNet {
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(i18n.T("出口 IP ", "Exit IP ")+net).Style(style.FontSize(12.5), style.FontFeatures("tnum"), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…")).Tooltip(net)
 				}
 				note := fmt.Sprintf(i18n.T("没命中规则的流量从这里出去，约占 %d%%。", "Traffic no rule matches leaves through here, about %d%%."), int(u.route("default").Share*100+.5))
@@ -682,7 +665,6 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 				if noNote {
 					return
 				}
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				t := ui.Text(note).Style(style.FontSize(13.5), style.TextColor(p.ink2))
 				if oneNote {
 					// TODO(mygo 1.0): .Ellipsis is an attribute now: put s.Ellipsis(…) in the element's Style, given a signal or a function of the state
@@ -710,7 +692,6 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 	if ok && s.Takeover.On {
 		ui.Row().Style(style.Gap(18), style.Align(style.Baseline)).Children(func() {
 			if !ex.Tested {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("还没测速", "Not tested yet")).Style(style.FontSize(15), style.FontWeight(500), style.TextColor(p.mute))
 				return
 			}
@@ -727,7 +708,6 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 				// TODO(mygo 1.0): .TextColor(delayColor(p, ex.Delay, ex.Tested)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				disp(ui.Text(d), p).Style(style.FontSize(dsize), style.NoWrap(true), style.FontWeight(600), style.LetterSpacing(-1), style.FontFeatures("tnum"), style.TextColor(delayColor(p, ex.Delay, ex.Tested))).ContentTransition(morphText)
 				if ex.Delay > 0 {
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text("ms").Style(style.FontSize(14), style.FontWeight(500), style.TextColor(p.mute))
 				}
 			})
@@ -735,7 +715,6 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 				stabilityBars(p, ex.History, 5, 16).Tooltip(fmt.Sprintf(i18n.T("最近 %d 次测速", "Last %d tests"), len(ex.History)))
 			} else if len(ex.History) > 0 {
 				ui.Column().Style(style.Gap(4)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Textf(i18n.T("最近 %d 次测速", "Last %d tests"), len(ex.History)).Style(style.FontSize(10.5), style.LetterSpacing(.6), style.TextColor(p.mute), style.NoWrap(true))
 					stabilityBars(p, ex.History, 5, 20)
 				})
@@ -826,8 +805,6 @@ func (u *UI) heroExpandedPhone(p *pal, w float32) {
 		was := shareScroll
 		shareScroll = st // the shared pieces in it go as far as it scrolls
 		defer func() { shareScroll = was }()
-		// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		head := ui.ButtonBase().Key("hero-head").Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Padding(18, 26, 14, 26), style.Background(p.paper), style.BorderColor(p.hair), style.Cursor(style.CursorDefault), style.BorderWidth(0, 0, 1, 0)).Role(ui.RoleGroup).OnClick(shut) // its × says how to close, to a screen reader
 		head.Children(func() {
 			ui.Row().Style(style.Align(style.Start)).Children(func() {
@@ -922,8 +899,6 @@ func (u *UI) heroBar(p *pal, y float32, m heroMorph, shut func()) {
 	case !u.snap.Takeover.On:
 		col = p.mute
 	}
-	// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Opacity(min(1, k*2.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Key("hero-bar-paper").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Height(50), style.Background(p.paper), style.BorderColor(p.hair), style.Opacity(min(1, k*2.5)), style.BorderWidth(0, 0, 1, 0)).IgnoreInput(true)
 	exit := func(size float32) ui.Element {
@@ -955,7 +930,6 @@ func (u *UI) heroBar(p *pal, y float32, m heroMorph, shut func()) {
 		} else {
 			exit(heroBarText)
 		}
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(modeWord(u.snap.Mode)).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 		ui.Spacer()
 		on := u.snap.Takeover.On
@@ -1006,8 +980,6 @@ func (u *UI) modeCards(p *pal) {
 		} {
 			id := m[0]
 			on := s.Mode == id
-			// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			b := ui.ButtonBase().Key(id).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(6), style.Padding(12, 14), style.MinWidth(0), style.Radius(p.r(10)), style.BorderWidth(1), style.BorderColor(p.hair)).
 				Label(m[1])
 			if !phone {
@@ -1041,16 +1013,13 @@ func (u *UI) modeCards(p *pal) {
 					}
 					u.modeIcon(id, 17, col)
 					u.share(modeWordMatch{id}, "mode:"+id, func() ui.Element {
-						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						return shimmer(disp(ui.Text(m[1]), p).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true)), on && u.pending("mode"), p)
 					})
 					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 					if on {
-						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(i18n.T("当前", "Current")).Style(style.FontSize(11), style.TextColor(p.mute))
 					}
 				})
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(m[2]).Style(style.FontSize(12), style.TextColor(p.mute))
 			})
 		}
@@ -1061,10 +1030,8 @@ func (u *UI) modeCards(p *pal) {
 // which every app's traffic goes through, and whether it is up.
 func (u *UI) phoneVPNSection(p *pal) {
 	on := u.snap.Takeover.On
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("vpn").Style(style.Gap(4), style.Padding(14, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Baseline)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			disp(ui.Text("VPN"), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
 			word, col := i18n.T("未连接", "Not connected"), p.mute
 			if on {
@@ -1073,7 +1040,6 @@ func (u *UI) phoneVPNSection(p *pal) {
 			// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			shimmer(ui.Text(word).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(col)), u.pending("takeover"), p)
 		})
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("接管时，Bowel 建立一条 VPN，所有应用的流量都经过它分流；第一次接管时，安卓会问是否允许 Bowel 建立 VPN 连接。",
 			"Taking over, Bowel sets up a VPN that every app's traffic goes through and is routed by; the first time, Android asks whether to let Bowel set up a VPN connection.")).
 			Style(style.FontSize(12.5), style.LineHeight(1.45), style.TextColor(p.mute))

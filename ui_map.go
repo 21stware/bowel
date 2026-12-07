@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // The exit map: an arc from 你 to the exit of each route, thicker for
@@ -890,9 +892,6 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 				// A long node name ends in … within the card, the delay
 				// keeps its line at the right, and the card's tooltip
 				// has the whole name.
-				// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Background(p.sheet.Alpha(.88)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				b := ui.ButtonBase().Key(rid).Style(style.Direction(style.Horizontal), style.Gap(10), style.Padding(8, 10), style.Radius(p.r(8)), style.Background(p.sheet.Alpha(.88)), style.BorderWidth(1), style.BorderColor(p.hair), style.Align(style.Center)).
 					Tooltip(a.node.Display).
 					OnClick(func() { u.home.x, u.home.sub = "routes", rid })
@@ -916,11 +915,9 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 					ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
 						flagged(p, a.node, 14, func() {
 							traced++
-							// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							nameEl = ui.Text(a.node.Display).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 						}).Style(style.MinWidth(0))
 						ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-							// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							place := ui.Text(u.route(rid).Name+" · "+placeName(a.node)).Style(style.FontSize(11.5), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 							if net := exitNet(a.node.Where); net != "" {
 								place.Tooltip(net)
@@ -965,11 +962,9 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 			for _, a := range arcs {
 				// TODO(mygo 1.0): .Opacity(map[bool]float32{true: 1, false: .35}[a.live]) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				row := ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Opacity(map[bool]float32{true: 1, false: .35}[a.live])).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(u.route(a.route).Name).Style(style.FontSize(11), style.TextColor(p.ink2))
-					// TODO(mygo 1.0): .Radius(p.r(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					// TODO(mygo 1.0): .Background(p.routeColor(a.route)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Box().Size(14, 2).Style(style.Radius(p.r(1)), style.Background(p.routeColor(a.route)))
+					ui.Box().Style(style.Width(14), style.Height(2), style.Radius(p.r(1)), style.Background(p.routeColor(a.route)))
 				})
 				keepOff = append(keepOff, row.LayoutBounds())
 				rows = append(rows, row.LayoutBounds())

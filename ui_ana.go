@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -42,7 +44,6 @@ func (u *UI) anaCell(p *pal, v string, box ui.Rect) ui.Element {
 		if v != "expanded" {
 			return
 		}
-		// TODO(mygo 1.0): .Background(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(s.Height(1), s.NoShrink(true), s.Background(p.hair))
 		in := ui.ScrollView().Key("ana-detail").Style(s.Grow(1), s.Padding(14, 26, 22, 26))
 		open := motion
@@ -71,7 +72,6 @@ func (u *UI) anaPhone(p *pal, box ui.Rect) ui.Element {
 			// TODO(mygo 1.0): .Height is an attribute now: put s.Height(…) in the element's Style, given a signal or a function of the state
 			pane.Height(u.phonePaneH(pane, "expanded", mh)).
 				Children(func() { u.mapCell(p, "expanded", ui.Rect{X: box.X, Y: box.Y, W: box.W, H: mh}) })
-			// TODO(mygo 1.0): .Background(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(s.Height(1), s.NoShrink(true), s.Background(p.hair))
 			// Last in the column, so its fade covers nothing after it.
 			in := ui.Column().Key("ana-detail").Style(s.NoShrink(true), s.Padding(14, anaPhonePad, 22, anaPhonePad))
@@ -149,7 +149,6 @@ func (u *UI) speedDetail(p *pal) {
 	ui.Column().Key("speed-detail").Children(func() {
 		u.share(speedMatch{}, "speed", func() ui.Element { return speedLine(p, t) }).Style(s.Margin(0, 0, 10, 0))
 		u.sharedBars(p, 110)
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("最近 90 秒 · 按路由着色", "Last 90 seconds · Colored by route")).Style(s.FontSize(11), s.TextColor(p.mute), s.Margin(6, 0, 0, 0))
 	})
 }
@@ -166,11 +165,9 @@ func (u *UI) anaDetail(p *pal, w float32) {
 		// The words over the range: on a phone they don't fit side by side.
 		ui.Column().Key("ana-head").Style(s.Gap(8), s.Margin(18, 0, 0, 0), s.NoShrink(true)).Children(func() {
 			kicker(p, i18n.T("明细", "Details"))
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("今日 ↓ %s ↑ %s · 本月 ↓ %s", "Today ↓ %s ↑ %s · This month ↓ %s"), fmtBytes(t.TodayDown), fmtBytes(t.TodayUp), fmtBytes(t.MonthDown)).
 				Style(s.FontSize(13), s.FontFeatures("tnum"), s.TextColor(p.ink2))
 			if ok && sp.Since.After(time.Now().Add(-sp.Range+time.Minute)) {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf(i18n.T("从 %s 开始计", "Counted from %s"), sp.Since.Format("15:04")).Style(s.FontSize(12), s.TextColor(p.mute))
 			}
 			// TODO(mygo 1.0): actSeg no longer takes a context: give the key to the element it makes with .Key
@@ -183,7 +180,6 @@ func (u *UI) anaDetail(p *pal, w float32) {
 				// The ledger lives in memory: a range longer than the app has
 				// been counting says where it starts.
 				if ok && sp.Since.After(time.Now().Add(-sp.Range+time.Minute)) {
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Textf(i18n.T("从 %s 开始计", "Counted from %s"), sp.Since.Format("15:04")).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true)).
 						Tooltip(i18n.T("Bowel 启动后才开始按时间记录流量", "Bowel records traffic by time only since it started"))
 				}
@@ -244,7 +240,6 @@ func (u *UI) anaDetail(p *pal, w float32) {
 
 // anaRow is a line of 明细's tables.
 func anaRow(p *pal, key string) ui.Element {
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key(key).Style(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(1, 0, 0, 0))
 	if onPhone() {
 		// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
@@ -255,9 +250,7 @@ func anaRow(p *pal, key string) ui.Element {
 }
 
 func anaNote(p *pal, text string) {
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(s.Height(30), s.Align(s.Center), s.BorderColor(p.hair2), s.Margin(6, 0, 0, 0), s.BorderWidth(1, 0, 0, 0)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(text).Style(s.FontSize(11.5), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
 	})
 }
@@ -267,7 +260,6 @@ func anaDelay(p *pal, n NodeView, ok bool) {
 	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case !ok:
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("—").Style(s.FontSize(12.5), s.TextColor(p.mute), s.MinWidth(48), s.TextAlign(s.End), s.NoShrink(true))
 	case p.timedOut(n.Delay, n.Tested):
 		failTag(p, fmtDelay(n), 11)
@@ -313,16 +305,12 @@ func (u *UI) anaRoutes(p *pal, sp Spent) {
 			}
 			b.Children(func() {
 				swatch(p.routeColor(rid), 8).Style(s.NoShrink(true))
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				cellClip(ui.Text(r.Name).Style(s.FontSize(12.5), s.FontWeight(650), s.TextColor(p.ink), s.Width(76), s.NoShrink(true)), r.Name)
 				share := float32(0)
 				if !r.Reject {
 					share = float32(sp.ByRoute[rid]) / float32(peak) * 100
 				}
-				// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(s.Grow(1), s.Shrink(1), s.MinWidth(24), s.Height(4), s.Radius(p.r(2)), s.Background(p.hair2)).Children(func() {
-					// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					// TODO(mygo 1.0): .Background(p.routeColor(rid)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(s.Width(s.Percent(share)), s.Height(s.Fill), s.Radius(p.r(2)), s.Background(p.routeColor(rid)))
 				})
@@ -330,7 +318,6 @@ func (u *UI) anaRoutes(p *pal, sp Spent) {
 				if r.Reject {
 					val = fmt.Sprintf(i18n.T("拦截 %d 次", "Blocked %d×"), sp.Blocked)
 				}
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(val).Style(s.FontSize(12.5), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
 				if r.Reject {
 					ui.Box().Style(s.Width(76), s.NoShrink(true)) // no rate: its count stays in the bytes' column
@@ -349,13 +336,11 @@ func (u *UI) anaRoutePhone(p *pal, r RouteView, sp Spent, peak int64) {
 	rid := r.ID
 	ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 		swatch(p.routeColor(rid), 8).Style(s.NoShrink(true))
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(r.Name).Style(s.FontSize(14), s.FontWeight(650), s.TextColor(p.ink), s.Grow(1), s.Basis(0), s.MinWidth(0), s.MaxLines(1), s.Ellipsis("…"))
 		val := fmtBytes(sp.ByRoute[rid])
 		if r.Reject {
 			val = fmt.Sprintf(i18n.T("拦截 %d 次", "Blocked %d×"), sp.Blocked)
 		}
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(val).Style(s.FontSize(13.5), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
 	})
 	ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Padding(0, 0, 0, 18)).Children(func() {
@@ -363,15 +348,11 @@ func (u *UI) anaRoutePhone(p *pal, r RouteView, sp Spent, peak int64) {
 		if !r.Reject {
 			share = float32(sp.ByRoute[rid]) / float32(peak) * 100
 		}
-		// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(s.Grow(1), s.Shrink(1), s.MinWidth(24), s.Height(4), s.Radius(p.r(2)), s.Background(p.hair2)).Children(func() {
-			// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Background(p.routeColor(rid)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(s.Width(s.Percent(share)), s.Height(s.Fill), s.Radius(p.r(2)), s.Background(p.routeColor(rid)))
 		})
 		if !r.Reject {
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("↓ "+fmtRate(u.tick.ByRoute[rid])).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
 		}
 		n, ok := u.node(r.Node)
@@ -451,10 +432,8 @@ func (u *UI) anaPlaces(p *pal) {
 			}
 			b.Children(func() {
 				flagBadge(p, nodeFlag(e.node), 14)
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				cellClip(ui.Text(placeName(e.node)).Style(s.FontSize(12.5), s.FontWeight(650), s.TextColor(p.ink), s.MaxWidth(110), s.NoShrink(true)), placeName(e.node))
 				joined := strings.Join(names, i18n.T("、", ", "))
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				cellClip(ui.Text(joined).Style(s.FontSize(11.5), s.TextColor(p.mute), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)), joined)
 				if hist := e.node.History; len(hist) > 0 {
 					hist = hist[max(0, len(hist)-10):]
@@ -485,26 +464,19 @@ func (u *UI) anaHostRows(p *pal, sp Spent, ok bool) {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if phone {
 				// Two lines: the site and its bytes; under them who and which route.
-				// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Column().Key(i).Style(s.Gap(3), s.Padding(8, 0), s.MinHeight(52), s.Justify(s.Center), s.BorderColor(p.hair2), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 					ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 						swatch(col, 8).Style(s.NoShrink(true))
-						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(h.Host).Style(s.FontSize(14), s.FontWeight(650), s.TextColor(p.ink), s.Grow(1), s.Basis(0), s.MinWidth(0), s.MaxLines(1), s.Ellipsis("…"))
-						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(fmtBytes(h.Bytes)).Style(s.FontSize(13.5), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
 					})
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(where).Style(s.FontSize(12.5), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"), s.Padding(0, 0, 0, 18))
 				})
 				continue
 			}
-			// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Key(i).Style(s.Gap(10), s.Height(30), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 				swatch(col, 8).Style(s.NoShrink(true))
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				cellClip(ui.Text(h.Host).Style(s.FontSize(12.5), s.FontWeight(650), s.TextColor(p.ink), s.Width(220), s.Shrink(1), s.MinWidth(60)), h.Host)
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				cellClip(ui.Text(where).Style(s.FontSize(11.5), s.TextColor(p.mute), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)), where)
 				cellNum(fmtBytes(h.Bytes), 12.5, p.ink).Style(s.NoShrink(true))
 			})
@@ -534,7 +506,6 @@ func (u *UI) mapStats(p *pal) ui.Element {
 	}
 	stat := func(label, value string, col s.Color, tip string) {
 		e := ui.Column().Style(s.Gap(1), s.Align(s.End)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(label).Style(s.FontSize(10.5), s.TextColor(p.mute), s.NoWrap(true))
 			ui.Text(value).Style(s.FontSize(15), s.FontWeight(750), s.FontFeatures("tnum"), s.TextColor(col), s.NoWrap(true))
 		})

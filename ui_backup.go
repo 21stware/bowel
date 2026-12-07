@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // The 设置 window's rows for exporting and importing the configuration

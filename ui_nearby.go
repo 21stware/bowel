@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // 附近的 Bowel in the windows: the settings page that sends this
@@ -158,15 +160,10 @@ func (u *UI) nearbyNetChip(p *pal) {
 	if name == "" {
 		kind, name = i18n.T("没有连上局域网", "Not on a local network"), ""
 	}
-	// TODO(mygo 1.0): .Radius(p.r(999)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.accent.Alpha(.16)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.accent.Alpha(.4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Gap(7), style.Padding(5, 12), style.Radius(p.r(999)), style.Align(style.Center), style.Background(p.accent.Alpha(.16)), style.BorderWidth(1), style.BorderColor(p.accent.Alpha(.4))).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(kind).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(p.mute), style.NoWrap(true))
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if name != "" {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(name).Style(style.FontSize(14), style.FontWeight(800), style.TextColor(p.ink), style.NoWrap(true))
 		}
 	})
@@ -179,8 +176,6 @@ func (u *UI) nearbySection(p *pal, s settings.Settings) {
 	}
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if d := u.near.sending; d != nil && !searching() {
-		// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(p.warn.Alpha(.13)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(style.Gap(10), style.Margin(12, 0, 0, 0), style.Padding(10, 13), style.Radius(p.r(10)), style.Align(style.Center), style.Background(p.warn.Alpha(.13))).Children(func() {
 			shimmer(ui.Textf(i18n.T("已发给 %s，等对方确认", "Sent to %s, waiting for them to confirm"), d.Name), true, p).Style(style.FontSize(12.5), style.Grow(1))
 			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
@@ -195,7 +190,6 @@ func (u *UI) nearbySection(p *pal, s settings.Settings) {
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !searching() {
 		ui.Row().Style(style.Padding(20, 0, 2, 0), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			p.word(i18n.T("附近的 Bowel", "Nearby Bowels")).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.faint), style.Grow(1))
 			label := i18n.T("搜索", "Search")
 			if u.near.searching {
@@ -217,7 +211,6 @@ func (u *UI) nearbySection(p *pal, s settings.Settings) {
 	}
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(u.near.found) == 0 && !u.near.searching && !searching() {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("没有找到。对方要开着 Bowel，并连在同一个网络。", "None found. The other device needs Bowel open, on the same network.")).Style(style.FontSize(12), style.TextColor(p.mute), style.Padding(10, 0))
 	}
 	optRow(p, i18n.T("直接输入地址", "Send to an address"), i18n.T("没搜到时，填对方 Bowel 的局域网地址", "When it isn't found: the other Bowel's address on this network"), func() {
@@ -242,18 +235,14 @@ func (u *UI) nearbySection(p *pal, s settings.Settings) {
 				}
 			}
 		}
-		// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(style.Gap(16), style.Padding(12, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			if u.near.qrBmp != nil {
-				// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Size(116, 116).Style(style.NoShrink(true), style.Radius(p.r(8)), style.Background(style.Hex("#ffffff")), style.Padding(6)).Children(func() {
+				ui.Box().Style(style.Width(116), style.Height(116), style.NoShrink(true), style.Radius(p.r(8)), style.Background(style.Hex("#ffffff")), style.Padding(6)).Children(func() {
 					ui.Image(u.near.qrBmp).Style(style.Width(style.Fill), style.Height(style.Fill)).Label(i18n.T("二维码", "QR code"))
 				})
 			}
 			ui.Column().Style(style.Gap(3), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("用装了 Bowel 的手机扫码", "Scan with a phone that has Bowel")).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink))
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(phoneSays(i18n.T("相机、微信扫一扫都可以。手机的配置会发到这台电脑，这里确认后才接收。", "The camera or WeChat will do. The phone's configuration comes here, and is taken once you confirm."))).Style(style.FontSize(11.5), style.TextColor(p.mute))
 			})
 		})
@@ -294,24 +283,17 @@ func (u *UI) nearbyDialog(p *pal) {
 		ui.Column().Style(style.Gap(10), style.Width(dialogW(440))).Children(func() {
 			// The address beside the name, which anyone can choose.
 			ui.Row().Style(style.Gap(8), style.Align(style.Baseline)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(k.from.Name).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(k.from.Addr).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 			})
 			sub := i18n.T("想把配置发给你", "wants to send you its configuration")
 			if k.via == nearby.ViaQR {
 				sub = i18n.T("扫了你的码，想把配置发给你", "scanned your code and wants to send you its configuration")
 			}
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(nearbyKindWord(k.from.Kind)+" · "+sub).Style(style.FontSize(12.5), style.TextColor(p.ink2))
-			// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(style.Margin(4, 0, 0, 0), style.Radius(p.r(10)), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 				line := func(key, val string, good bool) {
-					// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Row().Style(style.Padding(6, 11), style.Gap(10), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(key).Style(style.FontSize(12), style.TextColor(p.mute), style.Grow(1))
 						col := p.ink
 						if good {
@@ -331,13 +313,10 @@ func (u *UI) nearbyDialog(p *pal) {
 				line(i18n.T("规则集", "Rule sets"), fmt.Sprintf(i18n.T("%d 个", "%d"), sum.RuleSets), false)
 				line(i18n.T("其他设置", "Other settings"), i18n.T("DNS、嗅探、外观等", "DNS, sniffing, looks…"), false)
 			})
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("你的端口、TUN、局域网共享这些本机设置不会变。", "Your ports, TUN, LAN sharing and the rest of this machine's own settings stay.")).Style(style.FontSize(11.5), style.TextColor(p.mute))
 			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
 				choice := func(m configmerge.Mode, title, desc string) {
 					on := k.mode == m
-					// TODO(mygo 1.0): .Radius(p.r(11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					b := ui.ButtonBase().Key("nearby-mode-"+string(m)).Style(style.Direction(style.Vertical), style.Align(style.Start), style.Gap(3), style.Grow(1), style.Basis(0), style.Padding(10, 12), style.Radius(p.r(11)), style.BorderWidth(1), style.BorderColor(p.hair))
 					if on {
 						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
@@ -345,9 +324,7 @@ func (u *UI) nearbyDialog(p *pal) {
 						b.Border(1.5, p.ink).Background(p.sheet)
 					}
 					b.OnClick(func() { k.mode = m }).Children(func() {
-						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(title).Style(style.FontSize(14), style.FontWeight(800), style.TextColor(p.ink))
-						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(desc).Style(style.FontSize(11), style.TextColor(p.mute))
 					})
 				}

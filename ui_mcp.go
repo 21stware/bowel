@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // 设置 > MCP: what agents may do, how to connect one, and what they did.
@@ -65,7 +67,6 @@ func (u *UI) mcpSection(p *pal, s settings.Settings) {
 	} else if *e != "" {
 		state = i18n.T("未运行", "Stopped") + " · " + firstLine(*e)
 	}
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(style.Padding(11, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		sock := "—"
 		if u.app != nil {
@@ -87,16 +88,13 @@ func (u *UI) mcpSection(p *pal, s settings.Settings) {
 	list := agentChanges()
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(list) == 0 {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("还没有", "None yet")).Style(style.FontSize(12), style.TextColor(p.mute), style.Padding(8, 0))
 		return
 	}
 	ui.Column().Children(func() {
 		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for i, ch := range list {
-			// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Key("chg"+strconv.Itoa(i)).Style(style.Gap(10), style.Padding(7, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(ch.At.Format("15:04:05")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.Font("SF Mono, Menlo"), style.NoShrink(true))
 				word, col := i18n.T("已应用", "Applied"), p.good
 				switch ch.Outcome {
@@ -115,7 +113,6 @@ func (u *UI) mcpSection(p *pal, s settings.Settings) {
 				if ch.Error != "" {
 					line += " · " + firstLine(ch.Error)
 				}
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(line).Style(style.FontSize(12), style.TextColor(p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(line)
 			})
 		}
@@ -132,10 +129,6 @@ func (u *UI) cmdSnippet(p *pal, key, title, desc, text string) {
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(8), style.Align(style.Center)).Children(func() {
 			v := text
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep v in a *ui.Signal and pass it
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Radius(p.r(7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			in := ui.TextInput(&v).Key(key+"-line").ReadOnly(true).Label(title).
 				Style(style.FontSize(11.5), style.Font("SF Mono, Menlo"), style.TextColor(p.ink2), style.Padding(7, 10), style.Radius(p.r(7)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.Grow(1), style.Basis(0), style.MinWidth(0))
 			// Pressed into, it selects the whole command, ready to copy: once
@@ -163,10 +156,6 @@ func (u *UI) mcpSnippet(p *pal, key, title, desc, text string) {
 	c := ui.Current()
 	optWide(p, title, desc, func() {
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(8), style.Align(style.Start)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Radius(p.r(7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(text).Style(style.FontSize(11.5), style.Font("SF Mono, Menlo"), style.TextColor(p.ink2), style.Padding(7, 10), style.Radius(p.r(7)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.Grow(1), style.Basis(0), style.MinWidth(0)).Selectable()
 
 			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key

@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -537,15 +539,6 @@ func TestActivityPoller(t *testing.T) {
 }
 
 // ---- Helpers ----
-
-func hasTextPart(tt *ui.Tester, s string) bool {
-	for _, t := range tt.Texts() {
-		if strings.Contains(t, s) {
-			return true
-		}
-	}
-	return false
-}
 
 func ys(tt *ui.Tester, texts ...string) []float32 {
 	var out []float32

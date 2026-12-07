@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // 设置 › Tailscale, on Android: the core's own node of a tailnet
@@ -144,7 +146,6 @@ func (u *UI) tailnetSection(p *pal, s settings.Settings) {
 
 // tailnetHead is a heading inside the page.
 func tailnetHead(p *pal, s string) {
-	// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	p.word(s).Style(style.FontSize(13), style.FontWeight(500), style.TextColor(p.mute), style.Padding(20, 0, 6, 0))
 }
 
@@ -153,9 +154,7 @@ func tailnetHead(p *pal, s string) {
 func (u *UI) tailnetLoginBlock(p *pal, t settings.Tailnet, st tailnetStatus) {
 	c := ui.Current()
 	tailnetHead(p, i18n.T("登录", "Login"))
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("tn-login").Style(style.Gap(8), style.Padding(0, 0, 10, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(tailnetStateWord(st, u.snap.Core.State == "running")).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink))
 		link := st.State == "login" && st.LoginURL != ""
 		if link {
@@ -163,13 +162,10 @@ func (u *UI) tailnetLoginBlock(p *pal, t settings.Tailnet, st tailnetStatus) {
 			if t.ControlURL != "" {
 				note = i18n.T("在浏览器里打开下面的链接，按页面上说的在控制服务器上注册这台设备。", "Open this link in a browser and register this device on the control server as the page says.")
 			}
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(note).Style(style.FontSize(13), style.TextColor(p.mute))
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(st.LoginURL).Style(style.FontSize(13), style.TextColor(p.ink2), style.Font("SF Mono, Menlo"), style.MaxLines(3), style.Ellipsis("…"))
 		}
 		if st.State == "error" && st.Error != "" {
-			// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(st.Error).Style(style.FontSize(13), style.TextColor(p.signal), style.MaxLines(4), style.Ellipsis("…"))
 		}
 		ui.Row().Style(style.Wrap(true), style.Gap(8)).Children(func() {
@@ -214,7 +210,6 @@ func (u *UI) tailnetLogBlock(p *pal) {
 	lines := tnet.Lines()
 	tailnetHead(p, i18n.T("日志", "Log"))
 	if len(lines) == 0 {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("内核还没有说起 Tailscale 节点", "The core has said nothing of the node yet")).Style(style.FontSize(13), style.TextColor(p.mute))
 		return
 	}
@@ -222,12 +217,8 @@ func (u *UI) tailnetLogBlock(p *pal) {
 	if !tnUI.logOpen && len(shown) > 8 {
 		shown = shown[len(shown)-8:]
 	}
-	// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("tn-log").Style(style.Gap(4), style.Padding(10, 12), style.Radius(p.r(10)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 		for i, l := range shown {
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(tailnetLogText(l)).Key(i).Style(style.FontSize(11.5), style.TextColor(p.ink2), style.Font("SF Mono, Menlo"), style.MaxLines(4), style.Ellipsis("…"))
 		}
 	})

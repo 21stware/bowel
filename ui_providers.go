@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // Provider: where nodes come from. The add bar on top takes whatever is
@@ -240,14 +242,10 @@ func (u *UI) provAddBar(p *pal) {
 	}
 	// 扫码 in front of the field, 选择文件 at its end, 添加, and past a
 	// line 创建复合节点…; 全部更新 heads the list.
-	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Gap(10), style.Padding(14, 26, 12, 26), style.Align(style.Start), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		u.provScanIcon(p)
 		box := ui.Box().Key("field").Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		box.Children(func() {
-			// TODO(mygo 1.0): .Radius(p.r(ctlR)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			in := u.provField(p, u.provAdd).Lines(1, 5).Style(style.Width(style.Fill), style.Padding(9, 42, 9, 12), style.Radius(p.r(ctlR)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.FontSize(13)).FocusRing(false)
 			// A placeholder breaks onto a line the field doesn't grow for:
 			// where the long one would (a tablet upright), the short one.
@@ -260,7 +258,6 @@ func (u *UI) provAddBar(p *pal) {
 		})
 		u.provAddBtn(p, ctlL, func() { u.provAdd(u.prov.input) })
 		u.tvSendBtn(p) // a TV's, once it has providers (ui_tv.go)
-		// TODO(mygo 1.0): .Background(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Width(1), style.Height(22), style.Margin(7, 2), style.Background(p.hair))
 		u.provChainBtn(p)
 	})
@@ -283,7 +280,6 @@ func (u *UI) provUpdateAll(p *pal) {
 	if busy {
 		label = fmt.Sprintf(i18n.T("正在更新 %d 个订阅…", "Updating %d subscriptions…"), subs)
 	}
-	// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key("update-all").Style(style.Direction(style.Horizontal), style.Gap(7), style.Height(32), style.Padding(0, 10), style.Margin(0, 0, 6, 0), style.Align(style.Center), style.Radius(p.r(8))).
 		Label(i18n.T("全部更新", "Update all"))
 	col := p.ink2
@@ -299,14 +295,12 @@ func (u *UI) provUpdateAll(p *pal) {
 		}
 	}).Children(func() {
 		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(refreshIcon).Size(14, 14).Style(style.NoShrink(true), style.TextColor(col))
+		ui.Icon(refreshIcon).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(col))
 		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		shimmer(p.word(label).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(col), style.NoWrap(true)), busy, p)
 		ui.Spacer()
-		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Textf("%d", subs).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoWrap(true))
 	})
-	// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(style.Height(1), style.Margin(0, 10, 6, 10), style.Background(p.hair2))
 }
 
@@ -319,20 +313,16 @@ func (u *UI) provHint(p *pal) {
 		return // the placeholder says what goes in
 	}
 	kind, err := u.provDetect(text)
-	// TODO(mygo 1.0): .Radius(p.r(ctlR)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .LinearGradient(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{{Color: p.card.Alpha(0), At: 0}, {Color: p.card, At: .2}, {Color: p.card, At: 1}}}) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.LinearGradient(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("hint").Style(style.Position(style.Absolute), style.Top(1), style.Right(1), style.Height(34), style.Padding(0, 12, 0, 44), style.Gap(5), style.Align(style.Center), style.MaxWidth(style.Percent(
 		70)), ui.GradientFill(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{{Color: p.card.Alpha(0), At: 0}, {Color: p.card, At: .2}, {Color: p.card, At: 1}}}), style.Radius(0, p.r(ctlR), 0, 0)).IgnoreInput(true).
 		Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if err != nil {
-				// TODO(mygo 1.0): .TextColor(p.warn) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(err.Error()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.warn), style.SingleLine(true), style.Shrink(1))
 				return
 			}
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(provKindWord(kind)).Style(style.FontSize(12), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true), style.NoShrink(true))
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("· "+provHintDetail(kind, provider.Unwrap(text))).Style(style.FontSize(12), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1))
 		})
 }
@@ -392,8 +382,7 @@ func (u *UI) provFileBtn(p *pal, fail func(string)) {
 
 // provFileIcon is 选择文件… as an icon at the end of the add bar's field.
 func (u *UI) provFileIcon(p *pal, fail func(string)) ui.Element {
-	// TODO(mygo 1.0): .Radius(p.r(7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := ui.ButtonBase().Key("file").Size(28, 28).Style(style.Justify(style.Center), style.Align(style.Center), style.Radius(p.r(7))).
+	b := ui.ButtonBase().Key("file").Style(style.Width(28), style.Height(28), style.Justify(style.Center), style.Align(style.Center), style.Radius(p.r(7))).
 		Label(i18n.T("选择文件…", "Choose file…")).Tooltip(i18n.T("上传 Clash 配置或节点文件", "Upload a Clash config or a file of nodes"))
 	col := p.mute
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
@@ -404,7 +393,7 @@ func (u *UI) provFileIcon(p *pal, fail func(string)) ui.Element {
 	}
 	return b.OnClick(func() { u.provPickFile(fail) }).Children(func() {
 		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(uploadIcon).Size(16, 16).Style(style.TextColor(col))
+		ui.Icon(uploadIcon).Style(style.Width(16), style.Height(16), style.TextColor(col))
 	})
 }
 
@@ -468,15 +457,11 @@ func (u *UI) provDetectLine(p *pal) {
 		kind, err := u.provDetect(text)
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if err != nil {
-			// TODO(mygo 1.0): .TextColor(p.warn) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(err.Error()).Style(style.FontSize(12), style.TextColor(p.warn))
 			return
 		}
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("将添加为", "Will add as")).Style(style.FontSize(12), style.TextColor(p.mute))
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(provKindWord(kind)).Style(style.FontSize(12), style.FontWeight(700), style.TextColor(p.ink))
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("· "+provDetectDetail(kind, provider.Unwrap(text))).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1), style.Shrink(1))
 	})
 }
@@ -592,10 +577,8 @@ func (u *UI) provCur() ProviderView {
 func (u *UI) provSide(p *pal) {
 	main, local, off := u.provListed()
 	section := func(s string) {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(s).Style(style.FontSize(10.5), style.FontWeight(600), style.LetterSpacing(1.2), style.TextColor(p.mute), style.Padding(12, 10, 4, 10), style.SingleLine(true))
 	}
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("side").Style(style.Width(200), style.NoShrink(true), style.BorderColor(p.hair2), style.BorderWidth(0, 1, 0, 0)).Children(func() {
 		ui.ScrollView().Key("list").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(10, 8, 12, 10), style.Gap(1)).Children(func() {
 			u.provUpdateAll(p)
@@ -605,7 +588,6 @@ func (u *UI) provSide(p *pal) {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(local) > 0 {
 				if len(main) > 0 {
-					// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Height(1), style.Margin(8, 10), style.Background(p.hair2))
 				}
 				section(i18n.T("本地节点", "LOCAL NODES"))
@@ -669,7 +651,6 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 	pr := &u.prov
 	on := pr.open == pv.ID
 	busy := u.provBusy(pv)
-	// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key(pv.ID).Style(style.Direction(style.Vertical), style.Gap(5), style.Padding(8, 9), style.Radius(p.r(8)), style.Align(style.Stretch)).Label(pv.Name)
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
@@ -697,10 +678,8 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 			handle = u.provHandle(b, pv.ID)
 		}
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .Radius(p.r(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Background(u.provDot(p, pv, counts)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Size(7, 7).Style(style.Radius(p.r(4)), style.Background(u.provDot(p, pv, counts)), style.NoShrink(true))
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(4)), style.Background(u.provDot(p, pv, counts)), style.NoShrink(true))
 			name := ui.Text(pv.Name).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
 			if !pv.Enabled {
 				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
@@ -722,7 +701,6 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 			case counts.untested == total:
 				word = provStateWord(stUntested)
 			}
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(word).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 			provStrip(p, counts, pv.Enabled)
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -739,7 +717,7 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 				}
 				ui.Box().Style(style.Position(style.Absolute), style.Left(-2), style.Top(0), style.Bottom(0), style.Width(10), style.Justify(style.Center)).IgnoreInput(true).AccessHidden(true).Children(func() { grip(gc, 10) })
 				// Where the grip was: the strip keeps its length.
-				ui.Box().Size(10, 10).Style(style.NoShrink(true))
+				ui.Box().Style(style.Width(10), style.Height(10), style.NoShrink(true))
 			}
 		})
 	})
@@ -801,8 +779,6 @@ func provDays(n int) string {
 // provStrip is a source's nodes in a thin bar: how many answer, are slow,
 // fail, or are yet to be tested, in that order.
 func provStrip(p *pal, n provCount, enabled bool) {
-	// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Height(3), style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(1), style.Radius(p.r(2)), style.Overflow(style.ClipX), style.Background(p.hair2)).Children(func() {
 		if !enabled {
 			return
@@ -861,7 +837,6 @@ func (u *UI) sortsProvider(p *pal, b ui.Element, id string) (mark func()) {
 		at := func(id string) int {
 			return slices.IndexFunc(u.snap.Providers, func(pv ProviderView) bool { return pv.ID == id })
 		}
-		// TODO(mygo 1.0): .Background(p.accentLine) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		line := ui.Box().Key("drop").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Height(2), style.Radius(1), style.Background(p.accentLine)).IgnoreInput(true).AccessHidden(true)
 		if at(string(d)) < at(id) {
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
@@ -894,8 +869,6 @@ func (u *UI) moveProvider(id, to string) {
 func (u *UI) provDetail(p *pal, pv ProviderView) {
 	nodes := u.provNodesOf(pv.ID)
 	u.provHeader(p, pv, nodes)
-	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Background(p.card), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 		u.provTable(p, pv, nodes)
 	})
@@ -914,9 +887,6 @@ func (u *UI) provHeader(p *pal, pv ProviderView, nodes []NodeView) {
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if pr.renaming == pv.ID {
 					// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep pr.newName in a *ui.Signal and pass it
-					// TODO(mygo 1.0): .Radius(p.r(7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Border(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					in := ui.TextInput(&pr.newName).Key("rename").Style(style.Width(260), style.Padding(3, 8), style.Radius(p.r(7)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.ink), style.FontSize(18), style.FontWeight(700)).Label(i18n.T("名称", "Name")).AutoFocus()
 					// Enter keeps the name, as moving the focus away does;
 					// Escape (the page's) goes back.
@@ -925,12 +895,10 @@ func (u *UI) provHeader(p *pal, pv ProviderView, nodes []NodeView) {
 					if in.Submitted() || in.FocusLeft() && pr.renaming == pv.ID {
 						u.provRename(pv.ID, pr.newName)
 					}
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(i18n.T("回车保存 · Esc 取消", "Enter to save · Esc to cancel")).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true))
 				} else {
 					name := ui.ButtonBase().Key("name").Label(i18n.T("重命名", "Rename")).Tooltip(i18n.T("点击重命名", "Click to rename")).Style(style.Shrink(1), style.MinWidth(0), style.MaxWidth(340))
 					name.OnClick(func() { pr.renaming, pr.newName = pv.ID, pv.Name }).Children(func() {
-						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						t := shimmer(disp(ui.Text(pv.Name), p).Style(style.FontSize(textPage), style.FontWeight(700), style.TextColor(p.ink), style.SingleLine(true)), busy, p)
 						// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 						if name.Hovered() {
@@ -969,7 +937,6 @@ func (u *UI) provGauge(p *pal, pv ProviderView) {
 		col = p.warn
 	}
 	left, lcol := provLeft(p, pv)
-	// TODO(mygo 1.0): .Radius(p.r(99)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key("gauge").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Padding(3, 8, 3, 4), style.Radius(p.r(99)), style.NoShrink(true)).
 		Label(i18n.T("剩余流量", "Data left")).Tooltip(i18n.T("剩余流量和到期时间", "Data left and expiry"))
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
@@ -979,7 +946,7 @@ func (u *UI) provGauge(p *pal, pv ProviderView) {
 	}
 	b.OnClick(func() { pr.gauge = !pr.gauge }).Children(func() {
 		if us.Total > 0 {
-			ui.Box().Size(20, 20).Style(style.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) {
+			ui.Box().Style(style.Width(20), style.Height(20), style.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) {
 				cx, cy, rad := r.X+r.W/2, r.Y+r.H/2, r.W/2-2
 				var ring, arc ui.Path
 				ring.Circle(cx, cy, rad)
@@ -1002,22 +969,16 @@ func (u *UI) provGauge(p *pal, pv ProviderView) {
 		ui.Column().Style(style.Gap(10)).Children(func() {
 			if us.Total > 0 {
 				ui.Row().Style(style.Gap(4), style.Align(style.Baseline)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					disp(ui.Text(fmtBytes(max(0, us.Total-used))), p).Style(style.FontSize(22), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text("/ "+fmtBytes(us.Total)).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
 				})
-				// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Background(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Box().Style(style.Height(4), style.Radius(p.r(2)), style.Background(p.hair)).Children(func() {
-					// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Box().Style(style.Width(style.Percent(frac*100)), style.Height(style.Fill), style.Radius(p.r(2)), style.Background(col))
 				})
 			}
 			kv := func(k, v string, vc style.Color) {
 				ui.Row().Style(style.Gap(12)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(k).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
 					ui.Spacer()
 					ui.Text(v).Style(style.FontSize(12), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(vc), style.NoWrap(true))
@@ -1059,11 +1020,9 @@ func (u *UI) provMeta(p *pal, pv ProviderView, busy bool) {
 			meta += i18n.T("不限流量 · 不过期", "Unlimited · never expires")
 		}
 		if meta != "" {
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			shimmer(ui.Text(meta).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true)), busy, p)
 		}
 		if pv.Kind == "subscription" {
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("·").Style(style.FontSize(12), style.TextColor(p.faint), style.NoShrink(true))
 			u.provAuto(p, pv)
 		}
@@ -1108,7 +1067,6 @@ func (u *UI) provAuto(p *pal, pv ProviderView) {
 	// TODO(mygo 1.0): .PaddingRight is an attribute now: put s.PaddingRight(…) in the element's Style, given a signal or a function of the state
 	b.PaddingRight(ctlPadX(ctlS) - 2)
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("自动更新", "Auto-update")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
 		ctlWord(p, cur, col, 600)
 		chevron(p.mute, false)
@@ -1178,7 +1136,6 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) {
 				if !pv.Enabled {
 					word = i18n.T("已停用", "Disabled")
 				}
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(word).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
 			})
 	})
@@ -1240,9 +1197,7 @@ func (u *UI) provUseDialog(p *pal) {
 	ui.Modal(&pr.useOpen, func() {
 		id := pv.ID
 		ui.Column().Style(style.Gap(12), style.Width(dialogW(400))).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("使用「%s」提供的配置？", "Use the config of “%s”?"), pv.Name).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.MaxLines(2))
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("按它的 %d 个路由组、%d 条规则分流。你的 %d 条规则和 %d 个规则集会暂停，改回「仅使用节点」后恢复。", "Traffic is sorted by its %d route groups and %d rules. Your %d rules and %d rule sets pause until you go back to its nodes only."), pv.Routing.Groups, pv.Routing.Rules, rules, sets).
 				Style(style.FontSize(12.5), style.LineHeight(1.45), style.TextColor(p.ink2))
 			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
@@ -1302,10 +1257,7 @@ func (u *UI) provTestBtn(p *pal, pv ProviderView) {
 				go u.app.stopProviderTest(id)
 			}
 		}).Children(func() {
-			// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Size(8, 8).Style(style.Radius(p.r(2)), style.Background(p.signal), style.NoShrink(true))
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(2)), style.Background(p.signal), style.NoShrink(true))
 			shimmer(p.word(i18n.T("停止", "Stop")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.ink), style.NoWrap(true)), true, p)
 		})
 		return
@@ -1346,7 +1298,6 @@ func (u *UI) provLines(p *pal, pv ProviderView, nodes []NodeView) {
 	// is made of and the entry now.
 	if pv.Chain != nil {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(provKindWord(pv.Kind)+" · "+chainLine(pv.Chain)).Style(style.FontSize(11.5), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1))
 			now := "—"
 			for _, n := range nodes {
@@ -1355,21 +1306,17 @@ func (u *UI) provLines(p *pal, pv ProviderView, nodes []NodeView) {
 				}
 			}
 			ui.Row().Style(style.Gap(4), style.Align(style.Baseline), style.NoShrink(true)).Tooltip(i18n.T("新连接从这个节点进；已经打开的连接还走它们打开时的入口", "New connections go in by this node; open ones keep the entry they were opened with")).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("当前入口", "Current entry")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(now).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
 			})
 		})
 	}
 	if pv.Error != "" {
-		// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(pv.Error).Style(style.FontSize(11.5), style.TextColor(p.signal), style.MaxLines(2))
 	}
 	u.provRouting(p, pv, false)
 	provDialers(p, pv, nodes)
 	if pv.Enabled && pv.NamesUnresolved {
-		// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("节点域名未解析", "Node names not resolved")).Key("names").Style(style.FontSize(11.5), style.TextColor(p.signal), style.NoWrap(true)).
 			Tooltip(i18n.T("失败的节点大多是域名没有解析出来，可能要用这个 Provider 自己的 DNS：在 设置 › DNS › 节点域名策略 里为这些域名指定它的服务器",
 				"Most of the failed nodes' names did not resolve, so they may need this Provider's own DNS: give them its server in Settings › DNS › Policy for node names"))
@@ -1389,9 +1336,7 @@ func (u *UI) provDeleteDialog(p *pal) {
 	ui.Modal(&pr.delOpen, func() {
 		id := pv.ID
 		ui.Column().Style(style.Gap(12), style.Width(dialogW(400))).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("删除「%s」？", "Delete “%s”?"), pv.Name).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.MaxLines(2))
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("它的 %s会一起移除，删除后要重新添加才能找回。只想暂时不用，关掉「启用」就行。", "Its %s go with it, and only adding it again brings them back. To set it aside for now, turn “Enabled” off."), nodesCount(pv.Nodes)).
 				Style(style.FontSize(12.5), style.LineHeight(1.45), style.TextColor(p.ink2))
 			var hits []string
@@ -1403,18 +1348,13 @@ func (u *UI) provDeleteDialog(p *pal) {
 			if pv.Routing.InUse {
 				hits = append(hits, i18n.T("正在使用它的路由组，删除后改回 Bowel 路由", "Its route groups are in use; deleting goes back to Bowel's routing"))
 			}
-			// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(style.Gap(5), style.Padding(10, 12), style.Radius(p.r(8)), style.Background(p.hair2)).Children(func() {
 				if len(hits) == 0 {
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(i18n.T("没有路由组正在用它的节点，删除不影响现在的流量。", "No route group uses its nodes now; deleting doesn't change current traffic.")).Style(style.FontSize(12), style.TextColor(p.mute))
 					return
 				}
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("会影响", "This affects")).Style(style.FontSize(10.5), style.FontWeight(600), style.LetterSpacing(.8), style.TextColor(p.mute))
 				for i, h := range hits {
-					// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(h).Key(i).Style(style.FontSize(12), style.TextColor(p.ink))
 				}
 			})
@@ -1466,9 +1406,7 @@ func (u *UI) provEmpty(p *pal) {
 		return
 	}
 	ui.Column().Style(style.Gap(6), style.Padding(30, 0, 0, 0), style.MaxWidth(720)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		disp(ui.Text(i18n.T("还没有节点来源", "No node sources yet")), p).Style(style.FontSize(textPage), style.FontWeight(700), style.TextColor(p.ink))
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("粘贴到上面，回车添加。", "Paste one above and press Enter to add it.")).Style(style.FontSize(13), style.TextColor(p.mute))
 		ui.Column().Style(style.Margin(18, 0, 0, 0)).Children(func() {
 			kinds := [][3]string{
@@ -1491,14 +1429,10 @@ func (u *UI) provEmpty(p *pal) {
 				}
 			}
 			for _, k := range kinds {
-				// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Row().Style(style.Gap(18), style.Padding(14, 0), style.BorderColor(p.hair2), style.Align(style.Start), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					disp(ui.Text(k[0]), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.Width(kw), style.NoShrink(true))
 					ui.Column().Style(style.Gap(6), style.Grow(1), style.Basis(0)).Children(func() {
-						// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(k[1]).Style(style.FontSize(12.5), style.TextColor(p.ink2))
-						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(k[2]).Style(style.Font("SF Mono, Menlo"), style.FontSize(11.5), style.TextColor(p.mute))
 					})
 				})

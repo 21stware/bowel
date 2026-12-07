@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // The order of providers, route groups and rule sets, by a TV's remote: on
@@ -31,9 +33,7 @@ func (u *UI) tvMoves(p *pal, key, name string, up, down func()) ui.Element {
 	col.Children(func() {
 		for i, mark := range []string{"↑", "↓"} {
 			on := moves[i] != nil
-			// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			b := ui.ButtonBase().Key(i).Size(34, 24).Style(style.Radius(p.r(8)), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(p.hair)).Label(labels[i]).Disabled(!on)
+			b := ui.ButtonBase().Key(i).Style(style.Width(34), style.Height(24), style.Radius(p.r(8)), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(p.hair)).Label(labels[i]).Disabled(!on)
 			tvFocusRoom(b, p)
 			b.OnClick(func() {
 				if moves[i] != nil {

@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // A TV's own window, seen from a sofa and driven by a remote's arrows, OK
@@ -113,7 +115,6 @@ func (u *UI) tvView(p *pal) {
 		u.page = "home"
 	}
 	s.hasAnchor = false
-	// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	root := ui.Column().Key("tv").Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper))
 	defer func() {
 		// Once, as the window first shows. Not again on a frame reading
@@ -238,20 +239,18 @@ func (u *UI) tvTopBar(p *pal) {
 					// apart from it, so that the name sits on the bar's
 					// middle, level with the mark and the clock.
 					ui.Row().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(5), style.Justify(style.Center)).IgnoreInput(true).Children(func() {
-						tvRule(p, on, b.Focused()).Size(18, 2)
+						tvRule(p, on, b.Focused()).Style(style.Width(18), style.Height(2))
 					})
 				})
 			}
 		})
 		ui.Spacer()
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(time.Now().Format("15:04")).Style(style.FontSize(tvBody+2), style.FontWeight(500), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.NoWrap(true))
 	})
 }
 
 // tvSection is a part's name over it: small, quiet, set a little apart.
 func tvSection(p *pal, label string) {
-	// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(label).Style(style.FontSize(tvSmall), style.FontWeight(600), style.TextColor(p.mute), style.Padding(tvGap+12, 2, 10, 2))
 }
 
@@ -259,8 +258,6 @@ func tvSection(p *pal, label string) {
 // focus (ui.SpatialFocus) fills it with the theme's ink and turns its words
 // to paper.
 func tvCard(key string, p *pal, label string) ui.Element {
-	// TODO(mygo 1.0): .Radius(p.r(tvCardR)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Radius(p.r(tvCardR)), style.Background(p.card), style.Padding(16, 20), style.Gap(4)).Label(label)
 	return tvFocusRoom(b, p)
 }
@@ -408,7 +405,7 @@ func (u *UI) tvHero(p *pal) {
 				pos = 1
 			}
 			// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
-			shimmer(tvSwitchFace(ui.Box().Key("tv-switch").Size(64, 38).Style(style.NoShrink(true)).AccessHidden(true), p, b.Animate("knob", pos, 160*time.Millisecond)), busy, p)
+			shimmer(tvSwitchFace(ui.Box().Key("tv-switch").Style(style.Width(64), style.Height(38), style.NoShrink(true)).AccessHidden(true), p, b.Animate("knob", pos, 160*time.Millisecond)), busy, p)
 		})
 		ui.Row().Style(style.Gap(10), style.Align(style.Baseline)).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -515,7 +512,6 @@ func (u *UI) tvModes(p *pal) {
 			m := m
 			on := s.Mode == m
 			key := "tv-mode:" + m
-			// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Padding(6, 16, 8, 16), style.Radius(p.r(12)), style.Align(style.Start)).
 				Role(ui.RoleRadio).Checked(on).Label(panelModeWord(m))
 			if !on && !busy && u.app != nil {
@@ -546,7 +542,6 @@ func (u *UI) tvModes(p *pal) {
 	if s.Mode == "rule" && s.Imported != nil {
 		note = fmt.Sprintf(i18n.T("按「%[1]s」自带的 %[2]d 条规则分流。", "Split by the %[2]d rules of %[1]s."), s.Imported.Name, s.Imported.Rules)
 	}
-	// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(note).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"), style.Margin(12, 0, 0, 26))
 }
 
@@ -563,23 +558,17 @@ func (u *UI) tvTraffic(p *pal) {
 			dv, du := splitRate(t.Down)
 			uv, uu := splitRate(t.Up)
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(4)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				disp(ui.Text("↓ "+dv), p).Style(style.FontSize(36), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(du).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.NoWrap(true))
 			})
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(4)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("↑ "+uv).Style(style.FontSize(tvBody+2), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.NoWrap(true))
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(uu).Style(style.FontSize(tvSmall-1), style.TextColor(p.mute), style.NoWrap(true))
 			})
 		})
 		u.trafficBars(p, 60).Style(style.Grow(1), style.MinHeight(56))
 		ui.Row().Style(style.Gap(10)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t.TodayDown), fmtBytes(t.MonthDown)).Style(style.FontSize(tvSmall-1), style.TextColor(p.mute), style.NoWrap(true), style.Grow(1))
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("颜色 = 路由", "Color = route")).Style(style.FontSize(tvSmall-1), style.TextColor(p.mute), style.NoWrap(true))
 		})
 		// Which color is which: the groups that carry traffic, as the map's
@@ -592,8 +581,7 @@ func (u *UI) tvTraffic(p *pal) {
 				}
 				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 					// TODO(mygo 1.0): .Background(p.routeColor(r.ID)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Box().Size(12, 3).Style(style.Radius(1), style.Background(p.routeColor(r.ID)), style.NoShrink(true))
-					// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Style(style.Width(12), style.Height(3), style.Radius(1), style.Background(p.routeColor(r.ID)), style.NoShrink(true))
 					ui.Text(r.Name).Style(style.FontSize(tvSmall-1), style.TextColor(p.ink2), style.NoWrap(true))
 				})
 			}
@@ -610,7 +598,6 @@ func (u *UI) tvGroups(p *pal) {
 	shown := u.phoneGroupsShown()
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(shown) == 0 {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("还没有分组", "No route groups yet")).Style(style.FontSize(tvBody), style.TextColor(p.mute))
 		return
 	}
@@ -649,12 +636,10 @@ func (u *UI) tvGroupCard(p *pal, r RouteView) {
 	b.Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			// TODO(mygo 1.0): .Background(p.routeColor(rid)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Size(10, 10).Style(style.Radius(3), style.Background(p.routeColor(rid)), style.NoShrink(true))
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Style(style.Width(10), style.Height(10), style.Radius(3), style.Background(p.routeColor(rid)), style.NoShrink(true))
 			p.word(r.Name).Style(style.FontSize(tvBody+1), style.FontWeight(700), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 		})
 		ui.Row().Style(style.Gap(8), style.Align(style.Baseline)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			shimmer(ui.Text(exit).Style(style.FontSize(tvSmall), style.TextColor(p.ink2), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0)), u.pending("node:"+rid), p)
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if delay != "" {
@@ -723,22 +708,17 @@ func (u *UI) tvPicker(p *pal) {
 		escAway(u.tvBack)
 		// The list is a panel at the right, as a TV's own settings open:
 		// the page it came from stays in sight, dimmed.
-		// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Key("tv-pick").Style(style.Position(style.Absolute), style.Top(0), style.Bottom(0), style.Right(0), style.Width(580), style.Background(p.paper), style.BorderColor(p.hair2), style.Padding(tvTop+8, tvX, tvTop, tvX-4), style.BorderWidth(0, 0, 0, 1)).
 			Transition(ui.ElementTransition{Enter: &ui.Motion{X: 80, Opacity: 1}, Exit: &ui.Motion{X: 80, Opacity: 1}, Animation: &ui.Snappy}).Children(func() {
 			ui.Row().Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 				// TODO(mygo 1.0): .Background(p.routeColor(rid)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Size(14, 14).Style(style.Radius(4), style.Background(p.routeColor(rid)), style.NoShrink(true))
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Width(14), style.Height(14), style.Radius(4), style.Background(p.routeColor(rid)), style.NoShrink(true))
 				disp(ui.Text(r.Name), p).Style(style.FontSize(32), style.FontWeight(700), style.TextColor(p.ink), style.Grow(1))
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if u.pending("test:" + rid) {
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					shimmer(ui.Text(i18n.T("正在测速…", "Testing…")).Style(style.FontSize(tvSmall), style.TextColor(p.mute)), true, p)
 				}
 			})
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("按返回键关闭", "Press back to close")).Style(style.FontSize(tvSmall), style.TextColor(p.faint), style.Margin(2, 0, 0, 0), style.NoShrink(true))
 			cur := q.Mode
 			if q.Direct {
@@ -756,7 +736,6 @@ func (u *UI) tvPicker(p *pal) {
 				for _, t := range policyTypes() {
 					key, label := t[0], t[1]
 					on := cur == key
-					// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					b := ui.ButtonBase().Key("tv-policy:"+key).Style(style.Direction(style.Vertical), style.Height(46), style.Padding(0, 18), style.Radius(23), style.Align(style.Center), style.Justify(style.Center), style.Background(p.card)).Role(ui.RoleRadio).Checked(on).Label(label).OnClick(func() {
 						// A TV's list has no draft to apply: at once, as before.
 						u.setPolicyType(rid, key)
@@ -773,13 +752,12 @@ func (u *UI) tvPicker(p *pal) {
 						// TODO(mygo 1.0): .FontWeight(map[bool]int{true: 700, false: 500}[on]) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						p.word(label).Style(style.FontSize(tvBody-1), style.FontWeight(style.Weight(map[bool]int{true: 700, false: 500}[on])), style.TextColor(col), style.NoWrap(true))
-						tvRule(p, on, b.Focused()).Size(16, 2).Style(style.Margin(3, 0, 0, 0))
+						tvRule(p, on, b.Focused()).Style(style.Width(16), style.Height(2), style.Margin(3, 0, 0, 0))
 					})
 				}
 			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if q.Direct {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("这个分组的流量不经过节点。", "This group's traffic goes by no node.")).Style(style.FontSize(tvBody), style.TextColor(p.mute), style.Margin(12, 0, 0, 0))
 				return
 			}
@@ -789,7 +767,6 @@ func (u *UI) tvPicker(p *pal) {
 				nodes := u.tvNodes(rid)
 				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if len(nodes) == 0 {
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(i18n.T("还没有节点：在「提供商」里从手机添加。", "No nodes yet: add some under Providers, from a phone.")).Style(style.FontSize(tvBody), style.TextColor(p.mute), style.Margin(12, 0, 0, 0))
 				}
 				first := true
@@ -832,7 +809,6 @@ func (u *UI) tvNodeRow(p *pal, r RouteView, n NodeView, first *bool) {
 	rid := r.ID
 	on := r.Node == n.Name && r.Broken == ""
 	u.see(n.Name, r.Main.URL)
-	// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key("tv-node:"+n.Name).Style(style.Direction(style.Horizontal), style.MinHeight(58), style.Padding(8, 18), style.Gap(14), style.Radius(p.r(12)), style.Align(style.Center), style.Margin(0, 0, 6, 0)).Label(n.Display).Role(ui.RoleRadio).Checked(on).OnClick(func() {
 		if u.app == nil { // a test's or demo's UI, with no app behind it
 			return
@@ -855,22 +831,18 @@ func (u *UI) tvNodeRow(p *pal, r RouteView, n NodeView, first *bool) {
 	b.Children(func() {
 		flagged(p, n, tvBody+2, func() {
 			// TODO(mygo 1.0): .FontWeight(map[bool]int{true: 700, false: 500}[on]) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			p.word(n.Display).Style(style.FontSize(tvBody+2), style.FontWeight(style.Weight(map[bool]int{true: 700, false: 500}[on])), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 		}).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		if on {
 			// In use: the theme's dot and the words, a mark small enough
 			// to keep its color in the focus's capsule.
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-				// TODO(mygo 1.0): .Background(p.accentLine) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Size(8, 8).Style(style.Radius(4), style.Background(p.accentLine), style.NoShrink(true))
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(p.accentLine), style.NoShrink(true))
 				ui.Text(i18n.T("正在使用", "In use")).Style(style.FontSize(tvSmall), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
 			})
 		}
 		switch {
 		case !n.Tested:
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("—").Style(style.FontSize(tvBody), style.TextColor(p.faint), style.NoShrink(true))
 		case n.Delay <= 0: // timed out or refused: in words, in any skin
 			failTag(p, fmtDelay(n), tvSmall).Style(style.NoShrink(true))
@@ -889,8 +861,6 @@ func (u *UI) tvNodeRow(p *pal, r RouteView, n NodeView, first *bool) {
 // with every detail the TV's leaves out.
 func (u *UI) tvFullLink(p *pal, label string) {
 	key := "tv-full:" + u.page
-	// TODO(mygo 1.0): .Radius(p.r(tvCardR)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Height(62), style.Padding(0, 22), style.Gap(14), style.Radius(p.r(tvCardR)), style.Align(style.Center), style.Margin(tvGap+10, 0, 0, 0), style.BorderWidth(1), style.BorderColor(p.hair2)).Label(label).OnClick(func() { u.tvs().full = u.page })
 	tvFocusRoom(b, p)
 	u.tvRefocus(b, key)
@@ -900,12 +870,9 @@ func (u *UI) tvFullLink(p *pal, label string) {
 	}
 	b.Children(func() {
 		ui.Column().Style(style.Gap(1), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			p.word(label).Style(style.FontSize(tvBody), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(sub).Style(style.FontSize(tvSmall-1), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
 		})
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("›").Style(style.FontSize(26), style.FontWeight(300), style.TextColor(p.mute), style.NoShrink(true))
 	})
 }
@@ -913,7 +880,6 @@ func (u *UI) tvFullLink(p *pal, label string) {
 // tvFull is the desktop's page for the page the TV is on, as a tablet has
 // it, under the TV's bar: back leaves it.
 func (u *UI) tvFull(p *pal) {
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("tv-full").Style(style.Width(style.Fill), style.Height(style.Fill), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 		switch u.page {
 		case "activity":
@@ -951,36 +917,27 @@ func (u *UI) tvRecvView(p *pal, title string) {
 	ui.Box().Key("tv-recv-scrim").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Background(style.RGBA(0, 0, 0, .6)), style.Align(style.Center), style.Justify(style.Center)).Modal().Transition(fade).
 		Children(func() {
 			escAway(func() { t.open = false })
-			// TODO(mygo 1.0): .Radius(p.r(24)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			card := ui.Column().Key("tv-recv").Style(style.Width(780), style.Padding(30, 34), style.Gap(22), style.Radius(p.r(24)), style.Background(p.paper), style.BorderWidth(1), style.BorderColor(p.hair2)).
 				Transition(ui.ElementTransition{Enter: &ui.Motion{Y: 24, Scale: .96, Opacity: 1}, Animation: &ui.Snappy})
 			card.Children(func() {
 				live := t.r != nil && t.r.state().Listening
 				ui.Row().Style(style.Gap(30), style.Align(style.Center)).Children(func() {
 					// Black on white in either skin, as scanners expect.
-					// TODO(mygo 1.0): .Radius(p.r(16)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Box().Key("tv-code").Size(260, 260).Style(style.NoShrink(true), style.Padding(12), style.Radius(p.r(16)), style.Background(style.Hex("#ffffff"))).Children(func() {
+					ui.Box().Key("tv-code").Style(style.Width(260), style.Height(260), style.NoShrink(true), style.Padding(12), style.Radius(p.r(16)), style.Background(style.Hex("#ffffff"))).Children(func() {
 						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if live && t.bmp != nil {
 							ui.Image(t.bmp).Style(style.Width(style.Fill), style.Height(style.Fill)).Label(i18n.T("二维码", "QR code"))
 						}
 					})
 					ui.Column().Style(style.Gap(12), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						disp(ui.Text(title), p).Style(style.FontSize(30), style.FontWeight(800), style.TextColor(p.ink))
 						say := i18n.T("用手机扫描二维码，或在浏览器里打开这个地址，粘贴链接后发送。手机要和这台设备在同一个网络。", "Scan the code with a phone, or open this address in its browser, then paste the link and send it. The phone must be on the same network as this device.")
 						if t.settings {
 							say = i18n.T("用手机扫描二维码，或在浏览器里打开这个地址，就能在手机上添加 Provider、规则和规则集，改主题色、内核选项等要打字的设置。手机要和这台设备在同一个网络。", "Scan the code with a phone, or open this address in its browser, to add Providers, rules and rule sets there, and change the theme color, core options and the other settings that take typing. The phone must be on the same network as this device.")
 						}
-						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(say).Style(style.FontSize(tvSmall), style.LineHeight(1.45), style.TextColor(p.mute))
 						// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 						if live {
-							// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Text(t.r.state().URL).Key("tv-url").Style(style.FontSize(tvBody+2), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(p.ink), style.Padding(8, 12), style.Radius(p.r(10)), style.Background(p.card))
 						}
 						msg, bad := t.status()
@@ -995,11 +952,9 @@ func (u *UI) tvRecvView(p *pal, title string) {
 				ui.Row().Style(style.Gap(12)).Children(func() {
 					ui.Spacer()
 					btn := func(key, label string, do func()) ui.Element {
-						// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Height(46), style.Padding(0, 26), style.Radius(23), style.Align(style.Center), style.Background(p.card)).Label(label).OnClick(do)
 						tvFocusRoom(b, p)
 						b.Children(func() {
-							// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							p.word(label).Style(style.FontSize(tvBody-1), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
 						})
 						return b

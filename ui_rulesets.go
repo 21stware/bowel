@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // Rule sets in 路由组: a service whose rules come from a link or a file. It
@@ -116,9 +118,6 @@ func (u *UI) ruleSetImport(p *pal, all []routes.Route, r routes.Route) {
 			})
 		}()
 	}
-	// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("import").Style(style.Gap(6), style.Padding(12, 14), style.Margin(0, 0, 10, 0), style.Radius(p.r(10)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.text in a *ui.Signal and pass it
@@ -148,29 +147,22 @@ func (u *UI) ruleSetImport(p *pal, all []routes.Route, r routes.Route) {
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case d.checking:
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			shimmer(ui.Text(i18n.T("正在下载并检查…", "Downloading and checking…")).Style(style.FontSize(11.5), style.TextColor(p.mute)), true, p).Style(style.NoShrink(true))
 		case d.dup != nil:
 			sv := *d.dup
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf(i18n.T("已经导入到「%s」了", "Already imported to %s"), u.routeName(sv.Group)).Style(style.FontSize(11.5), style.TextColor(p.ink2))
 				ui.ButtonBase().Key("see").OnClick(func() { u.closeRuleSetImport(); u.openRoutes(sv.Group, sv.ID) }).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(i18n.T("查看", "View")).Style(style.FontSize(11.5), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true))
 				})
 			})
 		case d.err != "":
-			// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(d.err).Style(style.FontSize(11.5), style.TextColor(p.signal))
 		case d.checked != nil:
 			set := d.checked.Set
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(ruleSetCount(len(set.Rules), set.Skipped)+" · "+fmt.Sprintf(i18n.T("来自 %s", "from %s"), ruleSetWhere(d.checked.Source))).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.ink2))
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("命中的流量走「%s」。和这个路由组里的其他规则一样，按它在列表里的位置匹配：上面的路由组先匹配。", "Matching traffic goes by %s. Like the group's other rules, it is tried where the group is in the list: the groups above come first."), u.routeName(r.ID)).Style(style.FontSize(12), style.TextColor(p.ink2))
 		default:
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("粘贴规则集链接，或选择本地 .yaml / .list 文件。", "Paste a link to a rule set, or choose a local .yaml or .list file.")).Style(style.FontSize(11.5), style.TextColor(p.faint))
 		}
 		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(2, 0, 0, 0)).Children(func() {
@@ -232,7 +224,6 @@ func (u *UI) ruleSetBody(p *pal, s routes.Service) {
 	busy := u.pending("ruleset:" + s.ID)
 	v, have := u.snap.RuleSets[s.ID]
 	ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(4, 0, 0, 0)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(s.Source).Style(style.Font(actMono), style.FontSize(12), style.TextColor(p.ink2), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0)).Tooltip(s.Source)
 		label := i18n.T("更新", "Update")
 		if local {
@@ -247,20 +238,16 @@ func (u *UI) ruleSetBody(p *pal, s routes.Service) {
 	// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	switch {
 	case busy:
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		shimmer(ui.Text(i18n.T("正在更新…", "Updating…")).Style(style.FontSize(11.5), style.TextColor(p.mute)), true, p).Style(style.NoShrink(true))
 	case !have:
-		// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("本地副本不见了，点更新重新获取", "The saved copy is gone. Update to fetch it again")).Style(style.FontSize(11.5), style.TextColor(p.signal))
 	case v.Error != "":
-		// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Textf(i18n.T("更新失败，继续使用上次的 %d 条规则：%s", "Update failed; still using the last %d rules: %s"), v.Count, v.Error).Style(style.FontSize(11.5), style.TextColor(p.signal))
 	default:
 		how := i18n.T("每天自动更新", "updates daily")
 		if local {
 			how = i18n.T("本地文件，不自动更新", "local file, doesn't update by itself")
 		}
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(ruleSetCount(v.Count, v.Skipped)+" · "+ruleSetUpdated(v)+" · "+how).Style(style.FontSize(11.5), style.TextColor(p.mute))
 	}
 	if !have {
@@ -269,17 +256,14 @@ func (u *UI) ruleSetBody(p *pal, s routes.Service) {
 	ui.Column().Children(func() {
 		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, l := range v.Preview {
-			// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Key(l.Text).Style(style.Gap(10), style.Padding(5, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 				kindMark(p.mute, l.Kind)
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(l.Shown()).Style(style.Font(actMono), style.FontSize(12.5), style.TextColor(p.ink), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
 			})
 		}
 	})
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if more := v.Count - len(v.Preview); more > 0 {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Textf(i18n.T("还有 %d 条，由来源维护，这里不能单独改。", "%d more, kept by the source; they can't be edited here."), more).Style(style.FontSize(11.5), style.TextColor(p.mute))
 	}
 }

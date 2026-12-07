@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // 开发工具, inside the 模式 cell: which tools reach the proxy, a switch for
@@ -243,12 +245,9 @@ func (u *UI) toolsSection(p *pal) {
 	ui.Row().Key("tools-foot").Style(style.Gap(4), style.Margin(8, 0, 0, 0), style.Align(style.Baseline), style.Wrap(true)).Children(func() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if absent := devtools.Absent(list); len(absent) > 0 {
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("没装的：", "Not installed: ")+strings.Join(absent, " · ")+"　·　").Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
 		}
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("在终端里撤销全部：", "To undo all in a terminal: ")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("bowel devtools off").Style(style.Font(actMono), style.FontSize(11.5), style.TextColor(p.ink2), style.NoWrap(true)).Selectable()
 	})
 }
@@ -295,9 +294,6 @@ func secLink(p *pal, label string) ui.Element {
 
 // rowsCard is the card that a section's rows sit in.
 func rowsCard(p *pal, rows func()) {
-	// TODO(mygo 1.0): .Radius(p.r(11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(style.Radius(p.r(11)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.Overflow(style.Clip)).Children(rows)
 }
 
@@ -321,10 +317,8 @@ func gridRow(p *pal, first bool, name, sub string, state func(), acts func(), un
 	r.Children(func() {
 		ui.Row().Style(style.Gap(colGap), style.Align(style.Center), style.MinHeight(26)).Children(func() {
 			ui.Row().Style(style.Gap(7), style.Align(style.Baseline), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				disp(ui.Text(name), p).Style(style.FontSize(13), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
 				if sub != "" {
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(sub).Style(style.FontSize(11.5), style.TextColor(p.mute), style.SingleLine(true), style.MinWidth(0), style.Shrink(1))
 				}
 			})
@@ -466,12 +460,10 @@ func (u *UI) toolActions(p *pal, t devtools.Tool, testing bool) {
 		if t.Restart {
 			word = i18n.T("正在重启 Colima…", "Restarting Colima…")
 		}
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		shimmer(ui.Text(word).Style(style.FontSize(12), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
 		return
 	}
 	if testing {
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		shimmer(ui.Text(i18n.T("正在测试…", "Testing…")).Style(style.FontSize(12), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
 		return
 	}
@@ -508,10 +500,8 @@ func (u *UI) toolActions(p *pal, t devtools.Tool, testing bool) {
 	}
 	switch t.Source {
 	case devtools.SourceOwn:
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("你自己配的", "Your own setting")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
 	case devtools.SourceFollow:
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("跟随终端", "Follows the terminal")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
 	}
 }
@@ -571,15 +561,12 @@ func (u *UI) toolPreviewDialog(p *pal) {
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
 	ui.Modal(&pv.open, func() {
 		ui.Column().Style(style.Gap(10), style.Width(dialogW(520))).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			disp(ui.Textf(i18n.T("%s：写入前看一下", "%s: look before it's written"), toolName(t.ID)), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case pv.err != "":
-				// TODO(mygo 1.0): .TextColor(p.warn) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(pv.err).Style(style.FontSize(12.5), style.TextColor(p.warn))
 			case len(pv.change.Files) == 0:
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("文件里已经是这样了，不用改。", "The file already says this; there's nothing to change.")).Style(style.FontSize(12.5), style.TextColor(p.ink2))
 			}
 			ui.ScrollView().Key("diffs").Style(style.MaxHeight(340)).Children(func() {
@@ -587,9 +574,7 @@ func (u *UI) toolPreviewDialog(p *pal) {
 				for _, f := range pv.change.Files {
 					ui.Column().Key(f.File).Style(style.Gap(6), style.Margin(0, 0, 8, 0)).Children(func() {
 						ui.Row().Style(style.Gap(4), style.Align(style.Baseline)).Children(func() {
-							// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Text(i18n.T("会改 ", "Changes ")).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.NoWrap(true))
-							// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Text(f.File).Style(style.Font(actMono), style.FontSize(12), style.TextColor(p.ink), style.NoWrap(true))
 						})
 						diffBox(p, f.Diff(diffContext))
@@ -598,7 +583,6 @@ func (u *UI) toolPreviewDialog(p *pal) {
 			})
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if t.Restart && len(pv.change.Files) > 0 {
-				// TODO(mygo 1.0): .TextColor(p.warn) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("Colima 会重启，正在运行的容器会停下。", "Colima will restart, and the running containers will stop.")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.warn))
 			}
 			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0), style.Justify(style.End)).Children(func() {
@@ -630,9 +614,6 @@ func (u *UI) toolPreviewDialog(p *pal) {
 // green, a … where unchanged lines are left out.
 func diffBox(p *pal, lines []devtools.DiffLine) {
 	// A line is never broken: long ones scroll sideways, as in a terminal.
-	// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Padding(8, 0), style.Radius(p.r(8)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 		ui.Column().Style(style.MinWidth(0)).Children(func() { diffLinesOf(p, lines) })
 	})
@@ -687,7 +668,6 @@ func (u *UI) quitDialog(p *pal) {
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
 	ui.Modal(&u.quitOpen, func() {
 		ui.Column().Style(style.Gap(10), style.Width(420)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			disp(ui.Textf(i18n.T("退出后，%d 个工具会连不上", "After quitting, %d tools won't connect"), len(risk)), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, t := range risk {
@@ -696,9 +676,7 @@ func (u *UI) quitDialog(p *pal) {
 					say += i18n.T("。撤销要重启 Colima，不在退出时处理", ". Undoing restarts Colima, so it isn't done on the way out")
 				}
 				ui.Column().Key(t.ID).Style(style.Gap(1)).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(toolName(t.ID)).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(say).Style(style.FontSize(12.5), style.TextColor(p.mute))
 				})
 			}

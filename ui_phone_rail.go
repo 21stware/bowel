@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // The navigation rail: Material 3's, down the left edge, where the window
@@ -72,7 +74,6 @@ func (u *UI) navRail(p *pal) {
 	items := map[string]ui.Element{}
 	// The window's root keeps it inside the safe area already; on the
 	// paper, as the page, so the strip under the hole is of a piece with it.
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	rail := ui.Column().Key("rail").Style(s.NoShrink(true), s.Width(railW), s.Height(s.Fill), s.Padding(8, 0, 8, 0), s.Gap(2), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(0, 1, 0, 0)).Role(ui.RoleTabList)
 	rail.Children(func() {
 		u.railState(p)
@@ -113,10 +114,8 @@ func (u *UI) railState(p *pal) {
 		b.Background(p.hair2)
 	}
 	b.Children(func() {
-		// TODO(mygo 1.0): .Radius(p.r(5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Background(u.stateColor(p)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Size(10, 10).Style(s.Radius(p.r(5)), s.Background(u.stateColor(p)))
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Width(10), s.Height(10), s.Radius(p.r(5)), s.Background(u.stateColor(p)))
 		ui.Text(word).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.MaxWidth(railW-8), s.Ellipsis("…"))
 	})
 	// The list opens beside the light, over the page, as the pill's opens

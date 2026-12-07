@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // A route group's nodes, changed as a draft (#460). Which nodes a group
@@ -239,13 +241,9 @@ func (u *UI) draftBar(p *pal, rid string) {
 	if !u.drafted(rid) {
 		return
 	}
-	// TODO(mygo 1.0): .Background(p.sheet) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("draft:"+rid).Style(style.NoShrink(true), style.Gap(space3), style.Padding(space3, paneX), style.Align(style.Center), style.Background(p.sheet), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("节点的更改还没有应用", "Node changes not applied yet")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("应用时会重新加载一次内核配置，所有经过代理节点的连接会断开一次，其他路由组的也一样。",
 				"Applying reloads the core's config once, which drops every connection through a proxy node once, in the other route groups too.")).
 				Style(style.FontSize(11.5), style.TextColor(p.mute))
@@ -267,9 +265,6 @@ func (u *UI) draftMark(p *pal, rid string) {
 	if !u.drafted(rid) {
 		return
 	}
-	// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Radius(p.r(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.warn.Alpha(.22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(i18n.T("未应用", "Unapplied")).Key("draft-mark").Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true), style.Padding(1, 5), style.Radius(p.r(4)), style.Background(p.warn.Alpha(.22))).
 		Tooltip(i18n.T("这个路由组的节点有更改还没有应用，打开它来应用或放弃", "This group's nodes have changes not applied yet: open it to apply or discard them"))
 }
@@ -292,7 +287,6 @@ func (u *UI) sortsOrder(p *pal, b ui.Element, rid, name string, order []string) 
 		if !over || d.rid != rid || d.node == name {
 			return
 		}
-		// TODO(mygo 1.0): .Background(p.accentLine) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		line := ui.Box().Key("drop").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Height(2), style.Radius(1), style.Background(p.accentLine)).IgnoreInput(true).AccessHidden(true)
 		if slices.Index(order, d.node) < slices.Index(order, name) {
 			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state

@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -97,9 +99,7 @@ func (u *UI) linkDialog(p *pal) {
 		ui.Column().Style(style.Gap(10), style.Width(dialogW(420))).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if k.err != "" {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("打不开这个链接", "Can't open this link")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(k.err).Style(style.FontSize(12.5), style.TextColor(p.ink2))
 				ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
 					// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
@@ -107,13 +107,9 @@ func (u *UI) linkDialog(p *pal) {
 				})
 				return
 			}
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("添加订阅", "Add a subscription")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("一个链接要添加来自 %s 的订阅。", "A link asks to add a subscription from %s."), k.link.Host).Style(style.FontSize(12.5), style.TextColor(p.ink2))
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(linkWhere(k.link.URL)).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…"))
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("网页也能打开这种链接。只在你认得这个来源时添加：添加后 Bowel 会下载它的节点，并按设定自动更新。", "Any web page can open such a link. Add it only if you know this source: Bowel then downloads its nodes and keeps them updated.")).Style(style.FontSize(12.5), style.TextColor(p.ink2))
 			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
 				// TODO(mygo 1.0): pill no longer takes a context: give the key to the element it makes with .Key

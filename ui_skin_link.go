@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // bowel://skin/<id>: the website's 在 Bowel 中打开 (site/skins/gallery.js).
@@ -77,7 +79,6 @@ func (u *UI) skinLinkFocus(p *pal, st *skingallery.Store, s settings.Settings) {
 		}
 	}
 	if e == nil {
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Textf(i18n.T("皮肤库里没有「%s」这款皮肤。", "The gallery has no skin “%s”."), g.focus).Style(style.FontSize(13), style.TextColor(p.ink2), style.Padding(16, 0, 8, 0))
 		ui.Row().Children(showAll)
 		return
@@ -90,7 +91,6 @@ func (u *UI) skinLinkFocus(p *pal, st *skingallery.Store, s settings.Settings) {
 		}
 	}
 	on := s.Skin == e.ID
-	// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(i18n.T("一个链接要打开这款皮肤：", "A link opened this skin:")).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.Margin(6, 0, 0, 0))
 	ui.Row().Style(style.Gap(16), style.Align(style.Start)).Children(func() {
 		u.galleryCard(p, st, *e, pk, has, on)
@@ -99,10 +99,8 @@ func (u *UI) skinLinkFocus(p *pal, st *skingallery.Store, s settings.Settings) {
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case g.busy[e.ID] == "install":
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("正在下载…", "Downloading…")).Style(style.FontSize(13), style.TextColor(p.mute))
 			case on && current:
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("你正在用这款皮肤。", "You're using this skin.")).Style(style.FontSize(13), style.TextColor(p.ink2))
 			case current && skinUsable(e.ID):
 				// TODO(mygo 1.0): pill no longer takes a context: give the key to the element it makes with .Key
@@ -111,7 +109,6 @@ func (u *UI) skinLinkFocus(p *pal, st *skingallery.Store, s settings.Settings) {
 					u.setOpt(func(s *settings.Settings) { skinPick(s, id) })
 				})
 			case st.Installable(*e) != nil:
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf(i18n.T("这款皮肤需要 Bowel %s 或更新。", "This skin needs Bowel %s or later."), e.MinApp).Style(style.FontSize(13), style.TextColor(p.ink2))
 			default:
 				label := i18n.T("下载并使用", "Download and use")
@@ -121,7 +118,6 @@ func (u *UI) skinLinkFocus(p *pal, st *skingallery.Store, s settings.Settings) {
 				entry := *e
 				// TODO(mygo 1.0): pill no longer takes a context: give the key to the element it makes with .Key
 				pill(p, label, true).OnClick(func() { u.installSkin(st, entry, true) })
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("下载前会核对皮肤库的签名和每个文件的哈希。", "The gallery's signature and each file's hash are checked first.")).Style(style.FontSize(11.5), style.TextColor(p.mute))
 			}
 			ui.Row().Children(showAll)

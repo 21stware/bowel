@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // Setting a TV up from a phone (docs/guide/android.md, TV boxes): the TV
@@ -179,7 +181,6 @@ func (u *UI) tvFrame(p *pal) {
 		// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
 		ui.Modal(&t.open, func() {
 			ui.Column().Style(style.Gap(14), style.Width(dialogW(560))).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(title).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
 				u.tvPanel(p, false)
 				ui.Row().Style(style.Gap(8)).Children(func() {
@@ -268,8 +269,7 @@ func (u *UI) tvPanel(p *pal, inline bool) {
 	live := t.r != nil && t.r.state().Listening
 	code := func() {
 		// Black on white in either theme, as scanners expect.
-		// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Key("tv-code").Size(200, 200).Style(style.NoShrink(true), style.Padding(8), style.Radius(p.r(12)), style.Background(style.Hex("#ffffff"))).Children(func() {
+		ui.Box().Key("tv-code").Style(style.Width(200), style.Height(200), style.NoShrink(true), style.Padding(8), style.Radius(p.r(12)), style.Background(style.Hex("#ffffff"))).Children(func() {
 			if live && t.bmp != nil {
 				ui.Image(t.bmp).Style(style.Width(style.Fill), style.Height(style.Fill)).Label(i18n.T("二维码", "QR code"))
 			}
@@ -281,10 +281,8 @@ func (u *UI) tvPanel(p *pal, inline bool) {
 			if t.settings {
 				say = i18n.T("用手机扫描二维码，或在浏览器里打开这个地址，就能在手机上添加 Provider、规则和规则集，改主题色、内核选项等要打字的设置。手机要和这台设备在同一个网络。", "Scan the code with a phone, or open this address in its browser, to add Providers, rules and rule sets there, and change the theme color, core options and the other settings that take typing. The phone must be on the same network as this device.")
 			}
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(say).Style(style.FontSize(13), style.LineHeight(1.4), style.TextColor(p.mute))
 			if live {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(t.r.state().URL).Key("tv-url").Style(style.FontSize(16), style.FontWeight(600), style.TextColor(p.ink)).Selectable()
 			}
 			msg, bad := t.status()
@@ -326,11 +324,7 @@ func (u *UI) tvEmpty(p *pal) bool {
 		u.tvStart(false, true)
 	}
 	t.seen = t.frame
-	// TODO(mygo 1.0): .Radius(p.r(14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("tv-first").Style(style.Gap(14), style.Margin(24, 0, 0, 0), style.Padding(18), style.MaxWidth(760), style.Radius(p.r(14)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("从手机添加第一个 Provider", "Add your first Provider from a phone")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
 		u.tvPanel(p, true)
 	})

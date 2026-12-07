@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // 流量 is a cell of its own, under the map: how fast traffic moves now,
@@ -30,10 +32,8 @@ func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 			u.share(speedMatch{}, "speed", func() ui.Element { return speedLine(p, t) })
 			u.sharedBars(p, max(20, box.H-14-12-15-6-30-6-15-6))
 			ui.Row().Style(s.Gap(8)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf(i18n.T("今日 %s", "Today %s"), fmtBytes(t.TodayDown)).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
 				ui.Spacer()
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("最近 90 秒 · 颜色 = 路由", "Last 90 seconds · Color = route")).Style(s.FontSize(11), s.TextColor(p.mute), s.SingleLine(true), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
 			})
 		})
@@ -44,12 +44,10 @@ func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 			cellKicker(p, "traffic", trafficWord())
 			u.share(speedMatch{}, "speed", func() ui.Element { return speedLine(p, t) })
 			ui.Spacer()
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t.TodayDown), fmtBytes(t.MonthDown)).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true))
 		})
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0), s.Gap(5)).Children(func() {
 			u.sharedBars(p, max(20, box.H-14-12-5-15))
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("最近 90 秒 · 颜色 = 路由", "Last 90 seconds · Color = route")).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true), s.AlignSelf(s.End))
 		})
 	})
@@ -82,7 +80,6 @@ func (u *UI) trafficCompact(p *pal, v string) {
 	}
 	u.compact(p, v, "traffic", trafficWord(), func(size float32) {
 		u.share(speedMatch{}, "speed", func() ui.Element {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			return disp(ui.Text("↓ "+fmtRate(t.Down)), p).Style(s.FontSize(size), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true))
 		})
 	}, sub, list)

@@ -85,7 +85,7 @@ var logoPoints = []float64{
 func logoTile(p *pal, size float32) ui.Element {
 	fill, line := setupColors(p)
 	// TODO(mygo 1.0): .Background(fill) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	return ui.Box().Size(size, size).Style(style.NoShrink(true), style.Radius(size*.225), style.Background(fill)).AccessHidden(true).
+	return ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(size*.225), style.Background(fill)).AccessHidden(true).
 		Draw(func(pt *ui.Painter, r ui.Rect) { setupDraw(pt, r, line, 1, -1, 0, nil) })
 }
 
@@ -127,7 +127,7 @@ func logoMark(col style.Color, h float32) ui.Element {
 	const x0, y0, span = 15 - logoWidth/2, 18 - logoWidth/2, 182 - 18 + logoWidth
 	s := h / span
 	w := (185 - 15 + logoWidth) * s
-	return ui.Box().Size(w, h).Style(style.NoShrink(true)).Role(ui.RoleImage).Label("Bowel").Draw(func(pt *ui.Painter, r ui.Rect) {
+	return ui.Box().Style(style.Width(w), style.Height(h), style.NoShrink(true)).Role(ui.RoleImage).Label("Bowel").Draw(func(pt *ui.Painter, r ui.Rect) {
 		var line ui.Path
 		for i := 0; i+1 < len(logoPoints); i += 2 {
 			x, y := r.X+(float32(logoPoints[i])-x0)*s, r.Y+(float32(logoPoints[i+1])-y0)*s

@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // A device's own route, where the devices are listed (活动 → 设备): the
@@ -83,7 +85,6 @@ func (u *UI) actDevRoute(p *pal, d DeviceView) {
 		who = d.MAC
 	}
 	ui.Row().Key("dev-route-"+who).Style(s.Gap(10), s.Align(s.Center), s.Margin(0, 0, 6, 0)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("路由", "Route")).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(p.mute), s.NoShrink(true))
 		// TODO(mygo 1.0): selectMenu no longer takes a context: give the key to the element it makes with .Key
 		sel, changed := selectMenu(p, &cur, labels, nil)
@@ -103,10 +104,8 @@ func (u *UI) actDevRoute(p *pal, d DeviceView) {
 		}
 	})
 	if d.Note != "" {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(d.Note).Style(s.FontSize(11.5), s.TextColor(p.mute), s.Margin(0, 0, 6, 0))
 	} else if d.Route == "" && !d.Bypass {
-		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("选一个路由组，这台设备的全部流量就都走它；拦截和锁定出口的路由组仍然对它生效。", "Pick a route group and all of this device's traffic goes there; Block and groups with the exit lock still hold for it.")).
 			Style(s.FontSize(11.5), s.TextColor(p.faint), s.Margin(0, 0, 6, 0))
 	}

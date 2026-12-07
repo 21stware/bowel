@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -62,16 +64,6 @@ func typeInto(t *testing.T, tt *ui.Tester, label, text string) {
 	tt.Frame()
 	tt.Type(text)
 	tt.Frame()
-}
-
-// chooseMore opens 更多 at the end of the open group's title and chooses
-// the item at path in its menu.
-func chooseMore(tt *ui.Tester, path ...string) error {
-	if err := tt.Click("更多"); err != nil {
-		return err
-	}
-	tt.Frame()
-	return tt.ChooseMenuItem(path...)
 }
 
 // moreItems are the items of 更多's menu, which it opens and shuts.

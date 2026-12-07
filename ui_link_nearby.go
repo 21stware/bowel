@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // A Bowel's code opened from outside: the phone's camera (or WeChat)
@@ -56,12 +58,9 @@ func (u *UI) nearbyLinkDialog(p *pal) {
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
 	ui.Modal(&k.open, func() {
 		ui.Column().Style(s.Gap(10), s.Width(dialogW(420))).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("把配置发给 %s？", "Send the configuration to %s?"), k.to.Name).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink))
 			// The address and the kind beside the name, which anyone can choose.
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(nearbyKindWord(k.to.Kind)+" · "+k.to.Addr).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.mute))
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("订阅、规则和其他设置都会发过去，%s 确认后才会接收。", "Subscriptions, rules and the other settings all go; %s takes them once it confirms."), k.to.Name).Style(s.FontSize(12.5), s.TextColor(p.ink2))
 			ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0)).Children(func() {
 				// TODO(mygo 1.0): pill no longer takes a context: give the key to the element it makes with .Key

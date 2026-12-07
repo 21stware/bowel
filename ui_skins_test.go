@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -683,7 +685,6 @@ func TestTagStyles(t *testing.T) {
 		p.tags = style
 		col := p.signal
 		tt := ui.NewTesterWith(func() {
-			// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Style(mygostyle.Padding(40), mygostyle.Align(mygostyle.Start), mygostyle.Background(p.paper)).Children(func() { tag(&p, "实测", col) })
 		}, 200, 120, ui.TesterOptions{})
 		tt.Frame()

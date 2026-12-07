@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -78,7 +80,6 @@ func phoneFilterSheet(p *pal, open *bool, spec phoneFilterSpec) {
 	mobile.Sheet(open, mobile.SheetOptions{Detents: []float32{d}, Background: &bg, Label: spec.Title}, func() {
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 			ui.Row().Style(style.Align(style.Center), style.MinHeight(40), style.Padding(0, phoneX, 6, phoneX), style.NoShrink(true)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				p.word(spec.Title).Style(style.FontSize(17), style.FontWeight(650), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0), style.NoWrap(true), style.Ellipsis("…"))
 			})
 			ui.ScrollView().Key("pf-body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
@@ -258,7 +259,6 @@ func phoneFilterSection(p *pal, st *phoneFilterState, spec phoneFilterSpec, d ph
 	pk := st.draft[d.ID]
 	open := st.expanded == d.ID
 	// TODO(mygo 1.0): .BorderWidth(map[bool]float32{true: 1, false: 0}[rule]) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(style.BorderColor(p.hair2), style.BorderWidth(map[bool]float32{true: 1, false: 0}[rule], 0, 0, 0)).Children(func() {
 		// The head: the dimension, what is chosen, the chevron.
 		summary, chosen := phoneFilterSummary(d, pk), !spec.isDefault(d, pk)
@@ -277,7 +277,6 @@ func phoneFilterSection(p *pal, st *phoneFilterState, spec phoneFilterSpec, d ph
 			hd.Background(p.hair2)
 		}
 		hd.Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			p.word(d.Title).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.NoShrink(true))
 			col, w := p.faint, 400
 			if chosen {
@@ -301,14 +300,10 @@ func phoneFilterSection(p *pal, st *phoneFilterState, spec phoneFilterSpec, d ph
 			opts := d.Opts
 			if len(opts) > phoneFilterSearchAt {
 				ui.Row().Style(style.Padding(2, phoneX, 6, phoneX)).Children(func() {
-					// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					// TODO(mygo 1.0): .Background(p.paper2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					f := ui.Row().Style(style.Gap(8), style.Align(style.Center), style.MinHeight(40), style.Padding(0, 12), style.Radius(p.r(10)), style.Background(p.paper2), style.Grow(1))
 					f.Children(func() {
-						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-						ui.Icon(actSearchIcon).Size(17, 17).Style(style.NoShrink(true), style.TextColor(p.mute)).AccessHidden(true)
+						ui.Icon(actSearchIcon).Style(style.Width(17), style.Height(17), style.NoShrink(true), style.TextColor(p.mute)).AccessHidden(true)
 						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep st.q in a *ui.Signal and pass it
-						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.TextInput(&st.q).
 							Placeholder(fmt.Sprintf(i18n.T("在 %d 个里找", "Find among %d"), len(opts))).Key("q").Style(style.Grow(1), style.FontSize(15), style.TextColor(p.ink)).
 							Label(i18n.T("搜索", "Search") + " " + d.Title)
@@ -325,7 +320,6 @@ func phoneFilterSection(p *pal, st *phoneFilterState, spec phoneFilterSpec, d ph
 				}
 			}
 			if len(opts) == 0 {
-				// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("没有可选的", "Nothing to choose")).Style(style.FontSize(14), style.TextColor(p.faint), style.Padding(8, phoneX))
 			}
 			for _, o := range opts {
@@ -339,7 +333,6 @@ func phoneFilterSection(p *pal, st *phoneFilterState, spec phoneFilterSpec, d ph
 						Label(i18n.T("清除", "Clear") + " " + d.Title).
 						OnClick(func() { st.draft[d.ID] = phoneFilterPick{} })
 					b.Children(func() {
-						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						p.word(i18n.T("清除这一项", "Clear this")).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.mute), style.Underline(true))
 					})
 				})
@@ -453,7 +446,6 @@ func phoneFilterRow(p *pal, st *phoneFilterState, d phoneFilterDim, o phoneFilte
 		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		p.lab(ui.Text(o.Label)).Style(style.FontSize(15), style.FontWeight(style.Weight(w)), style.TextColor(col), style.Grow(1), style.MinWidth(0), style.NoWrap(true), style.Ellipsis("…"))
 		if o.Count >= 0 {
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(strconv.Itoa(o.Count)).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoShrink(true))
 		}
 	})
@@ -465,23 +457,20 @@ func phoneFilterMark(p *pal, on, radio bool, col style.Color) {
 	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 	tr := ui.ElementTransition{Colors: true, Duration: 150 * time.Millisecond}
 	if radio {
-		// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-		r := ui.Box().Size(22, 22).Style(style.Radius(11), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(p.hair)).Transition(tr).AccessHidden(true)
+		r := ui.Box().Style(style.Width(22), style.Height(22), style.Radius(11), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(p.hair)).Transition(tr).AccessHidden(true)
 		if on {
 			// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 			r.Border(1.6, col)
 		}
 		r.Children(func() {
 			if on {
-				ui.Box().Size(11, 11).Style(style.Radius(5.5), style.Background(col))
+				ui.Box().Style(style.Width(11), style.Height(11), style.Radius(5.5), style.Background(col))
 			}
 		})
 		return
 	}
-	// TODO(mygo 1.0): .Radius(p.r(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := ui.Box().Size(22, 22).Style(style.Radius(p.r(6)), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(p.hair)).Transition(tr).AccessHidden(true)
+	b := ui.Box().Style(style.Width(22), style.Height(22), style.Radius(p.r(6)), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(p.hair)).Transition(tr).AccessHidden(true)
 	if on {
 		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
@@ -489,7 +478,6 @@ func phoneFilterMark(p *pal, on, radio bool, col style.Color) {
 	}
 	b.Children(func() {
 		if on {
-			// TODO(mygo 1.0): .TextColor(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("✓").Style(style.FontSize(14), style.FontWeight(800), style.TextColor(p.paper))
 		}
 	})
@@ -503,10 +491,7 @@ func phoneFilterFoot(p *pal, open *bool, st *phoneFilterState, spec phoneFilterS
 			any = true
 		}
 	}
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("pf-foot").Style(style.Gap(10), style.Padding(10, phoneX, 6, phoneX), style.BorderColor(p.hair2), style.NoShrink(true), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-		// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(p.paper2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		reset := ui.ButtonBase().Key("pf-reset").Style(style.Grow(1), style.Basis(0), style.Height(48), style.Radius(p.r(12)), style.Background(p.paper2), style.Align(style.Center), style.Justify(style.Center)).
 			Label(i18n.T("重置", "Reset")).Disabled(!any).OnClick(func() { st.draft, st.q = phoneFilterPicks{}, "" })
 		if !any {
@@ -514,15 +499,12 @@ func phoneFilterFoot(p *pal, open *bool, st *phoneFilterState, spec phoneFilterS
 			reset.Style(ui.LiveOpacity(.5))
 		}
 		reset.Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			p.word(i18n.T("重置", "Reset")).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 		})
 		word := i18n.T("确定", "Apply")
 		if n >= 0 {
 			word = fmt.Sprintf(i18n.T("确定（%d%s）", "Apply (%d%s)"), n, spec.Unit)
 		}
-		// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		done := ui.ButtonBase().Key("pf-done").Style(style.Grow(2), style.Basis(0), style.Height(48), style.Radius(p.r(12)), style.Background(p.accent), style.Align(style.Center), style.Justify(style.Center)).
 			Label(i18n.T("确定", "Apply")).OnClick(func() {
 			if spec.Apply != nil {
@@ -536,7 +518,6 @@ func phoneFilterFoot(p *pal, open *bool, st *phoneFilterState, spec phoneFilterS
 			done.Style(ui.LiveOpacity(.85))
 		}
 		done.Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.onAccent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			p.word(word).Style(style.FontSize(15), style.FontWeight(650), style.FontFeatures("tnum"), style.TextColor(p.onAccent), style.NoWrap(true))
 		})
 	})

@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // What 路由组, the tab, had besides the groups: the rules that never match
@@ -50,9 +52,6 @@ func (u *UI) addressTester(p *pal) {
 	// sheet that scrolls sideways, so it cannot take its width from there),
 	// a finger's height, and the field and the answer share what is left.
 	phone := onPhone()
-	// TODO(mygo 1.0): .Radius(p.r(ctlR)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	bar := ui.Row().Key("tester").Style(style.NoShrink(true), style.Height(ctlM), style.Padding(0, space1, 0, space3), style.Gap(space2), style.Align(style.Center), style.Radius(p.r(ctlR)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair))
 	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	if phone {
@@ -76,10 +75,8 @@ func (u *UI) addressTester(p *pal) {
 		if phone {
 			lfs, ffs = 14, 15
 		}
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("测试", "Test")).Style(style.FontSize(lfs), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
 		// TODO(mygo 1.0): ui.TextInputBase takes a signal in 1.0, not a pointer: keep u.routes.test in a *ui.Signal and pass it
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		f := ui.TextInputBase(&u.routes.test).Placeholder(i18n.T("域名或 IP", "Domain or IP")).Key("test").Label(i18n.T("测试地址", "Address to test")).
 			Style(style.Padding(4, 2), style.FontSize(ffs), style.TextColor(p.ink)).FocusRing(false)
 		if phone {
@@ -102,12 +99,8 @@ func (u *UI) addressTester(p *pal) {
 // and the way back to Bowel's.
 func (u *UI) importedNotes(p *pal, im *ImportedView) {
 	st := &u.routes
-	// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("imported").Style(style.NoShrink(true), style.Margin(12, 22, 4, 22), style.Padding(10, 12), style.Gap(6), style.Radius(p.r(10)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("路由来自「%s」 · %d 个路由组 · %d 条规则，按配置里的顺序生效", "Routing from %s · %d route groups · %d rules, in the config's order"), im.Name, len(im.Groups), im.Rules).
 				Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink), style.MaxLines(2), style.Grow(1), style.Basis(0), style.MinWidth(0))
 			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
@@ -117,12 +110,10 @@ func (u *UI) importedNotes(p *pal, im *ImportedView) {
 		if im.PausedRules+im.PausedSets > 0 {
 			note = fmt.Sprintf(i18n.T("你的 %d 条规则和 %d 个规则集已暂停，改回 Bowel 路由后恢复。", "Your %d rules and %d rule sets are paused until you go back to Bowel's routing. "), im.PausedRules, im.PausedSets) + note
 		}
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(note).Style(style.FontSize(12), style.TextColor(p.mute))
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(im.Unused) > 0 {
 			// Someone who wrote them expects them to work.
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("这份配置里的 %s 不会生效：DNS、TUN 和本机端口用的是 Bowel 自己的设置。", "Not used from this config: %s. DNS, TUN and local ports follow Bowel's own settings."), strings.Join(im.Unused, i18n.T("、", ", "))).
 				Style(style.FontSize(12), style.TextColor(p.mute))
 		}

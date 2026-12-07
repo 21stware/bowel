@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // The ways of taking over in the open 开发者配置: each a row with what it
@@ -136,15 +138,12 @@ func (u *UI) takeoverTable(p *pal) {
 // wayRow is a section whose title the board's word for the way lands
 // on as the cell opens.
 func (u *UI) wayRow(p *pal, id, title, sub string, content func(), control func()) {
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Style(style.Gap(18), style.Padding(14, 0), style.BorderColor(p.hair2), style.Align(style.Start), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Column().Style(style.Width(180), style.Gap(3)).Children(func() {
 			u.share(entryMatch{id}, "entry:"+id, func() ui.Element {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				return disp(ui.Text(title), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
 			}).Style(style.AlignSelf(style.Start))
 			if sub != "" {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(sub).Style(style.FontSize(11.5), style.TextColor(p.mute))
 			}
 		})

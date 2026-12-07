@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // 设置 > 开发者网络: what stays off the proxy, and what was found of this
@@ -24,7 +26,6 @@ func (u *UI) devnetSection(p *pal, s settings.Settings) {
 	d := u.snap.Dev
 	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for _, w := range d.Warnings {
-		// TODO(mygo 1.0): .TextColor(p.accentLine) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(w).Style(style.FontSize(12), style.TextColor(p.accentLine), style.Padding(9, 0, 0, 0))
 	}
 
@@ -77,7 +78,6 @@ func (u *UI) devnetSection(p *pal, s settings.Settings) {
 // devFact is a line of what was found, its value on the right.
 func devFact(p *pal, title, desc, value string) {
 	optRow(p, title, desc, func() {
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(value).Style(style.FontSize(12), style.TextColor(p.ink2), style.MaxWidth(320), style.Ellipsis("…"), style.NoWrap(true)).Tooltip(value)
 	})
 }

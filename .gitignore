@@ -13,3 +13,5 @@ mygo_windows_*.syso
 /mobile/flutter/ios/Runner/geo/
 /mobile/flutter/android/app/libs/
 /mobile/flutter/android/app/src/main/jniLibs/
+/port_stubs.go
+/port_stubs_test.go

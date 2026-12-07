@@ -20,8 +20,7 @@ var (
 // infoTip is an ⓘ whose tooltip says text, and says it to a screen
 // reader too.
 func infoTip(p *pal, key, text string) ui.Element {
-	// TODO(mygo 1.0): .Radius(p.r(9)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	b := ui.ButtonBase().Key(key).Size(18, 18).Style(s.NoShrink(true), s.Justify(s.Center), s.Align(s.Center), s.Radius(p.r(9)), s.Cursor(s.CursorDefault)).Label(text).Tooltip(text)
+	b := ui.ButtonBase().Key(key).Style(s.Width(18), s.Height(18), s.NoShrink(true), s.Justify(s.Center), s.Align(s.Center), s.Radius(p.r(9)), s.Cursor(s.CursorDefault)).Label(text).Tooltip(text)
 	col := p.faint
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
@@ -29,7 +28,7 @@ func infoTip(p *pal, key, text string) ui.Element {
 	}
 	b.Children(func() {
 		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(infoIcon).Size(13, 13).Style(s.TextColor(col))
+		ui.Icon(infoIcon).Style(s.Width(13), s.Height(13), s.TextColor(col))
 	})
 	return b
 }

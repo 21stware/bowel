@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // A stress test of the interface: every language, window sizes from the

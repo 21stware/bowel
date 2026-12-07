@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -89,7 +91,6 @@ func (u *UI) commonEditor(p *pal, saved []string, counts map[string]int, label f
 		}, nil)
 	}
 	common, rest := regionLists(saved, saved, counts)
-	// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(i18n.T("点选常用地区", "Pick common regions")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.Margin(0, 6, 0, 0))
 	for i, r := range common {
 		text, widest := label(r)
@@ -121,7 +122,6 @@ func (u *UI) commonEditor(p *pal, saved []string, counts map[string]int, label f
 // moveChip moves common region r one place nearer the front.
 func (u *UI) moveChip(p *pal, r string, onClick func()) {
 	name := fmt.Sprintf(i18n.T("%s 前移", "Move %s earlier"), r)
-	// TODO(mygo 1.0): .Radius(p.r(99)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key("move"+r).Style(style.Padding(3, 4), style.Radius(p.r(99)), style.NoShrink(true)).Label(name).Tooltip(name)
 	col := p.mute
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })

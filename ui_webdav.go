@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // The 设置 window's rows for backing the configuration up to a WebDAV

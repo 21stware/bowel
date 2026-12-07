@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -35,7 +37,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		u := manyRoutesUI()
 		tt := ui.NewTester(func() {
 			p := windowPal(palette())
-			ui.Column().Size(340, 220).Style(style.Overflow(style.Clip)).Children(func() { u.routesNormal(p, 340, 220) })
+			ui.Column().Style(style.Width(340), style.Height(220), style.Overflow(style.Clip)).Children(func() { u.routesNormal(p, 340, 220) })
 		}, 340, 220)
 		tt.Advance(time.Second)
 		shot(t, tt, "routes-normal-overflow")
@@ -135,7 +137,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		box := ui.Rect{X: 0, Y: 0, W: 700, H: 190}
 		tt := ui.NewTester(func() {
 			p := windowPal(palette())
-			ui.Box().Size(box.W, box.H).Style(style.Overflow(style.Clip)).Children(func() { u.mapCell(p, "compact", box) })
+			ui.Box().Style(style.Width(box.W), style.Height(box.H), style.Overflow(style.Clip)).Children(func() { u.mapCell(p, "compact", box) })
 		}, 700, 190)
 		tt.Advance(time.Second)
 

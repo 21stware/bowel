@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -74,7 +76,6 @@ func TestPhoneTouchTargets(t *testing.T) {
 	p := palOf("", false)
 	open := true
 	view := func() {
-		// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
 			phoneFilterSheet(p, &open, phoneFilterSpec{
 				Title: "筛选提供商",

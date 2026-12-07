@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // The ways of taking over, and the modes' marks. 接管 is the one switch
@@ -29,7 +31,7 @@ type modeIconMatch struct{ mode string }
 // title as the word is, so the two fly together.
 func (u *UI) modeIcon(m string, size float32, col style.Color) ui.Element {
 	return u.share(modeIconMatch{m}, "modeicon:"+m, func() ui.Element {
-		return ui.Icon(modeIcons[m]).Size(size, size).Style(style.TextColor(col), style.NoShrink(true)).AccessHidden(true)
+		return ui.Icon(modeIcons[m]).Style(style.Width(size), style.Height(size), style.TextColor(col), style.NoShrink(true)).AccessHidden(true)
 	})
 }
 
@@ -151,9 +153,8 @@ func (u *UI) wayLine(p *pal) {
 			text = i18n.T("两个都开着 · 在设置里改", "Both are on · Change it in Settings")
 		}
 		ui.Row().Style(style.Gap(6), style.Shrink(1), style.MinWidth(0), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .Radius(p.r(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Background(dot) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Size(6, 6).Style(style.Radius(p.r(3)), style.Background(dot), style.NoShrink(true))
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(p.r(3)), style.Background(dot), style.NoShrink(true))
 			// TODO(mygo 1.0): .TextColor(tcol) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			shimmer(ui.Text(text).Style(style.FontSize(11.5), style.TextColor(tcol), style.Shrink(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…")).Tooltip(text), u.pending("entry:"+id), p)
 		})
@@ -170,7 +171,6 @@ func takeoverWord() string { return i18n.T("开发者配置", "Developer setup")
 // section.
 func (u *UI) takeoverNormal(p *pal) {
 	dashed := func() {
-		// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Height(1), style.Margin(3, 0), style.BorderStyle(style.Dashed), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0))
 	}
 	openAt := func(key, sec string, body func()) {
@@ -244,7 +244,7 @@ func (u *UI) toolsRow(p *pal) {
 // wide as a switch, so that the rows' states end in one line, and on the
 // line of the state it follows.
 func rowChevron(p *pal) {
-	ui.Row().Size(36, 20).Style(style.Margin(10, 0, 0, 0), style.Justify(style.End), style.Align(style.Center)).Children(func() { chevronRight(p.ink2) })
+	ui.Row().Style(style.Width(36), style.Height(20), style.Margin(10, 0, 0, 0), style.Justify(style.End), style.Align(style.Center)).Children(func() { chevronRight(p.ink2) })
 }
 
 // sourcesRow is where the tools download from, on the board: how many
@@ -289,7 +289,6 @@ func (u *UI) takeoverCompact(p *pal, v string) {
 		sub = i18n.T("共享给 ", "Shared with ") + strings.Join(more, " · ")
 	}
 	u.compact(p, v, "takeover", takeoverWord(), func(size float32) {
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		disp(ui.Text(word), p).Style(style.FontSize(size), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 	}, sub, nil)
 }
@@ -305,7 +304,6 @@ func (u *UI) takeoverExpanded(p *pal) {
 	}, func() {
 		on := u.snap.Takeover.On
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("接管", "Takeover")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
 			// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
 			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too

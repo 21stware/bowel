@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // The phone's opening: on a cold start the logo's line draws itself on
@@ -47,7 +49,6 @@ func (u *UI) phoneSplash(p *pal) {
 	c.AnimationFrame()
 	drawn := ui.CubicBezier(.32, .72, 0, 1)(min(1, float32(el)/float32(splashDraw)))
 	ui.Overlay(func() {
-		// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Key("splash").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Background(p.paper), style.Opacity(1-fade), style.Align(style.Center), style.Justify(style.Center)).IgnoreInput(true).AccessHidden(true).Children(func() {
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			logoDrawing(p.ink, 96, drawn).Scale(.94+.06*drawn, .94+.06*drawn)
@@ -62,7 +63,7 @@ func logoDrawing(col style.Color, h, frac float32) ui.Element {
 	s := h / span
 	w := (185 - 15 + logoWidth) * s
 	n := int(float32(len(logoPoints)/2) * frac)
-	return ui.Box().Size(w, h).Style(style.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) {
+	return ui.Box().Style(style.Width(w), style.Height(h), style.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) {
 		if n < 2 {
 			return
 		}

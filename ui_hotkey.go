@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // 全局快捷键 in 设置: a field that, clicked, records the next keys pressed
@@ -264,10 +266,8 @@ func (u *UI) hotkeyOption(p *pal, s settings.Settings) {
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case r.on && r.hint != "":
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(r.hint).Style(style.FontSize(11.5), style.TextColor(p.mute))
 		case r.on:
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("Esc 取消", "Esc to cancel")).Style(style.FontSize(11.5), style.TextColor(p.mute))
 		case saved != "":
 			// TODO(mygo 1.0): iconBtn no longer takes a context: give the key to the element it makes with .Key

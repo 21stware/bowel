@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // Provider's QR codes: 扫码 in the add bar reads one (the camera, the
@@ -63,7 +65,7 @@ func (u *UI) provScanIcon(p *pal) {
 	b.Width(ctlL).Padding(0)
 	b.Children(func() {
 		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(scanIcon).Size(17, 17).Style(style.TextColor(col))
+		ui.Icon(scanIcon).Style(style.Width(17), style.Height(17), style.TextColor(col))
 	})
 	b.Menu(u.provScanMenu)
 }
@@ -225,9 +227,7 @@ func (u *UI) provCameraDialog(p *pal) {
 	ui.Modal(&pr.camOpen, func() {
 		w := dialogW(520)
 		ui.Column().Style(style.Gap(12), style.Width(w)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("用摄像头扫描二维码", "Scan a QR code with the camera")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
-			// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Box().Style(style.Width(w), style.Height(w*292/520), style.Radius(p.r(10)), style.Background(style.Hex("#000000")), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
 				// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				switch {
@@ -236,8 +236,7 @@ func (u *UI) provCameraDialog(p *pal) {
 					// your hand does. It is read as the camera sees it.
 					// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 					ui.Image(pr.camFrame).Fit(ui.Cover).Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).Scale(-1, 1)
-					// TODO(mygo 1.0): .Radius(p.r(14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					ui.Box().Size(180, 180).Style(style.Radius(p.r(14)), style.BorderWidth(2), style.BorderColor(style.RGBA(255, 255, 255, .85)))
+					ui.Box().Style(style.Width(180), style.Height(180), style.Radius(p.r(14)), style.BorderWidth(2), style.BorderColor(style.RGBA(255, 255, 255, .85)))
 				case pr.camErr == "":
 					ui.Text(i18n.T("正在打开摄像头…", "Opening the camera…")).Style(style.FontSize(12.5), style.TextColor(style.RGBA(255, 255, 255, .7)))
 				}
@@ -323,19 +322,17 @@ func (u *UI) qrHintView(h *qrHint) {
 				// A shadow wide enough to cover the display dims all but the code.
 				// TODO(mygo 1.0): .Left(x - pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				// TODO(mygo 1.0): .Top(y - pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Radius(p.r(14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Key(i).Style(style.Position(style.Absolute), style.Left(x-pad), style.Top(y-pad), style.Radius(p.r(14)), style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 6000, Color: style.RGBA(0, 0, 0, .32)})).Size(w+2*pad, hh+2*pad)
+				ui.Box().Key(i).Style(style.Position(style.Absolute), style.Left(x-pad), style.Top(y-pad), style.Radius(p.r(14)), style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 0, Spread: 6000, Color: style.RGBA(0, 0, 0, .32)})).Style(style.Width(w+2*pad), style.Height(hh+2*pad))
 
 			}
 			s := 1.18 - .18*a // closes in on the code as it shows
 			// TODO(mygo 1.0): .Left(x - pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Top(y - pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Radius(p.r(14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Border(edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Shadow(edge.Alpha(.55)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Shadow(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
 			// TODO(mygo 1.0): a transform's origin is an attribute in 1.0 (s.Origin(x, y), fractions of the box, its center when not set)
-			ui.Box().Key(100+i).Style(style.Position(style.Absolute), style.Left(x-pad), style.Top(y-pad), style.Radius(p.r(14)), style.BorderWidth(3), style.BorderColor(edge), style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 22, Spread: 2, Color: edge.Alpha(.55)})).Size(w+2*pad, hh+2*pad).
+			ui.Box().Key(100+i).Style(style.Position(style.Absolute), style.Left(x-pad), style.Top(y-pad), style.Radius(p.r(14)), style.BorderWidth(3), style.BorderColor(edge), style.Shadow(style.BoxShadow{X: 0, Y: 0, Blur: 22, Spread: 2, Color: edge.Alpha(.55)})).Style(style.Width(w+2*pad), style.Height(hh+2*pad)).
 				TransformOrigin(.5, .5).Scale(s, s)
 			ty := y - pad - 38
 			if ty < 8 {
@@ -343,7 +340,6 @@ func (u *UI) qrHintView(h *qrHint) {
 			}
 			// TODO(mygo 1.0): .Left(x - pad) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Top(ty) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Radius(p.r(15)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Background(edge) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Row().Key(200+i).Style(style.Position(style.Absolute), style.Left(x-pad), style.Top(ty), style.Height(30), style.Padding(0, 13), style.Radius(p.r(15)), style.Align(style.Center), style.Gap(6), style.Background(edge), style.Shadow(style.BoxShadow{X: 0, Y: 4, Blur: 14, Spread: 0, Color: style.RGBA(0, 0, 0, .25)})).Children(func() {
 				// TODO(mygo 1.0): .TextColor(ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -390,28 +386,22 @@ func (u *UI) provShareDialog(p *pal) {
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
 	ui.Modal(&pr.shareOpen, func() {
 		ui.Column().Style(style.Gap(12), style.Width(dialogW(340)), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(u.providerName(pr.shareID)).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.MaxLines(1))
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(provKindWord(kind)).Style(style.FontSize(11.5), style.TextColor(p.mute))
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if pr.shareBmp != nil {
 				// Black on white in either theme, as scanners expect.
-				// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Size(264, 264).Style(style.Radius(p.r(10)), style.Background(style.Hex("#ffffff"))).Children(func() {
+				ui.Box().Style(style.Width(264), style.Height(264), style.Radius(p.r(10)), style.Background(style.Hex("#ffffff"))).Children(func() {
 					ui.Image(pr.shareBmp).Style(style.Width(style.Fill), style.Height(style.Fill)).Label(i18n.T("二维码", "QR code"))
 				})
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("用 Bowel、Clash Meta、Shadowrocket 等扫码添加", "Scan it with Bowel, Clash Meta, Shadowrocket, …")).Style(style.FontSize(12), style.TextColor(p.mute))
 			}
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if pr.shareErr != "" {
-				// TODO(mygo 1.0): .TextColor(p.warn) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(pr.shareErr).Style(style.FontSize(12.5), style.TextColor(p.warn), style.Padding(20, 0))
 			}
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if pr.shareText != "" {
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(pr.shareText).Style(style.Font("SF Mono, Menlo"), style.FontSize(11), style.TextColor(p.ink2), style.MaxLines(3), style.AlignSelf(style.Stretch)).Selectable()
 
 			}

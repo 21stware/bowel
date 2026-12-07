@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // Download sources, in the expanded 模式 cell under 开发工具: where npm,
@@ -23,7 +25,6 @@ import (
 // nested is what belongs to the row above it: set in, with a rule down
 // its left side, so that a list inside a list still reads as one.
 func nested(p *pal, content func()) {
-	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(style.Margin(2, 0, 10, 8), style.Padding(0, 0, 0, 16), style.BorderColor(p.hair), style.BorderWidth(0, 0, 0, 2)).Children(content)
 }
 
@@ -243,9 +244,7 @@ func (u *UI) sourceWay(p *pal, src devtools.Source, mirror string, busy bool) {
 		key = "official"
 	}
 	pr, measured := src.ProbeOf(mirror)
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key(key).Style(style.Gap(12), style.MinHeight(36), style.Padding(4, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		name := ui.Text(u.wayName(src, mirror)).Style(style.FontSize(12.5), style.TextColor(p.ink), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
 		if mirror != "" {
 			// TODO(mygo 1.0): .Font is an attribute now: put s.Font(…) in the element's Style, given a signal or a function of the state
@@ -262,7 +261,6 @@ func (u *UI) sourceWay(p *pal, src devtools.Source, mirror string, busy bool) {
 		}
 		switch {
 		case mirror == src.Mirror:
-			// TODO(mygo 1.0): .TextColor(p.good) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("使用中", "In use")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.good), style.NoWrap(true), style.Padding(0, 11))
 		case !busy:
 			btn(p, i18n.T("用这个", "Use this")).OnClick(func() {

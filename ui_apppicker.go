@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -97,7 +99,6 @@ func (u *UI) appPickerView(p *pal) {
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if pk.at.IsZero() {
 		if pk.busy {
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("正在列出运行中的应用…", "Listing the running apps…")).Style(s.FontSize(11.5), s.TextColor(p.faint))
 		}
 		return
@@ -106,7 +107,6 @@ func (u *UI) appPickerView(p *pal) {
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(shown) == 0 {
 		if q := strings.TrimSpace(st.rule); q != "" && len(pk.apps) > 0 {
-			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("没有名字含「%s」的应用在运行，可以照样添加。", "No running app has “%s” in its name; it can be added all the same."), q).
 				Style(s.FontSize(11.5), s.TextColor(p.faint))
 		}
@@ -121,7 +121,6 @@ func (u *UI) appPickerView(p *pal) {
 			if len(apps) == 0 {
 				return
 			}
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(title).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.mute))
 			ui.Row().Key(key).Style(s.Wrap(true), s.GapX(6), s.GapY(6)).Children(func() {
 				for _, a := range apps {
@@ -142,8 +141,6 @@ func (u *UI) appChip(p *pal, a appChoice) {
 	if a.Conns > 0 {
 		label = fmt.Sprintf(i18n.T("%s，%d 个连接", "%s, %d connections"), a.Name, a.Conns)
 	}
-	// TODO(mygo 1.0): .Radius(p.r(99)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key("app:"+strings.ToLower(a.Name)).Style(s.Height(ctlChipH), s.Padding(0, 10, 0, 4), s.Radius(p.r(99)), s.BorderWidth(1), s.BorderColor(p.hair), s.Align(s.Center), s.NoShrink(true), s.MaxWidth(240)).Label(label).Role(ui.RoleRadio).Checked(on)
 	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
@@ -165,14 +162,11 @@ func (u *UI) appChip(p *pal, a appChoice) {
 		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0)).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if bmp := st.picker.icons[a.Bundle]; bmp != nil {
-				ui.Image(bmp).Size(18, 18).Style(s.NoShrink(true)).AccessHidden(true)
+				ui.Image(bmp).Style(s.Width(18), s.Height(18), s.NoShrink(true)).AccessHidden(true)
 			} else {
 				r, _ := utf8.DecodeRuneInString(strings.TrimSuffix(a.Name, ".app"))
-				// TODO(mygo 1.0): .Radius(p.r(5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Size(18, 18).Style(s.NoShrink(true), s.Radius(p.r(5)), s.Background(p.hair2), s.Justify(s.Center), s.Align(s.Center)).
+				ui.Box().Style(s.Width(18), s.Height(18), s.NoShrink(true), s.Radius(p.r(5)), s.Background(p.hair2), s.Justify(s.Center), s.Align(s.Center)).
 					AccessHidden(true).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(strings.ToUpper(string(r))).Style(s.FontSize(10), s.FontWeight(600), s.TextColor(p.ink2))
 				})
 			}
@@ -195,10 +189,7 @@ func (u *UI) appNoteView(p *pal, app string) {
 		return
 	}
 	st := &u.routes
-	// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("app-note").Style(s.Gap(10), s.Align(s.Center), s.Padding(7, 10), s.Radius(p.r(8)), s.Background(p.hair2)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(note).Style(s.FontSize(12), s.TextColor(p.ink), s.Grow(1), s.Basis(0), s.MinWidth(0))
 		if routes.UsesWebKit(app) {
 			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key

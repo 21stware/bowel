@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -32,8 +34,7 @@ func (u *UI) sideSwitch(p *pal, id, word string, lit, busy bool, dot s.Color, te
 				tcol = dot
 			}
 			ui.Row().Style(s.Gap(6), s.Shrink(1), s.MinWidth(0), s.Align(s.Center)).Children(func() {
-				// TODO(mygo 1.0): .Radius(p.r(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Size(6, 6).Style(s.Radius(p.r(3)), s.Background(dot), s.NoShrink(true))
+				ui.Box().Style(s.Width(6), s.Height(6), s.Radius(p.r(3)), s.Background(dot), s.NoShrink(true))
 				// TODO(mygo 1.0): .TextColor(tcol) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				shimmer(ui.Text(text).Style(s.FontSize(11.5), s.TextColor(tcol), s.Shrink(1), s.MinWidth(0), s.MaxLines(1), s.Ellipsis("…")), busy, p)
 			})
@@ -84,13 +85,11 @@ func (u *UI) gwGuide(p *pal) {
 	g := u.snap.Takeover.Gateway
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if g.IP == "" {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(phoneSays(i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first."))).Style(s.FontSize(12), s.TextColor(p.mute))
 		return
 	}
 	copyLine(p, "gw-copy", i18n.T("网关和 DNS 都填", "Gateway and DNS:"), g.IP, u.toast)
 	warn := func(short, long string) {
-		// TODO(mygo 1.0): .TextColor(p.warn) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("⚠ "+short).Style(s.FontSize(11.5), s.TextColor(p.warn), s.MaxLines(1), s.Ellipsis("…")).Tooltip(long)
 	}
 	if g.DHCP {
@@ -105,14 +104,12 @@ func (u *UI) gwGuide(p *pal) {
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case a.Wanted && a.Status == "on" && !u.pending("gateway:auto"):
-			// TODO(mygo 1.0): .TextColor(p.good) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("新设备自动接入 · 已开", "New devices join automatically · On")).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.good), s.Shrink(1), s.MinWidth(0))
 			// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
 			link(p, i18n.T("详情", "Details"), open)
 			// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
 			link(p, i18n.T("关闭", "Turn off"), func() { u.gw.ask, u.gw.askHere, u.gw.dialog = "manual", true, true })
 		case a.Wanted || u.pending("gateway:auto"):
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("新设备自动接入", "New devices join automatically")).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.ink2), s.NoShrink(true))
 			col, word := p.signal, i18n.T("没有在分配地址", "Not handing out addresses")
 			if u.pending("gateway:auto") || a.Status == "starting" {
@@ -140,13 +137,9 @@ func (u *UI) gwAutoDialog(p *pal) {
 	ui.Modal(&u.gw.dialog, func() {
 		g := u.snap.Takeover.Gateway
 		ui.Column().Style(s.Gap(12), s.Width(dialogW(480))).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("让新设备自动接入", "Let new devices join automatically")).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink))
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("由 Bowel 给局域网分配地址：新设备连上 Wi‑Fi 就走 Bowel，不用一台台设置网关。",
 				"Bowel hands out the LAN's addresses: a new device follows Bowel as soon as it joins the Wi‑Fi, with no gateway to set on each one.")).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(p.ink2))
-			// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Column().Style(s.Padding(12, 14), s.Radius(p.r(10)), s.BorderWidth(1), s.BorderColor(p.hair)).Children(func() {
 				u.gatewayAuto(p, u.toast)
 			})
@@ -169,10 +162,8 @@ func copyLine(p *pal, key, lead, val string, toast func(string)) {
 	c := ui.Current()
 	ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
 		if lead != "" {
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(lead).Style(s.FontSize(12), s.TextColor(p.ink2), s.NoWrap(true))
 		}
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(val).Style(s.Font(actMono), s.FontSize(13), s.FontWeight(700), s.TextColor(p.ink), s.MinWidth(0)).Selectable()
 		// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
 		btn(p, i18n.T("复制", "Copy")).Style(s.NoShrink(true)).OnClick(func() {

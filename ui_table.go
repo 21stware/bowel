@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -74,7 +76,7 @@ func tableSortHead(p *pal, key any, label string, on, asc, next, end bool, onCli
 				ic = sortUpIcon
 			}
 			// TODO(mygo 1.0): .TextColor(arrow) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(ic).Size(10, 10).Style(style.NoShrink(true), style.TextColor(arrow))
+			ui.Icon(ic).Style(style.Width(10), style.Height(10), style.NoShrink(true), style.TextColor(arrow))
 		}
 		if end {
 			mark()
@@ -143,7 +145,7 @@ func sortMark(asc bool, col style.Color) ui.Element {
 	if asc {
 		ic = sortUpIcon
 	}
-	return ui.Icon(ic).Size(10, 10).Style(style.NoShrink(true), style.TextColor(col))
+	return ui.Icon(ic).Style(style.Width(10), style.Height(10), style.NoShrink(true), style.TextColor(col))
 }
 
 // cellClip cuts e, a cell's text, to one line ending in "…", and gives it

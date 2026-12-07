@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // The skin gallery in Settings → 皮肤 (docs/skin-format.md, "The
@@ -154,7 +156,6 @@ func (u *UI) skinGallerySection(p *pal, s settings.Settings) {
 			installed := st.Installed()
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(installed) == 0 {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("还没有下载的皮肤。打开皮肤库挑一款，或从文件夹载入自己做的。", "No skins downloaded yet. Pick one from the gallery, or load your own from a folder.")).Style(style.FontSize(12), style.TextColor(p.mute))
 			}
 			for _, pk := range installed {
@@ -181,26 +182,21 @@ func (u *UI) skinGallerySection(p *pal, s settings.Settings) {
 
 func (u *UI) installedSkinRow(p *pal, st *skingallery.Store, pk skingallery.Pack, on bool, updates map[string]skingallery.Entry) {
 	g := &skinGal
-	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("installed-"+pk.ID).Style(style.Gap(8), style.Padding(6, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		// TODO(mygo 1.0): .Background(style.Hex(accentHex(pk.Accent, p.dark))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Size(12, 12).Style(style.Radius(6), style.Background(style.Hex(accentHex(pk.Accent, p.dark))), style.NoShrink(true))
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(12), style.Height(12), style.Radius(6), style.Background(style.Hex(accentHex(pk.Accent, p.dark))), style.NoShrink(true))
 		ui.Text(pk.Name(i18n.Lang())).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text("v"+pk.Version).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true))
 		if pk.Dev {
 			tag(p, i18n.T("开发中", "In development"), p.ink2)
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if msg := g.devErr[pk.ID]; msg != "" {
-			// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(msg).Style(style.FontSize(11), style.TextColor(p.signal), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(msg)
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if g.confirm == pk.ID && !pk.Dev {
 			msg := removeText(st, pk.ID, pk.Name(i18n.Lang()), pk.Version)
-			// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(msg).Style(style.FontSize(12), style.TextColor(p.signal), style.MaxLines(1), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Tooltip(msg)
 		} else {
 			ui.Box().Style(style.Grow(1))
@@ -208,18 +204,15 @@ func (u *UI) installedSkinRow(p *pal, st *skingallery.Store, pk skingallery.Pack
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch busy := g.busy[pk.ID]; {
 		case busy == "install":
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("正在更新…", "Updating…")).Style(style.FontSize(12), style.TextColor(p.mute))
 			return
 		case busy == "remove":
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("正在删除…", "Removing…")).Style(style.FontSize(12), style.TextColor(p.mute))
 			return
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if e, ok := updates[pk.ID]; ok {
 			if err := st.Installable(e); err != nil {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf(i18n.T("%s 需要 Bowel %s", "%s needs Bowel %s"), e.Version, e.MinApp).Style(style.FontSize(11), style.TextColor(p.mute))
 			} else {
 				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
@@ -229,7 +222,6 @@ func (u *UI) installedSkinRow(p *pal, st *skingallery.Store, pk skingallery.Pack
 		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case on:
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("使用中", "In use")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink2))
 		case skinUsable(pk.ID):
 			id := pk.ID
@@ -407,7 +399,6 @@ func (u *UI) skinGalleryDialog(p *pal, st *skingallery.Store, s settings.Setting
 	ui.Modal(&g.open, func() {
 		ui.Column().Style(style.Gap(10), style.Width(dialogW(660))).Children(func() {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("皮肤库", "Skin gallery")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
 				ui.Box().Style(style.Grow(1))
 				if !g.loading {
@@ -415,20 +406,16 @@ func (u *UI) skinGalleryDialog(p *pal, st *skingallery.Store, s settings.Setting
 					btn(p, i18n.T("刷新", "Refresh")).OnClick(func() { u.fetchSkinIndex(c.Now(), st) })
 				}
 			})
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("来自 bowel.dev/skins 的皮肤，都只是数据，不运行代码。下载前会核对皮肤库的签名和每个文件的哈希。", "Skins from bowel.dev/skins: data only, no code runs. The gallery's signature and each file's hash are checked before a download is used.")).Style(style.FontSize(12), style.TextColor(p.mute))
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case g.loading:
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("正在读取皮肤库…", "Reading the gallery…")).Style(style.FontSize(13), style.TextColor(p.ink2), style.Padding(20, 0))
 			case g.err != "":
-				// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf(i18n.T("读不到皮肤库：%s", "Couldn't read the gallery: %s"), g.err).Style(style.FontSize(13), style.TextColor(p.signal), style.Padding(20, 0))
 			case g.focus != "" && (g.idx != nil || !skingallery.ValidID(g.focus)):
 				u.skinLinkFocus(p, st, s) // ui_skin_link.go
 			case g.idx != nil && len(g.idx.Packs) == 0:
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("皮肤库里还没有皮肤。", "The gallery has no skins yet.")).Style(style.FontSize(13), style.TextColor(p.ink2), style.Padding(20, 0))
 			case g.idx != nil:
 				installed := map[string]skingallery.Pack{}
@@ -488,13 +475,9 @@ func (u *UI) previewOf(st *skingallery.Store, e skingallery.Entry, dark bool) ui
 func (u *UI) galleryCard(p *pal, st *skingallery.Store, e skingallery.Entry, pk skingallery.Pack, has, on bool) {
 	g := &skinGal
 	lang := i18n.Lang()
-	// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("gallery-"+e.ID).Style(style.Width(200), style.Gap(6), style.Padding(6), style.Radius(p.r(10)), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 		img := u.previewOf(st, e, p.dark)
-		// TODO(mygo 1.0): .Radius(p.r(7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Background(style.Hex(accentHex(e.Accent, p.dark)).Alpha(.18)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Border(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Height(118), style.Radius(p.r(7)), style.Overflow(style.Clip), style.Background(style.Hex(accentHex(e.Accent, p.dark)).Alpha(.18)), style.BorderWidth(1), style.BorderColor(p.hair2)).Children(func() {
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if img != nil {
@@ -503,32 +486,25 @@ func (u *UI) galleryCard(p *pal, st *skingallery.Store, e skingallery.Entry, pk 
 			}
 			ui.Column().Style(style.Padding(12), style.Gap(6)).Children(func() {
 				// TODO(mygo 1.0): .Background(style.Hex(accentHex(e.Accent, p.dark))) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Size(36, 9).Style(style.Radius(4), style.Background(style.Hex(accentHex(e.Accent, p.dark))))
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Width(36), style.Height(9), style.Radius(4), style.Background(style.Hex(accentHex(e.Accent, p.dark))))
 				ui.Text(e.Name(lang)).Style(style.FontSize(20), style.FontWeight(700), style.TextColor(p.ink2), style.NoWrap(true))
 			})
 		})
 		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(e.Name(lang)).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text("v"+e.Version).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true))
 			if e.Dark && !e.Light {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("深色", "Dark")).Style(style.FontSize(10.5), style.TextColor(p.mute))
 			}
 		})
 		if n := e.Note(lang); n != "" {
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(n).Style(style.FontSize(11.5), style.TextColor(p.ink2), style.MaxLines(2), style.Ellipsis("…")).Tooltip(n)
 		}
 		if len(e.Tags) > 0 {
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(strings.Join(e.Tags, " · ")).Style(style.FontSize(10.5), style.TextColor(p.mute), style.MaxLines(1))
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if has && !pk.Dev && g.confirm == e.ID {
-			// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(removeText(st, e.ID, e.Name(lang), pk.Version)).Style(style.FontSize(11.5), style.TextColor(p.signal), style.MaxLines(3))
 		}
 		if g.focus == e.ID {
@@ -538,15 +514,12 @@ func (u *UI) galleryCard(p *pal, st *skingallery.Store, e skingallery.Entry, pk 
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch busy := g.busy[e.ID]; {
 			case busy == "install":
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("正在下载…", "Downloading…")).Style(style.FontSize(12), style.TextColor(p.mute))
 				return
 			case busy == "remove":
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("正在删除…", "Removing…")).Style(style.FontSize(12), style.TextColor(p.mute))
 				return
 			case st.IsBuiltin(e.ID) && !has && !st.BuiltinUpdate(e):
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("内置", "Built in")).Style(style.FontSize(12), style.TextColor(p.mute))
 				return
 			}
@@ -554,10 +527,8 @@ func (u *UI) galleryCard(p *pal, st *skingallery.Store, e skingallery.Entry, pk 
 			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case has && skingallery.Compare(e.Version, pk.Version) <= 0:
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("已下载", "Downloaded")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink2))
 			case tooNew != nil:
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Textf(i18n.T("需要 Bowel %s", "Needs Bowel %s"), e.MinApp).Style(style.FontSize(12), style.TextColor(p.mute)).
 					Tooltip(i18n.T("这款皮肤要更新版本的 Bowel 才能正确显示", "This skin needs a newer Bowel to draw right"))
 			case has:
@@ -570,7 +541,6 @@ func (u *UI) galleryCard(p *pal, st *skingallery.Store, e skingallery.Entry, pk 
 			ui.Box().Style(style.Grow(1))
 			if has && !pk.Dev {
 				if on {
-					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(i18n.T("使用中", "In use")).Style(style.FontSize(11), style.TextColor(p.mute))
 				}
 				u.removeButtons(p, st, e.ID, "gallery-remove-"+e.ID)

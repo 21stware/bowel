@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -122,7 +124,6 @@ func (u *UI) androidSettings(p *pal, s settings.Settings) {
 		val = strconv.Itoa(n)
 	}
 	optRow(p, i18n.T("不走 Bowel 的 App", "Apps that skip Bowel"), desc, func() {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(val).Style(style.FontSize(14), style.TextColor(p.mute))
 		// TODO(mygo 1.0): provBtn no longer takes a context: give the key to the element it makes with .Key
 		u.provBtn(p, i18n.T("选择", "Choose"), false).OnClick(func() {
@@ -189,7 +190,6 @@ func (u *UI) vpnAppsPage(p *pal, shown bool) {
 			u.toast(fmt.Sprintf(i18n.T("%s 有一条走「%s」的规则。重新连接 VPN 后它不经过 Bowel，这条规则不再生效。", "%s has a rule to %s. Once the VPN reconnects it skips Bowel and that rule stops matching."), a.Name, u.routeName(route)))
 		}
 	}
-	// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
 		ui.Row().Style(style.NoShrink(true), style.Padding(space1, phoneX)).Children(func() {
 			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep droidState.query in a *ui.Signal and pass it
@@ -197,13 +197,11 @@ func (u *UI) vpnAppsPage(p *pal, shown bool) {
 			ui.SearchField(&droidState.query).
 				Placeholder(i18n.T("搜索 App", "Search apps")).Key("vpn-find").Bind(&droidState.findH).Style(style.Height(phoneTap), style.FontSize(15), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label(i18n.T("搜索 App", "Search apps"))
 		})
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("改动在下次连上 VPN 时生效；开着时会马上重连。", "Changes apply when the VPN connects; while it is on, it reconnects now.")).
 			Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(0, phoneX, space2, phoneX))
 		u.vpnAppsCopyPaste(p, s.VPNExcluded, apps)
 		ui.ScrollView().Key("vpn-apps").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 			if shown && len(apps) == 0 {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(i18n.T("没有读到这台手机上的 App", "No apps could be read on this phone")).Style(style.FontSize(14), style.TextColor(p.mute), style.Padding(space4, phoneX))
 			}
 			for i, a := range list {
@@ -215,10 +213,8 @@ func (u *UI) vpnAppsPage(p *pal, shown bool) {
 				// TODO(mygo 1.0): phoneRow no longer takes a context: give the key to the element it makes with .Key
 				phoneRow(p).Style(style.Width(style.Fill)).Role(ui.RoleCheckBox).Checked(on).Label(a.Name).OnClick(func() { set(a, !on) }).Children(func() {
 					ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 						ui.Text(a.Name).Style(style.FontSize(16), style.TextColor(p.ink), style.MaxLines(1))
 						if a.Name != a.Package {
-							// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 							ui.Text(a.Package).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1))
 						}
 					})
@@ -242,7 +238,6 @@ func (u *UI) vpnAppsCopyPaste(p *pal, had []string, apps []droidvpn.App) {
 	for i, a := range apps {
 		installed[i] = a.Package
 	}
-	// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(i18n.T("导入导出的是不走 Bowel 的包名，每行一个；别的客户端\"只代理选中 App\"的列表，在这里意思正好相反。",
 		"Import and export carry the package names that skip Bowel, one per line; another client's list of apps to proxy means the opposite here.")).
 		Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(0, phoneX, space2, phoneX))

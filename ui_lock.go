@@ -55,7 +55,7 @@ func lockMark(p *pal, r RouteView, size float32) ui.Element {
 		col, tip = p.signal, say
 	}
 	// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	return ui.Icon(lockIcon).Size(size, size).Style(style.NoShrink(true), style.TextColor(col)).Tooltip(tip).Label(tip)
+	return ui.Icon(lockIcon).Style(style.Width(size), style.Height(size), style.NoShrink(true), style.TextColor(col)).Tooltip(tip).Label(tip)
 }
 
 // anyLocked says whether a group shown has the lock.
@@ -94,7 +94,6 @@ func (u *UI) lockChip(p *pal, rid string) {
 	} else if on {
 		sub = i18n.T("已锁定 · 走不了就断开", "Locked · cut if no node")
 	}
-	// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	b := ui.ButtonBase().Key("lock").Style(style.Direction(style.Vertical), style.Gap(1), style.NoShrink(true), style.Padding(9, 12), style.Radius(p.r(8)), style.Align(style.Start)).
 		Label(i18n.T("出口锁定", "Exit lock")).Tooltip(tip)
 	switch {
@@ -115,9 +114,7 @@ func (u *UI) lockChip(p *pal, rid string) {
 	}
 	b.OnClick(func() { u.setLocked(rid, !on) }).Children(func() {
 		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Icon(lockIcon).Size(12, 12).Style(style.NoShrink(true), style.TextColor(p.ink))
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(lockIcon).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(p.ink))
 			ui.Text(i18n.T("出口锁定", "Exit lock")).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 		})
 		// TODO(mygo 1.0): .TextColor(subCol) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
@@ -136,7 +133,6 @@ func (u *UI) lockDialog(p *pal) {
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
 	ui.Modal(&open, func() {
 		ui.Column().Style(style.Gap(10), style.Width(dialogW(420))).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			disp(ui.Text(i18n.T("锁定「", "Lock the exit of ")+r.Name+i18n.T("」的出口", "")), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
 			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, line := range []string{
@@ -147,7 +143,6 @@ func (u *UI) lockDialog(p *pal) {
 				"· " + proxyOnlySay() + i18n.T("。要全部管住，请开着 TUN", ". To hold everything, keep TUN on"),
 				i18n.T("关闭接管后，或者只开了 TUN 而 TUN 没有生效时，系统代理会指向 Bowel 来守住它。退出 Bowel 后不再拦截。", "With takeover off, or with only TUN on and TUN not working, the system proxy points at Bowel to hold it. Once Bowel quits, nothing is refused."),
 			} {
-				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(line).Style(style.FontSize(12.5), style.TextColor(p.ink2))
 			}
 			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {

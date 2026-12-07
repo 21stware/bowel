@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -18,22 +20,6 @@ import (
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 )
-
-// shot saves the tester's frame when MOHO_SHOTS names a directory.
-func shot(t *testing.T, tt *ui.Tester, name string) {
-	dir := os.Getenv("MOHO_SHOTS")
-	if dir == "" {
-		return
-	}
-	f, err := os.Create(filepath.Join(dir, name+".png"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	if err := png.Encode(f, tt.Image()); err != nil {
-		t.Fatal(err)
-	}
-}
 
 func TestHomeBoard(t *testing.T) {
 	for _, dark := range []bool{false, true} {

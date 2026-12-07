@@ -65,7 +65,6 @@ func windowLayers(pt *ui.Painter, r ui.Rect, p *pal, place string) {
 // is drawn while a window is resized, not baked.
 func textureImage(p *pal, place string, w, h int, scale float32, live bool) *image.RGBA {
 	tt := ui.NewTester(func() {
-		// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Draw(func(pt *ui.Painter, r ui.Rect) {
 			if live {
 				env := skinEnv(pt, p, r, true)

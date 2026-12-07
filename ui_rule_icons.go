@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // The marks of 分组规则: what kind of rule a line is, and where a service's
@@ -70,7 +72,7 @@ func kindIcon(kind string) *ui.SVG {
 // the pointer and to assistive technology.
 func kindMark(col style.Color, kind string) ui.Element {
 	name := routes.KindName(kind)
-	return ui.Icon(kindIcon(kind)).Size(14, 14).Style(style.NoShrink(true), style.TextColor(col)).Label(name).Tooltip(name)
+	return ui.Icon(kindIcon(kind)).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(col)).Label(name).Tooltip(name)
 }
 
 // serviceSource is where service s's rules come from, as a mark and its
@@ -90,7 +92,7 @@ func serviceSource(s routes.Service) (*ui.SVG, string) {
 // sourceMark is serviceSource as a mark, its words on the pointer.
 func sourceMark(col style.Color, s routes.Service, size float32) ui.Element {
 	glyph, word := serviceSource(s)
-	return ui.Icon(glyph).Size(size, size).Style(style.NoShrink(true), style.TextColor(col)).Label(word).Tooltip(word)
+	return ui.Icon(glyph).Style(style.Width(size), style.Height(size), style.NoShrink(true), style.TextColor(col)).Label(word).Tooltip(word)
 }
 
 // kindSelect chooses a rule's kind into *kind, each kind with its mark, as
@@ -138,9 +140,7 @@ func kindPicker(p *pal, kind *string, inline bool) (ui.Element, bool) {
 	}
 	b.Label(i18n.T("匹配方式", "Match"))
 	b.Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Icon(kindIcon(*kind)).Size(ctlIcon, ctlIcon).Style(style.NoShrink(true), style.TextColor(p.ink2))
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(kindIcon(*kind)).Style(style.Width(ctlIcon), style.Height(ctlIcon), style.NoShrink(true), style.TextColor(p.ink2))
 		w := p.word(name(*kind)).Style(style.FontSize(ctlFont), style.TextColor(p.ink), style.SingleLine(true))
 		if inline {
 			// TODO(mygo 1.0): .NoWrap is an attribute now: put s.NoWrap(…) in the element's Style, given a signal or a function of the state

@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -46,13 +48,8 @@ func (u *UI) dropDialog(p *pal) {
 	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep d.open in a *ui.Signal and pass it
 	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
 	ui.Modal(&d.open, func() {
-		// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(p.sheet) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(s.Gap(10), s.Width(380), s.Padding(16), s.Radius(p.r(12)), s.Background(p.sheet), s.BorderWidth(1), s.BorderColor(p.hair), s.Shadow(s.BoxShadow{X: 0, Y: 12, Blur: 32, Spread: 0, Color: s.RGBA(0, 0, 0, .18)})).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("导入配置备份", "Import a configuration backup")).Style(s.FontSize(16), s.FontWeight(700), s.TextColor(p.ink))
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(filepath.Base(d.path)).Style(s.FontSize(12), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"))
 			// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep d.pass in a *ui.Signal and pass it
 			ctlField(ui.TextInput(&d.pass).Password(true).Placeholder(i18n.T("密码，未加密则留空", "Password; empty if none")).

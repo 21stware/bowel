@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // 接管范围 in the expanded hero: the system proxy's row, and TUN's card
@@ -32,7 +34,6 @@ func (u *UI) takeoverSections(p *pal) {
 				status = i18n.T("接管失败 · ", "Takeover failed · ") + t.System.Detail
 			}
 			if status != "" {
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				st := ui.Text(status).Style(style.FontSize(12), style.TextColor(p.mute), style.Margin(4, 0, 0, 0))
 				if t.System.Status != "" && !u.pending("entry:sys") {
 					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
@@ -90,17 +91,12 @@ func (u *UI) tunCard(p *pal) {
 	t := u.snap.Takeover
 	s := u.shownSettings()
 	tunWanted := t.On && t.Tun.Wanted
-	// TODO(mygo 1.0): .Radius(p.r(11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("tun-card").Style(style.Padding(12, 14), style.Radius(p.r(11)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			u.share(entryMatch{"tun"}, "entry:tun", func() ui.Element {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				return disp(ui.Text("TUN"), p).Style(style.FontSize(16), style.FontWeight(800), style.TextColor(p.ink), style.NoWrap(true))
 			}).Style(style.NoShrink(true))
 			status, active := u.tunStatus()
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			st := ui.Text(status).Style(style.FontSize(12), style.TextColor(p.mute), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 			if active {
 				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
@@ -118,10 +114,8 @@ func (u *UI) tunCard(p *pal) {
 		})
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if tunAsks {
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(tunAskNote()).Style(style.FontSize(11.5), style.TextColor(p.mute), style.Margin(6, 0, 0, 0))
 		}
-		// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Column().Style(style.Gap(10), style.Margin(12, 0, 0, 0), style.Padding(12, 0, 0, 0), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			u.tunStackOpt(p, s)
 			u.tunDNSOpt(p, s)
@@ -135,7 +129,6 @@ func (u *UI) tunCard(p *pal) {
 // said under it.
 func tunOpt(p *pal, name string, body func()) {
 	ui.Row().Style(style.Gap(12), style.Align(style.Start)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(name).Style(style.FontSize(12), style.TextColor(p.mute), style.Width(64), style.NoShrink(true), style.Margin(3, 0, 0, 0))
 		ui.Column().Style(style.Gap(4), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(body)
 	})
@@ -143,7 +136,6 @@ func tunOpt(p *pal, name string, body func()) {
 
 // tunOptNote is the small text under an option's control.
 func tunOptNote(p *pal, s string) ui.Element {
-	// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	return ui.Text(s).Style(style.FontSize(11.5), style.TextColor(p.mute))
 }
 
@@ -222,7 +214,6 @@ func (u *UI) stunOpt(p *pal, s settings.Settings, tun bool) {
 			case s.BlockSTUN:
 				status = i18n.T("生效中（仅规则模式）", "Active (rule mode only)")
 			}
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(status).
 				Style(style.FontSize(12), style.TextColor(p.ink2), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		})
@@ -248,7 +239,6 @@ func (u *UI) strictRouteOpt(p *pal, s settings.Settings) {
 			if toggle(p, &on).Disabled(forced).Label(i18n.T("严格路由", "Strict route")).Style(style.NoShrink(true)).Changed() && !forced {
 				u.setOpt(func(s *settings.Settings) { s.StrictRoute = on })
 			}
-			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(i18n.T("可能影响访问局域网", "May affect reaching the LAN")).
 				Style(style.FontSize(12), style.TextColor(p.ink2), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		})

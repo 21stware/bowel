@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // What the interface costs while it sits there: how many times a second

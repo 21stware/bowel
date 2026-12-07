@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 // The first run: a window opened with no node sources shows this instead of
@@ -139,9 +141,7 @@ func setupTitle(p *pal, kick, title, lede string) {
 	if onPhone() { // 52 takes a phone's width for three characters a line
 		size, track = 34, -.6
 	}
-	// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	disp(ui.Text(title), p).Style(style.FontSize(size), style.FontWeight(700), style.LetterSpacing(track), style.TextColor(p.ink), style.Margin(12, 0, 0, 0), style.Balance(true)).ContentTransition(morphText)
-	// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Text(lede).Style(style.FontSize(15), style.TextColor(p.ink2), style.Margin(12, 0, 0, 0))
 }
 
@@ -159,9 +159,6 @@ func (u *UI) setupAdd(p *pal) {
 // the other ways in and 添加.
 func (u *UI) setupCard(p *pal) {
 	s := &u.setup
-	// TODO(mygo 1.0): .Radius(p.r(14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
 	card := ui.Column().Key("card").Bind(&s.card).Style(style.Margin(28, 0, 0, 0), style.Radius(p.r(14)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut}, Colors: true}))
 	if s.card.FocusWithin() {
@@ -203,7 +200,6 @@ func (u *UI) setupNote(p *pal) {
 	ui.Column().Style(style.Margin(10, 2, 0, 2), style.MinHeight(36)).Children(func() {
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.err != "" && s.errFor == strings.TrimSpace(u.prov.input) {
-			// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(s.err).Style(style.FontSize(12), style.TextColor(p.signal), style.MaxLines(2), style.Ellipsis("…")).Tooltip(s.err)
 			return
 		}
@@ -241,7 +237,6 @@ func (u *UI) setupReady(p *pal) {
 		i18n.T("选择 Bowel 接管流量的方式，之后可以随时更改。", "Choose how Bowel takes over traffic. You can change this anytime."))
 	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if pv.Error != "" {
-		// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(pv.Error).Style(style.FontSize(12), style.TextColor(p.signal), style.MaxLines(2), style.Margin(10, 0, 0, 0))
 	}
 	// A complete config is asked about here too: someone who added one for
@@ -270,9 +265,8 @@ func (u *UI) setupFoot(p *pal, ready bool) {
 			if i == 0 || ready {
 				col = p.accentLine
 			}
-			// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			ui.Box().Key(i).Size(26, 3).Style(style.Radius(p.r(2)), style.Background(col))
+			ui.Box().Key(i).Style(style.Width(26), style.Height(3), style.Radius(p.r(2)), style.Background(col))
 		}
 		kicker(p, word).Style(style.Margin(0, 0, 0, 4), style.NoWrap(true))
 		ui.Spacer()

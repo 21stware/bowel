@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -132,12 +134,8 @@ func updateText(p *pal, l *updateLine, text func(*ui.Context) ui.Element) ui.Ele
 }
 
 func updateBar(p *pal, percent int) {
-	// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Box().Size(56, 3).Style(s.Radius(p.r(2)), s.Background(p.hair), s.NoShrink(true)).Children(func() {
-		// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Size(float32(56*percent)/100, 3).Style(s.Radius(p.r(2)), s.Background(p.accent))
+	ui.Box().Style(s.Width(56), s.Height(3), s.Radius(p.r(2)), s.Background(p.hair), s.NoShrink(true)).Children(func() {
+		ui.Box().Style(s.Width(float32(56*percent)/100), s.Height(3), s.Radius(p.r(2)), s.Background(p.accent))
 	})
 }
 
@@ -158,14 +156,11 @@ func (u *UI) panelUpdate(p *pal) {
 	if l.dot == "signal" {
 		col = p.signal
 	}
-	// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Background(col.Alpha(.11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Row().Key("update").Style(s.Margin(0, 10, 10, 10), s.Padding(8, 10), s.Radius(p.r(8)), s.Background(col.Alpha(.11)), s.Gap(10), s.Align(s.Center)).Children(func() {
-		// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Size(3, 14).Style(s.Radius(p.r(2)), s.Background(col))
+		ui.Box().Style(s.Width(3), s.Height(14), s.Radius(p.r(2)), s.Background(col))
 		updateText(p, l, func() ui.Element {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			return ui.Text(l.text).Style(s.FontSize(12), s.TextColor(p.ink))
 		}).Style(s.Grow(1), s.Basis(0))
 		if l.percent >= 0 {
@@ -174,7 +169,6 @@ func (u *UI) panelUpdate(p *pal) {
 		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, a := range l.actions {
 			ui.ButtonBase().Key(a.key).Label(a.label).OnClick(a.click).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(a.label).Style(s.FontSize(12), s.FontWeight(650), s.Underline(true), s.NoWrap(true), s.TextColor(p.ink))
 			})
 		}
@@ -394,17 +388,14 @@ func (u *UI) changelogView() {
 	if u.clog.next && hasNext && all[0].Next {
 		list = all[:1]
 	}
-	// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Background(p.paper)).Children(func() {
 		// TODO(mygo 1.0): .Height(max(c.TitleBar().Height, 50)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		// TODO(mygo 1.0): .Padding(c.TitleBar().Right + 26) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Row().Style(s.Height(max(c.TitleBar().Height, 50)), s.NoShrink(true), s.Padding(0, c.TitleBar().Right+26, 0, 92), s.Gap(12), s.Align(s.Center)).DragWindow().Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			disp(ui.Text(i18n.T("更新内容", "What's new")), p).Style(s.FontSize(textSection), s.FontWeight(700), s.TextColor(p.ink), s.Grow(1))
 			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(list) < len(all) {
 				ui.ButtonBase().Key("all").Style(s.NoShrink(true)).OnClick(func() { u.clog.from, u.clog.next = "", false }).Children(func() {
-					// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 					ui.Text(i18n.T("查看全部版本", "All versions")).Style(s.FontSize(12.5), s.FontWeight(600), s.Underline(true), s.TextColor(p.ink), s.NoWrap(true))
 				})
 			}
@@ -422,7 +413,6 @@ func (u *UI) changelogView() {
 func (u *UI) changelogEntry(p *pal, e changelogEntry) {
 	ui.Column().Key(e.Version).Style(s.Gap(8)).Children(func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			disp(ui.Text(e.Version), p).Style(s.FontSize(textSection), s.FontWeight(700), s.TextColor(p.ink))
 			if e.Version == u.snap.Version {
 				changelogTag(p, i18n.T("当前版本", "Current"), true)
@@ -438,7 +428,6 @@ func (u *UI) changelogEntry(p *pal, e changelogEntry) {
 				changelogTag(p, label, false)
 			}
 			ui.Spacer()
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Text(e.Date).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.mute))
 		})
 		markdown.View(e.Notes, u.notesMarkdown(p))
@@ -478,7 +467,6 @@ func changelogTag(p *pal, label string, now bool) {
 	if now {
 		bg, col = p.accent, p.onAccent
 	}
-	// TODO(mygo 1.0): .Radius(p.r(999)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	// TODO(mygo 1.0): .Background(bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Box().Style(s.Padding(2, 8), s.Radius(p.r(999)), s.Background(bg)).Children(func() {
 		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})

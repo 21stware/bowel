@@ -1,3 +1,5 @@
+//go:build mygo0
+
 package main
 
 import (
@@ -77,10 +79,8 @@ func (u *UI) ruleOrderNote(p *pal, all []routes.Route, s routes.Service, l route
 	switch sh, hid := o.shadows[routes.ShadowKey(s.ID, l.Text)]; {
 	case l.Off || s.Off:
 	case o.aheadOfDev(l):
-		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(i18n.T("在开发者网络里，所以排在「开发者网络」前面", "Inside Developer networks, so it goes before them")).Style(style.FontSize(11), style.TextColor(p.mute), style.Padding(0, 0, 5, 0))
 	case hid:
-		// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(u.shadowWord(all, sh)).Style(style.FontSize(11), style.TextColor(p.signal), style.Padding(0, 0, 5, 0))
 	}
 }
@@ -104,10 +104,7 @@ func (u *UI) hiddenBanner(p *pal, all []routes.Route) {
 	if len(hidden) == 0 {
 		return
 	}
-	// TODO(mygo 1.0): .Radius(p.r(10)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Column().Key("hidden").Style(style.Margin(0, 26, 12, 26), style.Padding(9, 14), style.Gap(4), style.Radius(p.r(10)), style.Background(p.hair2)).Children(func() {
-		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Textf(i18n.T("你加的 %d 条规则不会生效：上面的路由组先匹配了它们。把它们的路由组拖到上面去，或者改掉挡住它们的规则。", "%d of your rules never match: a group above takes them first. Drag their group up, or change the rule in the way."), len(hidden)).
 			Style(style.FontSize(12), style.TextColor(p.ink))
 		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
@@ -115,16 +112,13 @@ func (u *UI) hiddenBanner(p *pal, all []routes.Route) {
 			sh := u.routes.order.shadows[routes.ShadowKey(h.service, h.rule.Text)]
 			b := ui.ButtonBase().Key(fmt.Sprint("h", i)).Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.AlignSelf(style.Start))
 			b.OnClick(func() { u.openRoutes(h.group, h.service) }).Children(func() {
-				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text(h.rule.Shown()).Style(style.Font(actMono), style.FontSize(12), style.TextColor(p.ink), style.NoWrap(true), style.NoShrink(true))
-				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 				ui.Text("· "+u.route(h.group).Name+" · "+strings.TrimPrefix(u.shadowWord(all, sh), i18n.T("不会生效：", "Never matches: "))).
 					Style(style.FontSize(11.5), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
 		}
 		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(hidden) > 3 {
-			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 			ui.Textf(i18n.T("还有 %d 条", "%d more"), len(hidden)-3).Style(style.FontSize(11.5), style.TextColor(p.mute))
 		}
 	})
@@ -140,7 +134,6 @@ func exceptNote(p *pal, s routes.Service) {
 	for i, d := range s.Except {
 		shown[i] = "*." + d
 	}
-	// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 	ui.Textf(i18n.T("例外：%s 不走这里，交给「其他流量」（Google Play 下载应用用到它们）。", "Except %s, which go to Other instead (Google Play downloads apps from them)."), strings.Join(shown, i18n.T("、", ", "))).
 		Style(style.FontSize(12), style.TextColor(p.mute))
 }
