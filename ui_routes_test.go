@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -10,18 +8,75 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 )
 
-func routesFixture() *UI {
-	u := fixtureUI()
-	u.snap.Settings = settings.Defaults.Clone()
-	u.openRoutes("", "")  // where 路由组, the tab, was
-	u.home.dtab = "rules" // its services and rules, which the tab showed first
+// routesFixture is the routes cell open on its first group's rules. Until
+// home is ported, there is no window to open it in: its UI has no home
+// behind it (snapUI), and routesView draws the open group's detail alone.
+func routesFixture(t *testing.T) *UI {
+	u := snapUI()
+	if !portStubbed["ui_home.go"] {
+		u = fixtureUI()
+	}
+	u.snap.Update(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
+	u.openRoutes("", "")     // where 路由组, the tab, was
+	u.cellTab().Set("rules") // its services and rules, which the tab showed first
 	return u
+}
+
+// strategyTab skips a test of a group's strategy tab until home is ported:
+// the nodes it lists are home's node list (nodePicker).
+func strategyTab(t *testing.T) {
+	t.Helper()
+	needsPorted(t, "ui_home.go")
+}
+
+// routesView is what a routes test draws: the window, or until home is
+// ported, the open group's detail as the expanded cell has it beside the
+// list, at a 1060-wide window's width (routesExpanded).
+func routesView(u *UI) func() {
+	if !portStubbed["ui_home.go"] {
+		return u.view
+	}
+	return func() {
+		p := palette()
+		ui.Row().Style(style.Grow(1), style.Align(style.Stretch), style.Background(p.sheet)).Children(func() {
+			// The list's rows stand in as buttons by their names and exits:
+			// the real rows' pieces are shared with home's (narrowEntry).
+			ids := func() []string {
+				ids := u.listedIDs()
+				if _, _, has := u.matchOrder(); has {
+					ids = append(ids, routes.Default)
+				}
+				return ids
+			}
+			ui.Column().Style(style.Width(routeListW), style.NoShrink(true)).Children(func() {
+				ui.Show(func() bool { return !u.imported() }, func() {
+					quietBtn(p, "＋ 新建路由组").Key("new-group").OnClick(u.newGroupHere)
+				})
+				ui.For(ids, func(id string) string { return id }, func(rid string) {
+					name := func() string { return u.route(rid).Name }
+					ui.ButtonBase().Key(rid).Label(name).OnClick(func() { u.openGroup(rid) }).Children(func() {
+						ui.Text(name)
+						ui.Text(func() string { return u.exitWord(u.route(rid)) })
+					})
+				})
+			})
+			ui.Column().Style(style.Width(1060-routeListW), style.NoShrink(true)).Children(func() {
+				u.routesTop(p)
+				ui.DynamicOn(u.shownGroup, func(rid string) {
+					if rid != "" {
+						u.routeDetail(p, rid, nil, 1060-routeListW)
+					}
+				})
+			})
+		})
+	}
 }
 
 // inGroup finds what shows text in the open group's detail, past the
@@ -51,7 +106,7 @@ func clickInGroup(t *testing.T, tt *ui.Tester, text string) {
 	if !ok {
 		t.Fatalf("no %q in the group: %q", text, tt.Texts())
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 }
 
 func typeInto(t *testing.T, tt *ui.Tester, label, text string) {
@@ -60,7 +115,7 @@ func typeInto(t *testing.T, tt *ui.Tester, label, text string) {
 	if !ok {
 		t.Fatalf("no field %q: %q", label, tt.Texts())
 	}
-	tt.ClickAt(f.Bounds.X+f.Bounds.W/2, f.Bounds.Y+f.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: f.Bounds.X + f.Bounds.W/2, Y: f.Bounds.Y + f.Bounds.H/2})
 	tt.Frame()
 	tt.Type(text)
 	tt.Frame()
@@ -83,8 +138,8 @@ func moreItems(t *testing.T, tt *ui.Tester) []string {
 // a service's rules.
 func TestRoutesTab(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		u := routesFixture()
-		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
+		u := routesFixture(t)
+		tt := ui.NewTesterWith(routesView(u), 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(time.Second)
 		if err := tt.Click("AI 服务"); err != nil {
 			t.Fatal(err)
@@ -104,14 +159,15 @@ func TestRoutesTab(t *testing.T) {
 			t.Errorf("open service: %q", tt.Texts())
 		}
 		shot(t, tt, map[bool]string{false: "routes-service", true: "routes-service-dark"}[dark])
+		noUntracked(t, tt)
 	}
 }
 
 // TestRoutesRejectGroup: the group that refuses says so, takes services and
 // rules, and has no node strategy and no way to delete it.
 func TestRoutesRejectGroup(t *testing.T) {
-	u := routesFixture()
-	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
+	u := routesFixture(t)
+	tt := ui.NewTesterWith(routesView(u), 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if err := tt.Click("拦截"); err != nil {
 		t.Fatal(err)
@@ -135,15 +191,16 @@ func TestRoutesRejectGroup(t *testing.T) {
 		t.Errorf("no word on refusing: %q", tt.Texts())
 	}
 	shot(t, tt, "routes-reject")
+	noUntracked(t, tt)
 }
 
 // TestRoutesAddRule: a typed rule says what it will do, joins the open
 // service, and one that's in another service asks first.
 func TestRoutesAddRule(t *testing.T) {
-	u := routesFixture()
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.routes.svc = "claude"
-	tt := ui.NewTester(u.view, 1060, 1500) // room for the exit choice above the services, in any system's fonts
+	u.routes.svc.Set("claude")
+	tt := ui.NewTester(routesView(u), 1060, 1500) // room for the exit choice above the services, in any system's fonts
 	tt.Advance(time.Second)
 
 	typeInto(t, tt, "新规则", "https://chat.example.com/x")
@@ -177,16 +234,18 @@ func TestRoutesAddRule(t *testing.T) {
 	if !ok || sv.ID != "claude" {
 		t.Errorf("after moving: %+v %v", sv, ok)
 	}
+	noUntracked(t, tt)
 }
 
 // TestRoutesAddGeoRule: a rule pasted as mihomo writes it adds its GeoSite
 // list, which YouTube ships with, so it asks to move it first; and the
 // GeoSite kind says what to type.
 func TestRoutesAddGeoRule(t *testing.T) {
-	u := routesFixture()
+	needsPorted(t, "ui_menus_test.go")
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.routes.svc = "claude"
-	tt := ui.NewTester(u.view, 1060, 1500)
+	u.routes.svc.Set("claude")
+	tt := ui.NewTester(routesView(u), 1060, 1500)
 	tt.Advance(time.Second)
 
 	typeInto(t, tt, "新规则", "GEOSITE,youtube,Proxy")
@@ -228,13 +287,14 @@ func TestRoutesAddGeoRule(t *testing.T) {
 // that group's own rules, a rule another service has is refused, and
 // Escape leaves it as it was.
 func TestRoutesEditRule(t *testing.T) {
-	u := routesFixture()
+	needsPorted(t, "ui_menus_test.go")
+	u := routesFixture(t)
 	mine := routes.UserRule{Kind: routes.KindSuffix, Value: "chat.example.com", Route: "ai", Service: "claude"}
 	other := routes.UserRule{Kind: routes.KindDomain, Value: "x.example.com", Route: "ai", Service: "claude"}
-	u.snap.Settings.Rules = []routes.UserRule{mine, other}
+	u.snap.Update(func(s *Snapshot) { s.Settings.Rules = []routes.UserRule{mine, other} })
 	u.selectGroup("ai")
-	u.routes.svc = "claude"
-	tt := ui.NewTester(u.view, 1060, 1500)
+	u.routes.svc.Set("claude")
+	tt := ui.NewTester(routesView(u), 1060, 1500)
 	tt.Advance(time.Second)
 
 	edit := func(value string) {
@@ -254,7 +314,8 @@ func TestRoutesEditRule(t *testing.T) {
 	if !hasTextPart(tt, "保存后") {
 		t.Errorf("no preview: %q", tt.Texts())
 	}
-	u.routes.editVal, u.routes.editKind = "", routes.KindKeyword
+	u.routes.editVal.Set("")
+	u.routes.editKind.Set(routes.KindKeyword)
 	typeInto(t, tt, "编辑规则", "chat")
 	shot(t, tt, "routes-edit-rule")
 	tt.Key(0, ui.KeyEnter)
@@ -268,7 +329,7 @@ func TestRoutesEditRule(t *testing.T) {
 	}
 
 	edit("chat")
-	u.routes.editRoute = "dev"
+	u.routes.editRoute.Set("dev")
 	tt.Frame()
 	if err := tt.Click("保存"); err != nil {
 		t.Fatal(err)
@@ -281,7 +342,8 @@ func TestRoutesEditRule(t *testing.T) {
 
 	// x.example.com is left in Claude; netflix.com is Netflix's.
 	edit("x.example.com")
-	u.routes.editVal, u.routes.editKind = "netflix.com", routes.KindSuffix
+	u.routes.editVal.Set("netflix.com")
+	u.routes.editKind.Set(routes.KindSuffix)
 	tt.Frame()
 	tt.Key(0, ui.KeyEnter)
 	tt.Advance(100 * time.Millisecond)
@@ -295,7 +357,7 @@ func TestRoutesEditRule(t *testing.T) {
 
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if _, ok := tt.AccessByRole(ui.RoleTextField, "编辑规则"); ok || u.routes.editing != "" {
+	if _, ok := tt.AccessByRole(ui.RoleTextField, "编辑规则"); ok || u.routes.editing.Peek() != "" {
 		t.Error("Escape did not end editing")
 	}
 	if got := rules(); !slices.Equal(got, []routes.UserRule{want, other}) {
@@ -310,7 +372,7 @@ func TestRoutesEditRule(t *testing.T) {
 	}
 
 	u.selectGroup("ai")
-	if u.routes.editing != "" {
+	if u.routes.editing.Peek() != "" {
 		t.Error("another group kept the edit")
 	}
 }
@@ -318,15 +380,15 @@ func TestRoutesEditRule(t *testing.T) {
 // TestRoutesNewAndDelete: a new group opens ready to be named, and deleting
 // one asks, then hands its services over.
 func TestRoutesNewAndDelete(t *testing.T) {
-	u := routesFixture()
-	tt := ui.NewTester(u.view, 1060, 760)
+	u := routesFixture(t)
+	tt := ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	if err := tt.Click("＋ 新建路由组"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(100 * time.Millisecond)
-	if u.routes.group != "g1" {
-		t.Fatalf("selected %q", u.routes.group)
+	if u.routes.group.Peek() != "g1" {
+		t.Fatalf("selected %q", u.routes.group.Peek())
 	}
 	shot(t, tt, "routes-new-group")
 	if err := chooseMore(tt, "删除分组"); err != nil {
@@ -344,16 +406,18 @@ func TestRoutesNewAndDelete(t *testing.T) {
 	if s := u.shownSettings(); slices.ContainsFunc(s.Routing.Groups, func(g routes.GroupConf) bool { return g.ID == "g1" }) {
 		t.Errorf("still there: %+v", s.Routing.Groups)
 	}
-	if u.routes.group != routes.Default {
-		t.Errorf("left on %q", u.routes.group)
+	if u.routes.group.Peek() != routes.Default {
+		t.Errorf("left on %q", u.routes.group.Peek())
 	}
+	noUntracked(t, tt)
 }
 
 // TestRoutesTester: an address shows group, service and rule.
 func TestRoutesTester(t *testing.T) {
-	u := routesFixture()
-	u.page = "activity" // where testing an address is, beside what matched
-	tt := ui.NewTester(u.view, 1060, 760)
+	needsPorted(t, "ui_home.go", "ui_activity_filter.go") // the tester is in 活动's bar and the board's
+	u := routesFixture(t)
+	u.page.Set("activity") // where testing an address is, beside what matched
+	tt := ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	typeInto(t, tt, "测试地址", "api.anthropic.com")
 	// The node it leaves by, at the right of the filter, in one row with it.
@@ -370,20 +434,21 @@ func TestRoutesTester(t *testing.T) {
 		t.Errorf("the tester %+v is not at the right of the filter %+v", field.Bounds, filter.Bounds)
 	}
 	shot(t, tt, "routes-tester")
-	tt.ClickAt(see.Bounds.X+see.Bounds.W/2, see.Bounds.Y+see.Bounds.H/2)
+	tt.ClickAt(ui.Point{X: see.Bounds.X + see.Bounds.W/2, Y: see.Bounds.Y + see.Bounds.H/2})
 	tt.Frame()
-	if u.page != "home" || u.home.x != "routes" || u.home.sub != "ai" || u.routes.svc != "claude" {
-		t.Errorf("查看 went to %q %q/%q, service %q", u.page, u.home.x, u.home.sub, u.routes.svc)
+	if u.page.Peek() != "home" || u.cellX().Peek() != "routes" || u.cellSub().Peek() != "ai" || u.routes.svc.Peek() != "claude" {
+		t.Errorf("查看 went to %q %q/%q, service %q", u.page.Peek(), u.cellX().Peek(), u.cellSub().Peek(), u.routes.svc.Peek())
 	}
 }
 
 // TestStrategyPicker: each strategy shows its own controls, in the card and
 // in 代理's expansion.
 func TestStrategyPicker(t *testing.T) {
-	u := routesFixture()
+	strategyTab(t)
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.home.dtab = "" // the group's strategy
-	tt := ui.NewTester(u.view, 1060, 760)
+	u.cellTab().Set("") // the group's strategy
+	tt := ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	// 自动最快's range is in ＋ 筛选 until something is set.
 	if m := menuOf(t, tt, "＋ 筛选"); !slices.Equal(m, []string{"地区", "来源", "节点", "选法"}) {
@@ -402,10 +467,10 @@ func TestStrategyPicker(t *testing.T) {
 	if !tt.HasText("应用更改") {
 		t.Errorf("no bar for the unapplied switch: %q", tt.Texts())
 	}
-	tt.Wheel(600, 500, 0, 100)
+	tt.Wheel(ui.Point{X: 600, Y: 500}, 0, 100, false, 0)
 	tt.Advance(100 * time.Millisecond)
 	// Not the node the hero shows, whose name is in its headline too.
-	if err := tt.Click(u.snap.Nodes[1].Display); err != nil {
+	if err := tt.Click(u.snap.Peek().Nodes[1].Display); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(100 * time.Millisecond)
@@ -413,7 +478,7 @@ func TestStrategyPicker(t *testing.T) {
 		t.Errorf("after adding: %+v", q)
 	}
 	shot(t, tt, "routes-order")
-	tt.Wheel(600, 500, 0, -100)
+	tt.Wheel(ui.Point{X: 600, Y: 500}, 0, -100, false, 0)
 	tt.Advance(100 * time.Millisecond)
 	if err := tt.Click("选定节点"); err != nil {
 		t.Fatal(err)
@@ -429,6 +494,7 @@ func TestStrategyPicker(t *testing.T) {
 // strategy card is a chip in one filter box with the search, then 测速,
 // all on one line within the card, across window sizes.
 func TestStrategyRegionStripWidth(t *testing.T) {
+	strategyTab(t)
 	checkBar := func(t *testing.T, tt *ui.Tester, label string, w int) {
 		t.Helper()
 		var bar []ui.Rect
@@ -464,10 +530,10 @@ func TestStrategyRegionStripWidth(t *testing.T) {
 	}
 
 	for _, mode := range []string{routes.ModeOrder, routes.ModeFixed} {
-		u, _ := scopeFixture()
-		u.home.dtab = "rules"
+		u, _ := scopeFixture(t)
+		u.cellTab().Set("rules")
 		u.changePolicy("ai", func(q *routes.Policy) { q.Mode = mode })
-		tt := ui.NewTester(u.view, 1060, 760)
+		tt := ui.NewTester(routesView(u), 1060, 760)
 		tt.Advance(time.Second)
 		if err := tt.Click("当前分组的代理策略"); err != nil {
 			t.Fatal(err)
@@ -475,17 +541,17 @@ func TestStrategyRegionStripWidth(t *testing.T) {
 		tt.Advance(200 * time.Millisecond)
 		checkBar(t, tt, mode+"-open-1060", 1060)
 
-		tt.SetSize(1920, 760)
+		tt.Resize(1920, 760)
 		tt.Advance(time.Second) // the board's cells ease to the new size
 		checkBar(t, tt, mode+"-resize-1920", 1920)
 
-		tt.SetSize(960, 760)
+		tt.Resize(960, 760)
 		tt.Advance(time.Second)
 		checkBar(t, tt, mode+"-resize-960", 960)
 	}
 
 	// Starting already open on frame 1 converges to the real width and stays idle.
-	u, _ := scopeFixture()
+	u, _ := scopeFixture(t)
 	u.changePolicy("ai", func(q *routes.Policy) { q.Mode = routes.ModeOrder })
 	var builds int
 	tt := ui.NewTester(func() { builds++; u.view() }, 1920, 760)
@@ -499,18 +565,18 @@ func TestStrategyRegionStripWidth(t *testing.T) {
 }
 
 // scopeFixture is a group on 自动最快, among more regions than fit a line.
-func scopeFixture() (*UI, []string) {
-	u := routesFixture()
+func scopeFixture(t *testing.T) (*UI, []string) {
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.home.dtab = "" // the group's strategy
-	proto := u.snap.Nodes[0]
+	u.cellTab().Set("") // the group's strategy
+	proto := u.snap.Peek().Nodes[0]
 	var regions []string
 	for _, cc := range []string{"AE", "AR", "AU", "BR", "CA", "CH", "DE", "ES", "FR", "GB", "ID", "IN", "IT", "KR", "MO", "MX", "MY", "NL", "PH", "RU", "SE", "TH", "TR", "TW", "UA", "VN", "ZA"} {
 		n := proto
 		pl := *proto.Where.Place
 		pl.Country = cc
 		n.Name, n.Display, n.Where.Place = cc+"-1", cc+"-1", &pl
-		u.snap.Nodes = append(u.snap.Nodes, n)
+		u.snap.Update(func(s *Snapshot) { s.Nodes = append(s.Nodes, n) })
 		regions = append(regions, cc)
 	}
 	return u, regions
@@ -520,9 +586,10 @@ func scopeFixture() (*UI, []string) {
 // region and source, a choice ticked and said on the button, at any window
 // width.
 func TestScopeMenus(t *testing.T) {
+	strategyTab(t)
 	for _, width := range []int{1060, 760} {
-		u, regions := scopeFixture()
-		tt := ui.NewTester(u.view, width, 760)
+		u, regions := scopeFixture(t)
+		tt := ui.NewTester(routesView(u), float32(width), 760)
 		tt.Advance(time.Second)
 		chooseScope(t, tt, "地区", "AE")
 		m := menuOf(t, tt, "地区 AE")
@@ -540,7 +607,7 @@ func TestScopeMenus(t *testing.T) {
 		}
 
 		var pv ProviderView
-		for _, p := range u.snap.Providers {
+		for _, p := range u.snap.Peek().Providers {
 			if p.Enabled {
 				pv = p
 				break
@@ -562,38 +629,42 @@ func TestScopeMenus(t *testing.T) {
 // TestRoutesFixAction: a broken group's notice opens its strategy, in
 // place on this tab and in 代理's expansion elsewhere.
 func TestRoutesFixAction(t *testing.T) {
-	u := routesFixture()
+	u := routesFixture(t)
 	u.issueAction("fix:ai")
-	if u.home.x != "routes" || u.home.sub != "ai" || u.home.dtab != "" {
-		t.Errorf("not on the group's strategy: %q/%q/%q", u.home.x, u.home.sub, u.home.dtab)
+	if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "ai" || u.cellTab().Peek() != "" {
+		t.Errorf("not on the group's strategy: %q/%q/%q", u.cellX().Peek(), u.cellSub().Peek(), u.cellTab().Peek())
 	}
-	u.page = "home"
+	u.page.Set("home")
 	u.issueAction("fix:media")
-	if u.home.x != "routes" || u.home.sub != "media" {
-		t.Errorf("elsewhere: %q %q", u.home.x, u.home.sub)
+	if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "media" {
+		t.Errorf("elsewhere: %q %q", u.cellX().Peek(), u.cellSub().Peek())
 	}
 	u.issueAction("fix:default")
-	if u.home.x != "routes" || u.home.sub != "default" {
-		t.Errorf("default: %q %q", u.home.x, u.home.sub)
+	if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "default" {
+		t.Errorf("default: %q %q", u.cellX().Peek(), u.cellSub().Peek())
 	}
 }
 
-func ruleSetFixture() (*UI, string) {
-	u := routesFixture()
+func ruleSetFixture(t *testing.T) (*UI, string) {
+	u := routesFixture(t)
 	var id string
-	u.snap.Settings.Routing = routes.Plan{}
-	id = u.snap.Settings.Routing.AddRuleSet(nil, "ai", "global", "https://raw.example/rules/global.yaml")
-	u.snap.RuleSets = map[string]RuleSetView{id: {Count: 349, Skipped: 2, UpdatedAt: time.Now().Add(-2 * time.Hour),
-		Preview: []routes.Rule{{Text: "DOMAIN-SUFFIX,anthropic.com", Kind: routes.KindSuffix, Value: "anthropic.com"}}}}
+	u.snap.Update(func(s *Snapshot) { s.Settings.Routing = routes.Plan{} })
+	u.snap.Update(func(s *Snapshot) {
+		id = s.Settings.Routing.AddRuleSet(nil, "ai", "global", "https://raw.example/rules/global.yaml")
+	})
+	u.snap.Update(func(s *Snapshot) {
+		s.RuleSets = map[string]RuleSetView{id: {Count: 349, Skipped: 2, UpdatedAt: time.Now().Add(-2 * time.Hour),
+			Preview: []routes.Rule{{Text: "DOMAIN-SUFFIX,anthropic.com", Kind: routes.KindSuffix, Value: "anthropic.com"}}}}
+	})
 	return u, id
 }
 
 // TestRuleSetRow: a rule set reads as a service, says how it stands, and
 // has none of the controls for rules one writes by hand.
 func TestRuleSetRow(t *testing.T) {
-	u, id := ruleSetFixture()
+	u, id := ruleSetFixture(t)
 	u.selectGroup("ai")
-	tt := ui.NewTester(u.view, 1060, 760)
+	tt := ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	for _, want := range []string{"global", "349 条规则", "2 小时前更新", "raw.example", "规则集"} {
 		if !hasTextPart(tt, want) {
@@ -619,16 +690,16 @@ func TestRuleSetRow(t *testing.T) {
 	}
 	shot(t, tt, "ruleset-open")
 
-	v := u.snap.RuleSets[id]
+	v := u.snap.Peek().RuleSets[id]
 	v.Error = "HTTP 404"
-	u.snap.RuleSets[id] = v
-	tt = ui.NewTester(u.view, 1060, 760)
+	u.snap.Update(func(s *Snapshot) { s.RuleSets[id] = v })
+	tt = ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	if !hasTextPart(tt, "更新失败，继续使用上次的 349 条规则：HTTP 404") {
 		t.Errorf("no failure: %q", tt.Texts())
 	}
-	delete(u.snap.RuleSets, id)
-	tt = ui.NewTester(u.view, 1060, 760)
+	delete(u.snap.Peek().RuleSets, id)
+	tt = ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	if !hasTextPart(tt, "本地副本不见了") {
 		t.Errorf("no word on the lost file: %q", tt.Texts())
@@ -638,9 +709,9 @@ func TestRuleSetRow(t *testing.T) {
 // TestRuleSetImportPanel: the panel opens from the group, knows a source it
 // already has, and goes away.
 func TestRuleSetImportPanel(t *testing.T) {
-	u, _ := ruleSetFixture()
+	u, _ := ruleSetFixture(t)
 	u.selectGroup("ai")
-	tt := ui.NewTester(u.view, 1060, 760)
+	tt := ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	if err := tt.Click("＋ 导入规则集"); err != nil {
 		t.Fatal(err)
@@ -658,24 +729,28 @@ func TestRuleSetImportPanel(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(100 * time.Millisecond)
-	if hasTextPart(tt, "已经导入到") || u.routes.rs.open {
+	if hasTextPart(tt, "已经导入到") || u.routes.rs.open.Peek() {
 		t.Error("the panel stayed")
 	}
+	noUntracked(t, tt)
 }
 
 // TestDefaultExitChoice: 其他流量 comes last, chooses its exit before its
 // node strategy, and has no strategy while it goes direct.
 func TestDefaultExitChoice(t *testing.T) {
+	strategyTab(t)
 	for _, direct := range []bool{false, true} {
-		u := routesFixture()
-		for i := range u.snap.Routes {
-			if u.snap.Routes[i].ID == routes.Default {
-				u.snap.Routes[i].Direct = direct
+		u := routesFixture(t)
+		for i := range u.snap.Peek().Routes {
+			if u.snap.Peek().Routes[i].ID == routes.Default {
+				u.snap.Update(func(s *Snapshot) { s.Routes[i].Direct = direct })
 			}
 		}
-		u.snap.Settings.Routing.ChangePolicy(routes.Default, func(q *routes.Policy) { q.Direct = direct })
-		u.home.dtab = ""
-		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
+		u.snap.Update(func(s *Snapshot) {
+			s.Settings.Routing.ChangePolicy(routes.Default, func(q *routes.Policy) { q.Direct = direct })
+		})
+		u.cellTab().Set("")
+		tt := ui.NewTesterWith(routesView(u), 1060, 760, ui.TesterOptions{})
 		tt.Advance(time.Second)
 		u.openGroup(routes.Default)
 		tt.Frame()
@@ -698,14 +773,14 @@ func TestDefaultExitChoice(t *testing.T) {
 		}
 		shot(t, tt, map[bool]string{false: "routes-other", true: "routes-other-direct"}[direct])
 
-		u = fixtureUI()
-		for i := range u.snap.Routes {
-			if u.snap.Routes[i].ID == routes.Default {
-				u.snap.Routes[i].Direct = direct
+		u = windowFixture(t)
+		for i := range u.snap.Peek().Routes {
+			if u.snap.Peek().Routes[i].ID == routes.Default {
+				u.snap.Update(func(s *Snapshot) { s.Routes[i].Direct = direct })
 			}
 		}
-		u.home.x = "routes"
-		tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
+		u.cellX().Set("routes")
+		tt = ui.NewTesterWith(routesView(u), 1060, 760, ui.TesterOptions{})
 		tt.Advance(2 * time.Second)
 		if !hasTextPart(tt, "以上规则都没命中") || !hasTextPart(tt, "其他流量") {
 			t.Errorf("home list: %q", tt.Texts())
@@ -718,10 +793,11 @@ func TestDefaultExitChoice(t *testing.T) {
 // exit as 其他流量 does. Going direct hides its node strategy and keeps it;
 // it stays a group that can be renamed and deleted.
 func TestGroupExitChoice(t *testing.T) {
-	u := routesFixture()
-	u.snap.Settings.Routing.SetStrategy("ai", routes.ModeFixed, "hk")
-	u.home.dtab = ""
-	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
+	strategyTab(t)
+	u := routesFixture(t)
+	u.snap.Update(func(s *Snapshot) { s.Settings.Routing.SetStrategy("ai", routes.ModeFixed, "hk") })
+	u.cellTab().Set("")
+	tt := ui.NewTesterWith(routesView(u), 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if err := tt.Click("AI 服务"); err != nil {
 		t.Fatal(err)
@@ -733,7 +809,7 @@ func TestGroupExitChoice(t *testing.T) {
 		if !ok {
 			t.Fatalf("no %q: %q", label, tt.Texts())
 		}
-		tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+		tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
 		tt.Advance(time.Second)
 	}
 	press("直接连接")
@@ -785,13 +861,13 @@ func dragOnto(t *testing.T, tt *ui.Tester, from, to string) {
 	}
 	ax, ay := a.X+a.W/2, a.Y+a.H/2
 	bx, by := b.X+b.W/2, b.Y+b.H/2
-	tt.Press(ax, ay)
+	tt.Press(ui.Point{X: ax, Y: ay}, 0)
 	tt.Frame()
 	for i := 1; i <= 4; i++ {
-		tt.Move(ax+(bx-ax)*float32(i)/4, ay+(by-ay)*float32(i)/4)
+		tt.MoveTo(ui.Point{X: ax + (bx-ax)*float32(i)/4, Y: ay + (by-ay)*float32(i)/4})
 		tt.Frame()
 	}
-	tt.Release(bx, by)
+	tt.Release(ui.Point{X: bx, Y: by})
 	tt.Advance(200 * time.Millisecond)
 }
 
@@ -809,13 +885,13 @@ func dragByGrip(t *testing.T, tt *ui.Tester, from, to string) {
 	}
 	ax, ay := a.X+8, a.Y+a.H/2
 	bx, by := b.X+b.W/2, b.Y+b.H/2
-	tt.Press(ax, ay)
+	tt.Press(ui.Point{X: ax, Y: ay}, 0)
 	tt.Frame()
 	for i := 1; i <= 4; i++ {
-		tt.Move(ax+(bx-ax)*float32(i)/4, ay+(by-ay)*float32(i)/4)
+		tt.MoveTo(ui.Point{X: ax + (bx-ax)*float32(i)/4, Y: ay + (by-ay)*float32(i)/4})
 		tt.Frame()
 	}
-	tt.Release(bx, by)
+	tt.Release(ui.Point{X: bx, Y: by})
 	tt.Advance(200 * time.Millisecond)
 }
 
@@ -824,12 +900,16 @@ func dragByGrip(t *testing.T, tt *ui.Tester, from, to string) {
 // 其他流量 neither moves nor takes a place. The list says what the order
 // means.
 func TestDragToReorder(t *testing.T) {
-	u := routesFixture()
-	plan := &u.snap.Settings.Routing
-	g := plan.AddGroup(nil, "OpenAI")
-	first := plan.AddRuleSet(nil, "ai", "宽的规则集", "https://x.example/a.yaml")
-	second := plan.AddRuleSet(nil, "ai", "窄的规则集", "https://x.example/b.yaml")
-	tt := ui.NewTesterWith(u.view, 1060, 860, ui.TesterOptions{})
+	needsPorted(t, "ui_home.go") // the list's own rows, head and drag
+	u := routesFixture(t)
+	var g, first, second string
+	u.snap.Update(func(s *Snapshot) {
+		plan := &s.Settings.Routing
+		g = plan.AddGroup(nil, "OpenAI")
+		first = plan.AddRuleSet(nil, "ai", "宽的规则集", "https://x.example/a.yaml")
+		second = plan.AddRuleSet(nil, "ai", "窄的规则集", "https://x.example/b.yaml")
+	})
+	tt := ui.NewTesterWith(routesView(u), 1060, 860, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if _, ok := tt.AccessByRole(ui.RoleButton, "从上到下匹配：第一个有规则能认出这个连接的路由组决定它走哪里，规则写得多具体都不改变这个顺序。拖动可以调整顺序。"); !ok {
 		t.Errorf("no word on what the order means: %q", tt.Texts())
@@ -910,9 +990,11 @@ func TestDragToReorder(t *testing.T) {
 // reorder them as in the tab, 直连 and 拦截 too, and shown in the new
 // order at once; a press that doesn't move still opens a group.
 func TestHomeRoutesDrag(t *testing.T) {
-	u := routesFixture()
-	u.page, u.home.x = "", "routes"
-	tt := ui.NewTester(u.view, 1060, 760)
+	needsPorted(t, "ui_home.go") // the list's own rows, head and drag
+	u := routesFixture(t)
+	u.page.Set("")
+	u.cellX().Set("routes")
+	tt := ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(2 * time.Second)
 	above := func(a, b string) bool {
 		t.Helper()
@@ -938,18 +1020,18 @@ func TestHomeRoutesDrag(t *testing.T) {
 		t.Errorf("after dragging 直连 onto 流媒体: %v, want %v", got, want)
 	}
 	shot(t, tt, "home-routes-dragged")
-	if u.home.sub != "" {
-		t.Errorf("a drag opened group %q", u.home.sub)
+	if u.cellSub().Peek() != "" {
+		t.Errorf("a drag opened group %q", u.cellSub().Peek())
 	}
 	dragByGrip(t, tt, "AI 服务", "其他流量")
 	if got, want := order(), []string{routes.Default, "ai", "direct", "media", routes.Reject, "dev"}; !slices.Equal(got, want) {
 		t.Errorf("after a drop on 其他流量: %v", got)
 	}
 	r, _ := tt.Find("AI 服务")
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
+	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
 	tt.Frame()
-	if u.home.sub != "ai" {
-		t.Errorf("a click no longer opens the group: sub %q", u.home.sub)
+	if u.cellSub().Peek() != "ai" {
+		t.Errorf("a click no longer opens the group: sub %q", u.cellSub().Peek())
 	}
 }
 
@@ -960,10 +1042,10 @@ func inView(r ui.Rect, h float32) bool { return r.H > 0 && r.Y >= 0 && r.Y+r.H <
 // in place of the list; 返回 and Escape go back to the list, and pressing
 // the 分组规则 tab again does too.
 func TestRoutesServicePage(t *testing.T) {
-	u := routesFixture()
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.routes.svc = "openai"
-	tt := ui.NewTester(u.view, 1060, 900)
+	u.routes.svc.Set("openai")
+	tt := ui.NewTester(routesView(u), 1060, 900)
 	tt.Advance(time.Second)
 	if !tt.HasText("*.openai.com") || tt.HasText("Gemini") || !tt.HasText("返回分组规则") {
 		t.Fatalf("OpenAI's page: %q", tt.Texts())
@@ -972,20 +1054,24 @@ func TestRoutesServicePage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.routes.svc != "" || !tt.HasText("Gemini") || tt.HasText("返回分组规则") {
-		t.Fatalf("back: svc %q %q", u.routes.svc, tt.Texts())
+	if u.routes.svc.Peek() != "" || !tt.HasText("Gemini") || tt.HasText("返回分组规则") {
+		t.Fatalf("back: svc %q %q", u.routes.svc.Peek(), tt.Texts())
 	}
 	if err := tt.Click("Claude"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.routes.svc != "claude" || tt.HasText("Gemini") || !tt.HasText("*.anthropic.com") {
-		t.Fatalf("Claude's page: svc %q %q", u.routes.svc, tt.Texts())
+	if u.routes.svc.Peek() != "claude" || tt.HasText("Gemini") || !tt.HasText("*.anthropic.com") {
+		t.Fatalf("Claude's page: svc %q %q", u.routes.svc.Peek(), tt.Texts())
 	}
-	tt.Key(0, ui.KeyEscape)
+	if portStubbed["ui_home.go"] { // Escape is home's key: until it is ported, what it does
+		u.popService()
+	} else {
+		tt.Key(0, ui.KeyEscape)
+	}
 	tt.Advance(time.Second)
-	if u.routes.svc != "" || u.home.x != "routes" || !tt.HasText("Gemini") {
-		t.Fatalf("Escape: svc %q x %q", u.routes.svc, u.home.x)
+	if u.routes.svc.Peek() != "" || u.cellX().Peek() != "routes" || !tt.HasText("Gemini") {
+		t.Fatalf("Escape: svc %q x %q", u.routes.svc.Peek(), u.cellX().Peek())
 	}
 	if err := tt.Click("Claude"); err != nil {
 		t.Fatal(err)
@@ -995,17 +1081,18 @@ func TestRoutesServicePage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.routes.svc != "" {
-		t.Errorf("the tab again: svc %q", u.routes.svc)
+	if u.routes.svc.Peek() != "" {
+		t.Errorf("the tab again: svc %q", u.routes.svc.Peek())
 	}
+	noUntracked(t, tt)
 }
 
 // TestRoutesMineStaysPut: 我添加的 opened from elsewhere comes into view,
 // and its first rule doesn't move it to the top while the group shows.
 // Shown again, the group lists it first.
 func TestRoutesMineStaysPut(t *testing.T) {
-	u := routesFixture()
-	tt := ui.NewTester(u.view, 1060, 760)
+	u := routesFixture(t)
+	tt := ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	u.openRoutes("ai", routes.MineID("ai"))
 	tt.Frame()
@@ -1037,13 +1124,14 @@ func TestRoutesMineStaysPut(t *testing.T) {
 	if mine.Y >= openai.Y {
 		t.Errorf("shown again, 我添加的 (y %.0f) is not above OpenAI (y %.0f)", mine.Y, openai.Y)
 	}
+	noUntracked(t, tt)
 }
 
 // TestRoutesNewServiceInView: a new service, listed last, comes into view.
 func TestRoutesNewServiceInView(t *testing.T) {
-	u := routesFixture()
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	tt := ui.NewTester(u.view, 1060, 760)
+	tt := ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	if err := tt.Click("＋ 新建服务"); err != nil {
 		t.Fatal(err)
@@ -1060,10 +1148,11 @@ func must(r ui.Rect, ok bool) ui.Rect { return r }
 // every node, a click ticks one instead of fixing on it, and once done
 // the list has only the ticked ones (#129).
 func TestPickNodes(t *testing.T) {
-	u := routesFixture()
+	strategyTab(t)
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.home.dtab = "" // the group's strategy
-	tt := ui.NewTester(u.view, 1060, 760)
+	u.cellTab().Set("") // the group's strategy
+	tt := ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	startPicking(t, tt, "全部")
 	if !hasTextPart(tt, "勾选的节点就是范围") {
@@ -1072,10 +1161,10 @@ func TestPickNodes(t *testing.T) {
 	// On macOS PingFang pushes the second node past 760px: tick the
 	// first, scroll the list to tick the second (the first is then under
 	// the pinned column names), then scroll back up to click 完成.
-	a, b := u.snap.Nodes[0], u.snap.Nodes[1]
+	a, b := u.snap.Peek().Nodes[0], u.snap.Peek().Nodes[1]
 	clickInGroup(t, tt, a.Display)
 	tt.Advance(100 * time.Millisecond)
-	tt.Wheel(600, 500, 0, 200)
+	tt.Wheel(ui.Point{X: 600, Y: 500}, 0, 200, false, 0)
 	tt.Advance(100 * time.Millisecond)
 	clickInGroup(t, tt, b.Display)
 	tt.Advance(100 * time.Millisecond)
@@ -1087,7 +1176,7 @@ func TestPickNodes(t *testing.T) {
 	if !hasTextPart(tt, "已选 2") {
 		t.Errorf("chip: %q", tt.Texts())
 	}
-	tt.Wheel(600, 500, 0, -200)
+	tt.Wheel(ui.Point{X: 600, Y: 500}, 0, -200, false, 0)
 	tt.Advance(100 * time.Millisecond)
 	if err := tt.Click("完成"); err != nil {
 		t.Fatal(err)
@@ -1096,14 +1185,14 @@ func TestPickNodes(t *testing.T) {
 	shot(t, tt, "routes-auto-picked")
 	// The list's rows, in the open group: the board has the nodes' names
 	// in the hero and in the groups' list too.
-	for _, n := range u.snap.Nodes {
+	for _, n := range u.snap.Peek().Nodes {
 		if want := n.Name == a.Name || n.Name == b.Name; func() bool { _, ok := inGroup(tt, n.Display); return ok }() != want {
 			t.Errorf("%s shown: %v", n.Display, !want)
 		}
 	}
 	// A pick that is gone is said.
 	u.draftPolicy("ai", func(q *routes.Policy) { q.Nodes = append(q.Nodes, "gone‹x") })
-	tt = ui.NewTester(u.view, 1060, 760)
+	tt = ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	if !hasTextPart(tt, "有 1 个已不在订阅里") {
 		t.Errorf("gone: %q", tt.Texts())
@@ -1122,11 +1211,12 @@ func TestPickNodes(t *testing.T) {
 // view. It did bring one, and the list tested all its nodes, a screenful
 // at a time, never standing still.
 func TestPickTestsWhatShows(t *testing.T) {
-	u, _ := scopeFixture()
-	cc := u.snap.Nodes[0].Where.Place.Country
+	strategyTab(t)
+	u, _ := scopeFixture(t)
+	cc := u.snap.Peek().Nodes[0].Where.Place.Country
 	inRange := 0
-	for i := range u.snap.Nodes {
-		n := &u.snap.Nodes[i]
+	for i := range u.snap.Peek().Nodes {
+		n := &u.snap.Peek().Nodes[i]
 		// Every route's main target has its entry, as the snapshot gives
 		// them; the fixture's copies of a node share one map.
 		n.Routes = map[string]NodeTest{"ai": {}}
@@ -1136,7 +1226,7 @@ func TestPickTestsWhatShows(t *testing.T) {
 		}
 	}
 	u.changePolicy("ai", func(q *routes.Policy) { q.Mode, q.Regions = routes.ModeAuto, []string{cc} })
-	tt := ui.NewTester(u.view, 1060, 900)
+	tt := ui.NewTester(routesView(u), 1060, 900)
 	tt.Advance(time.Second)
 	tt.Frame()
 	if got := len(u.seen["window"].pings); got != inRange {
@@ -1146,12 +1236,12 @@ func TestPickTestsWhatShows(t *testing.T) {
 	// What selectNode does to the plan, without the core it needs.
 	u.changePolicy("ai", func(q *routes.Policy) { q.Mode, q.Fixed = routes.ModeFixed, pick })
 	var rounds []int
-	for range len(u.snap.Nodes) {
+	for range len(u.snap.Peek().Nodes) {
 		tt.Frame()
 		tt.Frame() // a list's rows are in the frame after the one that built them
 		shown, n := u.seen["window"].pings, 0
-		for i := range u.snap.Nodes {
-			v := &u.snap.Nodes[i]
+		for i := range u.snap.Peek().Nodes {
+			v := &u.snap.Peek().Nodes[i]
 			if slices.Contains(shown, v.Name) && !v.Routes["ai"].Tested {
 				v.Routes["ai"] = NodeTest{Tested: true} // a failure
 				n++
@@ -1163,15 +1253,16 @@ func TestPickTestsWhatShows(t *testing.T) {
 		rounds = append(rounds, n)
 	}
 	if len(rounds) != 1 || rounds[0] == 0 {
-		t.Errorf("tests after the pick, frame by frame: %v; want the rows in view once (%d nodes, %d in range)", rounds, len(u.snap.Nodes), inRange)
+		t.Errorf("tests after the pick, frame by frame: %v; want the rows in view once (%d nodes, %d in range)", rounds, len(u.snap.Peek().Nodes), inRange)
 	}
 }
 
 func TestPickNodesExcept(t *testing.T) {
-	u := routesFixture()
+	strategyTab(t)
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.home.dtab = "" // the group's strategy
-	tt := ui.NewTester(u.view, 1060, 900)
+	u.cellTab().Set("") // the group's strategy
+	tt := ui.NewTester(routesView(u), 1060, 900)
 	tt.Advance(time.Second)
 	click := func(text string) {
 		t.Helper()
@@ -1182,7 +1273,7 @@ func TestPickNodesExcept(t *testing.T) {
 	}
 	startPicking(t, tt, "全部")
 	chooseIn(t, tt, "节点 挑选中", "排除所选")
-	a, b := u.snap.Nodes[0], u.snap.Nodes[1]
+	a, b := u.snap.Peek().Nodes[0], u.snap.Peek().Nodes[1]
 	clickInGroup(t, tt, a.Display)
 	tt.Advance(100 * time.Millisecond)
 	if q := u.policy("ai"); !q.ExceptNodes || !slices.Equal(q.Nodes, []string{a.Name}) {
@@ -1216,13 +1307,14 @@ func TestPickNodesExcept(t *testing.T) {
 // 排除所选 shows once one is picked, crosses the picked ones out and counts
 // the others' nodes; 全部来源 starts over at 只用.
 func TestScopeExceptProviders(t *testing.T) {
-	u, _ := scopeFixture()
-	tt := ui.NewTester(u.view, 1060, 760)
+	strategyTab(t)
+	u, _ := scopeFixture(t)
+	tt := ui.NewTester(routesView(u), 1060, 760)
 	tt.Advance(time.Second)
 	if tt.HasText("排除所选") {
 		t.Error("排除所选 shows with no source picked")
 	}
-	pv := u.snap.Providers[slices.IndexFunc(u.snap.Providers, func(pv ProviderView) bool { return pv.Enabled })]
+	pv := u.snap.Peek().Providers[slices.IndexFunc(u.snap.Peek().Providers, func(pv ProviderView) bool { return pv.Enabled })]
 	u.changePolicy("ai", func(q *routes.Policy) { q.Providers = []string{pv.ID} })
 	tt.Frame()
 	tt.Advance(50 * time.Millisecond)
@@ -1232,7 +1324,7 @@ func TestScopeExceptProviders(t *testing.T) {
 	if !q.ExceptProviders || !slices.Equal(q.Providers, []string{pv.ID}) {
 		t.Fatalf("after 排除所选: %+v", q)
 	}
-	for _, n := range u.snap.Nodes {
+	for _, n := range u.snap.Peek().Nodes {
 		if q.FromProvider(n.Provider) == (n.Provider == pv.ID) {
 			t.Errorf("node %s of %s: in range %v", n.Name, n.Provider, q.FromProvider(n.Provider))
 		}
@@ -1250,11 +1342,14 @@ func TestScopeExceptProviders(t *testing.T) {
 // the rule and right as one is added, and stops once the group is dragged
 // above. 其他流量 takes no rules, its rules changing nothing.
 func TestRoutesSayWhatNeverMatches(t *testing.T) {
-	u := routesFixture()
-	u.snap.Settings.Rules = []routes.UserRule{{Kind: routes.KindSuffix, Value: "api.openai.com", Route: "dev"}}
+	needsPorted(t, "ui_home.go") // the list's own rows, head and drag
+	u := routesFixture(t)
+	u.snap.Update(func(s *Snapshot) {
+		s.Settings.Rules = []routes.UserRule{{Kind: routes.KindSuffix, Value: "api.openai.com", Route: "dev"}}
+	})
 	u.selectGroup("dev")
-	u.routes.svc = routes.MineID("dev")
-	tt := ui.NewTester(u.view, 1060, 1500)
+	u.routes.svc.Set(routes.MineID("dev"))
+	tt := ui.NewTester(routesView(u), 1060, 1500)
 	tt.Advance(time.Second)
 	if !hasTextPart(tt, "你加的 1 条规则不会生效") {
 		t.Fatalf("no word over the list: %q", tt.Texts())
@@ -1302,12 +1397,13 @@ func TestRoutesSayWhatNeverMatches(t *testing.T) {
 // keeps the order it had when the picking began, however the results that
 // come back rank the nodes; 完成 ranks them again.
 func TestPickingKeepsOrder(t *testing.T) {
-	u := routesFixture()
+	strategyTab(t)
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.home.dtab = "" // the group's strategy
+	u.cellTab().Set("") // the group's strategy
 	timed := func(delay func(i int) int) {
-		for i := range u.snap.Nodes {
-			u.snap.Nodes[i].Routes = map[string]NodeTest{"ai": {Delay: delay(i), Tested: true}}
+		for i := range u.snap.Peek().Nodes {
+			u.snap.Update(func(s *Snapshot) { s.Nodes[i].Routes = map[string]NodeTest{"ai": {Delay: delay(i), Tested: true}} })
 		}
 	}
 	rows := func(tt *ui.Tester) []string {
@@ -1316,7 +1412,7 @@ func TestPickingKeepsOrder(t *testing.T) {
 			y    float32
 		}
 		var found []at
-		for _, n := range u.snap.Nodes {
+		for _, n := range u.snap.Peek().Nodes {
 			if r, ok := inGroup(tt, n.Display); ok {
 				found = append(found, at{n.Display, r.Y})
 			}
@@ -1328,13 +1424,13 @@ func TestPickingKeepsOrder(t *testing.T) {
 		}
 		return out
 	}
-	n := len(u.snap.Nodes)
+	n := len(u.snap.Peek().Nodes)
 	timed(func(i int) int { return 100 + 10*i })
-	tt := ui.NewTester(u.view, 1060, 1400)
+	tt := ui.NewTester(routesView(u), 1060, 1400)
 	tt.Advance(time.Second)
 	startPicking(t, tt, "全部")
 	began := rows(tt)
-	if len(began) < 2 || began[0] != u.snap.Nodes[0].Display {
+	if len(began) < 2 || began[0] != u.snap.Peek().Nodes[0].Display {
 		t.Fatalf("picking began with %q", began)
 	}
 	clickInGroup(t, tt, began[1])
@@ -1350,7 +1446,7 @@ func TestPickingKeepsOrder(t *testing.T) {
 	u.draftPolicy("ai", func(q *routes.Policy) { q.Nodes = nil }) // the whole range, to see its order
 	tt.Advance(100 * time.Millisecond)
 	tt.Frame()
-	if got := rows(tt); len(got) == 0 || got[0] != u.snap.Nodes[n-1].Display {
+	if got := rows(tt); len(got) == 0 || got[0] != u.snap.Peek().Nodes[n-1].Display {
 		t.Errorf("after 完成 the list ranks again, got %q", got)
 	}
 }
@@ -1359,12 +1455,13 @@ func TestPickingKeepsOrder(t *testing.T) {
 // leaves out and by which filter, the first that does, without listing them;
 // a search that finds a node out of the range says why it isn't listed.
 func TestOutOfRangeSaid(t *testing.T) {
-	u := routesFixture()
+	strategyTab(t)
+	u := routesFixture(t)
 	u.selectGroup("ai")
-	u.home.dtab = "" // the group's strategy
-	cc := u.snap.Nodes[0].Where.Place.Country
+	u.cellTab().Set("") // the group's strategy
+	cc := u.snap.Peek().Nodes[0].Where.Place.Country
 	var in, out []NodeView
-	for _, n := range u.snap.Nodes {
+	for _, n := range u.snap.Peek().Nodes {
 		if n.Where.Place != nil && n.Where.Place.Country == cc {
 			in = append(in, n)
 		} else {
@@ -1379,7 +1476,7 @@ func TestOutOfRangeSaid(t *testing.T) {
 	u.changePolicy("ai", func(q *routes.Policy) {
 		q.Mode, q.Regions, q.Nodes = routes.ModeAuto, []string{cc}, []string{in[0].Name}
 	})
-	tt := ui.NewTester(u.view, 1060, 1400)
+	tt := ui.NewTester(routesView(u), 1060, 1400)
 	tt.Advance(time.Second)
 	shot(t, tt, "routes-auto-out-of-range")
 	want := fmt.Sprintf("范围外还有 %d 个节点：地区 %d · 未勾选 %d", len(out)+len(in)-1, len(out), len(in)-1)
@@ -1397,19 +1494,19 @@ func TestOutOfRangeSaid(t *testing.T) {
 	if want := fmt.Sprintf("范围外还有 %d 个节点：地区 %d · 已排除 1", len(out)+1, len(out)); !hasTextPart(tt, want) {
 		t.Errorf("want %q: %q", want, tt.Texts())
 	}
-	u.home.query = in[0].Display
+	u.cellQuery().Set(in[0].Display)
 	tt.Frame()
 	if want := fmt.Sprintf("「%s」不在范围内：已排除", in[0].Display); !hasTextPart(tt, want) {
 		t.Errorf("want %q: %q", want, tt.Texts())
 	}
-	u.home.query = ""
+	u.cellQuery().Set("")
 	u.changePolicy("ai", func(q *routes.Policy) { q.ExceptNodes = false })
 	tt.Frame()
 	// A search that finds one node out of the range.
 	var lone NodeView
 	for _, n := range out {
 		hits := 0
-		for _, m := range u.snap.Nodes {
+		for _, m := range u.snap.Peek().Nodes {
 			if strings.Contains(strings.ToLower(m.Display), strings.ToLower(n.Display)) {
 				hits++
 			}
@@ -1422,7 +1519,7 @@ func TestOutOfRangeSaid(t *testing.T) {
 	if lone.Name == "" {
 		t.Fatal("fixture: no node found alone by its name")
 	}
-	u.home.query = lone.Display
+	u.cellQuery().Set(lone.Display)
 	tt.Frame()
 	shot(t, tt, "routes-auto-found-out")
 	if want := fmt.Sprintf("「%s」不在范围内：地区", lone.Display); !hasTextPart(tt, want) {
@@ -1432,7 +1529,7 @@ func TestOutOfRangeSaid(t *testing.T) {
 		t.Errorf("the count is said while searching: %q", tt.Texts())
 	}
 	// Found and in the range: nothing to say.
-	u.home.query = in[0].Display
+	u.cellQuery().Set(in[0].Display)
 	tt.Frame()
 	if hasTextPart(tt, "不在范围内") {
 		t.Errorf("an in-range hit is said to be out: %q", tt.Texts())
@@ -1444,9 +1541,9 @@ func TestOutOfRangeSaid(t *testing.T) {
 // handle: a finger on it scrolls the list, and the mouse dragging it moves
 // nothing.
 func TestGroupGripDrags(t *testing.T) {
-	u := fixtureUI()
-	u.home.x = "routes"
-	tt := ui.NewTesterWith(u.view, 1060, 520, ui.TesterOptions{})
+	u := windowFixture(t)
+	u.cellX().Set("routes")
+	tt := ui.NewTesterWith(routesView(u), 1060, 520, ui.TesterOptions{})
 	tt.Advance(2 * time.Second)
 	rest, _, _ := u.matchOrder()
 	order := func() string { return strings.Join(u.shownSettings().Routing.GroupOrder(), " ") }
@@ -1460,19 +1557,19 @@ func TestGroupGripDrags(t *testing.T) {
 	// A row scrolled out above is laid out empty where it was, so the
 	// scroll is read off a row that stays in view.
 	probe, _ := tt.Find(rest[3].Name)
-	tt.Wheel(first.X+120, first.Y+first.H/2, 0, 300)
+	tt.Wheel(ui.Point{X: first.X + 120, Y: first.Y + first.H/2}, 0, 300, false, 0)
 	tt.Advance(time.Second)
 	scrolled, _ := tt.Find(rest[3].Name)
 	if scrolled.Y >= probe.Y {
 		t.Fatalf("the list doesn't scroll at 520 tall: %v then %v", probe, scrolled)
 	}
 	x, y := scrolled.X+120, scrolled.Y+scrolled.H/2
-	tt.FingerDown(x, y)
+	tt.FingerDown(ui.Point{X: x, Y: y})
 	for i := 1; i <= 10; i++ {
-		tt.FingerMove(x, y+float32(i)*20)
+		tt.FingerMove(ui.Point{X: x, Y: y + float32(i)*20})
 		tt.Advance(16 * time.Millisecond)
 	}
-	tt.FingerUp(x, y+200)
+	tt.FingerUp(ui.Point{X: x, Y: y + 200})
 	tt.Advance(time.Second)
 	if back, _ := tt.Find(rest[0].Name); back != first || order() != before {
 		t.Fatalf("a finger on the row didn't scroll the list back: %v (was %v), order %q", back, first, order())
@@ -1481,12 +1578,12 @@ func TestGroupGripDrags(t *testing.T) {
 	a, _ := tt.Find(rest[0].Name)
 	b, _ := tt.Find(rest[2].Name)
 	drag := func(x float32) {
-		tt.Press(x, a.Y+a.H/2)
+		tt.Press(ui.Point{X: x, Y: a.Y + a.H/2}, 0)
 		for i := 1; i <= 12; i++ {
-			tt.Move(x, a.Y+a.H/2+float32(i)*(b.Y+b.H-4-a.Y-a.H/2)/12)
+			tt.MoveTo(ui.Point{X: x, Y: a.Y + a.H/2 + float32(i)*(b.Y+b.H-4-a.Y-a.H/2)/12})
 			tt.Advance(16 * time.Millisecond)
 		}
-		tt.Release(x, b.Y+b.H-4)
+		tt.Release(ui.Point{X: x, Y: b.Y + b.H - 4})
 		tt.Advance(time.Second)
 	}
 	// The row's middle is no handle.

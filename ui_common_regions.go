@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -116,22 +114,14 @@ func (u *UI) commonEditor(p *pal, saved []string, counts map[string]int, label f
 		})
 	}
 	done := i18n.T("完成", "Done")
-	chip(p, "done", done, done, false, func() { u.home.regionsEdit = false })
+	chip(p, "done", done, done, false, func() { u.cellRegionsEdit().Set(false) })
 }
 
 // moveChip moves common region r one place nearer the front.
 func (u *UI) moveChip(p *pal, r string, onClick func()) {
 	name := fmt.Sprintf(i18n.T("%s 前移", "Move %s earlier"), r)
-	b := ui.ButtonBase().Key("move"+r).Style(style.Padding(3, 4), style.Radius(p.r(99)), style.NoShrink(true)).Label(name).Tooltip(name)
-	col := p.mute
-	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-	if b.Hovered() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hover)
-		col = p.ink
-	}
+	b := ui.ButtonBase().Key("move"+r).Group().Style(style.Padding(3, 4), style.Radius(p.r(99)), style.NoShrink(true), style.Hover(style.Background(p.hover))).Label(name).Tooltip(name)
 	b.OnClick(onClick).Children(func() {
-		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Text("←").Style(style.FontSize(12), style.TextColor(col), style.NoWrap(true))
+		ui.Text("←").Style(style.FontSize(12), style.TextColor(p.mute), style.GroupHover(style.TextColor(p.ink)), style.NoWrap(true))
 	})
 }

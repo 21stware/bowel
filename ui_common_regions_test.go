@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -45,18 +43,20 @@ func TestRegionLists(t *testing.T) {
 // regionsFixture has nine regions, more nodes the earlier in the list.
 func regionsFixture(tt *testing.T) (*UI, *ui.Tester) {
 	tt.Helper()
-	u := routesFixture()
-	u.snap.Nodes = nil
+	u := routesFixture(tt)
+	u.snap.Update(func(s *Snapshot) { s.Nodes = nil })
 	for i, cc := range []string{"HK", "JP", "SG", "US", "KR", "GB", "PH", "DE", "FR"} {
 		for n := 0; n < 9-i; n++ {
 			name := fmt.Sprintf("%s %d", cc, n)
-			u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: name, Display: name, Provider: "a", Tested: true,
-				Where: Located{Place: &Place{Country: cc}, Source: "name"}})
+			u.snap.Update(func(s *Snapshot) {
+				s.Nodes = append(s.Nodes, NodeView{Name: name, Display: name, Provider: "a", Tested: true,
+					Where: Located{Place: &Place{Country: cc}, Source: "name"}})
+			})
 		}
 	}
 	u.selectGroup("ai")
-	u.home.dtab = "" // the group's strategy
-	te := ui.NewTester(u.view, 1600, 760)
+	u.cellTab().Set("") // the group's strategy
+	te := ui.NewTester(routesView(u), 1600, 760)
 	te.Advance(time.Second)
 	return u, te
 }
@@ -97,6 +97,7 @@ func menuOf(t *testing.T, te *ui.Tester, button string) []string {
 // TestRegionMenu: the 地区 menu leads with the common regions, then the
 // rest by code; a region chosen from the rest stays where it is, ticked.
 func TestRegionMenu(t *testing.T) {
+	strategyTab(t)
 	u, te := regionsFixture(t)
 	want := []string{"全部地区", "-", "HK", "JP", "SG", "US", "KR", "GB", "-", "DE", "FR", "PH", "-", "调整常用地区…"}
 	chooseScope(t, te, "地区", "PH") // not set, it is in ＋ 筛选
@@ -126,6 +127,7 @@ func TestRegionMenu(t *testing.T) {
 // TestCommonRegionsEdit: editing the list keeps what groups have chosen, and
 // a subscription's new regions land in the rest.
 func TestCommonRegionsEdit(t *testing.T) {
+	strategyTab(t)
 	u, te := regionsFixture(t)
 	chooseScope(t, te, "地区", "HK") // the group's range
 	clickRegion(t, te, "地区 HK")
@@ -158,8 +160,10 @@ func TestCommonRegionsEdit(t *testing.T) {
 	}
 
 	// The subscription brings a region nobody listed.
-	u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: "BR 0", Display: "BR 0", Provider: "a", Tested: true,
-		Where: Located{Place: &Place{Country: "BR"}, Source: "name"}})
+	u.snap.Update(func(s *Snapshot) {
+		s.Nodes = append(s.Nodes, NodeView{Name: "BR 0", Display: "BR 0", Provider: "a", Tested: true,
+			Where: Located{Place: &Place{Country: "BR"}, Source: "name"}})
+	})
 	te.Frame()
 	if m := menuOf(t, te, "地区 HK"); !slices.Contains(m[slices.Index(m, "GB"):], "BR") {
 		t.Errorf("BR isn't among the rest: %q", m)

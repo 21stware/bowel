@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -14,11 +12,11 @@ import (
 // names' column is as wide as the longest name, up to a cap past which a
 // name ends in "…". A fixed column let longer names run into the nodes.
 func TestRouteNamesClearOfNodes(t *testing.T) {
-	u := fixtureUI()
+	u := windowFixture(t)
 	long := map[string]string{"ai": "JP-Osaka-Relay-AnyTLS", "media": "Global-Media", "dev": "Duolingo"}
-	for i, r := range u.snap.Routes {
+	for i, r := range u.snap.Peek().Routes {
 		if n, ok := long[r.ID]; ok {
-			u.snap.Routes[i].Name = n
+			u.snap.Update(func(s *Snapshot) { s.Routes[i].Name = n })
 		}
 	}
 	const cellW = 340
@@ -45,7 +43,7 @@ func TestRouteNamesClearOfNodes(t *testing.T) {
 		return r.W
 	}
 	var col float32
-	for _, r := range u.snap.Routes {
+	for _, r := range u.snap.Peek().Routes {
 		if r.ID == "default" || r.Reject {
 			continue
 		}
@@ -91,17 +89,18 @@ func TestRouteNamesClearOfNodes(t *testing.T) {
 	}
 	for name, tip := range map[string]bool{"JP-Osaka-Relay-AnyTLS": true, "Global-Media": false} {
 		box, _ := tt.Find(name)
-		tt.Move(box.X+box.W/2, box.Y+box.H/2)
+		tt.MoveTo(ui.Point{X: box.X + box.W/2, Y: box.Y + box.H/2})
 		tt.Advance(2 * time.Second)
 		if got := count(name) == 2; got != tip {
 			t.Errorf("hovering %q: tooltip %v, want %v (%q)", name, got, tip, tt.Texts())
 		}
-		tt.Move(0, 290)
+		tt.MoveTo(ui.Point{X: 0, Y: 290})
 		tt.Advance(2 * time.Second)
 	}
 }
 
 func TestRouteNameColumn(t *testing.T) {
+	needsPorted(t, "ui_home.go")
 	for _, c := range []struct {
 		widths      []float32
 		avail, want float32

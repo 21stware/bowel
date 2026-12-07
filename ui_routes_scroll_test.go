@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -12,29 +10,33 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func manyRoutesUI() *UI {
-	u := fixtureUI()
-	node := u.snap.Nodes[0].Name
-	u.snap.Routes = nil
+func manyRoutesUI(t *testing.T) *UI {
+	u := windowFixture(t)
+	node := u.snap.Peek().Nodes[0].Name
+	u.snap.Update(func(s *Snapshot) { s.Routes = nil })
 	for i := 1; i <= 14; i++ {
 		id := fmt.Sprintf("custom-%d", i)
-		u.snap.Routes = append(u.snap.Routes, RouteView{
-			ID:   id,
-			Name: fmt.Sprintf("Group%02d", i),
-			Node: node,
+		u.snap.Update(func(s *Snapshot) {
+			s.Routes = append(s.Routes, RouteView{
+				ID:   id,
+				Name: fmt.Sprintf("Group%02d", i),
+				Node: node,
+			})
 		})
 	}
-	u.snap.Routes = append(u.snap.Routes, RouteView{
-		ID:   "default",
-		Name: "其他流量",
-		Node: node,
+	u.snap.Update(func(s *Snapshot) {
+		s.Routes = append(s.Routes, RouteView{
+			ID:   "default",
+			Name: "其他流量",
+			Node: node,
+		})
 	})
 	return u
 }
 
 func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 	t.Run("routesNormal shows what fits and opens the rest", func(t *testing.T) {
-		u := manyRoutesUI()
+		u := manyRoutesUI(t)
 		tt := ui.NewTester(func() {
 			p := windowPal(palette())
 			ui.Column().Style(style.Width(340), style.Height(220), style.Overflow(style.Clip)).Children(func() { u.routesNormal(p, 340, 220) })
@@ -64,10 +66,11 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		}
 		tt.Click("Group01")
 		tt.Advance(time.Second)
-		if u.home.x != "routes" || u.home.sub != "custom-1" {
-			t.Errorf("clicking Group01: got x=%q sub=%q, want routes/custom-1", u.home.x, u.home.sub)
+		if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "custom-1" {
+			t.Errorf("clicking Group01: got x=%q sub=%q, want routes/custom-1", u.cellX().Peek(), u.cellSub().Peek())
 		}
-		u.home.x, u.home.sub = "", ""
+		u.cellX().Set("")
+		u.cellSub().Set("")
 		tt.Advance(time.Second)
 		for _, s := range tt.Texts() {
 			if strings.HasPrefix(s, "+") && strings.Contains(s, "个分组策略") {
@@ -78,19 +81,19 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 			}
 		}
 		tt.Advance(time.Second)
-		if u.home.x != "routes" || u.home.sub != "" {
-			t.Errorf("clicking +N: got x=%q sub=%q, want routes and the list", u.home.x, u.home.sub)
+		if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "" {
+			t.Errorf("clicking +N: got x=%q sub=%q, want routes and the list", u.cellX().Peek(), u.cellSub().Peek())
 		}
 	})
 
 	t.Run("mapExpanded route cards scroll and click without zooming map", func(t *testing.T) {
-		u := manyRoutesUI()
-		u.home.x = "map"
+		u := manyRoutesUI(t)
+		u.cellX().Set("map")
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 		tt.Advance(time.Second)
 		shot(t, tt, "map-expanded-many-routes-before")
 
-		place := placeName(u.snap.Nodes[0])
+		place := placeName(u.snap.Peek().Nodes[0])
 		firstLabel := "Group01 · " + place
 		lastLabel := "Group14 · " + place
 		g1Before, ok1 := tt.Find(firstLabel)
@@ -100,7 +103,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		}
 		zoomBefore := u.home.mapView.zoom
 
-		tt.Wheel(g1Before.X+20, g1Before.Y+20, 0, 2000) // to the end of the cards
+		tt.Wheel(ui.Point{X: g1Before.X + 20, Y: g1Before.Y + 20}, 0, 2000, false, 0) // to the end of the cards
 		tt.Advance(time.Second)
 		shot(t, tt, "map-expanded-many-routes-after")
 
@@ -114,18 +117,18 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 
 		tt.Click(lastLabel)
 		tt.Advance(time.Second)
-		if u.home.x != "routes" || u.home.sub != "custom-14" {
-			t.Errorf("clicking scrolled map card: got x=%q sub=%q, want routes/custom-14", u.home.x, u.home.sub)
+		if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "custom-14" {
+			t.Errorf("clicking scrolled map card: got x=%q sub=%q, want routes/custom-14", u.cellX().Peek(), u.cellSub().Peek())
 		}
 	})
 
 	t.Run("mapExpanded with few groups leaves map below cards interactive", func(t *testing.T) {
-		u := fixtureUI()
-		u.home.x = "map"
+		u := windowFixture(t)
+		u.cellX().Set("map")
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 		tt.Advance(time.Second)
 
-		tt.Wheel(600, 250, 0, -120) // on the map, left of the cards
+		tt.Wheel(ui.Point{X: 600, Y: 250}, 0, -120, false, 0) // on the map, left of the cards
 		tt.Advance(time.Second)
 		if u.home.mapView.zoom == 0 {
 			t.Errorf("scrolling map below few route cards did not zoom map")
@@ -133,7 +136,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 	})
 
 	t.Run("map legend stays inside squeezed map and scrolls", func(t *testing.T) {
-		u := manyRoutesUI()
+		u := manyRoutesUI(t)
 		box := ui.Rect{X: 0, Y: 0, W: 700, H: 190}
 		tt := ui.NewTester(func() {
 			p := windowPal(palette())
@@ -146,7 +149,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 			t.Fatalf("Group01 in squeezed map legend clipped near/above top edge: %+v", g1Before)
 		}
 
-		tt.Wheel(g1Before.X+10, g1Before.Y+20, 0, 400)
+		tt.Wheel(ui.Point{X: g1Before.X + 10, Y: g1Before.Y + 20}, 0, 400, false, 0)
 		tt.Advance(time.Second)
 
 		g14After, _ := tt.Find("Group14")

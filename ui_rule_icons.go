@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // The marks of 分组规则: what kind of rule a line is, and where a service's
@@ -70,7 +68,7 @@ func kindIcon(kind string) *ui.SVG {
 
 // kindMark is a rule's kind in front of it: its mark, the kind in words on
 // the pointer and to assistive technology.
-func kindMark(col style.Color, kind string) ui.Element {
+func kindMark[C style.ColorValue](col C, kind string) ui.Element {
 	name := routes.KindName(kind)
 	return ui.Icon(kindIcon(kind)).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(col)).Label(name).Tooltip(name)
 }
@@ -95,71 +93,56 @@ func sourceMark(col style.Color, s routes.Service, size float32) ui.Element {
 	return ui.Icon(glyph).Style(style.Width(size), style.Height(size), style.NoShrink(true), style.TextColor(col)).Label(word).Tooltip(word)
 }
 
-// kindSelect chooses a rule's kind into *kind, each kind with its mark, as
-// the rules list shows them.
-func kindSelect(p *pal, kind *string) (ui.Element, bool) {
-	return kindPicker(p, kind, false)
+// kindSelect chooses a rule's kind into kind, each kind with its mark, as
+// the rules list shows them; changed runs after a choice that changes it.
+func kindSelect(p *pal, kind *ui.Signal[string], changed func()) ui.Element {
+	return kindPicker(p, kind, false, changed)
 }
 
 // kindPicker is kindSelect, or, inline, kindLabel: the label at the start
 // of a field, its own part of the field's box, without one of its own.
-// It reports whether a choice changed *kind.
-func kindPicker(p *pal, kind *string, inline bool) (ui.Element, bool) {
-	picked := false
+func kindPicker(p *pal, kind *ui.Signal[string], inline bool, changed func()) ui.Element {
 	kinds := routeKinds()
 	labels := routeKindLabels()
-	if !slices.Contains(kinds, *kind) {
-		*kind = ""
+	if !slices.Contains(kinds, kind.Peek()) {
+		kind.Set("")
 	}
 	name := func(k string) string { return labels[max(0, slices.Index(kinds, k))] }
 	b := ui.ButtonBase()
 	if inline {
-		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .AlignItems is an attribute now: put s.AlignItems(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Row is an attribute now: put s.Row(…) in the element's Style, given a signal or a function of the state
-		b.Row().AlignItems(style.Center).Shrink(0).Gap(ctlGap).Padding(0, 8, 0, 10).Background(p.hair2).BorderWidth(0, 1, 0, 0).BorderColor(p.hair)
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
-		if b.Pressed() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(p.hair)
-		} else if b.Hovered() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			b.Background(p.hover)
-		}
+		b.Style(style.Direction(style.Horizontal), style.Align(style.Center), style.NoShrink(true), style.Gap(ctlGap), style.Padding(0, 8, 0, 10),
+			style.Background(p.hair2), style.BorderWidth(0, 1, 0, 0), style.BorderColor(p.hair),
+			style.Hover(style.Background(p.hover)), style.Pressed(style.Background(p.hair)))
 	} else {
 		ctlFrame(b, p, ctlPlain, ctlM)
-		// TODO(mygo 1.0): .PaddingRight is an attribute now: put s.PaddingRight(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
-		b.Width(140).PaddingRight(ctlPadX(ctlM) - 2)
+		b.Style(style.Width(140), style.PaddingRight(ctlPadX(ctlM)-2))
 	}
 	b.Label(i18n.T("匹配方式", "Match"))
 	b.Children(func() {
-		ui.Icon(kindIcon(*kind)).Style(style.Width(ctlIcon), style.Height(ctlIcon), style.NoShrink(true), style.TextColor(p.ink2))
-		w := p.word(name(*kind)).Style(style.FontSize(ctlFont), style.TextColor(p.ink), style.SingleLine(true))
+		ui.DynamicOn(kind.Get, func(k string) {
+			ui.Icon(kindIcon(k)).Style(style.Width(ctlIcon), style.Height(ctlIcon), style.NoShrink(true), style.TextColor(p.ink2))
+		})
+		w := p.wordOf(func() string { return name(kind.Get()) }).Style(style.FontSize(ctlFont), style.TextColor(p.ink), style.SingleLine(true))
 		if inline {
-			// TODO(mygo 1.0): .NoWrap is an attribute now: put s.NoWrap(…) in the element's Style, given a signal or a function of the state
-			w.NoWrap()
+			w.Style(style.NoWrap(true))
 		} else {
-			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Basis is an attribute now: put s.Basis(…) in the element's Style, given a signal or a function of the state
-			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
-			w.Grow(1).Basis(0).MinWidth(0)
+			w.Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		}
 		chevron(p.mute, false)
 	})
 	// The system's menu, as every menu here.
 	b.Menu(func(m *ui.Menu) {
+		now := kind.Peek()
 		for _, k := range kinds {
-			if m.Item(name(k)).Radio(k == *kind).Chosen() && k != *kind {
-				*kind, picked = k, true
-			}
+			m.Item(name(k)).Radio(k == now).OnClick(func() {
+				if k != kind.Peek() {
+					kind.Set(k)
+					if changed != nil {
+						changed()
+					}
+				}
+			})
 		}
 	})
-	return b, picked
+	return b
 }

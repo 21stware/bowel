@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 // The user's own rules: "send this to that route". They are made where a
@@ -56,7 +54,7 @@ func (u *UI) changeRule(r routes.UserRule, removed bool) {
 
 // ruleOf is the user's rule a connection matched, if it did.
 func (u *UI) ruleOf(cn Conn) (routes.UserRule, bool) {
-	for _, r := range u.snap.Settings.Rules {
+	for _, r := range u.snap.Peek().Settings.Rules {
 		if r.Matched(cn.Rule, cn.Payload) {
 			return r, true
 		}
@@ -99,18 +97,13 @@ func (u *UI) routeExit(rv RouteView) string {
 // that is more or less than the name promises (routes.AppNote): a page in
 // Safari is the WebKit process's connection, shared with other apps.
 func (u *UI) actRouteBtn(p *pal, cn Conn) {
-	mine, hasMine := u.ruleOf(cn)
-	// TODO(mygo 1.0): btnChevron no longer takes a context: give the key to the element it makes with .Key
-	btnChevron(p, i18n.T("让它走…", "Send via…"), false).Menu(func(m *ui.Menu) {
+	btnChevron(p, i18n.T("让它走…", "Send via…"), false).Key("route").Menu(func(m *ui.Menu) {
 		m.MaxWidth(340)
 		items := func(m *ui.Menu, r routes.UserRule) {
-			for _, rv := range u.snap.Routes {
+			for _, rv := range u.snap.Peek().Routes {
 				r := r
 				r.Route = rv.ID
-				it := m.Item(u.routeName(rv.ID)).Radio(rv.ID == cn.Route).Trailing(u.routeExit(rv))
-				if it.Chosen() {
-					u.changeRule(r, false)
-				}
+				m.Item(u.routeName(rv.ID)).Radio(rv.ID == cn.Route).Trailing(u.routeExit(rv)).OnClick(func() { u.changeRule(r, false) })
 			}
 		}
 		var wide routes.UserRule
@@ -140,20 +133,16 @@ func (u *UI) actRouteBtn(p *pal, cn Conn) {
 			if note := appMenuNote(app.Value); note != "" {
 				m.Item(note).Disabled(true)
 			}
-			if u.tick.AppsUnknown { // the name may be bowel's own lookup's
+			if u.tick.Peek().AppsUnknown { // the name may be bowel's own lookup's
 				m.Item(appsUnknownNote()).Disabled(true)
 			}
 		}
-		if hasMine {
+		if mine, hasMine := u.ruleOf(cn); hasMine {
 			m.Separator()
-			if m.Item(i18n.T("删除这条规则", "Remove this rule")).Subtitle(mine.Describe() + " → " + u.routeName(mine.Route)).Danger().Chosen() {
-				u.changeRule(mine, true)
-			}
+			m.Item(i18n.T("删除这条规则", "Remove this rule")).Subtitle(mine.Describe() + " → " + u.routeName(mine.Route)).Danger().OnClick(func() { u.changeRule(mine, true) })
 		}
 		m.Separator()
-		if m.Item(i18n.T("管理规则…", "Manage rules…")).Chosen() {
-			u.openRules(cmp.Or(cn.Route, routes.Default))
-		}
+		m.Item(i18n.T("管理规则…", "Manage rules…")).OnClick(func() { u.openRules(cmp.Or(cn.Route, routes.Default)) })
 	})
 }
 
