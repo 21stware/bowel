@@ -82,6 +82,7 @@ func TestRoutesCellFollowsSnapshot(t *testing.T) {
 	if !tt.HasText("AI 服务") || !tt.HasText(n.Display) {
 		t.Fatalf("no AI 服务 on %s: %q", n.Display, tt.Texts())
 	}
+	shot(t, tt, "home-routes-cell")
 	// A node no group is on, so that its name is nowhere on the board yet.
 	var other NodeView
 	for _, c := range u.snap.Peek().Nodes {
@@ -104,5 +105,6 @@ func TestRoutesCellFollowsSnapshot(t *testing.T) {
 	if !tt.HasText(other.Display) {
 		t.Errorf("AI 服务 moved to %s, the board still shows %q", other.Display, tt.Texts())
 	}
+	shot(t, tt, "home-routes-cell-moved")
 	noUntracked(t, tt)
 }

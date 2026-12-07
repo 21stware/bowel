@@ -298,6 +298,7 @@ func TestTargetsDialog(t *testing.T) {
 	u.home.targetsOpen.Set(true)
 	tt := ui.NewTesterWith(func() { u.targetsDialog(palette(), r.ID) }, 800, 600, ui.TesterOptions{})
 	tt.Advance(time.Second)
+	shot(t, tt, "home-targets-dialog")
 	for _, want := range []string{"YouTube", "Netflix", "主目标", "设为主目标", "恢复默认"} {
 		if !tt.HasText(want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
