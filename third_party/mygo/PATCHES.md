@@ -17,12 +17,13 @@
 | internal/mobile/android/mygo/src/main/java/dev/mygo/SurfaceWindow.kt | 遥控器的 `DPAD_CENTER`、`BUTTON_A`、`NUMPAD_ENTER` 映射成 Enter；surfaceCreated 里 `requestFocus()` | 电视遥控器的 OK 键原来没映射；冷启动后第一下方向键被系统拿去给视图分配焦点，要按两下。0.11.1 上属于电视空间焦点那组，Kotlin 这半与引擎无关，先带上 |
 | cmd/mygo/config.go, cmd/mygo/android.go (+android_tv_test.go), packages/cli/index.d.ts, docs/configuration.md | 新配置 `android.tvBanner`（320x180dp 的 PNG 或 vector .xml）：拷成 `res/drawable/mygo_tv_banner`，manifest 加 `android:banner`、`LEANBACK_LAUNCHER`，以及 leanback、touchscreen 两条 `uses-feature required=false`。不设时 manifest 与原来一样 | Android TV 桌面上看得到 app（Flutter 版原有的能力）；mygo 原来只生成普通 LAUNCHER（电视移植，tv 会话加） |
 | cmd/mygo/config.go, cmd/mygo/android.go (+android_launcher_test.go), packages/cli/index.d.ts, docs/configuration.md | 新配置 `android.launcherAlias`（完整类名）：设了时 MyGoActivity 不再带 MAIN/LAUNCHER（及 LEANBACK_LAUNCHER），改由它后面一个同名的 `<activity-alias android:targetActivity="dev.mygo.MyGoActivity">` 带，桌面上只有一个图标；`android.appLinks` 的一项可以带路径（`bowel.dev/s`），intent filter 加 `android:path`，只开这个路径。两者都不设/不带路径时 manifest 与原来逐字相同 | 替换 Flutter 版（com.oboo.bowel.MainActivity）的原地升级：桌面图标、固定快捷方式按组件名记，组件没了就被桌面删掉；`https://bowel.dev/s#地址`（附近的 Bowel 的二维码）照 Flutter 版只认 /s，bowel.dev 的其他页面仍在浏览器打开（Flutter 功能对齐会话加） |
+| ui/spatial.go (+spatial_test.go), ui/engine.go, ui/input.go, ui/textinput.go, internal/uimigrate/uiapi.go, docs/ui/input.md | 上游 #2980（未合，egoist/mygo `feat/spatial-focus` c38c69f56）原样带进来：`Context.SetSpatialFocus(true)` 后方向键按元素位置移焦点，OK 点按，文本框、菜单按钮、滑块各自拿该拿的方向键。uiapi.go 那段因为本副本的方法表少了 `ShapeRichText` 手工合；PR 里 SurfaceWindow.kt 把 DPAD_CENTER 映射成 Enter 的那行没带，上面那条已经有 | 电视遥控器在 1.0 上要靠它拿焦点（ui_tv_shell.go、ui_tv_focus.go 直接调）；#2980 合进上游 tag 后升级时删掉这条 |
 
 ## 还没搬过来的（0.11.1 副本里有，1.0 引擎上要重写）
 
 下面几组改的是 0.11.1 的立即模式 `ui`，1.0 换了引擎，补丁打不上，要在新引擎上重写，先提上游：
 
-- 电视遥控空间焦点：`ui.SpatialFocus`、`Element.FocusEntry`、墨色胶囊焦点、`Tester.FocusedRect`（ui/spatial.go 等）。没有它 1.0 版电视只能滚动、拿不到焦点。
+- 电视遥控空间焦点里 #2980 之外的部分：`Element.FocusEntry`、墨色胶囊焦点、`Tester.FocusedRect`（0.11.1 的 ui/spatial.go 等）。按方向移焦点本身已由上表 #2980 带上。
 - 安卓 fling 样条、松手速度、EdgeEffect 回弹（ui/touch.go、ui/fling_spline.go）
 - 安卓/iOS 页面推入和预测返回动画（ui/router.go、ui/router_style.go）
 - Sheet/Drawer 起步、M3 动画、`DraggableOptions.Band`（ui/mobile/sheet.go、bars.go、ui/draggable.go）
