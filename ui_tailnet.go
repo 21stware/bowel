@@ -24,7 +24,7 @@ import (
 )
 
 func init() {
-	phonePage("/settings/tailnet", func(u *UI, _ *ui.Context, p *pal, r *ui.Route) {
+	phonePage("/settings/tailnet", func(u *UI, p *pal, r *ui.Route) {
 		u.phoneSettingsPage(p, r, "tailnet")
 	})
 	if canTailnet {

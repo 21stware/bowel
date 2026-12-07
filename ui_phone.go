@@ -30,7 +30,7 @@ func onPhone() bool {
 // phoneDef is a page registered with phonePage.
 type phoneDef struct {
 	pattern string
-	build   func(u *UI, c *ui.Context, p *pal, r *ui.Route)
+	build   func(u *UI, p *pal, r *ui.Route)
 }
 
 var phonePages []phoneDef
@@ -41,7 +41,7 @@ var phonePages []phoneDef
 // (r.Title). The body scrolls by itself, in a ui.Scroll of its own. Call
 // it in an init: it is here, not with the shell (ui_phone_shell.go), so
 // that a file's init can call it while the shell waits to be ported.
-func phonePage(pattern string, build func(u *UI, c *ui.Context, p *pal, r *ui.Route)) {
+func phonePage(pattern string, build func(u *UI, p *pal, r *ui.Route)) {
 	phonePages = append(phonePages, phoneDef{pattern, build})
 }
 
