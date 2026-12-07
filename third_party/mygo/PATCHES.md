@@ -11,6 +11,7 @@
 | internal/text/raster.go | makeRoom 留住最近 360 帧用过的字形，图集最大 2048² | 原来只留本帧的，滚回/再进页面要全部重光栅；安卓每个字形一次 JNI DrawText（0.2–0.4ms） |
 | internal/text/paint_android.go | `positions` 返回 1（整像素） | 与安卓 Paint 默认一致；横向移动的文字不用每字光栅 4 份 |
 | internal/text/paint_android.go | `paintWeight`：安卓上字重比要求的重一级，到粗体为止（400→500、500→600、600/650→700，700 及以上不变） | 桌面字重在手机/电视的 Roboto 上发虚发灰；只改安卓的 Paint 引擎，桌面不变（统一字重，pilot 会话加） |
+| internal/text/shadow.go (+_test) | σ≥3 的文字阴影用三遍盒式模糊 | 大阴影高斯模糊每字 ~11ms → 0.6ms |
 
 ## 还没搬过来的（0.11.1 副本里有，1.0 引擎上要重写）
 
