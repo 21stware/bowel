@@ -1,16 +1,17 @@
-//go:build mygo0
-
 package main
 
 // 主控, the home tab at a phone's width: the desktop's board (ui_home.go),
 // its cells one under another — the map, 分组策略, 谁在用 and 刚刚 side by
 // side, the controls at the bottom by the thumb. A press on a cell grows it
 // in place as the desktop's do: the board's tracks change, the others are
-// squeezed into strips that say what they hold and open in their turn, the
-// views cross over each at its final size, and the pieces they share (the
-// cells' titles, the exit's name, an app's) fly between them; it is the
-// desktop's u.cell that draws them. In 分组策略 open, a group shows under
-// the strip of groups, in place of the list: no page is pushed.
+// squeezed into strips that say what they hold and open in their turn, and
+// the views cross over each at its final size. In 分组策略 open, a group
+// shows under the strip of groups, in place of the list: no page is pushed.
+//
+// The board is the phone's own: each cell a box made once, placed by
+// phoneBoardN from the cell open and the board's size, and moved there by
+// its transition; what it shows (its view on the board, its strip, or
+// open) is made anew as that changes.
 
 import (
 	"cmp"
@@ -34,9 +35,9 @@ func init() {
 		if err != nil {
 			id = r.Param("id")
 		}
-		r.Title(u.routesPhoneTitle(id))
-		if u.phoneShown(r) && u.home.sub != id {
-			u.openGroup(id) // once, as the group changes
+		r.Title(func() string { return u.routesPhoneTitle(id) })
+		if u.home.sub != id {
+			u.openGroup(id) // once, as the page is made for the group
 		}
 		ui.Column().Key("group:"+id).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() { u.routesPhoneDetail(p, id) })
 	})
@@ -47,7 +48,7 @@ func init() {
 func (u *UI) phoneOpenCell(id, sub string) {
 	u.phoneExpand(id)
 	if id == "routes" && sub != "" {
-		u.openGroup(sub)
+		u.phoneSetGroup(sub)
 		u.phone.groupDirect = true
 	}
 }
@@ -55,22 +56,39 @@ func (u *UI) phoneOpenCell(id, sub string) {
 // phoneExpand opens cell id on the board, as a press on it does.
 func (u *UI) phoneExpand(id string) {
 	h := &u.home
-	h.x, h.sub, h.query, h.region = id, "", "", ""
-	u.phone.row, u.phone.dragging, u.phone.groupDirect = "", false, false
-	u.phoneSyncCell()
+	h.query, h.region = "", ""
+	u.phoneSetGroup("")
+	u.phone.row.Set("")
+	u.phone.dragging.Set(false)
+	u.phone.groupDirect = false
+	u.phoneSetCell(id)
 }
 
 // phoneFold puts the open cell back in its place.
 func (u *UI) phoneFold() {
-	u.home.x, u.home.sub = "", ""
-	u.phone.row, u.phone.dragging = "", false
-	u.phoneSyncCell()
+	u.phoneSetGroup("")
+	u.phone.row.Set("")
+	u.phone.dragging.Set(false)
+	u.phoneSetCell("")
 }
 
-// phoneSyncCell notes the cell open, which home.x says: the desktop's
-// views, its × among them, open and fold it there.
-func (u *UI) phoneSyncCell() {
-	u.phone.open, u.phone.want = u.home.x, u.home.x != ""
+// phoneSetCell opens cell id on the board, "" for none, and tells the
+// desktop's views, which read home.x.
+func (u *UI) phoneSetCell(id string) {
+	u.home.x = id
+	u.phone.open.Set(id)
+}
+
+// phoneSetGroup shows group id in 分组策略 open, "" for the list, as a
+// press in the list does (openGroup), and tells the desktop's views,
+// which read home.sub.
+func (u *UI) phoneSetGroup(id string) {
+	if id == "" {
+		u.home.sub = ""
+	} else {
+		u.openGroup(id)
+	}
+	u.phone.sub.Set(id)
 }
 
 // phoneGroupInPlace takes a push of a group's page from 分组策略 open on
@@ -78,13 +96,13 @@ func (u *UI) phoneSyncCell() {
 // whether it did.
 func (u *UI) phoneGroupInPlace(path string) bool {
 	id, ok := strings.CutPrefix(path, "/home/group/")
-	if !ok || !u.phone.shown || u.page != "home" || u.home.x != "routes" || u.phoneRouter().CanGoBack() {
+	if !ok || !ui.Untrack(onPhone) || u.page.Peek() != "home" || u.phone.open.Peek() != "routes" || ui.Untrack(u.phone.router.CanGoBack) {
 		return false
 	}
 	if rid, err := url.PathUnescape(id); err == nil {
 		id = rid
 	}
-	u.openGroup(id)
+	u.phoneSetGroup(id)
 	return true
 }
 
@@ -182,65 +200,114 @@ func phoneBoardN(w, h float32, open string, groups int) map[string]ui.Rect {
 	return out
 }
 
-// homePhone is the home tab: the board, its cells drawn by the desktop's
-// u.cell at the phone's places, the sheets of the state and of the group
-// over it.
-func (u *UI) homePhone(p *pal) {
+// phoneBoardSize is the board's size: the scroll's it is in, the window
+// less the tabs before that is laid out, and at least 540 tall: short (the
+// keyboard up, a small screen), it scrolls rather than squeezing the cells.
+func phoneBoardSize(sc ui.Element) (float32, float32) {
 	c := ui.Current()
-	h := &u.home
-	u.phoneSyncCell()
-	sc := ui.ScrollView().Key("home-phone").Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
-	view := sc.LayoutBounds()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	w, wh := c.Size()
-	if view.W > 0 {
-		w = view.W
+	view := sc.Size().Get()
+	w, h := view.Width, view.Height
+	if w <= 0 {
+		w = c.Size().Get().Width
 	}
-	bh := view.H
-	if bh <= 0 {
-		bh = wh - phoneTabBarH
+	if h <= 0 {
+		h = c.Size().Get().Height - phoneTabBarH
 	}
-	// Short (the keyboard up, a small screen), it scrolls rather than
-	// squeezing the cells.
-	bh = max(bh, 540)
-	// As the desktop's board (homePage): turned back on their way, the
-	// boxes keep their speed; the shared pieces' copies start each frame.
-	if now := c.Now(); h.x != h.boardX {
-		h.boardTurn = !h.boardAt.IsZero() && now.Sub(h.boardAt) < motion.Duration
-		h.boardX, h.boardAt = h.x, now
-	}
-	h.boxAnim = &motion
-	if h.boardTurn {
-		h.boxAnim = &turnBack
-	}
-	groups := len(u.phoneGroupsShown())
+	return w, max(h, 540)
+}
+
+// phoneBoardGroups is how many lines 分组策略 has on the board.
+func (u *UI) phoneBoardGroups() int {
+	n := len(u.phoneGroupsShown())
 	if u.devNetsShown() {
-		groups++
+		n++
 	}
-	final := phoneBoardN(w, bh, h.x, groups)
-	normal := phoneBoardN(w, bh, "", groups)
-	u.phone.cells = normal
-	h.frame++
-	h.placed = 0
-	for k, r := range h.copies {
-		if r.frame < h.frame-1 {
-			delete(h.copies, k)
-		}
+	return n
+}
+
+// homePhone is the home tab: the board, its cells at the phone's places,
+// the sheets of the state and of the group over it.
+func (u *UI) homePhone(p *pal) {
+	sc := ui.ScrollView().Key("home-phone").Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
+	size := ui.NewMemo(func() ui.Size {
+		w, h := phoneBoardSize(sc)
+		return ui.Size{Width: w, Height: h}
+	})
+	groups := ui.NewMemo(u.phoneBoardGroups)
+	// at is where cell id is on the board with open open.
+	at := func(id, open string) ui.Rect {
+		s := size.Get()
+		return phoneBoardN(s.Width, s.Height, open, groups.Get())[id]
 	}
 	sc.Children(func() {
-		// TODO(mygo 1.0): .Width(w) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		// TODO(mygo 1.0): .Height(bh) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		board := ui.Box().Key("phone-board").Style(style.Width(w), style.Height(bh), style.NoShrink(true), style.Background(p.hair2), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0))
-		u.phone.board = board.LayoutBounds()
+		board := ui.Box().Key("phone-board").Style(style.NoShrink(true), style.Background(p.hair2), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0),
+			style.Width(func() float32 { return size.Get().Width }), style.Height(func() float32 { return size.Get().Height }))
 		board.Children(func() {
-			for _, id := range phoneCellIDs {
-				u.cell(p, cell{id: id}, final[id], normal[id])
+			for _, id := range phoneCellIDs { // the cells are fixed
+				u.phoneCell(p, id, at)
 			}
 		})
 	})
 	u.phoneStateSheet(p)
 	u.phoneHeroSheet(p)
 	u.phoneModeSheet(p)
+}
+
+// phoneCellView is what a cell shows, and at what size: "normal" on the
+// board, "strip" or "mini" squeezed across the board or half of it, "open".
+type phoneCellView struct {
+	v    string
+	w, h float32
+}
+
+// phoneCell is cell id's box on the board, at its place with the cell
+// open: it moves there on the desktop's motion, and its view crosses over
+// as it changes.
+func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
+	open := u.phone.open
+	place := func() ui.Rect { return at(id, open.Get()) }
+	view := func() phoneCellView {
+		o := open.Get()
+		r := place()
+		switch {
+		case o == "":
+			return phoneCellView{"normal", r.W, r.H}
+		case o == id:
+			return phoneCellView{"open", r.W, 0}
+		case r.W < at("map", o).W*.75:
+			return phoneCellView{"mini", 0, 0}
+		}
+		return phoneCellView{"strip", 0, 0}
+	}
+	shut := func() bool { return open.Get() != id }
+	box := ui.ButtonBase().Key("cell:"+id).Style(style.Position(style.Absolute), style.Overflow(style.Clip), style.Background(p.paper),
+		style.Left(func() float32 { return place().X }), style.Top(func() float32 { return place().Y }),
+		style.Width(func() float32 { return place().W }), style.Height(func() float32 { return place().H }),
+		ui.Animate(&ui.Transition{Animation: motion, Position: true, Size: true})).
+		Label(phoneCellName(id)).Disabled(func() bool { return !shut() }).
+		OnClick(func() {
+			if ui.Untrack(shut) {
+				u.phoneExpand(id)
+			}
+		})
+	box.Children(func() {
+		ui.DynamicOn(view, func(cv phoneCellView) {
+			// The view going fades out quickly; the one coming opens as it
+			// goes, each at its final size.
+			ui.Column().Key(cv.v).Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0),
+				style.Enter(style.Opacity(0)), style.Exit(style.Opacity(0)),
+				ui.Animate(&ui.Transition{Animation: leaveFade, Opacity: true})).Children(func() {
+				switch cv.v {
+				case "normal":
+					u.phoneCellNormal(p, id, ui.Rect{W: cv.w, H: cv.h})
+				case "open":
+					u.phoneCellExpanded(p, id, cv.w)
+				default:
+					u.phoneStrip(p, id, cv.v)
+				}
+			})
+		})
+	})
 }
 
 // phoneCellNormal is what cell id shows on the board, at r's size.
@@ -266,16 +333,14 @@ var phoneSpeedTrace func(r ui.Rect)
 // (a phone has no 流量 cell): ↓ and the rate, small, on a patch of the
 // map's ground, in the corner of the w×h strip that covers least of avoid
 // (you, the exits and their likely names, in the strip's DIPs). Top left
-// wins a tie. It is the same piece as the speed of the open map
-// (speedDetail), so it travels as the map opens. It returns where it was
-// last laid out, for the names on the map to keep off.
+// wins a tie. It returns where it is placed, for the names on the map to
+// keep off.
 func (u *UI) phoneMapSpeed(p *pal, w, h float32, ground style.Color, avoid []ui.Rect) ui.Rect {
 	const mx, my = 12, 8
 	// About "↓ 12.3 MB/s" at 12 DIPs, with its patch.
 	sw, sh := float32(96), float32(20)
-	type corner struct{ right, bottom bool }
-	best, least := corner{}, float32(-1)
-	for _, k := range []corner{{}, {right: true}, {bottom: true}, {true, true}} {
+	best, least := ui.Rect{}, float32(-1)
+	for _, k := range []struct{ right, bottom bool }{{}, {right: true}, {bottom: true}, {true, true}} {
 		at := ui.Rect{X: mx, Y: my, W: sw, H: sh}
 		if k.right {
 			at.X = w - mx - sw
@@ -288,42 +353,22 @@ func (u *UI) phoneMapSpeed(p *pal, w, h float32, ground style.Color, avoid []ui.
 			cost += overlap(at, a)
 		}
 		if least < 0 || cost < least-1 {
-			best, least = k, cost
+			best, least = at, cost
 		}
 	}
-	// TODO(mygo 1.0): .Background(ground.Alpha(.86)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	box := ui.Box().Key("map-speed").Style(style.Position(style.Absolute), style.Padding(1, 4), style.Radius(p.r(3)), style.Background(ground.Alpha(.86))).IgnoreInput(true)
-	if best.right {
-		// TODO(mygo 1.0): .Right is an attribute now: put s.Right(…) in the element's Style, given a signal or a function of the state
-		box.Right(mx)
-	} else {
-		// TODO(mygo 1.0): .Left is an attribute now: put s.Left(…) in the element's Style, given a signal or a function of the state
-		box.Left(mx)
-	}
-	if best.bottom {
-		// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
-		box.Bottom(my)
-	} else {
-		// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
-		box.Top(my)
-	}
-	box.Children(func() {
-		u.share(speedMatch{}, "speed", func() ui.Element {
-			return ui.Text("↓ "+fmtRate(u.tick.Down)).Style(style.FontSize(12), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
+	ui.Box().Key("map-speed").Style(style.Position(style.Absolute), style.Left(best.X), style.Top(best.Y), style.Padding(1, 4), style.Radius(p.r(3)), style.Background(ground.Alpha(.86))).IgnoreInput(true).
+		Children(func() {
+			ui.Text(func() string { return "↓ " + fmtRate(u.tick.Get().Down) }).Style(style.FontSize(12), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
 		})
-	})
-	r := box.LayoutBounds()
 	if phoneSpeedTrace != nil {
-		phoneSpeedTrace(r)
+		phoneSpeedTrace(best)
 	}
-	return r
+	return best
 }
 
 // phoneCellHead is a cell's label on the board, as the desktop's kicker,
 // and what is beside it.
 func phoneCellHead(p *pal, label string, beside func()) {
-	// The title is the cell's, which glides between its views (cellKicker).
-	kickAt = ui.Point{X: phoneX, Y: 14}
 	ui.Row().Style(style.Height(phoneHeadH), style.Padding(14, phoneX, 0, phoneX), style.Gap(space2), style.Align(style.Start)).Children(func() {
 		cellKicker(p, "", label).Style(style.NoShrink(true))
 		if beside != nil {
@@ -332,46 +377,37 @@ func phoneCellHead(p *pal, label string, beside func()) {
 	})
 }
 
-// phoneRoutesNormal is 分组策略 on the board: as many groups as fit, one
-// line each, and how many there are.
+// phoneRoutesNormal is 分组策略 on the board: as many groups as fit in r's
+// height, one line each, and how many there are.
 func (u *UI) phoneRoutesNormal(p *pal, r ui.Rect) {
-	shown := u.phoneGroupsShown()
-	dev := u.devNetsShown()
-	n := len(shown)
-	if dev {
-		n++
-	}
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		phoneCellHead(p, i18n.T("分组策略", "Route groups"), func() {
-			ui.Textf(i18n.T("%d 组", "%d groups"), n).Style(style.FontSize(12), style.TextColor(p.faint))
+			ui.Text(func() string { return fmt.Sprintf(i18n.T("%d 组", "%d groups"), u.phoneBoardGroups()) }).Style(style.FontSize(12), style.TextColor(p.faint))
 		})
 		fit := int((r.H - phoneHeadH) / phoneGroupH)
-		i := 0
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if dev && fit > 0 {
-			word := i18n.T("直接连接", "Direct")
-			if ts := u.snap.Dev.Env.Tailscale; ts.Installed {
-				word = "Tailscale " + meshWord(u.shownSettings(), ts)
+		ui.Dynamic(func() {
+			i := 0
+			if u.devNetsShown() && fit > 0 {
+				word := i18n.T("直接连接", "Direct")
+				if ts := u.snap.Get().Dev.Env.Tailscale; ts.Installed {
+					word = "Tailscale " + meshWord(u.shownSettings(), ts)
+				}
+				phoneGroupLine(p, p.faint, i18n.T("开发者网络", "Developer networks"), func() {
+					ui.Text(word).Style(style.FontSize(13), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+				}).Key("dev")
+				i++
 			}
-			// TODO(mygo 1.0): phoneGroupLine no longer takes a context: give the key to the element it makes with .Key
-			phoneGroupLine(p, p.faint, i18n.T("开发者网络", "Developer networks"), func() {
-				ui.Text(word).Style(style.FontSize(13), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
-			})
-			i++
-		}
-		for _, rv := range shown {
-			if i >= fit {
-				break
+			for _, rv := range u.phoneGroupsShown() {
+				if i >= fit {
+					break
+				}
+				i++
+				line := phoneGroupLine(p, p.routeColor(rv.ID), rv.Name, func() { u.phoneGroupExit(p, rv, true) }).Key("g:" + rv.ID)
+				if !u.inMode(rv.ID) {
+					line.Style(ui.LiveOpacity(.4))
+				}
 			}
-			i++
-			rv := rv
-			// TODO(mygo 1.0): phoneGroupLine no longer takes a context: give the key to the element it makes with .Key
-			line := phoneGroupLine(p, p.routeColor(rv.ID), rv.Name, func() { u.phoneGroupExit(p, rv, true) })
-			if !u.inMode(rv.ID) {
-				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-				line.Style(ui.LiveOpacity(.4))
-			}
-		}
+		})
 	})
 }
 
@@ -388,64 +424,84 @@ func phoneGroupLine(p *pal, col style.Color, name string, trail func()) ui.Eleme
 // phoneAppsNormal is 谁在用 on the board: how many connections, and the
 // app with the most.
 func (u *UI) phoneAppsNormal(p *pal) {
-	t := u.tick
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		phoneCellHead(p, i18n.T("谁在用", "Who's using it"), nil)
 		ui.Column().Style(style.Padding(0, phoneX), style.Gap(space1)).Children(func() {
 			ui.RichText(func() {
-				ui.Text(fmt.Sprint(t.Active)).Style(style.FontSize(24), style.FontWeight(700), style.TextColor(p.ink))
+				ui.Text(func() string { return fmt.Sprint(u.tick.Get().Active) }).Style(style.FontSize(24), style.FontWeight(700), style.TextColor(p.ink))
 				ui.Text(i18n.T(" 个连接", " connections")).Style(style.FontSize(13), style.TextColor(p.mute))
 			}).Style(style.FontFeatures("tnum"), style.NoWrap(true), style.LineHeight(1))
-			sub := i18n.T("现在没人在用", "Nobody right now")
-			if len(t.Apps) > 0 {
-				sub = t.Apps[0].App + " · " + fmtRate(t.Apps[0].Down)
-			}
-			ui.Text(sub).Style(style.FontSize(13), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
+			ui.Text(func() string {
+				if apps := u.tick.Get().Apps; len(apps) > 0 {
+					return apps[0].App + " · " + fmtRate(apps[0].Down)
+				}
+				return i18n.T("现在没人在用", "Nobody right now")
+			}).Style(style.FontSize(13), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
 		})
 	})
 }
 
 // phoneEventsNormal is 刚刚 on the board: the last two things.
 func (u *UI) phoneEventsNormal(p *pal) {
-	evs := u.events()
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		phoneCellHead(p, i18n.T("刚刚", "Just now"), nil)
 		ui.Column().Style(style.Padding(0, phoneX), style.Gap(space1)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if len(evs) == 0 {
-				ui.Text(i18n.T("没有经过 Bowel 的流量", "No traffic through Bowel")).Style(style.FontSize(13), style.TextColor(p.mute), style.MaxLines(2))
-				return
-			}
-			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			for i, ev := range evs {
-				if i >= 2 {
-					break
+			ui.Dynamic(func() {
+				evs := u.events()
+				if len(evs) == 0 {
+					ui.Text(i18n.T("没有经过 Bowel 的流量", "No traffic through Bowel")).Style(style.FontSize(13), style.TextColor(p.mute), style.MaxLines(2))
+					return
 				}
-				col := p.ink2
-				if ev.Failed {
-					col = p.signal
+				for i, ev := range evs[:min(2, len(evs))] {
+					col := p.ink2
+					if ev.Failed {
+						col = p.signal
+					}
+					// No time on a half-width cell: the host is what's read,
+					// and with the time before it it was cut to a dozen
+					// letters. The open cell has the times.
+					ui.Text(ev.Text).Key(i).Style(style.FontSize(13), style.TextColor(col), style.SingleLine(true), style.Ellipsis("…")).Tooltip(ev.Time.Format("15:04:05") + " " + ev.Text)
 				}
-				// No time on a half-width cell: the host is what's read,
-				// and with the time before it it was cut to a dozen
-				// letters. The open cell has the times.
-				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Text(ev.Text).Key(i).Style(style.FontSize(13), style.TextColor(col), style.SingleLine(true), style.Ellipsis("…")).Tooltip(ev.Time.Format("15:04:05") + " " + ev.Text)
-			}
+			})
 		})
 	})
+}
+
+// phoneHero is what the phone's controls show of group rid's exit.
+type phoneHero struct {
+	rid, headline string
+	ex            NodeView
+	ok, bad, busy bool
+}
+
+// phoneHeroNow is what the controls show now, followed in a binding.
+func (u *UI) phoneHeroNow() phoneHero {
+	rid := u.phoneHeroRoute()
+	headline, ex, ok, bad := u.heroHeadline(rid)
+	return phoneHero{rid, headline, ex, ok, bad, u.pending("node:" + rid)}
+}
+
+// phoneHeroColor is the exit's color: the signal's when it fails, quieter
+// when there is none.
+func phoneHeroColor(p *pal, h phoneHero) style.Color {
+	switch {
+	case h.bad:
+		return p.signal
+	case !h.ok:
+		return p.ink2
+	}
+	return p.ink
 }
 
 // phoneHeroNormal is the controls on the board, by the thumb: the group
 // whose exit it shows, the exit and its delay, the mode, and the switch.
 func (u *UI) phoneHeroNormal(p *pal) {
-	rid := u.phoneHeroRoute()
-	headline, ex, ok, bad := u.heroHeadline(rid)
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Column().Style(style.Padding(0, phoneX, space2, phoneX)).Children(func() {
 			// Whose exit, and on its right what is wrong and the mode: the
 			// exit below is the cell's one big thing.
 			ui.Row().Style(style.Gap(space2), style.Align(style.Center)).Children(func() {
-				u.phoneHeroGroup(p, rid)
+				u.phoneHeroGroup(p)
 				ui.Spacer()
 				u.phoneIssueChip(p)
 				u.phoneModeChip(p)
@@ -453,38 +509,30 @@ func (u *UI) phoneHeroNormal(p *pal) {
 			// The exit: its name, large, its delay under it, and on its
 			// right 换节点, the one press that changes the node.
 			ui.Row().Style(style.MinHeight(76), style.Padding(space1, 0, space2, 0), style.Gap(space3), style.Align(style.Center)).Children(func() {
-				col := p.ink
-				if bad {
-					col = p.signal
-				} else if !ok {
-					col = p.ink2
-				}
-				ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-					// The exit's name is the one the strip and the open
-					// controls show: it flies between them (share).
-					u.share(exitMatch{"default"}, "exit", func() ui.Element {
+				ui.Dynamic(func() {
+					h := u.phoneHeroNow()
+					ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
 						text := func() {
-							// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-							shimmer(disp(ui.Text(headline), p).Style(style.FontSize(phoneExitSize), style.FontWeight(700), style.LetterSpacing(-.5), style.TextColor(col), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)), u.pending("node:"+rid), p)
+							shimmer(disp(ui.Text(h.headline), p).Style(style.FontSize(phoneExitSize), style.FontWeight(700), style.LetterSpacing(-.5), style.TextColor(phoneHeroColor(p, h)), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)), h.busy, p)
 						}
-						if ok {
-							return flagged(p, ex, phoneExitSize, text)
-						}
-						return ui.Row().Children(text)
-					}).Style(style.Shrink(1), style.MinWidth(0))
-					// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-					if ok && ex.Tested {
-						if p.timedOut(ex.Delay, ex.Tested) {
-							failTag(p, fmtDelay(ex), 14).Style(style.AlignSelf(style.Start))
+						if h.ok {
+							flagged(p, h.ex, phoneExitSize, text).Style(style.Shrink(1), style.MinWidth(0))
 						} else {
-							ui.RichText(func() {
-								ui.Text(fmt.Sprint(ex.Delay)).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(delayColor(p, ex.Delay, ex.Tested)))
-								ui.Text(" ms").Style(style.FontSize(13), style.TextColor(p.mute))
-							}).Style(style.FontFeatures("tnum"), style.NoWrap(true))
+							ui.Row().Style(style.Shrink(1), style.MinWidth(0)).Children(text)
 						}
-					}
+						if h.ok && h.ex.Tested {
+							if p.timedOut(h.ex.Delay, h.ex.Tested) {
+								failTag(p, fmtDelay(h.ex), 14).Style(style.AlignSelf(style.Start))
+							} else {
+								ui.RichText(func() {
+									ui.Text(fmt.Sprint(h.ex.Delay)).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(delayColor(p, h.ex.Delay, h.ex.Tested)))
+									ui.Text(" ms").Style(style.FontSize(13), style.TextColor(p.mute))
+								}).Style(style.FontFeatures("tnum"), style.NoWrap(true))
+							}
+						}
+					})
+					u.phoneSwapIcon(p, h.rid)
 				})
-				u.phoneSwapIcon(p, rid)
 			})
 		})
 		u.phoneMasterRow(p)
@@ -500,31 +548,48 @@ const phoneExitSize = 32
 // the three with what each does (phoneModeSheet). The mode is changed
 // seldom, so it takes a word rather than a row of its own.
 func (u *UI) phoneModeChip(p *pal) {
-	m := u.snap.Mode
-	word := panelModeWord(m)
+	word := func() string { return panelModeWord(u.snap.Get().Mode) }
 	k := ui.ButtonBase().Key("mode-chip").Style(style.Direction(style.Horizontal), style.Padding(0, 12), style.Gap(6), style.Align(style.Center), style.NoShrink(true)).
-		Label(i18n.T("模式", "Mode") + " · " + word).OnClick(func() { u.phone.modePick = true })
-	fill := p.hair2
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if k.Pressed() {
-		fill = p.hair
-	}
-	touchFace(k, ctlM, fill, style.Color{}, 0, p.r(ctlM/2))
+		Label(func() string { return i18n.T("模式", "Mode") + " · " + word() }).OnClick(func() { u.phone.modePick.Set(true) })
+	phonePressFace(k, ctlM, p.hair2, p.hair, p.r(ctlM/2))
 	k.Children(func() {
-		shimmer(p.word(word).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true)), u.pending("mode"), p)
+		ui.Dynamic(func() {
+			shimmer(p.word(word()).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true)), u.pending("mode"), p)
+		})
 		chevron(p.mute, false)
+	})
+}
+
+// phonePressFace is touchFace with a fill that turns to pressed while a
+// finger is on b.
+func phonePressFace(b ui.Element, h float32, fill, pressed style.Color, radius float32) ui.Element {
+	down := ui.NewSignal(false)
+	b.OnPress(func(d bool) {
+		down.Set(d)
+		b.Repaint()
+	})
+	return b.Style(style.Height(ctlTouch)).Draw(func(pt *ui.Painter, r ui.Rect) {
+		f := ui.Rect{X: r.X, Y: r.Y + (r.H-h)/2, W: r.W, H: h}
+		col := fill
+		if down.Peek() {
+			col = pressed
+		}
+		pt.Fill(f, col, min(radius, h/2))
 	})
 }
 
 // phoneModeSheet chooses the mode: rule, global, direct, each with what
 // it does.
 func (u *UI) phoneModeSheet(p *pal) {
-	var opts []phoneOpt
-	for _, m := range []string{"rule", "global", "direct"} {
-		opts = append(opts, phoneOpt{ID: m, Label: panelModeWord(m), Sub: u.modeNoteNow(m)})
+	opts := func() []phoneOpt {
+		var opts []phoneOpt
+		for _, m := range []string{"rule", "global", "direct"} {
+			opts = append(opts, phoneOpt{ID: m, Label: panelModeWord(m), Sub: u.modeNoteNow(m)})
+		}
+		return opts
 	}
-	phonePick(p, &u.phone.modePick, i18n.T("模式", "Mode"), opts, u.snap.Mode, func(m string) {
-		if m != u.snap.Mode && u.app != nil {
+	phonePick(p, u.phone.modePick, i18n.T("模式", "Mode"), opts, func() string { return u.snap.Get().Mode }, func(m string) {
+		if m != u.snap.Peek().Mode && u.app != nil {
 			u.do(func() error { return u.app.setMode(m) })
 		}
 	})
@@ -535,7 +600,7 @@ func (u *UI) phoneModeSheet(p *pal) {
 // core's GLOBAL is that group), so it is that one, whatever was chosen;
 // otherwise the one chosen, 其他流量 unless another was.
 func (u *UI) phoneHeroRoute() string {
-	if u.snap.Mode == "global" {
+	if u.snap.Get().Mode == "global" {
 		return routes.Default
 	}
 	return u.heroRoute()
@@ -545,7 +610,7 @@ func (u *UI) phoneHeroRoute() string {
 // phone's controls show while off, as they would be on.
 func (u *UI) phoneExit(rid string) (NodeView, bool) {
 	r := u.route(rid)
-	if r.Direct || u.snap.Mode == "direct" && !r.Locked {
+	if r.Direct || u.snap.Get().Mode == "direct" && !r.Locked {
 		return NodeView{}, false
 	}
 	n, ok := u.node(r.Node)
@@ -559,37 +624,44 @@ func (u *UI) phoneExit(rid string) (NodeView, bool) {
 // phoneHeroPicks is whether the group the controls show may be changed:
 // in the rule mode only, and only with more than one to choose from.
 func (u *UI) phoneHeroPicks() bool {
-	return u.snap.Mode == "rule" && len(u.heroChoices()) > 1
+	return u.snap.Get().Mode == "rule" && len(u.heroChoices()) > 1
 }
 
-// phoneHeroGroup is the line over the exit: whose exit it is, which a
-// press changes; in the global mode it says that all traffic leaves here
-// and can't be changed.
-func (u *UI) phoneHeroGroup(p *pal, rid string) {
-	picks := u.phoneHeroPicks()
-	label := u.heroLabel(rid)
-	switch u.snap.Mode {
+// phoneHeroLabel is the line over the exit: whose exit it is; in the
+// global mode it says that all traffic leaves here and can't be changed.
+func (u *UI) phoneHeroLabel() string {
+	switch u.snap.Get().Mode {
 	case "global":
-		label = i18n.T("全局模式 · 所有流量走这里", "Global mode · all traffic leaves here")
+		return i18n.T("全局模式 · 所有流量走这里", "Global mode · all traffic leaves here")
 	case "direct":
-		label = i18n.T("直连模式 · 所有流量不经过节点", "Direct mode · no traffic goes by a node")
+		return i18n.T("直连模式 · 所有流量不经过节点", "Direct mode · no traffic goes by a node")
 	}
+	return u.heroLabel(u.phoneHeroRoute())
+}
+
+// phoneHeroGroup is the line over the exit (phoneHeroLabel), which a
+// press changes when another group may be shown.
+func (u *UI) phoneHeroGroup(p *pal) {
 	// Its label is a kicker, as the other cells' heads, on the same line
 	// from the top (phoneCellHead).
-	head := ui.ButtonBase().Key("hero-route").Style(style.Direction(style.Horizontal), style.Gap(6), style.MinHeight(phoneHeadH), style.Align(style.Center), style.AlignSelf(style.Start), style.Padding(0, space2), style.Margin(0, -space2), style.Radius(p.r(8)), style.Shrink(1), style.MinWidth(0)).Label(label)
-	if picks {
-		head.Label(label + " · " + i18n.T("换一个路由组显示", "Show another route group")).OnClick(func() { u.phone.heroPick = true })
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		if head.Pressed() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			head.Background(p.hair2)
-		}
-	}
+	head := ui.ButtonBase().Key("hero-route").Style(style.Direction(style.Horizontal), style.Gap(6), style.MinHeight(phoneHeadH), style.Align(style.Center), style.AlignSelf(style.Start), style.Padding(0, space2), style.Margin(0, -space2), style.Radius(p.r(8)), style.Shrink(1), style.MinWidth(0),
+		style.When(u.phoneHeroPicks, style.Pressed(style.Background(p.hair2)))).
+		Label(func() string {
+			if u.phoneHeroPicks() {
+				return u.phoneHeroLabel() + " · " + i18n.T("换一个路由组显示", "Show another route group")
+			}
+			return u.phoneHeroLabel()
+		}).
+		OnClick(func() {
+			if ui.Untrack(u.phoneHeroPicks) {
+				u.phone.heroPick.Set(true)
+			}
+		})
 	head.Children(func() {
-		kicker(p, label).Style(style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
-		if picks {
-			chevron(p.mute, false)
-		}
+		ui.Dynamic(func() {
+			kicker(p, u.phoneHeroLabel()).Style(style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+		})
+		ui.Show(u.phoneHeroPicks, func() { chevron(p.mute, false) })
 	})
 }
 
@@ -597,33 +669,32 @@ func (u *UI) phoneHeroGroup(p *pal, rid string) {
 // mode, where no exit is used; for a group other than 其他流量 it names
 // the group, so that it isn't taken for the one most traffic uses.
 func (u *UI) phoneSwapButton(p *pal, rid string) {
-	swap, label, name := u.phoneSwap(rid)
-	if !swap {
-		return
-	}
-	// TODO(mygo 1.0): phoneBtnSmall no longer takes a context: give the key to the element it makes with .Key
-	phoneBtnSmall(p, label).Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), name)).
-		OnClick(func() { u.phoneOpenCell("routes", rid) })
+	ui.Dynamic(func() {
+		swap, label, name := u.phoneSwap(rid)
+		if !swap {
+			return
+		}
+		phoneBtnSmall(p, label).Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), name)).
+			OnClick(func() { u.phoneOpenCell("routes", rid) })
+	})
 }
 
 // phoneSwapIcon is 换节点 by the exit on the controls: a round button with
 // the swap mark, which leaves the name its line in any language; its
 // label says what it does.
 func (u *UI) phoneSwapIcon(p *pal, rid string) {
-	swap, _, name := u.phoneSwap(rid)
-	if !swap {
-		return
-	}
-	b := ui.ButtonBase().Key("pick-node").Style(style.Width(phoneTap), style.Height(phoneTap), style.NoShrink(true), style.Radius(p.r(phoneTap/2)), style.BorderWidth(1), style.BorderColor(p.hair), style.Align(style.Center), style.Justify(style.Center)).Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), name)).
-		OnClick(func() { u.phoneOpenCell("routes", rid) })
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hair2)
-	}
-	b.Children(func() {
-		adorn(p, "round-button", p.r(phoneTap/2))
-		ui.Icon(phoneSwapMark).Style(style.Width(20), style.Height(20), style.TextColor(p.ink)).AccessHidden(true)
+	ui.Dynamic(func() {
+		swap, _, name := u.phoneSwap(rid)
+		if !swap {
+			return
+		}
+		ui.ButtonBase().Key("pick-node").Style(style.Width(phoneTap), style.Height(phoneTap), style.NoShrink(true), style.Radius(p.r(phoneTap/2)), style.BorderWidth(1), style.BorderColor(p.hair), style.Align(style.Center), style.Justify(style.Center),
+			style.Pressed(style.Background(p.hair2))).Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), name)).
+			OnClick(func() { u.phoneOpenCell("routes", rid) }).
+			Children(func() {
+				adorn(p, "round-button", p.r(phoneTap/2))
+				ui.Icon(phoneSwapMark).Style(style.Width(20), style.Height(20), style.TextColor(p.ink)).AccessHidden(true)
+			})
 	})
 }
 
@@ -633,11 +704,11 @@ var phoneSwapMark = icon(`<path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m1
 // phoneSwap is whether the exit of group rid may be changed from the
 // controls, the words that say so, and the group's name.
 func (u *UI) phoneSwap(rid string) (bool, string, string) {
-	if u.snap.Mode == "direct" {
+	if u.snap.Get().Mode == "direct" {
 		return false, "", ""
 	}
 	r := u.route(rid)
-	if r.Direct && (!routes.ChoosesExit(rid) || u.snap.Imported != nil) {
+	if r.Direct && (!routes.ChoosesExit(rid) || u.snap.Get().Imported != nil) {
 		return false, "", ""
 	}
 	label := i18n.T("换节点", "Change node")
@@ -650,44 +721,49 @@ func (u *UI) phoneSwap(rid string) (bool, string, string) {
 	return true, label, r.Name
 }
 
+// phoneTakeoverOn is a switch's signal following the takeover: the
+// snapshot sets it, and the user's change of it is sent to the app.
+func (u *UI) phoneTakeoverOn() *ui.Signal[bool] {
+	on := ui.NewSignal(u.snap.Peek().Takeover.On)
+	ui.Watch(func() bool { return u.snap.Get().Takeover.On }, func(v, _ bool) { on.Set(v) })
+	return on
+}
+
+// phoneSetTakeover asks the app to take over, or to stop.
+func (u *UI) phoneSetTakeover(on bool) {
+	if u.app != nil && !u.pending("takeover") {
+		u.do(func() error { return u.app.setTakeover(on) })
+	}
+}
+
 // phoneMasterRow is the switch that takes over, a row of its own: the whole
 // row turns it.
 func (u *UI) phoneMasterRow(p *pal) {
-	s := u.snap
-	on := s.Takeover.On
-	busy := u.pending("takeover")
+	busy := func() bool { return u.pending("takeover") }
+	on := u.phoneTakeoverOn()
 	label := i18n.T("接管", "Take over")
-	// TODO(mygo 1.0): phoneRow no longer takes a context: give the key to the element it makes with .Key
-	row := phoneRow(p).Label(label).Role(ui.RoleSwitch).Checked(on)
-	if !busy {
-		row.OnClick(func() {
-			if u.app != nil {
-				next := !on
-				u.do(func() error { return u.app.setTakeover(next) })
-			}
-		})
-	}
+	row := phoneRow(p).Key("master").Label(label).Role(ui.RoleSwitch).Checked(on).Disabled(busy).
+		OnClick(func() { u.phoneSetTakeover(!on.Peek()) })
 	row.Children(func() {
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
 			ui.Row().Style(style.Gap(space2), style.Align(style.Center)).Children(func() {
 				p.word(label).Style(style.FontSize(16), style.FontWeight(600), style.TextColor(p.ink))
-				word, dot, col, moving := u.phoneTakeoverState(p)
-				// TODO(mygo 1.0): .Background(dot) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(4)), style.Background(dot), style.NoShrink(true))
-				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-				shimmer(ui.Text(word).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(col), style.NoWrap(true)), moving, p)
+				state := ui.NewMemo(func() phoneTakeover { return u.phoneTakeoverState(p) })
+				ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(4)), style.NoShrink(true), style.Background(func() style.Color { return state.Get().dot }))
+				ui.DynamicOn(func() bool { return state.Get().moving }, func(moving bool) {
+					shimmer(ui.Text(func() string { return state.Get().word }).Style(style.FontSize(13), style.FontWeight(600), style.NoWrap(true), style.TextColor(func() style.Color { return state.Get().col })), moving, p)
+				})
 			})
-			sub := i18n.T("所有应用直接上网", "Apps go online directly")
-			if on {
-				sub = i18n.T("流量经过 Bowel 分流", "Traffic goes through Bowel")
-			}
-			shimmer(ui.Text(sub).Style(style.FontSize(13), style.TextColor(p.mute)), busy, p)
+			ui.DynamicOn(busy, func(b bool) {
+				shimmer(ui.Text(func() string {
+					if on.Get() {
+						return i18n.T("流量经过 Bowel 分流", "Traffic goes through Bowel")
+					}
+					return i18n.T("所有应用直接上网", "Apps go online directly")
+				}).Style(style.FontSize(13), style.TextColor(p.mute)), b, p)
+			})
 		})
-		// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
-		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
-		if toggle(p, &on).Label(label).Disabled(busy).Style(style.NoShrink(true)).Changed() && u.app != nil {
-			u.do(func() error { return u.app.setTakeover(on) })
-		}
+		toggle(p, on).Label(label).Disabled(busy).Style(style.NoShrink(true)).OnChange(func() { u.phoneSetTakeover(on.Peek()) })
 	})
 }
 
@@ -698,30 +774,32 @@ func (u *UI) phoneMasterRow(p *pal) {
 // the same thing. In a phone-wide window on a computer the two ways are
 // there to pick, as on the board.
 func (u *UI) phoneWayRow(p *pal) {
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-	if !onAndroid {
+	if !onAndroid { // fixed for the process
 		ui.Column().Key("way-row").Style(style.Padding(0, phoneX, space2, phoneX)).Children(func() { u.wayLine(p) })
 		return
 	}
-	t := u.snap.Takeover
-	busy := u.pending("entry:tun") || u.pending("takeover")
+	busy := func() bool { return u.pending("entry:tun") || u.pending("takeover") }
 	ui.Row().Key("tun-row").Style(style.MinHeight(phoneRowH), style.Padding(space2, phoneX), style.Gap(space3), style.Align(style.Center)).Children(func() {
 		ui.Text(i18n.T("方式", "Way")).Style(style.FontSize(13), style.TextColor(p.mute), style.NoShrink(true))
 		p.word("TUN").Style(style.FontSize(16), style.FontWeight(600), style.TextColor(p.ink), style.NoShrink(true))
-		status, active := u.tunStatus()
-		if !t.On && !busy {
-			status = i18n.T("接管时建立 VPN，所有应用经过它", "Taking over sets up a VPN every app goes through")
-		}
-		st := ui.Text(status).Style(style.FontSize(13), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0))
-		switch {
-		case active:
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			st.TextColor(p.good)
-		case t.Tun.Status == "error" && !busy:
-			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
-			st.TextColor(p.signal)
-		}
-		shimmer(st, busy, p)
+		ui.DynamicOn(busy, func(b bool) {
+			status := func() (string, style.Color) {
+				t := u.snap.Get().Takeover
+				status, active := u.tunStatus()
+				if !t.On && !b {
+					status = i18n.T("接管时建立 VPN，所有应用经过它", "Taking over sets up a VPN every app goes through")
+				}
+				switch {
+				case active:
+					return status, p.good
+				case t.Tun.Status == "error" && !b:
+					return status, p.signal
+				}
+				return status, p.mute
+			}
+			shimmer(ui.Text(func() string { s, _ := status(); return s }).Style(style.FontSize(13), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0),
+				style.TextColor(func() style.Color { _, c := status(); return c })), b, p)
+		})
 	})
 }
 
@@ -738,66 +816,77 @@ func phoneMore(p *pal, label string) ui.Element {
 // issue and how many more; a press lists them all with their actions
 // (phoneStateSheet). It sits on the controls' first line.
 func (u *UI) phoneIssueChip(p *pal) {
-	items := u.stateItems()
-	if len(items) == 0 {
-		return
-	}
-	it := items[0]
-	label := it.short
-	if len(items) > 1 {
-		label += fmt.Sprintf(" +%d", len(items)-1)
-	}
-	k := ui.ButtonBase().Key("state-issue").Style(style.Direction(style.Horizontal), style.Padding(0, 10), style.Gap(6), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).
-		Label(i18n.T("查看状态", "See how things stand") + " · " + label).OnClick(func() { u.stateOpen = true })
-	touchFace(k, ctlM, it.dotColor(p).Alpha(.16), style.Color{}, 0, ctlM/2)
-	k.Children(func() {
-		// TODO(mygo 1.0): .Background(it.dotColor(p)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(4)), style.Background(it.dotColor(p)), style.NoShrink(true))
-		ui.Text(label).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+	ui.Dynamic(func() {
+		items := u.stateItems()
+		if len(items) == 0 {
+			return
+		}
+		it := items[0]
+		label := it.short
+		if len(items) > 1 {
+			label += fmt.Sprintf(" +%d", len(items)-1)
+		}
+		k := ui.ButtonBase().Key("state-issue").Style(style.Direction(style.Horizontal), style.Padding(0, 10), style.Gap(6), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).
+			Label(i18n.T("查看状态", "See how things stand") + " · " + label).OnClick(func() { u.stateOpen.Set(true) })
+		touchFace(k, ctlM, it.dotColor(p).Alpha(.16), style.Transparent, 0, ctlM/2)
+		k.Children(func() {
+			ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(4)), style.Background(it.dotColor(p)), style.NoShrink(true))
+			ui.Text(label).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+		})
 	})
+}
+
+// phoneTakeover is how the takeover stands, beside 接管.
+type phoneTakeover struct {
+	word     string
+	dot, col style.Color
+	moving   bool
 }
 
 // phoneTakeoverState is how the takeover stands, in a word and its color,
 // beside 接管: the state line the home no longer has.
-func (u *UI) phoneTakeoverState(p *pal) (word string, dot, col style.Color, moving bool) {
-	s := u.snap
+func (u *UI) phoneTakeoverState(p *pal) phoneTakeover {
+	s := u.snap.Get()
 	busy := u.pending("takeover")
 	on := s.Takeover.On
 	items := u.stateItems()
-	dot, col = u.stateColor(p), p.mute
+	dot, col := u.stateColor(p), p.mute
 	if len(items) > 0 {
 		dot = items[0].dotColor(p)
 	}
-	word = stateWord(s.State, s.Issue)
 	switch {
 	case busy && !on || on && s.Core.State == "starting":
-		return i18n.T("正在开启", "Starting"), p.warn, p.mute, true
+		return phoneTakeover{i18n.T("正在开启", "Starting"), p.warn, p.mute, true}
 	case busy && on:
-		return i18n.T("正在关闭", "Stopping"), p.faint, p.mute, true
+		return phoneTakeover{i18n.T("正在关闭", "Stopping"), p.faint, p.mute, true}
 	case !on:
-		return stateName(StateOff), p.faint, p.mute, false
+		return phoneTakeover{stateName(StateOff), p.faint, p.mute, false}
 	case s.State == StateError:
 		col = p.signal
 	}
-	return word, dot, col, false
+	return phoneTakeover{stateWord(s.State, s.Issue), dot, col, false}
 }
 
 // phoneStateSheet lists every issue with its actions, or how things stand:
-// the title bar's light, on the desktop.
+// the title bar's light, on the desktop. A dialog coming up puts it away.
 func (u *UI) phoneStateSheet(p *pal) {
-	items := u.stateItems()
-	if u.quitOpen || u.lockAsk != "" || u.drop.open || u.link.open {
-		u.stateOpen = false
-	}
-	phoneSheet(p, &u.stateOpen, i18n.T("状态", "Status"), "", func() {
+	ui.Watch(func() bool { return u.quitOpen.Get() || u.lockAsk.Get() != "" || u.drop.open || u.link.open }, func(other, _ bool) {
+		if other {
+			u.stateOpen.Set(false)
+		}
+	})
+	phoneSheet(p, u.stateOpen, i18n.T("状态", "Status"), "", func() {
 		ui.Column().Style(style.Padding(0, space1)).Children(func() {
-			if len(items) == 0 {
-				u.stateCalm(p)
-				return
-			}
-			for i, it := range items {
-				u.stateEntry(p, it, i > 0)
-			}
+			ui.Dynamic(func() {
+				items := u.stateItems()
+				if len(items) == 0 {
+					u.stateCalm(p)
+					return
+				}
+				for i, it := range items {
+					u.stateEntry(p, it, i > 0)
+				}
+			})
 		})
 	})
 }
@@ -805,66 +894,62 @@ func (u *UI) phoneStateSheet(p *pal) {
 // phoneExitCard is where traffic leaves: the group it shows, which a
 // sheet changes, its exit large, the delay, and the way to its nodes.
 func (u *UI) phoneExitCard(p *pal) {
-	rid := u.phoneHeroRoute()
-	headline, ex, ok, bad := u.heroHeadline(rid)
-	switching := u.pending("node:" + rid)
 	ui.Column().Key("exit-card").Style(style.Padding(space2, phoneX, space2, phoneX)).Children(func() {
-		u.phoneHeroGroup(p, rid)
-		col := p.ink
-		if bad {
-			col = p.signal
-		} else if !ok {
-			col = p.ink2
-		}
-		text := func() {
-			// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			shimmer(disp(ui.Text(headline), p).Style(style.FontSize(26), style.FontWeight(700), style.LineHeight(1.2), style.TextColor(col), style.MaxLines(2), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)), switching, p)
-		}
-		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-		if ok {
-			flagged(p, ex, 26, text)
-		} else {
-			ui.Row().Children(text)
-		}
-		ui.Row().Style(style.Gap(space2), style.Margin(space3, 0, 0, 0), style.Align(style.Center)).Children(func() {
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if ok && ex.Tested {
-				if p.timedOut(ex.Delay, ex.Tested) {
-					failTag(p, fmtDelay(ex), 14)
-				} else {
-					ui.RichText(func() {
-						ui.Text(fmt.Sprint(ex.Delay)).Style(style.FontSize(26), style.FontWeight(700), style.TextColor(delayColor(p, ex.Delay, ex.Tested)))
-						ui.Text(" ms").Style(style.FontSize(13), style.TextColor(p.mute))
-					}).Style(style.FontFeatures("tnum"))
-				}
-			} else if ok {
-				ui.Text(fmtDelay(ex)).Style(style.FontSize(14), style.TextColor(p.mute))
+		u.phoneHeroGroup(p)
+		ui.Dynamic(func() {
+			h := u.phoneHeroNow()
+			text := func() {
+				shimmer(disp(ui.Text(h.headline), p).Style(style.FontSize(26), style.FontWeight(700), style.LineHeight(1.2), style.TextColor(phoneHeroColor(p, h)), style.MaxLines(2), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)), h.busy, p)
 			}
-			ui.Spacer()
-			u.phoneSwapButton(p, rid)
+			if h.ok {
+				flagged(p, h.ex, 26, text)
+			} else {
+				ui.Row().Children(text)
+			}
+			ui.Row().Style(style.Gap(space2), style.Margin(space3, 0, 0, 0), style.Align(style.Center)).Children(func() {
+				if h.ok && h.ex.Tested {
+					if p.timedOut(h.ex.Delay, h.ex.Tested) {
+						failTag(p, fmtDelay(h.ex), 14)
+					} else {
+						ui.RichText(func() {
+							ui.Text(fmt.Sprint(h.ex.Delay)).Style(style.FontSize(26), style.FontWeight(700), style.TextColor(delayColor(p, h.ex.Delay, h.ex.Tested)))
+							ui.Text(" ms").Style(style.FontSize(13), style.TextColor(p.mute))
+						}).Style(style.FontFeatures("tnum"))
+					}
+				} else if h.ok {
+					ui.Text(fmtDelay(h.ex)).Style(style.FontSize(14), style.TextColor(p.mute))
+				}
+				ui.Spacer()
+				u.phoneSwapButton(p, h.rid)
+			})
 		})
 	})
 }
 
 // phoneHeroSheet chooses the group whose exit the home shows: the
-// desktop's menu on the group's name.
+// desktop's menu on the group's name. It goes when there is no choice.
 func (u *UI) phoneHeroSheet(p *pal) {
-	rid := u.phoneHeroRoute()
-	if !u.phoneHeroPicks() {
-		u.phone.heroPick = false
+	ui.Watch(u.phoneHeroPicks, func(picks, _ bool) {
+		if !picks {
+			u.phone.heroPick.Set(false)
+		}
+	})
+	opts := func() []phoneOpt {
+		var opts []phoneOpt
+		for _, r := range u.heroChoices() {
+			opts = append(opts, phoneOpt{ID: r.ID, Label: r.Name, Trail: u.routeExit(r)})
+		}
+		return opts
 	}
-	var opts []phoneOpt
-	for _, r := range u.heroChoices() {
-		opts = append(opts, phoneOpt{ID: r.ID, Label: r.Name, Trail: u.routeExit(r)})
-	}
-	phonePick(p, &u.phone.heroPick, i18n.T("这里显示哪个路由组的出口", "Show the exit of"), opts, rid, u.setHeroRoute)
+	phonePick(p, u.phone.heroPick, i18n.T("这里显示哪个路由组的出口", "Show the exit of"), opts, u.phoneHeroRoute, u.setHeroRoute)
 }
 
 // phoneGroupsShown are the groups in the order they match, 其他流量 last.
 func (u *UI) phoneGroupsShown() []RouteView {
 	var shown []RouteView
 	var other *RouteView
-	for _, r := range u.snap.Routes {
+	s := u.snap.Get()
+	for _, r := range s.Routes {
 		if r.ID == routes.Default {
 			r := r
 			other = &r
@@ -872,7 +957,7 @@ func (u *UI) phoneGroupsShown() []RouteView {
 		}
 		shown = append(shown, r)
 	}
-	if u.snap.Imported == nil {
+	if s.Imported == nil {
 		order := u.shownSettings().Routing.GroupOrder()
 		slices.SortStableFunc(shown, func(a, b RouteView) int {
 			return cmp.Compare(slices.Index(order, a.ID), slices.Index(order, b.ID))
@@ -885,7 +970,7 @@ func (u *UI) phoneGroupsShown() []RouteView {
 }
 
 // phoneGroupExit is a group's exit and its delay; small, on one line for
-// the board.
+// the board. It is made as the group is: call it where that is followed.
 func (u *UI) phoneGroupExit(p *pal, r RouteView, small bool) {
 	rid := r.ID
 	name, delay := i18n.T("直接连接", "Direct"), i18n.T("国内 · 局域网", "Domestic · LAN")
@@ -898,7 +983,7 @@ func (u *UI) phoneGroupExit(p *pal, r RouteView, small bool) {
 	if hasNode {
 		u.see(n.Name, r.Main.URL)
 		name, delay = n.Display, fmtDelay(n)
-	} else if r.Direct && routes.ChoosesExit(rid) && u.snap.Imported == nil {
+	} else if r.Direct && routes.ChoosesExit(rid) && u.snap.Get().Imported == nil {
 		delay = "—"
 	}
 	if small {
@@ -917,7 +1002,6 @@ func (u *UI) phoneGroupExit(p *pal, r RouteView, small bool) {
 			exit()
 		}
 	}
-	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if hasNode && p.timedOut(n.Delay, n.Tested) {
 		failTag(p, delay, 12)
 	} else if delay != "" {
@@ -925,7 +1009,6 @@ func (u *UI) phoneGroupExit(p *pal, r RouteView, small bool) {
 		if hasNode {
 			col = delayColor(p, n.Delay, n.Tested)
 		}
-		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
 		ui.Text(delay).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(col), style.NoWrap(true), style.NoShrink(true))
 	}
 }

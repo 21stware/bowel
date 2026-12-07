@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -26,6 +24,7 @@ func TestPhoneListShots(t *testing.T) {
 	if dir == "" {
 		t.Skip("BOWEL_PHONE_SHOTS not set")
 	}
+	needsPorted(t, append(phoneWindow, "ui_activity_test.go", "ui_activity_phone_test.go", "ui_gateway_test.go", "ui_providers_test.go", "ui_phone_providers.go", "ui_skins_test.go")...)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -35,12 +34,14 @@ func TestPhoneListShots(t *testing.T) {
 	devices := func() *UI {
 		u := gatewayFixture()
 		now := time.Now()
-		u.snap.Devices = []DeviceView{
-			{IP: "192.168.31.101", MAC: "a4:83:e7:01:02:03", Name: "Living-Room-TV-in-the-big-room-downstairs", Via: "auto", Online: true, Conns: 3, Down: 6_100_000_000, Up: 41_000_000, Seen: now},
-			{IP: "192.168.31.40", Via: "manual", Online: true, Conns: 7, Down: 1_300_000_000, Up: 90_000_000, Seen: now},
-			{IP: "192.168.31.102", Name: "MiTV", Via: "auto", Seen: now.Add(-2 * time.Hour)},
-		}
-		u.page = "activity"
+		u.editSnap(func(s *Snapshot) {
+			s.Devices = []DeviceView{
+				{IP: "192.168.31.101", MAC: "a4:83:e7:01:02:03", Name: "Living-Room-TV-in-the-big-room-downstairs", Via: "auto", Online: true, Conns: 3, Down: 6_100_000_000, Up: 41_000_000, Seen: now},
+				{IP: "192.168.31.40", Via: "manual", Online: true, Conns: 7, Down: 1_300_000_000, Up: 90_000_000, Seen: now},
+				{IP: "192.168.31.102", Name: "MiTV", Via: "auto", Seen: now.Add(-2 * time.Hour)},
+			}
+		})
+		u.page.Set("activity")
 		u.act.showDevices()
 		return u
 	}
@@ -52,12 +53,12 @@ func TestPhoneListShots(t *testing.T) {
 		{"conns", actUI, nil},
 		{"conns-open", actUI, func(u *UI, tt *ui.Tester) {
 			u.act.open = "c04"
-			actPhoneSettle(tt)
+			phoneSettle(tt)
 			u.act.connSheet = false // the row as it shows under its sheet
 		}},
 		{"logs", actUI, func(u *UI, tt *ui.Tester) { u.act.showLogs() }},
 		{"devices", devices, func(u *UI, tt *ui.Tester) {
-			for _, d := range u.snap.Devices {
+			for _, d := range u.snap.Peek().Devices {
 				if d.Name == "MiTV" {
 					u.act.devOpen = devKey(d)
 				}
@@ -68,19 +69,19 @@ func TestPhoneListShots(t *testing.T) {
 			if err := tt.Click("服务商 A"); err != nil {
 				t.Fatal(err)
 			}
-			actPhoneSettle(tt)
-			tt.Scroll(W/2, H/2, 0, 420)
+			phoneSettle(tt)
+			tt.Scroll(ui.Point{X: W / 2, Y: H / 2}, 0, 420)
 		}},
 		{"provider-nodes-by-delay", providersUIFixture, func(u *UI, tt *ui.Tester) {
 			if err := tt.Click("服务商 A"); err != nil {
 				t.Fatal(err)
 			}
 			u.prov.sortCol, u.prov.sortDir = "delay", 1
-			actPhoneSettle(tt)
-			tt.Scroll(W/2, H/2, 0, 420)
+			phoneSettle(tt)
+			tt.Scroll(ui.Point{X: W / 2, Y: H / 2}, 0, 420)
 		}},
 		{"group-nodes", fixtureUI, func(u *UI, tt *ui.Tester) {
-			u.snap.Mode = "rule"
+			u.editSnap(func(s *Snapshot) { s.Mode = "rule" })
 			u.phoneOpenCell("routes", "ai")
 		}},
 	}
@@ -96,18 +97,20 @@ func TestPhoneListShots(t *testing.T) {
 		for _, lk := range looks {
 			clear(phoneSheets)
 			u := sc.ui()
-			u.snap.Settings = settings.Defaults.Clone()
-			skinPick(&u.snap.Settings, lk.skin)
+			u.editSnap(func(s *Snapshot) {
+				s.Settings = settings.Defaults.Clone()
+				skinPick(&s.Settings, lk.skin)
+			})
 			dark := lk.dark
 			if f := skinByID(lk.skin).fixed(); f != "" {
 				dark = f == "dark"
 			}
 			tt := ui.NewTesterWith(u.view, W, H, ui.TesterOptions{Dark: dark, ReduceMotion: true})
 			tt.SetInsets(32, 0, 16, 0)
-			actPhoneSettle(tt)
+			phoneSettle(tt)
 			if sc.open != nil {
 				sc.open(u, tt)
-				actPhoneSettle(tt)
+				phoneSettle(tt)
 			}
 			name := sc.name + "-" + lk.skin
 			if dark {
