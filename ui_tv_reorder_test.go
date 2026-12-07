@@ -24,6 +24,7 @@ func tvKeys(t *testing.T, tt *ui.Tester, want string, keys ...ui.Key) {
 func tvFullFixture(t *testing.T, page string, setup func(u *UI)) (*UI, *ui.Tester) {
 	t.Helper()
 	asTV(t)
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	t.Cleanup(func() { ui.SpatialFocus = false })
 	u := fixtureUI()

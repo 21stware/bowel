@@ -1,8 +1,11 @@
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// Small line icons drawn in the text's color.
+)
 
-// Small line icons drawn in the text's color.
 var (
 	infoIcon     = icon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/>`)
 	nextIcon     = icon(`<path d="M9 6l6 6-6 6"/>`)
@@ -16,13 +19,17 @@ var (
 
 // infoTip is an ⓘ whose tooltip says text, and says it to a screen
 // reader too.
-func infoTip(c *ui.Context, p *pal, key, text string) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Size(18, 18).Shrink(0).Justify(ui.Center).AlignItems(ui.Center).Radius(p.r(9)).
-		Cursor(ui.CursorDefault).Label(text).Tooltip(text)
+func infoTip(p *pal, key, text string) ui.Element {
+	// TODO(mygo 1.0): .Radius(p.r(9)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.ButtonBase().Key(key).Size(18, 18).Style(s.NoShrink(true), s.Justify(s.Center), s.Align(s.Center), s.Radius(p.r(9)), s.Cursor(s.CursorDefault)).Label(text).Tooltip(text)
 	col := p.faint
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
 		col = p.ink2
 	}
-	b.Children(func() { ui.Icon(c, infoIcon).Size(13, 13).TextColor(col) })
+	b.Children(func() {
+		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(infoIcon).Size(13, 13).Style(s.TextColor(col))
+	})
 	return b
 }

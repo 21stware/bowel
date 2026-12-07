@@ -15,7 +15,10 @@ package main
 // and, on a touch screen, ctlTouch 44: no finger target is less, though
 // a chip may show a smaller face of it (touchFace, ctlTouchFace 34).
 
-import "github.com/egoist/mygo/ui"
+import (
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 const (
 	ctlS     = 28
@@ -68,8 +71,8 @@ const (
 // corners, frame, fill and their hover and pressed states. It returns the
 // color its word and glyphs take. Callers give it their own children; a
 // disabled one is dimmed by the toolkit (Disabled), and takes no hover.
-func ctlFrame(b ui.Element, p *pal, k ctlKind, h float32) ui.Color {
-	b.Row().Gap(ctlGap).AlignItems(ui.Center).Justify(ui.Center).Height(h).Shrink(0).
+func ctlFrame(b ui.Element, p *pal, k ctlKind, h float32) style.Color {
+	b.Row().Gap(ctlGap).AlignItems(style.Center).Justify(style.Center).Height(h).Shrink(0).
 		Padding(0, ctlPadX(h)).Radius(p.r(ctlR))
 	hov, down := b.Hovered(), b.Pressed()
 	switch k {
@@ -99,12 +102,12 @@ func ctlFrame(b ui.Element, p *pal, k ctlKind, h float32) ui.Color {
 		// and reads dark on some skins.
 		fill := p.signal
 		if down {
-			fill = fill.Mix(ui.RGB(0, 0, 0), .15)
+			fill = fill.Mix(style.RGB(0, 0, 0), .15)
 		} else if hov {
-			fill = fill.Mix(ui.RGB(0, 0, 0), .08)
+			fill = fill.Mix(style.RGB(0, 0, 0), .08)
 		}
 		b.Background(fill).Border(1, fill)
-		return ui.Hex("#ffffff")
+		return style.Hex("#ffffff")
 	case ctlQuiet:
 		if down {
 			b.Background(p.hair)
@@ -149,53 +152,55 @@ var unaskedFocus = !onAndroid
 // its word in mute, in every skin. It is said to be disabled, but keeps
 // the focus a TV's remote walks through (AccessDisabled): its click must
 // do nothing. It returns the word's color.
-func ctlOff(b ui.Element, p *pal) ui.Color {
-	b.AccessDisabled(true).Background(p.hair2).Border(1, p.hair2).Shadow(0, 0, 0, 0, ui.Color{})
+func ctlOff(b ui.Element, p *pal) style.Color {
+	b.AccessDisabled(true).Background(p.hair2).Border(1, p.hair2).Shadow(0, 0, 0, 0, style.Color{})
 	return p.mute
 }
 
 // ctlWord is a control's word, one line: a label never breaks, as
 // "ドメインをコピー" on two lines reads as two buttons. Capitals and a
 // monospace are wider, so their Latin is a size smaller.
-func ctlWord(c *ui.Context, p *pal, label string, col ui.Color, weight int) ui.Element {
+func ctlWord(p *pal, label string, col style.Color, weight int) ui.Element {
 	size := float32(ctlFont)
 	if (p.caps || p.mono()) && latin(label) {
 		size = 11.5
 	}
-	return p.word(c, label).FontSize(size).FontWeight(weight).TextColor(col).NoWrap()
+	return p.word(label).Style(style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(col), style.NoWrap(true))
 }
 
 // button is a button of kind k h tall reading label.
-func button(c *ui.Context, p *pal, label string, k ctlKind, h float32) ui.Element {
-	b := ui.ButtonBase(c).Label(label)
+func button(p *pal, label string, k ctlKind, h float32) ui.Element {
+	b := ui.ButtonBase().Label(label)
 	col := ctlFrame(b, p, k, h)
 	w := 500
 	if k == ctlPrimary || k == ctlDangerArmed {
 		w = 600
 	}
-	return b.Children(func() { ctlWord(c, p, label, col, w) })
+	return b.Children(func() { ctlWord(p, label, col, w) })
 }
 
 // busyButton is button while what it started runs: its word says so, it
 // takes no second press, and assistive technology hears it is busy.
-func busyButton(c *ui.Context, p *pal, label, busyLabel string, k ctlKind, h float32, busy bool) ui.Element {
+func busyButton(p *pal, label, busyLabel string, k ctlKind, h float32, busy bool) ui.Element {
 	if !busy {
-		return button(c, p, label, k, h)
+		return button(p, label, k, h)
 	}
-	return button(c, p, busyLabel, k, h).Disabled(true).Busy(true)
+	return button(p, busyLabel, k, h).Disabled(true).Busy(true)
 }
 
 // selectBtn is the button that opens a menu (the system's, b.Menu) or a
 // list: label, and a chevron pointing down, or up while open. A select's
 // word may be cut short where the row is tight, so it ellipsizes rather
 // than pushing its chevron out, and the whole of it is its tooltip.
-func selectBtn(c *ui.Context, p *pal, label string, h float32, open bool) ui.Element {
-	b := ui.ButtonBase(c).Label(label)
+func selectBtn(p *pal, label string, h float32, open bool) ui.Element {
+	b := ui.ButtonBase().Label(label)
 	col := ctlFrame(b, p, ctlPlain, h)
-	b.Justify(ui.SpaceBetween).PaddingRight(ctlPadX(h) - 2)
+	// TODO(mygo 1.0): .PaddingRight is an attribute now: put s.PaddingRight(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
+	b.Justify(style.SpaceBetween).PaddingRight(ctlPadX(h) - 2)
 	return b.Children(func() {
-		ctlWord(c, p, label, col, 500).Ellipsis("…").Shrink(1).MinWidth(0)
-		chevron(c, p.mute, open)
+		ctlWord(p, label, col, 500).Style(style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+		chevron(p.mute, open)
 	})
 }
 
@@ -212,7 +217,7 @@ func ctlField(in ui.Element, p *pal, h float32) ui.Element {
 // a button): the box is the frame, its input bare; focused is whether the
 // input has the focus.
 func ctlFieldBox(box ui.Element, p *pal, h float32, focused bool) ui.Element {
-	box.Row().AlignItems(ui.Center).Height(h).Padding(0, ctlPadX(h)-2).Gap(ctlGap).Radius(p.r(ctlR)).
+	box.Row().AlignItems(style.Center).Height(h).Padding(0, ctlPadX(h)-2).Gap(ctlGap).Radius(p.r(ctlR)).
 		Background(p.card).Border(1, p.hair)
 	return fieldState(box, p, focused)
 }
@@ -233,7 +238,7 @@ func fieldState(f ui.Element, p *pal, focused bool) ui.Element {
 
 // ctlBareInput is an input inside a ctlFieldBox: no frame of its own.
 func ctlBareInput(in ui.Element) ui.Element {
-	return in.Grow(1).MinWidth(0).Padding(0).Background(ui.Color{}).Border(0, ui.Color{}).FontSize(ctlFont).FocusRing(false)
+	return in.Grow(1).MinWidth(0).Padding(0).Background(style.Color{}).Border(0, style.Color{}).FontSize(ctlFont).FocusRing(false)
 }
 
 // segTrack is a segmented control's track h tall: segments sit inside it,
@@ -246,8 +251,8 @@ func segTrack(e ui.Element, p *pal, h float32) ui.Element {
 // of a segTrack; on is whether it is the one chosen, raised off the track
 // (or, in a skin that brackets, bracketed). It returns its word's color
 // and weight. A disabled segment is the toolkit's dimmed.
-func segItem(s ui.Element, p *pal, on bool) (ui.Color, int) {
-	s.AlignSelf(ui.Stretch).Padding(0, 10).Radius(p.r(ctlR - 1)).Justify(ui.Center).AlignItems(ui.Center)
+func segItem(s ui.Element, p *pal, on bool) (style.Color, int) {
+	s.AlignSelf(style.Stretch).Padding(0, 10).Radius(p.r(ctlR - 1)).Justify(style.Center).AlignItems(style.Center)
 	if on {
 		if !p.brackets() {
 			// On a dark paper the card is all but the track's color, so
@@ -256,7 +261,7 @@ func segItem(s ui.Element, p *pal, on bool) (ui.Color, int) {
 			if p.dark {
 				lift = p.paper.Mix(p.ink, .14)
 			}
-			s.Background(lift).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .14))
+			s.Background(lift).Shadow(0, 1, 2, 0, style.RGBA(0, 0, 0, .14))
 		}
 		picked(s, p, true)
 		return p.ink, 600
@@ -273,13 +278,13 @@ func segItem(s ui.Element, p *pal, on bool) (ui.Color, int) {
 // (ctlTouch) while it shows only h of it: its face, a fill and an edge of
 // width ew with corners radius, is drawn h tall in its middle. A row of
 // chips keeps its look, and no finger misses one.
-func touchFace(b ui.Element, h float32, fill, edge ui.Color, ew, radius float32) ui.Element {
+func touchFace(b ui.Element, h float32, fill, edge style.Color, ew, radius float32) ui.Element {
 	return b.Height(ctlTouch).Draw(func(pt *ui.Painter, r ui.Rect) {
 		f := ui.Rect{X: r.X, Y: r.Y + (r.H-h)/2, W: r.W, H: h}
 		rad := min(radius, h/2)
 		pt.Fill(f, fill, rad)
 		if ew > 0 && edge.A > 0 {
-			pt.Stroke(f, edge, rad, ew)
+			pt.Border(f, edge, ew, rad)
 		}
 	})
 }

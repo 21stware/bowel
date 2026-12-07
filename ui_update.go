@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 	mdparser "github.com/egoist/mygo/ui/markdown/parser"
@@ -112,30 +113,35 @@ func (u *UI) updateLine() *updateLine {
 // out. With notes to read they are a link to them, underlined under the
 // pointer only: the actions beside them are underlined always, and two
 // links at rest read as one.
-func updateText(c *ui.Context, p *pal, l *updateLine, text func(*ui.Context) ui.Element) ui.Element {
+func updateText(p *pal, l *updateLine, text func(*ui.Context) ui.Element) ui.Element {
 	if l.open == nil {
-		t := text(c)
+		t := text()
 		if l.tip != "" {
 			t.Tooltip(l.tip)
 		}
 		return shimmer(t, l.busy, p)
 	}
-	b := ui.ButtonBase(c.Key("update-notes")).Justify(ui.Start).Label(l.text).Tooltip(l.tip).OnClick(l.open)
+	b := ui.ButtonBase().Key("update-notes").Style(s.Justify(s.Start)).Label(l.text).Tooltip(l.tip).OnClick(l.open)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hover := b.Hovered()
 	return b.Children(func() {
-		if t := text(c); hover {
+		if t := text(); hover {
 			t.Underline()
 		}
 	})
 }
 
-func updateBar(c *ui.Context, p *pal, percent int) {
-	ui.Box(c).Size(56, 3).Radius(p.r(2)).Background(p.hair).Shrink(0).Children(func() {
-		ui.Box(c).Size(float32(56*percent)/100, 3).Radius(p.r(2)).Background(p.accent)
+func updateBar(p *pal, percent int) {
+	// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Size(56, 3).Style(s.Radius(p.r(2)), s.Background(p.hair), s.NoShrink(true)).Children(func() {
+		// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Background(p.accent) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Size(float32(56*percent)/100, 3).Style(s.Radius(p.r(2)), s.Background(p.accent))
 	})
 }
 
-func (l *updateLine) dotColor(p *pal) ui.Color {
+func (l *updateLine) dotColor(p *pal) s.Color {
 	if l.dot == "signal" {
 		return p.signal
 	}
@@ -143,7 +149,7 @@ func (l *updateLine) dotColor(p *pal) ui.Color {
 }
 
 // panelUpdate is the update in the menu bar panel, under the issue.
-func (u *UI) panelUpdate(c *ui.Context, p *pal) {
+func (u *UI) panelUpdate(p *pal) {
 	l := u.updateLine()
 	if l == nil {
 		return
@@ -152,17 +158,24 @@ func (u *UI) panelUpdate(c *ui.Context, p *pal) {
 	if l.dot == "signal" {
 		col = p.signal
 	}
-	ui.Row(c.Key("update")).Margin(0, 10, 10, 10).Padding(8, 10).Radius(p.r(8)).Background(col.Alpha(.11)).Gap(10).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(3, 14).Radius(p.r(2)).Background(col)
-		updateText(c, p, l, func(c *ui.Context) ui.Element {
-			return ui.Text(c, l.text).FontSize(12).TextColor(p.ink)
-		}).Grow(1).Basis(0)
+	// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(col.Alpha(.11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("update").Style(s.Margin(0, 10, 10, 10), s.Padding(8, 10), s.Radius(p.r(8)), s.Background(col.Alpha(.11)), s.Gap(10), s.Align(s.Center)).Children(func() {
+		// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Size(3, 14).Style(s.Radius(p.r(2)), s.Background(col))
+		updateText(p, l, func() ui.Element {
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			return ui.Text(l.text).Style(s.FontSize(12), s.TextColor(p.ink))
+		}).Style(s.Grow(1), s.Basis(0))
 		if l.percent >= 0 {
-			updateBar(c, p, l.percent)
+			updateBar(p, l.percent)
 		}
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, a := range l.actions {
-			ui.ButtonBase(c.Key(a.key)).Label(a.label).OnClick(a.click).Children(func() {
-				ui.Text(c, a.label).FontSize(12).FontWeight(650).Underline().NoWrap().TextColor(p.ink)
+			ui.ButtonBase().Key(a.key).Label(a.label).OnClick(a.click).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(a.label).Style(s.FontSize(12), s.FontWeight(650), s.Underline(true), s.NoWrap(true), s.TextColor(p.ink))
 			})
 		}
 	})
@@ -170,7 +183,7 @@ func (u *UI) panelUpdate(c *ui.Context, p *pal) {
 
 // updateRow is 软件更新 on the 关于 page: where the user can look for a new
 // version and install it without waiting for the reminder.
-func (u *UI) updateRow(c *ui.Context, p *pal) {
+func (u *UI) updateRow(p *pal) {
 	info, up := u.snap.UpdateInfo, u.snap.Update
 	title := i18n.T("软件更新", "Software update")
 	current := fmt.Sprintf(i18n.T("当前版本 %s", "Version %s"), u.snap.Version)
@@ -178,13 +191,16 @@ func (u *UI) updateRow(c *ui.Context, p *pal) {
 	// window links to the versions before.
 	log := func() {
 		if up != nil && up.Notes != "" {
-			btn(c.Key("changelog"), p, fmt.Sprintf(i18n.T("%s 更新内容", "What's new in %s"), up.Version)).OnClick(u.openUpdateNotes)
+			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+			btn(p, fmt.Sprintf(i18n.T("%s 更新内容", "What's new in %s"), up.Version)).OnClick(u.openUpdateNotes)
 			return
 		}
-		btn(c.Key("changelog"), p, i18n.T("更新内容", "What's new")).OnClick(func() { u.openChangelog("") })
+		// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+		btn(p, i18n.T("更新内容", "What's new")).OnClick(func() { u.openChangelog("") })
 	}
 	check := func() {
-		shimmer(btn(c.Key("update-check"), p, i18n.T("检查更新", "Check for updates")).OnClick(func() {
+		// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+		shimmer(btn(p, i18n.T("检查更新", "Check for updates")).OnClick(func() {
 			if u.app != nil {
 				go func() {
 					if err := u.app.checkUpdateNow(); err != nil {
@@ -195,11 +211,12 @@ func (u *UI) updateRow(c *ui.Context, p *pal) {
 		}), info.Checking, p)
 	}
 	start := func(label string) {
-		btn(c.Key("update-start"), p, label).OnClick(func() { go u.app.startUpdate() })
+		// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+		btn(p, label).OnClick(func() { go u.app.startUpdate() })
 	}
 	switch {
 	case !info.Can:
-		optRow(c, p, title, i18n.T("这个版本不能自己升级：开发版，或由系统的包管理器负责更新", "This copy cannot update itself: it is a development build, or its package manager updates it"), log)
+		optRow(p, title, i18n.T("这个版本不能自己升级：开发版，或由系统的包管理器负责更新", "This copy cannot update itself: it is a development build, or its package manager updates it"), log)
 	case up == nil:
 		desc := current
 		if info.Checking {
@@ -207,25 +224,27 @@ func (u *UI) updateRow(c *ui.Context, p *pal) {
 		} else if info.Latest {
 			desc = fmt.Sprintf(i18n.T("已是最新版本 %s", "%s is the latest version"), u.snap.Version)
 		}
-		optRow(c, p, title, desc, func() { log(); check() })
+		optRow(p, title, desc, func() { log(); check() })
 	case up.Status == updateAvailable:
-		optRow(c, p, title, fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version)+"，"+updateInstallHint(), func() { log(); start(updateStartLabel()) })
+		optRow(p, title, fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version)+"，"+updateInstallHint(), func() { log(); start(updateStartLabel()) })
 	case up.Status == updateReady:
-		optRow(c, p, title, fmt.Sprintf(i18n.T("新版本 %s 已装好，重启后生效。", "Version %s is installed and takes effect after a restart. "), up.Version)+updateRestartHint(), func() {
+		optRow(p, title, fmt.Sprintf(i18n.T("新版本 %s 已装好，重启后生效。", "Version %s is installed and takes effect after a restart. "), up.Version)+updateRestartHint(), func() {
 			log()
-			btn(c.Key("update-restart"), p, i18n.T("立即重启", "Restart now")).OnClick(func() { go u.app.restartUpdate() })
+			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+			btn(p, i18n.T("立即重启", "Restart now")).OnClick(func() { go u.app.restartUpdate() })
 		})
 	case up.Status == updateDownloading && up.Percent < 100:
-		optRow(c, p, title, fmt.Sprintf(i18n.T("下载 %d%%", "Downloading %d%%"), up.Percent), func() {
-			updateBar(c, p, up.Percent)
-			btn(c.Key("update-cancel"), p, i18n.T("取消", "Cancel")).OnClick(func() { go u.app.cancelUpdate() })
+		optRow(p, title, fmt.Sprintf(i18n.T("下载 %d%%", "Downloading %d%%"), up.Percent), func() {
+			updateBar(p, up.Percent)
+			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+			btn(p, i18n.T("取消", "Cancel")).OnClick(func() { go u.app.cancelUpdate() })
 		})
 	case up.Status == updateFailed:
-		optRow(c, p, title, i18n.T("升级失败", "Update failed")+"："+firstLine(up.Error), func() { log(); start(i18n.T("重试", "Retry")) })
+		optRow(p, title, i18n.T("升级失败", "Update failed")+"："+firstLine(up.Error), func() { log(); start(i18n.T("重试", "Retry")) })
 	case up.Status == updateRestarting:
-		optRow(c, p, title, i18n.T("正在重启…", "Restarting…"), func() {})
+		optRow(p, title, i18n.T("正在重启…", "Restarting…"), func() {})
 	default:
-		optRow(c, p, title, i18n.T("正在安装…", "Installing…"), func() {})
+		optRow(p, title, i18n.T("正在安装…", "Installing…"), func() {})
 	}
 }
 
@@ -328,6 +347,7 @@ func (u *UI) showChangelog(from string, next bool) {
 		return
 	}
 	if w := u.clog.win.Load(); w != nil {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		w.Invalidate()
 		w.Show()
 		w.Focus()
@@ -355,12 +375,14 @@ func (u *UI) showChangelog(from string, next bool) {
 	time.AfterFunc(100*time.Millisecond, w.Invalidate)
 }
 
-func (u *UI) changelogView(c *ui.Context) {
+func (u *UI) changelogView() {
+	c := ui.Current()
 	useLook(u.shownSettings())
-	p := windowPal(c, palette(c))
-	applyTheme(c, p, p.font != sans)
+	p := windowPal(palette())
+	applyTheme(p, p.font != sans)
+	// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
 	c.OnShortcut(ui.Cmd, ui.KeyW, func() { u.closeWin(&u.clog.win) })
-	escAway(c, func() { u.closeWin(&u.clog.win) })
+	escAway(func() { u.closeWin(&u.clog.win) })
 	all := parseChangelog(changelogText)
 	// The new version, found and not yet run, heads the list: this one's
 	// CHANGELOG.md was written before it.
@@ -372,46 +394,54 @@ func (u *UI) changelogView(c *ui.Context) {
 	if u.clog.next && hasNext && all[0].Next {
 		list = all[:1]
 	}
-	ui.Column(c).Absolute().Fill().Background(p.paper).Children(func() {
-		ui.Row(c).Height(max(c.TitleBar().Height, 50)).Shrink(0).Padding(0, c.TitleBar().Right+26, 0, 92).Gap(12).AlignItems(ui.Center).DragWindow().Children(func() {
-			disp(ui.Text(c, i18n.T("更新内容", "What's new")), p).FontSize(textSection).FontWeight(700).TextColor(p.ink).Grow(1)
+	// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Background(p.paper)).Children(func() {
+		// TODO(mygo 1.0): .Height(max(c.TitleBar().Height, 50)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Padding(c.TitleBar().Right + 26) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(s.Height(max(c.TitleBar().Height, 50)), s.NoShrink(true), s.Padding(0, c.TitleBar().Right+26, 0, 92), s.Gap(12), s.Align(s.Center)).DragWindow().Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			disp(ui.Text(i18n.T("更新内容", "What's new")), p).Style(s.FontSize(textSection), s.FontWeight(700), s.TextColor(p.ink), s.Grow(1))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(list) < len(all) {
-				ui.ButtonBase(c.Key("all")).Shrink(0).OnClick(func() { u.clog.from, u.clog.next = "", false }).Children(func() {
-					ui.Text(c, i18n.T("查看全部版本", "All versions")).FontSize(12.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
+				ui.ButtonBase().Key("all").Style(s.NoShrink(true)).OnClick(func() { u.clog.from, u.clog.next = "", false }).Children(func() {
+					// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(i18n.T("查看全部版本", "All versions")).Style(s.FontSize(12.5), s.FontWeight(600), s.Underline(true), s.TextColor(p.ink), s.NoWrap(true))
 				})
 			}
 		})
-		ui.Scroll(c.Key("list")).Grow(1).Padding(6, 26, 24, 26).Children(func() {
-			ui.Column(c).Gap(24).Children(func() {
+		ui.ScrollView().Key("list").Style(s.Grow(1), s.Padding(6, 26, 24, 26)).Children(func() {
+			ui.Column().Style(s.Gap(24)).Children(func() {
 				for _, e := range list {
-					u.changelogEntry(c, p, e)
+					u.changelogEntry(p, e)
 				}
 			})
 		})
 	})
 }
 
-func (u *UI) changelogEntry(c *ui.Context, p *pal, e changelogEntry) {
-	ui.Column(c.Key(e.Version)).Gap(8).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			disp(ui.Text(c, e.Version), p).FontSize(textSection).FontWeight(700).TextColor(p.ink)
+func (u *UI) changelogEntry(p *pal, e changelogEntry) {
+	ui.Column().Key(e.Version).Style(s.Gap(8)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			disp(ui.Text(e.Version), p).Style(s.FontSize(textSection), s.FontWeight(700), s.TextColor(p.ink))
 			if e.Version == u.snap.Version {
-				changelogTag(c, p, i18n.T("当前版本", "Current"), true)
+				changelogTag(p, i18n.T("当前版本", "Current"), true)
 			}
 			if e.Version == u.snap.UpdateInfo.From {
-				changelogTag(c, p, i18n.T("升级前版本", "Before the update"), false)
+				changelogTag(p, i18n.T("升级前版本", "Before the update"), false)
 			}
 			if e.Next {
 				label := i18n.T("新版本", "New version")
 				if up := u.snap.Update; up != nil && up.Status == updateReady {
 					label = i18n.T("已装好，待重启", "Installed, restart to finish")
 				}
-				changelogTag(c, p, label, false)
+				changelogTag(p, label, false)
 			}
-			ui.Spacer(c)
-			ui.Text(c, e.Date).FontSize(12).FontFeatures("tnum").TextColor(p.mute)
+			ui.Spacer()
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(e.Date).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.mute))
 		})
-		markdown.View(c, e.Notes, u.notesMarkdown(p))
+		markdown.View(e.Notes, u.notesMarkdown(p))
 	})
 }
 
@@ -443,12 +473,15 @@ func issueLink(in mdparser.Inline) (string, bool) {
 	return fmt.Sprintf("%s/issues/%d", projectURL, n), true
 }
 
-func changelogTag(c *ui.Context, p *pal, label string, now bool) {
+func changelogTag(p *pal, label string, now bool) {
 	bg, col := p.hair2, p.ink2
 	if now {
 		bg, col = p.accent, p.onAccent
 	}
-	ui.Box(c).Padding(2, 8).Radius(p.r(999)).Background(bg).Children(func() {
-		ui.Text(c, label).FontSize(11).FontWeight(650).TextColor(col).NoWrap()
+	// TODO(mygo 1.0): .Radius(p.r(999)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(bg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(s.Padding(2, 8), s.Radius(p.r(999)), s.Background(bg)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(label).Style(s.FontSize(11), s.FontWeight(650), s.TextColor(col), s.NoWrap(true))
 	})
 }

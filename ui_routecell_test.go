@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -19,10 +20,10 @@ func TestRouteNamesClearOfNodes(t *testing.T) {
 		}
 	}
 	const cellW = 340
-	tt := ui.NewTester(func(c *ui.Context) {
-		p := windowPal(c, palette(c))
+	tt := ui.NewTester(func() {
+		p := windowPal(palette())
 		// Tall enough for every group, 拦截 included.
-		ui.Column(c).Width(cellW).Children(func() { u.routesNormal(c, p, cellW, 400) })
+		ui.Column().Style(style.Width(cellW)).Children(func() { u.routesNormal(p, cellW, 400) })
 	}, cellW, 400)
 	tt.Advance(time.Second)
 	shot(t, tt, "routes-cell-long-names")
@@ -35,8 +36,8 @@ func TestRouteNamesClearOfNodes(t *testing.T) {
 
 	// What each name needs on one line, laid out on its own.
 	natural := func(name string) float32 {
-		m := ui.NewTester(func(c *ui.Context) {
-			ui.Row(c).Children(func() { ui.Text(c, name).FontSize(12.5).FontWeight(600).NoWrap() })
+		m := ui.NewTester(func() {
+			ui.Row().Children(func() { ui.Text(name).Style(style.FontSize(12.5), style.FontWeight(600), style.NoWrap(true)) })
 		}, 600, 40)
 		r, _ := m.Find(name)
 		return r.W

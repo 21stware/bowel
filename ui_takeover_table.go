@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -17,15 +18,15 @@ import (
 )
 
 // takeoverTable is the rows.
-func (u *UI) takeoverTable(c *ui.Context, p *pal) {
+func (u *UI) takeoverTable(p *pal) {
 	t := u.snap.Takeover
 	// Android has no system proxy: taking over is its VPN, which TUN
 	// carries, and 接管's switch turns both (setTakeover); so the VPN
 	// stands where the system proxy would, and TUN has no switch.
 	if onAndroid {
-		u.phoneVPNSection(c, p)
+		u.phoneVPNSection(p)
 	} else {
-		u.wayRow(c, p, "sys", i18n.T("系统代理", "System proxy"), i18n.T("浏览器和大多数应用", "Browsers and most apps"), func() {
+		u.wayRow(p, "sys", i18n.T("系统代理", "System proxy"), i18n.T("浏览器和大多数应用", "Browsers and most apps"), func() {
 			status := i18n.T("未使用", "Not in use")
 			switch {
 			case u.pending("entry:sys"):
@@ -40,16 +41,18 @@ func (u *UI) takeoverTable(c *ui.Context, p *pal) {
 			case t.System.Status == "error":
 				status = i18n.T("接管失败 · ", "Takeover failed · ") + t.System.Detail
 			}
-			kv(c, p, [][2]string{{i18n.T("状态", "Status"), status}, {i18n.T("地址", "Address"), fmt.Sprintf("HTTP / HTTPS / SOCKS → 127.0.0.1:%d", t.Port)},
+			kv(p, [][2]string{{i18n.T("状态", "Status"), status}, {i18n.T("地址", "Address"), fmt.Sprintf("HTTP / HTTPS / SOCKS → 127.0.0.1:%d", t.Port)},
 				{i18n.T("自检", "Self-check"), i18n.T("每 2 秒确认系统代理仍指向 Bowel", "Checks every 2 seconds that the system proxy still points at Bowel")}, {i18n.T("不走代理", "Bypass"), strings.Join(t.Bypass, ", ")}})
 		}, func() {
 			on := t.On && t.System.Wanted
-			if toggle(c.Key("sys"), p, &on).Disabled(u.pending("entry:sys")).Changed() {
+			// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if toggle(p, &on).Disabled(u.pending("entry:sys")).Changed() {
 				u.do(func() error { return u.app.setSystemProxy(on) })
 			}
 		})
 	}
-	u.wayRow(c, p, "tun", "TUN", i18n.T("所有应用，包括不认系统代理的，比如 EA App", "All apps, including those that ignore the system proxy, such as EA App"), func() {
+	u.wayRow(p, "tun", "TUN", i18n.T("所有应用，包括不认系统代理的，比如 EA App", "All apps, including those that ignore the system proxy, such as EA App"), func() {
 		status := i18n.T("未使用", "Not in use")
 		switch {
 		case t.Tun.Asking:
@@ -75,50 +78,55 @@ func (u *UI) takeoverTable(c *ui.Context, p *pal) {
 		if tunAsks {
 			rows = append(rows, [2]string{i18n.T("授权", "Authorization"), tunAskNote()})
 		}
-		kv(c, p, rows)
+		kv(p, rows)
 	}, func() {
 		if onAndroid {
 			return
 		}
 		on := t.On && t.Tun.Wanted
-		if toggle(c.Key("tun"), p, &on).Disabled(u.pending("entry:tun")).Changed() {
+		// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		if toggle(p, &on).Disabled(u.pending("entry:tun")).Changed() {
 			u.do(func() error { return u.app.setTun(on) })
 		}
 	})
-	u.stunSection(c, p, t.On && t.Tun.Wanted)
-	section(c, p, i18n.T("本地端口", "Local port"), i18n.T("给手动配置的应用用", "For apps configured by hand"), func() {
+	u.stunSection(p, t.On && t.Tun.Wanted)
+	section(p, i18n.T("本地端口", "Local port"), i18n.T("给手动配置的应用用", "For apps configured by hand"), func() {
 		lan := i18n.T("不允许", "Not allowed")
 		if t.Lan {
 			lan = i18n.T("允许 · ", "Allowed · ") + t.LanAddr
 		}
-		kv(c, p, [][2]string{{i18n.T("混合端口", "Mixed port"), fmt.Sprintf(i18n.T("%d · HTTP 和 SOCKS5", "%d · HTTP and SOCKS5"), t.Port)}, {i18n.T("局域网", "LAN"), lan}})
+		kv(p, [][2]string{{i18n.T("混合端口", "Mixed port"), fmt.Sprintf(i18n.T("%d · HTTP 和 SOCKS5", "%d · HTTP and SOCKS5"), t.Port)}, {i18n.T("局域网", "LAN"), lan}})
 	}, func() {
 		on := t.Lan
-		if toggle(c.Key("lan"), p, &on).Changed() {
+		// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		if toggle(p, &on).Changed() {
 			u.do(func() error { return u.app.setLan(on) })
 		}
 	})
 	if !gatewaySupported() {
 		return
 	}
-	u.wayRow(c, p, "gateway", i18n.T("网关", "Gateway"), i18n.T("局域网里的其他设备，把这台 Mac 当网关", "Other devices on the LAN, through this Mac as their gateway"), func() {
+	u.wayRow(p, "gateway", i18n.T("网关", "Gateway"), i18n.T("局域网里的其他设备，把这台 Mac 当网关", "Other devices on the LAN, through this Mac as their gateway"), func() {
 		_, status := u.gatewayStatus(p)
 		rows := [][2]string{{i18n.T("状态", "Status"), status}}
 		if !t.Gateway.Wanted {
 			rows = append(rows, [2]string{i18n.T("作用", "What it does"), gatewayDesc()})
 		}
-		kv(c, p, rows)
+		kv(p, rows)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if u.gatewayShownOn() {
-			ui.Column(c).Gap(6).Margin(8, 0, 0, 0).Children(func() {
-				u.gwGuide(c, p)
+			ui.Column().Style(style.Gap(6), style.Margin(8, 0, 0, 0)).Children(func() {
+				u.gwGuide(p)
 				if t.Gateway.Firewall {
-					gatewayTip(c, p, p.warn, firewallTip())
+					gatewayTip(p, p.warn, firewallTip())
 				}
 			})
 		}
 	}, func() {
 		ask := u.gw.ask
-		u.gatewaySwitch(c, p, "gateway", u.toast)
+		u.gatewaySwitch(p, "gateway", u.toast)
 		if u.gw.ask != "" && ask == "" { // off while devices have their addresses here: ask in the dialog
 			u.gw.dialog, u.gw.askHere = true, true
 		}
@@ -127,17 +135,20 @@ func (u *UI) takeoverTable(c *ui.Context, p *pal) {
 
 // wayRow is a section whose title the board's word for the way lands
 // on as the cell opens.
-func (u *UI) wayRow(c *ui.Context, p *pal, id, title, sub string, content func(), control func()) {
-	ui.Row(c).Gap(18).Padding(14, 0).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).AlignItems(ui.Start).Children(func() {
-		ui.Column(c).Width(180).Gap(3).Children(func() {
-			u.share(c, entryMatch{id}, "entry:"+id, func(c *ui.Context) ui.Element {
-				return disp(ui.Text(c, title), p).FontSize(18).FontWeight(700).TextColor(p.ink).NoWrap()
-			}).AlignSelf(ui.Start)
+func (u *UI) wayRow(p *pal, id, title, sub string, content func(), control func()) {
+	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(style.Gap(18), style.Padding(14, 0), style.BorderColor(p.hair2), style.Align(style.Start), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Column().Style(style.Width(180), style.Gap(3)).Children(func() {
+			u.share(entryMatch{id}, "entry:"+id, func() ui.Element {
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				return disp(ui.Text(title), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
+			}).Style(style.AlignSelf(style.Start))
 			if sub != "" {
-				ui.Text(c, sub).FontSize(11.5).TextColor(p.mute)
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(sub).Style(style.FontSize(11.5), style.TextColor(p.mute))
 			}
 		})
-		ui.Column(c).Grow(1).Children(content)
+		ui.Column().Style(style.Grow(1)).Children(content)
 		if control != nil {
 			control()
 		}
@@ -148,9 +159,9 @@ func (u *UI) wayRow(c *ui.Context, p *pal, id, title, sub string, content func()
 // under TUN: it is TUN that brings the browsers' UDP to the core's rules,
 // so without it the switch can do nothing and is greyed out. It holds in
 // rule mode alone (core.blocksSTUN).
-func (u *UI) stunSection(c *ui.Context, p *pal, tun bool) {
+func (u *UI) stunSection(p *pal, tun bool) {
 	blocked := u.shownSettings().BlockSTUN
-	section(c, p, i18n.T("禁用 STUN", "Block STUN"), i18n.T("拦下网页用来探测出口地址的 STUN 请求", "Blocks the STUN requests pages use to probe your exit address"), func() {
+	section(p, i18n.T("禁用 STUN", "Block STUN"), i18n.T("拦下网页用来探测出口地址的 STUN 请求", "Blocks the STUN requests pages use to probe your exit address"), func() {
 		status := i18n.T("未使用", "Not in use")
 		switch {
 		case !tun:
@@ -158,12 +169,14 @@ func (u *UI) stunSection(c *ui.Context, p *pal, tun bool) {
 		case blocked:
 			status = i18n.T("生效中（仅规则模式）", "Active (rule mode only)")
 		}
-		kv(c, p, [][2]string{{i18n.T("状态", "Status"), status},
+		kv(p, [][2]string{{i18n.T("状态", "Status"), status},
 			{i18n.T("作用", "What it does"), i18n.T("拦常见的 STUN 域名和 UDP 端口，局域网、tailnet 除外；443 端口的 STUN 和 TCP 的 TURN 拦不到，当网关时只拦本机",
 				"Blocks the common STUN names and UDP ports, except on the LAN and tailnet. STUN on 443 and TURN over TCP get through; as a gateway, only this machine")}})
 	}, func() {
 		on := blocked
-		if toggle(c.Key("stun"), p, &on).Disabled(!tun).Label(i18n.T("禁用 STUN", "Block STUN")).Changed() {
+		// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		if toggle(p, &on).Disabled(!tun).Label(i18n.T("禁用 STUN", "Block STUN")).Changed() {
 			u.setOpt(func(s *settings.Settings) { s.BlockSTUN = on })
 		}
 	})

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -26,9 +27,9 @@ type modeIconMatch struct{ mode string }
 
 // modeIcon is a mode's mark, shared by the board's word and the card's
 // title as the word is, so the two fly together.
-func (u *UI) modeIcon(c *ui.Context, m string, size float32, col ui.Color) ui.Element {
-	return u.share(c, modeIconMatch{m}, "modeicon:"+m, func(c *ui.Context) ui.Element {
-		return ui.Icon(c, modeIcons[m]).Size(size, size).TextColor(col).Shrink(0).AccessHidden(true)
+func (u *UI) modeIcon(m string, size float32, col style.Color) ui.Element {
+	return u.share(modeIconMatch{m}, "modeicon:"+m, func() ui.Element {
+		return ui.Icon(modeIcons[m]).Size(size, size).Style(style.TextColor(col), style.NoShrink(true)).AccessHidden(true)
 	})
 }
 
@@ -55,7 +56,7 @@ func (u *UI) bothWays() bool {
 }
 
 // wayStatus is where a way stands: its dot, what to say and its color.
-func (u *UI) wayStatus(p *pal, id string) (ui.Color, string, ui.Color) {
+func (u *UI) wayStatus(p *pal, id string) (style.Color, string, style.Color) {
 	t := u.snap.Takeover
 	e := t.System
 	if id == "tun" {
@@ -103,19 +104,22 @@ func (u *UI) pickWay(id string) {
 
 // wayLine is the board's row under the modes: the two ways, the picked
 // one in ink, and where it stands. A press on the other picks it.
-func (u *UI) wayLine(c *ui.Context, p *pal) {
+func (u *UI) wayLine(p *pal) {
 	t := u.snap.Takeover
-	ui.Row(c.Key("ways")).Gap(12).Padding(6, 0).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).Gap(18).AlignItems(ui.Center).Shrink(0).Children(func() {
+	ui.Row().Key("ways").Style(style.Gap(12), style.Padding(6, 0), style.Align(style.Center)).Children(func() {
+		ui.Row().Style(style.Gap(18), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 			for _, id := range []string{"sys", "tun"} {
 				chosen := u.wayPicked(id)
 				busy := u.pending("entry:" + id)
-				b := ui.ButtonBase(c.Key(id)).Column().AlignItems(ui.Start).Label(wayWord(id)).OnClick(func() { u.pickWay(id) })
+				b := ui.ButtonBase().Key(id).Style(style.Direction(style.Vertical), style.Align(style.Start)).Label(wayWord(id)).OnClick(func() { u.pickWay(id) })
 				if p.brackets() {
+					// TODO(mygo 1.0): .Margin is an attribute now: put s.Margin(…) in the element's Style, given a signal or a function of the state
+					// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 					picked(b.Padding(3, 8).Margin(-3, -8), p, chosen)
 				}
 				b.Children(func() {
 					col := p.faint
+					// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 					switch {
 					case chosen && t.On:
 						col = p.ink
@@ -125,17 +129,19 @@ func (u *UI) wayLine(c *ui.Context, p *pal) {
 						col = p.mute
 					}
 					// The word flies to its card's title when the cell opens.
-					u.share(c, entryMatch{id}, "entry:"+id, func(c *ui.Context) ui.Element {
-						return shimmer(dispIn(ui.Text(c, wayWord(id)), p, col).FontSize(20).FontWeight(600).TextColor(col).NoWrap(), busy, p)
+					u.share(entryMatch{id}, "entry:"+id, func() ui.Element {
+						// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						return shimmer(dispIn(ui.Text(wayWord(id)), p, col).Style(style.FontSize(20), style.FontWeight(600), style.TextColor(col), style.NoWrap(true)), busy, p)
 					})
-					line := ui.Box(c).Height(2).Margin(3, 0, 0, 0).AlignSelf(ui.Stretch)
+					line := ui.Box().Style(style.Height(2), style.Margin(3, 0, 0, 0), style.AlignSelf(style.Stretch))
 					if chosen {
+						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 						line.Background(col)
 					}
 				})
 			}
 		})
-		ui.Spacer(c).MinWidth(0)
+		ui.Spacer().Style(style.MinWidth(0))
 		id := "sys"
 		if t.Tun.Wanted {
 			id = "tun"
@@ -144,9 +150,12 @@ func (u *UI) wayLine(c *ui.Context, p *pal) {
 		if u.bothWays() && t.On {
 			text = i18n.T("两个都开着 · 在设置里改", "Both are on · Change it in Settings")
 		}
-		ui.Row(c).Gap(6).Shrink(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(6, 6).Radius(p.r(3)).Background(dot).Shrink(0)
-			shimmer(ui.Text(c, text).FontSize(11.5).TextColor(tcol).Shrink(1).MinWidth(0).MaxLines(1).Ellipsis("…").Tooltip(text), u.pending("entry:"+id), p)
+		ui.Row().Style(style.Gap(6), style.Shrink(1), style.MinWidth(0), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .Radius(p.r(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Background(dot) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Size(6, 6).Style(style.Radius(p.r(3)), style.Background(dot), style.NoShrink(true))
+			// TODO(mygo 1.0): .TextColor(tcol) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			shimmer(ui.Text(text).Style(style.FontSize(11.5), style.TextColor(tcol), style.Shrink(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…")).Tooltip(text), u.pending("entry:"+id), p)
 		})
 	})
 }
@@ -159,12 +168,13 @@ func takeoverWord() string { return i18n.T("开发者配置", "Developer setup")
 // developer tools and where they download from, then what it leaves
 // alone, the developer networks. A press on a row opens the cell at its
 // section.
-func (u *UI) takeoverNormal(c *ui.Context, p *pal) {
+func (u *UI) takeoverNormal(p *pal) {
 	dashed := func() {
-		ui.Box(c).Height(1).Margin(3, 0).BorderStyle(ui.BorderDashed).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
+		// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Height(1), style.Margin(3, 0), style.BorderStyle(style.Dashed), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0))
 	}
 	openAt := func(key, sec string, body func()) {
-		ui.ButtonBase(c.Key(key)).Column().AlignItems(ui.Stretch).Justify(ui.Start).Cursor(ui.CursorPointer).OnClick(func() {
+		ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.Cursor(style.CursorPointer)).OnClick(func() {
 			u.home.x, u.home.sub, u.home.goSec = "takeover", "", sec
 			switch sec { // the list a row speaks of comes open
 			case "tools":
@@ -174,32 +184,32 @@ func (u *UI) takeoverNormal(c *ui.Context, p *pal) {
 			}
 		}).Children(body)
 	}
-	pad(c, 14).Children(func() {
-		cellKicker(c, p, "takeover", takeoverWord())
-		ui.Column(c).Margin(6, 0, 0, 0).Children(func() {
+	pad(14).Children(func() {
+		cellKicker(p, "takeover", takeoverWord())
+		ui.Column().Style(style.Margin(6, 0, 0, 0)).Children(func() {
 			if onAndroid {
 				// No system proxy on Android: taking over is the VPN, and
 				// TUN how it carries the traffic, as the phone's own 主控.
-				u.vpnTunRows(c, p)
+				u.vpnTunRows(p)
 			} else {
-				u.wayLine(c, p)
+				u.wayLine(p)
 			}
 			dashed()
-			openAt("lan-rows", "lan", func() { u.lanSwitches(c, p) })
+			openAt("lan-rows", "lan", func() { u.lanSwitches(p) })
 			dashed()
-			openAt("tools-row", "tools", func() { u.toolsRow(c, p) })
+			openAt("tools-row", "tools", func() { u.toolsRow(p) })
 			if len(u.snap.Sources) > 0 {
-				openAt("sources-row", "sources", func() { u.sourcesRow(c, p) })
+				openAt("sources-row", "sources", func() { u.sourcesRow(p) })
 			}
 			dashed()
-			openAt("dev-row", "dev", func() { u.devnetRow(c, p) })
+			openAt("dev-row", "dev", func() { u.devnetRow(p) })
 		})
 	})
 }
 
 // vpnTunRows is the way on an Android board: TUN, the VPN, which is what
 // 接管's switch turns on there (setTakeover), so with no switch of its own.
-func (u *UI) vpnTunRows(c *ui.Context, p *pal) {
+func (u *UI) vpnTunRows(p *pal) {
 	t := u.snap.Takeover
 	busy := u.pending("entry:tun") || u.pending("takeover")
 	status, active := u.tunStatus()
@@ -212,12 +222,12 @@ func (u *UI) vpnTunRows(c *ui.Context, p *pal) {
 	case t.Tun.Status == "error" && !busy:
 		dot = p.signal
 	}
-	u.sideSwitch(c, p, "tun", "TUN", t.On, busy, dot, status, func() {})
+	u.sideSwitch(p, "tun", "TUN", t.On, busy, dot, status, func() {})
 }
 
 // toolsRow is the developer tools on the board: how many aren't brought
 // onto the proxy, or that all are.
-func (u *UI) toolsRow(c *ui.Context, p *pal) {
+func (u *UI) toolsRow(p *pal) {
 	all := u.snap.Tools
 	n := len(toolsMissing(all))
 	dot, text := p.good, fmt.Sprintf(i18n.T("%d 个都已接入", "All %d on the proxy"), len(all))
@@ -227,30 +237,30 @@ func (u *UI) toolsRow(c *ui.Context, p *pal) {
 	case n > 0:
 		dot, text = p.warn, fmt.Sprintf(i18n.T("%d 个未接入流量", "%d not on the proxy"), n)
 	}
-	u.sideSwitch(c, p, "tools", i18n.T("开发工具", "Dev tools"), n < len(all), false, dot, text, func() { rowChevron(c, p) })
+	u.sideSwitch(p, "tools", i18n.T("开发工具", "Dev tools"), n < len(all), false, dot, text, func() { rowChevron(p) })
 }
 
 // rowChevron is the mark of a row that opens rather than switches: as
 // wide as a switch, so that the rows' states end in one line, and on the
 // line of the state it follows.
-func rowChevron(c *ui.Context, p *pal) {
-	ui.Row(c).Size(36, 20).Margin(10, 0, 0, 0).Justify(ui.End).AlignItems(ui.Center).Children(func() { chevronRight(c, p.ink2) })
+func rowChevron(p *pal) {
+	ui.Row().Size(36, 20).Style(style.Margin(10, 0, 0, 0), style.Justify(style.End), style.Align(style.Center)).Children(func() { chevronRight(p.ink2) })
 }
 
 // sourcesRow is where the tools download from, on the board: how many
 // can't be reached, or that all can.
-func (u *UI) sourcesRow(c *ui.Context, p *pal) {
+func (u *UI) sourcesRow(p *pal) {
 	down := sourcesDown(u.snap.Sources)
 	dot, text := p.good, fmt.Sprintf(i18n.T("%d 个都能连上", "All %d reachable"), len(u.snap.Sources))
 	if len(down) > 0 {
 		dot, text = p.warn, sourcesLine(down)
 	}
-	u.sideSwitch(c, p, "sources", i18n.T("下载源", "Sources"), true, false, dot, text, func() { rowChevron(c, p) })
+	u.sideSwitch(p, "sources", i18n.T("下载源", "Sources"), true, false, dot, text, func() { rowChevron(p) })
 }
 
 // devnetRow is the developer networks on the board, as 局域网's row: kept
 // direct or not, how Tailscale is, and the switch.
-func (u *UI) devnetRow(c *ui.Context, p *pal) {
+func (u *UI) devnetRow(p *pal) {
 	on := !u.shownSettings().DevOff
 	dot, text := p.faint, u.devnetState()
 	if on {
@@ -258,10 +268,10 @@ func (u *UI) devnetRow(c *ui.Context, p *pal) {
 		f := u.devnetFacts()[0]
 		text += " · " + f[0] + " " + f[1]
 	}
-	u.sideSwitch(c, p, "devnet", devnetWord(), on, false, dot, text, func() { u.devnetSwitch(c, p) })
+	u.sideSwitch(p, "devnet", devnetWord(), on, false, dot, text, func() { u.devnetSwitch(p) })
 }
 
-func (u *UI) takeoverCompact(c *ui.Context, p *pal, v string) {
+func (u *UI) takeoverCompact(p *pal, v string) {
 	word := i18n.T("未接管", "Not taken over")
 	if names := u.entryNames(); len(names) > 0 {
 		word = strings.Join(names, " + ")
@@ -278,52 +288,58 @@ func (u *UI) takeoverCompact(c *ui.Context, p *pal, v string) {
 	if len(more) > 0 {
 		sub = i18n.T("共享给 ", "Shared with ") + strings.Join(more, " · ")
 	}
-	u.compact(c, p, v, "takeover", takeoverWord(), func(size float32) {
-		disp(ui.Text(c, word), p).FontSize(size).FontWeight(600).TextColor(p.ink).NoWrap()
+	u.compact(p, v, "takeover", takeoverWord(), func(size float32) {
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		disp(ui.Text(word), p).Style(style.FontSize(size), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 	}, sub, nil)
 }
 
 // takeoverExpanded is the cell open, one page: the ways as cards with
 // TUN's options, sharing with the LAN, the developer tools brought onto
 // the proxy, the networks kept off it, and where the tools download from.
-func (u *UI) takeoverExpanded(c *ui.Context, p *pal) {
+func (u *UI) takeoverExpanded(p *pal) {
+	c := ui.Current()
 	h := &u.home
-	u.detailHead(c, p, "takeover", takeoverWord(), func() {
-		detailTitle(c, p, i18n.T("接管、共享与开发工具", "Takeover, sharing and dev tools"))
+	u.detailHead(p, "takeover", takeoverWord(), func() {
+		detailTitle(p, i18n.T("接管、共享与开发工具", "Takeover, sharing and dev tools"))
 	}, func() {
 		on := u.snap.Takeover.On
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, i18n.T("接管", "Takeover")).FontSize(12.5).FontWeight(600).TextColor(p.ink)
-			if toggle(c.Key("master"), p, &on).Label(i18n.T("接管", "Take over")).Disabled(u.pending("takeover")).Changed() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("接管", "Takeover")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
+			// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if toggle(p, &on).Label(i18n.T("接管", "Take over")).Disabled(u.pending("takeover")).Changed() {
 				u.do(func() error { return u.app.setTakeover(on) })
 			}
 		})
 	})
 	// sec is a section, brought into view when the board asked for it.
 	sec := func(id string, body func()) {
-		e := ui.Column(c.Key("sec-" + id))
+		e := ui.Column().Key("sec-" + id)
 		if h.goSec == id && e.LayoutBounds().H > 0 {
 			h.goSec = ""
-			e.ScrollIntoView(ui.ScrollIntoViewOptions{Block: ui.ScrollStart, Animation: &ui.Smooth})
+			e.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Start, Animation: &ui.Smooth})
 		} else if h.goSec == id {
+			// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 			c.Invalidate() // laid out on the next frame: go there then
 		}
 		e.Children(body)
 	}
-	scrollShares(ui.Scroll(c.Key("takeover-x")).Grow(1).Padding(14, paneX, 18, paneX), func() {
+	scrollShares(ui.ScrollView().Key("takeover-x").Style(style.Grow(1), style.Padding(14, paneX, 18, paneX)), func() {
 		// The ways, each with its own switch; 局域网 is the local port's
 		// row, so the board's row opens here too.
 		sec("ways", func() {
 			if h.goSec == "lan" {
 				h.goSec = "ways"
 			}
-			u.takeoverTable(c, p)
+			u.takeoverTable(p)
 		})
-		sec("tools", func() { u.toolsSection(c, p) })
+		sec("tools", func() { u.toolsSection(p) })
 		sec("dev", func() {
-			kicker(c, p, i18n.T("不走代理的网络", "Kept off the proxy")).Margin(22, 0, 0, 0)
-			u.devnetSection(c, p, u.shownSettings())
+			kicker(p, i18n.T("不走代理的网络", "Kept off the proxy")).Style(style.Margin(22, 0, 0, 0))
+			u.devnetSection(p, u.shownSettings())
 		})
-		sec("sources", func() { u.sourcesSection(c, p) })
+		sec("sources", func() { u.sourcesSection(p) })
 	})
 }

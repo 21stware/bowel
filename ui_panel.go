@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -44,6 +45,7 @@ const (
 // the main thread after the window's Update that changed the state.
 func (u *UI) panelRedraw() {
 	if fl := u.panel.win.Load(); fl != nil {
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		fl.Invalidate()
 	}
 }
@@ -67,40 +69,46 @@ func (u *UI) panelShow(apply func()) {
 	u.app.showWindow()
 }
 
-func panelTheme(c *ui.Context, p *pal) { applyTheme(c, p, true) }
+func panelTheme(p *pal) { applyTheme(p, true) }
 
-func (u *UI) panelView(c *ui.Context) {
+func (u *UI) panelView() {
+	c := ui.Current()
 	defer u.watch("panel")()
 	c.DisableAnimations() // switches and hovers land at once
 	useLook(u.shownSettings())
-	p := palette(c)
-	panelTheme(c, p)
+	p := palette()
+	panelTheme(p)
+	// TODO(mygo 1.0): c.OnShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown; for the keys while the focus is inside an element, el.OnShortcut(mods, key, fn)
 	c.OnShortcut(ui.Cmd, ui.KeyO, func() { u.panelShow(nil) })
 	c.OnShortcut(ui.Cmd, ui.KeyQ, u.askQuit)
-	c.Root().Background(ui.Transparent)
+	c.Root().Style(style.Background(style.Transparent))
 	// The flyout's CornerRadius cuts it and its Shadow outlines it: no border here.
-	ui.Column(c).Width(panelWidth).Radius(p.r(12)).Background(p.paper).Padding(0, 0, 6, 0).Children(func() {
-		u.panelHead(c, p)
-		u.panelIssue(c, p)
-		u.panelUpdate(c, p)
-		u.panelSpeed(c, p)
-		panelRule(c, p)
-		u.panelNodes(c, p)
-		panelRule(c, p)
-		u.panelMode(c, p)
-		panelRule(c, p)
-		u.panelCopyProxy(c, p)
-		panelCmd(c, p, "open", i18n.T("打开 Bowel", "Open Bowel"), shortcutLabel("O")).OnClick(func() { u.panelShow(nil) })
-		panelCmd(c, p, "quit", i18n.T("退出 Bowel", "Quit Bowel"), shortcutLabel("Q")).OnClick(u.askQuit)
+	// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Width(panelWidth), style.Radius(p.r(12)), style.Background(p.paper), style.Padding(0, 0, 6, 0)).Children(func() {
+		u.panelHead(p)
+		u.panelIssue(p)
+		u.panelUpdate(p)
+		u.panelSpeed(p)
+		panelRule(p)
+		u.panelNodes(p)
+		panelRule(p)
+		u.panelMode(p)
+		panelRule(p)
+		u.panelCopyProxy(p)
+		panelCmd(p, "open", i18n.T("打开 Bowel", "Open Bowel"), shortcutLabel("O")).OnClick(func() { u.panelShow(nil) })
+		panelCmd(p, "quit", i18n.T("退出 Bowel", "Quit Bowel"), shortcutLabel("Q")).OnClick(u.askQuit)
 	})
 }
 
 // panelHead: the state, the mode when it is not the usual one, and the
 // one switch.
-func (u *UI) panelHead(c *ui.Context, p *pal) {
+func (u *UI) panelHead(p *pal) {
 	s := u.snap
-	ui.Row(c).Padding(14, 16, 12, 16).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Box(c).Size(8, 8).Radius(p.r(4)).Background(u.stateColor(p))
+	ui.Row().Style(style.Padding(14, 16, 12, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
+		// TODO(mygo 1.0): .Radius(p.r(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Background(u.stateColor(p)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Size(8, 8).Style(style.Radius(p.r(4)), style.Background(u.stateColor(p)))
 		word := stateWord(s.State, s.Issue)
 		if !s.Takeover.On {
 			word = stateName(StateOff)
@@ -108,20 +116,25 @@ func (u *UI) panelHead(c *ui.Context, p *pal) {
 		// While the switch applies, and while the core it started comes up,
 		// the word shimmers.
 		starting := u.pending("takeover") || (s.Takeover.On && s.Core.State == "starting")
-		shimmer(disp(ui.Text(c, word), p).FontSize(textTitle).FontWeight(700).LetterSpacing(-.3).TextColor(p.ink), starting, p)
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		shimmer(disp(ui.Text(word), p).Style(style.FontSize(textTitle), style.FontWeight(700), style.LetterSpacing(-.3), style.TextColor(p.ink)), starting, p)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if s.Takeover.On && s.Mode != "rule" {
-			ui.Text(c, "· "+panelModeName(s.Mode)).FontSize(12).FontWeight(500).TextColor(p.mute)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("· "+panelModeName(s.Mode)).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.mute))
 		}
-		ui.Spacer(c)
+		ui.Spacer()
 		on := s.Takeover.On
-		if bigToggle(c.Key("takeover"), p, &on).Label(i18n.T("接管", "Takeover")).Disabled(u.pending("takeover")).Changed() {
+		// TODO(mygo 1.0): bigToggle no longer takes a context: give the key to the element it makes with .Key
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+		if bigToggle(p, &on).Label(i18n.T("接管", "Takeover")).Disabled(u.pending("takeover")).Changed() {
 			u.do(func() error { return u.app.setTakeover(on) })
 		}
 	})
 }
 
 // panelIssue is the news line, with its action.
-func (u *UI) panelIssue(c *ui.Context, p *pal) {
+func (u *UI) panelIssue(p *pal) {
 	is := u.snap.Issue
 	if is == nil || !u.snap.Takeover.On {
 		return
@@ -130,10 +143,15 @@ func (u *UI) panelIssue(c *ui.Context, p *pal) {
 	if is.Level == "error" {
 		col = p.signal
 	}
-	ui.Row(c.Key("issue")).Margin(0, 10, 10, 10).Padding(8, 10).Radius(p.r(8)).Background(col.Alpha(.11)).Gap(10).AlignItems(ui.Start).
+	// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(col.Alpha(.11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("issue").Style(style.Margin(0, 10, 10, 10), style.Padding(8, 10), style.Radius(p.r(8)), style.Background(col.Alpha(.11)), style.Gap(10), style.Align(style.Start)).
 		Children(func() {
-			ui.Box(c).Size(3, 14).Radius(p.r(2)).Background(col).Margin(1, 0, 0, 0)
-			ui.Text(c, is.Text).FontSize(12).TextColor(p.ink).Grow(1).Basis(0)
+			// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Size(3, 14).Style(style.Radius(p.r(2)), style.Background(col), style.Margin(1, 0, 0, 0))
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(is.Text).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1), style.Basis(0))
 			if is.Action == "" {
 				return
 			}
@@ -141,8 +159,9 @@ func (u *UI) panelIssue(c *ui.Context, p *pal) {
 			if is.Action == "retake" && u.pending("retake") {
 				label, tc = i18n.T("正在重新接管…", "Retaking…"), p.mute
 			}
-			ui.ButtonBase(c.Key("act")).Label(is.Label).OnClick(func() { u.panelIssueAction(is.Action) }).Children(func() {
-				ui.Text(c, label).FontSize(12).FontWeight(650).Underline().NoWrap().TextColor(tc)
+			ui.ButtonBase().Key("act").Label(is.Label).OnClick(func() { u.panelIssueAction(is.Action) }).Children(func() {
+				// TODO(mygo 1.0): .TextColor(tc) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(label).Style(style.FontSize(12), style.FontWeight(650), style.Underline(true), style.NoWrap(true), style.TextColor(tc))
 			})
 		})
 }
@@ -173,40 +192,46 @@ func (u *UI) panelIssueAction(action string) {
 }
 
 // panelSpeed: live down and up, and today's total.
-func (u *UI) panelSpeed(c *ui.Context, p *pal) {
+func (u *UI) panelSpeed(p *pal) {
 	// Not taken over, the rates still show while there is traffic to tell
 	// of: an app pointed at the port passes it either way.
 	if !u.snap.Takeover.On && !u.trafficSeen() {
 		return
 	}
 	t := u.tick
-	ui.Row(c).Padding(0, 16, 12, 16).Gap(14).AlignItems(ui.Baseline).Children(func() {
+	ui.Row().Style(style.Padding(0, 16, 12, 16), style.Gap(14), style.Align(style.Baseline)).Children(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, r := range []struct {
 			arrow string
 			v     int64
 		}{{"↓", t.Down}, {"↑", t.Up}} {
 			v, unit := splitRate(r.v)
-			ui.RichText(c, ui.Span{Text: r.arrow + " ", Size: 12, Color: p.mute},
-				ui.Span{Text: v, Size: 13, Weight: 600, Color: p.ink},
-				ui.Span{Text: " " + unit, Size: 11, Color: p.mute}).FontFeatures("tnum")
+			ui.RichText(func() {
+				ui.Text(r.arrow+" ").Style(style.FontSize(12), style.TextColor(p.mute))
+				ui.Text(v).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink))
+				ui.Text(" "+unit).Style(style.FontSize(11), style.TextColor(p.mute))
+			}).Style(style.FontFeatures("tnum"))
 		}
-		ui.Spacer(c)
-		ui.Text(c, i18n.T("今日 ", "Today ")+fmtBytes(t.TodayDown+t.TodayUp)).FontSize(11.5).FontFeatures("tnum").TextColor(p.mute)
+		ui.Spacer()
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("今日 ", "Today ")+fmtBytes(t.TodayDown+t.TodayUp)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute))
 	})
 }
 
 // panelNodes: the default exit's nodes, listed right in the panel:
 // automatic, the fastest ones, and the way to all of them. Global mode
 // points at the same group, so the list serves rule and global alike.
-func (u *UI) panelNodes(c *ui.Context, p *pal) {
+func (u *UI) panelNodes(p *pal) {
 	s := u.snap
 	r := u.route("default")
-	ui.Column(c).Padding(8, 6, 6, 6).Children(func() {
-		ui.Row(c).Margin(0, 10, 4, 10).AlignItems(ui.Baseline).Children(func() {
-			kicker(c, p, i18n.T("节点", "Node"))
-			ui.Spacer(c)
+	ui.Column().Style(style.Padding(8, 6, 6, 6)).Children(func() {
+		ui.Row().Style(style.Margin(0, 10, 4, 10), style.Align(style.Baseline)).Children(func() {
+			kicker(p, i18n.T("节点", "Node"))
+			ui.Spacer()
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if u.pending("node:default") {
-				ui.Text(c, i18n.T("切换中…", "Switching…")).FontSize(11).TextColor(p.mute)
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("切换中…", "Switching…")).Style(style.FontSize(11), style.TextColor(p.mute))
 			}
 		})
 		// Not taken over, the nodes are listed while traffic is observed: an
@@ -228,23 +253,28 @@ func (u *UI) panelNodes(c *ui.Context, p *pal) {
 			note = i18n.T("直接连接", "Direct connection")
 		}
 		if note != "" {
-			ui.Text(c, note).FontSize(12.5).TextColor(p.mute).Margin(2, 10, 4, 10)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(note).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
 			return
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if seen {
-			ui.Text(c, i18n.T("只有代理指向 Bowel 端口的应用经过 Bowel", "Only apps pointed at Bowel’s port go through it")).FontSize(11.5).TextColor(p.mute).Margin(2, 10, 4, 10)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("只有代理指向 Bowel 端口的应用经过 Bowel", "Only apps pointed at Bowel’s port go through it")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
 		}
-		u.panelNodeList(c, p, r)
+		u.panelNodeList(p, r)
 	})
 }
 
-func (u *UI) panelNodeList(c *ui.Context, p *pal, r RouteView) {
+func (u *UI) panelNodeList(p *pal, r RouteView) {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if g, ok := u.importedGroup(r); ok {
 		if !g.Selectable {
-			ui.Text(c, u.groupNowWord(g)+i18n.T(" · 由内核自己选择", " · the core chooses by itself")).FontSize(12.5).TextColor(p.mute).Margin(2, 10, 4, 10)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(u.groupNowWord(g)+i18n.T(" · 由内核自己选择", " · the core chooses by itself")).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
 			return
 		}
-		ui.Column(c).Children(func() { u.groupMembers(c, p, g) })
+		ui.Column().Children(func() { u.groupMembers(p, g) })
 		return
 	}
 	choose := func(node string) {
@@ -252,9 +282,11 @@ func (u *UI) panelNodeList(c *ui.Context, p *pal, r RouteView) {
 			u.do(func() error { return u.app.selectNode(r.ID, node) })
 		}
 	}
-	panelNodeRow(c, p, "auto", r.Auto, func() {
-		ui.Text(c, i18n.T("自动", "Auto")).FontSize(12.5).FontWeight(600).TextColor(p.ink)
-		ui.Text(c, i18n.T("最快 + 故障转移", "Fastest + failover")).FontSize(11).TextColor(p.mute).Grow(1)
+	panelNodeRow(p, "auto", r.Auto, func() {
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("自动", "Auto")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("最快 + 故障转移", "Fastest + failover")).Style(style.FontSize(11), style.TextColor(p.mute), style.Grow(1))
 	}).OnClick(func() {
 		if !r.Auto {
 			choose("")
@@ -268,21 +300,25 @@ func (u *UI) panelNodeList(c *ui.Context, p *pal, r RouteView) {
 	if len(nodes) > panelNodes {
 		nodes = nodes[:panelNodes]
 	}
+	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for _, n := range nodes {
 		name := n.Name
 		u.see(name, r.Main.URL)
 		chosen := !r.Auto && r.Node == name
-		panelNodeRow(c, p, name, chosen, func() {
-			flagged(c, p, n, 12.5, func() {
-				ui.Text(c, n.Display).FontSize(12.5).TextColor(p.ink).MaxLines(1).Grow(1).Basis(0)
-			}).Grow(1).Basis(0)
+		panelNodeRow(p, name, chosen, func() {
+			flagged(p, n, 12.5, func() {
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(n.Display).Style(style.FontSize(12.5), style.TextColor(p.ink), style.MaxLines(1), style.Grow(1), style.Basis(0))
+			}).Style(style.Grow(1), style.Basis(0))
 			if r.Auto && r.Node == name {
-				ui.Text(c, i18n.T("当前", "Current")).FontSize(10.5).FontWeight(600).TextColor(p.mute)
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("当前", "Current")).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(p.mute))
 			}
 			if p.timedOut(n.Delay, n.Tested) {
-				failTag(c, p, fmtDelay(n), 10.5)
+				failTag(p, fmtDelay(n), 10.5)
 			} else {
-				ui.Text(c, fmtDelay(n)).FontSize(11.5).FontFeatures("tnum").TextColor(delayColor(p, n.Delay, n.Tested))
+				// TODO(mygo 1.0): .TextColor(delayColor(p, n.Delay, n.Tested)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(fmtDelay(n)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(delayColor(p, n.Delay, n.Tested)))
 			}
 		}).OnClick(func() {
 			if !chosen {
@@ -290,9 +326,11 @@ func (u *UI) panelNodeList(c *ui.Context, p *pal, r RouteView) {
 			}
 		})
 	}
-	panelNodeRow(c, p, "all", false, func() {
-		ui.Text(c, i18n.T("全部节点…", "All nodes…")).FontSize(12.5).TextColor(p.ink2).Grow(1)
-		ui.Text(c, fmt.Sprintf(i18n.T("%d 个", "%d"), len(u.snap.Nodes))).FontSize(11.5).FontFeatures("tnum").TextColor(p.mute)
+	panelNodeRow(p, "all", false, func() {
+		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("全部节点…", "All nodes…")).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.Grow(1))
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Textf(i18n.T("%d 个", "%d"), len(u.snap.Nodes)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute))
 	}).OnClick(func() {
 		u.panelShow(func() {
 			u.page = "home"
@@ -301,9 +339,12 @@ func (u *UI) panelNodeList(c *ui.Context, p *pal, r RouteView) {
 	})
 }
 
-func panelNodeRow(c *ui.Context, p *pal, key string, checked bool, content func()) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Row().Gap(8).Padding(5, 10, 5, 6).Radius(p.r(6)).AlignItems(ui.Center)
+func panelNodeRow(p *pal, key string, checked bool, content func()) ui.Element {
+	// TODO(mygo 1.0): .Radius(p.r(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Gap(8), style.Padding(5, 10, 5, 6), style.Radius(p.r(6)), style.Align(style.Center))
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hair2)
 	}
 	return b.Children(func() {
@@ -311,7 +352,8 @@ func panelNodeRow(c *ui.Context, p *pal, key string, checked bool, content func(
 		if checked {
 			mark = "✓"
 		}
-		ui.Text(c, mark).FontSize(11.5).FontWeight(700).TextColor(p.ink).Width(12)
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(mark).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.ink), style.Width(12))
 		content()
 	})
 }
@@ -334,16 +376,18 @@ func panelModeName(m string) string {
 }
 
 // panelMode: the three modes in one segmented control.
-func (u *UI) panelMode(c *ui.Context, p *pal) {
+func (u *UI) panelMode(p *pal) {
 	s := u.snap
-	ui.Row(c).Padding(10, 16).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, i18n.T("模式", "Mode")).FontSize(12.5).FontWeight(500).TextColor(p.ink2)
-		ui.Spacer(c)
-		segTrack(ui.Row(c), p, ctlS).Children(func() {
+	ui.Row().Style(style.Padding(10, 16), style.Align(style.Center)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("模式", "Mode")).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(p.ink2))
+		ui.Spacer()
+		segTrack(ui.Row(), p, ctlS).Children(func() {
 			for _, m := range []string{"rule", "global", "direct"} {
 				on := s.Mode == m
-				b := ui.ButtonBase(c.Key("mode-" + m)).Label(panelModeName(m))
+				b := ui.ButtonBase().Key("mode-" + m).Label(panelModeName(m))
 				col, w := segItem(b, p, on)
+				// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 				b.Padding(0, 12).OnClick(func() {
 					if !on && u.app != nil {
 						u.do(func() error { return u.app.setMode(m) })
@@ -352,7 +396,7 @@ func (u *UI) panelMode(c *ui.Context, p *pal) {
 					if on && u.pending("mode") {
 						col = p.mute
 					}
-					ctlWord(c, p, panelModeWord(m), col, w)
+					ctlWord(p, panelModeWord(m), col, w)
 				})
 			}
 		})
@@ -360,30 +404,37 @@ func (u *UI) panelMode(c *ui.Context, p *pal) {
 }
 
 // panelCmd is a command row at the bottom, with its shortcut.
-func panelCmd(c *ui.Context, p *pal, key, label, kbd string) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Row().Padding(6, 10).Margin(0, 6).Radius(p.r(7)).AlignItems(ui.Center).Label(label)
+func panelCmd(p *pal, key, label, kbd string) ui.Element {
+	// TODO(mygo 1.0): .Radius(p.r(7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Padding(6, 10), style.Margin(0, 6), style.Radius(p.r(7)), style.Align(style.Center)).Label(label)
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hair2)
 	}
 	return b.Children(func() {
-		ui.Text(c, label).FontSize(13).TextColor(p.ink).Grow(1)
-		ui.Text(c, kbd).FontSize(12).TextColor(p.mute)
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(label).Style(style.FontSize(13), style.TextColor(p.ink), style.Grow(1))
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(kbd).Style(style.FontSize(12), style.TextColor(p.mute))
 	})
 }
 
 // panelCopyProxy copies the command that puts a terminal window on the
 // proxy. The panel stays open, so the row itself says it is done.
-func (u *UI) panelCopyProxy(c *ui.Context, p *pal) {
+func (u *UI) panelCopyProxy(p *pal) {
+	c := ui.Current()
 	label := i18n.T("复制终端代理命令", "Copy terminal proxy command")
 	if c.Now().Sub(u.panelCopied) < 2*time.Second {
 		label = i18n.T("已复制", "Copied")
 	}
-	panelCmd(c, p, "copy-proxy", label, "").OnClick(func() {
+	panelCmd(p, "copy-proxy", label, "").OnClick(func() {
 		c.WriteClipboard(u.snap.Dev.Exports)
 		u.panelCopied = c.Now()
 	})
 }
 
-func panelRule(c *ui.Context, p *pal) {
-	ui.Box(c).Height(1).Margin(4, 16).Background(p.hair2)
+func panelRule(p *pal) {
+	// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(style.Height(1), style.Margin(4, 16), style.Background(p.hair2))
 }

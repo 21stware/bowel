@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -41,6 +42,7 @@ var actLevels = []struct{ id, zh, en, tag string }{
 	{"", "全部", "All", ""}, {"debug", "调试", "Debug", "DBG"}, {"info", "信息", "Info", "INFO"}, {"warning", "警告", "Warning", "WARN"}, {"error", "错误", "Error", "ERR"},
 }
 
+// TODO(mygo 1.0): ui.ListState is gone: List takes items, a key and a row function; selection is a *ui.Signal[K] or a *ui.Set[K]
 type activityUI struct {
 	logTab bool // the logs tab, else connections
 	devTab bool // the devices tab: who uses the gateway
@@ -480,35 +482,39 @@ func (u *UI) actRouteName(c Conn) string {
 
 // ---- The page ----
 
-func (u *UI) activityPage(c *ui.Context, p *pal) {
+func (u *UI) activityPage(p *pal) {
+	c := ui.Current()
 	a := &u.act
 	a.poll(u)
 	if a.logTab {
 		a.errSeen = a.lastSeq // the errors on the screen are seen
 	}
-	if a.phone = onPhone(c); a.phone {
-		u.actPhonePage(c, p) // ui_activity_phone.go
+	if a.phone = onPhone(); a.phone {
+		u.actPhonePage(p) // ui_activity_phone.go
 		return
 	}
 	// Escape closes an open connection's detail; with none open it puts
 	// the window away (view). An open popover of the filter closes first.
 	if a.open != "" && !a.pop {
+		// TODO(mygo 1.0): c.OnWindowShortcut is gone: ui.Shortcut(mods, key, fn), for as long as the component is shown
 		c.OnWindowShortcut(0, ui.KeyEscape, func() { a.open = "" })
 	}
-	ui.Column(c).Fill().Children(func() {
-		u.actHead(c, p)
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+		u.actHead(p)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if u.tick.AppsUnknown {
-			ui.Text(c, appsUnknownNote()).FontSize(12).TextColor(p.signal).Padding(10, 26, 0, 26)
+			// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(appsUnknownNote()).Style(style.FontSize(12), style.TextColor(p.signal), style.Padding(10, 26, 0, 26))
 		}
 		if a.devTab {
-			u.actDevBar(c, p)
-			u.actDevList(c, p)
+			u.actDevBar(p)
+			u.actDevList(p)
 		} else if a.logTab {
-			u.actLogBar(c, p)
-			u.actLogList(c, p)
+			u.actLogBar(p)
+			u.actLogList(p)
 		} else {
-			u.actFilterBar(c, p)
-			u.actTable(c, p)
+			u.actFilterBar(p)
+			u.actTable(p)
 		}
 	})
 }
@@ -533,7 +539,7 @@ func (a *activityUI) showErrors() {
 
 // actHead is the page's head: the three sources, each a word, side by
 // side; and on the right the traffic, the errors not yet seen, and 实时.
-func (u *UI) actHead(c *ui.Context, p *pal) {
+func (u *UI) actHead(p *pal) {
 	a := &u.act
 	on := 0
 	for _, d := range u.snap.Devices {
@@ -550,75 +556,91 @@ func (u *UI) actHead(c *ui.Context, p *pal) {
 	if gatewaySupported() {
 		lenses = append(lenses, lens{"devices", i18n.T("设备", "Devices"), fmt.Sprintf("%d / %d", on, len(u.snap.Devices)), false, true})
 	}
-	ui.Row(c).Gap(28).Padding(14, 26, 0, 26).AlignItems(ui.End).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
+	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(style.Gap(28), style.Padding(14, 26, 0, 26), style.Align(style.End), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		for _, l := range lenses {
 			sel := a.logTab == l.logs && a.devTab == l.devs
-			b := ui.ButtonBase(c.Key(l.key)).Row().Gap(8).AlignItems(ui.Baseline).Padding(0, 0, 10, 0).Margin(0, 0, -1, 0).
-				BorderWidth(0, 0, 3, 0).BorderColor(ui.Color{}).Label(l.label).OnClick(func() { a.logTab, a.devTab, a.pop = l.logs, l.devs, false })
+			b := ui.ButtonBase().Key(l.key).Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Baseline), style.Padding(0, 0, 10, 0), style.Margin(0, 0, -1, 0), style.BorderColor(style.Transparent), style.BorderWidth(0, 0, 3, 0)).Label(l.label).OnClick(func() { a.logTab, a.devTab, a.pop = l.logs, l.devs, false })
 			col := p.mute
+			// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 			switch {
 			case sel:
+				// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
 				b.BorderColor(p.ink)
 				col = p.ink
 			case b.Hovered():
 				col = p.ink2
 			}
 			b.Children(func() {
-				dispIn(ui.Text(c, l.label), p, col).FontSize(24).FontWeight(700).LetterSpacing(-.3).TextColor(col).NoWrap()
+				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				dispIn(ui.Text(l.label), p, col).Style(style.FontSize(24), style.FontWeight(700), style.LetterSpacing(-.3), style.TextColor(col), style.NoWrap(true))
 				if l.count != "" {
-					ui.Text(c, l.count).FontSize(12.5).FontWeight(600).FontFeatures("tnum").TextColor(p.mute).NoWrap()
+					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(l.count).Style(style.FontSize(12.5), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true))
 				}
 			})
 		}
-		ui.Spacer(c)
-		ui.Row(c).Gap(14).Padding(0, 0, 12, 0).AlignItems(ui.Center).Shrink(1).MinWidth(0).Children(func() {
+		ui.Spacer()
+		ui.Row().Style(style.Gap(14), style.Padding(0, 0, 12, 0), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.devTab {
-				ui.Text(c, fmt.Sprintf(i18n.T("%d 台设备在线", "%d devices online"), on)).FontSize(12).FontWeight(600).TextColor(p.ink2).NoWrap().Shrink(0)
+				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Textf(i18n.T("%d 台设备在线", "%d devices online"), on).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
 			}
 			sub := fmt.Sprintf(i18n.T("↓ %s · ↑ %s · 今日 %s", "↓ %s · ↑ %s · Today %s"), fmtRate(u.tick.Down), fmtRate(u.tick.Up), fmtBytes(u.tick.TodayDown+u.tick.TodayUp))
-			ui.Text(c, sub).FontSize(11.5).FontFeatures("tnum").TextColor(p.faint).SingleLine().Shrink(1).MinWidth(0).Ellipsis("…")
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(sub).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if n := a.newErrors(); n > 0 && !a.logTab {
 				label := fmt.Sprintf(i18n.T("%d 条错误日志", "%d error logs"), n)
-				e := ui.ButtonBase(c.Key("errors")).Row().Gap(6).AlignItems(ui.Center).Shrink(0).Label(label).
+				e := ui.ButtonBase().Key("errors").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Label(label).
 					Tooltip(i18n.T("打开日志，只看错误", "Open the log, errors only")).OnClick(a.showErrors)
 				e.Children(func() {
-					ui.Box(c).Size(6, 6).Radius(p.r(3)).Background(p.signal)
-					ui.Text(c, label).FontSize(12).FontWeight(600).Underline().TextColor(p.signal).NoWrap()
+					// TODO(mygo 1.0): .Radius(p.r(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Background(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Size(6, 6).Style(style.Radius(p.r(3)), style.Background(p.signal))
+					// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(label).Style(style.FontSize(12), style.FontWeight(600), style.Underline(true), style.TextColor(p.signal), style.NoWrap(true))
 				})
 			}
-			u.actLive(c, p)
+			u.actLive(p)
 		})
 	})
 }
 
 // actLive is the 实时 / 已暂停 mark and the button that toggles it.
-func (u *UI) actLive(c *ui.Context, p *pal) {
+func (u *UI) actLive(p *pal) {
 	a := &u.act
 	// Neither gives way: the traffic beside them does, cut short (a
 	// window as narrow as a phone on its side).
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+	ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		col, label := p.good, i18n.T("实时", "Live")
 		if a.paused {
 			col, label = p.faint, i18n.T("已暂停", "Paused")
 		}
-		ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(col)
-		ui.Text(c, label).FontSize(12).TextColor(p.ink2).NoWrap()
+		// TODO(mygo 1.0): .Radius(p.r(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .Background(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Size(7, 7).Style(style.Radius(p.r(4)), style.Background(col))
+		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(label).Style(style.FontSize(12), style.TextColor(p.ink2), style.NoWrap(true))
 	})
 	label := i18n.T("❙❙ 暂停", "❙❙ Pause")
 	if a.paused {
 		label = i18n.T("▶ 继续", "▶ Resume")
 	}
-	btn(c.Key("pause"), p, label).Shrink(0).OnClick(func() { a.paused = !a.paused })
+	// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+	btn(p, label).Style(style.NoShrink(true)).OnClick(func() { a.paused = !a.paused })
 }
 
 // actSeg is the prototype's .seg: a track of labels, the one chosen raised.
-func actSeg(c *ui.Context, p *pal, sel *int, labels []string) ui.Element {
-	seg := ui.SegmentedBase(c, sel, len(labels))
+func actSeg(p *pal, sel *int, labels []string) ui.Element {
+	seg := ui.SegmentedBase(sel)
 	segTrack(seg.Track, p, ctlS).Children(func() {
 		for i, l := range labels {
-			s := seg.Segment(i)
+			// TODO(mygo 1.0): .Segment() takes no index in 1.0: the first call makes segment 0, the next segment 1, so call it in their order (it was i)
+			s := seg.Segment()
 			col, w := segItem(s, p, i == *sel)
-			s.Children(func() { ctlWord(c, p, l, col, w) })
+			s.Children(func() { ctlWord(p, l, col, w) })
 		}
 	})
 	return seg.Track
@@ -687,28 +709,34 @@ func actColTitle(col actCol) string {
 	return i18n.T(col.zh, col.en)
 }
 
-func (u *UI) actTable(c *ui.Context, p *pal) {
+func (u *UI) actTable(p *pal) {
+	c := ui.Current()
 	a := &u.act
 	rows := u.actFiltered()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !u.snap.Takeover.On && len(a.conns) > 0 {
-		ui.Row(c).Gap(10).Padding(8, 26).Background(p.hair2).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(p.faint)
-			ui.Text(c, actIdleNote()).FontSize(12).TextColor(p.ink2).Grow(1)
-			btn(c, p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).OnClick(func() { u.page = "home" })
+		// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(style.Gap(10), style.Padding(8, 26), style.Background(p.hair2), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .Radius(p.r(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Background(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Size(7, 7).Style(style.Radius(p.r(4)), style.Background(p.faint))
+			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(actIdleNote()).Style(style.FontSize(12), style.TextColor(p.ink2), style.Grow(1))
+			btn(p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).OnClick(func() { u.page = "home" })
 		})
 	}
-	head := tableHeadRule(ui.Row(c).Gap(actGap).Margin(0, 26).Padding(tableHeadTop, actPadX, tableHeadBottom, actPadX).AlignItems(ui.Center).ClipX(), p)
+	head := tableHeadRule(ui.Row().Style(style.Gap(actGap), style.Margin(0, 26), style.Padding(tableHeadTop, actPadX, tableHeadBottom, actPadX), style.Align(style.Center), style.Overflow(style.ClipX)), p)
 	head.Children(func() {
 		for i, col := range actCols {
 			if col.sort == "" {
-				actCell(tableHeadText(c, p, actColTitle(col), p.mute).Ellipsis("…"), i)
+				actCell(tableHeadText(p, actColTitle(col), p.mute).Style(style.Ellipsis("…")), i)
 				continue
 			}
 			key := col.sort
 			on := a.sort == key || a.sort == "" && key == "rate"
 			// Words sort A to Z first, numbers largest first.
 			words := !col.end
-			actCell(tableSortHead(c, p, "sort:"+key, actColTitle(col), on, a.asc, words, col.end, func() {
+			actCell(tableSortHead(p, "sort:"+key, actColTitle(col), on, a.asc, words, col.end, func() {
 				if on {
 					a.asc = !a.asc
 				} else {
@@ -723,11 +751,15 @@ func (u *UI) actTable(c *ui.Context, p *pal) {
 	// rather than jump; under the pointer they hold still (hold).
 	a.list.MoveAnimation = &motion
 	devs := u.actDevNames()
-	list := ui.List(c.Key("conns"), &a.list, len(rows), func(i int) { u.actRow(c, p, i, rows[i], devs) }).
-		Grow(1).Padding(0, 26, 16, 26).RowWidth(actRowWidth())
+	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+	list := ui.List(&a.list, len(rows), func(i int) { u.actRow(p, i, rows[i], devs) }).Key("conns").
+		Style(style.Grow(1), style.Padding(0, 26, 16, 26)).RowWidth(actRowWidth())
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if hold := len(rows) > 0 && (list.Hovered() || a.open != ""); hold != a.hold {
 		// Let go, the rows sort again in the next frame.
 		a.hold = hold
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
+		// TODO(mygo 1.0): w.Invalidate() only repaints in 1.0, and runs no view again: keep what the view shows in signals, and set them (from a goroutine, in c.Post or w.Update)
 		c.Invalidate()
 	}
 	list.Children(func() {
@@ -737,15 +769,18 @@ func (u *UI) actTable(c *ui.Context, p *pal) {
 		// Where the rows are wider than the page and the list scrolls
 		// sideways (a tablet upright), as wide as the page, so that it is
 		// centered in what is seen, not off to the right.
-		empty := ui.Column(c).Padding(48, 0).Gap(6).AlignItems(ui.Center)
+		empty := ui.Column().Style(style.Padding(48, 0), style.Gap(6), style.Align(style.Center))
+		// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 		w, _ := c.Size()
-		if railShown(c) {
+		if railShown() {
 			w -= railW
 		}
 		if w -= 52; w > 0 && w < actRowWidth() {
+			// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 			empty.Width(w)
 		}
 		empty.Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !u.snap.Takeover.On && len(a.conns) == 0 {
 				// Only when nothing was observed: a connection the first fetch
 				// has yet to list, or traffic a moment ago, went through bowel.
@@ -753,24 +788,27 @@ func (u *UI) actTable(c *ui.Context, p *pal) {
 				if u.trafficSeen() {
 					head = i18n.T("现在没有经过 Bowel 的连接", "No connections through Bowel right now")
 				}
-				ui.Text(c, head).FontSize(17).FontWeight(700).TextColor(p.ink2)
-				ui.Text(c, i18n.T("开启接管后，经过 Bowel 的连接会显示在这里。", "Turn on Takeover, and connections through Bowel show up here.")).FontSize(12.5).TextColor(p.mute)
-				btn(c, p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).Margin(10, 0, 0, 0).OnClick(func() { u.page = "home" })
+				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(head).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(p.ink2))
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("开启接管后，经过 Bowel 的连接会显示在这里。", "Turn on Takeover, and connections through Bowel show up here.")).Style(style.FontSize(12.5), style.TextColor(p.mute))
+				btn(p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).Style(style.Margin(10, 0, 0, 0)).OnClick(func() { u.page = "home" })
 				return
 			}
-			ui.Text(c, i18n.T("没有符合条件的连接", "No matching connections")).FontSize(12.5).TextColor(p.mute)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("没有符合条件的连接", "No matching connections")).Style(style.FontSize(12.5), style.TextColor(p.mute))
 		})
 	})
 	head.ScrollWith(list)
 }
 
-func (u *UI) actRow(c *ui.Context, p *pal, i int, cn Conn, devs map[string]string) {
+func (u *UI) actRow(p *pal, i int, cn Conn, devs map[string]string) {
 	a := &u.act
 	open := a.open == cn.ID
 	id := cn.ID
-	ui.Column(c.Key(id)).Children(func() {
-		row := tableRowRule(ui.ButtonBase(c.Key("row")).Row().Gap(actGap).Padding(tableRowY, actPadX).AlignItems(ui.Center), p).
-			Label(cn.App + " " + actTarget(cn)).Cursor(ui.CursorPointer)
+	ui.Column().Key(id).Children(func() {
+		row := tableRowRule(ui.ButtonBase().Key("row").Style(style.Direction(style.Horizontal), style.Gap(actGap), style.Padding(tableRowY, actPadX), style.Align(style.Center)), p).
+			Label(cn.App + " " + actTarget(cn)).Style(style.Cursor(style.CursorPointer))
 		tableRowOpen(row, p, open)
 		row.OnClick(func() {
 			if a.open == id {
@@ -796,49 +834,64 @@ func (u *UI) actRow(c *ui.Context, p *pal, i int, cn Conn, devs map[string]strin
 			case "blocked":
 				dot = p.warn
 			}
-			actCell(ui.Row(c), 0).Children(func() { ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(dot) })
+			actCell(ui.Row(), 0).Children(func() {
+				// TODO(mygo 1.0): .Radius(p.r(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(dot) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Size(7, 7).Style(style.Radius(p.r(4)), style.Background(dot))
+			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if d, ok := devs[cn.Source]; ok {
 				// A device through the gateway: its name, marked as one.
-				actCell(ui.Row(c).Gap(5).AlignItems(ui.Center), 1).Children(func() {
-					ui.Text(c, "LAN").FontSize(8.5).FontWeight(700).LetterSpacing(.4).TextColor(p.mute).Padding(1, 3).Radius(p.r(3)).Border(1, p.hair).Shrink(0)
-					cellClip(ui.Text(c, d).FontSize(12).TextColor(ink2), d).Shrink(1).MinWidth(0)
+				actCell(ui.Row().Style(style.Gap(5), style.Align(style.Center)), 1).Children(func() {
+					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Radius(p.r(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text("LAN").Style(style.FontSize(8.5), style.FontWeight(700), style.LetterSpacing(.4), style.TextColor(p.mute), style.Padding(1, 3), style.Radius(p.r(3)), style.BorderWidth(1), style.BorderColor(p.hair), style.NoShrink(true))
+					// TODO(mygo 1.0): .TextColor(ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					cellClip(ui.Text(d).Style(style.FontSize(12), style.TextColor(ink2)), d).Style(style.Shrink(1), style.MinWidth(0))
 				})
 			} else {
-				actCell(cellClip(ui.Text(c, cn.App).FontSize(12).TextColor(ink2), cn.App), 1)
+				// TODO(mygo 1.0): .TextColor(ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				actCell(cellClip(ui.Text(cn.App).Style(style.FontSize(12), style.TextColor(ink2)), cn.App), 1)
 			}
 			host := cn.Host
 			if host == "" {
 				host = cn.IP
 			}
 			hostPort := fmt.Sprintf(":%d", cn.Port)
-			actCell(cellClip(ui.RichText(c, ui.Span{Text: host, Size: 12, Weight: 600, Color: ink}, ui.Span{Text: hostPort, Size: 11, Color: p.mute}), host+hostPort), 2)
-			actCell(ui.Text(c, strings.ToUpper(cn.Network)).FontSize(11.5).TextColor(p.mute).NoWrap(), 3)
+			actCell(cellClip(ui.RichText(func() {
+				ui.Text(host).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(ink))
+				ui.Text(hostPort).Style(style.FontSize(11), style.TextColor(p.mute))
+			}), host+hostPort), 2)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			actCell(ui.Text(strings.ToUpper(cn.Network)).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true)), 3)
 			rule := u.actRuleWord(cn)
-			actCell(cellClip(ui.Text(c, rule).FontSize(11.5).TextColor(p.mute), rule), 4)
-			actCell(ui.Row(c).Gap(6).AlignItems(ui.Center), 5).Children(func() {
-				swatch(c, p.routeColor(cn.Route), 8).Shrink(0)
-				spans := []ui.Span{{Text: u.actRouteName(cn), Size: 12, Color: ink2}}
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			actCell(cellClip(ui.Text(rule).Style(style.FontSize(11.5), style.TextColor(p.mute)), rule), 4)
+			actCell(ui.Row().Style(style.Gap(6), style.Align(style.Center)), 5).Children(func() {
+				swatch(p.routeColor(cn.Route), 8).Style(style.NoShrink(true))
+				spans := []ui.Span{{Text: u.actRouteName(cn), Style: style.Of(style.FontSize(12), style.TextColor(ink2))}}
 				if cn.Status == "failed" {
 					msg := actShortErr(cn.Error)
 					if cn.Node != "" {
 						msg = cn.Node + " " + msg
 					}
-					spans = append(spans, ui.Span{Text: " · " + msg, Size: 12, Color: p.signal})
+					spans = append(spans, ui.Span{Text: " · " + msg, Style: style.Of(style.FontSize(12), style.TextColor(p.signal))})
 				} else if cn.Node != "" || !u.route(cn.Route).Direct {
-					spans = append(spans, ui.Span{Text: " · " + actNode(cn), Size: 12, Color: ink2})
+					spans = append(spans, ui.Span{Text: " · " + actNode(cn), Style: style.Of(style.FontSize(12), style.TextColor(ink2))})
 				}
 				var whole string
 				for _, sp := range spans {
 					whole += sp.Text
 				}
-				cellClip(ui.RichText(c, spans...), whole).Grow(1).Shrink(1).MinWidth(0)
+				cellClip(ui.Spans(spans), whole).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0))
 			})
 			rate := "—"
 			if cn.Status == "active" {
 				rate = fmtRate(cn.DownRate + cn.UpRate)
 			}
-			num := func(i int, s string, col ui.Color) {
-				actCell(cellNum(c, s, 12, col), i)
+			num := func(i int, s string, col style.Color) {
+				actCell(cellNum(s, 12, col), i)
 			}
 			num(6, rate, ink)
 			if (cn.Status == "failed" || cn.Status == "blocked") && cn.Down == 0 && cn.Up == 0 {
@@ -848,8 +901,9 @@ func (u *UI) actRow(c *ui.Context, p *pal, i int, cn Conn, devs map[string]strin
 				num(7, fmtBytes(cn.Down), ink)
 				num(8, fmtBytes(cn.Up), p.mute)
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if cn.Status == "failed" && p.console {
-				actCell(ui.Row(c).Justify(ui.End).AlignItems(ui.Center), 9).Children(func() { failTag(c, p, i18n.T("失败", "Failed"), 11) })
+				actCell(ui.Row().Style(style.Justify(style.End), style.Align(style.Center)), 9).Children(func() { failTag(p, i18n.T("失败", "Failed"), 11) })
 			} else if cn.Status == "failed" {
 				num(9, i18n.T("失败", "Failed"), p.signal)
 			} else if cn.Status == "blocked" {
@@ -857,72 +911,94 @@ func (u *UI) actRow(c *ui.Context, p *pal, i int, cn Conn, devs map[string]strin
 			} else {
 				num(9, actFmtDur(actDuration(cn, uiNow())), ink2)
 			}
-			actCell(ui.Row(c).Justify(ui.Center), 10).Children(func() {
+			actCell(ui.Row().Style(style.Justify(style.Center)), 10).Children(func() {
 				if cn.Status != "active" {
 					return
 				}
-				x := ui.ButtonBase(c.Key("x")).Size(26, 26).Margin(-6, -4, -6, -4).Radius(p.r(6)).Justify(ui.Center).AlignItems(ui.Center).
+				// TODO(mygo 1.0): .Radius(p.r(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				x := ui.ButtonBase().Key("x").Size(26, 26).Style(style.Margin(-6, -4, -6, -4), style.Radius(p.r(6)), style.Justify(style.Center), style.Align(style.Center)).
 					Label(i18n.T("断开", "Close")).Tooltip(i18n.T("断开", "Close")).OnClick(func() { a.close(u, []string{id}) })
 				col := p.mute
+				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if x.Hovered() {
 					col = p.signal
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					x.Background(p.signal.Alpha(.1))
 				}
-				x.Children(func() { ui.Text(c, "×").FontSize(15).TextColor(col) })
+				x.Children(func() {
+					// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text("×").Style(style.FontSize(15), style.TextColor(col))
+				})
 			})
 		})
 		if open {
-			u.actDetail(c, p, cn, devs)
+			u.actDetail(p, cn, devs)
 		}
 	})
 }
 
 // actDetail is what a connection's row opens into.
-func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
+func (u *UI) actDetail(p *pal, cn Conn, devs map[string]string) {
+	c := ui.Current()
 	a := &u.act
 	dev, fromDev := devs[cn.Source]
 	failed := cn.Status == "failed"
 	kv := func(rows func(pair func(k string, v func()))) {
 		// The labels' column is as wide as its widest: "ネットワーク" is
 		// half again as wide as "网络" and must not break.
-		ui.Grid(c).ColumnTracks(ui.FitContent(), ui.Fr(1)).GapX(12).GapY(5).Grow(1).Basis(0).MinWidth(0).AlignContent(ui.Start).Children(func() {
+		ui.Box().Style(style.Columns(style.Tracks(style.FitContent(), style.Fr(1))), style.GapX(12), style.GapY(5), style.Grow(1), style.Basis(0), style.MinWidth(0), style.AlignContent(style.Start)).Children(func() {
 			rows(func(k string, v func()) {
-				ui.Text(c, k).FontSize(12).TextColor(p.mute).NoWrap()
-				ui.Box(c).MinWidth(0).Children(v)
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(k).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
+				ui.Box().Style(style.MinWidth(0)).Children(v)
 			})
 		})
 	}
-	mono := func(s string, col ui.Color) func() {
-		return func() { ui.Text(c, s).Font(actMono).FontSize(11.5).TextColor(col) }
+	mono := func(s string, col style.Color) func() {
+		return func() { ui.Text(s).Style(style.Font(actMono), style.FontSize(11.5), style.TextColor(col)) }
 	}
 	host := actHost(cn)
 	// On a phone it is a sheet's (ui_activity_phone.go): one column, the
 	// pairs over the buttons, which wrap.
 	phone := a.phone
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if phone {
 		kv = func(rows func(pair func(k string, v func()))) {
-			ui.Grid(c).ColumnTracks(ui.FitContent(), ui.Fr(1)).GapX(12).GapY(8).MinWidth(0).Children(func() {
+			ui.Box().Style(style.Columns(style.Tracks(style.FitContent(), style.Fr(1))), style.GapX(12), style.GapY(8), style.MinWidth(0)).Children(func() {
 				rows(func(k string, v func()) {
-					ui.Text(c, k).FontSize(13).TextColor(p.mute).NoWrap()
-					ui.Box(c).MinWidth(0).Children(v)
+					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(k).Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true))
+					ui.Box().Style(style.MinWidth(0)).Children(v)
 				})
 			})
 		}
-		mono = func(s string, col ui.Color) func() {
-			return func() { ui.Text(c, s).Font(actMono).FontSize(12.5).TextColor(col).Selectable() }
+		mono = func(s string, col style.Color) func() {
+			return func() { ui.Text(s).Style(style.Font(actMono), style.FontSize(12.5), style.TextColor(col)).Selectable() }
 		}
 	}
-	box := ui.Column(c.Key("detail"))
+	box := ui.Column().Key("detail")
 	if phone {
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
 		box.Padding(4, 16, 16, 16)
 	} else {
+		// TODO(mygo 1.0): .ClipY is an attribute now: put s.ClipY(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 		box.Padding(12, 18, 16, 26).Background(p.paper2).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).
 			Transition(ui.ElementTransition{Animation: &motion, Enter: &ui.Motion{Collapse: true, Opacity: 0}}).ClipY()
 	}
 	box.Children(func() {
-		inner := ui.Row(c).Gap(18)
+		inner := ui.Row().Style(style.Gap(18))
 		if phone {
-			inner.Column().Gap(14).AlignItems(ui.Stretch)
+			// TODO(mygo 1.0): .AlignItems is an attribute now: put s.AlignItems(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Column is an attribute now: put s.Column(…) in the element's Style, given a signal or a function of the state
+			inner.Column().Gap(14).AlignItems(style.Stretch)
 		}
 		inner.Children(func() {
 			left := func() {
@@ -955,24 +1031,26 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 					}
 					_, mine := u.ruleOf(cn)
 					pair(i18n.T("规则", "Rule"), func() {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							ui.Text(c, rule).Font(actMono).FontSize(11.5).TextColor(p.ink).Shrink(1).MinWidth(0)
+						ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+							// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(rule).Style(style.Font(actMono), style.FontSize(11.5), style.TextColor(p.ink), style.Shrink(1), style.MinWidth(0))
 							if mine {
-								mineTag(c, p)
+								mineTag(p)
 							}
 							if group, svc, ok := u.ruleHome(cn); ok {
-								ui.ButtonBase(c.Key("see-rule")).Shrink(0).OnClick(func() {
+								ui.ButtonBase().Key("see-rule").Style(style.NoShrink(true)).OnClick(func() {
 									u.openRoutes(group, svc)
 									if phone { // the sheet is the activity page's, which goes
 										a.open = ""
 									}
 								}).Children(func() {
-									ui.Text(c, i18n.T("查看", "View")).FontSize(11.5).FontWeight(600).Underline().TextColor(p.ink).NoWrap()
+									// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+									ui.Text(i18n.T("查看", "View")).Style(style.FontSize(11.5), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true))
 								})
 							}
 						})
 					})
-					pair(i18n.T("链路", "Chain"), func() { u.actChain(c, p, cn) })
+					pair(i18n.T("链路", "Chain"), func() { u.actChain(p, cn) })
 					exit := i18n.T("本机网络", "Local network")
 					if cn.Node != "" {
 						exit = cn.Node
@@ -1000,10 +1078,12 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 					// One line that scrolls sideways: wrapped, the last button
 					// sat alone on a second line.
 					acts = func(body func()) {
-						ui.ScrollHorizontal(c.Key("acts")).Children(func() { ui.Row(c).Gap(8).AlignItems(ui.Center).Children(body) })
+						ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX)).Key("acts").Children(func() { ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(body) })
 					}
 				} else {
-					acts = func(body func()) { ui.Column(c).Gap(6).MinWidth(96).Shrink(0).Children(body) }
+					acts = func(body func()) {
+						ui.Column().Style(style.Gap(6), style.MinWidth(96), style.NoShrink(true)).Children(body)
+					}
 				}
 				// leave is what a button that shows another list does on a
 				// phone too: the sheet goes, so the list is in sight.
@@ -1014,21 +1094,26 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 				}
 				acts(func() {
 					if cn.Status == "active" {
-						dangerBtn(c.Key("kill"), p, i18n.T("断开", "Close"), false).OnClick(func() { a.close(u, []string{cn.ID}) })
+						// TODO(mygo 1.0): dangerBtn no longer takes a context: give the key to the element it makes with .Key
+						dangerBtn(p, i18n.T("断开", "Close"), false).OnClick(func() { a.close(u, []string{cn.ID}) })
 					}
 					if u.snap.Imported == nil {
-						u.actRouteBtn(c, p, cn)
+						u.actRouteBtn(p, cn)
 					}
-					btn(c.Key("copy"), p, i18n.T("复制域名", "Copy domain")).OnClick(func() {
+					// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+					btn(p, i18n.T("复制域名", "Copy domain")).OnClick(func() {
 						c.WriteClipboard(host)
 						u.toasts = append(u.toasts, i18n.T("已复制 ", "Copied ")+host)
 					})
 					if fromDev {
-						btn(c.Key("only-dev"), p, i18n.T("只看这台设备", "Only this device")).OnClick(func() { a.showConnsOf("src", cn.Source); leave() })
+						// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+						btn(p, i18n.T("只看这台设备", "Only this device")).OnClick(func() { a.showConnsOf("src", cn.Source); leave() })
 					} else if cn.App != "" {
-						btn(c.Key("only-app"), p, i18n.T("只看这个应用", "Only this app")).OnClick(func() { a.showConnsOf("app", cn.App); leave() })
+						// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+						btn(p, i18n.T("只看这个应用", "Only this app")).OnClick(func() { a.showConnsOf("app", cn.App); leave() })
 					}
-					btn(c.Key("logs"), p, i18n.T("相关日志", "Related logs")).OnClick(func() { a.relatedLogs(host); leave() })
+					// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+					btn(p, i18n.T("相关日志", "Related logs")).OnClick(func() { a.relatedLogs(host); leave() })
 				})
 			}
 			// On a phone the buttons come first, in sight as the sheet opens.
@@ -1045,7 +1130,7 @@ func (u *UI) actDetail(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
 		// A connection that failed or was refused shows the log's lines
 		// about its host here, so its reason is in sight.
 		if cn.Status == "failed" || cn.Status == "blocked" {
-			u.actInlineLogs(c, p, host)
+			u.actInlineLogs(p, host)
 		}
 	})
 }
@@ -1057,7 +1142,7 @@ func (a *activityUI) relatedLogs(host string) {
 
 // actInlineLogs are the last lines of the log about host, under a failed
 // connection's detail.
-func (u *UI) actInlineLogs(c *ui.Context, p *pal, host string) {
+func (u *UI) actInlineLogs(p *pal, host string) {
 	a := &u.act
 	h := strings.ToLower(host)
 	var lines []LogLine
@@ -1073,35 +1158,43 @@ func (u *UI) actInlineLogs(c *ui.Context, p *pal, host string) {
 	if len(lines) > 5 {
 		lines = lines[len(lines)-5:]
 	}
-	ui.Column(c.Key("inlog")).Margin(12, 0, 0, 0).Padding(10, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.hair).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(0, 0, 4, 0).Children(func() {
-			p.word(c, fmt.Sprintf(i18n.T("相关日志 · %d 行", "Related logs · %d lines"), total)).FontSize(10.5).FontWeight(600).LetterSpacing(.8).TextColor(p.mute).Grow(1)
-			link(c.Key("all-logs"), p, i18n.T("在日志中看全部 →", "See all in the log →"), func() { a.relatedLogs(host) })
+	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Key("inlog").Style(style.Margin(12, 0, 0, 0), style.Padding(10, 0, 0, 0), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(0, 0, 4, 0)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			p.word(fmt.Sprintf(i18n.T("相关日志 · %d 行", "Related logs · %d lines"), total)).Style(style.FontSize(10.5), style.FontWeight(600), style.LetterSpacing(.8), style.TextColor(p.mute), style.Grow(1))
+			// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+			link(p, i18n.T("在日志中看全部 →", "See all in the log →"), func() { a.relatedLogs(host) })
 		})
 		for _, l := range lines {
-			u.actLogLine(c, p, l)
+			u.actLogLine(p, l)
 		}
 	})
 }
 
 // actChain is the way a connection went: the app, its route, the chain
 // of groups and nodes, the last red when it failed.
-func (u *UI) actChain(c *ui.Context, p *pal, cn Conn) {
+func (u *UI) actChain(p *pal, cn Conn) {
 	steps := []string{cn.App}
 	chain := cn.Chain
 	rname := u.actRouteName(cn)
 	if len(chain) == 0 {
 		chain = []string{actNode(cn)}
 	}
-	ui.Row(c).Wrap().GapX(6).GapY(2).AlignItems(ui.Center).Children(func() {
-		arrow := func() { ui.Text(c, "→").FontSize(12).TextColor(p.faint) }
+	ui.Row().Style(style.Wrap(true), style.GapX(6), style.GapY(2), style.Align(style.Center)).Children(func() {
+		arrow := func() {
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("→").Style(style.FontSize(12), style.TextColor(p.faint))
+		}
 		for _, s := range steps {
-			ui.Text(c, s).FontSize(12).FontWeight(600).TextColor(p.ink)
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(s).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink))
 		}
 		arrow()
-		ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
-			swatch(c, p.routeColor(cn.Route), 8)
-			ui.Text(c, rname).FontSize(12).FontWeight(600).TextColor(p.ink)
+		ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
+			swatch(p.routeColor(cn.Route), 8)
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(rname).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink))
 		})
 		for i, s := range chain {
 			if i == 0 && s == rname && len(chain) > 1 {
@@ -1112,7 +1205,8 @@ func (u *UI) actChain(c *ui.Context, p *pal, cn Conn) {
 			if cn.Status == "failed" && i == len(chain)-1 {
 				col = p.signal
 			}
-			ui.Text(c, s).FontSize(12).FontWeight(600).TextColor(col)
+			// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(s).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(col))
 		}
 	})
 }
@@ -1272,23 +1366,25 @@ func actLevel(s string) string {
 	return "info"
 }
 
-func (u *UI) actLogBar(c *ui.Context, p *pal) {
+func (u *UI) actLogBar(p *pal) {
 	a := &u.act
 	s := u.actLogSrc()
 	lines := a.filteredLogs()
 	counts := a.levelCounts()
-	u.actBar(c, p, s, nil, func() {
-		actResultLine(c, p, s, len(lines), i18n.T("行日志", "log lines"), func() {
-			b := btn(c.Key("export"), p, fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines))).
+	u.actBar(p, s, nil, func() {
+		actResultLine(p, s, len(lines), i18n.T("行日志", "log lines"), func() {
+			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+			b := btn(p, fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines))).
 				Tooltip(i18n.T("导出现在列出的行：当前的级别和筛选都算在内", "Exports the lines listed now: the level and the filter as they are")).
-				Disabled(len(lines) == 0).Shrink(0)
+				Disabled(len(lines) == 0).Style(style.NoShrink(true))
 			b.OnClick(func() { u.actExportLogs(lines) })
 		}, func() {
 			labels := make([]string, len(actLevels))
 			for i, l := range actLevels {
 				labels[i] = i18n.T(l.zh, l.en) + " " + strconv.Itoa(counts[l.id])
 			}
-			actSeg(c.Key("level"), p, &a.level, labels).Shrink(0)
+			// TODO(mygo 1.0): actSeg no longer takes a context: give the key to the element it makes with .Key
+			actSeg(p, &a.level, labels).Style(style.NoShrink(true))
 		})
 	})
 }
@@ -1343,7 +1439,7 @@ func actLogTag(level string) string {
 }
 
 // actLogLine is one line of the log.
-func (u *UI) actLogLine(c *ui.Context, p *pal, l LogLine) {
+func (u *UI) actLogLine(p *pal, l LogLine) {
 	col, text := p.mute, p.ink2
 	switch actLevel(l.Level) {
 	case "debug":
@@ -1353,21 +1449,25 @@ func (u *UI) actLogLine(c *ui.Context, p *pal, l LogLine) {
 	case "error":
 		col, text = p.signal, p.signal
 	}
-	tableRowRule(ui.Row(c.Key(l.Seq)).Gap(12).Padding(5, 4), p).Children(func() {
-		ui.Text(c, l.Time.Format("15:04:05")).Font(actMono).FontSize(11.5).FontFeatures("tnum").TextColor(p.faint).Width(64).Shrink(0)
-		ui.Text(c, actLogTag(l.Level)).Font(actMono).FontSize(11.5).FontWeight(700).TextColor(col).Width(40).Shrink(0)
-		ui.Text(c, l.Text).Font(actMono).FontSize(11.5).LineHeight(1.5).TextColor(text).Grow(1).Shrink(1).MinWidth(0).Selectable()
+	tableRowRule(ui.Row().Key(l.Seq).Style(style.Gap(12), style.Padding(5, 4)), p).Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(l.Time.Format("15:04:05")).Style(style.Font(actMono), style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.Width(64), style.NoShrink(true))
+		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(actLogTag(l.Level)).Style(style.Font(actMono), style.FontSize(11.5), style.FontWeight(700), style.TextColor(col), style.Width(40), style.NoShrink(true))
+		// TODO(mygo 1.0): .TextColor(text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(l.Text).Style(style.Font(actMono), style.FontSize(11.5), style.LineHeight(1.5), style.TextColor(text), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Selectable()
 	})
 }
 
-func (u *UI) actLogList(c *ui.Context, p *pal) {
+func (u *UI) actLogList(p *pal) {
 	a := &u.act
 	lines := a.filteredLogs()
 	a.logList.Key = func(i int) any { return lines[i].Seq }
 	a.logList.FollowEnd = true
 	// New lines come up from below rather than jump in.
 	a.logList.FollowAnimation = &motion
-	ui.List(c.Key("logs"), &a.logList, len(lines), func(i int) { u.actLogLine(c, p, lines[i]) }).Grow(1).Padding(0, 26, 16, 26).Children(func() {
+	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+	ui.List(&a.logList, len(lines), func(i int) { u.actLogLine(p, lines[i]) }).Key("logs").Style(style.Grow(1), style.Padding(0, 26, 16, 26)).Children(func() {
 		if len(lines) > 0 {
 			return
 		}
@@ -1375,7 +1475,8 @@ func (u *UI) actLogList(c *ui.Context, p *pal) {
 		if len(a.logs) > 0 {
 			msg = i18n.T("没有符合条件的日志", "No matching logs")
 		}
-		ui.Text(c, msg).FontSize(12.5).TextColor(p.mute).Padding(40, 0).TextAlign(ui.Center).FillWidth()
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(msg).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Padding(40, 0), style.TextAlign(style.Center), style.Width(style.Fill))
 	})
 }
 
@@ -1461,9 +1562,9 @@ func (u *UI) actDevSrc() *actSrc {
 		},
 	}
 	routeSwatch := u.actRouteSwatch("route", false)
-	s.swatch = func(p *pal, f, v string) (ui.Color, bool) {
+	s.swatch = func(p *pal, f, v string) (style.Color, bool) {
 		if v == actDevRules || v == actDevBypass {
-			return ui.Color{}, false
+			return style.Color{}, false
 		}
 		return routeSwatch(p, f, v)
 	}
@@ -1490,7 +1591,7 @@ func (u *UI) actDevSrc() *actSrc {
 	return s
 }
 
-func (u *UI) actDevBar(c *ui.Context, p *pal) {
+func (u *UI) actDevBar(p *pal) {
 	a := &u.act
 	s := u.actDevSrc()
 	all, on := 0, 0
@@ -1502,10 +1603,11 @@ func (u *UI) actDevBar(c *ui.Context, p *pal) {
 			}
 		}
 	}
-	u.actBar(c, p, s, nil, func() {
-		actResultLine(c, p, s, len(u.actDevices()), i18n.T("台设备", "devices"), nil, func() {
-			actSeg(c.Key("dev-st"), p, &a.devSt, []string{fmt.Sprintf(i18n.T("全部 %d", "All %d"), all),
-				fmt.Sprintf(i18n.T("在线 %d", "Online %d"), on), fmt.Sprintf(i18n.T("离线 %d", "Offline %d"), all-on)}).Shrink(0)
+	u.actBar(p, s, nil, func() {
+		actResultLine(p, s, len(u.actDevices()), i18n.T("台设备", "devices"), nil, func() {
+			// TODO(mygo 1.0): actSeg no longer takes a context: give the key to the element it makes with .Key
+			actSeg(p, &a.devSt, []string{fmt.Sprintf(i18n.T("全部 %d", "All %d"), all),
+				fmt.Sprintf(i18n.T("在线 %d", "Online %d"), on), fmt.Sprintf(i18n.T("离线 %d", "Offline %d"), all-on)}).Style(style.NoShrink(true))
 		})
 	})
 }
@@ -1514,34 +1616,42 @@ func (u *UI) actDevBar(c *ui.Context, p *pal) {
 // what is left: address, how it came, what it does now, traffic.
 var actDevCols = [4]float32{130, 64, 190, 150}
 
-func (u *UI) actDevList(c *ui.Context, p *pal) {
+func (u *UI) actDevList(p *pal) {
 	a := &u.act
 	g := u.snap.Takeover.Gateway
 	devs := u.actDevices()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(devs) > 0 {
 		// The head stays over the rows as they scroll.
 		head := func(s string, w float32, end bool) {
-			t := tableHeadText(c, p, s, p.mute)
+			t := tableHeadText(p, s, p.mute)
 			if end {
-				t.TextAlign(ui.End)
+				// TODO(mygo 1.0): .TextAlign is an attribute now: put s.TextAlign(…) in the element's Style, given a signal or a function of the state
+				t.TextAlign(style.End)
 			}
 			if w > 0 {
+				// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 				t.Width(w).Shrink(0)
 			} else {
+				// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Basis is an attribute now: put s.Basis(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
 				t.Grow(1).Basis(0).MinWidth(0)
 			}
 		}
-		tableHeadRule(ui.Row(c.Key("dev-head")).Gap(12).Margin(0, 26).Padding(tableHeadTop, 4, tableHeadBottom, 4).AlignItems(ui.Center), p).Children(func() {
-			ui.Box(c).Width(7).Shrink(0)
+		tableHeadRule(ui.Row().Key("dev-head").Style(style.Gap(12), style.Margin(0, 26), style.Padding(tableHeadTop, 4, tableHeadBottom, 4), style.Align(style.Center)), p).Children(func() {
+			ui.Box().Style(style.Width(7), style.NoShrink(true))
 			head(i18n.T("设备", "Device"), 0, false)
 			head(i18n.T("地址", "Address"), actDevCols[0], false)
 			head(i18n.T("接入", "Via"), actDevCols[1], false)
 			head(i18n.T("现在", "Now"), actDevCols[2], false)
 			head(i18n.T("流量", "Traffic"), actDevCols[3], true)
-			ui.Box(c).Width(10).Shrink(0)
+			ui.Box().Style(style.Width(10), style.NoShrink(true))
 		})
 	}
-	ui.Scroll(c.Key("devices")).Grow(1).Padding(0, 26, 16, 26).Children(func() {
+	ui.ScrollView().Key("devices").Style(style.Grow(1), style.Padding(0, 26, 16, 26)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(devs) == 0 {
 			msg := i18n.T("没有符合条件的设备", "No matching devices")
 			switch {
@@ -1551,12 +1661,14 @@ func (u *UI) actDevList(c *ui.Context, p *pal) {
 			case len(u.snap.Devices) == 0:
 				msg = i18n.T("还没有设备经过这里", "No device has come through yet")
 			}
-			ui.Text(c, msg).FontSize(12.5).TextColor(p.mute).Padding(40, 0).TextAlign(ui.Center).FillWidth()
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(msg).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Padding(40, 0), style.TextAlign(style.Center), style.Width(style.Fill))
 			return
 		}
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, d := range devs {
 			open := a.devOpen == devKey(d)
-			row := tableRowRule(ui.ButtonBase(c.Key("dev-"+devKey(d))).Padding(tableRowY, 4), p).OnClick(func() {
+			row := tableRowRule(ui.ButtonBase().Key("dev-"+devKey(d)).Style(style.Padding(tableRowY, 4)), p).OnClick(func() {
 				if open {
 					a.devOpen = ""
 				} else {
@@ -1565,33 +1677,43 @@ func (u *UI) actDevList(c *ui.Context, p *pal) {
 			})
 			tableRowOpen(row, p, open)
 			row.Children(func() {
-				ui.Row(c).Gap(12).AlignItems(ui.Center).FillWidth().Children(func() {
+				ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Width(style.Fill)).Children(func() {
 					dot, name := p.faint, p.mute
 					if d.Online {
 						dot, name = p.good, p.ink
 					}
-					ui.Box(c).Size(7, 7).Radius(p.r(3.5)).Background(dot).Shrink(0)
+					// TODO(mygo 1.0): .Radius(p.r(3.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Background(dot) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Size(7, 7).Style(style.Radius(p.r(3.5)), style.Background(dot), style.NoShrink(true))
 					title := deviceTitle(d)
-					cellClip(dispIn(ui.Text(c, title), p, name).FontSize(textRow).FontWeight(600).TextColor(name).Grow(1).Basis(0).MinWidth(0), title)
-					actDevRouteTag(c, p, d) // ui_gateway_devices.go
-					ui.Text(c, d.IP).Font(actMono).FontSize(11.5).FontFeatures("tnum").TextColor(p.ink2).Width(actDevCols[0]).Shrink(0).NoWrap()
+					// TODO(mygo 1.0): .TextColor(name) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					cellClip(dispIn(ui.Text(title), p, name).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(name), style.Grow(1), style.Basis(0), style.MinWidth(0)), title)
+					actDevRouteTag(p, d) // ui_gateway_devices.go
+					// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Width(actDevCols[0]) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(d.IP).Style(style.Font(actMono), style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.Width(actDevCols[0]), style.NoShrink(true), style.NoWrap(true))
 					via := i18n.T("手动", "Manual")
 					if d.Via == "auto" {
 						via = i18n.T("自动", "Automatic")
 					}
-					ui.Text(c, via).FontSize(12).TextColor(p.ink2).Width(actDevCols[1]).Shrink(0).NoWrap()
+					// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Width(actDevCols[1]) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(via).Style(style.FontSize(12), style.TextColor(p.ink2), style.Width(actDevCols[1]), style.NoShrink(true), style.NoWrap(true))
 					now := deviceNow(d)
-					cellClip(ui.Text(c, now).FontSize(12).TextColor(p.mute).Width(actDevCols[2]).Shrink(0), now)
+					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Width(actDevCols[2]) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					cellClip(ui.Text(now).Style(style.FontSize(12), style.TextColor(p.mute), style.Width(actDevCols[2]), style.NoShrink(true)), now)
 					traffic := "—"
 					if d.Down+d.Up > 0 {
 						traffic = "↓ " + fmtBytes(d.Down) + "  ↑ " + fmtBytes(d.Up)
 					}
-					cellNum(c, traffic, 12, p.ink2).Width(actDevCols[3]).Shrink(0)
-					chevron(c, p.mute, open)
+					// TODO(mygo 1.0): .Width(actDevCols[3]) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Width(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					cellNum(traffic, 12, p.ink2).Style(style.Width(actDevCols[3]), style.NoShrink(true))
+					chevron(p.mute, open)
 				})
 			})
 			if open {
-				u.actDevEvents(c, p, d)
+				u.actDevEvents(p, d)
 			}
 		}
 	})
@@ -1611,19 +1733,24 @@ func deviceNow(d DeviceView) string {
 }
 
 // actDevEvents is when a device came and went, newest first.
-func (u *UI) actDevEvents(c *ui.Context, p *pal, d DeviceView) {
-	ui.Column(c.Key("dev-ev-"+devKey(d))).Gap(3).Padding(9, 18, 12, 23).Background(p.paper2).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
-		u.actDevRoute(c, p, d) // ui_gateway_devices.go
+func (u *UI) actDevEvents(p *pal, d DeviceView) {
+	// TODO(mygo 1.0): .Background(p.paper2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Key("dev-ev-"+devKey(d)).Style(style.Gap(3), style.Padding(9, 18, 12, 23), style.Background(p.paper2), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		u.actDevRoute(p, d) // ui_gateway_devices.go
 		if d.IP != "" {
-			ui.Row(c).Margin(0, 0, 6, 0).Children(func() {
-				btn(c.Key("dev-conns"), p, i18n.T("查看它的连接", "See its connections")).OnClick(func() { u.act.showConnsOf("src", d.IP) })
+			ui.Row().Style(style.Margin(0, 0, 6, 0)).Children(func() {
+				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+				btn(p, i18n.T("查看它的连接", "See its connections")).OnClick(func() { u.act.showConnsOf("src", d.IP) })
 			})
 		}
 		if d.MAC != "" {
-			ui.Text(c, d.MAC).Font(actMono).FontSize(11).TextColor(p.faint).Selectable().Margin(0, 0, 3, 0)
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(d.MAC).Style(style.Font(actMono), style.FontSize(11), style.TextColor(p.faint), style.Margin(0, 0, 3, 0)).Selectable()
 		}
 		if len(d.Events) == 0 {
-			ui.Text(c, i18n.T("还没有记录", "Nothing recorded yet")).FontSize(11.5).TextColor(p.mute)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("还没有记录", "Nothing recorded yet")).Style(style.FontSize(11.5), style.TextColor(p.mute))
 		}
 		for i, e := range d.Events {
 			word, col, note := i18n.T("离线", "Offline"), p.mute, ""
@@ -1633,10 +1760,13 @@ func (u *UI) actDevEvents(c *ui.Context, p *pal, d DeviceView) {
 					note = i18n.T("第一次经过这里", "First time through here")
 				}
 			}
-			ui.Row(c.Key(i)).Gap(12).Children(func() {
-				ui.Text(c, e.At.Local().Format("01-02 15:04")).Font(actMono).FontSize(11.5).FontFeatures("tnum").TextColor(p.faint).Width(96).Shrink(0)
-				ui.Text(c, word).Font(actMono).FontSize(11.5).FontWeight(700).TextColor(col).Width(52).Shrink(0)
-				ui.Text(c, note).Font(actMono).FontSize(11.5).TextColor(p.ink2).Grow(1).MinWidth(0)
+			ui.Row().Key(i).Style(style.Gap(12)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(e.At.Local().Format("01-02 15:04")).Style(style.Font(actMono), style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.faint), style.Width(96), style.NoShrink(true))
+				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(word).Style(style.Font(actMono), style.FontSize(11.5), style.FontWeight(700), style.TextColor(col), style.Width(52), style.NoShrink(true))
+				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(note).Style(style.Font(actMono), style.FontSize(11.5), style.TextColor(p.ink2), style.Grow(1), style.MinWidth(0))
 			})
 		}
 	})

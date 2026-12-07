@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/routes"
@@ -26,16 +27,18 @@ func fmtMbps(t *DownloadTest) string {
 }
 
 // downloadCell is a node row's download column.
-func downloadCell(c *ui.Context, p *pal, t *DownloadTest, testing bool) {
+func downloadCell(p *pal, t *DownloadTest, testing bool) {
 	col := p.ink2
 	if t == nil || t.Failed {
 		col = p.mute
 	}
-	cell := ui.Text(c, fmtMbps(t)).FontSize(12).FontFeatures("tnum").Width(nodeColW).Shrink(0).NoWrap().TextAlign(ui.End).TextColor(col)
+	// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	cell := ui.Text(fmtMbps(t)).Style(s.FontSize(12), s.FontFeatures("tnum"), s.Width(nodeColW), s.NoShrink(true), s.NoWrap(true), s.TextAlign(s.End), s.TextColor(col))
 	if t != nil {
 		cell.Tooltip(fmt.Sprintf(i18n.T("%s测的", "Tested %s"), ago(t.At)))
 	}
 	if testing && t == nil {
+		// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 		cell.TextColor(p.mute.Alpha(.5))
 	}
 }
@@ -65,16 +68,22 @@ func downloadsAlike(nodes []NodeView) bool {
 // bandwidthDialog asks before a download test of route r: which nodes, and
 // how much traffic it may use. Nothing is chosen when it ends, but by a
 // round of a group that chooses by download speed (bandwidthPlan.Round).
-func (u *UI) bandwidthDialog(c *ui.Context, p *pal, r RouteView) {
+func (u *UI) bandwidthDialog(p *pal, r RouteView) {
 	h := &u.home
 	plan := h.bwPlan
-	ui.Modal(c.Key("bandwidth-dialog"), &h.bwOpen, func() {
-		ui.Column(c).Gap(12).Width(dialogW(c, 440)).Children(func() {
-			ui.Text(c, fmt.Sprintf(i18n.T("测%s的下载速度", "Test downloads on %s"), r.Name)).FontSize(18).FontWeight(700).TextColor(p.ink).MaxLines(1)
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep h.bwOpen in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&h.bwOpen, func() {
+		ui.Column().Style(s.Gap(12), s.Width(dialogW(440))).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf(i18n.T("测%s的下载速度", "Test downloads on %s"), r.Name).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink), s.MaxLines(1))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(plan.Nodes) == 0 {
-				ui.Text(c, i18n.T("列表里的节点还没有测得通延迟的。先点「全部测速」，再来测下载。", "None of the nodes listed has answered a delay test yet. Click Test all first, then test downloads.")).FontSize(12).TextColor(p.mute)
-				ui.Row(c).Justify(ui.End).Children(func() {
-					btn(c.Key("bw-close"), p, i18n.T("关闭", "Close")).OnClick(func() { h.bwOpen = false })
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("列表里的节点还没有测得通延迟的。先点「全部测速」，再来测下载。", "None of the nodes listed has answered a delay test yet. Click Test all first, then test downloads.")).Style(s.FontSize(12), s.TextColor(p.mute))
+				ui.Row().Style(s.Justify(s.End)).Children(func() {
+					// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+					btn(p, i18n.T("关闭", "Close")).OnClick(func() { h.bwOpen = false })
 				})
 				return
 			}
@@ -82,32 +91,42 @@ func (u *UI) bandwidthDialog(c *ui.Context, p *pal, r RouteView) {
 			if plan.Round {
 				say = fmt.Sprintf(i18n.T("现在就测一轮：经下面 %d 个节点依次下载测速文件，每个最多 %d 秒。测完换到下载最快的节点（正在用的慢不到五分之一就不换），下一轮从测完时算起。", "A round, now: the test file is downloaded through each of these %d nodes in turn, for up to %d seconds each. The fastest download is then used (the node in use stays if it came within a fifth of it), and the next round is counted from then."), len(plan.Nodes), int(speed.DownloadTime/time.Second))
 			}
-			ui.Text(c, say).FontSize(12).TextColor(p.mute)
-			ui.Column(c).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(say).Style(s.FontSize(12), s.TextColor(p.mute))
+			ui.Column().Children(func() {
+				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, name := range plan.Nodes {
-					ui.Row(c.Key(name)).Gap(10).Padding(6, 0).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.hair2).Children(func() {
+					// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Row().Key(name).Style(s.Gap(10), s.Padding(6, 0), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 						n, _ := u.node(name)
-						ui.Box(c).Width(22).Shrink(0).Children(func() { flagBadge(c, p, nodeFlag(n), 12) })
-						ui.Text(c, u.nodeDisplay(name)).FontSize(13).FontWeight(600).TextColor(p.ink).MaxLines(1).Ellipsis("…").Grow(1).Shrink(1).Basis(0).MinWidth(0)
+						ui.Box().Style(s.Width(22), s.NoShrink(true)).Children(func() { flagBadge(p, nodeFlag(n), 12) })
+						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(u.nodeDisplay(name)).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(p.ink), s.MaxLines(1), s.Ellipsis("…"), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
 						if name == r.Node {
-							ui.Text(c, i18n.T("当前", "Current")).FontSize(11).FontWeight(600).TextColor(p.ink2).NoWrap().Shrink(0)
+							// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(i18n.T("当前", "Current")).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
 						}
 					})
 				}
 			})
-			ui.Text(c, fmt.Sprintf(i18n.T("最多会用掉约 %s 流量（每个节点最多 %s）。订阅按流量计费的话请留意；有的服务商不允许测速。", "This uses up to about %s of traffic (%s at most per node). Mind it if your subscription is metered; some providers don't allow speed tests."), fmtBytes(plan.MaxBytes), fmtBytes(plan.Cap))).FontSize(12).TextColor(p.ink2)
-			ui.Text(c, fmt.Sprintf(i18n.T("测速文件：%s（可以在设置里换）", "Test file: %s (you can change it in Settings)"), plan.URL)).FontSize(11).TextColor(p.mute).MaxLines(2).Ellipsis("…").Tooltip(plan.URL)
-			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).AlignItems(ui.Center).Children(func() {
-				ui.Box(c).Grow(1)
-				btn(c.Key("bw-cancel"), p, i18n.T("取消", "Cancel")).OnClick(func() { h.bwOpen = false })
-				btn(c.Key("bw-start"), p, i18n.T("开始测试", "Start")).OnClick(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf(i18n.T("最多会用掉约 %s 流量（每个节点最多 %s）。订阅按流量计费的话请留意；有的服务商不允许测速。", "This uses up to about %s of traffic (%s at most per node). Mind it if your subscription is metered; some providers don't allow speed tests."), fmtBytes(plan.MaxBytes), fmtBytes(plan.Cap)).Style(s.FontSize(12), s.TextColor(p.ink2))
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf(i18n.T("测速文件：%s（可以在设置里换）", "Test file: %s (you can change it in Settings)"), plan.URL).Style(s.FontSize(11), s.TextColor(p.mute), s.MaxLines(2), s.Ellipsis("…")).Tooltip(plan.URL)
+			ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0), s.Align(s.Center)).Children(func() {
+				ui.Box().Style(s.Grow(1))
+				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+				btn(p, i18n.T("取消", "Cancel")).OnClick(func() { h.bwOpen = false })
+				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+				btn(p, i18n.T("开始测试", "Start")).OnClick(func() {
 					h.bwOpen = false
 					rid := r.ID
 					u.do(func() error { return u.app.testBandwidth(bg(), rid, plan) })
 				})
 			})
 		})
-	})
+	}).Key("bandwidth-dialog")
+
 }
 
 // defaultDownloadEvery is the hours between scheduled download tests when

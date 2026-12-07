@@ -496,7 +496,7 @@ func TestStrategyRegionStripWidth(t *testing.T) {
 	u, _ := scopeFixture()
 	u.changePolicy("ai", func(q *routes.Policy) { q.Mode = routes.ModeOrder })
 	var builds int
-	tt := ui.NewTester(func(c *ui.Context) { builds++; u.view(c) }, 1920, 760)
+	tt := ui.NewTester(func() { builds++; u.view() }, 1920, 760)
 	tt.Advance(time.Second) // past the routes cell's opening
 	checkBar(t, tt, "already-open-1920", 1920)
 	builds = 0

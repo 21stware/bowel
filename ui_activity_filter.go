@@ -24,6 +24,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -317,7 +318,7 @@ type actSrc struct {
 	label    string // the bar's name, for assistive technology
 	example  string // the last line of the list of fields
 	note     func(field string) string
-	swatch   func(p *pal, field, v string) (ui.Color, bool)
+	swatch   func(p *pal, field, v string) (style.Color, bool)
 	busiest  func(field string) bool // list field's values busiest first
 }
 
@@ -436,9 +437,9 @@ func actCondsHold(conds []actCond, has func(field, v string) bool) bool {
 }
 
 // mark is the swatch before value v of field, where it has one.
-func (s *actSrc) mark(p *pal, field, v string) (ui.Color, bool) {
+func (s *actSrc) mark(p *pal, field, v string) (style.Color, bool) {
 	if s.swatch == nil {
-		return ui.Color{}, false
+		return style.Color{}, false
 	}
 	return s.swatch(p, field, v)
 }
@@ -470,10 +471,10 @@ func (u *UI) actConnSrc() *actSrc {
 
 // actRouteSwatch marks the values of field, route groups, with their
 // colour: by id, or by name when byName.
-func (u *UI) actRouteSwatch(field string, byName bool) func(p *pal, f, v string) (ui.Color, bool) {
-	return func(p *pal, f, v string) (ui.Color, bool) {
+func (u *UI) actRouteSwatch(field string, byName bool) func(p *pal, f, v string) (style.Color, bool) {
+	return func(p *pal, f, v string) (style.Color, bool) {
 		if f != field {
-			return ui.Color{}, false
+			return style.Color{}, false
 		}
 		if byName {
 			for _, r := range u.snap.Routes {
@@ -481,7 +482,7 @@ func (u *UI) actRouteSwatch(field string, byName bool) func(p *pal, f, v string)
 					return p.routeColor(r.ID), true
 				}
 			}
-			return ui.Color{}, false
+			return style.Color{}, false
 		}
 		return p.routeColor(v), true
 	}
@@ -591,27 +592,30 @@ func actPlaceholder(chips bool) string {
 
 // ---- The bar ----
 
-func (u *UI) actFilterBar(c *ui.Context, p *pal) {
+func (u *UI) actFilterBar(p *pal) {
 	// The filter, and at its right where an address would go.
-	u.actBar(c, p, u.actConnSrc(), func() { u.addressTester(c, p) }, func() { u.actResultHead(c, p) })
+	u.actBar(p, u.actConnSrc(), func() { u.addressTester(p) }, func() { u.actResultHead(p) })
 }
 
 // actBar is the bar under a tab's head, the same on every tab: the
 // filter, with what goes at its right; then the result's line.
-func (u *UI) actBar(c *ui.Context, p *pal, s *actSrc, right, result func()) {
-	ui.Column(c).Padding(0, 26).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Start).Margin(10, 0, 8, 0).Children(func() {
-			bar := ui.Row(c.Key(s.key+"fbar")).Wrap().GapX(6).GapY(4).AlignItems(ui.Center).Padding(2, 2, 2, 10).
-				MinHeight(ctlM).Radius(p.r(ctlR)).Border(1, p.hair).Background(p.card).Grow(1).Basis(0).MinWidth(0)
+func (u *UI) actBar(p *pal, s *actSrc, right, result func()) {
+	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Padding(0, 26), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Align(style.Start), style.Margin(10, 0, 8, 0)).Children(func() {
+			// TODO(mygo 1.0): .Radius(p.r(ctlR)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			bar := ui.Row().Key(s.key+"fbar").Style(style.Wrap(true), style.GapX(6), style.GapY(4), style.Align(style.Center), style.Padding(2, 2, 2, 10), style.MinHeight(ctlM), style.Radius(p.r(ctlR)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card), style.Grow(1), style.Basis(0), style.MinWidth(0))
 			var input ui.Element
 			bar.Children(func() {
 				for _, cd := range slices.Clone(*s.conds) {
 					if s.has(cd.Field) {
-						u.actChip(c, p, s, cd)
+						u.actChip(p, s, cd)
 					}
 				}
-				input = u.actFilterInput(c, p, s)
-				u.actAddButton(c, p, s)
+				input = u.actFilterInput(p, s)
+				u.actAddButton(p, s)
 			})
 			fieldState(bar, p, input.Focused())
 			if right != nil {
@@ -625,30 +629,40 @@ func (u *UI) actBar(c *ui.Context, p *pal, s *actSrc, right, result func()) {
 // actResultLine is a tab's line under its filter: what it keeps, in
 // words, what can be done with exactly that and 清除筛选; at its right the
 // view, as the connections' status.
-func actResultLine(c *ui.Context, p *pal, s *actSrc, n int, word string, actions func(), view func()) {
-	ui.Row(c).Gap(14).Padding(0, 0, 10, 0).MinHeight(28).AlignItems(ui.Center).Children(func() {
-		what := ui.Row(c).Gap(12).AlignItems(ui.Center).Grow(1).MinWidth(0)
-		if onPhone(c) {
+func actResultLine(p *pal, s *actSrc, n int, word string, actions func(), view func()) {
+	ui.Row().Style(style.Gap(14), style.Padding(0, 0, 10, 0), style.MinHeight(28), style.Align(style.Center)).Children(func() {
+		what := ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Grow(1), style.MinWidth(0))
+		if onPhone() {
+			// TODO(mygo 1.0): .GapY is an attribute now: put s.GapY(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Wrap is an attribute now: put s.Wrap(…) in the element's Style, given a signal or a function of the state
 			what.Wrap().GapY(6) // its buttons go under the count rather than off the edge
 		}
 		what.Children(func() {
-			ui.Row(c).Gap(4).AlignItems(ui.Baseline).Shrink(0).Children(func() {
+			ui.Row().Style(style.Gap(4), style.Align(style.Baseline), style.NoShrink(true)).Children(func() {
 				if s.filtered() {
-					p.word(c, i18n.T("筛选出", "Showing")).FontSize(13).TextColor(p.ink2).NoWrap()
+					// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					p.word(i18n.T("筛选出", "Showing")).Style(style.FontSize(13), style.TextColor(p.ink2), style.NoWrap(true))
 				}
-				disp(ui.Text(c, fmt.Sprint(n)), p).FontSize(18).FontWeight(700).FontFeatures("tnum").TextColor(p.ink).NoWrap()
-				p.word(c, word).FontSize(13).TextColor(p.ink2).NoWrap()
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				disp(ui.Text(fmt.Sprint(n)), p).Style(style.FontSize(18), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
+				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				p.word(word).Style(style.FontSize(13), style.TextColor(p.ink2), style.NoWrap(true))
 			})
 			if actions != nil {
 				actions()
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if s.filtered() {
-				clr := ui.ButtonBase(c.Key(s.key + "clear")).Shrink(0).OnClick(func() { *s.q, *s.conds = "", nil })
+				clr := ui.ButtonBase().Key(s.key + "clear").Style(style.NoShrink(true)).OnClick(func() { *s.q, *s.conds = "", nil })
 				col := p.mute
+				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if clr.Hovered() {
 					col = p.ink
 				}
-				clr.Children(func() { p.word(c, i18n.T("清除筛选", "Clear filter")).FontSize(12).TextColor(col).NoWrap() })
+				clr.Children(func() {
+					// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					p.word(i18n.T("清除筛选", "Clear filter")).Style(style.FontSize(12), style.TextColor(col), style.NoWrap(true))
+				})
 			}
 		})
 		view()
@@ -657,13 +671,13 @@ func actResultLine(c *ui.Context, p *pal, s *actSrc, n int, word string, actions
 
 // actFilterInput is where the words go: a combobox whose offers are
 // actSuggest's. Backspace in it while empty takes the last chip out.
-func (u *UI) actFilterInput(c *ui.Context, p *pal, s *actSrc) ui.Element {
+func (u *UI) actFilterInput(p *pal, s *actSrc) ui.Element {
 	a := &u.act
 	key := s.key + "fq"
 	if a.phone { // 取消 makes a new one, which drops the focus (actPhoneDock)
 		key += strconv.Itoa(a.qGen)
 	}
-	cb := ui.ComboboxBase(c.Key(key), s.q)
+	cb := ui.ComboboxBase(s.q).Key(key)
 	// The suggestions closing while the bar keeps the focus, and nothing
 	// chosen (asked below), was Escape: it clears the words too.
 	escaped := a.sugOpen && !cb.Open() && cb.Input.Focused()
@@ -710,48 +724,60 @@ func (u *UI) actFilterInput(c *ui.Context, p *pal, s *actSrc) ui.Element {
 	}
 	cb.Popup(func(panel ui.Element) {
 		panel.Margin(6, 0, 0, 0).Padding(6).Radius(p.r(10)).Background(p.sheet).Border(1, p.hair).
-			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, .16))
+			Shadow(0, 10, 30, 0, style.RGBA(0, 0, 0, .16))
 		if !a.phone {
 			panel.MinWidth(340)
 		}
-		ui.Scroll(c.Key("sugs")).MaxHeight(actSelectMaxHeight).Children(func() {
+		ui.ScrollView().Key("sugs").Style(style.MaxHeight(actSelectMaxHeight)).Children(func() {
 			last := ""
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, sg := range sugs {
 				if sg.kind != last && sg.kind != "kw" {
 					head := i18n.T("筛选为", "Filter to")
 					if sg.kind == "field" {
 						head = i18n.T("按字段筛选", "By field")
 					}
-					p.word(c, head).FontSize(10).FontWeight(600).LetterSpacing(.8).TextColor(p.mute).Padding(8, 8, 3, 8)
+					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					p.word(head).Style(style.FontSize(10), style.FontWeight(600), style.LetterSpacing(.8), style.TextColor(p.mute), style.Padding(8, 8, 3, 8))
 				}
 				last = sg.kind
 				item := u.actMenuRow(cb.Item(sg.key), p)
 				item.Children(func() {
 					switch sg.kind {
 					case "kw":
-						p.word(c, i18n.T("关键字", "Words")).FontSize(10.5).TextColor(p.mute).Width(52).Shrink(0)
-						ui.Text(c, fmt.Sprintf(i18n.T("搜索 “%s”", "Search “%s”"), sg.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…")
-						ui.Text(c, "↵").FontSize(11).TextColor(p.faint)
+						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						p.word(i18n.T("关键字", "Words")).Style(style.FontSize(10.5), style.TextColor(p.mute), style.Width(52), style.NoShrink(true))
+						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Textf(i18n.T("搜索 “%s”", "Search “%s”"), sg.label).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
+						// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text("↵").Style(style.FontSize(11), style.TextColor(p.faint))
 					case "field":
-						p.word(c, i18n.T("字段", "Field")).FontSize(10.5).TextColor(p.mute).Width(52).Shrink(0)
-						ui.Text(c, fmt.Sprintf(i18n.T("按 %s 筛选…", "Filter by %s…"), sg.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0)
-						chevronRight(c, p.faint)
+						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						p.word(i18n.T("字段", "Field")).Style(style.FontSize(10.5), style.TextColor(p.mute), style.Width(52), style.NoShrink(true))
+						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Textf(i18n.T("按 %s 筛选…", "Filter by %s…"), sg.label).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0))
+						chevronRight(p.faint)
 					default:
-						p.word(c, s.field(sg.field).title()).FontSize(10.5).TextColor(p.mute).Width(52).Shrink(0)
+						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						p.word(s.field(sg.field).title()).Style(style.FontSize(10.5), style.TextColor(p.mute), style.Width(52), style.NoShrink(true))
 						if col, ok := s.mark(p, sg.field, sg.v); ok {
-							swatch(c, col, 8).Shrink(0)
+							swatch(col, 8).Style(style.NoShrink(true))
 						}
-						p.lab(ui.Text(c, sg.label)).FontSize(12).TextColor(p.ink).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…")
+						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						p.lab(ui.Text(sg.label)).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
 						if cd := s.cond(sg.field); cd != nil && slices.Contains(cd.Values, sg.v) {
-							ui.Text(c, "✓").FontSize(12).FontWeight(700).TextColor(p.good)
+							// TODO(mygo 1.0): .TextColor(p.good) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text("✓").Style(style.FontSize(12), style.FontWeight(700), style.TextColor(p.good))
 						} else if n := s.count(sg.field, sg.v); n > 0 {
-							ui.Text(c, fmt.Sprint(n)).FontSize(11).FontFeatures("tnum").TextColor(p.mute)
+							// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(fmt.Sprint(n)).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.mute))
 						}
 					}
 				})
 			}
 		})
 	})
+	// TODO(mygo 1.0): .Chosen is not in 1.0: see docs/ui/migration.md
 	if key, ok := cb.Chosen(); ok {
 		u.actPick(s, key, sugs)
 	} else if escaped {
@@ -763,7 +789,7 @@ func (u *UI) actFilterInput(c *ui.Context, p *pal, s *actSrc) ui.Element {
 
 // actMenuRow styles a row of a popover's list.
 func (u *UI) actMenuRow(e ui.Element, p *pal) ui.Element {
-	e.Row().Gap(8).AlignItems(ui.Center).Padding(6, 8).Radius(p.r(6)).Cursor(ui.CursorPointer)
+	e.Row().Gap(8).AlignItems(style.Center).Padding(6, 8).Radius(p.r(6)).Cursor(style.CursorPointer)
 	if u.act.phone {
 		e.MinHeight(48) // a finger's row, in the phone's filter sheet
 	}
@@ -774,8 +800,8 @@ func (u *UI) actMenuRow(e ui.Element, p *pal) ui.Element {
 }
 
 // chevronRight is the mark of a row that leads on.
-func chevronRight(c *ui.Context, col ui.Color) {
-	ui.Box(c).Size(6, 9).Shrink(0).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
+func chevronRight(col style.Color) {
+	ui.Box().Size(6, 9).Style(style.NoShrink(true)).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
 		var path ui.Path
 		path.MoveTo(r.X+1, r.Y+1).LineTo(r.X+r.W-1, r.Y+r.H/2).LineTo(r.X+1, r.Y+r.H-1).Cap(ui.RoundCap)
 		pt.StrokePath(&path, 1.3, col)
@@ -783,7 +809,7 @@ func chevronRight(c *ui.Context, col ui.Color) {
 }
 
 // actChip is one condition: a press edits it, × takes it out.
-func (u *UI) actChip(c *ui.Context, p *pal, s *actSrc, cd actCond) {
+func (u *UI) actChip(p *pal, s *actSrc, cd actCond) {
 	a := &u.act
 	f := s.field(cd.Field)
 	var labels []string
@@ -796,12 +822,16 @@ func (u *UI) actChip(c *ui.Context, p *pal, s *actSrc, cd actCond) {
 		shown, more = strings.Join(labels[:2], "、"), fmt.Sprintf(" +%d", len(labels)-2)
 	}
 	open := a.pop && a.popPill && a.popField == cd.Field
-	chip := ui.Row(c.Key(s.key+"chip:"+cd.Field)).AlignItems(ui.Center).Radius(p.r(6)).Background(p.hair2).Border(1, p.hair).MaxWidth(360).Shrink(1).MinWidth(0)
+	// TODO(mygo 1.0): .Radius(p.r(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	chip := ui.Row().Key(s.key+"chip:"+cd.Field).Style(style.Align(style.Center), style.Radius(p.r(6)), style.Background(p.hair2), style.BorderWidth(1), style.BorderColor(p.hair), style.MaxWidth(360), style.Shrink(1), style.MinWidth(0))
 	if open {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 		chip.Border(1.5, p.ink)
 	}
 	chip.Children(func() {
-		b := ui.ButtonBase(c.Key("edit")).Row().Gap(5).AlignItems(ui.Center).Padding(2, 4, 2, 8).Shrink(1).MinWidth(0).
+		b := ui.ButtonBase().Key("edit").Style(style.Direction(style.Horizontal), style.Gap(5), style.Align(style.Center), style.Padding(2, 4, 2, 8), style.Shrink(1), style.MinWidth(0)).
 			Label(f.title() + " " + shown).OnClick(func() {
 			if open {
 				a.pop = false
@@ -810,18 +840,22 @@ func (u *UI) actChip(c *ui.Context, p *pal, s *actSrc, cd actCond) {
 			a.pop, a.popField, a.popPill, a.popQ = true, cd.Field, true, ""
 		})
 		b.Children(func() {
-			p.word(c, f.title()).FontSize(12).TextColor(p.mute).NoWrap()
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			p.word(f.title()).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
 			op, opCol, opW := i18n.T("是", "is"), p.mute, 500
 			if cd.Neg {
 				op, opCol, opW = i18n.T("不是", "is not"), p.signal, 600
 			}
-			p.word(c, op).FontSize(11).FontWeight(opW).TextColor(opCol).NoWrap()
-			p.lab(ui.Text(c, shown)).FontSize(12).FontWeight(600).TextColor(p.ink).NoWrap().Shrink(1).MinWidth(0).Ellipsis("…")
+			// TODO(mygo 1.0): .TextColor(opCol) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			p.word(op).Style(style.FontSize(11), style.FontWeight(style.Weight(opW)), style.TextColor(opCol), style.NoWrap(true))
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			p.lab(ui.Text(shown)).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
 			if more != "" {
-				ui.Text(c, more).FontSize(12).TextColor(p.mute).NoWrap()
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(more).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
 			}
 		})
-		x := ui.ButtonBase(c.Key("x")).Padding(0, 7, 0, 3).FillHeight().AlignItems(ui.Center).
+		x := ui.ButtonBase().Key("x").Style(style.Padding(0, 7, 0, 3), style.Height(style.Fill), style.Align(style.Center)).
 			Label(i18n.T("去掉这个条件", "Remove this condition")).Tooltip(i18n.T("去掉这个条件", "Remove this condition")).
 			OnClick(func() {
 				s.setCond(cd.Field)
@@ -830,23 +864,27 @@ func (u *UI) actChip(c *ui.Context, p *pal, s *actSrc, cd actCond) {
 				}
 			})
 		col := p.mute
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if x.Hovered() {
 			col = p.signal
 		}
-		x.Children(func() { ui.Text(c, "×").FontSize(13).TextColor(col) })
+		x.Children(func() {
+			// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("×").Style(style.FontSize(13), style.TextColor(col))
+		})
 		if open {
-			u.actPopover(c, p, s, chip)
+			u.actPopover(p, s, chip)
 		}
 	})
 }
 
 // actAddButton is ＋ 筛选, and the popover it opens: the fields, then a
 // field's values.
-func (u *UI) actAddButton(c *ui.Context, p *pal, s *actSrc) {
+func (u *UI) actAddButton(p *pal, s *actSrc) {
 	a := &u.act
 	open := a.pop && !a.popPill
 	label := i18n.T("＋ 筛选", "＋ Filter")
-	b := ui.ButtonBase(c.Key(s.key + "fadd")).Label(label).Expanded(open).OnClick(func() {
+	b := ui.ButtonBase().Key(s.key + "fadd").Label(label).Expanded(open).OnClick(func() {
 		if open {
 			a.pop = false
 			return
@@ -854,59 +892,69 @@ func (u *UI) actAddButton(c *ui.Context, p *pal, s *actSrc) {
 		a.pop, a.popField, a.popPill, a.popQ, a.popNeg = true, "", false, "", false
 	})
 	col := ctlFrame(b, p, ctlQuiet, ctlChipH)
+	// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+	// TODO(mygo 1.0): .Radius is an attribute now: put s.Radius(…) in the element's Style, given a signal or a function of the state
 	b.Radius(p.r(ctlR-1)).Padding(0, 9)
 	if open {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hair2)
 		col = p.ink
 	}
-	b.Children(func() { ctlWord(c, p, label, col, 600).FontSize(12) })
+	b.Children(func() { ctlWord(p, label, col, 600).Style(style.FontSize(12)) })
 	if open {
-		u.actPopover(c, p, s, b)
+		u.actPopover(p, s, b)
 	}
 }
 
 // actPopover is the filter's popover under anchor: the fields while none
 // is chosen, else the chosen field's values to tick.
-func (u *UI) actPopover(c *ui.Context, p *pal, s *actSrc, anchor ui.Element) {
+func (u *UI) actPopover(p *pal, s *actSrc, anchor ui.Element) {
 	a := &u.act
-	ui.PopoverBase(c.Key(s.key+"fpop"), anchor, &a.pop, func(panel ui.Element) {
+	// TODO(mygo 1.0): ui.PopoverBase takes a signal in 1.0, not a pointer: keep a.pop in a *ui.Signal and pass it
+	ui.PopoverBase(anchor, &a.pop, func(panel ui.Element) {
 		panel.Margin(6, 0, 0, 0).Padding(6).Radius(p.r(10)).Background(p.sheet).Border(1, p.hair).
-			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, .16)).Width(290)
+			Shadow(0, 10, 30, 0, style.RGBA(0, 0, 0, .16)).Width(290)
 		if a.popField == "" {
-			u.actFieldList(c, p, s)
+			u.actFieldList(p, s)
 			return
 		}
-		u.actValueList(c, p, s)
-	})
+		u.actValueList(p, s)
+	}).Key(s.key + "fpop")
+
 }
 
-func (u *UI) actFieldList(c *ui.Context, p *pal, s *actSrc) {
+func (u *UI) actFieldList(p *pal, s *actSrc) {
 	a := &u.act
-	ui.Column(c).Children(func() {
+	ui.Column().Children(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, f := range s.fields {
 			id := f.id
 			hint := fmt.Sprintf(i18n.T("%d 个", "%d"), len(s.opts(id)))
 			if cd := s.cond(id); cd != nil {
 				hint = fmt.Sprintf(i18n.T("已选 %d 项", "%d chosen"), len(cd.Values))
 			}
-			row := u.actMenuRow(ui.ButtonBase(c.Key("field:"+id)), p).OnClick(func() {
+			row := u.actMenuRow(ui.ButtonBase().Key("field:"+id), p).OnClick(func() {
 				a.popField, a.popQ, a.popNeg = id, "", false
 				if s.cond(id) != nil {
 					a.popPill = true // hang it from its chip
 				}
 			})
 			row.Children(func() {
-				p.word(c, f.title()).FontSize(12.5).TextColor(p.ink).Grow(1)
-				ui.Text(c, hint).FontSize(11).TextColor(p.mute).NoWrap()
-				chevronRight(c, p.faint)
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				p.word(f.title()).Style(style.FontSize(12.5), style.TextColor(p.ink), style.Grow(1))
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(hint).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true))
+				chevronRight(p.faint)
 			})
 		}
-		ui.Text(c, s.example).
-			FontSize(11).TextColor(p.mute).Padding(8, 8, 4, 8).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Margin(4, 0, 0, 0)
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(s.example).
+			Style(style.FontSize(11), style.TextColor(p.mute), style.Padding(8, 8, 4, 8), style.BorderColor(p.hair2), style.Margin(4, 0, 0, 0), style.BorderWidth(1, 0, 0, 0))
 	})
 }
 
-func (u *UI) actValueList(c *ui.Context, p *pal, s *actSrc) {
+func (u *UI) actValueList(p *pal, s *actSrc) {
 	a := &u.act
 	field := a.popField
 	f := s.field(field)
@@ -919,15 +967,17 @@ func (u *UI) actValueList(c *ui.Context, p *pal, s *actSrc) {
 		}
 		sort.SliceStable(opts, func(i, j int) bool { return n[opts[i].v] > n[opts[j].v] })
 	}
-	ui.Column(c).Children(func() {
-		ui.Row(c).AlignItems(ui.Center).Padding(4, 6, 8, 6).Children(func() {
-			p.word(c, f.title()).FontSize(13).FontWeight(700).TextColor(p.ink).Grow(1)
+	ui.Column().Children(func() {
+		ui.Row().Style(style.Align(style.Center), style.Padding(4, 6, 8, 6)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			p.word(f.title()).Style(style.FontSize(13), style.FontWeight(700), style.TextColor(p.ink), style.Grow(1))
 			neg := 0
 			if (cd != nil && cd.Neg) || (cd == nil && a.popNeg) {
 				neg = 1
 			}
 			was := neg
-			actSeg(c.Key("neg"), p, &neg, []string{i18n.T("是", "is"), i18n.T("不是", "is not")})
+			// TODO(mygo 1.0): actSeg no longer takes a context: give the key to the element it makes with .Key
+			actSeg(p, &neg, []string{i18n.T("是", "is"), i18n.T("不是", "is not")})
 			if neg != was {
 				if cd != nil {
 					cd.Neg = neg == 1
@@ -936,55 +986,74 @@ func (u *UI) actValueList(c *ui.Context, p *pal, s *actSrc) {
 				}
 			}
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(opts) > 8 {
-			sf := ui.SearchField(c.Key(s.key+"popq"), &a.popQ).Placeholder(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).
-				Label(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).Margin(0, 2, 6, 2)
+			// TODO(mygo 1.0): ui.SearchField takes a signal in 1.0, not a pointer: keep a.popQ in a *ui.Signal and pass it
+			sf := ui.SearchField(&a.popQ).Placeholder(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).Key(s.key + "popq").
+				Label(fmt.Sprintf(i18n.T("搜索%s", "Search %s"), f.title())).Style(style.Margin(0, 2, 6, 2))
 			if focusUnasked() {
 				sf.AutoFocus()
 			}
 		}
 		q := strings.ToLower(strings.TrimSpace(a.popQ))
-		ui.Scroll(c.Key("vals")).MaxHeight(actSelectMaxHeight).Children(func() {
+		ui.ScrollView().Key("vals").Style(style.MaxHeight(actSelectMaxHeight)).Children(func() {
 			shown := false
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, o := range opts {
 				if q != "" && !strings.Contains(strings.ToLower(o.label), q) {
 					continue
 				}
 				shown = true
 				on := cd != nil && slices.Contains(cd.Values, o.v)
-				row := u.actMenuRow(ui.ButtonBase(c.Key("val:"+o.v)), p).Label(o.label).OnClick(func() { s.toggle(field, o.v, &a.popNeg) })
+				row := u.actMenuRow(ui.ButtonBase().Key("val:"+o.v), p).Label(o.label).OnClick(func() { s.toggle(field, o.v, &a.popNeg) })
 				row.Children(func() {
-					box := ui.Box(c).Size(14, 14).Shrink(0).Radius(p.r(4)).Border(1, p.faint).Justify(ui.Center).AlignItems(ui.Center)
+					// TODO(mygo 1.0): .Radius(p.r(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Border(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					box := ui.Box().Size(14, 14).Style(style.NoShrink(true), style.Radius(p.r(4)), style.BorderWidth(1), style.BorderColor(p.faint), style.Justify(style.Center), style.Align(style.Center))
 					if on {
-						box.Background(p.ink).Border(0, p.ink).Children(func() { ui.Text(c, "✓").FontSize(10).FontWeight(700).TextColor(p.paper) })
+						// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
+						// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+						box.Background(p.ink).Border(0, p.ink).Children(func() {
+							// TODO(mygo 1.0): .TextColor(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text("✓").Style(style.FontSize(10), style.FontWeight(700), style.TextColor(p.paper))
+						})
 					}
 					if col, ok := s.mark(p, field, o.v); ok {
-						swatch(c, col, 8).Shrink(0)
+						swatch(col, 8).Style(style.NoShrink(true))
 					}
-					t := p.lab(ui.Text(c, o.label)).FontSize(12).TextColor(p.ink2).Grow(1).MinWidth(0).MaxLines(1).Ellipsis("…")
+					// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					t := p.lab(ui.Text(o.label)).Style(style.FontSize(12), style.TextColor(p.ink2), style.Grow(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
 					if on {
+						// TODO(mygo 1.0): .FontWeight is an attribute now: put s.FontWeight(…) in the element's Style, given a signal or a function of the state
+						// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 						t.TextColor(p.ink).FontWeight(600)
 					}
 					label := "—"
 					if n := s.count(field, o.v); n > 0 {
 						label = s.countFmt(n)
 					}
-					ui.Text(c, label).FontSize(11).FontFeatures("tnum").TextColor(p.mute).NoWrap()
+					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(label).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true))
 				})
 			}
 			if !shown {
-				ui.Text(c, i18n.T("没有匹配的项", "Nothing matches")).FontSize(12).TextColor(p.mute).Padding(10, 8)
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("没有匹配的项", "Nothing matches")).Style(style.FontSize(12), style.TextColor(p.mute), style.Padding(10, 8))
 			}
 		})
 		note := ""
 		if s.note != nil {
 			note = s.note(field)
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if note != "" || cd != nil {
-			ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(8, 8, 2, 8).Margin(4, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
-				ui.Text(c, note).FontSize(11).TextColor(p.mute).Grow(1).MinWidth(0)
+			// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(8, 8, 2, 8), style.Margin(4, 0, 0, 0), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(note).Style(style.FontSize(11), style.TextColor(p.mute), style.Grow(1), style.MinWidth(0))
 				if cd != nil {
-					link(c.Key("clear-cond"), p, i18n.T("清除", "Clear"), func() { s.setCond(field); a.pop = false })
+					// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+					link(p, i18n.T("清除", "Clear"), func() { s.setCond(field); a.pop = false })
 				}
 			})
 		}
@@ -995,7 +1064,8 @@ func (u *UI) actValueList(c *ui.Context, p *pal, s *actSrc) {
 
 // actResultHead is what the filter keeps, in words, the 断开 of exactly
 // that, and the status it is seen in, each status with its count.
-func (u *UI) actResultHead(c *ui.Context, p *pal) {
+func (u *UI) actResultHead(p *pal) {
+	c := ui.Current()
 	a := &u.act
 	rows := u.actFiltered()
 	var live []string
@@ -1006,6 +1076,7 @@ func (u *UI) actResultHead(c *ui.Context, p *pal) {
 	}
 	armed := !a.armedAt.IsZero() && c.Now().Sub(a.armedAt) < actArmFor && a.armedSig == a.sig()
 	if armed {
+		// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 		c.After(actArmFor - c.Now().Sub(a.armedAt))
 	}
 	st := a.statusID()
@@ -1015,19 +1086,26 @@ func (u *UI) actResultHead(c *ui.Context, p *pal) {
 	}
 	word := map[string]string{"active": i18n.T("活跃", "active "), "closed": i18n.T("已关闭", "closed "), "failed": i18n.T("失败", "failed "), "blocked": i18n.T("已拦截", "blocked ")}[st]
 	counts := u.actCounts()
-	ui.Row(c).Gap(14).Padding(0, 0, 10, 0).AlignItems(ui.Center).Children(func() {
-		what := ui.Row(c).Gap(12).AlignItems(ui.Center).Grow(1).MinWidth(0)
+	ui.Row().Style(style.Gap(14), style.Padding(0, 0, 10, 0), style.Align(style.Center)).Children(func() {
+		what := ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Grow(1), style.MinWidth(0))
 		if a.phone {
+			// TODO(mygo 1.0): .MinHeight is an attribute now: put s.MinHeight(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .GapY is an attribute now: put s.GapY(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Wrap is an attribute now: put s.Wrap(…) in the element's Style, given a signal or a function of the state
 			what.Wrap().GapY(6).MinHeight(28)
 		}
 		what.Children(func() {
-			ui.Row(c).Gap(4).AlignItems(ui.Baseline).Shrink(0).Children(func() {
+			ui.Row().Style(style.Gap(4), style.Align(style.Baseline), style.NoShrink(true)).Children(func() {
 				if a.filtered() {
-					p.word(c, i18n.T("筛选出", "Showing")).FontSize(13).TextColor(p.ink2).NoWrap()
+					// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					p.word(i18n.T("筛选出", "Showing")).Style(style.FontSize(13), style.TextColor(p.ink2), style.NoWrap(true))
 				}
-				disp(ui.Text(c, fmt.Sprint(n)), p).FontSize(18).FontWeight(700).FontFeatures("tnum").TextColor(p.ink).NoWrap()
-				p.word(c, fmt.Sprintf(i18n.T("个%s连接", "%sconnections"), word)).FontSize(13).TextColor(p.ink2).NoWrap()
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				disp(ui.Text(fmt.Sprint(n)), p).Style(style.FontSize(18), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
+				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				p.word(fmt.Sprintf(i18n.T("个%s连接", "%sconnections"), word)).Style(style.FontSize(13), style.TextColor(p.ink2), style.NoWrap(true))
 			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(live) > 0 || armed {
 				label := i18n.T("全部断开", "Close all")
 				switch {
@@ -1038,7 +1116,7 @@ func (u *UI) actResultHead(c *ui.Context, p *pal) {
 				case a.filtered():
 					label = fmt.Sprintf(i18n.T("断开这 %d 个", "Close these %d"), len(live))
 				}
-				b := ui.ButtonBase(c.Key("closeall")).Label(label)
+				b := ui.ButtonBase().Key("closeall").Label(label)
 				kind := ctlDanger
 				if armed {
 					kind = ctlDangerArmed
@@ -1051,24 +1129,30 @@ func (u *UI) actResultHead(c *ui.Context, p *pal) {
 						return
 					}
 					a.armedAt, a.armedSig = c.Now(), a.sig()
-				}).Children(func() { ctlWord(c, p, label, col, 500) })
+				}).Children(func() { ctlWord(p, label, col, 500) })
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if a.filtered() {
-				clr := ui.ButtonBase(c.Key("clear")).Shrink(0).OnClick(a.clearFilter)
+				clr := ui.ButtonBase().Key("clear").Style(style.NoShrink(true)).OnClick(a.clearFilter)
 				col := p.mute
+				// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 				if clr.Hovered() {
 					col = p.ink
 				}
-				clr.Children(func() { p.word(c, i18n.T("清除筛选", "Clear filter")).FontSize(12).TextColor(col).NoWrap() })
+				clr.Children(func() {
+					// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					p.word(i18n.T("清除筛选", "Clear filter")).Style(style.FontSize(12), style.TextColor(col), style.NoWrap(true))
+				})
 			}
 		})
 		if a.phone {
 			// The status is in the filter sheet; the order the rows are in
 			// shows at the line's end, as a table's head shows it.
-			u.actPhoneSortMark(c, p)
+			u.actPhoneSortMark(p)
 			return
 		}
-		actSeg(c.Key("status"), p, &a.status, actStatusLabels(counts)).Shrink(0)
+		// TODO(mygo 1.0): actSeg no longer takes a context: give the key to the element it makes with .Key
+		actSeg(p, &a.status, actStatusLabels(counts)).Style(style.NoShrink(true))
 	})
 }
 

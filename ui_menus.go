@@ -13,7 +13,7 @@ import (
 // ui.Select, but opening the system's menu: words, if given, are what the
 // options read as; a *cur that is none of them (a prompt, as "移到…") shows
 // as it is. It reports whether a choice changed *cur.
-func selectMenu(c *ui.Context, p *pal, cur *string, options, words []string) (ui.Element, bool) {
+func selectMenu(p *pal, cur *string, options, words []string) (ui.Element, bool) {
 	if words == nil {
 		words = options
 	}
@@ -21,7 +21,7 @@ func selectMenu(c *ui.Context, p *pal, cur *string, options, words []string) (ui
 	if i := slices.Index(options, *cur); i >= 0 {
 		shown = words[i]
 	}
-	b := selectBtn(c, p, shown, ctlM, false)
+	b := selectBtn(p, shown, ctlM, false)
 	changed := false
 	b.Menu(func(m *ui.Menu) {
 		radioItems(m, cur, options, words, &changed)

@@ -14,6 +14,7 @@ import (
 func tvSetFixture(t *testing.T) (*UI, *ui.Tester) {
 	t.Helper()
 	asTV(t)
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	t.Cleanup(func() { ui.SpatialFocus = false })
 	u := fixtureUI()

@@ -26,6 +26,7 @@ package main
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -234,22 +235,27 @@ func (u *UI) applyDraft(rid string) {
 // draftBar is under a group's strategy while its nodes have changes that
 // are not applied: what applying costs, and 放弃 and 应用. Both are
 // buttons, reached and pressed from the keyboard or a remote as any other.
-func (u *UI) draftBar(c *ui.Context, p *pal, rid string) {
+func (u *UI) draftBar(p *pal, rid string) {
 	if !u.drafted(rid) {
 		return
 	}
-	ui.Row(c.Key("draft:"+rid)).Shrink(0).Gap(space3).Padding(space3, paneX).AlignItems(ui.Center).
-		Background(p.sheet).BorderWidth(1, 0, 0, 0).BorderColor(p.hair).Children(func() {
-		ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-			ui.Text(c, i18n.T("节点的更改还没有应用", "Node changes not applied yet")).FontSize(12.5).FontWeight(600).TextColor(p.ink)
-			ui.Text(c, i18n.T("应用时会重新加载一次内核配置，所有经过代理节点的连接会断开一次，其他路由组的也一样。",
+	// TODO(mygo 1.0): .Background(p.sheet) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("draft:"+rid).Style(style.NoShrink(true), style.Gap(space3), style.Padding(space3, paneX), style.Align(style.Center), style.Background(p.sheet), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("节点的更改还没有应用", "Node changes not applied yet")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("应用时会重新加载一次内核配置，所有经过代理节点的连接会断开一次，其他路由组的也一样。",
 				"Applying reloads the core's config once, which drops every connection through a proxy node once, in the other route groups too.")).
-				FontSize(11.5).TextColor(p.mute)
+				Style(style.FontSize(11.5), style.TextColor(p.mute))
 		})
-		button(c.Key("draft-discard"), p, i18n.T("放弃更改", "Discard"), ctlPlain, ctlM).Shrink(0).
+		// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
+		button(p, i18n.T("放弃更改", "Discard"), ctlPlain, ctlM).Style(style.NoShrink(true)).
 			Tooltip(i18n.T("放弃这些更改，回到正在生效的设置", "Drop these changes and go back to what is in effect")).
 			OnClick(func() { u.discardDraft(rid) })
-		button(c.Key("draft-apply"), p, i18n.T("应用更改", "Apply"), ctlPrimary, ctlM).Shrink(0).
+		// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
+		button(p, i18n.T("应用更改", "Apply"), ctlPrimary, ctlM).Style(style.NoShrink(true)).
 			Tooltip(i18n.T("应用这些更改：经过代理节点的连接会断开一次", "Apply these changes: connections through proxy nodes are dropped once")).
 			OnClick(func() { u.applyDraft(rid) })
 	})
@@ -257,12 +263,14 @@ func (u *UI) draftBar(c *ui.Context, p *pal, rid string) {
 
 // draftMark is beside a group's name in the list while it has changes
 // that are not applied.
-func (u *UI) draftMark(c *ui.Context, p *pal, rid string) {
+func (u *UI) draftMark(p *pal, rid string) {
 	if !u.drafted(rid) {
 		return
 	}
-	ui.Text(c.Key("draft-mark"), i18n.T("未应用", "Unapplied")).FontSize(10.5).FontWeight(600).TextColor(p.ink2).NoWrap().Shrink(0).
-		Padding(1, 5).Radius(p.r(4)).Background(p.warn.Alpha(.22)).
+	// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(p.r(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.warn.Alpha(.22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Text(i18n.T("未应用", "Unapplied")).Key("draft-mark").Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true), style.Padding(1, 5), style.Radius(p.r(4)), style.Background(p.warn.Alpha(.22))).
 		Tooltip(i18n.T("这个路由组的节点有更改还没有应用，打开它来应用或放弃", "This group's nodes have changes not applied yet: open it to apply or discard them"))
 }
 
@@ -272,19 +280,25 @@ type orderDrag struct{ rid, node string }
 // sortsOrder makes row b, node name of group rid's order, the place of a
 // node of that order dragged to it. mark, called among the row's children,
 // draws the edge the dragged node would come in at.
-func (u *UI) sortsOrder(c *ui.Context, p *pal, b ui.Element, rid, name string, order []string) (mark func()) {
+func (u *UI) sortsOrder(p *pal, b ui.Element, rid, name string, order []string) (mark func()) {
+	// TODO(mygo 1.0): ui.Drop is gone: use el.OnDrop(func(v T, at ui.Point) { … })
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if d, ok := ui.Drop[orderDrag](b); ok && d.rid == rid && d.node != name {
 		u.draftPolicy(rid, func(q *routes.Policy) { q.MoveOrder(d.node, name) })
 	}
+	// TODO(mygo 1.0): ui.DragOver is gone: use el.OnDragOver(func(v T, over bool) { … })
 	d, over := ui.DragOver[orderDrag](b)
 	return func() {
 		if !over || d.rid != rid || d.node == name {
 			return
 		}
-		line := ui.Box(c.Key("drop")).Absolute().Left(0).Right(0).Height(2).Radius(1).Background(p.accentLine).IgnoreInput(true).AccessHidden(true)
+		// TODO(mygo 1.0): .Background(p.accentLine) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		line := ui.Box().Key("drop").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Height(2), style.Radius(1), style.Background(p.accentLine)).IgnoreInput(true).AccessHidden(true)
 		if slices.Index(order, d.node) < slices.Index(order, name) {
+			// TODO(mygo 1.0): .Bottom is an attribute now: put s.Bottom(…) in the element's Style, given a signal or a function of the state
 			line.Bottom(0)
 		} else {
+			// TODO(mygo 1.0): .Top is an attribute now: put s.Top(…) in the element's Style, given a signal or a function of the state
 			line.Top(0)
 		}
 	}
@@ -293,18 +307,21 @@ func (u *UI) sortsOrder(c *ui.Context, p *pal, b ui.Element, rid, name string, o
 // orderGrip is the handle row b of group rid's order is dragged by: the
 // row's left edge, as a group's (groupGrip). While it drags, the row fades
 // where it was.
-func (u *UI) orderGrip(c *ui.Context, p *pal, b ui.Element, rid, name string) ui.Element {
-	g := ui.Column(c.Key("grip")).Absolute().Left(0).Top(0).Bottom(0).Width(orderGripW).Padding(0, 0, 0, 1).Justify(ui.Center).AlignItems(ui.Start).
-		Drag(orderDrag{rid, name}).Cursor(ui.CursorGrab).Tooltip(i18n.T("拖动调整顺序", "Drag to reorder")).AccessHidden(true)
+func (u *UI) orderGrip(p *pal, b ui.Element, rid, name string) ui.Element {
+	g := ui.Column().Key("grip").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Bottom(0), style.Width(orderGripW), style.Padding(0, 0, 0, 1), style.Justify(style.Center), style.Align(style.Start), style.Cursor(style.CursorGrab)).Drag(orderDrag{rid, name}).Tooltip(i18n.T("拖动调整顺序", "Drag to reorder")).AccessHidden(true)
 	col := p.faint
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
+	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
 	if b.Hovered() || g.Hovered() || g.Dragging() {
 		col = p.ink2
 	}
+	// TODO(mygo 1.0): Dragging() is gone: use .OnDragging(func(bool) { … })
 	if g.Dragging() {
-		b.Opacity(.35)
-		g.Cursor(ui.CursorGrabbing)
+		b.Style(ui.LiveOpacity(.35))
+		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+		g.Cursor(style.CursorGrabbing)
 	}
-	return g.Children(func() { grip(c, col, 8) })
+	return g.Children(func() { grip(col, 8) })
 }
 
 // orderGripW is how wide a row's handle is: the row's inset and its place.
@@ -328,7 +345,8 @@ func (u *UI) focusOrder(rid, node, what string) {
 // for the next frame meanwhile, and for no more frames than focusOrder
 // allows, so that a button that cannot take it does not keep the window
 // drawing.
-func (u *UI) takesOrderFocus(c *ui.Context, b ui.Element, rid, node, what string) {
+func (u *UI) takesOrderFocus(b ui.Element, rid, node, what string) {
+	c := ui.Current()
 	r := &u.routes
 	if r.orderFocus != orderKey(rid, node, what) {
 		return
@@ -339,6 +357,7 @@ func (u *UI) takesOrderFocus(c *ui.Context, b ui.Element, rid, node, what string
 	}
 	b.Focus()
 	r.orderFocusFrames--
+	// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 	c.Invalidate()
 }
 

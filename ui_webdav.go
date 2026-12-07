@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/configmerge"
@@ -16,24 +17,28 @@ import (
 )
 
 // webdavTextInput is a plain single-line field bound to f.
-func webdavTextInput(c *ui.Context, p *pal, key, label, placeholder string, f *optField) func() {
+func webdavTextInput(p *pal, key, label, placeholder string, f *optField) func() {
 	return func() {
-		in := ui.TextInput(c.Key(key), &f.text).Bind(&f.h).Label(label).Placeholder(placeholder)
-		ctlField(in, p, ctlM).Font("SF Mono, Menlo").Width(280)
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.text in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+		in := ui.TextInput(&f.text).Placeholder(placeholder).Key(key).Bind(&f.h).Label(label)
+		ctlField(in, p, ctlM).Style(style.Font("SF Mono, Menlo"), style.Width(280))
 	}
 }
 
 // webdavPassInput is the same, masked. Passwords are never filled back in:
 // the field is empty and typing a new one replaces the saved one (leaving it
 // empty keeps the saved one).
-func webdavPassInput(c *ui.Context, p *pal, key, label, placeholder string, f *optField) func() {
+func webdavPassInput(p *pal, key, label, placeholder string, f *optField) func() {
 	return func() {
-		in := ui.TextInput(c.Key(key), &f.text).Bind(&f.h).Label(label).Placeholder(placeholder).Password()
-		ctlField(in, p, ctlM).Font("SF Mono, Menlo").Width(220)
+		// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep f.text in a *ui.Signal and pass it
+		// TODO(mygo 1.0): Bind is gone: keep the element with .Ref(&el)
+		in := ui.TextInput(&f.text).Placeholder(placeholder).Password(true).Key(key).Bind(&f.h).Label(label)
+		ctlField(in, p, ctlM).Style(style.Font("SF Mono, Menlo"), style.Width(220))
 	}
 }
 
-func (u *UI) webdavRows(c *ui.Context, p *pal) {
+func (u *UI) webdavRows(p *pal) {
 	urlF := u.set.field("webdav-url")
 	userF := u.set.field("webdav-user")
 	passF := u.set.field("webdav-pass")
@@ -59,25 +64,25 @@ func (u *UI) webdavRows(c *ui.Context, p *pal) {
 		}
 	}
 
-	optRow(c, p, i18n.T("服务器地址", "WebDAV URL"),
+	optRow(p, i18n.T("服务器地址", "WebDAV URL"),
 		i18n.T("如 https://dav.example.com/dav；有的服务商要求「应用密码」", "e.g. https://dav.example.com/dav; some services want an app password"),
-		webdavTextInput(c, p, "webdav-url", i18n.T("WebDAV 地址", "WebDAV URL"), "https://…", urlF))
-	optRow(c, p, i18n.T("用户名", "User"),
+		webdavTextInput(p, "webdav-url", i18n.T("WebDAV 地址", "WebDAV URL"), "https://…", urlF))
+	optRow(p, i18n.T("用户名", "User"),
 		i18n.T("WebDAV 登录用户名，通常是邮箱", "WebDAV user, usually an email address"),
-		webdavTextInput(c, p, "webdav-user", i18n.T("用户名", "User"), "user", userF))
-	optRow(c, p, i18n.T("密码", "Password"),
+		webdavTextInput(p, "webdav-user", i18n.T("用户名", "User"), "user", userF))
+	optRow(p, i18n.T("密码", "Password"),
 		i18n.T("WebDAV 登录密码，有的服务商要求「应用密码」；留空则保留已保存的", "WebDAV password, an app password where the service asks for one; empty keeps the saved one"),
-		webdavPassInput(c, p, "webdav-pass", i18n.T("密码", "Password"), "••••", passF))
-	optRow(c, p, i18n.T("远端目录", "Remote folder"),
+		webdavPassInput(p, "webdav-pass", i18n.T("密码", "Password"), "••••", passF))
+	optRow(p, i18n.T("远端目录", "Remote folder"),
 		i18n.T("WebDAV 上的子目录，留空用根目录", "Folder on the server; empty for the root"),
-		webdavTextInput(c, p, "webdav-dir", i18n.T("远端目录", "Remote folder"), "bowel", dirF))
-	optRow(c, p, i18n.T("备份文件密码", "Backup file password"),
+		webdavTextInput(p, "webdav-dir", i18n.T("远端目录", "Remote folder"), "bowel", dirF))
+	optRow(p, i18n.T("备份文件密码", "Backup file password"),
 		i18n.T("可选。填了，上传的备份就用它加密；留空则保留已保存的", "Optional. With one, the uploaded backup is encrypted; empty keeps the saved one"),
-		webdavPassInput(c, p, "webdav-bp", i18n.T("备份文件密码", "Backup file password"), i18n.T("不加密", "No encryption"), bpF))
-	optRow(c, p, i18n.T("清除备份文件密码", "Clear backup file password"),
+		webdavPassInput(p, "webdav-bp", i18n.T("备份文件密码", "Backup file password"), i18n.T("不加密", "No encryption"), bpF))
+	optRow(p, i18n.T("清除备份文件密码", "Clear backup file password"),
 		i18n.T("删掉已保存的备份文件密码；之后上传的备份不再加密", "Remove the saved backup password; later uploads are not encrypted"),
 		func() {
-			u.backupAction(c, p, "webdav-bp-clear", i18n.T("清除", "Clear"), func() (string, error) {
+			u.backupAction(p, "webdav-bp-clear", i18n.T("清除", "Clear"), func() (string, error) {
 				if u.app == nil {
 					return "", nil
 				}
@@ -86,14 +91,14 @@ func (u *UI) webdavRows(c *ui.Context, p *pal) {
 				return i18n.T("已清除备份文件密码", "Cleared the backup file password"), u.app.saveWebDAV(cur)
 			})
 		})
-	optRow(c, p, i18n.T("自动备份间隔", "Auto-backup interval"),
+	optRow(p, i18n.T("自动备份间隔", "Auto-backup interval"),
 		i18n.T("小时（0–720）；0 或留空表示只在手动点击时备份", "Hours (0–720); 0 or empty means only when you click"),
-		webdavTextInput(c, p, "webdav-auto", i18n.T("小时", "Hours"), "0", autoF))
+		webdavTextInput(p, "webdav-auto", i18n.T("小时", "Hours"), "0", autoF))
 
-	optRow(c, p, i18n.T("保存 WebDAV 设置", "Save WebDAV settings"),
+	optRow(p, i18n.T("保存 WebDAV 设置", "Save WebDAV settings"),
 		i18n.T("保存上面的服务器、账号和密码", "Save the server, user and password above"),
 		func() {
-			u.backupAction(c, p, "webdav-save", i18n.T("保存", "Save"), func() (string, error) {
+			u.backupAction(p, "webdav-save", i18n.T("保存", "Save"), func() (string, error) {
 				if u.app == nil {
 					return "", nil
 				}
@@ -124,32 +129,32 @@ func (u *UI) webdavRows(c *ui.Context, p *pal) {
 				return i18n.T("已保存 WebDAV 设置", "Saved WebDAV settings"), err
 			})
 		})
-	optRow(c, p, i18n.T("备份到 WebDAV", "Back up to WebDAV"),
+	optRow(p, i18n.T("备份到 WebDAV", "Back up to WebDAV"),
 		i18n.T("把当前配置上传到 WebDAV（latest.bowel + 一份带时间的副本）", "Upload the configuration (latest.bowel and a timestamped copy)"),
 		func() {
-			u.backupAction(c, p, "webdav-backup", i18n.T("备份", "Back up"), func() (string, error) {
+			u.backupAction(p, "webdav-backup", i18n.T("备份", "Back up"), func() (string, error) {
 				if u.app == nil {
 					return "", nil
 				}
 				return u.app.webdavBackup()
 			})
 		})
-	optRow(c, p, i18n.T("从 WebDAV 恢复（兼容）", "Restore from WebDAV (merge)"),
+	optRow(p, i18n.T("从 WebDAV 恢复（兼容）", "Restore from WebDAV (merge)"),
 		i18n.T("下载 latest.bowel，只补本机没有的 Provider；不覆盖、不删除本机已有的，设置和规则集都不动",
 			"Download latest.bowel and add only the Providers this machine lacks; nothing here is replaced or deleted, and the settings and rule sets stay"),
 		func() {
-			u.backupAction(c, p, "webdav-restore-merge", i18n.T("恢复", "Restore"), func() (string, error) {
+			u.backupAction(p, "webdav-restore-merge", i18n.T("恢复", "Restore"), func() (string, error) {
 				if u.app == nil {
 					return "", nil
 				}
 				return u.app.webdavRestoreMode(configmerge.Compatible)
 			})
 		})
-	optRow(c, p, i18n.T("从 WebDAV 恢复（覆盖）", "Restore from WebDAV (overwrite)"),
+	optRow(p, i18n.T("从 WebDAV 恢复（覆盖）", "Restore from WebDAV (overwrite)"),
 		i18n.T("下载 latest.bowel，用备份替换本机的 Provider、规则集和设置；本机设置保留，导入后可撤销",
 			"Download latest.bowel and replace this machine's Providers, rule sets and settings with it; this machine's own settings stay, and the import can be undone"),
 		func() {
-			u.backupAction(c, p, "webdav-restore", i18n.T("恢复", "Restore"), func() (string, error) {
+			u.backupAction(p, "webdav-restore", i18n.T("恢复", "Restore"), func() (string, error) {
 				if u.app == nil {
 					return "", nil
 				}
@@ -160,11 +165,11 @@ func (u *UI) webdavRows(c *ui.Context, p *pal) {
 
 // backupSection is the 设置 window's backup page: a local file and a
 // WebDAV server, in one place.
-func (u *UI) backupSection(c *ui.Context, p *pal, _ settings.Settings) {
-	sectionNote(c, p, i18n.T("把设置、Provider、规则和规则集备份到本地文件或你的 WebDAV 服务器，换机时恢复",
+func (u *UI) backupSection(p *pal, _ settings.Settings) {
+	sectionNote(p, i18n.T("把设置、Provider、规则和规则集备份到本地文件或你的 WebDAV 服务器，换机时恢复",
 		"Back up the settings, Providers, rules and rule sets to a local file or your own WebDAV server, and restore them on another machine"))
-	optHeading(c, p, i18n.T("本地文件", "Local file"))
-	u.backupRows(c, p)
-	optHeading(c, p, i18n.T("WebDAV", "WebDAV"))
-	u.webdavRows(c, p)
+	optHeading(p, i18n.T("本地文件", "Local file"))
+	u.backupRows(p)
+	optHeading(p, i18n.T("WebDAV", "WebDAV"))
+	u.webdavRows(p)
 }

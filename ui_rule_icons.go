@@ -8,6 +8,7 @@ package main
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -67,9 +68,9 @@ func kindIcon(kind string) *ui.SVG {
 
 // kindMark is a rule's kind in front of it: its mark, the kind in words on
 // the pointer and to assistive technology.
-func kindMark(c *ui.Context, col ui.Color, kind string) ui.Element {
+func kindMark(col style.Color, kind string) ui.Element {
 	name := routes.KindName(kind)
-	return ui.Icon(c, kindIcon(kind)).Size(14, 14).Shrink(0).TextColor(col).Label(name).Tooltip(name)
+	return ui.Icon(kindIcon(kind)).Size(14, 14).Style(style.NoShrink(true), style.TextColor(col)).Label(name).Tooltip(name)
 }
 
 // serviceSource is where service s's rules come from, as a mark and its
@@ -87,21 +88,21 @@ func serviceSource(s routes.Service) (*ui.SVG, string) {
 }
 
 // sourceMark is serviceSource as a mark, its words on the pointer.
-func sourceMark(c *ui.Context, col ui.Color, s routes.Service, size float32) ui.Element {
+func sourceMark(col style.Color, s routes.Service, size float32) ui.Element {
 	glyph, word := serviceSource(s)
-	return ui.Icon(c, glyph).Size(size, size).Shrink(0).TextColor(col).Label(word).Tooltip(word)
+	return ui.Icon(glyph).Size(size, size).Style(style.NoShrink(true), style.TextColor(col)).Label(word).Tooltip(word)
 }
 
 // kindSelect chooses a rule's kind into *kind, each kind with its mark, as
 // the rules list shows them.
-func kindSelect(c *ui.Context, p *pal, kind *string) (ui.Element, bool) {
-	return kindPicker(c, p, kind, false)
+func kindSelect(p *pal, kind *string) (ui.Element, bool) {
+	return kindPicker(p, kind, false)
 }
 
 // kindPicker is kindSelect, or, inline, kindLabel: the label at the start
 // of a field, its own part of the field's box, without one of its own.
 // It reports whether a choice changed *kind.
-func kindPicker(c *ui.Context, p *pal, kind *string, inline bool) (ui.Element, bool) {
+func kindPicker(p *pal, kind *string, inline bool) (ui.Element, bool) {
 	picked := false
 	kinds := routeKinds()
 	labels := routeKindLabels()
@@ -109,28 +110,48 @@ func kindPicker(c *ui.Context, p *pal, kind *string, inline bool) (ui.Element, b
 		*kind = ""
 	}
 	name := func(k string) string { return labels[max(0, slices.Index(kinds, k))] }
-	b := ui.ButtonBase(c)
+	b := ui.ButtonBase()
 	if inline {
-		b.Row().AlignItems(ui.Center).Shrink(0).Gap(ctlGap).Padding(0, 8, 0, 10).Background(p.hair2).BorderWidth(0, 1, 0, 0).BorderColor(p.hair)
+		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Padding is an attribute now: put s.Padding(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Gap is an attribute now: put s.Gap(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Shrink is an attribute now: put s.Shrink(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .AlignItems is an attribute now: put s.AlignItems(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Row is an attribute now: put s.Row(…) in the element's Style, given a signal or a function of the state
+		b.Row().AlignItems(style.Center).Shrink(0).Gap(ctlGap).Padding(0, 8, 0, 10).Background(p.hair2).BorderWidth(0, 1, 0, 0).BorderColor(p.hair)
+		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Pressed() {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Background(p.hair)
 		} else if b.Hovered() {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Background(p.hover)
 		}
 	} else {
 		ctlFrame(b, p, ctlPlain, ctlM)
+		// TODO(mygo 1.0): .PaddingRight is an attribute now: put s.PaddingRight(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Width is an attribute now: put s.Width(…) in the element's Style, given a signal or a function of the state
 		b.Width(140).PaddingRight(ctlPadX(ctlM) - 2)
 	}
 	b.Label(i18n.T("匹配方式", "Match"))
 	b.Children(func() {
-		ui.Icon(c, kindIcon(*kind)).Size(ctlIcon, ctlIcon).Shrink(0).TextColor(p.ink2)
-		w := p.word(c, name(*kind)).FontSize(ctlFont).TextColor(p.ink).SingleLine()
+		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Icon(kindIcon(*kind)).Size(ctlIcon, ctlIcon).Style(style.NoShrink(true), style.TextColor(p.ink2))
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		w := p.word(name(*kind)).Style(style.FontSize(ctlFont), style.TextColor(p.ink), style.SingleLine(true))
 		if inline {
+			// TODO(mygo 1.0): .NoWrap is an attribute now: put s.NoWrap(…) in the element's Style, given a signal or a function of the state
 			w.NoWrap()
 		} else {
+			// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Basis is an attribute now: put s.Basis(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .Grow is an attribute now: put s.Grow(…) in the element's Style, given a signal or a function of the state
 			w.Grow(1).Basis(0).MinWidth(0)
 		}
-		chevron(c, p.mute, false)
+		chevron(p.mute, false)
 	})
 	// The system's menu, as every menu here.
 	b.Menu(func(m *ui.Menu) {

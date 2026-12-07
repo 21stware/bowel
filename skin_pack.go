@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -98,7 +99,7 @@ func packPal(pk *skinpack.Pack, pp *skinpack.Palette) *pal {
 		ink: pp.Ink, ink2: pp.Ink2, mute: pp.Mute, faint: pp.Faint,
 		hair: pp.Hair, hair2: pp.Hair2, hover: pp.Hover,
 		signal: pp.Signal, good: pp.Good, warn: pp.Warn,
-		route: map[string]ui.Color{},
+		route: map[string]style.Color{},
 		font:  skinpack.Face(l.Font), display: skinpack.Face(l.Display), round: l.Round, glow: pp.Glow,
 		pick: l.Pick, tags: l.Tags, marker: l.Marker, caps: l.Caps, console: l.Console,
 		pack: pk,
@@ -121,7 +122,7 @@ func skinEnv(pt *ui.Painter, p *pal, r ui.Rect, still bool) *skinpack.Env {
 		Motion:   r.W >= 700 && !still && skinMoves(pt),
 		Lang:     i18n.Lang(),
 		Scale:    pt.Scale(),
-		Token: func(name string) (ui.Color, bool) {
+		Token: func(name string) (style.Color, bool) {
 			switch name {
 			case "accent":
 				return p.accent, true
@@ -130,7 +131,7 @@ func skinEnv(pt *ui.Painter, p *pal, r ui.Rect, still bool) *skinpack.Env {
 			case "accentLine":
 				return p.accentLine, true
 			}
-			return ui.Color{}, false
+			return style.Color{}, false
 		},
 	}
 }
@@ -138,12 +139,13 @@ func skinEnv(pt *ui.Painter, p *pal, r ui.Rect, still bool) *skinpack.Env {
 // skinDeco lays p's window surface over what is drawn before it in the
 // element it is put in. place names the window, which keeps its own baked
 // layers.
-func skinDeco(c *ui.Context, p *pal, place string) { skinSurface(c, p, "window", place) }
+func skinDeco(p *pal, place string) { skinSurface(p, "window", place) }
 
 // skinSurface lays surface of p's pack over the element it is put in: a
 // box for each run of layers that hold still or twinkle, and one for each
 // frames layer, so that its frames paint it alone.
-func skinSurface(c *ui.Context, p *pal, surface, place string) {
+func skinSurface(p *pal, surface, place string) {
+	c := ui.Current()
 	if p.pack == nil {
 		return
 	}
@@ -155,10 +157,12 @@ func skinSurface(c *ui.Context, p *pal, surface, place string) {
 	if len(layers) == 0 {
 		return
 	}
+	// TODO(mygo 1.0): c.WindowActive() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 	still := !c.WindowActive()
+	// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	for i, run := range layerRuns(layers) {
 		at := fmt.Sprintf("%s/%s/%d", place, surface, i)
-		ui.Box(c.Key("skin-" + surface + "-" + fmt.Sprint(i))).Absolute().Fill().IgnoreInput(true).AccessHidden(true).
+		ui.Box().Key("skin-"+surface+"-"+fmt.Sprint(i)).Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).IgnoreInput(true).AccessHidden(true).
 			Draw(func(pt *ui.Painter, r ui.Rect) { paintLayers(pt, r, p, run, at, still) })
 	}
 }
@@ -243,7 +247,7 @@ func paintLayers(pt *ui.Painter, r ui.Rect, p *pal, layers []*skinpack.Layer, pl
 			} else if env.Motion {
 				step := time.Duration(pk.Twinkle) * time.Millisecond
 				at := now.UnixNano()
-				pt.After(step - time.Duration(at%int64(step)))
+				pt.RepaintAfter(step - time.Duration(at%int64(step)))
 				e.Phase = int(at / int64(step))
 			}
 			pk.DrawLayer(pt, r, l, &e)
@@ -319,13 +323,14 @@ func cardSurface(pt *ui.Painter, r ui.Rect, p *pal, place string) {
 // They may rise the pack's room above it. It takes no input and is hidden
 // from assistive technology; a pack with nothing for target puts nothing
 // there.
-func adorn(c *ui.Context, p *pal, target string, radius float32) {
+func adorn(p *pal, target string, radius float32) {
 	pk := p.pack
 	if pk == nil || !pk.HasAdorn(target) {
 		return
 	}
 	room := pk.Room
-	ui.Box(c.Key("adorn-" + target)).Absolute().Top(-room).Left(0).Right(0).Bottom(0).IgnoreInput(true).AccessHidden(true).
+	// TODO(mygo 1.0): .Top(-room) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Key("adorn-"+target).Style(style.Position(style.Absolute), style.Top(-room), style.Left(0), style.Right(0), style.Bottom(0)).IgnoreInput(true).AccessHidden(true).
 		Draw(func(pt *ui.Painter, r ui.Rect) {
 			env := skinEnv(pt, p, r, true)
 			env.Radius = radius

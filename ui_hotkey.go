@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -216,25 +217,31 @@ func (u *UI) endHotkeyRec() {
 
 // hotkeyOption is the option's row in 通用; not on Android, which has no
 // global shortcut (generalSection).
-func (u *UI) hotkeyOption(c *ui.Context, p *pal, s settings.Settings) {
+func (u *UI) hotkeyOption(p *pal, s settings.Settings) {
 	title := i18n.T("全局快捷键", "Global shortcut")
 	desc := i18n.T("在任何地方按下它，显示或隐藏 Bowel 的窗口", "Press it anywhere to show or hide Bowel's window")
-	optRow(c, p, title, desc, func() {
+	optRow(p, title, desc, func() {
 		r := &u.set.rec
 		saved := s.ToggleShortcut
-		b := ui.ButtonBase(c.Key("hotkey")).Label(title)
+		b := ui.ButtonBase().Key("hotkey").Label(title)
 		ctlFrame(b, p, ctlPlain, ctlM)
+		// TODO(mygo 1.0): .MinWidth is an attribute now: put s.MinWidth(…) in the element's Style, given a signal or a function of the state
 		b.MinWidth(132)
 		if r.on {
 			// Recording: the accent, as a field taking keys.
+			// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+			// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
 			b.BorderColor(p.accentLine).Shadow(0, 0, 0, 3, p.accentLine.Alpha(.16))
+			// TODO(mygo 1.0): FocusLeft() is gone: run the code in .OnFocusLeave(func() { … })
 			if r.focus {
+				// TODO(mygo 1.0): .Focus() gives the focus once and returns nothing in 1.0 (called every frame, it kept it): in a view, .AutoFocus(); from a handler, el.Focus()
 				b.Focus()
 				r.focus = false
 			} else if b.FocusLeft() {
 				u.endHotkeyRec()
 			}
 		}
+		// TODO(mygo 1.0): HandleInput is gone: use OnPointer, OnPointerMove, OnKey, OnScroll and OnTouch
 		b.HandleInput(func(ev ui.InputEvent) bool { return u.hotkeyInput(ev, saved) })
 		b.OnClick(func() {
 			if !r.on {
@@ -251,15 +258,20 @@ func (u *UI) hotkeyOption(c *ui.Context, p *pal, s settings.Settings) {
 			word, col = i18n.T("点击录制", "Click to record"), p.mute
 		}
 		b.Children(func() {
-			p.word(c, word).FontSize(12.5).FontWeight(500).TextColor(col).NoWrap()
+			// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			p.word(word).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(col), style.NoWrap(true))
 		})
+		// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		switch {
 		case r.on && r.hint != "":
-			ui.Text(c, r.hint).FontSize(11.5).TextColor(p.mute)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(r.hint).Style(style.FontSize(11.5), style.TextColor(p.mute))
 		case r.on:
-			ui.Text(c, i18n.T("Esc 取消", "Esc to cancel")).FontSize(11.5).TextColor(p.mute)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("Esc 取消", "Esc to cancel")).Style(style.FontSize(11.5), style.TextColor(p.mute))
 		case saved != "":
-			iconBtn(c.Key("hotkey-clear"), p, "×", 15, i18n.T("清除快捷键", "Clear the shortcut")).
+			// TODO(mygo 1.0): iconBtn no longer takes a context: give the key to the element it makes with .Key
+			iconBtn(p, "×", 15, i18n.T("清除快捷键", "Clear the shortcut")).
 				Tooltip(i18n.T("清除快捷键", "Clear the shortcut")).
 				OnClick(func() { u.setOpt(func(s *settings.Settings) { s.ToggleShortcut = "" }) })
 		}

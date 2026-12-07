@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -95,9 +96,10 @@ func (u *UI) routeExit(rv RouteView) string {
 // sends everything of the connection's application, saying under it when
 // that is more or less than the name promises (routes.AppNote): a page in
 // Safari is the WebKit process's connection, shared with other apps.
-func (u *UI) actRouteBtn(c *ui.Context, p *pal, cn Conn) {
+func (u *UI) actRouteBtn(p *pal, cn Conn) {
 	mine, hasMine := u.ruleOf(cn)
-	btnChevron(c.Key("route"), p, i18n.T("让它走…", "Send via…"), false).Menu(func(m *ui.Menu) {
+	// TODO(mygo 1.0): btnChevron no longer takes a context: give the key to the element it makes with .Key
+	btnChevron(p, i18n.T("让它走…", "Send via…"), false).Menu(func(m *ui.Menu) {
 		m.MaxWidth(340)
 		items := func(m *ui.Menu, r routes.UserRule) {
 			for _, rv := range u.snap.Routes {
@@ -177,7 +179,9 @@ func (u *UI) openRules(group string) {
 }
 
 // mineTag marks what the user made, as against what came with bowel.
-func mineTag(c *ui.Context, p *pal) ui.Element {
-	return ui.Text(c, i18n.T("你的规则", "Yours")).FontSize(10.5).FontWeight(600).TextColor(p.ink2).
-		Padding(1, 6).Radius(p.r(5)).Background(p.hair2).NoWrap().Shrink(0)
+func mineTag(p *pal) ui.Element {
+	// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Radius(p.r(5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	return ui.Text(i18n.T("你的规则", "Yours")).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(p.ink2), style.Padding(1, 6), style.Radius(p.r(5)), style.Background(p.hair2), style.NoWrap(true), style.NoShrink(true))
 }

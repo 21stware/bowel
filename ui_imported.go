@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -47,15 +48,17 @@ func groupKindWord(kind string) string {
 // in the provider's 更多; with lines, where there is none, a line says
 // whether it is used, with the way to change it. It is an offer and never done
 // by itself: a subscription's update must not change anyone's routing.
-func (u *UI) provRouting(c *ui.Context, p *pal, pv ProviderView, lines bool) {
+func (u *UI) provRouting(p *pal, pv ProviderView, lines bool) {
 	r := pv.Routing
 	if r.Problem != "" {
-		ui.Text(c, i18n.T("带路由组，但不能使用：", "Has route groups that can't be used: ")+r.Problem).FontSize(11.5).TextColor(p.mute).MaxLines(2)
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("带路由组，但不能使用：", "Has route groups that can't be used: ")+r.Problem).Style(s.FontSize(11.5), s.TextColor(p.mute), s.MaxLines(2))
 		if name := r.NeedsFile; name != "" && pv.Enabled {
 			// The one problem a file settles: it is added under the name
 			// the config has for it.
-			ui.Row(c).Children(func() {
-				link(c.Key("needs-file"), p, i18n.T("选择文件…", "Choose file…"), func() {
+			ui.Row().Children(func() {
+				// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+				link(p, i18n.T("选择文件…", "Choose file…"), func() {
 					if u.app != nil && !u.pending("add") {
 						u.do(func() error { return u.app.addProviderFileAs(bg(), name) })
 					}
@@ -71,7 +74,8 @@ func (u *UI) provRouting(c *ui.Context, p *pal, pv ProviderView, lines bool) {
 	if r.Remote > 0 && !r.InUse {
 		// Otherwise a config whose nodes are all its subscriptions' looks
 		// like one that brought none.
-		ui.Text(c, fmt.Sprintf(i18n.T("这份配置自带 %d 个订阅，里面的节点在使用之后才由内核下载", "This config brings %d subscriptions of its own; the core downloads their nodes once it is in use"), r.Remote)).FontSize(11.5).TextColor(p.mute).MaxLines(2)
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Textf(i18n.T("这份配置自带 %d 个订阅，里面的节点在使用之后才由内核下载", "This config brings %d subscriptions of its own; the core downloads their nodes once it is in use"), r.Remote).Style(s.FontSize(11.5), s.TextColor(p.mute), s.MaxLines(2))
 	}
 	pr := &u.prov
 	if r.InUse {
@@ -81,15 +85,18 @@ func (u *UI) provRouting(c *ui.Context, p *pal, pv ProviderView, lines bool) {
 			pr.offer = ""
 		}
 		if lines {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, fmt.Sprintf(i18n.T("正在使用它的 %d 个路由组", "Using its %d route groups"), r.Groups)).FontSize(11.5).FontWeight(600).TextColor(p.ink).NoWrap()
-				link(c.Key("routing"), p, i18n.T("改回 Bowel 路由", "Back to Bowel's routing"), func() { u.useRouting("") })
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Textf(i18n.T("正在使用它的 %d 个路由组", "Using its %d route groups"), r.Groups).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(p.ink), s.NoWrap(true))
+				// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+				link(p, i18n.T("改回 Bowel 路由", "Back to Bowel's routing"), func() { u.useRouting("") })
 			})
 		}
 		return
 	}
 	use := func(key, label string) {
-		btn(c.Key(key), p, label).OnClick(func() {
+		// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+		btn(p, label).OnClick(func() {
 			if len(u.shownSettings().Rules)+len(u.snap.RuleSets) > 0 {
 				pr.useID, pr.useOpen = id, true
 				return
@@ -98,10 +105,12 @@ func (u *UI) provRouting(c *ui.Context, p *pal, pv ProviderView, lines bool) {
 			u.useRouting(id)
 		})
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if pr.offer != id {
 		if lines {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, fmt.Sprintf(i18n.T("这份配置带 %d 个路由组、%d 条规则", "This config has %d route groups and %d rules"), r.Groups, r.Rules)).FontSize(11.5).TextColor(p.mute).NoWrap()
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Textf(i18n.T("这份配置带 %d 个路由组、%d 条规则", "This config has %d route groups and %d rules"), r.Groups, r.Rules).Style(s.FontSize(11.5), s.TextColor(p.mute), s.NoWrap(true))
 				use("routing", i18n.T("使用它们", "Use them"))
 			})
 		}
@@ -109,11 +118,13 @@ func (u *UI) provRouting(c *ui.Context, p *pal, pv ProviderView, lines bool) {
 	}
 	// Just added: the question is put once, in words that say what either
 	// answer does. Left unanswered, nothing changes; 更多 has both after.
-	ui.Column(c.Key("offer")).Gap(6).Margin(4, 0, 0, 0).Children(func() {
-		ui.Text(c, fmt.Sprintf(i18n.T("这份配置自带 %d 个路由组、%d 条规则。要按它的路由分流，还是只用它的节点？", "This config has %d route groups and %d rules of its own. Route by them, or only use its nodes?"), r.Groups, r.Rules)).FontSize(12).TextColor(p.ink).MaxLines(2)
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Column().Key("offer").Style(s.Gap(6), s.Margin(4, 0, 0, 0)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Textf(i18n.T("这份配置自带 %d 个路由组、%d 条规则。要按它的路由分流，还是只用它的节点？", "This config has %d route groups and %d rules of its own. Route by them, or only use its nodes?"), r.Groups, r.Rules).Style(s.FontSize(12), s.TextColor(p.ink), s.MaxLines(2))
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			use("routing", i18n.T("按它的路由分流", "Route by this config"))
-			btn(c.Key("nodes-only"), p, i18n.T("只用节点", "Nodes only")).OnClick(func() { pr.offer = "" })
+			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+			btn(p, i18n.T("只用节点", "Nodes only")).OnClick(func() { pr.offer = "" })
 		})
 	})
 }
@@ -122,7 +133,7 @@ func (u *UI) provRouting(c *ui.Context, p *pal, pv ProviderView, lines bool) {
 // is to reach its server through a proxy or group (`dialer-proxy`) that the
 // routing in use doesn't have. A config's own nodes and groups are there
 // only while its routing is in use, which is then what the line says to do.
-func provDialers(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView) {
+func provDialers(p *pal, pv ProviderView, nodes []NodeView) {
 	var through []string
 	n := 0
 	for _, node := range nodes {
@@ -144,7 +155,8 @@ func provDialers(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView) {
 	if r := pv.Routing; r.Groups > 0 && r.Problem == "" && !r.InUse {
 		text = fmt.Sprintf(i18n.T("%d 个节点要经这份配置里的「%s」连接，只有使用这份配置的路由时才能连上", "%d nodes connect through %s of this config, and only work while this config's routing is in use"), n, names)
 	}
-	ui.Text(c, text).FontSize(11.5).TextColor(p.signal).MaxLines(2)
+	// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Text(text).Style(s.FontSize(11.5), s.TextColor(p.signal), s.MaxLines(2))
 }
 
 func (u *UI) useRouting(id string) {
@@ -154,11 +166,14 @@ func (u *UI) useRouting(id string) {
 }
 
 // link is a word to press inside a line of text.
-func link(c *ui.Context, p *pal, label string, click func()) {
-	b := ui.ButtonBase(c).OnClick(click)
+func link(p *pal, label string, click func()) {
+	b := ui.ButtonBase().OnClick(click)
 	b.Children(func() {
-		t := ui.Text(c, label).FontSize(11.5).FontWeight(600).TextColor(p.ink).NoWrap()
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		t := ui.Text(label).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(p.ink), s.NoWrap(true))
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if b.Hovered() {
+			// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 			t.TextColor(p.ink2)
 		}
 	})
@@ -169,28 +184,35 @@ func link(c *ui.Context, p *pal, label string, click func()) {
 // what it replaces. They are settings from then on. The config's DNS is
 // never followed as it changes: how names resolve goes with how traffic is
 // taken over, and an update must not change it unseen.
-func (u *UI) importedDNSFill(c *ui.Context, p *pal, im *ImportedView) {
+func (u *UI) importedDNSFill(p *pal, im *ImportedView) {
 	st := &u.routes
 	sep := i18n.T("、", ", ")
-	ui.Column(c.Key("dns-fill")).Gap(4).Padding(0, 26, 12, 26).Children(func() {
+	ui.Column().Key("dns-fill").Style(s.Gap(4), s.Padding(0, 26, 12, 26)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !st.fillDNS {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, i18n.T("其中的 DNS 服务器、域名策略和 hosts 可以一次性填进 Bowel 的设置。", "Its DNS servers, nameserver policy and hosts can be copied into Bowel's settings, once.")).FontSize(12).TextColor(p.mute)
-				link(c.Key("fill"), p, i18n.T("把其中的 DNS 填入设置…", "Copy its DNS into settings…"), func() { st.fillDNS = true })
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("其中的 DNS 服务器、域名策略和 hosts 可以一次性填进 Bowel 的设置。", "Its DNS servers, nameserver policy and hosts can be copied into Bowel's settings, once.")).Style(s.FontSize(12), s.TextColor(p.mute))
+				// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+				link(p, i18n.T("把其中的 DNS 填入设置…", "Copy its DNS into settings…"), func() { st.fillDNS = true })
 			})
 			return
 		}
-		ui.Text(c, fmt.Sprintf(i18n.T("将用这份配置的 %s 替换「设置 › DNS」里对应的几项，其余不动；DNS 模式、监听和劫持仍按 Bowel 的。之后订阅更新不会再改它们。", "The config's %s will replace the same entries in Settings › DNS; nothing else changes, and the DNS mode, listener and hijack stay Bowel's. Later updates of the config won't change them."), strings.Join(im.DNSFill, sep))).FontSize(12).TextColor(p.ink)
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Textf(i18n.T("将用这份配置的 %s 替换「设置 › DNS」里对应的几项，其余不动；DNS 模式、监听和劫持仍按 Bowel 的。之后订阅更新不会再改它们。", "The config's %s will replace the same entries in Settings › DNS; nothing else changes, and the DNS mode, listener and hijack stay Bowel's. Later updates of the config won't change them."), strings.Join(im.DNSFill, sep)).Style(s.FontSize(12), s.TextColor(p.ink))
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if n := len(im.DNSSkipped); n > 0 {
 			shown := im.DNSSkipped
 			more := ""
 			if n > 4 {
 				shown, more = shown[:4], i18n.T(" 等", " and more")
 			}
-			ui.Text(c, fmt.Sprintf(i18n.T("有 %d 项填不进去，会跳过：%s", "%d entries can't be held and are skipped: %s"), n, strings.Join(shown, sep)+more)).FontSize(12).TextColor(p.mute).MaxLines(2)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf(i18n.T("有 %d 项填不进去，会跳过：%s", "%d entries can't be held and are skipped: %s"), n, strings.Join(shown, sep)+more).Style(s.FontSize(12), s.TextColor(p.mute), s.MaxLines(2))
 		}
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			btn(c.Key("fill-ok"), p, i18n.T("确认填入", "Copy them")).OnClick(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+			btn(p, i18n.T("确认填入", "Copy them")).OnClick(func() {
 				st.fillDNS = false
 				if u.app == nil {
 					return
@@ -204,32 +226,39 @@ func (u *UI) importedDNSFill(c *ui.Context, p *pal, im *ImportedView) {
 					u.toast(fmt.Sprintf(i18n.T("已填入 %s，可以在「设置 › DNS」里修改", "Copied %s; change them in Settings › DNS"), strings.Join(took, i18n.T("、", ", "))))
 				}()
 			})
-			link(c.Key("fill-no"), p, i18n.T("取消", "Cancel"), func() { st.fillDNS = false })
+			// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+			link(p, i18n.T("取消", "Cancel"), func() { st.fillDNS = false })
 		})
 	})
 }
 
 // importedItem is a group of the imported config that is no route, only
 // what other groups point at, in the routes cell's list.
-func (u *UI) importedItem(c *ui.Context, p *pal, g GroupView, on bool) {
-	b := ui.ButtonBase(c.Key(g.Name)).Column().Gap(2).Padding(8, 10).Radius(p.r(8)).AlignItems(ui.Stretch)
+func (u *UI) importedItem(p *pal, g GroupView, on bool) {
+	// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.ButtonBase().Key(g.Name).Style(s.Direction(s.Vertical), s.Gap(2), s.Padding(8, 10), s.Radius(p.r(8)), s.Align(s.Stretch))
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case on:
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hair2)
 	case b.Hovered():
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hover)
 	}
 	name := g.Name
 	b.OnClick(func() { u.openGroup("g:" + name) }).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			col := p.hair
 			if g.Route != "" {
 				col = p.routeColor(g.Route)
 			}
-			swatch(c, col, 9).Shrink(0)
-			ui.Text(c, g.Name).FontSize(13).FontWeight(600).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0)
+			swatch(col, 9).Style(s.NoShrink(true))
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(g.Name).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0))
 		})
-		ui.Text(c, groupKindWord(g.Kind)+" · "+u.groupNowWord(g)).FontSize(11.5).TextColor(p.mute).SingleLine().Margin(0, 0, 0, 17)
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(groupKindWord(g.Kind)+" · "+u.groupNowWord(g)).Style(s.FontSize(11.5), s.TextColor(p.mute), s.SingleLine(true), s.Margin(0, 0, 0, 17))
 	})
 }
 
@@ -247,9 +276,10 @@ func (u *UI) groupNowWord(g GroupView) string {
 	return "—"
 }
 
-func (u *UI) importedGroupDetail(c *ui.Context, p *pal, g GroupView) {
-	ui.Column(c).Gap(3).Padding(2, 0, 12, 0).Children(func() {
-		ui.Text(c, g.Name).FontSize(22).FontWeight(700).TextColor(p.ink).MaxLines(2)
+func (u *UI) importedGroupDetail(p *pal, g GroupView) {
+	ui.Column().Style(s.Gap(3), s.Padding(2, 0, 12, 0)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(g.Name).Style(s.FontSize(22), s.FontWeight(700), s.TextColor(p.ink), s.MaxLines(2))
 		what := groupKindWord(g.Kind)
 		if g.Rules > 0 {
 			what += fmt.Sprintf(i18n.T(" · %d 条规则指向这里", " · %d rules point here"), g.Rules)
@@ -259,13 +289,14 @@ func (u *UI) importedGroupDetail(c *ui.Context, p *pal, g GroupView) {
 		if !g.Selectable {
 			what += i18n.T(" · 由内核自己选择", " · the core chooses by itself")
 		}
-		ui.Text(c, what).FontSize(12).TextColor(p.mute)
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(what).Style(s.FontSize(12), s.TextColor(p.mute))
 	})
-	u.groupMembers(c, p, g)
+	u.groupMembers(p, g)
 }
 
 // groupMembers lists what g can point at, in the config's order.
-func (u *UI) groupMembers(c *ui.Context, p *pal, g GroupView) {
+func (u *UI) groupMembers(p *pal, g GroupView) {
 	group := g.Name
 	// A config can list a node twice: each row needs a key of its own, or
 	// a click on one goes to the other.
@@ -274,8 +305,11 @@ func (u *UI) groupMembers(c *ui.Context, p *pal, g GroupView) {
 		member := m.Name
 		chosen := g.Now == member
 		times[member]++
-		b := ui.ButtonBase(c.Key(fmt.Sprint(member, "#", times[member]))).Row().Gap(8).Padding(6, 10).Radius(p.r(6)).AlignItems(ui.Center)
+		// TODO(mygo 1.0): .Radius(p.r(6)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		b := ui.ButtonBase().Key(fmt.Sprint(member, "#", times[member])).Style(s.Direction(s.Horizontal), s.Gap(8), s.Padding(6, 10), s.Radius(p.r(6)), s.Align(s.Center))
+		// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 		if g.Selectable && b.Hovered() {
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			b.Background(p.hover)
 		}
 		if g.Selectable && !chosen {
@@ -290,27 +324,34 @@ func (u *UI) groupMembers(c *ui.Context, p *pal, g GroupView) {
 			if chosen {
 				mark = "✓"
 			}
-			ui.Text(c, mark).FontSize(12).FontWeight(700).TextColor(p.ink).Width(12).Shrink(0)
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(mark).Style(s.FontSize(12), s.FontWeight(700), s.TextColor(p.ink), s.Width(12), s.NoShrink(true))
 			n, isNode := u.node(m.Node)
 			title := func() {
 				t := display(member)
 				if isNode {
 					t = n.Display
 				}
-				shimmer(ui.Text(c, t).FontSize(13).FontWeight(ifw(chosen)).TextColor(p.ink).SingleLine().Grow(1).Basis(0).MinWidth(0), chosen && u.pending("group:"+group), p)
+				// TODO(mygo 1.0): .FontWeight(ifw(chosen)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.FontWeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				shimmer(ui.Text(t).Style(s.FontSize(13), s.FontWeight(s.Weight(ifw(chosen))), s.TextColor(p.ink), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0)), chosen && u.pending("group:"+group), p)
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if isNode {
-				flagged(c, p, n, 13, title).Grow(1).Basis(0).MinWidth(0)
+				flagged(p, n, 13, title).Style(s.Grow(1), s.Basis(0), s.MinWidth(0))
 			} else {
-				ui.Row(c).Grow(1).Basis(0).MinWidth(0).Children(title)
+				ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(title)
 			}
 			if m.Group {
-				ui.Text(c, i18n.T("路由组", "Route group")).FontSize(11).TextColor(p.mute).NoWrap().Shrink(0)
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("路由组", "Route group")).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if p.timedOut(m.Delay, m.Tested) {
-				failTag(c, p, fmtMs(m.Delay, m.Tested), 10.5)
+				failTag(p, fmtMs(m.Delay, m.Tested), 10.5)
 			} else {
-				ui.Text(c, fmtMs(m.Delay, m.Tested)).FontSize(11.5).FontFeatures("tnum").TextColor(delayColor(p, m.Delay, m.Tested)).NoWrap().Shrink(0)
+				// TODO(mygo 1.0): .TextColor(delayColor(p, m.Delay, m.Tested)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(fmtMs(m.Delay, m.Tested)).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(delayColor(p, m.Delay, m.Tested)), s.NoWrap(true), s.NoShrink(true))
 			}
 		})
 	}
@@ -325,15 +366,17 @@ func ifw(strong bool) int {
 
 // groupPicker takes the place of the node picker for a route that is an
 // imported group.
-func (u *UI) groupPicker(c *ui.Context, p *pal, r RouteView) {
-	ui.Scroll(c).Grow(1).Basis(0).MinHeight(0).Padding(4, 16, 18, 16).Children(func() {
+func (u *UI) groupPicker(p *pal, r RouteView) {
+	ui.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(4, 16, 18, 16)).Children(func() {
 		g, ok := u.importedGroup(r)
 		if !ok {
 			return
 		}
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if !g.Selectable {
-			ui.Text(c, fmt.Sprintf(i18n.T("这个组是「%s」，由内核自己选择", "This group is %s: the core chooses by itself"), groupKindWord(g.Kind))).FontSize(12).TextColor(p.mute).Padding(2, 10, 8, 10)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf(i18n.T("这个组是「%s」，由内核自己选择", "This group is %s: the core chooses by itself"), groupKindWord(g.Kind)).Style(s.FontSize(12), s.TextColor(p.mute), s.Padding(2, 10, 8, 10))
 		}
-		u.groupMembers(c, p, g)
+		u.groupMembers(p, g)
 	})
 }

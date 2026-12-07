@@ -180,7 +180,7 @@ func TestTargetsDialog(t *testing.T) {
 		Targets: routes.DefaultTargets("media"), Sites: []SiteDelay{{Name: "Netflix", URL: "https://www.netflix.com", Delay: 321, Tested: true}}}
 	u.snap.Routes = []RouteView{r}
 	u.home.targetsOpen = true
-	tt := ui.NewTesterWith(func(c *ui.Context) { u.targetsDialog(c, palette(c), r) }, 800, 600, ui.TesterOptions{})
+	tt := ui.NewTesterWith(func() { u.targetsDialog(palette(), r) }, 800, 600, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	for _, want := range []string{"YouTube", "Netflix", "主目标", "设为主目标", "恢复默认"} {
 		if !tt.HasText(want) {

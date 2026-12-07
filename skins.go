@@ -12,6 +12,7 @@ package main
 // (skinPick).
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -116,7 +117,8 @@ var baseRadius = ui.LightTheme().Radius
 
 // applyTheme makes p the toolkit's theme for what is drawn: its colors,
 // its corners and, when font, its face.
-func applyTheme(c *ui.Context, p *pal, font bool) {
+func applyTheme(p *pal, font bool) {
+	c := ui.Current()
 	t := *c.Theme()
 	t.Dark = p.dark
 	t.Background, t.Text, t.TextMuted, t.Border = p.paper, p.ink, p.mute, p.hair
@@ -143,10 +145,10 @@ func disp(e ui.Element, p *pal) ui.Element {
 
 // dispIn is disp for big type in col, which may be dimmed: only type in
 // ink, or another color that stands out on the paper, glows.
-func dispIn(e ui.Element, p *pal, col ui.Color) ui.Element {
+func dispIn(e ui.Element, p *pal, col style.Color) ui.Element {
 	if p.glow.A > 0 && col != p.ink && contrast(col, p.paper) < 4.5 {
 		q := *p
-		q.glow = ui.Color{}
+		q.glow = style.Color{}
 		return disp(e, &q)
 	}
 	return disp(e, p)
@@ -171,7 +173,7 @@ func hash(i int) float32 { return skinpack.Hash(i) }
 
 // cornerBrackets draws an L in each corner of r, its arms arm long and w
 // thick, inside r.
-func cornerBrackets(pt *ui.Painter, r ui.Rect, arm, w float32, col ui.Color) {
+func cornerBrackets(pt *ui.Painter, r ui.Rect, arm, w float32, col style.Color) {
 	for _, x := range []float32{r.X, r.X + r.W - arm} {
 		pt.Fill(ui.Rect{X: x, Y: r.Y, W: arm, H: w}, col, 0)
 		pt.Fill(ui.Rect{X: x, Y: r.Y + r.H - w, W: arm, H: w}, col, 0)
@@ -185,7 +187,7 @@ func cornerBrackets(pt *ui.Painter, r ui.Rect, arm, w float32, col ui.Color) {
 // bracketBox is the box a camera puts round what it found: a dashed line
 // round r with a solid bracket in each corner, and with ticks a short
 // mark out of the middle of each side.
-func bracketBox(pt *ui.Painter, r ui.Rect, col ui.Color, ticks bool) {
+func bracketBox(pt *ui.Painter, r ui.Rect, col style.Color, ticks bool) {
 	var box ui.Path
 	box.MoveTo(r.X+.5, r.Y+.5).LineTo(r.X+r.W-.5, r.Y+.5).LineTo(r.X+r.W-.5, r.Y+r.H-.5).LineTo(r.X+.5, r.Y+r.H-.5).Close().Dash(0, 3, 3)
 	pt.StrokePath(&box, 1, col.Alpha(.55))

@@ -8,6 +8,7 @@ package main
 import (
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -19,7 +20,8 @@ const (
 )
 
 // phoneSplash draws the opening over the window, until it is done.
-func (u *UI) phoneSplash(c *ui.Context, p *pal) {
+func (u *UI) phoneSplash(p *pal) {
+	c := ui.Current()
 	ph := &u.phone
 	if ph.splashDone {
 		return
@@ -41,24 +43,26 @@ func (u *UI) phoneSplash(c *ui.Context, p *pal) {
 			return
 		}
 	}
+	// TODO(mygo 1.0): c.AnimationFrame is gone: an animated value (ui.NewAnimated, ui.Spring) or ui.OnFrame asks for frames while it moves; in a Draw, p.RepaintNext()
 	c.AnimationFrame()
 	drawn := ui.CubicBezier(.32, .72, 0, 1)(min(1, float32(el)/float32(splashDraw)))
-	ui.Overlay(c, func() {
-		ui.Column(c.Key("splash")).Absolute().Left(0).Top(0).Right(0).Bottom(0).Background(p.paper).
-			Opacity(1 - fade).IgnoreInput(true).AccessHidden(true).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
-			logoDrawing(c, p.ink, 96, drawn).Scale(.94+.06*drawn, .94+.06*drawn)
+	ui.Overlay(func() {
+		// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Key("splash").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), style.Background(p.paper), style.Opacity(1-fade), style.Align(style.Center), style.Justify(style.Center)).IgnoreInput(true).AccessHidden(true).Children(func() {
+			// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+			logoDrawing(p.ink, 96, drawn).Scale(.94+.06*drawn, .94+.06*drawn)
 		})
 	})
 }
 
 // logoDrawing is logoMark with only the first part of its line, frac of
 // it, drawn.
-func logoDrawing(c *ui.Context, col ui.Color, h, frac float32) ui.Element {
+func logoDrawing(col style.Color, h, frac float32) ui.Element {
 	const x0, y0, span = 15 - logoWidth/2, 18 - logoWidth/2, 182 - 18 + logoWidth
 	s := h / span
 	w := (185 - 15 + logoWidth) * s
 	n := int(float32(len(logoPoints)/2) * frac)
-	return ui.Box(c).Size(w, h).Shrink(0).Draw(func(pt *ui.Painter, r ui.Rect) {
+	return ui.Box().Size(w, h).Style(style.NoShrink(true)).Draw(func(pt *ui.Painter, r ui.Rect) {
 		if n < 2 {
 			return
 		}

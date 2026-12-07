@@ -20,6 +20,7 @@ func init() {
 		go func() {
 			for range 120 {
 				if d, err := droidtv.NewDevice(); err == nil {
+					// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 					ui.SpatialFocus = d.TV()
 					return
 				}

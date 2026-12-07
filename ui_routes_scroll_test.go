@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -32,9 +33,9 @@ func manyRoutesUI() *UI {
 func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 	t.Run("routesNormal shows what fits and opens the rest", func(t *testing.T) {
 		u := manyRoutesUI()
-		tt := ui.NewTester(func(c *ui.Context) {
-			p := windowPal(c, palette(c))
-			ui.Column(c).Size(340, 220).Clip().Children(func() { u.routesNormal(c, p, 340, 220) })
+		tt := ui.NewTester(func() {
+			p := windowPal(palette())
+			ui.Column().Size(340, 220).Style(style.Overflow(style.Clip)).Children(func() { u.routesNormal(p, 340, 220) })
 		}, 340, 220)
 		tt.Advance(time.Second)
 		shot(t, tt, "routes-normal-overflow")
@@ -132,9 +133,9 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 	t.Run("map legend stays inside squeezed map and scrolls", func(t *testing.T) {
 		u := manyRoutesUI()
 		box := ui.Rect{X: 0, Y: 0, W: 700, H: 190}
-		tt := ui.NewTester(func(c *ui.Context) {
-			p := windowPal(c, palette(c))
-			ui.Box(c).Size(box.W, box.H).Clip().Children(func() { u.mapCell(c, p, "compact", box) })
+		tt := ui.NewTester(func() {
+			p := windowPal(palette())
+			ui.Box().Size(box.W, box.H).Style(style.Overflow(style.Clip)).Children(func() { u.mapCell(p, "compact", box) })
 		}, 700, 190)
 		tt.Advance(time.Second)
 

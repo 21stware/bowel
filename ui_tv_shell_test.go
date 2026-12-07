@@ -112,6 +112,7 @@ func tvWalk(tt *ui.Tester, keys ...ui.Key) []string {
 // left and right stay in a row.
 func TestTVShellRemote(t *testing.T) {
 	asTV(t)
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	t.Cleanup(func() { ui.SpatialFocus = false })
 	u := fixtureUI()
@@ -152,6 +153,7 @@ func TestTVShellRemote(t *testing.T) {
 // list with the focus on the card again.
 func TestTVShellPickByRemote(t *testing.T) {
 	asTV(t)
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	t.Cleanup(func() { ui.SpatialFocus = false })
 	u := fixtureUI()
@@ -199,6 +201,7 @@ func TestTVShellLook(t *testing.T) {
 		t.Skip()
 	}
 	asTV(t)
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	t.Cleanup(func() { ui.SpatialFocus = false })
 	for _, dark := range []bool{true, false} {
@@ -231,6 +234,7 @@ func TestTVShellLook(t *testing.T) {
 // the row again.
 func TestTVShellPhoneCode(t *testing.T) {
 	asTV(t)
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	t.Cleanup(func() { ui.SpatialFocus = false })
 	u := fixtureUI()
@@ -256,6 +260,7 @@ func TestTVShellPhoneCode(t *testing.T) {
 // takeover is 活动, not 主页 again.
 func TestTVShellFastKeys(t *testing.T) {
 	asTV(t)
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	t.Cleanup(func() { ui.SpatialFocus = false })
 	u := fixtureUI()
@@ -275,6 +280,7 @@ func TestTVShellFastKeys(t *testing.T) {
 // scroll first.
 func TestTVShellUpFromHero(t *testing.T) {
 	asTV(t)
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	t.Cleanup(func() { ui.SpatialFocus = false })
 	for _, on := range []bool{true, false} {

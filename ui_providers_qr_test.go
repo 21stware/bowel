@@ -116,7 +116,7 @@ func TestQRHintView(t *testing.T) {
 		word string
 	}{{true, "已读取这个二维码"}, {false, "读到了，但不是节点二维码"}} {
 		h := &qrHint{spots: qrSpots{Display: mygo.Rectangle{Width: 1200, Height: 800}, Rects: []mygo.Rectangle{{X: 500, Y: 20, Width: 200, Height: 200}}}, ok: c.ok, shown: true}
-		tt := ui.NewTesterWith(func(cx *ui.Context) { u.qrHintView(cx, h) }, 1200, 800, ui.TesterOptions{})
+		tt := ui.NewTesterWith(func() { u.qrHintView(h) }, 1200, 800, ui.TesterOptions{})
 		tt.Advance(time.Second)
 		if !tt.HasText(c.word) {
 			t.Errorf("ok=%v: no %q", c.ok, c.word)

@@ -212,6 +212,7 @@ func cutText(text string, box ui.Rect) (bool, float32) {
 	plausible, need := false, float32(0)
 	for _, s := range fontSizes {
 		f := ui.Font{Family: sans, Size: s, Weight: 400}
+		// TODO(mygo 1.0): ui.ShapeText takes style attributes in place of a ui.Font in 1.0: s.Of(s.Font(family), s.FontSize(size), s.FontWeight(weight), s.Italic(…), s.FontFeatures(…), s.LineHeight(…))
 		w1, lh := ui.ShapeText(text, f, 0).Size()
 		if lh > box.H+2 {
 			break

@@ -9,8 +9,8 @@ package main
 
 import (
 	"context"
-	"fmt"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -47,25 +47,33 @@ func (u *UI) nearbyLinkHello(d nearby.Device, err error) {
 }
 
 // nearbyLinkDialog asks before a code's link sends anything.
-func (u *UI) nearbyLinkDialog(c *ui.Context, p *pal) {
+func (u *UI) nearbyLinkDialog(p *pal) {
 	if !u.nearLink.open {
 		return
 	}
 	k := &u.nearLink
-	ui.Modal(c.Key("nearby-link-ask"), &k.open, func() {
-		ui.Column(c).Gap(10).Width(dialogW(c, 420)).Children(func() {
-			ui.Text(c, fmt.Sprintf(i18n.T("把配置发给 %s？", "Send the configuration to %s?"), k.to.Name)).FontSize(18).FontWeight(700).TextColor(p.ink)
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep k.open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&k.open, func() {
+		ui.Column().Style(s.Gap(10), s.Width(dialogW(420))).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf(i18n.T("把配置发给 %s？", "Send the configuration to %s?"), k.to.Name).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink))
 			// The address and the kind beside the name, which anyone can choose.
-			ui.Text(c, nearbyKindWord(k.to.Kind)+" · "+k.to.Addr).FontSize(12).FontFeatures("tnum").TextColor(p.mute)
-			ui.Text(c, fmt.Sprintf(i18n.T("订阅、规则和其他设置都会发过去，%s 确认后才会接收。", "Subscriptions, rules and the other settings all go; %s takes them once it confirms."), k.to.Name)).FontSize(12.5).TextColor(p.ink2)
-			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-				pill(c.Key("nearby-link-send"), p, i18n.T("发送", "Send"), true).OnClick(func() {
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(nearbyKindWord(k.to.Kind)+" · "+k.to.Addr).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.mute))
+			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf(i18n.T("订阅、规则和其他设置都会发过去，%s 确认后才会接收。", "Subscriptions, rules and the other settings all go; %s takes them once it confirms."), k.to.Name).Style(s.FontSize(12.5), s.TextColor(p.ink2))
+			ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0)).Children(func() {
+				// TODO(mygo 1.0): pill no longer takes a context: give the key to the element it makes with .Key
+				pill(p, i18n.T("发送", "Send"), true).OnClick(func() {
 					d := k.to
 					*k = nearbyLinkAsk{}
 					u.nearbySendTo(d, nearby.ViaQR)
 				})
-				btn(c.Key("nearby-link-no"), p, i18n.T("取消", "Cancel")).OnClick(func() { *k = nearbyLinkAsk{} })
+				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+				btn(p, i18n.T("取消", "Cancel")).OnClick(func() { *k = nearbyLinkAsk{} })
 			})
 		})
-	})
+	}).Key("nearby-link-ask")
+
 }

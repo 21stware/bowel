@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	mygostyle "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -132,7 +133,7 @@ func TestMrRobotSkin(t *testing.T) {
 	}
 	p := *k.dark
 	p.setAccent(k.accent)
-	if p.onAccent != ui.Hex("#ffffff") || p.accentLine != p.accent {
+	if p.onAccent != mygostyle.Hex("#ffffff") || p.accentLine != p.accent {
 		t.Errorf("on its red: text %v, line %v", p.onAccent, p.accentLine)
 	}
 	if p.font != faceMono || p.display != faceMono || p.round != 0 {
@@ -141,7 +142,7 @@ func TestMrRobotSkin(t *testing.T) {
 	if p.pack.Surface("window") == nil {
 		t.Fatal("no texture")
 	}
-	for _, col := range []ui.Color{p.ink2, p.signal, p.good, p.warn, p.route["default"], p.route["ai"], p.route["media"], p.route["dev"]} {
+	for _, col := range []mygostyle.Color{p.ink2, p.signal, p.good, p.warn, p.route["default"], p.route["ai"], p.route["media"], p.route["dev"]} {
 		if c := contrast(col, p.paper); c < 4.5 {
 			t.Errorf("%v on its paper is %.2f:1", col, c)
 		}
@@ -246,13 +247,13 @@ func TestSkinAbilitiesDefault(t *testing.T) {
 
 // near says whether the pixel of tt's frame at x, y is within d of col in
 // each channel.
-func near(tt *ui.Tester, x, y int, col ui.Color, d int) bool {
+func near(tt *ui.Tester, x, y int, col mygostyle.Color, d int) bool {
 	return nearIn(tt.Image(), x, y, col, d)
 }
 
 // nearIn is near in a picture already taken: taking one for each pixel
 // of an area is slow.
-func nearIn(img image.Image, x, y int, col ui.Color, d int) bool {
+func nearIn(img image.Image, x, y int, col mygostyle.Color, d int) bool {
 	r, g, b, _ := img.At(x, y).RGBA()
 	diff := func(a uint32, b uint8) bool { return int(a>>8)-int(b) <= d && int(b)-int(a>>8) <= d }
 	return diff(r, col.R) && diff(g, col.G) && diff(b, col.B)
@@ -260,7 +261,7 @@ func nearIn(img image.Image, x, y int, col ui.Color, d int) bool {
 
 // dimmed says whether the pixel at x, y is col darkened, by no more than
 // half: each channel the same share of col's.
-func dimmed(tt *ui.Tester, x, y int, col ui.Color) bool {
+func dimmed(tt *ui.Tester, x, y int, col mygostyle.Color) bool {
 	r, g, b, _ := tt.Image().At(x, y).RGBA()
 	k := float64(r>>8) / float64(col.R)
 	if k < .5 || k > 1.05 {
@@ -271,7 +272,7 @@ func dimmed(tt *ui.Tester, x, y int, col ui.Color) bool {
 }
 
 // lighter says whether the pixel at x, y is lighter than col by at least d.
-func lighter(tt *ui.Tester, x, y int, col ui.Color, d int) bool {
+func lighter(tt *ui.Tester, x, y int, col mygostyle.Color, d int) bool {
 	r, g, b, _ := tt.Image().At(x, y).RGBA()
 	return int(r>>8)+int(g>>8)+int(b>>8) >= int(col.R)+int(col.G)+int(col.B)+3*d
 }
@@ -310,7 +311,7 @@ func TestMachineSkin(t *testing.T) {
 	if p.pick != "bracket" || p.tags != "solid" || p.marker != "box" || !p.caps || !p.console {
 		t.Errorf("pick %q, tags %q, marker %q, caps %v, console %v", p.pick, p.tags, p.marker, p.caps, p.console)
 	}
-	for _, col := range []ui.Color{p.ink2, p.mute, p.signal, p.warn, p.route["default"], p.route["ai"], p.route["media"], p.route["dev"]} {
+	for _, col := range []mygostyle.Color{p.ink2, p.mute, p.signal, p.warn, p.route["default"], p.route["ai"], p.route["media"], p.route["dev"]} {
 		if c := contrast(col, p.paper); c < 4.5 {
 			t.Errorf("%v on its paper is %.2f:1", col, c)
 		}
@@ -358,7 +359,7 @@ func TestSamaritanSkin(t *testing.T) {
 		if p.dark != dark {
 			t.Fatalf("the %s palette is not", app)
 		}
-		if p.onAccent != ui.Hex("#ffffff") || p.accentLine != p.accent {
+		if p.onAccent != mygostyle.Hex("#ffffff") || p.accentLine != p.accent {
 			t.Errorf("%s, on its red: text %v, line %v", app, p.onAccent, p.accentLine)
 		}
 		if p.font != facePlex || p.display != facePlex || p.label != facePlex || p.round != 0 || p.glow.A != 0 {
@@ -367,7 +368,7 @@ func TestSamaritanSkin(t *testing.T) {
 		if p.pick != "block" || p.tags != "outline" || p.marker != "cross" || !p.caps || !p.console {
 			t.Errorf("%s: pick %q, tags %q, marker %q, caps %v, console %v", app, p.pick, p.tags, p.marker, p.caps, p.console)
 		}
-		for _, col := range []ui.Color{p.ink2, p.mute, p.signal, p.warn, p.route["default"], p.route["media"], p.route["dev"]} {
+		for _, col := range []mygostyle.Color{p.ink2, p.mute, p.signal, p.warn, p.route["default"], p.route["media"], p.route["dev"]} {
 			if c := contrast(col, p.paper); c < 4.5 {
 				t.Errorf("%s: %v on its paper is %.2f:1", app, col, c)
 			}
@@ -681,8 +682,9 @@ func TestTagStyles(t *testing.T) {
 		p := *palOf("paper", false)
 		p.tags = style
 		col := p.signal
-		tt := ui.NewTesterWith(func(c *ui.Context) {
-			ui.Row(c).Padding(40).AlignItems(ui.Start).Background(p.paper).Children(func() { tag(c, &p, "实测", col) })
+		tt := ui.NewTesterWith(func() {
+			// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Row().Style(mygostyle.Padding(40), mygostyle.Align(mygostyle.Start), mygostyle.Background(p.paper)).Children(func() { tag(&p, "实测", col) })
 		}, 200, 120, ui.TesterOptions{})
 		tt.Frame()
 		r, ok := tt.Find("实测")
@@ -716,7 +718,7 @@ func TestTagStyles(t *testing.T) {
 
 // anyNear says whether a pixel of the rectangle from x0, y0 to x1, y1 is
 // within d of col.
-func anyNear(tt *ui.Tester, x0, y0, x1, y1 int, col ui.Color, d int) bool {
+func anyNear(tt *ui.Tester, x0, y0, x1, y1 int, col mygostyle.Color, d int) bool {
 	img := tt.Image()
 	for x := x0; x < x1; x++ {
 		for y := y0; y < y1; y++ {
@@ -825,7 +827,7 @@ func TestMapMarkers(t *testing.T) {
 		return tt.Image()
 	}
 	// count is how much of the map in img is col and is not in but.
-	count := func(img, but image.Image, col ui.Color) int {
+	count := func(img, but image.Image, col mygostyle.Color) int {
 		n := 0
 		for x := 402; x < 1058; x++ {
 			for y := 52; y < 376; y++ {
@@ -873,7 +875,7 @@ func TestMonoSkinsFit(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no Developer networks among %q", id, tt.Texts())
 		}
-		if need, _ := ui.ShapeText("Developer networks", ui.Font{Family: p.font, Size: 13, Weight: 400}, 0).Size(); need > r.W+1 {
+		if need, _ := ui.ShapeText("Developer networks", mygostyle.Of(mygostyle.Font(p.font), mygostyle.FontSize(13), mygostyle.FontWeight(400)), 0).Size(); need > r.W+1 {
 			t.Errorf("%s: Developer networks needs %.0f and the sidebar gives it %.0f", id, need, r.W)
 		}
 

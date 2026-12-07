@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -83,8 +84,9 @@ func (u *UI) providerView(id string) ProviderView {
 }
 
 // provChainBtn is 复合节点…, which opens the dialog for a new one.
-func (u *UI) provChainBtn(c *ui.Context, p *pal) {
-	button(c.Key("chain-btn"), p, i18n.T("创建复合节点…", "Create composite node…"), ctlPlain, ctlL).
+func (u *UI) provChainBtn(p *pal) {
+	// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
+	button(p, i18n.T("创建复合节点…", "Create composite node…"), ctlPlain, ctlL).
 		Tooltip(i18n.T("先经过一个节点（入口），再从另一个节点（落地）出去", "Go through one node (the entry), then out by another (the landing)")).
 		OnClick(func() { u.provChainOpen(nil) })
 }
@@ -100,27 +102,30 @@ func chainLine(ch *ChainView) string {
 
 // provChainCell is a composite node row's column where a subscription's
 // usage goes: the entry it goes out through now.
-func provChainCell(c *ui.Context, p *pal, pv ProviderView, nodes []NodeView) {
-	ui.Column(c).Width(172).Gap(4).Children(func() {
-		ui.Text(c, i18n.T("当前入口", "Current entry")).FontSize(11).TextColor(p.mute)
+func provChainCell(p *pal, pv ProviderView, nodes []NodeView) {
+	ui.Column().Style(s.Width(172), s.Gap(4)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("当前入口", "Current entry")).Style(s.FontSize(11), s.TextColor(p.mute))
 		now := "—"
 		for _, n := range nodes {
 			if n.Entry != "" {
 				now = n.Entry
 			}
 		}
-		ui.Text(c, now).FontSize(12).FontWeight(600).TextColor(p.ink).MaxLines(1).
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(now).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.ink), s.MaxLines(1)).
 			Tooltip(i18n.T("新连接从这个节点进；已经打开的连接还走它们打开时的入口", "New connections go in by this node; open ones keep the entry they were opened with"))
 	})
 }
 
 // chainSelect is one of the dialog's selects: vals, read as words.
-func (u *UI) chainSelect(c *ui.Context, p *pal, key, label string, cur *string, vals, words []string) {
+func (u *UI) chainSelect(p *pal, key, label string, cur *string, vals, words []string) {
 	shown := "—"
 	if i := slices.Index(vals, *cur); i >= 0 {
 		shown = words[i]
 	}
-	b := selectBtn(c.Key(key), p, shown, ctlM, false).Label(label)
+	// TODO(mygo 1.0): selectBtn no longer takes a context: give the key to the element it makes with .Key
+	b := selectBtn(p, shown, ctlM, false).Label(label)
 	// The system's menu scrolls a subscription's many nodes itself.
 	var changed bool
 	b.Menu(func(m *ui.Menu) { radioItems(m, cur, vals, words, &changed) })
@@ -182,22 +187,27 @@ func chainNote(f *chainForm, nodes map[string][]NodeView) (string, bool) {
 }
 
 // provChainDialog is the dialog that makes or changes a composite node.
-func (u *UI) provChainDialog(c *ui.Context, p *pal) {
+func (u *UI) provChainDialog(p *pal) {
 	f := &u.prov.chain
 	ids, nodes := u.chainSegments()
-	ui.Modal(c.Key("chain"), &f.open, func() {
-		ui.Column(c).Gap(14).Width(dialogW(c, 420)).Children(func() {
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep f.open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&f.open, func() {
+		ui.Column().Style(s.Gap(14), s.Width(dialogW(420))).Children(func() {
 			title := i18n.T("新建复合节点", "New composite node")
 			if f.id != "" {
 				title = i18n.T("修改复合节点", "Change composite node")
 			}
-			ui.Text(c, title).FontSize(18).FontWeight(700).TextColor(p.ink)
-			ui.Text(c, i18n.T("先连上入口，再从落地节点出去。落地节点在国内直连不上，或者想用自己的家宽、VPS 当出口时用。之后它和别的节点一样，可以选、可以放进路由组。",
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(title).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink))
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("先连上入口，再从落地节点出去。落地节点在国内直连不上，或者想用自己的家宽、VPS 当出口时用。之后它和别的节点一样，可以选、可以放进路由组。",
 				"Connects to the entry first, then goes out by the landing node: for a landing you can't reach directly, or your own home line or VPS as the exit. After that it's a node like any other, to pick or put in a route group.")).
-				FontSize(12).TextColor(p.mute)
+				Style(s.FontSize(12), s.TextColor(p.mute))
 
 			section := func(name string) {
-				ui.Text(c, name).FontSize(11).FontWeight(700).LetterSpacing(.6).TextColor(p.mute).Margin(4, 0, -6, 0)
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(name).Style(s.FontSize(11), s.FontWeight(700), s.LetterSpacing(.6), s.TextColor(p.mute), s.Margin(4, 0, -6, 0))
 			}
 			names := make([]string, len(ids))
 			for i, id := range ids {
@@ -205,33 +215,40 @@ func (u *UI) provChainDialog(c *ui.Context, p *pal) {
 			}
 
 			section(i18n.T("落地", "LANDING"))
-			u.chainSelect(c, p, "chain-from", i18n.T("落地从哪来", "Where the landing comes from"), &f.from,
+			u.chainSelect(p, "chain-from", i18n.T("落地从哪来", "Where the landing comes from"), &f.from,
 				append([]string{""}, ids...), append([]string{i18n.T("粘贴一条节点链接", "Paste a node link")}, names...))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if f.from == "" {
 				hint := i18n.T("落地节点的链接：ss://、vmess://、trojan://、hysteria2:// …", "The landing node's link: ss://, vmess://, trojan://, hysteria2:// …")
 				if f.hadLink {
 					hint = i18n.T("留空就用原来的链接", "Leave it empty to keep the link it has")
 				}
-				in := ui.TextAreaBase(c.Key("chain-link"), &f.link).Lines(1, 3).Placeholder(hint).Label(i18n.T("落地节点链接", "Landing node link")).
-					Padding(8, 10).Radius(p.r(ctlR)).Background(p.card).Border(1, p.hair).FontSize(ctlFont).FocusRing(false)
+				// TODO(mygo 1.0): ui.TextAreaBase takes a signal in 1.0, not a pointer: keep f.link in a *ui.Signal and pass it
+				// TODO(mygo 1.0): .Radius(p.r(ctlR)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				in := ui.TextAreaBase(&f.link).Lines(1, 3).Placeholder(hint).Key("chain-link").Label(i18n.T("落地节点链接", "Landing node link")).
+					Style(s.Padding(8, 10), s.Radius(p.r(ctlR)), s.Background(p.card), s.BorderWidth(1), s.BorderColor(p.hair), s.FontSize(ctlFont)).FocusRing(false)
 				fieldState(in, p, in.Focused())
 			} else {
 				vals, words := chainNodeOpts(nodes[f.from])
 				if !slices.Contains(vals, f.landing) && len(vals) > 0 {
 					f.landing = vals[0]
 				}
-				u.chainSelect(c, p, "chain-landing", i18n.T("落地节点", "Landing node"), &f.landing, vals, words)
+				u.chainSelect(p, "chain-landing", i18n.T("落地节点", "Landing node"), &f.landing, vals, words)
 			}
 
 			section(i18n.T("入口", "ENTRY"))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if len(ids) == 0 {
-				ui.Text(c, i18n.T("还没有可以当入口的节点：先添加一个订阅", "No node to be the entry yet: add a subscription first")).FontSize(12).TextColor(p.warn)
+				// TODO(mygo 1.0): .TextColor(p.warn) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("还没有可以当入口的节点：先添加一个订阅", "No node to be the entry yet: add a subscription first")).Style(s.FontSize(12), s.TextColor(p.warn))
 			} else {
 				if !slices.Contains(ids, f.entryFrom) {
 					f.entryFrom, f.entry = ids[0], ""
 				}
 				before := f.entryFrom
-				u.chainSelect(c, p, "chain-entry-from", i18n.T("入口在哪个提供商", "The entry's provider"), &f.entryFrom, ids, names)
+				u.chainSelect(p, "chain-entry-from", i18n.T("入口在哪个提供商", "The entry's provider"), &f.entryFrom, ids, names)
 				if f.entryFrom != before {
 					f.entry = ""
 				}
@@ -239,29 +256,34 @@ func (u *UI) provChainDialog(c *ui.Context, p *pal) {
 				if f.entry != "" && !slices.Contains(vals, f.entry) {
 					f.entry = ""
 				}
-				u.chainSelect(c, p, "chain-entry", i18n.T("入口节点", "Entry node"), &f.entry,
+				u.chainSelect(p, "chain-entry", i18n.T("入口节点", "Entry node"), &f.entry,
 					append([]string{""}, vals...), append([]string{i18n.T("自动选最快的节点（推荐）", "The fastest node, picked by itself (recommended)")}, words...))
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if note, bad := chainNote(f, nodes); note != "" {
 				col := p.mute
 				if bad {
 					col = p.warn
 				}
-				ui.Text(c, note).FontSize(12).TextColor(col)
+				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(note).Style(s.FontSize(12), s.TextColor(col))
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if f.err != "" {
-				ui.Text(c, f.err).FontSize(12).TextColor(p.signal)
+				// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(f.err).Style(s.FontSize(12), s.TextColor(p.signal))
 			}
 
 			busy := u.pending("add") || f.id != "" && u.pending("provider:"+f.id)
-			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-				ui.Box(c).Grow(1)
-				button(c.Key("chain-cancel"), p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).OnClick(func() { f.open = false })
+			ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0)).Children(func() {
+				ui.Box().Style(s.Grow(1))
+				// TODO(mygo 1.0): button no longer takes a context: give the key to the element it makes with .Key
+				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).OnClick(func() { f.open = false })
 				label := i18n.T("创建", "Create")
 				if f.id != "" {
 					label = i18n.T("保存", "Save")
 				}
-				b := ui.ButtonBase(c.Key("chain-ok")).Label(label)
+				b := ui.ButtonBase().Key("chain-ok").Label(label)
 				fg := ctlFrame(b, p, ctlPrimary, ctlM)
 				switch {
 				case busy:
@@ -274,11 +296,13 @@ func (u *UI) provChainDialog(c *ui.Context, p *pal) {
 						u.provChainSubmit()
 					}
 				}).Children(func() {
-					shimmer(ctlWord(c, p, label, fg, 600), busy, p).TextColor(fg)
+					// TODO(mygo 1.0): .TextColor(fg) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					shimmer(ctlWord(p, label, fg, 600), busy, p).Style(s.TextColor(fg))
 				})
 			})
 		})
-	})
+	}).Key("chain")
+
 }
 
 // provChainSubmit makes or changes the composite node the dialog has.

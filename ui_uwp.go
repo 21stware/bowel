@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/egoist/mygo/ui"
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/uwploop"
 )
@@ -13,7 +12,7 @@ import (
 // reach it (issue #320): how many may, and the buttons that allow them
 // all or undo what bowel allowed. The count is read when the page is
 // first drawn and after each change, not at each frame.
-func (u *UI) uwpRow(c *ui.Context, p *pal) {
+func (u *UI) uwpRow(p *pal) {
 	if !uwploop.Supported {
 		return
 	}
@@ -21,13 +20,13 @@ func (u *UI) uwpRow(c *ui.Context, p *pal) {
 		u.uwpReload()
 	}
 	st := u.set.uwp
-	optRow(c, p, uwpTitle(), uwpDesc(st), func() {
+	optRow(p, uwpTitle(), uwpDesc(st), func() {
 		if st == nil || !st.All() {
-			u.uwpAction(c, p, "uwp-allow", i18n.T("全部允许", "Allow all"),
+			u.uwpAction(p, "uwp-allow", i18n.T("全部允许", "Allow all"),
 				i18n.T("UWP 应用现在可以使用代理了", "UWP apps can now use the proxy"), func() error { return u.app.uwpAllow() })
 		}
 		if st != nil && st.Added > 0 {
-			u.uwpAction(c, p, "uwp-undo", i18n.T("撤销", "Undo"),
+			u.uwpAction(p, "uwp-undo", i18n.T("撤销", "Undo"),
 				i18n.T("已撤销 Bowel 允许的 UWP 应用", "Undid the UWP apps Bowel allowed"), func() error { return u.app.uwpUndo() })
 		}
 	})
@@ -66,11 +65,12 @@ func (u *UI) uwpReload() {
 // uwpAction is a button as optAction's, for a change the user may cancel
 // in Windows' prompt: that says nothing, and after either the count is
 // read again.
-func (u *UI) uwpAction(c *ui.Context, p *pal, key, label, done string, run func() error) {
+func (u *UI) uwpAction(p *pal, key, label, done string, run func() error) {
 	if u.set.busy[key] {
 		label += "…"
 	}
-	btn(c.Key(key), p, label).OnClick(func() {
+	// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+	btn(p, label).OnClick(func() {
 		if u.app == nil || u.set.busy[key] {
 			return
 		}

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/geo"
@@ -239,11 +240,12 @@ func (v *mapView) clamp(fit projection) {
 // that doesn't drag folds it up.
 func (u *UI) mapInput(e ui.Element, fit projection, box ui.Rect) {
 	v := &u.home.mapView
-	e.Cursor(ui.CursorGrab)
+	e.Cursor(style.CursorGrab)
 	if v.press != nil && v.press.dragged {
-		e.Cursor(ui.CursorGrabbing)
+		e.Cursor(style.CursorGrabbing)
 	}
 	e.HandleInput(func(ev ui.InputEvent) bool {
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		switch ev.Kind {
 		case ui.InputPointerDown:
 			if ev.Button != 0 {
@@ -291,9 +293,10 @@ func (u *UI) mapInput(e ui.Element, fit projection, box ui.Rect) {
 // mapPitch is how far apart the land dots are, in DIPs.
 const mapPitch = 7
 
-func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
+func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
+	c := ui.Current()
 	s := u.snap
-	phone := onPhone(c)
+	phone := onPhone()
 	// On a phone, not taken over, the routes and their exits show as they
 	// are, not grayed (only the state line says it is off); nothing moves
 	// along them, as nothing goes.
@@ -369,7 +372,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	}
 
 	h := &u.home
-	e := ui.Box(c.Key("map")).Fill()
+	e := ui.Box().Key("map").Style(style.Width(style.Fill), style.Height(style.Fill))
 	target := fitted
 	if v == "expanded" {
 		target = fitted.view(h.mapView)
@@ -383,8 +386,10 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	ease := ui.Animation{Duration: 700 * time.Millisecond, Ease: ui.CubicBezier(.32, .86, .22, 1)}
 	follow := func(name string, v float64) float64 {
 		if h.mapView.moved {
+			// TODO(mygo 1.0): animations keyed on an element are gone: Jump, Velocity and Settled are methods of the *ui.Animated made once (see docs/ui/migration.md#animation)
 			return float64(e.Jump(name, float32(v)))
 		}
+		// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.Spring) or animate the element's style with ui.Animate(…)
 		return float64(e.AnimateTo(name, float32(v), ease))
 	}
 	pr := target
@@ -403,7 +408,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	type drawn struct {
 		x, y   float32
 		w, a   *paintEase // eased as the map paints (paintEase)
-		col    ui.Color
+		col    style.Color
 		label  string
 		known  bool
 		head   bool
@@ -464,6 +469,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	// the names on the map keep off them.
 	var keepOff []ui.Rect
 	// The skin's map surface holds still where the window is not in use.
+	// TODO(mygo 1.0): c.WindowActive() returns a ui.Reader[bool] in 1.0: read it with Get in a binding to follow it
 	still := !c.WindowActive()
 	grid := e.AnimateTo("grid", map[bool]float32{true: .6, false: .25}[on], ease)
 	// What the map is drawn on: the cell's paper, or the sheet it opens to.
@@ -628,7 +634,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 					hr := cw/2 + 1.2
 					pt.FillPath(glow.Circle(hx, hy, hr+3), d.col.Alpha(.18*fade))
 					pt.FillPath(core.Circle(hx, hy, hr), d.col.Alpha(fade))
-					pt.FillPath(glint.Circle(hx, hy, max(hr*.45, .9)), ui.RGBA(255, 255, 255, .95*fade))
+					pt.FillPath(glint.Circle(hx, hy, max(hr*.45, .9)), style.RGBA(255, 255, 255, .95*fade))
 					// It lands: a ripple at the exit, as the next one sets off.
 					if t < .3 {
 						u := t / .3
@@ -665,7 +671,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 			if !on {
 				col = p.faint
 			}
-			youName := plate(ui.Span{Text: p.cap(i18n.T("你", "You")), Font: p.labelFace(), Size: 13, Weight: 700, Color: col})
+			youName := plate(ui.Span{Text: p.cap(i18n.T("你", "You")), Style: style.Of(style.Font(p.labelFace()), style.FontSize(13), style.FontWeight(700), style.TextColor(col))})
 			yw, yh := pt.MeasureText(0, youName)
 			youDot, youBox := ui.Rect{X: ox - 8, Y: oy - 8, W: 16, H: 16}, ui.Rect{X: ox + 9, Y: oy - 22, W: yw, H: yh}
 			if strip {
@@ -752,7 +758,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 					ring.Circle(tx, ty, 9).Dash(0, 2, 3)
 					pt.StrokePath(&ring, 1.5, p.warn)
 					if !bare {
-						span := plate(ui.Span{Text: m.label, Font: p.font, Size: 12, Weight: 700, Color: p.warn})
+						span := plate(ui.Span{Text: m.label, Style: style.Of(style.Font(p.font), style.FontSize(12), style.FontWeight(700), style.TextColor(p.warn))})
 						lw, lh := pt.MeasureText(0, span)
 						if b := place(14, lw, lh); b.W > 0 {
 							pt.RichText(b.X, b.Y, 0, span)
@@ -781,7 +787,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 					if m.head {
 						size, weight = 13, 700
 					}
-					span := plate(ui.Span{Text: m.label, Font: p.font, Size: size, Weight: weight, Color: p.ink})
+					span := plate(ui.Span{Text: m.label, Style: style.Of(style.Font(p.font), style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(p.ink))})
 					lw, lh := pt.MeasureText(0, span)
 					if b := place(10, lw, lh); b.W > 0 {
 						pt.RichText(b.X, b.Y, 0, span)
@@ -828,7 +834,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	// The stats at the top right.
 	var statsH float32
 	if !small && box.W >= 420 {
-		st := u.mapStats(c, p).LayoutBounds()
+		st := u.mapStats(p).LayoutBounds()
 		if statsTrace != nil {
 			statsTrace(st)
 		}
@@ -848,7 +854,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				avoid = append(avoid, ui.Rect{X: d.x*box.W + 8, Y: d.y*box.H - 11, W: 14*float32(len([]rune(d.label))) + 8, H: 22})
 			}
 		}
-		keepOff = append(keepOff, u.phoneMapSpeed(c, p, box.W, box.H, ground, avoid))
+		keepOff = append(keepOff, u.phoneMapSpeed(p, box.W, box.H, ground, avoid))
 	}
 	u.home.legendW = 0 // the legend, if drawn, says again
 	// The routes' cards, in the expanded map: they come in one after
@@ -860,18 +866,23 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	}
 	// At a phone's width the cards would cover the map: the groups list
 	// on the home says the same, each row leading to its group.
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if (v == "expanded" || leaving) && box.W >= phoneWidth {
 		fresh := v == "expanded" && !u.home.cardsAt.Equal(since)
 		gone := float32(1)
 		if leaving {
 			gone = 1 - float32(c.Now().Sub(since))/float32(cardsOut)
+			// TODO(mygo 1.0): c.After(d) asked for a frame later; c.After(d, fn) runs fn then (returning a cancel func): change state in fn
 			c.After(16 * time.Millisecond)
 		} else {
 			u.home.cardsAt = since
 		}
-		sc := ui.Scroll(c.Key("map-routes")).Absolute().Right(18).Top(max(50, 16+statsH+14)).MaxHeight(max(0, box.H-max(50, 16+statsH+14)-18)).Width(270).Gap(8)
+		// TODO(mygo 1.0): .Top(max(50, 16+statsH+14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Top(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		// TODO(mygo 1.0): .MaxHeight(max(0, box.H-max(50, 16+statsH+14)-18)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		sc := ui.ScrollView().Key("map-routes").Style(style.Position(style.Absolute), style.Right(18), style.Top(max(50, 16+statsH+14)), style.MaxHeight(max(0, box.H-max(50, 16+statsH+14)-18)), style.Width(270), style.Gap(8))
 		if leaving {
-			sc.Opacity(gone * gone).IgnoreInput(true).AccessHidden(true)
+			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+			sc.Style(ui.LiveOpacity(gone * gone)).IgnoreInput(true).AccessHidden(true)
 		}
 		sc.Children(func() {
 			for i, a := range arcs {
@@ -879,7 +890,10 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				// A long node name ends in … within the card, the delay
 				// keeps its line at the right, and the card's tooltip
 				// has the whole name.
-				b := ui.ButtonBase(c.Key(rid)).Row().Gap(10).Padding(8, 10).Radius(p.r(8)).Background(p.sheet.Alpha(.88)).Border(1, p.hair).AlignItems(ui.Center).
+				// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(p.sheet.Alpha(.88)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				b := ui.ButtonBase().Key(rid).Style(style.Direction(style.Horizontal), style.Gap(10), style.Padding(8, 10), style.Radius(p.r(8)), style.Background(p.sheet.Alpha(.88)), style.BorderWidth(1), style.BorderColor(p.hair), style.Align(style.Center)).
 					Tooltip(a.node.Display).
 					OnClick(func() { u.home.x, u.home.sub = "routes", rid })
 				in := cardIn
@@ -892,30 +906,35 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				if !a.live {
 					op *= .4
 				}
-				b.Opacity(op).Translate(18*(1-q), 0)
+				// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+				// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
+				b.Style(ui.LiveOpacity(op)).Translate(18*(1-q), 0)
 				var nameEl, delayEl ui.Element
 				var traced int
 				b.Children(func() {
-					swatch(c, p.routeColor(rid), 8).Shrink(0)
-					ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-						flagged(c, p, a.node, 14, func() {
+					swatch(p.routeColor(rid), 8).Style(style.NoShrink(true))
+					ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
+						flagged(p, a.node, 14, func() {
 							traced++
-							nameEl = ui.Text(c, a.node.Display).FontSize(14).FontWeight(600).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
-						}).MinWidth(0)
-						ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
-							place := ui.Text(c, u.route(rid).Name+" · "+placeName(a.node)).FontSize(11.5).TextColor(p.mute).SingleLine().Shrink(1).MinWidth(0)
+							// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							nameEl = ui.Text(a.node.Display).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+						}).Style(style.MinWidth(0))
+						ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+							// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							place := ui.Text(u.route(rid).Name+" · "+placeName(a.node)).Style(style.FontSize(11.5), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 							if net := exitNet(a.node.Where); net != "" {
 								place.Tooltip(net)
 							}
-							locTag(c, p, a.node.Where.Source)
+							locTag(p, a.node.Where.Source)
 						})
 					})
 					if p.timedOut(a.node.Delay, a.node.Tested) {
 						traced++
-						delayEl = failTag(c, p, fmtDelay(a.node), 11)
+						delayEl = failTag(p, fmtDelay(a.node), 11)
 					} else {
 						traced++
-						delayEl = ui.Text(c, fmtDelay(a.node)).FontSize(12).FontFeatures("tnum").TextColor(delayColor(p, a.node.Delay, a.node.Tested)).NoWrap().Shrink(0)
+						// TODO(mygo 1.0): .TextColor(delayColor(p, a.node.Delay, a.node.Tested)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						delayEl = ui.Text(fmtDelay(a.node)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(delayColor(p, a.node.Delay, a.node.Tested)), style.NoWrap(true), style.NoShrink(true))
 					}
 				})
 				if cardTrace != nil && traced == 2 {
@@ -929,6 +948,7 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 	}
 	// The legend is the board's: with another cell open, the routes say
 	// their colors there themselves.
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if v != "expanded" && !small && on && u.home.x == "" {
 		var rows []ui.Rect
 		defer func() {
@@ -940,11 +960,16 @@ func (u *UI) mapCell(c *ui.Context, p *pal, v string, box ui.Rect) {
 				u.home.legendW = max(u.home.legendW, r.W)
 			}
 		}()
-		ui.Scroll(c.Key("map-legend")).Absolute().Right(20).Bottom(14).MaxHeight(max(0, box.H-14-statsH-16-8)).Gap(3).AlignItems(ui.End).Children(func() {
+		// TODO(mygo 1.0): .MaxHeight(max(0, box.H-14-statsH-16-8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.MaxHeight(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.ScrollView().Key("map-legend").Style(style.Position(style.Absolute), style.Right(20), style.Bottom(14), style.MaxHeight(max(0, box.H-14-statsH-16-8)), style.Gap(3), style.Align(style.End)).Children(func() {
 			for _, a := range arcs {
-				row := ui.Row(c).Gap(6).AlignItems(ui.Center).Opacity(map[bool]float32{true: 1, false: .35}[a.live]).Children(func() {
-					ui.Text(c, u.route(a.route).Name).FontSize(11).TextColor(p.ink2)
-					ui.Box(c).Size(14, 2).Radius(p.r(1)).Background(p.routeColor(a.route))
+				// TODO(mygo 1.0): .Opacity(map[bool]float32{true: 1, false: .35}[a.live]) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Opacity(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				row := ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Opacity(map[bool]float32{true: 1, false: .35}[a.live])).Children(func() {
+					// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(u.route(a.route).Name).Style(style.FontSize(11), style.TextColor(p.ink2))
+					// TODO(mygo 1.0): .Radius(p.r(1)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Background(p.routeColor(a.route)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Size(14, 2).Style(style.Radius(p.r(1)), style.Background(p.routeColor(a.route)))
 				})
 				keepOff = append(keepOff, row.LayoutBounds())
 				rows = append(rows, row.LayoutBounds())
@@ -1009,7 +1034,7 @@ func itoa(n int) string {
 // The exit in use takes the theme color: its box and its name, or the
 // block its name stands on. place puts the name, framed, gap DIPs beside
 // the mark, or where it is clear.
-func skinMarker(pt *ui.Painter, p *pal, ground ui.Color, tx, ty float32, label string, head, small bool, place func(gap, w, h float32) ui.Rect) {
+func skinMarker(pt *ui.Painter, p *pal, ground style.Color, tx, ty float32, label string, head, small bool, place func(gap, w, h float32) ui.Rect) {
 	side := float32(12)
 	if head {
 		side = 16
@@ -1030,7 +1055,7 @@ func skinMarker(pt *ui.Painter, p *pal, ground ui.Color, tx, ty float32, label s
 	if small && !head {
 		return
 	}
-	span := ui.Span{Text: p.cap(label), Font: p.labelFace(), Size: 11.5, Weight: 600, Color: p.ink}
+	span := ui.Span{Text: p.cap(label), Style: style.Of(style.Font(p.labelFace()), style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.ink))}
 	if head {
 		span.Size, span.Weight = 13, 700
 	}
@@ -1049,7 +1074,7 @@ func skinMarker(pt *ui.Painter, p *pal, ground ui.Color, tx, ty float32, label s
 		span.Color = p.onAccent
 	case cross:
 		pt.Fill(frame, p.sheet, 0)
-		pt.Stroke(frame, p.hair, 0, 1)
+		pt.Border(frame, p.hair, 1, 0)
 	case head:
 		span.Color = p.accentLine
 	}

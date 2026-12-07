@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -72,9 +73,10 @@ func TestPhoneTouchTargets(t *testing.T) {
 	// The filter sheet: 类型 open, with a pick, so 清除这一项 shows.
 	p := palOf("", false)
 	open := true
-	view := func(c *ui.Context) {
-		ui.Column(c).Fill().Background(p.paper).Children(func() {
-			phoneFilterSheet(c, p, &open, phoneFilterSpec{
+	view := func() {
+		// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
+			phoneFilterSheet(p, &open, phoneFilterSpec{
 				Title: "筛选提供商",
 				Dims: []phoneFilterDim{
 					{ID: "st", Title: "状态", Single: true, Default: "all", Opts: []phoneFilterOpt{

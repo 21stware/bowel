@@ -22,6 +22,7 @@ func tvFocused(tt *ui.Tester) string {
 // buttons under it, along them, and back up into the box.
 func TestTVSetupRemote(t *testing.T) {
 	asTV(t)
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	t.Cleanup(func() { ui.SpatialFocus = false })
 	u := setupFixture()

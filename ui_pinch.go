@@ -30,6 +30,7 @@ const (
 // itself, to zoom; scrolling and everything else go on as before.
 func (u *UI) pinchCell(e ui.Element, id, view string) {
 	e.HandleInput(func(ev ui.InputEvent) bool {
+		// TODO(mygo 1.0): this ui.InputKind is gone: use OnPointer (ui.PointerEvent), OnPointerMove, OnKey (ui.KeyEvent), OnScroll, OnPinch and OnTouch
 		if ev.Kind != ui.InputZoom {
 			return false
 		}

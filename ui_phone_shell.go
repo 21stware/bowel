@@ -25,6 +25,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/mobile"
 
@@ -185,23 +186,24 @@ var (
 
 // phoneView is the window at a phone's width: the tabs, and the pages
 // pushed over them.
-func (u *UI) phoneView(c *ui.Context, p *pal) {
+func (u *UI) phoneView(p *pal) {
 	r := u.phoneRouter()
 	if r.CanGoBack() && u.page != u.phone.pageAt {
 		for r.CanGoBack() {
 			r.Back()
 		}
 	}
-	ui.Column(c.Key("phone")).Grow(1).Basis(0).MinHeight(0).Background(p.paper).Children(func() {
-		r.View(c, func(rt *ui.Route) {
+	// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Key("phone").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Background(p.paper)).Children(func() {
+		r.View(func(rt *ui.Route) {
 			if rt.Match("/") {
 				rt.Title("Bowel")
-				u.phoneTabsPage(c, p, rt)
+				u.phoneTabsPage(p, rt)
 				return
 			}
 			for _, d := range phonePages {
 				if rt.Match(d.pattern) {
-					u.phoneSubPage(c, p, rt, d.build)
+					u.phoneSubPage(p, rt, d.build)
 					return
 				}
 			}
@@ -214,46 +216,48 @@ func (u *UI) phoneView(c *ui.Context, p *pal) {
 		// it sets along the bottom (the snow, the presents) would hide
 		// their names.
 		tabs := float32(0)
-		if r.Path() == "/" && phoneTabBarShown(c) {
+		if r.Path() == "/" && phoneTabBarShown() {
 			tabs = phoneTabBarH
 		}
-		ui.Box(c.Key("phone-deco")).Absolute().Left(0).Top(0).Right(0).Bottom(tabs).IgnoreInput(true).AccessHidden(true).
-			Children(func() { skinDeco(c, p, "window") })
+		ui.Box().Key("phone-deco").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(tabs)).IgnoreInput(true).AccessHidden(true).
+			Children(func() { skinDeco(p, "window") })
 	})
-	u.phoneSplash(c, p)
+	u.phoneSplash(p)
 }
 
 // phoneShown reports whether rt is the page shown, not one going away.
 func (u *UI) phoneShown(rt *ui.Route) bool { return rt.Path() == u.phoneRouter().Path() }
 
 // phoneTabsPage is "/": the tab chosen, and the bar of tabs.
-func (u *UI) phoneTabsPage(c *ui.Context, p *pal, rt *ui.Route) {
+func (u *UI) phoneTabsPage(p *pal, rt *ui.Route) {
 	page := u.page
 	if !phoneTabKnown(page) {
 		page = "home"
 	}
-	host := ui.Column(c).Fill().Background(p.paper)
+	// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	host := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper))
 	host.Children(func() {
 		// A tab is a place, not a story: they switch at once.
-		ui.Box(c).Grow(1).Basis(0).MinHeight(0).Children(func() {
-			ui.Column(c.Key("tab-"+page)).Absolute().Fill().Padding(0, 0, decoFoot(p, c), 0).Children(func() {
+		ui.Box().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
+			// TODO(mygo 1.0): .Padding(decoFoot(p)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Column().Key("tab-"+page).Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Padding(0, 0, decoFoot(p), 0)).Children(func() {
 				switch page {
 				case "activity":
-					u.activityPage(c, p)
+					u.activityPage(p)
 				case "providers":
-					u.providersPage(c, p)
+					u.providersPage(p)
 				case "settings":
 					if phoneSettingsTab != nil {
-						phoneSettingsTab(u, c, p)
+						phoneSettingsTab(u, p)
 					} else {
-						u.settingsView(c)
+						u.settingsView()
 					}
 				default:
-					u.homePhone(c, p)
+					u.homePhone(p)
 				}
 			})
 		})
-		u.phoneTabBar(c, p, page)
+		u.phoneTabBar(p, page)
 	})
 }
 
@@ -269,22 +273,29 @@ func phoneTabKnown(id string) bool {
 // phoneTabBar is the bar of tabs, as the prototype's .tabs: down to the
 // screen's edge, under the system's bar, which the window's root keeps
 // the content above.
-func (u *UI) phoneTabBar(c *ui.Context, p *pal, page string) {
+func (u *UI) phoneTabBar(p *pal, page string) {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 	_, _, bottom, _ := c.SafeArea()
-	if !phoneTabBarShown(c) { // the keyboard is up: it covers the bar, as the system's
+	if !phoneTabBarShown() { // the keyboard is up: it covers the bar, as the system's
 		return
 	}
 	// Material 3's navigation bar: 80 tall over the system's bar, each
 	// tab an indicator 64×32 with the icon in its middle, 12 from the top,
 	// and the label 4 under it.
-	bar := ui.Row(c.Key("tabbar")).FillWidth().Shrink(0).Height(phoneTabBarH+bottom).Background(p.card).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).
-		Padding(0, 8, bottom, 8).Margin(0, 0, -bottom, 0).Role(ui.RoleTabList)
+	// TODO(mygo 1.0): .Height(phoneTabBarH + bottom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Height(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Padding(bottom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Margin(-bottom) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Margin(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	bar := ui.Row().Key("tabbar").Style(style.Width(style.Fill), style.NoShrink(true), style.Height(phoneTabBarH+bottom), style.Background(p.card), style.BorderColor(p.hair2), style.Padding(0, 8, bottom, 8), style.Margin(0, 0, -bottom, 0), style.BorderWidth(1, 0, 0, 0)).Role(ui.RoleTabList)
 	bar.Children(func() {
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, t := range phoneTabs {
 			id := t.id
 			on := page == id
 			label := i18n.T(t.zh, t.en)
-			b := ui.ButtonBase(c.Key("tab:"+id)).Column().Grow(1).Basis(0).FillHeight().AlignItems(ui.Center).Padding(12, 0, 0, 0).Gap(4).
+			b := ui.ButtonBase().Key("tab:"+id).Style(style.Direction(style.Vertical), style.Grow(1), style.Basis(0), style.Height(style.Fill), style.Align(style.Center), style.Padding(12, 0, 0, 0), style.Gap(4)).
 				Role(ui.RoleTab).Label(label).Checked(on)
 			b.OnClick(func() {
 				switch {
@@ -294,7 +305,7 @@ func (u *UI) phoneTabBar(c *ui.Context, p *pal, page string) {
 					u.phoneFold() // the tab shown, pressed again: back to its top
 				}
 			})
-			u.phoneTabFace(c, p, b, t.id, t.icon, label, on)
+			u.phoneTabFace(p, b, t.id, t.icon, label, on)
 		}
 	})
 }
@@ -303,7 +314,7 @@ func (u *UI) phoneTabBar(c *ui.Context, p *pal, page string) {
 // 64×32 with the icon in its middle, growing out from its middle when the
 // tab is chosen, and the label under it. The bar's and the rail's
 // (ui_phone_rail.go) are this one.
-func (u *UI) phoneTabFace(c *ui.Context, p *pal, b ui.Element, id string, icon *ui.SVG, label string, on bool) {
+func (u *UI) phoneTabFace(p *pal, b ui.Element, id string, icon *ui.SVG, label string, on bool) {
 	// The tab chosen: its indicator grows out from its middle; the
 	// one left fades where it is. Its ink turns as it does.
 	fade := b.AnimateTo("ind-a", map[bool]float32{false: 0, true: 1}[on], phoneTabFade)
@@ -320,37 +331,47 @@ func (u *UI) phoneTabFace(c *ui.Context, p *pal, b ui.Element, id string, icon *
 	press := b.AnimateTo("press", map[bool]float32{false: 0, true: 1}[b.Pressed()], phoneTabPress)
 	b.Children(func() {
 		col := p.ink2.Mix(p.ink, lit)
-		ui.Box(c.Key("ind")).Size(64, 32).Shrink(0).AlignItems(ui.Center).Justify(ui.Center).Children(func() {
+		ui.Box().Key("ind").Size(64, 32).Style(style.NoShrink(true), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if iw > 0 && fade > 0 {
 				// Its fade is in its color: a layer of its own would be put
 				// over the icon on the phone's GPU.
-				ui.Box(c.Key("pill")).Absolute().Left((64-iw)/2).Top(0).Size(iw, 32).Radius(16).
-					Background(phoneTabIndicator(p).Alpha(fade)).IgnoreInput(true).AccessHidden(true)
+				// TODO(mygo 1.0): .Left((64 - iw) / 2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Left(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(phoneTabIndicator(p).Alpha(fade)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key("pill").Style(style.Position(style.Absolute), style.Left((64-iw)/2), style.Top(0), style.Radius(16), style.Background(phoneTabIndicator(p).Alpha(fade))).Size(iw, 32).
+					IgnoreInput(true).AccessHidden(true)
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if press > 0 { // the state layer under the finger
-				ui.Box(c.Key("press")).Absolute().Fill().Radius(16).Background(p.ink.Alpha(.08 * press)).IgnoreInput(true).AccessHidden(true)
+				// TODO(mygo 1.0): .Background(p.ink.Alpha(.08 * press)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Key("press").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Radius(16), style.Background(p.ink.Alpha(.08*press))).IgnoreInput(true).AccessHidden(true)
 			}
 			// Placed as the pill is, so that it is drawn over it: what is
 			// placed draws over what flows.
-			ui.Box(c.Key("glyph")).Absolute().Fill().AlignItems(ui.Center).Justify(ui.Center).IgnoreInput(true).Children(func() {
-				ui.Icon(c, icon).Size(22, 22).TextColor(col)
+			ui.Box().Key("glyph").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Justify(style.Center)).IgnoreInput(true).Children(func() {
+				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(icon).Size(22, 22).Style(style.TextColor(col))
 			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if id == "providers" && u.providerWarn() {
-				ui.Box(c).Absolute().Top(5).Right(18).Size(7, 7).Radius(p.r(4)).Background(p.warn)
+				// TODO(mygo 1.0): .Radius(p.r(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(p.warn) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Style(style.Position(style.Absolute), style.Top(5), style.Right(18), style.Radius(p.r(4)), style.Background(p.warn)).Size(7, 7)
 			}
 		})
 		w := 500
 		if on {
 			w = 700
 		}
-		p.word(c, label).FontSize(12).LineHeight(16.0 / 12).FontWeight(w).TextColor(col).NoWrap()
+		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		p.word(label).Style(style.FontSize(12), style.LineHeight(16.0/12), style.FontWeight(style.Weight(w)), style.TextColor(col), style.NoWrap(true))
 	})
 }
 
 // phoneTabIndicator is the chosen tab's indicator, as Material's
 // secondaryContainer: the bar's own color drawn toward the skin's accent,
 // far enough to stand out from it, not so far as to glare.
-func phoneTabIndicator(p *pal) ui.Color {
+func phoneTabIndicator(p *pal) style.Color {
 	k := float32(.24)
 	if p.dark {
 		k = .30
@@ -386,7 +407,9 @@ const phoneTabBarH = 80 + 1
 
 // phoneTabBarShown says whether the bar of tabs is drawn: not while the
 // keyboard is up, which covers it.
-func phoneTabBarShown(c *ui.Context) bool {
+func phoneTabBarShown() bool {
+	c := ui.Current()
+	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 	_, _, bottom, _ := c.SafeArea()
 	return bottom <= 120
 }
@@ -394,10 +417,12 @@ func phoneTabBarShown(c *ui.Context) bool {
 // decoFoot is how tall p's texture stands along the window's bottom at
 // c's width, so that a page can end above it: the snow and presents of a
 // Christmas skin; nothing in a skin whose texture is a wash.
-func decoFoot(p *pal, c *ui.Context) float32 {
+func decoFoot(p *pal) float32 {
+	c := ui.Current()
 	if !packFoot(p) {
 		return 0
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, _ := c.Size()
 	return 46*min(1, w/1000) + 6
 }
@@ -424,11 +449,13 @@ func packFoot(p *pal) bool {
 
 // phoneSubPage is a page pushed over the tabs: a bar with the way back
 // and the page's title, over its body.
-func (u *UI) phoneSubPage(c *ui.Context, p *pal, rt *ui.Route, build func(u *UI, c *ui.Context, p *pal, r *ui.Route)) {
+func (u *UI) phoneSubPage(p *pal, rt *ui.Route, build func(u *UI, c *ui.Context, p *pal, r *ui.Route)) {
 	path := rt.Path()
-	ui.Column(c).Fill().Background(p.paper).Children(func() {
+	// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
 		// The body first, which names the page (r.Title), under the bar.
-		ui.Column(c.Key("subbody")).Grow(1).Basis(0).MinHeight(0).Margin(phoneSubHeadH, 0, 0, 0).Padding(0, 0, decoFoot(p, c), 0).Clip().Children(func() { build(u, c, p, rt) })
+		// TODO(mygo 1.0): .Padding(decoFoot(p)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Padding(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Key("subbody").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Margin(phoneSubHeadH, 0, 0, 0), style.Padding(0, 0, decoFoot(p), 0), style.Overflow(style.Clip)).Children(func() { build(u, p, rt) })
 		if u.phoneShown(rt) {
 			if u.phone.titles == nil {
 				u.phone.titles = map[string]string{}
@@ -438,14 +465,19 @@ func (u *UI) phoneSubPage(c *ui.Context, p *pal, rt *ui.Route, build func(u *UI,
 		// No bar of its own: the page's big title, with the way back just
 		// before it, the chevron on the title's middle. It stays: every
 		// page scrolls its own body under it, and back is always at hand.
-		ui.Row(c.Key("subbar")).Absolute().Left(0).Top(0).Right(0).Height(phoneSubHeadH).Background(p.paper).Padding(space1, phoneX, 0, 4).Gap(2).AlignItems(ui.Center).Children(func() {
-			back := ui.ButtonBase(c.Key("back")).Size(phoneTap, phoneTap).Shrink(0).Radius(p.r(22)).AlignItems(ui.Center).Justify(ui.Center).
+		// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Key("subbar").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Height(phoneSubHeadH), style.Background(p.paper), style.Padding(space1, phoneX, 0, 4), style.Gap(2), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .Radius(p.r(22)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			back := ui.ButtonBase().Key("back").Size(phoneTap, phoneTap).Style(style.NoShrink(true), style.Radius(p.r(22)), style.Align(style.Center), style.Justify(style.Center)).
 				Label(i18n.T("返回", "Back")).OnClick(u.phoneBack)
+			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 			if back.Pressed() {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				back.Background(p.hair2)
 			}
-			back.Children(func() { phoneChevron(c, p.ink, true) })
-			disp(p.word(c, u.phone.titles[path]), p).FontSize(22).FontWeight(700).LineHeight(1.2).TextColor(p.ink).SingleLine().Ellipsis("…").Grow(1).Shrink(1).MinWidth(0).Role(ui.RoleHeading)
+			back.Children(func() { phoneChevron(p.ink, true) })
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			disp(p.word(u.phone.titles[path]), p).Style(style.FontSize(22), style.FontWeight(700), style.LineHeight(1.2), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Role(ui.RoleHeading)
 		})
 	})
 }
@@ -454,8 +486,8 @@ func (u *UI) phoneSubPage(c *ui.Context, p *pal, rt *ui.Route, build func(u *UI,
 const phoneSubHeadH = 60
 
 // phoneChevron is a chevron pointing back (left) or on (right).
-func phoneChevron(c *ui.Context, col ui.Color, back bool) ui.Element {
-	return ui.Box(c).Size(20, 20).Shrink(0).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
+func phoneChevron(col style.Color, back bool) ui.Element {
+	return ui.Box().Size(20, 20).Style(style.NoShrink(true)).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
 		d := float32(5)
 		pts := [][2]float32{{cx - d/2 - 1, cy - d - 1}, {cx + d/2, cy}, {cx - d/2 - 1, cy + d + 1}}
@@ -467,42 +499,50 @@ func phoneChevron(c *ui.Context, col ui.Color, back bool) ui.Element {
 }
 
 // phoneTitle is a tab page's big title, as the prototype's .ptitle.
-func phoneTitle(c *ui.Context, p *pal, s string) ui.Element {
-	return disp(ui.Text(c, s), p).FontSize(30).FontWeight(700).LineHeight(1.2).TextColor(p.ink).Padding(space3, phoneX, space2, phoneX).Role(ui.RoleHeading)
+func phoneTitle(p *pal, s string) ui.Element {
+	// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	return disp(ui.Text(s), p).Style(style.FontSize(30), style.FontWeight(700), style.LineHeight(1.2), style.TextColor(p.ink), style.Padding(space3, phoneX, space2, phoneX)).Role(ui.RoleHeading)
 }
 
 // phoneSec is a section's title in a list, as the prototype's .sec.
-func phoneSec(c *ui.Context, p *pal, s string) ui.Element {
-	return p.word(c, s).FontSize(13).FontWeight(500).TextColor(p.mute).Padding(20, phoneX, 4, phoneX)
+func phoneSec(p *pal, s string) ui.Element {
+	// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	return p.word(s).Style(style.FontSize(13), style.FontWeight(500), style.TextColor(p.mute), style.Padding(20, phoneX, 4, phoneX))
 }
 
 // phoneRow is a row of a list: at least 52 high, 16 in at the sides,
 // darker while pressed. Its content and its click are the caller's.
-func phoneRow(c *ui.Context, p *pal) ui.Element {
-	b := ui.ButtonBase(c).Row().MinHeight(phoneRowH).Padding(space2, phoneX).Gap(space3).AlignItems(ui.Center)
+func phoneRow(p *pal) ui.Element {
+	b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.MinHeight(phoneRowH), style.Padding(space2, phoneX), style.Gap(space3), style.Align(style.Center))
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if b.Pressed() {
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hair2)
 	}
 	return b
 }
 
 // phoneRule is the line between two rows, in from the left as the rows' text.
-func phoneRule(c *ui.Context, p *pal) {
-	ui.Box(c).Height(1).Shrink(0).Margin(0, 0, 0, phoneX).Background(p.hair2)
+func phoneRule(p *pal) {
+	// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Box().Style(style.Height(1), style.NoShrink(true), style.Margin(0, 0, 0, phoneX), style.Background(p.hair2))
 }
 
 // phoneSheet is a sheet up from the bottom while *open: dragged down, a tap
 // outside it and back put it away. Its head is title in 17, sub under it
 // in 13, then body.
-func phoneSheet(c *ui.Context, p *pal, open *bool, title, sub string, body func()) {
-	phoneSheetFit(c, p, open, title, sub, 0, body)
+func phoneSheet(p *pal, open *bool, title, sub string, body func()) {
+	phoneSheetFit(p, open, title, sub, 0, body)
 }
 
 // phoneSheetFit is phoneSheet as tall as need DIPs of content under its
 // head, when it knows; 0, most of the window.
-func phoneSheetFit(c *ui.Context, p *pal, open *bool, title, sub string, need float32, body func()) {
+func phoneSheetFit(p *pal, open *bool, title, sub string, need float32, body func()) {
+	c := ui.Current()
 	bg := p.sheet
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	_, h := c.Size()
+	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 	top, _, _, _ := c.SafeArea()
 	d := phoneSheetMax(h, top)
 	if need <= 0 {
@@ -512,6 +552,7 @@ func phoneSheetFit(c *ui.Context, p *pal, open *bool, title, sub string, need fl
 		need = phoneSheetMeasured[open]
 	}
 	if need > 0 && h > 0 {
+		// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
 		_, _, bottom, _ := c.SafeArea()
 		head := float32(20 + space2) // the grabber
 		if title != "" {
@@ -524,18 +565,20 @@ func phoneSheetFit(c *ui.Context, p *pal, open *bool, title, sub string, need fl
 	}
 	// Up to 56 under the top (the prototype's): the detents are of the
 	// window's height.
-	mobile.Sheet(c, open, mobile.SheetOptions{Detents: []float32{d}, Background: &bg, Label: title}, func() {
-		ui.Column(c).Grow(1).Basis(0).MinHeight(0).Children(func() {
+	mobile.Sheet(open, mobile.SheetOptions{Detents: []float32{d}, Background: &bg, Label: title}, func() {
+		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 			if title != "" {
-				ui.Column(c).Padding(4, phoneX, space2, phoneX).Gap(2).Shrink(0).Children(func() {
-					p.word(c, title).FontSize(17).FontWeight(650).TextColor(p.ink)
+				ui.Column().Style(style.Padding(4, phoneX, space2, phoneX), style.Gap(2), style.NoShrink(true)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					p.word(title).Style(style.FontSize(17), style.FontWeight(650), style.TextColor(p.ink))
 					if sub != "" {
-						ui.Text(c, sub).FontSize(13).LineHeight(1.35).TextColor(p.mute)
+						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(sub).Style(style.FontSize(13), style.LineHeight(1.35), style.TextColor(p.mute))
 					}
 				})
 			}
-			ui.Scroll(c.Key("sheet-body")).Grow(1).Basis(0).MinHeight(0).Padding(0, 0, space5, 0).Children(func() {
-				m := ui.Column(c.Key("sheet-measure")).Shrink(0).Children(body)
+			ui.ScrollView().Key("sheet-body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space5, 0)).Children(func() {
+				m := ui.Column().Key("sheet-measure").Style(style.NoShrink(true)).Children(body)
 				if hh := m.LayoutBounds().H; hh > 0 {
 					phoneSheetMeasured[open] = hh
 				}
@@ -571,39 +614,44 @@ type phoneOpt struct {
 
 // phonePick is a sheet of choices: the one chosen ticked, and a press on
 // one picks it and puts the sheet away.
-func phonePick(c *ui.Context, p *pal, open *bool, title string, opts []phoneOpt, cur string, pick func(id string)) {
+func phonePick(p *pal, open *bool, title string, opts []phoneOpt, cur string, pick func(id string)) {
 	need := float32(len(opts)) * (phoneRowH + 1)
 	for _, o := range opts {
 		if o.Sub != "" {
 			need += 18
 		}
 	}
-	phoneSheetFit(c, p, open, title, "", need, func() {
+	phoneSheetFit(p, open, title, "", need, func() {
 		for i, o := range opts {
 			if i > 0 {
-				phoneRule(c, p)
+				phoneRule(p)
 			}
 			id := o.ID
-			phoneRow(c.Key("opt:"+id), p).Role(ui.RoleRadio).Checked(id == cur).Label(o.Label).OnClick(func() {
+			// TODO(mygo 1.0): phoneRow no longer takes a context: give the key to the element it makes with .Key
+			phoneRow(p).Role(ui.RoleRadio).Checked(id == cur).Label(o.Label).OnClick(func() {
 				*open = false
 				if id != cur {
 					pick(id)
 				}
 			}).Children(func() {
-				ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-					ui.Text(c, o.Label).FontSize(15).FontWeight(500).TextColor(p.ink).MaxLines(2).Ellipsis("…")
+				ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(o.Label).Style(style.FontSize(15), style.FontWeight(500), style.TextColor(p.ink), style.MaxLines(2), style.Ellipsis("…"))
 					if o.Sub != "" {
-						ui.Text(c, o.Sub).FontSize(13).TextColor(p.mute).MaxLines(2).Ellipsis("…")
+						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(o.Sub).Style(style.FontSize(13), style.TextColor(p.mute), style.MaxLines(2), style.Ellipsis("…"))
 					}
 				})
 				if o.Trail != "" {
-					ui.Text(c, o.Trail).FontSize(14).TextColor(p.mute).NoWrap().Shrink(1).MaxWidth(150).Ellipsis("…")
+					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(o.Trail).Style(style.FontSize(14), style.TextColor(p.mute), style.NoWrap(true), style.Shrink(1), style.MaxWidth(150), style.Ellipsis("…"))
 				}
 				mark := ""
 				if id == cur {
 					mark = "✓"
 				}
-				ui.Text(c, mark).FontSize(16).FontWeight(700).TextColor(p.accentLine).Width(18).Shrink(0)
+				// TODO(mygo 1.0): .TextColor(p.accentLine) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(mark).Style(style.FontSize(16), style.FontWeight(700), style.TextColor(p.accentLine), style.Width(18), style.NoShrink(true))
 			})
 		}
 	})
@@ -611,12 +659,16 @@ func phonePick(c *ui.Context, p *pal, open *bool, title string, opts []phoneOpt,
 
 // phoneSeg is a segmented control of 44-DIP segments, as the prototype's
 // .seg: ids and their labels, the one on raised.
-func phoneSeg(c *ui.Context, p *pal, ids, labels []string, on string, busy bool, pick func(id string)) {
-	ui.Row(c).Gap(2).Padding(3).Radius(p.r(12)).Background(p.hair2).Children(func() {
+func phoneSeg(p *pal, ids, labels []string, on string, busy bool, pick func(id string)) {
+	// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Style(style.Gap(2), style.Padding(3), style.Radius(p.r(12)), style.Background(p.hair2)).Children(func() {
 		for i, id := range ids {
 			sel := id == on
-			b := ui.ButtonBase(c.Key("seg:" + id)).Grow(1).Basis(0).Height(phoneTap - 4).Radius(p.r(9)).AlignItems(ui.Center).Justify(ui.Center).
+			// TODO(mygo 1.0): .Radius(p.r(9)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			b := ui.ButtonBase().Key("seg:"+id).Style(style.Grow(1), style.Basis(0), style.Height(phoneTap-4), style.Radius(p.r(9)), style.Align(style.Center), style.Justify(style.Center)).
 				Role(ui.RoleRadio).Checked(sel).Label(labels[i])
+			// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 			if sel && !p.brackets() {
 				// Raised off the track: on a dark paper the card is all but
 				// the track's own color, so it is lifted toward the ink.
@@ -624,8 +676,11 @@ func phoneSeg(c *ui.Context, p *pal, ids, labels []string, on string, busy bool,
 				if p.dark {
 					lift = p.paper.Mix(p.ink, .16)
 				}
-				b.Background(lift).Shadow(0, 1, 3, 0, ui.RGBA(0, 0, 0, .18))
+				// TODO(mygo 1.0): .Shadow is an attribute now: put s.Shadow(…) in the element's Style, given a signal or a function of the state
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
+				b.Background(lift).Shadow(0, 1, 3, 0, style.RGBA(0, 0, 0, .18))
 			} else if b.Pressed() {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				b.Background(p.hair2)
 			}
 			picked(b, p, sel).OnClick(func() {
@@ -640,7 +695,8 @@ func phoneSeg(c *ui.Context, p *pal, ids, labels []string, on string, busy bool,
 						col = p.mute
 					}
 				}
-				p.word(c, labels[i]).FontSize(15).FontWeight(w).TextColor(col).NoWrap()
+				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				p.word(labels[i]).Style(style.FontSize(15), style.FontWeight(style.Weight(w)), style.TextColor(col), style.NoWrap(true))
 			})
 		}
 	})
@@ -655,6 +711,6 @@ func phoneTrim(s string) string {
 }
 
 // phonePickSheet is phonePick, by the name the notes once gave it.
-func phonePickSheet(c *ui.Context, p *pal, open *bool, title string, opts []phoneOpt, cur string, pick func(id string)) {
-	phonePick(c, p, open, title, opts, cur, pick)
+func phonePickSheet(p *pal, open *bool, title string, opts []phoneOpt, cur string, pick func(id string)) {
+	phonePick(p, open, title, opts, cur, pick)
 }

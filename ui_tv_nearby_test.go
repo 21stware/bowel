@@ -28,6 +28,7 @@ func tvNearbyUI() *UI {
 // its row.
 func TestTVNearby(t *testing.T) {
 	asTV(t)
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	t.Cleanup(func() { ui.SpatialFocus = false })
 	u := tvNearbyUI()
@@ -69,6 +70,7 @@ func TestTVNearby(t *testing.T) {
 // declines, and back declines.
 func TestTVNearbyAsk(t *testing.T) {
 	asTV(t)
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	t.Cleanup(func() { ui.SpatialFocus = false })
 	for _, c := range []struct {

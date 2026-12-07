@@ -9,6 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -89,21 +90,25 @@ func pickable(apps []appChoice, typed string) []appChoice {
 
 // appPickerView offers the applications under the new rule: those with
 // connections, then the others running. A click puts the name in the rule.
-func (u *UI) appPickerView(c *ui.Context, p *pal) {
+func (u *UI) appPickerView(p *pal) {
 	st := &u.routes
 	pk := &st.picker
 	u.loadApps()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if pk.at.IsZero() {
 		if pk.busy {
-			ui.Text(c, i18n.T("正在列出运行中的应用…", "Listing the running apps…")).FontSize(11.5).TextColor(p.faint)
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("正在列出运行中的应用…", "Listing the running apps…")).Style(s.FontSize(11.5), s.TextColor(p.faint))
 		}
 		return
 	}
 	shown := pickable(pk.apps, st.rule)
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if len(shown) == 0 {
 		if q := strings.TrimSpace(st.rule); q != "" && len(pk.apps) > 0 {
-			ui.Text(c, fmt.Sprintf(i18n.T("没有名字含「%s」的应用在运行，可以照样添加。", "No running app has “%s” in its name; it can be added all the same."), q)).
-				FontSize(11.5).TextColor(p.faint)
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf(i18n.T("没有名字含「%s」的应用在运行，可以照样添加。", "No running app has “%s” in its name; it can be added all the same."), q).
+				Style(s.FontSize(11.5), s.TextColor(p.faint))
 		}
 		return
 	}
@@ -111,15 +116,16 @@ func (u *UI) appPickerView(c *ui.Context, p *pal) {
 	if i < 0 {
 		i = len(shown)
 	}
-	ui.Scroll(c.Key("apps")).MaxHeight(176).Gap(6).Padding(2, 0, 2, 0).Children(func() {
+	ui.ScrollView().Key("apps").Style(s.MaxHeight(176), s.Gap(6), s.Padding(2, 0, 2, 0)).Children(func() {
 		section := func(key, title string, apps []appChoice) {
 			if len(apps) == 0 {
 				return
 			}
-			ui.Text(c, title).FontSize(11).FontWeight(600).TextColor(p.mute)
-			ui.Row(c.Key(key)).Wrap().GapX(6).GapY(6).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(title).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.mute))
+			ui.Row().Key(key).Style(s.Wrap(true), s.GapX(6), s.GapY(6)).Children(func() {
 				for _, a := range apps {
-					u.appChip(c, p, a)
+					u.appChip(p, a)
 				}
 			})
 		}
@@ -129,41 +135,53 @@ func (u *UI) appPickerView(c *ui.Context, p *pal) {
 }
 
 // appChip is one application to pick: its icon (or its initial) and name.
-func (u *UI) appChip(c *ui.Context, p *pal, a appChoice) {
+func (u *UI) appChip(p *pal, a appChoice) {
 	st := &u.routes
 	on := strings.EqualFold(strings.TrimSpace(st.rule), a.Name)
 	label := a.Name
 	if a.Conns > 0 {
 		label = fmt.Sprintf(i18n.T("%s，%d 个连接", "%s, %d connections"), a.Name, a.Conns)
 	}
-	b := ui.ButtonBase(c.Key("app:"+strings.ToLower(a.Name))).Height(ctlChipH).Padding(0, 10, 0, 4).Radius(p.r(99)).Border(1, p.hair).
-		AlignItems(ui.Center).Shrink(0).MaxWidth(240).Label(label).Role(ui.RoleRadio).Checked(on)
+	// TODO(mygo 1.0): .Radius(p.r(99)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.ButtonBase().Key("app:"+strings.ToLower(a.Name)).Style(s.Height(ctlChipH), s.Padding(0, 10, 0, 4), s.Radius(p.r(99)), s.BorderWidth(1), s.BorderColor(p.hair), s.Align(s.Center), s.NoShrink(true), s.MaxWidth(240)).Label(label).Role(ui.RoleRadio).Checked(on)
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	switch {
 	case on:
+		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hair2).BorderColor(p.ink)
 	case b.Pressed():
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hair)
 	case b.Hovered():
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hover)
 	}
 	b.OnClick(func() {
 		st.rule, st.ruleErr, st.conflict, st.focusRule = a.Name, "", nil, true
 	}).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).MinWidth(0).Children(func() {
+		ui.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if bmp := st.picker.icons[a.Bundle]; bmp != nil {
-				ui.Image(c, bmp).Size(18, 18).Shrink(0).AccessHidden(true)
+				ui.Image(bmp).Size(18, 18).Style(s.NoShrink(true)).AccessHidden(true)
 			} else {
 				r, _ := utf8.DecodeRuneInString(strings.TrimSuffix(a.Name, ".app"))
-				ui.Box(c).Size(18, 18).Shrink(0).Radius(p.r(5)).Background(p.hair2).Justify(ui.Center).AlignItems(ui.Center).
+				// TODO(mygo 1.0): .Radius(p.r(5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Box().Size(18, 18).Style(s.NoShrink(true), s.Radius(p.r(5)), s.Background(p.hair2), s.Justify(s.Center), s.Align(s.Center)).
 					AccessHidden(true).Children(func() {
-					ui.Text(c, strings.ToUpper(string(r))).FontSize(10).FontWeight(600).TextColor(p.ink2)
+					// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(strings.ToUpper(string(r))).Style(s.FontSize(10), s.FontWeight(600), s.TextColor(p.ink2))
 				})
 			}
 			col, w := p.ink2, 500
 			if on {
 				col, w = p.ink, 600
 			}
-			ui.Text(c, displayApp(a.Name)).FontSize(12).FontWeight(w).TextColor(col).SingleLine().MinWidth(0)
+			// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(displayApp(a.Name)).Style(s.FontSize(12), s.FontWeight(s.Weight(w)), s.TextColor(col), s.SingleLine(true), s.MinWidth(0))
 		})
 	})
 }
@@ -171,16 +189,20 @@ func (u *UI) appChip(c *ui.Context, p *pal, a appChoice) {
 // appNoteView says, under a new rule for app, what the rule does that the
 // name does not (routes.AppNote). For an app whose pages the WebKit process
 // loads it offers that process in its place, one click away.
-func (u *UI) appNoteView(c *ui.Context, p *pal, app string) {
+func (u *UI) appNoteView(p *pal, app string) {
 	note := routes.AppNote(app)
 	if note == "" {
 		return
 	}
 	st := &u.routes
-	ui.Row(c.Key("app-note")).Gap(10).AlignItems(ui.Center).Padding(7, 10).Radius(p.r(8)).Background(p.hair2).Children(func() {
-		ui.Text(c, note).FontSize(12).TextColor(p.ink).Grow(1).Basis(0).MinWidth(0)
+	// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Row().Key("app-note").Style(s.Gap(10), s.Align(s.Center), s.Padding(7, 10), s.Radius(p.r(8)), s.Background(p.hair2)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(note).Style(s.FontSize(12), s.TextColor(p.ink), s.Grow(1), s.Basis(0), s.MinWidth(0))
 		if routes.UsesWebKit(app) {
-			btn(c.Key("use-webkit"), p, i18n.T("改用 WebKit 网络进程", "Use the WebKit process")).OnClick(func() {
+			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+			btn(p, i18n.T("改用 WebKit 网络进程", "Use the WebKit process")).OnClick(func() {
 				// The process in the app's place among those picked.
 				if i := slices.Index(st.apps, app); i >= 0 {
 					st.apps = slices.Compact(slices.Replace(slices.Clone(st.apps), i, i+1, routes.WebKitProcess))

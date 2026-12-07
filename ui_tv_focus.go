@@ -18,7 +18,8 @@ var tvRailState tvRail
 // changing while the focus is on the rail takes the focus with it. The
 // right arrow goes into the content by where things are (ui.SpatialFocus).
 // It does nothing without a remote.
-func tvRailFocus(c *ui.Context, u *UI, items map[string]ui.Element, page string) {
+func tvRailFocus(u *UI, items map[string]ui.Element, page string) {
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	if !ui.SpatialFocus {
 		return
 	}

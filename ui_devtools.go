@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/devtools"
@@ -66,7 +67,7 @@ func toolStateWord(s string) string {
 	return i18n.T("未知", "Unknown")
 }
 
-func (p *pal) toolStateColor(s string) ui.Color {
+func (p *pal) toolStateColor(s string) style.Color {
 	switch s {
 	case devtools.On:
 		return p.good
@@ -196,7 +197,8 @@ var (
 
 // toolsSection is the section of the expanded 模式 cell: a head with what
 // is missing and what can be done to all, then a tool to a row.
-func (u *UI) toolsSection(c *ui.Context, p *pal) {
+func (u *UI) toolsSection(p *pal) {
+	c := ui.Current()
 	if !devtools.Supported() {
 		return
 	}
@@ -214,31 +216,40 @@ func (u *UI) toolsSection(c *ui.Context, p *pal) {
 	if h.toolsList {
 		label = i18n.T("收起", "Hide")
 	}
-	u.toolPreviewDialog(c, p)
+	u.toolPreviewDialog(p)
 	toggle := func() { h.toolsList = !h.toolsList }
-	secHead(c.Key("tools-head"), p, i18n.T("开发工具", "Developer tools"), line, col, toggle, func() {
+	// TODO(mygo 1.0): secHead no longer takes a context: give the key to the element it makes with .Key
+	secHead(p, i18n.T("开发工具", "Developer tools"), line, col, toggle, func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if u.pending("tools-detect") {
-			shimmer(ui.Text(c, i18n.T("正在检测…", "Detecting…")).FontSize(11.5).FontWeight(600).NoWrap(), true, p)
+			shimmer(ui.Text(i18n.T("正在检测…", "Detecting…")).Style(style.FontSize(11.5), style.FontWeight(600), style.NoWrap(true)), true, p)
 		} else {
-			secLink(c.Key("tools-detect"), p, i18n.T("重新检测", "Detect again")).OnClick(func() { u.redetectTools() })
+			// TODO(mygo 1.0): secLink no longer takes a context: give the key to the element it makes with .Key
+			secLink(p, i18n.T("重新检测", "Detect again")).OnClick(func() { u.redetectTools() })
 		}
-		u.toolsUndoAll(c, p)
-		btnChevron(c.Key("tools-toggle"), p, label, h.toolsList).OnClick(toggle)
+		u.toolsUndoAll(p)
+		// TODO(mygo 1.0): btnChevron no longer takes a context: give the key to the element it makes with .Key
+		btnChevron(p, label, h.toolsList).OnClick(toggle)
 	})
 	if !h.toolsList {
 		return
 	}
-	rowsCard(c.Key("tools"), p, func() {
+	// TODO(mygo 1.0): rowsCard no longer takes a context: give the key to the element it makes with .Key
+	rowsCard(p, func() {
 		for i, t := range list {
-			u.toolRow(c, p, t, i == 0)
+			u.toolRow(p, t, i == 0)
 		}
 	})
-	ui.Row(c.Key("tools-foot")).Gap(4).Margin(8, 0, 0, 0).AlignItems(ui.Baseline).Wrap().Children(func() {
+	ui.Row().Key("tools-foot").Style(style.Gap(4), style.Margin(8, 0, 0, 0), style.Align(style.Baseline), style.Wrap(true)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if absent := devtools.Absent(list); len(absent) > 0 {
-			ui.Text(c, i18n.T("没装的：", "Not installed: ")+strings.Join(absent, " · ")+"　·　").FontSize(11.5).TextColor(p.mute).NoWrap()
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("没装的：", "Not installed: ")+strings.Join(absent, " · ")+"　·　").Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
 		}
-		ui.Text(c, i18n.T("在终端里撤销全部：", "To undo all in a terminal: ")).FontSize(11.5).TextColor(p.mute).NoWrap()
-		ui.Text(c, "bowel devtools off").Font(actMono).FontSize(11.5).TextColor(p.ink2).NoWrap().Selectable()
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("在终端里撤销全部：", "To undo all in a terminal: ")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
+		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text("bowel devtools off").Style(style.Font(actMono), style.FontSize(11.5), style.TextColor(p.ink2), style.NoWrap(true)).Selectable()
 	})
 }
 
@@ -259,54 +270,66 @@ func (u *UI) redetectTools() {
 // a sentence, and its controls on the right.
 // A press anywhere on it but its controls does toggle, showing or hiding
 // its rows, rather than going through to the cell, which would close.
-func secHead(c *ui.Context, p *pal, title, line string, col ui.Color, toggle func(), controls func()) {
-	b := ui.ButtonBase(c).Row().Gap(10).Margin(22, 0, 8, 0).AlignItems(ui.Center).Justify(ui.Start).Cursor(ui.CursorPointer).Role(ui.RoleGroup).OnClick(toggle)
+func secHead(p *pal, title, line string, col style.Color, toggle func(), controls func()) {
+	b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Gap(10), style.Margin(22, 0, 8, 0), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer)).Role(ui.RoleGroup).OnClick(toggle)
 	b.Children(func() {
-		kicker(c, p, title).NoWrap()
-		ui.Text(c, line).FontSize(12).FontWeight(600).TextColor(col).Grow(1).Basis(0).MinWidth(0).MaxLines(1).Ellipsis("…")
-		ui.Row(c).Gap(12).AlignItems(ui.Center).Shrink(0).Children(controls)
+		kicker(p, title).Style(style.NoWrap(true))
+		ui.Text(line).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(col), style.Grow(1), style.Basis(0), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
+		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true)).Children(controls)
 	})
 }
 
 // secLink is a word to press in a section's head.
-func secLink(c *ui.Context, p *pal, label string) ui.Element {
-	b := ui.ButtonBase(c).Padding(4, 0)
+func secLink(p *pal, label string) ui.Element {
+	b := ui.ButtonBase().Style(style.Padding(4, 0))
 	col := p.ink
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if b.Hovered() {
 		col = p.ink2
 	}
-	return b.Children(func() { p.word(c, label).FontSize(11.5).FontWeight(600).TextColor(col).NoWrap() })
+	return b.Children(func() {
+		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		p.word(label).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(col), style.NoWrap(true))
+	})
 }
 
 // rowsCard is the card that a section's rows sit in.
-func rowsCard(c *ui.Context, p *pal, rows func()) {
-	ui.Column(c).Radius(p.r(11)).Background(p.card).Border(1, p.hair).Clip().Children(rows)
+func rowsCard(p *pal, rows func()) {
+	// TODO(mygo 1.0): .Radius(p.r(11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Radius(p.r(11)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.Overflow(style.Clip)).Children(rows)
 }
 
 // gridRow is one row on the shared columns: name and what it is, state,
 // buttons, then a line under all three and whatever opens under it.
 // A press on it where nothing answers does click, if there is one, and
 // never goes through to the cell, which would close.
-func gridRow(c *ui.Context, p *pal, first bool, name, sub string, state func(), acts func(), under func(), click func()) {
-	r := ui.ButtonBase(c.Key("row")).Column().AlignItems(ui.Stretch).Justify(ui.Start).Padding(9, 14).Cursor(ui.CursorDefault).Role(ui.RoleGroup)
+func gridRow(p *pal, first bool, name, sub string, state func(), acts func(), under func(), click func()) {
+	r := ui.ButtonBase().Key("row").Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.Padding(9, 14), style.Cursor(style.CursorDefault)).Role(ui.RoleGroup)
 	if click != nil {
-		r.Cursor(ui.CursorPointer).OnClick(click)
+		// TODO(mygo 1.0): .Cursor is an attribute now: put s.Cursor(…) in the element's Style, given a signal or a function of the state
+		r.Cursor(style.CursorPointer).OnClick(click)
 	} else {
 		r.OnClick(func() {})
 	}
 	if !first {
+		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .BorderWidth is an attribute now: put s.BorderWidth(…) in the element's Style, given a signal or a function of the state
 		r.BorderWidth(1, 0, 0, 0).BorderColor(p.hair2)
 	}
 	r.Children(func() {
-		ui.Row(c).Gap(colGap).AlignItems(ui.Center).MinHeight(26).Children(func() {
-			ui.Row(c).Gap(7).AlignItems(ui.Baseline).Grow(1).Basis(0).MinWidth(0).Children(func() {
-				disp(ui.Text(c, name), p).FontSize(13).FontWeight(700).TextColor(p.ink).NoWrap()
+		ui.Row().Style(style.Gap(colGap), style.Align(style.Center), style.MinHeight(26)).Children(func() {
+			ui.Row().Style(style.Gap(7), style.Align(style.Baseline), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				disp(ui.Text(name), p).Style(style.FontSize(13), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
 				if sub != "" {
-					ui.Text(c, sub).FontSize(11.5).TextColor(p.mute).SingleLine().MinWidth(0).Shrink(1)
+					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(sub).Style(style.FontSize(11.5), style.TextColor(p.mute), style.SingleLine(true), style.MinWidth(0), style.Shrink(1))
 				}
 			})
-			ui.Column(c).Width(colState).Shrink(0).Children(state)
-			ui.Row(c).MinWidth(colActs).Shrink(0).Gap(6).Justify(ui.End).AlignItems(ui.Center).Children(acts)
+			ui.Column().Style(style.Width(colState), style.NoShrink(true)).Children(state)
+			ui.Row().Style(style.MinWidth(colActs), style.NoShrink(true), style.Gap(6), style.Justify(style.End), style.Align(style.Center)).Children(acts)
 		})
 		if under != nil {
 			under()
@@ -315,25 +338,27 @@ func gridRow(c *ui.Context, p *pal, first bool, name, sub string, state func(), 
 }
 
 // tb is a row's small round button; primary is the one to press.
-func tb(c *ui.Context, p *pal, label string, primary bool) ui.Element {
-	return tbIn(c, p, label, primary, false)
+func tb(p *pal, label string, primary bool) ui.Element {
+	return tbIn(p, label, primary, false)
 }
 
-func tbIn(c *ui.Context, p *pal, label string, primary, warn bool) ui.Element {
-	b := ui.ButtonBase(c).Label(label)
+func tbIn(p *pal, label string, primary, warn bool) ui.Element {
+	b := ui.ButtonBase().Label(label)
 	k := ctlPlain
 	if primary {
 		k = ctlPrimary
 	}
 	col := ctlFrame(b, p, k, ctlS)
 	if warn {
+		// TODO(mygo 1.0): .BorderColor is an attribute now: put s.BorderColor(…) in the element's Style, given a signal or a function of the state
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.warn).BorderColor(p.warn)
-		col = ui.RGB(255, 255, 255)
+		col = style.RGB(255, 255, 255)
 	}
-	return b.Children(func() { ctlWord(c, p, label, col, 600) })
+	return b.Children(func() { ctlWord(p, label, col, 600) })
 }
 
-func (u *UI) toolsUndoAll(c *ui.Context, p *pal) {
+func (u *UI) toolsUndoAll(p *pal) {
 	h := &u.home
 	var mine int
 	restarts := false
@@ -350,7 +375,8 @@ func (u *UI) toolsUndoAll(c *ui.Context, p *pal) {
 	if h.toolsArmed {
 		label = i18n.T("再点一次，会重启 Colima", "Press again; Colima will restart")
 	}
-	shimmer(secLink(c.Key("tools-undo"), p, label).OnClick(func() {
+	// TODO(mygo 1.0): secLink no longer takes a context: give the key to the element it makes with .Key
+	shimmer(secLink(p, label).OnClick(func() {
 		if restarts && !h.toolsArmed {
 			h.toolsArmed = true
 			return
@@ -360,14 +386,15 @@ func (u *UI) toolsUndoAll(c *ui.Context, p *pal) {
 	}), u.pending("tools"), p)
 }
 
-func (u *UI) toolRow(c *ui.Context, p *pal, t devtools.Tool, first bool) {
+func (u *UI) toolRow(p *pal, t devtools.Tool, first bool) {
 	running, done, tested := u.home.toolChecks().get(t.ID)
 	tested = tested && done.state == t.State
-	ui.Column(c.Key(t.ID)).Children(func() {
-		gridRow(c, p, first, toolName(t.ID), toolSubOf(t), func() {
-			ui.Text(c, toolStateWord(t.State)).FontSize(12).FontWeight(600).TextColor(p.toolStateColor(t.State)).MaxLines(2)
+	ui.Column().Key(t.ID).Children(func() {
+		gridRow(p, first, toolName(t.ID), toolSubOf(t), func() {
+			// TODO(mygo 1.0): .TextColor(p.toolStateColor(t.State)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(toolStateWord(t.State)).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.toolStateColor(t.State)), style.MaxLines(2))
 		}, func() {
-			u.toolActions(c, p, t, running)
+			u.toolActions(p, t, running)
 		}, func() {
 			why, col := u.toolWhy(t), p.mute
 			if tested {
@@ -376,14 +403,16 @@ func (u *UI) toolRow(c *ui.Context, p *pal, t devtools.Tool, first bool) {
 			if running {
 				why = ""
 			}
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if why != "" {
-				ui.Text(c, why).FontSize(11.5).TextColor(col).Margin(2, 0, 0, 0).MaxLines(2).Ellipsis("…").Tooltip(why)
+				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(why).Style(style.FontSize(11.5), style.TextColor(col), style.Margin(2, 0, 0, 0), style.MaxLines(2), style.Ellipsis("…")).Tooltip(why)
 			}
 		}, nil)
 	})
 }
 
-func (p *pal) checkColor(k devtools.Check) ui.Color {
+func (p *pal) checkColor(k devtools.Check) style.Color {
 	if k.OK() {
 		return p.good
 	}
@@ -429,27 +458,33 @@ func (u *UI) testToolNow(t devtools.Tool) {
 }
 
 // toolActions are the row's buttons, or why there are none.
-func (u *UI) toolActions(c *ui.Context, p *pal, t devtools.Tool, testing bool) {
+func (u *UI) toolActions(p *pal, t devtools.Tool, testing bool) {
+	c := ui.Current()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if u.pending("tool:" + t.ID) {
 		word := i18n.T("正在写入…", "Writing…")
 		if t.Restart {
 			word = i18n.T("正在重启 Colima…", "Restarting Colima…")
 		}
-		shimmer(ui.Text(c, word).FontSize(12).TextColor(p.ink2).NoWrap(), true, p)
+		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		shimmer(ui.Text(word).Style(style.FontSize(12), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
 		return
 	}
 	if testing {
-		shimmer(ui.Text(c, i18n.T("正在测试…", "Testing…")).FontSize(12).TextColor(p.ink2).NoWrap(), true, p)
+		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		shimmer(ui.Text(i18n.T("正在测试…", "Testing…")).Style(style.FontSize(12), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
 		return
 	}
 	if t.ID == devtools.Shell {
-		tb(c.Key("copy"), p, i18n.T("复制命令", "Copy command"), false).Tooltip(i18n.T("只影响贴入的那个终端窗口", "Only the terminal window you paste it into")).OnClick(func() {
+		// TODO(mygo 1.0): tb no longer takes a context: give the key to the element it makes with .Key
+		tb(p, i18n.T("复制命令", "Copy command"), false).Tooltip(i18n.T("只影响贴入的那个终端窗口", "Only the terminal window you paste it into")).OnClick(func() {
 			c.WriteClipboard(u.snap.Dev.Exports)
 			u.toast(i18n.T("已复制代理命令", "Proxy command copied"))
 		})
 	}
 	if t.State == devtools.On && devtools.Testable(t.ID) {
-		tb(c.Key("test"), p, i18n.T("测试", "Test"), false).Tooltip(i18n.T("真的发一次请求，看它是不是经过 Bowel", "Send a real request and see whether it goes through Bowel")).OnClick(func() { u.testToolNow(t) })
+		// TODO(mygo 1.0): tb no longer takes a context: give the key to the element it makes with .Key
+		tb(p, i18n.T("测试", "Test"), false).Tooltip(i18n.T("真的发一次请求，看它是不是经过 Bowel", "Send a real request and see whether it goes through Bowel")).OnClick(func() { u.testToolNow(t) })
 	}
 	var acted bool
 	action := func(kind, label string, preview bool) {
@@ -457,7 +492,7 @@ func (u *UI) toolActions(c *ui.Context, p *pal, t devtools.Tool, testing bool) {
 			return
 		}
 		acted = true
-		u.toolButton(c, p, t, kind, label, preview)
+		u.toolButton(p, t, kind, label, preview)
 	}
 	action(t.ProxyAction(), map[string]string{
 		devtools.KindApply:  i18n.T("接入", "Connect"),
@@ -473,22 +508,25 @@ func (u *UI) toolActions(c *ui.Context, p *pal, t devtools.Tool, testing bool) {
 	}
 	switch t.Source {
 	case devtools.SourceOwn:
-		ui.Text(c, i18n.T("你自己配的", "Your own setting")).FontSize(12).TextColor(p.mute).NoWrap()
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("你自己配的", "Your own setting")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
 	case devtools.SourceFollow:
-		ui.Text(c, i18n.T("跟随终端", "Follows the terminal")).FontSize(12).TextColor(p.mute).NoWrap()
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("跟随终端", "Follows the terminal")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
 	}
 }
 
 // toolButton does its change. One that writes a tool's config first shows
 // what it will write; one that restarts Colima, and so stops the
 // containers, first asks for a second click.
-func (u *UI) toolButton(c *ui.Context, p *pal, t devtools.Tool, kind, label string, preview bool) {
+func (u *UI) toolButton(p *pal, t devtools.Tool, kind, label string, preview bool) {
 	h := &u.home
 	armed := t.Restart && h.toolArmed == t.ID+kind
 	if armed {
 		label = i18n.T("再点一次，会重启 Colima", "Press again; Colima will restart")
 	}
-	b := tbIn(c.Key(kind), p, label, kind == devtools.KindApply || kind == devtools.KindUpdate, armed).OnClick(func() {
+	// TODO(mygo 1.0): tbIn no longer takes a context: give the key to the element it makes with .Key
+	b := tbIn(p, label, kind == devtools.KindApply || kind == devtools.KindUpdate, armed).OnClick(func() {
 		if t.Restart && !armed {
 			h.toolArmed = t.ID + kind
 			return
@@ -523,81 +561,102 @@ func (u *UI) previewTool(t devtools.Tool, kind string) {
 // diffContext is how many unchanged lines show around a change.
 const diffContext = 2
 
-func (u *UI) toolPreviewDialog(c *ui.Context, p *pal) {
+func (u *UI) toolPreviewDialog(p *pal) {
 	pv := &u.home.tools.preview
 	if !pv.open {
 		return
 	}
 	t := pv.tool
-	ui.Modal(c.Key("tool-preview"), &pv.open, func() {
-		ui.Column(c).Gap(10).Width(dialogW(c, 520)).Children(func() {
-			disp(ui.Text(c, fmt.Sprintf(i18n.T("%s：写入前看一下", "%s: look before it's written"), toolName(t.ID))), p).FontSize(18).FontWeight(700).TextColor(p.ink)
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep pv.open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&pv.open, func() {
+		ui.Column().Style(style.Gap(10), style.Width(dialogW(520))).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			disp(ui.Textf(i18n.T("%s：写入前看一下", "%s: look before it's written"), toolName(t.ID)), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+			// TODO(mygo 1.0): this switch runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			switch {
 			case pv.err != "":
-				ui.Text(c, pv.err).FontSize(12.5).TextColor(p.warn)
+				// TODO(mygo 1.0): .TextColor(p.warn) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(pv.err).Style(style.FontSize(12.5), style.TextColor(p.warn))
 			case len(pv.change.Files) == 0:
-				ui.Text(c, i18n.T("文件里已经是这样了，不用改。", "The file already says this; there's nothing to change.")).FontSize(12.5).TextColor(p.ink2)
+				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("文件里已经是这样了，不用改。", "The file already says this; there's nothing to change.")).Style(style.FontSize(12.5), style.TextColor(p.ink2))
 			}
-			ui.Scroll(c.Key("diffs")).MaxHeight(340).Children(func() {
+			ui.ScrollView().Key("diffs").Style(style.MaxHeight(340)).Children(func() {
+				// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				for _, f := range pv.change.Files {
-					ui.Column(c.Key(f.File)).Gap(6).Margin(0, 0, 8, 0).Children(func() {
-						ui.Row(c).Gap(4).AlignItems(ui.Baseline).Children(func() {
-							ui.Text(c, i18n.T("会改 ", "Changes ")).FontSize(12.5).TextColor(p.ink2).NoWrap()
-							ui.Text(c, f.File).Font(actMono).FontSize(12).TextColor(p.ink).NoWrap()
+					ui.Column().Key(f.File).Style(style.Gap(6), style.Margin(0, 0, 8, 0)).Children(func() {
+						ui.Row().Style(style.Gap(4), style.Align(style.Baseline)).Children(func() {
+							// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(i18n.T("会改 ", "Changes ")).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.NoWrap(true))
+							// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+							ui.Text(f.File).Style(style.Font(actMono), style.FontSize(12), style.TextColor(p.ink), style.NoWrap(true))
 						})
-						diffBox(c, p, f.Diff(diffContext))
+						diffBox(p, f.Diff(diffContext))
 					})
 				}
 			})
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if t.Restart && len(pv.change.Files) > 0 {
-				ui.Text(c, i18n.T("Colima 会重启，正在运行的容器会停下。", "Colima will restart, and the running containers will stop.")).FontSize(12.5).FontWeight(600).TextColor(p.warn)
+				// TODO(mygo 1.0): .TextColor(p.warn) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("Colima 会重启，正在运行的容器会停下。", "Colima will restart, and the running containers will stop.")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.warn))
 			}
-			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Justify(ui.End).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0), style.Justify(style.End)).Children(func() {
 				if pv.err != "" || len(pv.change.Files) == 0 {
-					btn(c.Key("preview-close"), p, i18n.T("关闭", "Close")).OnClick(func() { pv.open = false })
+					// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+					btn(p, i18n.T("关闭", "Close")).OnClick(func() { pv.open = false })
 					return
 				}
-				btn(c.Key("preview-cancel"), p, i18n.T("取消", "Cancel")).OnClick(func() { pv.open = false })
+				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+				btn(p, i18n.T("取消", "Cancel")).OnClick(func() { pv.open = false })
 				ok := i18n.T("写入", "Write")
 				if t.Restart {
 					ok = i18n.T("写入并重启 Colima", "Write and restart Colima")
 				}
 				ch := pv.change
-				pill(c.Key("preview-ok"), p, ok, true).OnClick(func() {
+				// TODO(mygo 1.0): pill no longer takes a context: give the key to the element it makes with .Key
+				pill(p, ok, true).OnClick(func() {
 					pv.open = false
 					u.home.toolChecks().clear()
 					u.do(func() error { return commitTool(u, ch) })
 				})
 			})
 		})
-	})
+	}).Key("tool-preview")
+
 }
 
 // diffBox is a file's change, a line to a row: removed lines red, added
 // green, a … where unchanged lines are left out.
-func diffBox(c *ui.Context, p *pal, lines []devtools.DiffLine) {
+func diffBox(p *pal, lines []devtools.DiffLine) {
 	// A line is never broken: long ones scroll sideways, as in a terminal.
-	ui.ScrollHorizontal(c).Padding(8, 0).Radius(p.r(8)).Background(p.card).Border(1, p.hair).Children(func() {
-		ui.Column(c).MinWidth(0).Children(func() { diffLinesOf(c, p, lines) })
+	// TODO(mygo 1.0): .Radius(p.r(8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Padding(8, 0), style.Radius(p.r(8)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
+		ui.Column().Style(style.MinWidth(0)).Children(func() { diffLinesOf(p, lines) })
 	})
 }
 
-func diffLinesOf(c *ui.Context, p *pal, lines []devtools.DiffLine) {
+func diffLinesOf(p *pal, lines []devtools.DiffLine) {
 	for i, l := range lines {
 		text, col := string(l.Op)+" "+l.Text, p.ink2
-		row := ui.Row(c.Key(fmt.Sprint(i))).Padding(0, 12)
+		row := ui.Row().Key(fmt.Sprint(i)).Style(style.Padding(0, 12))
 		switch l.Op {
 		case '+':
 			col = p.good
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			row.Background(p.good.Alpha(.09))
 		case '-':
 			col = p.signal
+			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 			row.Background(p.signal.Alpha(.08))
 		case '…':
 			text, col = "…", p.mute
 		}
 		row.Children(func() {
-			ui.Text(c, text).Font(actMono).FontSize(11.5).LineHeight(1.65).TextColor(col).NoWrap().Selectable()
+			// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(text).Style(style.Font(actMono), style.FontSize(11.5), style.LineHeight(1.65), style.TextColor(col), style.NoWrap(true)).Selectable()
 		})
 	}
 }
@@ -613,7 +672,7 @@ func (u *UI) askQuit() {
 	u.panelShow(func() { u.quitOpen = true })
 }
 
-func (u *UI) quitDialog(c *ui.Context, p *pal) {
+func (u *UI) quitDialog(p *pal) {
 	if !u.quitOpen {
 		return
 	}
@@ -624,22 +683,29 @@ func (u *UI) quitDialog(c *ui.Context, p *pal) {
 			can = append(can, t)
 		}
 	}
-	ui.Modal(c.Key("quit-tools"), &u.quitOpen, func() {
-		ui.Column(c).Gap(10).Width(420).Children(func() {
-			disp(ui.Text(c, fmt.Sprintf(i18n.T("退出后，%d 个工具会连不上", "After quitting, %d tools won't connect"), len(risk))), p).FontSize(18).FontWeight(700).TextColor(p.ink)
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep u.quitOpen in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&u.quitOpen, func() {
+		ui.Column().Style(style.Gap(10), style.Width(420)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			disp(ui.Textf(i18n.T("退出后，%d 个工具会连不上", "After quitting, %d tools won't connect"), len(risk)), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for _, t := range risk {
 				say := toolQuitSay(t.ID)
 				if t.Restart {
 					say += i18n.T("。撤销要重启 Colima，不在退出时处理", ". Undoing restarts Colima, so it isn't done on the way out")
 				}
-				ui.Column(c.Key(t.ID)).Gap(1).Children(func() {
-					ui.Text(c, toolName(t.ID)).FontSize(12.5).FontWeight(600).TextColor(p.ink)
-					ui.Text(c, say).FontSize(12.5).TextColor(p.mute)
+				ui.Column().Key(t.ID).Style(style.Gap(1)).Children(func() {
+					// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(toolName(t.ID)).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
+					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(say).Style(style.FontSize(12.5), style.TextColor(p.mute))
 				})
 			}
-			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
 				if len(can) > 0 {
-					pill(c.Key("undo-quit"), p, fmt.Sprintf(i18n.T("撤销 %d 项后退出", "Undo %d and quit"), len(can)), true).OnClick(func() {
+					// TODO(mygo 1.0): pill no longer takes a context: give the key to the element it makes with .Key
+					pill(p, fmt.Sprintf(i18n.T("撤销 %d 项后退出", "Undo %d and quit"), len(can)), true).OnClick(func() {
 						u.quitOpen = false
 						u.do(func() error {
 							defer mygo.App.Quit()
@@ -652,9 +718,12 @@ func (u *UI) quitDialog(c *ui.Context, p *pal) {
 						})
 					})
 				}
-				btn(c.Key("force-quit"), p, i18n.T("仍然退出", "Quit anyway")).OnClick(func() { u.quitOpen = false; mygo.App.Quit() })
-				btn(c.Key("cancel-quit"), p, i18n.T("取消", "Cancel")).OnClick(func() { u.quitOpen = false })
+				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+				btn(p, i18n.T("仍然退出", "Quit anyway")).OnClick(func() { u.quitOpen = false; mygo.App.Quit() })
+				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+				btn(p, i18n.T("取消", "Cancel")).OnClick(func() { u.quitOpen = false })
 			})
 		})
-	})
+	}).Key("quit-tools")
+
 }

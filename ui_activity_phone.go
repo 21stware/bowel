@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -26,7 +27,7 @@ import (
 // actPhonePad is the page's margin at a phone's width.
 const actPhonePad = 16
 
-func (u *UI) actPhonePage(c *ui.Context, p *pal) {
+func (u *UI) actPhonePage(p *pal) {
 	a := &u.act
 	// A sheet belongs to its tab, and to the page: leaving either puts it away.
 	if a.logTab || a.devTab {
@@ -48,46 +49,50 @@ func (u *UI) actPhonePage(c *ui.Context, p *pal) {
 	// is done is at the bottom, over the tab bar, where the thumb is: the
 	// filter's conditions, the search and its tools. The list takes the
 	// room between, so the bottom never covers it.
-	ui.Column(c.Key("act-phone")).Fill().OnUnmount(func() {
+	// TODO(mygo 1.0): OnUnmount is gone: call ui.OnCleanup(fn) in the component
+	ui.Column().Key("act-phone").Style(style.Width(style.Fill), style.Height(style.Fill)).OnUnmount(func() {
 		a.open, a.logOpen, a.pop, a.testSheet = "", 0, false, false
 	}).Children(func() {
 		var lines []LogLine
 		if a.logTab {
 			lines = a.filteredLogs()
 		}
-		u.actPhoneHead(c, p, func() {
+		u.actPhoneHead(p, func() {
 			switch {
 			case a.devTab:
-				actResultLine(c, p, s, len(u.actDevices()), i18n.T("台设备", "devices"), nil, func() {})
+				actResultLine(p, s, len(u.actDevices()), i18n.T("台设备", "devices"), nil, func() {})
 			case a.logTab:
-				actResultLine(c, p, s, len(lines), i18n.T("行日志", "log lines"), func() {
-					b := btn(c.Key("export"), p, fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines))).
-						Disabled(len(lines) == 0).Shrink(0)
+				actResultLine(p, s, len(lines), i18n.T("行日志", "log lines"), func() {
+					// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+					b := btn(p, fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines))).
+						Disabled(len(lines) == 0).Style(style.NoShrink(true))
 					b.OnClick(func() { u.actExportLogs(lines) })
 				}, func() {})
 			default:
-				u.actResultHead(c, p)
+				u.actResultHead(p)
 			}
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if u.tick.AppsUnknown {
-			ui.Text(c, appsUnknownNote()).FontSize(12).TextColor(p.signal).Padding(8, actPhonePad, 0, actPhonePad)
+			// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(appsUnknownNote()).Style(style.FontSize(12), style.TextColor(p.signal), style.Padding(8, actPhonePad, 0, actPhonePad))
 		}
-		ui.Column(c.Key("act-list")).Grow(1).Basis(0).MinHeight(0).Children(func() {
+		ui.Column().Key("act-list").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 			switch {
 			case a.devTab:
-				u.actPhoneDevList(c, p)
+				u.actPhoneDevList(p)
 			case a.logTab:
-				u.actPhoneLogList(c, p, lines)
+				u.actPhoneLogList(p, lines)
 			default:
-				u.actPhoneConns(c, p)
+				u.actPhoneConns(p)
 			}
 		})
-		u.actPhoneDock(c, p, s)
+		u.actPhoneDock(p, s)
 	})
-	u.actPhoneFilterSheet(c, p, s)
-	u.actPhoneConnSheet(c, p)
-	u.actPhoneLogSheet(c, p)
-	u.actPhoneTestSheet(c, p)
+	u.actPhoneFilterSheet(p, s)
+	u.actPhoneConnSheet(p)
+	u.actPhoneLogSheet(p)
+	u.actPhoneTestSheet(p)
 }
 
 // actPhoneConnSrc is the connections' filter on a phone: the desktop's,
@@ -101,13 +106,15 @@ func (u *UI) actPhoneConnSrc() *actSrc {
 
 // actPhoneHead is the page's head: its title and the errors not seen, the
 // traffic, and the result's line (how many, 全部断开 or 导出, 清除筛选).
-func (u *UI) actPhoneHead(c *ui.Context, p *pal, result func()) {
+func (u *UI) actPhoneHead(p *pal, result func()) {
 	a := &u.act
-	ui.Column(c).Padding(0, actPhonePad, 0, actPhonePad).BorderWidth(0, 0, 1, 0).BorderColor(p.hair).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Center).MinHeight(40).Children(func() {
+	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Style(style.Padding(0, actPhonePad, 0, actPhonePad), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center), style.MinHeight(40)).Children(func() {
 			// The tabs' one title: as big, and as high, as 提供商's and 设置's.
-			phoneTitle(c, p, i18n.T("活动", "Activity")).Padding(space3, 0, space1, 0).NoWrap()
-			ui.Spacer(c)
+			phoneTitle(p, i18n.T("活动", "Activity")).Style(style.Padding(space3, 0, space1, 0), style.NoWrap(true))
+			ui.Spacer()
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if n := a.newErrors(); n > 0 && !a.logTab {
 				label := fmt.Sprintf(i18n.T("%d 条错误", "%d errors"), n)
 				if n == 1 {
@@ -115,17 +122,21 @@ func (u *UI) actPhoneHead(c *ui.Context, p *pal, result func()) {
 				}
 				// A chip, tinted with the signal's color: a thing to tap, not a
 				// link. Its face is ctlM; the press takes a finger's height.
-				e := ui.ButtonBase(c.Key("errors")).Row().Gap(6).AlignItems(ui.Center).Shrink(0).Padding(0, 8, 0, 10).
+				e := ui.ButtonBase().Key("errors").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.NoShrink(true), style.Padding(0, 8, 0, 10)).
 					Label(i18n.T("打开日志，只看错误", "Open the log, errors only")).OnClick(a.showErrors)
 				fill := p.paper.Mix(p.signal, .12)
+				// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 				if e.Pressed() {
 					fill = p.paper.Mix(p.signal, .2)
 				}
-				touchFace(e, ctlM, fill, ui.Color{}, 0, p.r(9999))
+				touchFace(e, ctlM, fill, style.Color{}, 0, p.r(9999))
 				e.Children(func() {
-					ui.Box(c).Size(6, 6).Radius(p.r(3)).Background(p.signal)
-					ui.Text(c, label).FontSize(13).FontWeight(600).FontFeatures("tnum").TextColor(p.signal).NoWrap()
-					phoneChevron(c, p.signal, false).Size(12, 12)
+					// TODO(mygo 1.0): .Radius(p.r(3)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Background(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Size(6, 6).Style(style.Radius(p.r(3)), style.Background(p.signal))
+					// TODO(mygo 1.0): .TextColor(p.signal) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(label).Style(style.FontSize(13), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.signal), style.NoWrap(true))
+					phoneChevron(p.signal, false).Size(12, 12)
 				})
 			}
 		})
@@ -139,18 +150,19 @@ func (u *UI) actPhoneHead(c *ui.Context, p *pal, result func()) {
 			}
 			sub = fmt.Sprintf(i18n.T("%d / %d 台设备在线 · ", "%d / %d devices online · "), on, len(u.snap.Devices)) + sub
 		}
-		ui.Text(c, sub).FontSize(13).FontFeatures("tnum").TextColor(p.mute).NoWrap().Ellipsis("…").Margin(0, 0, space1, 0)
-		u.actPhoneTabs(c, p)
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(sub).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Margin(0, 0, space1, 0))
+		u.actPhoneTabs(p)
 	})
 	// What the tab shows, in a line over its list: how many, and what can
 	// be done with them.
-	ui.Column(c).Padding(space3, actPhonePad, 0, actPhonePad).Children(result)
+	ui.Column().Style(style.Padding(space3, actPhonePad, 0, actPhonePad)).Children(result)
 }
 
 // actPhoneTabs are 连接 / 日志 / 设备 as the head's tabs: words, the one
 // open in ink over a bar of the accent sitting on the head's line, the
 // others quieter. The bar slides to the tab chosen.
-func (u *UI) actPhoneTabs(c *ui.Context, p *pal) {
+func (u *UI) actPhoneTabs(p *pal) {
 	a := &u.act
 	ids, labels := []string{"conns", "logs"}, []string{i18n.T("连接", "Connections"), i18n.T("日志", "Log")}
 	if gatewaySupported() {
@@ -169,10 +181,10 @@ func (u *UI) actPhoneTabs(c *ui.Context, p *pal) {
 	case a.devTab:
 		cur = "devices"
 	}
-	ui.Row(c.Key("act-src")).Gap(space1).Margin(0, -space2).Role(ui.RoleTabList).Children(func() {
+	ui.Row().Key("act-src").Style(style.Gap(space1), style.Margin(0, -space2)).Role(ui.RoleTabList).Children(func() {
 		for i, id := range ids {
 			sel := id == cur
-			b := ui.ButtonBase(c.Key("tab:"+id)).Column().AlignItems(ui.Center).Justify(ui.End).Height(phoneTap).Padding(0, space2).
+			b := ui.ButtonBase().Key("tab:"+id).Style(style.Direction(style.Vertical), style.Align(style.Center), style.Justify(style.End), style.Height(phoneTap), style.Padding(0, space2)).
 				Role(ui.RoleTab).AccessSelected(sel).Label(labels[i])
 			picked(b, p, sel).OnClick(func() {
 				if !sel {
@@ -180,14 +192,18 @@ func (u *UI) actPhoneTabs(c *ui.Context, p *pal) {
 				}
 			}).Children(func() {
 				w, col := 500, p.mute
+				// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 				if sel {
 					w, col = 700, p.ink
 				} else if b.Pressed() {
 					col = p.ink2
 				}
-				p.word(c, labels[i]).FontSize(16).FontWeight(w).TextColor(col).NoWrap().Grow(1).Padding(space2, 0, 0, 0).AlignSelf(ui.Center)
-				bar := ui.Box(c).Height(3).FillWidth().Radius(p.r(2)).Margin(space1, 0, -1, 0)
+				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				p.word(labels[i]).Style(style.FontSize(16), style.FontWeight(style.Weight(w)), style.TextColor(col), style.NoWrap(true), style.Grow(1), style.Padding(space2, 0, 0, 0), style.AlignSelf(style.Center))
+				// TODO(mygo 1.0): .Radius(p.r(2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				bar := ui.Box().Style(style.Height(3), style.Width(style.Fill), style.Radius(p.r(2)), style.Margin(space1, 0, -1, 0))
 				if sel {
+					// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 					bar.Background(p.accentLine)
 				}
 			})
@@ -197,30 +213,42 @@ func (u *UI) actPhoneTabs(c *ui.Context, p *pal) {
 
 // actPhoneDock is the bottom of the page: the conditions in force, and the
 // search with 筛选, 测试 and 实时.
-func (u *UI) actPhoneDock(c *ui.Context, p *pal, s *actSrc) {
+func (u *UI) actPhoneDock(p *pal, s *actSrc) {
 	a := &u.act
-	ui.Column(c.Key("act-dock")).Shrink(0).Background(p.paper).BorderWidth(1, 0, 0, 0).BorderColor(p.hair).Padding(8, 0, 8, 0).Gap(8).Children(func() {
+	// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Key("act-dock").Style(style.NoShrink(true), style.Background(p.paper), style.BorderColor(p.hair), style.Padding(8, 0, 8, 0), style.Gap(8), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if u.actPhoneFiltered(s) {
-			ui.ScrollHorizontal(c.Key(s.key + "pchips")).Children(func() {
-				ui.Row(c).Gap(8).Padding(0, actPhonePad).AlignItems(ui.Center).Children(func() { u.actPhoneInForce(c, p, s) })
+			ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX)).Key(s.key + "pchips").Children(func() {
+				ui.Row().Style(style.Gap(8), style.Padding(0, actPhonePad), style.Align(style.Center)).Children(func() { u.actPhoneInForce(p, s) })
 			})
 		}
-		ui.Row(c).Gap(8).Padding(0, actPhonePad).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(8), style.Padding(0, actPhonePad), style.Align(style.Center)).Children(func() {
 			// Searching, the field takes the row: 筛选, 测试 and 实时 fade
 			// out and give it their room over 200 ms, and 取消 comes in;
 			// 取消, or the focus gone, puts them back, the words kept.
+			// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 			grow := ui.ElementTransition{Width: true, Duration: actDockTurn, Ease: ui.EaseOut}
-			field := ui.Row(c.Key(s.key+"pbar")).Gap(8).AlignItems(ui.Center).MinHeight(44).Padding(0, 6, 0, 12).
-				Radius(p.r(12)).Background(p.paper2).Grow(1).Basis(0).MinWidth(0).Transition(grow)
+			// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Background(p.paper2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+			field := ui.Row().Key(s.key+"pbar").Style(style.Gap(8), style.Align(style.Center), style.MinHeight(44), style.Padding(0, 6, 0, 12), style.Radius(p.r(12)), style.Background(p.paper2), style.Grow(1), style.Basis(0), style.MinWidth(0)).Transition(grow)
 			var input ui.Element
 			field.Children(func() {
-				ui.Icon(c, actSearchIcon).Size(19, 19).Shrink(0).TextColor(p.mute).AccessHidden(true)
-				input = u.actFilterInput(c, p, s)
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(actSearchIcon).Size(19, 19).Style(style.NoShrink(true), style.TextColor(p.mute)).AccessHidden(true)
+				input = u.actFilterInput(p, s)
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if *s.q != "" {
 					// A finger's square, out to the field's edge.
-					x := ui.ButtonBase(c.Key(s.key+"pq-x")).Size(ctlTouch, ctlTouch).Margin(0, -6, 0, 0).Shrink(0).Radius(p.r(ctlTouch / 2)).Justify(ui.Center).AlignItems(ui.Center).
+					// TODO(mygo 1.0): .Radius(p.r(ctlTouch / 2)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					x := ui.ButtonBase().Key(s.key+"pq-x").Size(ctlTouch, ctlTouch).Style(style.Margin(0, -6, 0, 0), style.NoShrink(true), style.Radius(p.r(ctlTouch/2)), style.Justify(style.Center), style.Align(style.Center)).
 						Label(i18n.T("清空搜索", "Clear the search")).OnClick(func() { *s.q = "" })
-					x.Children(func() { ui.Text(c, "×").FontSize(17).TextColor(p.mute) })
+					x.Children(func() {
+						// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text("×").Style(style.FontSize(17), style.TextColor(p.mute))
+					})
 				}
 			})
 			// The press on 取消 takes the focus from the field before 取消
@@ -228,24 +256,29 @@ func (u *UI) actPhoneDock(c *ui.Context, p *pal, s *actSrc) {
 			focused := input.Focused()
 			searching := focused || a.searching
 			a.searching = focused
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if searching {
+				// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 				field.Border(1.5, p.ink2)
-				cancel := ui.ButtonBase(c.Key(s.key+"pq-cancel")).MinHeight(44).Padding(0, 4).AlignItems(ui.Center).Justify(ui.Center).Shrink(0).
+				cancel := ui.ButtonBase().Key(s.key+"pq-cancel").Style(style.MinHeight(44), style.Padding(0, 4), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).
 					Label(i18n.T("取消搜索", "Cancel the search")).Transition(actDockFade).
 					OnClick(func() {}) // it acts on the press (PressedInside, below)
-				if cancel.PressedInside() {
+				// TODO(mygo 1.0): this handler changes a.qGen, a.searching, which the view now reads once: keep it in a signal (ui.NewSignal) and give the elements showing it the signal or a function
+				cancel.OnPressInside(func() {
 					// At the press, whoever takes the tap (the suggestions'
 					// popup, the field losing its focus): a new field, so
 					// that the focus and the keyboard go.
 					a.qGen++
 					a.searching = false
-				}
+				})
 				cancel.Children(func() {
 					col := p.ink
+					// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 					if cancel.Pressed() {
 						col = p.mute
 					}
-					p.word(c, i18n.T("取消", "Cancel")).FontSize(15).FontWeight(600).TextColor(col).NoWrap()
+					// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					p.word(i18n.T("取消", "Cancel")).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(col), style.NoWrap(true))
 				})
 				return
 			}
@@ -255,10 +288,12 @@ func (u *UI) actPhoneDock(c *ui.Context, p *pal, s *actSrc) {
 			if *s.q != "" {
 				n++
 			}
-			fl := ui.ButtonBase(c.Key(s.key+"pfilter")).Row().Gap(6).AlignItems(ui.Center).Justify(ui.Center).MinHeight(44).MinWidth(44).Padding(0, 12).
-				Radius(p.r(12)).Background(p.paper2).Shrink(0).Label(i18n.T("筛选", "Filter")).Transition(actDockFade).
+			// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Background(p.paper2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			fl := ui.ButtonBase().Key(s.key+"pfilter").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Justify(style.Center), style.MinHeight(44), style.MinWidth(44), style.Padding(0, 12), style.Radius(p.r(12)), style.Background(p.paper2), style.NoShrink(true)).Label(i18n.T("筛选", "Filter")).Transition(actDockFade).
 				OnClick(func() { a.pop, a.popField, a.popPill, a.popQ, a.popNeg = true, "", false, "", false })
 			if n > 0 {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				fl.Background(p.ink)
 			}
 			fl.Children(func() {
@@ -266,16 +301,20 @@ func (u *UI) actPhoneDock(c *ui.Context, p *pal, s *actSrc) {
 				if n > 0 {
 					col = p.paper
 				}
-				p.word(c, i18n.T("筛选", "Filter")).FontSize(14).FontWeight(600).TextColor(col).NoWrap()
+				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				p.word(i18n.T("筛选", "Filter")).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(col), style.NoWrap(true))
+				// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 				if n > 0 {
-					ui.Text(c, strconv.Itoa(n)).FontSize(12).FontWeight(700).FontFeatures("tnum").TextColor(col)
+					// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Text(strconv.Itoa(n)).Style(style.FontSize(12), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(col))
 				}
 			})
 			if !a.logTab && !a.devTab && u.snap.Imported == nil { // the tester has nothing to test against a provider's routing
-				actPhoneIconBtn(c.Key("test-open"), p, i18n.T("测试", "Test"), i18n.T("测试一个地址走哪个路由", "Test where an address goes")).
+				// TODO(mygo 1.0): actPhoneIconBtn no longer takes a context: give the key to the element it makes with .Key
+				actPhoneIconBtn(p, i18n.T("测试", "Test"), i18n.T("测试一个地址走哪个路由", "Test where an address goes")).
 					Transition(actDockFade).OnClick(func() { a.testSheet = true })
 			}
-			u.actPhoneLive(c, p)
+			u.actPhoneLive(p)
 		})
 	})
 }
@@ -294,40 +333,54 @@ const actLiveTurn = 150 * time.Millisecond
 // and actDockFade how the buttons it covers go and come back.
 const actDockTurn = 200 * time.Millisecond
 
+// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
+// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 var actDockFade = ui.ElementTransition{Duration: actDockTurn, Ease: ui.EaseOut, Enter: &ui.Motion{Opacity: 0}, Exit: &ui.Motion{Opacity: 0}}
 
 // actPhoneLive is 实时 / 已暂停 as one 44pt button, like 筛选 and 测试 by
 // it: live, a green dot breathing and 实时; paused, a play mark and 已暂停.
 // A tap shows as it lands, and the one turns into the other over 150 ms.
-func (u *UI) actPhoneLive(c *ui.Context, p *pal) {
+func (u *UI) actPhoneLive(p *pal) {
 	a := &u.act
 	label := i18n.T("实时，点按暂停", "Live, tap to pause")
 	if a.paused {
 		label = i18n.T("已暂停，点按继续", "Paused, tap to resume")
 	}
+	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
 	turn := ui.ElementTransition{Duration: actLiveTurn, Colors: true, Width: true,
 		Enter: actDockFade.Enter, Exit: actDockFade.Exit, ExitDuration: actDockTurn} // as the search takes the row
-	b := ui.ButtonBase(c.Key("pause")).Row().Gap(7).AlignItems(ui.Center).Justify(ui.Center).MinHeight(44).MinWidth(44).Padding(0, 12).
-		Radius(p.r(12)).Background(p.paper2).Shrink(0).Label(label).Checked(!a.paused).Transition(turn).
+	// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.paper2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
+	b := ui.ButtonBase().Key("pause").Style(style.Direction(style.Horizontal), style.Gap(7), style.Align(style.Center), style.Justify(style.Center), style.MinHeight(44), style.MinWidth(44), style.Padding(0, 12), style.Radius(p.r(12)), style.Background(p.paper2), style.NoShrink(true)).Label(label).Checked(!a.paused).Transition(turn).
 		OnClick(func() { a.paused = !a.paused })
 	if a.paused {
+		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
 		b.Border(1, p.hair)
 	}
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if b.Pressed() {
+		// TODO(mygo 1.0): transforms are attributes in 1.0 (s.X, s.Y, s.Scale, s.Rotate…, or s.Pose(s.Transform{…})), animated with ui.Animate(…); ui.Transforms([]s.Transform{…}) composes them in the order given, as the calls did
+		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 		b.Background(p.hair2).Scale(.96, .96)
 	}
+	// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
 	in := ui.ElementTransition{Duration: actLiveTurn, Enter: &ui.Motion{Opacity: 0, Y: 3}}
 	b.Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if a.paused {
-			ui.Row(c.Key("paused")).Gap(6).AlignItems(ui.Center).Transition(in).Children(func() {
-				ui.Icon(c, actPlayIcon).Size(14, 14).TextColor(p.ink2)
-				p.word(c, i18n.T("已暂停", "Paused")).FontSize(14).FontWeight(600).TextColor(p.ink2).NoWrap()
+			ui.Row().Key("paused").Style(style.Gap(6), style.Align(style.Center)).Transition(in).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Icon(actPlayIcon).Size(14, 14).Style(style.TextColor(p.ink2))
+				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				p.word(i18n.T("已暂停", "Paused")).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
 			})
 			return
 		}
-		ui.Row(c.Key("live")).Gap(7).AlignItems(ui.Center).Transition(in).Children(func() {
-			actBreathingDot(c, p.good)
-			p.word(c, i18n.T("实时", "Live")).FontSize(14).FontWeight(600).TextColor(p.ink).NoWrap()
+		ui.Row().Key("live").Style(style.Gap(7), style.Align(style.Center)).Transition(in).Children(func() {
+			actBreathingDot(p.good)
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			p.word(i18n.T("实时", "Live")).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 		})
 	})
 }
@@ -335,8 +388,8 @@ func (u *UI) actPhoneLive(c *ui.Context, p *pal) {
 // actBreathingDot is a dot that breathes: its halo swells and fades every
 // 1.6 s, painted only (no build), at 15 frames a second, and still when
 // the system or the skin asks for less motion.
-func actBreathingDot(c *ui.Context, col ui.Color) {
-	ui.Box(c).Size(14, 14).Shrink(0).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
+func actBreathingDot(col style.Color) {
+	ui.Box().Size(14, 14).Style(style.NoShrink(true)).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
 		cx, cy := r.X+r.W/2, r.Y+r.H/2
 		if skinMoves(pt) {
 			t := float64(pt.Now().UnixMilli()%1600) / 1600
@@ -351,15 +404,19 @@ func actBreathingDot(c *ui.Context, col ui.Color) {
 }
 
 // actPhoneIconBtn is a 44pt button of the phone's dock, with a word in it.
-func actPhoneIconBtn(c *ui.Context, p *pal, word, label string) ui.Element {
-	b := ui.ButtonBase(c).Row().AlignItems(ui.Center).Justify(ui.Center).MinHeight(44).MinWidth(44).Padding(0, 12).
-		Radius(p.r(12)).Background(p.paper2).Shrink(0).Label(label)
-	return b.Children(func() { p.word(c, word).FontSize(14).FontWeight(600).TextColor(p.ink).NoWrap() })
+func actPhoneIconBtn(p *pal, word, label string) ui.Element {
+	// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.paper2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Justify(style.Center), style.MinHeight(44), style.MinWidth(44), style.Padding(0, 12), style.Radius(p.r(12)), style.Background(p.paper2), style.NoShrink(true)).Label(label)
+	return b.Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		p.word(word).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+	})
 }
 
 // actPhoneCondChip is a condition as a chip: a tap opens the filter sheet at its field,
 // × takes it out.
-func (u *UI) actPhoneCondChip(c *ui.Context, p *pal, s *actSrc, cd actCond) {
+func (u *UI) actPhoneCondChip(p *pal, s *actSrc, cd actCond) {
 	a := &u.act
 	f := s.field(cd.Field)
 	var labels []string
@@ -374,54 +431,64 @@ func (u *UI) actPhoneCondChip(c *ui.Context, p *pal, s *actSrc, cd actCond) {
 	if cd.Neg {
 		op = i18n.T("不是", "is not")
 	}
-	actPhoneRemovable(c.Key(s.key+"pchip:"+cd.Field), p, actPhoneFieldTitle(f)+" "+op, shown, func() { a.pop, a.popField = true, cd.Field }, func() { s.setCond(cd.Field) })
+	// TODO(mygo 1.0): actPhoneRemovable no longer takes a context: give the key to the element it makes with .Key
+	actPhoneRemovable(p, actPhoneFieldTitle(f)+" "+op, shown, func() { a.pop, a.popField = true, cd.Field }, func() { s.setCond(cd.Field) })
 }
 
 // actPhoneRemovable is a chip of what is in force: what, the value, and ×.
-func actPhoneRemovable(c *ui.Context, p *pal, what, value string, open, remove func()) {
+func actPhoneRemovable(p *pal, what, value string, open, remove func()) {
 	// Its face is provChipH; it and its × take a finger's height.
-	chip := ui.Row(c).AlignItems(ui.Center).Shrink(0).MaxWidth(280)
-	touchFace(chip, provChipH, p.ink, ui.Color{}, 0, p.r(provChipH/2))
+	chip := ui.Row().Style(style.Align(style.Center), style.NoShrink(true), style.MaxWidth(280))
+	touchFace(chip, provChipH, p.ink, style.Color{}, 0, p.r(provChipH/2))
 	chip.Children(func() {
-		b := ui.ButtonBase(c.Key("edit")).Row().Gap(5).AlignItems(ui.Center).Padding(0, 2, 0, 13).FillHeight().Shrink(1).MinWidth(0).
+		b := ui.ButtonBase().Key("edit").Style(style.Direction(style.Horizontal), style.Gap(5), style.Align(style.Center), style.Padding(0, 2, 0, 13), style.Height(style.Fill), style.Shrink(1), style.MinWidth(0)).
 			Label(what + " " + value).OnClick(open)
 		b.Children(func() {
-			p.word(c, what).FontSize(13).TextColor(p.paper.Alpha(.7)).NoWrap()
-			p.lab(ui.Text(c, value)).FontSize(14).FontWeight(600).TextColor(p.paper).NoWrap().Shrink(1).MinWidth(0).Ellipsis("…")
+			// TODO(mygo 1.0): .TextColor(p.paper.Alpha(.7)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			p.word(what).Style(style.FontSize(13), style.TextColor(p.paper.Alpha(.7)), style.NoWrap(true))
+			// TODO(mygo 1.0): .TextColor(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			p.lab(ui.Text(value)).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.paper), style.NoWrap(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
 		})
-		x := ui.ButtonBase(c.Key("x")).Size(ctlTouch, ctlTouch).Margin(0, 0, 0, -4).Justify(ui.Center).AlignItems(ui.Center).
+		x := ui.ButtonBase().Key("x").Size(ctlTouch, ctlTouch).Style(style.Margin(0, 0, 0, -4), style.Justify(style.Center), style.Align(style.Center)).
 			Label(i18n.T("去掉", "Remove") + " " + what).OnClick(remove)
-		x.Children(func() { ui.Text(c, "×").FontSize(16).TextColor(p.paper.Alpha(.8)) })
+		x.Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.paper.Alpha(.8)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text("×").Style(style.FontSize(16), style.TextColor(p.paper.Alpha(.8)))
+		})
 	})
 }
 
 // actPhoneInForce are the chips of what narrows the list now: the view
 // when it is not the first, the sort when it is not the first, and each
 // condition.
-func (u *UI) actPhoneInForce(c *ui.Context, p *pal, s *actSrc) {
+func (u *UI) actPhoneInForce(p *pal, s *actSrc) {
 	a := &u.act
 	open := func() { a.pop, a.popField = true, actDimView }
 	switch {
 	case a.devTab:
 		if a.devSt != 0 {
-			actPhoneRemovable(c.Key("pv"), p, i18n.T("状态", "Status"), actDevViewLabels(0, 0)[a.devSt], open, func() { a.devSt = 0 })
+			// TODO(mygo 1.0): actPhoneRemovable no longer takes a context: give the key to the element it makes with .Key
+			actPhoneRemovable(p, i18n.T("状态", "Status"), actDevViewLabels(0, 0)[a.devSt], open, func() { a.devSt = 0 })
 		}
 	case a.logTab:
 		if a.level != 0 {
 			l := actLevels[a.level]
-			actPhoneRemovable(c.Key("pv"), p, i18n.T("级别", "Level"), i18n.T(l.zh, l.en), open, func() { a.level = 0 })
+			// TODO(mygo 1.0): actPhoneRemovable no longer takes a context: give the key to the element it makes with .Key
+			actPhoneRemovable(p, i18n.T("级别", "Level"), i18n.T(l.zh, l.en), open, func() { a.level = 0 })
 		}
 	default:
 		if a.status != 0 {
-			actPhoneRemovable(c.Key("pv"), p, i18n.T("状态", "Status"), actStatusWords()[a.status], open, func() { a.status = 0 })
+			// TODO(mygo 1.0): actPhoneRemovable no longer takes a context: give the key to the element it makes with .Key
+			actPhoneRemovable(p, i18n.T("状态", "Status"), actStatusWords()[a.status], open, func() { a.status = 0 })
 		}
 		if a.sort != "" && a.sort != "rate" || a.asc {
-			actPhoneRemovable(c.Key("psort"), p, i18n.T("排序", "Sort"), actSortLabel(a.sort, a.asc), func() { a.pop, a.popField = true, actDimSort }, func() { a.sort, a.asc = "", false })
+			// TODO(mygo 1.0): actPhoneRemovable no longer takes a context: give the key to the element it makes with .Key
+			actPhoneRemovable(p, i18n.T("排序", "Sort"), actSortLabel(a.sort, a.asc), func() { a.pop, a.popField = true, actDimSort }, func() { a.sort, a.asc = "", false })
 		}
 	}
 	for _, cd := range slices.Clone(*s.conds) {
 		if s.has(cd.Field) {
-			u.actPhoneCondChip(c, p, s, cd)
+			u.actPhoneCondChip(p, s, cd)
 		}
 	}
 }
@@ -493,69 +560,81 @@ func actSortTitle(key string) string {
 // result's line: the column's name and its arrow in ink, as the desktop's
 // head marks the column it sorts by. A tap opens the sort in the filter
 // sheet, where it changes.
-func (u *UI) actPhoneSortMark(c *ui.Context, p *pal) {
+func (u *UI) actPhoneSortMark(p *pal) {
 	a := &u.act
 	title := actSortTitle(a.sort)
 	// A finger's height, its room taken from the line's padding.
-	b := ui.ButtonBase(c.Key("sortmark")).Row().Gap(3).AlignItems(ui.Center).MinHeight(phoneTap).Margin(-8, 0).Padding(0, 0, 0, space2).Shrink(0).
+	b := ui.ButtonBase().Key("sortmark").Style(style.Direction(style.Horizontal), style.Gap(3), style.Align(style.Center), style.MinHeight(phoneTap), style.Margin(-8, 0), style.Padding(0, 0, 0, space2), style.NoShrink(true)).
 		Label(i18n.T("排序：", "Sorted by ") + actSortLabel(a.sort, a.asc)).OnClick(func() { a.pop, a.popField = true, actDimSort })
 	col := p.ink
+	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
 	if b.Pressed() {
 		col = p.ink2
 	}
 	b.Children(func() {
-		tableHeadText(c, p, title, col)
-		sortMark(c, a.asc, col)
+		tableHeadText(p, title, col)
+		sortMark(a.asc, col)
 	})
 }
 
 // ---- Connections ----
 
-func (u *UI) actPhoneConns(c *ui.Context, p *pal) {
+func (u *UI) actPhoneConns(p *pal) {
+	c := ui.Current()
 	a := &u.act
 	rows := u.actFiltered()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if !u.snap.Takeover.On && len(a.conns) > 0 {
-		ui.Row(c).Gap(10).Padding(8, actPhonePad).Background(p.hair2).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, actIdleNote()).
-				FontSize(13).TextColor(p.ink2).Grow(1).Basis(0).MinWidth(0)
-			btn(c, p, i18n.T("去开启 →", "Turn on →")).Shrink(0).OnClick(func() { u.page = "home" })
+		// TODO(mygo 1.0): .Background(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Row().Style(style.Gap(10), style.Padding(8, actPhonePad), style.Background(p.hair2), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(actIdleNote()).
+				Style(style.FontSize(13), style.TextColor(p.ink2), style.Grow(1), style.Basis(0), style.MinWidth(0))
+			btn(p, i18n.T("去开启 →", "Turn on →")).Style(style.NoShrink(true)).OnClick(func() { u.page = "home" })
 		})
 	}
 	a.list.Key = func(i int) any { return rows[i].ID }
 	a.list.KeepOffset = true
 	a.list.MoveAnimation = &motion // as the desktop's table: rows glide as they sort again
 	devs := u.actDevNames()
-	list := ui.List(c.Key("pconns"), &a.list, len(rows), func(i int) { u.actPhoneConnRow(c, p, rows[i], devs) }).
-		Grow(1).Padding(0, actPhonePad, 16, actPhonePad)
+	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+	list := ui.List(&a.list, len(rows), func(i int) { u.actPhoneConnRow(p, rows[i], devs) }).Key("pconns").
+		Style(style.Grow(1), style.Padding(0, actPhonePad, 16, actPhonePad))
 	// As the desktop's (hold): under a finger, or with a sheet open, the
 	// rows keep their order, so the one about to be tapped stays put.
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	if hold := len(rows) > 0 && (list.Hovered() || a.open != ""); hold != a.hold {
 		a.hold = hold
+		// TODO(mygo 1.0): c.Invalidate is gone: change a signal, and what reads it updates (from a goroutine, in c.Post)
 		c.Invalidate()
 	}
 	list.Children(func() {
 		if len(rows) > 0 {
 			return
 		}
-		ui.Column(c).Padding(48, 0).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Column().Style(style.Padding(48, 0), style.Gap(6), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if !u.snap.Takeover.On && len(a.conns) == 0 {
 				head := i18n.T("流量现在不经过 Bowel", "Traffic isn’t going through Bowel")
 				if u.trafficSeen() {
 					head = i18n.T("现在没有经过 Bowel 的连接", "No connections through Bowel right now")
 				}
-				ui.Text(c, head).FontSize(17).FontWeight(700).TextColor(p.ink2).TextAlign(ui.Center)
-				ui.Text(c, i18n.T("开启接管后，经过 Bowel 的连接会显示在这里。", "Turn on Takeover, and connections through Bowel show up here.")).FontSize(13).TextColor(p.mute).TextAlign(ui.Center)
-				btn(c, p, i18n.T("去主控开启 →", "Turn on in Control →")).Margin(10, 0, 0, 0).OnClick(func() { u.page = "home" })
+				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(head).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(p.ink2), style.TextAlign(style.Center))
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("开启接管后，经过 Bowel 的连接会显示在这里。", "Turn on Takeover, and connections through Bowel show up here.")).Style(style.FontSize(13), style.TextColor(p.mute), style.TextAlign(style.Center))
+				btn(p, i18n.T("去主控开启 →", "Turn on in Control →")).Style(style.Margin(10, 0, 0, 0)).OnClick(func() { u.page = "home" })
 				return
 			}
-			ui.Text(c, i18n.T("没有符合条件的连接", "No matching connections")).FontSize(13).TextColor(p.mute)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("没有符合条件的连接", "No matching connections")).Style(style.FontSize(13), style.TextColor(p.mute))
 		})
 	})
 }
 
 // actPhoneConnRow is a connection in two lines: the host and its traffic;
 // the route and exit, and the rule it matched. A tap opens its sheet.
-func (u *UI) actPhoneConnRow(c *ui.Context, p *pal, cn Conn, devs map[string]string) {
+func (u *UI) actPhoneConnRow(p *pal, cn Conn, devs map[string]string) {
 	a := &u.act
 	id := cn.ID
 	host := cn.Host
@@ -563,7 +642,7 @@ func (u *UI) actPhoneConnRow(c *ui.Context, p *pal, cn Conn, devs map[string]str
 		host = cn.IP
 	}
 	// The whole host, route and rule are in the row's sheet, a tap away.
-	row := tableRowRule(ui.ButtonBase(c.Key(id)).Column().AlignItems(ui.Stretch).Gap(4).Padding(tableRowYTouch, 0).MinHeight(58), p).
+	row := tableRowRule(ui.ButtonBase().Key(id).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(4), style.Padding(tableRowYTouch, 0), style.MinHeight(58)), p).
 		Label(cn.App + " " + actTarget(cn)).OnClick(func() { a.open = id })
 	tableRowOpenTouch(row, p, a.open == id)
 	ink, ink2 := p.ink, p.ink2
@@ -580,14 +659,19 @@ func (u *UI) actPhoneConnRow(c *ui.Context, p *pal, cn Conn, devs map[string]str
 		dot = p.warn
 	}
 	row.Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(7, 7).Radius(p.r(4)).Background(dot).Shrink(0)
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .Radius(p.r(4)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			// TODO(mygo 1.0): .Background(dot) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Box().Size(7, 7).Style(style.Radius(p.r(4)), style.Background(dot), style.NoShrink(true))
 			hostCol := ink
 			if cn.Status == "failed" {
 				hostCol = p.signal
 			}
-			actClip(ui.RichText(c, ui.Span{Text: host, Size: 15, Weight: 600, Color: hostCol}, ui.Span{Text: fmt.Sprintf(":%d", cn.Port), Size: 12, Color: p.mute})).
-				Grow(1).Shrink(1).Basis(0).MinWidth(0)
+			actClip(ui.RichText(func() {
+				ui.Text(host).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(hostCol))
+				ui.Textf(":%d", cn.Port).Style(style.FontSize(12), style.TextColor(p.mute))
+			})).
+				Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))
 			// What it moves, by the host: the number the eye looks for.
 			var right string
 			col := ink2
@@ -601,27 +685,28 @@ func (u *UI) actPhoneConnRow(c *ui.Context, p *pal, cn Conn, devs map[string]str
 			default:
 				right = "↓ " + fmtBytes(cn.Down) + " ↑ " + fmtBytes(cn.Up)
 			}
-			cellNum(c, right, 14, col).FontWeight(600).Shrink(0)
+			cellNum(right, 14, col).Style(style.FontWeight(600), style.NoShrink(true))
 		})
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(0, 0, 0, 15).Children(func() {
-			swatch(c, p.routeColor(cn.Route), 8).Shrink(0)
+		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Padding(0, 0, 0, 15)).Children(func() {
+			swatch(p.routeColor(cn.Route), 8).Style(style.NoShrink(true))
 			var spans []ui.Span
 			if d, ok := devs[cn.Source]; ok {
-				spans = append(spans, ui.Span{Text: "LAN " + d + " · ", Size: 13, Color: p.mute})
+				spans = append(spans, ui.Span{Text: "LAN " + d + " · ", Style: style.Of(style.FontSize(13), style.TextColor(p.mute))})
 			}
-			spans = append(spans, ui.Span{Text: u.actRouteName(cn), Size: 13, Color: ink2})
+			spans = append(spans, ui.Span{Text: u.actRouteName(cn), Style: style.Of(style.FontSize(13), style.TextColor(ink2))})
 			if cn.Status == "failed" {
 				msg := actShortErr(cn.Error)
 				if cn.Node != "" {
 					msg = cn.Node + " " + msg
 				}
-				spans = append(spans, ui.Span{Text: " · " + msg, Size: 13, Color: p.signal})
+				spans = append(spans, ui.Span{Text: " · " + msg, Style: style.Of(style.FontSize(13), style.TextColor(p.signal))})
 			} else if cn.Node != "" || !u.route(cn.Route).Direct {
-				spans = append(spans, ui.Span{Text: " · " + actNode(cn), Size: 13, Color: ink2})
+				spans = append(spans, ui.Span{Text: " · " + actNode(cn), Style: style.Of(style.FontSize(13), style.TextColor(ink2))})
 			}
-			actClip(ui.RichText(c, spans...)).Shrink(1).MinWidth(0)
+			actClip(ui.Spans(spans)).Style(style.Shrink(1), style.MinWidth(0))
 			// The rule it matched, quieter, after where it went.
-			actClip(ui.Text(c, u.actRuleWord(cn)).FontSize(12).TextColor(p.mute)).Grow(1).Shrink(2).Basis(0).MinWidth(0).TextAlign(ui.End)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			actClip(ui.Text(u.actRuleWord(cn)).Style(style.FontSize(12), style.TextColor(p.mute))).Style(style.Grow(1), style.Shrink(2), style.Basis(0), style.MinWidth(0), style.TextAlign(style.End))
 		})
 	})
 }
@@ -629,7 +714,7 @@ func (u *UI) actPhoneConnRow(c *ui.Context, p *pal, cn Conn, devs map[string]str
 // actPhoneConnSheet is the open connection's detail, and what can be done
 // with it, in a sheet (the shell's phoneSheet). It stays while the
 // connection is known, closed or not.
-func (u *UI) actPhoneConnSheet(c *ui.Context, p *pal) {
+func (u *UI) actPhoneConnSheet(p *pal) {
 	a := &u.act
 	i := -1
 	if a.open != "" && !a.logTab && !a.devTab {
@@ -640,9 +725,9 @@ func (u *UI) actPhoneConnSheet(c *ui.Context, p *pal) {
 		a.shownConn = a.conns[i]
 	}
 	cn := a.shownConn
-	phoneSheet(c, p, &a.connSheet, actHost(cn), u.actPhoneStatusWord(cn), func() {
+	phoneSheet(p, &a.connSheet, actHost(cn), u.actPhoneStatusWord(cn), func() {
 		if cn.ID != "" {
-			u.actDetail(c, p, cn, u.actDevNames())
+			u.actDetail(p, cn, u.actDevNames())
 		}
 	})
 	if !a.connSheet {
@@ -696,11 +781,11 @@ const (
 // the view first, then each field (its values, busiest first, 排除 to
 // leave them out), then for the connections the sort. 确定 applies it all;
 // the words searched for stay as they are.
-func (u *UI) actPhoneFilterSheet(c *ui.Context, p *pal, s *actSrc) {
+func (u *UI) actPhoneFilterSheet(p *pal, s *actSrc) {
 	a := &u.act
 	if !a.pop {
 		// Built only to let the sheet go: the spec as it was is enough.
-		phoneFilterSheet(c, p, &a.pop, phoneFilterSpec{Title: s.label})
+		phoneFilterSheet(p, &a.pop, phoneFilterSpec{Title: s.label})
 		return
 	}
 	spec := phoneFilterSpec{Title: s.label, Expand: a.popField, Cur: phoneFilterPicks{}}
@@ -829,28 +914,29 @@ func (u *UI) actPhoneFilterSheet(c *ui.Context, p *pal, s *actSrc) {
 		a.status, a.level, a.devSt, a.sort, a.asc = st, lv, ds, so, asc
 		return n
 	}
-	phoneFilterSheet(c, p, &a.pop, spec)
+	phoneFilterSheet(p, &a.pop, spec)
 }
 
 // ---- The address tester ----
 
-func (u *UI) actPhoneTestSheet(c *ui.Context, p *pal) {
+func (u *UI) actPhoneTestSheet(p *pal) {
 	a := &u.act
-	phoneSheet(c, p, &a.testSheet, i18n.T("测试地址", "Test an address"), i18n.T("输入域名或 IP，看它会走哪个路由", "Type a domain or IP to see the route it takes"), func() {
+	phoneSheet(p, &a.testSheet, i18n.T("测试地址", "Test an address"), i18n.T("输入域名或 IP，看它会走哪个路由", "Type a domain or IP to see the route it takes"), func() {
 		// The tester is as wide as on a desktop: narrower phones scroll it.
-		ui.ScrollHorizontal(c.Key("test-body")).Children(func() {
-			ui.Row(c).Padding(4, actPhonePad).Children(func() { u.addressTester(c, p) })
+		ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX)).Key("test-body").Children(func() {
+			ui.Row().Style(style.Padding(4, actPhonePad)).Children(func() { u.addressTester(p) })
 		})
 	})
 }
 
 // ---- Logs ----
 
-func (u *UI) actPhoneLogList(c *ui.Context, p *pal, lines []LogLine) {
+func (u *UI) actPhoneLogList(p *pal, lines []LogLine) {
 	a := &u.act
 	a.logList.Key = func(i int) any { return lines[i].Seq }
 	a.logList.FollowEnd = true
-	ui.List(c.Key("plogs"), &a.logList, len(lines), func(i int) { u.actPhoneLogRow(c, p, lines[i]) }).Grow(1).Padding(0, actPhonePad, 16, actPhonePad).Children(func() {
+	// TODO(mygo 1.0): ui.List takes the items and a key in 1.0, not a *ListState: ui.List(items, func(it T) K { … }, func(it T, r ui.ListRow) { … }); what ListState held are the list's methods (.Select, .SelectMany, .FollowEnd, .RowHeight…)
+	ui.List(&a.logList, len(lines), func(i int) { u.actPhoneLogRow(p, lines[i]) }).Key("plogs").Style(style.Grow(1), style.Padding(0, actPhonePad, 16, actPhonePad)).Children(func() {
 		if len(lines) > 0 {
 			return
 		}
@@ -858,12 +944,13 @@ func (u *UI) actPhoneLogList(c *ui.Context, p *pal, lines []LogLine) {
 		if len(a.logs) > 0 {
 			msg = i18n.T("没有符合条件的日志", "No matching logs")
 		}
-		ui.Text(c, msg).FontSize(13).TextColor(p.mute).Padding(40, 0).TextAlign(ui.Center).FillWidth()
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(msg).Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(40, 0), style.TextAlign(style.Center), style.Width(style.Fill))
 	})
 }
 
 // actLogColors are a level's tag color and its text's.
-func actLogColors(p *pal, level string) (tag, text ui.Color) {
+func actLogColors(p *pal, level string) (tag, text style.Color) {
 	switch actLevel(level) {
 	case "debug":
 		return p.faint, p.mute
@@ -877,33 +964,39 @@ func actLogColors(p *pal, level string) (tag, text ui.Color) {
 
 // actPhoneLogRow is a line of the log, compact: the time and the level in
 // small type, then at most three lines of it. A tap shows it whole.
-func (u *UI) actPhoneLogRow(c *ui.Context, p *pal, l LogLine) {
+func (u *UI) actPhoneLogRow(p *pal, l LogLine) {
 	a := &u.act
 	tag, text := actLogColors(p, l.Level)
 	seq := l.Seq
 	// The log's rows are the desktop's, compact: its row padding, not a
 	// card's. Three lines of a line at most; its sheet has it whole.
-	row := tableRowRule(ui.ButtonBase(c.Key(l.Seq)).Column().AlignItems(ui.Stretch).Gap(3).Padding(tableRowY, 0).MinHeight(44), p).
+	row := tableRowRule(ui.ButtonBase().Key(l.Seq).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(3), style.Padding(tableRowY, 0), style.MinHeight(44)), p).
 		Label(l.Text).OnClick(func() { a.logOpen = seq })
 	tableRowOpenTouch(row, p, a.logOpen == seq)
 	row.Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, l.Time.Format("15:04:05")).Font(actMono).FontSize(11).FontFeatures("tnum").TextColor(p.faint).NoWrap()
-			ui.Text(c, actLogTag(l.Level)).Font(actMono).FontSize(11).FontWeight(700).TextColor(tag).NoWrap()
+		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(l.Time.Format("15:04:05")).Style(style.Font(actMono), style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoWrap(true))
+			// TODO(mygo 1.0): .TextColor(tag) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(actLogTag(l.Level)).Style(style.Font(actMono), style.FontSize(11), style.FontWeight(700), style.TextColor(tag), style.NoWrap(true))
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if k := actLogKind(l.Text); k != actLogOther {
-				ui.Text(c, k).Font(actMono).FontSize(11).TextColor(p.mute).NoWrap()
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(k).Style(style.Font(actMono), style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true))
 			}
 		})
 		body := l.Text
 		if k := actLogKind(l.Text); k != actLogOther {
 			body = strings.TrimSpace(body[strings.IndexByte(body, ']')+1:]) // the kind is in the line above
 		}
-		ui.Text(c, body).Font(actMono).FontSize(13).LineHeight(1.4).TextColor(text).MaxLines(3).Ellipsis("…")
+		// TODO(mygo 1.0): .TextColor(text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(body).Style(style.Font(actMono), style.FontSize(13), style.LineHeight(1.4), style.TextColor(text), style.MaxLines(3), style.Ellipsis("…"))
 	})
 }
 
 // actPhoneLogSheet is the line tapped, whole, to read, select and copy.
-func (u *UI) actPhoneLogSheet(c *ui.Context, p *pal) {
+func (u *UI) actPhoneLogSheet(p *pal) {
+	c := ui.Current()
 	a := &u.act
 	i := -1
 	if a.logOpen != 0 && a.logTab {
@@ -919,15 +1012,18 @@ func (u *UI) actPhoneLogSheet(c *ui.Context, p *pal) {
 	if l.Seq != 0 {
 		sub = l.Time.Format("2006-01-02 15:04:05") + " · " + actLogTag(l.Level)
 	}
-	phoneSheet(c, p, &a.logSheet, i18n.T("日志", "Log line"), sub, func() {
+	phoneSheet(p, &a.logSheet, i18n.T("日志", "Log line"), sub, func() {
 		if l.Seq == 0 {
 			return
 		}
-		ui.Column(c).Gap(14).Padding(4, actPhonePad, 16, actPhonePad).Children(func() {
-			ui.Text(c, actLogTag(l.Level)).Font(actMono).FontSize(12).FontWeight(700).TextColor(tag)
-			ui.Text(c, l.Text).Font(actMono).FontSize(13).LineHeight(1.5).TextColor(text).Selectable()
-			ui.Row(c).Wrap().Gap(8).Children(func() {
-				btn(c.Key("log-copy"), p, i18n.T("复制这一行", "Copy the line")).OnClick(func() {
+		ui.Column().Style(style.Gap(14), style.Padding(4, actPhonePad, 16, actPhonePad)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(tag) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(actLogTag(l.Level)).Style(style.Font(actMono), style.FontSize(12), style.FontWeight(700), style.TextColor(tag))
+			// TODO(mygo 1.0): .TextColor(text) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(l.Text).Style(style.Font(actMono), style.FontSize(13), style.LineHeight(1.5), style.TextColor(text)).Selectable()
+			ui.Row().Style(style.Wrap(true), style.Gap(8)).Children(func() {
+				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+				btn(p, i18n.T("复制这一行", "Copy the line")).OnClick(func() {
 					c.WriteClipboard(l.Text)
 					u.toasts = append(u.toasts, i18n.T("已复制", "Copied"))
 				})
@@ -941,11 +1037,12 @@ func (u *UI) actPhoneLogSheet(c *ui.Context, p *pal) {
 
 // ---- Devices ----
 
-func (u *UI) actPhoneDevList(c *ui.Context, p *pal) {
+func (u *UI) actPhoneDevList(p *pal) {
 	a := &u.act
 	g := u.snap.Takeover.Gateway
 	devs := u.actDevices()
-	ui.Scroll(c.Key("pdevices")).Grow(1).Padding(0, actPhonePad, 16, actPhonePad).Children(func() {
+	ui.ScrollView().Key("pdevices").Style(style.Grow(1), style.Padding(0, actPhonePad, 16, actPhonePad)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if len(devs) == 0 {
 			msg := i18n.T("没有符合条件的设备", "No matching devices")
 			switch {
@@ -954,13 +1051,15 @@ func (u *UI) actPhoneDevList(c *ui.Context, p *pal) {
 			case len(u.snap.Devices) == 0:
 				msg = i18n.T("还没有设备经过这里", "No device has come through yet")
 			}
-			ui.Text(c, msg).FontSize(13).TextColor(p.mute).Padding(40, 0).TextAlign(ui.Center).FillWidth()
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(msg).Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(40, 0), style.TextAlign(style.Center), style.Width(style.Fill))
 			return
 		}
+		// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		for _, d := range devs {
 			open := a.devOpen == devKey(d)
 			title := deviceTitle(d)
-			row := tableRowRule(ui.ButtonBase(c.Key("pdev-"+devKey(d))).Column().AlignItems(ui.Stretch).Gap(4).Padding(tableRowYTouch, 0).MinHeight(58), p).
+			row := tableRowRule(ui.ButtonBase().Key("pdev-"+devKey(d)).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(4), style.Padding(tableRowYTouch, 0), style.MinHeight(58)), p).
 				Label(title).OnClick(func() {
 				if open {
 					a.devOpen = ""
@@ -975,30 +1074,36 @@ func (u *UI) actPhoneDevList(c *ui.Context, p *pal) {
 				if d.Online {
 					dot, name = p.good, p.ink
 				}
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-					ui.Box(c).Size(7, 7).Radius(p.r(3.5)).Background(dot).Shrink(0)
-					cut = cellClip(dispIn(ui.Text(c, title), p, name).FontSize(15).FontWeight(600).TextColor(name).Grow(1).Basis(0).MinWidth(0), title).Truncated()
-					actDevRouteTag(c, p, d)
-					chevron(c, p.mute, open)
+				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+					// TODO(mygo 1.0): .Radius(p.r(3.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Background(dot) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					ui.Box().Size(7, 7).Style(style.Radius(p.r(3.5)), style.Background(dot), style.NoShrink(true))
+					// TODO(mygo 1.0): .TextColor(name) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Truncated() returns a ui.Reader[bool] in 1.0: read it with Get in a binding
+					cut = cellClip(dispIn(ui.Text(title), p, name).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(name), style.Grow(1), style.Basis(0), style.MinWidth(0)), title).Truncated()
+					actDevRouteTag(p, d)
+					chevron(p.mute, open)
 				})
-				ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(0, 0, 0, 15).Children(func() {
+				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(0, 0, 0, 15)).Children(func() {
 					via := i18n.T("手动", "Manual")
 					if d.Via == "auto" {
 						via = i18n.T("自动", "Automatic")
 					}
 					line = d.IP + " · " + via + " · " + deviceNow(d)
-					if cellClip(ui.Text(c, line).FontSize(13).TextColor(p.mute).Grow(1).Basis(0).MinWidth(0), line).Truncated() {
+					// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+					// TODO(mygo 1.0): .Truncated() returns a ui.Reader[bool] in 1.0: read it with Get in a binding
+					if cellClip(ui.Text(line).Style(style.FontSize(13), style.TextColor(p.mute), style.Grow(1), style.Basis(0), style.MinWidth(0)), line).Truncated() {
 						cut = true
 					}
 					if d.Down+d.Up > 0 {
-						cellNum(c, "↓ "+fmtBytes(d.Down)+" ↑ "+fmtBytes(d.Up), 13, p.ink2).Shrink(0)
+						cellNum("↓ "+fmtBytes(d.Down)+" ↑ "+fmtBytes(d.Up), 13, p.ink2).Style(style.NoShrink(true))
 					}
 				})
 			})
 			// The name or its line cut short shows whole on a long press.
 			u.holdFull(row, cut, title+"\n"+line)
 			if open {
-				u.actDevEvents(c, p, d)
+				u.actDevEvents(p, d)
 			}
 		}
 	})

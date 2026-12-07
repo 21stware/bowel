@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/settings"
@@ -116,7 +117,7 @@ func TestTVSkinLook(t *testing.T) {
 			}
 			onTV = true
 			p := tvLook(base)
-			for _, bg := range []ui.Color{p.paper, p.card} {
+			for _, bg := range []s.Color{p.paper, p.card} {
 				if c := contrast(p.mute, bg); c < tvMuteContrast {
 					t.Errorf("%s dark=%v: muted text %.2f:1", k.id, p.dark, c)
 				}

@@ -8,7 +8,7 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/style"
 
 	"github.com/oboo/moho/internal/droidscan"
 	"github.com/oboo/moho/internal/i18n"
@@ -88,7 +88,7 @@ func scanLook() droidscan.Look {
 	if p.accentOf != themeAccent {
 		p.setAccent(themeAccent)
 	}
-	rgb := func(c ui.Color) uint32 { return uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B) }
+	rgb := func(c style.Color) uint32 { return uint32(c.R)<<16 | uint32(c.G)<<8 | uint32(c.B) }
 	return droidscan.Look{
 		Accent: rgb(p.accent), OnAccent: rgb(p.onAccent),
 		Hint:          i18n.T("将二维码放入框内", "Put the QR code in the frame"),

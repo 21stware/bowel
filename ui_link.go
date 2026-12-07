@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -85,27 +86,38 @@ func linkWhere(raw string) string {
 }
 
 // linkDialog asks before a bowel://add-provider link adds anything.
-func (u *UI) linkDialog(c *ui.Context, p *pal) {
+func (u *UI) linkDialog(p *pal) {
 	if !u.link.open {
 		return
 	}
 	k := &u.link
-	ui.Modal(c.Key("link-ask"), &k.open, func() {
-		ui.Column(c).Gap(10).Width(dialogW(c, 420)).Children(func() {
+	// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep k.open in a *ui.Signal and pass it
+	// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+	ui.Modal(&k.open, func() {
+		ui.Column().Style(style.Gap(10), style.Width(dialogW(420))).Children(func() {
+			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			if k.err != "" {
-				ui.Text(c, i18n.T("打不开这个链接", "Can't open this link")).FontSize(18).FontWeight(700).TextColor(p.ink)
-				ui.Text(c, k.err).FontSize(12.5).TextColor(p.ink2)
-				ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-					btn(c.Key("link-ok"), p, i18n.T("知道了", "OK")).OnClick(func() { k.open = false })
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(i18n.T("打不开这个链接", "Can't open this link")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+				// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(k.err).Style(style.FontSize(12.5), style.TextColor(p.ink2))
+				ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
+					// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+					btn(p, i18n.T("知道了", "OK")).OnClick(func() { k.open = false })
 				})
 				return
 			}
-			ui.Text(c, i18n.T("添加订阅", "Add a subscription")).FontSize(18).FontWeight(700).TextColor(p.ink)
-			ui.Text(c, fmt.Sprintf(i18n.T("一个链接要添加来自 %s 的订阅。", "A link asks to add a subscription from %s."), k.link.Host)).FontSize(12.5).TextColor(p.ink2)
-			ui.Text(c, linkWhere(k.link.URL)).FontSize(12).TextColor(p.mute).MaxLines(1).Ellipsis("…")
-			ui.Text(c, i18n.T("网页也能打开这种链接。只在你认得这个来源时添加：添加后 Bowel 会下载它的节点，并按设定自动更新。", "Any web page can open such a link. Add it only if you know this source: Bowel then downloads its nodes and keeps them updated.")).FontSize(12.5).TextColor(p.ink2)
-			ui.Row(c).Gap(8).Margin(4, 0, 0, 0).Children(func() {
-				pill(c.Key("link-add"), p, i18n.T("添加", "Add"), true).OnClick(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("添加订阅", "Add a subscription")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Textf(i18n.T("一个链接要添加来自 %s 的订阅。", "A link asks to add a subscription from %s."), k.link.Host).Style(style.FontSize(12.5), style.TextColor(p.ink2))
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(linkWhere(k.link.URL)).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…"))
+			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("网页也能打开这种链接。只在你认得这个来源时添加：添加后 Bowel 会下载它的节点，并按设定自动更新。", "Any web page can open such a link. Add it only if you know this source: Bowel then downloads its nodes and keeps them updated.")).Style(style.FontSize(12.5), style.TextColor(p.ink2))
+			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
+				// TODO(mygo 1.0): pill no longer takes a context: give the key to the element it makes with .Key
+				pill(p, i18n.T("添加", "Add"), true).OnClick(func() {
 					src, add := k.link.URL, k.add
 					*k = linkAsk{}
 					u.page = "providers"
@@ -121,8 +133,10 @@ func (u *UI) linkDialog(c *ui.Context, p *pal) {
 						u.toast(fmt.Sprintf(i18n.T("已添加 %s", "Added %s"), v.Name))
 					}()
 				})
-				btn(c.Key("link-no"), p, i18n.T("取消", "Cancel")).OnClick(func() { *k = linkAsk{} })
+				// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+				btn(p, i18n.T("取消", "Cancel")).OnClick(func() { *k = linkAsk{} })
 			})
 		})
-	})
+	}).Key("link-ask")
+
 }

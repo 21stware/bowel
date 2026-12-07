@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -68,9 +69,11 @@ func (u *UI) setGateway(on bool, toast func(string)) {
 }
 
 // gatewaySwitch is the switch, for a window whose toasts are toast.
-func (u *UI) gatewaySwitch(c *ui.Context, p *pal, key string, toast func(string)) {
+func (u *UI) gatewaySwitch(p *pal, key string, toast func(string)) {
 	on := u.gatewayShownOn()
-	if toggle(c.Key(key), p, &on).Label(i18n.T("网关模式", "Gateway mode")).Disabled(u.gw.flipping).Changed() {
+	// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+	// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+	if toggle(p, &on).Label(i18n.T("网关模式", "Gateway mode")).Disabled(u.gw.flipping).Changed() {
 		if !on && u.snap.Takeover.Gateway.Auto.Status == "on" {
 			u.gw.ask = "off" // devices have their addresses from here: ask first
 			return
@@ -80,7 +83,7 @@ func (u *UI) gatewaySwitch(c *ui.Context, p *pal, key string, toast func(string)
 }
 
 // gatewayStatus is the gateway's state as a dot and a few words.
-func (u *UI) gatewayStatus(p *pal) (ui.Color, string) {
+func (u *UI) gatewayStatus(p *pal) (s.Color, string) {
 	g := u.snap.Takeover.Gateway
 	switch {
 	case u.gw.flipping && u.gw.want && (!g.Ready || u.snap.Takeover.Tun.Status == "install"):
@@ -110,27 +113,31 @@ func gatewayDesc() string {
 // gatewayGuide is the gateway while it is wanted: the two addresses to
 // fill in on a device, the step to automatic under them, and what about
 // this computer stands in the way of either.
-func (u *UI) gatewayGuide(c *ui.Context, p *pal, toast func(string)) {
+func (u *UI) gatewayGuide(p *pal, toast func(string)) {
 	g := u.snap.Takeover.Gateway
-	ui.Column(c.Key("gw-guide")).Gap(6).Children(func() {
+	ui.Column().Key("gw-guide").Style(s.Gap(6)).Children(func() {
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if g.IP == "" {
-			ui.Text(c, phoneSays(i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first."))).FontSize(12).TextColor(p.mute)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(phoneSays(i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first."))).Style(s.FontSize(12), s.TextColor(p.mute))
 			return
 		}
-		u.gatewayAddr(c, p, "gw-copy-gateway", i18n.T("网关", "Gateway"), g.IP, toast)
-		u.gatewayAddr(c, p, "gw-copy-dns", "DNS", g.IP, toast)
-		ui.Box(c).Height(1).Margin(2, 0).BorderStyle(ui.BorderDashed).BorderWidth(1, 0, 0, 0).BorderColor(p.hair)
-		u.gatewayAuto(c, p, toast)
+		u.gatewayAddr(p, "gw-copy-gateway", i18n.T("网关", "Gateway"), g.IP, toast)
+		u.gatewayAddr(p, "gw-copy-dns", "DNS", g.IP, toast)
+		// TODO(mygo 1.0): .BorderColor(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(s.Height(1), s.Margin(2, 0), s.BorderStyle(s.Dashed), s.BorderColor(p.hair), s.BorderWidth(1, 0, 0, 0))
+		u.gatewayAuto(p, toast)
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if g.DHCP || g.WiFi || g.Firewall {
-			ui.Column(c).Gap(5).Margin(4, 0, 0, 0).Children(func() {
+			ui.Column().Style(s.Gap(5), s.Margin(4, 0, 0, 0)).Children(func() {
 				if g.DHCP {
-					gatewayTip(c, p, p.warn, gatewayDHCPTip())
+					gatewayTip(p, p.warn, gatewayDHCPTip())
 				}
 				if g.WiFi {
-					gatewayTip(c, p, p.warn, gatewayWiFiTip())
+					gatewayTip(p, p.warn, gatewayWiFiTip())
 				}
 				if g.Firewall {
-					gatewayTip(c, p, p.warn, firewallTip())
+					gatewayTip(p, p.warn, firewallTip())
 				}
 			})
 		}
@@ -139,7 +146,7 @@ func (u *UI) gatewayGuide(c *ui.Context, p *pal, toast func(string)) {
 
 // gatewayAuto is the line under the addresses: what stands between manual
 // and automatic, and the one thing to do about it.
-func (u *UI) gatewayAuto(c *ui.Context, p *pal, toast func(string)) {
+func (u *UI) gatewayAuto(p *pal, toast func(string)) {
 	g := u.snap.Takeover.Gateway
 	a := g.Auto
 	set := func(on bool) {
@@ -154,7 +161,8 @@ func (u *UI) gatewayAuto(c *ui.Context, p *pal, toast func(string)) {
 		}()
 	}
 	check := func(label string) {
-		btn(c.Key("gw-check"), p, label).Shrink(0).OnClick(func() {
+		// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+		btn(p, label).Style(s.NoShrink(true)).OnClick(func() {
 			if u.app != nil {
 				go func() { _, _ = u.app.checkDHCP() }()
 			}
@@ -167,8 +175,10 @@ func (u *UI) gatewayAuto(c *ui.Context, p *pal, toast func(string)) {
 		title, col = i18n.T("关闭后，从这里领到地址的设备会断网", "Devices that got their address here will lose the network"), p.signal
 		sub = i18n.T("直到路由器的 DHCP 重新打开", "Until the router's DHCP is on again")
 		acts = func() {
-			btn(c.Key("gw-ask-no"), p, i18n.T("取消", "Cancel")).Shrink(0).OnClick(func() { u.gw.ask = "" })
-			dangerBtn(c.Key("gw-ask-yes"), p, i18n.T("仍然关闭", "Turn off anyway"), false).Shrink(0).OnClick(func() {
+			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+			btn(p, i18n.T("取消", "Cancel")).Style(s.NoShrink(true)).OnClick(func() { u.gw.ask = "" })
+			// TODO(mygo 1.0): dangerBtn no longer takes a context: give the key to the element it makes with .Key
+			dangerBtn(p, i18n.T("仍然关闭", "Turn off anyway"), false).Style(s.NoShrink(true)).OnClick(func() {
 				ask := u.gw.ask
 				u.gw.ask = ""
 				if ask == "off" {
@@ -187,8 +197,10 @@ func (u *UI) gatewayAuto(c *ui.Context, p *pal, toast func(string)) {
 		title, col = i18n.T("已开启", "On"), p.good
 		sub = i18n.T("所有内网流量都通过本服务代理", "All of the LAN's traffic goes through this computer")
 		acts = func() {
-			link(c.Key("gw-devices"), p, i18n.T("查看设备", "Devices"), func() { u.act.showDevices(); u.page, u.gw.dialog = "activity", false })
-			btn(c.Key("gw-auto-off"), p, i18n.T("关闭", "Turn off")).Shrink(0).OnClick(func() { u.gw.ask = "manual" })
+			// TODO(mygo 1.0): link no longer takes a context: give the key to the element it makes with .Key
+			link(p, i18n.T("查看设备", "Devices"), func() { u.act.showDevices(); u.page, u.gw.dialog = "activity", false })
+			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+			btn(p, i18n.T("关闭", "Turn off")).Style(s.NoShrink(true)).OnClick(func() { u.gw.ask = "manual" })
 		}
 	case a.Wanted && a.Status == "starting":
 		title, col = a.Detail, p.mute
@@ -199,7 +211,8 @@ func (u *UI) gatewayAuto(c *ui.Context, p *pal, toast func(string)) {
 		}
 		acts = func() {
 			check(i18n.T("重新检测", "Check again"))
-			btn(c.Key("gw-auto-off"), p, i18n.T("关闭", "Turn off")).Shrink(0).OnClick(func() { set(false) })
+			// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+			btn(p, i18n.T("关闭", "Turn off")).Style(s.NoShrink(true)).OnClick(func() { set(false) })
 		}
 	case !a.Supported:
 		title, col = i18n.T("这个系统上还不能设为内网代理网关", "Not available on this system yet"), p.mute
@@ -219,19 +232,23 @@ func (u *UI) gatewayAuto(c *ui.Context, p *pal, toast func(string)) {
 		title = i18n.T("可以设为内网代理网关", "This computer can become the LAN's gateway")
 		sub = i18n.T("开启后所有内网流量都将通过本服务代理", "All of the LAN's traffic will then go through it")
 		acts = func() {
-			pill(c.Key("gw-auto-on"), p, i18n.T("确认开启", "Turn on"), true).Shrink(0).OnClick(func() { set(true) })
+			// TODO(mygo 1.0): pill no longer takes a context: give the key to the element it makes with .Key
+			pill(p, i18n.T("确认开启", "Turn on"), true).Style(s.NoShrink(true)).OnClick(func() { set(true) })
 		}
 	}
-	ui.Row(c.Key("gw-auto")).Gap(12).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, i18n.T("内网代理", "LAN gateway")).FontSize(12).TextColor(p.mute).Width(gatewayLabel).Shrink(0).NoWrap().AlignSelf(ui.Start).Margin(1, 0, 0, 0)
-		ui.Column(c).Gap(2).Grow(1).Basis(0).MinWidth(0).Children(func() {
-			ui.Text(c, title).FontSize(12.5).FontWeight(600).LineHeight(1.4).TextColor(col)
+	ui.Row().Key("gw-auto").Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("内网代理", "LAN gateway")).Style(s.FontSize(12), s.TextColor(p.mute), s.Width(gatewayLabel), s.NoShrink(true), s.NoWrap(true), s.AlignSelf(s.Start), s.Margin(1, 0, 0, 0))
+		ui.Column().Style(s.Gap(2), s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
+			// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(title).Style(s.FontSize(12.5), s.FontWeight(600), s.LineHeight(1.4), s.TextColor(col))
 			if sub != "" {
-				ui.Text(c, sub).FontSize(11.5).LineHeight(1.45).TextColor(p.mute)
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(sub).Style(s.FontSize(11.5), s.LineHeight(1.45), s.TextColor(p.mute))
 			}
 		})
 		if acts != nil {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Shrink(0).Children(acts)
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(acts)
 		}
 	})
 }
@@ -241,11 +258,15 @@ func (u *UI) gatewayAuto(c *ui.Context, p *pal, toast func(string)) {
 const gatewayLabel = 110
 
 // gatewayAddr is one address to fill in, with its copy button.
-func (u *UI) gatewayAddr(c *ui.Context, p *pal, key, label, addr string, toast func(string)) {
-	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, label).FontSize(12).TextColor(p.mute).Width(gatewayLabel).Shrink(0).NoWrap()
-		ui.Text(c, addr).Font(actMono).FontSize(13).FontWeight(600).TextColor(p.ink).Selectable().Grow(1).MinWidth(0)
-		btn(c.Key(key), p, i18n.T("复制", "Copy")).Shrink(0).OnClick(func() {
+func (u *UI) gatewayAddr(p *pal, key, label, addr string, toast func(string)) {
+	c := ui.Current()
+	ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(p.mute), s.Width(gatewayLabel), s.NoShrink(true), s.NoWrap(true))
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(addr).Style(s.Font(actMono), s.FontSize(13), s.FontWeight(600), s.TextColor(p.ink), s.Grow(1), s.MinWidth(0)).Selectable()
+		// TODO(mygo 1.0): btn no longer takes a context: give the key to the element it makes with .Key
+		btn(p, i18n.T("复制", "Copy")).Style(s.NoShrink(true)).OnClick(func() {
 			c.WriteClipboard(addr)
 			toast(fmt.Sprintf(i18n.T("已复制 %s", "Copied %s"), addr))
 		})
@@ -265,9 +286,11 @@ func gatewayWiFiTip() string {
 		"This Mac is on Wi‑Fi: every device's traffic goes through it, so a cable is faster and steadier."))
 }
 
-func gatewayTip(c *ui.Context, p *pal, dot ui.Color, text string) {
-	ui.Row(c).Gap(8).AlignItems(ui.Start).Children(func() {
-		ui.Box(c).Size(5, 5).Radius(p.r(2.5)).Background(dot).Margin(6, 0, 0, 0).Shrink(0)
-		ui.Text(c, text).FontSize(11.5).LineHeight(1.45).TextColor(p.mute).Grow(1).Basis(0).MinWidth(0)
+func gatewayTip(p *pal, dot s.Color, text string) {
+	ui.Row().Style(s.Gap(8), s.Align(s.Start)).Children(func() {
+		// TODO(mygo 1.0): .Radius(p.r(2.5)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Size(5, 5).Style(s.Radius(p.r(2.5)), s.Background(dot), s.Margin(6, 0, 0, 0), s.NoShrink(true))
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(text).Style(s.FontSize(11.5), s.LineHeight(1.45), s.TextColor(p.mute), s.Grow(1), s.Basis(0), s.MinWidth(0))
 	})
 }

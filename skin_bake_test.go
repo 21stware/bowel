@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -63,8 +64,9 @@ func windowLayers(pt *ui.Painter, r ui.Rect, p *pal, place string) {
 // painted from place once its size has stood still. live paints it as it
 // is drawn while a window is resized, not baked.
 func textureImage(p *pal, place string, w, h int, scale float32, live bool) *image.RGBA {
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(p.paper).Draw(func(pt *ui.Painter, r ui.Rect) {
+	tt := ui.NewTester(func() {
+		// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Draw(func(pt *ui.Painter, r ui.Rect) {
 			if live {
 				env := skinEnv(pt, p, r, true)
 				for _, l := range p.pack.Surface("window").Layers {
@@ -133,9 +135,9 @@ func TestTextureBakedOnce(t *testing.T) {
 	var calls int
 	paint := func(pt *ui.Painter, r ui.Rect, bake float32) { calls++ }
 	var n int
-	tt := ui.NewTester(func(c *ui.Context) {
+	tt := ui.NewTester(func() {
 		n++
-		ui.Box(c.Key(itoa(n))).Fill().Draw(func(pt *ui.Painter, r ui.Rect) { paintBaked(pt, r, "test-once", 1, paint) })
+		ui.Box().Key(itoa(n)).Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(pt *ui.Painter, r ui.Rect) { paintBaked(pt, r, "test-once", 1, paint) })
 	}, 800, 500)
 	calls = 0
 	tt.SetScale(2)
@@ -181,8 +183,8 @@ func BenchmarkTexturePaint(b *testing.B) {
 			place := "bench-" + name
 			var spent time.Duration
 			var n int
-			tt := ui.NewTester(func(c *ui.Context) {
-				ui.Box(c).Fill().Draw(func(pt *ui.Painter, r ui.Rect) {
+			tt := ui.NewTester(func() {
+				ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(pt *ui.Painter, r ui.Rect) {
 					t0 := time.Now()
 					windowLayers(pt, r, p, place)
 					spent += time.Since(t0)
@@ -205,8 +207,8 @@ func BenchmarkTexturePaint(b *testing.B) {
 // runs lets go of the bitmaps it held.
 func TestBakeDroppedForPlainSkin(t *testing.T) {
 	p := skinByID("aurora").pal(true)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Box(c).Fill().Draw(func(pt *ui.Painter, r ui.Rect) {
+	tt := ui.NewTester(func() {
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill)).Draw(func(pt *ui.Painter, r ui.Rect) {
 			if s := p.pack.Surface("window"); s != nil {
 				paintLayers(pt, r, p, s.Layers, "test-drop", true)
 			} else {

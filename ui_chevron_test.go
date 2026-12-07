@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/oboo/moho/internal/routes"
 )
@@ -31,11 +32,11 @@ func inkBox(img *image.RGBA, r image.Rectangle) image.Rectangle {
 // font's up triangle was smaller than its down one).
 func TestChevronMirrors(t *testing.T) {
 	fontsOnce.Do(registerFonts)
-	white, black := ui.RGBA(255, 255, 255, 1), ui.RGBA(0, 0, 0, 1)
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Fill().Background(white).AlignItems(ui.Center).Children(func() {
-			ui.Row(c).Width(40).Justify(ui.Center).Children(func() { chevron(c, black, false) })
-			ui.Row(c).Width(40).Justify(ui.Center).Children(func() { chevron(c, black, true) })
+	white, black := style.RGBA(255, 255, 255, 1), style.RGBA(0, 0, 0, 1)
+	tt := ui.NewTester(func() {
+		ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(white), style.Align(style.Center)).Children(func() {
+			ui.Row().Style(style.Width(40), style.Justify(style.Center)).Children(func() { chevron(black, false) })
+			ui.Row().Style(style.Width(40), style.Justify(style.Center)).Children(func() { chevron(black, true) })
 		})
 	}, 80, 40)
 	tt.Frame()

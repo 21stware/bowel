@@ -21,6 +21,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -208,8 +209,9 @@ func skinRender(dir string, flags map[string]string, out io.Writer) error {
 	if surface == "card" {
 		paper = pp.Card
 	}
-	tt := ui.NewTesterWith(func(c *ui.Context) {
-		ui.Box(c).Fill().Background(paper).Draw(func(p *ui.Painter, r ui.Rect) {
+	tt := ui.NewTesterWith(func() {
+		// TODO(mygo 1.0): .Background(paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(paper)).Draw(func(p *ui.Painter, r ui.Rect) {
 			if surface == "adorn" {
 				renderAdorn(p, r, pk, pp, env)
 				return
@@ -296,7 +298,7 @@ func renderAdorn(p *ui.Painter, r ui.Rect, pk *skinpack.Pack, pp *skinpack.Palet
 		target string
 		w, h   float32
 		radius float32
-		fill   ui.Color
+		fill   style.Color
 	}
 	controls := []control{
 		{"tab-track", 220, 32, 16, pp.Paper2},
@@ -309,7 +311,7 @@ func renderAdorn(p *ui.Painter, r ui.Rect, pk *skinpack.Pack, pp *skinpack.Palet
 	for _, c := range controls {
 		box := ui.Rect{X: x, Y: y, W: c.w, H: c.h}
 		p.Fill(box, c.fill, c.radius)
-		p.Stroke(box, pp.Hair, c.radius, 1)
+		p.Border(box, pp.Hair, 1, c.radius)
 		e := *env
 		e.Radius = c.radius
 		pk.DrawAdorn(p, box, c.target, &e)
@@ -317,11 +319,11 @@ func renderAdorn(p *ui.Painter, r ui.Rect, pk *skinpack.Pack, pp *skinpack.Palet
 	}
 }
 
-func parseHex(s string) (ui.Color, error) {
+func parseHex(s string) (style.Color, error) {
 	if !regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(s) {
-		return ui.Color{}, fmt.Errorf("not #rrggbb: %q", s)
+		return style.Color{}, fmt.Errorf("not #rrggbb: %q", s)
 	}
-	return ui.Hex(s), nil
+	return style.Hex(s), nil
 }
 
 func flagOr(flags map[string]string, name, def string) string {

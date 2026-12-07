@@ -3,6 +3,7 @@ package main
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -10,24 +11,25 @@ import (
 // left arrow back to the rail lands on the page shown, the right arrow goes
 // into the content, and choosing a page on the rail keeps the focus on it.
 func TestTVRailFocus(t *testing.T) {
+	// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 	ui.SpatialFocus = true
 	tvRailState = tvRail{}
 	t.Cleanup(func() { ui.SpatialFocus = false; tvRailState = tvRail{} })
 	page := "settings"
 	pages := []string{"home", "activity", "settings"}
-	tt := ui.NewTester(func(c *ui.Context) {
-		ui.Row(c).Gap(24).Children(func() {
+	tt := ui.NewTester(func() {
+		ui.Row().Style(s.Gap(24)).Children(func() {
 			items := map[string]ui.Element{}
-			ui.Column(c).Gap(8).Width(120).Children(func() {
+			ui.Column().Style(s.Gap(8), s.Width(120)).Children(func() {
 				for _, p := range pages {
-					items[p] = ui.Button(c.Key(p), p).OnClick(func() { page = p })
+					items[p] = ui.Button(p).Key(p).OnClick(func() { page = p })
 				}
 			})
-			tvRailFocus(c, nil, items, page)
-			ui.Column(c).Gap(8).Children(func() {
+			tvRailFocus(nil, items, page)
+			ui.Column().Style(s.Gap(8)).Children(func() {
 				// Level with the first item, as content starts at the top.
-				ui.Button(c, "top content").OnClick(func() {})
-				ui.Button(c, "lower content").OnClick(func() {})
+				ui.Button("top content").OnClick(func() {})
+				ui.Button("lower content").OnClick(func() {})
 			})
 		})
 	}, 800, 450)

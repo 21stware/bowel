@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -15,33 +16,36 @@ import (
 // (全部设置). The same settings as the desktop's general section keeps.
 
 // tvLook is the settings' 外观 section.
-func (u *UI) tvLook(c *ui.Context, p *pal) {
+func (u *UI) tvLook(p *pal) {
 	s := u.shownSettings()
 	cur := skinByID(s.Skin)
-	tvSection(c, p, i18n.T("外观", "Appearance"))
-	u.tvSkins(c, p, cur)
-	u.tvAppearance(c, p, s, cur)
-	u.tvAccents(c, p, s, cur)
+	tvSection(p, i18n.T("外观", "Appearance"))
+	u.tvSkins(p, cur)
+	u.tvAppearance(p, s, cur)
+	u.tvAccents(p, s, cur)
 }
 
 // tvSkins is a row of the skins, each a card of its colors, sideways: OK
 // wears it, with its own theme color (skinPick). Down into the row lands
 // on the skin worn.
-func (u *UI) tvSkins(c *ui.Context, p *pal, cur *skin) {
+func (u *UI) tvSkins(p *pal, cur *skin) {
 	cards := map[string]ui.Element{}
-	sc := ui.ScrollHorizontal(c.Key("tv-skins")).Gap(14).FillWidth().Shrink(0).Margin(-16, -40, -36, -40).Padding(24, 40, 48, 40) // room for the focus's shadow (tvFocusRoom)
+	sc := ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Gap(14), style.Width(style.Fill), style.NoShrink(true), style.Margin(-16, -40, -36, -40), style.Padding(24, 40, 48, 40)).Key("tv-skins") // room for the focus's shadow (tvFocusRoom)
 	defer func() {
 		if e, ok := cards[cur.id]; ok {
+			// TODO(mygo 1.0): .FocusEntry is not in 1.0: see docs/ui/migration.md
 			sc.FocusEntry(e)
 		}
 	}()
 	sc.Children(func() {
 		{
+			// TODO(mygo 1.0): this loop runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 			for i := range skins {
 				k := &skins[i]
 				on := k.id == cur.id
 				key := "tv-skin:" + k.id
-				b := ui.ButtonBase(c.Key(key)).Column().Width(148).Gap(8).Padding(6).Radius(p.r(tvCardR)).
+				// TODO(mygo 1.0): .Radius(p.r(tvCardR)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Width(148), style.Gap(8), style.Padding(6), style.Radius(p.r(tvCardR))).
 					Role(ui.RoleRadio).Checked(on).Label(k.name())
 				if !on {
 					b.OnClick(func() { u.setOpt(func(s *settings.Settings) { skinPick(s, k.id) }) })
@@ -50,12 +54,13 @@ func (u *UI) tvSkins(c *ui.Context, p *pal, cur *skin) {
 				cards[k.id] = b
 				tvFocusRoom(b, p)
 				b.Children(func() {
-					tvSkinSwatch(c, p, k, on).Height(80).FillWidth()
-					ui.Row(c).Gap(6).AlignItems(ui.Center).Padding(0, 4).Children(func() {
+					tvSkinSwatch(p, k, on).Style(style.Height(80), style.Width(style.Fill))
+					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Padding(0, 4)).Children(func() {
 						if on {
-							tvDot(c, p.accentLine, 8)
+							tvDot(p.accentLine, 8)
 						}
-						ui.Text(c, k.name()).FontSize(tvSmall).FontWeight(600).TextColor(p.ink).SingleLine().Ellipsis("…").Grow(1).MinWidth(0)
+						// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+						ui.Text(k.name()).Style(style.FontSize(tvSmall), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0))
 					})
 				})
 			}
@@ -67,7 +72,7 @@ func (u *UI) tvSkins(c *ui.Context, p *pal, cur *skin) {
 // with a title and a line of text in its ink, its theme color as a switch,
 // and its route colors as a little traffic. Painted, not boxes, so a focus
 // laid under the card leaves it as it is.
-func tvSkinSwatch(c *ui.Context, p *pal, k *skin, on bool) ui.Element {
+func tvSkinSwatch(p *pal, k *skin, on bool) ui.Element {
 	sp := *k.pal(p.dark)
 	sp.setAccent(k.accent)
 	edge := p.hair2
@@ -75,7 +80,7 @@ func tvSkinSwatch(c *ui.Context, p *pal, k *skin, on bool) ui.Element {
 		edge = p.ink
 	}
 	round := p.r(10)
-	return ui.Box(c).Shrink(0).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
+	return ui.Box().Style(style.NoShrink(true)).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
 		pt.Fill(r, edge, round)
 		in := ui.Rect{X: r.X + 2, Y: r.Y + 2, W: r.W - 4, H: r.H - 4}
 		pt.Fill(in, sp.paper, max(0, round-2))
@@ -100,31 +105,39 @@ func tvSkinSwatch(c *ui.Context, p *pal, k *skin, on bool) ui.Element {
 
 // tvAppearance is light, dark, or as the system is set, as words the
 // remote moves along; a skin with only one says so instead.
-func (u *UI) tvAppearance(c *ui.Context, p *pal, s settings.Settings, cur *skin) {
+func (u *UI) tvAppearance(p *pal, s settings.Settings, cur *skin) {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if f := cur.fixed(); f != "" {
 		word := i18n.T("这款皮肤只有深色", "This skin is dark only")
 		if f == "light" {
 			word = i18n.T("这款皮肤只有浅色", "This skin is light only")
 		}
-		tvLine(c, p).Children(func() {
-			ui.Text(c, i18n.T("深浅色", "Light and dark")).FontSize(tvBody).TextColor(p.ink2).Grow(1)
-			ui.Text(c, word).FontSize(tvSmall).TextColor(p.mute).NoWrap()
+		tvLine(p).Children(func() {
+			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("深浅色", "Light and dark")).Style(style.FontSize(tvBody), style.TextColor(p.ink2), style.Grow(1))
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(word).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.NoWrap(true))
 		})
 		return
 	}
 	names := []string{i18n.T("跟随系统", "System"), i18n.T("浅色", "Light"), i18n.T("深色", "Dark")}
 	sel := max(0, slices.Index(settings.Appearances, s.Appearance))
 	words := map[int]ui.Element{}
-	row := ui.Row(c.Key("tv-looks")).Gap(10).Margin(6, 0, 6, 0).AlignItems(ui.Center)
-	defer func() { row.FocusEntry(words[sel]) }()
+	row := ui.Row().Key("tv-looks").Style(style.Gap(10), style.Margin(6, 0, 6, 0), style.Align(style.Center))
+	defer func() {
+		// TODO(mygo 1.0): .FocusEntry is not in 1.0: see docs/ui/migration.md
+		row.FocusEntry(words[sel])
+	}()
 	row.Children(func() {
-		ui.Text(c, i18n.T("深浅色", "Light and dark")).FontSize(tvBody).TextColor(p.ink2).Width(110).Shrink(0).Padding(0, 0, 0, 2)
+		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("深浅色", "Light and dark")).Style(style.FontSize(tvBody), style.TextColor(p.ink2), style.Width(110), style.NoShrink(true), style.Padding(0, 0, 0, 2))
 		for i, a := range settings.Appearances {
 			on := i == sel
 			key := "tv-look:" + a
-			b := ui.ButtonBase(c.Key(key)).Column().Height(46).Padding(0, 20).Radius(23).AlignItems(ui.Center).Justify(ui.Center).
+			b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Height(46), style.Padding(0, 20), style.Radius(23), style.Align(style.Center), style.Justify(style.Center)).
 				Role(ui.RoleRadio).Checked(on).Label(names[i])
 			if on {
+				// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
 				b.Background(p.card)
 			} else {
 				b.OnClick(func() { u.setOpt(func(s *settings.Settings) { s.Appearance = a }) })
@@ -140,7 +153,8 @@ func (u *UI) tvAppearance(c *ui.Context, p *pal, s settings.Settings, cur *skin)
 				if on {
 					col = p.ink
 				}
-				ui.Text(c, names[i]).FontSize(tvBody).FontWeight(600).TextColor(col).NoWrap()
+				// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(names[i]).Style(style.FontSize(tvBody), style.FontWeight(600), style.TextColor(col), style.NoWrap(true))
 			})
 		}
 	})
@@ -148,7 +162,7 @@ func (u *UI) tvAppearance(c *ui.Context, p *pal, s settings.Settings, cur *skin)
 
 // tvAccents are the theme colors as swatches: the presets the desktop
 // offers, and the skin's own when it is none of them. OK picks one.
-func (u *UI) tvAccents(c *ui.Context, p *pal, s settings.Settings, cur *skin) {
+func (u *UI) tvAccents(p *pal, s settings.Settings, cur *skin) {
 	type swatch struct{ hex, name string }
 	var list []swatch
 	own := true
@@ -168,9 +182,10 @@ func (u *UI) tvAccents(c *ui.Context, p *pal, s settings.Settings, cur *skin) {
 		}
 	}
 	dots := map[int]ui.Element{}
-	row := ui.Row(c.Key("tv-accents")).Gap(4).Margin(6, 0, 6, 0).AlignItems(ui.Center)
+	row := ui.Row().Key("tv-accents").Style(style.Gap(4), style.Margin(6, 0, 6, 0), style.Align(style.Center))
 	defer func() {
 		if e, ok := dots[sel]; ok {
+			// TODO(mygo 1.0): .FocusEntry is not in 1.0: see docs/ui/migration.md
 			row.FocusEntry(e)
 		}
 	}()
@@ -179,7 +194,8 @@ func (u *UI) tvAccents(c *ui.Context, p *pal, s settings.Settings, cur *skin) {
 		name = list[sel].name
 	}
 	row.Children(func() {
-		ui.Text(c, i18n.T("主题色", "Theme color")).FontSize(tvBody).TextColor(p.ink2).Width(110).Shrink(0).Padding(0, 0, 0, 2)
+		// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("主题色", "Theme color")).Style(style.FontSize(tvBody), style.TextColor(p.ink2), style.Width(110), style.NoShrink(true), style.Padding(0, 0, 0, 2))
 		for i, w := range list {
 			on := i == sel
 			key := "tv-accent:" + strings.ToLower(w.hex)
@@ -191,7 +207,7 @@ func (u *UI) tvAccents(c *ui.Context, p *pal, s settings.Settings, cur *skin) {
 			}
 			// Past a small control's size: the focus lays its capsule
 			// under the swatch, as under a card, rather than a thin ring.
-			b := ui.ButtonBase(c.Key(key)).Size(54, 54).Radius(27).Role(ui.RoleRadio).Checked(on).Label(w.name)
+			b := ui.ButtonBase().Key(key).Size(54, 54).Style(style.Radius(27)).Role(ui.RoleRadio).Checked(on).Label(w.name)
 			if !on {
 				b.OnClick(func() { u.setOpt(func(s *settings.Settings) { s.Accent = w.hex }) })
 			}
@@ -218,11 +234,12 @@ func (u *UI) tvAccents(c *ui.Context, p *pal, s settings.Settings, cur *skin) {
 				}
 			})
 		}
-		ui.Text(c, name).FontSize(tvSmall).TextColor(p.mute).Margin(0, 0, 0, 6).NoWrap()
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(name).Style(style.FontSize(tvSmall), style.TextColor(p.mute), style.Margin(0, 0, 0, 6), style.NoWrap(true))
 	})
 }
 
 // tvDot is a small round mark of col.
-func tvDot(c *ui.Context, col ui.Color, d float32) ui.Element {
-	return ui.Box(c).Size(d, d).Shrink(0).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) { pt.Fill(r, col, r.W/2) })
+func tvDot(col style.Color, d float32) ui.Element {
+	return ui.Box().Size(d, d).Style(style.NoShrink(true)).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) { pt.Fill(r, col, r.W/2) })
 }

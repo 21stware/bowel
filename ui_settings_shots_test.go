@@ -137,6 +137,7 @@ func TestSettingsShots(t *testing.T) {
 			tt.Advance(time.Second)
 			tt.Frame() // grids that size from the last frame
 			save(tt, "tv-"+look+"-settings-all")
+			// TODO(mygo 1.0): ui.SpatialFocus is not in 1.0: see docs/ui/migration.md
 			ui.SpatialFocus = true
 			defer func() { ui.SpatialFocus = false }()
 			u = mk(lk.skin)

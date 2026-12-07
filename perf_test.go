@@ -22,7 +22,7 @@ func perfUI(page, borders string, builds *int) (*UI, *ui.Tester) {
 	if page == "activity" {
 		u.act.apply(stressConns(3000), stressLogs(5000))
 	}
-	tt := ui.NewTester(func(c *ui.Context) { *builds++; u.view(c) }, 1180, 760)
+	tt := ui.NewTester(func() { *builds++; u.view() }, 1180, 760)
 	tt.Advance(3 * time.Second) // past the opening animations
 	return u, tt
 }

@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -153,7 +154,7 @@ func (u *UI) tvTick() {
 
 // tvFrame is the window's upkeep each frame, and the receive dialog over
 // it: from ui.go's view.
-func (u *UI) tvFrame(c *ui.Context, p *pal) {
+func (u *UI) tvFrame(p *pal) {
 	t := u.tv()
 	t.frame++
 	if tvMode() {
@@ -166,26 +167,33 @@ func (u *UI) tvFrame(c *ui.Context, p *pal) {
 	if t.settings {
 		title = i18n.T("在手机上设置", "Set up from a phone")
 	}
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if tvNative() {
-		u.tvRecvView(c, p, title) // the TV's own (ui_tv_shell.go)
-	} else if onPhone(c) {
-		phoneSheet(c, p, &t.open, title, "", func() {
-			ui.Column(c).Padding(0, phoneX, space4, phoneX).Gap(12).Children(func() { u.tvPanel(c, p, false) })
+		u.tvRecvView(p, title) // the TV's own (ui_tv_shell.go)
+	} else if onPhone() {
+		phoneSheet(p, &t.open, title, "", func() {
+			ui.Column().Style(style.Padding(0, phoneX, space4, phoneX), style.Gap(12)).Children(func() { u.tvPanel(p, false) })
 		})
 	} else {
-		ui.Modal(c.Key("tv-recv"), &t.open, func() {
-			ui.Column(c).Gap(14).Width(dialogW(c, 560)).Children(func() {
-				ui.Text(c, title).FontSize(18).FontWeight(700).TextColor(p.ink)
-				u.tvPanel(c, p, false)
-				ui.Row(c).Gap(8).Children(func() {
-					ui.Spacer(c)
+		// TODO(mygo 1.0): ui.Modal takes a signal in 1.0, not a pointer: keep t.open in a *ui.Signal and pass it
+		// TODO(mygo 1.0): ui.Modal is gone: use ui.Dialog(open, func(panel ui.Element) { … })
+		ui.Modal(&t.open, func() {
+			ui.Column().Style(style.Gap(14), style.Width(dialogW(560))).Children(func() {
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(title).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+				u.tvPanel(p, false)
+				ui.Row().Style(style.Gap(8)).Children(func() {
+					ui.Spacer()
 					if t.again() {
-						u.provBtn(c.Key("tv-again"), p, i18n.T("重新开始", "Start again"), false).OnClick(func() { u.tvStart(t.settings, false) })
+						// TODO(mygo 1.0): provBtn no longer takes a context: give the key to the element it makes with .Key
+						u.provBtn(p, i18n.T("重新开始", "Start again"), false).OnClick(func() { u.tvStart(t.settings, false) })
 					}
-					u.provBtn(c.Key("tv-close"), p, i18n.T("关闭", "Close"), false).OnClick(func() { t.open = false })
+					// TODO(mygo 1.0): provBtn no longer takes a context: give the key to the element it makes with .Key
+					u.provBtn(p, i18n.T("关闭", "Close"), false).OnClick(func() { t.open = false })
 				})
 			})
-		})
+		}).Key("tv-recv")
+
 	}
 	if t.wasOpen && !t.open && !t.inline {
 		t.drop() // closed: the address stops working
@@ -254,50 +262,58 @@ func (t *tvRecv) status() (string, bool) {
 
 // tvPanel is the code beside what to do with it, the address and how it
 // stands; side by side where it is wide, as on a TV.
-func (u *UI) tvPanel(c *ui.Context, p *pal, inline bool) {
+func (u *UI) tvPanel(p *pal, inline bool) {
+	c := ui.Current()
 	t := u.tv()
 	live := t.r != nil && t.r.state().Listening
 	code := func() {
 		// Black on white in either theme, as scanners expect.
-		ui.Box(c.Key("tv-code")).Size(200, 200).Shrink(0).Padding(8).Radius(p.r(12)).Background(ui.Hex("#ffffff")).Children(func() {
+		// TODO(mygo 1.0): .Radius(p.r(12)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Box().Key("tv-code").Size(200, 200).Style(style.NoShrink(true), style.Padding(8), style.Radius(p.r(12)), style.Background(style.Hex("#ffffff"))).Children(func() {
 			if live && t.bmp != nil {
-				ui.Image(c, t.bmp).Fill().Label(i18n.T("二维码", "QR code"))
+				ui.Image(t.bmp).Style(style.Width(style.Fill), style.Height(style.Fill)).Label(i18n.T("二维码", "QR code"))
 			}
 		})
 	}
 	words := func() {
-		ui.Column(c).Gap(8).Grow(1).Basis(0).MinWidth(0).Children(func() {
+		ui.Column().Style(style.Gap(8), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 			say := i18n.T("用手机扫描二维码，或在浏览器里打开这个地址，粘贴链接后发送。手机要和这台设备在同一个网络。", "Scan the code with a phone, or open this address in its browser, then paste the link and send it. The phone must be on the same network as this device.")
 			if t.settings {
 				say = i18n.T("用手机扫描二维码，或在浏览器里打开这个地址，就能在手机上添加 Provider、规则和规则集，改主题色、内核选项等要打字的设置。手机要和这台设备在同一个网络。", "Scan the code with a phone, or open this address in its browser, to add Providers, rules and rule sets there, and change the theme color, core options and the other settings that take typing. The phone must be on the same network as this device.")
 			}
-			ui.Text(c, say).FontSize(13).LineHeight(1.4).TextColor(p.mute)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(say).Style(style.FontSize(13), style.LineHeight(1.4), style.TextColor(p.mute))
 			if live {
-				ui.Text(c.Key("tv-url"), t.r.state().URL).FontSize(16).FontWeight(600).TextColor(p.ink).Selectable()
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				ui.Text(t.r.state().URL).Key("tv-url").Style(style.FontSize(16), style.FontWeight(600), style.TextColor(p.ink)).Selectable()
 			}
 			msg, bad := t.status()
 			col := p.ink2
 			if bad {
 				col = p.signal
 			}
-			ui.Text(c.Key("tv-status"), msg).FontSize(13).LineHeight(1.4).TextColor(col)
+			// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(msg).Key("tv-status").Style(style.FontSize(13), style.LineHeight(1.4), style.TextColor(col))
 			if inline && t.again() {
-				u.provBtn(c.Key("tv-again"), p, i18n.T("重新开始", "Start again"), false).AlignSelf(ui.Start).OnClick(func() { u.tvStart(false, true) })
+				// TODO(mygo 1.0): provBtn no longer takes a context: give the key to the element it makes with .Key
+				u.provBtn(p, i18n.T("重新开始", "Start again"), false).Style(style.AlignSelf(style.Start)).OnClick(func() { u.tvStart(false, true) })
 			}
 		})
 	}
+	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
 	w, _ := c.Size()
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if w >= 600 {
-		ui.Row(c).Gap(18).AlignItems(ui.Start).Children(func() { code(); words() })
+		ui.Row().Style(style.Gap(18), style.Align(style.Start)).Children(func() { code(); words() })
 		return
 	}
-	ui.Column(c).Gap(12).AlignItems(ui.Center).Children(func() { code(); words() })
+	ui.Column().Style(style.Gap(12), style.Align(style.Center)).Children(func() { code(); words() })
 }
 
 // tvEmpty is the empty Provider page on a TV: the address for a phone,
 // there from the start, no button away. It stops with the page or the
 // first link. It reports whether it drew.
-func (u *UI) tvEmpty(c *ui.Context, p *pal) bool {
+func (u *UI) tvEmpty(p *pal) bool {
 	if !tvMode() {
 		return false
 	}
@@ -310,28 +326,34 @@ func (u *UI) tvEmpty(c *ui.Context, p *pal) bool {
 		u.tvStart(false, true)
 	}
 	t.seen = t.frame
-	ui.Column(c.Key("tv-first")).Gap(14).Margin(24, 0, 0, 0).Padding(18).MaxWidth(760).Radius(p.r(14)).Background(p.card).Border(1, p.hair).Children(func() {
-		ui.Text(c, i18n.T("从手机添加第一个 Provider", "Add your first Provider from a phone")).FontSize(18).FontWeight(700).TextColor(p.ink)
-		u.tvPanel(c, p, true)
+	// TODO(mygo 1.0): .Radius(p.r(14)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Key("tv-first").Style(style.Gap(14), style.Margin(24, 0, 0, 0), style.Padding(18), style.MaxWidth(760), style.Radius(p.r(14)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("从手机添加第一个 Provider", "Add your first Provider from a phone")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+		u.tvPanel(p, true)
 	})
 	return true
 }
 
 // tvSendBtn is 从手机发送链接 in a TV's add bar, once it has providers.
-func (u *UI) tvSendBtn(c *ui.Context, p *pal) {
+func (u *UI) tvSendBtn(p *pal) {
 	if !tvMode() || len(u.snap.Providers) == 0 {
 		return
 	}
-	u.provBtn(c.Key("tv-send"), p, i18n.T("从手机发送链接", "Send a link from a phone"), false).Height(barH).Shrink(0).
+	// TODO(mygo 1.0): provBtn no longer takes a context: give the key to the element it makes with .Key
+	u.provBtn(p, i18n.T("从手机发送链接", "Send a link from a phone"), false).Style(style.Height(barH), style.NoShrink(true)).
 		OnClick(func() { u.tvOpen(false) })
 }
 
 // tvSetupBtn is 从手机发送链接 on the first run's card, on Android.
-func (u *UI) tvSetupBtn(c *ui.Context, p *pal) {
+func (u *UI) tvSetupBtn(p *pal) {
 	if !onAndroid {
 		return
 	}
-	u.provBtn(c.Key("tv-send"), p, i18n.T("从手机发送链接", "Send a link from a phone"), false).Height(ctlM).
+	// TODO(mygo 1.0): provBtn no longer takes a context: give the key to the element it makes with .Key
+	u.provBtn(p, i18n.T("从手机发送链接", "Send a link from a phone"), false).Style(style.Height(ctlM)).
 		OnClick(func() { u.tvOpen(false) })
 }
 
@@ -369,9 +391,10 @@ func tvSettingsOnce(u *UI) {
 }
 
 // tvPhoneSection is 设置 › 手机.
-func (u *UI) tvPhoneSection(c *ui.Context, p *pal, _ settings.Settings) {
-	sectionNote(c, p, i18n.T("用手机浏览器添加 Provider、规则，改主题色和内核选项", "Add Providers and rules, and change the theme color and core options, in a phone's browser"))
-	optRow(c, p, i18n.T("在手机上设置", "Set up from a phone"), i18n.T("显示二维码，用手机扫码打开设置页", "Shows a code: scan it with a phone to open the settings page"), func() {
-		u.provBtn(c.Key("tv-settings"), p, i18n.T("打开", "Open"), false).OnClick(func() { u.tvOpen(true) })
+func (u *UI) tvPhoneSection(p *pal, _ settings.Settings) {
+	sectionNote(p, i18n.T("用手机浏览器添加 Provider、规则，改主题色和内核选项", "Add Providers and rules, and change the theme color and core options, in a phone's browser"))
+	optRow(p, i18n.T("在手机上设置", "Set up from a phone"), i18n.T("显示二维码，用手机扫码打开设置页", "Shows a code: scan it with a phone to open the settings page"), func() {
+		// TODO(mygo 1.0): provBtn no longer takes a context: give the key to the element it makes with .Key
+		u.provBtn(p, i18n.T("打开", "Open"), false).OnClick(func() { u.tvOpen(true) })
 	})
 }

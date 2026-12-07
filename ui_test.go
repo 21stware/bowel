@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -766,15 +767,15 @@ func TestInactiveWindowFades(t *testing.T) {
 		if !ok {
 			t.Fatalf("no 代理 tab among %q", tt.Texts())
 		}
-		tab := func() ui.Color {
+		tab := func() style.Color {
 			img := tt.Image()
 			s := float32(img.Bounds().Dx()) / 1060
 			c := img.RGBAAt(int((r.X-8)*s), int((r.Y+r.H/2)*s))
-			return ui.RGBA(c.R, c.G, c.B, 1)
+			return style.RGBA(c.R, c.G, c.B, 1)
 		}
 		// The default skin's palette, which the window drew with.
 		p := skinByID("paper").pal(dark)
-		near := func(a, b ui.Color) bool {
+		near := func(a, b style.Color) bool {
 			d := func(x, y uint8) int { return max(int(x)-int(y), int(y)-int(x)) }
 			return d(a.R, b.R)+d(a.G, b.G)+d(a.B, b.B) < 12
 		}

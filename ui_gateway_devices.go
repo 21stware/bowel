@@ -6,6 +6,7 @@ package main
 import (
 	"slices"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -36,13 +37,15 @@ func deviceRouteWord(d DeviceView) string {
 }
 
 // actDevRouteTag is the route beside the device's name in its row.
-func actDevRouteTag(c *ui.Context, p *pal, d DeviceView) {
+func actDevRouteTag(p *pal, d DeviceView) {
+	// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 	if w := deviceRouteWord(d); w != "" {
 		col := p.ink2
 		if d.Away {
 			col = p.faint
 		}
-		p.lab(ui.Text(c, w)).FontSize(11.5).FontWeight(600).TextColor(col).NoWrap().Shrink(0)
+		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		p.lab(ui.Text(w)).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(col), s.NoWrap(true), s.NoShrink(true))
 	}
 }
 
@@ -65,7 +68,7 @@ func deviceRouteChoices(all []RouteView, imported bool) (labels, ids []string) {
 }
 
 // actDevRoute chooses the device's route, in its detail.
-func (u *UI) actDevRoute(c *ui.Context, p *pal, d DeviceView) {
+func (u *UI) actDevRoute(p *pal, d DeviceView) {
 	labels, ids := deviceRouteChoices(u.snap.Routes, u.snap.Imported != nil)
 	at := 0
 	switch {
@@ -79,12 +82,14 @@ func (u *UI) actDevRoute(c *ui.Context, p *pal, d DeviceView) {
 	if who == "" || d.MAC != "" {
 		who = d.MAC
 	}
-	ui.Row(c.Key("dev-route-"+who)).Gap(10).AlignItems(ui.Center).Margin(0, 0, 6, 0).Children(func() {
-		ui.Text(c, i18n.T("路由", "Route")).FontSize(11.5).FontWeight(600).TextColor(p.mute).Shrink(0)
-		sel, changed := selectMenu(c.Key("pick"), p, &cur, labels, nil)
+	ui.Row().Key("dev-route-"+who).Style(s.Gap(10), s.Align(s.Center), s.Margin(0, 0, 6, 0)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("路由", "Route")).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(p.mute), s.NoShrink(true))
+		// TODO(mygo 1.0): selectMenu no longer takes a context: give the key to the element it makes with .Key
+		sel, changed := selectMenu(p, &cur, labels, nil)
 		sel.Label(i18n.T("这台设备的路由", "This device's route")).Width(230)
 		if u.pending("gateway:device") {
-			sel.Opacity(.45)
+			sel.Style(ui.LiveOpacity(.45))
 		} else if changed {
 			id := ids[max(0, slices.Index(labels, cur))]
 			u.do(func() error {
@@ -98,9 +103,11 @@ func (u *UI) actDevRoute(c *ui.Context, p *pal, d DeviceView) {
 		}
 	})
 	if d.Note != "" {
-		ui.Text(c, d.Note).FontSize(11.5).TextColor(p.mute).Margin(0, 0, 6, 0)
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(d.Note).Style(s.FontSize(11.5), s.TextColor(p.mute), s.Margin(0, 0, 6, 0))
 	} else if d.Route == "" && !d.Bypass {
-		ui.Text(c, i18n.T("选一个路由组，这台设备的全部流量就都走它；拦截和锁定出口的路由组仍然对它生效。", "Pick a route group and all of this device's traffic goes there; Block and groups with the exit lock still hold for it.")).
-			FontSize(11.5).TextColor(p.faint).Margin(0, 0, 6, 0)
+		// TODO(mygo 1.0): .TextColor(p.faint) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(i18n.T("选一个路由组，这台设备的全部流量就都走它；拦截和锁定出口的路由组仍然对它生效。", "Pick a route group and all of this device's traffic goes there; Block and groups with the exit lock still hold for it.")).
+			Style(s.FontSize(11.5), s.TextColor(p.faint), s.Margin(0, 0, 6, 0))
 	}
 }

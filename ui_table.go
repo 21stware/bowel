@@ -1,6 +1,7 @@
 package main
 
 import (
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -34,8 +35,8 @@ func tableRowRule(e ui.Element, p *pal) ui.Element {
 }
 
 // tableHeadText is a column's name in a head.
-func tableHeadText(c *ui.Context, p *pal, s string, col ui.Color) ui.Element {
-	return p.word(c, s).FontSize(textLabel).FontWeight(600).LetterSpacing(tableHeadTrack).TextColor(col).NoWrap()
+func tableHeadText(p *pal, s string, col style.Color) ui.Element {
+	return p.word(s).Style(style.FontSize(textLabel), style.FontWeight(600), style.LetterSpacing(tableHeadTrack), style.TextColor(col), style.NoWrap(true))
 }
 
 // tableSortHead is the name of a column the rows can be ordered by, as a
@@ -44,13 +45,16 @@ func tableHeadText(c *ui.Context, p *pal, s string, col ui.Color) ui.Element {
 // faint arrow shows the way a click orders them (next). A column of
 // numbers (end) has its name at the right, over the numbers' last digit,
 // and the arrow before it, so neither moves the name.
-func tableSortHead(c *ui.Context, p *pal, key any, label string, on, asc, next, end bool, onClick func()) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Row().Gap(3).AlignItems(ui.Center).MinWidth(0).Label(label).OnClick(onClick)
+func tableSortHead(p *pal, key any, label string, on, asc, next, end bool, onClick func()) ui.Element {
+	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Gap(3), style.Align(style.Center), style.MinWidth(0)).Label(label).OnClick(onClick)
 	if end {
-		b.Justify(ui.End)
+		// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
+		b.Justify(style.End)
 	} else {
-		b.Justify(ui.Start)
+		// TODO(mygo 1.0): .Justify is an attribute now: put s.Justify(…) in the element's Style, given a signal or a function of the state
+		b.Justify(style.Start)
 	}
+	// TODO(mygo 1.0): Hovered() is gone: style the hover with s.Hover(…), or follow it with .OnHover(func(in bool) { … })
 	hover := b.Hovered()
 	b.Children(func() {
 		col, arrow := p.mute, p.faint
@@ -69,12 +73,13 @@ func tableSortHead(c *ui.Context, p *pal, key any, label string, on, asc, next, 
 			if up {
 				ic = sortUpIcon
 			}
-			ui.Icon(c, ic).Size(10, 10).Shrink(0).TextColor(arrow)
+			// TODO(mygo 1.0): .TextColor(arrow) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Icon(ic).Size(10, 10).Style(style.NoShrink(true), style.TextColor(arrow))
 		}
 		if end {
 			mark()
 		}
-		tableHeadText(c, p, label, col).Shrink(1).MinWidth(0).Ellipsis("…")
+		tableHeadText(p, label, col).Style(style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
 		if !end {
 			mark()
 		}
@@ -133,12 +138,12 @@ func (u *UI) holdFull(row ui.Element, cut bool, full string) {
 
 // sortMark is the arrow by the name of the order rows are in, as a
 // table's head shows it (tableSortHead): up for ascending.
-func sortMark(c *ui.Context, asc bool, col ui.Color) ui.Element {
+func sortMark(asc bool, col style.Color) ui.Element {
 	ic := sortDownIcon
 	if asc {
 		ic = sortUpIcon
 	}
-	return ui.Icon(c, ic).Size(10, 10).Shrink(0).TextColor(col)
+	return ui.Icon(ic).Size(10, 10).Style(style.NoShrink(true), style.TextColor(col))
 }
 
 // cellClip cuts e, a cell's text, to one line ending in "…", and gives it
@@ -153,8 +158,8 @@ func cellClip(e ui.Element, full string) ui.Element {
 
 // cellNum is a number in a cell: tabular figures, on one line, at the
 // cell's right.
-func cellNum(c *ui.Context, s string, size float32, col ui.Color) ui.Element {
-	return ui.Text(c, s).FontSize(size).FontFeatures("tnum").TextColor(col).NoWrap().TextAlign(ui.End)
+func cellNum(s string, size float32, col style.Color) ui.Element {
+	return ui.Text(s).Style(style.FontSize(size), style.FontFeatures("tnum"), style.TextColor(col), style.NoWrap(true), style.TextAlign(style.End))
 }
 
 // holdOrder keeps rows where they were while held: the rows of prev still

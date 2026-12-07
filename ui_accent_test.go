@@ -4,6 +4,7 @@ import (
 	"math"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/settings"
@@ -20,16 +21,16 @@ func TestAccent(t *testing.T) {
 	}
 	p := lightPal
 	p.setAccent("#ECFF8A") // typed in, drawn as it is
-	if p.accent != ui.Hex("#ECFF8A") || !darkOfHue(p.onAccent, p.accent) || p.accentLine != p.ink {
+	if p.accent != s.Hex("#ECFF8A") || !darkOfHue(p.onAccent, p.accent) || p.accentLine != p.ink {
 		t.Errorf("pale: %v, text %v, line %v", p.accent, p.onAccent, p.accentLine)
 	}
 	p.setAccent("#DDFB4C")
-	if p.accent != ui.Hex("#7A9E00") || p.accentLine != p.accent {
+	if p.accent != s.Hex("#7A9E00") || p.accentLine != p.accent {
 		t.Errorf("lime on paper: %v, line %v", p.accent, p.accentLine)
 	}
 	d := darkPal
 	d.setAccent("#DDFB4C")
-	if d.accent != ui.Hex("#DDFB4C") {
+	if d.accent != s.Hex("#DDFB4C") {
 		t.Errorf("lime on graphite: %v", d.accent)
 	}
 	for _, a := range accentPresets {
@@ -77,7 +78,7 @@ func TestAccentShots(t *testing.T) {
 
 // darkOfHue says whether text is a dark of fill's own hue that reads on
 // it: neither black nor gray, at 4.5:1 or more.
-func darkOfHue(text, fill ui.Color) bool {
+func darkOfHue(text, fill s.Color) bool {
 	tl, tc, th := oklchOf(text)
 	_, _, fh := oklchOf(fill)
 	dh := math.Abs(float64(th - fh))
@@ -89,24 +90,24 @@ func darkOfHue(text, fill ui.Color) bool {
 // colored ink where that reads, or near white on a dark fill; never
 // under 4.5:1 where black or white reaches it.
 func TestInkOn(t *testing.T) {
-	gray := ui.Hex("#151413")
-	lime := ui.Hex("#DDFB4C")
+	gray := s.Hex("#151413")
+	lime := s.Hex("#DDFB4C")
 	if c := inkOn(lime, gray); !darkOfHue(c, lime) || contrast(c, lime) < 7 {
 		t.Errorf("on lime: %v, %.1f:1", c, contrast(c, lime))
 	}
-	pink := ui.Hex("#FF48A0")
-	if c := inkOn(pink, ui.Hex("#1b2466")); c != ui.Hex("#1b2466") {
+	pink := s.Hex("#FF48A0")
+	if c := inkOn(pink, s.Hex("#1b2466")); c != s.Hex("#1b2466") {
 		t.Errorf("riso's pink takes its blue ink, not %v", c)
 	}
 	if c := inkOn(pink, gray); !darkOfHue(c, pink) {
 		t.Errorf("pink with a gray ink: %v, %.1f:1", c, contrast(c, pink))
 	}
-	red := ui.Hex("#B3261E")
-	if c := inkOn(red, gray); contrast(c, red) < 4.5 || c == ui.Hex("#ffffff") {
+	red := s.Hex("#B3261E")
+	if c := inkOn(red, gray); contrast(c, red) < 4.5 || c == s.Hex("#ffffff") {
 		t.Errorf("on red: %v, %.1f:1", c, contrast(c, red))
 	}
 	// A red whose white only just reads keeps plain white.
-	if c := inkOn(ui.Hex("#E0242B"), gray); c != ui.Hex("#ffffff") {
+	if c := inkOn(s.Hex("#E0242B"), gray); c != s.Hex("#ffffff") {
 		t.Errorf("on a bright red: %v", c)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -16,9 +17,10 @@ func TestPhoneFilterSheet(t *testing.T) {
 	open := true
 	applied := phoneFilterPicks{"st": {Values: []string{"up"}}}
 	var counted phoneFilterPicks
-	view := func(c *ui.Context) {
-		ui.Column(c).Fill().Background(p.paper).Children(func() {
-			phoneFilterSheet(c, p, &open, phoneFilterSpec{
+	view := func() {
+		// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
+			phoneFilterSheet(p, &open, phoneFilterSpec{
 				Title: "筛选提供商",
 				Dims: []phoneFilterDim{
 					{ID: "st", Title: "状态", Single: true, Default: "all", Opts: []phoneFilterOpt{
@@ -116,9 +118,10 @@ func TestPhoneFilterSheetFits(t *testing.T) {
 	open := true
 	sel := map[string]bool{}
 	opts := []provOpt{{key: "ok", word: "可用", count: 12}, {key: "slow", word: "慢", count: 3}, {key: "down", word: "不可用", count: 2}, {key: "unk", word: "未测", count: 5}, {key: "off", word: "已停用", count: 1}}
-	view := func(c *ui.Context) {
-		ui.Column(c).Fill().Background(p.paper).Children(func() {
-			provMultiSheet(c, p, "status", &open, &sel, opts)
+	view := func() {
+		// TODO(mygo 1.0): .Background(p.paper) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
+			provMultiSheet(p, "status", &open, &sel, opts)
 		})
 	}
 	tt := ui.NewTester(view, W, H)

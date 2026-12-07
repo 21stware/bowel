@@ -6,6 +6,7 @@ package main
 import (
 	"slices"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/core"
@@ -15,10 +16,10 @@ import (
 
 // takeoverSections are the ways of taking over, in the expanded hero:
 // the system proxy, and TUN's card with what blocks STUN under it.
-func (u *UI) takeoverSections(c *ui.Context, p *pal) {
+func (u *UI) takeoverSections(p *pal) {
 	t := u.snap.Takeover
-	ui.Column(c.Key("takeover")).Children(func() {
-		section(c, p, i18n.T("系统代理", "System proxy"), i18n.T("浏览器和大多数应用", "Browsers and most apps"), func() {
+	ui.Column().Key("takeover").Children(func() {
+		section(p, i18n.T("系统代理", "System proxy"), i18n.T("浏览器和大多数应用", "Browsers and most apps"), func() {
 			// The switch says whether it is on, and its address and
 			// bypass list are settings; only what needs a look is said.
 			status := ""
@@ -31,19 +32,23 @@ func (u *UI) takeoverSections(c *ui.Context, p *pal) {
 				status = i18n.T("接管失败 · ", "Takeover failed · ") + t.System.Detail
 			}
 			if status != "" {
-				st := ui.Text(c, status).FontSize(12).TextColor(p.mute).Margin(4, 0, 0, 0)
+				// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				st := ui.Text(status).Style(style.FontSize(12), style.TextColor(p.mute), style.Margin(4, 0, 0, 0))
 				if t.System.Status != "" && !u.pending("entry:sys") {
+					// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 					st.TextColor(p.signal)
 				}
 			}
 		}, func() {
 			on := t.On && t.System.Wanted
-			if toggle(c.Key("sys"), p, &on).Disabled(u.pending("entry:sys")).Changed() {
+			// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if toggle(p, &on).Disabled(u.pending("entry:sys")).Changed() {
 				u.do(func() error { return u.app.setSystemProxy(on) })
 			}
 		})
-		ui.Box(c).Height(14)
-		u.tunCard(c, p)
+		ui.Box().Style(style.Height(14))
+		u.tunCard(p)
 	})
 }
 
@@ -81,59 +86,73 @@ func (u *UI) tunStatus() (string, bool) {
 // round Bowel without it; then its options, which can be set before it
 // is on. They write the settings the settings window's TUN and DNS pages
 // do, through the same setOpt.
-func (u *UI) tunCard(c *ui.Context, p *pal) {
+func (u *UI) tunCard(p *pal) {
 	t := u.snap.Takeover
 	s := u.shownSettings()
 	tunWanted := t.On && t.Tun.Wanted
-	ui.Column(c.Key("tun-card")).Padding(12, 14).Radius(p.r(11)).Background(p.card).Border(1, p.hair).Children(func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			u.share(c, entryMatch{"tun"}, "entry:tun", func(c *ui.Context) ui.Element {
-				return disp(ui.Text(c, "TUN"), p).FontSize(16).FontWeight(800).TextColor(p.ink).NoWrap()
-			}).Shrink(0)
+	// TODO(mygo 1.0): .Radius(p.r(11)) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Radius(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Background(p.card) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Background(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	// TODO(mygo 1.0): .Border(p.hair) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.Border(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	ui.Column().Key("tun-card").Style(style.Padding(12, 14), style.Radius(p.r(11)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			u.share(entryMatch{"tun"}, "entry:tun", func() ui.Element {
+				// TODO(mygo 1.0): .TextColor(p.ink) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+				return disp(ui.Text("TUN"), p).Style(style.FontSize(16), style.FontWeight(800), style.TextColor(p.ink), style.NoWrap(true))
+			}).Style(style.NoShrink(true))
 			status, active := u.tunStatus()
-			st := ui.Text(c, status).FontSize(12).TextColor(p.mute).Grow(1).Shrink(1).MinWidth(0)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			st := ui.Text(status).Style(style.FontSize(12), style.TextColor(p.mute), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 			if active {
+				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				st.TextColor(p.good)
 			} else if t.Tun.Status == "error" && !u.pending("entry:tun") {
+				// TODO(mygo 1.0): .TextColor is an attribute now: put s.TextColor(…) in the element's Style, given a signal or a function of the state
 				st.TextColor(p.signal)
 			}
 			on := tunWanted
-			if toggle(c.Key("tun"), p, &on).Label(i18n.T("使用 TUN", "Use TUN")).Disabled(u.pending("entry:tun")).Shrink(0).Changed() {
+			// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if toggle(p, &on).Label(i18n.T("使用 TUN", "Use TUN")).Disabled(u.pending("entry:tun")).Style(style.NoShrink(true)).Changed() {
 				u.do(func() error { return u.app.setTun(on) })
 			}
 		})
+		// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
 		if tunAsks {
-			ui.Text(c, tunAskNote()).FontSize(11.5).TextColor(p.mute).Margin(6, 0, 0, 0)
+			// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(tunAskNote()).Style(style.FontSize(11.5), style.TextColor(p.mute), style.Margin(6, 0, 0, 0))
 		}
-		ui.Column(c).Gap(10).Margin(12, 0, 0, 0).Padding(12, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.hair2).Children(func() {
-			u.tunStackOpt(c, p, s)
-			u.tunDNSOpt(c, p, s)
-			u.stunOpt(c, p, s, tunWanted)
-			u.strictRouteOpt(c, p, s)
+		// TODO(mygo 1.0): .BorderColor(p.hair2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Column().Style(style.Gap(10), style.Margin(12, 0, 0, 0), style.Padding(12, 0, 0, 0), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			u.tunStackOpt(p, s)
+			u.tunDNSOpt(p, s)
+			u.stunOpt(p, s, tunWanted)
+			u.strictRouteOpt(p, s)
 		})
 	})
 }
 
 // tunOpt is a row of TUN's options: a name, then the control and what is
 // said under it.
-func tunOpt(c *ui.Context, p *pal, name string, body func()) {
-	ui.Row(c).Gap(12).AlignItems(ui.Start).Children(func() {
-		ui.Text(c, name).FontSize(12).TextColor(p.mute).Width(64).Shrink(0).Margin(3, 0, 0, 0)
-		ui.Column(c).Gap(4).Grow(1).Shrink(1).MinWidth(0).Children(body)
+func tunOpt(p *pal, name string, body func()) {
+	ui.Row().Style(style.Gap(12), style.Align(style.Start)).Children(func() {
+		// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+		ui.Text(name).Style(style.FontSize(12), style.TextColor(p.mute), style.Width(64), style.NoShrink(true), style.Margin(3, 0, 0, 0))
+		ui.Column().Style(style.Gap(4), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(body)
 	})
 }
 
 // tunOptNote is the small text under an option's control.
-func tunOptNote(c *ui.Context, p *pal, s string) ui.Element {
-	return ui.Text(c, s).FontSize(11.5).TextColor(p.mute)
+func tunOptNote(p *pal, s string) ui.Element {
+	// TODO(mygo 1.0): .TextColor(p.mute) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+	return ui.Text(s).Style(style.FontSize(11.5), style.TextColor(p.mute))
 }
 
 // tunStackLabels are core.TunStacks as the card's segments name them.
 var tunStackLabels = map[string]string{"mixed": "mixed", "gvisor": "gVisor", "system": "system", "mips": "mips"}
 
 // tunStackOpt is the stack, one of core.TunStacks.
-func (u *UI) tunStackOpt(c *ui.Context, p *pal, s settings.Settings) {
-	tunOpt(c, p, i18n.T("协议栈", "Stack"), func() {
+func (u *UI) tunStackOpt(p *pal, s settings.Settings) {
+	tunOpt(p, i18n.T("协议栈", "Stack"), func() {
 		labels := make([]string, len(core.TunStacks))
 		for i, v := range core.TunStacks {
 			labels[i] = tunStackLabels[v]
@@ -142,10 +161,12 @@ func (u *UI) tunStackOpt(c *ui.Context, p *pal, s settings.Settings) {
 		// Four segments run past a phone's card: there it is a choice in a
 		// sheet, as in 设置 → TUN.
 		var changed bool
-		if onPhone(c) {
-			changed = optSeg(c, p, "tun-stack", i18n.T("协议栈", "Stack"), &sel, labels)
+		if onPhone() {
+			changed = optSeg(p, "tun-stack", i18n.T("协议栈", "Stack"), &sel, labels)
 		} else {
-			changed = actSeg(c.Key("tun-stack"), p, &sel, labels).AlignSelf(ui.Start).Changed()
+			// TODO(mygo 1.0): actSeg no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			changed = actSeg(p, &sel, labels).Style(style.AlignSelf(style.Start)).Changed()
 		}
 		if changed && core.TunStacks[sel] != s.TunStack {
 			v := core.TunStacks[sel]
@@ -161,20 +182,22 @@ var tunDNSModes = []string{"fake-ip", "redir-host"}
 // tunDNSOpt is the DNS mode. Gateway mode answers with fake-ip whatever
 // the setting says (core.Build), so while it holds the choice shows
 // fake-ip and can't be changed.
-func (u *UI) tunDNSOpt(c *ui.Context, p *pal, s settings.Settings) {
-	tunOpt(c, p, "DNS", func() {
+func (u *UI) tunDNSOpt(p *pal, s settings.Settings) {
+	tunOpt(p, "DNS", func() {
 		mode := s.DNSMode
 		if s.Gateway {
 			mode = "fake-ip"
 		}
 		sel := max(0, slices.Index(tunDNSModes, mode))
-		seg := actSeg(c.Key("tun-dns"), p, &sel, []string{"fake-ip", i18n.T("真实 IP", "Real IP")}).AlignSelf(ui.Start).Disabled(s.Gateway)
+		// TODO(mygo 1.0): actSeg no longer takes a context: give the key to the element it makes with .Key
+		seg := actSeg(p, &sel, []string{"fake-ip", i18n.T("真实 IP", "Real IP")}).Style(style.AlignSelf(style.Start)).Disabled(s.Gateway)
+		// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
 		if seg.Changed() && !s.Gateway && tunDNSModes[sel] != s.DNSMode {
 			v := tunDNSModes[sel]
 			u.setOpt(func(s *settings.Settings) { s.DNSMode = v })
 		}
 		if s.Gateway {
-			tunOptNote(c, p, i18n.T("当网关时总是 fake-ip", "Always fake-ip while a gateway"))
+			tunOptNote(p, i18n.T("当网关时总是 fake-ip", "Always fake-ip while a gateway"))
 		}
 	})
 }
@@ -183,11 +206,13 @@ func (u *UI) tunDNSOpt(c *ui.Context, p *pal, s settings.Settings) {
 // TUN that brings the browsers' UDP to the core's rules, so without it
 // the switch can do nothing and is greyed out. It holds in rule mode
 // alone (core.blocksSTUN).
-func (u *UI) stunOpt(c *ui.Context, p *pal, s settings.Settings, tun bool) {
-	tunOpt(c, p, i18n.T("禁用 STUN", "Block STUN"), func() {
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+func (u *UI) stunOpt(p *pal, s settings.Settings, tun bool) {
+	tunOpt(p, i18n.T("禁用 STUN", "Block STUN"), func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			on := s.BlockSTUN
-			if toggle(c.Key("stun"), p, &on).Disabled(!tun).Label(i18n.T("禁用 STUN", "Block STUN")).Shrink(0).Changed() {
+			// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if toggle(p, &on).Disabled(!tun).Label(i18n.T("禁用 STUN", "Block STUN")).Style(style.NoShrink(true)).Changed() {
 				u.setOpt(func(s *settings.Settings) { s.BlockSTUN = on })
 			}
 			status := i18n.T("未使用", "Not in use")
@@ -197,8 +222,9 @@ func (u *UI) stunOpt(c *ui.Context, p *pal, s settings.Settings, tun bool) {
 			case s.BlockSTUN:
 				status = i18n.T("生效中（仅规则模式）", "Active (rule mode only)")
 			}
-			ui.Text(c, status).
-				FontSize(12).TextColor(p.ink2).Grow(1).Shrink(1).MinWidth(0)
+			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(status).
+				Style(style.FontSize(12), style.TextColor(p.ink2), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		})
 	})
 }
@@ -212,19 +238,22 @@ func strictRouteForced(s settings.Settings) bool {
 
 // strictRouteOpt is strict route (core.Options.StrictRoute), the switch
 // the settings window's TUN page has too.
-func (u *UI) strictRouteOpt(c *ui.Context, p *pal, s settings.Settings) {
-	tunOpt(c, p, i18n.T("严格路由", "Strict route"), func() {
+func (u *UI) strictRouteOpt(p *pal, s settings.Settings) {
+	tunOpt(p, i18n.T("严格路由", "Strict route"), func() {
 		forced := strictRouteForced(s)
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			on := s.StrictRoute || forced
-			if toggle(c.Key("strict"), p, &on).Disabled(forced).Label(i18n.T("严格路由", "Strict route")).Shrink(0).Changed() && !forced {
+			// TODO(mygo 1.0): toggle no longer takes a context: give the key to the element it makes with .Key
+			// TODO(mygo 1.0): Changed() is gone: .OnChange(fn) runs after the user changes the widget's value; ui.Watch or ui.Effect on its signal follow the app's writes too
+			if toggle(p, &on).Disabled(forced).Label(i18n.T("严格路由", "Strict route")).Style(style.NoShrink(true)).Changed() && !forced {
 				u.setOpt(func(s *settings.Settings) { s.StrictRoute = on })
 			}
-			ui.Text(c, i18n.T("可能影响访问局域网", "May affect reaching the LAN")).
-				FontSize(12).TextColor(p.ink2).Grow(1).Shrink(1).MinWidth(0)
+			// TODO(mygo 1.0): .TextColor(p.ink2) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
+			ui.Text(i18n.T("可能影响访问局域网", "May affect reaching the LAN")).
+				Style(style.FontSize(12), style.TextColor(p.ink2), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		})
 		if forced {
-			tunOptNote(c, p, i18n.T("接管系统 DNS 开着，总是开启", "Always on while Bowel takes over the system's DNS"))
+			tunOptNote(p, i18n.T("接管系统 DNS 开着，总是开启", "Always on while Bowel takes over the system's DNS"))
 		}
 	})
 }
