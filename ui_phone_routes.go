@@ -402,7 +402,7 @@ func (u *UI) groupRenamePhone(p *pal, all []routes.Route, g routes.Route) {
 		open.Set(true)
 		st.focusName = true
 	})
-	phoneSheetFit(p, open, i18n.T("重命名路由组", "Rename route group"), "", func() float32 { return 120 }, func() {
+	phoneSheetFit(p, open, i18n.T("重命名路由组", "Rename route group"), "", func(float32) float32 { return 120 }, func() {
 		ui.Column().Style(style.Gap(8), style.Padding(4, phoneX, 0, phoneX)).Children(func() {
 			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.MinHeight(phoneTap), style.Padding(0, 8)).Children(func() {
 				swatch(p.routeColor(g.ID), 12).Style(style.NoShrink(true))

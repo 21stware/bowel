@@ -471,7 +471,13 @@ func (u *UI) provPhoneTest(p *pal, pv ProviderView) {
 		if h := len(pv.Hidden); h > 0 {
 			n += fmt.Sprintf(i18n.T("，不使用的 %d 个不测", "; the %d not in use are skipped"), h)
 		}
-		phoneSheetFit(p, open, i18n.T("测速", "Test"), n, func() float32 { return phoneRowsNeed(len(opts), len(opts)) }, func() {
+		phoneSheetFit(p, open, i18n.T("测速", "Test"), n, func(w float32) float32 {
+			var rows []phoneLine
+			for _, o := range opts {
+				rows = append(rows, phoneLine{o.Label, 15, o.Sub})
+			}
+			return phoneRowsNeed(p, w, 18+space3, rows)
+		}, func() {
 			for i, o := range opts {
 				if i > 0 {
 					phoneRule(p)

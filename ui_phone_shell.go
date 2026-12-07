@@ -500,12 +500,12 @@ func phoneSheet(p *pal, open *ui.Signal[bool], title, sub string, body func()) {
 // head, need read as it opens; nil, as tall as its body was the last time
 // it showed, most of the window the first time. Its height is set as it
 // opens: the sheet's detents hold while it is up.
-func phoneSheetFit(p *pal, open *ui.Signal[bool], title, sub string, need func() float32, body func()) {
+func phoneSheetFit(p *pal, open *ui.Signal[bool], title, sub string, need func(w float32) float32, body func()) {
 	phoneSheetOf(p, open, func() string { return title }, func() string { return sub }, need, body)
 }
 
 // phoneSheetOf is phoneSheetFit with a head that follows title and sub.
-func phoneSheetOf(p *pal, open *ui.Signal[bool], title, sub func() string, need func() float32, body func()) {
+func phoneSheetOf(p *pal, open *ui.Signal[bool], title, sub func() string, need func(w float32) float32, body func()) {
 	c := ui.Current()
 	measured := float32(0)
 	at, was := float32(0), false
@@ -513,11 +513,11 @@ func phoneSheetOf(p *pal, open *ui.Signal[bool], title, sub func() string, need 
 		o := open.Get()
 		if o && !was || at == 0 {
 			at = ui.Untrack(func() float32 {
-				n := measured
+				n, sz := measured, c.Size().Get()
 				if need != nil {
-					n = need()
+					n = need(sz.Width)
 				}
-				return phoneSheetDetent(c.Size().Get().Height, c.SafeArea().Get(), title() != "", sub() != "", n)
+				return phoneSheetDetent(p, sz, c.SafeArea().Get(), title(), sub(), n)
 			})
 		}
 		was = o
@@ -553,20 +553,22 @@ func phoneSheetOf(p *pal, open *ui.Signal[bool], title, sub func() string, need 
 	})
 }
 
-// phoneSheetDetent is the share of a window h high, with the insets safe,
+// phoneSheetDetent is the share of a window sz, with the insets safe,
 // that a sheet takes for need DIPs of body under its head (a title, a sub
 // under it); need 0, the most it takes (phoneSheetMax).
-func phoneSheetDetent(h float32, safe ui.Insets, title, sub bool, need float32) float32 {
+func phoneSheetDetent(p *pal, sz ui.Size, safe ui.Insets, title, sub string, need float32) float32 {
+	h := sz.Height
 	d := phoneSheetMax(h, safe.Top)
 	if need <= 0 || h <= 0 {
 		return d
 	}
 	head := float32(20 + space2) // the grabber
-	if title {
-		head += 30
-	}
-	if sub {
-		head += 22
+	if title != "" {
+		w := sz.Width - 2*phoneX
+		head += 4 + space2 + phoneTextH(p, title, 17, 0, 0, w)
+		if sub != "" {
+			head += 2 + phoneTextH(p, sub, 13, 1.35, 0, w)
+		}
 	}
 	return min(d, max(.15, (head+need+space5+safe.Bottom)/h))
 }
@@ -580,10 +582,46 @@ func phoneSheetMax(h, top float32) float32 {
 	return min(1, max(.4, (h-top-56)/h))
 }
 
-// phoneRowsNeed is how tall n rows of a sheet are, subs of them with a
-// line under the label, with the rules between them: a sheet's need.
-func phoneRowsNeed(n, subs int) float32 {
-	return float32(n)*(phoneRowH+1) + float32(subs)*18
+// phoneLine is the text of a row of a sheet (phoneRow): its label in
+// size, and sub, in 13, under it, each in up to two lines.
+type phoneLine struct {
+	label string
+	size  float32
+	sub   string
+}
+
+// phoneRowsNeed is how tall rows are in a sheet w wide, their text in all
+// of a row's width but side (what is beside it: a tick, a trail), with the
+// rules between them: a sheet's need. The text is laid out as the window
+// lays it out, wrapped, in p's font, so the sheet fits it on every
+// platform.
+func phoneRowsNeed(p *pal, w, side float32, rows []phoneLine) float32 {
+	tw := max(1, w-2*phoneX-side)
+	h := float32(0)
+	for _, r := range rows {
+		t := phoneTextH(p, r.label, r.size, 0, 2, tw)
+		if r.sub != "" {
+			t += 2 + phoneTextH(p, r.sub, 13, 0, 2, tw)
+		}
+		h += max(phoneRowH, 2*space2+t) + 1
+	}
+	return h
+}
+
+// phoneTextH is how tall s is in p's font of size, lh its line height
+// (0, the font's), wrapped at w, in up to lines lines (0, any).
+func phoneTextH(p *pal, s string, size, lh float32, lines int, w float32) float32 {
+	a := []style.Attr{style.FontSize(size)}
+	if p.font != "" {
+		a = append(a, style.Font(p.font))
+	}
+	if lh > 0 {
+		a = append(a, style.LineHeight(lh))
+	}
+	if lines > 0 {
+		a = append(a, style.MaxLines(lines))
+	}
+	return ui.ShapeText(s, style.Of(a...), w).Height
 }
 
 // phoneOpt is a choice of phonePick.
@@ -595,15 +633,16 @@ type phoneOpt struct {
 // while it shows: the one chosen ticked, and a press on one picks it and
 // puts the sheet away.
 func phonePick(p *pal, open *ui.Signal[bool], title string, opts func() []phoneOpt, cur func() string, pick func(id string)) {
-	need := func() float32 {
-		os := opts()
-		subs := 0
-		for _, o := range os {
-			if o.Sub != "" {
-				subs++
+	need := func(w float32) float32 {
+		var rows []phoneLine
+		side := float32(18 + space3) // the tick
+		for _, o := range opts() {
+			rows = append(rows, phoneLine{o.Label, 15, o.Sub})
+			if o.Trail != "" {
+				side = 18 + 2*space3 + 150
 			}
 		}
-		return phoneRowsNeed(len(os), subs)
+		return phoneRowsNeed(p, w, side, rows)
 	}
 	phoneSheetFit(p, open, title, "", need, func() {
 		ui.For(opts, func(o phoneOpt) string { return o.ID }, func(o phoneOpt) {
