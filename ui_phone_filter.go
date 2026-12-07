@@ -1,5 +1,3 @@
-//go:build mygo0
-
 package main
 
 import (
@@ -29,73 +27,72 @@ import (
 // back leave what was applied as it was.
 //
 // It is shared: the activity page's filter and the providers' 全部状态
-// use it. A caller builds its spec every frame it is open (closed, it may
-// pass an empty one); the sheet keeps its own draft from the frame it
-// opens, out of Cur.
-func phoneFilterSheet(p *pal, open *bool, spec phoneFilterSpec) {
+// use it. spec is read as the sheet opens, untracked; the sheet keeps its
+// own draft from then, out of Cur, and makes it anew each time it opens.
+// Its height is set as it opens, to what it holds then: mobile.Sheet's
+// detents hold while it is up, so a section opened later scrolls in it.
+func phoneFilterSheet(p *pal, open *ui.Signal[bool], spec func() phoneFilterSpec) {
 	c := ui.Current()
-	// TODO(mygo 1.0): ui.Local is gone: make the state in the component with ui.NewSignal, and clean up with ui.OnCleanup
-	st := ui.Local(c.Root(), phoneFilterKey{open}, func() phoneFilterState { return phoneFilterState{} })
-	// Closed, it shows what it last showed as it goes: a caller may pass an
-	// empty spec then, and spare building one each frame.
-	if *open {
-		st.last = spec
-	} else {
-		spec = st.last
+	at, was := float32(0), false
+	detent := func() float32 {
+		o := open.Get()
+		if o && !was || at == 0 {
+			at = ui.Untrack(func() float32 {
+				sp := spec()
+				return phoneFilterHeight(c.Size().Get().Height, c.SafeArea().Get(), sp, phoneFilterOpening(sp, sp.Cur))
+			})
+		}
+		was = o
+		return at
 	}
-	if *open && !st.shown {
-		// Opening: the draft is what is applied, and the section open is
-		// the one asked for, or the first with a choice, or the first.
-		st.draft, st.q, st.nSig = spec.Cur.clone(), "", "\x00"
-		st.gen++ // a new height, from where it opens, not where it closed
-		st.body = 0
-		st.expanded = spec.Expand
-		if st.expanded == "" {
-			for _, d := range spec.Dims {
-				if !spec.isDefault(d, st.draft[d.ID]) {
-					st.expanded = d.ID
-					break
-				}
+	ui.DynamicOn(detent, func(d float32) {
+		mobile.Sheet(open, mobile.SheetOptions{Detents: []float32{d}, Background: p.sheet, Label: ui.Untrack(spec).Title}, func() {
+			sp := ui.Untrack(spec)
+			draft := sp.Cur.clone()
+			st := &phoneFilterState{
+				spec:     sp,
+				draft:    ui.NewSignalFunc(draft, nil),
+				expanded: ui.NewSignal(phoneFilterOpening(sp, draft)),
+				q:        ui.NewSignal(""),
 			}
-		}
-		if st.expanded == "" && len(spec.Dims) > 0 {
-			st.expanded = spec.Dims[0].ID
-		}
-	}
-	st.shown = *open
-	if st.draft == nil { // closed since the start: Sheet draws nothing
-		st.draft = spec.Cur.clone()
-	}
-	// The count is the caller's to make, and may cost: made again only
-	// when the draft changes, or a second on, as the list moves.
-	n := -1
-	if spec.Count != nil {
-		if sig := st.draft.sig(); sig != st.nSig || time.Since(st.nAt) > time.Second {
-			st.n, st.nSig, st.nAt = spec.Count(st.draft.clone()), sig, time.Now()
-		}
-		n = st.n
-	}
-	bg := p.sheet
-	d := phoneFilterHeight(st, spec)
-	mobile.Sheet(open, mobile.SheetOptions{Detents: []float32{d}, Background: &bg, Label: spec.Title}, func() {
-		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
-			ui.Row().Style(style.Align(style.Center), style.MinHeight(40), style.Padding(0, phoneX, 6, phoneX), style.NoShrink(true)).Children(func() {
-				p.word(spec.Title).Style(style.FontSize(17), style.FontWeight(650), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0), style.NoWrap(true), style.Ellipsis("…"))
-			})
-			ui.ScrollView().Key("pf-body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
-				body := ui.Column().Key("pf-measure").Style(style.NoShrink(true), style.Padding(0, 0, phoneFilterBodyPad, 0)).Children(func() {
-					for i, d := range spec.Dims {
-						// TODO(mygo 1.0): phoneFilterSection no longer takes a context: give the key to the element it makes with .Key
-						phoneFilterSection(p, st, spec, d, i > 0)
-					}
+			// The count is the caller's to make, and may cost: made again
+			// as the draft changes, or what it counts.
+			n := func() int { return -1 }
+			if sp.Count != nil {
+				n = ui.NewMemo(func() int { return sp.Count(st.draft.Get().clone()) }).Get
+			}
+			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
+				ui.Row().Style(style.Align(style.Center), style.MinHeight(40), style.Padding(0, phoneX, 6, phoneX), style.NoShrink(true)).Children(func() {
+					p.word(sp.Title).Style(style.FontSize(17), style.FontWeight(650), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0), style.NoWrap(true), style.Ellipsis("…"))
 				})
-				if bh := body.LayoutBounds().H; bh > 0 {
-					st.body = bh // as laid out the frame before
-				}
+				ui.ScrollView().Key("pf-body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
+					ui.Column().Key("pf-measure").Style(style.NoShrink(true), style.Padding(0, 0, phoneFilterBodyPad, 0)).Children(func() {
+						for i, d := range sp.Dims { // fixed while it is open
+							phoneFilterSection(p, st, d, i > 0)
+						}
+					})
+				})
+				phoneFilterFoot(p, open, st, n)
 			})
-			phoneFilterFoot(p, open, st, spec, n)
 		})
 	})
+}
+
+// phoneFilterOpening is the section open as the sheet opens on draft: the
+// one asked for, or the first with a choice, or the first.
+func phoneFilterOpening(spec phoneFilterSpec, draft phoneFilterPicks) string {
+	if spec.Expand != "" {
+		return spec.Expand
+	}
+	for _, d := range spec.Dims {
+		if !spec.isDefault(d, draft[d.ID]) {
+			return d.ID
+		}
+	}
+	if len(spec.Dims) > 0 {
+		return spec.Dims[0].ID
+	}
+	return ""
 }
 
 // phoneFilterSpec is what phoneFilterSheet shows and does.
@@ -108,8 +105,9 @@ type phoneFilterSpec struct {
 	// Expand, if set, is the section open when the sheet opens, as a chip
 	// of one condition opening its own dimension.
 	Expand string
-	// Count, if set, is how many the picks would keep: 确定's number.
-	// Unit follows it (「个」, 「行」), "" for none.
+	// Count, if set, is how many the picks would keep: 确定's number. It
+	// is followed: the signals it reads make it count again. Unit follows
+	// it (「个」, 「行」), "" for none.
 	Count func(phoneFilterPicks) int
 	Unit  string
 	// Apply takes the picks on 确定; the sheet then closes.
@@ -182,22 +180,26 @@ func (s phoneFilterSpec) isDefault(d phoneFilterDim, pk phoneFilterPick) bool {
 	return len(pk.Values) == 0
 }
 
-type phoneFilterKey struct{ open *bool }
-
+// phoneFilterState is an open sheet's: the spec it opened with, the draft
+// of picks, the section open and its search.
 type phoneFilterState struct {
-	shown    bool
-	last     phoneFilterSpec
-	draft    phoneFilterPicks
-	expanded string
-	q        string // the open section's search
-	n        int
-	nSig     string
-	nAt      time.Time
-	gen      int     // the openings, which key its height
-	body     float32 // its sections' height, as last laid out
+	spec     phoneFilterSpec
+	draft    *ui.Signal[phoneFilterPicks]
+	expanded *ui.Signal[string]
+	q        *ui.Signal[string]
 }
 
-type phoneFilterHKey struct{ gen int }
+// pick is the draft's pick in dimension id, followed.
+func (st *phoneFilterState) pick(id string) phoneFilterPick { return st.draft.Get()[id] }
+
+// setPick changes the draft's pick in dimension id.
+func (st *phoneFilterState) setPick(id string, fn func(pk phoneFilterPick) phoneFilterPick) {
+	st.draft.Update(func(m phoneFilterPicks) phoneFilterPicks {
+		m = m.clone()
+		m[id] = fn(m[id])
+		return m
+	})
+}
 
 // The sheet's measures around its sections: the grabber, the title's row,
 // the foot (10 + 48 + 6), and the space under the last section.
@@ -208,45 +210,33 @@ const (
 	phoneFilterBodyPad = 12
 )
 
-// phoneFilterHeight is the sheet's detent: as tall as what it holds, the
-// sections' heads and the open one's rows, its foot and the safe area
-// (the keyboard's too), and no taller than phoneSheetMax. As a section
-// opens or closes, the height goes to its new one over 200 ms.
-func phoneFilterHeight(st *phoneFilterState, spec phoneFilterSpec) float32 {
-	c := ui.Current()
-	// TODO(mygo 1.0): c.Size() returns a ui.Reader[ui.Size] (.Get().Width, .Get().Height) in 1.0: read it with Get in a binding to follow it
-	_, h := c.Size()
+// phoneFilterHeight is the sheet's detent in a window h high with the
+// insets safe: as tall as what it holds with section expanded open, the
+// sections' heads and its rows, its foot and the safe area (the
+// keyboard's too), and no taller than phoneSheetMax.
+func phoneFilterHeight(h float32, safe ui.Insets, spec phoneFilterSpec, expanded string) float32 {
 	if h <= 0 {
 		return .6
 	}
-	// TODO(mygo 1.0): c.SafeArea() returns a ui.Reader[ui.Insets] in 1.0: read it with Get in a binding to follow it
-	top, _, bottom, _ := c.SafeArea()
-	most := phoneSheetMax(h, top)
-	body := st.body
-	if body <= 0 {
-		// Not laid out yet: from the heads and the open section's rows.
-		body = phoneFilterBodyPad
-		for i, d := range spec.Dims {
-			body += 52
-			if i > 0 {
-				body++
-			}
-			if d.ID != st.expanded {
-				continue
-			}
-			body += float32(len(d.Opts))*phoneTap + 10
-			if d.Exclude {
-				body += 44
-			}
-			if len(d.Opts) > phoneFilterSearchAt {
-				body += 48
-			}
+	body := float32(phoneFilterBodyPad)
+	for i, d := range spec.Dims {
+		body += 52
+		if i > 0 {
+			body++
+		}
+		if d.ID != expanded {
+			continue
+		}
+		body += float32(len(d.Opts))*phoneTap + 10
+		if d.Exclude {
+			body += 44
+		}
+		if len(d.Opts) > phoneFilterSearchAt {
+			body += 48
 		}
 	}
-	want := (phoneFilterGrabH + phoneFilterTitleH + body + phoneFilterFootH + bottom) / h
-	target := min(most, want)
-	// TODO(mygo 1.0): animations keyed on an element are gone: make an animated value once (ui.AnimateTo, ui.NewAnimated) or animate the element's style with ui.Animate(…) (see docs/ui/migration.md#animation)
-	return c.Root().AnimateWith(phoneFilterHKey{st.gen}, target, 200*time.Millisecond, ui.EaseOut)
+	want := (phoneFilterGrabH + phoneFilterTitleH + body + phoneFilterFootH + safe.Bottom) / h
+	return min(phoneSheetMax(h, safe.Top), want)
 }
 
 // phoneFilterSearchAt is how many options a section has before it has a
@@ -255,90 +245,93 @@ const phoneFilterSearchAt = 12
 
 // phoneFilterSection is a dimension's section: its head, and when open its
 // 包含 / 排除, its search and its rows.
-func phoneFilterSection(p *pal, st *phoneFilterState, spec phoneFilterSpec, d phoneFilterDim, rule bool) {
-	pk := st.draft[d.ID]
-	open := st.expanded == d.ID
-	// TODO(mygo 1.0): .BorderWidth(map[bool]float32{true: 1, false: 0}[rule]) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.BorderWidth(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-	ui.Column().Style(style.BorderColor(p.hair2), style.BorderWidth(map[bool]float32{true: 1, false: 0}[rule], 0, 0, 0)).Children(func() {
+func phoneFilterSection(p *pal, st *phoneFilterState, d phoneFilterDim, rule bool) {
+	pk := func() phoneFilterPick { return st.pick(d.ID) }
+	open := func() bool { return st.expanded.Get() == d.ID }
+	summary := func() string { return phoneFilterSummary(d, pk()) }
+	chosen := func() bool { return !st.spec.isDefault(d, pk()) }
+	top := float32(0)
+	if rule {
+		top = 1
+	}
+	ui.Column().Key(d.ID).Style(style.BorderColor(p.hair2), style.BorderWidth(top, 0, 0, 0)).Children(func() {
 		// The head: the dimension, what is chosen, the chevron.
-		summary, chosen := phoneFilterSummary(d, pk), !spec.isDefault(d, pk)
-		hd := ui.ButtonBase().Key("head").Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.MinHeight(52), style.Padding(0, phoneX)).
-			Label(d.Title + " · " + summary).Expanded(open).
+		ui.ButtonBase().Key("head").Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.MinHeight(52), style.Padding(0, phoneX),
+			style.Pressed(style.Background(p.hair2))).
+			Label(func() string { return d.Title + " · " + summary() }).Expanded(open).
 			OnClick(func() {
-				if open {
-					st.expanded = ""
+				if ui.Untrack(open) {
+					st.expanded.Set("")
 				} else {
-					st.expanded, st.q = d.ID, ""
+					st.expanded.Set(d.ID)
+					st.q.Set("")
 				}
+			}).
+			Children(func() {
+				p.word(d.Title).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.NoShrink(true))
+				p.wordOf(summary).Style(style.FontSize(14), style.FontWeight(400), style.TextColor(p.faint), style.NoWrap(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0), style.TextAlign(style.End),
+					style.When(chosen, style.FontWeight(600), style.TextColor(p.ink2)))
+				chevron(p.mute, open)
 			})
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		if hd.Pressed() {
-			// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-			hd.Background(p.hair2)
-		}
-		hd.Children(func() {
-			p.word(d.Title).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.NoShrink(true))
-			col, w := p.faint, 400
-			if chosen {
-				col, w = p.ink2, 600
-			}
-			// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-			p.word(summary).Style(style.FontSize(14), style.FontWeight(style.Weight(w)), style.TextColor(col), style.NoWrap(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0), style.TextAlign(style.End))
-			chevron(p.mute, open)
-		})
-		if !open {
-			return
-		}
-		// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-		// TODO(mygo 1.0): ui.Motion is gone: an element enters and exits with the attributes s.Enter(…) and s.Exit(…), animated by ui.Animate(…) (see docs/ui/migration.md#animation)
-		in := ui.ElementTransition{Duration: 180 * time.Millisecond, Enter: &ui.Motion{Collapse: true, Opacity: 0}}
-		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-		ui.Column().Key("body").Style(style.Padding(0, 0, 10, 0)).Transition(in).Children(func() {
-			if d.Exclude {
-				phoneFilterMode(p, st, d)
-			}
-			opts := d.Opts
-			if len(opts) > phoneFilterSearchAt {
-				ui.Row().Style(style.Padding(2, phoneX, 6, phoneX)).Children(func() {
-					f := ui.Row().Style(style.Gap(8), style.Align(style.Center), style.MinHeight(40), style.Padding(0, 12), style.Radius(p.r(10)), style.Background(p.paper2), style.Grow(1))
-					f.Children(func() {
-						ui.Icon(actSearchIcon).Style(style.Width(17), style.Height(17), style.NoShrink(true), style.TextColor(p.mute)).AccessHidden(true)
-						// TODO(mygo 1.0): ui.TextInput takes a signal in 1.0, not a pointer: keep st.q in a *ui.Signal and pass it
-						ui.TextInput(&st.q).
-							Placeholder(fmt.Sprintf(i18n.T("在 %d 个里找", "Find among %d"), len(opts))).Key("q").Style(style.Grow(1), style.FontSize(15), style.TextColor(p.ink)).
-							Label(i18n.T("搜索", "Search") + " " + d.Title)
-					})
-				})
-				if q := strings.ToLower(strings.TrimSpace(st.q)); q != "" {
-					var kept []phoneFilterOpt
-					for _, o := range opts {
-						if strings.Contains(strings.ToLower(o.Label), q) || slices.Contains(pk.Values, o.ID) {
-							kept = append(kept, o)
-						}
-					}
-					opts = kept
-				}
-			}
-			if len(opts) == 0 {
-				ui.Text(i18n.T("没有可选的", "Nothing to choose")).Style(style.FontSize(14), style.TextColor(p.faint), style.Padding(8, phoneX))
-			}
-			for _, o := range opts {
-				// TODO(mygo 1.0): phoneFilterRow no longer takes a context: give the key to the element it makes with .Key
-				phoneFilterRow(p, st, d, o)
-			}
-			// TODO(mygo 1.0): this if runs once, as the view is made: if it depends on state, use ui.Show, ui.For or ui.Dynamic
-			if !d.Single && len(pk.Values) > 0 {
-				ui.Row().Style(style.Padding(4, phoneX, 0, phoneX)).Children(func() {
-					b := ui.ButtonBase().Key("clear").Style(style.MinHeight(ctlTouch), style.Padding(0, 2), style.Align(style.Center)).
-						Label(i18n.T("清除", "Clear") + " " + d.Title).
-						OnClick(func() { st.draft[d.ID] = phoneFilterPick{} })
-					b.Children(func() {
-						p.word(i18n.T("清除这一项", "Clear this")).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.mute), style.Underline(true))
-					})
-				})
-			}
+		ui.Show(open, func() {
+			ui.Column().Key("body").Style(style.Padding(0, 0, 10, 0), style.Overflow(style.Clip),
+				style.Enter(style.Collapse(true), style.Opacity(0)),
+				ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}, Height: true, Opacity: true})).
+				Children(func() { phoneFilterBody(p, st, d, pk) })
 		})
 	})
+}
+
+// phoneFilterBody is an open section's: 包含 / 排除, its search, its rows
+// and 清除这一项.
+func phoneFilterBody(p *pal, st *phoneFilterState, d phoneFilterDim, pk func() phoneFilterPick) {
+	if d.Exclude {
+		phoneFilterMode(p, st, d)
+	}
+	search := len(d.Opts) > phoneFilterSearchAt
+	if search {
+		ui.Row().Style(style.Padding(2, phoneX, 6, phoneX)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.MinHeight(40), style.Padding(0, 12), style.Radius(p.r(10)), style.Background(p.paper2), style.Grow(1)).Children(func() {
+				ui.Icon(actSearchIcon).Style(style.Width(17), style.Height(17), style.NoShrink(true), style.TextColor(p.mute)).AccessHidden(true)
+				ui.TextInput(st.q).
+					Placeholder(fmt.Sprintf(i18n.T("在 %d 个里找", "Find among %d"), len(d.Opts))).Key("q").Style(style.Grow(1), style.FontSize(15), style.TextColor(p.ink)).
+					Label(i18n.T("搜索", "Search") + " " + d.Title)
+			})
+		})
+	}
+	// The options the search finds, and those chosen whatever it says.
+	shown := func() []phoneFilterOpt {
+		q := strings.ToLower(strings.TrimSpace(st.q.Get()))
+		if !search || q == "" {
+			return d.Opts
+		}
+		vals := pk().Values
+		var kept []phoneFilterOpt
+		for _, o := range d.Opts {
+			if strings.Contains(strings.ToLower(o.Label), q) || slices.Contains(vals, o.ID) {
+				kept = append(kept, o)
+			}
+		}
+		return kept
+	}
+	ui.Show(func() bool { return len(shown()) == 0 }, func() {
+		ui.Text(i18n.T("没有可选的", "Nothing to choose")).Style(style.FontSize(14), style.TextColor(p.faint), style.Padding(8, phoneX))
+	})
+	ui.For(shown, func(o phoneFilterOpt) string { return o.ID }, func(o phoneFilterOpt) {
+		phoneFilterRow(p, st, d, o)
+	})
+	if !d.Single {
+		ui.Show(func() bool { return len(pk().Values) > 0 }, func() {
+			ui.Row().Style(style.Padding(4, phoneX, 0, phoneX)).Children(func() {
+				ui.ButtonBase().Key("clear").Style(style.MinHeight(ctlTouch), style.Padding(0, 2), style.Align(style.Center)).
+					Label(i18n.T("清除", "Clear") + " " + d.Title).
+					OnClick(func() { st.setPick(d.ID, func(phoneFilterPick) phoneFilterPick { return phoneFilterPick{} }) }).
+					Children(func() {
+						p.word(i18n.T("清除这一项", "Clear this")).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.mute), style.Underline(true))
+					})
+			})
+		})
+	}
 }
 
 // phoneFilterSummary is a section head's right side: the choice of a
@@ -373,35 +366,36 @@ func phoneFilterSummary(d phoneFilterDim, pk phoneFilterPick) string {
 
 // phoneFilterMode is 包含 / 排除, a dimension's choice turned about.
 func phoneFilterMode(p *pal, st *phoneFilterState, d phoneFilterDim) {
-	pk := st.draft[d.ID]
 	// The track's face is as tall as before, its segments' 3 in from it;
 	// it and they take a finger's height (touchFace), the room around it
 	// taken in by as much.
 	ui.Row().Style(style.Gap(4), style.Padding(0, phoneX, 6, phoneX)).Children(func() {
 		track := ui.Row().Style(style.Gap(2), style.Padding(0, 3))
-		touchFace(track, ctlTouchFace+6, p.paper2, style.Color{}, 0, p.r(10))
+		touchFace(track, ctlTouchFace+6, p.paper2, style.Transparent, 0, p.r(10))
 		track.Children(func() {
 			for _, ex := range []bool{false, true} {
 				word := i18n.T("只看选中的", "Only these")
 				if ex {
 					word = i18n.T("排除选中的", "All but these")
 				}
-				on := pk.Exclude == ex
-				b := ui.ButtonBase().Key(fmt.Sprint("mode:", ex)).Style(style.Padding(0, 12), style.Align(style.Center), style.Justify(style.Center)).
+				on := func() bool { return st.pick(d.ID).Exclude == ex }
+				b := ui.ButtonBase().Key(fmt.Sprint("mode:", ex)).Style(style.Padding(0, 12), style.Align(style.Center), style.Justify(style.Center), style.Height(ctlTouch)).
 					Checked(on).Label(word).
 					OnClick(func() {
-						pk := st.draft[d.ID]
-						pk.Exclude = ex
-						st.draft[d.ID] = pk
+						st.setPick(d.ID, func(pk phoneFilterPick) phoneFilterPick { pk.Exclude = ex; return pk })
 					})
-				col, fill := p.mute, style.Color{}
-				if on {
-					col, fill = p.ink, p.paper
-				}
-				touchFace(b, ctlTouchFace, fill, style.Color{}, 0, p.r(8))
+				// touchFace's face, filled while on: drawn, so followed by hand.
+				rad := p.r(8)
+				b.Draw(func(pt *ui.Painter, r ui.Rect) {
+					if !ui.Untrack(on) {
+						return
+					}
+					h := float32(ctlTouchFace)
+					pt.Fill(ui.Rect{X: r.X, Y: r.Y + (r.H-h)/2, W: r.W, H: h}, p.paper, min(rad, h/2))
+				})
+				repaintOn(b, on)
 				b.Children(func() {
-					// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-					p.word(word).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(col), style.NoWrap(true))
+					p.word(word).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.mute), style.NoWrap(true), style.When(on, style.TextColor(p.ink)))
 				})
 			}
 		})
@@ -410,115 +404,115 @@ func phoneFilterMode(p *pal, st *phoneFilterState, d phoneFilterDim) {
 
 // phoneFilterRow is an option: its box (or radio), its words, its count.
 func phoneFilterRow(p *pal, st *phoneFilterState, d phoneFilterDim, o phoneFilterOpt) {
-	pk := st.draft[d.ID]
-	on := slices.Contains(pk.Values, o.ID)
-	if d.Single && len(pk.Values) == 0 {
-		on = o.ID == d.Default
+	on := func() bool {
+		pk := st.pick(d.ID)
+		if d.Single && len(pk.Values) == 0 {
+			return o.ID == d.Default
+		}
+		return slices.Contains(pk.Values, o.ID)
 	}
-	b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Gap(12), style.Align(style.Center), style.MinHeight(phoneTap), style.Padding(0, phoneX)).Checked(on).Label(o.Label).
+	mark := func() style.Color {
+		if !d.Single && st.pick(d.ID).Exclude {
+			return p.signal // what is left out is marked as such
+		}
+		return p.ink
+	}
+	ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Gap(12), style.Align(style.Center), style.MinHeight(phoneTap), style.Padding(0, phoneX),
+		style.Pressed(style.Background(p.hair2))).Checked(on).Label(o.Label).
 		OnClick(func() {
-			pk := st.draft[d.ID]
-			switch {
-			case d.Single:
-				pk.Values = []string{o.ID}
-			case slices.Contains(pk.Values, o.ID):
-				pk.Values = slices.DeleteFunc(slices.Clone(pk.Values), func(v string) bool { return v == o.ID })
-			default:
-				pk.Values = append(slices.Clone(pk.Values), o.ID)
+			st.setPick(d.ID, func(pk phoneFilterPick) phoneFilterPick {
+				switch {
+				case d.Single:
+					pk.Values = []string{o.ID}
+				case slices.Contains(pk.Values, o.ID):
+					pk.Values = slices.DeleteFunc(slices.Clone(pk.Values), func(v string) bool { return v == o.ID })
+				default:
+					pk.Values = append(slices.Clone(pk.Values), o.ID)
+				}
+				return pk
+			})
+		}).
+		Children(func() {
+			phoneFilterMark(p, on, d.Single, mark)
+			p.lab(ui.Text(o.Label)).Style(style.FontSize(15), style.FontWeight(400), style.TextColor(p.ink2), style.Grow(1), style.MinWidth(0), style.NoWrap(true), style.Ellipsis("…"),
+				style.When(on, style.FontWeight(600), style.TextColor(p.ink)))
+			if o.Count >= 0 {
+				ui.Text(strconv.Itoa(o.Count)).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoShrink(true))
 			}
-			st.draft[d.ID] = pk
 		})
-	// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-	if b.Pressed() {
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(p.hair2)
-	}
-	b.Children(func() {
-		mark := p.ink
-		if pk.Exclude && !d.Single {
-			mark = p.signal // what is left out is marked as such
-		}
-		phoneFilterMark(p, on, d.Single, mark)
-		col, w := p.ink2, 400
-		if on {
-			col, w = p.ink, 600
-		}
-		// TODO(mygo 1.0): .TextColor(col) became an attribute of a style made once, as the view runs once: if it changes, give the attribute a signal or a function reading signals, s.TextColor(func() … {…}), or the style s.Dynamic(func() s.Attr {…})
-		p.lab(ui.Text(o.Label)).Style(style.FontSize(15), style.FontWeight(style.Weight(w)), style.TextColor(col), style.Grow(1), style.MinWidth(0), style.NoWrap(true), style.Ellipsis("…"))
-		if o.Count >= 0 {
-			ui.Text(strconv.Itoa(o.Count)).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoShrink(true))
-		}
-	})
 }
 
 // phoneFilterMark is a checkbox, or a radio for a Single dimension, in col
-// when on.
-func phoneFilterMark(p *pal, on, radio bool, col style.Color) {
-	// TODO(mygo 1.0): an element's transition is the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…) in 1.0: as the old one, name Position, Size, Colors and Shadow where it named nothing, and give it Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut} where it had no Duration (see docs/ui/migration.md#animation)
-	tr := ui.ElementTransition{Colors: true, Duration: 150 * time.Millisecond}
-	if radio {
-		// TODO(mygo 1.0): transitions are the attribute ui.Animate(&ui.Transition{…}), with s.Enter(…) and s.Exit(…), in 1.0
-		r := ui.Box().Style(style.Width(22), style.Height(22), style.Radius(11), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(p.hair)).Transition(tr).AccessHidden(true)
-		if on {
-			// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-			r.Border(1.6, col)
+// while on; both followed.
+func phoneFilterMark(p *pal, on func() bool, radio bool, col func() style.Color) {
+	edge := func() style.Color {
+		if on() {
+			return col()
 		}
-		r.Children(func() {
-			if on {
+		return p.hair
+	}
+	tr := ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut}, Colors: true})
+	if radio {
+		ui.Box().Style(style.Width(22), style.Height(22), style.Radius(11), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(edge), tr).AccessHidden(true).Children(func() {
+			ui.Show(on, func() {
 				ui.Box().Style(style.Width(11), style.Height(11), style.Radius(5.5), style.Background(col))
-			}
+			})
 		})
 		return
 	}
-	b := ui.Box().Style(style.Width(22), style.Height(22), style.Radius(p.r(6)), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(p.hair)).Transition(tr).AccessHidden(true)
-	if on {
-		// TODO(mygo 1.0): .Border is an attribute now: put s.Border(…) in the element's Style, given a signal or a function of the state
-		// TODO(mygo 1.0): .Background is an attribute now: put s.Background(…) in the element's Style, given a signal or a function of the state
-		b.Background(col).Border(1.6, col)
-	}
-	b.Children(func() {
-		if on {
+	ui.Box().Style(style.Width(22), style.Height(22), style.Radius(p.r(6)), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(edge), tr,
+		style.Background(func() style.Color {
+			if on() {
+				return col()
+			}
+			return style.Transparent
+		})).AccessHidden(true).Children(func() {
+		ui.Show(on, func() {
 			ui.Text("✓").Style(style.FontSize(14), style.FontWeight(800), style.TextColor(p.paper))
-		}
+		})
 	})
 }
 
-// phoneFilterFoot is 重置 and 确定 (n), in sight whatever is open.
-func phoneFilterFoot(p *pal, open *bool, st *phoneFilterState, spec phoneFilterSpec, n int) {
-	any := false
-	for _, d := range spec.Dims {
-		if !spec.isDefault(d, st.draft[d.ID]) {
-			any = true
+// phoneFilterFoot is 重置 and 确定 (n), in sight whatever is open; n is
+// what the draft would keep, -1 for no number.
+func phoneFilterFoot(p *pal, open *ui.Signal[bool], st *phoneFilterState, n func() int) {
+	sp := st.spec
+	chosen := func() bool {
+		draft := st.draft.Get()
+		for _, d := range sp.Dims {
+			if !sp.isDefault(d, draft[d.ID]) {
+				return true
+			}
 		}
+		return false
 	}
 	ui.Row().Key("pf-foot").Style(style.Gap(10), style.Padding(10, phoneX, 6, phoneX), style.BorderColor(p.hair2), style.NoShrink(true), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-		reset := ui.ButtonBase().Key("pf-reset").Style(style.Grow(1), style.Basis(0), style.Height(48), style.Radius(p.r(12)), style.Background(p.paper2), style.Align(style.Center), style.Justify(style.Center)).
-			Label(i18n.T("重置", "Reset")).Disabled(!any).OnClick(func() { st.draft, st.q = phoneFilterPicks{}, "" })
-		if !any {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			reset.Style(ui.LiveOpacity(.5))
-		}
-		reset.Children(func() {
-			p.word(i18n.T("重置", "Reset")).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
-		})
-		word := i18n.T("确定", "Apply")
-		if n >= 0 {
-			word = fmt.Sprintf(i18n.T("确定（%d%s）", "Apply (%d%s)"), n, spec.Unit)
-		}
-		done := ui.ButtonBase().Key("pf-done").Style(style.Grow(2), style.Basis(0), style.Height(48), style.Radius(p.r(12)), style.Background(p.accent), style.Align(style.Center), style.Justify(style.Center)).
-			Label(i18n.T("确定", "Apply")).OnClick(func() {
-			if spec.Apply != nil {
-				spec.Apply(st.draft.clone())
+		ui.ButtonBase().Key("pf-reset").Style(style.Grow(1), style.Basis(0), style.Height(48), style.Radius(p.r(12)), style.Background(p.paper2), style.Align(style.Center), style.Justify(style.Center),
+			style.When(func() bool { return !chosen() }, style.Opacity(.5))).
+			Label(i18n.T("重置", "Reset")).Disabled(func() bool { return !chosen() }).
+			OnClick(func() {
+				st.draft.Set(phoneFilterPicks{})
+				st.q.Set("")
+			}).
+			Children(func() {
+				p.word(i18n.T("重置", "Reset")).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+			})
+		word := func() string {
+			if k := n(); k >= 0 {
+				return fmt.Sprintf(i18n.T("确定（%d%s）", "Apply (%d%s)"), k, sp.Unit)
 			}
-			*open = false
-		})
-		// TODO(mygo 1.0): Pressed() is gone: style the press with s.Pressed(…), or use .OnPointer
-		if done.Pressed() {
-			// TODO(mygo 1.0): .Opacity is an attribute now: put s.Opacity(…) in the element's Style, given a signal or a function of the state
-			done.Style(ui.LiveOpacity(.85))
+			return i18n.T("确定", "Apply")
 		}
-		done.Children(func() {
-			p.word(word).Style(style.FontSize(15), style.FontWeight(650), style.FontFeatures("tnum"), style.TextColor(p.onAccent), style.NoWrap(true))
-		})
+		ui.ButtonBase().Key("pf-done").Style(style.Grow(2), style.Basis(0), style.Height(48), style.Radius(p.r(12)), style.Background(p.accent), style.Align(style.Center), style.Justify(style.Center),
+			style.Pressed(style.Opacity(.85))).
+			Label(i18n.T("确定", "Apply")).OnClick(func() {
+			if sp.Apply != nil {
+				sp.Apply(st.draft.Peek().clone())
+			}
+			open.Set(false)
+		}).
+			Children(func() {
+				p.wordOf(word).Style(style.FontSize(15), style.FontWeight(650), style.FontFeatures("tnum"), style.TextColor(p.onAccent), style.NoWrap(true))
+			})
 	})
 }
