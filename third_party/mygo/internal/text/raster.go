@@ -185,6 +185,14 @@ func (s *System) MakeRoom() {
 	s.forgetLeftOut()
 }
 
+// keptGlyphFrames is how many frames a glyph not drawn since stays in an
+// atlas that fills up, and keptAtlasSide how large the atlas grows to keep
+// such glyphs: 2048 pixels a side, 4 MB of coverage.
+const (
+	keptGlyphFrames = 360
+	keptAtlasSide   = 2048
+)
+
 func (s *System) makeRoom(color bool, want int, size image.Point, grow bool) {
 	a := s.MaskAtlas
 	if color {
@@ -206,38 +214,76 @@ func (s *System) makeRoom(color bool, want int, size image.Point, grow bool) {
 			keep = append(keep, e)
 		}
 	}
-	for k, e := range s.glyphs {
-		if !e.OK || e.inColor() != color {
-			continue // blank glyphs take no room
-		}
-		if e.used != s.frame {
-			delete(s.glyphs, k)
-			continue
-		}
-		keep = append(keep, e)
+	// Glyphs drawn lately stay too when they fit in an atlas of at most
+	// keptAtlasSide: rasterizing a glyph again costs more than its room
+	// (on Android a call into the platform's text stack each), and
+	// scrolling back, or a page shown again, draws them again soon.
+	since, lately := s.frame, uint64(0)
+	if s.frame > keptGlyphFrames {
+		lately = s.frame - keptGlyphFrames
 	}
-	for k, e := range s.runs {
-		if e.inColor() != color {
-			continue
+	recent := need
+	for _, e := range s.glyphs {
+		if e.OK && e.inColor() == color && e.used >= lately {
+			recent += (int(e.W) + 1) * (int(e.H) + 1)
 		}
-		if e.used != s.frame {
-			delete(s.runs, k)
-			continue
+	}
+	for _, e := range s.runs {
+		if e.inColor() == color && e.used >= lately {
+			recent += (int(e.W) + 1) * (int(e.H) + 1)
 		}
-		keep = append(keep, e)
 	}
-	rects := make([]image.Rectangle, len(keep))
-	for i, e := range keep {
-		rects[i] = image.Rect(int(e.X), int(e.Y), int(e.X)+int(e.W), int(e.Y)+int(e.H))
-		need += (int(e.W) + 1) * (int(e.H) + 1)
+	if recent*2 <= max(keptAtlasSide*keptAtlasSide, a.W*a.H) {
+		since = lately
 	}
+	var masks []*atlasEntry
+	masks, keep = keep, nil
+	collect := func(since uint64) ([]*atlasEntry, []image.Rectangle, int) {
+		keep := append([]*atlasEntry(nil), masks...)
+		for _, e := range s.glyphs {
+			if e.OK && e.inColor() == color && e.used >= since {
+				keep = append(keep, e)
+			}
+		}
+		for _, e := range s.runs {
+			if e.inColor() == color && e.used >= since {
+				keep = append(keep, e)
+			}
+		}
+		rects := make([]image.Rectangle, len(keep))
+		n := need
+		for i, e := range keep {
+			rects[i] = image.Rect(int(e.X), int(e.Y), int(e.X)+int(e.W), int(e.Y)+int(e.H))
+			n += (int(e.W) + 1) * (int(e.H) + 1)
+		}
+		return keep, rects, n
+	}
+	keep, rects, all := collect(since)
 	// Shelves waste room: keep the atlas at most half full.
 	if grow {
 		a.Grow()
 	}
-	for (need*2 > a.W*a.H || size.X > a.W || size.Y > a.H) && a.Grow() {
+	for (all*2 > a.W*a.H || size.X > a.W || size.Y > a.H) && a.Grow() {
 	}
 	pos, ok := a.Repack(rects)
+	if !ok && since != s.frame {
+		// Too many to repack: those of this frame alone, as before.
+		since = s.frame
+		keep, rects, _ = collect(since)
+		pos, ok = a.Repack(rects)
+	}
+	if ok {
+		for k, e := range s.glyphs {
+			if e.OK && e.inColor() == color && e.used < since {
+				delete(s.glyphs, k)
+			}
+		}
+		for k, e := range s.runs {
+			if e.inColor() == color && e.used < since {
+				delete(s.runs, k)
+			}
+		}
+	}
 	if !ok {
 		a.Reset()
 		for k, e := range s.glyphs {
