@@ -11,7 +11,8 @@
     "github": "21stware/bowel"
   },
   "linux": {
-    "comment": "A desktop client for mihomo"
+    "comment": "A desktop client for mihomo",
+    "webview": false
   },
   "macos": {
     "icon": "assets/icon/AppIcon.icon",
