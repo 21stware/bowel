@@ -456,6 +456,10 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
         }
 
         override fun surfaceCreated(h: SurfaceHolder) {
+            // The view takes the keys from the start: else a remote's
+            // first arrow only gives it the focus, and is lost to the app
+            // (Bowel patch, Android TV).
+            if (!hasFocus()) requestFocus()
             native = MyGoNative.nativeWindow(h.surface)
             drawnOnSurface = false
             tellSurface(true)
@@ -986,6 +990,8 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
             KeyEvent.KEYCODE_MOVE_HOME to "Home", KeyEvent.KEYCODE_MOVE_END to "End", KeyEvent.KEYCODE_PAGE_UP to "PageUp",
             KeyEvent.KEYCODE_PAGE_DOWN to "PageDown", KeyEvent.KEYCODE_DPAD_LEFT to "ArrowLeft",
             KeyEvent.KEYCODE_DPAD_RIGHT to "ArrowRight", KeyEvent.KEYCODE_DPAD_UP to "ArrowUp", KeyEvent.KEYCODE_DPAD_DOWN to "ArrowDown",
+            // A TV remote's OK and a gamepad's A press what has focus.
+            KeyEvent.KEYCODE_DPAD_CENTER to "Enter", KeyEvent.KEYCODE_BUTTON_A to "Enter", KeyEvent.KEYCODE_NUMPAD_ENTER to "Enter",
         )
     }
 }
