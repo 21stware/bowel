@@ -22,10 +22,10 @@ const phoneWidth = 600
 
 // onPhone is whether the window is laid out at a phone's width, followed
 // where it is read in a binding.
-func onPhone() bool {
-	w := ui.Current().Size().Get().Width
-	return w > 0 && w < phoneWidth
-}
+func onPhone() bool { return phoneAt(ui.Current().Size().Get().Width) }
+
+// phoneAt is whether a window w wide is laid out at a phone's width.
+func phoneAt(w float32) bool { return w > 0 && w < phoneWidth }
 
 // phoneDef is a page registered with phonePage.
 type phoneDef struct {
@@ -79,6 +79,7 @@ var railTest bool
 
 // railShown reports whether the window has the rail: Android or a TV, at
 // 600 DIPs or more. Read in a binding, it follows the window's width.
-func railShown() bool {
-	return (onAndroid || onTV || railTest) && ui.Current().Size().Get().Width >= phoneWidth
-}
+func railShown() bool { return railAt(ui.Current().Size().Get().Width) }
+
+// railAt is whether a window w wide has the rail.
+func railAt(w float32) bool { return (onAndroid || onTV || railTest) && w >= phoneWidth }

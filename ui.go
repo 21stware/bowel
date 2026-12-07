@@ -595,8 +595,9 @@ func (u *UI) view() {
 
 // window is the window's tree in p's palette.
 func (u *UI) window(p *pal) {
+	c := ui.Current()
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
-		ui.DynamicOn(u.shell, func(sh string) {
+		ui.DynamicOn(func() string { return u.shellIn(c) }, func(sh string) {
 			switch sh {
 			case "phone":
 				// A phone's width: one column, tabs at the bottom (ui_phone_shell.go).
@@ -622,7 +623,7 @@ func (u *UI) window(p *pal) {
 		})
 		// At a phone's width the shell lays it over its pages, clear of the
 		// tabs (phoneView).
-		ui.Show(func() bool { return u.shell() != "phone" }, func() { skinDeco(p, "window") })
+		ui.Show(func() bool { return u.shellIn(c) != "phone" }, func() { skinDeco(p, "window") })
 		u.quitDialog(p)
 		u.lockDialog(p)
 		u.dropDialog(p)
@@ -639,18 +640,20 @@ func (u *UI) window(p *pal) {
 	})
 }
 
-// shell is which window the pages are in: "setup" for the first setup,
-// "phone" at a phone's width, "tv" a TV's own, "rail" the pages beside
-// the navigation rail, or "main" under the title bar.
-func (u *UI) shell() string {
+// shellIn is which window the pages of c's window are in: "setup" for the
+// first setup, "phone" at a phone's width, "tv" a TV's own, "rail" the
+// pages beside the navigation rail, or "main" under the title bar. It
+// takes the window rather than reading ui.Current, as lookIn does.
+func (u *UI) shellIn(c *ui.Context) string {
+	w := c.Size().Get().Width
 	switch {
 	case u.setup.on.Get():
 		return "setup"
-	case onPhone():
+	case phoneAt(w):
 		return "phone"
 	case tvNative():
 		return "tv"
-	case railShown():
+	case railAt(w):
 		return "rail"
 	}
 	return "main"
@@ -707,7 +710,7 @@ func (u *UI) shortcuts() {
 func (u *UI) escapes() {
 	c := ui.Current()
 	ui.DynamicOn(func() string {
-		switch sh := u.shell(); {
+		switch sh := u.shellIn(c); {
 		case sh == "setup":
 		case sh == "phone":
 			// Android's back is Escape: a page pushed goes back first, then
