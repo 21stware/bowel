@@ -312,10 +312,3 @@ var homeWindow = []string{"ui_activity.go", "ui_activity_filter.go", "ui_ana.go"
 
 // panelWindow is the files the menu bar's panel goes through.
 var panelWindow = []string{"ui_imported.go", "ui_rules.go", "ui_update.go"}
-
-func abs32(v float32) float32 {
-	if v < 0 {
-		return -v
-	}
-	return v
-}

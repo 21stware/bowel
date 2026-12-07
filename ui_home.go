@@ -405,6 +405,13 @@ func boxes(cols, rows []float32, w, h float32) map[string]ui.Rect {
 	return out
 }
 
+func abs32(f float32) float32 {
+	if f < 0 {
+		return -f
+	}
+	return f
+}
+
 // variant is the summary a squeezed cell shows, chosen from its size.
 func variant(r ui.Rect) string {
 	switch {
