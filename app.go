@@ -308,10 +308,11 @@ func newApp() (*App, error) {
 // environment and none of the app's, so there the files live inside the
 // core's directory, and what an earlier version kept beside it is moved
 // in once. A move that fails (a file in use) leaves the files where they
-// were, for the next start to try again.
+// were, for the next start to try again. On iOS the core runs in the VPN's
+// tunnel, which the app can't give an environment either (app_ios.go).
 func storeDir(data, name, goos string) string {
 	old := filepath.Join(data, name)
-	if goos != "windows" {
+	if goos != "windows" && goos != "ios" {
 		return old
 	}
 	dir := filepath.Join(data, "core", name)
