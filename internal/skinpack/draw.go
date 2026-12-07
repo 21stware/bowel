@@ -147,7 +147,7 @@ func (d *drawer) inArea(fn func()) {
 		fn()
 		return
 	}
-	d.pt.Transform(ui.Translation(d.ax, d.ay), 0, 0, fn)
+	d.pt.Transform(ui.Translation(d.ax, d.ay), fn)
 }
 
 // layerScale is a layer's k.
@@ -184,13 +184,12 @@ func (d *drawer) layerScale(v any) float32 {
 	return k
 }
 
-// TODO(mygo 1.0): ui.Transform is ui.Matrix in 1.0, whose zero value collapses the plane (ui.Transform{} was no transform): start from ui.Identity; p.Transform takes the origin as m.Around(x, y); 3D is an element's s.Pose(s.Transform{…}) or s.RotateX/s.RotateY/s.TranslateZ/s.Perspective
 // xf draws fn in a frame transformed by t, scaled sx, sy.
 func (d *drawer) xf(t ui.Matrix, sx, sy float32, fn func()) {
 	osx, osy := d.sx, d.sy
 	d.sx, d.sy = d.sx*sx, d.sy*sy
 	if d.pt != nil {
-		d.pt.Transform(t, 0, 0, fn)
+		d.pt.Transform(t, fn)
 	} else {
 		fn()
 	}
@@ -509,7 +508,7 @@ func (d *drawer) fillRect(r ui.Rect, c style.Color, radius float32) {
 // strokeRect strokes a rectangle, as fillRect fills one.
 func (d *drawer) strokeRect(r ui.Rect, c style.Color, radius, w float32) {
 	k := d.pixels()
-	d.inPixels(k, func() { d.pt.Stroke(scaleRect(r, k), c, radius*k, w*k) })
+	d.inPixels(k, func() { d.pt.Border(scaleRect(r, k), c, w*k, radius*k) })
 }
 
 // pixels is what lengths are multiplied by to draw in a canvas's pixels:

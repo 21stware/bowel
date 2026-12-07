@@ -530,7 +530,6 @@ func fixedColor(v any) (style.Color, error) {
 		if err != nil {
 			return style.Color{}, fmt.Errorf("%q: %v", s, err)
 		}
-		// TODO(mygo 1.0): .Alpha is not in 1.0: see docs/ui/migration.md
 		c = c.Alpha(a)
 	}
 	return c, nil
