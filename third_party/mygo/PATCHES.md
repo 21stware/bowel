@@ -20,6 +20,7 @@
 | cmd/mygo/config.go, ios.go (+ios_sign_test.go), packages/cli/index.d.ts, docs/configuration.md, docs/mobile/building.md（及 docs-zh） | 上游 egoist/mygo#2992 原样搬来：`ios.distribution` 可设 `unsigned`，真机构建不找描述文件、不签名，直接出 .ipa（app 和扩展都不签） | Bowel 的 CI 一直发未签名的 .ipa（原来是 `flutter build ios --no-codesign`），给用户自己签或侧载；mygo 原来真机构建一定先找描述文件，找不到就报错，CI 上没有 Oboo 的证书（iOS 移植，port-mobile-ios 会话加）。上游合并后去掉 |
 | ui/transition.go (+match_test.go `TestFlyInsideOneThatGlides`) | `slide` 之后 `carryFlights`：一个元素被布局挪走、靠 Position 过渡滑过去时，它里面正在飞的 Match 元素（Fly）把位移加进自己的 Position 轨道，从当前显示的位置接着飞 | 飞行中的元素按「静止位置 + 自己的偏移」画，不跟外层的滑动；外层在它飞到一半时又被挪走，它的静止位置立刻变了，会有一帧出现在窗口另一头。Bowel 上是主页格子快速连点（如 应用 展开 80 ms 内再点 地图）时分组名、出口跳 300 DIP（`TestSharedPiecesMonkey` 测出）。还没提上游 |
 
+| cmd/mygo/installscript.go (+installscript_test.go) | 生成的 install.sh 在 Linux 上先查 GTK：`ldconfig -p` 里 libgtk-4.so.1 指向的文件名带版本（libgtk-4.so.1.600.9 是 4.6.9），低于 4.14、或只有 GTK 3 没有 GTK 4 时不装，说这台是哪个 GTK、要升到哪些系统；看不出（没有 ldconfig、没有缓存、文件名不合规则）或一个 GTK 都没有（服务器）照装。在宿主机上跑 install.sh 的两个测试换成假 ldconfig，不再看跑测试那台机器的 GTK | 1.0 起 Linux 要 GTK 4.14（internal/linux 的 checkGTKVersion），老脚本在 Ubuntu 22.04（GTK 4.6.9）上照装、报成功，打开没窗口，只在 stderr 留一行。和 Bowel 更新器的检查（app_update_system.go）同一条线。还没提上游 |
 
 ## 还没搬过来的（0.11.1 副本里有，1.0 引擎上要重写）
 
