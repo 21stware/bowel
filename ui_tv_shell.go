@@ -426,6 +426,9 @@ func (u *UI) tvHeroNow(p *pal) tvHeroNow {
 	h := tvHeroNow{on: s.Takeover.On, busy: u.pending("takeover"), rid: u.phoneHeroRoute()}
 	h.word = u.phoneTakeoverState(p).word
 	h.headline, h.ex, h.ok, h.bad = u.heroHeadline(h.rid, false)
+	if h.on && !h.ok && !h.bad && u.route(h.rid).Node == "" && coreWaiting(s) {
+		h.headline = coreStateWord("starting")
+	}
 	if !h.on {
 		// Off, the card shows where traffic would go; only its state line
 		// says it is off, as on a phone.
@@ -808,6 +811,13 @@ func (u *UI) tvGroupCard(p *pal, rid string) {
 	})
 }
 
+// coreWaiting is whether s is from before the core said where its groups
+// go: while it starts, or, taking over, before it has started. A cold
+// start's first snapshots list every group with no node for a few seconds.
+func coreWaiting(s Snapshot) bool {
+	return s.Core.State == "starting" || s.Takeover.On && s.Core.State == "stopped"
+}
+
 // tvGroupExit is where group r leaves by, in words, its delay and the
 // delay's color.
 func (u *UI) tvGroupExit(p *pal, r RouteView) (exit, delay string, col style.Color) {
@@ -819,6 +829,9 @@ func (u *UI) tvGroupExit(p *pal, r RouteView) (exit, delay string, col style.Col
 		return i18n.T("直接连接", "Direct"), "", col
 	}
 	n, ok := u.node(r.Node)
+	if !ok && r.Node == "" && coreWaiting(u.snap.Get()) {
+		return coreStateWord("starting"), "", col
+	}
 	if !ok {
 		return i18n.T("没有可用节点", "No node available"), "", p.signal
 	}

@@ -528,3 +528,46 @@ func TestPhoneProviderTopTitleComesLaterTheSame(t *testing.T) {
 		t.Errorf("the first source at y %v under a title the page was made with, %v under one that came later", made, came)
 	}
 }
+
+// While the core starts, a TV has not been told where a group goes: the
+// first snapshots of a cold start list every group with no node. Its
+// cards and its hero say the core is starting, not 没有可用节点 or 直接连接,
+// which read as where the traffic goes.
+func TestTVSaysTheCoreStartsBeforeItsGroupsAreKnown(t *testing.T) {
+	asTV(t)
+	u := fixtureUI()
+	known := u.snap.Peek()
+	u.editSnap(func(s *Snapshot) {
+		s.Takeover.On, s.Core.State, s.Exit = true, "starting", nil
+		s.Routes = append([]RouteView(nil), s.Routes...)
+		for i := range s.Routes {
+			s.Routes[i].Node = ""
+		}
+	})
+	tt := ui.NewTester(u.view, 960, 540)
+	defer tt.Close()
+	tvSettle(tt)
+	// A group that goes by a node, and the hero, which shows 其他流量.
+	for _, r := range known.Routes {
+		if r.Direct || r.Reject {
+			continue
+		}
+		for _, w := range []string{"没有可用节点", "直接连接"} {
+			if slices.Contains(tt.Texts(), r.Name+" · "+w) {
+				t.Errorf("the core starting, the TV says %s · %s", r.Name, w)
+			}
+		}
+	}
+	if n := len(slices.DeleteFunc(tt.Texts(), func(s string) bool { return s != "直接连接" })); n > 1 { // 直连's card alone
+		t.Errorf("the core starting, 直接连接 %d times: %q", n, tt.Texts())
+	}
+	if !hasTextPart(tt, "正在启动") {
+		t.Errorf("the core starting, the TV does not say so: %q", tt.Texts())
+	}
+	u.editSnap(func(s *Snapshot) { s.Core.State, s.Exit, s.Routes = "running", known.Exit, known.Routes })
+	tvSettle(tt)
+	if !hasTextPart(tt, "香港 03 IPLC") || hasTextPart(tt, "没有可用节点") {
+		t.Errorf("the core running, the TV says %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
