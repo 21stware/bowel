@@ -346,3 +346,35 @@ func TestTVChoiceSaysTheValueNow(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// A group's ↑ and ↓ on a TV are named after the group as it is called
+// now: they kept the name it had when its row was made.
+func TestTVMovesAreNamedAfterTheGroupNow(t *testing.T) {
+	u, tt := tvFullFixture(t, "home", func(u *UI) {
+		u.openGroup("ai")
+		u.home.x.Set("routes")
+	})
+	defer tt.Close()
+	if _, ok := tt.AccessNamed("上移 流媒体"); !ok {
+		t.Fatalf("no 上移 流媒体: %q", tt.Texts())
+	}
+	u.editSnap(func(s *Snapshot) {
+		for i := range s.Routes {
+			if s.Routes[i].ID == "media" {
+				s.Routes[i].Name = "影音"
+			}
+		}
+	})
+	tt.Frame()
+	tt.Advance(time.Second)
+	if !tt.HasText("影音") {
+		t.Fatalf("the row did not take the new name: %q", tt.Texts())
+	}
+	if _, ok := tt.AccessNamed("上移 影音"); !ok {
+		t.Errorf("renamed 影音, its ↑ is not named after it")
+	}
+	if _, ok := tt.AccessNamed("上移 流媒体"); ok {
+		t.Errorf("renamed 影音, its ↑ still says 流媒体")
+	}
+	noUntracked(t, tt)
+}

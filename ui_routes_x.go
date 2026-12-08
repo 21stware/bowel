@@ -303,8 +303,13 @@ func (u *UI) narrowRow(p *pal, rid string, sel func() string) {
 	ui.Row().Key("tv:"+rid).Style(style.Gap(4), style.Padding(0, 8, 0, 0), style.Align(style.Center)).Children(func() {
 		u.narrowEntry(p, rid, sel).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		// A phone's ↑ and ↓ (routesPhoneRow): 其他流量 stays last.
-		order := func() string { return strings.Join(u.shownSettings().Routing.GroupOrder(), "\x00") }
-		ui.DynamicOn(order, func(string) {
+		// Made for the order and for the group's name, which each is
+		// called by.
+		type moves struct{ order, name string }
+		now := func() moves {
+			return moves{strings.Join(u.shownSettings().Routing.GroupOrder(), "\x00"), u.listedRoute(rid).Name}
+		}
+		ui.DynamicOn(now, func(m moves) {
 			order := u.settingsNow().Routing.GroupOrder()
 			at := slices.Index(order, rid)
 			var up, down func()
@@ -314,7 +319,7 @@ func (u *UI) narrowRow(p *pal, rid string, sel func() string) {
 			if at >= 0 && at < len(order)-1 && routes.Movable(order[at+1]) {
 				down = func() { u.routesPhoneMoveTo(rid, order[at+1]) }
 			}
-			u.tvMoves(p, "group:"+rid, ui.Untrack(func() RouteView { return u.listedRoute(rid) }).Name, up, down)
+			u.tvMoves(p, "group:"+rid, m.name, up, down)
 		})
 	})
 }
