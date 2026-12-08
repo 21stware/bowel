@@ -419,20 +419,24 @@ func (u *UI) provPhoneActions(p *pal, pv ProviderView, busy bool, more *ui.Signa
 
 // provPhoneMeta 是更新于几时，和订阅的自动更新间隔（面板里选）。
 func (u *UI) provPhoneMeta(p *pal, pv ProviderView, busy bool) {
-	var meta string
-	switch {
-	case busy:
-		meta = i18n.T("正在更新…", "Updating…")
-	case pv.Kind == "subscription" || !pv.UpdatedAt.IsZero():
-		meta = i18n.T("更新于 ", "Updated ") + ago(pv.UpdatedAt)
-	}
-	if us := pv.Usage; us == nil || us.Total <= 0 && us.Expire <= 0 {
-		if meta != "" {
-			meta += " · "
+	// A binding: how long ago goes on counting (agoNow).
+	meta := func() string {
+		var meta string
+		switch {
+		case busy:
+			meta = i18n.T("正在更新…", "Updating…")
+		case pv.Kind == "subscription" || !pv.UpdatedAt.IsZero():
+			meta = i18n.T("更新于 ", "Updated ") + agoNow(pv.UpdatedAt)
 		}
-		meta += i18n.T("不限流量 · 不过期", "Unlimited · never expires")
+		if us := pv.Usage; us == nil || us.Total <= 0 && us.Expire <= 0 {
+			if meta != "" {
+				meta += " · "
+			}
+			meta += i18n.T("不限流量 · 不过期", "Unlimited · never expires")
+		}
+		return meta
 	}
-	if meta != "" {
+	if ui.Untrack(meta) != "" {
 		shimmer(ui.Text(meta).Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true)), busy, p)
 	}
 	if pv.Kind != "subscription" {

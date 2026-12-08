@@ -272,3 +272,49 @@ func TestPhoneProviderTestTargetsAreNow(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// How long ago a source was updated goes on counting on a phone's page of
+// it, as on the desktop (TestAgoFollowsTheClock).
+func TestPhoneProviderAgoFollowsTheClock(t *testing.T) {
+	defer func(now func() time.Time) { uiNow = now }(uiNow)
+	clear(phoneSheets)
+	u := providersUIFixture(t)
+	tt := ui.NewTester(u.view, phoneW, phoneH)
+	defer tt.Close()
+	phoneSettle(tt)
+	if err := tt.Click(u.snap.Peek().Providers[0].Name); err != nil {
+		t.Fatal(err)
+	}
+	phoneSettle(tt)
+	if !hasPart(tt, "更新于 10 分钟前") {
+		t.Fatalf("no 更新于 10 分钟前 in %q", tt.Texts())
+	}
+	later := uiNow().Add(5 * time.Minute)
+	uiNow = func() time.Time { return later }
+	tt.Advance(time.Minute)
+	if hasPart(tt, "更新于 10 分钟前") || !hasPart(tt, "更新于 15 分钟前") {
+		t.Errorf("five minutes on: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
+
+// The same on a TV's 管理提供商.
+func TestTVProviderAgoFollowsTheClock(t *testing.T) {
+	defer func(now func() time.Time) { uiNow = now }(uiNow)
+	asTV(t)
+	u := providersUIFixture(t)
+	u.page.Set("providers")
+	tt := ui.NewTester(u.view, 960, 540)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	if !hasPart(tt, "10 分钟前更新") {
+		t.Fatalf("no 10 分钟前更新 in %q", tt.Texts())
+	}
+	later := uiNow().Add(5 * time.Minute)
+	uiNow = func() time.Time { return later }
+	tt.Advance(time.Minute)
+	if hasPart(tt, "10 分钟前更新") || !hasPart(tt, "15 分钟前更新") {
+		t.Errorf("five minutes on: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}

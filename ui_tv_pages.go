@@ -181,6 +181,7 @@ func (u *UI) tvProviderRow(p *pal, pv *ui.Store[ProviderView]) {
 		}
 		say := fmt.Sprintf(i18n.T("%d 个节点", "%d nodes"), v.Nodes)
 		if !v.UpdatedAt.IsZero() {
+			agoTick.Get() // how long ago goes on counting
 			say += " · " + fmt.Sprintf(i18n.T("%s更新", "updated %s"), tvAgo(v.UpdatedAt))
 		}
 		return say, p.mute
@@ -199,7 +200,7 @@ func (u *UI) tvProviderRow(p *pal, pv *ui.Store[ProviderView]) {
 
 // tvAgo is how long ago t was, in a word: 刚刚, 5 分钟前, 3 小时前, 2 天前.
 func tvAgo(t time.Time) string {
-	d := time.Since(t)
+	d := uiNow().Sub(t)
 	switch {
 	case d < time.Minute:
 		return i18n.T("刚刚", "just now")
