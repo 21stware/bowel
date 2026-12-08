@@ -306,22 +306,23 @@ func (u *UI) takeoverCompact(p *pal, v string) {
 		}
 		return i18n.T("未接管", "Not taken over")
 	}
-	// What it is shared with is as it was when the board made the cell.
-	t := u.snap.Peek().Takeover
-	var more []string
-	if t.Lan {
-		more = append(more, lanWord())
+	// Who it is shared with, as it changes wherever it is turned.
+	sub := func() string {
+		var more []string
+		if u.snap.Get().Takeover.Lan {
+			more = append(more, lanWord())
+		}
+		if gatewaySupported() && u.gatewayShownOn() {
+			more = append(more, gatewayWord())
+		}
+		if len(more) == 0 {
+			return ""
+		}
+		return i18n.T("共享给 ", "Shared with ") + strings.Join(more, " · ")
 	}
-	if gatewaySupported() && ui.Untrack(u.gatewayShownOn) {
-		more = append(more, gatewayWord())
-	}
-	sub := ""
-	if len(more) > 0 {
-		sub = i18n.T("共享给 ", "Shared with ") + strings.Join(more, " · ")
-	}
-	u.compact(p, v, "takeover", takeoverWord(), func(size float32) {
+	u.compactWith(p, v, "takeover", takeoverWord(), nil, func(size float32) {
 		disp(ui.Text(word), p).Style(style.FontSize(size), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
-	}, sub, nil)
+	}, nil, sub, nil)
 }
 
 // takeoverExpanded is the cell open, one page: the ways as cards with

@@ -95,9 +95,10 @@ func (u *UI) bandwidthDialog(p *pal, rid string) {
 						shown := ui.Untrack(func() string { return u.nodeDisplay(name) })
 						ui.Box().Style(s.Width(22), s.NoShrink(true)).Children(func() { flagBadge(p, nodeFlag(n), 12) })
 						ui.Text(shown).Style(s.FontSize(13), s.FontWeight(600), s.TextColor(p.ink), s.MaxLines(1), s.Ellipsis("…"), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
-						if name == r.Node {
+						// The group's node now: it may move while the dialog is open.
+						ui.Show(func() bool { return u.route(rid).Node == name }, func() {
 							ui.Text(i18n.T("当前", "Current")).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
-						}
+						})
 					})
 				}
 			})

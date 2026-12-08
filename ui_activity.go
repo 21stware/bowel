@@ -1013,6 +1013,13 @@ func (u *UI) actCells(p *pal, cn Conn, devs func() map[string]string) {
 		num(9, i18n.T("失败", "Failed"), p.signal)
 	case cn.Status == "blocked":
 		num(9, i18n.T("已拦截", "Blocked"), p.warn)
+	case cn.End.IsZero():
+		// Counting, at each reading of the connections: an idle one is the
+		// same row from one to the next, which isn't made again.
+		actCell(ui.Text(func() string {
+			u.act.conns.Get()
+			return actFmtDur(actDuration(cn, uiNow()))
+		}).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(ink2), style.NoWrap(true), style.TextAlign(style.End)), 9)
 	default:
 		num(9, actFmtDur(actDuration(cn, uiNow())), ink2)
 	}
@@ -1108,23 +1115,40 @@ func (u *UI) actDetail(p *pal, cn Conn, devs func() map[string]string) {
 					if cn.Payload != "" {
 						rule += "," + cn.Payload
 					}
-					_, mine := u.ruleOf(cn)
+					// Whose the rule is and where it lives, as the rules are
+					// now: the detail of a connection that has ended stays
+					// open over rules taken out and moved.
+					type ruleAt struct {
+						mine       bool
+						group, svc string
+						ok         bool
+					}
+					at := func() ruleAt {
+						u.shownSettings() // what ruleOf and ruleHome read once
+						u.imported()
+						_, mine := u.ruleOf(cn)
+						group, svc, ok := u.ruleHome(cn)
+						return ruleAt{mine, group, svc, ok}
+					}
 					pair(i18n.T("规则", "Rule"), func() {
 						ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 							ui.Text(rule).Style(style.Font(actMono), style.FontSize(11.5), style.TextColor(p.ink), style.Shrink(1), style.MinWidth(0))
-							if mine {
-								mineTag(p)
-							}
-							if group, svc, ok := u.ruleHome(cn); ok {
+							ui.DynamicOn(at, func(r ruleAt) {
+								if r.mine {
+									mineTag(p)
+								}
+								if !r.ok {
+									return
+								}
 								ui.ButtonBase().Key("see-rule").Style(style.NoShrink(true)).OnClick(func() {
-									u.openRoutes(group, svc)
+									u.openRoutes(r.group, r.svc)
 									if phone { // the sheet is the activity page's, which goes
 										a.open.Set("")
 									}
 								}).Children(func() {
 									ui.Text(i18n.T("查看", "View")).Style(style.FontSize(11.5), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true))
 								})
-							}
+							})
 						})
 					})
 					pair(i18n.T("链路", "Chain"), func() { u.actChain(p, cn) })

@@ -125,10 +125,10 @@ func (u *UI) androidSettings(p *pal, _ settings.Settings) {
 	bootOn := func() bool { return !u.shownSettings().NoBootStart }
 	hidden := func() bool { return u.shownSettings().HideFromRecents }
 	u.optSwitch(p, "bootvpn", i18n.T("开机后恢复 VPN", "Restore the VPN after a restart"),
-		i18n.T("关机前开着，开机后自动连上", "On before the phone turned off: on again after it starts"), ui.Untrack(bootOn),
+		i18n.T("关机前开着，开机后自动连上", "On before the phone turned off: on again after it starts"), bootOn,
 		func(s *settings.Settings, on bool) { s.NoBootStart = !on })
 	u.optSwitch(p, "recents", i18n.T("在最近任务中隐藏", "Hide from recent apps"),
-		i18n.T("切换 App 时看不到 Bowel", "Bowel doesn't show when switching apps"), ui.Untrack(hidden),
+		i18n.T("切换 App 时看不到 Bowel", "Bowel doesn't show when switching apps"), hidden,
 		func(s *settings.Settings, on bool) { s.HideFromRecents = on })
 
 	desc := i18n.T("这些 App 的流量不经过 Bowel 的 VPN，直接上网", "These apps go online directly, outside Bowel's VPN")

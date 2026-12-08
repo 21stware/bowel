@@ -23,6 +23,7 @@ import (
 	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
+	"github.com/oboo/moho/internal/speed"
 )
 
 // hasPart reports whether any text drawn contains s.
@@ -86,6 +87,125 @@ func TestCompactTrafficTodayFollowsTick(t *testing.T) {
 		}
 	}
 	noUntracked(t, tt)
+}
+
+// TestCompactTakeoverSharedFollows: squeezed to a strip beside an open
+// cell, 接管 says who it is shared with as sharing with the LAN is turned
+// on and off elsewhere (the settings, the tray, an agent).
+func TestCompactTakeoverSharedFollows(t *testing.T) {
+	u := fixtureUI()
+	u.editSnap(func(s *Snapshot) { s.Takeover.Lan = false })
+	u.home.x.Set("map")
+	tt := ui.NewTester(u.view, 1280, 800)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	want := "共享给 " + lanWord()
+	if hasPart(tt, want) {
+		t.Fatalf("the LAN off, and %q shows: %q", want, tt.Texts())
+	}
+	for _, on := range []bool{true, false, true} {
+		u.editSnap(func(s *Snapshot) { s.Takeover.Lan = on })
+		tt.Advance(time.Second)
+		if hasPart(tt, want) != on {
+			t.Errorf("sharing with the LAN is %v, and %q shows %v: %q", on, want, !on, tt.Texts())
+		}
+	}
+	noUntracked(t, tt)
+}
+
+// TestBandwidthCurrentFollows: 测下载's dialog, left open while the group
+// moves to another node (自动最快 picking again), marks 当前 on the node
+// it moved to.
+func TestBandwidthCurrentFollows(t *testing.T) {
+	u := fixtureUI()
+	tt := ui.NewTester(u.view, 1060, 1000)
+	defer tt.Close()
+	u.home.x.Set("routes")
+	u.home.sub.Set("media")
+	tt.Advance(2 * time.Second)
+	nodes := u.snap.Peek().Nodes
+	plan := []string{nodes[0].Name, nodes[1].Name, nodes[5].Name}
+	u.home.bwPlan = bandwidthPlan{Nodes: plan, MaxBytes: 3 * speed.DownloadCap, Cap: speed.DownloadCap, URL: "https://speed.cloudflare.com/__down?bytes=50000000"}
+	u.home.bwOpen.Set(true)
+	tt.Advance(time.Second)
+	// current is the plan's node whose row has 当前 beside it.
+	current := func() string {
+		cur, ok := tt.Find("当前")
+		if !ok {
+			return ""
+		}
+		for _, name := range plan {
+			if r, ok := tt.Find(u.nodeDisplay(name)); ok && r.Y < cur.Y+cur.H && cur.Y < r.Y+r.H {
+				return name
+			}
+		}
+		return ""
+	}
+	for _, to := range []string{plan[2], plan[0], plan[1]} {
+		u.editSnap(func(s *Snapshot) {
+			for i := range s.Routes {
+				if s.Routes[i].ID == "media" {
+					s.Routes[i].Node = to
+				}
+			}
+		})
+		tt.Advance(time.Second)
+		if got := current(); got != to {
+			t.Errorf("the group on %q, 当前 beside %q", to, got)
+		}
+	}
+	noUntracked(t, tt)
+}
+
+// TestDetailRuleFollowsTheRules: a connection's detail left open says
+// 你的规则, and offers 查看, for as long as the rule it matched is among
+// the user's: taken out (让它走… › 删除这条规则), both go.
+func TestDetailRuleFollowsTheRules(t *testing.T) {
+	u := actUI(t)
+	mine := []routes.UserRule{{Kind: routes.KindSuffix, Value: "anthropic.com", Route: "ai"}}
+	u.editSnap(func(s *Snapshot) { s.Settings.Rules = mine })
+	tt := ui.NewTester(u.view, 1060, 760)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	if err := tt.Click("api.anthropic.com:443"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	for i, rules := range [][]routes.UserRule{mine, nil, mine} {
+		u.editSnap(func(s *Snapshot) { s.Settings.Rules = rules })
+		tt.Advance(time.Second)
+		if got := tt.HasText("你的规则"); got != (rules != nil) {
+			t.Errorf("step %d: %d rules of the user's, and 你的规则 shows %v", i, len(rules), got)
+		}
+	}
+	noUntracked(t, tt)
+}
+
+// TestHeroPolicyFollowsImported: 主控 open as a config's routing ends (its
+// source failing, an agent turning it off) goes back from the config's
+// group to the group's own strategy.
+func TestHeroPolicyFollowsImported(t *testing.T) {
+	u := importedFixture(t)
+	im, routesIn := u.snap.Peek().Imported, u.snap.Peek().Routes
+	own := fixtureUI().snap.Peek().Routes
+	u.home.x.Set("hero")
+	tt := ui.NewTester(u.view, 1060, 760)
+	defer tt.Close()
+	tt.Advance(2 * time.Second)
+	note := "来自导入的配置"
+	if !hasPart(tt, note) {
+		t.Fatalf("under a config's routing, 主控 lacks %q: %q", note, tt.Texts())
+	}
+	u.editSnap(func(s *Snapshot) { s.Imported, s.Routes = nil, own })
+	tt.Advance(2 * time.Second)
+	if hasPart(tt, note) {
+		t.Errorf("the config's routing over, 主控 still says %q", note)
+	}
+	u.editSnap(func(s *Snapshot) { s.Imported, s.Routes = im, routesIn })
+	tt.Advance(2 * time.Second)
+	if !hasPart(tt, note) {
+		t.Errorf("the config's routing back, 主控 lacks %q: %q", note, tt.Texts())
+	}
 }
 
 // settingsOn is the settings window on section, 760×1100.
@@ -407,6 +527,52 @@ func TestRefusedSwitchGoesBack(t *testing.T) {
 			t.Error("neither is on, and the switch says both are")
 		}
 	})
+}
+
+// TestPanelTakeoverGoesBack: the tray panel's 接管, turned and refused (the
+// system's prompt cancelled, the core not starting), goes back to what
+// holds, as the hero's does.
+func TestPanelTakeoverGoesBack(t *testing.T) {
+	u := fixtureUI()
+	was := u.snap.Peek().Takeover.On
+	tt := ui.NewTester(u.panelView, 320, 640)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	if sw := turn(t, tt, "接管"); sw.Checked == was {
+		t.Fatal("the click did not turn the switch")
+	}
+	u.editSnap(func(s *Snapshot) { s.Pending = []string{} })
+	tt.Advance(time.Second)
+	if sw, _ := tt.AccessByRole(ui.RoleSwitch, "接管"); sw.Checked != was {
+		t.Errorf("takeover is %v, and the panel's switch says %v", was, sw.Checked)
+	}
+	noUntracked(t, tt)
+}
+
+// TestIdleConnectionGoesOnCounting: an open connection nothing moves
+// through, the same from one reading of the connections to the next, goes
+// on counting how long it has been open.
+func TestIdleConnectionGoesOnCounting(t *testing.T) {
+	defer func(now func() time.Time) { uiNow = now }(uiNow)
+	base := time.Now()
+	uiNow = func() time.Time { return base }
+	u := fixtureUI()
+	u.page.Set("activity")
+	idle := []Conn{{ID: "idle", App: "Slack", Host: "wss-primary.slack.com", Port: 443, Route: "default", Status: "active", Start: base.Add(-12 * time.Second)}}
+	u.act.apply(idle, nil)
+	tt := ui.NewTester(u.view, 1060, 760)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	if !tt.HasExactText("12s") {
+		t.Fatalf("no 12s among %q", tt.Texts())
+	}
+	uiNow = func() time.Time { return base.Add(10 * time.Second) }
+	u.act.apply(slices.Clone(idle), nil)
+	tt.Advance(time.Second)
+	if !tt.HasExactText("22s") {
+		t.Errorf("ten seconds on, the connection's time is not 22s: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
 }
 
 // TestAgoFollowsTheClock: 「更新于 10 分钟前」 on a page left open goes on

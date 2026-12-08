@@ -101,8 +101,6 @@ func (u *UI) panelView() {
 // panelHead: the state, the mode when it is not the usual one, and the
 // one switch.
 func (u *UI) panelHead(p *pal) {
-	on := ui.NewSignal(u.snap.Peek().Takeover.On)
-	ui.Watch(func() bool { return u.snap.Get().Takeover.On }, func(v, _ bool) { on.Set(v) })
 	ui.Row().Style(style.Padding(14, 16, 12, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
 		ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(4)), style.Background(func() style.Color { return u.stateColor(p) }))
 		word := func() string {
@@ -126,10 +124,8 @@ func (u *UI) panelHead(p *pal) {
 			ui.Text(func() string { return "· " + panelModeName(mode()) }).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.mute))
 		})
 		ui.Spacer()
-		bigToggle(p, on).Key("takeover").Label(i18n.T("接管", "Takeover")).Disabled(func() bool { return u.pending("takeover") }).OnChange(func() {
-			v := on.Peek()
-			u.do(func() error { return u.app.setTakeover(v) })
-		})
+		// The hero's switch: turned and refused, it goes back to what holds.
+		u.takeoverSwitch(p, bigToggle).Key("takeover")
 	})
 }
 

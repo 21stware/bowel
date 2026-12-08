@@ -953,8 +953,14 @@ func (u *UI) heroExpanded(p *pal, w float32) {
 	})
 	heroExit = heroExitAt{} // nothing scrolls it away into a bar here
 	ui.Column().Key("hero-nodes").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
-		ui.DynamicOn(func() string { return u.heroRouteFor(false) }, func(rid string) {
-			u.groupPolicyTab(p, ui.Untrack(func() RouteView { return u.route(rid) }), w)
+		// Made again for another group, and as a config's routing starts
+		// or ends: groupPolicyTab is the config's group or the group's own.
+		type shown struct {
+			rid      string
+			imported bool
+		}
+		ui.DynamicOn(func() shown { return shown{u.heroRouteFor(false), u.imported()} }, func(k shown) {
+			u.groupPolicyTab(p, ui.Untrack(func() RouteView { return u.route(k.rid) }), w)
 		})
 	})
 }
