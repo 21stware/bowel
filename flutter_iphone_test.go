@@ -1,0 +1,135 @@
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+
+	"github.com/oboo/moho/internal/core"
+	"github.com/oboo/moho/internal/geodata"
+	"github.com/oboo/moho/internal/settings"
+)
+
+// flutterIPhone is an iPhone the Flutter app ran on: its App Group's
+// folder, which is this app's data folder too, with everything at its
+// root (the bridge's folder and the tunnel's core's home were the same),
+// and the app's own Application Support with a gallery skin.
+func flutterIPhone(t *testing.T) (group, appSupport string) {
+	t.Helper()
+	group, appSupport = t.TempDir(), t.TempDir()
+	for name, body := range map[string]string{
+		"settings.json":        `{"language":"zh-Hant","systemProxy":true}`,
+		"providers/index.json": `[]`,
+		"stats.json":           `{}`,
+		"cache.db":             "chosen nodes",
+		geodata.SiteFile:       "site",
+		geodata.IPFile:         "ip",
+		filepath.Join(core.TsnetStateDir, "tailscaled"): "node key",
+		"config.yaml": "mixed-port: 7890",
+		"c.sock":      "",
+		"tun.fd":      "7",
+	} {
+		p := filepath.Join(group, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pack := filepath.Join(appSupport, "skins", "blueprint")
+	if err := os.MkdirAll(pack, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(pack, "skin.json"), []byte(`{}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return group, appSupport
+}
+
+// The Flutter app's data on an iPhone comes over: the core's files (each
+// group's chosen node, the rule data, a Tailscale node's state) go from
+// the App Group's root into core/, where this app's tunnel has its home;
+// what the bridge left for its own core goes; the gallery's skins come
+// from the app's own Application Support; and the choices it kept in
+// UserDefaults (the look, 断线后自动接管) go into the settings, beside what
+// the settings file already says.
+func TestMoveFlutterIOS(t *testing.T) {
+	group, appSupport := flutterIPhone(t)
+	prefs := map[string]string{"appearance": "dark", "skin": "blueprint", "accent": "#FF6A3D", "borders": "twisted", "skinStill": "1", "vpnOnDemand": "1", "setupDone": "1"}
+	took, err := moveFlutterIOS(group, appSupport, prefs)
+	if err != nil || !took {
+		t.Fatalf("took %v, %v", took, err)
+	}
+	for name, want := range map[string]string{
+		"cache.db": "chosen nodes", geodata.SiteFile: "site", geodata.IPFile: "ip", filepath.Join(core.TsnetStateDir, "tailscaled"): "node key",
+	} {
+		if b, err := os.ReadFile(filepath.Join(group, "core", name)); err != nil || string(b) != want {
+			t.Errorf("core/%s: %q, %v", name, b, err)
+		}
+		if exists(filepath.Join(group, name)) {
+			t.Errorf("%s is still at the group's root", name)
+		}
+	}
+	for _, name := range []string{"config.yaml", "c.sock", "tun.fd"} {
+		if exists(filepath.Join(group, name)) {
+			t.Errorf("the bridge's %s is still there", name)
+		}
+	}
+	for _, name := range []string{"settings.json", "providers/index.json", "stats.json"} {
+		if !exists(filepath.Join(group, name)) {
+			t.Errorf("%s, read where it is, is gone", name)
+		}
+	}
+	if !exists(filepath.Join(group, "skins", "blueprint", "skin.json")) || exists(filepath.Join(appSupport, "skins")) {
+		t.Errorf("the gallery's skin did not come over")
+	}
+	st, err := settings.Open(group)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := st.Get()
+	if s.Appearance != "dark" || s.Skin != "blueprint" || s.Accent != "#FF6A3D" || s.Borders != "twisted" || !s.SkinStill {
+		t.Errorf("the look: appearance %q skin %q accent %q borders %q still %v", s.Appearance, s.Skin, s.Accent, s.Borders, s.SkinStill)
+	}
+	if !s.VPNOnDemand {
+		t.Errorf("断线后自动接管 did not come over")
+	}
+	if s.Language != "zh-Hant" {
+		t.Errorf("the settings file's own language is %q", s.Language)
+	}
+
+	// Again, the choices taken and forgotten: nothing to take, nothing lost.
+	if took, err := moveFlutterIOS(group, appSupport, nil); err != nil || took {
+		t.Errorf("a second run: took %v, %v", took, err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(group, "core", "cache.db")); string(b) != "chosen nodes" {
+		t.Errorf("core/cache.db after a second run: %q", b)
+	}
+}
+
+// What this app's core made first stays its own: the Flutter app's file is
+// left at the root, not written over it.
+func TestMoveFlutterIOSKeepsThisAppsOwn(t *testing.T) {
+	group, appSupport := flutterIPhone(t)
+	if err := os.MkdirAll(filepath.Join(group, "core"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(group, "core", "cache.db"), []byte("this app's"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := moveFlutterIOS(group, appSupport, nil); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(group, "core", "cache.db")); string(b) != "this app's" {
+		t.Errorf("core/cache.db: %q", b)
+	}
+	// A new install has nothing of the Flutter app's: nothing happens.
+	fresh := t.TempDir()
+	if took, err := moveFlutterIOS(fresh, t.TempDir(), nil); err != nil || took {
+		t.Errorf("a new install: took %v, %v", took, err)
+	}
+	if exists(filepath.Join(fresh, "settings.json")) {
+		t.Errorf("a new install got a settings file from the move")
+	}
+}

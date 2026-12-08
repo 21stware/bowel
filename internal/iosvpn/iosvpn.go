@@ -22,8 +22,11 @@ type VPN interface {
 	// Start saves the VPN's configuration in the system's settings, which
 	// asks the user the first time, and starts the tunnel. It returns once
 	// the system has the tunnel starting: OnStatus says when it is up.
-	Start(ctx context.Context) error
-	// Stop stops the tunnel.
+	// With onDemand the system brings the tunnel back by itself when the
+	// network returns or changes (断线后自动接管), until Stop.
+	Start(ctx context.Context, onDemand bool) error
+	// Stop stops the tunnel, for good: it takes the on-demand rule away
+	// first, or the system would connect it straight back.
 	Stop(ctx context.Context) error
 	// Status is the tunnel's status now: "off", "connecting", "on" or
 	// "disconnecting"; "off" too while no configuration is saved.
@@ -31,4 +34,10 @@ type VPN interface {
 	// OnStatus calls f with each change of the tunnel's status, with why it
 	// went off when it did by itself (reason, "" otherwise).
 	OnStatus(f func(status, reason string)) io.Closer
+	// FlutterPrefs is the choices the Flutter app kept in the app's
+	// UserDefaults (bowel.prefs: the look, 断线后自动接管), a JSON object of
+	// strings; "" when it kept none, or they were forgotten.
+	FlutterPrefs() string
+	// ForgetFlutterPrefs removes them, once the settings have them.
+	ForgetFlutterPrefs()
 }

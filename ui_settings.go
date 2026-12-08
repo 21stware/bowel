@@ -1599,6 +1599,12 @@ func (u *UI) tunSection(p *pal, _ settings.Settings) {
 	sectionNote(p, func() string {
 		return u.homeTab("在「主控」页的接管里选用", "Picked under Takeover on the Control page", "在「代理」页的接管里选用", "Picked under Takeover on the Proxy page")
 	})
+	if onIOS {
+		// The system's own on-demand rule for the VPN, as the Flutter app
+		// had it: set as the tunnel starts (iosvpn.VPN.Start).
+		u.optSwitch(p, "ondemand", i18n.T("断线后自动接管", "Reconnect automatically"), i18n.T("网络恢复或切换后自动重连，下次开启 VPN 时生效", "Reconnects when the network returns or changes; applies the next time the VPN turns on"),
+			func() bool { return u.shownSettings().VPNOnDemand }, func(s *settings.Settings, on bool) { s.VPNOnDemand = on })
+	}
 	// A phone's system has no system proxy, and its VPN names the device
 	// (Android's VpnService, iOS's packet tunnel): neither row is there.
 	if !mobileRows {

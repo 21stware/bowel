@@ -318,3 +318,34 @@ func TestIOSOffersNoPort(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// 断线后自动接管 is a row of TUN's settings on iOS, as it was a row of the
+// Flutter app's settings: its switch is the setting the tunnel is started
+// with. No other system has it.
+func TestIOSOnDemandRow(t *testing.T) {
+	row := func() (*UI, *ui.Tester) {
+		u := snapUI()
+		tt := ui.NewTesterWith(u.settingsView, 760, 2000, ui.TesterOptions{})
+		tt.Advance(time.Second)
+		if err := sideClick(tt, "TUN"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		return u, tt
+	}
+	if _, tt := row(); tt.HasText("断线后自动接管") {
+		t.Errorf("a computer has 断线后自动接管")
+	}
+	asIOS(t)
+	u, tt := row()
+	sw, ok := tt.AccessByRole(ui.RoleSwitch, "断线后自动接管")
+	if !ok || sw.Checked {
+		t.Fatalf("the switch: %+v, %v: %q", sw, ok, tt.Texts())
+	}
+	tt.ClickAt(ui.Point{X: sw.Bounds.X + sw.Bounds.W/2, Y: sw.Bounds.Y + sw.Bounds.H/2})
+	tt.Frame()
+	if !u.shownSettings().VPNOnDemand {
+		t.Errorf("the switch did not turn the setting on")
+	}
+	noUntracked(t, tt)
+}

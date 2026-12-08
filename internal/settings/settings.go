@@ -138,6 +138,11 @@ type Settings struct {
 	NoBootStart     bool     `json:"noBootStart,omitempty"`
 	NoNotifySpeed   bool     `json:"noNotifySpeed,omitempty"`
 
+	// iOS. VPNOnDemand has the system bring the VPN back by itself when the
+	// network returns or changes (断线后自动接管), from the next time the
+	// VPN is turned on.
+	VPNOnDemand bool `json:"vpnOnDemand,omitempty"`
+
 	// The core's options, the 设置 window's; their keys sit at this level.
 	core.Options
 }
@@ -416,6 +421,7 @@ func (s *Settings) takeMachine(from Settings) {
 	// This phone's apps and its own choices.
 	s.VPNExcluded, s.HideFromRecents, s.NoBootStart = from.VPNExcluded, from.HideFromRecents, from.NoBootStart
 	s.NoNotifySpeed = from.NoNotifySpeed
+	s.VPNOnDemand = from.VPNOnDemand
 }
 
 // Portable is s as it is exported: the settings of the machine are the

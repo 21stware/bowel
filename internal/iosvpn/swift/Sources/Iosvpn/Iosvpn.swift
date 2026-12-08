@@ -8,6 +8,10 @@ import NetworkExtension
 /// The App Group the app and the extension share (their entitlements).
 let groupID = "group.com.oboo.bowel"
 
+/// Where the Flutter app kept its choices, in the app's own UserDefaults
+/// (mobile/flutter/ios/Runner/ShellController.swift).
+let flutterPrefsKey = "bowel.prefs"
+
 func makeVPN() throws -> any VPN { TunnelVPN() }
 
 final class TunnelVPN: VPN, @unchecked Sendable {
@@ -28,9 +32,9 @@ final class TunnelVPN: VPN, @unchecked Sendable {
         #endif
     }
 
-    func start() async throws {
+    func start(onDemand: Bool) async throws {
         lock.withLock { stopAsked = false }
-        let m = try await saved()
+        let m = try await saved(onDemand: onDemand)
         try m.connection.startVPNTunnel()
     }
 
@@ -68,6 +72,18 @@ final class TunnelVPN: VPN, @unchecked Sendable {
         return NativeCloser { NotificationCenter.default.removeObserver(token) }
     }
 
+    /// What the Flutter app's ShellController kept: a dictionary of strings.
+    func flutterPrefs() -> String {
+        guard let all = UserDefaults.standard.dictionary(forKey: flutterPrefsKey) else { return "" }
+        let strings = all.compactMapValues { $0 as? String }
+        guard !strings.isEmpty, let data = try? JSONSerialization.data(withJSONObject: strings) else { return "" }
+        return String(data: data, encoding: .utf8) ?? ""
+    }
+
+    func forgetFlutterPrefs() {
+        UserDefaults.standard.removeObject(forKey: flutterPrefsKey)
+    }
+
     /// The saved configuration, nil when there is none yet.
     private func loaded() async throws -> NETunnelProviderManager? {
         if let m = lock.withLock({ manager }) { return m }
@@ -78,7 +94,7 @@ final class TunnelVPN: VPN, @unchecked Sendable {
 
     /// The configuration, saved and loaded again: saving is what makes iOS
     /// ask the user the first time, and starting fails until it is loaded.
-    private func saved() async throws -> NETunnelProviderManager {
+    private func saved(onDemand: Bool) async throws -> NETunnelProviderManager {
         let m = try await NETunnelProviderManager.loadAllFromPreferences().first ?? NETunnelProviderManager()
         let proto = m.protocolConfiguration as? NETunnelProviderProtocol ?? NETunnelProviderProtocol()
         proto.providerBundleIdentifier = tunnelID
@@ -86,7 +102,10 @@ final class TunnelVPN: VPN, @unchecked Sendable {
         m.protocolConfiguration = proto
         m.localizedDescription = "Bowel"
         m.isEnabled = true
-        m.isOnDemandEnabled = false
+        // 断线后自动接管, as the Flutter app's CoreHost set it: connect
+        // whenever there is a network, until stop takes it away.
+        m.isOnDemandEnabled = onDemand
+        m.onDemandRules = onDemand ? [NEOnDemandRuleConnect()] : nil
         try await m.saveToPreferences()
         try await m.loadFromPreferences()
         lock.withLock { manager = m }

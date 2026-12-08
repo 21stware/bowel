@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -63,6 +64,20 @@ func init() {
 			log.Println("ios: no VPN module:", err)
 			return
 		}
+		// What the Flutter app kept outside the group, for migrateFlutter:
+		// its gallery's skins beside the app's own data folder, and its
+		// choices in UserDefaults.
+		if own, err := mygo.App.Path(mygo.PathUserData); err == nil {
+			flutterIOS.appSupport = filepath.Dir(own)
+		}
+		flutterIOS.prefs = func() map[string]string {
+			var m map[string]string
+			if s := v.FlutterPrefs(); s != "" {
+				_ = json.Unmarshal([]byte(s), &m)
+			}
+			return m
+		}
+		flutterIOS.forget = v.ForgetFlutterPrefs
 		if dir := v.GroupDir(); dir != "" {
 			mygo.App.SetPath(mygo.PathUserData, dir)
 		}
@@ -175,7 +190,7 @@ func startTunnel(a *App) (core.Process, error) {
 		coreTun.Store(&key)
 		return p, nil
 	}
-	if err := v.Start(ctx); err != nil {
+	if err := v.Start(ctx, a.settings.Get().VPNOnDemand); err != nil {
 		tunnel.CompareAndSwap(p, nil)
 		// Refused, or no tunnel to start (the simulator): takeover goes
 		// off, as the switch is to show, and nothing asks again until the
