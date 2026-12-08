@@ -4,8 +4,16 @@
 # with gomobile as Tunnel.framework, and PacketTunnel/PacketTunnelProvider.swift,
 # into build/tunnel/<kind>/PacketTunnel.appex, which the release names in
 # mygo.json's ios.extensions (.github/workflows/release.yml). Its identifier is
-# the app's and ".tunnel"; signing gives it the profile's entitlements (Network
-# Extension packet-tunnel-provider, App Group group.com.oboo.bowel).
+# the app's and ".tunnel".
+#
+# What the two must be signed with is in the repository, as the Flutter app's
+# Xcode project had it: mobile/ios/Bowel.entitlements for the app and
+# mobile/ios/PacketTunnel/PacketTunnel.entitlements for the tunnel (Network
+# Extension packet-tunnel-provider, App Group group.com.oboo.bowel). Signing
+# for a device takes the entitlements from the provisioning profiles, which
+# must grant these (mygo build); the tunnel built here carries its own in an
+# ad hoc signature, so that the unsigned .ipa says what it needs to whoever
+# signs it, and a simulator's build has its App Group.
 #
 # Usage: mobile/ios/build-tunnel.sh [device|simulator]
 # VERSION and BUILD_NUMBER, when set, are the app's (default: mygo.json's version).
@@ -30,6 +38,24 @@ id="$(conf id).tunnel"
 [ "$kind" = simulator ] && triple="$triple$min-simulator" || triple="$triple$min"
 out=$root/build/tunnel/$kind
 mkdir -p "$out"
+
+# The App Group is written in four places, which must agree: the two
+# entitlements, and the Swift of the tunnel and of the app's VPN module.
+app_ent=mobile/ios/Bowel.entitlements
+tunnel_ent=mobile/ios/PacketTunnel/PacketTunnel.entitlements
+# (PlistBuddy: plutil's key paths split these keys at their dots.)
+ent() { /usr/libexec/PlistBuddy -c "Print :$2:0" "$1"; }
+group=$(ent "$tunnel_ent" com.apple.security.application-groups)
+for f in "$app_ent" "$tunnel_ent"; do
+  plutil -lint -s "$f"
+  [ "$(ent "$f" com.apple.security.application-groups)" = "$group" ] ||
+    { echo "$f: its App Group is not $group" >&2; exit 1; }
+  [ "$(ent "$f" com.apple.developer.networking.networkextension)" = packet-tunnel-provider ] ||
+    { echo "$f: no packet-tunnel-provider" >&2; exit 1; }
+done
+for f in mobile/ios/PacketTunnel/PacketTunnelProvider.swift internal/iosvpn/swift/Sources/Iosvpn/Iosvpn.swift; do
+  grep -q "let groupID = \"$group\"" "$f" || { echo "$f: its groupID is not $group, the entitlements'" >&2; exit 1; }
+done
 
 # gomobile at the version mobile/bridge pins, kept in build/. It runs go from
 # temporary folders, where auto-switching picks an older toolchain: pin the
@@ -82,4 +108,5 @@ cat >"$appex/Info.plist" <<EOF
 </plist>
 EOF
 plutil -lint -s "$appex/Info.plist"
+codesign --force --sign - --entitlements "$tunnel_ent" --generate-entitlement-der "$appex"
 echo "$appex ($id $version/$build, $(du -sh "$appex" | cut -f1))"
