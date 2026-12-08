@@ -46,10 +46,10 @@ func phonePage(pattern string, build func(u *UI, p *pal, r *ui.Route)) {
 }
 
 // phoneSays is s, written for a Mac, as a phone says it: i18n has made the
-// Mac the computer off macOS (internal/i18n/computer.go); on Android the
-// computer is the phone.
+// Mac the computer off macOS (internal/i18n/computer.go); on Android and
+// iOS the computer is the phone.
 func phoneSays(s string) string {
-	if !onAndroid {
+	if !onMobile {
 		return s
 	}
 	return phoneWords.Replace(s)

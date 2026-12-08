@@ -16,6 +16,8 @@ package main
 // a chip may show a smaller face of it (touchFace, ctlTouchFace 34).
 
 import (
+	"runtime"
+
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
@@ -126,13 +128,16 @@ func fixedColor(c style.Color) func() style.Color { return func() style.Color { 
 // focusUnasked says whether a field may take the focus the user did not
 // ask for by tapping it: a page opening on its field, a panel on its
 // search, the rule field again after a rule is added. On a desktop that
-// saves a click; on Android the focus brings the on-screen keyboard up
-// over the page, so there a field waits to be tapped.
+// saves a click; on a phone's system the focus brings the on-screen
+// keyboard up over the page, so there a field waits to be tapped.
 func focusUnasked() bool { return unaskedFocus }
 
 // unaskedFocus is focusUnasked's answer; a test turns it off to see the
-// pages as Android has them.
-var unaskedFocus = !onAndroid
+// pages as a phone has them.
+var unaskedFocus = unaskedFocusOn(runtime.GOOS)
+
+// unaskedFocusOn is whether a field takes the focus unasked on goos.
+func unaskedFocusOn(goos string) bool { return !mobileOS(goos) }
 
 // ctlOff is a primary button that can't be pressed yet (nothing typed to
 // add): the accent would say "press me", and the toolkit's dimming makes

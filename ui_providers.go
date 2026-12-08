@@ -73,6 +73,9 @@ type providersUI struct {
 	camGen   int        // which opening the camera's goroutine serves
 	camFrame *ui.Signal[*ui.Bitmap]
 	camErr   *ui.Signal[string]
+	// A phone's own camera (phoneCamera), while the dialog shows: its
+	// picture, and what stops it.
+	camView, camStop func()
 
 	// The share dialog: a provider's code, its link, copy and save, made
 	// before it opens (provShareOpen).

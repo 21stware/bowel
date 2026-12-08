@@ -4,6 +4,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/settings"
@@ -197,4 +198,84 @@ func TestIOSStartsNoDesktopServices(t *testing.T) {
 	if desktopServices() {
 		t.Errorf("desktopServices on iOS")
 	}
+}
+
+// What was written for a Mac says the phone on iOS, as on Android: 外观's
+// 跟随电脑的设置 was the computer's on an iPhone.
+func TestIOSSaysThePhone(t *testing.T) {
+	if got := phoneSays("这台电脑的名字"); got != "这台电脑的名字" {
+		t.Errorf("a computer says %q", got)
+	}
+	asIOS(t)
+	if got := phoneSays("浅色、深色，或跟随电脑的设置"); got != "浅色、深色，或跟随手机的设置" {
+		t.Errorf("an iPhone says %q", got)
+	}
+}
+
+// A field takes the focus unasked on a computer alone: on a phone's system
+// the focus brings the keyboard up over the page.
+func TestPhoneFieldsWaitForATap(t *testing.T) {
+	for goos, want := range map[string]bool{"android": false, "ios": false, "darwin": true, "linux": true, "windows": true} {
+		if got := unaskedFocusOn(goos); got != want {
+			t.Errorf("unaskedFocusOn(%q) = %v, want %v", goos, got, want)
+		}
+	}
+}
+
+// A log is exported through the system's picker on a phone's system, whose
+// apps have no path into another's folders.
+func TestPhoneExportsByACopy(t *testing.T) {
+	if exportsByCopy() {
+		t.Errorf("a computer exports by a copy")
+	}
+	asIOS(t)
+	if !exportsByCopy() {
+		t.Errorf("an iPhone does not export by a copy")
+	}
+}
+
+// 扫码 on iOS: the camera reads the code itself (mygo's camera plugin), in
+// the camera's dialog; what is not a subscription or nodes keeps it
+// looking, and the first that is fills the add bar and closes it, the
+// camera stopped. No screen to scan: a phone has no other display.
+func TestIOSScansWithItsCamera(t *testing.T) {
+	asIOS(t)
+	var code func(string)
+	made, stopped := 0, 0
+	saved := phoneCamera
+	t.Cleanup(func() { phoneCamera = saved })
+	phoneCamera = func(_ *mygo.Window, onCode func(string)) (func(), func(), error) {
+		made++
+		code = onCode
+		return func() { ui.Text("camera-picture") }, func() { stopped++ }, nil
+	}
+	u := fixtureUI()
+	u.page.Set("providers")
+	tt := ui.NewTester(u.view, phoneW, phoneH)
+	phoneSettle(tt)
+	for _, a := range u.provPhoneScanActs() {
+		if a.label == "扫描屏幕上的二维码" {
+			t.Errorf("an iPhone offers to scan the screen")
+		}
+	}
+	u.provCameraOpen()
+	phoneSettle(tt)
+	if made != 1 || !tt.HasText("camera-picture") {
+		t.Fatalf("the camera's dialog: made %d, texts %q", made, tt.Texts())
+	}
+	code("just some words")
+	phoneSettle(tt)
+	if !u.prov.camOpen.Peek() || u.prov.camErr.Peek() == "" {
+		t.Errorf("a code that is no source: open %v, said %q", u.prov.camOpen.Peek(), u.prov.camErr.Peek())
+	}
+	const link = "https://example.com/sub?token=a"
+	code(link)
+	phoneSettle(tt)
+	if u.prov.camOpen.Peek() || u.prov.input.Peek() != link {
+		t.Errorf("a subscription's code: open %v, add bar %q", u.prov.camOpen.Peek(), u.prov.input.Peek())
+	}
+	if stopped != 1 {
+		t.Errorf("the camera was stopped %d times, want once", stopped)
+	}
+	noUntracked(t, tt)
 }

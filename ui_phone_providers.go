@@ -271,7 +271,7 @@ func (u *UI) provPhoneScanActs() []phoneAction {
 	acts := []phoneAction{
 		{label: i18n.T("用摄像头扫描", "Scan with the camera"), sub: i18n.T("对准手机或纸上的二维码", "Hold up a code on a phone or paper"), run: u.provCameraOpen},
 	}
-	if !onAndroid { // a phone has no other displays to read
+	if !onMobile { // a phone has no other displays to read
 		acts = append(acts, phoneAction{label: i18n.T("扫描屏幕上的二维码", "Scan the screen"), run: func() {
 			if u.app != nil {
 				u.provQRScreen()

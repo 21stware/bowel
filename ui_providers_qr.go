@@ -68,12 +68,14 @@ func (u *UI) provScanIcon(p *pal) {
 func (u *UI) provScanMenu(m *ui.Menu) {
 	m.Item(i18n.T("用摄像头扫描", "Scan with the camera")).
 		Subtitle(i18n.T("对准手机或纸上的二维码", "Hold up a code on a phone or paper")).OnClick(u.provCameraOpen)
-	m.Item(i18n.T("扫描屏幕上的二维码", "Scan the screen")).
-		Subtitle(i18n.T("读取所有显示器上露出的二维码，读到的会框出来", "Reads codes in view on every display, and frames the one it read")).OnClick(func() {
-		if u.app != nil {
-			u.provQRScreen()
-		}
-	})
+	if !onMobile { // a tablet has no other displays to read
+		m.Item(i18n.T("扫描屏幕上的二维码", "Scan the screen")).
+			Subtitle(i18n.T("读取所有显示器上露出的二维码，读到的会框出来", "Reads codes in view on every display, and frames the one it read")).OnClick(func() {
+			if u.app != nil {
+				u.provQRScreen()
+			}
+		})
+	}
 	m.Separator()
 	m.Item(i18n.T("从图片读取…", "From a picture…")).OnClick(func() {
 		if u.app != nil {
@@ -137,11 +139,31 @@ func (u *UI) provQRRead(s string) {
 	})
 }
 
+// phoneCamera is a phone's camera reading QR codes by itself, each told to
+// onCode on the main thread: show draws its picture where it is called,
+// stop ends it. iOS's alone (ui_scan_ios.go); nil where the app reads the
+// camera's frames (the desktops) or opens the system's scanner (Android).
+// A test sets it.
+var phoneCamera func(w *mygo.Window, onCode func(text string)) (show func(), stop func(), err error)
+
 // provCameraOpen opens the camera's dialog and the camera. Frames show
 // as they come; every fifth of a second one is searched for a code, and
 // the first that reads closes the dialog.
 func (u *UI) provCameraOpen() {
 	pr := &u.prov
+	if phoneCamera != nil && !pr.camOpen.Peek() {
+		// iOS: the camera reads the codes, and its picture is the dialog's.
+		pr.camGen++
+		pr.camFrame.Set(nil)
+		pr.camErr.Set("")
+		view, stop, err := phoneCamera(u.win, u.provCameraCode)
+		if err != nil {
+			pr.camErr.Set(err.Error())
+		}
+		pr.camView, pr.camStop = view, stop
+		pr.camOpen.Set(true)
+		return
+	}
 	if u.app == nil || u.win == nil {
 		return
 	}
@@ -209,9 +231,30 @@ func (u *UI) provCameraOpen() {
 	}()
 }
 
+// provCameraCode is a code a phone's camera read (phoneCamera): what is a
+// subscription or nodes fills the add bar and closes the dialog; anything
+// else is said, and the camera keeps looking.
+func (u *UI) provCameraCode(text string) {
+	pr := &u.prov
+	if !pr.camOpen.Peek() {
+		return
+	}
+	s, err := provider.FromQR([]string{text})
+	if err != nil {
+		pr.camErr.Set(err.Error())
+		return
+	}
+	pr.camOpen.Set(false)
+	u.provQRRead(s)
+}
+
 // provCameraClose closes the camera once its dialog has closed.
 func (u *UI) provCameraClose() {
 	pr := &u.prov
+	if stop := pr.camStop; stop != nil {
+		pr.camView, pr.camStop = nil, nil
+		stop()
+	}
 	if pr.cam == nil {
 		return
 	}
@@ -235,6 +278,15 @@ func (u *UI) provCameraDialog(p *pal) {
 		ui.Column().Style(style.Gap(12), style.Width(w)).Children(func() {
 			ui.Text(i18n.T("用摄像头扫描二维码", "Scan a QR code with the camera")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
 			ui.Box().Style(style.Width(w), style.Height(func() float32 { return w() * 292 / 520 }), style.Radius(p.r(10)), style.Background(style.Hex("#000000")), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
+				if phoneCamera != nil { // fixed for the process: the camera's own picture, as it is opened
+					ui.DynamicOn(pr.camOpen.Get, func(open bool) {
+						if view := pr.camView; open && view != nil {
+							view()
+							ui.Box().Style(style.Width(180), style.Height(180), style.Radius(p.r(14)), style.BorderWidth(2), style.BorderColor(style.RGBA(255, 255, 255, .85)))
+						}
+					})
+					return
+				}
 				ui.Show(func() bool { return pr.camFrame.Get() != nil }, func() {
 					// Mirrored, as a mirror shows you: the code moves the way
 					// your hand does. It is read as the camera sees it.
@@ -251,6 +303,10 @@ func (u *UI) provCameraDialog(p *pal) {
 			ui.Text(func() string {
 				if e := pr.camErr.Get(); e != "" {
 					return e
+				}
+				if phoneCamera != nil {
+					// The camera's plugin shows nothing, and says nothing, when it is refused.
+					return i18n.T("把二维码放进框里，读到后会填入添加栏。没有画面的话，在系统设置里允许 Bowel 使用相机", "Hold the code in the frame: once read, it goes into the add bar. With no picture, allow Bowel the camera in the system's Settings")
 				}
 				return i18n.T("把二维码放进框里，读到后会填入添加栏", "Hold the code in the frame: once read, it goes into the add bar")
 			}).Style(style.FontSize(12), style.TextColor(p.mute), style.When(failed, style.TextColor(p.warn)))

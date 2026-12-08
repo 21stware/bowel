@@ -1494,6 +1494,11 @@ func (u *UI) actLogBar(p *pal) {
 	})
 }
 
+// exportsByCopy is whether a file the app made goes out through the
+// system's picker, which takes a copy (mygo.Dialog.SaveCopy): on a phone's
+// system, Files on iOS and the storage access framework on Android.
+func exportsByCopy() bool { return onMobile }
+
 // actExportLogs asks where, and saves lines there as text.
 func (u *UI) actExportLogs(lines []LogLine) {
 	var b strings.Builder
@@ -1505,7 +1510,7 @@ func (u *UI) actExportLogs(lines []LogLine) {
 	go func() {
 		var path string
 		var err error
-		if onAndroid {
+		if exportsByCopy() {
 			// A phone's app has no path into another's folders: the file is
 			// made in bowel's own, and the system's picker takes a copy.
 			tmp := filepath.Join(u.app.dataDir, name)
