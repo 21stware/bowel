@@ -258,7 +258,9 @@ func (u *UI) phoneAppsExpanded(p *pal) {
 	})
 	apps := func() []AppRate { return u.tick.Get().Apps }
 	scrollShares(ui.ScrollView().Key("apps-x").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(6, 0, 18, 0)), func() {
-		ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.lanCards(p) })
+		if corePorts() {
+			ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.lanCards(p) })
+		}
 		ui.For(apps, func(a AppRate) string { return a.App }, func(a AppRate) {
 			key := "app:" + a.App
 			open := func() bool { return u.phone.row.Get() == key }

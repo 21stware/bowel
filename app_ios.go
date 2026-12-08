@@ -4,9 +4,12 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -79,6 +82,7 @@ func platformSetup(a *App) {
 	// descriptor the tunnel started the core with; until it says which, any
 	// number, which the tunnel replaces with its own.
 	core.TunFD = tunFD(a.core.Dir)
+	lockTunnel(a)
 	osTun.installed = func(string) bool { return true }
 	osTun.needsRule = func(string) bool { return false }
 	osTun.install = func(string, string) error { return nil }
@@ -103,6 +107,20 @@ func platformSetup(a *App) {
 	if st := a.settings.Get(); st.SystemProxy {
 		_, _ = a.settings.Update(func(s *settings.Settings) { s.SystemProxy, s.Tun = false, true })
 	}
+}
+
+// lockTunnel gives the tunnel's core a config with no port open
+// (tunnelConfig), and the app's probes the login of the one listener left,
+// theirs. The password is new each run, as on Android (lockCore).
+func lockTunnel(a *App) {
+	b := make([]byte, 16)
+	if _, err := rand.Read(b); err != nil {
+		panic(err) // no randomness: no lock worth having
+	}
+	l := droidLock{Pass: hex.EncodeToString(b)}
+	coreFinish = func(cfg map[string]any) error { return tunnelConfig(cfg, l) }
+	login := url.UserPassword(droidUser, l.Pass)
+	a.loc.Login = func() *url.Userinfo { return login }
 }
 
 // platformStart follows the tunnel as the system's side changes it: the

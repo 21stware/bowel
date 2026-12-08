@@ -66,7 +66,7 @@ func (u *UI) devnetSection(p *pal, s settings.Settings) {
 	})
 	// The two snippets, made again when what they say changes.
 	ui.DynamicOn(func() [2]string { return [2]string{dev().Exports, dev().Unsets} }, func(x [2]string) {
-		if x[0] == "" {
+		if x[0] == "" || !corePorts() { // no port on iOS for a terminal to point at
 			return
 		}
 		on, off := i18n.T("命令行工具不看系统代理。贴到终端里，内网地址会自动跳过代理", "Command-line tools ignore the system proxy. Paste this into a terminal; internal addresses skip the proxy"),

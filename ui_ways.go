@@ -202,8 +202,10 @@ func (u *UI) takeoverNormal(p *pal) {
 			} else {
 				u.wayLine(p)
 			}
-			dashed()
-			openAt("lan-rows", "lan", func() { u.lanSwitches(p) })
+			if corePorts() {
+				dashed()
+				openAt("lan-rows", "lan", func() { u.lanSwitches(p) })
+			}
 			dashed()
 			openAt("tools-row", "tools", func() { u.toolsRow(p) })
 			ui.Show(func() bool { return len(u.snap.Get().Sources) > 0 }, func() {

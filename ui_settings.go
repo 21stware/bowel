@@ -525,15 +525,17 @@ func init() {
 		}
 	}
 	settingsSections = append(settingsSections, all...) // a section a group forgot still shows, last
-	if onMobile {
-		settingsSections = phoneSections(settingsSections)
-	}
+	settingsSections = platformSections(settingsSections, onMobile, onIOS)
 }
 
-// phoneSections are secs without those a phone's system has no use for:
-// MCP, as no MCP server runs there (app_mcp.go), nor any agent to use one.
-func phoneSections(secs []settingsSection) []settingsSection {
-	return slices.DeleteFunc(slices.Clone(secs), func(sec settingsSection) bool { return sec.id == "mcp" })
+// platformSections are secs without those the system has no use for: on a
+// phone's, MCP, as no MCP server runs there (app_mcp.go), nor any agent to
+// use one; on iOS, 入站 too, the core's ports and who may use them, of
+// which the tunnel has none (corePorts).
+func platformSections(secs []settingsSection, mobile, ios bool) []settingsSection {
+	return slices.DeleteFunc(slices.Clone(secs), func(sec settingsSection) bool {
+		return mobile && sec.id == "mcp" || ios && sec.id == "inbound"
+	})
 }
 
 // settingsGroups order the sections and gather them under a few names, in
@@ -1646,13 +1648,15 @@ func (u *UI) tunSection(p *pal, _ settings.Settings) {
 
 func (u *UI) geoSection(p *pal, _ settings.Settings) {
 	sectionNote(p, i18n.T("GEOIP、GEOSITE 规则用的地址库", "The databases GEOIP and GEOSITE rules look up"))
-	u.optSwitch(p, "geoauto", i18n.T("自动更新", "Update automatically"), i18n.T("按下面的间隔重新下载", "Download them again at the interval below"),
-		func() bool { return u.shownSettings().GeoAutoUpdate }, func(s *settings.Settings, on bool) { s.GeoAutoUpdate = on })
-	optRow(p, i18n.T("更新间隔", "Interval"), i18n.T("多久下载一次", "How often to download them"), func() {
-		u.optNumber(p, "geoint", i18n.T("更新间隔", "Interval"), func() int { return u.shownSettings().GeoUpdateInterval }, i18n.T("小时", "h"), func(v int) {
-			u.setOpt(func(s *settings.Settings) { s.GeoUpdateInterval = v })
+	if !onIOS { // the tunnel's core downloads none by itself (tunnelConfig)
+		u.optSwitch(p, "geoauto", i18n.T("自动更新", "Update automatically"), i18n.T("按下面的间隔重新下载", "Download them again at the interval below"),
+			func() bool { return u.shownSettings().GeoAutoUpdate }, func(s *settings.Settings, on bool) { s.GeoAutoUpdate = on })
+		optRow(p, i18n.T("更新间隔", "Interval"), i18n.T("多久下载一次", "How often to download them"), func() {
+			u.optNumber(p, "geoint", i18n.T("更新间隔", "Interval"), func() int { return u.shownSettings().GeoUpdateInterval }, i18n.T("小时", "h"), func(v int) {
+				u.setOpt(func(s *settings.Settings) { s.GeoUpdateInterval = v })
+			})
 		})
-	})
+	}
 	optRow(p, i18n.T("立即更新", "Update now"), i18n.T("从下面的地址重新下载，在后台进行", "Download again from the links below, in the background"), func() {
 		u.optAction(p, "geonow", i18n.T("更新", "Update"), i18n.T("已开始下载，内核下载完会自动载入", "Downloading; the core loads the files when done"), func() error { return u.app.updateGeo() })
 	})

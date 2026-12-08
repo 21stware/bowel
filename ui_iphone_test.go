@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -142,6 +143,8 @@ func TestSettingsIOSRows(t *testing.T) {
 	gone := map[string][]string{
 		"general": {"开机启动", "静默启动", "全局快捷键", "在菜单栏显示网速", "在通知栏显示网速", "菜单栏"},
 		"tun":     {"同时开系统代理", "网卡名"},
+		// The tunnel downloads no rule data by itself (tunnelConfig).
+		"geo": {"自动更新", "更新间隔"},
 	}
 	u := snapUI()
 	u.editSnap(func(s *Snapshot) { s.OpenAtLogin = true }) // 静默启动 would show under it
@@ -164,13 +167,19 @@ func TestSettingsIOSRows(t *testing.T) {
 			t.Errorf("通用 lacks 语言: %q", tt.Texts())
 		}
 	}
-	for _, sec := range phoneSections(settingsSections) {
-		if sec.id == "mcp" {
-			t.Errorf("MCP is a section on a phone")
+	// 入站 is the core's ports and who may use them: the tunnel has none.
+	for _, c := range []struct {
+		name        string
+		mobile, ios bool
+		mcp, in     bool
+	}{{"a computer", false, false, true, true}, {"Android", true, false, false, true}, {"iOS", true, true, false, false}} {
+		secs := platformSections(settingsSections, c.mobile, c.ios)
+		if got := slicesHasID(secs, "mcp"); got != c.mcp {
+			t.Errorf("%s: MCP a section %v, want %v", c.name, got, c.mcp)
 		}
-	}
-	if !slicesHasID(settingsSections, "mcp") {
-		t.Errorf("MCP is not a section on a computer")
+		if got := slicesHasID(secs, "inbound"); got != c.in {
+			t.Errorf("%s: 入站 a section %v, want %v", c.name, got, c.in)
+		}
 	}
 }
 
@@ -276,6 +285,36 @@ func TestIOSScansWithItsCamera(t *testing.T) {
 	}
 	if stopped != 1 {
 		t.Errorf("the camera was stopped %d times, want once", stopped)
+	}
+	noUntracked(t, tt)
+}
+
+// On iOS the core is in the tunnel and opens no port (tunnelConfig), so
+// nothing offers one: no local port among 接管's ways, no 允许局域网连接 on
+// the board, a phone's or a tablet's.
+func TestIOSOffersNoPort(t *testing.T) {
+	if !corePorts() {
+		t.Fatalf("a computer has no ports")
+	}
+	asIOS(t)
+	if corePorts() {
+		t.Errorf("iOS has the core's ports")
+	}
+	u := fixtureUI()
+	part := phonePart(func(p *pal) { u.takeoverTable(p) })
+	for _, s := range []string{"本地端口", "混合端口", "局域网"} {
+		if slices.Contains(part.Texts(), s) {
+			t.Errorf("接管's table says %q on iOS: %q", s, part.Texts())
+		}
+	}
+	apps := phonePart(func(p *pal) { u.phoneAppsExpanded(p) })
+	if hasTextPart(apps, "允许局域网连接") {
+		t.Errorf("谁在用 offers 允许局域网连接 on iOS: %q", apps.Texts())
+	}
+	tt := ui.NewTester(u.view, 1024, 768)
+	actPhoneSettle(tt)
+	if slices.Contains(tt.Texts(), "局域网") || tt.HasText("允许局域网连接") {
+		t.Errorf("an iPad's board has 局域网: %q", tt.Texts())
 	}
 	noUntracked(t, tt)
 }

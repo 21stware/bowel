@@ -22,6 +22,12 @@ var onMobile = mobileOS(runtime.GOOS)
 // in the background, and no other program that may reach the app's socket.
 func desktopServices() bool { return !onMobile }
 
+// corePorts is whether the core listens for what is set to it by hand: the
+// local port's apps, the LAN's devices. Not on iOS, where the core is in
+// the VPN's tunnel and opens no port (tunnelConfig), so nothing there
+// offers one.
+func corePorts() bool { return !onIOS }
+
 // onIOS is whether the app runs on an iPhone or an iPad, where the core
 // is the VPN's tunnel's (app_ios.go). A var, for the tests.
 var onIOS = runtime.GOOS == "ios"

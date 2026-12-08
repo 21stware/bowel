@@ -97,6 +97,9 @@ func (u *UI) takeoverTable(p *pal) {
 		}).Disabled(func() bool { return u.pending("entry:tun") })
 	})
 	u.stunSection(p, tunOn)
+	if !corePorts() {
+		return // iOS: no port, nor a gateway
+	}
 	section(p, i18n.T("本地端口", "Local port"), i18n.T("给手动配置的应用用", "For apps configured by hand"), func() {
 		kvOf(p, func() [][2]string {
 			t := tk()
