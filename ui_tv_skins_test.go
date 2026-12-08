@@ -76,6 +76,7 @@ func TestTVSkinShots(t *testing.T) {
 				tt.Frame()
 				shot(t, tt, name+"-"+pg.name)
 				imgs = append(imgs, tt.Image())
+				noUntracked(t, tt)
 			}
 			for i := 0; i < len(imgs); i += 4 {
 				sheet(t, filepath.Join(dir, "sheet-"+name+"-"+string(rune('a'+i/4))+".png"), imgs[i:min(i+4, len(imgs))])

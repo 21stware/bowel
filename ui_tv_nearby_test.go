@@ -72,6 +72,7 @@ func TestTVNearby(t *testing.T) {
 	if got := tvFocused(tt); !strings.HasPrefix(got, "扫码发给这台电视") {
 		t.Fatalf("closed with the focus on %q, want its row", got)
 	}
+	noUntracked(t, tt)
 }
 
 // TestTVNearbyAsk: an offer sent here asks on the TV's own dialog, with
@@ -124,6 +125,7 @@ func TestTVNearbyAsk(t *testing.T) {
 			if u.tvNearAsk() != nil {
 				t.Error("the dialog stayed")
 			}
+			noUntracked(t, tt)
 		})
 	}
 }

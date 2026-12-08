@@ -48,6 +48,7 @@ func TestTVSetupRemote(t *testing.T) {
 			t.Fatalf("step %d (%v): focus on %q, want %q", i, s.key, got, s.want)
 		}
 	}
+	noUntracked(t, tt)
 }
 
 // The TV's home is its own window now (ui_tv_shell.go), walked by

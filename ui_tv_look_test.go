@@ -78,4 +78,5 @@ func TestTVLook(t *testing.T) {
 		t.Fatalf("OK on a theme color left it %q", before)
 	}
 	shot(t, tt, "tvl-accent-picked")
+	noUntracked(t, tt)
 }

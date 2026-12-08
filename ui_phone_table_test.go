@@ -56,6 +56,7 @@ func TestPhoneConnsHoldUnderFinger(t *testing.T) {
 	if a.W == 0 || b.W == 0 || math.Abs(float64(a.X+a.W-(b.X+b.W))) > 1 {
 		t.Errorf("rates not right-aligned: %v %v", a, b)
 	}
+	noUntracked(t, tt)
 }
 
 // The order the phone's connections are in shows at the end of the
@@ -78,6 +79,7 @@ func TestPhoneConnsSortMark(t *testing.T) {
 	if !u.act.pop.Peek() || u.act.popField.Peek() != actDimSort {
 		t.Errorf("the mark opened pop %v field %q", u.act.pop.Peek(), u.act.popField.Peek())
 	}
+	noUntracked(t, tt)
 }
 
 // A source's nodes on a phone, sorted by delay, hold their order under a
@@ -124,6 +126,7 @@ func TestPhoneProviderNodesHold(t *testing.T) {
 	if u.prov.hold.Peek() || !above(tt, slow, fast) {
 		t.Errorf("the finger lifted and the nodes were not sorted again: hold %v, %v", u.prov.hold.Peek(), ys(tt, slow, fast))
 	}
+	noUntracked(t, tt)
 }
 
 // A device whose name is cut short shows it whole on a long press.
@@ -153,4 +156,5 @@ func TestPhoneDeviceLongPressShowsName(t *testing.T) {
 	if u.act.devOpen.Peek() != "" {
 		t.Errorf("the long press opened the device too")
 	}
+	noUntracked(t, tt)
 }
