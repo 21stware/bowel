@@ -885,8 +885,18 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 			}
 		})
 	})
+	// Made again only as what they offer changes, not with each delay the
+	// lines above them tell: a button there keeps the focus it has.
+	type offer struct {
+		rid, mode                             string
+		ok, on, auto, imported, nodes, direct bool
+		choosesExit, locked                   bool
+	}
 	ui.Row().Key("hero-node-btns").Style(style.Gap(10), style.Margin(top, 0, 0, 0)).Children(func() {
-		ui.DynamicOn(now.Get, func(n heroNow) {
+		ui.DynamicOn(func() offer {
+			n := now.Get()
+			return offer{n.rid, n.mode, n.ok, n.on, n.auto, n.imported, n.nodes, n.direct, n.choosesExit, n.locked}
+		}, func(n offer) {
 			rid, chosen := n.rid, n.rid != routes.Default
 			change := func() { u.home.open("hero", "") }
 			switch {

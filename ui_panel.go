@@ -239,8 +239,15 @@ func (u *UI) panelNodes(p *pal) {
 				ui.Text(i18n.T("切换中…", "Switching…")).Style(style.FontSize(11), style.TextColor(p.mute))
 			})
 		})
-		// Made again as the snapshot changes: a handful of rows.
-		ui.Dynamic(func() {
+		// What stands in the list's place, or the list: made again as that
+		// changes, and not with every snapshot, so that a row keeps the
+		// focus it has.
+		type shown struct {
+			note     string
+			seen     bool
+			imported bool
+		}
+		ui.DynamicOn(func() shown {
 			s := u.snap.Get()
 			r := s.route("default")
 			note := ""
@@ -259,90 +266,145 @@ func (u *UI) panelNodes(p *pal) {
 				note = i18n.T("直接连接", "Direct connection")
 			}
 			if note != "" {
-				ui.Text(note).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
+				return shown{note: note}
+			}
+			_, imported := importedIn(s.Imported, r)
+			return shown{seen: seen.Get(), imported: imported}
+		}, func(k shown) {
+			if k.note != "" {
+				ui.Text(k.note).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
 				return
 			}
-			if seen.Get() {
+			if k.seen {
 				ui.Text(i18n.T("只有代理指向 Bowel 端口的应用经过 Bowel", "Only apps pointed at Bowel’s port go through it")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
 			}
-			u.panelNodeList(p, s, r)
+			if k.imported {
+				// An imported config's group: its members, made again as
+				// the group changes.
+				ui.Dynamic(func() { u.panelGroup(p, u.snap.Get().route("default")) })
+				return
+			}
+			u.panelNodeList(p)
 		})
 	})
 }
 
-// panelNodeList is the rows of route r's nodes in snapshot s.
-func (u *UI) panelNodeList(p *pal, s Snapshot, r RouteView) {
-	if g, ok := u.importedGroup(r); ok {
-		if !g.Selectable {
-			ui.Text(u.groupNowWord(g)+i18n.T(" · 由内核自己选择", " · the core chooses by itself")).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
-			return
-		}
-		ui.Column().Children(func() { u.groupMembers(p, g) })
+// panelGroup is the members of the imported group route r goes by.
+func (u *UI) panelGroup(p *pal, r RouteView) {
+	g, ok := u.importedGroup(r)
+	if !ok {
 		return
 	}
+	if !g.Selectable {
+		ui.Text(u.groupNowWord(g)+i18n.T(" · 由内核自己选择", " · the core chooses by itself")).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
+		return
+	}
+	ui.Column().Children(func() { u.groupMembers(p, g) })
+}
+
+// panelNode is a node as the panel's list rows it: what its row says.
+type panelNode struct {
+	n               NodeView
+	chosen, current bool
+	url             string // the route's test site
+}
+
+// panelNodeList is the rows of the default route's nodes: 自动, the
+// fastest, and the way to all of them. The rows are kept as the snapshot
+// changes, and say what it says now.
+func (u *UI) panelNodeList(p *pal) {
+	route := func() RouteView { return u.snap.Get().route("default") }
 	choose := func(node string) {
 		if u.app != nil {
-			u.do(func() error { return u.app.selectNode(r.ID, node) })
+			id := u.snap.Peek().route("default").ID
+			u.do(func() error { return u.app.selectNode(id, node) })
 		}
 	}
-	panelNodeRow(p, "auto", r.Auto, func() {
+	panelNodeRow(p, "auto", func() bool { return route().Auto }, func() {
 		ui.Text(i18n.T("自动", "Auto")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
 		ui.Text(i18n.T("最快 + 故障转移", "Fastest + failover")).Style(style.FontSize(11), style.TextColor(p.mute), style.Grow(1))
 	}).OnClick(func() {
-		if !r.Auto {
+		if !u.snap.Peek().route("default").Auto {
 			choose("")
 		}
 	})
-	nodes := make([]NodeView, len(s.Nodes))
-	for i, n := range s.Nodes {
-		nodes[i] = n.On(r.ID)
+	rows := func() []panelNode {
+		s := u.snap.Get()
+		r := s.route("default")
+		nodes := make([]NodeView, len(s.Nodes))
+		for i, n := range s.Nodes {
+			nodes[i] = n.On(r.ID)
+		}
+		sort.SliceStable(nodes, func(i, j int) bool { return rankOf(nodes[i]) < rankOf(nodes[j]) })
+		if len(nodes) > panelNodes {
+			nodes = nodes[:panelNodes]
+		}
+		out := make([]panelNode, len(nodes))
+		for i, n := range nodes {
+			out[i] = panelNode{n, !r.Auto && r.Node == n.Name, r.Auto && r.Node == n.Name, r.Main.URL}
+		}
+		return out
 	}
-	sort.SliceStable(nodes, func(i, j int) bool { return rankOf(nodes[i]) < rankOf(nodes[j]) })
-	if len(nodes) > panelNodes {
-		nodes = nodes[:panelNodes]
-	}
-	for _, n := range nodes {
-		name := n.Name
-		chosen := !r.Auto && r.Node == name
-		panelNodeRow(p, name, chosen, func() {
-			u.see(name, r.Main.URL)
-			flagged(p, n, 12.5, func() {
-				ui.Text(n.Display).Style(style.FontSize(12.5), style.TextColor(p.ink), style.MaxLines(1), style.Grow(1), style.Basis(0))
-			}).Style(style.Grow(1), style.Basis(0))
-			if r.Auto && r.Node == name {
+	ui.ForStore(rows, func(x panelNode) string { return x.n.Name }, func(x *ui.Store[panelNode]) {
+		name := x.Peek().n.Name
+		node := func() NodeView { return x.Get().n }
+		panelNodeRow(p, name, x.Select(func(x *panelNode) bool { return x.chosen }).Get, func() {
+			ui.Watch(x.Select(func(x *panelNode) string { return x.url }).Get, func(url, _ string) { u.see(name, url) })
+			ui.DynamicOn(func() string { return nodeFlag(node()) + "\x00" + node().Display }, func(string) {
+				n := x.Peek().n
+				flagged(p, n, 12.5, func() {
+					ui.Text(n.Display).Style(style.FontSize(12.5), style.TextColor(p.ink), style.MaxLines(1), style.Grow(1), style.Basis(0))
+				}).Style(style.Grow(1), style.Basis(0))
+			})
+			ui.Show(x.Select(func(x *panelNode) bool { return x.current }).Get, func() {
 				ui.Text(i18n.T("当前", "Current")).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(p.mute))
-			}
-			if p.timedOut(n.Delay, n.Tested) {
-				failTag(p, fmtDelay(n), 10.5)
-			} else {
-				ui.Text(fmtDelay(n)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(delayColor(p, n.Delay, n.Tested)))
-			}
+			})
+			ui.DynamicOn(func() string {
+				n := node()
+				return fmt.Sprint(p.timedOut(n.Delay, n.Tested), "\x00", fmtDelay(n), "\x00", n.Delay, n.Tested)
+			}, func(string) {
+				n := x.Peek().n
+				if p.timedOut(n.Delay, n.Tested) {
+					failTag(p, fmtDelay(n), 10.5)
+				} else {
+					ui.Text(fmtDelay(n)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(delayColor(p, n.Delay, n.Tested)))
+				}
+			})
 		}).OnClick(func() {
-			if !chosen {
+			if !x.Peek().chosen {
 				choose(name)
 			}
 		})
-	}
+	})
 	panelNodeRow(p, "all", false, func() {
 		ui.Text(i18n.T("全部节点…", "All nodes…")).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.Grow(1))
-		ui.Textf(i18n.T("%d 个", "%d"), len(s.Nodes)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute))
+		ui.Text(func() string { return fmt.Sprintf(i18n.T("%d 个", "%d"), len(u.snap.Get().Nodes)) }).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute))
 	}).OnClick(func() {
 		u.panelShow(func() {
 			u.page.Set("home")
-			u.home.open("routes", r.ID)
+			u.home.open("routes", u.snap.Peek().route("default").ID)
 		})
 	})
 }
 
-func panelNodeRow(p *pal, key string, checked bool, content func()) ui.Element {
+func panelNodeRow[C bool | func() bool](p *pal, key string, checked C, content func()) ui.Element {
 	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Gap(8), style.Padding(5, 10, 5, 6), style.Radius(p.r(6)), style.Align(style.Center),
 		style.Hover(style.Background(p.hair2)))
-	return b.Children(func() {
-		mark := ""
-		if checked {
-			mark = "✓"
+	mark := func() string {
+		if on, _ := any(checked).(bool); on {
+			return "✓"
 		}
-		ui.Text(mark).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.ink), style.Width(12))
+		if on, ok := any(checked).(func() bool); ok && on() {
+			return "✓"
+		}
+		return ""
+	}
+	return b.Children(func() {
+		if _, fixed := any(checked).(bool); fixed {
+			ui.Text(mark()).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.ink), style.Width(12))
+		} else {
+			ui.Text(mark).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.ink), style.Width(12))
+		}
 		content()
 	})
 }

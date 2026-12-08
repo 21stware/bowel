@@ -1945,35 +1945,37 @@ func (u *UI) pickHead(p *pal, rid string, lead func(), list *ui.Memo[pickList]) 
 	ui.Row().Style(style.Gap(regionBarGap), style.Padding(0, regionBarPad, space4, regionBarPad), style.BorderColor(p.hair2), style.Align(style.Start), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		bar := ui.Row().Key("nfbar").Style(style.Wrap(true), style.GapX(6), style.GapY(4), style.Align(style.Center), style.Padding(2, 2, 2, 10), style.MinHeight(ctlM), style.Radius(p.r(ctlR)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.Grow(1), style.Basis(0), style.MinWidth(0))
 		// The chips are made again as the range, the regions or picking
-		// change; the search keeps its text in h.query.
+		// change; the search after them is not, so a subscription's update
+		// does not take its focus mid-word. ＋ 筛选 offers the fields the
+		// chips were last made with.
 		scope := func() string { return fmt.Sprint(u.policy(rid), u.nodeRegions(), u.cellPicking().Get() == rid) }
 		bar.Children(func() {
+			var fields []scopeField
 			ui.DynamicOn(scope, func(string) {
 				q := ui.Untrack(func() routes.Policy { return u.policy(rid) })
-				var fields []scopeField
 				if q.Mode != routes.ModeAuto {
 					fields = u.regionChip(p, ui.Untrack(u.nodeRegions))
 				} else {
 					fields = u.scopeChips(p, rid, q)
 				}
-				searchGlyph(p.faint)
-				ui.TextInputBase(h.query).Placeholder(i18n.T("搜索节点", "Search nodes")).
-					OnKey(func(e ui.KeyEvent) bool {
-						if e.Key != ui.KeyEscape || h.query.Peek() == "" {
-							return false
-						}
-						h.query.Set("")
-						return true
-					}).Key("q").Style(style.Grow(1), style.Basis(0), style.MinWidth(regionSearchW/2), style.Padding(4, 4), style.FontSize(ctlFont), style.TextColor(p.ink)).
-					FocusRing(false).Label(i18n.T("搜索节点", "Search nodes"))
-				ui.Show(func() bool { return h.query.Get() != "" }, func() {
-					ui.ButtonBase().Key("q-clear").Style(style.Padding(0, 6), style.AlignSelf(style.Stretch), style.Align(style.Center), style.NoShrink(true)).Group().
-						Label(i18n.T("清除搜索", "Clear the search")).OnClick(func() { h.query.Set("") }).Children(func() {
-						ui.Text("×").Style(style.FontSize(13), style.TextColor(p.mute), style.GroupHover(style.TextColor(p.ink)))
-					})
-				})
-				scopeAdd(p, fields)
 			})
+			searchGlyph(p.faint)
+			ui.TextInputBase(h.query).Placeholder(i18n.T("搜索节点", "Search nodes")).
+				OnKey(func(e ui.KeyEvent) bool {
+					if e.Key != ui.KeyEscape || h.query.Peek() == "" {
+						return false
+					}
+					h.query.Set("")
+					return true
+				}).Key("q").Style(style.Grow(1), style.Basis(0), style.MinWidth(regionSearchW/2), style.Padding(4, 4), style.FontSize(ctlFont), style.TextColor(p.ink)).
+				FocusRing(false).Label(i18n.T("搜索节点", "Search nodes"))
+			ui.Show(func() bool { return h.query.Get() != "" }, func() {
+				ui.ButtonBase().Key("q-clear").Style(style.Padding(0, 6), style.AlignSelf(style.Stretch), style.Align(style.Center), style.NoShrink(true)).Group().
+					Label(i18n.T("清除搜索", "Clear the search")).OnClick(func() { h.query.Set("") }).Children(func() {
+					ui.Text("×").Style(style.FontSize(13), style.TextColor(p.mute), style.GroupHover(style.TextColor(p.ink)))
+				})
+			})
+			scopeAdd(p, func() []scopeField { return fields })
 		})
 		fieldState(bar, p)
 		type test struct{ testing, downloading, by bool }

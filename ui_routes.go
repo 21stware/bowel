@@ -434,7 +434,7 @@ func scopeChip(p *pal, f scopeField) {
 }
 
 // scopeAdd is ＋ 筛选: each filter a submenu, its value beside it.
-func scopeAdd(p *pal, fields []scopeField) {
+func scopeAdd(p *pal, fields func() []scopeField) {
 	label := i18n.T("＋ 筛选", "＋ Filter")
 	b := ui.ButtonBase().Key("fadd").Label(label)
 	col := ctlFrame(b, p, ctlQuiet, ctlChipH)
@@ -442,7 +442,7 @@ func scopeAdd(p *pal, fields []scopeField) {
 	b.Children(func() { ctlWord(p, label, col, 600).Style(style.FontSize(12), ctlQuietWord(p)) })
 	b.Menu(func(m *ui.Menu) {
 		m.MaxWidth(320)
-		for _, f := range fields {
+		for _, f := range fields() {
 			m.Submenu(f.label, f.build).ID(f.key).Trailing(f.value)
 		}
 	})

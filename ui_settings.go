@@ -455,7 +455,7 @@ func (u *UI) settingsBody(p *pal, page bool, padX func() float32) {
 			Style(style.Grow(1), style.PaddingTop(0), style.PaddingBottom(24), style.PaddingLeft(padX), style.PaddingRight(padX)).Children(func() {
 			s := ui.Untrack(u.shownSettings)
 			if k.words != "" {
-				u.searchResults(p, strings.Fields(k.words), s)
+				u.searchResults(p, strings.Fields(k.words))
 				return
 			}
 			sec := sectionByID(k.sec)
@@ -729,6 +729,9 @@ type optFinder struct {
 	head  func()
 	jump  func(title string)
 	hits  int
+	// turns are what optShow showed or left out by, as the results were
+	// made: one of them changing makes the results anew.
+	turns []*ui.Memo[bool]
 }
 
 // optFind is the search whose results are being made; nil while a section
@@ -766,24 +769,38 @@ func optMatch(texts ...string) bool {
 
 // searchResults makes every section's options that match words, under
 // their sections' titles.
-func (u *UI) searchResults(p *pal, words []string, s settings.Settings) {
-	f := &optFinder{words: words}
-	optFind = f
-	defer func() { optFind = nil }()
-	for _, sec := range settingsSections {
-		f.sec, f.head = sec.name(), func() { u.searchHead(p, sec) }
-		f.jump = func(title string) { u.searchJump(sec.id, title) }
-		if ui.Untrack(onPhone) { // a phone has no sidebar: the section is a page pushed
-			f.jump = func(title string) {
-				u.searchJump(sec.id, title)
-				u.phoneShowSection(sec.id)
+//
+// A section's title is made by its first option that matches, and the
+// word that nothing matches by there being none: both are known only as
+// the options are made, one after another. So an option shown only while
+// another holds (optShow) is here made or left out as that holds now, and
+// all the results are made anew when it turns: made later, on its own, it
+// had the last section's title and name, or none.
+func (u *UI) searchResults(p *pal, words []string) {
+	phone := ui.Untrack(onPhone)
+	ui.Dynamic(func() {
+		f := &optFinder{words: words}
+		s := ui.Untrack(u.shownSettings)
+		optFind = f
+		defer func() { optFind = nil }()
+		for _, sec := range settingsSections {
+			f.sec, f.head = sec.name(), func() { u.searchHead(p, sec) }
+			f.jump = func(title string) { u.searchJump(sec.id, title) }
+			if phone { // a phone has no sidebar: the section is a page pushed
+				f.jump = func(title string) {
+					u.searchJump(sec.id, title)
+					u.phoneShowSection(sec.id)
+				}
 			}
+			ui.Column().Key(sec.id).Children(func() { sec.body(u, p, s) })
 		}
-		ui.Column().Key(sec.id).Children(func() { sec.body(u, p, s) })
-	}
-	if f.hits == 0 {
-		ui.Text(i18n.T("没有相符的设置", "No settings match")).Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(48, 0), style.AlignSelf(style.Center))
-	}
+		if f.hits == 0 {
+			ui.Text(i18n.T("没有相符的设置", "No settings match")).Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(48, 0), style.AlignSelf(style.Center))
+		}
+		for _, m := range f.turns { // followed here, not where the options are made
+			m.Get()
+		}
+	})
 }
 
 // searchHead is a section's title among the search results; a click opens
@@ -936,9 +953,23 @@ func (o optScope) in(fn func()) {
 }
 
 // optShow is ui.Show for options: what then makes, while cond holds, is
-// made for what the options around it are (optScope).
+// made for what the options around it are (optScope). Among a search's
+// results it is made now or not at all, and the results are made anew when
+// cond turns (searchResults).
 func optShow[V bool | func() bool](cond V, then func()) {
 	o := optNow()
+	if f := o.find; f != nil {
+		on, _ := any(cond).(bool)
+		if fn, ok := any(cond).(func() bool); ok {
+			m := ui.NewMemo(fn)
+			f.turns = append(f.turns, m)
+			on = ui.Untrack(m.Get)
+		}
+		if on {
+			then()
+		}
+		return
+	}
 	ui.Show(cond, func() { o.in(then) })
 }
 

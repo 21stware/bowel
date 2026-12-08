@@ -10,6 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -455,6 +457,252 @@ func TestMapLegendComesBack(t *testing.T) {
 	tt.Advance(time.Second)
 	if after := names(); after != before {
 		t.Errorf("流媒体 is named %d times on the board, %d after a cell was opened, the window resized and the cell closed", before, after)
+	}
+	noUntracked(t, tt)
+}
+
+// TestSearchResultsFollowWhatShows: an option that is shown only while
+// another holds (Fake-IP 网段, under fake-ip) comes into the search's
+// results, and leaves them, as that other changes: under its section's
+// title, found by its section's name, and with no word that nothing
+// matches beside it.
+func TestSearchResultsFollowWhatShows(t *testing.T) {
+	u := snapUI()
+	mode := func(m string) { u.editSnap(func(s *Snapshot) { s.Settings.DNSMode = m }) }
+	mode("redir-host")
+	tt := ui.NewTesterWith(u.settingsView, 760, 1400, ui.TesterOptions{})
+	defer tt.Close()
+	tt.Advance(time.Second)
+	head := func() bool { _, ok := tt.AccessByRole(ui.RoleButton, "DNS"); return ok }
+	// Named once by the sidebar, and once more as a title of results.
+	named := func(sec string) int {
+		n := 0
+		for _, x := range tt.Texts() {
+			if x == sec {
+				n++
+			}
+		}
+		return n
+	}
+
+	// Words only the hidden option has.
+	u.set.query.Set("假地址")
+	tt.Advance(time.Second)
+	if !tt.HasText("没有相符的设置") || tt.HasText("Fake-IP 网段") {
+		t.Fatalf("under redir-host, 假地址 finds %q", tt.Texts())
+	}
+	mode("fake-ip")
+	tt.Advance(time.Second)
+	if !tt.HasText("Fake-IP 网段") || !head() || tt.HasText("没有相符的设置") || named("关于") != 1 {
+		t.Errorf("under fake-ip, 假地址 finds %q, DNS's title there %v", tt.Texts(), head())
+	}
+	mode("redir-host")
+	tt.Advance(time.Second)
+	if !tt.HasText("没有相符的设置") || tt.HasText("Fake-IP 网段") || head() {
+		t.Errorf("back under redir-host, 假地址 finds %q, DNS's title there %v", tt.Texts(), head())
+	}
+
+	// The section's name finds all its options, the hidden one once shown.
+	u.set.query.Set("dns")
+	tt.Advance(time.Second)
+	if !tt.HasText("增强模式") || tt.HasText("Fake-IP 网段") || !head() {
+		t.Fatalf("under redir-host, dns finds %q", tt.Texts())
+	}
+	mode("fake-ip")
+	tt.Advance(time.Second)
+	if !tt.HasText("Fake-IP 网段") || !tt.HasText("Fake-IP 过滤") || !head() {
+		t.Errorf("under fake-ip, dns finds %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
+
+// TestTailnetLogoutSaysWhichServer: the sheet asking to log out of
+// Tailscale names the kind of control server set now, changed after the
+// page was made.
+func TestTailnetLogoutSaysWhichServer(t *testing.T) {
+	onTailnetPage(t)
+	u := fixtureUI()
+	u.page.Set("settings")
+	server := func(url string) {
+		u.editSnap(func(s *Snapshot) {
+			s.Settings.Tailnet.On = true
+			s.Settings.Tailnet.ControlURL = url
+			s.Core.State = "running"
+		})
+	}
+	server("")
+	tt := ui.NewTester(u.view, phoneW, phoneH)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	u.phonePush("/settings/tailnet")
+	tt.Advance(time.Second)
+	for _, c := range []struct{ url, says, not string }{
+		{"https://hs.example.com", "控制服务器上还留着它", "Tailscale 后台"},
+		{"", "Tailscale 后台", "控制服务器上还留着它"},
+	} {
+		server(c.url)
+		tt.Advance(time.Second)
+		u.set.tn.confirm.Set(true)
+		tt.Advance(time.Second)
+		if !hasPart(tt, c.says) || hasPart(tt, c.not) {
+			t.Errorf("control server %q: the sheet says %q", c.url, tt.Texts())
+		}
+		u.set.tn.confirm.Set(false)
+		tt.Advance(time.Second)
+	}
+	noUntracked(t, tt)
+}
+
+// TestNodeSearchKeepsFocusAsNodesCome: a subscription's update that
+// brings a region the nodes did not have, while the search is being typed
+// in, leaves the field its focus: the next letter goes on from the last.
+func TestNodeSearchKeepsFocusAsNodesCome(t *testing.T) {
+	u := fixtureUI()
+	tt := ui.NewTester(u.view, 1060, 1000)
+	defer tt.Close()
+	u.home.x.Set("routes")
+	u.home.sub.Set("media")
+	tt.Frame()
+	tt.Advance(2 * time.Second)
+	f, ok := tt.AccessByRole(ui.RoleTextField, "搜索节点")
+	if !ok {
+		t.Fatalf("no search: %q", tt.Texts())
+	}
+	tt.ClickAt(ui.Point{X: f.Bounds.X + f.Bounds.W/2, Y: f.Bounds.Y + f.Bounds.H/2})
+	tt.Frame()
+	tt.Type("z")
+	tt.Frame()
+	regions := len(u.nodeRegions())
+	u.editSnap(func(s *Snapshot) {
+		n := s.Nodes[0]
+		n.Name, n.Display = "巴西 01", "巴西 01"
+		n.Where.Place = &Place{Country: "BR", City: "圣保罗", Flag: "🇧🇷"}
+		s.Nodes = append(slices.Clone(s.Nodes), n)
+	})
+	tt.Advance(time.Second)
+	if got := len(u.nodeRegions()); got != regions+1 {
+		t.Fatalf("%d regions after the update, %d before: the test's node brought none", got, regions)
+	}
+	tt.Type("y")
+	tt.Frame()
+	if on, _ := tt.TextInputActive(); !on || u.home.query.Peek() != "zy" {
+		t.Errorf("query %q, focused %v: the update took the focus from the search", u.home.query.Peek(), on)
+	}
+	noUntracked(t, tt)
+}
+
+// TestHeroButtonsKeepFocusAsDelaysCome: a test's result for the exit,
+// which the buttons under it say nothing of, leaves the focus on the one
+// that has it.
+func TestHeroButtonsKeepFocusAsDelaysCome(t *testing.T) {
+	u := fixtureUI()
+	tt := ui.NewTester(u.view, 1280, 800)
+	defer tt.Close()
+	tt.Advance(2 * time.Second)
+	if err := tt.Focus("换节点"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	if !tt.Focused("换节点") {
+		t.Fatal("换节点 did not take the focus")
+	}
+	was := fmt.Sprint(tt.Texts())
+	u.editSnap(func(s *Snapshot) {
+		s.Nodes = slices.Clone(s.Nodes)
+		for i := range s.Nodes {
+			s.Nodes[i].Delay += 7
+		}
+	})
+	tt.Advance(time.Second)
+	if fmt.Sprint(tt.Texts()) == was {
+		t.Fatalf("the new delays changed nothing drawn: %q", tt.Texts())
+	}
+	if !tt.Focused("换节点") {
+		t.Error("a new delay took the focus from 换节点")
+	}
+	noUntracked(t, tt)
+}
+
+// TestPanelRowsKeepFocusAsSnapshotsCome: the tray panel's node rows are
+// kept as the snapshot changes, each telling its node's delay as it is
+// now: a row with the focus keeps it.
+func TestPanelRowsKeepFocusAsSnapshotsCome(t *testing.T) {
+	u := fixtureUI()
+	tt := ui.NewTesterWith(u.panelView, 320, 640, ui.TesterOptions{})
+	defer tt.Close()
+	tt.Advance(time.Second)
+	// The first node the panel lists, as it names it.
+	nodes := slices.Clone(u.snap.Peek().Nodes)
+	sort.SliceStable(nodes, func(i, j int) bool { return rankOf(nodes[i].On("default")) < rankOf(nodes[j].On("default")) })
+	first := nodes[0]
+	for _, row := range []string{first.Display, "全部节点…", "自动"} {
+		if err := tt.Focus(row); err != nil {
+			t.Fatalf("%v: %q", err, tt.Texts())
+		}
+		if !tt.Focused(row) {
+			t.Fatalf("%s did not take the focus", row)
+		}
+		var want string
+		u.editSnap(func(s *Snapshot) {
+			s.Nodes = slices.Clone(s.Nodes)
+			for i := range s.Nodes {
+				s.Nodes[i].Delay += 7
+				s.Nodes[i].Tested = true
+				if s.Nodes[i].Name == first.Name {
+					want = fmtDelay(s.Nodes[i].On("default"))
+				}
+			}
+		})
+		tt.Advance(time.Second)
+		if !hasExact(tt, want) {
+			t.Errorf("%s's delay is %s now, and the panel says %q", first.Display, want, tt.Texts())
+		}
+		if !tt.Focused(row) {
+			t.Errorf("a snapshot took the focus from %s", row)
+		}
+	}
+	noUntracked(t, tt)
+}
+
+// TestStateListKeepsFocusAsSnapshotsCome: a snapshot that changes nothing
+// the light's list says leaves the focus on the action that has it; one
+// that changes an item shows it.
+func TestStateListKeepsFocusAsSnapshotsCome(t *testing.T) {
+	u := fixtureUI()
+	u.editSnap(func(s *Snapshot) {
+		s.State = StateError
+		s.Issue = &Issue{Level: "error", Text: "系统代理被其他程序改掉了", Detail: "网页流量现在没有经过 Bowel。", Action: "retake", Label: "重新接管"}
+		s.More = []*Issue{{Level: "warn", Text: "服务商 A 的订阅 3 天后到期", Detail: "到期后节点会失效。", Action: "site:https://example.com", Label: "去续费"}}
+	})
+	tt := ui.NewTester(u.view, 1060, 760)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	u.stateOpen.Set(true)
+	tt.Advance(time.Second)
+	if err := tt.Focus("去续费"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	if !tt.Focused("去续费") {
+		t.Fatal("去续费 did not take the focus")
+	}
+	// The same issues, as the app sends them again with each snapshot.
+	u.editSnap(func(s *Snapshot) {
+		s.Nodes = slices.Clone(s.Nodes)
+		s.Nodes[0].Delay += 7
+		first, more := *s.Issue, *s.More[0]
+		s.Issue, s.More = &first, []*Issue{&more}
+	})
+	tt.Advance(time.Second)
+	if !tt.Focused("去续费") {
+		t.Error("a snapshot saying the same took the focus from 去续费")
+	}
+	u.editSnap(func(s *Snapshot) {
+		more := *s.More[0]
+		more.Text = "服务商 A 的订阅明天到期"
+		s.More = []*Issue{&more}
+	})
+	tt.Advance(time.Second)
+	if !tt.HasText("服务商 A 的订阅明天到期") || tt.HasText("服务商 A 的订阅 3 天后到期") {
+		t.Errorf("the issue changed, and the list says %q", tt.Texts())
 	}
 	noUntracked(t, tt)
 }

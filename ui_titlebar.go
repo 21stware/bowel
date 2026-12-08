@@ -4,6 +4,8 @@ package main
 // and its popover of issues, and the settings button.
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -204,18 +206,57 @@ func (u *UI) statePill(p *pal) {
 func (u *UI) stateList(p *pal, panel ui.Element) {
 	panel.Style(style.Padding(5), style.Radius(p.r(12)), style.Background(p.sheet), style.BorderWidth(1), style.BorderColor(p.hair),
 		style.Shadow(style.BoxShadow{Y: 16, Blur: 40, Color: style.RGBA(0, 0, 0, .2)}), style.Width(340))
+	// An entry is kept while it says the same, whatever else a snapshot
+	// brings: an action in it keeps the focus it has.
+	said := ui.NewMemoFunc(u.stateSaid, slices.Equal)
 	ui.Column().Children(func() {
-		ui.Dynamic(func() {
-			items := u.stateItems()
-			if len(items) == 0 {
-				u.stateCalm(p)
-				return
+		ui.DynamicOn(func() int {
+			switch {
+			case len(said.Get()) > 0:
+				return 0
+			case u.snap.Get().State == StateOff:
+				return 1
 			}
-			for i, it := range items {
-				u.stateEntry(p, it, i > 0)
+			return 2
+		}, func(calm int) {
+			if calm != 0 {
+				u.stateCalmOf(p, calm == 1)
+			}
+		})
+		ui.For(said, func(e stateSaid) string { return e.key }, func(e stateSaid) {
+			for _, it := range ui.Untrack(u.stateItems) {
+				if it.key == e.key {
+					u.stateEntry(p, it, e.rule)
+				}
 			}
 		})
 	})
+}
+
+// stateSaid is an item of the light's list as its entry says it, all of
+// it in said: the entry is made again when that changes.
+type stateSaid struct {
+	key, said string
+	rule      bool
+}
+
+// stateSaid is the list's items as their entries say them.
+func (u *UI) stateSaid() []stateSaid {
+	var out []stateSaid
+	for i, it := range u.stateItems() {
+		said := []any{it.level, it.text, it.detail}
+		if is := it.issue; is != nil {
+			said = append(said, *is, u.issueWord(is))
+		}
+		if l := it.up; l != nil {
+			said = append(said, l.tip, l.percent, l.busy, l.open != nil)
+			for _, a := range l.actions {
+				said = append(said, a.key, a.label, a.tip)
+			}
+		}
+		out = append(out, stateSaid{it.key, fmt.Sprintf("%q", said), i > 0})
+	}
+	return out
 }
 
 // stateEntry is one item of the popover: its dot, what it is, more about
@@ -264,8 +305,10 @@ func (u *UI) stateEntry(p *pal, it stateItem, rule bool) {
 }
 
 // stateCalm is the popover with nothing to fix: how things stand.
-func (u *UI) stateCalm(p *pal) {
-	off := u.snap.Get().State == StateOff
+func (u *UI) stateCalm(p *pal) { u.stateCalmOf(p, u.snap.Get().State == StateOff) }
+
+// stateCalmOf is stateCalm for Bowel off, or on.
+func (u *UI) stateCalmOf(p *pal, off bool) {
 	ui.Row().Key("calm").Style(style.Gap(11), style.Padding(11, 12, 12, 12), style.Align(style.Start)).Children(func() {
 		col := p.good
 		if off {
@@ -294,22 +337,35 @@ func (u *UI) stateCalm(p *pal) {
 	})
 }
 
+// issueWord is what an issue's action says: its label, or that it is
+// under way.
+type issueWord struct {
+	label string
+	busy  bool
+}
+
+func (u *UI) issueWord(is *Issue) issueWord {
+	busy := (is.Action == "retake" || is.Action == "tun-update" || is.Action == authorizeNet) && u.pending(is.Action)
+	snap := u.snap.Get()
+	label := is.Label
+	if busy && is.Action == "retake" {
+		label = i18n.T("正在重新接管…", "Retaking…")
+	} else if busy && is.Action == authorizeNet {
+		label = i18n.T("正在授权…", "Authorizing…")
+	} else if busy && snap.Settings.Tun && snap.Takeover.Tun.Detail != "" { // the missing rule, not a stale core
+		label = i18n.T("正在授权…", "Authorizing…")
+	} else if busy {
+		label = i18n.T("正在更新…", "Updating…")
+	}
+	return issueWord{label, busy}
+}
+
 // issueButtons are an issue's actions, in the popover the light opens.
 // The list makes them again as the issue or what is pending changes.
 func (u *UI) issueButtons(p *pal, is *Issue) {
 	if is.Action != "" {
-		busy := (is.Action == "retake" || is.Action == "tun-update" || is.Action == authorizeNet) && u.pending(is.Action)
-		snap := u.snap.Get()
-		label := is.Label
-		if busy && is.Action == "retake" {
-			label = i18n.T("正在重新接管…", "Retaking…")
-		} else if busy && is.Action == authorizeNet {
-			label = i18n.T("正在授权…", "Authorizing…")
-		} else if busy && snap.Settings.Tun && snap.Takeover.Tun.Detail != "" { // the missing rule, not a stale core
-			label = i18n.T("正在授权…", "Authorizing…")
-		} else if busy {
-			label = i18n.T("正在更新…", "Updating…")
-		}
+		w := ui.Untrack(func() issueWord { return u.issueWord(is) }) // the entry is made again as it changes (stateSaid)
+		label, busy := w.label, w.busy
 		ui.ButtonBase().Key("act").Style(style.NoShrink(true), style.Padding(5, 6), style.Margin(-5, -6)).OnClick(func() { u.issueAction(is.Action) }).Children(func() {
 			shimmer(ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true)), busy, p)
 		})

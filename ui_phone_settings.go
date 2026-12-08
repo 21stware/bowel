@@ -320,7 +320,7 @@ func (u *UI) phoneSettingsList(p *pal, open func(id string), main bool) {
 			// without one.
 			ui.DynamicOn(func() string { return strings.Join(searchWords(query.Get()), " ") }, func(q string) {
 				if q != "" {
-					ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.searchResults(p, strings.Fields(q), ui.Untrack(u.shownSettings)) })
+					ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.searchResults(p, strings.Fields(q)) })
 					return
 				}
 				u.phoneSettingsGroups(p, open, main)
