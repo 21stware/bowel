@@ -545,8 +545,15 @@ func (u *UI) activityPage(p *pal) {
 			a.errSeen.Set(seq)
 		}
 	})
-	a.rows = ui.NewMemoFunc(u.actFiltered, nil)
-	ui.OnCleanup(func() { a.rows = nil })
+	// This page's: a page made anew (the window's tree with a language)
+	// sets its own before the old one's cleanup runs, which leaves it.
+	rows := ui.NewMemoFunc(u.actFiltered, nil)
+	a.rows = rows
+	ui.OnCleanup(func() {
+		if a.rows == rows {
+			a.rows = nil
+		}
+	})
 	ui.DynamicOn(onPhone, func(phone bool) {
 		a.phone = phone
 		if phone {
@@ -813,6 +820,7 @@ func (u *UI) actNothing() bool { return !u.snap.Get().Takeover.On && len(u.act.c
 func (u *UI) actTable(p *pal) {
 	c := ui.Current()
 	a := &u.act
+	rows := a.rows // this page's, not one a page made later sets
 	ui.Show(u.actIdle, func() {
 		ui.Row().Style(style.Gap(10), style.Padding(8, 26), style.Background(p.hair2), style.Align(style.Center)).Children(func() {
 			ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(4)), style.Background(p.faint))
@@ -847,7 +855,7 @@ func (u *UI) actTable(p *pal) {
 	})
 	// Before the list, which is as tall as the page is: under the table's
 	// head, where the first row would be.
-	ui.Show(func() bool { return len(a.rows.Get()) == 0 }, func() {
+	ui.Show(func() bool { return len(rows.Get()) == 0 }, func() {
 		// Where the rows are wider than the page and the list scrolls
 		// sideways (a tablet upright), as wide as the page, so that it is
 		// centered in what is seen, not off to the right.
@@ -886,10 +894,10 @@ func (u *UI) actTable(p *pal) {
 	})
 	// Under the pointer, or with one open, the rows hold their order.
 	hovered := ui.NewSignal(false)
-	ui.Watch(func() bool { return len(a.rows.Get()) > 0 && (hovered.Get() || a.open.Get() != "") }, func(on, _ bool) { a.hold.Set(on) })
+	ui.Watch(func() bool { return len(rows.Get()) > 0 && (hovered.Get() || a.open.Get() != "") }, func(on, _ bool) { a.hold.Set(on) })
 	devs := ui.NewMemoFunc(u.actDevNames, nil)
 	var list *ui.ListElement[Conn, string]
-	list = ui.List(a.rows, func(cn Conn) string { return cn.ID }, func(cn Conn, r ui.ListRow) { u.actRow(p, list, cn, devs.Get) }).
+	list = ui.List(rows, func(cn Conn) string { return cn.ID }, func(cn Conn, r ui.ListRow) { u.actRow(p, list, cn, devs.Get) }).
 		// Sorted again as the numbers change, rows glide to their places
 		// rather than jump; under the pointer they hold still (hold).
 		MoveAnimation(motion).RowWidth(actRowWidth()).

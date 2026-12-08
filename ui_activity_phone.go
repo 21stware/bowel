@@ -566,12 +566,13 @@ func (u *UI) actPhoneConns(p *pal) {
 	})
 	// As the desktop's (hold): under a finger, or with a sheet open, the
 	// rows keep their order, so the one about to be tapped stays put.
+	rows := a.rows // this page's, not one a page made later sets
 	hovered := ui.NewSignal(false)
-	ui.Watch(func() bool { return len(a.rows.Get()) > 0 && (hovered.Get() || a.open.Get() != "") }, func(on, _ bool) { a.hold.Set(on) })
+	ui.Watch(func() bool { return len(rows.Get()) > 0 && (hovered.Get() || a.open.Get() != "") }, func(on, _ bool) { a.hold.Set(on) })
 	devs := ui.NewMemoFunc(u.actDevNames, nil)
 	// Before the list: with no rows the list still takes the room left, and
 	// what came after it showed at the page's foot.
-	ui.Show(func() bool { return len(a.rows.Get()) == 0 }, func() {
+	ui.Show(func() bool { return len(rows.Get()) == 0 }, func() {
 		ui.Column().Key("empty").Style(style.Padding(48, 0), style.Gap(6), style.Align(style.Center)).Children(func() {
 			ui.Show(u.actNothing, func() {
 				head := func() string {
@@ -588,7 +589,7 @@ func (u *UI) actPhoneConns(p *pal) {
 			})
 		})
 	})
-	list := ui.List(a.rows, func(cn Conn) string { return cn.ID }, func(cn Conn, _ ui.ListRow) { u.actPhoneConnRow(p, cn, devs.Get) }).
+	list := ui.List(rows, func(cn Conn) string { return cn.ID }, func(cn Conn, _ ui.ListRow) { u.actPhoneConnRow(p, cn, devs.Get) }).
 		MoveAnimation(motion). // as the desktop's table: rows glide as they sort again
 		Style(style.Grow(1), style.Padding(0, actPhonePad, 16, actPhonePad))
 	list.Key("pconns").OnHover(hovered.Set)
