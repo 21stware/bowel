@@ -203,3 +203,33 @@ func TestSecondNearbyCodeWhileAsking(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// TestNewGroupStrategyActs: a route group just made, which the snapshot
+// does not hold yet, has its strategy changed from 当前分组的代理策略 as
+// any other: the tab is the group's, not the empty one's it was built
+// with.
+func TestNewGroupStrategyActs(t *testing.T) {
+	u := fixtureUI()
+	u.home.x.Set("routes")
+	tt := ui.NewTester(u.view, 1280, 800)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	u.newGroupHere()
+	id := u.routes.group.Peek()
+	if id == "" || u.snap.Peek().route(id).ID != "" {
+		t.Fatalf("the new group %q: in the snapshot already, or not made", id)
+	}
+	tt.Advance(time.Second)
+	u.cellTab().Set("")
+	tt.Advance(time.Second)
+	// The strategy's 直接连接, not the 直连 group's row in the list.
+	b, ok := tt.AccessByRole(ui.RoleButton, "直接连接")
+	if !ok {
+		t.Fatalf("no 直接连接 among %q", tt.Texts())
+	}
+	tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
+	tt.Advance(time.Second)
+	if !u.policyNow(id).Direct {
+		t.Errorf("直接连接 on the new group's tab left it going by a node: %+v", u.policyNow(id))
+	}
+}

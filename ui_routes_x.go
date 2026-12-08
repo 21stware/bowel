@@ -550,9 +550,17 @@ func (u *UI) routeDetail(p *pal, rid string, rest []RouteView, w float32) {
 			}
 		})
 	})
-	rv := u.routeNow(rid)
-	ui.DynamicOn(u.cellTab().Get, func(tab string) {
-		if tab == "rules" {
+	// The tabs are group rid's whether the snapshot holds it yet or not (a
+	// group just made is in the settings shown first), and are made again
+	// when it starts or stops refusing.
+	type tabOf struct {
+		tab    string
+		reject bool
+	}
+	ui.DynamicOn(func() tabOf { return tabOf{u.cellTab().Get(), u.route(rid).Reject} }, func(k tabOf) {
+		rv := u.routeNow(rid)
+		rv.ID = rid
+		if k.tab == "rules" {
 			u.groupRulesTab(p, rv, group, found)
 			return
 		}
