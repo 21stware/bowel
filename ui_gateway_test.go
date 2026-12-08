@@ -334,6 +334,12 @@ func TestActivityDevices(t *testing.T) {
 	if !tt.HasText("网关没有打开。在「代理」页的「接管」里打开后，经过这台电脑的设备会列在这里。") {
 		t.Errorf("gateway off: %q", tt.Texts())
 	}
+	// No device counts none: the filter says 0, as the line beside it does.
+	for _, w := range []string{"全部 0", "在线 0", "离线 0"} {
+		if !tt.HasText(w) {
+			t.Errorf("with no device the filter has no %q: %q", w, tt.Texts())
+		}
+	}
 	noUntracked(t, tt)
 }
 

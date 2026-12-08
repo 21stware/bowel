@@ -1720,7 +1720,7 @@ func (u *UI) actDevBar(p *pal) {
 		actResultLine(p, s, func() int { return len(u.actDevices()) }, i18n.T("台设备", "devices"), nil, func() {
 			actSeg(p, a.devSt, func() []string {
 				all, on := u.actDevCounts()
-				return actDevViewLabels(max(all, 1), on)[:3:3]
+				return actDevCountLabels(all, on)
 			}).Key("devst").Style(style.NoShrink(true))
 		})
 	})

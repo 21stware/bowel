@@ -506,6 +506,12 @@ func actDevViewLabels(all, on int) []string {
 	if all == 0 && on == 0 {
 		return []string{i18n.T("全部", "All"), i18n.T("在线", "Online"), i18n.T("离线", "Offline")}
 	}
+	return actDevCountLabels(all, on)
+}
+
+// actDevCountLabels are 全部, 在线 and 离线 with their counts, 0 too: the
+// desktop's filter counts no device as it counts some.
+func actDevCountLabels(all, on int) []string {
 	return []string{fmt.Sprintf(i18n.T("全部 %d", "All %d"), all), fmt.Sprintf(i18n.T("在线 %d", "Online %d"), on), fmt.Sprintf(i18n.T("离线 %d", "Offline %d"), all-on)}
 }
 
