@@ -1,8 +1,8 @@
-# mygo v1.0.0-beta.6 + Bowel 的补丁
+# mygo v1.0.0-beta.7 + Bowel 的补丁
 
-原样拷自 `github.com/egoist/mygo@v1.0.0-beta.6`（5762a6269），只改下面这些（go.mod 里 replace 到这里）。上游误提交的三个测试二进制 `ui.test`、`mygo.test`、`text.test`（共 63 MB）没拷。升级 mygo 时把这些补丁带过去，或者等它们进了上游再去掉 replace。
+原样拷自 `github.com/egoist/mygo@v1.0.0-beta.7`（33150e181），只改下面这些（go.mod 里 replace 到这里）。上游误提交的三个测试二进制 `ui.test`、`mygo.test`、`text.test`（共 63 MB）没拷。升级 mygo 时把这些补丁带过去，或者等它们进了上游再去掉 replace。
 
-0.11.1 上的「着色器超出 60 个 varying 时 PACKED 重链」已由上游 #2689 收进 1.0（着色器正好 60 个），不再带。beta.5 收进了 SIGSYS 处理（#3006）和 armv7 浮点参数（#3007），这两条也不再带。beta.6 收进了 Linux Vulkan 首帧不等不透明通用管线、编完还堆（#3064），这条也不再带。
+0.11.1 上的「着色器超出 60 个 varying 时 PACKED 重链」已由上游 #2689 收进 1.0（着色器正好 60 个），不再带。beta.5 收进了 SIGSYS 处理（#3006）和 armv7 浮点参数（#3007），这两条也不再带。beta.6 收进了 Linux Vulkan 首帧不等不透明通用管线、编完还堆（#3064），这条也不再带。beta.7 没有收进下表里的任何一条，补丁原样带过来；`ui/engine.go` 上游在同一处加了 `madeIn`，和 #2980 的 `spatial` 两个字段都留着。
 
 | 文件 | 改了什么 | 为什么 |
 |---|---|---|

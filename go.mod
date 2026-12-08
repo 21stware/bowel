@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/dlclark/regexp2 v1.12.0
 	github.com/ebitengine/purego v0.11.1
-	github.com/egoist/mygo v1.0.0-beta.6
+	github.com/egoist/mygo v1.0.0-beta.7
 	github.com/hashicorp/mdns v1.0.6
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/miekg/dns v1.1.55
