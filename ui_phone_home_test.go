@@ -148,8 +148,8 @@ func TestPhoneTabBar(t *testing.T) {
 // through the widths between, and the one left fades where it is.
 func TestPhoneTabFace(t *testing.T) {
 	on := ui.NewSignal(false)
+	u := snapUI()
 	tt := phonePart(func(p *pal) {
-		u := snapUI()
 		b := ui.ButtonBase().Style(style.Direction(style.Vertical), style.Width(96), style.Height(80), style.Align(style.Center))
 		u.phoneTabFace(p, b, "activity", tabActivity, "活动", on.Get)
 	})

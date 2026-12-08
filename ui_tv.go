@@ -348,9 +348,12 @@ func (u *UI) tvEmpty(p *pal) bool {
 		return false
 	}
 	t := u.tv()
-	u.tvStart(false, true)
+	// Started once the page is made, as a handler would: starting counts a
+	// change (rev), which is no write for the making of a view.
+	cancel := ui.Current().After(0, func() { u.tvStart(false, true) })
 	u.tvTicker(t)
 	ui.OnCleanup(func() {
+		cancel()
 		if t.inline {
 			t.drop()
 		}
