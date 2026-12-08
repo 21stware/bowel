@@ -378,3 +378,49 @@ func TestTVMovesAreNamedAfterTheGroupNow(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// An event in 刚刚 says the group it went through as that group is called
+// now, on its line and in its open row: both kept the name of when the row
+// was made, and an event's row is never made again.
+func TestPhoneEventRowFollowsItsGroupsName(t *testing.T) {
+	u, tt := phoneFixture(t)
+	defer tt.Close()
+	var ev Event
+	for _, e := range ui.Untrack(u.events) {
+		if u.snap.Peek().route(e.Route).ID != "" {
+			ev = e
+			break
+		}
+	}
+	if ev.Route == "" {
+		t.Fatal("the fixture has no event through a group")
+	}
+	u.phoneExpand("events")
+	phoneSettle(tt)
+	if err := tt.Click(ev.Text); err != nil {
+		t.Fatalf("no %q in 刚刚: %q", ev.Text, tt.Texts())
+	}
+	phoneSettle(tt)
+	u.editSnap(func(s *Snapshot) {
+		for i := range s.Routes {
+			if s.Routes[i].ID == ev.Route {
+				s.Routes[i].Name = "改过名的组"
+			}
+		}
+	})
+	phoneSettle(tt)
+	where := "改过名的组"
+	if ev.Node != "" {
+		where += " · " + ev.Node
+	}
+	if ev.Failed {
+		where += " · 失败"
+	}
+	if !tt.HasText(where) {
+		t.Errorf("the event's line, want %q: %q", where, tt.Texts())
+	}
+	if _, ok := tt.AccessNamed("路由组 改过名的组"); !ok {
+		t.Errorf("the open row's 路由组 is not the group's name now: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}

@@ -3204,12 +3204,16 @@ func (u *UI) eventLine(p *pal, ev Event, key string, narrow bool) {
 		// The words are a piece of their own, which 刚刚's other views
 		// have too: they travel between them.
 		u.eventText(p, ev, key, 11.5, col)
-		where := u.snap.Peek().route(ev.Route).Name
-		if ev.Node != "" {
-			where += " · " + ev.Node
-		}
-		if ev.Failed {
-			where += i18n.T(" · 失败", " · Failed")
+		// The group as it is called now: an event's line is made once.
+		where := func() string {
+			where := u.route(ev.Route).Name
+			if ev.Node != "" {
+				where += " · " + ev.Node
+			}
+			if ev.Failed {
+				where += i18n.T(" · 失败", " · Failed")
+			}
+			return where
 		}
 		ui.Text(where).Style(style.FontSize(11.5), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 	})

@@ -392,22 +392,22 @@ func phoneFact(p *pal, what string, value func()) {
 	})
 }
 
-func phoneFactText(p *pal, s string) ui.Element {
+func phoneFactText[S string | func() string](p *pal, s S) ui.Element {
 	return ui.Text(s).Style(style.FontSize(14), style.TextColor(p.ink), style.MaxLines(2), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 }
 
-// phoneGroupFact is the group a row's traffic goes through: a press opens
-// 分组策略 on it, in place.
+// phoneGroupFact is the group a row's traffic goes through, by the name it
+// has now, there while the group is: a press opens 分组策略 on it, in
+// place.
 func (u *UI) phoneGroupFact(p *pal, rid string) {
-	rv := ui.Untrack(func() RouteView { return u.route(rid) }) // as the row is made
-	if rv.ID == "" {
-		return
-	}
-	phoneRow(p).Style(style.Width(style.Fill), style.MinHeight(44)).Label(i18n.T("路由组", "Route group") + " " + rv.Name).OnClick(func() { u.phoneOpenCell("routes", rid) }).
-		Children(func() {
-			ui.Text(i18n.T("路由组", "Route group")).Style(style.FontSize(13), style.TextColor(p.mute), style.Width(84), style.NoShrink(true))
-			swatch(p.routeColor(rid), 9).Style(style.NoShrink(true))
-			phoneFactText(p, rv.Name).Style(style.Grow(1), style.Basis(0))
-			phoneChevron(p.faint, false)
-		})
+	name := func() string { return u.route(rid).Name }
+	ui.Show(func() bool { return u.route(rid).ID != "" }, func() {
+		phoneRow(p).Style(style.Width(style.Fill), style.MinHeight(44)).Label(func() string { return i18n.T("路由组", "Route group") + " " + name() }).OnClick(func() { u.phoneOpenCell("routes", rid) }).
+			Children(func() {
+				ui.Text(i18n.T("路由组", "Route group")).Style(style.FontSize(13), style.TextColor(p.mute), style.Width(84), style.NoShrink(true))
+				swatch(p.routeColor(rid), 9).Style(style.NoShrink(true))
+				phoneFactText(p, name).Style(style.Grow(1), style.Basis(0))
+				phoneChevron(p.faint, false)
+			})
+	})
 }
