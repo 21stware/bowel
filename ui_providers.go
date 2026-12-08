@@ -296,7 +296,7 @@ func (u *UI) provAddBar(p *pal) {
 			u.provHint(p)
 			u.provFileIcon(p, u.toast).Style(style.Position(style.Absolute), style.Top(5), style.Right(6))
 		})
-		u.provAddBtn(p, ctlL, func() { u.provAdd(u.prov.input.Peek()) })
+		u.provAddBtn(p, ctlL, nil, func() { u.provAdd(u.prov.input.Peek()) })
 		ui.Show(tvMode, func() { u.tvSendBtn(p) }) // a TV's, once it has providers (ui_tv.go)
 		ui.Box().Style(style.Width(1), style.Height(22), style.Margin(7, 2), style.Background(p.hair))
 		u.provChainBtn(p)
@@ -450,7 +450,7 @@ func (u *UI) provPickFile(fail func(string)) {
 
 // provAddBtn is 添加, h tall, which shimmers while it adds; with nothing
 // to add it can't be pressed.
-func (u *UI) provAddBtn(p *pal, h float32, click func()) {
+func (u *UI) provAddBtn(p *pal, h float32, ref *ui.Element, click func()) {
 	const (
 		ready = iota
 		adding
@@ -470,6 +470,9 @@ func (u *UI) provAddBtn(p *pal, h float32, click func()) {
 			label = i18n.T("添加中…", "Adding…")
 		}
 		b := ui.ButtonBase().Key("add-btn").Label(i18n.T("添加", "Add")).Style(style.MinWidth(84))
+		if ref != nil {
+			b.Ref(ref)
+		}
 		fg := ctlFrame(b, p, ctlPrimary, h)
 		switch {
 		case st == adding:

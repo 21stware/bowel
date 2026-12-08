@@ -30,6 +30,10 @@ type setupUI struct {
 	// err is why adding failed, and the text it failed on: edited, the
 	// error goes.
 	err *ui.Signal[setupErr]
+
+	// add is the first step's 添加, where a remote's left from 设置 goes
+	// back to (setupBar).
+	add ui.Element
 }
 
 type setupErr struct{ msg, input string }
@@ -140,7 +144,19 @@ func (u *UI) setupBar(p *pal, line func() style.Color) {
 			ui.DynamicOn(line, func(col style.Color) {
 				q := *p
 				q.ink2, q.hair2 = col, col.Alpha(.12)
-				u.settingsButton(&q)
+				b := u.settingsButton(&q)
+				if tvMode() {
+					// Left from 设置, alone at the top right, goes back to
+					// 添加, whose right comes to it, not to the text box
+					// nearer to it by where things are.
+					b.OnKey(func(k ui.KeyEvent) bool {
+						if k.Key != ui.KeyLeft || k.Mods != 0 || !u.setup.add.Valid() {
+							return false
+						}
+						u.setup.add.Focus()
+						return true
+					})
+				}
 			})
 		})
 }
@@ -182,7 +198,7 @@ func (u *UI) setupCard(p *pal) {
 			u.provFileBtn(p, u.setupFail)
 			u.tvSetupBtn(p) // Android's 从手机发送链接 (ui_tv.go)
 		}
-		add := func() { u.provAddBtn(p, ctlM, func() { u.provSubmit(u.prov.input.Peek(), u.setupFail) }) }
+		add := func() { u.provAddBtn(p, ctlM, &u.setup.add, func() { u.provSubmit(u.prov.input.Peek(), u.setupFail) }) }
 		ui.Show(onPhone, func() {
 			// A phone's width has no room for the ways in and 添加 on one
 			// line: the ways wrap, and 添加 has the line under them.

@@ -189,8 +189,10 @@ func (u *UI) tvBack() {
 		s.full.Set("")
 		u.tvFocusBack("tv-full:" + page)
 	default:
+		// The focus on 主页's tab, the page shown, as up into the pages
+		// lands; on the tab of the page left it read as that page's.
 		u.page.Set("home")
-		u.tvFocusBack("tv-tab:" + page)
+		u.tvFocusBack("tv-tab:home")
 	}
 }
 

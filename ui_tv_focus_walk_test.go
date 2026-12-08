@@ -1,6 +1,8 @@
 package main
 
 import (
+	"image/color"
+	"strings"
 	"testing"
 	"time"
 
@@ -53,3 +55,63 @@ func TestTVSetupRemote(t *testing.T) {
 
 // The TV's home is its own window now (ui_tv_shell.go), walked by
 // TestTVShellRemote and TestTVShellPickByRemote.
+
+// TestTVSetupSettings: on a TV's first run, 设置 at the top takes the
+// remote's focus as everything else there does, an ink capsule, without
+// the keyboard's shortcut a TV has no keys for, and left from it goes back
+// to 添加, where right from 添加 came to it, not to the text above.
+func TestTVSetupSettings(t *testing.T) {
+	asTV(t)
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
+	u := setupFixture(t)
+	tt := ui.NewTester(u.view, 960, 540)
+	defer tt.Close()
+	tt.Advance(2 * time.Second)
+	if got := tvWalk(tt, ui.KeyDown, ui.KeyRight, ui.KeyRight); got[2] != "设置" {
+		t.Fatalf("right from 添加 went to %q, want 设置", got)
+	}
+	tt.Advance(1500 * time.Millisecond) // past a tooltip's wait
+	tt.Frame()
+	for _, s := range tt.Texts() {
+		if strings.Contains(s, shortcutLabel(",")) {
+			t.Errorf("设置 on a TV shows the keyboard's shortcut: %q", s)
+		}
+	}
+	_, r := tvFocusedBox(tt)
+	img := tt.Image()
+	scale := float32(img.Bounds().Dx()) / 960
+	at := func(x, y float32) color.NRGBA {
+		return color.NRGBAModel.Convert(img.At(int(x*scale), int(y*scale))).(color.NRGBA)
+	}
+	fill, art := at(r.X+3, r.Y+r.H/2), at(r.X-12, r.Y+r.H/2)
+	if d := max(absDiff(fill.R, art.R), absDiff(fill.G, art.G), absDiff(fill.B, art.B)); d < 120 {
+		t.Errorf("设置 at %v is filled %v on %v: no capsule", r, fill, art)
+	}
+	if got := tvWalk(tt, ui.KeyLeft); got[0] != "添加" {
+		t.Errorf("left from 设置 went to %q, want 添加", got[0])
+	}
+	noUntracked(t, tt)
+}
+
+// TestTVBackToHome: back on a page other than 主页 shows 主页 with the
+// focus on its tab, the page shown, not on the tab of the page left.
+func TestTVBackToHome(t *testing.T) {
+	asTV(t)
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
+	u := fixtureUI()
+	u.page.Set("settings")
+	tt := ui.NewTester(u.view, 960, 540)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	if got := tvFocused(tt); got != "设置" {
+		t.Fatalf("shown on 设置 with the focus on %q", got)
+	}
+	tvWalk(tt, ui.KeyEscape)
+	tvSettle(tt)
+	if u.page.Peek() != "home" || tvFocused(tt) != "主页" {
+		t.Errorf("back: page %q, the focus on %q, want 主页's tab", u.page.Peek(), tvFocused(tt))
+	}
+	noUntracked(t, tt)
+}

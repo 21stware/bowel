@@ -279,14 +279,22 @@ func strOf[S string | func() string](s S) func() string {
 var gear = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg>`))
 
 // settingsButton is the title bar's last control: a gear and its name. It
-// opens the settings window.
-func (u *UI) settingsButton(p *pal) {
-	b := ui.ButtonBase().Key("settings").Tooltip(i18n.T("设置", "Settings") + " " + shortcutLabel(","))
+// opens the settings window. On a TV, which has no keys for its shortcut,
+// it takes the remote's focus as the TV's other controls do (tvFocusRoom).
+func (u *UI) settingsButton(p *pal) ui.Element {
+	b := ui.ButtonBase().Key("settings")
 	col := ctlFrame(b, p, ctlQuiet, ctlS)
+	word := ctlQuietWord(p)
+	if tvMode() {
+		tvFocusRoom(b, p)
+		word = style.Of(word, style.GroupFocusWithin(style.TextColor(p.paper)))
+	} else {
+		b.Tooltip(i18n.T("设置", "Settings") + " " + shortcutLabel(","))
+	}
 	b.Style(style.Gap(5))
-	b.OnClick(u.openSettings).Children(func() {
-		ui.Icon(gear).Style(style.Width(ctlIcon), style.Height(ctlIcon), style.TextColor(col), ctlQuietWord(p))
-		p.word(i18n.T("设置", "Settings")).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(col), ctlQuietWord(p))
+	return b.OnClick(u.openSettings).Children(func() {
+		ui.Icon(gear).Style(style.Width(ctlIcon), style.Height(ctlIcon), style.TextColor(col), word)
+		p.word(i18n.T("设置", "Settings")).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(col), word)
 	})
 }
 
