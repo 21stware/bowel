@@ -13,10 +13,13 @@ import (
 )
 
 // fakeUpdates replaces what installs updates, and reports each relaunch.
+// The system it runs on can take any update: a Linux running the tests
+// may have no GTK 4.
 func fakeUpdates(t *testing.T) chan struct{} {
 	t.Helper()
-	saved, settle := osUpdate, updateSettle
-	t.Cleanup(func() { osUpdate, updateSettle = saved, settle })
+	saved, settle, blocked := osUpdate, updateSettle, updateBlocked
+	t.Cleanup(func() { osUpdate, updateSettle, updateBlocked = saved, settle, blocked })
+	updateBlocked = func() string { return "" }
 	relaunched := make(chan struct{}, 1)
 	osUpdate.relaunch = func() { relaunched <- struct{}{} }
 	return relaunched
