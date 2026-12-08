@@ -271,6 +271,58 @@ func TestTVFocusIsAnInkCapsule(t *testing.T) {
 
 func absDiff(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
 
+// TestTVTabFocusIsAnInkCapsule: a page's tab along the top takes the
+// remote's focus as the cards do, an ink capsule with no ring, and the rule
+// under the page shown still shows in it, in the dark and the light.
+func TestTVTabFocusIsAnInkCapsule(t *testing.T) {
+	asTV(t)
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
+	for _, dark := range []bool{true, false} {
+		u := fixtureUI()
+		tt := ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: dark})
+		tt.Advance(time.Second)
+		tvWalk(tt, ui.KeyUp) // from the hero onto the page shown's tab
+		tt.Advance(400 * time.Millisecond)
+		tt.Frame()
+		name, r := tvFocusedBox(tt)
+		if name != "主页" {
+			t.Fatalf("dark %v: up from the hero put the focus on %q, want the 主页 tab", dark, name)
+		}
+		img := tt.Image()
+		scale := float32(img.Bounds().Dx()) / 960
+		at := func(x, y float32) color.NRGBA {
+			return color.NRGBAModel.Convert(img.At(int(x*scale), int(y*scale))).(color.NRGBA)
+		}
+		near := func(a, b color.NRGBA) int {
+			return max(absDiff(a.R, b.R), absDiff(a.G, b.G), absDiff(a.B, b.B))
+		}
+		paper, fill := at(r.X-10, r.Y+r.H/2), at(r.X+6, r.Y+r.H/2)
+		if d := near(fill, paper); d < 120 {
+			t.Errorf("dark %v: the tab at %v is filled %v, on paper %v: no capsule", dark, r, fill, paper)
+		}
+		ring := 0
+		for d := float32(1); d <= 6; d++ {
+			for x := r.X - d; x <= r.X+r.W+d; x++ {
+				for _, y := range []float32{r.Y - d, r.Y + r.H + d} {
+					if c := at(x, y); int(c.G)-int(c.B) > 40 && int(c.G)-int(c.R) > 10 {
+						ring++
+					}
+				}
+			}
+		}
+		if ring > 0 {
+			t.Errorf("dark %v: a ring around the tab at %v: %d pixels of it", dark, r, ring)
+		}
+		// The rule, 2 high and 18 wide, 5 over the tab's foot, against the
+		// tab beside it.
+		y := r.Y + r.H - 6
+		if d := near(at(r.X+r.W/2, y), at(r.X+r.W/2-14, y)); d < 100 {
+			t.Errorf("dark %v: the rule under the page shown is not seen in its focused tab (%d apart)", dark, d)
+		}
+	}
+}
+
 // TestTVShellLook takes the TV's window as a TV shows it, dark and with
 // the remote's focus, at each stop of a walk: only with MOHO_SHOTS.
 func TestTVShellLook(t *testing.T) {
@@ -291,7 +343,8 @@ func TestTVShellLook(t *testing.T) {
 			tt.Frame()
 			shot(t, tt, "look-"+name+"-"+stop)
 		}
-		look("1-hero")
+		look("0-tab", ui.KeyUp)
+		look("1-hero", ui.KeyDown)
 		look("2-numbers", ui.KeyRight)
 		look("3-mode", ui.KeyDown)
 		look("4-group", ui.KeyDown, ui.KeyRight)

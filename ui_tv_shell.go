@@ -280,6 +280,7 @@ func (u *UI) tvTopBar(p *pal) {
 					u.page.Set(id)
 				})
 				u.tvRefocus(b, "tv-tab:"+id)
+				tvFocusRoom(b, p)
 				if id != "home" && id == u.page.Peek() {
 					u.tvFirstFocus(b)
 				}
