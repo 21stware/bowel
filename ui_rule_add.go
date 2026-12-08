@@ -7,6 +7,7 @@ package main
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -83,8 +84,11 @@ func (u *UI) appsPanel(p *pal) {
 		el.AutoFocus()
 	}
 	ctlField(el, p, ctlM).Style(style.Font(actMono))
-	// Made anew as what is typed or picked changes; the box above stays.
-	key := func() string { return st.rule.Get() + "\x00" + strings.Join(st.apps.Get(), "\x01") }
+	// Made anew as what is typed or picked changes, or a listing comes
+	// back; the box above stays.
+	key := func() string {
+		return st.rule.Get() + "\x00" + strings.Join(st.apps.Get(), "\x01") + "\x00" + strconv.Itoa(st.appsListed.Get())
+	}
 	ui.ScrollView().Key("apps").Style(style.MaxHeight(260), style.Gap(1)).Children(func() {
 		ui.DynamicOn(key, func(string) {
 			q := strings.TrimSpace(st.rule.Peek())

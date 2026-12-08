@@ -61,6 +61,7 @@ type routesUI struct {
 	picker              appPicker            // the apps a rule of kind 应用 can be for
 	apps                *ui.Signal[[]string] // the apps picked for new rules of kind 应用
 	appsOpen            *ui.Signal[bool]     // their dropdown shows
+	appsListed          *ui.Signal[int]      // the listings picker took: its fields are no signals
 
 	// The rule of the user's edited in its row, by its text as mihomo
 	// writes it ("" for none), and what it becomes.
@@ -106,8 +107,8 @@ func newRoutesUI(u *UI) routesUI {
 		resolve:  no(),
 		conflict: ui.NewSignal[*ruleConflict](nil),
 		apps:     ui.NewSignalFunc([]string(nil), slices.Equal[[]string]),
-		appsOpen: no(),
-		editing:  str(), editVal: str(), editKind: str(), editRoute: str(), editErr: str(),
+		appsOpen: no(), appsListed: ui.NewSignal(0),
+		editing: str(), editVal: str(), editKind: str(), editRoute: str(), editErr: str(),
 		delOf: str(), delOpen: no(), delTo: str(), delDrop: no(),
 		reveal: str(),
 		rs:     newRuleSetDraft(),

@@ -19,6 +19,7 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/nearby"
 	"github.com/oboo/moho/internal/provider"
+	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 )
 
@@ -232,4 +233,130 @@ func TestNewGroupStrategyActs(t *testing.T) {
 	if !u.policyNow(id).Direct {
 		t.Errorf("直接连接 on the new group's tab left it going by a node: %+v", u.policyNow(id))
 	}
+}
+
+// TestAppListArrivesWhileOpen: the rule editor's list of applications,
+// opened before the listing came back, shows the applications once it
+// does, with nothing typed or picked in between.
+func TestAppListArrivesWhileOpen(t *testing.T) {
+	withAppRules(t, true)
+	u := routesFixture(t)
+	u.selectGroup("ai")
+	u.routes.svc.Set(routes.MineID("ai"))
+	u.routes.kind.Set(routes.KindApp)
+	u.routes.picker = appPicker{busy: true}
+	tt := ui.NewTester(u.view, 1060, 2200)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	if err := tt.Click("选择应用"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !hasTextPart(tt, "正在列出运行中的应用") {
+		t.Fatalf("no word that the list is on its way: %q", tt.Texts())
+	}
+	u.appsListed([]appChoice{{Name: "Zed.app", Bundle: "/Applications/Zed.app"}}, nil, nil)
+	tt.Frame()
+	if hasTextPart(tt, "正在列出运行中的应用") || !hasTextPart(tt, "Zed.app") {
+		t.Errorf("the list came back, and the dropdown says %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
+
+// TestEscapeLeavesATextField: Escape in a text field with nothing to
+// clear gives the focus up, as it did before the window's own Escape was
+// always declared, and the next one is the window's.
+func TestEscapeLeavesATextField(t *testing.T) {
+	for _, sz := range [][2]float32{{1060, 760}, {390, 844}} {
+		t.Run(fmt.Sprint(sz), func(t *testing.T) {
+			u := fixtureUI()
+			u.page.Set("activity")
+			tt := ui.NewTester(u.view, sz[0], sz[1])
+			defer tt.Close()
+			tt.Advance(time.Second)
+			if err := tt.Click("筛选连接"); err != nil {
+				t.Fatal(err)
+			}
+			tt.Advance(time.Second)
+			// The first Escape closes the list the click opened under the
+			// field, empty as it is; the second is the field's.
+			escape(tt)
+			escape(tt)
+			tt.Type("z")
+			tt.Advance(time.Second)
+			if u.act.q.Peek() != "" || u.closes != 0 || u.page.Peek() != "activity" {
+				t.Fatalf("two Escapes in the empty field: typing still goes to it (q %q), closes %d, page %s", u.act.q.Peek(), u.closes, u.page.Peek())
+			}
+			escape(tt)
+			if sz[0] > 600 && u.closes != 1 {
+				t.Errorf("the next Escape: closes %d, want the window put away", u.closes)
+			}
+			if sz[0] < 600 && u.page.Peek() != "home" {
+				t.Errorf("the next back on a phone: page %s, want 代理", u.page.Peek())
+			}
+			noUntracked(t, tt)
+		})
+	}
+}
+
+// TestFilterOffersFollowWords: the offers under 活动's filter are for the
+// words as they are now: the row that searches for them names them all,
+// and each kind of offer has its head once, as letters are added and
+// taken away.
+func TestFilterOffersFollowWords(t *testing.T) {
+	u := fixtureUI()
+	u.page.Set("activity")
+	u.act.apply(actFixtureConns(), nil)
+	tt := ui.NewTester(u.view, 1060, 760)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	if err := tt.Click("筛选连接"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	check := func(words string) {
+		t.Helper()
+		tt.Advance(time.Second)
+		sugs := u.actSuggest(words)
+		heads := map[string]int{}
+		for _, x := range tt.Texts() {
+			if x == "筛选为" || x == "按字段筛选" {
+				heads[x]++
+			}
+		}
+		want := map[string]int{}
+		for _, sg := range sugs {
+			switch sg.kind {
+			case "val":
+				want["筛选为"] = 1
+			case "field":
+				want["按字段筛选"] = 1
+			}
+		}
+		if len(want) > 0 && !hasPart(tt, "“"+words+"”") {
+			t.Errorf("%q typed: no row searching for it in %q", words, tt.Texts())
+		}
+		if heads["筛选为"] != want["筛选为"] || heads["按字段筛选"] != want["按字段筛选"] {
+			t.Errorf("%q typed: heads %v, want %v, in %q", words, heads, want, tt.Texts())
+		}
+	}
+	// d offers Claude first and Docker after it; do, Docker first: a row
+	// kept from one to the other is first of its kind in one only.
+	for _, words := range []string{"do", "co"} {
+		typed := ""
+		for _, r := range words {
+			tt.Type(string(r))
+			typed += string(r)
+			check(typed)
+		}
+		for len(typed) > 0 {
+			tt.Key(0, ui.KeyBackspace)
+			typed = typed[:len(typed)-1]
+			if typed != "" {
+				check(typed)
+			}
+		}
+		tt.Advance(time.Second)
+	}
+	noUntracked(t, tt)
 }

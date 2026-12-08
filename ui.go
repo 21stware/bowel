@@ -724,8 +724,8 @@ func (u *UI) shortcuts() {
 
 // escapes declares what Escape does with nothing left to step back from:
 // it puts the window away, as its × does. Declared before the pages,
-// whose steps back come first, and not in the first setup or in a text
-// field, where it would lose what was typed.
+// whose steps back come first, and not in the first setup; in a text
+// field it takes the focus out first, as it would lose what was typed.
 func (u *UI) escapes() {
 	c := ui.Current()
 	size := c.Size()
@@ -758,9 +758,15 @@ func (u *UI) escapes() {
 			return
 		}
 		escAway(func() {
-			if !c.FocusTakesText() {
-				away()
+			if c.FocusTakesText() {
+				// The field had nothing of its own to do with Escape (a
+				// search clears first): it gives the focus up, as the
+				// toolkit has it do where no Escape is declared, and the
+				// next Escape is the window's.
+				c.Root().Focus(ui.FocusOptions{PreventScroll: true})
+				return
 			}
+			away()
 		})
 	})
 }

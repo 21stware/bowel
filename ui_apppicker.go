@@ -58,16 +58,21 @@ func (u *UI) loadApps() {
 				icons[a.Bundle] = img
 			}
 		}
-		u.win.Update(func() {
-			pk.apps, pk.at, pk.busy, pk.tried = apps, time.Now(), false, tried
-			if pk.icons == nil {
-				pk.icons = map[string]*ui.Bitmap{}
-			}
-			for b, img := range icons {
-				pk.icons[b] = ui.NewBitmap(img)
-			}
-		})
+		u.win.Update(func() { u.appsListed(apps, tried, icons) })
 	}()
+}
+
+// appsListed takes a listing loadApps asked for. Main thread.
+func (u *UI) appsListed(apps []appChoice, tried map[string]bool, icons map[string]image.Image) {
+	pk := &u.routes.picker
+	pk.apps, pk.at, pk.busy, pk.tried = apps, time.Now(), false, tried
+	if pk.icons == nil {
+		pk.icons = map[string]*ui.Bitmap{}
+	}
+	for b, img := range icons {
+		pk.icons[b] = ui.NewBitmap(img)
+	}
+	u.routes.appsListed.Set(u.routes.appsListed.Peek() + 1)
 }
 
 // pickable are the applications shown for what is typed: those whose name

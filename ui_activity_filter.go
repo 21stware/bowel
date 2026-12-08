@@ -756,7 +756,7 @@ func (u *UI) actFilterInput(p *pal, s *actSrc) ui.Element {
 		}
 		ui.ScrollView().Key("sugs").Style(style.MaxHeight(actSelectMaxHeight)).Children(func() {
 			ui.For(sugs, func(sg actSug) string { return sg.key }, func(sg actSug) {
-				u.actSugRow(p, s, cb, sg, sugs.Peek())
+				u.actSugRow(p, s, cb, sg, sugs.Get)
 			})
 		})
 	})
@@ -764,22 +764,31 @@ func (u *UI) actFilterInput(p *pal, s *actSrc) ui.Element {
 }
 
 // actSugRow is an offer of the bar's combobox, under the head of its kind
-// when it is the first of it. Chosen, the bar's text becomes what it
-// leaves (Item's value), then actPick takes it.
-func (u *UI) actSugRow(p *pal, s *actSrc, cb *ui.ComboboxParts, sg actSug, all []actSug) {
-	if i := slices.IndexFunc(all, func(o actSug) bool { return o.key == sg.key }); sg.kind != "kw" && (i == 0 || all[i-1].kind != sg.kind) {
-		head := i18n.T("筛选为", "Filter to")
-		if sg.kind == "field" {
-			head = i18n.T("按字段筛选", "By field")
+// while it is the first of it among all, the offers as they are: a row is
+// kept as the words change, and the rows before it come and go. Chosen,
+// the bar's text becomes what it leaves (Item's value), then actPick
+// takes it.
+func (u *UI) actSugRow(p *pal, s *actSrc, cb *ui.ComboboxParts, sg actSug, all func() []actSug) {
+	if sg.kind != "kw" {
+		first := func() bool {
+			l := all()
+			i := slices.IndexFunc(l, func(o actSug) bool { return o.key == sg.key })
+			return i == 0 || i > 0 && l[i-1].kind != sg.kind
 		}
-		p.word(head).Style(style.FontSize(10), style.FontWeight(600), style.LetterSpacing(.8), style.TextColor(p.mute), style.Padding(8, 8, 3, 8))
+		ui.Show(first, func() {
+			head := i18n.T("筛选为", "Filter to")
+			if sg.kind == "field" {
+				head = i18n.T("按字段筛选", "By field")
+			}
+			p.word(head).Style(style.FontSize(10), style.FontWeight(600), style.LetterSpacing(.8), style.TextColor(p.mute), style.Padding(8, 8, 3, 8))
+		})
 	}
-	// The words themselves are what Enter keeps with nothing highlighted
-	// (actFilterInput), so their row is no option: Down goes from the
-	// words to the first field or value under them, as before 1.0.
+	// The words themselves are the first option, which the combobox
+	// highlights as they are typed: Enter keeps them, a search, and Down
+	// goes on to the first field or value under them.
 	var item ui.Element
 	if sg.kind == "kw" {
-		item = u.actMenuRow(ui.ButtonBase(), p).OnClick(cb.Close)
+		item = u.actMenuRow(cb.Item(s.q.Peek()), p).OnClick(cb.Close)
 	} else {
 		item = u.actMenuRow(cb.Item(actDropLast(s.q.Peek())), p).OnClick(func() { u.actPick(s, sg) })
 	}
