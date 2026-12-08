@@ -360,3 +360,101 @@ func TestFilterOffersFollowWords(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// TestRefusedSwitchGoesBack: a switch the app did not turn (a failure, a
+// refusal: here no app at all) shows what holds once the app says so
+// again, not what the user asked for.
+func TestRefusedSwitchGoesBack(t *testing.T) {
+	again := func(u *UI) { u.editSnap(func(s *Snapshot) { s.Pending = []string{} }) }
+	// mirror itself, which the board's LAN switch, the settings' switches
+	// and choices and a device's route are made with: get worked out
+	// again with the same answer takes the control back.
+	t.Run("mirror", func(t *testing.T) {
+		held, said := ui.NewSignal(false), ui.NewSignal(0)
+		var asked []bool
+		var m *ui.Signal[bool]
+		tt := ui.NewTester(func() {
+			m = mirror(func() bool { said.Get(); return held.Get() }, func(on bool) { asked = append(asked, on) })
+		}, 100, 100)
+		defer tt.Close()
+		m.Set(true)
+		tt.Frame()
+		if len(asked) != 1 || !asked[0] {
+			t.Fatalf("the user's turn asked %v", asked)
+		}
+		said.Set(1)
+		tt.Frame()
+		if m.Peek() || len(asked) != 1 {
+			t.Errorf("refused, the control says %v and asked %v", m.Peek(), asked)
+		}
+	})
+	t.Run("system proxy beside TUN", func(t *testing.T) {
+		if onAndroid {
+			t.Skip("no such row on Android")
+		}
+		u := fixtureUI()
+		u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
+		tt := settingsOn(t, u, "TUN")
+		defer tt.Close()
+		if sw := turn(t, tt, "同时开系统代理"); !sw.Checked {
+			t.Fatal("the click did not turn the switch")
+		}
+		again(u)
+		tt.Advance(time.Second)
+		if sw, _ := tt.AccessByRole(ui.RoleSwitch, "同时开系统代理"); sw.Checked {
+			t.Error("neither is on, and the switch says both are")
+		}
+	})
+}
+
+// TestAgoFollowsTheClock: 「更新于 10 分钟前」 on a page left open goes on
+// counting.
+func TestAgoFollowsTheClock(t *testing.T) {
+	defer func(now func() time.Time) { uiNow = now }(uiNow)
+	u := providersUIFixture(t)
+	tt := ui.NewTester(u.view, 1060, 760)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	if !hasPart(tt, "更新于 10 分钟前") {
+		t.Fatalf("no 更新于 10 分钟前 in %q", tt.Texts())
+	}
+	later := uiNow().Add(5 * time.Minute)
+	uiNow = func() time.Time { return later }
+	tt.Advance(time.Minute)
+	if hasPart(tt, "更新于 10 分钟前") || !hasPart(tt, "更新于 15 分钟前") {
+		t.Errorf("five minutes on: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
+
+// TestMapLegendComesBack: in one column, with a cell opened, the window
+// resized and the cell closed again, the map has its legend of routes
+// back.
+func TestMapLegendComesBack(t *testing.T) {
+	u := fixtureUI()
+	railTest = true // a tablet's width, beside the rail, not a phone's
+	defer func() { railTest = false }()
+	tt := ui.NewTester(u.view, 660, 1000)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	names := func() int {
+		n := 0
+		for _, x := range tt.Texts() {
+			if x == "流媒体" {
+				n++
+			}
+		}
+		return n
+	}
+	before := names()
+	u.home.x.Set("routes")
+	tt.Advance(time.Second)
+	tt.Resize(680, 1000)
+	tt.Advance(time.Second)
+	u.home.x.Set("")
+	tt.Advance(time.Second)
+	if after := names(); after != before {
+		t.Errorf("流媒体 is named %d times on the board, %d after a cell was opened, the window resized and the cell closed", before, after)
+	}
+	noUntracked(t, tt)
+}

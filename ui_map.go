@@ -1003,8 +1003,8 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	}
 	// The legend is the board's: with another cell open, the routes say
 	// their colors there themselves.
-	if !expanded && !small && u.home.x.Peek() == "" {
-		ui.Show(func() bool { return u.snap.Get().Takeover.On || phone }, func() {
+	if !expanded && !small {
+		ui.Show(func() bool { return u.home.x.Get() == "" && (u.snap.Get().Takeover.On || phone) }, func() {
 			l := ui.ScrollView().Key("map-legend").Style(style.Position(style.Absolute), style.Right(20), style.Bottom(14), style.MaxHeight(func() float32 { return max(0, box.H-14-statsH()-16-8) }), style.Gap(3), style.Align(style.End)).Children(func() {
 				ui.For(routes, func(rid string) string { return rid }, func(rid string) {
 					row := ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Opacity(func() float32 {

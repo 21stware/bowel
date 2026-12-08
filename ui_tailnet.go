@@ -214,8 +214,12 @@ func (u *UI) tailnetLoginBlock(p *pal) {
 		}
 		return i18n.T("这台设备会忘掉登录状态，下次要重新登录。在 Tailscale 后台还能看到它，需要的话在那里删除。", "This device forgets its login and will log in anew. It stays in the Tailscale admin console: remove it there if you want.")
 	}
-	phoneActions(p, tn.confirm, i18n.T("退出 Tailscale 登录", "Log out of Tailscale"), ui.Untrack(body), func() []phoneAction {
-		return []phoneAction{{label: i18n.T("退出", "Log out"), danger: true, run: u.tailnetLogout}}
+	// Made again when the control server is another kind: the sheet's
+	// sentence is a value.
+	ui.DynamicOn(body, func(body string) {
+		phoneActions(p, tn.confirm, i18n.T("退出 Tailscale 登录", "Log out of Tailscale"), body, func() []phoneAction {
+			return []phoneAction{{label: i18n.T("退出", "Log out"), danger: true, run: u.tailnetLogout}}
+		})
 	})
 }
 

@@ -251,10 +251,12 @@ func (u *UI) setOptThen(fn func(*settings.Settings), after func()) {
 // mirror is a signal holding what get says, for a control the user
 // changes: a value of the user's that get does not say goes to set, and
 // what get says next comes back to it, the value saved or the one the app
-// kept when it refused the change.
+// kept when it refused the change. It follows get each time that is
+// worked out again, not only when it changes (appSwitch's): refused, get
+// says what it said before.
 func mirror[T comparable](get func() T, set func(T)) *ui.Signal[T] {
 	s := ui.NewSignal(ui.Untrack(get))
-	ui.Watch(get, func(v, _ T) { s.Set(v) })
+	ui.WatchFunc(get, func(v, _ T) { s.Set(v) }, nil)
 	ui.Watch(s.Get, func(v, _ T) {
 		if v != ui.Untrack(get) {
 			set(v)

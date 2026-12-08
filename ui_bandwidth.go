@@ -37,7 +37,7 @@ func downloadCell[V bool | func() bool](p *pal, t *DownloadTest, testing V) {
 	cell := ui.Text(fmtMbps(t)).Style(s.FontSize(12), s.FontFeatures("tnum"), s.Width(nodeColW), s.NoShrink(true), s.NoWrap(true), s.TextAlign(s.End), s.TextColor(col),
 		s.When(func() bool { return t == nil && waiting() }, s.TextColor(p.mute.Alpha(.5))))
 	if t != nil {
-		cell.Tooltip(fmt.Sprintf(i18n.T("%s测的", "Tested %s"), ago(t.At)))
+		cell.Tooltip(func() string { return fmt.Sprintf(i18n.T("%s测的", "Tested %s"), agoNow(t.At)) })
 	}
 }
 
@@ -135,10 +135,10 @@ func (u *UI) downloadSay(r RouteView, q routes.Policy) string {
 		state = i18n.T("马上测第一轮；测完前先用延迟最低的。", "The first round runs now; until it's done, the lowest delay is used.")
 	case d.Node == "":
 		state = fmt.Sprintf(i18n.T("%s测的那轮没选出节点（下载都失败了，或者选中的节点后来不通），先用延迟最低的，下一轮 %s。", "The round %s chose no node (every download failed, or the node chosen stopped answering since): the lowest delay is used, next round %s."),
-			ago(d.At), d.Next.Local().Format("15:04"))
+			agoNow(d.At), d.Next.Local().Format("15:04"))
 	default:
 		state = fmt.Sprintf(i18n.T("%s测的：%s 下载最快（%s），一直用它；不通了先换回延迟最低的，下一轮 %s。", "Tested %s: %s downloaded fastest (%s) and is used; if it stops answering, the lowest delay is used. Next round %s."),
-			ago(d.At), u.nodeDisplay(d.Node), fmtMbps(&DownloadTest{Mbps: d.Mbps}), d.Next.Local().Format("15:04"))
+			agoNow(d.At), u.nodeDisplay(d.Node), fmtMbps(&DownloadTest{Mbps: d.Mbps}), d.Next.Local().Format("15:04"))
 	}
 	return state + cost + i18n.T("按流量计费或不允许测速的服务商请留意。", " Mind it if your subscription is metered or forbids speed tests.")
 }

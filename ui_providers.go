@@ -1117,20 +1117,24 @@ func (u *UI) provGauge(p *pal, pv ProviderView) {
 // itself; what the others are needs no line.
 func (u *UI) provMeta(p *pal, pv ProviderView, busy bool) {
 	ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-		var meta string
-		switch {
-		case busy:
-			meta = i18n.T("正在更新…", "Updating…")
-		case pv.Kind == "subscription" || !pv.UpdatedAt.IsZero():
-			meta = i18n.T("更新于 ", "Updated ") + ago(pv.UpdatedAt)
-		}
-		if us := pv.Usage; us == nil || us.Total <= 0 && us.Expire <= 0 {
-			if meta != "" {
-				meta += " · "
+		// A binding: how long ago goes on counting (agoNow).
+		meta := func() string {
+			var meta string
+			switch {
+			case busy:
+				meta = i18n.T("正在更新…", "Updating…")
+			case pv.Kind == "subscription" || !pv.UpdatedAt.IsZero():
+				meta = i18n.T("更新于 ", "Updated ") + agoNow(pv.UpdatedAt)
 			}
-			meta += i18n.T("不限流量 · 不过期", "Unlimited · never expires")
+			if us := pv.Usage; us == nil || us.Total <= 0 && us.Expire <= 0 {
+				if meta != "" {
+					meta += " · "
+				}
+				meta += i18n.T("不限流量 · 不过期", "Unlimited · never expires")
+			}
+			return meta
 		}
-		if meta != "" {
+		if ui.Untrack(meta) != "" {
 			shimmer(ui.Text(meta).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true)), busy, p)
 		}
 		if pv.Kind == "subscription" {

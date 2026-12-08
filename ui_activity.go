@@ -1757,8 +1757,16 @@ func (u *UI) actDevList(p *pal) {
 							via = i18n.T("自动", "Automatic")
 						}
 						ui.Text(via).Style(style.FontSize(12), style.TextColor(p.ink2), style.Width(actDevCols[1]), style.NoShrink(true), style.NoWrap(true))
-						now := deviceNow(d)
-						cellClip(ui.Text(now).Style(style.FontSize(12), style.TextColor(p.mute), style.Width(actDevCols[2]), style.NoShrink(true)), now)
+						// Gone, since when: it goes on counting (agoTick).
+						now := func() string { agoTick.Get(); return deviceNow(d) }
+						nowText := ui.Text(now).Style(style.FontSize(12), style.TextColor(p.mute), style.Width(actDevCols[2]), style.NoShrink(true), style.MaxLines(1), style.Ellipsis("…"))
+						cut := nowText.Truncated()
+						nowText.Tooltip(func() string {
+							if cut.Get() {
+								return now()
+							}
+							return ""
+						})
 						traffic := "—"
 						if d.Down+d.Up > 0 {
 							traffic = "↓ " + fmtBytes(d.Down) + "  ↑ " + fmtBytes(d.Up)

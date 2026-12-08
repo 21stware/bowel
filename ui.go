@@ -596,6 +596,7 @@ func (u *UI) view() {
 	u.showToasts()
 	u.shortcuts()
 	u.escapes()
+	keepAgo()
 	ui.DynamicOn(func() look { return u.lookIn(c.Theme) }, func(lk look) {
 		lk.use()
 		applyTheme(true)
@@ -1377,6 +1378,30 @@ func siteColor(p *pal, ms int, tested bool) style.Color {
 // uiNow is the wall clock for the times the interface shows relative to
 // now ("3 min ago", "expires today"); a cover render pins it (skin_cli.go).
 var uiNow = time.Now
+
+// agoTick goes up twice a minute while a window shows (keepAgo): a
+// binding that says how long ago something was reads it (agoNow), and
+// goes on counting on a page left open.
+var agoTick = ui.NewSignal(0)
+
+// agoNow is ago, worked out again as time passes where a binding reads it.
+func agoNow(t time.Time) string {
+	agoTick.Get()
+	return ago(t)
+}
+
+// keepAgo has agoTick go up while the component calling it lasts.
+func keepAgo() {
+	c := ui.Current()
+	var cancel func()
+	var tick func()
+	tick = func() {
+		agoTick.Set(agoTick.Peek() + 1)
+		cancel = c.After(30*time.Second, tick)
+	}
+	cancel = c.After(30*time.Second, tick)
+	ui.OnCleanup(func() { cancel() })
+}
 
 func ago(t time.Time) string {
 	if t.IsZero() {

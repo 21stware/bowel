@@ -84,7 +84,9 @@ func (u *UI) actDevRoute(p *pal, d DeviceView) {
 	busy := func() bool { return u.pending("gateway:device") }
 	ui.Row().Key("dev-route-"+who).Style(s.Gap(10), s.Align(s.Center), s.Margin(0, 0, 6, 0)).Children(func() {
 		ui.Text(i18n.T("路由", "Route")).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(p.mute), s.NoShrink(true))
-		cur := mirror(func() string { return labels[at] }, func(l string) {
+		// Read with busy: a change the app refused ends with the route as
+		// it was, which only the end of the change tells.
+		cur := mirror(func() string { busy(); return labels[at] }, func(l string) {
 			if ui.Untrack(busy) {
 				return
 			}
