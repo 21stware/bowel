@@ -933,7 +933,7 @@ func (u *UI) groupServices(p *pal, all []routes.Route, r routes.Route, mineUp bo
 	if routes.Pointless(rid) {
 		ui.Text(pointlessNote()).Style(style.FontSize(12), style.TextColor(p.mute), style.Padding(9, 12), style.Radius(p.r(8)), style.Background(p.hair2), style.Margin(0, 0, 10, 0))
 	}
-	u.servicesHead(p, all, r)
+	u.servicesHead(p, r)
 	ui.Show(st.rs.open, func() { u.ruleSetImport(p, all, r) })
 	mineAt := func(s routes.Service) int {
 		switch {
@@ -959,9 +959,9 @@ func (u *UI) groupServices(p *pal, all []routes.Route, r routes.Route, mineUp bo
 	})
 }
 
-func (u *UI) servicesHead(p *pal, all []routes.Route, r routes.Route) {
+func (u *UI) servicesHead(p *pal, r routes.Route) {
 	if ui.Untrack(onPhone) { // a finger's buttons, and the menu in a sheet
-		u.servicesHeadPhone(p, all, r)
+		u.servicesHeadPhone(p, r.ID)
 		return
 	}
 	rid := r.ID

@@ -324,70 +324,83 @@ func (u *UI) routesPhoneDetail(p *pal, rid string) {
 // servicesHeadPhone is servicesHead on a phone: the count, then 移入服务,
 // 导入规则集 and 新建服务 as buttons of one height and one size, wrapping
 // as the width asks; 移入服务's choices come up in a sheet, by group. It
-// is made with the group as it is (all, r): its caller makes it again as
-// they change.
-func (u *UI) servicesHeadPhone(p *pal, all []routes.Route, r routes.Route) {
-	n := servicesListed(r)
-	ui.Column().Style(style.Gap(8), style.Padding(4, 0, 10, 0)).Children(func() {
-		ui.Textf(i18n.T("服务 · %d", "Services · %d"), n).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.mute), style.NoWrap(true))
-		if routes.Pointless(r.ID) { // nothing put here would change anything
-			return
-		}
-		type pull struct {
-			group string
-			svcs  []routes.Service
-		}
-		var pulls []pull
+// follows the routing: made again when the count or the choices change.
+func (u *UI) servicesHeadPhone(p *pal, rid string) {
+	type pullSvc struct{ id, title string }
+	type pull struct {
+		group string
+		svcs  []pullSvc
+	}
+	type head struct {
+		n     int
+		pulls []pull
+	}
+	now := ui.NewMemoFunc(func() head {
+		all := u.built()
+		r, _ := groupOf(all, rid)
+		h := head{n: servicesListed(r)}
 		for _, g := range all {
-			if g.ID == r.ID {
+			if g.ID == rid {
 				continue
 			}
-			var svcs []routes.Service
+			var svcs []pullSvc
 			for _, s := range g.Services {
 				if !s.Mine {
-					svcs = append(svcs, s)
+					svcs = append(svcs, pullSvc{s.ID, routes.ServiceTitle(s)})
 				}
 			}
 			if len(svcs) > 0 {
-				pulls = append(pulls, pull{routes.Title(g), svcs})
+				h.pulls = append(h.pulls, pull{routes.Title(g), svcs})
 			}
 		}
-		open := phoneSheetOpen("pull:" + r.ID)
-		ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
-			b := provPhoneBtn(p, i18n.T("移入服务…", "Move here…"), true).Key("pull").Style(style.Grow(1))
-			if len(pulls) == 0 {
-				b.Disabled(true).Style(ui.LiveOpacity(.5))
-			} else {
-				b.OnClick(func() { open.Set(true) })
+		return h
+	}, func(a, b head) bool {
+		return a.n == b.n && slices.EqualFunc(a.pulls, b.pulls, func(x, y pull) bool { return x.group == y.group && slices.Equal(x.svcs, y.svcs) })
+	})
+	ui.Dynamic(func() {
+		h := now.Get()
+		pulls := h.pulls
+		ui.Column().Style(style.Gap(8), style.Padding(4, 0, 10, 0)).Children(func() {
+			ui.Textf(i18n.T("服务 · %d", "Services · %d"), h.n).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.mute), style.NoWrap(true))
+			if routes.Pointless(rid) { // nothing put here would change anything
+				return
 			}
-			provPhoneBtn(p, i18n.T("＋ 导入规则集", "＋ Import rule set"), false).Key("ruleset").Style(style.Grow(1), style.Justify(style.Center)).OnClick(u.openRuleSetImport)
-			provPhoneBtn(p, i18n.T("＋ 新建服务", "＋ New service"), false).Key("new-svc").Style(style.Grow(1), style.Justify(style.Center)).OnClick(func() { u.newService(r.ID) })
-		})
-		rid := r.ID
-		phoneSheet(p, open, i18n.T("移入已有服务", "Move a service here"), i18n.T("从其他路由组移到这里", "From another route group"), func() {
-			for gi, g := range pulls {
-				if len(pulls) > 1 { // a heading only where there are groups to tell apart
-					h := phoneSec(p, g.group)
-					if gi == 0 {
-						h.Style(style.Padding(4, phoneX, 4, phoneX))
-					}
+			open := phoneSheetOpen("pull:" + rid)
+			ui.Row().Style(style.Gap(8), style.Wrap(true)).Children(func() {
+				b := provPhoneBtn(p, i18n.T("移入服务…", "Move here…"), true).Key("pull").Style(style.Grow(1))
+				if len(pulls) == 0 {
+					b.Disabled(true).Style(ui.LiveOpacity(.5))
+				} else {
+					b.OnClick(func() { open.Set(true) })
 				}
-				for i, s := range g.svcs {
-					if i > 0 {
-						phoneRule(p)
-					}
-					id, title := s.ID, routes.ServiceTitle(s)
-					phoneRow(p).Key("pull:" + id).Style(style.Width(style.Fill)).Label(title).OnClick(func() {
-						open.Set(false)
-						u.pullService(rid, id)
-					}).Children(func() {
-						ui.Text(title).Style(style.FontSize(15), style.FontWeight(500), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0), style.MaxLines(2), style.Ellipsis("…"))
-						if len(pulls) == 1 {
-							ui.Text(g.group).Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true), style.Shrink(1), style.MaxWidth(150), style.Ellipsis("…"))
+				provPhoneBtn(p, i18n.T("＋ 导入规则集", "＋ Import rule set"), false).Key("ruleset").Style(style.Grow(1), style.Justify(style.Center)).OnClick(u.openRuleSetImport)
+				provPhoneBtn(p, i18n.T("＋ 新建服务", "＋ New service"), false).Key("new-svc").Style(style.Grow(1), style.Justify(style.Center)).OnClick(func() { u.newService(rid) })
+			})
+			phoneSheet(p, open, i18n.T("移入已有服务", "Move a service here"), i18n.T("从其他路由组移到这里", "From another route group"), func() {
+				for gi, g := range pulls {
+					if len(pulls) > 1 { // a heading only where there are groups to tell apart
+						h := phoneSec(p, g.group)
+						if gi == 0 {
+							h.Style(style.Padding(4, phoneX, 4, phoneX))
 						}
-					})
+					}
+					for i, s := range g.svcs {
+						if i > 0 {
+							phoneRule(p)
+						}
+						id, title := s.id, s.title
+						phoneRow(p).Key("pull:" + id).Style(style.Width(style.Fill)).Label(title).OnClick(func() {
+							open.Set(false)
+							u.pullService(rid, id)
+						}).Children(func() {
+							ui.Text(title).Style(style.FontSize(15), style.FontWeight(500), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0), style.MaxLines(2), style.Ellipsis("…"))
+							if len(pulls) == 1 {
+								ui.Text(g.group).Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true), style.Shrink(1), style.MaxWidth(150), style.Ellipsis("…"))
+							}
+						})
+					}
 				}
-			}
+			})
 		})
 	})
 }

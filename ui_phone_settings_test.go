@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -424,6 +426,11 @@ func TestPhoneRoutesServicesHead(t *testing.T) {
 	if max(hs[0], hs[1], hs[2])-min(hs[0], hs[1], hs[2]) > .5 || hs[0] < 39.5 {
 		t.Errorf("heights %v, want one height of at least 40", hs)
 	}
+	g0, _ := groupOf(all, rid)
+	n := servicesListed(g0)
+	if !tt.HasText(fmt.Sprintf("服务 · %d", n)) {
+		t.Fatalf("no count of %d services: %q", n, tt.Texts())
+	}
 	if err := tt.Click("移入服务…"); err != nil {
 		t.Fatal(err)
 	}
@@ -439,6 +446,25 @@ func TestPhoneRoutesServicesHead(t *testing.T) {
 				t.Errorf("%s still in %s, want %s", sid, g.ID, rid)
 			}
 		}
+	}
+	// The service that came shows its page; back on the list, the head is
+	// of the group as it is now: one more service, and the sheet no longer
+	// offers the one that came.
+	if err := tt.Click("返回分组规则"); err != nil {
+		t.Fatalf("back to the list: %v; %q", err, tt.Texts())
+	}
+	tt.Advance(time.Second)
+	if !tt.HasText(fmt.Sprintf("服务 · %d", n+1)) {
+		t.Errorf("the count after a service moved in, want %d: %q", n+1, tt.Texts())
+	}
+	shown := func() int {
+		return len(slices.DeleteFunc(tt.Texts(), func(s string) bool { return s != stitle }))
+	}
+	was := shown()
+	tt.Click("移入服务…") // refused when nothing is left to move in
+	tt.Advance(time.Second)
+	if got := shown(); got != was {
+		t.Errorf("the sheet still offers %s, here already: %d of it shown, %d before the sheet", stitle, got, was)
 	}
 	noUntracked(t, tt)
 }
