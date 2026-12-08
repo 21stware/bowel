@@ -41,17 +41,6 @@ func attachTun(bin string, pid int) core.Process {
 	return nil
 }
 
-// promptWindow is the part of the main window tunPrompt needs. Tests use a
-// fake so they need no native window or running MyGo loop.
-type promptWindow interface {
-	Show()
-	Focus()
-	Hide()
-	IsVisible() bool
-	FlashFrame(bool)
-	NativeHandle() uintptr
-}
-
 // tunPrompt is told that Windows is about to show the UAC prompt for an
 // elevated start of TUN's core (tun.OnPrompt), and returns the window the
 // prompt is to belong to. A prompt asked for with no window of the app's
@@ -92,8 +81,11 @@ func (a *App) tunPromptWindow(win promptWindow, onMain func(func()), focus func(
 			}
 			prompting = true
 			wasHidden = !win.IsVisible()
+			minimized := win.IsMinimized()
 			if wasHidden {
 				win.Show()
+			}
+			if wasHidden || !minimized {
 				win.Focus()
 				focus()
 			}

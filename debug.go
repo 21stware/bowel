@@ -88,7 +88,7 @@ func (a *App) debugRun(dir, cmd string) string {
 			u.page, u.home.x, u.home.sub, u.home.toolsList = "home", "mode", "", true
 		})
 	case "show":
-		a.showWindow()
+		mygo.RunOnMain(a.showWindow)
 	default:
 		return "error: unknown command"
 	}

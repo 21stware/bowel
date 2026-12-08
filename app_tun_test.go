@@ -665,17 +665,18 @@ func TestTunPromptIsShown(t *testing.T) {
 }
 
 type fakePromptWindow struct {
-	visible, minimized bool
-	shows, hides       int
-	focuses            int
-	flashes            []bool
-	handle             uintptr
+	visible, minimized  bool
+	shows, hides        int
+	focuses, appFocuses int
+	flashes             []bool
+	handle              uintptr
 }
 
-func (w *fakePromptWindow) Show()           { w.shows++; w.visible = true }
-func (w *fakePromptWindow) Focus()          { w.focuses++ }
-func (w *fakePromptWindow) Hide()           { w.hides++; w.visible = false }
-func (w *fakePromptWindow) IsVisible() bool { return w.visible }
+func (w *fakePromptWindow) Show()             { w.shows++; w.visible = true }
+func (w *fakePromptWindow) Focus()            { w.focuses++ }
+func (w *fakePromptWindow) Hide()             { w.hides++; w.visible = false }
+func (w *fakePromptWindow) IsVisible() bool   { return w.visible }
+func (w *fakePromptWindow) IsMinimized() bool { return w.minimized }
 func (w *fakePromptWindow) FlashFrame(on bool) {
 	w.flashes = append(w.flashes, on)
 }
@@ -684,7 +685,7 @@ func (w *fakePromptWindow) NativeHandle() uintptr { return w.handle }
 // fakeTunPrompt runs the main-thread transition inline: no native window,
 // focus or MyGo event loop is needed to observe the prompt's lifecycle.
 func fakeTunPrompt(a *App, win *fakePromptWindow, sameWindow bool) (uintptr, func()) {
-	return a.tunPromptWindow(win, func(fn func()) { fn() }, func() {}, func() bool { return sameWindow })
+	return a.tunPromptWindow(win, func(fn func()) { fn() }, func() { win.appFocuses++ }, func() bool { return sameWindow })
 }
 
 // Issue 470: the window is shown only to own Windows' UAC prompt. A window
@@ -693,8 +694,8 @@ func TestTunPromptRestoresHiddenWindow(t *testing.T) {
 	a := &App{emitQueued: true} // no snapshot to send from this bare App
 	win := &fakePromptWindow{handle: 42}
 	owner, answered := fakeTunPrompt(a, win, true)
-	if owner != win.handle || !win.visible || win.shows != 1 || win.focuses != 1 {
-		t.Fatalf("prompt: owner %#x, visible %v, shows %d, focuses %d", owner, win.visible, win.shows, win.focuses)
+	if owner != win.handle || !win.visible || win.shows != 1 || win.focuses != 1 || win.appFocuses != 1 {
+		t.Fatalf("prompt: owner %#x, visible %v, shows %d, focuses %d, app focuses %d", owner, win.visible, win.shows, win.focuses, win.appFocuses)
 	}
 	if !a.tunAsking.Load() {
 		t.Fatal("the entry does not say the prompt waits")
@@ -711,25 +712,39 @@ func TestTunPromptRestoresHiddenWindow(t *testing.T) {
 	}
 }
 
-// A window already in front owns the prompt without being shown again;
-// minimizing it must not make the prompt restore it at the end.
-func TestTunPromptKeepsVisibleWindow(t *testing.T) {
-	for _, minimized := range []bool{false, true} {
-		t.Run(fmt.Sprintf("minimized=%v", minimized), func(t *testing.T) {
-			a := &App{emitQueued: true} // no snapshot to send from this bare App
-			win := &fakePromptWindow{visible: true, minimized: minimized, handle: 42}
-			owner, answered := fakeTunPrompt(a, win, true)
-			if owner != win.handle {
-				t.Errorf("owner: %#x", owner)
-			}
-			answered()
-			if !win.visible || win.minimized != minimized || win.shows != 0 || win.focuses != 0 || win.hides != 0 {
-				t.Errorf("answered: %+v", win)
-			}
-			if len(win.flashes) != 2 || !win.flashes[0] || win.flashes[1] {
-				t.Errorf("flashes: %v", win.flashes)
-			}
-		})
+// A visible window behind another app must still be focused and asked to
+// come to the foreground so UAC keeps its owner instead of the taskbar.
+func TestTunPromptFocusesVisibleBackgroundWindow(t *testing.T) {
+	a := &App{emitQueued: true} // no snapshot to send from this bare App
+	win := &fakePromptWindow{visible: true, handle: 42}
+	owner, answered := fakeTunPrompt(a, win, true)
+	if owner != win.handle {
+		t.Errorf("owner: %#x", owner)
+	}
+	answered()
+	if !win.visible || win.shows != 0 || win.focuses != 1 || win.appFocuses != 1 || win.hides != 0 {
+		t.Errorf("answered: %+v", win)
+	}
+	if len(win.flashes) != 2 || !win.flashes[0] || win.flashes[1] {
+		t.Errorf("flashes: %v", win.flashes)
+	}
+}
+
+// A minimized window stays minimized: flashing asks for attention without
+// restoring it, and cleanup leaves it visible in the taskbar.
+func TestTunPromptKeepsVisibleMinimizedWindow(t *testing.T) {
+	a := &App{emitQueued: true} // no snapshot to send from this bare App
+	win := &fakePromptWindow{visible: true, minimized: true, handle: 42}
+	owner, answered := fakeTunPrompt(a, win, true)
+	if owner != win.handle {
+		t.Errorf("owner: %#x", owner)
+	}
+	answered()
+	if !win.visible || !win.minimized || win.shows != 0 || win.focuses != 0 || win.appFocuses != 0 || win.hides != 0 {
+		t.Errorf("answered: %+v", win)
+	}
+	if len(win.flashes) != 2 || !win.flashes[0] || win.flashes[1] {
+		t.Errorf("flashes: %v", win.flashes)
 	}
 }
 
@@ -739,10 +754,9 @@ func TestTunPromptKeepsUserReopenedWindow(t *testing.T) {
 	a := &App{emitQueued: true} // no snapshot to send from this bare App
 	win := &fakePromptWindow{handle: 42}
 	_, answered := fakeTunPrompt(a, win, true)
-	win.visible = true
-	a.showGen.Add(1)
+	a.showMainWindow(win, func() {}, func() {})
 	answered()
-	if !win.visible || win.hides != 0 {
+	if !win.visible || win.shows != 2 || win.hides != 0 {
 		t.Errorf("user's window hidden: %+v", win)
 	}
 }
