@@ -170,6 +170,15 @@ func dispIn(e ui.Element, p *pal, col style.Color) ui.Element {
 	return disp(e, p)
 }
 
+// face is a to measure text by (ui.ShapeText), in p's face: the toolkit
+// measures in its own, knowing nothing of the window's theme.
+func (p *pal) face(a style.Attr) style.Attr {
+	if p.font == "" {
+		return a
+	}
+	return style.Of(a, style.Font(p.font))
+}
+
 // mono says whether p sets its text in a monospace face, which is wider
 // than the faces the layout was drawn for: what holds a fixed width asks.
 func (p *pal) mono() bool { return p.font == faceMono || p.font == facePlex }

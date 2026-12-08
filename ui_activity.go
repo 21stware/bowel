@@ -845,18 +845,8 @@ func (u *UI) actTable(p *pal) {
 			}
 		})
 	})
-	// Under the pointer, or with one open, the rows hold their order.
-	hovered := ui.NewSignal(false)
-	ui.Watch(func() bool { return len(a.rows.Get()) > 0 && (hovered.Get() || a.open.Get() != "") }, func(on, _ bool) { a.hold.Set(on) })
-	devs := ui.NewMemoFunc(u.actDevNames, nil)
-	var list *ui.ListElement[Conn, string]
-	list = ui.List(a.rows, func(cn Conn) string { return cn.ID }, func(cn Conn, r ui.ListRow) { u.actRow(p, list, cn, devs.Get) }).
-		// Sorted again as the numbers change, rows glide to their places
-		// rather than jump; under the pointer they hold still (hold).
-		MoveAnimation(motion).RowWidth(actRowWidth()).
-		Style(style.Grow(1), style.Padding(0, 26, 16, 26))
-	list.ScrollWith(head)
-	list.Key("conns").OnHover(hovered.Set)
+	// Before the list, which is as tall as the page is: under the table's
+	// head, where the first row would be.
 	ui.Show(func() bool { return len(a.rows.Get()) == 0 }, func() {
 		// Where the rows are wider than the page and the list scrolls
 		// sideways (a tablet upright), as wide as the page, so that it is
@@ -872,7 +862,12 @@ func (u *UI) actTable(p *pal) {
 			}
 			return 0
 		}
-		ui.Column().Key("empty").Style(style.Padding(48, 0), style.Gap(6), style.Align(style.Center), style.AlignSelf(style.Center), style.Width(func() float64 { return float64(width()) })).Children(func() {
+		ui.Column().Key("empty").Style(style.Padding(48, 0), style.Gap(6), style.Align(style.Center), style.AlignSelf(style.Center), style.Width(func() style.Length {
+			if w := width(); w > 0 {
+				return style.Px(w)
+			}
+			return style.Auto // a width of 0 is no room at all, not none set
+		})).Children(func() {
 			ui.Show(u.actNothing, func() {
 				// Only when nothing was observed: a connection the first fetch
 				// has yet to list, or traffic a moment ago, went through bowel.
@@ -889,6 +884,18 @@ func (u *UI) actTable(p *pal) {
 			})
 		})
 	})
+	// Under the pointer, or with one open, the rows hold their order.
+	hovered := ui.NewSignal(false)
+	ui.Watch(func() bool { return len(a.rows.Get()) > 0 && (hovered.Get() || a.open.Get() != "") }, func(on, _ bool) { a.hold.Set(on) })
+	devs := ui.NewMemoFunc(u.actDevNames, nil)
+	var list *ui.ListElement[Conn, string]
+	list = ui.List(a.rows, func(cn Conn) string { return cn.ID }, func(cn Conn, r ui.ListRow) { u.actRow(p, list, cn, devs.Get) }).
+		// Sorted again as the numbers change, rows glide to their places
+		// rather than jump; under the pointer they hold still (hold).
+		MoveAnimation(motion).RowWidth(actRowWidth()).
+		Style(style.Grow(1), style.Padding(0, 26, 16, 26))
+	list.ScrollWith(head)
+	list.Key("conns").OnHover(hovered.Set)
 }
 
 // actRow is a connection's row, and its detail while it is open. The row

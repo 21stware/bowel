@@ -165,16 +165,18 @@ func (u *UI) routesExpanded(p *pal, w float32) {
 			// The title and, at its end, ＋ 新建路由组. Under a config's
 			// routing there are no groups to make, and the order is its own.
 			// Laid out at the column's width all the way: while the list
-			// narrows, only its edge moves, and nothing in it reflows.
+			// narrows, only its edge moves, and nothing in it reflows. The
+			// title keeps its line, so the English beside it is short enough
+			// for the column: beside ＋ New route group the title wrapped.
 			ui.Row().Style(style.Gap(8), style.Height(46), style.Width(routeListW), style.Padding(0, 10, 0, 18), style.Align(style.Center)).Children(func() {
-				cellKicker(p, "routes", i18n.T("分组策略", "Route groups"))
+				cellKicker(p, "routes", i18n.T("分组策略", "Route groups")).Style(style.NoWrap(true), style.NoShrink(true))
 				ui.DynamicOn(u.imported, func(imported bool) {
 					if !imported { // how the order works, on the ⓘ
 						u.slideIn(infoTip(p, "order-info", i18n.T("从上到下匹配：第一个有规则能认出这个连接的路由组决定它走哪里，规则写得多具体都不改变这个顺序。拖动可以调整顺序。", "Tried from the top down: the first group with a rule that knows a connection decides where it goes, however specific a rule below is. Drag to reorder.")).Style(style.Margin(0, 0, 0, -2)), fromLeft)
 					}
 					ui.Spacer()
 					if !imported {
-						u.slideIn(quietBtn(p, i18n.T("＋ 新建路由组", "＋ New route group")).Key("new-group").Style(style.NoShrink(true)).OnClick(u.newGroupHere), fromRight)
+						u.slideIn(quietBtn(p, i18n.T("＋ 新建路由组", "＋ New")).Key("new-group").Style(style.NoShrink(true)).OnClick(u.newGroupHere), fromRight)
 					} else {
 						u.slideIn(ui.Text(i18n.T("从上往下匹配", "Tried top down")).Style(style.FontSize(11), style.TextColor(p.faint), style.NoWrap(true), style.Margin(0, 8, 0, 0)), fromRight)
 					}

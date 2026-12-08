@@ -2710,8 +2710,11 @@ type routeRowItem struct {
 	down   int
 }
 
-// routeNameStyle is how a group's name is laid out on the board.
+// routeNameStyle is how a group's name is laid out on the board, in the
+// toolkit's face; routeNameFace, in p's.
 var routeNameStyle = style.Of(style.FontSize(12.5), style.FontWeight(600))
+
+func routeNameFace(p *pal) style.Attr { return p.face(routeNameStyle) }
 
 func (u *UI) routesNormal(p *pal, w, h float32) {
 	short := u.home.layout().short
@@ -2789,14 +2792,17 @@ func (u *UI) routeRows(p *pal, w, h float32, short, phone bool) []routeRowItem {
 	if other != nil {
 		shown = append(shown, *other)
 	}
+	// Measured in the skin's face, which may be wider than the toolkit's: a
+	// column as wide as the toolkit's cut Streaming to Stream….
+	face := routeNameFace(p)
 	var widths []float32
 	for _, r := range shown {
-		widths = append(widths, ui.ShapeText(r.Name, routeNameStyle, 0).Width)
+		widths = append(widths, ui.ShapeText(r.Name, face, 0).Width)
 	}
 	devName := i18n.T("开发者网络", "Developer networks")
 	all := widths
 	if dev {
-		all = append(slices.Clone(widths), ui.ShapeText(devName, routeNameStyle, 0).Width)
+		all = append(slices.Clone(widths), ui.ShapeText(devName, face, 0).Width)
 	}
 	nameW := routeNameColumn(all, w-32)
 	anyLocked := u.anyLocked()
