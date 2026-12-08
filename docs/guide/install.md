@@ -33,7 +33,7 @@ Or download the file for your platform from [Releases](https://github.com/21stwa
 - **Windows**: Run the installer. It isn't code-signed, so Windows may warn you before it runs.
 - **Linux**: Install the `.deb` or `.rpm`. For a user install in `~/.local`, download `install.sh` and the `.tar.gz` from the same release, then run `sh install.sh bowel-<version>-linux-<arch>.tar.gz` without unpacking the archive. This is separate from the package-repository script above. The window is drawn with Vulkan, or on the CPU where there is no GPU to use. On a system with an older GTK the packages are held back by their dependencies, and a user install doesn't update itself: it says which GTK the new version needs.
 - **Android**: Install the APK, allowing your browser to install apps if asked. Android asks for VPN permission the first time you connect.
-- **iOS**: Not released yet.
+- **iOS**: Not released yet. The unsigned `.ipa` the release workflow builds, for signing yourself, needs iOS 17 or later.
 
 ## First steps
 
