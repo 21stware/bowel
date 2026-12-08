@@ -60,11 +60,20 @@ func snapUI() *UI {
 	return u
 }
 
-// noUntracked fails t if a binding of tt's view read a signal outside a
-// tracked scope: what it showed would not follow the signal.
+// noUntracked fails t if tt's view did one of the three things the graph
+// reports: read a signal outside a tracked scope (what it showed would not
+// follow the signal), made a Watch or an Effect whose first run read none
+// (it never runs again), or wrote a signal in a body, an Effect, a memo or
+// a binding.
 func noUntracked(t *testing.T, tt *ui.Tester) {
 	t.Helper()
 	if r := tt.Untracked(); len(r) > 0 {
 		t.Errorf("untracked reads: %q", r)
+	}
+	if r := tt.StaticEffects(); len(r) > 0 {
+		t.Errorf("effects that follow nothing: %q", r)
+	}
+	if r := tt.OwnedWrites(); len(r) > 0 {
+		t.Errorf("signals written while the view was made: %q", r)
 	}
 }

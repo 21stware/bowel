@@ -87,9 +87,11 @@ func (u *UI) provRouting(p *pal, pv ProviderView, lines bool) {
 	if r.InUse {
 		// Which is used, its nodes only or its config, is ticked in 更多;
 		// where there is no 更多, as in the first run, a line says it.
-		if pr.offer.Peek() == id {
-			pr.offer.Set("")
-		}
+		ui.Watch(func() bool { return pr.offer.Get() == id }, func(offered, _ bool) {
+			if offered {
+				pr.offer.Set("")
+			}
+		})
 		if lines {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Textf(i18n.T("正在使用它的 %d 个路由组", "Using its %d route groups"), r.Groups).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(p.ink), s.NoWrap(true))
