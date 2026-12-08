@@ -57,7 +57,11 @@ func (u *UI) navRail(p *pal) {
 	items := map[string]ui.Element{}
 	// The window's root keeps it inside the safe area already; on the
 	// paper, as the page, so the strip under the hole is of a piece with it.
-	rail := ui.Column().Key("rail").Style(s.NoShrink(true), s.Width(railW), s.Height(s.Fill), s.Padding(8, 0, 8, 0), s.Gap(2), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(0, 1, 0, 0)).Role(ui.RoleTabList)
+	rail := ui.Column().Key("rail").Style(s.NoShrink(true), s.Width(railW), s.Height(s.Fill), s.Padding(8, 0, 8, 0), s.Gap(2), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(0, 1, 0, 0)).Role(ui.RoleTabList).
+		// One stop, entered on the page shown (a tab list's checked one):
+		// a remote's left from the page lands there, not on whichever item
+		// is level with where the focus was; up and down move along it.
+		FocusGroup(ui.Vertical)
 	rail.Children(func() {
 		u.railState(p)
 		ui.Box().Style(s.Height(6), s.NoShrink(true))
