@@ -210,7 +210,7 @@ func phoneActions(p *pal, open *ui.Signal[bool], title, sub string, acts func() 
 func optSeg(p *pal, key, title string, sel func() int, labels []string, set func(int)) {
 	switch {
 	case optTV: // the TV's list, at the right (ui_tv_settings.go)
-		optTVUI.tvChoiceBtn(p, key, title, labels, ui.Untrack(sel), set)
+		optTVUI.tvChoiceBtn(p, key, title, labels, sel, set)
 	case ui.Untrack(onPhone):
 		phoneChoice(p, key, title, labels, sel, set)
 	default:

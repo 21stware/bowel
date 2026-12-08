@@ -318,3 +318,31 @@ func TestTVProviderAgoFollowsTheClock(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// A TV's choice in settings says the value saved now: it was handed the
+// one there was as the section opened, and kept that when the value came
+// from elsewhere (another device's settings, a nearby offer taken).
+func TestTVChoiceSaysTheValueNow(t *testing.T) {
+	u, tt := tvSetFixture(t)
+	defer tt.Close()
+	s := u.tvs()
+	s.full.Set("settings")
+	s.setSec.Set("core")
+	tt.Frame()
+	tt.Advance(time.Second)
+	was := u.shownSettings().LogLevel
+	if _, ok := tt.AccessNamed("日志级别, " + was); !ok {
+		t.Fatalf("no 日志级别, %s: %q", was, tt.Texts())
+	}
+	next := "debug"
+	if was == next {
+		next = "error"
+	}
+	u.editSnap(func(s *Snapshot) { s.Settings.LogLevel = next })
+	tt.Frame()
+	tt.Advance(time.Second)
+	if _, ok := tt.AccessNamed("日志级别, " + next); !ok {
+		t.Errorf("the log level set to %s elsewhere, the button: %q", next, tt.Texts())
+	}
+	noUntracked(t, tt)
+}

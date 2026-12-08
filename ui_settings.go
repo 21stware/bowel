@@ -2021,7 +2021,7 @@ func (u *UI) optToggle[D string | func() string](p *pal, key, title string, desc
 // or a TV (phoneChoice, tvChoiceBtn).
 func (u *UI) optSegment(p *pal, key, title string, labels []string, sel func() int, set func(int)) {
 	if optTV {
-		optTVUI.tvChoiceBtn(p, key, title, labels, ui.Untrack(sel), set)
+		optTVUI.tvChoiceBtn(p, key, title, labels, sel, set)
 		return
 	}
 	if ui.Untrack(onPhone) {
@@ -2049,7 +2049,7 @@ func (u *UI) optChoice(p *pal, key, title string, values []string, val func() st
 func (u *UI) optSelect(p *pal, key, label string, values, labels []string, val func() string, set func(string)) {
 	at := func() int { return max(0, slices.Index(values, val())) }
 	if optTV {
-		u.tvChoiceBtn(p, key, label, labels, ui.Untrack(at), func(i int) { set(values[i]) })
+		u.tvChoiceBtn(p, key, label, labels, at, func(i int) { set(values[i]) })
 		return
 	}
 	if ui.Untrack(onPhone) {
