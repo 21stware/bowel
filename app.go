@@ -2121,6 +2121,23 @@ func currentNode(px map[string]mihomo.Proxy, r routes.Route) string {
 	return n
 }
 
+// nodeNow is the node route r is on as the snapshot shows it: what the core
+// says, or, with no core running to say (iOS with the VPN off, whose nodes
+// come from the providers' files: listFileNodes), the node the group is
+// fixed to, if the files still hold it. The Flutter app showed it so; a
+// group that chooses its own node has none until a core chooses.
+func nodeNow(px map[string]mihomo.Proxy, r routes.Route, cs core.Status) string {
+	if n := currentNode(px, r); n != "" || cs.State == core.Running {
+		return n
+	}
+	if q := r.Policy; q.Mode == routes.ModeFixed && q.Fixed != "" {
+		if _, ok := px[q.Fixed]; ok {
+			return q.Fixed
+		}
+	}
+	return ""
+}
+
 // noticeSwitches records a route's automatic group moving off a failed node.
 // What is kept here is the core's own names: how they read is worked out when
 // the note is shown (switchFor), where a.mu is not held and a name that
@@ -3155,7 +3172,7 @@ func (a *App) snapshot() Snapshot {
 		}
 		if !r.Direct {
 			rv.Policy, rv.Auto = r.Policy, r.Policy.Mode == routes.ModeAuto
-			rv.Node = a.listedNode(currentNode(px, r), provNodes)
+			rv.Node = a.listedNode(nodeNow(px, r, cs), provNodes)
 			if rv.Node == "DIRECT" {
 				rv.Node = ""
 			}
@@ -3194,7 +3211,7 @@ func (a *App) snapshot() Snapshot {
 
 	// Exit and the user's place.
 	if def := a.route(routes.Default); !def.Direct || def.Policy.Direct && s.Mode == "global" {
-		if n := a.listedNode(currentNode(px, def), provNodes); n != "" && n != "DIRECT" {
+		if n := a.listedNode(nodeNow(px, def, cs), provNodes); n != "" && n != "DIRECT" {
 			snap.Exit = &Exit{Node: n, Where: view(n).Where}
 		}
 	}

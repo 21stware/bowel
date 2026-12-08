@@ -5,9 +5,12 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
+	"github.com/egoist/mygo/ui"
 	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/geodata"
+	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 )
 
@@ -169,6 +172,61 @@ func TestIdleCoreCountsTheFilesNodes(t *testing.T) {
 	for _, v := range snap.Providers {
 		if v.ID == p.ID && v.Nodes != 2 {
 			t.Errorf("%s says %d nodes, want 2", v.ID, v.Nodes)
+		}
+	}
+}
+
+// With iOS's VPN off no core says which node a group is on: a group fixed
+// to a node shows that node from the settings, as the Flutter app did, on
+// 主控 and as 其他流量's exit, not 直接连接 · 国内 · 局域网.
+func TestIdleCoreShowsTheFixedNodes(t *testing.T) {
+	asIOS(t)
+	t.Setenv("MOHO_CORE", os.Args[0])
+	a, _, _ := mcpApp(t)
+	p, err := a.providers.Add(context.Background(), nil, "trojan://pw@one.example:443#one\ntrojan://pw@two.example:443#two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.core.Tester = func(string) error { return nil }
+	a.core.Spawn = func(string) (core.Process, error) { return nil, core.ErrIdle }
+	two := "two" + core.NodeSep + p.ID
+	if _, err := a.settings.Update(func(s *settings.Settings) {
+		s.Routing.PickNode("ai", "one"+core.NodeSep+p.ID)
+		s.Routing.PickNode(routes.Default, two)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.applyConfig(); err != nil {
+		t.Fatal(err)
+	}
+	a.refresh()
+	snap := a.snapshot()
+	for _, r := range snap.Routes {
+		switch r.ID {
+		case "ai":
+			if r.Node != "one"+core.NodeSep+p.ID {
+				t.Errorf("ai, fixed to one, is on %q", r.Node)
+			}
+		case routes.Default:
+			if r.Node != two {
+				t.Errorf("the rest, fixed to two, is on %q", r.Node)
+			}
+		case "media":
+			if r.Node != "" {
+				t.Errorf("media, fastest, is on %q with no core to choose", r.Node)
+			}
+		}
+	}
+	if snap.Exit == nil || snap.Exit.Node != two {
+		t.Errorf("其他流量's exit %+v, want two", snap.Exit)
+	}
+	u := newUI(nil)
+	u.snap.Set(snap)
+	tt := ui.NewTester(u.view, phoneW, phoneH)
+	tt.Advance(time.Second)
+	for _, w := range []string{"one", "two"} {
+		if !tt.HasText(w) {
+			t.Errorf("主控 has no %q: %q", w, tt.Texts())
 		}
 	}
 }
