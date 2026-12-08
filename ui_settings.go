@@ -300,9 +300,8 @@ func (u *UI) settingsButton(p *pal) ui.Element {
 
 // ---- The window ----
 
-// setLook is what the settings window's tree is made from: the look, as
-// the main window's, and the language, which the options' words are
-// written in as they are made.
+// setLook is what a window's tree is made from: the look, and the
+// language, which its words are written in as they are made.
 type setLook struct {
 	look
 	lang string

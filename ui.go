@@ -597,7 +597,9 @@ func (u *UI) view() {
 	u.shortcuts()
 	u.escapes()
 	keepAgo()
-	ui.DynamicOn(func() look { return u.lookIn(c.Theme) }, func(lk look) {
+	// Made anew with the language too, as the settings window is: most of
+	// its words are made once (the tabs, 设置, 分组策略…).
+	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
 		applyTheme(true)
 		p := tvLook(windowPal(palette())) // a TV's, read from afar (ui_tv_skins.go)
