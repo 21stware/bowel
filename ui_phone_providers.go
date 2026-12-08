@@ -29,6 +29,7 @@ func init() {
 // 标题（sec）。
 type provPhoneLine struct {
 	sec  string
+	top  bool // a title with nothing above it
 	pv   ProviderView
 	rule bool
 }
@@ -67,6 +68,9 @@ func provPhoneLines(ps []ProviderView) []provPhoneLine {
 		out = append(out, provPhoneLine{sec: i18n.T("已停用", "Disabled")})
 		list(off)
 	}
+	if len(out) > 0 {
+		out[0].top = out[0].sec != ""
+	}
 	return out
 }
 
@@ -85,17 +89,14 @@ func (u *UI) provPhoneList(p *pal) {
 				ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.provEmpty(p) })
 			}, func() {
 				lines := ui.NewMemoFunc(func() []provPhoneLine { return provPhoneLines(u.snap.Get().Providers) }, provSame)
-				first := true
 				ui.For(lines, provPhoneLine.key, func(l provPhoneLine) {
 					if l.sec != "" {
 						sec := phoneSec(p, l.sec)
-						if first { // the list's title: nothing above it
+						if l.top { // the list's title: nothing above it
 							sec.Style(style.Padding(space2, phoneX, 4, phoneX))
 						}
-						first = false
 						return
 					}
-					first = false
 					ui.Column().Style(provRowMotion()).Children(func() {
 						if l.rule {
 							phoneRule(p)

@@ -463,3 +463,43 @@ func TestPhoneConnSheetFollowsTheClockAndTheDevice(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// The provider list's top title is spaced the same on a page made with it
+// and when it comes later, as a source is turned off: then it was spaced
+// as a title lower down, and pushed the list 12 down.
+func TestPhoneProviderTopTitleComesLaterTheSame(t *testing.T) {
+	firstRowY := func(later bool) float32 {
+		u := providersUIFixture(t)
+		u.page.Set("providers")
+		off := func(s *Snapshot) { s.Providers[1].Enabled = false }
+		u.editSnap(func(s *Snapshot) {
+			s.Providers = s.Providers[:2]
+			s.Providers[0].Enabled, s.Providers[1].Enabled = true, true
+		})
+		if !later {
+			u.editSnap(off)
+		}
+		tt := ui.NewTester(u.view, phoneW, phoneH)
+		defer tt.Close()
+		phoneSettle(tt)
+		if later {
+			if slices.Contains(tt.Texts(), "订阅") {
+				t.Fatalf("two sources on, and a title: %q", tt.Texts())
+			}
+			u.editSnap(off)
+			phoneSettle(tt)
+		}
+		if !slices.Contains(tt.Texts(), "订阅") || !slices.Contains(tt.Texts(), "已停用") {
+			t.Fatalf("one source off, the titles: %q", tt.Texts())
+		}
+		r, ok := tt.Find(u.snap.Peek().Providers[0].Name)
+		if !ok {
+			t.Fatalf("no first source: %q", tt.Texts())
+		}
+		noUntracked(t, tt)
+		return r.Y
+	}
+	if made, came := firstRowY(false), firstRowY(true); made != came {
+		t.Errorf("the first source at y %v under a title the page was made with, %v under one that came later", made, came)
+	}
+}
