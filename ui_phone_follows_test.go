@@ -127,6 +127,31 @@ func TestTVSaysWhichWayTakeoverTurns(t *testing.T) {
 	noUntracked(t, tt)
 }
 
+// TestHeroSaysWhichWayTakeoverTurns: the desktop's line under the hero
+// says it is taking over while takeover turns on, and not while it turns
+// off, as the phone's and the TV's do.
+func TestHeroSaysWhichWayTakeoverTurns(t *testing.T) {
+	u := fixtureUI()
+	tt := ui.NewTester(u.view, 1060, 760)
+	defer tt.Close()
+	tt.Frame()
+	tt.Advance(2 * time.Second)
+	for _, c := range []struct {
+		on        bool
+		want, not string
+	}{
+		{false, "正在关闭…", "正在接管…"},
+		{true, "正在接管…", "正在关闭…"},
+	} {
+		u.editSnap(func(s *Snapshot) { s.Takeover.On, s.Pending = c.on, []string{"takeover"} })
+		tt.Advance(time.Second)
+		if !tt.HasText(c.want) || tt.HasText(c.not) {
+			t.Errorf("while takeover turns %v the hero says %q", c.on, tt.Texts())
+		}
+	}
+	noUntracked(t, tt)
+}
+
 // TestTVGroupsFollowTheCore: a TV's exit and its groups' cards, drawn
 // before the core has said which node its groups are on, say the nodes
 // once it does, with nothing else happening.

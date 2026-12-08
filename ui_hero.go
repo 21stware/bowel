@@ -183,6 +183,8 @@ func (u *UI) heroStateLine(p *pal) ui.Element {
 			return look{u.pending("takeover"), t.On && t.System.Wanted && t.System.Status == "hijacked", t.On, s.Mode}
 		}, func(l look) {
 			switch {
+			case l.busy && !l.on: // the settings say where it goes
+				shimmer(ui.Text(i18n.T("正在关闭…", "Turning off…")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
 			case l.busy:
 				shimmer(ui.Text(i18n.T("正在接管…", "Taking over…")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
 			case l.hijacked:
