@@ -125,3 +125,80 @@ func TestTVSaysWhichWayTakeoverTurns(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// TestTVGroupsFollowTheCore: a TV's exit and its groups' cards, drawn
+// before the core has said which node its groups are on, say the nodes
+// once it does, with nothing else happening.
+func TestTVGroupsFollowTheCore(t *testing.T) {
+	asTV(t)
+	u := fixtureUI()
+	known := u.snap.Peek()
+	u.editSnap(func(s *Snapshot) {
+		s.Exit = nil
+		s.Routes = append([]RouteView(nil), s.Routes...)
+		for i := range s.Routes {
+			s.Routes[i].Node = ""
+		}
+	})
+	tt := ui.NewTester(u.view, 960, 540)
+	defer tt.Close()
+	tvSettle(tt)
+	if hasTextPart(tt, "香港 03 IPLC") {
+		t.Fatalf("an exit before the core said it: %q", tt.Texts())
+	}
+	u.editSnap(func(s *Snapshot) { s.Exit, s.Routes = known.Exit, known.Routes })
+	tvSettle(tt)
+	for _, r := range known.Routes {
+		if r.Node == "" || r.Direct || r.Reject {
+			continue
+		}
+		n, _ := u.node(r.Node)
+		if !hasTextPart(tt, r.Name+" · ") || !hasTextPart(tt, n.Display) {
+			t.Errorf("group %s on %s: not on its card in %q", r.Name, n.Display, tt.Texts())
+		}
+	}
+	if !hasTextPart(tt, "香港 03 IPLC") || hasTextPart(tt, "没有可用节点") {
+		t.Errorf("the core said its nodes, and the TV says %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
+
+// TestPhoneProviderMovesFollowTheOrder: a source's 更多 offers 上移 and
+// 下移 by where it is in the list now: moved from elsewhere while its page
+// is open, 上移 is no longer off, and 下移 moves it on down, not back.
+func TestPhoneProviderMovesFollowTheOrder(t *testing.T) {
+	clear(phoneSheets)
+	u := providersUIFixture(t)
+	tt := ui.NewTester(u.view, phoneW, phoneH)
+	defer tt.Close()
+	phoneSettle(tt)
+	order := func() []string {
+		var ids []string
+		for _, pv := range u.snap.Peek().Providers {
+			ids = append(ids, pv.ID)
+		}
+		return ids
+	}
+	first := order()
+	if err := tt.Click(u.snap.Peek().Providers[0].Name); err != nil {
+		t.Fatal(err)
+	}
+	phoneSettle(tt)
+	u.moveProvider(first[0], first[1]) // as another device's order comes in
+	phoneSettle(tt)
+	if err := tt.Click("更多"); err != nil {
+		t.Fatal(err)
+	}
+	phoneSettle(tt)
+	if a, ok := tt.AccessNamed("上移"); !ok || a.Disabled {
+		t.Errorf("second in the list, its 上移 is off: %+v", a)
+	}
+	if err := tt.Click("下移"); err != nil {
+		t.Fatal(err)
+	}
+	phoneSettle(tt)
+	if got := order(); slices.Index(got, first[0]) != 2 {
+		t.Errorf("下移 from second: %v → %v", first, got)
+	}
+	noUntracked(t, tt)
+}

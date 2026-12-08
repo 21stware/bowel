@@ -522,21 +522,34 @@ func (u *UI) provPhoneMore(p *pal, pv ProviderView, open *ui.Signal[bool]) {
 		pr.newName.Set(pv.Name)
 		pr.renaming.Set(id)
 	}}}
-	list := u.snap.Peek().Providers
-	at := slices.IndexFunc(list, func(o ProviderView) bool { return o.ID == id })
-	if len(list) > 1 && at >= 0 {
-		acts = append(acts,
-			phoneAction{label: i18n.T("上移", "Move up"), sub: i18n.T("节点按来源的顺序排列", "Nodes are listed in the sources' order"), off: at == 0, run: func() {
+	// 上移 and 下移 are by where it is among the sources now: its place
+	// changes without the source itself changing, so they are made from
+	// the order, followed, as the sheet's rows are.
+	order := ui.NewMemoFunc(func() []string {
+		var ids []string
+		for _, o := range u.snap.Get().Providers {
+			ids = append(ids, o.ID)
+		}
+		return ids
+	}, slices.Equal[[]string])
+	moves := func() []phoneAction {
+		list := order.Get()
+		at := slices.Index(list, id)
+		if len(list) < 2 || at < 0 {
+			return nil
+		}
+		return []phoneAction{
+			{label: i18n.T("上移", "Move up"), sub: i18n.T("节点按来源的顺序排列", "Nodes are listed in the sources' order"), off: at == 0, run: func() {
 				if at > 0 {
-					u.moveProvider(id, list[at-1].ID)
+					u.moveProvider(id, list[at-1])
 				}
 			}},
-			phoneAction{label: i18n.T("下移", "Move down"), off: at == len(list)-1, run: func() {
+			{label: i18n.T("下移", "Move down"), off: at == len(list)-1, run: func() {
 				if at < len(list)-1 {
-					u.moveProvider(id, list[at+1].ID)
+					u.moveProvider(id, list[at+1])
 				}
 			}},
-		)
+		}
 	}
 	if r.Problem == "" && r.Groups > 0 && pv.Enabled {
 		mark := func(on bool) string {
@@ -576,7 +589,7 @@ func (u *UI) provPhoneMore(p *pal, pv ProviderView, open *ui.Signal[bool]) {
 	if pv.Source != "" {
 		sub = provKindWord(pv.Kind) + " · " + phoneTrim(pv.Source)
 	}
-	phoneActions(p, open, pv.Name, sub, func() []phoneAction { return acts })
+	phoneActions(p, open, pv.Name, sub, func() []phoneAction { return slices.Concat(acts[:1], moves(), acts[1:]) })
 }
 
 // ---- 节点 ----
