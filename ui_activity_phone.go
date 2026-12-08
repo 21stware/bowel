@@ -705,9 +705,25 @@ func (u *UI) actPhoneConnSheet(p *pal) {
 			a.open.Set("")
 		}
 	})
-	actSheet(p, a.connSheet, func() string { return actHost(shown.Get()) }, func() string { return u.actPhoneStatusWord(shown.Get()) }, func() {
+	// How long it has been open is worked out again at each fetch: an idle
+	// connection's is the same each time, which shown does not pass on.
+	status := func() string {
+		a.conns.Get()
+		return u.actPhoneStatusWord(shown.Get())
+	}
+	// The detail is made for the connection and for what it reads of the
+	// rest: the name of the device it came from, and where it leaves.
+	type detail struct {
+		cn         Conn
+		from, exit string
+	}
+	now := ui.NewMemoFunc(func() detail {
+		cn := shown.Get()
+		return detail{cn, u.actDevNames()[cn.Source], connExit(u.snap.Get().Nodes, cn)}
+	}, func(x, y detail) bool { return reflect.DeepEqual(x, y) })
+	actSheet(p, a.connSheet, func() string { return actHost(shown.Get()) }, status, func() {
 		ui.Dynamic(func() {
-			if cn := shown.Get(); cn.ID != "" {
+			if cn := now.Get().cn; cn.ID != "" {
 				ui.Untrack(func() bool { u.actDetail(p, cn, u.actDevNames); return true })
 			}
 		})

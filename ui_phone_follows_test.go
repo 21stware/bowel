@@ -424,3 +424,42 @@ func TestPhoneEventRowFollowsItsGroupsName(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// A connection's sheet on a phone goes on counting how long an idle
+// connection has been open, and names the device it came from as the
+// device is called now: its line followed only the connection, which an
+// idle one never changes, and its detail read the names once.
+func TestPhoneConnSheetFollowsTheClockAndTheDevice(t *testing.T) {
+	defer func(now func() time.Time) { uiNow = now }(uiNow)
+	clear(phoneSheets)
+	defer clear(phoneSheets)
+	u := actPhoneUI(t)
+	const ip = "192.168.31.101"
+	start := uiNow().Add(-5 * time.Second)
+	conns := slices.Clone(u.act.conns.Peek())
+	at := slices.IndexFunc(conns, func(c Conn) bool { return c.ID == "c04" })
+	conns[at].Source, conns[at].Start, conns[at].DownRate, conns[at].UpRate = ip, start, 0, 0
+	u.act.conns.Set(conns)
+	u.editSnap(func(s *Snapshot) { s.Devices = []DeviceView{{IP: ip, Name: "客厅电视", Via: "auto", Online: true}} })
+	tt := ui.NewTester(u.view, 360, 780)
+	defer tt.Close()
+	actPhoneSettle(tt)
+	u.act.open.Set("c04")
+	actPhoneSettle(tt)
+	if !u.act.connSheet.Peek() || !hasPart(tt, "客厅电视") {
+		t.Fatalf("the sheet of c04, from 客厅电视: %q", tt.Texts())
+	}
+	later := start.Add(95 * time.Second)
+	uiNow = func() time.Time { return later }
+	u.act.conns.Set(slices.Clone(u.act.conns.Peek())) // the next fetch: the same
+	tt.Advance(time.Minute)
+	if want := actFmtDur(95 * time.Second); !hasPart(tt, "活跃 · "+fmtRate(0)+" · "+want) {
+		t.Errorf("95 s open, the sheet's line lacks %q: %q", want, tt.Texts())
+	}
+	u.editSnap(func(s *Snapshot) { s.Devices[0].Name = "卧室电视" })
+	actPhoneSettle(tt)
+	if !hasPart(tt, "卧室电视") || hasPart(tt, "客厅电视") {
+		t.Errorf("the device renamed 卧室电视, the sheet: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}

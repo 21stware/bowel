@@ -1036,6 +1036,20 @@ func (u *UI) actCells(p *pal, cn Conn, devs func() map[string]string) {
 	})
 }
 
+// connExit is where cn leaves, in words: its node's place and kind among
+// nodes, or the local network.
+func connExit(nodes []NodeView, cn Conn) string {
+	if cn.Node == "" {
+		return i18n.T("本机网络", "Local network")
+	}
+	for _, n := range nodes {
+		if n.Display == cn.Node || n.Name == cn.Node {
+			return placeName(n) + " · " + n.Type
+		}
+	}
+	return cn.Node
+}
+
 // actDetail is what a connection's row opens into.
 func (u *UI) actDetail(p *pal, cn Conn, devs func() map[string]string) {
 	c := ui.Current()
@@ -1152,17 +1166,7 @@ func (u *UI) actDetail(p *pal, cn Conn, devs func() map[string]string) {
 						})
 					})
 					pair(i18n.T("链路", "Chain"), func() { u.actChain(p, cn) })
-					exit := i18n.T("本机网络", "Local network")
-					if cn.Node != "" {
-						exit = cn.Node
-						for _, n := range u.snap.Peek().Nodes {
-							if n.Display == cn.Node || n.Name == cn.Node {
-								exit = placeName(n) + " · " + n.Type
-								break
-							}
-						}
-					}
-					pair(i18n.T("出口", "Exit"), mono(exit, p.ink))
+					pair(i18n.T("出口", "Exit"), mono(connExit(u.snap.Peek().Nodes, cn), p.ink))
 					pair(i18n.T("流量", "Traffic"), mono(fmt.Sprintf("↓ %s · ↑ %s", fmtBytes(cn.Down), fmtBytes(cn.Up)), p.ink))
 					if failed || cn.Error != "" {
 						msg := cn.Error
