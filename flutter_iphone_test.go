@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -131,5 +132,43 @@ func TestMoveFlutterIOSKeepsThisAppsOwn(t *testing.T) {
 	}
 	if exists(filepath.Join(fresh, "settings.json")) {
 		t.Errorf("a new install got a settings file from the move")
+	}
+}
+
+// With the VPN off an iPhone runs no core (core.ErrIdle), which is where
+// the nodes were read from: every source said 0 节点 and 主控 还没有节点,
+// while the Flutter app counted the sources' own files. They are read from
+// the files then, by the names the core gives them.
+func TestIdleCoreCountsTheFilesNodes(t *testing.T) {
+	asIOS(t)
+	t.Setenv("MOHO_CORE", os.Args[0]) // a file that is there, as the manager asks: none is run
+	a, _, _ := mcpApp(t)
+	p, err := a.providers.Add(context.Background(), nil, "trojan://pw@one.example:443#one\ntrojan://pw@two.example:443#two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// As platformSetup has it on iOS: no core in the app to check a config
+	// with, and none to run while the VPN is off.
+	a.core.Tester = func(string) error { return nil }
+	a.core.Spawn = func(string) (core.Process, error) { return nil, core.ErrIdle }
+	if err := a.applyConfig(); err != nil {
+		t.Fatalf("no core to run is no error: %v", err)
+	}
+	if st := a.core.Status().State; st != core.Stopped {
+		t.Fatalf("the core is %s, want stopped", st)
+	}
+	a.refresh()
+	snap := a.snapshot()
+	var got []string
+	for _, n := range snap.Nodes {
+		got = append(got, n.Display)
+	}
+	if len(got) != 2 || got[0] != "one" || got[1] != "two" {
+		t.Errorf("the nodes with no core: %q", got)
+	}
+	for _, v := range snap.Providers {
+		if v.ID == p.ID && v.Nodes != 2 {
+			t.Errorf("%s says %d nodes, want 2", v.ID, v.Nodes)
+		}
 	}
 }

@@ -754,8 +754,47 @@ func (a *App) refresh() {
 				a.keepMeasured()
 			}
 		}
+	} else if onIOS && a.core.Status().State == core.Stopped {
+		a.listFileNodes()
 	}
 	a.emit()
+}
+
+// listFileNodes lists the nodes as the enabled providers' files have them,
+// by the names the core gives them (core.NodeSep), while no core runs to
+// list them: on iOS with the VPN off (core.ErrIdle), where every source
+// said 0 节点 and 主控 还没有节点. What only a running core knows of a node
+// (its kind, its tests, which a group has chosen) is not there. The files
+// are read again when the providers change, not at every refresh.
+func (a *App) listFileNodes() {
+	list := a.providers.List()
+	h := fnv.New64a()
+	for _, p := range list {
+		fmt.Fprintf(h, "%s\x00%v\x00%d\x00%d\x00", p.ID, p.Enabled, p.UpdatedAt.UnixNano(), len(p.Hidden))
+	}
+	sig := h.Sum64()
+	a.mu.Lock()
+	same := a.proxies != nil && a.nodesSig == sig
+	a.mu.Unlock()
+	if same {
+		return
+	}
+	nodes, known := map[string][]string{}, map[string]mihomo.Proxy{}
+	for _, p := range list {
+		if !p.Enabled {
+			continue
+		}
+		for _, n := range a.providers.Names(p.ID) {
+			full := n + core.NodeSep + p.ID
+			nodes[p.ID] = append(nodes[p.ID], full)
+			known[full] = mihomo.Proxy{Name: full}
+		}
+	}
+	a.mu.Lock()
+	// The zero time: a core that comes up lists its own at once.
+	a.proxies, a.provNodes, a.nodeProxies, a.nodeHome = maps.Clone(known), nodes, known, map[string]string{}
+	a.nodesSig, a.nodesAt = sig, time.Time{}
+	a.mu.Unlock()
 }
 
 func (a *App) onCoreStatus(s core.Status) {
