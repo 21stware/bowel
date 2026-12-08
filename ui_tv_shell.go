@@ -611,6 +611,8 @@ func (u *UI) tvStateLine(p *pal, rid func() string) {
 		s := u.snap.Get()
 		t := s.Takeover
 		switch {
+		case u.pending("takeover") && !t.On: // the settings say where it goes
+			return i18n.T("正在关闭", "Stopping"), p.ink2
 		case u.pending("takeover"):
 			return i18n.T("正在接管…", "Taking over…"), p.ink2
 		case t.On && t.System.Wanted && t.System.Status == "hijacked":

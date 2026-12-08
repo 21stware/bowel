@@ -867,10 +867,12 @@ func (u *UI) phoneTakeoverState(p *pal) phoneTakeover {
 	if len(items) > 0 {
 		dot = items[0].dotColor(p)
 	}
+	// While the switch applies, the settings, and so on, already say where
+	// it goes: on is starting, off is stopping.
 	switch {
-	case busy && !on || on && s.Core.State == "starting":
+	case on && (busy || s.Core.State == "starting"):
 		return phoneTakeover{i18n.T("正在开启", "Starting"), p.warn, p.mute, true}
-	case busy && on:
+	case busy:
 		return phoneTakeover{i18n.T("正在关闭", "Stopping"), p.faint, p.mute, true}
 	case !on:
 		return phoneTakeover{stateName(StateOff), p.faint, p.mute, false}

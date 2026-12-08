@@ -438,7 +438,8 @@ func TestPhoneStateBar(t *testing.T) {
 	if !tt.HasText("未接管") || !tt.HasText("所有应用直接上网") {
 		t.Errorf("off: %q", tt.Texts())
 	}
-	u.editSnap(func(s *Snapshot) { s.Pending = append(s.Pending, "takeover") })
+	// Turned on: the settings say on while the switch applies.
+	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.Pending = true, append(s.Pending, "takeover") })
 	phoneSettle(tt)
 	shot(t, tt, "phone-state-starting")
 	if !tt.HasText("正在开启") {
