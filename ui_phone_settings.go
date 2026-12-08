@@ -240,7 +240,7 @@ func (u *UI) phoneSwitch(p *pal, key, title string, desc func() string, val, off
 			set(!ui.Untrack(val))
 		}
 	}).Children(func() {
-		optLabel(p, title, ui.Untrack(desc)).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
+		optLabel(p, title, desc).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		ui.DynamicOn(off, func(dim bool) { phoneSwitchMark(p, pos.Get, dim) })
 	})
 }

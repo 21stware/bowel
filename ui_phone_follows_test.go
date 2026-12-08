@@ -202,3 +202,31 @@ func TestPhoneProviderMovesFollowTheOrder(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// The line under the settings tab's VPN switch says what the switch does:
+// it was read once, and went on saying 已关闭 beside a switch turned on.
+func TestPhoneTakeoverRowSaysItsState(t *testing.T) {
+	u := fixtureUI()
+	u.page.Set("settings")
+	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.Settings.Tun = false, true }) // TUN's own row then says 接管时使用
+	tt := ui.NewTester(u.view, phoneW, phoneH)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	row, ok := tt.AccessNamed("接管流量")
+	if !ok {
+		t.Fatalf("no takeover switch: %q", tt.Texts())
+	}
+	if row.Checked || !tt.HasText("已关闭") {
+		t.Fatalf("off: checked %v, %q", row.Checked, tt.Texts())
+	}
+	u.editSnap(func(s *Snapshot) { s.Takeover.On = true })
+	tt.Frame()
+	tt.Advance(time.Second)
+	if row, _ := tt.AccessNamed("接管流量"); !row.Checked {
+		t.Errorf("the switch did not turn on")
+	}
+	if tt.HasText("已关闭") || !tt.HasText("生效中") {
+		t.Errorf("the line under a switch turned on: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
