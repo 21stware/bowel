@@ -78,7 +78,9 @@ func (u *UI) provPhoneList(p *pal) {
 			phoneTitle(p, i18n.T("提供商", "Providers")).Style(style.Grow(1))
 			u.provPhoneUpdateAll(p)
 		})
-		ui.ScrollView().Key("phone-provs").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space4, 0)).Children(func() {
+		at := ui.NewScrollState()
+		phoneTitleEdge(p, at)
+		ui.ScrollView().Key("phone-provs").TrackScroll(at).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space4, 0)).Children(func() {
 			ui.Show(func() bool { return count() == 0 }, func() {
 				ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.provEmpty(p) })
 			}, func() {

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -348,4 +349,81 @@ func TestIOSOnDemandRow(t *testing.T) {
 		t.Errorf("the switch did not turn the setting on")
 	}
 	noUntracked(t, tt)
+}
+
+// TestSetupHintKeepsItsWordsOnALine: at an iPhone's width the line under
+// the first run's field said 将添加为 on two lines and 订阅 a character a
+// line, the long description taking their room; the words are one line
+// each and the description is cut.
+func TestSetupHintKeepsItsWordsOnALine(t *testing.T) {
+	asIOS(t)
+	u := setupFixture(t)
+	u.prov.detect = func(string) (string, error) { return "subscription", nil }
+	// A phone's field waits for a tap (TestPhoneFieldsWaitForATap): the
+	// text is set as a paste would.
+	u.prov.input.Set("https://127.0.0.1:18081/a-long-subscription-path/with/more/of/it?token=abcdef")
+	tt := ui.NewTester(u.view, 390, 844)
+	tt.Advance(2 * time.Second)
+	shot(t, tt, "setup-typed-iphone")
+	will, ok1 := tt.Find("将添加为")
+	kind, ok2 := tt.Find("订阅")
+	if !ok1 || !ok2 {
+		t.Fatalf("no detection under the card: %q", tt.Texts())
+	}
+	if will.H > 1.6*kind.H || kind.W < kind.H {
+		t.Errorf("将添加为 at %v, 订阅 at %v: broken over lines", will, kind)
+	}
+	if will.W < 2*will.H {
+		t.Errorf("将添加为 at %v: squeezed", will)
+	}
+}
+
+// TestPhoneTitleHasAnEdgeOnceScrolled: 设置's list, scrolled, had the row at
+// its top cut where the big title ends with nothing between them, so the
+// title seemed to lie over half a row. A line comes under the title as the
+// list leaves its top, in 设置 and in 提供商, whose shape is the same; at
+// the top there is none.
+func TestPhoneTitleHasAnEdgeOnceScrolled(t *testing.T) {
+	for page, title := range map[string]string{"settings": "设置", "providers": "提供商"} {
+		t.Run(page, func(t *testing.T) {
+			u := fixtureUI()
+			u.editSnap(func(s *Snapshot) {
+				for i := range 30 {
+					s.Providers = append(s.Providers, ProviderView{ID: fmt.Sprintf("many%d", i), Name: fmt.Sprintf("来源 %d", i), Kind: "subscription", Enabled: true, Nodes: 1})
+				}
+			})
+			u.page.Set(page)
+			tt := ui.NewTester(u.view, phoneW, phoneH)
+			tt.Advance(time.Second)
+			head, ok := tt.Find(title)
+			if !ok {
+				t.Fatalf("no title: %q", tt.Texts())
+			}
+			// Between the title's words and the list, at the window's left
+			// edge, where no row draws.
+			edge := func() bool {
+				img := tt.Image()
+				s := float32(img.Bounds().Dx()) / phoneW
+				paper := img.RGBAAt(int(2*s), int((head.Y+head.H/2)*s))
+				for y := int((head.Y + head.H - 4) * s); y <= int((head.Y+head.H+3)*s); y++ {
+					if img.RGBAAt(int(2*s), y) != paper {
+						return true
+					}
+				}
+				return false
+			}
+			if edge() {
+				t.Errorf("a line under the title with the list at its top")
+			}
+			tt.Scroll(ui.Point{X: phoneW / 2, Y: head.Y + head.H + 200}, 0, 120)
+			tt.Advance(time.Second)
+			if again, _ := tt.Find(title); again != head {
+				t.Fatalf("the title moved with the list: %v, was %v", again, head)
+			}
+			shot(t, tt, "phone-"+page+"-scrolled")
+			if !edge() {
+				t.Errorf("the list is scrolled and nothing parts it from the title")
+			}
+		})
+	}
 }

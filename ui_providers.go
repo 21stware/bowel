@@ -501,9 +501,11 @@ func (u *UI) provDetectLine(p *pal) {
 				ui.Text(err.Error()).Style(style.FontSize(12), style.TextColor(p.warn))
 				return
 			}
-			ui.Text(i18n.T("将添加为", "Will add as")).Style(style.FontSize(12), style.TextColor(p.mute))
-			ui.Text(provKindWord(kind)).Style(style.FontSize(12), style.FontWeight(700), style.TextColor(p.ink))
-			ui.Text("· "+provDetectDetail(kind, provider.Unwrap(text))).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1), style.Shrink(1))
+			// The words keep their line; the description gives up its room
+			// on a phone's width, cut short.
+			ui.Text(i18n.T("将添加为", "Will add as")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoShrink(true), style.NoWrap(true))
+			ui.Text(provKindWord(kind)).Style(style.FontSize(12), style.FontWeight(700), style.TextColor(p.ink), style.NoShrink(true), style.NoWrap(true))
+			ui.Text("· "+provDetectDetail(kind, provider.Unwrap(text))).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 		})
 	})
 }

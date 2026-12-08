@@ -315,7 +315,9 @@ func (u *UI) phoneSettingsList(p *pal, open func(id string), main bool) {
 				shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(13), style.FontWeight(500), style.TextColor(p.mute)), true, p)
 			})
 		})
-		ui.ScrollView().Key("phone-set").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space5, 0)).Children(func() {
+		at := ui.NewScrollState()
+		phoneTitleEdge(p, at)
+		ui.ScrollView().Key("phone-set").TrackScroll(at).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space5, 0)).Children(func() {
 			// What the search finds, made anew as it changes; the list
 			// without one.
 			ui.DynamicOn(func() string { return strings.Join(searchWords(query.Get()), " ") }, func(q string) {

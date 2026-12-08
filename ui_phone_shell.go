@@ -471,6 +471,19 @@ func phoneTitle(p *pal, s string) ui.Element {
 	return disp(ui.Text(s), p).Style(style.FontSize(30), style.FontWeight(700), style.LineHeight(1.2), style.TextColor(p.ink), style.Padding(space3, phoneX, space2, phoneX)).Role(ui.RoleHeading)
 }
 
+// phoneTitleEdge is the line between a tab page's title and its list once
+// the list has left its top: the row cut at the list's edge is under an
+// edge then, not half a row under the title's words. Its room is kept, so
+// that nothing moves as it comes.
+func phoneTitleEdge(p *pal, st *ui.ScrollState) ui.Element {
+	return ui.Box().Style(style.Height(1), style.NoShrink(true), style.Background(func() style.Color {
+		if st.Y() > 0 {
+			return p.hair2
+		}
+		return style.Transparent
+	}))
+}
+
 // phoneSec is a section's title in a list, as the prototype's .sec.
 func phoneSec(p *pal, s string) ui.Element {
 	return p.word(s).Style(style.FontSize(13), style.FontWeight(500), style.TextColor(p.mute), style.Padding(20, phoneX, 4, phoneX))
