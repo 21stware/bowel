@@ -526,11 +526,6 @@ func phoneSheetOf(p *pal, open *ui.Signal[bool], title, sub func() string, need 
 	ui.DynamicOn(detent, func(d float32) {
 		mobile.Sheet(open, mobile.SheetOptions{Detents: []float32{d}, Background: p.sheet, Label: ui.Untrack(title)}, func() {
 			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
-				// Pulled up past its height, the sheet gives a little and
-				// keeps its height: its paper goes on under it, so the page
-				// never shows below it.
-				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(-400), style.Height(400), style.Background(p.sheet)).
-					IgnoreInput(true).AccessHidden(true)
 				ui.Show(func() bool { return title() != "" }, func() {
 					ui.Column().Style(style.Padding(4, phoneX, space2, phoneX), style.Gap(2), style.NoShrink(true)).Children(func() {
 						p.wordOf(title).Style(style.FontSize(17), style.FontWeight(650), style.TextColor(p.ink))

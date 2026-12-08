@@ -19,7 +19,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -259,8 +258,8 @@ type phoneCellView struct {
 }
 
 // phoneCell is cell id's box on the board, at its place with the cell
-// open: it moves there on cellMove, and its view crosses over as it
-// changes.
+// open: it moves there on motion, turned back on its way from where it
+// shows, and its view crosses over as it changes.
 func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 	open := u.home.x
 	place := func() ui.Rect { return at(id, open.Get()) }
@@ -281,7 +280,7 @@ func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 	box := ui.ButtonBase().Key("cell:"+id).Style(style.Position(style.Absolute), style.Overflow(style.Clip), style.Background(p.paper),
 		style.Left(func() float32 { return place().X }), style.Top(func() float32 { return place().Y }),
 		style.Width(func() float32 { return place().W }), style.Height(func() float32 { return place().H }),
-		ui.Animate(&ui.Transition{Animation: cellMove, Position: true, Size: true})).
+		ui.Animate(&ui.Transition{Animation: motion, Position: true, Size: true})).
 		Label(phoneCellName(id)).
 		OnClick(func() {
 			switch {
@@ -326,13 +325,6 @@ func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 		})
 	})
 }
-
-// cellMove is how a phone's cells move: a spring without bounce, critically
-// damped, of a period of 320 ms, which keeps within 5% of motion's curve
-// all the way. Turned back on its way, a cell goes back from where it
-// shows, as fast; on a curve the turn kept the curve's time, and a cell
-// nearly there jumped back.
-var cellMove = ui.Animation{Spring: ui.SpringOptions{Duration: 320 * time.Millisecond}}
 
 // phoneCellNormal is what cell id shows on the board, at r's size.
 func (u *UI) phoneCellNormal(p *pal, id string, r ui.Rect) {
