@@ -69,6 +69,11 @@ func TestEscapeInTheLog(t *testing.T) {
 	if u.closes != 0 {
 		t.Fatalf("Escape in an empty search field hid the window")
 	}
+	// It gave the focus up (TestEscapeLeavesATextField): back in the field.
+	if err := tt.Click("筛选连接"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
 	tt.Type("zzzz")
 	tt.Advance(time.Second)
 	escape(tt)

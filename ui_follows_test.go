@@ -400,14 +400,13 @@ func TestEscapeLeavesATextField(t *testing.T) {
 				t.Fatal(err)
 			}
 			tt.Advance(time.Second)
-			// The first Escape closes the list the click opened under the
-			// field, empty as it is; the second is the field's.
-			escape(tt)
+			// One Escape: the list the click opened under the field, empty
+			// as it is, closes and passes it on to the field (MyGo #3084).
 			escape(tt)
 			tt.Type("z")
 			tt.Advance(time.Second)
 			if u.act.q.Peek() != "" || u.closes != 0 || u.page.Peek() != "activity" {
-				t.Fatalf("two Escapes in the empty field: typing still goes to it (q %q), closes %d, page %s", u.act.q.Peek(), u.closes, u.page.Peek())
+				t.Fatalf("Escape in the empty field: typing still goes to it (q %q), closes %d, page %s", u.act.q.Peek(), u.closes, u.page.Peek())
 			}
 			escape(tt)
 			if sz[0] > 600 && u.closes != 1 {
