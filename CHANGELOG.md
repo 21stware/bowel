@@ -9,8 +9,13 @@
 ## [Unreleased]
 
 - **Linux 上这一版需要 GTK 4.14 或更高**（Ubuntu 24.04、Debian 13、Fedora 40 及之后的系统自带）：界面换到了 MyGo 1.0，在 Linux 上从 GTK 3 + OpenGL 换成 GTK 4 + Vulkan，没有可用的显卡时用 CPU 画
-  - 用 `install.sh` 装在 `~/.local` 的 Bowel 会自己更新：系统的 GTK 不够新时**请先不要更新**，更新后会打不开，要升级系统或重新安装上一个版本才能用。从这一版起，更新前会先看系统的 GTK，不够就不更新，并在更新失败的提示里写明需要哪个版本
-  - deb、rpm 和 AUR 的包依赖 GTK 4.14，系统不够新时包管理器不会升上来，留在原来的版本
+  - **用 `install.sh` 或 tar.gz 装在 `~/.local`、会自己更新的 Bowel：系统的 GTK 低于 4.14 时（比如 Ubuntu 22.04、Debian 12）请先不要更新**。0.4.x 更新前不看系统的 GTK，更新完会打不开。从这一版起，更新前会先看系统的 GTK，不够就不更新，并写明需要哪个版本
+  - 已经更新、打不开了：在终端里依次运行下面三行，装回 0.4.13，设置、节点和数据都还在。arm64 的电脑把后两行的 `amd64` 换成 `arm64`
+  - `curl -fLO https://github.com/21stware/bowel/releases/download/v0.4.13/install.sh`
+  - `curl -fLO https://github.com/21stware/bowel/releases/download/v0.4.13/bowel-0.4.13-linux-amd64.tar.gz`
+  - `sh install.sh bowel-0.4.13-linux-amd64.tar.gz`
+  - 装回后 0.4.13 还会提示有新版本，系统换到 GTK 4.14 或更高之前不要点「更新」
+  - deb、rpm 和 AUR 的包不受影响：它们依赖 GTK 4.14，系统不够新时包管理器不会升上来，留在原来的版本
 - iOS（还没发布，发布流程只构建未签名的 ipa）现在需要 iOS 17 或更高，以前是 iOS 16：MyGo 1.0 的 iOS 部分最低支持 iOS 17
 
 - 改一个路由组能用哪些节点，不再每点一下就断一次连接（#460）：「顺序选择」的列表（加入、移除、调整顺序）、第一次切到「顺序选择」、「自动最快」里的地区、来源和挑选的节点，现在先记在页面上，节点列表下面出现「放弃更改 / 应用更改」；点「应用更改」才写进设置，内核配置只重新加载一次。以前每改一下都重新加载一次，而每次重新加载都会断开所有经过代理节点的连接，其他路由组的也一样
