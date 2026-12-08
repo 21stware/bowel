@@ -18,7 +18,7 @@ import (
 
 func (u *UI) devnetSection(p *pal, s settings.Settings) {
 	sectionNote(p, i18n.T("让本地开发、局域网、容器、Tailscale 和公司 VPN 不受代理影响", "Keeps local development, the LAN, containers, Tailscale and company VPNs clear of the proxy"))
-	u.optSwitch(p, "devnet", i18n.T("自动放行开发者网络", "Keep developer networks direct"), i18n.T("全局模式下也生效；你自己写的规则优先", "Works in global mode too; your own rules come first"), !s.DevOff,
+	u.optSwitch(p, "devnet", i18n.T("自动放行开发者网络", "Keep developer networks direct"), i18n.T("全局模式下也生效；你自己写的规则优先", "Works in global mode too; your own rules come first"), func() bool { return !u.shownSettings().DevOff },
 		func(s *settings.Settings, on bool) { s.DevOff = !on })
 
 	dev := func() DevNet { return u.snap.Get().Dev }

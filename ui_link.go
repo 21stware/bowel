@@ -19,8 +19,12 @@ import (
 // why it can't be taken.
 type linkAsk struct {
 	open *ui.Signal[bool]
-	link provider.AddLink
-	err  string
+	// asked counts the links asked about: the dialog's content is made
+	// again for each, so a link that comes while it shows is the one it
+	// names and adds.
+	asked *ui.Signal[int]
+	link  provider.AddLink
+	err   string
 	// add adds the subscription once confirmed; nil uses the app's, which
 	// is the add bar's.
 	add func(ctx context.Context, src string) (ProviderView, error)
@@ -62,7 +66,7 @@ func (a *App) onOpenURL(raw string) {
 	}
 }
 
-func newLinkAsk() linkAsk { return linkAsk{open: ui.NewSignal(false)} }
+func newLinkAsk() linkAsk { return linkAsk{open: ui.NewSignal(false), asked: ui.NewSignal(0)} }
 
 // askLink opens the dialog for a link.
 func (u *UI) askLink(l provider.AddLink, err error) {
@@ -72,6 +76,7 @@ func (u *UI) askLink(l provider.AddLink, err error) {
 		if err != nil {
 			k.err = err.Error()
 		}
+		k.asked.Set(k.asked.Peek() + 1)
 		k.open.Set(true)
 	}
 	if u.win == nil {
@@ -92,43 +97,51 @@ func linkWhere(raw string) string {
 }
 
 // linkDialog asks before a bowel://add-provider link adds anything. Its
-// content is made as it opens, from the link askLink kept.
+// content is made for each link askLink kept, as it opens or while it
+// shows, and adds the link it names.
 func (u *UI) linkDialog(p *pal) {
 	k := &u.link
 	ui.Dialog(k.open, func(panel ui.Element) {
 		panel.Key("link-ask")
-		ui.Column().Style(style.Gap(10), style.Width(dialogW(420))).Children(func() {
-			if k.err != "" {
-				ui.Text(i18n.T("打不开这个链接", "Can't open this link")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
-				ui.Text(k.err).Style(style.FontSize(12.5), style.TextColor(p.ink2))
-				ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
-					btn(p, i18n.T("知道了", "OK")).Key("link-ok").OnClick(func() { k.open.Set(false) })
-				})
-				return
-			}
-			ui.Text(i18n.T("添加订阅", "Add a subscription")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
-			ui.Textf(i18n.T("一个链接要添加来自 %s 的订阅。", "A link asks to add a subscription from %s."), k.link.Host).Style(style.FontSize(12.5), style.TextColor(p.ink2))
-			ui.Text(linkWhere(k.link.URL)).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…"))
-			ui.Text(i18n.T("网页也能打开这种链接。只在你认得这个来源时添加：添加后 Bowel 会下载它的节点，并按设定自动更新。", "Any web page can open such a link. Add it only if you know this source: Bowel then downloads its nodes and keeps them updated.")).Style(style.FontSize(12.5), style.TextColor(p.ink2))
+		ui.DynamicOn(k.asked.Get, func(int) { u.linkAsked(p, k.link, k.err) })
+	})
+}
+
+// linkAsked is linkDialog's content for l, or for why a link can't be
+// taken.
+func (u *UI) linkAsked(p *pal, l provider.AddLink, why string) {
+	k := &u.link
+	ui.Column().Style(style.Gap(10), style.Width(dialogW(420))).Children(func() {
+		if why != "" {
+			ui.Text(i18n.T("打不开这个链接", "Can't open this link")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+			ui.Text(why).Style(style.FontSize(12.5), style.TextColor(p.ink2))
 			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
-				pill(p, i18n.T("添加", "Add"), true).Key("link-add").OnClick(func() {
-					src, add := k.link.URL, k.add
-					k.open.Set(false)
-					u.page.Set("providers")
-					if add == nil {
-						add = u.app.addProvider
-					}
-					go func() {
-						v, err := add(context.Background(), src)
-						if err != nil {
-							u.toast(err.Error())
-							return
-						}
-						u.toast(fmt.Sprintf(i18n.T("已添加 %s", "Added %s"), v.Name))
-					}()
-				})
-				btn(p, i18n.T("取消", "Cancel")).Key("link-cancel").OnClick(func() { k.open.Set(false) })
+				btn(p, i18n.T("知道了", "OK")).Key("link-ok").OnClick(func() { k.open.Set(false) })
 			})
+			return
+		}
+		ui.Text(i18n.T("添加订阅", "Add a subscription")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+		ui.Textf(i18n.T("一个链接要添加来自 %s 的订阅。", "A link asks to add a subscription from %s."), l.Host).Style(style.FontSize(12.5), style.TextColor(p.ink2))
+		ui.Text(linkWhere(l.URL)).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…"))
+		ui.Text(i18n.T("网页也能打开这种链接。只在你认得这个来源时添加：添加后 Bowel 会下载它的节点，并按设定自动更新。", "Any web page can open such a link. Add it only if you know this source: Bowel then downloads its nodes and keeps them updated.")).Style(style.FontSize(12.5), style.TextColor(p.ink2))
+		ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
+			pill(p, i18n.T("添加", "Add"), true).Key("link-add").OnClick(func() {
+				src, add := l.URL, k.add
+				k.open.Set(false)
+				u.page.Set("providers")
+				if add == nil {
+					add = u.app.addProvider
+				}
+				go func() {
+					v, err := add(context.Background(), src)
+					if err != nil {
+						u.toast(err.Error())
+						return
+					}
+					u.toast(fmt.Sprintf(i18n.T("已添加 %s", "Added %s"), v.Name))
+				}()
+			})
+			btn(p, i18n.T("取消", "Cancel")).Key("link-cancel").OnClick(func() { k.open.Set(false) })
 		})
 	})
 }

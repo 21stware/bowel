@@ -2935,21 +2935,30 @@ func (u *UI) routeRow(p *pal, r routeRowItem) {
 
 // ---- Speed ----
 
-// speedLine is the speed cell's rates: down, then up.
-func speedLine(p *pal, t Tick) ui.Element {
+// speedLine is the speed cell's rates: down, then up, as t gives them
+// now.
+func speedLine(p *pal, t func() Tick) ui.Element {
+	rate := func(b func() int64, i int) func() string {
+		return func() string {
+			v, unit := splitRate(b())
+			return [2]string{v, unit}[i]
+		}
+	}
+	down := func() int64 { return t().Down }
+	up := func() int64 { return t().Up }
 	return ui.Row().Style(style.Gap(20), style.Align(style.Baseline)).Children(func() {
-		dv, du := splitRate(t.Down)
-		uv, uu := splitRate(t.Up)
 		ui.Row().Style(style.Align(style.Baseline), style.Gap(3), style.NoShrink(true)).Children(func() {
-			disp(ui.Text("↓ "+dv), p).Style(style.FontSize(textPage), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
-			ui.Text(du).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
+			dv := rate(down, 0)
+			disp(ui.Text(func() string { return "↓ " + dv() }), p).Style(style.FontSize(textPage), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
+			ui.Text(rate(down, 1)).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
 		})
 		if cellNarrow {
 			return // the download alone: the upload is the open 流量's
 		}
 		ui.Row().Style(style.Align(style.Baseline), style.Gap(3), style.NoShrink(true)).Children(func() {
-			ui.Text("↑ "+uv).Style(style.FontSize(15), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.NoWrap(true))
-			ui.Text(uu).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
+			uv := rate(up, 0)
+			ui.Text(func() string { return "↑ " + uv() }).Style(style.FontSize(15), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.NoWrap(true))
+			ui.Text(rate(up, 1)).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
 		})
 	})
 }

@@ -22,7 +22,7 @@ func trafficWord() string { return i18n.T("流量", "Traffic") }
 func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 	cellNarrow = box.W < 230
 	defer func() { cellNarrow = false }()
-	speed := func() ui.Element { return speedLine(p, u.tick.Peek()) }
+	speed := func() ui.Element { return speedLine(p, u.tick.Get) }
 	if box.W < 480 {
 		// Beside 连接, narrow: the speed over the bars, the totals beside it.
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 12, paneX), s.Gap(6)).Children(func() {
@@ -73,14 +73,16 @@ func (u *UI) trafficExpanded(p *pal, w float32) {
 // trafficCompact is the cell squeezed: the speed, and where there is
 // room, the bars.
 func (u *UI) trafficCompact(p *pal, v string) {
-	sub := fmt.Sprintf(i18n.T("今日 %s", "Today %s"), fmtBytes(u.tick.Peek().TodayDown))
+	sub := func() string {
+		return fmt.Sprintf(i18n.T("今日 %s", "Today %s"), fmtBytes(u.tick.Get().TodayDown))
+	}
 	var list func()
 	if v != "strip" && v != "mini" {
 		list = func() { u.sharedBars(p, 40) }
 	}
-	u.compact(p, v, "traffic", trafficWord(), func(size float32) {
+	u.compactWith(p, v, "traffic", trafficWord(), nil, func(size float32) {
 		u.share(speedMatch{}, "speed", func() ui.Element {
 			return disp(ui.Text(func() string { return "↓ " + fmtRate(u.tick.Get().Down) }), p).Style(s.FontSize(size), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true))
 		})
-	}, sub, list)
+	}, nil, sub, list)
 }

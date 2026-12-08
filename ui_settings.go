@@ -1912,15 +1912,17 @@ func (u *UI) optDanger(p *pal, key, title, desc, label string, run func()) {
 	})
 }
 
-// optSwitch is an option that is on or off in the settings: val, and what
-// it does, desc, values or bindings, and set, which changes it; it can't be changed while
+// optSwitch is an option that is on or off in the settings: val, a
+// binding, as the page is built once and a value given then would be what
+// the switch goes back to whatever is saved since; what it does, desc, a
+// value or a binding; and set, which changes it. It can't be changed while
 // disabled, if given, says so.
-func (u *UI) optSwitch[D string | func() string, V bool | func() bool](p *pal, key, title string, desc D, val V, set func(*settings.Settings, bool), disabled ...func() bool) {
+func (u *UI) optSwitch[D string | func() string](p *pal, key, title string, desc D, val func() bool, set func(*settings.Settings, bool), disabled ...func() bool) {
 	var off func() bool
 	if len(disabled) > 0 {
 		off = disabled[0]
 	}
-	u.optToggle(p, key, title, desc, boolOf(val), off, func(on bool) {
+	u.optToggle(p, key, title, desc, val, off, func(on bool) {
 		u.setOpt(func(s *settings.Settings) { set(s, on) })
 	})
 }
