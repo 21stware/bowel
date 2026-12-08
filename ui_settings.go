@@ -97,9 +97,10 @@ func newSettingsUI() settingsUI {
 // openSettings brings up the settings window, opening it the first time.
 // On the main thread.
 func (u *UI) openSettings() {
-	// Android: settings are a tab of the window (ui_phone_settings.go), not
-	// a window of their own; only the first run, with no tabs yet, opens it.
-	if onAndroid && !u.setup.on.Peek() {
+	// A phone's system: settings are a tab of the one window
+	// (ui_phone_settings.go), not a window of their own; only the first
+	// run, with no tabs yet, opens it.
+	if onMobile && !u.setup.on.Peek() {
 		u.page.Set("settings")
 		return
 	}
@@ -524,9 +525,15 @@ func init() {
 		}
 	}
 	settingsSections = append(settingsSections, all...) // a section a group forgot still shows, last
-	if onAndroid {                                      // no MCP server runs on Android (app_mcp.go), nor any agent to use one
-		settingsSections = slices.DeleteFunc(settingsSections, func(sec settingsSection) bool { return sec.id == "mcp" })
+	if onMobile {
+		settingsSections = phoneSections(settingsSections)
 	}
+}
+
+// phoneSections are secs without those a phone's system has no use for:
+// MCP, as no MCP server runs there (app_mcp.go), nor any agent to use one.
+func phoneSections(secs []settingsSection) []settingsSection {
+	return slices.DeleteFunc(slices.Clone(secs), func(sec settingsSection) bool { return sec.id == "mcp" })
 }
 
 // settingsGroups order the sections and gather them under a few names, in
@@ -987,14 +994,21 @@ func sectionNote[S string | func() string](p *pal, s S) {
 	ui.Text(strOf(s)).Style(style.FontSize(sc.desc), style.TextColor(p.mute), style.Padding(0, 0, sc.padY/2+1, 0), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0))
 }
 
-// androidRows is onAndroid as the settings' rows go by it, leaving out
-// those Android has no use for; a test sets it to see Android's rows.
+// androidRows is onAndroid as the settings' rows go by it, for those only
+// Android has (the VPN's notification); a test sets it to see Android's
+// rows.
 var androidRows = onAndroid
+
+// mobileRows is onMobile as the settings' rows go by it; a test sets it.
+var mobileRows = onMobile
 
 func (u *UI) generalSection(p *pal, _ settings.Settings) {
 	note := i18n.T("Bowel 自己的偏好：语言、启动和快捷键", "Bowel's own preferences: language, startup and shortcuts")
-	if androidRows {
+	switch {
+	case androidRows:
 		note = i18n.T("Bowel 自己的偏好：语言和通知", "Bowel's own preferences: language and the notification")
+	case mobileRows:
+		note = i18n.T("Bowel 自己的偏好：语言", "Bowel's own preferences: the language")
 	}
 	sectionNote(p, note)
 	optRow(p, i18n.T("语言", "Language"), i18n.T("界面使用的语言", "The language of the interface"), func() {
@@ -1011,11 +1025,12 @@ func (u *UI) generalSection(p *pal, _ settings.Settings) {
 		})
 	})
 
-	// Android has no open at login nor global shortcut (mygo: unsupported).
-	// What a restart brings back there is the VPN, with no window
-	// (BootReceiver): 开机后恢复 VPN in the VPN's section (ui_vpn_android.go),
-	// so 静默启动 has nothing to hide.
-	if !androidRows {
+	// A phone's system has no open at login nor global shortcut (mygo:
+	// unsupported). What a restart brings back on Android is the VPN, with
+	// no window (BootReceiver): 开机后恢复 VPN in the VPN's section
+	// (ui_vpn_android.go), so 静默启动 has nothing to hide; on iOS the
+	// system's VPN settings (断线后自动接管).
+	if !mobileRows {
 		optHeading(p, i18n.T("启动", "Startup"))
 		loginDesc := func() string {
 			if s := u.snap.Get(); s.LoginNeedsAdmin && s.OpenAtLogin {
@@ -1043,6 +1058,9 @@ func (u *UI) generalSection(p *pal, _ settings.Settings) {
 		u.hotkeyOption(p)
 	}
 
+	if mobileRows && !androidRows {
+		return // iOS: no menu bar, and the VPN has no notification to show the rates in
+	}
 	optHeading(p, trayHeading(runtime.GOOS))
 	title, desc := traySpeedLabel(runtime.GOOS)
 	if androidRows {
@@ -1579,9 +1597,9 @@ func (u *UI) tunSection(p *pal, _ settings.Settings) {
 	sectionNote(p, func() string {
 		return u.homeTab("在「主控」页的接管里选用", "Picked under Takeover on the Control page", "在「代理」页的接管里选用", "Picked under Takeover on the Proxy page")
 	})
-	// Android has no system proxy, and its VpnService names the device:
-	// neither row is there.
-	if !androidRows {
+	// A phone's system has no system proxy, and its VPN names the device
+	// (Android's VpnService, iOS's packet tunnel): neither row is there.
+	if !mobileRows {
 		u.optToggle(p, "both", i18n.T("同时开系统代理", "System proxy too"), i18n.T("TUN 之外也设系统代理；「代理」页只选其一", "Set the system proxy beside TUN; the Proxy page picks one or the other"),
 			func() bool { s := u.shownSettings(); return s.SystemProxy && s.Tun },
 			func() bool { return u.pending("entry:sys") || u.pending("entry:tun") }, func(on bool) {
@@ -1601,7 +1619,7 @@ func (u *UI) tunSection(p *pal, _ settings.Settings) {
 		func() bool { return u.shownSettings().AutoDetectInterface }, func(s *settings.Settings, on bool) { s.AutoDetectInterface = on })
 	u.optSwitch(p, "einat", i18n.T("端点独立 NAT", "Endpoint-independent NAT"), i18n.T("改善游戏和语音通话的 UDP；略增开销", "Better UDP for games and calls, at a little cost"),
 		func() bool { return u.shownSettings().EndpointIndependentNAT }, func(s *settings.Settings, on bool) { s.EndpointIndependentNAT = on })
-	if !androidRows {
+	if !mobileRows {
 		optRow(p, i18n.T("网卡名", "Device"), i18n.T("TUN 网卡的名字，如 utun1024；留空由系统分配", "The TUN device's name, as utun1024; empty lets the system pick"), func() {
 			u.optText(p, "device", i18n.T("网卡名", "Device"), func() string { return u.shownSettings().TunDevice }, 120, func(v string) {
 				v = strings.TrimSpace(v)

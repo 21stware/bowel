@@ -275,7 +275,7 @@ func (u *UI) setupReady(p *pal) {
 	})
 	u.provUseDialog(p) // 使用它们 asks there before pausing the rules
 	ui.Column().Style(style.Gap(10), style.Margin(28, 0, 0, 0)).Children(func() {
-		if onAndroid { // no system proxy there: the VPN is the one way in
+		if onMobile { // no system proxy on a phone: the VPN is the one way in
 			u.choice(p, "tun", "VPN", i18n.T("所有应用 · 首次需要在系统弹窗里允许", "All apps · Allow it in the system dialog the first time"))
 			return
 		}

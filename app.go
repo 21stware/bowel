@@ -425,7 +425,7 @@ func (a *App) start() {
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
 	a.openWindow()
-	if !onAndroid { // a phone has no tray: mygo would only log that it can't
+	if desktopServices() { // a phone has no tray: mygo would only log that it can't
 		a.setupTray()
 	}
 	a.startHotkey()
@@ -575,7 +575,7 @@ func (a *App) pollEvery() time.Duration {
 		return time.Second
 	}
 	// A phone has no menu bar to show the rates in.
-	if st := a.settings.Get(); !onAndroid && st.TraySpeed && (a.takeoverOn(st) || trafficNow(a.tick())) {
+	if st := a.settings.Get(); desktopServices() && st.TraySpeed && (a.takeoverOn(st) || trafficNow(a.tick())) {
 		return traySpeedEvery
 	}
 	return 5 * time.Second
@@ -851,10 +851,10 @@ func (a *App) lockFallback(s settings.Settings, cs core.Status) bool {
 	return a.takeoverOn(s) && !s.SystemProxy && locks(s) && a.tunLost(s, cs)
 }
 
-// noSystemProxy is onAndroid, which has no system proxy: its takeover is
-// the VPN, TUN's (app_android.go), so nothing here turns one on, whatever
-// a settings file says. A test sets it.
-var noSystemProxy = onAndroid
+// noSystemProxy is onMobile: a phone's system has no system proxy, and its
+// takeover is the VPN, TUN's (app_android.go, app_ios.go), so nothing here
+// turns one on, whatever a settings file says. A test sets it.
+var noSystemProxy = onMobile
 
 // proxyWanted says whether the system proxy is to point at the core: for
 // takeover, for the exit lock while takeover is off, or for the exit lock
@@ -1298,9 +1298,8 @@ func (a *App) setTakeover(on bool) error {
 	defer done()
 	_, err := a.settings.Update(func(s *settings.Settings) {
 		s.Paused = !on
-		if on && !s.SystemProxy && !s.Tun {
-			s.SystemProxy = !onAndroid // Android has no system proxy: the VPN
-			s.Tun = onAndroid
+		if on {
+			firstWay(s)
 		}
 	})
 	if err != nil {
@@ -1309,9 +1308,19 @@ func (a *App) setTakeover(on bool) error {
 	return a.afterTakeover()
 }
 
+// firstWay gives s the way taking over goes by when none is picked yet:
+// the system proxy, or on a phone's system, which has none, TUN, the VPN.
+func firstWay(s *settings.Settings) {
+	if s.SystemProxy || s.Tun {
+		return
+	}
+	s.SystemProxy = !onMobile
+	s.Tun = onMobile
+}
+
 func (a *App) setSystemProxy(on bool) error {
-	if onAndroid {
-		// Android has no system proxy: taking over is the VPN, TUN's.
+	if onMobile {
+		// A phone's system has no system proxy: taking over is the VPN, TUN's.
 		_, _ = a.settings.Update(func(s *settings.Settings) { s.SystemProxy = false })
 		return a.setTun(on)
 	}

@@ -668,13 +668,13 @@ func TestAboutProjectLinks(t *testing.T) {
 // system proxy beside TUN and no device name (VpnService names it). Its
 // notification's speed is on until turned off. The desktop keeps them all.
 func TestSettingsAndroidRows(t *testing.T) {
-	t.Cleanup(func() { androidRows = onAndroid })
+	t.Cleanup(func() { androidRows, mobileRows = onAndroid, onMobile })
 	gone := map[string][]string{
 		"general": {"开机启动", "静默启动", "全局快捷键"},
 		"tun":     {"同时开系统代理", "网卡名"},
 	}
 	for _, android := range []bool{false, true} {
-		androidRows = android
+		androidRows, mobileRows = android, android
 		u := snapUI()
 		u.editSnap(func(s *Snapshot) { s.OpenAtLogin = true }) // 静默启动 shows under it
 		tt := ui.NewTesterWith(u.settingsView, 760, 2000, ui.TesterOptions{})

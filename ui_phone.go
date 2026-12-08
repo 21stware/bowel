@@ -64,11 +64,11 @@ func startHiddenDesc() string {
 }
 
 // homeTab is a text that names the home page by its tab: 主控 where the
-// tabs or the rail call it so (a phone's width, Android, a TV), 代理 under
+// tabs or the rail call it so (a phone's width, Android, iOS, a TV), 代理 under
 // the desktop's title bar. The width is read once: the window is made
 // anew as it crosses a phone's (shellIn).
 func (u *UI) homeTab(zh, en, deskZh, deskEn string) string {
-	if ui.Untrack(onPhone) || onAndroid || onTV || railTest {
+	if ui.Untrack(onPhone) || onMobile || onTV || railTest {
 		return i18n.T(zh, en)
 	}
 	return i18n.T(deskZh, deskEn)
@@ -78,9 +78,9 @@ func (u *UI) homeTab(zh, en, deskZh, deskEn string) string {
 // computer).
 var railTest bool
 
-// railShown reports whether the window has the rail: Android or a TV, at
-// 600 DIPs or more. Read in a binding, it follows the window's width.
+// railShown reports whether the window has the rail: Android, iOS (an
+// iPad, an iPhone on its side) or a TV, at 600 DIPs or more. Read in a binding, it follows the window's width.
 func railShown() bool { return railAt(ui.Current().Size().Get().Width) }
 
 // railAt is whether a window w wide has the rail.
-func railAt(w float32) bool { return (onAndroid || onTV || railTest) && w >= phoneWidth }
+func railAt(w float32) bool { return (onMobile || onTV || railTest) && w >= phoneWidth }

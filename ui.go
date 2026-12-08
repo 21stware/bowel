@@ -157,7 +157,7 @@ func (u *UI) setTick(t Tick) {
 	}
 	// On a phone, idle, the page is not drawn anew every second for
 	// nothing (setTick runs on the monitor's one goroutine).
-	if onAndroid {
+	if onMobile {
 		if reflect.DeepEqual(t, u.tickLast) {
 			u.tickSame++
 		} else {
@@ -744,8 +744,8 @@ func (u *UI) escapes() {
 			if u.tvTakesBack() { // on 主页 the system's: the app goes away
 				return "tv"
 			}
-		case !onAndroid:
-			// (Android's window, hidden, would come back empty.)
+		case !onMobile:
+			// (A phone's window, hidden, would come back empty.)
 			return "hide"
 		case u.page.Get() != "home":
 			// A tablet's back: a search cleared, then to 代理; there it is

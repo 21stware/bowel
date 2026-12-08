@@ -395,7 +395,7 @@ func (u *UI) phoneTakeover(p *pal) {
 		return i18n.T("已关闭", "Off")
 	}
 	title := "VPN"
-	if !onAndroid {
+	if !onMobile {
 		title = i18n.T("接管流量", "Take over traffic")
 	}
 	ui.Column().Style(style.Padding(0, phoneX)).Children(func() {

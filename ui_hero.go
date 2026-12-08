@@ -1213,6 +1213,17 @@ func (u *UI) modeCards(p *pal) {
 	})
 }
 
+// vpnAskNote says what the VPN is and what the system asks the first time,
+// each in its own words.
+func vpnAskNote() string {
+	if onIOS {
+		return i18n.T("接管时，Bowel 建立一条 VPN，所有应用的流量都经过它分流；第一次接管时，iOS 会问是否允许 Bowel 添加 VPN 配置。",
+			"Taking over, Bowel sets up a VPN that every app's traffic goes through and is routed by; the first time, iOS asks whether to let Bowel add VPN configurations.")
+	}
+	return i18n.T("接管时，Bowel 建立一条 VPN，所有应用的流量都经过它分流；第一次接管时，安卓会问是否允许 Bowel 建立 VPN 连接。",
+		"Taking over, Bowel sets up a VPN that every app's traffic goes through and is routed by; the first time, Android asks whether to let Bowel set up a VPN connection.")
+}
+
 // phoneVPNSection is what taking over is on a phone: the system's VPN,
 // which every app's traffic goes through, and whether it is up.
 func (u *UI) phoneVPNSection(p *pal) {
@@ -1228,8 +1239,7 @@ func (u *UI) phoneVPNSection(p *pal) {
 				shimmer(ui.Text(word).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(col)), l.busy, p)
 			})
 		})
-		ui.Text(i18n.T("接管时，Bowel 建立一条 VPN，所有应用的流量都经过它分流；第一次接管时，安卓会问是否允许 Bowel 建立 VPN 连接。",
-			"Taking over, Bowel sets up a VPN that every app's traffic goes through and is routed by; the first time, Android asks whether to let Bowel set up a VPN connection.")).
+		ui.Text(vpnAskNote()).
 			Style(style.FontSize(12.5), style.LineHeight(1.45), style.TextColor(p.mute))
 	})
 }

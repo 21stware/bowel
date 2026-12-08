@@ -20,10 +20,10 @@ import (
 // takeoverTable is the rows.
 func (u *UI) takeoverTable(p *pal) {
 	tk := func() Takeover { return u.snap.Get().Takeover }
-	// Android has no system proxy: taking over is its VPN, which TUN
-	// carries, and 接管's switch turns both (setTakeover); so the VPN
+	// A phone's system has no system proxy: taking over is its VPN, which
+	// TUN carries, and 接管's switch turns both (setTakeover); so the VPN
 	// stands where the system proxy would, and TUN has no switch.
-	if onAndroid {
+	if onMobile {
 		u.phoneVPNSection(p)
 	} else {
 		u.wayRow(p, "sys", i18n.T("系统代理", "System proxy"), i18n.T("浏览器和大多数应用", "Browsers and most apps"), func() {
@@ -53,7 +53,11 @@ func (u *UI) takeoverTable(p *pal) {
 		})
 	}
 	tunOn := func() bool { t := tk(); return t.On && t.Tun.Wanted }
-	u.wayRow(p, "tun", "TUN", i18n.T("所有应用，包括不认系统代理的，比如 EA App", "All apps, including those that ignore the system proxy, such as EA App"), func() {
+	tunSub := i18n.T("所有应用，包括不认系统代理的，比如 EA App", "All apps, including those that ignore the system proxy, such as EA App")
+	if onMobile { // no system proxy for an app to ignore: TUN is how the VPN carries them all
+		tunSub = i18n.T("VPN 靠它承载所有应用的流量", "How the VPN carries every app's traffic")
+	}
+	u.wayRow(p, "tun", "TUN", tunSub, func() {
 		kvOf(p, func() [][2]string {
 			t := tk()
 			status := i18n.T("未使用", "Not in use")
@@ -85,7 +89,7 @@ func (u *UI) takeoverTable(p *pal) {
 			return rows
 		})
 	}, func() {
-		if onAndroid {
+		if onMobile {
 			return
 		}
 		appSwitch(p, tunOn, func(on bool) {

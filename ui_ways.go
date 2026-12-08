@@ -195,8 +195,8 @@ func (u *UI) takeoverNormal(p *pal) {
 	pad(14).Children(func() {
 		cellKicker(p, "takeover", takeoverWord())
 		ui.Column().Style(style.Margin(6, 0, 0, 0)).Children(func() {
-			if onAndroid {
-				// No system proxy on Android: taking over is the VPN, and
+			if onMobile {
+				// No system proxy on a phone: taking over is the VPN, and
 				// TUN how it carries the traffic, as the phone's own 主控.
 				u.vpnTunRows(p)
 			} else {
@@ -228,7 +228,7 @@ func (u *UI) sideRow(p *pal, id, word string, line func() sideLine, sw func()) {
 	ui.DynamicOn(line, func(l sideLine) { u.sideSwitch(p, id, word, l.lit, l.busy, l.dot, l.text, sw) })
 }
 
-// vpnTunRows is the way on an Android board: TUN, the VPN, which is what
+// vpnTunRows is the way on a phone's or a tablet's board: TUN, the VPN, which is what
 // 接管's switch turns on there (setTakeover), so with no switch of its own.
 func (u *UI) vpnTunRows(p *pal) {
 	u.sideRow(p, "tun", "TUN", func() sideLine {

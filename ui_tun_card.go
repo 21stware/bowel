@@ -58,7 +58,7 @@ func (u *UI) tunStatus() (string, bool) {
 	case t.Tun.Asking:
 		return tunAskWait(), false
 	case u.pending("entry:tun") && t.Tun.Status == "install":
-		if onAndroid { // nothing is installed: Android asks to allow the VPN
+		if onMobile { // nothing is installed: the system asks to allow the VPN
 			return i18n.T("正在建立 VPN，请在系统弹窗中允许…", "Setting up the VPN; allow it in the system dialog…"), false
 		}
 		return i18n.T("正在安装，请在系统弹窗中确认…", "Installing; confirm in the system dialog…"), false

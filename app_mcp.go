@@ -1508,9 +1508,9 @@ var mcpStop context.CancelFunc
 // startMCP serves the tools for the app's life, on the socket and, when
 // BOWEL_MCP_HTTP asks, over HTTP; stopMCP ends that, taking both away.
 func (a *App) startMCP() {
-	if onAndroid {
-		// No other program on a phone can start or reach it: Android has
-		// no MCP, and its settings don't offer it.
+	if !desktopServices() {
+		// No other program on a phone can start or reach it: a phone has
+		// no MCP, and its settings don't offer it (phoneSections).
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())

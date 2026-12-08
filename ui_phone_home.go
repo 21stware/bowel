@@ -782,12 +782,12 @@ func (u *UI) phoneMasterRow(p *pal) {
 
 // phoneWayRow is how 接管 takes over, under its switch, as on the
 // desktop's board (wayLine): one switch, and the way under it. On Android
-// the way is always TUN, the VPN (setTakeover, setSystemProxy): it says so
+// and iOS the way is always TUN, the VPN (setTakeover, setSystemProxy): it says so
 // and how TUN stands, with no switch of its own beside 接管's, which did
 // the same thing. In a phone-wide window on a computer the two ways are
 // there to pick, as on the board.
 func (u *UI) phoneWayRow(p *pal) {
-	if !onAndroid { // fixed for the process
+	if !onMobile { // fixed for the process
 		ui.Column().Key("way-row").Style(style.Padding(0, phoneX, space2, phoneX)).Children(func() { u.wayLine(p) })
 		return
 	}

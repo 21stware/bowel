@@ -128,7 +128,7 @@ func (u *UI) openDevnet() {
 	u.set.lit = nil
 	u.set.section.Set("devnet")
 	u.openSettings()
-	if onAndroid && !u.setup.on.Peek() { // the settings tab, and its page pushed
+	if onMobile && !u.setup.on.Peek() { // the settings tab, and its page pushed
 		u.phonePush("/settings/sec/devnet")
 	}
 }
