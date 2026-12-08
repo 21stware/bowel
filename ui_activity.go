@@ -1442,7 +1442,9 @@ func (u *UI) actLogBar(p *pal) {
 	lines := ui.NewMemoFunc(a.filteredLogs, nil)
 	u.actBar(p, s, nil, func() {
 		actResultLine(p, s, func() int { return len(lines.Get()) }, i18n.T("行日志", "log lines"), func() {
-			label := func() string { return fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines.Get())) }
+			label := func() string {
+				return fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines.Get()))
+			}
 			b := ui.ButtonBase().Key("export").Label(label)
 			col := ctlFrame(b, p, ctlPlain, ctlS)
 			b.Tooltip(i18n.T("导出现在列出的行：当前的级别和筛选都算在内", "Exports the lines listed now: the level and the filter as they are")).

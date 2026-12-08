@@ -59,10 +59,10 @@ func (u *UI) seeing(add func(v *viewSet, n int)) {
 		return
 	}
 	add(v, 1)
-	u.tellSoon(c, v)
+	u.tellSoon(c.Post, v)
 	ui.OnCleanup(func() {
 		add(v, -1)
-		u.tellSoon(c, v)
+		u.tellSoon(c.Post, v)
 	})
 }
 
@@ -72,12 +72,14 @@ func addCount[K comparable](m map[K]int, k K, n int) {
 	}
 }
 
-func (u *UI) tellSoon(c *ui.Context, v *viewSet) {
+// tellSoon has the views told on the window's post, once, if they changed:
+// it is called from a cleanup too, where the window may be gone.
+func (u *UI) tellSoon(post func(func()), v *viewSet) {
 	if !v.told {
 		return
 	}
 	v.told = false
-	c.Post(func() { u.tell(v) })
+	post(func() { u.tell(v) })
 }
 
 // tell tells the app what window v shows, if it does not know.

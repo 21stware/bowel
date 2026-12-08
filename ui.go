@@ -574,13 +574,14 @@ type look struct {
 	still, dark  bool
 }
 
-// lookIn is the look of c's window now, followed where it is read in a
-// binding. It takes the window rather than reading ui.Current: a change
+// lookIn is the look of the window whose theme is theme, followed where
+// it is read in a binding. It takes the window's theme rather than reading
+// ui.Current: a change
 // to the snapshot made outside the window (a test's editSnap) runs the
 // bindings that read it there.
-func (u *UI) lookIn(c *ui.Context) look {
+func (u *UI) lookIn(theme func() *ui.Theme) look {
 	s := u.shownSettings()
-	return look{s.Skin, s.Accent, s.SkinStill, c.Theme().Dark}
+	return look{s.Skin, s.Accent, s.SkinStill, theme().Dark}
 }
 
 // use makes l the look of what is drawn next (useLook).
@@ -595,7 +596,7 @@ func (u *UI) view() {
 	u.showToasts()
 	u.shortcuts()
 	u.escapes()
-	ui.DynamicOn(func() look { return u.lookIn(c) }, func(lk look) {
+	ui.DynamicOn(func() look { return u.lookIn(c.Theme) }, func(lk look) {
 		lk.use()
 		applyTheme(true)
 		p := tvLook(windowPal(palette())) // a TV's, read from afar (ui_tv_skins.go)
@@ -608,8 +609,9 @@ func (u *UI) view() {
 // window is the window's tree in p's palette.
 func (u *UI) window(p *pal) {
 	c := ui.Current()
+	size := c.Size()
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
-		ui.DynamicOn(func() string { return u.shellIn(c) }, func(sh string) {
+		ui.DynamicOn(func() string { return u.shellIn(size) }, func(sh string) {
 			if tvRemote.Load() {
 				// A remote's arrows move the focus by where things are, on
 				// the first run's page too, which has no rail to turn it on.
@@ -640,7 +642,7 @@ func (u *UI) window(p *pal) {
 		})
 		// At a phone's width the shell lays it over its pages, clear of the
 		// tabs (phoneView).
-		ui.Show(func() bool { return u.shellIn(c) != "phone" }, func() { skinDeco(p, "window") })
+		ui.Show(func() bool { return u.shellIn(size) != "phone" }, func() { skinDeco(p, "window") })
 		u.quitDialog(p)
 		u.lockDialog(p)
 		u.dropDialog(p)
@@ -657,12 +659,12 @@ func (u *UI) window(p *pal) {
 	})
 }
 
-// shellIn is which window the pages of c's window are in: "setup" for the
+// shellIn is which window the pages of the window of size are in: "setup" for the
 // first setup, "phone" at a phone's width, "tv" a TV's own, "rail" the
 // pages beside the navigation rail, or "main" under the title bar. It
-// takes the window rather than reading ui.Current, as lookIn does.
-func (u *UI) shellIn(c *ui.Context) string {
-	w := c.Size().Get().Width
+// takes the window's size rather than reading ui.Current, as lookIn does.
+func (u *UI) shellIn(size ui.Reader[ui.Size]) string {
+	w := size.Get().Width
 	switch {
 	case u.setup.on.Get():
 		return "setup"
@@ -726,8 +728,9 @@ func (u *UI) shortcuts() {
 // field, where it would lose what was typed.
 func (u *UI) escapes() {
 	c := ui.Current()
+	size := c.Size()
 	ui.DynamicOn(func() string {
-		switch sh := u.shellIn(c); {
+		switch sh := u.shellIn(size); {
 		case sh == "setup":
 		case sh == "phone":
 			// Android's back is Escape: a page pushed goes back first, then

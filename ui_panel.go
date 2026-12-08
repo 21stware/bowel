@@ -76,7 +76,7 @@ func (u *UI) panelView() {
 	ui.Shortcut(ui.Cmd, ui.KeyO, func() { u.panelShow(nil) })
 	ui.Shortcut(ui.Cmd, ui.KeyQ, u.askQuit)
 	c.Root().Style(style.Background(style.Transparent))
-	ui.DynamicOn(func() look { return u.lookIn(c) }, func(lk look) {
+	ui.DynamicOn(func() look { return u.lookIn(c.Theme) }, func(lk look) {
 		lk.use()
 		applyTheme(true)
 		p := palette()

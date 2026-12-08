@@ -30,11 +30,11 @@ func TestNavRail(t *testing.T) {
 	railTest = true
 	defer func() { railTest = false }()
 	u := fixtureUI()
-	var c *ui.Context
-	shell := func() string { return ui.Untrack(func() string { return u.shellIn(c) }) }
+	var size ui.Reader[ui.Size]
+	shell := func() string { return ui.Untrack(func() string { return u.shellIn(size) }) }
 	// A phone on its side, the hole on the left: 792×363 with 32 on the left
 	// and the system's buttons, 48, on the right.
-	tt := ui.NewTester(func() { c = ui.Current(); u.view() }, 792, 363)
+	tt := ui.NewTester(func() { size = ui.Current().Size(); u.view() }, 792, 363)
 	tt.SetInsets(0, 48, 0, 32)
 	actPhoneSettle(tt)
 	shot(t, tt, "rail-home")

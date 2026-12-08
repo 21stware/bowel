@@ -225,9 +225,8 @@ func (u *UI) toolsSection(p *pal) {
 	if !devtools.Supported() {
 		return
 	}
-	c := ui.Current()
 	ts := u.toolsState()
-	u.keepToolsFresh(c, ts)
+	u.keepToolsFresh(ts)
 	tools := ui.NewMemoFunc(func() []devtools.Tool { return u.snap.Get().Tools }, slices.Equal[[]devtools.Tool])
 	missing := func() int { return len(toolsMissing(tools.Get())) }
 	line := func() string {
@@ -266,7 +265,7 @@ func (u *UI) toolsSection(p *pal) {
 					all := tools.Get()
 					return len(all) > 0 && all[0].ID == t.ID
 				}
-				u.toolRow(c, p, ts, t, first)
+				u.toolRow(p, ts, t, first)
 			})
 		})
 		absent := func() []string { return devtools.Absent(tools.Get()) }
@@ -284,7 +283,8 @@ func (u *UI) toolsSection(p *pal) {
 
 // keepToolsFresh reads the tools again while the section shows, at most
 // once a minute.
-func (u *UI) keepToolsFresh(c *ui.Context, ts *toolsUI) {
+func (u *UI) keepToolsFresh(ts *toolsUI) {
+	c := ui.Current()
 	if u.app == nil {
 		return
 	}
@@ -439,13 +439,13 @@ func (u *UI) toolsUndoAll(p *pal, ts *toolsUI, tools *ui.Memo[[]devtools.Tool]) 
 
 // toolRow is t's row. The list makes it again when t changes; what runs
 // and what a test found change in it.
-func (u *UI) toolRow(c *ui.Context, p *pal, ts *toolsUI, t devtools.Tool, first func() bool) {
+func (u *UI) toolRow(p *pal, ts *toolsUI, t devtools.Tool, first func() bool) {
 	running := func() bool { r, _, _ := ts.checks.get(t.ID); return r }
 	ui.Column().Key(t.ID).Children(func() {
 		gridRow(p, first, toolName(t.ID), toolSubOf(t), func() {
 			ui.Text(toolStateWord(t.State)).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.toolStateColor(t.State)), style.MaxLines(2))
 		}, func() {
-			u.toolActions(c, p, ts, t, running)
+			u.toolActions(p, ts, t, running)
 		}, func() {
 			// The reason, or what a test of the tool in this state found;
 			// nothing while one runs.
@@ -490,9 +490,10 @@ func checkWord(k devtools.Check) string {
 	return fmt.Sprintf(i18n.T("✗ 没测成：%s", "✗ Couldn't test: %s"), k.Detail)
 }
 
-// testToolNow runs a tool's test in the background; c, the window's
-// context, takes its result back.
-func (u *UI) testToolNow(c *ui.Context, t devtools.Tool) {
+// testToolNow runs a tool's test in the background; the window it is
+// called in takes its result back.
+func (u *UI) testToolNow(t devtools.Tool) {
+	c := ui.Current()
 	k := u.toolsState().checks
 	if k.running.Peek()[t.ID] {
 		return
@@ -526,7 +527,8 @@ func withoutKey[V any](m map[string]V, k string) map[string]V {
 
 // toolActions are the row's buttons, or why there are none: while its
 // change is written or its test runs, a word saying so.
-func (u *UI) toolActions(c *ui.Context, p *pal, ts *toolsUI, t devtools.Tool, testing func() bool) {
+func (u *UI) toolActions(p *pal, ts *toolsUI, t devtools.Tool, testing func() bool) {
+	c := ui.Current()
 	busy := func() string {
 		switch {
 		case u.pending("tool:" + t.ID):
@@ -556,7 +558,7 @@ func (u *UI) toolActions(c *ui.Context, p *pal, ts *toolsUI, t devtools.Tool, te
 			})
 		}
 		if t.State == devtools.On && devtools.Testable(t.ID) {
-			tb(p, i18n.T("测试", "Test"), false).Key("test").Tooltip(i18n.T("真的发一次请求，看它是不是经过 Bowel", "Send a real request and see whether it goes through Bowel")).OnClick(func() { u.testToolNow(c, t) })
+			tb(p, i18n.T("测试", "Test"), false).Key("test").Tooltip(i18n.T("真的发一次请求，看它是不是经过 Bowel", "Send a real request and see whether it goes through Bowel")).OnClick(func() { u.testToolNow(t) })
 		}
 		var acted bool
 		action := func(kind, label string, preview bool) {

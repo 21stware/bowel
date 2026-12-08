@@ -90,7 +90,8 @@ func (g *skinGalleryUI) installedPacks(st *skingallery.Store) map[string]skingal
 }
 
 // ask has id's removal wait for a second press, until skinConfirmFor.
-func (g *skinGalleryUI) ask(c *ui.Context, id string) {
+func (g *skinGalleryUI) ask(id string) {
+	c := ui.Current()
 	var seq int
 	g.update(func(s *skinGalleryState) { s.confirm = id; s.confSeq++; seq = s.confSeq })
 	c.After(skinConfirmFor, func() {
@@ -113,7 +114,6 @@ func removeText(st *skingallery.Store, id, name, version string) string {
 // removeButtons are 删除 (or 还原内置), and once pressed, 取消 and the
 // danger 确认删除 (确认还原) that removes the pack.
 func (u *UI) removeButtons(p *pal, st *skingallery.Store, id, key string) {
-	c := ui.Current()
 	g := &skinGal
 	builtin := st.IsBuiltin(id)
 	ui.Show(func() bool { return g.st.Get().confirm == id }, func() {
@@ -131,7 +131,7 @@ func (u *UI) removeButtons(p *pal, st *skingallery.Store, id, key string) {
 		if builtin {
 			label = i18n.T("还原内置", "Revert to built-in")
 		}
-		btn(p, label).Key(key).OnClick(func() { g.ask(c, id) })
+		btn(p, label).Key(key).OnClick(func() { g.ask(id) })
 	})
 }
 

@@ -51,13 +51,11 @@ func (u *UI) routesTop(p *pal) {
 const testerW = 380
 
 func (u *UI) addressTester(p *pal) {
-	c := ui.Current()
-	ui.Show(func() bool { return !u.imported() }, func() { u.testerBar(p, c) })
+	ui.Show(func() bool { return !u.imported() }, func() { u.testerBar(p) })
 }
 
-// testerBar is addressTester's own: c is the window's, whose width it
-// follows.
-func (u *UI) testerBar(p *pal, c *ui.Context) {
+// testerBar is addressTester's own: it follows its window's width.
+func (u *UI) testerBar(p *pal) {
 	// One width whatever the answer, so the filter beside it keeps still:
 	// the label, the field, and the answer in what is left.
 	// One box, as the filter beside it: the field inside has no frame of
@@ -65,6 +63,7 @@ func (u *UI) testerBar(p *pal, c *ui.Context) {
 	// On a phone it is the screen's width less 活动's margins (it sits in a
 	// sheet that scrolls sideways, so it cannot take its width from there),
 	// a finger's height, and the field and the answer share what is left.
+	c := ui.Current()
 	phone := ui.Untrack(onPhone)
 	bar := ui.Row().Key("tester").Style(style.NoShrink(true), style.Height(ctlM), style.Padding(0, space1, 0, space3), style.Gap(space2), style.Align(style.Center), style.Radius(p.r(ctlR)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair))
 	if phone {

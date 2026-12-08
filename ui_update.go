@@ -404,7 +404,7 @@ func (u *UI) changelogView() {
 	c := ui.Current()
 	ui.Shortcut(ui.Cmd, ui.KeyW, func() { u.closeWin(&u.clog.win) })
 	escAway(func() { u.closeWin(&u.clog.win) })
-	ui.DynamicOn(func() setLook { return u.setLookIn(c) }, func(lk setLook) {
+	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
 		p := windowPal(palette())
 		applyTheme(p.font != sans)

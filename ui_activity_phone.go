@@ -73,7 +73,9 @@ func (u *UI) actPhonePage(p *pal) {
 				case actTabLogs:
 					lines := ui.NewMemoFunc(a.filteredLogs, nil)
 					actResultLine(p, s, func() int { return len(lines.Get()) }, i18n.T("行日志", "log lines"), func() {
-						label := func() string { return fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines.Get())) }
+						label := func() string {
+							return fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines.Get()))
+						}
 						b := ui.ButtonBase().Key("export").Label(label)
 						col := ctlFrame(b, p, ctlPlain, ctlM)
 						b.Disabled(func() bool { return len(lines.Get()) == 0 }).Style(style.NoShrink(true)).

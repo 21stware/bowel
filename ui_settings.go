@@ -297,19 +297,19 @@ type setLook struct {
 	lang string
 }
 
-// setLookIn is the look of the window c, followed. It reads c, not
-// ui.Current: the snapshot may change from another window's update, or
-// from none (look's).
-func (u *UI) setLookIn(c *ui.Context) setLook {
+// setLookIn is the look of the window whose theme is theme, followed. It
+// reads theme, not ui.Current: the snapshot may change from another
+// window's update, or from none (look's).
+func (u *UI) setLookIn(theme func() *ui.Theme) setLook {
 	s := u.shownSettings()
-	return setLook{look{s.Skin, s.Accent, s.SkinStill, c.Theme().Dark}, s.Language}
+	return setLook{look{s.Skin, s.Accent, s.SkinStill, theme().Dark}, s.Language}
 }
 
 func (u *UI) settingsView() {
 	c := ui.Current()
 	u.showSetToasts()
 	u.settingsKeys()
-	ui.DynamicOn(func() setLook { return u.setLookIn(c) }, func(lk setLook) {
+	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
 		p := windowPal(palette())
 		// The window keeps the system's face, as the Mac's own settings do,
