@@ -169,6 +169,9 @@ type App struct {
 	// winShown is whether the main window is shown, kept from its events
 	// for goroutines that may not wait on the main thread to ask.
 	winShown atomic.Bool
+	// showGen counts calls to showWindow, so a prompt does not hide a
+	// window the user brought back while it waited for an answer.
+	showGen atomic.Uint64
 	// away is whether a phone's app is in the background (app_android.go):
 	// its frames stop there, and so do the polls only the window needs,
 	// while the VPN keeps the process running. Never set on desktops.
@@ -526,6 +529,7 @@ func (a *App) syncDock() {
 }
 
 func (a *App) showWindow() {
+	a.showGen.Add(1)
 	a.mu.Lock()
 	win := a.win
 	a.mu.Unlock()
