@@ -197,16 +197,27 @@ func New(bin, dir string) (*Manager, error) {
 		return nil, err
 	}
 	m := &Manager{Bin: bin, Dir: dir, status: Status{State: Stopped}}
-	socket := filepath.Join(dir, "mihomo.sock")
-	// Unix socket paths are limited to ~104 bytes; fall back to TCP.
-	if runtime.GOOS == "windows" || len(socket) > 100 {
-		if err := m.tcpController(); err != nil {
-			return nil, err
-		}
-	} else {
+	if socket, unix := controllerSocket(dir, runtime.GOOS); unix {
 		m.socket = socket
+	} else if err := m.tcpController(); err != nil {
+		return nil, err
 	}
 	return m, nil
+}
+
+// controllerSocket is the controller's unix socket for a core whose folder
+// is dir, and whether it has one: not on Windows, nor where the path is
+// too long for a unix socket (about 104 bytes), which use TCP. On iOS the
+// folder is in the App Group's container, 88 bytes deep
+// (/private/var/mobile/Containers/Shared/AppGroup/<UUID>/core), where
+// "mihomo.sock" would be 100: the Flutter app's tunnel's short name there.
+func controllerSocket(dir, goos string) (string, bool) {
+	name := "mihomo.sock"
+	if goos == "ios" {
+		name = "c.sock"
+	}
+	socket := filepath.Join(dir, name)
+	return socket, goos != "windows" && len(socket) <= 100
 }
 
 // controllerFile keeps the TCP controller's address and secret, so that
