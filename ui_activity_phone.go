@@ -563,10 +563,8 @@ func (u *UI) actPhoneConns(p *pal) {
 	hovered := ui.NewSignal(false)
 	ui.Watch(func() bool { return len(a.rows.Get()) > 0 && (hovered.Get() || a.open.Get() != "") }, func(on, _ bool) { a.hold.Set(on) })
 	devs := ui.NewMemoFunc(u.actDevNames, nil)
-	list := ui.List(a.rows, func(cn Conn) string { return cn.ID }, func(cn Conn, _ ui.ListRow) { u.actPhoneConnRow(p, cn, devs.Get) }).
-		MoveAnimation(motion). // as the desktop's table: rows glide as they sort again
-		Style(style.Grow(1), style.Padding(0, actPhonePad, 16, actPhonePad))
-	list.Key("pconns").OnHover(hovered.Set)
+	// Before the list: with no rows the list still takes the room left, and
+	// what came after it showed at the page's foot.
 	ui.Show(func() bool { return len(a.rows.Get()) == 0 }, func() {
 		ui.Column().Key("empty").Style(style.Padding(48, 0), style.Gap(6), style.Align(style.Center)).Children(func() {
 			ui.Show(u.actNothing, func() {
@@ -584,6 +582,10 @@ func (u *UI) actPhoneConns(p *pal) {
 			})
 		})
 	})
+	list := ui.List(a.rows, func(cn Conn) string { return cn.ID }, func(cn Conn, _ ui.ListRow) { u.actPhoneConnRow(p, cn, devs.Get) }).
+		MoveAnimation(motion). // as the desktop's table: rows glide as they sort again
+		Style(style.Grow(1), style.Padding(0, actPhonePad, 16, actPhonePad))
+	list.Key("pconns").OnHover(hovered.Set)
 }
 
 // actPhoneConnRow is a connection in two lines: the host and its traffic;

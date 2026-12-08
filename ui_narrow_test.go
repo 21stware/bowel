@@ -123,3 +123,30 @@ func TestBoardRouteNamesWhole(t *testing.T) {
 		tt.Close()
 	}
 }
+
+// TestActivityPhoneNoMatchOneLine: on a phone too, 没有符合条件的连接 is
+// one line, centered, in the list's place under the head.
+func TestActivityPhoneNoMatchOneLine(t *testing.T) {
+	u := actPhoneUI(t)
+	const W, H = 360, 780
+	tt := ui.NewTester(u.view, W, H)
+	actPhoneSettle(tt)
+	u.act.q.Set("nothing-like-this")
+	actPhoneSettle(tt)
+	shot(t, tt, "narrow-activity-phone-empty")
+	r, ok := tt.Find("没有符合条件的连接")
+	if !ok {
+		t.Fatalf("no empty state: %q", tt.Texts())
+	}
+	if r.H > 24 || r.W < 80 {
+		t.Errorf("没有符合条件的连接 is %.0f×%.0f: more than a line", r.W, r.H)
+	}
+	if mid := r.X + r.W/2; mid < W/2-20 || mid > W/2+20 {
+		t.Errorf("没有符合条件的连接 centered on x %.0f in a window %d wide", mid, W)
+	}
+	if r.Y > H/2 {
+		t.Errorf("没有符合条件的连接 at y %.0f: not in the list's place", r.Y)
+	}
+	noUntracked(t, tt)
+	tt.Close()
+}
