@@ -465,9 +465,14 @@ func (u *UI) provPhoneTest(p *pal, pv ProviderView) {
 		}
 		open := phoneSheetOpen("prov-test:" + id)
 		provPhoneBtn(p, i18n.T("测速", "Test"), true).Key("test").OnClick(func() { open.Set(true) })
-		var opts []phoneOpt
-		for _, t := range ui.Untrack(u.provTargets) {
-			opts = append(opts, phoneOpt{ID: t.route, Label: t.verb, Sub: t.host})
+		// What the groups test on, as the sheet opens: its size and its
+		// rows are both worked out then.
+		targets := func() []phoneOpt {
+			var opts []phoneOpt
+			for _, t := range ui.Untrack(u.provTargets) {
+				opts = append(opts, phoneOpt{ID: t.route, Label: t.verb, Sub: t.host})
+			}
+			return opts
 		}
 		n := fmt.Sprintf(i18n.T("测 %d 个节点", "Tests %d nodes"), pv.Nodes)
 		if h := len(pv.Hidden); h > 0 {
@@ -475,12 +480,12 @@ func (u *UI) provPhoneTest(p *pal, pv ProviderView) {
 		}
 		phoneSheetFit(p, open, i18n.T("测速", "Test"), n, func(w float32) float32 {
 			var rows []phoneLine
-			for _, o := range opts {
+			for _, o := range targets() {
 				rows = append(rows, phoneLine{o.Label, 15, o.Sub})
 			}
 			return phoneRowsNeed(p, w, 18+space3, rows)
 		}, func() {
-			for i, o := range opts {
+			for i, o := range targets() {
 				if i > 0 {
 					phoneRule(p)
 				}

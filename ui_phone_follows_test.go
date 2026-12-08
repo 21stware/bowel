@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/core"
+	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 	"github.com/oboo/moho/internal/sysproxy"
 )
@@ -227,6 +228,47 @@ func TestPhoneTakeoverRowSaysItsState(t *testing.T) {
 	}
 	if tt.HasText("已关闭") || !tt.HasText("生效中") {
 		t.Errorf("the line under a switch turned on: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
+
+// 测速's sheet on a phone lists what the groups test on as it opens: it
+// kept the groups there were when the provider's page was made.
+func TestPhoneProviderTestTargetsAreNow(t *testing.T) {
+	clear(phoneSheets)
+	defer clear(phoneSheets) // the sheet it leaves open is kept by name
+	u := providersUIFixture(t)
+	tt := ui.NewTester(u.view, phoneW, phoneH)
+	defer tt.Close()
+	phoneSettle(tt)
+	if err := tt.Click(u.snap.Peek().Providers[0].Name); err != nil {
+		t.Fatal(err)
+	}
+	phoneSettle(tt)
+	var rid string
+	for _, tg := range ui.Untrack(u.provTargets) {
+		if tg.route != routes.Default {
+			rid = tg.route
+			break
+		}
+	}
+	if rid == "" {
+		t.Fatal("the fixture has no group with a target of its own")
+	}
+	u.editSnap(func(s *Snapshot) {
+		for i := range s.Routes {
+			if s.Routes[i].ID == rid {
+				s.Routes[i].Name = "改过名的组"
+			}
+		}
+	})
+	phoneSettle(tt)
+	if err := tt.Click("测速"); err != nil {
+		t.Fatal(err)
+	}
+	phoneSettle(tt)
+	if !tt.HasText("改过名的组可用性") {
+		t.Errorf("the sheet lists the groups of before: %q", tt.Texts())
 	}
 	noUntracked(t, tt)
 }
