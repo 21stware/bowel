@@ -61,9 +61,10 @@
 # docker.yml run by hand with a release's tag publishes that release's image
 # again.
 #
-# iOS is not released yet and builds, unsigned, only when run by hand: it links
-# mihomo (GPL-3.0) into the app, which the PolyForm license and the README's
-# "does not link it" do not cover.
+# iOS is not released yet and builds, unsigned, only when run by hand. The app
+# itself links no mihomo; its VPN tunnel, an extension in the app's bundle
+# (PlugIns/PacketTunnel.appex), links mihomo (GPL-3.0), which the PolyForm
+# license and the README's "does not link it" do not cover.
 name: Release
 
 on:
