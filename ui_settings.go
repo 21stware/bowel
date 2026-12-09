@@ -1358,6 +1358,11 @@ func (u *UI) tunSection(c *ui.Context, p *pal, s settings.Settings) {
 			u.setOpt(func(s *settings.Settings) { s.DNSHijack = v })
 		})
 	})
+	optWide(c, p, i18n.T("入站网段", "Route addresses"), i18n.T("只让这些网段进 TUN，如 28.0.0.0/8；留空则全部进。可与「跳过网段」一起用", "Only these networks enter TUN, as 28.0.0.0/8; empty takes everything. Can be used with route exclusions"), func() {
+		u.optList(c, p, "tunroute", i18n.T("入站网段", "Route addresses"), s.TunRouteAddress, func(v []string) {
+			u.setOpt(func(s *settings.Settings) { s.TunRouteAddress = v })
+		})
+	})
 }
 
 func (u *UI) geoSection(c *ui.Context, p *pal, s settings.Settings) {

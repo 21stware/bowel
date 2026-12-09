@@ -194,8 +194,9 @@ TUN is turned on and off in the takeover card on the home page; these are its pa
 | MTU | The largest packet, in bytes, 576 to 65535 | `tun.mtu` | 9000 |
 | Take over system DNS | See below. Linux doesn't have it | — | On |
 | DNS hijack | DNS queries to these addresses go to mihomo, as `any:53` | `tun.dns-hijack` | `any:53`, `tcp://any:53` |
+| Route addresses | Only these networks enter TUN, as `28.0.0.0/8` or an app's own networks; empty takes everything | `tun.route-address` | — |
 
-`tun.auto-route` is always on. While developer networks are on, the LAN's, the tailnet's and other such networks go in `tun.route-exclude-address` and stay out of TUN.
+`tun.auto-route` is always on. While developer networks are on, the LAN's, the tailnet's and other such networks go in `tun.route-exclude-address` and stay out of TUN. Route addresses and route exclusions can be used together: the first says what may enter TUN, the second what must stay out even then. Route addresses also take the place of the gateway's automatic fake-IP-only route on Windows; without them that behaviour is unchanged.
 
 ### Strict route
 

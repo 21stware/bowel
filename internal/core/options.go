@@ -93,12 +93,16 @@ type Options struct {
 	PreferH3       bool     `json:"preferH3"`
 
 	// TUN.
-	TunStack               string   `json:"tunStack"` // mixed, system, gvisor, mips
-	StrictRoute            bool     `json:"strictRoute"`
-	TunDevice              string   `json:"tunDevice"` // "" the system's choice
-	TunMTU                 int      `json:"tunMtu"`
-	AutoDetectInterface    bool     `json:"autoDetectInterface"`
-	DNSHijack              []string `json:"dnsHijack"`
+	TunStack            string   `json:"tunStack"` // mixed, system, gvisor, mips
+	StrictRoute         bool     `json:"strictRoute"`
+	TunDevice           string   `json:"tunDevice"` // "" the system's choice
+	TunMTU              int      `json:"tunMtu"`
+	AutoDetectInterface bool     `json:"autoDetectInterface"`
+	DNSHijack           []string `json:"dnsHijack"`
+	// TunRouteAddress is the TUN's inbound allowlist: when set, only these
+	// networks enter TUN and the rest stay out of it. Empty keeps today's
+	// behaviour (all traffic, or just the fake IPs on a Windows gateway).
+	TunRouteAddress        []string `json:"tunRouteAddress"`
 	EndpointIndependentNAT bool     `json:"endpointIndependentNat"`
 	// BlockSTUN refuses the common STUN servers and ports under TUN in
 	// rule mode, so that a page can't probe its exit address by a way the
@@ -248,6 +252,8 @@ var DefaultOptions = Options{
 	TunMTU:              9000,
 	AutoDetectInterface: true,
 	DNSHijack:           []string{"any:53", "tcp://any:53"},
+	// TunRouteAddress is left empty: TUN still takes all traffic, and a
+	// Windows gateway still narrows it to the fake IPs on its own.
 
 	SniffHTTP:            []string{"80", "8080-8880"},
 	SniffTLS:             []string{"443", "8443"},
@@ -274,7 +280,7 @@ func (o Options) Clone() Options {
 
 func (o *Options) lists() []*[]string {
 	return []*[]string{&o.Authentication, &o.LanAllowedIPs, &o.Nameservers, &o.DefaultNameservers,
-		&o.Fallback, &o.ProxyNameservers, &o.ProxyNameserverPolicy, &o.DirectNameservers, &o.NameserverPolicy, &o.FakeIPFilter, &o.Hosts, &o.DNSHijack,
+		&o.Fallback, &o.ProxyNameservers, &o.ProxyNameserverPolicy, &o.DirectNameservers, &o.NameserverPolicy, &o.FakeIPFilter, &o.Hosts, &o.DNSHijack, &o.TunRouteAddress,
 		&o.SniffHTTP, &o.SniffTLS, &o.SniffQUIC, &o.SniffSkip, &o.DevOffScenarios, &o.DevExtra}
 }
 
@@ -420,6 +426,11 @@ func (o Options) Validate() error {
 
 	if !slices.Contains(TunStacks, o.TunStack) {
 		return fmt.Errorf(i18n.T("未知协议栈: %s", "Unknown stack: %s"), o.TunStack)
+	}
+	for _, p := range o.TunRouteAddress {
+		if _, err := netip.ParsePrefix(p); err != nil {
+			return fmt.Errorf(i18n.T("TUN 入站网段写法不对, 如 28.0.0.0/8: %s", "TUN route addresses must be networks, as 28.0.0.0/8: %s"), p)
+		}
 	}
 	if err := checkTunDevice(o.TunDevice, runtime.GOOS); err != nil {
 		return err

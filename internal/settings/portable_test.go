@@ -37,7 +37,7 @@ var portableKeys = []string{
 	"dns", "dnsMode", "nameservers", "defaultNameservers", "fallback", "proxyNameservers", "proxyNameserverPolicy", "directNameservers",
 	"nameserverPolicy", "fakeIpRange", "fakeIpFilter", "hosts", "respectRules", "useHosts",
 	"useSystemHosts", "preferH3",
-	"tunStack", "strictRoute", "tunMtu", "autoDetectInterface", "dnsHijack", "endpointIndependentNat", "blockStun", "tunKeepSystemDns",
+	"tunStack", "strictRoute", "tunMtu", "autoDetectInterface", "dnsHijack", "tunRouteAddress", "endpointIndependentNat", "blockStun", "tunKeepSystemDns",
 	"sniff", "sniffHttp", "sniffTls", "sniffQuic", "sniffOverride", "sniffForceDnsMapping",
 	"sniffParsePureIp", "sniffSkip",
 	"geoAutoUpdate", "geoUpdateInterval", "geoipUrl", "geositeUrl", "mmdbUrl",
