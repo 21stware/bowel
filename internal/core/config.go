@@ -495,7 +495,11 @@ func BuildConfig(in Input) ([]byte, error) {
 		if len(dev.TunExclude) > 0 {
 			tun["route-exclude-address"] = dev.TunExclude
 		}
-		if in.Gateway && gatewayFakeIPOnly {
+		if len(o.TunRouteAddress) > 0 {
+			// The user's inbound allowlist wins: one key cannot hold both it
+			// and the gateway's fake-IP-only fallback.
+			tun["route-address"] = o.TunRouteAddress
+		} else if in.Gateway && gatewayFakeIPOnly {
 			tun["route-address"] = []string{fakeIPPrefix(o.FakeIPRange)}
 		}
 		cfg["tun"] = tun

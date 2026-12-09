@@ -292,6 +292,10 @@ var settingTexts = map[string]settingText{
 		name:  words{"DNS 劫持", "DNS hijack"},
 		about: words{"发到这些地址的 DNS 查询交给 mihomo，如 any:53", "DNS queries to these addresses go to mihomo, as any:53"},
 	},
+	"tunRouteAddress": {
+		name:  words{"入站网段", "Route addresses"},
+		about: words{"只让这些网段进 TUN，如 28.0.0.0/8；留空则全部进", "Only these networks enter TUN, as 28.0.0.0/8; empty takes everything"},
+	},
 	"endpointIndependentNat": {
 		name:  words{"端点独立 NAT", "Endpoint-independent NAT"},
 		about: words{"改善游戏和语音通话的 UDP；略增开销", "Better UDP for games and calls, at a little cost"},
