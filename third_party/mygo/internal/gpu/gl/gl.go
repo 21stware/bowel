@@ -181,6 +181,9 @@ type Renderer struct {
 	// holds the last frame drawn. redrew is how much of it was drawn, for
 	// FrameInfo.
 	Partial bool
+	// BufferAge, when set, reports how many swaps ago the current buffer
+	// was drawn. Only age 1 can use the last frame's damage.
+	BufferAge func() int32
 	// Unchanged has a frame the same as the last one drawn draw nothing,
 	// where frames otherwise draw whole: the framebuffer, an EGL window
 	// surface's on Android, keeps showing the last frame until the next
@@ -740,7 +743,7 @@ func (r *Renderer) drawFrame(s *scene.Scene) error {
 	damage = r.pipelines.Damage(&r.b, r.batchKey, &r.diff, damage, known)
 	var part *gpu.Part
 	r.redrew = redrewWhole
-	if known && r.part.Set(damage, s.Width, s.Height, func(d []image.Rectangle) []image.Rectangle { return r.diff.AddBackdrops(s, d) }) {
+	if known && (r.BufferAge == nil || r.BufferAge() == 1) && r.part.Set(damage, s.Width, s.Height, func(d []image.Rectangle) []image.Rectangle { return r.diff.AddBackdrops(s, d) }) {
 		part, r.redrew = &r.part, redrewPart
 		r.b.BoundBatches(r.diff.Bounds())
 	}

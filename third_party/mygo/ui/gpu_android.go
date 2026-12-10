@@ -27,6 +27,7 @@ func newGPURenderer(n platform.SurfaceNative) (gpuRenderer, error) {
 	// nothing and is not swapped: the surface keeps showing the last
 	// one, and the GPU, which the views' frames share, stays free (#2339).
 	r.Unchanged = true
+	r.BufferAge = w.BufferAge
 	wr := &windowRenderer{Renderer: r, w: w}
 	wr.partial()
 	return wr, nil
