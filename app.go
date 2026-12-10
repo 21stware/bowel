@@ -2403,6 +2403,20 @@ func (a *App) updateProvider(ctx context.Context, id string) error {
 	return err
 }
 
+// setProviderSource points subscription id at another link, keeping it
+// the same provider to everything that refers to it. The new link is
+// downloaded and checked first; if it won't do, nothing changes.
+func (a *App) setProviderSource(ctx context.Context, id, src string) error {
+	done := a.begin("provider:" + id)
+	defer done()
+	if _, err := a.providers.SetSource(ctx, a.http, id, src); err != nil {
+		return errors.New(redact(err, src))
+	}
+	err := a.applyConfig()
+	go a.healthCheck(id)
+	return err
+}
+
 func (a *App) updateAll(ctx context.Context) error {
 	done := a.begin("providers")
 	defer done()

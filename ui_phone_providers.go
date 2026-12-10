@@ -598,6 +598,9 @@ func (u *UI) provPhoneMore(p *pal, pv ProviderView, open *ui.Signal[bool]) {
 			}},
 		)
 	}
+	if pv.Kind == "subscription" {
+		acts = append(acts, phoneAction{label: i18n.T("修改订阅链接…", "Change link…"), sub: i18n.T("名称、节点和路由组不变", "Its name, nodes and route groups stay"), run: func() { u.provSourceOpen(id) }})
+	}
 	if pv.Kind == "subscription" || pv.Kind == "link" {
 		acts = append(acts, phoneAction{label: i18n.T("分享", "Share"), sub: i18n.T("二维码和链接", "QR code and link"), run: func() { u.provShareOpen(id) }})
 	}

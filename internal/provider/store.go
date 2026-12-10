@@ -291,34 +291,79 @@ func (s *Store) UpdateChanged(ctx context.Context, client *http.Client, id strin
 	if p.Kind != Subscription {
 		return p, false, nil
 	}
-	f, err := fetch(ctx, client, p.Source)
-	if err == nil {
-		err = looksLikeNodes(f.data)
-	}
-	if err == nil && s.Vet != nil {
-		err = s.Vet(id, f.data)
-	}
+	f, err := s.fetchVetted(ctx, client, id, p.Source)
 	if err != nil {
 		s.setFailed(id, time.Now())
 		p, _ = s.update(id, func(p *Provider) { p.Error = err.Error() })
 		return p, false, err
 	}
-	old, rerr := os.ReadFile(s.Path(id))
-	changed := rerr != nil || !bytes.Equal(old, f.data)
-	if changed {
-		tmp := s.Path(id) + ".tmp"
-		if err := os.WriteFile(tmp, f.data, 0o600); err != nil {
-			return p, false, err
-		}
-		if err := robustio.Rename(tmp, s.Path(id)); err != nil {
-			return p, false, err
-		}
+	changed, err := s.replace(id, f.data)
+	if err != nil {
+		return p, false, err
 	}
 	s.setFailed(id, time.Time{})
 	p, err = s.update(id, func(p *Provider) {
 		p.UpdatedAt, p.Usage, p.Site, p.Error = time.Now(), f.usage, f.site, ""
 	})
 	return p, changed, err
+}
+
+// SetSource points subscription id at another address. What the new one
+// downloads is checked as an update is; only if it will do does it replace
+// the content, and the address, usage and site with it. The id, name,
+// hidden nodes and every other setting stay, so what refers to the
+// subscription by id still does. If the new address won't do, nothing
+// changes: the old address and content go on being used.
+func (s *Store) SetSource(ctx context.Context, client *http.Client, id, src string) (Provider, error) {
+	p, ok := s.Get(id)
+	if !ok {
+		return p, fmt.Errorf(i18n.T("没有这个 Provider: %s", "No such Provider: %s"), id)
+	}
+	if p.Kind != Subscription {
+		return p, errors.New(i18n.T("只有订阅可以修改链接", "Only a subscription's link can be changed"))
+	}
+	t := Unwrap(strings.TrimSpace(src))
+	if kind, err := Detect(t); err != nil || kind != Subscription {
+		return p, errors.New(i18n.T("请输入订阅链接（http:// 或 https://）", "Enter a subscription link (http:// or https://)"))
+	}
+	f, err := s.fetchVetted(ctx, client, id, t)
+	if err != nil {
+		return p, err
+	}
+	if _, err := s.replace(id, f.data); err != nil {
+		return p, err
+	}
+	s.setFailed(id, time.Time{})
+	return s.update(id, func(p *Provider) {
+		p.Source, p.UpdatedAt, p.Usage, p.Site, p.Error = t, time.Now(), f.usage, f.site, ""
+	})
+}
+
+// fetchVetted downloads src for provider id and checks that it is nodes,
+// and that Vet takes it.
+func (s *Store) fetchVetted(ctx context.Context, client *http.Client, id, src string) (fetched, error) {
+	f, err := fetch(ctx, client, src)
+	if err == nil {
+		err = looksLikeNodes(f.data)
+	}
+	if err == nil && s.Vet != nil {
+		err = s.Vet(id, f.data)
+	}
+	return f, err
+}
+
+// replace makes data provider id's content, written beside the old file
+// and swapped in; it reports whether the content changed.
+func (s *Store) replace(id string, data []byte) (bool, error) {
+	old, rerr := os.ReadFile(s.Path(id))
+	if rerr == nil && bytes.Equal(old, data) {
+		return false, nil
+	}
+	tmp := s.Path(id) + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return false, err
+	}
+	return true, robustio.Rename(tmp, s.Path(id))
 }
 
 // setFailed notes that id's update failed at t, or with the zero time that
