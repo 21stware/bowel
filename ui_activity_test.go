@@ -433,6 +433,54 @@ func TestActivityDetail(t *testing.T) {
 	noUntracked(t, tt)
 }
 
+// TestActivityDetailExitIP: a connection's 出口 says the IP it leaves by,
+// the one the home shows, with its network; a node not measured yet
+// says its IP is unknown. The phone's sheet reads the same.
+func TestActivityDetailExitIP(t *testing.T) {
+	u := actUI(t)
+	u.editSnap(func(s *Snapshot) {
+		for i := range s.Nodes {
+			if s.Nodes[i].Display == "洛杉矶 VPS" {
+				s.Nodes[i].Where.IP, s.Nodes[i].Where.ASN, s.Nodes[i].Where.Org = "203.0.113.7", 13335, "Cloudflare, Inc."
+			}
+			if s.Nodes[i].Display == "新加坡 01" {
+				s.Nodes[i].Where.IP = ""
+			}
+		}
+	})
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+	if err := tt.Click("api.anthropic.com:443"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if !hasTextPart(tt, "203.0.113.7 · AS13335 Cloudflare, Inc.") {
+		t.Errorf("detail lacks the exit IP: %q", tt.Texts())
+	}
+	shot(t, tt, "activity-open-exit-ip")
+	u.act.open.Set("c01")
+	tt.Frame()
+	tt.Advance(time.Second)
+	if !hasTextPart(tt, "新加坡 · Shadowsocks · IP 未知") {
+		t.Errorf("detail of a node with no IP lacks IP 未知: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+
+	// The phone's sheet.
+	u.act.open.Set("")
+	ph := ui.NewTester(u.view, 360, 780)
+	actPhoneSettle(ph)
+	if err := ph.Click("api.anthropic.com:443"); err != nil {
+		t.Fatal(err)
+	}
+	actPhoneSettle(ph)
+	if !u.act.connSheet.Peek() || !hasTextPart(ph, "203.0.113.7 · AS13335 Cloudflare, Inc.") {
+		t.Errorf("phone sheet lacks the exit IP: %q", ph.Texts())
+	}
+	shot(t, ph, "activity-phone-sheet-exit-ip")
+	noUntracked(t, ph)
+}
+
 func TestActivityClose(t *testing.T) {
 	u := actUI(t)
 	tt := ui.NewTester(u.view, 1060, 760)

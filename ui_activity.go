@@ -1052,7 +1052,11 @@ func connExit(nodes []NodeView, cn Conn) string {
 	}
 	for _, n := range nodes {
 		if n.Display == cn.Node || n.Name == cn.Node {
-			return placeName(n) + " · " + n.Type
+			exit := placeName(n) + " · " + n.Type
+			if net := exitNet(n.Where); net != "" {
+				return exit + " · " + net
+			}
+			return exit + " · " + i18n.T("IP 未知", "IP unknown")
 		}
 	}
 	return cn.Node
