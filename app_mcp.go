@@ -791,6 +791,9 @@ func (a *App) mcpServer() *mcp.Server {
 					out := map[string]any{"host": host, "site": routes.Site(host), "sure": sure, "userRule": mine}
 					if sure {
 						out["route"], out["rule"] = id, rule
+					} else if id != "" {
+						out["route"], out["rule"] = id, rule
+						out["note"] = fmt.Sprintf("A rule of addresses before %s looks the name up (resolve): if the address it gets is in that rule, that rule takes it; else route %s.", rule, id)
 					} else {
 						out["note"] = "No user rule or built-in domain rule matches; GeoSite/GeoIP data decides, else the default route."
 					}

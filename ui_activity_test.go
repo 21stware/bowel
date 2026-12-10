@@ -107,6 +107,26 @@ func actData() *UI {
 	return u
 }
 
+// A rule of addresses that resolves, above the rule that takes the name,
+// may take it first: the tester says it depends on the lookup.
+func TestActivityResolveBefore(t *testing.T) {
+	u := actUI(t)
+	u.routes.test.Set("www.example.com")
+	u.editSnap(func(s *Snapshot) {
+		s.Mode = "rule"
+		s.Settings.Rules = []routes.UserRule{
+			{Kind: routes.KindIP, Value: "93.184.0.0/16", Route: "ai", Resolve: true},
+			{Kind: routes.KindSuffix, Value: "example.com", Route: "direct"},
+		}
+	})
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Frame()
+	tt.Advance(time.Second)
+	if !tt.HasText("取决于解析结果") {
+		t.Error("a resolving rule above: missing 取决于解析结果")
+	}
+}
+
 func TestActivityUnmatchedAddress(t *testing.T) {
 	u := actUI(t)
 	u.routes.test.Set("aaaaa.com")
