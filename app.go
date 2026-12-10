@@ -158,6 +158,14 @@ type App struct {
 	emitQueued  bool
 	win         *mygo.Window
 	ui          *UI
+	// released is whether the light mode let the interface go
+	// (app_light.go), so that there is no window: showWindow builds it
+	// again. Guarded by mu, as win is.
+	released bool
+	// winHiddenAt is when the window last went out of sight, in Unix
+	// nanoseconds, 0 while it shows: the light mode waits that much
+	// before letting the interface go.
+	winHiddenAt atomic.Int64
 
 	// picks are what the scheduled download tests chose, by route id, and
 	// downloadTried when each was last started; downloading, that some are
@@ -430,7 +438,8 @@ func (a *App) start() {
 	a.loginNeedsAdmin = loginNeedsAdmin()
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
-	a.openWindow()
+	a.openWindow(a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin())
+	startSkinDev()
 	if desktopServices() { // a phone has no tray: mygo would only log that it can't
 		a.setupTray()
 	}
@@ -459,7 +468,10 @@ func (a *App) start() {
 	a.startNearby()
 }
 
-func (a *App) openWindow() {
+// openWindow makes the interface and its main window, shown or hidden, and
+// returns the window. The light mode makes it again this way after letting
+// it go (app_light.go). On the main thread.
+func (a *App) openWindow(hidden bool) *mygo.Window {
 	u := newUI(a)
 	// Before the window, so that its first frame already knows what there
 	// is: nothing to list opens on the first-run screen.
@@ -479,16 +491,17 @@ func (a *App) openWindow() {
 		BackgroundColor: "light-dark(#f6f4ef, #171615)",
 		Content:         ui.View(u.view),
 		// Opened at login, Moho can stay in the menu bar.
-		Hidden: a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin(),
+		Hidden: hidden,
 	})
 	u.win = win
 	skinsUI.Store(u)
-	startSkinDev()
 	// Files dropped on the window: a .bowel backup (with its password, if it
 	// has one) or a Clash config / node list.
 	win.OnFileDrop(func(e *mygo.FileDropEvent) { u.dropFiles(e.Paths) })
 	a.mu.Lock()
 	a.ui = u
+	a.win = win
+	a.released = false
 	a.mu.Unlock()
 	win.OnClose(func(e *mygo.CloseEvent) {
 		a.mu.Lock()
@@ -501,17 +514,28 @@ func (a *App) openWindow() {
 	})
 	// The Dock icon is there while a window is: hidden, Moho lives in
 	// the menu bar alone.
-	win.OnShow(func() { a.winShown.Store(true); a.cancelTrayTrim(); a.mon.Wake(); a.syncDock() })
-	win.OnHide(func() { a.winShown.Store(false); a.armTrayTrim(); a.syncDock() })
-	startHidden := a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin()
-	a.winShown.Store(!startHidden)
-	a.mu.Lock()
-	a.win = win
-	a.mu.Unlock()
-	if startHidden {
+	win.OnShow(func() {
+		a.winShown.Store(true)
+		a.winHiddenAt.Store(0)
+		a.cancelTrayTrim()
+		a.mon.Wake()
+		a.syncDock()
+	})
+	win.OnHide(func() {
+		a.winShown.Store(false)
+		a.winHiddenAt.Store(time.Now().UnixNano())
+		a.armTrayTrim()
+		a.syncDock()
+	})
+	// Destroyed, as the light mode does, rather than hidden.
+	win.OnClosed(a.syncDock)
+	a.winShown.Store(!hidden)
+	if hidden {
+		a.winHiddenAt.Store(time.Now().UnixNano())
 		a.armTrayTrim()
 	}
 	a.syncDock()
+	return win
 }
 
 // trayTrimAfter is how long all desktop windows stay hidden in the tray
@@ -604,10 +628,10 @@ type promptWindow interface {
 	NativeHandle() uintptr
 }
 
+// showWindow brings the main window up, making the interface and the window
+// again first if the light mode let them go. On the main thread.
 func (a *App) showWindow() {
-	a.mu.Lock()
-	win := a.win
-	a.mu.Unlock()
+	win := a.ensureMainWindow(true)
 	var w promptWindow
 	if win != nil {
 		w = win
@@ -619,6 +643,38 @@ func (a *App) showWindow() {
 			mygo.App.Dock.Show()
 		}
 	}, mygo.App.Focus)
+}
+
+// ensureMainWindow returns the main window, making the interface and the
+// window again if the light mode let them go: hidden, when the caller only
+// needs the interface (a settings window), else shown. nil for a run with
+// no window (the daemon), or one that never had it. On the main thread.
+func (a *App) ensureMainWindow(show bool) *mygo.Window {
+	a.mu.Lock()
+	win, released := a.win, a.released
+	a.mu.Unlock()
+	if win != nil && !win.IsDestroyed() {
+		return win
+	}
+	if a.headless || !released || a.leaving || a.isQuitting() {
+		return nil
+	}
+	return makeMainWindow(a, !show)
+}
+
+// ensureUI is ensureMainWindow and the interface it draws.
+func (a *App) ensureUI(show bool) *UI {
+	a.ensureMainWindow(show)
+	return a.uiRef()
+}
+
+// openSettings brings up the settings window, making the interface first if
+// the light mode let it go; the main window stays hidden. On the main
+// thread.
+func (a *App) openSettings() {
+	if u := a.ensureUI(false); u != nil {
+		u.openSettings()
+	}
 }
 
 // showMainWindow is the shared reopen operation. Its app-level hooks are
@@ -721,6 +777,7 @@ func (a *App) loop() {
 			}
 			last = time.Now()
 			a.refresh()
+			a.maybeLightRelease()
 		case <-due.C:
 			a.autoUpdateProviders(time.Now())
 		case <-slow.C:

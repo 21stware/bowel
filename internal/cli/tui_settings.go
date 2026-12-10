@@ -105,6 +105,10 @@ var settingTexts = map[string]settingText{
 		name:  words{"网速分两行显示", "Show the speed on two lines"},
 		about: words{"上传在上、下载在下，在菜单栏里占的宽度更窄", "Upload on top and download below, which takes less room in the menu bar"},
 	},
+	"lightweight": {
+		name:  words{"轻量模式", "Lightweight mode"},
+		about: words{"关闭窗口后释放界面占用的内存，只留托盘和内核；再打开时界面重新载入", "Closing the window frees the interface's memory, keeping only the tray and the core; opening it again loads it anew"},
+	},
 	"vpnOnDemand": {
 		name:  words{"断线后自动接管", "Reconnect automatically"},
 		about: words{"iPhone 和 iPad 上，网络恢复或切换后 VPN 自动重连", "On an iPhone or iPad, the VPN reconnects when the network returns or changes"},

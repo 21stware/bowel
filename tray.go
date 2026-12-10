@@ -364,9 +364,7 @@ func (a *App) trayMenu(s Snapshot) *mygo.Menu {
 		mygo.Separator(),
 		&mygo.MenuItem{Label: i18n.T("打开 Bowel", "Open Bowel"), Accelerator: "CmdOrCtrl+O", Click: func(*mygo.MenuItem, *mygo.Window) { a.showWindow() }},
 		&mygo.MenuItem{Label: i18n.T("设置…", "Settings…"), Accelerator: "CmdOrCtrl+,", Click: func(*mygo.MenuItem, *mygo.Window) {
-			if u := a.uiRef(); u != nil {
-				u.openSettings()
-			}
+			a.openSettings()
 		}},
 		&mygo.MenuItem{Role: mygo.RoleQuit, Label: i18n.T("退出 Bowel", "Quit Bowel")},
 	)

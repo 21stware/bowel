@@ -19,7 +19,7 @@ var machineKeys = []string{
 	"interface", "tunDevice",
 	"devNetOff", "devNetOffScenarios", "devNetExtra",
 	"extController", "extSecret",
-	"mcpPolicy", "tailnet", "toggleShortcut", "skinStill", "nearby",
+	"mcpPolicy", "tailnet", "toggleShortcut", "skinStill", "lightweight", "nearby",
 	"vpnExcluded", "hideFromRecents", "noBootStart", "noNotifySpeed", "vpnOnDemand",
 }
 

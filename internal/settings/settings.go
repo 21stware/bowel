@@ -107,6 +107,12 @@ type Settings struct {
 	// over download, which takes the menu bar less room (#188). Off, they
 	// stand on one.
 	TraySpeedTwoLines bool `json:"traySpeedTwoLines,omitempty"`
+	// Lightweight: closing the window lets the interface go, rather than
+	// keeping it hidden. The window, everything it drew and the memory
+	// they hold are freed, and the tray and the core run on; opening it
+	// again builds it anew (app_light.go). Off, a closed window stays
+	// hidden and keeps its memory, so it comes back at once.
+	Lightweight bool `json:"lightweight"`
 	// ToggleShortcut is the system-wide key that shows the main window, or
 	// hides it when it is in front (#338), as an accelerator such as
 	// "Ctrl+Alt+B" or "Super+Shift+Space". On the Mac ⌘⇧B by default
@@ -418,6 +424,7 @@ func (s *Settings) takeMachine(from Settings) {
 	s.Nearby = from.Nearby
 	s.ToggleShortcut = from.ToggleShortcut // the keyboard's and the system's: ⌘ is Win elsewhere
 	s.SkinStill = from.SkinStill           // what this machine's GPU and the user's patience bear
+	s.Lightweight = from.Lightweight       // what this machine's memory can spare
 	// This phone's apps and its own choices.
 	s.VPNExcluded, s.HideFromRecents, s.NoBootStart = from.VPNExcluded, from.HideFromRecents, from.NoBootStart
 	s.NoNotifySpeed = from.NoNotifySpeed

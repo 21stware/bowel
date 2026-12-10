@@ -27,6 +27,7 @@ Bowel's own preferences; the core doesn't see them.
 | Start hidden | When opened at login, stay in the menu bar without a window | Off |
 | Show network speed in the menu bar | While taken over, the live download and upload rates stand beside the icon. On Windows it is "Show network speed on the tray icon", shown when you hover the icon; on Linux "Show network speed beside the tray icon", which some desktops' panels don't show | Off |
 | Show the speed on two lines | macOS only: upload on top and download below, which takes less room in the menu bar. Needs the setting above | Off |
+| Lightweight mode | Closing the window lets the interface go: its window, what it drew and the memory they held are freed, and only the tray and the core stay. Opening Bowel again builds the interface anew, so the page you were on is not kept. Off, a closed window stays hidden with its memory, so it comes back at once | Off |
 
 ## Inbound
 

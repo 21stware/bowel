@@ -1090,6 +1090,13 @@ func (u *UI) generalSection(p *pal, _ settings.Settings) {
 				func(s *settings.Settings, on bool) { s.TraySpeedTwoLines = on })
 		})
 	}
+	// Only a desktop has a tray to stay in while the interface is gone.
+	if desktopServices() {
+		u.optSwitch(p, "lightweight", i18n.T("轻量模式", "Lightweight mode"),
+			i18n.T("关闭窗口后释放界面占用的内存，只留托盘和内核；再打开时界面重新载入", "Closing the window frees the interface's memory, keeping only the tray and the core; opening it again loads it anew"),
+			func() bool { return u.shownSettings().Lightweight },
+			func(s *settings.Settings, on bool) { s.Lightweight = on })
+	}
 }
 
 // trayHeading names the group of the options for the menu bar's icon, as
