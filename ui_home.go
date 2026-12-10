@@ -736,14 +736,20 @@ func (u *UI) wall(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 		}
 		// Side by side, so that each shape is a strip along an edge, not as
 		// large as the cell: the shapes are rasterized anew as they change.
-		// The line is opaque, so that where the sides meet doesn't darken.
+		// The line is opaque once k >= 0.5, so drawing it as a polyline keeps
+		// it off the shared mask atlas on the GPU.
 		ink := p.sheet.Mix(p.ink, wallInk).Alpha(min(1, 2*k))
 		for i := range 4 {
 			pt.FillPath(&wp.out[i], p.paper.Alpha(k))
 			pt.FillPath(&wp.in[i], p.sheet.Alpha(k))
 		}
+		w := wallWidth * (.5 + .5*k)
 		for i := range 4 {
-			pt.StrokePath(&wp.wall[i], wallWidth*(.5+.5*k), ink)
+			if ink.A == 255 {
+				pt.StrokePolyline(wp.pts[i], w, ink)
+			} else {
+				pt.StrokePath(&wp.wall[i], w, ink)
+			}
 		}
 	})
 }
@@ -754,6 +760,7 @@ type wallPaths struct {
 	key           [5]float32
 	cell          ui.Rect
 	wall, out, in [4]ui.Path
+	pts           [4][][2]float32
 }
 
 // build makes the wall round cell, bending about base: the line; the paper
@@ -767,6 +774,7 @@ func (wp *wallPaths) build(cell, base ui.Rect, swing float32, roll float64) {
 			wp.wall[i].Reset()
 			wp.out[i].Reset()
 			wp.in[i].Reset()
+			wp.pts[i] = wp.pts[i][:0]
 		}
 		return
 	}
@@ -805,6 +813,7 @@ func (wp *wallPaths) build(cell, base ui.Rect, swing float32, roll float64) {
 			w.QuadTo(side[j][0], side[j][1], (side[j][0]+side[j+1][0])/2, (side[j][1]+side[j+1][1])/2)
 		}
 		w.LineTo(side[len(side)-1][0], side[len(side)-1][1])
+		wp.pts[i] = smoothPolyline(side, wp.pts[i][:0])
 		// Outside: between the line, its bulges in, and the outer edge.
 		o := wp.out[i].Reset()
 		o.MoveTo(side[0][0], side[0][1])
@@ -950,9 +959,9 @@ func (u *UI) line(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 				return
 			}
 			cell := ui.Rect{X: r.X + m, Y: r.Y + m, W: r.W - 2*m, H: r.H - 2*m}
-			if cell != lp.cell {
-				lp.cell = cell
-				lp.path.Reset()
+			if cell != lp.cell || lp.rightEdge != !right || lp.bottomEdge != !bottom {
+				lp.cell, lp.rightEdge, lp.bottomEdge = cell, !right, !bottom
+				lp.right, lp.bottom = lp.right[:0], lp.bottom[:0]
 				// The gaps' middles round the cell. A line ends where it meets
 				// the line across it, which bends about the gap too: both lines
 				// pass there, so they join. At the board's border it runs off.
@@ -973,7 +982,7 @@ func (u *UI) line(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 					if bottom {
 						to = off(rx, cell.Y+cell.H+m, true)
 					}
-					wavyLine(&lp.path, rx, from, to, true)
+					lp.right = wavyPolyline(lp.right, rx, from, to, true)
 				}
 				if !bottom {
 					from, to := meet(lx, by), meet(rx, by)
@@ -983,17 +992,28 @@ func (u *UI) line(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 					if right {
 						to = off(cell.X+cell.W+m, by, false)
 					}
-					wavyLine(&lp.path, by, from, to, false)
+					lp.bottom = wavyPolyline(lp.bottom, by, from, to, false)
 				}
 			}
-			pt.StrokePath(&lp.path, 1, col)
+			// Drawn separately as opaque polylines instead of one L-shaped
+			// path spanning W×H, so the GPU draws them directly with zero
+			// mask-atlas allocation and software rasterization keeps thin bounds.
+			if len(lp.right) > 1 {
+				pt.StrokePolyline(lp.right, 1, col)
+			}
+			if len(lp.bottom) > 1 {
+				pt.StrokePolyline(lp.bottom, 1, col)
+			}
 		})
 }
 
 // linePaths are a cell's twisted lines, kept while it stays put.
 type linePaths struct {
-	cell ui.Rect
-	path ui.Path
+	cell       ui.Rect
+	rightEdge  bool
+	bottomEdge bool
+	right      [][2]float32
+	bottom     [][2]float32
 }
 
 // lineBend is how far a twisted line at t along the board's x (or y) bends
@@ -1004,9 +1024,9 @@ func lineBend(t float32) float32 {
 	return lineSwing * float32(.8*math.Sin(u)+.2*math.Sin(u/3+1))
 }
 
-// wavyLine adds to path the twisted line of the gap at gap along the
+// wavyPolyline appends to dst the twisted line of the gap at gap along the
 // board's y (or, down, its x), from a to b: across the board, or down it.
-func wavyLine(path *ui.Path, gap float32, a, b [2]float32, down bool) {
+func wavyPolyline(dst [][2]float32, gap float32, a, b [2]float32, down bool) [][2]float32 {
 	along := func(q [2]float32) float32 {
 		if down {
 			return q[1]
@@ -1019,18 +1039,31 @@ func wavyLine(path *ui.Path, gap float32, a, b [2]float32, down bool) {
 		}
 		return [2]float32{t, gap + lineBend(t)}
 	}
-	pts := [][2]float32{a}
-	step := float32(wallWave) / 8
+	step := float32(wallWave) / 16
 	ta, tb := along(a), along(b)
+	dst = append(dst, a)
 	for t := float32(math.Floor(float64(ta/step))+1) * step; t < tb-step/4; t += step {
-		pts = append(pts, at(t))
+		dst = append(dst, at(t))
 	}
-	pts = append(pts, b)
-	path.MoveTo(pts[0][0], pts[0][1])
+	return append(dst, b)
+}
+
+// smoothPolyline samples the quadratic midpoint spline through pts into dst
+// (two chords per quad) so StrokePolyline matches the smoothed Path curve.
+func smoothPolyline(pts [][2]float32, dst [][2]float32) [][2]float32 {
+	if len(pts) < 2 {
+		return append(dst, pts...)
+	}
+	p0 := pts[0]
+	dst = append(dst, p0)
 	for i := 1; i < len(pts)-1; i++ {
-		path.QuadTo(pts[i][0], pts[i][1], (pts[i][0]+pts[i+1][0])/2, (pts[i][1]+pts[i+1][1])/2)
+		c := pts[i]
+		p2 := [2]float32{(c[0] + pts[i+1][0]) / 2, (c[1] + pts[i+1][1]) / 2}
+		// Midpoint of quadratic Bezier (p0, c, p2) at t=0.5.
+		dst = append(dst, [2]float32{0.25*p0[0] + 0.5*c[0] + 0.25*p2[0], 0.25*p0[1] + 0.5*c[1] + 0.25*p2[1]}, p2)
+		p0 = p2
 	}
-	path.LineTo(b[0], b[1])
+	return append(dst, pts[len(pts)-1])
 }
 
 // viewOf is view v of cell id, at box's size.
