@@ -674,31 +674,30 @@ func (u *UI) provPhoneNodes(p *pal, cur *ui.Memo[ProviderView]) {
 			})
 		})
 	})
-	ui.DynamicOn(func() string { return provTableMsg(cur.Get(), len(tab.rows.Get()), len(tab.shown.Get())) }, func(msg string) {
-		if msg != "" {
-			ui.Text(msg).Style(style.FontSize(14), style.TextColor(p.mute), style.Padding(space3, phoneX))
-		}
-	})
-	nodesCol := ui.Column().Key("nodes")
-	nodesCol.OnHover(func(in bool) { pr.hold.Set(in && len(tab.shown.Peek()) > 0) })
-	nodesCol.Children(func() {
-		ui.For(items, provTableItem.id, func(it provTableItem) {
-			if it.head {
-				ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.provGroupRow(p, it.group, it.key, it.members) })
+	// The page scrolls as a whole (provPhoneDetail): the list is as high as
+	// its rows, and makes a node's only while it shows, or is a screen
+	// from it. 500 nodes made at once stalled the push on Android.
+	listItems := ui.NewMemoFunc(func() []provListRow {
+		return provListRows(cur.Get(), len(tab.rows.Get()), len(tab.shown.Get()), items.Get())
+	}, nil)
+	nodes := ui.List(listItems, func(r provListRow) string { return r.id }, func(r provListRow, _ ui.ListRow) {
+		switch r.kind {
+		case 1:
+			ui.Text(r.msg).Style(style.FontSize(14), style.TextColor(p.mute), style.Padding(space3, phoneX))
+		case 2:
+			ui.Textf(i18n.T("还有 %d 个节点…", "%d more nodes…"), r.more).Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(space2, phoneX))
+		case 3:
+			ui.Textf(i18n.T("慢或不稳：延迟 %d ms 以上，或最近 12 次里失败 3 次以上。取消勾选的节点不再使用：路由组不会选它，订阅更新后仍保持，也不再测速。", "Slow or unsteady: %d ms or more, or 3 failures in the last 12. An unticked node is not in use: route groups don't pick it, it stays so when the subscription updates, and it isn't tested."), provSlowMs).Key("note").
+				Style(style.FontSize(13), style.LineHeight(1.5), style.TextColor(p.mute), style.Padding(space3, phoneX, 0, phoneX))
+		default:
+			if r.it.head {
+				ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.provGroupRow(p, r.it.group, r.it.key, r.it.members) })
 				return
 			}
-			u.provPhoneNode(p, it.r, it.group)
-		})
-	})
-	ui.DynamicOn(func() int { return provTableMore(cur.Get(), len(tab.rows.Get()), len(tab.shown.Get())) }, func(more int) {
-		if more > 0 {
-			ui.Textf(i18n.T("还有 %d 个节点…", "%d more nodes…"), more).Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(space2, phoneX))
+			u.provPhoneNode(p, r.it.r, r.it.group)
 		}
-	})
-	ui.Show(func() bool { return len(tab.rows.Get()) > 0 }, func() {
-		ui.Textf(i18n.T("慢或不稳：延迟 %d ms 以上，或最近 12 次里失败 3 次以上。取消勾选的节点不再使用：路由组不会选它，订阅更新后仍保持，也不再测速。", "Slow or unsteady: %d ms or more, or 3 failures in the last 12. An unticked node is not in use: route groups don't pick it, it stays so when the subscription updates, and it isn't tested."), provSlowMs).Key("note").
-			Style(style.FontSize(13), style.LineHeight(1.5), style.TextColor(p.mute), style.Padding(space3, phoneX, 0, phoneX))
-	})
+	}).MadeWhileShown(func(r provListRow) bool { return r.kind == 0 }).EstimatedRowHeight(phoneRowH).RowStyle(style.Radius(0)).Key("nodes")
+	nodes.OnHover(func(in bool) { pr.hold.Set(in && len(tab.shown.Peek()) > 0) })
 }
 
 // provPhoneNode 是一个节点，桌面表格的一行排成两三行：勾（44 宽，用不用
