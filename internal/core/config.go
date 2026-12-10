@@ -692,9 +692,25 @@ const (
 // templateRouting is the groups and rules of Moho's own route groups.
 func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any, use []string, withNodes func(map[string]any, ...string) map[string]any) ([]any, []string, error) {
 	var groups []any
+	var def routes.Route
+	for _, r := range in.Routes {
+		if r.ID == routes.Default {
+			def = r
+		}
+	}
+	if def.Name == "" {
+		return nil, nil, errors.New(i18n.T("模板里没有默认路由", "The template has no default route"))
+	}
 	for _, r := range in.Routes {
 		if r.OwnExit() {
 			groups = append(groups, map[string]any{"name": routes.Group(r), "type": "select", "proxies": []string{"DIRECT"}})
+		}
+		if r.Follows() {
+			to := routes.Group(def)
+			if def.Direct {
+				to = "DIRECT"
+			}
+			groups = append(groups, map[string]any{"name": routes.Group(r), "type": "select", "proxies": []string{to}})
 		}
 		if !r.NodeGroups() {
 			continue
@@ -816,15 +832,6 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 		top, section := deviceRules(in, held, guard)
 		mine = append(top, mine...)
 		rest = slices.Concat(rest[:devAt], section, rest[devAt:])
-	}
-	var def routes.Route
-	for _, r := range in.Routes {
-		if r.ID == routes.Default {
-			def = r
-		}
-	}
-	if def.Name == "" {
-		return nil, nil, errors.New(i18n.T("模板里没有默认路由", "The template has no default route"))
 	}
 	match := routes.Group(def)
 	if def.Direct {
@@ -1067,6 +1074,7 @@ func exitOf(all []routes.Route, id string, guard bool) (string, bool) {
 		case r.Reject:
 			return "REJECT", true
 		case r.OwnExit(): // DIRECT, by its own group
+		case r.Follows(): // the default route's way, by its own group
 		case r.Direct:
 			return "DIRECT", true
 		}

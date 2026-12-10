@@ -117,6 +117,8 @@ func TestTUIGroups(t *testing.T) {
 	keys(ui, "jj\r")
 	called(`set_route_strategy {"mode":"fixed","route":"ai"}`)
 	keys(ui, "sjjj\r")
+	called(`set_route_strategy {"follow":true,"route":"ai"}`)
+	keys(ui, "sjjjj\r")
 	called(`set_route_strategy {"direct":true,"route":"ai"}`)
 
 	// Moved down, the row going with it; the default route stays last.

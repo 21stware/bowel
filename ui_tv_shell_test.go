@@ -170,13 +170,13 @@ func TestTVShellPickByRemote(t *testing.T) {
 	// Up from the list lands on the way it chooses now, wherever the
 	// arrow would have gone.
 	want := ""
-	for _, t := range policyTypes() {
+	for _, t := range policyTypes(r.ID) {
 		if q := u.policy(r.ID); t[0] == q.Mode && !q.Direct {
 			want = t[1]
 		}
 	}
 	labels := map[string]bool{}
-	for _, t := range policyTypes() {
+	for _, t := range policyTypes(r.ID) {
 		labels[t[1]] = true
 	}
 	up := ""

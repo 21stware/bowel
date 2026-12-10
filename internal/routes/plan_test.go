@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
@@ -947,5 +948,68 @@ func TestRestoreGroup(t *testing.T) {
 	p.DeleteGroup(users, "ai", Default)
 	if !p.RestoreGroup(users, "ai") || !slices.Equal(p.GroupOrder()[:3], []string{Default, Reject, "ai"}) {
 		t.Errorf("ai came back at %q", p.GroupOrder())
+	}
+}
+
+// TestGroupsFollowDefault: a group can leave by whatever the default route
+// uses now, keeping its own strategy for when it stops. It has no node
+// groups of its own, goes direct while the default route does, and stops
+// following when locked or sent direct by itself. The default route, 直连
+// and 拦截 can't follow. A file from before the setting reads as before.
+func TestGroupsFollowDefault(t *testing.T) {
+	var p Plan
+	p.SetStrategy("ai", ModeFixed, "jp")
+	p.ChangePolicy("ai", func(q *Policy) { q.Follow = true })
+	for _, id := range []string{Default, "direct", Reject} { // a hand-edited file
+		p.ChangePolicy(id, func(q *Policy) { q.Follow = true })
+	}
+	route := func(id string) Route {
+		all := Build(p, nil)
+		return all[slices.IndexFunc(all, func(r Route) bool { return r.ID == id })]
+	}
+	if ai := route("ai"); !ai.Follows() || ai.Direct || ai.NodeGroups() || ai.OwnExit() || ai.Policy.Mode != ModeFixed || ai.Policy.Fixed != "jp" {
+		t.Errorf("ai: %+v", ai)
+	}
+	for _, id := range []string{Default, "direct", Reject} {
+		if r := route(id); r.Follows() || CanFollow(id) {
+			t.Errorf("%s follows", id)
+		}
+	}
+	if !route(Default).NodeGroups() {
+		t.Error("the default route lost its node groups")
+	}
+	p.ChangePolicy(Default, func(q *Policy) { q.Direct = true })
+	if ai := route("ai"); !ai.Follows() || !ai.Direct || ai.NodeGroups() {
+		t.Errorf("ai while the default route goes direct: %+v", ai)
+	}
+	p.ChangePolicy(Default, func(q *Policy) { q.Direct = false })
+	p.ChangePolicy("ai", func(q *Policy) { q.Mode, q.DownloadEvery = ModeAuto, 6 })
+	if ai := route("ai"); ai.Policy.ByDownload() {
+		t.Error("a group that follows runs its own download tests")
+	}
+	p.ChangePolicy("ai", func(q *Policy) { q.Direct = true })
+	if ai := route("ai"); ai.Follows() || !ai.OwnExit() {
+		t.Errorf("going direct by itself doesn't win: %+v", ai)
+	}
+	p.ChangePolicy("ai", func(q *Policy) { q.Direct, q.Follow = false, true })
+	if !p.SetLocked("ai", true) || p.Policy("ai").Follow {
+		t.Error("the lock leaves it following")
+	}
+	if ai := route("ai"); ai.Follows() || !ai.NodeGroups() {
+		t.Errorf("ai locked: %+v", ai)
+	}
+	p.ChangePolicy("media", func(q *Policy) { q.Follow = true })
+	if p.PickNode("media", "hk"); p.Policy("media").Follow || p.Policy("media").Fixed != "hk" {
+		t.Errorf("a node picked by hand leaves it following: %+v", p.Policy("media"))
+	}
+	var old Plan
+	if err := json.Unmarshal([]byte(`{"groups":[{"id":"default"},{"id":"ai","policy":{"mode":"fixed","fixed":"jp"}}]}`), &old); err != nil {
+		t.Fatal(err)
+	}
+	if ai := groupOf(t, Build(old, nil), "ai"); ai.Follows() || !ai.NodeGroups() || ai.Policy.Mode != ModeFixed {
+		t.Errorf("an old file: %+v", ai)
+	}
+	if err := p.Check(); err != nil {
+		t.Error(err)
 	}
 }

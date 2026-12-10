@@ -214,7 +214,8 @@ func TestCloseKeepsCoreDown(t *testing.T) {
 // TestStrategyGroups: a real core takes the groups of all three strategies:
 // a range filters 自动 by exact names, even ones with regex characters, an
 // empty range rejects rather than widens, and the backup list keeps its
-// order.
+// order. A group that follows the default route goes by the node that
+// route is on.
 func TestStrategyGroups(t *testing.T) {
 	bin := coreBin(t)
 	dir, err := os.MkdirTemp("", "moho")
@@ -232,9 +233,15 @@ func TestStrategyGroups(t *testing.T) {
 	defer m.Stop()
 	probe, _ := FreePort()
 	tokyo, hk, us := "东京 01"+NodeSep+"aaa", "香港 (IEPL) 02"+NodeSep+"aaa", "美国 03"+NodeSep+"aaa"
+	all := routes.Template()
+	for i := range all {
+		if all[i].ID == "media" {
+			all[i].Policy.Follow = true
+		}
+	}
 	in := Input{
 		Providers: []ProviderRef{{ID: "aaa", Path: filepath.Join(dir, "a.txt")}},
-		Routes:    routes.Template(), Mode: "rule", MixedPort: mustFree(t), LogLevel: "info",
+		Routes:    all, Mode: "rule", MixedPort: mustFree(t), LogLevel: "info",
 		TestURL: "https://www.gstatic.com/generate_204", ProbePort: probe, Controller: m.ControllerFields(),
 		Scopes: map[string][]string{"ai": {hk, tokyo}, "dev": {}},
 		Orders: map[string][]string{"ai": {us, hk}},
@@ -253,13 +260,17 @@ func TestStrategyGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var ai, dev routes.Route
-	for _, r := range routes.Template() {
+	var ai, dev, media, def routes.Route
+	for _, r := range all {
 		switch r.ID {
 		case "ai":
 			ai = r
 		case "dev":
 			dev = r
+		case "media":
+			media = r
+		case routes.Default:
+			def = r
 		}
 	}
 	auto := px[routes.Auto(ai)].All
@@ -287,6 +298,22 @@ func TestStrategyGroups(t *testing.T) {
 	}
 	if err := c.Select(ctx, routes.Group(ai), us); err != nil {
 		t.Errorf("select a node out of range: %v", err)
+	}
+	if g := px[routes.Group(media)]; !slices.Equal(g.All, []string{routes.Group(def)}) || px[routes.Auto(media)].Name != "" {
+		t.Errorf("following group = %+v, auto %+v", g, px[routes.Auto(media)])
+	}
+	if err := c.Select(ctx, routes.Group(def), tokyo); err != nil {
+		t.Fatalf("select a node for the default route: %v", err)
+	}
+	if px, err = c.Proxies(ctx); err != nil {
+		t.Fatal(err)
+	}
+	name := routes.Group(media)
+	for i := 0; i < 8 && px[name].Now != ""; i++ {
+		name = px[name].Now
+	}
+	if name != tokyo {
+		t.Errorf("the following group goes by %q, want %q", name, tokyo)
 	}
 }
 

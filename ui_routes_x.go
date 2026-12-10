@@ -902,38 +902,57 @@ func (u *UI) lockPill(p *pal, rid string) {
 	})
 }
 
-// policyTypes are the strategies a group with an exit of its own can take,
-// as one choice: the node strategies, then no node at all. Refusing is not
-// among them: only 拦截 refuses, and it has no choice.
-func policyTypes() [][2]string {
-	return [][2]string{
+// policyTypes are the strategies group rid can take, as one choice: the
+// node strategies, the default route's way (but for the default route
+// itself), then no node at all. Refusing is not among them: only 拦截
+// refuses, and it has no choice.
+func policyTypes(rid string) [][2]string {
+	out := [][2]string{
 		{routes.ModeAuto, i18n.T("自动最快", "Fastest")},
 		{routes.ModeFixed, i18n.T("选定节点", "Chosen node")},
 		{routes.ModeOrder, i18n.T("顺序选择", "In order")},
-		{"direct", i18n.T("直接连接", "Direct")},
 	}
+	if routes.CanFollow(rid) {
+		out = append(out, [2]string{"follow", followWord()})
+	}
+	return append(out, [2]string{"direct", i18n.T("直接连接", "Direct")})
+}
+
+// policyType is group rid's choice among policyTypes. Read in a binding,
+// it follows the group's policy and its lock.
+func (u *UI) policyType(rid string) string {
+	q := u.policy(rid)
+	switch {
+	case q.Direct:
+		return "direct"
+	case u.following(rid):
+		return "follow"
+	}
+	return q.Mode
+}
+
+// following says whether group rid leaves by the default route's way now
+// (routes.Route.Follows), as the settings shown say.
+func (u *UI) following(rid string) bool {
+	q := u.policy(rid)
+	return q.Follow && !q.Direct && routes.CanFollow(rid) && !u.shownSettings().Routing.Locked(rid)
 }
 
 // policySeg chooses group rid's strategy, direct among them; it follows
 // the group's policy and its lock.
 func (u *UI) policySeg(p *pal, rid string) {
-	cur := func() string {
-		q := u.policy(rid)
-		if q.Direct {
-			return "direct"
-		}
-		return q.Mode
-	}
+	cur := func() string { return u.policyType(rid) }
 	locked := func() bool { return u.shownSettings().Routing.Locked(rid) }
 	segTrack(ui.Row().Key("policy"), p, controlH).Style(style.Shrink(1)).Children(func() {
-		for _, t := range policyTypes() {
+		for _, t := range policyTypes(rid) {
 			key, label := t[0], t[1]
 			on := func() bool { return cur() == key }
 			b := ui.ButtonBase().Key(key).Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Label(label)
 			word := segItem(b, p, on)
 			b.Style(style.Padding(0, 4))
-			// A locked group never goes direct: its lock comes off first.
-			if key == "direct" {
+			// A locked group never goes direct or follows: its lock comes
+			// off first.
+			if key == "direct" || key == "follow" {
 				b.Disabled(func() bool { return locked() && !on() }).Tooltip(func() string {
 					if locked() && !on() {
 						return i18n.T("已锁定出口，先关掉出口锁定", "The exit is locked; turn the lock off first")
@@ -949,15 +968,21 @@ func (u *UI) policySeg(p *pal, rid string) {
 }
 
 // setPolicyType gives group rid the strategy key: a node strategy, which
-// brings a direct group back to a node, or "direct".
+// brings a group that goes direct or follows back to its own node,
+// "follow" or "direct".
 func (u *UI) setPolicyType(rid, key string) {
 	q := u.policyNow(rid)
+	follows := ui.Untrack(func() bool { return u.following(rid) })
 	switch {
 	case key == "direct":
 		if !q.Direct {
 			u.setExitDirect(rid, true)
 		}
-	case !q.Direct:
+	case key == "follow":
+		if !follows {
+			u.setFollow(rid)
+		}
+	case !q.Direct && !follows:
 		u.setStrategy(rid, key)
 	case q.Mode == key: // back to the node strategy it kept
 		u.setExitDirect(rid, false)
@@ -968,7 +993,7 @@ func (u *UI) setPolicyType(rid, key string) {
 			u.undraftMode(rid) // another strategy than the one its draft switches to
 		}
 		u.changeRouting(func(s *settings.Settings) {
-			s.Routing.ChangePolicy(rid, func(q *routes.Policy) { q.Direct = false })
+			s.Routing.ChangePolicy(rid, func(q *routes.Policy) { q.Direct, q.Follow = false, false })
 			s.Routing.SetStrategy(rid, key, cur)
 		}, func() { u.app.closeRoute(rid) })
 	}
@@ -1003,7 +1028,8 @@ func (u *UI) groupPolicyTab(p *pal, r RouteView, w float32) {
 		})
 		return
 	}
-	direct := func() bool { return u.policy(rid).Direct }
+	// Going direct or the default route's way, the group chooses no node.
+	direct := func() bool { return u.policy(rid).Direct || u.following(rid) }
 	lead := func() {
 		// The strategy, then (going by a node) its filters right under it:
 		// one group, space2 apart.
@@ -1011,6 +1037,9 @@ func (u *UI) groupPolicyTab(p *pal, r RouteView, w float32) {
 			u.policySeg(p, rid)
 			ui.Show(direct, func() {
 				text := func() string {
+					if u.following(rid) {
+						return i18n.T("这个路由组的流量和「其他流量」走同一个出口：那边换节点或改成直接连接，这里跟着变。节点策略会保留，切回后和原来一样。", "This group's traffic goes the way Other goes: when Other changes node or goes direct, so does this. Its node strategy is kept, and is as it was once you switch back.")
+					}
 					t := i18n.T("没命中规则的网站会用本机网络访问。当前网络打不开的网站，需要加规则送到走节点的路由组。", "Sites no rule matches use this machine's network. A site that won't open on it needs a rule sending it to a route group with a node.")
 					if rid != routes.Default {
 						t = i18n.T("这个路由组的流量用本机网络访问，不经过节点。节点策略会保留，切回「走节点」后和原来一样。", "This group's traffic uses this machine's network, with no node. Its node strategy is kept, and is as it was once you switch back to a node.")

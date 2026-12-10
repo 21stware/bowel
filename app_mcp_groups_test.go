@@ -399,6 +399,43 @@ func TestRouteGroupsNodeScope(t *testing.T) {
 	}
 }
 
+// TestRouteGroupsFollowDefault: a group can leave by whatever the default
+// route uses now, from an agent and from the command line; the default
+// route itself and a locked group can't, and its strategy stays.
+func TestRouteGroupsFollowDefault(t *testing.T) {
+	a, _, run, _, _ := groupsApp(t)
+	setPolicy(t, a, "allow")
+	srv, s := a.mcpServer(), &mcp.Session{}
+	out, err := callTool(t, srv, s, "set_route_strategy", map[string]any{"route": "ai", "follow": true})
+	if err != nil || out["changed"] != true || !plan(a).Policy("ai").Follow {
+		t.Fatalf("follow: %v %v %+v", out, err, plan(a).Policy("ai"))
+	}
+	if g := out["groups"].([]any)[0].(map[string]any); g["follow"] != true || g["strategy"] == nil {
+		t.Errorf("the group read back: %v", g)
+	}
+	if _, err := callTool(t, srv, s, "set_route_strategy", map[string]any{"route": "default", "follow": true}); err == nil || !strings.Contains(err.Error(), "default route") {
+		t.Errorf("the default route followed itself: %v", err)
+	}
+	if _, err := a.settings.Update(func(st *settings.Settings) { st.Routing.SetLocked("dev", true) }); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := callTool(t, srv, s, "set_route_strategy", map[string]any{"route": "dev", "follow": true}); err == nil || !strings.Contains(err.Error(), "lock") || plan(a).Policy("dev").Follow {
+		t.Errorf("a locked group followed: %v", err)
+	}
+	if code, outText, errOut := run("", "route", "show", "ai"); code != 0 || !strings.Contains(outText, "Same as Other") {
+		t.Errorf("route show ai: %d %q %q", code, outText, errOut)
+	}
+	if code, _, errOut := run("", "route", "follow", "ai", "off"); code != 0 || plan(a).Policy("ai").Follow {
+		t.Errorf("route follow ai off: %d %q %+v", code, errOut, plan(a).Policy("ai"))
+	}
+	if code, _, errOut := run("", "route", "follow", "media", "on"); code != 0 || !plan(a).Policy("media").Follow {
+		t.Errorf("route follow media on: %d %q", code, errOut)
+	}
+	if code, _, errOut := run("", "route", "follow", "media", "maybe"); code != cli.ExitUsage || !strings.Contains(errOut, "on or off") {
+		t.Errorf("route follow maybe: %d %q", code, errOut)
+	}
+}
+
 func plan(a *App) routes.Plan { return a.settings.Get().Routing }
 
 // TestRouteGroupsUnderImportedRouting: while a config's own groups are

@@ -239,14 +239,14 @@ func TestRoutesXTabs(t *testing.T) {
 	}
 }
 
-// TestRoutesXStrategies: the strategies are one choice, 直接连接 among them,
-// which keeps the node strategy to come back to; a locked group can't go
-// direct.
+// TestRoutesXStrategies: the strategies are one choice, 跟随默认 and 直接连接
+// among them, which keep the node strategy to come back to; a locked group
+// can't go direct or follow.
 func TestRoutesXStrategies(t *testing.T) {
 	u, tt := routesXFixture(t, "ai")
 	pol := func() routes.Policy { return u.policy("ai") } // the first 顺序选择 is its draft's
 	// click presses one of the strategies: the list's 直连 row says 直接连接
-	// too, so 直接连接 is found as the one after 顺序选择.
+	// too, so 跟随默认 and 直接连接 are found as the ones after 顺序选择.
 	click := func(s string) {
 		t.Helper()
 		auto, ok1 := tt.Find("自动最快")
@@ -256,7 +256,7 @@ func TestRoutesXStrategies(t *testing.T) {
 			t.Fatalf("no strategies: %q", tt.Texts())
 		}
 		step := (fixed.X + fixed.W/2) - (auto.X + auto.W/2)
-		x := map[string]float32{"自动最快": auto.X + auto.W/2, "选定节点": fixed.X + fixed.W/2, "顺序选择": order.X + order.W/2, "直接连接": order.X + order.W/2 + step}[s]
+		x := map[string]float32{"自动最快": auto.X + auto.W/2, "选定节点": fixed.X + fixed.W/2, "顺序选择": order.X + order.W/2, "跟随默认": order.X + order.W/2 + step, "直接连接": order.X + order.W/2 + 2*step}[s]
 		tt.ClickAt(ui.Point{X: x, Y: order.Y + order.H/2})
 		tt.Advance(time.Second)
 	}
@@ -291,13 +291,31 @@ func TestRoutesXStrategies(t *testing.T) {
 	if tt.HasText("拒绝连接") {
 		t.Error("a strategy the backend lacks is offered")
 	}
+	click("跟随默认")
+	if q := pol(); !q.Follow || q.Direct || q.Mode != routes.ModeAuto {
+		t.Errorf("跟随默认: %+v", q)
+	}
+	if tt.HasText("测速") || !hasTextPart(tt, "走同一个出口") {
+		t.Errorf("a following group still shows its nodes: %q", tt.Texts())
+	}
+	shot(t, tt, "routesx-follow-choice")
+	click("直接连接")
+	if q := pol(); q.Follow || !q.Direct {
+		t.Errorf("直接连接 from 跟随默认: %+v", q)
+	}
+	click("跟随默认")
+	click("自动最快") // back to its own node
+	if q := pol(); q.Follow || q.Direct || q.Mode != routes.ModeAuto {
+		t.Errorf("自动最快 from 跟随默认: %+v", q)
+	}
 
 	u.changeRouting(func(s *settings.Settings) { s.Routing.SetLocked("ai", true) }, nil)
 	tt.Frame()
 	tt.Advance(time.Second)
 	click("直接连接")
-	if pol().Direct {
-		t.Error("a locked group went direct")
+	click("跟随默认")
+	if q := pol(); q.Direct || q.Follow {
+		t.Errorf("a locked group went direct or followed: %+v", q)
 	}
 	if !tt.HasText("已锁定出口") {
 		t.Errorf("the lock isn't said: %q", tt.Texts())

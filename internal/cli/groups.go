@@ -1,7 +1,7 @@
 package cli
 
 // Route groups without the window: `bowel route new`, `move`, `strategy`,
-// `order`, `scope`, `direct`, `sites`, `rename`, `remove` and `show`, and
+// `order`, `scope`, `direct`, `follow`, `sites`, `rename`, `remove` and `show`, and
 // `bowel routing`, which says whose groups are used. Each is a call of a
 // tool of the app's (app_mcp_groups.go), the ones agents call.
 
@@ -29,6 +29,7 @@ type groupView struct {
 	Movable   bool   `json:"movable"`
 	UsesNodes bool   `json:"usesNodes"`
 	Direct    bool   `json:"direct"`
+	Follow    bool   `json:"follow"`
 	Reject    bool   `json:"reject"`
 	Locked    bool   `json:"locked"`
 	Node      string `json:"node"`
@@ -136,6 +137,9 @@ func groupCommands() []*Command {
 		{Name: "direct", Args: i18n.T("<路由> <on|off>", "<route> <on|off>"), Min: 2, Max: 2,
 			Short:    words{"让路由组的流量不经过节点直接连接（节点策略保留），或改回走节点", "Send a route group's traffic out without a node (its strategy is kept), or back through one"},
 			Examples: []string{"bowel route direct dev on", "bowel route direct dev off"}, Run: runRouteDirect},
+		{Name: "follow", Args: i18n.T("<路由> <on|off>", "<route> <on|off>"), Min: 2, Max: 2,
+			Short:    words{"让路由组跟随默认路由当前的出口（节点策略保留），或改回用自己的", "Send a route group's traffic out the way the default route goes now (its strategy is kept), or back by its own"},
+			Examples: []string{"bowel route follow media on", "bowel route follow media off"}, Run: runRouteFollow},
 		{Name: "sites", Aliases: []string{"targets"}, Args: i18n.T("<路由> [地址...]", "<route> [url...]"), Min: 1, Max: -1,
 			Flags:    []Flag{{Name: "reset", Kind: "bool", Help: words{"恢复默认的测速站点", "Put the default test sites back"}}},
 			Short:    words{"查看或设置测速站点：第一个是主目标，延迟和自动选择都按它", "Show or set the test sites: the first is the main one, which delays and auto go by"},
@@ -242,6 +246,9 @@ func strategyText(g groupView) cell {
 		if q.By == "download" {
 			text += " · " + fmt.Sprintf(i18n.T("按下载速度，每 %d 小时", "by download speed, every %d h"), q.DownloadEvery)
 		}
+	}
+	if g.Follow {
+		return cell{i18n.T("跟随默认", "Same as Other") + " (" + i18n.T("保留：", "kept: ") + text + ")", gray}
 	}
 	if g.Direct {
 		return cell{i18n.T("直接连接", "Direct") + " (" + i18n.T("保留：", "kept: ") + text + ")", gray}
@@ -581,6 +588,14 @@ func runRouteDirect(c *Ctx) error {
 		return usagef(c.path, i18n.T("只能是 on 或 off，不是 %s", "It is on or off, not %s"), on)
 	}
 	return c.setStrategy(map[string]any{"route": c.args[0], "direct": on == "on"})
+}
+
+func runRouteFollow(c *Ctx) error {
+	on := c.args[1]
+	if on != "on" && on != "off" {
+		return usagef(c.path, i18n.T("只能是 on 或 off，不是 %s", "It is on or off, not %s"), on)
+	}
+	return c.setStrategy(map[string]any{"route": c.args[0], "follow": on == "on"})
 }
 
 func runRouteSites(c *Ctx) error {
