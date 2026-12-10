@@ -169,6 +169,9 @@ type App struct {
 	// winShown is whether the main window is shown, kept from its events
 	// for goroutines that may not wait on the main thread to ask.
 	winShown atomic.Bool
+	// showGen counts calls to showWindow, so a prompt does not hide a
+	// window the user brought back while it waited for an answer.
+	showGen atomic.Uint64
 	// away is whether a phone's app is in the background (app_android.go):
 	// its frames stop there, and so do the polls only the window needs,
 	// while the VPN keeps the process running. Never set on desktops.
@@ -526,20 +529,45 @@ func (a *App) syncDock() {
 	}
 }
 
+// promptWindow is the part of the main window showing and tunPrompt need.
+// Tests use a fake so they need no native window or running MyGo loop.
+type promptWindow interface {
+	Show()
+	Focus()
+	Hide()
+	IsVisible() bool
+	IsMinimized() bool
+	FlashFrame(bool)
+	NativeHandle() uintptr
+}
+
 func (a *App) showWindow() {
 	a.mu.Lock()
 	win := a.win
 	a.mu.Unlock()
-	// Back in the Dock before the window shows, so it comes to the front
-	// with the menu bar.
-	if runtime.GOOS == "darwin" {
-		mygo.App.Dock.Show()
+	var w promptWindow
+	if win != nil {
+		w = win
 	}
+	a.showMainWindow(w, func() {
+		// Back in the Dock before the window shows, so it comes to the
+		// front with the menu bar.
+		if runtime.GOOS == "darwin" {
+			mygo.App.Dock.Show()
+		}
+	}, mygo.App.Focus)
+}
+
+// showMainWindow is the shared reopen operation. Its app-level hooks are
+// parameters so tests can use a fake window without a running MyGo loop.
+func (a *App) showMainWindow(win promptWindow, dock, focus func()) {
+	a.showGen.Add(1)
+	dock()
 	if win != nil {
 		win.Show()
 		win.Focus()
 	}
-	mygo.App.Focus()
+	focus()
 }
 
 // onSecondInstance runs when bowel is started again while it runs: the
