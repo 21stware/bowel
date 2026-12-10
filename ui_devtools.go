@@ -213,11 +213,21 @@ func (k *toolChecks) get(id string) (running bool, done toolCheck, ok bool) {
 func (k *toolChecks) clear() { k.done.Set(map[string]toolCheck{}) }
 
 // The app's side of a preview, a write and a test; tests put their own.
+// They are set in init rather than with their declarations: the app's
+// commitTool leads back to the window (a refresh redraws the tray, whose
+// menu opens it), and a function value declared with its body there would
+// close that chain into an initialization cycle of the package.
 var (
-	planTool   = func(u *UI, id, kind string) (devtools.Change, error) { return u.app.planTool(id, kind) }
-	commitTool = func(u *UI, c devtools.Change) error { return u.app.commitTool(c) }
-	testTool   = func(u *UI, id string) devtools.Check { return u.app.testTool(id) }
+	planTool   func(u *UI, id, kind string) (devtools.Change, error)
+	commitTool func(u *UI, c devtools.Change) error
+	testTool   func(u *UI, id string) devtools.Check
 )
+
+func init() {
+	planTool = func(u *UI, id, kind string) (devtools.Change, error) { return u.app.planTool(id, kind) }
+	commitTool = func(u *UI, c devtools.Change) error { return u.app.commitTool(c) }
+	testTool = func(u *UI, id string) devtools.Check { return u.app.testTool(id) }
+}
 
 // toolsSection is the section of the expanded 模式 cell: a head with what
 // is missing and what can be done to all, then a tool to a row.

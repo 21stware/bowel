@@ -49,11 +49,18 @@ func attachTun(bin string, pid int) core.Process {
 // So the window comes forward to own it, flashes where it cannot take the
 // front, and says what it waits for (Entry.Asking) until it is answered.
 // A hidden window goes back to the tray afterwards, unless the user showed
-// it again while the prompt waited.
+// it again while the prompt waited. The light mode may have let the
+// interface go: it is made again, hidden, so that the prompt has an owner.
 func (a *App) tunPrompt() (owner uintptr, answered func()) {
 	a.mu.Lock()
-	win := a.win
+	win, released := a.win, a.released
 	a.mu.Unlock()
+	if win == nil && released {
+		// The light mode let the interface go: it is made again, hidden,
+		// so that the prompt has an owner to belong to and to hide again
+		// once it is answered.
+		mygo.RunOnMain(func() { win = a.ensureMainWindow(false) })
+	}
 	var w promptWindow
 	if win != nil {
 		w = win

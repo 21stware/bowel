@@ -258,8 +258,7 @@ func (a *App) nearbySend(ctx context.Context, addr, via string) (nearby.Answer, 
 // nearbyReceive asks the person here about an offer: the window comes up
 // with what it holds, and waits. Taken, it is imported as they chose.
 func (a *App) nearbyReceive(ctx context.Context, o nearby.Offer) (nearby.Answer, error) {
-	u := a.uiRef()
-	if u == nil || a.isQuitting() {
+	if a.isQuitting() {
 		return nearby.Reject, nil
 	}
 	items, _ := a.providers.Snapshot()
@@ -270,8 +269,25 @@ func (a *App) nearbyReceive(ctx context.Context, o nearby.Offer) (nearby.Answer,
 	reply := make(chan nearby.Answer, 1)
 	ask := &nearbyAsk{from: o.From, via: o.Via, sum: sum, mode: configmerge.Compatible, reply: reply}
 	log.Printf("nearby: an offer from %s (%s)", o.From.Name, o.From.Addr)
-	u.nearbyUpdate(func() { u.near.ask.Set(ask) })
-	mygo.RunOnMain(a.showWindow)
+	// The light mode may have let the interface go: it is made again to
+	// ask, as the window comes up.
+	ready := make(chan *UI, 1)
+	mygo.RunOnMain(func() {
+		u := a.ensureUI(true)
+		if u != nil {
+			u.nearbyUpdate(func() { u.near.ask.Set(ask) })
+		}
+		ready <- u
+	})
+	var u *UI
+	select {
+	case u = <-ready:
+	case <-ctx.Done():
+		return nearby.Reject, nil
+	}
+	if u == nil {
+		return nearby.Reject, nil
+	}
 	var ans nearby.Answer
 	select {
 	case ans = <-reply:

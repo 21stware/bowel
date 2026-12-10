@@ -39,7 +39,7 @@ func (a *App) onOpenURL(raw string) {
 	}
 	if id, ok := skinLinkID(raw); ok {
 		log.Println("link: open skin", id)
-		if u := a.uiRef(); u != nil {
+		if u := a.ensureUI(true); u != nil {
 			u.openSkinLink(id) // ui_skin_link.go
 		}
 		return

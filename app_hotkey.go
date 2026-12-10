@@ -112,12 +112,18 @@ func (a *App) startHotkey() {
 }
 
 // toggleWindow is the shortcut's press: the main window comes to the
-// front, or goes away when it is there already. On the main thread.
+// front, or goes away when it is there already. The light mode may have
+// let the window go: pressing it makes the interface anew. On the main
+// thread.
 func (a *App) toggleWindow() {
 	a.mu.Lock()
 	win := a.win
 	a.mu.Unlock()
-	if win == nil || a.isQuitting() {
+	if a.isQuitting() {
+		return
+	}
+	if win == nil || win.IsDestroyed() {
+		a.showWindow()
 		return
 	}
 	if win.IsVisible() && !win.IsMinimized() && win.IsFocused() {
