@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"slices"
 	"testing"
 
 	"github.com/oboo/moho/internal/core"
+	"github.com/oboo/moho/internal/devnet"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 	"gopkg.in/yaml.v3"
@@ -26,6 +28,36 @@ func droidConfig(t *testing.T, allowLan bool, o core.Options, l droidLock) map[s
 		t.Fatal(err)
 	}
 	return cfg
+}
+
+func TestAndroidLANNames(t *testing.T) {
+	a := dnsApp(t, twoServices())
+	osDNS.supported = false // Android sets DNS on the VPN device only.
+	osDNS.dhcp = func(context.Context, string) []string { return []string{"192.168.2.1"} }
+	s := a.settings.Get()
+	env := devnet.Env{}
+	env.LocalDNS = a.localDNS(s, env, true)
+	raw, err := core.BuildConfig(core.Input{
+		Routes: routes.Template(), Mode: "rule", Tun: true, Options: s.Options, Dev: overlayOf(s, env),
+		Finish: func(cfg map[string]any) error { return lockListeners(cfg, droidLock{Pass: "test"}) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		DNS struct {
+			Filter []string            `yaml:"fake-ip-filter"`
+			Policy map[string][]string `yaml:"nameserver-policy"`
+		}
+	}
+	if err := yaml.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	for _, pattern := range []string{"+.local", "+.lan", "+.home", "+.home.arpa", "+.localdomain", "+.intranet", "+.corp"} {
+		if !slices.Contains(cfg.DNS.Filter, pattern) || !slices.Equal(cfg.DNS.Policy[pattern], []string{"192.168.2.1"}) {
+			t.Errorf("%s: filtered=%v servers=%v", pattern, slices.Contains(cfg.DNS.Filter, pattern), cfg.DNS.Policy[pattern])
+		}
+	}
 }
 
 func listenerNamed(cfg map[string]any, name string) map[string]any {

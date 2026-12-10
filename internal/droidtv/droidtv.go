@@ -16,4 +16,7 @@ type Device interface {
 	// 11 and later refuse apps the netlink request Go's net.Interfaces
 	// makes, so ConnectivityManager says.
 	LANAddress() string
+	// DNSServers are the current network’s resolvers, as seen by the app
+	// that the VPN excludes.
+	DNSServers() []string
 }
