@@ -149,8 +149,8 @@ func (t *tui) chooseRestore() {
 	}}
 }
 
-// chooseStrategy opens the list of route r's strategies: the three, and
-// going without a node.
+// chooseStrategy opens the list of route r's strategies: the three,
+// following the default route, and going without a node.
 func (t *tui) chooseStrategy(r route) {
 	g, ok := t.groupOf(r)
 	if !ok {
@@ -160,25 +160,40 @@ func (t *tui) chooseStrategy(r route) {
 		t.say(i18n.T("这条路由不使用节点", "This route uses no node"), true)
 		return
 	}
-	options := append(slices.Clone(strategies), "direct")
+	options := slices.Clone(strategies)
+	if r.ID != "default" { // the default route is what the others follow
+		options = append(options, "follow")
+	}
+	options = append(options, "direct")
 	labels := []string{
 		strategyName("auto") + "  " + i18n.T("范围里最快的节点，不通就换", "the fastest node of its range, moving on when it fails"),
 		strategyName("order") + "  " + i18n.T("按顺序用第一个能用的节点（在选节点里按 o 排）", "the first node that works of a list (o in the node list sets it)"),
 		strategyName("fixed") + "  " + i18n.T("一个节点，不自动切换", "one node, nothing automatic"),
-		i18n.T("直接连接", "Direct") + "  " + i18n.T("不经过节点，节点策略保留", "no node; the strategy is kept"),
 	}
+	if r.ID != "default" {
+		labels = append(labels, i18n.T("跟随默认", "Same as Other")+"  "+i18n.T("和其他流量走同一个出口，节点策略保留", "the way Other goes now; the strategy is kept"))
+	}
+	labels = append(labels, i18n.T("直接连接", "Direct")+"  "+i18n.T("不经过节点，节点策略保留", "no node; the strategy is kept"))
 	cur := slices.Index(options, g.Strategy.Mode)
-	if g.Direct {
+	switch {
+	case g.Follow:
+		cur = slices.Index(options, "follow")
+	case g.Direct:
 		cur = len(options) - 1
 	}
 	t.choose = &chooser{title: fmt.Sprintf(i18n.T("%s的节点策略", "%s's strategy"), g.Name), options: options, labels: labels, current: cur, sel: max(cur, 0), done: func(o string) {
 		args := map[string]any{"route": r.ID}
 		word := strategyName(o)
-		if o == "direct" {
+		switch o {
+		case "direct":
 			args["direct"], word = true, i18n.T("直接连接", "Direct")
-		} else {
+		case "follow":
+			args["follow"], word = true, i18n.T("跟随默认", "Same as Other")
+		default:
 			args["mode"] = o
-			if g.Direct {
+			if g.Follow {
+				args["follow"] = false
+			} else if g.Direct {
 				args["direct"] = false
 			}
 		}

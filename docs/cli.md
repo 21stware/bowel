@@ -36,6 +36,7 @@ bowel route scope Netflix --regions JP,SG --providers a1b2c3 --except   # the fa
 bowel route strategy Netflix --by download --every 12   # choose by download speed, tested every 6, 12 or 24 hours
 bowel route sites Netflix https://www.netflix.com fast.com   # test sites, the main one first; --reset for the defaults
 bowel route direct Netflix on                     # out without a node; the strategy is kept for when it's off
+bowel route follow Netflix on                     # out the way Other goes now; the strategy is kept for when it's off
 bowel route rename Netflix Video
 bowel route remove Video --to media               # its services and rules go to media (default unless given)
 bowel route restore media                         # bring back a deleted built-in group; with no name, list them

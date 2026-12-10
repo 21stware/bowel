@@ -545,28 +545,23 @@ func (u *UI) heroNodeButtons(p *pal, rid string) {
 			if u.snap.Get().Imported != nil || !routes.ChoosesExit(rid) {
 				return strategy{} // the config's own kind is its strategy
 			}
-			q := u.policy(rid)
-			cur := q.Mode
-			if q.Direct {
-				cur = "direct"
-			}
-			return strategy{true, cur, u.shownSettings().Routing.Locked(rid)}
+			return strategy{true, u.policyType(rid), u.shownSettings().Routing.Locked(rid)}
 		}, func(st strategy) {
 			if !st.shown {
 				return
 			}
 			label := st.cur
-			for _, t := range policyTypes() {
+			for _, t := range policyTypes(rid) {
 				if t[0] == st.cur {
 					label = t[1]
 				}
 			}
 			b := btnChevron(p, label, false).Key("hero-policy").Style(style.NoShrink(true)).Label(i18n.T("节点策略", "Node strategy")).Tooltip(i18n.T("节点策略", "Node strategy"))
 			b.Menu(func(m *ui.Menu) {
-				for _, t := range policyTypes() {
+				for _, t := range policyTypes(rid) {
 					key := t[0]
 					it := m.Item(t[1]).Radio(key == st.cur)
-					if key == "direct" && st.locked && key != st.cur {
+					if (key == "direct" || key == "follow") && st.locked && key != st.cur {
 						it.Disabled(true)
 					}
 					it.OnClick(func() {

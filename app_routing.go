@@ -119,7 +119,7 @@ func (a *App) adoptSelections() {
 	}
 	s := a.settings.Get()
 	all := routes.Build(s.Routing, s.Rules)
-	if !slices.ContainsFunc(all, func(r routes.Route) bool { return !r.Direct && s.Routing.Policy(r.ID).Mode == "" }) {
+	if !slices.ContainsFunc(all, func(r routes.Route) bool { return !r.Direct && !r.Follows() && s.Routing.Policy(r.ID).Mode == "" }) {
 		return
 	}
 	var px map[string]mihomo.Proxy
@@ -132,7 +132,7 @@ func (a *App) adoptSelections() {
 	}
 	_, _ = a.settings.Update(func(st *settings.Settings) {
 		for _, r := range all {
-			if r.Direct || st.Routing.Policy(r.ID).Mode != "" {
+			if r.Direct || r.Follows() || st.Routing.Policy(r.ID).Mode != "" {
 				continue
 			}
 			if now := px[routes.Group(r)].Now; now != "" && !routes.Internal(r, now) {

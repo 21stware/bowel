@@ -27,6 +27,11 @@ Click a group on the home page and choose its exit. Its node strategy is one of:
 - **Fastest**: Bowel tests the nodes and uses the one with the lowest delay on the group's main test site. You can narrow the candidates by region, source, and individual node. In the node picker, **Only these** keeps just the picked nodes and **All but these** excludes the picked nodes. Both modes apply the region and source filters. Existing picks still use **Only these**. **All** clears the node picks and resets the node filter to **Only these**.
 - **Fallback**: the nodes in the order you set, the first that works.
 
+Two more choices use none of the group's own nodes. Its node strategy is kept and comes back when you switch back:
+
+- **Same as Other**: the exit Other uses now. When Other changes node, so does this group; when Other goes direct, so does this group. Other itself doesn't have this choice, and neither does a group whose exit is locked.
+- **Direct**: no node, through this machine's network.
+
 Test all, in the node list, measures every node again.
 
 ## Test sites

@@ -340,11 +340,20 @@ func modeName(mode string) string {
 	return i18n.T("自动最快", "Fastest")
 }
 
-// setExitDirect says whether group rid's traffic goes without a node, and
-// closes its connections, so that the change shows.
+// setExitDirect says whether group rid's traffic goes without a node, or
+// by its own node, and closes its connections, so that the change shows.
+// Either way it stops following the default route.
 func (u *UI) setExitDirect(rid string, on bool) {
 	u.changeRouting(func(s *settings.Settings) {
-		s.Routing.ChangePolicy(rid, func(q *routes.Policy) { q.Direct = on })
+		s.Routing.ChangePolicy(rid, func(q *routes.Policy) { q.Direct, q.Follow = on, false })
+	}, func() { u.app.closeRoute(rid) })
+}
+
+// setFollow sends group rid's traffic the way the default route goes, and
+// closes its connections, so that the change shows.
+func (u *UI) setFollow(rid string) {
+	u.changeRouting(func(s *settings.Settings) {
+		s.Routing.ChangePolicy(rid, func(q *routes.Policy) { q.Direct, q.Follow = false, true })
 	}, func() { u.app.closeRoute(rid) })
 }
 
@@ -685,6 +694,9 @@ func nodeFlag2(n NodeView) string {
 
 // policyWord is a strategy in a few words: 自动最快 · HK.
 func (u *UI) policyWord(r RouteView) string {
+	if u.following(r.ID) {
+		return followWord()
+	}
 	if r.Direct {
 		return noNodeWord(r)
 	}

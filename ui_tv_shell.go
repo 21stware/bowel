@@ -906,16 +906,11 @@ func (u *UI) tvPickerBody(p *pal, rid string) {
 		})
 	})
 	ui.Text(i18n.T("按返回键关闭", "Press back to close")).Style(style.FontSize(tvSmall), tvInk(p, p.faint), style.Margin(2, 0, 0, 0), style.NoShrink(true))
-	cur := func() string {
-		if q := u.policy(rid); !q.Direct {
-			return q.Mode
-		}
-		return "direct"
-	}
+	cur := func() string { return u.policyType(rid) }
 	// Up from the nodes lands on the way chosen now (the radio group's
 	// checked one).
 	ui.Row().Key("tv-ways").Role(ui.RoleRadioGroup).Label(i18n.T("策略", "Strategy")).FocusGroup(ui.Horizontal).Style(style.Gap(8), style.Wrap(true), style.Margin(16, 0, 8, 0), style.NoShrink(true)).Children(func() {
-		for _, t := range policyTypes() {
+		for _, t := range policyTypes(rid) {
 			key, label := t[0], t[1]
 			on := func() bool { return cur() == key }
 			b := ui.ButtonBase().Key("tv-policy:"+key).Style(style.Direction(style.Vertical), style.Height(46), style.Padding(0, 18), style.Radius(23), style.Align(style.Center), style.Justify(style.Center), style.Background(p.card)).Role(ui.RoleRadio).Checked(on).Label(label).OnClick(func() {
@@ -939,8 +934,13 @@ func (u *UI) tvPickerBody(p *pal, rid string) {
 			})
 		}
 	})
-	ui.Show(func() bool { return u.policy(rid).Direct }, func() {
-		ui.Text(i18n.T("这个分组的流量不经过节点。", "This group's traffic goes by no node.")).Style(style.FontSize(tvBody), tvInk(p, p.mute), style.Margin(12, 0, 0, 0))
+	ui.Show(func() bool { return u.policy(rid).Direct || u.following(rid) }, func() {
+		ui.Text(func() string {
+			if u.following(rid) {
+				return i18n.T("这个分组和「其他流量」走同一个出口。", "This group goes the way Other goes.")
+			}
+			return i18n.T("这个分组的流量不经过节点。", "This group's traffic goes by no node.")
+		}).Style(style.FontSize(tvBody), tvInk(p, p.mute), style.Margin(12, 0, 0, 0))
 	}, func() {
 		// Wider than the rows by the focus's room on each side, so that a
 		// row's capsule and its shadow (tvFocusRoom) are not cut at the

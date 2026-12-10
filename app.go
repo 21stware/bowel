@@ -1992,7 +1992,7 @@ func (a *App) route(id string) routes.Route {
 // selectNode pins a route group to node; "" sends it back to the fastest.
 func (a *App) selectNode(routeID, node string) error {
 	r := a.route(routeID)
-	if r.ID == "" || !r.NodeGroups() {
+	if r.ID == "" || !r.NodeGroups() && !r.Follows() { // a node picked stops the following
 		return errors.New(i18n.T("没有这条路由", "No such route"))
 	}
 	if a.importedNow() != nil {
@@ -2221,7 +2221,7 @@ func nodeNow(px map[string]mihomo.Proxy, r routes.Route, cs core.Status) string 
 	if n := currentNode(px, r); n != "" || cs.State == core.Running {
 		return n
 	}
-	if q := r.Policy; q.Mode == routes.ModeFixed && q.Fixed != "" {
+	if q := r.Policy; q.Mode == routes.ModeFixed && q.Fixed != "" && !r.Follows() { // the kept strategy is not in use
 		if _, ok := px[q.Fixed]; ok {
 			return q.Fixed
 		}
@@ -2754,7 +2754,7 @@ func (a *App) rerouteWhere(match func(host, ip, process, path string) bool, keep
 // routeOfGroup maps a mihomo group name (or DIRECT, REJECT) to a route id.
 func (a *App) routeOfGroup(group, rule string) string {
 	for _, r := range a.routes() {
-		if (!r.Direct || r.OwnExit()) && (group == routes.Group(r) || routes.Internal(r, group)) {
+		if (!r.Direct || r.OwnExit() || r.Follows()) && (group == routes.Group(r) || routes.Internal(r, group)) {
 			return r.ID
 		}
 	}
@@ -3262,7 +3262,7 @@ func (a *App) snapshot() Snapshot {
 			rv.Locked, rv.Refused, rv.Unheld = true, guard && held, !held
 		}
 		if !r.Direct {
-			rv.Policy, rv.Auto = r.Policy, r.Policy.Mode == routes.ModeAuto
+			rv.Policy, rv.Auto = r.Policy, r.Policy.Mode == routes.ModeAuto && !r.Follows()
 			rv.Node = a.listedNode(nodeNow(px, r, cs), provNodes)
 			if rv.Node == "DIRECT" {
 				rv.Node = ""
@@ -3284,7 +3284,9 @@ func (a *App) snapshot() Snapshot {
 				}
 				rv.Download = d
 			}
-			rv.Broken = brokenWhy(r.Policy, snap.Nodes, r.ID)
+			if !r.Follows() { // the default route's own says why
+				rv.Broken = brokenWhy(r.Policy, snap.Nodes, r.ID)
+			}
 			if rv.Broken == "" && rv.Locked && noneAlive(snap.Nodes, r.ID) {
 				rv.Broken = "all" // the lock leaves it REJECT where another group would go direct
 			}

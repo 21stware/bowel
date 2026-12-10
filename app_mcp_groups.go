@@ -44,7 +44,11 @@ type groupView struct {
 	UsesNodes bool `json:"usesNodes"`
 	// Direct: its traffic goes out without a node now, by its nature or by
 	// the user's choice (strategy direct), which keeps the strategy.
-	Direct    bool   `json:"direct"`
+	Direct bool `json:"direct"`
+	// Follow: it leaves by whatever the default route uses now (strategy
+	// follow), which keeps the strategy; Direct then says whether that is
+	// going direct.
+	Follow    bool   `json:"follow,omitempty"`
 	Reject    bool   `json:"reject,omitempty"`
 	Locked    bool   `json:"locked,omitempty"`
 	Node      string `json:"node,omitempty"` // the node in use now
@@ -161,7 +165,7 @@ func (a *App) groupViews(only string) []groupView {
 			continue
 		}
 		v := groupView{ID: r.ID, Name: routes.Title(r), Position: i + 1, Builtin: !r.Custom, Fixed: routes.Fixed(r.ID), Movable: routes.Movable(r.ID),
-			UsesNodes: routes.ChoosesExit(r.ID), Direct: r.Direct, Reject: r.Reject, Locked: r.Locked, Services: []string{}}
+			UsesNodes: routes.ChoosesExit(r.ID), Direct: r.Direct, Follow: r.Follows(), Reject: r.Reject, Locked: r.Locked, Services: []string{}}
 		if v.UsesNodes {
 			v.Strategy = a.strategyView(r.Policy)
 			v.Sites = s.TargetsOf(r.ID)
@@ -360,7 +364,7 @@ type strategyArgs struct {
 	ExceptProviders       *bool
 	ExceptNodes           *bool
 	DownloadEvery         *int
-	Direct                *bool
+	Direct, Follow        *bool
 }
 
 // nodesOf are the nodes names name, in their order, each once.
@@ -450,8 +454,11 @@ func (a *App) strategyEdit(r routes.Route, p strategyArgs) (func(*settings.Setti
 		}
 		every = *p.DownloadEvery
 	}
-	if p.Direct != nil && *p.Direct && a.settings.Get().Routing.Locked(r.ID) {
+	if (p.Direct != nil && *p.Direct || p.Follow != nil && *p.Follow) && a.settings.Get().Routing.Locked(r.ID) {
 		return nil, errors.New(i18n.T("已锁定出口，先关掉出口锁定", "The exit is locked; turn the lock off first"))
+	}
+	if p.Follow != nil && *p.Follow && !routes.CanFollow(r.ID) {
+		return nil, errors.New(i18n.T("默认路由不能跟随自己", "The default route can't follow itself"))
 	}
 	cur := ""
 	for _, rv := range a.snapshot().Routes {
@@ -492,8 +499,17 @@ func (a *App) strategyEdit(r routes.Route, p strategyArgs) (func(*settings.Setti
 			if every >= 0 {
 				q.DownloadEvery = every
 			}
+			// Going direct and following are two choices of one list: the
+			// one made last wins.
 			if p.Direct != nil {
 				q.Direct = *p.Direct
+				q.Follow = false
+			}
+			if p.Follow != nil {
+				q.Follow = *p.Follow
+				if q.Follow {
+					q.Direct = false
+				}
 			}
 		})
 		if mode != "" {
@@ -510,6 +526,9 @@ func (a *App) strategyEdit(r routes.Route, p strategyArgs) (func(*settings.Setti
 		return nil
 	}, nil
 }
+
+// followWord is the strategy of a group that follows the default route.
+func followWord() string { return i18n.T("跟随默认", "Same as Other") }
 
 // policyWords say what changes from old to next, a line each.
 func (a *App) policyWords(old, next routes.Policy) []string {
@@ -534,6 +553,9 @@ func (a *App) policyWords(old, next routes.Policy) []string {
 	exit := func(q routes.Policy) string {
 		if q.Direct {
 			return i18n.T("直接连接", "Direct")
+		}
+		if q.Follow {
+			return followWord()
 		}
 		return i18n.T("走节点", "Via a node")
 	}
@@ -867,7 +889,7 @@ func (a *App) routeGroupTools() []mcp.Tool {
 		},
 		{
 			Name: "set_route_strategy", Title: "Set a route group's strategy",
-			Description: "Sets how a route group chooses its node; each mode keeps its settings while another is used. Omitted settings stay as they are, except that supplying nodes without exceptNodes sets exceptNodes to false. mode: auto (the fastest node of its range, moving on when it fails), order (the first node that works of a backup list) or fixed (one node, nothing automatic). node sets the fixed node and, without mode, switches to fixed; order sets the backup list, first preferred, and without mode switches to order; with mode alone, fixed and order start from the node in use. auto's range is regions, providers and nodes at once, each empty for every one: regions are country codes (JP, US), providers ids or names (exceptProviders leaves those out and uses every other, one added later too), nodes the nodes picked by hand. by: delay, or download (every downloadEvery hours the fastest-answering nodes of the range download a test file and the fastest is used until it fails). direct sends the group's traffic out without a node, keeping its strategy for when it is turned off; not while the exit is locked. Nodes are named as list_nodes gives them. Not for direct and reject, which never use a node.",
+			Description: "Sets how a route group chooses its node; each mode keeps its settings while another is used. Omitted settings stay as they are, except that supplying nodes without exceptNodes sets exceptNodes to false. mode: auto (the fastest node of its range, moving on when it fails), order (the first node that works of a backup list) or fixed (one node, nothing automatic). node sets the fixed node and, without mode, switches to fixed; order sets the backup list, first preferred, and without mode switches to order; with mode alone, fixed and order start from the node in use. auto's range is regions, providers and nodes at once, each empty for every one: regions are country codes (JP, US), providers ids or names (exceptProviders leaves those out and uses every other, one added later too), nodes the nodes picked by hand. by: delay, or download (every downloadEvery hours the fastest-answering nodes of the range download a test file and the fastest is used until it fails). direct sends the group's traffic out without a node, keeping its strategy for when it is turned off; not while the exit is locked. follow sends it out by whatever the default route uses now (its node, or direct while it goes direct), also keeping the strategy; not for the default route, nor while the exit is locked. direct and follow turn each other off. Nodes are named as list_nodes gives them. Not for direct and reject, which never use a node.",
 			Input: obj(map[string]any{
 				"route":           routeArg,
 				"mode":            str("The strategy.", routes.Modes...),
@@ -881,6 +903,7 @@ func (a *App) routeGroupTools() []mcp.Tool {
 				"by":              str("How auto chooses.", "delay", "download"),
 				"downloadEvery":   map[string]any{"type": "integer", "enum": routes.DownloadEveries, "description": "Hours between download tests; implies by download."},
 				"direct":          map[string]any{"type": "boolean", "description": "Send the group's traffic out without a node."},
+				"follow":          map[string]any{"type": "boolean", "description": "Send the group's traffic out by whatever the default route uses now."},
 			}, "route"),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 				var p strategyArgs
@@ -901,7 +924,7 @@ func (a *App) routeGroupTools() []mcp.Tool {
 				if err != nil {
 					return nil, err
 				}
-				if changed && p.Direct != nil {
+				if changed && (p.Direct != nil || p.Follow != nil) {
 					a.closeRoute(r.ID) // so that where it leaves now shows
 				}
 				return map[string]any{"changed": changed, "groups": a.groupViews(r.ID)}, nil

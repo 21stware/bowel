@@ -36,6 +36,7 @@ bowel route scope Netflix --regions JP,SG --providers a1b2c3 --except   # 自动
 bowel route strategy Netflix --by download --every 12   # 按下载速度选，每 6、12 或 24 小时测一轮
 bowel route sites Netflix https://www.netflix.com fast.com   # 测速站点，第一个是主目标；--reset 恢复默认
 bowel route direct Netflix on                     # 不经过节点直接连接；节点策略保留，关掉后照旧
+bowel route follow Netflix on                     # 和其他流量走同一个出口；节点策略保留，关掉后照旧
 bowel route rename Netflix Video
 bowel route remove Video --to media               # 它的服务和规则交给 media（不写时交给 default）
 bowel route restore media                         # 恢复删掉的内置路由组；不写名字时列出能恢复的
