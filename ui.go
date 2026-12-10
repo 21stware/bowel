@@ -593,7 +593,7 @@ func (u *UI) view() {
 	u.watch("window")
 	u.showToasts()
 	u.shortcuts()
-	u.escapes()
+	u.escapes(onAndroid)
 	keepAgo()
 	// Made anew with the language too, as the settings window is: most of
 	// its words are made once (the tabs, 设置, 分组策略…).
@@ -727,16 +727,18 @@ func (u *UI) shortcuts() {
 // it puts the window away, as its × does. Declared before the pages,
 // whose steps back come first, and not in the first setup; in a text
 // field it takes the focus out first, as it would lose what was typed.
-func (u *UI) escapes() {
+func (u *UI) escapes(android bool) {
 	c := ui.Current()
 	size := c.Size()
 	ui.DynamicOn(func() string {
 		switch sh := u.shellIn(size); {
 		case sh == "setup":
 		case sh == "phone":
-			// Android's back is Escape: a page pushed goes back first, then
-			// another tab comes back to 代理. On 代理 itself it is not taken,
-			// and the system puts the app in the background.
+			// On Android a pushed page owns Back and its gesture preview.
+			// The shell's Escape shortcut is only a fallback at the tab root.
+			if android && u.phone.router.CanGoBack() {
+				return ""
+			}
 			if u.phoneTakesBack() {
 				return "phone"
 			}

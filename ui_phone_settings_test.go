@@ -61,6 +61,38 @@ func TestPhoneSetupFlow(t *testing.T) {
 	noUntracked(t, tt)
 }
 
+// Android offers Escape to overlays before it offers Back to the router.
+// An Escape shortcut here would also suppress the router's gesture preview.
+func TestAndroidSettingsBackOwnership(t *testing.T) {
+	u := fixtureUI()
+	u.page.Set("settings")
+	tt := ui.NewTester(func() {
+		u.escapes(true)
+		u.window(windowPal(palette()))
+	}, phoneW, phoneH)
+	tt.Advance(time.Second)
+	if err := tt.Click("通用"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if !u.phone.router.CanGoBack() {
+		t.Fatal("general did not open")
+	}
+	tt.Key(0, ui.KeyEscape)
+	if !u.phone.router.CanGoBack() {
+		t.Fatal("shell consumed back before the router")
+	}
+	tt.Key(0, ui.KeyBack)
+	tt.Advance(time.Second)
+	if u.phone.router.CanGoBack() || u.page.Peek() != "settings" {
+		t.Fatal("back did not return to Settings")
+	}
+	tt.Key(0, ui.KeyEscape)
+	if u.page.Peek() != "home" {
+		t.Fatal("back at the tab root did not return to Control")
+	}
+}
+
 // The 设置 tab is a list of pages; a row pushes its page, whose switches
 // are rows a finger can press.
 func TestPhoneSettingsTab(t *testing.T) {

@@ -49,7 +49,6 @@ func (w *Window) attachContent(content Content) {
 				w.native.TitleBarDoubleClicked()
 			}
 		},
-		Escape:        w.escape,
 		IsDark:        func() bool { return backend().Theme().IsDark() },
 		Preferences:   func() platform.Preferences { return backend().Theme().Preferences() },
 		Locale:        func() string { return App.Locale() },
@@ -102,6 +101,9 @@ func (w *Window) attachContent(content Content) {
 				}
 			})
 		},
+	}
+	if w.flyout != nil || w.panel {
+		w.conn.Escape = w.escape
 	}
 	if f := w.fit; f != nil && f.native != nil && w.flyout != nil {
 		f.native(w, w.conn)
