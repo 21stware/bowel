@@ -45,6 +45,17 @@ func frame(s *fake.Surface) {
 	onMain(func() { s.Frame() })
 }
 
+func TestOrdinaryWindowLeavesUnclaimedEscapeForBack(t *testing.T) {
+	_, _, s := contentWindow(t, func() { ui.Text("page") })
+	var handled bool
+	onMain(func() {
+		handled = s.Send(platform.SurfaceEvent{Kind: platform.KeyPressed, Key: platform.KeyEscape})
+	})
+	if handled {
+		t.Fatal("ordinary window claimed Escape, preventing Android from delivering Back")
+	}
+}
+
 // TestContentReadyToShow checks that a window showing Content is ready to
 // show once it drew its first frame, which also tells mygo dev that a new
 // build is up.
