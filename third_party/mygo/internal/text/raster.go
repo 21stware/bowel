@@ -134,6 +134,25 @@ func (s *System) BeginFrame() {
 	s.rooms = 0
 }
 
+// ReleaseIdle drops cached glyphs, masks, and shaped layouts and shrinks both
+// atlases back to their initial sizes when no window is visible (e.g. hidden
+// in the system tray). Every atlas generation increments so any window shown
+// again repaints and re-rasterizes on demand.
+func (s *System) ReleaseIdle() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clear(s.glyphs)
+	clear(s.runs)
+	clear(s.masks)
+	clear(s.transient)
+	clear(s.recent)
+	clear(s.layouts)
+	s.layoutCount = 0
+	s.forgetLeftOut()
+	s.MaskAtlas.Shrink(firstAtlasSize, firstAtlasSize)
+	s.ColorAtlas.Shrink(1, 1)
+}
+
 // forgetLeftOut forgets what the atlases left out, for a new frame or as they
 // have room.
 func (s *System) forgetLeftOut() {

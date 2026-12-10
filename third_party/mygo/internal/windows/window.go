@@ -732,7 +732,16 @@ func (w *window) message(m uint32, wp, lp uintptr) (uintptr, bool) {
 		}
 		return 0, true
 	case wmShowWindow:
+		was := w.state == sizeMinimized || w.hidden
 		w.hidden = wp == 0
+		now := w.state == sizeMinimized || w.hidden
+		if s := w.surface; s != nil && was != now {
+			ev := platform.SurfaceEvent{Kind: platform.SurfaceShown}
+			if now {
+				ev.Kind = platform.SurfaceHidden
+			}
+			s.send(ev)
+		}
 		for _, v := range w.webViews {
 			v.placeEmbedded()
 		}
@@ -958,10 +967,12 @@ func (w *window) sized(kind uintptr) {
 		}
 		w.state = sizeRestored
 	}
-	// Nothing of a minimized window shows (Surface.Occluded).
-	if s := w.surface; s != nil && (was == sizeMinimized) != (w.state == sizeMinimized) {
+	// Nothing of a minimized or hidden window shows (Surface.Occluded).
+	wasOcc := was == sizeMinimized || w.hidden
+	nowOcc := w.state == sizeMinimized || w.hidden
+	if s := w.surface; s != nil && wasOcc != nowOcc {
 		ev := platform.SurfaceEvent{Kind: platform.SurfaceShown}
-		if w.state == sizeMinimized {
+		if nowOcc {
 			ev.Kind = platform.SurfaceHidden
 		}
 		s.send(ev)

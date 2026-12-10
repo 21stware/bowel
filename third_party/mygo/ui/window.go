@@ -111,9 +111,18 @@ var newGPU = newGPURenderer
 // thread, after GTK's own, and the device off it (#2965).
 var prepareGPU func(s platform.Surface, ready func()) bool
 
+// attachedHosts tracks live windowHosts on the main thread so shared glyph
+// atlases can be shrunk once every window is hidden (e.g. in the system tray).
+var attachedHosts = map[*windowHost]struct{}{}
+
+// hiddenReclaimAfter is how long a window stays occluded/hidden before its
+// GPU renderer, scenes, spill buffers, and shared glyph atlases are released.
+var hiddenReclaimAfter = 5 * time.Second
+
 // AttachContent connects the content to a window; package mygo calls it.
 func (v *Content) AttachContent(conn *surface.Conn) {
 	h := &windowHost{conn: conn}
+	attachedHosts[h] = struct{}{}
 	e := newEngine(h)
 	e.accessPace, e.accessLater = accessPace, h.later
 	h.e = e
@@ -301,6 +310,10 @@ type windowHost struct {
 	// resize/show.
 	hz   float32
 	hzAt time.Time
+	// reclaimTimer releases GPU/scene/atlas memory after the window stays
+	// hidden for hiddenReclaimAfter; reclaimed records that it did.
+	reclaimTimer *time.Timer
+	reclaimed    bool
 }
 
 // direction lays the window out in the direction of the app's language,
@@ -459,10 +472,17 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 			h.hzAt = time.Time{}
 		}
 		h.tellOccluded()
-		if ev.Kind == platform.SurfaceShown && h.held && !h.occluded() {
-			// What changed out of sight draws now.
-			h.held = false
-			h.requestFrame()
+		if ev.Kind == platform.SurfaceHidden && h.occluded() {
+			h.armReclaim()
+		} else if ev.Kind == platform.SurfaceShown && !h.occluded() {
+			h.cancelReclaim()
+			if h.held || h.reclaimed {
+				// What changed out of sight, or was reclaimed while hidden,
+				// draws fresh now.
+				h.held, h.reclaimed = false, false
+				h.e.markAll(dirtyPaint)
+				h.requestFrame()
+			}
 		}
 	case platform.SurfaceResize:
 		h.hzAt = time.Time{}
@@ -499,7 +519,7 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 		}
 		return false
 	}
-	if h.last == nil && !e.inFrame && !e.closed {
+	if h.last == nil && !e.inFrame && !e.closed && ev.Kind != platform.SurfaceHidden && ev.Kind != platform.SurfaceShown {
 		// Input before the first frame, as a click on a window as it
 		// shows: the view is laid out and painted first, for the event
 		// to find what it lands on. The frame shows as the surface asks.
@@ -842,8 +862,69 @@ func (h *windowHost) capture() (int, int, []byte) {
 	return img.W, img.H, img.RGBA()
 }
 
+// armReclaim schedules GPU and atlas reclamation after the window stays
+// occluded for hiddenReclaimAfter.
+func (h *windowHost) armReclaim() {
+	if h.reclaimed || h.detached || h.conn == nil || h.conn.Post == nil || hiddenReclaimAfter <= 0 {
+		return
+	}
+	h.cancelReclaim()
+	post := h.conn.Post
+	h.reclaimTimer = time.AfterFunc(hiddenReclaimAfter, func() {
+		post(h.reclaimHidden)
+	})
+}
+
+func (h *windowHost) cancelReclaim() {
+	if h.reclaimTimer != nil {
+		h.reclaimTimer.Stop()
+		h.reclaimTimer = nil
+	}
+}
+
+// reclaimHidden releases GPU resources, cached scenes, spill buffers, and
+// (when every attached window is hidden) shared glyph atlases so an app
+// living in the system tray drops its graphics and atlas memory.
+func (h *windowHost) reclaimHidden() {
+	h.reclaimTimer = nil
+	if h.detached || !h.occluded() || h.framing {
+		return
+	}
+	if h.gpu != nil {
+		h.gpu.Release()
+		h.gpu = nil
+	}
+	h.releaseParked()
+	h.soft.Release()
+	h.gpuTried, h.gpuAsked, h.gpuWaiting, h.degraded = false, false, false, false
+	h.retryAt = time.Time{}
+	h.last = nil
+	h.e.prev.Reset(0, 0, scene.Color{})
+	h.e.cur.Reset(0, 0, scene.Color{})
+	if h.e.paths != nil {
+		h.e.paths.release()
+	}
+	h.e.markAll(dirtyPaint)
+	h.reclaimed = true
+	allHidden := true
+	for other := range attachedHosts {
+		if !other.detached && !other.occluded() {
+			allHidden = false
+			break
+		}
+	}
+	if allHidden {
+		text.Shared().ReleaseIdle()
+	}
+	if h.e.text != nil && h.e.text != text.Shared() {
+		h.e.text.ReleaseIdle()
+	}
+}
+
 // detach lets go of everything once the window closed.
 func (h *windowHost) detach() {
+	h.cancelReclaim()
+	delete(attachedHosts, h)
 	h.detached = true
 	h.e.close()
 	h.soft.Release()
