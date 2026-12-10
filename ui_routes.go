@@ -798,7 +798,7 @@ func grip(col style.Color, size float32, more ...style.Attr) ui.Element {
 func (u *UI) testerPath(p *pal) {
 	st := &u.routes
 	quiet := func(word, tip string, col style.Color) {
-		ui.Text(word).Style(style.FontSize(12), style.TextColor(col), style.NoWrap(true), style.NoShrink(true), style.Margin(0, 6, 0, 0)).Tooltip(tip)
+		ui.Text(word).Style(style.FontSize(12), style.TextColor(col), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.Margin(0, 6, 0, 0)).Tooltip(tip)
 	}
 	ui.Dynamic(func() {
 		typed := st.test.Get()
@@ -827,6 +827,17 @@ func (u *UI) testerPath(p *pal) {
 			return
 		}
 		id, rule, set, _, sure := routes.ExplainConn(conn, routes.Active(all, s.Rules), all, u.matchRuleSet())
+		if !sure {
+			switch u.snap.Get().Mode {
+			case "direct":
+				quiet(i18n.T("直接连接", "Direct"), i18n.T("直连模式", "Direct mode"), p.ink2)
+				return
+			case "global":
+				v := u.route(routes.Default)
+				quiet(u.exitWord(v), i18n.T("全局模式", "Global mode")+" · "+v.Name, p.ink2)
+				return
+			}
+		}
 		seen := false
 		if !sure && host != "" {
 			conns := u.act.conns.Get()
@@ -838,7 +849,14 @@ func (u *UI) testerPath(p *pal) {
 			}
 		}
 		if id == "" {
-			quiet(i18n.T("没有命中规则", "No rule matches"), i18n.T("没有命中域名规则：国内网站和局域网按 GeoSite / GeoIP 走「直连」，其余归「其他流量」。", "No domain rule matches it: mainland sites and the LAN go Direct by GeoSite / GeoIP, the rest is Other."), p.ink2)
+			v := u.route(routes.Default)
+			to := v.Name
+			if v.Direct {
+				to = noNodeWord(v)
+			}
+			word := fmt.Sprintf(i18n.T("兜底：%s", "Fallback: %s"), to)
+			tip := fmt.Sprintf(i18n.T("连接时若仍未命中其他规则，将走「%s」。当前出口：%s", "If no other rule matches at connection time, traffic uses %s. Current exit: %s"), v.Name, u.exitWord(v))
+			quiet(word, tip, p.ink2)
 			return
 		}
 		v := u.route(id)
