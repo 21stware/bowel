@@ -503,6 +503,7 @@ func (u *UI) routeDetail(p *pal, rid string, rest []RouteView, w float32) {
 	if found {
 		u.groupDeleteDialog(p)
 	}
+	u.itemDeleteDialog(p)
 	// Its head is the cell's paper too: a press on it where nothing
 	// answers puts the cell back, as on the list's head. Folded, the tabs
 	// come up near the top too: space1 over them, not space3 and their own
@@ -741,14 +742,7 @@ func (u *UI) groupMore(p *pal, rid string, found bool, s routes.Service, onSvc b
 					})
 				}
 				if !s.Builtin {
-					m.Item(i18n.T("删除服务", "Delete service")).Danger().OnClick(func() {
-						u.popService()
-						var after func()
-						if s.Source != "" {
-							after = func() { u.app.ruleSets.Delete(s.ID) } // once the core no longer reads it
-						}
-						u.changeRouting(func(st *settings.Settings) { st.Rules = st.Routing.RemoveService(st.Rules, s.ID) }, after)
-					})
+					m.Item(fmt.Sprintf(i18n.T("删除服务「%s」", "Delete service “%s”"), routes.ServiceTitle(s))).Danger().OnClick(func() { u.askDelete(itemDel{svc: s.ID}) })
 				}
 				if lock || canDel {
 					m.Separator()
@@ -763,7 +757,7 @@ func (u *UI) groupMore(p *pal, rid string, found bool, s routes.Service, onSvc b
 				m.Item(i18n.T("出口锁定", "Exit lock")).Checked(on).Tooltip(tip).OnClick(func() { u.setLocked(rid, !on) })
 			}
 			if canDel {
-				m.Item(i18n.T("删除分组", "Delete group")).Danger().OnClick(func() { u.askDeleteGroup(rid) })
+				m.Item(fmt.Sprintf(i18n.T("删除分组「%s」", "Delete group “%s”"), routes.Title(group))).Danger().OnClick(func() { u.askDeleteGroup(rid) })
 			}
 		})
 	})

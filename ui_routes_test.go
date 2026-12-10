@@ -333,7 +333,8 @@ func TestRoutesNewAndDelete(t *testing.T) {
 		t.Fatalf("selected %q", u.routes.group.Peek())
 	}
 	shot(t, tt, "routes-new-group")
-	if err := chooseMore(tt, "删除分组"); err != nil {
+	g, _ := groupOf(u.builtNow(), "g1")
+	if err := chooseMore(tt, "删除分组「"+routes.Title(g)+"」"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(100 * time.Millisecond)
@@ -620,7 +621,7 @@ func TestRuleSetRow(t *testing.T) {
 			t.Errorf("editor lacks %q: %q", want, tt.Texts())
 		}
 	}
-	if items := moreItems(t, tt); !slices.Contains(items, "移动到") || !slices.Contains(items, "删除服务") {
+	if items := moreItems(t, tt); !slices.Contains(items, "移动到") || !slices.Contains(items, "删除服务「global」") {
 		t.Errorf("更多 lacks moving or deleting the rule set: %q", items)
 	}
 	if _, ok := tt.AccessByRole(ui.RoleTextField, "新规则"); ok {
@@ -763,7 +764,7 @@ func TestGroupExitChoice(t *testing.T) {
 	if _, ok := tt.AccessByRole(ui.RoleTextField, "路由组名字"); !ok {
 		t.Error("a group that goes direct can't be renamed")
 	}
-	if items := moreItems(t, tt); !slices.Contains(items, "删除分组") {
+	if items := moreItems(t, tt); !slices.Contains(items, "删除分组「AI 服务」") {
 		t.Errorf("a group that goes direct can't be deleted: %q", items)
 	}
 	if err := tt.Click("当前分组的代理策略"); err != nil {

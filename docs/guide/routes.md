@@ -74,7 +74,7 @@ Every command is in [the command line page](../cli.md#route-groups). While a Pro
 
 ## Rules
 
-A rule sends matching connections to a route group: by a domain, a keyword, an IP range, a GeoSite / GeoIP list, or an app. Rules live on the Routes page (on a phone, open a group from the Route groups cell on the Control tab): each route group holds **services**, such as OpenAI and Claude in the AI group, and a service is a set of rules. Open a service to add a rule (choosing its Match), or to edit, turn off or delete one.
+A rule sends matching connections to a route group: by a domain, a keyword, an IP range, a GeoSite / GeoIP list, or an app. Rules live on the Routes page (on a phone, open a group from the Route groups cell on the Control tab): each route group holds **services**, such as OpenAI and Claude in the AI group, and a service is a set of rules. Open a service to add a rule (choosing its Match), or to edit, turn off or delete one. Deleting a rule, or a service of your own (from More, which names it), asks first and shows what goes: the whole rule, or how many rules the service takes with it; Cancel leaves everything as it was.
 
 Rules made with Send via… on the Log page go into that group's Added by me service; see [Sending a site by another route group](activity.md#sending-a-site-by-another-route-group).
 

@@ -73,6 +73,11 @@ type routesUI struct {
 	delTo   *ui.Signal[string] // who inherits a group being deleted
 	delDrop *ui.Signal[bool]   // the user's own rules and services go with it
 
+	// itemDel is the service or the rule 删除's dialog asks about, while
+	// itemOpen shows it (itemDeleteDialog).
+	itemDel  *ui.Signal[itemDel]
+	itemOpen *ui.Signal[bool]
+
 	// reveal is a service just opened, made or moved here, to bring into
 	// view once it shows.
 	reveal *ui.Signal[string]
@@ -110,6 +115,7 @@ func newRoutesUI(u *UI) routesUI {
 		appsOpen: no(), appsListed: ui.NewSignal(0),
 		editing: str(), editVal: str(), editKind: str(), editRoute: str(), editErr: str(),
 		delOf: str(), delOpen: no(), delTo: str(), delDrop: no(),
+		itemDel: ui.NewSignal(itemDel{}), itemOpen: no(),
 		reveal: str(),
 		rs:     newRuleSetDraft(),
 		dsc:    ui.NewSignal[*ui.ScrollState](nil),
@@ -1313,7 +1319,8 @@ func (u *UI) ruleRow(p *pal, s routes.Service, l routes.Rule) {
 		return p.mute
 	}, l.Kind)
 	// A long rule wraps rather than ends in "…": all of it is what it matches.
-	ui.Text(l.Shown()).Style(style.Font(actMono), style.FontSize(12.5), style.TextColor(col), style.Grow(1), style.Basis(0), style.MinWidth(0))
+	// Its actions come right after it, not at the far end of the row.
+	ui.Text(l.Shown()).Style(style.Font(actMono), style.FontSize(12.5), style.TextColor(col), style.Shrink(1), style.MinWidth(0))
 	if !l.Builtin && l.User(s).Unlisted() {
 		ui.Text(unlistedWord()).Style(style.FontSize(11), style.TextColor(p.signal), style.NoWrap(true), style.NoShrink(true))
 	}
@@ -1346,7 +1353,9 @@ func (u *UI) ruleRow(p *pal, s routes.Service, l routes.Rule) {
 			st.editing.Set(l.Text)
 		})
 	}
-	btn(p, i18n.T("删除", "Delete")).Key("delete").OnClick(func() { u.setRule(l.User(s), true) })
+	btn(p, i18n.T("删除", "Delete")).Key("delete").OnClick(func() {
+		u.askDelete(itemDel{rule: l.User(s), text: l.Shown(), in: routes.ServiceTitle(s)})
+	})
 }
 
 // setResolve says whether rule l of service s, one of addresses, looks
@@ -1782,6 +1791,82 @@ func (u *UI) groupDeleteDialog(p *pal) {
 						}
 					})
 					u.selectGroup(to)
+				})
+			})
+		})
+	})
+}
+
+// itemDel is what itemDeleteDialog asks about: service svc, or, without
+// one, rule (text as its row shows it) in the service called in.
+type itemDel struct {
+	svc      string
+	rule     routes.UserRule
+	text, in string
+}
+
+// askDelete opens itemDeleteDialog for d.
+func (u *UI) askDelete(d itemDel) {
+	u.routes.itemDel.Set(d)
+	u.routes.itemOpen.Set(true)
+}
+
+// itemDeleteDialog asks before a service or a rule of the user's goes,
+// naming it and what goes with it. It is made as it opens.
+func (u *UI) itemDeleteDialog(p *pal) {
+	st := &u.routes
+	ui.Dialog(st.itemOpen, func(panel ui.Element) {
+		panel.Key("item-del")
+		d := st.itemDel.Peek()
+		var title, body, yes string
+		var del func()
+		if d.svc != "" {
+			s, ok := serviceOf(u.builtNow(), d.svc)
+			if !ok {
+				return
+			}
+			n := 0
+			for _, r := range u.settingsNow().Rules {
+				if r.Service == s.ID {
+					n++
+				}
+			}
+			if s.Source != "" {
+				n = u.snapNow().RuleSets[s.ID].Count
+			}
+			title = fmt.Sprintf(i18n.T("删除服务「%s」？", "Delete service “%s”?"), routes.ServiceTitle(s))
+			body = i18n.T("这个服务里没有规则，删除不影响现在的流量。", "This service has no rules; deleting it doesn't change current traffic.")
+			if n > 0 {
+				body = fmt.Sprintf(i18n.T("它的 %d 条规则会一起删除，匹配它们的连接改按其他规则走。", "Its %d rules go with it; what they matched follows the other rules."), n)
+			}
+			yes = i18n.T("删除服务", "Delete service")
+			del = func() {
+				u.popService()
+				var after func()
+				if s.Source != "" {
+					after = func() { u.app.ruleSets.Delete(s.ID) } // once the core no longer reads it
+				}
+				u.changeRouting(func(st *settings.Settings) { st.Rules = st.Routing.RemoveService(st.Rules, s.ID) }, after)
+			}
+		} else {
+			title = fmt.Sprintf(i18n.T("删除「%s」里的这条规则？", "Delete this rule of “%s”?"), d.in)
+			body = i18n.T("删除后，匹配它的连接改按其他规则走。", "What it matched follows the other rules.")
+			yes = i18n.T("删除规则", "Delete rule")
+			del = func() { u.setRule(d.rule, true) }
+		}
+		ui.Column().Style(style.Gap(12), style.Width(dialogW(400))).Children(func() {
+			ui.Text(title).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.MaxLines(2))
+			if d.svc == "" {
+				// All of it, wrapped: two rules can begin alike.
+				ui.Text(d.text).Style(style.Font(actMono), style.FontSize(12.5), style.TextColor(p.ink))
+			}
+			ui.Text(body).Style(style.FontSize(12.5), style.LineHeight(1.45), style.TextColor(p.ink2))
+			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
+				ui.Spacer()
+				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("item-cancel").OnClick(func() { st.itemOpen.Set(false) })
+				button(p, yes, ctlDangerArmed, ctlM).Key("item-yes").OnClick(func() {
+					st.itemOpen.Set(false)
+					del()
 				})
 			})
 		})
