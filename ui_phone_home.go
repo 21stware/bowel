@@ -534,10 +534,16 @@ func (u *UI) phoneHeroNormal(p *pal) {
 						text := func() {
 							shimmer(disp(ui.Text(h.headline), p).Style(style.FontSize(phoneExitSize), style.FontWeight(700), style.LetterSpacing(-.5), style.TextColor(phoneHeroColor(p, h)), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)), h.busy, p)
 						}
+						var name ui.Element
 						if h.ok {
-							flagged(p, h.ex, phoneExitSize, text).Style(style.Shrink(1), style.MinWidth(0))
+							name = flagged(p, h.ex, phoneExitSize, text).Style(style.Shrink(1), style.MinWidth(0))
 						} else {
-							ui.Row().Style(style.Shrink(1), style.MinWidth(0)).Children(text)
+							name = ui.Row().Style(style.Shrink(1), style.MinWidth(0)).Children(text)
+						}
+						// The name is where a first press goes to change the
+						// node, so it does what 换节点 does.
+						if swap, _, _ := u.phoneSwap(h.rid); swap {
+							name.OnClick(func() { u.phoneOpenCell("routes", h.rid) })
 						}
 						ui.Row().Style(style.Gap(space3), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 							if h.ok && h.ex.Tested {

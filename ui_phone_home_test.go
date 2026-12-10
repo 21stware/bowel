@@ -428,6 +428,38 @@ func TestPhoneHeroGroup(t *testing.T) {
 	noUntracked(t, tt)
 }
 
+// TestPhoneExitNamePicksNode: a press on the exit's name opens its group's
+// nodes, as 换节点 does, and back puts the home back; in the direct mode,
+// with no node to change, it doesn't.
+func TestPhoneExitNamePicksNode(t *testing.T) {
+	u, tt := phoneFixture(t)
+	h := u.phoneHeroNow()
+	at, ok := tt.Find(h.headline)
+	if !ok {
+		t.Fatalf("no exit name %q: %q", h.headline, tt.Texts())
+	}
+	tt.ClickAt(ui.Point{X: at.X + at.W/2, Y: at.Y + at.H/2})
+	phoneSettle(tt)
+	if u.home.x.Peek() != "routes" || u.home.sub.Peek() != h.rid || u.cellTab().Peek() != "" {
+		t.Fatalf("the name opened x %q sub %q tab %q, not %s's nodes", u.home.x.Peek(), u.home.sub.Peek(), u.cellTab().Peek(), h.rid)
+	}
+	u.phoneEscape()
+	phoneSettle(tt)
+	if u.home.x.Peek() != "" {
+		t.Errorf("back left the cell %q open", u.home.x.Peek())
+	}
+
+	// The name reads 直接连接 there, as a group on the board does: press
+	// where it starts.
+	u.editSnap(func(s *Snapshot) { s.Mode = "direct" })
+	phoneSettle(tt)
+	tt.ClickAt(ui.Point{X: at.X + 8, Y: at.Y + at.H/2})
+	phoneSettle(tt)
+	if u.home.x.Peek() == "routes" {
+		t.Errorf("direct mode: the name opened the nodes")
+	}
+}
+
 // TestPhoneStateBar: the top of the home, in each state, with no switch;
 // a press on the state opens the controls' cell.
 func TestPhoneStateBar(t *testing.T) {
