@@ -240,6 +240,7 @@ func BuildConfig(in Input) ([]byte, error) {
 		"disable-keep-alive":  o.DisableKeepAlive,
 		"profile":             map[string]any{"store-selected": true},
 		"geodata-mode":        true,
+		"geodata-loader":      "memconservative",
 		"geo-auto-update":     o.GeoAutoUpdate,
 		"geo-update-interval": o.GeoUpdateInterval,
 		"geox-url":            map[string]any{"geoip": o.GeoIPURL, "geosite": o.GeoSiteURL, "mmdb": o.MMDBURL},

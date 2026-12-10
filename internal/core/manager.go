@@ -1218,8 +1218,22 @@ func (m *Manager) Args() (args []string, dir string, env []string) {
 	return []string{"-d", m.Dir, "-f", m.ConfigPath()}, m.Dir, m.env()
 }
 
+// Default Go GC knobs for the mihomo core process unless the user's
+// environment overrides them: keeps the core's idle heap tight without
+// capping live memory (GOMEMLIMIT is soft).
+const (
+	CoreMemLimit = "64MiB"
+	CoreGOGC     = "50"
+)
+
 func (m *Manager) env() []string {
 	env := os.Environ()
+	if os.Getenv("GOMEMLIMIT") == "" {
+		env = append(env, "GOMEMLIMIT="+CoreMemLimit)
+	}
+	if os.Getenv("GOGC") == "" {
+		env = append(env, "GOGC="+CoreGOGC)
+	}
 	if len(m.SafePaths) > 0 {
 		env = append(env, "SAFE_PATHS="+strings.Join(m.SafePaths, string(os.PathListSeparator)))
 	}
