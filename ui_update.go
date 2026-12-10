@@ -45,9 +45,12 @@ type updateLine struct {
 	// short is what the title bar's light says when the update heads its
 	// list; detail, what the popover says under text.
 	short, detail string
-	tip           string
-	percent       int // of the bar, -1 for none
-	busy          bool
+	// note is which file the action gets and its size, over the actions:
+	// on Android, the APK 去下载 opens (updatePackage).
+	note    string
+	tip     string
+	percent int // of the bar, -1 for none
+	busy    bool
 	// open, when set, makes the text a link to the new version's notes.
 	open    func()
 	actions []updateAction
@@ -73,7 +76,7 @@ func (u *UI) updateLine() *updateLine {
 				return nil
 			}
 			return &updateLine{dot: "accent", percent: -1, text: fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version), open: open, tip: tip,
-				short: i18n.T("有新版本", "Update available"), detail: updateInstallHint(),
+				short: i18n.T("有新版本", "Update available"), detail: updateInstallHint(), note: updatePackage(up),
 				actions: append([]updateAction{{"update-start", updateStartLabel(), updateInstallHint(), func() { go u.app.startUpdate() }}}, u.updateExtraActions(up)...)}
 		case updateReady:
 			return &updateLine{dot: "accent", percent: -1, text: fmt.Sprintf(i18n.T("%s 已就绪 · 重启以完成更新", "%s is ready · restart to finish"), up.Version), open: open, tip: tip,
@@ -116,7 +119,7 @@ func (l *updateLine) key() string {
 	if l == nil {
 		return ""
 	}
-	k := fmt.Sprint(l.dot, "|", l.text, "|", l.tip, "|", l.percent, "|", l.busy, "|", l.open != nil)
+	k := fmt.Sprint(l.dot, "|", l.text, "|", l.note, "|", l.tip, "|", l.percent, "|", l.busy, "|", l.open != nil)
 	for _, a := range l.actions {
 		k += "|" + a.key + ":" + a.label
 	}
@@ -196,7 +199,11 @@ func (u *UI) updateRow(p *pal) {
 		case up == nil:
 			return fmt.Sprintf(i18n.T("当前版本 %s", "Version %s"), snap.Version)
 		case up.Status == updateAvailable:
-			return fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version) + "，" + updateInstallHint()
+			v := fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version)
+			if pkg := updatePackage(up); pkg != "" {
+				v += "，" + pkg
+			}
+			return v + "，" + updateInstallHint()
 		case up.Status == updateReady:
 			return fmt.Sprintf(i18n.T("新版本 %s 已装好，重启后生效。", "Version %s is installed and takes effect after a restart. "), up.Version) + updateRestartHint()
 		case up.Status == updateDownloading && up.Percent < 100:

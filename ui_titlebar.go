@@ -249,7 +249,7 @@ func (u *UI) stateSaid() []stateSaid {
 			said = append(said, *is, u.issueWord(is))
 		}
 		if l := it.up; l != nil {
-			said = append(said, l.tip, l.percent, l.busy, l.open != nil)
+			said = append(said, l.note, l.tip, l.percent, l.busy, l.open != nil)
 			for _, a := range l.actions {
 				said = append(said, a.key, a.label, a.tip)
 			}
@@ -278,6 +278,9 @@ func (u *UI) stateEntry(p *pal, it stateItem, rule bool) {
 				}
 				if it.detail != "" {
 					ui.Text(it.detail).Style(style.FontSize(12), style.LineHeight(1.5), style.TextColor(p.ink2))
+				}
+				if it.up != nil && it.up.note != "" {
+					ui.Text(it.up.note).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.mute))
 				}
 				ui.Row().Style(style.Gap(14), style.Align(style.Center), style.Margin(6, 0, 0, 0)).Children(func() {
 					if it.issue != nil {

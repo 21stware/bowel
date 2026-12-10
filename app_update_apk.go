@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -79,6 +80,39 @@ func apkURL(releases, tag, goarch string) string {
 type apkUpdate struct {
 	Version string
 	URL     string // the APK, or the release's page when it is not there
+	// Arch is the APK's build (apkArch) and Size its bytes, as the
+	// release's storage tells them: "" and 0 when not known, as for the
+	// release's page.
+	Arch string
+	Size int64
+}
+
+// apkPackageText is which APK 去下载 gets and how big it is, beside it;
+// each that the check could not find out says it is not known.
+func apkPackageText(arch string, size int64) string {
+	a, n := arch, i18n.T("大小未知", "unknown size")
+	if a == "" {
+		a = i18n.T("架构未知", "unknown architecture")
+	}
+	if size > 0 {
+		n = fmtBytes(size)
+	}
+	return fmt.Sprintf(i18n.T("安装包 %s · %s", "Package: %s · %s"), a, n)
+}
+
+// updatePackage is apkPackageText for the version up offers: "" where the
+// app installs its updates itself.
+func updatePackage(up *UpdateView) string {
+	if !onAndroid || up == nil || up.Status != updateAvailable {
+		return ""
+	}
+	apkState.mu.Lock()
+	f := apkState.found
+	apkState.mu.Unlock()
+	if f == nil || f.Version != up.Version {
+		return apkPackageText("", 0)
+	}
+	return apkPackageText(f.Arch, f.Size)
 }
 
 // apkState is the Android update's own state, beside a.upd.
@@ -236,10 +270,36 @@ func latestAPK(ctx context.Context, c *http.Client, releases, current, goarch st
 	}
 	up := &apkUpdate{Version: version, URL: releases + "/tag/" + tag}
 	apk := apkURL(releases, tag, goarch)
-	if _, err := redirectOf(ctx, &cc, http.MethodHead, apk); err == nil {
-		up.URL = apk
+	if to, err := redirectOf(ctx, &cc, http.MethodHead, apk); err == nil {
+		up.URL, up.Arch, up.Size = apk, apkArch(goarch), sizeAt(ctx, &cc, apk, to)
 	}
 	return up, nil
+}
+
+// sizeAt is the bytes of the file stored at to, where from redirected: 0
+// when the storage does not say.
+func sizeAt(ctx context.Context, c *http.Client, from, to string) int64 {
+	base, err := url.Parse(from)
+	if err != nil {
+		return 0
+	}
+	at, err := base.Parse(to)
+	if err != nil {
+		return 0
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodHead, at.String(), nil)
+	if err != nil {
+		return 0
+	}
+	resp, err := c.Do(req)
+	if err != nil {
+		return 0
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK || resp.ContentLength <= 0 {
+		return 0
+	}
+	return resp.ContentLength
 }
 
 // redirectOf is where the address sends the request on.
