@@ -533,33 +533,51 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 		})
 	})
 
-	ui.ScrollView().Key("rows").Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(0, 26, 18, 26)).Children(func() {
-		ui.DynamicOn(func() string { return provTableMsg(cur.Get(), len(tab.rows.Get()), len(tab.shown.Get())) }, func(msg string) {
-			if msg != "" {
-				ui.Text(msg).Style(s.FontSize(12), s.TextColor(p.mute), s.Padding(10, 4))
-			}
-		})
-		ui.For(tab.items, provTableItem.id, func(it provTableItem) {
-			if it.head {
-				u.provGroupRow(p, it.group, it.key, it.members)
-				return
-			}
-			u.provNodeRow(p, it.r, it.group)
-		})
-		ui.DynamicOn(func() int { return provTableMore(cur.Get(), len(tab.rows.Get()), len(tab.shown.Get())) }, func(more int) {
-			if more == 0 {
-				return
-			}
+	type provListRow struct {
+		id   string
+		kind uint8 // 0=item, 1=msg, 2=more, 3=note
+		it   provTableItem
+		msg  string
+		more int
+	}
+	listItems := ui.NewMemoFunc(func() []provListRow {
+		pv := cur.Get()
+		rows, shown, items := tab.rows.Get(), tab.shown.Get(), tab.items.Get()
+		out := make([]provListRow, 0, len(items)+3)
+		if msg := provTableMsg(pv, len(rows), len(shown)); msg != "" {
+			out = append(out, provListRow{id: "msg", kind: 1, msg: msg})
+		}
+		for _, it := range items {
+			out = append(out, provListRow{id: it.id(), kind: 0, it: it})
+		}
+		if more := provTableMore(pv, len(rows), len(shown)); more > 0 {
+			out = append(out, provListRow{id: "more", kind: 2, more: more})
+		}
+		if len(rows) > 0 {
+			out = append(out, provListRow{id: "note", kind: 3})
+		}
+		return out
+	}, nil)
+	ui.List(listItems, func(r provListRow) string { return r.id }, func(r provListRow, _ ui.ListRow) {
+		switch r.kind {
+		case 1:
+			ui.Text(r.msg).Style(s.FontSize(12), s.TextColor(p.mute), s.Padding(10, 4))
+		case 2:
 			ui.Row().Key("more").Style(s.Gap(12), s.Padding(7, 4), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 				ui.Box().Style(s.Width(18))
-				ui.Textf(i18n.T("还有 %d 个节点…", "%d more nodes…"), more).Style(s.FontSize(12), s.TextColor(p.mute))
+				ui.Textf(i18n.T("还有 %d 个节点…", "%d more nodes…"), r.more).Style(s.FontSize(12), s.TextColor(p.mute))
 			})
-		})
-		ui.Show(func() bool { return len(tab.rows.Get()) > 0 }, func() {
+		case 3:
 			ui.Textf(i18n.T("慢或不稳：延迟 %d ms 以上，或最近 12 次里失败 3 次以上。取消勾选的节点不再使用：路由组不会选它，订阅更新后仍保持，也不再测速。", "Slow or unsteady: %d ms or more, or 3 failures in the last 12. An unticked node is not in use: route groups don't pick it, it stays so when the subscription updates, and it isn't tested."), provSlowMs).Key("note").
 				Style(s.FontSize(11.5), s.LineHeight(1.5), s.TextColor(p.mute), s.Padding(10, 4, 0, 4))
-		})
-	})
+		default:
+			if r.it.head {
+				u.provGroupRow(p, r.it.group, r.it.key, r.it.members)
+				return
+			}
+			u.provNodeRow(p, r.it.r, r.it.group)
+		}
+	}).EstimatedRowHeight(32).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(0, 26, 18, 26)).Key("rows")
 }
 
 // provTableMsg is what the table says in place of rows of pv: why it has
@@ -848,8 +866,8 @@ func (u *UI) provNodeRow(p *pal, r provNode, group string) {
 	// What is on screen is tested by itself: the rows in view say so.
 	if !r.hidden {
 		ui.Show(row.InView(ui.InViewOptions{}).Get, func() {
-			u.see(n.Name, ui.Untrack(func() string { return u.route("default").Main.URL }))
-			u.seePing(n.Name)
+			u.seeOn("providers", n.Name, ui.Untrack(func() string { return u.route("default").Main.URL }))
+			u.seePingOn("providers", n.Name)
 		})
 	}
 	dash := func() {

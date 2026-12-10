@@ -62,3 +62,44 @@ func TestMapCometsReuseStaticLayer(t *testing.T) {
 		t.Errorf("10 idle comet frames reused 0 nodes, want static map layers reused")
 	}
 }
+
+// TestDesktopTabsKeepAliveAndProvidersVirtualized verifies that:
+// 1. Providers table virtualizes 400 nodes instead of mounting thousands of nodes.
+// 2. Switching between visited desktop tabs does not rebuild the page tree.
+// 3. The hidden home map pauses its comet loop while another tab is shown.
+func TestDesktopTabsKeepAliveAndProvidersVirtualized(t *testing.T) {
+	u := viewingUI(400)
+	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State = true, StateOK })
+	u.prov.open.Set("a")
+	tt := ui.NewTester(u.view, 1280, 800)
+	tt.Advance(2 * time.Second)
+
+	// Visit Providers with 400 nodes: virtualized ui.List mounts only visible rows.
+	s0 := tt.Stats()
+	u.page.Set("providers")
+	tt.Frame()
+	s1 := tt.Stats()
+	if made := s1.Made - s0.Made; made > 1200 {
+		t.Fatalf("first visit to 400-node providers page made %d nodes, want virtualized (<1200)", made)
+	}
+
+	// Visit Activity, verify home map stops burning comet frames while hidden.
+	u.page.Set("activity")
+	tt.Frame()
+	tt.Advance(200 * time.Millisecond)
+	sIdle0 := tt.Stats()
+	tt.Advance(2 * time.Second)
+	if frames := tt.Stats().Frames - sIdle0.Frames; frames != 0 {
+		t.Fatalf("hidden home map drew %d frames over 2s while on activity tab, want 0", frames)
+	}
+
+	// Revisit home -> providers -> activity: keep-alive tabs rebuild zero nodes.
+	sRev0 := tt.Stats()
+	for _, pg := range []string{"home", "providers", "activity", "home"} {
+		u.page.Set(pg)
+		tt.Frame()
+	}
+	if made := tt.Stats().Made - sRev0.Made; made > 20 {
+		t.Fatalf("switching across visited desktop tabs made %d nodes, want near-zero keep-alive", made)
+	}
+}

@@ -465,7 +465,7 @@ func (u *UI) homePage(p *pal) {
 	// list and a group side by side, so it has no step back of its own.
 	// While a rule is being edited in it, Escape is the editing's.
 	// On a service's page in 分组规则, Escape goes back to the list first.
-	ui.DynamicOn(func() bool { return h.x.Get() != "" || h.sub.Get() != "" }, func(open bool) {
+	ui.DynamicOn(func() bool { return u.onPage("home") && (h.x.Get() != "" || h.sub.Get() != "") }, func(open bool) {
 		if !open {
 			return
 		}

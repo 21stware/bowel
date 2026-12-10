@@ -476,9 +476,11 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	if expanded {
 		u.mapInput(e, func() projection { return m.fitted }, box)
 	}
-	// The skin's map surface and comets hold still where the window is not in use.
+	// The skin's map surface and comets hold still where the window is not in
+	// use or the desktop home tab is hidden behind another tab.
 	active := c.WindowActive()
-	ui.Watch(active.Get, func(bool, bool) { repaintAll() })
+	shown := func() bool { return active.Get() && (phone || u.onPage("home")) }
+	ui.Watch(shown, func(bool, bool) { repaintAll() })
 
 	// What is laid out over the map, which the names on it keep off: the
 	// stats, the speed on a phone's strip, the cards and the legend.
@@ -626,7 +628,7 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 			pt.Fill(ui.Rect{X: x, Y: y, W: d, H: d}, dot, d/2)
 		})
 		if !small {
-			mapSurface(pt, r, p, !ui.Untrack(active.Get))
+			mapSurface(pt, r, p, !ui.Untrack(shown))
 		}
 	})
 
@@ -950,7 +952,7 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 		if mapTrace != nil || youTrace != nil || turnsTrace != nil || statsTrace != nil || legendTrace != nil || cardTrace != nil || phoneSpeedTrace != nil {
 			staticEl.Repaint()
 		}
-		if tvPlain() || !ui.Untrack(active.Get) {
+		if tvPlain() || !ui.Untrack(shown) {
 			return
 		}
 		switch {

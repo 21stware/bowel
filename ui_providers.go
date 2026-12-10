@@ -192,7 +192,7 @@ const provNarrowW = 600
 
 func (u *UI) providersPage(p *pal) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-		u.provPaste()
+		ui.Show(func() bool { return u.onPage("providers") }, u.provPaste)
 		// On a phone, one column: the list, the details a page pushed
 		// (ui_phone_providers.go).
 		ui.Show(onPhone, func() { u.provPhoneList(p) }, func() { u.provDesk(p) })
