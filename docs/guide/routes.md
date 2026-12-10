@@ -80,7 +80,7 @@ Rules made with Send via… on the Log page go into that group's Added by me ser
 
 ### Testing an address
 
-Test an address, at the top of the Routes page: type a domain or an IP, and Bowel says which route group, service and rule it meets and where it leaves now; View goes to that rule. When no domain rule matches, mainland sites and the LAN go Direct by GeoSite / GeoIP, and the rest is Other. On a phone, tap Test at the bottom of the Activity tab.
+Test an address, at the top of the Routes page: type a domain or an IP, and Bowel says which route group, service and rule it meets and where it leaves now; View goes to that rule. In rule mode, if the tester cannot determine the route, it shows the fallback. GeoSite, GeoIP or another rule can still select a different route when the connection opens. On a phone, tap Test at the bottom of the Activity tab.
 
 From the command line:
 

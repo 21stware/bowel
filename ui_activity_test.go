@@ -107,6 +107,30 @@ func actData() *UI {
 	return u
 }
 
+func TestActivityUnmatchedAddress(t *testing.T) {
+	u := actUI(t)
+	u.routes.test.Set("aaaaa.com")
+	u.editSnap(func(s *Snapshot) { s.Routes[0].Name = "我的出口" })
+	tt := ui.NewTester(u.view, 1060, 760)
+	for _, tc := range []struct {
+		mode   string
+		direct bool
+		want   string
+	}{
+		{"rule", false, "兜底：我的出口"},
+		{"rule", true, "兜底：直接连接"},
+		{"direct", true, "直接连接"},
+		{"global", false, "🇭🇰 香港 03 IPLC"},
+	} {
+		u.editSnap(func(s *Snapshot) { s.Mode, s.Routes[0].Direct = tc.mode, tc.direct })
+		tt.Frame()
+		tt.Advance(time.Second)
+		if !tt.HasText(tc.want) {
+			t.Errorf("mode %s, direct %v: missing %q", tc.mode, tc.direct, tc.want)
+		}
+	}
+}
+
 func TestActivityList(t *testing.T) {
 	u := actUI(t)
 	tt := ui.NewTester(u.view, 1060, 760)
