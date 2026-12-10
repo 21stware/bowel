@@ -59,6 +59,7 @@ On a phone, tap a provider to open its page: its usage and when it was updated, 
 | Action | On a computer | On a phone (the provider's page) |
 | --- | --- | --- |
 | Rename | Rename in the open row; Enter saves, Escape cancels | More › Rename |
+| Change a subscription's link | More › Change link…: its name, hidden nodes, auto-update and the route groups using it stay. The new link is downloaded and checked first; if it won't do, the old one stays in use | More › Change link…, the same |
 | Disable / enable | Disable in the open row; a disabled row has Enable on it | The Enabled switch |
 | Reorder | Drag the row (with two providers or more) | More › Move up, Move down |
 | Auto-update interval | Auto-update on the row: off, every 6, 12 or 24 h | Auto-update on a subscription's page, with the same choices |

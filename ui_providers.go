@@ -86,6 +86,15 @@ type providersUI struct {
 	shareBmp  *ui.Bitmap
 	shareErr  string
 
+	// The dialog that changes a subscription's link
+	// (ui_providers_source.go): which one, the link as edited, why the
+	// last one wouldn't do, and whether one is being checked.
+	srcOpen *ui.Signal[bool]
+	srcID   string
+	srcText *ui.Signal[string]
+	srcErr  *ui.Signal[string]
+	srcBusy *ui.Signal[bool]
+
 	// The composite node dialog (ui_composite.go).
 	chain chainForm
 
@@ -94,6 +103,8 @@ type providersUI struct {
 	detect func(string) (string, error)
 	// share gives what shares a provider; nil uses the app's.
 	share func(id string) (string, error)
+	// setSource changes a subscription's link; nil uses the app's.
+	setSource func(id, src string) error
 }
 
 func newProvidersUI() providersUI {
@@ -119,6 +130,10 @@ func newProvidersUI() providersUI {
 		tid:       ui.NewSignal(""),
 		gauge:     ui.NewSignal(false),
 		delOpen:   ui.NewSignal(false),
+		srcOpen:   ui.NewSignal(false),
+		srcText:   ui.NewSignal(""),
+		srcErr:    ui.NewSignal(""),
+		srcBusy:   ui.NewSignal(false),
 		useOpen:   ui.NewSignal(false),
 		camOpen:   ui.NewSignal(false),
 		camFrame:  ui.NewSignal[*ui.Bitmap](nil),
@@ -176,11 +191,12 @@ func provRowMotion() style.Attr {
 		style.Enter(style.Collapse(true)), style.Exit(style.Collapse(true)))
 }
 
-// provDialogs are the providers' dialogs: scanning, sharing, a chain,
-// deleting, using a config's routing.
+// provDialogs are the providers' dialogs: scanning, sharing, a
+// subscription's link, a chain, deleting, using a config's routing.
 func (u *UI) provDialogs(p *pal) {
 	u.provCameraDialog(p)
 	u.provShareDialog(p)
+	u.provSourceDialog(p)
 	u.provChainDialog(p)
 	u.provDeleteDialog(p)
 	u.provUseDialog(p)
@@ -1308,6 +1324,9 @@ func (u *UI) provMoreItems(m *ui.Menu, pv ProviderView) {
 			}
 		})
 		m.Separator()
+	}
+	if pv.Kind == "subscription" {
+		m.Item(i18n.T("修改订阅链接…", "Change link…")).Subtitle(i18n.T("名称、节点和路由组不变", "Its name, nodes and route groups stay")).OnClick(func() { u.provSourceOpen(id) })
 	}
 	if pv.Kind == "subscription" || pv.Kind == "link" {
 		m.Item(i18n.T("分享", "Share")).Subtitle(i18n.T("二维码和链接", "QR code and link")).OnClick(func() { u.provShareOpen(id) })
