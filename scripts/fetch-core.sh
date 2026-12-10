@@ -15,7 +15,7 @@ if [ "$OS" = android ]; then
   # The version build.sh builds, so the notices name what the app runs.
   VERSION="${MIHOMO_VERSION:-$(sed -n 's/^MIHOMO_VERSION=//p' "$ROOT/mobile/android/build.sh")}"
 else
-  VERSION="${MIHOMO_VERSION:-v1.19.33}"
+  VERSION="${MIHOMO_VERSION:-v1.19.34}"
 fi
 DEST="$ROOT/resources/$OS-$ARCH/bin"
 
