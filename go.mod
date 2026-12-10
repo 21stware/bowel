@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/dlclark/regexp2 v1.12.0
 	github.com/ebitengine/purego v0.11.1
-	github.com/egoist/mygo v0.11.1
+	github.com/egoist/mygo v1.0.0-beta.7
 	github.com/hashicorp/mdns v1.0.6
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/miekg/dns v1.1.55
@@ -22,9 +22,7 @@ require (
 	github.com/ProtonMail/go-crypto v1.4.1 // indirect
 	github.com/cloudflare/circl v1.6.2 // indirect
 	github.com/go-text/typesetting v0.3.5 // indirect
-	github.com/hashicorp/mdns v1.0.6 // indirect
 	github.com/klauspost/compress v1.18.6 // indirect
-	github.com/miekg/dns v1.1.55 // indirect
 	github.com/ulikunitz/xz v0.5.15 // indirect
 	go.digitalxero.dev/rpm v0.3.4 // indirect
 	golang.org/x/crypto v0.57.0 // indirect

@@ -181,6 +181,14 @@ func (a *App) startUpdate() {
 		found.open()
 		return
 	}
+	// Not installed where it could not start (app_update_system.go): the
+	// files stay, and 更新失败 says what the system lacks.
+	if why := updateBlocked(); why != "" {
+		u.status, u.percent, u.errText = updateFailed, 0, why
+		u.mu.Unlock()
+		u.changed()
+		return
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan struct{})
 	u.status, u.percent, u.errText, u.cancel, u.done = updateDownloading, 0, "", cancel, done

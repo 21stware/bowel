@@ -264,6 +264,12 @@ type MacOSExtension struct {
 
 // IOS configures the iOS app (mygo build -platform ios, ios/simulator).
 type IOS struct {
+	// Identifier is the iOS app's bundle identifier, in place of the
+	// identifier (default: the identifier): for an app whose bundle
+	// identifier was settled before, as one moving to MyGo that must update
+	// the app it replaces. iOS builds and their development app
+	// ("<identifier>.dev") use it; the other platforms the identifier.
+	Identifier string `json:"identifier"`
 	// MinimumSystemVersion is the oldest iOS version supported (default
 	// "17.0").
 	MinimumSystemVersion string `json:"minimumSystemVersion"`
@@ -275,7 +281,9 @@ type IOS struct {
 	// best fits the identifier and the distribution).
 	ProvisioningProfile string `json:"provisioningProfile"`
 	// Distribution is what the build is for: "app-store" (default, and
-	// TestFlight), "ad-hoc", "development" or "enterprise".
+	// TestFlight), "ad-hoc", "development" or "enterprise"; or "unsigned",
+	// an .ipa with no signature or profile, which needs neither, signed
+	// later, as a sideloading tool signs it.
 	Distribution string `json:"distribution"`
 	// MultipleWindows lets WindowOptions.OwnScene open windows of the system's
 	// own on iPad, beside each other (default: the app has one).
@@ -542,6 +550,16 @@ func (c *Config) validate() error {
 			return fmt.Errorf("windows.installDirName %q is the name of the app's folder, which %w", n, err)
 		}
 	}
+	if id := c.Windows.PackageIdentity; id != nil {
+		if strings.TrimSpace(id.Name) == "" || strings.TrimSpace(id.Publisher) == "" || strings.TrimSpace(id.ApplicationID) == "" {
+			return errors.New("windows.packageIdentity needs name, publisher and applicationId")
+		}
+		for _, v := range []string{id.Name, id.Publisher, id.ApplicationID} {
+			if strings.ContainsFunc(v, unicode.IsControl) {
+				return fmt.Errorf("windows.packageIdentity %q cannot hold control characters", v)
+			}
+		}
+	}
 	if c.Slug != "" && !slugRe.MatchString(c.Slug) {
 		return fmt.Errorf("slug %q is not a slug (lower-case letters and digits, with single hyphens between them)", c.Slug)
 	}
@@ -654,6 +672,9 @@ func (c *Config) validateMobile() error {
 			return fmt.Errorf("android.adaptiveIcon.background: %w", err)
 		}
 	}
+	if id := c.IOS.Identifier; id != "" && !bundleIDRe.MatchString(id) {
+		return fmt.Errorf("ios.identifier: %q is not a bundle identifier, as com.example.app (two or more names of letters, digits and -)", id)
+	}
 	if id := c.Android.Identifier; id != "" && !packageRe.MatchString(id) {
 		return fmt.Errorf("android.identifier: %q is not a package, as com.example.app (two or more names of letters, digits and _, each starting with a letter)", id)
 	}
@@ -703,6 +724,8 @@ var (
 	extRe    = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_+-]*$`)
 	// packageRe matches an Android package, as Android's build takes it.
 	packageRe = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$`)
+	// bundleIDRe matches a bundle identifier, as App Store Connect takes it.
+	bundleIDRe = regexp.MustCompile(`^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$`)
 	// appLinkPathRe matches the path of an app link, as /s or /open/app.
 	appLinkPathRe = regexp.MustCompile(`^(/[a-zA-Z0-9._~-]+)+$`)
 )
@@ -724,6 +747,17 @@ func (c *Config) forAndroid() *Config {
 	}
 	d := *c
 	d.Identifier = c.Android.Identifier
+	return &d
+}
+
+// forIOS is the configuration of the iOS app: its identifier is
+// ios.identifier, when it is set.
+func (c *Config) forIOS() *Config {
+	if c.IOS.Identifier == "" {
+		return c
+	}
+	d := *c
+	d.Identifier = c.IOS.Identifier
 	return &d
 }
 

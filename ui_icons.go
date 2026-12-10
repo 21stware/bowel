@@ -1,8 +1,11 @@
 package main
 
-import "github.com/egoist/mygo/ui"
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// Small line icons drawn in the text's color.
+)
 
-// Small line icons drawn in the text's color.
 var (
 	infoIcon     = icon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/>`)
 	nextIcon     = icon(`<path d="M9 6l6 6-6 6"/>`)
@@ -16,13 +19,15 @@ var (
 
 // infoTip is an ⓘ whose tooltip says text, and says it to a screen
 // reader too.
-func infoTip(c *ui.Context, p *pal, key, text string) ui.Element {
-	b := ui.ButtonBase(c.Key(key)).Size(18, 18).Shrink(0).Justify(ui.Center).AlignItems(ui.Center).Radius(p.r(9)).
-		Cursor(ui.CursorDefault).Label(text).Tooltip(text)
-	col := p.faint
-	if b.Hovered() {
-		col = p.ink2
-	}
-	b.Children(func() { ui.Icon(c, infoIcon).Size(13, 13).TextColor(col) })
+func infoTip(p *pal, key, text string) ui.Element {
+	b := ui.ButtonBase().Key(key).Group().Style(s.Width(18), s.Height(18), s.NoShrink(true), s.Justify(s.Center), s.Align(s.Center), s.Radius(p.r(9)), s.Cursor(s.CursorDefault)).Label(text).Tooltip(text)
+	b.Children(func() {
+		ui.Icon(infoIcon).Style(s.Width(13), s.Height(13), s.TextColor(p.faint), s.GroupHover(s.TextColor(p.ink2)))
+	})
 	return b
+}
+
+// icon is a 24×24 line glyph drawn in the text color, from its SVG shapes.
+func icon(shapes string) *ui.SVG {
+	return ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">` + shapes + `</svg>`))
 }

@@ -77,15 +77,17 @@ func (a *App) debugRun(dir, cmd string) string {
 			return "error: " + err.Error()
 		}
 	case "page":
-		u.win.Update(func() { u.page = arg })
+		u.win.Update(func() { u.page.Set(arg) })
 	case "x":
-		u.win.Update(func() { u.home.x, u.home.sub = arg, "" })
+		u.win.Update(func() { u.home.open(arg, "") })
 	case "sub":
-		u.win.Update(func() { u.home.x, u.home.sub = "routes", arg })
+		u.win.Update(func() { u.home.open("routes", arg) })
 	case "tools":
 		u.win.Update(func() {
-			u.setup.on = false
-			u.page, u.home.x, u.home.sub, u.home.toolsList = "home", "mode", "", true
+			u.setup.on.Set(false)
+			u.page.Set("home")
+			u.home.open("mode", "")
+			u.showTools()
 		})
 	case "show":
 		a.showWindow()

@@ -15,7 +15,12 @@ package main
 // and, on a touch screen, ctlTouch 44: no finger target is less, though
 // a chip may show a smaller face of it (touchFace, ctlTouchFace 34).
 
-import "github.com/egoist/mygo/ui"
+import (
+	"runtime"
+
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+)
 
 const (
 	ctlS     = 28
@@ -66,82 +71,73 @@ const (
 
 // ctlFrame makes b, a ButtonBase, a control of kind k h tall: its size,
 // corners, frame, fill and their hover and pressed states. It returns the
-// color its word and glyphs take. Callers give it their own children; a
+// color its word and glyphs take, a binding (the accent's follows the
+// window), and makes b a group, so that a word may also take a color while
+// it is hovered (s.GroupHover). Callers give it their own children; a
 // disabled one is dimmed by the toolkit (Disabled), and takes no hover.
-func ctlFrame(b ui.Element, p *pal, k ctlKind, h float32) ui.Color {
-	b.Row().Gap(ctlGap).AlignItems(ui.Center).Justify(ui.Center).Height(h).Shrink(0).
-		Padding(0, ctlPadX(h)).Radius(p.r(ctlR))
-	hov, down := b.Hovered(), b.Pressed()
+func ctlFrame(b ui.Element, p *pal, k ctlKind, h float32) func() style.Color {
+	b.Group().Style(style.Direction(style.Horizontal), style.Gap(ctlGap), style.Align(style.Center), style.Justify(style.Center),
+		style.Height(h), style.NoShrink(true), style.Padding(0, ctlPadX(h)), style.Radius(p.r(ctlR)))
 	switch k {
 	case ctlPrimary:
-		col := p.onAccent
 		if p.console {
 			// A terminal's primary is the accent's outline, its word.
-			b.Border(1, p.accentLine)
-			col = p.accentLine
-			if down {
-				b.Background(p.accent.Alpha(.18))
-			} else if hov {
-				b.Background(p.accent.Alpha(.10))
-			}
-			return col
+			b.Style(style.BorderWidth(1), style.BorderColor(p.accLine()),
+				style.Hover(style.Background(p.accent.Alpha(.10))),
+				style.Pressed(style.Background(p.accent.Alpha(.18))))
+			return p.accLine()
 		}
-		fill := p.accent
-		if down {
-			fill = fill.Mix(p.onAccent, .2)
-		} else if hov {
-			fill = fill.Mix(p.onAccent, .1)
-		}
-		lit(b.Background(fill), p)
-		return col
+		b.Style(style.Background(p.acc()),
+			style.Hover(style.Background(p.accent.Mix(p.onAccent, .1))),
+			style.Pressed(style.Background(p.accent.Mix(p.onAccent, .2))))
+		lit(b, p)
+		return p.onAcc()
 	case ctlDangerArmed:
 		// White on the red: the skin's onAccent is made for its accent
 		// and reads dark on some skins.
-		fill := p.signal
-		if down {
-			fill = fill.Mix(ui.RGB(0, 0, 0), .15)
-		} else if hov {
-			fill = fill.Mix(ui.RGB(0, 0, 0), .08)
-		}
-		b.Background(fill).Border(1, fill)
-		return ui.Hex("#ffffff")
+		fill, black := p.signal, style.RGB(0, 0, 0)
+		b.Style(style.Background(fill), style.BorderWidth(1), style.BorderColor(fill),
+			style.Hover(style.Background(fill.Mix(black, .08)), style.BorderColor(fill.Mix(black, .08))),
+			style.Pressed(style.Background(fill.Mix(black, .15)), style.BorderColor(fill.Mix(black, .15))))
+		return fixedColor(style.Hex("#ffffff"))
 	case ctlQuiet:
-		if down {
-			b.Background(p.hair)
-		} else if hov {
-			b.Background(p.hair2)
-		}
-		if hov || down {
-			return p.ink
-		}
-		return p.ink2
+		// Its word goes ink under the pointer (ctlQuietWord).
+		b.Style(style.Hover(style.Background(p.hair2)), style.Pressed(style.Background(p.hair)))
+		return fixedColor(p.ink2)
 	}
 	// ctlPlain and ctlDanger: a hairline frame on the card.
-	b.Background(p.card).Border(1, p.hair)
-	edge := p.mute
-	col := p.ink
+	edge, col := p.mute, p.ink
 	if k == ctlDanger {
 		edge, col = p.signal, p.signal
 	}
-	switch {
-	case down:
-		b.Background(p.hair2).BorderColor(edge)
-	case hov:
-		b.BorderColor(edge)
-	}
-	return col
+	b.Style(style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
+		style.Hover(style.BorderColor(edge)),
+		style.Pressed(style.Background(p.hair2), style.BorderColor(edge)))
+	return fixedColor(col)
 }
+
+// ctlQuietWord is what a ctlQuiet control's word and glyphs add to the
+// color ctlFrame gave them: ink while the control is hovered or pressed.
+func ctlQuietWord(p *pal) style.Attr {
+	return style.Of(style.GroupHover(style.TextColor(p.ink)), style.GroupPressed(style.TextColor(p.ink)))
+}
+
+// fixedColor is the binding of a color that does not change.
+func fixedColor(c style.Color) func() style.Color { return func() style.Color { return c } }
 
 // focusUnasked says whether a field may take the focus the user did not
 // ask for by tapping it: a page opening on its field, a panel on its
 // search, the rule field again after a rule is added. On a desktop that
-// saves a click; on Android the focus brings the on-screen keyboard up
-// over the page, so there a field waits to be tapped.
+// saves a click; on a phone's system the focus brings the on-screen
+// keyboard up over the page, so there a field waits to be tapped.
 func focusUnasked() bool { return unaskedFocus }
 
 // unaskedFocus is focusUnasked's answer; a test turns it off to see the
-// pages as Android has them.
-var unaskedFocus = !onAndroid
+// pages as a phone has them.
+var unaskedFocus = unaskedFocusOn(runtime.GOOS)
+
+// unaskedFocusOn is whether a field takes the focus unasked on goos.
+func unaskedFocusOn(goos string) bool { return !mobileOS(goos) }
 
 // ctlOff is a primary button that can't be pressed yet (nothing typed to
 // add): the accent would say "press me", and the toolkit's dimming makes
@@ -149,53 +145,79 @@ var unaskedFocus = !onAndroid
 // its word in mute, in every skin. It is said to be disabled, but keeps
 // the focus a TV's remote walks through (AccessDisabled): its click must
 // do nothing. It returns the word's color.
-func ctlOff(b ui.Element, p *pal) ui.Color {
-	b.AccessDisabled(true).Background(p.hair2).Border(1, p.hair2).Shadow(0, 0, 0, 0, ui.Color{})
-	return p.mute
+func ctlOff(b ui.Element, p *pal) func() style.Color {
+	off := style.Of(style.Background(p.hair2), style.BorderWidth(1), style.BorderColor(p.hair2), style.Shadow(style.BoxShadow{}))
+	b.AccessDisabled(true).Style(off, style.Hover(off), style.Pressed(off))
+	return fixedColor(p.mute)
 }
 
 // ctlWord is a control's word, one line: a label never breaks, as
 // "ドメインをコピー" on two lines reads as two buttons. Capitals and a
 // monospace are wider, so their Latin is a size smaller.
-func ctlWord(c *ui.Context, p *pal, label string, col ui.Color, weight int) ui.Element {
-	size := float32(ctlFont)
-	if (p.caps || p.mono()) && latin(label) {
-		size = 11.5
+func ctlWord[L string | func() string, C style.ColorValue](p *pal, label L, col C, weight int) ui.Element {
+	size := func(s string) float32 {
+		if (p.caps || p.mono()) && latin(s) {
+			return 11.5
+		}
+		return ctlFont
 	}
-	return p.word(c, label).FontSize(size).FontWeight(weight).TextColor(col).NoWrap()
+	var e ui.Element
+	if get, ok := any(label).(func() string); ok {
+		e = p.wordOf(get).Style(style.FontSize(func() float32 { return size(get()) }))
+	} else {
+		s := any(label).(string)
+		e = p.word(s).Style(style.FontSize(size(s)))
+	}
+	return e.Style(style.FontWeight(style.Weight(weight)), style.TextColor(col), style.NoWrap(true))
 }
 
 // button is a button of kind k h tall reading label.
-func button(c *ui.Context, p *pal, label string, k ctlKind, h float32) ui.Element {
-	b := ui.ButtonBase(c).Label(label)
+func button(p *pal, label string, k ctlKind, h float32) ui.Element {
+	b := ui.ButtonBase().Label(label)
 	col := ctlFrame(b, p, k, h)
+	return b.Children(func() { ctlLabel(p, label, col, k) })
+}
+
+// ctlLabel is the word of a control of kind k that ctlFrame made, in col.
+func ctlLabel(p *pal, label string, col func() style.Color, k ctlKind) ui.Element {
 	w := 500
 	if k == ctlPrimary || k == ctlDangerArmed {
 		w = 600
 	}
-	return b.Children(func() { ctlWord(c, p, label, col, w) })
+	e := ctlWord(p, label, col, w)
+	if k == ctlQuiet {
+		e.Style(ctlQuietWord(p))
+	}
+	return e
 }
 
 // busyButton is button while what it started runs: its word says so, it
 // takes no second press, and assistive technology hears it is busy.
-func busyButton(c *ui.Context, p *pal, label, busyLabel string, k ctlKind, h float32, busy bool) ui.Element {
-	if !busy {
-		return button(c, p, label, k, h)
-	}
-	return button(c, p, busyLabel, k, h).Disabled(true).Busy(true)
+func busyButton(p *pal, label, busyLabel string, k ctlKind, h float32, busy func() bool) ui.Element {
+	b := ui.ButtonBase().Label(func() string {
+		if busy() {
+			return busyLabel
+		}
+		return label
+	})
+	col := ctlFrame(b, p, k, h)
+	b.Disabled(busy).Busy(busy)
+	return b.Children(func() {
+		ui.Show(busy, func() { ctlLabel(p, busyLabel, col, k) }, func() { ctlLabel(p, label, col, k) })
+	})
 }
 
 // selectBtn is the button that opens a menu (the system's, b.Menu) or a
 // list: label, and a chevron pointing down, or up while open. A select's
 // word may be cut short where the row is tight, so it ellipsizes rather
 // than pushing its chevron out, and the whole of it is its tooltip.
-func selectBtn(c *ui.Context, p *pal, label string, h float32, open bool) ui.Element {
-	b := ui.ButtonBase(c).Label(label)
+func selectBtn[L string | func() string, V bool | func() bool](p *pal, label L, h float32, open V) ui.Element {
+	b := ui.ButtonBase().Label(label)
 	col := ctlFrame(b, p, ctlPlain, h)
-	b.Justify(ui.SpaceBetween).PaddingRight(ctlPadX(h) - 2)
+	b.Style(style.Justify(style.SpaceBetween), style.PaddingRight(ctlPadX(h)-2))
 	return b.Children(func() {
-		ctlWord(c, p, label, col, 500).Ellipsis("…").Shrink(1).MinWidth(0)
-		chevron(c, p.mute, open)
+		ctlWord(p, label, col, 500).Style(style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+		chevron(p.mute, open)
 	})
 }
 
@@ -203,83 +225,107 @@ func selectBtn(c *ui.Context, p *pal, label string, h float32, open bool) ui.Ele
 // that darkens under the pointer and takes the accent with the focus, with
 // a soft halo of it, as the controls' focus ring.
 func ctlField(in ui.Element, p *pal, h float32) ui.Element {
-	in.Height(h).Padding(0, ctlPadX(h)-2).Radius(p.r(ctlR)).Background(p.card).Border(1, p.hair).
-		FontSize(ctlFont).FocusRing(false)
-	return fieldState(in, p, in.Focused())
+	in.Style(style.Height(h), style.Padding(0, ctlPadX(h)-2), style.Radius(p.r(ctlR)), style.Background(p.card),
+		style.BorderWidth(1), style.BorderColor(p.hair), style.FontSize(ctlFont)).FocusRing(false)
+	return fieldState(in, p)
 }
 
 // ctlFieldBox is ctlField for a box that holds an input and more (a glyph,
-// a button): the box is the frame, its input bare; focused is whether the
-// input has the focus.
-func ctlFieldBox(box ui.Element, p *pal, h float32, focused bool) ui.Element {
-	box.Row().AlignItems(ui.Center).Height(h).Padding(0, ctlPadX(h)-2).Gap(ctlGap).Radius(p.r(ctlR)).
-		Background(p.card).Border(1, p.hair)
-	return fieldState(box, p, focused)
+// a button): the box is the frame, its input bare.
+func ctlFieldBox(box ui.Element, p *pal, h float32) ui.Element {
+	box.Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Height(h), style.Padding(0, ctlPadX(h)-2),
+		style.Gap(ctlGap), style.Radius(p.r(ctlR)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair))
+	return fieldState(box, p)
 }
 
 // fieldState gives a field's frame, f, its hover and focus: a hairline
 // that darkens under the pointer, and the accent with a soft halo of it
-// while what is typed into it has the focus. Call it after the children,
-// where whether the input has the focus is known.
-func fieldState(f ui.Element, p *pal, focused bool) ui.Element {
-	switch {
-	case focused:
-		f.BorderColor(p.accentLine).Shadow(0, 0, 0, 3, p.accentLine.Alpha(.16))
-	case f.Hovered():
-		f.BorderColor(p.mute)
-	}
-	return f
+// while what is typed into it, f or an input inside it, has the focus.
+func fieldState(f ui.Element, p *pal) ui.Element {
+	return f.Style(style.Hover(style.BorderColor(p.mute)),
+		style.FocusWithin(style.BorderColor(p.accentLine), style.Shadow(style.BoxShadow{Spread: 3, Color: p.accentLine.Alpha(.16)})))
 }
 
 // ctlBareInput is an input inside a ctlFieldBox: no frame of its own.
 func ctlBareInput(in ui.Element) ui.Element {
-	return in.Grow(1).MinWidth(0).Padding(0).Background(ui.Color{}).Border(0, ui.Color{}).FontSize(ctlFont).FocusRing(false)
+	return in.Style(style.Grow(1), style.MinWidth(0), style.Padding(0), style.Background(style.Transparent),
+		style.BorderWidth(0), style.FontSize(ctlFont)).FocusRing(false)
 }
 
 // segTrack is a segmented control's track h tall: segments sit inside it,
 // ctlSegPad in, each segItem.
 func segTrack(e ui.Element, p *pal, h float32) ui.Element {
-	return e.Row().Height(h).Padding(ctlSegPad).Gap(0).Radius(p.r(ctlR + 1)).Background(p.hair2).Shrink(0)
+	return e.Style(style.Direction(style.Horizontal), style.Height(h), style.Padding(ctlSegPad), style.Gap(0),
+		style.Radius(p.r(ctlR+1)), style.Background(p.hair2), style.NoShrink(true))
 }
 
 // segItem makes s, a ButtonBase or a SegmentedBase's segment, one segment
 // of a segTrack; on is whether it is the one chosen, raised off the track
-// (or, in a skin that brackets, bracketed). It returns its word's color
-// and weight. A disabled segment is the toolkit's dimmed.
-func segItem(s ui.Element, p *pal, on bool) (ui.Color, int) {
-	s.AlignSelf(ui.Stretch).Padding(0, 10).Radius(p.r(ctlR - 1)).Justify(ui.Center).AlignItems(ui.Center)
-	if on {
-		if !p.brackets() {
-			// On a dark paper the card is all but the track's color, so
-			// the raised one is lifted toward the ink.
-			lift := p.card
-			if p.dark {
-				lift = p.paper.Mix(p.ink, .14)
-			}
-			s.Background(lift).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, .14))
+// (or, in a skin that brackets, bracketed), a value or a binding. It
+// returns the style of its word. A disabled segment is the toolkit's
+// dimmed.
+func segItem[V bool | func() bool](s ui.Element, p *pal, on V) style.Attr {
+	s.Style(style.AlignSelf(style.Stretch), style.Padding(0, 10), style.Radius(p.r(ctlR-1)), style.Justify(style.Center), style.Align(style.Center),
+		style.Hover(style.Background(p.hover)), style.Pressed(style.Background(p.hair)))
+	if !p.brackets() {
+		// On a dark paper the card is all but the track's color, so
+		// the raised one is lifted toward the ink.
+		lift := p.card
+		if p.dark {
+			lift = p.paper.Mix(p.ink, .14)
 		}
-		picked(s, p, true)
-		return p.ink, 600
+		raised := style.Of(style.Background(lift), style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: style.RGBA(0, 0, 0, .14)}))
+		s.Style(style.When(on, raised, style.Hover(raised), style.Pressed(raised)))
 	}
-	if s.Pressed() {
-		s.Background(p.hair)
-	} else if s.Hovered() {
-		s.Background(p.hover)
-	}
-	return p.ink2, 500
+	picked(s, p, on)
+	return style.Of(style.TextColor(p.ink2), style.FontWeight(500), style.When(on, style.TextColor(p.ink), style.FontWeight(600)))
 }
 
 // touchFace makes b, a ButtonBase on a touch screen, a finger's height
 // (ctlTouch) while it shows only h of it: its face, a fill and an edge of
 // width ew with corners radius, is drawn h tall in its middle. A row of
 // chips keeps its look, and no finger misses one.
-func touchFace(b ui.Element, h float32, fill, edge ui.Color, ew, radius float32) ui.Element {
-	return b.Height(ctlTouch).Draw(func(pt *ui.Painter, r ui.Rect) {
+func touchFace(b ui.Element, h float32, fill, edge style.Color, ew, radius float32) ui.Element {
+	return b.Style(style.Height(ctlTouch)).Draw(func(pt *ui.Painter, r ui.Rect) {
 		f := ui.Rect{X: r.X, Y: r.Y + (r.H-h)/2, W: r.W, H: h}
 		rad := min(radius, h/2)
 		pt.Fill(f, fill, rad)
 		if ew > 0 && edge.A > 0 {
-			pt.Stroke(f, edge, rad, ew)
+			pt.Border(f, edge, ew, rad)
 		}
 	})
+}
+
+// boolOf is v, a value or a binding, as a function.
+func boolOf[V bool | func() bool](v V) func() bool {
+	if f, ok := any(v).(func() bool); ok {
+		return f
+	}
+	b := any(v).(bool)
+	return func() bool { return b }
+}
+
+// repaintOn repaints e, whose Draw reads get untracked, as get changes.
+func repaintOn(e ui.Element, get func() bool) {
+	ui.Watch(get, func(bool, bool) { e.Repaint() })
+}
+
+// kv is rows of a name and its value, the names in a column.
+func kv(p *pal, rows [][2]string) {
+	ui.Column().Style(style.Gap(5)).Children(func() {
+		for _, r := range rows {
+			ui.Row().Style(style.Gap(12), style.Align(style.Start)).Children(func() {
+				ui.Text(r[0]).Style(style.FontSize(12), style.TextColor(p.mute), style.Width(110), style.NoShrink(true))
+				ui.Text(r[1]).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1))
+			})
+		}
+	})
+}
+
+// dangerBtn takes something away; armed, it asks to be pressed again.
+func dangerBtn(p *pal, label string, armed bool) ui.Element {
+	if armed {
+		return button(p, label, ctlDangerArmed, ctlS)
+	}
+	return button(p, label, ctlDanger, ctlS)
 }

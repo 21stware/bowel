@@ -144,7 +144,7 @@ func spawnWithVPN(a *App, bin string) (core.Process, error) {
 	}
 	args, dir, env := a.core.Args()
 	// The core asks which app opened a connection here (its owner module,
-	// in mobile/android/build.sh's core), for app rules and the app a
+	// in the mihomo mobile/android/build.sh builds), for app rules and the app a
 	// connection shows; the VPN service answers.
 	owners := filepath.Join(dir, "owner.sock")
 	env = append(env, "BOWEL_OWNER_SOCKET="+owners)

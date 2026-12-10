@@ -302,27 +302,47 @@ export interface WindowsConfig {
   timestampUrl?: string;
   /**
    * An NSIS script that the installer includes, e.g. `build/installer.nsh`:
-   * the macros it defines among `customInit`, `customInstall` and
-   * `customUnInstall` run when the installer starts, at the end of the
-   * install, and in the uninstall before the app's folder is removed;
-   * `customUnPage` (left with `customUnPageLeave`) adds an uninstaller
-   * page before the confirm page, and `customUnConfirmShow` and
-   * `customUnConfirmLeave` run as the confirm page shows and is left.
+   * the macros it defines among `customInit`, `customInstall`,
+   * `customUnInstallBefore` and `customUnInstall` run when the installer
+   * starts, at the end of the install, in the uninstall right after closing
+   * the app (before deleting shortcuts and registry keys), and in the
+   * uninstall before the app's folder is removed; `customUnPage` (left with
+   * `customUnPageLeave`) adds an uninstaller page before the confirm page,
+   * and `customUnConfirmShow` and `customUnConfirmLeave` run as the confirm
+   * page shows and is left.
    */
   installerInclude?: string;
+  /**
+   * The identity of an external-location MSIX (sparse) package that the app
+   * registers apart, declared in an `<msix>` element of the executable's
+   * manifest, so that Windows gives the executable the package's identity.
+   */
+  packageIdentity?: WindowsPackageIdentity;
+}
+
+/** An external-location MSIX package, as its `AppxManifest.xml` names it. */
+export interface WindowsPackageIdentity {
+  /** The package's name, its `Identity` element's `Name`. */
+  name: string;
+  /** The package's publisher, its `Identity` element's `Publisher`, e.g. `CN=Example`. */
+  publisher: string;
+  /** The `Id` of the package's `Application` element for the executable. */
+  applicationId: string;
 }
 
 /** Linux packaging. */
 /** The iOS app. */
 export interface IOSConfig {
+  /** The iOS app's bundle identifier, in place of `identifier`, for an app whose bundle identifier was settled before: iOS builds and their development app use it (default: `identifier`). */
+  identifier?: string;
   /** The oldest iOS the app runs on (default: `17.0`). */
   minimumSystemVersion?: string;
   /** The ID of the Apple developer team that signs the app for devices. */
   team?: string;
   /** The provisioning profile to sign with: its name, UUID or the path of a `.mobileprovision` (default: the installed one that best fits). */
   provisioningProfile?: string;
-  /** What the build is for (default: `app-store`, TestFlight too). */
-  distribution?: "app-store" | "ad-hoc" | "development" | "enterprise";
+  /** What the build is for (default: `app-store`, TestFlight too); `unsigned`, an `.ipa` with no signature or profile, signed later. */
+  distribution?: "app-store" | "ad-hoc" | "development" | "enterprise" | "unsigned";
   /** `CFBundleVersion`, which must grow with every upload of a version (default: the version). */
   /** Lets WindowOptions.OwnScene open windows of the system's own on iPad. */
   multipleWindows?: boolean;

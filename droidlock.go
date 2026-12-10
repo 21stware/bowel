@@ -21,7 +21,7 @@ import (
 )
 
 // coreFinish changes the core's config last (core.Input.Finish): nil on
-// desktops, lockListeners on Android.
+// desktops, lockListeners on Android, tunnelConfig on iOS.
 var coreFinish func(map[string]any) error
 
 const (
@@ -107,6 +107,29 @@ func lockListeners(cfg map[string]any, l droidLock) error {
 	for _, k := range []string{"external-controller-tls", "external-controller-cors"} {
 		delete(cfg, k)
 	}
+	return nil
+}
+
+// tunnelConfig makes cfg, a config core.BuildConfig finished, that of the
+// core in iOS's tunnel (app_ios.go), as the Flutter app's bridge had it
+// (mobile/bridge: no port on iOS, sharing with the LAN and the geo update
+// Android's alone):
+//   - Android's locks (lockListeners) with nothing shared, whatever the
+//     settings say: no port for apps set by hand, as any app on the phone
+//     may connect to 127.0.0.1, and none for other devices, whose
+//     connections the tunnel's little memory is not for;
+//   - of the listeners the probe's alone, behind l's login: the app's own
+//     requests go by the TUN, as any app's;
+//   - no download of the rule data in the tunnel, for the same memory: it
+//     ships with the app (copyGeo).
+func tunnelConfig(cfg map[string]any, l droidLock) error {
+	cfg["allow-lan"] = false
+	if err := lockListeners(cfg, droidLock{Pass: l.Pass}); err != nil {
+		return err
+	}
+	ls, _ := cfg["listeners"].([]any)
+	cfg["listeners"] = slices.DeleteFunc(ls, func(x any) bool { return x.(map[string]any)["name"] != probeListener })
+	cfg["geo-auto-update"] = false
 	return nil
 }
 

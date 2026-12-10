@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -344,7 +345,7 @@ func (c *checker) palette(key string, v any) {
 }
 
 // Contrast is WCAG's contrast ratio of a and b.
-func Contrast(a, b ui.Color) float64 {
+func Contrast(a, b style.Color) float64 {
 	la, lb := luminance(a), luminance(b)
 	if la < lb {
 		la, lb = lb, la
@@ -352,7 +353,7 @@ func Contrast(a, b ui.Color) float64 {
 	return (la + .05) / (lb + .05)
 }
 
-func luminance(c ui.Color) float64 {
+func luminance(c style.Color) float64 {
 	ch := func(v uint8) float64 {
 		s := float64(v) / 255
 		if s <= .03928 {

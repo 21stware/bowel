@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -16,66 +17,72 @@ import (
 func trafficWord() string { return i18n.T("流量", "Traffic") }
 
 // trafficNormal is the board's: the speed and today's and this month's
-// totals at the left, the bars beside them.
-func (u *UI) trafficNormal(c *ui.Context, p *pal, box ui.Rect) {
-	t := u.tick
-	kickAt = ui.Point{X: paneX, Y: 14}
+// totals at the left, the bars beside them. box is the cell's, as the
+// board built it; the board builds the cell again when it changes.
+func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 	cellNarrow = box.W < 230
 	defer func() { cellNarrow = false }()
+	speed := func() ui.Element { return speedLine(p, u.tick.Get) }
 	if box.W < 480 {
 		// Beside 连接, narrow: the speed over the bars, the totals beside it.
-		ui.Column(c).Fill().Padding(14, paneX, 12, paneX).Gap(6).Children(func() {
-			cellKicker(c, p, "traffic", trafficWord())
-			u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element { return speedLine(c, p, t) })
-			u.sharedBars(c, p, max(20, box.H-14-12-15-6-30-6-15-6))
-			ui.Row(c).Gap(8).Children(func() {
-				ui.Text(c, fmt.Sprintf(i18n.T("今日 %s", "Today %s"), fmtBytes(t.TodayDown))).FontSize(11).TextColor(p.mute).NoWrap().Shrink(0)
-				ui.Spacer(c)
-				ui.Text(c, i18n.T("最近 90 秒 · 颜色 = 路由", "Last 90 seconds · Color = route")).FontSize(11).TextColor(p.mute).SingleLine().Ellipsis("…").Shrink(1).MinWidth(0)
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 12, paneX), s.Gap(6)).Children(func() {
+			cellKicker(p, "traffic", trafficWord())
+			u.share(speedMatch{}, "speed", speed)
+			u.sharedBars(p, max(20, box.H-14-12-15-6-30-6-15-6))
+			ui.Row().Style(s.Gap(8)).Children(func() {
+				ui.Text(func() string {
+					return fmt.Sprintf(i18n.T("今日 %s", "Today %s"), fmtBytes(u.tick.Get().TodayDown))
+				}).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
+				ui.Spacer()
+				ui.Text(i18n.T("最近 90 秒 · 颜色 = 路由", "Last 90 seconds · Color = route")).Style(s.FontSize(11), s.TextColor(p.mute), s.SingleLine(true), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
 			})
 		})
 		return
 	}
-	ui.Row(c).Fill().Padding(14, paneX, 12, paneX).Gap(24).Children(func() {
-		ui.Column(c).Gap(6).Shrink(0).Children(func() {
-			cellKicker(c, p, "traffic", trafficWord())
-			u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element { return speedLine(c, p, t) })
-			ui.Spacer(c)
-			ui.Text(c, fmt.Sprintf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t.TodayDown), fmtBytes(t.MonthDown))).FontSize(11).TextColor(p.mute).NoWrap()
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 12, paneX), s.Gap(24)).Children(func() {
+		ui.Column().Style(s.Gap(6), s.NoShrink(true)).Children(func() {
+			cellKicker(p, "traffic", trafficWord())
+			u.share(speedMatch{}, "speed", speed)
+			ui.Spacer()
+			ui.Text(func() string {
+				t := u.tick.Get()
+				return fmt.Sprintf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t.TodayDown), fmtBytes(t.MonthDown))
+			}).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true))
 		})
-		ui.Column(c).Grow(1).Shrink(1).Basis(0).MinWidth(0).Gap(5).Children(func() {
-			u.sharedBars(c, p, max(20, box.H-14-12-5-15))
-			ui.Text(c, i18n.T("最近 90 秒 · 颜色 = 路由", "Last 90 seconds · Color = route")).FontSize(11).TextColor(p.mute).NoWrap().AlignSelf(ui.End)
+		ui.Column().Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0), s.Gap(5)).Children(func() {
+			u.sharedBars(p, max(20, box.H-14-12-5-15))
+			ui.Text(i18n.T("最近 90 秒 · 颜色 = 路由", "Last 90 seconds · Color = route")).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true), s.AlignSelf(s.End))
 		})
 	})
 }
 
 // trafficExpanded is the cell open: the speed and the bars, taller, then
-// 明细.
-func (u *UI) trafficExpanded(c *ui.Context, p *pal, w float32) {
-	u.detailHead(c, p, "traffic", trafficWord(), func() { detailTitle(c, p, i18n.T("流量分析", "Traffic analysis")) }, nil)
-	in := ui.Scroll(c.Key("ana-detail")).Grow(1).Padding(14, paneX, 22, paneX)
+// 明细, which fades in a little after the cell starts to open.
+func (u *UI) trafficExpanded(p *pal, w float32) {
+	u.detailHead(p, "traffic", trafficWord(), func() { detailTitle(p, i18n.T("流量分析", "Traffic analysis")) }, nil)
 	open := motion
 	open.Delay = 110 * time.Millisecond
-	q := in.AnimateTo("open", 1, open)
-	scrollShares(in.Opacity(q), func() {
-		u.speedDetail(c, p)
-		u.anaDetail(c, p, w-2*paneX)
+	q := animateIn(0, 1, open)
+	in := ui.ScrollView().Key("ana-detail").Style(s.Grow(1), s.Padding(14, paneX, 22, paneX), ui.LiveOpacity(q))
+	scrollShares(in, func() {
+		u.speedDetail(p)
+		u.anaDetail(p, w-2*paneX)
 	})
 }
 
 // trafficCompact is the cell squeezed: the speed, and where there is
 // room, the bars.
-func (u *UI) trafficCompact(c *ui.Context, p *pal, v string) {
-	t := u.tick
-	sub := fmt.Sprintf(i18n.T("今日 %s", "Today %s"), fmtBytes(t.TodayDown))
+func (u *UI) trafficCompact(p *pal, v string) {
+	sub := func() string {
+		return fmt.Sprintf(i18n.T("今日 %s", "Today %s"), fmtBytes(u.tick.Get().TodayDown))
+	}
 	var list func()
 	if v != "strip" && v != "mini" {
-		list = func() { u.sharedBars(c, p, 40) }
+		list = func() { u.sharedBars(p, 40) }
 	}
-	u.compact(c, p, v, "traffic", trafficWord(), func(size float32) {
-		u.share(c, speedMatch{}, "speed", func(c *ui.Context) ui.Element {
-			return disp(ui.Text(c, "↓ "+fmtRate(t.Down)), p).FontSize(size).FontWeight(600).FontFeatures("tnum").TextColor(p.ink).NoWrap()
+	u.compactWith(p, v, "traffic", trafficWord(), nil, func(size float32) {
+		u.share(speedMatch{}, "speed", func() ui.Element {
+			return disp(ui.Text(func() string { return "↓ " + fmtRate(u.tick.Get().Down) }), p).Style(s.FontSize(size), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true))
 		})
-	}, sub, list)
+	}, nil, sub, list)
 }

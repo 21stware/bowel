@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/settings"
@@ -23,13 +24,14 @@ var tvSkinPages = []struct {
 	set  func(u *UI)
 }{
 	{"home", func(u *UI) {}},
-	{"activity", func(u *UI) { u.page = "activity"; u.act.apply(actFixtureConns(), actFixtureLogs()) }},
-	{"providers", func(u *UI) { u.page = "providers" }},
-	{"providers-empty", func(u *UI) { u.page, u.snap.Providers = "providers", nil }},
-	{"settings", func(u *UI) { u.page = "settings" }},
-	{"group", func(u *UI) { u.home.x, u.home.sub = "routes", "ai" }},
+	{"activity", func(u *UI) { u.page.Set("activity"); u.act.apply(actFixtureConns(), actFixtureLogs()) }},
+	{"providers", func(u *UI) { u.page.Set("providers") }},
+	{"providers-empty", func(u *UI) { u.page.Set("providers"); u.editSnap(func(s *Snapshot) { s.Providers = nil }) }},
+	{"settings", func(u *UI) { u.page.Set("settings") }},
+	{"group", func(u *UI) { u.home.open("routes", "ai") }},
 	{"conn", func(u *UI) {
-		u.page, u.act.open = "activity", "c04"
+		u.page.Set("activity")
+		u.act.open.Set("c04")
 		u.act.apply(actFixtureConns(), actFixtureLogs())
 	}},
 }
@@ -43,7 +45,7 @@ func TestTVSkinShots(t *testing.T) {
 	if dir == "" {
 		t.Skip()
 	}
-	w, h, tv := 960, 540, true
+	w, h, tv := float32(960), float32(540), true
 	if os.Getenv("MOHO_TV_DESKTOP") != "" {
 		w, h, tv = 1060, 760, false
 	}
@@ -63,8 +65,10 @@ func TestTVSkinShots(t *testing.T) {
 			var imgs []image.Image
 			for _, pg := range tvSkinPages {
 				u := fixtureUI()
-				u.snap.Settings = settings.Defaults.Clone()
-				skinPick(&u.snap.Settings, k.id)
+				u.editSnap(func(s *Snapshot) {
+					s.Settings = settings.Defaults.Clone()
+					skinPick(&s.Settings, k.id)
+				})
 				pg.set(u)
 				tt := ui.NewTesterWith(u.view, w, h, ui.TesterOptions{Dark: dark})
 				tt.Frame()
@@ -72,6 +76,7 @@ func TestTVSkinShots(t *testing.T) {
 				tt.Frame()
 				shot(t, tt, name+"-"+pg.name)
 				imgs = append(imgs, tt.Image())
+				noUntracked(t, tt)
 			}
 			for i := 0; i < len(imgs); i += 4 {
 				sheet(t, filepath.Join(dir, "sheet-"+name+"-"+string(rune('a'+i/4))+".png"), imgs[i:min(i+4, len(imgs))])
@@ -116,7 +121,7 @@ func TestTVSkinLook(t *testing.T) {
 			}
 			onTV = true
 			p := tvLook(base)
-			for _, bg := range []ui.Color{p.paper, p.card} {
+			for _, bg := range []s.Color{p.paper, p.card} {
 				if c := contrast(p.mute, bg); c < tvMuteContrast {
 					t.Errorf("%s dark=%v: muted text %.2f:1", k.id, p.dark, c)
 				}

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image/color"
 	"os"
 	"strings"
 	"testing"
@@ -37,7 +38,7 @@ func TestTVShellPages(t *testing.T) {
 	}
 	for page, want := range pages {
 		u := fixtureUI()
-		u.page = page
+		u.page.Set(page)
 		tt := tvShot(t, u, "tvn-"+page)
 		for _, s := range want {
 			if !tt.HasText(s) {
@@ -75,18 +76,18 @@ func TestTVShellPicker(t *testing.T) {
 	if !ok {
 		t.Fatalf("no card for %s: %q", r.Name, tt.Texts())
 	}
-	tt.ClickAt(rect.X+rect.W/2, rect.Y+rect.H/2)
+	tt.ClickAt(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
 	tvSettle(tt)
 	shot(t, tt, "tvn-picker")
-	if u.tvs().pick != r.ID || !tt.HasText("自动最快") || !tt.HasText("按返回键关闭") {
-		t.Fatalf("picker not open for %s (%q): %q", r.ID, u.tvs().pick, tt.Texts())
+	if u.tvs().pick.Peek() != r.ID || !tt.HasText("自动最快") || !tt.HasText("按返回键关闭") {
+		t.Fatalf("picker not open for %s (%q): %q", r.ID, u.tvs().pick.Peek(), tt.Texts())
 	}
 	if !u.tvTakesBack() {
 		t.Fatal("back not taken with the list open")
 	}
 	u.tvBack()
 	tvSettle(tt)
-	if u.tvs().pick != "" || tt.HasText("按返回键关闭") {
+	if u.tvs().pick.Peek() != "" || tt.HasText("按返回键关闭") {
 		t.Fatalf("back left the list open: %q", tt.Texts())
 	}
 	if u.tvTakesBack() {
@@ -112,8 +113,8 @@ func tvWalk(tt *ui.Tester, keys ...ui.Key) []string {
 // left and right stay in a row.
 func TestTVShellRemote(t *testing.T) {
 	asTV(t)
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(time.Second)
@@ -134,16 +135,16 @@ func TestTVShellRemote(t *testing.T) {
 		}
 	}
 	got = tvWalk(tt, ui.KeyRight, ui.KeyRight, ui.KeyEnter)
-	if got[2] != "提供商" || u.page != "providers" {
-		t.Fatalf("pages: %q, on %q", got, u.page)
+	if got[2] != "提供商" || u.page.Peek() != "providers" {
+		t.Fatalf("pages: %q, on %q", got, u.page.Peek())
 	}
 	if !u.tvTakesBack() {
 		t.Fatal("back not taken on 提供商")
 	}
 	u.tvBack()
 	tt.Advance(300 * time.Millisecond)
-	if u.page != "home" {
-		t.Fatalf("back from 提供商 to %q", u.page)
+	if u.page.Peek() != "home" {
+		t.Fatalf("back from 提供商 to %q", u.page.Peek())
 	}
 }
 
@@ -152,16 +153,16 @@ func TestTVShellRemote(t *testing.T) {
 // list with the focus on the card again.
 func TestTVShellPickByRemote(t *testing.T) {
 	asTV(t)
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(time.Second)
 	got := tvWalk(tt, ui.KeyDown, ui.KeyDown, ui.KeyRight, ui.KeyEnter)
-	if !strings.HasPrefix(got[2], "AI 服务") || u.tvs().pick == "" {
-		t.Fatalf("no list opened: %q, pick %q", got, u.tvs().pick)
+	if !strings.HasPrefix(got[2], "AI 服务") || u.tvs().pick.Peek() == "" {
+		t.Fatalf("no list opened: %q, pick %q", got, u.tvs().pick.Peek())
 	}
-	r := u.route(u.tvs().pick)
+	r := u.snap.Peek().route(u.tvs().pick.Peek())
 	n, _ := u.node(r.Node)
 	if got[3] != n.Display {
 		t.Fatalf("list opened with the focus on %q, want %q, in use", got[3], n.Display)
@@ -187,8 +188,138 @@ func TestTVShellPickByRemote(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(300 * time.Millisecond)
-	if u.tvs().pick != "" || !strings.HasPrefix(tvFocused(tt), "AI 服务") {
-		t.Fatalf("back: pick %q, focus on %q", u.tvs().pick, tvFocused(tt))
+	if u.tvs().pick.Peek() != "" || !strings.HasPrefix(tvFocused(tt), "AI 服务") {
+		t.Fatalf("back: pick %q, focus on %q", u.tvs().pick.Peek(), tvFocused(tt))
+	}
+}
+
+// TestTVFocusHasNoRing: the remote's focus on a card is its lift, with no
+// ring: the ring's reach is only the room a scroll keeps around it, a
+// card's width past it, where a ring crossed the page.
+func TestTVFocusHasNoRing(t *testing.T) {
+	asTV(t)
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
+	u := fixtureUI()
+	tt := ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{})
+	tt.Advance(time.Second)
+	tt.Frame()
+	name, r := tvFocusedBox(tt)
+	if name == "" {
+		t.Fatal("no focus")
+	}
+	img := tt.Image()
+	scale := float32(img.Bounds().Dx()) / 960
+	ring := 0
+	// Down the page from the card's foot, past where a ring at the reveal
+	// room would cross: the theme's focus color, not paper or shadow.
+	x := int((r.X + r.W + 8) * scale)
+	for y := int((r.Y + r.H) * scale); y < int((r.Y+r.H+tvRevealRoom+12)*scale) && y < img.Bounds().Dy(); y++ {
+		c := color.NRGBAModel.Convert(img.At(x, y)).(color.NRGBA)
+		if int(c.G)-int(c.B) > 40 && int(c.G)-int(c.R) > 10 {
+			ring++
+		}
+	}
+	if ring > 0 {
+		t.Errorf("a ring around the focus at %v: %d pixels of it under its corner", r, ring)
+	}
+}
+
+// TestTVFocusIsAnInkCapsule: the remote's focus fills a card with the ink,
+// as 0.11's did, its words turned to the paper, in the dark and the light.
+func TestTVFocusIsAnInkCapsule(t *testing.T) {
+	asTV(t)
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
+	for _, dark := range []bool{true, false} {
+		u := fixtureUI()
+		tt := ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: dark})
+		tt.Advance(time.Second)
+		tvWalk(tt, ui.KeyRight, ui.KeyDown, ui.KeyDown, ui.KeyRight) // a group's card
+		tt.Advance(400 * time.Millisecond)
+		tt.Frame()
+		name, r := tvFocusedBox(tt)
+		if name == "" {
+			t.Fatal("no focus")
+		}
+		img := tt.Image()
+		scale := float32(img.Bounds().Dx()) / 960
+		at := func(x, y float32) color.NRGBA {
+			return color.NRGBAModel.Convert(img.At(int(x*scale), int(y*scale))).(color.NRGBA)
+		}
+		near := func(a, b color.NRGBA) int {
+			return max(absDiff(a.R, b.R), absDiff(a.G, b.G), absDiff(a.B, b.B))
+		}
+		paper, fill := at(r.X+r.W/2, r.Y-30), at(r.X+r.W-4, r.Y+r.H/2)
+		if d := near(fill, paper); d < 120 {
+			t.Errorf("dark %v: the focus %q at %v is filled %v, on paper %v: no capsule", dark, name, r, fill, paper)
+		}
+		// Its words: pixels of the paper inside the ink.
+		var words int
+		for y := r.Y + 2; y < r.Y+r.H-2; y++ {
+			for x := r.X + 2; x < r.X+r.W-2; x++ {
+				if near(at(x, y), paper) < 40 {
+					words++
+				}
+			}
+		}
+		if words < 300 { // about 800 turned, 24 not
+			t.Errorf("dark %v: the focus %q has %d pixels of the paper: its words are not turned", dark, name, words)
+		}
+	}
+}
+
+func absDiff(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
+
+// TestTVTabFocusIsAnInkCapsule: a page's tab along the top takes the
+// remote's focus as the cards do, an ink capsule with no ring, and the rule
+// under the page shown still shows in it, in the dark and the light.
+func TestTVTabFocusIsAnInkCapsule(t *testing.T) {
+	asTV(t)
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
+	for _, dark := range []bool{true, false} {
+		u := fixtureUI()
+		tt := ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: dark})
+		tt.Advance(time.Second)
+		tvWalk(tt, ui.KeyUp) // from the hero onto the page shown's tab
+		tt.Advance(400 * time.Millisecond)
+		tt.Frame()
+		name, r := tvFocusedBox(tt)
+		if name != "主页" {
+			t.Fatalf("dark %v: up from the hero put the focus on %q, want the 主页 tab", dark, name)
+		}
+		img := tt.Image()
+		scale := float32(img.Bounds().Dx()) / 960
+		at := func(x, y float32) color.NRGBA {
+			return color.NRGBAModel.Convert(img.At(int(x*scale), int(y*scale))).(color.NRGBA)
+		}
+		near := func(a, b color.NRGBA) int {
+			return max(absDiff(a.R, b.R), absDiff(a.G, b.G), absDiff(a.B, b.B))
+		}
+		paper, fill := at(r.X-10, r.Y+r.H/2), at(r.X+6, r.Y+r.H/2)
+		if d := near(fill, paper); d < 120 {
+			t.Errorf("dark %v: the tab at %v is filled %v, on paper %v: no capsule", dark, r, fill, paper)
+		}
+		ring := 0
+		for d := float32(1); d <= 6; d++ {
+			for x := r.X - d; x <= r.X+r.W+d; x++ {
+				for _, y := range []float32{r.Y - d, r.Y + r.H + d} {
+					if c := at(x, y); int(c.G)-int(c.B) > 40 && int(c.G)-int(c.R) > 10 {
+						ring++
+					}
+				}
+			}
+		}
+		if ring > 0 {
+			t.Errorf("dark %v: a ring around the tab at %v: %d pixels of it", dark, r, ring)
+		}
+		// The rule, 2 high and 18 wide, 5 over the tab's foot, against the
+		// tab beside it.
+		y := r.Y + r.H - 6
+		if d := near(at(r.X+r.W/2, y), at(r.X+r.W/2-14, y)); d < 100 {
+			t.Errorf("dark %v: the rule under the page shown is not seen in its focused tab (%d apart)", dark, d)
+		}
 	}
 }
 
@@ -199,8 +330,8 @@ func TestTVShellLook(t *testing.T) {
 		t.Skip()
 	}
 	asTV(t)
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	for _, dark := range []bool{true, false} {
 		name := map[bool]string{true: "dark", false: "light"}[dark]
 		u := fixtureUI()
@@ -212,7 +343,8 @@ func TestTVShellLook(t *testing.T) {
 			tt.Frame()
 			shot(t, tt, "look-"+name+"-"+stop)
 		}
-		look("1-hero")
+		look("0-tab", ui.KeyUp)
+		look("1-hero", ui.KeyDown)
 		look("2-numbers", ui.KeyRight)
 		look("3-mode", ui.KeyDown)
 		look("4-group", ui.KeyDown, ui.KeyRight)
@@ -220,7 +352,7 @@ func TestTVShellLook(t *testing.T) {
 		look("6-policy", ui.KeyUp, ui.KeyUp, ui.KeyUp, ui.KeyUp, ui.KeyUp)
 		look("7-home-end", ui.KeyEscape, ui.KeyDown, ui.KeyDown, ui.KeyDown)
 		for _, pg := range []string{"activity", "providers", "settings"} {
-			u.page = pg
+			u.page.Set(pg)
 			look("8-"+pg, ui.KeyDown)
 		}
 	}
@@ -231,23 +363,23 @@ func TestTVShellLook(t *testing.T) {
 // the row again.
 func TestTVShellPhoneCode(t *testing.T) {
 	asTV(t)
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	u := fixtureUI()
-	u.page = "settings"
+	u.page.Set("settings")
 	tt := ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: true})
 	tt.Advance(time.Second)
 	got := tvWalk(tt, ui.KeyDown, ui.KeyEnter)
 	tt.Advance(time.Second)
 	tt.Frame()
 	shot(t, tt, "tvn-phone-code")
-	if !u.tv().open || got[1] != i18n.T("关闭", "Close") {
-		t.Fatalf("code not open with the focus on 关闭: open %v, %q", u.tv().open, got)
+	if !u.tv().open.Peek() || got[1] != i18n.T("关闭", "Close") {
+		t.Fatalf("code not open with the focus on 关闭: open %v, %q", u.tv().open.Peek(), got)
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(300 * time.Millisecond)
-	if u.tv().open || !strings.HasPrefix(tvFocused(tt), "在手机上设置") {
-		t.Fatalf("back: open %v, focus on %q", u.tv().open, tvFocused(tt))
+	if u.tv().open.Peek() || !strings.HasPrefix(tvFocused(tt), "在手机上设置") {
+		t.Fatalf("back: open %v, focus on %q", u.tv().open.Peek(), tvFocused(tt))
 	}
 }
 
@@ -256,8 +388,8 @@ func TestTVShellPhoneCode(t *testing.T) {
 // takeover is 活动, not 主页 again.
 func TestTVShellFastKeys(t *testing.T) {
 	asTV(t)
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(time.Second)
@@ -275,15 +407,80 @@ func TestTVShellFastKeys(t *testing.T) {
 // scroll first.
 func TestTVShellUpFromHero(t *testing.T) {
 	asTV(t)
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	for _, on := range []bool{true, false} {
 		u := fixtureUI()
-		u.snap.Takeover.On = on
+		u.editSnap(func(s *Snapshot) { s.Takeover.On = on })
 		tt := ui.NewTester(u.view, 960, 540)
 		tt.Advance(time.Second)
 		if got := tvWalk(tt, ui.KeyUp); got[0] != "主页" {
 			t.Fatalf("taken over %v: up from the takeover on %q, want 主页", on, got[0])
 		}
 	}
+}
+
+// Back steps out a level at a time: a list, a desktop page, a page other
+// than 主页; on 主页 it is the system's.
+func TestTVBackSteps(t *testing.T) {
+	u := snapUI()
+	s := u.tvs()
+	u.page.Set("settings")
+	s.full.Set("settings")
+	s.setSec.Set("dns")
+	s.choice.Set(&tvChoice{key: "dns-mode"})
+	steps := []func() bool{
+		func() bool { return s.choice.Peek() == nil && s.setSec.Peek() == "dns" },
+		func() bool { return s.setSec.Peek() == "" && s.full.Peek() == "settings" },
+		func() bool { return s.full.Peek() == "" && u.page.Peek() == "settings" },
+		func() bool { return u.page.Peek() == "home" },
+	}
+	for i, ok := range steps {
+		if !u.tvTakesBack() {
+			t.Fatalf("step %d: back not taken", i)
+		}
+		u.tvBack()
+		if !ok() {
+			t.Fatalf("step %d: back left page %q full %q section %q", i, u.page.Peek(), s.full.Peek(), s.setSec.Peek())
+		}
+	}
+	if u.tvTakesBack() {
+		t.Error("back taken on 主页: it is the system's")
+	}
+	s.pick.Set("ai")
+	if !u.tvTakesBack() {
+		t.Fatal("back not taken with a group's list open")
+	}
+	u.tvBack()
+	if s.pick.Peek() != "" || u.page.Peek() != "home" {
+		t.Errorf("back from the list: pick %q, page %q", s.pick.Peek(), u.page.Peek())
+	}
+}
+
+// A switch's row follows its setting: its word, its state and the words
+// under it, made once.
+func TestTVSwitchRowFollows(t *testing.T) {
+	u := snapUI()
+	on, sub := ui.NewSignal(false), ui.NewSignal("没有生效")
+	tt := ui.NewTester(func() {
+		ui.Column().Children(func() {
+			u.tvSwitchRow(palette(), "tv-set-tun", "TUN", sub.Get, on.Get, func() bool { return false }, func(bool) error { return nil })
+		})
+	}, 960, 300)
+	tt.Advance(time.Second)
+	if !tt.HasText("关") || tt.HasText("开") || !tt.HasText("没有生效") {
+		t.Fatalf("off: %q", tt.Texts())
+	}
+	on.Set(true)
+	sub.Set("已生效")
+	tt.Advance(time.Second)
+	if !tt.HasText("开") || !tt.HasText("已生效") {
+		t.Fatalf("on: %q", tt.Texts())
+	}
+	for _, a := range tt.AccessAll() {
+		if a.Name == "TUN" && !a.Checked {
+			t.Error("the row doesn't say it is on")
+		}
+	}
+	noUntracked(t, tt)
 }

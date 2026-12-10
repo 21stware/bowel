@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/oboo/moho/internal/routes"
 )
 
 // TestBoardReadingOrder: the board reads 主控 top left beside the map,
@@ -16,7 +18,7 @@ import (
 func TestBoardReadingOrder(t *testing.T) {
 	for _, sz := range [][2]int{{960, 660}, {1060, 760}, {1440, 900}} {
 		u := fixtureUI()
-		tt := ui.NewTester(u.view, sz[0], sz[1])
+		tt := ui.NewTester(u.view, float32(sz[0]), float32(sz[1]))
 		actPhoneSettle(tt)
 		cols, rows := u.tracks("")
 		bx := boxes(cols, rows, float32(sz[0]), float32(sz[1]))
@@ -50,7 +52,7 @@ func TestShortBoardHeroWhole(t *testing.T) {
 	defer func() { railTest = false }()
 	u := fixtureUI()
 	for _, h := range []int{363, 335} {
-		tt := ui.NewTester(u.view, 792, h)
+		tt := ui.NewTester(u.view, 792, float32(h))
 		tt.SetInsets(0, 48, 0, 32)
 		actPhoneSettle(tt)
 		shot(t, tt, "short-board-hero")
@@ -66,7 +68,7 @@ func TestShortBoardHeroWhole(t *testing.T) {
 		if !tt.HasText("正在接管 ·") {
 			t.Errorf("%d: the state line cut 正在接管: %q", h, tt.Texts())
 		}
-		for _, r := range u.snap.Routes {
+		for _, r := range u.snap.Peek().Routes {
 			if _, ok := tt.Find(r.Name); !ok {
 				t.Errorf("%d: route group %q not on the short board", h, r.Name)
 			}
@@ -80,8 +82,8 @@ func TestShortBoardHeroWhole(t *testing.T) {
 // under the screen's edge.
 func TestTVHomeRemote(t *testing.T) {
 	asTV(t)
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(time.Second)
@@ -99,6 +101,7 @@ func TestTVHomeRemote(t *testing.T) {
 	if n := len(u.phoneGroupsShown()); n > tvGroupsPerRow && !tt.HasText(fmt.Sprintf("分组 · %d", n)) {
 		t.Errorf("the groups' heading doesn't count %d: %q", n, tt.Texts())
 	}
+	noUntracked(t, tt)
 }
 
 // TestPhoneOneTakeoverSwitch: the phone's home follows the board: 接管 is
@@ -126,9 +129,10 @@ func TestPhoneOneTakeoverSwitch(t *testing.T) {
 		t.Fatal(err)
 	}
 	actPhoneSettle(tt)
-	if u.page != "home" || u.home.x != "" {
-		t.Errorf("picking TUN went to %q / %q", u.page, u.home.x)
+	if u.page.Peek() != "home" || u.home.x.Peek() != "" {
+		t.Errorf("picking TUN went to %q / %q", u.page.Peek(), u.home.x.Peek())
 	}
+	noUntracked(t, tt)
 }
 
 // TestPadUprightCells: a board just wide enough for two columns (a tablet
@@ -146,7 +150,7 @@ func TestPadUprightCells(t *testing.T) {
 	tt.SetInsets(30, 0, 16, 0)
 	actPhoneSettle(tt)
 	shot(t, tt, "pad-upright-board")
-	if u.home.column {
+	if u.home.layout().column {
 		t.Fatal("a column at 790 wide: not the narrow cells' case")
 	}
 	pause, ok := tt.Find("暂停")
@@ -165,7 +169,7 @@ func TestPadUprightCells(t *testing.T) {
 			t.Errorf("the foot still has its count: %q", s)
 		}
 	}
-	for _, a := range u.tick.Apps {
+	for _, a := range u.tick.Peek().Apps {
 		n, ok := tt.Find(a.App)
 		if !ok {
 			continue
@@ -180,6 +184,7 @@ func TestPadUprightCells(t *testing.T) {
 			t.Errorf("event %q runs past the screen: %v", ev.Text, e)
 		}
 	}
+	noUntracked(t, tt)
 }
 
 // TestSetupUpright: a tablet held upright has no room for the art beside
@@ -189,8 +194,8 @@ func TestSetupUpright(t *testing.T) {
 	railTest = true
 	defer func() { railTest = false }()
 	for _, sz := range [][2]int{{640, 960}, {960, 640}} {
-		u := setupFixture()
-		tt := ui.NewTester(u.view, sz[0], sz[1])
+		u := setupFixture(t)
+		tt := ui.NewTester(u.view, float32(sz[0]), float32(sz[1]))
 		tt.SetInsets(30, 0, 16, 0)
 		actPhoneSettle(tt)
 		shot(t, tt, fmt.Sprintf("setup-%dx%d", sz[0], sz[1]))
@@ -224,7 +229,7 @@ func TestPadUprightColumn(t *testing.T) {
 	tt := ui.NewTester(u.view, 640, 960)
 	tt.SetInsets(30, 0, 16, 0)
 	actPhoneSettle(tt)
-	if !u.home.column {
+	if !u.home.layout().column {
 		t.Fatal("no column at 640×960")
 	}
 	bx, total := u.columnBoxes(560)
@@ -245,34 +250,53 @@ func TestPadUprightColumn(t *testing.T) {
 		}
 	}
 	// Down to the end: 连接's foot is on the page.
-	u.home.colScroll.Y = 1e6
+	u.home.colScroll.ScrollTo(0, 1e6)
 	actPhoneSettle(tt)
 	if f, ok := tt.Find("完整日志 →"); !ok || f.Y+f.H > 960 || f.X+f.W > 640 {
 		t.Errorf("连接's foot not on the page at the end: %v %v", f, ok)
 	}
-	at := u.home.colScroll.Y
+	at := u.home.colScroll.Y()
 	if at <= 0 {
 		t.Fatalf("the column didn't scroll: %v", at)
 	}
 	// The map opens over the page and shuts back where it was.
-	u.home.x = "map"
+	u.home.open("map", "")
 	actPhoneSettle(tt)
-	if u.home.colScroll.Y != at {
-		t.Errorf("opening the map scrolled the page: %v, was %v", u.home.colScroll.Y, at)
+	if u.home.colScroll.Y() != at {
+		t.Errorf("opening the map scrolled the page: %v, was %v", u.home.colScroll.Y(), at)
 	}
 	if !tt.HasText("洛杉矶") {
 		t.Errorf("the open map shows no places: %q", tt.Texts())
 	}
-	u.home.x = ""
+	u.home.fold()
 	actPhoneSettle(tt)
-	if u.home.colScroll.Y != at {
-		t.Errorf("shutting the map moved the page: %v, was %v", u.home.colScroll.Y, at)
+	if u.home.colScroll.Y() != at {
+		t.Errorf("shutting the map moved the page: %v, was %v", u.home.colScroll.Y(), at)
 	}
 	for _, sz := range [][2]int{{960, 640}, {960, 660}, {1440, 900}} {
-		tt := ui.NewTester(u.view, sz[0], sz[1])
+		tt := ui.NewTester(u.view, float32(sz[0]), float32(sz[1]))
 		actPhoneSettle(tt)
-		if u.home.column {
+		if u.home.layout().column {
 			t.Errorf("%v: a column", sz)
 		}
 	}
+	noUntracked(t, tt)
+}
+
+// The dialog lists a route's targets, the first as the main one.
+func TestTargetsDialog(t *testing.T) {
+	u := fixtureUI()
+	r := RouteView{ID: "media", Name: "流媒体", Main: routes.Target{Name: "YouTube", URL: "https://www.youtube.com/generate_204"},
+		Targets: routes.DefaultTargets("media"), Sites: []SiteDelay{{Name: "Netflix", URL: "https://www.netflix.com", Delay: 321, Tested: true}}}
+	u.editSnap(func(s *Snapshot) { s.Routes = []RouteView{r} })
+	u.home.targetsOpen.Set(true)
+	tt := ui.NewTesterWith(func() { u.targetsDialog(palette(), r.ID) }, 800, 600, ui.TesterOptions{})
+	tt.Advance(time.Second)
+	shot(t, tt, "home-targets-dialog")
+	for _, want := range []string{"YouTube", "Netflix", "主目标", "设为主目标", "恢复默认"} {
+		if !tt.HasText(want) {
+			t.Errorf("no %q in %q", want, tt.Texts())
+		}
+	}
+	noUntracked(t, tt)
 }

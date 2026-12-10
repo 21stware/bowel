@@ -4,6 +4,7 @@ import (
 	"math"
 	"strings"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -28,7 +29,7 @@ type Env struct {
 	Bake  float32
 	// Token gives the app's colors (the accent and those made from it)
 	// over the palette's.
-	Token func(name string) (ui.Color, bool)
+	Token func(name string) (style.Color, bool)
 	// Radius is an adorned control's corner radius.
 	Radius float32
 }
@@ -146,7 +147,7 @@ func (d *drawer) inArea(fn func()) {
 		fn()
 		return
 	}
-	d.pt.Transform(ui.Translation(d.ax, d.ay), 0, 0, fn)
+	d.pt.Transform(ui.Translation(d.ax, d.ay), fn)
 }
 
 // layerScale is a layer's k.
@@ -184,11 +185,11 @@ func (d *drawer) layerScale(v any) float32 {
 }
 
 // xf draws fn in a frame transformed by t, scaled sx, sy.
-func (d *drawer) xf(t ui.Transform, sx, sy float32, fn func()) {
+func (d *drawer) xf(t ui.Matrix, sx, sy float32, fn func()) {
 	osx, osy := d.sx, d.sy
 	d.sx, d.sy = d.sx*sx, d.sy*sy
 	if d.pt != nil {
-		d.pt.Transform(t, 0, 0, fn)
+		d.pt.Transform(t, fn)
 	} else {
 		fn()
 	}
@@ -437,7 +438,7 @@ func (d *drawer) prim() bool {
 }
 
 // col is a color, at the drawing's alpha.
-func (d *drawer) col(v any) ui.Color { return d.color(v).Alpha(d.alpha) }
+func (d *drawer) col(v any) style.Color { return d.color(v).Alpha(d.alpha) }
 
 func (d *drawer) size(v any) (float32, float32) {
 	a, _ := d.res(v).([]any)
@@ -496,7 +497,7 @@ func (d *drawer) radialIn(r ui.Rect, g *radial) ui.RadialGradient {
 // rectangle to its own pixels, one a DIP, before the scale it is drawn at,
 // which would set a speck of a pixel on a grid of two; so it is filled in
 // the canvas's pixels.
-func (d *drawer) fillRect(r ui.Rect, c ui.Color, radius float32) {
+func (d *drawer) fillRect(r ui.Rect, c style.Color, radius float32) {
 	if c.A == 0 || !d.prim() {
 		return
 	}
@@ -505,9 +506,9 @@ func (d *drawer) fillRect(r ui.Rect, c ui.Color, radius float32) {
 }
 
 // strokeRect strokes a rectangle, as fillRect fills one.
-func (d *drawer) strokeRect(r ui.Rect, c ui.Color, radius, w float32) {
+func (d *drawer) strokeRect(r ui.Rect, c style.Color, radius, w float32) {
 	k := d.pixels()
-	d.inPixels(k, func() { d.pt.Stroke(scaleRect(r, k), c, radius*k, w*k) })
+	d.inPixels(k, func() { d.pt.Border(scaleRect(r, k), c, w*k, radius*k) })
 }
 
 // pixels is what lengths are multiplied by to draw in a canvas's pixels:
@@ -694,7 +695,7 @@ func (d *drawer) grid(o *Obj) {
 		every = int(d.num(m.Get("every")))
 		major = d.col(m.Get("color"))
 	}
-	at := func(i int) ui.Color {
+	at := func(i int) style.Color {
 		if every > 0 && i%every == 0 {
 			return major
 		}
@@ -861,8 +862,9 @@ func (d *drawer) text(o *Obj) {
 	if c.A == 0 || !d.prim() {
 		return
 	}
-	d.pt.RichText(0, 0, maxW, ui.Span{Text: s, Font: Face(face), Size: size, Italic: d.boolean(o.Get("italic")),
-		Weight: int(d.num(o.Get("weight"))), Color: c})
+	d.pt.RichText(0, 0, maxW, ui.Span{Text: s, Style: style.Of(style.Font(Face(face)), style.FontSize(size), style.Italic(d.boolean(o.Get("italic"))),
+		style.FontWeight(style.Weight(
+			int(d.num(o.Get("weight"))))), style.TextColor(c))})
 }
 
 // scatter draws count copies of an item, placed by hash in a region.

@@ -169,3 +169,61 @@ func TestLanLoginOf(t *testing.T) {
 		t.Fatal("a login without a user or a password is none")
 	}
 }
+
+// The config of the core in iOS's tunnel: no port is open, whatever the
+// settings ask (any app on the phone may connect to 127.0.0.1, and the
+// tunnel's little memory is not for other devices), the probe's listener
+// alone stays, behind the login, and the tunnel downloads no rule data.
+func TestTunnelConfigOpensNoPort(t *testing.T) {
+	o := core.Options{HTTPPort: 7891, SocksPort: 7892, Authentication: []string{"me:pw"}, GeoAutoUpdate: true,
+		ExtraPorts: []core.ExtraPort{{Port: 7900, Route: "nope"}}}
+	raw, err := core.BuildConfig(core.Input{
+		Routes: routes.Template(), Mode: "rule", MixedPort: 7890, AllowLan: true, ProbePort: 40001, Tun: true, Options: o,
+		Controller: map[string]any{"external-controller": "", "external-controller-unix": "/group/core/c.sock", "secret": ""},
+		Finish:     func(cfg map[string]any) error { return tunnelConfig(cfg, droidLock{Pass: "sekrit"}) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg map[string]any
+	if err := yaml.Unmarshal(raw, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"mixed-port", "port", "socks-port", "redir-port", "tproxy-port", "skip-auth-prefixes", "lan-allowed-ips"} {
+		if _, ok := cfg[k]; ok {
+			t.Errorf("%s is there: %v", k, cfg[k])
+		}
+	}
+	if cfg["allow-lan"] != false {
+		t.Errorf("allow-lan = %v", cfg["allow-lan"])
+	}
+	if cfg["geo-auto-update"] != false {
+		t.Errorf("geo-auto-update = %v", cfg["geo-auto-update"])
+	}
+	ls, _ := cfg["listeners"].([]any)
+	if len(ls) != 1 || listenerNamed(cfg, probeListener) == nil {
+		t.Fatalf("listeners %v, want the probe's alone", ls)
+	}
+	if u, p := userOf(t, listenerNamed(cfg, probeListener)); u != droidUser || p != "sekrit" {
+		t.Errorf("the probe's login %s:%s", u, p)
+	}
+	if dns, _ := cfg["dns"].(map[string]any); dns["listen"] != nil {
+		t.Errorf("resolver listens on %v", dns["listen"])
+	}
+	if cfg["external-controller-unix"] != "/group/core/c.sock" {
+		t.Errorf("controller socket %v", cfg["external-controller-unix"])
+	}
+
+	// A listener of the user's own, with a login: Android keeps it, the
+	// tunnel does not.
+	own := map[string]any{"listeners": []any{
+		map[string]any{"name": probeListener, "listen": "127.0.0.1", "port": 1},
+		map[string]any{"name": "own", "listen": "127.0.0.1", "port": 7901, "users": []any{map[string]any{"username": "a", "password": "b"}}},
+	}, "allow-lan": true, "authentication": []string{"me:pw"}, "mixed-port": 7890}
+	if err := tunnelConfig(own, droidLock{Pass: "p"}); err != nil {
+		t.Fatal(err)
+	}
+	if listenerNamed(own, "own") != nil || own["mixed-port"] != nil || own["allow-lan"] != false {
+		t.Errorf("the tunnel keeps a port: %v", own)
+	}
+}

@@ -8,6 +8,16 @@
 
 ## [Unreleased]
 
+- **Linux 上这一版需要 GTK 4.14 或更高**（Ubuntu 24.04、Debian 13、Fedora 40 及之后的系统自带）：界面换到了 MyGo 1.0，在 Linux 上从 GTK 3 + OpenGL 换成 GTK 4 + Vulkan，没有可用的显卡时用 CPU 画
+  - **用 `install.sh` 或 tar.gz 装在 `~/.local`、会自己更新的 Bowel：系统的 GTK 低于 4.14 时（比如 Ubuntu 22.04、Debian 12）请先不要更新**。0.4.x 更新前不看系统的 GTK，更新完会打不开。从这一版起，更新前会先看系统的 GTK，不够就不更新，并写明需要哪个版本；这一版的 `install.sh` 也先看，不够就不安装
+  - 已经更新、打不开了：在终端里依次运行下面三行，装回 0.4.13，设置、节点和数据都还在。arm64 的电脑把后两行的 `amd64` 换成 `arm64`
+  - `curl -fLO https://github.com/21stware/bowel/releases/download/v0.4.13/install.sh`
+  - `curl -fLO https://github.com/21stware/bowel/releases/download/v0.4.13/bowel-0.4.13-linux-amd64.tar.gz`
+  - `sh install.sh bowel-0.4.13-linux-amd64.tar.gz`
+  - 装回后 0.4.13 还会提示有新版本，系统换到 GTK 4.14 或更高之前不要点「更新」
+  - deb、rpm 和 AUR 的包不受影响：它们依赖 GTK 4.14，系统不够新时包管理器不会升上来，留在原来的版本
+- iOS（还没发布，发布流程只构建未签名的 ipa）现在需要 iOS 17 或更高，以前是 iOS 16：MyGo 1.0 的 iOS 部分最低支持 iOS 17
+
 - 使用配置自带的路由时，只写在 AND、OR、NOT 里（或子规则里）的 `RULE-SET` 引用的规则集不再被丢掉（#479）：以前只认顶层的 `RULE-SET`，这类规则集不会写进生成的配置，内核检查报「rule set not found」，切换不过去。引用了配置里没有的规则集，现在和顶层一样直接说明是哪条规则
 - 订阅里有 Snell v6 节点（`version: 6`）时，整份订阅不再加载失败（#466）：随附的内核从 mihomo v1.19.33 升到 v1.19.34。以前内核遇到这种节点报 `snell version error: 6`，拒绝整份配置，这份订阅一个节点都用不了；现在 v6 节点能用，`mode` 可以写 `default`、`unshaped` 或 `unsafe-raw`。桌面、Android 和 iOS 的内核一起升级。用两个版本的内核检查过同一份带 Snell v6 节点的配置：v1.19.33 拒绝、v1.19.34 通过；没有连真实的 Snell v6 服务器试过
 - 复合节点的入口一个节点都拿不到时，经过它的连接现在会被拒绝，不再从这台电脑直接连到落地（#481）。以前入口的订阅还没加载完（刚启动、重新加载配置时）或入口节点从订阅里没了，内核会让这些连接直连，活动里的链路显示「bowel-entry-… → COMPATIBLE」。入口正常时没有变化：「自动最快」照旧选最快的，选定的入口照旧用那一个

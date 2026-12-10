@@ -14,10 +14,10 @@ import (
 // to the theme colors lands on the one set.
 func TestTVLook(t *testing.T) {
 	asTV(t)
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	u := fixtureUI()
-	u.page = "settings"
+	u.page.Set("settings")
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(time.Second)
 	for _, s := range []string{"外观", "深浅色", "主题色"} {
@@ -78,4 +78,5 @@ func TestTVLook(t *testing.T) {
 		t.Fatalf("OK on a theme color left it %q", before)
 	}
 	shot(t, tt, "tvl-accent-picked")
+	noUntracked(t, tt)
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"image"
 	"testing"
 	"time"
 
@@ -9,40 +10,74 @@ import (
 	"github.com/oboo/moho/internal/settings"
 )
 
-// TestBordersTwisted: with twisted borders the board draws its lines, and
-// the focused cell's wall twists in and, when the focus goes, out.
+// TestBordersTwisted: with twisted borders the board draws its lines,
+// which straight ones don't, and a cell focused and let go leaves the
+// board as it was: its wall twists out again. (The wall's own shape is
+// TestWobblyFrame's.) The board's live chart, which moves with the
+// clock, is left out of the comparisons.
 func TestBordersTwisted(t *testing.T) {
-	u := fixtureUI()
-	u.snap.Settings = settings.Defaults.Clone()
-	u.snap.Settings.Borders = "twisted"
+	u := windowFixture(t)
+	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); s.Settings.Borders = "twisted" })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	if len(u.home.lines) == 0 {
-		t.Fatal("no lines between the cells")
+	step := func() {
+		tt.Frame()
+		tt.Advance(2 * time.Second)
 	}
-	if len(u.home.walls) != 0 {
-		t.Fatalf("walls with no cell focused: %v", u.home.walls)
+	borders := func(b string) {
+		u.editSnap(func(s *Snapshot) { s.Settings.Borders = b })
+		step()
 	}
-	u.home.x = "hero"
-	tt.Frame()
-	tt.Advance(2 * time.Second)
-	if u.home.walls["hero"] == nil {
-		t.Fatal("no wall round the focused cell")
+	twisted := tt.Image()
+	var live image.Rectangle
+	for range 3 {
+		step()
+		live = live.Union(changed(twisted, tt.Image()))
 	}
-	u.home.x = ""
-	tt.Frame()
-	tt.Advance(2 * time.Second)
-	if len(u.home.walls) != 0 {
-		t.Errorf("walls left after the focus went: %v", u.home.walls)
+	u.home.x.Set("hero")
+	step()
+	u.home.x.Set("")
+	step()
+	if n := differ(twisted, tt.Image(), live); n != 0 {
+		t.Errorf("%d pixels left changed after the focus went: the wall stays", n)
 	}
-	// Straight, as by default: none of it.
-	u.snap.Settings.Borders = "straight"
-	u.home.x = "hero"
-	tt.Frame()
-	tt.Advance(2 * time.Second)
-	if u.home.lines != nil || u.home.walls != nil {
-		t.Errorf("straight borders keep twisted ones: %v %v", u.home.lines, u.home.walls)
+	borders("straight")
+	if n := differ(twisted, tt.Image(), live); n == 0 {
+		t.Error("twisted borders draw nothing straight ones don't: no lines between the cells")
 	}
+	noUntracked(t, tt)
+}
+
+// changed is the box round the pixels a and b, the same size, differ in.
+func changed(a, b *image.RGBA) image.Rectangle {
+	var r image.Rectangle
+	for y := a.Rect.Min.Y; y < a.Rect.Max.Y; y++ {
+		for x := a.Rect.Min.X; x < a.Rect.Max.X; x++ {
+			if a.RGBAAt(x, y) != b.RGBAAt(x, y) {
+				r = r.Union(image.Rect(x, y, x+1, y+1))
+			}
+		}
+	}
+	return r
+}
+
+// differ is how many pixels a and b, the same size, differ in outside
+// skip, by more than blending rounds off.
+func differ(a, b *image.RGBA, skip image.Rectangle) int {
+	n := 0
+	for i := 0; i+3 < len(a.Pix); i += 4 {
+		x, y := i/4%a.Rect.Dx(), i/4/a.Rect.Dx()
+		if image.Pt(x, y).In(skip) {
+			continue
+		}
+		for c := range 4 {
+			if d := int(a.Pix[i+c]) - int(b.Pix[i+c]); d > 4 || d < -4 {
+				n++
+				break
+			}
+		}
+	}
+	return n
 }
 
 // TestWobblyFrame: the wall keeps within its swing of the edge, its

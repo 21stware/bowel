@@ -14,11 +14,11 @@ import (
 func tvSetFixture(t *testing.T) (*UI, *ui.Tester) {
 	t.Helper()
 	asTV(t)
-	ui.SpatialFocus = true
-	t.Cleanup(func() { ui.SpatialFocus = false })
+	tvRemote.Store(true)
+	t.Cleanup(func() { tvRemote.Store(false) })
 	u := fixtureUI()
-	u.snap.Settings = settings.Defaults.Clone()
-	u.page = "settings"
+	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
+	u.page.Set("settings")
 	tt := ui.NewTester(u.view, 960, 540)
 	tt.Advance(time.Second)
 	return u, tt
@@ -55,8 +55,8 @@ func TestTVSettingsRemote(t *testing.T) {
 		}
 	}
 	tvPress(tt, ui.KeyEnter)
-	if s := u.tvs(); s.setSec != "dns" {
-		t.Fatalf("OK on DNS opened %q", s.setSec)
+	if s := u.tvs(); s.setSec.Peek() != "dns" {
+		t.Fatalf("OK on DNS opened %q", s.setSec.Peek())
 	}
 	if got := tvFocused(tt); got != "返回全部设置" {
 		t.Fatalf("DNS opened with the focus on %q, want its way back", got)
@@ -67,7 +67,7 @@ func TestTVSettingsRemote(t *testing.T) {
 		t.Fatalf("down twice: focus on %q, want 增强模式's value", got)
 	}
 	tvPress(tt, ui.KeyEnter)
-	if u.tvs().choice == nil {
+	if u.tvs().choice.Peek() == nil {
 		t.Fatal("OK on 增强模式 opened no list")
 	}
 	if got := tvFocused(tt); got != "fake-ip" {
@@ -78,7 +78,7 @@ func TestTVSettingsRemote(t *testing.T) {
 	if got := u.shownSettings().DNSMode; got != "redir-host" {
 		t.Fatalf("picked %q, want redir-host", got)
 	}
-	if u.tvs().choice != nil {
+	if u.tvs().choice.Peek() != nil {
 		t.Fatal("picking left the list open")
 	}
 	tt.Advance(time.Second)
@@ -88,18 +88,18 @@ func TestTVSettingsRemote(t *testing.T) {
 	// Back closes a list without picking.
 	tvPress(tt, ui.KeyEnter)
 	tvPress(tt, ui.KeyEscape)
-	if u.tvs().choice != nil || u.shownSettings().DNSMode != "redir-host" {
-		t.Fatalf("back did not close the list as it was: %+v %q", u.tvs().choice, u.shownSettings().DNSMode)
+	if u.tvs().choice.Peek() != nil || u.shownSettings().DNSMode != "redir-host" {
+		t.Fatalf("back did not close the list as it was: %+v %q", u.tvs().choice.Peek(), u.shownSettings().DNSMode)
 	}
 	if got := tvFocused(tt); got != "增强模式, redir-host" {
 		t.Fatalf("after back the focus is on %q, want the choice", got)
 	}
 	tvPress(tt, ui.KeyEscape)
-	if got := tvFocused(tt); got != "DNS" || u.tvs().setSec != "" {
-		t.Fatalf("back from DNS: focus on %q (section %q), want the DNS row of the list", got, u.tvs().setSec)
+	if got := tvFocused(tt); got != "DNS" || u.tvs().setSec.Peek() != "" {
+		t.Fatalf("back from DNS: focus on %q (section %q), want the DNS row of the list", got, u.tvs().setSec.Peek())
 	}
 	tvPress(tt, ui.KeyEscape)
-	if got := tvFocused(tt); got != "全部设置" || u.tvs().full != "" {
+	if got := tvFocused(tt); got != "全部设置" || u.tvs().full.Peek() != "" {
 		t.Fatalf("back from 全部设置: focus on %q, want 全部设置's row", got)
 	}
 }
@@ -111,9 +111,9 @@ func TestTVSettingsRemote(t *testing.T) {
 func TestTVSettingsWalkEverySection(t *testing.T) {
 	u, tt := tvSetFixture(t)
 	s := u.tvs()
-	s.full = "settings"
+	s.full.Set("settings")
 	for _, sec := range settingsSections {
-		s.setSec, u.set.section = sec.id, sec.id
+		s.setSec.Set(sec.id)
 		tt.Frame()
 		tt.Advance(time.Second)
 		if got := tvFocused(tt); got != "返回全部设置" {
@@ -156,16 +156,16 @@ func TestTVSettingsWalkEverySection(t *testing.T) {
 		// whose first back only takes the focus out of it (mygo's
 		// spatialEditKey), the focus back on the section's row.
 		before := tvFocused(tt)
-		for i := 0; i < 2 && u.tvs().setSec != ""; i++ {
+		for i := 0; i < 2 && u.tvs().setSec.Peek() != ""; i++ {
 			tvPress(tt, ui.KeyEscape)
 			if tvFocused(tt) == "" {
 				t.Fatalf("%s: back from %q lost the focus", sec.id, before)
 			}
 		}
-		if got := tvFocused(tt); got != sec.name() || u.tvs().setSec != "" {
+		if got := tvFocused(tt); got != sec.name() || u.tvs().setSec.Peek() != "" {
 			t.Errorf("%s: back from %q landed on %q, want its row", sec.id, before, got)
 		}
-		s.full = "settings"
+		s.full.Set("settings")
 	}
 }
 
@@ -196,7 +196,8 @@ func tvFocusedBox(tt *ui.Tester) (string, ui.Rect) {
 func TestTVSettingsEditByRemote(t *testing.T) {
 	u, tt := tvSetFixture(t)
 	s := u.tvs()
-	s.full, s.setSec, u.set.section = "settings", "dns", "dns"
+	s.full.Set("settings")
+	s.setSec.Set("dns")
 	tt.Frame()
 	tt.Advance(time.Second)
 	for i := 0; i < 10 && !strings.HasPrefix(tvFocused(tt), "Fake-IP 网段, "); i++ {
@@ -206,8 +207,8 @@ func TestTVSettingsEditByRemote(t *testing.T) {
 		t.Fatalf("down to Fake-IP 网段: focus on %q", got)
 	}
 	tvPress(tt, ui.KeyEnter)
-	if s.edit == nil || s.edit.key != "fakerange" {
-		t.Fatalf("OK opened %+v, want the field's panel", s.edit)
+	if e := s.edit.Peek(); e == nil || e.key != "fakerange" {
+		t.Fatalf("OK opened %+v, want the field's panel", e)
 	}
 	if got := tvFocused(tt); got != "Fake-IP 网段" {
 		t.Fatalf("the panel opened with the focus on %q, want its field", got)
@@ -220,10 +221,10 @@ func TestTVSettingsEditByRemote(t *testing.T) {
 		t.Fatalf("typed and entered, the range is %q", got)
 	}
 	tvPress(tt, ui.KeyEscape) // out of typing, the field's
-	for i := 0; i < 2 && s.edit != nil; i++ {
+	for i := 0; i < 2 && s.edit.Peek() != nil; i++ {
 		tvPress(tt, ui.KeyEscape)
 	}
-	if s.edit != nil {
+	if s.edit.Peek() != nil {
 		t.Fatal("back did not close the panel")
 	}
 	tt.Advance(time.Second)
@@ -237,9 +238,10 @@ func TestTVSettingsEditByRemote(t *testing.T) {
 // shows what was kept, not what was there when the panel opened.
 func TestTVSettingsEditPanelKeepsEach(t *testing.T) {
 	u, tt := tvSetFixture(t)
-	u.snap.Settings.Nameservers = nil
+	u.editSnap(func(s *Snapshot) { s.Settings.Nameservers = nil })
 	s := u.tvs()
-	s.full, s.setSec, u.set.section = "settings", "dns", "dns"
+	s.full.Set("settings")
+	s.setSec.Set("dns")
 	tt.Frame()
 	tt.Advance(time.Second)
 	for i := 0; i < 20 && !strings.HasPrefix(tvFocused(tt), "上游服务器, "); i++ {
@@ -249,8 +251,8 @@ func TestTVSettingsEditPanelKeepsEach(t *testing.T) {
 		t.Fatalf("down to 上游服务器: focus on %q", got)
 	}
 	tvPress(tt, ui.KeyEnter)
-	if s.edit == nil || s.edit.key != "ns" {
-		t.Fatalf("OK opened %+v, want the list's panel", s.edit)
+	if e := s.edit.Peek(); e == nil || e.key != "ns" {
+		t.Fatalf("OK opened %+v, want the list's panel", e)
 	}
 	tvPress(tt, ui.KeyEnter) // open it for typing
 	for _, e := range []string{"1.1.1.1", "8.8.8.8"} {
@@ -260,7 +262,7 @@ func TestTVSettingsEditPanelKeepsEach(t *testing.T) {
 	if got := u.shownSettings().Nameservers; strings.Join(got, " ") != "1.1.1.1 8.8.8.8" {
 		t.Fatalf("entered 1.1.1.1 then 8.8.8.8, the list is %q", got)
 	}
-	for i := 0; i < 3 && s.edit != nil; i++ {
+	for i := 0; i < 3 && s.edit.Peek() != nil; i++ {
 		tvPress(tt, ui.KeyEscape)
 	}
 
@@ -269,15 +271,15 @@ func TestTVSettingsEditPanelKeepsEach(t *testing.T) {
 		tvPress(tt, ui.KeyUp)
 	}
 	tvPress(tt, ui.KeyEnter)
-	if s.edit == nil || s.edit.key != "fakerange" {
-		t.Fatalf("OK opened %+v, want Fake-IP 网段's panel", s.edit)
+	if e := s.edit.Peek(); e == nil || e.key != "fakerange" {
+		t.Fatalf("OK opened %+v, want Fake-IP 网段's panel", e)
 	}
 	tvPress(tt, ui.KeyEnter)
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("198.19.0.1/16")
 	tvPress(tt, ui.KeyEnter)
 	tvPress(tt, ui.KeyEscape) // out of typing, the panel still open
-	if s.edit == nil {
+	if s.edit.Peek() == nil {
 		t.Fatal("back out of typing closed the panel")
 	}
 	tvPress(tt, ui.KeyDown) // on to 完成, out of the field
@@ -297,4 +299,54 @@ func tvField(tt *ui.Tester, name string) (bool, ui.AccessInfo) {
 		}
 	}
 	return false, ui.AccessInfo{}
+}
+
+// A choice on a TV, on its own: OK opens its list with the focus on the
+// value chosen; picking another sets it, closes the list and shows it on
+// the button, the focus back there; back closes the list as it was.
+func TestTVChoiceList(t *testing.T) {
+	u := snapUI()
+	var picked []int
+	tt := ui.NewTester(func() {
+		u.tvs().c = ui.Current()
+		p := palette()
+		ui.Column().Children(func() {
+			u.tvChoiceBtn(p, "dns-mode", "增强模式", []string{"fake-ip", "redir-host"}, 0, func(i int) { picked = append(picked, i) })
+		})
+		u.tvChoicePanel(p)
+	}, 960, 540)
+	tt.Advance(time.Second)
+	if err := tt.Click("增强模式, fake-ip"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	tt.Advance(time.Second)
+	if u.tvs().choice.Peek() == nil || !tt.HasText("按确认键选择，按返回键关闭") {
+		t.Fatalf("no list: %q", tt.Texts())
+	}
+	if got := tvFocused(tt); got != "fake-ip" {
+		t.Errorf("the list opened with the focus on %q, want the value chosen", got)
+	}
+	if err := tt.Click("redir-host"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if len(picked) != 1 || picked[0] != 1 || u.tvs().choice.Peek() != nil {
+		t.Fatalf("picked %v, list open %v", picked, u.tvs().choice.Peek() != nil)
+	}
+	if got := tvFocused(tt); got != "增强模式, redir-host" {
+		t.Errorf("after picking the focus is on %q, want the choice showing it", got)
+	}
+	if err := tt.Click("增强模式, redir-host"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	tt.Key(0, ui.KeyEscape)
+	tt.Advance(time.Second)
+	if len(picked) != 1 || u.tvs().choice.Peek() != nil || hasTextPart(tt, "按确认键选择") {
+		t.Errorf("back: picked %v, list open %v", picked, u.tvs().choice.Peek() != nil)
+	}
+	if got := tvFocused(tt); got != "增强模式, redir-host" {
+		t.Errorf("after back the focus is on %q, want the choice", got)
+	}
+	noUntracked(t, tt)
 }

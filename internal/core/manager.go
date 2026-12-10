@@ -57,6 +57,12 @@ type Status struct {
 // ErrClosed is what starting a core says after Close.
 var ErrClosed = errors.New("the core manager is closed")
 
+// ErrIdle is Spawn's word that no core is to run for the config now: on
+// iOS the core runs in the VPN's tunnel, and with the VPN off there is
+// none. The manager is then Stopped, not Failed, and starting it is no
+// error.
+var ErrIdle = errors.New("no core is to run now")
+
 // StartError is a core that did not come up, as against a config it
 // refused or a reload that failed: the one failure another executable may
 // not have. It reads as the error it holds.
@@ -121,6 +127,9 @@ type Manager struct {
 	// (TunKey), nor take TUN up or down: whether it reads the VPN's
 	// descriptor is fixed at its start.
 	Renew func(cfg []byte) bool
+	// Tester, if set, checks a config file in place of `mihomo -t` (Test):
+	// an iOS app can run no core of its own to ask.
+	Tester func(path string) error
 
 	// applyMu makes Apply one at a time: two at once share the file the
 	// next config is written to, and one would rename it from under the
@@ -188,16 +197,27 @@ func New(bin, dir string) (*Manager, error) {
 		return nil, err
 	}
 	m := &Manager{Bin: bin, Dir: dir, status: Status{State: Stopped}}
-	socket := filepath.Join(dir, "mihomo.sock")
-	// Unix socket paths are limited to ~104 bytes; fall back to TCP.
-	if runtime.GOOS == "windows" || len(socket) > 100 {
-		if err := m.tcpController(); err != nil {
-			return nil, err
-		}
-	} else {
+	if socket, unix := controllerSocket(dir, runtime.GOOS); unix {
 		m.socket = socket
+	} else if err := m.tcpController(); err != nil {
+		return nil, err
 	}
 	return m, nil
+}
+
+// controllerSocket is the controller's unix socket for a core whose folder
+// is dir, and whether it has one: not on Windows, nor where the path is
+// too long for a unix socket (about 104 bytes), which use TCP. On iOS the
+// folder is in the App Group's container, 88 bytes deep
+// (/private/var/mobile/Containers/Shared/AppGroup/<UUID>/core), where
+// "mihomo.sock" would be 100: the Flutter app's tunnel's short name there.
+func controllerSocket(dir, goos string) (string, bool) {
+	name := "mihomo.sock"
+	if goos == "ios" {
+		name = "c.sock"
+	}
+	socket := filepath.Join(dir, name)
+	return socket, goos != "windows" && len(socket) <= 100
 }
 
 // controllerFile keeps the TCP controller's address and secret, so that
@@ -330,6 +350,9 @@ func (m *Manager) setStatus(s Status) {
 
 // Test checks a config file with `mihomo -t`, without starting anything.
 func (m *Manager) Test(path string) error {
+	if m.Tester != nil {
+		return m.Tester(path)
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := nowindow.CommandContext(ctx, m.source(), "-t", "-d", m.Dir, "-f", path)
@@ -608,6 +631,10 @@ func (m *Manager) run() error {
 	var tail *logTail
 	if m.Spawn != nil {
 		p, err := m.Spawn(m.Bin)
+		if errors.Is(err, ErrIdle) {
+			m.setStatus(Status{State: Stopped})
+			return nil
+		}
 		if err != nil {
 			return fail(err)
 		}

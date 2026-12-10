@@ -1,11 +1,13 @@
 package main
 
-import "github.com/egoist/mygo/ui"
-
-// A TV lays out as the desktop does, at 960×540dp (ui_tv.go), and is read
-// from a sofa two or three meters away: what a skin draws faintly or
-// lays over the window is weighed for that here. Nothing here changes
-// what a desktop or a phone draws: each asks tvMode first.
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	// A TV lays out as the desktop does, at 960×540dp (ui_tv.go), and is read
+	// from a sofa two or three meters away: what a skin draws faintly or
+	// lays over the window is weighed for that here. Nothing here changes
+	// what a desktop or a phone draws: each asks tvMode first.
+)
 
 // tvMuteContrast and tvFaintContrast are what a TV's muted and faint
 // colors keep against the paper and the cards: muted text is read, so
@@ -31,8 +33,8 @@ func tvLook(p *pal) *pal {
 
 // readable is col taken toward ink, in small steps, until it stands at
 // least want:1 against each of bgs; col itself when it already does.
-func readable(col, ink ui.Color, want float64, bgs ...ui.Color) ui.Color {
-	enough := func(c ui.Color) bool {
+func readable(col, ink s.Color, want float64, bgs ...s.Color) s.Color {
+	enough := func(c s.Color) bool {
 		for _, bg := range bgs {
 			if contrast(c, bg) < want {
 				return false

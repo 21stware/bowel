@@ -15,6 +15,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -81,10 +82,10 @@ func paintBaked(pt *ui.Painter, r ui.Rect, place string, look uint64, paint func
 	if b.again > 0 && b.cv != nil && b.key == key {
 		b.again--
 		b.cv.Draw(pt, func(cp *ui.Painter) {
-			cp.Transform(ui.Scaling(s, s), 0, 0, func() { paint(cp, ui.Rect{W: r.W, H: r.H}, s) })
+			cp.Transform(ui.Scaling(s, s).Around(0, 0), func() { paint(cp, ui.Rect{W: r.W, H: r.H}, s) })
 		})
 		if b.again > 0 {
-			pt.After(bakeAgainAfter)
+			pt.RepaintAfter(bakeAgainAfter)
 		}
 	}
 	if b.cv == nil || b.key != key {
@@ -95,12 +96,12 @@ func paintBaked(pt *ui.Painter, r ui.Rect, place string, look uint64, paint func
 		// it was, until it stands still.
 		if b.cv != nil && b.key.look == key.look && now.Sub(b.since) < bakeSettle {
 			paint(pt, r, 0)
-			pt.After(bakeSettle - now.Sub(b.since))
+			pt.RepaintAfter(bakeSettle - now.Sub(b.since))
 			return
 		}
 		cv := ui.NewCanvas(key.w, key.h)
 		cv.Draw(pt, func(cp *ui.Painter) {
-			cp.Transform(ui.Scaling(s, s), 0, 0, func() {
+			cp.Transform(ui.Scaling(s, s).Around(0, 0), func() {
 				paint(cp, ui.Rect{W: r.W, H: r.H}, s)
 			})
 		})
@@ -109,7 +110,7 @@ func paintBaked(pt *ui.Painter, r ui.Rect, place string, look uint64, paint func
 		if tvPlain() {
 			b.again = 3
 		}
-		pt.After(bakeAgainAfter)
+		pt.RepaintAfter(bakeAgainAfter)
 	}
 	pt.Image(b.cv.Bitmap(), ui.Rect{X: r.X, Y: r.Y, W: float32(key.w) / s, H: float32(key.h) / s}, ui.FillBox)
 }
@@ -117,12 +118,12 @@ func paintBaked(pt *ui.Painter, r ui.Rect, place string, look uint64, paint func
 // look is a print of the colors a texture is painted in.
 func (p *pal) look() uint64 {
 	h := uint64(14695981039346656037)
-	mix := func(c ui.Color) {
+	mix := func(c style.Color) {
 		for _, v := range [4]uint8{c.R, c.G, c.B, c.A} {
 			h = (h ^ uint64(v)) * 1099511628211
 		}
 	}
-	for _, c := range []ui.Color{p.paper, p.ink, p.accent, p.signal, p.good, p.warn} {
+	for _, c := range []style.Color{p.paper, p.ink, p.accent, p.signal, p.good, p.warn} {
 		mix(c)
 	}
 	for _, id := range []string{"default", "ai", "media", "dev", "direct"} {

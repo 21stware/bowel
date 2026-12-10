@@ -43,17 +43,19 @@ func TestRegionLists(t *testing.T) {
 // regionsFixture has nine regions, more nodes the earlier in the list.
 func regionsFixture(tt *testing.T) (*UI, *ui.Tester) {
 	tt.Helper()
-	u := routesFixture()
-	u.snap.Nodes = nil
+	u := routesFixture(tt)
+	u.snap.Update(func(s *Snapshot) { s.Nodes = nil })
 	for i, cc := range []string{"HK", "JP", "SG", "US", "KR", "GB", "PH", "DE", "FR"} {
 		for n := 0; n < 9-i; n++ {
 			name := fmt.Sprintf("%s %d", cc, n)
-			u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: name, Display: name, Provider: "a", Tested: true,
-				Where: Located{Place: &Place{Country: cc}, Source: "name"}})
+			u.snap.Update(func(s *Snapshot) {
+				s.Nodes = append(s.Nodes, NodeView{Name: name, Display: name, Provider: "a", Tested: true,
+					Where: Located{Place: &Place{Country: cc}, Source: "name"}})
+			})
 		}
 	}
 	u.selectGroup("ai")
-	u.home.dtab = "" // the group's strategy
+	u.cellTab().Set("") // the group's strategy
 	te := ui.NewTester(u.view, 1600, 760)
 	te.Advance(time.Second)
 	return u, te
@@ -156,8 +158,10 @@ func TestCommonRegionsEdit(t *testing.T) {
 	}
 
 	// The subscription brings a region nobody listed.
-	u.snap.Nodes = append(u.snap.Nodes, NodeView{Name: "BR 0", Display: "BR 0", Provider: "a", Tested: true,
-		Where: Located{Place: &Place{Country: "BR"}, Source: "name"}})
+	u.snap.Update(func(s *Snapshot) {
+		s.Nodes = append(s.Nodes, NodeView{Name: "BR 0", Display: "BR 0", Provider: "a", Tested: true,
+			Where: Located{Place: &Place{Country: "BR"}, Source: "name"}})
+	})
 	te.Frame()
 	if m := menuOf(t, te, "地区 HK"); !slices.Contains(m[slices.Index(m, "GB"):], "BR") {
 		t.Errorf("BR isn't among the rest: %q", m)

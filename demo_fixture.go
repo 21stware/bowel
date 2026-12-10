@@ -88,10 +88,10 @@ func sinf(x float64) float64 { return float64(float32(x) - float32(int(x/6.283))
 func fixtureUI() *UI {
 	fontsOnce.Do(registerFonts)
 	u := newUI(nil)
-	u.snap = fixture()
+	u.snap.Set(fixture())
 	for i := 0; i < 90; i++ {
 		t := fixtureTick(i)
-		u.tick = t
+		u.tick.Set(t)
 		u.home.pushTick(t)
 	}
 	return u

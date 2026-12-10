@@ -308,10 +308,11 @@ func newApp() (*App, error) {
 // environment and none of the app's, so there the files live inside the
 // core's directory, and what an earlier version kept beside it is moved
 // in once. A move that fails (a file in use) leaves the files where they
-// were, for the next start to try again.
+// were, for the next start to try again. On iOS the core runs in the VPN's
+// tunnel, which the app can't give an environment either (app_ios.go).
 func storeDir(data, name, goos string) string {
 	old := filepath.Join(data, name)
-	if goos != "windows" {
+	if goos != "windows" && goos != "ios" {
 		return old
 	}
 	dir := filepath.Join(data, "core", name)
@@ -424,7 +425,7 @@ func (a *App) start() {
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
 	a.openWindow()
-	if !onAndroid { // a phone has no tray: mygo would only log that it can't
+	if desktopServices() { // a phone has no tray: mygo would only log that it can't
 		a.setupTray()
 	}
 	a.startHotkey()
@@ -457,7 +458,7 @@ func (a *App) openWindow() {
 	// Before the window, so that its first frame already knows what there
 	// is: nothing to list opens on the first-run screen.
 	u.setSnapshot(a.snapshot())
-	u.setup.on = len(u.snap.Providers) == 0
+	u.setup.on.Set(len(u.snap.Peek().Providers) == 0)
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title: "Bowel", Width: 1060, Height: 760, MinWidth: 960, MinHeight: 660,
 		TitleBarStyle: mygo.TitleBarHidden, StateKey: "main",
@@ -574,7 +575,7 @@ func (a *App) pollEvery() time.Duration {
 		return time.Second
 	}
 	// A phone has no menu bar to show the rates in.
-	if st := a.settings.Get(); !onAndroid && st.TraySpeed && (a.takeoverOn(st) || trafficNow(a.tick())) {
+	if st := a.settings.Get(); desktopServices() && st.TraySpeed && (a.takeoverOn(st) || trafficNow(a.tick())) {
 		return traySpeedEvery
 	}
 	return 5 * time.Second
@@ -753,8 +754,47 @@ func (a *App) refresh() {
 				a.keepMeasured()
 			}
 		}
+	} else if onIOS && a.core.Status().State == core.Stopped {
+		a.listFileNodes()
 	}
 	a.emit()
+}
+
+// listFileNodes lists the nodes as the enabled providers' files have them,
+// by the names the core gives them (core.NodeSep), while no core runs to
+// list them: on iOS with the VPN off (core.ErrIdle), where every source
+// said 0 节点 and 主控 还没有节点. What only a running core knows of a node
+// (its kind, its tests, which a group has chosen) is not there. The files
+// are read again when the providers change, not at every refresh.
+func (a *App) listFileNodes() {
+	list := a.providers.List()
+	h := fnv.New64a()
+	for _, p := range list {
+		fmt.Fprintf(h, "%s\x00%v\x00%d\x00%d\x00", p.ID, p.Enabled, p.UpdatedAt.UnixNano(), len(p.Hidden))
+	}
+	sig := h.Sum64()
+	a.mu.Lock()
+	same := a.proxies != nil && a.nodesSig == sig
+	a.mu.Unlock()
+	if same {
+		return
+	}
+	nodes, known := map[string][]string{}, map[string]mihomo.Proxy{}
+	for _, p := range list {
+		if !p.Enabled {
+			continue
+		}
+		for _, n := range a.providers.Names(p.ID) {
+			full := n + core.NodeSep + p.ID
+			nodes[p.ID] = append(nodes[p.ID], full)
+			known[full] = mihomo.Proxy{Name: full}
+		}
+	}
+	a.mu.Lock()
+	// The zero time: a core that comes up lists its own at once.
+	a.proxies, a.provNodes, a.nodeProxies, a.nodeHome = maps.Clone(known), nodes, known, map[string]string{}
+	a.nodesSig, a.nodesAt = sig, time.Time{}
+	a.mu.Unlock()
 }
 
 func (a *App) onCoreStatus(s core.Status) {
@@ -850,10 +890,10 @@ func (a *App) lockFallback(s settings.Settings, cs core.Status) bool {
 	return a.takeoverOn(s) && !s.SystemProxy && locks(s) && a.tunLost(s, cs)
 }
 
-// noSystemProxy is onAndroid, which has no system proxy: its takeover is
-// the VPN, TUN's (app_android.go), so nothing here turns one on, whatever
-// a settings file says. A test sets it.
-var noSystemProxy = onAndroid
+// noSystemProxy is onMobile: a phone's system has no system proxy, and its
+// takeover is the VPN, TUN's (app_android.go, app_ios.go), so nothing here
+// turns one on, whatever a settings file says. A test sets it.
+var noSystemProxy = onMobile
 
 // proxyWanted says whether the system proxy is to point at the core: for
 // takeover, for the exit lock while takeover is off, or for the exit lock
@@ -1297,9 +1337,8 @@ func (a *App) setTakeover(on bool) error {
 	defer done()
 	_, err := a.settings.Update(func(s *settings.Settings) {
 		s.Paused = !on
-		if on && !s.SystemProxy && !s.Tun {
-			s.SystemProxy = !onAndroid // Android has no system proxy: the VPN
-			s.Tun = onAndroid
+		if on {
+			firstWay(s)
 		}
 	})
 	if err != nil {
@@ -1308,9 +1347,19 @@ func (a *App) setTakeover(on bool) error {
 	return a.afterTakeover()
 }
 
+// firstWay gives s the way taking over goes by when none is picked yet:
+// the system proxy, or on a phone's system, which has none, TUN, the VPN.
+func firstWay(s *settings.Settings) {
+	if s.SystemProxy || s.Tun {
+		return
+	}
+	s.SystemProxy = !onMobile
+	s.Tun = onMobile
+}
+
 func (a *App) setSystemProxy(on bool) error {
-	if onAndroid {
-		// Android has no system proxy: taking over is the VPN, TUN's.
+	if onMobile {
+		// A phone's system has no system proxy: taking over is the VPN, TUN's.
 		_, _ = a.settings.Update(func(s *settings.Settings) { s.SystemProxy = false })
 		return a.setTun(on)
 	}
@@ -2070,6 +2119,23 @@ func currentNode(px map[string]mihomo.Proxy, r routes.Route) string {
 		return ""
 	}
 	return n
+}
+
+// nodeNow is the node route r is on as the snapshot shows it: what the core
+// says, or, with no core running to say (iOS with the VPN off, whose nodes
+// come from the providers' files: listFileNodes), the node the group is
+// fixed to, if the files still hold it. The Flutter app showed it so; a
+// group that chooses its own node has none until a core chooses.
+func nodeNow(px map[string]mihomo.Proxy, r routes.Route, cs core.Status) string {
+	if n := currentNode(px, r); n != "" || cs.State == core.Running {
+		return n
+	}
+	if q := r.Policy; q.Mode == routes.ModeFixed && q.Fixed != "" {
+		if _, ok := px[q.Fixed]; ok {
+			return q.Fixed
+		}
+	}
+	return ""
 }
 
 // noticeSwitches records a route's automatic group moving off a failed node.
@@ -3106,7 +3172,7 @@ func (a *App) snapshot() Snapshot {
 		}
 		if !r.Direct {
 			rv.Policy, rv.Auto = r.Policy, r.Policy.Mode == routes.ModeAuto
-			rv.Node = a.listedNode(currentNode(px, r), provNodes)
+			rv.Node = a.listedNode(nodeNow(px, r, cs), provNodes)
 			if rv.Node == "DIRECT" {
 				rv.Node = ""
 			}
@@ -3145,7 +3211,7 @@ func (a *App) snapshot() Snapshot {
 
 	// Exit and the user's place.
 	if def := a.route(routes.Default); !def.Direct || def.Policy.Direct && s.Mode == "global" {
-		if n := a.listedNode(currentNode(px, def), provNodes); n != "" && n != "DIRECT" {
+		if n := a.listedNode(nodeNow(px, def, cs), provNodes); n != "" && n != "DIRECT" {
 			snap.Exit = &Exit{Node: n, Where: view(n).Where}
 		}
 	}
