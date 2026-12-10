@@ -407,7 +407,7 @@ func (u *UI) changelogView() {
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
 		p := windowPal(palette())
-		applyTheme(p.font != sans)
+		applyTheme(true)
 		ui.Column().Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Background(p.paper)).Children(func() {
 			// The list as it is, made anew as it changes.
 			type at struct {
