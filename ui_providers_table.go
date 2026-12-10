@@ -533,30 +533,8 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 		})
 	})
 
-	type provListRow struct {
-		id   string
-		kind uint8 // 0=item, 1=msg, 2=more, 3=note
-		it   provTableItem
-		msg  string
-		more int
-	}
 	listItems := ui.NewMemoFunc(func() []provListRow {
-		pv := cur.Get()
-		rows, shown, items := tab.rows.Get(), tab.shown.Get(), tab.items.Get()
-		out := make([]provListRow, 0, len(items)+3)
-		if msg := provTableMsg(pv, len(rows), len(shown)); msg != "" {
-			out = append(out, provListRow{id: "msg", kind: 1, msg: msg})
-		}
-		for _, it := range items {
-			out = append(out, provListRow{id: it.id(), kind: 0, it: it})
-		}
-		if more := provTableMore(pv, len(rows), len(shown)); more > 0 {
-			out = append(out, provListRow{id: "more", kind: 2, more: more})
-		}
-		if len(rows) > 0 {
-			out = append(out, provListRow{id: "note", kind: 3})
-		}
-		return out
+		return provListRows(cur.Get(), len(tab.rows.Get()), len(tab.shown.Get()), tab.items.Get())
 	}, nil)
 	ui.List(listItems, func(r provListRow) string { return r.id }, func(r provListRow, _ ui.ListRow) {
 		switch r.kind {
@@ -578,6 +556,37 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 			u.provNodeRow(p, r.it.r, r.it.group)
 		}
 	}).EstimatedRowHeight(32).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(0, 26, 18, 26)).Key("rows")
+}
+
+// provListRow is a row of the nodes' list, on the desktop and on a phone:
+// a node or a group's head (item), what the list says in place of rows
+// (msg), how many nodes the snapshot leaves out (more), or the note under
+// them.
+type provListRow struct {
+	id   string
+	kind uint8 // 0=item, 1=msg, 2=more, 3=note
+	it   provTableItem
+	msg  string
+	more int
+}
+
+// provListRows are the list's rows for pv: rows nodes, shown of them
+// through the filters, as items.
+func provListRows(pv ProviderView, rows, shown int, items []provTableItem) []provListRow {
+	out := make([]provListRow, 0, len(items)+3)
+	if msg := provTableMsg(pv, rows, shown); msg != "" {
+		out = append(out, provListRow{id: "msg", kind: 1, msg: msg})
+	}
+	for _, it := range items {
+		out = append(out, provListRow{id: it.id(), kind: 0, it: it})
+	}
+	if more := provTableMore(pv, rows, shown); more > 0 {
+		out = append(out, provListRow{id: "more", kind: 2, more: more})
+	}
+	if rows > 0 {
+		out = append(out, provListRow{id: "note", kind: 3})
+	}
+	return out
 }
 
 // provTableMsg is what the table says in place of rows of pv: why it has
