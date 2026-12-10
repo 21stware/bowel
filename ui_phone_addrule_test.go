@@ -41,6 +41,31 @@ func TestPhoneHomeAddRule(t *testing.T) {
 	if u.home.x.Peek() != "" {
 		t.Errorf("second back left the cell %q open", u.home.x.Peek())
 	}
+	// The ways in that were there before land where they did: 换节点 and a
+	// group from the list on its strategy, not on the rules 加规则 showed.
+	u.phoneOpenCell("routes", routes.Default)
+	phoneSettle(tt)
+	if u.cellTab().Peek() != "" {
+		t.Errorf("换节点 after 加规则 opens tab %q", u.cellTab().Peek())
+	}
+	u.phoneFold()
+	u.phoneExpand("routes")
+	u.phoneSetGroup("media")
+	phoneSettle(tt)
+	if u.cellTab().Peek() != "" {
+		t.Errorf("a group from the list after 加规则 opens tab %q", u.cellTab().Peek())
+	}
+	// A tab the user chose is theirs: 加规则 gives it back.
+	u.cellTab().Set("rules")
+	u.phoneFold()
+	u.phoneAddRuleTo("ai")
+	u.phoneEscape()
+	u.phoneEscape()
+	u.phoneExpand("routes")
+	u.phoneSetGroup("media")
+	if u.cellTab().Peek() != "rules" {
+		t.Errorf("the user's tab %q wasn't kept", u.cellTab().Peek())
+	}
 	noUntracked(t, tt)
 }
 
@@ -68,6 +93,7 @@ func TestPhoneHomeAddRuleImported(t *testing.T) {
 	if u.page.Peek() != "providers" || u.home.x.Peek() != "" {
 		t.Errorf("page %q x %q", u.page.Peek(), u.home.x.Peek())
 	}
+	noUntracked(t, tt)
 }
 
 // TestPhoneHomeModeWord: the mode chip says it is the mode in words, so

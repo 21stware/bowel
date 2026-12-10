@@ -55,6 +55,7 @@ func (u *UI) phoneOpenCell(id, sub string) {
 
 // phoneExpand opens cell id on the board, as a press on it does.
 func (u *UI) phoneExpand(id string) {
+	u.phoneGiveTabBack()
 	h := &u.home
 	h.query.Set("")
 	h.region.Set("")
@@ -67,6 +68,7 @@ func (u *UI) phoneExpand(id string) {
 
 // phoneFold puts the open cell back in its place.
 func (u *UI) phoneFold() {
+	u.phoneGiveTabBack()
 	u.phoneSetGroup("")
 	u.phone.row.Set("")
 	u.phone.dragging.Set(false)
@@ -1075,7 +1077,7 @@ func (u *UI) phoneAddRuleSheet(p *pal) {
 					if im := u.snap.Get().Imported; im != nil {
 						name = im.Name
 					}
-					return fmt.Sprintf(i18n.T("现在按「%s」的配置分流，你自己的规则暂停，这时加的也不会生效。到提供商把它改回「仅使用节点」后恢复。", "Traffic is sorted by the config of “%s”: your own rules pause, and one added now won't apply. Switch it back to its nodes only in Providers to bring them back."), name)
+					return fmt.Sprintf(i18n.T("现在按「%s」的配置分流，你自己的规则暂停，这时加的也不会生效。到提供商把它改回「仅使用节点」后恢复。", "Traffic is sorted by the config of “%s”: your own rules pause, and one added now won't apply. Switch it back to “Use its nodes only” in Providers to bring them back."), name)
 				}).Style(style.FontSize(15), style.LineHeight(1.45), style.TextColor(p.ink2))
 				phoneBtnSmall(p, i18n.T("去提供商", "Go to Providers")).Key("to-providers").Style(style.AlignSelf(style.Start)).OnClick(func() {
 					open.Set(false)
@@ -1116,8 +1118,18 @@ func (u *UI) phoneRuleGroups() []phoneOpt {
 // goes to the group's rules, then to the home (phoneEscape).
 func (u *UI) phoneAddRuleTo(gid string) {
 	u.phoneOpenCell("routes", gid)
+	u.phone.tabBefore, u.phone.tabTaken = u.cellTab().Peek(), true
 	u.cellTab().Set("rules")
 	svc := routes.MineID(gid)
 	u.routes.svc.Set(svc)
 	u.routes.reveal.Set(svc)
+}
+
+// phoneGiveTabBack puts back the group's tab phoneAddRuleTo turned to
+// 分组规则, so that 换节点 and the list open a group where they did.
+func (u *UI) phoneGiveTabBack() {
+	if u.phone.tabTaken {
+		u.phone.tabTaken = false
+		u.cellTab().Set(u.phone.tabBefore)
+	}
 }
