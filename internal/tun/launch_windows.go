@@ -4,12 +4,40 @@ import (
 	"errors"
 	"os"
 	"os/exec"
+	"runtime"
+	"runtime/debug"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
 
 	"github.com/oboo/moho/internal/nowindow"
 )
+
+var procSetProcessWorkingSetSize = windows.NewLazySystemDLL("kernel32.dll").NewProc("SetProcessWorkingSetSize")
+
+// coreEnv returns os.Environ() with default soft Go GC limits for mihomo
+// when the user's environment does not already specify them.
+func coreEnv() []string {
+	env := os.Environ()
+	if os.Getenv("GOMEMLIMIT") == "" {
+		env = append(env, "GOMEMLIMIT=64MiB")
+	}
+	if os.Getenv("GOGC") == "" {
+		env = append(env, "GOGC=50")
+	}
+	return env
+}
+
+// trimLauncherMemory releases unused Go heap and Win32 working-set pages
+// before the elevated launcher blocks indefinitely waiting on the core.
+func trimLauncherMemory() {
+	debug.SetMemoryLimit(8 << 20)
+	debug.SetGCPercent(20)
+	runtime.GC()
+	debug.FreeOSMemory()
+	const trim = ^uintptr(0)
+	_, _, _ = procSetProcessWorkingSetSize.Call(uintptr(windows.CurrentProcess()), trim, trim)
+}
 
 // Launch is what the app does when it is run as the launcher, elevated
 // through the prompt a start of TUN's core shows (see Spawn): args are
@@ -77,6 +105,7 @@ func Launch(args []string) int {
 		return launchNoJob
 	}
 	core := nowindow.Command(l.core, l.args...)
+	core.Env = coreEnv()
 	if err := core.Start(); err != nil {
 		return launchNoCore
 	}
@@ -92,6 +121,7 @@ func Launch(args []string) int {
 		f := startForwarder(fwd, l.core, l.args)
 		defer f.stop()
 	}
+	trimLauncherMemory()
 	ev, err := windows.WaitForMultipleObjects([]windows.Handle{h, app, stop}, false, windows.INFINITE)
 	if err == nil && ev == windows.WAIT_OBJECT_0 { // the core ended by itself
 		var exit *exec.ExitError

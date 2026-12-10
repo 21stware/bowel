@@ -3,6 +3,7 @@ package ui
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/internal/platform"
 	"github.com/egoist/mygo/internal/scene"
@@ -11,10 +12,13 @@ import (
 
 // occludedGPU is a GPU renderer that hears whether its window shows, as
 // Metal's does.
-type occludedGPU struct{ told []bool }
+type occludedGPU struct {
+	told     []bool
+	released int
+}
 
 func (g *occludedGPU) Render(*scene.Scene) error { return nil }
-func (g *occludedGPU) Release()                  {}
+func (g *occludedGPU) Release()                  { g.released++ }
 func (g *occludedGPU) SetOccluded(on bool)       { g.told = append(g.told, on) }
 
 // occludableSurface is a surface that tells whether any of it shows.
@@ -126,5 +130,67 @@ func TestDeferredFrameDrawsAgain(t *testing.T) {
 	h.event(platform.SurfaceEvent{Kind: platform.SurfaceFrame})
 	if len(g.rendered) != 2 {
 		t.Errorf("%d scenes rendered with nothing deferred", len(g.rendered))
+	}
+}
+
+// TestOccludedWindowReclaimsGPUAndAtlases checks that a window staying hidden
+// past hiddenReclaimAfter releases its GPU renderer and shrinks its glyph
+// atlases, then cleanly recreates the renderer when shown again.
+func TestOccludedWindowReclaimsGPUAndAtlases(t *testing.T) {
+	t.Setenv("MYGO_GPU", "")
+	prevAfter := hiddenReclaimAfter
+	hiddenReclaimAfter = 10 * time.Millisecond
+	t.Cleanup(func() { hiddenReclaimAfter = prevAfter })
+
+	var made []*occludedGPU
+	newGPU = func(platform.SurfaceNative) (gpuRenderer, error) {
+		g := &occludedGPU{}
+		made = append(made, g)
+		return g, nil
+	}
+	t.Cleanup(func() { newGPU = newGPURenderer })
+
+	posted := make(chan func(), 4)
+	s := &occludableSurface{}
+	h := &windowHost{
+		conn:  &surface.Conn{Surface: s, Post: func(fn func()) { posted <- fn }},
+		shown: true,
+		last:  &scene.Scene{},
+	}
+	h.e = newEngine(h)
+	attachedHosts[h] = struct{}{}
+	t.Cleanup(func() { h.detach() })
+
+	h.makeGPU()
+	h.e.text.MaskAtlas.Grow()
+	if h.e.text.MaskAtlas.W <= 256 {
+		t.Fatalf("MaskAtlas did not grow before reclaim: %dx%d", h.e.text.MaskAtlas.W, h.e.text.MaskAtlas.H)
+	}
+
+	s.occluded = true
+	h.event(platform.SurfaceEvent{Kind: platform.SurfaceHidden})
+	select {
+	case fn := <-posted:
+		fn()
+	case <-time.After(time.Second):
+		t.Fatal("reclaim timer did not fire")
+	}
+
+	if h.gpu != nil || made[0].released != 1 || !h.reclaimed {
+		t.Fatalf("after hide reclaim: gpu=%v released=%d reclaimed=%v", h.gpu, made[0].released, h.reclaimed)
+	}
+	if h.e.text.MaskAtlas.W != 256 || h.e.text.MaskAtlas.H != 256 {
+		t.Errorf("MaskAtlas not shrunk on reclaim: %dx%d", h.e.text.MaskAtlas.W, h.e.text.MaskAtlas.H)
+	}
+
+	// Showing the window again clears reclaimed and recreates the GPU renderer.
+	s.occluded = false
+	h.event(platform.SurfaceEvent{Kind: platform.SurfaceShown})
+	if h.reclaimed {
+		t.Error("reclaimed still set after SurfaceShown")
+	}
+	h.makeGPU()
+	if len(made) != 2 || h.gpu != made[1] {
+		t.Fatalf("after show: made=%d gpu=%v", len(made), h.gpu)
 	}
 }

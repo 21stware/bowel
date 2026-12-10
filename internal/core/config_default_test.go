@@ -36,7 +36,7 @@ func TestDefaultGoesDirect(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := string(out)
-	for _, want := range []string{"- MATCH,DIRECT", "- DOMAIN-SUFFIX,corp.example,DIRECT", "- DOMAIN-SUFFIX,openai.com,AI 服务", "name: 默认", "name: 默认·自动"} {
+	for _, want := range []string{"- MATCH,DIRECT", "- DOMAIN-SUFFIX,corp.example,DIRECT", "- DOMAIN-SUFFIX,openai.com,AI 服务", "name: 默认", "name: 默认·自动", "geodata-loader: memconservative"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("config lacks %q:\n%s", want, s)
 		}

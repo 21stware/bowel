@@ -440,3 +440,13 @@ func (e *engine) spilled() uint64 {
 	}
 	return e.paths.spill.drawn
 }
+
+// release drops CPU spill layers and scratch raster buffers while a window is
+// hidden in the background.
+func (ps *pathState) release() {
+	clear(ps.spill.layers)
+	ps.spill.layers = nil
+	ps.pix = nil
+	ps.reached = nil
+	ps.large = nil
+}

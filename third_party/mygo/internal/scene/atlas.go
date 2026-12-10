@@ -248,6 +248,22 @@ func (a *Atlas) Reset() {
 	a.changedAll()
 }
 
+// Shrink empties the atlas and reallocates its backing slice down to w×h when
+// it had grown larger, releasing the old megabyte buffer for GC while hidden.
+func (a *Atlas) Shrink(w, h int) {
+	if a.W > w || a.H > h {
+		a.W, a.H = w, h
+		a.Pix = make([]byte, w*h*a.BPP)
+	} else {
+		clear(a.Pix)
+	}
+	a.shelves = a.shelves[:0]
+	a.transient = a.transient[:0]
+	a.bottom = 0
+	a.top = a.H
+	a.changedAll()
+}
+
 // changedAll makes renderers upload the whole atlas.
 func (a *Atlas) changedAll() {
 	a.gen++

@@ -57,6 +57,13 @@ const bakeAgainAfter = 40 * time.Millisecond
 // one goroutine.
 var bakes = map[string]*baked{}
 
+// clearBakes drops all cached baked skin canvases when the app sits hidden in
+// the system tray; they re-bake automatically on the next visible frame.
+// Must run on the UI thread.
+func clearBakes() {
+	clear(bakes)
+}
+
 // paintBaked paints, over r, what paint draws, from a bitmap baked for
 // place: painted again only when look, a print of what it shows, or the
 // size or scale of r changes. paint draws at r, and is given the scale
