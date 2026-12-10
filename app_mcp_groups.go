@@ -116,6 +116,41 @@ func orNil(l []string) []string {
 	return l
 }
 
+// restorableViews are the built-in groups of p that were deleted, which
+// restore_route_group brings back.
+func restorableViews(p routes.Plan) []map[string]string {
+	out := []map[string]string{}
+	for _, id := range p.Restorable() {
+		out = append(out, map[string]string{"id": id, "name": templateTitle(id)})
+	}
+	return out
+}
+
+func templateTitle(id string) string {
+	for _, t := range routes.Template() {
+		if t.ID == id {
+			return routes.Title(t)
+		}
+	}
+	return id
+}
+
+// restorableOf is the deleted built-in group named s, by id or name.
+func restorableOf(p routes.Plan, s string) (string, error) {
+	s = strings.TrimSpace(s)
+	for _, id := range p.Restorable() {
+		if strings.EqualFold(s, id) || strings.EqualFold(s, templateTitle(id)) {
+			return id, nil
+		}
+	}
+	for _, t := range routes.Template() {
+		if strings.EqualFold(s, t.ID) || strings.EqualFold(s, routes.Title(t)) {
+			return "", fmt.Errorf(i18n.T("路由组 %s 没有被删除", "Route group %s isn't deleted"), t.ID)
+		}
+	}
+	return "", fmt.Errorf(i18n.T("没有叫 %s 的内置路由组", "No built-in route group called %s"), s)
+}
+
 // groupViews are the route groups in their order; only one, when only is
 // its id.
 func (a *App) groupViews(only string) []groupView {
@@ -627,6 +662,7 @@ func (a *App) routeGroupTools() []mcp.Tool {
 				}
 				out := groups(only)
 				out["routing"] = a.routingView()
+				out["restorable"] = restorableViews(a.settings.Get().Routing)
 				return out, nil
 			},
 		},
@@ -759,6 +795,36 @@ func (a *App) routeGroupTools() []mcp.Tool {
 					out["droppedRules"], out["droppedServices"] = rules, services
 				}
 				return out, nil
+			},
+		},
+		{
+			Name: "restore_route_group", Title: "Restore a deleted built-in route group",
+			Description: "Brings back a built-in route group that was deleted (list_route_groups gives them as restorable): its id, name and colour, in its place among the built-in groups, and its built-in services with the user's rules in them, wherever they went. The rules that were handed on from it to another group stay there, and the other groups don't change. It comes back on the fastest of every node, with the default test sites.",
+			Input:       obj(map[string]any{"route": str("The deleted group, by id (ai, media, dev) or name.")}, "route"),
+			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
+				var p struct{ Route string }
+				if err := mcp.Args(raw, &p); err != nil {
+					return nil, err
+				}
+				if err := a.ownRouting(); err != nil {
+					return nil, err
+				}
+				id, err := restorableOf(a.settings.Get().Routing, p.Route)
+				if err != nil {
+					return nil, err
+				}
+				_, err = a.editGroups(ctx, s, words{"恢复路由组", "Restore a route group"}, func(old, next settings.Settings) string {
+					return fmt.Sprintf(i18n.T("恢复路由组「%s」", "Restore route group %s"), title(next, id)) + "\n" + fmt.Sprintf(i18n.T("顺序：%s", "Order: %s"), orderWords(next))
+				}, func(st *settings.Settings) error {
+					if !st.Routing.RestoreGroup(st.Rules, id) {
+						return fmt.Errorf(i18n.T("路由组 %s 没有被删除", "Route group %s isn't deleted"), id)
+					}
+					return nil
+				})
+				if err != nil {
+					return nil, err
+				}
+				return map[string]any{"restored": id, "groups": a.groupViews("")}, nil
 			},
 		},
 		{

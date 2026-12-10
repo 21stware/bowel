@@ -2,7 +2,8 @@ package cli
 
 // The TUI's keys for route groups, on the overview's route rows: n makes
 // one, s sets its strategy, J and K move it down and up, e sets its test
-// sites, R renames and d deletes it; in the node picker, o puts a node in
+// sites, R renames and d deletes it; u brings back a built-in group that
+// was deleted; in the node picker, o puts a node in
 // the backup order or takes it out. The tools are groups.go's.
 
 import (
@@ -20,7 +21,7 @@ func (t *tui) groupHints(all bool) []hint {
 		return nil // on a switch: n works, and the help says so
 	}
 	return []hint{{"s", i18n.T("节点策略", "Strategy")}, {"J K", i18n.T("下移/上移", "Move down/up")}, {"e", i18n.T("测速站点", "Test sites")},
-		{"n", i18n.T("新路由组", "New group")}, {"R", i18n.T("重命名", "Rename")}, {"d", i18n.T("删除路由组", "Delete group")}, {"D", i18n.T("连同我加的规则删除", "Delete with my rules")}}
+		{"n", i18n.T("新路由组", "New group")}, {"u", i18n.T("恢复路由组", "Restore group")}, {"R", i18n.T("重命名", "Rename")}, {"d", i18n.T("删除路由组", "Delete group")}, {"D", i18n.T("连同我加的规则删除", "Delete with my rules")}}
 }
 
 // selectedRoute is the route in front on the overview, and its row among
@@ -54,6 +55,10 @@ func (t *tui) groupKey(k rune) {
 		t.input = &prompt{label: i18n.T("新建路由组（名字）", "New route group (its name)"), submit: func(name string) {
 			t.call(applying, fmt.Sprintf(i18n.T("已新建路由组 %s", "Created route group %s"), name), "create_route_group", map[string]any{"name": name})
 		}}
+		return
+	}
+	if k == 'u' {
+		t.chooseRestore()
 		return
 	}
 	if !strings.ContainsRune("sJKeRdD", k) {
@@ -121,6 +126,27 @@ func (t *tui) groupKey(k rune) {
 			t.call(applying, fmt.Sprintf(i18n.T("已删除 %s", "Removed %s"), r.Name), "delete_route_group", map[string]any{"route": r.ID, "drop_rules": true})
 		}}
 	}
+}
+
+// chooseRestore opens the list of the built-in groups that were deleted,
+// to bring one back.
+func (t *tui) chooseRestore() {
+	var out groupsAnswer
+	if _, err := t.c.get("list_route_groups", map[string]any{}, &out); err != nil {
+		t.say(err.Error(), true)
+		return
+	}
+	if len(out.Restorable) == 0 {
+		t.say(i18n.T("没有可以恢复的内置路由组", "No built-in route group to restore"), false)
+		return
+	}
+	var ids, labels []string
+	for _, g := range out.Restorable {
+		ids, labels = append(ids, g.ID), append(labels, g.Name)
+	}
+	t.choose = &chooser{title: i18n.T("恢复内置路由组", "Restore a built-in group"), options: ids, labels: labels, current: -1, done: func(id string) {
+		t.call(i18n.T("正在应用…", "Applying…"), fmt.Sprintf(i18n.T("已恢复路由组 %s 和它的内置服务", "Restored route group %s with its built-in services"), id), "restore_route_group", map[string]any{"route": id})
+	}}
 }
 
 // chooseStrategy opens the list of route r's strategies: the three, and

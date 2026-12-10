@@ -865,6 +865,56 @@ func (p *Plan) DropGroup(users []UserRule, id, to string) ([]UserRule, []string,
 	return users, gone, true
 }
 
+// Restorable are the template's groups that were deleted, which
+// RestoreGroup can bring back, in the template's order.
+func (p Plan) Restorable() []string {
+	confs := p.groups()
+	var ids []string
+	for _, t := range Template() {
+		if !fixedGroup(t.ID) && !hasGroup(confs, t.ID) {
+			ids = append(ids, t.ID)
+		}
+	}
+	return ids
+}
+
+// RestoreGroup brings back template group id, deleted: its id, name and
+// colour, just after the template group before it that is still there, and
+// its built-in services, with the user's rules in them, wherever they went.
+// The rules that were in its 我添加的 stay where they were handed, and the
+// other groups don't change: one that took its name meanwhile keeps it, and
+// this one comes back numbered, as a new group would. It reports whether it
+// did.
+func (p *Plan) RestoreGroup(users []UserRule, id string) bool {
+	if !slices.Contains(p.Restorable(), id) {
+		return false
+	}
+	p.ensure()
+	at := newAt(p.Groups)
+	for _, t := range Template() {
+		if t.ID == id {
+			break
+		}
+		if i := slices.IndexFunc(p.Groups, func(g GroupConf) bool { return g.ID == t.ID }); i >= 0 && t.ID != Default {
+			at = i + 1
+		}
+	}
+	conf := GroupConf{ID: id}
+	all := Build(*p, users)
+	for _, t := range Template() {
+		if name := Title(t); t.ID == id && groupTaken(all, id, name) { // another took its name meanwhile
+			conf.Name = uniqueName(name, func(n string) bool { return groupTaken(all, id, n) })
+		}
+	}
+	p.Groups = slices.Insert(p.Groups, at, conf)
+	for _, b := range builtins {
+		if b.group == id {
+			p.MoveService(users, b.id, id)
+		}
+	}
+	return true
+}
+
 // Own counts what the user put in group r, which DropGroup takes out with
 // it: their rules there and the services they made in it.
 func Own(r Route, users []UserRule) (rules, services int) {

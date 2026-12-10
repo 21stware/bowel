@@ -58,9 +58,13 @@ type groupView struct {
 }
 
 type groupsAnswer struct {
-	Groups  []groupView `json:"groups"`
-	Created string      `json:"created"`
-	Changed *bool       `json:"changed"`
+	Groups     []groupView `json:"groups"`
+	Restorable []struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"restorable"`
+	Created string `json:"created"`
+	Changed *bool  `json:"changed"`
 	Routing struct {
 		Source string `json:"source"`
 		Name   string `json:"name"`
@@ -98,6 +102,9 @@ func groupCommands() []*Command {
 				{Name: "drop-rules", Kind: "bool", Help: words{"连同我加的规则和服务一起删除，只把内置服务交出去", "Delete my rules and services in it too; only its built-in services move"}}},
 			Short:    words{"删除路由组，它的服务和规则交给另一个", "Delete a route group; its services and rules go to another"},
 			Examples: []string{"bowel route remove Netflix", "bowel route remove Netflix --to media", "bowel route remove work --drop-rules"}, Run: runRouteRemove},
+		{Name: "restore", Args: i18n.T("[路由]", "[route]"), Max: 1,
+			Short:    words{"恢复删掉的内置路由组（ai、media、dev）和它的内置服务；不写路由时列出能恢复的", "Bring back a deleted built-in route group (ai, media, dev) with its built-in services; with no route, list the ones that can come back"},
+			Examples: []string{"bowel route restore", "bowel route restore media"}, Run: runRouteRestore},
 		{Name: "move", Args: i18n.T("<路由>", "<route>"), Min: 1, Max: 1, Flags: place,
 			Short:    words{"调整路由组的顺序：从上到下匹配，排在前面的先接走流量", "Reorder the route groups: they are tried from the top, and the one above takes the traffic first"},
 			Examples: []string{"bowel route move reject --at 1", "bowel route move Netflix --before media", "bowel route move dev --after ai"}, Run: runRouteMove},
@@ -443,6 +450,35 @@ func runRouteRemove(c *Ctx) error {
 		return nil
 	}
 	c.done(raw, fmt.Sprintf(i18n.T("已删除 %s，它的服务和规则交给了 %s", "Deleted %s; its services and rules went to %s"), c.args[0], out.MovedTo))
+	return nil
+}
+
+func runRouteRestore(c *Ctx) error {
+	if len(c.args) == 0 {
+		var out groupsAnswer
+		raw, err := c.get("list_route_groups", map[string]any{}, &out)
+		if err != nil {
+			return err
+		}
+		if len(out.Restorable) == 0 {
+			c.done(raw, i18n.T("没有可以恢复的内置路由组", "No built-in route group to restore"))
+			return nil
+		}
+		var names []string
+		for _, g := range out.Restorable {
+			names = append(names, fmt.Sprintf("%s (%s)", g.Name, g.ID))
+		}
+		c.done(raw, fmt.Sprintf(i18n.T("可以恢复：%s。用 `bowel route restore <路由>`。", "Can be restored: %s. Use `bowel route restore <route>`."), strings.Join(names, ", ")))
+		return nil
+	}
+	var out struct {
+		Restored string `json:"restored"`
+	}
+	raw, err := c.get("restore_route_group", map[string]any{"route": c.args[0]}, &out)
+	if err != nil {
+		return err
+	}
+	c.done(raw, fmt.Sprintf(i18n.T("已恢复路由组 %s 和它的内置服务", "Restored route group %s with its built-in services"), out.Restored))
 	return nil
 }
 

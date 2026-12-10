@@ -877,3 +877,75 @@ func TestMoveOrder(t *testing.T) {
 		t.Error("moved in an empty order")
 	}
 }
+
+// TestRestoreGroup: a template group deleted by mistake comes back with
+// its id, name and place, and its built-in services with the user's rules
+// in them; the rules handed on from its 我添加的 and the other groups stay
+// as they are.
+func TestRestoreGroup(t *testing.T) {
+	var p Plan
+	g := p.AddGroup(nil, "我的")
+	users := []UserRule{
+		{Kind: KindSuffix, Value: "yt.example", Route: "media", Service: "youtube"},
+		{Kind: KindSuffix, Value: "mine.example", Route: "media"},
+		{Kind: KindSuffix, Value: "ai.example", Route: "ai"},
+	}
+	if got := p.Restorable(); len(got) != 0 {
+		t.Fatalf("restorable before a delete: %q", got)
+	}
+	if !p.DeleteGroup(users, "media", Default) {
+		t.Fatal("media not deleted")
+	}
+	if got := p.Restorable(); !slices.Equal(got, []string{"media"}) {
+		t.Fatalf("restorable %q, want media", got)
+	}
+	if !p.RestoreGroup(users, "media") {
+		t.Fatal("media not restored")
+	}
+	all := Build(p, users)
+	var ids []string
+	for _, r := range all {
+		ids = append(ids, r.ID)
+	}
+	if want := []string{Default, Reject, "ai", "media", "dev", g, "direct"}; !slices.Equal(ids, want) {
+		t.Errorf("groups %q, want %q", ids, want)
+	}
+	media := groupOf(t, all, "media")
+	if media.Name != "流媒体" || media.Label != "" || media.Color != "--r-media" || media.Custom {
+		t.Errorf("media came back as %+v", media)
+	}
+	yt, ok := serviceIn(media, "youtube")
+	if !ok {
+		t.Fatalf("YouTube not back: %+v", media.Services)
+	}
+	if users[0].Route != "media" || !slices.ContainsFunc(yt.Rules, func(r Rule) bool { return r.Value == "yt.example" }) {
+		t.Errorf("the rule in YouTube didn't come back with it: %+v", users[0])
+	}
+	if users[1].Route != Default || users[2].Route != "ai" {
+		t.Errorf("rules that were not in a built-in service moved: %+v", users[1:])
+	}
+	if slices.ContainsFunc(p.Services, func(s ServiceConf) bool { return s.ID == "youtube" }) {
+		t.Errorf("YouTube's entry stayed: %+v", p.Services)
+	}
+	if len(p.Restorable()) != 0 || p.RestoreGroup(users, "media") {
+		t.Error("media restored twice")
+	}
+	for _, id := range []string{Default, "direct", Reject, g, "nope"} {
+		if p.RestoreGroup(users, id) {
+			t.Errorf("%s restored", id)
+		}
+	}
+	// A group of the user's took its name meanwhile: it comes back numbered,
+	// as a new group would.
+	p.DeleteGroup(users, "dev", Default)
+	p.RenameGroup(g, "开发")
+	if !p.RestoreGroup(users, "dev") || Title(groupOf(t, Build(p, users), "dev")) != "开发 2" {
+		t.Errorf("dev came back as %q", Title(groupOf(t, Build(p, users), "dev")))
+	}
+	// With none of the template's movable groups before it left, it goes
+	// after 拦截, as shipped.
+	p.DeleteGroup(users, "ai", Default)
+	if !p.RestoreGroup(users, "ai") || !slices.Equal(p.GroupOrder()[:3], []string{Default, Reject, "ai"}) {
+		t.Errorf("ai came back at %q", p.GroupOrder())
+	}
+}

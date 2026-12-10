@@ -244,7 +244,7 @@ func TestRouteGroupsCLI(t *testing.T) {
 func TestRouteGroupsAgents(t *testing.T) {
 	a, asks, run, _, site := groupsApp(t)
 	srv, s := a.mcpServer(), &mcp.Session{}
-	for _, name := range []string{"list_route_groups", "create_route_group", "rename_route_group", "delete_route_group", "move_route_group", "set_route_strategy", "set_route_sites", "set_routing_source"} {
+	for _, name := range []string{"list_route_groups", "create_route_group", "rename_route_group", "delete_route_group", "restore_route_group", "move_route_group", "set_route_strategy", "set_route_sites", "set_routing_source"} {
 		if !slices.ContainsFunc(srv.Tools, func(tool mcp.Tool) bool { return tool.Name == name }) {
 			t.Errorf("the agents' server lacks %s", name)
 		}
@@ -306,6 +306,49 @@ func TestRouteGroupsAgents(t *testing.T) {
 	ch := agentChanges()
 	if len(ch) < 5 || ch[0].Outcome != "applied" || ch[0].What.en != "Delete a route group" {
 		t.Errorf("the agent's changes are not listed: %+v", ch)
+	}
+}
+
+// TestRouteGroupsRestore: a built-in group deleted by mistake comes back
+// from the command line with its id and its built-in services; the rules
+// that were handed on from it, and the other groups, stay as they are.
+func TestRouteGroupsRestore(t *testing.T) {
+	a, _, run, _, _ := groupsApp(t)
+	must := func(args ...string) string {
+		t.Helper()
+		code, out, errOut := run("", args...)
+		if code != 0 {
+			t.Fatalf("%v: %d %q %q", args, code, out, errOut)
+		}
+		return out
+	}
+	if out := must("route", "restore"); !strings.Contains(out, "No built-in route group to restore") {
+		t.Errorf("route restore with none deleted: %q", out)
+	}
+	must("rules", "add", "mine.example", "media")
+	must("route", "new", "Work")
+	must("route", "remove", "media")
+	if out := must("route", "restore"); !strings.Contains(out, "media") {
+		t.Errorf("route restore lists %q", out)
+	}
+	if out := must("route", "restore", "media"); !strings.Contains(out, "Restored") {
+		t.Errorf("route restore media: %q", out)
+	}
+	p := a.settings.Get().Routing
+	if o := p.GroupOrder(); !slices.Contains(o, "media") || !slices.Contains(o, "g1") {
+		t.Fatalf("groups after restore: %v", o)
+	}
+	all := routes.Build(p, a.settings.Get().Rules)
+	for _, r := range all {
+		if r.ID == "media" && !slices.ContainsFunc(r.Services, func(s routes.Service) bool { return s.ID == "youtube" }) {
+			t.Errorf("media came back without YouTube: %+v", r.Services)
+		}
+	}
+	if r := a.settings.Get().Rules; len(r) != 1 || r[0].Route != routes.Default {
+		t.Errorf("the rule handed on moved: %+v", r)
+	}
+	if code, _, errOut := run("", "route", "restore", "ai"); code != cli.ExitFail || !strings.Contains(errOut, "isn't deleted") {
+		t.Errorf("restoring a group that is there: %d %q", code, errOut)
 	}
 }
 
@@ -373,12 +416,13 @@ func TestRouteGroupsUnderImportedRouting(t *testing.T) {
 	}
 	before := a.settings.Get().Routing
 	for name, args := range map[string]map[string]any{
-		"create_route_group": {"name": "Work"},
-		"move_route_group":   {"route": "Streaming", "position": 1},
-		"set_route_strategy": {"route": "Streaming", "mode": "auto"},
-		"set_route_sites":    {"route": "Streaming", "sites": []string{"netflix.com"}},
-		"rename_route_group": {"route": "Streaming", "name": "TV"},
-		"delete_route_group": {"route": "Streaming"},
+		"create_route_group":  {"name": "Work"},
+		"move_route_group":    {"route": "Streaming", "position": 1},
+		"set_route_strategy":  {"route": "Streaming", "mode": "auto"},
+		"set_route_sites":     {"route": "Streaming", "sites": []string{"netflix.com"}},
+		"rename_route_group":  {"route": "Streaming", "name": "TV"},
+		"delete_route_group":  {"route": "Streaming"},
+		"restore_route_group": {"route": "media"},
 	} {
 		if _, err := callTool(t, srv, s, name, args); err == nil || !strings.Contains(err.Error(), "set_routing_source") {
 			t.Errorf("%s under the config's routing: %v", name, err)
