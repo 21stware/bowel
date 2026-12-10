@@ -152,8 +152,13 @@ jobs:
 
   macos:
     needs: check
+    name: macos ${{ matrix.arch }}
     # Compiling the Icon Composer app icon needs Xcode 26 or later.
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, amd64]
     steps:
       - uses: actions/checkout@v7
 
@@ -164,11 +169,11 @@ jobs:
       - name: Fetch the mihomo core and geo data
         env:
           GH_TOKEN: ${{ github.token }}
-          MIHOMO_SOURCE_DIR: dist
-        # Apple silicon and Intel: each app bundles the core of its own.
-        run: |
-          GOARCH=arm64 ./scripts/fetch-core.sh
-          GOARCH=amd64 ./scripts/fetch-core.sh
+          GOARCH: ${{ matrix.arch }}
+          # Only arm64 attaches the mihomo source archive so prepare-release.sh
+          # receives a single copy.
+          MIHOMO_SOURCE_DIR: ${{ matrix.arch == 'arm64' && 'dist' || '' }}
+        run: ./scripts/fetch-core.sh
 
       - name: Import the Developer ID certificate
         if: env.PUBLISH == 'true'
@@ -190,29 +195,33 @@ jobs:
       - name: Build, sign and notarize
         if: env.PUBLISH == 'true'
         env:
+          GH_TOKEN: ${{ github.token }}
           NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
           NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
           MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
           export NOTARY_KEY="$RUNNER_TEMP/AuthKey_$NOTARY_KEY_ID.p8"
+          trap 'rm -f "$NOTARY_KEY"' EXIT
           printf '%s' "$NOTARY_KEY_P8" > "$NOTARY_KEY"
-          ./scripts/release.sh
-          rm "$NOTARY_KEY"
+          ./scripts/release.sh "${{ matrix.arch }}"
 
       - name: Build without publishing
         if: env.PUBLISH != 'true'
-        run: go tool mygo build -platform darwin/arm64,darwin/amd64 -skip-notarize -sign - .
+        run: |
+          t0="$(date +%s)"
+          go tool mygo build -platform "darwin/${{ matrix.arch }}" -skip-notarize -sign - .
+          echo "timing: macos build (darwin/${{ matrix.arch }}, ad-hoc) $(( $(date +%s) - t0 ))s"
 
       - uses: actions/upload-artifact@v7
         with:
-          name: macos
+          name: macos-${{ matrix.arch }}
           if-no-files-found: error
           path: |
-            build/darwin-*/bowel-*.dmg
-            build/darwin-*/bowel-*-darwin-*.tar.gz
-            build/darwin-*/bowel-*.delta
-            build/darwin-*/update-darwin-*.json
+            build/darwin-${{ matrix.arch }}/bowel-*.dmg
+            build/darwin-${{ matrix.arch }}/bowel-*-darwin-*.tar.gz
+            build/darwin-${{ matrix.arch }}/bowel-*.delta
+            build/darwin-${{ matrix.arch }}/update-darwin-*.json
             dist/mihomo-*-source.tar.gz
 
   desktop:
@@ -245,6 +254,7 @@ jobs:
 
       - name: Build
         env:
+          GH_TOKEN: ${{ github.token }}
           # Only a release signs updates: a run by hand publishes nothing.
           MYGO_UPDATER_PRIVATE_KEY: ${{ env.PUBLISH == 'true' && secrets.MYGO_UPDATER_PRIVATE_KEY || '' }}
         run: go tool mygo build -platform "${{ matrix.goos }}/${{ matrix.goarch }}" .
@@ -687,3 +697,18 @@ jobs:
           git add bucket/bowel.json
           # To the branch the bucket was made with: BucketTemplate's is master.
           git diff --cached --quiet || { git commit -m "bowel $VERSION" && git push origin HEAD; }
+
+  timing:
+    if: ${{ !cancelled() }}
+    needs: [check, macos, desktop, android, ios, publish, docker, linux-repos, homebrew, mcp-registry, aur, winget, scoop]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Summarize job and step timings
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/release-timing.sh
