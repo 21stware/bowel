@@ -366,7 +366,12 @@ func BuildConfig(in Input) ([]byte, error) {
 	}
 	var entries []any
 	for _, e := range in.Entries {
-		g := map[string]any{"name": EntryGroup(e.ID), "hidden": true, "use": []string{providerName(e.Provider)}}
+		// A group the core finds no node in is given COMPATIBLE, which goes
+		// direct: while the entry's subscription hasn't come in, or once its
+		// node is gone from it, this machine would dial the landing itself
+		// (#481). empty-fallback names what the group is then, without
+		// REJECT being a member a select would start on.
+		g := map[string]any{"name": EntryGroup(e.ID), "hidden": true, "use": []string{providerName(e.Provider)}, "empty-fallback": "REJECT"}
 		full := make([]string, len(e.Nodes))
 		for i, n := range e.Nodes {
 			full[i] = n + NodeSep + e.Provider
@@ -375,6 +380,7 @@ func BuildConfig(in Input) ([]byte, error) {
 		case len(full) == 0:
 			g["type"], g["proxies"] = "select", []string{"REJECT"}
 			delete(g, "use")
+			delete(g, "empty-fallback")
 		case e.Fastest:
 			g["type"], g["filter"], g["url"], g["interval"], g["lazy"] = "url-test", exactly(full), in.TestURL, o.URLTestInterval, true
 			// The same tolerance the route groups get: without it the core moves
