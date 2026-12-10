@@ -55,6 +55,7 @@ func (u *UI) phoneOpenCell(id, sub string) {
 
 // phoneExpand opens cell id on the board, as a press on it does.
 func (u *UI) phoneExpand(id string) {
+	u.phoneGiveTabBack()
 	h := &u.home
 	h.query.Set("")
 	h.region.Set("")
@@ -67,6 +68,7 @@ func (u *UI) phoneExpand(id string) {
 
 // phoneFold puts the open cell back in its place.
 func (u *UI) phoneFold() {
+	u.phoneGiveTabBack()
 	u.phoneSetGroup("")
 	u.phone.row.Set("")
 	u.phone.dragging.Set(false)
@@ -248,6 +250,7 @@ func (u *UI) homePhone(p *pal) {
 	u.phoneStateSheet(p)
 	u.phoneHeroSheet(p)
 	u.phoneModeSheet(p)
+	u.phoneAddRuleSheet(p)
 }
 
 // phoneCellView is what a cell shows, and at what size: "normal" on the
@@ -396,6 +399,8 @@ func (u *UI) phoneRoutesNormal(p *pal, r ui.Rect) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		phoneCellHead(p, i18n.T("分组策略", "Route groups"), func() {
 			ui.Text(func() string { return fmt.Sprintf(i18n.T("%d 组", "%d groups"), u.phoneBoardGroups()) }).Style(style.FontSize(12), style.TextColor(p.faint))
+			ui.Spacer()
+			u.phoneAddRuleButton(p)
 		})
 		fit := int((r.H - phoneHeadH) / phoneGroupH)
 		ui.Dynamic(func() {
@@ -519,8 +524,9 @@ func (u *UI) phoneHeroNormal(p *pal) {
 				u.phoneIssueChip(p)
 				u.phoneModeChip(p)
 			})
-			// The exit: its name, large, its delay under it, and on its
-			// right 换节点, the one press that changes the node.
+			// The exit: its name, large, on a line of its own; under it its
+			// delay and, on the right, 换节点 naming the group, the one press
+			// that changes the node.
 			ui.Row().Style(style.MinHeight(76), style.Padding(space1, 0, space2, 0), style.Gap(space3), style.Align(style.Center)).Children(func() {
 				ui.Dynamic(func() {
 					h := u.phoneHeroNow()
@@ -533,18 +539,21 @@ func (u *UI) phoneHeroNormal(p *pal) {
 						} else {
 							ui.Row().Style(style.Shrink(1), style.MinWidth(0)).Children(text)
 						}
-						if h.ok && h.ex.Tested {
-							if p.timedOut(h.ex.Delay, h.ex.Tested) {
-								failTag(p, fmtDelay(h.ex), 14).Style(style.AlignSelf(style.Start))
-							} else {
-								ui.RichText(func() {
-									ui.Text(fmt.Sprint(h.ex.Delay)).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(delayColor(p, h.ex.Delay, h.ex.Tested)))
-									ui.Text(" ms").Style(style.FontSize(13), style.TextColor(p.mute))
-								}).Style(style.FontFeatures("tnum"), style.NoWrap(true))
+						ui.Row().Style(style.Gap(space3), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+							if h.ok && h.ex.Tested {
+								if p.timedOut(h.ex.Delay, h.ex.Tested) {
+									failTag(p, fmtDelay(h.ex), 14)
+								} else {
+									ui.RichText(func() {
+										ui.Text(fmt.Sprint(h.ex.Delay)).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(delayColor(p, h.ex.Delay, h.ex.Tested)))
+										ui.Text(" ms").Style(style.FontSize(13), style.TextColor(p.mute))
+									}).Style(style.FontFeatures("tnum"), style.NoWrap(true))
+								}
 							}
-						}
+							ui.Spacer()
+							u.phoneSwapPill(p, h.rid)
+						})
 					})
-					u.phoneSwapIcon(p, h.rid)
 				})
 			})
 		})
@@ -566,6 +575,9 @@ func (u *UI) phoneModeChip(p *pal) {
 		Label(func() string { return i18n.T("模式", "Mode") + " · " + word() }).OnClick(func() { u.phone.modePick.Set(true) })
 	phonePressFace(k, ctlM, p.hair2, p.hair, p.r(ctlM/2))
 	k.Children(func() {
+		// 模式 before the word, so that 规则 on it isn't read as a place
+		// for rules.
+		ui.Text(i18n.T("模式", "Mode")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
 		ui.Dynamic(func() {
 			shimmer(p.word(word()).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true)), u.pending("mode"), p)
 		})
@@ -692,27 +704,30 @@ func (u *UI) phoneSwapButton(p *pal, rid string) {
 	})
 }
 
-// phoneSwapIcon is 换节点 by the exit on the controls: a round button with
-// the swap mark, which leaves the name its line in any language; its
-// label says what it does.
-func (u *UI) phoneSwapIcon(p *pal, rid string) {
+// phoneSwapPill is 换节点 under the exit on the controls: it says in words
+// whose node it changes, a long group name cut short so that it stays on
+// the delay's line; its label has the whole name. Its touch reaches over
+// the gaps above and below it, so the line is no taller than the delay
+// and the switches under it stay on the first screen.
+func (u *UI) phoneSwapPill(p *pal, rid string) {
 	ui.Dynamic(func() {
 		swap, _, name := u.phoneSwap(rid)
 		if !swap {
 			return
 		}
-		ui.ButtonBase().Key("pick-node").Style(style.Width(phoneTap), style.Height(phoneTap), style.NoShrink(true), style.Radius(p.r(phoneTap/2)), style.BorderWidth(1), style.BorderColor(p.hair), style.Align(style.Center), style.Justify(style.Center),
-			style.Pressed(style.Background(p.hair2))).Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), name)).
-			OnClick(func() { u.phoneOpenCell("routes", rid) }).
-			Children(func() {
-				adorn(p, "round-button", p.r(phoneTap/2))
-				ui.Icon(phoneSwapMark).Style(style.Width(20), style.Height(20), style.TextColor(p.ink)).AccessHidden(true)
-			})
+		phoneBtnSmall(p, fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), phoneShort(name, 8))).Key("pick-node").Style(style.Margin(-8, 0, -8, 0)).
+			Label(fmt.Sprintf(i18n.T("换「%s」的节点", "Change %s's node"), name)).
+			OnClick(func() { u.phoneOpenCell("routes", rid) })
 	})
 }
 
-// phoneSwapMark is two arrows going opposite ways: one exit for another.
-var phoneSwapMark = icon(`<path d="M7 4 3 8l4 4"/><path d="M3 8h13"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8"/>`)
+// phoneShort is s cut to n characters, the last of them "…", if longer.
+func phoneShort(s string, n int) string {
+	if r := []rune(s); len(r) > n {
+		return string(r[:n-1]) + "…"
+	}
+	return s
+}
 
 // phoneSwap is whether the exit of group rid may be changed from the
 // controls, the words that say so, and the group's name.
@@ -1028,5 +1043,93 @@ func (u *UI) phoneGroupExit(p *pal, r RouteView, small bool) {
 			col = delayColor(p, n.Delay, n.Tested)
 		}
 		ui.Text(delay).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(col), style.NoWrap(true), style.NoShrink(true))
+	}
+}
+
+// phoneAddRuleButton is ＋ 加规则 at the head of 分组策略 on the board:
+// adding a rule without knowing it is in a group's 分组规则. It fills the
+// head's height, out over its top padding, for a finger.
+func (u *UI) phoneAddRuleButton(p *pal) {
+	word := i18n.T("＋ 加规则", "＋ Add rule")
+	ui.ButtonBase().Key("add-rule").Style(style.Direction(style.Horizontal), style.Height(phoneHeadH), style.Margin(-14, -space2, 0, 0), style.Padding(0, space2), style.Align(style.Center), style.NoShrink(true), style.Radius(p.r(8)),
+		style.Pressed(style.Background(p.hair2))).
+		Label(word).OnClick(func() { u.phone.addRule.Set(true) }).
+		Children(func() {
+			p.word(word).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.accLine()), style.NoWrap(true))
+		})
+}
+
+// phoneAddRuleSheet asks which group a rule from the home goes to, and
+// opens that group's 我添加的 (phoneAddRuleTo). With a config's own
+// routing in use the user's rules are paused, which it says instead, with
+// where to bring them back.
+func (u *UI) phoneAddRuleSheet(p *pal) {
+	open := u.phone.addRule
+	ui.DynamicOn(func() bool { return u.snap.Get().Imported != nil }, func(imported bool) {
+		if !imported {
+			phonePick(p, open, i18n.T("加到哪个路由组", "Add it to which route group"), u.phoneRuleGroups, func() string { return "" }, u.phoneAddRuleTo)
+			return
+		}
+		phoneSheet(p, open, i18n.T("你的规则暂停中", "Your rules are paused"), "", func() {
+			ui.Column().Style(style.Gap(space3), style.Padding(0, phoneX)).Children(func() {
+				ui.Text(func() string {
+					name := ""
+					if im := u.snap.Get().Imported; im != nil {
+						name = im.Name
+					}
+					return fmt.Sprintf(i18n.T("现在按「%s」的配置分流，你自己的规则暂停，这时加的也不会生效。到提供商把它改回「仅使用节点」后恢复。", "Traffic is sorted by the config of “%s”: your own rules pause, and one added now won't apply. Switch it back to “Use its nodes only” in Providers to bring them back."), name)
+				}).Style(style.FontSize(15), style.LineHeight(1.45), style.TextColor(p.ink2))
+				phoneBtnSmall(p, i18n.T("去提供商", "Go to Providers")).Key("to-providers").Style(style.AlignSelf(style.Start)).OnClick(func() {
+					open.Set(false)
+					u.phoneFold()
+					u.page.Set("providers")
+				})
+			})
+		})
+	})
+}
+
+// phoneRuleGroups are the groups a rule may be added to, in the order of
+// the routes list: all but 其他流量, which takes what no rule does.
+func (u *UI) phoneRuleGroups() []phoneOpt {
+	order := u.shownSettings().Routing.GroupOrder()
+	var rs []RouteView
+	for _, r := range u.snap.Get().Routes {
+		if !routes.Pointless(r.ID) {
+			rs = append(rs, r)
+		}
+	}
+	slices.SortStableFunc(rs, func(a, b RouteView) int {
+		return cmp.Compare(slices.Index(order, a.ID), slices.Index(order, b.ID))
+	})
+	opts := make([]phoneOpt, 0, len(rs))
+	for _, r := range rs {
+		o := phoneOpt{ID: r.ID, Label: r.Name}
+		if r.Rules > 0 {
+			o.Sub = fmt.Sprintf(i18n.T("%d 条规则", "%d rules"), r.Rules)
+		}
+		opts = append(opts, o)
+	}
+	return opts
+}
+
+// phoneAddRuleTo opens group gid's 我添加的 in 分组策略 open on the home,
+// as openRules does on the desktop: its field first, over its rules. Back
+// goes to the group's rules, then to the home (phoneEscape).
+func (u *UI) phoneAddRuleTo(gid string) {
+	u.phoneOpenCell("routes", gid)
+	u.phone.tabBefore, u.phone.tabTaken = u.cellTab().Peek(), true
+	u.cellTab().Set("rules")
+	svc := routes.MineID(gid)
+	u.routes.svc.Set(svc)
+	u.routes.reveal.Set(svc)
+}
+
+// phoneGiveTabBack puts back the group's tab phoneAddRuleTo turned to
+// 分组规则, so that 换节点 and the list open a group where they did.
+func (u *UI) phoneGiveTabBack() {
+	if u.phone.tabTaken {
+		u.phone.tabTaken = false
+		u.cellTab().Set(u.phone.tabBefore)
 	}
 }
