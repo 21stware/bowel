@@ -45,14 +45,14 @@ Update all, at the top right of the tab, updates every subscription.
 On a computer, each provider is a row:
 
 - **Its name**, under it the kind and source (a subscription shows only its scheme and host, never its token), how many nodes and when it was updated; a disabled one says "disabled" and the row is faded.
-- **Usage and expiry**: "Used x / total" with a bar, and "Expires in N days" or the date. A subscription that sends neither says "Unlimited · never expires".
+- **Usage and expiry**: the data left first, then the days, as "69.0 GB · 48 days". A subscription whose server sends no usage says "Usage unknown"; one that sends it with neither a total nor an expiry says "Unlimited · never expires". Node links and local files have no usage and say nothing about it.
 - **Node health**: one bar per node, fastest first, taller is faster, over "N/M up". Before a test it says "Not tested".
 - **Auto-update**: subscriptions only.
 - **Test, Update or Reload**, and the chevron.
 
 Click a row to open its nodes: node, exit location, protocol, "Used by routes" (the route groups using that node now), ping and delay. At the bottom of the open row are the source and the buttons Copy link, QR code, Rename, Disable and Delete. Escape closes it.
 
-On a phone, tap a provider to open its page: its usage and when it was updated, Update (Reload for a file), Test, More and the Enabled switch, then its nodes, with a keyword filter, status, region, grouping and sort.
+On a phone, tap a provider to open its page: its data left and days, when it was updated, Update (Reload for a file), Test, the copy icon (Copy link), More and the Enabled switch, then its nodes, with a keyword filter, status, region, grouping and sort.
 
 ## Managing them
 
@@ -65,7 +65,7 @@ On a phone, tap a provider to open its page: its usage and when it was updated, 
 | Update | Update on a subscription's row; Update all in the page head updates every enabled subscription | Update; Update all at the top of the Provider tab |
 | Reload | Reload on a local file's row | Reload |
 | Test | Test on the row: the ping and delay of every node of this source | Test |
-| Share | Copy link (Copy links for node links) and QR code in the open row | More › Share: the same QR code and copy button |
+| Share | Copy link (Copy links for node links) next to Test, or the source line under More; More › Share for the QR code | The copy icon next to Test; More › Share: the QR code and copy button |
 | Delete | Delete in the open row, then Confirm delete | More › Delete, confirmed |
 
 The menu of the menu bar icon (right-click it on macOS and Windows; on Linux, the tray icon's menu) has a Provider submenu, one item per provider: untick one to disable it, tick it to enable it again.

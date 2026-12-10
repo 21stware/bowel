@@ -75,12 +75,13 @@ func TestProviderList(t *testing.T) {
 		}
 
 		// Another source, chosen in the list: its own head; a disabled one
-		// says why it has no nodes, and its error.
+		// says why it has no nodes, and its error. A node link has no
+		// quota, so it claims none.
 		if err := tt.Click("朋友分享的专线"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
-		if u.prov.open.Peek() != "d" || !tt.HasText("订阅下载失败：403 Forbidden") || !tt.HasText("不限流量 · 不过期") {
+		if u.prov.open.Peek() != "d" || !tt.HasText("订阅下载失败：403 Forbidden") || hasTextPart(tt, "不限流量") {
 			t.Errorf("chose %q: %q", u.prov.open.Peek(), tt.Texts())
 		}
 		if err := tt.Click("服务商 A"); err != nil {
@@ -214,7 +215,7 @@ func TestProviderSide(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.prov.open.Peek() != "d" || !tt.HasText("不限流量 · 不过期") {
+	if u.prov.open.Peek() != "d" || hasTextPart(tt, "不限流量") {
 		t.Errorf("chose %q: %q", u.prov.open.Peek(), tt.Texts())
 	}
 	noUntracked(t, tt)
@@ -254,7 +255,7 @@ func TestProviderHead(t *testing.T) {
 	}
 	u.prov.open.Set("d")
 	tt.Frame()
-	if !tt.HasText("不限流量 · 不过期") {
+	if hasTextPart(tt, "不限流量") {
 		t.Errorf("d: %q", tt.Texts())
 	}
 	u.prov.open.Set("a")
