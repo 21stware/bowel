@@ -306,7 +306,11 @@ func (s *Store) UpdateChanged(ctx context.Context, client *http.Client, id strin
 	old, rerr := os.ReadFile(s.Path(id))
 	changed := rerr != nil || !bytes.Equal(old, f.data)
 	if changed {
-		if err := os.WriteFile(s.Path(id), f.data, 0o600); err != nil {
+		tmp := s.Path(id) + ".tmp"
+		if err := os.WriteFile(tmp, f.data, 0o600); err != nil {
+			return p, false, err
+		}
+		if err := robustio.Rename(tmp, s.Path(id)); err != nil {
 			return p, false, err
 		}
 	}
