@@ -89,7 +89,7 @@ func textureImage(p *pal, place string, w, h int, scale float32, live bool) *ima
 // same size, and its gradients within a step of each channel.
 func TestBakedTextureLooksLive(t *testing.T) {
 	for name, p := range bakedSkins() {
-		for _, sz := range [][3]float32{{1180, 760, 2}, {220, 92, 2}, {1180, 760, 1.25}} {
+		for _, sz := range [][3]float32{{1180, 760, 2}, {220, 92, 2}, {1180, 760, 1.25}, {1180, 760, 1}} {
 			w, h, scale := int(sz[0]), int(sz[1]), sz[2]
 			place := "test-baked-" + name
 			want := textureImage(p, "", w, h, scale, true)

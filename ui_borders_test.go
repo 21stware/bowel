@@ -1,7 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"image"
+	"log"
+	"strings"
 	"testing"
 	"time"
 
@@ -142,5 +145,31 @@ func TestSettingsBorders(t *testing.T) {
 	s.Borders = "wiggly"
 	if s.Validate() == nil {
 		t.Error("unknown borders pass")
+	}
+}
+
+// TestTwistedExpandNoPathSpill ensures expanding and switching cells with
+// twisted borders at 2x DPI does not overflow the shared mask atlas into CPU
+// pathSpill (previously caused by L-shaped W×H line paths).
+func TestTwistedExpandNoPathSpill(t *testing.T) {
+	var logs bytes.Buffer
+	prevOut := log.Writer()
+	log.SetOutput(&logs)
+	defer log.SetOutput(prevOut)
+
+	u := fixtureUI()
+	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); s.Settings.Borders = "twisted" })
+	tt := ui.NewTester(u.view, 1280, 800)
+	tt.SetScale(2)
+	tt.Advance(time.Second)
+
+	for _, cell := range []string{"routes", "traffic", "map", ""} {
+		u.home.x.Set(cell)
+		for range 25 {
+			tt.Advance(16 * time.Millisecond)
+		}
+	}
+	if strings.Contains(logs.String(), "drawing paths on the CPU") {
+		t.Fatalf("twisted borders spilled paths to CPU during expand/switch:\n%s", logs.String())
 	}
 }

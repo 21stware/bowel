@@ -62,11 +62,7 @@ var bakes = map[string]*baked{}
 // size or scale of r changes. paint draws at r, and is given the scale
 // it is baked at, 0 when it paints live.
 func paintBaked(pt *ui.Painter, r ui.Rect, place string, look uint64, paint func(pt *ui.Painter, r ui.Rect, bake float32)) {
-	// At one pixel a DIP a canvas loses the masks of its paths and
-	// gradients (MyGo v0.11.1): baked there, a texture keeps only its
-	// rectangles. It is painted live, which at that scale costs a quarter
-	// of the pixels.
-	if r.W <= 0 || r.H <= 0 || pt.Scale() == 1 {
+	if r.W <= 0 || r.H <= 0 {
 		delete(bakes, place)
 		paint(pt, r, 0)
 		return
@@ -92,9 +88,9 @@ func paintBaked(pt *ui.Painter, r ui.Rect, place string, look uint64, paint func
 		if b.sized != key {
 			b.sized, b.since = key, now
 		}
-		// Baked before at another size, and the size still changing: as
-		// it was, until it stands still.
-		if b.cv != nil && b.key.look == key.look && now.Sub(b.since) < bakeSettle {
+		// Baked before at another size (same look and scale), and the size still
+		// changing: as it was, until it stands still.
+		if b.cv != nil && b.key.look == key.look && b.key.scale == key.scale && now.Sub(b.since) < bakeSettle {
 			paint(pt, r, 0)
 			pt.RepaintAfter(bakeSettle - now.Sub(b.since))
 			return

@@ -724,7 +724,11 @@ func (p *Painter) drawPath(f *flatPath, width float32, c style.Color) {
 		p.spillAll()
 	}
 	large := w > pathTile || h > pathTile
-	tiled := w > pathMaskMax || h > pathMaskMax || large && ps.crowded >= p.e.paints ||
+	// A tall narrow mask (such as a vertical border strip) reserves a full-width
+	// shelf as tall as the path in the shelf atlas, wasting almost the entire
+	// shelf width; tile it right away when un-transformed so pieces pack side by side.
+	tallStrip := !p.xf.Set && h > pathTile && w*2 < h
+	tiled := w > pathMaskMax || h > pathMaskMax || tallStrip || large && ps.crowded >= p.e.paints ||
 		ps.cur.into && !p.xf.Set && (w > spillTile || h > spillTile)
 	if !tiled {
 		got := p.pathMask(sum, f, hw, x0, y0, w, h, false, tint)

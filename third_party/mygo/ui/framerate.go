@@ -63,7 +63,7 @@ func (p *Painter) AnimationFrameRate(fps float32) {
 		e.pacing = pc
 		e.afterFrame(func() { e.pace(pc) })
 		e.unpace = func() {
-			if pc.told != 0 && !pc.timing {
+			if pc.told != 0 && !pc.timing && (e.handling > 0 || pc.told < 60) {
 				e.tellRate(pc, 0)
 			}
 		}
@@ -118,12 +118,19 @@ func (e *engine) tellRate(pc *pacer, rate float32) {
 }
 
 // refreshRate returns how often the window's display refreshes, 0 when it
-// does not tell.
+// does not tell. Cached briefly so paced drawings do not query the OS display
+// API on every frame.
 func (h *windowHost) refreshRate() float32 {
 	if h.conn == nil || h.conn.Surface == nil {
 		return 0
 	}
-	return float32(h.conn.Surface.RefreshRate())
+	now := time.Now()
+	if !h.hzAt.IsZero() && now.Sub(h.hzAt) < 2*time.Second {
+		return h.hz
+	}
+	h.hz = float32(h.conn.Surface.RefreshRate())
+	h.hzAt = now
+	return h.hz
 }
 
 // setFrameRate has the display refresh fps times a second, where the

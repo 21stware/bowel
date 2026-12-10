@@ -22,6 +22,9 @@
 
 | cmd/mygo/installscript.go (+installscript_test.go) | 生成的 install.sh 在 Linux 上先查 GTK：`ldconfig -p` 里 libgtk-4.so.1 指向的文件名带版本（libgtk-4.so.1.600.9 是 4.6.9），低于 4.14、或只有 GTK 3 没有 GTK 4 时不装，说这台是哪个 GTK、要升到哪些系统；看不出（没有 ldconfig、没有缓存、文件名不合规则）或一个 GTK 都没有（服务器）照装。在宿主机上跑 install.sh 的两个测试换成假 ldconfig，不再看跑测试那台机器的 GTK | 1.0 起 Linux 要 GTK 4.14（internal/linux 的 checkGTKVersion），老脚本在 Ubuntu 22.04（GTK 4.6.9）上照装、报成功，打开没窗口，只在 stderr 留一行。和 Bowel 更新器的检查（app_update_system.go）同一条线。还没提上游 |
 | ui/touch.go, ui/inputmore.go (+back_dialog_test.go `TestBackClosesAnOverlayByItsShortcut`) | `tellBack` 告诉系统窗口要不要返回键时，把浮层的 `OverlayShortcut`（Escape 或 Back）也算上：从 `overlayKey` 拆出只挑不跑的 `overlayFor`，加 `overlayTakes` | 手机的 `mobile.Sheet`、`mobile.Drawer` 靠 `OverlayShortcut(KeyEscape)` 关，原来不算，根页面开着弹层时 Android 以为 app 不要返回、直接退到后台，弹层还开着（第四轮验证 N15）；按键本身一直能关弹层，只是系统不来问。mygo main 904a74239 同样。还没提上游 |
+| ui/framerate.go, ui/window.go (+repaint_test.go `TestAnimationFrameRateBackgroundUpdateKeeps60Hz`) | `windowHost.refreshRate()` 缓存屏幕刷新率 2 秒并在 `SurfaceResize`/`SurfaceShown` 失效；非输入事件触发的后台更新（`e.handling == 0`）在当前已处于 ≥60Hz 节流时不再立刻 `unpace` 切回 0 | 之前每次 `AnimationFrameRate` 都调系统 API（Windows 上每秒 60 次 `EnumDisplaySettingsW`）；Bowel 每秒 `setTick` 还会把 ProMotion 面板每秒 60Hz↔120Hz 来回切引发 VRR 闪烁。还没提上游 |
+| internal/darwin/surface.go | `SetFrameRate` 记录 `pacedHz`，`RequestFrame` 用 `2 * max(s.refresh(), 1/pacedHz)` 判断是否长时间暂停 | 120Hz 屏上 `2*s.refresh()` 仅 16.67ms，导致 ≤40fps 的节流绘制每帧都绕过 `CADisplayLink` 走非 VSync 的 `drawSoon()`。还没提上游 |
+| internal/scene/atlas.go, ui/path.go (+atlas_test.go `TestAtlasTallNarrowStripsShareShelf`) | `Atlas.alloc` 对细长竖条（`ph >= 128 && pw*2 <= ph`）放宽行高复用到 `4x`，并在无法开新行时回退到已有可容纳的更高行；`drawPath` 对无变换的细长竖条（`h > pathTile && w*2 < h`）直接切片 | 之前几条 9px 宽的竖向边框切块（高 511/352/257/221px）各自独占一整行，11KB 像素就能撑爆 4096×4096 图集并触发 54ms/101MB 的 CPU `pathSpill`。还没提上游 |
 
 ## 还没搬过来的（0.11.1 副本里有，1.0 引擎上要重写）
 

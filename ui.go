@@ -145,9 +145,9 @@ func (u *UI) shownSettings() settings.Settings {
 	return u.snap.Get().Settings
 }
 
-// tickIdle is how many ticks the same in a row leave the window as it is,
-// on a phone: the 90 seconds of history are then all that tick, and
-// another one draws nothing new.
+// tickIdle is how many ticks the same in a row leave the window as it is:
+// the 90 seconds of history are then all that tick, and another one draws
+// nothing new.
 const tickIdle = 90
 
 func (u *UI) setTick(t Tick) {
@@ -155,17 +155,15 @@ func (u *UI) setTick(t Tick) {
 		u.tick.Set(t)
 		return
 	}
-	// On a phone, idle, the page is not drawn anew every second for
-	// nothing (setTick runs on the monitor's one goroutine).
-	if onMobile {
-		if reflect.DeepEqual(t, u.tickLast) {
-			u.tickSame++
-		} else {
-			u.tickLast, u.tickSame = t, 0
-		}
-		if u.tickSame >= tickIdle {
-			return
-		}
+	// When idle, the page is not drawn anew every second for nothing
+	// (setTick runs on the monitor's one goroutine).
+	if reflect.DeepEqual(t, u.tickLast) {
+		u.tickSame++
+	} else {
+		u.tickLast, u.tickSame = t, 0
+	}
+	if u.tickSame >= tickIdle {
+		return
 	}
 	u.win.Update(func() { u.tick.Set(t); u.home.pushTick(t) })
 }
@@ -783,29 +781,51 @@ func (u *UI) tabletBack() {
 	u.page.Set("home")
 }
 
+// onPage reports whether pg is the active page; "home" is the fallback for "".
+func (u *UI) onPage(pg string) bool {
+	cur := u.page.Get()
+	if pg == "home" {
+		return cur != "activity" && cur != "providers" && cur != "settings"
+	}
+	return cur == pg
+}
+
 // mainPages is the window's column of pages, under the title bar or, with
 // the navigation rail (rail), beside it.
 func (u *UI) mainPages(p *pal, rail bool) {
+	c := ui.Current()
+	u.setViewPage(c, ui.Untrack(u.page.Get))
+	ui.Watch(u.page.Get, func(pg, _ string) { u.setViewPage(c, pg) })
 	ui.Column().Key("main").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).Children(func() {
 		if !rail {
 			u.titleBar(p)
 		}
-		// Pages switch at once: a tab is a place, not a story.
+		// Pages switch at once: a tab is a place, not a story. Keep desktop
+		// tabs alive lazily once visited so switching between them does not
+		// destroy and rebuild the page tree.
 		ui.Box().Style(style.Grow(1)).Children(func() {
-			ui.DynamicOn(u.page.Get, func(pg string) {
-				ui.Column().Key(pg).Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-					switch pg {
-					case "activity":
-						u.activityPage(p)
-					case "providers":
-						u.providersPage(p)
-					case "settings":
-						// Only Android's, as wide as a tablet: there the
-						// settings are a page of the window (openSettings).
-						u.settingsPage(p)
-					default:
-						u.homePage(p)
+			tab := func(pg string, body func()) {
+				seen := ui.NewSignal(ui.Untrack(func() bool { return u.onPage(pg) }))
+				ui.Watch(func() bool { return u.onPage(pg) }, func(on, _ bool) {
+					if on && !seen.Peek() {
+						seen.Set(true)
 					}
+				})
+				ui.Show(seen.Get, func() {
+					ui.Column().Key(pg).
+						Hidden(func() bool { return !u.onPage(pg) }).
+						Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).
+						Children(body)
+				})
+			}
+			tab("home", func() { u.homePage(p) })
+			tab("activity", func() { u.activityPage(p) })
+			tab("providers", func() { u.providersPage(p) })
+			// Only Android's, as wide as a tablet: there the settings are a
+			// page of the window (openSettings).
+			ui.Show(func() bool { return u.onPage("settings") }, func() {
+				ui.Column().Key("settings").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+					u.settingsPage(p)
 				})
 			})
 		})

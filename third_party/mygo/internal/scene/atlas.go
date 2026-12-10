@@ -101,29 +101,47 @@ func (a *Atlas) alloc(shelves *[]shelf, up bool, w, h int) (x, y int, ok bool) {
 	if pw > a.W || ph > a.H {
 		return 0, 0, false
 	}
+	maxH := ph + ph/4 + 2
+	if ph >= 128 && pw*2 <= ph {
+		// Tall narrow strips (such as tiled vertical edges) waste almost an
+		// entire atlas row if each distinct height opens its own shelf; pack
+		// them side-by-side into an existing taller shelf up to 4x their height.
+		maxH = ph * 4
+	}
 	best := -1
 	for i, s := range *shelves {
-		if s.h >= ph && s.h <= ph+ph/4+2 && a.W-s.x >= pw && (best < 0 || s.h < (*shelves)[best].h) {
+		if s.h >= ph && s.h <= maxH && a.W-s.x >= pw && (best < 0 || s.h < (*shelves)[best].h) {
 			best = i
 		}
 	}
 	if best < 0 {
 		if a.bottom+ph > a.top {
-			return 0, 0, false
-		}
-		// A shelf a little taller than its first bitmap takes the next
-		// ones, which are often a little taller (larger text, shapes).
-		step := max(4, ph/8)
-		sh := min((ph+step-1)/step*step, a.top-a.bottom)
-		y := a.bottom
-		if up {
-			a.top -= sh
-			y = a.top
+			// No room for a new shelf: reuse the shortest existing shelf that
+			// fits (for example a tall shelf holding thin vertical strips)
+			// instead of declaring a mostly empty atlas full.
+			for i, s := range *shelves {
+				if s.h >= ph && a.W-s.x >= pw && (best < 0 || s.h < (*shelves)[best].h) {
+					best = i
+				}
+			}
+			if best < 0 {
+				return 0, 0, false
+			}
 		} else {
-			a.bottom += sh
+			// A shelf a little taller than its first bitmap takes the next
+			// ones, which are often a little taller (larger text, shapes).
+			step := max(4, ph/8)
+			sh := min((ph+step-1)/step*step, a.top-a.bottom)
+			y := a.bottom
+			if up {
+				a.top -= sh
+				y = a.top
+			} else {
+				a.bottom += sh
+			}
+			*shelves = append(*shelves, shelf{y: y, h: sh})
+			best = len(*shelves) - 1
 		}
-		*shelves = append(*shelves, shelf{y: y, h: sh})
-		best = len(*shelves) - 1
 	}
 	s := &(*shelves)[best]
 	x, y = s.x, s.y

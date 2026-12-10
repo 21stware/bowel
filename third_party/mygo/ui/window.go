@@ -296,6 +296,11 @@ type windowHost struct {
 	// could take it.
 	wait    *displayWait
 	frameAt time.Time
+	// hz caches the display's refresh rate so AnimationFrameRate does not
+	// query the OS display API on every frame; refreshed after 2s or on
+	// resize/show.
+	hz   float32
+	hzAt time.Time
 }
 
 // direction lays the window out in the direction of the app's language,
@@ -450,6 +455,9 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 		h.requestFrame()
 		return false
 	case platform.SurfaceHidden, platform.SurfaceShown:
+		if ev.Kind == platform.SurfaceShown {
+			h.hzAt = time.Time{}
+		}
 		h.tellOccluded()
 		if ev.Kind == platform.SurfaceShown && h.held && !h.occluded() {
 			// What changed out of sight draws now.
@@ -457,6 +465,7 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 			h.requestFrame()
 		}
 	case platform.SurfaceResize:
+		h.hzAt = time.Time{}
 		if r, ok := h.gpu.(invalidator); ok {
 			r.Invalidate()
 		}

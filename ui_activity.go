@@ -528,14 +528,14 @@ func (u *UI) activityPage(p *pal) {
 	// The poller runs while the page shows, live, in a window in use;
 	// it stops itself when they are not, and starts again here.
 	active := c.WindowActive()
-	ui.Watch(func() bool { return !a.paused.Get() && active.Get() }, func(on, _ bool) {
+	ui.Watch(func() bool { return u.onPage("activity") && !a.paused.Get() && active.Get() }, func(on, _ bool) {
 		if on {
 			a.poll(u)
 		}
 	})
 	// The errors on the screen are seen.
 	ui.Watch(func() int64 {
-		if !a.logTab() {
+		if !u.onPage("activity") || !a.logTab() {
 			return -1
 		}
 		a.logs.Get()
@@ -569,7 +569,7 @@ func (u *UI) actDeskPage(p *pal) {
 	a := &u.act
 	// Escape closes an open connection's detail; with none open it puts
 	// the window away (view). An open popover of the filter closes first.
-	ui.DynamicOn(func() bool { return a.open.Get() != "" && !a.pop.Get() }, func(on bool) {
+	ui.DynamicOn(func() bool { return u.onPage("activity") && a.open.Get() != "" && !a.pop.Get() }, func(on bool) {
 		if on {
 			escAway(func() { a.open.Set("") })
 		}

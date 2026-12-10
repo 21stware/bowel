@@ -144,6 +144,7 @@ type surface struct {
 	// the view changed size or scale since.
 	linkRunning bool
 	due         bool
+	pacedHz     float64
 	// deferred tells that the content left the last paced frame to draw
 	// later (FrameNow): the link keeps running meanwhile. soon tells that
 	// a frame waits for the backend's queue (drawSoon), asked for after
@@ -454,10 +455,16 @@ func (s *surface) RequestFrame() {
 	// a view that asks for one in each would keep the backend's queue from
 	// ever emptying, and the main thread in it.
 	if s.link != 0 && sendBool(s.w.win, "isVisible") {
+		step := s.refresh()
+		if s.pacedHz > 0 {
+			if paced := time.Duration(float64(time.Second) / s.pacedHz); paced > step {
+				step = paced
+			}
+		}
 		switch {
 		case s.linkRunning:
 			s.due = true
-		case time.Since(s.lastFrame) > 2*s.refresh() && (s.visible() || !s.drawn):
+		case time.Since(s.lastFrame) > 2*step && (s.visible() || !s.drawn):
 			// After a pause, the frame draws at once, in this pass of the
 			// run loop (drawSoon). A window out of sight waits for the
 			// link, which ticks once it shows: AppKit draws the views of
@@ -566,6 +573,7 @@ func (s *surface) drawSoon() {
 // link, the timer goes on at the display's rate, and package ui draws only
 // the frames due.
 func (s *surface) SetFrameRate(fps float64) {
+	s.pacedHz = fps
 	if s.link == 0 {
 		return
 	}

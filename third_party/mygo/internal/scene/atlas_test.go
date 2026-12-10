@@ -122,3 +122,22 @@ func TestAtlasRepackAndGrow(t *testing.T) {
 		t.Error("no room after growing")
 	}
 }
+
+func TestAtlasTallNarrowStripsShareShelf(t *testing.T) {
+	a := NewAtlas(1, 1024, 1024)
+	strips := [][2]int{
+		{9, 511}, {9, 352}, {9, 257}, {5, 221}, {9, 147},
+		{12, 480}, {12, 310}, {12, 190}, {8, 410}, {8, 275},
+	}
+	for i, s := range strips {
+		if _, _, ok := a.Alloc(s[0], s[1]); !ok {
+			t.Fatalf("strip %d (%dx%d) failed to pack into 1024x1024 atlas", i, s[0], s[1])
+		}
+	}
+	// Plenty of vertical room remains for transient shelves too.
+	for i, s := range strips {
+		if _, _, ok := a.AllocTransient(s[0], s[1]); !ok {
+			t.Fatalf("transient strip %d (%dx%d) failed to pack alongside lasting strips", i, s[0], s[1])
+		}
+	}
+}
