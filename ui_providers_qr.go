@@ -35,6 +35,21 @@ func provCopyWhat(kind string) string {
 	return i18n.T("订阅链接", "the subscription link")
 }
 
+// provShares is whether a provider of kind has a link to share and copy.
+func provShares(kind string) bool { return kind == "subscription" || kind == "link" }
+
+// provCopy copies the link or links that share pv, as 分享's copy button
+// does, without opening it.
+func (u *UI) provCopy(c *ui.Context, pv ProviderView) {
+	text, err := u.provShareText(pv.ID)
+	if err != nil {
+		u.toasts.Update(func(m []string) []string { return append(m, err.Error()) })
+		return
+	}
+	c.Clipboard().SetText(text)
+	u.toasts.Update(func(m []string) []string { return append(m, i18n.T("已复制", "Copied ")+provCopyWhat(pv.Kind)) })
+}
+
 // provShareText is what shares a provider.
 func (u *UI) provShareText(id string) (string, error) {
 	switch {

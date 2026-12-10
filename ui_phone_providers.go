@@ -141,8 +141,8 @@ func (u *UI) provPhoneUpdateAll(p *pal) {
 	})
 }
 
-// provPhoneItem 是列表里的一个来源：灯、名字、还剩多少，节点数和 ›；
-// 有流量额度时下面一条用量，再下面一行小字。点了推进它的详情。
+// provPhoneItem 是列表里的一个来源：灯、名字、节点数和 ›；有流量额度时
+// 下面一条剩余，再下面一行小字和还剩多少（先流量后天数）。点了推进它的详情。
 func (u *UI) provPhoneItem(p *pal, pv ProviderView) {
 	pr := &u.prov
 	id := pv.ID
@@ -179,9 +179,9 @@ func (u *UI) provPhoneItem(p *pal, pv ProviderView) {
 			phoneChevron(p.faint, false)
 		})
 		if us := pv.Usage; us != nil && us.Total > 0 {
-			frac := min(1, max(0, float32(us.Upload+us.Download)/float32(us.Total)))
+			frac := min(1, max(0, 1-float32(us.Upload+us.Download)/float32(us.Total)))
 			col := p.ink2
-			if frac > .9 {
+			if frac < .1 {
 				col = p.warn
 			}
 			ui.Box().Style(style.Height(4), style.Radius(p.r(2)), style.Background(p.paper2), style.Margin(0, 0, 0, 18)).Children(func() {
@@ -388,8 +388,10 @@ func (u *UI) provPhoneRename(p *pal, id string) {
 	})
 }
 
-// provPhoneActions 是更新（或重新读取）、测速、链的修改、更多，和启用。
+// provPhoneActions 是更新（或重新读取）、测速、复制链接、链的修改、更多，
+// 和启用。
 func (u *UI) provPhoneActions(p *pal, pv ProviderView, busy bool, more *ui.Signal[bool]) {
+	c := ui.Current()
 	id := pv.ID
 	if pv.Enabled {
 		switch pv.Kind {
@@ -410,6 +412,14 @@ func (u *UI) provPhoneActions(p *pal, pv ProviderView, busy bool, more *ui.Signa
 	if pv.Enabled && pv.Nodes > 0 {
 		u.provPhoneTest(p, pv)
 	}
+	if provShares(pv.Kind) {
+		// An icon: in words it would push 启用 onto a line of its own.
+		ui.ButtonBase().Key("copy").Style(style.Width(provPhoneH), style.Height(provPhoneH), style.Align(style.Center), style.Justify(style.Center), style.Radius(p.r(8)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card), style.NoShrink(true),
+			style.Pressed(style.BorderColor(p.ink), style.Background(p.hair2))).Label(provCopyWord(pv.Kind)).
+			OnClick(func() { u.provCopy(c, pv) }).Children(func() {
+			ui.Icon(provCopyIcon).Style(style.Width(18), style.Height(18), style.TextColor(p.ink))
+		})
+	}
 	if pv.Chain != nil {
 		provPhoneBtn(p, i18n.T("修改入口和落地", "Change entry and landing"), false).Key("chain").OnClick(func() { u.provChainOpen(&pv) })
 	}
@@ -429,11 +439,11 @@ func (u *UI) provPhoneMeta(p *pal, pv ProviderView, busy bool) {
 		case pv.Kind == "subscription" || !pv.UpdatedAt.IsZero():
 			meta = i18n.T("更新于 ", "Updated ") + agoNow(pv.UpdatedAt)
 		}
-		if us := pv.Usage; us == nil || us.Total <= 0 && us.Expire <= 0 {
+		if w := provUsageWord(pv); w != "" {
 			if meta != "" {
 				meta += " · "
 			}
-			meta += i18n.T("不限流量 · 不过期", "Unlimited · never expires")
+			meta += w
 		}
 		return meta
 	}
@@ -802,6 +812,9 @@ const provChipH = 36
 
 // provPhoneBtn is the desktop's provBtn at a finger's height; menu adds
 // its chevron, as the desktop's 测速 and 更多 have.
+// provCopyIcon is 复制链接's, two sheets.
+var provCopyIcon = icon(`<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>`)
+
 func provPhoneBtn(p *pal, label string, menu bool) ui.Element {
 	b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Gap(5), style.Align(style.Center), style.Height(provPhoneH), style.Padding(0, 14), style.Radius(p.r(8)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card), style.NoShrink(true),
 		style.Pressed(style.BorderColor(p.ink), style.Background(p.hair2))).Label(label)

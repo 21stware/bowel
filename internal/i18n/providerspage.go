@@ -19,6 +19,8 @@ func init() {
 }
 
 var jaProvidersPage = map[string]string{
+	"用量未知":             "使用量不明",
+	"点按复制":             "クリックでコピー",
 	"创建复合节点…":          "複合ノードを作成…",
 	"约占今日 %d%% 的流量":    "今日の通信の約 %d%%",
 	"今日流量按分组":          "今日の通信（グループ別）",
@@ -90,6 +92,8 @@ var jaProvidersPage = map[string]string{
 }
 
 var hantProvidersPage = map[string]string{
+	"用量未知":             "用量未知",
+	"点按复制":             "點按複製",
 	"创建复合节点…":          "建立複合節點…",
 	"约占今日 %d%% 的流量":    "約占今日 %d%% 的流量",
 	"今日流量按分组":          "今日流量按分組",

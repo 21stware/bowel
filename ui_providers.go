@@ -839,8 +839,9 @@ func (u *UI) provDot(p *pal, pv ProviderView, n provCount) style.Color {
 	return p.good
 }
 
-// provLeft is how long a source has left: until it expires, or that it
-// doesn't, in a color that says how soon.
+// provLeft is what a source has left: its data, then the days until it
+// expires, in a color that says how soon. A subscription whose server sent
+// no usage doesn't know it; a source of another kind has none, "".
 func provLeft(p *pal, pv ProviderView) (string, style.Color) {
 	us := pv.Usage
 	switch {
@@ -850,12 +851,35 @@ func provLeft(p *pal, pv ProviderView) (string, style.Color) {
 		return i18n.T("已到期", "Expired"), p.signal
 	case pv.Warn == provider.Spent:
 		return i18n.T("流量用完", "Used up"), p.signal
-	case us == nil || us.Expire <= 0:
-		return i18n.T("不过期", "Never expires"), p.mute
+	case us == nil && pv.Kind == "subscription":
+		return i18n.T("用量未知", "Usage unknown"), p.mute
+	case us == nil:
+		return "", p.mute
 	}
+	days, col := provDaysLeft(p, pv)
+	switch {
+	case us.Total <= 0 && days == "":
+		return i18n.T("不过期", "Never expires"), p.mute
+	case us.Total <= 0:
+		return days, col
+	}
+	data := fmtBytes(max(0, us.Total-us.Upload-us.Download))
+	if days == "" {
+		return data, col
+	}
+	return data + " · " + days, col
+}
+
+// provDaysLeft is how long a source has left until it expires, "" when its
+// usage has no expiry, in a color that says how soon.
+func provDaysLeft(p *pal, pv ProviderView) (string, style.Color) {
+	us := pv.Usage
 	col := p.mute
 	if pv.Warn == provider.Expire || pv.Warn == provider.Quota {
 		col = p.warn
+	}
+	if us == nil || us.Expire <= 0 {
+		return "", col
 	}
 	d := time.Until(time.Unix(us.Expire, 0))
 	switch {
@@ -1112,8 +1136,9 @@ func (u *UI) provGauge(p *pal, pv ProviderView) {
 			}
 			if us.Expire > 0 {
 				t := time.Unix(us.Expire, 0)
+				days, dcol := provDaysLeft(p, pv)
 				kv(i18n.T("到期", "Expires"), t.Format("2006-01-02"), p.ink)
-				kv(i18n.T("还剩", "Time left"), left, lcol)
+				kv(i18n.T("还剩", "Time left"), days, dcol)
 			} else {
 				kv(i18n.T("到期", "Expires"), i18n.T("不过期", "Never expires"), p.ink)
 			}
@@ -1134,11 +1159,11 @@ func (u *UI) provMeta(p *pal, pv ProviderView, busy bool) {
 			case pv.Kind == "subscription" || !pv.UpdatedAt.IsZero():
 				meta = i18n.T("更新于 ", "Updated ") + agoNow(pv.UpdatedAt)
 			}
-			if us := pv.Usage; us == nil || us.Total <= 0 && us.Expire <= 0 {
+			if w := provUsageWord(pv); w != "" {
 				if meta != "" {
 					meta += " · "
 				}
-				meta += i18n.T("不限流量 · 不过期", "Unlimited · never expires")
+				meta += w
 			}
 			return meta
 		}
@@ -1150,6 +1175,20 @@ func (u *UI) provMeta(p *pal, pv ProviderView, busy bool) {
 			u.provAuto(p, pv)
 		}
 	})
+}
+
+// provUsageWord is what the meta line says of a source's quota when the
+// gauge has nothing to show: a subscription whose server sent no usage
+// doesn't know it, one that sent it with neither a total nor an expiry is
+// unlimited; a source of another kind has no quota, "".
+func provUsageWord(pv ProviderView) string {
+	switch us := pv.Usage; {
+	case us == nil && pv.Kind == "subscription":
+		return i18n.T("用量未知", "Usage unknown")
+	case us != nil && us.Total <= 0 && us.Expire <= 0:
+		return i18n.T("不限流量 · 不过期", "Unlimited · never expires")
+	}
+	return ""
 }
 
 // provAutoMinutes are the auto-update intervals offered, in minutes; 0 is
@@ -1216,9 +1255,11 @@ func (u *UI) provAuto(p *pal, pv ProviderView) {
 	})
 }
 
-// provActions are 更新 (or 重新读取), 测速, for a composite node 修改入口和
-// 落地, 更多 (with 分享 and 删除); then 启用, which off is 停用.
+// provActions are 更新 (or 重新读取), 测速, 复制订阅链接 (节点链接), for a
+// composite node 修改入口和落地, 更多 (with 分享 and 删除); then 启用,
+// which off is 停用.
 func (u *UI) provActions(p *pal, pv ProviderView, busy bool) {
+	c := ui.Current()
 	id := pv.ID
 	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		if pv.Enabled {
@@ -1239,6 +1280,9 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) {
 		}
 		if pv.Enabled && pv.Nodes > 0 {
 			u.provTestBtn(p, pv)
+		}
+		if provShares(pv.Kind) {
+			u.provBtn(p, provCopyWord(pv.Kind), false).Key("copy").OnClick(func() { u.provCopy(c, pv) })
 		}
 		if pv.Chain != nil {
 			u.provBtn(p, i18n.T("修改入口和落地", "Change entry and landing"), false).Key("chain").OnClick(func() { u.provChainOpen(&pv) })
@@ -1269,22 +1313,30 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) {
 	})
 }
 
-// provMore is 更多: where the source comes from, whether its config's own
-// routing is used (仅使用节点 or 使用其提供配置, the one in use ticked),
-// 分享 and 删除.
+// provMore is 更多: where the source comes from, which copies it, whether
+// its config's own routing is used (仅使用节点 or 使用其提供配置, the one
+// in use ticked), 分享 and 删除.
 func (u *UI) provMore(p *pal, pv ProviderView) {
+	c := ui.Current()
 	b := btnChevron(p, i18n.T("更多", "More"), false).Key("more").Label(i18n.T("更多", "More"))
-	b.Menu(func(m *ui.Menu) { u.provMoreItems(m, pv) })
+	b.Menu(func(m *ui.Menu) { u.provMoreItems(c, m, pv) })
 }
 
 // provMoreItems are 更多's items, for provider pv.
-func (u *UI) provMoreItems(m *ui.Menu, pv ProviderView) {
+func (u *UI) provMoreItems(c *ui.Context, m *ui.Menu, pv ProviderView) {
 	pr := &u.prov
 	id := pv.ID
 	r := pv.Routing
 	m.MaxWidth(360)
 	if pv.Source != "" {
-		m.Item(provKindWord(pv.Kind) + " · " + pv.Source).Disabled(true)
+		m.Item(provKindWord(pv.Kind) + " · " + pv.Source).Subtitle(i18n.T("点按复制", "Click to copy")).OnClick(func() {
+			if provShares(pv.Kind) {
+				u.provCopy(c, pv)
+				return
+			}
+			c.Clipboard().SetText(pv.Source)
+			u.toasts.Update(func(m []string) []string { return append(m, i18n.T("已复制 ", "Copied ")+pv.Source) })
+		})
 		m.Separator()
 	}
 	if r.Problem == "" && r.Groups > 0 && pv.Enabled {
