@@ -22,6 +22,14 @@ private class AndroidDevice : Device {
             c.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     }
 
+    override fun dnsServers(): List<String> {
+        val cm = Native.context.getSystemService(ConnectivityManager::class.java)
+        val network = cm.activeNetwork ?: return emptyList()
+        val caps = cm.getNetworkCapabilities(network) ?: return emptyList()
+        if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return emptyList()
+        return cm.getLinkProperties(network)?.dnsServers?.mapNotNull { it.hostAddress }.orEmpty()
+    }
+
     override fun lanAddress(): String {
         val cm = Native.context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         var best = ""
