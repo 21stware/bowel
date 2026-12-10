@@ -860,6 +860,11 @@ func (u *UI) testerPath(p *pal) {
 			return
 		}
 		v := u.route(id)
+		if !sure && !seen {
+			tip := fmt.Sprintf(i18n.T("前面有规则会先解析这个域名，按解析到的 IP 匹配。没被它们接走时走「%s」", "A rule before it looks the name up and matches the IP it gets. If that rule doesn't take it, traffic uses %s"), v.Name)
+			quiet(i18n.T("取决于解析结果", "Depends on DNS result"), tip, p.ink2)
+			return
+		}
 		var sv routes.Service
 		found := false
 		if !seen {
