@@ -169,6 +169,9 @@ type App struct {
 	// winShown is whether the main window is shown, kept from its events
 	// for goroutines that may not wait on the main thread to ask.
 	winShown atomic.Bool
+	// trayTrim releases baked canvases and trims process memory after all
+	// desktop windows stay hidden in the tray for trayTrimAfter.
+	trayTrim *time.Timer
 	// showGen counts calls to showWindow, so a prompt does not hide a
 	// window the user brought back while it waited for an answer.
 	showGen atomic.Uint64
@@ -498,13 +501,73 @@ func (a *App) openWindow() {
 	})
 	// The Dock icon is there while a window is: hidden, Moho lives in
 	// the menu bar alone.
-	win.OnShow(func() { a.winShown.Store(true); a.mon.Wake(); a.syncDock() })
-	win.OnHide(func() { a.winShown.Store(false); a.syncDock() })
-	a.winShown.Store(!(a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin()))
+	win.OnShow(func() { a.winShown.Store(true); a.cancelTrayTrim(); a.mon.Wake(); a.syncDock() })
+	win.OnHide(func() { a.winShown.Store(false); a.armTrayTrim(); a.syncDock() })
+	startHidden := a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin()
+	a.winShown.Store(!startHidden)
 	a.mu.Lock()
 	a.win = win
 	a.mu.Unlock()
+	if startHidden {
+		a.armTrayTrim()
+	}
 	a.syncDock()
+}
+
+// trayTrimAfter is how long all desktop windows stay hidden in the tray
+// before Bowel drops baked skin canvases and trims OS memory. Runs shortly
+// after MyGo's hidden GPU/atlas reclaim (5 s) so freed buffers are returned
+// together in one pass.
+var trayTrimAfter = 6 * time.Second
+
+func (a *App) armTrayTrim() {
+	a.mu.Lock()
+	if a.trayTrim != nil {
+		a.trayTrim.Stop()
+	}
+	a.trayTrim = time.AfterFunc(trayTrimAfter, a.runTrayTrim)
+	a.mu.Unlock()
+}
+
+func (a *App) cancelTrayTrim() {
+	a.mu.Lock()
+	if a.trayTrim != nil {
+		a.trayTrim.Stop()
+		a.trayTrim = nil
+	}
+	a.mu.Unlock()
+}
+
+func (a *App) runTrayTrim() {
+	if a.winShown.Load() {
+		return
+	}
+	a.mu.Lock()
+	win, u, q := a.win, a.ui, a.quitting
+	a.trayTrim = nil
+	a.mu.Unlock()
+	if q || a.winShown.Load() {
+		return
+	}
+	if u != nil && (u.set.win.Load() != nil || u.clog.win.Load() != nil) {
+		return
+	}
+	if win != nil {
+		done := make(chan struct{})
+		win.Update(func() {
+			defer close(done)
+			if !a.winShown.Load() {
+				clearBakes()
+			}
+		})
+		select {
+		case <-done:
+		case <-time.After(time.Second):
+		}
+	}
+	if !a.winShown.Load() {
+		trimProcessMemory()
+	}
 }
 
 // syncDock shows the Dock icon while the main or settings window is

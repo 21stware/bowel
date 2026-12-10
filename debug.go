@@ -91,6 +91,12 @@ func (a *App) debugRun(dir, cmd string) string {
 		})
 	case "show":
 		mygo.RunOnMain(a.showWindow)
+	case "hide":
+		mygo.RunOnMain(func() {
+			if a.win != nil {
+				a.win.Hide()
+			}
+		})
 	default:
 		return "error: unknown command"
 	}
