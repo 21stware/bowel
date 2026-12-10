@@ -145,9 +145,9 @@ func (u *UI) shownSettings() settings.Settings {
 	return u.snap.Get().Settings
 }
 
-// tickIdle is how many ticks the same in a row leave the window as it is,
-// on a phone: the 90 seconds of history are then all that tick, and
-// another one draws nothing new.
+// tickIdle is how many ticks the same in a row leave the window as it is:
+// the 90 seconds of history are then all that tick, and another one draws
+// nothing new.
 const tickIdle = 90
 
 func (u *UI) setTick(t Tick) {
@@ -155,17 +155,15 @@ func (u *UI) setTick(t Tick) {
 		u.tick.Set(t)
 		return
 	}
-	// On a phone, idle, the page is not drawn anew every second for
-	// nothing (setTick runs on the monitor's one goroutine).
-	if onMobile {
-		if reflect.DeepEqual(t, u.tickLast) {
-			u.tickSame++
-		} else {
-			u.tickLast, u.tickSame = t, 0
-		}
-		if u.tickSame >= tickIdle {
-			return
-		}
+	// When idle, the page is not drawn anew every second for nothing
+	// (setTick runs on the monitor's one goroutine).
+	if reflect.DeepEqual(t, u.tickLast) {
+		u.tickSame++
+	} else {
+		u.tickLast, u.tickSame = t, 0
+	}
+	if u.tickSame >= tickIdle {
+		return
 	}
 	u.win.Update(func() { u.tick.Set(t); u.home.pushTick(t) })
 }

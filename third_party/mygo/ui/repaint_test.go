@@ -248,6 +248,34 @@ func TestAnimationFrameRateWheelGlide(t *testing.T) {
 	}
 }
 
+// A background signal update while a drawing already paces at 60 Hz on a
+// 120 Hz display keeps the 60 Hz rate instead of bouncing ProMotion/VRR
+// 60 -> 120 -> 60 on every periodic tick; user input still unpaces at once.
+func TestAnimationFrameRateBackgroundUpdateKeeps60Hz(t *testing.T) {
+	n := NewSignal(0)
+	tt := NewTester(func() {
+		Box().Style(style.Width(100), style.Height(20)).Draw(func(p *Painter, r Rect) { p.AnimationFrameRate(60) })
+		Box().Style(style.Width(100), style.Height(20), style.Hover(style.Background(style.RGB(0, 0, 0)))).Children(func() {
+			Text(func() string { return string(rune('0' + n.Get())) })
+		})
+	}, 200, 100)
+	tt.h.hz = 120
+	tt.e.markAll(dirtyPaint)
+	tt.Frame()
+	tt.Frame()
+	if tt.h.frameRate != 60 {
+		t.Fatalf("pacing at 60 frames a second: told the surface %v", tt.h.frameRate)
+	}
+	n.Set(1)
+	if tt.h.frameRate != 60 {
+		t.Errorf("background update bounced frame rate to %v, want 60", tt.h.frameRate)
+	}
+	tt.e.event(platform.SurfaceEvent{Kind: platform.PointerMove, X: 50, Y: 30})
+	if tt.h.frameRate != 0 || !tt.FrameRequested() {
+		t.Errorf("pointer input on 60 Hz paced surface: told %v, frame asked %v, want 0 and true", tt.h.frameRate, tt.FrameRequested())
+	}
+}
+
 // partsView is a window of elements painting what does not move, and of
 // drawings that move: under a rounded clip that scrolls, at half opacity,
 // scaled, one over another painted after it, in a Draw and a DrawOver
