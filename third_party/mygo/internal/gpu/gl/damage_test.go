@@ -102,6 +102,87 @@ func TestPartialFramesMatchWhole(t *testing.T) {
 	}
 }
 
+// Draw a page change followed by a bottom bar animation into a rotating
+// set of buffers. Every presented buffer must match a full redraw, even
+// when the only damage since the previous presentation is in the bar.
+func TestPartialWindowBufferAge(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		buffers int
+		age     int32
+	}{{"preserved", 1, 1}, {"double", 2, 2}, {"triple", 3, 3}, {"unknown", 2, 0}} {
+		t.Run(tc.name, func(t *testing.T) {
+			const w, h = 128, 96
+			read := offscreen(t, false, w, h)
+			var reference int32
+			glGetIntegerv(glFramebufferBinding, &reference)
+			var buffers []uint32
+			for range tc.buffers {
+				tex := newTexture(glRGBA8, glRGBA, w, h, nil, 0)
+				var fb uint32
+				glGenFramebuffers(1, &fb)
+				glBindFramebuffer(glFramebuffer, fb)
+				glFramebufferTexture2D(glFramebuffer, glColorAttachment0, glTexture2D, tex, 0)
+				glClearColor(1, 0, 1, 1)
+				glClear(glColorBufferBit)
+				defer glDeleteTextures(1, &tex)
+				defer glDeleteFramebuffers(1, &fb)
+				buffers = append(buffers, fb)
+			}
+			r, err := New()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer r.Release()
+			r.Partial = true
+			var age int32
+			r.BufferAge = func() int32 { return age }
+			whole, err := New()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer whole.Release()
+			s := &scene.Scene{Width: w, Height: h, Clear: scene.Color{A: 255}, Ops: []scene.Op{
+				{Kind: scene.OpFill, Rect: scene.Rect{X: 8, Y: 4, W: 60, H: 48}, Color: scene.Color{R: 200, A: 255}},
+				{Kind: scene.OpFill, Rect: scene.Rect{X: 4, Y: 80, W: 16, H: 8}, Color: scene.Color{G: 200, A: 255}},
+			}}
+			// Before the switch each buffer already shows the old page.
+			for _, fb := range buffers {
+				glBindFramebuffer(glFramebuffer, fb)
+				if err := whole.Render(s); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for frame := range 3*tc.buffers + 2 {
+				if frame == 1 {
+					s.Ops[0].Color = scene.Color{B: 230, A: 255}
+				}
+				if frame > 0 {
+					s.Ops[1].Rect.X += 2
+				}
+				if frame > 0 {
+					age = tc.age
+				}
+				glBindFramebuffer(glFramebuffer, buffers[frame%tc.buffers])
+				if err := r.Render(s); err != nil {
+					t.Fatal(err)
+				}
+				got := read()
+				glBindFramebuffer(glFramebuffer, uint32(reference))
+				if err := whole.Render(s); err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(got, read()) {
+					t.Fatalf("frame %d age %d differs from full redraw", frame, age)
+				}
+				if frame > tc.buffers && age == 1 && r.redrew != redrewPart {
+					t.Fatal("preserved buffer lost partial redraw")
+				}
+			}
+		})
+	}
+}
+
 // TestPartialFramesApart checks that two changes in opposite corners, a
 // spinner's and a progress bar's, redraw two rectangles, not all between,
 // and the bytes of the frame drawn whole.
