@@ -93,7 +93,7 @@ On a phone, four tabs are along the bottom:
 | Provider | Adding and managing Providers |
 | Settings | Takeover, then the settings' pages, grouped as on the desktop, with Background & VPN and Tailscale added; see [Settings reference](settings.md#android) |
 
-- Route groups and their rules are in the Route groups cell on the Control tab: open it, then a group.
+- Route groups and their rules are in the Route groups cell on the Control tab: open it, then a group. To add a rule straight from the home, tap "＋ Add rule", choose a route group, and you are in its "Added by me".
 - The other ways to add a Provider (paste from the clipboard, send a link from a phone, read a QR code with the camera, from a picture or from a picture on the clipboard, choose a file, create a composite node) are under the ＋ beside the add field, with Scan QR as the button next to it.
 - A Provider's own page has Update and Test, and under More: Rename, Move up, Move down, Share and Delete.
 - To reorder route groups on a phone, tap Reorder at the bottom of the list, then the up and down arrows. Providers move up and down from their More.

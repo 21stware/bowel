@@ -48,6 +48,9 @@ type phoneUI struct {
 	heroPick *ui.Signal[bool]
 	// modePick: the sheet choosing the mode (phoneModeChip).
 	modePick *ui.Signal[bool]
+	// addRule: the sheet asking which group a rule from the home goes to
+	// (phoneAddRuleSheet).
+	addRule *ui.Signal[bool]
 	// groupDirect: the group open in 分组策略 came from 换节点 on the
 	// controls, not from the list, so back goes to the controls. Read in
 	// handlers only.
@@ -72,6 +75,7 @@ func newPhoneUI() phoneUI {
 		router:      ui.NewRouter("/"),
 		heroPick:    ui.NewSignal(false),
 		modePick:    ui.NewSignal(false),
+		addRule:     ui.NewSignal(false),
 		row:         ui.NewSignal(""),
 		dragging:    ui.NewSignal(false),
 		splashDone:  ui.NewSignal(false),

@@ -402,13 +402,14 @@ func TestPhoneHeroGroup(t *testing.T) {
 	if u.phoneHeroRoute() != routes.Default {
 		t.Errorf("global shows %q", u.phoneHeroRoute())
 	}
-	// 换节点 is a round button by the exit, its label naming the group.
+	// 换节点 is a button under the exit that names the group in words.
 	if !tt.HasText("全局模式 · 所有流量走这里") || hasTextPart(tt, "换「AI 服务」") || !tt.HasText("换「其他流量」的节点") {
 		t.Errorf("global mode: %q", tt.Texts())
 	}
-	// The name has the line; the button by it is no wider than a finger.
+	// The name keeps the line; the button, wider than an icon for its
+	// words, is under it (its touch reaches over the gap above).
 	if name, ok := tt.Find("香港 03 IPLC"); ok {
-		if b, _ := tt.Find("换「其他流量」的节点"); b.W > phoneTap || name.W < 150 {
+		if b, _ := tt.Find("换「其他流量」的节点"); b.W <= phoneTap || b.Y+b.H/2 < name.Y+name.H || name.W < 150 {
 			t.Errorf("the exit's name %v, its button %v", name, b)
 		}
 	}
