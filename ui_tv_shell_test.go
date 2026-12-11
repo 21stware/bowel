@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -17,6 +18,53 @@ func tvSettle(tt *ui.Tester) {
 	tt.Frame()
 	tt.Advance(400 * time.Millisecond)
 	tt.Frame()
+}
+
+// TestTVHomeFitsTwoGroupRows: 主页's first screen holds the takeover and
+// the three modes in one control card of about 160, and under it both
+// rows of groups whole, above the screen's foot (#1177, #1186).
+func TestTVHomeFitsTwoGroupRows(t *testing.T) {
+	asTV(t)
+	u := fixtureUI()
+	tt := ui.NewTester(u.view, 960, 540)
+	tt.Advance(time.Second)
+	tt.Frame()
+	find := func(ok func(a ui.AccessInfo) bool) (ui.Rect, bool) {
+		for _, a := range tt.AccessAll() {
+			if ok(a) {
+				return a.Bounds, true
+			}
+		}
+		return ui.Rect{}, false
+	}
+	card, ok := find(func(a ui.AccessInfo) bool { return a.Role == ui.RoleGroup && a.Name == "接管与模式" })
+	if !ok {
+		t.Fatalf("no control card: %q", tt.Texts())
+	}
+	if card.H > 160 {
+		t.Errorf("the control card is %v high, want at most 160", card.H)
+	}
+	inside := func(r ui.Rect) bool {
+		return r.X >= card.X && r.Y >= card.Y && r.X+r.W <= card.X+card.W && r.Y+r.H <= card.Y+card.H
+	}
+	hero, ok := find(func(a ui.AccessInfo) bool {
+		return a.Role == ui.RoleSwitch && strings.HasPrefix(a.Name, "关闭接管")
+	})
+	if !ok || !inside(hero) {
+		t.Errorf("the takeover at %v, not in the card at %v", hero, card)
+	}
+	for _, m := range []string{"规则", "全局", "直连"} {
+		r, ok := find(func(a ui.AccessInfo) bool { return a.Role == ui.RoleRadio && a.Name == m })
+		if !ok || !inside(r) {
+			t.Errorf("mode %s at %v, not in the card at %v", m, r, card)
+		}
+	}
+	for _, g := range u.phoneGroupsShown() {
+		r, ok := find(func(a ui.AccessInfo) bool { return strings.HasPrefix(a.Name, g.Name+" · ") })
+		if !ok || r.H < 80 || r.Y+r.H > 540 {
+			t.Errorf("group %s at %v: not whole on the first screen", g.Name, r)
+		}
+	}
 }
 
 // TestTVShellPages: a TV draws its own window, page by page: the pages
@@ -225,9 +273,10 @@ func TestTVFocusHasNoRing(t *testing.T) {
 	}
 }
 
-// TestTVFocusIsAnInkCapsule: the remote's focus fills a card with the ink,
-// as 0.11's did, its words turned to the paper, in the dark and the light.
-func TestTVFocusIsAnInkCapsule(t *testing.T) {
+// TestTVFocusIsALift: the remote's focus lifts a card, as 0.4.13's did: a
+// soft surface rimmed in the theme color, not filled with the ink, in the
+// dark and the light (#1177, #1186).
+func TestTVFocusIsALift(t *testing.T) {
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
@@ -235,46 +284,47 @@ func TestTVFocusIsAnInkCapsule(t *testing.T) {
 		u := fixtureUI()
 		tt := ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: dark})
 		tt.Advance(time.Second)
-		tvWalk(tt, ui.KeyRight, ui.KeyDown, ui.KeyDown, ui.KeyRight) // a group's card
+		tvWalk(tt, ui.KeyDown, ui.KeyDown, ui.KeyRight) // a group's card
 		tt.Advance(400 * time.Millisecond)
 		tt.Frame()
 		name, r := tvFocusedBox(tt)
-		if name == "" {
-			t.Fatal("no focus")
+		if !strings.HasPrefix(name, "AI 服务") {
+			t.Fatalf("dark %v: the focus on %q, want a group's card", dark, name)
 		}
-		img := tt.Image()
-		scale := float32(img.Bounds().Dx()) / 960
-		at := func(x, y float32) color.NRGBA {
-			return color.NRGBAModel.Convert(img.At(int(x*scale), int(y*scale))).(color.NRGBA)
-		}
-		near := func(a, b color.NRGBA) int {
-			return max(absDiff(a.R, b.R), absDiff(a.G, b.G), absDiff(a.B, b.B))
-		}
-		paper, fill := at(r.X+r.W/2, r.Y-30), at(r.X+r.W-4, r.Y+r.H/2)
-		if d := near(fill, paper); d < 120 {
-			t.Errorf("dark %v: the focus %q at %v is filled %v, on paper %v: no capsule", dark, name, r, fill, paper)
-		}
-		// Its words: pixels of the paper inside the ink.
-		var words int
-		for y := r.Y + 2; y < r.Y+r.H-2; y++ {
-			for x := r.X + 2; x < r.X+r.W-2; x++ {
-				if near(at(x, y), paper) < 40 {
-					words++
-				}
-			}
-		}
-		if words < 300 { // about 800 turned, 24 not
-			t.Errorf("dark %v: the focus %q has %d pixels of the paper: its words are not turned", dark, name, words)
-		}
+		tvCheckLift(t, tt, dark, name, r)
+	}
+}
+
+// tvCheckLift checks that the focus on name at r is a lift rimmed in the
+// theme color, not the ink's capsule.
+func tvCheckLift(t *testing.T, tt *ui.Tester, dark bool, name string, r ui.Rect) {
+	t.Helper()
+	p := skinByID(themeSkin).pal(dark)
+	p.setAccent(themeAccent)
+	p = tvLook(p)
+	img := tt.Image()
+	scale := float32(img.Bounds().Dx()) / 960
+	at := func(x, y float32) color.NRGBA {
+		return color.NRGBAModel.Convert(img.At(int(x*scale), int(y*scale))).(color.NRGBA)
+	}
+	rgb := func(c style.Color) color.NRGBA { return color.NRGBA{c.R, c.G, c.B, 255} }
+	near := func(a, b color.NRGBA) int {
+		return max(absDiff(a.R, b.R), absDiff(a.G, b.G), absDiff(a.B, b.B))
+	}
+	if fill := at(r.X+r.W-4, r.Y+r.H/2); near(fill, rgb(p.ink)) < 80 {
+		t.Errorf("dark %v: the focus %q at %v is filled %v, the ink: a capsule, not a lift", dark, name, r, fill)
+	}
+	if rim := at(r.X+1, r.Y+r.H/2); near(rim, rgb(p.accentLine)) > 40 {
+		t.Errorf("dark %v: the focus %q at %v rimmed %v, want the theme color %v", dark, name, r, rim, rgb(p.accentLine))
 	}
 }
 
 func absDiff(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
 
-// TestTVTabFocusIsAnInkCapsule: a page's tab along the top takes the
-// remote's focus as the cards do, an ink capsule with no ring, and the rule
-// under the page shown still shows in it, in the dark and the light.
-func TestTVTabFocusIsAnInkCapsule(t *testing.T) {
+// TestTVTabFocusIsALift: a page's tab along the top takes the remote's
+// focus as the cards do, a lift with no ring past it, and the rule under
+// the page shown still shows in it, in the dark and the light.
+func TestTVTabFocusIsALift(t *testing.T) {
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
@@ -297,12 +347,9 @@ func TestTVTabFocusIsAnInkCapsule(t *testing.T) {
 		near := func(a, b color.NRGBA) int {
 			return max(absDiff(a.R, b.R), absDiff(a.G, b.G), absDiff(a.B, b.B))
 		}
-		paper, fill := at(r.X-10, r.Y+r.H/2), at(r.X+6, r.Y+r.H/2)
-		if d := near(fill, paper); d < 120 {
-			t.Errorf("dark %v: the tab at %v is filled %v, on paper %v: no capsule", dark, r, fill, paper)
-		}
+		tvCheckLift(t, tt, dark, name, r)
 		ring := 0
-		for d := float32(1); d <= 6; d++ {
+		for d := float32(2); d <= 6; d++ { // past the rim's own edge
 			for x := r.X - d; x <= r.X+r.W+d; x++ {
 				for _, y := range []float32{r.Y - d, r.Y + r.H + d} {
 					if c := at(x, y); int(c.G)-int(c.B) > 40 && int(c.G)-int(c.R) > 10 {
