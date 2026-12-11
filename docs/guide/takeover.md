@@ -4,7 +4,7 @@ Takeover is how traffic gets into Bowel. On the desktop there are two ways, swit
 
 ## System proxy or TUN
 
-- **System proxy**: Bowel points the system's proxy settings at itself. Browsers and most apps follow it. Command-line tools, SDKs, Docker and many games don't.
+- **System proxy**: Bowel points the system's proxy settings at itself. Browsers and most apps follow it. Command-line tools, SDKs, Docker and many games don't. On Linux the backend is picked by availability (GNOME's `org.gnome.system.proxy` or KDE's), not by desktop name — Hyprland and other WM sessions that carry the GNOME proxy schema (such as Omarchy) work too; see [Known limits](limits.md).
 - **TUN**: a virtual network device that catches traffic from programs that ignore the system proxy. Use it when something still goes direct with the system proxy on.
 
 On macOS and Linux, Developer tools also sets up Docker, the terminal and Git one by one: Bowel lists which aren't connected, writes their own config in one click, and removes it cleanly when you undo.
