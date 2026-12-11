@@ -190,6 +190,18 @@ func fly(m any) style.Attr {
 	return ui.Animate(&ui.Transition{Animation: motion, Match: m, Fly: true, ScaleContent: true})
 }
 
+// stay is fly for a piece of a squeezed cell's view: it eases from where
+// the piece of the same Match showed, but under its cell's clip, so that
+// what moves as a neighbor opens never paints over that neighbor.
+func stay(m any) style.Attr {
+	return ui.Animate(&ui.Transition{Animation: motion, Match: m, ScaleContent: true})
+}
+
+// stayed builds a piece with stay.
+func stayed(m any, build func() ui.Element) ui.Element {
+	return build().Style(stay(m))
+}
+
 // foldOut is how long a view takes to fold away.
 const foldOut = 200 * time.Millisecond
 
@@ -1181,7 +1193,13 @@ func (u *UI) compact(p *pal, v, cell, label string, value func(size float32), su
 // their own reactivity so shared-element transitions do not detach and
 // fly on every tick.
 func (u *UI) compactWith(p *pal, v, cell, label string, beside func(), value func(size float32), trail func(), sub func() string, list func()) {
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(12, 18), style.Gap(5), style.Overflow(style.Clip)).Children(func() {
+	col := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(12, 18), style.Gap(5), style.Overflow(style.Clip))
+	if list != nil {
+		// A list longer than the cell ends at its padding: a row cut
+		// there shows no sliver of its color on the cell's bottom edge.
+		col.Style(style.ClipInset(style.Inset{Bottom: 12}))
+	}
+	col.Children(func() {
 		var k ui.Element
 		// The hero is named by the logo's line, as on the board; in a
 		// narrow column what is beside the name gets a line of its own.
@@ -3471,23 +3489,18 @@ func (u *UI) compactRouteRows(p *pal) {
 		rid := st.Peek().id
 		row := ui.Row().Key(rid).Style(style.Gap(10), style.Align(style.Stretch), style.Padding(8, 0))
 		row.Children(func() {
-			u.shareBox("card:"+rid, func() ui.Element {
-				return ui.Box().Style(style.BorderWidth(0, 0, 1, 0), style.BorderColor(func() style.Color {
+			ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), stay(boxMatch{"card:" + rid}),
+				style.BorderWidth(0, 0, 1, 0), style.BorderColor(func() style.Color {
 					if st.Get().last {
 						return style.Transparent
 					}
 					return p.hair2
-				}))
-			})
-			u.shareMark(rid, func() ui.Element {
-				return ui.Box().Style(style.Width(3), style.Radius(p.r(2)), style.Background(p.routeColor(rid)), style.NoShrink(true))
-			})
+				})).IgnoreInput(true).AccessHidden(true)
+			ui.Box().Style(style.Width(3), style.Radius(p.r(2)), style.Background(p.routeColor(rid)), style.NoShrink(true), stay(swatchMatch{rid}))
 			ui.Column().Style(style.Gap(3), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 					ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-						u.share(routeNameMatch{rid}, "route:"+rid, func() ui.Element {
-							return ui.Text(func() string { return st.Get().name }).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
-						})
+						ui.Text(func() string { return st.Get().name }).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), stay(routeNameMatch{rid}))
 					})
 					ui.Show(func() bool { return st.Get().share > 0 }, func() {
 						ui.Text(func() string { return fmt.Sprintf("%d%%", int(st.Get().share*100+.5)) }).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoWrap(true), style.NoShrink(true))
@@ -3496,7 +3509,7 @@ func (u *UI) compactRouteRows(p *pal) {
 				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 					// The same node, name and delay as the board's row
 					// has: they travel between the two lists.
-					u.share(routeExitMatch(rid), "exit:"+rid, func() ui.Element {
+					stayed(routeExitMatch(rid), func() ui.Element {
 						return ui.Row().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 							type exitKey struct {
 								has  bool
@@ -3516,7 +3529,7 @@ func (u *UI) compactRouteRows(p *pal) {
 							})
 						})
 					})
-					u.share(delayMatch{rid}, "delay:"+rid, func() ui.Element {
+					stayed(delayMatch{rid}, func() ui.Element {
 						return ui.Row().Style(style.NoShrink(true), style.Align(style.Center)).Children(func() {
 							ui.DynamicOn(func() uint8 {
 								it := st.Get()
