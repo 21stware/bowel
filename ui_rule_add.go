@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -89,6 +90,10 @@ func (u *UI) appsPanel(p *pal) {
 	key := func() string {
 		return st.rule.Get() + "\x00" + strings.Join(st.apps.Get(), "\x01") + "\x00" + strconv.Itoa(st.appsListed.Get())
 	}
+	ui.Row().Style(style.Gap(6), style.Padding(2, 0)).Children(func() {
+		btn(p, i18n.T("从目录添加…", "Add from folder…")).Key("apps-folder").OnClick(func() { u.addAppsFromFolder() })
+		ui.Text(i18n.T("递归扫描可执行文件，已添加的会跳过", "Recursively scans executables; existing rules are skipped")).Style(style.FontSize(11), style.TextColor(p.faint), style.Grow(1), style.MinWidth(0))
+	})
 	ui.ScrollView().Key("apps").Style(style.MaxHeight(260), style.Gap(1)).Children(func() {
 		ui.DynamicOn(key, func(string) {
 			q := strings.TrimSpace(st.rule.Peek())
@@ -266,4 +271,37 @@ func (u *UI) addApps(s routes.Service) {
 	st.apps.Set(keep)
 	st.rule.Set("")
 	st.appsOpen.Set(false)
+}
+
+// addAppsFromFolder lets a person add every executable below one folder to the
+// current app-rule draft. Existing selections remain and duplicate names drop.
+func (u *UI) addAppsFromFolder() {
+	if u.win == nil {
+		return
+	}
+	go func() {
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+			Parent: u.win, Title: i18n.T("选择应用目录", "Choose an applications folder"),
+			ButtonLabel: i18n.T("选择", "Choose"), Directory: true,
+		})
+		if err != nil || len(paths) == 0 {
+			return
+		}
+		apps, err := appsInDirectory(paths[0])
+		if err != nil {
+			u.win.Update(func() { u.routes.ruleErr.Set(err.Error()) })
+			return
+		}
+		u.win.Update(func() {
+			st := &u.routes
+			picked := slices.Clone(st.apps.Peek())
+			for _, app := range apps {
+				if !slices.ContainsFunc(picked, func(x string) bool { return strings.EqualFold(x, app) }) {
+					picked = append(picked, app)
+				}
+			}
+			st.apps.Set(picked)
+			st.ruleErr.Set("")
+		})
+	}()
 }

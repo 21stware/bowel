@@ -1710,11 +1710,12 @@ func (u *UI) controllerSection(p *pal, _ settings.Settings) {
 	own := func() string { return u.snap.Get().ControllerTCP }
 	sectionNote(p, func() string {
 		if o := own(); o != "" {
-			return i18n.T("Bowel 的控制接口这次改用了 TCP（", "Bowel's own controller runs on TCP this time (") + o + i18n.T("），这里的设置暂不生效", "), so these do not apply")
+			return i18n.T("Bowel 当前控制接口是 ", "Bowel's controller is ") + o + i18n.T("，外部面板可直接使用这里的地址和密钥", "; dashboards can use this address and the secret below")
 		}
 		return i18n.T("给 metacubexd、yacd 等网页面板一个控制接口", "A controller for web dashboards such as metacubexd and yacd")
 	})
-	taken := func() bool { return own() != "" }
+	taken := func() bool { return false }
+
 	optRow(p, i18n.T("地址", "Address"), i18n.T("如 127.0.0.1:9090；留空关闭。0.0.0.0 会让局域网也能控制，要设密钥", "As 127.0.0.1:9090; empty is off. 0.0.0.0 lets the LAN control it too, so set a secret"), func() {
 		u.optText(p, "ctl", i18n.T("地址", "Address"), func() string { return u.shownSettings().ExtController }, 170, func(v string) {
 			v = strings.TrimSpace(v)
@@ -1750,6 +1751,9 @@ func (u *UI) aboutRows() [][2]string {
 		{i18n.T("内核状态", "Core state"), state},
 		{i18n.T("运行配置", "Running config"), path},
 		{i18n.T("代理内核", "Proxy core"), i18n.T("mihomo · GPL-3.0 · 不提供任何担保 · 许可证随应用附带，源码见 github.com/21stware/bowel/releases", "mihomo · GPL-3.0 · no warranty · license included in the app, source at github.com/21stware/bowel/releases")},
+	}
+	if snap.Core.Memory > 0 {
+		rows = append(rows, [2]string{i18n.T("内核内存", "Core memory"), fmtBytes(snap.Core.Memory)})
 	}
 	if runtime.GOOS != "darwin" { // a Mac draws with its own PingFang
 		rows = append(rows, [2]string{i18n.T("界面字体", "Interface font"), i18n.T("Raise Sans · 由 Figtree 与思源黑体合成 · SIL OFL 1.1 · 许可证随应用附带", "Raise Sans · made from Figtree and Noto Sans SC · SIL OFL 1.1 · license included in the app")})
