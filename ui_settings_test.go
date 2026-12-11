@@ -266,6 +266,25 @@ func TestSettingsWindow(t *testing.T) {
 	}
 }
 
+// TestSettingsWindowUsesSkinFont checks that the default skin supplies
+// the settings window's font in both appearances (#476).
+func TestSettingsWindowUsesSkinFont(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		u := snapUI()
+		var c *ui.Context
+		tt := ui.NewTesterWith(func() {
+			c = ui.Current()
+			u.settingsView()
+		}, 760, 660, ui.TesterOptions{Dark: dark})
+		tt.Advance(time.Second)
+		want := skinByID(u.shownSettings().Skin).pal(dark).font
+		if got := ui.Untrack(func() string { return c.Theme().Font }); got != want {
+			t.Errorf("dark %v: settings font %q, want skin font %q", dark, got, want)
+		}
+		noUntracked(t, tt)
+	}
+}
+
 // TestSettingsSections: every section says what it is about and has its
 // options, in both languages.
 func TestSettingsSections(t *testing.T) {

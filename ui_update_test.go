@@ -182,6 +182,26 @@ func TestUpdateNotesWindow(t *testing.T) {
 	noUntracked(t, tt)
 }
 
+// TestChangelogUsesSkinFont checks that the default skin supplies
+// the changelog window's font in both appearances (#476).
+func TestChangelogUsesSkinFont(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		u := updateOn(snapUI(), updateReady)
+		u.clog.next.Set(true)
+		var c *ui.Context
+		tt := ui.NewTesterWith(func() {
+			c = ui.Current()
+			u.changelogView()
+		}, 560, 620, ui.TesterOptions{Dark: dark})
+		tt.Advance(time.Second)
+		want := skinByID(u.shownSettings().Skin).pal(dark).font
+		if got := ui.Untrack(func() string { return c.Theme().Font }); got != want {
+			t.Errorf("dark %v: changelog font %q, want skin font %q", dark, got, want)
+		}
+		noUntracked(t, tt)
+	}
+}
+
 // TestChangelogMarkdown: the notes read as Markdown, as GitHub shows them
 // (#288: the window showed their backticks and asterisks as they were
 // written): code, strong text, links, a heading and a nested list, with
