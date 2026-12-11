@@ -32,6 +32,14 @@ func tvLook(p *pal) *pal {
 	// words read there (a mode not in use, an arrow that can't move), so on
 	// the lift they read as muted text does.
 	q.faint = readable(readable(p.faint, p.ink, tvFaintContrast, p.paper, p.card), p.ink, tvMuteContrast, lift)
+	// Taken toward the ink that far, faint may pass muted; it stays a
+	// step under it, at most muted itself.
+	for _, bg := range []s.Color{p.paper, p.card, lift} {
+		if contrast(q.faint, bg) > contrast(q.mute, bg) {
+			q.faint = q.mute
+			break
+		}
+	}
 	return &q
 }
 

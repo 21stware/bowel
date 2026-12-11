@@ -135,6 +135,12 @@ func TestTVSkinLook(t *testing.T) {
 			if c := contrast(p.faint, tvLifted(p)); c < tvMuteContrast {
 				t.Errorf("%s dark=%v: faint words on the focus %.2f:1", k.id, p.dark, c)
 			}
+			// Faint stays a step under muted, never over it.
+			for _, bg := range []s.Color{p.paper, p.card, tvLifted(p)} {
+				if f, m := contrast(p.faint, bg), contrast(p.mute, bg); f > m+.01 {
+					t.Errorf("%s dark=%v: faint %.2f:1 stronger than muted %.2f:1", k.id, p.dark, f, m)
+				}
+			}
 			if p.ink != base.ink || p.accent != base.accent || homeRows(4) != 3 {
 				t.Errorf("%s: a TV changed more than the muted and faint", k.id)
 			}

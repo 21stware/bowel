@@ -115,6 +115,29 @@ func tvCheckLegend(t *testing.T, tt *ui.Tester, u *UI) {
 	}
 }
 
+// TestTVModeSaysBreaksAtClause: beside the modes, what 规则 does takes two
+// lines broken between its clauses, never inside 没命中.
+func TestTVModeSaysBreaksAtClause(t *testing.T) {
+	asTV(t)
+	u := fixtureUI()
+	tt := ui.NewTester(u.view, 960, 540)
+	tt.Advance(time.Second)
+	tt.Frame()
+	for _, s := range tt.Texts() {
+		if !strings.HasPrefix(s, "按 79 条规则分流") {
+			continue
+		}
+		if !strings.Contains(s, "分流\n没命中") {
+			t.Errorf("the mode's words %q break where the line runs out, not between the clauses", s)
+		}
+		if r, _ := tt.Find(s); r.H > 40 {
+			t.Errorf("the mode's words %q take %v high, more than two lines", s, r.H)
+		}
+		return
+	}
+	t.Fatalf("no words for 规则: %q", tt.Texts())
+}
+
 // TestTVTrafficLegendFitsOneLine: a crowded home keeps the busiest three
 // route colors and counts the rest, instead of wrapping below the card.
 func TestTVTrafficLegendFitsOneLine(t *testing.T) {

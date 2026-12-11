@@ -700,7 +700,10 @@ func (u *UI) tvModeSays(p *pal) {
 			return fmt.Sprintf(i18n.T("按「%[1]s」自带的 %[2]d 条规则分流。", "Split by the %[2]d rules of %[1]s."), s.Imported.Name, s.Imported.Rules)
 		}
 		return map[string]string{
-			"rule":   fmt.Sprintf(i18n.T("按 %[1]d 条规则分流；没命中的归「其他流量」。", "%d %s sort the traffic; what none matches is Other."), s.RuleCount, rulesWord(s.RuleCount)),
+			// Its two clauses a line each, so the narrow room beside the
+			// modes doesn't break a word of either.
+			"rule": fmt.Sprintf(i18n.T("按 %[1]d 条规则分流", "%d %s sort the traffic"), s.RuleCount, rulesWord(s.RuleCount)) + "\n" +
+				i18n.T("没命中的归「其他流量」", "What none matches is Other"),
 			"global": i18n.T("所有流量都走当前出口，规则暂不生效。", "All traffic goes through the current exit; rules are paused."),
 			"direct": i18n.T("所有流量直接连接，不经过任何节点。", "All traffic connects directly, through no node."),
 		}[s.Mode]
