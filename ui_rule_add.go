@@ -94,10 +94,11 @@ func (u *UI) appsPanel(p *pal) {
 			q := strings.TrimSpace(st.rule.Peek())
 			picked := st.apps.Peek()
 			shown := pickable(pk.apps, q)
+			all := u.builtNow()
 			// What is picked but isn't running: named, or no longer there.
 			for _, a := range picked {
 				if !slices.ContainsFunc(pk.apps, func(o appChoice) bool { return strings.EqualFold(o.Name, a) }) {
-					u.appOption(p, appChoice{Name: a})
+					u.appOption(p, appChoice{Name: a}, all)
 				}
 			}
 			if q != "" && !slices.ContainsFunc(pk.apps, func(o appChoice) bool { return strings.EqualFold(o.Name, q) }) &&
@@ -131,7 +132,7 @@ func (u *UI) appsPanel(p *pal) {
 				}
 				ui.Text(title).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(p.mute), style.Padding(6, 8, 2, 8))
 				for _, a := range apps {
-					u.appOption(p, a)
+					u.appOption(p, a, all)
 				}
 			}
 			section(i18n.T("有连接的应用", "Apps with connections"), shown[:i])
@@ -143,7 +144,7 @@ func (u *UI) appsPanel(p *pal) {
 // appOption is an application in the dropdown: a check while picked, its
 // icon, its name, and how many connections it has. Its list is made anew
 // as the apps picked change.
-func (u *UI) appOption(p *pal, a appChoice) {
+func (u *UI) appOption(p *pal, a appChoice, all []routes.Route) {
 	st := &u.routes
 	on := slices.ContainsFunc(st.apps.Peek(), func(x string) bool { return strings.EqualFold(x, a.Name) })
 	label := a.Name
@@ -154,6 +155,19 @@ func (u *UI) appOption(p *pal, a appChoice) {
 		Label(label).Role(ui.RoleCheckBox).Checked(on)
 	// An app that skips Bowel takes no rule: picking it says why.
 	skips := appSkipsBowel(routes.UserRule{Kind: routes.KindApp, Value: a.Name}, excludedApps(u.settingsNow()))
+	// Tell the user when this app already has a rule, and which group it is in.
+	addedBadge := ""
+	if r, err := routes.ParseRule(routes.KindApp, a.Name, ""); err == nil {
+		if from, ok := routes.FindRule(all, r.Mihomo()); ok {
+			if from.ID == st.svc.Peek() {
+				addedBadge = i18n.T("已添加", "Added")
+			} else if g, ok := groupOf(all, from.Group); ok {
+				addedBadge = fmt.Sprintf(i18n.T("已在「%s」", "In %s"), routes.Title(g))
+			} else {
+				addedBadge = i18n.T("已添加", "Added")
+			}
+		}
+	}
 	o.OnClick(func() {
 		apps := slices.DeleteFunc(slices.Clone(st.apps.Peek()), func(x string) bool { return strings.EqualFold(x, a.Name) })
 		st.ruleErr.Set("")
@@ -174,12 +188,14 @@ func (u *UI) appOption(p *pal, a appChoice) {
 		})
 		u.appIcon(p, a, 18)
 		col := p.ink
-		if skips {
+		if skips || addedBadge != "" {
 			col = p.mute
 		}
 		ui.Text(displayApp(a.Name)).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(col), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
 		if skips {
 			ui.Text(i18n.T("不走 Bowel", "skips Bowel")).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+		} else if addedBadge != "" {
+			ui.Text(addedBadge).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 		}
 		if a.Conns > 0 {
 			ui.Textf(i18n.T("%d 个连接", "%d conns"), a.Conns).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))

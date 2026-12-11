@@ -331,7 +331,7 @@ func (u *UI) anaRoutes(p *pal) {
 	ui.Column().Style(s.Margin(6, 0, 0, 0)).Children(func() {
 		ui.For(func() []RouteView { return u.snap.Get().Routes }, func(r RouteView) string { return r.ID }, func(r RouteView) {
 			rid := r.ID
-			b := anaRow(p, "ana-r-"+rid).OnClick(func() { u.home.open("routes", rid) })
+			b := anaRow(p, "ana-r-"+rid).OnClick(func() { u.openRoutes(rid, "") })
 			if !r.Reject {
 				b.Tooltip(func() string {
 					return fmt.Sprintf(i18n.T("约占今日 %d%% · 此刻 ↓ %s", "About %d%% of today · Now ↓ %s"), int(r.Share*100+.5), fmtRate(u.tick.Get().ByRoute[rid]))
@@ -436,7 +436,7 @@ func (u *UI) anaPlaces(p *pal) {
 						top = r
 					}
 				}
-				anaRow(p, "ana-p-"+e.key).OnClick(func() { u.home.open("routes", top.ID) }).Tooltip(e.node.Display).Children(func() {
+				anaRow(p, "ana-p-"+e.key).OnClick(func() { u.openRoutes(top.ID, "") }).Tooltip(e.node.Display).Children(func() {
 					flagBadge(p, nodeFlag(e.node), 14)
 					cellClip(ui.Text(placeName(e.node)).Style(s.FontSize(12.5), s.FontWeight(650), s.TextColor(p.ink), s.MaxWidth(110), s.NoShrink(true)), placeName(e.node))
 					joined := strings.Join(names, i18n.T("、", ", "))

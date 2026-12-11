@@ -66,10 +66,10 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		}
 		tt.Click("Group01")
 		tt.Advance(time.Second)
-		if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "custom-1" {
-			t.Errorf("clicking Group01: got x=%q sub=%q, want routes/custom-1", u.cellX().Peek(), u.cellSub().Peek())
+		if u.page.Peek() != "routes" || u.cellSub().Peek() != "custom-1" {
+			t.Errorf("clicking Group01: got page=%q sub=%q, want routes/custom-1", u.page.Peek(), u.cellSub().Peek())
 		}
-		u.cellX().Set("")
+		u.page.Set("home")
 		u.cellSub().Set("")
 		tt.Advance(time.Second)
 		for _, s := range tt.Texts() {
@@ -81,8 +81,8 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 			}
 		}
 		tt.Advance(time.Second)
-		if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "" {
-			t.Errorf("clicking +N: got x=%q sub=%q, want routes and the list", u.cellX().Peek(), u.cellSub().Peek())
+		if u.page.Peek() != "routes" || u.cellSub().Peek() != "" {
+			t.Errorf("clicking +N: got page=%q sub=%q, want routes and the list", u.page.Peek(), u.cellSub().Peek())
 		}
 	})
 
@@ -117,8 +117,8 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 
 		tt.Click(lastLabel)
 		tt.Advance(time.Second)
-		if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "custom-14" {
-			t.Errorf("clicking scrolled map card: got x=%q sub=%q, want routes/custom-14", u.cellX().Peek(), u.cellSub().Peek())
+		if u.page.Peek() != "routes" || u.cellSub().Peek() != "custom-14" {
+			t.Errorf("clicking scrolled map card: got page=%q sub=%q, want routes/custom-14", u.page.Peek(), u.cellSub().Peek())
 		}
 	})
 

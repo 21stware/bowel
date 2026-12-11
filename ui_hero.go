@@ -750,31 +750,37 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 	// delay leading; the buttons are the open hero's, a press away.
 	cramped := h > 0 && h < 200
 	top := map[bool]float32{false: 14, true: 8}[tight]
-	ui.DynamicOn(func() heroExitLook {
-		n := now.Get()
-		fit := room
-		if n.ok && p.pick != "" && room > 10 {
-			fit -= 10 // the far padding of the box or block round the name
-		}
-		size, _ := heroSize(n.headline, fit, n.ok, heroBig, heroSmall)
-		if n.ok && h > 0 && h < 340 {
-			size, _ = heroSize(n.headline, fit, n.ok, heroShort, heroLeast)
-		}
-		if cramped && n.ok {
-			size, _ = heroSize(n.headline, fit, n.ok, 28, heroLeast)
-		}
-		return heroExitLook{n.ok, n.flag, size, n.switching}
-	}, func(l heroExitLook) {
-		u.share(exitMatch{"default"}, "exit", func() ui.Element {
-			text := func(block bool) ui.Element { return heroExitText(p, now, l.size, l.switching, block) }
-			ex := u.heroEx(ui.Untrack(now.Get))
-			if l.ok && p.pick != "" {
-				return ui.Row().Style(style.Margin(top-4, 0, -4, -10)).Children(func() { heroBlock(p, ex, l.size, text) })
-			}
-			if l.ok {
-				return flagged(p, ex, l.size, func() { text(false).Style(style.Shrink(1), style.MinWidth(0)) }).Style(style.Margin(top, 0, 0, 0))
-			}
-			return text(false).Style(style.Margin(top, 0, 0, 0))
+	// Keep the shared-element container stable across font-size / switching
+	// changes so resizing or delay updates do not launch spurious flights.
+	u.share(exitMatch{"default"}, "exit", func() ui.Element {
+		return ui.Row().Style(style.Margin(top, 0, 0, 0), style.MinWidth(0)).Children(func() {
+			ui.DynamicOn(func() heroExitLook {
+				n := now.Get()
+				fit := room
+				if n.ok && p.pick != "" && room > 10 {
+					fit -= 10 // the far padding of the box or block round the name
+				}
+				size, _ := heroSize(n.headline, fit, n.ok, heroBig, heroSmall)
+				if n.ok && h > 0 && h < 340 {
+					size, _ = heroSize(n.headline, fit, n.ok, heroShort, heroLeast)
+				}
+				if cramped && n.ok {
+					size, _ = heroSize(n.headline, fit, n.ok, 28, heroLeast)
+				}
+				return heroExitLook{n.ok, n.flag, size, n.switching}
+			}, func(l heroExitLook) {
+				text := func(block bool) ui.Element { return heroExitText(p, now, l.size, l.switching, block) }
+				ex := u.heroEx(ui.Untrack(now.Get))
+				if l.ok && p.pick != "" {
+					ui.Row().Style(style.Margin(-4, 0, -4, -10), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() { heroBlock(p, ex, l.size, text) })
+					return
+				}
+				if l.ok {
+					flagged(p, ex, l.size, func() { text(false).Style(style.Shrink(1), style.MinWidth(0)) }).Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))
+					return
+				}
+				text(false).Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))
+			})
 		})
 	})
 

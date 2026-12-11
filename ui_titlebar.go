@@ -21,6 +21,7 @@ var pages = []struct{ id, zh, en string }{
 	{"home", "代理", "Proxy"},
 	{"activity", "活动", "Activity"},
 	{"providers", "提供商", "Provider"},
+	{"routes", "路由组", "Routes"},
 }
 
 // titleBar: the window's controls, the tabs, what needs attention, and the

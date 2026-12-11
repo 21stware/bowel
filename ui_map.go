@@ -1038,7 +1038,7 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 						return .4
 					})).
 					Tooltip(func() string { return arc(rid).node.Display }).
-					OnClick(func() { u.home.open("routes", rid) })
+					OnClick(func() { u.openRoutes(rid, "") })
 				els := &mapCardEls{card: b}
 				cards[rid] = els
 				ui.OnCleanup(func() { delete(cards, rid) })

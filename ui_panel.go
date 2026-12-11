@@ -377,8 +377,8 @@ func (u *UI) panelNodeList(p *pal) {
 		ui.Text(func() string { return fmt.Sprintf(i18n.T("%d 个", "%d"), len(u.snap.Get().Nodes)) }).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute))
 	}).OnClick(func() {
 		u.panelShow(func() {
-			u.page.Set("home")
-			u.home.open("routes", u.snap.Peek().route("default").ID)
+			u.openRoutes(u.snap.Peek().route("default").ID, "")
+			u.cellTab().Set("")
 		})
 	})
 }

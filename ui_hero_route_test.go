@@ -161,12 +161,12 @@ func TestFixOpensTheGroup(t *testing.T) {
 	u.page.Set("home")
 	u.editSnap(func(s *Snapshot) { s.Settings.HeroRoute = "ai" })
 	u.issueAction("fix:ai")
-	if u.home.x.Peek() != "routes" || u.home.sub.Peek() != "ai" {
-		t.Errorf("fix:ai: %q %q", u.home.x.Peek(), u.home.sub.Peek())
+	if u.page.Peek() != "routes" || u.home.sub.Peek() != "ai" {
+		t.Errorf("fix:ai: %q %q", u.page.Peek(), u.home.sub.Peek())
 	}
 	u.issueAction("fix:default")
-	if u.home.x.Peek() != "routes" || u.home.sub.Peek() != routes.Default {
-		t.Errorf("fix:default: %q %q", u.home.x.Peek(), u.home.sub.Peek())
+	if u.page.Peek() != "routes" || u.home.sub.Peek() != routes.Default {
+		t.Errorf("fix:default: %q %q", u.page.Peek(), u.home.sub.Peek())
 	}
 }
 

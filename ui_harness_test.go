@@ -49,6 +49,16 @@ func chooseMore(tt *ui.Tester, path ...string) error {
 	return tt.ChooseMenuItem(path...)
 }
 
+// chooseServiceMore opens 更多 on the open service's header bar and chooses
+// the item at path in its menu.
+func chooseServiceMore(tt *ui.Tester, path ...string) error {
+	if err := tt.Click("服务更多"); err != nil {
+		return err
+	}
+	tt.Frame()
+	return tt.ChooseMenuItem(path...)
+}
+
 // snapUI is a UI over the fixture's snapshot, with no app behind it and
 // none of the home's traffic (fixtureUI's), for a test that makes one part
 // of the window rather than all of it.

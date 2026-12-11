@@ -66,7 +66,8 @@ type UI struct {
 	tickLast Tick
 	tickSame int
 
-	page *ui.Signal[string] // home, activity, providers
+	page  *ui.Signal[string] // home, activity, providers, routes
+	shell string             // last shell drawn in window: main, rail, phone, tv, setup
 	// drop is a backup dropped on the window, waiting for its password.
 	drop dropState
 	// link is a bowel:// link waiting to be confirmed (ui_link.go).
@@ -611,8 +612,23 @@ func (u *UI) view() {
 func (u *UI) window(p *pal) {
 	c := ui.Current()
 	size := c.Size()
+	carryRoutes := func(sh string) {
+		u.shell = sh
+		// Leaving desktop's title bar (which holds the 路由组 tab) for
+		// phone, tablet rail or TV: carry 路由组 over into 代理's routes
+		// expansion so the user stays on their group.
+		if sh != "main" && sh != "setup" && u.page.Peek() == "routes" {
+			u.page.Set("home")
+			u.home.x.Set("routes")
+		}
+	}
+	ui.Watch(func() string { return u.shellIn(size) }, func(sh, _ string) { carryRoutes(sh) })
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
 		ui.DynamicOn(func() string { return u.shellIn(size) }, func(sh string) {
+			u.shell = sh
+			if sh != "main" && sh != "setup" && u.page.Peek() == "routes" {
+				c.Post(func() { carryRoutes(sh) })
+			}
 			if tvRemote.Load() {
 				// A remote's arrows move the focus by where things are, on
 				// the first run's page too, which has no rail to turn it on.
@@ -679,6 +695,16 @@ func (u *UI) shellIn(size ui.Reader[ui.Size]) string {
 	return "main"
 }
 
+// hasRoutesTab reports whether 路由组 is a top-level tab in the window's
+// shell (desktop's title bar). Phones, tablets (rail) and TVs open route
+// groups inside 代理 instead.
+func (u *UI) hasRoutesTab() bool {
+	if u.shell != "" && u.shell != "setup" {
+		return u.shell == "main"
+	}
+	return !onMobile && !onTV && !railTest
+}
+
 // showToasts shows the toasts u.toast adds, as they come.
 func (u *UI) showToasts() {
 	c := ui.Current()
@@ -711,7 +737,13 @@ func (u *UI) shortcuts() {
 	ui.Shortcut(ui.Cmd, ui.Key1, page(func() { u.page.Set("home") }))
 	ui.Shortcut(ui.Cmd, ui.Key2, page(func() { u.page.Set("activity") }))
 	ui.Shortcut(ui.Cmd, ui.Key3, page(func() { u.page.Set("providers") }))
-	ui.Shortcut(ui.Cmd, ui.Key4, page(func() { u.openRoutes("", "") })) // where 路由组 was
+	ui.Shortcut(ui.Cmd, ui.Key4, page(func() {
+		if u.hasRoutesTab() {
+			u.page.Set("routes")
+			return
+		}
+		u.openRoutes("", "")
+	}))
 	ui.Shortcut(ui.Cmd, ui.KeyV, page(func() {
 		if u.page.Peek() == "providers" || c.FocusTakesText() {
 			return
@@ -787,7 +819,7 @@ func (u *UI) tabletBack() {
 func (u *UI) onPage(pg string) bool {
 	cur := u.page.Get()
 	if pg == "home" {
-		return cur != "activity" && cur != "providers" && cur != "settings"
+		return cur != "activity" && cur != "providers" && cur != "routes" && cur != "settings"
 	}
 	return cur == pg
 }
@@ -823,6 +855,7 @@ func (u *UI) mainPages(p *pal, rail bool) {
 			tab("home", func() { u.homePage(p) })
 			tab("activity", func() { u.activityPage(p) })
 			tab("providers", func() { u.providersPage(p) })
+			tab("routes", func() { u.routesPage(p) })
 			// Only Android's, as wide as a tablet: there the settings are a
 			// page of the window (openSettings).
 			ui.Show(func() bool { return u.onPage("settings") }, func() {
@@ -1073,7 +1106,7 @@ var openWeb = openURL
 func (u *UI) browse(url string) { u.do(func() error { return openWeb(url) }) }
 
 // fixRoute opens where a broken group's strategy can be changed: the
-// group, on its strategy, in 代理's routes.
+// group, on its strategy, in 路由组 (or 代理's routes cell on mobile).
 func (u *UI) fixRoute(id string) {
 	u.openRoutes(id, "")
 	u.home.dtab.Set("")
