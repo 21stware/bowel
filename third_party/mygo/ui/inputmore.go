@@ -33,9 +33,11 @@ type inputState struct {
 	// the elements with OnFocusLeave.
 	focusBinds map[any]any
 	leaving    int
-	// leaveWatched and observeWatched say the window's watchers of
+	// leaveWatched and observeText say the window's watchers of
 	// OnFocusLeave and ObserveInput are there: made once, they stay.
-	leaveWatched, observeWatched bool
+	// observeText also sees edits from native text clients.
+	leaveWatched bool
+	observeText  func(nodeID, InputEvent)
 	// keys are the keys held once the view asks (KeysDown); pressers are
 	// the elements told of presses (OnPressOutside, OnPressInside),
 	// observing counts those observing input (ObserveInput).
@@ -327,8 +329,8 @@ func (el Element) ObserveInput(fn func(InputEvent)) Element {
 	st := e.more()
 	st.observing++
 	reactive.OnCleanup(func() { st.observing-- })
-	if !st.observeWatched {
-		st.observeWatched = true
+	if st.observeText == nil {
+		st.observeText = func(id nodeID, in InputEvent) { observeInput(e, id, in, Point{}) }
 		e.watch(e.observeEvent)
 	}
 	return el
@@ -378,6 +380,10 @@ func (e *engine) observeEvent(ev *platform.SurfaceEvent) {
 	default:
 		return
 	}
+	observeInput(e, at, in, p)
+}
+
+func observeInput(e *engine, at nodeID, in InputEvent, p Point) {
 	type observer struct {
 		id  nodeID
 		gen uint32
@@ -607,6 +613,12 @@ type overlayShortcut struct {
 //	ui.Overlay(func() {
 //		ui.Column().Style(panel).OverlayShortcut(0, ui.KeyEscape, func() { open.Set(false) }).Children(content)
 //	})
+//
+// An inert element, which ignores input and is hidden from assistive
+// technology (IgnoreInput and AccessHidden), or one inside it, gets none,
+// nor does an inert popover close on Escape: an overlay an app still
+// draws as it closes leaves the key to the one under it. A tooltip, which
+// ignores input alone, still takes it.
 func (el Element) OverlayShortcut(mods Modifiers, key Key, fn func()) Element {
 	id := el.node()
 	if id == 0 {
@@ -653,7 +665,7 @@ func (e *engine) overlayFor(list []*overlayShortcut, k KeyEvent) *overlayShortcu
 	floor := e.topModal()
 	if k.Key == KeyEscape {
 		for i := len(e.layers) - 1; i > floor; i-- {
-			if e.layers[i].flags&layerEscape != 0 && e.layers[i].dismiss != nil {
+			if e.layers[i].flags&layerEscape != 0 && e.layers[i].dismiss != nil && !e.inertTree(e.layers[i].root) {
 				floor = i
 				break
 			}
@@ -663,7 +675,9 @@ func (e *engine) overlayFor(list []*overlayShortcut, k KeyEvent) *overlayShortcu
 	for i := len(list) - 1; i >= 0; i-- {
 		s := list[i]
 		id := s.el.node()
-		if id == 0 || s.key != k.Key || s.mods != k.Mods || !e.shown(id) {
+		// An inert element, as an overlay still drawn as it closes, leaves
+		// the key to the overlay under it.
+		if id == 0 || s.key != k.Key || s.mods != k.Mods || !e.shown(id) || e.inertTree(id) {
 			continue
 		}
 		if at := e.layerIndex(id); at > bestAt && at >= floor {

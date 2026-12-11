@@ -381,7 +381,7 @@ latest_tag() {
 		tag="$(awk -v prefix="$tag_prefix" '
 			/^"tag_name"/ { sub(/^"tag_name": *"/, ""); sub(/"$/, ""); tag = $0; draft = 0; next }
 			/^"draft"/ { draft = /true$/; next }
-			/^"prerelease"/ { if (!draft && /false$/ && index(tag, prefix) == 1) { print tag; exit } }
+			/^"prerelease"/ { if (!draft && /false$/ && index(tag, prefix) == 1 && substr(tag, length(prefix) + 1) ~ /^[0-9]/) { print tag; exit } }
 		' "$work/fields")"
 		if [ -n "$tag" ]; then
 			echo "$tag"
@@ -500,6 +500,9 @@ macos_uninstall() {
 	fi
 	quit_app
 	rm -rf "$app" || fail "could not remove $app"
+	# The version an update replaced waits beside the bundle until the new
+	# one has started well.
+	rm -rf "$dir/.$bundle.previous" "$dir/.$bundle.previous".* 2>/dev/null || true
 	echo "Uninstalled $app_name. Its settings and data are still in place."
 }
 
@@ -683,7 +686,9 @@ EOF
 # check_gtk fails when the system's library cache has a GTK 4 older than
 # 4.14, the first MyGo runs on, or GTK 3 and no GTK 4: the app would not
 # open, and says so only to a terminal. The version is in the name of the
-# file the library links to: libgtk-4.so.1.1400.2 is GTK 4.14.2. It passes
+# file the library links to, as GTK's build names it: libgtk-4.so.1.1400.2
+# is GTK 4.14.2, and libgtk-4.so.1.1307.0 the development release 4.13.7
+# (its interface age is 0). It passes
 # when it cannot tell, as without ldconfig (NixOS) or a cache (musl), and
 # with no GTK at all: a server, where the app runs without a window.
 check_gtk() {
@@ -705,7 +710,8 @@ check_gtk() {
 		esac
 		minor=$((${gtk%.*} / 100))
 		[ "$minor" -lt 14 ] || return 0
-		fail "$app_name needs GTK 4.14 or later, and this system has GTK 4.$minor.${gtk#*.}: upgrade the system to one with GTK 4.14 or later (such as Ubuntu 24.04, Debian 13 or Fedora 40), then run this again"
+		micro=$((${gtk%.*} % 100 + ${gtk#*.}))
+		fail "$app_name needs GTK 4.14 or later, and this system has GTK 4.$minor.$micro: upgrade the system to one with GTK 4.14 or later (such as Ubuntu 24.04, Debian 13 or Fedora 40), then run this again"
 	done
 	return 0
 }

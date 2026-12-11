@@ -79,6 +79,10 @@ type cstyle struct {
 	// shows, an Image's picture's, which give way to the app's insets on
 	// both sides of an axis as an auto size does (composeStyle).
 	natural bool
+	// themeRadius says the widget's corners are made for a theme Radius
+	// of 6 and follow the theme's (composeStyle): Radius and Corners move
+	// by what the theme's Radius differs from 6, to no less than 0.
+	themeRadius bool
 	// AspectRatio makes the element's height its width divided by it, or
 	// its width its height times it when only the height is known, as
 	// CSS's aspect-ratio: 16.0 / 9 for a video. With neither set, a column
@@ -476,13 +480,30 @@ type styleTable struct {
 	// pairs are merges (merged), compositions (engine.composeStyle) and
 	// diffs (diff) of two ids, by the two: what a thousand rows each make
 	// again. Sweeps empty it, and a change of the theme's spacing
-	// (composedAt) its compositions.
-	pairs      *[256]stylePair
-	composedAt float32
+	// (composedAt) or radius (composedRadius) its compositions.
+	pairs                      *[256]stylePair
+	composedAt, composedRadius float32
+	// rowBase, zstackBase and spacerBase cache the base style IDs of Row,
+	// ZStack and Spacer. Sweeps clear them.
+	rowBase, zstackBase, spacerBase uint32
+	// attrCache caches interned style IDs for short lists of constant
+	// plain/bundle attributes passed to Element.Style. Sweeps clear it.
+	attrCache *[attrCacheSize]attrCacheEntry
 	// scratch are styles attributes are decoded into, taken (take) up to
 	// taken.
 	scratch []*cstyle
 	taken   int
+}
+
+const (
+	attrCacheSize = 256
+	attrCacheMax  = 6
+)
+
+type attrCacheEntry struct {
+	n     uint8
+	id    uint32 // interned style ID + 1 (0 = empty)
+	attrs [attrCacheMax]style.Attr
 }
 
 // A stylePair is an entry of styleTable.pairs: what op made of a and b,
@@ -849,6 +870,10 @@ func (t *styleTable) sweep(held func(keep func(id uint32))) {
 	clear(t.states)
 	t.recent = [4]uint32{}
 	clear(t.pairs[:])
+	t.rowBase, t.zstackBase, t.spacerBase = 0, 0, 0
+	if t.attrCache != nil {
+		clear(t.attrCache[:])
+	}
 	n := 0
 	for slot := range t.list {
 		switch {

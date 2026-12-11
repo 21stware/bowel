@@ -134,30 +134,12 @@ func (s *System) BeginFrame() {
 	s.rooms = 0
 }
 
-// ReleaseIdle drops cached glyphs, masks, and shaped layouts and shrinks both
-// atlases back to their initial sizes when no window is visible (e.g. hidden
-// in the system tray). Every atlas generation increments so any window shown
-// again repaints and re-rasterizes on demand.
-func (s *System) ReleaseIdle() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	clear(s.glyphs)
-	clear(s.runs)
-	clear(s.masks)
-	clear(s.transient)
-	clear(s.recent)
-	clear(s.layouts)
-	s.layoutCount = 0
-	s.forgetLeftOut()
-	s.MaskAtlas.Shrink(firstAtlasSize, firstAtlasSize)
-	s.ColorAtlas.Shrink(1, 1)
-}
-
 // forgetLeftOut forgets what the atlases left out, for a new frame or as they
 // have room.
 func (s *System) forgetLeftOut() {
 	s.full, s.want = [2]bool{}, [2]int{}
 	s.wantSize = [2]image.Point{}
+	s.glyphsOut = false
 	clear(s.outGlyphs)
 	clear(s.outRuns)
 	clear(s.outMasks)
@@ -187,10 +169,30 @@ func (s *System) MaskFull() bool {
 	return s.full[0]
 }
 
+// ReleaseIdle drops cached glyphs, masks, and shaped layouts and shrinks both
+// atlases back to their initial sizes when no window is visible (e.g. hidden
+// in the system tray). Every atlas generation increments so any window shown
+// again repaints and re-rasterizes on demand.
+func (s *System) ReleaseIdle() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	clear(s.glyphs)
+	clear(s.runs)
+	clear(s.masks)
+	clear(s.transient)
+	clear(s.recent)
+	clear(s.layouts)
+	s.layoutCount = 0
+	s.forgetLeftOut()
+	s.MaskAtlas.Shrink(firstAtlasSize, firstAtlasSize)
+	s.ColorAtlas.Shrink(1, 1)
+}
+
 // MakeRoom makes room in the atlases that filled up: it keeps what the
-// frame being painted drew, growing the atlas when that and what the frame
-// still needs take much of it, or when room made for the frame before did
-// not suffice, and forgets everything else. Everything kept moves, so the
+// frame being painted drew, and the glyphs recent frames drew
+// (keptGlyphFrames), growing the atlas when that and what the frame still
+// needs take much of it, or when room made for the frame before did not
+// suffice, and forgets everything else. Everything kept moves, so the
 // frame must be painted again.
 func (s *System) MakeRoom() {
 	s.mu.Lock()
@@ -204,12 +206,14 @@ func (s *System) MakeRoom() {
 	s.forgetLeftOut()
 }
 
-// keptGlyphFrames is how many frames a glyph not drawn since stays in an
-// atlas that fills up, and keptAtlasSide how large the atlas grows to keep
-// such glyphs: 2048 pixels a side, 4 MB of coverage.
+// keptGlyphFrames is how many frames a glyph no frame drew since stays as
+// an atlas makes room, and keptAtlasBytes how large an atlas grows to keep
+// such glyphs: 4 MB, 2048 pixels a side for the mask atlas and 1024 for
+// the color one, as Skia's glyph atlases are at most 2048×2048 of coverage
+// and 8 MB of color.
 const (
 	keptGlyphFrames = 360
-	keptAtlasSide   = 2048
+	keptAtlasBytes  = 4 << 20
 )
 
 func (s *System) makeRoom(color bool, want int, size image.Point, grow bool) {
@@ -233,76 +237,61 @@ func (s *System) makeRoom(color bool, want int, size image.Point, grow bool) {
 			keep = append(keep, e)
 		}
 	}
-	// Glyphs drawn lately stay too when they fit in an atlas of at most
-	// keptAtlasSide: rasterizing a glyph again costs more than its room
-	// (on Android a call into the platform's text stack each), and
-	// scrolling back, or a page shown again, draws them again soon.
-	since, lately := s.frame, uint64(0)
-	if s.frame > keptGlyphFrames {
-		lately = s.frame - keptGlyphFrames
-	}
+	// Glyphs and runs drawn in the last keptGlyphFrames frames stay too when
+	// they fit half an atlas of keptAtlasBytes, or of this one if larger:
+	// rasterizing a glyph again costs more than its room (on Android a call
+	// into the platform's text stack each), and text scrolled back to, or a
+	// page shown again, draws them again soon. Else those of this frame stay.
+	since := s.frame - min(s.frame, keptGlyphFrames)
 	recent := need
+	for _, e := range keep {
+		recent += (int(e.W) + 1) * (int(e.H) + 1)
+	}
 	for _, e := range s.glyphs {
-		if e.OK && e.inColor() == color && e.used >= lately {
+		if e.OK && e.inColor() == color && e.used >= since {
 			recent += (int(e.W) + 1) * (int(e.H) + 1)
 		}
 	}
 	for _, e := range s.runs {
-		if e.inColor() == color && e.used >= lately {
+		if e.inColor() == color && e.used >= since {
 			recent += (int(e.W) + 1) * (int(e.H) + 1)
 		}
 	}
-	if recent*2 <= max(keptAtlasSide*keptAtlasSide, a.W*a.H) {
-		since = lately
+	if recent*2 > max(keptAtlasBytes/a.BPP, a.W*a.H) {
+		since = s.frame
 	}
-	var masks []*atlasEntry
-	masks, keep = keep, nil
-	collect := func(since uint64) ([]*atlasEntry, []image.Rectangle, int) {
-		keep := append([]*atlasEntry(nil), masks...)
-		for _, e := range s.glyphs {
-			if e.OK && e.inColor() == color && e.used >= since {
-				keep = append(keep, e)
-			}
+	for k, e := range s.glyphs {
+		if !e.OK || e.inColor() != color {
+			continue // blank glyphs take no room
 		}
-		for _, e := range s.runs {
-			if e.inColor() == color && e.used >= since {
-				keep = append(keep, e)
-			}
+		if e.used < since {
+			delete(s.glyphs, k)
+			continue
 		}
-		rects := make([]image.Rectangle, len(keep))
-		n := need
-		for i, e := range keep {
-			rects[i] = image.Rect(int(e.X), int(e.Y), int(e.X)+int(e.W), int(e.Y)+int(e.H))
-			n += (int(e.W) + 1) * (int(e.H) + 1)
-		}
-		return keep, rects, n
+		keep = append(keep, e)
 	}
-	keep, rects, all := collect(since)
+	for k, e := range s.runs {
+		if e.inColor() != color {
+			continue
+		}
+		if e.used < since {
+			delete(s.runs, k)
+			continue
+		}
+		keep = append(keep, e)
+	}
+	rects := make([]image.Rectangle, len(keep))
+	for i, e := range keep {
+		rects[i] = image.Rect(int(e.X), int(e.Y), int(e.X)+int(e.W), int(e.Y)+int(e.H))
+		need += (int(e.W) + 1) * (int(e.H) + 1)
+	}
 	// Shelves waste room: keep the atlas at most half full.
 	if grow {
 		a.Grow()
 	}
-	for (all*2 > a.W*a.H || size.X > a.W || size.Y > a.H) && a.Grow() {
+	for (need*2 > a.W*a.H || size.X > a.W || size.Y > a.H) && a.Grow() {
 	}
 	pos, ok := a.Repack(rects)
-	if !ok && since != s.frame {
-		// Too many to repack: those of this frame alone, as before.
-		since = s.frame
-		keep, rects, _ = collect(since)
-		pos, ok = a.Repack(rects)
-	}
-	if ok {
-		for k, e := range s.glyphs {
-			if e.OK && e.inColor() == color && e.used < since {
-				delete(s.glyphs, k)
-			}
-		}
-		for k, e := range s.runs {
-			if e.inColor() == color && e.used < since {
-				delete(s.runs, k)
-			}
-		}
-	}
 	if !ok {
 		a.Reset()
 		for k, e := range s.glyphs {
@@ -528,6 +517,7 @@ func (s *System) Origin(f *Font, scale, x float32, opaque bool) float32 {
 // place returns where the system's text stack draws a glyph of f whose pen
 // is at x: at position q of the n within a pixel, carry pixels right of
 // the pixel x is in.
+//
 //go:noinline
 func (s *System) place(f *Font, scale float32, subpixel bool, x float32) (q, n int, carry float32) {
 	return s.placeScaled(f, uint32(scale*256+0.5), scale, subpixel, x)
@@ -665,7 +655,18 @@ func (s *System) TextParams() scene.TextParams {
 	return p
 }
 
-// alloc finds lasting room in an atlas, or records that it is full.
+// GlyphsLeftOut reports whether the coverage atlas left out glyphs of text
+// during the frame being painted, rather than masks alone: the mask of a
+// path the atlas has no room for can draw on the CPU instead, but a glyph
+// shows nothing, its advance kept, until the atlas has room for it.
+func (s *System) GlyphsLeftOut() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.glyphsOut
+}
+
+// alloc finds lasting room in an atlas for a glyph, or a run of them, or
+// records that it is full.
 func (s *System) alloc(color bool, w, h int) (int, int, bool) {
 	a := s.MaskAtlas
 	if color {
@@ -692,6 +693,7 @@ func (s *System) alloc(color bool, w, h int) (int, int, bool) {
 		return x, y, true
 	}
 	s.leftOut(color, w, h)
+	s.glyphsOut = s.glyphsOut || !color
 	return 0, 0, false
 }
 

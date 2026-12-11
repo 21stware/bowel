@@ -39,6 +39,7 @@
     },
     "extractNativeLibs": true,
     "v1Signing": true,
+    "hideSplashIcon": true,
     "tvBanner": "assets/android/tv_banner.xml",
     "appLinks": [
       "bowel.dev/s"

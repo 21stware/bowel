@@ -44,6 +44,7 @@ const (
 	OffShrink              uintptr = 96
 	OffYieldGrow           uintptr = 100
 	OffNatural             uintptr = 101
+	OffThemeRadius         uintptr = 102
 	OffAspectRatio         uintptr = 104
 	OffAlign               uintptr = 108
 	OffJustify             uintptr = 109
@@ -193,6 +194,7 @@ var Units = [NUnits]Unit{
 	{96, 4, UnitBytes},
 	{100, 1, UnitBytes},
 	{101, 1, UnitBytes},
+	{102, 1, UnitBytes},
 	{104, 4, UnitBytes},
 	{108, 1, UnitBytes},
 	{109, 1, UnitBytes},

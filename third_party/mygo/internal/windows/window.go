@@ -115,7 +115,12 @@ type window struct {
 	// hidden, which hides its web views too: WebView2 shows their pages
 	// in windows of its own, which hiding the host alone leaves on the
 	// desktop.
-	webViews         []*window
+	webViews []*window
+	// foreign is a web view of content the app gives (EmbedView, typically
+	// an IDXGISwapChain1): it has no page, content is the COM object shown
+	// in webVis, and placement scales it to the element.
+	foreign          bool
+	content          uintptr
 	host             *window
 	comp, comp3, uia uintptr
 	clipVis, webVis  uintptr
@@ -178,6 +183,11 @@ type window struct {
 	// WM_MOUSEACTIVATE ate on a WebView2 page window, held until the
 	// release arrives so it does not land in the page as an orphan mouseup.
 	atePageUp uint32
+
+	// parked tells that Suspend made the controller invisible, as
+	// TrySuspend needs, while the window (or the host of a web view) is
+	// hidden: until it shows, Resume, or the suspension failed.
+	parked bool
 
 	// flyoutLeft tells that the activation left the window's focusable
 	// flyout for another app's window, which draws the window inactive
@@ -734,6 +744,11 @@ func (w *window) message(m uint32, wp, lp uintptr) (uintptr, bool) {
 	case wmShowWindow:
 		was := w.state == sizeMinimized || w.hidden
 		w.hidden = wp == 0
+		// Showing the window shows the pages that Suspend parked, which
+		// WebView2 resumes as their controllers become visible again.
+		if !w.hidden {
+			w.unpark()
+		}
 		now := w.state == sizeMinimized || w.hidden
 		if s := w.surface; s != nil && was != now {
 			ev := platform.SurfaceEvent{Kind: platform.SurfaceShown}
@@ -743,6 +758,9 @@ func (w *window) message(m uint32, wp, lp uintptr) (uintptr, bool) {
 			s.send(ev)
 		}
 		for _, v := range w.webViews {
+			if !w.hidden {
+				v.parked = false
+			}
 			v.placeEmbedded()
 		}
 		if inputRegionShown != nil {
@@ -1100,8 +1118,8 @@ func (w *window) plainCaption() {
 // Windows 10 has no snap layouts, and over a window that keeps any of its top
 // it draws its whole title bar, above the page and the controls.
 //
-// A frameless window on Windows 10 takes the visible pixel of its borders
-// too (frameBorder), and keeps only the invisible ones.
+// On Windows 10 the window takes the visible pixel of its borders too
+// (frameBorder), and keeps only the invisible ones.
 func (w *window) frameCalcSize(wp, lp uintptr) uintptr {
 	params := (*ncCalcSizeParams)(native(lp))
 	if w.IsMaximized() {
@@ -1134,18 +1152,19 @@ func (w *window) frameCalcSize(wp, lp uintptr) uintptr {
 }
 
 // frameBorder returns how many pixels of the left, right and bottom
-// borders that DefWindowProc keeps a resizable frameless window are its
-// client area's on Windows 10: the innermost, which DWM draws as the
-// visible line around windows, inside the invisible ones that resize them.
-// Windows 10 draws that line in the non-client area only, white or of the
-// accent color, and it showed as a white frame around the content,
-// whatever its color (#916). Over the client area, the content covers it:
-// the window shows the content to its edges, and DWM's shadow around it.
-// The line is a pixel at any scale. Windows 11 draws a border of its own
-// color around the rounded corners, which is left as it is, and windows
-// with a hidden title bar keep the line of other apps' windows.
+// borders that DefWindowProc keeps a resizable window without a caption
+// (frameless, or with a hidden title bar) are its client area's on Windows
+// 10: the innermost, which DWM draws as the visible line around windows,
+// inside the invisible ones that resize them. Windows 10 draws that line in
+// the non-client area only, white or of the accent color while the window
+// is active, and it showed as a white frame around the content, whatever
+// its color (#916, and along three sides of a hidden title bar, #3197).
+// Over the client area, the content covers it: the window shows the
+// content to its edges, and DWM's shadow around it. The line is a pixel at
+// any scale. Windows 11 draws a border of its own color around the rounded
+// corners, which is left as it is.
 func (w *window) frameBorder() int32 {
-	if !w.frameless || w.opts.Flyout != nil || windows11() || !w.hasStyle(wsThickFrame) {
+	if !w.captionless() || w.opts.Flyout != nil || windows11() || !w.hasStyle(wsThickFrame) {
 		return 0
 	}
 	return 1
@@ -1405,8 +1424,7 @@ func (w *window) Show() {
 		return
 	}
 	if w.surface != nil && w.surface.cloaked && w.surface.drawn && !w.IsVisible() {
-		w.surface.uncloak()
-		defer w.surface.fillUnder()
+		defer w.surface.showDrawn()()
 	}
 	if w.showMaximized {
 		w.showMaximized = false
@@ -1419,8 +1437,7 @@ func (w *window) Show() {
 
 func (w *window) ShowInactive() {
 	if w.surface != nil && w.surface.cloaked && w.surface.drawn && !w.IsVisible() {
-		w.surface.uncloak()
-		defer w.surface.fillUnder()
+		defer w.surface.showDrawn()()
 	}
 	if w.showMaximized {
 		w.showMaximized = false
@@ -1699,7 +1716,7 @@ func (w *window) updateLayered() {
 // SetHasShadow casts DWM's shadow around a window without a caption, or
 // none, by extending its frame a pixel into the client area: a window
 // whose client area is all of it, with no borders, has no shadow
-// otherwise. A resizable frameless window on Windows 10 keeps borders,
+// otherwise. A resizable one on Windows 10 keeps borders,
 // invisible ones (frameBorder), which DWM casts the shadow around: it is
 // left unextended, as Windows 10 draws the frame extended as a white line
 // along the top of the client area.

@@ -231,11 +231,16 @@ func TestInstallScript(t *testing.T) {
 	// It warns when the library cache has no WebKitGTK, and only then.
 	libc := "\tlibc.so.6 (libc6,x86-64, OS ABI: Linux 3.2.0) => /lib/x86_64-linux-gnu/libc.so.6\n"
 	// gtk is the cache's line for a GTK 4 of version, its library linked
-	// as the distributions link it: libgtk-4.so.1 to libgtk-4.so.1.1400.2
-	// for 4.14.2.
+	// as the distributions link it and named as GTK's build names it:
+	// libgtk-4.so.1 to libgtk-4.so.1.1400.2 for 4.14.2, and, as the
+	// interface age of a development release (odd minor) is 0, to
+	// libgtk-4.so.1.1307.0 for 4.13.7.
 	libDir := t.TempDir()
 	gtk := func(minor, micro int) string {
 		file := fmt.Sprintf("libgtk-4.so.1.%d.%d", minor*100, micro)
+		if minor%2 == 1 {
+			file = fmt.Sprintf("libgtk-4.so.1.%d.0", minor*100+micro)
+		}
 		os.WriteFile(filepath.Join(libDir, file), nil, 0o644)
 		link := filepath.Join(libDir, fmt.Sprintf("v%d.%d", minor, micro), "libgtk-4.so.1")
 		os.MkdirAll(filepath.Dir(link), 0o755)
@@ -427,7 +432,7 @@ cat "$file"
 	if out, err := exec.Command("sh", script).CombinedOutput(); err == nil || !strings.Contains(string(out), "no release of My App is published") {
 		t.Errorf("without a release, install.sh printed %v:\n%s", err, out)
 	}
-	page(rel("cli-v2.0.0", false, false), rel("desktop-v1.2.0", true, false), rel("desktop-v1.2.0-beta.1", false, true),
+	page(rel("cli-v2.0.0", false, false), rel("desktop-v-cli-2.0.0", false, false), rel("desktop-v1.2.0", true, false), rel("desktop-v1.2.0-beta.1", false, true),
 		rel("desktop-v1.1.0", false, false), rel("desktop-v1.0.0", false, false))
 	out, err := exec.Command("sh", script).CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "Downloading My App 1.1.0") {
@@ -594,11 +599,18 @@ func TestInstallScriptMacOS(t *testing.T) {
 	settings := filepath.Join(home, "Library", "Application Support", c.Identifier, "settings.json")
 	os.MkdirAll(filepath.Dir(settings), 0o755)
 	os.WriteFile(settings, []byte("{}"), 0o644)
+	// as an update left it before its first start, and one moved aside
+	previous := filepath.Join(filepath.Dir(app), "."+filepath.Base(app)+".previous")
+	os.MkdirAll(filepath.Join(previous, filepath.Base(app), "Contents"), 0o755)
+	os.MkdirAll(previous+".old-1", 0o755)
 	if out, err := run("--uninstall"); err != nil || !strings.Contains(out, "Uninstalled My App. Its settings and data are still in place.") {
 		t.Errorf("install.sh --uninstall: %v\n%s", err, out)
 	}
 	if _, err := os.Stat(app); err == nil {
 		t.Error("the app is still there")
+	}
+	if left, _ := filepath.Glob(previous + "*"); len(left) > 0 {
+		t.Errorf("the previous version is still there: %q", left)
 	}
 	if _, err := os.Stat(settings); err != nil {
 		t.Error(err)
