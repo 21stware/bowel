@@ -118,7 +118,7 @@ func (u *UI) wayLine(p *pal) {
 				type look struct{ chosen, on, busy bool }
 				b.Children(func() {
 					ui.DynamicOn(func() look { return look{chosen(), tk().On, u.pending("entry:" + id)} }, func(l look) {
-						col := p.faint
+						col := offWord(p)
 						switch {
 						case l.chosen && l.on:
 							col = p.ink
@@ -127,7 +127,7 @@ func (u *UI) wayLine(p *pal) {
 						}
 						word := []style.Attr{style.FontSize(20), style.FontWeight(600), style.TextColor(col), style.NoWrap(true)}
 						if !l.chosen {
-							word = append(word, style.GroupHover(style.TextColor(p.mute)))
+							word = append(word, style.GroupHover(style.TextColor(p.ink2)))
 						}
 						// The word flies to its card's title when the cell opens.
 						u.share(entryMatch{id}, "entry:"+id, func() ui.Element {

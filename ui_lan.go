@@ -31,7 +31,7 @@ func (u *UI) sideSwitch[L, B bool | func() bool, D s.Color | func() s.Color, T s
 	ui.Row().Key(id).Style(s.Gap(12), s.Padding(4, 0), s.Align(s.Center)).Children(func() {
 		ui.Row().Style(s.Wrap(true), s.Justify(s.Start), s.GapX(12), s.GapY(2), s.Align(s.Baseline), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Children(func() {
 			ui.DynamicOn(func() at { return at{litOf(), busyOf(), dotOf(), textOf()} }, func(st at) {
-				col := p.faint
+				col := offWord(p)
 				if st.lit {
 					col = p.ink
 				}
@@ -52,6 +52,10 @@ func (u *UI) sideSwitch[L, B bool | func() bool, D s.Color | func() s.Color, T s
 		ui.Row().Style(s.NoShrink(true)).Children(sw)
 	})
 }
+
+// offWord is the color of a row's word while it is off: lighter than a
+// lit one's, yet still read as text, 4.8:1 from the board in every skin.
+func offWord(p *pal) s.Color { return toContrast(p.ink, p.paper, 4.8) }
 
 func lanWord() string     { return i18n.T("局域网", "LAN") }
 func gatewayWord() string { return i18n.T("网关", "Gateway") }
