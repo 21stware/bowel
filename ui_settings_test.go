@@ -266,6 +266,25 @@ func TestSettingsWindow(t *testing.T) {
 	}
 }
 
+// TestSettingsWindowUsesSkinFont checks that the default skin supplies
+// the settings window's font in both appearances (#476).
+func TestSettingsWindowUsesSkinFont(t *testing.T) {
+	for _, dark := range []bool{false, true} {
+		u := snapUI()
+		var c *ui.Context
+		tt := ui.NewTesterWith(func() {
+			c = ui.Current()
+			u.settingsView()
+		}, 760, 660, ui.TesterOptions{Dark: dark})
+		tt.Advance(time.Second)
+		want := skinByID(u.shownSettings().Skin).pal(dark).font
+		if got := ui.Untrack(func() string { return c.Theme().Font }); got != want {
+			t.Errorf("dark %v: settings font %q, want skin font %q", dark, got, want)
+		}
+		noUntracked(t, tt)
+	}
+}
+
 // TestSettingsSections: every section says what it is about and has its
 // options, in both languages.
 func TestSettingsSections(t *testing.T) {
@@ -307,7 +326,7 @@ func TestSettingsSections(t *testing.T) {
 			}
 		}
 	}
-	// The dashboards can use the controller Bowel owns on TCP.
+	// The dashboards' controller cannot be set while Moho's own is on TCP.
 	i18n.Set("zh")
 	u := snapUI()
 	u.editSnap(func(s *Snapshot) { s.ControllerTCP = "127.0.0.1:53111" })
@@ -317,7 +336,7 @@ func TestSettingsSections(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if f, ok := tt.AccessByRole(ui.RoleTextField, "地址"); !ok || f.Disabled {
+	if f, ok := tt.AccessByRole(ui.RoleTextField, "地址"); !ok || !f.Disabled {
 		t.Errorf("controller address field: %+v %v", f, ok)
 	}
 }

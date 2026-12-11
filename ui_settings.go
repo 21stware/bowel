@@ -322,9 +322,8 @@ func (u *UI) settingsView() {
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
 		p := windowPal(palette())
-		// The window keeps the system's face, as the Mac's own settings do,
-		// unless the skin has a face of its own.
-		settingsTheme(p.font != sans)
+		// Use the current skin's font, as in the main window.
+		settingsTheme(true)
 		c.Root().Style(style.CaretColor(p.ink))
 		ui.DynamicOn(onPhone, func(phone bool) {
 			if phone {
