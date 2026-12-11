@@ -120,8 +120,14 @@ source below."
 fi
 mkdir -p "$DEST"
 
+if [ "$OS-$ARCH" = windows-amd64 ]; then
+  # The default amd64 build needs AVX2 (x86-64-v3): on older PCs the core
+  # never starts and Bowel shows no core at all. v1
+  # runs on any amd64 CPU, as on Intel Macs below.
+  MIHOMO_VARIANT="${MIHOMO_VARIANT-v1}"
+fi
 if [ "$OS" = windows ]; then
-  ASSET="mihomo-$OS-$ARCH-$VERSION.zip"; BIN="mihomo.exe"
+  ASSET="mihomo-$OS-$ARCH${MIHOMO_VARIANT:+-$MIHOMO_VARIANT}-$VERSION.zip"; BIN="mihomo.exe"
 else
   # MIHOMO_VARIANT picks a build for older CPUs: the Docker image takes
   # amd64's "v1", which runs on the Atoms and Celerons of many NAS boxes,
