@@ -46,8 +46,6 @@ type phoneUI struct {
 	router *ui.Router
 	// heroPick: the sheet choosing the group whose exit the home shows.
 	heroPick *ui.Signal[bool]
-	// modePick: the sheet choosing the mode (phoneModeChip).
-	modePick *ui.Signal[bool]
 	// addRule: the sheet asking which group a rule from the home goes to
 	// (phoneAddRuleSheet).
 	addRule *ui.Signal[bool]
@@ -83,7 +81,6 @@ func newPhoneUI() phoneUI {
 		// predictive back, iOS's navigation push.
 		router:        ui.NewRouter("/"),
 		heroPick:      ui.NewSignal(false),
-		modePick:      ui.NewSignal(false),
 		addRule:       ui.NewSignal(false),
 		nodePickOpen:  ui.NewSignal(false),
 		nodePickGroup: ui.NewSignal(""),
