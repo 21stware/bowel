@@ -65,6 +65,21 @@ func TestTVHomeFitsTwoGroupRows(t *testing.T) {
 			t.Errorf("group %s at %v: not whole on the first screen", g.Name, r)
 		}
 	}
+	// Beside the card, the traffic keeps its legend: which color is which
+	// group, whole inside its card.
+	traffic, ok := find(func(a ui.AccessInfo) bool { return a.Name == "活动" && a.Bounds.H > 100 })
+	if !ok {
+		t.Fatalf("no traffic card: %q", tt.Texts())
+	}
+	for _, g := range u.phoneGroupsShown() {
+		if g.Reject || g.Name == panelModeWord("direct") || g.Name == modeWord("direct") {
+			continue // refused traffic has no color; 直连's word is also a mode's
+		}
+		r, ok := tt.Find(g.Name)
+		if !ok || r.X < traffic.X || r.Y < traffic.Y || r.X+r.W > traffic.X+traffic.W || r.Y+r.H > traffic.Y+traffic.H {
+			t.Errorf("legend %s at %v, not whole in the traffic card at %v", g.Name, r, traffic)
+		}
+	}
 }
 
 // TestTVShellPages: a TV draws its own window, page by page: the pages

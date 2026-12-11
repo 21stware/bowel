@@ -706,12 +706,11 @@ func (u *UI) tvModeSays(p *pal) {
 }
 
 // tvTraffic is the last minute's traffic, as under the desktop's map: the
-// speed in the display type, and each second's download stacked by route
-// in the routes' colors; the groups' cards under it say which is which.
-// OK opens 活动.
+// speed in the display type, each second's download stacked by route in
+// the routes' colors, and which color is which. OK opens 活动.
 func (u *UI) tvTraffic(p *pal) {
 	t := u.tick.Get
-	b := tvCard("tv-numbers", p, i18n.T("活动", "Activity")).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Padding(14, 20), style.Gap(8)).
+	b := tvCard("tv-numbers", p, i18n.T("活动", "Activity")).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Padding(12, 20), style.Gap(6)).
 		OnClick(func() { u.page.Set("activity") })
 	u.tvRefocus(b, "tv-numbers")
 	b.Children(func() {
@@ -725,15 +724,36 @@ func (u *UI) tvTraffic(p *pal) {
 				ui.Text(func() string { _, unit := splitRate(t().Up); return unit }).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true))
 			})
 		})
-		u.trafficBars(p, 60).Style(style.Grow(1), style.MinHeight(24))
+		u.trafficBars(p, 60).Style(style.Grow(1), style.MinHeight(18))
 		ui.Row().Style(style.Gap(10)).Children(func() {
 			ui.Text(func() string {
 				return fmt.Sprintf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t().TodayDown), fmtBytes(t().MonthDown))
 			}).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true), style.Grow(1))
 			ui.Text(i18n.T("颜色 = 路由", "Color = route")).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true))
 		})
+		// Which color is which: the groups that carry traffic, as the map's
+		// legend.
+		ui.Row().Style(style.Wrap(true), style.GapX(16), style.GapY(6)).Children(func() {
+			ui.For(func() []tvLegend {
+				var out []tvLegend
+				for _, r := range u.phoneGroupsShown() {
+					if !r.Reject {
+						out = append(out, tvLegend{r.ID, r.Name})
+					}
+				}
+				return out
+			}, func(l tvLegend) string { return l.id }, func(l tvLegend) {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+					ui.Box().Style(style.Width(12), style.Height(3), style.Radius(1), style.Background(p.routeColor(l.id)), style.NoShrink(true))
+					ui.Text(l.name).Style(style.FontSize(tvSmall-1), tvInk(p, p.ink2), style.NoWrap(true))
+				})
+			})
+		})
 	})
 }
+
+// tvLegend is a group in the traffic's legend.
+type tvLegend struct{ id, name string }
 
 // tvGroupsPerRow is how many group cards a row holds.
 const tvGroupsPerRow = 4
