@@ -665,8 +665,11 @@ func fetch(ctx context.Context, client *http.Client, u string) (fetched, error) 
 	if err != nil {
 		return fetched{}, withoutLink(err)
 	}
-	// Providers answer Clash Meta clients with a Clash profile.
-	req.Header.Set("User-Agent", "clash.meta/moho")
+	// Providers answer Clash Meta clients with a Clash profile, and some
+	// answer one without a version, or below 1.19, with a single node that
+	// says to upgrade (#519). The version is the core bowel ships
+	// (scripts/fetch-core.sh), as the core itself would send it.
+	req.Header.Set("User-Agent", "clash.meta/v1.19.34")
 	resp, err := client.Do(req)
 	if err != nil {
 		return fetched{}, fmt.Errorf(i18n.T("下载订阅失败: %w", "Downloading the subscription failed: %w"), withoutLink(err))
