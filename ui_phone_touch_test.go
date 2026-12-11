@@ -54,7 +54,9 @@ func TestPhoneTouchTargets(t *testing.T) {
 	tt.SetInsets(32, 0, 16, 0)
 	phoneSettle(tt)
 	phoneShots(t, tt, "phone-home")
-	fingerTall(t, tt, "mode chip", "模式 · "+panelModeWord(u.snap.Peek().Mode))
+	for _, m := range []string{"rule", "global", "direct"} {
+		fingerTall(t, tt, "mode "+m, panelModeName(m))
+	}
 	if items := ui.Untrack(u.stateItems); len(items) > 0 {
 		label := items[0].short
 		if len(items) > 1 {

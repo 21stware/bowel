@@ -9,7 +9,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/devnet"
+	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/routes"
+	"github.com/oboo/moho/internal/settings"
 )
 
 // phoneFixture is the window at a phone's width, 390×800 under a status
@@ -65,6 +67,41 @@ func TestPhoneDevNetsIdle(t *testing.T) {
 	}
 	if !tt.HasText("7 组") {
 		t.Errorf("board with a connection doesn't count 开发者网络: %q", tt.Texts())
+	}
+}
+
+// TestPhoneShortBoardKeepsAGroup: on a short phone (390×680), on Android
+// and in a phone-wide window on a computer, 分组策略 still shows a line of
+// a group under its head, and the mode row and 接管 are still on screen.
+func TestPhoneShortBoardKeepsAGroup(t *testing.T) {
+	for _, mobile := range []bool{true, false} {
+		t.Run(fmt.Sprintf("mobile=%v", mobile), func(t *testing.T) {
+			was := onMobile
+			onMobile = mobile
+			defer func() { onMobile = was }()
+			u := fixtureUI()
+			tt := ui.NewTester(u.view, 390, 680)
+			defer tt.Close()
+			tt.SetInsets(32, 0, 16, 0)
+			phoneSettle(tt)
+			phoneShots(t, tt, fmt.Sprintf("phone-home-680-mobile-%v", mobile))
+			routes, _ := tt.Find(phoneCellName("routes"))
+			// The first line: 开发者网络 while something is connected, as
+			// in the fixture, else the first group.
+			first := u.phoneGroupsShown()[0].Name
+			if ui.Untrack(func() bool { return u.tick.Get().Active > 0 && u.devNetsShown() }) {
+				first = "开发者网络"
+			}
+			if g, ok := tt.Find(first); !ok || g.Y < routes.Y || g.Y+g.H > routes.Y+routes.H {
+				t.Errorf("no group line in 分组策略 %v: %q at %v %v; %q", routes, first, g, ok, tt.Texts())
+			}
+			bottom := float32(680 - 16 - phoneTabBarH)
+			for _, s := range []string{panelModeName("rule"), "接管"} {
+				if r, ok := tt.Find(s); !ok || r.Y+r.H > bottom+.5 {
+					t.Errorf("%q off the first screen: %v %v", s, r, ok)
+				}
+			}
+		})
 	}
 }
 
@@ -133,16 +170,30 @@ func TestPhoneTakeoverTunError(t *testing.T) {
 }
 
 // TestPhoneBoardLayout: with no cell open the board is one screen, the map
-// at least phoneMapMin and the controls at the bottom; with one open, it
-// takes what the strips leave, each strip a line.
+// at least phoneMapMin and the controls at the bottom; on a short board
+// (390×680) 分组策略 keeps a line and the map gives way below phoneMapMin
+// (118 on a phone, 82 in a phone-wide window on a computer); with one open,
+// it takes what the strips leave, each strip a line.
 func TestPhoneBoardLayout(t *testing.T) {
 	const w, h = 390, 800 - 32 - phoneTabBarH
+	for _, mobile := range []bool{true, false} {
+		was := onMobile
+		onMobile = mobile
+		const short = 680 - 32 - 16 - phoneTabBarH
+		b := phoneBoardN(w, short, "", 7)
+		m, r := b["map"], b["routes"]
+		want := map[bool]float32{true: 118, false: 82}[mobile]
+		if r.H < phoneRoutesH(1, 0) || m.H != want || m.H+1+r.H+1+100+1+b["hero"].H != short {
+			t.Errorf("mobile=%v at 680: the map %v (want %v), 分组策略 %v (want at least a line, %v)", mobile, m.H, want, r.H, phoneRoutesH(1, 0))
+		}
+		onMobile = was
+	}
 	for _, groups := range []int{1, 6, 30} {
 		b := phoneBoardN(w, h, "", groups)
 		if b["map"].H < phoneMapMin {
 			t.Errorf("%d groups: the map is %v high", groups, b["map"].H)
 		}
-		if hero := b["hero"]; hero.Y+hero.H != h || hero.H < phoneHeroH {
+		if hero := b["hero"]; hero.Y+hero.H != h || hero.H < phoneHeroHeight() {
 			t.Errorf("%d groups: the controls at %v on a board %v high", groups, hero, h)
 		}
 		if a, e := b["apps"], b["events"]; a.Y != e.Y || a.W+e.W+1 != w {
@@ -389,10 +440,14 @@ func TestPhoneHomeBoard(t *testing.T) {
 	tt.Advance(16 * time.Millisecond)
 	tt.Frame()
 	now, _ := tt.Find("刚刚")
-	if d := now.Y - mid.Y; d > 40 || d < -40 {
-		t.Errorf("turned back, it jumped from %v to %v", mid, now)
-	}
 	phoneSettle(tt)
+	// A frame on, it is on its way back from where it was: toward where it
+	// folds to and a short part of the way (the curve's first frame, a
+	// sixth, under a fifth), not there at once.
+	end, _ := tt.Find("刚刚")
+	if way, step := end.Y-mid.Y, now.Y-mid.Y; way*step < 0 || step*step > way*way/25 {
+		t.Errorf("turned back, it went from %v to %v, folding to %v", mid, now, end)
+	}
 
 	for _, id := range []string{"routes", "hero", "apps", "events"} {
 		u.phoneExpand(id)
@@ -593,7 +648,7 @@ func TestPhoneStateBar(t *testing.T) {
 	if !ok {
 		t.Fatal("no issue chip")
 	}
-	if top := float32(800 - 16 - phoneTabBarH - phoneHeroH); r.Y < top {
+	if top := 800 - 16 - phoneTabBarH - phoneHeroHeight(); r.Y < top {
 		t.Errorf("the issue chip is at %v, above the controls (%v)", r.Y, top)
 	}
 	tt.ClickAt(ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2})
@@ -794,26 +849,214 @@ func TestPhoneMapGrows(t *testing.T) {
 	phoneSettle(tt)
 }
 
-// TestPhoneModeChip: the mode is a chip on the controls' first line; a
-// press opens the three modes, each with what it does.
-func TestPhoneModeChip(t *testing.T) {
+// TestPhoneModeOneTap: the three modes sit directly on the phone home screen;
+// tapping any mode switches App's mode in one tap without opening a sheet or
+// expanding a cell, highlights the chosen segment, and keeps the global/direct
+// hints intact.
+func TestPhoneModeOneTap(t *testing.T) {
+	a, _, _ := takeoverApp(t)
+	if _, err := a.settings.Update(func(s *settings.Settings) { s.Mode = "rule" }); err != nil {
+		t.Fatal(err)
+	}
 	u := fixtureUI()
+	u.app = a
 	u.editSnap(func(s *Snapshot) { s.Mode = "rule" })
 	tt := ui.NewTester(u.view, 390, 800)
 	tt.SetInsets(32, 0, 16, 0)
 	phoneSettle(tt)
-	if err := tt.Click("规则"); err != nil {
-		t.Fatalf("no mode chip: %q", tt.Texts())
-	}
-	phoneSettle(tt)
-	if !u.phone.modePick.Peek() {
-		t.Fatal("a press on the chip didn't open the modes")
-	}
-	shot(t, tt, "phone-mode-sheet")
+	defer tt.Close()
+
+	// All three modes must be directly tappable at the first level.
 	for _, m := range []string{"rule", "global", "direct"} {
-		if !tt.HasText(panelModeWord(m)) || !tt.HasText(u.modeNoteNow(m)) {
-			t.Errorf("the sheet lacks %s or what it does: %q", m, tt.Texts())
+		r, ok := tt.Find(panelModeName(m))
+		if !ok {
+			t.Fatalf("missing one-tap mode button %q on phone home: %q", panelModeName(m), tt.Texts())
+		}
+		if r.H < ctlTouch-0.5 {
+			t.Errorf("mode %q height %.1f < %d", m, r.H, ctlTouch)
 		}
 	}
+	if !tt.Checked(panelModeName("rule")) || tt.Checked(panelModeName("global")) || tt.Checked(panelModeName("direct")) {
+		t.Fatalf("initial checked state wrong: rule=%v global=%v direct=%v",
+			tt.Checked(panelModeName("rule")), tt.Checked(panelModeName("global")), tt.Checked(panelModeName("direct")))
+	}
+
+	waitMode := func(want string) {
+		t.Helper()
+		deadline := time.Now().Add(2 * time.Second)
+		for time.Now().Before(deadline) {
+			if a.settings.Get().Mode == want {
+				return
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		t.Fatalf("mode in app settings = %q, want %q", a.settings.Get().Mode, want)
+	}
+
+	// Tap Global -> switches immediately, no sheet or expanded cell, global hint shown.
+	if err := tt.Click(panelModeName("global")); err != nil {
+		t.Fatalf("click global: %v", err)
+	}
+	waitMode("global")
+	phoneSettle(tt)
+	if u.home.x.Peek() != "" || ui.Untrack(u.phoneRouter().CanGoBack) {
+		t.Fatalf("tapping global opened cell=%q back=%v", u.home.x.Peek(), ui.Untrack(u.phoneRouter().CanGoBack))
+	}
+	if tt.HasText(u.modeNoteNow("direct")) {
+		t.Fatalf("tapping global opened mode sheet: %q", tt.Texts())
+	}
+	u.editSnap(func(s *Snapshot) { s.Mode = a.settings.Get().Mode })
+	phoneSettle(tt)
+	shot(t, tt, "phone-mode-onetap-global")
+	if !tt.Checked(panelModeName("global")) || tt.Checked(panelModeName("rule")) {
+		t.Errorf("after global tap: global=%v rule=%v", tt.Checked(panelModeName("global")), tt.Checked(panelModeName("rule")))
+	}
+	if !tt.HasText("全局模式 · 所有流量走这里") {
+		t.Errorf("global hint missing: %q", tt.Texts())
+	}
+
+	// Tap Direct -> switches immediately, no sheet or expanded cell, direct hint shown.
+	if err := tt.Click(panelModeName("direct")); err != nil {
+		t.Fatalf("click direct: %v", err)
+	}
+	waitMode("direct")
+	phoneSettle(tt)
+	if u.home.x.Peek() != "" || ui.Untrack(u.phoneRouter().CanGoBack) {
+		t.Fatalf("tapping direct opened cell=%q back=%v", u.home.x.Peek(), ui.Untrack(u.phoneRouter().CanGoBack))
+	}
+	u.editSnap(func(s *Snapshot) { s.Mode = a.settings.Get().Mode })
+	phoneSettle(tt)
+	shot(t, tt, "phone-mode-onetap-direct")
+	if !tt.Checked(panelModeName("direct")) || tt.Checked(panelModeName("global")) {
+		t.Errorf("after direct tap: direct=%v global=%v", tt.Checked(panelModeName("direct")), tt.Checked(panelModeName("global")))
+	}
+	if !tt.HasText("直连模式 · 所有流量不经过节点") || hasTextPart(tt, "的节点") {
+		t.Errorf("direct hint or node swap wrong: %q", tt.Texts())
+	}
+
+	// Tap Rule -> back to rule mode in one tap.
+	if err := tt.Click(panelModeName("rule")); err != nil {
+		t.Fatalf("click rule: %v", err)
+	}
+	waitMode("rule")
+	phoneSettle(tt)
+	u.editSnap(func(s *Snapshot) { s.Mode = a.settings.Get().Mode })
+	phoneSettle(tt)
+	shot(t, tt, "phone-mode-onetap-rule")
+	if !tt.Checked(panelModeName("rule")) || u.home.x.Peek() != "" {
+		t.Errorf("after rule tap: checked=%v cell=%q", tt.Checked(panelModeName("rule")), u.home.x.Peek())
+	}
+	// Tapping the already active mode does not open any sheet or cell.
+	if err := tt.Click(panelModeName("rule")); err != nil {
+		t.Fatalf("click active rule: %v", err)
+	}
+	phoneSettle(tt)
+	if a.settings.Get().Mode != "rule" || u.home.x.Peek() != "" {
+		t.Errorf("re-tapping active mode changed state: mode=%q cell=%q", a.settings.Get().Mode, u.home.x.Peek())
+	}
 	noUntracked(t, tt)
+}
+
+// TestPhoneModeNarrowAndLang: at 360dp and 390dp across all languages (including
+// Japanese) and dark/console skins, all three one-tap mode segments sit on one
+// row with 44dp touch targets, single-line text, no clipping, and no overlap.
+func TestPhoneModeNarrowAndLang(t *testing.T) {
+	defer i18n.Set(i18n.Lang())
+	check := func(t *testing.T, lang string, w float32, skinID string, dark bool) {
+		t.Helper()
+		i18n.Set(lang)
+		u := fixtureUI()
+		if skinID != "" {
+			u, dark = skinned(u, skinID)
+		}
+		u.editSnap(func(s *Snapshot) { s.Mode = "rule" })
+		tt := ui.NewTesterWith(u.view, w, 800, ui.TesterOptions{Dark: dark})
+		defer tt.Close()
+		tt.SetInsets(32, 0, 16, 0)
+		phoneSettle(tt)
+
+		skinKey := settings.Defaults.Skin
+		if skinID != "" {
+			skinKey = skinID
+		}
+		p := palOf(skinKey, dark)
+		segW := (w - 2*phoneX - 2*ctlSegPad) / 3
+		fit := phoneModeFit(p, segW)
+
+		var btns [3]ui.Rect
+		for i, m := range phoneModeIDs {
+			name := panelModeName(m)
+			r, ok := tt.Find(name)
+			if !ok {
+				t.Fatalf("lang=%s w=%.0f skin=%s: missing mode button %q: %q", lang, w, skinID, name, tt.Texts())
+			}
+			btns[i] = r
+			if r.H < ctlTouch-0.5 {
+				t.Errorf("lang=%s w=%.0f skin=%s mode=%s: height %.1f < %d", lang, w, skinID, m, r.H, ctlTouch)
+			}
+			if r.X < -0.5 || r.X+r.W > w+0.5 {
+				t.Errorf("lang=%s w=%.0f skin=%s mode=%s: out of bounds %v", lang, w, skinID, m, r)
+			}
+			label := fit.labels[i]
+			if !tt.HasText(label) {
+				t.Errorf("lang=%s w=%.0f skin=%s mode=%s: missing visible label %q in %q", lang, w, skinID, m, label, tt.Texts())
+			}
+			face := []style.Attr{style.FontSize(fit.fontSize), style.FontWeight(600)}
+			if f := p.labelFace(); f != "" {
+				face = append(face, style.Font(f))
+			}
+			if p.caps {
+				face = append(face, style.LetterSpacing(.6))
+			}
+			textW := ui.ShapeText(p.cap(label), style.Of(face...), 0).Width
+			usedW := textW + 8 // horizontal padding inside the segment row
+			if fit.showIcon {
+				usedW += 16 // 12dp icon + 4dp gap
+			}
+			if usedW > r.W+0.5 {
+				t.Errorf("lang=%s w=%.0f skin=%s mode=%s: content %.1f > button width %.1f (label=%q size=%.0f icon=%v)",
+					lang, w, skinID, m, usedW, r.W, label, fit.fontSize, fit.showIcon)
+			}
+		}
+		for i := 1; i < 3; i++ {
+			if d := btns[i].Y - btns[0].Y; d > 1 || d < -1 {
+				t.Errorf("lang=%s w=%.0f skin=%s: buttons not on one row: %v", lang, w, skinID, btns)
+			}
+			if btns[i-1].X+btns[i-1].W > btns[i].X+1 {
+				t.Errorf("lang=%s w=%.0f skin=%s: segments overlap: %v", lang, w, skinID, btns)
+			}
+		}
+		// Global and direct hints stay visible at narrow widths too.
+		for _, mode := range []string{"global", "direct"} {
+			u.editSnap(func(s *Snapshot) { s.Mode = mode })
+			phoneSettle(tt)
+			if !tt.Checked(panelModeName(mode)) {
+				t.Errorf("lang=%s w=%.0f skin=%s: mode=%s not checked", lang, w, skinID, mode)
+			}
+			if !tt.HasText(u.phoneHeroLabel()) {
+				t.Errorf("lang=%s w=%.0f skin=%s: mode=%s missing hero hint %q", lang, w, skinID, mode, u.phoneHeroLabel())
+			}
+		}
+		if w == 360 {
+			u.editSnap(func(s *Snapshot) { s.Mode = "rule" })
+			phoneSettle(tt)
+			tag := lang
+			if skinID != "" {
+				tag += "-" + skinID
+			} else if dark {
+				tag += "-dark"
+			}
+			shot(t, tt, "phone-mode-360-"+tag)
+		}
+		noUntracked(t, tt)
+	}
+	for _, lang := range i18n.Languages {
+		for _, w := range []float32{360, 390} {
+			t.Run(fmt.Sprintf("%s-%.0f", lang, w), func(t *testing.T) {
+				check(t, lang, w, "", false)
+			})
+		}
+	}
+	t.Run("ja-360-dark", func(t *testing.T) { check(t, "ja", 360, "", true) })
+	t.Run("ja-360-machine", func(t *testing.T) { check(t, "ja", 360, "machine", true) })
 }

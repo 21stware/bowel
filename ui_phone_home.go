@@ -122,9 +122,21 @@ func phoneCellName(id string) string {
 	return i18n.T("模式与接管", "Mode & takeover")
 }
 
-// phoneHeroH is the controls' cell: the group, the exit, the mode, and
-// the switches of the takeover and of TUN.
-const phoneHeroH = 244
+// phoneHeroH is the controls' cell on a phone: the group, the exit, the
+// mode and the takeover's switch. In a phone-wide window on a computer the
+// way shows under the switch (phoneWayRow), phoneHeroWayH more.
+const (
+	phoneHeroH    = 244
+	phoneHeroWayH = 36
+)
+
+// phoneHeroHeight is the controls' cell's height here.
+func phoneHeroHeight() float32 {
+	if onMobile {
+		return phoneHeroH
+	}
+	return phoneHeroH + phoneHeroWayH
+}
 
 // A cell's head on the board (its kicker), and a group's line in 分组策略:
 // the board is laid out by them, so that each cell is as tall as what it
@@ -132,7 +144,10 @@ const phoneHeroH = 244
 const (
 	phoneHeadH  = 40
 	phoneGroupH = 38
-	// phoneMapMin is the least the map gives way to the groups.
+	// phoneMapMin is the least the map gives way to the groups. On a short
+	// board it gives way below it, so that 分组策略 keeps a line: at
+	// 390×680 the map is 118 on a phone, 82 in a phone-wide window on a
+	// computer (phoneBoardN).
 	phoneMapMin = 120
 )
 
@@ -165,9 +180,10 @@ func phoneBoardN(w, h float32, open string, groups int) map[string]ui.Rect {
 	out := map[string]ui.Rect{}
 	half := (w - gap) / 2
 	if open == "" {
-		heroH, pairH := float32(phoneHeroH), float32(100)
+		heroH, pairH := phoneHeroHeight(), float32(100)
 		rest := h - heroH - pairH - 3*gap
-		mapH := max(phoneMapMin, rest-phoneRoutesH(groups, rest))
+		// Short, the groups keep a line before the map keeps its least.
+		mapH := min(max(phoneMapMin, rest-phoneRoutesH(groups, rest)), rest-phoneRoutesH(1, 0))
 		y := float32(0)
 		out["map"] = ui.Rect{W: w, H: mapH}
 		y += mapH + gap
@@ -262,7 +278,6 @@ func (u *UI) homePhone(p *pal) {
 	})
 	u.phoneStateSheet(p)
 	u.phoneHeroSheet(p)
-	u.phoneModeSheet(p)
 	u.phoneAddRuleSheet(p)
 }
 
@@ -359,7 +374,7 @@ func (u *UI) phoneCellNormal(p *pal, id string, r ui.Rect) {
 	case "events":
 		u.phoneEventsNormal(p)
 	default:
-		u.phoneHeroNormal(p)
+		u.phoneHeroNormal(p, r.W)
 	}
 }
 
@@ -535,16 +550,15 @@ func phoneHeroColor(p *pal, h phoneHero) style.Color {
 
 // phoneHeroNormal is the controls on the board, by the thumb: the group
 // whose exit it shows, the exit and its delay, the mode, and the switch.
-func (u *UI) phoneHeroNormal(p *pal) {
+func (u *UI) phoneHeroNormal(p *pal, w float32) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-		ui.Column().Style(style.Padding(0, phoneX, space2, phoneX)).Children(func() {
-			// Whose exit, and on its right what is wrong and the mode: the
-			// exit below is the cell's one big thing.
+		ui.Column().Style(style.Padding(0, phoneX, space1, phoneX)).Children(func() {
+			// Whose exit, and on its right what is wrong: the exit below is
+			// the cell's one big thing.
 			ui.Row().Style(style.Gap(space2), style.Align(style.Center)).Children(func() {
 				u.phoneHeroGroup(p)
 				ui.Spacer()
 				u.phoneIssueChip(p)
-				u.phoneModeChip(p)
 			})
 			// The exit: its name, large, on a line of its own; under it its
 			// delay and, on the right, 换节点 naming the group, the one press
@@ -584,6 +598,7 @@ func (u *UI) phoneHeroNormal(p *pal) {
 					})
 				})
 			})
+			u.phoneModeLine(p, w)
 		})
 		u.phoneMasterRow(p)
 		u.phoneWayRow(p)
@@ -594,57 +609,155 @@ func (u *UI) phoneHeroNormal(p *pal) {
 // one big thing.
 const phoneExitSize = 32
 
-// phoneModeChip is the mode, on the controls' first line: a press opens
-// the three with what each does (phoneModeSheet). The mode is changed
-// seldom, so it takes a word rather than a row of its own.
-func (u *UI) phoneModeChip(p *pal) {
-	word := func() string { return panelModeWord(u.snap.Get().Mode) }
-	k := ui.ButtonBase().Key("mode-chip").Style(style.Direction(style.Horizontal), style.Padding(0, 12), style.Gap(6), style.Align(style.Center), style.NoShrink(true)).
-		Label(func() string { return i18n.T("模式", "Mode") + " · " + word() }).OnClick(func() { u.phone.modePick.Set(true) })
-	phonePressFace(k, ctlM, p.hair2, p.hair, p.r(ctlM/2))
-	k.Children(func() {
-		// 模式 before the word, so that 规则 on it isn't read as a place
-		// for rules.
-		ui.Text(i18n.T("模式", "Mode")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
-		ui.Dynamic(func() {
-			shimmer(p.word(word()).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true)), u.pending("mode"), p)
-		})
-		chevron(p.mute, false)
-	})
-}
+var phoneModeIDs = [3]string{"rule", "global", "direct"}
 
-// phonePressFace is touchFace with a fill that turns to pressed while a
-// finger is on b.
-func phonePressFace(b ui.Element, h float32, fill, pressed style.Color, radius float32) ui.Element {
-	down := ui.NewSignal(false)
-	b.OnPress(func(d bool) {
-		down.Set(d)
-		b.Repaint()
-	})
-	return b.Style(style.Height(ctlTouch)).Draw(func(pt *ui.Painter, r ui.Rect) {
-		f := ui.Rect{X: r.X, Y: r.Y + (r.H-h)/2, W: r.W, H: h}
-		col := fill
-		if down.Peek() {
-			col = pressed
-		}
-		pt.Fill(f, col, min(radius, h/2))
-	})
-}
-
-// phoneModeSheet chooses the mode: rule, global, direct, each with what
-// it does.
-func (u *UI) phoneModeSheet(p *pal) {
-	opts := func() []phoneOpt {
-		var opts []phoneOpt
-		for _, m := range []string{"rule", "global", "direct"} {
-			opts = append(opts, phoneOpt{ID: m, Label: panelModeWord(m), Sub: u.modeNoteNow(m)})
-		}
-		return opts
+// phoneModeFull is a mode's full label in the phone home's one-tap mode
+// switch, matching the desktop's modeLine (ui_ways.go).
+func phoneModeFull(m string) string {
+	switch m {
+	case "rule":
+		return i18n.T("规则模式", "Rule")
+	case "global":
+		return i18n.T("全局模式", "Global")
+	case "direct":
+		return i18n.T("直连模式", "Direct")
 	}
-	phonePick(p, u.phone.modePick, i18n.T("模式", "Mode"), opts, func() string { return u.snap.Get().Mode }, func(m string) {
-		if m != u.snap.Peek().Mode && u.app != nil {
-			u.do(func() error { return u.app.setMode(m) })
+	return panelModeWord(m)
+}
+
+type phoneModeChoice struct {
+	labels   [3]string
+	fontSize float32
+	showIcon bool
+}
+
+// phoneModeFit chooses labels, integer phone font size, and icon visibility
+// for the three mode segments in a segment segW DIPs wide so that narrow
+// screens (360dp) and long languages (Japanese) stay single-line and unclipped.
+func phoneModeFit(p *pal, segW float32) phoneModeChoice {
+	full := [3]string{phoneModeFull("rule"), phoneModeFull("global"), phoneModeFull("direct")}
+	short := [3]string{panelModeWord("rule"), panelModeWord("global"), panelModeWord("direct")}
+	if segW <= 0 {
+		return phoneModeChoice{labels: full, fontSize: 13, showIcon: true}
+	}
+	const (
+		padAndMargin = 16 // 6dp padding per side + 4dp platform weight margin
+		iconRoom     = 16 // 12dp icon + 4dp gap
+	)
+	fits := func(labels [3]string, size float32, withIcon bool) bool {
+		avail := segW - padAndMargin
+		if withIcon {
+			avail -= iconRoom
 		}
+		if avail <= 0 {
+			return false
+		}
+		face := []style.Attr{style.FontSize(size), style.FontWeight(700)}
+		if f := p.labelFace(); f != "" {
+			face = append(face, style.Font(f))
+		}
+		if p.caps {
+			face = append(face, style.LetterSpacing(.6))
+		}
+		attr := style.Of(face...)
+		for _, s := range labels {
+			if ui.ShapeText(p.cap(s), attr, 0).Width > avail {
+				return false
+			}
+		}
+		return true
+	}
+	for _, c := range []phoneModeChoice{
+		{full, 13, true},
+		{full, 12, true},
+		{short, 13, true},
+		{short, 12, true},
+		{short, 11, true},
+		{short, 12, false},
+		{short, 11, false},
+		{short, 10, false},
+	} {
+		if fits(c.labels, c.fontSize, c.showIcon) {
+			return c
+		}
+	}
+	return phoneModeChoice{labels: short, fontSize: 10, showIcon: false}
+}
+
+// phoneModeLine is the one-tap three-way mode switch on the phone home
+// controls: rule, global, and direct side by side, current highlighted, each a
+// ctlTouch-tall radio target that switches mode directly without a sheet.
+func (u *UI) phoneModeLine(p *pal, w float32) {
+	if w <= 0 {
+		w = ui.Untrack(func() float32 { return ui.Current().Size().Get().Width })
+	}
+	segW := (w - 2*phoneX - 2*ctlSegPad) / 3
+	fit := phoneModeFit(p, segW)
+	cur := func() string { return u.snap.Get().Mode }
+	// Raised off the track: on a dark paper the card is all but the track's
+	// color, so the chosen one is lifted toward the ink (as segItem / phoneSeg).
+	lift := p.card
+	if p.dark {
+		lift = p.paper.Mix(p.ink, .16)
+	}
+	const (
+		trackH = 36                           // visual track height
+		insetY = float32(ctlTouch-trackH) / 2 // 4 DIPs above and below track
+		pillY  = insetY + ctlSegPad           // 6 DIPs -> 32 DIP visual pill
+	)
+	ui.Box().Key("phone-mode").Role(ui.RoleRadioGroup).Label(i18n.T("模式", "Mode")).
+		Style(style.Width(style.Fill), style.Height(ctlTouch), style.NoShrink(true)).Children(func() {
+		ui.Box().Key("track").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(insetY), style.Bottom(insetY),
+			style.Radius(p.r(10)), style.Background(p.hair2)).IgnoreInput(true).AccessHidden(true)
+		ui.Row().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0),
+			style.Padding(0, ctlSegPad), style.Gap(0), style.Align(style.Center)).Children(func() {
+			for i, id := range phoneModeIDs {
+				label := fit.labels[i]
+				on := func() bool { return cur() == id }
+				busy := func() bool { return on() && u.pending("mode") }
+				down := ui.NewSignal(false)
+				b := ui.ButtonBase().Key("mode-"+id).
+					Style(style.Direction(style.Horizontal), style.Grow(1), style.Basis(0), style.MinWidth(0), style.Height(ctlTouch),
+						style.Align(style.Center), style.Justify(style.Center)).
+					Role(ui.RoleRadio).Checked(on).Label(panelModeName(id)).
+					OnPress(down.Set).
+					OnClick(func() {
+						if !ui.Untrack(on) && !ui.Untrack(func() bool { return u.pending("mode") }) && u.app != nil {
+							u.do(func() error { return u.app.setMode(id) })
+						}
+					})
+				b.Children(func() {
+					pill := ui.Box().Key("pill").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(pillY), style.Bottom(pillY),
+						style.Radius(p.r(8))).IgnoreInput(true).AccessHidden(true)
+					if p.brackets() {
+						pill.Style(style.When(func() bool { return !on() && down.Get() }, style.Background(p.hair)))
+						picked(pill, p, on)
+					} else {
+						pill.Style(
+							style.When(on, style.Background(lift), style.Shadow(style.BoxShadow{Y: 1, Blur: 3, Color: style.RGBA(0, 0, 0, .16)})),
+							style.When(func() bool { return !on() && down.Get() }, style.Background(p.hair)),
+						)
+					}
+					// Placed as the pill is so the icon and label always draw over it.
+					ui.Row().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top(0), style.Bottom(0),
+						style.Gap(4), style.Padding(0, 4), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+						if fit.showIcon {
+							ui.Icon(modeIcons[id]).Style(style.Width(12), style.Height(12), style.NoShrink(true),
+								style.TextColor(func() style.Color {
+									if on() {
+										return p.ink
+									}
+									return p.mute
+								})).AccessHidden(true)
+						}
+						ui.DynamicOn(busy, func(isBusy bool) {
+							shimmer(p.word(label).Style(style.FontSize(fit.fontSize), style.FontWeight(500), style.TextColor(p.ink2), style.NoWrap(true),
+								style.When(on, style.FontWeight(600), style.TextColor(p.ink))), isBusy, p)
+						})
+					})
+				})
+			}
+		})
 	})
 }
 

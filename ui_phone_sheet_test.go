@@ -102,13 +102,19 @@ func sheetPulledUp(t *testing.T, W, H float32) {
 	tt := ui.NewTester(u.view, W, H)
 	tt.SetInsets(32, 0, 16, 0)
 	phoneSettle(tt)
-	u.phone.modePick.Set(true)
+	u.phone.heroPick.Set(true)
 	phoneSettle(tt)
 	// The sheet's panel is labeled with its title: its top, the grabber.
-	sheet, ok := tt.Find("模式")
+	const title = "这里显示哪个路由组的出口"
+	sheet, ok := tt.Find(title)
 	if !ok {
-		t.Fatalf("no mode sheet: %q", tt.Texts())
+		t.Fatalf("no hero pick sheet: %q", tt.Texts())
 	}
+	choices := ui.Untrack(u.heroChoices)
+	if len(choices) == 0 {
+		t.Fatal("no hero choices")
+	}
+	lastLabel := choices[len(choices)-1].Name
 	img := tt.Image()
 	sx := float32(img.Bounds().Dx()) / W
 	px := func(x, y float32) [4]uint8 {
@@ -125,12 +131,15 @@ func sheetPulledUp(t *testing.T, W, H float32) {
 		tt.Advance(16 * time.Millisecond)
 	}
 	shot(t, tt, fmt.Sprintf("phone-sheet-pulled-up-%.0f", W))
-	up, _ := tt.Find("模式")
+	up, _ := tt.Find(title)
 	if lift := sheet.Y - up.Y; lift > 200/3+1 || lift < 4 {
 		t.Errorf("pulled up 200, the sheet went %.0f", lift)
 	}
 	// Under its last row, to the window's bottom: its paper, nothing else.
-	lastUp, _ := tt.Find("不经过任何节点")
+	lastUp, ok := tt.Find(lastLabel)
+	if !ok {
+		t.Fatalf("no last row %q: %q", lastLabel, tt.Texts())
+	}
 	for yy := lastUp.Y + lastUp.H + 2; yy < H; yy += 2 {
 		if c := px(3, yy); c != paper {
 			t.Fatalf("at %.0f under the sheet: %v, not its paper %v", yy, c, paper)
@@ -142,8 +151,8 @@ func sheetPulledUp(t *testing.T, W, H float32) {
 	}
 	tt.FingerUp(ui.Point{X: x, Y: y - 200})
 	phoneSettle(tt)
-	if back, _ := tt.Find("模式"); back.Y-sheet.Y > .5 || sheet.Y-back.Y > .5 || !u.phone.modePick.Peek() {
-		t.Errorf("let go, it rests at %.0f, not %.0f; open %v", back.Y, sheet.Y, u.phone.modePick.Peek())
+	if back, _ := tt.Find(title); back.Y-sheet.Y > .5 || sheet.Y-back.Y > .5 || !u.phone.heroPick.Peek() {
+		t.Errorf("let go, it rests at %.0f, not %.0f; open %v", back.Y, sheet.Y, u.phone.heroPick.Peek())
 	}
 	noUntracked(t, tt)
 }
