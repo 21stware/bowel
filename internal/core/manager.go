@@ -136,26 +136,26 @@ type Manager struct {
 	// other (a command that arrives while the first config is applied).
 	applyMu sync.Mutex
 
-	mu        sync.Mutex
-	cmd       Process
-	spawned   bool // cmd is Spawn's: its log comes from the controller
-	exited    chan struct{}
-	client    *mihomo.Client
-	status    Status
-	listenErr string // the proxy port the running core could not open
-	tunErr    string // why the running core could not bring the TUN device up
+	mu           sync.Mutex
+	cmd          Process
+	spawned      bool // cmd is Spawn's: its log comes from the controller
+	exited       chan struct{}
+	client       *mihomo.Client
+	status       Status
+	listenErr    string    // the proxy port the running core could not open
+	tunErr       string    // why the running core could not bring the TUN device up
 	loading      bool      // see Loading
 	loadingUntil time.Time // when loading stops being believed, if the core never answers again (see Loading)
 	loaded       []byte    // the config the running core loaded in full; nil when not known (see Loaded)
-	timing    ApplyTiming
-	stopping  bool
-	closed    bool // by Close
-	detached  bool // by Detach: the core runs on, and is not this manager's
-	cancel    context.CancelFunc
+	timing       ApplyTiming
+	stopping     bool
+	closed       bool // by Close
+	detached     bool // by Detach: the core runs on, and is not this manager's
+	cancel       context.CancelFunc
 
 	// The controller's address: a unix socket, or TCP with a secret on
 	// Windows, kept from run to run (tcpController).
-	socket, tcpAddr, secret string
+	socket, tcpAddr, secret, privateAddr, privateSecret string
 
 	logs logRing
 }
@@ -240,6 +240,7 @@ func (m *Manager) tcpController() error {
 		}
 		if free || liveCore(m.pidFile()) != 0 {
 			m.tcpAddr, m.secret = s.Addr, s.Secret
+			m.privateAddr, m.privateSecret = m.tcpAddr, m.secret
 			return nil
 		}
 	}
@@ -248,6 +249,7 @@ func (m *Manager) tcpController() error {
 		return err
 	}
 	m.tcpAddr, m.secret = "127.0.0.1:"+strconv.Itoa(port), randomHex(16)
+	m.privateAddr, m.privateSecret = m.tcpAddr, m.secret
 	b, _ := json.Marshal(saved{m.tcpAddr, m.secret})
 	return os.WriteFile(path, b, 0o600)
 }
@@ -263,6 +265,8 @@ func (m *Manager) ConfigPath() string { return filepath.Join(m.Dir, "config.yaml
 // ControllerFields are the config keys that point mihomo's controller
 // where this manager expects it, overriding those of the profile.
 func (m *Manager) ControllerFields() map[string]any {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if m.socket != "" {
 		return map[string]any{
 			"external-controller":      "",
@@ -279,12 +283,29 @@ func (m *Manager) ControllerFields() map[string]any {
 // TCPAddr is the controller's TCP address when Moho fell back to TCP, ""
 // on the unix socket.
 func (m *Manager) TCPAddr() string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	if m.socket != "" {
 		return ""
 	}
 	return m.tcpAddr
 }
 
+// SetExternalController makes the dashboard controller use addr and secret.
+// An empty address restores the manager's private controller address.
+func (m *Manager) SetExternalController(addr, secret string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.socket != "" || addr == "" {
+		if addr == "" && m.privateAddr != "" {
+			m.tcpAddr, m.secret = m.privateAddr, m.privateSecret
+		}
+		return
+	}
+	m.tcpAddr, m.secret = addr, secret
+}
+
+// newClient returns the client for the controller currently written to config.
 func (m *Manager) newClient() *mihomo.Client {
 	if m.socket != "" {
 		return mihomo.NewUnix(m.socket)

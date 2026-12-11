@@ -148,6 +148,7 @@ type Issue struct {
 type Core struct {
 	State   string `json:"state"` // stopped, starting, running, error
 	Version string `json:"version"`
+	Memory  int64  `json:"memory,omitempty"`
 	Error   string `json:"error,omitempty"`
 }
 
@@ -534,8 +535,9 @@ type MemberView struct {
 // ---- Tick ----
 
 type Tick struct {
-	Down int64 `json:"down"` // bytes per second
-	Up   int64 `json:"up"`
+	Down   int64 `json:"down"` // bytes per second
+	Up     int64 `json:"up"`
+	Memory int64 `json:"memory,omitempty"`
 	// ByRoute is the download rate of each route id.
 	ByRoute   map[string]int64 `json:"byRoute"`
 	Apps      []AppRate        `json:"apps"`

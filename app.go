@@ -1026,6 +1026,7 @@ func (a *App) applyConfigKeep(keep, sameNodes bool) error {
 	}
 	a.dropImported() // a provider's file, or whether it is in use, may have changed
 	s := a.settings.Get()
+	a.core.SetExternalController(s.ExtController, s.ExtSecret)
 	a.useTunCore(s)
 	a.ensureIPv6(s)
 	im := a.importedNow()
@@ -2980,7 +2981,7 @@ func (a *App) tick() Tick {
 
 func (a *App) buildTick() Tick {
 	n := a.mon.Now()
-	t := Tick{Down: n.Down, Up: n.Up, ByRoute: map[string]int64{}, Active: n.Active,
+	t := Tick{Down: n.Down, Up: n.Up, Memory: n.Memory, ByRoute: map[string]int64{}, Active: n.Active,
 		TodayDown: n.TodayDown, TodayUp: n.TodayUp, MonthDown: n.MonthDown, Apps: []AppRate{}, Events: []Event{},
 		// Only "always" asks the core to look every connection up.
 		AppsUnknown: n.Unnamed && a.settings.Get().FindProcess == "always",
@@ -3123,7 +3124,7 @@ func (a *App) snapshot() Snapshot {
 		Settings: s, ConfigPath: a.core.ConfigPath(), OpenAtLogin: openAtLogin, LoginNeedsAdmin: loginAdmin, RuleSets: a.ruleSetViews(s),
 		ControllerTCP: a.core.TCPAddr(),
 		CanUndoImport: a.canUndoImport(),
-		Core:          Core{State: string(cs.State), Version: cs.Version, Error: cs.Error},
+		Core:          Core{State: string(cs.State), Version: cs.Version, Memory: a.mon.Now().Memory, Error: cs.Error},
 		Routes:        []RouteView{},
 		Nodes:         []NodeView{},
 		Providers:     []ProviderView{},

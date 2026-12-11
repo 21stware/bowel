@@ -307,7 +307,7 @@ func TestSettingsSections(t *testing.T) {
 			}
 		}
 	}
-	// The dashboards' controller cannot be set while Moho's own is on TCP.
+	// The dashboards can use the controller Bowel owns on TCP.
 	i18n.Set("zh")
 	u := snapUI()
 	u.editSnap(func(s *Snapshot) { s.ControllerTCP = "127.0.0.1:53111" })
@@ -317,7 +317,7 @@ func TestSettingsSections(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if f, ok := tt.AccessByRole(ui.RoleTextField, "地址"); !ok || !f.Disabled {
+	if f, ok := tt.AccessByRole(ui.RoleTextField, "地址"); !ok || f.Disabled {
 		t.Errorf("controller address field: %+v %v", f, ok)
 	}
 }
