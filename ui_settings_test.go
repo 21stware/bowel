@@ -336,7 +336,7 @@ func TestSettingsSections(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if f, ok := tt.AccessByRole(ui.RoleTextField, "地址"); !ok || !f.Disabled {
+	if f, ok := tt.AccessByRole(ui.RoleTextField, "地址"); !ok || f.Disabled {
 		t.Errorf("controller address field: %+v %v", f, ok)
 	}
 }
