@@ -299,7 +299,7 @@ func (u *UI) tvTopBar(p *pal) {
 					// apart from it, so that the name sits on the bar's
 					// middle, level with the mark and the clock.
 					ui.Row().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(5), style.Justify(style.Center)).IgnoreInput(true).Children(func() {
-						tvRule(p, on, b.Focused).Style(style.Width(18), style.Height(2))
+						tvRule(p, on).Style(style.Width(18), style.Height(2))
 					})
 				})
 			}
@@ -329,10 +329,14 @@ func tvCard(key string, p *pal, label string) ui.Element {
 	return tvFocusRoom(b, p)
 }
 
-// tvFocusRoom marks what the remote's focus may land on. The focus is a
-// capsule of the ink, its words turned to the paper (tvInk), lifted off the
-// page by a soft shadow, laid over its neighbors: raised as a TV's focus
-// is, without growing or moving.
+// tvFocusRoom marks what the remote's focus may land on. The focus lifts
+// it, as 0.4.13's did: a surface a step lighter than the cards (tvLifted),
+// rimmed in the theme color, raised off the page by a soft shadow over its
+// neighbors, its words in their own colors; it neither grows nor moves.
+// The rim is painted inside the edge, so it takes no room: out of the
+// focus a thing keeps its own edge, a hairline or none, and nothing inside
+// shifts as the focus comes. A hairline of its own takes the theme color
+// too, over the rim.
 // Nothing animates, so a press of the remote redraws in one frame only the
 // place the focus left and the one it reached, not the screen over the
 // frames of an animation, which a TV box's GPU draws slowly.
@@ -341,24 +345,31 @@ func tvFocusRoom(b ui.Element, p *pal) ui.Element {
 	// a row scrolled in isn't flush with the screen's edge; the ring itself
 	// is not drawn, a card's width out from the card.
 	b.FocusRingOffset(tvRevealRoom).FocusRing(false)
-	return b.Group().Style(style.Focused(style.ZIndex(2), style.Background(p.ink), style.TextColor(p.paper),
-		style.Shadow(style.BoxShadow{Y: 14, Blur: 36, Spread: -4, Color: tvLiftShade(p)})))
+	return b.Style(style.Focused(style.ZIndex(2), style.Background(tvLifted(p)), style.BorderColor(p.accentLine),
+		style.Shadow(style.BoxShadow{Y: 8, Blur: 24, Spread: -4, Color: tvLiftShade(p)}, style.BoxShadow{Spread: 2, Color: p.accentLine, Inset: true})))
 }
 
-// tvInk is a word's color c, turned to the paper while the focus capsule
-// around it (tvFocusRoom) is on.
-func tvInk[V style.ColorValue](p *pal, c V) style.Attr {
-	return style.Of(style.TextColor(c), style.GroupFocusWithin(style.TextColor(p.paper)))
+// tvLifted is the surface under the focus: a step lighter than anything a
+// dark skin draws, white on a light one.
+func tvLifted(p *pal) style.Color {
+	if p.dark {
+		return p.card.Mix(p.ink, .10)
+	}
+	return style.RGB(255, 255, 255)
 }
 
-// tvLiftShade is the shadow under the focus: the ink's own, deep enough
-// to read across a room on paper, and darker on a dark skin, where the
-// paper is near black.
+// tvInk is a word's color c. The focus's lift (tvFocusRoom) leaves it.
+func tvInk[V style.ColorValue](_ *pal, c V) style.Attr {
+	return style.TextColor(c)
+}
+
+// tvLiftShade is the shadow under the focus: soft, and darker on a dark
+// skin, where the paper is near black.
 func tvLiftShade(p *pal) style.Color {
 	if p.dark {
-		return style.RGBA(0, 0, 0, .55)
+		return style.RGBA(0, 0, 0, .45)
 	}
-	return p.ink.Alpha(.34)
+	return p.ink.Alpha(.16)
 }
 
 // tvShimmer is shimmer for what is applied only while on says so: a band
@@ -384,14 +395,20 @@ func tvShimmer(e ui.Element, on func() bool) ui.Element {
 
 // ---- 主页 ----
 
-// tvHome is the home page, in the desktop's own manner: the takeover and
-// its exit at the left with the three modes as words under it, the last
-// minute's traffic by route color at the right; then the groups, and the
-// desktop's home, for the rules.
+// tvControlH is the height of 主页's first row: the control card, and the
+// traffic beside it. Low enough that two rows of groups show whole under
+// it on the first screen.
+const tvControlH = 160
+
+// tvHome is the home page, in the desktop's own manner: one control card
+// at the left, the takeover and its exit over the three modes, the last
+// minute's traffic at the right; then the groups, and the desktop's home,
+// for the rules.
 func (u *UI) tvHome(p *pal) {
 	ui.ScrollView().Key("tv-home").Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(4, tvX, tvTop, tvX)).Children(func() {
-		ui.Row().Style(style.Gap(tvGap), style.Align(style.Stretch), style.Margin(6, 0, 0, 0)).Children(func() {
-			ui.Column().Style(style.Grow(1.7), style.Basis(0), style.MinWidth(0)).Children(func() {
+		ui.Row().Style(style.Gap(tvGap), style.Align(style.Stretch), style.Height(tvControlH), style.NoShrink(true), style.Margin(6, 0, 0, 0)).Children(func() {
+			ui.Column().Role(ui.RoleGroup).Label(i18n.T("接管与模式", "Takeover and mode")).Style(style.Grow(1.7), style.Basis(0), style.MinWidth(0),
+				style.Radius(p.r(tvCardR)), style.Background(p.card), style.Padding(6), style.Gap(2)).Children(func() {
 				u.tvHero(p)
 				u.tvModes(p)
 			})
@@ -445,9 +462,10 @@ func (u *UI) tvHeroNow(p *pal) tvHeroNow {
 	return h
 }
 
-// tvHero is the takeover, as the desktop's hero has it: the logo and what
-// is taken over, the exit in the largest type on the screen (in the skin's
-// box or on its block, as there), and Bowel's switch. OK turns it on or off.
+// tvHero is the takeover, the control card's top (tvHome), as the
+// desktop's hero has it: the logo and what is taken over, the exit in the
+// largest type on the screen (in the skin's box or on its block, as
+// there) with its delay, and Bowel's switch. OK turns it on or off.
 func (u *UI) tvHero(p *pal) {
 	h := func() tvHeroNow { return u.tvHeroNow(p) }
 	label := func() string {
@@ -459,7 +477,7 @@ func (u *UI) tvHero(p *pal) {
 		return act + " · " + hn.word
 	}
 	on := func() bool { return u.snap.Get().Takeover.On }
-	b := tvCard("tv-hero", p, "").Label(label).Style(style.MinHeight(178), style.Padding(20, 26), style.Gap(14)).Role(ui.RoleSwitch).Checked(on).
+	b := tvCard("tv-hero", p, "").Label(label).Style(style.Grow(1), style.Radius(p.r(tvCardR-4)), style.Padding(10, 16), style.Gap(6), style.Justify(style.Center)).Role(ui.RoleSwitch).Checked(on).
 		OnClick(func() {
 			if u.app == nil || ui.Untrack(func() bool { return u.pending("takeover") }) {
 				return
@@ -470,12 +488,12 @@ func (u *UI) tvHero(p *pal) {
 	u.tvFirstFocus(b)
 	u.tvRefocus(b, "tv-hero")
 	b.Children(func() {
-		ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
-			logoMark(p.ink2, 20).Style(style.NoShrink(true))
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			logoMark(p.ink2, 18).Style(style.NoShrink(true))
 			u.tvStateLine(p, func() string { return h().rid })
 		})
-		ui.Row().Style(style.Gap(20), style.Align(style.Center)).Children(func() {
-			const size = 48
+		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
+			const size = 34
 			col := func() style.Color {
 				switch hn := h(); {
 				case hn.bad:
@@ -521,16 +539,6 @@ func (u *UI) tvHero(p *pal) {
 					}
 				})
 			})
-			// Bowel's switch, at a TV's size; the card is what is pressed.
-			knob := ui.AnimateTo(func() float32 {
-				if on() {
-					return 1
-				}
-				return 0
-			}, ui.Animation{Duration: 160 * time.Millisecond})
-			tvShimmer(tvSwitchFace(ui.Box().Key("tv-switch").Style(style.Width(64), style.Height(38), style.NoShrink(true)).AccessHidden(true), p, knob.Get), func() bool { return h().busy })
-		})
-		ui.Row().Style(style.Gap(10), style.Align(style.Baseline)).Children(func() {
 			ui.Show(func() bool { hn := h(); return hn.ok && hn.ex.Tested }, func() {
 				ui.Text(func() string { return fmtDelay(h().ex) }).Style(style.FontSize(tvSmall+1), style.FontWeight(600), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true),
 					tvInk(p, func() style.Color {
@@ -540,33 +548,35 @@ func (u *UI) tvHero(p *pal) {
 						return p.signal
 					}))
 			})
-			// In the focus's capsule, in the capsule's text color: the ink
-			// would be the capsule's own and vanish.
 			ui.DynamicOn(func() string {
 				hn := h()
 				if !hn.ok || len(hn.ex.History) == 0 {
 					return ""
 				}
-				return fmt.Sprint(b.Focused(), hn.ex.History)
+				return fmt.Sprint(hn.ex.History)
 			}, func(k string) {
 				if k == "" {
 					return
 				}
-				ink := p.ink.Alpha(.7)
-				if ui.Untrack(b.Focused) {
-					ink = p.paper.Alpha(.8)
-				}
 				hist := ui.Untrack(func() []int { return h().ex.History })
-				stabilityBarsIn(p, ink, hist, 4, 16).Style(style.NoShrink(true), style.Margin(0, 0, 0, 4))
+				stabilityBarsIn(p, p.ink.Alpha(.7), hist, 4, 16).Style(style.NoShrink(true))
 			})
+			// Bowel's switch, at a TV's size; the card is what is pressed.
+			knob := ui.AnimateTo(func() float32 {
+				if on() {
+					return 1
+				}
+				return 0
+			}, ui.Animation{Duration: 160 * time.Millisecond})
+			tvShimmer(tvSwitchFace(ui.Box().Key("tv-switch").Style(style.Width(52), style.Height(30), style.NoShrink(true), style.Margin(0, 0, 0, 4)).AccessHidden(true), p, knob.Get), func() bool { return h().busy })
 		})
 	})
 }
 
 // tvSwitchFace is Bowel's switch (switchFace) painted rather than filled,
-// so that it keeps its colors in a remote's focus capsule, where a fill as
-// large as a switch's gives way to the capsule's. Its knob is at pos (0
-// off, 1 on), which it follows.
+// so that it keeps its colors over the focus's lift, where a fill as large
+// as a switch's gives way to the lift's. Its knob is at pos (0 off, 1 on),
+// which it follows.
 func tvSwitchFace(e ui.Element, p *pal, pos func() float32) ui.Element {
 	if p.console {
 		return switchFace(e, p, pos, false)
@@ -588,25 +598,17 @@ func tvSwitchFace(e ui.Element, p *pal, pos func() float32) ui.Element {
 }
 
 // tvRule is the short rule under what is chosen (a page, a mode, a way),
-// painted rather than filled so that it stays in a remote's focus capsule,
-// in the capsule's text color there (focused). Not chosen (on), it holds
-// the room alone. It follows both.
-func tvRule(p *pal, on, focused func() bool) ui.Element {
+// in the ink. Not chosen (on), it holds the room alone. It follows on.
+func tvRule(p *pal, on func() bool) ui.Element {
 	e := ui.Box().Style(style.NoShrink(true)).AccessHidden(true)
 	ui.Effect(func() {
 		on()
-		focused()
 		e.Repaint()
 	})
 	return e.Draw(func(pt *ui.Painter, r ui.Rect) {
-		if !ui.Untrack(on) {
-			return
+		if ui.Untrack(on) {
+			pt.Fill(r, p.ink, r.H/2)
 		}
-		col := p.ink
-		if ui.Untrack(focused) {
-			col = p.paper // the capsule's text
-		}
-		pt.Fill(r, col, r.H/2)
 	})
 }
 
@@ -642,18 +644,27 @@ func (u *UI) tvStateLine(p *pal, rid func() string) {
 	tvShimmer(t, func() bool { return u.pending("takeover") })
 }
 
-// tvModes are 规则, 全局 and 直连 as the desktop's hero sets them: words in
-// the display type, the one in use in ink over a short rule, the others
-// faint; OK on another switches to it. Under them, what the mode does.
+// tvModes are 规则, 全局 and 直连, the control card's foot (tvHome), as the
+// desktop's hero sets them: words in the display type, the one in use in
+// ink over a short rule, the others faint; OK on another switches to it.
+// Beside them, what the mode does.
 func (u *UI) tvModes(p *pal) {
 	busy := func() bool { return u.pending("mode") }
+	ui.Row().Style(style.Gap(14), style.Align(style.Center), style.Padding(0, 6, 2, 6)).Children(func() {
+		u.tvModeWords(p, busy)
+		u.tvModeSays(p)
+	})
+}
+
+// tvModeWords are the three modes' words, a radio group.
+func (u *UI) tvModeWords(p *pal, busy func() bool) {
 	// Down from the takeover lands on the mode in use (the radio group's
 	// checked one), wherever it sits.
-	ui.Row().Key("tv-modes").Role(ui.RoleRadioGroup).Label(i18n.T("模式", "Mode")).FocusGroup(ui.Horizontal).Style(style.Gap(6), style.Margin(16, 0, 0, 10), style.Align(style.End)).Children(func() {
+	ui.Row().Key("tv-modes").Role(ui.RoleRadioGroup).Label(i18n.T("模式", "Mode")).FocusGroup(ui.Horizontal).Style(style.Gap(4), style.Align(style.End), style.NoShrink(true)).Children(func() {
 		for _, m := range []string{"rule", "global", "direct"} {
 			key := "tv-mode:" + m
 			on := func() bool { return u.snap.Get().Mode == m }
-			b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Padding(6, 16, 8, 16), style.Radius(p.r(12)), style.Align(style.Start)).
+			b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Padding(5, 12, 6, 12), style.Radius(p.r(10)), style.Align(style.Start)).
 				Role(ui.RoleRadio).Checked(on).Label(panelModeWord(m)).OnClick(func() {
 				if u.app == nil || ui.Untrack(on) || ui.Untrack(busy) {
 					return
@@ -673,23 +684,30 @@ func (u *UI) tvModes(p *pal) {
 					if on {
 						col = p.ink
 					}
-					tvShimmer(dispIn(ui.Text(modeWord(m)), p, col).Style(style.FontSize(30), style.FontWeight(600), tvInk(p, col), style.NoWrap(true)), func() bool { return on && busy() })
+					tvShimmer(dispIn(ui.Text(modeWord(m)), p, col).Style(style.FontSize(22), style.FontWeight(600), tvInk(p, col), style.NoWrap(true)), func() bool { return on && busy() })
 				})
-				tvRule(p, on, b.Focused).Style(style.Height(3), style.Width(style.Fill), style.Margin(5, 0, 0, 0))
+				tvRule(p, on).Style(style.Height(3), style.Width(style.Fill), style.Margin(4, 0, 0, 0))
 			})
 		}
 	})
+}
+
+// tvModeSays is what the mode in use does, in words.
+func (u *UI) tvModeSays(p *pal) {
 	ui.Text(func() string {
 		s := u.snap.Get()
 		if s.Mode == "rule" && s.Imported != nil {
 			return fmt.Sprintf(i18n.T("按「%[1]s」自带的 %[2]d 条规则分流。", "Split by the %[2]d rules of %[1]s."), s.Imported.Name, s.Imported.Rules)
 		}
 		return map[string]string{
-			"rule":   fmt.Sprintf(i18n.T("按 %[1]d 条规则分流；没命中的归「其他流量」。", "%d %s sort the traffic; what none matches is Other."), s.RuleCount, rulesWord(s.RuleCount)),
+			// Its two clauses a line each, so the narrow room beside the
+			// modes doesn't break a word of either.
+			"rule": fmt.Sprintf(i18n.T("按 %[1]d 条规则分流", "%d %s sort the traffic"), s.RuleCount, rulesWord(s.RuleCount)) + "\n" +
+				i18n.T("没命中的归「其他流量」", "What none matches is Other"),
 			"global": i18n.T("所有流量都走当前出口，规则暂不生效。", "All traffic goes through the current exit; rules are paused."),
 			"direct": i18n.T("所有流量直接连接，不经过任何节点。", "All traffic connects directly, through no node."),
 		}[s.Mode]
-	}).Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.SingleLine(true), style.Ellipsis("…"), style.Margin(12, 0, 0, 26))
+	}).Style(style.FontSize(tvSmall-1), style.LineHeight(1.35), tvInk(p, p.mute), style.MaxLines(2), style.Balance(true), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0))
 }
 
 // tvTraffic is the last minute's traffic, as under the desktop's map: the
@@ -697,13 +715,13 @@ func (u *UI) tvModes(p *pal) {
 // the routes' colors, and which color is which. OK opens 活动.
 func (u *UI) tvTraffic(p *pal) {
 	t := u.tick.Get
-	b := tvCard("tv-numbers", p, i18n.T("活动", "Activity")).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Padding(20, 24), style.Gap(12)).
+	b := tvCard("tv-numbers", p, i18n.T("活动", "Activity")).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Padding(12, 20), style.Gap(4)).
 		OnClick(func() { u.page.Set("activity") })
 	u.tvRefocus(b, "tv-numbers")
 	b.Children(func() {
 		ui.Row().Style(style.Gap(18), style.Align(style.Baseline)).Children(func() {
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(4)).Children(func() {
-				disp(ui.Text(func() string { v, _ := splitRate(t().Down); return "↓ " + v }), p).Style(style.FontSize(36), style.FontWeight(600), style.FontFeatures("tnum"), tvInk(p, p.ink), style.NoWrap(true))
+				disp(ui.Text(func() string { v, _ := splitRate(t().Down); return "↓ " + v }), p).Style(style.FontSize(30), style.FontWeight(600), style.FontFeatures("tnum"), tvInk(p, p.ink), style.NoWrap(true))
 				ui.Text(func() string { _, unit := splitRate(t().Down); return unit }).Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.NoWrap(true))
 			})
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(4)).Children(func() {
@@ -711,29 +729,25 @@ func (u *UI) tvTraffic(p *pal) {
 				ui.Text(func() string { _, unit := splitRate(t().Up); return unit }).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true))
 			})
 		})
-		u.trafficBars(p, 60).Style(style.Grow(1), style.MinHeight(56))
+		u.trafficBars(p, 60).Style(style.Grow(1), style.MinHeight(40))
 		ui.Row().Style(style.Gap(10)).Children(func() {
 			ui.Text(func() string {
 				return fmt.Sprintf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t().TodayDown), fmtBytes(t().MonthDown))
 			}).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true), style.Grow(1))
 			ui.Text(i18n.T("颜色 = 路由", "Color = route")).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true))
 		})
-		// Which color is which: the groups that carry traffic, as the map's
-		// legend.
-		ui.Row().Style(style.Wrap(true), style.GapX(16), style.GapY(6)).Children(func() {
-			ui.For(func() []tvLegend {
-				var out []tvLegend
-				for _, r := range u.phoneGroupsShown() {
-					if !r.Reject {
-						out = append(out, tvLegend{r.ID, r.Name})
-					}
-				}
-				return out
-			}, func(l tvLegend) string { return l.id }, func(l tvLegend) {
-				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+		// Which color is which, as the map's legend: on one line, the
+		// busiest groups, then how many more.
+		legend := func() ([]tvLegend, int) { return tvLegendItems(u.phoneGroupsShown(), u.tvLegendTraffic()) }
+		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+			ui.For(func() []tvLegend { l, _ := legend(); return l }, func(l tvLegend) string { return l.id }, func(l tvLegend) {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Children(func() {
 					ui.Box().Style(style.Width(12), style.Height(3), style.Radius(1), style.Background(p.routeColor(l.id)), style.NoShrink(true))
-					ui.Text(l.name).Style(style.FontSize(tvSmall-1), tvInk(p, p.ink2), style.NoWrap(true))
+					ui.Text(l.name).Style(style.FontSize(tvSmall-1), tvInk(p, p.ink2), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 				})
+			})
+			ui.Show(func() bool { _, n := legend(); return n > 0 }, func() {
+				ui.Text(func() string { _, n := legend(); return fmt.Sprintf("+%d", n) }).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true), style.NoShrink(true))
 			})
 		})
 	})
@@ -741,6 +755,39 @@ func (u *UI) tvTraffic(p *pal) {
 
 // tvLegend is a group in the traffic's legend.
 type tvLegend struct{ id, name string }
+
+// tvLegendMax is how many groups the legend names: as many as one line of
+// the traffic card holds.
+const tvLegendMax = 3
+
+// tvLegendItems are the groups the legend names, the busiest by traffic
+// first (in their own order when even), and how many more there are.
+// Refused traffic has no color and is not among them.
+func tvLegendItems(groups []RouteView, traffic map[string]int64) ([]tvLegend, int) {
+	var out []tvLegend
+	for _, r := range groups {
+		if !r.Reject {
+			out = append(out, tvLegend{r.ID, r.Name})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b tvLegend) int { return cmp.Compare(traffic[b.id], traffic[a.id]) })
+	if len(out) <= tvLegendMax {
+		return out, 0
+	}
+	return out[:tvLegendMax], len(out) - tvLegendMax
+}
+
+// tvLegendTraffic is what each route downloaded over the traffic's minute
+// and a half (UI.home's history).
+func (u *UI) tvLegendTraffic() map[string]int64 {
+	sum := map[string]int64{}
+	for _, t := range u.home.hist.Get() {
+		for id, v := range t.ByRoute {
+			sum[id] += v
+		}
+	}
+	return sum
+}
 
 // tvGroupsPerRow is how many group cards a row holds.
 const tvGroupsPerRow = 4
@@ -930,7 +977,7 @@ func (u *UI) tvPickerBody(p *pal, rid string) {
 						}
 						return p.ink2
 					}))
-				tvRule(p, on, b.Focused).Style(style.Width(16), style.Height(2), style.Margin(3, 0, 0, 0))
+				tvRule(p, on).Style(style.Width(16), style.Height(2), style.Margin(3, 0, 0, 0))
 			})
 		}
 	})
@@ -1017,8 +1064,7 @@ func (u *UI) tvNodeRow(p *pal, rid string, n *ui.Store[NodeView], start bool) {
 			}).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		})
 		ui.Show(on, func() {
-			// In use: the theme's dot and the words, a mark small enough
-			// to keep its color in the focus's capsule.
+			// In use: the theme's dot and the words.
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 				ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(p.accentLine), style.NoShrink(true))
 				ui.Text(i18n.T("正在使用", "In use")).Style(style.FontSize(tvSmall), style.FontWeight(600), tvInk(p, p.ink2), style.NoWrap(true))
@@ -1039,18 +1085,10 @@ func (u *UI) tvNodeRow(p *pal, rid string, n *ui.Store[NodeView], start bool) {
 			case strings.HasPrefix(k, "failed:"): // timed out or refused: in words, in any skin
 				failTag(p, strings.TrimPrefix(k, "failed:"), tvSmall).Style(style.NoShrink(true))
 			default:
-				// A rich text's words follow no group (tvInk): the row's
-				// focus turns them to the paper itself.
-				onInk := func(c style.Color) style.Color {
-					if b.Focused() {
-						return p.paper
-					}
-					return c
-				}
 				ui.RichText(func() {
 					ui.Text(func() string { return fmt.Sprint(n.Get().Delay) }).Style(style.FontSize(tvBody+2), style.FontWeight(700),
-						style.TextColor(func() style.Color { nv := n.Get(); return onInk(delayColor(p, nv.Delay, nv.Tested)) }))
-					ui.Text(" ms").Style(style.FontSize(tvSmall), style.TextColor(func() style.Color { return onInk(p.mute) }))
+						style.TextColor(func() style.Color { nv := n.Get(); return delayColor(p, nv.Delay, nv.Tested) }))
+					ui.Text(" ms").Style(style.FontSize(tvSmall), style.TextColor(p.mute))
 				}).Style(style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true))
 			}
 		})

@@ -1,12 +1,14 @@
 package main
 
 import (
+	"fmt"
 	"image/color"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
@@ -17,6 +19,162 @@ func tvSettle(tt *ui.Tester) {
 	tt.Frame()
 	tt.Advance(400 * time.Millisecond)
 	tt.Frame()
+}
+
+// TestTVHomeFitsTwoGroupRows: 主页's first screen holds the takeover and
+// the three modes in one control card of about 160, and under it both
+// rows of groups whole, above the screen's foot (#1177, #1186).
+func TestTVHomeFitsTwoGroupRows(t *testing.T) {
+	asTV(t)
+	u := fixtureUI()
+	tt := ui.NewTester(u.view, 960, 540)
+	tt.Advance(time.Second)
+	tt.Frame()
+	find := func(ok func(a ui.AccessInfo) bool) (ui.Rect, bool) {
+		for _, a := range tt.AccessAll() {
+			if ok(a) {
+				return a.Bounds, true
+			}
+		}
+		return ui.Rect{}, false
+	}
+	card, ok := find(func(a ui.AccessInfo) bool { return a.Role == ui.RoleGroup && a.Name == "接管与模式" })
+	if !ok {
+		t.Fatalf("no control card: %q", tt.Texts())
+	}
+	if card.H > 160 {
+		t.Errorf("the control card is %v high, want at most 160", card.H)
+	}
+	inside := func(r ui.Rect) bool {
+		return r.X >= card.X && r.Y >= card.Y && r.X+r.W <= card.X+card.W && r.Y+r.H <= card.Y+card.H
+	}
+	hero, ok := find(func(a ui.AccessInfo) bool {
+		return a.Role == ui.RoleSwitch && strings.HasPrefix(a.Name, "关闭接管")
+	})
+	if !ok || !inside(hero) {
+		t.Errorf("the takeover at %v, not in the card at %v", hero, card)
+	}
+	for _, m := range []string{"规则", "全局", "直连"} {
+		r, ok := find(func(a ui.AccessInfo) bool { return a.Role == ui.RoleRadio && a.Name == m })
+		if !ok || !inside(r) {
+			t.Errorf("mode %s at %v, not in the card at %v", m, r, card)
+		}
+	}
+	for _, g := range u.phoneGroupsShown() {
+		r, ok := find(func(a ui.AccessInfo) bool { return strings.HasPrefix(a.Name, g.Name+" · ") })
+		if !ok || r.H < 80 || r.Y+r.H > 540 {
+			t.Errorf("group %s at %v: not whole on the first screen", g.Name, r)
+		}
+	}
+	// Beside the card, the traffic keeps its legend: which color is which
+	// group, on one line inside its card.
+	tvCheckLegend(t, tt, u)
+}
+
+// tvCheckLegend: the traffic card's legend names the busiest groups on one
+// line, whole inside the card, and counts the others (+n).
+func tvCheckLegend(t *testing.T, tt *ui.Tester, u *UI) {
+	t.Helper()
+	var traffic ui.Rect
+	for _, a := range tt.AccessAll() {
+		if a.Name == "活动" && a.Bounds.H > 100 {
+			traffic = a.Bounds
+		}
+	}
+	if traffic.H == 0 {
+		t.Fatalf("no traffic card: %q", tt.Texts())
+	}
+	in := func(r ui.Rect) bool {
+		return r.X >= traffic.X && r.Y >= traffic.Y && r.X+r.W <= traffic.X+traffic.W && r.Y+r.H <= traffic.Y+traffic.H
+	}
+	items, more := tvLegendItems(u.phoneGroupsShown(), u.tvLegendTraffic())
+	if len(items) == 0 {
+		t.Fatal("no legend")
+	}
+	var line float32 = -1
+	for _, l := range items {
+		if l.name == panelModeWord("direct") || l.name == modeWord("direct") {
+			continue // 直连's word is also a mode's, which Find meets first
+		}
+		r, ok := tt.Find(l.name)
+		if !ok || !in(r) {
+			t.Errorf("legend %s at %v, not whole in the traffic card at %v", l.name, r, traffic)
+			continue
+		}
+		if line < 0 {
+			line = r.Y
+		} else if d := r.Y - line; d > 1 || d < -1 {
+			t.Errorf("legend %s at y %v, not on the line at %v", l.name, r.Y, line)
+		}
+	}
+	if more > 0 {
+		r, ok := tt.Find(fmt.Sprintf("+%d", more))
+		if !ok || !in(r) {
+			t.Errorf("+%d at %v, not in the traffic card at %v", more, r, traffic)
+		}
+	}
+}
+
+// TestTVModeSaysBreaksAtClause: beside the modes, what 规则 does takes two
+// lines broken between its clauses, never inside 没命中.
+func TestTVModeSaysBreaksAtClause(t *testing.T) {
+	asTV(t)
+	u := fixtureUI()
+	tt := ui.NewTester(u.view, 960, 540)
+	tt.Advance(time.Second)
+	tt.Frame()
+	for _, s := range tt.Texts() {
+		if !strings.HasPrefix(s, "按 79 条规则分流") {
+			continue
+		}
+		if !strings.Contains(s, "分流\n没命中") {
+			t.Errorf("the mode's words %q break where the line runs out, not between the clauses", s)
+		}
+		if r, _ := tt.Find(s); r.H > 40 {
+			t.Errorf("the mode's words %q take %v high, more than two lines", s, r.H)
+		}
+		return
+	}
+	t.Fatalf("no words for 规则: %q", tt.Texts())
+}
+
+// TestTVTrafficLegendFitsOneLine: a crowded home keeps the busiest three
+// route colors and counts the rest, instead of wrapping below the card.
+func TestTVTrafficLegendFitsOneLine(t *testing.T) {
+	groups := make([]RouteView, 13)
+	traffic := map[string]int64{}
+	for i := range groups {
+		groups[i] = RouteView{ID: fmt.Sprintf("route-%02d", i), Name: fmt.Sprintf("Route %02d", i)}
+		traffic[groups[i].ID] = int64(i)
+	}
+	groups[12].Reject = true // refused: no color, not in the legend
+	traffic[groups[12].ID] = 99
+	items, more := tvLegendItems(groups, traffic)
+	if len(items) != 3 || more != 9 {
+		t.Fatalf("legend has %d items and +%d, want 3 and +9", len(items), more)
+	}
+	for i, item := range items {
+		if want := fmt.Sprintf("route-%02d", 11-i); item.id != want {
+			t.Errorf("legend item %d is %q, want %s, the busiest first", i, item.id, want)
+		}
+	}
+}
+
+// TestTVHomeLegendWithTwelveGroups: twelve groups and more keep the legend
+// on one line in the traffic card.
+func TestTVHomeLegendWithTwelveGroups(t *testing.T) {
+	asTV(t)
+	u := fixtureUI()
+	u.editSnap(func(s *Snapshot) {
+		for i := len(s.Routes); i < 13; i++ {
+			s.Routes = append(s.Routes, RouteView{ID: fmt.Sprintf("extra-%d", i), Name: fmt.Sprintf("分组 %d", i), Direct: true})
+		}
+	})
+	tt := tvShot(t, u, "tvn-legend-12")
+	if n := len(u.phoneGroupsShown()); n < 13 {
+		t.Fatalf("%d groups", n)
+	}
+	tvCheckLegend(t, tt, u)
 }
 
 // TestTVShellPages: a TV draws its own window, page by page: the pages
@@ -225,9 +383,10 @@ func TestTVFocusHasNoRing(t *testing.T) {
 	}
 }
 
-// TestTVFocusIsAnInkCapsule: the remote's focus fills a card with the ink,
-// as 0.11's did, its words turned to the paper, in the dark and the light.
-func TestTVFocusIsAnInkCapsule(t *testing.T) {
+// TestTVFocusIsALift: the remote's focus lifts a card, as 0.4.13's did: a
+// soft surface rimmed in the theme color, not filled with the ink, in the
+// dark and the light (#1177, #1186).
+func TestTVFocusIsALift(t *testing.T) {
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
@@ -235,46 +394,99 @@ func TestTVFocusIsAnInkCapsule(t *testing.T) {
 		u := fixtureUI()
 		tt := ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: dark})
 		tt.Advance(time.Second)
-		tvWalk(tt, ui.KeyRight, ui.KeyDown, ui.KeyDown, ui.KeyRight) // a group's card
+		tvWalk(tt, ui.KeyDown, ui.KeyDown, ui.KeyRight) // a group's card
 		tt.Advance(400 * time.Millisecond)
 		tt.Frame()
 		name, r := tvFocusedBox(tt)
-		if name == "" {
-			t.Fatal("no focus")
+		if !strings.HasPrefix(name, "AI 服务") {
+			t.Fatalf("dark %v: the focus on %q, want a group's card", dark, name)
 		}
-		img := tt.Image()
-		scale := float32(img.Bounds().Dx()) / 960
-		at := func(x, y float32) color.NRGBA {
-			return color.NRGBAModel.Convert(img.At(int(x*scale), int(y*scale))).(color.NRGBA)
-		}
-		near := func(a, b color.NRGBA) int {
-			return max(absDiff(a.R, b.R), absDiff(a.G, b.G), absDiff(a.B, b.B))
-		}
-		paper, fill := at(r.X+r.W/2, r.Y-30), at(r.X+r.W-4, r.Y+r.H/2)
-		if d := near(fill, paper); d < 120 {
-			t.Errorf("dark %v: the focus %q at %v is filled %v, on paper %v: no capsule", dark, name, r, fill, paper)
-		}
-		// Its words: pixels of the paper inside the ink.
-		var words int
-		for y := r.Y + 2; y < r.Y+r.H-2; y++ {
-			for x := r.X + 2; x < r.X+r.W-2; x++ {
-				if near(at(x, y), paper) < 40 {
-					words++
-				}
-			}
-		}
-		if words < 300 { // about 800 turned, 24 not
-			t.Errorf("dark %v: the focus %q has %d pixels of the paper: its words are not turned", dark, name, words)
-		}
+		tvCheckLift(t, tt, dark, name, r)
+	}
+}
+
+// tvCheckLift checks that the focus on name at r is a lift rimmed in the
+// theme color, not the ink's capsule.
+func tvCheckLift(t *testing.T, tt *ui.Tester, dark bool, name string, r ui.Rect) {
+	t.Helper()
+	p := skinByID(themeSkin).pal(dark)
+	p.setAccent(themeAccent)
+	p = tvLook(p)
+	img := tt.Image()
+	scale := float32(img.Bounds().Dx()) / 960
+	at := func(x, y float32) color.NRGBA {
+		return color.NRGBAModel.Convert(img.At(int(x*scale), int(y*scale))).(color.NRGBA)
+	}
+	rgb := func(c style.Color) color.NRGBA { return color.NRGBA{c.R, c.G, c.B, 255} }
+	near := func(a, b color.NRGBA) int {
+		return max(absDiff(a.R, b.R), absDiff(a.G, b.G), absDiff(a.B, b.B))
+	}
+	if fill := at(r.X+r.W-4, r.Y+r.H/2); near(fill, rgb(p.ink)) < 80 {
+		t.Errorf("dark %v: the focus %q at %v is filled %v, the ink: a capsule, not a lift", dark, name, r, fill)
+	}
+	if rim := at(r.X+1, r.Y+r.H/2); near(rim, rgb(p.accentLine)) > 40 {
+		t.Errorf("dark %v: the focus %q at %v rimmed %v, want the theme color %v", dark, name, r, rim, rgb(p.accentLine))
 	}
 }
 
 func absDiff(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
 
-// TestTVTabFocusIsAnInkCapsule: a page's tab along the top takes the
-// remote's focus as the cards do, an ink capsule with no ring, and the rule
-// under the page shown still shows in it, in the dark and the light.
-func TestTVTabFocusIsAnInkCapsule(t *testing.T) {
+// TestTVFocusKeepsOwnBorder: out of the focus, what the remote may land on
+// keeps its own edge (a 1dp hairline, or none): the focus's rim is drawn
+// only while it is focused.
+func TestTVFocusKeepsOwnBorder(t *testing.T) {
+	asTV(t)
+	p := tvLook(skinByID(themeSkin).pal(false))
+	edge := style.RGB(255, 0, 0)
+	var lined, bare ui.Element
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Padding(20), style.Gap(20), style.Background(p.paper)).Children(func() {
+			lined = tvFocusRoom(ui.ButtonBase().Label("lined").Style(style.Width(120), style.Height(48), style.BorderWidth(1), style.BorderColor(edge)), p)
+			bare = tvFocusRoom(ui.ButtonBase().Label("bare").Style(style.Width(120), style.Height(48), style.Background(p.card)), p)
+		})
+	}, 200, 200)
+	tt.Frame()
+	img := tt.Image()
+	at := func(x, y float32) color.NRGBA {
+		return color.NRGBAModel.Convert(img.At(int(x), int(y))).(color.NRGBA)
+	}
+	r := lined.Bounds()
+	if c := at(r.X+r.W/2, r.Y); c.R < 200 || c.G > 80 {
+		t.Fatalf("the lined button's own edge is %v, not its red", c)
+	}
+	if c := at(r.X+r.W/2, r.Y+1); c.R > 200 && c.G < 80 {
+		t.Errorf("the lined button's edge is 2dp out of the focus: %v at its second row", c)
+	}
+	b := bare.Bounds()
+	card := color.NRGBA{p.card.R, p.card.G, p.card.B, 255}
+	if c := at(b.X+b.W/2, b.Y); max(absDiff(c.R, card.R), absDiff(c.G, card.G), absDiff(c.B, card.B)) > 8 {
+		t.Errorf("the bare card's edge is %v out of the focus, want its fill %v", c, card)
+	}
+}
+
+// TestTVSkinWornIsNoFocus: the skin worn is marked by its dot, not by an
+// ink edge round its swatch, which reads as the focus's rim.
+func TestTVSkinWornIsNoFocus(t *testing.T) {
+	asTV(t)
+	p := tvLook(skinByID(themeSkin).pal(false))
+	var sw ui.Element
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Padding(20), style.Background(p.paper)).Children(func() {
+			sw = tvSkinSwatch(p, skinByID(themeSkin)).Style(style.Width(148), style.Height(80))
+		})
+	}, 200, 140)
+	tt.Frame()
+	r := sw.Bounds()
+	c := color.NRGBAModel.Convert(tt.Image().At(int(r.X+r.W/2), int(r.Y)+1)).(color.NRGBA)
+	if max(absDiff(c.R, p.ink.R), absDiff(c.G, p.ink.G), absDiff(c.B, p.ink.B)) < 60 {
+		t.Errorf("the worn skin's swatch is edged %v, the ink", c)
+	}
+}
+
+// TestTVTabFocusIsALift: a page's tab along the top takes the remote's
+// focus as the cards do, a lift with no ring past it, and the rule under
+// the page shown still shows in it, in the dark and the light.
+func TestTVTabFocusIsALift(t *testing.T) {
 	asTV(t)
 	tvRemote.Store(true)
 	t.Cleanup(func() { tvRemote.Store(false) })
@@ -297,12 +509,9 @@ func TestTVTabFocusIsAnInkCapsule(t *testing.T) {
 		near := func(a, b color.NRGBA) int {
 			return max(absDiff(a.R, b.R), absDiff(a.G, b.G), absDiff(a.B, b.B))
 		}
-		paper, fill := at(r.X-10, r.Y+r.H/2), at(r.X+6, r.Y+r.H/2)
-		if d := near(fill, paper); d < 120 {
-			t.Errorf("dark %v: the tab at %v is filled %v, on paper %v: no capsule", dark, r, fill, paper)
-		}
+		tvCheckLift(t, tt, dark, name, r)
 		ring := 0
-		for d := float32(1); d <= 6; d++ {
+		for d := float32(2); d <= 6; d++ { // past the rim's own edge
 			for x := r.X - d; x <= r.X+r.W+d; x++ {
 				for _, y := range []float32{r.Y - d, r.Y + r.H + d} {
 					if c := at(x, y); int(c.G)-int(c.B) > 40 && int(c.G)-int(c.R) > 10 {

@@ -104,8 +104,9 @@ func sheet(t *testing.T, path string, imgs []image.Image) {
 	}
 }
 
-// TestTVSkinLook: on a TV every skin's muted text reads at 4.5:1 on its paper
-// and cards, and its faint marks at 2.6:1; off a TV the palette is the
+// TestTVSkinLook: on a TV every skin's muted text reads at 4.5:1 on its paper,
+// its cards and the focus's lift, its faint marks at 2.6:1, and faint words
+// under the focus at 4.5:1 too; off a TV the palette is the
 // skin's own, and 代理's board lists as many rows as before.
 func TestTVSkinLook(t *testing.T) {
 	was := onTV
@@ -121,12 +122,23 @@ func TestTVSkinLook(t *testing.T) {
 			}
 			onTV = true
 			p := tvLook(base)
-			for _, bg := range []s.Color{p.paper, p.card} {
+			for _, bg := range []s.Color{p.paper, p.card, tvLifted(p)} {
 				if c := contrast(p.mute, bg); c < tvMuteContrast {
 					t.Errorf("%s dark=%v: muted text %.2f:1", k.id, p.dark, c)
 				}
 				if c := contrast(p.faint, bg); c < tvFaintContrast {
 					t.Errorf("%s dark=%v: faint %.2f:1", k.id, p.dark, c)
+				}
+			}
+			// What the focus lifts keeps its words: the faint ones too (a mode
+			// not in use, an arrow that can't move) read as body text there.
+			if c := contrast(p.faint, tvLifted(p)); c < tvMuteContrast {
+				t.Errorf("%s dark=%v: faint words on the focus %.2f:1", k.id, p.dark, c)
+			}
+			// Faint stays a step under muted, never over it.
+			for _, bg := range []s.Color{p.paper, p.card, tvLifted(p)} {
+				if f, m := contrast(p.faint, bg), contrast(p.mute, bg); f > m+.01 {
+					t.Errorf("%s dark=%v: faint %.2f:1 stronger than muted %.2f:1", k.id, p.dark, f, m)
 				}
 			}
 			if p.ink != base.ink || p.accent != base.accent || homeRows(4) != 3 {
