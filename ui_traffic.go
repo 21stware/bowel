@@ -25,10 +25,10 @@ func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 	speed := func() ui.Element { return speedLine(p, u.tick.Get) }
 	if box.W < 480 {
 		// Beside 连接, narrow: the speed over the bars, the totals beside it.
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 12, paneX), s.Gap(6)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 18, paneX), s.Gap(6)).Children(func() {
 			cellKicker(p, "traffic", trafficWord())
 			u.share(speedMatch{}, "speed", speed)
-			u.sharedBars(p, max(20, box.H-14-12-15-6-30-6-15-6))
+			u.sharedBars(p, max(12, box.H-14-18-15-6-34-6-15-6))
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				ui.Text(func() string {
 					return fmt.Sprintf(i18n.T("今日 %s", "Today %s"), fmtBytes(u.tick.Get().TodayDown))
@@ -39,7 +39,7 @@ func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 		})
 		return
 	}
-	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 12, paneX), s.Gap(24)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 18, paneX), s.Gap(24)).Children(func() {
 		ui.Column().Style(s.Gap(6), s.NoShrink(true)).Children(func() {
 			cellKicker(p, "traffic", trafficWord())
 			u.share(speedMatch{}, "speed", speed)
@@ -50,7 +50,7 @@ func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 			}).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true))
 		})
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0), s.Gap(5)).Children(func() {
-			u.sharedBars(p, max(20, box.H-14-12-5-15))
+			u.sharedBars(p, max(20, box.H-14-18-5-15))
 			ui.Text(i18n.T("最近 90 秒 · 颜色 = 路由", "Last 90 seconds · Color = route")).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true), s.AlignSelf(s.End))
 		})
 	})
