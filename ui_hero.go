@@ -719,7 +719,20 @@ func (u *UI) heroHint(p *pal, quiet bool) {
 // heroNormal is the hero's normal view, in a cell of box's size: made
 // again as that changes (cellView).
 func (u *UI) heroNormal(p *pal, box ui.Rect) {
-	pad(18).Children(func() {
+	// With 开发者配置 folded the cell is taller than the grid's; what it
+	// shows keeps the grid's height and size, at the top, so that folding
+	// opens no gap in it and changes no size.
+	var extra float32
+	if g := ui.Untrack(u.home.layout).heroH; g > 0 && g < box.H {
+		box.H, extra = g, box.H-g
+	}
+	defer func() {
+		// What it has under that: its route's last 90 seconds, as tall.
+		if extra >= 60 {
+			u.heroBars(p, extra)
+		}
+	}()
+	pad(18).Style(style.Height(box.H), style.NoShrink(true)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			u.heroLogo(p, 15)
 			u.heroState(p)
@@ -729,6 +742,56 @@ func (u *UI) heroNormal(p *pal, box ui.Rect) {
 		u.heroBoardExit(p, box.W-52, box.H) // 52: its padding
 		// Short, the cell keeps the hint only for what needs doing.
 		ui.Column().Style(style.Margin(10, 0, 0, 0)).Children(func() { u.heroHint(p, box.H > 0 && box.H < 300) })
+	})
+}
+
+// heroBars are the hero's route's download in the last 90 seconds, a
+// second a bar in its color, in hh under what 主控 shows when 开发者配置 is
+// folded and the cell is taller than the grid's.
+func (u *UI) heroBars(p *pal, hh float32) {
+	h := &u.home
+	rid := func() string { return u.heroRouteFor(false) }
+	ui.Column().Key("hero-bars").Style(style.Height(hh), style.NoShrink(true), style.Gap(8), style.Padding(0, paneX, 18, paneX)).Children(func() {
+		ui.Row().Style(style.Align(style.Center), style.Gap(8)).Children(func() {
+			label := func() string {
+				return fmt.Sprintf(i18n.T("%s · 最近 90 秒", "%s · last 90 seconds"), u.route(rid()).Name)
+			}
+			ui.Text(label).Style(style.FontSize(11.5), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+			ui.Spacer()
+			ui.Text(func() string { return u.routeRate(rid())() }).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.NoWrap(true))
+		})
+		e := ui.Box().Style(style.Grow(1), style.Width(style.Fill))
+		ui.Effect(func() {
+			h.hist.Get()
+			u.snap.Get()
+			e.Repaint()
+		})
+		e.Draw(func(pt *ui.Painter, r ui.Rect) {
+			const n = 90
+			id := ui.Untrack(rid)
+			hist := h.hist.Peek()
+			if len(hist) > n {
+				hist = hist[len(hist)-n:]
+			}
+			var peak int64
+			for _, t := range hist {
+				peak = max(peak, t.ByRoute[id])
+			}
+			// Nothing through it: a flat line, as 流量's.
+			pt.Fill(ui.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, p.hair, 0)
+			if peak <= 0 {
+				return
+			}
+			bw := r.W / n
+			off := float32(n - len(hist))
+			col := p.routeColor(id).Alpha(.85)
+			for i, t := range hist {
+				if v := t.ByRoute[id]; v > 0 {
+					bh := r.H * float32(v) / float32(peak) / 1.05
+					pt.Fill(ui.Rect{X: r.X + (off+float32(i))*bw + .5, Y: r.Y + r.H - bh, W: max(bw-1.2, .5), H: bh}, col, 0)
+				}
+			}
+		})
 	})
 }
 

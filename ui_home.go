@@ -81,6 +81,8 @@ type homeUI struct {
 	bwOpen *ui.Signal[bool]
 	bwPlan bandwidthPlan
 	tools  toolsUI // the developer tools' preview before a write, and the tests' results
+	// devOpen: 开发者配置's rows are unfolded on the board.
+	devOpen *ui.Signal[bool]
 	// paused holds 刚刚's events as they were when it was paused; nil while
 	// they run.
 	paused *ui.Signal[[]Event]
@@ -112,7 +114,7 @@ func newHomeUI() homeUI {
 		region: ui.NewSignal(""), query: ui.NewSignal(""), sortBy: ui.NewSignal(""),
 		nodeHold: ui.NewSignal(false), picking: ui.NewSignal(""), regionsEdit: ui.NewSignal(false),
 		targetsOpen: ui.NewSignal(false), targetsNew: ui.NewSignal(""), targetsErr: ui.NewSignal(""),
-		bwOpen:    ui.NewSignal(false),
+		bwOpen: ui.NewSignal(false), devOpen: ui.NewSignal(false),
 		paused:    ui.NewSignalFunc[[]Event](nil, nil),
 		hist:      ui.NewSignalFunc[[]Tick](nil, nil),
 		colScroll: ui.NewScrollState(), colY: ui.NewSignal[float32](0),
@@ -399,6 +401,19 @@ func boxes(cols, rows []float32, w, h float32) map[string]ui.Rect {
 	return out
 }
 
+// foldTakeover moves the line between 主控 and 模式与接管 down to y,
+// giving 主控 what 模式与接管 gives up.
+func foldTakeover(b map[string]ui.Rect, y float32) {
+	hero, tk := b["hero"], b["takeover"]
+	d := y - tk.Y
+	if d <= 0 {
+		return
+	}
+	hero.H += d
+	tk.Y, tk.H = y, tk.H-d
+	b["hero"], b["takeover"] = hero, tk
+}
+
 func abs32(f float32) float32 {
 	if f < 0 {
 		return -f
@@ -435,6 +450,9 @@ type boardLayout struct {
 	// column: the board is one column that scrolls (columnBoard), as a
 	// tablet held upright has it.
 	column bool
+	// heroH is 主控's height in the grid, 开发者配置 unfolded: folded, it
+	// is taller, and what it shows keeps this height, at its top.
+	heroH float32
 }
 
 // layBoard lays the board out at w×hh with cell x open ("" for none); in
@@ -450,9 +468,24 @@ func (u *UI) layBoard(w, hh float32, x string, colY float32) boardLayout {
 		}
 		ncols, nrows = shortCols, shortRows
 	}
+	// 开发者配置 folded, 模式与接管 is the board's last row beside 流量,
+	// under the line over 流量, and 主控 has the rows above it; with another
+	// cell open the line between them stays where it was. Unfolded or
+	// 模式与接管 open, the grid.
 	final := boxes(cols, rows, w, hh)
 	normal := boxes(ncols, nrows, w, hh)
+	if !l.short && !u.home.devOpen.Get() {
+		foldTakeover(normal, normal["traffic"].Y)
+		if x != "takeover" {
+			foldTakeover(final, normal["takeover"].Y)
+		}
+	}
 	l.column = w > 0 && w < columnBoard && hh >= shortBoard
+	if !l.column {
+		// 主控 lays out what it shows as the grid has it, folded or not.
+		// One column has no grid: 主控 there is as tall as what it shows.
+		l.heroH = boxes(ncols, nrows, w, hh)["hero"].H
+	}
 	if l.column {
 		col, colH := u.columnBoxes(w)
 		normal, final, l.contentH = col, col, max(colH, hh)
@@ -1012,11 +1045,14 @@ func (u *UI) line(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 			// Drawn separately as opaque polylines instead of one L-shaped
 			// path spanning W×H, so the GPU draws them directly with zero
 			// mask-atlas allocation and software rasterization keeps thin bounds.
-			if len(lp.right) > 1 {
-				pt.StrokePolyline(lp.right, 1, col)
-			}
-			if len(lp.bottom) > 1 {
-				pt.StrokePolyline(lp.bottom, 1, col)
+			// In pieces of 64 points, about 180 DIPs, each sharing the last
+			// one's end: on the CPU a long line redrawn every frame as its
+			// cell moves (主控's, tall with 开发者配置 folded) leaves the mask
+			// atlas no room.
+			for _, pts := range [2][][2]float32{lp.right, lp.bottom} {
+				for i := 0; i+1 < len(pts); i += 64 {
+					pt.StrokePolyline(pts[i:min(i+65, len(pts))], 1, col)
+				}
 			}
 		})
 }
@@ -3198,7 +3234,12 @@ func (u *UI) appsNormal(p *pal, box ui.Rect) {
 			ui.Show(func() bool { return len(u.tick.Get().Apps) == 0 }, func() {
 				ui.Text(i18n.T("现在没有经过 Bowel 的连接", "No connections through Bowel right now")).Style(style.FontSize(12), style.TextColor(p.mute))
 			})
-			top := func() []AppRate { a := u.tick.Get().Apps; return a[:min(len(a), homeRows(2))] }
+			// One when two would push the foot past the cell's padding (960×660).
+			shown := homeRows(2)
+			if box.H < 130 {
+				shown = 1
+			}
+			top := func() []AppRate { a := u.tick.Get().Apps; return a[:min(len(a), shown)] }
 			u.appRows(top, func(app string, a func() AppRate) {
 				ui.Row().Key(app).Style(style.Gap(10), style.Align(style.Center), ui.Animate(&ui.Transition{Animation: motion, Position: true, Size: true, Colors: true, Shadow: true})).Children(func() {
 					ui.Row().Style(style.Gap(6), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(func() {

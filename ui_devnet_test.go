@@ -83,7 +83,8 @@ func TestTailscaleWord(t *testing.T) {
 func TestMeshRow(t *testing.T) {
 	u := routesFixture(t)
 	u.page.Set("home")
-	u.home.x.Set("") // the board
+	u.home.x.Set("")         // the board
+	u.home.devOpen.Set(true) // 开发者配置 unfolded: its rows are what this is about
 	open := func() *ui.Tester {
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 		tt.Advance(time.Second)

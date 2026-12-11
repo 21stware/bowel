@@ -17,6 +17,7 @@ import (
 func TestBoardRowsReadNotTakenOver(t *testing.T) {
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Takeover.On = false; s.Takeover.Lan = false })
+	u.home.devOpen.Set(true)
 	tt := ui.NewTester(u.view, 1060, 760)
 	actPhoneSettle(tt)
 	shot(t, tt, "takeover-rows-off")

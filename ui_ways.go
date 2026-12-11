@@ -168,10 +168,14 @@ func (u *UI) wayLine(p *pal) {
 
 // ---- The 接管 cell ----
 
-func takeoverWord() string { return i18n.T("开发者配置", "Developer setup") }
+func takeoverWord() string { return i18n.T("模式与接管", "Modes and takeover") }
+
+// devSetupWord is the board's fold of the rows few use daily: 局域网, 网关,
+// 开发工具, 下载源 and 开发者网络.
+func devSetupWord() string { return i18n.T("开发者配置", "Developer setup") }
 
 // modeLine is the board's one-click mode switch (规则模式 / 全局模式 / 直连模式)
-// in 开发者配置, right under the takeover ways.
+// in 模式与接管, right under the takeover ways.
 func (u *UI) modeLine(p *pal) {
 	cur := func() string { return u.snap.Get().Mode }
 	modes := [][3]string{
@@ -179,7 +183,7 @@ func (u *UI) modeLine(p *pal) {
 		{"global", i18n.T("全局模式", "Global"), i18n.T("所有流量都走「其他流量」的出口，规则暂不生效", "All traffic goes through Other's exit; rules are paused")},
 		{"direct", i18n.T("直连模式", "Direct"), i18n.T("所有流量直接连接，不经过任何节点", "All traffic connects directly, through no node")},
 	}
-	segTrack(ui.Row().Key("home-mode"), p, ctlS).Style(style.Margin(4, 0, 4, 0)).Children(func() {
+	segTrack(ui.Row().Key("home-mode"), p, ctlS).Style(style.Margin(2, 0, 0, 0)).Children(func() {
 		for _, m := range modes {
 			id, label, tip := m[0], m[1], m[2]
 			on := func() bool { return cur() == id }
@@ -229,8 +233,13 @@ func (u *UI) takeoverNormal(p *pal) {
 		}).Children(body)
 	}
 	pad(14).Children(func() {
-		cellKicker(p, "takeover", takeoverWord())
-		ui.Column().Style(style.Margin(6, 0, 0, 0)).Children(func() {
+		// 开发者配置's fold is on the title's line, so that folded the cell
+		// fits the board's last row, beside 流量.
+		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+			cellKicker(p, "takeover", takeoverWord())
+			u.devFoldRow(p)
+		})
+		ui.Column().Style(style.Margin(-2, 0, 0, 0)).Children(func() {
 			if onMobile {
 				// No system proxy on a phone: taking over is the VPN, and
 				// TUN how it carries the traffic, as the phone's own 主控.
@@ -239,20 +248,82 @@ func (u *UI) takeoverNormal(p *pal) {
 				u.wayLine(p)
 			}
 			u.modeLine(p)
-			if corePorts() {
+			ui.Show(u.home.devOpen.Get, func() {
 				dashed()
-				openAt("lan-rows", "lan", func() { u.lanSwitches(p) })
-			}
-			if !onMobile {
-				dashed()
-				openAt("tools-row", "tools", func() { u.toolsRow(p) })
-				ui.Show(func() bool { return len(u.snap.Get().Sources) > 0 }, func() {
-					openAt("sources-row", "sources", func() { u.sourcesRow(p) })
-				})
-			}
-			dashed()
-			openAt("dev-row", "dev", func() { u.devnetRow(p) })
+				if corePorts() {
+					openAt("lan-rows", "lan", func() { u.lanSwitches(p) })
+					dashed()
+				}
+				if !onMobile {
+					openAt("tools-row", "tools", func() { u.toolsRow(p) })
+					ui.Show(func() bool { return len(u.snap.Get().Sources) > 0 }, func() {
+						openAt("sources-row", "sources", func() { u.sourcesRow(p) })
+					})
+					dashed()
+				}
+				openAt("dev-row", "dev", func() { u.devnetRow(p) })
+			})
 		})
+	})
+}
+
+// devFoldRow is 开发者配置 on the board, folded under the modes and ways:
+// what of it is on while folded, and a press that unfolds its rows there.
+func (u *UI) devFoldRow(p *pal) {
+	open := u.home.devOpen
+	// What needs doing comes first, in warn, so folding hides no problem.
+	warn := func() string {
+		if onMobile {
+			return ""
+		}
+		var w []string
+		if n := len(toolsMissing(u.snap.Get().Tools)); n > 0 {
+			en := "%d dev tools not on the proxy"
+			if n == 1 {
+				en = "%d dev tool not on the proxy"
+			}
+			w = append(w, fmt.Sprintf(i18n.T("%d 个开发工具未接入", en), n))
+		}
+		if down := sourcesDown(u.snap.Get().Sources); len(down) > 0 {
+			w = append(w, sourcesLine(down))
+		}
+		return strings.Join(w, " · ")
+	}
+	summary := func() string {
+		if open.Get() {
+			return ""
+		}
+		if w := warn(); w != "" {
+			return w
+		}
+		var on []string
+		t := u.snap.Get().Takeover
+		if corePorts() && t.Lan {
+			on = append(on, lanWord())
+		}
+		if gatewaySupported() && u.gatewayShownOn() {
+			on = append(on, gatewayWord())
+		}
+		if !u.shownSettings().DevOff {
+			on = append(on, devnetWord())
+		}
+		if len(on) == 0 {
+			return i18n.T("都没开", "None on")
+		}
+		return strings.Join(on, " · ")
+	}
+	ui.ButtonBase().Key("dev-fold").Label(devSetupWord()).Style(style.Grow(1), style.MinWidth(0), style.Gap(8), style.Align(style.Center), style.Cursor(style.CursorPointer)).
+		OnClick(func() { open.Update(func(o bool) bool { return !o }) }).Children(func() {
+		ui.Spacer().Style(style.MinWidth(0))
+		ui.Text(summary).Style(style.FontSize(11.5), style.Shrink(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"),
+			style.TextColor(func() style.Color {
+				if !open.Get() && warn() != "" {
+					return p.warn
+				}
+				return p.mute
+			})).Tooltip(summary)
+		ui.Text(devSetupWord()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
+		chevron(p.ink2, open.Get)
 	})
 }
 

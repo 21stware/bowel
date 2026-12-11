@@ -9,6 +9,8 @@ Takeover is how traffic gets into Bowel. On the desktop there are two ways, swit
 
 On macOS and Linux, Developer tools also sets up Docker, the terminal and Git one by one: Bowel lists which aren't connected, writes their own config in one click, and removes it cleanly when you undo.
 
+On the home page this card is called Modes and takeover: the two ways and the rule, global and direct modes on top; LAN, gateway, developer tools, download sources and developer networks folded under Developer setup below it, one click to unfold. Folded, it says which of them are on, and when a developer tool isn't connected or a download source can't be reached. Folded, the card is only as tall as what it shows, and the main panel above it gets the rest.
+
 TUN's stack, strict route, MTU and DNS takeover are set in Settings › TUN; see the [settings reference](settings.md#tun).
 
 ### What TUN asks for
