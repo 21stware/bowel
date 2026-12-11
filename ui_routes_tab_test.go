@@ -245,3 +245,86 @@ func TestAppPickerMarksAlreadyAdded(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// TestCompactHeroClipsLongExit verifies that a very long exit node name in the
+// squeezed compact hero cell (e.g. while 流量分析 is expanded) stays clipped
+// within the hero cell's width instead of overflowing into the map cell.
+func TestCompactHeroClipsLongExit(t *testing.T) {
+	u := windowFixture(t)
+	longName := "AWS日本03 | 电信移动联通推荐超长线路名称测试溢出截断"
+	u.editSnap(func(s *Snapshot) {
+		for i := range s.Nodes {
+			if s.Nodes[i].Name == s.Routes[len(s.Routes)-1].Node {
+				s.Nodes[i].Display = longName
+			}
+		}
+		for i := range s.Routes {
+			if s.Routes[i].ID == routes.Default {
+				for j := range s.Nodes {
+					if s.Nodes[j].Name == s.Routes[i].Node {
+						s.Nodes[j].Display = longName
+					}
+				}
+			}
+		}
+	})
+	u.home.x.Set("traffic")
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+
+	heroBox := u.home.layout().final[slices.IndexFunc(cells, func(c cell) bool { return c.id == "hero" })]
+	if heroBox.W <= 0 {
+		t.Fatalf("hero layout box empty: %+v", heroBox)
+	}
+	exitBox, ok := tt.Find(longName)
+	if !ok {
+		t.Fatalf("compact hero exit text not found: %q", tt.Texts())
+	}
+	if exitBox.X+exitBox.W > heroBox.X+heroBox.W+1 {
+		t.Fatalf("compact hero exit overflows cell-hero: exit=%+v hero=%+v", exitBox, heroBox)
+	}
+	noUntracked(t, tt)
+}
+
+// TestCompactRoutesAndAppsStableOnTicks verifies that updating route delays
+// and app download rates while 流量分析 is expanded updates compact rows in
+// place without untracked reads or crashes.
+func TestCompactRoutesAndAppsStableOnTicks(t *testing.T) {
+	u := windowFixture(t)
+	u.home.x.Set("traffic")
+	u.tick.Set(Tick{
+		Active: 12,
+		Down:   1024 * 64,
+		Apps: []AppRate{
+			{App: "Telegram.exe", Down: 48 * 1024, Conns: 5},
+			{App: "mihomo.exe", Down: 12 * 1024, Conns: 4},
+			{App: "msedge.exe", Down: 4 * 1024, Conns: 3},
+		},
+	})
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+
+	// Simulate several 1s ticks with changing delays and app speeds.
+	for i := 0; i < 4; i++ {
+		u.editSnap(func(s *Snapshot) {
+			for j := range s.Nodes {
+				s.Nodes[j].Delay = 45 + i*10
+				s.Nodes[j].Tested = true
+			}
+		})
+		u.tick.Set(Tick{
+			Active: 12 + i,
+			Down:   int64((70 + i*15) * 1024),
+			Apps: []AppRate{
+				{App: "Telegram.exe", Down: int64((50 + i*10) * 1024), Conns: 5},
+				{App: "mihomo.exe", Down: int64((15 + i*3) * 1024), Conns: 4},
+				{App: "msedge.exe", Down: int64((5 + i*2) * 1024), Conns: 3},
+			},
+		})
+		tt.Advance(100 * time.Millisecond)
+	}
+	if !tt.HasText("Telegram.exe") || !tt.HasText("mihomo.exe") {
+		t.Fatalf("compact apps missing after ticks: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
