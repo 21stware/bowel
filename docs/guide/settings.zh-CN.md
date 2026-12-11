@@ -103,6 +103,7 @@ mihomo 自己的行为。
 | --- | --- | --- | --- |
 | 测速地址 | Provider 健康检查用的地址；「其他流量」和你自己新建的路由组没改过测速站点时，也是它们的主目标。其他路由组在各自的节点列表里设置，见[测速站点](routes.zh-CN.md#测速站点) | Provider 的 `health-check.url` | `http://cp.cloudflare.com/generate_204` |
 | 下载测速文件 | 「测下载」经节点下载的文件，要够大，能下几秒，可以换成你常用的下载源。留空用默认的。见[测下载](routes.zh-CN.md#测下载) | — | `https://speed.cloudflare.com/__down?bytes=50000000` |
+| 订阅 User-Agent | 下载订阅时发送的客户端标识，有些服务商会按它放行 | — | `clash.meta/v1.19.34` |
 | 自动测速间隔 | 「自动」多久测一次所有节点，10 到 86400 秒 | url-test 组的 `interval` | 300 秒 |
 | 切换容差 | 别的节点快过这么多，「自动」才换过去，0 到 5000 毫秒 | url-test 组的 `tolerance` | 30 ms |
 | 健康检查间隔 | Provider 多久检查一次节点是否可用，10 到 86400 秒 | Provider 的 `health-check.interval` | 600 秒 |

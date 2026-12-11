@@ -103,6 +103,7 @@ When a rule matches by app (such as the app rules under Settings › Rules), the
 | --- | --- | --- | --- |
 | Test URL | Used for provider health checks, and as the main target of Other and of groups you made unless you changed their test sites. Other groups set theirs in their node list; see [test sites](routes.md#test-sites) | the provider's `health-check.url` | `http://cp.cloudflare.com/generate_204` |
 | Download test file | The file Downloads fetches through each node. It should be big enough to take a few seconds; your usual download source works too. Empty uses the default. See [download test](routes.md#download-test) | — | `https://speed.cloudflare.com/__down?bytes=50000000` |
+| Subscription User-Agent | The client identity sent when downloading subscriptions. Some services use it to allow access | — | `clash.meta/v1.19.34` |
 | Test interval | How often Auto tests every node, 10 to 86400 seconds | the url-test groups' `interval` | 300 s |
 | Tolerance | How much faster another node must be before Auto switches, 0 to 5000 ms | the url-test groups' `tolerance` | 30 ms |
 | Health check interval | How often providers check that their nodes work, 10 to 86400 seconds | the provider's `health-check.interval` | 600 s |
