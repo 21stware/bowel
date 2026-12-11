@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/oboo/moho/internal/devnet"
 	"github.com/oboo/moho/internal/routes"
 )
 
@@ -40,6 +41,95 @@ func phonePart(view func(p *pal)) *ui.Tester {
 	tt.SetInsets(32, 0, 16, 0)
 	phoneSettle(tt)
 	return tt
+}
+
+// TestPhoneDevNetsIdle: on the board 分组策略 lists 开发者网络 only while
+// something is connected; idle, the line goes to a group of the user's.
+func TestPhoneDevNetsIdle(t *testing.T) {
+	u, tt := phoneFixture(t)
+	u.editSnap(func(s *Snapshot) {
+		s.Dev.Env.Tailscale = devnet.Tailscale{Installed: true, State: "Running", Iface: "utun4"}
+	})
+	u.tick.Set(Tick{ByRoute: map[string]int64{}})
+	phoneSettle(tt)
+	if tt.HasText("开发者网络") {
+		t.Errorf("idle board lists 开发者网络: %q", tt.Texts())
+	}
+	if !tt.HasText("6 组") {
+		t.Errorf("idle board counts the hidden 开发者网络 line: %q", tt.Texts())
+	}
+	u.tick.Set(Tick{ByRoute: map[string]int64{}, Active: 1})
+	phoneSettle(tt)
+	if !tt.HasText("开发者网络") {
+		t.Errorf("board with a connection lacks 开发者网络: %q", tt.Texts())
+	}
+	if !tt.HasText("7 组") {
+		t.Errorf("board with a connection doesn't count 开发者网络: %q", tt.Texts())
+	}
+}
+
+// TestPhoneMobileNoWayRow: on Android and iOS the way is always TUN, which
+// 接管's switch already turns: the controls show no read-only 方式 TUN row
+// under it, and 接管 stays on the first screen.
+func TestPhoneMobileNoWayRow(t *testing.T) {
+	was := onMobile
+	onMobile = true
+	defer func() { onMobile = was }()
+	_, tt := phoneFixture(t)
+	if tt.HasText("方式") || tt.HasText("TUN") {
+		t.Errorf("the controls still show the way: %q", tt.Texts())
+	}
+	if r, ok := tt.Find("接管"); !ok || r.Y+r.H > 800-16-phoneTabBarH {
+		t.Errorf("接管 isn't on the first screen: %v %v", r, ok)
+	}
+}
+
+// TestPhoneTakeoverTunError: with 接管 on and TUN failing to start, the
+// word beside 接管 says so in the warning color, now that the home has no
+// row of its own for TUN, unless the core itself is down; once TUN runs it
+// is the state again.
+func TestPhoneTakeoverTunError(t *testing.T) {
+	was := onMobile
+	onMobile = true
+	defer func() { onMobile = was }()
+	u, tt := phoneFixture(t)
+	u.editSnap(func(s *Snapshot) {
+		s.Takeover.On = true
+		s.Takeover.Tun = Entry{Wanted: true, Status: "error", Detail: "VPN 权限被拒绝"}
+	})
+	phoneSettle(tt)
+	var st phoneTakeover
+	var warn style.Color
+	phonePart(func(p *pal) {
+		st, warn = ui.Untrack(func() phoneTakeover { return u.phoneTakeoverState(p) }), p.warn
+	})
+	if st.word != "TUN 没有启动" || st.col != warn || st.dot != warn {
+		t.Errorf("TUN failing: %q in %v, dot %v; want TUN 没有启动 in the warning color %v", st.word, st.col, st.dot, warn)
+	}
+	if !tt.HasText("TUN 没有启动") {
+		t.Errorf("the home doesn't say TUN failed: %q", tt.Texts())
+	}
+	// The core down is the worse news: it stays the red error, TUN or not.
+	u.editSnap(func(s *Snapshot) {
+		s.State = StateError
+		s.Issue = &Issue{Level: "error", Text: "内核未运行"}
+	})
+	phoneSettle(tt)
+	var signal style.Color
+	phonePart(func(p *pal) {
+		st, signal = ui.Untrack(func() phoneTakeover { return u.phoneTakeoverState(p) }), p.signal
+	})
+	if st.word != "异常" || st.col != signal {
+		t.Errorf("core error under a failing TUN: %q in %v; want 异常 in the error color %v", st.word, st.col, signal)
+	}
+	u.editSnap(func(s *Snapshot) {
+		s.State, s.Issue = StateOK, nil
+		s.Takeover.Tun = Entry{Wanted: true, Status: "on"}
+	})
+	phoneSettle(tt)
+	if tt.HasText("TUN 没有启动") {
+		t.Errorf("TUN runs but the home still says it failed: %q", tt.Texts())
+	}
 }
 
 // TestPhoneBoardLayout: with no cell open the board is one screen, the map

@@ -178,6 +178,11 @@ func (u *UI) provPhoneItem(p *pal, pv ProviderView) {
 			}, func(word string) { cellNum(word, 14, p.mute).Style(style.NoShrink(true)) })
 			phoneChevron(p.faint, false)
 		})
+		// The nodes that answer, are slow, fail or are untested, as on the
+		// desktop's list (provStrip), under the name.
+		ui.Row().Style(style.Margin(0, 0, 0, 18)).Children(func() {
+			ui.DynamicOn(counts.Get, func(n provCount) { provStrip(p, n, pv.Enabled) })
+		})
 		if us := pv.Usage; us != nil && us.Total > 0 {
 			frac := min(1, max(0, 1-float32(us.Upload+us.Download)/float32(us.Total)))
 			col := p.ink2

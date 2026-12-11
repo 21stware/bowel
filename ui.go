@@ -1281,9 +1281,13 @@ func splitRate(b int64) (string, string) {
 	return v, unit + "/s"
 }
 
-// toggle is a switch, 36×20 as the toolkit's; bigToggle is the one that
-// takes over, beside the big word for the state, 44×26.
+// toggle is a switch, 36×20 as the toolkit's, and on a phone 51×31 as the
+// phone's switch rows (phoneSwitchMark), a thumb's; bigToggle is the one
+// that takes over, beside the big word for the state, 44×26.
 func toggle(p *pal, on *ui.Signal[bool]) ui.Element {
+	if ui.Untrack(onPhone) {
+		return switchOf(p, on, phoneSwitchW, phoneSwitchH)
+	}
 	if optTV { // a TV's settings: larger, and still ringed by the remote's focus
 		return switchOf(p, on, 48, 28)
 	}
