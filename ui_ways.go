@@ -206,11 +206,13 @@ func (u *UI) takeoverNormal(p *pal) {
 				dashed()
 				openAt("lan-rows", "lan", func() { u.lanSwitches(p) })
 			}
-			dashed()
-			openAt("tools-row", "tools", func() { u.toolsRow(p) })
-			ui.Show(func() bool { return len(u.snap.Get().Sources) > 0 }, func() {
-				openAt("sources-row", "sources", func() { u.sourcesRow(p) })
-			})
+			if !onMobile {
+				dashed()
+				openAt("tools-row", "tools", func() { u.toolsRow(p) })
+				ui.Show(func() bool { return len(u.snap.Get().Sources) > 0 }, func() {
+					openAt("sources-row", "sources", func() { u.sourcesRow(p) })
+				})
+			}
 			dashed()
 			openAt("dev-row", "dev", func() { u.devnetRow(p) })
 		})

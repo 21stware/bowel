@@ -1271,11 +1271,25 @@ func (u *UI) skinCard(p *pal, k *skin, on bool) {
 					ui.Box().Style(style.Width(18), style.Height(8), style.Radius(sp.r(4)), style.Background(sp.hair))
 				})
 				disp(ui.Text(i18n.T("香港 03", "Tokyo 03")), &sp).Style(style.FontSize(19), style.FontWeight(700), style.TextColor(sp.ink), style.NoWrap(true))
-				ui.Row().Style(style.Gap(2), style.Height(18), style.Align(style.End)).Children(func() {
-					for i := 0; i < 18; i++ {
-						id := []string{"media", "default", "ai", "dev", "media", "default"}[i%6]
-						h := 5 + 13*hash(i+len(k.id))
-						ui.Box().Style(style.Width(5), style.Height(h), style.Background(sp.routeColor(id)))
+				// Draw the 18 preview bars in one painter call instead of 18
+				// layout boxes per skin card (300+ fewer layout nodes when
+				// pushing 外观 on mobile).
+				var bars [18]struct {
+					h   float32
+					col style.Color
+				}
+				for i := 0; i < 18; i++ {
+					id := []string{"media", "default", "ai", "dev", "media", "default"}[i%6]
+					bars[i].h = 5 + 13*hash(i+len(k.id))
+					bars[i].col = sp.routeColor(id)
+				}
+				ui.Box().Style(style.Height(18), style.AlignSelf(style.Stretch)).Draw(func(pt *ui.Painter, r ui.Rect) {
+					for i, b := range bars {
+						x := r.X + float32(i)*7
+						if x+5 > r.X+r.W {
+							break
+						}
+						pt.Fill(ui.Rect{X: x, Y: r.Y + r.H - b.h, W: 5, H: b.h}, b.col, 0)
 					}
 				})
 			})
