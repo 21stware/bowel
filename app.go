@@ -237,6 +237,7 @@ func newApp() (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	ps.SetUserAgent(st.Get().SubscriptionUserAgent)
 	sets, err := ruleset.Open(storeDir(data, "rulesets", runtime.GOOS))
 	if err != nil {
 		return nil, err
@@ -1867,6 +1868,9 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 			_ = a.setHotkey(old.ToggleShortcut)
 		}
 		return err
+	}
+	if next.SubscriptionUserAgent != old.SubscriptionUserAgent {
+		a.providers.SetUserAgent(next.SubscriptionUserAgent)
 	}
 	i18n.Set(next.Language)
 	if appearanceOf(next) != appearanceOf(old) && !a.headless {
