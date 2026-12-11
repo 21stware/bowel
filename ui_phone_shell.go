@@ -170,6 +170,21 @@ var (
 func (u *UI) phoneView(p *pal) {
 	c := ui.Current()
 	r := u.phone.router
+	// Keep background delay tests scoped to the visible phone tab or pushed
+	// page so hidden keep-alive tabs do not keep nodes tested in the background.
+	phoneViewPage := func() string {
+		path := r.Path()
+		switch {
+		case path == "/":
+			return u.phoneTab()
+		case strings.HasPrefix(path, "/providers"):
+			return "providers"
+		default:
+			return "home"
+		}
+	}
+	u.setViewPage(c, ui.Untrack(phoneViewPage))
+	ui.Watch(phoneViewPage, func(pg, _ string) { u.setViewPage(c, pg) })
 	// A tab changed under a pushed page (a link to 活动): the pages go, to
 	// show it.
 	ui.Watch(u.page.Get, func(pg, _ string) {
@@ -228,25 +243,33 @@ func (u *UI) phoneTab() string {
 // phoneTabsPage is "/": the tab chosen, and the bar of tabs.
 func (u *UI) phoneTabsPage(p *pal) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
-		// A tab is a place, not a story: they switch at once.
+		// A tab is a place, not a story: they switch at once. Keep visited
+		// phone tabs alive lazily (matching desktop mainPages) so switching
+		// between tabs does not destroy and rebuild the whole page tree.
 		ui.Box().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
-			ui.DynamicOn(u.phoneTab, func(page string) {
-				ui.Column().Key("tab-"+page).Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Padding(func() style.Edges { return style.Edges{Bottom: decoFoot(p)} })).Children(func() {
-					switch page {
-					case "activity":
-						u.activityPage(p)
-					case "providers":
-						u.providersPage(p)
-					case "settings":
-						if phoneSettingsTab != nil {
-							phoneSettingsTab(u, p)
-						} else {
-							u.settingsView()
-						}
-					default:
-						u.homePhone(p)
+			tab := func(pg string, body func()) {
+				seen := ui.NewSignal(ui.Untrack(func() bool { return u.phoneTab() == pg }))
+				ui.Watch(func() bool { return u.phoneTab() == pg }, func(on, _ bool) {
+					if on && !seen.Peek() {
+						seen.Set(true)
 					}
 				})
+				ui.Show(seen.Get, func() {
+					ui.Column().Key("tab-"+pg).
+						Hidden(func() bool { return u.phoneTab() != pg }).
+						Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Padding(func() style.Edges { return style.Edges{Bottom: decoFoot(p)} })).
+						Children(body)
+				})
+			}
+			tab("home", func() { u.homePhone(p) })
+			tab("activity", func() { u.activityPage(p) })
+			tab("providers", func() { u.providersPage(p) })
+			tab("settings", func() {
+				if phoneSettingsTab != nil {
+					phoneSettingsTab(u, p)
+				} else {
+					u.settingsView()
+				}
 			})
 		})
 		ui.Show(phoneTabBarShown, func() { u.phoneTabBar(p) })

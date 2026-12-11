@@ -723,8 +723,8 @@ func (u *UI) provPhoneNode(p *pal, r provNode, group string) {
 	// What is on screen is tested by itself: the rows in view say so.
 	if !r.hidden {
 		ui.Show(row.InView(ui.InViewOptions{}).Get, func() {
-			u.see(n.Name, ui.Untrack(func() string { return u.route("default").Main.URL }))
-			u.seePing(n.Name)
+			u.seeOn("providers", n.Name, ui.Untrack(func() string { return u.route("default").Main.URL }))
+			u.seePingOn("providers", n.Name)
 		})
 	}
 	var cut ui.Reader[bool]

@@ -1000,8 +1000,10 @@ func (u *UI) heroExpandedPhone(p *pal, w float32) {
 			u.phoneVPNSection(p)
 			ui.Box().Style(style.Height(14))
 			u.tunCard(p)
-			u.toolsSection(p)
-			u.sourcesSection(p)
+			if !onMobile && !ui.Untrack(onPhone) {
+				u.toolsSection(p)
+				u.sourcesSection(p)
+			}
 		})
 	})
 	u.hero.exitInBar = nil
