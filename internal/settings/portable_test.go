@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/routes"
 )
 
@@ -28,7 +29,7 @@ var machineKeys = []string{
 // fails until it does.
 var portableKeys = []string{
 	"language", "accent", "appearance", "borders", "skin", "heroRoute",
-	"mode", "bypass", "logLevel", "testUrl", "downloadUrl",
+	"mode", "bypass", "logLevel", "testUrl", "downloadUrl", "subscriptionUserAgent",
 	"routeTargets", "rules", "routing", "importedRouting", "commonRegions",
 	"startHidden", "traySpeed", "traySpeedTwoLines",
 	"ipv6", "unifiedDelay", "tcpConcurrent", "findProcess",
@@ -158,6 +159,16 @@ func TestPortableLeavesSecretsOut(t *testing.T) {
 	}
 	if len(s.Authentication) != 1 || s.ExtSecret != "s3cret" {
 		t.Error("Portable changed what it was given")
+	}
+}
+
+func TestDecodeMigratesFormerPublicDNSDefaults(t *testing.T) {
+	s, err := Decode([]byte(`{"nameservers":["https://cloudflare-dns.com/dns-query","https://dns.google/dns-query"],"defaultNameservers":["1.1.1.1","8.8.8.8"]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(s.Nameservers, core.DefaultNameservers) || !slices.Equal(s.DefaultNameservers, core.DefaultOptions.DefaultNameservers) {
+		t.Fatalf("DNS defaults = %v / %v", s.Nameservers, s.DefaultNameservers)
 	}
 }
 

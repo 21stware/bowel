@@ -108,9 +108,10 @@ func (p Provider) Interval() time.Duration {
 func (p Provider) IntervalMinutes() int { return int(p.Interval() / time.Minute) }
 
 type Store struct {
-	dir   string
-	mu    sync.Mutex
-	items []Provider
+	dir       string
+	mu        sync.Mutex
+	userAgent string
+	items     []Provider
 	// Vet, if set, sees what an update downloaded before it replaces the
 	// provider's file. An error keeps the last good file and is the
 	// update's failure.
@@ -126,7 +127,7 @@ func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	s := &Store{dir: dir}
+	s := &Store{dir: dir, userAgent: DefaultUserAgent}
 	if b, err := os.ReadFile(s.index()); err == nil {
 		_ = json.Unmarshal(b, &s.items)
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -136,6 +137,25 @@ func Open(dir string) (*Store, error) {
 }
 
 func (s *Store) index() string { return filepath.Join(s.dir, "index.json") }
+
+const DefaultUserAgent = "clash.meta/v1.19.34"
+
+// SetUserAgent changes the User-Agent used by future subscription downloads.
+func (s *Store) SetUserAgent(userAgent string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if strings.TrimSpace(userAgent) == "" {
+		s.userAgent = DefaultUserAgent
+		return
+	}
+	s.userAgent = userAgent
+}
+
+func (s *Store) userAgentValue() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.userAgent
+}
 
 // Path is the file mihomo reads for a provider.
 func (s *Store) Path(id string) string { return filepath.Join(s.dir, id+".txt") }
@@ -211,7 +231,7 @@ func (s *Store) Add(ctx context.Context, client *http.Client, input string) (Pro
 	var data []byte
 	switch kind {
 	case Subscription:
-		f, err := fetch(ctx, client, t)
+		f, err := fetch(ctx, client, t, s.userAgentValue())
 		if err != nil {
 			return Provider{}, err
 		}
@@ -342,7 +362,7 @@ func (s *Store) SetSource(ctx context.Context, client *http.Client, id, src stri
 // fetchVetted downloads src for provider id and checks that it is nodes,
 // and that Vet takes it.
 func (s *Store) fetchVetted(ctx context.Context, client *http.Client, id, src string) (fetched, error) {
-	f, err := fetch(ctx, client, src)
+	f, err := fetch(ctx, client, src, s.userAgentValue())
 	if err == nil {
 		err = looksLikeNodes(f.data)
 	}
@@ -658,7 +678,7 @@ type fetched struct {
 	site     string // from profile-web-page-url, as SiteURL accepts it
 }
 
-func fetch(ctx context.Context, client *http.Client, u string) (fetched, error) {
+func fetch(ctx context.Context, client *http.Client, u, userAgent string) (fetched, error) {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
@@ -669,7 +689,10 @@ func fetch(ctx context.Context, client *http.Client, u string) (fetched, error) 
 	// answer one without a version, or below 1.19, with a single node that
 	// says to upgrade (#519). The version is the core bowel ships
 	// (scripts/fetch-core.sh), as the core itself would send it.
-	req.Header.Set("User-Agent", "clash.meta/v1.19.34")
+	if userAgent == "" {
+		userAgent = DefaultUserAgent
+	}
+	req.Header.Set("User-Agent", userAgent)
 	resp, err := client.Do(req)
 	if err != nil {
 		return fetched{}, fmt.Errorf(i18n.T("下载订阅失败: %w", "Downloading the subscription failed: %w"), withoutLink(err))

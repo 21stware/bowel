@@ -13,6 +13,23 @@ import (
 // Providers read the core's version from the User-Agent and answer a
 // client without one, or below 1.19, with a single node that says to
 // upgrade instead of the subscription's nodes (#519).
+func TestSubscriptionUsesConfiguredUserAgent(t *testing.T) {
+	const want = "FlClash/v0.9.5 clash-verge Platform/android"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := r.UserAgent(); got != want {
+			http.Error(w, "wrong user agent", http.StatusForbidden)
+			return
+		}
+		_, _ = w.Write([]byte("proxies:\n  - {name: a, type: ss, server: a.example, port: 1}\n"))
+	}))
+	defer srv.Close()
+	s, _ := Open(t.TempDir())
+	s.SetUserAgent(want)
+	if _, err := s.Add(context.Background(), srv.Client(), srv.URL); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSubscriptionSaysTheCoreVersion(t *testing.T) {
 	version := regexp.MustCompile(`(?i)clash\.meta/v?(\d+)\.(\d+)\.(\d+)`)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

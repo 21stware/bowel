@@ -81,6 +81,10 @@ var settingTexts = map[string]settingText{
 		name:  words{"下载测速文件", "Download test file"},
 		about: words{"「测下载」经节点下载的文件", "The file Downloads fetches through each node"},
 	},
+	"subscriptionUserAgent": {
+		name:  words{"订阅 User-Agent", "Subscription User-Agent"},
+		about: words{"下载订阅时发送的客户端标识；有的服务商会按它放行", "The client identity sent when downloading subscriptions; some services use it to allow access"},
+	},
 	"routeTargets": {
 		name:  words{"路由测速站点", "Route test sites"},
 		about: words{"各路由组自定义的测速站点", "Test sites customized for each route group"},
