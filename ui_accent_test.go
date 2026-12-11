@@ -3,6 +3,7 @@ package main
 import (
 	"math"
 	"testing"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -127,6 +128,33 @@ func TestToContrast(t *testing.T) {
 			if c := contrast(p.mute, dot); c < 1.6 {
 				t.Errorf("%s (dark %v): muted text %.2f:1 on the dots", skins[i].id, p.dark, c)
 			}
+		}
+	}
+}
+
+// TestPhoneAccentSwatchFingerTarget: on a phone the theme colors are
+// pressed by a finger: each swatch takes at least 44×44, not the desktop's
+// 26 (ux050 P1-3).
+func TestPhoneAccentSwatchFingerTarget(t *testing.T) {
+	u := fixtureUI()
+	u.page.Set("settings")
+	tt := ui.NewTester(u.view, phoneW, phoneH)
+	tt.Advance(time.Second)
+	if err := tt.Click("外观"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	shot(t, tt, "phone-look-accent")
+	for _, a := range accentPresets {
+		r, ok := tt.Find(a.zh)
+		if !ok {
+			t.Fatalf("no swatch %s: %q", a.zh, tt.Texts())
+		}
+		if r.W < 44 || r.H < 44 {
+			t.Errorf("swatch %s is %vx%v, want at least 44x44", a.zh, r.W, r.H)
+		}
+		if r.X+r.W > phoneW {
+			t.Errorf("swatch %s runs off the screen: %v", a.zh, r)
 		}
 	}
 }

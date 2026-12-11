@@ -773,10 +773,11 @@ func (u *UI) provPhoneNode(p *pal, r provNode, group string) {
 				return
 			}
 			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-				ui.Text(placeName(n)).Style(style.FontSize(13), style.TextColor(p.ink2), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				// The city whole; the protocol, read least, gives way first.
+				ui.Text(placeName(n)).Style(style.FontSize(13), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
 				locTag(p, n.Where.Source)
 				if n.Type != "" {
-					ui.Text("· "+n.Type).Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+					ui.Text("· "+n.Type).Style(style.FontSize(13), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 				}
 				if !n.Composite && n.Ping > 0 {
 					ui.Text("· Ping").Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))

@@ -1128,7 +1128,11 @@ func (u *UI) lookSection(p *pal, s settings.Settings) {
 		})
 	})
 	optRow(p, i18n.T("主题色", "Theme color"), i18n.T("按钮、开关和选中项的颜色", "The color of buttons, switches and what is selected"), func() {
-		ui.Row().Style(style.Gap(4), style.Align(style.Center)).Children(func() {
+		gap := float32(4)
+		if ui.Untrack(onPhone) {
+			gap = 0 // the presses are wide enough apart
+		}
+		ui.Row().Style(style.Gap(gap), style.Align(style.Center)).Children(func() {
 			for _, a := range accentPresets {
 				u.accentSwatch(p, a.hex, i18n.T(a.zh, a.en), strings.EqualFold(s.Accent, a.hex))
 			}
@@ -1317,11 +1321,19 @@ func (u *UI) accentSwatch(p *pal, hex, name string, on bool) {
 	if on {
 		ring = p.ink
 	}
-	ui.ButtonBase().Key("accent-"+hex).Style(style.Width(26), style.Height(26), style.Radius(p.r(13)), style.Padding(3), style.BorderWidth(1.5), style.BorderColor(ring)).
+	// On a phone a finger presses it: the press takes phoneTap, the dot
+	// stays the desktop's size in the middle.
+	hit := float32(26)
+	if ui.Untrack(onPhone) {
+		hit = phoneTap
+	}
+	ui.ButtonBase().Key("accent-"+hex).Style(style.Width(hit), style.Height(hit), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center)).
 		Label(name).Tooltip(name).OnClick(func() {
 		u.setOpt(func(s *settings.Settings) { s.Accent = hex })
 	}).Children(func() {
-		ui.Box().Style(style.Width(17), style.Height(17), style.Radius(p.r(8.5)), style.Background(col), style.BorderWidth(1), style.BorderColor(p.hair))
+		ui.Box().Style(style.Width(26), style.Height(26), style.NoShrink(true), style.Radius(p.r(13)), style.Padding(3), style.BorderWidth(1.5), style.BorderColor(ring)).Children(func() {
+			ui.Box().Style(style.Width(17), style.Height(17), style.Radius(p.r(8.5)), style.Background(col), style.BorderWidth(1), style.BorderColor(p.hair))
+		})
 	})
 }
 
