@@ -26,8 +26,12 @@ func tvLook(p *pal) *pal {
 		return p
 	}
 	q := *p
-	q.mute = readable(p.mute, p.ink, tvMuteContrast, p.paper, p.card)
-	q.faint = readable(p.faint, p.ink, tvFaintContrast, p.paper, p.card)
+	lift := tvLifted(p)
+	q.mute = readable(p.mute, p.ink, tvMuteContrast, p.paper, p.card, lift)
+	// Faint marks the empty and the unchosen; under the focus they are
+	// words read there (a mode not in use, an arrow that can't move), so on
+	// the lift they read as muted text does.
+	q.faint = readable(readable(p.faint, p.ink, tvFaintContrast, p.paper, p.card), p.ink, tvMuteContrast, lift)
 	return &q
 }
 

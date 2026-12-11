@@ -297,9 +297,8 @@ func (u *UI) tvTopBar(p *pal) {
 						}))
 					// The page shown: a short rule under its name, laid
 					// apart from it, so that the name sits on the bar's
-					// middle, level with the mark and the clock; 5 over the
-					// tab's foot, the focus's rim (tvFocusRoom) counted.
-					ui.Row().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(3), style.Justify(style.Center)).IgnoreInput(true).Children(func() {
+					// middle, level with the mark and the clock.
+					ui.Row().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Bottom(5), style.Justify(style.Center)).IgnoreInput(true).Children(func() {
 						tvRule(p, on).Style(style.Width(18), style.Height(2))
 					})
 				})
@@ -334,7 +333,10 @@ func tvCard(key string, p *pal, label string) ui.Element {
 // it, as 0.4.13's did: a surface a step lighter than the cards (tvLifted),
 // rimmed in the theme color, raised off the page by a soft shadow over its
 // neighbors, its words in their own colors; it neither grows nor moves.
-// The rim's room is kept unfocused too, so nothing inside shifts.
+// The rim is painted inside the edge, so it takes no room: out of the
+// focus a thing keeps its own edge, a hairline or none, and nothing inside
+// shifts as the focus comes. A hairline of its own takes the theme color
+// too, over the rim.
 // Nothing animates, so a press of the remote redraws in one frame only the
 // place the focus left and the one it reached, not the screen over the
 // frames of an animation, which a TV box's GPU draws slowly.
@@ -343,15 +345,15 @@ func tvFocusRoom(b ui.Element, p *pal) ui.Element {
 	// a row scrolled in isn't flush with the screen's edge; the ring itself
 	// is not drawn, a card's width out from the card.
 	b.FocusRingOffset(tvRevealRoom).FocusRing(false)
-	return b.Style(style.BorderWidth(2), style.Focused(style.ZIndex(2), style.Background(tvLifted(p)), style.BorderColor(p.accentLine),
-		style.Shadow(style.BoxShadow{Y: 8, Blur: 24, Spread: -4, Color: tvLiftShade(p)})))
+	return b.Style(style.Focused(style.ZIndex(2), style.Background(tvLifted(p)), style.BorderColor(p.accentLine),
+		style.Shadow(style.BoxShadow{Y: 8, Blur: 24, Spread: -4, Color: tvLiftShade(p)}, style.BoxShadow{Spread: 2, Color: p.accentLine, Inset: true})))
 }
 
 // tvLifted is the surface under the focus: a step lighter than anything a
 // dark skin draws, white on a light one.
 func tvLifted(p *pal) style.Color {
 	if p.dark {
-		return p.card.Mix(p.ink, .14)
+		return p.card.Mix(p.ink, .10)
 	}
 	return style.RGB(255, 255, 255)
 }
@@ -702,7 +704,7 @@ func (u *UI) tvModeSays(p *pal) {
 			"global": i18n.T("所有流量都走当前出口，规则暂不生效。", "All traffic goes through the current exit; rules are paused."),
 			"direct": i18n.T("所有流量直接连接，不经过任何节点。", "All traffic connects directly, through no node."),
 		}[s.Mode]
-	}).Style(style.FontSize(tvSmall-1), style.LineHeight(1.35), tvInk(p, p.mute), style.MaxLines(2), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0))
+	}).Style(style.FontSize(tvSmall-1), style.LineHeight(1.35), tvInk(p, p.mute), style.MaxLines(2), style.Balance(true), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0))
 }
 
 // tvTraffic is the last minute's traffic, as under the desktop's map: the
@@ -710,7 +712,7 @@ func (u *UI) tvModeSays(p *pal) {
 // the routes' colors, and which color is which. OK opens 活动.
 func (u *UI) tvTraffic(p *pal) {
 	t := u.tick.Get
-	b := tvCard("tv-numbers", p, i18n.T("活动", "Activity")).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Padding(12, 20), style.Gap(6)).
+	b := tvCard("tv-numbers", p, i18n.T("活动", "Activity")).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Padding(12, 20), style.Gap(4)).
 		OnClick(func() { u.page.Set("activity") })
 	u.tvRefocus(b, "tv-numbers")
 	b.Children(func() {
@@ -724,29 +726,25 @@ func (u *UI) tvTraffic(p *pal) {
 				ui.Text(func() string { _, unit := splitRate(t().Up); return unit }).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true))
 			})
 		})
-		u.trafficBars(p, 60).Style(style.Grow(1), style.MinHeight(18))
+		u.trafficBars(p, 60).Style(style.Grow(1), style.MinHeight(40))
 		ui.Row().Style(style.Gap(10)).Children(func() {
 			ui.Text(func() string {
 				return fmt.Sprintf(i18n.T("今日 %s · 本月 %s", "Today %s · This month %s"), fmtBytes(t().TodayDown), fmtBytes(t().MonthDown))
 			}).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true), style.Grow(1))
 			ui.Text(i18n.T("颜色 = 路由", "Color = route")).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true))
 		})
-		// Which color is which: the groups that carry traffic, as the map's
-		// legend.
-		ui.Row().Style(style.Wrap(true), style.GapX(16), style.GapY(6)).Children(func() {
-			ui.For(func() []tvLegend {
-				var out []tvLegend
-				for _, r := range u.phoneGroupsShown() {
-					if !r.Reject {
-						out = append(out, tvLegend{r.ID, r.Name})
-					}
-				}
-				return out
-			}, func(l tvLegend) string { return l.id }, func(l tvLegend) {
-				ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
+		// Which color is which, as the map's legend: on one line, the
+		// busiest groups, then how many more.
+		legend := func() ([]tvLegend, int) { return tvLegendItems(u.phoneGroupsShown(), u.tvLegendTraffic()) }
+		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+			ui.For(func() []tvLegend { l, _ := legend(); return l }, func(l tvLegend) string { return l.id }, func(l tvLegend) {
+				ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Children(func() {
 					ui.Box().Style(style.Width(12), style.Height(3), style.Radius(1), style.Background(p.routeColor(l.id)), style.NoShrink(true))
-					ui.Text(l.name).Style(style.FontSize(tvSmall-1), tvInk(p, p.ink2), style.NoWrap(true))
+					ui.Text(l.name).Style(style.FontSize(tvSmall-1), tvInk(p, p.ink2), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 				})
+			})
+			ui.Show(func() bool { _, n := legend(); return n > 0 }, func() {
+				ui.Text(func() string { _, n := legend(); return fmt.Sprintf("+%d", n) }).Style(style.FontSize(tvSmall-1), tvInk(p, p.mute), style.NoWrap(true), style.NoShrink(true))
 			})
 		})
 	})
@@ -754,6 +752,39 @@ func (u *UI) tvTraffic(p *pal) {
 
 // tvLegend is a group in the traffic's legend.
 type tvLegend struct{ id, name string }
+
+// tvLegendMax is how many groups the legend names: as many as one line of
+// the traffic card holds.
+const tvLegendMax = 3
+
+// tvLegendItems are the groups the legend names, the busiest by traffic
+// first (in their own order when even), and how many more there are.
+// Refused traffic has no color and is not among them.
+func tvLegendItems(groups []RouteView, traffic map[string]int64) ([]tvLegend, int) {
+	var out []tvLegend
+	for _, r := range groups {
+		if !r.Reject {
+			out = append(out, tvLegend{r.ID, r.Name})
+		}
+	}
+	slices.SortStableFunc(out, func(a, b tvLegend) int { return cmp.Compare(traffic[b.id], traffic[a.id]) })
+	if len(out) <= tvLegendMax {
+		return out, 0
+	}
+	return out[:tvLegendMax], len(out) - tvLegendMax
+}
+
+// tvLegendTraffic is what each route downloaded over the traffic's minute
+// and a half (UI.home's history).
+func (u *UI) tvLegendTraffic() map[string]int64 {
+	sum := map[string]int64{}
+	for _, t := range u.home.hist.Get() {
+		for id, v := range t.ByRoute {
+			sum[id] += v
+		}
+	}
+	return sum
+}
 
 // tvGroupsPerRow is how many group cards a row holds.
 const tvGroupsPerRow = 4

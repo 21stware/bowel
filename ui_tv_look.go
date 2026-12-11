@@ -46,7 +46,7 @@ func (u *UI) tvSkins(p *pal, cur *skin) {
 			u.tvRefocus(b, key)
 			tvFocusRoom(b, p)
 			b.Children(func() {
-				tvSkinSwatch(p, k, on).Style(style.Height(80), style.Width(style.Fill))
+				tvSkinSwatch(p, k).Style(style.Height(80), style.Width(style.Fill))
 				ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Padding(0, 4)).Children(func() {
 					if on {
 						tvDot(p.accentLine, 8)
@@ -62,13 +62,12 @@ func (u *UI) tvSkins(p *pal, cur *skin) {
 // with a title and a line of text in its ink, its theme color as a switch,
 // and its route colors as a little traffic. Painted, not boxes, so a focus
 // laid under the card leaves it as it is.
-func tvSkinSwatch(p *pal, k *skin, on bool) ui.Element {
+func tvSkinSwatch(p *pal, k *skin) ui.Element {
 	sp := *k.pal(p.dark)
 	sp.setAccent(k.accent)
+	// The skin worn is told by its dot (tvSkins), not by an edge here: an
+	// ink one reads as the focus's rim.
 	edge := p.hair2
-	if on {
-		edge = p.ink
-	}
 	round := p.r(10)
 	return ui.Box().Style(style.NoShrink(true)).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
 		pt.Fill(r, edge, round)

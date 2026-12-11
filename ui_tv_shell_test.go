@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"image/color"
 	"os"
 	"strings"
@@ -66,20 +67,91 @@ func TestTVHomeFitsTwoGroupRows(t *testing.T) {
 		}
 	}
 	// Beside the card, the traffic keeps its legend: which color is which
-	// group, whole inside its card.
-	traffic, ok := find(func(a ui.AccessInfo) bool { return a.Name == "活动" && a.Bounds.H > 100 })
-	if !ok {
+	// group, on one line inside its card.
+	tvCheckLegend(t, tt, u)
+}
+
+// tvCheckLegend: the traffic card's legend names the busiest groups on one
+// line, whole inside the card, and counts the others (+n).
+func tvCheckLegend(t *testing.T, tt *ui.Tester, u *UI) {
+	t.Helper()
+	var traffic ui.Rect
+	for _, a := range tt.AccessAll() {
+		if a.Name == "活动" && a.Bounds.H > 100 {
+			traffic = a.Bounds
+		}
+	}
+	if traffic.H == 0 {
 		t.Fatalf("no traffic card: %q", tt.Texts())
 	}
-	for _, g := range u.phoneGroupsShown() {
-		if g.Reject || g.Name == panelModeWord("direct") || g.Name == modeWord("direct") {
-			continue // refused traffic has no color; 直连's word is also a mode's
+	in := func(r ui.Rect) bool {
+		return r.X >= traffic.X && r.Y >= traffic.Y && r.X+r.W <= traffic.X+traffic.W && r.Y+r.H <= traffic.Y+traffic.H
+	}
+	items, more := tvLegendItems(u.phoneGroupsShown(), u.tvLegendTraffic())
+	if len(items) == 0 {
+		t.Fatal("no legend")
+	}
+	var line float32 = -1
+	for _, l := range items {
+		if l.name == panelModeWord("direct") || l.name == modeWord("direct") {
+			continue // 直连's word is also a mode's, which Find meets first
 		}
-		r, ok := tt.Find(g.Name)
-		if !ok || r.X < traffic.X || r.Y < traffic.Y || r.X+r.W > traffic.X+traffic.W || r.Y+r.H > traffic.Y+traffic.H {
-			t.Errorf("legend %s at %v, not whole in the traffic card at %v", g.Name, r, traffic)
+		r, ok := tt.Find(l.name)
+		if !ok || !in(r) {
+			t.Errorf("legend %s at %v, not whole in the traffic card at %v", l.name, r, traffic)
+			continue
+		}
+		if line < 0 {
+			line = r.Y
+		} else if d := r.Y - line; d > 1 || d < -1 {
+			t.Errorf("legend %s at y %v, not on the line at %v", l.name, r.Y, line)
 		}
 	}
+	if more > 0 {
+		r, ok := tt.Find(fmt.Sprintf("+%d", more))
+		if !ok || !in(r) {
+			t.Errorf("+%d at %v, not in the traffic card at %v", more, r, traffic)
+		}
+	}
+}
+
+// TestTVTrafficLegendFitsOneLine: a crowded home keeps the busiest three
+// route colors and counts the rest, instead of wrapping below the card.
+func TestTVTrafficLegendFitsOneLine(t *testing.T) {
+	groups := make([]RouteView, 13)
+	traffic := map[string]int64{}
+	for i := range groups {
+		groups[i] = RouteView{ID: fmt.Sprintf("route-%02d", i), Name: fmt.Sprintf("Route %02d", i)}
+		traffic[groups[i].ID] = int64(i)
+	}
+	groups[12].Reject = true // refused: no color, not in the legend
+	traffic[groups[12].ID] = 99
+	items, more := tvLegendItems(groups, traffic)
+	if len(items) != 3 || more != 9 {
+		t.Fatalf("legend has %d items and +%d, want 3 and +9", len(items), more)
+	}
+	for i, item := range items {
+		if want := fmt.Sprintf("route-%02d", 11-i); item.id != want {
+			t.Errorf("legend item %d is %q, want %s, the busiest first", i, item.id, want)
+		}
+	}
+}
+
+// TestTVHomeLegendWithTwelveGroups: twelve groups and more keep the legend
+// on one line in the traffic card.
+func TestTVHomeLegendWithTwelveGroups(t *testing.T) {
+	asTV(t)
+	u := fixtureUI()
+	u.editSnap(func(s *Snapshot) {
+		for i := len(s.Routes); i < 13; i++ {
+			s.Routes = append(s.Routes, RouteView{ID: fmt.Sprintf("extra-%d", i), Name: fmt.Sprintf("分组 %d", i), Direct: true})
+		}
+	})
+	tt := tvShot(t, u, "tvn-legend-12")
+	if n := len(u.phoneGroupsShown()); n < 13 {
+		t.Fatalf("%d groups", n)
+	}
+	tvCheckLegend(t, tt, u)
 }
 
 // TestTVShellPages: a TV draws its own window, page by page: the pages
@@ -335,6 +407,58 @@ func tvCheckLift(t *testing.T, tt *ui.Tester, dark bool, name string, r ui.Rect)
 }
 
 func absDiff(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
+
+// TestTVFocusKeepsOwnBorder: out of the focus, what the remote may land on
+// keeps its own edge (a 1dp hairline, or none): the focus's rim is drawn
+// only while it is focused.
+func TestTVFocusKeepsOwnBorder(t *testing.T) {
+	asTV(t)
+	p := tvLook(skinByID(themeSkin).pal(false))
+	edge := style.RGB(255, 0, 0)
+	var lined, bare ui.Element
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Padding(20), style.Gap(20), style.Background(p.paper)).Children(func() {
+			lined = tvFocusRoom(ui.ButtonBase().Label("lined").Style(style.Width(120), style.Height(48), style.BorderWidth(1), style.BorderColor(edge)), p)
+			bare = tvFocusRoom(ui.ButtonBase().Label("bare").Style(style.Width(120), style.Height(48), style.Background(p.card)), p)
+		})
+	}, 200, 200)
+	tt.Frame()
+	img := tt.Image()
+	at := func(x, y float32) color.NRGBA {
+		return color.NRGBAModel.Convert(img.At(int(x), int(y))).(color.NRGBA)
+	}
+	r := lined.Bounds()
+	if c := at(r.X+r.W/2, r.Y); c.R < 200 || c.G > 80 {
+		t.Fatalf("the lined button's own edge is %v, not its red", c)
+	}
+	if c := at(r.X+r.W/2, r.Y+1); c.R > 200 && c.G < 80 {
+		t.Errorf("the lined button's edge is 2dp out of the focus: %v at its second row", c)
+	}
+	b := bare.Bounds()
+	card := color.NRGBA{p.card.R, p.card.G, p.card.B, 255}
+	if c := at(b.X+b.W/2, b.Y); max(absDiff(c.R, card.R), absDiff(c.G, card.G), absDiff(c.B, card.B)) > 8 {
+		t.Errorf("the bare card's edge is %v out of the focus, want its fill %v", c, card)
+	}
+}
+
+// TestTVSkinWornIsNoFocus: the skin worn is marked by its dot, not by an
+// ink edge round its swatch, which reads as the focus's rim.
+func TestTVSkinWornIsNoFocus(t *testing.T) {
+	asTV(t)
+	p := tvLook(skinByID(themeSkin).pal(false))
+	var sw ui.Element
+	tt := ui.NewTester(func() {
+		ui.Column().Style(style.Padding(20), style.Background(p.paper)).Children(func() {
+			sw = tvSkinSwatch(p, skinByID(themeSkin)).Style(style.Width(148), style.Height(80))
+		})
+	}, 200, 140)
+	tt.Frame()
+	r := sw.Bounds()
+	c := color.NRGBAModel.Convert(tt.Image().At(int(r.X+r.W/2), int(r.Y)+1)).(color.NRGBA)
+	if max(absDiff(c.R, p.ink.R), absDiff(c.G, p.ink.G), absDiff(c.B, p.ink.B)) < 60 {
+		t.Errorf("the worn skin's swatch is edged %v, the ink", c)
+	}
+}
 
 // TestTVTabFocusIsALift: a page's tab along the top takes the remote's
 // focus as the cards do, a lift with no ring past it, and the rule under
