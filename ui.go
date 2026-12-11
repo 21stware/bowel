@@ -1367,6 +1367,15 @@ func failTag(p *pal, text string, size float32) ui.Element {
 	return e
 }
 
+// failedDelay is a delay whose test failed, in words: p's failTag where
+// it says so, else the word in the signal's color, never a "0 ms".
+func failedDelay(p *pal, n NodeView, size float32) ui.Element {
+	if p.timedOut(n.Delay, n.Tested) {
+		return failTag(p, fmtDelay(n), size)
+	}
+	return p.word(fmtDelay(n)).Style(style.FontSize(size), style.FontWeight(700), style.TextColor(p.signal), style.NoWrap(true))
+}
+
 // timedOut says whether a delay is one p says in a failTag: tested, and
 // nothing came back.
 func (p *pal) timedOut(ms int, tested bool) bool { return p.console && tested && ms <= 0 }

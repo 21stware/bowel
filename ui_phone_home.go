@@ -564,8 +564,8 @@ func (u *UI) phoneHeroNormal(p *pal) {
 						}
 						ui.Row().Style(style.Gap(space3), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 							if h.ok && h.ex.Tested {
-								if p.timedOut(h.ex.Delay, h.ex.Tested) {
-									failTag(p, fmtDelay(h.ex), 14)
+								if h.ex.Delay <= 0 {
+									failedDelay(p, h.ex, 14)
 								} else {
 									ui.RichText(func() {
 										ui.Text(fmt.Sprint(h.ex.Delay)).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(delayColor(p, h.ex.Delay, h.ex.Tested)))
@@ -963,8 +963,8 @@ func (u *UI) phoneExitCard(p *pal) {
 			}
 			ui.Row().Style(style.Gap(space2), style.Margin(space3, 0, 0, 0), style.Align(style.Center)).Children(func() {
 				if h.ok && h.ex.Tested {
-					if p.timedOut(h.ex.Delay, h.ex.Tested) {
-						failTag(p, fmtDelay(h.ex), 14)
+					if h.ex.Delay <= 0 {
+						failedDelay(p, h.ex, 14)
 					} else {
 						ui.RichText(func() {
 							ui.Text(fmt.Sprint(h.ex.Delay)).Style(style.FontSize(26), style.FontWeight(700), style.TextColor(delayColor(p, h.ex.Delay, h.ex.Tested)))
