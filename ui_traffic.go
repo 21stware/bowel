@@ -28,7 +28,7 @@ func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 18, paneX), s.Gap(6)).Children(func() {
 			cellKicker(p, "traffic", trafficWord())
 			u.share(speedMatch{}, "speed", speed)
-			u.sharedBars(p, max(12, box.H-14-18-15-6-34-6-15-6))
+			u.sharedBars(p, max(8, box.H-14-18-15-6-34-6-15-6))
 			ui.Row().Style(s.Gap(8)).Children(func() {
 				ui.Text(func() string {
 					return fmt.Sprintf(i18n.T("今日 %s", "Today %s"), fmtBytes(u.tick.Get().TodayDown))

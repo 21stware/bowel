@@ -12,6 +12,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/oboo/moho/internal/i18n"
+
 	"github.com/oboo/moho/internal/devtools"
 )
 
@@ -57,9 +59,27 @@ func TestToolsInHero(t *testing.T) {
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	toolsShot(t, tt, "card")
-	if !tt.HasText("3 个未接入流量") {
-		t.Error("开发者配置 doesn't say how many are missing")
+	if !tt.HasText("3 个开发工具未接入") {
+		t.Error("开发者配置, folded, doesn't say how many are missing")
 	}
+	u.home.devOpen.Set(true)
+	tt.Advance(time.Second)
+	for _, s := range []string{"开发工具", "3 个未接入流量"} {
+		if !tt.HasText(s) {
+			t.Errorf("unfolded, no %q in 开发工具's row: %q", s, tt.Texts())
+		}
+	}
+	u.home.devOpen.Set(false)
+	// In English one tool is one tool.
+	i18n.Set("en")
+	u.editSnap(func(s *Snapshot) { s.Tools = s.Tools[1:4] }) // only Docker's containers missing
+	tt.Advance(time.Second)
+	if !tt.HasText("1 dev tool not on the proxy") {
+		t.Errorf("one missing tool, in English: %q", tt.Texts())
+	}
+	i18n.Set("zh")
+	u.editSnap(func(s *Snapshot) { s.Tools = toolsFixture() })
+	tt.Advance(time.Second)
 
 	u.home.x.Set("takeover")
 	u.hero.goSec.Set("tools")

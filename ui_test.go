@@ -78,6 +78,7 @@ func TestExitFitsItsCell(t *testing.T) {
 			for _, name := range []string{"香港 03 IPLC", "US CN2-NTT Raksmart", "Origin-Hysteria2-443 Los Angeles Premium"} {
 				for _, sz := range [][2]float32{{960, 660}, {1060, 660}, {960, 700}, {960, 720}, {960, 740}, {1060, 760}, {1060, 800}, {1060, 840}} {
 					u, dark := skinned(fixtureUI(), id)
+					u.home.devOpen.Set(true) // unfolded, 主控 is at its shortest
 					u.editSnap(func(s *Snapshot) {
 						n := &s.Nodes[0]
 						n.Display = name
@@ -87,14 +88,8 @@ func TestExitFitsItsCell(t *testing.T) {
 					tt.Advance(300 * time.Millisecond)
 					at := fmt.Sprintf("%s, %s, %.0fx%.0f, %q", id, lang, sz[0], sz[1], name)
 
-					_, rows := u.tracks("")
-					board := sz[1] - 50 // under the title bar
-					var sum float32
-					for _, r := range rows {
-						sum += r
-					}
-					// 主控 is the first two rows; 接管, with TUN, is under it.
-					end := 50 + (board-4)*(rows[0]+rows[1])/sum + 1
+					// 主控 ends where 接管, with TUN, starts: 50 is the title bar.
+					end := 50 + u.home.layout().final[2].Y
 					btn, ok := tt.Find(i18n.T("换节点", "Change node"))
 					if !ok || btn.H < 12 || btn.Y+btn.H > end+.5 {
 						t.Errorf("%s: the buttons (%+v) run out of 主控, which ends at %.0f", at, btn, end)
@@ -115,6 +110,7 @@ func TestExitFitsItsCell(t *testing.T) {
 func TestBoardStaysWhenOff(t *testing.T) {
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State = false, StateOff })
+	u.home.devOpen.Set(true) // 局域网 is under 开发者配置
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
 	for _, s := range []string{"未接管", "TUN", "局域网", "分组策略", "流量", "完整日志 →"} {
@@ -151,6 +147,8 @@ func TestEntrySwitches(t *testing.T) {
 			t.Fatalf("%s opened cell %q", label, u.home.x.Peek())
 		}
 	}
+	u.home.devOpen.Set(true) // 局域网 is under 开发者配置
+	tt.Advance(time.Second)
 	if err := tt.Click("局域网"); err != nil {
 		t.Fatal(err)
 	}

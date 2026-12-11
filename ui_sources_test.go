@@ -69,6 +69,12 @@ func TestSourcesDown(t *testing.T) {
 	if !tt.HasText("pip 的下载源连不上") {
 		t.Fatal("the cell doesn't say a source is down")
 	}
+	// Folded, 开发者配置 says it; unfolded, the row does, and opens the list.
+	u.home.devOpen.Set(true)
+	tt.Advance(time.Second)
+	if !tt.HasText("pip 的下载源连不上") {
+		t.Fatal("the row doesn't say a source is down")
+	}
 	if err := tt.Click("pip 的下载源连不上"); err != nil {
 		t.Fatal(err)
 	}

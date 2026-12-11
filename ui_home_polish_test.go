@@ -35,10 +35,10 @@ func TestBoardReadingOrder(t *testing.T) {
 		case tr.Y <= rt.Y || ap.X <= tr.X:
 			t.Errorf("%v: 流量 and 连接 not along the bottom: %v %v", sz, tr, ap)
 		}
-		k, ok := tt.Find("开发者配置")
+		k, ok := tt.Find("模式与接管")
 		r, ok2 := tt.Find("系统代理")
 		if ok && ok2 && abs32(k.X-r.X) > 1 {
-			t.Errorf("%v: 开发者配置's kicker at x %v, its rows at %v", sz, k.X, r.X)
+			t.Errorf("%v: 模式与接管's kicker at x %v, its rows at %v", sz, k.X, r.X)
 		}
 	}
 }
@@ -62,7 +62,7 @@ func TestShortBoardHeroWhole(t *testing.T) {
 			t.Fatalf("%d: no %q on the short board: %q", h, fmtDelay(ex), tt.Texts())
 		}
 		// 主控 ends where 开发者配置 begins, under it.
-		if k, ok := tt.Find("开发者配置"); ok && d.Y+d.H > k.Y-8 {
+		if k, ok := tt.Find("模式与接管"); ok && d.Y+d.H > k.Y-8 {
 			t.Errorf("%d: the delay at %v runs into 开发者配置 at %v", h, d, k)
 		}
 		if !tt.HasText("正在接管 ·") {

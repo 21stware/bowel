@@ -44,6 +44,7 @@ func TestHomeGateway(t *testing.T) {
 	needGateway(t)
 	for _, dark := range []bool{false, true} {
 		u := gatewayFixture(t)
+		u.home.devOpen.Set(true) // the gateway's row is under 开发者配置
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(time.Second)
