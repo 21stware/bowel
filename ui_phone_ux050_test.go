@@ -58,4 +58,16 @@ func TestPhoneProviderPlaceWhole(t *testing.T) {
 	if want := ui.ShapeText("法兰克福", style.Of(style.FontSize(13)), 0).Width; r.W < want-0.5 {
 		t.Errorf("法兰克福 is %v wide, its name needs %v: cut short", r.W, want)
 	}
+	// Nor is the protocol cut to 「· Sha…」: the line wraps, Ping going
+	// to the next one.
+	r, ok = tt.Find("· Shadowsocks")
+	if !ok {
+		t.Fatalf("no · Shadowsocks: %q", tt.Texts())
+	}
+	if want := ui.ShapeText("· Shadowsocks", style.Of(style.FontSize(13)), 0).Width; r.W < want-0.5 {
+		t.Errorf("· Shadowsocks is %v wide, it needs %v: cut short", r.W, want)
+	}
+	if r.X+r.W > phoneW {
+		t.Errorf("· Shadowsocks runs off the screen: %v", r)
+	}
 }

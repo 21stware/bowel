@@ -1320,18 +1320,19 @@ func (u *UI) accentSwatch(p *pal, hex, name string, on bool) {
 	if on {
 		ring = p.ink
 	}
-	// On a phone a finger presses it: the press takes phoneTap, the dot
-	// stays the desktop's size in the middle.
-	hit := float32(26)
+	// On a phone a finger presses it: the press takes phoneTap and the
+	// dot is 26 across in the middle, its ring around it.
+	hit, dot := float32(26), float32(17)
 	if ui.Untrack(onPhone) {
-		hit = phoneTap
+		hit, dot = phoneTap, 26
 	}
+	box := dot + 2*3 + 2*1.5
 	ui.ButtonBase().Key("accent-"+hex).Style(style.Width(hit), style.Height(hit), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center)).
 		Label(name).Tooltip(name).OnClick(func() {
 		u.setOpt(func(s *settings.Settings) { s.Accent = hex })
 	}).Children(func() {
-		ui.Box().Style(style.Width(26), style.Height(26), style.NoShrink(true), style.Radius(p.r(13)), style.Padding(3), style.BorderWidth(1.5), style.BorderColor(ring)).Children(func() {
-			ui.Box().Style(style.Width(17), style.Height(17), style.Radius(p.r(8.5)), style.Background(col), style.BorderWidth(1), style.BorderColor(p.hair))
+		ui.Box().Style(style.Width(box), style.Height(box), style.NoShrink(true), style.Radius(p.r(box/2)), style.Padding(3), style.BorderWidth(1.5), style.BorderColor(ring)).Children(func() {
+			ui.Box().Style(style.Width(dot), style.Height(dot), style.Radius(p.r(dot/2)), style.Background(col), style.BorderWidth(1), style.BorderColor(p.hair))
 		})
 	})
 }

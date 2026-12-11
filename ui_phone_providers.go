@@ -777,16 +777,19 @@ func (u *UI) provPhoneNode(p *pal, r provNode, group string) {
 			if r.hidden {
 				return
 			}
-			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-				// The city whole; the protocol, read least, gives way first.
+			// The city and the protocol whole: what does not fit goes to
+			// the next line, Ping first.
+			ui.Row().Style(style.Wrap(true), style.Justify(style.Start), style.GapX(6), style.GapY(2), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 				ui.Text(placeName(n)).Style(style.FontSize(13), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
 				locTag(p, n.Where.Source)
 				if n.Type != "" {
-					ui.Text("· "+n.Type).Style(style.FontSize(13), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+					ui.Text("· "+n.Type).Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.MaxWidth(style.Fill))
 				}
 				if !n.Composite && n.Ping > 0 {
-					ui.Text("· Ping").Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
-					cellNum(fmtMs(n.Ping, true), 13, delayColor(p, n.Ping, true)).Style(style.FontWeight(600), style.NoShrink(true))
+					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+						ui.Text("· Ping").Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+						cellNum(fmtMs(n.Ping, true), 13, delayColor(p, n.Ping, true)).Style(style.FontWeight(600), style.NoShrink(true))
+					})
 				}
 				ui.Spacer()
 				if len(n.History) > 0 {

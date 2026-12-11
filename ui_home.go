@@ -1194,9 +1194,10 @@ func (u *UI) compact(p *pal, v, cell, label string, value func(size float32), su
 // fly on every tick.
 func (u *UI) compactWith(p *pal, v, cell, label string, beside func(), value func(size float32), trail func(), sub func() string, list func()) {
 	col := ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(12, 18), style.Gap(5), style.Overflow(style.Clip))
-	if list != nil {
-		// A list longer than the cell ends at its padding: a row cut
-		// there shows no sliver of its color on the cell's bottom edge.
+	if cell == "routes" {
+		// 分组策略's rows, longer than the cell, end at its padding: a row
+		// cut there shows no sliver of its color on the cell's bottom
+		// edge. The other cells' lists keep their whole last line.
 		col.Style(style.ClipInset(style.Inset{Bottom: 12}))
 	}
 	col.Children(func() {
