@@ -63,6 +63,16 @@ func TestPhoneBoardLayout(t *testing.T) {
 		b := phoneBoardN(w, h, open, 6)
 		for _, id := range phoneCellIDs {
 			r := b[id]
+			if open == "routes" {
+				if id == "routes" {
+					if r != (ui.Rect{W: w, H: h}) {
+						t.Errorf("routes open is %v, want full board %v", r, ui.Rect{W: w, H: h})
+					}
+				} else if r.H != 0 {
+					t.Errorf("routes open: %s has height %v, want 0", id, r.H)
+				}
+				continue
+			}
 			if id == open {
 				if r.H < h/2 {
 					t.Errorf("%s open is %v high", id, r.H)

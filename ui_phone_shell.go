@@ -51,6 +51,10 @@ type phoneUI struct {
 	// addRule: the sheet asking which group a rule from the home goes to
 	// (phoneAddRuleSheet).
 	addRule *ui.Signal[bool]
+	// nodePickOpen / nodePickGroup: the quick node picker sheet opened from
+	// a group's row in 分组策略 (phoneRouteNodeSheet).
+	nodePickOpen  *ui.Signal[bool]
+	nodePickGroup *ui.Signal[string]
 	// tabBefore is the group's tab 加规则 turned to 分组规则, given back as
 	// the cell folds or another opens (phoneGiveTabBack); tabTaken says
 	// one is held. Read in handlers only.
@@ -77,14 +81,16 @@ func newPhoneUI() phoneUI {
 		// No Transition: pages slide as the system's own do, which mygo's
 		// Router picks by platform: Android's activity transition and
 		// predictive back, iOS's navigation push.
-		router:      ui.NewRouter("/"),
-		heroPick:    ui.NewSignal(false),
-		modePick:    ui.NewSignal(false),
-		addRule:     ui.NewSignal(false),
-		row:         ui.NewSignal(""),
-		dragging:    ui.NewSignal(false),
-		splashDone:  ui.NewSignal(false),
-		groupDirect: ui.NewSignal(false),
+		router:        ui.NewRouter("/"),
+		heroPick:      ui.NewSignal(false),
+		modePick:      ui.NewSignal(false),
+		addRule:       ui.NewSignal(false),
+		nodePickOpen:  ui.NewSignal(false),
+		nodePickGroup: ui.NewSignal(""),
+		row:           ui.NewSignal(""),
+		dragging:      ui.NewSignal(false),
+		splashDone:    ui.NewSignal(false),
+		groupDirect:   ui.NewSignal(false),
 	}
 }
 
@@ -142,7 +148,7 @@ func (u *UI) phoneEscape() {
 // page to go back from, a cell to fold, or a tab other than 主控. Read in
 // a binding, it follows them.
 func (u *UI) phoneTakesBack() bool {
-	return u.phone.router.CanGoBack() || u.page.Get() != "home" || u.home.x.Get() != ""
+	return u.phone.router.CanGoBack() || u.page.Get() != "home" || u.home.x.Get() != "" || u.phone.nodePickOpen.Get()
 }
 
 // phoneTabs are the tabs, by the pages of u.page.
@@ -225,6 +231,7 @@ func (u *UI) phoneView(p *pal) {
 			return 0
 		})).IgnoreInput(true).AccessHidden(true).Children(func() { skinDeco(p, "window") })
 	})
+	u.phoneRouteNodeSheet(p)
 	u.phoneSplash(p)
 }
 
