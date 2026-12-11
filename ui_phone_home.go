@@ -63,6 +63,7 @@ func (u *UI) phoneExpand(id string) {
 	u.phone.row.Set("")
 	u.phone.dragging.Set(false)
 	u.phone.groupDirect.Set(false)
+	u.phone.nodePickOpen.Set(false)
 	u.phoneSetCell(id)
 }
 
@@ -72,6 +73,7 @@ func (u *UI) phoneFold() {
 	u.phoneSetGroup("")
 	u.phone.row.Set("")
 	u.phone.dragging.Set(false)
+	u.phone.nodePickOpen.Set(false)
 	u.phoneSetCell("")
 }
 
@@ -149,8 +151,10 @@ const phoneStripH = 52
 // phoneBoard places the cells on a board w×h, 1 DIP between them. With
 // none open: the controls at the bottom as tall as they need, 谁在用 and
 // 刚刚 side by side over them, and the map and the groups sharing the rest.
-// With open open: it takes what the others leave, squeezed into strips in
-// their order, 谁在用 and 刚刚 still side by side unless one is open.
+// With routes open: it fills the whole board, collapsing the other cells so
+// the groups list and node picker get the full height. With another cell
+// open: it takes what the others leave, squeezed into strips in their
+// order, 谁在用 and 刚刚 still side by side unless one is open.
 func phoneBoard(w, h float32, open string) map[string]ui.Rect {
 	return phoneBoardN(w, h, open, 6)
 }
@@ -173,6 +177,14 @@ func phoneBoardN(w, h float32, open string, groups int) map[string]ui.Rect {
 		out["events"] = ui.Rect{X: half + gap, Y: y, W: w - half - gap, H: pairH}
 		y += pairH + gap
 		out["hero"] = ui.Rect{Y: y, W: w, H: h - y}
+		return out
+	}
+	if open == "routes" {
+		out["map"] = ui.Rect{W: w}
+		out["routes"] = ui.Rect{W: w, H: h}
+		out["apps"] = ui.Rect{Y: h, W: half}
+		out["events"] = ui.Rect{X: half + gap, Y: h, W: w - half - gap}
+		out["hero"] = ui.Rect{Y: h, W: w}
 		return out
 	}
 	rows := [][]string{{"map"}, {"routes"}, {"apps", "events"}, {"hero"}}
@@ -274,17 +286,21 @@ func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 			return phoneCellView{"normal", r.W, r.H}
 		case o == id:
 			return phoneCellView{"open", r.W, r.H}
+		case r.H <= 0:
+			return phoneCellView{"gone", 0, 0}
 		case r.W < at("map", o).W*.75:
 			return phoneCellView{"mini", 0, 0}
 		}
 		return phoneCellView{"strip", 0, 0}
 	}
 	shut := func() bool { return open.Get() != id }
+	gone := func() bool { return place().H <= 0 }
 	box := ui.ButtonBase().Key("cell:"+id).Style(style.Position(style.Absolute), style.Overflow(style.Clip), style.Background(p.paper),
 		style.Left(func() float32 { return place().X }), style.Top(func() float32 { return place().Y }),
 		style.Width(func() float32 { return place().W }), style.Height(func() float32 { return place().H }),
 		ui.Animate(&ui.Transition{Animation: motion, Position: true, Size: true})).
 		Label(phoneCellName(id)).
+		IgnoreInput(gone).AccessHidden(gone).
 		OnClick(func() {
 			switch {
 			case ui.Untrack(shut):
@@ -313,6 +329,7 @@ func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 				style.Enter(style.Opacity(0)), style.Exit(style.Opacity(0)),
 				ui.Animate(&ui.Transition{Animation: leaveFade, Opacity: true})).Children(func() {
 				switch cv.v {
+				case "gone":
 				case "normal":
 					u.phoneCellNormal(p, id, ui.Rect{W: cv.w, H: cv.h})
 				case "open":
