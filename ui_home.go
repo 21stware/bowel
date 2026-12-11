@@ -291,7 +291,7 @@ var columnOrder = []string{"hero", "map", "takeover", "routes", "traffic", "apps
 // tall as it needs (分组策略 every group), and the column's height.
 func (u *UI) columnBoxes(w float32) (map[string]ui.Rect, float32) {
 	groups := len(u.snap.Get().Routes) + 1 // and 开发者网络's
-	takeH := float32(250)
+	takeH := float32(284)
 	if len(u.snap.Get().Sources) > 0 {
 		takeH += 48 // 下载源's row
 	}
@@ -587,6 +587,8 @@ func (u *UI) cell(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 		FocusRingOffset(-3) // inside: the board clips what goes past a cell, and Tab's ring on a cell showed nowhere
 	e.OnClick(func() {
 		switch {
+		case id == "routes" && u.hasRoutesTab():
+			u.openRoutes("", "")
 		case h.x.Peek() != id:
 			u.home.open(id, "")
 		case id != "routes":
@@ -1175,9 +1177,11 @@ func (u *UI) compact(p *pal, v, cell, label string, value func(size float32), su
 
 // compactWith is compact with beside, drawn after the kicker, and trail,
 // at the end of the value's line: the hero's state and its switch, which
-// stay as the value changes. sub is a binding.
+// stay as the value changes. sub is a binding. value and list manage
+// their own reactivity so shared-element transitions do not detach and
+// fly on every tick.
 func (u *UI) compactWith(p *pal, v, cell, label string, beside func(), value func(size float32), trail func(), sub func() string, list func()) {
-	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(12, 18), style.Gap(5)).Children(func() {
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Padding(12, 18), style.Gap(5), style.Overflow(style.Clip)).Children(func() {
 		var k ui.Element
 		// The hero is named by the logo's line, as on the board; in a
 		// narrow column what is beside the name gets a line of its own.
@@ -1210,8 +1214,8 @@ func (u *UI) compactWith(p *pal, v, cell, label string, beside func(), value fun
 			size = 24
 		}
 		shown := func() bool { return sub != nil && sub() != "" }
-		ui.Row().Style(style.Gap(10), style.Align(style.Baseline), style.MinWidth(0)).Children(func() {
-			ui.Dynamic(func() { value(size) })
+		ui.Row().Style(style.Gap(10), style.Align(style.Baseline), style.MinWidth(0), style.Overflow(style.Clip)).Children(func() {
+			value(size)
 			if v == "strip" {
 				ui.Show(shown, func() {
 					ui.Text(sub).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
@@ -1229,7 +1233,7 @@ func (u *UI) compactWith(p *pal, v, cell, label string, beside func(), value fun
 			ui.Text(sub).Style(style.FontSize(11.5), style.TextColor(p.mute), style.MaxLines(2), style.Ellipsis("…"))
 		})
 		if list != nil {
-			ui.Column().Style(style.Gap(8), style.Margin(8, 0, 0, 0)).Children(func() { ui.Dynamic(list) })
+			ui.Column().Style(style.Gap(8), style.Margin(8, 0, 0, 0), style.MinWidth(0)).Children(list)
 		}
 	})
 }
@@ -1272,15 +1276,19 @@ func (u *UI) heroCompact(p *pal, v string) {
 		}
 		return sub
 	}
-	u.compactWith(p, v, "hero", "BOWEL", beside, func(size float32) {
+	type heroCompactState struct {
+		val, flag     string
+		hasFlag, busy bool
+	}
+	state := ui.NewMemo(func() heroCompactState {
 		s := u.snap.Get()
 		rid := u.heroRoute()
 		ex, ok := u.heroExit(rid)
-		val, flag := i18n.T("未接管", "Not taken over"), false
+		val, flag, hasFlag := i18n.T("未接管", "Not taken over"), "", false
 		switch {
 		case !s.Takeover.On:
 		case ok:
-			val, flag = ex.Display, true
+			val, flag, hasFlag = ex.Display, nodeFlag(ex), true
 		case s.Mode == "direct":
 			val = i18n.T("直接连接", "Direct")
 		case len(s.Nodes) == 0:
@@ -1288,35 +1296,63 @@ func (u *UI) heroCompact(p *pal, v string) {
 		case rid != routes.Default:
 			val = u.exitWord(u.route(rid))
 		}
-		busy := u.pending("node:" + rid)
+		return heroCompactState{val: val, flag: flag, hasFlag: hasFlag, busy: u.pending("node:" + rid)}
+	})
+	u.compactWith(p, v, "hero", "BOWEL", beside, func(size float32) {
+		// Keep u.share outside DynamicOn so delay/snapshot ticks update
+		// the text in place instead of launching spurious flights, and
+		// shrink to the cell width so long node names never overflow.
 		u.share(exitMatch{"default"}, "exit", func() ui.Element {
-			text := func() ui.Element {
-				// One line in every view, as in the hero's own: a
-				// name that wrapped in one view and not in the next
-				// would change its shape on the way between them.
-				// The hero's weight and spacing, only smaller: the two
-				// are one name scaled, its letters where they were.
-				t := disp(ui.Text(val), p).Style(style.FontSize(size), style.FontWeight(700), style.LetterSpacing(-.8*size/heroBig), style.TextColor(p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).ContentTransition(morphText).
-					Tooltip(val)
-				return shimmer(t, busy, p)
-			}
-			if flag {
-				return flagged(p, ex, size, func() { text() }).Style(style.Shrink(1), style.MinWidth(0))
-			}
-			return text()
+			return ui.Row().Style(style.Shrink(1), style.MinWidth(0), style.MaxWidth(style.Fill), style.Overflow(style.Clip)).Children(func() {
+				type look struct {
+					hasFlag bool
+					flag    string
+					busy    bool
+				}
+				ui.DynamicOn(func() look {
+					st := state.Get()
+					return look{hasFlag: st.hasFlag, flag: st.flag, busy: st.busy}
+				}, func(l look) {
+					text := func() ui.Element {
+						t := disp(ui.Text(func() string { return state.Get().val }), p).Style(style.FontSize(size), style.FontWeight(700), style.LetterSpacing(-.8*size/heroBig), style.TextColor(p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).ContentTransition(morphText).
+							Tooltip(func() string { return state.Get().val })
+						return shimmer(t, l.busy, p)
+					}
+					if l.hasFlag {
+						ui.Row().Style(style.Gap(round(size*.34)), style.Align(style.Baseline), style.Shrink(1), style.MinWidth(0)).Children(func() {
+							flagBadge(p, l.flag, round(size*.8))
+							text()
+						})
+						return
+					}
+					text()
+				})
+			})
 		})
 	}, trail, sub, func() {
-		rid := u.heroRoute()
-		ex, _, ok := u.heroExitNode(rid)
-		if !ok {
-			return
+		type meta struct {
+			ok   bool
+			prov string
+			mode string
 		}
-		ui.Text(i18n.T("来自 ", "From ")+u.providerName(ex.Provider)).Style(style.FontSize(12), style.TextColor(p.ink2), style.MaxLines(1), style.Ellipsis("…"))
-		mode := i18n.T("手动选择", "Manual")
-		if u.route(rid).Auto {
-			mode = i18n.T("自动选最快", "Auto-pick fastest")
-		}
-		ui.Text(mode).Style(style.FontSize(12), style.TextColor(p.ink2))
+		ui.DynamicOn(func() meta {
+			rid := u.heroRoute()
+			ex, _, ok := u.heroExitNode(rid)
+			if !ok {
+				return meta{}
+			}
+			mode := i18n.T("手动选择", "Manual")
+			if u.route(rid).Auto {
+				mode = i18n.T("自动选最快", "Auto-pick fastest")
+			}
+			return meta{ok: true, prov: u.providerName(ex.Provider), mode: mode}
+		}, func(m meta) {
+			if !m.ok {
+				return
+			}
+			ui.Text(i18n.T("来自 ", "From ")+m.prov).Style(style.FontSize(12), style.TextColor(p.ink2), style.MaxLines(1), style.Ellipsis("…"))
+			ui.Text(m.mode).Style(style.FontSize(12), style.TextColor(p.ink2))
+		})
 	})
 }
 
@@ -1337,17 +1373,19 @@ func (u *UI) routesCompact(p *pal, v string) {
 	label := i18n.T("分组策略", "Route groups")
 	if v == "strip" {
 		u.compact(p, v, "routes", label, func(float32) {
-			ui.Row().Style(style.Gap(14)).Children(func() {
-				for _, r := range u.proxiedRoutes() {
-					name := "—"
-					if n, ok := u.node(r.Node); ok {
-						name = n.Display
+			ui.Dynamic(func() {
+				ui.Row().Style(style.Gap(14)).Children(func() {
+					for _, r := range u.proxiedRoutes() {
+						name := "—"
+						if n, ok := u.node(r.Node); ok {
+							name = n.Display
+						}
+						ui.Row().Style(style.Gap(5)).Children(func() {
+							swatch(p.routeColor(r.ID), 8)
+							ui.Text(r.Name+" → "+name).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.NoWrap(true))
+						})
 					}
-					ui.Row().Style(style.Gap(5)).Children(func() {
-						swatch(p.routeColor(r.ID), 8)
-						ui.Text(r.Name+" → "+name).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.NoWrap(true))
-					})
-				}
+				})
 			})
 		}, "", nil)
 		return
@@ -1356,9 +1394,9 @@ func (u *UI) routesCompact(p *pal, v string) {
 	// each group on its exit as a row with its color down the side,
 	// 其他流量 last, where the rest goes.
 	u.compact(p, v, "routes", label, func(float32) {
-		rs := u.snap.Get().Routes
-		ui.Box().Key("share-bar").Style(style.Height(6), style.Grow(1), style.AlignSelf(style.Center), style.Radius(p.r(3)), style.Background(p.hair2)).
+		bar := ui.Box().Key("share-bar").Style(style.Height(6), style.Grow(1), style.AlignSelf(style.Center), style.Radius(p.r(3)), style.Background(p.hair2)).
 			Tooltip(i18n.T("今日流量按分组", "Today's traffic by group")).Draw(func(pt *ui.Painter, b ui.Rect) {
+			rs := u.snap.Peek().Routes
 			var total float32
 			for _, r := range rs {
 				total += float32(r.Share)
@@ -1375,14 +1413,12 @@ func (u *UI) routesCompact(p *pal, v string) {
 				x += w
 			}
 		})
+		ui.Effect(func() {
+			_ = u.snap.Get().Routes
+			bar.Repaint()
+		})
 	}, "", func() {
-		rows := u.proxiedRoutes()
-		for _, r := range u.snap.Get().Routes {
-			if r.ID == routes.Default {
-				rows = append(rows, r)
-			}
-		}
-		ui.Column().Key("rows").Children(func() { u.compactRouteRows(p, rows) })
+		ui.Column().Key("rows").Children(func() { u.compactRouteRows(p) })
 	})
 }
 
@@ -1397,35 +1433,43 @@ func (u *UI) appsCompact(p *pal, v string) {
 		}
 		return sub
 	}
-	u.compactWith(p, v, "apps", connsWord(), nil, func(size float32) {
-		top := "—"
+	topName := func() string {
 		if apps := u.tick.Get().Apps; len(apps) > 0 {
-			top = apps[0].App
+			return apps[0].App
 		}
-		u.share(appMatch{top}, "app:"+top, func() ui.Element {
-			return disp(ui.Text(top), p).Style(style.FontSize(size), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+		return "—"
+	}
+	restApps := func() []AppRate {
+		apps := u.tick.Get().Apps
+		if len(apps) <= 1 {
+			return nil
+		}
+		return apps[1:min(len(apps), 3)]
+	}
+	topEvs := func() []keyedEvent {
+		evs := keyEvents(u.events())
+		return evs[:min(len(evs), 3)]
+	}
+	u.compactWith(p, v, "apps", connsWord(), nil, func(size float32) {
+		ui.DynamicOn(topName, func(top string) {
+			u.share(appMatch{top}, "app:"+top, func() ui.Element {
+				return disp(ui.Text(top), p).Style(style.FontSize(size), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+			})
 		})
 	}, nil, sub, func() {
-		for i, a := range u.tick.Get().Apps {
-			if i == 0 || i > 2 {
-				continue
-			}
-			app, down := a.App, a.Down
-			ui.Row().Style(style.Gap(8)).Children(func() {
+		u.appRows(restApps, func(app string, a func() AppRate) {
+			ui.Row().Key(app).Style(style.Gap(8), style.MinWidth(0)).Children(func() {
 				u.share(appMatch{app}, "app:"+app, func() ui.Element {
-					return ui.Text(app).Style(style.FontSize(12), style.TextColor(p.ink2), style.NoWrap(true))
+					return ui.Text(app).Style(style.FontSize(12), style.TextColor(p.ink2), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 				})
 				u.share(rateMatch{app}, "rate:"+app, func() ui.Element {
-					return ui.Text(fmtRate(down)).Style(style.FontSize(12), style.TextColor(p.mute), style.FontFeatures("tnum"), style.NoWrap(true))
+					return ui.Text(func() string { return fmtRate(a().Down) }).Style(style.FontSize(12), style.TextColor(p.mute), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true))
 				})
 			})
-		}
-		for i, ev := range keyEvents(u.events()) {
-			if i >= 3 {
-				break
-			}
+		})
+		ui.For(topEvs, func(ev keyedEvent) string { return ev.key }, func(ev keyedEvent) {
 			u.eventText(p, ev.Event, ev.key, 12, p.mute)
-		}
+		})
 	})
 }
 
@@ -1771,7 +1815,7 @@ func (u *UI) goneNodes(q routes.Policy) []string {
 // (lead, then the strategy's range, the regions, the notes and the test
 // sites) is the list's first row, so it scrolls away with the nodes and
 // leaves them the sheet: only the sheet's own header stays.
-func (u *UI) nodePicker(p *pal, rid string, w float32, lead func()) {
+func (u *UI) nodePicker(p *pal, rid string, w float32, lead func(), seePage string) {
 	h := &u.home
 	ui.DynamicOn(func() bool { return u.snap.Get().Imported != nil }, func(imported bool) {
 		if imported {
@@ -1789,7 +1833,7 @@ func (u *UI) nodePicker(p *pal, rid string, w float32, lead func()) {
 		lst := ui.List(rows, pickKey, func(it pickRow, _ ui.ListRow) {
 			switch it.kind {
 			case "head":
-				ui.Column().Key("\x00head").Children(func() { u.pickHead(p, rid, lead, list) })
+				ui.Column().Key("\x00head").Children(func() { u.pickHead(p, rid, lead, list, seePage) })
 			case "cols":
 				u.pickCols(p, it)
 			case "empty":
@@ -1797,7 +1841,7 @@ func (u *UI) nodePicker(p *pal, rid string, w float32, lead func()) {
 			case "heading":
 				ui.Text(it.text).Key(it.text).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.mute), style.Padding(12, nodeRowX, 6, nodeRowX))
 			default:
-				u.pickNode(p, rid, it)
+				u.pickNode(p, rid, it, seePage)
 			}
 		}).Header(func(it pickRow) bool { return it.kind == "cols" })
 		// Under the pointer, the nodes hold their order (pickList).
@@ -1970,7 +2014,7 @@ func (u *UI) pickList(rid string) pickList {
 // filter, of a box holding what narrows the list (自动最快's range, the
 // region otherwise) and the search, and 测速, as 提供商's, holding the
 // delay and the download tests; under it the notes and the test sites.
-func (u *UI) pickHead(p *pal, rid string, lead func(), list *ui.Memo[pickList]) {
+func (u *UI) pickHead(p *pal, rid string, lead func(), list *ui.Memo[pickList], seePage string) {
 	h := &u.home
 	if lead != nil {
 		lead()
@@ -2024,7 +2068,7 @@ func (u *UI) pickHead(p *pal, rid string, lead func(), list *ui.Memo[pickList]) 
 		}
 	})
 	ui.Dynamic(func() { u.pickNotes(p, rid) })
-	ui.Dynamic(func() { u.siteStrip(p, u.route(rid), u.pending("test:"+rid)) })
+	ui.Dynamic(func() { u.siteStrip(p, u.route(rid), u.pending("test:"+rid), seePage) })
 }
 
 // pickNotes are the lines under the node picker's filters: what the
@@ -2142,11 +2186,11 @@ func (u *UI) pickCols(p *pal, it pickRow) {
 }
 
 // pickNode is a node's row in the node picker.
-func (u *UI) pickNode(p *pal, rid string, it pickRow) {
+func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string) {
 	n := it.n
 	if !it.gone {
-		u.see(n.Name, it.url)
-		u.seePing(n.Name)
+		u.seeOn(seePage, n.Name, it.url)
+		u.seePingOn(seePage, n.Name)
 	}
 	ordered := it.place > 0
 	ink, sub := p.ink, p.mute
@@ -2301,7 +2345,7 @@ const (
 
 // siteStrip shows how long the route's other test sites take through the
 // node it uses, and opens the dialog that changes them.
-func (u *UI) siteStrip(p *pal, r RouteView, testing bool) {
+func (u *UI) siteStrip(p *pal, r RouteView, testing bool, seePage string) {
 	if len(r.Sites) == 0 { // the sites are set in 测速's menu
 		return
 	}
@@ -2312,7 +2356,7 @@ func (u *UI) siteStrip(p *pal, r RouteView, testing bool) {
 			_, node := u.node(r.Node)
 			for _, s := range r.Sites {
 				if node {
-					u.see(r.Node, s.URL)
+					u.seeOn(seePage, r.Node, s.URL)
 				}
 				ui.Row().Key(s.URL).Style(style.Gap(6), style.Align(style.Baseline), style.NoShrink(true)).Tooltip(s.URL).Children(func() {
 					ui.Text(s.Name).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.ink2), style.MaxWidth(150), style.MaxLines(1), style.Ellipsis("…"))
@@ -2766,14 +2810,14 @@ func (u *UI) routesNormal(p *pal, w, h float32) {
 			// the snapshot changes, wherever that is written from.
 			win := ui.Current().Size()
 			phone := func() bool { ww := win.Get().Width; return ww > 0 && ww < phoneWidth }
-			ui.For(func() []routeRowItem { return u.routeRows(p, w, h, short, phone()) }, func(r routeRowItem) string { return r.kind + ":" + r.rid }, func(r routeRowItem) {
-				switch r.kind {
+			ui.ForStore(func() []routeRowItem { return u.routeRows(p, w, h, short, phone()) }, func(r routeRowItem) string { return r.kind + ":" + r.rid }, func(rs *ui.Store[routeRowItem]) {
+				switch rs.Peek().kind {
 				case "dev":
-					u.devRow(p, r)
+					u.devRow(p, rs)
 				case "more":
-					u.routesMore(p, r)
+					u.routesMore(p, rs)
 				default:
-					u.routeRow(p, r)
+					u.routeRow(p, rs)
 				}
 			})
 		})
@@ -2888,87 +2932,129 @@ func (u *UI) routeRows(p *pal, w, h float32, short, phone bool) []routeRowItem {
 
 // devRow is the developer networks' row on the board: kept direct, before
 // every group; it opens the list, where they are at the top.
-func (u *UI) devRow(p *pal, r routeRowItem) {
+func (u *UI) devRow(p *pal, rs *ui.Store[routeRowItem]) {
 	b := ui.ButtonBase().Key("devnets").Style(style.Direction(style.Horizontal), style.Gap(10), style.Height(routeRowH), style.NoShrink(true), style.Align(style.Center)).
-		OnClick(func() { u.home.open("routes", "") })
+		OnClick(func() { u.openRoutes("", "") })
 	b.Children(func() {
 		u.shareBox("card:devnets", rowLine(p))
 		u.shareMark("devnets", func() ui.Element { return swatch(p.faint, 8).Style(style.NoShrink(true)) })
 		u.share(routeNameMatch{"devnets"}, "route:devnets", func() ui.Element {
-			return ui.Text(r.name).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink), style.Width(r.nameW), style.NoShrink(true), style.SingleLine(true))
+			return ui.Text(func() string { return rs.Get().name }).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink), style.Width(func() float32 { return rs.Get().nameW }), style.NoShrink(true), style.SingleLine(true))
 		})
-		if r.anyLocked {
+		ui.Show(func() bool { return rs.Get().anyLocked }, func() {
 			ui.Box().Style(style.Width(11), style.Height(11), style.NoShrink(true), style.Margin(0, 0, 0, -4))
-		}
-		ui.Text(r.exit).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true))
+		})
+		ui.Text(func() string { return rs.Get().exit }).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true))
 	})
 }
 
 // routesMore is the row for the groups the board has no room for: their
 // colors, how many, how many are down, and the way to all of them.
-func (u *UI) routesMore(p *pal, r routeRowItem) {
+func (u *UI) routesMore(p *pal, rs *ui.Store[routeRowItem]) {
 	b := ui.ButtonBase().Key("routes-more").Style(style.Direction(style.Horizontal), style.Gap(8), style.Height(routeRowH), style.Align(style.Center)).Group().
-		OnClick(func() { u.home.open("routes", "") })
+		OnClick(func() { u.openRoutes("", "") })
 	b.Children(func() {
-		ui.Row().Style(style.Gap(3), style.NoShrink(true)).Children(func() {
-			for _, rid := range r.hidden {
-				swatch(p.routeColor(rid), 7)
+		ui.Dynamic(func() {
+			r := rs.Get()
+			ui.Row().Style(style.Gap(3), style.NoShrink(true)).Children(func() {
+				for _, rid := range r.hidden {
+					swatch(p.routeColor(rid), 7)
+				}
+			})
+			ui.Textf(i18n.T("+%d 个分组策略", "+%d more groups"), len(r.hidden)).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
+			if r.down > 0 {
+				ui.Textf(i18n.T("· %d 条不通", "· %d down"), r.down).Style(style.FontSize(12), style.TextColor(p.signal), style.NoWrap(true))
 			}
 		})
-		ui.Textf(i18n.T("+%d 个分组策略", "+%d more groups"), len(r.hidden)).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
-		if r.down > 0 {
-			ui.Textf(i18n.T("· %d 条不通", "· %d down"), r.down).Style(style.FontSize(12), style.TextColor(p.signal), style.NoWrap(true))
-		}
 		ui.Spacer()
-		ui.Text(i18n.T("展开 →", "Open →")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.GroupHover(style.TextColor(p.ink)))
+		more := i18n.T("展开 →", "Open →")
+		if u.hasRoutesTab() {
+			more = i18n.T("路由组 →", "Routes →")
+		}
+		ui.Text(more).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.GroupHover(style.TextColor(p.ink)))
 	})
 }
 
-func (u *UI) routeRow(p *pal, r routeRowItem) {
-	rid := r.rid
-	b := ui.ButtonBase().Key(rid).Style(style.Direction(style.Horizontal), style.Gap(10), style.Height(routeRowH), style.NoShrink(true), style.Align(style.Center)).
+func (u *UI) routeRow(p *pal, rs *ui.Store[routeRowItem]) {
+	rid := rs.Peek().rid
+	b := ui.ButtonBase().Key(rid).Style(style.Direction(style.Horizontal), style.Gap(10), style.Height(routeRowH), style.NoShrink(true), style.Align(style.Center),
+		ui.LiveOpacity(func() float32 {
+			if rs.Get().dim {
+				return .35
+			}
+			return 1
+		})).
 		OnClick(func() {
+			if u.hasRoutesTab() {
+				u.openRoutes(rid, "")
+				return
+			}
 			sub := ""
-			if r.opens {
+			if rs.Peek().opens {
 				sub = rid
 			}
 			u.home.open("routes", sub)
 		})
-	if r.dim {
-		b.Style(ui.LiveOpacity(.35))
-	}
 	b.Children(func() {
 		u.shareBox("card:"+rid, rowLine(p))
 		u.shareMark(rid, func() ui.Element { return swatch(p.routeColor(rid), 8).Style(style.NoShrink(true)) })
 		u.share(routeNameMatch{rid}, "route:"+rid, func() ui.Element {
-			t := ui.Text(r.name).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink), style.Width(r.nameW), style.NoShrink(true), style.SingleLine(true))
-			if r.cut {
-				t = t.Tooltip(r.name)
-			}
-			return t
+			return ui.Text(func() string { return rs.Get().name }).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink), style.Width(func() float32 { return rs.Get().nameW }), style.NoShrink(true), style.SingleLine(true)).
+				Tooltip(func() string {
+					r := rs.Get()
+					if r.cut {
+						return r.name
+					}
+					return ""
+				})
 		})
 		// The lock's slot, on every row once one is locked, so that the
 		// exits stay in a column.
-		if r.locked {
-			lockMark(p, func() RouteView { return u.route(rid) }, 11).Style(style.Margin(0, 0, 0, -4))
-		} else if r.anyLocked {
-			ui.Box().Style(style.Width(11), style.Height(11), style.NoShrink(true), style.Margin(0, 0, 0, -4))
-		}
-		if r.hasNode {
-			u.see(r.node.Name, r.url)
+		type lockSlot struct{ locked, any bool }
+		ui.DynamicOn(func() lockSlot { r := rs.Get(); return lockSlot{r.locked, r.anyLocked} }, func(ls lockSlot) {
+			if ls.locked {
+				lockMark(p, func() RouteView { return u.route(rid) }, 11).Style(style.Margin(0, 0, 0, -4))
+			} else if ls.any {
+				ui.Box().Style(style.Width(11), style.Height(11), style.NoShrink(true), style.Margin(0, 0, 0, -4))
+			}
+		})
+		type seenTarget struct{ name, url string }
+		ui.DynamicOn(func() seenTarget {
+			r := rs.Get()
+			if !r.hasNode {
+				return seenTarget{}
+			}
+			return seenTarget{r.node.Name, r.url}
+		}, func(t seenTarget) {
+			if t.name != "" {
+				u.see(t.name, t.url)
+			}
+		})
+		type exitKey struct {
+			hasNode, busy bool
+			nodeName      string
+			flag          string
 		}
 		u.share(routeExitMatch(rid), "exit:"+rid, func() ui.Element {
-			text := func() ui.Element {
-				return shimmer(ui.Text(r.exit).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).
-					ContentTransition(morphText), r.busy, p)
-			}
-			if r.hasNode {
-				return flagged(p, r.node, 14, func() { text() }).Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))
-			}
-			return text()
+			return ui.Row().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0), style.Align(style.Center)).Children(func() {
+				ui.DynamicOn(func() exitKey {
+					r := rs.Get()
+					return exitKey{r.hasNode, r.busy, r.node.Name, nodeFlag(r.node)}
+				}, func(k exitKey) {
+					text := func() ui.Element {
+						return shimmer(ui.Text(func() string { return rs.Get().exit }).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.SingleLine(true)).
+							ContentTransition(morphText), k.busy, p)
+					}
+					if k.hasNode {
+						flagged(p, rs.Peek().node, 14, func() { text() }).Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))
+						return
+					}
+					text()
+				})
+			})
 		})
-		delay := ui.Text(r.delay).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
-		if r.delayShared {
+		delay := ui.Text(func() string { return rs.Get().delay }).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+		if rs.Peek().delayShared {
 			delay.Style(fly(delayMatch{rid}))
 		}
 	})
@@ -3339,21 +3425,60 @@ func rulesWord(n int) string {
 	return "rules"
 }
 
+// compactRouteItem is one row of 分组策略's taller compact view, updated in
+// place through ui.ForStore so delay and share ticks never recreate the
+// row's shared elements or trigger spurious flights over neighboring cells.
+type compactRouteItem struct {
+	id    string
+	name  string
+	share float64
+	last  bool
+	has   bool
+	node  NodeView
+	word  string
+}
+
 // compactRouteRows are the groups in 分组策略's taller compact view: each
 // on its exit, its color down the side, its share of today and its delay.
-func (u *UI) compactRouteRows(p *pal, rows []RouteView) {
-	for i, r := range rows {
-		rid := r.ID
+func (u *UI) compactRouteRows(p *pal) {
+	items := func() []compactRouteItem {
+		rows := u.proxiedRoutes()
+		for _, r := range u.snap.Get().Routes {
+			if r.ID == routes.Default {
+				rows = append(rows, r)
+			}
+		}
+		out := make([]compactRouteItem, len(rows))
+		for i, r := range rows {
+			n, ok := u.node(r.Node)
+			word := ""
+			if !ok {
+				word = u.exitWord(r)
+			}
+			out[i] = compactRouteItem{
+				id:    r.ID,
+				name:  r.Name,
+				share: r.Share,
+				last:  i == len(rows)-1,
+				has:   ok,
+				node:  n,
+				word:  word,
+			}
+		}
+		return out
+	}
+	ui.ForStore(items, func(it compactRouteItem) string { return it.id }, func(st *ui.Store[compactRouteItem]) {
+		rid := st.Peek().id
 		row := ui.Row().Key(rid).Style(style.Gap(10), style.Align(style.Stretch), style.Padding(8, 0))
 		row.Children(func() {
-			// The line between rows is the row's box, under it, as the
-			// board's and the list's rows have theirs: it travels with
-			// them. The last row has none.
-			line := rowLine(p)
-			if i == len(rows)-1 {
-				line = func() ui.Element { return ui.Box() }
-			}
-			u.shareBox("card:"+rid, line)
+			u.shareBox("card:"+rid, func() ui.Element {
+				return ui.Box().Style(style.BorderWidth(0, 0, 1, 0), style.BorderColor(func() style.Color {
+					if st.Get().last {
+						return style.Transparent
+					}
+					return p.hair2
+				}))
+			})
 			u.shareMark(rid, func() ui.Element {
 				return ui.Box().Style(style.Width(3), style.Radius(p.r(2)), style.Background(p.routeColor(rid)), style.NoShrink(true))
 			})
@@ -3361,35 +3486,63 @@ func (u *UI) compactRouteRows(p *pal, rows []RouteView) {
 				ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 					ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 						u.share(routeNameMatch{rid}, "route:"+rid, func() ui.Element {
-							return ui.Text(r.Name).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+							return ui.Text(func() string { return st.Get().name }).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 						})
 					})
-					if r.Share > 0 {
-						ui.Textf("%d%%", int(r.Share*100+.5)).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoWrap(true), style.NoShrink(true))
-					}
+					ui.Show(func() bool { return st.Get().share > 0 }, func() {
+						ui.Text(func() string { return fmt.Sprintf("%d%%", int(st.Get().share*100+.5)) }).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoWrap(true), style.NoShrink(true))
+					})
 				})
 				ui.Row().Style(style.Gap(8), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-					n, ok := u.node(r.Node)
-					if !ok {
-						ui.Text(u.exitWord(r)).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink2), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
-						return
-					}
 					// The same node, name and delay as the board's row
 					// has: they travel between the two lists.
 					u.share(routeExitMatch(rid), "exit:"+rid, func() ui.Element {
-						return flagged(p, n, 13.5, func() {
-							ui.Text(n.Display).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(n.Display)
-						}).Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))
-					})
-					if p.timedOut(n.Delay, n.Tested) {
-						failTag(p, fmtDelay(n), 10.5)
-					} else if n.Tested {
-						u.share(delayMatch{rid}, "delay:"+rid, func() ui.Element {
-							return ui.Text(fmtDelay(n)).Style(style.FontSize(11.5), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(delayColor(p, n.Delay, n.Tested)), style.NoWrap(true), style.NoShrink(true))
+						return ui.Row().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+							type exitKey struct {
+								has  bool
+								flag string
+							}
+							ui.DynamicOn(func() exitKey {
+								it := st.Get()
+								return exitKey{has: it.has, flag: nodeFlag(it.node)}
+							}, func(ek exitKey) {
+								if !ek.has {
+									ui.Text(func() string { return st.Get().word }).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink2), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
+									return
+								}
+								flagged(p, st.Peek().node, 13.5, func() {
+									ui.Text(func() string { return st.Get().node.Display }).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(func() string { return st.Get().node.Display })
+								}).Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))
+							})
 						})
-					}
+					})
+					u.share(delayMatch{rid}, "delay:"+rid, func() ui.Element {
+						return ui.Row().Style(style.NoShrink(true), style.Align(style.Center)).Children(func() {
+							ui.DynamicOn(func() uint8 {
+								it := st.Get()
+								switch {
+								case !it.has || !it.node.Tested:
+									return 0
+								case p.timedOut(it.node.Delay, it.node.Tested):
+									return 1
+								default:
+									return 2
+								}
+							}, func(kind uint8) {
+								switch kind {
+								case 1:
+									failTag(p, fmtDelay(st.Peek().node), 10.5)
+								case 2:
+									ui.Text(func() string { return fmtDelay(st.Get().node) }).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(func() style.Color {
+										n := st.Get().node
+										return delayColor(p, n.Delay, n.Tested)
+									}), style.NoWrap(true), style.NoShrink(true))
+								}
+							})
+						})
+					})
 				})
 			})
 		})
-	}
+	})
 }

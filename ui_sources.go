@@ -122,6 +122,9 @@ func sourcesLine(down []devtools.Source) string {
 // sourcesSection is the section of the expanded 模式 cell: one sentence,
 // the fix when one is needed, and a source to a row when asked for.
 func (u *UI) sourcesSection(p *pal) {
+	if !devtools.SourcesSupported() || onMobile {
+		return
+	}
 	h := &u.hero
 	list := func() []devtools.Source { return u.snap.Get().Sources }
 	ui.Show(func() bool { return len(list()) > 0 }, func() {

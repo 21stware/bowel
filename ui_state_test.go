@@ -141,8 +141,8 @@ func TestStatePopoverListsEveryIssue(t *testing.T) {
 	// An action goes where it did from the banner, and closes the popover.
 	popClick(t, tt, "换节点")
 	tt.Frame()
-	if u.stateOpen.Peek() || u.home.x.Peek() != "routes" || u.home.sub.Peek() != "ai" {
-		t.Errorf("换节点: open %v, %q %q", u.stateOpen.Peek(), u.home.x.Peek(), u.home.sub.Peek())
+	if u.stateOpen.Peek() || u.page.Peek() != "routes" || u.home.sub.Peek() != "ai" {
+		t.Errorf("换节点: open %v, %q %q", u.stateOpen.Peek(), u.page.Peek(), u.home.sub.Peek())
 	}
 	noUntracked(t, tt)
 }

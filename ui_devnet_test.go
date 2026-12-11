@@ -82,6 +82,7 @@ func TestTailscaleWord(t *testing.T) {
 // speaks of them.
 func TestMeshRow(t *testing.T) {
 	u := routesFixture(t)
+	u.page.Set("home")
 	u.home.x.Set("") // the board
 	open := func() *ui.Tester {
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})

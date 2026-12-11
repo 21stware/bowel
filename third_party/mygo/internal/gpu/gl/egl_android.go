@@ -78,8 +78,12 @@ func loadEGL() error {
 //
 // Where EGL keeps a window's buffer across a swap (EGL_BUFFER_PRESERVED),
 // Preserved tells so: a frame then need draw only what changed since the
-// last (gl.Renderer.Partial), as a focus moving on a TV's remote, where a
-// GPU of a TV box takes tens of milliseconds to draw a whole screen.
+// last (gl.Renderer.Partial). On Android phones, many Adreno and Mali
+// drivers accept EGL_BUFFER_PRESERVED and report buffer age 1 while still
+// rotating stale triple-buffered GraphicBuffers (flashing old pages back
+// during small animations) or paying a full-screen front-to-back GPU copy
+// on every swap; therefore Preserved stays off by default and is opt-in
+// via MYGO_PARTIAL=1 for low-end TV boxes that benefit from it.
 type Window struct {
 	display, config, context, surface uintptr
 	preservable, hasBufferAge         bool
@@ -100,14 +104,19 @@ func NewWindow(native uintptr) (*Window, error) {
 	if w.display == 0 || eglInitialize(w.display, nil, nil) == 0 {
 		return nil, fmt.Errorf("gl: EGL has no display (%#x)", eglGetError())
 	}
-	extensions := " " + eglQueryString(w.display, eglExtensions) + " "
-	w.hasBufferAge = strings.Contains(extensions, " EGL_EXT_buffer_age ") || strings.Contains(extensions, " EGL_KHR_partial_update ")
-	// A configuration whose window surfaces can keep their buffer across
-	// a swap, else any.
-	attribs := []int32{eglRenderableType, eglOpenGLES3Bit, eglSurfaceType, eglWindowBit | eglSwapBehaviorPreservedBit,
+	wantPartial := os.Getenv("MYGO_PARTIAL") == "1"
+	if wantPartial {
+		extensions := " " + eglQueryString(w.display, eglExtensions) + " "
+		w.hasBufferAge = strings.Contains(extensions, " EGL_EXT_buffer_age ") || strings.Contains(extensions, " EGL_KHR_partial_update ")
+	}
+	surfaceType := int32(eglWindowBit)
+	if wantPartial && w.hasBufferAge {
+		surfaceType |= eglSwapBehaviorPreservedBit
+		w.preservable = true
+	}
+	attribs := []int32{eglRenderableType, eglOpenGLES3Bit, eglSurfaceType, surfaceType,
 		eglRedSize, 8, eglGreenSize, 8, eglBlueSize, 8, eglAlphaSize, 8, eglNone}
 	var n int32
-	w.preservable = true
 	if eglChooseConfig(w.display, &attribs[0], &w.config, 1, &n) == 0 || n == 0 {
 		w.preservable = false
 		attribs[3] = eglWindowBit
@@ -146,7 +155,7 @@ func (w *Window) Attach(native uintptr) error {
 		w.Detach()
 		return err
 	}
-	w.Preserved = w.hasBufferAge && w.preservable && os.Getenv("MYGO_PARTIAL") != "0" && eglSurfaceAttrib(w.display, w.surface, eglSwapBehavior, eglBufferPreserved) != 0
+	w.Preserved = os.Getenv("MYGO_PARTIAL") == "1" && w.hasBufferAge && w.preservable && eglSurfaceAttrib(w.display, w.surface, eglSwapBehavior, eglBufferPreserved) != 0
 	return nil
 }
 

@@ -170,7 +170,43 @@ func (u *UI) wayLine(p *pal) {
 
 func takeoverWord() string { return i18n.T("开发者配置", "Developer setup") }
 
-// takeoverNormal is the board's: the ways, 局域网 and 网关, the
+// modeLine is the board's one-click mode switch (规则模式 / 全局模式 / 直连模式)
+// in 开发者配置, right under the takeover ways.
+func (u *UI) modeLine(p *pal) {
+	cur := func() string { return u.snap.Get().Mode }
+	modes := [][3]string{
+		{"rule", i18n.T("规则模式", "Rule"), i18n.T("按路由组规则分流，没命中的走「其他流量」", "Route by rules; unmatched traffic uses Other")},
+		{"global", i18n.T("全局模式", "Global"), i18n.T("所有流量都走「其他流量」的出口，规则暂不生效", "All traffic goes through Other's exit; rules are paused")},
+		{"direct", i18n.T("直连模式", "Direct"), i18n.T("所有流量直接连接，不经过任何节点", "All traffic connects directly, through no node")},
+	}
+	segTrack(ui.Row().Key("home-mode"), p, ctlS).Style(style.Margin(4, 0, 4, 0)).Children(func() {
+		for _, m := range modes {
+			id, label, tip := m[0], m[1], m[2]
+			on := func() bool { return cur() == id }
+			b := ui.ButtonBase().Key("mode-"+id).Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Label(label).Tooltip(tip)
+			word := segItem(b, p, on)
+			b.Style(style.Padding(0, 6))
+			b.OnClick(func() {
+				if !ui.Untrack(on) && u.app != nil {
+					u.do(func() error { return u.app.setMode(id) })
+				}
+			}).Children(func() {
+				ui.Row().Style(style.Gap(5), style.Align(style.Center), style.Justify(style.Center)).Children(func() {
+					ui.Icon(modeIcons[id]).Style(style.Width(12), style.Height(12), style.NoShrink(true),
+						style.TextColor(func() style.Color {
+							if on() {
+								return p.ink
+							}
+							return p.mute
+						})).AccessHidden(true)
+					ctlWord(p, label, p.ink2, 500).Style(word, style.FontSize(12), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+				})
+			})
+		}
+	})
+}
+
+// takeoverNormal is the board's: the modes, the ways, 局域网 and 网关, the
 // developer tools and where they download from, then what it leaves
 // alone, the developer networks. A press on a row opens the cell at its
 // section.
@@ -202,15 +238,18 @@ func (u *UI) takeoverNormal(p *pal) {
 			} else {
 				u.wayLine(p)
 			}
+			u.modeLine(p)
 			if corePorts() {
 				dashed()
 				openAt("lan-rows", "lan", func() { u.lanSwitches(p) })
 			}
-			dashed()
-			openAt("tools-row", "tools", func() { u.toolsRow(p) })
-			ui.Show(func() bool { return len(u.snap.Get().Sources) > 0 }, func() {
-				openAt("sources-row", "sources", func() { u.sourcesRow(p) })
-			})
+			if !onMobile {
+				dashed()
+				openAt("tools-row", "tools", func() { u.toolsRow(p) })
+				ui.Show(func() bool { return len(u.snap.Get().Sources) > 0 }, func() {
+					openAt("sources-row", "sources", func() { u.sourcesRow(p) })
+				})
+			}
 			dashed()
 			openAt("dev-row", "dev", func() { u.devnetRow(p) })
 		})

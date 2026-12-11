@@ -218,12 +218,16 @@ func routeKindLabels() []string {
 	return out
 }
 
-// openRoutes shows the tab at a group, and in it a service if svc is given.
-// They are on 代理, in the routes cell expanded: the group open, on its
-// rules when a service is to be shown, and the service in view.
+// openRoutes shows 路由组 at a group, and in it a service if svc is given.
+// On desktop it switches to the 路由组 tab; on phones, tablets and TVs it
+// expands the routes cell on 代理 instead.
 func (u *UI) openRoutes(group, svc string) {
-	u.page.Set("home")
-	u.cellX().Set("routes")
+	if u.hasRoutesTab() {
+		u.page.Set("routes")
+	} else {
+		u.page.Set("home")
+		u.cellX().Set("routes")
+	}
 	if group != "" {
 		u.cellSub().Set("") // so that the group opens afresh, its drafts cleared
 		u.openGroup(group)
@@ -254,7 +258,7 @@ func (u *UI) selectGroup(id string) {
 	r.nameErr.Set("")
 	r.reveal.Set("")
 	u.clearNodeFilter()
-	if u.cellX().Peek() == "routes" {
+	if u.cellX().Peek() == "routes" || u.page.Peek() == "routes" {
 		u.cellSub().Set(id) // a group moved to or left for opens in the detail
 	}
 	u.clearRuleDraft()
@@ -436,11 +440,13 @@ type scopeField struct {
 	build             func(m *ui.Menu)
 }
 
-// scopeChip is a filter that is set: its menu, and × setting it back.
+// scopeChip is a filter that is set: its menu, and × setting it back,
+// inside one bordered pill so hover/focus never splits between the two.
 func scopeChip(p *pal, f scopeField) {
-	ui.Row().Key("chip:"+f.key).Style(style.Align(style.Center), style.NoShrink(true)).Children(func() {
-		scopePill(p, f.key, f.label, f.value, f.build).Style(style.BorderWidth(1, 0, 1, 1), style.Radius(p.r(6), 0, 0, p.r(6)))
-		x := ui.ButtonBase().Key("x:"+f.key).Group().Style(style.Padding(0, 7, 0, 5), style.AlignSelf(style.Stretch), style.Align(style.Center), style.Background(p.hair2), style.BorderWidth(1, 1, 1, 0), style.BorderColor(p.hair), style.Radius(0, p.r(6), p.r(6), 0)).
+	ui.Row().Key("chip:"+f.key).Style(style.Align(style.Center), style.NoShrink(true), style.Radius(p.r(6)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.hair2), style.Overflow(style.Clip)).Children(func() {
+		scopePill(p, f.key, f.label, f.value, f.build).Style(style.BorderWidth(0), style.Radius(0))
+		ui.Box().Style(style.Width(1), style.AlignSelf(style.Stretch), style.Background(p.hair)).IgnoreInput(true).AccessHidden(true)
+		x := ui.ButtonBase().Key("x:"+f.key).Group().Style(style.Padding(0, 7, 0, 5), style.AlignSelf(style.Stretch), style.Align(style.Center), style.Background(p.hair2), style.Hover(style.Background(p.hover))).
 			Label(i18n.T("去掉这个条件", "Remove this condition")).Tooltip(i18n.T("去掉这个条件", "Remove this condition")).OnClick(f.reset)
 		x.Children(func() {
 			ui.Text("×").Style(style.FontSize(13), style.TextColor(p.mute), style.GroupHover(style.TextColor(p.signal)))

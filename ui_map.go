@@ -477,9 +477,18 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 		u.mapInput(e, func() projection { return m.fitted }, box)
 	}
 	// The skin's map surface and comets hold still where the window is not in
-	// use or the desktop home tab is hidden behind another tab.
+	// use, the home tab is hidden behind another tab, or a phone subpage
+	// covers the tabs.
 	active := c.WindowActive()
-	shown := func() bool { return active.Get() && (phone || u.onPage("home")) }
+	shown := func() bool {
+		if !active.Get() || !u.onPage("home") {
+			return false
+		}
+		if phone && u.phone.router != nil && u.phone.router.Path() != "/" {
+			return false
+		}
+		return true
+	}
 	ui.Watch(shown, func(bool, bool) { repaintAll() })
 
 	// What is laid out over the map, which the names on it keep off: the
@@ -708,22 +717,40 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 					continue
 				}
 				x0, y0, cx, cy, x1, y1 := curve(d)
-				var path ui.Path
-				path.MoveTo(x0, y0).QuadTo(cx, cy, x1, y1).Cap(ui.RoundCap)
-				if d.draw < 1 {
-					path.Trim(0, d.draw)
-				}
 				w := max(d.wv, .5)
 				if !d.known {
+					var path ui.Path
+					path.MoveTo(x0, y0).QuadTo(cx, cy, x1, y1).Cap(ui.RoundCap)
+					if d.draw < 1 {
+						path.Trim(0, d.draw)
+					}
 					path.Dash(0, 3, 5)
 					pt.StrokePath(&path, w, d.col.Alpha(d.av))
 					continue
 				}
-				// Fainter where it leaves you, full at the exit.
-				ang := float32(math.Atan2(float64(x1-x0), float64(y0-y1)) * 180 / math.Pi)
-				pt.StrokePathGradient(&path, w, ui.LinearGradient{From: d.col.Alpha(d.av * .3), To: d.col.Alpha(d.av * .8), Angle: ang})
+				// Fainter where it leaves you, full at the exit. Drawn as
+				// three opaque polyline bands (pre-blended with ground) so
+				// GPU renderers (Windows D3D11, macOS Metal, Android GL)
+				// draw map arcs directly with zero mask-atlas allocations
+				// while cards expand/collapse, and software renderers stay
+				// well inside the mask atlas budget.
+				along, length := alongQuad(x0, y0, cx, cy, x1, y1)
+				const bands = 3
+				stepsPerBand := max(3, min(8, int(length*d.draw/(bands*22))))
+				var pts [9][2]float32
+				for b := 0; b < bands; b++ {
+					t0 := d.draw * float32(b) / bands
+					t1 := d.draw * float32(b+1) / bands
+					for i := 0; i <= stepsPerBand; i++ {
+						t := t0 + (t1-t0)*float32(i)/float32(stepsPerBand)
+						px, py := along(t)
+						pts[i] = [2]float32{px, py}
+					}
+					tm := (t0 + t1) * .5
+					col := ground.Mix(d.col, d.av*(.3+.5*tm))
+					pt.StrokePolyline(pts[:stepsPerBand+1], w, col)
+				}
 				if d.av >= .5 && flowing && d.draw >= .99 {
-					along, length := alongQuad(x0, y0, cx, cy, x1, y1)
 					mc.tracks = append(mc.tracks, cometTrack{
 						x1: x1, y1: y1, along: along, length: length,
 						cw: max(w*.9, 2), col: d.col, off: d.off,
@@ -1038,7 +1065,7 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 						return .4
 					})).
 					Tooltip(func() string { return arc(rid).node.Display }).
-					OnClick(func() { u.home.open("routes", rid) })
+					OnClick(func() { u.openRoutes(rid, "") })
 				els := &mapCardEls{card: b}
 				cards[rid] = els
 				ui.OnCleanup(func() { delete(cards, rid) })

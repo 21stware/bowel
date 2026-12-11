@@ -78,6 +78,19 @@ func moreItems(t *testing.T, tt *ui.Tester) []string {
 	return items
 }
 
+// serviceMoreItems are the items of the open service's 更多 menu.
+func serviceMoreItems(t *testing.T, tt *ui.Tester) []string {
+	t.Helper()
+	if err := tt.Click("服务更多"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	tt.Frame()
+	items := tt.Menu()
+	tt.CloseMenu()
+	tt.Frame()
+	return items
+}
+
 // TestRoutesTab: the tab lists the groups, shows one's services, and opens
 // a service's rules.
 func TestRoutesTab(t *testing.T) {
@@ -378,7 +391,7 @@ func TestRoutesTester(t *testing.T) {
 	shot(t, tt, "routes-tester")
 	tt.ClickAt(ui.Point{X: see.Bounds.X + see.Bounds.W/2, Y: see.Bounds.Y + see.Bounds.H/2})
 	tt.Frame()
-	if u.page.Peek() != "home" || u.cellX().Peek() != "routes" || u.cellSub().Peek() != "ai" || u.routes.svc.Peek() != "claude" {
+	if u.page.Peek() != "routes" || u.cellSub().Peek() != "ai" || u.routes.svc.Peek() != "claude" {
 		t.Errorf("查看 went to %q %q/%q, service %q", u.page.Peek(), u.cellX().Peek(), u.cellSub().Peek(), u.routes.svc.Peek())
 	}
 }
@@ -570,17 +583,17 @@ func TestScopeMenus(t *testing.T) {
 func TestRoutesFixAction(t *testing.T) {
 	u := routesFixture(t)
 	u.issueAction("fix:ai")
-	if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "ai" || u.cellTab().Peek() != "" {
-		t.Errorf("not on the group's strategy: %q/%q/%q", u.cellX().Peek(), u.cellSub().Peek(), u.cellTab().Peek())
+	if u.page.Peek() != "routes" || u.cellSub().Peek() != "ai" || u.cellTab().Peek() != "" {
+		t.Errorf("not on the group's strategy: %q/%q/%q", u.page.Peek(), u.cellSub().Peek(), u.cellTab().Peek())
 	}
 	u.page.Set("home")
 	u.issueAction("fix:media")
-	if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "media" {
-		t.Errorf("elsewhere: %q %q", u.cellX().Peek(), u.cellSub().Peek())
+	if u.page.Peek() != "routes" || u.cellSub().Peek() != "media" {
+		t.Errorf("elsewhere: %q %q", u.page.Peek(), u.cellSub().Peek())
 	}
 	u.issueAction("fix:default")
-	if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "default" {
-		t.Errorf("default: %q %q", u.cellX().Peek(), u.cellSub().Peek())
+	if u.page.Peek() != "routes" || u.cellSub().Peek() != "default" {
+		t.Errorf("default: %q %q", u.page.Peek(), u.cellSub().Peek())
 	}
 }
 
@@ -615,14 +628,14 @@ func TestRuleSetRow(t *testing.T) {
 	if err := tt.Click("global"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Advance(100 * time.Millisecond)
+	tt.Advance(time.Second)
 	for _, want := range []string{"https://raw.example/rules/global.yaml", "349 条规则，跳过 2 条不支持的", "每天自动更新", "*.anthropic.com", "还有 348 条", "更新", "停用"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("editor lacks %q: %q", want, tt.Texts())
 		}
 	}
-	if items := moreItems(t, tt); !slices.Contains(items, "移动到") || !slices.Contains(items, "删除服务「global」") {
-		t.Errorf("更多 lacks moving or deleting the rule set: %q", items)
+	if items := serviceMoreItems(t, tt); !slices.Contains(items, "移动到") || !slices.Contains(items, "删除服务「global」") {
+		t.Errorf("服务更多 lacks moving or deleting the rule set: %q", items)
 	}
 	if _, ok := tt.AccessByRole(ui.RoleTextField, "新规则"); ok {
 		t.Error("a list someone else keeps has an input for new rules")
@@ -1001,8 +1014,8 @@ func TestRoutesServicePage(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(time.Second)
-	if u.routes.svc.Peek() != "" || u.cellX().Peek() != "routes" || !tt.HasText("Gemini") {
-		t.Fatalf("Escape: svc %q x %q", u.routes.svc.Peek(), u.cellX().Peek())
+	if u.routes.svc.Peek() != "" || u.page.Peek() != "routes" || !tt.HasText("Gemini") {
+		t.Fatalf("Escape: svc %q page %q", u.routes.svc.Peek(), u.page.Peek())
 	}
 	if err := tt.Click("Claude"); err != nil {
 		t.Fatal(err)

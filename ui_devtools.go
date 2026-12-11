@@ -222,7 +222,7 @@ var (
 // toolsSection is the section of the expanded 模式 cell: a head with what
 // is missing and what can be done to all, then a tool to a row.
 func (u *UI) toolsSection(p *pal) {
-	if !devtools.Supported() {
+	if !devtools.Supported() || onMobile {
 		return
 	}
 	ts := u.toolsState()

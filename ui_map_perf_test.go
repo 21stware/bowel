@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"log"
+	"strings"
 	"testing"
 	"time"
 
@@ -101,5 +104,31 @@ func TestDesktopTabsKeepAliveAndProvidersVirtualized(t *testing.T) {
 	}
 	if made := tt.Stats().Made - sRev0.Made; made > 20 {
 		t.Fatalf("switching across visited desktop tabs made %d nodes, want near-zero keep-alive", made)
+	}
+}
+
+// TestHomeCardExpandNoPathSpill ensures expanding and collapsing desktop home
+// cards with live map arcs at 2x DPI never overflows the GPU mask atlas into
+// CPU path rasterization.
+func TestHomeCardExpandNoPathSpill(t *testing.T) {
+	var logs bytes.Buffer
+	prevOut := log.Writer()
+	log.SetOutput(&logs)
+	defer log.SetOutput(prevOut)
+
+	u := fixtureUI()
+	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State = true, StateOK })
+	tt := ui.NewTester(u.view, 1280, 800)
+	tt.SetScale(2)
+	tt.Advance(2 * time.Second)
+
+	for _, cell := range []string{"hero", "takeover", "traffic", "apps", "map", ""} {
+		u.home.x.Set(cell)
+		for range 25 {
+			tt.Advance(16 * time.Millisecond)
+		}
+	}
+	if strings.Contains(logs.String(), "drawing paths on the CPU") {
+		t.Fatalf("home card expand/collapse spilled paths to CPU:\n%s", logs.String())
 	}
 }

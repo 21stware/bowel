@@ -174,7 +174,7 @@ func TestRuleSetDeleteCount(t *testing.T) {
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	before := u.settingsNow()
-	if err := chooseMore(tt, "删除服务「global」"); err != nil {
+	if err := chooseServiceMore(tt, "删除服务「global」"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(100 * time.Millisecond)
@@ -190,7 +190,7 @@ func TestRuleSetDeleteCount(t *testing.T) {
 	if after := u.settingsNow(); !reflect.DeepEqual(after.Routing, before.Routing) || !slices.Equal(after.Rules, before.Rules) {
 		t.Errorf("取消 changed the routing: %+v", after.Routing)
 	}
-	if err := chooseMore(tt, "删除服务「global」"); err != nil {
+	if err := chooseServiceMore(tt, "删除服务「global」"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(100 * time.Millisecond)

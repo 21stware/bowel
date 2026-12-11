@@ -62,11 +62,11 @@ func TestRoutesShowMine(t *testing.T) {
 		t.Errorf("no count of the user's rules: %q", tt.Texts())
 	}
 	shot(t, tt, "home-routes-mine")
-	// 路由组, the tab, is gone: what led there opens the group here.
+	// 路由组 is a top-level tab on desktop: openRoutes goes straight there.
 	u.page.Set("activity")
 	u.openRoutes("ai", "")
 	tt.Advance(time.Second)
-	if u.page.Peek() != "home" || u.cellX().Peek() != "routes" || u.cellSub().Peek() != "ai" || u.routes.group.Peek() != "ai" {
+	if u.page.Peek() != "routes" || u.cellSub().Peek() != "ai" || u.routes.group.Peek() != "ai" {
 		t.Errorf("openRoutes went to %q, %q/%q", u.page.Peek(), u.cellX().Peek(), u.cellSub().Peek())
 	}
 }

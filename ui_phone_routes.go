@@ -95,7 +95,7 @@ func (u *UI) routesPhoneList(p *pal) {
 					u.restLine(p, ui.Untrack(func() RouteView {
 						_, rv, _ := u.matchOrder()
 						return rv
-					}))
+					}), false)
 				})
 				u.routesPhoneRow(p, other, func() bool { return false })
 			})

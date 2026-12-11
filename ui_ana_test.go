@@ -91,8 +91,8 @@ func TestAnaDetail(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		if u.home.x.Peek() != "routes" || u.home.sub.Peek() != "reject" {
-			t.Errorf("the 拦截 row opened %q %q", u.home.x.Peek(), u.home.sub.Peek())
+		if u.page.Peek() != "routes" || u.home.sub.Peek() != "reject" {
+			t.Errorf("the 拦截 row opened %q %q", u.page.Peek(), u.home.sub.Peek())
 		}
 		noUntracked(t, tt)
 	}

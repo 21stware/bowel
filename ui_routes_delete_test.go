@@ -65,22 +65,25 @@ func clickRect(tt *ui.Tester, r ui.Rect) {
 	tt.Advance(100 * time.Millisecond)
 }
 
-// TestDeleteMenuNamesWhat: 更多 on a service's page says which service and
-// which group each delete takes.
+// TestDeleteMenuNamesWhat: the service's 更多 on its own header names the
+// service and stays separate from the group's 更多.
 func TestDeleteMenuNamesWhat(t *testing.T) {
 	u, _ := deleteFixture(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	items := moreItems(t, tt)
-	for _, want := range []string{"删除服务「合成服务」", "删除分组「AI 服务」"} {
-		if !slices.Contains(items, want) {
-			t.Errorf("更多 lacks %q: %q", want, items)
-		}
+	groupItems := moreItems(t, tt)
+	if !slices.Contains(groupItems, "删除分组「AI 服务」") {
+		t.Errorf("group 更多 lacks 删除分组「AI 服务」: %q", groupItems)
 	}
-	for _, bare := range []string{"删除服务", "删除分组"} {
-		if slices.Contains(items, bare) {
-			t.Errorf("更多 has %q without what it deletes: %q", bare, items)
-		}
+	if slices.Contains(groupItems, "删除服务「合成服务」") || slices.Contains(groupItems, "删除分组") {
+		t.Errorf("group 更多 mixed service or bare delete: %q", groupItems)
+	}
+	svcItems := serviceMoreItems(t, tt)
+	if !slices.Contains(svcItems, "删除服务「合成服务」") {
+		t.Errorf("service 更多 lacks 删除服务「合成服务」: %q", svcItems)
+	}
+	if slices.Contains(svcItems, "删除分组「AI 服务」") || slices.Contains(svcItems, "删除服务") {
+		t.Errorf("service 更多 mixed group or bare delete: %q", svcItems)
 	}
 }
 
@@ -92,7 +95,7 @@ func TestServiceDeleteAsks(t *testing.T) {
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	plan, rules := routingOf(u.settingsNow())
-	if err := chooseMore(tt, "删除服务「合成服务」"); err != nil {
+	if err := chooseServiceMore(tt, "删除服务「合成服务」"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(100 * time.Millisecond)
@@ -115,7 +118,7 @@ func TestServiceDeleteAsks(t *testing.T) {
 		t.Errorf("after 取消: open %q, %q", u.routes.svc.Peek(), tt.Texts())
 	}
 
-	if err := chooseMore(tt, "删除服务「合成服务」"); err != nil {
+	if err := chooseServiceMore(tt, "删除服务「合成服务」"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(100 * time.Millisecond)
@@ -219,7 +222,7 @@ func TestRuleDeleteShots(t *testing.T) {
 			}
 			// The menu is the system's, not in the image: what it lists is
 			// TestDeleteMenuNamesWhat's.
-			if chooseMore(tt, "删除服务「合成服务」") == nil {
+			if chooseServiceMore(tt, "删除服务「合成服务」") == nil {
 				tt.Advance(100 * time.Millisecond)
 				shot(t, tt, "rule-delete-"+name+"-3-service")
 			}
