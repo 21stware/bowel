@@ -2,6 +2,7 @@ package main
 
 import (
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -155,6 +156,56 @@ func TestPhoneAccentSwatchFingerTarget(t *testing.T) {
 		}
 		if r.X+r.W > phoneW {
 			t.Errorf("swatch %s runs off the screen: %v", a.zh, r)
+		}
+	}
+}
+
+// TestPhoneAccentDotSeen: on a phone each theme color is a dot about 26
+// across, not 17 lost in its 44 press, and only the one in use is ringed
+// (ux050 P1-3).
+func TestPhoneAccentDotSeen(t *testing.T) {
+	u := fixtureUI()
+	u.page.Set("settings")
+	tt := ui.NewTester(u.view, phoneW, phoneH)
+	tt.Advance(time.Second)
+	if err := tt.Click("外观"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	img := tt.Image()
+	ink := skinByID(themeSkin).pal(false).ink
+	cur := u.shownSettings().Accent
+	near := func(x, y int, c s.Color) bool {
+		pr, pg, pb, _ := img.At(x, y).RGBA()
+		return math.Abs(float64(pr>>8)-float64(c.R))+math.Abs(float64(pg>>8)-float64(c.G))+math.Abs(float64(pb>>8)-float64(c.B)) < 40
+	}
+	for _, a := range accentPresets {
+		if a.hex == "ink" {
+			continue
+		}
+		r, ok := tt.Find(a.zh)
+		if !ok {
+			t.Fatalf("no swatch %s: %q", a.zh, tt.Texts())
+		}
+		col := s.Hex(accentHex(a.hex, false))
+		y := int(r.Y + r.H/2)
+		dot, ring := 0, 0
+		for x := int(r.X); x < int(r.X+r.W); x++ {
+			switch {
+			case near(x, y, col):
+				dot++
+			case near(x, y, ink):
+				ring++
+			}
+		}
+		// 26 less the dot's 1 px edge on each side.
+		if dot < 23 {
+			t.Errorf("swatch %s: its dot is %d px across, want 26", a.zh, dot)
+		}
+		if on := strings.EqualFold(cur, a.hex); on && ring == 0 {
+			t.Errorf("swatch %s is in use but shows no ring", a.zh)
+		} else if !on && ring > 0 {
+			t.Errorf("swatch %s is not in use but shows %d px of ring", a.zh, ring)
 		}
 	}
 }

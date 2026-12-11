@@ -88,4 +88,26 @@ func TestTrafficOpensClean(t *testing.T) {
 	if n := routeInk(last.img, edge, cols); n > 0 {
 		t.Errorf("at rest: %d pixels of a cut row's color over the cell's top edge %v", n, edge)
 	}
+	// The squeezed 主控 above-left keeps its list's last line whole: only
+	// 分组策略's rows end at the cell's padding.
+	if r, ok := tt.Find("自动选最快"); !ok {
+		t.Errorf("no 自动选最快 at rest: %q", tt.Texts())
+	} else if low, want := lastInkRow(last.img, r), r.Y+.7*r.H; float32(low) < want {
+		t.Errorf("自动选最快 at %v is cut at y=%d, its glyphs reach past %.1f", r, low, want)
+	}
+}
+
+// lastInkRow is the lowest row of r in img with a dark pixel, text's.
+func lastInkRow(img image.Image, r ui.Rect) int {
+	low := -1
+	for y := int(r.Y); y < int(r.Y+r.H)+1; y++ {
+		for x := int(r.X); x < int(r.X+r.W); x++ {
+			pr, pg, pb, _ := img.At(x, y).RGBA()
+			if pr>>8+pg>>8+pb>>8 < 450 {
+				low = y
+				break
+			}
+		}
+	}
+	return low
 }
