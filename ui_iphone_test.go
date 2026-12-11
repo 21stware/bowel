@@ -77,8 +77,9 @@ func TestIOSSetupOffersTheVPNAlone(t *testing.T) {
 	noUntracked(t, tt)
 }
 
-// 主控 on an iPhone: the way under 接管 is TUN, with no system proxy to
-// pick beside it; open, 接管 says the VPN, and asks as iOS does.
+// 主控 on an iPhone: 接管 alone, its switch the VPN, with no system proxy
+// to pick and no row saying the way is TUN; open, 接管 says the VPN, and
+// asks as iOS does.
 func TestIOSHomeWayIsTheVPN(t *testing.T) {
 	asIOS(t)
 	u, tt := phoneFixture(t)
@@ -86,8 +87,8 @@ func TestIOSHomeWayIsTheVPN(t *testing.T) {
 		t.Errorf("主控 offers the system proxy on an iPhone: %q", tt.Texts())
 	}
 	for _, s := range []string{"方式", "TUN"} {
-		if !tt.HasText(s) {
-			t.Errorf("the row of the way lacks %q: %q", s, tt.Texts())
+		if tt.HasText(s) {
+			t.Errorf("主控 still has the way's row (%q): %q", s, tt.Texts())
 		}
 	}
 	noUntracked(t, tt)

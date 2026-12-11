@@ -226,10 +226,11 @@ func phoneBoardSize(sc ui.Reader[ui.Size]) (float32, float32) {
 	return w, max(h, 540)
 }
 
-// phoneBoardGroups is how many lines 分组策略 has on the board.
+// phoneBoardGroups is how many lines 分组策略 has on the board: 开发者网络
+// counts only while it is shown, with something connected.
 func (u *UI) phoneBoardGroups() int {
 	n := len(u.phoneGroupsShown())
-	if u.devNetsShown() {
+	if u.tick.Get().Active > 0 && u.devNetsShown() {
 		n++
 	}
 	return n
@@ -411,8 +412,12 @@ func phoneCellHead(p *pal, label string, beside func()) {
 }
 
 // phoneRoutesNormal is 分组策略 on the board: as many groups as fit in r's
-// height, one line each, and how many there are.
+// height, one line each, and how many there are. 开发者网络 takes a line
+// only while something is connected: idle, the line goes to a group.
 func (u *UI) phoneRoutesNormal(p *pal, r ui.Rect) {
+	// A memo, so that the lines are made again only as it turns, not at
+	// every tick.
+	connected := ui.NewMemo(func() bool { return u.tick.Get().Active > 0 })
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		phoneCellHead(p, i18n.T("分组策略", "Route groups"), func() {
 			ui.Text(func() string { return fmt.Sprintf(i18n.T("%d 组", "%d groups"), u.phoneBoardGroups()) }).Style(style.FontSize(12), style.TextColor(p.faint))
@@ -422,7 +427,7 @@ func (u *UI) phoneRoutesNormal(p *pal, r ui.Rect) {
 		fit := int((r.H - phoneHeadH) / phoneGroupH)
 		ui.Dynamic(func() {
 			i := 0
-			if u.devNetsShown() && fit > 0 {
+			if connected.Get() && u.devNetsShown() && fit > 0 {
 				word := i18n.T("直接连接", "Direct")
 				if ts := u.snap.Get().Dev.Env.Tailscale; ts.Installed {
 					word = "Tailscale " + meshWord(u.shownSettings(), ts)
@@ -787,6 +792,13 @@ func (u *UI) phoneSetTakeover(on bool) {
 	}
 }
 
+// phoneSwitchW×phoneSwitchH is every switch on a phone, a thumb's: the
+// home's, the providers' and the settings' rows alike.
+const (
+	phoneSwitchW = 51
+	phoneSwitchH = 31
+)
+
 // phoneMasterRow is the switch that takes over, a row of its own: the whole
 // row turns it.
 func (u *UI) phoneMasterRow(p *pal) {
@@ -818,40 +830,15 @@ func (u *UI) phoneMasterRow(p *pal) {
 	})
 }
 
-// phoneWayRow is how 接管 takes over, under its switch, as on the
-// desktop's board (wayLine): one switch, and the way under it. On Android
-// and iOS the way is always TUN, the VPN (setTakeover, setSystemProxy): it says so
-// and how TUN stands, with no switch of its own beside 接管's, which did
-// the same thing. In a phone-wide window on a computer the two ways are
-// there to pick, as on the board.
+// phoneWayRow is how 接管 takes over, under its switch, in a phone-wide
+// window on a computer, as on the desktop's board (wayLine): the two ways
+// are there to pick. On Android and iOS the way is always TUN, which 接管's
+// switch turns, so a row saying so only took the thumb's room.
 func (u *UI) phoneWayRow(p *pal) {
-	if !onMobile { // fixed for the process
-		ui.Column().Key("way-row").Style(style.Padding(0, phoneX, space2, phoneX)).Children(func() { u.wayLine(p) })
+	if onMobile {
 		return
 	}
-	busy := func() bool { return u.pending("entry:tun") || u.pending("takeover") }
-	ui.Row().Key("tun-row").Style(style.MinHeight(phoneRowH), style.Padding(space2, phoneX), style.Gap(space3), style.Align(style.Center)).Children(func() {
-		ui.Text(i18n.T("方式", "Way")).Style(style.FontSize(13), style.TextColor(p.mute), style.NoShrink(true))
-		p.word("TUN").Style(style.FontSize(16), style.FontWeight(600), style.TextColor(p.ink), style.NoShrink(true))
-		ui.DynamicOn(busy, func(b bool) {
-			status := func() (string, style.Color) {
-				t := u.snap.Get().Takeover
-				status, active := u.tunStatus()
-				if !t.On && !b {
-					status = i18n.T("接管时建立 VPN，所有应用经过它", "Taking over sets up a VPN every app goes through")
-				}
-				switch {
-				case active:
-					return status, p.good
-				case t.Tun.Status == "error" && !b:
-					return status, p.signal
-				}
-				return status, p.mute
-			}
-			shimmer(ui.Text(func() string { s, _ := status(); return s }).Style(style.FontSize(13), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0),
-				style.TextColor(func() style.Color { _, c := status(); return c })), b, p)
-		})
-	})
+	ui.Column().Key("way-row").Style(style.Padding(0, phoneX, space2, phoneX)).Children(func() { u.wayLine(p) })
 }
 
 // phoneMore is a quiet row that leads on: its words and a chevron.
@@ -916,6 +903,11 @@ func (u *UI) phoneTakeoverState(p *pal) phoneTakeover {
 		return phoneTakeover{stateName(StateOff), p.faint, p.mute, false}
 	case s.State == StateError:
 		col = p.signal
+	case s.Takeover.Tun.Status == "error":
+		// The home has no row of TUN's: a TUN that won't start is said
+		// here, its reason in the state sheet. The core's own error, the
+		// worse news, goes before it.
+		return phoneTakeover{i18n.T("TUN 没有启动", "TUN didn't start"), p.warn, p.warn, false}
 	}
 	return phoneTakeover{stateWord(s.State, s.Issue), dot, col, false}
 }

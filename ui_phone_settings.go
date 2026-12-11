@@ -248,7 +248,7 @@ func (u *UI) phoneSwitch(p *pal, key, title string, desc func() string, val, off
 // phoneSwitchMark 画开关本身（不接点击，点击归它所在的行）；pos 0 关 1 开。
 // 样子与桌面的 switchOf 相同（switchFace），只是大到手指好认。
 func phoneSwitchMark(p *pal, pos func() float32, off bool) ui.Element {
-	return switchFace(ui.Box().Style(style.Width(51), style.Height(31), style.NoShrink(true)).AccessHidden(true), p, pos, off)
+	return switchFace(ui.Box().Style(style.Width(phoneSwitchW), style.Height(phoneSwitchH), style.NoShrink(true)).AccessHidden(true), p, pos, off)
 }
 
 // ---- 设置 tab ----
