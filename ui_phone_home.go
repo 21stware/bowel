@@ -267,13 +267,33 @@ func (u *UI) homePhone(p *pal) {
 		s := size.Get()
 		return phoneBoardN(s.Width, s.Height, open, groups.Get())[id]
 	}
+	// The lines between the cells are the board showing through the gaps,
+	// or, twisted, drawn over them as on the desktop's board (boardCells).
+	twisted := func() bool { return u.shownSettings().Borders == "twisted" }
 	sc.Children(func() {
-		board := ui.Box().Key("phone-board").Style(style.NoShrink(true), style.Background(p.hair2), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0),
+		board := ui.Box().Key("phone-board").Style(style.NoShrink(true), style.Background(func() style.Color {
+			if twisted() {
+				return p.paper
+			}
+			return p.hair2
+		}), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0),
 			style.Width(func() float32 { return size.Get().Width }), style.Height(func() float32 { return size.Get().Height }))
 		board.Children(func() {
 			for _, id := range phoneCellIDs { // the cells are fixed
 				u.phoneCell(p, id, at)
 			}
+			ui.Show(twisted, func() {
+				for _, id := range phoneCellIDs {
+					box := func() ui.Rect { return at(id, u.home.x.Get()) }
+					twistedLines("line-"+id, box, func() boardEdges {
+						b, s := ui.Untrack(box), ui.Untrack(size.Get)
+						if b.W <= 0 || b.H <= 0 { // gone under the open cell: no line
+							return boardEdges{true, true, true, true}
+						}
+						return edgesOf(b, s.Width, s.Height)
+					}, p.hair2.Over(p.paper))
+				}
+			})
 		})
 	})
 	u.phoneStateSheet(p)
