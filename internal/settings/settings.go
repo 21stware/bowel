@@ -486,7 +486,7 @@ func (st *Store) Get() Settings {
 	return st.s.Clone()
 }
 
-// Clone is a copy that shares no lists with s.
+// Clone is a copy that shares nothing with s.
 func (s Settings) Clone() Settings {
 	s.Bypass = slices.Clone(s.Bypass)
 	s.Rules = slices.Clone(s.Rules)
@@ -497,6 +497,10 @@ func (s Settings) Clone() Settings {
 	if s.WebDAVKeepBackups != nil {
 		n := *s.WebDAVKeepBackups
 		s.WebDAVKeepBackups = &n
+	}
+	if s.Tailnet.AutoLogin != nil {
+		on := *s.Tailnet.AutoLogin
+		s.Tailnet.AutoLogin = &on
 	}
 	s.Options = s.Options.Clone()
 	if s.RouteTargets != nil {
