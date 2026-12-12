@@ -316,13 +316,17 @@ func (u *UI) tvPanel(p *pal, inline bool) {
 	c := ui.Current()
 	t := u.tv()
 	code := func() { t.code(p, 200, 8, 12) }
+	say, url := float32(13), float32(16) // a phone's
+	if inline {                          // a TV's page
+		say, url = tvSmall, tvBody
+	}
 	words := func() {
 		ui.Column().Style(style.Gap(8), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-			ui.Text(t.say).Style(style.FontSize(13), style.LineHeight(1.4), tvInk(p, p.mute))
+			ui.Text(t.say).Style(style.FontSize(say), style.LineHeight(1.4), tvInk(p, p.mute))
 			ui.Show(t.live, func() {
-				ui.Text(t.url).Key("tv-url").Style(style.FontSize(16), style.FontWeight(600), tvInk(p, p.ink)).Selectable()
+				ui.Text(t.url).Key("tv-url").Style(style.FontSize(url), style.FontWeight(600), tvInk(p, p.ink)).Selectable()
 			})
-			ui.Text(t.statusText).Key("tv-status").Style(style.FontSize(13), style.LineHeight(1.4), tvInk(p, t.statusColor(p)))
+			ui.Text(t.statusText).Key("tv-status").Style(style.FontSize(say), style.LineHeight(1.4), tvInk(p, t.statusColor(p)))
 			if inline {
 				ui.Show(t.again, func() {
 					u.provBtn(p, i18n.T("重新开始", "Start again"), false).Key("tv-again").Style(style.AlignSelf(style.Start)).OnClick(func() { u.tvStart(false, true) })
@@ -359,7 +363,7 @@ func (u *UI) tvEmpty(p *pal) bool {
 		}
 	})
 	ui.Column().Key("tv-first").Style(style.Gap(14), style.Margin(24, 0, 0, 0), style.Padding(18), style.MaxWidth(760), style.Radius(p.r(14)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
-		ui.Text(i18n.T("从手机添加第一个 Provider", "Add your first Provider from a phone")).Style(style.FontSize(18), style.FontWeight(700), tvInk(p, p.ink))
+		ui.Text(i18n.T("从手机添加第一个 Provider", "Add your first Provider from a phone")).Style(style.FontSize(tvBody), style.FontWeight(700), tvInk(p, p.ink))
 		u.tvPanel(p, true)
 	})
 	return true
