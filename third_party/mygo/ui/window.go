@@ -119,6 +119,10 @@ var attachedHosts = map[*windowHost]struct{}{}
 // GPU renderer, scenes, spill buffers, and shared glyph atlases are released.
 var hiddenReclaimAfter = 5 * time.Second
 
+// unseenAfter is how long a frame asked for may stay away before the window
+// lays out and frees what left it without one (windowHost.watchUnseen).
+var unseenAfter = 5 * time.Second
+
 // AttachContent connects the content to a window; package mygo calls it.
 func (v *Content) AttachContent(conn *surface.Conn) {
 	h := &windowHost{conn: conn}
@@ -317,6 +321,10 @@ type windowHost struct {
 	// hidden for hiddenReclaimAfter; reclaimed records that it did.
 	reclaimTimer *time.Timer
 	reclaimed    bool
+	// watching tells that a timer looks whether the frames asked for come
+	// (watchUnseen), and drawn counts those that did.
+	watching bool
+	drawn    uint
 }
 
 // direction lays the window out in the direction of the app's language,
@@ -370,7 +378,40 @@ func (h *windowHost) size() {
 func (h *windowHost) requestFrame() {
 	if !h.detached {
 		h.conn.Surface.RequestFrame()
+		h.watchUnseen()
 	}
+}
+
+// watchUnseen has a window whose frames stay away do without them. One out
+// of sight draws none: its frames wait (holds), or the system sends none, as
+// a Wayland compositor does for a window on another workspace, which it may
+// not tell of. Its content goes on changing all the same, and only a frame
+// ends the transitions of what leaves and frees it: without one, every
+// element a window hidden for hours showed stayed.
+func (h *windowHost) watchUnseen() {
+	if h.watching || h.conn.Post == nil {
+		return
+	}
+	h.watching = true
+	n := h.drawn
+	h.later(unseenAfter, func() {
+		h.watching = false
+		if !h.e.asked {
+			return
+		}
+		if h.drawn == n && !h.e.inFrame && h.view == nil {
+			// It keeps the size it showed at: minimized, it may have none.
+			if n == 0 {
+				h.size()
+			}
+			h.e.unseen = true
+			h.e.frame(time.Now())
+			h.e.unseen = false
+		}
+		if h.e.asked {
+			h.watchUnseen()
+		}
+	})
 }
 
 func (h *windowHost) post(fn func()) {
@@ -529,6 +570,7 @@ func (h *windowHost) event(ev platform.SurfaceEvent) bool {
 			return false
 		}
 		h.held, h.inputDue = false, false
+		h.drawn++
 		h.framing = true
 		defer func() { h.framing = false }()
 		h.size()

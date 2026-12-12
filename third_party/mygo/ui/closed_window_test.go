@@ -143,14 +143,15 @@ func TestClosedWindowStopsItsTimers(t *testing.T) {
 		return h
 	}
 	h := newHost()
+	own := len(h.timers) // what watches for a window out of sight
 	cancel := h.e.ctx.After(time.Hour, func() {})
 	h.later(time.Hour, func() {})
-	if len(h.timers) != 2 {
-		t.Fatalf("%d timers, want 2", len(h.timers))
+	if n := len(h.timers) - own; n != 2 {
+		t.Fatalf("%d timers, want 2", n)
 	}
 	cancel()
-	if len(h.timers) != 1 {
-		t.Fatalf("cancelled, %d timers, want 1", len(h.timers))
+	if n := len(h.timers) - own; n != 1 {
+		t.Fatalf("cancelled, %d timers, want 1", n)
 	}
 	h.detach()
 	if h.timers != nil {
