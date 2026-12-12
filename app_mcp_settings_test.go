@@ -181,3 +181,30 @@ func TestSecretKeysAreAll(t *testing.T) {
 		t.Errorf("found %d secrets in the settings, secretKeys has %d", found, len(secretKeys))
 	}
 }
+
+// A switch inside a group waits for the user as any other setting does.
+func TestSettingsUpdateNestedAsks(t *testing.T) {
+	a, asks, answer := mcpApp(t)
+	on := true
+	if _, err := a.settings.Update(func(s *settings.Settings) { s.Tailnet.AutoLogin = &on }); err != nil {
+		t.Fatal(err)
+	}
+	srv := a.mcpServer()
+	off := map[string]any{"changes": map[string]any{"tailnet": map[string]any{"autoLogin": false}}}
+
+	if _, err := callTool(t, srv, &mcp.Session{}, "update_settings", off); err == nil || *asks != 1 || !a.settings.Get().Tailnet.AutoLogins() {
+		t.Errorf("refused: %v, asks %d, on %v", err, *asks, a.settings.Get().Tailnet.AutoLogins())
+	}
+	setPolicy(t, a, "deny")
+	if _, err := callTool(t, srv, &mcp.Session{}, "update_settings", off); err == nil || *asks != 1 || !a.settings.Get().Tailnet.AutoLogins() {
+		t.Errorf("deny: %v, asks %d, on %v", err, *asks, a.settings.Get().Tailnet.AutoLogins())
+	}
+	if !exists(bundledCore()) {
+		t.Skip("no core; run scripts/fetch-core.sh")
+	}
+	setPolicy(t, a, "ask")
+	*answer = [2]bool{true, false}
+	if _, err := callTool(t, srv, &mcp.Session{}, "update_settings", off); err != nil || *asks != 2 || a.settings.Get().Tailnet.AutoLogins() {
+		t.Errorf("allowed: %v, asks %d, on %v", err, *asks, a.settings.Get().Tailnet.AutoLogins())
+	}
+}
