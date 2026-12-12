@@ -24,6 +24,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | ui/touch.go, ui/inputmore.go (+back_dialog_test.go) | 已删 | Android 返回键先关闭 Sheet 或 Drawer | #3165，beta.8 已收，删除补丁 |
 | ui/framerate.go, ui/window.go (+repaint_test.go) | 仍需保留，已带过去 | 缓存刷新率并避免后台更新把已处于 60Hz 以上的节流立刻切回 0 | beta.11 未包含 Bowel 的性能取舍，保留 |
 | internal/darwin/surface.go | 仍需保留，已带过去 | `SetFrameRate` 记录节流频率，低帧率窗口使用正确的 CADisplayLink 暂停判断 | beta.11 未包含，保留 |
+| ui/path.go (+path_crowd_test.go) | Bowel 新增 | 图集还没长到 4096² 时，文字没位置就先扩图，不再把大路径提前交给 CPU（之后约 120 帧都走 CPU）。Linux 自带字体在 2 倍缩放下展开首页格子会触发 | beta.11 和上游 main 都未包含，待提上游 |
 | internal/scene/atlas.go, ui/path.go (+atlas_test.go) | 仍需保留，已带过去 | 细长竖条复用图集 shelf，并在合适时直接切片，减少 path spill | beta.11 未包含，保留 |
 | internal/windows/surface.go, internal/windows/window.go, internal/scene/atlas.go, internal/text/raster.go, ui/path_spill.go, ui/window.go (+occluded_test.go) | 仍需保留，已带过去 | 托盘隐藏窗口触发遮挡事件，隐藏 5 秒后释放 GPU、软件缓冲、spill 和空闲图集 | Bowel #490 的修复，beta.11 未包含，保留 |
 | content.go (+content_test.go) | 已删 | 只给浮动窗口和面板注册窗口级 Escape，普通窗口让 Android 继续处理 Back | #3194（beta.10）改成 `Conn.Escape` 返回是否关了窗口，没关的 Escape 在触屏上继续变成 Back，删除补丁 |
