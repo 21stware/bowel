@@ -987,21 +987,34 @@ const (
 // unless they are the board's, so that each line between two cells is
 // drawn once.
 func (u *UI) line(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
+	twistedLines("line-"+id, func() ui.Rect { return lay.Get().final[i] }, func() boardEdges {
+		l := ui.Untrack(lay.Get)
+		return edgesOf(l.final[i], l.w, l.contentH)
+	}, p.hair.Over(p.paper)) // opaque, so that lines crossing don't darken
+}
+
+// boardEdges are which sides of a cell are on the board's border.
+type boardEdges struct{ left, top, right, bottom bool }
+
+// edgesOf is which sides of cell b are on the border of a board w×h.
+func edgesOf(b ui.Rect, w, h float32) boardEdges {
+	return boardEdges{b.X < .5, b.Y < .5, b.X+b.W > w-.5, b.Y+b.H > h-.5}
+}
+
+// twistedLines draws, over the cell at box, its twisted right and bottom
+// lines, unless edges (from the box at rest) puts them on the board's
+// border; col is opaque. The desktop's board and the phone's draw them.
+func twistedLines(key string, box func() ui.Rect, edges func() boardEdges, col style.Color) {
 	m := float32(lineReach)
-	box := func() ui.Rect { return lay.Get().final[i] }
-	col := p.hair.Over(p.paper) // opaque, so that lines crossing don't darken
 	lp := &linePaths{}
-	ui.Box().Key("line-"+id).Style(style.Position(style.Absolute),
+	ui.Box().Key(key).Style(style.Position(style.Absolute),
 		style.Left(func() float32 { return box().X - m }), style.Top(func() float32 { return box().Y - m }),
 		style.Width(func() float32 { return box().W + 2*m }), style.Height(func() float32 { return box().H + 2*m }),
 		ui.Animate(&ui.Transition{Animation: motion, Position: true, Size: true})).
 		IgnoreInput(true).AccessHidden(true).
 		Draw(func(pt *ui.Painter, r ui.Rect) {
-			// Which sides are on the board's border, from the box at rest.
-			l := ui.Untrack(lay.Get)
-			b := l.final[i]
-			left, top := b.X < .5, b.Y < .5
-			right, bottom := b.X+b.W > l.w-.5, b.Y+b.H > l.contentH-.5
+			e := edges()
+			left, top, right, bottom := e.left, e.top, e.right, e.bottom
 			if right && bottom {
 				return
 			}

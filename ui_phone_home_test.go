@@ -105,6 +105,57 @@ func TestPhoneShortBoardKeepsAGroup(t *testing.T) {
 	}
 }
 
+// TestPhoneHomeTwistedBorders: the line between 谁在用 and 刚刚 on the
+// phone's home follows 边框 as the desktop's board does: straight, it is
+// the gap, one column all the way down; twisted, it bends to either side of
+// the gap, leaving it paper in places (#521).
+func TestPhoneHomeTwistedBorders(t *testing.T) {
+	was := onMobile
+	onMobile = true
+	defer func() { onMobile = was }()
+	for _, borders := range []string{"straight", "twisted"} {
+		t.Run(borders, func(t *testing.T) {
+			u := fixtureUI()
+			u.editSnap(func(s *Snapshot) { s.Settings.Borders = borders })
+			tt := ui.NewTester(u.view, 390, 800)
+			defer tt.Close()
+			tt.SetInsets(32, 0, 16, 0)
+			phoneSettle(tt)
+			phoneShots(t, tt, "phone-home-borders-"+borders)
+			apps, ok := tt.Find(phoneCellName("apps"))
+			if !ok || apps.W < 100 || apps.H < 60 {
+				t.Fatalf("no 谁在用 cell: %v %v", apps, ok)
+			}
+			img := tt.Image()
+			gap := int(apps.X + apps.W + .5) // the 1 DIP between 谁在用 and 刚刚
+			paper := img.RGBAAt(gap-6, int(apps.Y+apps.H/2))
+			// Along the gap, away from the lines across it, the column of
+			// the line: the pixel least like the paper within 4 of the gap.
+			cols := map[int]bool{}
+			for y := int(apps.Y) + 8; y < int(apps.Y+apps.H)-8; y++ {
+				best, far := 0, -1
+				for x := gap - 4; x <= gap+4; x++ {
+					c := img.RGBAAt(x, y)
+					d := absDiff(c.R, paper.R) + absDiff(c.G, paper.G) + absDiff(c.B, paper.B)
+					if d > far {
+						best, far = x, d
+					}
+				}
+				if far == 0 {
+					t.Fatalf("no line at y %d by the gap at x %d", y, gap)
+				}
+				cols[best] = true
+			}
+			if borders == "straight" && (len(cols) != 1 || !cols[gap]) {
+				t.Errorf("straight: the line is in columns %v, want the gap %d alone", cols, gap)
+			}
+			if borders == "twisted" && len(cols) < 3 {
+				t.Errorf("twisted: the line is in columns %v by the gap %d: it doesn't bend", cols, gap)
+			}
+		})
+	}
+}
+
 // TestPhoneMobileNoWayRow: on Android and iOS the way is always TUN, which
 // 接管's switch already turns: the controls show no read-only 方式 TUN row
 // under it, and 接管 stays on the first screen.
