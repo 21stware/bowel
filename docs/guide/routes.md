@@ -17,6 +17,8 @@ Bowel sorts traffic by purpose into route groups, and each group has its own nod
 
 Groups are matched in order, top to bottom, and only Other stays last. Drag a group's handle in the route group list to move it (on a phone, Reorder at the bottom of the list, then the up and down arrows; [without the window](#without-the-window), `bowel route move`): with Block at the top, for instance, its rules win over equally specific rules in other groups. You can add groups of your own.
 
+On a phone, open a group, tap **Rename**, enter the new name and tap **Done** above the keyboard.
+
 Addresses on the LAN, Tailscale and company VPNs go direct whatever the groups say, in global mode too; [developer networks](../dev-network.md) says which and why.
 
 ## Choosing a node

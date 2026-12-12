@@ -1014,8 +1014,15 @@ func (u *UI) groupRenamePhone(p *pal, all []routes.Route, g routes.Route) {
 		open.Set(true)
 		st.focusName = true
 	})
-	phoneSheetFit(p, open, i18n.T("重命名路由组", "Rename route group"), "", func(float32) float32 { return 120 }, func() {
-		ui.Column().Style(style.Gap(8), style.Padding(4, phoneX, 0, phoneX)).Children(func() {
+	// Follow the keyboard without rebuilding the focused input.
+	c := ui.Current()
+	title := i18n.T("重命名路由组", "Rename route group")
+	detents := func() []float32 {
+		return []float32{phoneSheetDetent(p, c.Size().Get(), c.SafeArea().Get(), title, "", 120)}
+	}
+	mobile.Sheet(open, mobile.SheetOptions{DetentsFunc: detents, Background: p.sheet, Label: title}, func() {
+		p.word(title).Style(style.FontSize(17), style.FontWeight(650), style.TextColor(p.ink), style.Padding(4, phoneX, space2, phoneX), style.NoShrink(true))
+		ui.ScrollView().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(4, phoneX, space5, phoneX), style.Gap(8)).Children(func() {
 			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.MinHeight(phoneTap), style.Padding(0, 8)).Children(func() {
 				swatch(p.routeColor(g.ID), 12).Style(style.NoShrink(true))
 				u.groupName(p, all, g, 17).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
