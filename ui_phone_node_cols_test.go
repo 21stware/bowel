@@ -150,6 +150,20 @@ func TestPhoneNodeRowsAlike(t *testing.T) {
 						rows = append(rows, row{NodeView{Display: rowOff}, r})
 					}
 					slices.SortFunc(rows, func(a, b row) int { return int(a.name.Y - b.name.Y) })
+					img := tt.Image()
+					// drawnTo is where what is drawn in r ends, at the right.
+					drawnTo := func(r ui.Rect) float32 {
+						s := float32(img.Bounds().Dx()) / w
+						bg := img.At(int(r.X*s), int(r.Y*s))
+						for x := int((r.X+r.W)*s) - 1; x > int(r.X*s); x-- {
+							for y := int(r.Y * s); y < int((r.Y+r.H)*s); y++ {
+								if img.At(x, y) != bg {
+									return float32(x+1) / s
+								}
+							}
+						}
+						return r.X
+					}
 					high := rows[1].name.Y - rows[0].name.Y
 					right := float32(0)
 					for i, r := range rows {
@@ -173,6 +187,9 @@ func TestPhoneNodeRowsAlike(t *testing.T) {
 							}
 							if abs32(b.X+b.W-right) > .5 {
 								t.Errorf("%q's %s ends at %v, the column at %v", r.n.Display, num, b.X+b.W, right)
+							}
+							if end := drawnTo(b); right-end > 4 {
+								t.Errorf("%q's %s is drawn to %v, the column ends at %v", r.n.Display, num, end, right)
 							}
 							if b.X < 0 || b.X+b.W > w {
 								t.Errorf("%q's %s runs off the screen: %v", r.n.Display, num, b)

@@ -776,7 +776,7 @@ func (u *UI) provPhoneNode(p *pal, r provNode, group string, cols phoneNodeCols)
 		}
 		phoneNodeCells(p, phoneNode{n: n, cols: cols, flag: group != "place" && !r.hidden, off: r.hidden,
 			used: func() bool { return u.provUsed(n.Name) },
-			name: func(e ui.Element) { cut = e.Truncated() }})
+			name: func(e ui.Element) { cut = cellClip(e, n.Display).Truncated() }})
 	})
 	row.OnLongPress(func() {
 		full, used := n.Display, u.phoneUsedBy(n.Name)

@@ -123,26 +123,31 @@ type phoneNode struct {
 	n    NodeView
 	cols phoneNodeCols
 	flag bool
-	off  bool        // taken out of use
-	why  string      // in place of the second line's words: why it can't be used
-	on   bool        // in use now
-	used func() bool // or whether it is, followed
-	from string      // the source it is from, "" when that goes without saying
-	name func(e ui.Element)
-	test bool // a test runs
-	down bool // a download test runs
+	off  bool               // taken out of use
+	why  string             // in place of the second line's words: why it can't be used
+	on   bool               // in use now
+	used func() bool        // or whether it is, followed
+	from string             // the source it is from, "" when that goes without saying
+	name func(e ui.Element) // what else the name does
+	test bool               // a test runs
+	down bool               // a download test runs
 }
 
 // phoneNodeCells are a row's two lines. The numbers are named for a screen
 // reader, which doesn't see the head over them.
 func phoneNodeCells(p *pal, it phoneNode) {
 	n, cols := it.n, it.cols
-	small := func(s string, col style.Color) ui.Element {
-		return ui.Text(s).Style(style.FontSize(phoneNodeSmall), style.TextColor(col), style.NoWrap(true))
+	// soft is small text cut short where there's no room for it; with
+	// grow it has the room the rest of its line leaves.
+	soft := func(s string, col style.Color, grow float32) ui.Element {
+		basis := style.Basis(style.Auto)
+		if grow > 0 {
+			basis = style.Basis(0)
+		}
+		return ui.Text(s).Style(style.FontSize(phoneNodeSmall), style.TextColor(col), style.MaxLines(1), style.Ellipsis("…"), style.Grow(grow), basis, style.MinWidth(0))
 	}
-	// soft is small cut short where there's no room for it.
-	soft := func(s string, col style.Color) ui.Element {
-		return ui.Text(s).Style(style.FontSize(phoneNodeSmall), style.TextColor(col), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+	number := func(s string, size float32, weight int, col style.Color) ui.Element {
+		return ui.Text(s).Style(style.FontSize(size), style.FontWeight(weight), style.FontFeatures("tnum"), style.TextColor(col), style.NoWrap(true), style.TextAlign(style.End), style.Width(cols.num), style.NoShrink(true))
 	}
 	bare := it.off || it.why != "" // no node behind it: nothing was measured
 	ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0), style.Gap(phoneNodeGap)).Children(func() {
@@ -150,13 +155,11 @@ func phoneNodeCells(p *pal, it phoneNode) {
 			if it.flag {
 				flagBadge(p, nodeFlag(n), 14)
 			}
-			name := cellClip(ui.Text(n.Display).Style(style.FontSize(phoneNodeBig), style.FontWeight(600), style.TextColor(p.ink), style.Shrink(1), style.MinWidth(0)), n.Display)
+			name := ui.Text(n.Display).Style(style.FontSize(phoneNodeBig), style.FontWeight(600), style.TextColor(p.ink), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 			if it.off {
 				name.Style(style.FontWeight(500), style.TextColor(p.mute))
 			}
-			if it.name != nil {
-				it.name(name)
-			}
+			it.name(name)
 			// Its state stands by the name, in words: no line of its own,
 			// nor a color alone.
 			on := func() {
@@ -175,45 +178,42 @@ func phoneNodeCells(p *pal, it phoneNode) {
 				ui.Show(it.used, on)
 			}
 			ui.Spacer()
-			via := ui.Row().Style(style.Width(cols.num), style.NoShrink(true), style.Justify(style.End), style.Align(style.Center))
-			via.Children(func() {
-				switch {
-				case bare:
-					cellNum("—", phoneNodeBig, p.mute).Label(phoneViaWord() + " —")
-				case n.Tested && n.Delay <= 0:
-					failedDelay(p, n, phoneNodeSmall).Label(phoneViaWord() + " " + fmtDelay(n))
-				default:
-					cellNum(fmtDelay(n), phoneNodeBig, delayColor(p, n.Delay, n.Tested)).Style(style.FontWeight(600)).Label(phoneViaWord() + " " + fmtDelay(n))
-				}
-			})
+			via, col := fmtDelay(n), delayColor(p, n.Delay, n.Tested)
+			switch {
+			case bare:
+				via, col = "—", p.mute
+			case n.Tested && n.Delay <= 0:
+				ui.Row().Style(style.Width(cols.num), style.NoShrink(true), style.Justify(style.End)).Children(func() {
+					failedDelay(p, n, phoneNodeSmall).Label(phoneViaWord() + " " + via)
+				})
+				return
+			}
+			number(via, phoneNodeBig, 600, col).Label(phoneViaWord() + " " + via)
 		})
 		ui.Row().Style(style.Height(p.measureSize(phoneNodeLine2)), style.Gap(space2), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-			ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(6), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
-				rest := strings.TrimSpace(protoShort(n.Type) + "\u2002" + it.from)
-				switch {
-				case it.why != "":
-					soft(it.why, p.mute)
-					return
-				case it.off:
-					small("—", p.mute)
-					return
-				case n.MissingDialer != "":
-					soft(fmt.Sprintf(i18n.T("经 %s", "via %s"), n.MissingDialer), p.signal)
-					rest = placeName(n) + "\u2002" + rest
-				default:
-					soft(placeName(n), p.ink2)
-					// Measured is as it should be, and goes without saying;
-					// a place not known says so itself.
-					if n.Where.Place != nil && n.Where.Source != "probe" {
-						locTag(p, n.Where.Source)
-					}
+			// The place, and how sure it is; then the protocol and the
+			// source, which have the room left and give way first.
+			rest := strings.TrimSpace(protoShort(n.Type) + "\u2002" + it.from)
+			switch {
+			case it.why != "":
+				rest = it.why
+			case it.off:
+				rest = "—"
+			case n.MissingDialer != "":
+				soft(fmt.Sprintf(i18n.T("经 %s", "via %s"), n.MissingDialer), p.signal, 0)
+				rest = placeName(n) + "\u2002" + rest
+			default:
+				soft(placeName(n), p.ink2, 0)
+				// Measured is as it should be, and goes without saying; a
+				// place not known says so itself.
+				if n.Where.Place != nil && n.Where.Source != "probe" {
+					locTag(p, n.Where.Source)
 				}
-				// The protocol and the source have what room is left, so
-				// they give way before the place does.
-				if rest != "" && !cols.slim {
-					soft(rest, p.mute).Style(style.Grow(1), style.Basis(0))
-				}
-			})
+			}
+			if cols.slim && !bare {
+				rest = ""
+			}
+			soft(rest, p.mute, 1)
 			if cols.hist {
 				phoneHistory(p, n.History, it.test)
 			}
@@ -229,7 +229,7 @@ func phoneNodeCells(p *pal, it phoneNode) {
 			}
 			// A composite node's would be one of its nodes' alone.
 			ping := fmtMs(n.Ping, !bare && !n.Composite && n.Ping > 0)
-			cellNum(ping, phoneNodeSmall, p.mute).Style(style.Width(cols.num), style.NoShrink(true)).Label(phonePingWord() + " " + ping)
+			number(ping, phoneNodeSmall, 400, p.mute).Label(phonePingWord() + " " + ping)
 		})
 	})
 }
@@ -389,8 +389,13 @@ func (u *UI) phonePickHead(p *pal, sheet string, it pickRow) {
 // range is picked its tick.
 func phonePickCells(p *pal, it pickRow) {
 	cell := phoneNode{n: it.n, cols: it.cols, flag: true, from: it.from, test: it.testing, down: it.downloading,
-		on:   it.on,
-		name: func(e ui.Element) { shimmer(e.Style(style.Strikethrough(it.picked && it.except)), it.sw, p) }}
+		on: it.on,
+		name: func(e ui.Element) {
+			if it.picked && it.except {
+				e.Style(style.Strikethrough(true))
+			}
+			shimmer(e.Tooltip(it.n.Display), it.sw, p)
+		}}
 	if it.gone {
 		cell.why = goneWord(it)
 	}
