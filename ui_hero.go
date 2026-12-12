@@ -976,12 +976,19 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 			change := func() { u.home.open("hero", "") }
 			switch {
 			case n.ok && n.on:
-				pill(p, i18n.T("换节点", "Change node"), true).OnClick(change)
+				button := func(label string, primary bool) ui.Element {
+					b := pill(p, label, primary)
+					if narrow {
+						b.Style(style.Padding(0, 8))
+					}
+					return b
+				}
+				button(i18n.T("换节点", "Change node"), true).OnClick(change)
 				auto := i18n.T("自动选最快", "Auto-pick fastest")
 				if narrow {
 					auto = i18n.T("自动最快", "Fastest")
 				}
-				g := pill(p, auto, false)
+				g := button(auto, false)
 				if n.auto && !p.brackets() {
 					g.Style(style.BorderWidth(1.5), style.BorderColor(p.ink))
 				}
@@ -993,7 +1000,7 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 				})
 				// A locked group never goes direct (exitChoice).
 				if n.mode == "rule" && !n.imported && (!chosen || n.choosesExit && !n.locked) {
-					pill(p, i18n.T("直接连接", "Direct"), false).OnClick(func() { u.setExitDirect(rid, true) })
+					button(i18n.T("直接连接", "Direct"), false).OnClick(func() { u.setExitDirect(rid, true) })
 				}
 			case !n.nodes && n.mode != "direct":
 				pill(p, i18n.T("添加提供商", "Add provider"), true).OnClick(func() { u.page.Set("providers") })
