@@ -554,8 +554,13 @@ func TestPhoneGroupRename(t *testing.T) {
 	}
 	tt.Advance(time.Second)
 	shot(t, tt, "phone-group-rename")
-	if _, ok := tt.Find("路由组名字"); !ok {
-		t.Fatalf("no name to edit in the sheet: %q", tt.Texts())
+	const keyboard = 300
+	tt.SetInsets(32, 0, keyboard, 0)
+	phoneSettle(tt)
+	for _, label := range []string{"路由组名字", "完成"} {
+		if r, ok := tt.Find(label); !ok || r.H <= 0 || r.Y+r.H > phoneH-keyboard {
+			t.Errorf("%s at %v, want above keyboard at %d", label, r, phoneH-keyboard)
+		}
 	}
 	tt.Type("X")
 	tt.Advance(time.Second)
@@ -572,6 +577,13 @@ func TestPhoneGroupRename(t *testing.T) {
 		t.Errorf("the page's head says %q", u.routesPhoneTitle("ai"))
 	}
 	shot(t, tt, "phone-group-renamed")
+	if err := tt.Click("完成"); err != nil {
+		t.Fatal(err)
+	}
+	phoneSettle(tt)
+	if _, ok := tt.Find("路由组名字"); ok {
+		t.Error("Done left the rename sheet open")
+	}
 	noUntracked(t, tt)
 }
 
