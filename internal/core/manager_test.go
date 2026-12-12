@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/oboo/moho/internal/mihomo"
 	"github.com/oboo/moho/internal/routes"
 )
 
@@ -25,6 +26,40 @@ func coreBin(t *testing.T) string {
 		t.Skip("no mihomo binary; run scripts/fetch-core.sh")
 	}
 	return p
+}
+
+func TestWindowsControllerUsesPipe(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "core")
+	m, err := newManager("/nonexistent/mihomo", dir, "windows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.SetExternalController("127.0.0.1:9090", "secret")
+	fields := m.ControllerFields()
+	pipe, ok := fields["external-controller-pipe"].(string)
+	if !ok || pipe == "" {
+		t.Fatal("missing Windows controller pipe")
+	}
+	if !strings.HasPrefix(pipe, `\\.\pipe\bowel-`) {
+		t.Fatalf("windows controller pipe = %q", pipe)
+	}
+	if fields["external-controller"] != "" || fields["secret"] != "" || m.TCPAddr() != "" {
+		t.Fatal("Windows controller unexpectedly uses TCP")
+	}
+	next, err := newManager("/nonexistent/mihomo", dir, "windows")
+	if err != nil || next.ControllerFields()["external-controller-pipe"] != pipe {
+		t.Fatalf("pipe changed on restart: %v", err)
+	}
+	cfg, err := BuildConfig(Input{Routes: routes.Template(), Mode: "rule", Controller: fields, Options: Options{ExtController: "127.0.0.1:9090", ExtSecret: "secret"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(cfg)
+	for _, want := range []string{"external-controller-pipe:", `\\.\pipe\bowel-`, "external-controller: 127.0.0.1:9090", "secret: secret"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("generated Windows config lacks %q:\n%s", want, text)
+		}
+	}
 }
 
 // geo copies the bundled geo data into dir, as the app does.
@@ -121,6 +156,51 @@ func TestManagerLifecycle(t *testing.T) {
 	m.Stop()
 	if s := m.Status(); s.State != Stopped {
 		t.Fatalf("after stop: %+v", s)
+	}
+}
+
+// TestDashboardControllerBesideOwn: the dashboards' TCP controller answers
+// with its secret while Bowel's own controller (a pipe on Windows, a unix
+// socket elsewhere) keeps working (#495).
+func TestDashboardControllerBesideOwn(t *testing.T) {
+	bin := coreBin(t)
+	dir, err := os.MkdirTemp("", "moho") // short enough for a unix socket
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(dir)
+	geo(t, dir)
+	m, err := New(bin, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.TCPAddr() != "" {
+		t.Fatal("own controller fell back to TCP")
+	}
+	probe, _ := FreePort()
+	port, _ := FreePort()
+	dash := "127.0.0.1:" + strconv.Itoa(port)
+	cfg, err := BuildConfig(Input{Routes: routes.Template(), Mode: "rule", MixedPort: 17899, LogLevel: "info",
+		TestURL: "https://www.gstatic.com/generate_204", ProbePort: probe, Controller: m.ControllerFields(),
+		Options: Options{ExtController: dash, ExtSecret: "s3cret"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Apply(cfg); err != nil {
+		t.Fatalf("start: %v\n%s\n%s", err, m.logs.last(10), cfg)
+	}
+	defer m.Stop()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	own, _ := m.Client()
+	if _, err := own.Version(ctx); err != nil {
+		t.Fatalf("own controller: %v", err)
+	}
+	if _, err := mihomo.NewTCP(dash, "s3cret").Version(ctx); err != nil {
+		t.Fatalf("dashboards' controller: %v", err)
+	}
+	if _, err := mihomo.NewTCP(dash, "wrong").Version(ctx); err == nil {
+		t.Fatal("dashboards' controller answered a wrong secret")
 	}
 }
 

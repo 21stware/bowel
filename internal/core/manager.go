@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -153,9 +154,9 @@ type Manager struct {
 	detached     bool // by Detach: the core runs on, and is not this manager's
 	cancel       context.CancelFunc
 
-	// The controller's address: a unix socket, or TCP with a secret on
-	// Windows, kept from run to run (tcpController).
-	socket, tcpAddr, secret, privateAddr, privateSecret string
+	// The controller's address: a unix socket, a named pipe on Windows,
+	// or TCP with a secret when the unix socket path is too long.
+	socket, pipe, tcpAddr, secret, privateAddr, privateSecret string
 
 	logs logRing
 }
@@ -193,11 +194,17 @@ func (c child) kill()       { _ = c.cmd.Process.Kill() }
 
 // New prepares a manager; it starts nothing.
 func New(bin, dir string) (*Manager, error) {
+	return newManager(bin, dir, runtime.GOOS)
+}
+
+func newManager(bin, dir, goos string) (*Manager, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
 	m := &Manager{Bin: bin, Dir: dir, status: Status{State: Stopped}}
-	if socket, unix := controllerSocket(dir, runtime.GOOS); unix {
+	if pipe := controllerPipe(dir, goos); pipe != "" {
+		m.pipe = pipe
+	} else if socket, unix := controllerSocket(dir, goos); unix {
 		m.socket = socket
 	} else if err := m.tcpController(); err != nil {
 		return nil, err
@@ -207,7 +214,7 @@ func New(bin, dir string) (*Manager, error) {
 
 // controllerSocket is the controller's unix socket for a core whose folder
 // is dir, and whether it has one: not on Windows, nor where the path is
-// too long for a unix socket (about 104 bytes), which use TCP. On iOS the
+// too long for a unix socket (about 104 bytes), which needs TCP. On iOS the
 // folder is in the App Group's container, 88 bytes deep
 // (/private/var/mobile/Containers/Shared/AppGroup/<UUID>/core), where
 // "mihomo.sock" would be 100: the Flutter app's tunnel's short name there.
@@ -218,6 +225,16 @@ func controllerSocket(dir, goos string) (string, bool) {
 	}
 	socket := filepath.Join(dir, name)
 	return socket, goos != "windows" && len(socket) <= 100
+}
+
+// controllerPipe is mihomo's private Windows controller. Named pipes leave
+// the TCP controller available for dashboards.
+func controllerPipe(dir, goos string) string {
+	if goos != "windows" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(dir))
+	return `\\.\pipe\bowel-` + hex.EncodeToString(sum[:8])
 }
 
 // controllerFile keeps the TCP controller's address and secret, so that
@@ -274,6 +291,13 @@ func (m *Manager) ControllerFields() map[string]any {
 			"secret":                   "",
 		}
 	}
+	if m.pipe != "" {
+		return map[string]any{
+			"external-controller":      "",
+			"external-controller-pipe": m.pipe,
+			"secret":                   "",
+		}
+	}
 	return map[string]any{
 		"external-controller": m.tcpAddr,
 		"secret":              m.secret,
@@ -281,7 +305,7 @@ func (m *Manager) ControllerFields() map[string]any {
 }
 
 // TCPAddr is the controller's TCP address when Moho fell back to TCP, ""
-// on the unix socket.
+// on a unix socket or named pipe.
 func (m *Manager) TCPAddr() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -296,7 +320,7 @@ func (m *Manager) TCPAddr() string {
 func (m *Manager) SetExternalController(addr, secret string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if m.socket != "" || addr == "" {
+	if m.socket != "" || m.pipe != "" || addr == "" {
 		if addr == "" && m.privateAddr != "" {
 			m.tcpAddr, m.secret = m.privateAddr, m.privateSecret
 		}
@@ -309,6 +333,9 @@ func (m *Manager) SetExternalController(addr, secret string) {
 func (m *Manager) newClient() *mihomo.Client {
 	if m.socket != "" {
 		return mihomo.NewUnix(m.socket)
+	}
+	if m.pipe != "" {
+		return mihomo.NewPipe(m.pipe)
 	}
 	return mihomo.NewTCP(m.tcpAddr, m.secret)
 }
