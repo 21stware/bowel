@@ -44,7 +44,11 @@ func TestPhoneProviderPlaceWhole(t *testing.T) {
 		}
 	})
 	u.page.Set("providers")
-	tt := ui.NewTester(u.view, phoneW, phoneH)
+	var window *ui.Context
+	tt := ui.NewTester(func() {
+		window = ui.Current()
+		u.view()
+	}, phoneW, phoneH)
 	tt.Advance(time.Second)
 	if err := tt.Click("服务商 A"); err != nil {
 		t.Fatal(err)
@@ -55,7 +59,7 @@ func TestPhoneProviderPlaceWhole(t *testing.T) {
 	if !ok {
 		t.Fatalf("no 法兰克福: %q", tt.Texts())
 	}
-	if want := ui.ShapeText("法兰克福", style.Of(style.FontSize(13)), 0).Width; r.W < want-0.5 {
+	if want := window.ShapeText("法兰克福", style.Of(style.FontSize(13)), 0).Width; r.W < want-0.5 {
 		t.Errorf("法兰克福 is %v wide, its name needs %v: cut short", r.W, want)
 	}
 	// Nor is the protocol cut to 「· Sha…」: the line wraps, Ping going
@@ -64,7 +68,7 @@ func TestPhoneProviderPlaceWhole(t *testing.T) {
 	if !ok {
 		t.Fatalf("no · Shadowsocks: %q", tt.Texts())
 	}
-	if want := ui.ShapeText("· Shadowsocks", style.Of(style.FontSize(13)), 0).Width; r.W < want-0.5 {
+	if want := window.ShapeText("· Shadowsocks", style.Of(style.FontSize(13)), 0).Width; r.W < want-0.5 {
 		t.Errorf("· Shadowsocks is %v wide, it needs %v: cut short", r.W, want)
 	}
 	if r.X+r.W > phoneW {
