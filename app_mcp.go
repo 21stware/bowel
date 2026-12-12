@@ -310,8 +310,12 @@ func (a *App) changeSettings(ctx context.Context, s *mcp.Session, what words, ed
 	return diff, err
 }
 
-// secretKeys are the settings an agent reads only as set or not.
-var secretKeys = []string{"extSecret", "authentication"}
+// secretKeys are the settings an agent reads only as set or not, a dot
+// before each level inside a group of them.
+var secretKeys = []string{"extSecret", "authentication", "tailnet.authKey"}
+
+// hiddenSecret stands for a secret that is set.
+const hiddenSecret = "••••"
 
 // settingsMap is s as its JSON keys, with the secrets hidden.
 func settingsMap(s settings.Settings) map[string]any {
@@ -319,24 +323,35 @@ func settingsMap(s settings.Settings) map[string]any {
 	m := map[string]any{}
 	_ = json.Unmarshal(b, &m)
 	for _, k := range secretKeys {
-		switch v := m[k].(type) {
-		case string:
-			if v != "" {
-				m[k] = "••••"
-			}
-		case []any:
-			for i, e := range v {
-				if str, ok := e.(string); ok {
-					user, _, _ := strings.Cut(str, ":")
-					v[i] = user + ":••••"
-				}
-			}
-		}
+		hideSecret(m, k)
 	}
 	if m["mcpPolicy"] == "" {
 		m["mcpPolicy"] = "ask"
 	}
 	return m
+}
+
+// hideSecret hides the secret k, one of secretKeys, in m.
+func hideSecret(m map[string]any, k string) {
+	if group, rest, ok := strings.Cut(k, "."); ok {
+		if in, ok := m[group].(map[string]any); ok {
+			hideSecret(in, rest)
+		}
+		return
+	}
+	switch v := m[k].(type) {
+	case string:
+		if v != "" {
+			m[k] = hiddenSecret
+		}
+	case []any:
+		for i, e := range v {
+			if str, ok := e.(string); ok {
+				user, _, _ := strings.Cut(str, ":")
+				v[i] = user + ":" + hiddenSecret
+			}
+		}
+	}
 }
 
 // settingsDiff is what changes from old to next, a line each, for people.
@@ -395,11 +410,14 @@ func (a *App) settingsDiff(old, next settings.Settings) []string {
 // without showing either in a diff.
 func secretRaw(s settings.Settings, k string) string {
 	b, _ := json.Marshal(s)
-	var m map[string]json.RawMessage
-	if json.Unmarshal(b, &m) != nil {
-		return ""
+	for _, part := range strings.Split(k, ".") {
+		var m map[string]json.RawMessage
+		if json.Unmarshal(b, &m) != nil {
+			return ""
+		}
+		b = m[part]
 	}
-	return string(m[k])
+	return string(b)
 }
 
 // show is a setting's value in a diff: a string as it is, "" as "".
@@ -660,13 +678,21 @@ func (a *App) whitelistView(s settings.Settings) map[string]any {
 func (a *App) devNetView(s settings.Settings) map[string]any {
 	env := a.devEnv()
 	dev := overlayOf(s, env)
+	outbounds := slices.Clone(dev.Outbounds)
+	for i, o := range outbounds {
+		if o.Tsnet != nil && o.Tsnet.AuthKey != "" {
+			node := *o.Tsnet
+			node.AuthKey = hiddenSecret
+			outbounds[i].Tsnet = &node
+		}
+	}
 	scenarios := []map[string]any{}
 	for _, sc := range devnet.Scenarios() {
 		scenarios = append(scenarios, map[string]any{"id": sc.ID, "name": sc.Name(), "on": !s.DevOff && !slices.Contains(s.DevOffScenarios, sc.ID)})
 	}
 	return map[string]any{
 		"on": !s.DevOff, "scenarios": scenarios, "extra": s.DevExtra, "found": env, "warnings": a.devReport(s, false).Warnings,
-		"bypass": dev.Bypass, "noProxy": dev.NoProxy, "rules": dev.Rules, "outbounds": dev.Outbounds, "tunExclude": dev.TunExclude, "dnsPolicy": dev.Policy,
+		"bypass": dev.Bypass, "noProxy": dev.NoProxy, "rules": dev.Rules, "outbounds": outbounds, "tunExclude": dev.TunExclude, "dnsPolicy": dev.Policy,
 	}
 }
 
@@ -1343,8 +1369,6 @@ func (a *App) settingsPatch(changes map[string]json.RawMessage, local, confirmed
 			}[k])
 		case !slices.Contains(ok, k):
 			return nil, fmt.Errorf("unknown setting %q; get_settings lists them", k)
-		case slices.Contains(secretKeys, k) && strings.Contains(string(v), "••••"):
-			return nil, fmt.Errorf("%s: give the real value, not the hidden one", k)
 		}
 	}
 	b, err := json.Marshal(changes)
@@ -1352,8 +1376,15 @@ func (a *App) settingsPatch(changes map[string]json.RawMessage, local, confirmed
 		return nil, err
 	}
 	// The types must fit before anything is shown to the user.
+	old := st.Clone()
 	if err := json.Unmarshal(b, &st); err != nil {
 		return nil, fmt.Errorf("bad value: %w", err)
+	}
+	// Looked for in what was read, as JSON may write the dots escaped.
+	for _, k := range secretKeys {
+		if raw := secretRaw(st, k); raw != secretRaw(old, k) && strings.Contains(raw, hiddenSecret) {
+			return nil, fmt.Errorf("%s: give the real value, not the hidden one, or leave it out to keep what is saved", k)
+		}
 	}
 	return b, nil
 }
