@@ -239,14 +239,82 @@ func (u *UI) tvSettings(p *pal) {
 			func(on bool) error { return u.app.setLan(on) })
 		u.tvLook(p) // ui_tv_look.go
 		u.tvNearby(p)
-		// Every other option, in the TV's own pages (ui_tv_settings.go),
-		// before 关于, which says only what this is.
+		// Every other option, in the TV's own pages (ui_tv_settings.go).
 		u.tvFullLink(p, i18n.T("全部设置", "All settings"))
 		tvSection(p, i18n.T("关于", "About"))
 		ui.Row().Style(s.MinHeight(64), s.Padding(10, 22), s.Gap(16), s.Align(s.Center)).Children(func() {
 			ui.Text("Bowel").Style(s.FontSize(tvBody+1), s.FontWeight(700), tvInk(p, p.ink), s.Grow(1))
 			ui.Text(func() string { return u.snap.Get().Version }).Style(s.FontSize(tvSmall+1), s.FontFeatures("tnum"), tvInk(p, p.mute), s.NoWrap(true))
 		})
+		u.tvUpdateRow(p)
+	})
+}
+
+// Keep the remote on one button as the download progresses and when Android
+// returns from the installer or its permission screen.
+func (u *UI) tvUpdateRow(p *pal) {
+	ui.Show(func() bool { return u.snap.Get().UpdateInfo.Can }, func() { u.tvUpdateActions(p) })
+}
+
+func (u *UI) tvUpdateActions(p *pal) {
+	title := i18n.T("软件更新", "Software update")
+	words := func() (detail, action string) {
+		snap := u.snap.Get()
+		if up := snap.Update; up != nil {
+			switch up.Status {
+			case updateAvailable:
+				detail = fmt.Sprintf(i18n.T("新版本 %s", "Version %s"), up.Version)
+				if pkg := updatePackage(up); pkg != "" {
+					detail += " · " + pkg
+				}
+				return detail, i18n.T("去下载", "Download")
+			case updateDownloading:
+				return fmt.Sprintf(i18n.T("下载 %d%%", "Downloading %d%%"), up.Percent), i18n.T("取消", "Cancel")
+			case updateFailed:
+				return i18n.T("升级失败", "Update failed") + " · " + firstLine(up.Error), i18n.T("重试", "Retry")
+			case updateAPKReady:
+				detail = fmt.Sprintf(i18n.T("%s 已下载", "%s downloaded"), up.Version)
+				if up.Error != "" {
+					detail = up.Error
+				}
+				return detail, i18n.T("安装", "Install")
+			}
+		}
+		if snap.UpdateInfo.Checking {
+			return i18n.T("正在检查…", "Checking…"), ""
+		}
+		if snap.UpdateInfo.Latest {
+			detail = fmt.Sprintf(i18n.T("已是最新版本 %s", "%s is the latest version"), snap.Version)
+		}
+		return detail, i18n.T("检查更新", "Check for updates")
+	}
+	detail := func() string { text, _ := words(); return text }
+	action := func() string { _, text := words(); return text }
+	u.tvRow("tv-set-update", p, title).Label(func() string { return title + " · " + action() }).OnClick(func() {
+		if u.app == nil {
+			return
+		}
+		snap := u.snap.Peek()
+		if up := snap.Update; up != nil {
+			switch up.Status {
+			case updateAvailable, updateFailed:
+				go u.app.startUpdate()
+			case updateDownloading:
+				u.app.cancelUpdate()
+			case updateAPKReady:
+				go u.app.confirmAPKUpdate()
+			}
+		} else if !snap.UpdateInfo.Checking {
+			u.do(u.app.checkUpdateNow)
+		}
+	}).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
+			p.word(title).Style(s.FontSize(tvBody+1), s.FontWeight(700), tvInk(p, p.ink))
+			ui.Show(func() bool { return detail() != "" }, func() {
+				ui.Text(detail).Style(s.FontSize(tvSmall), tvInk(p, p.mute))
+			})
+		})
+		ui.Text(action).Style(s.FontSize(tvSmall+1), s.FontWeight(600), tvInk(p, p.ink2), s.NoWrap(true), s.NoShrink(true))
 	})
 }
 

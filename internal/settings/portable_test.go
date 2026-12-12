@@ -21,6 +21,7 @@ var machineKeys = []string{
 	"devNetOff", "devNetOffScenarios", "devNetExtra",
 	"extController", "extSecret",
 	"mcpPolicy", "tailnet", "toggleShortcut", "skinStill", "largeText", "nearby",
+	"webdavKeepBackups",
 	"vpnExcluded", "hideFromRecents", "noBootStart", "noNotifySpeed", "vpnOnDemand",
 }
 
@@ -73,6 +74,10 @@ func change(t *testing.T, key string, v reflect.Value) {
 		m := reflect.MakeMap(v.Type())
 		m.SetMapIndex(reflect.Zero(v.Type().Key()), reflect.Zero(v.Type().Elem()))
 		v.Set(m)
+	case reflect.Ptr:
+		n := reflect.New(v.Type().Elem())
+		n.Elem().Set(reflect.Zero(v.Type().Elem()))
+		v.Set(n)
 	case reflect.Struct:
 		change(t, key, v.Field(0))
 	default:

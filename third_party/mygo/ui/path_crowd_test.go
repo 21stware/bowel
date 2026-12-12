@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"math/rand"
 	"testing"
 
 	"github.com/egoist/mygo/style"
@@ -65,6 +66,55 @@ func TestGlyphsDrawWhenPathsCrowdTheAtlas(t *testing.T) {
 		tt.Frame()
 		if got := ink(tt); got < want*98/100 {
 			t.Errorf("frame %d: the text over the faces shows %d dark pixels, %d alone: letters are missing", frame, got, want)
+		}
+	}
+}
+
+// TestPathsDontSpillWhileTheAtlasCanGrow: shapes that change every frame,
+// of many heights, take shelves of the atlas they leave mostly empty, and
+// text in new sizes finds no room beside them twice in a frame. Short of
+// its largest, the atlas grows for them all: no path draws on the CPU, and
+// no letter is left out. The scenes are random, from fixed seeds, as which
+// of them fill the atlas hangs on the system's font.
+func TestPathsDontSpillWhileTheAtlasCanGrow(t *testing.T) {
+	for seed := range int64(16) {
+		r := rand.New(rand.NewSource(seed))
+		shapes, ratio, tall, width := 4+r.Intn(16), .7+r.Float32()*.28, 120+r.Float32()*130, 10+r.Float32()*60
+		lines, size, grow := 2+r.Intn(12), 10+r.Float32()*14, r.Float32()*2
+		step := float32(0)
+		var e Element
+		tt := NewTester(func() {
+			e = Box().Style(style.Width(style.Fill), style.Height(style.Fill))
+			e.Draw(func(p *Painter, _ Rect) {
+				// Wider than a tile, as the paths that give way are.
+				var wide Path
+				wide.MoveTo(10, 10).LineTo(700+step, 12).LineTo(700+step, 30).LineTo(10, 28).Close()
+				p.FillPath(&wide, style.RGB(30, 30, 200))
+				h := tall
+				for i := range shapes {
+					var f Path
+					x := float32(20 + 60*i)
+					f.MoveTo(x, 40).LineTo(x+width, 42).LineTo(x+width-2+step/4, 40+h).LineTo(x+3, 38+h).Close()
+					p.FillPath(&f, style.RGB(200, 30, 30))
+					h *= ratio
+				}
+				for i := range lines {
+					p.Text(p.ShapeText("abcdefghijklmnopqrstuvwxyz ABCDEFGHIJKLMNOPQRSTUVWXYZ 0123456789", style.FontSize(size+step*grow+float32(i)*2), 0), 20, 300+40*float32(i), style.RGB(0, 0, 0))
+				}
+			})
+		}, 1280, 800)
+		tt.SetScale(2)
+		for frame := range 4 {
+			step = float32(frame)
+			e.Repaint()
+			tt.Frame()
+			if tt.e.paths.spill.logged {
+				t.Errorf("seed %d, frame %d: paths drew on the CPU, for an atlas that could grow", seed, frame)
+				break
+			}
+			if tt.e.text.GlyphsLeftOut() {
+				t.Errorf("seed %d, frame %d: letters are missing", seed, frame)
+			}
 		}
 	}
 }

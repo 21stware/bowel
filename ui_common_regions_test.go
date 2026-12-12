@@ -11,8 +11,22 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/settings"
 )
+
+func TestRegionMenuLabel(t *testing.T) {
+	defer i18n.Set(i18n.Lang())
+	for lang, want := range map[string]string{"zh": "NG · 尼日利亚", "zh-Hant": "NG · 奈及利亞", "en": "NG · Nigeria", "ja": "NG · ナイジェリア"} {
+		i18n.Set(lang)
+		if got := regionMenuLabel("NG"); got != want {
+			t.Errorf("%s: %q, want %q", lang, got, want)
+		}
+	}
+	if got := regionMenuLabel("ZZ"); got != "ZZ" {
+		t.Errorf("unknown code: %q", got)
+	}
+}
 
 func TestRegionLists(t *testing.T) {
 	counts := map[string]int{"HK": 9, "JP": 8, "SG": 7, "US": 6, "KR": 5, "GB": 4, "PH": 3, "DE": 3}
@@ -98,8 +112,8 @@ func menuOf(t *testing.T, te *ui.Tester, button string) []string {
 // rest by code; a region chosen from the rest stays where it is, ticked.
 func TestRegionMenu(t *testing.T) {
 	u, te := regionsFixture(t)
-	want := []string{"全部地区", "-", "HK", "JP", "SG", "US", "KR", "GB", "-", "DE", "FR", "PH", "-", "调整常用地区…"}
-	chooseScope(t, te, "地区", "PH") // not set, it is in ＋ 筛选
+	want := []string{"全部地区", "-", "HK · 香港", "JP · 日本", "SG · 新加坡", "US · 美国", "KR · 韩国", "GB · 英国", "-", "DE · 德国", "FR · 法国", "PH · 菲律宾", "-", "调整常用地区…"}
+	chooseScope(t, te, "地区", "PH · 菲律宾") // not set, it is in ＋ 筛选
 	if q := u.policy("ai"); !slices.Equal(q.Regions, []string{"PH"}) {
 		t.Errorf("regions: %v", q.Regions)
 	}
@@ -108,7 +122,7 @@ func TestRegionMenu(t *testing.T) {
 	}
 	clickRegion(t, te, "地区 PH")
 	shot(t, te, "regions-menu")
-	if err := te.ChooseMenuItem("HK"); err != nil {
+	if err := te.ChooseMenuItem("HK · 香港"); err != nil {
 		t.Fatal(err)
 	}
 	te.Advance(100 * time.Millisecond)
@@ -127,7 +141,7 @@ func TestRegionMenu(t *testing.T) {
 // a subscription's new regions land in the rest.
 func TestCommonRegionsEdit(t *testing.T) {
 	u, te := regionsFixture(t)
-	chooseScope(t, te, "地区", "HK") // the group's range
+	chooseScope(t, te, "地区", "HK · 香港") // the group's range
 	clickRegion(t, te, "地区 HK")
 	if err := te.ChooseMenuItem("调整常用地区…"); err != nil {
 		t.Fatal(err)
@@ -152,7 +166,7 @@ func TestCommonRegionsEdit(t *testing.T) {
 		t.Errorf("the group's range changed: %v", q.Regions)
 	}
 	clickRegion(t, te, "完成")
-	want := []string{"全部地区", "-", "JP", "SG", "US", "KR", "FR", "GB", "-", "DE", "HK", "PH", "-", "调整常用地区…"}
+	want := []string{"全部地区", "-", "JP · 日本", "SG · 新加坡", "US · 美国", "KR · 韩国", "FR · 法国", "GB · 英国", "-", "DE · 德国", "HK · 香港", "PH · 菲律宾", "-", "调整常用地区…"}
 	if m := menuOf(t, te, "地区 HK"); !slices.Equal(m, want) {
 		t.Errorf("after editing: %q, want %q", m, want)
 	}
@@ -163,7 +177,7 @@ func TestCommonRegionsEdit(t *testing.T) {
 			Where: Located{Place: &Place{Country: "BR"}, Source: "name"}})
 	})
 	te.Frame()
-	if m := menuOf(t, te, "地区 HK"); !slices.Contains(m[slices.Index(m, "GB"):], "BR") {
+	if m := menuOf(t, te, "地区 HK"); !slices.Contains(m[slices.Index(m, "GB · 英国"):], "BR · 巴西") {
 		t.Errorf("BR isn't among the rest: %q", m)
 	}
 

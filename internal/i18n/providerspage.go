@@ -90,6 +90,11 @@ var jaProvidersPage = map[string]string{
 	"，不使用的 %d 个不测": "、使わない %d 件はテストしません",
 	"，回车添加":        "、Enter で追加",
 
+	// A phone's node rows name their two numbers.
+	"经节点":       "ノード経由",
+	"直连 Ping":   "直接 Ping",
+	"· 直连 Ping": "· 直接 Ping",
+
 	// Changing a subscription's link.
 	"修改订阅链接…":     "サブスクリプションのリンクを変更…",
 	"修改订阅链接":      "サブスクリプションのリンクを変更",
@@ -154,6 +159,9 @@ var hantProvidersPage = map[string]string{
 	"按延迟":             "依延遲",
 	"更新于 ":            "更新於 ",
 	"最近 12 次":         "最近 12 次",
+	"经节点":             "經節點",
+	"直连 Ping":         "直連 Ping",
+	"· 直连 Ping":       "· 直連 Ping",
 	"最近 12 次：失败 %d 次": "最近 12 次：失敗 %d 次",
 	"最近 12 次：都成功":     "最近 12 次：都成功",
 	"本地节点":            "本機節點",

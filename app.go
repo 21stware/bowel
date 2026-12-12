@@ -1780,6 +1780,7 @@ func appOnly(old, next settings.Settings) bool {
 	next.TraySpeed, next.TraySpeedTwoLines, next.NoNotifySpeed = old.TraySpeed, old.TraySpeedTwoLines, old.NoNotifySpeed
 	next.ToggleShortcut = old.ToggleShortcut
 	next.MCPPolicy = old.MCPPolicy                  // the MCP server's, not the core's
+	next.WebDAVKeepBackups = old.WebDAVKeepBackups  // the WebDAV backup's
 	if routingCoreSame(old.Routing, next.Routing) { // a strategy is a selector's position
 		next.Routing = old.Routing
 	}

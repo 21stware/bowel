@@ -542,7 +542,11 @@ func (u *UI) regionChip(p *pal, regions []nodeRegion) []scopeField {
 					if n == 0 && r.id != "" && r.id != now {
 						continue
 					}
-					m.Item(word(r)).ID("r" + r.id).Radio(now == r.id).Trailing(fmt.Sprint(n)).OnClick(func() { u.cellRegion().Set(r.id) })
+					item := r
+					if r.id != "" && r.id != "?" {
+						item.label = regionMenuLabel(r.id)
+					}
+					m.Item(word(item)).ID("r" + r.id).Radio(now == r.id).Trailing(fmt.Sprint(n)).OnClick(func() { u.cellRegion().Set(r.id) })
 				}
 			}}
 	}

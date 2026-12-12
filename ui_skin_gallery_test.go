@@ -6,6 +6,7 @@ import (
 	"crypto/ed25519"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
@@ -828,4 +829,85 @@ func TestGalleryDialogLostAnswer(t *testing.T) {
 		t.Fatalf("not listed: %q", tt.Texts())
 	}
 	noUntracked(t, tt)
+}
+
+// The dialog keeps what it shows inside its panel at every window size
+// Bowel allows (#501): each card, 刷新 and 关闭, and the list with its
+// scroll bar, the list starting under the title and its note.
+func TestGalleryDialogFits(t *testing.T) {
+	var packs []testPack
+	// Notes of one line and of two make cards of different heights in a row.
+	for i, id := range []string{"glow", "print", "sakura", "samaritan", "ink", "aurora", "obsidian"} {
+		note := "短"
+		if i%2 == 0 {
+			note = "绿色荧光的老终端：等宽字、扫描线、直角，再多说几句"
+		}
+		packs = append(packs, testPack{id: id, version: "1.0.0", minApp: "0.4.0", plain: true, accent: "#E85D8E",
+			names: map[string]any{"zh": id, "en": id}, notes: map[string]any{"zh": note, "en": "x"}, tags: []any{"soft", "seasonal"}})
+	}
+	g := newTestGallery(t, packs)
+	schema, _ := skingallery.CompileSchema(skinfiles.Schema)
+	st := &skingallery.Store{Dir: filepath.Join(g.root, "config", "skins"), IndexURL: g.srv.URL + "/skins/index.json", PublicKey: g.pub,
+		AppVersion: "0.4.13", Builtin: settings.Skins, Schema: schema, Registry: &packRegistry{}}
+	u, tt, pump := galleryParts(t, st)
+	openGallery(u, tt, st)
+	pump("the index", func() bool { return skinGal.st.Peek().idx != nil || skinGal.st.Peek().err != "" })
+	if err := skinGal.st.Peek().err; err != "" {
+		t.Fatal(err)
+	}
+	// With its preview, a card shows its name once, under it.
+	pump("the previews", func() bool { return len(skinGal.st.Peek().previews) == len(packs) })
+	inside := func(r, in ui.Rect) bool {
+		const e = 0.5
+		return r.X >= in.X-e && r.Y >= in.Y-e && r.X+r.W <= in.X+in.W+e && r.Y+r.H <= in.Y+in.H+e
+	}
+	// The settings window's least size, the main window's, and a wide one.
+	for _, sz := range [][2]float32{{680, 440}, {960, 660}, {1400, 900}} {
+		tt.Resize(sz[0], sz[1])
+		tt.Advance(300 * time.Millisecond)
+		panel, ok := tt.AccessByRole(ui.RoleDialog, "")
+		if !ok {
+			t.Fatalf("%v: no dialog", sz)
+		}
+		list, ok := tt.AccessByRole(ui.RoleScroll, "")
+		if !ok {
+			t.Fatalf("%v: no list", sz)
+		}
+		if !inside(panel.Bounds, ui.Rect{W: sz[0], H: sz[1]}) {
+			t.Errorf("%v: the panel %v is outside the window", sz, panel.Bounds)
+		}
+		// The scroll bar is drawn along the list's right edge.
+		if !inside(list.Bounds, panel.Bounds) {
+			t.Errorf("%v: the list %v leaves the panel %v", sz, list.Bounds, panel.Bounds)
+		}
+		for _, s := range []string{"皮肤库", "刷新", "关闭"} {
+			if r, ok := tt.Find(s); !ok || !inside(r, panel.Bounds) {
+				t.Errorf("%v: %s %v (shown %v) leaves the panel %v", sz, s, r, ok, panel.Bounds)
+			}
+		}
+		note, _ := tt.Find("来自 bowel.dev/skins 的皮肤，都只是数据，不运行代码。下载前会核对皮肤库的签名和每个文件的哈希。")
+		if !inside(note, panel.Bounds) {
+			t.Errorf("%v: the note %v leaves the panel %v", sz, note, panel.Bounds)
+		}
+		if list.Bounds.Y < note.Y+note.H {
+			t.Errorf("%v: the list (top %v) starts under the note (bottom %v)", sz, list.Bounds.Y, note.Y+note.H)
+		}
+		// Each card's name, in a row of the list, sits across the panel's
+		// width; the first row shows whole, its preview under the note.
+		for _, pk := range packs {
+			r, ok := tt.Find(pk.id)
+			if !ok {
+				t.Fatalf("%v: no card %s: %q", sz, pk.id, tt.Texts())
+			}
+			if r.X < list.Bounds.X || r.X+r.W > list.Bounds.X+list.Bounds.W {
+				t.Errorf("%v: card %s %v leaves the list %v", sz, pk.id, r, list.Bounds)
+			}
+			// Scrolled to the top, no card starts above the list: its
+			// preview (padding 6, 118 high, gap 6) is over its name.
+			if top := r.Y - 6 - 118 - 6; top < list.Bounds.Y-1 {
+				t.Errorf("%v: card %s (top %v) is cut by the list's top %v", sz, pk.id, top, list.Bounds.Y)
+			}
+		}
+		shot(t, tt, fmt.Sprintf("gallery-dialog-fits-%vx%v", sz[0], sz[1]))
+	}
 }

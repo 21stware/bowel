@@ -196,9 +196,10 @@ func TestHomeShortBoardFolded(t *testing.T) {
 }
 
 // TestHomeTrafficAppsFootsAligned: along the bottom, 流量's last line and
-// 连接's end on one line, at the smallest window and larger.
+// 连接's end on one line, at the smallest window and larger, up to where
+// 流量 has its bars beside the speed.
 func TestHomeTrafficAppsFootsAligned(t *testing.T) {
-	for _, sz := range [][2]float32{{960, 660}, {1060, 760}, {1440, 900}} {
+	for _, sz := range [][2]float32{{960, 660}, {1060, 760}, {1440, 900}, {1920, 1080}} {
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, sz[0], sz[1])
 		tt.Advance(time.Second)

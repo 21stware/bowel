@@ -82,6 +82,10 @@ type Settings struct {
 	// DownloadURL is the file a download test fetches through each node:
 	// a big one, since a test reads for a few seconds.
 	DownloadURL string `json:"downloadUrl,omitempty"`
+	// WebDAVKeepBackups is how many timestamped copies a WebDAV backup
+	// leaves in its folder, the newest: nil is the 20 every version before
+	// it kept, 0 keeps them all.
+	WebDAVKeepBackups *int `json:"webdavKeepBackups"`
 
 	// RouteTargets are the sites a route is tested against, where the user
 	// changed them from its defaults (TargetsOf).
@@ -419,6 +423,7 @@ func (s *Settings) takeMachine(from Settings) {
 	from = from.Clone()
 	s.SystemProxy, s.Tun, s.Paused, s.Gateway = from.SystemProxy, from.Tun, from.Paused, from.Gateway
 	s.GatewayAuto, s.GatewayAutoLAN, s.GatewayDevices = from.GatewayAuto, from.GatewayAutoLAN, from.GatewayDevices
+	s.WebDAVKeepBackups = from.WebDAVKeepBackups // goes with webdav.json, which stays on this machine
 	s.MixedPort, s.AllowLan = from.MixedPort, from.AllowLan
 	s.MCPPolicy = from.MCPPolicy
 	s.HTTPPort, s.SocksPort, s.ExtraPorts = from.HTTPPort, from.SocksPort, from.ExtraPorts
@@ -488,6 +493,10 @@ func (s Settings) Clone() Settings {
 	s.CommonRegions = slices.Clone(s.CommonRegions)
 	s.GatewayDevices = slices.Clone(s.GatewayDevices)
 	s.VPNExcluded = slices.Clone(s.VPNExcluded)
+	if s.WebDAVKeepBackups != nil {
+		n := *s.WebDAVKeepBackups
+		s.WebDAVKeepBackups = &n
+	}
 	s.Options = s.Options.Clone()
 	if s.RouteTargets != nil {
 		m := make(map[string][]routes.Target, len(s.RouteTargets))
@@ -581,6 +590,9 @@ func (s Settings) Validate() error {
 	}
 	if u, err := url.Parse(s.DownloadURL); s.DownloadURL != "" && (err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "") {
 		return errors.New(i18n.T("下载测速文件要是 http 或 https 链接", "The download test file must be an http or https link"))
+	}
+	if s.WebDAVKeepBackups != nil && *s.WebDAVKeepBackups < 0 {
+		return errors.New(i18n.T("保留备份数量需为 0 或更大", "Backups to keep must be 0 or more"))
 	}
 	if strings.ContainsAny(s.Tailnet.Hostname, " \t./\\:") {
 		return errors.New(i18n.T("设备名只能用字母、数字和连字符", "The device name may only have letters, digits and hyphens"))

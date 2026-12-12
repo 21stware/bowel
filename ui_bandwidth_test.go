@@ -96,7 +96,7 @@ func TestBandwidthOfTheRowsShown(t *testing.T) {
 	}
 
 	// 自动最快 with its range set to HK.
-	chooseScope(t, tt, "地区", "HK")
+	chooseScope(t, tt, "地区", "HK · 香港")
 	if got := planned("range"); !slices.Equal(got, hk) {
 		t.Errorf("with the range HK the test takes %q, want %q", got, hk)
 	}
@@ -110,7 +110,7 @@ func TestBandwidthOfTheRowsShown(t *testing.T) {
 	if got := planned("fixed, every region"); len(got) != len(u.snap.Peek().Nodes) {
 		t.Errorf("with no region chosen the test takes %d of %d nodes: %q", len(got), len(u.snap.Peek().Nodes), got)
 	}
-	chooseScope(t, tt, "地区", "🇭🇰 HK")
+	chooseScope(t, tt, "地区", "🇭🇰 HK · 香港")
 	if got := planned("fixed, HK"); !slices.Equal(got, hk) {
 		t.Errorf("with HK chosen the test takes %q, want %q", got, hk)
 	}

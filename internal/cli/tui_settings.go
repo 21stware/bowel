@@ -85,6 +85,10 @@ var settingTexts = map[string]settingText{
 		name:  words{"下载测速文件", "Download test file"},
 		about: words{"「测下载」经节点下载的文件", "The file Downloads fetches through each node"},
 	},
+	"webdavKeepBackups": {
+		name:  words{"保留备份数量", "Backups to keep"},
+		about: words{"WebDAV 上只留最近几份带时间的备份；null 是 20 份，0 是全部保留", "How many timestamped WebDAV backups stay, the newest; null keeps 20, 0 keeps them all"},
+	},
 	"subscriptionUserAgent": {
 		name:  words{"订阅 User-Agent", "Subscription User-Agent"},
 		about: words{"下载订阅时发送的客户端标识；有的服务商会按它放行", "The client identity sent when downloading subscriptions; some services use it to allow access"},

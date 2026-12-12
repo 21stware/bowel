@@ -473,7 +473,7 @@ func (u *UI) provFilterMulti(p *pal, rows *ui.Memo[[]provNode]) {
 			_, regions, order := counted()
 			var out []provOpt
 			for _, cc := range order {
-				out = append(out, provOpt{key: cc, word: provRegionName(cc), count: regions[cc], mark: func() { flagBadge(p, provFlagOf(cc), 14) }})
+				out = append(out, provOpt{key: cc, word: regionMenuLabel(cc), count: regions[cc], mark: func() { flagBadge(p, provFlagOf(cc), 14) }})
 			}
 			return out
 		}
@@ -729,6 +729,9 @@ func (u *UI) provMulti(p *pal, key, allWord string, total func() int, open *ui.S
 					o.mark()
 				}
 				words[i] = o.word
+				if key == "regions" {
+					words[i] = provRegionName(o.key)
+				}
 			}
 			ui.Text(strings.Join(words, i18n.T("、", ", "))).Style(s.FontSize(fs), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MaxWidth(170))
 		})
@@ -738,9 +741,13 @@ func (u *UI) provMulti(p *pal, key, allWord string, total func() int, open *ui.S
 		provMultiSheet(p, key, sheet, sel, opts)
 		return
 	}
+	w := float32(230)
+	if key == "regions" { // the longest, AE · United Arab Emirates, whole in a monospaced skin
+		w = 320
+	}
 	ui.PopoverBase(b, open, func(panel ui.Element) {
 		panel.Key(key+"-pop").Style(s.Padding(4), s.Radius(p.r(10)), s.Background(p.sheet), s.BorderWidth(1), s.BorderColor(p.hair),
-			s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: s.RGBA(0, 0, 0, .14)}), s.Width(230))
+			s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: s.RGBA(0, 0, 0, .14)}), s.Width(w))
 		ui.ScrollView().Key(key + "-opts").Style(s.MaxHeight(320)).Children(func() {
 			ui.Dynamic(func() {
 				opts, set := opts(), sel.Get()

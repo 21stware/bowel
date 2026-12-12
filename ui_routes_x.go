@@ -1476,7 +1476,7 @@ func (u *UI) regionMenu(p *pal, rid string, q routes.Policy) scopeField {
 				u.draftPolicy(rid, func(q *routes.Policy) { q.Regions = nil })
 			})
 			item := func(r string) {
-				m.Item(r).ID("r:" + r).Checked(slices.Contains(q.Regions, r)).Trailing(fmt.Sprint(inRange(r))).OnClick(func() {
+				m.Item(regionMenuLabel(r)).ID("r:" + r).Checked(slices.Contains(q.Regions, r)).Trailing(fmt.Sprint(inRange(r))).OnClick(func() {
 					u.draftPolicy(rid, func(q *routes.Policy) { q.Regions = toggled(q.Regions, r) })
 				})
 			}

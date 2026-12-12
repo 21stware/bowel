@@ -281,7 +281,7 @@ Back up the settings, Providers, rules and rule sets to a local file or your own
 
 ### What a backup holds
 
-A backup is one `.bowel` file with the settings, the Providers (with subscription links and nodes), the rules and the rule sets they use. **This machine's own settings are left out**, and an import never replaces them: the takeover and the gateway, the mixed port and the HTTP and SOCKS ports, LAN connections (allowed addresses, authentication), the outbound interface, the TUN device's name, developer networks, the controller, the MCP change policy, the Tailscale node, the global shortcut and skin motion. The WebDAV server and its password stay on this machine too.
+A backup is one `.bowel` file with the settings, the Providers (with subscription links and nodes), the rules and the rule sets they use. **This machine's own settings are left out**, and an import never replaces them: the takeover and the gateway, the mixed port and the HTTP and SOCKS ports, LAN connections (allowed addresses, authentication), the outbound interface, the TUN device's name, developer networks, the controller, the MCP change policy, the Tailscale node, the global shortcut and skin motion. The WebDAV server, its password and the number of backups to keep stay on this machine too.
 
 ### Local file
 
@@ -307,11 +307,12 @@ A backup is one `.bowel` file with the settings, the Providers (with subscriptio
 | Backup file password | Optional. With one, the uploaded backup is encrypted; empty keeps the saved one |
 | Clear backup file password | Remove the saved backup password; later uploads are not encrypted |
 | Auto-backup interval | 0 to 720 hours; 0 or empty means only when you click |
+| Backups to keep | How many timestamped copies stay on the server; older ones are deleted after each upload. Empty keeps 20, 0 keeps them all |
 | Save WebDAV settings | The fields above take effect only once saved |
 | Back up to WebDAV | Upload the configuration as `latest.bowel`, plus a timestamped copy |
 | Restore from WebDAV (merge), Restore from WebDAV (overwrite) | Download `latest.bowel` and import it as the two local imports do; an overwrite can be undone as well |
 
-Each backup uploads the timestamped copy (`bowel-<date>-<time>….bowel`) first and updates `latest.bowel` only after it; the remote folder keeps the 20 latest timestamped copies. When the server's `latest.bowel` already holds the configuration as it is, nothing is uploaded and Bowel says "Nothing changed: the server already holds this configuration".
+Each backup uploads the timestamped copy (`bowel-<date>-<time>….bowel`) first and updates `latest.bowel` only after it; then the oldest timestamped copies beyond "Backups to keep" are deleted. `latest.bowel` and other files in the folder are never deleted, and a copy that can't be deleted doesn't fail the backup. When the server's `latest.bowel` already holds the configuration as it is, nothing is uploaded and Bowel says "Nothing changed: the server already holds this configuration".
 
 **Auto-backup**: with an interval set and saved, Bowel backs up that often while it runs. The first run is one interval after Bowel starts; a failed run waits the interval again. An unchanged configuration isn't uploaded here either.
 
