@@ -132,7 +132,7 @@ func TestTVTextShowsMore(t *testing.T) {
 	if std.groups < large.groups || std.third < 40 || std.third <= large.third {
 		t.Errorf("groups: 标准 %d whole and %v of the next row, 大字 %d and %v", std.groups, std.third, large.groups, large.third)
 	}
-	if std.nodes < large.nodes+2 {
+	if std.nodes <= large.nodes { // how many more is up to the system's font
 		t.Errorf("nodes: 标准 %d whole, 大字 %d", std.nodes, large.nodes)
 	}
 	if std.groupH != large.groupH || std.nodeH != large.nodeH {

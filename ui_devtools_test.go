@@ -357,12 +357,16 @@ func TestToolTestButton(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The result comes back through the window (Context.Post), which the
-	// tester runs as it advances.
+	// tester runs as it advances. The test runs in a goroutine, which the
+	// tester's clock doesn't wait for.
 	k := u.toolsState().checks
-	for i := 0; i < 100; i++ {
+	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
 		_, done := k.done.Peek()[devtools.GitSSH]
 		if done && !k.running.Peek()[devtools.GitSSH] {
 			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the test never came back")
 		}
 		tt.Advance(10 * time.Millisecond)
 	}
