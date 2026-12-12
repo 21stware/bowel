@@ -166,8 +166,9 @@ func (r compositeRun) saw(to, via string) bool {
 // a SOCKS5 entry and a Shadowsocks landing, both listeners of the same core,
 // each leaving by a direct outbound of its own so that the log says which one
 // carried what. air is the entry provider's file, with %d where the entry's
-// port goes; "" leaves the file missing.
-func runComposite(t *testing.T, entry Entry, air string) compositeRun {
+// port goes; "" leaves the file missing. It asks again until it gets an answer
+// or patience is over.
+func runComposite(t *testing.T, entry Entry, air string, patience time.Duration) compositeRun {
 	t.Helper()
 	bin, geo := bundledMihomo(t)
 	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "ok") }))
@@ -245,17 +246,33 @@ func runComposite(t *testing.T, entry Entry, air string) compositeRun {
 	if !up {
 		t.Fatalf("the core did not start:\n%s", log.String())
 	}
+	// Through the entry's own listener, which leaves c1 out of it.
+	ready := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {}))
+	defer ready.Close()
+	socks, _ := url.Parse(fmt.Sprintf("socks5://127.0.0.1:%d", entryPort))
+	awaitForwarding(t, &http.Client{Timeout: 8 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(socks), DisableKeepAlives: true}}, ready.URL)
 	_, webPort, _ := net.SplitHostPort(web.Listener.Addr().String())
 	run := compositeRun{landingPort: fmt.Sprint(landingPort), webPort: webPort}
 	proxy, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", mixed))
 	client := &http.Client{Timeout: 8 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true}}
-	res, err := client.Get(web.URL)
-	if run.err = err; err == nil {
-		body, _ := io.ReadAll(res.Body)
-		res.Body.Close()
-		run.body = string(body)
+	for deadline := time.Now().Add(patience); ; time.Sleep(100 * time.Millisecond) {
+		res, err := client.Get(web.URL)
+		if run.err = err; err == nil {
+			body, _ := io.ReadAll(res.Body)
+			res.Body.Close()
+			run.body = string(body)
+		}
+		if run.body == "ok" || time.Now().After(deadline) {
+			break
+		}
 	}
-	run.log = log.String()
+	for i := 0; i < 40; i++ { // the core writes its log a moment after it answers
+		run.log = log.String()
+		if run.body != "ok" || run.saw(run.landingPort, "entry-out") && run.saw(webPort, "landing-out") && run.saw(webPort, "via-composite[home") {
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 	return run
 }
 
@@ -269,7 +286,9 @@ func TestCompositeRuns(t *testing.T) {
 		"fastest": {ID: "c1", Provider: "air", Nodes: []string{"HK 1"}, Fastest: true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			r := runComposite(t, entry, airFile)
+			// The core keeps a fastest entry's pick for 10 s, and that of one
+			// asked for before its nodes were loaded is to refuse.
+			r := runComposite(t, entry, airFile, 15*time.Second)
 			if r.err != nil || r.body != "ok" {
 				t.Fatalf("got %q, %v\n%s", r.body, r.err, r.log)
 			}
@@ -301,7 +320,7 @@ func TestCompositeEntryWithoutNodeRefuses(t *testing.T) {
 		"fastest, node gone":    {Entry{ID: "c1", Provider: "air", Nodes: []string{"JP 2"}, Fastest: true}, airFile},
 	} {
 		t.Run(name, func(t *testing.T) {
-			r := runComposite(t, c.entry, c.air)
+			r := runComposite(t, c.entry, c.air, 0)
 			if r.err == nil && r.body == "ok" {
 				t.Errorf("the request went through with no entry:\n%s", r.log)
 			}
