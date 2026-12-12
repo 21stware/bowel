@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -146,7 +147,10 @@ func (u *UI) tvProviders(p *pal) {
 		tvPage("tv-providers", func() { u.tvEmpty(p) })
 	}, func() {
 		tvPage("tv-providers", func() {
-			tvSection(p, i18n.T("节点来源", "Node sources"))
+			ui.Row().Style(s.Justify(s.SpaceBetween), s.Align(s.End)).Children(func() {
+				tvSection(p, i18n.T("节点来源", "Node sources"))
+				u.tvUpdateAll(p)
+			})
 			ui.ForStore(func() []ProviderView { return u.snap.Get().Providers }, func(pv ProviderView) string { return pv.ID }, func(pv *ui.Store[ProviderView]) {
 				u.tvProviderRow(p, pv)
 			})
@@ -163,11 +167,42 @@ func (u *UI) tvProviders(p *pal) {
 	})
 }
 
+// tvUpdateAll is 全部更新, at the right of the sources' title while there is
+// a subscription to update, as on a phone. It is no taller than the title's
+// own room, so the first source stays where it is; down from the pages
+// lands on it and down again on that source. It is one element throughout,
+// so the focus stays on it while the update runs, and wide enough for
+// 正在更新… from the start.
+func (u *UI) tvUpdateAll(p *pal) {
+	busy := func() bool { return u.pending("providers") }
+	ui.Show(func() bool {
+		return slices.ContainsFunc(u.snap.Get().Providers, func(pv ProviderView) bool { return pv.Kind == "subscription" && pv.Enabled })
+	}, func() {
+		label := i18n.T("全部更新", "Update all")
+		b := ui.ButtonBase().Key("tv-prov-all").Style(s.Direction(s.Horizontal), s.Height(38), s.MinWidth(56+5*(tvSmall+1)), s.Padding(0, 16), s.Margin(0, 0, 6, 0), s.Gap(8), s.Radius(19), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Background(p.card)).Label(label).OnClick(func() {
+			// Asked of the app: the window hears of an update a moment late.
+			if u.app != nil && !u.app.busy("providers") {
+				u.do(func() error { return u.app.updateAll(bg()) })
+			}
+		})
+		u.tvRefocus(b, "tv-prov-all")
+		tvFocusRoom(b, p).Children(func() {
+			ui.Icon(refreshIcon).Style(s.Width(16), s.Height(16), s.NoShrink(true), tvInk(p, p.ink2))
+			tvShimmer(ui.Text(func() string {
+				if busy() {
+					return i18n.T("正在更新…", "Updating…")
+				}
+				return label
+			}).Style(s.FontSize(tvSmall+1), s.FontWeight(600), tvInk(p, p.ink2), s.NoWrap(true)), busy)
+		})
+	})
+}
+
 // tvProviderRow is a provider's row: its name, its nodes and when it was
 // updated, or what went wrong; OK updates it, unless it is a file's.
 func (u *UI) tvProviderRow(p *pal, pv *ui.Store[ProviderView]) {
 	id := pv.Peek().ID
-	busy := func() bool { return u.pending("provider:" + id) }
+	busy := func() bool { return u.provBusy(pv.Get()) }
 	b := u.tvRow("tv-prov:"+id, p, "").Label(func() string { return pv.Get().Name + " · " + i18n.T("更新", "Update") }).OnClick(func() {
 		if u.app == nil || pv.Peek().Kind == "file" || ui.Untrack(busy) {
 			return
