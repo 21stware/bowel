@@ -58,7 +58,9 @@ func TestHomeGateway(t *testing.T) {
 		shot(t, tt, "gateway-x-hero"+suffix)
 		// The card: the one address for both, the two warnings, and the
 		// way to the automatic step, which is in its dialog.
-		for _, w := range []string{"192.168.31.28", "网关和 DNS 都填", "让新设备自动接入 ›", "⚠ 地址由 DHCP 分配，可能会变：建议改成固定地址", "⚠ 这台 Mac 用 Wi‑Fi 上网，设备速度受 Wi‑Fi 影响"} {
+		for _, w := range []string{"192.168.31.28", "网关和 DNS 都填", "让新设备自动接入 ›", "⚠ 地址由 DHCP 分配，可能会变：建议改成固定地址",
+			// Off a Mac, i18n names the computer instead.
+			"⚠ " + i18n.T("这台 Mac 用 Wi‑Fi 上网，设备速度受 Wi‑Fi 影响", "This Mac is on Wi‑Fi: devices go as fast as it does")} {
 			if !tt.HasText(w) {
 				t.Fatalf("hero detail: no %q in %q", w, tt.Texts())
 			}

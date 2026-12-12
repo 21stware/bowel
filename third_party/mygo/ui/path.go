@@ -529,7 +529,9 @@ func (ps *pathState) lastRoom(e *engine) {
 	// What of the paths still finds no room in the last paint draws on
 	// the CPU (pathSpill).
 	ps.spill.last = true
-	if e.text.GlyphsLeftOut() {
+	// An atlas yet to grow to its largest grows for this paint
+	// (System.MakeRoom), with room for both: nothing has to yield.
+	if a := e.text.MaskAtlas; e.text.GlyphsLeftOut() && a.W >= scene.MaxAtlasSize && a.H >= scene.MaxAtlasSize {
 		// Paths painted before text can keep the atlas so full that the
 		// glyphs after them find no room in any paint, frame after frame.
 		// A path's mask can draw on the CPU; a glyph cannot: in the last

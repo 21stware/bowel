@@ -723,7 +723,8 @@ func (u *UI) heroNormal(p *pal, box ui.Rect) {
 	// shows keeps the grid's height and size, at the top, so that folding
 	// opens no gap in it and changes no size.
 	var extra float32
-	if g := ui.Untrack(u.home.layout).heroH; g > 0 && g < box.H {
+	// Rounded as box is (cellView), or its foot moves by the fraction.
+	if g := round(ui.Untrack(u.home.layout).heroH); g > 0 && g < box.H {
 		box.H, extra = g, box.H-g
 	}
 	defer func() {
