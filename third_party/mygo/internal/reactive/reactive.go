@@ -114,6 +114,8 @@ type node struct {
 	// tree of owners, which orders a flush (-1 runs before all).
 	owner *Owner
 	depth int32
+	// scope is what it was made in, and runs again in (rerun).
+	scope *Scope
 	// inner owns what a memo or effect makes while it runs, made as it
 	// first makes something: most never do.
 	inner *Owner
@@ -523,7 +525,7 @@ func refresh(m *node) {
 		}
 	}
 	old := m.version
-	if m.self.compute() {
+	if rerun(m) {
 		m.version++
 	}
 	m.checked = rt.epoch
@@ -669,7 +671,7 @@ func drain() {
 				clearQueue()
 				panic("reactive: effects keep waking each other")
 			}
-			n.self.compute()
+			rerun(n)
 		}
 	}
 }

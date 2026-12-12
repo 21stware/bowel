@@ -767,6 +767,7 @@ func newEngine(h host) *engine {
 	e.n(e.root).base = root
 	e.setStyle(e.root, root)
 	e.ctx = &Context{e: e}
+	e.ctx.scope = &reactive.Scope{Enter: e.ctx.enter}
 	// A phone's host sets the environment after the package's variables
 	// took it. Read, not kept: Testers are made on many goroutines at once.
 	threshold, on := frameStatsThreshold, frameStatsOn
@@ -1315,6 +1316,9 @@ type Context struct {
 	// (0 for at the end): 0 outside a view, Children, Show, For or
 	// Dynamic, where no element can be made.
 	parent, before nodeID
+	// scope has what the window's view binds run again with the context
+	// current, as another window's handler or none wakes it.
+	scope *reactive.Scope
 }
 
 // current holds the contexts of the windows whose views are being made or
@@ -1360,6 +1364,7 @@ func push(c *Context) int {
 	n := len(current)
 	current = append(current, c)
 	top = c
+	reactive.SetScope(c.scope)
 	return n
 }
 
@@ -1372,6 +1377,7 @@ func pop(n int) {
 	if n > 0 {
 		top = current[n-1]
 	}
+	reactive.SetScope(top.scope)
 }
 
 // enter makes c current until the function it returns runs.

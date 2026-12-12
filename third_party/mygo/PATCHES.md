@@ -26,6 +26,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | ui/framerate.go, ui/window.go (+repaint_test.go) | 仍需保留，已带过去 | 缓存刷新率并避免后台更新把已处于 60Hz 以上的节流立刻切回 0 | beta.11 未包含 Bowel 的性能取舍，保留 |
 | internal/darwin/surface.go | 仍需保留，已带过去 | `SetFrameRate` 记录节流频率，低帧率窗口使用正确的 CADisplayLink 暂停判断 | beta.11 未包含，保留 |
 | ui/path.go (+path_crowd_test.go) | Bowel 新增 | 图集还没长到 4096² 时，文字没位置就先扩图，不再把大路径提前交给 CPU（之后约 120 帧都走 CPU）。Linux 自带字体在 2 倍缩放下展开首页格子会触发 | beta.11 和上游 main 都未包含，待提上游 |
+| internal/reactive/{scope,reactive,owner}.go, ui/engine.go (+ui/current_window_test.go) | Bowel 新增 | 绑定、memo、Watch、Effect 记住自己在哪个窗口里建的，重算时 `ui.Current` 就是那个窗口。原来在触发它的窗口里重算：托盘面板的处理函数没返回时主窗口变尺寸，主窗口会按面板的 320 宽排成手机布局，之后只跟着面板走 | beta.12 和上游 main（334756b54）都未包含，待提上游 |
 | internal/scene/atlas.go, ui/path.go (+atlas_test.go) | 仍需保留，已带过去 | 细长竖条复用图集 shelf，并在合适时直接切片，减少 path spill | beta.11 未包含，保留 |
 | internal/windows/surface.go, internal/windows/window.go, internal/scene/atlas.go, internal/text/raster.go, ui/path_spill.go, ui/window.go (+occluded_test.go) | 仍需保留，已带过去 | 托盘隐藏窗口触发遮挡事件，隐藏 5 秒后释放 GPU、软件缓冲、spill 和空闲图集 | Bowel #490 的修复，beta.11 未包含，保留 |
 | ui/window.go, ui/engine.go (+occluded_test.go, closed_window_test.go) | Bowel 新增 | 窗口要的帧 5 秒没来（切到别的工作区、被挡住或最小化），就只排版、不绘制地走一遍，结束离场动画并释放已经移除的元素；以前这些元素只在画帧时释放，窗口看不见多久就攒多久，Linux 上最后让 GC 占满 CPU | Bowel #566，beta.11 和上游 main 都未包含，待提上游 |
