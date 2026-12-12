@@ -162,6 +162,9 @@ type virtual[T any, K comparable] struct {
 	// entering that the rows being placed are so, which come in with
 	// their Enter (rowsEnter), unlike rows scrolled into view.
 	stale, entering bool
+	// shift sums how far sync moved what bar returns as the items changed,
+	// which scrolled no rows.
+	shift float64
 
 	// follow keeps the end in view as rows come or grow while the view
 	// shows it (FollowEnd); following says it shows it, as the last
@@ -366,6 +369,9 @@ func (v *virtual[T, K]) bar() (float64, float64, float64) {
 	return v.top(v.anchor) + v.off, v.total(), float64(v.h)
 }
 
+// shifted returns how far changes of the items moved what bar returns.
+func (v *virtual[T, K]) shifted() float64 { return v.shift }
+
 // moveTo puts the top of the view at y in the content.
 func (v *virtual[T, K]) moveTo(y float64) {
 	y = max(y, 0)
@@ -493,7 +499,8 @@ func (v *virtual[T, K]) notch(dx, dy float32) (float32, float32) {
 }
 
 // wheelAt returns where the rows are scrolled, sideways as the wheel
-// turns (wheelBy) and down, for the notches of a wheel on their way.
+// turns (wheelBy) and down, for the notches of a wheel on their way: less
+// what changes of the items moved it, which is not for them to take back.
 func (v *virtual[T, K]) wheelAt() (float32, float32) {
 	var x float32
 	if v.side != nil {
@@ -503,7 +510,7 @@ func (v *virtual[T, K]) wheelAt() (float32, float32) {
 		}
 	}
 	off, _, _ := v.bar()
-	return x, float32(off)
+	return x, float32(off - v.shift)
 }
 
 // wheelBy scrolls the rows by dx, dy of the notches of a wheel on their
@@ -904,6 +911,7 @@ func (v *virtual[T, K]) sync() {
 			v.anchor = i
 		}
 	}
+	v.shift += v.top(v.anchor) + v.off - was
 	if v.land != nil {
 		// A ScrollTo on its way lands on its item, wherever it went.
 		if i, ok := v.find(v.landKey, v.landRow, true); ok {
