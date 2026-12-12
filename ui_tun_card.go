@@ -102,6 +102,9 @@ func (u *UI) tunCard(p *pal) {
 				}
 				return p.mute
 			}))
+			if onMobile {
+				return // TUN is the VPN there, which 接管's switch turns (takeoverTable)
+			}
 			appSwitch(p, tunWanted, func(on bool) {
 				u.do(func() error { return u.app.setTun(on) })
 			}).Label(i18n.T("使用 TUN", "Use TUN")).Disabled(func() bool { return u.pending("entry:tun") }).Style(style.NoShrink(true))

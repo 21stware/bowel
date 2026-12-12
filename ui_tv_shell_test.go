@@ -192,7 +192,7 @@ func TestTVShellPages(t *testing.T) {
 		"home":      {"主页", "分组", "颜色 = 路由", "规则", "全局", "直连"},
 		"activity":  {"谁在用", "刚刚", "全部连接与日志"},
 		"providers": {"节点来源", "从手机发送链接", "管理提供商"},
-		"settings":  {"在手机上设置", "TUN", "共享给局域网", "全部设置"},
+		"settings":  {"在手机上设置", "VPN", "共享给局域网", "全部设置"},
 	}
 	for page, want := range pages {
 		u := fixtureUI()
@@ -673,7 +673,7 @@ func TestTVSwitchRowFollows(t *testing.T) {
 	on, sub := ui.NewSignal(false), ui.NewSignal("没有生效")
 	tt := ui.NewTester(func() {
 		ui.Column().Children(func() {
-			u.tvSwitchRow(palette(), "tv-set-tun", "TUN", sub.Get, on.Get, func() bool { return false }, func(bool) error { return nil })
+			u.tvSwitchRow(palette(), "tv-set-vpn", "VPN", sub.Get, on.Get, func() bool { return false }, func(bool) error { return nil })
 		})
 	}, 960, 300)
 	tt.Advance(time.Second)
@@ -687,7 +687,7 @@ func TestTVSwitchRowFollows(t *testing.T) {
 		t.Fatalf("on: %q", tt.Texts())
 	}
 	for _, a := range tt.AccessAll() {
-		if a.Name == "TUN" && !a.Checked {
+		if a.Name == "VPN" && !a.Checked {
 			t.Error("the row doesn't say it is on")
 		}
 	}
