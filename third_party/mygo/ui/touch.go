@@ -885,11 +885,20 @@ func (f *fingers) panAxis(id nodeID, axis int, d float32, momentum bool) bool {
 	went := float32(0)
 	if xe.virt != nil {
 		if axis == 1 {
-			off, _, _ := xe.virt.bar()
+			// Items that changed since the rows were placed are followed
+			// as it scrolls, which moves the offset by rows that came above
+			// or by new estimates: not what the finger scrolled.
+			at := func() float64 {
+				off, _, _ := xe.virt.bar()
+				if s, ok := xe.virt.(interface{ shifted() float64 }); ok {
+					off -= s.shifted()
+				}
+				return off
+			}
+			off := at()
 			fn := xe.onScroll
 			e.handle(func() { fn(0, d) })
-			off2, _, _ := xe.virt.bar()
-			went = float32(off2 - off)
+			went = float32(at() - off)
 		}
 	} else {
 		x0, y0 := xe.scrollX, xe.scrollY
