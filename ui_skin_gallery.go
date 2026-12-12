@@ -479,8 +479,13 @@ func (u *UI) skinGalleryDialog(p *pal, st *skingallery.Store) {
 		}
 	})
 	ui.Dialog(g.open, func(panel ui.Element) {
-		panel.Key("skin-gallery-dialog")
-		ui.Column().Style(style.Gap(10), style.Width(dialogW(660))).Children(func() {
+		// Wider than a dialog's usual 560, and so sized here, its content
+		// within the window less the backdrop's 24 and the panel's 21 a
+		// side: else it spills out of the panel (#501).
+		win := ui.Current().Size().Get
+		panel.Key("skin-gallery-dialog").Style(style.MaxWidth(func() float32 { return win().Width - 48 }))
+		ui.Column().Style(style.Gap(10), style.Width(func() float32 { return min(dialogW(660)(), win().Width-90) }),
+			style.MaxHeight(func() float32 { return win().Height - 90 })).Children(func() {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 				ui.Text(i18n.T("皮肤库", "Skin gallery")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
 				ui.Box().Style(style.Grow(1))
@@ -504,8 +509,8 @@ func (u *UI) skinGalleryDialog(p *pal, st *skingallery.Store) {
 				case v.idx != nil && len(v.idx.Packs) == 0:
 					ui.Text(i18n.T("皮肤库里还没有皮肤。", "The gallery has no skins yet.")).Style(style.FontSize(13), style.TextColor(p.ink2), style.Padding(20, 0))
 				case v.idx != nil:
-					ui.ScrollView().Key("skin-gallery-list").Style(style.MaxHeight(470)).Children(func() {
-						ui.Row().Style(style.Wrap(true), style.Gap(12)).Children(func() {
+					ui.ScrollView().Key("skin-gallery-list").Style(style.MaxHeight(470), style.Shrink(1), style.MinHeight(0)).Children(func() {
+						ui.Row().Style(style.Wrap(true), style.Gap(12), style.Align(style.Start)).Children(func() {
 							for _, e := range v.idx.Packs {
 								u.galleryCard(p, st, e, v.focus)
 							}
