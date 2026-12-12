@@ -168,7 +168,7 @@ func (a *App) groupViews(only string) []groupView {
 			UsesNodes: routes.ChoosesExit(r.ID), Direct: r.Direct, Follow: r.Follows(), Reject: r.Reject, Locked: r.Locked, Services: []string{}}
 		if v.UsesNodes {
 			v.Strategy = a.strategyView(r.Policy)
-			v.Sites = s.TargetsOf(r.ID)
+			v.Sites = shownSites(s.TargetsOf(r.ID))
 			_, v.SitesChanged = s.RouteTargets[r.ID]
 		}
 		for _, rv := range snap.Routes {
@@ -601,11 +601,20 @@ func (a *App) policyWords(old, next routes.Policy) []string {
 }
 
 // siteList makes targets of what was typed for group id: a URL each,
-// whose name is the one it has already, or its host.
+// whose name is the one it has already, or its host. One it has may come as
+// it was shown, with its login hidden.
 func siteList(s settings.Settings, id string, typed []string) ([]routes.Target, error) {
 	had := s.TargetsOf(id)
 	var out []routes.Target
 	for _, u := range typed {
+		if strings.Contains(u, hiddenSecret) {
+			i := slices.IndexFunc(had, func(h routes.Target) bool { return hideInLinks(h.URL) == strings.TrimSpace(u) })
+			if i < 0 {
+				return nil, fmt.Errorf("%s: give the real link, not the hidden one", u)
+			}
+			out = append(out, had[i])
+			continue
+		}
 		t, err := routes.ParseTarget(u)
 		if err != nil {
 			return nil, err
@@ -623,7 +632,7 @@ func siteList(s settings.Settings, id string, typed []string) ([]routes.Target, 
 
 func siteWords(list []routes.Target) string {
 	var w []string
-	for _, t := range list {
+	for _, t := range shownSites(list) {
 		w = append(w, t.Name+" ("+t.URL+")")
 	}
 	return strings.Join(w, i18n.T("、", ", "))

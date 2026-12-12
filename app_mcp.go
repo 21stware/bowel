@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"runtime"
 	"slices"
 	"sort"
@@ -317,18 +318,77 @@ var secretKeys = []string{"extSecret", "authentication", "tailnet.authKey"}
 // hiddenSecret stands for a secret that is set.
 const hiddenSecret = "••••"
 
-// settingsMap is s as its JSON keys, with the secrets hidden.
+// settingsMap is s as its JSON keys, with the secrets hidden: secretKeys,
+// and what signs in inside a link.
 func settingsMap(s settings.Settings) map[string]any {
-	b, _ := json.Marshal(s)
-	m := map[string]any{}
-	_ = json.Unmarshal(b, &m)
+	m := settingsJSON(s)
 	for _, k := range secretKeys {
 		hideSecret(m, k)
 	}
+	return hideLinks(m).(map[string]any)
+}
+
+// settingsJSON is s as its JSON keys, with nothing hidden.
+func settingsJSON(s settings.Settings) map[string]any {
+	b, _ := json.Marshal(s)
+	m := map[string]any{}
+	_ = json.Unmarshal(b, &m)
 	if m["mcpPolicy"] == "" {
 		m["mcpPolicy"] = "ask"
 	}
 	return m
+}
+
+// linkLogin is the login a link has before its host, and linkKey the value
+// of a parameter that is named as a key is. A key in the path looks like
+// any other path and is not told apart.
+var (
+	linkLogin = regexp.MustCompile(`://[^/?#\s"]+@`)
+	linkKey   = regexp.MustCompile(`(?i)([?&][^=&#\s"]*(?:token|key|secret|sig|passw|pwd|auth|credential)[^=&#\s"]*=)[^&#\s"]+`)
+)
+
+// hideInLinks is text with what signs in hidden in the links it has.
+func hideInLinks(text string) string {
+	return linkKey.ReplaceAllString(linkLogin.ReplaceAllString(text, "://"+hiddenSecret+"@"), "${1}"+hiddenSecret)
+}
+
+// linkSecrets are what hideInLinks hides in v, a JSON value.
+func linkSecrets(v any) string {
+	var b strings.Builder
+	enc := json.NewEncoder(&b)
+	enc.SetEscapeHTML(false) // & is where a parameter starts
+	_ = enc.Encode(v)
+	return strings.Join(append(linkLogin.FindAllString(b.String(), -1), linkKey.FindAllString(b.String(), -1)...), "\n")
+}
+
+// hideLinks is a copy of v, a JSON value, with hideInLinks done to its text.
+func hideLinks(v any) any {
+	switch v := v.(type) {
+	case string:
+		return hideInLinks(v)
+	case []any:
+		out := make([]any, len(v))
+		for i, e := range v {
+			out[i] = hideLinks(e)
+		}
+		return out
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, e := range v {
+			out[k] = hideLinks(e)
+		}
+		return out
+	}
+	return v
+}
+
+// shownSites is list with what signs in hidden in its links.
+func shownSites(list []routes.Target) []routes.Target {
+	list = slices.Clone(list)
+	for i := range list {
+		list[i].URL = hideInLinks(list[i].URL)
+	}
+	return list
 }
 
 // hideSecret hides the secret k, one of secretKeys, in m.
@@ -357,6 +417,8 @@ func hideSecret(m map[string]any, k string) {
 // settingsDiff is what changes from old to next, a line each, for people.
 func (a *App) settingsDiff(old, next settings.Settings) []string {
 	om, nm := settingsMap(old), settingsMap(next)
+	or, nr := settingsJSON(old), settingsJSON(next)
+	changed := i18n.T("已修改", "changed")
 	keys := make([]string, 0, len(nm))
 	for k := range nm {
 		keys = append(keys, k)
@@ -368,32 +430,34 @@ func (a *App) settingsDiff(old, next settings.Settings) []string {
 	// value itself: the user approving the change must see it.
 	for _, k := range secretKeys {
 		if secretRaw(old, k) != secretRaw(next, k) {
-			out = append(out, fmt.Sprintf("%s: %s", k, i18n.T("已修改", "changed")))
+			out = append(out, fmt.Sprintf("%s: %s", k, changed))
 		}
 	}
 	for _, k := range keys {
 		if slices.Contains(secretKeys, k) {
 			continue
 		}
-		if reflect.DeepEqual(om[k], nm[k]) {
+		if reflect.DeepEqual(or[k], nr[k]) {
 			continue
 		}
 		if k == "rules" {
 			out = append(out, a.rulesDiff(old.Rules, next.Rules)...)
 			continue
 		}
-		ol, ok1 := om[k].([]any)
-		nl, ok2 := nm[k].([]any)
+		// Compared as they are and shown hidden, so that a link whose login
+		// alone changed is said to go and come.
+		ol, ok1 := or[k].([]any)
+		nl, ok2 := nr[k].([]any)
 		if ok1 || ok2 {
 			before := len(out)
 			for _, e := range nl {
 				if !slices.ContainsFunc(ol, func(o any) bool { return reflect.DeepEqual(o, e) }) {
-					out = append(out, fmt.Sprintf("%s: + %v", k, e))
+					out = append(out, fmt.Sprintf("%s: + %v", k, hideLinks(e)))
 				}
 			}
 			for _, e := range ol {
 				if !slices.ContainsFunc(nl, func(n any) bool { return reflect.DeepEqual(n, e) }) {
-					out = append(out, fmt.Sprintf("%s: − %v", k, e))
+					out = append(out, fmt.Sprintf("%s: − %v", k, hideLinks(e)))
 				}
 			}
 			if len(out) == before {
@@ -401,7 +465,12 @@ func (a *App) settingsDiff(old, next settings.Settings) []string {
 			}
 			continue
 		}
-		out = append(out, fmt.Sprintf("%s: %v → %v", k, show(om[k]), show(nm[k])))
+		if !reflect.DeepEqual(om[k], nm[k]) {
+			out = append(out, fmt.Sprintf("%s: %v → %v", k, show(om[k]), show(nm[k])))
+		}
+		if linkSecrets(or[k]) != linkSecrets(nr[k]) {
+			out = append(out, fmt.Sprintf("%s: %s", k, i18n.T("链接里隐藏的部分已修改", "what is hidden in its link changed")))
+		}
 	}
 	return out
 }
@@ -573,7 +642,7 @@ func mcpSites(snap Snapshot, r RouteView) []mcpSite {
 		return nil
 	}
 	site := func(name, url string, ms int, tested, refused bool) mcpSite {
-		s := mcpSite{Name: name, URL: url}
+		s := mcpSite{Name: name, URL: hideInLinks(url)}
 		if tested {
 			s.DelayMs, s.RefusedBySite = &ms, refused
 		}
@@ -1381,8 +1450,8 @@ func (a *App) settingsPatch(changes map[string]json.RawMessage, local, confirmed
 		return nil, fmt.Errorf("bad value: %w", err)
 	}
 	// Looked for in what was read, as JSON may write the dots escaped.
-	for _, k := range secretKeys {
-		if raw := secretRaw(st, k); raw != secretRaw(old, k) && strings.Contains(raw, hiddenSecret) {
+	for k := range changes {
+		if strings.Count(secretRaw(st, k), hiddenSecret) > strings.Count(secretRaw(old, k), hiddenSecret) {
 			return nil, fmt.Errorf("%s: give the real value, not the hidden one, or leave it out to keep what is saved", k)
 		}
 	}
