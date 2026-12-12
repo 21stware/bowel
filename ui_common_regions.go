@@ -17,6 +17,14 @@ import (
 // chooses their own.
 const commonRegionCount = 6
 
+func regionMenuLabel(code string) string {
+	name := provRegionName(code)
+	if code == "" || name == code {
+		return name
+	}
+	return code + " · " + name
+}
+
 // regionCounts is how many nodes leave from each country.
 func regionCounts(nodes []NodeView) map[string]int {
 	counts := map[string]int{}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/routes"
+	"gopkg.in/yaml.v3"
 )
 
 func TestAppsInDirectoryFindsExecutablesRecursively(t *testing.T) {
@@ -36,17 +37,30 @@ func TestAppsInDirectoryFindsExecutablesRecursively(t *testing.T) {
 }
 
 func TestExternalControllerUsesConfiguredAddress(t *testing.T) {
-	m, err := core.New("/nonexistent/mihomo", filepath.Join(t.TempDir(), "core"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	m.SetExternalController("127.0.0.1:9090", "secret")
-	cfg, err := core.BuildConfig(core.Input{Routes: routes.Template(), Mode: "rule", Controller: m.ControllerFields(),
-		Options: core.Options{ExtController: "127.0.0.1:9090", ExtSecret: "secret"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if s := string(cfg); !strings.Contains(s, "external-controller: 127.0.0.1:9090") || !strings.Contains(s, "secret: secret") {
-		t.Fatalf("config lacks the dashboards' controller:\n%s", s)
+	// A long path forces the TCP fallback even on Unix.
+	for _, dir := range []string{"core", strings.Repeat("d", 101)} {
+		m, err := core.New("/nonexistent/mihomo", filepath.Join(t.TempDir(), dir))
+		if err != nil {
+			t.Fatal(err)
+		}
+		socket, _ := m.ControllerFields()["external-controller-unix"].(string)
+		opt := core.Options{ExtController: "127.0.0.1:9090", ExtSecret: "secret"}
+		m.SetExternalController(opt.ExtController, opt.ExtSecret)
+		data, err := core.BuildConfig(core.Input{
+			Routes: routes.Template(), Mode: "rule", Controller: m.ControllerFields(), Options: opt,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var cfg map[string]any
+		if err := yaml.Unmarshal(data, &cfg); err != nil {
+			t.Fatal(err)
+		}
+		if cfg["external-controller"] != opt.ExtController || cfg["secret"] != opt.ExtSecret {
+			t.Errorf("dashboard controller missing or incorrect (unix socket: %t)", socket != "")
+		}
+		if socket != "" && cfg["external-controller-unix"] != socket {
+			t.Error("dashboard controller displaced the internal socket")
+		}
 	}
 }

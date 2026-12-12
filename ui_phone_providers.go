@@ -765,6 +765,11 @@ func (u *UI) provPhoneNode(p *pal, r provNode, group string) {
 					ui.Textf(i18n.T("经 %s", "via %s"), n.MissingDialer).Style(style.FontSize(12), style.TextColor(p.signal), style.NoWrap(true), style.NoShrink(true))
 				}
 				ui.Spacer()
+				// The delay is named, as Ping under it is: two numbers on a
+				// row read alike (TG #1214).
+				if !r.hidden {
+					ui.Text(i18n.T("经节点", "Via node")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+				}
 				switch {
 				case r.hidden:
 					ui.Text(i18n.T("不使用", "Not in use")).Style(style.FontSize(13), style.TextColor(p.faint), style.NoWrap(true))
@@ -787,7 +792,7 @@ func (u *UI) provPhoneNode(p *pal, r provNode, group string) {
 				}
 				if !n.Composite && n.Ping > 0 {
 					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-						ui.Text("· Ping").Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+						ui.Text(i18n.T("· 直连 Ping", "· Direct ping")).Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 						cellNum(fmtMs(n.Ping, true), 13, delayColor(p, n.Ping, true)).Style(style.FontWeight(600), style.NoShrink(true))
 					})
 				}

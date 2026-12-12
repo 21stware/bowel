@@ -543,10 +543,10 @@ func TestScopeMenus(t *testing.T) {
 		u, regions := scopeFixture(t)
 		tt := ui.NewTester(u.view, float32(width), 760)
 		tt.Advance(time.Second)
-		chooseScope(t, tt, "地区", "AE")
+		chooseScope(t, tt, "地区", "AE · 阿联酋")
 		m := menuOf(t, tt, "地区 AE")
 		for _, r := range regions {
-			if !slices.Contains(m, r) {
+			if !slices.Contains(m, regionMenuLabel(r)) {
 				t.Errorf("width %d: no %s in %q", width, r, m)
 			}
 		}

@@ -125,7 +125,9 @@ Other is last and only takes what no rule matched, so it has no rules or service
 
 ### Common regions
 
-A route group on Fastest has a Where row in its range: click All or some regions, and Fastest picks only among their nodes. The row lists the 6 regions with the most nodes, the rest behind More. Edit common lets you choose your own: click a region to add or drop it, use the arrow to move it earlier, Reset to go back to counting nodes, Done to finish. Common regions only decide what the row shows, not the range. Desktop only for now.
+The region menu shows the code and the name in your interface language, for example `NG · Nigeria`.
+
+A route group on Fastest has a Where row in its range: click All or some regions, and Fastest picks only among their nodes. By default, the menu lists the six regions with the most nodes first, then the remaining codes in alphabetical order. Edit common lets you choose your own: click a region to add or drop it, use the arrow to move it earlier, Reset to go back to counting nodes, Done to finish. Common regions only decide what the row shows, not the range. Desktop only for now.
 
 ### Routing by app
 

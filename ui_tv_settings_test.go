@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -349,4 +351,124 @@ func TestTVChoiceList(t *testing.T) {
 		t.Errorf("after back the focus is on %q, want the choice", got)
 	}
 	noUntracked(t, tt)
+}
+
+// Drive the actual row and updater together. Only the release lookup, transfer
+// and Android permission/installer activities are replaced by local fixtures.
+func TestTVUpdateRemote(t *testing.T) {
+	u, tt := tvSetFixture(t)
+	a := &App{}
+	u.app = a
+	a.upd.can = true
+	changed := make(chan struct{}, 32)
+	a.upd.notify = func() { changed <- struct{}{} }
+	before, blocked := osUpdate.check, updateBlocked
+	t.Cleanup(func() { osUpdate.check, updateBlocked = before, blocked })
+	updateBlocked = func() string { return "" }
+	transfer := make(chan error, 1)
+	attempts := 0
+	osUpdate.check = func(context.Context) (*foundUpdate, error) {
+		return &foundUpdate{Version: "0.4.14", install: func(ctx context.Context, progress func(int64, int64)) error {
+			progress(42, 100)
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case err := <-transfer:
+				return err
+			}
+		}, confirmAPK: func() error {
+			attempts++
+			if attempts == 1 {
+				return errors.New("允许安装后，请再次按安装")
+			}
+			return nil
+		}}, nil
+	}
+	syncView := func() {
+		u.editSnap(func(s *Snapshot) {
+			s.Version = "0.4.13"
+			s.Settings.Nearby.Name = "Living Room TV"
+			s.UpdateInfo = a.updateInfo()
+			s.Update = a.updateView()
+		})
+		tvSettle(tt)
+	}
+	syncView()
+	for i := 0; i < 30 && tvFocused(tt) != "软件更新 · 检查更新"; i++ {
+		tvPress(tt, ui.KeyDown)
+	}
+	assert := func(action, detail, name string) {
+		t.Helper()
+		if got := tvFocused(tt); got != "软件更新 · "+action || !tt.HasText(detail) {
+			t.Fatalf("%s: focus %q, texts %q", name, got, tt.Texts())
+		}
+		shot(t, tt, "tv-update-"+name)
+	}
+	wait := func(status string, matches func(*UpdateView) bool) {
+		t.Helper()
+		timeout := time.NewTimer(3 * time.Second)
+		defer timeout.Stop()
+		for {
+			select {
+			case <-changed:
+				if up := a.updateView(); up != nil && up.Status == status && matches(up) {
+					syncView()
+					return
+				}
+			case <-timeout.C:
+				t.Fatalf("wanted %s; got %+v", status, a.updateView())
+			}
+		}
+	}
+	anyView := func(*UpdateView) bool { return true }
+	ok := func() { tvPress(tt, ui.KeyEnter) }
+	assert("检查更新", "0.4.13", "check")
+	ok()
+	wait(updateAvailable, anyView)
+	available := "新版本 0.4.14"
+	if pkg := updatePackage(a.updateView()); pkg != "" {
+		available += " · " + pkg
+	}
+	assert("去下载", available, "available")
+	ok()
+	wait(updateDownloading, func(v *UpdateView) bool { return v.Percent == 42 })
+	assert("取消", "下载 42%", "downloading")
+	ok()
+	wait(updateAvailable, anyView)
+	assert("去下载", available, "cancelled")
+	transfer <- errors.New("连接中断")
+	ok()
+	wait(updateFailed, anyView)
+	assert("重试", "升级失败 · 连接中断", "failed")
+	transfer <- nil
+	ok()
+	wait(updateAPKReady, anyView)
+	assert("安装", "0.4.14 已下载", "ready")
+	ok()
+	wait(updateAPKReady, func(v *UpdateView) bool { return v.Error != "" })
+	assert("安装", "允许安装后，请再次按安装", "permission")
+	ok()
+	wait(updateAPKReady, func(v *UpdateView) bool { return v.Error == "" })
+	assert("安装", "0.4.14 已下载", "installer-return")
+	// Back from the installer: OK alone, with no arrow first, opens it again.
+	ok()
+	wait(updateAPKReady, anyView)
+	assert("安装", "0.4.14 已下载", "installer-again")
+	if attempts != 3 {
+		t.Fatalf("the installer was asked for %d times, want 3", attempts)
+	}
+}
+
+func TestTVAllSettingsCanInstallDownloadedAPK(t *testing.T) {
+	u, tt := tvSetFixture(t)
+	u.editSnap(func(s *Snapshot) {
+		s.UpdateInfo.Can = true
+		s.Update = &UpdateView{Version: "0.5.4", Status: updateAPKReady}
+	})
+	u.tvs().full.Set("settings")
+	u.tvs().setSec.Set("about")
+	tvSettle(tt)
+	if _, ok := tt.Find("软件更新 · 安装"); !ok {
+		t.Fatal("About has no install action for the downloaded APK")
+	}
 }
