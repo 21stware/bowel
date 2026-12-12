@@ -4,9 +4,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/oboo/moho/internal/core"
+	"github.com/oboo/moho/internal/routes"
 )
 
 func TestAppsInDirectoryFindsExecutablesRecursively(t *testing.T) {
@@ -39,8 +41,12 @@ func TestExternalControllerUsesConfiguredAddress(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.SetExternalController("127.0.0.1:9090", "secret")
-	fields := m.ControllerFields()
-	if fields["external-controller"] != "127.0.0.1:9090" || fields["secret"] != "secret" {
-		t.Fatalf("controller fields = %#v", fields)
+	cfg, err := core.BuildConfig(core.Input{Routes: routes.Template(), Mode: "rule", Controller: m.ControllerFields(),
+		Options: core.Options{ExtController: "127.0.0.1:9090", ExtSecret: "secret"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := string(cfg); !strings.Contains(s, "external-controller: 127.0.0.1:9090") || !strings.Contains(s, "secret: secret") {
+		t.Fatalf("config lacks the dashboards' controller:\n%s", s)
 	}
 }

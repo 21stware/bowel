@@ -27,6 +27,38 @@ func coreBin(t *testing.T) string {
 	return p
 }
 
+func TestWindowsControllerUsesPipe(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "core")
+	m, err := newManager("/nonexistent/mihomo", dir, "windows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fields := m.ControllerFields()
+	pipe, ok := fields["external-controller-pipe"].(string)
+	if !ok || pipe == "" {
+		t.Fatalf("windows controller fields = %#v", fields)
+	}
+	if !strings.HasPrefix(pipe, `\\.\pipe\bowel-`) {
+		t.Fatalf("windows controller pipe = %q", pipe)
+	}
+	if fields["external-controller"] != "" || fields["secret"] != "" || m.TCPAddr() != "" {
+		t.Fatalf("windows controller unexpectedly uses TCP: %#v", fields)
+	}
+	if _, unix := controllerSocket(dir, "windows"); unix {
+		t.Fatal("windows controller unexpectedly uses unix socket")
+	}
+	cfg, err := BuildConfig(Input{Routes: routes.Template(), Mode: "rule", Controller: fields, Options: Options{ExtController: "127.0.0.1:9090", ExtSecret: "secret"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(cfg)
+	for _, want := range []string{"external-controller-pipe:", `\\.\pipe\bowel-`, "external-controller: 127.0.0.1:9090", "secret: secret"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("generated Windows config lacks %q:\n%s", want, text)
+		}
+	}
+}
+
 // geo copies the bundled geo data into dir, as the app does.
 func geo(t *testing.T, dir string) {
 	src, _ := filepath.Abs(filepath.Join("..", "..", "resources", "geo"))
