@@ -34,7 +34,8 @@ type Settings struct {
 	// Skin is the interface's look as a whole: its paper and ink, faces,
 	// corners and texture (Skins). "" is the first, paper.
 	Skin string `json:"skin"`
-	// LargeText enlarges desktop text to 125% on this machine.
+	// LargeText enlarges this machine's text: to 125% on a desktop, to 大字
+	// on a TV.
 	LargeText bool `json:"largeText"`
 	// SkinStill holds what moves in a skin still: falling snow, lights
 	// that twinkle, a cursor that blinks. Moving, a skin paints the window

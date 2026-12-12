@@ -11,7 +11,8 @@ import (
 // TestTVLook: 外观 in the TV's settings, by remote: down into the skins
 // lands on the one worn, right and OK wear the next, with its theme color;
 // down to light and dark lands on the one set, and OK sets another; down
-// to the theme colors lands on the one set.
+// to the text size lands on the one set, and down again on the theme
+// colors.
 func TestTVLook(t *testing.T) {
 	asTV(t)
 	tvRemote.Store(true)
@@ -65,8 +66,11 @@ func TestTVLook(t *testing.T) {
 	if a := u.shownSettings().Appearance; a != "dark" {
 		t.Fatalf("OK on 深色 set %q", a)
 	}
+	if got := tvWalk(tt, ui.KeyDown)[0]; got != "标准" {
+		t.Fatalf("down to the text size landed on %q, want the one set, 标准", got)
+	}
 	got = tvWalk(tt, ui.KeyDown)[0]
-	if got == "" || got == "深色" {
+	if got == "" || got == "标准" {
 		t.Fatalf("down to the theme colors: on %q", got)
 	}
 	shot(t, tt, "tvl-accents")
@@ -76,6 +80,10 @@ func TestTVLook(t *testing.T) {
 	tvSettle(tt)
 	if u.shownSettings().Accent == before {
 		t.Fatalf("OK on a theme color left it %q", before)
+	}
+	// The window is made anew in it, and scrolled to where the focus is.
+	if name, r := tvFocusedBox(tt); r.H == 0 || r.Y+r.H > 540 {
+		t.Errorf("the theme color picked, %q, is off the screen: %v", name, r)
 	}
 	shot(t, tt, "tvl-accent-picked")
 	noUntracked(t, tt)

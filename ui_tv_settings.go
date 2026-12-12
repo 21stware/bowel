@@ -105,7 +105,7 @@ func (u *UI) tvSettingsSection(p *pal, sec settingsSection) {
 				ui.Text("‹").Style(style.FontSize(24), style.FontWeight(300), tvInk(p, p.ink2))
 				p.word(i18n.T("全部设置", "All settings")).Style(style.FontSize(tvSmall+1), style.FontWeight(600), tvInk(p, p.ink2), style.NoWrap(true))
 			})
-			disp(ui.Text(sec.name()), p).Style(style.FontSize(30), style.FontWeight(800), tvInk(p, p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+			disp(ui.Text(sec.name()), p).Style(style.FontSize(tvHead), style.FontWeight(800), tvInk(p, p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 			ui.Show(func() bool { return u.pending("settings") }, func() {
 				shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(tvSmall), style.FontWeight(500), tvInk(p, p.mute)), true, p)
 			})
@@ -121,7 +121,7 @@ func (u *UI) tvSettingsSection(p *pal, sec settingsSection) {
 // at the right, where the remote's focus lands.
 func tvOptRow(p *pal, title, desc string, control func()) {
 	sc := optTVScale
-	ui.Row().Style(style.Gap(sc.gap), style.Padding(sc.padY, 22), style.MinHeight(sc.rowH), style.Margin(0, 0, 10, 0), style.Radius(p.r(tvCardR)), style.Background(p.card), style.Align(style.Center)).Children(func() {
+	ui.Row().Style(style.Gap(sc.gap), style.Padding(sc.padY, 22), style.MinHeight(sc.rowH), style.Margin(0, 0, 6+tvAir, 0), style.Radius(p.r(tvCardR)), style.Background(p.card), style.Align(style.Center)).Children(func() {
 		optLabel(p, title, desc).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		ui.Row().Style(style.NoShrink(true), style.Gap(10), style.Align(style.Center), style.MaxWidth(style.Percent(60))).Children(control)
 	})
@@ -130,7 +130,7 @@ func tvOptRow(p *pal, title, desc string, control func()) {
 // tvOptWide is optWide on a TV: a card, its words over its control.
 func tvOptWide(p *pal, title, desc string, control func()) {
 	sc := optTVScale
-	ui.Column().Style(style.Gap(10), style.Padding(sc.padY+2, 22), style.Margin(0, 0, 10, 0), style.Radius(p.r(tvCardR)), style.Background(p.card)).Children(func() {
+	ui.Column().Style(style.Gap(10), style.Padding(sc.padY+2, 22), style.Margin(0, 0, 6+tvAir, 0), style.Radius(p.r(tvCardR)), style.Background(p.card)).Children(func() {
 		optLabel(p, title, desc)
 		ui.Row().Children(control)
 	})
@@ -179,7 +179,7 @@ func (u *UI) tvChoicePanel(p *pal) {
 			if ch == nil {
 				return
 			}
-			disp(ui.Text(ch.title), p).Style(style.FontSize(30), style.FontWeight(800), tvInk(p, p.ink), style.NoShrink(true))
+			disp(ui.Text(ch.title), p).Style(style.FontSize(tvHead), style.FontWeight(800), tvInk(p, p.ink), style.NoShrink(true))
 			ui.Text(i18n.T("按确认键选择，按返回键关闭", "OK picks, back closes")).Style(style.FontSize(tvSmall), tvInk(p, p.mute), style.Margin(2, 0, 14, 0), style.NoShrink(true))
 			ui.ScrollView().Key("tv-choice-list").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Margin(0, -12), style.Padding(0, 12)).Children(func() {
 				for i, l := range ch.labels {
@@ -288,7 +288,7 @@ func (u *UI) tvEditPanel(p *pal) {
 				return
 			}
 			ui.Column().Style(style.Grow(1), style.Gap(14)).Children(func() {
-				disp(ui.Text(e.title), p).Style(style.FontSize(30), style.FontWeight(800), tvInk(p, p.ink), style.NoShrink(true))
+				disp(ui.Text(e.title), p).Style(style.FontSize(tvHead), style.FontWeight(800), tvInk(p, p.ink), style.NoShrink(true))
 				ui.Text(i18n.T("按确认键输入，按返回键关闭；改动在离开输入框时保存", "OK to type, back to close; a change is kept as you leave the field")).
 					Style(style.FontSize(tvSmall), style.LineHeight(1.4), tvInk(p, p.mute), style.NoShrink(true))
 				ui.Row().Key("tv-edit-field").Style(style.Margin(8, 0, 0, 0)).Children(func() {

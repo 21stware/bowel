@@ -16,7 +16,7 @@ import (
 // tvRow is a row of a TV page's list that the remote lands on: large,
 // rounded, filled; OK presses it.
 func (u *UI) tvRow(key string, p *pal, label string) ui.Element {
-	b := ui.ButtonBase().Key(key).Style(s.Direction(s.Horizontal), s.MinHeight(64), s.Padding(10, 22), s.Gap(16), s.Radius(p.r(tvCardR)), s.Align(s.Center), s.Margin(0, 0, 10, 0), s.Background(p.card)).Label(label)
+	b := ui.ButtonBase().Key(key).Style(s.Direction(s.Horizontal), s.MinHeight(64), s.Padding(tvPadY, 22), s.Gap(16), s.Radius(p.r(tvCardR)), s.Align(s.Center), s.Margin(0, 0, 6+tvAir, 0), s.Background(p.card)).Label(label)
 	u.tvRefocus(b, key)
 	return tvFocusRoom(b, p)
 }
@@ -68,7 +68,7 @@ func (u *UI) tvActivity(p *pal) {
 				}
 				cell.Children(func() {
 					ui.Text(n.label).Style(s.FontSize(tvSmall), tvInk(p, p.mute), s.NoWrap(true))
-					disp(ui.Text(n.value), p).Style(s.FontSize(32), s.FontWeight(700), s.FontFeatures("tnum"), tvInk(p, col), s.NoWrap(true))
+					disp(ui.Text(n.value), p).Style(s.FontSize(tvNum), s.FontWeight(700), s.FontFeatures("tnum"), tvInk(p, col), s.NoWrap(true))
 				})
 			}
 		})

@@ -312,7 +312,7 @@ type setLook struct {
 // window's update, or from none (look's).
 func (u *UI) setLookIn(theme func() *ui.Theme) setLook {
 	s := u.shownSettings()
-	return setLook{look{s.Skin, s.Accent, s.SkinStill, theme().Dark}, s.Language, !onMobile && s.LargeText}
+	return setLook{look{s.Skin, s.Accent, s.SkinStill, theme().Dark}, s.Language, (!onMobile || tvMode()) && s.LargeText}
 }
 
 func (u *UI) settingsView() {
@@ -321,7 +321,7 @@ func (u *UI) settingsView() {
 	u.settingsKeys()
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
-		settingsTheme(lk.large)
+		settingsTheme(lk.large && !tvMode())
 		p := windowPal(palette())
 		c.Root().Style(style.CaretColor(p.ink))
 		ui.DynamicOn(onPhone, func(phone bool) {
@@ -1126,15 +1126,10 @@ func (u *UI) lookSection(p *pal, s settings.Settings) {
 			u.setOpt(func(s *settings.Settings) { s.Appearance = a })
 		})
 	})
-	if !onMobile && !optTV && !ui.Untrack(onPhone) {
+	if optTV || !onMobile && !ui.Untrack(onPhone) {
 		title := i18n.T("字号", "Text size")
 		optRow(p, title, "", func() {
-			u.optSegment(p, "largeText", title, []string{"100%", "125%"}, func() int {
-				if u.shownSettings().LargeText {
-					return 1
-				}
-				return 0
-			}, func(i int) { u.setOpt(func(s *settings.Settings) { s.LargeText = i == 1 }) })
+			u.optSegment(p, "largeText", title, textSizes(), u.textSize, u.setTextSize)
 		})
 	}
 	optRow(p, i18n.T("主题色", "Theme color"), i18n.T("按钮、开关和选中项的颜色", "The color of buttons, switches and what is selected"), func() {
@@ -1846,8 +1841,8 @@ var (
 	optDesk = optScale{title: 13, desc: 11.5, value: 12.5, head: 11.5, rowH: 52, padY: 11, gap: 18}
 	// optPhone: a finger's rows (phoneRowH), the phone's type scale (ui_phone.go).
 	optPhone = optScale{title: 16, desc: 13, value: 15, head: 13, rowH: phoneRowH, padY: 10, gap: 8}
-	// optTVScale: read across a room (tvBody, tvSmall), rows the remote lands on.
-	optTVScale = optScale{title: tvBody + 1, desc: tvSmall, value: tvSmall + 2, head: tvSmall, rowH: 72, padY: 12, gap: 24}
+	// optTVScale: read across a room, rows the remote lands on (useTVText).
+	optTVScale optScale
 )
 
 // optSc is the scale the settings being made take. The window is made anew

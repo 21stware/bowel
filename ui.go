@@ -602,7 +602,11 @@ func (u *UI) view() {
 	// its words are made once (the tabs, 设置, 分组策略…).
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
-		applyTheme(lk.large)
+		if tvMode() {
+			useTVText(lk.large) // in place of the desktop's scale
+			u.tvKeepFocus()
+		}
+		applyTheme(lk.large && !tvMode())
 		p := tvLook(windowPal(palette())) // a TV's, read from afar (ui_tv_skins.go)
 		// The caret in ink: the accent may be too pale for a line on paper.
 		c.Root().Style(style.CaretColor(p.ink))

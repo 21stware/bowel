@@ -11,9 +11,9 @@ import (
 	"github.com/oboo/moho/internal/settings"
 )
 
-// 外观 on a TV: the skin, light or dark, and the theme color, each by
-// remote, in the TV's own settings rather than only in the desktop's page
-// (全部设置). The same settings as the desktop's general section keeps.
+// 外观 on a TV: the skin, light or dark, the text's size and the theme
+// color, each by remote, in the TV's own settings rather than only in the
+// desktop's page (全部设置). The same settings as the desktop's general section keeps.
 
 // tvLook is the settings' 外观 section. A skin or theme color picked
 // makes the window anew (UI.view), so what they show is read once; light
@@ -24,6 +24,7 @@ func (u *UI) tvLook(p *pal) {
 	tvSection(p, i18n.T("外观", "Appearance"))
 	u.tvSkins(p, cur)
 	u.tvAppearance(p, cur)
+	u.tvWords(p, "tv-text", i18n.T("字号", "Text size"), []string{"tv-text:standard", "tv-text:large"}, textSizes(), u.textSize, u.setTextSize)
 	u.tvAccents(p, s, cur)
 }
 
@@ -108,35 +109,12 @@ func (u *UI) tvAppearance(p *pal, cur *skin) {
 	}
 	names := []string{i18n.T("跟随系统", "System"), i18n.T("浅色", "Light"), i18n.T("深色", "Dark")}
 	sel := func() int { return max(0, slices.Index(settings.Appearances, u.shownSettings().Appearance)) }
-	// Down into the row lands on the one set (the radio group's checked one).
-	ui.Row().Key("tv-looks").Style(style.Gap(10), style.Margin(6, 0, 6, 0), style.Align(style.Center)).Children(func() {
-		ui.Text(i18n.T("深浅色", "Light and dark")).Style(style.FontSize(tvBody), tvInk(p, p.ink2), style.Width(110), style.NoShrink(true), style.Padding(0, 0, 0, 2))
-		ui.Row().Role(ui.RoleRadioGroup).Label(i18n.T("深浅色", "Light and dark")).FocusGroup(ui.Horizontal).Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			for i, a := range settings.Appearances {
-				on := func() bool { return sel() == i }
-				key := "tv-look:" + a
-				b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Height(46), style.Padding(0, 20), style.Radius(23), style.Align(style.Center), style.Justify(style.Center),
-					style.When(on, style.Background(p.card))).
-					Role(ui.RoleRadio).Checked(on).Label(names[i]).OnClick(func() {
-					if !ui.Untrack(on) {
-						u.setOpt(func(s *settings.Settings) { s.Appearance = a })
-					}
-				})
-				u.tvRefocus(b, key)
-				tvFocusRoom(b, p)
-				if p.brackets() {
-					picked(b, p, on)
-				}
-				b.Children(func() {
-					ui.Text(names[i]).Style(style.FontSize(tvBody), style.FontWeight(600), style.NoWrap(true), tvInk(p, func() style.Color {
-						if on() {
-							return p.ink
-						}
-						return p.ink2
-					}))
-				})
-			}
-		})
+	keys := make([]string, len(names))
+	for i, a := range settings.Appearances {
+		keys[i] = "tv-look:" + a
+	}
+	u.tvWords(p, "tv-looks", i18n.T("深浅色", "Light and dark"), keys, names, sel, func(i int) {
+		u.setOpt(func(s *settings.Settings) { s.Appearance = settings.Appearances[i] })
 	})
 }
 

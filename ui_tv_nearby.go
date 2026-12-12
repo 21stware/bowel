@@ -169,7 +169,7 @@ func (u *UI) tvNearbyCode(p *pal) {
 				}
 			})
 			ui.Column().Style(style.Gap(12), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				disp(ui.Text(i18n.T("扫码发给这台电视", "Scan to send to this TV")), p).Style(style.FontSize(30), style.FontWeight(800), tvInk(p, p.ink))
+				disp(ui.Text(i18n.T("扫码发给这台电视", "Scan to send to this TV")), p).Style(style.FontSize(tvHead), style.FontWeight(800), tvInk(p, p.ink))
 				ui.Text(i18n.T("用装了 Bowel 的手机扫码，相机、微信扫一扫都可以。手机的配置会发到这台电视，这里确认后才接收。", "Scan with a phone that has Bowel: the camera or WeChat will do. The phone's configuration comes to this TV, and is taken once you confirm here.")).
 					Style(style.FontSize(tvSmall), style.LineHeight(1.45), tvInk(p, p.mute))
 				if link == "" {
@@ -207,7 +207,7 @@ func (u *UI) tvNearbyAsk(p *pal) {
 		ui.Column().Style(style.Gap(4)).Children(func() {
 			// The address beside the name, which anyone can choose.
 			ui.Row().Style(style.Gap(14), style.Align(style.Baseline)).Children(func() {
-				disp(ui.Text(k.from.Name), p).Style(style.FontSize(30), style.FontWeight(800), tvInk(p, p.ink), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+				disp(ui.Text(k.from.Name), p).Style(style.FontSize(tvHead), style.FontWeight(800), tvInk(p, p.ink), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 				ui.Text(k.from.Addr).Style(style.FontSize(tvSmall), style.FontFeatures("tnum"), tvInk(p, p.mute), style.NoWrap(true), style.NoShrink(true))
 			})
 			sub := i18n.T("想把配置发给你", "wants to send you its configuration")
