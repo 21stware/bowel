@@ -200,7 +200,7 @@ func (u *UI) heroStateLine(p *pal) ui.Element {
 				}
 				lead(w, p.ink2)
 				u.heroGroupMenu(p)
-				if l.mode == "rule" {
+				if l.mode == "rule" && !p.largeText {
 					say(i18n.T("从这里出去", "leaves here"), p.ink2)
 				}
 			}
@@ -346,7 +346,7 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 			if n.ok && p.pick != "" {
 				fit -= 10 // the far padding of the box or block round the name
 			}
-			size, _ := heroSize(n.headline, fit, n.ok, big, small)
+			size, _ := p.heroSize(n.headline, fit, n.ok, big, small)
 			return heroExitLook{n.ok, n.flag, size, n.switching}
 		}, func(l heroExitLook) {
 			el := u.share(exitMatch{"default"}, "exit", func() ui.Element {
@@ -612,7 +612,7 @@ func (u *UI) modeWords(p *pal, room float32) {
 		for ; size > 17; size-- {
 			w := float32(18 * 2)
 			for _, m := range []string{"rule", "global", "direct"} {
-				mw := ui.ShapeText(modeWord(m), style.Of(style.Font(p.font), style.FontSize(size), style.FontWeight(600)), 0).Width
+				mw := ui.ShapeText(modeWord(m), style.Of(style.Font(p.font), style.FontSize(p.measureSize(size)), style.FontWeight(600)), 0).Width
 				w += mw + round(size*.8) + round(size*.28) // its mark
 			}
 			if w <= room {
@@ -741,7 +741,9 @@ func (u *UI) heroNormal(p *pal, box ui.Rect) {
 		})
 		u.heroBoardExit(p, box.W-52, box.H) // 52: its padding
 		// Short, the cell keeps the hint only for what needs doing.
-		ui.Column().Style(style.Margin(10, 0, 0, 0)).Children(func() { u.heroHint(p, box.H > 0 && box.H < 300) })
+		ui.Column().Style(style.Margin(10, 0, 0, 0)).Children(func() {
+			u.heroHint(p, box.H > 0 && box.H < 300 || p.largeText && box.H < 370)
+		})
 	})
 }
 
@@ -800,6 +802,8 @@ func (u *UI) heroBars(p *pal, hh float32) {
 // leaves through it, its delay big with the last tests, and the buttons
 // that change it. room and h are the cell's, made again as they change.
 func (u *UI) heroBoardExit(p *pal, room, h float32) {
+	large := p.largeText
+	narrow := large && room < 400
 	now := u.heroNowOf(p, ui.Untrack(onPhone))
 	// What doesn't fit gives way as the cell gets shorter: the note keeps
 	// to one line, then the exit's IP goes, then the name gets smaller.
@@ -813,6 +817,11 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 	// delay leading; the buttons are the open hero's, a press away.
 	cramped := h > 0 && h < 200
 	top := map[bool]float32{false: 14, true: 8}[tight]
+	if large {
+		top = 4
+		tight = h > 0 && h < 380
+		noNote = h > 0 && h < 315
+	}
 	// Keep the shared-element container stable across font-size / switching
 	// changes so resizing or delay updates do not launch spurious flights.
 	u.share(exitMatch{"default"}, "exit", func() ui.Element {
@@ -823,12 +832,12 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 				if n.ok && p.pick != "" && room > 10 {
 					fit -= 10 // the far padding of the box or block round the name
 				}
-				size, _ := heroSize(n.headline, fit, n.ok, heroBig, heroSmall)
+				size, _ := p.heroSize(n.headline, fit, n.ok, heroBig, heroSmall)
 				if n.ok && h > 0 && h < 340 {
-					size, _ = heroSize(n.headline, fit, n.ok, heroShort, heroLeast)
+					size, _ = p.heroSize(n.headline, fit, n.ok, heroShort, heroLeast)
 				}
 				if cramped && n.ok {
-					size, _ = heroSize(n.headline, fit, n.ok, 28, heroLeast)
+					size, _ = p.heroSize(n.headline, fit, n.ok, 28, heroLeast)
 				}
 				return heroExitLook{n.ok, n.flag, size, n.switching}
 			}, func(l heroExitLook) {
@@ -870,7 +879,7 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 						ui.Text(n.place).Style(style.FontSize(13.5), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
 						locTag(p, n.src)
 						lead := "· "
-						if n.typ != "" {
+						if n.typ != "" && !narrow {
 							lead += n.typ + " · "
 						}
 						ui.RichText(func() {
@@ -968,7 +977,11 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 			switch {
 			case n.ok && n.on:
 				pill(p, i18n.T("换节点", "Change node"), true).OnClick(change)
-				g := pill(p, i18n.T("自动选最快", "Auto-pick fastest"), false)
+				auto := i18n.T("自动选最快", "Auto-pick fastest")
+				if narrow {
+					auto = i18n.T("自动最快", "Fastest")
+				}
+				g := pill(p, auto, false)
 				if n.auto && !p.brackets() {
 					g.Style(style.BorderWidth(1.5), style.BorderColor(p.ink))
 				}

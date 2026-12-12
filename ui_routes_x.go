@@ -767,7 +767,7 @@ func (u *UI) detailTitle(p *pal, rid string, all []routes.Route, group routes.Ro
 	case found:
 		swatch(p.routeColor(rid), 12).Style(style.NoShrink(true))
 		// As wide as the name, so what it covers follows it.
-		face := style.Of(style.FontSize(21), style.FontWeight(700))
+		face := p.face(style.Of(style.FontSize(p.measureSize(21)), style.FontWeight(700)))
 		width := func() float32 {
 			name := st.name.Get()
 			if st.nameOf.Get() != rid {

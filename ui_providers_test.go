@@ -586,10 +586,15 @@ func TestProviderRowTest(t *testing.T) {
 // column has room for and a +N for the rest, which names them all, so a
 // narrow window doesn't put the names past the table (issue 265).
 func TestProviderUsedByFits(t *testing.T) {
-	for _, w := range []int{960, 1600} {
+	for _, tc := range []struct {
+		w     int
+		large bool
+	}{{960, false}, {1600, false}, {960, true}, {1600, true}} {
+		w := tc.w
 		u := providersUIFixture(t)
 		var names []string
 		u.editSnap(func(s *Snapshot) {
+			s.Settings.LargeText = tc.large
 			node := s.Nodes[0]
 			s.Nodes[0].Ping = 777
 			for i := range s.Routes {
@@ -601,9 +606,14 @@ func TestProviderUsedByFits(t *testing.T) {
 		})
 		u.prov.open.Set("a")
 		tt := ui.NewTester(u.view, float32(w), 760)
+		defer tt.Close()
 		tt.Advance(time.Second)
 		tt.Frame()
-		shot(t, tt, fmt.Sprintf("providers-used-by-%v", w))
+		id := fmt.Sprintf("providers-used-by-%v", w)
+		if tc.large {
+			id += "-large"
+		}
+		shot(t, tt, id)
 		ping, ok := tt.Find("777 ms")
 		if !ok {
 			t.Fatalf("%v: no Ping 777 ms: %q", w, tt.Texts())
@@ -626,7 +636,7 @@ func TestProviderUsedByFits(t *testing.T) {
 		switch {
 		case rest == 0 && w == 960:
 			t.Errorf("%v: all %d routes shown, none collapsed", w, len(names))
-		case rest > 0 && w == 1600:
+		case rest > 0 && w == 1600 && !tc.large:
 			t.Errorf("%v: only %d of %d routes shown", w, shown, len(names))
 		case rest > 0 && !ok:
 			t.Errorf("%v: %d routes shown, no +%d: %q", w, shown, rest, tt.Texts())
@@ -639,7 +649,7 @@ func TestProviderUsedByFits(t *testing.T) {
 		// Pointing at the +N names every route that uses the node.
 		tt.MoveTo(ui.Point{X: more.X + more.W/2, Y: more.Y + more.H/2})
 		tt.Advance(2 * time.Second)
-		shot(t, tt, fmt.Sprintf("providers-used-by-%v-tip", w))
+		shot(t, tt, id+"-tip")
 		if all := strings.Join(names, "、"); !tt.HasText(all) {
 			t.Errorf("%v: pointing at +%d doesn't show %q: %q", w, rest, all, tt.Texts())
 		}

@@ -1041,9 +1041,9 @@ func (u *UI) provUsedBy(p *pal, node string) {
 			ui.Dynamic(func() {
 				used := used.Get()
 				shown := fitChips(size.Get().Width, len(used), func(i int) float32 {
-					return 8 + 5 + ui.ShapeText(used[i].Name, s.FontSize(12), 0).Width // the swatch, the gap, the name
+					return 8 + 5 + ui.ShapeText(used[i].Name, p.face(s.FontSize(p.measureSize(12))), 0).Width // the swatch, the gap, the name
 				}, func(n int) float32 {
-					return ui.ShapeText(fmt.Sprintf("+%d", n), s.Of(s.FontSize(11), s.FontWeight(600)), 0).Width + 12 // its padding
+					return ui.ShapeText(fmt.Sprintf("+%d", n), p.face(s.Of(s.FontSize(p.measureSize(11)), s.FontWeight(600))), 0).Width + 12 // its padding
 				})
 				for _, r := range used[:shown] {
 					ui.Row().Key(r.ID).Style(s.Gap(5), s.Align(s.Center), s.NoShrink(true)).Children(func() {

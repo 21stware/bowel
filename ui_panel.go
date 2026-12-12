@@ -78,7 +78,7 @@ func (u *UI) panelView() {
 	c.Root().Style(style.Background(style.Transparent))
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
-		applyTheme(true)
+		applyTheme(lk.large)
 		p := palette()
 		// The flyout's CornerRadius cuts it and its Shadow outlines it: no border here.
 		ui.Column().Style(style.Width(panelWidth), style.Radius(p.r(12)), style.Background(p.paper), style.Padding(0, 0, 6, 0)).Children(func() {

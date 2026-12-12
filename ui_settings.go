@@ -303,7 +303,8 @@ func (u *UI) settingsButton(p *pal) ui.Element {
 // language, which its words are written in as they are made.
 type setLook struct {
 	look
-	lang string
+	lang  string
+	large bool
 }
 
 // setLookIn is the look of the window whose theme is theme, followed. It
@@ -311,7 +312,7 @@ type setLook struct {
 // window's update, or from none (look's).
 func (u *UI) setLookIn(theme func() *ui.Theme) setLook {
 	s := u.shownSettings()
-	return setLook{look{s.Skin, s.Accent, s.SkinStill, theme().Dark}, s.Language}
+	return setLook{look{s.Skin, s.Accent, s.SkinStill, theme().Dark}, s.Language, !onMobile && s.LargeText}
 }
 
 func (u *UI) settingsView() {
@@ -320,9 +321,8 @@ func (u *UI) settingsView() {
 	u.settingsKeys()
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
+		settingsTheme(lk.large)
 		p := windowPal(palette())
-		// Use the current skin's font, as in the main window.
-		settingsTheme(true)
 		c.Root().Style(style.CaretColor(p.ink))
 		ui.DynamicOn(onPhone, func(phone bool) {
 			if phone {
@@ -373,14 +373,14 @@ func (u *UI) settingsKeys() {
 // keyboard focus in the ink, a little out from its edge. The theme's ring
 // is the accent, which a switch that is on is filled with, and there the
 // ring would vanish.
-func settingsTheme(font bool) {
+func settingsTheme(large bool) {
 	k := skinByID(themeSkin)
 	var ts [2]*ui.Theme
 	for i, p := range []*pal{k.pal(false), k.pal(true)} {
 		if p.accentOf != themeAccent {
 			p.setAccent(themeAccent)
 		}
-		t := themeOf(p, font)
+		t := themeOf(p, large)
 		t.Focus, t.FocusRingWidth, t.FocusRingOffset = p.ink.Alpha(.75), 2, 2
 		ts[i] = t
 	}
@@ -1126,6 +1126,17 @@ func (u *UI) lookSection(p *pal, s settings.Settings) {
 			u.setOpt(func(s *settings.Settings) { s.Appearance = a })
 		})
 	})
+	if !onMobile && !optTV && !ui.Untrack(onPhone) {
+		title := i18n.T("字号", "Text size")
+		optRow(p, title, "", func() {
+			u.optSegment(p, "largeText", title, []string{"100%", "125%"}, func() int {
+				if u.shownSettings().LargeText {
+					return 1
+				}
+				return 0
+			}, func(i int) { u.setOpt(func(s *settings.Settings) { s.LargeText = i == 1 }) })
+		})
+	}
 	optRow(p, i18n.T("主题色", "Theme color"), i18n.T("按钮、开关和选中项的颜色", "The color of buttons, switches and what is selected"), func() {
 		gap := float32(4)
 		if ui.Untrack(onPhone) {
