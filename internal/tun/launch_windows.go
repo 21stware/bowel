@@ -16,19 +16,6 @@ import (
 
 var procSetProcessWorkingSetSize = windows.NewLazySystemDLL("kernel32.dll").NewProc("SetProcessWorkingSetSize")
 
-// coreEnv returns os.Environ() with default soft Go GC limits for mihomo
-// when the user's environment does not already specify them.
-func coreEnv() []string {
-	env := os.Environ()
-	if os.Getenv("GOMEMLIMIT") == "" {
-		env = append(env, "GOMEMLIMIT=64MiB")
-	}
-	if os.Getenv("GOGC") == "" {
-		env = append(env, "GOGC=50")
-	}
-	return env
-}
-
 // trimLauncherMemory releases unused Go heap and Win32 working-set pages
 // before the elevated launcher blocks indefinitely waiting on the core.
 func trimLauncherMemory() {
@@ -110,7 +97,7 @@ func Launch(args []string) int {
 	if err != nil {
 		return launchNoApp
 	}
-	core.Env = append(coreEnv(), acl)
+	core.Env = append(mihomo.Env(), acl)
 	if err := core.Start(); err != nil {
 		return launchNoCore
 	}
