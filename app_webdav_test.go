@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/oboo/moho/internal/backup"
+	"github.com/oboo/moho/internal/settings"
 )
 
 func TestValidateWebdavURL(t *testing.T) {
@@ -237,6 +238,19 @@ func TestWebdavBackupKeepsNewest(t *testing.T) {
 				t.Fatalf("tried to delete %v, want the 2 oldest", dav.deletes)
 			}
 		})
+	}
+}
+
+// TestWebdavKeepBackupsBeforeSetup: a limit set from MCP or the CLI before
+// any server is saved is there for the window to show, so saving the server
+// does not reset it.
+func TestWebdavKeepBackupsBeforeSetup(t *testing.T) {
+	a, _ := backupApp(t)
+	if err := a.updateSettings(func(st *settings.Settings) { st.WebDAVKeepBackups = intPtr(5) }); err != nil {
+		t.Fatal(err)
+	}
+	if k := a.webdavConfig().KeepBackups; k == nil || *k != 5 {
+		t.Fatalf("before a server is saved: %v, want 5", k)
 	}
 }
 

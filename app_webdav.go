@@ -69,6 +69,9 @@ func (a *App) webdavPath() string { return filepath.Join(a.dataDir, webdavFile) 
 // file that is there but unreadable is logged and treated as unset.
 func (a *App) webdavConfig() webdavConfig {
 	var c webdavConfig
+	if a.settings != nil {
+		c.KeepBackups = a.settings.Get().WebDAVKeepBackups // also before a server is saved
+	}
 	b, err := os.ReadFile(a.webdavPath())
 	if err != nil {
 		if !os.IsNotExist(err) {
@@ -78,10 +81,7 @@ func (a *App) webdavConfig() webdavConfig {
 	}
 	if err := json.Unmarshal(b, &c); err != nil {
 		log.Println("webdav: parsing config:", err)
-		return webdavConfig{}
-	}
-	if a.settings != nil {
-		c.KeepBackups = a.settings.Get().WebDAVKeepBackups
+		return webdavConfig{KeepBackups: c.KeepBackups}
 	}
 	return c
 }
