@@ -741,9 +741,13 @@ func (u *UI) provMulti(p *pal, key, allWord string, total func() int, open *ui.S
 		provMultiSheet(p, key, sheet, sel, opts)
 		return
 	}
+	w := float32(230)
+	if key == "regions" { // the longest, AE · United Arab Emirates, whole in a monospaced skin
+		w = 300
+	}
 	ui.PopoverBase(b, open, func(panel ui.Element) {
 		panel.Key(key+"-pop").Style(s.Padding(4), s.Radius(p.r(10)), s.Background(p.sheet), s.BorderWidth(1), s.BorderColor(p.hair),
-			s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: s.RGBA(0, 0, 0, .14)}), s.Width(230))
+			s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: s.RGBA(0, 0, 0, .14)}), s.Width(w))
 		ui.ScrollView().Key(key + "-opts").Style(s.MaxHeight(320)).Children(func() {
 			ui.Dynamic(func() {
 				opts, set := opts(), sel.Get()

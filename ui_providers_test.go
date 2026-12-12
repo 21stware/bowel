@@ -285,6 +285,60 @@ func TestProviderRegionLabel(t *testing.T) {
 	}
 }
 
+// TestProviderRegionNameWhole: at the window's smallest, the open region
+// filter shows the longest name whole beside its code and a count of
+// three digits, in every skin's own face: not AE · United Arab Emi….
+func TestProviderRegionNameWhole(t *testing.T) {
+	defer i18n.Set("zh")
+	i18n.Set("en")
+	const word, count = "AE · United Arab Emirates", "120"
+	for _, id := range []string{"paper", "blueprint", "phosphor", "machine"} {
+		u, dark := skinned(providersUIFixture(t), id)
+		u.editSnap(func(s *Snapshot) {
+			for i := range s.Nodes {
+				if s.Nodes[i].Display != "香港 03 IPLC" {
+					continue
+				}
+				n := s.Nodes[i]
+				n.Where = Located{Place: &Place{Country: "AE", City: "迪拜", Flag: "🇦🇪"}, Source: "probe"}
+				s.Nodes[i] = n
+				for k := range 119 {
+					n.Name = fmt.Sprintf("ae-%d", k)
+					s.Nodes = append(s.Nodes, n)
+				}
+				break
+			}
+		})
+		p := palOf(id, dark)
+		tt := ui.NewTesterWith(u.view, 960, 660, ui.TesterOptions{Dark: dark})
+		tt.Advance(2 * time.Second)
+		if err := tt.Click("All regions"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+		shot(t, tt, "providers-regions-en-"+id)
+		row, ok := tt.Find(word) // the option, named by its text
+		n, ok2 := tt.Find(count)
+		if !ok || !ok2 {
+			t.Fatalf("%s: no %s with %s among %q", id, word, count, tt.Texts())
+		}
+		// The name has what the padding, the box, the flag and the gaps
+		// after each leave before the count.
+		got := n.X - 9 - (row.X + 8 + 14 + 9 + 14 + 9)
+		face := style.Of(style.FontSize(12.5))
+		if p.font != "" {
+			face = style.Of(style.FontSize(12.5), style.Font(p.font))
+		}
+		if need := ui.ShapeText(word, face, 0).Width; got < need-0.5 {
+			t.Errorf("%s: %s is %.1f wide, it needs %.1f: cut short", id, word, got, need)
+		}
+		if row.X < 0 || row.X+row.W > 960 {
+			t.Errorf("%s: the filter runs off the window: %v", id, row)
+		}
+		tt.Close()
+	}
+}
+
 func TestProviderTable(t *testing.T) {
 	u := providersUIFixture(t)
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
