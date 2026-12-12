@@ -568,6 +568,7 @@ type provListRow struct {
 	it   provTableItem
 	msg  string
 	more int
+	cols phoneNodeCols // a phone's
 }
 
 // provListRows are the list's rows for pv: rows nodes, shown of them
@@ -994,22 +995,29 @@ func (u *UI) provNodeRow(p *pal, r provNode, group string) {
 	})
 }
 
-// provHistory is a node's last tests as bars, the latest on the right:
-// taller is faster, a failure a full bar in the signal color.
-func provHistory(p *pal, hist []int) {
-	hist = hist[max(0, len(hist)-12):]
-	f, top := 0, 1
+// provHistWord says how many of hist, a node's last tests, failed.
+func provHistWord(hist []int) string {
+	f := 0
 	for _, d := range hist {
 		if d <= 0 {
 			f++
 		}
+	}
+	if f == 0 {
+		return i18n.T("最近 12 次：都成功", "Last 12: all fine")
+	}
+	return fmt.Sprintf(i18n.T("最近 12 次：失败 %d 次", "Last 12: %d failed"), f)
+}
+
+// provHistory is a node's last tests as bars, the latest on the right:
+// taller is faster, a failure a full bar in the signal color.
+func provHistory(p *pal, hist []int) {
+	hist = hist[max(0, len(hist)-12):]
+	top := 1
+	for _, d := range hist {
 		top = max(top, d)
 	}
-	tip := i18n.T("最近 12 次：都成功", "Last 12: all fine")
-	if f > 0 {
-		tip = fmt.Sprintf(i18n.T("最近 12 次：失败 %d 次", "Last 12: %d failed"), f)
-	}
-	ui.Row().Style(s.Height(14), s.Gap(2), s.Align(s.End)).Tooltip(tip).Children(func() {
+	ui.Row().Style(s.Height(14), s.Gap(2), s.Align(s.End)).Tooltip(provHistWord(hist)).Children(func() {
 		for i := range 12 - len(hist) {
 			ui.Box().Key(-1-i).Style(s.Width(4), s.Height(2), s.Radius(1), s.Background(p.hair2))
 		}
