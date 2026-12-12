@@ -1872,11 +1872,15 @@ func (u *UI) goneNodes(q routes.Policy) []string {
 // leaves them the sheet: only the sheet's own header stays.
 func (u *UI) nodePicker(p *pal, rid string, w float32, lead func(), seePage string) {
 	h := &u.home
-	ui.DynamicOn(func() bool { return u.snap.Get().Imported != nil }, func(imported bool) {
-		if imported {
+	// Made again as the window crosses a phone's width: there a row is laid
+	// out for the narrow sheet (pickNode).
+	type made struct{ imported, phone bool }
+	ui.DynamicOn(func() made { return made{u.snap.Get().Imported != nil, onPhone()} }, func(k made) {
+		if k.imported {
 			u.groupPicker(p, u.snap.Peek().route(rid))
 			return
 		}
+		phone := k.phone
 		u.targetsDialog(p, rid)
 		u.bandwidthDialog(p, rid)
 		list := ui.NewMemoFunc(func() pickList { return u.pickList(rid) }, func(a, b pickList) bool { return reflect.DeepEqual(a, b) })
@@ -1890,13 +1894,13 @@ func (u *UI) nodePicker(p *pal, rid string, w float32, lead func(), seePage stri
 			case "head":
 				ui.Column().Key("\x00head").Children(func() { u.pickHead(p, rid, lead, list, seePage) })
 			case "cols":
-				u.pickCols(p, it)
+				u.pickCols(p, it, phone)
 			case "empty":
 				ui.Text(i18n.T("没有符合条件的节点", "No nodes match")).Key("\x00empty").Style(style.FontSize(12.5), style.TextColor(p.mute), style.Padding(30, paneX))
 			case "heading":
 				ui.Text(it.text).Key(it.text).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.mute), style.Padding(12, nodeRowX, 6, nodeRowX))
 			default:
-				u.pickNode(p, rid, it, seePage)
+				u.pickNode(p, rid, it, seePage, phone)
 			}
 		}).Header(func(it pickRow) bool { return it.kind == "cols" })
 		// Under the pointer, the nodes hold their order (pickList).
@@ -2206,8 +2210,9 @@ func (u *UI) pickNotes(p *pal, rid string) {
 // pickCols is the columns' names, over the columns at the rows' end. A
 // column's name orders the nodes by it when clicked; the one they are
 // ordered by is in ink, with an arrow: up for a name, A to Z, down for a
-// delay, fastest first.
-func (u *UI) pickCols(p *pal, it pickRow) {
+// delay, fastest first. On a phone Ping is no column: each row says it,
+// named, under the node's name (pickNode).
+func (u *UI) pickCols(p *pal, it pickRow, phone bool) {
 	h := &u.home
 	// The head's background, the detail's sheet, hides the rows it pins over.
 	tableHeadRule(ui.Row().Key("\x00cols").Style(style.Gap(nodeGap), style.Padding(7, nodeRowX, 5, nodeRowX), style.Align(style.Center), style.Background(p.sheet)), p).Children(func() {
@@ -2224,7 +2229,9 @@ func (u *UI) pickCols(p *pal, it pickRow) {
 		columnHead("name", i18n.T("名称", "Name"), i18n.T("按节点名称", "By the node's name"), true)
 		columnHead("source", i18n.T("来源顺序", "Source order"), i18n.T("按来源顺序", "By source order"), true)
 		ui.Spacer()
-		columnHead("ping", "Ping", i18n.T("从这台电脑 ping 节点服务器的耗时，不经过节点；服务器不回应时显示 —", "Time for the node's server to answer a ping from this computer, not going through the node. — if it doesn't answer"), false)
+		if !phone {
+			columnHead("ping", "Ping", i18n.T("从这台电脑 ping 节点服务器的耗时，不经过节点；服务器不回应时显示 —", "Time for the node's server to answer a ping from this computer, not going through the node. — if it doesn't answer"), false)
+		}
 		main := it.mainName
 		if main == "" {
 			main = "URL"
@@ -2235,13 +2242,17 @@ func (u *UI) pickCols(p *pal, it pickRow) {
 		}
 		ui.Box().Style(style.Width(nodeMarkW), style.NoShrink(true))
 		if it.byOrder {
-			ui.Box().Style(style.Width(nodeActW), style.NoShrink(true))
+			ui.Box().Style(style.Width(nodeActWOn(phone)), style.NoShrink(true))
 		}
 	})
 }
 
-// pickNode is a node's row in the node picker.
-func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string) {
+// pickNode is a node's row in the node picker. On a phone (TG #1217) the
+// desktop's columns at its end, all fixed wide, left the name a few
+// letters: Ping moves under the name, named direct, and the recent tests
+// to a line of their own, so only the delay, the mark and 顺序备用's
+// buttons stand beside the name.
+func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool) {
 	n := it.n
 	if !it.gone {
 		u.seeOn(seePage, n.Name, it.url)
@@ -2271,6 +2282,16 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string) {
 		// technology, which a button's insides don't: a group, not a button.
 		row.Role(ui.RoleGroup)
 		dropMark = u.sortsOrder(p, row, rid, n.Name, it.order)
+	}
+	// The recent tests, as dots: under Ping on a computer, a line of
+	// their own under the name on a phone, where they are wider than the
+	// delay's column.
+	dots := func() {
+		if it.testing {
+			ui.Box().Style(style.Width(36), style.Height(5), style.Radius(p.r(2.5)), style.Background(sub.Alpha(.2)))
+		} else {
+			stabilityDots(p, n.History)
+		}
 	}
 	row.Children(func() {
 		if it.on {
@@ -2314,22 +2335,32 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string) {
 					locTag(p, n.Where.Source)
 				}
 				ui.Text(it.more).Style(style.FontSize(11), style.TextColor(sub), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+				if phone {
+					ui.Text(i18n.T("直连 Ping", "Direct ping")).Style(style.FontSize(11), style.TextColor(sub), style.NoWrap(true), style.NoShrink(true))
+					ui.Text(fmtMs(n.Ping, n.Ping > 0)).Style(style.FontSize(11), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true), style.TextColor(delayColor(p, n.Ping, n.Ping > 0)))
+				}
 			})
-		})
-		// Ping, with the recent tests as dots under it: one column, not
-		// two, so the name keeps the room.
-		ui.Column().Style(style.Width(nodeColW), style.NoShrink(true), style.Gap(4), style.Align(style.End)).Children(func() {
-			ui.Text(fmtMs(n.Ping, n.Ping > 0)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Ping, n.Ping > 0)))
-			if it.testing {
-				ui.Box().Style(style.Width(36), style.Height(5), style.Radius(p.r(2.5)), style.Background(sub.Alpha(.2)))
-			} else {
-				stabilityDots(p, n.History)
+			if phone && !it.gone {
+				ui.Row().Style(style.Padding(2, 0, 0, 0)).Children(dots)
 			}
 		})
-		if p.timedOut(n.Delay, n.Tested) {
-			ui.Row().Style(style.Width(nodeColW), style.NoShrink(true), style.Justify(style.End), style.Align(style.Center)).Children(func() { failTag(p, fmtDelay(n), 11) })
+		delay := func() {
+			if p.timedOut(n.Delay, n.Tested) {
+				ui.Row().Style(style.Width(nodeColW), style.NoShrink(true), style.Justify(style.End), style.Align(style.Center)).Children(func() { failTag(p, fmtDelay(n), 11) })
+			} else {
+				ui.Text(fmtDelay(n)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoShrink(true), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Delay, n.Tested)))
+			}
+		}
+		if phone {
+			delay()
 		} else {
-			ui.Text(fmtDelay(n)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoShrink(true), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Delay, n.Tested)))
+			// Ping, with the recent tests as dots under it: one column, not
+			// two, so the name keeps the room.
+			ui.Column().Style(style.Width(nodeColW), style.NoShrink(true), style.Gap(4), style.Align(style.End)).Children(func() {
+				ui.Text(fmtMs(n.Ping, n.Ping > 0)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Ping, n.Ping > 0)))
+				dots()
+			})
+			delay()
 		}
 		if it.downloads {
 			downloadCell(p, n.Download, it.downloading)
@@ -2347,7 +2378,7 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string) {
 		if !it.byOrder {
 			return
 		}
-		ui.Row().Style(style.Width(nodeActW), style.NoShrink(true), style.Gap(nodeActGap), style.Justify(style.End), style.Align(style.Center)).Children(func() {
+		ui.Row().Style(style.Width(nodeActWOn(phone)), style.NoShrink(true), style.Gap(nodeActGapOn(phone)), style.Justify(style.End), style.Align(style.Center)).Children(func() {
 			if it.adding {
 				// ＋ stands where the rows above have ×, as wide as that button.
 				ui.Row().Style(style.Width(32), style.Height(20), style.NoShrink(true), style.Margin(0, -6, 0, 0), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
@@ -2397,6 +2428,17 @@ const (
 	nodeActGap = 10
 	nodeActW   = 3*26 + 2*nodeActGap
 )
+
+// nodeActGapOn and nodeActWOn are nodeActGap and nodeActW on a phone or
+// not: there the buttons stand closer, for the name.
+func nodeActGapOn(phone bool) float32 {
+	if phone {
+		return 2
+	}
+	return nodeActGap
+}
+
+func nodeActWOn(phone bool) float32 { return 3*26 + 2*nodeActGapOn(phone) }
 
 // siteStrip shows how long the route's other test sites take through the
 // node it uses, and opens the dialog that changes them.
