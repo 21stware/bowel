@@ -1872,15 +1872,12 @@ func (u *UI) goneNodes(q routes.Policy) []string {
 // leaves them the sheet: only the sheet's own header stays.
 func (u *UI) nodePicker(p *pal, rid string, w float32, lead func(), seePage string) {
 	h := &u.home
-	// Made again as the window crosses a phone's width: there a row is laid
-	// out for the narrow sheet (pickNode).
-	type made struct{ imported, phone bool }
-	ui.DynamicOn(func() made { return made{u.snap.Get().Imported != nil, onPhone()} }, func(k made) {
-		if k.imported {
+	phone := u.shell == "phone"
+	ui.DynamicOn(func() bool { return u.snap.Get().Imported != nil }, func(imported bool) {
+		if imported {
 			u.groupPicker(p, u.snap.Peek().route(rid))
 			return
 		}
-		phone := k.phone
 		u.targetsDialog(p, rid)
 		u.bandwidthDialog(p, rid)
 		list := ui.NewMemoFunc(func() pickList { return u.pickList(rid) }, func(a, b pickList) bool { return reflect.DeepEqual(a, b) })
@@ -2218,40 +2215,42 @@ func (u *UI) pickCols(p *pal, it pickRow, phone bool) {
 	tableHeadRule(ui.Row().Key("\x00cols").Style(style.Gap(nodeGap), style.Padding(7, nodeRowX, 5, nodeRowX), style.Align(style.Center), style.Background(p.sheet)), p).Children(func() {
 		columnHead := func(key, s, tip string, start bool) {
 			b := tableSortHead(p, "sort"+key, s, it.sortBy == key, start, start, !start, func() { h.setNodeSort(key) }).Style(style.NoShrink(true))
-			if !start {
+			if phone {
+				b.Style(style.Shrink(1))
+			} else if !start {
 				b.Style(style.Width(nodeColW))
 			}
 			b.Tooltip(tip + i18n.T("。点击按它排序", ". Click to sort by it"))
 		}
-		if it.byOrder {
+		if it.byOrder && !phone {
 			ui.Box().Style(style.Width(14), style.NoShrink(true))
 		}
 		columnHead("name", i18n.T("名称", "Name"), i18n.T("按节点名称", "By the node's name"), true)
 		columnHead("source", i18n.T("来源顺序", "Source order"), i18n.T("按来源顺序", "By source order"), true)
 		ui.Spacer()
-		if !phone {
-			columnHead("ping", "Ping", i18n.T("从这台电脑 ping 节点服务器的耗时，不经过节点；服务器不回应时显示 —", "Time for the node's server to answer a ping from this computer, not going through the node. — if it doesn't answer"), false)
-		}
+		columnHead("ping", "Ping", i18n.T("从这台电脑 ping 节点服务器的耗时，不经过节点；服务器不回应时显示 —", "Time for the node's server to answer a ping from this computer, not going through the node. — if it doesn't answer"), false)
 		main := it.mainName
-		if main == "" {
+		if phone {
+			main = i18n.T("经节点", "Via node")
+		} else if main == "" {
 			main = "URL"
 		}
 		columnHead("", main, fmt.Sprintf(i18n.T("经节点请求 %s 的耗时，自动选择也按它", "Time to request %s through the node, which Auto also goes by"), it.url), false)
 		if it.downloads {
 			columnHead("down", i18n.T("下载", "Down"), i18n.T("经节点下载测速文件的速度，点「测下载」时才测", "How fast the test file came down through the node, tested when you click Downloads"), false)
 		}
+		if phone {
+			return
+		}
 		ui.Box().Style(style.Width(nodeMarkW), style.NoShrink(true))
 		if it.byOrder {
-			ui.Box().Style(style.Width(nodeActWOn(phone)), style.NoShrink(true))
+			ui.Box().Style(style.Width(nodeActW), style.NoShrink(true))
 		}
 	})
 }
 
-// pickNode is a node's row in the node picker. On a phone (TG #1217) the
-// desktop's columns at its end, all fixed wide, left the name a few
-// letters: Ping moves under the name, named direct, and the recent tests
-// to a line of their own, so only the delay, the mark and 顺序备用's
-// buttons stand beside the name.
+// On phones only the delay, selection mark and order controls take width
+// from the name. Ping, download speed and history wrap underneath.
 func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool) {
 	n := it.n
 	if !it.gone {
@@ -2283,9 +2282,6 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 		row.Role(ui.RoleGroup)
 		dropMark = u.sortsOrder(p, row, rid, n.Name, it.order)
 	}
-	// The recent tests, as dots: under Ping on a computer, a line of
-	// their own under the name on a phone, where they are wider than the
-	// delay's column.
 	dots := func() {
 		if it.testing {
 			ui.Box().Style(style.Width(36), style.Height(5), style.Radius(p.r(2.5)), style.Background(sub.Alpha(.2)))
@@ -2335,34 +2331,34 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 					locTag(p, n.Where.Source)
 				}
 				ui.Text(it.more).Style(style.FontSize(11), style.TextColor(sub), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
-				if phone {
-					ui.Text(i18n.T("直连 Ping", "Direct ping")).Style(style.FontSize(11), style.TextColor(sub), style.NoWrap(true), style.NoShrink(true))
-					ui.Text(fmtMs(n.Ping, n.Ping > 0)).Style(style.FontSize(11), style.FontFeatures("tnum"), style.NoWrap(true), style.NoShrink(true), style.TextColor(delayColor(p, n.Ping, n.Ping > 0)))
-				}
 			})
 			if phone && !it.gone {
-				ui.Row().Style(style.Padding(2, 0, 0, 0)).Children(dots)
+				ui.Row().Style(style.Wrap(true), style.Gap(space2), style.Align(style.Center)).Children(func() {
+					ui.Row().Style(style.Gap(space1), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+						ui.Text(i18n.T("直连 Ping", "Direct ping")).Style(style.FontSize(11), style.TextColor(sub), style.NoWrap(true))
+						cellNum(fmtMs(n.Ping, n.Ping > 0), 11, delayColor(p, n.Ping, n.Ping > 0))
+					})
+					if it.downloads {
+						downloadCell(p, n.Download, it.downloading)
+					}
+					dots()
+				})
 			}
 		})
-		delay := func() {
-			if p.timedOut(n.Delay, n.Tested) {
-				ui.Row().Style(style.Width(nodeColW), style.NoShrink(true), style.Justify(style.End), style.Align(style.Center)).Children(func() { failTag(p, fmtDelay(n), 11) })
-			} else {
-				ui.Text(fmtDelay(n)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoShrink(true), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Delay, n.Tested)))
-			}
-		}
-		if phone {
-			delay()
-		} else {
+		if !phone {
 			// Ping, with the recent tests as dots under it: one column, not
 			// two, so the name keeps the room.
 			ui.Column().Style(style.Width(nodeColW), style.NoShrink(true), style.Gap(4), style.Align(style.End)).Children(func() {
 				ui.Text(fmtMs(n.Ping, n.Ping > 0)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Ping, n.Ping > 0)))
 				dots()
 			})
-			delay()
 		}
-		if it.downloads {
+		if p.timedOut(n.Delay, n.Tested) {
+			ui.Row().Style(style.Width(nodeColW), style.NoShrink(true), style.Justify(style.End), style.Align(style.Center)).Children(func() { failTag(p, fmtDelay(n), 11) })
+		} else {
+			ui.Text(fmtDelay(n)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoShrink(true), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Delay, n.Tested)))
+		}
+		if !phone && it.downloads {
 			downloadCell(p, n.Download, it.downloading)
 		}
 		// ✓ for a node chosen (fixed, or picked into the range); a dot
@@ -2378,7 +2374,7 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 		if !it.byOrder {
 			return
 		}
-		ui.Row().Style(style.Width(nodeActWOn(phone)), style.NoShrink(true), style.Gap(nodeActGapOn(phone)), style.Justify(style.End), style.Align(style.Center)).Children(func() {
+		ui.Row().Style(style.Width(nodeActW), style.NoShrink(true), style.Gap(nodeActGap), style.Justify(style.End), style.Align(style.Center)).Children(func() {
 			if it.adding {
 				// ＋ stands where the rows above have ×, as wide as that button.
 				ui.Row().Style(style.Width(32), style.Height(20), style.NoShrink(true), style.Margin(0, -6, 0, 0), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
@@ -2428,17 +2424,6 @@ const (
 	nodeActGap = 10
 	nodeActW   = 3*26 + 2*nodeActGap
 )
-
-// nodeActGapOn and nodeActWOn are nodeActGap and nodeActW on a phone or
-// not: there the buttons stand closer, for the name.
-func nodeActGapOn(phone bool) float32 {
-	if phone {
-		return 2
-	}
-	return nodeActGap
-}
-
-func nodeActWOn(phone bool) float32 { return 3*26 + 2*nodeActGapOn(phone) }
 
 // siteStrip shows how long the route's other test sites take through the
 // node it uses, and opens the dialog that changes them.

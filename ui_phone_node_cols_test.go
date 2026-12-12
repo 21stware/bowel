@@ -21,7 +21,8 @@ func longNodeNames(u *UI) []string {
 	u.editSnap(func(s *Snapshot) {
 		for i := range s.Nodes {
 			s.Nodes[i].Display = fmt.Sprintf("[] DE-%02d-Frankfurt-hysteria2-56483", i)
-			s.Nodes[i].Ping = 30 + i
+			s.Nodes[i].Ping = 300 + i
+			s.Nodes[i].Download = &DownloadTest{Mbps: 64}
 			names = append(names, s.Nodes[i].Display)
 		}
 	})
@@ -81,7 +82,10 @@ func TestPhonePickerNameRoom(t *testing.T) {
 			if r.W < phoneNameRoom {
 				t.Errorf("%v %s: %q has %v wide, under %v", w, mode, n, r.W, phoneNameRoom)
 			}
-			if !onRow(tt, "直连 Ping", r, 40) {
+			if !tt.HasExactText("经节点") || !tt.HasExactText("Ping") {
+				t.Errorf("%v %s: no via-node and Ping sort controls", w, mode)
+			}
+			if !onRow(tt, "直连 Ping", r, 60) {
 				t.Errorf("%v %s: %q's row doesn't say its Ping is direct", w, mode, n)
 			}
 			noUntracked(t, tt)
