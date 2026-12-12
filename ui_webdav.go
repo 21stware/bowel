@@ -41,6 +41,7 @@ func (u *UI) webdavRows(p *pal) {
 	dirF := u.set.field("webdav-dir")
 	bpF := u.set.field("webdav-bp")
 	autoF := u.set.field("webdav-auto")
+	keepF := u.set.field("webdav-keep")
 
 	// Show the saved, non-secret values once, when the page first opens.
 	// (Filling them each time it is made would undo a field the user
@@ -59,6 +60,9 @@ func (u *UI) webdavRows(p *pal) {
 			set(dirF, cfg.Dir)
 			if cfg.AutoMinutes > 0 {
 				autoF.text.Set(strconv.Itoa(cfg.AutoMinutes / 60))
+			}
+			if cfg.KeepBackups != nil {
+				keepF.text.Set(strconv.Itoa(*cfg.KeepBackups))
 			}
 		})
 	}
@@ -93,6 +97,9 @@ func (u *UI) webdavRows(p *pal) {
 	optRow(p, i18n.T("自动备份间隔", "Auto-backup interval"),
 		i18n.T("小时（0–720）；0 或留空表示只在手动点击时备份", "Hours (0–720); 0 or empty means only when you click"),
 		webdavTextInput(p, "webdav-auto", i18n.T("小时", "Hours"), "0", autoF))
+	optRow(p, i18n.T("保留备份数量", "Backups to keep"),
+		i18n.T("只留最近几份带时间的备份，更早的自动删除；留空是 20 份，0 是全部保留", "Keep only the newest timestamped backups and delete older ones; empty keeps 20, 0 keeps them all"),
+		webdavTextInput(p, "webdav-keep", i18n.T("份数", "Copies"), "20", keepF))
 
 	optRow(p, i18n.T("保存 WebDAV 设置", "Save WebDAV settings"),
 		i18n.T("保存上面的服务器、账号和密码", "Save the server, user and password above"),
@@ -109,6 +116,14 @@ func (u *UI) webdavRows(p *pal) {
 					}
 					hours = n
 				}
+				var keep *int
+				if s := strings.TrimSpace(v["webdav-keep"]); s != "" {
+					n, err := strconv.Atoi(s)
+					if err != nil || n < 0 {
+						return "", errors.New(i18n.T("保留备份数量需为 0 或更大", "Backups to keep must be 0 or more"))
+					}
+					keep = &n
+				}
 				cur := u.app.webdavConfig()
 				bp := cur.BackupPassword
 				if v["webdav-bp"] != "" {
@@ -121,6 +136,7 @@ func (u *UI) webdavRows(p *pal) {
 					Dir:            strings.TrimSpace(v["webdav-dir"]),
 					BackupPassword: bp,
 					AutoMinutes:    hours * 60,
+					KeepBackups:    keep,
 				})
 				if err == nil {
 					u.settingsUpdate(func() { // the secrets typed go, as saved
