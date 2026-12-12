@@ -325,11 +325,17 @@ func TestCoreTestProvider(t *testing.T) {
 	if want == 0 || len(got) != 1 || got["/t/default"] != want {
 		t.Errorf("requests: %v, want %d on /t/default and nothing else", got, want)
 	}
-	mu.Lock()
-	if len(pings) != want {
-		t.Errorf("pinged %v, want %d nodes", pings, want)
+	pinged := func() int {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(pings)
 	}
-	mu.Unlock()
+	for end := time.Now().Add(10 * time.Second); pinged() < want && time.Now().Before(end); { // they may still be going
+		time.Sleep(10 * time.Millisecond)
+	}
+	if got := pinged(); got != want {
+		t.Errorf("%d pings, want %d", got, want)
+	}
 	if a.busy("test-provider:" + id) {
 		t.Errorf("still marked as testing")
 	}
