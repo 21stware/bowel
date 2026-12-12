@@ -432,3 +432,126 @@ func TestPhoneNodeHeadNeedsRows(t *testing.T) {
 		t.Errorf("names the numbers of no node: %q", tt.Texts())
 	}
 }
+
+// phoneOrderUI is 顺序选择 on a phone w wide, its order three nodes of
+// usual names, the first in use.
+func phoneOrderUI(t *testing.T, w float32, large bool) (*UI, *ui.Tester, *ui.Context, []string) {
+	t.Helper()
+	u, tt, window := phoneRowsPage(t, "order", w, 1200, large)
+	names := []string{"演示 日本 03 家宽 长名字 IPv6", "演示 日本 01", "演示 美国 01"}
+	u.editSnap(func(s *Snapshot) {
+		for i, name := range names {
+			s.Nodes[i].Name, s.Nodes[i].Display = name, name
+		}
+		for i := range s.Routes {
+			if s.Routes[i].ID == "ai" {
+				s.Routes[i].Node = names[0]
+			}
+		}
+		s.Settings.Routing.ChangePolicy("ai", func(q *routes.Policy) { q.Order = slices.Clone(names) })
+	})
+	phoneSettle(tt)
+	return u, tt, window, names
+}
+
+// The nodes of an order are told apart by their names on the narrowest
+// phone too, where ↑ and ↓ give them their room; a wider one keeps both.
+func TestPhoneOrderNamesWhole(t *testing.T) {
+	for _, w := range []float32{320, 360, 412} {
+		_, tt, window, names := phoneOrderUI(t, w, false)
+		phoneShots(t, tt, fmt.Sprintf("order-names-%v", w))
+		for i, name := range names {
+			least := name
+			if i == 0 { // in use, and longer than any phone has room for
+				if least = "演示 日本 03…"; w > 320 {
+					continue
+				}
+			}
+			need := window.ShapeText(least, style.Of(style.FontSize(phoneNodeBig), style.FontWeight(600)), 0).Width
+			if r, ok := tt.Find(name); !ok || r.W < need-.5 {
+				t.Errorf("%v wide: %q has %v, %q needs %v", w, name, r.W, least, need)
+			}
+		}
+		if arrows := tt.HasText("上移") && tt.HasText("下移"); arrows != (w > 320) {
+			t.Errorf("%v wide: ↑ and ↓ show: %v", w, arrows)
+		}
+		if !tt.HasText("移除") {
+			t.Errorf("%v wide: no ×", w)
+		}
+		noUntracked(t, tt)
+	}
+}
+
+// Where ↑ and ↓ have no room, a node is moved by its grip, dragged or
+// pressed, by its row, and by the keyboard, which stays on the row moved.
+func TestPhoneOrderMoves(t *testing.T) {
+	u, tt, _, names := phoneOrderUI(t, 320, false)
+	a, b, c := names[0], names[1], names[2]
+	want := func(how string, order ...string) {
+		t.Helper()
+		phoneSettle(tt)
+		if got := ui.Untrack(func() []string { return u.policyNow("ai").Order }); !slices.Equal(got, order) {
+			t.Fatalf("%s: %q, want %q", how, got, order)
+		}
+	}
+	mid := func(name string) float32 {
+		t.Helper()
+		r, ok := tt.Find(name)
+		if !ok {
+			t.Fatalf("no row of %q: %q", name, tt.Texts())
+		}
+		return r.Y + r.H
+	}
+	drag := func(from, to string, wait time.Duration) {
+		t.Helper()
+		y, end := mid(from), mid(to)
+		tt.FingerDown(ui.Point{X: 9, Y: y})
+		tt.Advance(wait)
+		for i := range 10 {
+			tt.FingerMove(ui.Point{X: 9, Y: y + (end-y)*float32(i+1)/10})
+			tt.Advance(16 * time.Millisecond)
+		}
+		tt.FingerUp(ui.Point{X: 9, Y: end})
+	}
+	drag(c, a, 0)
+	want("dragged at once", c, a, b)
+	drag(c, b, 300*time.Millisecond)
+	want("held, then dragged", a, b, c)
+
+	r, _ := tt.Find(b)
+	tt.FingerDown(r.Center())
+	tt.FingerUp(r.Center())
+	phoneSettle(tt)
+	phoneShots(t, tt, "order-moves")
+	if err := tt.Click("上移"); err != nil {
+		t.Fatalf("a tap on the row: %v: %q", err, tt.Texts())
+	}
+	want("上移", b, a, c)
+
+	// By the keyboard, and so a screen reader, whose button it is.
+	if _, ok := tt.AccessByRole(ui.RoleButton, "调整顺序"); !ok {
+		t.Fatal("a screen reader has no button to move a node")
+	}
+	u.focusOrder("ai", b, "grip")
+	phoneSettle(tt)
+	for i, order := range [][]string{{a, b, c}, {a, c, b}} {
+		if !tt.Focused("调整顺序") {
+			t.Fatalf("move %d: the focus isn't on the row's grip", i)
+		}
+		at, _ := focusedRect(tt)
+		if y := mid(b); at.Y > y || at.Y+at.H < y {
+			t.Fatalf("move %d: the focus is at %v, the row at %v", i, at, y)
+		}
+		tt.Key(0, ui.KeyEnter)
+		phoneSettle(tt)
+		for n := 0; n < 20 && !tt.Focused("下移"); n++ {
+			tt.Key(0, ui.KeyTab)
+		}
+		tt.Key(0, ui.KeyEnter)
+		want("下移 by the keyboard", order...)
+	}
+	if !tt.Focused("调整顺序") {
+		t.Error("the focus left the row moved")
+	}
+	noUntracked(t, tt)
+}

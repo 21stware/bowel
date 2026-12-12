@@ -21,6 +21,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/routes"
 )
 
 // The rows' sizes: the name and the delay large, the rest small, and the
@@ -56,6 +57,7 @@ type phoneNodeCols struct {
 	hist bool    // whether the recent tests have room
 	dot  bool    // no room for "In use" in words
 	slim bool    // no room but for the name and the place: the rest goes short
+	fold bool    // an order's ↑ and ↓ left the name their room (phonePickMoves)
 }
 
 // phoneNodeColsFor are the columns of rows whose lines have room to fill,
@@ -300,6 +302,10 @@ func (u *UI) phonePickRows(p *pal, list *ui.Memo[pickList]) func() []pickRow {
 					room -= 14 + nodeGap // its place
 				}
 				cols = phoneNodeColsFor(p, room, it.downloads)
+				if it.byOrder && cols.slim {
+					cols = phoneNodeColsFor(p, room+nodeActW-pickActW(true), it.downloads)
+					cols.fold = true
+				}
 				it.cols = cols
 			case "node":
 				it.cols = cols
@@ -319,9 +325,51 @@ func phonePickTail(it pickRow) float32 {
 		w += nodeMarkW + nodeGap
 	}
 	if it.byOrder {
-		w += nodeActW + nodeGap
+		w += pickActW(it.cols.fold) + nodeGap
 	}
 	return w
+}
+
+// pickActW is the width of the actions in 顺序备用: ↑ ↓ ×, or folded × alone.
+func pickActW(fold bool) float32 {
+	if fold {
+		return 26
+	}
+	return nodeActW
+}
+
+// phonePickMoves makes sheet, which moves a node in group rid's order where
+// its row has no room for ↑ and ↓, and returns what opens it for a node.
+// The focus goes back to the row's grip as the row moves.
+func (u *UI) phonePickMoves(p *pal, rid, sheet string) func(node string) {
+	open, of := phoneSheetOpen(sheet), ui.NewSignal("")
+	ui.DynamicOn(of.Get, func(node string) {
+		if node == "" {
+			return
+		}
+		title := display(node)
+		if n, ok := u.nodeNow(node); ok {
+			title = n.Display
+		}
+		move := func(by int) func() {
+			return func() {
+				u.draftPolicy(rid, func(q *routes.Policy) { q.ShiftOrder(node, by) })
+				u.focusOrder(rid, node, "grip")
+			}
+		}
+		phoneActions(p, open, title, "", func() []phoneAction {
+			order := u.policy(rid).Order
+			at := slices.Index(order, node)
+			return []phoneAction{
+				{label: i18n.T("上移", "Move up"), off: at <= 0, run: move(-1)},
+				{label: i18n.T("下移", "Move down"), off: at < 0 || at == len(order)-1, run: move(1)},
+			}
+		})
+	})
+	return func(node string) {
+		of.Set(node)
+		open.Set(true)
+	}
 }
 
 // phonePickSortKeys are the orders the picker's nodes can have, as

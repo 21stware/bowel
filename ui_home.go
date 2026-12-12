@@ -1898,9 +1898,11 @@ func (u *UI) nodePicker(p *pal, rid string, w float32, lead func(), seePage stri
 		list := ui.NewMemoFunc(func() pickList { return u.pickList(rid) }, func(a, b pickList) bool { return reflect.DeepEqual(a, b) })
 		rows := func() []pickRow { return list.Get().rows }
 		sorts := "pick-sort:" + seePage + ":" + rid
+		var arrange func(node string)
 		if phone {
 			rows = u.phonePickRows(p, list)
 			u.phonePickSorts(p, sorts, list)
+			arrange = u.phonePickMoves(p, rid, "pick-move:"+seePage+":"+rid)
 		}
 		// With nothing to list, the same list holds the head and a line
 		// saying so: a different container would move the search field,
@@ -1921,7 +1923,7 @@ func (u *UI) nodePicker(p *pal, rid string, w float32, lead func(), seePage stri
 			case "heading":
 				ui.Text(it.text).Key(it.text).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.mute), style.Padding(12, nodeRowX, 6, nodeRowX))
 			default:
-				u.pickNode(p, rid, it, seePage, phone)
+				u.pickNode(p, rid, it, seePage, phone, arrange)
 			}
 		}).Header(func(it pickRow) bool { return it.kind == "cols" })
 		if phone {
@@ -2275,9 +2277,11 @@ func (u *UI) pickCols(p *pal, it pickRow) {
 
 // pickNode is a node's row in the node picker. On a phone its name, place
 // and numbers are the two lines every phone list of nodes has
-// (phoneNodeCells), between the same place in the order and actions.
-func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool) {
+// (phoneNodeCells), between the same place in the order and actions; with
+// no room there for ↑ and ↓, the row and its grip call arrange instead.
+func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool, arrange func(node string)) {
 	n := it.n
+	fold := it.cols.fold
 	if !it.gone {
 		u.seeOn(seePage, n.Name, it.url)
 		u.seePingOn(seePage, n.Name)
@@ -2294,6 +2298,9 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 			name := n.Name
 			u.draftPolicy(rid, func(q *routes.Policy) { q.Nodes = toggled(q.Nodes, name) })
 		case ordered:
+			if fold {
+				arrange(n.Name)
+			}
 		case it.adding:
 			u.draftPolicy(rid, func(q *routes.Policy) { q.Order = append(slices.Clone(q.Order), n.Name) })
 		case !it.on || !it.fixed:
@@ -2316,7 +2323,15 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 		}
 		if ordered {
 			dropMark()
-			u.orderGrip(p, row, rid, n.Name)
+			g := u.orderGrip(p, row, rid, n.Name)
+			if phone {
+				// Without it a finger on the grip scrolls the list.
+				g.OnPointer(func(ui.PointerEvent) {}).DragAxis(style.Vertical)
+			}
+			if fold {
+				g.Role(ui.RoleButton).Label(i18n.T("调整顺序", "Reorder")).AccessHidden(false).Focusable().OnClick(func() { arrange(n.Name) })
+				u.takesOrderFocus(g, rid, n.Name, "grip")
+			}
 		}
 		if it.byOrder {
 			place := ""
@@ -2333,7 +2348,7 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 		if !it.byOrder {
 			return
 		}
-		ui.Row().Style(style.Width(nodeActW), style.NoShrink(true), style.Gap(nodeActGap), style.Justify(style.End), style.Align(style.Center)).Children(func() {
+		ui.Row().Style(style.Width(pickActW(fold)), style.NoShrink(true), style.Gap(nodeActGap), style.Justify(style.End), style.Align(style.Center)).Children(func() {
 			if it.adding {
 				// ＋ stands where the rows above have ×, as wide as that button.
 				ui.Row().Style(style.Width(32), style.Height(20), style.NoShrink(true), style.Margin(0, -6, 0, 0), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
@@ -2354,8 +2369,10 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 				u.takesOrderFocus(b, rid, name, what)
 				b.OnClick(func() { u.shiftOrder(rid, name, by) })
 			}
-			move("up", "↑", i18n.T("上移", "Move up"), -1, at > 0)
-			move("down", "↓", i18n.T("下移", "Move down"), 1, at < len(it.order)-1)
+			if !fold {
+				move("up", "↑", i18n.T("上移", "Move up"), -1, at > 0)
+				move("down", "↓", i18n.T("下移", "Move down"), 1, at < len(it.order)-1)
+			}
 			iconBtn(p, "×", 15, i18n.T("移除", "Remove")).Style(style.Margin(-6, -6, -6, 0)).OnClick(func() {
 				u.draftPolicy(rid, func(q *routes.Policy) {
 					q.Order = slices.DeleteFunc(slices.Clone(q.Order), func(s string) bool { return s == name })
