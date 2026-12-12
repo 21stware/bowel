@@ -506,8 +506,9 @@ func recoverInto(first *any) {
 
 // adopt makes n, a memo or effect, belong to the current owner, and
 // reports false when that owner is disposed: n is then disposed at once,
-// and does not run.
+// and does not run. It runs again in the scope it is made in.
 func adopt(n *node) bool {
+	n.scope = scope
 	p := currentOwner()
 	if p == nil {
 		return true
