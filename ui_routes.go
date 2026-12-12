@@ -373,7 +373,7 @@ func chip(p *pal, key, label, widest string, on bool, onClick func()) {
 // chipStruck is a chip whose label, if struck, is crossed out: a choice
 // that leaves its thing out.
 func chipStruck(p *pal, key, label, widest string, on, struck bool, onClick func()) {
-	face := style.Of(style.FontSize(12), style.FontWeight(600))
+	face := p.face(style.Of(style.FontSize(p.measureSize(12)), style.FontWeight(600)))
 	measure := func(s string) float32 { return ui.ShapeText(s, face, 0).Width }
 	digit, dw := '0', float32(0)
 	for d := '0'; d <= '9'; d++ {

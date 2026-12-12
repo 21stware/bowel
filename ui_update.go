@@ -417,8 +417,8 @@ func (u *UI) changelogView() {
 	escAway(func() { u.closeWin(&u.clog.win) })
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
+		applyTheme(lk.large)
 		p := windowPal(palette())
-		applyTheme(true)
 		ui.Column().Style(s.Position(s.Absolute), s.Width(s.Fill), s.Height(s.Fill), s.Background(p.paper)).Children(func() {
 			// The list as it is, made anew as it changes.
 			type at struct {

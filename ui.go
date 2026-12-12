@@ -242,6 +242,7 @@ func (u *UI) pending(key string) bool {
 // graphite, not a blue-black), one signal color, and the
 // route colors, which appear only on the map and as small marks.
 type pal struct {
+	largeText                  bool
 	paper, paper2, card, sheet style.Color
 	ink, ink2, mute, faint     style.Color
 	hair, hair2, hover         style.Color
@@ -312,6 +313,7 @@ func useAccent(a string) {
 func windowPal(p *pal) *pal {
 	q := *p
 	q.active = ui.Current().WindowActive()
+	q.largeText = ui.Untrack(ui.Current().Theme).TextScale > 1
 	return &q
 }
 
@@ -600,7 +602,7 @@ func (u *UI) view() {
 	// its words are made once (the tabs, 设置, 分组策略…).
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
-		applyTheme(true)
+		applyTheme(lk.large)
 		p := tvLook(windowPal(palette())) // a TV's, read from afar (ui_tv_skins.go)
 		// The caret in ink: the accent may be too pale for a line on paper.
 		c.Root().Style(style.CaretColor(p.ink))

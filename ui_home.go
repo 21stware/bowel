@@ -1646,7 +1646,7 @@ const heroBig, heroSmall, heroShort, heroLeast = 46, 30, 36, 22
 // flag): a long node name such as "Origin-Hysteria2-443" otherwise breaks
 // at its hyphens and runs past the cell. one is false when it doesn't fit
 // even at small. Before the room is known (0), the headline is big.
-func heroSize(s string, room float32, flag bool, big, small float32) (size float32, one bool) {
+func (p *pal) heroSize(s string, room float32, flag bool, big, small float32) (size float32, one bool) {
 	if room <= 0 {
 		return big, true
 	}
@@ -1655,7 +1655,7 @@ func heroSize(s string, room float32, flag bool, big, small float32) (size float
 		if flag { // as flagged lays it out
 			r -= round(round(size*.62)*4/3) + round(size*.36)
 		}
-		w := ui.ShapeText(s, style.Of(style.FontSize(size), style.FontWeight(700)), 0).Width
+		w := ui.ShapeText(s, style.Of(style.FontSize(p.measureSize(size)), style.FontWeight(700)), 0).Width
 		w -= .8 * size / heroBig * float32(len([]rune(s))) // its letter spacing
 		if w <= r {
 			return size, true
@@ -2967,6 +2967,9 @@ func (u *UI) routeRows(p *pal, w, h float32, short, phone bool) []routeRowItem {
 	// Measured in the skin's face, which may be wider than the toolkit's: a
 	// column as wide as the toolkit's cut Streaming to Stream….
 	face := routeNameFace(p)
+	if p.largeText {
+		face = style.Of(face, style.FontSize(p.measureSize(12.5)))
+	}
 	var widths []float32
 	for _, r := range shown {
 		widths = append(widths, ui.ShapeText(r.Name, face, 0).Width)

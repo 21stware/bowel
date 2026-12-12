@@ -285,6 +285,9 @@ func (e *engine) textStyleOf(id nodeID) textStyle {
 			size = t.FontSize
 		}
 	}
+	if scale := e.theme.TextScale; scale > 0 {
+		size *= scale
+	}
 	if !colorSet {
 		out.color = style.Palette.Text
 	}

@@ -115,11 +115,20 @@ func (p *pal) r(v float32) float32 { return v * p.round }
 // baseRadius is the toolkit's own radius for controls.
 var baseRadius = ui.LightTheme().Radius
 
+const largeTextScale = 1.25
+
+// ui.ShapeText measures outside the window, without the theme's TextScale.
+func (p *pal) measureSize(size float32) float32 {
+	if p.largeText {
+		return size * largeTextScale
+	}
+	return size
+}
+
 // applyTheme makes the skin's palettes (themeSkin), with the theme color,
 // the toolkit's themes for the window, light and dark, which follows the
-// system's appearance between them: their colors, their corners and, when
-// font, their face.
-func applyTheme(font bool) {
+// system's appearance between them: their colors, their corners and their face.
+func applyTheme(large bool) {
 	k := skinByID(themeSkin)
 	light, dark := k.pal(false), k.pal(true)
 	for _, p := range []*pal{light, dark} {
@@ -127,11 +136,11 @@ func applyTheme(font bool) {
 			p.setAccent(themeAccent)
 		}
 	}
-	ui.Current().SetThemes(themeOf(light, font), themeOf(dark, font))
+	ui.Current().SetThemes(themeOf(light, large), themeOf(dark, large))
 }
 
 // themeOf is the toolkit's theme in p's colors.
-func themeOf(p *pal, font bool) *ui.Theme {
+func themeOf(p *pal, large bool) *ui.Theme {
 	t := ui.LightTheme()
 	if p.dark {
 		t = ui.DarkTheme()
@@ -142,8 +151,9 @@ func themeOf(p *pal, font bool) *ui.Theme {
 	accentTheme(t, p)
 	t.Inverse, t.InverseText = p.ink, p.paper
 	t.Radius = baseRadius * p.round
-	if font {
-		t.Font = p.font
+	t.Font = p.font
+	if large {
+		t.TextScale = largeTextScale
 	}
 	return t
 }

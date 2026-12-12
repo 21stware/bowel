@@ -29,6 +29,10 @@ var settingTexts = map[string]settingText{
 		name:  words{"皮肤", "Skin"},
 		about: words{"整个界面的颜色、字体、圆角与质感", "The whole interface's colors, type, corners and texture"},
 	},
+	"largeText": {
+		name:  words{"字号", "Text size"},
+		about: words{"将桌面文字放大到 125%", "Enlarge desktop text to 125%"},
+	},
 	"skinStill": {
 		name:  words{"皮肤静止", "Still skin"},
 		about: words{"关闭皮肤里的飘雪和闪烁等动效", "Hold skin decorations still, such as falling snow and twinkling lights"},

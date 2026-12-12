@@ -280,6 +280,9 @@ func (tn *textNode) apply(s []Span, runs []nodeID, looks []cstyle) bool {
 		end := tn.ends[i]
 		st := &looks[i]
 		run := sp.run(st, end)
+		if scale := e.theme.TextScale; scale > 0 {
+			run.Size *= scale
+		}
 		if k := len(rs) - 1; k >= 0 && sameFont(rs[k], run) {
 			// One run of a font, however many colors: spans that differ in
 			// color alone, as text fading in, shape as one.

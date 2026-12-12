@@ -34,6 +34,8 @@ type Settings struct {
 	// Skin is the interface's look as a whole: its paper and ink, faces,
 	// corners and texture (Skins). "" is the first, paper.
 	Skin string `json:"skin"`
+	// LargeText enlarges desktop text to 125% on this machine.
+	LargeText bool `json:"largeText"`
 	// SkinStill holds what moves in a skin still: falling snow, lights
 	// that twinkle, a cursor that blinks. Moving, a skin paints the window
 	// again many times a second while it is in use, which some machines
@@ -432,7 +434,8 @@ func (s *Settings) takeMachine(from Settings) {
 	s.Tailnet = from.Tailnet
 	s.Nearby = from.Nearby
 	s.ToggleShortcut = from.ToggleShortcut // the keyboard's and the system's: ⌘ is Win elsewhere
-	s.SkinStill = from.SkinStill           // what this machine's GPU and the user's patience bear
+	s.LargeText = from.LargeText
+	s.SkinStill = from.SkinStill // what this machine's GPU and the user's patience bear
 	// This phone's apps and its own choices.
 	s.VPNExcluded, s.HideFromRecents, s.NoBootStart = from.VPNExcluded, from.HideFromRecents, from.NoBootStart
 	s.NoNotifySpeed = from.NoNotifySpeed

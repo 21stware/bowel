@@ -1628,13 +1628,13 @@ func (u *UI) provEmpty(p *pal) {
 			// One column for the three words: in a monospace "Subscription"
 			// is wider than the 110 the others' faces need, and breaks.
 			kw := float32(110)
-			if p.mono() {
+			if p.mono() || p.largeText {
 				face := p.display
 				if face == "" {
 					face = p.font
 				}
 				for _, k := range kinds {
-					kw = max(kw, ui.ShapeText(k[0], style.Of(style.Font(face), style.FontSize(18), style.FontWeight(700)), 0).Width+3)
+					kw = max(kw, ui.ShapeText(k[0], style.Of(style.Font(face), style.FontSize(p.measureSize(18)), style.FontWeight(700)), 0).Width+3)
 				}
 			}
 			for _, k := range kinds {

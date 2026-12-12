@@ -6,6 +6,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 
 | 文件 | 状态 | 改了什么和原因 | 上游依据或处理 |
 |---|---|---|---|
+| ui/{theme,text,richtext,engine}.go | 仍需保留 | 桌面字号按窗口主题放大控件及富文本的显式字号，原有偏好只改默认字号 | Bowel #549 |
 | internal/text/raster.go | 已删 | 保留最近 360 帧字形的图集逻辑 | #2982，beta.9 已收，删除补丁 |
 | internal/text/paint_android.go | 仍需保留，已带过去 | Android 字重比要求重一级，最高到粗体。手机和电视上的 Roboto 小字避免发虚发灰 | Bowel 自己的取舍，不提上游 |
 | internal/text/paint_android.go | 已删 | Android 整像素字形定位 | #2983，beta.9 已收，删除补丁 |

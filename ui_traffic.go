@@ -20,7 +20,8 @@ func trafficWord() string { return i18n.T("流量", "Traffic") }
 // totals at the left, the bars beside them. box is the cell's, as the
 // board built it; the board builds the cell again when it changes.
 func (u *UI) trafficNormal(p *pal, box ui.Rect) {
-	cellNarrow = box.W < 230
+	large := p.largeText
+	cellNarrow = box.W < 230 || large && box.W < 290
 	defer func() { cellNarrow = false }()
 	speed := func() ui.Element { return speedLine(p, u.tick.Get) }
 	if box.W < 480 {
@@ -28,6 +29,10 @@ func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 18, paneX), s.Gap(6)).Children(func() {
 			cellKicker(p, "traffic", trafficWord())
 			u.share(speedMatch{}, "speed", speed)
+			caption := i18n.T("最近 90 秒 · 颜色 = 路由", "Last 90 seconds · Color = route")
+			if large && box.W < 360 {
+				caption = i18n.T("最近 90 秒", "Last 90 seconds")
+			}
 			// The bars take what the lines leave, whatever the font's line
 			// height, so that the foot ends on the cell's padding.
 			u.sharedBars(p, 8).Style(s.Grow(1))
@@ -36,7 +41,7 @@ func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 					return fmt.Sprintf(i18n.T("今日 %s", "Today %s"), fmtBytes(u.tick.Get().TodayDown))
 				}).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
 				ui.Spacer()
-				ui.Text(i18n.T("最近 90 秒 · 颜色 = 路由", "Last 90 seconds · Color = route")).Style(s.FontSize(11), s.TextColor(p.mute), s.SingleLine(true), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
+				ui.Text(caption).Style(s.FontSize(11), s.TextColor(p.mute), s.SingleLine(true), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
 			})
 		})
 		return
