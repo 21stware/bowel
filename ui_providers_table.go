@@ -743,7 +743,7 @@ func (u *UI) provMulti(p *pal, key, allWord string, total func() int, open *ui.S
 	}
 	w := float32(230)
 	if key == "regions" { // the longest, AE · United Arab Emirates, whole in a monospaced skin
-		w = 300
+		w = 320
 	}
 	ui.PopoverBase(b, open, func(panel ui.Element) {
 		panel.Key(key+"-pop").Style(s.Padding(4), s.Radius(p.r(10)), s.Background(p.sheet), s.BorderWidth(1), s.BorderColor(p.hair),
