@@ -79,3 +79,55 @@ func TestFingerDragsValue(t *testing.T) {
 		})
 	}
 }
+
+// A handle at the screen's edge leaves iOS its swipe back: a finger going
+// aside from it goes back and drags nothing, and one that went down first
+// drags on, whichever way it turns.
+func TestFingerDragsValueAtEdge(t *testing.T) {
+	withOverscroll(t, overscrollBounce)
+	for _, c := range []struct {
+		name string
+		way  []Point // from 10, 100
+		path string
+		want int
+	}{
+		{"aside", []Point{{300, 0}}, "/a", 0},
+		{"aslant", []Point{{300, 60}}, "/a", 0},
+		{"down", []Point{{0, 80}}, "/a/b", 5},
+		{"down, then aside", []Point{{0, 80}, {300, 0}}, "/a/b", 5},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			dropped, dragging := 0, false
+			r := NewRouter("/a")
+			tt := phoneTester(nil, func() {
+				r.View(func(rt *Route) {
+					ScrollView().Style(fillStyle).Children(func() {
+						for i := 1; i <= 20; i++ {
+							row := Row().Key(i).Style(style.Height(40), style.NoShrink(true)).OnDrop(func(_ string, _ Point) { dropped = i })
+							row.Children(func() {
+								Box().Style(style.Width(24), style.Height(40)).Drag("v").OnDragging(func(on bool) { dragging = on }).
+									OnPointer(func(PointerEvent) {}).DragAxis(style.Vertical)
+							})
+						}
+					})
+				})
+			}, 400, 400)
+			r.Push("/a/b")
+			tt.Advance(time.Second)
+			p := Point{10, 100}
+			tt.FingerDown(p)
+			for _, w := range c.way {
+				n := max(abs32(w.X), abs32(w.Y)) / 2
+				for range int(n) {
+					p = Point{p.X + w.X/n, p.Y + w.Y/n}
+					tt.FingerMove(p)
+				}
+			}
+			tt.FingerUp(p)
+			tt.Advance(time.Second)
+			if r.Path() != c.path || dropped != c.want || dragging {
+				t.Errorf("at %s, want %s; dropped on %d, want %d; still dragging: %v", r.Path(), c.path, dropped, c.want, dragging)
+			}
+		})
+	}
+}

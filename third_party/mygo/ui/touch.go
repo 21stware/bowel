@@ -241,6 +241,8 @@ type touchPan struct {
 	holds nodeID
 	// edge says it swipes back from the screen's edge.
 	edge bool
+	// drags says it drags a value until it lifts.
+	drags bool
 	// aimX and aimY are how far from the finger what it took is.
 	aimX, aimY float32
 	samples    [6]touchSample
@@ -365,10 +367,7 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 			return true
 		}
 		if !t.panning {
-			if d := f.valueDragged(); d != 0 && e.ext[d] != nil && e.ext[d].touch != nil && e.ext[d].touch.drags != 0 {
-				// What follows a finger (DragAxis) drags its value
-				// wherever the finger goes: only the way it starts counts.
-				f.stopHold()
+			if t.drags {
 				return false
 			}
 			dx, dy := x-t.x0, y-t.y0
@@ -387,6 +386,12 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 					f.swipeTo(abs32(dx) / e.width)
 				}
 				return true
+			}
+			if d := f.valueDragged(); d != 0 && e.ext[d] != nil && e.ext[d].touch != nil && e.ext[d].touch.drags != 0 {
+				// What follows a finger (DragAxis) drags its value on
+				// wherever the finger goes.
+				t.drags = true
+				return false
 			}
 			toward := dy
 			if axis == panX {

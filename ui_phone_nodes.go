@@ -104,7 +104,7 @@ func phoneNodeHead(p *pal, cols phoneNodeCols, tail float32, lead func()) ui.Ele
 	word := func(s string, weight int, col style.Color) ui.Element {
 		return ui.Text(s).Style(style.FontSize(phoneNodeSmall), style.FontWeight(weight), style.TextColor(col), style.NoWrap(true), style.TextAlign(style.End))
 	}
-	return tableHeadRule(ui.Row().Style(style.MinHeight(phoneTap), style.Gap(space2), style.Align(style.Center)), p).OnPointer(func(ui.PointerEvent) {}).Children(func() {
+	return tableHeadRule(ui.Row().Style(style.MinHeight(phoneTap), style.Gap(space2), style.Align(style.Center)), p).OnPointer(func(ui.PointerEvent) {}).Role(ui.RoleNone).Children(func() {
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Align(style.Center)).Children(lead)
 		ui.Column().Style(style.NoShrink(true), style.Align(style.End)).Children(func() {
 			word(phoneViaWord(), 600, p.ink)

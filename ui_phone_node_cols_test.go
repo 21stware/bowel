@@ -595,6 +595,11 @@ func TestPhoneNodeHeadTakesTaps(t *testing.T) {
 		if !ok || head.Y < 0 {
 			t.Fatalf("%s: no head: %q", page, tt.Texts())
 		}
+		for _, a := range tt.AccessAll() { // a row under it takes the focus, the head doesn't
+			if b := a.Bounds; a.Name == "" && !a.Focusable && b.H < 60 && b.Y <= head.Y && b.Y+b.H >= head.Y+head.H && b.X <= head.X && b.X+b.W >= head.X+head.W {
+				t.Errorf("%s: a screen reader stops at the head with nothing to say: %+v", page, a)
+			}
+		}
 		texts, order := tt.Texts(), u.policyNow("ai").Order
 		node := u.policyNow("media")
 		for _, x := range []float32{20, 180, 230, 310} {
