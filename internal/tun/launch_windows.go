@@ -10,6 +10,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
+	"github.com/oboo/moho/internal/mihomo"
 	"github.com/oboo/moho/internal/nowindow"
 )
 
@@ -105,7 +106,11 @@ func Launch(args []string) int {
 		return launchNoJob
 	}
 	core := nowindow.Command(l.core, l.args...)
-	core.Env = coreEnv()
+	acl, err := mihomo.PipeEnv(app)
+	if err != nil {
+		return launchNoApp
+	}
+	core.Env = append(coreEnv(), acl)
 	if err := core.Start(); err != nil {
 		return launchNoCore
 	}

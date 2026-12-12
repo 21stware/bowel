@@ -388,14 +388,14 @@ func TestLogFileEmptiedWhenLarge(t *testing.T) {
 // was left running; with the port taken and no core, it chooses anew.
 func TestControllerKept(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), strings.Repeat("long", 30)) // past a unix socket's limit
-	a, err := New("/nonexistent/mihomo", dir)
+	a, err := newManager("/nonexistent/mihomo", dir, "linux")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a.TCPAddr() == "" {
 		t.Fatal("not on TCP")
 	}
-	b, _ := New("/nonexistent/mihomo", dir)
+	b, _ := newManager("/nonexistent/mihomo", dir, "linux")
 	if b.tcpAddr != a.tcpAddr || b.secret != a.secret || a.secret == "" {
 		t.Fatalf("second manager: %s %s, first: %s %s", b.tcpAddr, b.secret, a.tcpAddr, a.secret)
 	}
@@ -404,11 +404,11 @@ func TestControllerKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	c, _ := New("/nonexistent/mihomo", dir)
+	c, _ := newManager("/nonexistent/mihomo", dir, "linux")
 	if c.tcpAddr == a.tcpAddr || c.secret == a.secret {
 		t.Fatalf("kept an address another program has: %s", c.tcpAddr)
 	}
-	d, _ := New("/nonexistent/mihomo", dir)
+	d, _ := newManager("/nonexistent/mihomo", dir, "linux")
 	if d.tcpAddr != c.tcpAddr {
 		t.Errorf("the new address was not kept: %s, then %s", c.tcpAddr, d.tcpAddr)
 	}

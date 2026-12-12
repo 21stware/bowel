@@ -34,19 +34,21 @@ func TestWindowsControllerUsesPipe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	m.SetExternalController("127.0.0.1:9090", "secret")
 	fields := m.ControllerFields()
 	pipe, ok := fields["external-controller-pipe"].(string)
 	if !ok || pipe == "" {
-		t.Fatalf("windows controller fields = %#v", fields)
+		t.Fatal("missing Windows controller pipe")
 	}
 	if !strings.HasPrefix(pipe, `\\.\pipe\bowel-`) {
 		t.Fatalf("windows controller pipe = %q", pipe)
 	}
 	if fields["external-controller"] != "" || fields["secret"] != "" || m.TCPAddr() != "" {
-		t.Fatalf("windows controller unexpectedly uses TCP: %#v", fields)
+		t.Fatal("Windows controller unexpectedly uses TCP")
 	}
-	if _, unix := controllerSocket(dir, "windows"); unix {
-		t.Fatal("windows controller unexpectedly uses unix socket")
+	next, err := newManager("/nonexistent/mihomo", dir, "windows")
+	if err != nil || next.ControllerFields()["external-controller-pipe"] != pipe {
+		t.Fatalf("pipe changed on restart: %v", err)
 	}
 	cfg, err := BuildConfig(Input{Routes: routes.Template(), Mode: "rule", Controller: fields, Options: Options{ExtController: "127.0.0.1:9090", ExtSecret: "secret"}})
 	if err != nil {
@@ -173,7 +175,7 @@ func TestDashboardControllerBesideOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	if m.TCPAddr() != "" {
-		t.Skip("own controller fell back to TCP")
+		t.Fatal("own controller fell back to TCP")
 	}
 	probe, _ := FreePort()
 	port, _ := FreePort()

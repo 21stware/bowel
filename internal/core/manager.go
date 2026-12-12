@@ -155,7 +155,7 @@ type Manager struct {
 	cancel       context.CancelFunc
 
 	// The controller's address: a unix socket, a named pipe on Windows,
-	// or TCP with a secret on older configurations.
+	// or TCP with a secret when the unix socket path is too long.
 	socket, pipe, tcpAddr, secret, privateAddr, privateSecret string
 
 	logs logRing
@@ -214,7 +214,7 @@ func newManager(bin, dir, goos string) (*Manager, error) {
 
 // controllerSocket is the controller's unix socket for a core whose folder
 // is dir, and whether it has one: not on Windows, nor where the path is
-// too long for a unix socket (about 104 bytes), which use TCP. On iOS the
+// too long for a unix socket (about 104 bytes), which needs TCP. On iOS the
 // folder is in the App Group's container, 88 bytes deep
 // (/private/var/mobile/Containers/Shared/AppGroup/<UUID>/core), where
 // "mihomo.sock" would be 100: the Flutter app's tunnel's short name there.
@@ -305,7 +305,7 @@ func (m *Manager) ControllerFields() map[string]any {
 }
 
 // TCPAddr is the controller's TCP address when Moho fell back to TCP, ""
-// on the unix socket.
+// on a unix socket or named pipe.
 func (m *Manager) TCPAddr() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
