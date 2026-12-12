@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -502,26 +503,49 @@ func TestPhoneOrderMoves(t *testing.T) {
 		}
 		return r.Y + r.H
 	}
-	drag := func(from, to string, wait time.Duration) {
+	// slide moves a finger from x, y on in steps as small as a hand's.
+	slide := func(x, y, dx, dy float32, wait time.Duration) {
 		t.Helper()
-		y, end := mid(from), mid(to)
-		tt.FingerDown(ui.Point{X: 9, Y: y})
+		tt.FingerDown(ui.Point{X: x, Y: y})
 		tt.Advance(wait)
-		for i := range 10 {
-			tt.FingerMove(ui.Point{X: 9, Y: y + (end-y)*float32(i+1)/10})
-			tt.Advance(16 * time.Millisecond)
+		n := max(abs32(dx), abs32(dy)) / 2
+		for i := float32(1); i <= n; i++ {
+			tt.FingerMove(ui.Point{X: x + dx*i/n, Y: y + dy*i/n})
 		}
-		tt.FingerUp(ui.Point{X: 9, Y: end})
+		tt.FingerUp(ui.Point{X: x + dx, Y: y + dy})
 	}
-	drag(c, a, 0)
+	tap := func(name string) {
+		t.Helper()
+		r, ok := tt.Find(name)
+		if !ok {
+			t.Fatalf("no row of %q: %q", name, tt.Texts())
+		}
+		tt.FingerDown(r.Center())
+		tt.FingerUp(r.Center())
+		phoneSettle(tt)
+	}
+	slide(6, mid(c), 0, mid(a)-mid(c), 0)
 	want("dragged at once", c, a, b)
-	drag(c, b, 300*time.Millisecond)
+	slide(6, mid(c), 0, mid(b)-mid(c), 300*time.Millisecond)
 	want("held, then dragged", a, b, c)
-
-	r, _ := tt.Find(b)
-	tt.FingerDown(r.Center())
-	tt.FingerUp(r.Center())
+	slide(20, mid(a), 0, mid(b)-mid(a), 0)
+	want("dragged by its place", b, a, c)
+	slide(20, mid(a), 0, mid(b)-mid(a), 0)
+	want("dragged back", a, b, c)
+	if tt.HasText("上移") {
+		t.Fatal("a drag opens the sheet too")
+	}
+	// Slid aside and lifted, it is done with: the next tap moves nothing.
+	slide(6, mid(a), 30, 0, 150*time.Millisecond)
+	tap(c)
+	want("a tap after a slide aside", a, b, c)
+	if !tt.HasText("上移") {
+		t.Fatal("the tap after a slide aside does nothing")
+	}
+	tt.Key(0, ui.KeyEscape)
 	phoneSettle(tt)
+
+	tap(b)
 	phoneShots(t, tt, "order-moves")
 	if err := tt.Click("上移"); err != nil {
 		t.Fatalf("a tap on the row: %v: %q", err, tt.Texts())
@@ -529,13 +553,14 @@ func TestPhoneOrderMoves(t *testing.T) {
 	want("上移", b, a, c)
 
 	// By the keyboard, and so a screen reader, whose button it is.
-	if _, ok := tt.AccessByRole(ui.RoleButton, "调整顺序"); !ok {
+	grip := "调整顺序, " + b
+	if _, ok := tt.AccessByRole(ui.RoleButton, grip); !ok {
 		t.Fatal("a screen reader has no button to move a node")
 	}
 	u.focusOrder("ai", b, "grip")
 	phoneSettle(tt)
 	for i, order := range [][]string{{a, b, c}, {a, c, b}} {
-		if !tt.Focused("调整顺序") {
+		if !tt.Focused(grip) {
 			t.Fatalf("move %d: the focus isn't on the row's grip", i)
 		}
 		at, _ := focusedRect(tt)
@@ -550,8 +575,40 @@ func TestPhoneOrderMoves(t *testing.T) {
 		tt.Key(0, ui.KeyEnter)
 		want("下移 by the keyboard", order...)
 	}
-	if !tt.Focused("调整顺序") {
+	if !tt.Focused(grip) {
 		t.Error("the focus left the row moved")
 	}
 	noUntracked(t, tt)
+}
+
+// A tap on the head the rows scroll under is the head's: it doesn't reach
+// the row it hides.
+func TestPhoneNodeHeadTakesTaps(t *testing.T) {
+	for _, page := range []string{"auto", "order", "provider"} {
+		u, tt, _ := phoneRowsPage(t, page, 320, 640, false)
+		for range 12 {
+			tt.Scroll(ui.Point{X: 180, Y: 400}, 0, 20)
+			tt.Frame()
+		}
+		phoneSettle(tt)
+		head, ok := tt.Find("直连 Ping")
+		if !ok || head.Y < 0 {
+			t.Fatalf("%s: no head: %q", page, tt.Texts())
+		}
+		texts, order := tt.Texts(), u.policyNow("ai").Order
+		node := u.policyNow("media")
+		for _, x := range []float32{20, 180, 230, 310} {
+			if page != "provider" && x == 20 {
+				continue // the sort's button
+			}
+			for _, y := range []float32{head.Y - 12, head.Y + 8} {
+				tt.FingerDown(ui.Point{X: x, Y: y})
+				tt.FingerUp(ui.Point{X: x, Y: y})
+				phoneSettle(tt)
+				if !slices.Equal(tt.Texts(), texts) || !slices.Equal(u.policyNow("ai").Order, order) || !reflect.DeepEqual(u.policyNow("media"), node) {
+					t.Fatalf("%s: a tap on the head at %v, %v reaches the row under it: %q", page, x, y, tt.Texts())
+				}
+			}
+		}
+	}
 }

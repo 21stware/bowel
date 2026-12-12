@@ -462,6 +462,14 @@ func (d *dragger) keep(id nodeID) bool {
 	return true
 }
 
+// dragging returns the source of the drag going on, 0 for none.
+func (d *dragger) dragging() nodeID {
+	if d.active == nil {
+		return 0
+	}
+	return d.active.src
+}
+
 // escape gives up the drag going on.
 func (d *dragger) escape() bool {
 	a := d.active

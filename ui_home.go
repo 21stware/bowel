@@ -2309,8 +2309,9 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 	})
 	dropMark := func() {}
 	if ordered {
-		// Its click does nothing, and its ↑ ↓ × must reach assistive
-		// technology, which a button's insides don't: a group, not a button.
+		// Its click does nothing its grip doesn't, and its ↑ ↓ × must reach
+		// assistive technology, which a button's insides don't: a group,
+		// not a button.
 		row.Role(ui.RoleGroup)
 		dropMark = u.sortsOrder(p, row, rid, n.Name, it.order)
 	}
@@ -2329,7 +2330,7 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 				g.OnPointer(func(ui.PointerEvent) {}).DragAxis(style.Vertical)
 			}
 			if fold {
-				g.Role(ui.RoleButton).Label(i18n.T("调整顺序", "Reorder")).AccessHidden(false).Focusable().OnClick(func() { arrange(n.Name) })
+				g.Role(ui.RoleButton).Label(i18n.T("调整顺序", "Reorder") + ", " + n.Display).AccessHidden(false).Focusable().OnClick(func() { arrange(n.Name) })
 				u.takesOrderFocus(g, rid, n.Name, "grip")
 			}
 		}
@@ -2338,7 +2339,8 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 			if ordered {
 				place = fmt.Sprint(it.place)
 			}
-			ui.Text(place).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.mute), style.Width(14), style.NoShrink(true))
+			ui.Text(place).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.mute), style.Width(14), style.NoShrink(true)).
+				IgnoreInput(phone) // it lies on the grip
 		}
 		if phone {
 			phonePickCells(p, it)

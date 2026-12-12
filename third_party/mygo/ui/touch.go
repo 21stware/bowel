@@ -365,6 +365,12 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 			return true
 		}
 		if !t.panning {
+			if d := f.valueDragged(); d != 0 && e.ext[d] != nil && e.ext[d].touch != nil && e.ext[d].touch.drags != 0 {
+				// What follows a finger (DragAxis) drags its value
+				// wherever the finger goes: only the way it starts counts.
+				f.stopHold()
+				return false
+			}
 			dx, dy := x-t.x0, y-t.y0
 			if math.Hypot(float64(dx), float64(dy)) < touchSlop {
 				return t.waiting
@@ -769,10 +775,20 @@ func (f *fingers) pressOn(id nodeID) {
 	e.pointerTo(id, PointerPress, p, 0, 1)
 }
 
-// cancelPress ends the press of a finger that pans, without a click.
+// valueDragged returns the element whose value (Drag) the finger drags, 0
+// for none.
+func (f *fingers) valueDragged() nodeID {
+	if g := f.e.gesture; g != nil {
+		return g.dragging()
+	}
+	return 0
+}
+
+// cancelPress ends the press of a finger that pans, without a click, and
+// the drag it started, which pressed nothing anymore.
 func (f *fingers) cancelPress() {
 	e := f.e
-	if e.pressed == 0 {
+	if e.pressed == 0 && f.valueDragged() == 0 {
 		return
 	}
 	e.pointerUp(Point{f.t.lx, f.t.ly}, 0, true, e.mods)
