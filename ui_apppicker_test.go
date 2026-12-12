@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/oboo/moho/internal/droidvpn"
 	"github.com/oboo/moho/internal/routes"
 )
 
@@ -222,4 +223,57 @@ func TestActivityWebKitMenu(t *testing.T) {
 	}
 	shot(t, tt, "activity-route-menu-webkit")
 	noUntracked(t, tt)
+}
+
+func TestPhoneAppSearch(t *testing.T) {
+	withAppRules(t, true)
+	old := unaskedFocus
+	unaskedFocus = false
+	t.Cleanup(func() { unaskedFocus = old })
+	u, tt := phoneFixture(t)
+	u.phoneAddRuleTo("ai")
+	u.routes.kind.Set(routes.KindApp)
+	apps := appChoices(nil, []string{"org.example.web"},
+		droidvpn.App{Package: "org.example.web", Name: "Browser"},
+		droidvpn.App{Package: "org.example.notes", Name: "Notes"})
+	u.routes.picker = appPicker{at: time.Now(), apps: apps}
+	phoneSettle(tt)
+	for _, label := range []string{"选择应用", "新规则"} {
+		r, ok := tt.Find(label)
+		if !ok {
+			t.Fatalf("missing %s", label)
+		}
+		at := ui.Point{X: r.X + r.W/2, Y: r.Y + r.H/2}
+		tt.FingerDown(at)
+		tt.Advance(80 * time.Millisecond)
+		tt.FingerUp(at)
+		phoneSettle(tt)
+	}
+	tt.SetInsets(32, 0, 300, 0)
+	phoneSettle(tt)
+	if on, _ := tt.TextInputActive(); !on {
+		t.Fatal("app search lost focus with keyboard up")
+	}
+	if !tt.HasText("Browser") || !tt.HasText("Notes") {
+		t.Fatal("missing launcher labels")
+	}
+	tt.Type("BRO")
+	phoneSettle(tt)
+	if !tt.HasText("org.example.web") || tt.HasText("Notes") {
+		t.Fatal("search did not filter apps")
+	}
+	if err := tt.Click("Browser · org.example.web，1 个连接"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.SetInsets(32, 0, 16, 0)
+	phoneSettle(tt)
+	if err := tt.Click("添加"); err != nil {
+		t.Fatal(err)
+	}
+	phoneSettle(tt)
+	got := u.shownSettings().Rules
+	if len(got) != 1 || got[0].Mihomo() != "PROCESS-NAME,org.example.web" {
+		t.Fatalf("saved rules: %+v", got)
+	}
 }

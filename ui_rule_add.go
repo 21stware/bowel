@@ -5,6 +5,7 @@ package main
 // applications, several picked at once.
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
@@ -153,8 +154,11 @@ func (u *UI) appOption(p *pal, a appChoice, all []routes.Route) {
 	st := &u.routes
 	on := slices.ContainsFunc(st.apps.Peek(), func(x string) bool { return strings.EqualFold(x, a.Name) })
 	label := a.Name
+	if a.Label != "" {
+		label = a.Label + " · " + a.Name
+	}
 	if a.Conns > 0 {
-		label = fmt.Sprintf(i18n.T("%s，%d 个连接", "%s, %d connections"), a.Name, a.Conns)
+		label = fmt.Sprintf(i18n.T("%s，%d 个连接", "%s, %d connections"), label, a.Conns)
 	}
 	o := ui.ButtonBase().Key("app:"+strings.ToLower(a.Name)).Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.Padding(5, 8), style.Radius(p.r(6)), style.Hover(style.Background(p.hover))).
 		Label(label).Role(ui.RoleCheckBox).Checked(on)
@@ -196,7 +200,16 @@ func (u *UI) appOption(p *pal, a appChoice, all []routes.Route) {
 		if skips || addedBadge != "" {
 			col = p.mute
 		}
-		ui.Text(displayApp(a.Name)).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(col), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
+		if a.Label != "" {
+			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+				ui.Text(a.Label).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(col), style.SingleLine(true))
+				if a.Label != a.Name {
+					ui.Text(a.Name).Style(style.FontSize(11), style.TextColor(p.mute), style.SingleLine(true))
+				}
+			})
+		} else {
+			ui.Text(displayApp(a.Name)).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(col), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
+		}
 		if skips {
 			ui.Text(i18n.T("不走 Bowel", "skips Bowel")).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 		} else if addedBadge != "" {
@@ -216,7 +229,7 @@ func (u *UI) appTag(p *pal, name string) {
 	}
 	ui.Row().Key("tag:"+strings.ToLower(name)).Style(style.Gap(4), style.Align(style.Center), style.Padding(1, 7, 1, 3), style.Radius(p.r(99)), style.Background(p.hair2), style.NoShrink(true)).Children(func() {
 		u.appIcon(p, a, 15)
-		ui.Text(displayApp(name)).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.ink), style.NoWrap(true))
+		ui.Text(cmp.Or(a.Label, displayApp(name))).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.ink), style.NoWrap(true))
 	})
 }
 
@@ -227,7 +240,7 @@ func (u *UI) appIcon(p *pal, a appChoice, size float32) {
 		ui.Image(bmp).Style(style.Width(size), style.Height(size), style.NoShrink(true)).AccessHidden(true)
 		return
 	}
-	r, _ := utf8.DecodeRuneInString(strings.TrimSuffix(a.Name, ".app"))
+	r, _ := utf8.DecodeRuneInString(cmp.Or(a.Label, strings.TrimSuffix(a.Name, ".app")))
 	ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(p.r(4)), style.Background(p.hair2), style.Justify(style.Center), style.Align(style.Center)).
 		AccessHidden(true).Children(func() {
 		ui.Text(strings.ToUpper(string(r))).Style(style.FontSize(size*.55), style.FontWeight(600), style.TextColor(p.ink2))

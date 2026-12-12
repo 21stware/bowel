@@ -22,7 +22,6 @@ import (
 // The phone's side, set on Android (app_android_system.go); nil elsewhere.
 var (
 	androidKeepAlive func() droidvpn.KeepAlive
-	androidApps      func() []droidvpn.App
 	androidOpen      func(screen string) bool
 )
 

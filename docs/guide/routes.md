@@ -133,4 +133,6 @@ A route group on Fastest has a Where row in its range: click All or some regions
 
 An App rule hands all of one app's connections to a group, and pinning that group to a fixed node sends the app through one node. It works on macOS, Windows, Linux and Android 10 or later. On macOS, a rule for Safari misses its pages: they are loaded by the system's WebKit network process, and Bowel offers to use that process instead.
 
+On Android, search by app name or package name. Bowel saves the package name, so the rule still matches if the app changes its display name.
+
 On Android, Settings › Background & VPN › Apps that skip Bowel is something else: an app on that list stays outside the VPN and connects directly, where no rule reaches it. Bowel has no mode that proxies only the apps you select.
