@@ -15,8 +15,9 @@ func TestDesktopFontSize(t *testing.T) {
 	for _, sz := range [][4]float32{{960, 660, 760, 660}, {1440, 900, 1200, 800}} {
 		u := fixtureUI()
 		u.set.section.Set("look")
-		home := ui.NewTester(u.view, sz[0], sz[1])
-		look := ui.NewTester(u.settingsView, sz[2], sz[3])
+		var mainWindow, settingsWindow *ui.Context
+		home := ui.NewTester(func() { mainWindow = ui.Current(); u.view() }, sz[0], sz[1])
+		look := ui.NewTester(func() { settingsWindow = ui.Current(); u.settingsView() }, sz[2], sz[3])
 		settle := func() { look.Advance(time.Second); home.Advance(time.Second) }
 		box := func(tt *ui.Tester, s string, w, h float32) ui.Rect {
 			t.Helper()
@@ -52,9 +53,16 @@ func TestDesktopFontSize(t *testing.T) {
 			case 0:
 				base = r
 			case 1:
+				// Linux rounds line metrics to whole pixels. Check the exact scale
+				// on each window and that each label actually grew.
+				for _, c := range []*ui.Context{mainWindow, settingsWindow} {
+					if scale := c.Theme().TextScale; scale != 1.25 {
+						t.Errorf("%v: text scale %v, want 1.25", sz, scale)
+					}
+				}
 				for k := range 3 {
-					if d := r[k].H / base[k].H; d < 1.249 || d > 1.251 {
-						t.Errorf("%v: text %d grew by %v", sz, k, d)
+					if r[k].H <= base[k].H {
+						t.Errorf("%v: text %d did not grow: %v → %v", sz, k, base[k], r[k])
 					}
 				}
 			case 2:
