@@ -48,18 +48,6 @@ func init() {
 		}
 		return false
 	}
-	platformApps = func() []string {
-		v, err := androidVPN()
-		if err != nil {
-			return nil
-		}
-		apps, _ := v.Apps()
-		out := make([]string, 0, len(apps))
-		for _, p := range apps {
-			out = append(out, p.Package)
-		}
-		return out
-	}
 }
 
 // androidSDK is the system's API level, 0 when it can't be read.

@@ -131,4 +131,6 @@ bowel rules test api.openai.com   # 这个地址命中哪条规则、走哪个�
 
 「应用」规则把一个 App 的所有连接交给一个路由组；把这个路由组设成固定节点，这个 App 就只走一个节点。macOS、Windows、Linux 和 Android 10 及以上都支持。macOS 上给 Safari 加的规则管不到网页：网页是系统的 WebKit 网络进程连的，Bowel 会提示并可以一点改用那个进程。
 
+Android 上可以搜应用名或包名。规则按包名匹配，应用改名后原来的规则仍然有效。
+
 Android 上「设置 › 后台与 VPN ›「不走 Bowel 的 App」」是另一回事：列表里的 App 完全不经过 VPN，直接联网，规则也管不到它。Bowel 没有「只代理选中的 App」的模式。

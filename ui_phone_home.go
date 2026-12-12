@@ -301,7 +301,12 @@ func (u *UI) phoneCell(p *pal, id string, at func(id, open string) ui.Rect) {
 		case o == "":
 			return phoneCellView{"normal", r.W, r.H}
 		case o == id:
-			return phoneCellView{"open", r.W, r.H}
+			// Only the map draws at a fixed height. Rebuilding the other
+			// cells as the keyboard rises would drop the field's focus.
+			if id == "map" {
+				return phoneCellView{"open", r.W, r.H}
+			}
+			return phoneCellView{"open", r.W, 0}
 		case r.H <= 0:
 			return phoneCellView{"gone", 0, 0}
 		case r.W < at("map", o).W*.75:

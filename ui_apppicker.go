@@ -80,12 +80,12 @@ func (u *UI) appsListed(apps []appChoice, tried map[string]bool, icons map[strin
 // choice made can be changed.
 func pickable(apps []appChoice, typed string) []appChoice {
 	q := strings.ToLower(strings.TrimSpace(typed))
-	if q == "" || slices.ContainsFunc(apps, func(a appChoice) bool { return strings.ToLower(a.Name) == q }) {
+	if q == "" || slices.ContainsFunc(apps, func(a appChoice) bool { return a.Label == "" && strings.ToLower(a.Name) == q }) {
 		return apps
 	}
 	var out []appChoice
 	for _, a := range apps {
-		if strings.Contains(strings.ToLower(a.Name), q) {
+		if strings.Contains(strings.ToLower(a.Name), q) || strings.Contains(strings.ToLower(a.Label), q) {
 			out = append(out, a)
 		}
 	}
