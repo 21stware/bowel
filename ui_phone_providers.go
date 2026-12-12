@@ -626,11 +626,11 @@ func (u *UI) provPhoneMore(p *pal, pv ProviderView, open *ui.Signal[bool]) {
 var provPhoneSorts = []string{"", "name", "place", "delay", "ping", "proto", "hist", "use"}
 
 func provPhoneSortWords() []string {
-	return []string{i18n.T("来源顺序", "Source order"), i18n.T("节点名", "Name"), i18n.T("出口位置", "Exit location"), i18n.T("延迟", "Delay"), "Ping", i18n.T("协议", "Protocol"), i18n.T("最近 12 次", "Last 12"), i18n.T("正在用", "In use by")}
+	return []string{i18n.T("来源顺序", "Source order"), i18n.T("节点名", "Name"), i18n.T("出口位置", "Exit location"), phoneViaWord(), phonePingWord(), i18n.T("协议", "Protocol"), i18n.T("最近 12 次", "Last 12"), i18n.T("正在用", "In use by")}
 }
 
 // provPhoneNodes 是节点列表：筛选（关键字、状态、地区、分组、排序）在
-// 上面，一行一个节点：勾（用不用）、旗、名字和位置·协议、延迟。
+// 上面，一行一个节点。
 func (u *UI) provPhoneNodes(p *pal, cur *ui.Memo[ProviderView]) {
 	pr := &u.prov
 	tab := u.provTableOf(cur)
@@ -692,11 +692,35 @@ func (u *UI) provPhoneNodes(p *pal, cur *ui.Memo[ProviderView]) {
 			})
 		})
 	})
+	// What the rows lay out by, from the page's width less what stands
+	// beside their lines: the tick and the insets.
+	c := ui.Current()
+	cols := ui.NewMemo(func() phoneNodeCols {
+		return phoneNodeColsFor(p, c.Size().Get().Width-phoneTap-2*space1-phoneX, false)
+	})
+	// The numbers' names stay at the top as the nodes scroll under them.
+	ui.DynamicOn(func() phoneNodeCols {
+		if len(tab.shown.Get()) == 0 {
+			return phoneNodeCols{}
+		}
+		return cols.Get()
+	}, func(cols phoneNodeCols) {
+		if cols == (phoneNodeCols{}) { // no node to name them for
+			return
+		}
+		phoneNodeHead(p, cols, 0, func() {
+			ui.Text(i18n.T("名称", "Name")).Style(style.FontSize(phoneNodeSmall), style.FontWeight(600), style.TextColor(p.mute), style.Padding(0, 0, 0, phoneTap+space1))
+		}).Key("cols").Style(style.Position(style.Sticky), style.Top(0), style.Padding(0, phoneX, 0, space1), style.Background(p.card))
+	})
 	// The page scrolls as a whole (provPhoneDetail): the list is as high as
 	// its rows, and makes a node's only while it shows, or is a screen
 	// from it. 500 nodes made at once stalled the push on Android.
 	listItems := ui.NewMemoFunc(func() []provListRow {
-		return provListRows(cur.Get(), len(tab.rows.Get()), len(tab.shown.Get()), items.Get())
+		rows := provListRows(cur.Get(), len(tab.rows.Get()), len(tab.shown.Get()), items.Get())
+		for i := range rows {
+			rows[i].cols = cols.Get()
+		}
+		return rows
 	}, nil)
 	nodes := ui.List(listItems, func(r provListRow) string { return r.id }, func(r provListRow, _ ui.ListRow) {
 		switch r.kind {
@@ -712,19 +736,18 @@ func (u *UI) provPhoneNodes(p *pal, cur *ui.Memo[ProviderView]) {
 				ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.provGroupRow(p, r.it.group, r.it.key, r.it.members) })
 				return
 			}
-			u.provPhoneNode(p, r.it.r, r.it.group)
+			u.provPhoneNode(p, r.it.r, r.it.group, r.cols)
 		}
-	}).MadeWhileShown(func(r provListRow) bool { return r.kind == 0 }).EstimatedRowHeight(phoneRowH).RowStyle(style.Radius(0)).Key("nodes")
+	}).MadeWhileShown(func(r provListRow) bool { return r.kind == 0 }).EstimatedRowHeight(phoneNodeH(p)).RowStyle(style.Radius(0)).Key("nodes")
 	nodes.OnHover(func(in bool) { pr.hold.Set(in && len(tab.shown.Peek()) > 0) })
 }
 
-// provPhoneNode 是一个节点，桌面表格的一行排成两三行：勾（44 宽，用不用
-// 它）、旗和名字、右边延迟；下面出口位置和它的来源标签 · 协议 · Ping、
-// 右边最近 12 次；有路由组在用它时再一行「正在用」。字重和颜色同桌面。
-// group 是它所在的分组方式，"" 不分组。
-func (u *UI) provPhoneNode(p *pal, r provNode, group string) {
+// provPhoneNode 是一个节点：勾（44 宽，用不用它），再是两行（phoneNodeCells）。
+// 长按说出截短了的名字，和正在用它的路由组。group 是它所在的分组方式，""
+// 不分组。
+func (u *UI) provPhoneNode(p *pal, r provNode, group string, cols phoneNodeCols) {
 	n := r.n
-	row := tableRowRule(ui.Row().Key(n.Name).Style(style.MinHeight(phoneRowH), style.Padding(space1, phoneX, space1, space1), style.Gap(space1), style.Align(style.Center)), p)
+	row := tableRowRule(ui.Row().Key(n.Name).Style(style.Height(phoneNodeH(p)), style.Padding(0, phoneX, 0, space1), style.Gap(space1), style.Align(style.Center)), p)
 	// What is on screen is tested by itself: the rows in view say so.
 	if !r.hidden {
 		ui.Show(row.InView(ui.InViewOptions{}).Get, func() {
@@ -751,66 +774,19 @@ func (u *UI) provPhoneNode(p *pal, r provNode, group string) {
 					}
 				}).Children(func() { provCheckMark(p, !r.hidden, false) })
 		}
-		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(4)).Children(func() {
-			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-				if group != "place" && !r.hidden {
-					flagBadge(p, nodeFlag(n), 14)
-				}
-				name := cellClip(ui.Text(n.Display).Style(style.FontSize(15), style.FontWeight(700), style.TextColor(p.ink), style.Shrink(1), style.MinWidth(0)), n.Display)
-				if r.hidden {
-					name.Style(style.FontWeight(500), style.TextColor(p.mute))
-				}
-				cut = name.Truncated()
-				if n.MissingDialer != "" {
-					ui.Textf(i18n.T("经 %s", "via %s"), n.MissingDialer).Style(style.FontSize(12), style.TextColor(p.signal), style.NoWrap(true), style.NoShrink(true))
-				}
-				ui.Spacer()
-				// The delay is named, as Ping under it is: two numbers on a
-				// row read alike (TG #1214).
-				if !r.hidden {
-					ui.Text(i18n.T("经节点", "Via node")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
-				}
-				switch {
-				case r.hidden:
-					ui.Text(i18n.T("不使用", "Not in use")).Style(style.FontSize(13), style.TextColor(p.faint), style.NoWrap(true))
-				case p.timedOut(n.Delay, n.Tested):
-					failTag(p, fmtDelay(n), 12)
-				default:
-					cellNum(fmtDelay(n), 14, delayColor(p, n.Delay, n.Tested)).Style(style.FontWeight(600))
-				}
-			})
-			if r.hidden {
-				return
-			}
-			// The city and the protocol whole: what does not fit goes to
-			// the next line, Ping first.
-			ui.Row().Style(style.Wrap(true), style.Justify(style.Start), style.GapX(6), style.GapY(2), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-				ui.Text(placeName(n)).Style(style.FontSize(13), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
-				locTag(p, n.Where.Source)
-				if n.Type != "" {
-					ui.Text("· "+n.Type).Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.MaxWidth(style.Fill))
-				}
-				if !n.Composite && n.Ping > 0 {
-					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-						ui.Text(i18n.T("· 直连 Ping", "· Direct ping")).Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
-						cellNum(fmtMs(n.Ping, true), 13, delayColor(p, n.Ping, true)).Style(style.FontWeight(600), style.NoShrink(true))
-					})
-				}
-				ui.Spacer()
-				if len(n.History) > 0 {
-					provHistory(p, n.History)
-				}
-			})
-			ui.Show(func() bool { return u.provUsed(n.Name) }, func() {
-				ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-					ui.Text(i18n.T("正在用", "In use by")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
-					u.provUsedBy(p, n.Name)
-				})
-			})
-		})
+		phoneNodeCells(p, phoneNode{n: n, cols: cols, flag: group != "place" && !r.hidden, off: r.hidden,
+			used: func() bool { return u.provUsed(n.Name) },
+			name: func(e ui.Element) { cut = e.Truncated() }})
 	})
-	// A name cut short shows whole on a long press of its row.
-	u.holdFull(row, cut.Get, n.Display)
+	row.OnLongPress(func() {
+		full, used := n.Display, u.phoneUsedBy(n.Name)
+		if used != "" {
+			full += "\n" + fmt.Sprintf(i18n.T("正在用：%s", "In use by %s"), used)
+		} else if !cut.Get() {
+			return
+		}
+		u.toasts.Update(func(m []string) []string { return append(m, full) })
+	})
 }
 
 // provUsed says whether a route group uses node now (provUsedBy's chips).
