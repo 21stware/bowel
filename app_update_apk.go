@@ -5,7 +5,8 @@ package main
 // APK. As the Flutter app did (mobile/bridge/update.go, state.dart), the app
 // asks the project's releases now and then whether there is a newer one and,
 // when the user taps 去下载, opens that release's APK for this ABI in the
-// browser, which downloads it; the system installs it from there. The
+// browser on phones. A TV downloads the same release in the app and asks
+// the system to confirm installation (app_tv_update.go). The
 // update shows through the desktop's state (a.upd) and words (ui_update.go):
 // osUpdate is replaced here, and a found update has open in place of
 // install. The notice on 代理 can be closed for one version; 设置 › 关于
@@ -151,6 +152,9 @@ func (a *App) useAPKUpdates() {
 		apkState.mu.Unlock()
 		if up == nil {
 			return nil, nil
+		}
+		if tvMode() {
+			return a.tvAPKUpdate(*up), nil
 		}
 		return &foundUpdate{Version: up.Version, open: a.openAPKUpdate}, nil
 	}

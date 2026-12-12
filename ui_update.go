@@ -185,6 +185,10 @@ func (u *UI) panelUpdate(p *pal) {
 // version and install it without waiting for the reminder. Its words follow
 // the update; its buttons are made anew as what they can do changes.
 func (u *UI) updateRow(p *pal) {
+	if optTV {
+		u.tvUpdateRow(p)
+		return
+	}
 	title := i18n.T("软件更新", "Software update")
 	desc := func() string {
 		snap := u.snap.Get()
