@@ -739,8 +739,8 @@ func TestRegionMenus(t *testing.T) {
 		u.home.open("routes", "ai")
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-		chooseScope(t, tt, "地区", "TW")
-		if m := menuOf(t, tt, "地区 TW"); !slices.Contains(m, "TW") || !slices.Contains(m, "调整常用地区…") {
+		chooseScope(t, tt, "地区", "TW · 台湾")
+		if m := menuOf(t, tt, "地区 TW"); !slices.Contains(m, "TW · 台湾") || !slices.Contains(m, "调整常用地区…") {
 			t.Errorf("the range's regions: %q", m)
 		}
 		if q := u.policy("ai"); !slices.Equal(q.Regions, []string{"TW"}) {
@@ -750,9 +750,9 @@ func TestRegionMenus(t *testing.T) {
 		u.setStrategy("ai", routes.ModeFixed)
 		tt.Frame()
 		tt.Advance(time.Second)
-		chooseScope(t, tt, "地区", "🇹🇼 TW")
+		chooseScope(t, tt, "地区", "🇹🇼 TW · 台湾")
 		m := menuOf(t, tt, "地区 🇹🇼 TW")
-		if !slices.Contains(m, "🇹🇼 TW") || !slices.Contains(m, "未知") && !slices.Contains(m, "Unknown") {
+		if !slices.Contains(m, "🇹🇼 TW · 台湾") || !slices.Contains(m, "未知") && !slices.Contains(m, "Unknown") {
 			t.Errorf("the filter's regions: %q", m)
 		}
 		shot(t, tt, "region-menu"+map[bool]string{false: "", true: "-dark"}[dark])

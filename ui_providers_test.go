@@ -268,6 +268,23 @@ func TestProviderHead(t *testing.T) {
 	noUntracked(t, tt)
 }
 
+func TestProviderRegionLabel(t *testing.T) {
+	u := providersUIFixture(t)
+	tt := ui.NewTester(u.view, 1060, 760)
+	u.prov.regions.Set(map[string]bool{"JP": true})
+	tt.Advance(time.Second)
+	if tt.HasText("JP · 日本") || !tt.HasText("日本") {
+		t.Fatal("collapsed filter should show the name only")
+	}
+	if err := tt.Click("全部地区"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if !tt.HasText("JP · 日本") {
+		t.Fatal("open region filter should show both code and name")
+	}
+}
+
 func TestProviderTable(t *testing.T) {
 	u := providersUIFixture(t)
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
