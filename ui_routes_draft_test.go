@@ -122,7 +122,7 @@ func TestRouteDraftDiscard(t *testing.T) {
 	tt.Advance(time.Second)
 	start := u.overSeq
 	saved := func() routes.Policy { return u.shownSettings().Routing.Policy("ai") }
-	chooseScope(t, tt, "地区", regions[0])
+	chooseScope(t, tt, "地区", regionMenuLabel(regions[0]))
 	var pv ProviderView
 	for _, p := range u.snap.Peek().Providers {
 		if p.Enabled {
@@ -142,11 +142,11 @@ func TestRouteDraftDiscard(t *testing.T) {
 		t.Fatalf("after 放弃更改: %+v, %q", q, tt.Texts())
 	}
 	// A region chosen and taken back: nothing left to apply.
-	chooseScope(t, tt, "地区", regions[0])
+	chooseScope(t, tt, "地区", regionMenuLabel(regions[0]))
 	if !tt.HasText("应用更改") {
 		t.Fatal("no bar for a region")
 	}
-	chooseIn(t, tt, "地区 "+regions[0], regions[0])
+	chooseIn(t, tt, "地区 "+regions[0], regionMenuLabel(regions[0]))
 	if tt.HasText("应用更改") || u.drafted("ai") || u.overSeq != start {
 		t.Fatalf("a draft that changes nothing still shows: %q", tt.Texts())
 	}
