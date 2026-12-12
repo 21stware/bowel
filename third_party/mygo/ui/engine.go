@@ -557,6 +557,10 @@ type engine struct {
 	// out of sight, rather than draw frames nobody sees.
 	held    bool
 	inFrame bool
+	// unseen says the frame running is of a window that draws none now
+	// (windowHost.watchUnseen): it ends laid out, with what left freed,
+	// and what it would paint waits for one that shows.
+	unseen bool
 	// counted says the frame running counted itself in stats.Frames, as
 	// it does before laying out (frameBefore).
 	counted bool
@@ -1061,6 +1065,11 @@ func (e *engine) frame(now time.Time) {
 		// What that changes, as a button showing on the row, lays out.
 		e.rehover()
 		e.layout()
+	}
+	if e.unseen {
+		e.recycle()
+		e.trimKidsBuf()
+		return
 	}
 	e.paint()
 	if e.closing {
