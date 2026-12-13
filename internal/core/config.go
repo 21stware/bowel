@@ -221,7 +221,11 @@ func BuildConfig(in Input) ([]byte, error) {
 	// addresses while IPv6 is off (the dns section's ipv6), so that apps
 	// keep to IPv4 as they did. Off, IPv6 isn't probed, so whether this
 	// network has it is unknown here; without it nothing more gets out.
-	coreIPv6 := ipv6 || ipv6Leaks && in.Tun && in.locks()
+	// The iOS tunnel takes IPv6 whatever the network has (TunFD, where
+	// IPv6 leaks): it is set up once, before the app knows of a network
+	// changed while it sleeps, and the core reads what it is handed.
+	systemTunIPv6 := TunFD > 0 && ipv6Leaks
+	coreIPv6 := ipv6 || ipv6Leaks && in.Tun && (systemTunIPv6 || in.locks())
 	dev := in.Dev
 	// The core ignores rules outside rule mode, and with them the way to
 	// this machine's own networks; see rulesFor.
@@ -500,6 +504,10 @@ func BuildConfig(in Input) ([]byte, error) {
 			// and DNS are the ones VpnService gave the device.
 			tun["stack"], tun["mtu"] = "gvisor", 1500
 			tun["inet4-address"] = []string{"198.18.0.1/30"}
+			if systemTunIPv6 {
+				// What PacketTunnelProvider.swift gives the device.
+				tun["inet6-address"] = []string{"fdfe:dcba:9876::1/126"}
+			}
 			tun["dns-hijack"] = []string{"any:53"}
 		}
 		if len(dev.TunExclude) > 0 {
