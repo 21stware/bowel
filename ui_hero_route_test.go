@@ -15,6 +15,7 @@ import (
 // that group's: its name, its node in use, its share; and 换节点 opens
 // 主控 at the group's own nodes and strategy.
 func TestHeroShowsChosenRoute(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings.HeroRoute = "ai" })
 	tt := ui.NewTester(u.view, 1060, 760)
@@ -52,6 +53,7 @@ func TestHeroShowsChosenRoute(t *testing.T) {
 // TestHeroStrategyMenu: the board's 主控 has the buttons that change the
 // exit: another node, the fastest, or none.
 func TestHeroStrategyMenu(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -66,6 +68,7 @@ func TestHeroStrategyMenu(t *testing.T) {
 // TestHeroDirectRoute: a group chosen for the hero that goes without a
 // node says so, and offers to go by a node again.
 func TestHeroDirectRoute(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) {
 		i := slices.IndexFunc(s.Routes, func(r RouteView) bool { return r.ID == "media" })
@@ -110,6 +113,7 @@ func TestHeroRouteFallsBack(t *testing.T) {
 // choosing one shows it from then on; choosing the default route clears
 // the choice.
 func TestHeroRoutePicker(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -161,12 +165,12 @@ func TestFixOpensTheGroup(t *testing.T) {
 	u.page.Set("home")
 	u.editSnap(func(s *Snapshot) { s.Settings.HeroRoute = "ai" })
 	u.issueAction("fix:ai")
-	if u.page.Peek() != "routes" || u.home.sub.Peek() != "ai" {
-		t.Errorf("fix:ai: %q %q", u.page.Peek(), u.home.sub.Peek())
+	if !u.drawer.open.Peek() || u.drawer.rid.Peek() != "ai" {
+		t.Errorf("fix:ai: the drawer on %q", u.drawer.rid.Peek())
 	}
 	u.issueAction("fix:default")
-	if u.page.Peek() != "routes" || u.home.sub.Peek() != routes.Default {
-		t.Errorf("fix:default: %q %q", u.page.Peek(), u.home.sub.Peek())
+	if u.drawer.rid.Peek() != routes.Default {
+		t.Errorf("fix:default: the drawer on %q", u.drawer.rid.Peek())
 	}
 }
 

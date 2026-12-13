@@ -152,6 +152,7 @@ func (u *UI) routesPage(p *pal) {
 		style.BorderWidth(1, 0, 0, 0), style.BorderColor(p.hair))
 	size := page.Size()
 	page.Children(func() {
+		u.rulesPaused(p)
 		// The page's bar, as 提供商's: what to look up, then what to add.
 		ui.Show(func() bool { return !u.imported() }, func() {
 			ui.Row().Key("routes-bar").Style(style.NoShrink(true), style.Gap(space3), style.Padding(space3, paneX), style.Align(style.Center),
@@ -169,6 +170,38 @@ func (u *UI) routesPage(p *pal) {
 		ui.DynamicOn(w, func(pw float32) {
 			u.routesPane(p, pw, true)
 		})
+	})
+}
+
+// rulesPaused says, while the mode isn't the rules', that what is
+// configured here waits, and leads back to it.
+func (u *UI) rulesPaused(p *pal) {
+	ui.DynamicOn(func() string { return u.snap.Get().Mode }, func(mode string) {
+		say := ""
+		switch mode {
+		case "global":
+			say = i18n.T("当前是全局模式，规则暂停：所有流量使用「其他流量」的节点。修改会保存，切换到规则模式后生效", "Global mode: rules are paused and all traffic uses Other's node. Changes are kept and apply in rule mode")
+		case "direct":
+			say = i18n.T("当前是直连模式，规则暂停：所有流量直接连接。修改会保存，切换到规则模式后生效", "Direct mode: rules are paused and all traffic connects directly. Changes are kept and apply in rule mode")
+		default:
+			return
+		}
+		ui.Row().Key("rules-paused").Style(style.NoShrink(true), style.Gap(12), style.Padding(8, paneX), style.Align(style.Center),
+			style.Background(p.warn.Alpha(.1)), style.BorderWidth(0, 0, 1, 0), style.BorderColor(p.hair)).Children(func() {
+			ui.Text(say).Style(style.FontSize(textMeta), style.TextColor(p.ink), style.MaxLines(2), style.Grow(1), style.Basis(0), style.MinWidth(0))
+			btn(p, i18n.T("切换到规则模式", "Switch to rule mode")).Key("to-rule").Style(style.NoShrink(true)).OnClick(func() { u.setMode("rule") })
+		})
+	})
+}
+
+// seeInControl ends the open group's detail: the drawer its node is
+// changed in, as on 总控, and 总控, showing only it.
+func (u *UI) seeInControl(p *pal, rid string) {
+	ui.Row().Key("detail-foot").Style(style.NoShrink(true), style.Padding(9, paneX), style.Gap(18), style.Justify(style.End), style.BorderWidth(1, 0, 0, 0), style.BorderColor(p.hair)).Children(func() {
+		ui.Show(func() bool { return u.flowPicks("rule", rid) }, func() {
+			link(p, i18n.T("更换节点", "Change node"), func() { u.openDrawer(rid) })
+		})
+		link(p, i18n.T("在总控中查看 →", "See it in Control →"), func() { u.watchRoute(rid) })
 	})
 }
 
@@ -493,14 +526,74 @@ func (u *UI) narrowEntry(p *pal, rid string, sel func() string, inPage bool) ui.
 			// 其他流量's too: the board's row has its own, apart from the
 			// hero's exit, which is the same node.
 			if inPage {
-				u.narrowExit(p, rid)
+				u.narrowRange(p, rid)
 			} else {
 				u.share(routeExitMatch(rid), "exit:"+rid, func() ui.Element { return u.narrowExit(p, rid) })
 			}
 		})
-		ui.Column().Style(style.Width(sideNumberW), style.NoShrink(true), style.Gap(3), style.Align(style.End)).Children(func() { u.narrowDelay(p, rid, inPage) })
+		if inPage {
+			ui.Text(func() string {
+				if rid == routes.Default {
+					return ""
+				}
+				return fmt.Sprintf(i18n.T("%d 条规则", "%d rules"), r().Rules)
+			}).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+			return
+		}
+		ui.Column().Style(style.Width(sideNumberW), style.NoShrink(true), style.Gap(3), style.Align(style.End)).Children(func() { u.narrowDelay(p, rid) })
 	})
 	return b
+}
+
+// rangeWord is what group r is set to do: its strategy, and how many nodes
+// it chooses among. What it uses now is 总控's to show.
+func (u *UI) rangeWord(r RouteView) string {
+	word := u.policyLong(r)
+	if r.Reject || u.snap.Get().Imported != nil || !routes.ChoosesExit(r.ID) {
+		return word
+	}
+	q := u.policy(r.ID)
+	n := 0
+	switch u.policyType(r.ID) {
+	case routes.ModeFixed:
+		if nd, ok := u.node(q.Fixed); ok {
+			return word + " · " + nd.Display
+		}
+		return word
+	case routes.ModeOrder:
+		n = len(q.Order)
+	case "follow", "direct":
+		return word
+	default:
+		for _, nd := range u.snap.Get().Nodes {
+			if nodeInScope(q, nd) {
+				n++
+			}
+		}
+	}
+	return word + " · " + fmt.Sprintf(i18n.T("%d 个节点", "%d nodes"), n)
+}
+
+// narrowRange is rangeWord in group rid's row on 路由组's page, or that
+// nothing gets out by the group.
+func (u *UI) narrowRange(p *pal, rid string) {
+	bad := func() bool {
+		rv := u.route(rid)
+		_, lockSays := lockNow(rv)
+		return rv.Broken != "" && !rv.Direct || lockSays != ""
+	}
+	text := func() string {
+		if bad() {
+			return u.exitWord(u.route(rid))
+		}
+		return u.rangeWord(u.listedRoute(rid))
+	}
+	ui.Text(text).Style(style.FontSize(textMeta), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.TextColor(func() style.Color {
+		if bad() {
+			return p.signal
+		}
+		return p.mute
+	})).Tooltip(text)
 }
 
 // narrowExit is where group rid leaves in its row: the node, with its
@@ -545,11 +638,7 @@ func (u *UI) exitName(p *pal, rid string, ink style.Color, size float32, weight 
 
 // narrowDelay is group rid's delay in its row, over its rules and share
 // of the traffic; made anew as they change.
-func (u *UI) narrowDelay(p *pal, rid string, inPage bool) {
-	seePage := "home"
-	if inPage {
-		seePage = "routes"
-	}
+func (u *UI) narrowDelay(p *pal, rid string) {
 	type delay struct {
 		word, node    string
 		delay         int
@@ -563,13 +652,13 @@ func (u *UI) narrowDelay(p *pal, rid string, inPage bool) {
 			n = n.On(rid)
 			d.word, d.node, d.delay, d.tested = fmtDelay(n), n.Name, int(n.Delay), n.Tested
 			// The board's delay flies here, as its node's name does.
-			d.flies = !inPage && n.Tested && !p.timedOut(n.Delay, n.Tested)
+			d.flies = n.Tested && !p.timedOut(n.Delay, n.Tested)
 		}
 		return d
 	}, func(d delay) {
 		col := p.mute
 		if d.node != "" {
-			u.seeOn(seePage, d.node, u.routeNow(rid).Main.URL)
+			u.seeOn("home", d.node, u.routeNow(rid).Main.URL)
 			n, _ := u.nodeNow(d.node)
 			n = n.On(rid)
 			col = delayColor(p, n.Delay, n.Tested)
@@ -579,8 +668,6 @@ func (u *UI) narrowDelay(p *pal, rid string, inPage bool) {
 		}
 		if d.flies {
 			u.share(delayMatch{rid}, "delay:"+rid, text)
-		} else if inPage {
-			text()
 		} else {
 			u.slideIn(text(), fromRight)
 		}
@@ -588,11 +675,7 @@ func (u *UI) narrowDelay(p *pal, rid string, inPage bool) {
 		if rid != routes.Default {
 			line = fmt.Sprintf(i18n.T("%d 条 · %d%%", "%d · %d%%"), d.rules, d.share)
 		}
-		e := ui.Text(line).Style(style.FontSize(textLabel), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true))
-		if !inPage {
-			e = u.slideIn(e, fromRight)
-		}
-		e.Tooltip(fmt.Sprintf(i18n.T("%d 条规则 · 约占今日 %d%% 的流量", "%d rules · about %d%% of today's traffic"), d.rules, d.share))
+		u.slideIn(ui.Text(line).Style(style.FontSize(textLabel), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true)), fromRight).Tooltip(fmt.Sprintf(i18n.T("%d 条规则 · 约占今日 %d%% 的流量", "%d rules · about %d%% of today's traffic"), d.rules, d.share))
 	})
 }
 
@@ -738,6 +821,9 @@ func (u *UI) routeDetailBody(p *pal, rid string, w float32, inPage bool) headFol
 		}
 		u.groupPolicyTabOn(p, rv, w, seePage)
 	})
+	if inPage {
+		u.seeInControl(p, rid)
+	}
 	return fold
 }
 
@@ -845,6 +931,10 @@ func (u *UI) detailTitle(p *pal, rid string, all []routes.Route, group routes.Ro
 	// The lock, put on in 更多, still shows by the name, and says so when it
 	// can't hold.
 	locked := func() bool { return !imported && u.shownSettings().Routing.Locked(rid) || r().Locked }
+	if inPage && !imported && routes.Lockable(rid) {
+		u.lockToggle(p, rid)
+		locked = func() bool { return false }
+	}
 	ui.Show(locked, func() {
 		ui.Row().Key("locked").Style(style.Gap(4), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 			lockMark(p, r, 12)
@@ -878,7 +968,7 @@ func (u *UI) detailTitle(p *pal, rid string, all []routes.Route, group routes.Ro
 	ui.Text(sub).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0)).Tooltip(sub)
 	// Group-level actions (出口锁定, 删除分组) live on the group's header;
 	// service-level actions live on the service's own header bar (servicePage).
-	u.groupMore(p, rid, found)
+	u.groupMore(p, rid, found, !inPage)
 	if !inPage && !ui.Untrack(onPhone) { // a phone's page has its back instead
 		ui.Show(func() bool { return f.Get() < 1 }, func() {
 			detailClose(p, "collapse", u).Style(style.Margin(0, -8, 0, 0))
@@ -902,9 +992,10 @@ func (u *UI) serviceToggle(p *pal, s routes.Service) {
 }
 
 // groupMore is 更多 at the end of the open group's title: the group's own
-// actions (出口锁定 and 删除分组), separate from a service's actions.
-func (u *UI) groupMore(p *pal, rid string, found bool) {
-	canLock := func() bool { return !u.imported() && routes.Lockable(rid) && !u.policy(rid).Direct }
+// actions (出口锁定 and 删除分组), separate from a service's actions. locks:
+// the lock is here, not a button of its own.
+func (u *UI) groupMore(p *pal, rid string, found, locks bool) {
+	canLock := func() bool { return locks && !u.imported() && routes.Lockable(rid) && !u.policy(rid).Direct }
 	canDel := found && !routes.Fixed(rid)
 	ui.Show(func() bool { return canLock() || canDel }, func() {
 		b := btnChevron(p, i18n.T("更多", "More"), false).Key("more")

@@ -61,6 +61,7 @@ func TestSourcesQuiet(t *testing.T) {
 // A source that is down is said on the cell, and the section offers the
 // fix without opening anything.
 func TestSourcesDown(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Sources = sourcesFixture(true) })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})

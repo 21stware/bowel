@@ -837,7 +837,7 @@ func (u *UI) actTable(p *pal) {
 		ui.Row().Style(style.Gap(10), style.Padding(8, paneX), style.Background(p.hair2), style.Align(style.Center)).Children(func() {
 			ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(radiusTag)), style.Background(p.faint))
 			ui.Text(actIdleNote()).Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.Grow(1))
-			btn(p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).OnClick(func() { u.page.Set("home") })
+			btn(p, u.homeTab("去主控开启 →", "Turn on in Control →", "去总控开启 →", "Turn on in Control →")).OnClick(func() { u.page.Set("home") })
 		})
 	})
 	head := tableHeadRule(ui.Row().Style(style.Gap(actGap), style.Margin(0, paneX), style.Padding(tableHeadTop, actPadX, tableHeadBottom, actPadX), style.Align(style.Center), style.Overflow(style.ClipX)), p)
@@ -898,7 +898,7 @@ func (u *UI) actTable(p *pal) {
 					return i18n.T("流量现在不经过 Bowel", "Traffic isn’t going through Bowel")
 				}).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(p.ink2))
 				ui.Text(i18n.T("开启接管后，经过 Bowel 的连接会显示在这里。", "Turn on Takeover, and connections through Bowel show up here.")).Style(style.FontSize(textBody), style.TextColor(p.mute))
-				btn(p, u.homeTab("去主控开启 →", "Turn on in Control →", "去代理开启 →", "Turn on in Proxy →")).Style(style.Margin(10, 0, 0, 0)).OnClick(func() { u.page.Set("home") })
+				btn(p, u.homeTab("去主控开启 →", "Turn on in Control →", "去总控开启 →", "Turn on in Control →")).Style(style.Margin(10, 0, 0, 0)).OnClick(func() { u.page.Set("home") })
 			}, func() {
 				ui.Text(i18n.T("没有符合条件的连接", "No matching connections")).Style(style.FontSize(textBody), style.TextColor(p.mute))
 			})
@@ -1632,7 +1632,7 @@ func (u *UI) actDevList(p *pal) {
 				switch {
 				case !u.snap.Get().Takeover.Gateway.Wanted:
 					return u.homeTab("网关没有打开。在「主控」页的「接管」里打开后，经过这台电脑的设备会列在这里。", "The gateway is off. Turn it on under Takeover on the Control page, and the devices that go through this computer are listed here.",
-						"网关没有打开。在「代理」页的「接管」里打开后，经过这台电脑的设备会列在这里。", "The gateway is off. Turn it on under Takeover on the Proxy page, and the devices that go through this computer are listed here.")
+						"网关没有打开。在「总控」页的「接管」里打开后，经过这台电脑的设备会列在这里。", "The gateway is off. Turn it on under Takeover on the Control page, and the devices that go through this computer are listed here.")
 				case len(u.snap.Get().Devices) == 0:
 					return i18n.T("还没有设备经过这里", "No device has come through yet")
 				}

@@ -53,6 +53,7 @@ func toolsParts(t *testing.T, tools []devtools.Tool) (*UI, *ui.Tester) {
 }
 
 func TestToolsInHero(t *testing.T) {
+	onTablet(t)
 	needTools(t)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Tools = toolsFixture() })

@@ -150,6 +150,7 @@ type App struct {
 	you         *locate.Result
 	lastNode    map[string]string // route id → node, to notice automatic switches
 	switched    *switchNote
+	journal     journal // 最近事件 (app_notes.go)
 	shareDay    string
 	routeBytes  map[string]int64 // today's download per route id
 	groupSeen   map[string]int64 // the monitor's GroupBytes when last added in
@@ -869,6 +870,7 @@ func (a *App) refresh() {
 	} else if onIOS && a.core.Status().State == core.Stopped {
 		a.listFileNodes()
 	}
+	a.noteChanges()
 	a.emit()
 }
 
@@ -1462,6 +1464,7 @@ func (a *App) begin(key string) func() {
 		a.mu.Lock()
 		delete(a.pending, key)
 		a.mu.Unlock()
+		a.noteChanges()
 		a.emit()
 	}
 }
@@ -2304,7 +2307,9 @@ func (a *App) noticeSwitches() {
 		if len(targets) == 0 {
 			continue
 		}
-		if speed.Failed(a.proxies[prev].HistoryOf(targets[0].URL)) {
+		failed := speed.Failed(a.proxies[prev].HistoryOf(targets[0].URL))
+		a.noteSwitched(r.ID, prev, n, failed)
+		if failed {
 			note := &switchNote{route: r.ID, from: prev, to: n, at: time.Now()}
 			a.switched = note
 			a.hideSwitchAt(note)
@@ -3047,7 +3052,9 @@ func (a *App) buildTick() Tick {
 	}
 	// Today's share per route: the bytes since the last tick, as the
 	// monitor counted them, however long ago that was.
-	day := time.Now().Format("2006-01-02")
+	today := time.Now()
+	day := today.Format("2006-01-02")
+	t.Blocked = a.mon.Usage(today.Sub(time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())), 0).Blocked
 	a.mu.Lock()
 	if a.shareDay != day {
 		a.shareDay, a.routeBytes = day, map[string]int64{}
@@ -3069,48 +3076,100 @@ func (a *App) buildTick() Tick {
 		start time.Time
 		id    string
 	}
-	apps := map[string]*AppRate{}
-	best := map[string]top{}
-	for _, c := range a.mon.Rates() {
-		r := apps[c.App]
+	type appIn struct{ app, route string } // route "" for all of them
+	apps := map[appIn]*AppRate{}
+	best := map[appIn]top{}
+	t.Routes = map[string]RouteTick{}
+	count := func(k appIn, c monitor.Rate, route string) {
+		r := apps[k]
 		if r == nil {
 			r = &AppRate{App: c.App}
-			apps[c.App] = r
+			apps[k] = r
 		}
 		r.Down += c.DownRate
 		r.Up += c.UpRate
 		r.Conns++
-		b, seen := best[c.App]
+		b, seen := best[k]
 		if !seen || c.DownRate > b.rate || c.DownRate == b.rate &&
 			(c.Start.Before(b.start) || c.Start.Equal(b.start) && c.ID > b.id) {
-			best[c.App] = top{c.DownRate, c.Start, c.ID}
-			r.Host, r.Route = c.Host, a.routeOfGroup(c.Group, c.Rule)
+			best[k] = top{c.DownRate, c.Start, c.ID}
+			r.Host, r.Route = c.Host, route
 		}
 	}
-	for _, r := range apps {
-		t.Apps = append(t.Apps, *r)
-	}
-	sort.Slice(t.Apps, func(i, j int) bool {
-		if t.Apps[i].Down != t.Apps[j].Down {
-			return t.Apps[i].Down > t.Apps[j].Down
+	// A group's route is the same for each of its connections: worked out
+	// once a tick, as there may be hundreds.
+	type way struct{ group, rule string }
+	ways := map[way]string{}
+	routeOf := func(group, rule string) string {
+		w := way{group, rule}
+		id, known := ways[w]
+		if !known {
+			id = a.routeOfGroup(group, rule)
+			ways[w] = id
 		}
-		return t.Apps[i].Conns > t.Apps[j].Conns
-	})
-	if len(t.Apps) > 8 {
-		t.Apps = t.Apps[:8]
+		return id
 	}
-	for _, e := range a.mon.Events(30) {
-		group := ""
-		if len(e.Chains) > 0 {
-			group = e.Chains[len(e.Chains)-1]
+	for _, c := range a.mon.Rates() {
+		route := routeOf(c.Group, c.Rule)
+		count(appIn{app: c.App}, c, route)
+		if route != "" {
+			count(appIn{c.App, route}, c, route)
+			rt := t.Routes[route]
+			rt.Conns++
+			rt.Up += c.UpRate
+			t.Routes[route] = rt
 		}
-		ev := Event{Time: e.Time, Text: e.App + " → " + e.Host, Route: a.routeOfGroup(group, "x"), Failed: e.Failed}
+	}
+	for k, r := range apps {
+		if k.route == "" {
+			t.Apps = append(t.Apps, *r)
+			continue
+		}
+		rt := t.Routes[k.route]
+		rt.Apps = append(rt.Apps, *r)
+		t.Routes[k.route] = rt
+	}
+	t.Apps = topApps(t.Apps)
+	for id, rt := range t.Routes {
+		rt.Apps = topApps(rt.Apps)
+		t.Routes[id] = rt
+	}
+	all := a.mon.Events(0)
+	t.Notes = a.notes(all, routeOf)
+	for _, e := range all {
+		if !e.Failed || time.Since(e.Time) > 10*time.Minute {
+			continue
+		}
+		if id := routeOf(lastOf(e.Chains), "x"); id != "" {
+			rt := t.Routes[id]
+			rt.Failed++
+			t.Routes[id] = rt
+		}
+	}
+	for _, e := range all[:min(len(all), 30)] {
+		ev := Event{Time: e.Time, Text: e.App + " → " + e.Host, Route: routeOf(lastOf(e.Chains), "x"), Failed: e.Failed}
 		if len(e.Chains) > 1 {
 			ev.Node = a.display(e.Chains[0])
 		}
 		t.Events = append(t.Events, ev)
 	}
 	return t
+}
+
+// topApps are the busiest of apps, in order, the same ones each time for
+// the same rates.
+func topApps(apps []AppRate) []AppRate {
+	sort.Slice(apps, func(i, j int) bool {
+		x, y := apps[i], apps[j]
+		switch {
+		case x.Down != y.Down:
+			return x.Down > y.Down
+		case x.Conns != y.Conns:
+			return x.Conns > y.Conns
+		}
+		return x.App < y.App
+	})
+	return apps[:min(len(apps), 8)]
 }
 
 // ---- Snapshot ----

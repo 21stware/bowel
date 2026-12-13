@@ -35,6 +35,7 @@ func routeInk(img image.Image, r image.Rectangle, cols []style.Color) int {
 // flew over its title and 连接 for 520 ms), and at rest no row cut short
 // shows its color over the cell's top edge (ux050 P1-2).
 func TestTrafficOpensClean(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	actPhoneSettle(tt)

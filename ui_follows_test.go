@@ -72,6 +72,7 @@ func TestBoardSpeedFollowsTick(t *testing.T) {
 // TestCompactTrafficTodayFollowsTick: squeezed to a strip beside an open
 // cell, 流量 still says today's total as it grows.
 func TestCompactTrafficTodayFollowsTick(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	u.home.x.Set("map")
 	tt := ui.NewTester(u.view, 1280, 800)
@@ -93,6 +94,7 @@ func TestCompactTrafficTodayFollowsTick(t *testing.T) {
 // cell, 接管 says who it is shared with as sharing with the LAN is turned
 // on and off elsewhere (the settings, the tray, an agent).
 func TestCompactTakeoverSharedFollows(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Takeover.Lan = false })
 	u.home.x.Set("map")
@@ -117,6 +119,7 @@ func TestCompactTakeoverSharedFollows(t *testing.T) {
 // moves to another node (自动最快 picking again), marks 当前 on the node
 // it moved to.
 func TestBandwidthCurrentFollows(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 1000)
 	defer tt.Close()
@@ -185,6 +188,7 @@ func TestDetailRuleFollowsTheRules(t *testing.T) {
 // source failing, an agent turning it off) goes back from the config's
 // group to the group's own strategy.
 func TestHeroPolicyFollowsImported(t *testing.T) {
+	onTablet(t)
 	u := importedFixture(t)
 	im, routesIn := u.snap.Peek().Imported, u.snap.Peek().Routes
 	own := fixtureUI().snap.Peek().Routes
@@ -716,6 +720,7 @@ func TestTailnetLogoutSaysWhichServer(t *testing.T) {
 // brings a region the nodes did not have, while the search is being typed
 // in, leaves the field its focus: the next letter goes on from the last.
 func TestNodeSearchKeepsFocusAsNodesCome(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 1000)
 	defer tt.Close()

@@ -36,6 +36,7 @@ func manyRoutesUI(t *testing.T) *UI {
 
 func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 	t.Run("routesNormal shows what fits and opens the rest", func(t *testing.T) {
+		onTablet(t)
 		u := manyRoutesUI(t)
 		tt := ui.NewTester(func() {
 			p := windowPal(palette())
@@ -66,10 +67,10 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		}
 		tt.Click("Group01")
 		tt.Advance(time.Second)
-		if u.page.Peek() != "routes" || u.cellSub().Peek() != "custom-1" {
-			t.Errorf("clicking Group01: got page=%q sub=%q, want routes/custom-1", u.page.Peek(), u.cellSub().Peek())
+		if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "custom-1" {
+			t.Errorf("clicking Group01: got cell=%q sub=%q, want routes/custom-1", u.cellX().Peek(), u.cellSub().Peek())
 		}
-		u.page.Set("home")
+		u.cellX().Set("")
 		u.cellSub().Set("")
 		tt.Advance(time.Second)
 		for _, s := range tt.Texts() {
@@ -81,8 +82,8 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 			}
 		}
 		tt.Advance(time.Second)
-		if u.page.Peek() != "routes" || u.cellSub().Peek() != "" {
-			t.Errorf("clicking +N: got page=%q sub=%q, want routes and the list", u.page.Peek(), u.cellSub().Peek())
+		if u.cellX().Peek() != "routes" || u.cellSub().Peek() != "" {
+			t.Errorf("clicking +N: got cell=%q sub=%q, want routes and the list", u.cellX().Peek(), u.cellSub().Peek())
 		}
 	})
 
@@ -115,8 +116,8 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 
 		tt.Click(lastLabel)
 		tt.Advance(time.Second)
-		if u.page.Peek() != "routes" || u.cellSub().Peek() != "custom-14" {
-			t.Errorf("clicking scrolled map card: got page=%q sub=%q, want routes/custom-14", u.page.Peek(), u.cellSub().Peek())
+		if !u.drawer.open.Peek() || u.drawer.rid.Peek() != "custom-14" {
+			t.Errorf("clicking scrolled map card: the drawer %v on %q, want custom-14", u.drawer.open.Peek(), u.drawer.rid.Peek())
 		}
 	})
 
@@ -134,6 +135,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 	})
 
 	t.Run("map legend stays inside squeezed map and scrolls", func(t *testing.T) {
+		onTablet(t)
 		u := manyRoutesUI(t)
 		box := ui.Rect{X: 0, Y: 0, W: 700, H: 190}
 		tt := ui.NewTester(func() {

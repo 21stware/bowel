@@ -42,7 +42,7 @@ func TestSetupFirstStep(t *testing.T) {
 			}
 		}
 		// The tabs and the state wait until there is something to show.
-		for _, s := range []string{"代理", "日志", "未接管"} {
+		for _, s := range []string{"总控", "日志", "未接管"} {
 			if tt.HasText(s) {
 				t.Errorf("first step shows %q", s)
 			}

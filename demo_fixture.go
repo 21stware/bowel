@@ -74,6 +74,20 @@ func fixtureTick(i int) Tick {
 	for _, v := range t.ByRoute {
 		t.Down += v
 	}
+	t.Failed, t.Blocked = 1, 1284
+	t.Routes = map[string]RouteTick{
+		"media": {Conns: 21, Up: t.Up / 3, Apps: t.Apps[:1]}, "dev": {Conns: 6, Up: t.Up / 6, Apps: t.Apps[1:2]},
+		"ai": {Conns: 9, Up: t.Up / 6, Apps: t.Apps[2:3]}, "default": {Conns: 14, Up: t.Up / 6, Failed: 1, Apps: t.Apps[3:4]},
+		"direct": {Conns: 8, Up: t.Up / 6},
+	}
+	ago := func(d time.Duration) time.Time { return demoNow().Add(-d) }
+	t.Notes = []Note{
+		{Time: ago(20 * time.Second), Kind: noteFail, Route: "default", Name: "x.com", From: "Arc", Bad: true},
+		{Time: ago(2 * time.Minute), Kind: noteSwitch, Route: "media", Name: "新加坡 01", From: "香港 03"},
+		{Time: ago(6 * time.Minute), Kind: noteSwitch, Route: "dev", Name: "东京 01", From: "东京 02", Bad: true},
+		{Time: ago(11 * time.Minute), Kind: noteProvider, Name: "服务商 A", Added: 2, Removed: 1},
+		{Time: ago(14 * time.Minute), Kind: noteTakeover, Name: "sys", On: true},
+	}
 	return t
 }
 

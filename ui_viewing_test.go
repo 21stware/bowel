@@ -107,10 +107,16 @@ func TestBoardMarksEachRoutesNode(t *testing.T) {
 	noUntracked(t, tt)
 }
 
-// The list of routes shows each route's node as that route tests it.
+// The list of routes, 分组出口's table and a tablet's, shows each route's
+// node as that route tests it.
 func TestRouteListShowsEachRoutesOwnDelay(t *testing.T) {
+	t.Run("control", func(t *testing.T) { routeListOwnDelay(t, "groups") })
+	t.Run("tablet", func(t *testing.T) { onTablet(t); routeListOwnDelay(t, "routes") })
+}
+
+func routeListOwnDelay(t *testing.T, cell string) {
 	u := viewingUI(8)
-	u.home.x.Set("routes")
+	u.home.x.Set(cell)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
 	n, _ := u.node(u.route("ai").Node)

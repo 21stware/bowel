@@ -46,7 +46,7 @@ func TestRoutesTopTabNavigation(t *testing.T) {
 		t.Errorf("clicking blank space in header bounced out of routes to %q", u.page.Peek())
 	}
 
-	// Switch back to 代理 via ⌘1 and return to 路由组 via ⌘4.
+	// Switch back to 总控 via ⌘1 and return to 路由组 via ⌘4.
 	tt.Key(ui.Cmd, ui.Key1)
 	tt.Advance(200 * time.Millisecond)
 	if u.page.Peek() != "home" {
@@ -58,10 +58,15 @@ func TestRoutesTopTabNavigation(t *testing.T) {
 		t.Fatalf("⌘4 went to %q", u.page.Peek())
 	}
 
-	// Clicking a route row on 代理 opens 路由组 at that group.
+	// A group chosen in 分组出口's table is the one its foot opens 路由组 at.
 	u.page.Set("home")
+	u.home.open("groups", "")
 	tt.Advance(200 * time.Millisecond)
-	if err := tt.Click("洛杉矶 VPS"); err != nil {
+	if err := tt.Click("AI 服务"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if err := tt.Click("在「路由组」中修改规则和范围 →"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(200 * time.Millisecond)
@@ -138,6 +143,7 @@ func TestRoutesRestoreBuiltinGroup(t *testing.T) {
 // directly on the desktop home board at 960×660 and 1060×760 without expanding
 // a cell, and remain visible in direct mode and when takeover is off.
 func TestHomeModeSwitch(t *testing.T) {
+	onTablet(t)
 	for _, sz := range [][2]float32{{960, 660}, {1060, 760}} {
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, sz[0], sz[1])
@@ -290,6 +296,7 @@ func TestCompactHeroClipsLongExit(t *testing.T) {
 // and app download rates while 流量分析 is expanded updates compact rows in
 // place without untracked reads or crashes.
 func TestCompactRoutesAndAppsStableOnTicks(t *testing.T) {
+	onTablet(t)
 	u := windowFixture(t)
 	u.home.x.Set("traffic")
 	u.tick.Set(Tick{

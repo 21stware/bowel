@@ -72,45 +72,47 @@ func (u *UI) bandwidthDialog(p *pal, rid string) {
 	h := &u.home
 	ui.Dialog(h.bwOpen, func(panel ui.Element) {
 		panel.Key("bandwidth-dialog")
-		plan := h.bwPlan
-		r := u.snap.Peek().route(rid)
-		dialogBox(panel, p, 440, func() {
-			dialogTitle(p, fmt.Sprintf(i18n.T("测%s的下载速度", "Test downloads on %s"), r.Name))
-			if len(plan.Nodes) == 0 {
-				ui.Text(i18n.T("列表里的节点还没有测得通延迟的。先点「全部测速」，再来测下载。", "None of the nodes listed has answered a delay test yet. Click Test all first, then test downloads.")).Style(s.FontSize(textMeta), s.TextColor(p.mute))
-				dialogFoot(func() {
-					button(p, i18n.T("关闭", "Close"), ctlPlain, ctlM).Key("bw-close").OnClick(func() { h.bwOpen.Set(false) })
-				})
-				return
-			}
-			say := fmt.Sprintf(i18n.T("经下面 %d 个节点依次下载测速文件，每个最多 %d 秒，比较真实的下载速度。测完不会自动换节点，由你来选。", "The test file is downloaded through each of these %d nodes in turn, for up to %d seconds each, to compare real download speeds. No node is switched to afterwards: you choose."), len(plan.Nodes), int(speed.DownloadTime/time.Second))
-			if plan.Round {
-				say = fmt.Sprintf(i18n.T("现在就测一轮：经下面 %d 个节点依次下载测速文件，每个最多 %d 秒。测完换到下载最快的节点（正在用的慢不到五分之一就不换），下一轮从测完时算起。", "A round, now: the test file is downloaded through each of these %d nodes in turn, for up to %d seconds each. The fastest download is then used (the node in use stays if it came within a fifth of it), and the next round is counted from then."), len(plan.Nodes), int(speed.DownloadTime/time.Second))
-			}
-			ui.Text(say).Style(s.FontSize(textMeta), s.TextColor(p.mute))
-			ui.Column().Children(func() {
-				for _, name := range plan.Nodes {
-					ui.Row().Key(name).Style(s.Gap(10), s.Padding(6, 0), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
-						n := ui.Untrack(func() NodeView { n, _ := u.node(name); return n })
-						shown := ui.Untrack(func() string { return u.nodeDisplay(name) })
-						ui.Box().Style(s.Width(22), s.NoShrink(true)).Children(func() { flagBadge(p, nodeFlag(n), 12) })
-						ui.Text(shown).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.MaxLines(1), s.Ellipsis("…"), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
-						// The group's node now: it may move while the dialog is open.
-						ui.Show(func() bool { return u.route(rid).Node == name }, func() {
-							ui.Text(i18n.T("当前", "Current")).Style(s.FontSize(textLabel), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
-						})
-					})
-				}
-			})
-			ui.Textf(i18n.T("最多会用掉约 %s 流量（每个节点最多 %s）。订阅按流量计费的话请留意；有的服务商不允许测速。", "This uses up to about %s of traffic (%s at most per node). Mind it if your subscription is metered; some providers don't allow speed tests."), fmtBytes(plan.MaxBytes), fmtBytes(plan.Cap)).Style(s.FontSize(textMeta), s.TextColor(p.ink2))
-			ui.Textf(i18n.T("测速文件：%s（可以在设置里换）", "Test file: %s (you can change it in Settings)"), plan.URL).Style(s.FontSize(textLabel), s.TextColor(p.mute), s.MaxLines(2), s.Ellipsis("…")).Tooltip(plan.URL)
-			dialogFoot(func() {
-				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("bw-cancel").OnClick(func() { h.bwOpen.Set(false) })
-				button(p, i18n.T("开始测试", "Start"), ctlPrimary, ctlM).Key("bw-start").OnClick(func() {
-					h.bwOpen.Set(false)
-					u.do(func() error { return u.app.testBandwidth(bg(), rid, plan) })
+		dialogBox(panel, p, 440, func() { u.bandwidthBody(p, rid, h.bwPlan, func() { h.bwOpen.Set(false) }) })
+	})
+}
+
+// bandwidthBody is what bandwidthDialog has for plan; done ends it.
+func (u *UI) bandwidthBody(p *pal, rid string, plan bandwidthPlan, done func()) {
+	r := u.snap.Peek().route(rid)
+	dialogTitle(p, fmt.Sprintf(i18n.T("测%s的下载速度", "Test downloads on %s"), r.Name))
+	if len(plan.Nodes) == 0 {
+		ui.Text(i18n.T("列表里的节点还没有测得通延迟的。先点「全部测速」，再来测下载。", "None of the nodes listed has answered a delay test yet. Click Test all first, then test downloads.")).Style(s.FontSize(textMeta), s.TextColor(p.mute))
+		dialogFoot(func() {
+			button(p, i18n.T("关闭", "Close"), ctlPlain, ctlM).Key("bw-close").OnClick(done)
+		})
+		return
+	}
+	say := fmt.Sprintf(i18n.T("经下面 %d 个节点依次下载测速文件，每个最多 %d 秒，比较真实的下载速度。测完不会自动换节点，由你来选。", "The test file is downloaded through each of these %d nodes in turn, for up to %d seconds each, to compare real download speeds. No node is switched to afterwards: you choose."), len(plan.Nodes), int(speed.DownloadTime/time.Second))
+	if plan.Round {
+		say = fmt.Sprintf(i18n.T("现在就测一轮：经下面 %d 个节点依次下载测速文件，每个最多 %d 秒。测完换到下载最快的节点（正在用的慢不到五分之一就不换），下一轮从测完时算起。", "A round, now: the test file is downloaded through each of these %d nodes in turn, for up to %d seconds each. The fastest download is then used (the node in use stays if it came within a fifth of it), and the next round is counted from then."), len(plan.Nodes), int(speed.DownloadTime/time.Second))
+	}
+	ui.Text(say).Style(s.FontSize(textMeta), s.TextColor(p.mute))
+	ui.Column().Children(func() {
+		for _, name := range plan.Nodes {
+			ui.Row().Key(name).Style(s.Gap(10), s.Padding(6, 0), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+				n := ui.Untrack(func() NodeView { n, _ := u.node(name); return n })
+				shown := ui.Untrack(func() string { return u.nodeDisplay(name) })
+				ui.Box().Style(s.Width(22), s.NoShrink(true)).Children(func() { flagBadge(p, nodeFlag(n), 12) })
+				ui.Text(shown).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.MaxLines(1), s.Ellipsis("…"), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
+				// The group's node now: it may move while the dialog is open.
+				ui.Show(func() bool { return u.route(rid).Node == name }, func() {
+					ui.Text(i18n.T("当前", "Current")).Style(s.FontSize(textLabel), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
 				})
 			})
+		}
+	})
+	ui.Textf(i18n.T("最多会用掉约 %s 流量（每个节点最多 %s）。订阅按流量计费的话请留意；有的服务商不允许测速。", "This uses up to about %s of traffic (%s at most per node). Mind it if your subscription is metered; some providers don't allow speed tests."), fmtBytes(plan.MaxBytes), fmtBytes(plan.Cap)).Style(s.FontSize(textMeta), s.TextColor(p.ink2))
+	ui.Textf(i18n.T("测速文件：%s（可以在设置里换）", "Test file: %s (you can change it in Settings)"), plan.URL).Style(s.FontSize(textLabel), s.TextColor(p.mute), s.MaxLines(2), s.Ellipsis("…")).Tooltip(plan.URL)
+	dialogFoot(func() {
+		button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("bw-cancel").OnClick(done)
+		button(p, i18n.T("开始测试", "Start"), ctlPrimary, ctlM).Key("bw-start").OnClick(func() {
+			done()
+			u.do(func() error { return u.app.testBandwidth(bg(), rid, plan) })
 		})
 	})
 }

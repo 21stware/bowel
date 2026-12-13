@@ -24,12 +24,10 @@ func TestEscapePutsTheWindowAway(t *testing.T) {
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.MoveTo(ui.Point{X: 1040, Y: 740})
 	tt.Advance(time.Second)
-	u.home.x.Set("routes")
-	u.home.sub.Set("ai")
+	u.home.x.Set("traffic")
 	tt.Frame()
 	tt.Advance(time.Second)
 
-	// The routes cell shows its list beside the group: no step between.
 	escape(tt)
 	if u.home.x.Peek() != "" || u.home.sub.Peek() != "" || u.closes != 0 {
 		t.Fatalf("first Escape: x %q sub %q closes %d, want the whole board", u.home.x.Peek(), u.home.sub.Peek(), u.closes)

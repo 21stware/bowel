@@ -46,11 +46,7 @@ func (u *UI) pinchCell(e ui.Element, id string) {
 			h.fold()
 			pp.done = true
 		case pp.scale >= pinchOpen && x != id:
-			if id == "routes" && u.hasRoutesTab() {
-				u.openRoutes("", "")
-			} else {
-				u.home.open(id, "")
-			}
+			u.openCell(id)
 			pp.done = true
 		}
 	})

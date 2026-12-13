@@ -15,6 +15,7 @@ import (
 // still read as text against the cell, 4.5:1 at least; they were drawn in
 // faint, a mark's color, at about 2:1 (ux050 P1-2).
 func TestBoardRowsReadNotTakenOver(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Takeover.On = false; s.Takeover.Lan = false })
 	u.home.devOpen.Set(true)

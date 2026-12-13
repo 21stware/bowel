@@ -139,10 +139,16 @@ func TestStatePopoverListsEveryIssue(t *testing.T) {
 		t.Error("the update comes before an issue")
 	}
 	// An action goes where it did from the banner, and closes the popover.
-	popClick(t, tt, "换节点")
+	issue, _ := tt.Find("「AI 服务」固定的 洛杉矶 VPS 不通")
+	for _, a := range tt.AccessAll() { // the board has one of the name too
+		if a.Role == ui.RoleButton && a.Name == "换节点" && a.Bounds.X > issue.X-40 && a.Bounds.Y > issue.Y {
+			tt.ClickAt(ui.Point{X: a.Bounds.X + a.Bounds.W/2, Y: a.Bounds.Y + a.Bounds.H/2})
+			break
+		}
+	}
 	tt.Frame()
-	if u.stateOpen.Peek() || u.page.Peek() != "routes" || u.home.sub.Peek() != "ai" {
-		t.Errorf("换节点: open %v, %q %q", u.stateOpen.Peek(), u.page.Peek(), u.home.sub.Peek())
+	if u.stateOpen.Peek() || !u.drawer.open.Peek() || u.drawer.rid.Peek() != "ai" {
+		t.Errorf("换节点: open %v, the drawer %v on %q", u.stateOpen.Peek(), u.drawer.open.Peek(), u.drawer.rid.Peek())
 	}
 	noUntracked(t, tt)
 }
@@ -280,7 +286,7 @@ func TestStateEscapeOrder(t *testing.T) {
 		s.Issue = &Issue{Level: "warn", Text: "DNS 没有交给 Bowel", Action: "take-dns", Label: "接管 DNS"}
 	})
 	tt := ui.NewTester(u.view, 1060, 760)
-	u.home.x.Set("routes")
+	u.home.x.Set("traffic")
 	tt.Advance(time.Second)
 	if err := tt.Click("DNS 没有交给 Bowel"); err != nil {
 		t.Fatal(err)
@@ -291,7 +297,7 @@ func TestStateEscapeOrder(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Advance(time.Second)
-	if u.stateOpen.Peek() || u.home.x.Peek() != "routes" || u.closes != 0 {
+	if u.stateOpen.Peek() || u.home.x.Peek() != "traffic" || u.closes != 0 {
 		t.Fatalf("first Escape: open %v, cell %q, closes %d", u.stateOpen.Peek(), u.home.x.Peek(), u.closes)
 	}
 	tt.Key(0, ui.KeyEscape)

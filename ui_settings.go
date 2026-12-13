@@ -1644,7 +1644,7 @@ func (u *UI) tunSection(p *pal, _ settings.Settings) {
 		if onMobile { // the one way there: nothing to pick
 			return i18n.T("VPN 靠它承载所有应用的流量", "How the VPN carries every app's traffic")
 		}
-		return u.homeTab("在「主控」页的接管里选用", "Picked under Takeover on the Control page", "在「代理」页的接管里选用", "Picked under Takeover on the Proxy page")
+		return u.homeTab("在「主控」页的接管里选用", "Picked under Takeover on the Control page", "在「总控」页的接管里选用", "Picked under Takeover on the Control page")
 	})
 	if onIOS {
 		// The system's own on-demand rule for the VPN, as the Flutter app
@@ -1655,7 +1655,7 @@ func (u *UI) tunSection(p *pal, _ settings.Settings) {
 	// A phone's system has no system proxy, and its VPN names the device
 	// (Android's VpnService, iOS's packet tunnel): neither row is there.
 	if !mobileRows {
-		u.optToggle(p, "both", i18n.T("同时开系统代理", "System proxy too"), i18n.T("TUN 之外也设系统代理；「代理」页只选其一", "Set the system proxy beside TUN; the Proxy page picks one or the other"),
+		u.optToggle(p, "both", i18n.T("同时开系统代理", "System proxy too"), i18n.T("TUN 开着时也设置系统代理", "Set the system proxy too while TUN is on"),
 			func() bool { s := u.shownSettings(); return s.SystemProxy && s.Tun },
 			func() bool { return u.pending("entry:sys") || u.pending("entry:tun") }, func(on bool) {
 				if u.app != nil {
