@@ -727,6 +727,41 @@ func TestStackedPagesShadeTheScreenOnce(t *testing.T) {
 	}
 }
 
+// TestSlidingPagesShadeAsPagesAtRest checks that a phone's frame on the way
+// between two pages draws nothing through a transform, shades little more
+// than its screen and the part of the page that leaves once more, for its
+// dimming, and leaves out what the page that comes hides. Under their
+// transforms the same pages hide nothing and shade the screen near four
+// times, in the shader that maps every pixel.
+func TestSlidingPagesShadeAsPagesAtRest(t *testing.T) {
+	for _, c := range gputest.SlidingPageCases() {
+		b := Builder{Classes: true, ClipSkip: true}
+		b.Build(c.Scene, nil)
+		screen := int64(c.Scene.Width) * int64(c.Scene.Height)
+		for i, in := range b.Instances {
+			if in.Transform0[3] > 0.5 {
+				t.Errorf("%s: instance %d keeps its transform", c.Name, i)
+			}
+		}
+		for i, bt := range b.Batches {
+			if bt.Class == ClassGeneral && bt.Joined == 0 {
+				t.Errorf("%s: batch %d takes the general shader", c.Name, i)
+			}
+		}
+		if got := plainArea(&b); got > screen*3/2 {
+			t.Errorf("%s: shades %d pixels, %.2f of the screen's %d", c.Name, got, float64(got)/float64(screen), screen)
+		}
+		if b.Culled != c.Culled {
+			t.Errorf("%s: %d ops left out, want %d", c.Name, b.Culled, c.Culled)
+		}
+		moved := Builder{Classes: true, ClipSkip: true, NoFold: true}
+		moved.Build(c.Scene, nil)
+		if got := plainArea(&moved); moved.Culled != 0 || got < 3*screen {
+			t.Errorf("%s: under their transforms %d ops left out and %.2f of the screen shaded: the case shows nothing", c.Name, moved.Culled, float64(got)/float64(screen))
+		}
+	}
+}
+
 // TestCullPlanIsBounded checks that a scene of many fills, none of them
 // hidden by a bounded number of occluders, is planned in a linear number of
 // steps (here: it only has to finish quickly and leave out what is hidden).

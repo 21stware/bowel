@@ -607,6 +607,45 @@ func TestCullDrawsTheSamePixels(t *testing.T) {
 	r.b.NoCull = false
 }
 
+// TestSlidingPagesDrawTheSamePixels draws a phone's frames on the way
+// between two pages, whose translations the renderer folds, with what the
+// page that comes hides left out and with all of it, in BGRA8 and float16
+// targets, and requires the same bytes, and the CPU renderer's pixels.
+func TestSlidingPagesDrawTheSamePixels(t *testing.T) {
+	r, err := newRenderer()
+	if err != nil {
+		unavailable(t, err)
+	}
+	defer r.Release()
+	for _, wide := range []bool{false, true} {
+		if wide && !r.SetWide(true) {
+			t.Log("no wide target:", r.wideErr)
+			continue
+		}
+		for _, c := range gputest.SlidingPageCases() {
+			r.b.NoCull = false
+			culled := renderRaw(t, r, c.Scene, wide)
+			if r.b.Culled != c.Culled {
+				t.Errorf("%s wide=%v: %d ops left out, want %d", c.Name, wide, r.b.Culled, c.Culled)
+			}
+			for i, in := range r.b.Instances {
+				if in.Transform0[3] > 0.5 {
+					t.Errorf("%s wide=%v: instance %d keeps its transform", c.Name, wide, i)
+				}
+			}
+			r.b.NoCull = true
+			whole := renderRaw(t, r, c.Scene, wide)
+			if d := differing(culled, whole); d != 0 {
+				t.Errorf("%s wide=%v: %d bytes differ between culled and whole", c.Name, wide, d)
+			}
+			if !wide {
+				gputest.Compare(t, "metal-sliding-"+c.Name, culled, c.Scene.Width*4, c.Scene)
+			}
+		}
+	}
+	r.b.NoCull = false
+}
+
 // TestRingSplitDrawsTheSamePixels draws border-only fills around the core
 // inside their border and whole, in BGRA8 and float16 targets, and requires
 // the same bytes, and the CPU renderer's pixels.

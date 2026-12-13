@@ -36,7 +36,7 @@ func TestClassesDrawTheSamePixels(t *testing.T) {
 		{Name: "boxes", Scene: gputest.BoxesScene(640, 400, 120, false)},
 		{Name: "rows", Scene: gputest.RowsScene(640, 400, 30)},
 		{Name: "canvases", Scene: gputest.CanvasScene()}}
-	cases = append(cases, gputest.CullCases()...)
+	cases = append(append(cases, gputest.CullCases()...), gputest.SlidingPageCases()...)
 	for _, c := range gputest.RingCases() {
 		cases = append(cases, gputest.CullCase{Name: "ring " + c.Name, Scene: c.Scene})
 	}
@@ -102,11 +102,13 @@ func TestClassesDrawTheSamePixels(t *testing.T) {
 }
 
 // TestPhonePagesDrawWithoutTheGeneralProgram checks that a phone's pages,
-// once their programs are made, one in a frame and none in the first, draw
-// no batch with the general one, which a phone's GPU runs several times
-// slower (Bowel #548).
+// at rest and, their fills, shadows and clips, on the way from one to the
+// next, once their programs are made, one in a frame and none in the
+// first, draw no batch with the general one, which a phone's GPU runs
+// several times slower (Bowel #548). The frames on the way hold no text:
+// text moved between pixels keeps its transform, and the general program.
 func TestPhonePagesDrawWithoutTheGeneralProgram(t *testing.T) {
-	for _, c := range gputest.PageCases() {
+	for _, c := range append(gputest.PageCases(), gputest.SlidingPageCases()...) {
 		t.Run(c.Name, func(t *testing.T) {
 			offscreen(t, true, c.Scene.Width, c.Scene.Height)
 			r, err := New()

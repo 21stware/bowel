@@ -205,6 +205,60 @@ func CullCases() []CullCase {
 	return append(out, PageCases()...)
 }
 
+// SlidingPageCases are frames of a phone on the way between two pages of a
+// tab, as Bowel's draw at 720×1600: over the window's fills, the page that
+// leaves, gone left by .3 of the way made and dimmed, the page that comes
+// from the right, its shadow before it and a clipped list in it, between
+// pixels, on whole ones and half a pixel from its place, then the bars at
+// the bottom. Both pages move
+// under transforms that only translate, which renderers fold
+// (scene.TranslationFolder), so that they draw and hide as pages at rest do:
+// the page that comes hides the fill under it, not the one under its edge.
+// They hold no text: moved between pixels it keeps its transform.
+func SlidingPageCases() []CullCase {
+	scene.FoldTranslations() // as package ui does
+	paper := scene.Color{R: 246, G: 244, B: 240, A: 255}
+	card := scene.Color{R: 252, G: 251, B: 249, A: 255}
+	hair := scene.Color{R: 224, G: 222, B: 217, A: 255}
+	ink := scene.Color{R: 20, G: 20, B: 20, A: 255}
+	body := scene.Rect{Y: 91, W: 720, H: 1299}
+	slide := func(name string, culled int, dx float32) CullCase {
+		s := &scene.Scene{Width: 720, Height: 1600, Clear: scene.Color{A: 255}}
+		move := func(x float32, ops ...scene.Op) {
+			for _, op := range ops {
+				if x != 0 {
+					op.Transform = scene.Translation(x, 0)
+				}
+				s.Ops = append(s.Ops, op)
+			}
+		}
+		move(0, scene.Op{Kind: scene.OpFill, Rect: scene.Rect{W: 720, H: 1600}, Color: paper}, scene.Op{Kind: scene.OpFill, Rect: body, Color: paper})
+		left := -(720 - dx) * .3
+		move(left,
+			scene.Op{Kind: scene.OpFill, Rect: body, Color: paper},
+			scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 32.5, Y: 300.25, W: 600, H: 1}, Color: ink},
+			scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: dx - left + .3, Y: 500, W: 100, H: 40}, Color: ink},
+			scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: dx - left + 40, Y: 600, W: 100, H: 40}, Color: ink},
+			scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 24, Y: 900, W: 672, H: 162}, Radii: [4]float32{16, 16, 16, 16}, Color: card, Border: scene.Uniform(1), BorderColor: hair},
+			scene.Op{Kind: scene.OpFill, Rect: body, Color: scene.Color{A: 20}})
+		move(dx,
+			scene.Op{Kind: scene.OpShadow, Rect: scene.Rect{X: -4, Y: 91, W: 720, H: 1299}, Color: scene.Color{A: 31}, Blur: 16},
+			scene.Op{Kind: scene.OpFill, Rect: body, Color: card},
+			scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 32.5, Y: 350, W: 600, H: 1}, Color: ink},
+			scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 32.5, Y: 550.5, W: 600, H: 1}, Color: ink},
+			// Its list, scrolled: a row the clip cuts and one it holds whole.
+			scene.Op{Kind: scene.OpPushClip, Rect: scene.Rect{Y: 700, W: 720, H: 600}},
+			scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 24, Y: 660.5, W: 672, H: 80}, Radii: [4]float32{12, 12, 12, 12}, Color: paper, Border: scene.Uniform(1), BorderColor: hair},
+			scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 24, Y: 760.5, W: 672, H: 80}, Color: paper},
+			scene.Op{Kind: scene.OpPopClip})
+		move(0, scene.Op{Kind: scene.OpFill, Rect: scene.Rect{Y: 1390, W: 720, H: 210}, Color: card, Border: [4]float32{2, 0, 0, 0}, BorderColor: hair})
+		return CullCase{name, s, culled}
+	}
+	// The fill under the edge of the page shows through the pixel the page
+	// covers in part, unless the edge is on a whole one.
+	return []CullCase{slide("page coming in between pixels", 2, 265.37), slide("page coming in on whole pixels", 3, 180), slide("page nearly in", 2, .5)}
+}
+
 // PageCases are frames of a phone, whose pages lie on each other below the
 // status bar and above the home indicator, as Bowel's settings and its list
 // of nodes draw at 720×1600: the window, the app, the tab's page and the
