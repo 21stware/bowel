@@ -4997,10 +4997,15 @@ closed window is retained.
   opaque core of a later fill, keeping at most eight occluders and treating
   backdrop-reading effects as barriers. Its planner shares clipping rules
   with drawing, grows shadow support before transforming it, and skips
-  scenes without potential opaque fills. Large shadows with a caster and
-  border-only fills draw as scissored strips that leave out where their
-  output is zero: inside the caster, between a border's edges, and outside
-  a border's outer edge. With round corners they draw in bands of rows
+  scenes without potential opaque fills. A fill with square corners has no
+  antialiased edge where its sides lie on whole pixels, so fills of the same
+  place hide each other, and of a large solid one that later fills hide in
+  part only what shows is drawn (`exposed`): a phone's pages, stacked between
+  the status bar and the home indicator, shade the screen once. Large
+  shadows with a caster and border-only fills draw as scissored strips
+  that leave out where their output is zero: inside the caster, between a
+  border's edges, and outside a border's outer edge. With round corners
+  they draw in bands of rows
   (`gpu/bands.go`), each drawing only the columns between where the outer
   edge may reach and where the inner one certainly covers, so a circle a
   pixel wide shades about its length rather than its box; the bands across
