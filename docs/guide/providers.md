@@ -101,11 +101,11 @@ The reminder shows in the window's title bar after the tabs and at the top of th
 When a subscription or file is a complete config with route groups and rules of its own, Bowel can route by them, or take only its nodes and keep using its own route groups.
 
 - Just after adding it, the open row asks once: "This config has N route groups and M rules of its own. Route by them, or only use its nodes?" Click Route by this config or Nodes only. Left unanswered, nothing changes and only its nodes are used.
-- After that the row keeps saying "This config has N route groups and M rules" with Use them. When you have rules or rule sets of your own, the button becomes "Confirm (pauses N rules and M rule sets)" and takes a second click.
-- While it is in use, the row says "Using its N route groups", with Back to Bowel's routing. The Routes page shows this config's groups instead, in the config's order; new route groups, rule changes and testing an address aren't available, and your rules and rule sets are paused until you go back. DNS, TUN and local ports keep following Bowel's own settings; the config's DNS can be copied into Settings › DNS once, with Copy its DNS into settings… on the Routes page.
+- You can change it at any time: select the provider, click More, then Use its config or Use its nodes only; the one in use is ticked. When you have rules or rule sets of your own, Bowel first says they will pause, and changes over once you click Use it. While the provider is turned off, More doesn't have the two.
+- While it is in use, the top of the Routes page says which config the routing is from, with Back to Bowel's routing. The page shows this config's groups instead, in the config's order; new route groups, rule changes and testing an address aren't available, and your rules and rule sets are paused until you go back. DNS, TUN and local ports keep following Bowel's own settings; the config's DNS can be copied into Settings › DNS once, with Copy its DNS into settings… on the Routes page.
 - Updates of the subscription keep its routing in use. Deleting the provider goes back to Bowel's routing.
 - When a config has route groups that can't be used, the row says why; if what it lacks is a local file it refers to, Choose file… there adds it.
 
-On a phone, a provider with routing of its own has Use its nodes only and Use its config under More, the one in use ticked; when you have rules or rule sets of your own, Bowel asks first.
+On a phone, the two are under the provider's More as well.
 
 From the command line, `bowel routing <provider>` uses a config's routing and `bowel routing bowel` goes back; see [the command line page](../cli.md#route-groups).
