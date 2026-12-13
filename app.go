@@ -1027,6 +1027,8 @@ func (a *App) applyConfigKeep(keep, sameNodes bool) error {
 	}
 	a.dropImported() // a provider's file, or whether it is in use, may have changed
 	s := a.settings.Get()
+	a.mon.SetLogLevel(s.LogLevel)
+	a.core.SetLogLevel(s.LogLevel)
 	a.core.SetExternalController(s.ExtController, s.ExtSecret)
 	a.useTunCore(s)
 	a.ensureIPv6(s)

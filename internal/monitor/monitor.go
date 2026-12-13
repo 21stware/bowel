@@ -121,6 +121,8 @@ type Monitor struct {
 	// groupBytes adds up the download by group, across Runs.
 	groupBytes map[string]int64
 	wake       chan struct{}
+	keep       int // the index in logLevels of the least level the log keeps
+	stream     mihomo.LogStream
 
 	totals     bool  // lastDown/lastUp are known
 	lastDown   int64 // the controller's downloadTotal at the last poll
@@ -155,6 +157,7 @@ func New(statsPath string) *Monitor {
 		wake:       make(chan struct{}, 1),
 		recentFail: map[string]time.Time{},
 		paths:      map[string]string{},
+		keep:       levelIndex("info"),
 	}
 	m.stats = loadStats(statsPath)
 	m.stats.roll(time.Now())
@@ -163,7 +166,7 @@ func New(statsPath string) *Monitor {
 }
 
 // Run blocks until ctx is done: it polls the core's connections every
-// second (or Every) and streams its log at level "info". Call it again with a new
+// second (or Every) and streams its log (SetLogLevel). Call it again with a new
 // client when the core restarts; a second Run waits for the previous one
 // to return.
 func (m *Monitor) Run(ctx context.Context, c *mihomo.Client) { m.run(ctx, c, true) }
@@ -230,14 +233,29 @@ loop:
 }
 
 func (m *Monitor) streamLogs(ctx context.Context, c *mihomo.Client) {
-	for {
-		_ = c.StreamLogs(ctx, "info", func(l mihomo.Log) { m.addLog(l, time.Now()) })
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(time.Second):
-		}
+	m.stream.Run(ctx, c, func(l mihomo.Log) { m.addLog(l, time.Now()) })
+}
+
+// logLevels are the core's log levels, least first.
+var logLevels = []string{"debug", "info", "warning", "error", "silent"}
+
+// levelIndex is level's index in logLevels, as info's if it has none.
+func levelIndex(level string) int {
+	if i := slices.Index(logLevels, level); i >= 0 {
+		return i
 	}
+	return 1
+}
+
+// SetLogLevel sets the user's log level: the log keeps the lines at it or
+// worse, and Run streams debug only for debug. A line not kept still
+// counts for the failed and refused connections. Safe from any goroutine,
+// and takes at once.
+func (m *Monitor) SetLogLevel(level string) {
+	m.mu.Lock()
+	m.keep = levelIndex(level)
+	m.mu.Unlock()
+	m.stream.SetLevel(level)
 }
 
 // Wake has Run poll now rather than at its next turn, as when someone

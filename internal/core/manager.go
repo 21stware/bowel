@@ -158,7 +158,8 @@ type Manager struct {
 	// or TCP with a secret when the unix socket path is too long.
 	socket, pipe, tcpAddr, secret, privateAddr, privateSecret string
 
-	logs logRing
+	logs      logRing
+	logStream mihomo.LogStream // streamLogs'
 }
 
 // Process is a running core.
@@ -1099,19 +1100,18 @@ func (m *Manager) LogStreamed() bool {
 // core exited or is being stopped). What the core said before its
 // controller answered is lost.
 func (m *Manager) streamLogs(ctx context.Context, c *mihomo.Client, w io.Writer) {
-	for ctx.Err() == nil {
-		_ = c.StreamLogs(ctx, "info", func(l mihomo.Log) {
-			fmt.Fprintf(w, "level=%s msg=%q\n", l.Type, l.Payload)
-			if fn := m.OnLog; fn != nil {
-				fn(l)
-			}
-		})
-		select {
-		case <-ctx.Done():
-		case <-time.After(time.Second):
+	m.logStream.Run(ctx, c, func(l mihomo.Log) {
+		fmt.Fprintf(w, "level=%s msg=%q\n", l.Type, l.Payload)
+		if fn := m.OnLog; fn != nil {
+			fn(l)
 		}
-	}
+	})
 }
+
+// SetLogLevel sets the user's log level, which streamLogs takes at once:
+// it streams debug for debug and info for the rest, the least that has
+// the errors the manager looks for and what OnLog's taker reads (#594).
+func (m *Manager) SetLogLevel(level string) { m.logStream.SetLevel(level) }
 
 func (m *Manager) readLogs(r io.Reader) {
 	sc := bufio.NewScanner(r)
