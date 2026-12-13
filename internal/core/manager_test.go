@@ -74,6 +74,23 @@ func geo(t *testing.T, dir string) {
 	}
 }
 
+// waitNodes waits until the core has read the nodes of these providers. It
+// answers /proxies before that, with COMPATIBLE in the groups that take
+// their nodes.
+func waitNodes(t *testing.T, ctx context.Context, c *mihomo.Client, ids ...string) {
+	t.Helper()
+	for {
+		ps, err := c.ProxyProviders(ctx)
+		if err != nil {
+			t.Fatalf("waiting for the nodes of %q: %v", ids, err)
+		}
+		if !slices.ContainsFunc(ids, func(id string) bool { return len(ps[providerName(id)].Proxies) == 0 }) {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 const yamlNodes = "proxies:\n  - {name: \"东京 01\", type: direct}\n  - {name: \"香港 02\", type: direct}\n"
 const linkNodes = "trojan://pw@203.0.113.11:443?sni=example.com#%E9%A6%99%E6%B8%AF%2002\n"
 
@@ -109,6 +126,7 @@ func TestManagerLifecycle(t *testing.T) {
 	c, _ := m.Client()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	waitNodes(t, ctx, c, "aaa", "bbb")
 	px, err := c.Proxies(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -336,6 +354,7 @@ func TestStrategyGroups(t *testing.T) {
 	c, _ := m.Client()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	waitNodes(t, ctx, c, "aaa")
 	px, err := c.Proxies(ctx)
 	if err != nil {
 		t.Fatal(err)
