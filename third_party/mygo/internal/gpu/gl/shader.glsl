@@ -8,7 +8,8 @@
 // FRAGMENT defined, and the passes computing the backdrops of effects with
 // PASS_VERTEX and DOWN or BLUR. The fragment shaders of effects
 // (scene.Effect) take the start of its fragment part, with EFFECT
-// defined, before effect.glsl.
+// defined, before effect.glsl. With CLASSES defined as well, the fragment
+// shader holds only the paths of those classes of batches (gpu.Class).
 
 #ifdef VERTEX
 
@@ -124,10 +125,31 @@ flat in float vParam;
 flat in float vOpacity;
 flat in highp uint vFlags;
 
+// What the instances drawn may be: anything, or with CLASSES, a bit
+// (1 << gpu.Class) for each class, only those, none of them transformed.
+// The general shader needs more registers than phones' GPUs have, as it
+// holds every path, and spills them to memory at each fragment: a plain
+// fill, most of what a window draws, takes a third of the time in a shader
+// of its own on a Mali-G51 (Bowel #548).
+#ifdef CLASSES
+const bool kTransformed = false;
+const bool kPlain = (CLASSES & 2) != 0;
+const bool kFill = (CLASSES & 4) != 0;
+const bool kShadow = (CLASSES & 8) != 0;
+const bool kGlyph = (CLASSES & 16) != 0;
+const bool kSubpixel = (CLASSES & 32) != 0;
+const bool kImage = (CLASSES & 64) != 0;
+#else
+const bool kTransformed = true, kPlain = true, kFill = true, kShadow = true, kGlyph = true, kSubpixel = true, kImage = true;
+#endif
+// kOnly* tell that every instance drawn is of one kind, which needs no test.
+const bool kOnlyFills = !(kShadow || kGlyph || kSubpixel || kImage);
+const bool kOnlyGlyphs = !(kPlain || kFill || kShadow || kSubpixel || kImage);
+
 // The instance's whole numbers, from vFlags: Transform0.w (transformed
 // antialiasing), Transform1.w (how the clip applies), Transform2.z (the
 // divisor's constant is -1), the kind (Params.x) and Params.y.
-float transformedAA() { return float(vFlags & 1u); }
+float transformedAA() { return kTransformed ? float(vFlags & 1u) : 0.0; }
 float clipMode() { return float((vFlags >> 1) & 3u); }
 float behind() { return float((vFlags >> 3) & 1u); }
 float kindOf() { return float((vFlags >> 4) & 15u); }
@@ -183,6 +205,11 @@ struct Frame {
 };
 Frame frameOf() {
 	Frame f;
+	if (!kTransformed) {
+		f.s = vPoint.xy;
+		f.persp = false;
+		return f;
+	}
 	f.persp = any(notEqual(vTransform2, vec2(0.0)));
 	vec3 r0 = vTransform0, r1 = vTransform1, r2 = vec3(vTransform2, 1.0 - 2.0 * behind());
 	// In perspective, the pixel's center, as interpolating drifts: the
@@ -220,7 +247,7 @@ float perspectiveCoverage(vec4 rect, vec4 radii, Frame fr) {
 	return n / 16.0;
 }
 float localCoverage(vec2 p, vec4 rect, vec4 radii, float affine, Frame fr) {
-	if (affine < 0.5)
+	if (!kTransformed || affine < 0.5)
 		return rectCoverage(p, rect, radii);
 	vec2 dx = dFdx(p), dy = dFdy(p), a = (dx + dy) * 0.5, b = (dx - dy) * 0.5;
 	if (fr.persp)
@@ -240,6 +267,8 @@ float localCoverage(vec2 p, vec4 rect, vec4 radii, float affine, Frame fr) {
 	return n / 16.0;
 }
 float clipCoverage() {
+	if (clipMode() > 2.5)
+		return 1.0; // the builder found the clip's rectangle to hold the whole quad
 	Frame fr = frameOf();
 	vec2 world = fr.s;
 	if (clipMode() < 0.5)
@@ -250,7 +279,7 @@ float clipCoverage() {
 	return texture(uClipMask, (world - vClip.xy) / vClip.zw).a;
 }
 vec4 sampleLocal(sampler2D t, vec2 uv, vec4 src, float affine) {
-	if (affine > 0.5) {
+	if (kTransformed && affine > 0.5) {
 		vec2 halfPixel = 0.5 / vec2(textureSize(t, 0));
 		uv = clamp(uv, src.xy + halfPixel, src.zw - halfPixel);
 	}
@@ -545,7 +574,15 @@ void main() {
 	// empty info log, and every WebGL context in the page is lost; Firefox's headless
 	// build exits at the link). See https://issues.chromium.org/issues/573007971 and
 	// https://bugzilla.mozilla.org/show_bug.cgi?id=2081240. The shape is load-bearing.
-	if (kind < 0.5) {
+	if (kPlain && !kFill && (kOnlyFills || kind < 0.5)) {
+		// A shader of plain fills: solid, without a border, at opacity 1.
+		fragColor = premul(vColor) * rectCoverage(p, vRect, vRadii) * clip;
+#ifdef DUAL
+		fragAlpha = fragColor.aaaa;
+#endif
+		return;
+	}
+	if (kFill && (kOnlyFills || kind < 0.5)) {
 		float outer = localCoverage(p, vRect, vRadii, transformedAA(), fr);
 		// modeOf(): 1 dashes the border, 2 paints it with the gradient (the
 		// inside with plain color), 3 both.
@@ -570,7 +607,7 @@ void main() {
 #endif
 		return;
 	}
-	if (kind < 1.5 && modeOf() > 0.5) {
+	if (kShadow && kind < 1.5 && modeOf() > 0.5) {
 		// An inner shadow: inside the box, what the hole, blurred, leaves.
 		float sigma = vParam;
 		float hole = 0.0;
@@ -585,7 +622,7 @@ void main() {
 #endif
 		return;
 	}
-	if (kind < 1.5) {
+	if (kShadow && kind < 1.5) {
 		float sigma = vParam;
 		float corner = max(max(vRadii.x, vRadii.y), max(vRadii.z, vRadii.w));
 		float s =
@@ -600,7 +637,7 @@ void main() {
 #endif
 		return;
 	}
-	if (kind < 2.5) {
+	if (kGlyph && (kOnlyGlyphs || kind < 2.5)) {
 		vec4 c = paint(p, vParam, vRect, vColor, vColor2, vGrad);
 		res = c *
 			  textCoverage(sampleLocal(uMask, tex, vWidths, transformedAA()).r, unpremul(c), vInner.x, vInner.y,
@@ -612,7 +649,7 @@ void main() {
 #endif
 		return;
 	}
-	if (kind < 3.5) {
+	if (kImage && kind < 3.5) {
 		res = sampleLocal(uColor, tex, vWidths, transformedAA()) * vColor.a * glyphCov;
 		fragColor = res * clip * vOpacity;
 #ifdef DUAL
@@ -620,7 +657,7 @@ void main() {
 #endif
 		return;
 	}
-	if (kind < 4.5) {
+	if (kImage && kind < 4.5) {
 		if (modeOf() > 1.5) {
 			// A frame of video: its luma and its chroma, converted.
 			float code = modeOf() - 2.0;
@@ -648,7 +685,7 @@ void main() {
 #endif
 		return;
 	}
-	{
+	if (kSubpixel) {
 		vec4 c = paint(p, vParam, vRect, vColor, vColor2, vGrad);
 		vec3 straight = unpremul(c);
 		if (transformedAA() > 0.5) {

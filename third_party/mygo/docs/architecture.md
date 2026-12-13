@@ -5453,8 +5453,15 @@ closed window is retained.
     draw with Vulkan, so the GL renderer draws there only in its own tests
     (`ui/gpu_linux.go` makes no GL renderer). Instances draw from per-instance attributes,
     pointed at each batch's first since OpenGL ES 3.0 has no base
-    instance. A frame draws only what changed since the last
-    (`Renderer.Partial`, with `scene.Differ` and `gpu.Pipelines`, as
+    instance. On Android, batches of a class (`gpu.Class`) draw with
+    programs of their own (`classSets`), the same source with `CLASSES`
+    defined, which leaves out the paths they do not take: the general
+    shader needs more registers than a Mali-G51, G52 or G57 has, and spills
+    to memory at each fragment (by Arm's offline compiler, 11 cycles or more
+    a fragment on a G51, against 5 at most for a plain fill alone). A frame
+    makes one such program at most, and the first none; the general one
+    draws the same pixels until then. A frame draws only what changed since
+    the last (`Renderer.Partial`, with `scene.Differ` and `gpu.Pipelines`, as
     Metal's), into a drawing buffer that keeps what was drawn, so there is
     no buffer age to track: it clears the rectangles of the area with the
     scissor test on, which `glClear` keeps to, and draws the batches

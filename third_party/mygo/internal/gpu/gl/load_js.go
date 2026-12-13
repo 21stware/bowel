@@ -394,3 +394,8 @@ func uploadElement(native uintptr) bool {
 	call("texSubImage2D", glTexture2D, 0, 0, 0, glRGBA, glUnsignedByte, el)
 	return true
 }
+
+// classPrograms has batches draw with the programs of their classes
+// (classSets). Browsers draw with the general one, whose
+// shape ANGLE needs (shader.glsl): the others are not tried there.
+const classPrograms = false
