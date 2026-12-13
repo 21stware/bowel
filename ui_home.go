@@ -275,6 +275,8 @@ var cells = []cell{
 	{"traffic", []int{5}, []int{2}}, {"apps", []int{5}, []int{3}},
 }
 
+const mapCellAt = 1 // the map's place in cells
+
 const sqRow, sqCol = 78, 190
 
 // shortBoard is the height under which the board is a short one: a phone
@@ -574,6 +576,16 @@ func (u *UI) homePage(p *pal) {
 			u.gwAutoDialog(p)
 		}
 	})
+	if u.shell == "main" {
+		u.mapHeadView(func() ui.Rect { return lay.Get().final[mapCellAt] }, func() bool { return u.mapUnderBar(lay.Get()) })
+	}
+}
+
+// mapUnderBar says whether the map's cell is right under the title bar,
+// which it then goes on behind.
+func (u *UI) mapUnderBar(l boardLayout) bool {
+	b := l.final[mapCellAt]
+	return u.shell == "main" && !l.column && b.Y < .5 && b.H > 0
 }
 
 // boardCells are the cells, and over them, twisted, the lines and then
@@ -652,6 +664,25 @@ func (u *UI) cell(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 		}
 	})
 	u.pinchCell(e, id)
+	if id == "map" {
+		// Open, it stays on the paper, which the title bar it goes on
+		// behind has too. Under the pointer, that part lights with it.
+		e.Style(style.When(open, style.Background(p.paper), style.Hover(style.Background(p.paper))))
+		hot := ui.NewSignal(false)
+		e.OnHover(hot.Set)
+		lit := ui.NewAnimated(0, motion)
+		ui.Watch(func() bool { return hot.Get() && !open() }, func(on, _ bool) {
+			if on {
+				lit.Set(1)
+			} else {
+				lit.Set(0)
+			}
+		})
+		ui.Effect(func() {
+			u.hero.head.hot = lit.Get()
+			u.hero.head.repaint()
+		})
+	}
 	e.Children(func() {
 		if id == "map" {
 			// The map stays one view that grows; its pieces fly as the
@@ -786,9 +817,13 @@ func (u *UI) wall(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 		// The line is opaque once k >= 0.5, so drawing it as a polyline keeps
 		// it off the shared mask atlas on the GPU.
 		ink := p.sheet.Mix(p.ink, wallInk).Alpha(min(1, 2*k))
+		inside := p.sheet
+		if id == "map" {
+			inside = p.paper // the open map's ground (cell)
+		}
 		for i := range 4 {
 			pt.FillPath(&wp.out[i], p.paper.Alpha(k))
-			pt.FillPath(&wp.in[i], p.sheet.Alpha(k))
+			pt.FillPath(&wp.in[i], inside.Alpha(k))
 		}
 		w := wallWidth * (.5 + .5*k)
 		for i := range 4 {
