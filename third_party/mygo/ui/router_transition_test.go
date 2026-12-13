@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/internal/gpu"
+	"github.com/egoist/mygo/internal/scene"
 	"github.com/egoist/mygo/style"
 )
 
@@ -270,5 +272,91 @@ func TestRouterAnnouncesTitle(t *testing.T) {
 	tt.Click("Profile")
 	if a := tt.Access().Announcements; len(a) != 0 {
 		t.Errorf("the focus went into the page, which was announced: %q", a)
+	}
+}
+
+// TestRouterSlideWaits: a frame that comes late, as the one painting a new
+// page's text for the first time, holds the pages up instead of having them
+// jump on, and the slide still goes all the way and ends.
+func TestRouterSlideWaits(t *testing.T) {
+	r := NewRouter("/notes")
+	tt := transitionTester(r)
+	r.Push("/notes/1")
+	tt.Frame()
+	x0 := shownX(tt, "Note 1")
+	tt.frameAt(tt.now.Add(120 * time.Millisecond))
+	x1 := shownX(tt, "Note 1")
+	if went := x0 - x1; went <= 0 || went > 400*.25 {
+		t.Errorf("after a frame 120 ms late the page went %v of 400, want some, at most a quarter", went)
+	}
+	if !tt.HasText("All notes") {
+		t.Error("the slide ended before its time")
+	}
+	tt.Advance(slideTime + 50*time.Millisecond)
+	if x := shownX(tt, "Note 1"); x != 0 {
+		t.Errorf("the page rests at %v, want 0", x)
+	}
+	if tt.HasText("All notes") {
+		t.Error("the page gone still shows")
+	}
+}
+
+// The pages of a slide only move, so the GPU draws what covers the window,
+// their backgrounds and the shadow between them, with the shaders of their
+// classes, not the general one, which took a phone 40 to 70 ms a frame.
+func TestRouterSlideDrawsWithSmallShaders(t *testing.T) {
+	r := NewRouter("/")
+	tt := NewTester(func() { r.View(func(rt *Route) { Text(rt.Path()) }).Style(style.Size(style.Fill)) }, 400, 300)
+	r.Push("/a")
+	tt.Frame()
+	tt.Advance(60 * time.Millisecond)
+	b := &gpu.Builder{Opaque: true, Classes: true}
+	b.Build(tt.scene(), func(*scene.Image) uintptr { return 0 })
+	large := 0
+	for _, bt := range b.Batches {
+		for _, in := range b.Instances[bt.Start : bt.Start+bt.Count] {
+			if in.Rect[2]*in.Rect[3] < 400*300 {
+				continue
+			}
+			large++
+			if bt.Class == gpu.ClassGeneral {
+				t.Errorf("%v of kind %v draws with the general shader", in.Rect, in.Params[0])
+			}
+		}
+	}
+	if large < 2 {
+		t.Fatalf("%d fills cover the window: the test saw no page moving", large)
+	}
+}
+
+// A page slides as tall as the window, over the page beneath darkened, and
+// both hide what makes it so once they rest.
+func TestRouterSlideLayers(t *testing.T) {
+	r := NewRouter("/")
+	tt := NewTester(func() { r.View(func(rt *Route) { Text(rt.Path()) }).Style(style.Size(style.Fill)) }, 400, 800)
+	tt.SetInsets(60, 0, 30, 0)
+	r.Push("/a")
+	tt.Frame()
+	tt.Advance(60 * time.Millisecond)
+	v := r.views[0]
+	e := tt.e
+	if s := e.absRect(v.sheet.id); s.Y != 0 || s.H != 800 {
+		t.Errorf("the sheet is at %v, not as tall as the window", s)
+	}
+	if e.n(v.dim.id).flags&flagHidden != 0 {
+		t.Error("no dim over the page beneath")
+	}
+	px := tt.Image()
+	if c := px.RGBAAt(2, 30); c.R > 250 {
+		t.Errorf("under the status bar the page beneath is not darker: %v", c)
+	}
+	tt.Advance(time.Second)
+	for _, el := range []Element{v.sheet, v.dim} {
+		if e.n(el.id).flags&flagHidden == 0 {
+			t.Error("at rest a layer still shows")
+		}
+	}
+	if c := tt.Image().RGBAAt(2, 30); c.R < 250 {
+		t.Errorf("at rest the page is dark: %v", c)
 	}
 }

@@ -46,7 +46,7 @@ type splineAxis struct {
 // minimum fling velocity flings not, and one faster goes at the maximum.
 func flingSpeed(vx, vy float32) (float32, float32, bool) {
 	if overscrollKind != overscrollStretch {
-		return vx, vy, math.Hypot(float64(vx), float64(vy)) > flingStop
+		return vx, vy, math.Hypot(float64(vx), float64(vy)) > stopSpeed()
 	}
 	axis := func(v float32) float32 {
 		if abs32(v) < androidMinFling {

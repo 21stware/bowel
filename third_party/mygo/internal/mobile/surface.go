@@ -4,6 +4,7 @@ import (
 	"math"
 	"runtime"
 	"strconv"
+	"time"
 
 	"github.com/egoist/mygo/internal/mobile/wire"
 	"github.com/egoist/mygo/internal/platform"
@@ -27,6 +28,9 @@ type surface struct {
 
 	pending bool // a frame asked of the host
 	gone    bool
+	// ticks passes the frames that follow each other, where the host
+	// tells of the display's refreshes (tick).
+	ticks refreshes
 	// deferred is a frame the app in the background did not draw.
 	deferred bool
 	cursor   platform.Cursor
@@ -65,7 +69,11 @@ type surface struct {
 var renewsOnResize = runtime.GOOS == "android"
 
 func newSurface(w *window) *surface {
-	return &surface{w: w, refresh: 60, fingers: map[int][2]float64{}}
+	s := &surface{w: w, refresh: 60, fingers: map[int][2]float64{}}
+	if w.b != nil { // tests make surfaces alone
+		w.b.refreshes.Store(w.id, &s.ticks)
+	}
+	return s
 }
 
 func (s *surface) send(ev platform.SurfaceEvent) bool {
@@ -88,6 +96,7 @@ func (s *surface) resized(size, insets bool) {
 
 func (s *surface) closed() {
 	s.gone = true
+	s.w.b.refreshes.Delete(s.w.id)
 }
 
 func (s *surface) themeChanged() { s.RequestFrame() }
@@ -132,7 +141,12 @@ func (s *surface) RequestFrame() {
 		return
 	}
 	s.pending = true
-	s.w.b.call(&wire.RequestFrame{ID: s.w.id}, nil)
+	// Half a refresh late at most: later, the frame comes sooner to the
+	// screen drawn at the next refresh than drawn now.
+	late := int64(float64(time.Second) / max(s.refresh, 1) / 2)
+	if s.ticks.ask(s.w.b, s.w.id, late) {
+		s.w.b.call(&wire.RequestFrame{ID: s.w.id}, nil)
+	}
 }
 
 func (s *surface) RefreshRate() float64 { return s.refresh }
@@ -146,6 +160,9 @@ func (s *surface) RefreshRate() float64 { return s.refresh }
 // meanwhile wait for it.
 func (s *surface) frame() {
 	s.pending = false
+	// This frame is the one asked for, whoever sent it: the host's own, as
+	// its surface changed, would be followed by another at a tick.
+	s.ticks.wanted.Store(false)
 	s.draw(true)
 }
 
