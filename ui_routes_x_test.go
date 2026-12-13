@@ -70,6 +70,7 @@ func TestRoutesXShots(t *testing.T) {
 }
 
 func TestRoutesXShotsMore(t *testing.T) {
+	onTablet(t)
 	u, tt := routesXFixture(t, "ai")
 	if err := tt.Click("规则"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
@@ -90,6 +91,7 @@ func TestRoutesXShotsMore(t *testing.T) {
 // the order beside the list, so the detail is never empty; choosing one
 // in the list opens it there.
 func TestRoutesXOpensFirst(t *testing.T) {
+	onTablet(t)
 	u, tt := routesXFixture(t, "")
 	first := u.shownSettings().Routing.GroupOrder()[0]
 	// The first the list shows is 拦截 (其他流量, listed last, comes first in
@@ -122,6 +124,7 @@ func TestRoutesXOpensFirst(t *testing.T) {
 // the title folds away and × goes to the tabs' end, and scrolled up again
 // it comes back.
 func TestRoutesXHead(t *testing.T) {
+	onTablet(t)
 	u, tt := routesXFixture(t, "ai")
 	tt.Resize(1060, 600) // short enough for its nodes to scroll
 	tt.Advance(time.Second)
@@ -208,6 +211,7 @@ func TestRoutesXHead(t *testing.T) {
 // TestRoutesXHeadFinger: a finger folds the title first too, and the nodes
 // go on from under it once it is gone.
 func TestRoutesXHeadFinger(t *testing.T) {
+	onTablet(t)
 	u, tt := routesXFixture(t, "ai")
 	tt.Resize(1060, 600)
 	tt.Advance(time.Second)
@@ -245,6 +249,7 @@ func TestRoutesXHeadFinger(t *testing.T) {
 
 // TestRoutesXHeadShortBody: a body with little to scroll keeps its title.
 func TestRoutesXHeadShortBody(t *testing.T) {
+	onTablet(t)
 	_, tt := routesXFixture(t, "direct")
 	tab, _ := tt.AccessByRole(ui.RoleButton, "规则")
 	was := tab.Bounds.Y
@@ -259,6 +264,7 @@ func TestRoutesXHeadShortBody(t *testing.T) {
 // TestRoutesXTabs: the detail's two tabs, its strategy and its rules; the
 // rules are 路由组's services, to open and edit.
 func TestRoutesXTabs(t *testing.T) {
+	onTablet(t)
 	u, tt := routesXFixture(t, "ai")
 	if !tt.HasText("自动最快") || !tt.HasText("测速") || tt.HasText("＋ 新建服务") {
 		t.Fatalf("the strategy tab: %q", tt.Texts())
@@ -294,9 +300,11 @@ func TestRoutesXTabs(t *testing.T) {
 	if u.routes.svc.Peek() != "" || !hasTextPart(tt, "YouTube") {
 		t.Errorf("流媒体's rules: svc %q %q", u.routes.svc.Peek(), tt.Texts())
 	}
-	if err := tt.Click("出口"); err != nil {
-		t.Fatal(err)
+	tab, ok := tt.AccessByRole(ui.RoleButton, "出口") // the map says 出口 too
+	if !ok {
+		t.Fatalf("no 出口 tab: %q", tt.Texts())
 	}
+	clickRect(tt, tab.Bounds)
 	tt.Advance(time.Second)
 	if u.cellTab().Peek() != "" || !tt.HasText("测速") {
 		t.Errorf("back on the strategy: dtab %q", u.cellTab().Peek())
@@ -307,6 +315,7 @@ func TestRoutesXTabs(t *testing.T) {
 // among them, which keep the node strategy to come back to; a locked group
 // can't go direct or follow.
 func TestRoutesXStrategies(t *testing.T) {
+	onTablet(t)
 	u, tt := routesXFixture(t, "ai")
 	pol := func() routes.Policy { return u.policy("ai") } // the first 顺序选择 is its draft's
 	click := func(s string) { t.Helper(); pickPolicy(t, tt, s) }
@@ -383,6 +392,7 @@ func TestRoutesXStrategies(t *testing.T) {
 // TestRoutesXRename: a group's name is its title, edited in place as in
 // 路由组; the fixed groups' are not.
 func TestRoutesXRename(t *testing.T) {
+	onTablet(t)
 	u, tt := routesXFixture(t, "ai")
 	// The name is the title, right before what the group covers.
 	k, ok := tt.Find("约占今日 8%")
@@ -419,6 +429,7 @@ func shownRoute(u *UI, id string) routes.Route {
 // the config's, its members can be changed, its rules are read-only and
 // nothing moves the order.
 func TestRoutesXImported(t *testing.T) {
+	onTablet(t)
 	u := importedFixture(t)
 	u.snap.Update(func(s *Snapshot) {
 		s.Routes = []RouteView{
@@ -464,6 +475,7 @@ func TestRoutesXImported(t *testing.T) {
 // 流量 or the routes list puts the board back; a press on what answers in
 // it does what it does.
 func TestOpenCellsCloseOnBlank(t *testing.T) {
+	onTablet(t)
 	for _, tc := range []struct{ cell, title string }{{"apps", "应用与实时事件"}, {"traffic", "流量分析"}, {"routes", "路由组"}} {
 		u := windowFixture(t)
 		u.cellX().Set(tc.cell)

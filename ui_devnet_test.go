@@ -81,6 +81,7 @@ func TestTailscaleWord(t *testing.T) {
 // for them; the route list no longer has them, and 直连 no longer
 // speaks of them.
 func TestMeshRow(t *testing.T) {
+	onTablet(t)
 	u := routesFixture(t)
 	u.page.Set("home")
 	u.home.x.Set("")         // the board

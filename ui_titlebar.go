@@ -17,7 +17,7 @@ import (
 
 // pages are the window's tabs, named in each language.
 var pages = []struct{ id, zh, en string }{
-	{"home", "代理", "Proxy"},
+	{"home", "总控", "Control"},
 	{"activity", "活动", "Activity"},
 	{"providers", "提供商", "Provider"},
 	{"routes", "路由组", "Routes"},

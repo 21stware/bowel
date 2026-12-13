@@ -14,6 +14,7 @@ import (
 // their last lines end on one line, each 18 from its cell's bottom; 流量
 // kept 12 there, so its foot sat 6 lower than 连接's (ux050 P1-2).
 func TestTrafficFootLinesUp(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	actPhoneSettle(tt)

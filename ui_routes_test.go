@@ -137,7 +137,7 @@ func TestRoutesRejectGroup(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	for _, want := range []string{"已拦截", "＋ 新建服务"} {
+	for _, want := range []string{"拒绝连接", "＋ 新建服务"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("group lacks %q: %q", want, tt.Texts())
 		}
@@ -582,7 +582,7 @@ func TestScopeMenus(t *testing.T) {
 }
 
 // TestRoutesFixAction: a broken group's notice opens its strategy, in
-// place on this tab and in 代理's expansion elsewhere.
+// place on this tab and in the node drawer elsewhere.
 func TestRoutesFixAction(t *testing.T) {
 	u := routesFixture(t)
 	u.issueAction("fix:ai")
@@ -591,12 +591,12 @@ func TestRoutesFixAction(t *testing.T) {
 	}
 	u.page.Set("home")
 	u.issueAction("fix:media")
-	if u.page.Peek() != "routes" || u.cellSub().Peek() != "media" {
-		t.Errorf("elsewhere: %q %q", u.page.Peek(), u.cellSub().Peek())
+	if !u.drawer.open.Peek() || u.drawer.rid.Peek() != "media" {
+		t.Errorf("elsewhere: the drawer on %q", u.drawer.rid.Peek())
 	}
 	u.issueAction("fix:default")
-	if u.page.Peek() != "routes" || u.cellSub().Peek() != "default" {
-		t.Errorf("default: %q %q", u.page.Peek(), u.cellSub().Peek())
+	if u.drawer.rid.Peek() != "default" {
+		t.Errorf("default: the drawer on %q", u.drawer.rid.Peek())
 	}
 }
 
@@ -1481,6 +1481,7 @@ func TestOutOfRangeSaid(t *testing.T) {
 // handle: a finger on it scrolls the list, and the mouse dragging it moves
 // nothing.
 func TestGroupGripDrags(t *testing.T) {
+	onTablet(t)
 	u := windowFixture(t)
 	u.cellX().Set("routes")
 	tt := ui.NewTesterWith(u.view, 1060, 520, ui.TesterOptions{})

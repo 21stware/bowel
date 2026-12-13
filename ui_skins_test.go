@@ -618,13 +618,13 @@ func TestCap(t *testing.T) {
 // TestMachineCaps: The Machine says its tabs, buttons, kickers and state
 // in capitals in English and leaves Chinese alone; what a tab is called
 // to assistive technology keeps its case, and sentences and names are not
-// labels. A skin without capitals keeps "Proxy".
+// labels. A skin without capitals keeps "Control".
 func TestMachineCaps(t *testing.T) {
 	defer i18n.Set("zh")
 	u, dark := skinned(fixtureUI(), "machine")
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
-	for _, s := range []string{"代理", "活动", "提供商", "路由组"} {
+	for _, s := range []string{"总控", "活动", "提供商", "路由组"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %s among %q", s, tt.Texts())
 		}
@@ -645,11 +645,11 @@ func TestMachineCaps(t *testing.T) {
 			}
 		}
 	}
-	caps(fixtureUI, []string{"Proxy", "Activity", "Provider", "Settings"}, nil)
+	caps(fixtureUI, []string{"Control", "Activity", "Provider", "Settings"}, nil)
 	tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
-	if _, ok := tt.AccessByRole(ui.RoleButton, "Proxy"); !ok {
-		t.Error("no button called Proxy for assistive technology")
+	if _, ok := tt.AccessByRole(ui.RoleButton, "Control"); !ok {
+		t.Error("no button called Control for assistive technology")
 	}
 	if !hasTextPart(tt, "Shadowsocks") || hasTextPart(tt, "SHADOWSOCKS") {
 		t.Errorf("a sentence was put in capitals: %q", tt.Texts())
@@ -674,7 +674,7 @@ func TestMachineCaps(t *testing.T) {
 	u, dark = skinned(fixtureUI(), "paper")
 	tt = ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 	tt.Advance(time.Second)
-	if !slices.Contains(tt.Texts(), "Proxy") || slices.Contains(tt.Texts(), "PROXY") {
+	if !slices.Contains(tt.Texts(), "Control") || slices.Contains(tt.Texts(), "CONTROL") {
 		t.Errorf("纸墨 has no capitals: %q", tt.Texts())
 	}
 	noUntracked(t, tt)
@@ -757,7 +757,7 @@ func TestBracketPick(t *testing.T) {
 		brackets := p.pick == "bracket"
 		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
 		tt.Advance(time.Second)
-		r, ok := tt.Find("代理")
+		r, ok := tt.Find("总控")
 		if !ok {
 			t.Fatalf("%s: no tab among %q", id, tt.Texts())
 		}
@@ -774,8 +774,9 @@ func TestBracketPick(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no exit among %q", id, tt.Texts())
 		}
-		// Before the flag, where the box round the exit's name begins.
-		if box := anyNear(tt, int(r.X)-75, int(r.Y)-8, int(r.X)-45, int(r.Y+r.H)+8, p.accentLine, 40); box != brackets {
+		// The line is a button, 8 wider than what it holds; before the
+		// flag, where the box round the exit's name begins.
+		if box := anyNear(tt, int(r.X)+4, int(r.Y)-8, int(r.X)+16, int(r.Y+r.H)+8, p.accentLine, 40); box != brackets {
 			t.Errorf("%s: a box before the exit's flag %v", id, box)
 		}
 	}
@@ -808,20 +809,20 @@ func TestBlockHero(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no exit among %q", id, tt.Texts())
 		}
-		// Between the flag and the name.
-		x, y := int(r.X)-4, int(r.Y+r.H/2)
+		// The line is a button, 8 wider than what it holds: before the flag.
+		x, y := int(r.X)+13, int(r.Y+r.H/2)
 		if block := near(tt, x, y, p.accent, 30); block != (p.pick == "block") {
 			t.Errorf("%s: beside the exit's name is %v, a block %v", id, tt.Image().At(x, y), block)
 		}
 		// The block ends with the name, which keeps to one line in it: the
 		// far side of the cell is paper.
-		if r.H > 70 {
+		if r.H > 80 {
 			t.Errorf("%s: the exit's name is %v high, on two lines", id, r.H)
 		}
-		if x := int(r.X+r.W) + 14; x < 398 && near(tt, x, y, p.accent, 30) {
+		if x := int(r.X+r.W) - 12; near(tt, x, y, p.accent, 30) {
 			t.Errorf("%s: the block runs on past the name to %d", id, x)
 		}
-		r, _ = tt.Find("代理")
+		r, _ = tt.Find("总控")
 		if x, y := int(r.X)-8, int(r.Y+r.H/2); !tabFilled(tt, p, x, y) {
 			t.Errorf("%s: the chosen tab is not filled: %v", id, tt.Image().At(x, y))
 		}
@@ -847,7 +848,7 @@ func TestMapMarkers(t *testing.T) {
 	count := func(img, but image.Image, col mygostyle.Color) int {
 		n := 0
 		for x := 402; x < 1058; x++ {
-			for y := 52; y < 376; y++ {
+			for y := 52; y < 346; y++ { // the map ends at 350
 				if nearIn(img, x, y, col, 12) && (but == nil || !nearIn(but, x, y, col, 12)) {
 					n++
 				}

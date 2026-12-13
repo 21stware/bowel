@@ -140,7 +140,12 @@ func (u *UI) speedDetail(p *pal) {
 	ui.Column().Key("speed-detail").Children(func() {
 		u.speed(p, textPage, true).Style(s.Margin(0, 0, 10, 0))
 		u.sharedBars(p, 110)
-		ui.Text(i18n.T("最近 90 秒 · 按路由着色", "Last 90 seconds · Colored by route")).Style(s.FontSize(textLabel), s.TextColor(p.mute), s.Margin(6, 0, 0, 0))
+		ui.Text(func() string {
+			if u.hasRoutesTab() && u.snap.Get().Mode != "rule" {
+				return i18n.T("最近 90 秒", "Last 90 seconds")
+			}
+			return i18n.T("最近 90 秒 · 按路由着色", "Last 90 seconds · Colored by route")
+		}).Style(s.FontSize(textLabel), s.TextColor(p.mute), s.Margin(6, 0, 0, 0))
 	})
 }
 

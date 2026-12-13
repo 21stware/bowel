@@ -41,7 +41,8 @@ func (a *App) separateFromRelease() {
 // set under `mygo dev`, it runs the command written to <dir>/cmd and
 // writes "ok" or an error to <dir>/out. Commands: "shot" (the main window
 // to shot.png), "page <home|activity|providers>", "x <cell>" (expand a
-// cell, "" to collapse), "sub <route>", "tools" (the developer tools list,
+// cell, "" to collapse), "drawer <route>" (its node drawer, "" to put it
+// away), "sub <route>", "tools" (the developer tools list,
 // past the first-run screen). Off otherwise.
 func (a *App) debugDriver() {
 	dir := os.Getenv("MOHO_DEBUG_DIR")
@@ -81,13 +82,20 @@ func (a *App) debugRun(dir, cmd string) string {
 	case "x":
 		u.win.Update(func() { u.home.open(arg, "") })
 	case "sub":
-		u.win.Update(func() { u.home.open("routes", arg) })
+		u.win.Update(func() { u.openRoutes(arg, "") })
+	case "drawer": // a group's node drawer; "" puts it away
+		u.win.Update(func() {
+			if arg == "" {
+				u.drawer.close()
+				return
+			}
+			u.openDrawer(arg)
+		})
 	case "tools":
 		u.win.Update(func() {
 			u.setup.on.Set(false)
 			u.page.Set("home")
-			u.home.open("mode", "")
-			u.showTools()
+			u.takeGo("tools")
 		})
 	case "show":
 		mygo.RunOnMain(a.showWindow)

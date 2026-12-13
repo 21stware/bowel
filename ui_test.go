@@ -78,7 +78,6 @@ func TestExitFitsItsCell(t *testing.T) {
 			for _, name := range []string{"香港 03 IPLC", "US CN2-NTT Raksmart", "Origin-Hysteria2-443 Los Angeles Premium"} {
 				for _, sz := range [][2]float32{{960, 660}, {1060, 660}, {960, 700}, {960, 720}, {960, 740}, {1060, 760}, {1060, 800}, {1060, 840}} {
 					u, dark := skinned(fixtureUI(), id)
-					u.home.devOpen.Set(true) // unfolded, 主控 is at its shortest
 					u.editSnap(func(s *Snapshot) {
 						n := &s.Nodes[0]
 						n.Display = name
@@ -88,11 +87,11 @@ func TestExitFitsItsCell(t *testing.T) {
 					tt.Advance(300 * time.Millisecond)
 					at := fmt.Sprintf("%s, %s, %.0fx%.0f, %q", id, lang, sz[0], sz[1], name)
 
-					// 主控 ends where 接管, with TUN, starts: 50 is the title bar.
-					end := 50 + u.home.layout().final[2].Y
+					// 当前出口 ends where 模式 and 接管, with TUN, start: 50 is the title bar.
+					end := 50 + u.home.layout().final[slices.Index(controlCells[:], "mode")].Y
 					btn, ok := tt.Find(i18n.T("换节点", "Change node"))
 					if !ok || btn.H < 12 || btn.Y+btn.H > end+.5 {
-						t.Errorf("%s: the buttons (%+v) run out of 主控, which ends at %.0f", at, btn, end)
+						t.Errorf("%s: the buttons (%+v) run out of 当前出口, which ends at %.0f", at, btn, end)
 					}
 					tun, ok := tt.Find("TUN")
 					if !ok || tun.Y < end {
@@ -108,6 +107,7 @@ func TestExitFitsItsCell(t *testing.T) {
 // Not taken over is the same board: nothing moves or goes away when the
 // last way in is turned off, and the cells still open.
 func TestBoardStaysWhenOff(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State = false, StateOff })
 	u.home.devOpen.Set(true) // 局域网 is under 开发者配置
@@ -138,7 +138,7 @@ func TestEntrySwitches(t *testing.T) {
 	if _, ok := tt.AccessByRole(ui.RoleSwitch, "使用 TUN"); ok {
 		t.Error("TUN still has a switch of its own on the board")
 	}
-	for _, label := range []string{"接管", "TUN", "系统代理"} {
+	for _, label := range []string{"TUN", "系统代理"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
@@ -147,9 +147,7 @@ func TestEntrySwitches(t *testing.T) {
 			t.Fatalf("%s opened cell %q", label, u.home.x.Peek())
 		}
 	}
-	u.home.devOpen.Set(true) // 局域网 is under 开发者配置
-	tt.Advance(time.Second)
-	if err := tt.Click("局域网"); err != nil {
+	if err := tt.Click("局域网共享 · 关 ›"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(2 * time.Second)
@@ -200,7 +198,7 @@ func TestHeader(t *testing.T) {
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	shot(t, tt, "header")
-	tabs := []string{"代理", "活动", "提供商"}
+	tabs := []string{"总控", "活动", "提供商"}
 	var prev ui.Rect
 	for i, s := range tabs {
 		r, ok := tt.Find(s)
@@ -303,7 +301,17 @@ func TestNoticeShortens(t *testing.T) {
 // views, fly from where they showed in the view that goes rather than showing in place at once, and have landed by the time the
 // cell has: none is left on its way.
 func TestSharedPiecesLand(t *testing.T) {
-	for _, move := range []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps", ">map", "map>"} {
+	t.Run("control", func(t *testing.T) {
+		sharedPiecesLand(t, []string{">groups", "groups>", "groups>mode", ">takeover", ">mode", "mode>"})
+	})
+	t.Run("tablet", func(t *testing.T) {
+		onTablet(t)
+		sharedPiecesLand(t, []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps", ">map", "map>"})
+	})
+}
+
+func sharedPiecesLand(t *testing.T, moves []string) {
+	for _, move := range moves {
 		from, to, _ := strings.Cut(move, ">")
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, 1060, 760)
@@ -564,6 +572,7 @@ func TestMapZoomKeepsYou(t *testing.T) {
 // located yet, which wait on one spot. A name beside the legend, or
 // beside you in your own city, goes to another side of its mark.
 func TestMapNamesKeepClear(t *testing.T) {
+	onTablet(t)
 	pl := func(cc, city string, lat, lon float64) *Place {
 		return &Place{Country: cc, City: city, Lat: lat, Lon: lon}
 	}
@@ -730,6 +739,7 @@ func TestPaintEase(t *testing.T) {
 // nodes counted, 🇹🇼 (which the emoji font may not draw) among them: the
 // range's 地区 in 自动最快, the list's filter in the others.
 func TestRegionMenus(t *testing.T) {
+	onTablet(t)
 	for _, dark := range []bool{false, true} {
 		u := fixtureUI()
 		tw := &Place{Country: "TW", City: "台北", Flag: "🇹🇼", Lat: 25.03, Lon: 121.57}
@@ -769,6 +779,7 @@ func TestRegionMenus(t *testing.T) {
 // just the glyph's few pixels, and Escape folding the cell from a group,
 // as the list and the group show side by side.
 func TestRouteCollapseTarget(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
@@ -857,7 +868,7 @@ func TestInactiveWindowFades(t *testing.T) {
 func TestHomeBackInPlace(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1061, 800)
-	labels := []string{"换节点", "路由组", "完整日志 →", "流量", "最近 90 秒 · 颜色 = 路由"}
+	labels := []string{"换节点", "分组出口", "全部连接 →", "流量", "应用"}
 	where := func() (out []ui.Rect) {
 		t.Helper()
 		for _, s := range labels {
@@ -877,7 +888,7 @@ func TestHomeBackInPlace(t *testing.T) {
 		t.Errorf("the board moved after the window opened:\n%v\n%v", opened, settled)
 	}
 	if low := settled[2]; low.Y < 800-736+500 {
-		t.Fatalf("the board doesn't use the window's height: 完整日志 at %v", low)
+		t.Fatalf("the board doesn't use the window's height: 全部连接 at %v", low)
 	}
 	u.page.Set("activity")
 	tt.Frame()
@@ -886,7 +897,7 @@ func TestHomeBackInPlace(t *testing.T) {
 	tt.Frame()
 	shot(t, tt, "home-back-first-frame")
 	if back := where(); !slices.Equal(back, settled) {
-		t.Errorf("back on 代理 the board is out of place on its first frame:\n%v\n%v", back, settled)
+		t.Errorf("back on 总控 the board is out of place on its first frame:\n%v\n%v", back, settled)
 	}
 	noUntracked(t, tt)
 }
@@ -894,6 +905,7 @@ func TestHomeBackInPlace(t *testing.T) {
 // The board's ways say where the picked one stands: in use, waiting for
 // 接管, or both on, which the settings window set.
 func TestBoardWayLine(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI() // the system proxy in use
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)

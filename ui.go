@@ -85,7 +85,8 @@ type UI struct {
 	seen  map[string]viewing
 
 	home   homeUI
-	hero   heroUI // the hero, the map and the 流量 and 接管 cells' own (ui_hero.go)
+	drawer drawerUI // 总控's node drawer (ui_node_drawer.go)
+	hero   heroUI   // the hero, the map and the 流量 and 接管 cells' own (ui_hero.go)
 	routes routesUI
 	act    activityUI
 	prov   providersUI
@@ -103,6 +104,7 @@ func newUI(a *App) *UI {
 		app:       a,
 		page:      ui.NewSignal("home"),
 		home:      newHomeUI(),
+		drawer:    newDrawerUI(),
 		drop:      newDropState(),
 		hero:      newHeroUI(),
 		act:       newActivityUI(),
@@ -632,6 +634,11 @@ func (u *UI) window(p *pal) {
 			u.page.Set("home")
 			u.home.x.Set("routes")
 		}
+		// And back: the group open in 代理 is 路由组's page here.
+		if sh == "main" && u.home.x.Peek() == "routes" {
+			u.home.x.Set("")
+			u.page.Set("routes")
+		}
 	}
 	ui.Watch(func() string { return u.shellIn(size) }, func(sh, _ string) { carryRoutes(sh) })
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
@@ -672,6 +679,7 @@ func (u *UI) window(p *pal) {
 		// tabs (phoneView).
 		ui.Show(func() bool { return u.shellIn(size) != "phone" }, func() { skinDeco(p, "window") })
 		u.quitDialog(p)
+		u.nodeDrawer(p)
 		u.lockDialog(p)
 		u.dropDialog(p)
 		u.linkDialog(p)
@@ -727,6 +735,11 @@ func (u *UI) showToasts() {
 			c.Toast(m)
 		}
 		u.toasts.Set(nil)
+	})
+	ui.Watch(u.drawer.undo.Get, func(x, _ *undoPolicy) {
+		if x != nil {
+			c.AddToast(ui.Toast{ID: "policy", Title: x.say, Action: i18n.T("撤销", "Undo"), OnAction: x.fn, Timeout: 8 * time.Second})
+		}
 	})
 }
 
@@ -1119,8 +1132,14 @@ var openWeb = openURL
 func (u *UI) browse(url string) { u.do(func() error { return openWeb(url) }) }
 
 // fixRoute opens where a broken group's strategy can be changed: the
-// group, on its strategy, in 路由组 (or 代理's routes cell on mobile).
+// node drawer, or, where there is none or 路由组 shows, the group on its
+// strategy there.
 func (u *UI) fixRoute(id string) {
+	if u.page.Peek() != "routes" {
+		u.home.dtab.Set("")
+		u.openExit(id)
+		return
+	}
 	u.openRoutes(id, "")
 	u.home.dtab.Set("")
 }
@@ -1550,6 +1569,12 @@ func (u *UI) active(id string) bool {
 // not: the lists dim only the groups the mode leaves out, so that they
 // stay readable, and can be set up, before anything is taken over.
 func (u *UI) inMode(id string) bool {
+	switch u.snap.Get().Mode {
+	case "global", "direct":
+		if u.route(id).Locked { // its own node, in every mode
+			return true
+		}
+	}
 	switch u.snap.Get().Mode {
 	case "global":
 		return id == "default"
