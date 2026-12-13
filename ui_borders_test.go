@@ -19,6 +19,9 @@ import (
 // TestWobblyFrame's.) The board's live chart, which moves with the
 // clock, is left out of the comparisons.
 func TestBordersTwisted(t *testing.T) {
+	defer func(f func() time.Time) { uiNow = f }(uiNow)
+	now := time.Now()
+	uiNow = func() time.Time { return now } // the map's night stays put
 	u := windowFixture(t)
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); s.Settings.Borders = "twisted" })
 	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
@@ -37,6 +40,8 @@ func TestBordersTwisted(t *testing.T) {
 		step()
 		live = live.Union(changed(twisted, tt.Image()))
 	}
+	// The rings round the map's exits may be a little wider in between.
+	live = live.Inset(-4)
 	u.home.x.Set("hero")
 	step()
 	u.home.x.Set("")

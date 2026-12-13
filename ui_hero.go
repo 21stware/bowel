@@ -42,6 +42,8 @@ type heroUI struct {
 	mapMoved bool
 	legendW  *ui.Signal[float32]
 	eases    map[string]*paintEase
+	flows    map[string]*mapFlow // each route's comets
+	head     mapHead             // the map behind the title bar (ui_map_sky.go)
 	// The phone's open hero's bar (heroBar): how wide its exit is at the
 	// bar's size, and, while the head is made, whether the bar shows the
 	// exit, which the head then hides.
