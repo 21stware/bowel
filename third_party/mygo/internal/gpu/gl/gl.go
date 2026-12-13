@@ -132,11 +132,15 @@ type Renderer struct {
 	program  uint32
 	vao, buf uint32
 	uSize    int32
-	mask     texture
-	color    texture
-	empty    uint32 // a texture to bind where there is none
-	images   map[uint64]*texture
-	frame    uint64
+	// classes are the programs of classSets, and classFrame the frame that
+	// made one last (classProgram).
+	classes    [len(classSets)]classProgram
+	classFrame uint64
+	mask       texture
+	color      texture
+	empty      uint32 // a texture to bind where there is none
+	images     map[uint64]*texture
+	frame      uint64
 	// canvases are the textures canvases are drawn into, and canvasTex
 	// the names of those textures.
 	canvases  map[uint64]*canvasTexture
@@ -225,6 +229,78 @@ type effectProgram struct {
 	err      error
 }
 
+// classSets are the classes of batches (gpu.Class) that have programs of
+// their own, from those holding least: each class, what small batches join
+// most, and everything that is not transformed, for the rest.
+var classSets = [...]uint32{
+	1 << gpu.ClassPlain,
+	1 << gpu.ClassGlyph,
+	1<<gpu.ClassPlain | 1<<gpu.ClassGlyph,
+	1 << gpu.ClassFill,
+	1 << gpu.ClassImage,
+	1 << gpu.ClassShadow,
+	1<<gpu.ClassPlain | 1<<gpu.ClassShadow,
+	1<<gpu.ClassPlain | 1<<gpu.ClassFill | 1<<gpu.ClassGlyph,
+	1<<gpu.ClassPlain | 1<<gpu.ClassFill | 1<<gpu.ClassShadow | 1<<gpu.ClassGlyph | 1<<gpu.ClassSubpixel | 1<<gpu.ClassImage,
+}
+
+// classProgram is the program of a set of classes, 0 where it is not made
+// yet, or, once tried, where the driver cannot make it.
+type classProgram struct {
+	program uint32
+	uSize   int32
+	tried   bool
+	w, h    int // what uSize holds
+}
+
+// classProgram returns the program drawing batches of the classes cl
+// (gpu.Batch.Classes) alone, or nil where the general one draws them: it
+// draws the same pixels, so it does until theirs is made. A frame makes
+// one at most, and the first none, as a driver may take tens of
+// milliseconds to.
+func (r *Renderer) classProgram(cl uint32) *classProgram {
+	if cl&(1<<gpu.ClassGeneral) != 0 {
+		return nil
+	}
+	for i, set := range classSets {
+		if cl&^set != 0 {
+			continue
+		}
+		c := &r.classes[i]
+		if !c.tried && r.frame > 1 && r.frame != r.classFrame {
+			r.classFrame, c.tried = r.frame, true
+			r.makeClass(c, set)
+		}
+		if c.program == 0 {
+			return nil
+		}
+		return c
+	}
+	return nil
+}
+
+func (r *Renderer) makeClass(c *classProgram, set uint32) {
+	program, err := link(r.header+"#define VERTEX\n"+shaderSource, r.header+fmt.Sprintf("#define FRAGMENT\n#define CLASSES %d\n", set)+shaderSource)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "%v: drawing with the general shader\n", err)
+		return
+	}
+	glUseProgram(program)
+	setUnits(program)
+	c.program, c.uSize = program, glGetUniformLocation(program, "uSize")
+	glUseProgram(r.program) // in use if this fails, as drawBuilt takes it to be
+}
+
+// setUnits tells program, which is in use, the texture units it samples.
+func setUnits(program uint32) {
+	glUniform1i(glGetUniformLocation(program, "uMask"), 0)
+	glUniform1i(glGetUniformLocation(program, "uColor"), 1)
+	glUniform1i(glGetUniformLocation(program, "uImage"), 2)
+	glUniform1i(glGetUniformLocation(program, "uClipMask"), 4)
+	glUniform1i(glGetUniformLocation(program, "uStops"), stopsUnit)
+	glUniform1i(glGetUniformLocation(program, "uChroma"), chromaUnit)
+}
+
 // passProgram is the program of a pass computing backdrops and its
 // uniforms' locations.
 type passProgram struct {
@@ -241,6 +317,7 @@ func New() (*Renderer, error) {
 	// Quads reach a pixel out of their shapes, glyphs half a pixel more, as
 	// they draw at whole pixels.
 	r.diff.Reach = 2
+	r.b.Classes, r.b.ClipSkip = classPrograms, true
 	if err := r.init(); err != nil {
 		r.Release()
 		return nil, err
@@ -294,12 +371,7 @@ func (r *Renderer) init() error {
 	}
 	glUseProgram(r.program)
 	r.uSize = glGetUniformLocation(r.program, "uSize")
-	glUniform1i(glGetUniformLocation(r.program, "uMask"), 0)
-	glUniform1i(glGetUniformLocation(r.program, "uColor"), 1)
-	glUniform1i(glGetUniformLocation(r.program, "uImage"), 2)
-	glUniform1i(glGetUniformLocation(r.program, "uClipMask"), 4)
-	glUniform1i(glGetUniformLocation(r.program, "uStops"), stopsUnit)
-	glUniform1i(glGetUniformLocation(r.program, "uChroma"), chromaUnit)
+	setUnits(r.program)
 	glUseProgram(0)
 	if r.down, err = passLink(header, "DOWN"); err != nil {
 		return err
@@ -788,6 +860,8 @@ func (r *Renderer) batchKey(i int) uint64 {
 	program := r.program
 	if bt.Effect != nil {
 		program = r.effectProgram(bt.Effect).program
+	} else if c := r.classProgram(bt.Classes()); c != nil {
+		program = c.program
 	}
 	key := uint64(program) << 1
 	if bt.Hole {
@@ -871,6 +945,7 @@ func (r *Renderer) drawCanvas(c *scene.Image) error {
 			return err
 		}
 	}
+	t.b.Classes, t.b.NoClasses, t.b.ClipSkip = r.b.Classes, r.b.NoClasses, r.b.ClipSkip
 	if err := r.drawScene(cs, &t.b); err != nil {
 		return err
 	}
@@ -985,6 +1060,12 @@ func (r *Renderer) drawBuilt(s *scene.Scene, b *gpu.Builder, part *gpu.Part) err
 			}
 			want = p.program
 		}
+		class := (*classProgram)(nil)
+		if bt.Effect == nil {
+			if class = r.classProgram(bt.Classes()); class != nil {
+				want = class.program
+			}
+		}
 		if bt.Backdrop != 0 {
 			// The effect shows what is drawn so far.
 			r.readBackdrop(uint32(fb), s.Height, b.Backdrops[bt.Backdrop-1])
@@ -1005,6 +1086,9 @@ func (r *Renderer) drawBuilt(s *scene.Scene, b *gpu.Builder, part *gpu.Part) err
 			glUseProgram(program)
 			if bt.Effect != nil {
 				glUniform2f(r.effects[bt.Effect].uSize, float32(s.Width), float32(s.Height))
+			} else if class != nil && (class.w != s.Width || class.h != s.Height) {
+				class.w, class.h = s.Width, s.Height
+				glUniform2f(class.uSize, float32(s.Width), float32(s.Height))
 			}
 		}
 		if bt.Image != 0 && bt.Image != bound {
@@ -1338,6 +1422,7 @@ func (r *Renderer) forget() {
 	r.program, r.vao, r.buf, r.empty, r.ubo = 0, 0, 0, 0, 0
 	r.down, r.blur, r.passVAO = passProgram{}, passProgram{}, 0
 	clear(r.effects)
+	r.classes = [len(classSets)]classProgram{}
 	r.grab, r.backdrop, r.backdropFB = texture{}, [2]texture{}, [2]uint32{}
 	r.mask, r.color = texture{}, texture{}
 	clear(r.images)
@@ -1405,6 +1490,11 @@ func (r *Renderer) Release() {
 	for _, p := range r.effects {
 		if p.program != 0 {
 			glDeleteProgram(p.program)
+		}
+	}
+	for _, c := range r.classes {
+		if c.program != 0 {
+			glDeleteProgram(c.program)
 		}
 	}
 	for _, p := range []uint32{r.down.program, r.blur.program} {

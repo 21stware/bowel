@@ -14,8 +14,8 @@ import "github.com/egoist/mygo/internal/scene"
 // whose drivers round the shaders of classes apart.
 //
 // An op replays when what its instances depend on beside itself is as it
-// was: the builder's settings, the frame's size, atlases and text, and the
-// clip it is in, at the same place. Ops whose instances depend on more are
+// was: the builder's settings, the frame's size, atlases and text, the clip
+// it is in, at the same place, and the parts of it that later ops hide. Ops whose instances depend on more are
 // made anew: images and effects (their textures, backdrops and uniforms),
 // ops painting with stops, whose instances hold where the frame's stops
 // are, and ops in a clip with a mask, whose texture the builder keeps only
@@ -45,6 +45,8 @@ type clipCtx struct {
 type opRecord struct {
 	ok   bool // it replays, from where its clip was
 	clip clipCtx
+	// parts are the parts of it that showed (Builder.parts).
+	parts [2]Scissor
 	// cores is how many opaque cores the frame had drawn before it.
 	cores int32
 }
@@ -172,7 +174,7 @@ func (b *Builder) recordOp(i int, op *scene.Op, cur *clip) bool {
 		return false
 	}
 	ctx := clipCtx{cur.rect, cur.radii, cur.scissor}
-	rp.ops[i].ok, rp.ops[i].clip = true, ctx
+	rp.ops[i].ok, rp.ops[i].clip, rp.ops[i].parts = true, ctx, b.parts[i]
 	if !rp.valid {
 		return false
 	}
@@ -180,7 +182,7 @@ func (b *Builder) recordOp(i int, op *scene.Op, cur *clip) bool {
 	if !ok || last+1 >= len(rp.lastOps) || last+1 >= len(rp.lastOpStart) {
 		return false
 	}
-	if r := &rp.lastOps[last]; !r.ok || r.clip != ctx {
+	if r := &rp.lastOps[last]; !r.ok || r.clip != ctx || r.parts != b.parts[i] {
 		return false
 	}
 	// Its instances and what put them in their batches, copied whole, then
@@ -249,7 +251,7 @@ func (b *Builder) replayRun(s *scene.Scene, j int) int {
 		if i, ok := d.Unchanged(j + k); !ok || i != first+k || b.culled[j+k] || !replayable(&s.Ops[j+k]) {
 			break
 		}
-		if r := &rp.lastOps[first+k]; !r.ok || r.clip != ctx {
+		if r := &rp.lastOps[first+k]; !r.ok || r.clip != ctx || r.parts != b.parts[j+k] {
 			break
 		}
 		k++
@@ -262,7 +264,7 @@ func (b *Builder) replayRun(s *scene.Scene, j int) int {
 	cores := rp.lastOps[first].cores
 	for t := range k {
 		b.OpStart = append(b.OpStart, base+rp.lastOpStart[first+t]-lo)
-		rp.ops = append(rp.ops, opRecord{ok: true, clip: ctx, cores: int32(b.OpaqueCores) + rp.lastOps[first+t].cores - cores})
+		rp.ops = append(rp.ops, opRecord{ok: true, clip: ctx, parts: b.parts[j+t], cores: int32(b.OpaqueCores) + rp.lastOps[first+t].cores - cores})
 	}
 	b.Instances = append(b.Instances, rp.last[lo:hi]...)
 	for len(rp.meta) < int(base) {

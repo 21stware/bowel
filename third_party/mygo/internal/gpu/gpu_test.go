@@ -695,6 +695,38 @@ func TestCullLeavesOutCoveredOps(t *testing.T) {
 	}
 }
 
+// plainArea returns how many pixels the plain fills b built shade, those
+// of their quads within their batches' scissor rectangles.
+func plainArea(b *Builder) (area int64) {
+	for _, bt := range b.Batches {
+		for _, in := range b.Instances[bt.Start : bt.Start+bt.Count] {
+			if in.Params[0] == 0 {
+				r := scene.Rect{X: in.Rect[0] - 1, Y: in.Rect[1] - 1, W: in.Rect[2] + 2, H: in.Rect[3] + 2}
+				area += visibleOf(bt.Scissor, r, 0).area()
+			}
+		}
+	}
+	return area
+}
+
+// TestStackedPagesShadeTheScreenOnce checks that a phone's frame shades
+// little more than its screen's pixels: its pages lie on each other under
+// the status bar, each an opaque fill of the same place or of part of it,
+// and shaded whole they were the screen five times over (Bowel #548).
+func TestStackedPagesShadeTheScreenOnce(t *testing.T) {
+	for _, c := range gputest.PageCases() {
+		var b Builder
+		b.Build(c.Scene, nil)
+		screen := int64(c.Scene.Width) * int64(c.Scene.Height)
+		if got := plainArea(&b); got > screen*105/100 {
+			t.Errorf("%s: shades %d pixels, %.2f of the screen's %d", c.Name, got, float64(got)/float64(screen), screen)
+		}
+		if b.Culled != c.Culled {
+			t.Errorf("%s: %d ops left out, want %d", c.Name, b.Culled, c.Culled)
+		}
+	}
+}
+
 // TestCullPlanIsBounded checks that a scene of many fills, none of them
 // hidden by a bounded number of occluders, is planned in a linear number of
 // steps (here: it only has to finish quickly and leave out what is hidden).

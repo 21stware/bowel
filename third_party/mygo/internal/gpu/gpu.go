@@ -309,6 +309,10 @@ type Builder struct {
 	NoReplay bool
 	Replayed int
 	rp       replay
+	// parts are the parts of each fill that planCull found to show, where
+	// later ones hide the rest, and partOp the op of the one being built.
+	parts  [][2]Scissor
+	partOp scene.Op
 	// batchBounds are where each batch of the last Build draws, once
 	// BoundBatches found it.
 	batchBounds  []Scissor
@@ -571,12 +575,23 @@ func (b *Builder) Build(s *scene.Scene, image func(*scene.Image) uintptr) *scene
 			if op.Paint.HasStops() {
 				c2 = b.addStops(s, op)
 			}
-			b.addFill(s, Instance{
+			in := Instance{
 				Rect: rect(op.Rect), Radii: radii, Inner: inner,
 				Color: wideColor(w, scene.WideColor, op.Color), Color2: c2, Border: wideColor(w, scene.WideBorder, op.BorderColor), Grad: op.Gradient,
 				UV:     bw,
 				Params: [4]float32{0, dashed, float32(op.Paint), opacity(op.Opacity)},
-			}, op)
+			}
+			if b.parts[i] == ([2]Scissor{}) {
+				b.addFill(s, in, op)
+				continue
+			}
+			for _, p := range b.parts[i] {
+				if r := p.part(op.Rect); !p.Empty() && !r.Empty() {
+					b.partOp = *op
+					b.partOp.Rect, in.Rect = r, rect(r)
+					b.addFill(s, in, &b.partOp)
+				}
+			}
 		case scene.OpShadow:
 			if op.Inset {
 				// The box in Rect, the hole in UV and Inner, which an

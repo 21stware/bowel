@@ -32,6 +32,8 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | ui/window.go, ui/engine.go (+occluded_test.go, closed_window_test.go) | Bowel 新增 | 窗口要的帧 5 秒没来（切到别的工作区、被挡住或最小化），就只排版、不绘制地走一遍，结束离场动画并释放已经移除的元素；以前这些元素只在画帧时释放，窗口看不见多久就攒多久，Linux 上最后让 GC 占满 CPU | Bowel #566，beta.11 和上游 main 都未包含，待提上游 |
 | ui/touch.go, ui/virtual.go (+touch_refresh_test.go) | Bowel 新增 | 手指拖动或滚轮滑动虚拟列表时数据刚好刷新，行高重新估算带来的位置变化不再算成滚动距离，避免列表在中段被拉伸、松手后弹回而不是惯性滑动，也避免滚一格跳过几十行 | Bowel #548，beta.11 未包含，待提上游 |
 | ui/touch.go, ui/dragdrop.go, ui/engine.go (+touch_drag_test.go) | Bowel 新增 | 手指拖动 `Drag` 的值时总能收尾。原来移动 4 DIP 就开始拖，到 8 DIP 才决定是不是滚动，决定滚动后拖动没人结束，抬手后还挂着，下一次点别处就把值放了过去。现在跟手的把手（`DragAxis`）一直拖到抬手，iOS 从边缘右滑返回和滚动接管时结束拖动 | Bowel #578，beta.11 未包含，待提上游 |
+| internal/gpu/{cull,gpu,replay}.go, docs/architecture.md (+gpu_test.go, replay_test.go, gputest/cull.go) | Bowel 新增 | 直角、边在整像素上的矩形不再按抗锯齿边留余量，同样大小的整页底色能互相盖住；大块纯色底只画露出来的部分。手机页面都叠在状态栏下面，原来一层也剔不掉，每帧给整屏涂 4.7 遍 | Bowel #548，beta.12 和上游 main 都未包含，待提上游 |
+| internal/gpu/gl/{gl,load_android,load_linux,load_js}.go, internal/gpu/gl/shader.glsl, docs/architecture.md (+classes_test.go) | Bowel 新增 | 安卓的 GL 绘制按批次类别用各自的小着色器，和 Metal、D3D11、Vulkan 一样。通用着色器在 Mali-G51、G52、G57 上寄存器不够，每个像素都往内存溢出。每帧最多编译一个，没编好前用通用的。浏览器仍用通用的 | Bowel #548，beta.12 和上游 main 都未包含，待提上游 |
 | content.go (+content_test.go) | 已删 | 只给浮动窗口和面板注册窗口级 Escape，普通窗口让 Android 继续处理 Back | #3194（beta.10）改成 `Conn.Escape` 返回是否关了窗口，没关的 Escape 在触屏上继续变成 Back，删除补丁 |
 
 ## 还没搬过来的补丁

@@ -214,3 +214,26 @@ func TestReplayNeedsTheDiffersScene(t *testing.T) {
 		t.Errorf("NoReplay replayed %d ops", n)
 	}
 }
+
+// TestReplayDrawsThePartsThatShow slides a page over the pages of a phone
+// that are the same from frame to frame: the parts of them it leaves to
+// show change, and they replay only where those did not.
+func TestReplayDrawsThePartsThatShow(t *testing.T) {
+	for _, cfg := range replayConfigs {
+		t.Run(cfg.name, func(t *testing.T) {
+			for _, c := range gputest.PageCases() {
+				s := c.Scene
+				s.Ops = append(s.Ops, scene.Op{Kind: scene.OpFill, Rect: scene.Rect{W: 720, H: 1600}, Color: scene.Color{G: 90, A: 255}})
+				over := &s.Ops[len(s.Ops)-1]
+				n := replayFrames(t, s, cfg.set, 12, func(step int) string {
+					over.Rect.X = float32(min(720, 180*(step/2)))
+					over.Rect.Y = float32(37 * (step % 2))
+					return fmt.Sprint(c.Name, " over at ", over.Rect)
+				})
+				if n == 0 {
+					t.Errorf("%s: nothing replayed", c.Name)
+				}
+			}
+		})
+	}
+}
