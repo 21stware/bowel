@@ -4,6 +4,7 @@
 # userspace many TV boxes run, even on 64-bit chips (armeabi-v7a):
 #   <JNI_DIR>/<abi>/libmihomo.so  mihomo itself, as its own executable,
 #                                 with the owner module to tell apps apart
+#   <JNI_DIR>/<abi>/liblauncher.so  hands it the descriptor (launcher/)
 #
 # JNI_DIR=… ./build.sh mihomo
 set -euo pipefail
@@ -77,6 +78,10 @@ build_for() {
 	(cd "$patched" && env "${build_env[@]}" go build -trimpath -buildmode=pie -tags with_gvisor \
 		-ldflags "-s -w -X github.com/metacubex/mihomo/constant.Version=$MIHOMO_VERSION" \
 		-o "$jni/libmihomo.so" .)
+
+	echo "building launcher for $abi"
+	"$cc" -std=c11 -Wall -Wextra -Werror -Os -s -fPIE -pie -D_GNU_SOURCE \
+		-o "$jni/liblauncher.so" "$here/launcher/launcher.c"
 }
 build_for arm64-v8a aarch64-linux-android24-clang GOARCH=arm64
 build_for armeabi-v7a armv7a-linux-androideabi24-clang GOARCH=arm GOARM=7

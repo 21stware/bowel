@@ -80,12 +80,13 @@ app_android*.go, ui_vpn_android.go  Android: the VPN, the system's side of it, �
 app_update_apk.go          updates on Android: the release's APK, opened in the browser
 flutter_migrate.go         the Flutter app's data, moved over on the first run after the update
 app_ios.go, internal/iosvpn  iOS: the VPN tunnel the core runs in (Swift), the App Group's data folder
-internal/droidvpn          Android's VpnService, the tile and the boot receiver (Kotlin)
+internal/droidvpn          Android's VpnService, the tile and the boot receiver (Kotlin), in a process of their own, ":vpn",
+                           with the core as its child; the app takes a core that outlived it over (platformTakeOver)
 internal/droidscan         Android's QR scanner (Kotlin)
 internal/droidtv           whether the Android device is a TV, and its address (Kotlin)
 internal/droidnsd          附近的 Bowel's announcement and search on Android (Kotlin)
 internal/nearby            附近的 Bowel: the endpoint, DNS-SD, what an offer holds
-mobile/android/build.sh    builds mihomo for Android, patched; `mihomo` alone is the MyGo app's
+mobile/android/build.sh    builds mihomo for Android, patched, and launcher/, which hands it the VPN's TUN descriptor
 mobile/ios, mobile/bridge/tunnel  iOS's packet tunnel, which links the core; not released
 prototype/                 the interaction prototype and its history
 site/                      the website; site/shots/ is rendered by scripts/site-shots.sh

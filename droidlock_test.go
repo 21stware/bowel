@@ -259,3 +259,42 @@ func TestTunnelConfigOpensNoPort(t *testing.T) {
 		t.Errorf("the tunnel keeps a port: %v", own)
 	}
 }
+
+// A core that outlived the app's last run keeps its login and ports: the
+// lock read back from its config makes the same config again, TUN and all,
+// so that taking it over changes no listener and starts no other core.
+func TestLockOfConfig(t *testing.T) {
+	want := droidLock{Pass: "0123abcd", SelfPort: 40002}
+	build := func(allowLan bool, l droidLock) []byte {
+		o := core.DefaultOptions.Clone()
+		if allowLan {
+			o.Authentication = []string{"me:secret"}
+		}
+		b, err := yaml.Marshal(droidConfig(t, allowLan, o, l))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	for _, lan := range []bool{false, true} {
+		cfg := build(lan, want)
+		l, probe, ok := lockOf(cfg)
+		if !ok || l != want || probe != 40001 {
+			t.Fatalf("LAN %v: lock %+v, probe %d, ok %v", lan, l, probe, ok)
+		}
+		if again := build(lan, l); string(again) != string(cfg) {
+			t.Errorf("LAN %v: the lock read back makes another config", lan)
+		}
+		if started := core.TunKey(cfg); renewVPNCore(&started, build(!lan, l)) {
+			t.Errorf("LAN %v: a change of sharing starts another core", lan)
+		}
+	}
+	for name, cfg := range map[string]string{
+		"empty": "", "unreadable": "{", "no login": "listeners: [{name: moho-probe, port: 1}, {name: bowel-self, port: 2}]",
+		"no self": "listeners: [{name: moho-probe, port: 1, users: [{username: bowel, password: x}]}]",
+	} {
+		if l, _, ok := lockOf([]byte(cfg)); ok || l != (droidLock{}) {
+			t.Errorf("%s: a lock: %+v", name, l)
+		}
+	}
+}

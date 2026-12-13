@@ -13,6 +13,8 @@ On Android, takeover is the system VPN. Turn on Take over on the Control tab, or
 
 ### Keeping it running
 
+The VPN runs in a small process of its own. When Android needs memory and ends Bowel's interface, the VPN and its open connections carry on, and the interface's process comes back by itself. Some phones stop the whole app when they clear the background, like Force stop in the system settings, and that ends the VPN too.
+
 Settings › Background & VPN keeps Bowel and its VPN up:
 
 - **Unrestricted battery use**: says whether Android's battery optimization still applies to Bowel; Open asks the system to lift it.

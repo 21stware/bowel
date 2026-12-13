@@ -18,6 +18,7 @@ import (
 
 	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/settings"
+	"gopkg.in/yaml.v3"
 )
 
 // coreFinish changes the core's config last (core.Input.Finish): nil on
@@ -108,6 +109,36 @@ func lockListeners(cfg map[string]any, l droidLock) error {
 		delete(cfg, k)
 	}
 	return nil
+}
+
+// lockOf is the lock lockListeners gave cfg, a config the core runs with,
+// and its probe listener's port; ok is false when cfg does not have both.
+func lockOf(cfg []byte) (l droidLock, probe int, ok bool) {
+	var c struct {
+		Listeners []struct {
+			Name  string
+			Port  int
+			Users []struct{ Username, Password string }
+		}
+	}
+	if yaml.Unmarshal(cfg, &c) != nil {
+		return droidLock{}, 0, false
+	}
+	for _, x := range c.Listeners {
+		if len(x.Users) != 1 || x.Users[0].Username != droidUser || x.Users[0].Password == "" || x.Port <= 0 {
+			continue
+		}
+		switch x.Name {
+		case probeListener:
+			l.Pass, probe = x.Users[0].Password, x.Port
+		case selfListener:
+			l.SelfPort = x.Port
+		}
+	}
+	if l.Pass == "" || l.SelfPort == 0 {
+		return droidLock{}, 0, false
+	}
+	return l, probe, true
 }
 
 // tunnelConfig makes cfg, a config core.BuildConfig finished, that of the
