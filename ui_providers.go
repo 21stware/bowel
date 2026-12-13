@@ -1046,13 +1046,11 @@ func (u *UI) provHeader(p *pal, cur *ui.Memo[ProviderView]) {
 					if renaming {
 						u.provRenameField(p, pv)
 					} else {
-						name := ui.ButtonBase().Key("name").Group().Label(i18n.T("重命名", "Rename")).Tooltip(i18n.T("点击重命名", "Click to rename")).Style(style.Shrink(1), style.MinWidth(0), style.MaxWidth(340))
-						name.OnClick(func() {
-							pr.newName.Set(pv.Name)
-							pr.renaming.Set(pv.ID)
-						}).Children(func() {
+						name := ui.ButtonBase().Key("name").Group().Label(i18n.T("重命名", "Rename")).Tooltip(i18n.T("点击重命名", "Click to rename")).Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Shrink(1), style.MinWidth(0), style.MaxWidth(360))
+						name.OnClick(func() { u.provRenameStart(pv) }).Children(func() {
 							shimmer(disp(ui.Text(pv.Name), p).Style(style.FontSize(textPage), style.FontWeight(700), style.TextColor(p.ink), style.SingleLine(true),
-								style.GroupHover(style.DottedUnderline(true))), busy, p)
+								style.Shrink(1), style.MinWidth(0), style.GroupHover(style.DottedUnderline(true))), busy, p)
+							ui.Icon(editIcon).Style(style.Width(14), style.Height(14), style.NoShrink(true), style.TextColor(p.mute), style.GroupHover(style.TextColor(p.ink)))
 						})
 					}
 					u.provGauge(p, pv)
@@ -1063,6 +1061,12 @@ func (u *UI) provHeader(p *pal, cur *ui.Memo[ProviderView]) {
 		})
 		ui.Dynamic(func() { u.provLines(p, cur.Get(), nodes.Get()) })
 	})
+}
+
+// provRenameStart turns the name of pv, the source shown, into a field.
+func (u *UI) provRenameStart(pv ProviderView) {
+	u.prov.newName.Set(pv.Name)
+	u.prov.renaming.Set(pv.ID)
 }
 
 // provRenameField is the source's name as a small input, while it is
@@ -1331,7 +1335,7 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) {
 
 // provMore is 更多: where the source comes from, which copies it, whether
 // its config's own routing is used (仅使用节点 or 使用其提供配置, the one
-// in use ticked), 分享 and 删除.
+// in use ticked), 重命名, 分享 and 删除.
 func (u *UI) provMore(p *pal, pv ProviderView) {
 	c := ui.Current()
 	b := btnChevron(p, i18n.T("更多", "More"), false).Key("more").Label(i18n.T("更多", "More"))
@@ -1377,6 +1381,7 @@ func (u *UI) provMoreItems(c *ui.Context, m *ui.Menu, pv ProviderView) {
 		})
 		m.Separator()
 	}
+	m.Item(i18n.T("重命名", "Rename")).OnClick(func() { u.provRenameStart(pv) })
 	if pv.Kind == "subscription" {
 		m.Item(i18n.T("修改订阅链接…", "Change link…")).Subtitle(i18n.T("名称、节点和路由组不变", "Its name, nodes and route groups stay")).OnClick(func() { u.provSourceOpen(id) })
 	}
