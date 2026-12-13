@@ -55,7 +55,7 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
         isMultipleTouchEnabled = true
         backgroundColor = .systemBackground
         let l = CADisplayLink(target: self, selector: #selector(tick))
-        l.preferredFrameRateRange = SurfaceWindow.displayRate
+        l.preferredFrameRateRange = SurfaceWindow.frameRates(120)
         l.isPaused = true
         l.add(to: .main, forMode: .common)
         link = l
@@ -169,6 +169,8 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
         super.didMoveToWindow()
         guard let w = window else { return }
         let hz = Double(w.screen.maximumFramesPerSecond)
+        displayRate = SurfaceWindow.frameRates(w.screen.maximumFramesPerSecond)
+        setFrameRate(askedRate)
         Go.send(Event.surfaceChanged(id: id, handle: Int(bitPattern: Unmanaged.passUnretained(drawHost).toOpaque()),
                                      width: Double(bounds.width), height: Double(bounds.height),
                                      scale: Double(w.screen.scale), refresh: hz))
@@ -181,23 +183,68 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
         super.close()
     }
 
-    func requestFrame() { link?.isPaused = false }
+    /// The refreshes the display link asks for: all the screen has. A screen
+    /// of 120 a second gives a link as few as its range allows whenever it
+    /// likes: none under 80, which is what Apple has content that follows a
+    /// finger ask for.
+    private static func frameRates(_ most: Int) -> CAFrameRateRange {
+        let hz = Float(max(most, 60))
+        return CAFrameRateRange(minimum: hz >= 100 ? 80 : min(hz, 60), maximum: hz, preferred: hz)
+    }
 
     /// The link's rate while the content asks for a frame each refresh.
-    private static let displayRate = CAFrameRateRange(minimum: 30, maximum: 120, preferred: 120)
+    private var displayRate = SurfaceWindow.frameRates(120)
+    /// The rate setFrameRate was last given, 0 for the display's.
+    private var askedRate = 0.0
+
+    /// The refreshes that found no frame wanted, in a row.
+    private var idleTicks = 0
+    /// How many of those the link goes on for: a frame that took longer
+    /// than a refresh asks for the next a moment after it, and a link
+    /// stopped and started in between gave it a refresh later still.
+    private static let idleTicksKept = 3
+
+    func requestFrame() {
+        idleTicks = 0
+        link?.isPaused = false
+    }
 
     /// Has the link tick fps times a second while frames follow each other,
     /// or at the display's rate for 0: a ProMotion display then refreshes as
     /// often, and a drawing asking for fewer frames wakes the app no more.
     func setFrameRate(_ fps: Double) {
+        askedRate = fps
         let f = Float(fps)
-        link?.preferredFrameRateRange = fps > 0 ? CAFrameRateRange(minimum: f, maximum: f, preferred: f) : SurfaceWindow.displayRate
+        link?.preferredFrameRateRange = fps > 0 ? CAFrameRateRange(minimum: f, maximum: f, preferred: f) : displayRate
     }
 
+    // The link runs while frames follow each other, and Go says at each
+    // refresh whether it wants one (mygo_tick), with no call through this
+    // thread in between: stopped at every refresh and started again by
+    // Go's next call, it came to less than the screen's rate whenever that
+    // call was late, and iOS took a link that stops and starts for one
+    // that wants fewer refreshes. It runs while a finger moves on the
+    // screen too, wanted or not: UIKit gives a finger's moves 60 times a
+    // second unless a link asks for more.
     @objc private func tick() {
-        // One frame per request: Go asks again while it animates.
-        link?.isPaused = true
-        Go.send(Event.frame(id: id))
+        if mygo_tick(Int64(id)) != 0 {
+            idleTicks = 0
+            return
+        }
+        idleTicks += 1
+        // A finger at rest for half a second needs none: it starts the
+        // link again as it moves.
+        let touching = !fingers.isEmpty && CACurrentMediaTime() - touchedAt < 0.5
+        if !touching && idleTicks >= SurfaceWindow.idleTicksKept { link?.isPaused = true }
+    }
+
+    /// When a finger last came, moved or went.
+    private var touchedAt: CFTimeInterval = 0
+
+    /// A finger came, moved or went: the link runs while one moves.
+    private func fingersChanged() {
+        touchedAt = CACurrentMediaTime()
+        if !fingers.isEmpty { requestFrame() }
     }
 
     // The views it holds, as web views: under its layer, whose frames are
@@ -306,6 +353,7 @@ final class SurfaceWindow: HostWindow, UITextInput, UIPointerInteractionDelegate
                                 pressure: pressure, buttons: 1, time: t.timestamp))
             if phase == "up" || phase == "cancel" { fingers[key] = nil }
         }
+        fingersChanged()
     }
 
     override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) {

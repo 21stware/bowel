@@ -31,7 +31,8 @@ func (u *UI) titleBar(p *pal) {
 	bar := ui.Current().TitleBar()
 	height := func() float32 { return max(bar.Get().Height, 50) }
 	pad := func() style.Edges { b := bar.Get(); return style.Pad(0, b.Right+16, 0, b.Left+14) }
-	ui.Row().Style(style.Height(height), style.Padding(pad), style.Gap(16), style.Align(style.Center)).DragWindow().Children(func() {
+	// Over the pages: the map goes on behind it (mapHeadView).
+	ui.Row().Style(style.Height(height), style.Padding(pad), style.Gap(16), style.Align(style.Center), style.ZIndex(1)).DragWindow().Children(func() {
 		track := ui.Row().Style(style.Gap(2), style.Padding(3), style.Radius(p.r(10)), style.NoShrink(true))
 		if !p.brackets() {
 			track.Style(style.Background(p.hair2))
@@ -79,12 +80,16 @@ func (u *UI) titleBar(p *pal) {
 			}
 		})
 		ui.Spacer()
-		u.statePill(p)
+		pill := u.statePill(p)
 		// An Android tablet's settings are a page (settingsPage): the
 		// button shows it is the one open.
-		ui.Box().Key("settings-on").Style(style.Radius(p.r(7)), style.NoShrink(true),
+		settings := ui.Box().Key("settings-on").Style(style.Radius(p.r(7)), style.NoShrink(true),
 			style.When(func() bool { return u.page.Get() == "settings" }, style.Background(p.hair2))).
 			Children(func() { u.settingsButton(p) })
+		// The map, which goes on behind the title bar, keeps clear of them.
+		head := &u.hero.head
+		head.bar = []ui.Element{track, pill, settings}
+		ui.Watch(pill.Size().Get, func(_, _ ui.Size) { head.repaint() })
 	})
 }
 
@@ -132,7 +137,7 @@ func (u *UI) pillFace(p *pal) pillFace {
 // most important issue and how many more, the update, or the update's
 // progress; with none of them, the state. Pressed, it lists every issue,
 // each with its actions, or says how things stand.
-func (u *UI) statePill(p *pal) {
+func (u *UI) statePill(p *pal) ui.Element {
 	// The last issue gone, the list that showed it goes too; a dialog
 	// opened from it takes Escape and the window.
 	ui.Watch(func() bool { return len(u.stateItems()) > 0 }, func(has, had bool) {
@@ -199,6 +204,7 @@ func (u *UI) statePill(p *pal) {
 		panel.Key("state-why").Style(style.Margin(6, 0, 0, 0))
 		u.stateList(p, panel)
 	}, ui.Placement{Side: ui.SideBottom, Align: style.End})
+	return pill
 }
 
 // stateList fills the state's popover panel: the items, or the calm line,

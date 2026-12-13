@@ -90,6 +90,115 @@ func TestRouterSwipeBack(t *testing.T) {
 	}
 }
 
+// A swipe given up slides the page back from where the finger left it
+// though the frame that shows it first takes long, for as long as the
+// slide lasts: the time that frame took is not cut from it.
+func TestRouterSwipeGivenUpStartsAsItShows(t *testing.T) {
+	withOverscroll(t, overscrollBounce)
+	// givenUp lets go of a page a finger took back, in a frame that takes
+	// late to show, and returns where the page shows a frame later.
+	var tt *Tester
+	givenUp := func(late time.Duration) float32 {
+		r := NewRouter("/a")
+		add := time.Duration(0)
+		tt = nil
+		tt = phoneTester(nil, func() {
+			OnFrame(func(Frame) bool {
+				if tt != nil {
+					tt.h.clock = tt.h.clock.Add(add)
+				}
+				return true
+			})
+			r.View(func(rt *Route) {
+				Text("page " + rt.Path())
+				Box().Style(fillStyle)
+			})
+		}, 400, 400)
+		r.Push("/a/b")
+		tt.Advance(time.Second)
+		swipeFrom(tt, 150)
+		tt.Advance(200 * time.Millisecond)
+		add = late
+		tt.FingerUp(Point{150, 200})
+		add = 0
+		tt.now = tt.h.clock
+		tt.Frame()
+		return shownX(tt, "page /a/b")
+	}
+	want := givenUp(0)
+	tt.Frame()
+	want = shownX(tt, "page /a/b")
+	if x := givenUp(100 * time.Millisecond); x < want-8 || x > want+8 {
+		t.Fatalf("after a first frame of 100 ms, the page shows at %v, want %v as three frames in", x, want)
+	}
+	// It slides on past the time it would have ended at.
+	tt.Advance(slideTime - 130*time.Millisecond)
+	if !tt.HasExactText("page /a") || shownX(tt, "page /a/b") <= 0 {
+		t.Fatalf("the slide was cut short: %q, the page at %v", tt.Texts(), shownX(tt, "page /a/b"))
+	}
+	tt.Advance(slideTime)
+	if tt.HasExactText("page /a") || shownX(tt, "page /a/b") != 0 {
+		t.Fatalf("given up: %q, the page at %v", tt.Texts(), shownX(tt, "page /a/b"))
+	}
+}
+
+// A gesture given up with an animation that waits first, let go in a
+// frame that takes long, ends when the page is back, its delay waited
+// out: the page does not snap there.
+func TestRouterSwipeGivenUpWaitsItsDelay(t *testing.T) {
+	withOverscroll(t, overscrollBounce)
+	r := NewRouter("/a")
+	r.Animation = &Animation{Duration: 100 * time.Millisecond, Delay: 120 * time.Millisecond, Ease: Linear}
+	tt := phoneTester(nil, func() {
+		r.View(func(rt *Route) {
+			Text("page " + rt.Path())
+			Box().Style(fillStyle)
+		})
+	}, 400, 400)
+	r.Push("/a/b")
+	tt.Advance(time.Second)
+	g := r.BeginBack()
+	g.Update(0.5)
+	tt.Frame()
+	g.Cancel()
+	slowFrame(tt, 100*time.Millisecond)
+	// 200 over 100 ms is 32 a frame.
+	prev, x := float32(0), shownX(tt, "page /a/b")
+	for n := 0; tt.HasExactText("page /a") && n < 100; n++ {
+		tt.Frame()
+		prev, x = x, shownX(tt, "page /a/b")
+	}
+	if x != 0 || prev-x > 45 {
+		t.Errorf("as the gesture ended, the page went from %v to %v", prev, x)
+	}
+}
+
+// A gesture given up where it began, between pages that never moved,
+// moves neither: it ends all the same.
+func TestRouterSwipeGivenUpAtRestEnds(t *testing.T) {
+	withOverscroll(t, overscrollBounce)
+	r := NewRouter("/a")
+	tt := phoneTester(nil, func() {
+		r.View(func(rt *Route) {
+			Text("page " + rt.Path())
+			Box().Style(fillStyle)
+		})
+	}, 400, 400)
+	tt.e.instant = true
+	r.Push("/a/b")
+	tt.Advance(time.Second)
+	g := r.BeginBack()
+	tt.Frame()
+	if !tt.HasExactText("page /a") {
+		t.Fatalf("the page before does not show under the gesture: %q", tt.Texts())
+	}
+	g.Cancel()
+	tt.Advance(2 * slideTime)
+	if tt.HasExactText("page /a") || !tt.HasExactText("page /a/b") {
+		t.Fatalf("given up: %q", tt.Texts())
+	}
+}
+
 // A quick swipe goes back however short.
 func TestRouterSwipeThrown(t *testing.T) {
 	withOverscroll(t, overscrollBounce)

@@ -19,6 +19,8 @@ final class TunnelVPN: VPN, @unchecked Sendable {
     private var manager: NETunnelProviderManager?
     /// Set by stop: a disconnect then has no reason to give.
     private var stopAsked = false
+    /// Whether the tunnel was seen connecting or up since it was last off.
+    private var live = false
 
     /// The extension's identifier: the app's and ".tunnel", as mygo names it
     /// in the development app too (<app>.dev.tunnel).
@@ -51,20 +53,31 @@ final class TunnelVPN: VPN, @unchecked Sendable {
 
     func status() async throws -> String {
         guard let m = try await loaded() else { return "off" }
-        return Self.word(m.connection.status)
+        let status = Self.word(m.connection.status)
+        if status != "off" { lock.withLock { live = true } }
+        return status
     }
 
     func onStatus(f: @escaping @Sendable (String, String) -> Void) -> any Closer {
         let token = NotificationCenter.default.addObserver(forName: .NEVPNStatusDidChange, object: nil, queue: nil) { [weak self] note in
             guard let self, let session = note.object as? NETunnelProviderSession else { return }
-            let status = session.status
-            let asked = self.lock.withLock { self.stopAsked }
+            let status = session.status, word = Self.word(status)
+            // Saving the configuration, which start does first, has the system
+            // say again that the VPN is off, with the last disconnect's error.
+            // Taken for this start's failure it put takeover off, and the
+            // tunnel then started on a config without TUN and failed itself,
+            // at every try. Off counts once the tunnel was on its way up, or
+            // when asked for.
+            let (asked, news) = self.lock.withLock {
+                let news = word != "off" || self.live || self.stopAsked
+                self.live = word != "off"
+                return (self.stopAsked, news)
+            }
+            guard news else { return }
             guard status == .disconnected, !asked else {
-                f(Self.word(status), "")
+                f(word, "")
                 return
             }
-            // A failure counts only when it happens now: the system keeps the
-            // last disconnect's error around.
             session.fetchLastDisconnectError { error in
                 f("off", error?.localizedDescription ?? "")
             }

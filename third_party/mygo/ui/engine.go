@@ -352,6 +352,8 @@ type engine struct {
 	// which does not animate.
 	motion motionEngine
 	moving []movingRef
+	// shows counts the frames that ended (presented).
+	shows int
 	// spareMoving is the storage of the list tick went through last,
 	// which the next takes up.
 	spareMoving  []movingRef
@@ -744,6 +746,10 @@ type Stats struct {
 }
 
 func newEngine(h host) *engine {
+	// Renderers draw what only moves, as a page sliding in, as content that
+	// does not: with the GPU's small shaders, and opaque fills hiding what
+	// they cover. Without it a phone drew whole pages with the general one.
+	scene.FoldTranslations()
 	e := &engine{
 		host:         h,
 		styles:       newStyleTable(),
@@ -961,7 +967,9 @@ func (e *engine) frame(now time.Time) {
 		e.sweepStyles()
 	}
 	e.inFrame, e.ahead = true, false
+	var shownAt time.Time // when the frame was presented, if it is
 	defer func() {
+		e.presented(now, shownAt)
 		// The next frame, if this one left something to do.
 		e.inFrame, e.asked, e.counted = false, false, false
 		if e.closing {
@@ -1086,6 +1094,7 @@ func (e *engine) frame(now time.Time) {
 	}
 	e.host.present(e.prev)
 	e.fstats.lap(phasePresent)
+	shownAt = e.clock()
 	if len(e.framed) > 0 || e.tracks != nil {
 		// What the frame showed, as sizes (Element.Size) and scroll
 		// places (ScrollState), is written in one batch: what reads

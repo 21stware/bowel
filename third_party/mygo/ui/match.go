@@ -37,6 +37,10 @@ type matchRec struct {
 	// text of its Match to morph from: a *morphShot, whose type apps
 	// without a ContentTransition lack.
 	text any
+	// way are its properties on their way, by their bits, the bit after
+	// the last for how far it flew (motionState.way): what comes from it
+	// on its way goes on from there (matchStart).
+	way uint32
 	// anchor is where its first text showed in the window, with a
 	// transition that scales its content.
 	anchor matchAnchor
@@ -212,7 +216,18 @@ func (e *engine) recordMatches(t *matchTable) {
 		if x := e.ext[r.id]; x != nil && x.content != nil && x.content.morphs() {
 			shot = x.content.shot(e, r.id, rec.text)
 		}
-		*rec = matchRec{id: r.id, gen: r.gen, box: e.matchBox(r.id), look: *e.paintStyle(r.id), frame: e.stats.Frames, fly: tr.Fly, text: shot}
+		var way uint32
+		if x := e.ext[r.id]; x != nil && x.motion != nil {
+			for p, t := range x.motion.tracks {
+				if t != nil && t.moving {
+					way |= 1 << p
+				}
+			}
+			if ms, _ := x.motion.match.(*matchState); ms != nil && ms.k != nil && ms.k.moving {
+				way |= 1 << propCount
+			}
+		}
+		*rec = matchRec{id: r.id, gen: r.gen, box: e.matchBox(r.id), look: *e.paintStyle(r.id), frame: e.stats.Frames, fly: tr.Fly, text: shot, way: way}
 		if tr.ScaleContent {
 			rec.anchor = e.shownAnchor(r.id, rec.box)
 		}
@@ -707,6 +722,18 @@ func (e *engine) matchStart(id nodeID, m *motionState, tr *Transition, w, h floa
 		ms.from.text = nil
 	}
 	ms.morphs = morphs
+	// Come from an element on its way, it goes on from there: nothing of
+	// it starts (putOff). The other is on its way where its place or its
+	// size is or, for an element that stays in its box, anything of it,
+	// as its colors or how far it flew: an element pressed, whose colors
+	// move, is at rest for the one that flies off from it.
+	on := uint32(1<<propPosition | 1<<propSize)
+	if !pos.moving && !pos.pending && !size.moving && !size.pending {
+		on = ^uint32(0)
+	}
+	if ms.from.way&on != 0 {
+		m.way, m.seen = ^uint32(0), e.shows
+	}
 	e.startMoving(id, m)
 	m.show(e.style(id))
 	if tr.ScaleContent || morphs {

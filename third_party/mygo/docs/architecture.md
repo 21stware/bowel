@@ -5273,7 +5273,7 @@ closed window is retained.
     buffer, so offscreen encode timings do not establish presentation latency.
     Opaque fill cores use an unblended pipeline in BGRA8; float16 keeps
     blending to preserve its interpolation rounding, and GPUs outside the
-    Mac2 family keep to the blended one: one such GPU, an Intel Haswell
+    Mac2 and Apple families keep to the blended one: one such GPU, an Intel Haswell
     whose driver OpenCore Legacy Patcher backported, hung in the unblended
     pipeline (#1566), and blending them costs only that GPU's tile-based
     win of writing without blending. Fragment functions are
@@ -5287,7 +5287,8 @@ closed window is retained.
     joins that worker before releasing its shader library. Float16 shadows
     stay general, and fills with fractional opacity avoid the plain class,
     because specialization otherwise changes rounding. GPUs outside
-    Metal's Mac2 family (`supportsFamily:`), as Intel's Haswell, draw every
+    Metal's Mac2 family and, for iPhones', which are not of it, Apple4
+    (`supportsFamily:`), as Intel's Haswell, draw every
     batch with the general pipeline, compiling and warming none, and keep
     their batches together: one such GPU, on a driver backported by
     OpenCore Legacy Patcher, hung while specialized pipelines compiled

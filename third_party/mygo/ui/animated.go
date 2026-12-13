@@ -45,6 +45,9 @@ type Animated struct {
 	tr     track
 	// seq is the sequence of keyframes it plays (Play), nil for none.
 	seq *sequence
+	// seen is the frame that last ended with the value on its way
+	// (shown), by its number, 0 for none.
+	seen int
 	// jumped tells that Jump set the value last, at tr.at, and that its
 	// velocity is the jumps'.
 	jumped bool
@@ -70,6 +73,7 @@ func NewAnimated(v float32, a Animation) *Animated {
 	x := &Animated{e: c.e, a: a, cur: a, val: NewSignal(v).OwnedWrite(), rest: NewSignal(true).OwnedWrite()}
 	x.tr.jump([]float64{float64(v)}, c.e.time())
 	x.loop = newFrameLoop(c.e, x.step)
+	x.loop.x = x
 	reactive.OnCleanup(x.loop.dispose)
 	return x
 }
@@ -196,7 +200,9 @@ func (x *Animated) Animate(target float32, a Animation) {
 	now := e.time()
 	x.seq = nil
 	if e.reduceMotion && !a.NonMotion || e.instant {
-		// Less motion, or no animations (DisableAnimations): at once.
+		// Less motion, or no animations (DisableAnimations): at once,
+		// and at rest (shown).
+		x.seen = 0
 		x.settle(target, now)
 		return
 	}
@@ -218,12 +224,40 @@ func (x *Animated) Animate(target float32, a Animation) {
 		// At its target, but going, as a card let go where it rests: the
 		// spring brings it back.
 		tr.target, tr.moving, tr.curve = tr.value, true, false
+		tr.fresh = true
 		tr.m, tr.k, tr.c, tr.eps = a.Spring.physics()
 		moving = true
 	}
 	x.cur = a
 	x.set(float32(tr.value[0]))
 	x.moving(moving)
+}
+
+// shown tells the value that frame n, of now, ended, which puts off to
+// from what started in it (engine.presented, track.shown): its track
+// headed elsewhere, or keyframes played, since the frame before, which
+// did not show the value on its way. The frame sampled the keyframes at
+// now.
+func (x *Animated) shown(n int, now, from time.Time) {
+	way := x.seen != 0 && x.seen == n-1
+	if s := x.seq; s != nil {
+		if !now.Before(s.start) {
+			x.seen = n
+		}
+		if s.since.After(now) {
+			// Played by a clock ahead of the frame's time (track.showed).
+			now = s.since
+		}
+		if d := from.Sub(now); s.fresh && !way && d > 0 {
+			s.start = s.start.Add(d)
+		}
+		s.fresh = false
+		return
+	}
+	x.tr.shown(from.Sub(x.tr.showed()), way)
+	if x.tr.moving {
+		x.seen = n
+	}
 }
 
 // Jump sets the value at once, as a drag moves it under the pointer. The
@@ -240,7 +274,8 @@ func (x *Animated) Jump(v float32) {
 	} else if x.jumped && dt <= 0 {
 		vel = tr.velocity[0]
 	}
-	x.seq = nil
+	// Put at rest, what it is sent to from there starts (shown).
+	x.seq, x.seen = nil, 0
 	tr.jump([]float64{float64(v)}, now)
 	tr.velocity[0] = vel
 	x.jumped = true
@@ -260,7 +295,10 @@ func (x *Animated) set(v float32) {
 const maxJumpGap = 100 * time.Millisecond
 
 // Stop stops the value where it is.
-func (x *Animated) Stop() { x.settle(x.val.Peek(), x.e.time()) }
+func (x *Animated) Stop() {
+	x.seen = 0
+	x.settle(x.val.Peek(), x.e.time())
+}
 
 // Play plays frames from where the value is, as options say, holding the
 // last frame's value once done: the first time through, the first
@@ -273,8 +311,9 @@ func (x *Animated) Play(frames []Keyframe, options ...KeyframeOptions) {
 		o = options[0]
 	}
 	now := x.e.time()
-	s := &sequence{frames: slices.Clone(frames), options: o, start: now.Add(o.Delay), from: x.val.Peek()}
+	s := &sequence{frames: slices.Clone(frames), options: o, start: now.Add(o.Delay), from: x.val.Peek(), fresh: true, since: now}
 	if x.e.reduceMotion && !o.NonMotion || x.e.instant {
+		x.seen = 0
 		x.settle(s.final(), now)
 		return
 	}
@@ -451,6 +490,10 @@ type sequence struct {
 	// from is the first value the first time through, which interrupting
 	// a sequence starts from.
 	from float32
+	// fresh tells that no frame ended since the sequence was played, at
+	// since (Animated.shown).
+	fresh bool
+	since time.Time
 }
 
 func (s *sequence) final() float32 {

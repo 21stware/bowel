@@ -190,6 +190,8 @@ type fingers struct {
 	bouncing []nodeID
 	caught   []nodeID
 	stepAt   time.Time
+	// flicks is the run of flings that followed each other.
+	flicks flicks
 	// cancels are the press delay's and the long press's timers.
 	pressTimer, holdTimer func()
 	// backOn is what the surface was last told of the back.
@@ -212,6 +214,8 @@ type overState struct {
 	gen       uint32
 	raw, over [2]float32
 	v         [2]float32
+	// at is where the finger that threw it went down.
+	at Point
 	// shown is the over that last painted where content stretches
 	// rather than moves (overscrollStretch).
 	shown     [2]float32
@@ -233,7 +237,9 @@ type touchPan struct {
 	waiting bool
 	clicks  int
 	x0, y0  float32 // where it went down
-	lx, ly  float32 // where it was last
+	// downAt is when, by the window's clock.
+	downAt time.Time
+	lx, ly float32 // where it was last
 	// target is what the finger pans, and axes the way it locked to.
 	target nodeID
 	axes   panAxes
@@ -309,10 +315,11 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 	t := &f.t
 	f.aim(ev)
 	x, y := float32(ev.X), float32(ev.Y)
+	at := ev.TouchTime
 	switch ev.Kind {
 	case platform.PointerDown:
 		f.stopTimers()
-		*t = touchPan{down: true, x0: x, y0: y, lx: x, ly: y, aimX: t.aimX, aimY: t.aimY}
+		*t = touchPan{down: true, downAt: f.now(), x0: x, y0: y, lx: x, ly: y, aimX: t.aimX, aimY: t.aimY}
 		t.sample(f.now(), ev.TouchTime, x, y)
 		if h := f.handleAt(x, y); h != handleNone {
 			// A text handle takes the finger before what is under it;
@@ -322,9 +329,15 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 			return true
 		}
 		f.textDown()
-		f.catchBounces()
-		if f.fl.on {
-			// A finger stops content flinging, and taps nothing.
+		if cupertino() && (f.fl.on || len(f.bouncing) > 0) {
+			// It stops content where it is now, not where the last frame
+			// showed it (catch.log).
+			f.tick(f.now())
+		}
+		bounced := f.catchBounces(x, y)
+		if f.fl.on || bounced && cupertino() {
+			// A finger stops content flinging or going back from past its
+			// end, and taps nothing.
 			f.fl.on = false
 			t.swallow, t.caught = true, true
 			return true
@@ -334,7 +347,7 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 		}
 		if f.overScroller(x, y) {
 			t.waiting, t.clicks = true, max(ev.Clicks, 1)
-			f.pressTimer = e.schedule(pressDelay, func() {
+			f.pressTimer = e.schedule(pressWait(), func() {
 				f.pressTimer = nil
 				if t.down && t.waiting {
 					t.waiting = false
@@ -343,17 +356,27 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 			})
 			return true
 		}
+		e.pointerMoved(Point{x, y}, Modifiers(ev.Mods))
 		return false
 	case platform.PointerMove:
 		if !t.down {
-			return false
+			// The hosts move the pointer to where a finger lands before it
+			// goes down. A finger hovers over nothing: what it lands on
+			// would light up at once, and stay lit as it scrolls.
+			return true
 		}
 		if f.tx.held != handleNone {
 			f.dragHandle(x, y)
 			return true
 		}
 		if t.swallow {
-			if !t.caught || math.Hypot(float64(x-t.x0), float64(y-t.y0)) < touchSlop {
+			if !t.caught {
+				return true
+			}
+			if math.Hypot(float64(x-t.x0), float64(y-t.y0)) < slop() {
+				if cupertino() {
+					t.sample(f.now(), at, x, y)
+				}
 				return true
 			}
 			t.swallow, t.caught = false, false
@@ -371,7 +394,13 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 				return false
 			}
 			dx, dy := x-t.x0, y-t.y0
-			if math.Hypot(float64(dx), float64(dy)) < touchSlop {
+			dist := math.Hypot(float64(dx), float64(dy))
+			if dist < slop() {
+				if cupertino() {
+					// UIKit's speed of a finger counts its moves from the
+					// first (cupertinoVelocity).
+					t.sample(f.now(), at, x, y)
+				}
 				return t.waiting
 			}
 			f.stopHold()
@@ -412,6 +441,11 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 			if f.dragsPress(axis) {
 				return false
 			}
+			if axis == panX && f.startContentSwipe(dx, dy) {
+				t.sample(f.now(), ev.TouchTime, x, y)
+				t.lx, t.ly = x, y
+				return true
+			}
 			t.panning = true
 			if t.waiting {
 				t.waiting = false // it never pressed
@@ -423,6 +457,13 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 			// From where it went down, past the slop: the content does
 			// not jump.
 			t.lx, t.ly = x, y
+			if cupertino() {
+				// A UIScrollView's content follows the finger from where
+				// it passed the slop, that far behind it: what the move
+				// that passed it went beyond moves the content.
+				k := float32(slop() / dist)
+				t.lx, t.ly = t.x0+dx*k, t.y0+dy*k
+			}
 		}
 		dx, dy := t.lx-x, t.ly-y
 		t.lx, t.ly = x, y
@@ -447,6 +488,11 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 		f.stopTimers()
 		f.releaseCaught(&was)
 		if was.swallow {
+			if was.caught {
+				// It only stopped the fling, which ends a run of flicks as
+				// a UIScrollView's does (tapstop.log).
+				f.flicks = flicks{}
+			}
 			return true
 		}
 		if was.edge {
@@ -468,8 +514,15 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 			f.e.schedule(0, f.textTapped)
 			return false
 		}
-		t.sample(f.now(), ev.TouchTime, x, y)
-		vx, vy := t.velocity()
+		var vx, vy float32
+		if cupertino() {
+			// As UIKit's scroll views take it: where the finger lifts
+			// tells nothing of its speed.
+			vx, vy = t.cupertinoVelocity(f.now(), at, was.axes)
+		} else {
+			t.sample(f.now(), at, x, y)
+			vx, vy = t.velocity()
+		}
 		if was.axes&panX == 0 {
 			vx = 0
 		}
@@ -489,9 +542,21 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 					}
 				})
 			}
-			// The content moves slower than the finger, on the band.
-			f.startBounce(was.target, vx*o.bandSlope(0, f.e, was.target), vy*o.bandSlope(1, f.e, was.target))
-		} else if vx, vy, ok := flingSpeed(vx, vy); ok && !e.reduceMotion {
+			if cupertino() {
+				// A UIScrollView throws it at the finger's own speed.
+				o.at = Point{was.x0, was.y0}
+				f.startBounce(was.target, vx, vy)
+			} else {
+				// The content moves slower than the finger, on the band.
+				f.startBounce(was.target, vx*o.bandSlope(0, f.e, was.target), vy*o.bandSlope(1, f.e, was.target))
+			}
+		} else if vx, vy, ok := flingSpeed(vx, vy); ok {
+			// Reduce motion keeps the fling: momentum the user threw is
+			// no decoration, as UIKit's and Android's lists fling on.
+			if cupertino() {
+				k := f.flickBoost(&was, vx, vy)
+				vx, vy = vx*k, vy*k
+			}
 			f.fl = fling{on: true, target: was.target, x: was.x0, y: was.y0, vx: vx, vy: vy, at: f.now()}
 			if overscrollKind == overscrollStretch {
 				f.fl.spline = [2]splineAxis{androidSpline(vx, e.scale), androidSpline(vy, e.scale)}
@@ -499,6 +564,8 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 			f.stepAt = f.now()
 			e.fingersMove = true
 			e.wake()
+		} else {
+			f.flicks = flicks{}
 		}
 		return true
 	}
@@ -636,6 +703,9 @@ func (f *fingers) pressNow() {
 	e.pointerDown(p, 0, max(t.clicks, 1), e.mods)
 }
 
+// hostClock is the host's time of an event, in seconds, as a time.
+func hostClock(t float64) time.Time { return time.Unix(0, int64(t*float64(time.Second))) }
+
 // sample adds where the finger is: at the host's time of the event when
 // it gives one, which phones do, so that events it queued and delivers
 // together don't read as a fast fling, else at now. Samples of the two
@@ -643,7 +713,7 @@ func (f *fingers) pressNow() {
 func (t *touchPan) sample(now time.Time, hostTime float64, x, y float32) {
 	hostTimed := hostTime > 0
 	if hostTimed {
-		now = time.Unix(0, int64(hostTime*float64(time.Second)))
+		now = hostClock(hostTime)
 	}
 	if hostTimed != t.hostTimed {
 		t.n, t.hostTimed = 0, hostTimed
@@ -1068,8 +1138,11 @@ func (f *fingers) startBounce(id nodeID, vx, vy float32) {
 	o := f.state(id)
 	o.raw = [2]float32{}
 	limit := float32(bounceSpeed)
-	if overscrollKind == overscrollStretch {
+	switch overscrollKind {
+	case overscrollStretch:
 		limit /= 2
+	case overscrollBounce:
+		limit = float32(math.Inf(1)) // a UIScrollView's goes as far as it is thrown
 	}
 	o.v = [2]float32{max(-limit, min(vx, limit)), max(-limit, min(vy, limit))}
 	if e.reduceMotion {
@@ -1117,9 +1190,13 @@ func (f *fingers) refreshHold(id nodeID) float32 {
 	return 0
 }
 
-// catchBounces has a finger going down hold what springs back where it
-// shows.
-func (f *fingers) catchBounces() {
+// catchBounces has a finger going down at x, y hold what springs back where
+// it shows, and reports whether the finger is on some of it.
+func (f *fingers) catchBounces(x, y float32) (on bool) {
+	if len(f.bouncing) == 0 {
+		return false
+	}
+	under := f.e.deepHit(Point{x, y})
 	for _, id := range f.bouncing {
 		if o := f.overOf(id); o != nil {
 			for axis := range o.over {
@@ -1127,9 +1204,11 @@ func (f *fingers) catchBounces() {
 			}
 			o.v = [2]float32{}
 			f.caught = append(f.caught, id)
+			on = on || under != 0 && f.e.within(under, id)
 		}
 	}
 	f.bouncing = f.bouncing[:0]
+	return on
 }
 
 // tick moves on what fingers left going to now, and reports whether
@@ -1140,7 +1219,7 @@ func (f *fingers) tick(now time.Time) bool {
 	if dt > 0 {
 		f.stepAt = now
 		if len(f.bouncing) > 0 {
-			f.bounceStep(min(dt, 0.05))
+			f.bounceStep(min(dt, 0.05), now)
 		}
 	}
 	if f.flingStep(now) {
@@ -1173,44 +1252,70 @@ func (f *fingers) tick(now time.Time) bool {
 	return moving
 }
 
-// bounceStep moves what springs back on by dt seconds: critically damped,
-// from where it shows at its speed.
-func (f *fingers) bounceStep(dt float32) {
+// bounceStep moves what springs back on by dt seconds, to now. What a finger
+// threw back over its end flings on from it.
+func (f *fingers) bounceStep(dt float32, now time.Time) {
 	kept := f.bouncing[:0]
 	for _, id := range f.bouncing {
 		o := f.overOf(id)
 		if o == nil {
 			continue
 		}
-		going := false
-		for axis := range o.over {
-			to := float32(0)
-			if axis == 1 {
-				to = f.refreshHold(id)
-			}
-			x := o.over[axis] - to
-			v := o.v[axis]
-			if x == 0 && v == 0 {
-				continue
-			}
-			const w = springOmega
-			b := v + w*x
-			k := float32(math.Exp(float64(-w * dt)))
-			nx := (x + b*dt) * k
-			nv := (b - w*(x+b*dt)) * k
-			if abs32(nx) < 0.1 && abs32(nv) < 5 {
-				o.over[axis], o.v[axis] = to, 0
-				continue
-			}
-			o.over[axis], o.v[axis] = nx+to, nv
-			going = true
-		}
+		going, v, left := f.bounceBy(id, o, dt)
 		f.showOver(id, o)
 		if going {
 			kept = append(kept, id)
 		}
+		if v != ([2]float32{}) && !f.e.reduceMotion {
+			f.fl = fling{on: true, target: id, x: o.at.X, y: o.at.Y, vx: v[0], vy: v[1],
+				at: now.Add(-time.Duration(left * float32(time.Second)))}
+		}
 	}
 	f.bouncing = kept
+}
+
+// bounceBy moves id, past its ends, on by dt seconds, and reports whether it
+// is still on its way back: on iOS as a UIScrollView's content goes
+// (touch_cupertino.go), elsewhere critically damped, from where it shows at
+// its speed. Where a finger threw it back over its end into the content, as a
+// UIScrollView's it rests there and goes on as a fling: bounceBy returns that
+// fling's speed and the part of dt left after it crossed.
+func (f *fingers) bounceBy(id nodeID, o *overState, dt float32) (going bool, fling [2]float32, left float32) {
+	for axis := range o.over {
+		to := float32(0)
+		if axis == 1 {
+			to = f.refreshHold(id)
+		}
+		x := o.over[axis] - to
+		v := o.v[axis]
+		if x == 0 && v == 0 {
+			continue
+		}
+		var nx, nv float32
+		if cupertino() {
+			nx, nv = cupertinoBack(x, v, dt)
+			if x*nx < 0 && v*x < 0 {
+				tc := cupertinoCrossing(x, v, dt)
+				o.over[axis], o.v[axis] = to, 0
+				fling[axis] = bounceOver * v * float32(math.Exp(float64(-bounceSlow*tc)))
+				left = dt - tc
+				continue
+			}
+		} else {
+			const w = springOmega
+			b := v + w*x
+			k := float32(math.Exp(float64(-w * dt)))
+			nx = (x + b*dt) * k
+			nv = (b - w*(x+b*dt)) * k
+		}
+		if abs32(nx) < 0.1 && abs32(nv) < 5 {
+			o.over[axis], o.v[axis] = to, 0
+			continue
+		}
+		o.over[axis], o.v[axis] = nx+to, nv
+		going = true
+	}
+	return going, fling, left
 }
 
 // flingStep moves flinging content on to now, slowing it down, and stops
@@ -1221,7 +1326,7 @@ func (f *fingers) flingStep(now time.Time) bool {
 	if !fl.on {
 		return false
 	}
-	var dx, dy float32
+	var dx, dy, ms float32
 	ends := false
 	if overscrollKind == overscrollStretch {
 		dx, dy, ends = fl.splineStep(now)
@@ -1230,9 +1335,13 @@ func (f *fingers) flingStep(now time.Time) bool {
 			return fl.on
 		}
 	} else {
-		ms := float32(now.Sub(fl.at).Seconds() * 1000)
+		ms = float32(now.Sub(fl.at).Seconds() * 1000)
 		if ms <= 0 {
 			fl.at = now
+			return true
+		}
+		if ms < 1 && cupertino() {
+			// A frame right after the last: the next goes as far as both.
 			return true
 		}
 		// The distance of a speed decaying by flingDecay each millisecond.
@@ -1246,7 +1355,7 @@ func (f *fingers) flingStep(now time.Time) bool {
 		}
 		fl.at = now
 		fl.vx, fl.vy = fl.vx*k, fl.vy*k
-		ends = math.Hypot(float64(fl.vx), float64(fl.vy)) < flingStop
+		ends = math.Hypot(float64(fl.vx), float64(fl.vy)) < stopSpeed()
 	}
 	axes := panAxes(0)
 	if dx != 0 {
@@ -1256,7 +1365,6 @@ func (f *fingers) flingStep(now time.Time) bool {
 		axes |= panY
 	}
 	if !f.pan(fl.target, axes, fl.x, fl.y, dx, dy, true) {
-		fl.on = false
 		if fl.target != 0 && !f.e.reduceMotion {
 			vx, vy := float32(0), float32(0)
 			if f.canOverscroll(fl.target, 0) {
@@ -1266,9 +1374,17 @@ func (f *fingers) flingStep(now time.Time) bool {
 				vy = fl.vy
 			}
 			if vx != 0 || vy != 0 {
+				// Still on, for the bounce to go on from this frame's time.
 				f.startBounce(fl.target, vx, vy)
+				if o := f.overOf(fl.target); cupertino() && o != nil {
+					// Past the end in this frame, as it would have gone on:
+					// waiting for the next showed it stop at the end first.
+					f.bounceBy(fl.target, o, ms/1000)
+					f.showOver(fl.target, o)
+				}
 			}
 		}
+		fl.on = false
 		return false
 	}
 	if ends {
@@ -1361,6 +1477,13 @@ func (f *fingers) startEdgeSwipe(dx float32) bool {
 	if r := f.backRouter(); r != nil && r.stackMoves {
 		return false
 	}
+	f.takeSwipe()
+	return true
+}
+
+// takeSwipe has the finger go back, pressing nothing.
+func (f *fingers) takeSwipe() {
+	t := &f.t
 	if t.waiting {
 		t.waiting = false // it never pressed
 		f.stopTimers()
@@ -1369,6 +1492,26 @@ func (f *fingers) startEdgeSwipe(dx float32) bool {
 	}
 	t.edge = true
 	f.startSwipe()
+}
+
+// startContentSwipe starts iOS's swipe back from anywhere on the page, as
+// UIKit's stacks take since iOS 26: a finger that sets out clearly toward
+// the side a page goes back to, where nothing under it scrolls or drags
+// across, takes a Router's page that slides. From where it is taken, the
+// page follows the finger from its place.
+func (f *fingers) startContentSwipe(dx, dy float32) bool {
+	t, e := &f.t, f.e
+	if overscrollKind != overscrollBounce || abs32(dx) < 1.5*abs32(dy) || (dx > 0) == e.rtl {
+		return false
+	}
+	if id, _ := f.panTarget(t.x0, t.y0, panX); id != 0 {
+		return false
+	}
+	if v, _ := backView(f.backRouter()); v == nil {
+		return false
+	}
+	t.x0 += dx
+	f.takeSwipe()
 	return true
 }
 
@@ -1379,7 +1522,11 @@ func (f *fingers) endEdgeSwipe(was touchPan, x, speed float32) {
 	if f.e.rtl {
 		d, speed = -d, -speed
 	}
-	if d > f.e.width/2 || speed > swipeThrow {
+	// Thrown back where it came from, it stays however far it went.
+	if speed > swipeThrow || d > f.e.width/2 && speed > -swipeThrow {
+		if v := f.swipe; v != nil && f.e.width > 0 {
+			v.thrown = max(speed, 0) / f.e.width
+		}
 		f.e.key(KeyEvent{Key: KeyBack})
 	}
 	// Going back took the page, unless something else took the key.

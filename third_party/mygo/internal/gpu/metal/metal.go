@@ -86,9 +86,10 @@ const (
 	pixelFormatRGBA16Float = 115
 	pixelFormatRGBA32Float = 125
 
-	// gpuFamilyMac2 is MTLGPUFamilyMac2, gpuFamilyApple10
-	// MTLGPUFamilyApple10.
+	// gpuFamilyMac2 is MTLGPUFamilyMac2, gpuFamilyApple4 and
+	// gpuFamilyApple10 MTLGPUFamilyApple4 and MTLGPUFamilyApple10.
 	gpuFamilyMac2    = 2002
+	gpuFamilyApple4  = 1004
 	gpuFamilyApple10 = 1010
 
 	usageShaderRead   = 1
@@ -437,7 +438,7 @@ type Renderer struct {
 	source string
 	pipes  pipeState
 	// canSpecialize tells that the device draws with the pipelines of the
-	// classes: those of Metal's Mac2 family, Apple's among them, do. Older
+	// classes: those of Metal's Mac2 family, and Apple's in phones, do. Older
 	// ones, as Intel's Haswell (#1566), draw every batch with the general
 	// pipeline, and their batches are not separated by class.
 	canSpecialize bool
@@ -644,13 +645,23 @@ func (r *Renderer) init() (err error) {
 	// Haswell GPU on macOS 14 (through OpenCore Legacy Patcher) hung in
 	// a frame drawn while two of them compiled (#1566). GPUs older than
 	// the Mac2 family keep to the general pipeline, from the first frame.
+	// Mac2 is of Macs alone: an iPhone's GPU says no to it and is of the
+	// Apple families, Apple4 (A11) the oldest that runs iOS 16.
 	families := respondsTo(r.device, "supportsFamily:")
-	r.canSpecialize = families && byte(send(r.device, "supportsFamily:", gpuFamilyMac2)) != 0
+	r.canSpecialize = families && canSpecialize(func(family uintptr) bool {
+		return byte(send(r.device, "supportsFamily:", family)) != 0
+	})
 	r.maxTexture = 16384
 	if families && byte(send(r.device, "supportsFamily:", gpuFamilyApple10)) != 0 {
 		r.maxTexture = 32768
 	}
 	return nil
+}
+
+// canSpecialize reports whether a GPU of the families supports tells of
+// draws with the pipelines of the classes (Renderer.canSpecialize).
+func canSpecialize(supports func(family uintptr) bool) bool {
+	return supports(gpuFamilyMac2) || supports(gpuFamilyApple4)
 }
 
 // initGPU makes what only drawing on the GPU needs. A window presenting

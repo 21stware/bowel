@@ -236,7 +236,7 @@ func (u *UI) appTag(p *pal, name string) {
 // appIcon is an application's icon, or its initial in a square: as the
 // picker has it when the icon is made.
 func (u *UI) appIcon(p *pal, a appChoice, size float32) {
-	if bmp := u.routes.picker.icons[a.Bundle]; bmp != nil && a.Bundle != "" {
+	if bmp := u.routes.picker.icons[a.iconKey()]; bmp != nil {
 		ui.Image(bmp).Style(style.Width(size), style.Height(size), style.NoShrink(true)).AccessHidden(true)
 		return
 	}

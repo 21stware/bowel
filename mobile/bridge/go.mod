@@ -4,6 +4,7 @@ go 1.27.3
 
 require (
 	github.com/metacubex/mihomo v1.19.34
+	google.golang.org/protobuf v1.34.2
 	gopkg.in/yaml.v3 v3.0.1
 )
 
@@ -141,7 +142,6 @@ require (
 	golang.org/x/text v0.43.0 // indirect
 	golang.org/x/time v0.10.0 // indirect
 	golang.org/x/tools v0.52.0 // indirect
-	google.golang.org/protobuf v1.34.2 // indirect
 )
 
 tool golang.org/x/mobile/cmd/gobind
