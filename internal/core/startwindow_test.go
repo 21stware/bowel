@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -229,5 +231,47 @@ func TestStartOutwaitsNoFarRuleSet(t *testing.T) {
 	}
 	if took > 5*time.Second {
 		t.Errorf("the start took %v", took)
+	}
+}
+
+// A core that is running and still loading (TestStartOutwaitsNoFarRuleSet)
+// stops being said to load once it forwards: its rule set came down after
+// the start stopped waiting.
+func TestSlowStartEndsLoading(t *testing.T) {
+	m := realManager(t)
+	m.ReloadWait = time.Second
+	web := webServer(t)
+	far := farFiles(t, 3*time.Second, "payload:\n  - '+.blocked.example'\n")
+	mixed, _ := FreePort()
+	probe, _ := FreePort()
+	cfg := builtWith(t, Input{Routes: routes.Template(), Mode: "rule", MixedPort: mixed, ProbePort: probe, LogLevel: "info",
+		TestURL: web.URL, Controller: m.ControllerFields()}, func(cfg map[string]any) {
+		cfg["rule-providers"] = map[string]any{"far": map[string]any{"type": "http", "behavior": "domain", "url": far, "path": "./far.yaml"}}
+		cfg["rules"] = []string{"RULE-SET,far,REJECT", "MATCH,DIRECT"}
+	})
+	var loaded atomic.Int32
+	m.OnLoaded = func() { loaded.Add(1) }
+	if err := m.Apply(cfg); err != nil {
+		t.Fatalf("start: %v\n%s", err, m.logs.last(10))
+	}
+	if !m.Loading() {
+		t.Fatal("the core is not said to be loading")
+	}
+	if _, err := m.Groups(context.Background()); !errors.Is(err, ErrLoading) {
+		t.Errorf("the groups were read while loading: %v", err)
+	}
+	for deadline := time.Now().Add(10 * time.Second); m.Loading(); time.Sleep(50 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("still said to be loading 10 s after the rule set came down\n%s", m.logs.last(20))
+		}
+	}
+	if n := loaded.Load(); n != 1 {
+		t.Errorf("OnLoaded called %d times", n)
+	}
+	if _, err := m.Groups(context.Background()); err != nil {
+		t.Errorf("the groups once loaded: %v", err)
+	}
+	if got, err := get(through(fmt.Sprintf("http://127.0.0.1:%d", mixed)), web.URL); got != "200 ok" {
+		t.Fatalf("once loaded: %q, %v", got, err)
 	}
 }

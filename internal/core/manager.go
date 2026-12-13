@@ -62,6 +62,10 @@ type Status struct {
 // ErrClosed is what starting a core says after Close.
 var ErrClosed = errors.New("the core manager is closed")
 
+// ErrLoading is Groups' answer while the core loads a config: reading the
+// groups then would have the fastest ones pick their empty fallback.
+var ErrLoading = errors.New("the core is loading its config")
+
 // ErrIdle is Spawn's word that no core is to run for the config now: on
 // iOS the core runs in the VPN's tunnel, and with the VPN off there is
 // none. The manager is then Stopped, not Failed, and starting it is no
@@ -136,6 +140,18 @@ type Manager struct {
 	// Tester, if set, checks a config file in place of `mihomo -t` (Test):
 	// an iOS app can run no core of its own to ask.
 	Tester func(path string) error
+	// ProbeTurn, if set, waits for the probe group to be free and keeps it
+	// until release: the check of whether a core forwards points it at
+	// DIRECT, and the location probes point it at nodes.
+	ProbeTurn func(ctx context.Context) (release func(), err error)
+	// OnLoaded is called when a core that was running and loading (see
+	// Loading) has loaded its config: what Groups refused meanwhile can be
+	// read now.
+	OnLoaded func()
+
+	// reloading is held for writing while a running core reloads: Groups
+	// reads under it.
+	reloading sync.RWMutex
 
 	// applyMu makes Apply one at a time: two at once share the file the
 	// next config is written to, and one would rename it from under the
@@ -490,6 +506,9 @@ func (m *Manager) Apply(cfg []byte) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), m.reloadWait())
 	defer cancel()
+	// The core puts in the config's groups before their nodes (Groups).
+	m.reloading.Lock()
+	defer m.reloading.Unlock()
 	m.mu.Lock()
 	listenErr := m.listenErr
 	m.mu.Unlock()
@@ -524,6 +543,7 @@ func (m *Manager) Apply(cfg []byte) error {
 	m.mu.Unlock()
 	if slow {
 		m.setLoaded(nil) // not in full yet
+		go m.settle(c)
 		return nil
 	}
 	if err != nil {
@@ -532,6 +552,47 @@ func (m *Manager) Apply(cfg []byte) error {
 	}
 	m.setLoaded(cfg)
 	return nil
+}
+
+// Groups is the running core's groups (GET /proxies), or ErrLoading while
+// it reloads or loads a config. Reading a group asks whether it carries UDP,
+// which has the fastest group it ends at pick its node, and the core keeps
+// that pick for 10 s: made while the group's nodes are not loaded yet, it
+// is the group's empty fallback, direct or REJECT, and stays so after.
+func (m *Manager) Groups(ctx context.Context) (px map[string]mihomo.Proxy, err error) {
+	err = m.loadedRead(func(c *mihomo.Client) (err error) {
+		px, err = c.Proxies(ctx)
+		return err
+	})
+	return px, err
+}
+
+// Providers is the running core's proxy providers (GET /providers/proxies),
+// or ErrLoading as Groups: the list has the one the core makes for GLOBAL,
+// which holds every group.
+func (m *Manager) Providers(ctx context.Context) (pp map[string]mihomo.ProxyProvider, err error) {
+	err = m.loadedRead(func(c *mihomo.Client) (err error) {
+		pp, err = c.ProxyProviders(ctx)
+		return err
+	})
+	return pp, err
+}
+
+// loadedRead runs read on the running core's client unless the core
+// reloads or loads a config (ErrLoading).
+func (m *Manager) loadedRead(read func(*mihomo.Client) error) error {
+	if !m.reloading.TryRLock() {
+		return ErrLoading
+	}
+	defer m.reloading.RUnlock()
+	c, err := m.Client()
+	if err != nil {
+		return err
+	}
+	if m.Loading() {
+		return ErrLoading
+	}
+	return read(c)
 }
 
 // Loaded reports whether the running core has cfg loaded already, in full
@@ -787,7 +848,7 @@ func (m *Manager) watch(cmd Process, tail *logTail) error {
 	client := m.newClient()
 	began := time.Now()
 	deadline := began.Add(15 * time.Second)
-	fwd := newForwardCheck(m.ConfigPath())
+	fwd := m.forwardCheck()
 	defer fwd.close()
 	up := false
 	var v mihomo.Version
@@ -816,6 +877,9 @@ func (m *Manager) watch(cmd Process, tail *logTail) error {
 			}
 			m.mu.Unlock()
 			m.setStatus(Status{State: Running, Version: v.Version, PID: cmd.Pid(), StartedAt: time.Now()})
+			if !forwards {
+				go m.settle(client)
+			}
 			if spawned {
 				go m.streamLogs(ctx, client, pw)
 			}
@@ -847,6 +911,41 @@ func proxiesLoaded(ctx context.Context, c *mihomo.Client) error {
 	return err
 }
 
+// settle waits for c's core, which runs and is loading, to forward: it has
+// loaded the config then, downloads that failed and all. Loading ends there,
+// and OnLoaded is called. It gives up once the core is another or Loading
+// ended some other way.
+func (m *Manager) settle(c *mihomo.Client) {
+	fwd := m.forwardCheck()
+	defer fwd.close()
+	for {
+		time.Sleep(250 * time.Millisecond)
+		m.mu.Lock()
+		ours := m.client == c && m.loadingNow()
+		m.mu.Unlock()
+		if !ours {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+		ok := fwd.forwards(ctx, c)
+		cancel()
+		if !ok {
+			continue
+		}
+		m.mu.Lock()
+		ours = m.client == c && m.loading
+		if ours {
+			m.loading, m.loadingUntil = false, time.Time{}
+		}
+		fn := m.OnLoaded
+		m.mu.Unlock()
+		if ours && fn != nil {
+			fn()
+		}
+		return
+	}
+}
+
 // forwardCheck tells whether a core forwards yet: a request through its
 // probe listener, its group put on DIRECT, to a server of the check's own
 // on loopback.
@@ -854,12 +953,13 @@ type forwardCheck struct {
 	ln       net.Listener
 	via      *http.Client
 	url, say string
+	turn     func(context.Context) (func(), error)
 }
 
-// newForwardCheck is the check for a core of the config at path, nil when
-// the config has no probe listener to go through.
-func newForwardCheck(path string) *forwardCheck {
-	b, err := os.ReadFile(path)
+// forwardCheck is the check for a core of the config in use, nil when the
+// config has no probe listener to go through.
+func (m *Manager) forwardCheck() *forwardCheck {
+	b, err := os.ReadFile(m.ConfigPath())
 	if err != nil {
 		return nil
 	}
@@ -885,7 +985,7 @@ func newForwardCheck(path string) *forwardCheck {
 		if len(l.Users) > 0 { // Android's lock (droidlock.go)
 			way.User = url.UserPassword(l.Users[0].Username, l.Users[0].Password)
 		}
-		f := &forwardCheck{ln: ln, url: "http://" + ln.Addr().String() + "/", say: randomHex(8),
+		f := &forwardCheck{ln: ln, url: "http://" + ln.Addr().String() + "/", say: randomHex(8), turn: m.ProbeTurn,
 			via: &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(way), DisableKeepAlives: true}}}
 		go http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, f.say) }))
 		return f
@@ -898,6 +998,13 @@ func newForwardCheck(path string) *forwardCheck {
 func (f *forwardCheck) forwards(ctx context.Context, c *mihomo.Client) bool {
 	if f == nil {
 		return true
+	}
+	if f.turn != nil {
+		release, err := f.turn(ctx)
+		if err != nil {
+			return false
+		}
+		defer release()
 	}
 	if c.Select(ctx, ProbeGroup, "DIRECT") != nil {
 		return false

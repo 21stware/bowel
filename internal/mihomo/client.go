@@ -375,6 +375,13 @@ func (c *Client) ProxyProviders(ctx context.Context) (map[string]ProxyProvider, 
 	return v.Providers, err
 }
 
+// ProxyProvider is GET /providers/proxies/<name>: that provider alone.
+func (c *Client) ProxyProvider(ctx context.Context, name string) (ProxyProvider, error) {
+	var v ProxyProvider
+	err := c.do(ctx, http.MethodGet, "/providers/proxies/"+url.PathEscape(name), nil, &v)
+	return v, err
+}
+
 // RuleProvider is one entry of GET /providers/rules. One the core has not
 // been able to download yet has no rules.
 type RuleProvider struct {
