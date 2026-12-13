@@ -52,7 +52,7 @@ The list on the left:
 
 At the top on the right, the provider selected:
 
-- **Its name**: click it to rename the provider, see Rename under Managing them below.
+- **Its name**, with a pencil beside it: click it to rename the provider, see Rename under Managing them below.
 - **Its usage**: a ring with the data left and the days; click it for the total, the data used, the expiry date and the time left. When the subscription's server sends no usage, there is no ring and "Usage unknown" follows the update time; when it sends usage with neither a total nor an expiry, it says "Unlimited · never expires". Node links and local files have no usage.
 - **When it was updated**, and Auto-update for a subscription.
 - The buttons: Update (Reload for a local file), Test, Copy link (Copy links for node links), Change entry and landing for a composite node, More, and last the Enabled switch.
@@ -66,7 +66,7 @@ On a phone, tap a provider to open its page: its data left and days, when it was
 
 | Action | On a computer | On a phone (the provider's page) |
 | --- | --- | --- |
-| Rename | Select it in the list, then click its name at the top on the right: the name becomes a field; Enter saves, Escape cancels | More › Rename |
+| Rename | Select it in the list, then click its name or the pencil beside it at the top on the right, or choose More › Rename: the name becomes a field; Enter saves, Escape cancels | More › Rename |
 | Change a subscription's link | More › Change link…: its name, hidden nodes, auto-update and the route groups using it stay. The new link is downloaded and checked first; if it won't do, the old one stays in use | More › Change link…, the same |
 | Disable / enable | The Enabled switch at the top on the right | The Enabled switch |
 | Reorder | In the list, drag an item by its left edge, where the dot is (with two providers or more) | More › Move up, Move down |
