@@ -28,6 +28,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | ui/path.go (+path_crowd_test.go) | Bowel 新增 | 图集还没长到 4096² 时，文字没位置就先扩图，不再把大路径提前交给 CPU（之后约 120 帧都走 CPU）。Linux 自带字体在 2 倍缩放下展开首页格子会触发 | beta.11 和上游 main 都未包含，待提上游 |
 | internal/reactive/{scope,reactive,owner}.go, ui/engine.go (+ui/current_window_test.go) | Bowel 新增 | 绑定、memo、Watch、Effect 记住自己在哪个窗口里建的，重算时 `ui.Current` 就是那个窗口。原来在触发它的窗口里重算：托盘面板的处理函数没返回时主窗口变尺寸，主窗口会按面板的 320 宽排成手机布局，之后只跟着面板走 | beta.12 和上游 main（334756b54）都未包含，待提上游 |
 | internal/scene/atlas.go, ui/path.go (+atlas_test.go) | 仍需保留，已带过去 | 细长竖条复用图集 shelf，并在合适时直接切片，减少 path spill | beta.11 未包含，保留 |
+| internal/scene/atlas.go (+atlas_test.go) | Bowel 新增 | 图集一帧改了 32 处以上时，原来把所有改动的外接矩形整块重传：进一个新页面时字形和图标落在好几层 shelf 上，外接矩形接近整张图集，一帧要传几 MB。现在只把挨着的改动合并（合并一次多带的没改像素不超过 65536 个）；合并后仍多于 32 块，或者分开传平均每多一次上传省不到 256 KB（模拟器上一次上传约 1 ms，和传 64–250 KB 相当），就照旧传整块，所以不会比原来慢 | beta.12 和上游 main（f4b5a13b）都未包含，待提上游 |
 | internal/windows/surface.go, internal/windows/window.go, internal/scene/atlas.go, internal/text/raster.go, ui/path_spill.go, ui/window.go (+occluded_test.go) | 仍需保留，已带过去 | 托盘隐藏窗口触发遮挡事件，隐藏 5 秒后释放 GPU、软件缓冲、spill 和空闲图集 | Bowel #490 的修复，beta.11 未包含，保留 |
 | ui/window.go, ui/engine.go (+occluded_test.go, closed_window_test.go) | Bowel 新增 | 窗口要的帧 5 秒没来（切到别的工作区、被挡住或最小化），就只排版、不绘制地走一遍，结束离场动画并释放已经移除的元素；以前这些元素只在画帧时释放，窗口看不见多久就攒多久，Linux 上最后让 GC 占满 CPU | Bowel #566，beta.11 和上游 main 都未包含，待提上游 |
 | ui/touch.go, ui/virtual.go (+touch_refresh_test.go) | Bowel 新增 | 手指拖动或滚轮滑动虚拟列表时数据刚好刷新，行高重新估算带来的位置变化不再算成滚动距离，避免列表在中段被拉伸、松手后弹回而不是惯性滑动，也避免滚一格跳过几十行 | Bowel #548，beta.11 未包含，待提上游 |
