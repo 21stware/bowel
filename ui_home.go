@@ -3227,9 +3227,18 @@ func (u *UI) routeRow(p *pal, rs *ui.Store[routeRowItem]) {
 
 // ---- Speed ----
 
-// speedLine is the speed cell's rates: down, then up, as t gives them
-// now.
-func speedLine(p *pal, t func() Tick) ui.Element {
+// speed is how fast now, shared by every view of 流量, which all make it
+// here, so that it only changes size between them: the download, size big,
+// and, with up, the upload.
+func (u *UI) speed(p *pal, size float32, up bool) ui.Element {
+	return u.share(speedMatch{}, "speed", func() ui.Element { return speedLine(p, u.tick.Get, size, up) })
+}
+
+// speedLine is the rates t gives now: down, size big, then, with showUp,
+// up.
+func speedLine(p *pal, t func() Tick, size float32, showUp bool) ui.Element {
+	k := size / textPage
+	unit := max(10, 11.5*k)
 	rate := func(b func() int64, i int) func() string {
 		return func() string {
 			v, unit := splitRate(b())
@@ -3241,16 +3250,16 @@ func speedLine(p *pal, t func() Tick) ui.Element {
 	return ui.Row().Style(style.Gap(20), style.Align(style.Baseline)).Children(func() {
 		ui.Row().Style(style.Align(style.Baseline), style.Gap(3), style.NoShrink(true)).Children(func() {
 			dv := rate(down, 0)
-			disp(ui.Text(func() string { return "↓ " + dv() }), p).Style(style.FontSize(textPage), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
-			ui.Text(rate(down, 1)).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
+			disp(ui.Text(func() string { return "↓ " + dv() }), p).Style(style.FontSize(size), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
+			ui.Text(rate(down, 1)).Style(style.FontSize(unit), style.TextColor(p.mute), style.NoWrap(true))
 		})
-		if cellNarrow {
+		if !showUp {
 			return // the download alone: the upload is the open 流量's
 		}
 		ui.Row().Style(style.Align(style.Baseline), style.Gap(3), style.NoShrink(true)).Children(func() {
 			uv := rate(up, 0)
-			ui.Text(func() string { return "↑ " + uv() }).Style(style.FontSize(15), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.NoWrap(true))
-			ui.Text(rate(up, 1)).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
+			ui.Text(func() string { return "↑ " + uv() }).Style(style.FontSize(15*k), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.NoWrap(true))
+			ui.Text(rate(up, 1)).Style(style.FontSize(unit), style.TextColor(p.mute), style.NoWrap(true))
 		})
 	})
 }

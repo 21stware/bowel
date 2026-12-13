@@ -189,8 +189,10 @@ in the frame before comes from there, from its box and in its look, even
 from another parent, as SwiftUI's `matchedGeometryEffect`. With `Fly` on
 both, the new one fades in over the old one, which goes with it, fading
 out; `ScaleContent` scales the element laid out once at its size rather
-than laying out its content at each size on the way. Use a type of your
-own for the identity:
+than laying out its content at each size on the way, and
+elements with text by as much across as down, so that a title filling its
+column and one hugging its words turn into each other without their text
+stretching. Use a type of your own for the identity:
 
 ```go
 type photoID int

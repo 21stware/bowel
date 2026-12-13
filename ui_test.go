@@ -300,8 +300,7 @@ func TestNoticeShortens(t *testing.T) {
 }
 
 // TestSharedPiecesLand: the route groups' names, shared between a cell's
-// views, fly from where they showed in the view that goes, at its size,
-// rather than showing in place at once, and have landed by the time the
+// views, fly from where they showed in the view that goes rather than showing in place at once, and have landed by the time the
 // cell has: none is left on its way.
 func TestSharedPiecesLand(t *testing.T) {
 	for _, move := range []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps", ">map", "map>"} {
@@ -326,24 +325,27 @@ func TestSharedPiecesLand(t *testing.T) {
 		}
 		u.home.x.Set(to)
 		tt.Frame()
-		tt.Advance(48 * time.Millisecond)
-		early := at()
-		tt.Advance(552 * time.Millisecond)
+		flying := 0
+		for _, f := range tt.Flights() {
+			if _, ok := f.Match.(routeNameMatch); !ok {
+				continue
+			}
+			flying++
+			if d := abs32(f.Shown.X-f.From.X) + abs32(f.Shown.Y-f.From.Y); d > 8 {
+				t.Errorf("%s: %v starts at %+v, not where it showed, %+v", move, f.Match, f.Shown, f.From)
+			}
+		}
+		tt.Advance(600 * time.Millisecond)
 		landed := at()
 		tt.Advance(2 * time.Second)
-		flying := 0
 		for n, end := range at() {
 			if r := landed[n]; abs32(r.X-end.X)+abs32(r.Y-end.Y)+abs32(r.W-end.W) > 1 {
 				t.Errorf("%s: %s is at %+v 600 ms in, %+v once still", move, n, r, end)
 			}
-			// Flying, it is scaled from the size it had in the view that went.
-			if r, ok := early[n]; ok && abs32(r.W-end.W) > 1 {
-				flying++
-			}
 		}
 		// The hero and the speed show no group's name.
 		if move != "hero>speed" && flying == 0 {
-			t.Errorf("%s: no name flew: all showed at their size at once", move)
+			t.Errorf("%s: no name flew: all showed in place at once", move)
 		}
 		noUntracked(t, tt)
 	}
