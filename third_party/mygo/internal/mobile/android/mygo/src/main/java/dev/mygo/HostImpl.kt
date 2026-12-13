@@ -522,7 +522,7 @@ object HostImpl : HostCalls {
         } else {
             Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
-                val types = c.extensions.mapNotNull { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.lowercase()) }.distinct()
+                val types = pickTypes(c.extensions) { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
                 type = if (types.size == 1) types[0] else "*/*"
                 if (types.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, c.multiple)
@@ -1071,6 +1071,20 @@ object HostImpl : HostCalls {
     override fun measureTextRun(c: MeasureTextRunCall): MeasureTextRunReply = Text.measureRun(c)
     override fun drawText(c: DrawTextCall): DrawTextReply = Text.draw(c)
     override fun registerFont(c: RegisterFontCall): RegisterFontReply = Text.register(c)
+}
+
+/**
+ * The types the document picker shows for files of these extensions. The
+ * picker greys out a file whose provider gives it another type, and providers
+ * type text loosely (Downloads says application/octet-stream for many a .yaml),
+ * and extensions such as conf have no type at all. So only
+ * pictures, sound and video are filtered, when every extension has a type;
+ * anything else shows every file.
+ */
+internal fun pickTypes(extensions: List<String>, typeOf: (String) -> String?): List<String> {
+    val types = extensions.map { typeOf(it.lowercase()) }
+    val media = types.isNotEmpty() && types.all { it != null && (it.startsWith("image/") || it.startsWith("audio/") || it.startsWith("video/")) }
+    return if (media) types.filterNotNull().distinct() else listOf("*/*")
 }
 
 /** 0xRRGGBBAA, as Go writes colors, to Android's 0xAARRGGBB. */
