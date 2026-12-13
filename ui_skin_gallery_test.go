@@ -911,3 +911,53 @@ func TestGalleryDialogFits(t *testing.T) {
 		shot(t, tt, fmt.Sprintf("gallery-dialog-fits-%vx%v", sz[0], sz[1]))
 	}
 }
+
+// A pack whose theme color is missing or not one, as in a skin.json put in
+// the folder by hand, is listed in ink and can be removed, and a gallery
+// entry like it has its card: neither takes the app down.
+func TestSkinsWithoutAccent(t *testing.T) {
+	dir := t.TempDir()
+	accents := map[string]string{"missing": "", "word": "red", "ink": "ink", "short": "#12", "good": "#E85D8E"}
+	idx := &skingallery.Index{}
+	for id, a := range accents {
+		d := filepath.Join(dir, id)
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		b := fmt.Sprintf(`{"id":%q,"version":"0.1.0","accent":%q}`, id, a)
+		if id == "missing" {
+			b = `{"id":"missing","name":"终端","version":"0.1.0","sdk":1}`
+		}
+		if err := os.WriteFile(filepath.Join(d, "skin.json"), []byte(b), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		idx.Packs = append(idx.Packs, skingallery.Entry{ID: id, Version: "0.1.0", Accent: a, Names: map[string]string{"zh": "card " + id}})
+	}
+	st := &skingallery.Store{Dir: dir, Registry: &packRegistry{}}
+	u, _, _ := galleryParts(t, st)
+	for _, dark := range []bool{false, true} {
+		var p pal
+		tt := ui.NewTesterWith(func() {
+			p = *palette()
+			p.dark = dark
+			ui.Column().Children(func() {
+				u.skinGallerySection(&p, settings.Settings{})
+				for _, e := range idx.Packs {
+					u.galleryCard(&p, st, e, "")
+				}
+			})
+		}, 900, 2400, ui.TesterOptions{ReduceMotion: true})
+		tt.Advance(time.Second)
+		for id, a := range accents {
+			if texts := tt.Texts(); !slices.Contains(texts, id) || !slices.Contains(texts, "card "+id) {
+				t.Errorf("dark %v: no row or no card for %s: %q", dark, id, texts)
+			}
+			if got := packAccent(&p, a); id != "good" && got != p.ink {
+				t.Errorf("%s: accent %q draws %v, want ink", id, a, got)
+			}
+		}
+		if got := packAccent(&p, accents["good"]); got != mygostyle.Hex("#E85D8E") {
+			t.Errorf("dark %v: a pack's own color draws %v", dark, got)
+		}
+	}
+}

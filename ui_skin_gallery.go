@@ -221,6 +221,16 @@ func galleryUpdateOf(st *skingallery.Store, idx *skingallery.Index, id string) (
 	return skingallery.Entry{}, false
 }
 
+// packAccent is the theme color a, of a pack, as a color on p's paper: p's
+// ink where a is missing or not a color, as in a skin.json put in the
+// folder by hand, which nothing has checked.
+func packAccent(p *pal, a string) style.Color {
+	if a == "ink" || !settings.ValidAccent(a) {
+		return p.ink
+	}
+	return style.Hex(accentHex(a, p.dark))
+}
+
 func (u *UI) installedSkinRow(p *pal, st *skingallery.Store, pk skingallery.Pack) {
 	g := &skinGal
 	state := func() skinRowState {
@@ -232,7 +242,7 @@ func (u *UI) installedSkinRow(p *pal, st *skingallery.Store, pk skingallery.Pack
 		return r
 	}
 	ui.Row().Key("installed-"+pk.ID).Style(style.Gap(8), style.Padding(6, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		ui.Box().Style(style.Width(12), style.Height(12), style.Radius(6), style.Background(style.Hex(accentHex(pk.Accent, p.dark))), style.NoShrink(true))
+		ui.Box().Style(style.Width(12), style.Height(12), style.Radius(6), style.Background(packAccent(p, pk.Accent)), style.NoShrink(true))
 		ui.Text(pk.Name(i18n.Lang())).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 		ui.Text("v"+pk.Version).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true))
 		if pk.Dev {
@@ -575,12 +585,12 @@ func (u *UI) galleryCard(p *pal, st *skingallery.Store, e skingallery.Entry, foc
 	lang := i18n.Lang()
 	ui.Column().Key("gallery-"+e.ID).Style(style.Width(200), style.Gap(6), style.Padding(6), style.Radius(p.r(10)), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 		img := u.previewOf(st, e, p.dark)
-		ui.Box().Style(style.Height(118), style.Radius(p.r(7)), style.Overflow(style.Clip), style.Background(style.Hex(accentHex(e.Accent, p.dark)).Alpha(.18)), style.BorderWidth(1), style.BorderColor(p.hair2)).Children(func() {
+		ui.Box().Style(style.Height(118), style.Radius(p.r(7)), style.Overflow(style.Clip), style.Background(packAccent(p, e.Accent).Alpha(.18)), style.BorderWidth(1), style.BorderColor(p.hair2)).Children(func() {
 			ui.Show(func() bool { return img() != nil }, func() {
 				ui.Image(img).Fit(ui.Cover).Style(style.Width(186), style.Height(118))
 			}, func() {
 				ui.Column().Style(style.Padding(12), style.Gap(6)).Children(func() {
-					ui.Box().Style(style.Width(36), style.Height(9), style.Radius(4), style.Background(style.Hex(accentHex(e.Accent, p.dark))))
+					ui.Box().Style(style.Width(36), style.Height(9), style.Radius(4), style.Background(packAccent(p, e.Accent)))
 					ui.Text(e.Name(lang)).Style(style.FontSize(20), style.FontWeight(700), style.TextColor(p.ink2), style.NoWrap(true))
 				})
 			})
