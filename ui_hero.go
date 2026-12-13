@@ -1240,14 +1240,14 @@ func (u *UI) modeCards(p *pal) {
 	}
 	cards.Style(style.Gap(10), style.Margin(10, 0, 0, 0), style.Align(style.Stretch)).Children(func() {
 		for _, m := range [][3]string{
-			{"rule", i18n.T("规则", "Rule"), i18n.T("按规则把流量分到不同路由。日常就用这个。", "Sends traffic to routes by rule. Use this day to day.")},
-			{"global", i18n.T("全局", "Global"), i18n.T("所有流量都走节点，规则暂停。临时需要时用。", "All traffic goes through a node and rules are paused. For when you need it briefly.")},
-			{"direct", i18n.T("直连", "Direct"), i18n.T("所有流量直接连接，不经过任何节点。排查网络问题时用。", "All traffic connects directly, through no node. For troubleshooting the network.")},
+			{"rule", i18n.T("规则", "Rule"), modeTip("rule")},
+			{"global", i18n.T("全局", "Global"), modeTip("global")},
+			{"direct", i18n.T("直连", "Direct"), modeTip("direct")},
 		} {
 			id := m[0]
 			on := func() bool { return u.snap.Get().Mode == id }
 			hover := ui.NewSignal(false)
-			b := ui.ButtonBase().Key(id).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(6), style.Padding(12, 14), style.MinWidth(0), style.Radius(p.r(10)),
+			b := ui.ButtonBase().Key(id).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.Gap(6), style.Padding(12, 14), style.MinWidth(0), style.Radius(p.r(10)),
 				style.BorderWidth(func() float32 {
 					if on() {
 						return 1.5

@@ -39,7 +39,7 @@ func TestFirstLockAsks(t *testing.T) {
 	u := lockFixture(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	if err := chooseMore(tt, "出口锁定"); err != nil {
+	if err := tt.Click("锁定出口"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(time.Second)
@@ -68,7 +68,7 @@ func TestFirstLockCancel(t *testing.T) {
 	u := lockFixture(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	if err := chooseMore(tt, "出口锁定"); err != nil {
+	if err := tt.Click("锁定出口"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -88,7 +88,7 @@ func TestLaterLockIsAClick(t *testing.T) {
 	u.home.sub.Set("media")
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	if err := chooseMore(tt, "出口锁定"); err != nil {
+	if err := tt.Click("锁定出口"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -100,6 +100,7 @@ func TestLaterLockIsAClick(t *testing.T) {
 // With takeover off, the board says which locked groups are refused, and
 // their row says why their connections fail.
 func TestLockedBoardWhenOff(t *testing.T) {
+	onTablet(t)
 	u := windowFixture(t)
 	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State = false, StateOff })
 	u.editSnap(func(s *Snapshot) { s.Takeover.Lock = &Entry{Wanted: true, Status: "on"} })
@@ -142,7 +143,7 @@ func TestFirstLockSaysProxyOnly(t *testing.T) {
 	u := lockFixture(t)
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	if err := chooseMore(tt, "出口锁定"); err != nil {
+	if err := tt.Click("锁定出口"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(time.Second)
@@ -156,6 +157,7 @@ func TestFirstLockSaysProxyOnly(t *testing.T) {
 // With takeover off there is no TUN: the board's line doesn't claim more
 // than the system proxy can hold.
 func TestLockedBoardSaysProxyOnly(t *testing.T) {
+	onTablet(t)
 	u := windowFixture(t)
 	u.editSnap(func(s *Snapshot) { s.Takeover.On, s.State = false, StateOff })
 	u.editSnap(func(s *Snapshot) { s.Takeover.Lock = lockEntry(true, true, false, true, "") })

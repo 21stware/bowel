@@ -9,6 +9,7 @@ package main
 import (
 	"context"
 	"encoding/base64"
+	"fmt"
 	"math"
 	"reflect"
 	"slices"
@@ -309,11 +310,14 @@ type mapArc struct {
 	place *Place
 	share float64
 	live  bool
+	// dim: another group is shown alone (homeUI.focus).
+	dim bool
 }
 
 // mapArcs are the arcs of the routes that leave through a node.
 func (u *UI) mapArcs(phone bool) []mapArc {
 	var arcs []mapArc
+	one := u.focused()
 	for _, r := range u.snap.Get().Routes {
 		if r.Direct {
 			continue
@@ -322,7 +326,10 @@ func (u *UI) mapArcs(phone bool) []mapArc {
 		if !ok {
 			continue
 		}
-		arcs = append(arcs, mapArc{route: r.ID, node: n.On(r.ID), place: n.Where.Place, share: r.Share, live: u.active(r.ID) || phone && u.inMode(r.ID)})
+		if sn := u.snap.Get(); u.hasRoutesTab() && sn.Mode != "rule" && !u.active(r.ID) {
+			continue // 总控 marks only where traffic goes
+		}
+		arcs = append(arcs, mapArc{route: r.ID, node: n.On(r.ID), place: n.Where.Place, share: r.Share, live: u.active(r.ID) || phone && u.inMode(r.ID), dim: one != "" && one != r.ID})
 	}
 	return arcs
 }
@@ -358,25 +365,34 @@ func fitMap(places []*Place, around float64, v string, box ui.Rect, legendW floa
 	// The stats take the top 44 DIPs of a cell's map, and the legend's
 	// last line the bottom 24: a short one zooms out until the places, and
 	// their labels, sit between them.
-	if v != "expanded" && box.W >= 300 && box.H >= 170 && len(places) > 0 {
+	if v != "expanded" && box.W >= 300 && box.H >= 170 {
+		fitted = fitBetween(fitted, places, box, 44, 24)
+	}
+	return fitted, span
+}
+
+// fitBetween zooms fitted, the view of places in box, out until they sit
+// below its top DIPs and above its bottom ones.
+func fitBetween(fitted projection, places []*Place, box ui.Rect, top, bottom float32) projection {
+	if len(places) > 0 {
 		north, south := places[0].Lat, places[0].Lat
 		for _, pl := range places {
 			north, south = math.Max(north, pl.Lat), math.Min(south, pl.Lat)
 		}
-		g := float64(44 / box.H)
+		g := float64(top / box.H)
 		if lat1 := (north - g*fitted.lat0) / (1 - g); lat1 > fitted.lat1 {
 			grow := (fitted.lon1 - fitted.lon0) * ((lat1-fitted.lat0)/(fitted.lat1-fitted.lat0) - 1) / 2
 			fitted.lat1 = lat1
 			fitted.lon0, fitted.lon1 = fitted.lon0-grow, fitted.lon1+grow
 		}
-		g = float64(24 / box.H)
+		g = float64(bottom / box.H)
 		if lat0 := (south - g*fitted.lat1) / (1 - g); lat0 < fitted.lat0 {
 			grow := (fitted.lon1 - fitted.lon0) * ((fitted.lat1-lat0)/(fitted.lat1-fitted.lat0) - 1) / 2
 			fitted.lat0 = lat0
 			fitted.lon0, fitted.lon1 = fitted.lon0-grow, fitted.lon1+grow
 		}
 	}
-	return fitted, span
+	return fitted
 }
 
 // mapCard is what a route's card on the expanded map shows.
@@ -413,6 +429,7 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	bare := small && !strip // marks with no names, but the exit's
 	// What the map is drawn on: the cell's paper, or the sheet it opens to.
 	ground := p.paper
+	control := u.home.layout().control
 	if expanded {
 		ground = p.sheet
 	}
@@ -461,15 +478,26 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 			}
 		}
 		var legendW float32
-		if !expanded {
+		if !expanded && !control { // 总控's legend is along the bottom
 			legendW = h.legendW.Get()
 		}
-		m.fitted, m.span = fitMap(places, m.around, v, box, legendW)
+		if control && !expanded {
+			// Between the caption and the legend.
+			m.fitted, m.span = fitBetween(fit(places, m.around, float64(box.W/max(box.H, 1))), places, box, 46, 34), 1
+			m.fitted.span = 1
+		} else {
+			m.fitted, m.span = fitMap(places, m.around, v, box, legendW)
+		}
 		m.target = m.fitted
 		if expanded {
 			m.target = m.fitted.view(h.mapView.Get())
 		}
 		m.exit, m.exitOK = u.exitNode()
+		if control {
+			if n, ok := u.node(u.route(u.heroRoute()).Node); ok && !u.route(u.heroRoute()).Direct {
+				m.exit, m.exitOK = n, true
+			}
+		}
 		ui.Untrack(func() bool { u.easeMap(v, m); return true })
 		repaintAll()
 	})
@@ -502,8 +530,10 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 		x, y   float32
 		col    style.Color
 		label  string
+		ms     string // the delay beside the name, on 总控
 		known  bool
 		head   bool
+		dim    float32 // how faint its place is, 0–1
 		route  string
 		wv, av float32 // the width and alpha as painted now
 		draw   float32 // how much of the arc is drawn, 0–1
@@ -569,7 +599,12 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 				label, known = geo.Display(a.place.City), true
 			}
 			tx, ty := place(a.route)
+			ms := ""
+			if control && known && a.node.Tested && a.node.Delay > 0 {
+				ms = fmt.Sprintf("%d ms", a.node.Delay)
+			}
 			ds = append(ds, drawn{
+				ms: ms, dim: ease(v + "/f" + a.route),
 				draw: ease("d" + a.route), off: float32(i) * .37,
 				x: tx, y: ty,
 				wv: ease(v + "/w" + a.route), av: ease(v + "/a" + a.route),
@@ -608,6 +643,11 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 				if abs32(s) < abs32(home) {
 					home = s
 				}
+			}
+			if control && !expanded {
+				// 总控's strip is wide enough for the world twice over, but
+				// you and the exits are named once.
+				copies = append(copies[:0], home)
 			}
 		}
 		geom = mapGeom{
@@ -705,12 +745,19 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 			at := func(x, y float32) (float32, float32) { return r.X + x*r.W + shift, r.Y + y*r.H }
 			ox, oy := at(g.yx, g.yy)
 			mc.yous = append(mc.yous, [2]float32{ox, oy})
+			var onLines [][2]float32 // points along the arcs
 			curve := func(d drawn) (float32, float32, float32, float32, float32, float32) {
 				tx, ty := at(d.x, d.y)
 				mx, my := (ox+tx)/2, (oy+ty)/2
 				dx, dy := tx-ox, ty-oy
 				l := float32(math.Hypot(float64(dx), float64(dy)))
-				return ox, oy, mx - dy*.22, my - l*.28, tx, ty
+				cy := my - l*.28
+				if control {
+					// A long way's arc stays on the map: its highest point
+					// is halfway between its ends' middle and cy.
+					cy = max(cy, min(my, 2*(r.Y+12)-my))
+				}
+				return ox, oy, mx - dy*.22, cy, tx, ty
 			}
 			for _, d := range g.ds {
 				if d.av < .01 || d.draw < .01 {
@@ -745,6 +792,9 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 						t := t0 + (t1-t0)*float32(i)/float32(stepsPerBand)
 						px, py := along(t)
 						pts[i] = [2]float32{px, py}
+						if control {
+							onLines = append(onLines, pts[i])
+						}
 					}
 					tm := (t0 + t1) * .5
 					col := ground.Mix(d.col, d.av*(.3+.5*tm))
@@ -763,7 +813,16 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 			var marks []*mapMark
 			seen := map[string]bool{}
 			for _, d := range g.ds {
-				if d.av < .05 || seen[d.label] {
+				if d.av < .05 {
+					continue
+				}
+				if seen[d.label] {
+					// Its place is as strong as the strongest group's there.
+					for _, m := range marks {
+						if m.label == d.label {
+							m.dim, m.head = min(m.dim, d.dim), m.head || d.head
+						}
+					}
 					continue
 				}
 				seen[d.label] = true
@@ -773,19 +832,46 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 				}); i >= 0 {
 					marks[i].label += " · " + d.label
 					marks[i].head = marks[i].head || d.head
+					marks[i].dim, marks[i].ms = min(marks[i].dim, d.dim), ""
 					continue
 				}
-				marks = append(marks, &mapMark{x: tx, y: ty, label: d.label, known: d.known, head: d.head})
+				marks = append(marks, &mapMark{x: tx, y: ty, label: d.label, ms: d.ms, known: d.known, head: d.head, dim: d.dim})
 			}
 			// Each name goes beside its mark, on the first side of right, left,
 			// below and above where it stays on the map and off the other marks
 			// and names, you, the caption and the legend, or else where it
 			// covers least; the exit in use first.
-			youName := plate(ui.Span{Text: p.cap(i18n.T("你", "You")), Style: style.Of(style.Font(p.labelFace()), style.FontSize(13), style.FontWeight(700), style.TextColor(col))})
+			you := p.cap(i18n.T("你", "You"))
+			if at := u.youPlace(); control && at != "" && !bare && !slices.ContainsFunc(marks, func(m *mapMark) bool { return m.known }) {
+				you += " · " + at // traffic leaves here: the place it is seen from
+			}
+			youName := plate(ui.Span{Text: you, Style: style.Of(style.Font(p.labelFace()), style.FontSize(13), style.FontWeight(700), style.TextColor(col))})
 			yw, yh := cachedSpanSize(pt, p.labelFace(), 13, 700, true, youName)
 			youDot, youBox := ui.Rect{X: ox - 8, Y: oy - 8, W: 16, H: 16}, ui.Rect{X: ox + 9, Y: oy - 22, W: yw, H: yh}
 			if strip {
 				youBox = ui.Rect{} // placed with the names, below
+			}
+			if control && !strip {
+				// On the side the fewest lines leave by: they all start here.
+				least := -1
+				for _, b := range []ui.Rect{
+					youBox, {X: ox - 9 - yw, Y: oy - 22, W: yw, H: yh},
+					{X: ox - 12 - yw, Y: oy - yh/2, W: yw, H: yh}, {X: ox + 12, Y: oy - yh/2, W: yw, H: yh},
+					{X: ox + 9, Y: oy + 6, W: yw, H: yh}, {X: ox - 9 - yw, Y: oy + 6, W: yw, H: yh},
+				} {
+					n := 0
+					if b.X < r.X+6 || b.X+b.W > r.X+r.W-6 || b.Y < r.Y || b.Y+b.H > r.Y+r.H || slices.ContainsFunc(keepOff, func(o ui.Rect) bool { return overlap(b, o) > 0 }) {
+						n += 1000
+					}
+					for _, q := range onLines {
+						if q[0] > b.X-2 && q[0] < b.X+b.W+2 && q[1] > b.Y && q[1] < b.Y+b.H {
+							n++
+						}
+					}
+					if least < 0 || n < least {
+						least, youBox = n, b
+					}
+				}
 			}
 			taken := append(slices.Clone(keepOff), youDot, youBox)
 			for _, m := range marks {
@@ -877,9 +963,14 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 					continue
 				}
 				if p.marker != "" {
-					skinMarker(pt, p, ground, tx, ty, m.label, m.head, bare, place)
+					label := m.label
+					if m.ms != "" {
+						label += " " + m.ms
+					}
+					skinMarker(pt, p, ground, tx, ty, label, m.head, bare, m.dim, place)
 					continue
 				}
+				ink := p.ink.Mix(ground, m.dim*.75)
 				rad := float32(4)
 				if m.head {
 					rad = 6
@@ -889,16 +980,25 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 				if m.head {
 					w = 2.5
 				}
-				strokeCircle(pt, tx, ty, rad, w, p.ink)
+				strokeCircle(pt, tx, ty, rad, w, ink)
 				if !bare || m.head {
 					size, weight := float32(11.5), 600
 					if m.head {
 						size, weight = 13, 700
 					}
-					span := plate(ui.Span{Text: m.label, Style: style.Of(style.Font(p.font), style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(p.ink))})
+					span := plate(ui.Span{Text: m.label, Style: style.Of(style.Font(p.font), style.FontSize(size), style.FontWeight(style.Weight(weight)), style.TextColor(ink))})
 					lw, lh := cachedSpanSize(pt, p.font, size, weight, true, span)
-					if b := place(10, lw, lh); b.W > 0 {
+					var ms ui.Span
+					var msW, msH float32
+					if m.ms != "" {
+						ms = plate(ui.Span{Text: m.ms, Style: style.Of(style.Font(p.font), style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.mute.Mix(ground, m.dim*.75)))})
+						msW, msH = cachedSpanSize(pt, p.font, 11, 400, true, ms)
+					}
+					if b := place(10, lw+msW, lh); b.W > 0 {
 						pt.RichText(b.X, b.Y, 0, span)
+						if msW > 0 {
+							pt.RichText(b.X+lw, b.Y+(lh-msH)/2, 0, ms)
+						}
 					}
 				}
 			}
@@ -994,7 +1094,10 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 
 	// The stats at the top right.
 	statsH := func() float32 { return 0 }
-	if !small && box.W >= 420 {
+	if control && box.W >= 180 && box.H >= 110 {
+		stats = u.mapCaption(p, box, ground)
+		statsH = func() float32 { return 20 }
+	} else if !control && !small && box.W >= 420 {
 		stats = u.mapStats(p)
 		sh := stats.Size()
 		statsH = func() float32 { return sh.Get().Height }
@@ -1065,7 +1168,7 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 						return .4
 					})).
 					Tooltip(func() string { return arc(rid).node.Display }).
-					OnClick(func() { u.openRoutes(rid, "") })
+					OnClick(func() { u.openExit(rid) })
 				els := &mapCardEls{card: b}
 				cards[rid] = els
 				ui.OnCleanup(func() { delete(cards, rid) })
@@ -1098,7 +1201,56 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	}
 	// The legend is the board's: with another cell open, the routes say
 	// their colors there themselves.
-	if !expanded && !small {
+	if control && !expanded && !small && box.W >= 420 {
+		ui.Show(func() bool { return u.snap.Get().Takeover.On }, func() {
+			ui.Row().Key("map-legend").Style(style.Position(style.Absolute), style.Left(paneX), style.Right(paneX), style.Bottom(12), style.Gap(14), style.Align(style.Center), style.Overflow(style.Clip)).Children(func() {
+				live := func() []string {
+					return slices.DeleteFunc(routes(), func(rid string) bool { return !arc(rid).live })
+				}
+				word := func(rid string) string {
+					if rid == "default" && u.snap.Get().Mode != "rule" {
+						return u.flowWho()
+					}
+					return u.route(rid).Name
+				}
+				// As many as the line takes, and how many more there are.
+				fits := func() (shown []string, more int) {
+					all := live()
+					left := box.W - 2*paneX
+					for i, rid := range all {
+						w := 14 + 6 + ui.ShapeText(word(rid), style.Of(style.FontSize(p.measureSize(11))), 0).Width + 14
+						rest := float32(0)
+						if i < len(all)-1 {
+							rest = 40 // for +N
+						}
+						if left < w+rest-14 {
+							return all[:i], len(all) - i
+						}
+						left -= w
+					}
+					return all, 0
+				}
+				ui.For(func() []string { shown, _ := fits(); return shown }, func(rid string) string { return rid }, func(rid string) {
+					row := ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true), style.Opacity(func() float32 {
+						if arc(rid).dim {
+							return .35
+						}
+						return 1
+					})).Children(func() {
+						ui.Box().Style(style.Width(14), style.Height(2), style.Radius(p.r(1)), style.Background(p.routeColor(rid)))
+						ui.Text(func() string { return word(rid) }).Style(style.FontSize(11), style.TextColor(p.ink2), style.NoWrap(true))
+					})
+					legend[rid] = row
+					ui.OnCleanup(func() { delete(legend, rid) })
+				})
+				ui.DynamicOn(func() int { _, more := fits(); return more }, func(more int) {
+					if more > 0 {
+						ui.Textf("+%d", more).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+					}
+				})
+			})
+		})
+	} else if !control && !expanded && !small {
 		ui.Show(func() bool { return u.home.x.Get() == "" && (u.snap.Get().Takeover.On || phone) }, func() {
 			l := ui.ScrollView().Key("map-legend").Style(style.Position(style.Absolute), style.Right(20), style.Bottom(14), style.MaxHeight(func() float32 { return max(0, box.H-14-statsH()-16-8) }), style.Gap(3), style.Align(style.End)).Children(func() {
 				ui.For(routes, func(rid string) string { return rid }, func(rid string) {
@@ -1233,9 +1385,14 @@ func (u *UI) easeMap(v string, m mapModel) {
 			// Thicker with traffic, but a hairline still: 1.2 to 4 px.
 			w, al = 1.2+float32(a.share)*2.8, .9
 		}
+		faint := float32(0)
+		if a.dim {
+			al, faint = .12, 1
+		}
 		if !m.on {
 			w, al = 0, 0
 		}
+		h.paintEase(v+"/f"+a.route, faint)
 		h.paintEase(v+"/w"+a.route, w)
 		h.paintEase(v+"/a"+a.route, al)
 		h.paintEase("d"+a.route, draw).curve(arcDraw, arcDrawFor)
@@ -1308,7 +1465,12 @@ func itoa(n int) string {
 // The exit in use takes the theme color: its box and its name, or the
 // block its name stands on. place puts the name, framed, gap DIPs beside
 // the mark, or where it is clear.
-func skinMarker(pt *ui.Painter, p *pal, ground style.Color, tx, ty float32, label string, head, small bool, place func(gap, w, h float32) ui.Rect) {
+func skinMarker(pt *ui.Painter, p *pal, ground style.Color, tx, ty float32, label string, head, small bool, dim float32, place func(gap, w, h float32) ui.Rect) {
+	if dim > 0 { // another group is shown alone
+		faint := *p
+		faint.ink, faint.ink2, faint.accentLine = p.ink.Mix(ground, dim*.75), p.ink2.Mix(ground, dim*.75), p.accentLine.Mix(ground, dim*.75)
+		p = &faint
+	}
 	side := float32(12)
 	if head {
 		side = 16
@@ -1366,7 +1528,9 @@ func skinMarker(pt *ui.Painter, p *pal, ground style.Color, tx, ty float32, labe
 type mapMark struct {
 	x, y        float32
 	label       string
+	ms          string // the delay, after the name
 	known, head bool
+	dim         float32
 }
 
 // box is what the mark covers in p: a ring, a dot, a box or a cross.

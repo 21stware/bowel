@@ -13,13 +13,14 @@ import (
 // TestBoardLayout: the board's cells tile it; the open cell grows; in one
 // column the open cell covers the page where it was scrolled to.
 func TestBoardLayout(t *testing.T) {
+	onTablet(t)
 	u := snapUI()
 	whole := u.layBoard(1060, 700, "", 0)
 	if whole.column || whole.short {
 		t.Fatalf("1060×700 is a column %v or short %v", whole.column, whole.short)
 	}
 	var area float32
-	for i, b := range whole.final {
+	for i, b := range whole.final[:len(cells)] {
 		if b.W <= 0 || b.H <= 0 || b.X < 0 || b.Y < 0 || b.X+b.W > 1060.5 || b.Y+b.H > 700.5 {
 			t.Errorf("cell %s at %v, off the board", cells[i].id, b)
 		}

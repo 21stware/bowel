@@ -19,6 +19,13 @@ import (
 
 // takeoverTable is the rows.
 func (u *UI) takeoverTable(p *pal) {
+	u.takeoverWays(p)
+	u.takeoverShare(p)
+}
+
+// takeoverWays are the ways of taking over, each with its own switch and
+// what it has to set.
+func (u *UI) takeoverWays(p *pal) {
 	tk := func() Takeover { return u.snap.Get().Takeover }
 	// A phone's system has no system proxy: taking over is its VPN, which
 	// TUN carries, and 接管's switch turns both (setTakeover); so the VPN
@@ -97,6 +104,12 @@ func (u *UI) takeoverTable(p *pal) {
 		}).Disabled(func() bool { return u.pending("entry:tun") })
 	})
 	u.stunSection(p, tunOn)
+}
+
+// takeoverShare is the local port, opened to the LAN or not, and the
+// gateway.
+func (u *UI) takeoverShare(p *pal) {
+	tk := func() Takeover { return u.snap.Get().Takeover }
 	if !corePorts() {
 		return // iOS: no port, nor a gateway
 	}

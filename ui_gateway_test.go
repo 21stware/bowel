@@ -41,6 +41,7 @@ func gatewayOn(u *UI) *UI {
 // TestHomeGateway: the board lists the gateway under the entries, and the
 // takeover's detail has its guide with the address to copy.
 func TestHomeGateway(t *testing.T) {
+	onTablet(t)
 	needGateway(t)
 	for _, dark := range []bool{false, true} {
 		u := gatewayFixture(t)
@@ -334,7 +335,7 @@ func TestActivityDevices(t *testing.T) {
 	u.act.devSt.Set(0)
 	tt.Frame()
 	tt.Advance(time.Second)
-	if !tt.HasText("网关没有打开。在「代理」页的「接管」里打开后，经过这台电脑的设备会列在这里。") {
+	if !tt.HasText("网关没有打开。在「总控」页的「接管」里打开后，经过这台电脑的设备会列在这里。") {
 		t.Errorf("gateway off: %q", tt.Texts())
 	}
 	// No device counts none: the filter says 0, as the line beside it does.

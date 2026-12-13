@@ -46,8 +46,18 @@ func rectGap(a, b ui.Rect) float32 { return abs32(a.X-b.X) + abs32(a.Y-b.Y) }
 // in, motion's curve has a few percent of the way left, and a piece
 // chasing its place, or on a slower curve, has far more.
 func TestSharedPiecesKeepUp(t *testing.T) {
+	t.Run("control", func(t *testing.T) {
+		sharedPiecesKeepUp(t, []string{">groups", "groups>", "groups>apps", ">apps", ">map", "map>", "map>traffic", ">traffic", ">takeover", "takeover>", ">mode", "mode>"})
+	})
+	t.Run("tablet", func(t *testing.T) {
+		onTablet(t)
+		sharedPiecesKeepUp(t, []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps", ">map", "map>", ">takeover"})
+	})
+}
+
+func sharedPiecesKeepUp(t *testing.T, moves []string) {
 	left192 := 1 - motion.Ease(float32(192*time.Millisecond)/float32(motion.Duration))
-	for _, move := range []string{">routes", "routes>", "routes>apps", "hero>speed", ">apps", ">map", "map>", ">takeover"} {
+	for _, move := range moves {
 		from, to, _ := strings.Cut(move, ">")
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, 1060, 760)
@@ -55,6 +65,9 @@ func TestSharedPiecesKeepUp(t *testing.T) {
 		tt.Frame()
 		tt.Advance(2 * time.Second)
 		words := sharedWords(u)
+		for _, a := range u.tick.Peek().Apps {
+			words = append(words, a.App)
+		}
 
 		u.home.x.Set(to)
 		tt.Frame()
@@ -106,7 +119,14 @@ func TestSharedPiecesKeepUp(t *testing.T) {
 // barely move, and once still, every word is where a board that went
 // straight there shows it, none lost or left on the way.
 func TestSharedPiecesMonkey(t *testing.T) {
-	xs := []string{"", "hero", "takeover", "routes", "map", "apps", "traffic"}
+	t.Run("control", func(t *testing.T) { sharedPiecesMonkey(t, append([]string{""}, controlCells[1:]...)) })
+	t.Run("tablet", func(t *testing.T) {
+		onTablet(t)
+		sharedPiecesMonkey(t, []string{"", "hero", "takeover", "routes", "map", "apps", "traffic"})
+	})
+}
+
+func sharedPiecesMonkey(t *testing.T, xs []string) {
 	for seed := int64(1); seed <= 6; seed++ {
 		rng := rand.New(rand.NewSource(seed))
 		u := fixtureUI()
@@ -262,6 +282,7 @@ func TestSharedCopiesScrollWithView(t *testing.T) {
 // pieces turned back on their way get to their places on the curve of a
 // move from rest, not trailing it.
 func TestTurnedBackPiecesKeepUpWithViews(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Frame()

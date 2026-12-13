@@ -13,6 +13,7 @@ import (
 // Searching the nodes until none match keeps the field focused: the empty
 // list still holds the header, so the keys that follow land in the field.
 func TestNodeSearchKeepsFocusWhenNothingMatches(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 1000)
 	u.home.x.Set("routes")
@@ -89,6 +90,7 @@ func TestNodeSortByColumn(t *testing.T) {
 
 // Clicking a column's name in the picker sorts by it.
 func TestNodeSortHeaderClick(t *testing.T) {
+	onTablet(t)
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1060, 1000)
 	u.home.x.Set("routes")

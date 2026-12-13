@@ -34,6 +34,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | ui/touch.go, ui/dragdrop.go, ui/engine.go (+touch_drag_test.go) | Bowel 新增 | 手指拖动 `Drag` 的值时总能收尾。原来移动 4 DIP 就开始拖，到 8 DIP 才决定是不是滚动，决定滚动后拖动没人结束，抬手后还挂着，下一次点别处就把值放了过去。现在跟手的把手（`DragAxis`）一直拖到抬手，iOS 从边缘右滑返回和滚动接管时结束拖动 | Bowel #578，beta.11 未包含，待提上游 |
 | internal/gpu/{cull,gpu,replay}.go, docs/architecture.md (+gpu_test.go, replay_test.go, gputest/cull.go) | Bowel 新增 | 直角、边在整像素上的矩形不再按抗锯齿边留余量，同样大小的整页底色能互相盖住；大块纯色底只画露出来的部分。手机页面都叠在状态栏下面，原来一层也剔不掉，每帧给整屏涂 4.7 遍 | Bowel #548，beta.12 和上游 main 都未包含，待提上游 |
 | internal/gpu/gl/{gl,load_android,load_linux,load_js}.go, internal/gpu/gl/shader.glsl, docs/architecture.md (+classes_test.go) | Bowel 新增 | 安卓的 GL 绘制按批次类别用各自的小着色器，和 Metal、D3D11、Vulkan 一样。通用着色器在 Mali-G51、G52、G57 上寄存器不够，每个像素都往内存溢出。每帧最多编译一个，没编好前用通用的。浏览器仍用通用的 | Bowel #548，beta.12 和上游 main 都未包含，待提上游 |
+| ui/{match,transition,tester_match}.go, docs/ui/{motion,transitions}.md (+match_test.go) | Bowel 新增 | 共享元素（`Match`）带文字时，`ScaleContent` 以第一段文字的起点、基线和字号为准等比缩放，外框比例不同也不拉伸文字；`Fly` 的元素来自不飞的那个时，后者不再同时显示；不飞的元素所在的容器自己在移动时，仍从原来的位置出发。`Tester.Flights` 供测试逐帧检查 | 待提上游 |
 | content.go (+content_test.go) | 已删 | 只给浮动窗口和面板注册窗口级 Escape，普通窗口让 Android 继续处理 Back | #3194（beta.10）改成 `Conn.Escape` 返回是否关了窗口，没关的 Escape 在触屏上继续变成 Back，删除补丁 |
 
 ## 还没搬过来的补丁

@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 // TestHomeTabletPortraitDoesNotCapHero: a one-column tablet lays out its
 // hero from columnBoxes. The desktop grid heroH must not cap that content.
 func TestHomeTabletPortraitDoesNotCapHero(t *testing.T) {
+	onTablet(t)
 	for _, dark := range []bool{false, true} {
 		var nameY, buttonY float32
 		for _, h := range []float32{600, 760} {
@@ -49,6 +51,7 @@ func TestHomeTabletPortraitDoesNotCapHero(t *testing.T) {
 // 下载源, 开发者网络) shown only once it is pressed, and pressed again
 // folded, the board staying as it is.
 func TestHomeModesApartFromDevSetup(t *testing.T) {
+	onTablet(t)
 	for _, sz := range [][2]float32{{960, 660}, {1060, 760}, {1440, 900}} {
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, sz[0], sz[1])
@@ -115,6 +118,7 @@ func TestHomeModesApartFromDevSetup(t *testing.T) {
 // the board is the grid again, 模式与接管 beside 分组策略, with its rows
 // inside it.
 func TestHomeTakeoverFoldedGivesHero(t *testing.T) {
+	onTablet(t)
 	for _, sz := range [][2]float32{{960, 660}, {1060, 760}, {1440, 900}} {
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, sz[0], sz[1])
@@ -149,6 +153,7 @@ func TestHomeTakeoverFoldedGivesHero(t *testing.T) {
 // its buttons is the grid's, not the extra height, and folding or unfolding
 // changes neither the name's size nor where it is.
 func TestHomeHeroSameFoldedOrNot(t *testing.T) {
+	onTablet(t)
 	for _, sz := range [][2]float32{{960, 660}, {1060, 760}, {1440, 900}} {
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, sz[0], sz[1])
@@ -182,14 +187,14 @@ func TestHomeHeroSameFoldedOrNot(t *testing.T) {
 // own layout, with the ways, the modes and the fold's row in it.
 func TestHomeShortBoardFolded(t *testing.T) {
 	u := fixtureUI()
-	tt := ui.NewTester(u.view, 1060, 500)
+	tt := ui.NewTester(u.view, 960, 660)
 	tt.Advance(time.Second)
-	shot(t, tt, "home-1060x500-folded")
-	tk := u.home.layout().final[2]
-	for _, s := range []string{"系统代理", "规则模式", "开发者配置"} {
+	shot(t, tt, "home-960x660")
+	for s, id := range map[string]string{"系统代理": "takeover", "规则": "mode", "局域网共享 · 关 ›": "takeover"} {
+		c := u.home.layout().final[slices.Index(controlCells[:], id)]
 		r, ok := tt.Find(s)
-		if !ok || r.Y+r.H-50 > tk.Y+tk.H {
-			t.Errorf("%q at %v %v, out of 模式与接管 %v", s, r, ok, tk)
+		if !ok || r.Y-50 < c.Y || r.Y+r.H-50 > c.Y+c.H {
+			t.Errorf("%q at %v %v, out of %s %v", s, r, ok, id, c)
 		}
 	}
 	noUntracked(t, tt)
@@ -199,6 +204,7 @@ func TestHomeShortBoardFolded(t *testing.T) {
 // 连接's end on one line, at the smallest window and larger, up to where
 // 流量 has its bars beside the speed.
 func TestHomeTrafficAppsFootsAligned(t *testing.T) {
+	onTablet(t)
 	for _, sz := range [][2]float32{{960, 660}, {1060, 760}, {1440, 900}, {1920, 1080}} {
 		u := fixtureUI()
 		tt := ui.NewTester(u.view, sz[0], sz[1])

@@ -138,9 +138,14 @@ func (u *UI) askSpent() {
 // last 90 seconds by route.
 func (u *UI) speedDetail(p *pal) {
 	ui.Column().Key("speed-detail").Children(func() {
-		u.share(speedMatch{}, "speed", func() ui.Element { return speedLine(p, u.tick.Get) }).Style(s.Margin(0, 0, 10, 0))
+		u.speed(p, textPage, true).Style(s.Margin(0, 0, 10, 0))
 		u.sharedBars(p, 110)
-		ui.Text(i18n.T("最近 90 秒 · 按路由着色", "Last 90 seconds · Colored by route")).Style(s.FontSize(11), s.TextColor(p.mute), s.Margin(6, 0, 0, 0))
+		ui.Text(func() string {
+			if u.hasRoutesTab() && u.snap.Get().Mode != "rule" {
+				return i18n.T("最近 90 秒", "Last 90 seconds")
+			}
+			return i18n.T("最近 90 秒 · 按路由着色", "Last 90 seconds · Colored by route")
+		}).Style(s.FontSize(11), s.TextColor(p.mute), s.Margin(6, 0, 0, 0))
 	})
 }
 

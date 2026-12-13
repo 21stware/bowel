@@ -117,6 +117,7 @@ func TestAnaDetailNarrow(t *testing.T) {
 // The stats at the map's top right keep clear of the caption, the speed
 // and the legend, in each skin and size.
 func TestMapStatsKeepClear(t *testing.T) {
+	onTablet(t)
 	for _, skin := range []string{"paper", "machine", "samaritan"} {
 		for _, size := range [][2]float32{{1060, 760}, {1280, 800}, {1646, 1077}} {
 			u, dark := skinned(fixtureUI(), skin)

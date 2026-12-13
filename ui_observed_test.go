@@ -84,6 +84,7 @@ func inked(tt *ui.Tester, r ui.Rect) int {
 }
 
 func TestHomeOffFollowsObserved(t *testing.T) {
+	onTablet(t)
 	const idle, direct = "没有经过 Bowel 的流量", "应用直接连接互联网，除非代理指向 Bowel 的端口。"
 	for _, c := range observedCases {
 		t.Run(c.name, func(t *testing.T) {
@@ -141,7 +142,7 @@ func TestActivityOffFollowsObserved(t *testing.T) {
 				t.Errorf("%q shown = %v with traffic seen = %v: %q", gone, got, c.seen, tt.Texts())
 			}
 			// Not taken over is still said, with the way to turn it on.
-			if !tt.HasText("去代理开启 →") {
+			if !tt.HasText("去总控开启 →") {
 				t.Errorf("no way to takeover: %q", tt.Texts())
 			}
 			// The active one is listed; the closed one is counted under its

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -45,7 +46,7 @@ func TestDesktopFontSize(t *testing.T) {
 				box(look, "外观", sz[2], sz[3]),
 				box(look, "100%", sz[2], sz[3]),
 				box(home, "换节点", sz[0], sz[1]),
-				box(home, "规则模式", sz[0], sz[1]),
+				box(home, "规则", sz[0], sz[1]),
 			}
 			box(look, "125%", sz[2], sz[3])
 			box(look, "深色", sz[2], sz[3])
@@ -70,12 +71,12 @@ func TestDesktopFontSize(t *testing.T) {
 					t.Errorf("%v: reset %v, want %v", sz, r, base)
 				}
 			}
-			click(home, "规则模式")
+			click(home, "规则")
 			if u.home.x.Peek() != "" || u.page.Peek() != "home" {
 				t.Fatal("rule click left the board")
 			}
 			click(home, "换节点")
-			if u.home.x.Peek() != "hero" || !home.HasText("选定节点") {
+			if !u.drawer.open.Peek() || !home.HasText("选定节点") {
 				t.Fatal("node picker not open")
 			}
 			home.Key(0, ui.KeyEscape)
@@ -137,8 +138,9 @@ func TestLargeTextFitsBoard(t *testing.T) {
 		u := fixtureUI()
 		u.editSnap(func(s *Snapshot) {
 			s.Settings.LargeText = true
+			s.Takeover.On, s.State = false, StateOff // no legend: the group is named only in 分组出口
 			for i, r := range s.Routes {
-				if r.Reject {
+				if r.ID == "ai" {
 					s.Routes[i].Name = "其他规则"
 				}
 			}
@@ -148,13 +150,17 @@ func TestLargeTextFitsBoard(t *testing.T) {
 		if r, ok := tt.Find("其他规则"); !ok || r.W < 4*12.5*1.25 {
 			t.Errorf("%s: four characters clipped in %v", lang, r)
 		}
-		if r, ok := tt.Find(i18n.T("最近 90 秒", "Last 90 seconds")); !ok || r.Y+r.H > 660 {
-			t.Errorf("%s: traffic caption clipped: %v", lang, r)
+		if r, ok := tt.Find(i18n.T("全部连接 →", "All connections →")); !ok || r.Y+r.H > 660 {
+			t.Errorf("%s: 最近事件's foot clipped: %v", lang, r)
 		}
 		l := u.home.layout()
-		for _, label := range []string{i18n.T("换节点", "Change node"), i18n.T("自动最快", "Fastest"), i18n.T("直接连接", "Direct")} {
-			if r, ok := tt.Find(label); !ok || r.X+r.W > l.final[0].W || r.Y+r.H > 50+l.heroH-6 {
-				t.Errorf("%s: %s %v exceeds hero %v x %v", lang, label, r, l.final[0].W, l.heroH)
+		for label, id := range map[string]string{
+			i18n.T("换节点", "Change node"): "hero", i18n.T("自动最快", "Fastest"): "hero",
+			i18n.T("直连", "Direct"): "mode", "TUN": "takeover", "其他规则": "groups",
+		} {
+			c := l.final[slices.Index(controlCells[:], id)]
+			if r, ok := tt.Find(label); !ok || r.X < c.X || r.X+r.W > c.X+c.W || r.Y < 50+c.Y || r.Y+r.H > 50+c.Y+c.H {
+				t.Errorf("%s: %s %v is out of %s, %v", lang, label, r, id, c)
 			}
 		}
 		tt.Close()
