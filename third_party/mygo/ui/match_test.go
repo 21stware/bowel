@@ -350,6 +350,152 @@ func TestMatchScalesContent(t *testing.T) {
 	}
 }
 
+// An element flying from one that does not fly, which goes with its page
+// as its Exit says, shows alone: the other does not show beside it.
+func TestFlyFromOneThatStays(t *testing.T) {
+	for _, newFirst := range []bool{false, true} {
+		detail := NewSignal(false)
+		page := style.Of(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill),
+			Animate(&Transition{Animation: lin100}), style.Enter(style.Opacity(0)), style.Exit(style.Opacity(0)))
+		red := style.Background(style.RGB(255, 0, 0))
+		tt := NewTester(func() {
+			Box().Style(style.Width(400), style.Height(300)).Children(func() {
+				hero := func() {
+					Box().Style(page).Children(func() {
+						Box().Label("hero").Style(boxAt(200, 200, 40, 40), red, Animate(flying))
+					})
+				}
+				// Made before the page of the other leaves, or after.
+				if newFirst {
+					Show(detail, hero)
+				}
+				Show(func() bool { return !detail.Get() }, func() {
+					Box().Style(page).Children(func() {
+						Box().Label("thumb").Style(boxAt(0, 0, 40, 40), red, Animate(&Transition{Animation: lin100, Match: matchTile{1}}))
+					})
+				})
+				if !newFirst {
+					Show(detail, hero)
+				}
+			})
+		}, 400, 300)
+		bg := tt.Image().RGBAAt(390, 290)
+		detail.Set(true)
+		tt.Frame()
+		tt.Advance(34 * time.Millisecond) // 50 ms in
+		if c := tt.Image().RGBAAt(20, 20); c != bg {
+			t.Errorf("new first %v: halfway, the one left still shows, %v", newFirst, c)
+		}
+		if c := tt.Image().RGBAAt(120, 120); c.R < 250 || c.G > 5 {
+			t.Errorf("new first %v: halfway, the hero shows %v, not red", newFirst, c)
+		}
+		settle(tt)
+		if c := tt.Image().RGBAAt(220, 220); c.R < 250 || c.G > 5 {
+			t.Errorf("new first %v: once there, the hero shows %v, not red", newFirst, c)
+		}
+	}
+}
+
+// An element that does not fly, in a panel that moves as it comes, starts
+// where the other one showed all the same.
+func TestMatchInsideOneThatMoves(t *testing.T) {
+	detail := NewSignal(false)
+	tr := &Transition{Animation: lin100, Match: matchTile{1}}
+	tt := NewTester(func() {
+		Box().Style(style.Width(400), style.Height(300)).Children(func() {
+			Box().Style(style.Position(style.Absolute), style.Left(func() float32 {
+				if detail.Get() {
+					return 200
+				}
+				return 0
+			}), style.Top(0), style.Width(200), style.Height(200), Animate(&Transition{Animation: lin100, Position: true})).Children(func() {
+				Show(detail, func() { Box().Label("new").Style(boxAt(100, 100, 40, 40), Animate(tr)) },
+					func() { Box().Label("old").Style(boxAt(20, 20, 40, 40), Animate(tr)) })
+			})
+		})
+	}, 400, 300)
+	detail.Set(true)
+	tt.Frame()
+	// A frame on its way, 16 ms, from 20, 20 to 300, 100.
+	if b := tt.e.shownBox(tt.find("new")); b.X < 20 || b.X > 80 || b.Y < 20 || b.Y > 40 {
+		t.Errorf("starting, it shows at %v, not near where the other did", b)
+	}
+	settle(tt)
+	if b := tt.e.shownBox(tt.find("new")); b != (Rect{300, 100, 40, 40}) {
+		t.Errorf("once there, it shows at %v", b)
+	}
+}
+
+// With ScaleContent, the texts of a Match whose boxes differ in shape, one
+// filling its column and the other hugging its words, scale alike across
+// and down, the words of one over those of the other.
+func TestMatchNeverStretchesText(t *testing.T) {
+	for _, wideFirst := range []bool{true, false} {
+		for _, morph := range []bool{false, true} {
+			detail := NewSignal(false)
+			tr := &Transition{Animation: lin100, Match: matchTile{1}, Fly: true, ScaleContent: true}
+			text := func(label string, size float32, wide bool, x, y float32) {
+				st := style.Of(style.Position(style.Absolute), style.Left(x), style.Top(y), style.Padding(size/2, 0), Animate(tr))
+				if wide {
+					st = with(st, style.Width(300))
+				}
+				if morph {
+					Text("Daily").Label(label).Style(st, style.FontSize(size)).ContentTransition(ContentTransition{Morph: true})
+					return
+				}
+				Box().Label(label).Style(st).Children(func() { Text("Daily").Style(style.FontSize(size)) })
+			}
+			tt := NewTester(func() {
+				Box().Style(style.Width(400), style.Height(300)).Children(func() {
+					Show(detail, func() { text("big", 40, !wideFirst, 60, 120) }, func() { text("small", 10, wideFirst, 10, 20) })
+				})
+			}, 400, 300)
+			small := refOf(tt, "small")
+			from := tt.e.shownAnchor(small.id, tt.e.absRect(small.id))
+			detail.Set(true)
+			tt.Frame()
+			tt.Advance(34 * time.Millisecond) // 50 ms in
+			big := tt.find("big")
+			r := tt.e.absRect(big)
+			a, _ := tt.e.matrixOf(big, r)
+			own := tt.e.anchorIn(big)
+			if morph {
+				// Its characters go from the size of the other's: it is not
+				// scaled as well.
+				if a.A != 1 || a.D != 1 {
+					t.Errorf("wide first %v: morphing, it is scaled by %v, %v", wideFirst, a.A, a.D)
+				}
+				continue
+			}
+			// Halfway between 10 and 40, shown at 25.
+			if !within(a.A, 25.0/40, 0.01) || a.A != a.D {
+				t.Errorf("wide first %v: halfway, it is scaled by %v across and %v down", wideFirst, a.A, a.D)
+			}
+			x, y := a.Point(r.X+own.x, r.Y+own.y)
+			if wx, wy := (from.x+r.X+own.x)/2, (from.y+r.Y+own.y)/2; !within(x, wx, 0.5) || !within(y, wy, 0.5) {
+				t.Errorf("wide first %v: halfway, its words start at %v, %v, not at %v, %v", wideFirst, x, y, wx, wy)
+			}
+			// The one leaving goes with it, its words over those.
+			if !leaving(tt, small) {
+				t.Fatal("halfway, the other one is gone")
+			}
+			r = tt.e.absRect(small.id)
+			f, _ := tt.e.matrixOf(small.id, r)
+			own = tt.e.anchorIn(small.id)
+			if !within(f.A, 2.5, 0.01) || f.A != f.D {
+				t.Errorf("wide first %v: halfway, the other is scaled by %v across and %v down", wideFirst, f.A, f.D)
+			}
+			if fx, fy := f.Point(r.X+own.x, r.Y+own.y); !within(fx, x, 0.5) || !within(fy, y, 0.5) {
+				t.Errorf("wide first %v: the other's words start at %v, %v, not at %v, %v", wideFirst, fx, fy, x, y)
+			}
+			settle(tt)
+			if b := tt.e.shownBox(big); b != tt.e.absRect(big) {
+				t.Errorf("once over, it shows at %v, not %v", b, tt.e.absRect(big))
+			}
+		}
+	}
+}
+
 func TestRouterTransitionMatch(t *testing.T) {
 	r := NewRouter("/")
 	r.Transition = PageMatch

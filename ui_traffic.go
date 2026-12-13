@@ -23,12 +23,12 @@ func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 	large := p.largeText
 	cellNarrow = box.W < 230 || large && box.W < 290
 	defer func() { cellNarrow = false }()
-	speed := func() ui.Element { return speedLine(p, u.tick.Get) }
+	speed := func() { u.speed(p, textPage, !cellNarrow) }
 	if box.W < 480 {
 		// Beside 连接, narrow: the speed over the bars, the totals beside it.
 		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 18, paneX), s.Gap(6)).Children(func() {
 			cellKicker(p, "traffic", trafficWord())
-			u.share(speedMatch{}, "speed", speed)
+			speed()
 			caption := i18n.T("最近 90 秒 · 颜色 = 路由", "Last 90 seconds · Color = route")
 			if large && box.W < 360 {
 				caption = i18n.T("最近 90 秒", "Last 90 seconds")
@@ -49,7 +49,7 @@ func (u *UI) trafficNormal(p *pal, box ui.Rect) {
 	ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 18, paneX), s.Gap(24), s.Align(s.Stretch)).Children(func() {
 		ui.Column().Style(s.Gap(6), s.NoShrink(true)).Children(func() {
 			cellKicker(p, "traffic", trafficWord())
-			u.share(speedMatch{}, "speed", speed)
+			speed()
 			ui.Spacer()
 			ui.Text(func() string {
 				t := u.tick.Get()
@@ -88,8 +88,6 @@ func (u *UI) trafficCompact(p *pal, v string) {
 		list = func() { u.sharedBars(p, 40) }
 	}
 	u.compactWith(p, v, "traffic", trafficWord(), nil, func(size float32) {
-		u.share(speedMatch{}, "speed", func() ui.Element {
-			return disp(ui.Text(func() string { return "↓ " + fmtRate(u.tick.Get().Down) }), p).Style(s.FontSize(size), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true))
-		})
+		u.speed(p, size, false)
 	}, nil, sub, list)
 }

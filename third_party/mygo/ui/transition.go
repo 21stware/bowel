@@ -98,6 +98,11 @@ type Transition struct {
 	// ScaleContent shows a change of size, as a Match's or Size's, by
 	// scaling the element laid out once at its size, rather than laying
 	// its content out at each size on the way: its text keeps its lines.
+	// Elements of a Match with text scale by as much across as down, so
+	// that text never shows stretched where the boxes differ in shape, as
+	// a title that fills its column and one that hugs its words: the
+	// first text of one goes from the size, the start and the baseline of
+	// the other's. Those without text scale to each other's boxes.
 	ScaleContent bool
 }
 
@@ -367,8 +372,17 @@ func (e *engine) movingMatrix(id nodeID, r Rect) (scene.Affine, bool) {
 		dx, dy = m.drag.x, m.drag.y
 	}
 	if n.flags&flagMoving != 0 {
-		dx, dy = dx+m.dx, dy+m.dy
-		if t := m.tracks[propSize]; t != nil && n.w > 0 && n.h > 0 && (m.w != n.w || m.h != n.h) {
+		mx, my := e.matchOffset(id, m, r)
+		dx, dy = dx+mx, dy+my
+		if ms, _ := m.match.(*matchState); ms != nil && ms.aspect {
+			// Scaled about its words.
+			if s, ok := e.aspectMatrix(id, ms, r); ok {
+				if a, ok := e.poseOf(id, st, r, dx, dy); ok {
+					return a.Mul(s), true
+				}
+				return s, true
+			}
+		} else if t := m.tracks[propSize]; t != nil && n.w > 0 && n.h > 0 && (m.w != n.w || m.h != n.h) {
 			if tr := transitionOf(e.style(id)); tr != nil && tr.ScaleContent {
 				scaled = true
 			} else if m.match != nil && e.leaves(id) {

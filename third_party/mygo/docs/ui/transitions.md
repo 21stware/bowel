@@ -204,7 +204,11 @@ with a `Match` appearing where one with an equal `Match` showed in the
 frame before comes from there, from its box and in its look, even from
 another parent. `Fly` on both fades the new one in over the old one,
 which goes with it, fading out; `ScaleContent` shows the change of size
-by scaling the element laid out once, so its text keeps its lines. Use a
+by scaling the element laid out once, so its text keeps its lines;
+with text in either it scales alike across and down, about the first
+text, so that text never stretches where the boxes differ in shape. One
+that flies shows alone: the one it came from goes with it, or, not flying
+itself, shows no more. Use a
 type of your own for the identity, so it is no other's. A
 [router](navigation.md) with `PageMatch` lets pages' elements match.
 

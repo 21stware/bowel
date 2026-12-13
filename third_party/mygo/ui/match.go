@@ -41,7 +41,15 @@ type matchRec struct {
 	// the last for how far it flew (motionState.way): what comes from it
 	// on its way goes on from there (matchStart).
 	way uint32
+	// anchor is where its first text showed in the window, with a
+	// transition that scales its content.
+	anchor matchAnchor
 }
+
+// matchAnchor is the start of the first line of an element's first text,
+// on its baseline, and its font size: what an element that keeps its
+// aspect scales about. Without a text, size is 0.
+type matchAnchor struct{ x, y, size float32 }
 
 // matchTable is the window's elements with a Match.
 type matchTable struct {
@@ -76,10 +84,18 @@ type matchState struct {
 	// w1×h1 is the size the layout gives it, where it goes.
 	w1, h1 float32
 	scaled bool
+	// aspect says it scales alike across and down, as there is text in it
+	// or in the one it came from (Transition.ScaleContent).
+	aspect bool
 	src    movingRef
 	srcMS  *matchState
 	// done says it got there.
 	done bool
+	// alone says the element it goes with shows alone, this one, which
+	// does not fly, hidden for as long as what is around it leaves.
+	alone bool
+	// grow is what one that keeps its aspect is scaled by as it starts.
+	grow float32
 	// A follower: lead is the state of the element it goes with, at
 	// leadRef, which it shows at alpha fading out (hidden, not at all,
 	// as the characters of its text move instead).
@@ -139,6 +155,9 @@ func (ms *matchState) adjust(s *cstyle, m *motionState) {
 		if ms.scaled && ms.w0 > 0 && ms.h0 > 0 && m.tracks[propSize] != nil && m.w > 0 && m.h > 0 {
 			// Its corners as round as they show, scaled.
 			k := 2 / (m.w/ms.w0 + m.h/ms.h0)
+			if ms.aspect {
+				k = 1 / ms.aspectScale()
+			}
 			s.Radius *= k
 			if s.Corners.IsSet() {
 				r := s.radii()
@@ -209,6 +228,9 @@ func (e *engine) recordMatches(t *matchTable) {
 			}
 		}
 		*rec = matchRec{id: r.id, gen: r.gen, box: e.matchBox(r.id), look: *e.paintStyle(r.id), frame: e.stats.Frames, fly: tr.Fly, text: shot, way: way}
+		if tr.ScaleContent {
+			rec.anchor = e.shownAnchor(r.id, rec.box)
+		}
 	}
 	t.nodes = live
 	for k, rec := range t.recs {
@@ -232,13 +254,102 @@ func (e *engine) shownRect(id nodeID) Rect {
 		if ms, _ := m.match.(*matchState); ms != nil && ms.lead != nil && e.alive(ms.leadRef.id, ms.leadRef.gen) {
 			return e.shownRect(ms.leadRef.id)
 		}
-		r.X += m.dx
-		r.Y += m.dy
-		if m.tracks[propSize] != nil && m.match != nil {
+		ms, _ := m.match.(*matchState)
+		mx, my := e.matchOffset(id, m, r)
+		r.X += mx
+		r.Y += my
+		if ms != nil && ms.aspect {
+			at := e.absRect(id)
+			if a, ok := e.aspectMatrix(id, ms, at); ok {
+				b := a.Bounds(rectScene(at))
+				r = Rect{b.X + mx, b.Y + my, b.W, b.H}
+			}
+		} else if m.tracks[propSize] != nil && m.match != nil {
 			r.W, r.H = m.w, m.h
 		}
 	}
 	return r
+}
+
+// hasLines reports whether id is a text that shows something.
+func (e *engine) hasLines(id nodeID) bool {
+	l := e.tcache[id].l
+	return e.n(id).kind == kindText && l != nil && len(l.Lines) > 0 && len(l.Lines[0].Glyphs) > 0
+}
+
+// firstText returns the first text showing in id, itself included, 0 for
+// none. What leaves in it is none of it, though id itself may leave.
+func (e *engine) firstText(id nodeID) nodeID {
+	if e.hasLines(id) {
+		return id
+	}
+	for c := e.n(id).first; c != 0; c = e.n(c).next {
+		if e.n(c).flags&(flagHidden|flagExiting|flagRemoved) != 0 {
+			continue
+		}
+		if t := e.firstText(c); t != 0 {
+			return t
+		}
+	}
+	return 0
+}
+
+// anchorIn returns the anchor of id, from the corner of its box as laid
+// out.
+func (e *engine) anchorIn(id nodeID) matchAnchor {
+	t := e.firstText(id)
+	if t == 0 {
+		return matchAnchor{}
+	}
+	in, at := e.absRect(id), e.absRect(t)
+	le, te, _, _ := e.style(t).edges()
+	line := &e.tcache[t].l.Lines[0]
+	x := line.X
+	if line.RTL {
+		x += line.Width
+	}
+	return matchAnchor{x: at.X - in.X + le + x, y: at.Y - in.Y + te + line.Baseline, size: line.Glyphs[0].Size}
+}
+
+// shownAnchor returns the anchor of id, shown in box, in the window.
+func (e *engine) shownAnchor(id nodeID, box Rect) matchAnchor {
+	a, k := e.anchorIn(id), float32(1)
+	if h := e.n(id).h; h > 0 {
+		k = box.H / h
+	}
+	return matchAnchor{x: box.X + a.x*k, y: box.Y + a.y*k, size: a.size * k}
+}
+
+// aspectMatrix returns what shows id, of state ms, which keeps its aspect,
+// whose box is r where the layout put it, at the scale it has on its way,
+// but for where its Position track has it, and whether it is scaled.
+func (e *engine) aspectMatrix(id nodeID, ms *matchState, r Rect) (scene.Affine, bool) {
+	if ms.k == nil || ms.done || ms.morphs || r.W <= 0 || r.H <= 0 {
+		return scene.Affine{}, false
+	}
+	left := 1 - float32(ms.k.value[0])
+	// From the other's words to its own, or from its corner and height.
+	to, from := e.anchorIn(id), ms.from.anchor
+	ms.grow = ms.from.box.H / r.H
+	if to.size > 0 && from.size > 0 {
+		ms.grow = from.size / to.size
+		from.x, from.y = from.x-ms.from.box.X, from.y-ms.from.box.Y
+	} else {
+		to, from = matchAnchor{}, matchAnchor{}
+	}
+	k := ms.aspectScale()
+	x, y := r.X+to.x, r.Y+to.y
+	a := scene.Translation(x+(from.x-to.x)*left, y+(from.y-to.y)*left).Mul(scene.Scaling(k, k)).Mul(scene.Translation(-x, -y))
+	return a, true
+}
+
+// aspectScale returns what one that keeps its aspect is scaled by, as far
+// as it has come.
+func (ms *matchState) aspectScale() float32 {
+	if ms.k == nil || ms.done || ms.morphs || ms.grow <= 0 {
+		return 1
+	}
+	return max(1+(ms.grow-1)*(1-float32(ms.k.value[0])), 0.01)
 }
 
 // matchBox returns shownRect of id under the poses of the elements
@@ -249,6 +360,12 @@ func (e *engine) matchBox(id nodeID) Rect {
 	if e.n(id).lifted {
 		return r
 	}
+	return e.posedAround(id, r)
+}
+
+// posedAround returns r, a box of id, where the poses of what is around
+// id show it, up to what flies over the window.
+func (e *engine) posedAround(id nodeID, r Rect) Rect {
 	for a := e.n(id).parent; a != 0; a = e.n(a).parent {
 		if e.n(a).flags&(flagPosed|flagMoving) == 0 || e.n(a).kind == kindGroup {
 			continue
@@ -262,6 +379,21 @@ func (e *engine) matchBox(id nodeID) Rect {
 		}
 	}
 	return r
+}
+
+// matchOffset returns how far from its place, r, id shows, of motion m:
+// what its Position track says, but for an element of a Match that does
+// not fly, which moves in what is around it, and that moves too, perhaps
+// placed after it was: as far back to where the other one showed in the
+// window as it still has to come.
+func (e *engine) matchOffset(id nodeID, m *motionState, r Rect) (float32, float32) {
+	ms, _ := m.match.(*matchState)
+	if ms == nil || ms.fly || ms.lead != nil || ms.hold || ms.start || ms.done || ms.k == nil {
+		return m.dx, m.dy
+	}
+	left := 1 - float32(ms.k.value[0])
+	at := e.posedAround(id, r)
+	return (ms.from.box.X - at.X) * left, (ms.from.box.Y - at.Y) * left
 }
 
 // matched reports whether id, being made with a Match, comes from where
@@ -493,6 +625,8 @@ func (e *engine) arrived(ms *matchState) bool {
 // tracks moved to now.
 func (e *engine) stepMatch(id nodeID, ms *matchState, now time.Time) bool {
 	switch {
+	case ms.alone:
+		return !e.leaves(id)
 	case ms.lead != nil:
 		return e.arrived(ms)
 	case ms.hold:
@@ -547,13 +681,19 @@ func (e *engine) matchStart(id nodeID, m *motionState, tr *Transition, w, h floa
 	look.Pose.RotateX = nearTurn(look.Pose.RotateX, to.RotateX)
 	look.Pose.RotateY = nearTurn(look.Pose.RotateY, to.RotateY)
 	e.animate(id, &look, e.style(id), tr)
+	ms.aspect = tr.ScaleContent && (ms.from.anchor.size > 0 || e.firstText(id) != 0)
+	ms.k = &track{}
+	ms.k.jump([]float64{0}, now)
+	ms.k.to([]float64{1}, tr.Animation, now)
+	if ms.aspect && h > 0 {
+		ms.grow = ms.from.box.H / h
+	}
 	if ms.fly {
-		k := &track{}
-		k.jump([]float64{0}, now)
-		k.to([]float64{1}, tr.Animation, now)
-		ms.k = k
 		ms.scaled, ms.w0, ms.h0 = tr.ScaleContent, w, h
 		e.n(id).lifted = true
+	}
+	if ms.fly && ms.srcMS == nil {
+		e.showAlone(id, ms)
 	}
 	morphs := false
 	if ms.from.text != nil {
@@ -604,6 +744,22 @@ func (e *engine) matchStart(id nodeID, m *motionState, tr *Transition, w, h floa
 	return m.w, m.h
 }
 
+// showAlone hides the element that id, of state ms, flies from, where that
+// one goes not with it but with what leaves around it: id comes from
+// there as it looked, and there would be two of it.
+func (e *engine) showAlone(id nodeID, ms *matchState) {
+	f := ms.from.id
+	if !e.alive(f, ms.from.gen) || e.n(f).flags&flagExiting != 0 || !e.leaves(f) {
+		return
+	}
+	m := e.motionOf(f)
+	m.match = &matchState{lead: ms, leadRef: movingRef{id, e.n(id).gen}, hide: true, alone: true}
+	e.n(f).lifted = false
+	e.startMoving(f, m)
+	m.show(e.style(f))
+	e.markTree(f, dirtyPaint)
+}
+
 // followMatrix is movingMatrix for id, a follower, whose box in the
 // window is r: shown scaled into the box of the element it goes with.
 func (e *engine) followMatrix(id nodeID, ms *matchState, r Rect) (scene.Affine, bool) {
@@ -611,13 +767,29 @@ func (e *engine) followMatrix(id nodeID, ms *matchState, r Rect) (scene.Affine, 
 	if r.W <= 0 || r.H <= 0 {
 		return scene.Translation(to.X-r.X, to.Y-r.Y), true
 	}
+	if ms.lead.aspect {
+		// As large as that one shows, its words over that one's.
+		lead, own := e.shownAnchor(ms.leadRef.id, to), e.anchorIn(id)
+		k := to.H / r.H
+		if lead.size > 0 && own.size > 0 {
+			k = lead.size / own.size
+		} else {
+			lead, own = matchAnchor{x: to.X, y: to.Y}, matchAnchor{}
+		}
+		return e.followPosed(id, r, scene.Translation(lead.x, lead.y).Mul(scene.Scaling(k, k)).Mul(scene.Translation(-r.X-own.x, -r.Y-own.y))), true
+	}
 	a := scene.Translation(to.X, to.Y).Mul(scene.Scaling(to.W/r.W, to.H/r.H)).Mul(scene.Translation(-r.X, -r.Y))
+	return e.followPosed(id, r, a), true
+}
+
+// followPosed returns a over the pose of id, a follower whose box is r.
+func (e *engine) followPosed(id nodeID, r Rect, a scene.Affine) scene.Affine {
 	if st := e.paintStyle(id); st.posed() {
 		if p, ok := e.poseOf(id, st, r, 0, 0); ok {
 			a = a.Mul(p)
 		}
 	}
-	return a, true
+	return a
 }
 
 // lifter is what the window's matches do while elements fly: paint them
