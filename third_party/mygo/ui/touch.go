@@ -566,6 +566,7 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 			e.wake()
 		} else {
 			f.flicks = flicks{}
+			f.panAround(was.target, PanEvent{End: true})
 		}
 		return true
 	}
@@ -637,8 +638,11 @@ func (f *fingers) cancel() {
 		f.giveUpSwipe()
 	}
 	f.releaseCaught(&was)
-	if was.panning && f.overOf(was.target) != nil {
-		f.startBounce(was.target, 0, 0)
+	if was.panning {
+		if f.overOf(was.target) != nil {
+			f.startBounce(was.target, 0, 0)
+		}
+		f.panAround(was.target, PanEvent{End: true})
 	}
 	if !was.waiting {
 		f.cancelPress()
@@ -939,6 +943,13 @@ func (f *fingers) pan(target nodeID, axes panAxes, x, y, dx, dy float32, momentu
 	if axes&panY == 0 {
 		dy = 0
 	}
+	if o := f.overOf(target); dy != 0 && (o == nil || o.raw[1] == 0) {
+		took := f.panAround(target, PanEvent{DY: dy, Momentum: momentum})
+		if dy -= took; took != 0 && dy == 0 && dx == 0 {
+			e.wake()
+			return true
+		}
+	}
 	moved := false
 	if dx != 0 && f.panAxis(target, 0, dx, momentum) {
 		moved = true
@@ -952,6 +963,29 @@ func (f *fingers) pan(target nodeID, axes panAxes, x, y, dx, dy float32, momentu
 		e.wake()
 	}
 	return moved
+}
+
+// panAround has what is around id, and id, take of ev first (OnPan), from
+// the innermost out, and returns how much they took.
+func (f *fingers) panAround(id nodeID, ev PanEvent) (took float32) {
+	e := f.e
+	if id == 0 || int(id) >= len(e.nodes) || e.n(id).flags&flagRemoved != 0 {
+		return 0
+	}
+	for ; id != 0; id = e.n(id).parent {
+		xe := e.ext[id]
+		if xe == nil || xe.onPan == nil || e.n(id).flags&flagDisabled != 0 {
+			continue
+		}
+		fn, t := xe.onPan, float32(0)
+		e.handle(func() { t = fn(ev) })
+		ev.DY -= t
+		took += t
+		if ev.DY == 0 && !ev.End {
+			break
+		}
+	}
+	return took
 }
 
 // panAxis moves id along an axis, 0 across and 1 down: what its

@@ -736,6 +736,15 @@ func anyNear(tt *ui.Tester, x0, y0, x1, y1 int, col mygostyle.Color, d int) bool
 	return false
 }
 
+// tabFilled says whether the chosen tab's fill (chosenFill), no theme
+// color, is at x, y.
+func tabFilled(tt *ui.Tester, p *pal, x, y int) bool {
+	if p.dark {
+		return near(tt, x, y, p.paper.Mix(p.ink, .14), 6)
+	}
+	return near(tt, x, y, p.card, 3) && !near(tt, x, y, p.accent, 30)
+}
+
 // TestBracketPick: The Machine marks what is chosen with a box of
 // brackets in its yellow, not with a fill: the chosen tab is paper inside
 // with yellow at its corner, the chosen mode and the exit's name stand in
@@ -754,7 +763,7 @@ func TestBracketPick(t *testing.T) {
 		}
 		// Inside the tab, before its word.
 		x, y := int(r.X)-8, int(r.Y+r.H/2)
-		if filled := near(tt, x, y, p.accent, 30); filled == brackets {
+		if filled := tabFilled(tt, p, x, y); filled == brackets {
 			t.Errorf("%s: inside the chosen tab is %v, filled %v", id, tt.Image().At(x, y), filled)
 		}
 		// The tab's top left corner, 16 before and 4 above its word.
@@ -814,7 +823,7 @@ func TestBlockHero(t *testing.T) {
 			t.Errorf("%s: the block runs on past the name to %d", id, x)
 		}
 		r, _ = tt.Find("总控")
-		if x, y := int(r.X)-8, int(r.Y+r.H/2); !near(tt, x, y, p.accent, 30) {
+		if x, y := int(r.X)-8, int(r.Y+r.H/2); !tabFilled(tt, p, x, y) {
 			t.Errorf("%s: the chosen tab is not filled: %v", id, tt.Image().At(x, y))
 		}
 		noUntracked(t, tt)

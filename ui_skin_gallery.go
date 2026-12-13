@@ -176,7 +176,7 @@ func (u *UI) skinGallerySection(p *pal, _ settings.Settings) {
 			ui.DynamicOn(func() int { return g.st.Get().rev }, func(int) {
 				installed := st.Installed()
 				if len(installed) == 0 {
-					ui.Text(i18n.T("还没有下载的皮肤。打开皮肤库挑一款，或从文件夹载入自己做的。", "No skins downloaded yet. Pick one from the gallery, or load your own from a folder.")).Style(style.FontSize(12), style.TextColor(p.mute))
+					ui.Text(i18n.T("还没有下载的皮肤。打开皮肤库挑一款，或从文件夹载入自己做的。", "No skins downloaded yet. Pick one from the gallery, or load your own from a folder.")).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 				}
 				for _, pk := range installed {
 					u.installedSkinRow(p, st, pk)
@@ -242,40 +242,40 @@ func (u *UI) installedSkinRow(p *pal, st *skingallery.Store, pk skingallery.Pack
 		return r
 	}
 	ui.Row().Key("installed-"+pk.ID).Style(style.Gap(8), style.Padding(6, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		ui.Box().Style(style.Width(12), style.Height(12), style.Radius(6), style.Background(packAccent(p, pk.Accent)), style.NoShrink(true))
-		ui.Text(pk.Name(i18n.Lang())).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
-		ui.Text("v"+pk.Version).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true))
+		ui.Box().Style(style.Width(12), style.Height(12), style.Radius(radiusPill), style.Background(packAccent(p, pk.Accent)), style.NoShrink(true))
+		ui.Text(pk.Name(i18n.Lang())).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+		ui.Text("v"+pk.Version).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.NoWrap(true))
 		if pk.Dev {
 			tag(p, i18n.T("开发中", "In development"), p.ink2)
 		}
 		ui.DynamicOn(state, func(r skinRowState) {
 			if r.devErr != "" {
-				ui.Text(r.devErr).Style(style.FontSize(11), style.TextColor(p.signal), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(r.devErr)
+				ui.Text(r.devErr).Style(style.FontSize(textLabel), style.TextColor(p.signal), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(r.devErr)
 			}
 			if r.confirm && !pk.Dev {
 				msg := removeText(st, pk.ID, pk.Name(i18n.Lang()), pk.Version)
-				ui.Text(msg).Style(style.FontSize(12), style.TextColor(p.signal), style.MaxLines(1), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Tooltip(msg)
+				ui.Text(msg).Style(style.FontSize(textMeta), style.TextColor(p.signal), style.MaxLines(1), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Tooltip(msg)
 			} else {
 				ui.Box().Style(style.Grow(1))
 			}
 			switch r.busy {
 			case "install":
-				ui.Text(i18n.T("正在更新…", "Updating…")).Style(style.FontSize(12), style.TextColor(p.mute))
+				ui.Text(i18n.T("正在更新…", "Updating…")).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 				return
 			case "remove":
-				ui.Text(i18n.T("正在删除…", "Removing…")).Style(style.FontSize(12), style.TextColor(p.mute))
+				ui.Text(i18n.T("正在删除…", "Removing…")).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 				return
 			}
 			if e, ok := galleryUpdateOf(st, g.st.Peek().idx, pk.ID); ok {
 				if err := st.Installable(e); err != nil {
-					ui.Textf(i18n.T("%s 需要 Bowel %s", "%s needs Bowel %s"), e.Version, e.MinApp).Style(style.FontSize(11), style.TextColor(p.mute))
+					ui.Textf(i18n.T("%s 需要 Bowel %s", "%s needs Bowel %s"), e.Version, e.MinApp).Style(style.FontSize(textLabel), style.TextColor(p.mute))
 				} else {
 					btn(p, fmt.Sprintf(i18n.T("更新到 %s", "Update to %s"), e.Version)).Key("update-" + pk.ID).OnClick(func() { u.installSkin(st, e, false) })
 				}
 			}
 			switch {
 			case r.on:
-				ui.Text(i18n.T("使用中", "In use")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink2))
+				ui.Text(i18n.T("使用中", "In use")).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink2))
 			case skinUsable(pk.ID):
 				id := pk.ID
 				btn(p, i18n.T("使用", "Use")).Key("use-" + id).OnClick(func() { u.setOpt(func(s *settings.Settings) { skinPick(s, id) }) })
@@ -497,13 +497,13 @@ func (u *UI) skinGalleryDialog(p *pal, st *skingallery.Store) {
 		ui.Column().Style(style.Gap(10), style.Width(func() float32 { return min(dialogW(660)(), win().Width-90) }),
 			style.MaxHeight(func() float32 { return win().Height - 90 })).Children(func() {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-				ui.Text(i18n.T("皮肤库", "Skin gallery")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+				dialogTitle(p, i18n.T("皮肤库", "Skin gallery"))
 				ui.Box().Style(style.Grow(1))
 				ui.Show(func() bool { return !g.st.Get().loading }, func() {
 					btn(p, i18n.T("刷新", "Refresh")).Key("gallery-refresh").OnClick(func() { u.fetchSkinIndex(st) })
 				})
 			})
-			ui.Text(i18n.T("来自 bowel.dev/skins 的皮肤，都只是数据，不运行代码。下载前会核对皮肤库的签名和每个文件的哈希。", "Skins from bowel.dev/skins: data only, no code runs. The gallery's signature and each file's hash are checked before a download is used.")).Style(style.FontSize(12), style.TextColor(p.mute))
+			ui.Text(i18n.T("来自 bowel.dev/skins 的皮肤，都只是数据，不运行代码。下载前会核对皮肤库的签名和每个文件的哈希。", "Skins from bowel.dev/skins: data only, no code runs. The gallery's signature and each file's hash are checked before a download is used.")).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 			ui.DynamicOn(func() galleryView {
 				s := g.st.Get()
 				return galleryView{loading: s.loading, err: s.err, focus: s.focus, idx: s.idx,
@@ -511,13 +511,13 @@ func (u *UI) skinGalleryDialog(p *pal, st *skingallery.Store) {
 			}, func(v galleryView) {
 				switch {
 				case v.loading:
-					ui.Text(i18n.T("正在读取皮肤库…", "Reading the gallery…")).Style(style.FontSize(13), style.TextColor(p.ink2), style.Padding(20, 0))
+					ui.Text(i18n.T("正在读取皮肤库…", "Reading the gallery…")).Style(style.FontSize(textBody), style.TextColor(p.ink2), style.Padding(20, 0))
 				case v.err != "":
-					ui.Textf(i18n.T("读不到皮肤库：%s", "Couldn't read the gallery: %s"), v.err).Style(style.FontSize(13), style.TextColor(p.signal), style.Padding(20, 0))
+					ui.Textf(i18n.T("读不到皮肤库：%s", "Couldn't read the gallery: %s"), v.err).Style(style.FontSize(textBody), style.TextColor(p.signal), style.Padding(20, 0))
 				case v.alone:
 					u.skinLinkFocus(p, st, v.idx, v.focus) // ui_skin_link.go
 				case v.idx != nil && len(v.idx.Packs) == 0:
-					ui.Text(i18n.T("皮肤库里还没有皮肤。", "The gallery has no skins yet.")).Style(style.FontSize(13), style.TextColor(p.ink2), style.Padding(20, 0))
+					ui.Text(i18n.T("皮肤库里还没有皮肤。", "The gallery has no skins yet.")).Style(style.FontSize(textBody), style.TextColor(p.ink2), style.Padding(20, 0))
 				case v.idx != nil:
 					ui.ScrollView().Key("skin-gallery-list").Style(style.MaxHeight(470), style.Shrink(1), style.MinHeight(0)).Children(func() {
 						ui.Row().Style(style.Wrap(true), style.Gap(12), style.Align(style.Start)).Children(func() {
@@ -528,8 +528,8 @@ func (u *UI) skinGalleryDialog(p *pal, st *skingallery.Store) {
 					})
 				}
 			})
-			ui.Row().Style(style.Justify(style.End)).Children(func() {
-				btn(p, i18n.T("关闭", "Close")).Key("gallery-close").OnClick(func() { g.open.Set(false) })
+			dialogFoot(func() {
+				button(p, i18n.T("关闭", "Close"), ctlPlain, ctlM).Key("gallery-close").OnClick(func() { g.open.Set(false) })
 			})
 		})
 	})
@@ -583,30 +583,30 @@ type cardState struct {
 func (u *UI) galleryCard(p *pal, st *skingallery.Store, e skingallery.Entry, focus string) {
 	g := &skinGal
 	lang := i18n.Lang()
-	ui.Column().Key("gallery-"+e.ID).Style(style.Width(200), style.Gap(6), style.Padding(6), style.Radius(p.r(10)), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
+	ui.Column().Key("gallery-"+e.ID).Style(style.Width(200), style.Gap(6), style.Padding(6), style.Radius(p.r(radiusCard)), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 		img := u.previewOf(st, e, p.dark)
-		ui.Box().Style(style.Height(118), style.Radius(p.r(7)), style.Overflow(style.Clip), style.Background(packAccent(p, e.Accent).Alpha(.18)), style.BorderWidth(1), style.BorderColor(p.hair2)).Children(func() {
+		ui.Box().Style(style.Height(118), style.Radius(p.r(ctlR)), style.Overflow(style.Clip), style.Background(packAccent(p, e.Accent).Alpha(.18)), style.BorderWidth(1), style.BorderColor(p.hair2)).Children(func() {
 			ui.Show(func() bool { return img() != nil }, func() {
 				ui.Image(img).Fit(ui.Cover).Style(style.Width(186), style.Height(118))
 			}, func() {
 				ui.Column().Style(style.Padding(12), style.Gap(6)).Children(func() {
-					ui.Box().Style(style.Width(36), style.Height(9), style.Radius(4), style.Background(packAccent(p, e.Accent)))
-					ui.Text(e.Name(lang)).Style(style.FontSize(20), style.FontWeight(700), style.TextColor(p.ink2), style.NoWrap(true))
+					ui.Box().Style(style.Width(36), style.Height(9), style.Radius(radiusTag), style.Background(packAccent(p, e.Accent)))
+					ui.Text(e.Name(lang)).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
 				})
 			})
 		})
 		ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
-			ui.Text(e.Name(lang)).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
-			ui.Text("v"+e.Version).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true))
+			ui.Text(e.Name(lang)).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
+			ui.Text("v"+e.Version).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.NoWrap(true))
 			if e.Dark && !e.Light {
-				ui.Text(i18n.T("深色", "Dark")).Style(style.FontSize(10.5), style.TextColor(p.mute))
+				ui.Text(i18n.T("深色", "Dark")).Style(style.FontSize(textLabel), style.TextColor(p.mute))
 			}
 		})
 		if n := e.Note(lang); n != "" {
-			ui.Text(n).Style(style.FontSize(11.5), style.TextColor(p.ink2), style.MaxLines(2), style.Ellipsis("…")).Tooltip(n)
+			ui.Text(n).Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.MaxLines(2), style.Ellipsis("…")).Tooltip(n)
 		}
 		if len(e.Tags) > 0 {
-			ui.Text(strings.Join(e.Tags, " · ")).Style(style.FontSize(10.5), style.TextColor(p.mute), style.MaxLines(1))
+			ui.Text(strings.Join(e.Tags, " · ")).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.MaxLines(1))
 		}
 		ui.DynamicOn(func() cardState {
 			s := g.st.Get()
@@ -614,7 +614,7 @@ func (u *UI) galleryCard(p *pal, st *skingallery.Store, e skingallery.Entry, foc
 			return cardState{busy: s.busy[e.ID], has: has, dev: pk.Dev, version: pk.Version, confirm: s.confirm, on: u.shownSettings().Skin == e.ID}
 		}, func(k cardState) {
 			if k.has && !k.dev && k.confirm == e.ID {
-				ui.Text(removeText(st, e.ID, e.Name(lang), k.version)).Style(style.FontSize(11.5), style.TextColor(p.signal), style.MaxLines(3))
+				ui.Text(removeText(st, e.ID, e.Name(lang), k.version)).Style(style.FontSize(textMeta), style.TextColor(p.signal), style.MaxLines(3))
 			}
 			if focus == e.ID {
 				return // skinLinkFocus has its buttons
@@ -622,20 +622,20 @@ func (u *UI) galleryCard(p *pal, st *skingallery.Store, e skingallery.Entry, foc
 			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Margin(2, 0, 0, 0)).Children(func() {
 				switch {
 				case k.busy == "install":
-					ui.Text(i18n.T("正在下载…", "Downloading…")).Style(style.FontSize(12), style.TextColor(p.mute))
+					ui.Text(i18n.T("正在下载…", "Downloading…")).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 					return
 				case k.busy == "remove":
-					ui.Text(i18n.T("正在删除…", "Removing…")).Style(style.FontSize(12), style.TextColor(p.mute))
+					ui.Text(i18n.T("正在删除…", "Removing…")).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 					return
 				case st.IsBuiltin(e.ID) && !k.has && !st.BuiltinUpdate(e):
-					ui.Text(i18n.T("内置", "Built in")).Style(style.FontSize(12), style.TextColor(p.mute))
+					ui.Text(i18n.T("内置", "Built in")).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 					return
 				}
 				switch {
 				case k.has && skingallery.Compare(e.Version, k.version) <= 0:
-					ui.Text(i18n.T("已下载", "Downloaded")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink2))
+					ui.Text(i18n.T("已下载", "Downloaded")).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink2))
 				case st.Installable(e) != nil:
-					ui.Textf(i18n.T("需要 Bowel %s", "Needs Bowel %s"), e.MinApp).Style(style.FontSize(12), style.TextColor(p.mute)).
+					ui.Textf(i18n.T("需要 Bowel %s", "Needs Bowel %s"), e.MinApp).Style(style.FontSize(textMeta), style.TextColor(p.mute)).
 						Tooltip(i18n.T("这款皮肤要更新版本的 Bowel 才能正确显示", "This skin needs a newer Bowel to draw right"))
 				case k.has:
 					btn(p, fmt.Sprintf(i18n.T("更新到 %s", "Update to %s"), e.Version)).Key("gallery-update-" + e.ID).OnClick(func() { u.installSkin(st, e, false) })
@@ -645,7 +645,7 @@ func (u *UI) galleryCard(p *pal, st *skingallery.Store, e skingallery.Entry, foc
 				ui.Box().Style(style.Grow(1))
 				if k.has && !k.dev {
 					if k.on {
-						ui.Text(i18n.T("使用中", "In use")).Style(style.FontSize(11), style.TextColor(p.mute))
+						ui.Text(i18n.T("使用中", "In use")).Style(style.FontSize(textLabel), style.TextColor(p.mute))
 					}
 					u.removeButtons(p, st, e.ID, "gallery-remove-"+e.ID)
 				}

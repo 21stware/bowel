@@ -140,10 +140,6 @@ func TestRoutesPickAppNone(t *testing.T) {
 	noUntracked(t, tt)
 }
 
-// webKitPath is where the core says the WebKit networking process is, on
-// macOS 27.2: under the system's cryptex, outside every app's bundle.
-const webKitPath = "/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc/Contents/MacOS/com.apple.WebKit.Networking"
-
 // TestRoutesAppNoteSafari: a rule for Safari says, before it is added, that
 // it leaves Safari's pages out, and offers the WebKit process, which says
 // what else it takes.

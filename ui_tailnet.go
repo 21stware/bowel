@@ -151,7 +151,7 @@ func (u *UI) tailnetSection(p *pal, _ settings.Settings) {
 
 // tailnetHead is a heading inside the page.
 func tailnetHead(p *pal, s string) {
-	p.word(s).Style(style.FontSize(13), style.FontWeight(500), style.TextColor(p.mute), style.Padding(20, 0, 6, 0))
+	p.word(s).Style(style.FontSize(textBody), style.FontWeight(500), style.TextColor(p.mute), style.Padding(20, 0, 6, 0))
 }
 
 // tailnetLoginBlock is 登录: the link to open when the node waits for one,
@@ -171,18 +171,18 @@ func (u *UI) tailnetLoginBlock(p *pal) {
 	ui.Column().Key("tn-login").Style(style.Gap(8), style.Padding(0, 0, 10, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.DynamicOn(now, func(k at) {
 			st := k.st
-			ui.Text(tailnetStateWord(st, k.up)).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink))
+			ui.Text(tailnetStateWord(st, k.up)).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink))
 			link := st.State == "login" && st.LoginURL != ""
 			if link {
 				note := i18n.T("在浏览器里打开下面的链接，批准这台设备加入 tailnet。", "Open this link in a browser and approve this device on the tailnet.")
 				if k.own {
 					note = i18n.T("在浏览器里打开下面的链接，按页面上说的在控制服务器上注册这台设备。", "Open this link in a browser and register this device on the control server as the page says.")
 				}
-				ui.Text(note).Style(style.FontSize(13), style.TextColor(p.mute))
-				ui.Text(st.LoginURL).Style(style.FontSize(13), style.TextColor(p.ink2), style.Font("SF Mono, Menlo"), style.MaxLines(3), style.Ellipsis("…"))
+				ui.Text(note).Style(style.FontSize(textBody), style.TextColor(p.mute))
+				ui.Text(st.LoginURL).Style(style.FontSize(textBody), style.TextColor(p.ink2), style.Font("SF Mono, Menlo"), style.MaxLines(3), style.Ellipsis("…"))
 			}
 			if st.State == "error" && st.Error != "" {
-				ui.Text(st.Error).Style(style.FontSize(13), style.TextColor(p.signal), style.MaxLines(4), style.Ellipsis("…"))
+				ui.Text(st.Error).Style(style.FontSize(textBody), style.TextColor(p.signal), style.MaxLines(4), style.Ellipsis("…"))
 			}
 			ui.Row().Style(style.Wrap(true), style.Gap(8)).Children(func() {
 				switch {
@@ -236,16 +236,16 @@ func (u *UI) tailnetLogBlock(p *pal) {
 	ui.DynamicOn(func() at { return at{u.set.outside.Get(), tn.logOpen.Get()} }, func(k at) {
 		lines := tnet.Lines()
 		if len(lines) == 0 {
-			ui.Text(i18n.T("内核还没有说起 Tailscale 节点", "The core has said nothing of the node yet")).Style(style.FontSize(13), style.TextColor(p.mute))
+			ui.Text(i18n.T("内核还没有说起 Tailscale 节点", "The core has said nothing of the node yet")).Style(style.FontSize(textBody), style.TextColor(p.mute))
 			return
 		}
 		shown := lines
 		if !k.open && len(shown) > 8 {
 			shown = shown[len(shown)-8:]
 		}
-		ui.Column().Key("tn-log").Style(style.Gap(4), style.Padding(10, 12), style.Radius(p.r(10)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
+		cardFrame(ui.Column().Key("tn-log"), p).Style(style.Gap(4), style.Padding(10, 12)).Children(func() {
 			for i, l := range shown {
-				ui.Text(tailnetLogText(l)).Key(i).Style(style.FontSize(11.5), style.TextColor(p.ink2), style.Font("SF Mono, Menlo"), style.MaxLines(4), style.Ellipsis("…"))
+				ui.Text(tailnetLogText(l)).Key(i).Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.Font("SF Mono, Menlo"), style.MaxLines(4), style.Ellipsis("…"))
 			}
 		})
 		ui.Row().Style(style.Wrap(true), style.Gap(8), style.Padding(8, 0, 0, 0)).Children(func() {

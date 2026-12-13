@@ -46,6 +46,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | internal/mobile/{refresh,surface,backend,glue_ios}.go, ios/MyGo.h, ios/Sources/MyGoHost/SurfaceWindow.swift (+refresh_test.go) | Bowel 新增 | iOS 连续出帧时显示时钟不再每帧停一次，刷新时直接问 Go 要不要画；120 Hz 屏幕最低要 80 Hz，原来允许降到 30 Hz | beta.11 未包含，待提上游 |
 | ui/{router,router_slide,router_swipe,touch}.go (+router_transition_test.go, touch_test.go) | Bowel 新增 | 页面切换的层级：前面一页站在一张通到屏幕上下边缘的底板上（带阴影和一条细边），下面一页压暗并少移动；0.x 有压暗，1.0 丢了，而且只在安全区里滑。iOS 可以从页面任意位置右滑返回，松手后按手指的速度接着走，曲线也换成接近 UIKit 的 | beta.11 未包含，待提上游 |
 | ui/{touch,touch_cupertino,touch_spline}.go (+touch_cupertino_test.go, touch_cancel_test.go, testdata/uiscrollview) | Bowel 新增 | iOS 滚动按 UIScrollView 的实测来：起步距离、抛出速度、连续轻扫加速、停止和回弹，测试逐帧对照系统录制。另修一处 Bowel 发现的问题：手指落下不再算鼠标悬停，以前碰到的行会立刻变亮并一直亮到滚动结束 | beta.11 未包含，待提上游 |
+| ui/{hooks,node,touch}.go, docs/ui/input.md (+touch_pan_test.go) | Bowel 新增 | `Element.OnPan`：手指或惯性滑动滚动容器之前，外层先拿走一部分距离，剩下的再给容器。路由组的标题靠它先收起，收完列表接着手指走 | beta.12 未包含，待提上游 |
 
 ## 还没搬过来的补丁
 

@@ -251,7 +251,7 @@ func (u *UI) toolsSection(p *pal) {
 	toggle := func() { ts.list.Set(!ts.list.Peek()) }
 	secHead(p, i18n.T("开发工具", "Developer tools"), line, col, toggle, func() {
 		ui.Show(func() bool { return u.pending("tools-detect") }, func() {
-			shimmer(ui.Text(i18n.T("正在检测…", "Detecting…")).Style(style.FontSize(11.5), style.FontWeight(600), style.NoWrap(true)), true, p)
+			shimmer(ui.Text(i18n.T("正在检测…", "Detecting…")).Style(style.FontSize(textMeta), style.FontWeight(600), style.NoWrap(true)), true, p)
 		}, func() {
 			secLink(p, i18n.T("重新检测", "Detect again")).Key("tools-detect").OnClick(func() { u.redetectTools() })
 		})
@@ -273,10 +273,10 @@ func (u *UI) toolsSection(p *pal) {
 			ui.Show(func() bool { return len(absent()) > 0 }, func() {
 				ui.Text(func() string {
 					return i18n.T("没装的：", "Not installed: ") + strings.Join(absent(), " · ") + "　·　"
-				}).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
+				}).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true))
 			})
-			ui.Text(i18n.T("在终端里撤销全部：", "To undo all in a terminal: ")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true))
-			ui.Text("bowel devtools off").Style(style.Font(actMono), style.FontSize(11.5), style.TextColor(p.ink2), style.NoWrap(true)).Selectable()
+			ui.Text(i18n.T("在终端里撤销全部：", "To undo all in a terminal: ")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true))
+			ui.Text("bowel devtools off").Style(style.Font(actMono), style.FontSize(textMeta), style.TextColor(p.ink2), style.NoWrap(true)).Selectable()
 		})
 	})
 }
@@ -322,7 +322,7 @@ func secHead[L string | func() string, C style.ColorValue](p *pal, title string,
 	b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Gap(10), style.Margin(22, 0, 8, 0), style.Align(style.Center), style.Justify(style.Start), style.Cursor(style.CursorPointer)).Role(ui.RoleGroup).OnClick(toggle)
 	return b.Children(func() {
 		kicker(p, title).Style(style.NoWrap(true))
-		ui.Text(line).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(col), style.Grow(1), style.Basis(0), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
+		ui.Text(line).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(col), style.Grow(1), style.Basis(0), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
 		ui.Row().Style(style.Gap(12), style.Align(style.Center), style.NoShrink(true)).Children(controls)
 	})
 }
@@ -337,13 +337,13 @@ func secLink[L string | func() string](p *pal, label L) ui.Element {
 		} else {
 			w = p.word(any(label).(string))
 		}
-		w.Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.ink), style.GroupHover(style.TextColor(p.ink2)), style.NoWrap(true))
+		w.Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 	})
 }
 
 // rowsCard is the card that a section's rows sit in.
 func rowsCard(p *pal, rows func()) ui.Element {
-	return ui.Column().Style(style.Radius(p.r(11)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.Overflow(style.Clip)).Children(rows)
+	return cardFrame(ui.Column(), p).Style(style.Overflow(style.Clip)).Children(rows)
 }
 
 // gridRow is one row on the shared columns: name and what it is, state,
@@ -363,9 +363,9 @@ func gridRow[F bool | func() bool](p *pal, first F, name, sub string, state func
 	return r.Children(func() {
 		ui.Row().Style(style.Gap(colGap), style.Align(style.Center), style.MinHeight(26)).Children(func() {
 			ui.Row().Style(style.Gap(7), style.Align(style.Baseline), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				disp(ui.Text(name), p).Style(style.FontSize(13), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
+				disp(ui.Text(name), p).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 				if sub != "" {
-					ui.Text(sub).Style(style.FontSize(11.5), style.TextColor(p.mute), style.SingleLine(true), style.MinWidth(0), style.Shrink(1))
+					ui.Text(sub).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.SingleLine(true), style.MinWidth(0), style.Shrink(1))
 				}
 			})
 			ui.Column().Style(style.Width(colState), style.NoShrink(true)).Children(state)
@@ -394,7 +394,6 @@ func tbIn(p *pal, label string, primary, warn bool) ui.Element {
 	if warn {
 		black := style.RGB(0, 0, 0)
 		b.Style(style.Background(p.warn), style.BorderWidth(1), style.BorderColor(p.warn),
-			style.Hover(style.Background(p.warn.Mix(black, .08)), style.BorderColor(p.warn.Mix(black, .08))),
 			style.Pressed(style.Background(p.warn.Mix(black, .15)), style.BorderColor(p.warn.Mix(black, .15))))
 		col = fixedColor(style.RGB(255, 255, 255))
 	}
@@ -443,7 +442,7 @@ func (u *UI) toolRow(p *pal, ts *toolsUI, t devtools.Tool, first func() bool) {
 	running := func() bool { r, _, _ := ts.checks.get(t.ID); return r }
 	ui.Column().Key(t.ID).Children(func() {
 		gridRow(p, first, toolName(t.ID), toolSubOf(t), func() {
-			ui.Text(toolStateWord(t.State)).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.toolStateColor(t.State)), style.MaxLines(2))
+			ui.Text(toolStateWord(t.State)).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.toolStateColor(t.State)), style.MaxLines(2))
 		}, func() {
 			u.toolActions(p, ts, t, running)
 		}, func() {
@@ -461,7 +460,7 @@ func (u *UI) toolRow(p *pal, ts *toolsUI, t devtools.Tool, first func() bool) {
 			}
 			text := func() string { s, _ := why(); return s }
 			ui.Show(func() bool { return text() != "" }, func() {
-				ui.Text(text).Style(style.FontSize(11.5), style.TextColor(func() style.Color { _, col := why(); return col }), style.Margin(2, 0, 0, 0), style.MaxLines(2), style.Ellipsis("…")).Tooltip(text)
+				ui.Text(text).Style(style.FontSize(textMeta), style.TextColor(func() style.Color { _, col := why(); return col }), style.Margin(2, 0, 0, 0), style.MaxLines(2), style.Ellipsis("…")).Tooltip(text)
 			})
 		}, nil)
 	})
@@ -545,10 +544,10 @@ func (u *UI) toolActions(p *pal, ts *toolsUI, t devtools.Tool, testing func() bo
 			if t.Restart {
 				word = i18n.T("正在重启 Colima…", "Restarting Colima…")
 			}
-			shimmer(ui.Text(word).Style(style.FontSize(12), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
+			shimmer(ui.Text(word).Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
 			return
 		case "testing":
-			shimmer(ui.Text(i18n.T("正在测试…", "Testing…")).Style(style.FontSize(12), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
+			shimmer(ui.Text(i18n.T("正在测试…", "Testing…")).Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
 			return
 		}
 		if t.ID == devtools.Shell {
@@ -582,9 +581,9 @@ func (u *UI) toolActions(p *pal, ts *toolsUI, t devtools.Tool, testing func() bo
 		}
 		switch t.Source {
 		case devtools.SourceOwn:
-			ui.Text(i18n.T("你自己配的", "Your own setting")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
+			ui.Text(i18n.T("你自己配的", "Your own setting")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true))
 		case devtools.SourceFollow:
-			ui.Text(i18n.T("跟随终端", "Follows the terminal")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
+			ui.Text(i18n.T("跟随终端", "Follows the terminal")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true))
 		}
 	})
 }
@@ -645,34 +644,34 @@ func (u *UI) toolPreviewDialog(p *pal, ts *toolsUI) {
 		pv := ts.preview.Peek()
 		t := pv.tool
 		closeIt := func() { ts.open.Set(false) }
-		ui.Column().Style(style.Gap(10), style.Width(dialogW(520))).Children(func() {
-			disp(ui.Textf(i18n.T("%s：写入前看一下", "%s: look before it's written"), toolName(t.ID)), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+		dialogBox(panel, p, 520, func() {
+			dialogTitle(p, fmt.Sprintf(i18n.T("%s：写入前看一下", "%s: look before it's written"), toolName(t.ID)))
 			switch {
 			case pv.err != "":
-				ui.Text(pv.err).Style(style.FontSize(12.5), style.TextColor(p.warn))
+				ui.Text(pv.err).Style(style.FontSize(textBody), style.TextColor(p.warn))
 			case len(pv.change.Files) == 0:
-				ui.Text(i18n.T("文件里已经是这样了，不用改。", "The file already says this; there's nothing to change.")).Style(style.FontSize(12.5), style.TextColor(p.ink2))
+				ui.Text(i18n.T("文件里已经是这样了，不用改。", "The file already says this; there's nothing to change.")).Style(style.FontSize(textBody), style.TextColor(p.ink2))
 			}
 			ui.ScrollView().Key("diffs").Style(style.MaxHeight(340)).Children(func() {
 				for _, f := range pv.change.Files {
 					ui.Column().Key(f.File).Style(style.Gap(6), style.Margin(0, 0, 8, 0)).Children(func() {
 						ui.Row().Style(style.Gap(4), style.Align(style.Baseline)).Children(func() {
-							ui.Text(i18n.T("会改 ", "Changes ")).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.NoWrap(true))
-							ui.Text(f.File).Style(style.Font(actMono), style.FontSize(12), style.TextColor(p.ink), style.NoWrap(true))
+							ui.Text(i18n.T("会改 ", "Changes ")).Style(style.FontSize(textBody), style.TextColor(p.ink2), style.NoWrap(true))
+							ui.Text(f.File).Style(style.Font(actMono), style.FontSize(textMeta), style.TextColor(p.ink), style.NoWrap(true))
 						})
 						diffBox(p, f.Diff(diffContext))
 					})
 				}
 			})
 			if t.Restart && len(pv.change.Files) > 0 {
-				ui.Text(i18n.T("Colima 会重启，正在运行的容器会停下。", "Colima will restart, and the running containers will stop.")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.warn))
+				ui.Text(i18n.T("Colima 会重启，正在运行的容器会停下。", "Colima will restart, and the running containers will stop.")).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.warn))
 			}
-			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0), style.Justify(style.End)).Children(func() {
+			dialogFoot(func() {
 				if pv.err != "" || len(pv.change.Files) == 0 {
-					btn(p, i18n.T("关闭", "Close")).Key("close").OnClick(closeIt)
+					button(p, i18n.T("关闭", "Close"), ctlPlain, ctlM).Key("close").OnClick(closeIt)
 					return
 				}
-				btn(p, i18n.T("取消", "Cancel")).Key("cancel").OnClick(closeIt)
+				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("cancel").OnClick(closeIt)
 				ok := i18n.T("写入", "Write")
 				if t.Restart {
 					ok = i18n.T("写入并重启 Colima", "Write and restart Colima")
@@ -691,7 +690,7 @@ func (u *UI) toolPreviewDialog(p *pal, ts *toolsUI) {
 // green, a … where unchanged lines are left out.
 func diffBox(p *pal, lines []devtools.DiffLine) {
 	// A line is never broken: long ones scroll sideways, as in a terminal.
-	ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Padding(8, 0), style.Radius(p.r(8)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
+	ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Padding(8, 0), style.Radius(p.r(radiusBox)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 		ui.Column().Style(style.MinWidth(0)).Children(func() { diffLinesOf(p, lines) })
 	})
 }
@@ -711,7 +710,7 @@ func diffLinesOf(p *pal, lines []devtools.DiffLine) {
 			text, col = "…", p.mute
 		}
 		row.Children(func() {
-			ui.Text(text).Style(style.Font(actMono), style.FontSize(11.5), style.LineHeight(1.65), style.TextColor(col), style.NoWrap(true)).Selectable()
+			ui.Text(text).Style(style.Font(actMono), style.FontSize(textMeta), style.LineHeight(leadCode), style.TextColor(col), style.NoWrap(true)).Selectable()
 		})
 	}
 }
@@ -740,21 +739,26 @@ func (u *UI) quitDialog(p *pal) {
 			}
 		}
 		closeIt := func() { u.quitOpen.Set(false) }
-		ui.Column().Style(style.Gap(10), style.Width(dialogW(420))).Children(func() {
-			disp(ui.Textf(i18n.T("退出后，%d 个工具会连不上", "After quitting, %d tools won't connect"), len(risk)), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+		dialogBox(panel, p, 420, func() {
+			dialogTitle(p, fmt.Sprintf(i18n.T("退出后，%d 个工具会连不上", "After quitting, %d tools won't connect"), len(risk)))
 			for _, t := range risk {
 				say := toolQuitSay(t.ID)
 				if t.Restart {
 					say += i18n.T("。撤销要重启 Colima，不在退出时处理", ". Undoing restarts Colima, so it isn't done on the way out")
 				}
 				ui.Column().Key(t.ID).Style(style.Gap(1)).Children(func() {
-					ui.Text(toolName(t.ID)).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
-					ui.Text(say).Style(style.FontSize(12.5), style.TextColor(p.mute))
+					ui.Text(toolName(t.ID)).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
+					ui.Text(say).Style(style.FontSize(textBody), style.TextColor(p.mute))
 				})
 			}
-			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
+			dialogFoot(func() {
+				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("cancel").OnClick(closeIt)
+				quit := button(p, i18n.T("仍然退出", "Quit anyway"), ctlPlain, ctlM).Key("quit").OnClick(func() { closeIt(); mygo.App.Quit() })
+				if len(can) == 0 {
+					quit.AutoFocus()
+				}
 				if len(can) > 0 {
-					pill(p, fmt.Sprintf(i18n.T("撤销 %d 项后退出", "Undo %d and quit"), len(can)), true).Key("undo-quit").OnClick(func() {
+					pill(p, fmt.Sprintf(i18n.T("撤销 %d 项后退出", "Undo %d and quit"), len(can)), true).Key("undo-quit").AutoFocus().OnClick(func() {
 						closeIt()
 						u.do(func() error {
 							defer mygo.App.Quit()
@@ -767,8 +771,6 @@ func (u *UI) quitDialog(p *pal) {
 						})
 					})
 				}
-				btn(p, i18n.T("仍然退出", "Quit anyway")).Key("quit").OnClick(func() { closeIt(); mygo.App.Quit() })
-				btn(p, i18n.T("取消", "Cancel")).Key("cancel").OnClick(closeIt)
 			})
 		})
 	})

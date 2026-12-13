@@ -34,8 +34,15 @@ func inGroup(tt *ui.Tester, text string) (ui.Rect, bool) {
 			end = min(end, a.Bounds.X)
 		}
 	}
+	// The head says the node the group leaves by: the nodes are under it.
+	top := float32(0)
 	for _, a := range tt.AccessAll() {
-		if a.Bounds.X >= routeListW && a.Bounds.X < end && a.Bounds.W > 0 &&
+		if a.Role == ui.RoleButton && a.Name == "出口" {
+			top = a.Bounds.Y
+		}
+	}
+	for _, a := range tt.AccessAll() {
+		if a.Bounds.Y >= top && a.Bounds.X >= routeListW && a.Bounds.X < end && a.Bounds.W > 0 &&
 			(a.Name == text || strings.HasPrefix(a.Name, text+" ")) {
 			return a.Bounds, true
 		}
@@ -102,7 +109,7 @@ func TestRoutesTab(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Advance(time.Second)
-		for _, want := range []string{"当前分组的代理策略", "Claude", "OpenAI", "＋ 新建路由组", "＋ 新建服务", "更多"} {
+		for _, want := range []string{"出口", "Claude", "OpenAI", "＋ 新建路由组", "＋ 新建服务", "更多"} {
 			if !hasTextPart(tt, want) {
 				t.Errorf("tab lacks %q: %q", want, tt.Texts())
 			}
@@ -140,7 +147,7 @@ func TestRoutesRejectGroup(t *testing.T) {
 			t.Errorf("group has %q: %q", not, tt.Texts())
 		}
 	}
-	if err := tt.Click("当前分组的代理策略"); err != nil {
+	if err := tt.Click("出口"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -409,9 +416,7 @@ func TestStrategyPicker(t *testing.T) {
 		t.Errorf("auto: ＋ 筛选 %q", m)
 	}
 	shot(t, tt, "routes-auto")
-	if err := tt.Click("顺序选择"); err != nil {
-		t.Fatal(err)
-	}
+	pickPolicy(t, tt, "顺序选择")
 	tt.Advance(100 * time.Millisecond)
 	if !hasTextPart(tt, "备用顺序 · 1") || !hasTextPart(tt, "点击加入") {
 		t.Errorf("order: %q", tt.Texts())
@@ -434,9 +439,7 @@ func TestStrategyPicker(t *testing.T) {
 	shot(t, tt, "routes-order")
 	tt.Wheel(ui.Point{X: 600, Y: 500}, 0, -100, false, 0)
 	tt.Advance(time.Second) // a notch glides for 150 ms
-	if err := tt.Click("选定节点"); err != nil {
-		t.Fatal(err)
-	}
+	pickPolicy(t, tt, "选定节点")
 	tt.Advance(100 * time.Millisecond)
 	shot(t, tt, "routes-fixed")
 	if q := u.policy("ai"); q.Mode != routes.ModeFixed || len(q.Order) != 2 {
@@ -488,7 +491,7 @@ func TestStrategyRegionStripWidth(t *testing.T) {
 		u.changePolicy("ai", func(q *routes.Policy) { q.Mode = mode })
 		tt := ui.NewTester(u.view, 1060, 760)
 		tt.Advance(time.Second)
-		if err := tt.Click("当前分组的代理策略"); err != nil {
+		if err := tt.Click("出口"); err != nil {
 			t.Fatal(err)
 		}
 		tt.Advance(200 * time.Millisecond)
@@ -711,11 +714,19 @@ func TestDefaultExitChoice(t *testing.T) {
 				t.Errorf("direct=%v lacks %q: %q", direct, want, tt.Texts())
 			}
 		}
-		for _, b := range []string{"自动最快", "直接连接"} {
-			if _, ok := tt.AccessByRole(ui.RoleButton, b); !ok {
-				t.Errorf("direct=%v: no %q to choose", direct, b)
+		now := map[bool]string{false: "自动最快", true: "直接连接"}[direct]
+		b, ok := tt.AccessByRole(ui.RoleMenuButton, now)
+		if !ok {
+			t.Fatalf("direct=%v: no menu of strategies: %q", direct, tt.Texts())
+		}
+		tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
+		tt.Advance(200 * time.Millisecond)
+		for _, s := range []string{"自动最快", "直接连接"} {
+			if !slices.Contains(tt.Menu(), s) {
+				t.Errorf("direct=%v: no %q to choose: %q", direct, s, tt.Menu())
 			}
 		}
+		tt.CloseMenu()
 		if got := tt.HasText("测速"); got == direct {
 			t.Errorf("direct=%v: node strategy shown is %v", direct, got)
 		}
@@ -753,15 +764,7 @@ func TestGroupExitChoice(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	press := func(label string) {
-		t.Helper()
-		b, ok := tt.AccessByRole(ui.RoleButton, label)
-		if !ok {
-			t.Fatalf("no %q: %q", label, tt.Texts())
-		}
-		tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
-		tt.Advance(time.Second)
-	}
+	press := func(label string) { t.Helper(); pickPolicy(t, tt, label) }
 	press("直接连接")
 	if q := u.shownSettings().Routing.Policy("ai"); !q.Direct || q.Mode != routes.ModeFixed || q.Fixed != "hk" {
 		t.Errorf("the policy after going direct: %+v", q)
@@ -770,7 +773,7 @@ func TestGroupExitChoice(t *testing.T) {
 		t.Errorf("direct: %q", tt.Texts())
 	}
 	shot(t, tt, "routes-group-direct")
-	if err := tt.Click("分组规则"); err != nil {
+	if err := tt.Click("规则"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -780,7 +783,7 @@ func TestGroupExitChoice(t *testing.T) {
 	if items := moreItems(t, tt); !slices.Contains(items, "删除分组「AI 服务」") {
 		t.Errorf("a group that goes direct can't be deleted: %q", items)
 	}
-	if err := tt.Click("当前分组的代理策略"); err != nil {
+	if err := tt.Click("出口"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -792,7 +795,7 @@ func TestGroupExitChoice(t *testing.T) {
 		u.openGroup(id)
 		tt.Frame()
 		tt.Advance(time.Second)
-		if _, ok := tt.AccessByRole(ui.RoleButton, "自动最快"); ok {
+		if _, ok := tt.AccessByRole(ui.RoleMenuButton, "自动最快"); ok {
 			t.Errorf("%s chooses an exit: %q", id, tt.Texts())
 		}
 	}
@@ -995,14 +998,14 @@ func TestRoutesServicePage(t *testing.T) {
 	u.routes.svc.Set("openai")
 	tt := ui.NewTester(u.view, 1060, 900)
 	tt.Advance(time.Second)
-	if !tt.HasText("*.openai.com") || tt.HasText("Gemini") || !tt.HasText("返回分组规则") {
+	if !tt.HasText("*.openai.com") || tt.HasText("Gemini") || !tt.HasText("返回规则") {
 		t.Fatalf("OpenAI's page: %q", tt.Texts())
 	}
-	if err := tt.Click("返回分组规则"); err != nil {
+	if err := tt.Click("返回规则"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if u.routes.svc.Peek() != "" || !tt.HasText("Gemini") || tt.HasText("返回分组规则") {
+	if u.routes.svc.Peek() != "" || !tt.HasText("Gemini") || tt.HasText("返回规则") {
 		t.Fatalf("back: svc %q %q", u.routes.svc.Peek(), tt.Texts())
 	}
 	if err := tt.Click("Claude"); err != nil {
@@ -1021,7 +1024,7 @@ func TestRoutesServicePage(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
-	if err := tt.Click("分组规则"); err != nil {
+	if err := tt.Click("规则"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -1473,7 +1476,7 @@ func TestOutOfRangeSaid(t *testing.T) {
 	}
 }
 
-// TestGroupGripDrags: in 分组策略 open, a group is dragged to another's
+// TestGroupGripDrags: in 路由组 open, a group is dragged to another's
 // place by its grip, the row's left edge; the rest of the row is not a
 // handle: a finger on it scrolls the list, and the mouse dragging it moves
 // nothing.

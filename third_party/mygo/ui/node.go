@@ -186,6 +186,9 @@ type nodeExt struct {
 	onMove   func(x, y float32)
 	onFocus  func(bool)
 	onScroll func(dx, dy float32) bool
+	// onPan takes of what a finger scrolls down in what is inside it
+	// (OnPan).
+	onPan func(PanEvent) float32
 	// onMenu opens the node's context menu at a point of the window;
 	// menuPress runs as a click opens one on the node or inside it, as a
 	// row of a collection is then chosen.

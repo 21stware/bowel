@@ -254,24 +254,47 @@ func (u *UI) applyDraft(rid string) {
 	}()
 }
 
-// draftBar is under a group's strategy while its nodes have changes that
-// are not applied: what applying costs, and 放弃 and 应用. Both are
-// buttons, reached and pressed from the keyboard or a remote as any other.
+// draftCost is what applying a draft does, said before it is pressed.
+func draftCost() string {
+	return i18n.T("应用时会重新加载一次内核配置，所有经过代理节点的连接会断开一次，其他路由组的也一样。",
+		"Applying reloads the core's config once, which drops every connection through a proxy node once, in the other route groups too.")
+}
+
+// draftButtons are 放弃 and 应用, h high.
+func (u *UI) draftButtons(p *pal, rid string, h float32) {
+	button(p, i18n.T("放弃更改", "Discard"), ctlPlain, h).Key("discard").Style(style.NoShrink(true)).
+		Tooltip(i18n.T("放弃这些更改，回到正在生效的设置", "Drop these changes and go back to what is in effect")).
+		OnClick(func() { u.discardDraft(rid) })
+	button(p, i18n.T("应用更改", "Apply"), ctlPrimary, h).Key("apply").Style(style.NoShrink(true)).
+		Tooltip(i18n.T("应用这些更改：经过代理节点的连接会断开一次", "Apply these changes: connections through proxy nodes are dropped once")).
+		OnClick(func() { u.applyDraft(rid) })
+}
+
+// draftActions is at the end of a group's tabs on a desktop while its
+// nodes have changes that are not applied. The tabs' row is as high
+// without it, so the nodes don't move from under the pointer as the first
+// change is made.
+func (u *UI) draftActions(p *pal, rid string) {
+	ui.Show(u.drafting(rid), func() {
+		ui.Row().Key("draft:"+rid).Style(style.Gap(space2), style.Align(style.Center), style.AlignSelf(style.Start), style.Shrink(1), style.MinWidth(0)).Children(func() {
+			ui.Text(i18n.T("应用后，连接会断开一次", "Applying drops connections once")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1), style.MinWidth(0)).Tooltip(draftCost())
+			u.draftButtons(p, rid, ctlS)
+		})
+	})
+}
+
+// draftBar is the same on a phone, under the group's nodes: what applying
+// costs, and 放弃 and 应用. Both are buttons, reached and pressed from the
+// keyboard or a remote as any other.
 func (u *UI) draftBar(p *pal, rid string) {
 	ui.Show(u.drafting(rid), func() {
 		ui.Row().Key("draft:"+rid).Style(style.NoShrink(true), style.Gap(space3), style.Padding(space3, paneX), style.Align(style.Center), style.Background(p.sheet), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-				ui.Text(i18n.T("节点的更改还没有应用", "Node changes not applied yet")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
-				ui.Text(i18n.T("应用时会重新加载一次内核配置，所有经过代理节点的连接会断开一次，其他路由组的也一样。",
-					"Applying reloads the core's config once, which drops every connection through a proxy node once, in the other route groups too.")).
-					Style(style.FontSize(11.5), style.TextColor(p.mute))
+				ui.Text(i18n.T("节点的更改还没有应用", "Node changes not applied yet")).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
+				ui.Text(draftCost()).
+					Style(style.FontSize(textMeta), style.TextColor(p.mute))
 			})
-			button(p, i18n.T("放弃更改", "Discard"), ctlPlain, ctlM).Key("discard").Style(style.NoShrink(true)).
-				Tooltip(i18n.T("放弃这些更改，回到正在生效的设置", "Drop these changes and go back to what is in effect")).
-				OnClick(func() { u.discardDraft(rid) })
-			button(p, i18n.T("应用更改", "Apply"), ctlPrimary, ctlM).Key("apply").Style(style.NoShrink(true)).
-				Tooltip(i18n.T("应用这些更改：经过代理节点的连接会断开一次", "Apply these changes: connections through proxy nodes are dropped once")).
-				OnClick(func() { u.applyDraft(rid) })
+			u.draftButtons(p, rid, ctlM)
 		})
 	})
 }
@@ -280,7 +303,7 @@ func (u *UI) draftBar(p *pal, rid string) {
 // that are not applied.
 func (u *UI) draftMark(p *pal, rid string) {
 	ui.Show(u.drafting(rid), func() {
-		ui.Text(i18n.T("未应用", "Unapplied")).Key("draft-mark").Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true), style.Padding(1, 5), style.Radius(p.r(4)), style.Background(p.warn.Alpha(.22))).
+		ui.Text(i18n.T("未应用", "Unapplied")).Key("draft-mark").Style(style.FontSize(textLabel), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true), style.Padding(1, 5), style.Radius(p.r(radiusTag)), style.Background(p.warn.Alpha(.22))).
 			Tooltip(i18n.T("这个路由组的节点有更改还没有应用，打开它来应用或放弃", "This group's nodes have changes not applied yet: open it to apply or discard them"))
 	})
 }
@@ -293,42 +316,21 @@ type orderDrag struct{ rid, node string }
 // draws the edge the dragged node would come in at. order is the order as
 // the row is made.
 func (u *UI) sortsOrder(p *pal, b ui.Element, rid, name string, order []string) (mark func()) {
-	over := ui.NewSignal(orderDrag{})
-	b.OnDrop(func(d orderDrag, _ ui.Point) {
-		over.Set(orderDrag{})
-		if d.rid == rid && d.node != name {
-			u.draftPolicy(rid, func(q *routes.Policy) { q.MoveOrder(d.node, name) })
-		}
-	})
-	b.OnDragOver(func(d orderDrag, in bool) {
-		if !in {
-			d = orderDrag{}
-		}
-		over.Set(d)
-	})
-	return func() {
-		ui.DynamicOn(over.Get, func(d orderDrag) {
-			if d.rid != rid || d.node == name {
-				return
-			}
-			edge := style.Top(0)
-			if slices.Index(order, d.node) < slices.Index(order, name) {
-				edge = style.Bottom(0)
-			}
-			ui.Box().Key("drop").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Height(2), style.Radius(1), style.Background(p.accentLine), edge).IgnoreInput(true).AccessHidden(true)
-		})
-	}
+	sortsByKey(b, func(by int) { u.shiftOrder(rid, name, by) })
+	return sortsRow(p, b, func(d orderDrag) bool { return d.rid == rid && d.node != name },
+		func(d orderDrag) bool { return slices.Index(order, d.node) < slices.Index(order, name) },
+		func(d orderDrag) { u.draftPolicy(rid, func(q *routes.Policy) { q.MoveOrder(d.node, name) }) })
 }
 
 // orderGrip is the handle row b of group rid's order is dragged by: the
 // row's left edge, as a group's (groupGrip). While it drags, the row fades
 // where it was.
 func (u *UI) orderGrip(p *pal, b ui.Element, rid, name string) ui.Element {
-	return dragGrip(p, b, orderDrag{rid, name}, orderGripW, 1)
+	return dragGrip(p, b, orderDrag{rid, name}, orderGripW(), 5)
 }
 
 // orderGripW is how wide a row's handle is: the row's inset and its place.
-const orderGripW = nodeRowX + 14
+func orderGripW() float32 { return nodeX() + 14 }
 
 // orderKey names a button of a row of an order: "up", "down" or, on a phone
 // with no room for them, "grip" of node in group rid.

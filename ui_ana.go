@@ -145,7 +145,7 @@ func (u *UI) speedDetail(p *pal) {
 				return i18n.T("最近 90 秒", "Last 90 seconds")
 			}
 			return i18n.T("最近 90 秒 · 按路由着色", "Last 90 seconds · Colored by route")
-		}).Style(s.FontSize(11), s.TextColor(p.mute), s.Margin(6, 0, 0, 0))
+		}).Style(s.FontSize(textLabel), s.TextColor(p.mute), s.Margin(6, 0, 0, 0))
 	})
 }
 
@@ -177,9 +177,9 @@ func (u *UI) anaDetail(p *pal, w float32) {
 		ui.Column().Key("ana-head").Style(s.Gap(8), s.Margin(18, 0, 0, 0), s.NoShrink(true)).Children(func() {
 			kicker(p, i18n.T("明细", "Details"))
 			ui.Text(totals(i18n.T("今日 ↓ %s ↑ %s · 本月 ↓ %s", "Today ↓ %s ↑ %s · This month ↓ %s"))).
-				Style(s.FontSize(13), s.FontFeatures("tnum"), s.TextColor(p.ink2))
+				Style(s.FontSize(textBody), s.FontFeatures("tnum"), s.TextColor(p.ink2))
 			ui.Show(func() bool { return since() != "" }, func() {
-				ui.Text(since).Style(s.FontSize(12), s.TextColor(p.mute))
+				ui.Text(since).Style(s.FontSize(textMeta), s.TextColor(p.mute))
 			})
 			rng().Style(s.AlignSelf(s.Start))
 		})
@@ -187,9 +187,9 @@ func (u *UI) anaDetail(p *pal, w float32) {
 		ui.Row().Key("ana-head").Style(s.Gap(12), s.Margin(18, 0, 0, 0), s.Align(s.Center)).Children(func() {
 			ui.Row().Style(s.Gap(10), s.Align(s.Baseline), s.Grow(1), s.Shrink(1), s.MinWidth(0)).Children(func() {
 				p.wordOf(totals(i18n.T("明细 · 今日 ↓ %s ↑ %s · 本月 ↓ %s", "Details · Today ↓ %s ↑ %s · This month ↓ %s"))).
-					Style(s.FontSize(textLabel), s.FontWeight(600), s.LetterSpacing(1.5), s.TextColor(p.mute), s.Shrink(1), s.MinWidth(0))
+					Style(s.FontSize(textLabel), s.FontWeight(600), s.LetterSpacing(trackKicker), s.TextColor(p.mute), s.Shrink(1), s.MinWidth(0))
 				ui.Show(func() bool { return since() != "" }, func() {
-					ui.Text(since).Style(s.FontSize(11), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true)).
+					ui.Text(since).Style(s.FontSize(textLabel), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true)).
 						Tooltip(i18n.T("Bowel 启动后才开始按时间记录流量", "Bowel records traffic by time only since it started"))
 				})
 			})
@@ -250,7 +250,7 @@ func anaRow(p *pal, key string) ui.Element {
 
 func anaNote(p *pal, text string) {
 	ui.Row().Style(s.Height(30), s.Align(s.Center), s.BorderColor(p.hair2), s.Margin(6, 0, 0, 0), s.BorderWidth(1, 0, 0, 0)).Children(func() {
-		ui.Text(text).Style(s.FontSize(11.5), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
+		ui.Text(text).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
 	})
 }
 
@@ -270,11 +270,11 @@ func anaDelay(p *pal, node func() (NodeView, bool)) {
 		n := NodeView{Delay: k.delay, Tested: k.tested, Refused: k.refused}
 		switch {
 		case !k.ok:
-			ui.Text("—").Style(s.FontSize(12.5), s.TextColor(p.mute), s.MinWidth(48), s.TextAlign(s.End), s.NoShrink(true))
+			ui.Text("—").Style(s.FontSize(textBody), s.TextColor(p.mute), s.MinWidth(48), s.TextAlign(s.End), s.NoShrink(true))
 		case p.timedOut(n.Delay, n.Tested):
 			failTag(p, fmtDelay(n), 11)
 		default:
-			ui.Text(fmtDelay(n)).Style(s.FontSize(12.5), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(delayColor(p, n.Delay, n.Tested)), s.MinWidth(48), s.TextAlign(s.End), s.NoWrap(true), s.NoShrink(true))
+			ui.Text(fmtDelay(n)).Style(s.FontSize(textBody), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(delayColor(p, n.Delay, n.Tested)), s.MinWidth(48), s.TextAlign(s.End), s.NoWrap(true), s.NoShrink(true))
 		}
 	})
 }
@@ -312,8 +312,8 @@ func (u *UI) spentWord(r RouteView) func() string {
 
 // spentBar is the bar of what route r carried against the busiest.
 func (u *UI) spentBar(p *pal, r RouteView) {
-	ui.Box().Style(s.Grow(1), s.Shrink(1), s.MinWidth(24), s.Height(4), s.Radius(p.r(2)), s.Background(p.hair2)).Children(func() {
-		ui.Box().Style(s.Height(s.Fill), s.Radius(p.r(2)), s.Background(p.routeColor(r.ID)), s.Width(func() s.Length {
+	ui.Box().Style(s.Grow(1), s.Shrink(1), s.MinWidth(24), s.Height(4), s.Radius(p.r(radiusMark)), s.Background(p.hair2)).Children(func() {
+		ui.Box().Style(s.Height(s.Fill), s.Radius(p.r(radiusMark)), s.Background(p.routeColor(r.ID)), s.Width(func() s.Length {
 			if r.Reject {
 				return s.Percent(0)
 			}
@@ -351,13 +351,13 @@ func (u *UI) anaRoutes(p *pal) {
 			}
 			b.Children(func() {
 				swatch(p.routeColor(rid), 8).Style(s.NoShrink(true))
-				cellClip(ui.Text(r.Name).Style(s.FontSize(12.5), s.FontWeight(650), s.TextColor(p.ink), s.Width(76), s.NoShrink(true)), r.Name)
+				cellClip(ui.Text(r.Name).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.Width(76), s.NoShrink(true)), r.Name)
 				u.spentBar(p, r)
-				ui.Text(u.spentWord(r)).Style(s.FontSize(12.5), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
+				ui.Text(u.spentWord(r)).Style(s.FontSize(textBody), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
 				if r.Reject {
 					ui.Box().Style(s.Width(76), s.NoShrink(true)) // no rate: its count stays in the bytes' column
 				} else {
-					ui.Text(u.routeRate(rid)).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true), s.TextAlign(s.End), s.Width(76), s.NoShrink(true)) // as cellNum, following the rate
+					ui.Text(u.routeRate(rid)).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true), s.TextAlign(s.End), s.Width(76), s.NoShrink(true)) // as cellNum, following the rate
 				}
 				anaDelay(p, u.routeNode(rid))
 			})
@@ -370,13 +370,13 @@ func (u *UI) anaRoutePhone(p *pal, r RouteView) {
 	rid := r.ID
 	ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 		swatch(p.routeColor(rid), 8).Style(s.NoShrink(true))
-		ui.Text(r.Name).Style(s.FontSize(14), s.FontWeight(650), s.TextColor(p.ink), s.Grow(1), s.Basis(0), s.MinWidth(0), s.MaxLines(1), s.Ellipsis("…"))
-		ui.Text(u.spentWord(r)).Style(s.FontSize(13.5), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
+		ui.Text(r.Name).Style(s.FontSize(textRow), s.FontWeight(600), s.TextColor(p.ink), s.Grow(1), s.Basis(0), s.MinWidth(0), s.MaxLines(1), s.Ellipsis("…"))
+		ui.Text(u.spentWord(r)).Style(s.FontSize(textRow), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
 	})
 	ui.Row().Style(s.Gap(10), s.Align(s.Center), s.Padding(0, 0, 0, 18)).Children(func() {
 		u.spentBar(p, r)
 		if !r.Reject {
-			ui.Text(u.routeRate(rid)).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
+			ui.Text(u.routeRate(rid)).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
 		}
 		anaDelay(p, u.routeNode(rid))
 	})
@@ -443,9 +443,9 @@ func (u *UI) anaPlaces(p *pal) {
 				}
 				anaRow(p, "ana-p-"+e.key).OnClick(func() { u.openRoutes(top.ID, "") }).Tooltip(e.node.Display).Children(func() {
 					flagBadge(p, nodeFlag(e.node), 14)
-					cellClip(ui.Text(placeName(e.node)).Style(s.FontSize(12.5), s.FontWeight(650), s.TextColor(p.ink), s.MaxWidth(110), s.NoShrink(true)), placeName(e.node))
+					cellClip(ui.Text(placeName(e.node)).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.MaxWidth(110), s.NoShrink(true)), placeName(e.node))
 					joined := strings.Join(names, i18n.T("、", ", "))
-					cellClip(ui.Text(joined).Style(s.FontSize(11.5), s.TextColor(p.mute), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)), joined)
+					cellClip(ui.Text(joined).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)), joined)
 					if hist := e.node.History; len(hist) > 0 {
 						hist = hist[max(0, len(hist)-10):]
 						stabilityBars(p, hist, 3, 12).Style(s.NoShrink(true)).Tooltip(fmt.Sprintf(i18n.T("最近 %d 次测速", "Last %d tests"), len(hist)))
@@ -483,18 +483,18 @@ func (u *UI) anaHostRows(p *pal) {
 					ui.Column().Style(s.Gap(3), s.Padding(8, 0), s.MinHeight(52), s.Justify(s.Center), s.BorderColor(p.hair2), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 						ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 							swatch(col, 8).Style(s.NoShrink(true))
-							ui.Text(h.Host).Style(s.FontSize(14), s.FontWeight(650), s.TextColor(p.ink), s.Grow(1), s.Basis(0), s.MinWidth(0), s.MaxLines(1), s.Ellipsis("…"))
-							ui.Text(fmtBytes(h.Bytes)).Style(s.FontSize(13.5), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
+							ui.Text(h.Host).Style(s.FontSize(textRow), s.FontWeight(600), s.TextColor(p.ink), s.Grow(1), s.Basis(0), s.MinWidth(0), s.MaxLines(1), s.Ellipsis("…"))
+							ui.Text(fmtBytes(h.Bytes)).Style(s.FontSize(textRow), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
 						})
-						ui.Text(where).Style(s.FontSize(12.5), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"), s.Padding(0, 0, 0, 18))
+						ui.Text(where).Style(s.FontSize(textBody), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"), s.Padding(0, 0, 0, 18))
 					})
 					return
 				}
 				ui.Row().Style(s.Gap(10), s.Height(30), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(1, 0, 0, 0)).Children(func() {
 					swatch(col, 8).Style(s.NoShrink(true))
-					cellClip(ui.Text(h.Host).Style(s.FontSize(12.5), s.FontWeight(650), s.TextColor(p.ink), s.Width(220), s.Shrink(1), s.MinWidth(60)), h.Host)
-					cellClip(ui.Text(where).Style(s.FontSize(11.5), s.TextColor(p.mute), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)), where)
-					cellNum(fmtBytes(h.Bytes), 12.5, p.ink).Style(s.NoShrink(true))
+					cellClip(ui.Text(h.Host).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.Width(220), s.Shrink(1), s.MinWidth(60)), h.Host)
+					cellClip(ui.Text(where).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)), where)
+					cellNum(fmtBytes(h.Bytes), textBody, p.ink).Style(s.NoShrink(true))
 				})
 			})
 		})
@@ -507,7 +507,11 @@ var statsTrace func(r ui.Rect)
 // mapStats is the readout at the map's top right: the live nodes' average
 // delay, how many places traffic leaves through, the connections, and the
 // dials that failed in the last 10 minutes.
-func (u *UI) mapStats(p *pal) ui.Element {
+func (u *UI) mapStats(p *pal, open bool) ui.Element {
+	right := float32(20)
+	if open { // beside its ×
+		right = paneX + 32
+	}
 	avg := func() string {
 		sum, n := 0, 0
 		for _, e := range u.exitPlaces() {
@@ -524,15 +528,15 @@ func (u *UI) mapStats(p *pal) ui.Element {
 	}
 	stat := func(label string, value func() string, col func() s.Color, tip string) {
 		e := ui.Column().Style(s.Gap(1), s.Align(s.End)).Children(func() {
-			ui.Text(label).Style(s.FontSize(10.5), s.TextColor(p.mute), s.NoWrap(true))
-			ui.Text(value).Style(s.FontSize(15), s.FontWeight(750), s.FontFeatures("tnum"), s.TextColor(col), s.NoWrap(true))
+			ui.Text(label).Style(s.FontSize(textLabel), s.TextColor(p.mute), s.NoWrap(true))
+			ui.Text(value).Style(s.FontSize(textRow), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(col), s.NoWrap(true))
 		})
 		if tip != "" {
 			e.Tooltip(tip)
 		}
 	}
 	ink := fixedColor(p.ink)
-	return ui.Row().Key("map-stats").Style(s.Position(s.Absolute), s.Right(20), s.Top(16), s.Gap(18)).Children(func() {
+	return ui.Row().Key("map-stats").Style(s.Position(s.Absolute), s.Right(right), s.Top(16), s.Gap(18)).Children(func() {
 		stat(i18n.T("平均延迟", "Avg delay"), avg, ink, i18n.T("正在用的节点的平均延迟", "Average delay of the nodes in use"))
 		stat(i18n.T("出口", "Exits"), func() string { return itoa(len(u.exitPlaces())) }, ink, i18n.T("流量此刻从几个地方出去", "How many places traffic leaves through now"))
 		stat(i18n.T("连接", "Conns"), func() string { return itoa(u.tick.Get().Active) }, ink, "")

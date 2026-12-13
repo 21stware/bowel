@@ -39,7 +39,7 @@ func (u *UI) tvMoves(p *pal, key, name string, up, down func()) ui.Element {
 			if !on {
 				ink, edge = p.faint, p.hair2
 			}
-			b := ui.ButtonBase().Key(i).Style(style.Width(34), style.Height(24), style.Radius(p.r(8)), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(edge)).Label(labels[i]).Disabled(!on)
+			b := ui.ButtonBase().Key(i).Style(style.Width(34), style.Height(24), style.Radius(p.r(radiusBox)), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1), style.BorderColor(edge)).Label(labels[i]).Disabled(!on)
 			tvFocusRoom(b, p)
 			u.tvRefocus(b, keys[i])
 			b.OnClick(func() {

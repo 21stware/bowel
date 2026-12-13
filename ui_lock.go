@@ -129,23 +129,22 @@ func (u *UI) lockChip(p *pal, rid string) {
 			}
 			return lockSay()
 		}
-		b := ui.ButtonBase().Key("lock").Style(style.Direction(style.Vertical), style.Gap(1), style.NoShrink(true), style.Padding(9, 12), style.Radius(p.r(8)), style.Align(style.Start),
-			style.BorderWidth(1), style.BorderColor(p.hair), style.Hover(style.Background(p.hover))).
+		b := ui.ButtonBase().Key("lock").Style(style.Direction(style.Vertical), style.Gap(1), style.NoShrink(true), style.Padding(9, 12), style.Radius(p.r(radiusBox)), style.Align(style.Start),
+			style.BorderWidth(1), style.BorderColor(p.hair)).
 			Label(i18n.T("出口锁定", "Exit lock")).Tooltip(tip)
-		// Chosen, it takes no hover: in a skin that brackets, the brackets
-		// say so; in the others, a heavier frame in ink.
+		// Chosen: in a skin that brackets, the brackets say so; in the
+		// others, a fill (chosenBox).
 		if p.brackets() {
-			b.Style(style.When(on, style.Hover(style.Background(style.Transparent))))
 			picked(b, p, on)
 		} else {
-			b.Style(style.When(on, style.BorderWidth(1.5), style.BorderColor(p.ink), style.Hover(style.Background(style.Transparent))))
+			b.Style(style.When(on, chosenBox(p)))
 		}
 		b.OnClick(func() { u.setLocked(rid, !on()) }).Children(func() {
 			ui.Row().Style(style.Gap(5), style.Align(style.Center)).Children(func() {
 				ui.Icon(lockIcon).Style(style.Width(12), style.Height(12), style.NoShrink(true), style.TextColor(p.ink))
 				ui.Text(i18n.T("出口锁定", "Exit lock")).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 			})
-			ui.Text(sub).Style(style.FontSize(11.5), style.TextColor(subCol), style.NoWrap(true))
+			ui.Text(sub).Style(style.FontSize(textMeta), style.TextColor(subCol), style.NoWrap(true))
 		})
 	})
 }
@@ -166,8 +165,8 @@ func (u *UI) lockDialog(p *pal) {
 		// Made as it opens, for the group it was opened for.
 		rid := u.lockAsk.Peek()
 		name := u.snap.Peek().route(rid).Name
-		ui.Column().Style(style.Gap(10), style.Width(dialogW(420))).Children(func() {
-			disp(ui.Text(i18n.T("锁定「", "Lock the exit of ")+name+i18n.T("」的出口", "")), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+		dialogBox(panel, p, 420, func() {
+			dialogTitle(p, i18n.T("锁定「", "Lock the exit of ")+name+i18n.T("」的出口", ""))
 			for _, line := range []string{
 				i18n.T("这个路由组的流量只走节点。下面这些时候，它的连接会断开，不会改走本机网络：", "This group's traffic only goes through a node. At these times its connections are cut rather than sent over this machine's network:"),
 				i18n.T("· 关闭接管时：其他流量照常直连，只有它被拦下", "· With takeover off: everything else goes direct as usual, only this is refused"),
@@ -176,14 +175,14 @@ func (u *UI) lockDialog(p *pal) {
 				"· " + proxyOnlySay() + i18n.T("。要全部管住，请开着 TUN", ". To hold everything, keep TUN on"),
 				i18n.T("关闭接管后，或者只开了 TUN 而 TUN 没有生效时，系统代理会指向 Bowel 来守住它。退出 Bowel 后不再拦截。", "With takeover off, or with only TUN on and TUN not working, the system proxy points at Bowel to hold it. Once Bowel quits, nothing is refused."),
 			} {
-				ui.Text(line).Style(style.FontSize(12.5), style.TextColor(p.ink2))
+				ui.Text(line).Style(style.FontSize(textBody), style.TextColor(p.ink2))
 			}
-			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
-				pill(p, i18n.T("锁定", "Lock"), true).Key("lock-yes").OnClick(func() {
+			dialogFoot(func() {
+				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("lock-no").OnClick(func() { u.lockAsk.Set("") })
+				pill(p, i18n.T("锁定", "Lock"), true).Key("lock-yes").AutoFocus().OnClick(func() {
 					u.lockAsk.Set("")
 					u.changeRouting(func(s *settings.Settings) { s.Routing.SetLocked(rid, true) }, func() { u.app.closeRoute(rid) })
 				})
-				btn(p, i18n.T("取消", "Cancel")).Key("lock-no").OnClick(func() { u.lockAsk.Set("") })
 			})
 		})
 	})

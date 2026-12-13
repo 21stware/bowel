@@ -137,7 +137,7 @@ func (u *UI) androidSettings(p *pal, _ settings.Settings) {
 				return strconv.Itoa(n)
 			}
 			return i18n.T("没有", "None")
-		}).Style(style.FontSize(14), style.TextColor(p.mute))
+		}).Style(style.FontSize(textRow), style.TextColor(p.mute))
 		u.provBtn(p, i18n.T("选择", "Choose"), false).Key("choose").OnClick(func() {
 			droidState.appsAt = time.Time{}
 			if ui.Untrack(onPhone) {
@@ -208,14 +208,14 @@ func (u *UI) vpnAppsPage(p *pal) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
 		ui.Row().Style(style.NoShrink(true), style.Padding(space1, phoneX)).Children(func() {
 			ui.SearchField(query).
-				Placeholder(i18n.T("搜索 App", "Search apps")).Key("vpn-find").Style(style.Height(phoneTap), style.FontSize(15), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label(i18n.T("搜索 App", "Search apps"))
+				Placeholder(i18n.T("搜索 App", "Search apps")).Key("vpn-find").Style(style.Height(phoneTap), style.FontSize(phoneTextBody), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label(i18n.T("搜索 App", "Search apps"))
 		})
 		ui.Text(i18n.T("改动在下次连上 VPN 时生效；开着时会马上重连。", "Changes apply when the VPN connects; while it is on, it reconnects now.")).
-			Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(0, phoneX, space2, phoneX))
+			Style(style.FontSize(textBody), style.TextColor(p.mute), style.Padding(0, phoneX, space2, phoneX))
 		u.vpnAppsCopyPaste(p, excluded, apps)
 		ui.ScrollView().Key("vpn-apps").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 			if len(apps) == 0 {
-				ui.Text(i18n.T("没有读到这台手机上的 App", "No apps could be read on this phone")).Style(style.FontSize(14), style.TextColor(p.mute), style.Padding(space4, phoneX))
+				ui.Text(i18n.T("没有读到这台手机上的 App", "No apps could be read on this phone")).Style(style.FontSize(textRow), style.TextColor(p.mute), style.Padding(space4, phoneX))
 			}
 			ui.For(list, func(a droidvpn.App) string { return a.Package }, func(a droidvpn.App) {
 				pkg := a.Package
@@ -224,9 +224,9 @@ func (u *UI) vpnAppsPage(p *pal) {
 					ui.Show(func() bool { l := list(); return len(l) > 0 && l[0].Package != pkg }, func() { phoneRule(p) })
 					phoneRow(p).Style(style.Width(style.Fill)).Role(ui.RoleCheckBox).Checked(on).Label(a.Name).OnClick(func() { set(a, !ui.Untrack(on)) }).Children(func() {
 						ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-							ui.Text(a.Name).Style(style.FontSize(16), style.TextColor(p.ink), style.MaxLines(1))
+							ui.Text(a.Name).Style(style.FontSize(phoneTextRow), style.TextColor(p.ink), style.MaxLines(1))
 							if a.Name != a.Package {
-								ui.Text(a.Package).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1))
+								ui.Text(a.Package).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.MaxLines(1))
 							}
 						})
 						phoneFilterMark(p, on, false, func() style.Color { return p.ink }) // the box the activity filter's rows have
@@ -256,7 +256,7 @@ func (u *UI) vpnAppsCopyPaste(p *pal, had func() []string, apps []droidvpn.App) 
 	}
 	ui.Text(i18n.T("导入导出的是不走 Bowel 的包名，每行一个；别的客户端\"只代理选中 App\"的列表，在这里意思正好相反。",
 		"Import and export carry the package names that skip Bowel, one per line; another client's list of apps to proxy means the opposite here.")).
-		Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(0, phoneX, space2, phoneX))
+		Style(style.FontSize(textBody), style.TextColor(p.mute), style.Padding(0, phoneX, space2, phoneX))
 	ui.Row().Style(style.NoShrink(true), style.Gap(space2), style.Padding(0, phoneX, space2, phoneX)).Children(func() {
 		u.provBtn(p, i18n.T("从剪贴板导入", "Import"), false).Key("vpn-import").OnClick(func() {
 			// Read on the tap only: Android tells the person each time an

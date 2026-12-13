@@ -105,9 +105,7 @@ func TestBandwidthOfTheRowsShown(t *testing.T) {
 
 	// 固定节点, the list filtered to HK: the range is 自动最快's alone.
 	chooseIn(t, tt, "地区 HK", "全部地区") // the range back to every region
-	if err := tt.Click("选定节点"); err != nil {
-		t.Fatal(err)
-	}
+	pickPolicy(t, tt, "选定节点")
 	tt.Advance(time.Second)
 	if got := planned("fixed, every region"); len(got) != len(u.snap.Peek().Nodes) {
 		t.Errorf("with no region chosen the test takes %d of %d nodes: %q", len(got), len(u.snap.Peek().Nodes), got)

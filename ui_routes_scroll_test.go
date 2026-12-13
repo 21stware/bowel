@@ -54,10 +54,10 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		if _, ok := tt.Find("Group14"); ok {
 			t.Errorf("Group14 shown in a cell with no room for it")
 		}
-		more, ok := tt.Find("个分组策略")
+		more, ok := tt.Find("个路由组")
 		if !ok {
 			for _, s := range tt.Texts() {
-				if strings.Contains(s, "个分组策略") {
+				if strings.Contains(s, "个路由组") {
 					ok = true
 				}
 			}
@@ -74,7 +74,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		u.cellSub().Set("")
 		tt.Advance(time.Second)
 		for _, s := range tt.Texts() {
-			if strings.HasPrefix(s, "+") && strings.Contains(s, "个分组策略") {
+			if strings.HasPrefix(s, "+") && strings.Contains(s, "个路由组") {
 				if err := tt.Click(s); err != nil {
 					t.Fatal(err)
 				}
@@ -94,9 +94,7 @@ func TestHomeRoutesScrollWithManyGroups(t *testing.T) {
 		tt.Advance(time.Second)
 		shot(t, tt, "map-expanded-many-routes-before")
 
-		place := placeName(u.snap.Peek().Nodes[0])
-		firstLabel := "Group01 · " + place
-		lastLabel := "Group14 · " + place
+		firstLabel, lastLabel := "Group01", "Group14"
 		g1Before, ok1 := tt.Find(firstLabel)
 		g14Before, ok14 := tt.Find(lastLabel)
 		if !ok1 || !ok14 {

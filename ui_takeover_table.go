@@ -165,10 +165,10 @@ func (u *UI) wayRow(p *pal, id, title, sub string, content func(), control func(
 	ui.Row().Style(style.Gap(18), style.Padding(14, 0), style.BorderColor(p.hair2), style.Align(style.Start), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Column().Style(style.Width(180), style.Gap(3)).Children(func() {
 			u.share(entryMatch{id}, "entry:"+id, func() ui.Element {
-				return disp(ui.Text(title), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
+				return disp(ui.Text(title), p).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 			}).Style(style.AlignSelf(style.Start))
 			if sub != "" {
-				ui.Text(sub).Style(style.FontSize(11.5), style.TextColor(p.mute))
+				ui.Text(sub).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 			}
 		})
 		ui.Column().Style(style.Grow(1)).Children(content)

@@ -27,8 +27,8 @@ import (
 // The rows' sizes: the name and the delay large, the rest small, and the
 // lines as high whatever face a name falls back to.
 const (
-	phoneNodeBig   = 15
-	phoneNodeSmall = 12
+	phoneNodeBig   = phoneTextBody
+	phoneNodeSmall = phoneTextLabel
 	phoneNodeLine1 = 22
 	phoneNodeLine2 = 18
 	phoneNodeGap   = 2
@@ -167,7 +167,7 @@ func phoneNodeCells(p *pal, it phoneNode) {
 			// nor a color alone.
 			on := func() {
 				if word := i18n.T("在用", "In use"); cols.dot {
-					ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.NoShrink(true), style.Background(p.ink)).Label(word)
+					ui.Box().Style(style.Width(6), style.Height(6), style.Radius(radiusPill), style.NoShrink(true), style.Background(p.ink)).Label(word)
 				} else {
 					tag(p, word, p.ink)
 				}

@@ -347,8 +347,8 @@ func (u *UI) nodeDrawer(p *pal) {
 		rise := ui.Untrack(h)
 		panel.Key("node-drawer").Label(u.drawerTitle).Style(
 			s.Width(func() float32 { return min(760, size.Get().Width-32) }), s.Height(h), s.MarginBottom(func() float32 { return -d.drag.Get() }),
-			s.Background(p.sheet), s.Radius(p.r(16), p.r(16), 0, 0), s.Overflow(s.Clip), s.NoShrink(true),
-			s.Shadow(s.BoxShadow{Y: -14, Blur: 50, Color: s.RGBA(0, 0, 0, .2)}),
+			s.Background(p.sheet), s.Radius(p.r(radiusLarge), p.r(radiusLarge), 0, 0), s.Overflow(s.Clip), s.NoShrink(true),
+			s.Shadow(shadowDialog),
 			ui.Animate(&ui.Transition{Animation: drawerRise, Pose: true}), s.Enter(s.Y(rise)), s.Exit(s.Y(rise)))
 		// Made anew for the group it opens on, and as the routing turns
 		// into a config's or back.
@@ -409,14 +409,14 @@ func (u *UI) drawerGrab(p *pal) {
 			held = false
 		}
 	}).Children(func() {
-		ui.Box().Style(s.Width(36), s.Height(4), s.Radius(p.r(2)), s.Background(p.hair))
+		ui.Box().Style(s.Width(36), s.Height(4), s.Radius(p.r(radiusMark)), s.Background(p.hair))
 	})
 }
 
 func (u *UI) drawerHead(p *pal, rid string, imported bool) {
 	ui.Row().Key("drawer-head").Style(s.Gap(10), s.Padding(0, paneX, 10, paneX), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		swatch(p.routeColor(rid), 10).Style(s.NoShrink(true))
-		disp(ui.Text(u.drawerTitle), p).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+		disp(ui.Text(u.drawerTitle), p).Style(s.FontSize(textSection), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		if routes.Lockable(rid) && !imported {
 			u.lockToggle(p, rid)
 		}
@@ -460,7 +460,7 @@ func (u *UI) lockToggle(p *pal, rid string) {
 			return p.ink2
 		}
 		ui.Icon(lockIcon).Style(s.Width(11), s.Height(11), s.NoShrink(true), s.TextColor(col))
-		ui.Text(word).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(col), s.NoWrap(true))
+		ui.Text(word).Style(s.FontSize(textMeta), s.FontWeight(600), s.TextColor(col), s.NoWrap(true))
 	})
 }
 
@@ -521,7 +521,7 @@ func (u *UI) drawerPolicies(p *pal, rid string) {
 				}
 				on := func() bool { return u.drawerType(rid) == key }
 				off := func() bool { return locked() && (key == "follow" || key == "direct") && !on() }
-				b := ui.ButtonBase().Key("type-"+key).Role(ui.RoleRadio).Checked(on).Label(label).Disabled(off).Style(s.Direction(s.Vertical), s.Align(s.Start), s.Gap(2), s.Padding(9, 11), s.Radius(p.r(9)), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0),
+				b := ui.ButtonBase().Key("type-"+key).Role(ui.RoleRadio).Checked(on).Label(label).Disabled(off).Style(s.Direction(s.Vertical), s.Align(s.Start), s.Gap(2), s.Padding(9, 11), s.Radius(p.r(radiusCard)), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0),
 					s.BorderWidth(1), s.BorderColor(p.hair), s.Hover(s.Background(p.hover)),
 					s.When(on, s.BorderColor(p.ink), s.Background(p.card), s.Hover(s.Background(p.card)))).
 					Tooltip(func() string {
@@ -545,8 +545,8 @@ func (u *UI) drawerPolicies(p *pal, rid string) {
 					})
 				cards[i] = b
 				b.Children(func() {
-					ui.Text(label).Style(s.FontSize(13), s.FontWeight(650), s.TextColor(p.ink), s.SingleLine(true))
-					ui.Text(func() string { return say(key) }).Style(s.FontSize(11.5), s.TextColor(p.mute), s.SingleLine(true), s.MaxWidth(s.Fill))
+					ui.Text(label).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true))
+					ui.Text(func() string { return say(key) }).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.SingleLine(true), s.MaxWidth(s.Fill))
 				})
 			}
 		})
@@ -614,7 +614,7 @@ func (u *UI) drawerBar(p *pal, rid string, rows *ui.Memo[[]drawRow]) {
 				Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.FontSize(ctlFont), s.TextColor(p.ink)).FocusRing(false).AutoFocus()
 			ui.Show(func() bool { return d.q.Get() != "" }, func() {
 				ui.ButtonBase().Key("q-clear").Style(s.Padding(0, 4)).Label(i18n.T("清除搜索", "Clear the search")).OnClick(func() { d.q.Set("") }).Children(func() {
-					ui.Text("×").Style(s.FontSize(13), s.TextColor(p.mute))
+					ui.Text("×").Style(s.FontSize(textBody), s.TextColor(p.mute))
 				})
 			})
 		})
@@ -749,7 +749,7 @@ func (u *UI) drawerNotes(p *pal, rid string) {
 		if bad {
 			col = p.signal
 		}
-		ui.Text(text).Style(s.FontSize(12), s.TextColor(col), s.Padding(0, paneX, 8, paneX), s.NoShrink(true))
+		ui.Text(text).Style(s.FontSize(textMeta), s.TextColor(col), s.Padding(0, paneX, 8, paneX), s.NoShrink(true))
 	}
 	typ := u.drawerType(rid)
 	switch {
@@ -839,7 +839,7 @@ func (u *UI) drawerRows(p *pal, rid string, rows *ui.Memo[[]drawRow]) {
 				tableHeadText(p, word, p.mute).Style(s.GroupHover(s.TextColor(p.ink)))
 				chevron(p.mute, false)
 			})
-			ui.Text(fmt.Sprintf(i18n.T("%d 个", "%d"), k.n)).Style(s.FontSize(11), s.FontFeatures("tnum"), s.TextColor(p.faint), s.NoWrap(true))
+			ui.Text(fmt.Sprintf(i18n.T("%d 个", "%d"), k.n)).Style(s.FontSize(textLabel), s.FontFeatures("tnum"), s.TextColor(p.faint), s.NoWrap(true))
 			ui.Spacer()
 			tableHeadText(p, i18n.T("稳定性", "Stability"), p.mute).Style(s.Width(drawTicksW), s.NoShrink(true))
 			head("ping", "Ping", i18n.T("从这台电脑 ping 节点服务器的耗时，不经过节点；服务器不回应时显示 —", "Time for the node's server to answer a ping from this computer, not going through the node. — if it doesn't answer"), false)
@@ -859,14 +859,14 @@ func (u *UI) drawerRows(p *pal, rid string, rows *ui.Memo[[]drawRow]) {
 	})
 	ui.Show(func() bool { return len(rows.Get()) == 0 }, func() {
 		ui.Column().Style(s.Grow(1), s.Basis(0), s.Padding(30, paneX)).Children(func() {
-			ui.Text(i18n.T("没有符合条件的节点", "No nodes match")).Style(s.FontSize(12.5), s.TextColor(p.mute))
+			ui.Text(i18n.T("没有符合条件的节点", "No nodes match")).Style(s.FontSize(textBody), s.TextColor(p.mute))
 		})
 	}, func() {
 		l := ui.List(rows.Get, drawKey, func(r drawRow, _ ui.ListRow) {
 			if r.head != "" {
 				ui.Row().Key(drawKey(r)).Style(s.Padding(10, paneX, 5, paneX), s.Align(s.Baseline), s.Justify(s.SpaceBetween), s.Background(p.sheet)).Children(func() {
-					ui.Text(r.head).Style(s.FontSize(12), s.FontWeight(700), s.TextColor(p.ink))
-					ui.Text(r.sub).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(p.mute))
+					ui.Text(r.head).Style(s.FontSize(textMeta), s.FontWeight(600), s.TextColor(p.ink))
+					ui.Text(r.sub).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute))
 				})
 				return
 			}
@@ -904,22 +904,22 @@ func (u *UI) drawerNode(p *pal, rid string, r drawRow) {
 	tableRowFill(b, p, r.on)
 	b.Style(s.When(hi, s.Background(p.hover))).Tooltip(fmt.Sprintf(i18n.T("订阅里的名称：%s", "Named in the subscription: %s"), display(n.Name))).OnClick(func() { u.pickDrawn(rid, n.Name) })
 	num := func(text string, col s.Color) {
-		ui.Text(text).Style(s.FontSize(12), s.FontFeatures("tnum"), s.Width(drawColW()), s.NoShrink(true), s.NoWrap(true), s.TextAlign(s.End), s.TextColor(col))
+		ui.Text(text).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.Width(drawColW()), s.NoShrink(true), s.NoWrap(true), s.TextAlign(s.End), s.TextColor(col))
 	}
 	b.Children(func() {
-		ui.Show(func() bool { return r.on || hi() }, func() {
+		ui.Show(func() bool { return hi() }, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Bottom(0), s.Width(2), s.Background(p.ink))
 		})
 		flagBadge(p, nodeFlag(n), 14)
 		ui.Column().Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
-			shimmer(ui.Text(n.Display).Style(s.FontSize(13.5), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true)), r.sw, p)
+			shimmer(ui.Text(n.Display).Style(s.FontSize(textRow), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true)), r.sw, p)
 			ui.Row().Style(s.Gap(5), s.MinWidth(0), s.Align(s.Center)).Children(func() {
-				ui.Text(more).Style(s.FontSize(11.5), s.TextColor(p.mute), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+				ui.Text(more).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 				if !n.UDP {
-					ui.Text(i18n.T("· 不支持 UDP", "· no UDP")).Style(s.FontSize(11.5), s.TextColor(p.warn), s.NoWrap(true), s.NoShrink(true))
+					ui.Text(i18n.T("· 不支持 UDP", "· no UDP")).Style(s.FontSize(textMeta), s.TextColor(p.warn), s.NoWrap(true), s.NoShrink(true))
 				}
 				if r.out {
-					ui.Text(i18n.T("· 不在自动选择范围内", "· outside Auto's range")).Style(s.FontSize(11.5), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
+					ui.Text(i18n.T("· 不在自动选择范围内", "· outside Auto's range")).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
 				}
 			})
 		})
@@ -952,7 +952,7 @@ func (u *UI) drawerNode(p *pal, rid string, r drawRow) {
 			case r.on && r.fixed:
 				ui.Icon(checkIcon).Style(s.Width(13), s.Height(13), s.TextColor(p.ink))
 			case r.on:
-				ui.Text("◆").Style(s.FontSize(10), s.TextColor(p.ink))
+				ui.Text("◆").Style(s.FontSize(textLabel), s.TextColor(p.ink))
 			}
 		})
 	})
@@ -990,7 +990,7 @@ func (u *UI) drawerFoot(p *pal, rid string, imported bool) {
 		return i18n.T("点击节点可固定使用，不再自动切换", "Press a node to stay on it, with no switching by itself")
 	}
 	ui.Row().Key("drawer-foot").Style(s.Gap(12), s.Padding(11, paneX, 14, paneX), s.Align(s.Center), s.NoShrink(true), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.hair)).Children(func() {
-		ui.Text(say).Style(s.FontSize(12), s.TextColor(p.mute), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Tooltip(say)
+		ui.Text(say).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Tooltip(say)
 		ui.DynamicOn(func() string {
 			switch t := u.drawerType(rid); {
 			case imported:
@@ -1024,12 +1024,13 @@ func (u *UI) drawerStep(p *pal, rid, sub string) {
 			link(p, i18n.T("‹ 返回", "‹ Back"), back)
 		})
 		ui.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(10, paneX, 20, paneX)).Children(func() {
-			w := func() float32 { return 520 }
-			if sub == "sites" {
-				u.targetsBody(p, rid, w, back)
-				return
-			}
-			u.bandwidthBody(p, rid, u.home.bwPlan, w, back)
+			ui.Column().Style(s.Gap(space3), s.Width(520)).Children(func() {
+				if sub == "sites" {
+					u.targetsBody(p, rid, back)
+					return
+				}
+				u.bandwidthBody(p, rid, u.home.bwPlan, back)
+			})
 		})
 	})
 }

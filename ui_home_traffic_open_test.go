@@ -31,7 +31,7 @@ func routeInk(img image.Image, r image.Rectangle, cols []style.Color) int {
 }
 
 // TestTrafficOpensClean: opening 流量分析 on the board, the rows of
-// 分组策略 squeezed above it never draw over its head on the way (they
+// 路由组 squeezed above it never draw over its head on the way (they
 // flew over its title and 连接 for 520 ms), and at rest no row cut short
 // shows its color over the cell's top edge (ux050 P1-2).
 func TestTrafficOpensClean(t *testing.T) {
@@ -41,7 +41,7 @@ func TestTrafficOpensClean(t *testing.T) {
 	actPhoneSettle(tt)
 	p := skinByID(themeSkin).pal(false)
 	var cols []style.Color
-	// The groups 分组策略's compact rows draw, each with its color down
+	// The groups 路由组's compact rows draw, each with its color down
 	// the side (compactRouteRows): 直连's gray reads as text, so it is left out.
 	for _, r := range u.proxiedRoutes() {
 		cols = append(cols, p.routeColor(r.ID))
@@ -69,7 +69,7 @@ func TestTrafficOpensClean(t *testing.T) {
 		t.Fatalf("no 流量分析: %q", tt.Texts())
 	}
 	// The head is where the cell is in that frame: it grows up into
-	// 分组策略's place, whose rows rightly show above it on the way.
+	// 路由组's place, whose rows rightly show above it on the way.
 	headOf := func(title ui.Rect) (image.Rectangle, int) {
 		top := int(title.Y) - 35 // the open cell's top edge, over its kicker
 		return image.Rect(int(title.X)-20, top+2, int(title.X+title.W), int(title.Y+title.H)+6), top
@@ -90,7 +90,7 @@ func TestTrafficOpensClean(t *testing.T) {
 		t.Errorf("at rest: %d pixels of a cut row's color over the cell's top edge %v", n, edge)
 	}
 	// The squeezed 主控 above-left keeps its list's last line whole: only
-	// 分组策略's rows end at the cell's padding.
+	// 路由组's rows end at the cell's padding.
 	if r, ok := tt.Find("自动选最快"); !ok {
 		t.Errorf("no 自动选最快 at rest: %q", tt.Texts())
 	} else if low, want := lastInkRow(last.img, r), r.Y+.7*r.H; float32(low) < want {

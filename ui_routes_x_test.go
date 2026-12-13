@@ -72,7 +72,7 @@ func TestRoutesXShots(t *testing.T) {
 func TestRoutesXShotsMore(t *testing.T) {
 	onTablet(t)
 	u, tt := routesXFixture(t, "ai")
-	if err := tt.Click("分组规则"); err != nil {
+	if err := tt.Click("规则"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Advance(time.Second)
@@ -96,7 +96,7 @@ func TestRoutesXOpensFirst(t *testing.T) {
 	first := u.shownSettings().Routing.GroupOrder()[0]
 	// The first the list shows is 拦截 (其他流量, listed last, comes first in
 	// the order), which says it has no node.
-	if !hasTextPart(tt, "命中这里规则的连接会被拒绝") || !tt.HasText("当前分组的代理策略") {
+	if !hasTextPart(tt, "命中这里规则的连接会被拒绝") || !tt.HasText("出口") {
 		t.Fatalf("no group open: %q", tt.Texts())
 	}
 	if u.cellSub().Peek() != "" {
@@ -142,7 +142,7 @@ func TestRoutesXHead(t *testing.T) {
 	if x.Bounds.X < del.Bounds.X+del.Bounds.W || abs32(x.Bounds.Y+x.Bounds.H/2-(del.Bounds.Y+del.Bounds.H/2)) > 2 {
 		t.Errorf("× %v isn't after 更多 %v", x.Bounds, del.Bounds)
 	}
-	tab, _ := tt.AccessByRole(ui.RoleButton, "分组规则")
+	tab, _ := tt.AccessByRole(ui.RoleButton, "规则")
 	topWas := tab.Bounds.Y
 	shot(t, tt, "routesx-head")
 
@@ -152,12 +152,34 @@ func TestRoutesXHead(t *testing.T) {
 		t.Fatalf("no nodes: %q", tt.Texts())
 	}
 	body := ui.Point{X: row.X, Y: row.Y}
-	tt.Scroll(ui.Point{X: body.X, Y: body.Y}, 0, 80)
+	// The title goes first, as far as it is scrolled: the node under the
+	// tabs moves with them, and the body isn't scrolled.
+	gap := func() float32 {
+		r, ok := tt.Find("香港 02")
+		if !ok {
+			t.Fatalf("no nodes: %q", tt.Texts())
+		}
+		tab, _ := tt.AccessByRole(ui.RoleButton, "规则")
+		return r.Y - tab.Bounds.Y
+	}
+	was := gap()
+	for i := 0; i < 40 && topWas-func() float32 { b, _ := tt.AccessByRole(ui.RoleButton, "规则"); return b.Bounds.Y }() < 1; i++ {
+		tt.Scroll(body, 0, 4)
+	}
+	if y := u.routes.dsc.Peek().Y(); y != 0 {
+		t.Fatalf("the body scrolled by %v as the title began to fold", y)
+	}
+	tt.Scroll(body, 0, 12)
+	tt.Advance(time.Second) // it goes on by itself
+	if y, g := u.routes.dsc.Peek().Y(), gap(); y != 0 || abs32(g-was) > 1 {
+		t.Fatalf("the body moved under the tabs while the title folded: scrolled %v, gap %v, was %v", y, g, was)
+	}
+	tt.Scroll(body, 0, 80)
 	tt.Advance(time.Second)
-	if u.routes.dsc.Peek() == nil || u.routes.dsc.Peek().Y() <= 0 {
+	if u.routes.dsc.Peek().Y() <= 0 {
 		t.Fatalf("the body didn't scroll: %+v", u.routes.dsc.Peek())
 	}
-	tab, _ = tt.AccessByRole(ui.RoleButton, "分组规则")
+	tab, _ = tt.AccessByRole(ui.RoleButton, "规则")
 	if tab.Bounds.Y > topWas-20 {
 		t.Errorf("the title didn't fold: tabs at %v, were at %v", tab.Bounds.Y, topWas)
 	}
@@ -171,9 +193,13 @@ func TestRoutesXHead(t *testing.T) {
 	shot(t, tt, "routesx-head-folded")
 
 	// Up a little: it comes back, though the body isn't at its top.
-	tt.Scroll(ui.Point{X: body.X, Y: body.Y}, 0, -20)
+	at := u.routes.dsc.Peek().Y()
+	tt.Scroll(body, 0, -20)
 	tt.Advance(time.Second)
-	tab, _ = tt.AccessByRole(ui.RoleButton, "分组规则")
+	if y := u.routes.dsc.Peek().Y(); abs32(y-at) > 1 {
+		t.Errorf("the body scrolled to %v, from %v, as the title came back", y, at)
+	}
+	tab, _ = tt.AccessByRole(ui.RoleButton, "规则")
 	if abs32(tab.Bounds.Y-topWas) > 1 {
 		t.Errorf("the title didn't come back: tabs at %v, were at %v", tab.Bounds.Y, topWas)
 	}
@@ -182,14 +208,54 @@ func TestRoutesXHead(t *testing.T) {
 	}
 }
 
+// TestRoutesXHeadFinger: a finger folds the title first too, and the nodes
+// go on from under it once it is gone.
+func TestRoutesXHeadFinger(t *testing.T) {
+	onTablet(t)
+	u, tt := routesXFixture(t, "ai")
+	tt.Resize(1060, 600)
+	tt.Advance(time.Second)
+	row, ok := tt.Find("香港 02")
+	if !ok {
+		t.Fatalf("no nodes: %q", tt.Texts())
+	}
+	tabY := func() float32 { b, _ := tt.AccessByRole(ui.RoleButton, "规则"); return b.Bounds.Y }
+	was := tabY()
+	p := ui.Point{X: row.X + 60, Y: row.Y}
+	tt.FingerDown(p)
+	for range 6 {
+		p.Y -= 6
+		tt.FingerMove(p)
+		tt.Advance(16 * time.Millisecond)
+	}
+	if y := u.routes.dsc.Peek().Y(); y != 0 || was-tabY() < 10 {
+		t.Fatalf("the finger scrolled the nodes by %v, and the title by %v", y, was-tabY())
+	}
+	for range 25 {
+		p.Y -= 6
+		tt.FingerMove(p)
+		tt.Advance(16 * time.Millisecond)
+	}
+	if y := u.routes.dsc.Peek().Y(); y <= 0 {
+		t.Fatal("the nodes didn't go on once the title was gone")
+	}
+	tt.Advance(time.Second)
+	tt.FingerUp(p)
+	tt.Advance(time.Second)
+	if was-tabY() < 20 {
+		t.Errorf("the title came back as the finger left: tabs at %v, were at %v", tabY(), was)
+	}
+}
+
 // TestRoutesXHeadShortBody: a body with little to scroll keeps its title.
 func TestRoutesXHeadShortBody(t *testing.T) {
+	onTablet(t)
 	_, tt := routesXFixture(t, "direct")
-	tab, _ := tt.AccessByRole(ui.RoleButton, "分组规则")
+	tab, _ := tt.AccessByRole(ui.RoleButton, "规则")
 	was := tab.Bounds.Y
 	tt.Scroll(ui.Point{X: 700, Y: 600}, 0, 80)
 	tt.Advance(time.Second)
-	tab, _ = tt.AccessByRole(ui.RoleButton, "分组规则")
+	tab, _ = tt.AccessByRole(ui.RoleButton, "规则")
 	if abs32(tab.Bounds.Y-was) > 1 {
 		t.Errorf("a short body folded the title: tabs at %v, were at %v", tab.Bounds.Y, was)
 	}
@@ -203,7 +269,7 @@ func TestRoutesXTabs(t *testing.T) {
 	if !tt.HasText("自动最快") || !tt.HasText("测速") || tt.HasText("＋ 新建服务") {
 		t.Fatalf("the strategy tab: %q", tt.Texts())
 	}
-	if err := tt.Click("分组规则"); err != nil {
+	if err := tt.Click("规则"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -234,9 +300,11 @@ func TestRoutesXTabs(t *testing.T) {
 	if u.routes.svc.Peek() != "" || !hasTextPart(tt, "YouTube") {
 		t.Errorf("流媒体's rules: svc %q %q", u.routes.svc.Peek(), tt.Texts())
 	}
-	if err := tt.Click("当前分组的代理策略"); err != nil {
-		t.Fatal(err)
+	tab, ok := tt.AccessByRole(ui.RoleButton, "出口") // the map says 出口 too
+	if !ok {
+		t.Fatalf("no 出口 tab: %q", tt.Texts())
 	}
+	clickRect(tt, tab.Bounds)
 	tt.Advance(time.Second)
 	if u.cellTab().Peek() != "" || !tt.HasText("测速") {
 		t.Errorf("back on the strategy: dtab %q", u.cellTab().Peek())
@@ -250,21 +318,7 @@ func TestRoutesXStrategies(t *testing.T) {
 	onTablet(t)
 	u, tt := routesXFixture(t, "ai")
 	pol := func() routes.Policy { return u.policy("ai") } // the first 顺序选择 is its draft's
-	// click presses one of the strategies: the list's 直连 row says 直接连接
-	// too, so 跟随默认 and 直接连接 are found as the ones after 顺序选择.
-	click := func(s string) {
-		t.Helper()
-		auto, ok1 := tt.Find("自动最快")
-		fixed, ok2 := tt.Find("选定节点")
-		order, ok3 := tt.Find("顺序选择")
-		if !ok1 || !ok2 || !ok3 {
-			t.Fatalf("no strategies: %q", tt.Texts())
-		}
-		step := (fixed.X + fixed.W/2) - (auto.X + auto.W/2)
-		x := map[string]float32{"自动最快": auto.X + auto.W/2, "选定节点": fixed.X + fixed.W/2, "顺序选择": order.X + order.W/2, "跟随默认": order.X + order.W/2 + step, "直接连接": order.X + order.W/2 + 2*step}[s]
-		tt.ClickAt(ui.Point{X: x, Y: order.Y + order.H/2})
-		tt.Advance(time.Second)
-	}
+	click := func(s string) { t.Helper(); pickPolicy(t, tt, s) }
 	click("顺序选择")
 	if q := pol(); q.Mode != routes.ModeOrder || q.Direct {
 		t.Errorf("顺序选择: %+v", q)
@@ -317,8 +371,16 @@ func TestRoutesXStrategies(t *testing.T) {
 	u.changeRouting(func(s *settings.Settings) { s.Routing.SetLocked("ai", true) }, nil)
 	tt.Frame()
 	tt.Advance(time.Second)
-	click("直接连接")
-	click("跟随默认")
+	b, _ := tt.AccessByRole(ui.RoleMenuButton, "自动最快")
+	tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
+	tt.Advance(200 * time.Millisecond)
+	for _, s := range []string{"直接连接", "跟随默认"} {
+		if err := tt.ChooseMenuItem(s); err == nil {
+			t.Errorf("a locked group is offered %s", s)
+		}
+	}
+	tt.CloseMenu()
+	tt.Frame()
 	if q := pol(); q.Direct || q.Follow {
 		t.Errorf("a locked group went direct or followed: %+v", q)
 	}
@@ -395,7 +457,7 @@ func TestRoutesXImported(t *testing.T) {
 		t.Error("an imported group can be renamed")
 	}
 	shot(t, tt, "routesx-imported")
-	if err := tt.Click("分组规则"); err != nil {
+	if err := tt.Click("规则"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -414,7 +476,7 @@ func TestRoutesXImported(t *testing.T) {
 // it does what it does.
 func TestOpenCellsCloseOnBlank(t *testing.T) {
 	onTablet(t)
-	for _, tc := range []struct{ cell, title string }{{"apps", "应用与实时事件"}, {"traffic", "流量分析"}, {"routes", "分组策略"}} {
+	for _, tc := range []struct{ cell, title string }{{"apps", "应用与实时事件"}, {"traffic", "流量分析"}, {"routes", "路由组"}} {
 		u := windowFixture(t)
 		u.cellX().Set(tc.cell)
 		tt := ui.NewTester(u.view, 1060, 760)
@@ -424,7 +486,7 @@ func TestOpenCellsCloseOnBlank(t *testing.T) {
 			t.Fatalf("%s: no %q: %q", tc.cell, tc.title, tt.Texts())
 		}
 		// Under what the cell lists; 流量 is a row of the board, with
-		// 分组策略 under it, so its blank part is its head's, right of its
+		// 路由组 under it, so its blank part is its head's, right of its
 		// title.
 		x, y := title.X+4, float32(745)
 		if tc.cell == "routes" { // its rows end above 流量 and 连接

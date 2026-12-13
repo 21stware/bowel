@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -33,7 +32,7 @@ func (u *UI) titleBar(p *pal) {
 	pad := func() style.Edges { b := bar.Get(); return style.Pad(0, b.Right+16, 0, b.Left+14) }
 	// Over the pages: the map goes on behind it (mapHeadView).
 	ui.Row().Style(style.Height(height), style.Padding(pad), style.Gap(16), style.Align(style.Center), style.ZIndex(1)).DragWindow().Children(func() {
-		track := ui.Row().Style(style.Gap(2), style.Padding(3), style.Radius(p.r(10)), style.NoShrink(true))
+		track := ui.Row().Style(style.Gap(2), style.Padding(3), style.Radius(p.r(radiusCard)), style.NoShrink(true))
 		if !p.brackets() {
 			track.Style(style.Background(p.hair2))
 		}
@@ -42,37 +41,22 @@ func (u *UI) titleBar(p *pal) {
 			for _, pg := range pages {
 				id := pg.id
 				on := func() bool { return u.page.Get() == id }
-				b := ui.ButtonBase().Key(id).Style(style.Padding(4, 16), style.Radius(p.r(7)))
+				b := ui.ButtonBase().Key(id).Style(style.Padding(4, 16), style.Radius(p.r(ctlR)))
 				if !p.brackets() {
-					// lit's glow, while it is the tab shown.
-					// The accent follows the window, so it can't go in a When.
-					acc := p.acc()
-					b.Style(style.Background(func() style.Color {
-						if on() {
-							return acc()
-						}
-						return style.Transparent
-					}))
-					if p.glow.A > 0 && !p.console {
-						b.Style(style.When(on, style.Shadow(style.BoxShadow{Blur: 14, Color: p.accent.Alpha(.5)})))
-					}
+					b.Style(style.When(on, chosenFill(p))) // a segment, as any other
 				}
 				picked(b, p, on).OnClick(func() { u.page.Set(id) }).Children(func() {
 					ui.Row().Style(style.Gap(6)).Children(func() {
-						onAcc := p.onAcc()
 						col := func() style.Color {
-							switch {
-							case !on():
-								return p.ink2
-							case p.brackets():
+							if on() {
 								return p.ink
 							}
-							return onAcc()
+							return p.ink2
 						}
-						p.word(i18n.T(pg.zh, pg.en)).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(col))
+						p.word(i18n.T(pg.zh, pg.en)).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(col))
 						if id == "providers" {
 							ui.Show(u.providerWarn, func() {
-								ui.Box().Style(style.Width(5), style.Height(5), style.Radius(p.r(3)), style.Background(p.warn))
+								ui.Box().Style(style.Width(5), style.Height(5), style.Radius(p.r(radiusPill)), style.Background(p.warn))
 							})
 						}
 					})
@@ -83,7 +67,7 @@ func (u *UI) titleBar(p *pal) {
 		pill := u.statePill(p)
 		// An Android tablet's settings are a page (settingsPage): the
 		// button shows it is the one open.
-		settings := ui.Box().Key("settings-on").Style(style.Radius(p.r(7)), style.NoShrink(true),
+		settings := ui.Box().Key("settings-on").Style(style.Radius(p.r(ctlR)), style.NoShrink(true),
 			style.When(func() bool { return u.page.Get() == "settings" }, style.Background(p.hair2))).
 			Children(func() { u.settingsButton(p) })
 		// The map, which goes on behind the title bar, keeps clear of them.
@@ -155,9 +139,9 @@ func (u *UI) statePill(p *pal) ui.Element {
 	face := ui.NewMemo(func() pillFace { return u.pillFace(p) })
 	bg := func() style.Color { return face.Get().bg }
 	lifted := func() style.Color { return face.Get().bg.Mix(p.hover, .5) }
-	colors := ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 200 * time.Millisecond, Ease: ui.EaseOut}, Colors: true})
+	colors := colorsFade()
 	pillHot := ui.NewSignal(false)
-	pill := ui.ButtonBase().Key("state").OnHover(pillHot.Set).Style(style.Padding(4, 11), style.Radius(p.r(999)), style.Shrink(1), style.MinWidth(0), style.MaxWidth(460), style.Overflow(style.Clip), colors,
+	pill := ui.ButtonBase().Key("state").OnHover(pillHot.Set).Style(style.Padding(4, 11), style.Radius(p.r(radiusPill)), style.Shrink(1), style.MinWidth(0), style.MaxWidth(460), style.Overflow(style.Clip), colors,
 		// Lifted while hovered or open; the face follows the state, so its
 		// colors can't go in Hover or When.
 		style.Background(func() style.Color {
@@ -170,21 +154,21 @@ func (u *UI) statePill(p *pal) ui.Element {
 	pill.Children(func() {
 		adorn(p, "status-pill", 999)
 		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-			ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(4)), style.Background(func() style.Color { return face.Get().dot }), style.NoShrink(true), colors)
+			ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(radiusTag)), style.Background(func() style.Color { return face.Get().dot }), style.NoShrink(true), colors)
 			ui.DynamicOn(func() pillFace { f := face.Get(); f.bg, f.dot = style.Color{}, style.Color{}; return f }, func(f pillFace) {
 				switch {
 				case f.progress:
-					shimmer(p.word(f.word).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink), style.FontFeatures("tnum"), style.NoWrap(true)), f.busy, p)
+					shimmer(p.word(f.word).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink), style.FontFeatures("tnum"), style.NoWrap(true)), f.busy, p)
 				case f.quiet:
-					p.word(f.word).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
+					p.word(f.word).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
 				default:
-					p.word(f.word).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+					p.word(f.word).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 					if f.more > 0 {
-						ui.Textf("+%d", f.more).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+						ui.Textf("+%d", f.more).Style(style.FontSize(textLabel), style.FontWeight(600), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 					}
 					if f.act != "" {
-						ui.Text("·").Style(style.FontSize(12), style.TextColor(p.mute), style.NoShrink(true))
-						ui.Text(f.act).Style(style.FontSize(12), style.FontWeight(700), style.TextColor(f.strong), style.NoWrap(true), style.NoShrink(true))
+						ui.Text("·").Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoShrink(true))
+						ui.Text(f.act).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(f.strong), style.NoWrap(true), style.NoShrink(true))
 					}
 				}
 			})
@@ -211,8 +195,8 @@ func (u *UI) statePill(p *pal) ui.Element {
 // as they change. The title bar's pill opens it, and the navigation
 // rail's light.
 func (u *UI) stateList(p *pal, panel ui.Element) {
-	panel.Style(style.Padding(5), style.Radius(p.r(12)), style.Background(p.sheet), style.BorderWidth(1), style.BorderColor(p.hair),
-		style.Shadow(style.BoxShadow{Y: 16, Blur: 40, Color: style.RGBA(0, 0, 0, .2)}), style.Width(340))
+	popFrame(panel, p)
+	panel.Style(style.Padding(5), style.Width(340))
 	// An entry is kept while it says the same, whatever else a snapshot
 	// brings: an action in it keeps the focus it has.
 	said := ui.NewMemoFunc(u.stateSaid, slices.Equal)
@@ -274,20 +258,20 @@ func (u *UI) stateEntry(p *pal, it stateItem, rule bool) {
 			ui.Box().Style(style.Height(1), style.Background(p.hair2), style.Margin(0, 12))
 		}
 		ui.Row().Style(style.Gap(11), style.Padding(11, 12, 12, 12), style.Align(style.Start)).Children(func() {
-			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(4)), style.Background(it.dotColor(p)), style.Margin(5, 0, 0, 0), style.NoShrink(true))
+			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(radiusTag)), style.Background(it.dotColor(p)), style.Margin(5, 0, 0, 0), style.NoShrink(true))
 			ui.Column().Style(style.Gap(3), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 				if it.up != nil {
 					updateText(p, it.up, func() ui.Element {
-						return ui.Text(it.text).Style(style.FontSize(13), style.FontWeight(650), style.TextColor(p.ink))
+						return ui.Text(it.text).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
 					})
 				} else {
-					ui.Text(it.text).Style(style.FontSize(13), style.FontWeight(650), style.LineHeight(1.35), style.TextColor(p.ink))
+					ui.Text(it.text).Style(style.FontSize(textBody), style.FontWeight(600), style.LineHeight(leadText), style.TextColor(p.ink))
 				}
 				if it.detail != "" {
-					ui.Text(it.detail).Style(style.FontSize(12), style.LineHeight(1.5), style.TextColor(p.ink2))
+					ui.Text(it.detail).Style(style.FontSize(textMeta), style.LineHeight(leadText), style.TextColor(p.ink2))
 				}
 				if it.up != nil && it.up.note != "" {
-					ui.Text(it.up.note).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.mute))
+					ui.Text(it.up.note).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(p.mute))
 				}
 				ui.Row().Style(style.Gap(14), style.Align(style.Center), style.Margin(6, 0, 0, 0)).Children(func() {
 					if it.issue != nil {
@@ -302,7 +286,7 @@ func (u *UI) stateEntry(p *pal, it stateItem, rule bool) {
 							u.stateOpen.Set(false)
 							a.click()
 						}).Children(func() {
-							t := ui.Text(a.label).Style(style.FontSize(12.5), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true))
+							t := ui.Text(a.label).Style(style.FontSize(textBody), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true))
 							if a.tip != "" {
 								t.Tooltip(a.tip)
 							}
@@ -324,7 +308,7 @@ func (u *UI) stateCalmOf(p *pal, off bool) {
 		if off {
 			col = p.faint
 		}
-		ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(4)), style.Background(col), style.Margin(5, 0, 0, 0), style.NoShrink(true))
+		ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(radiusTag)), style.Background(col), style.Margin(5, 0, 0, 0), style.NoShrink(true))
 		ui.Column().Style(style.Gap(3), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 			// The line counts the connections: a binding, as they come and go.
 			title, line := i18n.T("一切正常", "All good"), u.calmLine
@@ -333,14 +317,14 @@ func (u *UI) stateCalmOf(p *pal, off bool) {
 					return i18n.T("所有应用直接上网。打开主区域的总开关开始接管。", "Every app goes online directly. Turn on the main switch to take over.")
 				}
 			}
-			ui.Text(title).Style(style.FontSize(13), style.FontWeight(650), style.TextColor(p.ink))
-			ui.Text(line).Style(style.FontSize(12), style.LineHeight(1.5), style.FontFeatures("tnum"), style.TextColor(p.ink2))
+			ui.Text(title).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
+			ui.Text(line).Style(style.FontSize(textMeta), style.LineHeight(leadText), style.FontFeatures("tnum"), style.TextColor(p.ink2))
 			ui.Row().Style(style.Margin(6, 0, 0, 0)).Children(func() {
 				ui.ButtonBase().Key("state-log").Style(style.NoShrink(true), style.Padding(5, 6), style.Margin(-5, -6)).OnClick(func() {
 					u.stateOpen.Set(false)
 					u.page.Set("activity")
 				}).Children(func() {
-					ui.Text(i18n.T("查看日志", "View log")).Style(style.FontSize(12.5), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true))
+					ui.Text(i18n.T("查看日志", "View log")).Style(style.FontSize(textBody), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true))
 				})
 			})
 		})
@@ -377,7 +361,7 @@ func (u *UI) issueButtons(p *pal, is *Issue) {
 		w := ui.Untrack(func() issueWord { return u.issueWord(is) }) // the entry is made again as it changes (stateSaid)
 		label, busy := w.label, w.busy
 		ui.ButtonBase().Key("act").Style(style.NoShrink(true), style.Padding(5, 6), style.Margin(-5, -6)).OnClick(func() { u.issueAction(is.Action) }).Children(func() {
-			shimmer(ui.Text(label).Style(style.FontSize(12.5), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true)), busy, p)
+			shimmer(ui.Text(label).Style(style.FontSize(textBody), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true)), busy, p)
 		})
 	}
 	if id, ok := strings.CutPrefix(is.Action, "fix:"); ok {
@@ -389,7 +373,7 @@ func (u *UI) issueButtons(p *pal, is *Issue) {
 				q.Nodes, q.ExceptNodes = nil, false
 			})
 		}).Children(func() {
-			ui.Text(i18n.T("改用全部节点自动", "Use all nodes")).Style(style.FontSize(12.5), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true))
+			ui.Text(i18n.T("改用全部节点自动", "Use all nodes")).Style(style.FontSize(textBody), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true))
 		})
 	}
 }

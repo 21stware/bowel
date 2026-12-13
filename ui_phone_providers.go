@@ -106,7 +106,7 @@ func (u *UI) provPhoneList(p *pal) {
 				})
 				ui.Show(func() bool { return count() > 1 }, func() {
 					ui.Text(i18n.T("节点按这里的顺序排列；在来源的「更多」里上移、下移。", "Nodes are listed in this order; move a source up or down under its More.")).
-						Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(space4, phoneX, 0, phoneX))
+						Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.Padding(space4, phoneX, 0, phoneX))
 				})
 			})
 		})
@@ -128,7 +128,7 @@ func (u *UI) provPhoneUpdateAll(p *pal) {
 		if st.busy {
 			label = i18n.T("正在更新…", "Updating…")
 		}
-		b := ui.ButtonBase().Key("update-all").Style(style.Direction(style.Horizontal), style.Gap(6), style.Height(phoneTap), style.Padding(0, 12), style.Align(style.Center), style.Radius(p.r(12)),
+		b := ui.ButtonBase().Key("update-all").Style(style.Direction(style.Horizontal), style.Gap(6), style.Height(phoneTap), style.Padding(0, 12), style.Align(style.Center), style.Radius(p.r(radiusPanel)),
 			style.Pressed(style.Background(p.hair2))).Label(i18n.T("全部更新", "Update all"))
 		b.OnClick(func() {
 			if u.app != nil && !st.busy {
@@ -136,7 +136,7 @@ func (u *UI) provPhoneUpdateAll(p *pal) {
 			}
 		}).Children(func() {
 			ui.Icon(refreshIcon).Style(style.Width(16), style.Height(16), style.NoShrink(true), style.TextColor(p.ink2))
-			shimmer(p.word(label).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true)), st.busy, p)
+			shimmer(p.word(label).Style(style.FontSize(phoneTextBody), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true)), st.busy, p)
 		})
 	})
 }
@@ -154,10 +154,10 @@ func (u *UI) provPhoneItem(p *pal, pv ProviderView) {
 		u.phonePush("/providers/" + id)
 	}).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(4)), style.NoShrink(true),
+			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(radiusTag)), style.NoShrink(true),
 				style.Background(func() style.Color { return u.provDot(p, pv, counts.Get()) }))
 			ui.DynamicOn(busy.Get, func(busy bool) {
-				name := p.word(pv.Name).Style(style.FontSize(16), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0))
+				name := p.word(pv.Name).Style(style.FontSize(phoneTextRow), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Basis(0), style.MinWidth(0))
 				if !pv.Enabled {
 					name.Style(style.TextColor(p.mute))
 				}
@@ -189,9 +189,7 @@ func (u *UI) provPhoneItem(p *pal, pv ProviderView) {
 			if frac < .1 {
 				col = p.warn
 			}
-			ui.Box().Style(style.Height(4), style.Radius(p.r(2)), style.Background(p.paper2), style.Margin(0, 0, 0, 18)).Children(func() {
-				ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Bottom(0), style.Width(style.Percent(frac*100)), style.Radius(p.r(2)), style.Background(col))
-			})
+			meter(p, frac, col, 4).Style(style.Margin(0, 0, 0, 18))
 		}
 		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.Padding(0, 0, 0, 18), style.MinWidth(0)).Children(func() {
 			left, col := provLeft(p, pv)
@@ -199,7 +197,7 @@ func (u *UI) provPhoneItem(p *pal, pv ProviderView) {
 			if pv.Kind == "subscription" {
 				line += " · " + i18n.T("自动更新：", "Auto-update: ") + provAutoWord(pv.AutoUpdateMinutes)
 			}
-			ui.Text(line).Style(style.FontSize(13), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+			ui.Text(line).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 			if left != "" {
 				ui.Spacer()
 				cellNum(left, 13, col).Style(style.NoShrink(true))
@@ -221,7 +219,7 @@ func (u *UI) provPhoneDock(p *pal) {
 		ui.Row().Style(style.Gap(space2), style.Align(style.End)).Children(func() {
 			ui.Box().Key("field").Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 				u.provField(p, u.provAdd).Lines(1, 4).Placeholder(i18n.T("粘贴订阅或节点链接", "Paste a link")). // the longer English wrapped in the one line
-															Style(style.Width(style.Fill), style.MinHeight(phoneTap), style.Padding(11, 12), style.Radius(p.r(12)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.FontSize(15),
+															Style(style.Width(style.Fill), style.MinHeight(phoneTap), style.Padding(11, 12), style.Radius(p.r(radiusPanel)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.FontSize(phoneTextBody),
 						style.FocusWithin(style.BorderColor(p.ink)))
 			})
 			// 添加 while there is text or it is being added, 扫码 otherwise.
@@ -310,14 +308,14 @@ func (u *UI) provPhoneScanActs() []phoneAction {
 
 // provPhoneIcon 是导入栏里 44×44 的图标按钮；icon 为 nil 时画一个 ＋。
 func (u *UI) provPhoneIcon(p *pal, key string, icon *ui.SVG, label string) ui.Element {
-	b := ui.ButtonBase().Key(key).Style(style.Width(phoneTap), style.Height(phoneTap), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.Radius(p.r(12)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card),
+	b := ui.ButtonBase().Key(key).Style(style.Width(phoneTap), style.Height(phoneTap), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.Radius(p.r(radiusPanel)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card),
 		style.Pressed(style.Background(p.hair2))).Label(label)
 	return b.Children(func() {
 		if icon != nil {
 			ui.Icon(icon).Style(style.Width(20), style.Height(20), style.TextColor(p.ink2))
 			return
 		}
-		ui.Text("＋").Style(style.FontSize(20), style.TextColor(p.ink2))
+		ui.Text("＋").Style(style.FontSize(phoneTextTitle), style.TextColor(p.ink2))
 	})
 }
 
@@ -345,7 +343,7 @@ func (u *UI) provPhoneDetail(p *pal, r *ui.Route, id string) {
 		return i18n.T("提供商", "Provider")
 	})
 	ui.Show(func() bool { return cur.Get().ID == "" }, func() {
-		ui.Text(i18n.T("这个来源已经删除。", "This source is gone.")).Style(style.FontSize(15), style.TextColor(p.mute), style.Padding(space4, phoneX))
+		ui.Text(i18n.T("这个来源已经删除。", "This source is gone.")).Style(style.FontSize(phoneTextBody), style.TextColor(p.mute), style.Padding(space4, phoneX))
 	}, func() {
 		busy := ui.NewMemo(func() bool { return u.provBusy(cur.Get()) })
 		nodes := ui.NewMemoFunc(func() []NodeView { return u.provNodesOf(id) }, provSame)
@@ -384,7 +382,7 @@ func (u *UI) provPhoneRename(p *pal, id string) {
 			u.provRename(id, pr.newName.Peek())
 		}
 	}
-	ui.TextInput(pr.newName).OnSubmit(keep).Key("rename").Style(style.Width(style.Fill), style.MinHeight(phoneTap), style.Padding(10, 12), style.Radius(p.r(10)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.ink), style.FontSize(20), style.FontWeight(700)).
+	ui.TextInput(pr.newName).OnSubmit(keep).Key("rename").Style(style.Width(style.Fill), style.MinHeight(phoneTap), style.Padding(10, 12), style.Radius(p.r(radiusCard)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.ink), style.FontSize(phoneTextTitle), style.FontWeight(600)).
 		Label(i18n.T("名称", "Name")).AutoFocus().OnFocusLeave(keep)
 	ui.Row().Style(style.Gap(space2)).Children(func() {
 		ui.Spacer()
@@ -419,7 +417,7 @@ func (u *UI) provPhoneActions(p *pal, pv ProviderView, busy bool, more *ui.Signa
 	}
 	if provShares(pv.Kind) {
 		// An icon: in words it would push 启用 onto a line of its own.
-		ui.ButtonBase().Key("copy").Style(style.Width(provPhoneH), style.Height(provPhoneH), style.Align(style.Center), style.Justify(style.Center), style.Radius(p.r(8)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card), style.NoShrink(true),
+		ui.ButtonBase().Key("copy").Style(style.Width(provPhoneH), style.Height(provPhoneH), style.Align(style.Center), style.Justify(style.Center), style.Radius(p.r(radiusBox)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card), style.NoShrink(true),
 			style.Pressed(style.BorderColor(p.ink), style.Background(p.hair2))).Label(provCopyWord(pv.Kind)).
 			OnClick(func() { u.provCopy(c, pv) }).Children(func() {
 			ui.Icon(provCopyIcon).Style(style.Width(18), style.Height(18), style.TextColor(p.ink))
@@ -453,7 +451,7 @@ func (u *UI) provPhoneMeta(p *pal, pv ProviderView, busy bool) {
 		return meta
 	}
 	if ui.Untrack(meta) != "" {
-		shimmer(ui.Text(meta).Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true)), busy, p)
+		shimmer(ui.Text(meta).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.NoWrap(true)), busy, p)
 	}
 	if pv.Kind != "subscription" {
 		return
@@ -501,7 +499,7 @@ func (u *UI) provPhoneTest(p *pal, pv ProviderView) {
 		phoneSheetFit(p, open, i18n.T("测速", "Test"), n, func(w float32) float32 {
 			var rows []phoneLine
 			for _, o := range targets() {
-				rows = append(rows, phoneLine{o.Label, 15, o.Sub})
+				rows = append(rows, phoneLine{o.Label, phoneTextBody, o.Sub})
 			}
 			return phoneRowsNeed(p, w, 18+space3, rows)
 		}, func() {
@@ -522,15 +520,15 @@ func (u *UI) provPhoneTest(p *pal, pv ProviderView) {
 					}
 				}).Children(func() {
 					ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-						ui.Text(o.Label).Style(style.FontSize(15), style.FontWeight(500), style.TextColor(p.ink))
-						ui.Text(o.Sub).Style(style.FontSize(13), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
+						ui.Text(o.Label).Style(style.FontSize(phoneTextBody), style.FontWeight(500), style.TextColor(p.ink))
+						ui.Text(o.Sub).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
 					})
 					ui.Text(func() string {
 						if tid := pr.tid.Get(); tid == route || tid == "" && route == "default" {
 							return "✓"
 						}
 						return ""
-					}).Style(style.FontSize(16), style.FontWeight(700), style.TextColor(p.accentLine), style.Width(18), style.NoShrink(true))
+					}).Style(style.FontSize(phoneTextRow), style.FontWeight(600), style.TextColor(p.accentLine), style.Width(18), style.NoShrink(true))
 				})
 			}
 		})
@@ -650,7 +648,7 @@ func (u *UI) provPhoneNodes(p *pal, cur *ui.Memo[ProviderView]) {
 
 	ui.Column().Key("filters").Style(style.Gap(space2), style.Padding(space3, phoneX, space2, phoneX)).Children(func() {
 		ui.TextInput(pr.q).Placeholder(i18n.T("关键字，多个用逗号分开", "Keywords, separated by commas")).Key("q").
-			Style(style.Width(style.Fill), style.Height(provPhoneH), style.Padding(0, 12), style.Radius(p.r(8)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.FontSize(14),
+			Style(style.Width(style.Fill), style.Height(provPhoneH), style.Padding(0, 12), style.Radius(p.r(radiusBox)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.FontSize(phoneTextNote),
 				style.FocusWithin(style.BorderColor(p.ink))).
 			Label(i18n.T("筛选节点", "Filter nodes"))
 		// The four choices on one line that scrolls sideways, as chips:
@@ -725,12 +723,12 @@ func (u *UI) provPhoneNodes(p *pal, cur *ui.Memo[ProviderView]) {
 	nodes := ui.List(listItems, func(r provListRow) string { return r.id }, func(r provListRow, _ ui.ListRow) {
 		switch r.kind {
 		case 1:
-			ui.Text(r.msg).Style(style.FontSize(14), style.TextColor(p.mute), style.Padding(space3, phoneX))
+			ui.Text(r.msg).Style(style.FontSize(phoneTextNote), style.TextColor(p.mute), style.Padding(space3, phoneX))
 		case 2:
-			ui.Textf(i18n.T("还有 %d 个节点…", "%d more nodes…"), r.more).Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(space2, phoneX))
+			ui.Textf(i18n.T("还有 %d 个节点…", "%d more nodes…"), r.more).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.Padding(space2, phoneX))
 		case 3:
 			ui.Textf(i18n.T("慢或不稳：延迟 %d ms 以上，或最近 12 次里失败 3 次以上。取消勾选的节点不再使用：路由组不会选它，订阅更新后仍保持，也不再测速。", "Slow or unsteady: %d ms or more, or 3 failures in the last 12. An unticked node is not in use: route groups don't pick it, it stays so when the subscription updates, and it isn't tested."), provSlowMs).Key("note").
-				Style(style.FontSize(13), style.LineHeight(1.5), style.TextColor(p.mute), style.Padding(space3, phoneX, 0, phoneX))
+				Style(style.FontSize(phoneTextMeta), style.LineHeight(leadText), style.TextColor(p.mute), style.Padding(space3, phoneX, 0, phoneX))
 		default:
 			if r.it.head {
 				ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.provGroupRow(p, r.it.group, r.it.key, r.it.members) })
@@ -764,7 +762,7 @@ func (u *UI) provPhoneNode(p *pal, r provNode, group string, cols phoneNodeCols)
 			if r.hidden {
 				label = i18n.T("恢复使用", "Bring back into use")
 			}
-			ui.ButtonBase().Key("ck").Style(style.Width(phoneTap), style.Height(phoneTap), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.Radius(p.r(8)),
+			ui.ButtonBase().Key("ck").Style(style.Width(phoneTap), style.Height(phoneTap), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.Radius(p.r(radiusBox)),
 				style.Pressed(style.Background(p.hair2))).Label(label).
 				OnClick(func() {
 					if r.hidden {
@@ -809,10 +807,10 @@ const provChipH = 36
 var provCopyIcon = icon(`<rect x="8.5" y="8.5" width="12" height="12" rx="2"/><path d="M15.5 8.5v-3a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h3"/>`)
 
 func provPhoneBtn(p *pal, label string, menu bool) ui.Element {
-	b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Gap(5), style.Align(style.Center), style.Height(provPhoneH), style.Padding(0, 14), style.Radius(p.r(8)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card), style.NoShrink(true),
+	b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Gap(5), style.Align(style.Center), style.Height(provPhoneH), style.Padding(0, 14), style.Radius(p.r(radiusBox)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card), style.NoShrink(true),
 		style.Pressed(style.BorderColor(p.ink), style.Background(p.hair2))).Label(label)
 	return b.Children(func() {
-		p.word(label).Style(style.FontSize(14), style.FontWeight(500), style.TextColor(p.ink), style.NoWrap(true))
+		p.word(label).Style(style.FontSize(phoneTextNote), style.FontWeight(500), style.TextColor(p.ink), style.NoWrap(true))
 		if menu {
 			chevron(p.mute, false)
 		}
@@ -838,8 +836,8 @@ func provPhonePill(p *pal, key, title string, labels []string, sel func() int, m
 		ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Top((ctlTouch-provChipH)/2), style.Height(provChipH), style.Radius(min(p.r(9999), provChipH/2)),
 			style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
 			style.GroupPressed(style.BorderColor(p.ink), style.Background(p.hair2.Over(p.card)))).IgnoreInput(true).AccessHidden(true)
-		ui.Text(title).Style(style.FontSize(13), style.TextColor(p.mute), style.NoWrap(true))
-		ui.Text(cur).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+		ui.Text(title).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.NoWrap(true))
+		ui.Text(cur).Style(style.FontSize(phoneTextNote), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 		if mark != nil {
 			mark()
 		}
@@ -880,7 +878,7 @@ func (u *UI) provPhoneEnabled(p *pal, pv ProviderView) {
 			word = i18n.T("已停用", "Disabled")
 		}
 		ui.ButtonBase().Key("word").Style(style.MinHeight(phoneTap), style.Align(style.Center)).Label(word).OnClick(func() { on.Set(!on.Peek()) }).Children(func() {
-			ui.Text(word).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
+			ui.Text(word).Style(style.FontSize(phoneTextNote), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
 		})
 	})
 }

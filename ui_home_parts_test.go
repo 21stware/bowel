@@ -35,7 +35,7 @@ func TestBoardLayout(t *testing.T) {
 	i := slices.IndexFunc(cells, func(c cell) bool { return c.id == "routes" })
 	open := u.layBoard(1060, 700, "routes", 0)
 	if o, n := open.final[i], open.normal[i]; o.W*o.H <= n.W*n.H {
-		t.Errorf("open, 分组策略 is %v, no larger than %v", o, n)
+		t.Errorf("open, 路由组 is %v, no larger than %v", o, n)
 	}
 	col := u.layBoard(600, 900, "map", 340)
 	if !col.column || col.contentH < 900 {
@@ -65,12 +65,12 @@ func TestEventKeysStay(t *testing.T) {
 	}
 }
 
-// TestRoutesCellFollowsSnapshot: 分组策略 on the board shows each group's
+// TestRoutesCellFollowsSnapshot: 路由组 on the board shows each group's
 // exit, and a group moved to another node shows the new one without the
 // cell being made again.
 func TestRoutesCellFollowsSnapshot(t *testing.T) {
 	u := snapUI()
-	// 拦截's words are 分组策略's own page's (ui_routes.go).
+	// 拦截's words are 路由组's own page's (ui_routes.go).
 	u.editSnap(func(s *Snapshot) {
 		s.Routes = slices.DeleteFunc(s.Routes, func(r RouteView) bool { return r.Reject })
 	})

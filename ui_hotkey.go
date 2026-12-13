@@ -236,8 +236,7 @@ func (u *UI) hotkeyOption(p *pal) {
 		b := ui.ButtonBase().Key("hotkey").Label(title).Ref(&r.field)
 		ctlFrame(b, p, ctlPlain, ctlM)
 		// Recording: the accent, as a field taking keys.
-		b.Style(style.MinWidth(132), style.When(r.on.Get, style.BorderColor(p.accentLine),
-			style.Shadow(style.BoxShadow{Spread: 3, Color: p.accentLine.Alpha(.16)})))
+		b.Style(style.MinWidth(132), style.When(r.on.Get, style.BorderColor(p.accentLine)))
 		b.OnKey(u.hotkeyKey).OnFocusLeave(u.endHotkeyRec)
 		b.OnClick(func() {
 			if !r.on.Peek() {
@@ -263,7 +262,7 @@ func (u *UI) hotkeyOption(p *pal) {
 			return p.ink
 		}
 		b.Children(func() {
-			p.wordOf(word).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(col), style.NoWrap(true))
+			p.wordOf(word).Style(style.FontSize(textBody), style.FontWeight(500), style.TextColor(col), style.NoWrap(true))
 		})
 		ui.Show(r.on.Get, func() {
 			ui.Text(func() string {
@@ -271,7 +270,7 @@ func (u *UI) hotkeyOption(p *pal) {
 					return h
 				}
 				return i18n.T("Esc 取消", "Esc to cancel")
-			}).Style(style.FontSize(11.5), style.TextColor(p.mute))
+			}).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 		}, func() {
 			ui.Show(func() bool { return saved() != "" }, func() {
 				iconBtn(p, "×", 15, i18n.T("清除快捷键", "Clear the shortcut")).Key("hotkey-clear").

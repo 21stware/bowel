@@ -347,7 +347,7 @@ func (u *UI) exitNormal(p *pal, box ui.Rect) {
 	pad(16).Style(s.Padding(tight(14, 18), paneX, tight(14, 20), paneX)).Children(func() {
 		u.exitHead(p)
 		// The whole line, the flag, and the name, opens the drawer.
-		line := ui.ButtonBase().Key("flow-node").Group().Style(s.Direction(s.Horizontal), s.Gap(12), s.Align(s.Baseline), s.Margin(tight(8, 14), -8, 0, -8), s.Padding(2, 8), s.Radius(p.r(8)), s.MinWidth(0),
+		line := ui.ButtonBase().Key("flow-node").Group().Style(s.Direction(s.Horizontal), s.Gap(12), s.Align(s.Baseline), s.Margin(tight(8, 14), -8, 0, -8), s.Padding(2, 8), s.Radius(p.r(radiusBox)), s.MinWidth(0),
 			s.When(func() bool { return u.flowPicks(now.Get().mode, now.Get().rid) }, s.Hover(s.Background(p.hover)), s.Pressed(s.Background(p.hair2))),
 			s.Cursor(s.CursorPointer)).
 			Label(func() string { return now.Get().headline }).Tooltip(i18n.T("换节点", "Change node")).Disabled(func() bool { return !u.flowPicks(now.Get().mode, now.Get().rid) }).DimDisabled(false).OnClick(func() {
@@ -366,7 +366,7 @@ func (u *UI) exitNormal(p *pal, box ui.Rect) {
 						}
 						size := big
 						for ; size > small; size-- {
-							w := p.dispWidth(n.headline, size, 700)
+							w := p.dispWidth(n.headline, size, 600)
 							if n.ok { // as flagged lays it out
 								w += round(size*.8) + round(size*.34)
 							}
@@ -393,7 +393,7 @@ func (u *UI) exitNormal(p *pal, box ui.Rect) {
 			})
 		})
 		u.flowDeck(p, now)
-		ui.Text(u.flowSay).Key("exit-flow").Style(s.FontSize(12.5), s.FontFeatures("tnum"), s.TextColor(p.mute), s.SingleLine(true), s.Margin(3, 0, 0, 0), s.MinHeight(17)).Tooltip(u.flowSay)
+		ui.Text(u.flowSay).Key("exit-flow").Style(s.FontSize(textBody), s.FontFeatures("tnum"), s.TextColor(p.mute), s.SingleLine(true), s.Margin(3, 0, 0, 0), s.MinHeight(17)).Tooltip(u.flowSay)
 		ui.Spacer()
 		u.exitDelay(p, now, tight(26, 34))
 		ui.Row().Key("flow-btns").Style(s.Gap(8), s.Margin(tight(10, 16), 0, 0, 0), s.Align(s.Center), s.MinHeight(ctlM), s.NoShrink(true)).Children(func() {
@@ -445,7 +445,7 @@ func (u *UI) exitHead(p *pal) {
 			}
 			say := i18n.T("选择显示哪个分组的出口", "Choose whose exit to show")
 			lit := s.Background(p.ink.Alpha(.06))
-			b := ui.ButtonBase().Key("exit-route").Style(s.Direction(s.Horizontal), s.Gap(5), s.Align(s.Center), s.Padding(2, 6), s.Margin(-2, -6), s.Radius(p.r(5)), s.Shrink(1), s.MinWidth(0), s.Hover(lit), s.Pressed(lit)).
+			b := ui.ButtonBase().Key("exit-route").Style(s.Direction(s.Horizontal), s.Gap(5), s.Align(s.Center), s.Padding(2, 6), s.Margin(-2, -6), s.Radius(p.r(radiusInner)), s.Shrink(1), s.MinWidth(0), s.Hover(lit), s.Pressed(lit)).
 				Label(l.label).Tooltip(say)
 			b.Children(func() {
 				title()
@@ -493,14 +493,14 @@ func (u *UI) exitDelay(p *pal, now *ui.Memo[heroNow], size float32) {
 		ui.Row().Key("exit-delay").Style(s.Gap(14), s.Align(s.End), s.NoShrink(true), s.MinHeight(size)).Children(func() {
 			switch {
 			case !d.tested:
-				ui.Text(i18n.T("未测速", "Not tested")).Style(s.FontSize(16), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
+				ui.Text(i18n.T("未测速", "Not tested")).Style(s.FontSize(textSection), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
 			case d.timedOut || d.ms <= 0:
 				failedDelay(p, ex, 17)
 			default:
 				col := delayColor(p, ex.Delay, ex.Tested)
 				ui.Row().Style(s.Gap(5), s.Align(s.Baseline), s.NoShrink(true)).Children(func() {
-					disp(ui.Text(itoa(d.ms)), p).Style(s.FontSize(size), s.LineHeight(1), s.FontWeight(700), s.FontFeatures("tnum"), s.TextColor(col), s.NoWrap(true)).ContentTransition(morphText)
-					ui.Text("ms").Style(s.FontSize(14), s.FontWeight(600), s.TextColor(col))
+					disp(ui.Text(itoa(d.ms)), p).Style(s.FontSize(size), s.LineHeight(1), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(col), s.NoWrap(true)).ContentTransition(morphText)
+					ui.Text("ms").Style(s.FontSize(textRow), s.FontWeight(600), s.TextColor(col))
 				})
 			}
 			if hist := ex.History; len(hist) > 0 {
@@ -509,7 +509,7 @@ func (u *UI) exitDelay(p *pal, now *ui.Memo[heroNow], size float32) {
 			}
 			if d.ip != "" {
 				ui.Spacer()
-				ui.Text(d.ip).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.mute), s.SingleLine(true), s.Shrink(1), s.MinWidth(0), s.Margin(0, 0, 2, 0)).Tooltip(i18n.T("出口 IP ", "Exit IP ") + exitNet(ex.Where))
+				ui.Text(d.ip).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute), s.SingleLine(true), s.Shrink(1), s.MinWidth(0), s.Margin(0, 0, 2, 0)).Tooltip(i18n.T("出口 IP ", "Exit IP ") + exitNet(ex.Where))
 			}
 		})
 	})
@@ -556,14 +556,14 @@ func (u *UI) flowSay() string {
 func (u *UI) flowDeck(p *pal, now *ui.Memo[heroNow]) {
 	ui.Row().Key("flow-deck").Style(s.Gap(8), s.Margin(4, 0, 0, 0), s.Align(s.Center), s.MinWidth(0), s.MinHeight(17)).Children(func() {
 		say := func(text string, col s.Color) ui.Element {
-			return ui.Text(text).Style(s.FontSize(12.5), s.TextColor(col), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0)).Tooltip(text)
+			return ui.Text(text).Style(s.FontSize(textBody), s.TextColor(col), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0)).Tooltip(text)
 		}
 		addr := func(l Located) {
 			if l.IP == "" {
 				return
 			}
 			ui.Spacer()
-			ui.Text(l.IP).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.mute), s.SingleLine(true), s.MaxWidth(150), s.NoShrink(true)).Tooltip(i18n.T("出口 IP ", "Exit IP ") + exitNet(l))
+			ui.Text(l.IP).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute), s.SingleLine(true), s.MaxWidth(150), s.NoShrink(true)).Tooltip(i18n.T("出口 IP ", "Exit IP ") + exitNet(l))
 		}
 		type look struct {
 			n       heroNow
@@ -606,7 +606,7 @@ func (u *UI) flowDeck(p *pal, now *ui.Memo[heroNow]) {
 			case !n.on:
 				say(i18n.T("流量不经过 Bowel · 现在也可以先选好", "Traffic doesn't go through Bowel · you can choose ahead of time"), p.ink2)
 			case n.ok:
-				ui.Text(n.place).Style(s.FontSize(12.5), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
+				ui.Text(n.place).Style(s.FontSize(textBody), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
 				locTag(p, n.src)
 				parts := []string{}
 				for _, w := range []string{n.typ, n.provider} {
@@ -692,7 +692,7 @@ func groupsWord() string { return i18n.T("分组出口", "Group exits") }
 // groupsHead is the cell's title, and what leads on.
 func (u *UI) groupsHead(p *pal, title, more string, do func()) {
 	ui.Row().Key("groups-head").Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Height(28)).Children(func() {
-		cellKicker(p, "groups", title).Style(s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+		boardKicker(p, "groups", title, false)
 		if more != "" {
 			ui.Spacer()
 			link(p, more, do).Style(s.NoShrink(true))
@@ -742,7 +742,7 @@ func (u *UI) groupsNormal(p *pal, box ui.Rect) {
 				u.fastRows(p, n)
 			} else {
 				u.groupsHead(p, groupsWord(), "", nil)
-				ui.Text(i18n.T("规则暂停，切换到规则模式后生效", "Rules are paused; the groups take effect again in rule mode")).Style(s.FontSize(12), s.TextColor(p.mute), s.Margin(4, 0, 0, 0), s.MaxLines(2))
+				ui.Text(i18n.T("规则暂停，切换到规则模式后生效", "Rules are paused; the groups take effect again in rule mode")).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Margin(4, 0, 0, 0), s.MaxLines(2))
 			}
 			if kept == 0 {
 				return
@@ -753,7 +753,7 @@ func (u *UI) groupsNormal(p *pal, box ui.Rect) {
 				say = i18n.T("已锁定出口 · 不受直连模式影响", "Exit locked · not affected by direct mode")
 				kept = min(l.locked, fit-1)
 			}
-			ui.Text(say).Style(s.FontSize(11), s.TextColor(p.mute), s.SingleLine(true), s.NoShrink(true), s.Margin(6, 0, 2, 0))
+			ui.Text(say).Style(s.FontSize(textLabel), s.TextColor(p.mute), s.SingleLine(true), s.NoShrink(true), s.Margin(6, 0, 2, 0))
 			u.exitRows(p, box, max(1, kept), true)
 		})
 	})
@@ -805,7 +805,7 @@ func (u *UI) exitRows(p *pal, box ui.Rect, n int, locked bool) {
 	items := func() []routeRowItem { return u.exitItems(p, box.W-2*paneX, n, locked) }
 	ui.Column().Key("exit-rows").Style(s.NoShrink(true), s.Margin(0, -paneX)).Children(func() {
 		ui.Show(func() bool { return len(items()) == 0 }, func() {
-			ui.Text(i18n.T("没有可以选择节点的分组", "No group chooses a node")).Style(s.FontSize(12), s.TextColor(p.mute), s.Padding(8, paneX))
+			ui.Text(i18n.T("没有可以选择节点的分组", "No group chooses a node")).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Padding(8, paneX))
 		})
 		ui.ForStore(items, func(r routeRowItem) string { return r.kind + ":" + r.rid }, func(rs *ui.Store[routeRowItem]) {
 			if rs.Peek().kind == "more" {
@@ -863,13 +863,13 @@ func (u *UI) groupsMore(p *pal, rs *ui.Store[routeRowItem]) {
 					swatch(p.routeColor(rid), 7)
 				}
 			})
-			ui.Textf(i18n.T("还有 %d 个分组", "%d more groups"), len(r.hidden)).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true))
+			ui.Textf(i18n.T("还有 %d 个分组", "%d more groups"), len(r.hidden)).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true))
 			if r.down > 0 {
-				ui.Textf(i18n.T("· %d 个不可用", "· %d down"), r.down).Style(s.FontSize(12), s.TextColor(p.signal), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+				ui.Textf(i18n.T("· %d 个不可用", "· %d down"), r.down).Style(s.FontSize(textMeta), s.TextColor(p.signal), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 			}
 		})
 		ui.Spacer()
-		ui.Text(i18n.T("展开 →", "Open →")).Style(s.FontSize(12), s.TextColor(p.mute), s.NoWrap(true), s.GroupHover(s.TextColor(p.ink)))
+		ui.Text(i18n.T("展开 →", "Open →")).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.NoWrap(true), s.GroupHover(s.TextColor(p.ink)))
 	})
 }
 
@@ -902,7 +902,7 @@ func (u *UI) fastRows(p *pal, n int) {
 					return i18n.T("还没有节点", "No nodes yet")
 				}
 				return i18n.T("还没有测速结果", "No test results yet")
-			}).Style(s.FontSize(12), s.TextColor(p.mute), s.Padding(8, 0))
+			}).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Padding(8, 0))
 		})
 		ui.ForStore(fast, func(nd NodeView) string { return nd.Name }, func(st *ui.Store[NodeView]) {
 			name := st.Peek().Name
@@ -911,14 +911,14 @@ func (u *UI) fastRows(p *pal, n int) {
 				s.Hover(s.Background(p.hover)), s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.hair2)).
 				Label(st.Peek().Display).OnClick(func() { u.do(func() error { return u.app.selectNode(routes.Default, name) }) }).Children(func() {
 				ui.DynamicOn(func() string { return nodeFlag(st.Get()) }, func(f string) { flagBadge(p, f, 14) })
-				ui.Text(func() string { return st.Get().Display }).Style(s.FontSize(13.5), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+				ui.Text(func() string { return st.Get().Display }).Style(s.FontSize(textRow), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 				ui.Text(func() string {
 					return protoShort(st.Get().Type) + " · " + u.providerName(st.Get().Provider)
-				}).Style(s.FontSize(11.5), s.TextColor(p.mute), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
+				}).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
 				ui.Box().Style(s.Width(12), s.NoShrink(true)).Children(func() {
-					ui.Show(on, func() { ui.Text("✓").Style(s.FontSize(12), s.FontWeight(700), s.TextColor(p.ink)) })
+					ui.Show(on, func() { ui.Text("✓").Style(s.FontSize(textMeta), s.FontWeight(600), s.TextColor(p.ink)) })
 				})
-				ui.Text(func() string { return fmtDelay(st.Get()) }).Style(s.FontSize(12), s.FontFeatures("tnum"), s.FontWeight(600), s.NoWrap(true), s.NoShrink(true),
+				ui.Text(func() string { return fmtDelay(st.Get()) }).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.FontWeight(600), s.NoWrap(true), s.NoShrink(true),
 					s.TextColor(func() s.Color { n := st.Get(); return delayColor(p, n.Delay, n.Tested) }))
 			})
 		})
@@ -973,7 +973,7 @@ func (u *UI) rowSeen(rs *ui.Store[routeRowItem]) {
 func (u *UI) rowName(p *pal, rs *ui.Store[routeRowItem]) {
 	rid := rs.Peek().rid
 	u.share(routeNameMatch{rid}, "route:"+rid, func() ui.Element {
-		return ui.Text(func() string { return rs.Get().name }).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(p.ink), s.MaxWidth(func() float32 { return rs.Get().nameW }), s.SingleLine(true)).
+		return ui.Text(func() string { return rs.Get().name }).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.MaxWidth(func() float32 { return rs.Get().nameW }), s.SingleLine(true)).
 			Tooltip(func() string {
 				if r := rs.Get(); r.cut {
 					return r.name
@@ -1001,7 +1001,7 @@ func (u *UI) rowExit(p *pal, rs *ui.Store[routeRowItem], lit func() bool) {
 				return exitKey{r.hasNode, r.busy, nodeFlag(r.node)}
 			}, func(k exitKey) {
 				text := func() ui.Element {
-					return shimmer(ui.Text(func() string { return rs.Get().exit }).Style(s.FontSize(13.5), s.FontWeight(600), s.TextColor(p.ink), s.Shrink(1), s.MinWidth(0), s.SingleLine(true),
+					return shimmer(ui.Text(func() string { return rs.Get().exit }).Style(s.FontSize(textRow), s.FontWeight(600), s.TextColor(p.ink), s.Shrink(1), s.MinWidth(0), s.SingleLine(true),
 						s.When(lit, s.GroupHover(s.Underline(true)))).ContentTransition(morphText), k.busy, p)
 				}
 				if k.hasNode {
@@ -1029,13 +1029,13 @@ func (u *UI) rowDelay(p *pal, rs *ui.Store[routeRowItem], dash bool) {
 		case d.bad:
 			failedDelay(p, rs.Peek().node, 11)
 		case d.ok:
-			t := ui.Text(func() string { return rs.Get().delay }).Style(s.FontSize(12), s.FontWeight(600), s.FontFeatures("tnum"), s.NoWrap(true),
+			t := ui.Text(func() string { return rs.Get().delay }).Style(s.FontSize(textMeta), s.FontWeight(600), s.FontFeatures("tnum"), s.NoWrap(true),
 				s.TextColor(func() s.Color { n := rs.Get().node; return delayColor(p, n.Delay, n.Tested) }))
 			if rs.Peek().delayShared {
 				t.Style(fly(delayMatch{rid}))
 			}
 		case dash:
-			ui.Text("—").Style(s.FontSize(12), s.TextColor(p.mute))
+			ui.Text("—").Style(s.FontSize(textMeta), s.TextColor(p.mute))
 		}
 	})
 }
@@ -1078,7 +1078,7 @@ func (u *UI) groupsRow(p *pal, rs *ui.Store[routeRowItem], cols flowCols) {
 		if cols.policy {
 			word := func() string { return u.policyLong(u.route(rid)) }
 			ui.ButtonBase().Key("policy").Group().Style(s.Width(flowPolicyW), s.NoShrink(true), s.Align(s.Start), s.Justify(s.Start)).Label(func() string { return i18n.T("节点策略", "Node strategy") + " " + word() }).OnClick(openDrawer).Children(func() {
-				ui.Text(word).Style(s.FontSize(11.5), s.TextColor(p.mute), s.SingleLine(true), s.When(pick, s.GroupHover(s.TextColor(p.ink), s.Underline(true))))
+				ui.Text(word).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.SingleLine(true), s.When(pick, s.GroupHover(s.TextColor(p.ink), s.Underline(true))))
 			})
 		}
 		ui.ButtonBase().Key("node").Group().Style(s.Direction(s.Horizontal), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center), s.Justify(s.Start), s.Height(s.Fill)).
@@ -1086,7 +1086,7 @@ func (u *UI) groupsRow(p *pal, rs *ui.Store[routeRowItem], cols flowCols) {
 		ui.Row().Style(s.Width(flowDelayW), s.NoShrink(true), s.Justify(s.End)).Children(func() { u.rowDelay(p, rs, true) })
 		reject := func() bool { return u.route(rid).Reject }
 		num := func(w float32, f func() string) {
-			ui.Text(f).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.ink2), s.Width(w), s.NoShrink(true), s.NoWrap(true), s.TextAlign(s.End))
+			ui.Text(f).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.ink2), s.Width(w), s.NoShrink(true), s.NoWrap(true), s.TextAlign(s.End))
 		}
 		if cols.conns {
 			num(flowConnsW, func() string {
@@ -1108,9 +1108,9 @@ func (u *UI) groupsRow(p *pal, rs *ui.Store[routeRowItem], cols flowCols) {
 					return fmt.Sprintf(i18n.T("拦截 %d 次", "Blocked %d×"), u.tick.Get().Blocked)
 				}
 				return fmt.Sprintf("%s · %d%%", fmtBytes(int64(float64(u.tick.Get().TodayDown)*u.route(rid).Share)), sharePct(u.route(rid).Share))
-			}).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.ink2), s.NoWrap(true))
-			ui.Box().Style(s.Width(s.Fill), s.Height(3), s.Radius(p.r(2)), s.Background(p.hair2)).Children(func() {
-				ui.Box().Style(s.Height(s.Fill), s.Radius(p.r(2)), s.Background(p.routeColor(rid)), s.Width(func() s.Length {
+			}).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.ink2), s.NoWrap(true))
+			ui.Box().Style(s.Width(s.Fill), s.Height(3), s.Radius(p.r(radiusMark)), s.Background(p.hair2)).Children(func() {
+				ui.Box().Style(s.Height(s.Fill), s.Radius(p.r(radiusMark)), s.Background(p.routeColor(rid)), s.Width(func() s.Length {
 					var most float64
 					for _, r := range u.snap.Get().Routes {
 						most = max(most, r.Share)
@@ -1178,7 +1178,7 @@ func (u *UI) groupsExpanded(p *pal, box ui.Rect) {
 		})
 	})
 	ui.Row().Style(s.Gap(12), s.Padding(10, paneX, 14, paneX), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		ui.Text(i18n.T("点击分组，线路、流量和应用只显示它的数据", "Press a group to show it alone on the map, in traffic and in apps")).Style(s.FontSize(11.5), s.TextColor(p.mute), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true))
+		ui.Text(i18n.T("点击分组，线路、流量和应用只显示它的数据", "Press a group to show it alone on the map, in traffic and in apps")).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.SingleLine(true))
 		ui.DynamicOn(func() bool { return u.snap.Get().Imported != nil }, func(imported bool) {
 			word := i18n.T("在「路由组」中修改规则和范围 →", "Change rules and ranges in Routes →")
 			if imported { // nothing there is changed by hand
@@ -1194,10 +1194,10 @@ func (u *UI) groupsCompact(p *pal, v string, h float32) {
 	paused := func() bool { return u.snap.Get().Mode != "rule" }
 	// With a narrow column there is room for the groups themselves.
 	if v == "column" && h >= 150 {
-		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(12, 18), s.Gap(5), s.Overflow(s.Clip), s.ClipInset(s.Inset{Bottom: 12})).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(space3, space4), s.Gap(space1), s.Overflow(s.Clip), s.ClipInset(s.Inset{Bottom: 12})).Children(func() {
 			cellKicker(p, "groups", groupsWord())
 			ui.Show(paused, func() {
-				ui.Text(i18n.T("规则暂停", "Rules paused")).Style(s.FontSize(11.5), s.TextColor(p.mute))
+				ui.Text(i18n.T("规则暂停", "Rules paused")).Style(s.FontSize(textMeta), s.TextColor(p.mute))
 			}, func() {
 				ui.Column().Key("rows").Style(s.Margin(4, 0, 0, 0), s.MinWidth(0)).Children(func() { u.compactRouteRows(p) })
 			})
@@ -1282,9 +1282,9 @@ func (u *UI) takeState(p *pal) ui.Element {
 				}
 				return p.faint
 			}
-			ui.Box().Style(s.Width(6), s.Height(6), s.Radius(p.r(3)), s.NoShrink(true), s.Background(col))
+			ui.Box().Style(s.Width(6), s.Height(6), s.Radius(p.r(radiusTag)), s.NoShrink(true), s.Background(col))
 			ui.DynamicOn(func() bool { return u.pending("takeover") }, func(busy bool) {
-				shimmer(ui.Text(func() string { w, _ := u.takeHeadWord(); return w }).Style(s.FontSize(12), s.FontWeight(600), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+				shimmer(ui.Text(func() string { w, _ := u.takeHeadWord(); return w }).Style(s.FontSize(textMeta), s.FontWeight(600), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 					s.TextColor(func() s.Color {
 						if _, bad := u.takeHeadWord(); bad {
 							return p.signal
@@ -1478,7 +1478,7 @@ func (u *UI) choiceCell(p *pal, title, words func(), say func() (string, bool), 
 		ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Height(28)).Children(title)
 		ui.Column().Style(s.Margin(8, 0, 0, 0), s.NoShrink(true)).Children(words)
 		get := func() string { t, _ := say(); return t }
-		ui.Text(get).Style(s.FontSize(12), s.MaxLines(2), s.Ellipsis("…"), s.Margin(9, 0, 0, 0), s.TextColor(func() s.Color {
+		ui.Text(get).Style(s.FontSize(textMeta), s.MaxLines(2), s.Ellipsis("…"), s.Margin(9, 0, 0, 0), s.TextColor(func() s.Color {
 			if _, bad := say(); bad {
 				return p.signal
 			}
@@ -1497,7 +1497,7 @@ func modesWord() string { return i18n.T("模式", "Mode") }
 
 // modeNormal is 模式 on the board.
 func (u *UI) modeNormal(p *pal, box ui.Rect) {
-	u.choiceCell(p, func() { cellKicker(p, "mode", modesWord()) },
+	u.choiceCell(p, func() { boardKicker(p, "mode", modesWord(), false) },
 		func() { u.takeModes(p, choiceSize(p, box.W, modeWord("rule"), modeWord("global"), modeWord("direct"))) },
 		func() (string, bool) { return u.modeSay(), false }, nil)
 }
@@ -1522,7 +1522,7 @@ func (u *UI) modeExpanded(p *pal) {
 	scrollShares(ui.ScrollView().Key("mode-x").Style(s.Grow(1), s.Padding(14, paneX, 18, paneX)), func() {
 		u.goSec("modes", func() {
 			u.modeCards(p)
-			ui.Text(u.modeSay).Style(s.FontSize(12), s.Margin(8, 0, 0, 0), s.TextColor(p.mute))
+			ui.Text(u.modeSay).Style(s.FontSize(textMeta), s.Margin(8, 0, 0, 0), s.TextColor(p.mute))
 			u.lockSummary(p)
 		})
 		u.goSec("dev", func() {
@@ -1552,7 +1552,7 @@ func (u *UI) goSec(id string, body func()) {
 // what else there is, what needs doing first.
 func (u *UI) takeNormal(p *pal, box ui.Rect) {
 	u.choiceCell(p, func() {
-		cellKicker(p, "takeover", i18n.T("接管", "Takeover")).Style(s.NoShrink(true))
+		boardKicker(p, "takeover", i18n.T("接管", "Takeover"), false)
 		u.takeState(p)
 		ui.Spacer()
 		u.heroSwitch(p)
@@ -1636,7 +1636,7 @@ func (u *UI) takeHint(p *pal) {
 				u.takeGo(h.key)
 			}
 		}).Children(func() {
-			shimmer(ui.Text(h.text).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(h.col), s.SingleLine(true)).Tooltip(h.text), h.busy, p)
+			shimmer(ui.Text(h.text).Style(s.FontSize(textMeta), s.FontWeight(600), s.TextColor(h.col), s.SingleLine(true)).Tooltip(h.text), h.busy, p)
 		})
 	})
 }
@@ -1720,8 +1720,8 @@ func (u *UI) lockSummary(p *pal) {
 		ui.Row().Key("lock-summary").Style(s.Gap(6), s.Margin(10, 0, 0, 0), s.Align(s.Center)).Children(func() {
 			ui.Icon(lockIcon).Style(s.Width(11), s.Height(11), s.NoShrink(true), s.TextColor(p.ink2))
 			ui.RichText(func() {
-				ui.Text(i18n.T("出口锁定", "Exit lock")).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.ink))
-				ui.Text(" · "+l.names+i18n.T("：", ": ")+say).Style(s.FontSize(12), s.TextColor(p.ink2))
+				ui.Text(i18n.T("出口锁定", "Exit lock")).Style(s.FontSize(textMeta), s.FontWeight(600), s.TextColor(p.ink))
+				ui.Text(" · "+l.names+i18n.T("：", ": ")+say).Style(s.FontSize(textMeta), s.TextColor(p.ink2))
 			}).Style(s.Shrink(1), s.MinWidth(0))
 		})
 	})
@@ -1766,9 +1766,9 @@ func (u *UI) trafficStats(p *pal, most int, line bool) {
 			size, weight := float32(15), 700
 			if line {
 				size, weight = 12.5, 650
-				ui.Text(label).Style(s.FontSize(11.5), s.TextColor(p.mute), s.NoWrap(true))
+				ui.Text(label).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.NoWrap(true))
 			} else {
-				ui.Text(label).Style(s.FontSize(10.5), s.TextColor(p.mute), s.NoWrap(true))
+				ui.Text(label).Style(s.FontSize(textLabel), s.TextColor(p.mute), s.NoWrap(true))
 			}
 			ui.Text(value).Style(s.FontSize(size), s.FontWeight(weight), s.FontFeatures("tnum"), s.TextColor(col), s.NoWrap(true))
 		})
@@ -1843,7 +1843,7 @@ func (u *UI) trafficStats(p *pal, most int, line bool) {
 // seconds, and the numbers.
 func (u *UI) trafficWatch(p *pal, box ui.Rect) {
 	if box.H < 120 { // a strip
-		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, paneX), s.Gap(24), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(0, space4), s.Gap(24), s.Align(s.Center)).Children(func() {
 			ui.Column().Style(s.Gap(3), s.NoShrink(true)).Children(func() {
 				cellKicker(p, "traffic", trafficWord())
 				u.watchSpeed(p, 20, box.W >= 500)
@@ -1866,7 +1866,7 @@ func (u *UI) trafficWatch(p *pal, box ui.Rect) {
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(14, paneX, 14, paneX), s.Gap(8)).Children(func() {
 		ui.Column().Style(s.Gap(3), s.NoShrink(true)).Children(func() {
-			cellKicker(p, "traffic", trafficWord())
+			boardKicker(p, "traffic", trafficWord(), false)
 			u.watchSpeed(p, textPage, box.W >= 260)
 		})
 		u.sharedBars(p, 20).Style(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.MaxHeight(box.W*.6)).Tooltip(i18n.T("最近 90 秒，按分组着色", "Last 90 seconds, colored by group"))
@@ -1907,7 +1907,7 @@ func (u *UI) noApps() func() string {
 // watchFoot is a watching cell's last line: how many, and the way to all.
 func (u *UI) watchFoot(p *pal, say func() string, col func() s.Color, more string, do func()) {
 	ui.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true), s.Margin(6, 0, 0, 0)).Children(func() {
-		ui.Text(say).Style(s.FontSize(11.5), s.TextColor(col), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
+		ui.Text(say).Style(s.FontSize(textMeta), s.TextColor(col), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 		link(p, more, do)
 	})
 }
@@ -1921,20 +1921,20 @@ func (u *UI) openAllConns() {
 func (u *UI) appsWatch(p *pal, box ui.Rect) {
 	n := min(5, max(2, int((box.H-78)/26)))
 	pad(14).Style(s.Padding(14, paneX, 14, paneX)).Children(func() {
-		cellKicker(p, "apps", appsWord())
+		boardKicker(p, "apps", appsWord(), false)
 		ui.Column().Style(s.Margin(6, 0, 0, 0), s.Grow(1), s.MinHeight(0), s.Overflow(s.ClipY)).Children(func() {
 			ui.Show(func() bool { return len(u.shownApps()) == 0 }, func() {
-				ui.Text(u.noApps()).Style(s.FontSize(12), s.TextColor(p.mute), s.Padding(6, 0))
+				ui.Text(u.noApps()).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Padding(6, 0))
 			})
 			u.appRows(func() []AppRate { a := u.shownApps(); return a[:min(len(a), n)] }, func(app string, a func() AppRate) {
 				ui.Row().Key(app).Style(s.Gap(8), s.Height(26), s.NoShrink(true), s.Align(s.Center), ui.Animate(&ui.Transition{Animation: motion, Position: true})).Children(func() {
-					ui.Box().Style(s.Width(6), s.Height(6), s.Radius(p.r(3)), s.NoShrink(true), s.Background(func() s.Color { return p.routeColor(u.toldApart(a().Route)) }))
+					ui.Box().Style(s.Width(6), s.Height(6), s.Radius(p.r(radiusTag)), s.NoShrink(true), s.Background(func() s.Color { return p.routeColor(u.toldApart(a().Route)) }))
 					u.share(appMatch{app}, "app:"+app, func() ui.Element {
-						return ui.Text(app).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.NoShrink(true), s.MaxWidth(130))
+						return ui.Text(app).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.NoShrink(true), s.MaxWidth(130))
 					})
-					ui.Text(func() string { return a().Host }).Style(s.FontSize(12), s.TextColor(p.mute), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
+					ui.Text(func() string { return a().Host }).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
 					u.share(rateMatch{app}, "rate:"+app, func() ui.Element {
-						return ui.Text(func() string { return fmtRate(a().Down) }).Style(s.FontSize(12), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
+						return ui.Text(func() string { return fmtRate(a().Down) }).Style(s.FontSize(textMeta), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
 					})
 				})
 			})
@@ -1953,7 +1953,7 @@ func (u *UI) appsWatchOpen(p *pal) {
 	ui.ScrollView().Key("apps-x").Style(s.Grow(1), s.Padding(6, paneX, 18, paneX)).Children(func() {
 		u.appsTable(p, u.shownApps)
 		ui.Show(func() bool { return len(u.shownApps()) == 0 }, func() {
-			ui.Text(u.noApps()).Style(s.FontSize(12.5), s.TextColor(p.mute), s.Padding(20, 0))
+			ui.Text(u.noApps()).Style(s.FontSize(textBody), s.TextColor(p.mute), s.Padding(20, 0))
 		})
 	})
 }
@@ -1990,10 +1990,10 @@ func (u *UI) appsWatchCompact(p *pal, v string, box ui.Rect) {
 		}, func(app string, a func() AppRate) {
 			ui.Row().Key(app).Style(s.Gap(8), s.MinWidth(0)).Children(func() {
 				u.share(appMatch{app}, "app:"+app, func() ui.Element {
-					return ui.Text(app).Style(s.FontSize(12), s.TextColor(p.ink2), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
+					return ui.Text(app).Style(s.FontSize(textMeta), s.TextColor(p.ink2), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
 				})
 				u.share(rateMatch{app}, "rate:"+app, func() ui.Element {
-					return ui.Text(func() string { return fmtRate(a().Down) }).Style(s.FontSize(12), s.TextColor(p.mute), s.FontFeatures("tnum"), s.NoWrap(true), s.NoShrink(true))
+					return ui.Text(func() string { return fmtRate(a().Down) }).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.FontFeatures("tnum"), s.NoWrap(true), s.NoShrink(true))
 				})
 			})
 		})
@@ -2119,16 +2119,16 @@ func (u *UI) noteLine(p *pal, st *ui.Store[Note], h float32) {
 	what := func() string { w, _ := u.noteWords(st.Get()); return w }
 	where := func() string { _, w := u.noteWords(st.Get()); return w }
 	ui.Row().Style(s.Gap(8), s.Height(h), s.NoShrink(true), s.Align(s.Center), s.Enter(s.Y(-4)), eventEnter).Tooltip(func() string { return what() + "\n" + where() }).Children(func() {
-		ui.Text(func() string { return st.Get().Time.Format("15:04") }).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
-		ui.Box().Style(s.Width(6), s.Height(6), s.Radius(p.r(3)), s.NoShrink(true), s.Background(func() s.Color { return noteCol(p, st.Get()) }))
-		ui.Text(what).Style(s.FontSize(12.5), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(60))
-		ui.Text(where).Style(s.FontSize(11.5), s.TextColor(p.mute), s.SingleLine(true), s.Grow(1), s.Shrink(4), s.MinWidth(0))
+		ui.Text(func() string { return st.Get().Time.Format("15:04") }).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
+		ui.Box().Style(s.Width(6), s.Height(6), s.Radius(p.r(radiusTag)), s.NoShrink(true), s.Background(func() s.Color { return noteCol(p, st.Get()) }))
+		ui.Text(what).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(60))
+		ui.Text(where).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.SingleLine(true), s.Grow(1), s.Shrink(4), s.MinWidth(0))
 	})
 }
 
 func (u *UI) noteLines(p *pal, n int, h float32) {
 	ui.Show(func() bool { return len(u.shownNotes()) == 0 }, func() {
-		ui.Text(u.noNotes()).Style(s.FontSize(12), s.TextColor(p.mute), s.Padding(6, 0))
+		ui.Text(u.noNotes()).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Padding(6, 0))
 	})
 	ui.ForStore(func() []Note { a := u.shownNotes(); return a[:min(len(a), n)] }, noteKey, func(st *ui.Store[Note]) { u.noteLine(p, st, h) })
 }
@@ -2151,7 +2151,7 @@ func (u *UI) failedCol(p *pal) func() s.Color {
 func (u *UI) notesWatch(p *pal, box ui.Rect) {
 	n := min(6, max(2, int((box.H-78)/26)))
 	pad(14).Style(s.Padding(14, paneX, 14, paneX)).Children(func() {
-		cellKicker(p, "events", notesWord())
+		boardKicker(p, "events", notesWord(), false)
 		ui.Column().Style(s.Margin(6, 0, 0, 0), s.Grow(1), s.MinHeight(0), s.Overflow(s.ClipY)).Children(func() { u.noteLines(p, n, 26) })
 		u.watchFoot(p, u.failedSay, u.failedCol(p), i18n.T("全部连接 →", "All connections →"), u.openAllConns)
 	})
@@ -2217,7 +2217,7 @@ func (u *UI) notesCompact(p *pal, v string, box ui.Rect) {
 			a := u.shownNotes()
 			return a[min(1, len(a)):min(len(a), n+1)]
 		}, noteKey, func(st *ui.Store[Note]) {
-			ui.Text(func() string { w, _ := u.noteWords(st.Get()); return w }).Style(s.FontSize(12), s.TextColor(p.ink2), s.SingleLine(true))
+			ui.Text(func() string { w, _ := u.noteWords(st.Get()); return w }).Style(s.FontSize(textMeta), s.TextColor(p.ink2), s.SingleLine(true))
 		})
 	})
 }
@@ -2252,7 +2252,7 @@ func (u *UI) mapSay(full bool) string {
 // mapCaption is the map's name and what its lines say, at the top left; or
 // the group shown alone, a press on which shows all of them again.
 func (u *UI) mapCaption(p *pal, box ui.Rect, ground s.Color) ui.Element {
-	return ui.Row().Key("map-caption").Style(s.Position(s.Absolute), s.Left(paneX), s.Top(14), s.MaxWidth(box.W-2*paneX), s.Height(20), s.Background(ground.Alpha(.8)), s.Radius(p.r(3)), s.Gap(12), s.Align(s.Center)).Children(func() {
+	return ui.Row().Key("map-caption").Style(s.Position(s.Absolute), s.Left(paneX), s.Top(14), s.MaxWidth(box.W-2*paneX), s.Height(20), s.Background(ground.Alpha(.8)), s.Radius(p.r(radiusTag)), s.Gap(12), s.Align(s.Center)).Children(func() {
 		cellKicker(p, "map", linesWord()).Style(s.NoShrink(true))
 		type only struct{ rid, name string }
 		ui.DynamicOn(func() only {
@@ -2263,16 +2263,16 @@ func (u *UI) mapCaption(p *pal, box ui.Rect, ground s.Color) ui.Element {
 		}, func(o only) {
 			if o.rid == "" {
 				if box.W >= 260 {
-					ui.Text(func() string { return u.mapSay(box.W >= 420 && box.H >= 170) }).Style(s.FontSize(11.5), s.TextColor(p.mute), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+					ui.Text(func() string { return u.mapSay(box.W >= 420 && box.H >= 170) }).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 				}
 				return
 			}
 			word := fmt.Sprintf(i18n.T("仅显示 %s", "Only %s"), o.name)
-			ui.ButtonBase().Key("unfocus").Style(s.Direction(s.Horizontal), s.Gap(6), s.Height(20), s.Padding(0, 8), s.Align(s.Center), s.Radius(p.r(10)), s.Background(p.sheet), s.BorderWidth(1), s.BorderColor(p.hair), s.Shrink(1), s.MinWidth(0),
+			ui.ButtonBase().Key("unfocus").Style(s.Direction(s.Horizontal), s.Gap(6), s.Height(20), s.Padding(0, 8), s.Align(s.Center), s.Radius(p.r(radiusCard)), s.Background(p.sheet), s.BorderWidth(1), s.BorderColor(p.hair), s.Shrink(1), s.MinWidth(0),
 				s.Hover(s.Background(p.card))).
 				Label(word + i18n.T("，显示全部分组", ", show every group")).Tooltip(i18n.T("显示全部分组", "Show every group")).OnClick(func() { u.home.focus.Set("") }).Children(func() {
 				swatch(p.routeColor(o.rid), 7).Style(s.NoShrink(true))
-				ui.Text(word+" ×").Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+				ui.Text(word+" ×").Style(s.FontSize(textMeta), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 			})
 		})
 	})

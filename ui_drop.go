@@ -51,12 +51,12 @@ func (u *UI) dropDialog(p *pal) {
 		panel.Key("drop-import")
 		// Made as it opens, for the file dropped.
 		path := d.path.Peek()
-		ui.Column().Style(s.Gap(10), s.Width(dialogW(380))).Children(func() {
-			ui.Text(i18n.T("导入配置备份", "Import a configuration backup")).Style(s.FontSize(16), s.FontWeight(700), s.TextColor(p.ink))
-			ui.Text(filepath.Base(path)).Style(s.FontSize(12), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"))
+		dialogBox(panel, p, 380, func() {
+			dialogTitle(p, i18n.T("导入配置备份", "Import a configuration backup"))
+			ui.Text(filepath.Base(path)).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"))
 			pass := ui.TextInput(d.pass).Password(true).Placeholder(i18n.T("密码，未加密则留空", "Password; empty if none"))
 			ctlField(pass.Label(i18n.T("密码", "Password")).AutoFocus(), p, ctlM)
-			ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+			dialogFoot(func() {
 				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("drop-cancel").OnClick(func() { d.open.Set(false) })
 				button(p, i18n.T("导入", "Import"), ctlPrimary, ctlM).Key("drop-import-go").OnClick(func() {
 					pass := d.pass.Peek()

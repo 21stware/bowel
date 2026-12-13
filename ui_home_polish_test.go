@@ -12,7 +12,7 @@ import (
 )
 
 // TestBoardReadingOrder: the board reads 主控 top left beside the map,
-// 开发者配置 under it beside 分组策略, and 流量 with 连接 along the bottom
+// 开发者配置 under it beside 路由组, and 流量 with 连接 along the bottom
 // right, at the desktop's sizes; and the kicker of a cell starts where its
 // rows do (paneX), not two DIPs off.
 func TestBoardReadingOrder(t *testing.T) {
@@ -31,7 +31,7 @@ func TestBoardReadingOrder(t *testing.T) {
 		case tk.X != 0 || tk.Y <= hero.Y:
 			t.Errorf("%v: 开发者配置 not under 主控: %v", sz, tk)
 		case rt.Y != tk.Y || rt.X <= tk.X:
-			t.Errorf("%v: 分组策略 not beside 开发者配置: %v %v", sz, rt, tk)
+			t.Errorf("%v: 路由组 not beside 开发者配置: %v %v", sz, rt, tk)
 		case tr.Y <= rt.Y || ap.X <= tr.X:
 			t.Errorf("%v: 流量 and 连接 not along the bottom: %v %v", sz, tr, ap)
 		}
@@ -46,7 +46,7 @@ func TestBoardReadingOrder(t *testing.T) {
 // TestShortBoardHeroWhole: on a phone on its side (the rail's board, as
 // short as 335), 主控 shows its exit and the exit's delay inside the cell,
 // not cut off under the node's line; the state line keeps "正在接管"
-// whole; and 分组策略 still lists every group.
+// whole; and 路由组 still lists every group.
 func TestShortBoardHeroWhole(t *testing.T) {
 	railTest = true
 	defer func() { railTest = false }()
@@ -218,7 +218,7 @@ func TestSetupUpright(t *testing.T) {
 }
 
 // TestPadUprightColumn: on a tablet held upright the board is one column
-// that scrolls, 主控 first, then the map, 开发者配置, 分组策略, 流量 and
+// that scrolls, 主控 first, then the map, 开发者配置, 路由组, 流量 and
 // 连接, each the page's width; a cell opens over the page where it is
 // scrolled to and shuts back there. On its side, and on the desktop, the
 // board is as it was.
