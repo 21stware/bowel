@@ -470,3 +470,68 @@ func TestMatchComesFromTheOther(t *testing.T) {
 		t.Fatalf("at rest, the hero is at %+v", r)
 	}
 }
+
+// A track put off by the frame that showed it start goes on from where
+// it was, as long after: along its curve, on its spring, or once its
+// delay is over. It starts when it is headed elsewhere and the frame
+// before did not show it on its way, and one frame only shows it start.
+func TestTrackLater(t *testing.T) {
+	t0 := time.Unix(1000, 0)
+	const ms = time.Millisecond
+	for name, a := range map[string]Animation{
+		"curve":   {Duration: 200 * ms, Ease: Linear},
+		"spring":  Snappy,
+		"delayed": {Duration: 200 * ms, Ease: Linear, Delay: 50 * ms},
+	} {
+		var on, off track
+		for _, tr := range []*track{&on, &off} {
+			tr.jump([]float64{0}, t0)
+			tr.to([]float64{100}, a, t0)
+			tr.advance(t0.Add(16 * ms))
+		}
+		on.shown(0, false)
+		off.shown(84*ms, false)
+		on.advance(t0.Add(66 * ms))
+		off.advance(t0.Add(150 * ms))
+		if v := on.value[0]; v <= 0 || v >= 100 {
+			t.Fatalf("%s: 66 ms in, the value is %v", name, v)
+		}
+		if d := on.value[0] - off.value[0]; d < -1e-6 || d > 1e-6 {
+			t.Errorf("%s: put off by 84 ms, the value is %v 84 ms later, want %v", name, off.value[0], on.value[0])
+		}
+		// A second frame, which headed it nowhere, puts nothing off.
+		off.shown(time.Second, false)
+		if off.late != 84*ms {
+			t.Errorf("%s: a second frame ended, it is %v late, want 84ms", name, off.late)
+		}
+		// Headed elsewhere on its way, it did not start: the frame puts
+		// nothing off, and how long it was put off stays.
+		on.to([]float64{50}, a, t0.Add(66*ms))
+		off.to([]float64{50}, a, t0.Add(150*ms))
+		at := off.at
+		on.shown(time.Second, true)
+		off.shown(time.Second, true)
+		if on.fresh || off.fresh || on.late != 0 || off.late != 84*ms || off.at != at {
+			t.Errorf("%s: headed elsewhere on their way, one is fresh (%v) and %v late, the other fresh (%v), %v late and put off %v", name, on.fresh, on.late, off.fresh, off.late, off.at.Sub(at))
+		}
+		// How long it was put off adds up, until it starts again.
+		off.later(16 * ms)
+		if off.late != 100*ms {
+			t.Errorf("%s: put off by 84 ms then 16, it is %v late", name, off.late)
+		}
+		off.jump([]float64{0}, t0.Add(time.Second))
+		off.to([]float64{100}, a, t0.Add(time.Second))
+		if !off.fresh {
+			t.Errorf("%s: headed elsewhere from rest, it is not fresh", name)
+		}
+		off.shown(0, false)
+		if off.fresh || off.late != 0 {
+			t.Errorf("%s: started again in a frame that puts nothing off, it is fresh (%v) and %v late", name, off.fresh, off.late)
+		}
+		// Headed where it goes already, it did not start.
+		off.to([]float64{100}, a, t0.Add(time.Second+16*ms))
+		if off.fresh {
+			t.Errorf("%s: headed where it goes already, it is fresh", name)
+		}
+	}
+}

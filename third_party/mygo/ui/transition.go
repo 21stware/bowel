@@ -127,6 +127,9 @@ type motionEngine interface {
 	restyled(e *engine, id nodeID, a, b *cstyle)
 	// tick moves the tracks to now, before a frame lays out and paints.
 	tick(e *engine, now time.Time)
+	// putOff tells the tracks of what moves that a frame ended, which
+	// puts off to from those it showed start (engine.presented).
+	putOff(e *engine, from time.Time)
 	// theme animates the colors of the theme old to the window's.
 	theme(e *engine, old *Theme)
 	// glide moves id, which the layout moved by (-dx, -dy), from where it
@@ -157,6 +160,7 @@ type motionCode struct{}
 
 func (motionCode) restyled(e *engine, id nodeID, a, b *cstyle) { e.transition(id, a, b) }
 func (motionCode) tick(e *engine, now time.Time)               { e.tick(now) }
+func (motionCode) putOff(e *engine, from time.Time)            { e.putOff(from) }
 func (motionCode) theme(e *engine, old *Theme)                 { e.themeTransition(old) }
 func (motionCode) glide(e *engine, id nodeID, dx, dy float32)  { e.glide(id, dx, dy) }
 func (motionCode) slide(e *engine, id nodeID, dx, dy float32, a Animation) {
@@ -265,6 +269,13 @@ type motionState struct {
 	// though nothing compares motion states.
 	_      [0]func()
 	tracks [propCount]*track
+	// way are the properties on their way as frame seen ended (putOff),
+	// by their bits, the bit after the last for how far the node flew.
+	way  uint32
+	seen int
+	// paced tells that a Router's transition moves the node and has it
+	// wait for frames that come late (routeView.late): putOff doesn't.
+	paced bool
 	// style is what the node paints: its resolved style, with the values
 	// of the tracks in place of what they animate.
 	style cstyle
@@ -947,6 +958,8 @@ func (e *engine) stopMotion(id nodeID) {
 	size := m.tracks[propSize] != nil || m.tracks[propCollapse] != nil
 	content, drag, scroll := m.tracks[propContent], m.tracks[propDrag], m.tracks[propScroll]
 	m.tracks = [propCount]*track{}
+	// Put at rest, what is sent on from there starts (putOff).
+	m.way &= 1<<propContent | 1<<propDrag | 1<<propScroll
 	m.tracks[propContent], m.tracks[propDrag], m.tracks[propScroll] = content, drag, scroll
 	if m.held {
 		m.held = false
@@ -989,6 +1002,54 @@ func (e *engine) relayout(id nodeID) {
 			// In a row of a virtual list, which places its rows by their
 			// heights: it places them again, measured as they show.
 			e.mark(p, dirtyWindow)
+		}
+	}
+}
+
+// putOff tells the tracks of the elements that move, and how far those
+// flying flew, which goes with their boxes, that a frame ended, which
+// puts off to from those that started in it (engine.presented): those
+// headed elsewhere since the frame before ended, whose property that
+// frame did not show on its way, whatever values it has now. Those of an
+// element are put off alike, to go on from where the frame showed the
+// one furthest on: they stay as far from each other as they started,
+// though the layout moved one on in the frame (sized). from is the zero
+// time, which nothing is before, for a frame that puts nothing off. The
+// pages a Router moves wait by its transition alone (routeView.late).
+func (e *engine) putOff(from time.Time) {
+	for _, r := range e.moving {
+		if n := e.n(r.id); n.gen != r.gen || n.flags&(flagRemoved|flagMoving) != flagMoving {
+			continue
+		}
+		m := e.ext[r.id].motion
+		var tracks [propCount + 1]*track
+		copy(tracks[:], m.tracks[:])
+		if ms, _ := m.match.(*matchState); ms != nil {
+			tracks[propCount] = ms.k
+		}
+		way := m.way
+		if m.seen != e.shows-1 {
+			way = 0
+		}
+		var at time.Time
+		for p, t := range tracks {
+			if t != nil && t.fresh && way&(1<<p) == 0 && t.showed().After(at) {
+				at = t.showed()
+			}
+		}
+		m.way, m.seen = 0, e.shows
+		by := from.Sub(at)
+		if m.paced {
+			by = 0
+		}
+		for p, t := range tracks {
+			if t == nil {
+				continue
+			}
+			t.shown(by, way&(1<<p) != 0)
+			if t.moving {
+				m.way |= 1 << p
+			}
 		}
 	}
 }

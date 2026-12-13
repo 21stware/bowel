@@ -2,6 +2,7 @@ package ui
 
 import (
 	"slices"
+	"time"
 
 	"github.com/egoist/mygo/internal/platform"
 )
@@ -207,13 +208,41 @@ func (v *routeView) peekGiveUp() {
 	if p.settle != nil {
 		p.settle()
 	}
-	p.settle = e.schedule(d+anim.Delay, func() {
+	// A frame that took long to show the pages as they started put their
+	// tracks off (engine.presented): the slide ends as much later.
+	pages := [2]*routePage{v.pages[v.shown], p.under}
+	ends := e.clock().Add(d + anim.Delay)
+	var settle func()
+	settle = func() {
+		if left := ends.Add(v.putOffBy(pages)).Sub(e.clock()); left > 0 {
+			p.settle = e.schedule(left, settle)
+			return
+		}
 		p.settle = nil
 		if v.peek == p {
 			p.end(true)
 		}
-	})
+	}
+	p.settle = e.schedule(d+anim.Delay, settle)
 	e.wake()
+}
+
+// putOffBy returns how long the tracks pages move with were put off since
+// they started, the one put off the longest.
+func (v *routeView) putOffBy(pages [2]*routePage) time.Duration {
+	e := v.c.e
+	var by time.Duration
+	for _, pg := range pages {
+		if pg == nil || !pg.frame.Valid() || e.n(pg.frame.id).flags&flagMoving == 0 {
+			continue
+		}
+		for _, t := range e.ext[pg.frame.id].motion.tracks {
+			if t != nil {
+				by = max(by, t.late)
+			}
+		}
+	}
+	return by
 }
 
 // end ends the gesture: the page before hides and both stand as they did

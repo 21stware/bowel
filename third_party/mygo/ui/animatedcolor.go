@@ -90,6 +90,7 @@ func (x *AnimatedColor) Animate(target style.Color, a Animation) {
 // Jump sets the color at once.
 func (x *AnimatedColor) Jump(c style.Color) {
 	x.from, x.to = c, c
+	x.k.seen = 0
 	x.k.settle(1, x.k.e.time())
 	x.colors.Set(x.colors.Peek() + 1)
 }

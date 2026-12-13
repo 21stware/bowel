@@ -902,6 +902,7 @@ func (v *routeView) transition(old, pg *routePage, from, to string, swiped float
 		move(upper, a.upper, b.upper)
 	}
 	v.moving = pages
+	v.pace(true)
 	if pages[0] != nil {
 		e.inertRoots = append(e.inertRoots, old.frame.id)
 	}
@@ -951,13 +952,7 @@ func (v *routeView) late(f Frame) {
 		return
 	}
 	e := v.c.e
-	els := [4]Element{v.dim, v.sheet}
-	for i, pg := range v.moving {
-		if pg != nil {
-			els[2+i] = pg.frame
-		}
-	}
-	for _, el := range els {
+	for _, el := range v.movers() {
 		if !el.Valid() {
 			continue
 		}
@@ -974,6 +969,33 @@ func (v *routeView) late(f Frame) {
 	v.settle = e.schedule(v.settleAt.Sub(f.Now), v.done)
 }
 
+// movers returns the elements a transition moves: the layers and the pages,
+// the zero Element for a page that does not move.
+func (v *routeView) movers() [4]Element {
+	els := [4]Element{v.dim, v.sheet}
+	for i, pg := range v.moving {
+		if pg != nil {
+			els[2+i] = pg.frame
+		}
+	}
+	return els
+}
+
+// pace tells whether the transition alone has what it moves wait for a
+// frame that came late (late): the engine, which puts off what starts in
+// a slow frame (engine.presented), would put it off a second time.
+func (v *routeView) pace(on bool) {
+	e := v.c.e
+	for _, el := range v.movers() {
+		if !el.Valid() {
+			continue
+		}
+		if x := e.ext[el.id]; x != nil && x.motion != nil {
+			x.motion.paced = on
+		}
+	}
+}
+
 // done ends the transition going on, if any: the page going away hides,
 // and the one shown stands in the stage as it did before.
 func (v *routeView) done() {
@@ -986,6 +1008,7 @@ func (v *routeView) done() {
 		v.settle = nil
 	}
 	e := v.c.e
+	v.pace(false)
 	for i, pg := range v.moving {
 		if pg == nil {
 			continue

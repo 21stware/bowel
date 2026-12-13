@@ -37,6 +37,8 @@ type FrameLoop struct {
 	gone    bool
 	// last is when the loop last ran, or started.
 	last time.Time
+	// x is the animated value the loop moves, nil for another's.
+	x *Animated
 }
 
 // OnFrame runs fn in every frame of the window from the next on, before
@@ -124,6 +126,10 @@ type frameRunner interface {
 	running() bool
 	// dispose stops the loops that run for good, as the window closes.
 	dispose()
+	// putOff tells the animated values that move that frame n, of now,
+	// ended, which puts off to from those that started in it
+	// (engine.presented, Animated.shown).
+	putOff(n int, now, from time.Time)
 }
 
 // frameLoops are the loops of a window that run, in the order they
@@ -135,6 +141,14 @@ type frameLoops struct {
 }
 
 func (ls *frameLoops) running() bool { return len(ls.list) > 0 }
+
+func (ls *frameLoops) putOff(n int, now, from time.Time) {
+	for _, l := range ls.list {
+		if l.x != nil {
+			l.x.shown(n, now, from)
+		}
+	}
+}
 
 func (ls *frameLoops) dispose() {
 	for len(ls.list) > 0 {
