@@ -1826,12 +1826,14 @@ type pickRow struct {
 	// lacks it, then the protocol and source.
 	showPlace bool
 	more      string
+	from      string // its provider's name, when there are several
 
 	// The list's, which every row lays out by.
 	byOrder, downloads, picking, except, fixed bool
 	testing, downloading                       bool
 	order                                      []string // 顺序备用's
 	sortBy, mainName, url                      string
+	cols                                       phoneNodeCols // a phone's
 }
 
 func pickKey(r pickRow) string {
@@ -1895,6 +1897,13 @@ func (u *UI) nodePicker(p *pal, rid string, w float32, lead func(), seePage stri
 		u.bandwidthDialog(p, rid)
 		list := ui.NewMemoFunc(func() pickList { return u.pickList(rid) }, func(a, b pickList) bool { return reflect.DeepEqual(a, b) })
 		rows := func() []pickRow { return list.Get().rows }
+		sorts := "pick-sort:" + seePage + ":" + rid
+		var arrange func(node string)
+		if phone {
+			rows = u.phonePickRows(p, list)
+			u.phonePickSorts(p, sorts, list)
+			arrange = u.phonePickMoves(p, rid, "pick-move:"+seePage+":"+rid)
+		}
 		// With nothing to list, the same list holds the head and a line
 		// saying so: a different container would move the search field,
 		// which would lose the focus mid-word. The columns' names are a row
@@ -1904,15 +1913,22 @@ func (u *UI) nodePicker(p *pal, rid string, w float32, lead func(), seePage stri
 			case "head":
 				ui.Column().Key("\x00head").Children(func() { u.pickHead(p, rid, lead, list, seePage) })
 			case "cols":
-				u.pickCols(p, it, phone)
+				if phone {
+					u.phonePickHead(p, sorts, it)
+					return
+				}
+				u.pickCols(p, it)
 			case "empty":
 				ui.Text(i18n.T("没有符合条件的节点", "No nodes match")).Key("\x00empty").Style(style.FontSize(12.5), style.TextColor(p.mute), style.Padding(30, paneX))
 			case "heading":
 				ui.Text(it.text).Key(it.text).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.mute), style.Padding(12, nodeRowX, 6, nodeRowX))
 			default:
-				u.pickNode(p, rid, it, seePage, phone)
+				u.pickNode(p, rid, it, seePage, phone, arrange)
 			}
 		}).Header(func(it pickRow) bool { return it.kind == "cols" })
+		if phone {
+			lst.EstimatedRowHeight(phoneNodeH(p))
+		}
 		// Under the pointer, the nodes hold their order (pickList).
 		u.detailScroll(lst.Key("nodes").Style(style.Grow(1)).OnHover(h.nodeHold.Set))
 	})
@@ -2068,7 +2084,8 @@ func (u *UI) pickList(rid string) pickList {
 			row.showPlace = n.Where.Place == nil || !strings.Contains(n.Display, placeName(n))
 			row.more = protoShort(n.Type)
 			if len(s.Providers) > 1 {
-				row.more += " · " + u.providerName(n.Provider)
+				row.from = u.providerName(n.Provider)
+				row.more += " · " + row.from
 			}
 			if row.showPlace || n.Where.Source != "name" {
 				row.more = "· " + row.more
@@ -2202,7 +2219,11 @@ func (u *UI) pickNotes(p *pal, rid string) {
 		if r.Broken != "" {
 			note(i18n.T("排好的节点都不通。加入能用的节点，或换一种策略。", "None of these nodes work. Add one that does, or change strategy."), true)
 		} else {
-			note(i18n.T("一直用排在最前的；不通就用下一个，恢复后回到第 1 位（◆ 为当前）。", "Uses the first in line, the next if it's down, and returns to No. 1 when it recovers (◆ is current)."), false)
+			word := i18n.T("一直用排在最前的；不通就用下一个，恢复后回到第 1 位（◆ 为当前）。", "Uses the first in line, the next if it's down, and returns to No. 1 when it recovers (◆ is current).")
+			if u.shell == "phone" { // whose rows say 在用
+				word = i18n.T("一直用排在最前的；不通就用下一个，恢复后回到第 1 位。", "Uses the first in line, the next if it's down, and returns to No. 1 when it recovers.")
+			}
+			note(word, false)
 		}
 	default:
 		if r.Broken != "" {
@@ -2220,22 +2241,19 @@ func (u *UI) pickNotes(p *pal, rid string) {
 // pickCols is the columns' names, over the columns at the rows' end. A
 // column's name orders the nodes by it when clicked; the one they are
 // ordered by is in ink, with an arrow: up for a name, A to Z, down for a
-// delay, fastest first. On a phone Ping is no column: each row says it,
-// named, under the node's name (pickNode).
-func (u *UI) pickCols(p *pal, it pickRow, phone bool) {
+// delay, fastest first. A phone has a head of its own (phonePickHead).
+func (u *UI) pickCols(p *pal, it pickRow) {
 	h := &u.home
 	// The head's background, the detail's sheet, hides the rows it pins over.
 	tableHeadRule(ui.Row().Key("\x00cols").Style(style.Gap(nodeGap), style.Padding(7, nodeRowX, 5, nodeRowX), style.Align(style.Center), style.Background(p.sheet)), p).Children(func() {
 		columnHead := func(key, s, tip string, start bool) {
 			b := tableSortHead(p, "sort"+key, s, it.sortBy == key, start, start, !start, func() { h.setNodeSort(key) }).Style(style.NoShrink(true))
-			if phone {
-				b.Style(style.Shrink(1))
-			} else if !start {
+			if !start {
 				b.Style(style.Width(nodeColW))
 			}
 			b.Tooltip(tip + i18n.T("。点击按它排序", ". Click to sort by it"))
 		}
-		if it.byOrder && !phone {
+		if it.byOrder {
 			ui.Box().Style(style.Width(14), style.NoShrink(true))
 		}
 		columnHead("name", i18n.T("名称", "Name"), i18n.T("按节点名称", "By the node's name"), true)
@@ -2243,17 +2261,12 @@ func (u *UI) pickCols(p *pal, it pickRow, phone bool) {
 		ui.Spacer()
 		columnHead("ping", "Ping", i18n.T("从这台电脑 ping 节点服务器的耗时，不经过节点；服务器不回应时显示 —", "Time for the node's server to answer a ping from this computer, not going through the node. — if it doesn't answer"), false)
 		main := it.mainName
-		if phone {
-			main = i18n.T("经节点", "Via node")
-		} else if main == "" {
+		if main == "" {
 			main = "URL"
 		}
 		columnHead("", main, fmt.Sprintf(i18n.T("经节点请求 %s 的耗时，自动选择也按它", "Time to request %s through the node, which Auto also goes by"), it.url), false)
 		if it.downloads {
 			columnHead("down", i18n.T("下载", "Down"), i18n.T("经节点下载测速文件的速度，点「测下载」时才测", "How fast the test file came down through the node, tested when you click Downloads"), false)
-		}
-		if phone {
-			return
 		}
 		ui.Box().Style(style.Width(nodeMarkW), style.NoShrink(true))
 		if it.byOrder {
@@ -2262,16 +2275,19 @@ func (u *UI) pickCols(p *pal, it pickRow, phone bool) {
 	})
 }
 
-// On phones only the delay, selection mark and order controls take width
-// from the name. Ping, download speed and history wrap underneath.
-func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool) {
+// pickNode is a node's row in the node picker. On a phone its name, place
+// and numbers are the two lines every phone list of nodes has
+// (phoneNodeCells), between the same place in the order and actions; with
+// no room there for ↑ and ↓, the row and its grip call arrange instead.
+func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool, arrange func(node string)) {
 	n := it.n
+	fold := it.cols.fold
 	if !it.gone {
 		u.seeOn(seePage, n.Name, it.url)
 		u.seePingOn(seePage, n.Name)
 	}
 	ordered := it.place > 0
-	ink, sub := p.ink, p.mute
+	ink := p.ink
 	row := ui.ButtonBase().Key(n.Name).Style(style.Padding(8, nodeRowX), style.Gap(nodeGap), style.Direction(style.Horizontal), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0))
 	// The current node is marked quietly: a faint wash and a thin bar at
 	// the left edge, not an inverted row that outshines the whole sheet.
@@ -2282,6 +2298,9 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 			name := n.Name
 			u.draftPolicy(rid, func(q *routes.Policy) { q.Nodes = toggled(q.Nodes, name) })
 		case ordered:
+			if fold {
+				arrange(n.Name)
+			}
 		case it.adding:
 			u.draftPolicy(rid, func(q *routes.Policy) { q.Order = append(slices.Clone(q.Order), n.Name) })
 		case !it.on || !it.fixed:
@@ -2290,17 +2309,14 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 	})
 	dropMark := func() {}
 	if ordered {
-		// Its click does nothing, and its ↑ ↓ × must reach assistive
-		// technology, which a button's insides don't: a group, not a button.
+		// Its click does nothing its grip doesn't, and its ↑ ↓ × must reach
+		// assistive technology, which a button's insides don't: a group,
+		// not a button.
 		row.Role(ui.RoleGroup)
 		dropMark = u.sortsOrder(p, row, rid, n.Name, it.order)
 	}
-	dots := func() {
-		if it.testing {
-			ui.Box().Style(style.Width(36), style.Height(5), style.Radius(p.r(2.5)), style.Background(sub.Alpha(.2)))
-		} else {
-			stabilityDots(p, n.History)
-		}
+	if phone {
+		row.Style(style.Height(phoneNodeH(p)), style.Padding(0, nodeRowX))
 	}
 	row.Children(func() {
 		if it.on {
@@ -2308,86 +2324,33 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 		}
 		if ordered {
 			dropMark()
-			u.orderGrip(p, row, rid, n.Name)
+			g := u.orderGrip(p, row, rid, n.Name)
+			if phone {
+				// Without it a finger on the grip scrolls the list.
+				g.OnPointer(func(ui.PointerEvent) {}).DragAxis(style.Vertical)
+			}
+			if fold {
+				g.Role(ui.RoleButton).Label(i18n.T("调整顺序", "Reorder") + ", " + n.Display).AccessHidden(false).Focusable().OnClick(func() { arrange(n.Name) })
+				u.takesOrderFocus(g, rid, n.Name, "grip")
+			}
 		}
 		if it.byOrder {
 			place := ""
 			if ordered {
 				place = fmt.Sprint(it.place)
 			}
-			ui.Text(place).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.mute), style.Width(14), style.NoShrink(true))
+			ui.Text(place).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.mute), style.Width(14), style.NoShrink(true)).
+				IgnoreInput(phone) // it lies on the grip
 		}
-		// The name and its line give way to the delay: a long name ends
-		// in "…" (its tooltip has it whole) instead of pushing the delay
-		// past the sheet's edge. The flag leads the name on its line
-		// rather than taking a column of its own, so the name has room.
-		ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-				flagBadge(p, nodeFlag(n), 12)
-				name := ui.Text(n.Display).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(ink), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0),
-					style.Strikethrough(it.picked && it.except)).Tooltip(n.Display)
-				shimmer(name, it.sw, p)
-			})
-			ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-				if it.gone {
-					why := i18n.T("节点已不存在，会被跳过", "This node is gone and will be skipped")
-					if it.picked && it.except {
-						why = i18n.T("已不存在的节点", "Node no longer exists")
-					}
-					ui.Text(why).Style(style.FontSize(11), style.TextColor(sub), style.NoWrap(true))
-					return
-				}
-				if it.showPlace {
-					ui.Text(placeName(n)).Style(style.FontSize(11), style.TextColor(sub), style.NoWrap(true), style.NoShrink(true))
-				}
-				if n.Where.Source != "name" {
-					locTag(p, n.Where.Source)
-				}
-				ui.Text(it.more).Style(style.FontSize(11), style.TextColor(sub), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
-			})
-			if phone && !it.gone {
-				ui.Row().Style(style.Wrap(true), style.Gap(space2), style.Align(style.Center)).Children(func() {
-					ui.Row().Style(style.Gap(space1), style.Align(style.Center), style.NoShrink(true)).Children(func() {
-						ui.Text(i18n.T("直连 Ping", "Direct ping")).Style(style.FontSize(11), style.TextColor(sub), style.NoWrap(true))
-						cellNum(fmtMs(n.Ping, n.Ping > 0), 11, delayColor(p, n.Ping, n.Ping > 0))
-					})
-					if it.downloads {
-						downloadCell(p, n.Download, it.downloading)
-					}
-					dots()
-				})
-			}
-		})
-		if !phone {
-			// Ping, with the recent tests as dots under it: one column, not
-			// two, so the name keeps the room.
-			ui.Column().Style(style.Width(nodeColW), style.NoShrink(true), style.Gap(4), style.Align(style.End)).Children(func() {
-				ui.Text(fmtMs(n.Ping, n.Ping > 0)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Ping, n.Ping > 0)))
-				dots()
-			})
-		}
-		if p.timedOut(n.Delay, n.Tested) {
-			ui.Row().Style(style.Width(nodeColW), style.NoShrink(true), style.Justify(style.End), style.Align(style.Center)).Children(func() { failTag(p, fmtDelay(n), 11) })
+		if phone {
+			phonePickCells(p, it)
 		} else {
-			ui.Text(fmtDelay(n)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoShrink(true), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Delay, n.Tested)))
+			pickCells(p, it)
 		}
-		if !phone && it.downloads {
-			downloadCell(p, n.Download, it.downloading)
-		}
-		// ✓ for a node chosen (fixed, or picked into the range); a dot
-		// for the one Auto or the order is on now.
-		ui.Row().Style(style.Width(nodeMarkW), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
-			switch {
-			case it.picked && !it.except, it.on && it.fixed:
-				ui.Icon(checkIcon).Style(style.Width(13), style.Height(13), style.TextColor(ink))
-			case it.on:
-				ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(ink))
-			}
-		})
 		if !it.byOrder {
 			return
 		}
-		ui.Row().Style(style.Width(nodeActW), style.NoShrink(true), style.Gap(nodeActGap), style.Justify(style.End), style.Align(style.Center)).Children(func() {
+		ui.Row().Style(style.Width(pickActW(fold)), style.NoShrink(true), style.Gap(nodeActGap), style.Justify(style.End), style.Align(style.Center)).Children(func() {
 			if it.adding {
 				// ＋ stands where the rows above have ×, as wide as that button.
 				ui.Row().Style(style.Width(32), style.Height(20), style.NoShrink(true), style.Margin(0, -6, 0, 0), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
@@ -2408,14 +2371,83 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 				u.takesOrderFocus(b, rid, name, what)
 				b.OnClick(func() { u.shiftOrder(rid, name, by) })
 			}
-			move("up", "↑", i18n.T("上移", "Move up"), -1, at > 0)
-			move("down", "↓", i18n.T("下移", "Move down"), 1, at < len(it.order)-1)
+			if !fold {
+				move("up", "↑", i18n.T("上移", "Move up"), -1, at > 0)
+				move("down", "↓", i18n.T("下移", "Move down"), 1, at < len(it.order)-1)
+			}
 			iconBtn(p, "×", 15, i18n.T("移除", "Remove")).Style(style.Margin(-6, -6, -6, 0)).OnClick(func() {
 				u.draftPolicy(rid, func(q *routes.Policy) {
 					q.Order = slices.DeleteFunc(slices.Clone(q.Order), func(s string) bool { return s == name })
 				})
 			})
 		})
+	})
+}
+
+// goneWord says why a row's node can't be used: it is no longer listed.
+func goneWord(it pickRow) string {
+	if it.picked && it.except {
+		return i18n.T("已不存在的节点", "Node no longer exists")
+	}
+	return i18n.T("节点已不存在，会被跳过", "This node is gone and will be skipped")
+}
+
+// pickCells are a node's name, place and numbers on a row of the picker's
+// table, and the mark of the one chosen.
+func pickCells(p *pal, it pickRow) {
+	n, ink, sub := it.n, p.ink, p.mute
+	// The name and its line give way to the delay: a long name ends
+	// in "…" (its tooltip has it whole) instead of pushing the delay
+	// past the sheet's edge. The flag leads the name on its line
+	// rather than taking a column of its own, so the name has room.
+	ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
+		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+			flagBadge(p, nodeFlag(n), 12)
+			name := ui.Text(n.Display).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(ink), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0),
+				style.Strikethrough(it.picked && it.except)).Tooltip(n.Display)
+			shimmer(name, it.sw, p)
+		})
+		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+			if it.gone {
+				ui.Text(goneWord(it)).Style(style.FontSize(11), style.TextColor(sub), style.NoWrap(true))
+				return
+			}
+			if it.showPlace {
+				ui.Text(placeName(n)).Style(style.FontSize(11), style.TextColor(sub), style.NoWrap(true), style.NoShrink(true))
+			}
+			if n.Where.Source != "name" {
+				locTag(p, n.Where.Source)
+			}
+			ui.Text(it.more).Style(style.FontSize(11), style.TextColor(sub), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+		})
+	})
+	// Ping, with the recent tests as dots under it: one column, not
+	// two, so the name keeps the room.
+	ui.Column().Style(style.Width(nodeColW), style.NoShrink(true), style.Gap(4), style.Align(style.End)).Children(func() {
+		ui.Text(fmtMs(n.Ping, n.Ping > 0)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Ping, n.Ping > 0)))
+		if it.testing {
+			ui.Box().Style(style.Width(36), style.Height(5), style.Radius(p.r(2.5)), style.Background(sub.Alpha(.2)))
+		} else {
+			stabilityDots(p, n.History)
+		}
+	})
+	if p.timedOut(n.Delay, n.Tested) {
+		ui.Row().Style(style.Width(nodeColW), style.NoShrink(true), style.Justify(style.End), style.Align(style.Center)).Children(func() { failTag(p, fmtDelay(n), 11) })
+	} else {
+		ui.Text(fmtDelay(n)).Style(style.FontSize(12), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoShrink(true), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Delay, n.Tested)))
+	}
+	if it.downloads {
+		downloadCell(p, n.Download, it.downloading)
+	}
+	// ✓ for a node chosen (fixed, or picked into the range); a dot
+	// for the one Auto or the order is on now.
+	ui.Row().Style(style.Width(nodeMarkW), style.NoShrink(true), style.Justify(style.Center)).Children(func() {
+		switch {
+		case it.picked && !it.except, it.on && it.fixed:
+			ui.Icon(checkIcon).Style(style.Width(13), style.Height(13), style.TextColor(ink))
+		case it.on:
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(3), style.Background(ink))
+		}
 	})
 }
 

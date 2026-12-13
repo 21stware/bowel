@@ -330,8 +330,8 @@ func (u *UI) orderGrip(p *pal, b ui.Element, rid, name string) ui.Element {
 // orderGripW is how wide a row's handle is: the row's inset and its place.
 const orderGripW = nodeRowX + 14
 
-// orderKey names a button of a row of an order: "up" or "down" of node in
-// group rid.
+// orderKey names a button of a row of an order: "up", "down" or, on a phone
+// with no room for them, "grip" of node in group rid.
 func orderKey(rid, node, what string) string { return rid + "\x00" + node + "\x00" + what }
 
 // focusOrder gives the keyboard focus to button what of node's row in

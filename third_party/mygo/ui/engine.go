@@ -645,6 +645,8 @@ type pointerGesture interface {
 	release(p Point, canceled bool) bool
 	// escape reports whether the gesture took Escape, giving up.
 	escape() bool
+	// dragging returns the element whose value is dragged, 0 for none.
+	dragging() nodeID
 	// paint paints over the frame.
 	paint(p *Painter)
 }
