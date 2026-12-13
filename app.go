@@ -2022,7 +2022,8 @@ func (a *App) selectNode(routeID, node string) error {
 
 // testRoute tests, now, what a route's page shows: each node the route can
 // use on its main target, one request per node and a few at a time; the
-// route's other sites through the node it uses; and those nodes' pings.
+// route's other sites through the node it uses; and those nodes' pings,
+// which show as they come.
 func (a *App) testRoute(ctx context.Context, routeID string) error {
 	r := a.route(routeID)
 	if r.ID == "" || !r.NodeGroups() {
@@ -2051,10 +2052,8 @@ func (a *App) testRoute(ctx context.Context, routeID string) error {
 			list = append(list, speed.Target{Node: n, URL: t.URL})
 		}
 	}
-	var wg sync.WaitGroup
-	wg.Go(func() { a.pinger.Now(ctx, nodes) })
+	go a.pinger.Now(ctx, nodes) // not waited for: many servers leave a ping unanswered
 	a.tests.Now(ctx, list)
-	wg.Wait()
 	a.readTests() // the new results are in the providers' lists
 	if ctx.Err() != nil {
 		return errors.New(i18n.T("还没有测完，其余的结果会陆续出来", "Not all tested yet; the rest of the results will follow"))
@@ -2063,7 +2062,8 @@ func (a *App) testRoute(ctx context.Context, routeID string) error {
 }
 
 // testProvider tests, now, what a provider's row shows: each of its nodes
-// on the default route's main target, a few at a time, and their pings.
+// on the default route's main target, a few at a time, and their pings,
+// which show as they come.
 // The row of a config in use lists its own subscriptions' nodes too, which
 // carry no marker of the source.
 func (a *App) testProvider(ctx context.Context, id string) error {
@@ -2113,10 +2113,8 @@ func (a *App) testProviderOn(ctx context.Context, id, route string) error {
 			pinged = append(pinged, n)
 		}
 	}
-	var wg sync.WaitGroup
-	wg.Go(func() { a.pinger.Now(ctx, pinged) })
+	go a.pinger.Now(ctx, pinged) // not waited for: many servers leave a ping unanswered
 	a.tests.Now(ctx, list)
-	wg.Wait()
 	a.readTests()
 	a.mu.Lock()
 	byHand := stopped
