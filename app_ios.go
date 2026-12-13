@@ -138,6 +138,10 @@ func lockTunnel(a *App) {
 	a.loc.Login = func() *url.Userinfo { return login }
 }
 
+// platformTakeOver does nothing: the tunnel outlives the app, and Spawn
+// finds it.
+func platformTakeOver(*App) {}
+
 // platformStart follows the tunnel as the system's side changes it: the
 // switch in the Settings app, another VPN taking over, a failure.
 func platformStart(a *App) {
