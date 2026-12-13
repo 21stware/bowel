@@ -13,82 +13,6 @@ import (
 	"github.com/oboo/moho/internal/routes"
 )
 
-// actFixtureConns is a realistic set of connections for the activity page.
-func actFixtureConns() []Conn {
-	now := time.Now()
-	type spec struct {
-		app, proc, host, ip string
-		port                int
-		net, rule, payload  string
-		route, node         string
-		chain               []string
-		down, up            int64
-		rate                int64
-		age                 time.Duration
-		status, err         string
-	}
-	specs := []spec{
-		{"Arc", "/Applications/Arc.app/Contents/MacOS/Arc", "rr3---sn-i3b7kn.googlevideo.com", "142.250.66.78", 443, "tcp", "GEOSITE", "youtube", "media", "新加坡 01", []string{"流媒体", "新加坡 01"}, 117e6, 1.1e6, 1.05e6, 61 * time.Second, "active", ""},
-		{"Arc", "/Applications/Arc.app/Contents/MacOS/Arc", "www.youtube.com", "142.250.66.46", 443, "tcp", "GEOSITE", "youtube", "media", "新加坡 01", []string{"流媒体", "新加坡 01"}, 50.6e6, 630e3, 160e3, 3 * time.Minute, "active", ""},
-		{"Docker", "/Applications/Docker.app/Contents/MacOS/com.docker.backend", "registry-1.docker.io", "54.227.20.253", 443, "tcp", "DOMAIN-SUFFIX", "docker.io", "dev", "东京 01", []string{"开发", "东京 01"}, 398e6, 1.2e6, 210e3, 40 * time.Second, "active", ""},
-		{"Claude", "/Applications/Claude.app/Contents/MacOS/Claude", "api.anthropic.com", "160.79.104.10", 443, "tcp", "DOMAIN-SUFFIX", "anthropic.com", "ai", "洛杉矶 VPS", []string{"AI 服务", "洛杉矶 VPS"}, 2.2e6, 860e3, 84e3, 12 * time.Second, "active", ""},
-		{"Spotify", "/Applications/Spotify.app/Contents/MacOS/Spotify", "audio-ak.spotifycdn.com", "23.45.12.9", 443, "tcp", "GEOSITE", "spotify", "media", "新加坡 01", []string{"流媒体", "新加坡 01"}, 19e6, 120e3, 41e3, 7 * time.Minute, "active", ""},
-		{"Slack", "/Applications/Slack.app/Contents/MacOS/Slack", "wss-primary.slack.com", "3.120.44.8", 443, "tcp", "MATCH", "", "default", "香港 03 IPLC", []string{"默认", "香港 03 IPLC"}, 430e3, 59e3, 12e3, 2 * time.Hour, "active", ""},
-		{"Arc", "/Applications/Arc.app/Contents/MacOS/Arc", "x.com", "104.244.42.1", 443, "tcp", "MATCH", "", "default", "东京 02", []string{"默认", "东京 02"}, 0, 0, 0, 5 * time.Second, "failed", "dial tcp 104.244.42.1:443: i/o timeout"},
-		{"WeChat", "/Applications/WeChat.app/Contents/MacOS/WeChat", "szshort.weixin.qq.com", "183.3.234.107", 443, "tcp", "GEOSITE", "cn", "direct", "", []string{"DIRECT"}, 88e3, 21e3, 900, 25 * time.Minute, "active", ""},
-		{"git", "/usr/bin/git", "github.com", "20.205.243.166", 22, "tcp", "DOMAIN-SUFFIX", "github.com", "dev", "东京 01", []string{"开发", "东京 01"}, 6.4e6, 210e3, 0, 50 * time.Second, "closed", ""},
-		{"Cursor", "/Applications/Cursor.app/Contents/MacOS/Cursor", "api2.cursor.sh", "35.190.27.112", 443, "tcp", "DOMAIN-SUFFIX", "cursor.sh", "ai", "洛杉矶 VPS", []string{"AI 服务", "洛杉矶 VPS"}, 1.4e6, 380e3, 9e3, 4 * time.Minute, "active", ""},
-		{"Arc", "/Applications/Arc.app/Contents/MacOS/Arc", "www.google.com", "142.250.66.36", 443, "udp", "MATCH", "", "default", "香港 03 IPLC", []string{"默认", "香港 03 IPLC"}, 920e3, 48e3, 3e3, 90 * time.Second, "active", ""},
-		{"mDNSResponder", "/usr/sbin/mDNSResponder", "", "8.8.8.8", 53, "udp", "IP-CIDR", "8.8.8.0/24", "default", "香港 03 IPLC", []string{"默认", "香港 03 IPLC"}, 1200, 400, 0, 2 * time.Second, "closed", ""},
-		{"Telegram", "/Applications/Telegram.app/Contents/MacOS/Telegram", "149.154.167.51", "149.154.167.51", 443, "tcp", "IP-CIDR", "149.154.160.0/20", "default", "香港 02", []string{"默认", "香港 02"}, 3.1e6, 640e3, 2.2e3, 38 * time.Minute, "active", ""},
-		{"Notion", "/Applications/Notion.app/Contents/MacOS/Notion", "www.notion.so", "104.18.23.110", 443, "tcp", "MATCH", "", "default", "香港 03 IPLC", []string{"默认", "香港 03 IPLC"}, 2.6e6, 190e3, 0, 3 * time.Minute, "closed", ""},
-		{"Docker", "/Applications/Docker.app/Contents/MacOS/com.docker.backend", "production.cloudflare.docker.com", "104.16.98.215", 443, "tcp", "DOMAIN-SUFFIX", "docker.com", "dev", "东京 01", []string{"开发", "东京 01"}, 212e6, 400e3, 0, 2 * time.Minute, "closed", ""},
-		{"Netflix", "/Applications/Netflix.app/Contents/MacOS/Netflix", "ipv4-c001-hkg001.1.oca.nflxvideo.net", "45.57.90.1", 443, "tcp", "GEOSITE", "netflix", "media", "新加坡 01", []string{"流媒体", "新加坡 01"}, 0, 0, 0, 3 * time.Second, "failed", "connect failed: connection refused"},
-		{"Zoom", "/Applications/zoom.us.app/Contents/MacOS/zoom.us", "zoom.us", "170.114.52.2", 8801, "udp", "GEOSITE", "zoom", "default", "香港 02", []string{"默认", "香港 02"}, 14e6, 11e6, 180e3, 22 * time.Minute, "active", ""},
-		// A page in Safari, as the core reports it: the WebKit process, not Safari.
-		{routes.WebKitProcess, webKitPath, "www.bilibili.com", "119.3.70.188", 443, "tcp", "GEOSITE", "cn", "direct", "", []string{"DIRECT"}, 5.8e6, 92e3, 64e3, 6 * time.Minute, "active", ""},
-		{"npm", "/opt/homebrew/bin/node", "registry.npmjs.org", "104.16.2.35", 443, "tcp", "DOMAIN-SUFFIX", "npmjs.org", "dev", "东京 01", []string{"开发", "东京 01"}, 31e6, 820e3, 0, 15 * time.Second, "closed", ""},
-		{"ChatGPT", "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT", "chatgpt.com", "104.18.32.47", 443, "tcp", "DOMAIN-SUFFIX", "chatgpt.com", "ai", "洛杉矶 VPS", []string{"AI 服务", "洛杉矶 VPS"}, 620e3, 140e3, 22e3, 9 * time.Minute, "active", ""},
-	}
-	out := make([]Conn, len(specs))
-	for i, s := range specs {
-		c := Conn{
-			ID: fmt.Sprintf("c%02d", i+1), App: s.app, Process: s.proc, Host: s.host, IP: s.ip, Port: s.port, Network: s.net,
-			Rule: s.rule, Payload: s.payload, Route: s.route, Node: s.node, Chain: s.chain,
-			Down: s.down, Up: s.up, DownRate: s.rate, UpRate: s.rate / 20, Start: now.Add(-s.age), Status: s.status, Error: s.err,
-		}
-		if s.status != "active" {
-			c.End = now.Add(-s.age / 3)
-			c.DownRate, c.UpRate = 0, 0
-		}
-		out[i] = c
-	}
-	return out
-}
-
-func actFixtureLogs() []LogLine {
-	base := time.Date(2026, 11, 7, 19, 24, 10, 0, time.Local)
-	texts := []struct{ lv, text string }{
-		{"info", "[TCP] Arc → rr3---sn-i3b7kn.googlevideo.com:443 命中 GEOSITE(youtube) → 流媒体[新加坡 01]"},
-		{"info", "[TCP] Claude → api.anthropic.com:443 命中 DOMAIN-SUFFIX(anthropic.com) → AI 服务[洛杉矶 VPS]"},
-		{"warning", "东京 02 健康检查超时（连续第 3 次）"},
-		{"error", "[TCP] Arc → x.com:443 拨号失败：东京 02 i/o timeout"},
-		{"info", "默认 自动切换：东京 02 → 香港 03 IPLC（41 ms）"},
-		{"debug", "[DNS] x.com → 104.244.42.1（fake-ip 198.18.0.42）"},
-		{"info", "[TCP] Docker → registry-1.docker.io:443 命中 DOMAIN-SUFFIX(docker.io) → 开发[东京 01]"},
-		{"info", "[UDP] Zoom → zoom.us:8801 命中 GEOSITE(zoom) → 默认[香港 02]"},
-		{"debug", "[DNS] chatgpt.com → 104.18.32.47"},
-		{"warning", "服务商 B 流量已用 94%"},
-		{"info", "[TCP] com.apple.WebKit.Networking → www.bilibili.com:443 命中 GEOSITE(cn) → 直连"},
-		{"error", "[TCP] Netflix → ipv4-c001-hkg001.1.oca.nflxvideo.net:443 connect failed: connection refused"},
-	}
-	out := make([]LogLine, len(texts))
-	for i, t := range texts {
-		out[i] = LogLine{Seq: int64(i + 1), Time: base.Add(time.Duration(i) * 700 * time.Millisecond), Level: t.lv, Text: t.text}
-	}
-	return out
-}
-
 // actUI is the window on the activity page over the fixture's traffic,
 // once the window's files are ported.
 func actUI(t *testing.T) *UI {
@@ -398,7 +322,7 @@ func TestActivityDetail(t *testing.T) {
 	if u.act.open.Peek() != "c04" {
 		t.Fatalf("open %q", u.act.open.Peek())
 	}
-	for _, want := range []string{"/Applications/Claude.app/Contents/MacOS/Claude", "160.79.104.10", "DOMAIN-SUFFIX,anthropic.com", "洛杉矶 · Hysteria2", "复制域名", "相关日志", "断开"} {
+	for _, want := range []string{"/Applications/Claude.app", "160.79.104.10 · TCP 443", "anthropic.com 和它的子域名", "洛杉矶 · Hysteria2", "复制域名", "相关日志", "断开"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("detail lacks %q: %q", want, tt.Texts())
 		}
@@ -415,7 +339,7 @@ func TestActivityDetail(t *testing.T) {
 	u.act.open.Set("c07")
 	tt.Frame()
 	tt.Advance(time.Second)
-	if !hasTextPart(tt, "dial tcp 104.244.42.1:443: i/o timeout") {
+	if !hasTextPart(tt, "dial tcp 104.244.42.1:443: i/o timeout") || !hasTextPart(tt, "超时，没有收到回应") {
 		t.Errorf("failed detail lacks the error: %q", tt.Texts())
 	}
 	shot(t, tt, "activity-open-failed")
@@ -869,6 +793,27 @@ func TestActivityHeadAndExport(t *testing.T) {
 	noUntracked(t, tt)
 }
 
+// What points to the node, and what to the target.
+func TestConnHint(t *testing.T) {
+	cn := Conn{ID: "x", Node: "A", Status: "failed"}
+	ok := []NodeView{{Name: "A", Tested: true, Delay: 40}}
+	for _, c := range []struct {
+		conns []Conn
+		nodes []NodeView
+		want  string
+	}{
+		{nil, ok, ""},
+		{[]Conn{cn}, ok, ""},
+		{[]Conn{cn, {ID: "y", Node: "A", Status: "active", Down: 9}, {ID: "z", Node: "B", Status: "active", Down: 9}}, ok, "其他 1 个连接正常"},
+		{[]Conn{cn, {ID: "y", Node: "A", Status: "failed"}}, ok, "还有 1 个连接失败"},
+		{nil, []NodeView{{Name: "A", Tested: true}}, "测速也没有通过"},
+	} {
+		if got := connHint(c.conns, c.nodes, cn); c.want == "" && got != "" || !strings.Contains(got, c.want) {
+			t.Errorf("%+v: %q, want %q", c.conns, got, c.want)
+		}
+	}
+}
+
 // A failed connection shows the log's lines about its host, and the
 // detail filters to its app.
 func TestActivityDetailLinks(t *testing.T) {
@@ -878,7 +823,7 @@ func TestActivityDetailLinks(t *testing.T) {
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
 	// The fixture's log has a line on x.com, c07's host.
-	if !hasTextPart(tt, "相关日志 · 2 行") || !hasTextPart(tt, "拨号失败") || !tt.HasText("在日志中看全部 →") {
+	if !hasTextPart(tt, "相关日志 · 2 行") || !hasTextPart(tt, "i/o timeout") || !tt.HasText("在日志中看全部 →") {
 		t.Errorf("failed detail lacks its log lines: %q", tt.Texts())
 	}
 	shot(t, tt, "activity-open-failed-logs")

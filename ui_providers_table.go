@@ -487,7 +487,7 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 	tab := u.provTableOf(cur)
 
 	// The filters, and the grouping, on one line.
-	ui.Row().Key("filters").Style(s.Gap(8), s.Padding(10, 26, 8, 26), s.Align(s.Center)).Children(func() {
+	ui.Row().Key("filters").Style(s.Gap(8), s.Padding(space3, paneX, space2, paneX), s.Align(s.Center)).Children(func() {
 		ctlField(ui.TextInput(pr.q).Placeholder(i18n.T("关键字，多个用逗号分开", "Keywords, separated by commas")).Key("q").
 			Label(i18n.T("筛选节点", "Filter nodes")), p, ctlM).Style(s.Width(210)).
 			OnShortcut(0, ui.KeyEscape, func() { pr.q.Set("") })
@@ -500,7 +500,7 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 			})
 		})
 		ui.Spacer()
-		ui.Text(i18n.T("分组方式", "Group by")).Style(s.FontSize(12), s.TextColor(p.mute), s.NoWrap(true))
+		ui.Text(i18n.T("分组方式", "Group by")).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.NoWrap(true))
 		u.provGroupSelect(p)
 	})
 
@@ -510,7 +510,7 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 		up    bool
 		delay string
 	}
-	tableHeadRule(ui.Row().Key("head").Style(s.Gap(12), s.Margin(0, 26), s.Padding(tableHeadTop, 4, tableHeadBottom, 4)), p).Children(func() {
+	tableHeadRule(ui.Row().Key("head").Style(s.Gap(12), s.Margin(0, paneX), s.Padding(tableHeadTop, 4, tableHeadBottom, 4)), p).Children(func() {
 		ui.DynamicOn(func() sorted {
 			delay := i18n.T("延迟", "Delay")
 			if tid := pr.tid.Get(); tid != "" {
@@ -539,15 +539,15 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 	ui.List(listItems, func(r provListRow) string { return r.id }, func(r provListRow, _ ui.ListRow) {
 		switch r.kind {
 		case 1:
-			ui.Text(r.msg).Style(s.FontSize(12), s.TextColor(p.mute), s.Padding(10, 4))
+			ui.Text(r.msg).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Padding(10, 4))
 		case 2:
 			ui.Row().Key("more").Style(s.Gap(12), s.Padding(7, 4), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 				ui.Box().Style(s.Width(18))
-				ui.Textf(i18n.T("还有 %d 个节点…", "%d more nodes…"), r.more).Style(s.FontSize(12), s.TextColor(p.mute))
+				ui.Textf(i18n.T("还有 %d 个节点…", "%d more nodes…"), r.more).Style(s.FontSize(textMeta), s.TextColor(p.mute))
 			})
 		case 3:
 			ui.Textf(i18n.T("慢或不稳：延迟 %d ms 以上，或最近 12 次里失败 3 次以上。取消勾选的节点不再使用：路由组不会选它，订阅更新后仍保持，也不再测速。", "Slow or unsteady: %d ms or more, or 3 failures in the last 12. An unticked node is not in use: route groups don't pick it, it stays so when the subscription updates, and it isn't tested."), provSlowMs).Key("note").
-				Style(s.FontSize(11.5), s.LineHeight(1.5), s.TextColor(p.mute), s.Padding(10, 4, 0, 4))
+				Style(s.FontSize(textMeta), s.LineHeight(leadText), s.TextColor(p.mute), s.Padding(10, 4, 0, 4))
 		default:
 			if r.it.head {
 				u.provGroupRow(p, r.it.group, r.it.key, r.it.members)
@@ -555,7 +555,7 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 			}
 			u.provNodeRow(p, r.it.r, r.it.group)
 		}
-	}).EstimatedRowHeight(32).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(0, 26, 18, 26)).Key("rows")
+	}).EstimatedRowHeight(32).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(0, paneX, 18, paneX)).Key("rows")
 }
 
 // provListRow is a row of the nodes' list, on the desktop and on a phone:
@@ -643,7 +643,7 @@ func provFlagOf(cc string) string {
 
 // provDot is a state's mark: a dot of its color, a ring for not in use.
 func provDot(p *pal, st string) ui.Element {
-	d := ui.Box().Style(s.Width(7), s.Height(7), s.Radius(p.r(4)), s.NoShrink(true))
+	d := ui.Box().Style(s.Width(7), s.Height(7), s.Radius(p.r(radiusTag)), s.NoShrink(true))
 	if st == stOff {
 		return d.Style(s.BorderWidth(1.5), s.BorderColor(p.faint))
 	}
@@ -747,8 +747,8 @@ func (u *UI) provMulti(p *pal, key, allWord string, total func() int, open *ui.S
 		w = 320
 	}
 	ui.PopoverBase(b, open, func(panel ui.Element) {
-		panel.Key(key+"-pop").Style(s.Padding(4), s.Radius(p.r(10)), s.Background(p.sheet), s.BorderWidth(1), s.BorderColor(p.hair),
-			s.Shadow(s.BoxShadow{Y: 8, Blur: 24, Color: s.RGBA(0, 0, 0, .14)}), s.Width(w))
+		popFrame(panel, p)
+		panel.Key(key+"-pop").Style(s.Padding(4), s.Width(w))
 		ui.ScrollView().Key(key + "-opts").Style(s.MaxHeight(320)).Children(func() {
 			ui.Dynamic(func() {
 				opts, set := opts(), sel.Get()
@@ -758,12 +758,12 @@ func (u *UI) provMulti(p *pal, key, allWord string, total func() int, open *ui.S
 				}
 				for _, o := range opts {
 					k := o.key
-					ui.ButtonBase().Key("o:"+k).Style(s.Direction(s.Horizontal), s.Gap(9), s.Align(s.Center), s.Padding(6, 8), s.Radius(p.r(6)), s.Hover(s.Background(p.hover))).Label(o.word).
+					ui.ButtonBase().Key("o:"+k).Style(s.Direction(s.Horizontal), s.Gap(9), s.Align(s.Center), s.Padding(6, 8), s.Radius(p.r(radiusInner)), s.Hover(s.Background(p.hover))).Label(o.word).
 						OnClick(func() { sel.Set(msToggle(sel.Peek(), k, all)) }).Children(func() {
 						provCheckMark(p, len(set) == 0 || set[k], false)
 						o.mark()
-						ui.Text(o.word).Style(s.FontSize(12.5), s.TextColor(p.ink), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0))
-						ui.Text(fmt.Sprint(o.count)).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
+						ui.Text(o.word).Style(s.FontSize(textBody), s.TextColor(p.ink), s.SingleLine(true), s.Grow(1), s.Basis(0), s.MinWidth(0))
+						ui.Text(fmt.Sprint(o.count)).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
 					})
 				}
 			})
@@ -864,12 +864,12 @@ func (u *UI) provGroupRow(p *pal, group, key string, members []provNode) {
 			if group == "place" && !strings.HasSuffix(key, "~off") {
 				flagBadge(p, provFlagOf(key), 16)
 			}
-			ui.Text(provGroupWord(group, key)).Style(s.FontSize(12.5), s.FontWeight(700), s.TextColor(p.ink), s.NoWrap(true), s.GroupHover(s.Underline(true)))
+			ui.Text(provGroupWord(group, key)).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.NoWrap(true), s.GroupHover(s.Underline(true)))
 			word := fmt.Sprintf(i18n.T("%d 个 · %d 可用", "%d · %d up"), len(members), ok)
 			if strings.HasSuffix(key, "~off") {
 				word = fmt.Sprint(len(members))
 			}
-			ui.Text(word).Style(s.FontSize(11.5), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
+			ui.Text(word).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
 		})
 	})
 }
@@ -888,7 +888,7 @@ func (u *UI) provNodeRow(p *pal, r provNode, group string) {
 		})
 	}
 	dash := func() {
-		ui.Text("—").Style(s.FontSize(12), s.TextColor(p.faint))
+		ui.Text("—").Style(s.FontSize(textMeta), s.TextColor(p.faint))
 	}
 	row.Children(func() {
 		provCols(
@@ -916,7 +916,7 @@ func (u *UI) provNodeRow(p *pal, r provNode, group string) {
 				if group != "place" && !r.hidden {
 					flagBadge(p, nodeFlag(n), 14)
 				}
-				name := ui.Text(n.Display).Style(s.FontSize(12.5), s.FontWeight(700), s.TextColor(p.ink), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
+				name := ui.Text(n.Display).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
 				cut, tip := name.Truncated(), provStateWord(r.st)
 				name.Tooltip(func() string {
 					if cut.Get() {
@@ -928,7 +928,7 @@ func (u *UI) provNodeRow(p *pal, r provNode, group string) {
 					name.Style(s.FontWeight(500), s.TextColor(p.mute))
 				}
 				if n.MissingDialer != "" {
-					ui.Textf(i18n.T("经 %s", "via %s"), n.MissingDialer).Style(s.FontSize(11), s.TextColor(p.signal), s.NoWrap(true), s.NoShrink(true))
+					ui.Textf(i18n.T("经 %s", "via %s"), n.MissingDialer).Style(s.FontSize(textLabel), s.TextColor(p.signal), s.NoWrap(true), s.NoShrink(true))
 				}
 			},
 			func() {
@@ -936,7 +936,7 @@ func (u *UI) provNodeRow(p *pal, r provNode, group string) {
 					dash()
 					return
 				}
-				place := ui.Text(placeName(n)).Style(s.FontSize(12), s.TextColor(p.ink2), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
+				place := ui.Text(placeName(n)).Style(s.FontSize(textMeta), s.TextColor(p.ink2), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
 				if net := exitNet(n.Where); net != "" {
 					place.Tooltip(net)
 				} else {
@@ -955,7 +955,7 @@ func (u *UI) provNodeRow(p *pal, r provNode, group string) {
 					dash()
 					return
 				}
-				cellClip(ui.Text(n.Type).Style(s.FontSize(12), s.TextColor(p.mute)), n.Type)
+				cellClip(ui.Text(n.Type).Style(s.FontSize(textMeta), s.TextColor(p.mute)), n.Type)
 			},
 			func() {
 				if r.hidden || len(n.History) == 0 {
@@ -969,7 +969,7 @@ func (u *UI) provNodeRow(p *pal, r provNode, group string) {
 				case r.hidden:
 					dash()
 				case n.Composite:
-					ui.Text("—").Style(s.FontSize(12), s.TextColor(p.faint)).Tooltip(i18n.T("复合节点不测 Ping：流量先到入口，Ping 落地测不到它走的路。看右边的延迟", "A composite node has no ping: its traffic goes to the entry first, which a ping of the landing doesn't measure. See the delay"))
+					ui.Text("—").Style(s.FontSize(textMeta), s.TextColor(p.faint)).Tooltip(i18n.T("复合节点不测 Ping：流量先到入口，Ping 落地测不到它走的路。看右边的延迟", "A composite node has no ping: its traffic goes to the entry first, which a ping of the landing doesn't measure. See the delay"))
 				default:
 					cellNum(fmtMs(n.Ping, n.Ping > 0), 12, delayColor(p, n.Ping, n.Ping > 0)).Style(s.FontWeight(600))
 				}
@@ -1019,7 +1019,7 @@ func provHistory(p *pal, hist []int) {
 	}
 	ui.Row().Style(s.Height(14), s.Gap(2), s.Align(s.End)).Tooltip(provHistWord(hist)).Children(func() {
 		for i := range 12 - len(hist) {
-			ui.Box().Key(-1-i).Style(s.Width(4), s.Height(2), s.Radius(1), s.Background(p.hair2))
+			ui.Box().Key(-1-i).Style(s.Width(4), s.Height(2), s.Radius(radiusMark), s.Background(p.hair2))
 		}
 		for i, d := range hist {
 			h, col := float32(14), p.signal
@@ -1027,7 +1027,7 @@ func provHistory(p *pal, hist []int) {
 				h = max(3, 14*(1-float32(d)/(float32(top)*1.25)))
 				col = delayColor(p, d, true).Alpha(.8)
 			}
-			ui.Box().Key(i).Style(s.Width(4), s.Height(h), s.Radius(1), s.Background(col))
+			ui.Box().Key(i).Style(s.Width(4), s.Height(h), s.Radius(radiusMark), s.Background(col))
 		}
 	})
 }
@@ -1046,7 +1046,7 @@ func (u *UI) provUsedBy(p *pal, node string) {
 		return out
 	}, provSame)
 	ui.Show(func() bool { return len(used.Get()) == 0 }, func() {
-		ui.Text("—").Style(s.FontSize(12), s.TextColor(p.faint))
+		ui.Text("—").Style(s.FontSize(textMeta), s.TextColor(p.faint))
 	}, func() {
 		box := ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Grow(1), s.Basis(0), s.MinWidth(0), s.Overflow(s.Clip))
 		// The room is the last frame's: a window made narrower fits the
@@ -1056,14 +1056,14 @@ func (u *UI) provUsedBy(p *pal, node string) {
 			ui.Dynamic(func() {
 				used := used.Get()
 				shown := fitChips(size.Get().Width, len(used), func(i int) float32 {
-					return 8 + 5 + ui.ShapeText(used[i].Name, p.face(s.FontSize(p.measureSize(12))), 0).Width // the swatch, the gap, the name
+					return 8 + 5 + ui.ShapeText(used[i].Name, p.face(s.FontSize(p.measureSize(textMeta))), 0).Width // the swatch, the gap, the name
 				}, func(n int) float32 {
-					return ui.ShapeText(fmt.Sprintf("+%d", n), p.face(s.Of(s.FontSize(p.measureSize(11)), s.FontWeight(600))), 0).Width + 12 // its padding
+					return ui.ShapeText(fmt.Sprintf("+%d", n), p.face(s.Of(s.FontSize(p.measureSize(textLabel)), s.FontWeight(600))), 0).Width + 12 // its padding
 				})
 				for _, r := range used[:shown] {
 					ui.Row().Key(r.ID).Style(s.Gap(5), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 						swatch(p.routeColor(r.ID), 8)
-						ui.Text(r.Name).Style(s.FontSize(12), s.TextColor(p.ink), s.NoWrap(true))
+						ui.Text(r.Name).Style(s.FontSize(textMeta), s.TextColor(p.ink), s.NoWrap(true))
 					})
 				}
 				if rest := len(used) - shown; rest > 0 {
@@ -1071,7 +1071,7 @@ func (u *UI) provUsedBy(p *pal, node string) {
 					for i, r := range used {
 						names[i] = r.Name
 					}
-					ui.Textf("+%d", rest).Key("more").Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true), s.Padding(1, 6), s.Radius(p.r(99)), s.Background(p.hair2)).
+					ui.Textf("+%d", rest).Key("more").Style(s.FontSize(textLabel), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true), s.Padding(1, 6), s.Radius(p.r(radiusPill)), s.Background(p.hair2)).
 						Tooltip(strings.Join(names, i18n.T("、", ", ")))
 				}
 			})

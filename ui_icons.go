@@ -7,6 +7,8 @@ import (
 )
 
 var (
+	openIcon     = icon(`<path d="M14 5h5v5"/><path d="M19 5l-6 6"/><path d="M10 19H5v-5"/><path d="M5 19l6-6"/>`)
+	awayIcon     = icon(`<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>`)
 	infoIcon     = icon(`<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><path d="M12 7.6v.01"/>`)
 	nextIcon     = icon(`<path d="M9 6l6 6-6 6"/>`)
 	scanIcon     = icon(`<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8"/><path d="M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8"/><path d="M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16"/><path d="M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M7.5 12h9"/>`)
@@ -19,9 +21,13 @@ var (
 )
 
 // infoTip is an ⓘ whose tooltip says text, and says it to a screen
-// reader too.
+// reader too. A TV has none: the remote would stop at it, and it shows no
+// tooltips.
 func infoTip(p *pal, key, text string) ui.Element {
-	b := ui.ButtonBase().Key(key).Group().Style(s.Width(18), s.Height(18), s.NoShrink(true), s.Justify(s.Center), s.Align(s.Center), s.Radius(p.r(9)), s.Cursor(s.CursorDefault)).Label(text).Tooltip(text)
+	if tvMode() {
+		return ui.Box().Key(key)
+	}
+	b := ui.ButtonBase().Key(key).Group().Style(s.Width(18), s.Height(18), s.NoShrink(true), s.Justify(s.Center), s.Align(s.Center), s.Radius(p.r(radiusPill)), s.Cursor(s.CursorDefault)).Label(text).Tooltip(text)
 	b.Children(func() {
 		ui.Icon(infoIcon).Style(s.Width(13), s.Height(13), s.TextColor(p.faint), s.GroupHover(s.TextColor(p.ink2)))
 	})

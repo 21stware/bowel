@@ -105,7 +105,7 @@ func (u *UI) ruleOrderNote(p *pal, s routes.Service, l routes.Rule) {
 		if n.bad {
 			col = p.signal
 		}
-		ui.Text(n.word).Style(style.FontSize(11), style.TextColor(col), style.Padding(0, 0, 5, 0))
+		ui.Text(n.word).Style(style.FontSize(textLabel), style.TextColor(col), style.Padding(0, 0, 5, 0))
 	})
 }
 
@@ -140,20 +140,20 @@ func (u *UI) hiddenBanner(p *pal) {
 			return
 		}
 		all := u.builtNow()
-		ui.Column().Key("hidden").Style(style.Margin(0, 26, 12, 26), style.Padding(9, 14), style.Gap(4), style.Radius(p.r(10)), style.Background(p.hair2)).Children(func() {
+		ui.Column().Key("hidden").Style(style.Margin(0, 26, 12, 26), style.Padding(9, 14), style.Gap(4), style.Radius(p.r(radiusCard)), style.Background(p.hair2)).Children(func() {
 			ui.Textf(i18n.T("你加的 %d 条规则不会生效：上面的路由组先匹配了它们。把它们的路由组拖到上面去，或者改掉挡住它们的规则。", "%d of your rules never match: a group above takes them first. Drag their group up, or change the rule in the way."), len(hidden)).
-				Style(style.FontSize(12), style.TextColor(p.ink))
+				Style(style.FontSize(textMeta), style.TextColor(p.ink))
 			for i, h := range hidden[:min(3, len(hidden))] {
 				sh := o.shadows[routes.ShadowKey(h.service, h.rule.Text)]
 				b := ui.ButtonBase().Key(fmt.Sprint("h", i)).Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.AlignSelf(style.Start))
 				b.OnClick(func() { u.openRoutes(h.group, h.service) }).Children(func() {
-					ui.Text(h.rule.Shown()).Style(style.Font(actMono), style.FontSize(12), style.TextColor(p.ink), style.NoWrap(true), style.NoShrink(true))
+					ui.Text(h.rule.Shown()).Style(style.Font(actMono), style.FontSize(textMeta), style.TextColor(p.ink), style.NoWrap(true), style.NoShrink(true))
 					ui.Text("· "+u.routeNow(h.group).Name+" · "+strings.TrimPrefix(u.shadowWord(all, sh), i18n.T("不会生效：", "Never matches: "))).
-						Style(style.FontSize(11.5), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+						Style(style.FontSize(textMeta), style.TextColor(p.mute), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 				})
 			}
 			if len(hidden) > 3 {
-				ui.Textf(i18n.T("还有 %d 条", "%d more"), len(hidden)-3).Style(style.FontSize(11.5), style.TextColor(p.mute))
+				ui.Textf(i18n.T("还有 %d 条", "%d more"), len(hidden)-3).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 			}
 		})
 	})
@@ -170,7 +170,7 @@ func exceptNote(p *pal, s routes.Service) {
 		shown[i] = "*." + d
 	}
 	ui.Textf(i18n.T("例外：%s 不走这里，交给「其他流量」（Google Play 下载应用用到它们）。", "Except %s, which go to Other instead (Google Play downloads apps from them)."), strings.Join(shown, i18n.T("、", ", "))).
-		Style(style.FontSize(12), style.TextColor(p.mute))
+		Style(style.FontSize(textMeta), style.TextColor(p.mute))
 }
 
 // takenByDev is the developer network that takes a connection to host

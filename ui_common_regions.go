@@ -97,7 +97,7 @@ func (u *UI) commonEditor(p *pal, saved []string, counts map[string]int, label f
 		}, nil)
 	}
 	common, rest := regionLists(saved, saved, counts)
-	ui.Text(i18n.T("点选常用地区", "Pick common regions")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.Margin(0, 6, 0, 0))
+	ui.Text(i18n.T("点选常用地区", "Pick common regions")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true), style.Margin(0, 6, 0, 0))
 	for i, r := range common {
 		text, widest := label(r)
 		chip(p, r, text, widest, true, func() {
@@ -128,8 +128,8 @@ func (u *UI) commonEditor(p *pal, saved []string, counts map[string]int, label f
 // moveChip moves common region r one place nearer the front.
 func (u *UI) moveChip(p *pal, r string, onClick func()) {
 	name := fmt.Sprintf(i18n.T("%s 前移", "Move %s earlier"), r)
-	b := ui.ButtonBase().Key("move"+r).Group().Style(style.Padding(3, 4), style.Radius(p.r(99)), style.NoShrink(true), style.Hover(style.Background(p.hover))).Label(name).Tooltip(name)
+	b := ui.ButtonBase().Key("move"+r).Group().Style(style.Padding(3, 4), style.Radius(p.r(radiusPill)), style.NoShrink(true)).Label(name).Tooltip(name)
 	b.OnClick(onClick).Children(func() {
-		ui.Text("←").Style(style.FontSize(12), style.TextColor(p.mute), style.GroupHover(style.TextColor(p.ink)), style.NoWrap(true))
+		ui.Text("←").Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true))
 	})
 }

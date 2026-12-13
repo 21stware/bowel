@@ -22,7 +22,7 @@ func TestTabletSettingsPage(t *testing.T) {
 		tt.Frame()
 		name := fmt.Sprintf("tablet-settings-%gx%g", sz[0], sz[1])
 		shot(t, tt, name)
-		if tt.HasText("分组策略") {
+		if tt.HasText("模式与接管") {
 			t.Errorf("%s: the home is drawn under settings", name)
 		}
 		if _, ok := tt.AccessByRole(ui.RoleTextField, "搜索设置"); !ok {

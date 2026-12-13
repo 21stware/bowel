@@ -442,7 +442,7 @@ func TestPhoneRoutesServicesHead(t *testing.T) {
 	u.routesPhoneOpen(rid)
 	tt.Frame()
 	tt.Advance(time.Second)
-	if err := tt.Click("分组规则"); err != nil { // the services are on its second tab
+	if err := tt.Click("规则"); err != nil { // the services are on its second tab
 		t.Fatal(err)
 	}
 	tt.Advance(time.Second)
@@ -482,7 +482,7 @@ func TestPhoneRoutesServicesHead(t *testing.T) {
 	// The service that came shows its page; back on the list, the head is
 	// of the group as it is now: one more service, and the sheet no longer
 	// offers the one that came.
-	if err := tt.Click("返回分组规则"); err != nil {
+	if err := tt.Click("返回规则"); err != nil {
 		t.Fatalf("back to the list: %v; %q", err, tt.Texts())
 	}
 	tt.Advance(time.Second)

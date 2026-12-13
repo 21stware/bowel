@@ -466,6 +466,29 @@ func (el Element) OnScroll(fn func(ScrollEvent) bool) Element {
 	return el
 }
 
+// PanEvent is a finger on a touch screen scrolling what is under it.
+type PanEvent struct {
+	// DY is how far it scrolls the content down, in DIPs.
+	DY float32
+	// Momentum marks what it goes on with after the finger left it.
+	Momentum bool
+	// End says the finger left with nothing going on after it; DY is zero.
+	End bool
+}
+
+// OnPan runs fn as a finger scrolls a container inside the element, or the
+// element itself, up or down, before the container moves: fn returns how
+// much of ev.DY it took, and the container scrolls the rest. A header that
+// folds away takes what folds it, so that the content goes on from under
+// the finger as it is gone. What the container is pulled past its ends
+// goes back first. OnScroll is the same of the wheel and a touchpad.
+func (el Element) OnPan(fn func(PanEvent) float32) Element {
+	if id := el.node(); id != 0 {
+		el.c.e.x(id).onPan = fn
+	}
+	return el
+}
+
 // keyReleaser is a TextClient that hears the keys let go of while it has
 // the focus (KeyReleased).
 type keyReleaser interface {

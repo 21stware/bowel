@@ -33,6 +33,9 @@ import (
 )
 
 type UI struct {
+	// sample is the design page's: its components are live, but there is
+	// no app to carry out what they ask (do).
+	sample bool
 	// quitOpen: the dialog saying what quitting will break is up.
 	quitOpen *ui.Signal[bool]
 	// stateOpen: the light's popover, with every issue whole, is up;
@@ -213,6 +216,9 @@ func dialogW(w float32) func() float32 {
 
 // do runs an action off the main thread; a failure becomes a toast.
 func (u *UI) do(fn func() error) {
+	if u.sample { // nothing behind it to do it
+		return
+	}
 	go func() {
 		if err := fn(); err != nil {
 			u.toast(err.Error())
@@ -429,6 +435,8 @@ func accentTheme(t *ui.Theme, p *pal) {
 	// (windowPal), where a pale accent's dark text would fade with it.
 	t.InactiveAccent = p.accent
 	t.Focus = p.accentLine.Alpha(.55)
+	// The toolkit's grays are cool ones, off on a warm paper.
+	t.SurfaceHover, t.SurfacePressed = p.hover.Over(p.paper), p.paper.Mix(p.ink, .09)
 	t.Selection = p.accentLine.Alpha(.25)
 }
 
@@ -550,9 +558,6 @@ var customRouteColors = []style.Color{style.Hex("#d9722b"), style.Hex("#3f9d4e")
 // what they lack or when it did not load.
 const sans = "Raise Sans, PingFang SC, system-ui"
 
-// motion is the one curve of the interface (the prototype's cubic-bezier(.32,.86,.22,1)).
-var motion = ui.Animation{Duration: 520 * time.Millisecond, Ease: ui.CubicBezier(.32, .86, .22, 1)}
-
 // animateIn is a value at from that heads to to as a says once it is made:
 // a view's body writes no signal, so the start is posted.
 func animateIn(from, to float32, a ui.Animation) *ui.Animated {
@@ -599,7 +604,7 @@ func (u *UI) view() {
 	u.escapes(onMobile)
 	keepAgo()
 	// Made anew with the language too, as the settings window is: most of
-	// its words are made once (the tabs, 设置, 分组策略…).
+	// its words are made once (the tabs, 设置, 路由组…).
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
 		if tvMode() {
@@ -1124,7 +1129,7 @@ func (u *UI) fixRoute(id string) {
 
 // kicker is the small spaced label above a section.
 func kicker(p *pal, s string) ui.Element {
-	return p.word(s).Style(style.FontSize(textLabel), style.FontWeight(600), style.LetterSpacing(1.5), style.TextColor(p.mute))
+	return p.word(s).Style(style.FontSize(textLabel), style.FontWeight(600), style.LetterSpacing(trackKicker), style.TextColor(p.mute))
 }
 
 // pageHead is the head of a list page (活动, 提供商): kicker, big count
@@ -1137,11 +1142,11 @@ func pageHead(p *pal, kick, title, sub string, morph bool, right func()) {
 		ui.Column().Style(style.Gap(4), style.Grow(1)).Children(func() {
 			kicker(p, kick)
 			ui.Row().Style(style.Gap(12), style.Align(style.Baseline)).Children(func() {
-				t := disp(ui.Text(title), p).Style(style.FontSize(34), style.FontWeight(700), style.LetterSpacing(-.6), style.TextColor(p.ink), style.NoWrap(true))
+				t := disp(ui.Text(title), p).Style(style.FontSize(textDisplay), style.FontWeight(600), style.LetterSpacing(trackBig), style.TextColor(p.ink), style.NoWrap(true))
 				if morph {
 					t.ContentTransition(morphText)
 				}
-				ui.Text(sub).Style(style.FontSize(13), style.FontWeight(500), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true))
+				ui.Text(sub).Style(style.FontSize(textBody), style.FontWeight(500), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true))
 			})
 		})
 		if right != nil {
@@ -1198,7 +1203,7 @@ func pill(p *pal, label string, primary bool) ui.Element {
 // btn is a small outlined button, ctlS tall (ui_controls.go).
 func btn(p *pal, label string) ui.Element {
 	if optTV { // a TV's settings (ui_tv_settings.go): large enough for a room
-		b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 20), style.Align(style.Center), style.Radius(24), style.BorderWidth(1), style.BorderColor(p.hair)).Label(label)
+		b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 20), style.Align(style.Center), style.Radius(radiusPill), style.BorderWidth(1), style.BorderColor(p.hair)).Label(label)
 		tvFocusRoom(b, p)
 		return b.Children(func() {
 			p.word(label).Style(style.FontSize(optTVScale.value), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
@@ -1242,21 +1247,21 @@ func btnChevron(p *pal, label string, up bool) ui.Element {
 	return selectBtn(p, label, ctlS, up)
 }
 
-// iconBtn is a bare glyph button (‹, ×) with a 32pt target and a hover
-// wash, so it is not just the few pixels of the glyph. Callers pull it
+// iconBtn is a bare glyph button (‹, ×) with a 32pt target, filled while
+// it is pressed. Callers pull it
 // into place with negative margins where the glyph has to line up.
 func iconBtn(p *pal, glyph string, size float32, label string) ui.Element {
 	b := ui.ButtonBase().Group().Style(style.Width(ctlM), style.Height(ctlM), style.NoShrink(true), style.Radius(p.r(ctlR+1)), style.Justify(style.Center), style.Align(style.Center),
-		style.Hover(style.Background(p.hair2)), style.Pressed(style.Background(p.hair))).
+		style.Pressed(style.Background(p.hair))).
 		Label(label).Tooltip(label + " · Esc")
 	return b.Children(func() {
-		ui.Text(glyph).Style(style.FontSize(size), style.TextColor(p.mute), style.GroupHover(style.TextColor(p.ink)), style.GroupPressed(style.TextColor(p.ink)))
+		ui.Text(glyph).Style(style.FontSize(size), style.TextColor(p.mute), style.GroupPressed(style.TextColor(p.ink)))
 	})
 }
 
 // swatch is a route's color mark.
 func swatch(col style.Color, size float32) ui.Element {
-	return ui.Box().Style(style.Width(size), style.Height(size), style.Radius(2), style.Background(col))
+	return ui.Box().Style(style.Width(size), style.Height(size), style.Radius(radiusMark), style.Background(col))
 }
 
 // ---- Formatting ----
@@ -1317,7 +1322,7 @@ func switchOf(p *pal, on *ui.Signal[bool], w, h float32) ui.Element {
 			return 1
 		}
 		return 0
-	}, ui.Animation{Duration: 140 * time.Millisecond})
+	}, motionColor)
 	return switchFace(sw, p, knob.Get, false)
 }
 
@@ -1352,13 +1357,12 @@ func switchFace(e ui.Element, p *pal, pos func() float32, dim bool) ui.Element {
 	if dim {
 		off, on = p.hair2, p.hair
 	}
-	e.Style(style.Radius(9999), style.Background(func() style.Color { return off.Mix(on, pos()) }))
+	e.Style(style.Radius(radiusPill), style.Background(func() style.Color { return off.Mix(on, pos()) }))
 	return e.Draw(func(pt *ui.Painter, r ui.Rect) {
 		at := ui.Untrack(pos)
 		in := float32(2)
 		d := r.H - 2*in
 		knob := ui.Rect{X: r.X + in + at*(r.W-r.H), Y: r.Y + in, W: d, H: d}
-		pt.Shadow(knob, d/2, 0, 1, 3, 0, style.RGBA(0, 0, 0, .25))
 		pt.Fill(knob, style.RGB(255, 255, 255), d/2)
 	})
 }
@@ -1374,7 +1378,7 @@ func failTag(p *pal, text string, size float32) ui.Element {
 	}
 	e := ui.Row().Style(style.Padding(1, 5), style.NoShrink(true), style.Background(p.signal))
 	e.Children(func() {
-		p.word(text).Style(style.FontSize(size), style.FontWeight(700), style.TextColor(on), style.NoWrap(true))
+		p.word(text).Style(style.FontSize(size), style.FontWeight(600), style.TextColor(on), style.NoWrap(true))
 	})
 	return e
 }
@@ -1385,7 +1389,7 @@ func failedDelay(p *pal, n NodeView, size float32) ui.Element {
 	if p.timedOut(n.Delay, n.Tested) {
 		return failTag(p, fmtDelay(n), size)
 	}
-	return p.word(fmtDelay(n)).Style(style.FontSize(size), style.FontWeight(700), style.TextColor(p.signal), style.NoWrap(true))
+	return p.word(fmtDelay(n)).Style(style.FontSize(size), style.FontWeight(600), style.TextColor(p.signal), style.NoWrap(true))
 }
 
 // timedOut says whether a delay is one p says in a failTag: tested, and
@@ -1592,7 +1596,7 @@ func flagBadge(p *pal, flag string, d float32) ui.Element {
 			pt.Image(pic, r, ui.Contain)
 		default:
 			pt.Fill(r, p.hair2, rad)
-			span := ui.Span{Text: cc, Style: style.Of(style.FontSize(d*.4), style.FontWeight(700), style.TextColor(p.ink2))}
+			span := ui.Span{Text: cc, Style: style.Of(style.FontSize(d*.4), style.FontWeight(600), style.TextColor(p.ink2))}
 			l := pt.ShapeText(cc, span.Style, 0)
 			tw, th := l.Width, l.Height
 			pt.RichText(r.X+(r.W-tw)/2, r.Y+(r.H-th)/2, 0, span)
@@ -1664,7 +1668,7 @@ func locTag(p *pal, src string) {
 	text, col := i18n.T("未知", "Unknown"), p.warn
 	switch src {
 	case "probe":
-		text, col = i18n.T("实测", "Measured"), p.good
+		text, col = i18n.T("实测", "Measured"), p.mute
 	case "name":
 		text, col = i18n.T("按名称", "By name"), p.mute
 	case "locating":
@@ -1677,7 +1681,7 @@ func locTag(p *pal, src string) {
 // are, a solid block of it or a hairline box.
 func tag(p *pal, text string, col style.Color) ui.Element {
 	// A tag never breaks: squeezed, its letters would stack one a line.
-	b := ui.Box().Style(style.Padding(1, 6), style.Radius(p.r(4)), style.NoShrink(true))
+	b := ui.Box().Style(style.Padding(1, 6), style.Radius(p.r(radiusTag)), style.NoShrink(true))
 	fg := col
 	switch p.tags {
 	case "solid":
@@ -1691,7 +1695,7 @@ func tag(p *pal, text string, col style.Color) ui.Element {
 		b.Style(style.Background(col.Alpha(.12)))
 	}
 	b.Children(func() {
-		p.word(text).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(fg), style.NoWrap(true))
+		p.word(text).Style(style.FontSize(textLabel), style.FontWeight(600), style.TextColor(fg), style.NoWrap(true))
 	})
 	return b
 }
@@ -1744,7 +1748,7 @@ func (p *pal) lab(e ui.Element) ui.Element {
 		e.Style(style.Font(p.label))
 	}
 	if p.caps {
-		e.Style(style.LetterSpacing(.6))
+		e.Style(style.LetterSpacing(trackLabel))
 	}
 	return e
 }

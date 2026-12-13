@@ -54,6 +54,23 @@ func clickText(t *testing.T, tt *ui.Tester, s string) {
 	tt.Advance(200 * time.Millisecond)
 }
 
+// pickPolicy chooses strategy s from the open group's menu of them.
+func pickPolicy(t *testing.T, tt *ui.Tester, s string) {
+	t.Helper()
+	for _, now := range policyTypes("ai") {
+		if b, ok := tt.AccessByRole(ui.RoleMenuButton, now[1]); ok {
+			tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
+			tt.Advance(200 * time.Millisecond)
+			if err := tt.ChooseMenuItem(s); err != nil {
+				t.Fatalf("%s: %v: %q", s, err, tt.Menu())
+			}
+			tt.Advance(time.Second)
+			return
+		}
+	}
+	t.Fatalf("no menu of strategies: %q", tt.Texts())
+}
+
 // TestRouteDraftAppliesOnce (#460): the first switch to 顺序选择 and every
 // change of its list are the group's draft. Nothing reaches the settings,
 // so the core's config is not reloaded, until 应用更改, which is one change.
@@ -62,7 +79,7 @@ func TestRouteDraftAppliesOnce(t *testing.T) {
 	if tt.HasText("应用更改") || tt.HasText("未应用") {
 		t.Fatalf("a bar with nothing changed: %q", tt.Texts())
 	}
-	clickText(t, tt, "顺序选择")
+	pickPolicy(t, tt, "顺序选择")
 	if q := u.policy("ai"); q.Mode != routes.ModeOrder || len(q.Order) != 1 {
 		t.Fatalf("the page after 顺序选择: %+v", q)
 	}
@@ -169,16 +186,16 @@ func TestRouteDraftDiscard(t *testing.T) {
 // with a draft pending or not, and neither applies the draft nor loses it.
 func TestRouteDraftInstantEdits(t *testing.T) {
 	u, tt, applies, saved := draftFixture(t, 900)
-	clickText(t, tt, "选定节点")
+	pickPolicy(t, tt, "选定节点")
 	if q := saved(); applies() != 1 || q.Mode != routes.ModeFixed || tt.HasText("应用更改") {
 		t.Fatalf("选定节点 with no draft: %d changes, %+v", applies(), q)
 	}
-	clickText(t, tt, "自动最快")
+	pickPolicy(t, tt, "自动最快")
 	if q := saved(); applies() != 2 || q.Mode != routes.ModeAuto || tt.HasText("应用更改") {
 		t.Fatalf("自动最快 with no draft: %d changes, %+v", applies(), q)
 	}
 	// A draft: 顺序选择 for the first time, and a second node.
-	clickText(t, tt, "顺序选择")
+	pickPolicy(t, tt, "顺序选择")
 	first := u.policy("ai").Order[0]
 	other := u.snap.Peek().Nodes[slices.IndexFunc(u.snap.Peek().Nodes, func(n NodeView) bool { return n.Name != first })]
 	clickInGroup(t, tt, other.Display)
@@ -189,7 +206,7 @@ func TestRouteDraftInstantEdits(t *testing.T) {
 	}
 	// Another strategy is chosen at once. The switch to 顺序选择 is no
 	// longer the draft's; its list of two is, and stays to be applied.
-	clickText(t, tt, "选定节点")
+	pickPolicy(t, tt, "选定节点")
 	if q := saved(); applies() != 3 || q.Mode != routes.ModeFixed || len(q.Order) != 0 {
 		t.Fatalf("选定节点 over a draft: %d changes, saved %+v", applies(), q)
 	}
@@ -209,8 +226,8 @@ func TestRouteDraftInstantEdits(t *testing.T) {
 
 	// 顺序选择 and back, with only the node it was seeded with: no draft.
 	u, tt, applies, saved = draftFixture(t, 900)
-	clickText(t, tt, "顺序选择")
-	clickText(t, tt, "自动最快")
+	pickPolicy(t, tt, "顺序选择")
+	pickPolicy(t, tt, "自动最快")
 	if q := saved(); applies() != 0 || q.Mode == routes.ModeOrder || u.drafted("ai") || tt.HasText("应用更改") {
 		t.Fatalf("顺序选择 and back: %d changes, saved %+v, page %+v", applies(), q, u.policy("ai"))
 	}
@@ -219,7 +236,7 @@ func TestRouteDraftInstantEdits(t *testing.T) {
 		s.Settings.Routing.ChangePolicy("ai", func(q *routes.Policy) { q.Order = []string{first} })
 	})
 	tt.Frame()
-	clickText(t, tt, "顺序选择")
+	pickPolicy(t, tt, "顺序选择")
 	if q := saved(); applies() != 1 || q.Mode != routes.ModeOrder || u.drafted("ai") {
 		t.Fatalf("顺序选择 with a list: %d changes, saved %+v", applies(), q)
 	}
@@ -330,7 +347,7 @@ func TestDraftOnto(t *testing.T) {
 // bar is there when it is opened again.
 func TestRouteDraftSurvivesLeaving(t *testing.T) {
 	u, tt, applies, saved := draftFixture(t, 900)
-	clickText(t, tt, "顺序选择")
+	pickPolicy(t, tt, "顺序选择")
 	u.openGroup("media")
 	tt.Frame()
 	tt.Advance(time.Second)
@@ -387,7 +404,7 @@ func TestOrderDragAndKeys(t *testing.T) {
 	}
 	// The grip is at the row's left edge; the list's own left edge is the
 	// tabs' above it.
-	tab, ok := tt.Find("当前分组的代理策略")
+	tab, ok := tt.Find("出口")
 	if !ok {
 		t.Fatal("no tabs")
 	}
@@ -397,11 +414,11 @@ func TestOrderDragAndKeys(t *testing.T) {
 	if !slices.Equal(order(), names) {
 		t.Fatalf("dragging a row's middle reordered: %q", order())
 	}
-	drag(left+6, c, a)
+	drag(left+10, c, a)
 	if want := []string{names[2], names[0], names[1]}; !slices.Equal(order(), want) {
 		t.Fatalf("the last dragged onto the first: %q, want %q", order(), want)
 	}
-	drag(left+6, row(2), row(0)) // names[2] is first now, down onto the second, names[0]
+	drag(left+10, row(2), row(0)) // names[2] is first now, down onto the second, names[0]
 	if want := []string{names[0], names[2], names[1]}; !slices.Equal(order(), want) {
 		t.Fatalf("the first dragged onto the second: %q, want %q", order(), want)
 	}

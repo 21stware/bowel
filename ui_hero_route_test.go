@@ -38,7 +38,7 @@ func TestHeroShowsChosenRoute(t *testing.T) {
 	if u.home.x.Peek() != "hero" {
 		t.Fatalf("换节点 opened %q %q", u.home.x.Peek(), u.home.sub.Peek())
 	}
-	for _, want := range []string{"洛杉矶 VPS", "约占今日 8% 的流量", "AI 服务", "自动最快", "选定节点"} {
+	for _, want := range []string{"洛杉矶 VPS", "约占今日 8% 的流量", "AI 服务", "自动最快", "用延迟最低的节点"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("expanded hero lacks %q: %q", want, tt.Texts())
 		}

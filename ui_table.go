@@ -105,11 +105,11 @@ func tableRowFill[V bool | func() bool](row ui.Element, p *pal, chosen V) ui.Ele
 		style.When(boolOf(chosen), style.Background(p.ink.Alpha(.06)), style.Hover(style.Background(p.ink.Alpha(.09)))))
 }
 
-// tableRowOpen colors a row open on its detail (a connection's, a
-// device's record): the detail's paper2, so the two read as one block.
+// tableRowOpen is a row that opens into a card under it (a connection's, a
+// device's record): open, it has no line, so the two read as one.
 func tableRowOpen[V bool | func() bool](row ui.Element, p *pal, open V) ui.Element {
 	return row.Style(style.Hover(style.Background(p.hover)),
-		style.When(boolOf(open), style.Background(p.paper2), style.Hover(style.Background(p.paper2))))
+		style.When(boolOf(open), style.BorderColor(style.Transparent), style.Hover(style.Background(style.Transparent))))
 }
 
 // tableRowOpenTouch is tableRowOpen on a touch screen: open, the detail's

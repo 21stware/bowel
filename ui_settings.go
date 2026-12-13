@@ -293,7 +293,7 @@ func (u *UI) settingsButton(p *pal) ui.Element {
 	b.Style(style.Gap(5))
 	return b.OnClick(u.openSettings).Children(func() {
 		ui.Icon(gear).Style(style.Width(ctlIcon), style.Height(ctlIcon), style.TextColor(col), word)
-		p.word(i18n.T("设置", "Settings")).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(col), word)
+		p.word(i18n.T("设置", "Settings")).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(col), word)
 	})
 }
 
@@ -421,12 +421,12 @@ func (u *UI) settingsPane(p *pal, page bool) {
 						return i18n.T("搜索", "Search")
 					}
 					return u.settingsSection().name()
-				}), p).Style(style.FontSize(textSection), style.FontWeight(700), style.TextColor(p.ink), style.Grow(1))
+				}), p).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(p.ink), style.Grow(1))
 				if !page {
 					ui.Show(func() bool { return u.settingsSection().id == "nearby" && !u.searchingNow() }, func() { u.nearbyNetChip(p) })
 				}
 				ui.Show(func() bool { return u.pending("settings") }, func() {
-					shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.mute)), true, p)
+					shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(textMeta), style.FontWeight(500), style.TextColor(p.mute)), true, p)
 				})
 			})
 			u.settingsBody(p, page, padX)
@@ -592,26 +592,32 @@ func coreStateWord(state string) string {
 	return ""
 }
 
-// sideItem is a sidebar's item in a skin with a terminal's manners. The
-// toolkit draws every icon in the theme color and fills the chosen row
-// only while the sidebar has the focus; here the icon is painted gray in
-// the room left for it, and the chosen row is in the theme color, focus
-// or not: filled with it, or in a box of brackets where the skin has
-// those. on follows whether it is the one chosen.
+// sideItem is a sidebar's item. The toolkit draws every icon in the theme
+// color, and the chosen row too while the sidebar has the focus; here the
+// icon is painted gray in the room left for it, and the chosen row is as
+// any side list's (sideRowOn), its icon in ink, focus or not. In a skin
+// with a terminal's manners it is filled with the theme color, or in a box
+// of brackets where the skin has those. on follows whether it is the one chosen.
 func sideItem(p *pal, id string, icon *ui.SVG, label string, on func() bool) {
 	e := ui.SidebarItem(id, nil, label).Key(id).Style(style.Padding(6, 8, 6, 32))
 	col := func() style.Color {
 		switch {
 		case on() && p.brackets():
 			return p.accentLine
-		case on():
+		case on() && p.console:
 			return p.onAccent
+		case on():
+			return p.ink
 		}
 		return p.mute
 	}
-	if p.brackets() {
+	switch fill := p.ink.Alpha(.06); {
+	case !p.console:
+		e.Style(style.Hover(style.Background(p.hover)),
+			style.When(on, style.Background(fill), style.TextColor(p.ink), style.FontWeight(500), style.Hover(style.Background(fill))))
+	case p.brackets():
 		e.Style(style.When(on, style.Background(style.Transparent), style.TextColor(p.accentLine)))
-	} else {
+	default:
 		e.Style(style.When(on, style.Background(p.accent), style.TextColor(p.onAccent)))
 	}
 	repaintOn(e, on)
@@ -679,11 +685,7 @@ func (u *UI) settingsSidebar(p *pal, page bool) {
 		})
 		ui.Sidebar(sel, func() {
 			item := func(sec settingsSection) {
-				if p.console {
-					sideItem(p, sec.id, sec.icon, sec.name(), func() bool { return sel.Get() == sec.id })
-					return
-				}
-				ui.SidebarItem(sec.id, sec.icon, sec.name()).Key(sec.id)
+				sideItem(p, sec.id, sec.icon, sec.name(), func() bool { return sel.Get() == sec.id })
 			}
 			// The sections under their groups' names (settingsGroups);
 			// 关于, in a group of its own, after a gap.
@@ -708,7 +710,7 @@ func (u *UI) settingsSidebar(p *pal, page bool) {
 		}).Key("nav").
 			Style(style.Grow(1), style.Padding(0, 10), style.Background(p.paper2)).Label(i18n.T("设置", "Settings"))
 		ui.Row().Style(style.Gap(7), style.Padding(12, 18, 16, 18), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(p.r(3)), style.NoShrink(true), style.Background(func() style.Color {
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(p.r(radiusPill)), style.NoShrink(true), style.Background(func() style.Color {
 				switch u.snap.Get().Core.State {
 				case "running":
 					return p.good
@@ -727,7 +729,7 @@ func (u *UI) settingsSidebar(p *pal, page bool) {
 			}
 			// MinWidth(0): a line that doesn't wrap is otherwise as wide as
 			// its words, and a long version runs into the pane.
-			ui.Text(ver).Style(style.FontSize(11.5), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(ver)
+			ui.Text(ver).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(ver)
 		})
 	})
 }
@@ -809,7 +811,7 @@ func (u *UI) searchResults(p *pal, words []string) {
 			ui.Column().Key(sec.id).Children(func() { sec.body(u, p, s) })
 		}
 		if f.hits == 0 {
-			ui.Text(i18n.T("没有相符的设置", "No settings match")).Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(48, 0), style.AlignSelf(style.Center))
+			ui.Text(i18n.T("没有相符的设置", "No settings match")).Style(style.FontSize(textBody), style.TextColor(p.mute), style.Padding(48, 0), style.AlignSelf(style.Center))
 		}
 		for _, m := range f.turns { // followed here, not where the options are made
 			m.Get()
@@ -821,9 +823,9 @@ func (u *UI) searchResults(p *pal, words []string) {
 // the section and ends the search.
 func (u *UI) searchHead(p *pal, sec settingsSection) {
 	ui.Row().Style(style.Padding(16, 0, 0, 0)).Children(func() {
-		b := ui.ButtonBase().Key("head").Group().Style(style.Padding(3, 7, 3, 5), style.Radius(p.r(6)), style.Hover(style.Background(p.hair2))).Label(sec.name()).
+		b := ui.ButtonBase().Key("head").Group().Style(style.Padding(3, 7, 3, 5), style.Radius(p.r(radiusInner))).Label(sec.name()).
 			Tooltip(i18n.T("打开这一页", "Open this page"))
-		word := style.Of(style.TextColor(p.mute), style.GroupHover(style.TextColor(p.ink2)))
+		word := style.Of(style.TextColor(p.mute))
 		b.OnClick(func() {
 			u.searchJump(sec.id, "")
 			if ui.Untrack(onPhone) {
@@ -832,7 +834,7 @@ func (u *UI) searchHead(p *pal, sec settingsSection) {
 		}).Children(func() {
 			ui.Row().Style(style.Gap(6), style.Align(style.Center)).Children(func() {
 				ui.Icon(sec.icon).Style(style.Width(13), style.Height(13), word)
-				ui.Text(sec.name()).Style(style.FontSize(11.5), style.FontWeight(700), word)
+				ui.Text(sec.name()).Style(style.FontSize(textMeta), style.FontWeight(600), word)
 			})
 		})
 	})
@@ -937,7 +939,7 @@ func optFlash(e ui.Element, p *pal, texts ...string) ui.Element {
 		}
 		return p.accent.Alpha(.3 * a.Get())
 	}
-	e.Style(style.Background(col), style.Shadow(func() style.BoxShadow { return style.BoxShadow{Spread: 4, Color: col()} }), style.Radius(p.r(3)))
+	e.Style(style.Background(col), style.Shadow(func() style.BoxShadow { return style.BoxShadow{Spread: 4, Color: col()} }), style.Radius(p.r(radiusTag)))
 	if l.scroll {
 		l.scroll = false
 		c := ui.Current()
@@ -1252,33 +1254,31 @@ const skinCardW = 157
 
 // skinCard is one skin to pick: a small board in its own colors, faces,
 // corners and texture, as the Mac's appearance draws it, with its name
-// under it; ringed when it is the one in use (on), and under the pointer.
+// under it; ringed when it is the one in use (on).
 func (u *UI) skinCard(p *pal, k *skin, on bool) {
 	sp := *k.pal(p.dark)
 	sp.setAccent(k.accent)
-	b := ui.ButtonBase().Key("skin-"+k.id).Style(style.Direction(style.Vertical), style.MinWidth(0), style.Gap(7), style.Padding(4), style.Radius(p.r(12)), style.BorderWidth(1.5), style.BorderColor(style.Transparent)).
+	b := ui.ButtonBase().Key("skin-"+k.id).Style(style.Direction(style.Vertical), style.MinWidth(0), style.Gap(7), style.Padding(4), style.Radius(p.r(radiusPanel)), style.BorderWidth(1.5), style.BorderColor(style.Transparent)).
 		Label(k.name()).Tooltip(k.note())
 	switch {
 	case on && p.brackets():
 		picked(b, p, on)
 	case on:
 		b.Style(style.BorderColor(p.ink))
-	default:
-		b.Style(style.Hover(style.BorderColor(p.hair)))
 	}
 	b.OnClick(func() {
 		if !on {
 			u.setOpt(func(s *settings.Settings) { skinPick(s, k.id) })
 		}
 	}).Children(func() {
-		ui.Box().Style(style.AlignSelf(style.Stretch), style.Height(92), style.Radius(max(sp.r(8), 2)), style.Background(sp.paper), style.BorderWidth(1), style.BorderColor(p.hair), style.Overflow(style.Clip)).Children(func() {
+		ui.Box().Style(style.AlignSelf(style.Stretch), style.Height(92), style.Radius(max(sp.r(radiusBox), radiusMark)), style.Background(sp.paper), style.BorderWidth(1), style.BorderColor(p.hair), style.Overflow(style.Clip)).Children(func() {
 			ui.Column().Style(style.Padding(9, 10), style.Gap(5)).Children(func() {
 				ui.Row().Style(style.Gap(3)).Children(func() {
-					lit(ui.Box().Style(style.Width(26), style.Height(8), style.Radius(sp.r(4)), style.Background(sp.accent)), &sp)
-					ui.Box().Style(style.Width(18), style.Height(8), style.Radius(sp.r(4)), style.Background(sp.hair))
-					ui.Box().Style(style.Width(18), style.Height(8), style.Radius(sp.r(4)), style.Background(sp.hair))
+					lit(ui.Box().Style(style.Width(26), style.Height(8), style.Radius(sp.r(radiusTag)), style.Background(sp.accent)), &sp)
+					ui.Box().Style(style.Width(18), style.Height(8), style.Radius(sp.r(radiusTag)), style.Background(sp.hair))
+					ui.Box().Style(style.Width(18), style.Height(8), style.Radius(sp.r(radiusTag)), style.Background(sp.hair))
 				})
-				disp(ui.Text(i18n.T("香港 03", "Tokyo 03")), &sp).Style(style.FontSize(19), style.FontWeight(700), style.TextColor(sp.ink), style.NoWrap(true))
+				disp(ui.Text(i18n.T("香港 03", "Tokyo 03")), &sp).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(sp.ink), style.NoWrap(true))
 				// Draw the 18 preview bars in one painter call instead of 18
 				// layout boxes per skin card (300+ fewer layout nodes when
 				// pushing 外观 on mobile).
@@ -1307,9 +1307,9 @@ func (u *UI) skinCard(p *pal, k *skin, on bool) {
 			}
 		})
 		ui.Row().Style(style.Gap(6), style.Padding(0, 2, 2, 2), style.Align(style.Center)).Children(func() {
-			ui.Text(k.name()).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
+			ui.Text(k.name()).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
 			if k.fixed() == "dark" {
-				ui.Text(i18n.T("深色", "Dark")).Style(style.FontSize(10.5), style.TextColor(p.mute))
+				ui.Text(i18n.T("深色", "Dark")).Style(style.FontSize(textLabel), style.TextColor(p.mute))
 			}
 		})
 	})
@@ -1792,13 +1792,13 @@ func (u *UI) aboutSection(p *pal, _ settings.Settings) {
 		ui.Row().Style(style.Align(style.Center), style.Gap(14), style.Padding(4, 0, 18, 0)).Children(func() {
 			logoTile(p, 56)
 			ui.Column().Style(style.Gap(2)).Children(func() {
-				ui.Text("Bowel").Style(style.FontSize(textTitle), style.FontWeight(700), style.TextColor(p.ink))
+				ui.Text("Bowel").Style(style.FontSize(textTitle), style.FontWeight(600), style.TextColor(p.ink))
 				ui.Text(func() string {
 					if v := u.snap.Get().Version; v != "" {
 						return v
 					}
 					return "—"
-				}).Style(style.FontSize(12.5), style.TextColor(p.mute))
+				}).Style(style.FontSize(textBody), style.TextColor(p.mute))
 			})
 		})
 		ui.Column().Style(style.Padding(4, 0, 14, 0), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
@@ -1841,9 +1841,9 @@ type optScale struct {
 
 var (
 	// optDesk: the settings window and a tablet's page.
-	optDesk = optScale{title: 13, desc: 11.5, value: 12.5, head: 11.5, rowH: 52, padY: 11, gap: 18}
+	optDesk = optScale{title: textRow, desc: textMeta, value: textBody, head: textMeta, rowH: 52, padY: 11, gap: 18}
 	// optPhone: a finger's rows (phoneRowH), the phone's type scale (ui_phone.go).
-	optPhone = optScale{title: 16, desc: 13, value: 15, head: 13, rowH: phoneRowH, padY: 10, gap: 8}
+	optPhone = optScale{title: phoneTextRow, desc: phoneTextMeta, value: phoneTextBody, head: phoneTextMeta, rowH: phoneRowH, padY: 10, gap: 8}
 	// optTVScale: read across a room, rows the remote lands on (useTVText).
 	optTVScale optScale
 )
@@ -1867,7 +1867,7 @@ func optHeading(p *pal, s string) {
 		return
 	}
 	sc := optSc()
-	p.word(s).Style(style.FontSize(sc.head), style.FontWeight(700), style.TextColor(p.mute), style.Padding(sc.rowH*0.42, 0, 2, 0))
+	p.word(s).Style(style.FontSize(sc.head), style.FontWeight(600), style.TextColor(p.mute), style.Padding(sc.rowH*0.42, 0, 2, 0))
 }
 
 // optSub makes the options that depend on the one above them, in from its
@@ -1893,7 +1893,7 @@ func optLabel[D string | func() string](p *pal, title string, desc D) ui.Element
 		if f := optFind; f != nil && f.jump != nil {
 			// Among search results, the title opens the option's page.
 			jump := f.jump
-			b := ui.ButtonBase().Key("title").Group().Style(style.AlignSelf(style.Start), style.Radius(p.r(3))).Label(title).
+			b := ui.ButtonBase().Key("title").Group().Style(style.AlignSelf(style.Start), style.Radius(p.r(radiusTag))).Label(title).
 				Tooltip(i18n.T("在设置页中显示", "Show on its page"))
 			b.OnClick(func() { jump(title) }).Children(func() {
 				ui.Text(title).Style(style.FontSize(sc.title), style.FontWeight(600), style.TextColor(p.ink), style.GroupHover(style.TextColor(p.accentLine)))
@@ -1902,7 +1902,7 @@ func optLabel[D string | func() string](p *pal, title string, desc D) ui.Element
 			optFlash(ui.Text(title).Style(style.FontSize(sc.title), style.FontWeight(600), style.TextColor(p.ink), style.AlignSelf(style.Start)), p, title, ui.Untrack(say))
 		}
 		if _, follows := any(desc).(func() string); follows || ui.Untrack(say) != "" {
-			ui.Text(say).Style(style.FontSize(sc.desc), style.LineHeight(1.35), style.TextColor(p.mute))
+			ui.Text(say).Style(style.FontSize(sc.desc), style.LineHeight(leadText), style.TextColor(p.mute))
 		}
 	})
 }
@@ -1989,7 +1989,6 @@ func (u *UI) optDanger(p *pal, key, title, desc, label string, run func()) {
 		// and its word white: the skin's onAccent is made for its accent.
 		fill, black, white := p.signal, style.RGB(0, 0, 0), style.Hex("#ffffff")
 		armedFace := style.When(armed.Get, style.Background(fill), style.BorderColor(fill),
-			style.Hover(style.Background(fill.Mix(black, .08)), style.BorderColor(fill.Mix(black, .08))),
 			style.Pressed(style.Background(fill.Mix(black, .15)), style.BorderColor(fill.Mix(black, .15))))
 		col := func() style.Color {
 			if armed.Get() {
@@ -2010,8 +2009,7 @@ func (u *UI) optDanger(p *pal, key, title, desc, label string, run func()) {
 			size = optSc().value - .5
 		default: // a phone
 			b.Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
-				style.MinHeight(phoneTap), style.Padding(0, 16), style.Radius(p.r(10)), style.BorderWidth(1), style.BorderColor(p.hair),
-				style.Hover(style.BorderColor(p.signal)))
+				style.MinHeight(phoneTap), style.Padding(0, 16), style.Radius(p.r(radiusCard)), style.BorderWidth(1), style.BorderColor(p.hair))
 			size = optSc().value - .5
 		}
 		b.Style(armedFace).OnClick(press).Children(func() {
@@ -2056,8 +2054,9 @@ func (u *UI) optToggle[D string | func() string](p *pal, key, title string, desc
 }
 
 // optSegment is a choice among a few labels, sel the one chosen, followed,
-// set taking the user's: a segmented control; a list that opens on a phone
-// or a TV (phoneChoice, tvChoiceBtn).
+// set taking the user's: a segmented control, or a menu for more than it
+// takes (segFits); a list that opens on a phone or a TV (phoneChoice,
+// tvChoiceBtn).
 func (u *UI) optSegment(p *pal, key, title string, labels []string, sel func() int, set func(int)) {
 	if optTV {
 		optTVUI.tvChoiceBtn(p, key, title, labels, sel, set)
@@ -2065,6 +2064,10 @@ func (u *UI) optSegment(p *pal, key, title string, labels []string, sel func() i
 	}
 	if ui.Untrack(onPhone) {
 		phoneChoice(p, key, title, labels, sel, set)
+		return
+	}
+	if !segFits(labels) {
+		u.optSelect(p, key, title, labels, labels, func() string { return labels[max(0, sel())] }, func(l string) { set(max(0, slices.Index(labels, l))) })
 		return
 	}
 	cur := mirror(sel, set)
@@ -2163,12 +2166,12 @@ func (u *UI) optText(p *pal, key, label string, saved func() string, width float
 	switch {
 	case optTV:
 		// Large enough to read across a room; OK opens it for typing.
-		e.Style(style.MinHeight(48), style.Padding(10, 14), style.FontSize(optTVScale.value), style.Radius(p.r(10)))
+		e.Style(style.MinHeight(48), style.Padding(10, 14), style.FontSize(optTVScale.value), style.Radius(p.r(radiusCard)))
 		if width > 0 {
 			width = max(width*1.6, 180)
 		}
 	case ui.Untrack(onPhone):
-		e.Style(style.Height(phoneTap), style.Padding(0, 12), style.FontSize(15), style.Radius(p.r(10)))
+		e.Style(style.Height(phoneTap), style.Padding(0, 12), style.FontSize(phoneTextBody), style.Radius(p.r(radiusCard)))
 		// One width for every short field, so their left edges line up
 		// down a page; it fits beside the words at 360 wide.
 		if width > 0 {
@@ -2251,12 +2254,12 @@ func (u *UI) optList(p *pal, key, label string, saved func() []string, commit fu
 		}
 	}, slices.Equal)
 	tf := ui.TokenField(f.list, []string(nil)).Label(label)
-	tf.Key(key).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.FontSize(12.5))
+	tf.Key(key).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.FontSize(textBody))
 	if optTV {
-		tf.Style(style.MinHeight(48), style.FontSize(optTVScale.value), style.Radius(p.r(10)))
+		tf.Style(style.MinHeight(48), style.FontSize(optTVScale.value), style.Radius(p.r(radiusCard)))
 		tf.AutoFocus()
 	} else if ui.Untrack(onPhone) { // a finger's height, as optText's, and a word on how to add
-		tf.Style(style.MinHeight(phoneTap), style.FontSize(15), style.Radius(p.r(10)))
+		tf.Style(style.MinHeight(phoneTap), style.FontSize(phoneTextBody), style.Radius(p.r(radiusCard)))
 		tf.Placeholder(i18n.T("输入后按回车添加", "Type, then Enter to add"))
 	}
 }

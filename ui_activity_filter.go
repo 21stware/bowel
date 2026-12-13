@@ -600,7 +600,7 @@ func (u *UI) actFilterBar(p *pal) {
 // actBar is the bar under a tab's head, the same on every tab: the
 // filter, with what goes at its right; then the result's line.
 func (u *UI) actBar(p *pal, s *actSrc, right, result func()) {
-	ui.Column().Style(style.Padding(0, 26), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Column().Style(style.Padding(0, paneX), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Start), style.Margin(10, 0, 8, 0)).Children(func() {
 			bar := ui.Row().Key(s.key+"fbar").Style(style.Wrap(true), style.GapX(6), style.GapY(4), style.Align(style.Center), style.Padding(2, 2, 2, 10), style.MinHeight(ctlM), style.Radius(p.r(ctlR)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card), style.Grow(1), style.Basis(0), style.MinWidth(0))
 			bar.Children(func() {
@@ -659,17 +659,17 @@ func actResultLine(p *pal, s *actSrc, n func() int, word string, actions func(),
 func actCount(p *pal, filtered func() bool, n func() int, word func() string) {
 	ui.Row().Style(style.Gap(4), style.Align(style.Baseline), style.NoShrink(true)).Children(func() {
 		ui.Show(filtered, func() {
-			p.word(i18n.T("筛选出", "Showing")).Style(style.FontSize(13), style.TextColor(p.ink2), style.NoWrap(true))
+			p.word(i18n.T("筛选出", "Showing")).Style(style.FontSize(textBody), style.TextColor(p.ink2), style.NoWrap(true))
 		})
-		disp(ui.Text(func() string { return strconv.Itoa(n()) }), p).Style(style.FontSize(18), style.FontWeight(700), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
-		p.wordOf(word).Style(style.FontSize(13), style.TextColor(p.ink2), style.NoWrap(true))
+		disp(ui.Text(func() string { return strconv.Itoa(n()) }), p).Style(style.FontSize(textSection), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.ink), style.NoWrap(true))
+		p.wordOf(word).Style(style.FontSize(textBody), style.TextColor(p.ink2), style.NoWrap(true))
 	})
 }
 
 // actClearFilter is 清除筛选: quiet, in ink under the pointer.
 func actClearFilter(p *pal, key string, clear func()) {
 	ui.ButtonBase().Key(key).Group().Style(style.NoShrink(true)).OnClick(clear).Children(func() {
-		p.word(i18n.T("清除筛选", "Clear filter")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.GroupHover(style.TextColor(p.ink)))
+		p.word(i18n.T("清除筛选", "Clear filter")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true))
 	})
 }
 
@@ -685,9 +685,9 @@ func (u *UI) actFilterInput(p *pal, s *actSrc) ui.Element {
 	cb := ui.ComboboxBase(s.q)
 	in := cb.Input
 	in.Key(key)
-	minW, size := float32(200), float32(12.5)
+	minW, size := float32(200), float32(textBody)
 	if a.phone { // the bar is the phone's width, and the chips are under it
-		minW, size = 0, 15
+		minW, size = 0, phoneTextBody
 	}
 	// Where the bar is narrow (a tablet upright), the hint was cut in the
 	// middle of a key: it names the first two, and an ellipsis.
@@ -749,8 +749,8 @@ func (u *UI) actFilterInput(p *pal, s *actSrc) ui.Element {
 		return sugs
 	}, slices.Equal)
 	cb.Popup(func(panel ui.Element) {
-		panel.Style(style.Margin(6, 0, 0, 0), style.Padding(6), style.Radius(p.r(10)), style.Background(p.sheet), style.BorderWidth(1), style.BorderColor(p.hair),
-			style.Shadow(style.BoxShadow{Y: 10, Blur: 30, Color: style.RGBA(0, 0, 0, .16)}))
+		popFrame(panel, p)
+		panel.Style(style.Margin(6, 0, 0, 0), style.Padding(6))
 		if !a.phone {
 			panel.Style(style.MinWidth(340))
 		}
@@ -780,7 +780,7 @@ func (u *UI) actSugRow(p *pal, s *actSrc, cb *ui.ComboboxParts, sg actSug, all f
 			if sg.kind == "field" {
 				head = i18n.T("按字段筛选", "By field")
 			}
-			p.word(head).Style(style.FontSize(10), style.FontWeight(600), style.LetterSpacing(.8), style.TextColor(p.mute), style.Padding(8, 8, 3, 8))
+			p.word(head).Style(style.FontSize(textLabel), style.FontWeight(600), style.LetterSpacing(trackLabel), style.TextColor(p.mute), style.Padding(8, 8, 3, 8))
 		})
 	}
 	// The words themselves are the first option, which the combobox
@@ -795,22 +795,22 @@ func (u *UI) actSugRow(p *pal, s *actSrc, cb *ui.ComboboxParts, sg actSug, all f
 	item.Children(func() {
 		switch sg.kind {
 		case "kw":
-			p.word(i18n.T("关键字", "Words")).Style(style.FontSize(10.5), style.TextColor(p.mute), style.Width(52), style.NoShrink(true))
-			ui.Textf(i18n.T("搜索 “%s”", "Search “%s”"), sg.label).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
-			ui.Text("↵").Style(style.FontSize(11), style.TextColor(p.faint))
+			p.word(i18n.T("关键字", "Words")).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Width(52), style.NoShrink(true))
+			ui.Textf(i18n.T("搜索 “%s”", "Search “%s”"), sg.label).Style(style.FontSize(textMeta), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
+			ui.Text("↵").Style(style.FontSize(textLabel), style.TextColor(p.faint))
 		case "field":
-			p.word(i18n.T("字段", "Field")).Style(style.FontSize(10.5), style.TextColor(p.mute), style.Width(52), style.NoShrink(true))
-			ui.Textf(i18n.T("按 %s 筛选…", "Filter by %s…"), sg.label).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0))
+			p.word(i18n.T("字段", "Field")).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Width(52), style.NoShrink(true))
+			ui.Textf(i18n.T("按 %s 筛选…", "Filter by %s…"), sg.label).Style(style.FontSize(textMeta), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0))
 			chevronRight(p.faint)
 		default:
-			p.word(s.field(sg.field).title()).Style(style.FontSize(10.5), style.TextColor(p.mute), style.Width(52), style.NoShrink(true))
+			p.word(s.field(sg.field).title()).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Width(52), style.NoShrink(true))
 			if col, ok := s.mark(p, sg.field, sg.v); ok {
 				swatch(col, 8).Style(style.NoShrink(true))
 			}
-			p.lab(ui.Text(sg.label)).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
+			p.lab(ui.Text(sg.label)).Style(style.FontSize(textMeta), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
 			chosen := func() bool { cd := s.cond(sg.field); return cd != nil && slices.Contains(cd.Values, sg.v) }
 			ui.Show(chosen, func() {
-				ui.Text("✓").Style(style.FontSize(12), style.FontWeight(700), style.TextColor(p.good))
+				ui.Text("✓").Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.good))
 			}, func() {
 				count := func() string {
 					if n := s.count(sg.field, sg.v); n > 0 {
@@ -818,7 +818,7 @@ func (u *UI) actSugRow(p *pal, s *actSrc, cb *ui.ComboboxParts, sg actSug, all f
 					}
 					return ""
 				}
-				ui.Text(count).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.mute))
+				ui.Text(count).Style(style.FontSize(textLabel), style.FontFeatures("tnum"), style.TextColor(p.mute))
 			})
 		}
 	})
@@ -827,7 +827,7 @@ func (u *UI) actSugRow(p *pal, s *actSrc, cb *ui.ComboboxParts, sg actSug, all f
 // actMenuRow styles a row of a popover's list: lit under the pointer, and
 // while it is the combobox's highlighted option (Checked).
 func (u *UI) actMenuRow(e ui.Element, p *pal) ui.Element {
-	e.Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.Padding(6, 8), style.Radius(p.r(6)), style.Cursor(style.CursorPointer),
+	e.Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.Padding(6, 8), style.Radius(p.r(radiusInner)), style.Cursor(style.CursorPointer),
 		style.Hover(style.Background(p.hover)), style.Checked(style.Background(p.hover)))
 	if u.act.phone {
 		e.Style(style.MinHeight(48)) // a finger's row, in the phone's filter sheet
@@ -869,8 +869,8 @@ func (u *UI) actChip(p *pal, s *actSrc, field string) {
 		return ""
 	}
 	open := func() bool { return a.pop.Get() && a.popPill.Get() && a.popField.Get() == field }
-	chip := ui.Row().Key(s.key+"chip:"+field).Style(style.Align(style.Center), style.Radius(p.r(6)), style.Background(p.hair2), style.BorderWidth(1), style.BorderColor(p.hair), style.MaxWidth(360), style.Shrink(1), style.MinWidth(0),
-		style.When(open, style.BorderWidth(1.5), style.BorderColor(p.ink)))
+	chip := ui.Row().Key(s.key+"chip:"+field).Style(style.Align(style.Center), style.Radius(p.r(radiusInner)), style.Background(p.hair2), style.BorderWidth(1), style.BorderColor(p.hair), style.MaxWidth(360), style.Shrink(1), style.MinWidth(0),
+		style.When(open, chosenBox(p)))
 	chip.Children(func() {
 		b := ui.ButtonBase().Key("edit").Style(style.Direction(style.Horizontal), style.Gap(5), style.Align(style.Center), style.Padding(2, 4, 2, 8), style.Shrink(1), style.MinWidth(0)).
 			Label(func() string { return f.title() + " " + shown() }).OnClick(func() {
@@ -884,18 +884,18 @@ func (u *UI) actChip(p *pal, s *actSrc, field string) {
 			a.pop.Set(true)
 		})
 		b.Children(func() {
-			p.word(f.title()).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
+			p.word(f.title()).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true))
 			op := func() string {
 				if neg() {
 					return i18n.T("不是", "is not")
 				}
 				return i18n.T("是", "is")
 			}
-			p.wordOf(op).Style(style.FontSize(11), style.FontWeight(500), style.TextColor(p.mute), style.NoWrap(true),
+			p.wordOf(op).Style(style.FontSize(textLabel), style.FontWeight(500), style.TextColor(p.mute), style.NoWrap(true),
 				style.When(neg, style.FontWeight(600), style.TextColor(p.signal)))
-			p.lab(ui.Text(shown)).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
+			p.lab(ui.Text(shown)).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
 			ui.Show(func() bool { return more() != "" }, func() {
-				ui.Text(more).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true))
+				ui.Text(more).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true))
 			})
 		})
 		x := ui.ButtonBase().Key("x").Group().Style(style.Padding(0, 7, 0, 3), style.Height(style.Fill), style.Align(style.Center)).
@@ -907,7 +907,7 @@ func (u *UI) actChip(p *pal, s *actSrc, field string) {
 				}
 			})
 		x.Children(func() {
-			ui.Text("×").Style(style.FontSize(13), style.TextColor(p.mute), style.GroupHover(style.TextColor(p.signal)))
+			ui.Text("×").Style(style.FontSize(textBody), style.TextColor(p.mute))
 		})
 	})
 	u.actPopover(p, s, chip, open)
@@ -933,7 +933,7 @@ func (u *UI) actAddButton(p *pal, s *actSrc) {
 	ctlFrame(b, p, ctlQuiet, ctlChipH)
 	b.Style(style.Radius(p.r(ctlR-1)), style.Padding(0, 9), style.When(open, style.Background(p.hair2)))
 	b.Children(func() {
-		ctlWord(p, label, p.ink2, 600).Style(style.FontSize(12), ctlQuietWord(p), style.When(open, style.TextColor(p.ink)))
+		ctlWord(p, label, p.ink2, 600).Style(style.FontSize(textMeta), ctlQuietWord(p), style.When(open, style.TextColor(p.ink)))
 	})
 	u.actPopover(p, s, b, open)
 }
@@ -951,8 +951,8 @@ func (u *UI) actPopover(p *pal, s *actSrc, anchor ui.Element, open func() bool) 
 		}
 	})
 	ui.PopoverBase(anchor, shown, func(panel ui.Element) {
-		panel.Key(s.key+"fpop").Style(style.Margin(6, 0, 0, 0), style.Padding(6), style.Radius(p.r(10)), style.Background(p.sheet), style.BorderWidth(1), style.BorderColor(p.hair),
-			style.Shadow(style.BoxShadow{Y: 10, Blur: 30, Color: style.RGBA(0, 0, 0, .16)}), style.Width(290))
+		popFrame(panel, p)
+		panel.Key(s.key+"fpop").Style(style.Margin(6, 0, 0, 0), style.Padding(6), style.Width(290))
 		ui.DynamicOn(a.popField.Get, func(field string) {
 			if field == "" {
 				u.actFieldList(p, s)
@@ -983,13 +983,13 @@ func (u *UI) actFieldList(p *pal, s *actSrc) {
 				a.popField.Set(id)
 			})
 			row.Children(func() {
-				p.word(f.title()).Style(style.FontSize(12.5), style.TextColor(p.ink), style.Grow(1))
-				ui.Text(hint).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true))
+				p.word(f.title()).Style(style.FontSize(textBody), style.TextColor(p.ink), style.Grow(1))
+				ui.Text(hint).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.NoWrap(true))
 				chevronRight(p.faint)
 			})
 		}
 		ui.Text(s.example).
-			Style(style.FontSize(11), style.TextColor(p.mute), style.Padding(8, 8, 4, 8), style.BorderColor(p.hair2), style.Margin(4, 0, 0, 0), style.BorderWidth(1, 0, 0, 0))
+			Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Padding(8, 8, 4, 8), style.BorderColor(p.hair2), style.Margin(4, 0, 0, 0), style.BorderWidth(1, 0, 0, 0))
 	})
 }
 
@@ -1020,7 +1020,7 @@ func (u *UI) actValueList(p *pal, s *actSrc, field string) {
 	}, slices.Equal)
 	ui.Column().Children(func() {
 		ui.Row().Style(style.Align(style.Center), style.Padding(4, 6, 8, 6)).Children(func() {
-			p.word(f.title()).Style(style.FontSize(13), style.FontWeight(700), style.TextColor(p.ink), style.Grow(1))
+			p.word(f.title()).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.Grow(1))
 			// 是 or 不是: the condition's, or the one about to be made's.
 			neg := ui.NewSignal(0)
 			ui.Watch(func() int {
@@ -1049,7 +1049,7 @@ func (u *UI) actValueList(p *pal, s *actSrc, field string) {
 		ui.ScrollView().Key("vals").Style(style.MaxHeight(actSelectMaxHeight)).Children(func() {
 			ui.For(shown, func(o actOpt) string { return o.v }, func(o actOpt) { u.actValueRow(p, s, field, o) })
 			ui.Show(func() bool { return len(shown.Get()) == 0 }, func() {
-				ui.Text(i18n.T("没有匹配的项", "Nothing matches")).Style(style.FontSize(12), style.TextColor(p.mute), style.Padding(10, 8))
+				ui.Text(i18n.T("没有匹配的项", "Nothing matches")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Padding(10, 8))
 			})
 		})
 		note := ""
@@ -1058,7 +1058,7 @@ func (u *UI) actValueList(p *pal, s *actSrc, field string) {
 		}
 		ui.Show(func() bool { return note != "" || chosen() }, func() {
 			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(8, 8, 2, 8), style.Margin(4, 0, 0, 0), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-				ui.Text(note).Style(style.FontSize(11), style.TextColor(p.mute), style.Grow(1), style.MinWidth(0))
+				ui.Text(note).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Grow(1), style.MinWidth(0))
 				ui.Show(chosen, func() {
 					link(p, i18n.T("清除", "Clear"), func() { s.setCond(field); a.pop.Set(false) })
 				})
@@ -1073,16 +1073,16 @@ func (u *UI) actValueRow(p *pal, s *actSrc, field string, o actOpt) {
 	on := func() bool { cd := s.cond(field); return cd != nil && slices.Contains(cd.Values, o.v) }
 	row := u.actMenuRow(ui.ButtonBase().Key("val:"+o.v), p).Label(o.label).OnClick(func() { s.toggle(field, o.v, a.popNeg) })
 	row.Children(func() {
-		ui.Box().Style(style.Width(14), style.Height(14), style.NoShrink(true), style.Radius(p.r(4)), style.BorderWidth(1), style.BorderColor(p.faint), style.Justify(style.Center), style.Align(style.Center),
+		ui.Box().Style(style.Width(14), style.Height(14), style.NoShrink(true), style.Radius(p.r(radiusTag)), style.BorderWidth(1), style.BorderColor(p.faint), style.Justify(style.Center), style.Align(style.Center),
 			style.When(on, style.Background(p.ink), style.BorderWidth(0))).Children(func() {
 			ui.Show(on, func() {
-				ui.Text("✓").Style(style.FontSize(10), style.FontWeight(700), style.TextColor(p.paper))
+				ui.Text("✓").Style(style.FontSize(textLabel), style.FontWeight(600), style.TextColor(p.paper))
 			})
 		})
 		if col, ok := s.mark(p, field, o.v); ok {
 			swatch(col, 8).Style(style.NoShrink(true))
 		}
-		p.lab(ui.Text(o.label)).Style(style.FontSize(12), style.TextColor(p.ink2), style.Grow(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"),
+		p.lab(ui.Text(o.label)).Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.Grow(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"),
 			style.When(on, style.TextColor(p.ink), style.FontWeight(600)))
 		count := func() string {
 			if n := s.count(field, o.v); n > 0 {
@@ -1090,7 +1090,7 @@ func (u *UI) actValueRow(p *pal, s *actSrc, field string, o actOpt) {
 			}
 			return "—"
 		}
-		ui.Text(count).Style(style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true))
+		ui.Text(count).Style(style.FontSize(textLabel), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true))
 	})
 }
 

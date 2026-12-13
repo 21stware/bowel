@@ -32,12 +32,13 @@ const (
 	// its ctlTouch (touchFace): a row of them stays light.
 	ctlTouchFace = 34
 
-	ctlR      = 7    // a control's corners, before the skin's rounding
-	ctlFont   = 12.5 // a control's word (textBody)
-	ctlIcon   = 14   // a glyph beside a control's word
-	ctlGap    = 6    // between a glyph or a chevron and the word
-	ctlChipH  = 26   // a chip: one choice of a row of toggles, pill-round
-	ctlSegPad = 2    // a segmented control's track around its segments
+	ctlR      = radiusCtl // a control's corners, before the skin's rounding
+	ctlFont   = textBody  // a control's word
+	ctlIcon   = 14        // a glyph beside a control's word
+	ctlGap    = 6         // between a glyph or a chevron and the word
+	ctlChipH  = 26        // a chip: one choice of a row of toggles, pill-round
+	ctlSegPad = 3         // a segmented control's track around its segments
+	ctlSegGap = 2         // between two segments
 )
 
 // ctlPadX is the room either side of a control's word at height h.
@@ -64,17 +65,18 @@ const (
 	// ctlDangerArmed is ctlDanger asking to be pressed once more, or the
 	// danger a dialog is there for: filled with the signal color.
 	ctlDangerArmed
-	// ctlQuiet is a button with no frame until the pointer is on it: ＋
+	// ctlQuiet is a button with no frame, filled while it is pressed: ＋
 	// 筛选, a close ×.
 	ctlQuiet
 )
 
 // ctlFrame makes b, a ButtonBase, a control of kind k h tall: its size,
-// corners, frame, fill and their hover and pressed states. It returns the
-// color its word and glyphs take, a binding (the accent's follows the
+// corners, frame, fill and its pressed state. It does not answer the
+// pointer over it, as the system's buttons don't: only a press. It returns
+// the color its word and glyphs take, a binding (the accent's follows the
 // window), and makes b a group, so that a word may also take a color while
-// it is hovered (s.GroupHover). Callers give it their own children; a
-// disabled one is dimmed by the toolkit (Disabled), and takes no hover.
+// it is pressed (s.GroupPressed). Callers give it their own children; a
+// disabled one is dimmed by the toolkit (Disabled).
 func ctlFrame(b ui.Element, p *pal, k ctlKind, h float32) func() style.Color {
 	b.Group().Style(style.Direction(style.Horizontal), style.Gap(ctlGap), style.Align(style.Center), style.Justify(style.Center),
 		style.Height(h), style.NoShrink(true), style.Padding(0, ctlPadX(h)), style.Radius(p.r(ctlR)))
@@ -83,12 +85,10 @@ func ctlFrame(b ui.Element, p *pal, k ctlKind, h float32) func() style.Color {
 		if p.console {
 			// A terminal's primary is the accent's outline, its word.
 			b.Style(style.BorderWidth(1), style.BorderColor(p.accLine()),
-				style.Hover(style.Background(p.accent.Alpha(.10))),
 				style.Pressed(style.Background(p.accent.Alpha(.18))))
 			return p.accLine()
 		}
 		b.Style(style.Background(p.acc()),
-			style.Hover(style.Background(p.accent.Mix(p.onAccent, .1))),
 			style.Pressed(style.Background(p.accent.Mix(p.onAccent, .2))))
 		lit(b, p)
 		return p.onAcc()
@@ -97,29 +97,26 @@ func ctlFrame(b ui.Element, p *pal, k ctlKind, h float32) func() style.Color {
 		// and reads dark on some skins.
 		fill, black := p.signal, style.RGB(0, 0, 0)
 		b.Style(style.Background(fill), style.BorderWidth(1), style.BorderColor(fill),
-			style.Hover(style.Background(fill.Mix(black, .08)), style.BorderColor(fill.Mix(black, .08))),
 			style.Pressed(style.Background(fill.Mix(black, .15)), style.BorderColor(fill.Mix(black, .15))))
 		return fixedColor(style.Hex("#ffffff"))
 	case ctlQuiet:
-		// Its word goes ink under the pointer (ctlQuietWord).
-		b.Style(style.Hover(style.Background(p.hair2)), style.Pressed(style.Background(p.hair)))
+		b.Style(style.Pressed(style.Background(p.hair)))
 		return fixedColor(p.ink2)
 	}
 	// ctlPlain and ctlDanger: a hairline frame on the card.
-	edge, col := p.mute, p.ink
+	col := p.ink
 	if k == ctlDanger {
-		edge, col = p.signal, p.signal
+		col = p.signal
 	}
 	b.Style(style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
-		style.Hover(style.BorderColor(edge)),
-		style.Pressed(style.Background(p.hair2), style.BorderColor(edge)))
+		style.Pressed(style.Background(p.hair2)))
 	return fixedColor(col)
 }
 
 // ctlQuietWord is what a ctlQuiet control's word and glyphs add to the
-// color ctlFrame gave them: ink while the control is hovered or pressed.
+// color ctlFrame gave them: ink while the control is pressed.
 func ctlQuietWord(p *pal) style.Attr {
-	return style.Of(style.GroupHover(style.TextColor(p.ink)), style.GroupPressed(style.TextColor(p.ink)))
+	return style.Of(style.GroupPressed(style.TextColor(p.ink)))
 }
 
 // fixedColor is the binding of a color that does not change.
@@ -157,7 +154,7 @@ func ctlOff(b ui.Element, p *pal) func() style.Color {
 func ctlWord[L string | func() string, C style.ColorValue](p *pal, label L, col C, weight int) ui.Element {
 	size := func(s string) float32 {
 		if (p.caps || p.mono()) && latin(s) {
-			return 11.5
+			return textLabel
 		}
 		return ctlFont
 	}
@@ -222,8 +219,7 @@ func selectBtn[L string | func() string, V bool | func() bool](p *pal, label L, 
 }
 
 // ctlField makes in, a text input, a field h tall: the card, a hairline
-// that darkens under the pointer and takes the accent with the focus, with
-// a soft halo of it, as the controls' focus ring.
+// that darkens under the pointer and takes the accent with the focus.
 func ctlField(in ui.Element, p *pal, h float32) ui.Element {
 	in.Style(style.Height(h), style.Padding(0, ctlPadX(h)-2), style.Radius(p.r(ctlR)), style.Background(p.card),
 		style.BorderWidth(1), style.BorderColor(p.hair), style.FontSize(ctlFont)).FocusRing(false)
@@ -239,11 +235,11 @@ func ctlFieldBox(box ui.Element, p *pal, h float32) ui.Element {
 }
 
 // fieldState gives a field's frame, f, its hover and focus: a hairline
-// that darkens under the pointer, and the accent with a soft halo of it
-// while what is typed into it, f or an input inside it, has the focus.
+// that darkens under the pointer, and the accent while what is typed into
+// it, f or an input inside it, has the focus.
 func fieldState(f ui.Element, p *pal) ui.Element {
 	return f.Style(style.Hover(style.BorderColor(p.mute)),
-		style.FocusWithin(style.BorderColor(p.accentLine), style.Shadow(style.BoxShadow{Spread: 3, Color: p.accentLine.Alpha(.16)})))
+		style.FocusWithin(style.BorderColor(p.accentLine)))
 }
 
 // ctlBareInput is an input inside a ctlFieldBox: no frame of its own.
@@ -252,33 +248,62 @@ func ctlBareInput(in ui.Element) ui.Element {
 		style.BorderWidth(0), style.FontSize(ctlFont)).FocusRing(false)
 }
 
+// segMost is how many options a segmented control takes, and segWord how
+// wide, in DIPs at textBody, the words of all of them may be. More, or
+// longer, is a menu: segments that run on are read one by one, as a list
+// is, without a list's room to say what each does.
+const (
+	segMost = 3
+	segWord = 200
+)
+
+// segFits says whether labels, the options of a setting, go in a segmented
+// control.
+func segFits(labels []string) bool {
+	if len(labels) > segMost {
+		return false
+	}
+	w := float32(0)
+	for _, l := range labels {
+		w += ui.ShapeText(l, style.Of(style.FontSize(textBody)), 0).Width
+	}
+	return w <= segWord
+}
+
 // segTrack is a segmented control's track h tall: segments sit inside it,
 // ctlSegPad in, each segItem.
 func segTrack(e ui.Element, p *pal, h float32) ui.Element {
-	return e.Style(style.Direction(style.Horizontal), style.Height(h), style.Padding(ctlSegPad), style.Gap(0),
-		style.Radius(p.r(ctlR+1)), style.Background(p.hair2), style.NoShrink(true))
+	return e.Style(style.Direction(style.Horizontal), style.Height(h), style.Padding(ctlSegPad), style.Gap(ctlSegGap),
+		style.Radius(p.r(radiusBox)), style.Background(p.hair2), style.NoShrink(true))
 }
 
 // segItem makes s, a ButtonBase or a SegmentedBase's segment, one segment
-// of a segTrack; on is whether it is the one chosen, raised off the track
-// (or, in a skin that brackets, bracketed), a value or a binding. It
+// of a segTrack; on is whether it is the one chosen, a block on the track
+// (or, in a skin that brackets, bracketed), a value or a binding. The
+// others do not answer the pointer. It
 // returns the style of its word. A disabled segment is the toolkit's
 // dimmed.
 func segItem[V bool | func() bool](s ui.Element, p *pal, on V) style.Attr {
-	s.Style(style.AlignSelf(style.Stretch), style.Padding(0, 10), style.Radius(p.r(ctlR-1)), style.Justify(style.Center), style.Align(style.Center),
-		style.Hover(style.Background(p.hover)), style.Pressed(style.Background(p.hair)))
+	s.Style(style.AlignSelf(style.Stretch), style.Padding(0, space3), style.Radius(p.r(radiusBox-ctlSegPad)), style.Justify(style.Center), style.Align(style.Center))
 	if !p.brackets() {
-		// On a dark paper the card is all but the track's color, so
-		// the raised one is lifted toward the ink.
-		lift := p.card
-		if p.dark {
-			lift = p.paper.Mix(p.ink, .14)
-		}
-		raised := style.Of(style.Background(lift), style.Shadow(style.BoxShadow{Y: 1, Blur: 2, Color: style.RGBA(0, 0, 0, .14)}))
-		s.Style(style.When(on, raised, style.Hover(raised), style.Pressed(raised)))
+		s.Style(style.When(on, chosenFill(p)))
 	}
 	picked(s, p, on)
 	return style.Of(style.TextColor(p.ink2), style.FontWeight(500), style.When(on, style.TextColor(p.ink), style.FontWeight(600)))
+}
+
+// chosenFill is the segment chosen, a flat block on its track.
+func chosenFill(p *pal) style.Attr {
+	if p.dark { // the card is all but the track's color there
+		return style.Background(p.paper.Mix(p.ink, .14))
+	}
+	return style.Background(p.card)
+}
+
+// chosenBox is a card or a chip that is on, among others that are not: a
+// quiet fill and a firmer hairline, no heavier frame.
+func chosenBox(p *pal) style.Attr {
+	return style.Of(style.Background(p.paper.Mix(p.ink, .09)), style.BorderColor(p.paper.Mix(p.ink, .28)))
 }
 
 // touchFace makes b, a ButtonBase on a touch screen, a finger's height
@@ -315,8 +340,8 @@ func kv(p *pal, rows [][2]string) {
 	ui.Column().Style(style.Gap(5)).Children(func() {
 		for _, r := range rows {
 			ui.Row().Style(style.Gap(12), style.Align(style.Start)).Children(func() {
-				ui.Text(r[0]).Style(style.FontSize(12), style.TextColor(p.mute), style.Width(110), style.NoShrink(true))
-				ui.Text(r[1]).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1))
+				ui.Text(r[0]).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Width(110), style.NoShrink(true))
+				ui.Text(r[1]).Style(style.FontSize(textMeta), style.TextColor(p.ink), style.Grow(1))
 			})
 		}
 	})

@@ -37,15 +37,15 @@ func (u *UI) sideSwitch[L, B bool | func() bool, D s.Color | func() s.Color, T s
 				}
 				// The word flies to the title of its card when the cell opens.
 				u.share(entryMatch{id}, "entry:"+id, func() ui.Element {
-					return shimmer(dispIn(ui.Text(word), p, col).Style(s.FontSize(16), s.FontWeight(600), s.TextColor(col), s.NoWrap(true)), st.busy, p)
+					return shimmer(dispIn(ui.Text(word), p, col).Style(s.FontSize(textSection), s.FontWeight(600), s.TextColor(col), s.NoWrap(true)), st.busy, p)
 				}).Style(s.NoShrink(true), s.Grow(1))
 				tcol := p.mute
 				if st.dot == p.signal || st.dot == p.warn {
 					tcol = st.dot
 				}
 				ui.Row().Style(s.Gap(6), s.Shrink(1), s.MinWidth(0), s.Align(s.Center)).Children(func() {
-					ui.Box().Style(s.Width(6), s.Height(6), s.Radius(p.r(3)), s.Background(st.dot), s.NoShrink(true))
-					shimmer(ui.Text(st.text).Style(s.FontSize(11.5), s.TextColor(tcol), s.Shrink(1), s.MinWidth(0), s.MaxLines(1), s.Ellipsis("…")), st.busy, p)
+					ui.Box().Style(s.Width(6), s.Height(6), s.Radius(p.r(radiusPill)), s.Background(st.dot), s.NoShrink(true))
+					shimmer(ui.Text(st.text).Style(s.FontSize(textMeta), s.TextColor(tcol), s.Shrink(1), s.MinWidth(0), s.MaxLines(1), s.Ellipsis("…")), st.busy, p)
 				})
 			})
 		})
@@ -109,12 +109,12 @@ func (u *UI) gwGuide(p *pal) {
 	}
 	ui.DynamicOn(now, func(g at) {
 		if g.ip == "" {
-			ui.Text(phoneSays(i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first."))).Style(s.FontSize(12), s.TextColor(p.mute))
+			ui.Text(phoneSays(i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first."))).Style(s.FontSize(textMeta), s.TextColor(p.mute))
 			return
 		}
 		copyLine(p, "gw-copy", i18n.T("网关和 DNS 都填", "Gateway and DNS:"), g.ip, u.toast)
 		warn := func(short, long string) {
-			ui.Text("⚠ "+short).Style(s.FontSize(11.5), s.TextColor(p.warn), s.MaxLines(1), s.Ellipsis("…")).Tooltip(long)
+			ui.Text("⚠ "+short).Style(s.FontSize(textMeta), s.TextColor(p.warn), s.MaxLines(1), s.Ellipsis("…")).Tooltip(long)
 		}
 		if g.dhcp {
 			warn(i18n.T("地址由 DHCP 分配，可能会变：建议改成固定地址", "Its address comes from DHCP and may change: fix it"), gatewayDHCPTip())
@@ -126,7 +126,7 @@ func (u *UI) gwGuide(p *pal) {
 			open := func() { u.gw.dialog.Set(true) }
 			switch {
 			case g.wanted && g.status == "on" && !g.busy:
-				ui.Text(i18n.T("新设备自动接入 · 已开", "New devices join automatically · On")).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.good), s.Shrink(1), s.MinWidth(0))
+				ui.Text(i18n.T("新设备自动接入 · 已开", "New devices join automatically · On")).Style(s.FontSize(textMeta), s.FontWeight(600), s.TextColor(p.good), s.Shrink(1), s.MinWidth(0))
 				link(p, i18n.T("详情", "Details"), open)
 				link(p, i18n.T("关闭", "Turn off"), func() {
 					u.gw.ask.Set("manual")
@@ -134,12 +134,12 @@ func (u *UI) gwGuide(p *pal) {
 					u.gw.dialog.Set(true)
 				})
 			case g.wanted || g.busy:
-				ui.Text(i18n.T("新设备自动接入", "New devices join automatically")).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.ink2), s.NoShrink(true))
+				ui.Text(i18n.T("新设备自动接入", "New devices join automatically")).Style(s.FontSize(textMeta), s.FontWeight(600), s.TextColor(p.ink2), s.NoShrink(true))
 				col, word := p.signal, i18n.T("没有在分配地址", "Not handing out addresses")
 				if g.busy || g.status == "starting" {
 					col, word = p.mute, i18n.T("正在应用…", "Applying…")
 				}
-				ui.Text(word).Style(s.FontSize(12), s.TextColor(col), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
+				ui.Text(word).Style(s.FontSize(textMeta), s.TextColor(col), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
 				link(p, i18n.T("详情", "Details"), open)
 			default:
 				link(p, i18n.T("让新设备自动接入 ›", "Let new devices join automatically ›"), open)
@@ -160,19 +160,18 @@ func (u *UI) gwAutoDialog(p *pal) {
 	})
 	ui.Dialog(u.gw.dialog, func(panel ui.Element) {
 		panel.Key("gw-auto-dialog")
-		ui.Column().Style(s.Gap(12), s.Width(dialogW(480))).Children(func() {
-			ui.Text(i18n.T("让新设备自动接入", "Let new devices join automatically")).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink))
+		dialogBox(panel, p, 480, func() {
+			dialogTitle(p, i18n.T("让新设备自动接入", "Let new devices join automatically"))
 			ui.Text(i18n.T("由 Bowel 给局域网分配地址：新设备连上 Wi‑Fi 就走 Bowel，不用一台台设置网关。",
-				"Bowel hands out the LAN's addresses: a new device follows Bowel as soon as it joins the Wi‑Fi, with no gateway to set on each one.")).Style(s.FontSize(13), s.LineHeight(1.5), s.TextColor(p.ink2))
-			ui.Column().Style(s.Padding(12, 14), s.Radius(p.r(10)), s.BorderWidth(1), s.BorderColor(p.hair)).Children(func() {
+				"Bowel hands out the LAN's addresses: a new device follows Bowel as soon as it joins the Wi‑Fi, with no gateway to set on each one.")).Style(s.FontSize(textBody), s.LineHeight(leadText), s.TextColor(p.ink2))
+			ui.Column().Style(s.Padding(12, 14), s.Radius(p.r(radiusCard)), s.BorderWidth(1), s.BorderColor(p.hair)).Children(func() {
 				u.gatewayAuto(p, u.toast)
 			})
 			ui.Show(func() bool { return u.snap.Get().Takeover.Gateway.DHCP }, func() {
 				gatewayTip(p, p.warn, gatewayDHCPTip())
 			})
-			ui.Row().Children(func() {
-				ui.Box().Style(s.Grow(1))
-				btn(p, i18n.T("完成", "Done")).Key("gw-done").OnClick(func() { u.gw.dialog.Set(false) })
+			dialogFoot(func() {
+				button(p, i18n.T("完成", "Done"), ctlPlain, ctlM).Key("gw-done").OnClick(func() { u.gw.dialog.Set(false) })
 			})
 		})
 	})
@@ -184,9 +183,9 @@ func copyLine(p *pal, key, lead, val string, toast func(string)) {
 	c := ui.Current()
 	ui.Row().Style(s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
 		if lead != "" {
-			ui.Text(lead).Style(s.FontSize(12), s.TextColor(p.ink2), s.NoWrap(true))
+			ui.Text(lead).Style(s.FontSize(textMeta), s.TextColor(p.ink2), s.NoWrap(true))
 		}
-		ui.Text(val).Style(s.Font(actMono), s.FontSize(13), s.FontWeight(700), s.TextColor(p.ink), s.MinWidth(0)).Selectable()
+		ui.Text(val).Style(s.Font(actMono), s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.MinWidth(0)).Selectable()
 		btn(p, i18n.T("复制", "Copy")).Key(key).Style(s.NoShrink(true)).OnClick(func() {
 			c.WriteClipboard(val)
 			toast(fmt.Sprintf(i18n.T("已复制 %s", "Copied %s"), val))

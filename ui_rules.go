@@ -171,5 +171,5 @@ func (u *UI) openRules(group string) {
 
 // mineTag marks what the user made, as against what came with bowel.
 func mineTag(p *pal) ui.Element {
-	return ui.Text(i18n.T("你的规则", "Yours")).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(p.ink2), style.Padding(1, 6), style.Radius(p.r(5)), style.Background(p.hair2), style.NoWrap(true), style.NoShrink(true))
+	return ui.Text(i18n.T("你的规则", "Yours")).Style(style.FontSize(textLabel), style.FontWeight(600), style.TextColor(p.ink2), style.Padding(1, 6), style.Radius(p.r(radiusTag)), style.Background(p.hair2), style.NoWrap(true), style.NoShrink(true))
 }

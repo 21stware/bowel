@@ -85,7 +85,7 @@ type routesUI struct {
 	rs ruleSetDraft // 导入规则集
 
 	// dsc is the open group's body scroll (detailScroll), which its title
-	// folds away by (headFolds); listIn how far what 分组策略's list has
+	// folds away by (headFolds); listIn how far what 路由组's list has
 	// that the board's lacks has come in, 0 to 1 (slideIn), nil once in.
 	dsc    *ui.Signal[*ui.ScrollState]
 	listIn *ui.Animated
@@ -373,7 +373,7 @@ func chip(p *pal, key, label, widest string, on bool, onClick func()) {
 // chipStruck is a chip whose label, if struck, is crossed out: a choice
 // that leaves its thing out.
 func chipStruck(p *pal, key, label, widest string, on, struck bool, onClick func()) {
-	face := p.face(style.Of(style.FontSize(p.measureSize(12)), style.FontWeight(600)))
+	face := p.face(style.Of(style.FontSize(p.measureSize(textMeta)), style.FontWeight(600)))
 	measure := func(s string) float32 { return ui.ShapeText(s, face, 0).Width }
 	digit, dw := '0', float32(0)
 	for d := '0'; d <= '9'; d++ {
@@ -387,18 +387,18 @@ func chipStruck(p *pal, key, label, widest string, on, struck bool, onClick func
 		}
 		return r
 	}, widest))
-	b := ui.ButtonBase().Key(key).Style(style.Height(ctlChipH), style.Padding(0, 10), style.Radius(p.r(99)), style.NoShrink(true), style.MinWidth(tw+20), style.Justify(style.Center), style.Align(style.Center)).Role(ui.RoleCheckBox).Checked(on)
+	b := ui.ButtonBase().Key(key).Style(style.Height(ctlChipH), style.Padding(0, 10), style.Radius(p.r(radiusPill)), style.NoShrink(true), style.MinWidth(tw+20), style.Justify(style.Center), style.Align(style.Center)).Role(ui.RoleCheckBox).Checked(on)
 	if on {
 		b.Style(style.Background(p.hair2))
 	} else {
-		b.Style(style.Hover(style.Background(p.hover)), style.Pressed(style.Background(p.hair)))
+		b.Style(style.Pressed(style.Background(p.hair)))
 	}
 	col, w := p.mute, 500
 	if on {
 		col, w = p.ink, 600
 	}
 	b.OnClick(onClick).Children(func() {
-		ui.Text(label).Style(style.FontSize(12), style.FontWeight(style.Weight(w)), style.TextColor(col), style.NoWrap(true), style.Strikethrough(struck))
+		ui.Text(label).Style(style.FontSize(textMeta), style.FontWeight(style.Weight(w)), style.TextColor(col), style.NoWrap(true), style.Strikethrough(struck))
 	})
 }
 
@@ -424,7 +424,7 @@ func (u *UI) scopeChips(p *pal, rid string, q routes.Policy) []scopeField {
 	}
 	ui.Show(func() bool { return u.cellPicking().Get() == rid }, func() {
 		ui.ButtonBase().Key("done").Style(style.Padding(3, 6)).OnClick(func() { u.cellPicking().Set("") }).Children(func() {
-			ui.Text(i18n.T("完成", "Done")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink), style.Underline(true), style.NoWrap(true))
+			ui.Text(i18n.T("完成", "Done")).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink), style.Underline(true), style.NoWrap(true))
 		})
 	})
 	return fields
@@ -443,13 +443,13 @@ type scopeField struct {
 // scopeChip is a filter that is set: its menu, and × setting it back,
 // inside one bordered pill so hover/focus never splits between the two.
 func scopeChip(p *pal, f scopeField) {
-	ui.Row().Key("chip:"+f.key).Style(style.Align(style.Center), style.NoShrink(true), style.Radius(p.r(6)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.hair2), style.Overflow(style.Clip)).Children(func() {
+	ui.Row().Key("chip:"+f.key).Style(style.Align(style.Center), style.NoShrink(true), style.Radius(p.r(radiusInner)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.hair2), style.Overflow(style.Clip)).Children(func() {
 		scopePill(p, f.key, f.label, f.value, f.build).Style(style.BorderWidth(0), style.Radius(0))
 		ui.Box().Style(style.Width(1), style.AlignSelf(style.Stretch), style.Background(p.hair)).IgnoreInput(true).AccessHidden(true)
-		x := ui.ButtonBase().Key("x:"+f.key).Group().Style(style.Padding(0, 7, 0, 5), style.AlignSelf(style.Stretch), style.Align(style.Center), style.Background(p.hair2), style.Hover(style.Background(p.hover))).
+		x := ui.ButtonBase().Key("x:"+f.key).Group().Style(style.Padding(0, 7, 0, 5), style.AlignSelf(style.Stretch), style.Align(style.Center), style.Background(p.hair2)).
 			Label(i18n.T("去掉这个条件", "Remove this condition")).Tooltip(i18n.T("去掉这个条件", "Remove this condition")).OnClick(f.reset)
 		x.Children(func() {
-			ui.Text("×").Style(style.FontSize(13), style.TextColor(p.mute), style.GroupHover(style.TextColor(p.signal)))
+			ui.Text("×").Style(style.FontSize(textBody), style.TextColor(p.mute))
 		})
 	})
 }
@@ -460,7 +460,7 @@ func scopeAdd(p *pal, fields func() []scopeField) {
 	b := ui.ButtonBase().Key("fadd").Label(label)
 	col := ctlFrame(b, p, ctlQuiet, ctlChipH)
 	b.Style(style.Radius(p.r(ctlR-1)), style.Padding(0, 9))
-	b.Children(func() { ctlWord(p, label, col, 600).Style(style.FontSize(12), ctlQuietWord(p)) })
+	b.Children(func() { ctlWord(p, label, col, 600).Style(style.FontSize(textMeta), ctlQuietWord(p)) })
 	b.Menu(func(m *ui.Menu) {
 		m.MaxWidth(320)
 		for _, f := range fields() {
@@ -755,32 +755,18 @@ type (
 // below. The group is dragged by its grip (groupGrip), not by the row: the
 // rest of the row scrolls the list under a finger, and opens the group.
 func (u *UI) sortsGroup(p *pal, b ui.Element, id string) (mark func()) {
-	over := ui.NewSignal(groupDrag(""))
-	b.OnDrop(func(d groupDrag, _ ui.Point) {
-		over.Set("")
-		if string(d) != id {
+	order := func() []string { return u.settingsNow().Routing.GroupOrder() }
+	sortsByKey(b, func(by int) {
+		ids := order()
+		if i := slices.Index(ids, id); i >= 0 && i+by >= 0 && i+by < len(ids) && routes.Movable(ids[i+by]) {
+			u.changeRouting(func(s *settings.Settings) { s.Routing.MoveGroup(id, ids[i+by]) }, nil)
+		}
+	})
+	return sortsRow(p, b, func(d groupDrag) bool { return string(d) != id },
+		func(d groupDrag) bool { return slices.Index(order(), string(d)) < slices.Index(order(), id) },
+		func(d groupDrag) {
 			u.changeRouting(func(s *settings.Settings) { s.Routing.MoveGroup(string(d), id) }, nil)
-		}
-	})
-	b.OnDragOver(func(d groupDrag, in bool) {
-		if !in {
-			d = ""
-		}
-		over.Set(d)
-	})
-	return func() {
-		ui.DynamicOn(over.Get, func(d groupDrag) {
-			if d == "" || string(d) == id {
-				return
-			}
-			order := u.settingsNow().Routing.GroupOrder()
-			edge := style.Top(0)
-			if slices.Index(order, string(d)) < slices.Index(order, id) {
-				edge = style.Bottom(0)
-			}
-			ui.Box().Key("drop").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Height(2), style.Radius(1), style.Background(p.accentLine), edge).IgnoreInput(true).AccessHidden(true)
 		})
-	}
 }
 
 // groupGrip is the handle group id's row b is dragged by: the row's left
@@ -803,9 +789,11 @@ func dragGrip(p *pal, b ui.Element, v any, w, in float32) ui.Element {
 	}))
 	g := ui.Column().Key("grip").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Bottom(0), style.Width(w), style.Padding(0, 0, 0, in), style.Justify(style.Center), style.Align(style.Start),
 		style.Cursor(style.CursorGrab), style.When(dragging, style.Cursor(style.CursorGrabbing))).
-		Drag(v).OnDragging(dragging.Set).Tooltip(i18n.T("拖动调整顺序", "Drag to reorder")).AccessHidden(true)
+		Drag(v).OnDragging(dragging.Set).Tooltip(sortHint()).AccessHidden(true)
 	return g.Children(func() {
-		grip(p.faint, 8, style.GroupHover(style.Background(p.ink2)), style.When(dragging, style.Background(p.ink2)))
+		// There when the pointer is on the row: at rest, the list is only
+		// what it lists.
+		grip(p.faint.Alpha(0), 8, style.GroupHover(style.Background(p.mute)), style.When(dragging, style.Background(p.ink2)))
 	})
 }
 
@@ -814,7 +802,7 @@ func dragGrip(p *pal, b ui.Element, v any, w, in float32) ui.Element {
 func grip(col style.Color, size float32, more ...style.Attr) ui.Element {
 	return ui.Column().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Stretch), style.Gap(2.5)).IgnoreInput(true).AccessHidden(true).Children(func() {
 		for range 3 {
-			ui.Box().Style(style.Height(1.5), style.Radius(1), style.Background(col)).Style(more...)
+			ui.Box().Style(style.Height(1.5), style.Radius(radiusMark), style.Background(col)).Style(more...)
 		}
 	})
 }
@@ -826,7 +814,7 @@ func grip(col style.Color, size float32, more ...style.Attr) ui.Element {
 func (u *UI) testerPath(p *pal) {
 	st := &u.routes
 	quiet := func(word, tip string, col style.Color) {
-		ui.Text(word).Style(style.FontSize(12), style.TextColor(col), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.Margin(0, 6, 0, 0)).Tooltip(tip)
+		ui.Text(word).Style(style.FontSize(textMeta), style.TextColor(col), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.Margin(0, 6, 0, 0)).Tooltip(tip)
 	}
 	ui.Dynamic(func() {
 		typed := st.test.Get()
@@ -846,11 +834,11 @@ func (u *UI) testerPath(p *pal) {
 			if to == devnet.Direct {
 				to = i18n.T("直接连接", "Direct")
 			}
-			chip := ui.Row().Key("dev").Style(style.Gap(6), style.Align(style.Center), style.Padding(3, 8), style.Radius(p.r(6)), style.Background(p.paper), style.Shrink(1), style.MinWidth(0)).
+			chip := ui.Row().Key("dev").Style(style.Gap(6), style.Align(style.Center), style.Padding(3, 8), style.Radius(p.r(radiusInner)), style.Background(p.paper), style.Shrink(1), style.MinWidth(0)).
 				Tooltip(i18n.T("开发者网络", "Developer networks") + " / " + r.Text + " → " + to)
 			chip.Children(func() {
 				swatch(p.faint, 8).Style(style.NoShrink(true))
-				ui.Text(to).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+				ui.Text(to).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			})
 			return
 		}
@@ -912,11 +900,11 @@ func (u *UI) testerPath(p *pal) {
 			svc = sv.ID
 		}
 		node := u.exitWord(v)
-		ui.ButtonBase().Key("see").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Padding(3, 8), style.Radius(p.r(6)), style.Background(p.paper), style.Shrink(1), style.MinWidth(0)).
+		ui.ButtonBase().Key("see").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Padding(3, 8), style.Radius(p.r(radiusInner)), style.Background(p.paper), style.Shrink(1), style.MinWidth(0)).
 			Label(fmt.Sprintf(i18n.T("查看 %s：%s", "View %s: %s"), v.Name, node)).Tooltip(tip).
 			OnClick(func() { u.openRoutes(id, svc) }).Children(func() {
 			swatch(p.routeColor(id), 8).Style(style.NoShrink(true))
-			ui.Text(node).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Text(node).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			ui.Icon(nextIcon).Style(style.Width(11), style.Height(11), style.NoShrink(true), style.TextColor(p.faint))
 		})
 	})
@@ -939,7 +927,7 @@ func (u *UI) groupName(p *pal, all []routes.Route, r routes.Route, size float32)
 	st := &u.routes
 	rid := r.ID
 	if routes.Fixed(rid) {
-		return ui.Text(routes.Title(r)).Style(style.FontSize(size), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true))
+		return ui.Text(routes.Title(r)).Style(style.FontSize(size), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 	}
 	title := func() string {
 		if g, ok := groupOf(u.built(), rid); ok {
@@ -956,7 +944,7 @@ func (u *UI) groupName(p *pal, all []routes.Route, r routes.Route, size float32)
 	})
 	refused := func() bool { return st.nameErr.Get() != "" && st.nameOf.Get() == rid }
 	in := ui.TextInput(st.name).Key("name").Ref(&st.nameEl).Label(i18n.T("路由组名字", "Route group name")).
-		Style(style.FontSize(size), style.FontWeight(700), style.TextColor(p.ink), style.Padding(0, 4), style.Margin(0, 0, 0, -4), style.Radius(p.r(6)),
+		Style(style.FontSize(size), style.FontWeight(600), style.TextColor(p.ink), style.Padding(0, 4), style.Margin(0, 0, 0, -4), style.Radius(p.r(radiusInner)),
 			// Reads as the title until it's being edited.
 			style.BorderWidth(1), style.BorderColor(style.Transparent), style.Background(style.Transparent),
 			style.Focused(style.BorderColor(p.hair)), style.When(refused, style.BorderColor(p.signal)))
@@ -982,7 +970,7 @@ func (u *UI) groupServices(p *pal, all []routes.Route, r routes.Route, mineUp bo
 	st := &u.routes
 	rid := r.ID
 	if routes.Pointless(rid) {
-		ui.Text(pointlessNote()).Style(style.FontSize(12), style.TextColor(p.mute), style.Padding(9, 12), style.Radius(p.r(8)), style.Background(p.hair2), style.Margin(0, 0, 10, 0))
+		ui.Text(pointlessNote()).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Padding(9, 12), style.Radius(p.r(radiusBox)), style.Background(p.hair2), style.Margin(0, 0, 10, 0))
 	}
 	u.servicesHead(p, r)
 	ui.Show(st.rs.open, func() { u.ruleSetImport(p, all, r) })
@@ -1022,18 +1010,18 @@ func (u *UI) servicesHead(p *pal, r routes.Route) {
 			g, _ := groupOf(u.built(), rid)
 			return fmt.Sprintf(i18n.T("服务 · %d", "Services · %d"), servicesListed(g))
 		}
-		ui.Text(count).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+		ui.Text(count).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 		if routes.Pointless(rid) { // nothing put here would change anything
 			return
 		}
-		ui.Box().Style(style.Grow(1), style.Basis(0), style.MaxWidth(8)) // a little air after the count
+		ui.Spacer() // what can be added is at the end, under 更多
 		// Short, so it is read whole in the detail's narrow column; the
 		// select's label says it in full. It gives way where the detail is
 		// narrow, so the buttons stay in view. The prompt shows on the
 		// button, not as a choice in the menu, which lists the services of
 		// the other groups as it opens.
 		sel := selectBtn(p, i18n.T("移入服务…", "Move here…"), ctlM, false).Key("move-in")
-		sel.Label(i18n.T("移入已有服务…", "Move a service here…")).Style(style.Grow(1), style.Basis(0), style.MinWidth(96), style.MaxWidth(200))
+		sel.Label(i18n.T("移入已有服务…", "Move a service here…")).Style(style.Shrink(1), style.MinWidth(96), style.MaxWidth(200))
 		sel.Menu(func(m *ui.Menu) {
 			for _, g := range u.builtNow() {
 				if g.ID == rid {
@@ -1191,8 +1179,8 @@ func (u *UI) serviceHead(p *pal, s routes.Service, sub func() (string, bool)) ui
 		// Where its rules come from leads it, as a rule's kind does.
 		sourceMark(p.mute, s, 16)
 		ui.Column().Style(style.Gap(2), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-			ui.Text(routes.ServiceTitle(s)).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true))
-			ui.Text(func() string { w, _ := sub(); return w }).Style(style.FontSize(11.5), style.SingleLine(true), style.TextColor(func() style.Color {
+			ui.Text(routes.ServiceTitle(s)).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true))
+			ui.Text(func() string { w, _ := sub(); return w }).Style(style.FontSize(textMeta), style.SingleLine(true), style.TextColor(func() style.Color {
 				if _, bad := sub(); bad {
 					return p.signal
 				}
@@ -1209,7 +1197,7 @@ func (u *UI) serviceHead(p *pal, s routes.Service, sub func() (string, bool)) ui
 // service as the page was made; what it holds follows the settings.
 func (u *UI) serviceEditor(p *pal, s routes.Service) {
 	sid := s.ID
-	ed := ui.Column().Key("editor").Style(style.Gap(8), style.Padding(2, 4, 12, 4))
+	ed := ui.Column().Key("editor").Style(style.Gap(8), style.Padding(2, 0, 12, 0))
 	ed.Children(func() {
 		if !s.Builtin && !s.Mine {
 			u.serviceName(p, s)
@@ -1223,14 +1211,14 @@ func (u *UI) serviceEditor(p *pal, s routes.Service) {
 			u.ruleInput(p, s)
 		}
 		if s.Mine {
-			ui.Text(i18n.T("在「活动」里点「让它走…」加的规则放在这里。", "Rules made with Send via… in Activity land here.")).Style(style.FontSize(12), style.TextColor(p.mute))
+			ui.Text(i18n.T("在「活动」里点「让它走…」加的规则放在这里。", "Rules made with Send via… in Activity land here.")).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 		}
 		now := func() routes.Service {
 			sv, _ := serviceOf(u.built(), sid)
 			return sv
 		}
 		ui.Show(func() bool { return len(now().Rules) == 0 }, func() {
-			ui.Text(i18n.T("还没有规则，在上面加一条。", "No rules yet. Add one above.")).Style(style.FontSize(12), style.TextColor(p.faint), style.Padding(6, 0))
+			ui.Text(i18n.T("还没有规则，在上面加一条。", "No rules yet. Add one above.")).Style(style.FontSize(textMeta), style.TextColor(p.faint), style.Padding(6, 0))
 		})
 		ui.Column().Children(func() {
 			ui.For(func() []ruleItem {
@@ -1278,7 +1266,7 @@ func (u *UI) serviceName(p *pal, s routes.Service) {
 	}
 	ui.Column().Style(style.Gap(4)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			ui.Text(i18n.T("名字", "Name")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+			ui.Text(i18n.T("名字", "Name")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 			in := ctlField(ui.TextInput(st.sname).Key("sname").Label(i18n.T("服务名字", "Service name")), p, ctlS).
 				Style(style.Width(220), style.When(func() bool { return refused() != "" }, style.BorderColor(p.signal)))
 			in.OnChange(func() {
@@ -1291,7 +1279,7 @@ func (u *UI) serviceName(p *pal, s routes.Service) {
 			})
 		})
 		ui.Show(func() bool { return refused() != "" }, func() {
-			ui.Text(refused).Style(style.FontSize(11.5), style.TextColor(p.signal), style.Margin(0, 0, 0, 36))
+			ui.Text(refused).Style(style.FontSize(textMeta), style.TextColor(p.signal), style.Margin(0, 0, 0, 36))
 		})
 	})
 }
@@ -1302,8 +1290,8 @@ func (u *UI) ruleLine(p *pal, s routes.Service, l routes.Rule) {
 	st := &u.routes
 	edited := func() bool { return !l.Builtin && st.editing.Get() == l.Text }
 	ui.Show(edited, func() { u.ruleEdit(p, s, l) }, func() {
-		// Edge to edge, as 分组规则's rows: out through the page's padding
-		// and the editor's.
+		// Edge to edge, as 分组规则's rows: out through the page's
+		// padding.
 		ui.Column().Key(l.Text).Style(style.Margin(0, -ruleEdge), style.Padding(0, ruleEdge), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 			ui.Row().Style(style.Gap(10), style.Padding(5, 0), style.Align(style.Center)).Children(func() { u.ruleRow(p, s, l) })
 			u.ruleOrderNote(p, s, l)
@@ -1312,8 +1300,8 @@ func (u *UI) ruleLine(p *pal, s routes.Service, l routes.Rule) {
 }
 
 // ruleEdge is how far a service page's rows reach out past its editor's
-// content to the page's edges: the page's padding and the editor's.
-const ruleEdge = paneX + 4
+// content to the page's edges: the page's padding.
+const ruleEdge = paneX
 
 // ruleRow is a rule's line: what it matches, and what can be done to it. A
 // rule that never matches, a group above taking it all, reads as off.
@@ -1341,33 +1329,34 @@ func (u *UI) ruleRow(p *pal, s routes.Service, l routes.Rule) {
 		return p.mute
 	}, l.Kind)
 	// A long rule wraps rather than ends in "…": all of it is what it matches.
-	// Its actions come right after it, not at the far end of the row.
-	ui.Text(l.Shown()).Style(style.Font(actMono), style.FontSize(12.5), style.TextColor(col), style.Shrink(1), style.MinWidth(0))
+	// Its actions come right after it, not at the far end of the row, and
+	// quiet: framed, one after each rule, they outshone the rules.
+	ui.Text(l.Shown()).Style(style.Font(actMono), style.FontSize(textBody), style.TextColor(col), style.Shrink(1), style.MinWidth(0))
 	if !l.Builtin && l.User(s).Unlisted() {
-		ui.Text(unlistedWord()).Style(style.FontSize(11), style.TextColor(p.signal), style.NoWrap(true), style.NoShrink(true))
+		ui.Text(unlistedWord()).Style(style.FontSize(textLabel), style.TextColor(p.signal), style.NoWrap(true), style.NoShrink(true))
 	}
 	// Its app was put on the list of apps that skip Bowel after it (vpn_rules.go).
 	if !l.Builtin {
 		ui.Show(func() bool { return appSkipsBowel(l.User(s), excludedApps(u.shownSettings())) }, func() {
-			ui.Text(skipsBowelWord()).Style(style.FontSize(11), style.TextColor(p.signal), style.NoShrink(true))
+			ui.Text(skipsBowelWord()).Style(style.FontSize(textLabel), style.TextColor(p.signal), style.NoShrink(true))
 		})
 	}
 	if routes.Resolvable(l.Kind) {
 		on := ui.NewSignal(l.Resolve)
-		ui.Checkbox(on, resolveWord()).Key("r").Style(style.FontSize(11), style.NoShrink(true)).OnChange(func() { u.setResolve(s, l, on.Peek()) })
+		ui.Checkbox(on, resolveWord()).Key("r").Style(style.FontSize(textLabel), style.NoShrink(true)).OnChange(func() { u.setResolve(s, l, on.Peek()) })
 	}
 	if l.Builtin {
 		label := i18n.T("停用", "Turn off")
 		if l.Off {
 			label = i18n.T("启用", "Turn on")
 		}
-		btn(p, label).Key("toggle").OnClick(func() {
+		quietBtn(p, label).Key("toggle").OnClick(func() {
 			u.changeRouting(func(st *settings.Settings) { st.Routing.ToggleRule(s.ID, l.Text) }, nil)
 		})
 		return
 	}
 	if slices.Contains(routeKinds()[1:], l.Kind) {
-		btn(p, i18n.T("编辑", "Edit")).Key("edit").OnClick(func() {
+		quietBtn(p, i18n.T("编辑", "Edit")).Key("edit").OnClick(func() {
 			st.editVal.Set(l.Value)
 			st.editKind.Set(l.Kind)
 			st.editRoute.Set(s.Group)
@@ -1375,7 +1364,7 @@ func (u *UI) ruleRow(p *pal, s routes.Service, l routes.Rule) {
 			st.editing.Set(l.Text)
 		})
 	}
-	btn(p, i18n.T("删除", "Delete")).Key("delete").OnClick(func() {
+	quietBtn(p, i18n.T("删除", "Delete")).Key("delete").OnClick(func() {
 		u.askDelete(itemDel{rule: l.User(s), text: l.Shown(), in: routes.ServiceTitle(s)})
 	})
 }
@@ -1458,7 +1447,7 @@ func (u *UI) ruleEdit(p *pal, s routes.Service, l routes.Rule) {
 				Style(style.Font(actMono), style.Grow(1), style.Basis(0), style.MinWidth(0), style.When(bad, style.BorderColor(p.signal))).
 				OnChange(func() { st.editErr.Set("") })
 			kindSelect(p, st.editKind, func() { st.editErr.Set("") })
-			ui.Text(i18n.T("走", "via")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+			ui.Text(i18n.T("走", "via")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 			// In the sidebar's order; 其他流量 only for a rule already there.
 			chosen := func() string {
 				gl, gids := groupChoices(u.built(), old.Route)
@@ -1497,7 +1486,7 @@ func (u *UI) ruleEdit(p *pal, s routes.Service, l routes.Rule) {
 			return fmt.Sprintf(i18n.T("保存后：%s · %s", "Will save: %s · %s"), next.Value, routes.KindName(next.Kind)), false
 		}
 		ui.Show(func() bool { w, _ := note(); return w != "" }, func() {
-			ui.Text(func() string { w, _ := note(); return w }).Style(style.FontSize(11.5), style.TextColor(func() style.Color {
+			ui.Text(func() string { w, _ := note(); return w }).Style(style.FontSize(textMeta), style.TextColor(func() style.Color {
 				if _, bad := note(); bad {
 					return p.signal
 				}
@@ -1598,9 +1587,9 @@ func (u *UI) ruleInput(p *pal, s routes.Service) {
 		return typed() && err == nil && routes.Resolvable(r.Kind)
 	}, func() {
 		ui.Column().Key("resolve").Style(style.Gap(2)).Children(func() {
-			ui.Checkbox(st.resolve, resolveWord()).Key("resolve-box").Style(style.FontSize(12))
+			ui.Checkbox(st.resolve, resolveWord()).Key("resolve-box").Style(style.FontSize(textMeta))
 			ui.Show(func() bool { r, _ := parsed(); return r.Resolve }, func() {
-				ui.Text(resolveNote()).Style(style.FontSize(11.5), style.TextColor(p.faint))
+				ui.Text(resolveNote()).Style(style.FontSize(textMeta), style.TextColor(p.faint))
 			})
 		})
 	})
@@ -1640,7 +1629,7 @@ func (u *UI) ruleInput(p *pal, s routes.Service) {
 		}
 		return added, false
 	}
-	ui.Text(func() string { w, _ := note(); return w }).Style(style.FontSize(11.5), style.TextColor(func() style.Color {
+	ui.Text(func() string { w, _ := note(); return w }).Style(style.FontSize(textMeta), style.TextColor(func() style.Color {
 		w, bad := note()
 		switch {
 		case bad:
@@ -1670,10 +1659,10 @@ func (u *UI) ruleInput(p *pal, s routes.Service) {
 		if cf == nil {
 			return
 		}
-		ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(7, 10), style.Radius(p.r(8)), style.Background(p.hair2)).Children(func() {
+		ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(7, 10), style.Radius(p.r(radiusBox)), style.Background(p.hair2)).Children(func() {
 			path := u.routeNow(cf.from.Group).Name + " / " + routes.ServiceTitle(cf.from)
 			ui.Textf(i18n.T("%s 已经在 %s 里，一条规则只能属于一个服务。", "%s is already in %s; a rule belongs to one service."), cf.rule.Describe(), path).
-				Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0))
+				Style(style.FontSize(textMeta), style.TextColor(p.ink), style.Grow(1), style.Basis(0), style.MinWidth(0))
 			btn(p, i18n.T("移过来", "Move it here")).Key("move-here").OnClick(func() {
 				u.setRule(cf.rule, false)
 				st.rule.Set("")
@@ -1766,17 +1755,17 @@ func (u *UI) groupDeleteDialog(p *pal) {
 		rules, services := routes.Own(r, u.settingsNow().Rules)
 		builtins := slices.ContainsFunc(r.Services, func(s routes.Service) bool { return s.Builtin })
 		drop := func() bool { return st.delDrop.Get() && rules+services > 0 }
-		ui.Column().Style(style.Gap(12), style.Width(dialogW(400))).Children(func() {
-			ui.Textf(i18n.T("删除「%s」？", "Delete “%s”?"), routes.Title(r)).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.MaxLines(2))
+		dialogBox(panel, p, 400, func() {
+			dialogTitle(p, fmt.Sprintf(i18n.T("删除「%s」？", "Delete “%s”?"), routes.Title(r)))
 			text := i18n.T("分组的服务和规则会交给另一个分组，流量从那里出去。", "The group's services and rules go to another group, and their traffic leaves from there.")
 			if len(r.Services) == 0 {
 				text = i18n.T("这个分组里没有服务，删除不影响现在的流量。", "This group has no services; deleting it doesn't change current traffic.")
 			}
-			ui.Text(text).Style(style.FontSize(12.5), style.LineHeight(1.45), style.TextColor(p.ink2))
+			dialogText(p, text)
 			if len(r.Services) > 0 {
 				ui.Show(func() bool { return builtins || !drop() }, func() {
 					ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-						ui.Text(i18n.T("服务交给", "Hand services to")).Style(style.FontSize(12.5), style.TextColor(p.mute), style.NoWrap(true))
+						ui.Text(i18n.T("服务交给", "Hand services to")).Style(style.FontSize(textBody), style.TextColor(p.mute), style.NoWrap(true))
 						sel := selectBtn(p, func() string { return names[max(0, slices.Index(ids, st.delTo.Get()))] }, ctlM, false).Key("del-to")
 						sel.Label(i18n.T("服务交给", "Hand services to")).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 						sel.Menu(func(m *ui.Menu) {
@@ -1790,8 +1779,7 @@ func (u *UI) groupDeleteDialog(p *pal) {
 			if rules+services > 0 {
 				ui.Checkbox(st.delDrop, routes.OwnLabel(rules, services)).Key("drop")
 			}
-			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
-				ui.Spacer()
+			dialogFoot(func() {
 				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("del-cancel").OnClick(func() { st.delOpen.Set(false) })
 				button(p, i18n.T("删除", "Delete"), ctlDangerArmed, ctlM).Key("del-yes").OnClick(func() {
 					st.delOpen.Set(false)
@@ -1876,15 +1864,14 @@ func (u *UI) itemDeleteDialog(p *pal) {
 			yes = i18n.T("删除规则", "Delete rule")
 			del = func() { u.setRule(d.rule, true) }
 		}
-		ui.Column().Style(style.Gap(12), style.Width(dialogW(400))).Children(func() {
-			ui.Text(title).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.MaxLines(2))
+		dialogBox(panel, p, 400, func() {
+			dialogTitle(p, title)
 			if d.svc == "" {
 				// All of it, wrapped: two rules can begin alike.
-				ui.Text(d.text).Style(style.Font(actMono), style.FontSize(12.5), style.TextColor(p.ink))
+				ui.Text(d.text).Style(style.Font(actMono), style.FontSize(textBody), style.TextColor(p.ink))
 			}
-			ui.Text(body).Style(style.FontSize(12.5), style.LineHeight(1.45), style.TextColor(p.ink2))
-			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
-				ui.Spacer()
+			dialogText(p, body)
+			dialogFoot(func() {
 				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("item-cancel").OnClick(func() { st.itemOpen.Set(false) })
 				button(p, yes, ctlDangerArmed, ctlM).Key("item-yes").OnClick(func() {
 					st.itemOpen.Set(false)

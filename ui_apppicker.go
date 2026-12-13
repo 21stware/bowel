@@ -116,8 +116,8 @@ func (u *UI) appNoteView(p *pal, app string) {
 	if note == "" {
 		return
 	}
-	ui.Row().Key("app-note").Style(s.Gap(10), s.Align(s.Center), s.Padding(7, 10), s.Radius(p.r(8)), s.Background(p.hair2)).Children(func() {
-		ui.Text(note).Style(s.FontSize(12), s.TextColor(p.ink), s.Grow(1), s.Basis(0), s.MinWidth(0))
+	ui.Row().Key("app-note").Style(s.Gap(10), s.Align(s.Center), s.Padding(7, 10), s.Radius(p.r(radiusBox)), s.Background(p.hair2)).Children(func() {
+		ui.Text(note).Style(s.FontSize(textMeta), s.TextColor(p.ink), s.Grow(1), s.Basis(0), s.MinWidth(0))
 		if routes.UsesWebKit(app) {
 			btn(p, i18n.T("改用 WebKit 网络进程", "Use the WebKit process")).Key("use-webkit").OnClick(func() { u.useWebKit(app) })
 		}
