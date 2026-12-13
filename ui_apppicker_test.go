@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"image"
 	"image/color"
+	"image/png"
 	"runtime"
 	"slices"
 	"strings"
@@ -275,5 +277,49 @@ func TestPhoneAppSearch(t *testing.T) {
 	got := u.shownSettings().Rules
 	if len(got) != 1 || got[0].Mihomo() != "PROCESS-NAME,org.example.web" {
 		t.Fatalf("saved rules: %+v", got)
+	}
+}
+
+// TestAndroidAppIcons: an app on Android's launcher has its package's icon
+// in the picker, read once; one only known by its connections, or whose
+// icon can't be read, keeps its initial (#551).
+func TestAndroidAppIcons(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 54, 54))
+	for i := range img.Pix {
+		img.Pix[i] = 0xc0
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img); err != nil {
+		t.Fatal(err)
+	}
+	var asked []string
+	old := androidAppIcon
+	t.Cleanup(func() { androidAppIcon = old })
+	androidAppIcon = func(pkg string, px int) []byte {
+		asked = append(asked, pkg)
+		if pkg == "com.example.broken" {
+			return nil
+		}
+		return buf.Bytes()
+	}
+	apps := []appChoice{
+		{Name: "com.android.vending", Label: "Play Store"},
+		{Name: "com.example.broken", Label: "Broken"},
+		{Name: "com.example.service", Conns: 2},
+	}
+	tried := map[string]bool{}
+	icons := appIcons(apps, tried)
+	if len(icons) != 1 || icons["com.android.vending"] == nil {
+		t.Fatalf("icons of %v", icons)
+	}
+	if again := appIcons(apps, tried); len(again) != 0 || !slices.Equal(asked, []string{"com.android.vending", "com.example.broken"}) {
+		t.Errorf("read %q, then %v", asked, again)
+	}
+
+	withAppRules(t, true)
+	u := routesFixture(t)
+	u.appsListed(apps, tried, icons)
+	if pk := &u.routes.picker; pk.icons[apps[0].iconKey()] == nil || pk.icons[apps[1].iconKey()] != nil || pk.icons[apps[2].iconKey()] != nil {
+		t.Errorf("picker has %v", pk.icons)
 	}
 }

@@ -2,6 +2,7 @@ package main
 
 import (
 	"cmp"
+	"image"
 	"os"
 	"path"
 	"path/filepath"
@@ -39,6 +40,28 @@ func (a *App) runningApps() []appChoice {
 
 // androidApps lists launcher apps for both app rules and VPN exclusions.
 var androidApps func() []droidvpn.App
+
+// androidAppIcon is the icon of an Android package, a PNG of px by px
+// pixels, nil where there are no Android apps.
+var androidAppIcon func(pkg string, px int) []byte
+
+// iconKey is what a's icon is kept by: its bundle's folder on macOS, its
+// package on Android for an app on the launcher; "" when it has none.
+func (a appChoice) iconKey() string {
+	if a.Bundle == "" && a.Label != "" && androidAppIcon != nil {
+		return a.Name
+	}
+	return a.Bundle
+}
+
+// icon reads a's icon, nil when it has none that can be read.
+func (a appChoice) icon() image.Image {
+	if a.Bundle == "" && androidAppIcon != nil {
+		const px = 54 // 18 dp on a phone's screen of density 3
+		return iconImage(androidAppIcon(a.Name, px), px)
+	}
+	return iconImage(bundleIcon(a.Bundle, 36), 36)
+}
 
 // appChoices are the applications of the running programs and of the
 // connections' (their paths, or names), each once: those with connections

@@ -23,7 +23,7 @@ type appPicker struct {
 	at    time.Time // when apps was listed; zero: never
 	busy  bool      // a listing is under way
 	icons map[string]*ui.Bitmap
-	tried map[string]bool // bundles whose icon was looked for
+	tried map[string]bool // the iconKeys whose icon was looked for
 }
 
 // none says the list came back empty: no process list here and no
@@ -35,7 +35,8 @@ const appsEvery = 5 * time.Second
 
 // loadApps lists the applications again, off the window's thread, when the
 // list is older than appsEvery and none is under way. Icons are read once
-// a bundle.
+// an app. The first list shows before its icons are read: a phone has
+// hundreds of apps.
 func (u *UI) loadApps() {
 	pk := &u.routes.picker
 	if u.app == nil || u.win == nil || pk.busy || !pk.at.IsZero() && time.Since(pk.at) < appsEvery {
@@ -48,18 +49,32 @@ func (u *UI) loadApps() {
 	}
 	go func() {
 		apps := u.app.runningApps()
-		icons := map[string]image.Image{}
-		for _, a := range apps {
-			if a.Bundle == "" || tried[a.Bundle] {
-				continue
-			}
-			tried[a.Bundle] = true
-			if img := iconImage(bundleIcon(a.Bundle, 36), 36); img != nil {
-				icons[a.Bundle] = img
-			}
+		if len(tried) == 0 {
+			u.win.Update(func() {
+				pk.apps, pk.at = apps, time.Now()
+				u.routes.appsListed.Set(u.routes.appsListed.Peek() + 1)
+			})
 		}
+		icons := appIcons(apps, tried)
 		u.win.Update(func() { u.appsListed(apps, tried, icons) })
 	}()
+}
+
+// appIcons reads the icons of those of apps whose key is not in tried yet,
+// by their iconKey, and puts the keys there.
+func appIcons(apps []appChoice, tried map[string]bool) map[string]image.Image {
+	icons := map[string]image.Image{}
+	for _, a := range apps {
+		k := a.iconKey()
+		if k == "" || tried[k] {
+			continue
+		}
+		tried[k] = true
+		if img := a.icon(); img != nil {
+			icons[k] = img
+		}
+	}
+	return icons
 }
 
 // appsListed takes a listing loadApps asked for. Main thread.
