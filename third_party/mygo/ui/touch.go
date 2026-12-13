@@ -550,7 +550,9 @@ func (f *fingers) pointer(ev *platform.SurfaceEvent) bool {
 				// The content moves slower than the finger, on the band.
 				f.startBounce(was.target, vx*o.bandSlope(0, f.e, was.target), vy*o.bandSlope(1, f.e, was.target))
 			}
-		} else if vx, vy, ok := flingSpeed(vx, vy); ok && !e.reduceMotion {
+		} else if vx, vy, ok := flingSpeed(vx, vy); ok {
+			// Reduce motion keeps the fling: momentum the user threw is
+			// no decoration, as UIKit's and Android's lists fling on.
 			if cupertino() {
 				k := f.flickBoost(&was, vx, vy)
 				vx, vy = vx*k, vy*k
