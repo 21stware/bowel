@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"maps"
@@ -124,7 +125,7 @@ func (a *App) adoptSelections() {
 	}
 	var px map[string]mihomo.Proxy
 	err := a.coreCall(3*time.Second, func(ctx context.Context, c *mihomo.Client) (err error) {
-		px, err = c.Proxies(ctx)
+		px, err = a.core.Groups(ctx)
 		return err
 	})
 	if err != nil {
@@ -152,7 +153,10 @@ func (a *App) followPolicies() error {
 	}
 	all := a.routes()
 	return a.coreCall(5*time.Second, func(ctx context.Context, c *mihomo.Client) error {
-		px, err := c.Proxies(ctx)
+		px, err := a.core.Groups(ctx)
+		if errors.Is(err, core.ErrLoading) {
+			return nil // OnLoaded follows them
+		}
 		if err != nil {
 			return err
 		}

@@ -302,6 +302,8 @@ func newApp() (*App, error) {
 	a.revive = &reviver{state: func() core.State { return cm.Status().State }, quitting: a.isQuitting, apply: a.applyConfig, sleep: time.Sleep}
 	cm.OnStatus = func(s core.Status) { a.onCoreStatus(s) }
 	cm.OnListenError = func() { a.emit() }
+	cm.ProbeTurn = a.loc.Hold
+	cm.OnLoaded = func() { go a.coreLoaded() }
 	cm.OnLog = a.mon.Feed // the log of a core Spawn started: see onCoreStatus
 	a.mon.OnTick(a.onTick)
 	return a, nil
@@ -781,19 +783,30 @@ func (a *App) refresh() {
 	}
 	if c, err := a.core.Client(); err == nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-		px, err := c.Proxies(ctx)
+		px, err := a.core.Groups(ctx)
+		// While the core loads a config its groups wait (Groups), and its
+		// providers say what has not come down yet.
+		loading := errors.Is(err, core.ErrLoading)
+		if loading {
+			err = nil
+		}
 		// /proxies has the groups only. The nodes, and so their tests, are
 		// in the providers' lists: read them when the names change or some
 		// seconds on, since a big subscription makes a long answer.
 		sig := nodeSig(px)
 		a.mu.Lock()
-		nodes, known, stale := a.provNodes, a.nodeProxies, sig != a.nodesSig || time.Since(a.nodesAt) > nodesEvery
+		nodes, known, stale := a.provNodes, a.nodeProxies, loading || sig != a.nodesSig || time.Since(a.nodesAt) > nodesEvery
 		homes := a.nodeHome
 		waiting := a.impWaiting
 		a.mu.Unlock()
 		if err == nil && stale {
 			var pp map[string]mihomo.ProxyProvider
-			if pp, err = c.ProxyProviders(ctx); err == nil {
+			if loading {
+				pp, err = sourceProviders(ctx, c, a.importedNow())
+			} else {
+				pp, err = a.core.Providers(ctx)
+			}
+			if err == nil {
 				nodes, known, homes = map[string][]string{}, map[string]mihomo.Proxy{}, map[string]string{}
 				im := a.importedNow()
 				waiting = importedWaiting{}
@@ -824,11 +837,18 @@ func (a *App) refresh() {
 						homes[n.Name] = name
 					}
 				}
-				a.carry.Fill(known)
+				if !loading {
+					a.carry.Fill(known)
+				}
 			}
 		}
 		cancel()
-		if err == nil {
+		if err == nil && loading {
+			a.mu.Lock()
+			slices.Sort(waiting.subs)
+			a.impWaiting = waiting
+			a.mu.Unlock()
+		} else if err == nil {
 			addNodes(px, known)
 			a.refused.Note(px)
 			a.mu.Lock()
@@ -850,6 +870,25 @@ func (a *App) refresh() {
 		a.listFileNodes()
 	}
 	a.emit()
+}
+
+// sourceProviders are the subscriptions of the config in use, im, each read
+// by its name: the core's list of all its providers has the one it makes
+// for GLOBAL, whose groups would pick their node as they are read, and
+// while it loads a config that must wait (core.Manager.Groups).
+func sourceProviders(ctx context.Context, c *mihomo.Client, im *core.Imported) (map[string]mihomo.ProxyProvider, error) {
+	pp := map[string]mihomo.ProxyProvider{}
+	if im == nil {
+		return pp, nil
+	}
+	for _, name := range im.ProviderNames() {
+		p, err := c.ProxyProvider(ctx, name)
+		if err != nil {
+			return nil, err
+		}
+		pp[name] = p
+	}
+	return pp, nil
 }
 
 // listFileNodes lists the nodes as the enabled providers' files have them,
@@ -1140,6 +1179,14 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: a.probePort, Controller: a.core.ControllerFields(), Finish: coreFinish,
 		Options: tunOptions(s, tun), Dev: dev, IPv6Usable: a.devEnv().IPv6.Usable, Imported: im, Devices: a.deviceRoutes(s),
 	})
+}
+
+// coreLoaded does what an apply left for a core that was still loading its
+// config, which reading the groups would have spoilt (core.Manager.Groups).
+func (a *App) coreLoaded() {
+	a.adoptSelections()
+	logPolicyErr(a.followPolicies())
+	a.refresh()
 }
 
 // pointGlobal makes global mode use the default route.

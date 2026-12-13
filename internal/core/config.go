@@ -35,6 +35,9 @@ const NodeSep = "​‹"
 // ProbeGroup is the selector the location probe points at a node.
 const ProbeGroup = "MOHO-PROBE"
 
+// ProbeListener is the listener that leaves by ProbeGroup.
+const ProbeListener = "moho-probe"
+
 // ProviderRef is an enabled provider and its file.
 type ProviderRef struct {
 	ID   string
@@ -450,7 +453,7 @@ func BuildConfig(in Input) ([]byte, error) {
 	cfg["proxy-groups"] = groups
 	cfg["rules"] = rules
 	listeners := []any{map[string]any{
-		"name": "moho-probe", "type": "mixed", "listen": "127.0.0.1", "port": in.ProbePort, "proxy": ProbeGroup,
+		"name": ProbeListener, "type": "mixed", "listen": "127.0.0.1", "port": in.ProbePort, "proxy": ProbeGroup,
 	}}
 	// A provider's own routing has none of the route groups: there a port
 	// names one of the config's own groups. One that names nothing that is
