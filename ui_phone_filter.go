@@ -6,7 +6,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -63,7 +62,7 @@ func phoneFilterSheet(p *pal, open *ui.Signal[bool], spec func() phoneFilterSpec
 			}
 			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 				ui.Row().Style(style.Align(style.Center), style.MinHeight(40), style.Padding(0, phoneX, 6, phoneX), style.NoShrink(true)).Children(func() {
-					p.word(sp.Title).Style(style.FontSize(17), style.FontWeight(650), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0), style.NoWrap(true), style.Ellipsis("…"))
+					p.word(sp.Title).Style(style.FontSize(phoneTextHead), style.FontWeight(600), style.TextColor(p.ink), style.Grow(1), style.MinWidth(0), style.NoWrap(true), style.Ellipsis("…"))
 				})
 				ui.ScrollView().Key("pf-body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 					ui.Column().Key("pf-measure").Style(style.NoShrink(true), style.Padding(0, 0, phoneFilterBodyPad, 0)).Children(func() {
@@ -268,15 +267,15 @@ func phoneFilterSection(p *pal, st *phoneFilterState, d phoneFilterDim, rule boo
 				}
 			}).
 			Children(func() {
-				p.word(d.Title).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.NoShrink(true))
-				p.wordOf(summary).Style(style.FontSize(14), style.FontWeight(400), style.TextColor(p.faint), style.NoWrap(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0), style.TextAlign(style.End),
+				p.word(d.Title).Style(style.FontSize(phoneTextBody), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true), style.NoShrink(true))
+				p.wordOf(summary).Style(style.FontSize(phoneTextNote), style.FontWeight(400), style.TextColor(p.faint), style.NoWrap(true), style.Ellipsis("…"), style.Grow(1), style.MinWidth(0), style.TextAlign(style.End),
 					style.When(chosen, style.FontWeight(600), style.TextColor(p.ink2)))
 				chevron(p.mute, open)
 			})
 		ui.Show(open, func() {
 			ui.Column().Key("body").Style(style.Padding(0, 0, 10, 0), style.Overflow(style.Clip),
 				style.Enter(style.Collapse(true), style.Opacity(0)),
-				ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut}, Height: true, Opacity: true})).
+				ui.Animate(&ui.Transition{Animation: motionShort, Height: true, Opacity: true})).
 				Children(func() { phoneFilterBody(p, st, d, pk) })
 		})
 	})
@@ -291,10 +290,10 @@ func phoneFilterBody(p *pal, st *phoneFilterState, d phoneFilterDim, pk func() p
 	search := len(d.Opts) > phoneFilterSearchAt
 	if search {
 		ui.Row().Style(style.Padding(2, phoneX, 6, phoneX)).Children(func() {
-			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.MinHeight(40), style.Padding(0, 12), style.Radius(p.r(10)), style.Background(p.paper2), style.Grow(1)).Children(func() {
+			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.MinHeight(40), style.Padding(0, 12), style.Radius(p.r(radiusCard)), style.Background(p.paper2), style.Grow(1)).Children(func() {
 				ui.Icon(actSearchIcon).Style(style.Width(17), style.Height(17), style.NoShrink(true), style.TextColor(p.mute)).AccessHidden(true)
 				ui.TextInput(st.q).
-					Placeholder(fmt.Sprintf(i18n.T("在 %d 个里找", "Find among %d"), len(d.Opts))).Key("q").Style(style.Grow(1), style.FontSize(15), style.TextColor(p.ink)).
+					Placeholder(fmt.Sprintf(i18n.T("在 %d 个里找", "Find among %d"), len(d.Opts))).Key("q").Style(style.Grow(1), style.FontSize(phoneTextBody), style.TextColor(p.ink)).
 					Label(i18n.T("搜索", "Search") + " " + d.Title)
 			})
 		})
@@ -315,7 +314,7 @@ func phoneFilterBody(p *pal, st *phoneFilterState, d phoneFilterDim, pk func() p
 		return kept
 	}
 	ui.Show(func() bool { return len(shown()) == 0 }, func() {
-		ui.Text(i18n.T("没有可选的", "Nothing to choose")).Style(style.FontSize(14), style.TextColor(p.faint), style.Padding(8, phoneX))
+		ui.Text(i18n.T("没有可选的", "Nothing to choose")).Style(style.FontSize(phoneTextNote), style.TextColor(p.faint), style.Padding(8, phoneX))
 	})
 	ui.For(shown, func(o phoneFilterOpt) string { return o.ID }, func(o phoneFilterOpt) {
 		phoneFilterRow(p, st, d, o)
@@ -327,7 +326,7 @@ func phoneFilterBody(p *pal, st *phoneFilterState, d phoneFilterDim, pk func() p
 					Label(i18n.T("清除", "Clear") + " " + d.Title).
 					OnClick(func() { st.setPick(d.ID, func(phoneFilterPick) phoneFilterPick { return phoneFilterPick{} }) }).
 					Children(func() {
-						p.word(i18n.T("清除这一项", "Clear this")).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.mute), style.Underline(true))
+						p.word(i18n.T("清除这一项", "Clear this")).Style(style.FontSize(phoneTextNote), style.FontWeight(600), style.TextColor(p.mute), style.Underline(true))
 					})
 			})
 		})
@@ -395,7 +394,7 @@ func phoneFilterMode(p *pal, st *phoneFilterState, d phoneFilterDim) {
 				})
 				repaintOn(b, on)
 				b.Children(func() {
-					p.word(word).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.mute), style.NoWrap(true), style.When(on, style.TextColor(p.ink)))
+					p.word(word).Style(style.FontSize(phoneTextMeta), style.FontWeight(600), style.TextColor(p.mute), style.NoWrap(true), style.When(on, style.TextColor(p.ink)))
 				})
 			}
 		})
@@ -434,10 +433,10 @@ func phoneFilterRow(p *pal, st *phoneFilterState, d phoneFilterDim, o phoneFilte
 		}).
 		Children(func() {
 			phoneFilterMark(p, on, d.Single, mark)
-			p.lab(ui.Text(o.Label)).Style(style.FontSize(15), style.FontWeight(400), style.TextColor(p.ink2), style.Grow(1), style.MinWidth(0), style.NoWrap(true), style.Ellipsis("…"),
+			p.lab(ui.Text(o.Label)).Style(style.FontSize(phoneTextBody), style.FontWeight(400), style.TextColor(p.ink2), style.Grow(1), style.MinWidth(0), style.NoWrap(true), style.Ellipsis("…"),
 				style.When(on, style.FontWeight(600), style.TextColor(p.ink)))
 			if o.Count >= 0 {
-				ui.Text(strconv.Itoa(o.Count)).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoShrink(true))
+				ui.Text(strconv.Itoa(o.Count)).Style(style.FontSize(phoneTextMeta), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoShrink(true))
 			}
 		})
 }
@@ -451,16 +450,16 @@ func phoneFilterMark(p *pal, on func() bool, radio bool, col func() style.Color)
 		}
 		return p.hair
 	}
-	tr := ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut}, Colors: true})
+	tr := colorsFade()
 	if radio {
-		ui.Box().Style(style.Width(22), style.Height(22), style.Radius(11), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(edge), tr).AccessHidden(true).Children(func() {
+		ui.Box().Style(style.Width(22), style.Height(22), style.Radius(radiusPill), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(edge), tr).AccessHidden(true).Children(func() {
 			ui.Show(on, func() {
-				ui.Box().Style(style.Width(11), style.Height(11), style.Radius(5.5), style.Background(col))
+				ui.Box().Style(style.Width(11), style.Height(11), style.Radius(radiusPill), style.Background(col))
 			})
 		})
 		return
 	}
-	ui.Box().Style(style.Width(22), style.Height(22), style.Radius(p.r(6)), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(edge), tr,
+	ui.Box().Style(style.Width(22), style.Height(22), style.Radius(p.r(radiusInner)), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center), style.BorderWidth(1.6), style.BorderColor(edge), tr,
 		style.Background(func() style.Color {
 			if on() {
 				return col()
@@ -468,7 +467,7 @@ func phoneFilterMark(p *pal, on func() bool, radio bool, col func() style.Color)
 			return style.Transparent
 		})).AccessHidden(true).Children(func() {
 		ui.Show(on, func() {
-			ui.Text("✓").Style(style.FontSize(14), style.FontWeight(800), style.TextColor(p.paper))
+			ui.Text("✓").Style(style.FontSize(phoneTextNote), style.FontWeight(600), style.TextColor(p.paper))
 		})
 	})
 }
@@ -487,7 +486,7 @@ func phoneFilterFoot(p *pal, open *ui.Signal[bool], st *phoneFilterState, n func
 		return false
 	}
 	ui.Row().Key("pf-foot").Style(style.Gap(10), style.Padding(10, phoneX, 6, phoneX), style.BorderColor(p.hair2), style.NoShrink(true), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-		ui.ButtonBase().Key("pf-reset").Style(style.Grow(1), style.Basis(0), style.Height(48), style.Radius(p.r(12)), style.Background(p.paper2), style.Align(style.Center), style.Justify(style.Center),
+		ui.ButtonBase().Key("pf-reset").Style(style.Grow(1), style.Basis(0), style.Height(48), style.Radius(p.r(radiusPanel)), style.Background(p.paper2), style.Align(style.Center), style.Justify(style.Center),
 			style.When(func() bool { return !chosen() }, style.Opacity(.5))).
 			Label(i18n.T("重置", "Reset")).Disabled(func() bool { return !chosen() }).
 			OnClick(func() {
@@ -495,7 +494,7 @@ func phoneFilterFoot(p *pal, open *ui.Signal[bool], st *phoneFilterState, n func
 				st.q.Set("")
 			}).
 			Children(func() {
-				p.word(i18n.T("重置", "Reset")).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+				p.word(i18n.T("重置", "Reset")).Style(style.FontSize(phoneTextBody), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 			})
 		word := func() string {
 			if k := n(); k >= 0 {
@@ -503,7 +502,7 @@ func phoneFilterFoot(p *pal, open *ui.Signal[bool], st *phoneFilterState, n func
 			}
 			return i18n.T("确定", "Apply")
 		}
-		ui.ButtonBase().Key("pf-done").Style(style.Grow(2), style.Basis(0), style.Height(48), style.Radius(p.r(12)), style.Background(p.accent), style.Align(style.Center), style.Justify(style.Center),
+		ui.ButtonBase().Key("pf-done").Style(style.Grow(2), style.Basis(0), style.Height(48), style.Radius(p.r(radiusPanel)), style.Background(p.accent), style.Align(style.Center), style.Justify(style.Center),
 			style.Pressed(style.Opacity(.85))).
 			Label(i18n.T("确定", "Apply")).OnClick(func() {
 			if sp.Apply != nil {
@@ -512,7 +511,7 @@ func phoneFilterFoot(p *pal, open *ui.Signal[bool], st *phoneFilterState, n func
 			open.Set(false)
 		}).
 			Children(func() {
-				p.wordOf(word).Style(style.FontSize(15), style.FontWeight(650), style.FontFeatures("tnum"), style.TextColor(p.onAccent), style.NoWrap(true))
+				p.wordOf(word).Style(style.FontSize(phoneTextBody), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.onAccent), style.NoWrap(true))
 			})
 	})
 }

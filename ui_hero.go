@@ -37,7 +37,9 @@ type heroUI struct {
 	// values were last set (they follow it at once); how wide the legend
 	// is laid out (the places fit left of it); the values eased as it
 	// paints.
-	mapView  *ui.Signal[mapView]
+	mapView *ui.Signal[mapView]
+	// mapFocus is the place whose card is pointed at (mapEnd), or mapNoFocus.
+	mapFocus *ui.Signal[string]
 	mapPress *mapPress
 	mapMoved bool
 	legendW  *ui.Signal[float32]
@@ -53,11 +55,11 @@ type heroUI struct {
 
 func newHeroUI() heroUI {
 	return heroUI{
-		srcList:  ui.NewSignal(false),
-		srcOpen:  ui.NewSignal(""),
-		goSec:    ui.NewSignal(""),
-		ana:      newAnaState(),
-		mapView:  ui.NewSignal(mapView{}),
+		srcList: ui.NewSignal(false),
+		srcOpen: ui.NewSignal(""),
+		goSec:   ui.NewSignal(""),
+		ana:     newAnaState(),
+		mapView: ui.NewSignal(mapView{}), mapFocus: ui.NewSignal(mapNoFocus),
 		legendW:  ui.NewSignal[float32](0),
 		barExitW: ui.NewSignal[float32](0),
 	}
@@ -167,12 +169,12 @@ func (u *UI) heroHeadline(rid string, phone bool) (text string, ex NodeView, ok 
 // where the hero's group goes, which a press there changes.
 func (u *UI) heroStateLine(p *pal) ui.Element {
 	say := func(text string, col style.Color) {
-		ui.Text(text).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(col), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
+		ui.Text(text).Style(style.FontSize(textMeta), style.FontWeight(500), style.TextColor(col), style.SingleLine(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
 	}
 	// lead is a word that keeps whole: narrow, the words after it give way
 	// first, never "正…".
 	lead := func(text string, col style.Color) {
-		ui.Text(text).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(col), style.NoWrap(true), style.NoShrink(true))
+		ui.Text(text).Style(style.FontSize(textMeta), style.FontWeight(500), style.TextColor(col), style.NoWrap(true), style.NoShrink(true))
 	}
 	type look struct {
 		busy, hijacked, on bool
@@ -186,9 +188,9 @@ func (u *UI) heroStateLine(p *pal) ui.Element {
 		}, func(l look) {
 			switch {
 			case l.busy && !l.on: // the settings say where it goes
-				shimmer(ui.Text(i18n.T("正在关闭…", "Turning off…")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
+				shimmer(ui.Text(i18n.T("正在关闭…", "Turning off…")).Style(style.FontSize(textMeta), style.FontWeight(500), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
 			case l.busy:
-				shimmer(ui.Text(i18n.T("正在接管…", "Taking over…")).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
+				shimmer(ui.Text(i18n.T("正在接管…", "Taking over…")).Style(style.FontSize(textMeta), style.FontWeight(500), style.TextColor(p.ink2), style.NoWrap(true)), true, p)
 			case l.hijacked:
 				say(i18n.T("系统代理被改了", "The system proxy was changed"), p.signal)
 			case !l.on:
@@ -254,15 +256,15 @@ func (u *UI) heroGroupMenu(p *pal) {
 			case "direct":
 				name = i18n.T("直连模式", "Direct mode")
 			}
-			ui.Text(name).Style(style.FontSize(12), style.FontWeight(650), style.TextColor(p.ink), style.NoWrap(true))
+			ui.Text(name).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 			return
 		}
 		say := i18n.T("换一个路由组显示", "Show another route group")
 		lit := style.Background(p.ink.Alpha(.06))
-		b := ui.ButtonBase().Key("hero-route").Style(style.Direction(style.Horizontal), style.Gap(4), style.Align(style.Center), style.Padding(1, 6), style.Margin(-1, -2), style.Radius(p.r(5)), style.Hover(lit), style.Pressed(lit)).
+		b := ui.ButtonBase().Key("hero-route").Style(style.Direction(style.Horizontal), style.Gap(4), style.Align(style.Center), style.Padding(1, 6), style.Margin(-1, -2), style.Radius(p.r(radiusTag)), style.Pressed(lit)).
 			Label(say).Tooltip(say)
 		b.Children(func() {
-			ui.Text(l.name).Style(style.FontSize(12), style.FontWeight(650), style.TextColor(p.ink), style.NoWrap(true))
+			ui.Text(l.name).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 			chevron(p.ink2, false)
 		})
 		b.Menu(func(m *ui.Menu) {
@@ -283,7 +285,7 @@ func (u *UI) heroGroupMenu(p *pal) {
 // ink on the skin's block, shimmering while it switches.
 func heroExitText(p *pal, now *ui.Memo[heroNow], size float32, switching, block bool) ui.Element {
 	headline := func() string { return now.Get().headline }
-	t := disp(ui.Text(headline), p).Style(style.FontSize(size), style.FontWeight(700), style.LetterSpacing(-.8*size/heroBig), style.TextColor(func() style.Color {
+	t := disp(ui.Text(headline), p).Style(style.FontSize(size), style.FontWeight(600), style.LetterSpacing(-.8*size/heroBig), style.TextColor(func() style.Color {
 		n := now.Get()
 		switch {
 		case n.bad:
@@ -390,26 +392,26 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 		return 0
 	}), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 		line := func(text string, col style.Color) {
-			ui.Text(text).Style(style.FontSize(12.5), style.TextColor(col), style.MaxLines(2), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+			ui.Text(text).Style(style.FontSize(textBody), style.TextColor(col), style.MaxLines(2), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 		}
 		ui.DynamicOn(now.Get, func(n heroNow) {
 			switch {
 			case n.switching:
-				shimmer(ui.Text(i18n.T("正在切换并测速…", "Switching and testing…")).Style(style.FontSize(12.5), style.TextColor(p.ink2)), true, p)
+				shimmer(ui.Text(i18n.T("正在切换并测速…", "Switching and testing…")).Style(style.FontSize(textBody), style.TextColor(p.ink2)), true, p)
 			case n.bad:
 				line(i18n.T("网页流量没有经过 Bowel", "Web traffic isn't going through Bowel"), p.ink2)
 			case !n.on:
 			case n.ok:
 				ex := u.heroEx(n)
-				ui.Text(n.place).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
+				ui.Text(n.place).Style(style.FontSize(textBody), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
 				locTag(p, n.src)
 				lead := "· "
 				if n.typ != "" {
 					lead += n.typ + " · "
 				}
 				ui.RichText(func() {
-					ui.Text(lead+i18n.T("来自 ", "From ")).Style(style.FontSize(12.5), style.TextColor(p.ink2))
-					ui.Text(n.provider).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
+					ui.Text(lead+i18n.T("来自 ", "From ")).Style(style.FontSize(textBody), style.TextColor(p.ink2))
+					ui.Text(n.provider).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
 				}).
 					Style(style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(n.provider)
 				ui.Spacer()
@@ -420,15 +422,15 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 				// The delay big enough to read at a glance: it is what says
 				// whether the exit is any good.
 				if !n.tested {
-					ui.Text(i18n.T("还没测速", "Not tested yet")).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+					ui.Text(i18n.T("还没测速", "Not tested yet")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 				} else if n.timedOut {
 					failTag(p, fmtDelay(ex), 13)
 				} else {
 					dv, unit, _ := strings.Cut(fmtDelay(ex), " ")
 					col := delayColor(p, ex.Delay, ex.Tested)
 					ui.Row().Style(style.Gap(2), style.Align(style.Baseline), style.NoShrink(true)).Children(func() {
-						disp(ui.Text(dv), p).Style(style.FontSize(22), style.FontWeight(650), style.FontFeatures("tnum"), style.TextColor(col), style.NoWrap(true))
-						ui.Text(unit).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(col), style.NoWrap(true))
+						disp(ui.Text(dv), p).Style(style.FontSize(textTitle), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(col), style.NoWrap(true))
+						ui.Text(unit).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(col), style.NoWrap(true))
 					})
 				}
 			case n.rid != routes.Default && n.direct && n.mode != "direct":
@@ -442,7 +444,7 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 			default:
 				line(i18n.T("添加提供商后，这里显示正在用的节点", "Once you add a provider, the node in use shows here"), p.ink2)
 				ui.ButtonBase().Key("add-provider").Style(style.NoShrink(true)).OnClick(func() { u.page.Set("providers") }).Children(func() {
-					ui.Text(i18n.T("添加提供商 →", "Add provider →")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink), style.Underline(true), style.NoWrap(true))
+					ui.Text(i18n.T("添加提供商 →", "Add provider →")).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.Underline(true), style.NoWrap(true))
 				})
 			}
 		})
@@ -452,7 +454,7 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 	// holds.
 	ui.Show(func() bool { return now.Get().net != "" }, func() {
 		net := func() string { return now.Get().net }
-		ui.Text(func() string { return i18n.T("出口 IP ", "Exit IP ") + net() }).Style(style.FontSize(12), style.FontFeatures("tnum"), style.TextColor(p.mute), style.Margin(4, 0, 0, 0), style.MaxLines(1), style.Ellipsis("…")).Tooltip(net)
+		ui.Text(func() string { return i18n.T("出口 IP ", "Exit IP ") + net() }).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(p.mute), style.Margin(4, 0, 0, 0), style.MaxLines(1), style.Ellipsis("…")).Tooltip(net)
 	})
 	ui.Row().Key("hero-share").Style(style.Gap(12), style.Margin(8, 0, 0, 0), style.Align(style.Center)).Children(func() {
 		// Which group the hero shows is chosen here, where the board has
@@ -461,7 +463,7 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 			if expanded { // the board has it beside the state
 				u.heroGroupMenu(p)
 			}
-			ui.Text(func() string { return heroShareWord(now.Get()) }).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.Shrink(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
+			ui.Text(func() string { return heroShareWord(now.Get()) }).Style(style.FontSize(textBody), style.TextColor(p.ink2), style.Shrink(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
 		})
 		type links struct {
 			rid  string
@@ -482,7 +484,7 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 			switch l.kind {
 			case 1:
 				ui.ButtonBase().Key("use-node").Style(style.NoShrink(true)).OnClick(func() { u.setExitDirect(l.rid, false) }).Children(func() {
-					ui.Text(i18n.T("改为走节点", "Use a node")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink), style.Underline(true), style.NoWrap(true))
+					ui.Text(i18n.T("改为走节点", "Use a node")).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.Underline(true), style.NoWrap(true))
 				})
 			case 2:
 				u.heroNodeButtons(p, l.rid)
@@ -512,8 +514,8 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 		ui.Row().Key("hero-lock").Style(style.Gap(6), style.Margin(6, 0, 0, 0), style.Align(style.Center)).Children(func() {
 			ui.Icon(lockIcon).Style(style.Width(11), style.Height(11), style.NoShrink(true), style.TextColor(p.ink2))
 			ui.RichText(func() {
-				ui.Text(i18n.T("出口锁定", "Exit lock")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink))
-				ui.Text(" · "+l.names+i18n.T("：", ": ")+say).Style(style.FontSize(12), style.TextColor(p.ink2))
+				ui.Text(i18n.T("出口锁定", "Exit lock")).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink))
+				ui.Text(" · "+l.names+i18n.T("：", ": ")+say).Style(style.FontSize(textMeta), style.TextColor(p.ink2))
 			}).
 				Style(style.MaxLines(2), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 		})
@@ -625,8 +627,7 @@ func (u *UI) modeWords(p *pal, room float32) {
 	ui.Row().Style(style.Wrap(true), style.GapX(18), style.GapY(4), style.Align(style.Baseline)).Children(func() {
 		for _, m := range []string{"rule", "global", "direct"} {
 			on := func() bool { return u.snap.Get().Mode == m }
-			hover := ui.NewSignal(false)
-			b := ui.ButtonBase().Key(m).OnHover(hover.Set).OnClick(func() {
+			b := ui.ButtonBase().Key(m).OnClick(func() {
 				if !ui.Untrack(on) {
 					u.do(func() error { return u.app.setMode(m) })
 				}
@@ -642,11 +643,8 @@ func (u *UI) modeWords(p *pal, room float32) {
 			b.Children(func() {
 				ui.DynamicOn(func() look {
 					l := look{col: p.faint, on: on()}
-					switch {
-					case l.on:
+					if l.on {
 						l.col, l.busy = p.ink, u.pending("mode")
-					case hover.Get():
-						l.col = p.ink2
 					}
 					return l
 				}, func(l look) {
@@ -676,7 +674,7 @@ func (u *UI) heroHint(p *pal, quiet bool) {
 	now := u.heroNowOf(p, ui.Untrack(onPhone))
 	warn := func(key, text string, col style.Color, busy bool, do func()) {
 		ui.ButtonBase().Key(key).Style(style.AlignSelf(style.Start)).OnClick(do).Children(func() {
-			shimmer(ui.Text(text).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(col), style.MaxLines(1), style.Ellipsis("…")).Tooltip(text), busy, p)
+			shimmer(ui.Text(text).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(col), style.MaxLines(1), style.Ellipsis("…")).Tooltip(text), busy, p)
 		})
 	}
 	type look struct {
@@ -694,7 +692,7 @@ func (u *UI) heroHint(p *pal, quiet bool) {
 			warn("retake", text, p.signal, l.retake, func() { u.issueAction("retake") })
 			return
 		case n.sysErr:
-			ui.Text(i18n.T("接管失败 · ", "Takeover failed · ")+n.sysDetail).Style(style.FontSize(11.5), style.FontWeight(600), style.TextColor(p.signal), style.MaxLines(1), style.Ellipsis("…")).Tooltip(n.sysDetail)
+			ui.Text(i18n.T("接管失败 · ", "Takeover failed · ")+n.sysDetail).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.signal), style.MaxLines(1), style.Ellipsis("…")).Tooltip(n.sysDetail)
 			return
 		case !n.nodes && n.mode != "direct":
 			warn("add-provider-hint", i18n.T("添加一个提供商的订阅，节点会出现在分组里 ›", "Add a provider's subscription and its nodes show up in the groups ›"), p.ink, false, func() { u.page.Set("providers") })
@@ -714,7 +712,7 @@ func (u *UI) heroHint(p *pal, quiet bool) {
 		if !n.on || quiet {
 			return // the headline says it, or there is no room
 		}
-		ui.Text(note).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…")).Tooltip(note)
+		ui.Text(note).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…")).Tooltip(note)
 	})
 }
 
@@ -761,9 +759,9 @@ func (u *UI) heroBars(p *pal, hh float32) {
 			label := func() string {
 				return fmt.Sprintf(i18n.T("%s · 最近 90 秒", "%s · last 90 seconds"), u.route(rid()).Name)
 			}
-			ui.Text(label).Style(style.FontSize(11.5), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+			ui.Text(label).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 			ui.Spacer()
-			ui.Text(func() string { return u.routeRate(rid())() }).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.NoWrap(true))
+			ui.Text(func() string { return u.routeRate(rid())() }).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(p.ink2), style.NoWrap(true))
 		})
 		e := ui.Box().Style(style.Grow(1), style.Width(style.Fill))
 		ui.Effect(func() {
@@ -860,14 +858,14 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 	})
 
 	say := func(text string, col style.Color) {
-		ui.Text(text).Style(style.FontSize(13.5), style.TextColor(col))
+		ui.Text(text).Style(style.FontSize(textRow), style.TextColor(col))
 	}
 	ui.Box().Style(style.Margin(top-4, 0, 0, 0)).Children(func() {
 		ui.DynamicOn(now.Get, func(n heroNow) {
 			chosen := n.rid != routes.Default
 			switch {
 			case n.switching:
-				shimmer(ui.Text(i18n.T("正在切换并测速…", "Switching and testing…")).Style(style.FontSize(13.5), style.TextColor(p.ink2)), true, p)
+				shimmer(ui.Text(i18n.T("正在切换并测速…", "Switching and testing…")).Style(style.FontSize(textRow), style.TextColor(p.ink2)), true, p)
 			case n.bad:
 				say(i18n.T("网页流量没有经过 Bowel", "Web traffic isn't going through Bowel"), p.ink2)
 			case !n.on: // the headline says it
@@ -876,23 +874,23 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 				ui.Column().Style(style.Gap(4)).Children(func() {
 					ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 						if cramped && n.tested && n.delay > 0 {
-							ui.Text(fmtDelay(ex)).Style(style.FontSize(13.5), style.FontWeight(650), style.FontFeatures("tnum"), style.TextColor(delayColor(p, ex.Delay, ex.Tested)), style.NoWrap(true), style.NoShrink(true))
-							ui.Text("·").Style(style.FontSize(13.5), style.TextColor(p.ink2))
+							ui.Text(fmtDelay(ex)).Style(style.FontSize(textRow), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(delayColor(p, ex.Delay, ex.Tested)), style.NoWrap(true), style.NoShrink(true))
+							ui.Text("·").Style(style.FontSize(textRow), style.TextColor(p.ink2))
 						}
-						ui.Text(n.place).Style(style.FontSize(13.5), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
+						ui.Text(n.place).Style(style.FontSize(textRow), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
 						locTag(p, n.src)
 						lead := "· "
 						if n.typ != "" && !narrow {
 							lead += n.typ + " · "
 						}
 						ui.RichText(func() {
-							ui.Text(lead+i18n.T("来自 ", "From ")).Style(style.FontSize(13.5), style.TextColor(p.ink2))
-							ui.Text(n.provider).Style(style.FontSize(13.5), style.FontWeight(600), style.TextColor(p.ink))
+							ui.Text(lead+i18n.T("来自 ", "From ")).Style(style.FontSize(textRow), style.TextColor(p.ink2))
+							ui.Text(n.provider).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink))
 						}).
 							Style(style.MaxLines(1), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0)).Tooltip(n.provider)
 					})
 					if n.net != "" && !noNet {
-						ui.Text(i18n.T("出口 IP ", "Exit IP ")+n.net).Style(style.FontSize(12.5), style.FontFeatures("tnum"), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…")).Tooltip(n.net)
+						ui.Text(i18n.T("出口 IP ", "Exit IP ")+n.net).Style(style.FontSize(textBody), style.FontFeatures("tnum"), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…")).Tooltip(n.net)
 					}
 					note := fmt.Sprintf(i18n.T("没命中规则的流量从这里出去，约占 %d%%。", "Traffic no rule matches leaves through here, about %d%%."), n.defShare)
 					if n.mode == "global" {
@@ -907,7 +905,7 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 					if noNote {
 						return
 					}
-					t := ui.Text(note).Style(style.FontSize(13.5), style.TextColor(p.ink2))
+					t := ui.Text(note).Style(style.FontSize(textRow), style.TextColor(p.ink2))
 					if oneNote {
 						t.Style(style.MaxLines(1), style.Ellipsis("…")).Tooltip(note)
 					}
@@ -936,7 +934,7 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 		ex := u.heroEx(n)
 		ui.Row().Style(style.Gap(18), style.Align(style.Baseline)).Children(func() {
 			if !ex.Tested {
-				ui.Text(i18n.T("还没测速", "Not tested yet")).Style(style.FontSize(15), style.FontWeight(500), style.TextColor(p.mute))
+				ui.Text(i18n.T("还没测速", "Not tested yet")).Style(style.FontSize(textRow), style.FontWeight(500), style.TextColor(p.mute))
 				return
 			}
 			ui.Row().Style(style.Align(style.Baseline), style.Gap(3)).Children(func() {
@@ -950,14 +948,14 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 				}
 				disp(ui.Text(d), p).Style(style.FontSize(dsize), style.NoWrap(true), style.FontWeight(600), style.LetterSpacing(-1), style.FontFeatures("tnum"), style.TextColor(delayColor(p, ex.Delay, ex.Tested))).ContentTransition(morphText)
 				if ex.Delay > 0 {
-					ui.Text("ms").Style(style.FontSize(14), style.FontWeight(500), style.TextColor(p.mute))
+					ui.Text("ms").Style(style.FontSize(textRow), style.FontWeight(500), style.TextColor(p.mute))
 				}
 			})
 			if len(ex.History) > 0 && tight {
 				stabilityBars(p, ex.History, 5, 16).Tooltip(fmt.Sprintf(i18n.T("最近 %d 次测速", "Last %d tests"), len(ex.History)))
 			} else if len(ex.History) > 0 {
 				ui.Column().Style(style.Gap(4)).Children(func() {
-					ui.Textf(i18n.T("最近 %d 次测速", "Last %d tests"), len(ex.History)).Style(style.FontSize(10.5), style.LetterSpacing(.6), style.TextColor(p.mute), style.NoWrap(true))
+					ui.Textf(i18n.T("最近 %d 次测速", "Last %d tests"), len(ex.History)).Style(style.FontSize(textLabel), style.LetterSpacing(trackLabel), style.TextColor(p.mute), style.NoWrap(true))
 					stabilityBars(p, ex.History, 5, 20)
 				})
 			}
@@ -993,7 +991,7 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 				}
 				g := button(auto, false)
 				if n.auto && !p.brackets() {
-					g.Style(style.BorderWidth(1.5), style.BorderColor(p.ink))
+					g.Style(chosenBox(p))
 				}
 				picked(g, p, n.auto)
 				g.OnClick(func() {
@@ -1027,13 +1025,13 @@ func (u *UI) heroExpanded(p *pal, w float32) {
 	h := &u.home
 	shut := func() { h.fold() }
 	// A press on the head where nothing answers puts the cell back.
-	head := ui.ButtonBase().Key("hero-head").Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.NoShrink(true), style.Padding(18, 26, 6, 26), style.Cursor(style.CursorDefault)).Role(ui.RoleGroup).OnClick(shut) // its × says how to close, to a screen reader
+	head := ui.ButtonBase().Key("hero-head").Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.NoShrink(true), style.Padding(space4, paneX, space2, paneX), style.Cursor(style.CursorDefault)).Role(ui.RoleGroup).OnClick(shut) // its × says how to close, to a screen reader
 	head.Children(func() {
 		ui.Row().Style(style.Align(style.Start)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 				u.heroHead(p, true, min(w-52-40, 640))
 			})
-			iconBtn(p, "×", 18, i18n.T("收起", "Collapse")).Key("hero-close").Style(style.Margin(-4, -6, 0, 12)).OnClick(shut)
+			foldBtn(p, shut).Key("hero-close").Style(style.Margin(0, -8, 0, 12))
 		})
 		ui.Column().Style(style.Margin(14, 0, 0, 0)).Children(func() {
 			kicker(p, i18n.T("模式", "Mode"))
@@ -1164,7 +1162,7 @@ func (u *UI) heroBar(p *pal, y func() float32, m func() heroMorph, shut func()) 
 			ui.DynamicOn(func() look { n := now.Get(); return look{n.ok, n.flag} }, func(l look) {
 				text := func() {
 					headline := func() string { return now.Get().headline }
-					disp(ui.Text(headline), p).Style(style.FontSize(size), style.FontWeight(700), style.LetterSpacing(-.8*size/heroBig), style.TextColor(func() style.Color {
+					disp(ui.Text(headline), p).Style(style.FontSize(size), style.FontWeight(600), style.LetterSpacing(-.8*size/heroBig), style.TextColor(func() style.Color {
 						n := now.Get()
 						switch {
 						case n.bad:
@@ -1198,7 +1196,7 @@ func (u *UI) heroBar(p *pal, y func() float32, m func() heroMorph, shut func()) 
 			}, func() {
 				exit(heroBarText)
 			})
-			ui.Text(func() string { return modeWord(u.snap.Get().Mode) }).Style(style.FontSize(12), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+			ui.Text(func() string { return modeWord(u.snap.Get().Mode) }).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 			ui.Spacer()
 			u.takeoverSwitch(p, toggle).Key("bar-takeover")
 			iconBtn(p, "×", 18, i18n.T("收起", "Collapse")).Key("bar-close").Style(style.Margin(0, -6, 0, 0)).OnClick(shut)
@@ -1248,8 +1246,7 @@ func (u *UI) modeCards(p *pal) {
 		} {
 			id := m[0]
 			on := func() bool { return u.snap.Get().Mode == id }
-			hover := ui.NewSignal(false)
-			b := ui.ButtonBase().Key(id).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(6), style.Padding(12, 14), style.MinWidth(0), style.Radius(p.r(10)),
+			b := ui.ButtonBase().Key(id).Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(6), style.Padding(12, 14), style.MinWidth(0), style.Radius(p.r(radiusCard)),
 				style.BorderWidth(func() float32 {
 					if on() {
 						return 1.5
@@ -1263,16 +1260,13 @@ func (u *UI) modeCards(p *pal) {
 					return p.hair
 				}),
 				style.Background(func() style.Color {
-					switch {
-					case on():
+					if on() {
 						return p.card
-					case hover.Get():
-						return p.hover
 					}
 					return style.Color{}
 				}),
-				ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 150 * time.Millisecond, Ease: ui.EaseOut}, Colors: true})).
-				Label(m[1]).OnHover(hover.Set)
+				colorsFade()).
+				Label(m[1])
 			if !phone {
 				b.Style(style.Grow(1), style.Shrink(1), style.Basis(0))
 			}
@@ -1291,14 +1285,14 @@ func (u *UI) modeCards(p *pal) {
 						}
 						u.modeIcon(id, 17, col)
 						u.share(modeWordMatch{id}, "mode:"+id, func() ui.Element {
-							return shimmer(disp(ui.Text(m[1]), p).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(p.ink), style.NoWrap(true)), l.busy, p)
+							return shimmer(disp(ui.Text(m[1]), p).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true)), l.busy, p)
 						})
 						if l.on {
-							ui.Text(i18n.T("当前", "Current")).Style(style.FontSize(11), style.TextColor(p.mute))
+							ui.Text(i18n.T("当前", "Current")).Style(style.FontSize(textLabel), style.TextColor(p.mute))
 						}
 					})
 				})
-				ui.Text(m[2]).Style(style.FontSize(12), style.TextColor(p.mute))
+				ui.Text(m[2]).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 			})
 		}
 	})
@@ -1320,17 +1314,17 @@ func vpnAskNote() string {
 func (u *UI) phoneVPNSection(p *pal) {
 	ui.Column().Key("vpn").Style(style.Gap(4), style.Padding(14, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Baseline)).Children(func() {
-			disp(ui.Text("VPN"), p).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
+			disp(ui.Text("VPN"), p).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(p.ink))
 			type look struct{ on, busy bool }
 			ui.DynamicOn(func() look { return look{u.snap.Get().Takeover.On, u.pending("takeover")} }, func(l look) {
 				word, col := i18n.T("未连接", "Not connected"), p.mute
 				if l.on {
 					word, col = i18n.T("已连接", "Connected"), p.good
 				}
-				shimmer(ui.Text(word).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(col)), l.busy, p)
+				shimmer(ui.Text(word).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(col)), l.busy, p)
 			})
 		})
 		ui.Text(vpnAskNote()).
-			Style(style.FontSize(12.5), style.LineHeight(1.45), style.TextColor(p.mute))
+			Style(style.FontSize(textBody), style.LineHeight(leadText), style.TextColor(p.mute))
 	})
 }

@@ -257,7 +257,7 @@ func TestSharedCopiesScrollWithView(t *testing.T) {
 	}
 }
 
-// TestTurnedBackPiecesKeepUpWithViews: 分组策略 opened and shut quickly,
+// TestTurnedBackPiecesKeepUpWithViews: 路由组 opened and shut quickly,
 // as a user clicking it and pressing Escape a few times in a row: the
 // pieces turned back on their way get to their places on the curve of a
 // move from rest, not trailing it.

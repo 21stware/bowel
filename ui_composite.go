@@ -124,14 +124,14 @@ func chainLine(ch *ChainView) string {
 // usage goes: the entry it goes out through now.
 func provChainCell(p *pal, pv ProviderView, nodes []NodeView) {
 	ui.Column().Style(s.Width(172), s.Gap(4)).Children(func() {
-		ui.Text(i18n.T("当前入口", "Current entry")).Style(s.FontSize(11), s.TextColor(p.mute))
+		ui.Text(i18n.T("当前入口", "Current entry")).Style(s.FontSize(textLabel), s.TextColor(p.mute))
 		now := "—"
 		for _, n := range nodes {
 			if n.Entry != "" {
 				now = n.Entry
 			}
 		}
-		ui.Text(now).Style(s.FontSize(12), s.FontWeight(600), s.TextColor(p.ink), s.MaxLines(1)).
+		ui.Text(now).Style(s.FontSize(textMeta), s.FontWeight(600), s.TextColor(p.ink), s.MaxLines(1)).
 			Tooltip(i18n.T("新连接从这个节点进；已经打开的连接还走它们打开时的入口", "New connections go in by this node; open ones keep the entry they were opened with"))
 	})
 }
@@ -221,18 +221,18 @@ func (u *UI) provChainDialog(p *pal) {
 		for i, id := range ids {
 			names[i] = ui.Untrack(func() string { return u.providerName(id) })
 		}
-		ui.Column().Style(s.Gap(14), s.Width(dialogW(420))).Children(func() {
+		dialogBox(panel, p, 420, func() {
 			title := i18n.T("新建复合节点", "New composite node")
 			if id != "" {
 				title = i18n.T("修改复合节点", "Change composite node")
 			}
-			ui.Text(title).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink))
+			dialogTitle(p, title)
 			ui.Text(i18n.T("先连上入口，再从落地节点出去。落地节点在国内直连不上，或者想用自己的家宽、VPS 当出口时用。之后它和别的节点一样，可以选、可以放进路由组。",
 				"Connects to the entry first, then goes out by the landing node: for a landing you can't reach directly, or your own home line or VPS as the exit. After that it's a node like any other, to pick or put in a route group.")).
-				Style(s.FontSize(12), s.TextColor(p.mute))
+				Style(s.FontSize(textMeta), s.TextColor(p.mute))
 
 			section := func(name string) {
-				ui.Text(name).Style(s.FontSize(11), s.FontWeight(700), s.LetterSpacing(.6), s.TextColor(p.mute), s.Margin(4, 0, -6, 0))
+				ui.Text(name).Style(s.FontSize(textLabel), s.FontWeight(600), s.LetterSpacing(trackLabel), s.TextColor(p.mute), s.Margin(4, 0, -6, 0))
 			}
 
 			section(i18n.T("落地", "LANDING"))
@@ -262,7 +262,7 @@ func (u *UI) provChainDialog(p *pal) {
 
 			section(i18n.T("入口", "ENTRY"))
 			if len(ids) == 0 {
-				ui.Text(i18n.T("还没有可以当入口的节点：先添加一个订阅", "No node to be the entry yet: add a subscription first")).Style(s.FontSize(12), s.TextColor(p.warn))
+				ui.Text(i18n.T("还没有可以当入口的节点：先添加一个订阅", "No node to be the entry yet: add a subscription first")).Style(s.FontSize(textMeta), s.TextColor(p.warn))
 			} else {
 				chainSelect(p, "chain-entry-from", i18n.T("入口在哪个提供商", "The entry's provider"), f.entryFrom, ids, names)
 				// Another provider for the entry starts at its fastest; an
@@ -299,15 +299,14 @@ func (u *UI) provChainDialog(p *pal) {
 				if n.bad {
 					col = p.warn
 				}
-				ui.Text(n.note).Style(s.FontSize(12), s.TextColor(col))
+				ui.Text(n.note).Style(s.FontSize(textMeta), s.TextColor(col))
 			})
 			ui.Show(func() bool { return f.err.Get() != "" }, func() {
-				ui.Text(f.err.Get).Style(s.FontSize(12), s.TextColor(p.signal))
+				ui.Text(f.err.Get).Style(s.FontSize(textMeta), s.TextColor(p.signal))
 			})
 
 			busy := func() bool { return u.pending("add") || id != "" && u.pending("provider:"+id) }
-			ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0)).Children(func() {
-				ui.Box().Style(s.Grow(1))
+			dialogFoot(func() {
 				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("chain-cancel").OnClick(func() { f.open.Set(false) })
 				label := i18n.T("创建", "Create")
 				if id != "" {

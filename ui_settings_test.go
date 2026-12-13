@@ -464,9 +464,19 @@ func TestSettingsLanguage(t *testing.T) {
 	u := snapUI()
 	tt := ui.NewTesterWith(u.settingsView, 760, 560, ui.TesterOptions{})
 	tt.Advance(time.Second)
-	if err := tt.Click("English"); err != nil {
-		t.Fatal(err)
+	choose := func(l string) { // from the menu beside 语言: more languages than segments take
+		t.Helper()
+		b, ok := tt.AccessByRole(ui.RoleMenuButton, i18n.T("语言", "Language"))
+		if !ok {
+			t.Fatalf("no menu of languages: %q", tt.Texts())
+		}
+		tt.ClickAt(ui.Point{X: b.Bounds.X + b.Bounds.W/2, Y: b.Bounds.Y + b.Bounds.H/2})
+		tt.Advance(200 * time.Millisecond)
+		if err := tt.ChooseMenuItem(l); err != nil {
+			t.Fatalf("%s: %v: %q", l, err, tt.Menu())
+		}
 	}
+	choose("English")
 	tt.Advance(time.Second)
 	if got := u.shownSettings().Language; got != "en" {
 		t.Fatalf("language %q after clicking English", got)
@@ -477,9 +487,7 @@ func TestSettingsLanguage(t *testing.T) {
 	for _, l := range []struct{ name, lang, word string }{
 		{"日本語", "ja", "言語"}, {"繁體中文", "zh-Hant", "語言"}, {"简体中文", "zh", "语言"},
 	} {
-		if err := tt.Click(l.name); err != nil {
-			t.Fatal(err)
-		}
+		choose(l.name)
 		tt.Advance(time.Second)
 		if !tt.HasText(l.word) || i18n.Lang() != l.lang || u.shownSettings().Language != l.lang {
 			t.Fatalf("in %s: %q", l.name, tt.Texts())

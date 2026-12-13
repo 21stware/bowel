@@ -67,19 +67,18 @@ func (u *UI) provSourceDialog(p *pal) {
 	ui.Dialog(pr.srcOpen, func(panel ui.Element) {
 		panel.Key("source")
 		pv := provByID(u.snap.Peek().Providers, pr.srcID)
-		ui.Column().Style(style.Gap(12), style.Width(dialogW(440))).Children(func() {
-			ui.Text(i18n.T("修改订阅链接", "Change link")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
-			ui.Text(pv.Name).Style(style.FontSize(12), style.TextColor(p.mute), style.MaxLines(1))
+		dialogBox(panel, p, 440, func() {
+			dialogTitle(p, i18n.T("修改订阅链接", "Change link"))
+			ui.Text(pv.Name).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.MaxLines(1))
 			ctlField(ui.TextInput(pr.srcText).Placeholder("https://…").OnSubmit(save).Key("source-input").
 				Label(i18n.T("订阅链接", "Subscription link")).AutoFocus(), p, ctlM).Style(style.Font("SF Mono, Menlo"))
 			ui.Text(i18n.T("名称、隐藏的节点、自动更新和路由组里的引用都不变。新链接下载并通过检查后才替换，不行就继续用现在的。",
 				"Its name, hidden nodes, auto-update and the route groups that use it stay. The new link is downloaded and checked first; if it won't do, the current one stays in use.")).
-				Style(style.FontSize(12.5), style.LineHeight(1.45), style.TextColor(p.ink2))
+				Style(style.FontSize(textBody), style.LineHeight(leadText), style.TextColor(p.ink2))
 			ui.Show(func() bool { return pr.srcErr.Get() != "" }, func() {
-				ui.Text(pr.srcErr.Get).Style(style.FontSize(12.5), style.LineHeight(1.45), style.TextColor(p.signal))
+				ui.Text(pr.srcErr.Get).Style(style.FontSize(textBody), style.LineHeight(leadText), style.TextColor(p.signal))
 			})
-			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
-				ui.Spacer()
+			dialogFoot(func() {
 				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("source-no").OnClick(func() { pr.srcOpen.Set(false) })
 				ui.DynamicOn(pr.srcBusy.Get, func(busy bool) {
 					word := i18n.T("保存", "Save")

@@ -164,13 +164,13 @@ func (u *UI) setupBar(p *pal, line func() style.Color) {
 // setupTitle is a step's words: who is speaking, the headline, and a line.
 // kick and title are values or bindings.
 func setupTitle[K, T string | func() string](p *pal, kick K, title T, lede string) {
-	p.wordOf(strOf(kick)).Style(style.FontSize(textLabel), style.FontWeight(600), style.LetterSpacing(1.5), style.TextColor(p.mute)) // kicker's
+	p.wordOf(strOf(kick)).Style(style.FontSize(textLabel), style.FontWeight(600), style.LetterSpacing(trackKicker), style.TextColor(p.mute)) // kicker's
 	// 52 takes a phone's width for three characters a line. Followed: a
 	// phone's window may come to its width after the page is built.
 	size := func() float32 { return map[bool]float32{false: 52, true: 34}[onPhone()] }
 	track := func() float32 { return map[bool]float32{false: -1.1, true: -.6}[onPhone()] }
-	disp(ui.Text(strOf(title)), p).Style(style.FontSize(size), style.FontWeight(700), style.LetterSpacing(track), style.TextColor(p.ink), style.Margin(12, 0, 0, 0), style.Balance(true)).ContentTransition(morphText)
-	ui.Text(lede).Style(style.FontSize(15), style.TextColor(p.ink2), style.Margin(12, 0, 0, 0))
+	disp(ui.Text(strOf(title)), p).Style(style.FontSize(size), style.FontWeight(600), style.LetterSpacing(track), style.TextColor(p.ink), style.Margin(12, 0, 0, 0), style.Balance(true)).ContentTransition(morphText)
+	ui.Text(lede).Style(style.FontSize(textRow), style.TextColor(p.ink2), style.Margin(12, 0, 0, 0))
 }
 
 // ---- Step one: a source ----
@@ -187,12 +187,12 @@ func (u *UI) setupAdd(p *pal) {
 // the other ways in and 添加.
 func (u *UI) setupCard(p *pal) {
 	var card ui.Element
-	card = ui.Column().Key("card").Ref(&card).Style(style.Margin(28, 0, 0, 0), style.Radius(p.r(14)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
-		style.FocusWithin(style.BorderColor(p.ink)), ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 160 * time.Millisecond, Ease: ui.EaseOut}, Colors: true}))
+	card = ui.Column().Key("card").Ref(&card).Style(style.Margin(28, 0, 0, 0), style.Radius(p.r(radiusLarge)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
+		style.FocusWithin(style.BorderColor(p.ink)), colorsFade())
 	card.Children(func() {
 		// Taller than the add bar's: four lines to seven.
 		u.provField(p, func(in string) { u.provSubmit(in, u.setupFail) }).
-			Lines(4, 7).Style(style.Padding(15, 18, 6, 18), style.FontSize(14))
+			Lines(4, 7).Style(style.Padding(15, 18, 6, 18), style.FontSize(textRow))
 		ways := func() {
 			u.provScanBtn(p)
 			u.provFileBtn(p, u.setupFail)
@@ -232,7 +232,7 @@ func (u *UI) setupErrNow() string {
 func (u *UI) setupNote(p *pal) {
 	ui.Column().Style(style.Margin(10, 2, 0, 2), style.MinHeight(36)).Children(func() {
 		ui.Show(func() bool { return u.setupErrNow() != "" }, func() {
-			ui.Text(u.setupErrNow).Style(style.FontSize(12), style.TextColor(p.signal), style.MaxLines(2), style.Ellipsis("…")).Tooltip(u.setupErrNow)
+			ui.Text(u.setupErrNow).Style(style.FontSize(textMeta), style.TextColor(p.signal), style.MaxLines(2), style.Ellipsis("…")).Tooltip(u.setupErrNow)
 		}, func() { u.provDetectLine(p) })
 	})
 }
@@ -273,7 +273,7 @@ func (u *UI) setupReady(p *pal) {
 	setupTitle(p, func() string { return i18n.T("来自 ", "From ") + first().Name }, title,
 		i18n.T("选择 Bowel 接管流量的方式，之后可以随时更改。", "Choose how Bowel takes over traffic. You can change this anytime."))
 	ui.Show(func() bool { return first().Error != "" }, func() {
-		ui.Text(func() string { return first().Error }).Style(style.FontSize(12), style.TextColor(p.signal), style.MaxLines(2), style.Margin(10, 0, 0, 0))
+		ui.Text(func() string { return first().Error }).Style(style.FontSize(textMeta), style.TextColor(p.signal), style.MaxLines(2), style.Margin(10, 0, 0, 0))
 	})
 	// A complete config is asked about here too: someone who added one for
 	// its routing would otherwise leave this page on bowel's. Made anew as
@@ -312,12 +312,12 @@ func (u *UI) setupFoot(p *pal, ready bool) {
 			if i == 0 || ready {
 				col = p.accentLine
 			}
-			ui.Box().Key(i).Style(style.Width(26), style.Height(3), style.Radius(p.r(2)), style.Background(col))
+			ui.Box().Key(i).Style(style.Width(26), style.Height(3), style.Radius(p.r(radiusMark)), style.Background(col))
 		}
 		kicker(p, word).Style(style.Margin(0, 0, 0, 4), style.NoWrap(true))
 		ui.Spacer()
 		ui.ButtonBase().Key("skip").Group().Style(style.Padding(5, 6), style.Margin(-5, -6)).Label(skip).OnClick(u.setupLeave).Children(func() {
-			ui.Text(skip).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(p.mute), style.GroupHover(style.TextColor(p.ink)), style.NoWrap(true))
+			ui.Text(skip).Style(style.FontSize(textBody), style.FontWeight(500), style.TextColor(p.mute), style.NoWrap(true))
 		})
 	})
 }

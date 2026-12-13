@@ -143,9 +143,7 @@ func updateText(p *pal, l *updateLine, text func() ui.Element) ui.Element {
 }
 
 func updateBar(p *pal, percent int) {
-	ui.Box().Style(s.Width(56), s.Height(3), s.Radius(p.r(2)), s.Background(p.hair), s.NoShrink(true)).Children(func() {
-		ui.Box().Style(s.Width(float32(56*percent)/100), s.Height(3), s.Radius(p.r(2)), s.Background(p.accent))
-	})
+	meter(p, float32(percent)/100, p.accent, 3).Style(s.Width(56), s.NoShrink(true))
 }
 
 func (l *updateLine) dotColor(p *pal) s.Color {
@@ -164,17 +162,17 @@ func (u *UI) panelUpdate(p *pal) {
 			return
 		}
 		col := l.dotColor(p)
-		ui.Row().Key("update").Style(s.Margin(0, 10, 10, 10), s.Padding(8, 10), s.Radius(p.r(8)), s.Background(col.Alpha(.11)), s.Gap(10), s.Align(s.Center)).Children(func() {
-			ui.Box().Style(s.Width(3), s.Height(14), s.Radius(p.r(2)), s.Background(col))
+		ui.Row().Key("update").Style(s.Margin(0, 10, 10, 10), s.Padding(8, 10), s.Radius(p.r(radiusBox)), s.Background(col.Alpha(.11)), s.Gap(10), s.Align(s.Center)).Children(func() {
+			ui.Box().Style(s.Width(3), s.Height(14), s.Radius(p.r(radiusMark)), s.Background(col))
 			updateText(p, l, func() ui.Element {
-				return ui.Text(l.text).Style(s.FontSize(12), s.TextColor(p.ink))
+				return ui.Text(l.text).Style(s.FontSize(textMeta), s.TextColor(p.ink))
 			}).Style(s.Grow(1), s.Basis(0))
 			if l.percent >= 0 {
 				updateBar(p, l.percent)
 			}
 			for _, a := range l.actions {
 				ui.ButtonBase().Key(a.key).Label(a.label).OnClick(a.click).Children(func() {
-					ui.Text(a.label).Style(s.FontSize(12), s.FontWeight(650), s.Underline(true), s.NoWrap(true), s.TextColor(p.ink))
+					ui.Text(a.label).Style(s.FontSize(textMeta), s.FontWeight(600), s.Underline(true), s.NoWrap(true), s.TextColor(p.ink))
 				})
 			}
 		})
@@ -449,13 +447,13 @@ func (u *UI) changelogView() {
 				}
 				ui.Row().Style(s.Height(func() float32 { return max(c.TitleBar().Get().Height, 50) }), s.NoShrink(true),
 					s.PaddingRight(func() float32 { return c.TitleBar().Get().Right + 26 }), s.PaddingLeft(92), s.Gap(12), s.Align(s.Center)).DragWindow().Children(func() {
-					disp(ui.Text(i18n.T("更新内容", "What's new")), p).Style(s.FontSize(textSection), s.FontWeight(700), s.TextColor(p.ink), s.Grow(1))
+					disp(ui.Text(i18n.T("更新内容", "What's new")), p).Style(s.FontSize(textSection), s.FontWeight(600), s.TextColor(p.ink), s.Grow(1))
 					if len(list) < len(all) {
 						ui.ButtonBase().Key("all").Style(s.NoShrink(true)).Label(i18n.T("查看全部版本", "All versions")).OnClick(func() {
 							u.clog.from.Set("")
 							u.clog.next.Set(false)
 						}).Children(func() {
-							ui.Text(i18n.T("查看全部版本", "All versions")).Style(s.FontSize(12.5), s.FontWeight(600), s.Underline(true), s.TextColor(p.ink), s.NoWrap(true))
+							ui.Text(i18n.T("查看全部版本", "All versions")).Style(s.FontSize(textBody), s.FontWeight(600), s.Underline(true), s.TextColor(p.ink), s.NoWrap(true))
 						})
 					}
 				})
@@ -475,7 +473,7 @@ func (u *UI) changelogView() {
 func (u *UI) changelogEntry(p *pal, e changelogEntry, snap Snapshot) {
 	ui.Column().Key(e.Version).Style(s.Gap(8)).Children(func() {
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-			disp(ui.Text(e.Version), p).Style(s.FontSize(textSection), s.FontWeight(700), s.TextColor(p.ink))
+			disp(ui.Text(e.Version), p).Style(s.FontSize(textSection), s.FontWeight(600), s.TextColor(p.ink))
 			if e.Version == snap.Version {
 				changelogTag(p, i18n.T("当前版本", "Current"), true)
 			}
@@ -490,7 +488,7 @@ func (u *UI) changelogEntry(p *pal, e changelogEntry, snap Snapshot) {
 				changelogTag(p, label, false)
 			}
 			ui.Spacer()
-			ui.Text(e.Date).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.mute))
+			ui.Text(e.Date).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute))
 		})
 		markdown.View(e.Notes, u.notesMarkdown(p))
 	})
@@ -503,11 +501,11 @@ func (u *UI) notesMarkdown(p *pal) *markdown.Options {
 	o := &u.clog.md
 	o.Extensions = mdparser.GFM | mdparser.ExtReferences
 	o.Theme = &markdown.Theme{
-		FontSize: 13, LineHeight: 1.5,
+		FontSize: textBody, LineHeight: leadText,
 		Text: p.ink2, Muted: p.mute, Link: p.accentLine, LinkWeight: 500, Strong: p.ink,
 		Code: p.ink2, CodeBackground: p.hair2,
 		BlockSpacing: .9, ItemSpacing: .7,
-		Headings: [6]markdown.HeadingStyle{2: {Size: 1, Weight: 650, Color: p.ink, Top: 1.1, Bottom: .3}},
+		Headings: [6]markdown.HeadingStyle{2: {Size: 1, Weight: 600, Color: p.ink, Top: 1.1, Bottom: .3}},
 	}
 	o.Resolve = issueLink
 	return o
@@ -529,7 +527,7 @@ func changelogTag(p *pal, label string, now bool) {
 	if now {
 		bg, col = p.accent, p.onAccent
 	}
-	ui.Box().Style(s.Padding(2, 8), s.Radius(p.r(999)), s.Background(bg)).Children(func() {
-		ui.Text(label).Style(s.FontSize(11), s.FontWeight(650), s.TextColor(col), s.NoWrap(true))
+	ui.Box().Style(s.Padding(2, 8), s.Radius(p.r(radiusPill)), s.Background(bg)).Children(func() {
+		ui.Text(label).Style(s.FontSize(textLabel), s.FontWeight(600), s.TextColor(col), s.NoWrap(true))
 	})
 }

@@ -6,7 +6,7 @@ import (
 	"github.com/oboo/moho/internal/routes"
 )
 
-// TestPhoneHomeAddRule: 分组策略 on the home has ＋ 加规则; it asks which
+// TestPhoneHomeAddRule: 路由组 on the home has ＋ 加规则; it asks which
 // group, then opens that group's 我添加的 with its field, in the routes
 // cell, so back goes to the group's rules and then to the home.
 func TestPhoneHomeAddRule(t *testing.T) {

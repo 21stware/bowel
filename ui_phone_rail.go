@@ -111,8 +111,8 @@ func (u *UI) railState(p *pal) {
 		Label(func() string { return i18n.T("查看状态", "See how things stand") + " · " + word() }).
 		OnClick(func() { u.stateOpen.Set(!u.stateOpen.Peek()) })
 	b.Children(func() {
-		ui.Box().Style(s.Width(10), s.Height(10), s.Radius(p.r(5)), s.Background(func() s.Color { return u.stateColor(p) }))
-		ui.Text(word).Style(s.FontSize(11), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.MaxWidth(railW-8), s.Ellipsis("…"))
+		ui.Box().Style(s.Width(10), s.Height(10), s.Radius(p.r(radiusPill)), s.Background(func() s.Color { return u.stateColor(p) }))
+		ui.Text(word).Style(s.FontSize(phoneTextLabel), s.FontWeight(600), s.TextColor(p.ink2), s.NoWrap(true), s.MaxWidth(railW-8), s.Ellipsis("…"))
 	})
 	// The list opens beside the light, over the page, as the pill's opens
 	// under it.

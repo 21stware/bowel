@@ -81,7 +81,7 @@ func (u *UI) panelView() {
 		applyTheme(lk.large)
 		p := palette()
 		// The flyout's CornerRadius cuts it and its Shadow outlines it: no border here.
-		ui.Column().Style(style.Width(panelWidth), style.Radius(p.r(12)), style.Background(p.paper), style.Padding(0, 0, 6, 0)).Children(func() {
+		ui.Column().Style(style.Width(panelWidth), style.Radius(p.r(radiusPanel)), style.Background(p.paper), style.Padding(0, 0, 6, 0)).Children(func() {
 			u.panelHead(p)
 			u.panelIssue(p)
 			u.panelUpdate(p)
@@ -102,7 +102,7 @@ func (u *UI) panelView() {
 // one switch.
 func (u *UI) panelHead(p *pal) {
 	ui.Row().Style(style.Padding(14, 16, 12, 16), style.Gap(8), style.Align(style.Center)).Children(func() {
-		ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(4)), style.Background(func() style.Color { return u.stateColor(p) }))
+		ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(radiusTag)), style.Background(func() style.Color { return u.stateColor(p) }))
 		word := func() string {
 			s := u.snap.Get()
 			if !s.Takeover.On {
@@ -117,11 +117,11 @@ func (u *UI) panelHead(p *pal) {
 			return u.pending("takeover") || (s.Takeover.On && s.Core.State == "starting")
 		}
 		ui.DynamicOn(starting, func(busy bool) {
-			shimmer(disp(ui.Text(word), p).Style(style.FontSize(textTitle), style.FontWeight(700), style.LetterSpacing(-.3), style.TextColor(p.ink)), busy, p)
+			shimmer(disp(ui.Text(word), p).Style(style.FontSize(textTitle), style.FontWeight(600), style.LetterSpacing(trackBig), style.TextColor(p.ink)), busy, p)
 		})
 		mode := func() string { return u.snap.Get().Mode }
 		ui.Show(func() bool { return u.snap.Get().Takeover.On && mode() != "rule" }, func() {
-			ui.Text(func() string { return "· " + panelModeName(mode()) }).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.mute))
+			ui.Text(func() string { return "· " + panelModeName(mode()) }).Style(style.FontSize(textMeta), style.FontWeight(500), style.TextColor(p.mute))
 		})
 		ui.Spacer()
 		// The hero's switch: turned and refused, it goes back to what holds.
@@ -146,10 +146,10 @@ func (u *UI) panelIssue(p *pal) {
 		if is.Level == "error" {
 			col = p.signal
 		}
-		ui.Row().Key("issue").Style(style.Margin(0, 10, 10, 10), style.Padding(8, 10), style.Radius(p.r(8)), style.Background(col.Alpha(.11)), style.Gap(10), style.Align(style.Start)).
+		ui.Row().Key("issue").Style(style.Margin(0, 10, 10, 10), style.Padding(8, 10), style.Radius(p.r(radiusBox)), style.Background(col.Alpha(.11)), style.Gap(10), style.Align(style.Start)).
 			Children(func() {
-				ui.Box().Style(style.Width(3), style.Height(14), style.Radius(p.r(2)), style.Background(col), style.Margin(1, 0, 0, 0))
-				ui.Text(is.Text).Style(style.FontSize(12), style.TextColor(p.ink), style.Grow(1), style.Basis(0))
+				ui.Box().Style(style.Width(3), style.Height(14), style.Radius(p.r(radiusMark)), style.Background(col), style.Margin(1, 0, 0, 0))
+				ui.Text(is.Text).Style(style.FontSize(textMeta), style.TextColor(p.ink), style.Grow(1), style.Basis(0))
 				if is.Action == "" {
 					return
 				}
@@ -161,7 +161,7 @@ func (u *UI) panelIssue(p *pal) {
 					return is.Label
 				}
 				ui.ButtonBase().Key("act").Label(is.Label).OnClick(func() { u.panelIssueAction(is.Action) }).Children(func() {
-					ui.Text(label).Style(style.FontSize(12), style.FontWeight(650), style.Underline(true), style.NoWrap(true), style.TextColor(p.ink),
+					ui.Text(label).Style(style.FontSize(textMeta), style.FontWeight(600), style.Underline(true), style.NoWrap(true), style.TextColor(p.ink),
 						style.When(retaking, style.TextColor(p.mute)))
 				})
 			})
@@ -207,14 +207,14 @@ func (u *UI) panelSpeed(p *pal) {
 				num := func() string { v, _ := splitRate(r.v()); return v }
 				unit := func() string { _, unit := splitRate(r.v()); return " " + unit }
 				ui.RichText(func() {
-					ui.Text(r.arrow+" ").Style(style.FontSize(12), style.TextColor(p.mute))
-					ui.Text(num).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink))
-					ui.Text(unit).Style(style.FontSize(11), style.TextColor(p.mute))
+					ui.Text(r.arrow+" ").Style(style.FontSize(textMeta), style.TextColor(p.mute))
+					ui.Text(num).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
+					ui.Text(unit).Style(style.FontSize(textLabel), style.TextColor(p.mute))
 				}).Style(style.FontFeatures("tnum"))
 			}
 			ui.Spacer()
 			ui.Text(func() string { t := u.tick.Get(); return i18n.T("今日 ", "Today ") + fmtBytes(t.TodayDown+t.TodayUp) }).
-				Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute))
+				Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(p.mute))
 		})
 	})
 }
@@ -232,7 +232,7 @@ func (u *UI) panelNodes(p *pal) {
 			kicker(p, i18n.T("节点", "Node"))
 			ui.Spacer()
 			ui.Show(func() bool { return u.pending("node:default") }, func() {
-				ui.Text(i18n.T("切换中…", "Switching…")).Style(style.FontSize(11), style.TextColor(p.mute))
+				ui.Text(i18n.T("切换中…", "Switching…")).Style(style.FontSize(textLabel), style.TextColor(p.mute))
 			})
 		})
 		// What stands in the list's place, or the list: made again as that
@@ -268,11 +268,11 @@ func (u *UI) panelNodes(p *pal) {
 			return shown{seen: seen.Get(), imported: imported}
 		}, func(k shown) {
 			if k.note != "" {
-				ui.Text(k.note).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
+				ui.Text(k.note).Style(style.FontSize(textBody), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
 				return
 			}
 			if k.seen {
-				ui.Text(i18n.T("只有代理指向 Bowel 端口的应用经过 Bowel", "Only apps pointed at Bowel’s port go through it")).Style(style.FontSize(11.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
+				ui.Text(i18n.T("只有代理指向 Bowel 端口的应用经过 Bowel", "Only apps pointed at Bowel’s port go through it")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
 			}
 			if k.imported {
 				// An imported config's group: its members, made again as
@@ -292,7 +292,7 @@ func (u *UI) panelGroup(p *pal, r RouteView) {
 		return
 	}
 	if !g.Selectable {
-		ui.Text(u.groupNowWord(g)+i18n.T(" · 由内核自己选择", " · the core chooses by itself")).Style(style.FontSize(12.5), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
+		ui.Text(u.groupNowWord(g)+i18n.T(" · 由内核自己选择", " · the core chooses by itself")).Style(style.FontSize(textBody), style.TextColor(p.mute), style.Margin(2, 10, 4, 10))
 		return
 	}
 	ui.Column().Children(func() { u.groupMembers(p, g) })
@@ -317,8 +317,8 @@ func (u *UI) panelNodeList(p *pal) {
 		}
 	}
 	panelNodeRow(p, "auto", func() bool { return route().Auto }, func() {
-		ui.Text(i18n.T("自动", "Auto")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
-		ui.Text(i18n.T("最快 + 故障转移", "Fastest + failover")).Style(style.FontSize(11), style.TextColor(p.mute), style.Grow(1))
+		ui.Text(i18n.T("自动", "Auto")).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
+		ui.Text(i18n.T("最快 + 故障转移", "Fastest + failover")).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Grow(1))
 	}).OnClick(func() {
 		if !u.snap.Peek().route("default").Auto {
 			choose("")
@@ -348,12 +348,12 @@ func (u *UI) panelNodeList(p *pal) {
 			ui.Watch(x.Select(func(x *panelNode) string { return x.url }).Get, func(url, _ string) { u.see(name, url) })
 			ui.DynamicOn(func() string { return nodeFlag(node()) + "\x00" + node().Display }, func(string) {
 				n := x.Peek().n
-				flagged(p, n, 12.5, func() {
-					ui.Text(n.Display).Style(style.FontSize(12.5), style.TextColor(p.ink), style.MaxLines(1), style.Grow(1), style.Basis(0))
+				flagged(p, n, textBody, func() {
+					ui.Text(n.Display).Style(style.FontSize(textBody), style.TextColor(p.ink), style.MaxLines(1), style.Grow(1), style.Basis(0))
 				}).Style(style.Grow(1), style.Basis(0))
 			})
 			ui.Show(x.Select(func(x *panelNode) bool { return x.current }).Get, func() {
-				ui.Text(i18n.T("当前", "Current")).Style(style.FontSize(10.5), style.FontWeight(600), style.TextColor(p.mute))
+				ui.Text(i18n.T("当前", "Current")).Style(style.FontSize(textLabel), style.FontWeight(600), style.TextColor(p.mute))
 			})
 			ui.DynamicOn(func() string {
 				n := node()
@@ -363,7 +363,7 @@ func (u *UI) panelNodeList(p *pal) {
 				if p.timedOut(n.Delay, n.Tested) {
 					failTag(p, fmtDelay(n), 10.5)
 				} else {
-					ui.Text(fmtDelay(n)).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(delayColor(p, n.Delay, n.Tested)))
+					ui.Text(fmtDelay(n)).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(delayColor(p, n.Delay, n.Tested)))
 				}
 			})
 		}).OnClick(func() {
@@ -373,8 +373,8 @@ func (u *UI) panelNodeList(p *pal) {
 		})
 	})
 	panelNodeRow(p, "all", false, func() {
-		ui.Text(i18n.T("全部节点…", "All nodes…")).Style(style.FontSize(12.5), style.TextColor(p.ink2), style.Grow(1))
-		ui.Text(func() string { return fmt.Sprintf(i18n.T("%d 个", "%d"), len(u.snap.Get().Nodes)) }).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute))
+		ui.Text(i18n.T("全部节点…", "All nodes…")).Style(style.FontSize(textBody), style.TextColor(p.ink2), style.Grow(1))
+		ui.Text(func() string { return fmt.Sprintf(i18n.T("%d 个", "%d"), len(u.snap.Get().Nodes)) }).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(p.mute))
 	}).OnClick(func() {
 		u.panelShow(func() {
 			u.openRoutes(u.snap.Peek().route("default").ID, "")
@@ -384,7 +384,7 @@ func (u *UI) panelNodeList(p *pal) {
 }
 
 func panelNodeRow[C bool | func() bool](p *pal, key string, checked C, content func()) ui.Element {
-	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Gap(8), style.Padding(5, 10, 5, 6), style.Radius(p.r(6)), style.Align(style.Center),
+	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Gap(8), style.Padding(5, 10, 5, 6), style.Radius(p.r(radiusInner)), style.Align(style.Center),
 		style.Hover(style.Background(p.hair2)))
 	mark := func() string {
 		if on, _ := any(checked).(bool); on {
@@ -397,9 +397,9 @@ func panelNodeRow[C bool | func() bool](p *pal, key string, checked C, content f
 	}
 	return b.Children(func() {
 		if _, fixed := any(checked).(bool); fixed {
-			ui.Text(mark()).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.ink), style.Width(12))
+			ui.Text(mark()).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink), style.Width(12))
 		} else {
-			ui.Text(mark).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.ink), style.Width(12))
+			ui.Text(mark).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink), style.Width(12))
 		}
 		content()
 	})
@@ -425,7 +425,7 @@ func panelModeName(m string) string {
 // panelMode: the three modes in one segmented control.
 func (u *UI) panelMode(p *pal) {
 	ui.Row().Style(style.Padding(10, 16), style.Align(style.Center)).Children(func() {
-		ui.Text(i18n.T("模式", "Mode")).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(p.ink2))
+		ui.Text(i18n.T("模式", "Mode")).Style(style.FontSize(textBody), style.FontWeight(500), style.TextColor(p.ink2))
 		ui.Spacer()
 		segTrack(ui.Row(), p, ctlS).Children(func() {
 			for _, m := range []string{"rule", "global", "direct"} {
@@ -447,11 +447,11 @@ func (u *UI) panelMode(p *pal) {
 
 // panelCmd is a command row at the bottom, with its shortcut.
 func panelCmd[L string | func() string](p *pal, key string, label L, kbd string) ui.Element {
-	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Padding(6, 10), style.Margin(0, 6), style.Radius(p.r(7)), style.Align(style.Center),
+	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Padding(6, 10), style.Margin(0, 6), style.Radius(p.r(ctlR)), style.Align(style.Center),
 		style.Hover(style.Background(p.hair2))).Label(label)
 	return b.Children(func() {
-		ui.Text(label).Style(style.FontSize(13), style.TextColor(p.ink), style.Grow(1))
-		ui.Text(kbd).Style(style.FontSize(12), style.TextColor(p.mute))
+		ui.Text(label).Style(style.FontSize(textBody), style.TextColor(p.ink), style.Grow(1))
+		ui.Text(kbd).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 	})
 }
 

@@ -41,7 +41,7 @@ func (u *UI) appsField(p *pal, box ui.Element) {
 		ui.DynamicOn(func() string { return strings.Join(st.apps.Get(), "\x00") }, func(string) {
 			apps := st.apps.Peek()
 			if len(apps) == 0 {
-				ui.Text(i18n.T("选择应用…", "Choose apps…")).Style(style.FontSize(12.5), style.TextColor(p.faint), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
+				ui.Text(i18n.T("选择应用…", "Choose apps…")).Style(style.FontSize(textBody), style.TextColor(p.faint), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
 				return
 			}
 			ui.Row().Style(style.Gap(4), style.Align(style.Center), style.Grow(1), style.Basis(0), style.MinWidth(0), style.Overflow(style.Clip)).Children(func() {
@@ -54,8 +54,8 @@ func (u *UI) appsField(p *pal, box ui.Element) {
 	})
 	trSize := tr.Size()
 	ui.PopoverBase(tr, st.appsOpen, func(panel ui.Element) {
-		panel.Key("apps-pop").Style(style.Margin(4, 0, 0, 0), style.Padding(6), style.Radius(p.r(9)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
-			style.Shadow(style.BoxShadow{Y: 6, Blur: 20, Color: style.RGBA(0, 0, 0, .18)}), style.Width(func() float32 { return max(260, trSize.Get().Width) }), style.Gap(4))
+		popFrame(panel, p)
+		panel.Key("apps-pop").Style(style.Margin(4, 0, 0, 0), style.Padding(6), style.Width(func() float32 { return max(260, trSize.Get().Width) }), style.Gap(4))
 		panel.Children(func() { u.appsPanel(p) })
 	})
 }
@@ -93,7 +93,7 @@ func (u *UI) appsPanel(p *pal) {
 	}
 	ui.Row().Style(style.Gap(6), style.Padding(2, 0)).Children(func() {
 		btn(p, i18n.T("从目录添加…", "Add from folder…")).Key("apps-folder").OnClick(func() { u.addAppsFromFolder() })
-		ui.Text(i18n.T("递归扫描可执行文件，已添加的会跳过", "Recursively scans executables; existing rules are skipped")).Style(style.FontSize(11), style.TextColor(p.faint), style.Grow(1), style.MinWidth(0))
+		ui.Text(i18n.T("递归扫描可执行文件，已添加的会跳过", "Recursively scans executables; existing rules are skipped")).Style(style.FontSize(textLabel), style.TextColor(p.faint), style.Grow(1), style.MinWidth(0))
 	})
 	ui.ScrollView().Key("apps").Style(style.MaxHeight(260), style.Gap(1)).Children(func() {
 		ui.DynamicOn(key, func(string) {
@@ -109,23 +109,23 @@ func (u *UI) appsPanel(p *pal) {
 			}
 			if q != "" && !slices.ContainsFunc(pk.apps, func(o appChoice) bool { return strings.EqualFold(o.Name, q) }) &&
 				!slices.ContainsFunc(picked, func(a string) bool { return strings.EqualFold(a, q) }) {
-				o := ui.ButtonBase().Key("use-typed").Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.Padding(6, 8), style.Radius(p.r(6)), style.Hover(style.Background(p.hover))).
+				o := ui.ButtonBase().Key("use-typed").Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.Padding(6, 8), style.Radius(p.r(radiusInner)), style.Hover(style.Background(p.hover))).
 					Label(fmt.Sprintf(i18n.T("使用「%s」", "Use “%s”"), q))
 				o.OnClick(func() {
 					st.apps.Set(toggled(st.apps.Peek(), q))
 					st.rule.Set("")
 				}).Children(func() {
-					ui.Text("＋").Style(style.FontSize(13), style.TextColor(p.mute), style.Width(18), style.NoShrink(true))
-					ui.Textf(i18n.T("使用「%s」", "Use “%s”"), q).Style(style.FontSize(12.5), style.TextColor(p.ink), style.SingleLine(true), style.MinWidth(0))
+					ui.Text("＋").Style(style.FontSize(textBody), style.TextColor(p.mute), style.Width(18), style.NoShrink(true))
+					ui.Textf(i18n.T("使用「%s」", "Use “%s”"), q).Style(style.FontSize(textBody), style.TextColor(p.ink), style.SingleLine(true), style.MinWidth(0))
 				})
 			}
 			switch {
 			case pk.at.IsZero() && pk.busy:
-				ui.Text(i18n.T("正在列出运行中的应用…", "Listing the running apps…")).Style(style.FontSize(11.5), style.TextColor(p.faint), style.Padding(6, 8))
+				ui.Text(i18n.T("正在列出运行中的应用…", "Listing the running apps…")).Style(style.FontSize(textMeta), style.TextColor(p.faint), style.Padding(6, 8))
 				return
 			case len(shown) == 0 && q != "" && len(pk.apps) > 0:
 				ui.Textf(i18n.T("没有名字含「%s」的应用在运行，可以照样添加。", "No running app has “%s” in its name; it can be added all the same."), q).
-					Style(style.FontSize(11.5), style.TextColor(p.faint), style.Padding(6, 8))
+					Style(style.FontSize(textMeta), style.TextColor(p.faint), style.Padding(6, 8))
 				return
 			}
 			i := slices.IndexFunc(shown, func(a appChoice) bool { return a.Conns == 0 })
@@ -136,7 +136,7 @@ func (u *UI) appsPanel(p *pal) {
 				if len(apps) == 0 {
 					return
 				}
-				ui.Text(title).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(p.mute), style.Padding(6, 8, 2, 8))
+				ui.Text(title).Style(style.FontSize(textLabel), style.FontWeight(600), style.TextColor(p.mute), style.Padding(6, 8, 2, 8))
 				for _, a := range apps {
 					u.appOption(p, a, all)
 				}
@@ -160,7 +160,7 @@ func (u *UI) appOption(p *pal, a appChoice, all []routes.Route) {
 	if a.Conns > 0 {
 		label = fmt.Sprintf(i18n.T("%s，%d 个连接", "%s, %d connections"), label, a.Conns)
 	}
-	o := ui.ButtonBase().Key("app:"+strings.ToLower(a.Name)).Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.Padding(5, 8), style.Radius(p.r(6)), style.Hover(style.Background(p.hover))).
+	o := ui.ButtonBase().Key("app:"+strings.ToLower(a.Name)).Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Center), style.Padding(5, 8), style.Radius(p.r(radiusInner)), style.Hover(style.Background(p.hover))).
 		Label(label).Role(ui.RoleCheckBox).Checked(on)
 	// An app that skips Bowel takes no rule: picking it says why.
 	skips := appSkipsBowel(routes.UserRule{Kind: routes.KindApp, Value: a.Name}, excludedApps(u.settingsNow()))
@@ -190,9 +190,9 @@ func (u *UI) appOption(p *pal, a appChoice, all []routes.Route) {
 		}
 		st.apps.Set(apps)
 	}).Children(func() {
-		ui.Box().Style(style.Width(16), style.Height(16), style.NoShrink(true), style.Radius(p.r(4)), style.BorderWidth(1), style.BorderColor(p.hair), style.Justify(style.Center), style.Align(style.Center)).AccessHidden(true).Children(func() {
+		ui.Box().Style(style.Width(16), style.Height(16), style.NoShrink(true), style.Radius(p.r(radiusTag)), style.BorderWidth(1), style.BorderColor(p.hair), style.Justify(style.Center), style.Align(style.Center)).AccessHidden(true).Children(func() {
 			if on {
-				ui.Text("✓").Style(style.FontSize(11), style.FontWeight(700), style.TextColor(p.ink))
+				ui.Text("✓").Style(style.FontSize(textLabel), style.FontWeight(600), style.TextColor(p.ink))
 			}
 		})
 		u.appIcon(p, a, 18)
@@ -202,21 +202,21 @@ func (u *UI) appOption(p *pal, a appChoice, all []routes.Route) {
 		}
 		if a.Label != "" {
 			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				ui.Text(a.Label).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(col), style.SingleLine(true))
+				ui.Text(a.Label).Style(style.FontSize(textBody), style.FontWeight(500), style.TextColor(col), style.SingleLine(true))
 				if a.Label != a.Name {
-					ui.Text(a.Name).Style(style.FontSize(11), style.TextColor(p.mute), style.SingleLine(true))
+					ui.Text(a.Name).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.SingleLine(true))
 				}
 			})
 		} else {
-			ui.Text(displayApp(a.Name)).Style(style.FontSize(12.5), style.FontWeight(500), style.TextColor(col), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
+			ui.Text(displayApp(a.Name)).Style(style.FontSize(textBody), style.FontWeight(500), style.TextColor(col), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0))
 		}
 		if skips {
-			ui.Text(i18n.T("不走 Bowel", "skips Bowel")).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+			ui.Text(i18n.T("不走 Bowel", "skips Bowel")).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 		} else if addedBadge != "" {
-			ui.Text(addedBadge).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+			ui.Text(addedBadge).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 		}
 		if a.Conns > 0 {
-			ui.Textf(i18n.T("%d 个连接", "%d conns"), a.Conns).Style(style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+			ui.Textf(i18n.T("%d 个连接", "%d conns"), a.Conns).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 		}
 	})
 }
@@ -227,9 +227,9 @@ func (u *UI) appTag(p *pal, name string) {
 	if i := slices.IndexFunc(u.routes.picker.apps, func(o appChoice) bool { return strings.EqualFold(o.Name, name) }); i >= 0 {
 		a = u.routes.picker.apps[i]
 	}
-	ui.Row().Key("tag:"+strings.ToLower(name)).Style(style.Gap(4), style.Align(style.Center), style.Padding(1, 7, 1, 3), style.Radius(p.r(99)), style.Background(p.hair2), style.NoShrink(true)).Children(func() {
+	ui.Row().Key("tag:"+strings.ToLower(name)).Style(style.Gap(4), style.Align(style.Center), style.Padding(1, 7, 1, 3), style.Radius(p.r(radiusPill)), style.Background(p.hair2), style.NoShrink(true)).Children(func() {
 		u.appIcon(p, a, 15)
-		ui.Text(cmp.Or(a.Label, displayApp(name))).Style(style.FontSize(12), style.FontWeight(500), style.TextColor(p.ink), style.NoWrap(true))
+		ui.Text(cmp.Or(a.Label, displayApp(name))).Style(style.FontSize(textMeta), style.FontWeight(500), style.TextColor(p.ink), style.NoWrap(true))
 	})
 }
 
@@ -241,7 +241,7 @@ func (u *UI) appIcon(p *pal, a appChoice, size float32) {
 		return
 	}
 	r, _ := utf8.DecodeRuneInString(cmp.Or(a.Label, strings.TrimSuffix(a.Name, ".app")))
-	ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(p.r(4)), style.Background(p.hair2), style.Justify(style.Center), style.Align(style.Center)).
+	ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(p.r(radiusTag)), style.Background(p.hair2), style.Justify(style.Center), style.Align(style.Center)).
 		AccessHidden(true).Children(func() {
 		ui.Text(strings.ToUpper(string(r))).Style(style.FontSize(size*.55), style.FontWeight(600), style.TextColor(p.ink2))
 	})

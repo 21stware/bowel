@@ -87,7 +87,7 @@ func (u *UI) actPhonePage(p *pal) {
 			})
 		})
 		ui.Show(func() bool { return u.tick.Get().AppsUnknown }, func() {
-			ui.Text(appsUnknownNote()).Style(style.FontSize(12), style.TextColor(p.signal), style.Padding(8, actPhonePad, 0, actPhonePad))
+			ui.Text(appsUnknownNote()).Style(style.FontSize(phoneTextLabel), style.TextColor(p.signal), style.Padding(8, actPhonePad, 0, actPhonePad))
 		})
 		ui.Column().Key("act-list").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 			ui.DynamicOn(a.tab.Get, func(tab string) {
@@ -139,10 +139,10 @@ func (u *UI) actPhoneHead(p *pal, result func()) {
 				e := ui.ButtonBase().Key("errors").Group().Style(style.Height(ctlTouch), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true)).
 					Label(i18n.T("打开日志，只看错误", "Open the log, errors only")).OnClick(a.showErrors)
 				e.Children(func() {
-					ui.Row().Style(style.Height(ctlM), style.Gap(6), style.Align(style.Center), style.Padding(0, 8, 0, 10), style.Radius(p.r(9999)),
+					ui.Row().Style(style.Height(ctlM), style.Gap(6), style.Align(style.Center), style.Padding(0, 8, 0, 10), style.Radius(p.r(radiusPill)),
 						style.Background(p.paper.Mix(p.signal, .12)), style.GroupPressed(style.Background(p.paper.Mix(p.signal, .2)))).Children(func() {
-						ui.Box().Style(style.Width(6), style.Height(6), style.Radius(p.r(3)), style.Background(p.signal))
-						ui.Text(label).Style(style.FontSize(13), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.signal), style.NoWrap(true))
+						ui.Box().Style(style.Width(6), style.Height(6), style.Radius(p.r(radiusPill)), style.Background(p.signal))
+						ui.Text(label).Style(style.FontSize(phoneTextMeta), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.signal), style.NoWrap(true))
 						phoneChevron(p.signal, false).Style(style.Width(12), style.Height(12))
 					})
 				})
@@ -155,7 +155,7 @@ func (u *UI) actPhoneHead(p *pal, result func()) {
 			}
 			return s
 		}
-		ui.Text(sub).Style(style.FontSize(13), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Margin(0, 0, space1, 0))
+		ui.Text(sub).Style(style.FontSize(phoneTextMeta), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Margin(0, 0, space1, 0))
 		u.actPhoneTabs(p)
 	})
 	// What the tab shows, in a line over its list: how many, and what can
@@ -190,10 +190,10 @@ func (u *UI) actPhoneTabs(p *pal) {
 					a.pop.Set(false)
 				}
 			}).Children(func() {
-				p.wordOf(t.label).Style(style.FontSize(16), style.FontWeight(500), style.TextColor(p.mute), style.GroupPressed(style.TextColor(p.ink2)),
-					style.When(sel, style.FontWeight(700), style.TextColor(p.ink), style.GroupPressed(style.TextColor(p.ink))),
+				p.wordOf(t.label).Style(style.FontSize(phoneTextRow), style.FontWeight(500), style.TextColor(p.mute), style.GroupPressed(style.TextColor(p.ink2)),
+					style.When(sel, style.FontWeight(600), style.TextColor(p.ink), style.GroupPressed(style.TextColor(p.ink))),
 					style.NoWrap(true), style.Grow(1), style.Padding(space2, 0, 0, 0), style.AlignSelf(style.Center))
-				ui.Box().Style(style.Height(3), style.Width(style.Fill), style.Radius(p.r(2)), style.Margin(space1, 0, -1, 0), style.When(sel, style.Background(p.accentLine)))
+				ui.Box().Style(style.Height(2), style.Width(style.Fill), style.Radius(p.r(radiusMark)), style.Margin(space1, 0, -1, 0), style.When(sel, style.Background(p.ink)))
 			})
 		}
 	})
@@ -220,8 +220,8 @@ func (u *UI) actPhoneDock(p *pal, s *actSrc) {
 			// Searching, the field takes the row: 筛选, 测试 and 实时 fade
 			// out and give it their room over 200 ms, and 取消 comes in;
 			// 取消, or the focus gone, puts them back, the words kept.
-			field := ui.Row().Key(s.key+"pbar").Style(style.Gap(8), style.Align(style.Center), style.MinHeight(44), style.Padding(0, 6, 0, 12), style.Radius(p.r(12)), style.Background(p.paper2), style.Grow(1), style.Basis(0), style.MinWidth(0),
-				style.When(a.searching.Get, style.BorderWidth(1.5), style.BorderColor(p.ink2)),
+			field := ui.Row().Key(s.key+"pbar").Style(style.Gap(8), style.Align(style.Center), style.MinHeight(44), style.Padding(0, 6, 0, 12), style.Radius(p.r(radiusPanel)), style.Background(p.paper2), style.Grow(1), style.Basis(0), style.MinWidth(0),
+				style.When(a.searching.Get, style.BorderColor(p.ink2)),
 				ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: actDockTurn, Ease: ui.EaseOut}, Width: true}))
 			field.Children(func() {
 				ui.Icon(actSearchIcon).Style(style.Width(19), style.Height(19), style.NoShrink(true), style.TextColor(p.mute)).AccessHidden(true)
@@ -236,7 +236,7 @@ func (u *UI) actPhoneDock(p *pal, s *actSrc) {
 					x := ui.ButtonBase().Key(s.key+"pq-x").Style(style.Width(ctlTouch), style.Height(ctlTouch), style.Margin(0, -6, 0, 0), style.NoShrink(true), style.Radius(p.r(ctlTouch/2)), style.Justify(style.Center), style.Align(style.Center)).
 						Label(i18n.T("清空搜索", "Clear the search")).OnClick(func() { s.q.Set("") })
 					x.Children(func() {
-						ui.Text("×").Style(style.FontSize(17), style.TextColor(p.mute))
+						ui.Text("×").Style(style.FontSize(phoneTextHead), style.TextColor(p.mute))
 					})
 				})
 			})
@@ -252,7 +252,7 @@ func (u *UI) actPhoneDock(p *pal, s *actSrc) {
 					a.qGen.Set(a.qGen.Peek() + 1)
 				})
 				cancel.Children(func() {
-					p.word(i18n.T("取消", "Cancel")).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(p.ink), style.GroupPressed(style.TextColor(p.mute)), style.NoWrap(true))
+					p.word(i18n.T("取消", "Cancel")).Style(style.FontSize(phoneTextBody), style.FontWeight(600), style.TextColor(p.ink), style.GroupPressed(style.TextColor(p.mute)), style.NoWrap(true))
 				})
 			}, func() {
 				// 筛选 counts the words searched for too, so that a search
@@ -265,7 +265,7 @@ func (u *UI) actPhoneDock(p *pal, s *actSrc) {
 					return n
 				}
 				any := func() bool { return n() > 0 }
-				fl := ui.ButtonBase().Key(s.key+"pfilter").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Justify(style.Center), style.MinHeight(44), style.MinWidth(44), style.Padding(0, 12), style.Radius(p.r(12)), style.Background(p.paper2), style.NoShrink(true),
+				fl := ui.ButtonBase().Key(s.key+"pfilter").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Justify(style.Center), style.MinHeight(44), style.MinWidth(44), style.Padding(0, 12), style.Radius(p.r(radiusPanel)), style.Background(p.paper2), style.NoShrink(true),
 					style.When(any, style.Background(p.ink)), actDockFade()).Label(i18n.T("筛选", "Filter")).
 					OnClick(func() {
 						a.popField.Set("")
@@ -276,9 +276,9 @@ func (u *UI) actPhoneDock(p *pal, s *actSrc) {
 					})
 				fl.Children(func() {
 					word := style.Of(style.TextColor(p.ink), style.When(any, style.TextColor(p.paper)))
-					p.word(i18n.T("筛选", "Filter")).Style(style.FontSize(14), style.FontWeight(600), word, style.NoWrap(true))
+					p.word(i18n.T("筛选", "Filter")).Style(style.FontSize(phoneTextNote), style.FontWeight(600), word, style.NoWrap(true))
 					ui.Show(any, func() {
-						ui.Text(func() string { return strconv.Itoa(n()) }).Style(style.FontSize(12), style.FontWeight(700), style.FontFeatures("tnum"), word)
+						ui.Text(func() string { return strconv.Itoa(n()) }).Style(style.FontSize(phoneTextLabel), style.FontWeight(600), style.FontFeatures("tnum"), word)
 					})
 				})
 				// The tester has nothing to test against a provider's routing.
@@ -319,7 +319,7 @@ func (u *UI) actPhoneLive(p *pal) {
 		}
 		return i18n.T("实时，点按暂停", "Live, tap to pause")
 	}
-	b := ui.ButtonBase().Key("pause").Style(style.Direction(style.Horizontal), style.Gap(7), style.Align(style.Center), style.Justify(style.Center), style.MinHeight(44), style.MinWidth(44), style.Padding(0, 12), style.Radius(p.r(12)), style.Background(p.paper2), style.NoShrink(true),
+	b := ui.ButtonBase().Key("pause").Style(style.Direction(style.Horizontal), style.Gap(7), style.Align(style.Center), style.Justify(style.Center), style.MinHeight(44), style.MinWidth(44), style.Padding(0, 12), style.Radius(p.r(radiusPanel)), style.Background(p.paper2), style.NoShrink(true),
 		style.BorderWidth(0), style.When(a.paused.Get, style.BorderWidth(1), style.BorderColor(p.hair)),
 		style.Pressed(style.Background(p.hair2), style.Scale(.96)),
 		// It fades with the dock's other buttons as the search takes the row.
@@ -332,12 +332,12 @@ func (u *UI) actPhoneLive(p *pal) {
 		ui.Show(a.paused.Get, func() {
 			ui.Row().Key("paused").Style(style.Gap(6), style.Align(style.Center), in).Children(func() {
 				ui.Icon(actPlayIcon).Style(style.Width(14), style.Height(14), style.TextColor(p.ink2))
-				p.word(i18n.T("已暂停", "Paused")).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
+				p.word(i18n.T("已暂停", "Paused")).Style(style.FontSize(phoneTextNote), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
 			})
 		}, func() {
 			ui.Row().Key("live").Style(style.Gap(7), style.Align(style.Center), in).Children(func() {
 				actBreathingDot(p.good)
-				p.word(i18n.T("实时", "Live")).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+				p.word(i18n.T("实时", "Live")).Style(style.FontSize(phoneTextNote), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 			})
 		})
 	})
@@ -363,9 +363,9 @@ func actBreathingDot(col style.Color) {
 
 // actPhoneIconBtn is a 44pt button of the phone's dock, with a word in it.
 func actPhoneIconBtn(p *pal, word, label string) ui.Element {
-	b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Justify(style.Center), style.MinHeight(44), style.MinWidth(44), style.Padding(0, 12), style.Radius(p.r(12)), style.Background(p.paper2), style.NoShrink(true)).Label(label)
+	b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Justify(style.Center), style.MinHeight(44), style.MinWidth(44), style.Padding(0, 12), style.Radius(p.r(radiusPanel)), style.Background(p.paper2), style.NoShrink(true)).Label(label)
 	return b.Children(func() {
-		p.word(word).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
+		p.word(word).Style(style.FontSize(phoneTextNote), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 	})
 }
 
@@ -405,13 +405,13 @@ func actPhoneRemovable(p *pal, what, value func() string, open, remove func()) u
 		b := ui.ButtonBase().Key("edit").Style(style.Direction(style.Horizontal), style.Gap(5), style.Align(style.Center), style.Padding(0, 2, 0, 13), style.Height(style.Fill), style.Shrink(1), style.MinWidth(0)).
 			Label(func() string { return what() + " " + value() }).OnClick(open)
 		b.Children(func() {
-			p.wordOf(what).Style(style.FontSize(13), style.TextColor(p.paper.Alpha(.7)), style.NoWrap(true))
-			p.lab(ui.Text(value)).Style(style.FontSize(14), style.FontWeight(600), style.TextColor(p.paper), style.NoWrap(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
+			p.wordOf(what).Style(style.FontSize(phoneTextMeta), style.TextColor(p.paper.Alpha(.7)), style.NoWrap(true))
+			p.lab(ui.Text(value)).Style(style.FontSize(phoneTextNote), style.FontWeight(600), style.TextColor(p.paper), style.NoWrap(true), style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
 		})
 		x := ui.ButtonBase().Key("x").Style(style.Width(ctlTouch), style.Height(ctlTouch), style.Margin(0, 0, 0, -4), style.Justify(style.Center), style.Align(style.Center)).
 			Label(func() string { return i18n.T("去掉", "Remove") + " " + what() }).OnClick(remove)
 		x.Children(func() {
-			ui.Text("×").Style(style.FontSize(16), style.TextColor(p.paper.Alpha(.8)))
+			ui.Text("×").Style(style.FontSize(phoneTextRow), style.TextColor(p.paper.Alpha(.8)))
 		})
 	})
 }
@@ -560,7 +560,7 @@ func (u *UI) actPhoneConns(p *pal) {
 	ui.Show(u.actIdle, func() {
 		ui.Row().Style(style.Gap(10), style.Padding(8, actPhonePad), style.Background(p.hair2), style.Align(style.Center)).Children(func() {
 			ui.Text(actIdleNote()).
-				Style(style.FontSize(13), style.TextColor(p.ink2), style.Grow(1), style.Basis(0), style.MinWidth(0))
+				Style(style.FontSize(phoneTextMeta), style.TextColor(p.ink2), style.Grow(1), style.Basis(0), style.MinWidth(0))
 			btn(p, i18n.T("去开启 →", "Turn on →")).Style(style.NoShrink(true)).OnClick(func() { u.page.Set("home") })
 		})
 	})
@@ -581,11 +581,11 @@ func (u *UI) actPhoneConns(p *pal) {
 					}
 					return i18n.T("流量现在不经过 Bowel", "Traffic isn’t going through Bowel")
 				}
-				ui.Text(head).Style(style.FontSize(17), style.FontWeight(700), style.TextColor(p.ink2), style.TextAlign(style.Center))
-				ui.Text(i18n.T("开启接管后，经过 Bowel 的连接会显示在这里。", "Turn on Takeover, and connections through Bowel show up here.")).Style(style.FontSize(13), style.TextColor(p.mute), style.TextAlign(style.Center))
+				ui.Text(head).Style(style.FontSize(phoneTextHead), style.FontWeight(600), style.TextColor(p.ink2), style.TextAlign(style.Center))
+				ui.Text(i18n.T("开启接管后，经过 Bowel 的连接会显示在这里。", "Turn on Takeover, and connections through Bowel show up here.")).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.TextAlign(style.Center))
 				btn(p, i18n.T("去主控开启 →", "Turn on in Control →")).Style(style.Margin(10, 0, 0, 0)).OnClick(func() { u.page.Set("home") })
 			}, func() {
-				ui.Text(i18n.T("没有符合条件的连接", "No matching connections")).Style(style.FontSize(13), style.TextColor(p.mute))
+				ui.Text(i18n.T("没有符合条件的连接", "No matching connections")).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute))
 			})
 		})
 	})
@@ -622,14 +622,14 @@ func (u *UI) actPhoneConnRow(p *pal, cn Conn, devs func() map[string]string) {
 		tableRowOpenTouch(row, p, open)
 		row.Children(func() {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-				ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(4)), style.Background(dot), style.NoShrink(true))
+				ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(radiusTag)), style.Background(dot), style.NoShrink(true))
 				hostCol := ink
 				if cn.Status == "failed" {
 					hostCol = p.signal
 				}
 				actClip(ui.RichText(func() {
-					ui.Text(host).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(hostCol))
-					ui.Textf(":%d", cn.Port).Style(style.FontSize(12), style.TextColor(p.mute))
+					ui.Text(host).Style(style.FontSize(phoneTextBody), style.FontWeight(600), style.TextColor(hostCol))
+					ui.Textf(":%d", cn.Port).Style(style.FontSize(phoneTextLabel), style.TextColor(p.mute))
 				})).
 					Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0))
 				// What it moves, by the host: the number the eye looks for.
@@ -653,23 +653,23 @@ func (u *UI) actPhoneConnRow(p *pal, cn Conn, devs func() map[string]string) {
 				spans := func() []ui.Span {
 					var spans []ui.Span
 					if d, ok := devs()[cn.Source]; ok {
-						spans = append(spans, ui.Span{Text: "LAN " + d + " · ", Style: style.Of(style.FontSize(13), style.TextColor(p.mute))})
+						spans = append(spans, ui.Span{Text: "LAN " + d + " · ", Style: style.Of(style.FontSize(phoneTextMeta), style.TextColor(p.mute))})
 					}
-					spans = append(spans, ui.Span{Text: u.actRouteName(cn), Style: style.Of(style.FontSize(13), style.TextColor(ink2))})
+					spans = append(spans, ui.Span{Text: u.actRouteName(cn), Style: style.Of(style.FontSize(phoneTextMeta), style.TextColor(ink2))})
 					if cn.Status == "failed" {
 						msg := actShortErr(cn.Error)
 						if cn.Node != "" {
 							msg = cn.Node + " " + msg
 						}
-						spans = append(spans, ui.Span{Text: " · " + msg, Style: style.Of(style.FontSize(13), style.TextColor(p.signal))})
+						spans = append(spans, ui.Span{Text: " · " + msg, Style: style.Of(style.FontSize(phoneTextMeta), style.TextColor(p.signal))})
 					} else if cn.Node != "" || !u.route(cn.Route).Direct {
-						spans = append(spans, ui.Span{Text: " · " + actNode(cn), Style: style.Of(style.FontSize(13), style.TextColor(ink2))})
+						spans = append(spans, ui.Span{Text: " · " + actNode(cn), Style: style.Of(style.FontSize(phoneTextMeta), style.TextColor(ink2))})
 					}
 					return spans
 				}
 				actClip(ui.Spans(spans)).Style(style.Shrink(1), style.MinWidth(0))
 				// The rule it matched, quieter, after where it went.
-				actClip(ui.Text(func() string { return u.actRuleWord(cn) }).Style(style.FontSize(12), style.TextColor(p.mute))).Style(style.Grow(1), style.Shrink(2), style.Basis(0), style.MinWidth(0), style.TextAlign(style.End))
+				actClip(ui.Text(func() string { return u.actRuleWord(cn) }).Style(style.FontSize(phoneTextLabel), style.TextColor(p.mute))).Style(style.Grow(1), style.Shrink(2), style.Basis(0), style.MinWidth(0), style.TextAlign(style.End))
 			})
 		})
 	})
@@ -949,7 +949,7 @@ func (u *UI) actPhoneLogList(p *pal) {
 			}
 			return i18n.T("还没有日志", "No logs yet")
 		}
-		ui.Text(msg).Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(40, 0), style.TextAlign(style.Center), style.Width(style.Fill))
+		ui.Text(msg).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.Padding(40, 0), style.TextAlign(style.Center), style.Width(style.Fill))
 	})
 }
 
@@ -985,13 +985,39 @@ func (u *UI) actPhoneLogRow(p *pal, l LogLine) {
 		tableRowOpenTouch(row, p, open)
 		row.Children(func() {
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-				ui.Text(l.Time.Format("15:04:05")).Style(style.Font(actMono), style.FontSize(11), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoWrap(true))
-				ui.Text(actLogTag(l.Level)).Style(style.Font(actMono), style.FontSize(11), style.FontWeight(700), style.TextColor(tag), style.NoWrap(true))
+				ui.Text(l.Time.Format("15:04:05")).Style(style.Font(actMono), style.FontSize(phoneTextLabel), style.FontFeatures("tnum"), style.TextColor(p.faint), style.NoWrap(true))
+				ui.Text(actLogTag(l.Level)).Style(style.Font(actMono), style.FontSize(phoneTextLabel), style.FontWeight(600), style.TextColor(tag), style.NoWrap(true))
 				if kind != actLogOther {
-					ui.Text(kind).Style(style.Font(actMono), style.FontSize(11), style.TextColor(p.mute), style.NoWrap(true))
+					ui.Text(kind).Style(style.Font(actMono), style.FontSize(phoneTextLabel), style.TextColor(p.mute), style.NoWrap(true))
 				}
 			})
-			ui.Text(body).Style(style.Font(actMono), style.FontSize(13), style.LineHeight(1.4), style.TextColor(text), style.MaxLines(3), style.Ellipsis("…"))
+			f := parseLog(l.Text)
+			if f.To == "" {
+				ui.Text(body).Style(style.FontSize(phoneTextMeta), style.LineHeight(leadText), style.TextColor(text), style.MaxLines(3), style.Ellipsis("…"))
+				return
+			}
+			// Who went where; under it, what came of it.
+			who := f.App
+			if who == "" {
+				who = f.Source
+			}
+			ui.RichText(func() {
+				if who != "" {
+					ui.Text(who+" → ").Style(style.FontSize(phoneTextMeta), style.TextColor(p.ink2))
+				}
+				ui.Text(f.To).Style(style.FontSize(phoneTextMeta), style.FontWeight(600), style.TextColor(p.ink))
+			}).Style(style.MaxLines(2), style.Ellipsis("…"))
+			ui.DynamicOn(func() string { _, t := u.logRoute(f.Group); return t }, func(way string) {
+				if f.Node != "" {
+					way = strings.TrimPrefix(way+" · "+f.Node, " · ")
+				}
+				if way != "" {
+					ui.Text(way).Style(style.FontSize(phoneTextLabel), style.TextColor(p.mute), style.SingleLine(true))
+				}
+				if f.Err != "" {
+					ui.Text(actShortErr(f.Err)).Style(style.FontSize(phoneTextLabel), style.TextColor(p.signal), style.MaxLines(2), style.Ellipsis("…"))
+				}
+			})
 		})
 	})
 }
@@ -1045,8 +1071,8 @@ func (u *UI) actPhoneLogSheet(p *pal) {
 			}
 			tag, text := actLogColors(p, l.Level)
 			ui.Column().Style(style.Gap(14), style.Padding(4, actPhonePad, 16, actPhonePad)).Children(func() {
-				ui.Text(actLogTag(l.Level)).Style(style.Font(actMono), style.FontSize(12), style.FontWeight(700), style.TextColor(tag))
-				ui.Text(l.Text).Style(style.Font(actMono), style.FontSize(13), style.LineHeight(1.5), style.TextColor(text)).Selectable()
+				ui.Text(actLogTag(l.Level)).Style(style.Font(actMono), style.FontSize(phoneTextLabel), style.FontWeight(600), style.TextColor(tag))
+				ui.Text(l.Text).Style(style.Font(actMono), style.FontSize(phoneTextMeta), style.LineHeight(leadCode), style.TextColor(text)).Selectable()
 				ui.Row().Style(style.Wrap(true), style.Gap(8)).Children(func() {
 					btn(p, i18n.T("复制这一行", "Copy the line")).Key("copy").OnClick(func() {
 						c.Clipboard().SetText(l.Text)
@@ -1073,7 +1099,7 @@ func (u *UI) actPhoneDevList(p *pal) {
 				}
 				return i18n.T("没有符合条件的设备", "No matching devices")
 			}
-			ui.Text(msg).Style(style.FontSize(13), style.TextColor(p.mute), style.Padding(40, 0), style.TextAlign(style.Center), style.Width(style.Fill))
+			ui.Text(msg).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.Padding(40, 0), style.TextAlign(style.Center), style.Width(style.Fill))
 		})
 		ui.For(devs, devKey, func(d DeviceView) { u.actPhoneDevRow(p, d) })
 	})
@@ -1108,13 +1134,13 @@ func (u *UI) actPhoneDevRow(p *pal, d DeviceView) {
 				dot, col = p.good, p.ink
 			}
 			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-				ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(3.5)), style.Background(dot), style.NoShrink(true))
-				name = cellClip(dispIn(ui.Text(title), p, col).Style(style.FontSize(15), style.FontWeight(600), style.TextColor(col), style.Grow(1), style.Basis(0), style.MinWidth(0)), title)
+				ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(radiusPill)), style.Background(dot), style.NoShrink(true))
+				name = cellClip(dispIn(ui.Text(title), p, col).Style(style.FontSize(phoneTextBody), style.FontWeight(600), style.TextColor(col), style.Grow(1), style.Basis(0), style.MinWidth(0)), title)
 				actDevRouteTag(p, d)
 				chevron(p.mute, open)
 			})
 			ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(0, 0, 0, 15)).Children(func() {
-				sub = cellClip(ui.Text(line).Style(style.FontSize(13), style.TextColor(p.mute), style.Grow(1), style.Basis(0), style.MinWidth(0)), line)
+				sub = cellClip(ui.Text(line).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.Grow(1), style.Basis(0), style.MinWidth(0)), line)
 				if d.Down+d.Up > 0 {
 					cellNum("↓ "+fmtBytes(d.Down)+" ↑ "+fmtBytes(d.Up), 13, p.ink2).Style(style.NoShrink(true))
 				}

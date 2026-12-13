@@ -91,13 +91,13 @@ func (u *UI) tvActivity(p *pal) {
 					rc := func() s.Color { return p.routeColor(a.Get().Route) }
 					ui.Column().Style(s.Gap(6), s.Padding(10, 4), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
 						ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-							ui.Box().Style(s.Width(10), s.Height(10), s.Radius(3), s.Background(rc), s.NoShrink(true))
+							ui.Box().Style(s.Width(10), s.Height(10), s.Radius(radiusMark), s.Background(rc), s.NoShrink(true))
 							ui.Text(appName(a.Peek().App)).Style(s.FontSize(tvBody), s.FontWeight(600), tvInk(p, p.ink), s.SingleLine(true), s.Ellipsis("…"), s.Grow(1), s.Basis(0), s.MinWidth(0))
 							ui.Text(func() string { return fmtRate(a.Get().Down) }).Style(s.FontSize(tvSmall+1), s.FontWeight(600), s.FontFeatures("tnum"), tvInk(p, p.ink2), s.NoWrap(true), s.NoShrink(true))
 						})
 						// Its share of what goes through now, in its group's color.
-						ui.Box().Style(s.Height(3), s.Radius(2), s.Background(p.hair2)).Children(func() {
-							ui.Box().Style(s.Height(3), s.Radius(2), s.Background(rc), s.Width(func() s.Length {
+						ui.Box().Style(s.Height(3), s.Radius(radiusMark), s.Background(p.hair2)).Children(func() {
+							ui.Box().Style(s.Height(3), s.Radius(radiusMark), s.Background(rc), s.Width(func() s.Length {
 								v := a.Get()
 								return s.Percent(float32(max(2, 100*(v.Down+v.Up)/top())))
 							}))
@@ -179,7 +179,7 @@ func (u *UI) tvUpdateAll(p *pal) {
 		return slices.ContainsFunc(u.snap.Get().Providers, func(pv ProviderView) bool { return pv.Kind == "subscription" && pv.Enabled })
 	}, func() {
 		label := i18n.T("全部更新", "Update all")
-		b := ui.ButtonBase().Key("tv-prov-all").Style(s.Direction(s.Horizontal), s.Height(38), s.MinWidth(56+5*(tvSmall+1)), s.Padding(0, 16), s.Margin(0, 0, 6, 0), s.Gap(8), s.Radius(19), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Background(p.card)).Label(label).OnClick(func() {
+		b := ui.ButtonBase().Key("tv-prov-all").Style(s.Direction(s.Horizontal), s.Height(38), s.MinWidth(56+5*(tvSmall+1)), s.Padding(0, 16), s.Margin(0, 0, 6, 0), s.Gap(8), s.Radius(radiusPill), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Background(p.card)).Label(label).OnClick(func() {
 			// Asked of the app: the window hears of an update a moment late.
 			if u.app != nil && !u.app.busy("providers") {
 				u.do(func() error { return u.app.updateAll(bg()) })

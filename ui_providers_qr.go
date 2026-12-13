@@ -291,13 +291,13 @@ func (u *UI) provCameraDialog(p *pal) {
 		panel.Key("camera")
 		w := dialogW(520)
 		ui.Column().Style(style.Gap(12), style.Width(w)).Children(func() {
-			ui.Text(i18n.T("用摄像头扫描二维码", "Scan a QR code with the camera")).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
-			ui.Box().Style(style.Width(w), style.Height(func() float32 { return w() * 292 / 520 }), style.Radius(p.r(10)), style.Background(style.Hex("#000000")), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
+			dialogTitle(p, i18n.T("用摄像头扫描二维码", "Scan a QR code with the camera"))
+			ui.Box().Style(style.Width(w), style.Height(func() float32 { return w() * 292 / 520 }), style.Radius(p.r(radiusCard)), style.Background(style.Hex("#000000")), style.Justify(style.Center), style.Align(style.Center)).Children(func() {
 				if phoneCamera != nil { // fixed for the process: the camera's own picture, as it is opened
 					ui.DynamicOn(pr.camOpen.Get, func(open bool) {
 						if view := pr.camView; open && view != nil {
 							view()
-							ui.Box().Style(style.Width(180), style.Height(180), style.Radius(p.r(14)), style.BorderWidth(2), style.BorderColor(style.RGBA(255, 255, 255, .85)))
+							ui.Box().Style(style.Width(180), style.Height(180), style.Radius(p.r(radiusLarge)), style.BorderWidth(2), style.BorderColor(style.RGBA(255, 255, 255, .85)))
 						}
 					})
 					return
@@ -307,10 +307,10 @@ func (u *UI) provCameraDialog(p *pal) {
 					// your hand does. It is read as the camera sees it.
 					ui.Image(func() ui.ImageSource { return pr.camFrame.Get() }).Fit(ui.Cover).
 						Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.ScaleX(-1))
-					ui.Box().Style(style.Width(180), style.Height(180), style.Radius(p.r(14)), style.BorderWidth(2), style.BorderColor(style.RGBA(255, 255, 255, .85)))
+					ui.Box().Style(style.Width(180), style.Height(180), style.Radius(p.r(radiusLarge)), style.BorderWidth(2), style.BorderColor(style.RGBA(255, 255, 255, .85)))
 				}, func() {
 					ui.Show(func() bool { return pr.camErr.Get() == "" }, func() {
-						ui.Text(i18n.T("正在打开摄像头…", "Opening the camera…")).Style(style.FontSize(12.5), style.TextColor(style.RGBA(255, 255, 255, .7)))
+						ui.Text(i18n.T("正在打开摄像头…", "Opening the camera…")).Style(style.FontSize(textBody), style.TextColor(style.RGBA(255, 255, 255, .7)))
 					})
 				})
 			})
@@ -324,8 +324,8 @@ func (u *UI) provCameraDialog(p *pal) {
 					return i18n.T("把二维码放进框里，读到后会填入添加栏。没有画面的话，在系统设置里允许 Bowel 使用相机", "Hold the code in the frame: once read, it goes into the add bar. With no picture, allow Bowel the camera in the system's Settings")
 				}
 				return i18n.T("把二维码放进框里，读到后会填入添加栏", "Hold the code in the frame: once read, it goes into the add bar")
-			}).Style(style.FontSize(12), style.TextColor(p.mute), style.When(failed, style.TextColor(p.warn)))
-			ui.Row().Style(style.Justify(style.End)).Children(func() {
+			}).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.When(failed, style.TextColor(p.warn)))
+			dialogFoot(func() {
 				button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("cam-cancel").OnClick(func() { pr.camOpen.Set(false) })
 			})
 		})
@@ -402,19 +402,19 @@ func (u *UI) qrHintView(h *qrHint) {
 			const pad = 10
 			if len(rs) == 1 {
 				// A shadow wide enough to cover the display dims all but the code.
-				ui.Box().Key(i).Style(style.Position(style.Absolute), style.Left(x-pad), style.Top(y-pad), style.Width(w+2*pad), style.Height(hh+2*pad), style.Radius(p.r(14)),
+				ui.Box().Key(i).Style(style.Position(style.Absolute), style.Left(x-pad), style.Top(y-pad), style.Width(w+2*pad), style.Height(hh+2*pad), style.Radius(p.r(radiusLarge)),
 					style.Shadow(style.BoxShadow{Spread: 6000, Color: style.RGBA(0, 0, 0, .32)}))
 			}
-			ui.Box().Key(100+i).Style(style.Position(style.Absolute), style.Left(x-pad), style.Top(y-pad), style.Width(w+2*pad), style.Height(hh+2*pad), style.Radius(p.r(14)),
+			ui.Box().Key(100+i).Style(style.Position(style.Absolute), style.Left(x-pad), style.Top(y-pad), style.Width(w+2*pad), style.Height(hh+2*pad), style.Radius(p.r(radiusLarge)),
 				style.BorderWidth(3), style.BorderColor(edge), style.Shadow(style.BoxShadow{Blur: 22, Spread: 2, Color: edge.Alpha(.55)}),
 				style.Origin(.5, .5), style.Scale(func() float32 { return 1.18 - .18*a.Get() })) // closes in on the code as it shows
 			ty := y - pad - 38
 			if ty < 8 {
 				ty = y + hh + pad + 10 // no room above: below
 			}
-			ui.Row().Key(200+i).Style(style.Position(style.Absolute), style.Left(x-pad), style.Top(ty), style.Height(30), style.Padding(0, 13), style.Radius(p.r(15)), style.Align(style.Center), style.Gap(6),
-				style.Background(edge), style.Shadow(style.BoxShadow{Y: 4, Blur: 14, Color: style.RGBA(0, 0, 0, .25)})).Children(func() {
-				ui.Text(word).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(ink), style.MaxLines(1))
+			ui.Row().Key(200+i).Style(style.Position(style.Absolute), style.Left(x-pad), style.Top(ty), style.Height(30), style.Padding(0, 13), style.Radius(p.r(radiusPill)), style.Align(style.Center), style.Gap(6),
+				style.Background(edge), style.Shadow(shadowPop)).Children(func() {
+				ui.Text(word).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(ink), style.MaxLines(1))
 			})
 		}
 	})
@@ -456,23 +456,23 @@ func (u *UI) provShareDialog(p *pal) {
 		id, text, code, bmp, fail := pr.shareID, pr.shareText, pr.shareCode, pr.shareBmp, pr.shareErr
 		pv := provByID(u.snap.Peek().Providers, id)
 		kind, name := pv.Kind, pv.Name
-		ui.Column().Style(style.Gap(12), style.Width(dialogW(340)), style.Align(style.Center)).Children(func() {
-			ui.Text(name).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.MaxLines(1))
-			ui.Text(provKindWord(kind)).Style(style.FontSize(11.5), style.TextColor(p.mute))
+		dialogBox(panel, p, 340, func() {
+			dialogTitle(p, name)
+			ui.Text(provKindWord(kind)).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 			if bmp != nil {
 				// Black on white in either theme, as scanners expect.
-				ui.Box().Style(style.Width(264), style.Height(264), style.Radius(p.r(10)), style.Background(style.Hex("#ffffff"))).Children(func() {
+				ui.Box().Style(style.Width(264), style.Height(264), style.Radius(p.r(radiusCard)), style.Background(style.Hex("#ffffff"))).Children(func() {
 					ui.Image(bmp).Style(style.Width(style.Fill), style.Height(style.Fill)).Label(i18n.T("二维码", "QR code"))
 				})
-				ui.Text(i18n.T("用 Bowel、Clash Meta、Shadowrocket 等扫码添加", "Scan it with Bowel, Clash Meta, Shadowrocket, …")).Style(style.FontSize(12), style.TextColor(p.mute))
+				ui.Text(i18n.T("用 Bowel、Clash Meta、Shadowrocket 等扫码添加", "Scan it with Bowel, Clash Meta, Shadowrocket, …")).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 			}
 			if fail != "" {
-				ui.Text(fail).Style(style.FontSize(12.5), style.TextColor(p.warn), style.Padding(20, 0))
+				ui.Text(fail).Style(style.FontSize(textBody), style.TextColor(p.warn), style.Padding(20, 0))
 			}
 			if text != "" {
-				ui.Text(text).Style(style.Font("SF Mono, Menlo"), style.FontSize(11), style.TextColor(p.ink2), style.MaxLines(3), style.AlignSelf(style.Stretch)).Selectable()
+				ui.Text(text).Style(style.Font("SF Mono, Menlo"), style.FontSize(textLabel), style.TextColor(p.ink2), style.MaxLines(3), style.AlignSelf(style.Stretch)).Selectable()
 			}
-			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0), style.AlignSelf(style.Stretch)).Children(func() {
+			dialogFoot(func() {
 				if text != "" {
 					button(p, provCopyWord(kind), ctlPlain, ctlM).Key("share-copy").OnClick(func() {
 						c.Clipboard().SetText(text)
@@ -488,7 +488,7 @@ func (u *UI) provShareDialog(p *pal) {
 				}
 				ui.Box().Style(style.Grow(1))
 				button(p, i18n.T("完成", "Done"), ctlPlain, ctlM).Key("share-done").OnClick(func() { pr.shareOpen.Set(false) })
-			})
-		})
+			}).Style(style.AlignSelf(style.Stretch))
+		}).Style(style.Align(style.Center))
 	})
 }

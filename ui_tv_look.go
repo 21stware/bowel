@@ -169,7 +169,7 @@ func (u *UI) tvAccents(p *pal, s settings.Settings, cur *skin) {
 				}
 				// Past a small control's size: the focus lays its capsule
 				// under the swatch, as under a card, rather than a thin ring.
-				b := ui.ButtonBase().Key(key).Style(style.Width(54), style.Height(54), style.Radius(27)).Role(ui.RoleRadio).Checked(on).Label(w.name)
+				b := ui.ButtonBase().Key(key).Style(style.Width(54), style.Height(54), style.Radius(radiusPill)).Role(ui.RoleRadio).Checked(on).Label(w.name)
 				if !on {
 					b.OnClick(func() { u.setOpt(func(s *settings.Settings) { s.Accent = w.hex }) })
 				}

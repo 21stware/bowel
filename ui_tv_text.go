@@ -70,7 +70,7 @@ func (u *UI) tvWords(p *pal, key, title string, keys, names []string, sel func()
 		ui.Row().Role(ui.RoleRadioGroup).Label(title).FocusGroup(ui.Horizontal).Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			for i, name := range names {
 				on := func() bool { return sel() == i }
-				b := ui.ButtonBase().Key(keys[i]).Style(style.Direction(style.Vertical), style.Height(46), style.Padding(0, 20), style.Radius(23), style.Align(style.Center), style.Justify(style.Center),
+				b := ui.ButtonBase().Key(keys[i]).Style(style.Direction(style.Vertical), style.Height(46), style.Padding(0, 20), style.Radius(radiusPill), style.Align(style.Center), style.Justify(style.Center),
 					style.When(on, style.Background(p.card))).
 					Role(ui.RoleRadio).Checked(on).Label(name).OnClick(func() {
 					if !ui.Untrack(on) {

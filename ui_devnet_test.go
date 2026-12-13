@@ -28,7 +28,7 @@ func TestDevnetSection(t *testing.T) {
 		}
 	})
 	dev := func() DevNet { return u.snap.Peek().Dev }
-	tt := ui.NewTesterWith(u.settingsView, 760, 1100, ui.TesterOptions{})
+	tt := ui.NewTesterWith(u.settingsView, 760, 1240, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if err := tt.Click("开发者网络"); err != nil {
 		t.Fatal(err)

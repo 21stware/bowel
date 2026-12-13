@@ -10,7 +10,6 @@ package main
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -33,13 +32,13 @@ func phoneListRow(p *pal, key string, icon *ui.SVG, title, sub string, value fun
 			ui.Icon(icon).Style(style.Width(20), style.Height(20), style.NoShrink(true), style.TextColor(p.ink2))
 		}
 		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-			p.word(title).Style(style.FontSize(16), style.FontWeight(500), style.TextColor(p.ink))
+			p.word(title).Style(style.FontSize(phoneTextRow), style.FontWeight(500), style.TextColor(p.ink))
 			if sub != "" {
-				ui.Text(sub).Style(style.FontSize(13), style.TextColor(p.mute), style.MaxLines(2), style.Ellipsis("…"))
+				ui.Text(sub).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.MaxLines(2), style.Ellipsis("…"))
 			}
 		})
 		if value != nil {
-			ui.Text(value).Style(style.FontSize(15), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MaxWidth(style.Percent(45)))
+			ui.Text(value).Style(style.FontSize(phoneTextBody), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MaxWidth(style.Percent(45)))
 		}
 		phoneChevron(p.faint, false)
 	})
@@ -58,9 +57,9 @@ func phoneBtn(p *pal, label string, primary bool) ui.Element {
 	}
 	// As the desktop's pill: the skin's adornments, and capitals or a
 	// monospace a size smaller so a label stays one line.
-	size := float32(15)
+	size := float32(phoneTextBody)
 	if (p.caps || p.mono()) && latin(label) {
-		size = 14
+		size = phoneTextNote
 	}
 	return b.Children(func() {
 		adorn(p, "round-button", rad)
@@ -90,9 +89,9 @@ func phoneBtnSmall(p *pal, label string) ui.Element {
 		pt.Border(f, p.hair, 1, rr)
 	})
 	repaintOn(b, down.Get)
-	size := float32(13)
+	size := float32(phoneTextMeta)
 	if (p.caps || p.mono()) && latin(label) {
-		size = 12
+		size = phoneTextLabel
 	}
 	return b.Children(func() {
 		adorn(p, "round-button", rad)
@@ -124,11 +123,11 @@ func phoneChoice(p *pal, key, title string, labels []string, sel func() int, set
 		}
 		return ""
 	}
-	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.MinHeight(phoneTap), style.Padding(0, 4, 0, 10), style.Gap(4), style.Align(style.Center), style.Radius(p.r(8)), style.Shrink(1), style.MinWidth(0),
+	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.MinHeight(phoneTap), style.Padding(0, 4, 0, 10), style.Gap(4), style.Align(style.Center), style.Radius(p.r(radiusBox)), style.Shrink(1), style.MinWidth(0),
 		style.Pressed(style.Background(p.hair2))).
 		Label(func() string { return title + ", " + cur() })
 	b.OnClick(func() { open.Set(true) }).Children(func() {
-		p.wordOf(cur).Style(style.FontSize(15), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+		p.wordOf(cur).Style(style.FontSize(phoneTextBody), style.TextColor(p.mute), style.NoWrap(true), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 		phoneChevron(p.faint, false)
 	})
 	opts := make([]phoneOpt, len(labels))
@@ -159,7 +158,7 @@ func phoneActions(p *pal, open *ui.Signal[bool], title, sub string, acts func() 
 		var rows []phoneLine
 		band := float32(0)
 		for i, a := range acts() {
-			rows = append(rows, phoneLine{a.label, 16, a.sub})
+			rows = append(rows, phoneLine{a.label, phoneTextRow, a.sub})
 			if a.danger && i > 0 && band == 0 {
 				band = 8
 			}
@@ -193,9 +192,9 @@ func phoneActions(p *pal, open *ui.Signal[bool], title, sub string, acts func() 
 					}
 				}).Children(func() {
 					ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
-						p.word(a.label).Style(style.FontSize(16), style.TextColor(col))
+						p.word(a.label).Style(style.FontSize(phoneTextRow), style.TextColor(col))
 						if a.sub != "" {
-							ui.Text(a.sub).Style(style.FontSize(13), style.TextColor(p.mute), style.MaxLines(2), style.Ellipsis("…"))
+							ui.Text(a.sub).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.MaxLines(2), style.Ellipsis("…"))
 						}
 					})
 				})
@@ -234,7 +233,7 @@ func (u *UI) phoneSwitch(p *pal, key, title string, desc func() string, val, off
 			return 1
 		}
 		return 0
-	}, ui.Animation{Duration: 180 * time.Millisecond, Ease: ui.EaseOut})
+	}, motionShort)
 	b.OnClick(func() {
 		if !ui.Untrack(off) {
 			set(!ui.Untrack(val))
@@ -312,7 +311,7 @@ func (u *UI) phoneSettingsList(p *pal, open func(id string), main bool) {
 		ui.Row().Style(style.NoShrink(true), style.Align(style.Center), style.Padding(0, phoneX, 0, 0)).Children(func() {
 			phoneTitle(p, i18n.T("设置", "Settings")).Style(style.Grow(1))
 			ui.Show(busy, func() {
-				shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(13), style.FontWeight(500), style.TextColor(p.mute)), true, p)
+				shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(phoneTextMeta), style.FontWeight(500), style.TextColor(p.mute)), true, p)
 			})
 		})
 		at := ui.NewScrollState()
@@ -333,7 +332,7 @@ func (u *UI) phoneSettingsList(p *pal, open func(id string), main bool) {
 		// the tab bar hides). What it finds lists in the page above it.
 		ui.Row().Style(style.NoShrink(true), style.Padding(space2, phoneX, space2, phoneX), style.Background(p.paper), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			ui.SearchField(query).
-				Placeholder(i18n.T("搜索设置", "Search settings")).Key("find").Style(style.Height(phoneTap), style.FontSize(15), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label(i18n.T("搜索设置", "Search settings"))
+				Placeholder(i18n.T("搜索设置", "Search settings")).Key("find").Style(style.Height(phoneTap), style.FontSize(phoneTextBody), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label(i18n.T("搜索设置", "Search settings"))
 		})
 	})
 }
@@ -341,7 +340,7 @@ func (u *UI) phoneSettingsList(p *pal, open func(id string), main bool) {
 // phoneSettingsGroups 是设置首页的分组列表，和内核的状态。
 func (u *UI) phoneSettingsGroups(p *pal, open func(id string), main bool) {
 	if main {
-		// 路由组 and 提供商 are not settings: the board's 分组策略 and the
+		// 路由组 and 提供商 are not settings: the board's 路由组 and the
 		// 提供商 tab have them.
 		u.phoneTakeover(p)
 	}
@@ -363,7 +362,7 @@ func (u *UI) phoneSettingsGroups(p *pal, open func(id string), main bool) {
 	}
 	core := func() Core { return u.snap.Get().Core }
 	ui.Row().Style(style.Gap(space2), style.Padding(space5, phoneX, 0, phoneX), style.Align(style.Center)).Children(func() {
-		ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(4)), style.NoShrink(true), style.Background(func() style.Color {
+		ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(radiusTag)), style.NoShrink(true), style.Background(func() style.Color {
 			switch core().State {
 			case "running":
 				return p.good
@@ -381,7 +380,7 @@ func (u *UI) phoneSettingsGroups(p *pal, open func(id string), main bool) {
 				ver += " " + cs.Version
 			}
 			return ver + " · " + coreStateWord(cs.State)
-		}).Style(style.FontSize(13), style.TextColor(p.mute))
+		}).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute))
 	})
 }
 
@@ -436,7 +435,7 @@ func (u *UI) phoneSettingsPage(p *pal, r *ui.Route, id string) {
 func (u *UI) phoneSecBody(p *pal, key string, sec settingsSection, pad style.Attr) {
 	ui.ScrollView().Key(key).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), pad).Children(func() {
 		ui.Show(func() bool { return u.pending("settings") }, func() {
-			shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(13), style.FontWeight(500), style.TextColor(p.mute)), true, p).Style(style.Padding(0, 0, space2, 0))
+			shimmer(ui.Text(i18n.T("正在应用…", "Applying…")).Style(style.FontSize(phoneTextMeta), style.FontWeight(500), style.TextColor(p.mute)), true, p).Style(style.Padding(0, 0, space2, 0))
 		})
 		optLit = u.set.lighting(sec.id)
 		defer func() { optLit = nil }()
@@ -456,7 +455,7 @@ func (u *UI) phoneSettingsWindow(p *pal) {
 		style.Padding(func() style.Edges { return style.Edges{Top: safe.Get().Top} })).Children(func() {
 		ui.DynamicOn(u.set.winSec.Get, func(id string) {
 			ui.Row().Style(style.Height(52), style.NoShrink(true), style.Padding(0, phoneX, 0, 4), style.Gap(4), style.Align(style.Center)).Children(func() {
-				ui.ButtonBase().Key("back").Style(style.Width(phoneTap), style.Height(phoneTap), style.Radius(p.r(22)), style.Align(style.Center), style.Justify(style.Center),
+				ui.ButtonBase().Key("back").Style(style.Width(phoneTap), style.Height(phoneTap), style.Radius(p.r(radiusPill)), style.Align(style.Center), style.Justify(style.Center),
 					style.Pressed(style.Background(p.hair2))).
 					Label(i18n.T("返回", "Back")).OnClick(func() {
 					if id != "" {
@@ -469,7 +468,7 @@ func (u *UI) phoneSettingsWindow(p *pal) {
 				if id != "" {
 					title = sectionByID(id).name()
 				}
-				p.word(title).Style(style.FontSize(17), style.FontWeight(650), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+				p.word(title).Style(style.FontSize(phoneTextHead), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Ellipsis("…"), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 			})
 			if id == "" {
 				ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {

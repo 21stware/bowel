@@ -125,10 +125,7 @@ func (u *UI) wayLine(p *pal) {
 						case l.chosen:
 							col = p.ink2
 						}
-						word := []style.Attr{style.FontSize(20), style.FontWeight(600), style.TextColor(col), style.NoWrap(true)}
-						if !l.chosen {
-							word = append(word, style.GroupHover(style.TextColor(p.ink2)))
-						}
+						word := []style.Attr{style.FontSize(textTitle), style.FontWeight(600), style.TextColor(col), style.NoWrap(true)}
 						// The word flies to its card's title when the cell opens.
 						u.share(entryMatch{id}, "entry:"+id, func() ui.Element {
 							return shimmer(dispIn(ui.Text(wayWord(id)), p, col).Style(word...), l.busy, p)
@@ -157,9 +154,9 @@ func (u *UI) wayLine(p *pal) {
 		}
 		text := func() string { _, t, _ := status(); return t }
 		ui.Row().Style(style.Gap(6), style.Shrink(1), style.MinWidth(0), style.Align(style.Center)).Children(func() {
-			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(p.r(3)), style.NoShrink(true), style.Background(func() style.Color { d, _, _ := status(); return d }))
+			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(p.r(radiusPill)), style.NoShrink(true), style.Background(func() style.Color { d, _, _ := status(); return d }))
 			ui.DynamicOn(func() bool { return u.pending("entry:" + id()) }, func(busy bool) {
-				shimmer(ui.Text(text).Style(style.FontSize(11.5), style.Shrink(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"),
+				shimmer(ui.Text(text).Style(style.FontSize(textMeta), style.Shrink(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"),
 					style.TextColor(func() style.Color { _, _, c := status(); return c })).Tooltip(text), busy, p)
 			})
 		})
@@ -203,7 +200,7 @@ func (u *UI) modeLine(p *pal) {
 							}
 							return p.mute
 						})).AccessHidden(true)
-					ctlWord(p, label, p.ink2, 500).Style(word, style.FontSize(12), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
+					ctlWord(p, label, p.ink2, 500).Style(word, style.FontSize(textMeta), style.Ellipsis("…"), style.Shrink(1), style.MinWidth(0))
 				})
 			})
 		}
@@ -236,7 +233,7 @@ func (u *UI) takeoverNormal(p *pal) {
 		// 开发者配置's fold is on the title's line, so that folded the cell
 		// fits the board's last row, beside 流量.
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-			cellKicker(p, "takeover", takeoverWord())
+			boardKicker(p, "takeover", takeoverWord(), false)
 			u.devFoldRow(p)
 		})
 		ui.Column().Style(style.Margin(-2, 0, 0, 0)).Children(func() {
@@ -315,14 +312,14 @@ func (u *UI) devFoldRow(p *pal) {
 	ui.ButtonBase().Key("dev-fold").Label(devSetupWord()).Style(style.Grow(1), style.MinWidth(0), style.Gap(8), style.Align(style.Center), style.Cursor(style.CursorPointer)).
 		OnClick(func() { open.Update(func(o bool) bool { return !o }) }).Children(func() {
 		ui.Spacer().Style(style.MinWidth(0))
-		ui.Text(summary).Style(style.FontSize(11.5), style.Shrink(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"),
+		ui.Text(summary).Style(style.FontSize(textMeta), style.Shrink(1), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"),
 			style.TextColor(func() style.Color {
 				if !open.Get() && warn() != "" {
 					return p.warn
 				}
 				return p.mute
 			})).Tooltip(summary)
-		ui.Text(devSetupWord()).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
+		ui.Text(devSetupWord()).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true), style.NoShrink(true))
 		chevron(p.ink2, open.Get)
 	})
 }
@@ -446,7 +443,7 @@ func (u *UI) takeoverExpanded(p *pal) {
 		detailTitle(p, i18n.T("接管、共享与开发工具", "Takeover, sharing and dev tools"))
 	}, func() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
-			ui.Text(i18n.T("接管", "Takeover")).Style(style.FontSize(12.5), style.FontWeight(600), style.TextColor(p.ink))
+			ui.Text(i18n.T("接管", "Takeover")).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
 			appSwitch(p, func() bool { return u.snap.Get().Takeover.On }, func(on bool) {
 				u.do(func() error { return u.app.setTakeover(on) })
 			}).Label(i18n.T("接管", "Take over")).Disabled(func() bool { return u.pending("takeover") })

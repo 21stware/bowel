@@ -200,10 +200,10 @@ func (u *UI) nearbyNetNow() nearbyNet {
 // nearbyNetChip is the network, at the page's top right.
 func (u *UI) nearbyNetChip(p *pal) {
 	net := ui.NewMemo(u.nearbyNetNow)
-	ui.Row().Style(style.Gap(7), style.Padding(5, 12), style.Radius(p.r(999)), style.Align(style.Center), style.Background(p.accent.Alpha(.16)), style.BorderWidth(1), style.BorderColor(p.accent.Alpha(.4))).Children(func() {
-		ui.Text(func() string { return net.Get().kind }).Style(style.FontSize(11), style.FontWeight(600), style.TextColor(p.mute), style.NoWrap(true))
+	ui.Row().Style(style.Gap(7), style.Padding(5, 12), style.Radius(p.r(radiusPill)), style.Align(style.Center), style.Background(p.accent.Alpha(.16)), style.BorderWidth(1), style.BorderColor(p.accent.Alpha(.4))).Children(func() {
+		ui.Text(func() string { return net.Get().kind }).Style(style.FontSize(textLabel), style.FontWeight(600), style.TextColor(p.mute), style.NoWrap(true))
 		ui.Show(func() bool { return net.Get().name != "" }, func() {
-			ui.Text(func() string { return net.Get().name }).Style(style.FontSize(14), style.FontWeight(800), style.TextColor(p.ink), style.NoWrap(true))
+			ui.Text(func() string { return net.Get().name }).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 		})
 	})
 }
@@ -216,14 +216,14 @@ func (u *UI) nearbySection(p *pal, _ settings.Settings) {
 	}
 	if !searching() {
 		ui.Show(func() bool { return n.sending.Get() != nil }, func() {
-			ui.Row().Key("nearby-sending").Style(style.Gap(10), style.Margin(12, 0, 0, 0), style.Padding(10, 13), style.Radius(p.r(10)), style.Align(style.Center), style.Background(p.warn.Alpha(.13))).Children(func() {
+			ui.Row().Key("nearby-sending").Style(style.Gap(10), style.Margin(12, 0, 0, 0), style.Padding(10, 13), style.Radius(p.r(radiusCard)), style.Align(style.Center), style.Background(p.warn.Alpha(.13))).Children(func() {
 				shimmer(ui.Text(func() string {
 					name := ""
 					if d := n.sending.Get(); d != nil {
 						name = d.Name
 					}
 					return fmt.Sprintf(i18n.T("已发给 %s，等对方确认", "Sent to %s, waiting for them to confirm"), name)
-				}), true, p).Style(style.FontSize(12.5), style.Grow(1))
+				}), true, p).Style(style.FontSize(textBody), style.Grow(1))
 				btn(p, i18n.T("取消", "Cancel")).Key("nearby-cancel").OnClick(func() {
 					if n.cancel != nil {
 						n.cancel()
@@ -232,7 +232,7 @@ func (u *UI) nearbySection(p *pal, _ settings.Settings) {
 			})
 		})
 		ui.Row().Style(style.Padding(20, 0, 2, 0), style.Align(style.Center)).Children(func() {
-			p.word(i18n.T("附近的 Bowel", "Nearby Bowels")).Style(style.FontSize(11.5), style.FontWeight(700), style.TextColor(p.faint), style.Grow(1))
+			p.word(i18n.T("附近的 Bowel", "Nearby Bowels")).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.faint), style.Grow(1))
 			ui.DynamicOn(n.searching.Get, func(on bool) {
 				label := i18n.T("搜索", "Search")
 				if on {
@@ -256,7 +256,7 @@ func (u *UI) nearbySection(p *pal, _ settings.Settings) {
 	})
 	if !searching() {
 		ui.Show(func() bool { return len(n.found.Get()) == 0 && !n.searching.Get() }, func() {
-			ui.Text(i18n.T("没有找到。对方要开着 Bowel，并连在同一个网络。", "None found. The other device needs Bowel open, on the same network.")).Style(style.FontSize(12), style.TextColor(p.mute), style.Padding(10, 0))
+			ui.Text(i18n.T("没有找到。对方要开着 Bowel，并连在同一个网络。", "None found. The other device needs Bowel open, on the same network.")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Padding(10, 0))
 		})
 	}
 	optRow(p, i18n.T("直接输入地址", "Send to an address"), i18n.T("没搜到时，填对方 Bowel 的局域网地址", "When it isn't found: the other Bowel's address on this network"), func() {
@@ -282,13 +282,13 @@ func (u *UI) nearbySection(p *pal, _ settings.Settings) {
 					return
 				}
 				bmp := ui.NewBitmap(code).Pixelated()
-				ui.Box().Key("nearby-qr").Style(style.Width(116), style.Height(116), style.NoShrink(true), style.Radius(p.r(8)), style.Background(style.Hex("#ffffff")), style.Padding(6)).Children(func() {
+				ui.Box().Key("nearby-qr").Style(style.Width(116), style.Height(116), style.NoShrink(true), style.Radius(p.r(radiusBox)), style.Background(style.Hex("#ffffff")), style.Padding(6)).Children(func() {
 					ui.Image(bmp).Style(style.Width(style.Fill), style.Height(style.Fill)).Label(i18n.T("二维码", "QR code"))
 				})
 			})
 			ui.Column().Style(style.Gap(3), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				ui.Text(i18n.T("用装了 Bowel 的手机扫码", "Scan with a phone that has Bowel")).Style(style.FontSize(13), style.FontWeight(600), style.TextColor(p.ink))
-				ui.Text(phoneSays(i18n.T("相机、微信扫一扫都可以。手机的配置会发到这台电脑，这里确认后才接收。", "The camera or WeChat will do. The phone's configuration comes here, and is taken once you confirm."))).Style(style.FontSize(11.5), style.TextColor(p.mute))
+				ui.Text(i18n.T("用装了 Bowel 的手机扫码", "Scan with a phone that has Bowel")).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
+				ui.Text(phoneSays(i18n.T("相机、微信扫一扫都可以。手机的配置会发到这台电脑，这里确认后才接收。", "The camera or WeChat will do. The phone's configuration comes here, and is taken once you confirm."))).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 			})
 		})
 	}
@@ -324,22 +324,22 @@ func (u *UI) nearbyDialog(p *pal) {
 			k.answer(a)
 			u.near.ask.Set(nil)
 		}
-		ui.Column().Style(style.Gap(10), style.Width(dialogW(440))).Children(func() {
+		dialogBox(panel, p, 440, func() {
 			// The address beside the name, which anyone can choose.
 			ui.Row().Style(style.Gap(8), style.Align(style.Baseline)).Children(func() {
-				ui.Text(k.from.Name).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
-				ui.Text(k.from.Addr).Style(style.FontSize(11.5), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+				ui.Text(k.from.Name).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(p.ink), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+				ui.Text(k.from.Addr).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 			})
 			sub := i18n.T("想把配置发给你", "wants to send you its configuration")
 			if k.via == nearby.ViaQR {
 				sub = i18n.T("扫了你的码，想把配置发给你", "scanned your code and wants to send you its configuration")
 			}
-			ui.Text(nearbyKindWord(k.from.Kind)+" · "+sub).Style(style.FontSize(12.5), style.TextColor(p.ink2))
-			ui.Column().Style(style.Margin(4, 0, 0, 0), style.Radius(p.r(10)), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
+			ui.Text(nearbyKindWord(k.from.Kind)+" · "+sub).Style(style.FontSize(textBody), style.TextColor(p.ink2))
+			ui.Column().Style(style.Margin(4, 0, 0, 0), style.Radius(p.r(radiusCard)), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 				line := func(key, val string) {
 					ui.Row().Style(style.Padding(6, 11), style.Gap(10), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-						ui.Text(key).Style(style.FontSize(12), style.TextColor(p.mute), style.Grow(1))
-						ui.Text(val).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.ink))
+						ui.Text(key).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Grow(1))
+						ui.Text(val).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink))
 					})
 				}
 				sum := k.sum
@@ -352,23 +352,23 @@ func (u *UI) nearbyDialog(p *pal) {
 				line(i18n.T("规则集", "Rule sets"), fmt.Sprintf(i18n.T("%d 个", "%d"), sum.RuleSets))
 				line(i18n.T("其他设置", "Other settings"), i18n.T("DNS、嗅探、外观等", "DNS, sniffing, looks…"))
 			})
-			ui.Text(i18n.T("你的端口、TUN、局域网共享这些本机设置不会变。", "Your ports, TUN, LAN sharing and the rest of this machine's own settings stay.")).Style(style.FontSize(11.5), style.TextColor(p.mute))
+			ui.Text(i18n.T("你的端口、TUN、局域网共享这些本机设置不会变。", "Your ports, TUN, LAN sharing and the rest of this machine's own settings stay.")).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 			ui.Row().Style(style.Gap(8), style.Margin(4, 0, 0, 0)).Children(func() {
 				choice := func(m configmerge.Mode, title, desc string) {
 					on := func() bool { return mode.Get() == m }
 					ui.ButtonBase().Key("nearby-mode-"+string(m)).Label(title).
-						Style(style.Direction(style.Vertical), style.Align(style.Start), style.Gap(3), style.Grow(1), style.Basis(0), style.Padding(10, 12), style.Radius(p.r(11)), style.BorderWidth(1), style.BorderColor(p.hair),
-							style.When(on, style.BorderWidth(1.5), style.BorderColor(p.ink), style.Background(p.sheet))).
+						Style(style.Direction(style.Vertical), style.Align(style.Start), style.Gap(3), style.Grow(1), style.Basis(0), style.Padding(10, 12), style.Radius(p.r(radiusCard)), style.BorderWidth(1), style.BorderColor(p.hair),
+							style.When(on, chosenBox(p))).
 						OnClick(func() { mode.Set(m) }).Children(func() {
-						ui.Text(title).Style(style.FontSize(14), style.FontWeight(800), style.TextColor(p.ink))
-						ui.Text(desc).Style(style.FontSize(11), style.TextColor(p.mute))
+						ui.Text(title).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink))
+						ui.Text(desc).Style(style.FontSize(textLabel), style.TextColor(p.mute))
 					})
 				}
 				choice(configmerge.Compatible, i18n.T("合并", "Merge"), i18n.T("只添加你没有的订阅，你原来的都不动", "Adds only the subscriptions you lack; nothing of yours changes"))
 				choice(configmerge.Overwrite, i18n.T("覆盖", "Overwrite"), i18n.T("换成对方的配置，可以在「备份与恢复」撤销", "Takes theirs instead; undo it under Backup & restore"))
 			})
-			ui.Row().Style(style.Gap(8), style.Margin(6, 0, 0, 0), style.Justify(style.End)).Children(func() {
-				btn(p, i18n.T("拒绝", "Decline")).Key("nearby-decline").OnClick(func() { answer(nearby.Reject) })
+			dialogFoot(func() {
+				button(p, i18n.T("拒绝", "Decline"), ctlPlain, ctlM).Key("nearby-decline").OnClick(func() { answer(nearby.Reject) })
 				pill(p, i18n.T("接收", "Accept"), true).Key("nearby-accept").OnClick(func() {
 					if mode.Peek() == configmerge.Overwrite {
 						answer(nearby.Overwrite)

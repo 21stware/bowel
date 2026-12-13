@@ -106,7 +106,7 @@ func TestTVReorderGroupsAndRuleSets(t *testing.T) {
 		}
 		return out
 	}
-	tvKeys(t, tt, "当前分组的代理策略", ui.KeyRight)
+	tvKeys(t, tt, "出口", ui.KeyRight)
 	for i := 0; i < 4 && tvFocused(tt) != "规则集一"; i++ {
 		tvPress(tt, ui.KeyDown)
 	}

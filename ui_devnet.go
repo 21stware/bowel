@@ -23,7 +23,7 @@ func (u *UI) devnetSection(p *pal, s settings.Settings) {
 
 	dev := func() DevNet { return u.snap.Get().Dev }
 	ui.For(func() []string { return dev().Warnings }, func(w string) string { return w }, func(w string) {
-		ui.Text(w).Style(style.FontSize(12), style.TextColor(p.accentLine), style.Padding(9, 0, 0, 0))
+		ui.Text(w).Style(style.FontSize(textMeta), style.TextColor(p.accentLine), style.Padding(9, 0, 0, 0))
 	})
 
 	optHeading(p, phoneSays(i18n.T("这台 Mac 上的网络", "Networks on this Mac")))
@@ -84,7 +84,7 @@ func (u *UI) devnetSection(p *pal, s settings.Settings) {
 // follows what value reads.
 func devFact(p *pal, title, desc string, value func() string) {
 	optRow(p, title, desc, func() {
-		ui.Text(value).Style(style.FontSize(12), style.TextColor(p.ink2), style.MaxWidth(320), style.Ellipsis("…"), style.NoWrap(true)).Tooltip(value)
+		ui.Text(value).Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.MaxWidth(320), style.Ellipsis("…"), style.NoWrap(true)).Tooltip(value)
 	})
 }
 

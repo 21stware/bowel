@@ -163,19 +163,19 @@ func (u *UI) tvNearbyCode(p *pal) {
 		}
 		ui.Row().Style(style.Gap(30), style.Align(style.Center)).Children(func() {
 			// Black on white in either skin, as scanners expect.
-			ui.Box().Style(style.Width(260), style.Height(260), style.NoShrink(true), style.Padding(12), style.Radius(p.r(16)), style.Background(style.Hex("#ffffff"))).Children(func() {
+			ui.Box().Style(style.Width(260), style.Height(260), style.NoShrink(true), style.Padding(12), style.Radius(p.r(radiusLarge)), style.Background(style.Hex("#ffffff"))).Children(func() {
 				if n.qrBmp != nil {
 					ui.Image(n.qrBmp).Style(style.Width(style.Fill), style.Height(style.Fill)).Label(i18n.T("二维码", "QR code"))
 				}
 			})
 			ui.Column().Style(style.Gap(12), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				disp(ui.Text(i18n.T("扫码发给这台电视", "Scan to send to this TV")), p).Style(style.FontSize(tvHead), style.FontWeight(800), tvInk(p, p.ink))
+				disp(ui.Text(i18n.T("扫码发给这台电视", "Scan to send to this TV")), p).Style(style.FontSize(tvHead), style.FontWeight(700), tvInk(p, p.ink))
 				ui.Text(i18n.T("用装了 Bowel 的手机扫码，相机、微信扫一扫都可以。手机的配置会发到这台电视，这里确认后才接收。", "Scan with a phone that has Bowel: the camera or WeChat will do. The phone's configuration comes to this TV, and is taken once you confirm here.")).
-					Style(style.FontSize(tvSmall), style.LineHeight(1.45), tvInk(p, p.mute))
+					Style(style.FontSize(tvSmall), style.LineHeight(leadText), tvInk(p, p.mute))
 				if link == "" {
 					ui.Text(i18n.T("没有连上局域网", "Not on a local network")).Style(style.FontSize(tvSmall+1), style.FontWeight(600), tvInk(p, p.signal))
 				} else {
-					ui.Text(nearbyLinkAddr(link)).Style(style.FontSize(tvBody+2), style.FontWeight(700), style.FontFeatures("tnum"), tvInk(p, p.ink), style.Padding(8, 12), style.Radius(p.r(10)), style.Background(p.card))
+					ui.Text(nearbyLinkAddr(link)).Style(style.FontSize(tvBody+2), style.FontWeight(700), style.FontFeatures("tnum"), tvInk(p, p.ink), style.Padding(8, 12), style.Radius(p.r(radiusCard)), style.Background(p.card))
 				}
 			})
 		})
@@ -207,7 +207,7 @@ func (u *UI) tvNearbyAsk(p *pal) {
 		ui.Column().Style(style.Gap(4)).Children(func() {
 			// The address beside the name, which anyone can choose.
 			ui.Row().Style(style.Gap(14), style.Align(style.Baseline)).Children(func() {
-				disp(ui.Text(k.from.Name), p).Style(style.FontSize(tvHead), style.FontWeight(800), tvInk(p, p.ink), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
+				disp(ui.Text(k.from.Name), p).Style(style.FontSize(tvHead), style.FontWeight(700), tvInk(p, p.ink), style.Shrink(1), style.MinWidth(0), style.SingleLine(true), style.Ellipsis("…"))
 				ui.Text(k.from.Addr).Style(style.FontSize(tvSmall), style.FontFeatures("tnum"), tvInk(p, p.mute), style.NoWrap(true), style.NoShrink(true))
 			})
 			sub := i18n.T("想把配置发给你", "wants to send you its configuration")
@@ -247,9 +247,9 @@ func (u *UI) tvNearbyAsk(p *pal) {
 				tvFocusRoom(b, p)
 				b.Children(func() {
 					ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
-						p.word(title).Style(style.FontSize(tvBody+1), style.FontWeight(800), tvInk(p, p.ink))
+						p.word(title).Style(style.FontSize(tvBody+1), style.FontWeight(700), tvInk(p, p.ink))
 						ui.Show(on, func() {
-							ui.Box().Style(style.Width(8), style.Height(8), style.Radius(4), style.Background(p.accentLine), style.NoShrink(true))
+							ui.Box().Style(style.Width(8), style.Height(8), style.Radius(radiusTag), style.Background(p.accentLine), style.NoShrink(true))
 						})
 					})
 					ui.Text(desc).Style(style.FontSize(tvSmall), tvInk(p, p.mute))
@@ -285,7 +285,7 @@ func tvDialog(p *pal, key string, open func() bool, shut func(), body func()) {
 				ui.Animate(&tvFade), style.Enter(style.Opacity(0)), style.Exit(style.Opacity(0))).Modal().
 				Children(func() {
 					escAway(shut)
-					ui.Column().Key(key).Style(style.Width(780), style.Padding(30, 34), style.Gap(20), style.Radius(p.r(24)), style.Background(p.paper), style.BorderWidth(1), style.BorderColor(p.hair2),
+					ui.Column().Key(key).Style(style.Width(780), style.Padding(30, 34), style.Gap(20), style.Radius(p.r(tvDialogR)), style.Background(p.paper), style.BorderWidth(1), style.BorderColor(p.hair2),
 						ui.Animate(&tvSlide), style.Enter(style.Y(24), style.Scale(.96), style.Opacity(0))).
 						Children(body)
 				})
@@ -300,7 +300,7 @@ func tvDialogButton(p *pal, key, label string, main bool, do func()) ui.Element 
 	if main {
 		bg, col = p.accent, p.onAccent
 	}
-	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 28), style.Radius(24), style.Align(style.Center), style.Background(bg)).Label(label).OnClick(do)
+	b := ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 28), style.Radius(radiusPill), style.Align(style.Center), style.Background(bg)).Label(label).OnClick(do)
 	tvFocusRoom(b, p)
 	b.Children(func() {
 		p.word(label).Style(style.FontSize(tvBody-1), style.FontWeight(700), tvInk(p, col), style.NoWrap(true))

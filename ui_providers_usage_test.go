@@ -24,7 +24,7 @@ func TestProviderUsageWords(t *testing.T) {
 	u.prov.open.Set("a")
 	tt.Frame()
 	tt.Advance(time.Second)
-	for _, s := range []string{"69.0 GB · 48 天", "12.0 GB · 5 天"} {
+	for _, s := range []string{"69.0 GB · 48 天", "69.0 GB", "48 天", "12.0 GB", "5 天"} {
 		if !tt.HasText(s) {
 			t.Errorf("lacks %q: %q", s, tt.Texts())
 		}
