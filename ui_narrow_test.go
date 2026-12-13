@@ -58,11 +58,11 @@ func TestRouteGroupsHeadOneLine(t *testing.T) {
 		tt := ui.NewTester(u.view, 1060, 760)
 		tt.Advance(2 * time.Second)
 		shot(t, tt, "narrow-route-groups-"+lang)
-		title := i18n.T("分组策略", "Route groups")
+		title := i18n.T("路由组", "Route groups")
 		var head ui.Rect
 		found := false
 		for _, a := range tt.AccessAll() {
-			if a.Name == title && a.Role != ui.RoleGroup && a.Bounds.H > 0 && (!found || a.Bounds.Y < head.Y) {
+			if a.Name == title && a.Role != ui.RoleGroup && a.Bounds.Y > barH && a.Bounds.H > 0 && (!found || a.Bounds.Y < head.Y) {
 				head, found = a.Bounds, true
 			}
 		}

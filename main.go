@@ -25,6 +25,15 @@ func main() {
 	if len(os.Args) > 1 && os.Args[1] == tun.LauncherArg {
 		os.Exit(tun.Launch(os.Args[2:]))
 	}
+	// The components, each live over sample data (ui_design_page.go): no
+	// core, no settings and no system proxy behind it, so it runs beside
+	// the app.
+	if len(os.Args) > 1 && os.Args[1] == "design" {
+		if err := runDesignPage(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	// A data folder other than the user's default, for every way in.
 	if dir := os.Getenv(dataDirEnv); dir != "" {
 		if err := useDataDir(dir); err != nil {

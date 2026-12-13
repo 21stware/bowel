@@ -112,7 +112,7 @@ func TestHomeModesApartFromDevSetup(t *testing.T) {
 // TestHomeTakeoverFoldedGivesHero: with 开发者配置 folded, 模式与接管 is
 // the board's last row, its top on the line over 流量 and 连接, with what it
 // shows inside it, and 主控 above it has the rest of the column; unfolded,
-// the board is the grid again, 模式与接管 beside 分组策略, with its rows
+// the board is the grid again, 模式与接管 beside 路由组, with its rows
 // inside it.
 func TestHomeTakeoverFoldedGivesHero(t *testing.T) {
 	for _, sz := range [][2]float32{{960, 660}, {1060, 760}, {1440, 900}} {
@@ -136,7 +136,7 @@ func TestHomeTakeoverFoldedGivesHero(t *testing.T) {
 		l = u.home.layout()
 		open, oh := l.final[2], l.final[0]
 		if open.Y != rt.Y || oh.H >= hero.H {
-			t.Errorf("%v: unfolded, 模式与接管 at %v beside 分组策略 %v, 主控 %v (folded %v)", sz, open, rt, oh, hero)
+			t.Errorf("%v: unfolded, 模式与接管 at %v beside 路由组 %v, 主控 %v (folded %v)", sz, open, rt, oh, hero)
 		}
 		if d, ok := tt.Find(devnetWord()); !ok || d.Y+d.H-50 > open.Y+open.H {
 			t.Errorf("%v: unfolded, 开发者网络 at %v %v, out of 模式与接管 %v", sz, d, ok, open)

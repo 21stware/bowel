@@ -34,7 +34,7 @@ func (u *UI) takeoverSections(p *pal) {
 				return ""
 			}
 			ui.Show(func() bool { return status() != "" }, func() {
-				ui.Text(status).Style(style.FontSize(12), style.Margin(4, 0, 0, 0), style.TextColor(func() style.Color {
+				ui.Text(status).Style(style.FontSize(textMeta), style.Margin(4, 0, 0, 0), style.TextColor(func() style.Color {
 					if sys().Status != "" && !u.pending("entry:sys") {
 						return p.signal
 					}
@@ -88,12 +88,12 @@ func (u *UI) tunStatus() (string, bool) {
 func (u *UI) tunCard(p *pal) {
 	tun := func() Entry { return u.snap.Get().Takeover.Tun }
 	tunWanted := func() bool { t := u.snap.Get().Takeover; return t.On && t.Tun.Wanted }
-	ui.Column().Key("tun-card").Style(style.Padding(12, 14), style.Radius(p.r(11)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
+	cardFrame(ui.Column().Key("tun-card"), p).Style(style.Padding(12, 14)).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			u.share(entryMatch{"tun"}, "entry:tun", func() ui.Element {
-				return disp(ui.Text("TUN"), p).Style(style.FontSize(16), style.FontWeight(800), style.TextColor(p.ink), style.NoWrap(true))
+				return disp(ui.Text("TUN"), p).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 			}).Style(style.NoShrink(true))
-			ui.Text(func() string { s, _ := u.tunStatus(); return s }).Style(style.FontSize(12), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.TextColor(func() style.Color {
+			ui.Text(func() string { s, _ := u.tunStatus(); return s }).Style(style.FontSize(textMeta), style.Grow(1), style.Shrink(1), style.MinWidth(0), style.TextColor(func() style.Color {
 				if _, active := u.tunStatus(); active {
 					return p.good
 				}
@@ -110,7 +110,7 @@ func (u *UI) tunCard(p *pal) {
 			}).Label(i18n.T("使用 TUN", "Use TUN")).Disabled(func() bool { return u.pending("entry:tun") }).Style(style.NoShrink(true))
 		})
 		if tunAsks {
-			ui.Text(tunAskNote()).Style(style.FontSize(11.5), style.TextColor(p.mute), style.Margin(6, 0, 0, 0))
+			ui.Text(tunAskNote()).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Margin(6, 0, 0, 0))
 		}
 		ui.Column().Style(style.Gap(10), style.Margin(12, 0, 0, 0), style.Padding(12, 0, 0, 0), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			u.tunStackOpt(p)
@@ -125,14 +125,14 @@ func (u *UI) tunCard(p *pal) {
 // said under it.
 func tunOpt(p *pal, name string, body func()) {
 	ui.Row().Style(style.Gap(12), style.Align(style.Start)).Children(func() {
-		ui.Text(name).Style(style.FontSize(12), style.TextColor(p.mute), style.Width(64), style.NoShrink(true), style.Margin(3, 0, 0, 0))
+		ui.Text(name).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Width(64), style.NoShrink(true), style.Margin(3, 0, 0, 0))
 		ui.Column().Style(style.Gap(4), style.Grow(1), style.Shrink(1), style.MinWidth(0)).Children(body)
 	})
 }
 
 // tunOptNote is the small text under an option's control.
 func tunOptNote(p *pal, s string) ui.Element {
-	return ui.Text(s).Style(style.FontSize(11.5), style.TextColor(p.mute))
+	return ui.Text(s).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 }
 
 // tunStackLabels are core.TunStacks as the card's segments name them.
@@ -159,9 +159,9 @@ func (u *UI) tunStackOpt(p *pal) {
 				optSeg(p, "tun-stack", i18n.T("协议栈", "Stack"), func() int { return at }, labels, pick)
 				return
 			}
-			sel := ui.NewSignal(at)
-			ui.Watch(sel.Get, func(i, _ int) { pick(i) })
-			actSeg(p, sel, labels).Style(style.AlignSelf(style.Start))
+			sel := ui.NewSignal(labels[at])
+			ui.Watch(sel.Get, func(l, _ string) { pick(max(0, slices.Index(labels, l))) })
+			selectMenu(p, sel, labels, nil).Label(i18n.T("协议栈", "Stack")).Style(style.AlignSelf(style.Start), style.MinWidth(140))
 		})
 	})
 }
@@ -210,7 +210,7 @@ func (u *UI) stunOpt(p *pal, tun func() bool) {
 				u.setOpt(func(s *settings.Settings) { s.BlockSTUN = on })
 			}).Disabled(func() bool { return !tun() }).Label(i18n.T("禁用 STUN", "Block STUN")).Style(style.NoShrink(true))
 			ui.Text(func() string { return stunWord(tun(), blocked()) }).
-				Style(style.FontSize(12), style.TextColor(p.ink2), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+				Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		})
 	})
 }
@@ -245,7 +245,7 @@ func (u *UI) strictRouteOpt(p *pal) {
 				}
 			}).Disabled(forced).Label(i18n.T("严格路由", "Strict route")).Style(style.NoShrink(true))
 			ui.Text(i18n.T("可能影响访问局域网", "May affect reaching the LAN")).
-				Style(style.FontSize(12), style.TextColor(p.ink2), style.Grow(1), style.Shrink(1), style.MinWidth(0))
+				Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		})
 		ui.Show(forced, func() {
 			tunOptNote(p, i18n.T("接管系统 DNS 开着，总是开启", "Always on while Bowel takes over the system's DNS"))

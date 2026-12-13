@@ -43,7 +43,7 @@ func actDevRouteTag(p *pal, d DeviceView) {
 		if d.Away {
 			col = p.faint
 		}
-		p.lab(ui.Text(w)).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(col), s.NoWrap(true), s.NoShrink(true))
+		p.lab(ui.Text(w)).Style(s.FontSize(textMeta), s.FontWeight(600), s.TextColor(col), s.NoWrap(true), s.NoShrink(true))
 	}
 }
 
@@ -83,7 +83,7 @@ func (u *UI) actDevRoute(p *pal, d DeviceView) {
 	}
 	busy := func() bool { return u.pending("gateway:device") }
 	ui.Row().Key("dev-route-"+who).Style(s.Gap(10), s.Align(s.Center), s.Margin(0, 0, 6, 0)).Children(func() {
-		ui.Text(i18n.T("路由", "Route")).Style(s.FontSize(11.5), s.FontWeight(600), s.TextColor(p.mute), s.NoShrink(true))
+		ui.Text(i18n.T("路由", "Route")).Style(s.FontSize(textMeta), s.FontWeight(600), s.TextColor(p.mute), s.NoShrink(true))
 		// Read with busy: a change the app refused ends with the route as
 		// it was, which only the end of the change tells.
 		cur := mirror(func() string { busy(); return labels[at] }, func(l string) {
@@ -109,9 +109,9 @@ func (u *UI) actDevRoute(p *pal, d DeviceView) {
 			}))
 	})
 	if d.Note != "" {
-		ui.Text(d.Note).Style(s.FontSize(11.5), s.TextColor(p.mute), s.Margin(0, 0, 6, 0))
+		ui.Text(d.Note).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Margin(0, 0, 6, 0))
 	} else if d.Route == "" && !d.Bypass {
 		ui.Text(i18n.T("选一个路由组，这台设备的全部流量就都走它；拦截和锁定出口的路由组仍然对它生效。", "Pick a route group and all of this device's traffic goes there; Block and groups with the exit lock still hold for it.")).
-			Style(s.FontSize(11.5), s.TextColor(p.faint), s.Margin(0, 0, 6, 0))
+			Style(s.FontSize(textMeta), s.TextColor(p.faint), s.Margin(0, 0, 6, 0))
 	}
 }

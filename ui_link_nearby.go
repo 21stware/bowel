@@ -9,6 +9,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -60,24 +61,24 @@ func (u *UI) nearbyLinkDialog(p *pal) {
 	k := &u.nearLink
 	ui.Dialog(k.open, func(panel ui.Element) {
 		panel.Key("nearby-link-ask")
-		ui.DynamicOn(k.asked.Get, func(int) { u.nearbyLinkAsked(p, k.to) })
+		ui.DynamicOn(k.asked.Get, func(int) { u.nearbyLinkAsked(p, panel, k.to) })
 	})
 }
 
 // nearbyLinkAsked is nearbyLinkDialog's content for the Bowel to.
-func (u *UI) nearbyLinkAsked(p *pal, to nearby.Device) {
+func (u *UI) nearbyLinkAsked(p *pal, panel ui.Element, to nearby.Device) {
 	k := &u.nearLink
-	ui.Column().Style(s.Gap(10), s.Width(dialogW(420))).Children(func() {
-		ui.Textf(i18n.T("把配置发给 %s？", "Send the configuration to %s?"), to.Name).Style(s.FontSize(18), s.FontWeight(700), s.TextColor(p.ink))
+	dialogBox(panel, p, 420, func() {
+		dialogTitle(p, fmt.Sprintf(i18n.T("把配置发给 %s？", "Send the configuration to %s?"), to.Name))
 		// The address and the kind beside the name, which anyone can choose.
-		ui.Text(nearbyKindWord(to.Kind)+" · "+to.Addr).Style(s.FontSize(12), s.FontFeatures("tnum"), s.TextColor(p.mute))
-		ui.Textf(i18n.T("订阅、规则和其他设置都会发过去，%s 确认后才会接收。", "Subscriptions, rules and the other settings all go; %s takes them once it confirms."), to.Name).Style(s.FontSize(12.5), s.TextColor(p.ink2))
-		ui.Row().Style(s.Gap(8), s.Margin(4, 0, 0, 0)).Children(func() {
-			pill(p, i18n.T("发送", "Send"), true).Key("nearby-link-send").OnClick(func() {
+		ui.Text(nearbyKindWord(to.Kind)+" · "+to.Addr).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute))
+		ui.Textf(i18n.T("订阅、规则和其他设置都会发过去，%s 确认后才会接收。", "Subscriptions, rules and the other settings all go; %s takes them once it confirms."), to.Name).Style(s.FontSize(textBody), s.TextColor(p.ink2))
+		dialogFoot(func() {
+			button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("nearby-link-cancel").OnClick(func() { k.open.Set(false) })
+			pill(p, i18n.T("发送", "Send"), true).Key("nearby-link-send").AutoFocus().OnClick(func() {
 				k.open.Set(false)
 				u.nearbySendTo(to, nearby.ViaQR)
 			})
-			btn(p, i18n.T("取消", "Cancel")).Key("nearby-link-cancel").OnClick(func() { k.open.Set(false) })
 		})
 	})
 }

@@ -240,13 +240,13 @@ func (u *UI) sourceRow(p *pal, src devtools.Source, first bool) {
 			}
 			gridRow(p, first, src.Tool, way, func() {
 				ui.Show(busy, func() {
-					shimmer(ui.Text(i18n.T("正在切换…", "Switching…")).Style(style.FontSize(12), style.FontWeight(600), style.NoWrap(true)), true, p)
+					shimmer(ui.Text(i18n.T("正在切换…", "Switching…")).Style(style.FontSize(textMeta), style.FontWeight(600), style.NoWrap(true)), true, p)
 				}, func() {
 					col := p.good
 					if src.Down() {
 						col = p.warn
 					}
-					ui.Text(msWord(now, measured)).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(col), style.NoWrap(true))
+					ui.Text(msWord(now, measured)).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(col), style.NoWrap(true))
 				})
 			}, func() {
 				ui.Show(func() bool { return !busy() }, func() {
@@ -285,7 +285,7 @@ func (u *UI) sourceWay(p *pal, src devtools.Source, mirror string, busy func() b
 	}
 	pr, measured := src.ProbeOf(mirror)
 	ui.Row().Key(key).Style(style.Gap(12), style.MinHeight(36), style.Padding(4, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-		name := []style.Attr{style.FontSize(12.5), style.TextColor(p.ink), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0)}
+		name := []style.Attr{style.FontSize(textBody), style.TextColor(p.ink), style.SingleLine(true), style.Grow(1), style.Basis(0), style.MinWidth(0)}
 		if mirror != "" {
 			name = append(name, style.Font(actMono))
 		}
@@ -295,10 +295,10 @@ func (u *UI) sourceWay(p *pal, src devtools.Source, mirror string, busy func() b
 			if !pr.OK {
 				col = p.signal
 			}
-			ui.Text(w).Style(style.FontSize(12), style.TextColor(col), style.NoWrap(true))
+			ui.Text(w).Style(style.FontSize(textMeta), style.TextColor(col), style.NoWrap(true))
 		}
 		if mirror == src.Mirror {
-			ui.Text(i18n.T("使用中", "In use")).Style(style.FontSize(12), style.FontWeight(600), style.TextColor(p.good), style.NoWrap(true), style.Padding(0, 11))
+			ui.Text(i18n.T("使用中", "In use")).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.good), style.NoWrap(true), style.Padding(0, 11))
 			return
 		}
 		ui.Show(func() bool { return !busy() }, func() {

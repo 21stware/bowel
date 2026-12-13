@@ -131,7 +131,7 @@ func TestPagesLiveThroughALanguage(t *testing.T) {
 // TestWindowsFollowTheLanguage: a language chosen while the app runs (in
 // the settings, or `bowel settings set language`) shows in the main window
 // and the tray's panel at once, the words made once with them (the tabs,
-// 设置, 分组策略, 暂停…) as well as those bound to the state, as on main.
+// 设置, 路由组, 暂停…) as well as those bound to the state, as on main.
 // What is still Chinese after the change is what a window opened in
 // English shows in Chinese too: the data's own names.
 func TestWindowsFollowTheLanguage(t *testing.T) {

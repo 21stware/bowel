@@ -115,7 +115,7 @@ func kindPicker(p *pal, kind *ui.Signal[string], inline bool, changed func()) ui
 	if inline {
 		b.Style(style.Direction(style.Horizontal), style.Align(style.Center), style.NoShrink(true), style.Gap(ctlGap), style.Padding(0, 8, 0, 10),
 			style.Background(p.hair2), style.BorderWidth(0, 1, 0, 0), style.BorderColor(p.hair),
-			style.Hover(style.Background(p.hover)), style.Pressed(style.Background(p.hair)))
+			style.Pressed(style.Background(p.hair)))
 	} else {
 		ctlFrame(b, p, ctlPlain, ctlM)
 		b.Style(style.Width(140), style.PaddingRight(ctlPadX(ctlM)-2))

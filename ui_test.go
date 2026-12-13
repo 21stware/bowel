@@ -113,7 +113,7 @@ func TestBoardStaysWhenOff(t *testing.T) {
 	u.home.devOpen.Set(true) // 局域网 is under 开发者配置
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(2 * time.Second)
-	for _, s := range []string{"未接管", "TUN", "局域网", "分组策略", "流量", "完整日志 →"} {
+	for _, s := range []string{"未接管", "TUN", "局域网", "路由组", "流量", "完整日志 →"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q on the board: %q", s, tt.Texts())
 		}
@@ -804,23 +804,26 @@ func TestRouteCollapseTarget(t *testing.T) {
 	noUntracked(t, tt)
 }
 
-// TestInactiveWindowFades: the main window's chosen tab is the accent
+// TestInactiveWindowFades: a window's primary button is the accent
 // while the window has the user's input, a gray with ink on it while
 // another window has it, and the accent again when it comes back.
 func TestInactiveWindowFades(t *testing.T) {
 	for _, dark := range []bool{false, true} {
-		u := fixtureUI()
-		tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{Dark: dark})
+		tt := ui.NewTesterWith(designUI().designView, 1180, 820, ui.TesterOptions{Dark: dark})
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		tt.Advance(time.Second)
-		r, ok := tt.Find("代理")
-		if !ok {
-			t.Fatalf("no 代理 tab among %q", tt.Texts())
+		if err := tt.Click("按钮"); err != nil {
+			t.Fatal(err)
 		}
-		tab := func() style.Color {
+		tt.Advance(time.Second)
+		r, ok := tt.Find("添加")
+		if !ok {
+			t.Fatalf("no 添加 button among %q", tt.Texts())
+		}
+		face := func() style.Color {
 			img := tt.Image()
-			s := float32(img.Bounds().Dx()) / 1060
-			c := img.RGBAAt(int((r.X-8)*s), int((r.Y+r.H/2)*s))
+			s := float32(img.Bounds().Dx()) / 1180
+			c := img.RGBAAt(int((r.X+5)*s), int((r.Y+r.H/2)*s))
 			return style.RGBA(c.R, c.G, c.B, 1)
 		}
 		// The default skin's palette, which the window drew with.
@@ -829,18 +832,18 @@ func TestInactiveWindowFades(t *testing.T) {
 			d := func(x, y uint8) int { return max(int(x)-int(y), int(y)-int(x)) }
 			return d(a.R, b.R)+d(a.G, b.G)+d(a.B, b.B) < 12
 		}
-		if c := tab(); !near(c, p.accent) {
-			t.Errorf("dark %v: active tab %v, not the accent %v", dark, c, p.accent)
+		if c := face(); !near(c, p.accent) {
+			t.Errorf("dark %v: active button %v, not the accent %v", dark, c, p.accent)
 		}
 		tt.SetWindowActive(false)
 		gray := p.paper.Mix(p.ink, inactiveMix(p))
-		if c := tab(); !near(c, gray) {
-			t.Errorf("dark %v: inactive tab %v, not the gray %v", dark, c, gray)
+		if c := face(); !near(c, gray) {
+			t.Errorf("dark %v: inactive button %v, not the gray %v", dark, c, gray)
 		}
-		shot(t, tt, "home-inactive"+suffix)
+		shot(t, tt, "inactive"+suffix)
 		tt.SetWindowActive(true)
-		if c := tab(); !near(c, p.accent) {
-			t.Errorf("dark %v: tab %v after coming back, not the accent %v", dark, c, p.accent)
+		if c := face(); !near(c, p.accent) {
+			t.Errorf("dark %v: button %v after coming back, not the accent %v", dark, c, p.accent)
 		}
 		noUntracked(t, tt)
 	}
@@ -854,7 +857,7 @@ func TestInactiveWindowFades(t *testing.T) {
 func TestHomeBackInPlace(t *testing.T) {
 	u := fixtureUI()
 	tt := ui.NewTester(u.view, 1061, 800)
-	labels := []string{"换节点", "分组策略", "完整日志 →", "流量", "最近 90 秒 · 颜色 = 路由"}
+	labels := []string{"换节点", "路由组", "完整日志 →", "流量", "最近 90 秒 · 颜色 = 路由"}
 	where := func() (out []ui.Rect) {
 		t.Helper()
 		for _, s := range labels {

@@ -75,7 +75,7 @@ func TestDesktopFontSize(t *testing.T) {
 				t.Fatal("rule click left the board")
 			}
 			click(home, "换节点")
-			if u.home.x.Peek() != "hero" || !home.HasText("选定节点") {
+			if u.home.x.Peek() != "hero" || !home.HasText("用延迟最低的节点，变慢或不通时自动换") {
 				t.Fatal("node picker not open")
 			}
 			home.Key(0, ui.KeyEscape)

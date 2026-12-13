@@ -322,6 +322,11 @@ For custom scrollable or zoomable views (such as a chart or terminal):
   (true for touchpads, false for mouse wheel notches), `Momentum`, `Mods`,
   and `Distance() (dx, dy float32)` (scaling non-precise notches by 40
   DIPs). Return `false` to let enclosing scroll containers scroll.
+- `Element.OnPan(func(ui.PanEvent) float32)` runs as a finger on a
+  touchscreen, or its fling (`Momentum`), scrolls a container inside the
+  element up or down, before the container moves. Return how much of `DY`
+  you took, as a header that folds away does; the container scrolls the
+  rest. `End` says the finger left with no fling.
 - `Element.OnPinch(func(ui.Pinch))` runs on touchpad or two-finger
   touchscreen pinches (`X`, `Y`, `Scale`, `Rotation`).
 

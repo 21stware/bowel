@@ -157,7 +157,7 @@ func (u *UI) gatewayGuide(p *pal, toast func(string)) {
 	ui.Column().Key("gw-guide").Style(s.Gap(6)).Children(func() {
 		ui.DynamicOn(now, func(g at) {
 			if g.ip == "" {
-				ui.Text(phoneSays(i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first."))).Style(s.FontSize(12), s.TextColor(p.mute))
+				ui.Text(phoneSays(i18n.T("这台 Mac 还没有局域网地址：先连上 Wi‑Fi 或网线。", "This Mac has no LAN address yet: connect it to Wi‑Fi or a cable first."))).Style(s.FontSize(textMeta), s.TextColor(p.mute))
 				return
 			}
 			u.gatewayAddr(p, "gw-copy-gateway", i18n.T("网关", "Gateway"), g.ip, toast)
@@ -251,11 +251,11 @@ func (u *UI) gatewayAuto(p *pal, toast func(string)) {
 	}
 	ui.DynamicOn(func() gwAutoState { return u.gatewayAutoNow(p) }, func(st gwAutoState) {
 		ui.Row().Key("gw-auto").Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-			ui.Text(i18n.T("内网代理", "LAN gateway")).Style(s.FontSize(12), s.TextColor(p.mute), s.Width(gatewayLabel), s.NoShrink(true), s.NoWrap(true), s.AlignSelf(s.Start), s.Margin(1, 0, 0, 0))
+			ui.Text(i18n.T("内网代理", "LAN gateway")).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Width(gatewayLabel), s.NoShrink(true), s.NoWrap(true), s.AlignSelf(s.Start), s.Margin(1, 0, 0, 0))
 			ui.Column().Style(s.Gap(2), s.Grow(1), s.Basis(0), s.MinWidth(0)).Children(func() {
-				ui.Text(st.title).Style(s.FontSize(12.5), s.FontWeight(600), s.LineHeight(1.4), s.TextColor(st.col))
+				ui.Text(st.title).Style(s.FontSize(textBody), s.FontWeight(600), s.LineHeight(leadText), s.TextColor(st.col))
 				if st.sub != "" {
-					ui.Text(st.sub).Style(s.FontSize(11.5), s.LineHeight(1.45), s.TextColor(p.mute))
+					ui.Text(st.sub).Style(s.FontSize(textMeta), s.LineHeight(leadText), s.TextColor(p.mute))
 				}
 			})
 			if st.acts == "" {
@@ -304,8 +304,8 @@ const gatewayLabel = 110
 func (u *UI) gatewayAddr(p *pal, key, label, addr string, toast func(string)) {
 	c := ui.Current()
 	ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-		ui.Text(label).Style(s.FontSize(12), s.TextColor(p.mute), s.Width(gatewayLabel), s.NoShrink(true), s.NoWrap(true))
-		ui.Text(addr).Style(s.Font(actMono), s.FontSize(13), s.FontWeight(600), s.TextColor(p.ink), s.Grow(1), s.MinWidth(0)).Selectable()
+		ui.Text(label).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Width(gatewayLabel), s.NoShrink(true), s.NoWrap(true))
+		ui.Text(addr).Style(s.Font(actMono), s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.Grow(1), s.MinWidth(0)).Selectable()
 		btn(p, i18n.T("复制", "Copy")).Key(key).Style(s.NoShrink(true)).OnClick(func() {
 			c.WriteClipboard(addr)
 			toast(fmt.Sprintf(i18n.T("已复制 %s", "Copied %s"), addr))
@@ -328,7 +328,7 @@ func gatewayWiFiTip() string {
 
 func gatewayTip(p *pal, dot s.Color, text string) {
 	ui.Row().Style(s.Gap(8), s.Align(s.Start)).Children(func() {
-		ui.Box().Style(s.Width(5), s.Height(5), s.Radius(p.r(2.5)), s.Background(dot), s.Margin(6, 0, 0, 0), s.NoShrink(true))
-		ui.Text(text).Style(s.FontSize(11.5), s.LineHeight(1.45), s.TextColor(p.mute), s.Grow(1), s.Basis(0), s.MinWidth(0))
+		ui.Box().Style(s.Width(5), s.Height(5), s.Radius(p.r(radiusPill)), s.Background(dot), s.Margin(6, 0, 0, 0), s.NoShrink(true))
+		ui.Text(text).Style(s.FontSize(textMeta), s.LineHeight(leadText), s.TextColor(p.mute), s.Grow(1), s.Basis(0), s.MinWidth(0))
 	})
 }

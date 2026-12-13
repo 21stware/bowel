@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -45,7 +46,7 @@ func phonePart(view func(p *pal)) *ui.Tester {
 	return tt
 }
 
-// TestPhoneDevNetsIdle: on the board 分组策略 lists 开发者网络 only while
+// TestPhoneDevNetsIdle: on the board 路由组 lists 开发者网络 only while
 // something is connected; idle, the line goes to a group of the user's.
 func TestPhoneDevNetsIdle(t *testing.T) {
 	u, tt := phoneFixture(t)
@@ -71,7 +72,7 @@ func TestPhoneDevNetsIdle(t *testing.T) {
 }
 
 // TestPhoneShortBoardKeepsAGroup: on a short phone (390×680), on Android
-// and in a phone-wide window on a computer, 分组策略 still shows a line of
+// and in a phone-wide window on a computer, 路由组 still shows a line of
 // a group under its head, and the mode row and 接管 are still on screen.
 func TestPhoneShortBoardKeepsAGroup(t *testing.T) {
 	for _, mobile := range []bool{true, false} {
@@ -93,7 +94,7 @@ func TestPhoneShortBoardKeepsAGroup(t *testing.T) {
 				first = "开发者网络"
 			}
 			if g, ok := tt.Find(first); !ok || g.Y < routes.Y || g.Y+g.H > routes.Y+routes.H {
-				t.Errorf("no group line in 分组策略 %v: %q at %v %v; %q", routes, first, g, ok, tt.Texts())
+				t.Errorf("no group line in 路由组 %v: %q at %v %v; %q", routes, first, g, ok, tt.Texts())
 			}
 			bottom := float32(680 - 16 - phoneTabBarH)
 			for _, s := range []string{panelModeName("rule"), "接管"} {
@@ -222,7 +223,7 @@ func TestPhoneTakeoverTunError(t *testing.T) {
 
 // TestPhoneBoardLayout: with no cell open the board is one screen, the map
 // at least phoneMapMin and the controls at the bottom; on a short board
-// (390×680) 分组策略 keeps a line and the map gives way below phoneMapMin
+// (390×680) 路由组 keeps a line and the map gives way below phoneMapMin
 // (118 on a phone, 82 in a phone-wide window on a computer); with one open,
 // it takes what the strips leave, each strip a line.
 func TestPhoneBoardLayout(t *testing.T) {
@@ -235,7 +236,7 @@ func TestPhoneBoardLayout(t *testing.T) {
 		m, r := b["map"], b["routes"]
 		want := map[bool]float32{true: 118, false: 82}[mobile]
 		if r.H < phoneRoutesH(1, 0) || m.H != want || m.H+1+r.H+1+100+1+b["hero"].H != short {
-			t.Errorf("mobile=%v at 680: the map %v (want %v), 分组策略 %v (want at least a line, %v)", mobile, m.H, want, r.H, phoneRoutesH(1, 0))
+			t.Errorf("mobile=%v at 680: the map %v (want %v), 路由组 %v (want at least a line, %v)", mobile, m.H, want, r.H, phoneRoutesH(1, 0))
 		}
 		onMobile = was
 	}
@@ -409,7 +410,7 @@ func TestPhoneTabFace(t *testing.T) {
 func TestPhoneHomeBoard(t *testing.T) {
 	u, tt := phoneFixture(t)
 	shot(t, tt, "phone-board")
-	for _, s := range []string{"分组策略", "谁在用", "刚刚", "接管"} {
+	for _, s := range []string{"路由组", "谁在用", "刚刚", "接管"} {
 		if !tt.HasText(s) {
 			t.Fatalf("no %q on the board: %q", s, tt.Texts())
 		}
@@ -441,7 +442,7 @@ func TestPhoneHomeBoard(t *testing.T) {
 		if i%3 == 0 && i <= 30 {
 			shot(t, tt, fmt.Sprintf("phone-map-open-%02d", i))
 		}
-		if f, ok := tt.Find("分组策略"); ok {
+		if f, ok := tt.Find("路由组"); ok {
 			ys = append(ys, f.Y)
 		}
 		tt.Advance(16 * time.Millisecond)
@@ -450,7 +451,7 @@ func TestPhoneHomeBoard(t *testing.T) {
 	if u.home.x.Peek() != "map" {
 		t.Fatalf("map not open: %q", u.home.x.Peek())
 	}
-	for _, c := range []struct{ text, id string }{{"分组策略", "routes"}, {"谁在用", "apps"}, {"刚刚", "events"}} {
+	for _, c := range []struct{ text, id string }{{"路由组", "routes"}, {"谁在用", "apps"}, {"刚刚", "events"}} {
 		if !inside(c.text, at("map", c.id)) {
 			f, _ := tt.Find(c.text)
 			t.Errorf("%q at %v, not in its strip %v", c.text, f, at("map", c.id))
@@ -458,7 +459,7 @@ func TestPhoneHomeBoard(t *testing.T) {
 	}
 	// The strip went there, through the places between.
 	if len(ys) < 3 || ys[1] == ys[len(ys)-1] {
-		t.Errorf("分组策略 didn't move to its strip: %v", ys)
+		t.Errorf("路由组 didn't move to its strip: %v", ys)
 	}
 	if u.phoneRouter().CanGoBack() {
 		t.Error("opening a cell pushed a page")
@@ -721,7 +722,7 @@ func TestPhoneGroupPage(t *testing.T) {
 	if !ui.Untrack(u.phoneRouter().CanGoBack) {
 		t.Fatal("from the settings, the group wasn't pushed")
 	}
-	for _, s := range []string{"AI 服务", "分组规则"} {
+	for _, s := range []string{"AI 服务", "规则"} {
 		if !tt.HasText(s) {
 			t.Errorf("the group's page lacks %q: %q", s, tt.Texts())
 		}
@@ -733,7 +734,7 @@ func TestPhoneGroupPage(t *testing.T) {
 }
 
 // TestPhoneCellsInPlace: nothing in an open cell pushes a page. 换节点 opens
-// 分组策略 on its group; a group chosen in the list shows under a strip of
+// 路由组 on its group; a group chosen in the list shows under a strip of
 // the groups, where another is chosen in place and 全部 brings the list
 // back; back folds the cell. An app's or an event's row opens in its place.
 func TestPhoneCellsInPlace(t *testing.T) {
@@ -748,7 +749,7 @@ func TestPhoneCellsInPlace(t *testing.T) {
 	if pushed() || u.home.x.Peek() != "routes" || u.home.sub.Peek() != "ai" {
 		t.Fatalf("pushed %v x %q sub %q", pushed(), u.home.x.Peek(), u.home.sub.Peek())
 	}
-	for _, s := range []string{"全部", "AI 服务", "流媒体", "分组规则"} {
+	for _, s := range []string{"全部", "AI 服务", "流媒体", "规则"} {
 		if !tt.HasText(s) {
 			t.Errorf("no %q in the group's place: %q", s, tt.Texts())
 		}
@@ -830,7 +831,7 @@ func TestPhoneCellsInPlace(t *testing.T) {
 	u.phoneFold()
 	phoneSettle(tt)
 
-	// 刚刚: an event's row, and its group opening 分组策略 on it.
+	// 刚刚: an event's row, and its group opening 路由组 on it.
 	evs := ui.Untrack(u.events)
 	u.phoneExpand("events")
 	phoneSettle(tt)
@@ -843,8 +844,14 @@ func TestPhoneCellsInPlace(t *testing.T) {
 		t.Errorf("event row not open: %q", u.phone.row.Peek())
 	}
 	if rv := u.snap.Peek().route(evs[0].Route); rv.ID != "" {
-		g, ok := tt.Find("路由组")
-		if !ok {
+		// The row's, not the cell's behind it.
+		var g ui.Rect
+		for _, a := range tt.AccessAll() {
+			if strings.HasPrefix(a.Name, "路由组 ") && a.Bounds.Y > g.Y {
+				g = a.Bounds
+			}
+		}
+		if g.H == 0 {
 			t.Fatal("no group in the event's row")
 		}
 		tt.ClickAt(ui.Point{X: g.X + 100, Y: g.Y + g.H/2})

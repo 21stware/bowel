@@ -11,7 +11,7 @@ import (
 	"github.com/oboo/moho/internal/settings"
 )
 
-// TestPhoneRoutesFullHeight: expanding 分组策略 on a phone fills the entire
+// TestPhoneRoutesFullHeight: expanding 路由组 on a phone fills the entire
 // board (from the top under the status bar down to the tab bar) with no
 // blank strip above or squeezed strips below, both on the list and inside
 // a group; folding puts the board back.
@@ -26,7 +26,7 @@ func TestPhoneRoutesFullHeight(t *testing.T) {
 	boardBottom := hero.Y + hero.H
 	boardH := boardBottom - boardTop
 
-	// Expand 分组策略 from the home board.
+	// Expand 路由组 from the home board.
 	u.phoneExpand("routes")
 	phoneSettle(tt)
 	shot(t, tt, "phone-routes-full-list")
@@ -77,7 +77,7 @@ func TestPhoneRoutesFullHeight(t *testing.T) {
 	noUntracked(t, tt)
 }
 
-// TestPhoneRoutesRowPickNode: in the phone's 分组策略 list, each group that
+// TestPhoneRoutesRowPickNode: in the phone's 路由组 list, each group that
 // chooses an exit has a 44+ DIP exit button on its row that opens a quick
 // node picker sheet without entering the group. Picking a node pins it and
 // closes the sheet; picking 自动最快 switches back; groups on Direct can
@@ -159,7 +159,7 @@ func TestPhoneRoutesRowPickNode(t *testing.T) {
 		t.Errorf("ai policy after 自动最快 = %+v, want ModeAuto", q)
 	}
 
-	// Escape closes only the quick node sheet, keeping 分组策略 open.
+	// Escape closes only the quick node sheet, keeping 路由组 open.
 	if err := tt.Click("换「AI 服务」的节点"); err != nil {
 		t.Fatal(err)
 	}

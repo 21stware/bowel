@@ -121,9 +121,7 @@ func TestOrderRowsAlign(t *testing.T) {
 	u.home.dtab.Set("") // the group's strategy
 	tt := ui.NewTester(u.view, 1060, 760)
 	tt.Advance(time.Second)
-	if err := tt.Click("顺序选择"); err != nil {
-		t.Fatal(err)
-	}
+	pickPolicy(t, tt, "顺序选择")
 	tt.Advance(200 * time.Millisecond)
 	// Two nodes no group uses, so each name shows once, in its row.
 	u.editSnap(func(s *Snapshot) { s.Nodes[1].Ping, s.Nodes[2].Ping = 777, 999 })

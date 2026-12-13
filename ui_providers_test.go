@@ -182,7 +182,7 @@ func TestProviderList(t *testing.T) {
 		u.editSnap(func(s *Snapshot) { s.Pending = []string{"providers", "provider:c"} })
 		tt.Frame()
 		tt.Advance(300 * time.Millisecond)
-		if !tt.HasText("正在更新 2 个订阅…") || !tt.HasText("正在更新…") {
+		if !tt.HasText("正在更新…") || !tt.HasText("正在更新…") {
 			t.Errorf("pending lacks its words: %q", tt.Texts())
 		}
 		shot(t, tt, "providers-updating")

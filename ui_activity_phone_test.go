@@ -66,7 +66,7 @@ func TestActivityPhone(t *testing.T) {
 	if u.act.open.Peek() != "c04" || !u.act.connSheet.Peek() {
 		t.Fatalf("open %q sheet %v", u.act.open.Peek(), u.act.connSheet.Peek())
 	}
-	for _, want := range []string{"DOMAIN-SUFFIX,anthropic.com", "复制域名", "相关日志", "断开", "只看这个应用"} {
+	for _, want := range []string{"anthropic.com 和它的子域名", "复制域名", "相关日志", "断开", "只看这个应用"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("the sheet lacks %q: %q", want, tt.Texts())
 		}
@@ -202,7 +202,7 @@ func TestActivityPhone(t *testing.T) {
 		}
 	}
 	shot(t, tt, "activity-phone-logs")
-	if err := tt.Click("Netflix → ipv4-c001-hkg001.1.oca.nflxvideo.net:443 connect failed: connection refused"); err != nil {
+	if err := tt.Click("[TCP] dial 流媒体 (match GeoSite/netflix) 127.0.0.1:50575(Netflix) --> ipv4-c001-hkg001.1.oca.nflxvideo.net:443 error: connect: connection refused"); err != nil {
 		t.Fatal(err)
 	}
 	actPhoneSettle(tt)
