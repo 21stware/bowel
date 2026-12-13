@@ -15,6 +15,8 @@ import (
 	"io"
 	mrand "math/rand/v2"
 	"net"
+	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,6 +27,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"gopkg.in/yaml.v3"
 
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/mihomo"
@@ -85,8 +89,9 @@ type Manager struct {
 	// (mihomo refuses provider paths elsewhere).
 	SafePaths []string
 
-	// ReloadWait is how long Apply waits for a running core to answer a
-	// reload; 0 is 15 s. See Loading for what happens after.
+	// ReloadWait is how long Apply waits for the core to load a config: for
+	// a running core to answer a reload, or for one it starts to forward;
+	// 0 is 15 s. See Loading for what happens after.
 	ReloadWait time.Duration
 	// LoadSettle is how long a reload that was never answered is still
 	// believed to be loading; 0 is 2 minutes. See Loading.
@@ -478,14 +483,12 @@ func (m *Manager) Apply(cfg []byte) error {
 		if err := m.start(); err != nil {
 			return err
 		}
-		m.setLoaded(cfg)
+		if !m.Loading() { // else it runs and loads cfg still (watch)
+			m.setLoaded(cfg)
+		}
 		return nil
 	}
-	wait := m.ReloadWait
-	if wait <= 0 {
-		wait = 15 * time.Second // what the client waits for any answer
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), wait)
+	ctx, cancel := context.WithTimeout(context.Background(), m.reloadWait())
 	defer cancel()
 	m.mu.Lock()
 	listenErr := m.listenErr
@@ -564,6 +567,13 @@ func (m *Manager) loadingNow() bool {
 		m.loading, m.loadingUntil = false, time.Time{}
 	}
 	return m.loading
+}
+
+func (m *Manager) reloadWait() time.Duration {
+	if m.ReloadWait > 0 {
+		return m.ReloadWait
+	}
+	return 15 * time.Second // what the client waits for any answer
 }
 
 const loadSettleDefault = 2 * time.Minute
@@ -769,9 +779,18 @@ func (m *Manager) watch(cmd Process, tail *logTail) error {
 		return ErrClosed
 	}
 
-	// Wait for the controller.
+	// Wait for the controller, and then for the core to forward: it opens
+	// its ports and its controller before it loads its providers and rule
+	// sets, and closes every connection it takes until it has. A rule set or
+	// subscription it can't reach holds it there for 20 s: past the reload's
+	// wait, it runs and is loading, as after a slow reload.
 	client := m.newClient()
-	deadline := time.Now().Add(15 * time.Second)
+	began := time.Now()
+	deadline := began.Add(15 * time.Second)
+	fwd := newForwardCheck(m.ConfigPath())
+	defer fwd.close()
+	up := false
+	var v mihomo.Version
 	for {
 		select {
 		case <-exited:
@@ -779,14 +798,22 @@ func (m *Manager) watch(cmd Process, tail *logTail) error {
 		default:
 		}
 		c, cc := context.WithTimeout(ctx, time.Second)
-		v, err := client.Version(c)
-		if err == nil {
-			err = proxiesLoaded(c, client)
+		if !up {
+			var err error
+			if v, err = client.Version(c); err == nil {
+				err = proxiesLoaded(c, client)
+			}
+			up = err == nil
 		}
+		forwards := up && fwd.forwards(c, client)
 		cc()
-		if err == nil {
+		if forwards || up && time.Since(began) > m.reloadWait() {
 			m.mu.Lock()
 			m.client = client
+			m.loading, m.loadingUntil = false, time.Time{}
+			if !forwards {
+				m.loading, m.loadingUntil = true, time.Now().Add(m.loadSettle())
+			}
 			m.mu.Unlock()
 			m.setStatus(Status{State: Running, Version: v.Version, PID: cmd.Pid(), StartedAt: time.Now()})
 			if spawned {
@@ -797,29 +824,98 @@ func (m *Manager) watch(cmd Process, tail *logTail) error {
 			}
 			return nil
 		}
-		if time.Now().After(deadline) {
+		if !up && time.Now().After(deadline) {
 			m.Stop()
 			err := errors.New(i18n.T("内核启动超时: ", "The core took too long to start: ") + m.logs.last(2))
 			m.setStatus(Status{State: Failed, Error: err.Error()})
 			return err
 		}
-		time.Sleep(150 * time.Millisecond)
+		time.Sleep(50 * time.Millisecond)
 	}
 }
 
 // proxiesLoaded reports whether the core has built its proxies and groups.
 // mihomo opens its controller before it applies the config, so /version
 // answers while /proxies is still empty and selecting a group fails with
-// "Resource not found".
+// "Resource not found". The core puts in every proxy of the config at once,
+// so DIRECT alone tells. Not GLOBAL, nor all of /proxies: reading a group
+// asks whether it carries UDP, which has the fastest group it ends at pick
+// its node, and the core keeps that pick for 10 s; made before the nodes
+// are loaded, it is the group's empty fallback, direct or REJECT.
 func proxiesLoaded(ctx context.Context, c *mihomo.Client) error {
-	ps, err := c.Proxies(ctx)
+	_, err := c.Proxy(ctx, "DIRECT")
+	return err
+}
+
+// forwardCheck tells whether a core forwards yet: a request through its
+// probe listener, its group put on DIRECT, to a server of the check's own
+// on loopback.
+type forwardCheck struct {
+	ln       net.Listener
+	via      *http.Client
+	url, say string
+}
+
+// newForwardCheck is the check for a core of the config at path, nil when
+// the config has no probe listener to go through.
+func newForwardCheck(path string) *forwardCheck {
+	b, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return nil
 	}
-	if _, ok := ps["GLOBAL"]; !ok {
-		return errors.New("proxies not loaded yet")
+	var cfg struct {
+		Listeners []struct {
+			Name  string
+			Port  int
+			Users []struct{ Username, Password string }
+		}
+	}
+	if yaml.Unmarshal(b, &cfg) != nil {
+		return nil
+	}
+	for _, l := range cfg.Listeners {
+		if l.Name != ProbeListener || l.Port <= 0 {
+			continue
+		}
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return nil
+		}
+		way := &url.URL{Scheme: "http", Host: net.JoinHostPort("127.0.0.1", strconv.Itoa(l.Port))}
+		if len(l.Users) > 0 { // Android's lock (droidlock.go)
+			way.User = url.UserPassword(l.Users[0].Username, l.Users[0].Password)
+		}
+		f := &forwardCheck{ln: ln, url: "http://" + ln.Addr().String() + "/", say: randomHex(8),
+			via: &http.Client{Transport: &http.Transport{Proxy: http.ProxyURL(way), DisableKeepAlives: true}}}
+		go http.Serve(ln, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, f.say) }))
+		return f
 	}
 	return nil
+}
+
+// forwards is true when the request got through, or there is no way to
+// tell (nil).
+func (f *forwardCheck) forwards(ctx context.Context, c *mihomo.Client) bool {
+	if f == nil {
+		return true
+	}
+	if c.Select(ctx, ProbeGroup, "DIRECT") != nil {
+		return false
+	}
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, f.url, nil)
+	res, err := f.via.Do(req)
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	body, _ := io.ReadAll(io.LimitReader(res.Body, 64))
+	return res.StatusCode == http.StatusOK && string(body) == f.say
+}
+
+func (f *forwardCheck) close() {
+	if f != nil {
+		f.ln.Close()
+	}
 }
 
 func (m *Manager) traffic(ctx context.Context, c *mihomo.Client) {
