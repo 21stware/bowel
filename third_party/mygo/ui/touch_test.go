@@ -633,3 +633,52 @@ func TestPullToRefreshOverContent(t *testing.T) {
 		t.Error("the pull did not refresh")
 	}
 }
+
+// iOS takes a page back from anywhere on it, where nothing under the
+// finger scrolls across; up or down it scrolls.
+func TestTouchContentSwipeBack(t *testing.T) {
+	withOverscroll(t, overscrollBounce)
+	r := NewRouter("/")
+	var across Element
+	tt := NewTester(func() {
+		r.View(func(rt *Route) {
+			ScrollView().Style(style.Width(style.Fill), style.Height(150)).Children(func() { Box().Style(tall) })
+			across = Row().Style(style.Width(style.Fill), style.Height(50), style.Overflow(style.ScrollX)).Children(func() {
+				Box().Style(style.Width(1000), style.Height(50), style.NoShrink(true))
+			})
+		})
+	}, 200, 200)
+	swipe := func(from, to Point) {
+		tt.FingerDown(from)
+		for i := range 4 {
+			k := float32(i+1) / 4
+			tt.Advance(16 * time.Millisecond)
+			tt.FingerMove(Point{from.X + (to.X-from.X)*k, from.Y + (to.Y-from.Y)*k})
+		}
+		tt.FingerUp(to)
+		tt.Advance(time.Second)
+	}
+	r.Push("/next")
+	tt.Advance(time.Second)
+	if swipe(Point{80, 100}, Point{100, 20}); r.Path() != "/next" {
+		t.Error("a finger going up went back")
+	}
+	if swipe(Point{180, 100}, Point{60, 100}); r.Path() != "/next" {
+		t.Error("a finger going the other way went back")
+	}
+	if swipe(Point{80, 175}, Point{190, 175}); r.Path() != "/next" {
+		t.Errorf("a finger on what scrolls across went back (%v)", across.Valid())
+	}
+	// The page follows the finger from its place.
+	tt.FingerDown(Point{60, 100})
+	tt.FingerMove(Point{75, 100})
+	tt.FingerMove(Point{115, 100})
+	if v := r.views[0]; v.peek == nil || v.peekX < 0.15 || v.peekX > 0.25 {
+		t.Errorf("the page is at %v of the way, not with the finger", v.peekX)
+	}
+	tt.FingerMove(Point{190, 100})
+	tt.FingerUp(Point{190, 100})
+	if r.Path() != "/" {
+		t.Errorf("a long swipe on the page: at %v", r.Path())
+	}
+}

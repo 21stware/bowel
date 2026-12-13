@@ -238,6 +238,7 @@ func TestFingerBatchDrawsOneFrame(t *testing.T) {
 		t.Fatalf("FingerUp: clicks=%d frames=%d elapsed=%v pointerIn=%v hovered=%v", clicks, frames, tt.now.Sub(before), pointerIn, hovered)
 	}
 	tt.FingerDown(Point{50, 50})
+	tt.Advance(200 * time.Millisecond) // it presses, which the cancel undoes
 	frames, pointerIn, hovered, before = 0, nil, nil, tt.now
 	tt.FingerCancel()
 	if frames != 1 || tt.now.Sub(before) != refresh || pointerIn[0] || hovered[0] {

@@ -138,8 +138,7 @@ func (v *routeView) peekStart(prev *routeEntry) {
 	}
 	shown := v.pages[v.shown]
 	// The page shown in front, over the one before.
-	e.unlink(shown.frame.id)
-	e.insert(v.stage.id, shown.frame.id, 0)
+	v.layer(shown)
 	// The page beneath takes neither the pointer nor the focus until it
 	// shows.
 	e.inertRoots = append(e.inertRoots, under.frame.id)
@@ -151,22 +150,28 @@ func (v *routeView) peekStart(prev *routeEntry) {
 // peekAt takes the page shown x of the way back, from 0 to 1, the page
 // before moving less beneath it.
 func (v *routeView) peekAt(x float32) {
-	upper, lower, at := v.slide()
+	sl := v.slide()
 	v.peekX = x
-	if shown := v.pages[v.shown]; shown != nil {
-		v.still(shown)
-		st := at(upper, 100*x)
-		shown.frame.baseResolved(&st)
+	st := sl.at(x)
+	pose := func(el Element, s *cstyle) {
+		v.stillElement(el)
+		el.baseResolved(s)
 	}
-	v.still(v.peek.under)
-	st := at(lower, -30*(1-x))
-	v.peek.under.frame.baseResolved(&st)
+	if shown := v.pages[v.shown]; shown != nil {
+		pose(shown.frame, &st.upper)
+	}
+	pose(v.sheet, &st.sheet)
+	pose(v.dim, &st.dim)
+	pose(v.peek.under.frame, &st.lower)
 }
 
 // still stops what moves page pg: a gesture given up sliding it back.
-func (v *routeView) still(pg *routePage) {
-	if e := v.c.e; pg.frame.Valid() && e.n(pg.frame.id).flags&flagMoving != 0 {
-		e.stopMotion(pg.frame.id)
+func (v *routeView) still(pg *routePage) { v.stillElement(pg.frame) }
+
+// stillElement stops what moves el.
+func (v *routeView) stillElement(el Element) {
+	if e := v.c.e; el.Valid() && e.n(el.id).flags&flagMoving != 0 {
+		e.stopMotion(el.id)
 	}
 }
 
@@ -174,24 +179,27 @@ func (v *routeView) still(pg *routePage) {
 // hides.
 func (v *routeView) peekGiveUp() {
 	e := v.c.e
-	upper, lower, at := v.slide()
+	sl := v.slide()
 	x := v.peekX
 	v.peekX = 0
 	anim := v.r.animation(-1)
 	if e.motion == nil {
 		e.motion = motionCode{}
 	}
-	tr := &Transition{Animation: anim, Pose: true}
-	move := func(pg *routePage, from, to cstyle) {
-		v.still(pg)
-		pg.frame.baseResolved(&to)
-		e.animateWith(pg.frame.id, &from, &to, tr, anim)
+	tr := &Transition{Animation: anim, Opacity: true, Pose: true}
+	move := func(el Element, from, to cstyle) {
+		v.stillElement(el)
+		el.baseResolved(&to)
+		e.animateWith(el.id, &from, &to, tr, anim)
 	}
+	a, b := sl.at(x), sl.at(0)
 	if shown := v.pages[v.shown]; shown != nil {
-		move(shown, at(upper, 100*x), upper)
+		move(shown.frame, a.upper, b.upper)
 	}
 	p := v.peek
-	move(p.under, at(lower, -30*(1-x)), at(lower, -30))
+	move(v.sheet, a.sheet, b.sheet)
+	move(v.dim, a.dim, b.dim)
+	move(p.under.frame, a.lower, b.lower)
 	d := anim.Duration
 	if d <= 0 {
 		d = anim.Spring.SettleTime()
@@ -238,6 +246,7 @@ func (p *pagePeek) end(reset bool) {
 	if v.stage.Valid() {
 		v.stage.baseStyle(pageStyle())
 	}
+	v.hideLayers()
 	e.wake()
 }
 

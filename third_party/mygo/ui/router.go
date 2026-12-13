@@ -575,12 +575,20 @@ type routeView struct {
 	pages map[uint64]*routePage
 	shown uint64
 	stage Element
+	// sheet is what the page in front stands on as pages slide, and dim
+	// what darkens the page beneath, both hidden at rest (router_slide.go).
+	sheet, dim Element
 	// moving are the pages of the transition going on, the one going
 	// away first, and settle when it ends.
 	moving [2]*routePage
 	settle func()
+	// settleAt is when settle is due, and frames how many frames the
+	// transition has had, counted to lateFrames.
+	settleAt time.Time
+	frames   int
 	// watch settles a transition when its animation is turned off while it
-	// runs; it stops when the transition does.
+	// runs, and has it wait for a frame that comes late (late); it stops
+	// when the transition does.
 	watch *FrameLoop
 	// gone is the page going away that no entry keeps, as one Replace
 	// replaced: dropped as its transition ends.
@@ -591,6 +599,9 @@ type routeView struct {
 	peek   *pagePeek
 	peekX  float32
 	unpeek func(reset bool)
+	// thrown is how fast the finger that went back let the page go, in
+	// its widths a second, for the slide to go on at.
+	thrown float32
 }
 
 // routePage is a page a view made: its element, what owns its bindings,
@@ -677,7 +688,10 @@ func newRouteView(c *Context, r *Router, box Element, parent *Route, fn func(*Ro
 	if parent != nil {
 		v.level = parent.level + 1
 	}
-	box.Children(func() { v.stage = Column().baseStyle(pageStyle()) })
+	box.Children(func() {
+		v.stage = Column().baseStyle(pageStyle())
+		v.stage.Children(v.makeLayers)
+	})
 	r.views = append(r.views, v)
 	reactive.OnCleanup(func() {
 		r.views = slices.DeleteFunc(r.views, func(o *routeView) bool { return o == v })
@@ -845,10 +859,11 @@ func (v *routeView) transition(old, pg *routePage, from, to string, swiped float
 		e.unlink(pg.frame.id)
 		e.insert(v.stage.id, pg.frame.id, 0)
 	}
-	move := func(pg *routePage, from, to cstyle) {
-		pg.frame.baseResolved(&to)
-		e.animateWith(pg.frame.id, &from, &to, tr, anim)
+	moveEl := func(el Element, from, to cstyle) {
+		el.baseResolved(&to)
+		e.animateWith(el.id, &from, &to, tr, anim)
 	}
+	move := func(pg *routePage, from, to cstyle) { moveEl(pg.frame, from, to) }
 	fade := func(s cstyle) cstyle { s.Opacity = style.Frac(0); s.mark(sa.UOpacity); return s }
 	pages := [2]*routePage{old, pg}
 	switch {
@@ -868,19 +883,23 @@ func (v *routeView) transition(old, pg *routePage, from, to string, swiped float
 		pages[0] = nil
 	default:
 		// The page going away and the one coming: the one in front in
-		// the history slides over the other, which moves less.
-		upper, lower, at := v.slide()
-		if dir > 0 {
-			front(pg)
-			move(old, lower, at(lower, -30))
-			move(pg, at(upper, 100), upper)
-		} else {
-			front(old)
-			// From where a gesture left them.
-			s := max(swiped, 0)
-			move(old, at(upper, 100*s), at(upper, 100))
-			move(pg, at(lower, -30*(1-s)), lower)
+		// the history slides over the other, which moves less, darker.
+		sl := v.slide()
+		upper, lower, from, to := pg, old, float32(1), float32(0)
+		if dir < 0 {
+			// From where a gesture left them, as fast as it did.
+			upper, lower, from, to = old, pg, max(swiped, 0), 1
+			if swiped >= 0 && r.Animation == nil {
+				anim = throwAnimation(anim, 1-swiped, v.thrown)
+			}
 		}
+		v.thrown = 0
+		v.layer(upper)
+		a, b := sl.at(from), sl.at(to)
+		move(lower, a.lower, b.lower)
+		moveEl(v.dim, a.dim, b.dim)
+		moveEl(v.sheet, a.sheet, b.sheet)
+		move(upper, a.upper, b.upper)
 	}
 	v.moving = pages
 	if pages[0] != nil {
@@ -890,8 +909,10 @@ func (v *routeView) transition(old, pg *routePage, from, to string, swiped float
 	if d <= 0 {
 		d = anim.Spring.SettleTime()
 	}
+	now := e.clock()
 	v.settle = e.schedule(d+anim.Delay, v.done)
-	v.watch = newFrameLoop(e, func(Frame) bool {
+	v.settleAt, v.frames = now.Add(d+anim.Delay), 0
+	v.watch = newFrameLoop(e, func(f Frame) bool {
 		if v.settle == nil {
 			return false
 		}
@@ -899,28 +920,58 @@ func (v *routeView) transition(old, pg *routePage, from, to string, swiped float
 			v.done()
 			return false
 		}
+		v.late(f)
 		return true
 	})
 	v.watch.Start()
 	return true
 }
 
-// slide readies the stage for a page sliding over another, and returns
-// the styles of the page above and the one below, and a function posing
-// one of them x percent of its width toward the end the pages come from:
-// the right, or the left right to left.
-func (v *routeView) slide() (upper, lower cstyle, at func(cstyle, float32) cstyle) {
-	e := v.c.e
-	page := pageStyle()
-	v.stage.baseStyle(page, style.Overflow(style.Clip))
-	upper = e.styles.resolveAttrs(page, style.Position(style.Absolute), style.Top(0), style.Right(0), style.Bottom(0), style.Left(0),
-		style.Background(style.Palette.Background), style.Shadow(style.BoxShadow{Blur: 16, Color: style.RGBA(0, 0, 0, 0.15)}))
-	lower = e.styles.resolveAttrs(page, style.Background(style.Palette.Background))
-	side := float32(1)
-	if e.rtlAt(v.stage.id) {
-		side = -1
+// The most of a transition that one frame may take: in its first
+// lateFrames, which lay out and paint the new page, about a frame of a 60
+// Hz display, then one of a 30 Hz display's.
+const (
+	lateFrames = 3
+	lateFirst  = 20 * time.Millisecond
+	lateAfter  = 36 * time.Millisecond
+)
+
+// late has the transition wait for a frame that came late, as the first
+// does that paints a page whose text was never drawn: the pages go on from
+// where they were last seen, rather than jump over the way they would have
+// gone meanwhile, the fastest part of it at the start of an ease out.
+func (v *routeView) late(f Frame) {
+	most := lateAfter
+	if v.frames < lateFrames {
+		v.frames++
+		most = lateFirst
 	}
-	return upper, lower, func(s cstyle, x float32) cstyle { s.Pose.XPercent = x * side; s.mark(sa.UPoseXPercent); return s }
+	by := f.Delta - most
+	if by <= 0 {
+		return
+	}
+	e := v.c.e
+	els := [4]Element{v.dim, v.sheet}
+	for i, pg := range v.moving {
+		if pg != nil {
+			els[2+i] = pg.frame
+		}
+	}
+	for _, el := range els {
+		if !el.Valid() {
+			continue
+		}
+		if x := e.ext[el.id]; x != nil && x.motion != nil {
+			for _, t := range x.motion.tracks {
+				if t != nil {
+					t.wait(by)
+				}
+			}
+		}
+	}
+	v.settleAt = v.settleAt.Add(by)
+	v.settle()
+	v.settle = e.schedule(v.settleAt.Sub(f.Now), v.done)
 }
 
 // done ends the transition going on, if any: the page going away hides,
@@ -956,6 +1007,7 @@ func (v *routeView) done() {
 	if v.moving[0] != nil && v.stage.Valid() {
 		v.stage.baseStyle(pageStyle())
 	}
+	v.hideLayers()
 	v.moving = [2]*routePage{}
 	if pg := v.gone; pg != nil {
 		v.gone = nil
@@ -976,7 +1028,7 @@ func (r *Router) animation(dir int) Animation {
 	if dir == 0 {
 		return Animation{Duration: fadeTime, Ease: EaseOut}
 	}
-	return Animation{Duration: slideTime, Ease: EaseOut}
+	return slideAnimation
 }
 
 // tab moves the focus from the page itself, which takes it as it shows:

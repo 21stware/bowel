@@ -357,6 +357,14 @@ func (t *track) shift(i int, d float64) {
 	t.pendingTo[i] += d
 }
 
+// wait has the values go on by later than they would have.
+func (t *track) wait(by time.Duration) {
+	if !t.moving && !t.pending {
+		return
+	}
+	t.at, t.start, t.pendingAt = t.at.Add(by), t.start.Add(by), t.pendingAt.Add(by)
+}
+
 // to heads the values, as they are at now, for target as a says, and
 // reports whether they move.
 func (t *track) to(target []float64, a Animation, now time.Time) bool {

@@ -744,6 +744,10 @@ type Stats struct {
 }
 
 func newEngine(h host) *engine {
+	// Renderers draw what only moves, as a page sliding in, as content that
+	// does not: with the GPU's small shaders, and opaque fills hiding what
+	// they cover. Without it a phone drew whole pages with the general one.
+	scene.FoldTranslations()
 	e := &engine{
 		host:         h,
 		styles:       newStyleTable(),
