@@ -42,6 +42,12 @@ func init() {
 		}
 		return nil
 	}
+	androidAppIcon = func(pkg string, px int) []byte {
+		if v, err := androidVPN(); err == nil {
+			return v.AppIcon(pkg, px)
+		}
+		return nil
+	}
 	androidOpen = func(screen string) bool {
 		if v, err := androidVPN(); err == nil {
 			return v.OpenKeepAlive(screen)

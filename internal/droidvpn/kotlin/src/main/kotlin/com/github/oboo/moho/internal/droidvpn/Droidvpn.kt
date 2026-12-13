@@ -12,6 +12,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.Icon
 import android.net.Uri
 import android.net.VpnService
@@ -24,6 +26,7 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.util.Log
 import dev.mygo.*
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.text.Collator
@@ -150,6 +153,22 @@ private class AndroidVPN : VPN {
             .distinctBy { it.packageName }
             .map { App(it.packageName, it.loadLabel(pm).toString()) }
             .sortedWith(compareBy(collator) { it.name })
+    }
+
+    override fun appIcon(pkg: String, size: Long): ByteArray = try {
+        // An adaptive icon draws itself in the launcher's shape.
+        val icon = Native.context.packageManager.getApplicationIcon(pkg)
+        val px = size.toInt()
+        val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        icon.setBounds(0, 0, px, px)
+        icon.draw(Canvas(bmp))
+        val out = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+        bmp.recycle()
+        out.toByteArray()
+    } catch (e: Exception) {
+        Log.w(TAG, "icon of $pkg: $e")
+        ByteArray(0)
     }
 
     override fun canSee(pkg: String): Boolean = try {

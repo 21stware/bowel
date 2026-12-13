@@ -50,6 +50,9 @@ type VPN interface {
 	// Apps is the apps on the phone's launcher and on a TV's, which the
 	// VPN can leave out and rules can name, sorted by name.
 	Apps() ([]App, error)
+	// AppIcon is the icon of package pkg as a PNG of size by size pixels,
+	// empty when the app can't see pkg or its icon can't be drawn.
+	AppIcon(pkg string, size int) []byte
 	// CanSee reports whether the app can see package pkg: from Android 11
 	// only those with a launcher icon, and a rule for another never matches.
 	CanSee(pkg string) bool
