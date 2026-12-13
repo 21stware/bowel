@@ -298,6 +298,13 @@ type track struct {
 	// at is the time value and velocity are of.
 	at     time.Time
 	moving bool
+	// fresh tells that the values were headed elsewhere and that no frame
+	// ended since, since the time they were last headed anywhere at, even
+	// where they went already, which moved them to it (to), and late how
+	// long they were put off as they last started (shown).
+	fresh bool
+	since time.Time
+	late  time.Duration
 	// The spring's mass, stiffness and damping, and its precision.
 	m, k, c, eps float64
 	// The curve's, which went from from at start.
@@ -369,11 +376,16 @@ func (t *track) wait(by time.Duration) {
 // reports whether they move.
 func (t *track) to(target []float64, a Animation, now time.Time) bool {
 	t.advance(now)
+	if now.After(t.since) {
+		// Moved to now, headed elsewhere or not (showed).
+		t.since = now
+	}
 	var to [maxChannels]float64
 	copy(to[:], target)
 	if to == *t.goal() {
 		return t.moving || t.pending
 	}
+	t.fresh, t.since = true, now
 	if a.Delay > 0 {
 		t.pending, t.pendingTo, t.pendingAt, t.pendingAnim = true, to, now.Add(a.Delay), a
 		t.pendingAnim.Delay = 0
@@ -382,6 +394,79 @@ func (t *track) to(target []float64, a Animation, now time.Time) bool {
 	t.pending = false
 	t.retarget(to, a)
 	return t.moving
+}
+
+// later puts off by d what the values do from where they are.
+func (t *track) later(d time.Duration) {
+	t.at, t.start, t.late = t.at.Add(d), t.start.Add(d), t.late+d
+	if t.pending {
+		t.pendingAt = t.pendingAt.Add(d)
+	}
+}
+
+// showed returns the time the values a frame shows are of: the time they
+// were moved to, or, for a curve and for a wait, the one they were last
+// headed anywhere at, where the clock was ahead of the frame's time by
+// then, as it is once work in the frame took a while, and for a tap while
+// the frame waits for the display. Those begin then, or were moved along
+// to then, and put off from the frame's time would be held back, or go
+// back; a spring goes on from the time its values are of.
+func (t *track) showed() time.Time {
+	if (t.pending || t.curve) && t.since.After(t.at) {
+		return t.since
+	}
+	return t.at
+}
+
+// shown tells the values that a frame ended (engine.presented). Headed
+// elsewhere since the frame before, they started, unless that frame
+// showed them on their way, as way tells: they are then put off by d,
+// where it is more than no time. What turns on its way did not start.
+func (t *track) shown(d time.Duration, way bool) {
+	if t.fresh && !way {
+		t.late = 0
+		if d > 0 {
+			t.later(d)
+		}
+	}
+	t.fresh = false
+}
+
+// presented ends the frame of now, shown at shownAt (the zero time for
+// one that showed nothing), for what started in it: what was headed
+// elsewhere since the frame before ended, and was at rest as that frame
+// ended. It goes on from where the frame showed it, when the frame took
+// two refreshes of the display or more to show, as the next frame would
+// without the time it took over one. A page laid out and painted for the
+// first time is then not shown most of its way in at once. The tracks of
+// elements, how far those flying flew and the animated values (Animated)
+// are put off alike, as they started together, those started once the
+// frame showed too (Element.Size). What the frame before showed on its
+// way goes on by the clock, wherever it was sent since, as what moves
+// through the frame does: frames that all take long slow nothing down.
+func (e *engine) presented(now, shownAt time.Time) {
+	e.shows++
+	if len(e.moving) == 0 && (e.loops == nil || !e.loops.running()) {
+		return
+	}
+	var from time.Time
+	if !shownAt.IsZero() {
+		every := time.Second / 60
+		if h, ok := e.host.(refreshHost); ok {
+			if hz := h.refreshRate(); hz > 0 {
+				every = time.Duration(float64(time.Second) / float64(hz))
+			}
+		}
+		if shownAt.Sub(now) >= 2*every {
+			from = shownAt.Add(-every)
+		}
+	}
+	if e.motion != nil {
+		e.motion.putOff(e, from)
+	}
+	if e.loops != nil {
+		e.loops.putOff(e.shows, now, from)
+	}
 }
 
 // retarget heads the values, as they are at t.at, for to.

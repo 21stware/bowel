@@ -10,12 +10,17 @@ import (
 	"github.com/egoist/mygo/style"
 )
 
-func transitionTester(r *Router) *Tester {
+func transitionTester(r *Router) *Tester { return transitionTesterWith(r, func() {}) }
+
+// transitionTesterWith is transitionTester, with what before makes
+// before the view.
+func transitionTesterWith(r *Router, before func()) *Tester {
 	var match *Transition
 	if r.Transition == PageMatch {
 		match = &Transition{Match: "photo"}
 	}
 	return NewTester(func() {
+		before()
 		r.View(func(rt *Route) {
 			switch {
 			case rt.Match("/notes"):
@@ -76,6 +81,184 @@ func TestRouterSlides(t *testing.T) {
 	tt.Advance(slideTime)
 	if tt.HasText("Note 1") || shownX(tt, "All notes") != 0 {
 		t.Errorf("back at rest: %q", tt.Texts())
+	}
+}
+
+// TestRouterSlideStartsAsItShows slides a page in from where it starts
+// though the frame that shows it first takes long, as one laying out and
+// painting a page for the first time does: the time that frame took is
+// not cut from the slide, which would show the page most of the way in at
+// once, and the slide lasts as long as it does.
+func TestRouterSlideStartsAsItShows(t *testing.T) {
+	// Where the page shows once the slide went on by lateFirst after the
+	// frame that showed it start: the most a late frame takes, and no
+	// less, as were the engine (engine.presented) to put it off as well.
+	r := NewRouter("/notes")
+	tt := transitionTester(r)
+	r.Push("/notes/1")
+	tt.Frame()
+	tt.frameAt(tt.now.Add(lateFirst))
+	want := shownX(tt, "Note 1")
+
+	// The first frame takes late to show, on the window's clock.
+	r = NewRouter("/notes")
+	late := time.Duration(0)
+	tt = nil
+	fn := func() {
+		OnFrame(func(Frame) bool {
+			if tt != nil {
+				tt.h.clock = tt.h.clock.Add(late)
+			}
+			return true
+		})
+	}
+	tt = transitionTesterWith(r, fn)
+	r.Push("/notes/1")
+	late = 100 * time.Millisecond
+	tt.Frame()
+	late = 0
+	tt.now = tt.h.clock
+	// The next frame shows it lateFirst later, not 100 ms later.
+	tt.Frame()
+	if x := shownX(tt, "Note 1"); x < want-1 || x > want+1 {
+		t.Fatalf("after a first frame of 100 ms, the page shows at %v, want %v", x, want)
+	}
+	// It slides on past the time it would have ended at.
+	tt.Advance(slideTime - 130*time.Millisecond)
+	if !tt.HasText("All notes") || shownX(tt, "Note 1") <= 0 {
+		t.Fatalf("the slide was cut short: %q, the page at %v", tt.Texts(), shownX(tt, "Note 1"))
+	}
+	tt.Advance(slideTime)
+	if tt.HasText("All notes") || shownX(tt, "Note 1") != 0 {
+		t.Fatalf("at rest: %q, the page at %v", tt.Texts(), shownX(tt, "Note 1"))
+	}
+}
+
+// TestRouterAnimationsStartAsTheyShow has a page come in on a spring, or
+// after a delay, as it would though the frame that shows it first takes
+// long: the transition ends when the page is there, not before, and the
+// delay still waits.
+func TestRouterAnimationsStartAsTheyShow(t *testing.T) {
+	const ms = time.Millisecond
+	// run pushes a page with anim, whose first frame takes late to show,
+	// and returns where the page showed each frame
+	// until the page under it was gone.
+	run := func(anim *Animation, late time.Duration) []float32 {
+		r := NewRouter("/notes")
+		r.Animation = anim
+		tt := transitionTester(r)
+		r.Push("/notes/1")
+		slowFrame(tt, late)
+		xs := []float32{shownX(tt, "Note 1")}
+		for range 200 {
+			tt.Frame()
+			if !tt.HasText("All notes") {
+				return xs
+			}
+			xs = append(xs, shownX(tt, "Note 1"))
+		}
+		t.Fatalf("the page never came to rest: %v", xs)
+		return nil
+	}
+	last := func(xs []float32) float32 { return xs[len(xs)-1] }
+
+	// A spring: the page is where it rests, within the hair it is without
+	// a long frame, when the transition ends.
+	rest, slow := run(&Smooth, 0), run(&Smooth, 200*ms)
+	if d := last(slow) - last(rest); d > 0.25 || d < -0.25 {
+		t.Errorf("on a spring, the page was %v from its place as the transition ended, %v without a long frame", last(slow), last(rest))
+	}
+
+	// A delay: the page waits it out from when it showed, then slides.
+	delayed := &Animation{Duration: 100 * ms, Delay: 200 * ms, Ease: EaseOut}
+	rest, slow = run(delayed, 0), run(delayed, 200*ms)
+	if slow[1] != slow[0] {
+		t.Errorf("after a delay, the page moved from %v to %v a frame after it showed: the delay was cut", slow[0], slow[1])
+	}
+	if len(slow) < len(rest)-1 {
+		t.Errorf("after a delay, the transition took %d frames once the page showed, %d without a long frame", len(slow), len(rest))
+	}
+	on := 0
+	for _, x := range slow {
+		if x > 0 && x < slow[0] {
+			on++
+		}
+	}
+	if on < 4 {
+		t.Errorf("after a delay, the page showed %d times on its way: %v", on, slow)
+	}
+}
+
+// TestRouterTakenOverEndsAsItsAnimation goes back while a page slides in
+// that a long frame put off: the way back ends when its own slide does.
+// What the way in was put off by is not added to it, and the timer the
+// way in waits on again, past the time it would have ended at, does not
+// end it.
+func TestRouterTakenOverEndsAsItsAnimation(t *testing.T) {
+	const ms = time.Millisecond
+	// run returns how many frames going back takes, after into a slide
+	// whose first frame took late to show.
+	run := func(late, after time.Duration) int {
+		r := NewRouter("/notes")
+		tt := transitionTester(r)
+		r.Push("/notes/1")
+		slowFrame(tt, late)
+		tt.Advance(after)
+		if !tt.HasText("All notes") {
+			t.Fatalf("%v after a first frame of %v, the slide is over", after, late)
+		}
+		r.Back()
+		for n := 1; n <= 200; n++ {
+			tt.Frame()
+			if !tt.HasText("Note 1") {
+				return n
+			}
+		}
+		t.Fatal("the page never left")
+		return 0
+	}
+	rest := run(0, 100*ms)
+	if rest < int(slideTime/refresh)-1 {
+		t.Fatalf("going back took %d frames of a slide of %v", rest, slideTime)
+	}
+	if slow := run(200*ms, 100*ms); slow > rest+1 || slow < rest-1 {
+		t.Errorf("going back took %d frames after a long frame, %d without", slow, rest)
+	}
+	if slow := run(150*ms, slideTime-150*ms+10*ms); slow > rest+1 || slow < rest-1 {
+		t.Errorf("going back as the way in waited again took %d frames, %d without a long frame", slow, rest)
+	}
+}
+
+// TestRouterLateIsTheMost has a transition wait for the track put off the
+// longest among those of its two pages.
+func TestRouterLateIsTheMost(t *testing.T) {
+	const ms = time.Millisecond
+	r := NewRouter("/notes")
+	tt := transitionTester(r)
+	r.Push("/notes/1")
+	tt.Frame()
+	v := r.views[0]
+	var tracks []*track
+	for _, pg := range v.moving {
+		for _, tr := range tt.e.ext[pg.frame.id].motion.tracks {
+			if tr != nil {
+				tracks = append(tracks, tr)
+			}
+		}
+	}
+	if len(tracks) < 2 {
+		t.Fatalf("the two pages move with %d tracks", len(tracks))
+	}
+	for i := range tracks {
+		for j, tr := range tracks {
+			tr.late = 20 * ms
+			if i == j {
+				tr.late = 50 * ms
+			}
+		}
+		if got := v.putOffBy(v.moving); got != 50*ms {
+			t.Errorf("track %d of %d put off by 50 ms, the others by 20: the transition is %v late", i, len(tracks), got)
+		}
 	}
 }
 
