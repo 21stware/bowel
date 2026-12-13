@@ -1641,6 +1641,9 @@ func (u *UI) snifferSection(p *pal, _ settings.Settings) {
 
 func (u *UI) tunSection(p *pal, _ settings.Settings) {
 	sectionNote(p, func() string {
+		if onMobile { // the one way there: nothing to pick
+			return i18n.T("VPN 靠它承载所有应用的流量", "How the VPN carries every app's traffic")
+		}
 		return u.homeTab("在「主控」页的接管里选用", "Picked under Takeover on the Control page", "在「代理」页的接管里选用", "Picked under Takeover on the Proxy page")
 	})
 	if onIOS {

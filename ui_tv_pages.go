@@ -230,9 +230,11 @@ func (u *UI) tvSettings(p *pal) {
 			ui.Text(open).Style(s.FontSize(tvSmall+1), s.FontWeight(600), tvInk(p, p.ink2), s.NoWrap(true), s.NoShrink(true))
 		})
 		tvSection(p, i18n.T("网络", "Network"))
-		u.tvSwitchRow(p, "tv-set-tun", "TUN", func() string { st, _ := u.tunStatus(); return st },
-			func() bool { t := u.snap.Get().Takeover; return t.On && t.Tun.Wanted },
-			func() bool { return u.pending("entry:tun") }, func(on bool) error { return u.app.setTun(on) })
+		// The takeover, as 主页's card turns it: on a TV it is the VPN alone,
+		// so TUN has no switch of its own here, as on a phone (phoneTakeover).
+		u.tvSwitchRow(p, "tv-set-vpn", "VPN", func() string { return u.tvVPNSays(p) },
+			func() bool { return u.snap.Get().Takeover.On },
+			func() bool { return u.pending("takeover") }, func(on bool) error { return u.app.setTakeover(on) })
 		lan := i18n.T("同一网络的设备可以把代理设成这台电视", "Devices on the same network may use this TV as their proxy")
 		u.tvSwitchRow(p, "tv-set-lan", i18n.T("共享给局域网", "Share with LAN"), func() string { return lan },
 			func() bool { return u.snap.Get().Takeover.Lan }, func() bool { return false },
@@ -248,6 +250,17 @@ func (u *UI) tvSettings(p *pal) {
 		})
 		u.tvUpdateRow(p)
 	})
+}
+
+// tvVPNSays is the line under 设置's VPN: how the takeover stands, in
+// 主页's word for it, and that it is the same switch; or why the VPN is
+// not up.
+func (u *UI) tvVPNSays(p *pal) string {
+	st, t := u.phoneTakeoverState(p), u.snap.Get().Takeover
+	if t.On && !st.moving && t.Tun.Status == "error" && t.Tun.Detail != "" {
+		return st.word + " · " + t.Tun.Detail
+	}
+	return st.word + " · " + i18n.T("和主页的接管是同一个开关", "the same switch as the takeover on Home")
 }
 
 // Keep the remote on one button as the download progresses and when Android
