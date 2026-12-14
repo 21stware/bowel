@@ -145,12 +145,21 @@ func (u *UI) statePill(p *pal) ui.Element {
 		// Lifted while hovered or open; the face follows the state, so its
 		// colors can't go in Hover or When.
 		style.Background(func() style.Color {
+			if p.draws("pill") {
+				return style.Color{} // the skin's own face, below
+			}
 			if u.stateOpen.Get() || pillHot.Get() {
 				return lifted()
 			}
 			return bg()
 		})).
 		Tooltip(i18n.T("查看状态", "See how things stand")).OnClick(func() { u.stateOpen.Set(!u.stateOpen.Peek()) })
+	if p.draws("pill") {
+		needs := func() bool { f := face.Get(); return f.progress || f.act != "" || f.strong != p.ink }
+		pill.Style(style.Radius(0))
+		pill.Draw(func(pt *ui.Painter, r ui.Rect) { drawFace(pt, r, p, "pill", ui.Untrack(needs), "") })
+		repaintOn(pill, needs)
+	}
 	pill.Children(func() {
 		adorn(p, "status-pill", 999)
 		ui.Row().Style(style.Gap(6), style.Align(style.Center), style.MinWidth(0)).Children(func() {

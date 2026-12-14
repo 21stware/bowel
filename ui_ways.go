@@ -131,7 +131,7 @@ func (u *UI) wayLine(p *pal) {
 							return shimmer(dispIn(ui.Text(wayWord(id)), p, col).Style(word...), l.busy, p)
 						})
 						line := ui.Box().Style(style.Height(2), style.Margin(3, 0, 0, 0), style.AlignSelf(style.Stretch))
-						if l.chosen {
+						if l.chosen && !p.draws("picked") {
 							line.Style(style.Background(col))
 						}
 					})

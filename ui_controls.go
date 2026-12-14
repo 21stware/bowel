@@ -108,6 +108,17 @@ func ctlFrame(b ui.Element, p *pal, k ctlKind, h float32) func() style.Color {
 	b.Group().Style(style.Direction(style.Horizontal), style.Gap(ctlGap), style.Align(style.Center), style.Justify(style.Center),
 		style.Height(h), style.NoShrink(true), style.Padding(0, px), style.Radius(p.r(ctlR)))
 	touchPad(b, 0, h)
+	if (k == ctlPrimary || k == ctlPlain || k == ctlDanger) && p.draws("button") {
+		b.Style(style.Pressed(style.Opacity(.75)))
+		b.Draw(func(pt *ui.Painter, r ui.Rect) { drawFace(pt, r, p, "button", k == ctlPrimary, "") })
+		switch k {
+		case ctlPrimary:
+			return p.onAcc()
+		case ctlDanger:
+			return fixedColor(p.signal)
+		}
+		return fixedColor(p.ink)
+	}
 	switch k {
 	case ctlPrimary:
 		if p.console {
@@ -184,6 +195,10 @@ func ctlOff(b ui.Element, p *pal) func() style.Color {
 	}
 	off := style.Of(style.Background(ground), style.BorderWidth(1), style.BorderColor(ground), style.Shadow(style.BoxShadow{}))
 	b.AccessDisabled(true).Style(off, style.Hover(off), style.Pressed(off))
+	if p.draws("button") { // the skin's plain button, in place of its primary one
+		b.Draw(func(pt *ui.Painter, r ui.Rect) { drawFace(pt, r, p, "button", false, "") })
+		b.Style(style.Background(style.Transparent), style.BorderColor(style.Transparent))
+	}
 	return fixedColor(p.mute)
 }
 

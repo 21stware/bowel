@@ -251,6 +251,10 @@ func picked[V bool | func() bool](e ui.Element, p *pal, on V) ui.Element {
 	get := boolOf(on)
 	e.Draw(func(pt *ui.Painter, r ui.Rect) {
 		if ui.Untrack(get) {
+			if p.draws("picked") {
+				drawFace(pt, r, p, "picked", true, "")
+				return
+			}
 			bracketBox(pt, r, p.accentLine, false)
 		}
 	})

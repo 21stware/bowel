@@ -479,12 +479,24 @@ func (d *drawer) cond(v any) bool {
 			if f, _ := val.(float64); d.H < float32(f) {
 				return false
 			}
+		case "maxHeight":
+			if f, _ := val.(float64); d.H >= float32(f) {
+				return false
+			}
 		case "platform":
 			plat := d.env.Platform
 			if plat == "" {
 				plat = "desktop"
 			}
 			if s, _ := val.(string); s != plat {
+				return false
+			}
+		case "on":
+			if b, _ := val.(bool); b != d.env.On {
+				return false
+			}
+		case "cell":
+			if s, _ := val.(string); s != d.env.Cell {
 				return false
 			}
 		case "tabBar":

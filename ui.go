@@ -1414,6 +1414,16 @@ func switchFace(e ui.Element, p *pal, pos func() float32, dim bool) ui.Element {
 		pos()
 		e.Repaint()
 	})
+	if p.draws("switch-track") && p.draws("switch-knob") {
+		if dim {
+			e.Style(style.Opacity(.45))
+		}
+		return e.Draw(func(pt *ui.Painter, r ui.Rect) {
+			at := ui.Untrack(pos)
+			drawFace(pt, r, p, "switch-track", at > .5, "")
+			drawFace(pt, ui.Rect{X: r.X + at*(r.W-r.H), Y: r.Y, W: r.H, H: r.H}, p, "switch-knob", at > .5, "")
+		})
+	}
 	if p.console {
 		e.Style(style.BorderWidth(1), style.BorderColor(func() style.Color {
 			if pos() > .5 && !dim {
