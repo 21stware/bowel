@@ -53,6 +53,29 @@ func TestSetupFirstStep(t *testing.T) {
 	}
 }
 
+// TestSetupKeyboardKeepsTheFootClear: on a phone with the keyboard up and a
+// long paste in, the step scrolls over the foot: nothing of it is drawn
+// on 稍后再添加, and 添加 can be scrolled to.
+func TestSetupKeyboardKeepsTheFootClear(t *testing.T) {
+	u := setupFixture(t)
+	u.prov.focus = true
+	tt := ui.NewTester(u.view, 402, 874)
+	tt.SetInsets(62, 0, 336, 0)
+	tt.Advance(2 * time.Second)
+	u.prov.input.Set(strings.Repeat("ss://YWVzLTEyOC1nY206dGVzdA==@192.0.2.1:8388#HK\n", 8))
+	tt.Advance(2 * time.Second)
+	tt.Scroll(ui.Point{X: 200, Y: 160}, 0, 2000)
+	tt.Advance(time.Second)
+	foot, ok := tt.Find("稍后再添加")
+	add, ok2 := tt.Find("添加")
+	if !ok || !ok2 {
+		t.Fatalf("no foot or no 添加: %q", tt.Texts())
+	}
+	if add.Y+add.H > foot.Y {
+		t.Errorf("添加 at %v runs into the foot at %v", add, foot)
+	}
+}
+
 // TestSetupTitleFollowsTheWidth: the headline takes a phone's size when
 // the window comes to a phone's width after it was built, as an iPhone's
 // does once it is sized: one line, not the desktop's two.
