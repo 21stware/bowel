@@ -360,7 +360,12 @@ func (u *UI) phoneTabFace(p *pal, b ui.Element, id string, icon *ui.SVG, label s
 			// over the icon on the phone's GPU.
 			ui.Box().Key("pill").Style(style.Position(style.Absolute), style.Top(0), style.Height(32), style.Radius(radiusPill),
 				style.Left(func() float32 { return (64 - iw.Get()) / 2 }), style.Width(iw.Get),
-				style.Background(func() style.Color { return ind.Alpha(fade.Get()) })).
+				style.Background(func() style.Color {
+					if remoteUI() && b.Focused() {
+						return style.Transparent // the focus's plate stands for it
+					}
+					return ind.Alpha(fade.Get())
+				})).
 				IgnoreInput(true).AccessHidden(true)
 			// The state layer under the finger.
 			ui.Box().Key("press").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Radius(radiusPill),

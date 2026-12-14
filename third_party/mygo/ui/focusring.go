@@ -187,6 +187,9 @@ func (e *engine) ringReach(id nodeID) float32 {
 // ringAround draws the focus ring of id around r, a part of it or its
 // box, with the radii of its corners in DIPs.
 func (p *Painter) ringAround(id nodeID, r Rect, radii [4]float32) {
+	if p.e.spatial != nil && p.e.spatial.look() != nil {
+		return // the plate shows it (spatial_plate.go), or the region
+	}
 	t := p.e.theme
 	c := t.Focus
 	if x := p.e.ext[id]; x != nil && x.ring != nil && x.ring.color.IsSet() {

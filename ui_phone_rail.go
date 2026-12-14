@@ -61,7 +61,7 @@ func (u *UI) navRail(p *pal) {
 		// One stop, entered on the page shown (a tab list's checked one):
 		// a remote's left from the page lands there, not on whichever item
 		// is level with where the focus was; up and down move along it.
-		FocusGroup(ui.Vertical)
+		FocusGroup(ui.Vertical).FocusHome()
 	rail.Children(func() {
 		u.railState(p)
 		ui.Box().Style(s.Height(6), s.NoShrink(true))
@@ -76,8 +76,19 @@ func (u *UI) navRail(p *pal) {
 				Role(ui.RoleTab).Label(label).Checked(on).OnClick(func() { u.railSelect(id) })
 			u.phoneTabFace(p, b, id, t.icon, label, on)
 			items[id] = b
+			if remoteUI() {
+				b.Style(s.Width(railW - 8)) // its plate clear of the rail's edges
+			}
+			remoteFollows(b, func() {
+				if u.page.Peek() != id {
+					u.railSelect(id)
+				}
+			})
 		}
 	})
+	if remoteUI() {
+		ui.Watch(rail.FocusWithin, func(on, _ bool) { u.remoteRail.Set(on) })
+	}
 	ui.Watch(u.phoneTab, func(page, _ string) {
 		if railFocus != nil {
 			railFocus(u, items, page)

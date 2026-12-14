@@ -200,7 +200,11 @@ func (a *activityUI) poll(u *UI) {
 	}
 	a.polling = true
 	win := u.win
-	go a.pollWith(func(after int64) ([]Conn, []LogLine) { return u.app.connections(), u.app.logs(after) },
+	conns := u.app.connections
+	if u.demo.Load() {
+		conns = func() []Conn { return demoConns(time.Now()) }
+	}
+	go a.pollWith(func(after int64) ([]Conn, []LogLine) { return conns(), u.app.logs(after) },
 		func(fn func()) { win.Update(fn) },
 		func() bool { return u.page.Peek() == "activity" && !a.paused.Peek() && win.IsVisible() },
 		time.Second)
@@ -595,13 +599,17 @@ func (u *UI) actDeskPage(p *pal) {
 			switch tab {
 			case actTabDevs:
 				u.actDevBar(p)
-				u.actDevList(p)
+				remoteBlock(nil, func() { u.actDevList(p) })
 			case actTabLogs:
 				u.actLogBar(p)
-				u.actLogList(p)
+				remoteBlock(nil, func() { u.actLogList(p) })
 			default:
 				u.actFilterBar(p)
-				u.actTable(p)
+				remoteBlock(func() bool {
+					open := u.act.open.Peek() != ""
+					u.act.open.Set("")
+					return open
+				}, func() { u.actTable(p) })
 			}
 		})
 	})
@@ -654,7 +662,7 @@ func (u *UI) actHead(p *pal) {
 			return fmt.Sprintf("%d / %d", u.actOnline(), len(u.snap.Get().Devices))
 		}})
 	}
-	ui.Row().Style(style.Gap(28), style.Padding(14, paneX, 0, paneX), style.Align(style.End), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	remoteRegion(ui.Row(), ui.FocusRegion{}).Style(style.Gap(28), style.Padding(14, paneX, 0, paneX), style.Align(style.End), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		for _, l := range lenses {
 			sel := func() bool { return a.tab.Get() == l.tab }
 			b := ui.ButtonBase().Key(l.key).Group().Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Baseline), style.Padding(0, 0, 10, 0), style.Margin(0, 0, -1, 0),
@@ -905,30 +913,87 @@ func (u *UI) actTable(p *pal) {
 		})
 	})
 	// Under the pointer, or with one open, the rows hold their order.
-	hovered := ui.NewSignal(false)
-	ui.Watch(func() bool { return len(rows.Get()) > 0 && (hovered.Get() || a.open.Get() != "") }, func(on, _ bool) { a.hold.Set(on) })
+	hovered, within := ui.NewSignal(false), ui.NewSignal(false)
+	ui.Watch(func() bool { return len(rows.Get()) > 0 && (hovered.Get() || a.open.Get() != "" || within.Get()) }, func(on, _ bool) { a.hold.Set(on) })
 	devs := ui.NewMemoFunc(u.actDevNames, nil)
 	var list *ui.ListElement[Conn, string]
-	list = ui.List(rows, func(cn Conn) string { return cn.ID }, func(cn Conn, r ui.ListRow) { u.actRow(p, list, cn, devs.Get) }).
+	// The rows as the list makes them, without the numbers that change each
+	// second, which their cells follow on their own (actCells): a row made
+	// again is measured again, all of those in view at once, which takes a
+	// TV a late frame each second.
+	steady := ui.NewMemoFunc(func() []Conn {
+		out := slices.Clone(rows.Get())
+		for i := range out {
+			out[i].Down, out[i].Up, out[i].DownRate, out[i].UpRate = 0, 0, 0, 0
+		}
+		return out
+	}, nil)
+	byID := ui.NewMemoFunc(func() map[string]Conn {
+		out := map[string]Conn{}
+		for _, cn := range rows.Get() {
+			out[cn.ID] = cn
+		}
+		return out
+	}, nil)
+	// A row on its way out shows its last numbers.
+	live := func(cn Conn) func() Conn {
+		last := cn
+		return func() Conn {
+			if now, ok := byID.Get()[cn.ID]; ok {
+				last = now
+			}
+			return last
+		}
+	}
+	list = ui.List(steady, func(cn Conn) string { return cn.ID }, func(cn Conn, r ui.ListRow) { u.actRow(p, list, cn, live(cn), devs.Get) }).
 		// Sorted again as the numbers change, rows glide to their places
 		// rather than jump; under the pointer they hold still (hold).
 		MoveAnimation(motion).RowWidth(actRowWidth()).
 		Style(style.Grow(1), style.Padding(0, paneX, space4, paneX))
 	list.ScrollWith(head)
 	list.Key("conns").OnHover(hovered.Set)
+	if remoteUI() {
+		// Sorted again by rate each second, its top stays its top rather
+		// than go along with the row that was there.
+		list.KeepOffset(true)
+		// A row made again as its numbers change gives the focus back a
+		// moment later: the order is let go only once it has gone.
+		ui.Watch(list.FocusWithin, func(on, _ bool) {
+			if on {
+				within.Set(true)
+				return
+			}
+			c.After(300*time.Millisecond, func() {
+				if !list.Valid() || !ui.Untrack(list.FocusWithin) {
+					within.Set(false)
+				}
+			})
+		})
+	}
 }
 
 // actRow is a connection's row, and its detail while it is open. The row
-// is made anew as the connection changes (List), so it shows cn as it is.
-func (u *UI) actRow(p *pal, list *ui.ListElement[Conn, string], cn Conn, devs func() map[string]string) {
+// is made anew as the connection changes (List), so it shows cn as it is,
+// but for its traffic and rates, which are live's.
+func (u *UI) actRow(p *pal, list *ui.ListElement[Conn, string], cn Conn, live func() Conn, devs func() map[string]string) {
 	a := &u.act
 	id := cn.ID
 	isOpen := func() bool { return a.open.Get() == id }
 	ui.Column().Key(id).Children(func() {
+		was := false
 		ui.DynamicOn(isOpen, func(open bool) {
 			row := tableRowRule(ui.ButtonBase().Key("row").Style(style.Direction(style.Horizontal), style.Gap(actGap), style.Padding(tableRowY, actPadX), style.Align(style.Center), style.Cursor(style.CursorPointer)), p).
 				Label(cn.App + " " + actTarget(cn))
 			tableRowOpen(row, p, open)
+			if was && !open && remoteUI() {
+				// Out of its detail, back on the row it was of.
+				ui.Current().After(0, func() {
+					if row.Valid() && a.open.Peek() == "" {
+						row.Focus()
+					}
+				})
+			}
+			was = open
 			row.OnClick(func() {
 				if a.open.Peek() == id {
 					a.open.Set("")
@@ -941,14 +1006,14 @@ func (u *UI) actRow(p *pal, list *ui.ListElement[Conn, string], cn Conn, devs fu
 					list.ScrollTo(i, style.Start, motion)
 				}
 			})
-			row.Children(func() { u.actCells(p, cn, devs) })
+			row.Children(func() { u.actCells(p, cn, live, devs) })
 		})
 		ui.Show(isOpen, func() { u.actDetail(p, cn, devs) })
 	})
 }
 
-// actCells are a connection's row's cells.
-func (u *UI) actCells(p *pal, cn Conn, devs func() map[string]string) {
+// actCells are a connection's row's cells, the numbers as live has them.
+func (u *UI) actCells(p *pal, cn Conn, live func() Conn, devs func() map[string]string) {
 	a := &u.act
 	id := cn.ID
 	ink, ink2 := p.ink, p.ink2
@@ -1013,23 +1078,43 @@ func (u *UI) actCells(p *pal, cn Conn, devs func() map[string]string) {
 			cellClip(ui.Spans(spans), whole).Style(style.Grow(1), style.Shrink(1), style.MinWidth(0))
 		})
 	})
-	rate := "—"
-	if cn.Status == "active" {
-		rate = fmtRate(cn.DownRate + cn.UpRate)
-	}
 	num := func(i int, s string, col style.Color) {
 		actCell(cellNum(s, 12, col), i)
 	}
-	if cn.Status == "failed" && cn.Down == 0 && cn.Up == 0 {
+	follow := func(i int, s func(Conn) string, col func(Conn) style.Color) {
+		actCell(ui.Text(func() string { return s(live()) }).
+			Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(func() style.Color { return col(live()) }), style.NoWrap(true), style.TextAlign(style.End)), i)
+	}
+	if end := ui.Untrack(live); cn.Status == "failed" && end.Down == 0 && end.Up == 0 {
 		// Nothing went: why stands where the numbers would.
 		msg := actShortErr(cn.Error)
 		cellClip(ui.Text(msg).Style(style.FontSize(textMeta), style.TextColor(p.signal), style.TextAlign(style.End), style.Width(actCols[6].w+actCols[7].w+actCols[8].w+2*actGap), style.NoShrink(true)), msg)
-	} else if num(6, rate, ink); (cn.Status == "failed" || cn.Status == "blocked") && cn.Down == 0 && cn.Up == 0 {
-		num(7, "—", p.mute)
-		num(8, "—", p.mute)
 	} else {
-		num(7, fmtBytes(cn.Down), ink)
-		num(8, fmtBytes(cn.Up), p.mute)
+		inInk := func(Conn) style.Color { return ink }
+		// One that never got through has no traffic, rather than none yet.
+		none := func(cn Conn) bool {
+			return (cn.Status == "failed" || cn.Status == "blocked") && cn.Down == 0 && cn.Up == 0
+		}
+		if cn.Status == "active" {
+			follow(6, func(cn Conn) string { return fmtRate(cn.DownRate + cn.UpRate) }, inInk)
+		} else {
+			num(6, "—", ink)
+		}
+		bytes := func(i int, n func(Conn) int64, col style.Color) {
+			follow(i, func(cn Conn) string {
+				if none(cn) {
+					return "—"
+				}
+				return fmtBytes(n(cn))
+			}, func(cn Conn) style.Color {
+				if none(cn) {
+					return p.mute
+				}
+				return col
+			})
+		}
+		bytes(7, func(cn Conn) int64 { return cn.Down }, ink)
+		bytes(8, func(cn Conn) int64 { return cn.Up }, p.mute)
 	}
 	switch {
 	case cn.Status == "failed" && p.console:

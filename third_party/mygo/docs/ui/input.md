@@ -227,6 +227,26 @@ if tv {
 }
 ```
 
+A page with many parts is easier by levels. `FocusRegion` makes an element
+one: the arrows go between regions, OK goes into one and they then stay
+inside it, and Back comes out, level by level, to the group marked
+`FocusHome` (the window's navigation) and then out of the app. Each region
+remembers where the focus was. `FocusRegion{Direct: true}` has no stop of
+its own, `Flow` lets Left and Right go on into the next such region, as from
+a list into what it chose, `Open` says OK clicks the region first, as a card
+that opens, and `Back` hears Back before the region is left, to fold up what
+is open in it. `FocusStart` names where the focus first goes in a region,
+and `Context.EnterFocusRegion` sends it there.
+
+`OnFocusMove` lets OK held pick an element up: its `FocusMove` moves it a
+place with Up and Down, OK puts it down and Back returns it. OK held on
+anything else opens its context menu.
+
+`Theme.Spatial` is the look: with a `Plate` the focus shows turned over, the
+element on a plate in the colors given, in place of a ring, and the regions
+around the one with the focus are veiled. `FocusAsIs` keeps the colors of a
+picture or a swatch on the plate.
+
 ## Shortcuts
 
 `ui.Shortcut(mods, key, fn)` binds a window-wide shortcut for as long as

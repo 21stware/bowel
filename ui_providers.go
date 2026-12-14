@@ -40,6 +40,7 @@ type providersUI struct {
 	offer *ui.Signal[string] // the provider just added whose config brings a routing: it is asked about once
 
 	renaming *ui.Signal[string] // the provider being renamed
+	detail   ui.Element         // the source shown, for a remote to go into
 	newName  *ui.Signal[string]
 
 	// The node table: what it shows of the chosen provider.
@@ -247,7 +248,8 @@ func (u *UI) provDesk(p *pal) {
 			// on its side, the source's columns would run into each other:
 			// it keeps a table's width and scrolls sideways instead.
 			ui.Show(func() bool { return railShown() && ui.Current().Size().Get().Width < 1100 }, func() {
-				sc := ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.Basis(0), style.MinWidth(0)).Key("main-x")
+				sc := remoteRegion(ui.ScrollView(), ui.FocusRegion{Flow: true}).Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.Basis(0), style.MinWidth(0)).Key("main-x")
+				pr.detail = sc
 				room := sc.Size()
 				sc.Children(func() {
 					// As wide as the room there is, when that is wide enough.
@@ -256,9 +258,10 @@ func (u *UI) provDesk(p *pal) {
 					})
 				})
 			}, func() {
-				ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+				d := remoteRegion(ui.Column(), ui.FocusRegion{Flow: true}).Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 					u.provDetail(p, cur)
 				})
+				pr.detail = d
 			})
 		})
 	})
@@ -293,7 +296,7 @@ func (u *UI) provPaste() {
 func (u *UI) provAddBar(p *pal) {
 	// 扫码 in front of the field, 选择文件 at its end, 添加, and past a
 	// line 创建复合节点…; 全部更新 heads the list.
-	ui.Row().Style(style.Gap(10), style.Padding(space3, paneX), style.Align(style.Start), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	remoteRegion(ui.Row(), ui.FocusRegion{}).Style(style.Gap(10), style.Padding(space3, paneX), style.Align(style.Start), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		u.provScanIcon(p)
 		box := ui.Box().Key("field").Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		box.Children(func() {
@@ -619,6 +622,20 @@ func provListed(ps []ProviderView) (main, local, off []ProviderView) {
 	return
 }
 
+// provSections are provListed's parts.
+func provSections(ps []ProviderView) [3][]ProviderView {
+	main, local, off := provListed(ps)
+	return [3][]ProviderView{main, local, off}
+}
+
+func provIDs(ps []ProviderView) []string {
+	ids := make([]string, len(ps))
+	for i, pv := range ps {
+		ids[i] = pv.ID
+	}
+	return ids
+}
+
 // provCur is the provider shown: the one chosen, or the first listed. It
 // follows both where it is read in a binding or a memo.
 func (u *UI) provCur() ProviderView {
@@ -672,9 +689,11 @@ func provListItems(ps []ProviderView) []provListItem {
 }
 
 func (u *UI) provSide(p *pal) {
-	items := ui.NewMemoFunc(func() []provListItem { return provListItems(u.snap.Get().Providers) },
+	items := ui.NewMemoFunc(func() []provListItem {
+		return provListItems(remoteSorted(u, "providers", u.snap.Get().Providers, func(pv ProviderView) string { return pv.ID }))
+	},
 		func(a, b []provListItem) bool { return reflect.DeepEqual(a, b) })
-	sideList(ui.Column().Key("side"), p).Role(ui.RoleGroup).Label(i18n.T("提供商", "Providers")).Children(func() {
+	remoteRegion(sideList(ui.Column().Key("side"), p), ui.FocusRegion{Flow: true}).Role(ui.RoleGroup).Label(i18n.T("提供商", "Providers")).Children(func() {
 		ui.Row().Style(style.Gap(space2), style.Height(sideHeadH), style.NoShrink(true), style.Padding(0, space2, 0, paneX), style.Align(style.Center)).Children(func() {
 			kicker(p, i18n.T("提供商", "Providers")).Style(style.NoWrap(true), style.NoShrink(true))
 			infoTip(p, "prov-order-info", i18n.T("节点按提供商的顺序排列。拖动可以调整顺序。", "Nodes are listed in their providers' order. Drag to reorder.")).Style(style.Margin(0, 0, 0, -2))
@@ -722,7 +741,7 @@ func (u *UI) provBusy(pv ProviderView) bool {
 // then how many of its nodes answer, over all, and a strip of them. On a
 // TV, whose remote cannot drag it, ↑ and ↓ beside it (tvMoves).
 func (u *UI) provItem(p *pal, pv ProviderView) {
-	if !tvMode() {
+	if !tvNative() {
 		u.provEntry(p, pv).Style(provRowMotion())
 		return
 	}
@@ -774,7 +793,26 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 		func(d provDrag) { u.moveProvider(string(d), id) })
 	sortsByKey(b, func(by int) { u.shiftProvider(id, by) })
 	dot := func() style.Color { return u.provDot(p, pv, counts.Get()) }
-	b.OnClick(func() { u.provSelect(id) }).Children(func() {
+	remoteFollows(b, func() {
+		if pr.open.Peek() != id {
+			u.provSelect(id)
+		}
+	}).FocusStart(on)
+	u.remoteMoves(b, "providers", id, pv.Name, func() []string {
+		// Among those of its part of the list.
+		for _, part := range provSections(u.snap.Get().Providers) {
+			if ids := provIDs(part); slices.Contains(ids, id) {
+				return ids
+			}
+		}
+		return nil
+	}, func(to string) { u.moveProvider(id, to) })
+	b.OnClick(func() {
+		u.provSelect(id)
+		if remoteUI() {
+			ui.Current().EnterFocusRegion(pr.detail)
+		}
+	}).Children(func() {
 		ui.Show(func() bool { return len(u.snap.Get().Providers) > 1 }, func() {
 			mark()
 			dragGrip(p, b, provDrag(id), sideGripW, 4)
@@ -1112,7 +1150,9 @@ func (u *UI) provGauge(p *pal, pv ProviderView) {
 // provMeta is when a subscription was updated and how often it updates by
 // itself; what the others are needs no line.
 func (u *UI) provMeta(p *pal, pv ProviderView, busy bool) {
-	ui.Row().Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+	// On a tablet or a TV the buttons beside it leave less than its width:
+	// the schedule then goes under when it was updated.
+	ui.Row().Style(style.Wrap(true), style.GapX(6), style.GapY(space1), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		// A binding: how long ago goes on counting (agoNow).
 		meta := func() string {
 			var meta string

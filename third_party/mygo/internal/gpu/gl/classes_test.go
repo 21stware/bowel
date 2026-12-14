@@ -15,8 +15,7 @@ import (
 func makeClasses(t *testing.T, r *Renderer) {
 	t.Helper()
 	for i, set := range classSets {
-		r.makeClass(&r.classes[i], set)
-		r.classes[i].tried = true
+		r.classes[i] = r.makeClass(set)
 		if r.classes[i].program == 0 {
 			t.Fatalf("no program of the classes %#b", set)
 		}
@@ -54,8 +53,12 @@ func TestClassesDrawTheSamePixels(t *testing.T) {
 		{"joined", func(r *Renderer) {}},
 		{"apart", func(r *Renderer) { r.b.NoJoin = true }},
 		{"all in one", func(r *Renderer) {
-			for i := range r.classes {
-				r.classes[i] = r.classes[len(r.classes)-1]
+			for i, set := range classSets {
+				if set&transformed == 0 {
+					r.classes[i] = r.classes[8]
+				} else {
+					r.classes[i] = r.classes[len(r.classes)-1]
+				}
 			}
 		}},
 	}

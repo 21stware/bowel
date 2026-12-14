@@ -49,11 +49,26 @@ func (c *Context) SetSpatialFocus(on bool) {
 // spatialKeys is a window's spatial focus (SetSpatialFocus). An interface,
 // so that apps without it link none of it.
 type spatialKeys interface {
+	// takesBack reports whether Back goes up a level, to a region or the
+	// window's navigation, rather than out of the app.
+	takesBack() bool
 	// key takes a key: first before the element with the focus and those
 	// around it (OnKey) do, else after them, for the keys they left.
 	key(k KeyEvent, first bool) bool
 	// held reports whether the on-screen keyboard waits for OK.
 	held() bool
+	// released hears a key let go; back and home take Back, before the
+	// window's shortcuts and after them (spatial_region.go).
+	released(k Key) bool
+	back() bool
+	home() bool
+	// What the focus looks like (spatial_plate.go).
+	look() *SpatialLook
+	plated(id nodeID) bool
+	plate(p *Painter, id nodeID, box Rect, radii [4]float32)
+	turnOver(p *Painter, start [3]int)
+	regionUnder(p *Painter, id nodeID, box Rect, pr [4]float32)
+	regionOver(p *Painter, id nodeID, box Rect, pr [4]float32)
 }
 
 // spatialBackdrop is the share of the window an element covers from which
@@ -76,6 +91,24 @@ type spatialNav struct {
 	pending Key
 	// keeping says a keep waits for the next frame.
 	keeping bool
+
+	// regions are the window's (FocusRegion); lastLevel and lastTop are the
+	// region the focus last was inside, and the page's it last was in.
+	regions            []nodeRef
+	lastLevel, lastTop nodeRef
+	// pressed is the element OK went down on, until it goes up or is held
+	// (unhold stops the wait); took says the press did its thing, clicking
+	// that its letting go does it now. moving is the element being moved.
+	pressed        nodeRef
+	unhold         func()
+	took, clicking bool
+	moving         *FocusMove
+	// fading says veils change; resting, that they went as the remote
+	// rests, which rest waits for.
+	fading, resting bool
+	// out says this Back came out of a region that opens.
+	out  bool
+	rest func()
 }
 
 // spatialItem is an element the focus can move to, and the box it shows
@@ -83,6 +116,8 @@ type spatialNav struct {
 type spatialItem struct {
 	id nodeID
 	r  Rect
+	// in is the row it is in that takes the focus too, inside a region.
+	in nodeID
 }
 
 // held reports whether the on-screen keyboard waits for OK: the focus is
@@ -107,9 +142,16 @@ func (s *spatialNav) moved(_, to nodeID) {
 	case to != s.editing:
 		s.editing = 0
 	}
+	if to != 0 && e.n(to).flags&flagTextInput == 0 {
+		e.focusVisible = true // given by the app too: it is all a remote goes by
+	}
 	if to != 0 {
 		s.last, s.had = e.shownBox(to), true
 	}
+	if to != s.pressed.id && e.there(s.pressed) {
+		s.unpress()
+	}
+	s.follow(to)
 }
 
 // keep puts the focus, on none, on the element nearest to where it last
@@ -119,25 +161,57 @@ func (s *spatialNav) keep() {
 		return
 	}
 	s.keeping = true
+	s.e.beforeLayout = append(s.e.beforeLayout, s.settle)
+	s.e.wake()
+}
+
+// settle is keep's own, as the next frame lays out or as a key comes
+// before it: the key is for what the focus goes to.
+func (s *spatialNav) settle() {
 	e := s.e
-	e.beforeLayout = append(e.beforeLayout, func() {
-		s.keeping = false
-		if s.off || e.focused != 0 {
-			return
-		}
-		items := s.items()
-		best, bestD := -1, float32(0)
-		for i, it := range items {
-			d := spatialDist(s.from(), it.r)
-			if best < 0 || spatialNearer(d, bestD) {
-				best, bestD = i, d
+	if !s.keeping {
+		return
+	}
+	if e.handBack != nil {
+		e.handBack()
+	}
+	s.keeping = false
+	if s.off || e.focused != 0 {
+		return
+	}
+	// In the region it was in; that gone or empty, on the region, or
+	// on the page's, before what is around them, as its navigation.
+	var items []spatialItem
+	if lv := s.lastLevel; e.topModal() < 0 && e.there(lv) && e.shown(lv.id) {
+		if items = s.inside(lv.id); len(items) == 0 {
+			if up := e.remote(lv.id); up != nil && !up.region.Direct {
+				s.focus(lv.id)
+				return
 			}
 		}
-		if best >= 0 {
-			s.focus(items[best].id)
+	}
+	if len(items) == 0 {
+		items = s.itemsIn(0)
+		var regions []spatialItem
+		for _, it := range items {
+			if r := e.remote(it.id); r != nil && r.region != nil {
+				regions = append(regions, it)
+			}
 		}
-	})
-	e.wake()
+		if len(regions) > 0 {
+			items = regions
+		}
+	}
+	best, bestD := -1, float32(0)
+	for i, it := range items {
+		d := spatialDist(s.from(), it.r)
+		if best < 0 || spatialNearer(d, bestD) {
+			best, bestD = i, d
+		}
+	}
+	if best >= 0 {
+		s.arrive(items[best].id)
+	}
 }
 
 // from is where the focus goes on from with none on an element: where it
@@ -183,8 +257,20 @@ func (s *spatialNav) key(k KeyEvent, first bool) bool {
 		return false
 	}
 	if first {
+		if s.clicking {
+			return false
+		}
+		s.settle()
+		s.stir()
+		if s.moving != nil {
+			s.movingKey(k)
+			return true
+		}
 		if e.focused == 0 {
 			return false
+		}
+		if k.Key == KeyEnter && e.n(e.focused).flags&flagTextInput == 0 && s.okKey(k) {
+			return true
 		}
 		if e.n(e.focused).flags&flagTextInput != 0 {
 			return s.inputKey(k)
@@ -196,6 +282,11 @@ func (s *spatialNav) key(k KeyEvent, first bool) bool {
 		upDown := k.Key == KeyUp || k.Key == KeyDown
 		leftRight := k.Key == KeyLeft || k.Key == KeyRight
 		switch {
+		case x.role == RoleRadio && (upDown || leftRight) && s.level() != 0:
+			// In a region OK is what chooses: the arrows pass over the
+			// choices, and over the control, with nothing changed.
+			s.move(k.Key, true)
+			return true
 		case x.role == RoleMenuButton && upDown:
 			return s.move(k.Key, true)
 		case x.role == RoleSlider && (upDown && !e.toldVertical(x) || leftRight && e.toldVertical(x)):
@@ -236,6 +327,9 @@ func (s *spatialNav) inputKey(k KeyEvent) bool {
 			e.updateTextInput()
 			return true
 		}
+		if s.level() != 0 {
+			return false // out of the region (back)
+		}
 		for _, key := range []Key{KeyUp, KeyDown, KeyLeft, KeyRight} {
 			if s.move(key, false) {
 				return true
@@ -262,11 +356,26 @@ func (s *spatialNav) inputKey(k KeyEvent) bool {
 // they show: those of the view, or of the topmost modal layer, and of the
 // layers above, that take the focus or click, and are shown, enabled and
 // take input, less those holding others.
-func (s *spatialNav) items() []spatialItem {
+func (s *spatialNav) items() []spatialItem { return s.itemsIn(s.level()) }
+
+// itemsIn is items for the arrows inside region lv, 0 for the page: what is
+// in other regions gives way to each region as one.
+func (s *spatialNav) itemsIn(lv nodeID) []spatialItem {
 	e := s.e
 	from, start := e.root, 0
 	if m := e.topModal(); m >= 0 {
 		from, start = e.layers[m].root, m+1
+	}
+	if lv != 0 && e.within(lv, from) {
+		from = lv
+	} else if e.focused != 0 && len(s.regions) > 0 {
+		// In a popover, its own; Back closes it.
+		for i, l := range e.layers {
+			if i >= start && l.root == e.topOf(e.focused) && l.flags&layerNoInput == 0 {
+				from, start = l.root, i+1
+				break
+			}
+		}
 	}
 	var items []spatialItem
 	at := map[nodeID]int{}
@@ -281,13 +390,22 @@ func (s *spatialNav) items() []spatialItem {
 		if x != nil && x.ignore {
 			return
 		}
+		if x != nil && x.remote != nil && x.remote.region != nil && id != from {
+			if r := e.shownBox(id).Intersect(e.clipOf(id)); r.W > 1 && r.H > 1 {
+				items = append(items, spatialItem{id: id, r: r})
+			}
+			return
+		}
 		takes := n.flags&(flagFocusable|flagTextInput) != 0 && (x == nil || !x.noTab) ||
 			n.flags&flagClickable != 0 && x != nil && x.onClick != nil && !x.pointerOnly
+		if id == from {
+			takes = false
+		}
 		if takes {
 			r := e.shownBox(id).Intersect(e.clipOf(id))
 			if r.W > 0 && r.H > 0 && r.W*r.H < spatialBackdrop*area {
 				at[id] = len(items)
-				items = append(items, spatialItem{id, r})
+				items = append(items, spatialItem{id: id, r: r})
 			}
 		}
 		for c := n.first; c != 0; c = e.n(c).next {
@@ -302,13 +420,20 @@ func (s *spatialNav) items() []spatialItem {
 	}
 	// An element holding others gives way to them, as Android's focus
 	// goes to a container's children before it (FOCUS_AFTER_DESCENDANTS).
-	drop := map[int]bool{}
+	drop, units := map[int]bool{}, map[nodeID]nodeID{}
 	for _, it := range items {
 		for p := e.n(it.id).parent; p != 0; p = e.n(p).parent {
 			if i, ok := at[p]; ok {
+				if lv != 0 && from == lv && items[i].r.H <= unitHigh {
+					units[it.id] = p // a row of a region: both
+					break
+				}
 				drop[i] = true
 			}
 		}
+	}
+	for i := range items {
+		items[i].in = units[items[i].id]
 	}
 	if len(drop) == 0 {
 		return items
@@ -331,7 +456,8 @@ func (s *spatialNav) items() []spatialItem {
 // the next frame looks again among what came in.
 func (s *spatialNav) move(key Key, scroll bool) bool {
 	e := s.e
-	items := s.items()
+	lv := s.level()
+	items := s.itemsIn(lv)
 	from := -1
 	for i, it := range items {
 		if it.id == e.focused {
@@ -355,11 +481,23 @@ func (s *spatialNav) move(key Key, scroll bool) bool {
 	src, anc := s.last, map[nodeID]int(nil)
 	if from >= 0 {
 		src, anc = items[from].r, e.spatialAncestors(items[from].id)
+		if to, ok := s.inRow(items, from, key); ok {
+			s.focus(to)
+			return true
+		}
+		if row := items[from].in; row != 0 {
+			// Out of a row it goes from the row.
+			for i, it := range items {
+				if it.id == row {
+					from, src = i, it.r
+				}
+			}
+		}
 	}
 	best, bestBeam, bestLCA := -1, false, 0
 	var bestScore float32
 	for i, it := range items {
-		if i == from || !spatialAhead(key, src, it.r) {
+		if i == from || it.in != 0 || !spatialAhead(key, src, it.r) {
 			continue
 		}
 		beam := spatialInBeam(key, src, it.r)
@@ -407,7 +545,18 @@ func (s *spatialNav) move(key Key, scroll bool) bool {
 			if s.scroll(p, key) {
 				return true
 			}
+			if p == lv {
+				break
+			}
 		}
+	}
+	if best < 0 && lv != 0 {
+		// The region ends here: the arrow stays in it, and shows more of
+		// what there is to read beside the focus.
+		if !s.read(lv, key) {
+			s.flow(lv, key)
+		}
+		return true
 	}
 	if best < 0 {
 		return scroll && s.scroll(0, key)
@@ -419,8 +568,90 @@ func (s *spatialNav) move(key Key, scroll bool) bool {
 			to = entry
 		}
 	}
-	s.focus(to)
+	if r := e.remote(to); r != nil && r.region != nil && lv == 0 && e.focused != 0 {
+		// From the navigation into the page, where it was.
+		if f := e.remote(e.focused); (f == nil || f.region == nil) && e.there(s.lastTop) {
+			for _, it := range items {
+				if it.id == s.lastTop.id && spatialAhead(key, src, it.r) {
+					to = it.id
+				}
+			}
+		}
+	}
+	if key == KeyUp || key == KeyDown {
+		to = s.leader(items, to)
+	}
+	s.arrive(to)
 	return true
+}
+
+// read scrolls what region lv scrolls, by less than half of it, with
+// nothing to go to there: words under a head with a button. It reports
+// whether something moved.
+func (s *spatialNav) read(lv nodeID, key Key) bool {
+	e := s.e
+	page := float32(.4)
+	switch key {
+	case KeyUp:
+		page = -page
+	case KeyDown:
+	default:
+		return false
+	}
+	moved := false
+	e.eachShown(lv, func(id nodeID) {
+		if !moved && e.keyScroller(id) {
+			moved = e.scrollKeyIn(id, 0, 0, page, 0)
+		}
+	})
+	return moved
+}
+
+// leader is, coming from above or below to one of the Flow regions side by
+// side, the first of them, as a list before what it chose; else to.
+func (s *spatialNav) leader(items []spatialItem, to nodeID) nodeID {
+	e := s.e
+	flows := func(id nodeID) bool { r := e.remote(id); return r != nil && r.region != nil && r.region.Flow }
+	if !flows(to) || flows(e.focused) {
+		return to
+	}
+	at := e.shownBox(to)
+	for _, it := range items {
+		if flows(it.id) && it.r.X < at.X && it.r.Y < at.Y+at.H && it.r.Y+it.r.H > at.Y {
+			to, at.X = it.id, it.r.X
+		}
+	}
+	return to
+}
+
+// inRow moves between a row and what is inside it: Right goes into it and
+// along it, Left back and out to the row.
+func (s *spatialNav) inRow(items []spatialItem, from int, key Key) (nodeID, bool) {
+	at := items[from]
+	row := at.in
+	if row == 0 {
+		row = at.id
+	}
+	best, bestX := nodeID(0), float32(0)
+	for i, it := range items {
+		if it.in != row || i == from {
+			continue
+		}
+		switch key {
+		case KeyRight:
+			if (at.in == 0 || it.r.X >= at.r.X+at.r.W-1) && (best == 0 || it.r.X < bestX) {
+				best, bestX = it.id, it.r.X
+			}
+		case KeyLeft:
+			if at.in != 0 && it.r.X+it.r.W <= at.r.X+1 && (best == 0 || it.r.X > bestX) {
+				best, bestX = it.id, it.r.X
+			}
+		}
+	}
+	if best == 0 && key == KeyLeft && at.in != 0 {
+		best = at.in
+	}
+	return best, best != 0
 }
 
 // scroll scrolls container id a line the arrow's way, or, for 0, the one

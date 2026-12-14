@@ -43,9 +43,19 @@ const (
 	maxGlyphEm     = 512
 )
 
-// scaleSlack is how close to a bucket, in steps, a scale rasterizes at
-// that bucket rather than the one above it: within rounding.
+// scaleSlack is how close to a bucket, in steps of scaleSteps, a scale
+// rasterizes at that bucket rather than the one above it: within rounding.
 const scaleSlack = 0.05
+
+// glyphSteps is scaleSteps for glyphs, and the layers holding them: fewer where the system takes long to
+// draw one at a size it has not drawn (rasterscale_android.go).
+var glyphSteps = float64(scaleSteps)
+
+// glyphBuckets has a text that a transform scales as it first paints take a
+// bucket too, as one that flies in from where another was, which is at
+// another scale in the next frame. At rest, it is drawn at its scale in
+// the frame after.
+var glyphBuckets = false
 
 // transformScale returns by how much m draws larger around (x, y), in the
 // space m maps from: its derivative's largest stretch there, the factor
@@ -79,9 +89,12 @@ func transformScale(m scene.Affine, x, y float32) float32 {
 
 // scaleBucket returns the bucket of scale k: the step of scaleSteps an
 // octave at or just below it, within scaleSlack.
-func scaleBucket(k float32) float32 {
-	n := math.Ceil(math.Log2(float64(k))*scaleSteps - scaleSlack)
-	return float32(math.Exp2(n / scaleSteps))
+func scaleBucket(k float32) float32 { return scaleStep(k, scaleSteps) }
+
+// scaleStep is scaleBucket of steps an octave.
+func scaleStep(k float32, steps float64) float32 {
+	n := math.Ceil((math.Log2(float64(k)) - scaleSlack/scaleSteps) * steps)
+	return float32(math.Exp2(n / steps))
 }
 
 // unscaled reports whether k is 1 within the slack of a bucket, at which
@@ -155,22 +168,23 @@ func (e *engine) watches(id nodeID) *scaleWatches {
 // first time id paints; its bucket while it changes, id then marked with
 // bits to paint again in the next frame, in which it stays. Without w,
 // as for a copy of an element a drag shows, it is the bucket, which does
-// not change.
-func (p *Painter) rasterScale(id nodeID, bits uint32, w *scaleWatch, k, most float32, at [2]float32) (q float32, exact bool) {
+// not change. Buckets are steps an octave, and with bucket, what paints
+// for the first time takes one too.
+func (p *Painter) rasterScale(id nodeID, bits uint32, w *scaleWatch, k, most float32, at [2]float32, steps float64, bucket bool) (q float32, exact bool) {
 	k = max(k, minRasterScale)
 	most = min(max(most, 1), maxRasterScale)
 	exact = false
 	if w != nil {
 		first := w.note(p.e.paints, k, at)
-		exact = w.last == 0 || w.last == k
-		if !exact && first && !unscaled(k) && scaleBucket(k) != k {
+		exact = w.last == 0 && !bucket || w.last == k
+		if !exact && first && !unscaled(k) && scaleStep(k, steps) != k {
 			// Drawn at its bucket while it changes: at k itself once it
 			// stays.
 			p.e.mark(id, bits)
 		}
 	}
 	if !exact {
-		k = scaleBucket(k)
+		k = scaleStep(k, steps)
 	}
 	if unscaled(k) {
 		return 1, exact
@@ -265,7 +279,7 @@ func (p *Painter) glyphSpaceAt(x, y, size float32) glyphSpace {
 		most = maxGlyphEm / px
 	}
 	first := w != nil && w.paint != p.e.paints
-	q, exact := p.rasterScale(id, dirtyPaint, w, k, most, [2]float32{})
+	q, exact := p.rasterScale(id, dirtyPaint, w, k, most, [2]float32{}, glyphSteps, glyphBuckets)
 	if q != 1 {
 		gs.scale, gs.q = p.scale*q, q
 	}
@@ -352,7 +366,7 @@ func (p *Painter) layerScale(id nodeID, box Rect, side float32) (q float32, stil
 	// window.
 	at := [2]float32{m.X / s, m.Y / s}
 	first := w != nil && w.paint != p.e.paints
-	q, exact := p.rasterScale(id, dirtyRedraw, w, k, most, at)
+	q, exact := p.rasterScale(id, dirtyRedraw, w, k, most, at, glyphSteps, glyphBuckets)
 	if q == 1 {
 		return 1, false
 	}

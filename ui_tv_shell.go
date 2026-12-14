@@ -23,10 +23,12 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -34,8 +36,18 @@ import (
 	"github.com/oboo/moho/internal/routes"
 )
 
-// tvNative reports whether the window is a TV's own (tvView).
-func tvNative() bool { return tvMode() }
+// tvNative reports whether the window is a TV's own (tvView), rather than
+// Android's, as a tablet draws it: the pages beside the rail, with the map
+// and the skins whole. What goes by the device and not by the window (the
+// remote, the words, the updates) asks tvMode.
+func tvNative() bool { return tvMode() && !tvAndroidUI() }
+
+// tvAndroidUI has a TV draw Android's window in place of its own. Only a
+// development build's MOHO_TV_UI=android asks for it so far.
+func tvAndroidUI() bool { return tvAndroid || mygo.IsDev() && os.Getenv("MOHO_TV_UI") == "android" }
+
+// tvAndroid is tvAndroidUI, for the tests.
+var tvAndroid bool
 
 // The TV's measures, in dp of its 960×540 window: tvX in from the screen's
 // sides, as a TV's overscan wants. Its text's are in ui_tv_text.go.

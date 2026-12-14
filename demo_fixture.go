@@ -114,6 +114,24 @@ func fixtureUI() *UI {
 	return u
 }
 
+// demoConns are the demo's connections at now, their rates changing as real
+// ones' do, for 活动 under load (debug.go's demo).
+func demoConns(now time.Time) []Conn {
+	apps := []string{"Arc", "Docker", "Claude", "git", "Slack"}
+	hosts := []string{"rr4.googlevideo.com", "registry-1.docker.io", "api.anthropic.com", "github.com", "wss-primary.slack.com"}
+	groups := []string{"media", "dev", "ai", "dev", "default"}
+	nodes := []string{"新加坡 01", "东京 01", "洛杉矶 VPS", "东京 01", "香港 03 IPLC"}
+	out := make([]Conn, 58)
+	for i := range out {
+		k := i % len(apps)
+		rate := int64((i*7919+now.Second()*(i+3)*131)%900) << 10
+		out[i] = Conn{ID: fmt.Sprint("demo", i), App: apps[k], Host: hosts[k], Port: 443, Network: "tcp", Rule: "DomainSuffix", Payload: hosts[k],
+			Route: groups[k], Node: nodes[k], Chain: []string{nodes[k]}, Down: rate * int64(i+2), Up: rate, DownRate: rate, UpRate: rate / 9,
+			Start: now.Truncate(time.Hour).Add(-time.Duration(i) * time.Minute), Status: "active"}
+	}
+	return out
+}
+
 // webKitPath is where the core says the WebKit networking process is, on
 // macOS 27.2: under the system's cryptex, outside every app's bundle.
 const webKitPath = "/System/Volumes/Preboot/Cryptexes/OS/System/Library/Frameworks/WebKit.framework/Versions/A/XPCServices/com.apple.WebKit.Networking.xpc/Contents/MacOS/com.apple.WebKit.Networking"

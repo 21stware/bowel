@@ -621,8 +621,12 @@ func (v *virtual[T, K]) row(i int) *vrow[T, K] {
 	}
 	if r != nil && r.made != v.gen && (v.same == nil || !v.same(r.item, it)) {
 		// Its item changed under its key: the row is made anew.
+		handed := v.focusIn(r)
 		v.drop(r)
 		r = nil
+		if handed != nil {
+			defer func() { handed(v.rows[k]) }()
+		}
 	}
 	// kept from items before: what placed tells may have changed with
 	// them, as where a tree's item is among its siblings.
@@ -644,6 +648,67 @@ func (v *virtual[T, K]) row(i int) *vrow[T, K] {
 	}
 	r.pass = v.pass
 	return r
+}
+
+// focusIn returns, with the focus in row r, which is about to be made anew,
+// what hands it to the same place in the row made, nil with it elsewhere:
+// keys would go nowhere, and a remote's focus to a row nearby.
+func (v *virtual[T, K]) focusIn(r *vrow[T, K]) func(*vrow[T, K]) {
+	e := v.e
+	if e.focused == 0 || !e.inside(e.focused, r.node) {
+		return nil
+	}
+	var steps []int
+	for id := e.focused; id != r.node; id = e.n(id).parent {
+		i := 0
+		for c := e.n(e.n(id).parent).first; c != id && c != 0; c = e.n(c).next {
+			if e.n(c).flags&(flagRemoved|flagExiting) == 0 {
+				i++
+			}
+		}
+		steps = append(steps, i)
+	}
+	slices.Reverse(steps)
+	visible := e.focusVisible
+	// Asked for before the row goes, which has others look for a place.
+	var to nodeRef
+	back := func() {
+		e.handBack = nil
+		if e.focused != 0 || !e.there(to) {
+			return
+		}
+		id := to.id
+		for _, i := range steps {
+			c := e.n(id).first
+			for ; c != 0; c = e.n(c).next {
+				if e.n(c).flags&(flagRemoved|flagExiting) != 0 {
+					continue
+				}
+				if i == 0 {
+					break
+				}
+				i--
+			}
+			if c == 0 {
+				return
+			}
+			id = c
+		}
+		if e.n(id).flags&flagFocusable != 0 {
+			e.setFocus(id, visible)
+		}
+	}
+	e.handBack = back
+	e.beforeLayout = append(e.beforeLayout, func() {
+		if e.handBack != nil {
+			e.handBack()
+		}
+	})
+	return func(r *vrow[T, K]) {
+		if r != nil {
+			to = e.ref(r.node)
+		}
+	}
 }
 
 // rowsEnter reports whether the rows made now come in with their Enter:

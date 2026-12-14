@@ -699,6 +699,7 @@ func (u *UI) cell(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 		}
 	})
 	u.pinchCell(e, id)
+	u.remoteCell(e, id)
 	if id == "map" {
 		// Open, it stays on the paper, which the title bar it goes on
 		// behind has too. Under the pointer, that part lights with it.
@@ -1284,7 +1285,7 @@ func cellKicker(p *pal, cell, text string) ui.Element {
 // foldBtn puts an open cell back: × at the right end of its head, in every
 // cell, where the mark that opens it (boardKicker) is not.
 func foldBtn(p *pal, fn func()) ui.Element {
-	return iconBtn(p, "×", 18, i18n.T("收起", "Collapse")).OnClick(fn)
+	return remoteSkips(iconBtn(p, "×", 18, i18n.T("收起", "Collapse"))).OnClick(fn)
 }
 
 // boardKicker is a cell's title on the board, with the mark of what a press
@@ -2127,6 +2128,7 @@ func (u *UI) pickList(rid string) pickList {
 		}
 	}
 	if q.Mode == routes.ModeOrder {
+		q.Order = remoteSorted(u, "order:"+rid, q.Order, func(name string) string { return name })
 		head := []pick{{head: fmt.Sprintf(i18n.T("备用顺序 · %d", "Backup order · %d"), len(q.Order))}}
 		for i, name := range q.Order {
 			if n, ok := u.node(name); ok {
@@ -2418,6 +2420,12 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 		// not a button.
 		row.Role(ui.RoleGroup)
 		dropMark = u.sortsOrder(p, row, rid, n.Name, it.order)
+		if remoteUI() {
+			row.Label(n.Display) // the focus stops on it
+		}
+		u.remoteMoves(row, "order:"+rid, n.Name, n.Display, func() []string { return it.order }, func(to string) {
+			u.draftPolicy(rid, func(q *routes.Policy) { q.MoveOrder(n.Name, to) })
+		})
 	}
 	if phone {
 		row.Style(style.Height(phoneNodeH(p)), style.Padding(0, nodeRowX))
@@ -2475,7 +2483,7 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 				u.takesOrderFocus(b, rid, name, what)
 				b.OnClick(func() { u.shiftOrder(rid, name, by) })
 			}
-			if !fold {
+			if !fold && !remoteUI() {
 				move("up", "↑", i18n.T("上移", "Move up"), -1, at > 0)
 				move("down", "↓", i18n.T("下移", "Move down"), 1, at < len(it.order)-1)
 			}

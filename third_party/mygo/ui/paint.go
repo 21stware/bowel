@@ -173,6 +173,10 @@ func (e *engine) paint() {
 type Painter struct {
 	e       *engine
 	s, prev *scene.Scene
+	// plate is where what paints on the focus's plate starts among the
+	// ops, the glyphs and the stops (spatial_plate.go).
+	plate   [3]int
+	onPlate bool // plate is set
 	scale   float32
 	opacity float32
 	// imageRadii round and imageGray grays the images an Image element
@@ -601,7 +605,41 @@ func (p *Painter) self(id nodeID, x, y float32, childPrev, start [3]int32, prevO
 	saved, savedXF, savedClip, savedID, savedTheme := p.opacity, p.xf, p.clip, p.id, e.theme
 	savedOpaque, savedPin, under := p.opaque, p.pin, len(p.under)
 	pushed := 0
-	p.paintSelf(id, x, y, childPrev, start, prevOK, &pushed)
+	if s := e.spatial; s != nil {
+		// On the focus's plate it paints in other colors than before and
+		// after: nothing inside it is copied across.
+		if r := e.remote(id); e.focused == id && s.look() != nil && s.plated(id) {
+			e.x(id)
+			if r == nil {
+				r = &remoteOpts{}
+				e.ext[id].remote = r
+			}
+			r.plated = true
+			reuse := p.reuse
+			p.reuse, p.onPlate = false, false
+			p.paintSelf(id, x, y, childPrev, start, prevOK, &pushed)
+			if p.onPlate {
+				s.turnOver(p, p.plate)
+			}
+			p.reuse, p.onPlate = reuse, false
+		} else if r != nil && r.plated {
+			r.plated = false
+			reuse := p.reuse
+			p.reuse = false
+			p.paintSelf(id, x, y, childPrev, start, prevOK, &pushed)
+			p.reuse = reuse
+		} else if r != nil && r.asIs && p.onPlate && e.focused != 0 && e.inside(id, e.focused) {
+			// What painted before it on the plate turns over now, what
+			// comes after it later, and it not at all.
+			s.turnOver(p, p.plate)
+			p.paintSelf(id, x, y, childPrev, start, prevOK, &pushed)
+			p.plate = [3]int{len(p.s.Ops), len(p.s.Glyphs), len(p.s.Stops)}
+		} else {
+			p.paintSelf(id, x, y, childPrev, start, prevOK, &pushed)
+		}
+	} else {
+		p.paintSelf(id, x, y, childPrev, start, prevOK, &pushed)
+	}
 	for ; pushed > 0; pushed-- {
 		p.popClip()
 	}
@@ -633,6 +671,9 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 	if !inLayer {
 		own := float32(1)
 		if o, ok := st.Opacity.Value(); ok {
+			if o > opaqueFrom {
+				o = 1
+			}
 			own = o
 			p.opacity *= o
 		}
@@ -644,6 +685,10 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 			return
 		}
 		if m, ok := e.matrixOf(id, box); ok {
+			// Renderers draw what only moves as untransformed content: with
+			// the shaders of plain fills and glyphs, the opaque cores of
+			// boxes, and what those cover left out.
+			scene.FoldTranslations()
 			outer := p.xf
 			p.xf = p.xf.Mul(m.Pixels(p.scale))
 			p.clip = posedClip(p.clip, m)
@@ -741,6 +786,14 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 				p.insetShadow(box, radii, st.borderSides(), sh)
 			}
 		}
+	}
+	if e.spatial != nil {
+		if e.focused == id && e.spatial.look() != nil && e.spatial.plated(id) {
+			e.spatial.plate(p, id, box, radii)
+			p.onPlate = true
+			p.plate = [3]int{len(p.s.Ops), len(p.s.Glyphs), len(p.s.Stops)}
+		}
+		e.spatial.regionUnder(p, id, box, pr)
 	}
 	if xe != nil && xe.draw != nil {
 		p.at = id
@@ -859,6 +912,9 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 		e.rules.debug(p, id, x, y)
 	}
 	p.focusRing(id, box, st)
+	if e.spatial != nil {
+		e.spatial.regionOver(p, id, box, pr)
+	}
 }
 
 // child paints the child c of a node whose children are at (ox, oy),

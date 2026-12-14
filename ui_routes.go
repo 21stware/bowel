@@ -33,6 +33,8 @@ type routesUI struct {
 	// (focusOrder), "" for none.
 	drafts     *ui.Signal[map[string]*policyDraft]
 	orderFocus *ui.Signal[string]
+	// detail is the open group's side of the list, for a remote to go into.
+	detail ui.Element
 
 	group *ui.Signal[string] // the group shown
 	svc   *ui.Signal[string] // the service open, "" for none
@@ -991,7 +993,7 @@ func (u *UI) groupServices(p *pal, all []routes.Route, r routes.Route, mineUp bo
 			return sv.Mine && routes.Pointless(rid) && len(sv.Rules) == 0 // nothing can be added there
 		})
 		slices.SortStableFunc(list, func(a, b routes.Service) int { return mineAt(a) - mineAt(b) })
-		return list
+		return remoteSorted(u, "sets:"+rid, list, func(sv routes.Service) string { return sv.ID })
 	}
 	ui.Column().Children(func() {
 		ui.For(listed, func(sv routes.Service) string { return sv.ID }, func(sv routes.Service) { u.serviceRow(p, rid, sv) })
@@ -1098,8 +1100,22 @@ func (u *UI) serviceRow(p *pal, rid string, s routes.Service) {
 	row := ui.Column().Key(s.ID).Style(style.Margin(0, -paneX), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0))
 	u.revealOn(row, s.ID)
 	row.Children(func() {
-		if !tvMode() || s.Source == "" {
-			u.serviceHead(p, s, sub)
+		if !tvNative() || s.Source == "" {
+			b := u.serviceHead(p, s, sub)
+			if s.Source != "" {
+				u.remoteMoves(b, "sets:"+rid, s.ID, routes.ServiceTitle(s), func() []string {
+					g, _ := groupOf(u.built(), rid)
+					var sets []string
+					for _, o := range g.Services {
+						if o.Source != "" {
+							sets = append(sets, o.ID)
+						}
+					}
+					return sets
+				}, func(to string) {
+					u.changeRouting(func(st *settings.Settings) { st.Routing.MoveRuleSet(s.ID, to) }, nil)
+				})
+			}
 			return
 		}
 		// On a TV, whose remote cannot drag a rule set, ↑ and ↓ beside it

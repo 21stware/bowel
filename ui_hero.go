@@ -984,7 +984,7 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 					}
 					return b
 				}
-				button(i18n.T("换节点", "Change node"), true).OnClick(change)
+				button(i18n.T("换节点", "Change node"), true).FocusStart(func() bool { return true }).OnClick(change)
 				auto := i18n.T("自动选最快", "Auto-pick fastest")
 				if narrow {
 					auto = i18n.T("自动最快", "Fastest")
@@ -1071,7 +1071,7 @@ func (u *UI) heroExpandedPhone(p *pal, w float32) {
 				ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 					u.heroHead(p, true, min(w-52-40, 640))
 				})
-				iconBtn(p, "×", 18, i18n.T("收起", "Collapse")).Key("hero-close").Style(style.Margin(-4, -6, 0, 12)).OnClick(shut)
+				remoteSkips(iconBtn(p, "×", 18, i18n.T("收起", "Collapse"))).Key("hero-close").Style(style.Margin(-4, -6, 0, 12)).OnClick(shut)
 			})
 		})
 		ui.Column().Style(style.Padding(16, 26, 18, 26), style.Align(style.Stretch)).Children(func() {
@@ -1199,7 +1199,7 @@ func (u *UI) heroBar(p *pal, y func() float32, m func() heroMorph, shut func()) 
 			ui.Text(func() string { return modeWord(u.snap.Get().Mode) }).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 			ui.Spacer()
 			u.takeoverSwitch(p, toggle).Key("bar-takeover")
-			iconBtn(p, "×", 18, i18n.T("收起", "Collapse")).Key("bar-close").Style(style.Margin(0, -6, 0, 0)).OnClick(shut)
+			remoteSkips(iconBtn(p, "×", 18, i18n.T("收起", "Collapse"))).Key("bar-close").Style(style.Margin(0, -6, 0, 0)).OnClick(shut)
 		})
 		// The exit, at the head's size, scaled down to the bar's on the way.
 		ui.Show(func() bool { return m().ok }, func() {

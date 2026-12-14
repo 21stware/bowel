@@ -109,7 +109,7 @@ func TestPartialWindowBufferAge(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
 		buffers int
-		age     int32
+		age     int
 	}{{"preserved", 1, 1}, {"double", 2, 2}, {"triple", 3, 3}, {"unknown", 2, 0}} {
 		t.Run(tc.name, func(t *testing.T) {
 			const w, h = 128, 96
@@ -135,8 +135,8 @@ func TestPartialWindowBufferAge(t *testing.T) {
 			}
 			defer r.Release()
 			r.Partial = true
-			var age int32
-			r.BufferAge = func() int32 { return age }
+			var age int
+			r.BufferAge = func() int { return age }
 			whole, err := New()
 			if err != nil {
 				t.Fatal(err)
@@ -175,8 +175,8 @@ func TestPartialWindowBufferAge(t *testing.T) {
 				if !bytes.Equal(got, read()) {
 					t.Fatalf("frame %d age %d differs from full redraw", frame, age)
 				}
-				if frame > tc.buffers && age == 1 && r.redrew != redrewPart {
-					t.Fatal("preserved buffer lost partial redraw")
+				if want := age > 0; frame > tc.buffers+1 && (r.redrew == redrewPart) != want {
+					t.Fatalf("frame %d age %d drawn in part: %v, want %v", frame, age, !want, want)
 				}
 			}
 		})

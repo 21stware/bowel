@@ -50,6 +50,7 @@ type settingsUI struct {
 	// query is the sidebar's search; while it holds words the pane shows
 	// the options of every section that match them, in place of section.
 	query *ui.Signal[string]
+	pane  ui.Element // the section shown, for a remote to go into
 	// find is the search field, while it shows.
 	find ui.Element
 	// lit is what a jump from the search lights up on its page, taken by
@@ -321,7 +322,7 @@ func (u *UI) settingsView() {
 	u.settingsKeys()
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
-		settingsTheme(lk.large && !tvMode())
+		settingsTheme(lk.large && !tvNative())
 		p := windowPal(palette())
 		c.Root().Style(style.CaretColor(p.ink))
 		ui.DynamicOn(onPhone, func(phone bool) {
@@ -405,7 +406,9 @@ func (u *UI) settingsPane(p *pal, page bool) {
 	}
 	row.Children(func() {
 		u.settingsSidebar(p, page)
-		ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+		pane := remoteRegion(ui.Column(), ui.FocusRegion{Direct: true, Flow: true}).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
+		u.set.pane = pane
+		pane.Children(func() {
 			// The pane's title; in the window, in the title bar, which it
 			// drags by.
 			head := ui.Row().Style(style.NoShrink(true), style.Gap(12), style.Align(style.Center), style.PaddingLeft(padX))
@@ -598,7 +601,7 @@ func coreStateWord(state string) string {
 // any side list's (sideRowOn), its icon in ink, focus or not. In a skin
 // with a terminal's manners it is filled with the theme color, or in a box
 // of brackets where the skin has those. on follows whether it is the one chosen.
-func sideItem(p *pal, id string, icon *ui.SVG, label string, on func() bool) {
+func sideItem(p *pal, id string, icon *ui.SVG, label string, on func() bool) ui.Element {
 	e := ui.SidebarItem(id, nil, label).Key(id).Style(style.Padding(6, 8, 6, 32))
 	col := func() style.Color {
 		switch {
@@ -627,6 +630,7 @@ func sideItem(p *pal, id string, icon *ui.SVG, label string, on func() bool) {
 		}
 		pt.Icon(icon, ui.Rect{X: r.X + 8, Y: r.Y + (r.H-16)/2, W: 16, H: 16}, ui.Untrack(col))
 	})
+	return e
 }
 
 // settingsNarrow is a window too narrow for the section list and the
@@ -646,7 +650,7 @@ func (u *UI) settingsSidebar(p *pal, page bool) {
 	if p.mono() {
 		w = 220 // "Developer networks" in a monospace
 	}
-	ui.Column().Style(style.Width(func() float32 {
+	remoteRegion(ui.Column(), ui.FocusRegion{Direct: true, Flow: true}).Style(style.Width(func() float32 {
 		if settingsNarrow() {
 			return w - 12 // a tablet held upright: the options get the room
 		}
@@ -685,7 +689,14 @@ func (u *UI) settingsSidebar(p *pal, page bool) {
 		})
 		ui.Sidebar(sel, func() {
 			item := func(sec settingsSection) {
-				sideItem(p, sec.id, sec.icon, sec.name(), func() bool { return sel.Get() == sec.id })
+				b := sideItem(p, sec.id, sec.icon, sec.name(), func() bool { return sel.Get() == sec.id })
+				remoteFollows(b, func() { sel.Set(sec.id) })
+				if remoteUI() {
+					b.OnClick(func() {
+						sel.Set(sec.id)
+						ui.Current().EnterFocusRegion(u.set.pane)
+					})
+				}
 			}
 			// The sections under their groups' names (settingsGroups);
 			// 关于, in a group of its own, after a gap.
@@ -1271,7 +1282,7 @@ func (u *UI) skinCard(p *pal, k *skin, on bool) {
 			u.setOpt(func(s *settings.Settings) { skinPick(s, k.id) })
 		}
 	}).Children(func() {
-		ui.Box().Style(style.AlignSelf(style.Stretch), style.Height(92), style.Radius(max(sp.r(radiusBox), radiusMark)), style.Background(sp.paper), style.BorderWidth(1), style.BorderColor(p.hair), style.Overflow(style.Clip)).Children(func() {
+		ui.Box().FocusAsIs().Style(style.AlignSelf(style.Stretch), style.Height(92), style.Radius(max(sp.r(radiusBox), radiusMark)), style.Background(sp.paper), style.BorderWidth(1), style.BorderColor(p.hair), style.Overflow(style.Clip)).Children(func() {
 			ui.Column().Style(style.Padding(9, 10), style.Gap(5)).Children(func() {
 				ui.Row().Style(style.Gap(3)).Children(func() {
 					lit(ui.Box().Style(style.Width(26), style.Height(8), style.Radius(sp.r(radiusTag)), style.Background(sp.accent)), &sp)
@@ -1338,7 +1349,10 @@ func (u *UI) accentSwatch(p *pal, hex, name string, on bool) {
 		u.setOpt(func(s *settings.Settings) { s.Accent = hex })
 	}).Children(func() {
 		ui.Box().Style(style.Width(box), style.Height(box), style.NoShrink(true), style.Radius(p.r(box/2)), style.Padding(3), style.BorderWidth(1.5), style.BorderColor(ring)).Children(func() {
-			ui.Box().Style(style.Width(dot), style.Height(dot), style.Radius(p.r(dot/2)), style.Background(col), style.BorderWidth(1), style.BorderColor(p.hair))
+			d := ui.Box().Style(style.Width(dot), style.Height(dot), style.Radius(p.r(dot/2)), style.Background(col), style.BorderWidth(1), style.BorderColor(p.hair))
+			if hex != "ink" { // ink on the focus's plate of ink would not show
+				d.FocusAsIs()
+			}
 		})
 	})
 }

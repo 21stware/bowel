@@ -172,8 +172,8 @@ func (s *sidebarState) key(e *engine, id nodeID, k KeyEvent) bool {
 		e.focusPast(id, k.Mods&Shift != 0)
 		return true
 	}
-	if k.Mods&^Shift != 0 {
-		return false
+	if k.Mods&^Shift != 0 || e.spatial != nil {
+		return false // a remote goes among the items themselves
 	}
 	items := s.items(e, id)
 	at := -1

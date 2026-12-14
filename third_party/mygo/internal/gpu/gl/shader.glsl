@@ -126,13 +126,16 @@ flat in float vOpacity;
 flat in highp uint vFlags;
 
 // What the instances drawn may be: anything, or with CLASSES, a bit
-// (1 << gpu.Class) for each class, only those, none of them transformed.
+// (1 << gpu.Class) for each class, only those, and transformed only with the
+// general class's (1 << 0), without perspective: as a page or a card that an
+// animation scales, whose texts and boxes are all transformed.
 // The general shader needs more registers than phones' GPUs have, as it
 // holds every path, and spills them to memory at each fragment: a plain
 // fill, most of what a window draws, takes a third of the time in a shader
 // of its own on a Mali-G51 (Bowel #548).
 #ifdef CLASSES
-const bool kTransformed = false;
+const bool kTransformed = (CLASSES & 1) != 0;
+const bool kPerspective = false;
 const bool kPlain = (CLASSES & 2) != 0;
 const bool kFill = (CLASSES & 4) != 0;
 const bool kShadow = (CLASSES & 8) != 0;
@@ -140,7 +143,7 @@ const bool kGlyph = (CLASSES & 16) != 0;
 const bool kSubpixel = (CLASSES & 32) != 0;
 const bool kImage = (CLASSES & 64) != 0;
 #else
-const bool kTransformed = true, kPlain = true, kFill = true, kShadow = true, kGlyph = true, kSubpixel = true, kImage = true;
+const bool kTransformed = true, kPerspective = true, kPlain = true, kFill = true, kShadow = true, kGlyph = true, kSubpixel = true, kImage = true;
 #endif
 // kOnly* tell that every instance drawn is of one kind, which needs no test.
 const bool kOnlyFills = !(kShadow || kGlyph || kSubpixel || kImage);
@@ -210,6 +213,11 @@ Frame frameOf() {
 		f.persp = false;
 		return f;
 	}
+	if (!kPerspective) {
+		f.s = vec2(dot(vTransform0, vec3(vPoint.xy, 1.0)), dot(vTransform1, vec3(vPoint.xy, 1.0)));
+		f.persp = false;
+		return f;
+	}
 	f.persp = any(notEqual(vTransform2, vec2(0.0)));
 	vec3 r0 = vTransform0, r1 = vTransform1, r2 = vec3(vTransform2, 1.0 - 2.0 * behind());
 	// In perspective, the pixel's center, as interpolating drifts: the
@@ -250,8 +258,27 @@ float localCoverage(vec2 p, vec4 rect, vec4 radii, float affine, Frame fr) {
 	if (!kTransformed || affine < 0.5)
 		return rectCoverage(p, rect, radii);
 	vec2 dx = dFdx(p), dy = dFdy(p), a = (dx + dy) * 0.5, b = (dx - dy) * 0.5;
-	if (fr.persp)
+	if (kPerspective && fr.persp)
 		return perspectiveCoverage(rect, radii, fr);
+#ifdef FAST_EDGES
+	// As rectCoverage, where the map keeps the shape's: the area of the
+	// pixel inside an upright box, and by the distance to a round edge
+	// turned or scaled alike both ways. Text that scales and lines drawn in
+	// segments are mostly edges, whose sixteen samples take a TV's GPU
+	// several times as long.
+	vec2 c = p - rect.xy - rect.zw * 0.5;
+	float r = c.x < 0.0 ? (c.y < 0.0 ? radii.x : radii.w) : (c.y < 0.0 ? radii.y : radii.z);
+	float xx = dot(dx, dx), yy = dot(dy, dy);
+	if (r <= 0.0) {
+		if (abs(dx.y) + abs(dy.x) < 1e-3 * (abs(dx.x) + abs(dy.y))) {
+			vec2 px = abs(vec2(dx.x, dy.y));
+			vec2 in2 = clamp((min(rect.xy + rect.zw, p + px * 0.5) - max(rect.xy, p - px * 0.5)) / px, 0.0, 1.0);
+			return in2.x * in2.y;
+		}
+	} else if (abs(xx - yy) < 0.02 * xx && abs(dot(dx, dy)) < 0.02 * xx) {
+		return coverage(sdRoundRect(p, rect, radii) * inversesqrt(xx));
+	}
+#endif
 	float reach = max(abs(a.x) + abs(a.y), abs(b.x) + abs(b.y)) * 2.0;
 	float d = sdRoundRect(p, rect, radii);
 	if (d < -reach)
@@ -567,7 +594,8 @@ void main() {
 	vec2 dtex = fwidth(tex);
 	float kind = kindOf();
 	vec4 res;
-	float glyphCov = transformedAA() > 0.5 ? localCoverage(p, vRect, vec4(0.0), 1.0, fr) : 1.0;
+	// Of the kinds drawn from atlases: 2, 3 and 5.
+	float glyphCov = transformedAA() > 0.5 && kind > 1.5 && (kind < 3.5 || kind > 4.5) ? localCoverage(p, vRect, vec4(0.0), 1.0, fr) : 1.0;
 	float clip = clipCoverage();
 	// The dispatch below is a chain of ifs with early returns, not one else-if chain:
 	// an else-if chain here fails to link in ANGLE's D3D11 backend on Windows (an

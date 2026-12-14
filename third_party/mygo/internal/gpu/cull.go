@@ -143,6 +143,77 @@ func exposed(vis Scissor, occ []Scissor) [2]Scissor {
 	return parts
 }
 
+// maxParts is how many pieces a translucent fill is drawn in at most, each
+// an instance of the same draw call, and partMin how many pixels the hole
+// an occluder makes in it must spare for the pieces around it.
+const (
+	maxParts = 16
+	partMin  = 4096
+)
+
+// cutOut appends to out, emptied, the parts of vis that the occluders occ
+// leave to show, as rectangles that do not overlap: what shows of a panel
+// behind a board of cards, the gaps between them. Unlike exposed, it cuts
+// occluders out of the middle, which takes more pieces: for fills that are
+// blended, as a renderer shades every pixel of those, hidden or not.
+func cutOut(out []Scissor, vis Scissor, occ []Scissor) []Scissor {
+	out = append(out[:0], vis)
+	for _, o := range occ {
+		if o.Empty() {
+			continue
+		}
+		spared, n := int64(0), len(out)
+		for _, p := range out {
+			if h := o.intersect(p); !h.Empty() {
+				spared += h.area()
+				n--
+				for _, left := range p.Around(h) {
+					if !left.Empty() {
+						n++
+					}
+				}
+			}
+		}
+		if spared < partMin || n > maxParts {
+			continue
+		}
+		for i, end := 0, len(out); i < end; {
+			p := out[i]
+			h := o.intersect(p)
+			if h.Empty() {
+				i++
+				continue
+			}
+			// The last not yet looked at takes its place, and one of those
+			// made the place of that.
+			end--
+			out[i], out[end] = out[end], out[len(out)-1]
+			out = out[:len(out)-1]
+			for _, left := range p.Around(h) {
+				if !left.Empty() {
+					out = append(out, left)
+				}
+			}
+		}
+	}
+	return out
+}
+
+// Around returns p without hole, which lies in it: above, below, and left
+// and right of the hole between those.
+func (p Scissor) Around(hole Scissor) [4]Scissor {
+	return [4]Scissor{
+		{p.Left, p.Top, p.Right, hole.Top},
+		{p.Left, hole.Bottom, p.Right, p.Bottom},
+		{p.Left, hole.Top, hole.Left, hole.Bottom},
+		{hole.Right, hole.Top, p.Right, hole.Bottom},
+	}
+}
+
+// partRange is where the parts of an op are in Builder.partRects: none for
+// an op drawn whole.
+type partRange struct{ lo, hi int32 }
+
 // part returns r within p, whose sides are whole pixels: those of p that
 // lie outside r, as a fill's between pixels do, leave r's own.
 func (p Scissor) part(r scene.Rect) scene.Rect {
@@ -156,11 +227,12 @@ func (p Scissor) part(r scene.Rect) scene.Rect {
 func (b *Builder) planCull(s *scene.Scene) {
 	n := len(s.Ops)
 	if cap(b.culled) < n {
-		b.culled, b.parts = make([]bool, n), make([][2]Scissor, n)
+		b.culled, b.parts = make([]bool, n), make([]partRange, n)
 	}
 	b.culled, b.parts = b.culled[:n], b.parts[:n]
 	clear(b.culled)
 	clear(b.parts)
+	b.partRects = b.partRects[:0]
 	b.Culled = 0
 	if b.NoCull || n < 2 {
 		return
@@ -258,11 +330,25 @@ func (b *Builder) planCull(s *scene.Scene) {
 					}
 				}
 				if op.Kind == scene.OpFill && !b.culled[i] && trimmable(op, vis) {
-					if p := exposed(vis, occ[:count]); p[0].Empty() && p[1].Empty() {
+					lo := int32(len(b.partRects))
+					if op.Color.A < 255 {
+						b.cut = cutOut(b.cut, vis, occ[:count])
+						b.partRects = append(b.partRects, b.cut...)
+					} else {
+						for _, p := range exposed(vis, occ[:count]) {
+							if !p.Empty() {
+								b.partRects = append(b.partRects, p)
+							}
+						}
+					}
+					switch n := len(b.partRects) - int(lo); {
+					case n == 0:
 						b.culled[i] = true
 						b.Culled++
-					} else if p[0] != vis {
-						b.parts[i] = p
+					case n == 1 && b.partRects[lo] == vis:
+						b.partRects = b.partRects[:lo]
+					default:
+						b.parts[i] = partRange{lo, lo + int32(n)}
 					}
 				}
 			}
