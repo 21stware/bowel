@@ -190,6 +190,38 @@ func TestTabletSkinFoot(t *testing.T) {
 	}
 }
 
+// TestRailSkinClear: beside the navigation rail, a tablet's on its side and
+// a TV's, what a skin hangs from a title bar is left out, for it would hang
+// over the page's own buttons, and a page ends above what it sets along the
+// bottom.
+func TestRailSkinClear(t *testing.T) {
+	asTablet(t)
+	u, _ := skinned(fixtureUI(), "christmas")
+	u.page.Set("providers")
+	tt := ui.NewTester(u.view, 960, 640)
+	defer tt.Close()
+	tt.Advance(time.Second)
+	shot(t, tt, "tablet-christmas-providers")
+	// The garland's tinsel and bows are green and red, of which the add
+	// bar, under it, has none.
+	img := tt.Image()
+	k := float32(img.Bounds().Dx()) / 960
+	for y := 0; y < int(40*k); y++ {
+		for x := int(340 * k); x < int(690*k); x++ {
+			r, g, b, _ := img.At(x, y).RGBA()
+			if lo, hi := min(r, g, b)>>8, max(r, g, b)>>8; hi-lo > 90 {
+				t.Fatalf("the garland is over the add bar, at %d,%d", x, y)
+			}
+		}
+	}
+	u.page.Set("home")
+	tt.Advance(time.Second)
+	shot(t, tt, "tablet-christmas-home")
+	if h := u.home.layout().h; h > 640-50 {
+		t.Errorf("the board is %g high, under the snow", h)
+	}
+}
+
 // TestTabletSettings: every section's controls are a finger's size and stay
 // inside the page, both ways round.
 func TestTabletSettings(t *testing.T) {

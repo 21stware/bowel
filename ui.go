@@ -707,7 +707,15 @@ func (u *UI) window(p *pal) {
 					return phoneTabBarH // a tablet's, along the bottom
 				}
 				return 0
-			})).IgnoreInput(true).AccessHidden(true).Children(func() { skinDeco(p, "window") })
+			})).IgnoreInput(true).AccessHidden(true).Children(func() {
+				ui.DynamicOn(func() bool { sh := u.shellIn(size); return sh == "tablet" || sh == "rail" }, func(rail bool) {
+					if rail {
+						skinDeco(p, railPlace)
+					} else {
+						skinDeco(p, "window")
+					}
+				})
+			})
 		})
 		u.quitDialog(p)
 		u.nodeDrawer(p)
@@ -901,11 +909,11 @@ func (u *UI) mainPages(p *pal, rail bool) {
 	c := ui.Current()
 	u.setViewPage(c, ui.Untrack(u.page.Get))
 	ui.Watch(u.page.Get, func(pg, _ string) { u.setViewPage(c, pg) })
-	// Upright, a page ends above what the skin sets on the rail, as a
-	// phone's does on its tabs.
+	// Beside the rail or over it, a page ends above what the skin sets
+	// along the bottom, as a phone's does on its tabs.
 	foot := style.Padding(func() style.Edges {
-		if rail && railUnderNow() {
-			return style.Edges{Bottom: decoFoot(p)}
+		if rail {
+			return style.Edges{Bottom: railFoot(p)}
 		}
 		return style.Edges{}
 	})

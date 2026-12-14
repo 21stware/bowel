@@ -295,7 +295,7 @@ Each particle has a hashed depth from 0 (far) to 1 (near). Size, speed, sway and
 "when": { "dark": true, "minWidth": 700, "platform": "desktop", "tabBar": false, "motion": true }
 ```
 
-All the given keys must hold. `platform` is `desktop` or `mobile`. `tabBar` is true where the area has a tab bar under it (the Flutter app drew its bank only where none was). `motion` holds when skins may move: the app is in front, the system doesn't ask for less motion, and 皮肤动效 is on.
+All the given keys must hold. `platform` is `desktop` or `mobile`; neither holds for the `window` surface beside the navigation rail (tablets and TVs), which has no title bar to hang things from. `tabBar` is true where the area has a tab bar under it (the Flutter app drew its bank only where none was). `motion` holds when skins may move: the app is in front, the system doesn't ask for less motion, and 皮肤动效 is on.
 
 ### Symbols
 
