@@ -754,7 +754,11 @@ func (u *UI) heroNormal(p *pal, box ui.Rect) {
 func (u *UI) heroBars(p *pal, hh float32) {
 	h := &u.home
 	rid := func() string { return u.heroRouteFor(false) }
-	ui.Column().Key("hero-bars").Style(style.Height(hh), style.NoShrink(true), style.Gap(8), style.Padding(0, paneX, 18, paneX)).Children(func() {
+	top := float32(12) // off the buttons, which large words push lower
+	if p.largeText {
+		top = 24
+	}
+	ui.Column().Key("hero-bars").Style(style.Height(hh), style.NoShrink(true), style.Gap(8), style.Padding(top, paneX, 18, paneX)).Children(func() {
 		ui.Row().Style(style.Align(style.Center), style.Gap(8)).Children(func() {
 			label := func() string {
 				return fmt.Sprintf(i18n.T("%s · 最近 90 秒", "%s · last 90 seconds"), u.route(rid()).Name)

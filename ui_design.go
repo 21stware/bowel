@@ -130,7 +130,9 @@ func meter(p *pal, frac float32, col style.Color, h float32) ui.Element {
 // gives the skin's corners: a title (dialogTitle), what it says
 // (dialogText) and its buttons (dialogFoot), one under another.
 func dialogBox(panel ui.Element, p *pal, w float32, content func()) ui.Element {
-	panel.Style(style.Radius(p.r(radiusPanel)), style.Shadow(shadowDialog))
+	// The panel as wide as it takes: MyGo's own is at most 560 with its
+	// padding, and wider content would stand out of its right side.
+	panel.Style(style.Radius(p.r(radiusPanel)), style.Shadow(shadowDialog), style.MaxWidth(w+48))
 	return ui.Column().Style(style.Gap(space3), style.Width(dialogW(w))).Children(content)
 }
 
