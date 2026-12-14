@@ -952,10 +952,10 @@ func (u *UI) actTable(p *pal) {
 		Style(style.Grow(1), style.Padding(0, paneX, space4, paneX))
 	list.ScrollWith(head)
 	list.Key("conns").OnHover(hovered.Set)
+	// Sorted again by rate each second, its top stays its top rather
+	// than go along with the row that was there.
+	list.KeepOffset(true)
 	if remoteUI() {
-		// Sorted again by rate each second, its top stays its top rather
-		// than go along with the row that was there.
-		list.KeepOffset(true)
 		// A row made again as its numbers change gives the focus back a
 		// moment later: the order is let go only once it has gone.
 		ui.Watch(list.FocusWithin, func(on, _ bool) {
