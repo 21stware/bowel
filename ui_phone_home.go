@@ -225,13 +225,15 @@ func phoneBoardN(w, h float32, open string, groups int) map[string]ui.Rect {
 	return out
 }
 
-// phoneBoardSize is the board's size: the scroll's it is in (sc, its
+// phoneBoardSize is the board's size: that of the room it has (in, its
 // Size), the window less the tabs before that is laid out, and at least
 // 540 tall: short (the keyboard up, a small screen), it scrolls rather
-// than squeezing the cells.
-func phoneBoardSize(sc ui.Reader[ui.Size]) (float32, float32) {
+// than squeezing the cells. The room is not the scroll's: on iOS that one
+// goes on up under the status bar, and a board as tall as it ends as far
+// below the tabs.
+func phoneBoardSize(in ui.Reader[ui.Size]) (float32, float32) {
 	c := ui.Current()
-	view := sc.Get()
+	view := in.Get()
 	w, h := view.Width, view.Height
 	if w <= 0 {
 		w = c.Size().Get().Width
@@ -255,10 +257,10 @@ func (u *UI) phoneBoardGroups() int {
 // homePhone is the home tab: the board, its cells at the phone's places,
 // the sheets of the state and of the group over it.
 func (u *UI) homePhone(p *pal) {
-	sc := ui.ScrollView().Key("home-phone").Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
-	scSize := sc.Size()
+	room := ui.Column().Key("home-room").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Stretch))
+	roomSize := room.Size()
 	size := ui.NewMemo(func() ui.Size {
-		w, h := phoneBoardSize(scSize)
+		w, h := phoneBoardSize(roomSize)
 		return ui.Size{Width: w, Height: h}
 	})
 	groups := ui.NewMemo(u.phoneBoardGroups)
@@ -270,7 +272,7 @@ func (u *UI) homePhone(p *pal) {
 	// The lines between the cells are the board showing through the gaps,
 	// or, twisted, drawn over them as on the desktop's board (boardCells).
 	twisted := func() bool { return u.shownSettings().Borders == "twisted" }
-	sc.Children(func() {
+	board := func() {
 		board := ui.Box().Key("phone-board").Style(style.NoShrink(true), style.Background(func() style.Color {
 			if twisted() {
 				return p.paper
@@ -295,6 +297,9 @@ func (u *UI) homePhone(p *pal) {
 				}
 			})
 		})
+	}
+	room.Children(func() {
+		ui.ScrollView().Key("home-phone").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(board)
 	})
 	u.phoneStateSheet(p)
 	u.phoneHeroSheet(p)

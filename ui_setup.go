@@ -93,12 +93,18 @@ func (u *UI) setupPage(p *pal) {
 					style.PaddingTop(func() float32 { return pads()[0] }), style.PaddingRight(func() float32 { return pads()[1] }),
 					style.PaddingBottom(func() float32 { return pads()[2] }), style.PaddingLeft(func() float32 { return pads()[3] }), setupStep).
 					Children(func() {
-						ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Justify(style.Center)).Children(func() {
-							if ready {
-								u.setupReady(p)
-							} else {
-								u.setupAdd(p)
-							}
+						// In the middle of the room over the foot; taller than
+						// it (the keyboard up, a long paste), it scrolls.
+						room := ui.ScrollView().Key("room").Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
+						roomSize := room.Size()
+						room.Children(func() {
+							ui.Column().Style(style.NoShrink(true), style.Justify(style.Center), style.MinHeight(func() float32 { return roomSize.Get().Height })).Children(func() {
+								if ready {
+									u.setupReady(p)
+								} else {
+									u.setupAdd(p)
+								}
+							})
 						})
 						u.setupFoot(p, ready)
 					})
