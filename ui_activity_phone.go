@@ -593,6 +593,8 @@ func (u *UI) actPhoneConns(p *pal) {
 		MoveAnimation(motion). // as the desktop's table: rows glide as they sort again
 		Style(style.Grow(1), style.Padding(0, actPhonePad, 16, actPhonePad))
 	list.Key("pconns").OnHover(hovered.Set)
+	// Keep the scroll position when a rate change moves the top row.
+	list.KeepOffset(true)
 }
 
 // actPhoneConnRow is a connection in two lines: the host and its traffic;
