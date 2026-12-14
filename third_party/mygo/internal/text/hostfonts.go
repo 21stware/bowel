@@ -2,6 +2,8 @@ package text
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"strings"
 	"sync"
 )
 
@@ -18,6 +20,7 @@ type hostFont struct {
 	data   []byte
 	family string // as registered: empty has the host name it
 	name   string // the family the host gave it
+	sum    []byte // of data
 }
 
 // register has add register data under family with the host once, and
@@ -35,6 +38,21 @@ func (h *hostFonts) register(data []byte, family string, add func([]byte, string
 	if err != nil {
 		return "", err
 	}
-	h.fonts = append(h.fonts, hostFont{data, family, name})
+	sum := sha256.Sum256(data)
+	h.fonts = append(h.fonts, hostFont{data, family, name, sum[:8]})
 	return name, nil
+}
+
+// sums tells the fonts registered that a list of families names, whose
+// data another version of the app may change under the same name.
+func (h *hostFonts) sums(families string) []byte {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	var out []byte
+	for _, f := range h.fonts {
+		if strings.Contains(families, f.name) {
+			out = append(out, f.sum...)
+		}
+	}
+	return out
 }

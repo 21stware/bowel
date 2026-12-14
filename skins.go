@@ -150,6 +150,9 @@ func themeOf(p *pal, large bool) *ui.Theme {
 	t.Surface, t.SurfaceHover = p.card, p.paper2
 	accentTheme(t, p)
 	t.Inverse, t.InverseText = p.ink, p.paper
+	if remoteUI() {
+		t.Spatial = remoteLook(p)
+	}
 	t.Radius = baseRadius * p.round
 	t.Font = p.font
 	if large {

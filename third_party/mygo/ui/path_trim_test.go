@@ -73,3 +73,20 @@ func TestPathTrim(t *testing.T) {
 		t.Errorf("as long as it is wide, the stroke shows as %v", p)
 	}
 }
+
+// TestPathTrimWhole: a line of many sides trimmed stays one line, whose
+// sides kept whole do not break it by how their lengths round.
+func TestPathTrimWhole(t *testing.T) {
+	for _, to := range []float32{0.1, 0.33, 0.5, 0.77, 0.9999} {
+		p := (&Path{}).MoveTo(0, 0)
+		for i := 1; i <= 400; i++ {
+			a := float64(i) * 0.037
+			p.LineTo(float32(i)*1.1, float32(70*math.Sin(a)))
+		}
+		var f flatPath
+		p.Trim(0, to).flatten(&f, 1)
+		if f.polys() != 1 {
+			t.Errorf("trimmed to %v it is %d lines", to, f.polys())
+		}
+	}
+}

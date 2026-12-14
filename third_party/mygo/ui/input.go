@@ -446,6 +446,9 @@ func (e *engine) event(ev platform.SurfaceEvent) bool {
 		if took {
 			e.spaceUp(true)
 		}
+		if e.spatial != nil && e.spatial.released(Key(ev.Key)) {
+			took = true
+		}
 		// What hears the keys let go of (KeyReleased) hears it too.
 		if fn := e.events[ev.Kind]; fn != nil && fn(ev) {
 			took = true
@@ -1217,6 +1220,9 @@ func (e *engine) key(k KeyEvent) bool {
 	if k.Key == KeyEscape && e.gesture != nil && e.gesture.escape() {
 		return true
 	}
+	if e.handBack != nil {
+		e.handBack()
+	}
 	if e.spatial != nil && e.spatial.key(k, true) {
 		return true
 	}
@@ -1246,7 +1252,7 @@ func (e *engine) key(k KeyEvent) bool {
 	}
 	// Escape closes the layer on top, the menu key or Shift+F10 opens the
 	// context menu of the focus.
-	if k.Key == KeyEscape && k.Mods == 0 && e.escapeLayer() {
+	if k.Key == KeyEscape && k.Mods == 0 && (e.escapeLayer() || e.spatial != nil && e.spatial.back()) {
 		return true
 	}
 	if (k.Key == KeyContextMenu && k.Mods == 0 || k.Key == KeyF10 && k.Mods == Shift) && e.focused != 0 {
@@ -1306,7 +1312,10 @@ func (e *engine) key(k KeyEvent) bool {
 		// goes on to the Back key: letting go of the focus, or a window
 		// closing nothing, is not taking it. A remote's Back is too, which
 		// keeps the focus it moves (SetSpatialFocus).
-		return e.touch == nil && e.spatial == nil
+		if e.spatial != nil {
+			return k.Mods == 0 && e.spatial.home()
+		}
+		return e.touch == nil
 	}
 	// What nothing took scrolls the container around the focus, or under
 	// the pointer.

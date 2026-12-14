@@ -1583,7 +1583,7 @@ func (e *engine) takesKey(key Key) bool {
 // it. Without, Android's back leaves the app.
 func (f *fingers) tellBack() {
 	e := f.e
-	on := e.takesKey(KeyBack) || e.takesKey(KeyEscape) || e.overlayTakes(KeyBack) || e.overlayTakes(KeyEscape) || f.layerTakesBack()
+	on := e.takesKey(KeyBack) || e.takesKey(KeyEscape) || e.overlayTakes(KeyBack) || e.overlayTakes(KeyEscape) || f.layerTakesBack() || e.spatial != nil && e.spatial.takesBack()
 	if f.backTold && on == f.backOn {
 		return
 	}

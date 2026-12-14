@@ -399,3 +399,8 @@ func uploadElement(native uintptr) bool {
 // (classSets). Browsers draw with the general one, whose
 // shape ANGLE needs (shader.glsl): the others are not tried there.
 const classPrograms = false
+
+// dualSource has the shaders write a second color, the alpha of each
+// channel, where the driver blends with one: glyphs antialiased by
+// subpixel need it, and no others do.
+const dualSource = true

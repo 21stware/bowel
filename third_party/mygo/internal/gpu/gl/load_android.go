@@ -19,6 +19,10 @@ var (
 	glGetString             func(name uint32) uintptr
 	glGetError              func() uint32
 	glGetIntegerv           func(name uint32, data *int32)
+	glFinish                func()
+	glProgramParameteri     func(program, name uint32, v int32)
+	glGetProgramBinary      func(program uint32, size int32, length *int32, format *uint32, binary unsafe.Pointer)
+	glProgramBinary         func(program, format uint32, binary unsafe.Pointer, length int32)
 	glCreateShader          func(typ uint32) uint32
 	glShaderSource          func(shader uint32, count int32, sources **byte, lengths *int32)
 	glCompileShader         func(shader uint32)
@@ -100,6 +104,10 @@ func load() error {
 		gl(&glGetString, "glGetString")
 		gl(&glGetError, "glGetError")
 		gl(&glGetIntegerv, "glGetIntegerv")
+		gl(&glFinish, "glFinish")
+		gl(&glProgramParameteri, "glProgramParameteri")
+		gl(&glGetProgramBinary, "glGetProgramBinary")
+		gl(&glProgramBinary, "glProgramBinary")
 		gl(&glCreateShader, "glCreateShader")
 		gl(&glShaderSource, "glShaderSource")
 		gl(&glCompileShader, "glCompileShader")
@@ -218,6 +226,9 @@ func versionString() string { return goString(glGetString(glVersion)) }
 // rendererString names the current context's renderer.
 func rendererString() string { return goString(glGetString(glRenderer)) }
 
+// RendererName names the GPU of the current context, as its driver does.
+func RendererName() string { return rendererString() }
+
 // setShaderSource sets the source of a shader.
 func setShaderSource(s uint32, src string) {
 	b := append([]byte(src), 0)
@@ -247,3 +258,10 @@ func uploadElement(uintptr) bool { return false }
 // classPrograms has batches draw with the programs of their classes
 // (classSets). Phones' GPUs are what they are for.
 const classPrograms = true
+
+// dualSource has the shaders write a second color, the alpha of each
+// channel, where the driver blends with one: glyphs antialiased by
+// subpixel need it, and no others do.
+// Android draws none (internal/text's textParams), and a phone's or a
+// TV's GPU pays for the second color at every pixel of everything else.
+const dualSource = false

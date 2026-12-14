@@ -41,7 +41,11 @@ type UI struct {
 	// stateOpen: the light's popover, with every issue whole, is up;
 	// stateHad, that the last frame had an issue or the update to list.
 	stateOpen *ui.Signal[bool]
-	stateHad  bool
+	// remoteOrder is the list a remote moves a row of (ui_remote.go).
+	remoteOrder *ui.Signal[*remoteOrder]
+	// remoteRail is whether a remote is on the navigation rail.
+	remoteRail *ui.Signal[bool]
+	stateHad   bool
 	// lockAsk is the route group whose exit lock, the first one, waits for
 	// the dialog saying what it does; "" when none does.
 	lockAsk *ui.Signal[string]
@@ -96,40 +100,46 @@ type UI struct {
 	panel  panelUI
 	gw     gatewayUI
 	near   nearbyUI
-	phone  phoneUI // the window at a phone's width (ui_phone_shell.go)
+	phone  phoneUI     // the window at a phone's width (ui_phone_shell.go)
+	demo   atomic.Bool // the debug driver shows the demo state (debug.go)
 }
 
 func newUI(a *App) *UI {
 	u := &UI{
-		app:       a,
-		page:      ui.NewSignal("home"),
-		home:      newHomeUI(),
-		drawer:    newDrawerUI(),
-		drop:      newDropState(),
-		hero:      newHeroUI(),
-		act:       newActivityUI(),
-		phone:     newPhoneUI(),
-		quitOpen:  ui.NewSignal(false),
-		stateOpen: ui.NewSignal(false),
-		lockAsk:   ui.NewSignal(""),
-		snap:      ui.NewStore(Snapshot{}),
-		tick:      ui.NewStore(Tick{}),
-		over:      ui.NewSignal[*settings.Settings](nil),
-		toasts:    ui.NewSignalFunc([]string(nil), nil),
-		set:       newSettingsUI(),
-		setup:     newSetupUI(),
-		clog:      newChangelogUI(),
-		gw:        newGatewayUI(),
-		near:      newNearbyUI(),
-		link:      newLinkAsk(),
-		nearLink:  newNearbyLinkAsk(),
-		prov:      newProvidersUI(),
+		app:         a,
+		page:        ui.NewSignal("home"),
+		home:        newHomeUI(),
+		drawer:      newDrawerUI(),
+		drop:        newDropState(),
+		hero:        newHeroUI(),
+		act:         newActivityUI(),
+		phone:       newPhoneUI(),
+		quitOpen:    ui.NewSignal(false),
+		stateOpen:   ui.NewSignal(false),
+		remoteOrder: ui.NewSignal[*remoteOrder](nil),
+		remoteRail:  ui.NewSignal(false),
+		lockAsk:     ui.NewSignal(""),
+		snap:        ui.NewStore(Snapshot{}),
+		tick:        ui.NewStore(Tick{}),
+		over:        ui.NewSignal[*settings.Settings](nil),
+		toasts:      ui.NewSignalFunc([]string(nil), nil),
+		set:         newSettingsUI(),
+		setup:       newSetupUI(),
+		clog:        newChangelogUI(),
+		gw:          newGatewayUI(),
+		near:        newNearbyUI(),
+		link:        newLinkAsk(),
+		nearLink:    newNearbyLinkAsk(),
+		prov:        newProvidersUI(),
 	}
 	u.routes = newRoutesUI(u)
 	return u
 }
 
 func (u *UI) setSnapshot(s Snapshot) {
+	if u.demo.Load() {
+		return // the debug driver shows the demo state
+	}
 	if u.win == nil {
 		u.snap.Set(s)
 		u.snapSeq++
@@ -157,6 +167,9 @@ func (u *UI) shownSettings() settings.Settings {
 const tickIdle = 90
 
 func (u *UI) setTick(t Tick) {
+	if u.demo.Load() {
+		return
+	}
 	if u.win == nil {
 		u.tick.Set(t)
 		return
@@ -609,11 +622,11 @@ func (u *UI) view() {
 	// its words are made once (the tabs, 设置, 路由组…).
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
-		if tvMode() {
+		if tvNative() {
 			useTVText(lk.large) // in place of the desktop's scale
 			u.tvKeepFocus()
 		}
-		applyTheme(lk.large && !tvMode())
+		applyTheme(lk.large && !tvNative())
 		p := tvLook(windowPal(palette())) // a TV's, read from afar (ui_tv_skins.go)
 		// The caret in ink: the accent may be too pale for a line on paper.
 		c.Root().Style(style.CaretColor(p.ink))
@@ -624,6 +637,11 @@ func (u *UI) view() {
 // window is the window's tree in p's palette.
 func (u *UI) window(p *pal) {
 	c := ui.Current()
+	if remoteUI() { // before its parts are made, which it goes among
+		c.SetSpatialFocus(true)
+		// The system's menus show the focus their own way.
+		c.SetMenuPresentation(ui.PopoverMenus)
+	}
 	size := c.Size()
 	carryRoutes := func(sh string) {
 		u.shell = sh
@@ -692,6 +710,7 @@ func (u *UI) window(p *pal) {
 		if onAndroid || onTV {
 			u.tvFrame(p) // a phone's dialog for a TV's links (ui_tv.go)
 		}
+		u.remoteHint(p)
 	})
 }
 
@@ -803,6 +822,12 @@ func (u *UI) escapes(phone bool) {
 		case sh == "tv":
 			if u.tvTakesBack() { // on 主页 the system's: the app goes away
 				return "tv"
+			}
+		case remoteUI():
+			// Back goes to the rail first, which the toolkit does; from
+			// there to 代理, and there it is the system's.
+			if u.remoteRail.Get() && u.page.Get() != "home" {
+				return "tablet"
 			}
 		case !onMobile:
 			// (A phone's window, hidden, would come back empty.)

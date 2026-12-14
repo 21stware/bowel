@@ -13,6 +13,7 @@ package main
 // the nodes are.
 
 import (
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -398,6 +399,42 @@ func setupDraw(pt *ui.Painter, r ui.Rect, line style.Color, k, flow, worn float3
 	if flow >= 0 {
 		pt.StrokePath(trace().Trim(0, k), width, line.Alpha(.28))
 		pt.StrokePath(trace().Trim(max(0, flow*1.3-.3), min(k, flow*1.3)), width, line)
+	} else if k > 0 && k < 1 && line.A == 255 {
+		// As it grows, in pieces: the engine keeps the masks of those
+		// drawn and makes the last one's alone, not the whole line's,
+		// which takes a TV most of a tenth of a second a frame. Long ones,
+		// as two's edges show a hair bolder where they meet.
+		const per = 52
+		at := func(i int) (x, y float32) { return ox + float32(logoPoints[2*i])*s, oy + float32(logoPoints[2*i+1])*s }
+		step := func(i int) float32 { // from point i to the next
+			ax, ay := at(i)
+			bx, by := at(i + 1)
+			return float32(math.Hypot(float64(bx-ax), float64(by-ay)))
+		}
+		n := len(logoPoints)/2 - 1
+		var left float32 // of the line to draw
+		for i := range n {
+			left += step(i)
+		}
+		if left *= k; left < width {
+			// Its start fades in, which Trim does of the whole.
+			pt.StrokePath(trace().Trim(0, k), width, line)
+			return
+		}
+		for from := 0; from < n && left > 0; from += per {
+			var piece ui.Path
+			piece.MoveTo(at(from))
+			for i := from; i < min(from+per, n) && left > 0; i++ {
+				x, y := at(i + 1)
+				if d := step(i); d > left {
+					ax, ay := at(i)
+					x, y = ax+(x-ax)*left/d, ay+(y-ay)*left/d
+				}
+				left -= step(i)
+				piece.LineTo(x, y)
+			}
+			pt.StrokePath(&piece, width, line)
+		}
 	} else {
 		pt.StrokePath(trace().Trim(0, k), width, line)
 	}

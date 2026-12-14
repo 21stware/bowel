@@ -262,7 +262,9 @@ func (t *tipState) update() {
 		return false
 	})
 	var focus nodeID
-	if ok, k := t.tipped(e.focused, true); ok && e.focusVisible && e.n(e.focused).flags&flagDisabled == 0 {
+	if ok, k := t.tipped(e.focused, true); ok && e.focusVisible && e.n(e.focused).flags&flagDisabled == 0 && (e.spatial == nil || e.theme.Spatial.Plate.A == 0 || e.ext[e.focused] != nil && e.ext[e.focused].onClick == nil) {
+		// A remote rests on each thing it passes: its tip would cover the
+		// next ones. What does nothing but have one, as an ⓘ, shows it.
 		focus, focusLink = e.focused, k
 	}
 	if hover != t.hover {

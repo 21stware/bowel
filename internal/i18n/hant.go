@@ -545,6 +545,8 @@ var hantTable = map[string]string{
 	"正在打开摄像头…":           "正在開啟相機…",
 	"把二维码放进框里，读到后会填入添加栏": "把 QR 碼放進框裡，讀到後會填入新增欄",
 	"取消": "取消",
+	"移动": "移動",
+	"放下": "放下",
 	"用 Bowel、Clash Meta、Shadowrocket 等扫码添加": "用 Bowel、Clash Meta、Shadowrocket 等掃描 QR 碼新增",
 	"存储图片…":       "儲存圖片…",
 	"完成":          "完成",

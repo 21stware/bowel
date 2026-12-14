@@ -366,6 +366,8 @@ type nodeExt struct {
 	// (DimDisabled(false)).
 	ring     *ringOpts
 	undimmed bool
+	// remote is what it does by a remote (spatial_region.go).
+	remote *remoteOpts
 	// theme is the theme it and what is inside it show in (Themed).
 	theme *Theme
 	// zmode says its children painted in z order last (zorder.go).

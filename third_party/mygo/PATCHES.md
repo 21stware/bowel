@@ -12,7 +12,18 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | internal/text/paint_android.go | 已删 | Android 整像素字形定位 | #2983，beta.9 已收，删除补丁 |
 | internal/text/shadow.go | 已删 | 大文字阴影使用三遍盒式模糊 | #2984，beta.9 已收，删除补丁 |
 | internal/mobile/android/app/src/main/res/values-v31/themes.xml | 已删 | Android 12 启动画面隐藏 app 图标 | #2988，beta.11 已收，`mygo.json` 使用 `android.hideSplashIcon: true` |
-| internal/gpu/gl/{egl_android,gl}.go (+damage_test.go), ui/gpu_android.go | 仍需保留，已带过去 | 默认整帧重画，只有 `MYGO_PARTIAL=1`、驱动支持 buffer age 且 age 为 1 时局部重画，避免部分 Adreno/Mali 三缓冲闪回旧页 | #3008 仍开放，补丁保留 |
+| internal/gpu/damage.go, internal/gpu/gl/{egl_android,gl}.go (+damage_test.go, history_test.go), ui/gpu_android.go | Bowel 重写 | 按 buffer age 累计最近几帧的改动（`gpu.History`）再局部重画，双缓冲、三缓冲都能用，并把改动范围交给 `EGL_KHR_partial_update` 和 `swap_buffers_with_damage`。不再用 EGL_BUFFER_PRESERVED。默认只在 PowerVR（电视）和 Adreno 8 系（PLU110 的 Adreno 825 实测无闪回，首页省约 17% CPU、活动页省约 25%）上打开，其余 Adreno/Mali 有过闪回旧页，没实测前仍整帧重画；`MYGO_PARTIAL=1/0` 强制开关 | 取代 #3008 的做法 |
+| internal/gpu/gl/{gl.go,load_*.go,shader.glsl} | Bowel 新增 | Android 不用双源混合（它没有子像素文字）；不透明填充的内部用极简着色器且不混合；图层内部用只取样乘透明度的着色器；带缩放、平移的批次也有各自的小着色器。电视上整帧从约 55 ms 降到约 10 ms | beta.11 和上游都未包含，待提上游 |
+| internal/gpu/gl/programs_{android,other}.go, egl_android.go | Bowel 新增 | 着色器在低优先级线程里编译，编好的存进 app 缓存，下次直接读。电视驱动编译一个要 300 ms | 同上 |
+| internal/gpu/gl/{gl,programs_android,programs_other}.go, shader.glsl | Bowel 新增 | 大块纯色填充（半透明罩层、带边框的卡片）的内部用只写颜色的程序画，四边才用完整的程序（`fillCore`、`drawInside`）；一批里有几块大的就逐块处理。只在 PowerVR 上打开（`insidesApart`，`MYGO_INSIDES=1/0` 强制开关）：Adreno 825 上没有收益，多出的绘制反而更慢。Android 上缩放或旋转的边缘按距离算抗锯齿，不再逐点采样 16 次（`fastEdges`，只在 Android 打开）。电视上首页整屏重画 33.6 → 15.2 ms，展开中途 46 → 24 ms | 同上 |
+| internal/gpu/gl/profile.go, ui/gpu_android.go | Bowel 新增 | 环境变量 `MYGO_GPU_PROFILE` 指向的文件出现时，把下一帧每个批次的 GPU 耗时写进日志，并核对分开画内部后的像素 | 只用于分析 |
+| internal/text/{keptglyphs,paint_android,hostfonts}.go (+keptglyphs_test.go) | Bowel 新增 | 系统画好的字形和词宽存进 app 缓存，下次启动直接读，最多 4 MB；含数字的词不存。按系统字体文件和两个试画的字判断字体有没有变，变了就重画。电视冷启动首帧 197 → 100 ms | 同上 |
+| internal/gpu/{cull,gpu,replay}.go (+cutout_test.go) | Bowel 新增 | 半透明填充被后面的不透明卡片挡住的部分不画（`cutOut`），首页格子后的整屏底色只剩缝隙 | 同上 |
+| ui/{paint,group}.go | Bowel 新增 | 恢复 `scene.FoldTranslations` 的调用：beta 版重写 ui 后没有代码再调它，平移中的内容全走通用着色器。透明度高于 511/512 按不透明画，不建图层 | 上游回退，待提上游 |
+| ui/{rasterscale,morph}.go, ui/rasterscale_android.go, internal/mobile/android/mygo/src/main/java/dev/mygo/Text.kt | Bowel 新增 | Android 上缩放中的文字每个倍频只栅格化两档字号；画字形时位图只清、只拷字形大小那一块，像素缓冲复用。展开卡片时一个字形从约 1 ms 降到约 0.55 ms，个数也少约四成 | 同上 |
+| ui/{spatial_region,spatial_plate}.go (+spatial_region_test.go), ui/{spatial,input,paint,focusring,tooltip,touch,node,theme,sidebar,engine}.go, docs/ui/input.md | Bowel 新增 | 遥控器分层导航：`FocusRegion`/`FocusHome`/`FocusStart`/`EnterFocusRegion`，长按 OK 拿起并移动 `OnFocusMove`，反色焦点 `Theme.Spatial`、`FocusAsIs`。区域里方向键经过单选项不改选择；没有可停留的内容时方向键直接滚动；返回还有一层可退时告诉 Android 不要离开应用 | 未提上游 |
+| ui/path.go (+path_trim_test.go) | Bowel 新增 | `Path.Trim` 不再因浮点取整把一条线断成许多段，边缘不再变粗 | 待提上游 |
+| ui/virtual.go, ui/engine.go, ui/input.go (+list_handback_test.go) | Bowel 新增 | 列表里内容变了的行重建时，把焦点交还给新行里同一位置的元素，按键先于下一帧到达也算数 | 未提上游 |
 | internal/mobile/android/mygo/src/main/java/dev/mygo/SurfaceWindow.kt | 已删 | 电视遥控器 OK 键和首次方向键处理 | #2989，beta.11 已收，删除补丁 |
 | cmd/mygo/config.go, cmd/mygo/android.go (+android_tv_test.go), packages/cli/index.d.ts, docs/configuration.md | 仍需保留，已带过去 | `android.tvBanner` 让 Android TV 启动器显示 Bowel | #2985 的合并提交 `21e88ebd4` 晚于 beta.11，已手动带入 |
 | cmd/mygo/config.go, cmd/mygo/android.go (+android_launcher_test.go), packages/cli/index.d.ts, docs/configuration.md | 已删 | `android.launcherAlias` 和带路径的 app link | #2986、#2987，beta.11 已收，删除补丁 |
@@ -52,7 +63,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 
 下面几组改的是 0.11.1 的立即模式 `ui`，1.0 引擎换了实现，当前版本没有直接可带的补丁，建议分别提上游并在新引擎上重写：
 
-- 电视遥控空间焦点里 #2980 之外的 `Element.FocusEntry`、墨色胶囊焦点、`Tester.FocusedRect`
+- 电视遥控空间焦点里 #2980 之外的 `Element.FocusEntry`、`Tester.FocusedRect`（墨色胶囊焦点已由 `Theme.Spatial` 取代）
 - Android fling 样条、松手速度、EdgeEffect 回弹
 - Android/iOS 页面推入和预测返回动画
 - Sheet/Drawer 起步、M3 动画、`DraggableOptions.Band`

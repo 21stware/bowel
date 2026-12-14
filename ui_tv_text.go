@@ -43,7 +43,7 @@ func useTVText(large bool) {
 
 // textSizes are the text sizes' names, 100% and 125% on a desktop.
 func textSizes() []string {
-	if tvMode() {
+	if tvNative() {
 		return []string{i18n.T("标准", "Standard"), i18n.T("大字", "Large")}
 	}
 	return []string{"100%", "125%"}

@@ -600,7 +600,7 @@ func (u *UI) actFilterBar(p *pal) {
 // actBar is the bar under a tab's head, the same on every tab: the
 // filter, with what goes at its right; then the result's line.
 func (u *UI) actBar(p *pal, s *actSrc, right, result func()) {
-	ui.Column().Style(style.Padding(0, paneX), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	remoteRegion(ui.Column(), ui.FocusRegion{}).Style(style.Padding(0, paneX), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Start), style.Margin(10, 0, 8, 0)).Children(func() {
 			bar := ui.Row().Key(s.key+"fbar").Style(style.Wrap(true), style.GapX(6), style.GapY(4), style.Align(style.Center), style.Padding(2, 2, 2, 10), style.MinHeight(ctlM), style.Radius(p.r(ctlR)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card), style.Grow(1), style.Basis(0), style.MinWidth(0))
 			bar.Children(func() {

@@ -17,6 +17,11 @@ import "github.com/egoist/mygo/internal/scene"
 // the frames before (a layer and flat ops round apart by a level), and a
 // subtree paints twice in a frame only as it comes to overlap or stops.
 
+// opaqueFrom is the opacity above which an element shows as at 1, within
+// half a level of each color: the last frames of a fade, as long as their
+// curve makes them, draw no layer.
+const opaqueFrom = 1 - 1.0/512
+
 // groupMark is how much of the scene there was as an element faded as a
 // group began to paint, to take back what it painted.
 type groupMark struct {

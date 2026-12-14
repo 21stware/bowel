@@ -484,7 +484,9 @@ func (p *Painter) morph(id nodeID, cm *contentMotion, v float32, l *text.Layout,
 		// draws it.
 		q, at, o := float32(1), pen, origin
 		if size != 1 {
-			q = float32(math.Exp2(math.Round(4*math.Log2(float64(size))) / 4))
+			if q = float32(math.Exp2(math.Round(4*math.Log2(float64(size))) / 4)); glyphSteps < 4 {
+				q = scaleStep(size, glyphSteps)
+			}
 		}
 		if q != 1 {
 			at = float32(math.Floor(float64(pen)))

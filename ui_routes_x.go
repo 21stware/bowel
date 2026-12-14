@@ -69,7 +69,7 @@ func (u *UI) listedIDs() []string {
 	for i, r := range rest {
 		ids[i] = r.ID
 	}
-	return ids
+	return remoteSorted(u, "groups", ids, func(id string) string { return id })
 }
 
 // listedRoute is group rid as the list shows it: the snapshot's, or, made
@@ -260,6 +260,7 @@ func (u *UI) routesPane(p *pal, w float32, inPage bool) {
 				style.BorderWidth(0, 1, 0, 0), style.BorderColor(p.hair2), style.Cursor(style.CursorDefault)).
 				Role(ui.RoleGroup).Label(i18n.T("路由组", "Route groups")).OnClick(u.closeCell)
 		}
+		remoteRegion(xl, ui.FocusRegion{Direct: true, Flow: true})
 		xl.Children(func() {
 			// The title and, at its end, ＋ 新建路由组. Under a config's
 			// routing there are no groups to make, and the order is its own.
@@ -353,6 +354,8 @@ func (u *UI) routesPane(p *pal, w float32, inPage bool) {
 			d = ui.Column().Key("detail").Style(style.Width(max(0, w-routeListW)), style.NoShrink(true), style.Background(p.sheet),
 				ui.LiveOpacity(func() float32 { return min(1, din.Get()*1.4) }))
 		}
+		remoteRegion(d, ui.FocusRegion{Direct: true, Flow: true})
+		st.detail = d
 		d.Children(func() {
 			u.routesTop(p)
 			// Made anew for another group, or for an inner group as it
@@ -444,7 +447,7 @@ func (u *UI) slideIn(e ui.Element, from float32) ui.Element {
 // remote cannot drag it, ↑ and ↓ beside it (tvMoves). sel is the group
 // open.
 func (u *UI) narrowRow(p *pal, rid string, sel func() string, inPage bool) {
-	if !tvMode() || !routes.Movable(rid) || u.importedNow() {
+	if !tvNative() || !routes.Movable(rid) || u.importedNow() {
 		u.narrowEntry(p, rid, sel, inPage)
 		return
 	}
@@ -488,6 +491,9 @@ func (u *UI) narrowEntry(p *pal, rid string, sel func() string, inPage bool) ui.
 	mark := func() {}
 	if movable {
 		mark = u.sortsGroup(p, b, rid)
+		u.remoteMoves(b, "groups", rid, ui.Untrack(r).Name, func() []string {
+			return slices.DeleteFunc(slices.Clone(u.listedIDs()), func(id string) bool { return !routes.Movable(id) })
+		}, func(to string) { u.routesPhoneMoveTo(rid, to) })
 	}
 	slide := func(e ui.Element, from float32) ui.Element {
 		if inPage {
@@ -495,7 +501,13 @@ func (u *UI) narrowEntry(p *pal, rid string, sel func() string, inPage bool) ui.
 		}
 		return u.slideIn(e, from)
 	}
-	b.OnClick(func() { u.openGroup(rid) }).Children(func() {
+	remoteFollows(b, func() { u.openGroup(rid) }).FocusStart(on)
+	b.OnClick(func() {
+		u.openGroup(rid)
+		if remoteUI() {
+			ui.Current().EnterFocusRegion(u.routes.detail)
+		}
+	}).Children(func() {
 		if !inPage {
 			u.shareBox("card:"+rid, func() ui.Element { return ui.Box() })
 		}
@@ -729,7 +741,7 @@ func (u *UI) routeDetailBody(p *pal, rid string, w float32, inPage bool) headFol
 	}
 	u.itemDeleteDialog(p)
 	var head ui.Element
-	if inPage {
+	if inPage || remoteUI() {
 		head = ui.Column().Key("head").Style(style.Align(style.Stretch), style.Justify(style.Start), style.NoShrink(true),
 			style.Padding(func() style.Edges { return style.Pad(space3-(space3-space1)*f.Get(), paneX, 0, paneX) }), style.BorderWidth(0, 0, 1, 0), style.BorderColor(p.hair)).Role(ui.RoleGroup)
 	} else {
@@ -1257,6 +1269,7 @@ func (u *UI) detailTab(p *pal, key, label string, count func() string) {
 	on := func() bool { return u.cellTab().Get() == key }
 	b := ui.ButtonBase().Key("tab:"+key).Group().Style(style.Direction(style.Horizontal), style.Gap(4), style.Align(style.Baseline), style.Padding(4, 0, 6, 0),
 		style.BorderColor(style.RGBA(0, 0, 0, 0)), style.BorderWidth(0, 0, 2, 0), style.When(on, style.BorderColor(p.ink))).Label(label)
+	b.FocusStart(on)
 	b.OnClick(func() {
 		if u.cellTab().Peek() == key && key == "rules" { // the chosen tab again: back to its list
 			u.popService()

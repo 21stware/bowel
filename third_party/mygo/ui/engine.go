@@ -611,6 +611,9 @@ type engine struct {
 	afterEvent   []func()
 	focusMoved   []func(from, to nodeID)
 	beforeLayout []func()
+	// handBack gives the focus back to a row made anew (virtual.focusIn),
+	// before the next frame lays out, or a key that comes first.
+	handBack func()
 	groupKeys    func(k KeyEvent) bool
 	overlayKeys  func(k KeyEvent) bool
 	// madeIn hears a Show, For or Dynamic make its elements anew, in the
@@ -620,6 +623,8 @@ type engine struct {
 	// spatial moves the focus with the arrows by where the elements are
 	// (SetSpatialFocus).
 	spatial spatialKeys
+	// navHome is the group Back goes to (FocusHome).
+	navHome nodeRef
 	// repeat says the key the shortcut running took came as the
 	// auto-repeat of a key held (ShortcutRepeated).
 	repeat bool

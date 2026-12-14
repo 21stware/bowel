@@ -463,7 +463,9 @@ func (f *flatPath) trim(from, to, offset float32) {
 				}
 			}
 			pts = append(pts, [2]float32{a[0] + (b[0]-a[0])*k1, a[1] + (b[1]-a[1])*k1})
-			open = k1 >= 1
+			// By the lengths: the quotient k1 of a segment kept whole may
+			// round to less than 1, and break the line at its end.
+			open = e >= at
 		}
 	}
 	f.keptPts, f.pts = f.pts, pts

@@ -311,8 +311,10 @@ type Builder struct {
 	rp       replay
 	// parts are the parts of each fill that planCull found to show, where
 	// later ones hide the rest, and partOp the op of the one being built.
-	parts  [][2]Scissor
-	partOp scene.Op
+	parts []partRange
+	// partRects are the parts of the frame (parts), and cut cutOut's.
+	partRects, cut []Scissor
+	partOp         scene.Op
 	// batchBounds are where each batch of the last Build draws, once
 	// BoundBatches found it.
 	batchBounds  []Scissor
@@ -581,12 +583,12 @@ func (b *Builder) Build(s *scene.Scene, image func(*scene.Image) uintptr) *scene
 				UV:     bw,
 				Params: [4]float32{0, dashed, float32(op.Paint), opacity(op.Opacity)},
 			}
-			if b.parts[i] == ([2]Scissor{}) {
+			if b.parts[i] == (partRange{}) {
 				b.addFill(s, in, op)
 				continue
 			}
-			for _, p := range b.parts[i] {
-				if r := p.part(op.Rect); !p.Empty() && !r.Empty() {
+			for _, p := range b.partRects[b.parts[i].lo:b.parts[i].hi] {
+				if r := p.part(op.Rect); !r.Empty() {
 					b.partOp = *op
 					b.partOp.Rect, in.Rect = r, rect(r)
 					b.addFill(s, in, &b.partOp)
@@ -1085,14 +1087,8 @@ func (b *Builder) addAround(in Instance, m scene.Affine, core Scissor) {
 	cur := &b.stack[len(b.stack)-1]
 	whole := cur.scissor
 	hole := core.intersect(whole)
-	strips := [4]Scissor{
-		{whole.Left, whole.Top, whole.Right, hole.Top},
-		{whole.Left, hole.Bottom, whole.Right, whole.Bottom},
-		{whole.Left, hole.Top, hole.Left, hole.Bottom},
-		{hole.Right, hole.Top, whole.Right, hole.Bottom},
-	}
 	defer b.scissorBatches(Scissor{}, false)
-	for _, st := range strips {
+	for _, st := range whole.Around(hole) {
 		if st.Empty() {
 			continue
 		}

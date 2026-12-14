@@ -1136,3 +1136,65 @@ func TestActivityAddFilterParts(t *testing.T) {
 	shot(t, tt, "activity-add-filter")
 	noUntracked(t, tt)
 }
+
+// A failed connection says why where its numbers would be only if nothing
+// went through it.
+func TestActivityFailedRow(t *testing.T) {
+	u := actUI(t)
+	conns := slices.Clone(u.act.conns.Peek())[:2]
+	for i := range conns {
+		conns[i].Status, conns[i].Error, conns[i].End = "failed", "dial tcp 1.2.3.4:443: i/o timeout", time.Now()
+		conns[i].Down, conns[i].Up, conns[i].DownRate, conns[i].UpRate = 0, 0, 0, 0
+	}
+	conns[1].Down = 7 << 20
+	u.act.apply(conns, nil)
+	u.act.status.Set(slices.Index(actStatuses, "failed"))
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Frame()
+	tt.Advance(time.Second)
+	if want := actShortErr(conns[0].Error); !tt.HasExactText(want) {
+		t.Errorf("the one nothing went through has no %q", want)
+	}
+	if want := fmtBytes(conns[1].Down); !tt.HasExactText(want) {
+		t.Errorf("the one that failed on the way has no %q", want)
+	}
+}
+
+// TestActivityNumbersFollow: as the connections' numbers change, the rows
+// stand and only the cells with the numbers are measured again.
+func TestActivityNumbersFollow(t *testing.T) {
+	u := actUI(t)
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Frame()
+	tt.Advance(time.Second)
+	before := tt.Stats().Made
+	conns := slices.Clone(u.act.conns.Peek())
+	for i := range conns {
+		if conns[i].Status == "active" {
+			conns[i].Down += 1 << 20
+			conns[i].DownRate = conns[i].DownRate * 3 / 2
+		}
+	}
+	top := conns[0]
+	u.act.apply(conns, nil)
+	tt.Frame()
+	for _, want := range []string{fmtBytes(top.Down), fmtRate(top.DownRate + top.UpRate)} {
+		if !tt.HasExactText(want) {
+			t.Errorf("the first row has no %q of the new reading", want)
+		}
+	}
+	if n := tt.Stats().Made - before; n > 0 {
+		t.Errorf("%d elements were made again for the numbers", n)
+	}
+	if err := tt.Click(top.Host); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	conns = slices.Clone(conns)
+	conns[0].Down += 5 << 20
+	u.act.apply(conns, nil)
+	tt.Frame()
+	if want := fmtBytes(conns[0].Down); !tt.HasExactText(want) {
+		t.Errorf("the open row has no %q", want)
+	}
+}

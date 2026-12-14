@@ -318,3 +318,8 @@ func uploadElement(uintptr) bool { return false }
 // classPrograms has batches draw with the programs of their classes
 // (classSets). As on Android, for its tests.
 const classPrograms = true
+
+// dualSource has the shaders write a second color, the alpha of each
+// channel, where the driver blends with one: glyphs antialiased by
+// subpixel need it, and no others do.
+const dualSource = true
