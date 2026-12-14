@@ -447,6 +447,18 @@ func decoFoot(p *pal) float32 {
 	return 46*min(1, w/1000) + 6
 }
 
+// railFoot is decoFoot for the pages of the window with the navigation
+// rail. Beside the rail the window is wide enough for the presents and the
+// holly to be at full size, and a page's last line ends in a link at the
+// right, over them.
+func railFoot(p *pal) float32 {
+	f := decoFoot(p)
+	if f > 0 && !railUnderNow() {
+		f += 10
+	}
+	return f
+}
+
 // packFoot reports whether p's pack lays something along the window's
 // bottom edge (a snowbank's ridge), which a page ends above.
 func packFoot(p *pal) bool {

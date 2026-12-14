@@ -150,6 +150,12 @@ func skinEnv(pt *ui.Painter, p *pal, r ui.Rect, still bool) *skinpack.Env {
 // layers.
 func skinDeco(p *pal, place string) { skinSurface(p, "window", place) }
 
+// railPlace is skinDeco's place for the window with the navigation rail, a
+// tablet's and a TV's: it has no title bar, so what a pack hangs from a
+// desktop's or a phone's top (a Christmas skin's garland) would hang over
+// the pages' own controls there, and is left out.
+const railPlace = "rail"
+
 // skinSurface lays surface of p's pack over the element it is put in: a
 // box for each run of layers that hold still or twinkle, and one for each
 // frames layer, so that its frames paint it alone.
@@ -231,6 +237,9 @@ var framesAt = map[string]float64{}
 func paintLayers(pt *ui.Painter, r ui.Rect, p *pal, layers []*skinpack.Layer, place string, still bool) {
 	pk := p.pack
 	env := skinEnv(pt, p, r, still)
+	if strings.HasPrefix(place, railPlace+"/") {
+		env.Platform = railPlace // neither a desktop nor a phone to the pack
+	}
 	now := pt.Now()
 	var static []*skinpack.Layer
 	group := 0
