@@ -310,7 +310,13 @@ func heroBlock(p *pal, ex NodeView, size float32, text func(block bool) ui.Eleme
 	if block {
 		box.Style(style.Background(p.accent))
 	} else {
-		box.Draw(func(pt *ui.Painter, r ui.Rect) { bracketBox(pt, r, p.accentLine, true) })
+		box.Draw(func(pt *ui.Painter, r ui.Rect) {
+			if p.draws("exit") {
+				drawFace(pt, r, p, "exit", true, "")
+				return
+			}
+			bracketBox(pt, r, p.accentLine, true)
+		})
 	}
 }
 

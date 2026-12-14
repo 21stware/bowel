@@ -1072,7 +1072,7 @@ func (u *UI) exitItems(p *pal, w float32, n int, locked bool) []routeRowItem {
 // exitRows are exitItems' rows.
 func (u *UI) exitRows(p *pal, box ui.Rect, n int, locked bool) {
 	items := func() []routeRowItem { return u.exitItems(p, box.W-2*paneX, n, locked) }
-	ui.Column().Key("exit-rows").Style(s.NoShrink(true), s.Margin(0, -paneX)).Children(func() {
+	ui.Column().Key("exit-rows").Style(s.NoShrink(true), s.Margin(0, -rowReach(p))).Children(func() {
 		ui.Show(func() bool { return len(items()) == 0 }, func() {
 			ui.Text(i18n.T("没有可以选择节点的分组", "No group chooses a node")).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Padding(8, paneX))
 		})
@@ -1088,9 +1088,19 @@ func (u *UI) exitRows(p *pal, box ui.Rect, n int, locked bool) {
 
 // exitRow is a group and the node it leaves by; a press opens the drawer,
 // where the node and the strategy are chosen.
+// rowReach is how far a board's rows go past its text: to the cell's
+// edge, or short of it where the skin draws the cell as a plate of its own,
+// smaller than the cell.
+func rowReach(p *pal) float32 {
+	if p.draws("cell") {
+		return paneX - 5
+	}
+	return paneX
+}
+
 func (u *UI) exitRow(p *pal, rs *ui.Store[routeRowItem]) {
 	rid := rs.Peek().rid
-	b := ui.ButtonBase().Key(rid).Group().Style(s.Direction(s.Horizontal), s.Gap(10), s.Height(routeRowH), s.NoShrink(true), s.Align(s.Center), s.Padding(0, paneX), s.Hover(s.Background(p.hover))).
+	b := ui.ButtonBase().Key(rid).Group().Style(s.Direction(s.Horizontal), s.Gap(10), s.Height(routeRowH), s.NoShrink(true), s.Align(s.Center), s.Padding(0, rowReach(p)), s.Hover(s.Background(p.hover))).
 		Label(func() string { r := rs.Get(); return strings.TrimRight(r.name+" "+r.exit+" "+r.delay, " ") }).
 		Tooltip(func() string {
 			return fmt.Sprintf(i18n.T("更换「%s」的节点或策略", "Change %s's node or strategy"), rs.Get().name)

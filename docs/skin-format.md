@@ -27,6 +27,9 @@ Additions:
 - `scatter`: `density`, DIP² of the region per copy. `count` is then the least number of copies.
 - `along`: `every` is exact spacing from `from`, measured along the chord of each span.
 - `when`: `maxWidth` (below it) and `minHeight`, beside `minWidth`.
+- `rect`: `cut`, corners cut off at 45 degrees, one length or four (top left, top right, bottom right, bottom left), in place of `radius`. Its fill is a color or a linear gradient.
+- `when`: `on` and `cell`, in `adorn` (below), and `maxHeight` (shorter than it). They need `minApp` 0.5.7.
+- `adorn`: targets that a pack draws whole, in place of the app's own fill, border or mark: `cell`, `button`, `picked`, `exit`, `pill`, `switch-track`, `switch-knob`. See adorn below. They need `minApp` 0.5.7.
 - `look.label`: a face for small caps labels (`mono`, …), as Machine and Samaritan use.
 
 The checker:
@@ -355,6 +358,19 @@ Targets are fixed by the app. These are the places that call `snowCap` and `gift
 | `round-button` | every round button (`ui.go`'s button builder) | 999 |
 | `primary-button` | the primary round button, drawn after `round-button`'s items | 999 |
 | `tab-bar` | the Flutter app's own bottom tab bar; the Go app draws no `tab-bar` items. New: packs that use it set `minApp` to the release that ships it | 0 |
+
+These targets are faces: where a pack has items for one, the app leaves out its own fill, border or mark, and the items are all there is. A skin whose character is in its controls, as Gundam's is, is made of these, not of a picture behind the text.
+
+| Target | Where | `when.on` |
+|---|---|---|
+| `cell` | under the content of each cell of the board; `when.cell` is one of `hero`, `map`, `mode`, `takeover`, `groups`, `traffic`, `apps`, `events`. Over `map`'s ground there is no plate to draw: leave it to a light mark | the cell is open |
+| `button` | a button's fill and border | the primary one |
+| `picked` | a chosen tab, segment or mode (needs `look.pick: "bracket"`) | always |
+| `exit` | the box round the exit's name (needs `look.pick: "bracket"`) | always |
+| `pill` | the title bar's status pill | something needs attention |
+| `switch-track`, `switch-knob` | a switch; the knob's box is a square as tall as the track, at the end it is on | it is on |
+
+The words on them keep the palette's colors: `onAccent` on a primary button, `ink` elsewhere, so a face behind `ink` stays near `card`.
 
 `adorn` keys use these names, for example `"tab-track": [ … ]`. Items there draw in the control's box. `$radius` is its corner radius, and `$w` and `$h` are its size. A new target is an app change, listed here with the `minApp` that has it.
 

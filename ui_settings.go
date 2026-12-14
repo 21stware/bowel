@@ -642,7 +642,11 @@ func sideItem(p *pal, id string, icon *ui.SVG, label string, on func() bool) ui.
 	repaintOn(e, on)
 	e.Draw(func(pt *ui.Painter, r ui.Rect) {
 		if ui.Untrack(on) && p.brackets() {
-			bracketBox(pt, r, p.accentLine, false)
+			if p.draws("picked") {
+				drawFace(pt, r, p, "picked", true, "")
+			} else {
+				bracketBox(pt, r, p.accentLine, false)
+			}
 		}
 		pt.Icon(icon, ui.Rect{X: r.X + left, Y: r.Y + (r.H-size)/2, W: size, H: size}, ui.Untrack(col))
 	})

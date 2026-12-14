@@ -32,7 +32,7 @@ const Format = 1
 // EngineVersion changes whenever the same pack would draw differently:
 // the engine's drawing, or the app around it in bowel skin render
 // --surface app. With a pack's Digest it keys a cache of its previews.
-const EngineVersion = 1
+const EngineVersion = 2
 
 // Digest is the sha256 of the pack in dir, hex: of each file's path,
 // relative and with '/', and contents, in path order. It changes whenever

@@ -137,8 +137,8 @@ func (a *App) debugRun(dir, cmd string) string {
 		time.AfterFunc(time.Duration(secs)*time.Second, func() { pprof.StopCPUProfile(); _ = f.Close() })
 	case "skin":
 		u.win.Update(func() {
-			u.setOpt(func(s *settings.Settings) { s.Skin = arg })
-			u.snap.Update(func(s *Snapshot) { s.Settings.Skin = arg })
+			u.setOpt(func(s *settings.Settings) { skinPick(s, arg) })
+			u.snap.Update(func(s *Snapshot) { skinPick(&s.Settings, arg) })
 		})
 	case "hide":
 		mygo.RunOnMain(func() {

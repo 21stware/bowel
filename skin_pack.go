@@ -27,7 +27,15 @@ import (
 	"github.com/oboo/moho/internal/skinpack"
 )
 
-//go:embed skins/*/skin.json skins/*/*.png
+// Only the built-in packs are embedded; the other folders of skins/ are in
+// the gallery alone.
+//
+//go:embed skins/paper/skin.json skins/broadsheet/skin.json skins/phosphor/skin.json skins/neon/skin.json
+//go:embed skins/blueprint/skin.json skins/sakura/skin.json skins/shanshui/skin.json skins/celadon/skin.json
+//go:embed skins/dunhuang/skin.json skins/dusk/skin.json skins/aurora/skin.json skins/obsidian/skin.json
+//go:embed skins/riso/skin.json skins/mrrobot/skin.json skins/machine/skin.json skins/samaritan/skin.json
+//go:embed skins/christmas/skin.json
+//go:embed skins/aurora/*.png
 var skinFS embed.FS
 
 // builtinSkins are the packs the app always has, in the order the settings
@@ -349,6 +357,17 @@ func adorn(p *pal, target string, radius float32) {
 			env.Radius = radius
 			pk.DrawAdorn(pt, ui.Rect{X: r.X, Y: r.Y + room, W: r.W, H: r.H - room}, target, env)
 		})
+}
+
+// draws says whether p's pack draws target itself, in place of the app's
+// own fill, border or mark.
+func (p *pal) draws(target string) bool { return p.pack != nil && p.pack.HasAdorn(target) }
+
+// drawFace draws target's items as the face of a control at r.
+func drawFace(pt *ui.Painter, r ui.Rect, p *pal, target string, on bool, cell string) {
+	env := skinEnv(pt, p, r, true)
+	env.On, env.Cell = on, cell
+	p.pack.DrawAdorn(pt, r, target, env)
 }
 
 // watchSkinDir registers the pack in dir and registers it again whenever

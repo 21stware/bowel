@@ -727,6 +727,11 @@ func (u *UI) cell(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 		})
 	}
 	e.Children(func() {
+		if p.draws("cell") {
+			face := ui.Box().Key("face").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).IgnoreInput(true).AccessHidden(true).
+				Draw(func(pt *ui.Painter, r ui.Rect) { drawFace(pt, r, p, "cell", ui.Untrack(open), id) })
+			repaintOn(face, open)
+		}
 		if id == "map" {
 			// The map stays one view that grows; its pieces fly as the
 			// others' do. It is made again for a new size, which it is
