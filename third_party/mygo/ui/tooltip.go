@@ -251,6 +251,14 @@ func (t *tipState) tipped(id nodeID, focus bool) (bool, int) {
 
 func (t *tipState) update() {
 	e := t.e
+	if d, ok := e.gesture.(*dragger); ok && d.active != nil {
+		// A value dragged passes over what has tips, as the handles of the
+		// rows it may go to: they would cover where it is dropped.
+		if t.shown != 0 || t.waiting != 0 {
+			t.hide()
+		}
+		return
+	}
 	now := e.clock()
 	var hover nodeID
 	hoverLink, focusLink := -1, -1

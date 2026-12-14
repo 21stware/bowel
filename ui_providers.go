@@ -892,6 +892,17 @@ func (u *UI) provItem(p *pal, pv ProviderView) {
 	})
 }
 
+// sortsProv makes provider id's row b the place of another dragged to it
+// (sortsRow).
+func (u *UI) sortsProv(p *pal, b ui.Element, id string) (mark func()) {
+	at := func(id string) int {
+		return slices.IndexFunc(u.snap.Peek().Providers, func(o ProviderView) bool { return o.ID == id })
+	}
+	sortsByKey(b, func(by int) { u.shiftProvider(id, by) })
+	return sortsRow(p, b, func(d provDrag) bool { return string(d) != id }, func(d provDrag) bool { return at(string(d)) < at(id) },
+		func(d provDrag) { u.moveProvider(string(d), id) })
+}
+
 // provEntry is provItem's own: the item, dragged to reorder.
 func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 	pr := &u.prov
@@ -900,12 +911,7 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 	b := sideRowOn(sideRow(p, id), on, p).Label(pv.Name)
 	counts := ui.NewMemo(func() provCount { return provCounts(u.provNodesOf(id), pr.tid.Get(), nil) })
 	busy := ui.NewMemo(func() bool { return u.provBusy(pv) })
-	at := func(id string) int {
-		return slices.IndexFunc(u.snap.Get().Providers, func(o ProviderView) bool { return o.ID == id })
-	}
-	mark := sortsRow(p, b, func(d provDrag) bool { return string(d) != id }, func(d provDrag) bool { return at(string(d)) < at(id) },
-		func(d provDrag) { u.moveProvider(string(d), id) })
-	sortsByKey(b, func(by int) { u.shiftProvider(id, by) })
+	mark := u.sortsProv(p, b, id)
 	dot := func() style.Color { return u.provDot(p, pv, counts.Get()) }
 	remoteFollows(b, func() {
 		if pr.open.Peek() != id {
@@ -921,19 +927,18 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 		}
 		return nil
 	}, func(to string) { u.moveProvider(id, to) })
-	b.OnClick(func() {
+	choose := func() {
 		u.provSelect(id)
 		if remoteUI() {
 			ui.Current().EnterFocusRegion(pr.detail)
 		}
-	}).Children(func() {
-		ui.Show(func() bool { return len(u.snap.Get().Providers) > 1 }, func() {
-			mark()
-			dragGrip(p, b, provDrag(id), sideGripW, 4)
-		})
+	}
+	b.OnClick(choose).Children(func() {
+		mark()
 		ui.Row().Style(style.Width(sideMarkW), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
 			ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(radiusPill)), style.Background(dot))
 		})
+		ui.Show(func() bool { return gripsNow() && len(u.snap.Get().Providers) > 1 }, func() { dragGrip(p, b, provDrag(id), sideGripW, sideGripIn).OnClick(choose) })
 		left, days, col := provLeftLines(p, pv)
 		ui.Column().Style(style.Gap(5), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 			ui.DynamicOn(busy.Get, func(busy bool) {

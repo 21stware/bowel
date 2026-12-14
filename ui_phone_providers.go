@@ -101,11 +101,18 @@ func (u *UI) provPhoneList(p *pal) {
 						if l.rule {
 							phoneRule(p)
 						}
-						u.provPhoneItem(p, l.pv)
+						id := l.pv.ID
+						ui.DynamicOn(func() bool { return count() > 1 }, func(more bool) {
+							var drag any
+							if more {
+								drag = provDrag(id)
+							}
+							phoneSorts(p, "sorts:"+id, drag, func(b ui.Element) func() { return u.sortsProv(p, b, id) }, func() { u.provPhoneOpen(id) }, func() { u.provPhoneItem(p, l.pv) })
+						})
 					})
 				})
 				ui.Show(func() bool { return count() > 1 }, func() {
-					ui.Text(i18n.T("节点按这里的顺序排列；在来源的「更多」里上移、下移。", "Nodes are listed in this order; move a source up or down under its More.")).
+					ui.Text(i18n.T("节点按这里的顺序排列；按住左边的手柄可以拖动调整。", "Nodes are listed in this order; drag a source by the handle at its left to move it.")).
 						Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.Padding(space4, phoneX, 0, phoneX))
 				})
 			})
@@ -141,6 +148,12 @@ func (u *UI) provPhoneUpdateAll(p *pal) {
 	})
 }
 
+// provPhoneOpen 推进来源 id 的详情。
+func (u *UI) provPhoneOpen(id string) {
+	u.provSelect(id)
+	u.phonePush("/providers/" + id)
+}
+
 // provPhoneItem 是列表里的一个来源：灯、名字、节点数和 ›；有流量额度时
 // 下面一条剩余，再下面一行小字和还剩多少（先流量后天数）。点了推进它的详情。
 func (u *UI) provPhoneItem(p *pal, pv ProviderView) {
@@ -149,10 +162,7 @@ func (u *UI) provPhoneItem(p *pal, pv ProviderView) {
 	counts := ui.NewMemo(func() provCount { return provCounts(u.provNodesOf(id), pr.tid.Get(), nil) })
 	busy := ui.NewMemo(func() bool { return u.provBusy(pv) })
 	b := phoneRow(p).Key(id).Style(style.Width(style.Fill), style.Direction(style.Vertical), style.Align(style.Stretch), style.Gap(6), style.Padding(12, phoneX)).Label(pv.Name)
-	b.OnClick(func() {
-		u.provSelect(id)
-		u.phonePush("/providers/" + id)
-	}).Children(func() {
+	b.OnClick(func() { u.provPhoneOpen(id) }).Children(func() {
 		ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
 			ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(radiusTag)), style.NoShrink(true),
 				style.Background(func() style.Color { return u.provDot(p, pv, counts.Get()) }))

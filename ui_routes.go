@@ -775,15 +775,23 @@ func (u *UI) sortsGroup(p *pal, b ui.Element, id string) (mark func()) {
 }
 
 // groupGrip is the handle group id's row b is dragged by: the row's left
-// edge, w wide and as tall as the row, with the grip drawn in it 4 DIPs
-// in, darker while the row is under the pointer. While it drags, the row
-// fades where it was.
+// edge, w wide and as tall as the row (dragGrip).
 func (u *UI) groupGrip(p *pal, b ui.Element, id string, w float32) ui.Element {
-	return dragGrip(p, b, groupDrag(id), w, 4)
+	return dragGrip(p, b, groupDrag(id), w, sideGripIn)
 }
 
+// gripsNow is whether rows have handles: a remote drags nothing, it holds
+// OK on a row, or has ↑ and ↓ beside it.
+func gripsNow() bool { return !remoteUI() && !tvNative() }
+
 // dragGrip is the handle row b is dragged by, carrying v: its left edge,
-// w wide, the grip in it in DIPs in.
+// w wide and as tall as the row, the grip in it in DIPs in. The grip is
+// always there on a phone and a tablet, whose fingers point at nothing, and
+// on a desktop while the pointer is on the row; while it drags, the row
+// fades where it was. Called after what it lies on, as the row's
+// mark, which it is dragged by too. A finger on it drags at once, rather
+// than scrolls the list. A press on it that drags nothing is its own, not
+// the row's: what the row does when clicked, it is given too.
 func dragGrip(p *pal, b ui.Element, v any, w, in float32) ui.Element {
 	dragging := ui.NewSignal(false)
 	b.Group().Style(ui.LiveOpacity(func() float32 {
@@ -794,11 +802,16 @@ func dragGrip(p *pal, b ui.Element, v any, w, in float32) ui.Element {
 	}))
 	g := ui.Column().Key("grip").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Bottom(0), style.Width(w), style.Padding(0, 0, 0, in), style.Justify(style.Center), style.Align(style.Start),
 		style.Cursor(style.CursorGrab), style.When(dragging, style.Cursor(style.CursorGrabbing))).
-		Drag(v).OnDragging(dragging.Set).Tooltip(sortHint()).AccessHidden(true)
+		Drag(v).OnDragging(dragging.Set).OnPointer(func(ui.PointerEvent) {}).DragAxis(style.Vertical).Tooltip(sortHint()).AccessHidden(true)
 	return g.Children(func() {
-		// There when the pointer is on the row: at rest, the list is only
-		// what it lists.
-		grip(p.faint.Alpha(0), 8, style.GroupHover(style.Background(p.mute)), style.When(dragging, style.Background(p.ink2)))
+		if !gripsNow() {
+			return
+		}
+		rest := p.faint
+		if !ui.Untrack(onPhone) && !onPad() {
+			rest = rest.Alpha(0)
+		}
+		grip(rest, 8, style.GroupHover(style.Background(p.mute)), style.When(dragging, style.Background(p.ink2)))
 	})
 }
 

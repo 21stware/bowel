@@ -2395,10 +2395,6 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 		if ordered {
 			dropMark()
 			g := u.orderGrip(p, row, rid, n.Name)
-			if phone {
-				// Without it a finger on the grip scrolls the list.
-				g.OnPointer(func(ui.PointerEvent) {}).DragAxis(style.Vertical)
-			}
 			if fold {
 				g.Role(ui.RoleButton).Label(i18n.T("调整顺序", "Reorder") + ", " + n.Display).AccessHidden(false).Focusable().OnClick(func() { arrange(n.Name) })
 				u.takesOrderFocus(g, rid, n.Name, "grip")

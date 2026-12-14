@@ -58,6 +58,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | ui/{router,router_slide,router_swipe,touch}.go (+router_transition_test.go, touch_test.go) | Bowel 新增 | 页面切换的层级：前面一页站在一张通到屏幕上下边缘的底板上（带阴影和一条细边），下面一页压暗并少移动；0.x 有压暗，1.0 丢了，而且只在安全区里滑。iOS 可以从页面任意位置右滑返回，松手后按手指的速度接着走，曲线也换成接近 UIKit 的 | beta.11 未包含，待提上游 |
 | ui/{touch,touch_cupertino,touch_spline}.go (+touch_cupertino_test.go, touch_cancel_test.go, testdata/uiscrollview) | Bowel 新增 | iOS 滚动按 UIScrollView 的实测来：起步距离、抛出速度、连续轻扫加速、停止和回弹，测试逐帧对照系统录制。另修一处 Bowel 发现的问题：手指落下不再算鼠标悬停，以前碰到的行会立刻变亮并一直亮到滚动结束 | beta.11 未包含，待提上游 |
 | ui/{hooks,node,touch}.go, docs/ui/input.md (+touch_pan_test.go) | Bowel 新增 | `Element.OnPan`：手指或惯性滑动滚动容器之前，外层先拿走一部分距离，剩下的再给容器。路由组的标题靠它先收起，收完列表接着手指走 | beta.12 未包含，待提上游 |
+| ui/tooltip.go (+dragdrop_test.go) | Bowel 新增 | 正在拖 `Drag` 的值时不显示提示。原来拖着一行经过别的行的手柄，那一行的提示会弹出来，盖住要放的位置 | beta.11 未包含，待提上游 |
 | internal/mobile/android/mygo/src/main/java/dev/mygo/SurfaceWindow.kt | Bowel 新增 | 安卓窗口同时指名当前分辨率下最快的显示模式。ColorOS、OxygenOS 不理会 surface 的刷新率请求，不认识的应用一直停在 60 Hz（OPPO Pad Mini 实测）。电视除外，切模式可能黑屏 | beta.11 未包含，待提上游 |
 | internal/raster/clipmask.go、raster.go | Bowel 新增 | 只沿坐标轴缩放和平移的圆角裁剪，遮罩内部整段填充，只有边缘逐像素计算，像素与原来一致。安卓滚到头的拉伸回弹每帧都让每张圆角卡片重算遮罩，OPPO Pad Mini 上设置的皮肤一屏由 52 帧升到 110 帧左右 |
 

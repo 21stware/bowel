@@ -18,7 +18,8 @@ const (
 	sideRowH    = 50  // a row: two lines at the left, two at the right
 	sideInset   = 8   // the rows stand in from the list's edges
 	sideMarkW   = 9   // the mark a row starts with: a light, a group's color
-	sideGripW   = 16  // the handle, the row's edge up to the mark
+	sideGripW   = 34  // the handle: the row's edge up to its words, the mark in it
+	sideGripIn  = 3   // the three bars in it, from the row's edge
 	sideNumberW = 62  // a group's numbers, at the row's right
 )
 
@@ -120,6 +121,28 @@ func sortsRow[T comparable](p *pal, b ui.Element, other, above func(T) bool, mov
 			ui.Box().Key("drop").Style(style.Position(style.Absolute), style.Left(0), style.Right(0), style.Height(2), style.Radius(radiusMark), style.Background(p.accentLine), edge).IgnoreInput(true).AccessHidden(true)
 		})
 	}
+}
+
+// phoneGripW is how wide a phone's handle is: its row's edge up to its
+// words, the mark in it.
+const phoneGripW = phoneX + 22
+
+// phoneSorts puts a row of a phone's list, which row makes, in a box that
+// has its handle, and takes the others dragged to it as sorts says
+// (sortsRow). A click on the handle is open's. Without drag it is the row
+// alone.
+func phoneSorts(p *pal, key string, drag any, sorts func(b ui.Element) (mark func()), open func(), row func()) {
+	if drag == nil {
+		row()
+		return
+	}
+	b := ui.Column().Key(key)
+	mark := sorts(b)
+	b.Children(func() {
+		row()
+		mark()
+		dragGrip(p, b, drag, phoneGripW, 4).OnClick(open)
+	})
 }
 
 // sortsByKey moves row b with ⌥↑ and ⌥↓ while it has the focus.

@@ -574,24 +574,25 @@ func (u *UI) narrowEntry(p *pal, rid string, sel func() string, inPage bool) ui.
 		return u.slideIn(e, from)
 	}
 	remoteFollows(b, func() { u.openGroup(rid) }).FocusStart(on)
-	b.OnClick(func() {
+	open := func() {
 		u.openGroup(rid)
 		if remoteUI() {
 			ui.Current().EnterFocusRegion(u.routes.detail)
 		}
-	}).Children(func() {
+	}
+	b.OnClick(open).Children(func() {
 		if !inPage {
 			u.shareBox("card:"+rid, func() ui.Element { return ui.Box() })
 		}
 		mark()
-		if movable {
-			slide(u.groupGrip(p, b, rid, sideGripW), fromLeft)
-		}
 		swatchEl := func() ui.Element { return swatch(p.routeColor(rid), 9).Style(style.NoShrink(true)) }
 		if inPage {
 			swatchEl()
 		} else {
 			u.shareMark(rid, swatchEl)
+		}
+		if movable && gripsNow() {
+			slide(u.groupGrip(p, b, rid, sideGripW).OnClick(open), fromLeft)
 		}
 		ui.Column().Style(style.Gap(3), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 			ui.Row().Style(style.Gap(5), style.Align(style.Center), style.MinWidth(0)).Children(func() {
