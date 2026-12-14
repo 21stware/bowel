@@ -10,9 +10,11 @@ package main
 //	ctlS 28  a head's actions and a row's own buttons: 更新, 更多, 删除
 //	ctlM 32  a line of controls: a field, a search, a select, a segmented
 //	         control, and the buttons that stand beside them
-//	ctlL 38  the add bar of 提供商 and the first step's field
+//	ctlL 38  a page's bar on a TV (barCtl)
 //
-// and, on a touch screen, ctlTouch 44: no finger target is less, though
+// and 8 more of each on a tablet (ctlH), its words a size larger.
+//
+// On a touch screen there is also ctlTouch 44: no finger target is less, though
 // a chip may show a smaller face of it (touchFace, ctlTouchFace 34).
 
 import (
@@ -40,6 +42,26 @@ const (
 	ctlSegPad = 3         // a segmented control's track around its segments
 	ctlSegGap = 2         // between two segments
 )
+
+// ctlH is the height h, one of the three, on this device: a tablet's fingers
+// take each ctlPadUp taller.
+func ctlH(h float32) float32 {
+	if onPad() { // and no more than two heights: a page's bar is a line of controls
+		return min(h, ctlM) + ctlPadUp
+	}
+	return h
+}
+
+// ctlPadUp is how much taller a tablet's controls are than the desktop's.
+const ctlPadUp = 8
+
+// ctlWordSize is the size of a control's word on this device.
+func ctlWordSize() float32 {
+	if onPad() {
+		return textRow
+	}
+	return ctlFont
+}
 
 // ctlPadX is the room either side of a control's word at height h.
 func ctlPadX(h float32) float32 {
@@ -78,8 +100,14 @@ const (
 // it is pressed (s.GroupPressed). Callers give it their own children; a
 // disabled one is dimmed by the toolkit (Disabled).
 func ctlFrame(b ui.Element, p *pal, k ctlKind, h float32) func() style.Color {
+	h = ctlH(h)
+	px := ctlPadX(h)
+	if flat(p) && k != ctlPrimary && k != ctlDangerArmed { // one room for all, which hangs takes
+		px = ctlPadX(ctlM) - 1 // and the edge's 1
+	}
 	b.Group().Style(style.Direction(style.Horizontal), style.Gap(ctlGap), style.Align(style.Center), style.Justify(style.Center),
-		style.Height(h), style.NoShrink(true), style.Padding(0, ctlPadX(h)), style.Radius(p.r(ctlR)))
+		style.Height(h), style.NoShrink(true), style.Padding(0, px), style.Radius(p.r(ctlR)))
+	touchPad(b, 0, h)
 	switch k {
 	case ctlPrimary:
 		if p.console {
@@ -103,13 +131,20 @@ func ctlFrame(b ui.Element, p *pal, k ctlKind, h float32) func() style.Color {
 		b.Style(style.Pressed(style.Background(p.hair)))
 		return fixedColor(p.ink2)
 	}
-	// ctlPlain and ctlDanger: a hairline frame on the card.
+	// ctlPlain and ctlDanger: a hairline frame on the card, or on a tablet
+	// no more than its word until it is pressed (ui_surface.go).
 	col := p.ink
 	if k == ctlDanger {
 		col = p.signal
 	}
-	b.Style(style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
-		style.Pressed(style.Background(p.hair2)))
+	press := p.hair2
+	if flat(p) {
+		press = p.ink.Alpha(pressWash)
+	}
+	b.Style(controlEdge(p), style.Pressed(style.Background(press)))
+	if k == ctlDanger && flat(p) {
+		b.Style(style.Pressed(style.Background(p.signal.Alpha(.14))))
+	}
 	return fixedColor(col)
 }
 
@@ -143,7 +178,11 @@ func unaskedFocusOn(goos string) bool { return !mobileOS(goos) }
 // the focus a TV's remote walks through (AccessDisabled): its click must
 // do nothing. It returns the word's color.
 func ctlOff(b ui.Element, p *pal) func() style.Color {
-	off := style.Of(style.Background(p.hair2), style.BorderWidth(1), style.BorderColor(p.hair2), style.Shadow(style.BoxShadow{}))
+	ground := p.hair2
+	if flat(p) {
+		ground = style.Transparent
+	}
+	off := style.Of(style.Background(ground), style.BorderWidth(1), style.BorderColor(ground), style.Shadow(style.BoxShadow{}))
 	b.AccessDisabled(true).Style(off, style.Hover(off), style.Pressed(off))
 	return fixedColor(p.mute)
 }
@@ -152,11 +191,12 @@ func ctlOff(b ui.Element, p *pal) func() style.Color {
 // "ドメインをコピー" on two lines reads as two buttons. Capitals and a
 // monospace are wider, so their Latin is a size smaller.
 func ctlWord[L string | func() string, C style.ColorValue](p *pal, label L, col C, weight int) ui.Element {
+	word := ctlWordSize()
 	size := func(s string) float32 {
 		if (p.caps || p.mono()) && latin(s) {
 			return textLabel
 		}
-		return ctlFont
+		return word
 	}
 	var e ui.Element
 	if get, ok := any(label).(func() string); ok {
@@ -221,16 +261,22 @@ func selectBtn[L string | func() string, V bool | func() bool](p *pal, label L, 
 // ctlField makes in, a text input, a field h tall: the card, a hairline
 // that darkens under the pointer and takes the accent with the focus.
 func ctlField(in ui.Element, p *pal, h float32) ui.Element {
-	in.Style(style.Height(h), style.Padding(0, ctlPadX(h)-2), style.Radius(p.r(ctlR)), style.Background(p.card),
-		style.BorderWidth(1), style.BorderColor(p.hair), style.FontSize(ctlFont)).FocusRing(false)
-	return fieldState(in, p)
+	h = ctlH(h)
+	px := ctlPadX(h) - 2
+	if flat(p) { // its text where a button's word would be, as both hang
+		px = ctlPadX(ctlM) - 2
+	}
+	in.Style(style.Height(h), style.Padding(0, px), style.Radius(p.r(ctlR)), controlEdge(p),
+		style.FontSize(ctlWordSize())).FocusRing(false)
+	return fieldState(touchPadField(in, h), p)
 }
 
 // ctlFieldBox is ctlField for a box that holds an input and more (a glyph,
 // a button): the box is the frame, its input bare.
 func ctlFieldBox(box ui.Element, p *pal, h float32) ui.Element {
+	h = ctlH(h)
 	box.Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Height(h), style.Padding(0, ctlPadX(h)-2),
-		style.Gap(ctlGap), style.Radius(p.r(ctlR)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair))
+		style.Gap(ctlGap), style.Radius(p.r(ctlR)), controlEdge(p))
 	return fieldState(box, p)
 }
 
@@ -238,6 +284,9 @@ func ctlFieldBox(box ui.Element, p *pal, h float32) ui.Element {
 // that darkens under the pointer, and the accent while what is typed into
 // it, f or an input inside it, has the focus.
 func fieldState(f ui.Element, p *pal) ui.Element {
+	if flat(p) {
+		return f.Style(style.FocusWithin(style.Background(focusFill(p))))
+	}
 	return f.Style(style.Hover(style.BorderColor(p.mute)),
 		style.FocusWithin(style.BorderColor(p.accentLine)))
 }
@@ -245,7 +294,7 @@ func fieldState(f ui.Element, p *pal) ui.Element {
 // ctlBareInput is an input inside a ctlFieldBox: no frame of its own.
 func ctlBareInput(in ui.Element) ui.Element {
 	return in.Style(style.Grow(1), style.MinWidth(0), style.Padding(0), style.Background(style.Transparent),
-		style.BorderWidth(0), style.FontSize(ctlFont)).FocusRing(false)
+		style.BorderWidth(0), style.FontSize(ctlWordSize())).FocusRing(false)
 }
 
 // segMost is how many options a segmented control takes, and segWord how
@@ -273,8 +322,13 @@ func segFits(labels []string) bool {
 // segTrack is a segmented control's track h tall: segments sit inside it,
 // ctlSegPad in, each segItem.
 func segTrack(e ui.Element, p *pal, h float32) ui.Element {
+	h = ctlH(h)
+	track := p.hair2
+	if flat(p) {
+		track = style.Transparent
+	}
 	return e.Style(style.Direction(style.Horizontal), style.Height(h), style.Padding(ctlSegPad), style.Gap(ctlSegGap),
-		style.Radius(p.r(radiusBox)), style.Background(p.hair2), style.NoShrink(true))
+		style.Radius(p.r(radiusBox)), style.Background(track), style.NoShrink(true))
 }
 
 // segItem makes s, a ButtonBase or a SegmentedBase's segment, one segment
@@ -285,6 +339,7 @@ func segTrack(e ui.Element, p *pal, h float32) ui.Element {
 // dimmed.
 func segItem[V bool | func() bool](s ui.Element, p *pal, on V) style.Attr {
 	s.Style(style.AlignSelf(style.Stretch), style.Padding(0, space3), style.Radius(p.r(radiusBox-ctlSegPad)), style.Justify(style.Center), style.Align(style.Center))
+	touchPad(s, 0, ctlH(ctlS)-2*ctlSegPad)
 	if !p.brackets() {
 		s.Style(style.When(on, chosenFill(p)))
 	}
@@ -294,6 +349,9 @@ func segItem[V bool | func() bool](s ui.Element, p *pal, on V) style.Attr {
 
 // chosenFill is the segment chosen, a flat block on its track.
 func chosenFill(p *pal) style.Attr {
+	if flat(p) {
+		return style.Background(focusFill(p))
+	}
 	if p.dark { // the card is all but the track's color there
 		return style.Background(p.paper.Mix(p.ink, .14))
 	}

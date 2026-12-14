@@ -10,6 +10,8 @@ import (
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"github.com/oboo/moho/internal/settings"
 )
 
 // logoWidth is the squiggle's stroke in logoPoints' units; the logo's box is
@@ -81,11 +83,11 @@ var logoPoints = []float64{
 }
 
 // logoTile is the app's icon inside the window: the theme color and the
-// logo's line, as the first run's art draws them.
+// logo's line.
 func logoTile(p *pal, size float32) ui.Element {
-	fill, line := setupColors(p)
+	fill, line := logoColors(p)
 	return ui.Box().Style(style.Width(size), style.Height(size), style.NoShrink(true), style.Radius(size*.225), style.Background(fill)).AccessHidden(true).
-		Draw(func(pt *ui.Painter, r ui.Rect) { setupDraw(pt, r, line, 1, -1, 0, nil) })
+		Draw(func(pt *ui.Painter, r ui.Rect) { logoDraw(pt, r, line) })
 }
 
 // strokeLogo paints the line through pts (logoPoints) into
@@ -139,4 +141,29 @@ func logoMark(col style.Color, h float32) ui.Element {
 		line.Cap(ui.RoundCap).Join(ui.RoundJoin)
 		pt.StrokePath(&line, logoWidth*s, col)
 	})
+}
+
+// logoColors are the icon's: the theme color as chosen, not the darker one
+// that reads as a line on paper, and whichever of near-black and white shows
+// on it. With no theme color, ink and paper.
+func logoColors(p *pal) (fill, line style.Color) {
+	if p.accentOf == "ink" || !settings.ValidAccent(p.accentOf) {
+		return p.ink, p.paper
+	}
+	fill, line = style.Hex(p.accentOf), style.Hex("#171615")
+	if white := style.Hex("#ffffff"); contrast(white, fill) > contrast(line, fill) {
+		line = white
+	}
+	return fill, line
+}
+
+// logoDraw paints the logo's line in r.
+func logoDraw(pt *ui.Painter, r ui.Rect, line style.Color) {
+	s, ox, oy := setupLogoAt(r)
+	var path ui.Path
+	path.MoveTo(ox+float32(logoPoints[0])*s, oy+float32(logoPoints[1])*s)
+	for i := 2; i+1 < len(logoPoints); i += 2 {
+		path.LineTo(ox+float32(logoPoints[i])*s, oy+float32(logoPoints[i+1])*s)
+	}
+	pt.StrokePath(&path, logoWidth*s, line)
 }

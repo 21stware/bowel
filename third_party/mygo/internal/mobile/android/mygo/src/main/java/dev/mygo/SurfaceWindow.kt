@@ -528,8 +528,12 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
          */
         private fun preferFastest(h: SurfaceHolder) {
             if (android.os.Build.VERSION.SDK_INT < 30) return
-            val modes = display?.supportedModes ?: return
-            val hz = modes.maxOfOrNull { it.refreshRate } ?: return
+            val d = display ?: return
+            // Of the size it shows now: a mode of another would change its resolution.
+            val now = d.mode
+            val best = d.supportedModes.filter { it.physicalWidth == now.physicalWidth && it.physicalHeight == now.physicalHeight }
+                .maxByOrNull { it.refreshRate } ?: return
+            val hz = best.refreshRate
             val s = h.surface
             runCatching {
                 if (android.os.Build.VERSION.SDK_INT >= 31) {
@@ -537,6 +541,18 @@ class SurfaceWindow(context: Context, id: Long) : HostWindow(context, id) {
                 } else {
                     s.setFrameRate(hz, android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
                 }
+            }
+            // ColorOS and OxygenOS hold an app they do not know at 60 Hz
+            // whatever its surface asks for, unless its window names a mode.
+            // Not on a TV, whose screen can go black as its mode changes.
+            val tv = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_TYPE_MASK ==
+                android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+            val w = HostImpl.activity?.window
+            if (tv || w == null) return
+            val at = w.attributes
+            if (at.preferredDisplayModeId != best.modeId) {
+                at.preferredDisplayModeId = best.modeId
+                w.attributes = at
             }
         }
 

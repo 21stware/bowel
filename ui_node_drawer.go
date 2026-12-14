@@ -346,7 +346,10 @@ func (u *UI) nodeDrawer(p *pal) {
 		h := func() float32 { return min(720, round(size.Get().Height*.8)) }
 		rise := ui.Untrack(h)
 		panel.Key("node-drawer").Label(u.drawerTitle).Style(
-			s.Width(func() float32 { return min(760, size.Get().Width-32) }), s.Height(h), s.MarginBottom(func() float32 { return -d.drag.Get() }),
+			s.Width(func() float32 { return min(760, size.Get().Width-32) }), s.Height(h),
+			// It stands on the screen's bottom edge: what is in it keeps
+			// clear of the system's bar there.
+			s.Padding(func() s.Edges { return s.Edges{Bottom: c.SafeArea().Get().Bottom} }), s.MarginBottom(func() float32 { return -d.drag.Get() }),
 			s.Background(p.sheet), s.Radius(p.r(radiusLarge), p.r(radiusLarge), 0, 0), s.Overflow(s.Clip), s.NoShrink(true),
 			s.Shadow(shadowDialog),
 			ui.Animate(&ui.Transition{Animation: drawerRise, Pose: true}), s.Enter(s.Y(rise)), s.Exit(s.Y(rise)))
@@ -521,9 +524,13 @@ func (u *UI) drawerPolicies(p *pal, rid string) {
 				}
 				on := func() bool { return u.drawerType(rid) == key }
 				off := func() bool { return locked() && (key == "follow" || key == "direct") && !on() }
+				rest := s.Of(s.BorderWidth(1), s.BorderColor(p.hair), s.Hover(s.Background(p.hover)))
+				picked := s.Of(s.BorderColor(p.ink), s.Background(p.card), s.Hover(s.Background(p.card)))
+				if flat(p) {
+					rest, picked = controlEdge(p), s.Background(focusFill(p))
+				}
 				b := ui.ButtonBase().Key("type-"+key).Role(ui.RoleRadio).Checked(on).Label(label).Disabled(off).Style(s.Direction(s.Vertical), s.Align(s.Start), s.Gap(2), s.Padding(9, 11), s.Radius(p.r(radiusCard)), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0),
-					s.BorderWidth(1), s.BorderColor(p.hair), s.Hover(s.Background(p.hover)),
-					s.When(on, s.BorderColor(p.ink), s.Background(p.card), s.Hover(s.Background(p.card)))).
+					rest, s.When(on, picked)).
 					Tooltip(func() string {
 						if off() {
 							return i18n.T("已锁定出口，先关掉出口锁定", "The exit is locked; turn the lock off first")
@@ -603,15 +610,22 @@ func (u *UI) drawerBar(p *pal, rid string, rows *ui.Memo[[]drawRow]) {
 	toggle := func(key, name, tip string, sig *ui.Signal[bool]) {
 		b := ui.ButtonBase().Key("f-" + key).Label(name).Role(ui.RoleToggleButton).Checked(sig.Get).Tooltip(tip).OnClick(func() { sig.Set(!sig.Peek()) })
 		col := ctlFrame(b, p, ctlPlain, ctlS)
-		b.Style(s.When(sig.Get, s.BorderColor(p.ink), s.Background(p.card))).Children(func() { ctlWord(p, name, col, 500) })
+		on := s.Of(s.BorderColor(p.ink), s.Background(p.card))
+		if flat(p) {
+			on = s.Background(focusFill(p))
+		}
+		b.Style(s.When(sig.Get, on)).Children(func() { ctlWord(p, name, col, 500) })
 	}
-	ui.Row().Key("drawer-bar").Style(s.Gap(6), s.Padding(0, paneX, 10, paneX), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		box := ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(120), s.Height(ctlM), s.Gap(6), s.Padding(0, 10), s.Align(s.Center), s.Radius(p.r(ctlR)), s.Background(p.card), s.BorderWidth(1), s.BorderColor(p.hair))
+	hangs(ui.Row(), p, true, true).Key("drawer-bar").Style(s.Gap(6), s.Padding(0, paneX, 10, paneX), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		box := ui.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(120), s.Height(ctlH(ctlM)), s.Gap(6), s.Padding(0, 10), s.Align(s.Center), s.Radius(p.r(ctlR)), controlEdge(p))
 		fieldState(box, p).Children(func() {
 			searchGlyph(p.faint)
-			ui.TextInputBase(d.q).Placeholder(i18n.T("搜索节点", "Search nodes")).Key("drawer-q").Label(i18n.T("搜索节点", "Search nodes")).
+			q := ui.TextInputBase(d.q).Placeholder(i18n.T("搜索节点", "Search nodes")).Key("drawer-q").Label(i18n.T("搜索节点", "Search nodes")).
 				OnKey(func(e ui.KeyEvent) bool { return u.drawerKey(rid, e, rows.Peek()) }).
-				Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.FontSize(ctlFont), s.TextColor(p.ink)).FocusRing(false).AutoFocus()
+				Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.FontSize(ctlWordSize()), s.TextColor(p.ink)).FocusRing(false)
+			if focusUnasked() {
+				q.AutoFocus()
+			}
 			ui.Show(func() bool { return d.q.Get() != "" }, func() {
 				ui.ButtonBase().Key("q-clear").Style(s.Padding(0, 4)).Label(i18n.T("清除搜索", "Clear the search")).OnClick(func() { d.q.Set("") }).Children(func() {
 					ui.Text("×").Style(s.FontSize(textBody), s.TextColor(p.mute))
@@ -900,7 +914,7 @@ func (u *UI) drawerNode(p *pal, rid string, r drawRow) {
 		more = placeName(n) + " · " + more
 	}
 	hi := func() bool { return d.hi.Get() == r.i }
-	b := ui.ButtonBase().Key(n.Name).Label(n.Display).Style(s.Direction(s.Horizontal), s.Gap(nodeGap), s.Padding(8, paneX), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0))
+	b := ui.ButtonBase().Key(n.Name).Label(n.Display).Style(s.Direction(s.Horizontal), s.Gap(nodeGap), s.Padding(8, paneX), s.Align(s.Center), s.BorderColor(p.hair2), ruleB(p))
 	tableRowFill(b, p, r.on)
 	b.Style(s.When(hi, s.Background(p.hover))).Tooltip(fmt.Sprintf(i18n.T("订阅里的名称：%s", "Named in the subscription: %s"), display(n.Name))).OnClick(func() { u.pickDrawn(rid, n.Name) })
 	num := func(text string, col s.Color) {
@@ -989,7 +1003,7 @@ func (u *UI) drawerFoot(p *pal, rid string, imported bool) {
 		}
 		return i18n.T("点击节点可固定使用，不再自动切换", "Press a node to stay on it, with no switching by itself")
 	}
-	ui.Row().Key("drawer-foot").Style(s.Gap(12), s.Padding(11, paneX, 14, paneX), s.Align(s.Center), s.NoShrink(true), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.hair)).Children(func() {
+	ui.Row().Key("drawer-foot").Style(s.Gap(12), s.Padding(11, paneX, 14, paneX), s.Align(s.Center), s.NoShrink(true), ruleT(p), s.BorderColor(p.hair)).Children(func() {
 		ui.Text(say).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Tooltip(say)
 		ui.DynamicOn(func() string {
 			switch t := u.drawerType(rid); {
@@ -1018,7 +1032,7 @@ func (u *UI) drawerStep(p *pal, rid, sub string) {
 	back := func() { d.sub.Set("") }
 	in := motion
 	in.Duration = 260 * time.Millisecond
-	ui.Column().Key("step-"+sub).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(p.hair),
+	ui.Column().Key("step-"+sub).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), ruleT(p), s.BorderColor(p.hair),
 		ui.Animate(&ui.Transition{Animation: in, Opacity: true, Pose: true}), s.Enter(s.Opacity(0), s.X(24))).Children(func() {
 		ui.Row().Style(s.Padding(10, paneX, 0, paneX), s.NoShrink(true)).Children(func() {
 			link(p, i18n.T("‹ 返回", "‹ Back"), back)

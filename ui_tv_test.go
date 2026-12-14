@@ -19,11 +19,11 @@ func asTV(t *testing.T) {
 // tvLoopback makes this a TV, listening on loopback, for the tests of its
 // parts.
 func tvLoopback(t *testing.T) {
-	onTV = true
+	onTV, tvOwn = true, true
 	lan, sections := tvLAN, settingsSections
 	tvLAN = func() string { return "127.0.0.1" }
 	t.Cleanup(func() {
-		onTV, tvLAN, settingsSections = false, lan, sections
+		onTV, tvOwn, tvLAN, settingsSections = false, false, lan, sections
 	})
 }
 

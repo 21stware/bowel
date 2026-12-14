@@ -45,12 +45,12 @@ func TestPhoneSetupFlow(t *testing.T) {
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	shot(t, tt, "phone-setup-ready")
-	for _, s := range []string{"个节点已就绪", "暂不接管，先进入主界面"} {
+	for _, s := range []string{"个节点已就绪", "暂不开启，先进入主界面"} {
 		if !tt.HasText(s) {
 			t.Errorf("second step lacks %q: %q", s, tt.Texts())
 		}
 	}
-	onScreen(t, tt, "暂不接管，先进入主界面")
+	onScreen(t, tt, "暂不开启，先进入主界面")
 	u.editSnap(func(s *Snapshot) { s.Takeover.On = true })
 	tt.Frame()
 	tt.Advance(2 * time.Second)

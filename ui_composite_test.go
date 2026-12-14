@@ -50,7 +50,7 @@ func compositeParts(t *testing.T, w, h float32, more func(u *UI)) (*UI, *ui.Test
 		more(u)
 	}
 	return u, provPartsOf(u, w, h, func(u *UI, p *pal) {
-		u.provChainBtn(p)
+		u.provChainBtn(p, barCtl(palette()))
 		u.provChainDialog(p)
 	})
 }

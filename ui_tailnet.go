@@ -105,47 +105,49 @@ func (u *UI) tailnetSection(p *pal, _ settings.Settings) {
 	coreUp := func() bool { return u.snap.Get().Core.State == "running" }
 	sectionNote(p, i18n.T("不装官方 App 也能访问 tailnet：100.x 地址和 *.ts.net 名字在所有模式下都走 Bowel 内置的 Tailscale 节点，其余流量照旧。Android 同时只能有一个 VPN，开启前请关掉官方 Tailscale App。",
 		"Reach your tailnet without the Tailscale app: 100.x addresses and *.ts.net names go by Bowel's built-in Tailscale node in every mode, and the rest as before. Android allows one VPN at a time, so turn the Tailscale app off first."))
-	u.optSwitch(p, "tn-on", i18n.T("内置 Tailscale", "Built-in Tailscale"), func() string { return tailnetStateWord(u.tailnetNow(t()), coreUp()) },
-		func() bool { return t().On }, func(s *settings.Settings, on bool) { s.Tailnet.On = on })
-	optShow(func() bool { return t().On }, func() {
-		optRow(p, i18n.T("设备名", "Device name"), i18n.T("留空用 bowel-android。已登录时改名会同步到 tailnet。", "Empty is bowel-android. Renaming while logged in renames it on the tailnet."), func() {
-			u.optText(p, "tn-host", i18n.T("设备名", "Device name"), func() string { return t().Hostname }, 170, func(v string) {
-				v = strings.TrimSpace(v)
-				u.setOpt(func(s *settings.Settings) { s.Tailnet.Hostname = v })
-			}, fieldOpts{placeholder: tailnetHostname})
-		})
-		optWide(p, i18n.T("控制服务器", "Control server"), i18n.T("留空用 Tailscale 官方的服务器。改了会退出登录，之后要在新的服务器上重新登录。", "Empty is Tailscale's own server. Changing it logs out: you then log in anew on the new server."), func() {
-			u.optText(p, "tn-control", i18n.T("控制服务器", "Control server"), func() string { return t().ControlURL }, 0, u.tailnetSetControl, fieldOpts{placeholder: "https://headscale.example.com"})
-		})
-		optShow(func() bool { return t().ControlURL != "" }, func() {
-			optWide(p, i18n.T("MagicDNS 域名", "MagicDNS domain"), i18n.T("Headscale 配置里的 base_domain。这个域名下的名字在所有模式下都走内置节点；不填的话只能用 100.x 地址访问。", "Headscale's base_domain. Names under it go by the built-in node in every mode; without it, only 100.x addresses reach the tailnet."), func() {
-				u.optText(p, "tn-domain", i18n.T("MagicDNS 域名", "MagicDNS domain"), func() string { return t().Domain }, 0, func(v string) {
+	optGroup(p, "", func() {
+		u.optSwitch(p, "tn-on", i18n.T("内置 Tailscale", "Built-in Tailscale"), func() string { return tailnetStateWord(u.tailnetNow(t()), coreUp()) },
+			func() bool { return t().On }, func(s *settings.Settings, on bool) { s.Tailnet.On = on })
+		optShow(func() bool { return t().On }, func() {
+			optRow(p, i18n.T("设备名", "Device name"), i18n.T("留空用 bowel-android。已登录时改名会同步到 tailnet。", "Empty is bowel-android. Renaming while logged in renames it on the tailnet."), func() {
+				u.optText(p, "tn-host", i18n.T("设备名", "Device name"), func() string { return t().Hostname }, 170, func(v string) {
 					v = strings.TrimSpace(v)
-					u.setOpt(func(s *settings.Settings) { s.Tailnet.Domain = v })
-				}, fieldOpts{placeholder: "tail.example.com"})
+					u.setOpt(func(s *settings.Settings) { s.Tailnet.Hostname = v })
+				}, fieldOpts{placeholder: tailnetHostname})
 			})
-		})
-		keyHint := func() string {
-			if t().ControlURL != "" {
-				return "hskey-auth-…"
+			optWide(p, i18n.T("控制服务器", "Control server"), i18n.T("留空用 Tailscale 官方的服务器。改了会退出登录，之后要在新的服务器上重新登录。", "Empty is Tailscale's own server. Changing it logs out: you then log in anew on the new server."), func() {
+				u.optText(p, "tn-control", i18n.T("控制服务器", "Control server"), func() string { return t().ControlURL }, 0, u.tailnetSetControl, fieldOpts{placeholder: "https://headscale.example.com"})
+			})
+			optShow(func() bool { return t().ControlURL != "" }, func() {
+				optWide(p, i18n.T("MagicDNS 域名", "MagicDNS domain"), i18n.T("Headscale 配置里的 base_domain。这个域名下的名字在所有模式下都走内置节点；不填的话只能用 100.x 地址访问。", "Headscale's base_domain. Names under it go by the built-in node in every mode; without it, only 100.x addresses reach the tailnet."), func() {
+					u.optText(p, "tn-domain", i18n.T("MagicDNS 域名", "MagicDNS domain"), func() string { return t().Domain }, 0, func(v string) {
+						v = strings.TrimSpace(v)
+						u.setOpt(func(s *settings.Settings) { s.Tailnet.Domain = v })
+					}, fieldOpts{placeholder: "tail.example.com"})
+				})
+			})
+			keyHint := func() string {
+				if t().ControlURL != "" {
+					return "hskey-auth-…"
+				}
+				return "tskey-auth-…"
 			}
-			return "tskey-auth-…"
-		}
-		optWide(p, "Auth key", i18n.T("可选：不用浏览器登录。只在第一次登录时用；之后登录状态保存在 Bowel 里。建议用一次性的 key。", "Optional: log in without a browser. Used only for the first login; after that Bowel keeps the login. A one-off key is best."), func() {
-			u.optText(p, "tn-key", "Auth key", func() string { return t().AuthKey }, 0, func(v string) {
-				v = strings.TrimSpace(v)
-				u.setOpt(func(s *settings.Settings) { s.Tailnet.AuthKey = v })
-			}, fieldOpts{hint: keyHint, password: true})
+			optWide(p, "Auth key", i18n.T("可选：不用浏览器登录。只在第一次登录时用；之后登录状态保存在 Bowel 里。建议用一次性的 key。", "Optional: log in without a browser. Used only for the first login; after that Bowel keeps the login. A one-off key is best."), func() {
+				u.optText(p, "tn-key", "Auth key", func() string { return t().AuthKey }, 0, func(v string) {
+					v = strings.TrimSpace(v)
+					u.setOpt(func(s *settings.Settings) { s.Tailnet.AuthKey = v })
+				}, fieldOpts{hint: keyHint, password: true})
+			})
+			if !searching() {
+				u.tailnetLoginBlock(p)
+			}
+			u.optSwitch(p, "tn-auto", i18n.T("自动登录", "Log in automatically"), i18n.T("开 VPN 时自动连上 tailnet，不用每次点登录", "Brings the tailnet up with the VPN, so Log in is not needed each time"), func() bool { return t().AutoLogins() }, func(s *settings.Settings, on bool) {
+				s.Tailnet.AutoLogin = &on
+			})
+			if !searching() {
+				u.tailnetLogBlock(p)
+			}
 		})
-		if !searching() {
-			u.tailnetLoginBlock(p)
-		}
-		u.optSwitch(p, "tn-auto", i18n.T("自动登录", "Log in automatically"), i18n.T("开 VPN 时自动连上 tailnet，不用每次点登录", "Brings the tailnet up with the VPN, so Log in is not needed each time"), func() bool { return t().AutoLogins() }, func(s *settings.Settings, on bool) {
-			s.Tailnet.AutoLogin = &on
-		})
-		if !searching() {
-			u.tailnetLogBlock(p)
-		}
 	})
 }
 
@@ -168,7 +170,7 @@ func (u *UI) tailnetLoginBlock(p *pal) {
 		return at{u.tailnetNow(t), t.ControlURL != "", u.snap.Get().Core.State == "running", tn.busy.Get()}
 	}
 	tailnetHead(p, i18n.T("登录", "Login"))
-	ui.Column().Key("tn-login").Style(style.Gap(8), style.Padding(0, 0, 10, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Column().Key("tn-login").Style(style.Gap(8), style.Padding(0, 0, 10, 0), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
 		ui.DynamicOn(now, func(k at) {
 			st := k.st
 			ui.Text(tailnetStateWord(st, k.up)).Style(style.FontSize(textRow), style.FontWeight(600), style.TextColor(p.ink))

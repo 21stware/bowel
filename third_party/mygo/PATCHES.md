@@ -21,7 +21,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | internal/gpu/{cull,gpu,replay}.go (+cutout_test.go) | Bowel 新增 | 半透明填充被后面的不透明卡片挡住的部分不画（`cutOut`），首页格子后的整屏底色只剩缝隙 | 同上 |
 | ui/{paint,group}.go | Bowel 新增 | 恢复 `scene.FoldTranslations` 的调用：beta 版重写 ui 后没有代码再调它，平移中的内容全走通用着色器。透明度高于 511/512 按不透明画，不建图层 | 上游回退，待提上游 |
 | ui/{rasterscale,morph}.go, ui/rasterscale_android.go, internal/mobile/android/mygo/src/main/java/dev/mygo/Text.kt | Bowel 新增 | Android 上缩放中的文字每个倍频只栅格化两档字号；画字形时位图只清、只拷字形大小那一块，像素缓冲复用。展开卡片时一个字形从约 1 ms 降到约 0.55 ms，个数也少约四成 | 同上 |
-| ui/{spatial_region,spatial_plate}.go (+spatial_region_test.go), ui/{spatial,input,paint,focusring,tooltip,touch,node,theme,sidebar,engine}.go, docs/ui/input.md | Bowel 新增 | 遥控器分层导航：`FocusRegion`/`FocusHome`/`FocusStart`/`EnterFocusRegion`，长按 OK 拿起并移动 `OnFocusMove`，反色焦点 `Theme.Spatial`、`FocusAsIs`。区域里方向键经过单选项不改选择；没有可停留的内容时方向键直接滚动；返回还有一层可退时告诉 Android 不要离开应用 | 未提上游 |
+| ui/{spatial_region,spatial_plate}.go (+spatial_region_test.go), ui/{spatial,input,paint,focusring,tooltip,touch,node,theme,sidebar,engine}.go, docs/ui/input.md | Bowel 新增 | 遥控器分层导航：`FocusRegion`/`FocusHome`/`FocusStart`/`EnterFocusRegion`，长按 OK 拿起并移动 `OnFocusMove`，反色焦点 `Theme.Spatial`（焦点所在区域的底色可带圆角和内缩：`LiftRadius`、`LiftInset`）、`FocusAsIs`。区域里方向键经过单选项不改选择；没有可停留的内容时方向键直接滚动；返回还有一层可退时告诉 Android 不要离开应用 | 未提上游 |
 | ui/path.go (+path_trim_test.go) | Bowel 新增 | `Path.Trim` 不再因浮点取整把一条线断成许多段，边缘不再变粗 | 待提上游 |
 | ui/virtual.go, ui/engine.go, ui/input.go (+list_handback_test.go) | Bowel 新增 | 列表里内容变了的行重建时，把焦点交还给新行里同一位置的元素，按键先于下一帧到达也算数 | 未提上游 |
 | internal/mobile/android/mygo/src/main/java/dev/mygo/SurfaceWindow.kt | 已删 | 电视遥控器 OK 键和首次方向键处理 | #2989，beta.11 已收，删除补丁 |
@@ -58,6 +58,8 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | ui/{router,router_slide,router_swipe,touch}.go (+router_transition_test.go, touch_test.go) | Bowel 新增 | 页面切换的层级：前面一页站在一张通到屏幕上下边缘的底板上（带阴影和一条细边），下面一页压暗并少移动；0.x 有压暗，1.0 丢了，而且只在安全区里滑。iOS 可以从页面任意位置右滑返回，松手后按手指的速度接着走，曲线也换成接近 UIKit 的 | beta.11 未包含，待提上游 |
 | ui/{touch,touch_cupertino,touch_spline}.go (+touch_cupertino_test.go, touch_cancel_test.go, testdata/uiscrollview) | Bowel 新增 | iOS 滚动按 UIScrollView 的实测来：起步距离、抛出速度、连续轻扫加速、停止和回弹，测试逐帧对照系统录制。另修一处 Bowel 发现的问题：手指落下不再算鼠标悬停，以前碰到的行会立刻变亮并一直亮到滚动结束 | beta.11 未包含，待提上游 |
 | ui/{hooks,node,touch}.go, docs/ui/input.md (+touch_pan_test.go) | Bowel 新增 | `Element.OnPan`：手指或惯性滑动滚动容器之前，外层先拿走一部分距离，剩下的再给容器。路由组的标题靠它先收起，收完列表接着手指走 | beta.12 未包含，待提上游 |
+| internal/mobile/android/mygo/src/main/java/dev/mygo/SurfaceWindow.kt | Bowel 新增 | 安卓窗口同时指名当前分辨率下最快的显示模式。ColorOS、OxygenOS 不理会 surface 的刷新率请求，不认识的应用一直停在 60 Hz（OPPO Pad Mini 实测）。电视除外，切模式可能黑屏 | beta.11 未包含，待提上游 |
+| internal/raster/clipmask.go、raster.go | Bowel 新增 | 只沿坐标轴缩放和平移的圆角裁剪，遮罩内部整段填充，只有边缘逐像素计算，像素与原来一致。安卓滚到头的拉伸回弹每帧都让每张圆角卡片重算遮罩，OPPO Pad Mini 上设置的皮肤一屏由 52 帧升到 110 帧左右 |
 
 ## 还没搬过来的补丁
 

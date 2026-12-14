@@ -65,7 +65,7 @@ func (u *UI) routesPhoneList(p *pal) {
 	}
 	ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 		ui.ScrollView().Key("phone-routes").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space4, 0)).Children(func() {
-			ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.routesTop(p) })
+			ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.routesTop(p, false) })
 			ui.Text(func() string {
 				switch {
 				case imported():

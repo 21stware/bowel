@@ -148,17 +148,15 @@ func (u *UI) routesPage(p *pal) {
 			}
 		})
 	})
-	page := ui.Column().Key("routes-page").Style(style.Grow(1), style.Width(style.Fill), style.Height(style.Fill),
-		style.BorderWidth(1, 0, 0, 0), style.BorderColor(p.hair))
+	page := pageFrame(ui.Column().Key("routes-page"), p)
 	size := page.Size()
 	page.Children(func() {
 		u.rulesPaused(p)
 		// The page's bar, as 提供商's: what to look up, then what to add.
 		ui.Show(func() bool { return !u.imported() }, func() {
-			ui.Row().Key("routes-bar").Style(style.NoShrink(true), style.Gap(space3), style.Padding(space3, paneX), style.Align(style.Center),
-				style.Background(p.paper), style.BorderWidth(0, 0, 1, 0), style.BorderColor(p.hair)).Children(func() {
+			pageBar(p, "routes-bar", func() {
 				u.testerBar(p, true)
-				button(p, i18n.T("＋ 新建路由组", "＋ New group"), ctlPlain, ctlM).Key("new-group").Style(style.NoShrink(true)).OnClick(u.newGroupHere)
+				onGround(button(p, i18n.T("＋ 新建路由组", "＋ New group"), ctlPlain, barCtl(p)), p).Key("new-group").Style(style.NoShrink(true)).OnClick(u.newGroupHere)
 			})
 		})
 		w := func() float32 {
@@ -187,7 +185,7 @@ func (u *UI) rulesPaused(p *pal) {
 			return
 		}
 		ui.Row().Key("rules-paused").Style(style.NoShrink(true), style.Gap(12), style.Padding(8, paneX), style.Align(style.Center),
-			style.Background(p.warn.Alpha(.1)), style.BorderWidth(0, 0, 1, 0), style.BorderColor(p.hair)).Children(func() {
+			style.Background(p.warn.Alpha(.1)), ruleB(p), style.BorderColor(p.hair)).Children(func() {
 			ui.Text(say).Style(style.FontSize(textMeta), style.TextColor(p.ink), style.MaxLines(2), style.Grow(1), style.Basis(0), style.MinWidth(0))
 			btn(p, i18n.T("切换到规则模式", "Switch to rule mode")).Key("to-rule").Style(style.NoShrink(true)).OnClick(func() { u.setMode("rule") })
 		})
@@ -197,7 +195,7 @@ func (u *UI) rulesPaused(p *pal) {
 // seeInControl ends the open group's detail: the drawer its node is
 // changed in, as on 总控, and 总控, showing only it.
 func (u *UI) seeInControl(p *pal, rid string) {
-	ui.Row().Key("detail-foot").Style(style.NoShrink(true), style.Padding(9, paneX), style.Gap(18), style.Justify(style.End), style.BorderWidth(1, 0, 0, 0), style.BorderColor(p.hair)).Children(func() {
+	ui.Row().Key("detail-foot").Style(style.NoShrink(true), style.Padding(9, paneX), style.Gap(18), style.Justify(style.End), ruleT(p), style.BorderColor(p.hair)).Children(func() {
 		ui.Show(func() bool { return u.flowPicks("rule", rid) }, func() {
 			link(p, i18n.T("更换节点", "Change node"), func() { u.openDrawer(rid) })
 		})
@@ -248,106 +246,93 @@ func (u *UI) routesPane(p *pal, w float32, inPage bool) {
 		}
 		return u.slideIn(e, from)
 	}
-	ui.Row().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
+	strip := inPage && ui.Untrack(sideStrip)
+	pagePanes(strip).Children(func() {
 		var xl ui.Element
-		if inPage {
+		if strip {
+			u.routesStrip(p, sel.Get)
+		} else if inPage {
 			xl = sideList(ui.Column().Key("xlist"), p).Role(ui.RoleGroup).Label(i18n.T("路由组", "Route groups"))
 		} else {
 			// The list is the cell's own paper: a press on it where nothing
 			// answers, its head or the space under the groups, puts the cell
 			// back, as a press on the hero's head does.
 			xl = ui.ButtonBase().Key("xlist").Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Width(lw.Get), style.NoShrink(true), style.Background(p.paper),
-				style.BorderWidth(0, 1, 0, 0), style.BorderColor(p.hair2), style.Cursor(style.CursorDefault)).
+				ruleR(p), style.BorderColor(p.hair2), style.Cursor(style.CursorDefault)).
 				Role(ui.RoleGroup).Label(i18n.T("路由组", "Route groups")).OnClick(u.closeCell)
 		}
-		remoteRegion(xl, ui.FocusRegion{Direct: true, Flow: true})
-		xl.Children(func() {
-			// The title and, at its end, ＋ 新建路由组. Under a config's
-			// routing there are no groups to make, and the order is its own.
-			// Laid out at the column's width all the way: while the list
-			// narrows, only its edge moves, and nothing in it reflows. The
-			// title keeps its line, so the English beside it is short enough
-			// for the column: beside ＋ New route group the title wrapped.
-			ui.Row().Style(style.Gap(8), style.Height(sideHeadH), style.Width(routeListW), style.Padding(0, space3, 0, paneX), style.Align(style.Center)).Children(func() {
-				if inPage {
-					kicker(p, i18n.T("路由组", "Route groups")).Style(style.NoWrap(true), style.NoShrink(true))
-				} else {
-					cellKicker(p, "routes", i18n.T("路由组", "Route groups")).Style(style.NoWrap(true), style.NoShrink(true))
+		if !strip {
+			remoteRegion(xl, ui.FocusRegion{Direct: true, Flow: true})
+			xl.Children(func() {
+				// The title and, at its end, ＋ 新建路由组. Under a config's
+				// routing there are no groups to make, and the order is its own.
+				// Laid out at the column's width all the way: while the list
+				// narrows, only its edge moves, and nothing in it reflows. The
+				// title keeps its line, so the English beside it is short enough
+				// for the column: beside ＋ New route group the title wrapped.
+				head := pageSideHead(p, func() {
+					if inPage {
+						kicker(p, i18n.T("路由组", "Route groups")).Style(style.NoWrap(true), style.NoShrink(true))
+					} else {
+						cellKicker(p, "routes", i18n.T("路由组", "Route groups")).Style(style.NoWrap(true), style.NoShrink(true))
+					}
+					ui.DynamicOn(u.imported, func(imported bool) {
+						if !imported { // how the order works, on the ⓘ
+							slide(infoTip(p, "order-info", i18n.T("从上到下匹配：第一个有规则能认出这个连接的路由组决定它走哪里，规则写得多具体都不改变这个顺序。拖动可以调整顺序。", "Tried from the top down: the first group with a rule that knows a connection decides where it goes, however specific a rule below is. Drag to reorder.")).Style(style.Margin(0, 0, 0, -2)), fromLeft)
+						}
+						ui.Spacer()
+						switch {
+						case !imported && inPage:
+							// ＋ 新建路由组 is in the page's bar.
+						case !imported:
+							slide(quietBtn(p, i18n.T("＋ 新建路由组", "＋ New")).Key("new-group").Style(style.NoShrink(true)).OnClick(u.newGroupHere), fromRight)
+						default:
+							slide(ui.Text(i18n.T("从上往下匹配", "Tried top down")).Style(style.FontSize(textLabel), style.TextColor(p.faint), style.NoWrap(true), style.Margin(0, 8, 0, 0)), fromRight)
+						}
+					})
+				})
+				if !inPage {
+					head.Style(style.Width(routeListW))
 				}
-				ui.DynamicOn(u.imported, func(imported bool) {
-					if !imported { // how the order works, on the ⓘ
-						slide(infoTip(p, "order-info", i18n.T("从上到下匹配：第一个有规则能认出这个连接的路由组决定它走哪里，规则写得多具体都不改变这个顺序。拖动可以调整顺序。", "Tried from the top down: the first group with a rule that knows a connection decides where it goes, however specific a rule below is. Drag to reorder.")).Style(style.Margin(0, 0, 0, -2)), fromLeft)
-					}
-					ui.Spacer()
-					switch {
-					case !imported && inPage:
-						// ＋ 新建路由组 is in the page's bar.
-					case !imported:
-						slide(quietBtn(p, i18n.T("＋ 新建路由组", "＋ New")).Key("new-group").Style(style.NoShrink(true)).OnClick(u.newGroupHere), fromRight)
-					default:
-						slide(ui.Text(i18n.T("从上往下匹配", "Tried top down")).Style(style.FontSize(textLabel), style.TextColor(p.faint), style.NoWrap(true), style.Margin(0, 8, 0, 0)), fromRight)
-					}
-				})
-			})
-			scrollShares(ui.ScrollView().Key("nrows").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Width(routeListW-1)), func() {
-				ui.For(u.listedIDs, func(id string) string { return id }, func(rid string) { u.narrowRow(p, rid, sel.Get, inPage) })
-				ui.Show(func() bool { _, _, has := u.matchOrder(); return has }, func() {
-					u.restLine(p, inPage)
-					u.narrowRow(p, routes.Default, sel.Get, inPage)
-				})
-				// Deleted built-in route groups (AI 服务, 流媒体, 开发) can be
-				// brought back from here; nothing shows while all are present.
-				ui.DynamicOn(func() string {
-					if u.imported() {
-						return ""
-					}
-					return strings.Join(u.shownSettings().Routing.Restorable(), "\x00")
-				}, func(key string) {
-					if key == "" {
-						return
-					}
-					ids := strings.Split(key, "\x00")
-					ui.Row().Key("restore-row").Style(style.Padding(space3, space4, space3, paneX), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-						b := btnChevron(p, i18n.T("恢复内置分组", "Restore built-in"), false).Key("restore-groups").Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
-						b.Menu(func(m *ui.Menu) {
-							for _, id := range ids {
-								gid := id
-								name := gid
-								for _, t := range routes.Template() {
-									if t.ID == gid {
-										name = routes.Title(t)
-										break
-									}
-								}
-								m.Item(fmt.Sprintf(i18n.T("恢复「%s」", "Restore “%s”"), name)).OnClick(func() {
-									u.changeRouting(func(s *settings.Settings) { s.Routing.RestoreGroup(s.Rules, gid) }, nil)
-									u.openGroup(gid)
-								})
+				rows := ui.ScrollView().Key("nrows").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Width(routeListW-1))
+				if inPage && flat(p) {
+					listCard(rows, p).Style(style.Width(routeListW))
+				}
+				scrollShares(rows, func() {
+					ui.For(u.listedIDs, func(id string) string { return id }, func(rid string) { u.narrowRow(p, rid, sel.Get, inPage) })
+					ui.Show(func() bool { _, _, has := u.matchOrder(); return has }, func() {
+						u.restLine(p, inPage)
+						u.narrowRow(p, routes.Default, sel.Get, inPage)
+					})
+					// Deleted built-in route groups (AI 服务, 流媒体, 开发) can be
+					// brought back from here; nothing shows while all are present.
+					u.restoreGroups(p, func(b ui.Element) {
+						b.Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
+					}, func(btn func()) {
+						ui.Row().Key("restore-row").Style(style.Padding(space3, space4, space3, paneX), style.BorderColor(p.hair), ruleT(p)).Children(btn)
+					})
+					// The imported config's groups that only other groups use,
+					// made anew as they or the one open change.
+					inner := func() string { return fmt.Sprintf("%s\x00%+v", sel.Get(), u.innerGroups()) }
+					ui.DynamicOn(inner, func(string) {
+						groups := ui.Untrack(u.innerGroups)
+						if len(groups) == 0 {
+							return
+						}
+						open := sel.Peek()
+						slide(ui.Text(i18n.T("只被其他组使用的组", "Groups only other groups use")).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Padding(space3, space4, space1, paneX), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)), fromLeft)
+						slide(ui.Column().Style(style.Gap(2), style.Padding(0, 8, 8, 8)), fromLeft).Children(func() {
+							for _, g := range groups {
+								u.importedItem(p, g, "g:"+g.Name == open)
 							}
 						})
 					})
 				})
-				// The imported config's groups that only other groups use,
-				// made anew as they or the one open change.
-				inner := func() string { return fmt.Sprintf("%s\x00%+v", sel.Get(), u.innerGroups()) }
-				ui.DynamicOn(inner, func(string) {
-					groups := ui.Untrack(u.innerGroups)
-					if len(groups) == 0 {
-						return
-					}
-					open := sel.Peek()
-					slide(ui.Text(i18n.T("只被其他组使用的组", "Groups only other groups use")).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Padding(space3, space4, space1, paneX), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)), fromLeft)
-					slide(ui.Column().Style(style.Gap(2), style.Padding(0, 8, 8, 8)), fromLeft).Children(func() {
-						for _, g := range groups {
-							u.importedItem(p, g, "g:"+g.Name == open)
-						}
-					})
-				})
 			})
-		})
+		}
 		var d ui.Element
 		if inPage {
-			d = ui.Column().Key("detail").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Background(p.sheet))
+			d = pagePane(ui.Column().Key("detail").Style(style.Grow(1), style.Basis(0), style.MinWidth(0)), p)
 		} else {
 			// The detail at its own width all the way, pushed out at the right
 			// while the list narrows, and coming in as it does.
@@ -357,7 +342,7 @@ func (u *UI) routesPane(p *pal, w float32, inPage bool) {
 		remoteRegion(d, ui.FocusRegion{Direct: true, Flow: true})
 		st.detail = d
 		d.Children(func() {
-			u.routesTop(p)
+			u.routesTop(p, inPage)
 			// Made anew for another group, or for an inner group as it
 			// changes.
 			type shown struct {
@@ -373,7 +358,7 @@ func (u *UI) routesPane(p *pal, w float32, inPage bool) {
 				return k
 			}, func(k shown) {
 				if g, ok := innerGroup(ui.Untrack(u.innerGroups), k.sel); ok {
-					topPad := float32(14)
+					topPad := float32(pageHeadTop)
 					if !inPage {
 						topPad = 0
 						ui.Row().Style(style.NoShrink(true), style.Padding(8, paneX, 0, paneX)).Children(func() {
@@ -386,6 +371,93 @@ func (u *UI) routesPane(p *pal, w float32, inPage bool) {
 				}
 				if k.sel != "" {
 					u.routeDetailIn(p, k.sel, max(0, w-routeListW), inPage)
+				}
+			})
+		})
+	})
+}
+
+// routesStrip is the list as the strip under the open group: the groups in
+// match order, 其他流量 after a break, then what restores the deleted ones
+// and the groups only an imported config's others use.
+func (u *UI) routesStrip(p *pal, sel func() string) {
+	pageStrip(ui.Column().Key("xlist").Role(ui.RoleGroup).Label(i18n.T("路由组", "Route groups")), p, func() {
+		ui.For(u.listedIDs, func(id string) string { return id }, func(rid string) { u.routeCard(p, rid, sel) })
+		ui.Show(func() bool { _, _, has := u.matchOrder(); return has }, func() {
+			stripBreak(p)
+			u.routeCard(p, routes.Default, sel)
+		})
+		u.restoreGroups(p, nil, func(btn func()) { btn() })
+		ui.DynamicOn(func() string { return fmt.Sprintf("%s\x00%+v", sel(), u.innerGroups()) }, func(string) {
+			groups := ui.Untrack(u.innerGroups)
+			if len(groups) == 0 {
+				return
+			}
+			stripBreak(p)
+			for _, g := range groups {
+				name := "g:" + g.Name
+				stripCard(p, name, func() bool { return sel() == name }, nil, func() {
+					swatch(p.hair, sideMarkW).Style(style.NoShrink(true))
+				}, func() { stripName(p, g.Name) }, func() {
+					ui.Text(func() string { return groupKindWord(g.Kind) + " · " + u.groupNowWord(g) }).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.SingleLine(true), style.MinWidth(0))
+				}).Label(g.Name).OnClick(func() { u.openGroup(name) })
+			}
+		})
+	}, nil)
+}
+
+// routeCard is group rid in the strip: its color and name, then what it is
+// set to do.
+func (u *UI) routeCard(p *pal, rid string, sel func() string) {
+	name := func() string { return u.listedRoute(rid).Name }
+	var shift func(int)
+	if routes.Movable(rid) && !u.importedNow() {
+		shift = func(by int) { u.shiftGroup(rid, by) }
+	}
+	stripCard(p, rid, func() bool { return sel() == rid }, shift, func() {
+		swatch(p.routeColor(rid), sideMarkW).Style(style.NoShrink(true))
+	}, func() {
+		stripName(p, name)
+		ui.Show(func() bool { return u.listedRoute(rid).Locked }, func() { lockMark(p, func() RouteView { return u.listedRoute(rid) }, 11) })
+		u.draftMark(p, rid)
+	}, func() { u.narrowRange(p, rid) }).Label(name).Style(style.Opacity(func() float32 {
+		if u.inMode(rid) {
+			return 1
+		}
+		return .35
+	})).OnClick(func() { u.openGroup(rid) })
+}
+
+// restoreGroups is the button that brings back deleted built-in groups (AI
+// 服务, 流媒体, 开发), in what wrap makes for it; nothing while all are there.
+func (u *UI) restoreGroups(p *pal, look func(ui.Element), wrap func(btn func())) {
+	ui.DynamicOn(func() string {
+		if u.imported() {
+			return ""
+		}
+		return strings.Join(u.shownSettings().Routing.Restorable(), "\x00")
+	}, func(key string) {
+		if key == "" {
+			return
+		}
+		wrap(func() {
+			b := btnChevron(p, i18n.T("恢复内置分组", "Restore built-in"), false).Key("restore-groups")
+			if look != nil {
+				look(b)
+			}
+			b.Menu(func(m *ui.Menu) {
+				for _, gid := range strings.Split(key, "\x00") {
+					name := gid
+					for _, t := range routes.Template() {
+						if t.ID == gid {
+							name = routes.Title(t)
+							break
+						}
+					}
+					m.Item(fmt.Sprintf(i18n.T("恢复「%s」", "Restore “%s”"), name)).OnClick(func() {
+						u.changeRouting(func(s *settings.Settings) { s.Routing.RestoreGroup(s.Rules, gid) }, nil)
+						u.openGroup(gid)
+					})
 				}
 			})
 		})
@@ -545,8 +617,8 @@ func (u *UI) narrowEntry(p *pal, rid string, sel func() string, inPage bool) ui.
 		})
 		if inPage {
 			ui.Text(func() string {
-				if rid == routes.Default {
-					return ""
+				if rid == routes.Default || flat(p) && sideStrip() {
+					return "" // three to a line have no room for it: the group's tab says it
 				}
 				return fmt.Sprintf(i18n.T("%d 条规则", "%d rules"), r().Rules)
 			}).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
@@ -740,24 +812,32 @@ func (u *UI) routeDetailBody(p *pal, rid string, w float32, inPage bool) headFol
 		u.groupDeleteDialog(p)
 	}
 	u.itemDeleteDialog(p)
+	top := float32(space3)
+	if inPage {
+		top = pageHeadTop
+	}
 	var head ui.Element
 	if inPage || remoteUI() {
 		head = ui.Column().Key("head").Style(style.Align(style.Stretch), style.Justify(style.Start), style.NoShrink(true),
-			style.Padding(func() style.Edges { return style.Pad(space3-(space3-space1)*f.Get(), paneX, 0, paneX) }), style.BorderWidth(0, 0, 1, 0), style.BorderColor(p.hair)).Role(ui.RoleGroup)
+			style.Padding(func() style.Edges { return style.Pad(top-(top-space1)*f.Get(), paneX, 0, paneX) }), ruleB(p), style.BorderColor(p.hair)).Role(ui.RoleGroup)
 	} else {
 		// Its head is the cell's paper too: a press on it where nothing
 		// answers puts the cell back, as on the list's head. Folded, the tabs
 		// come up near the top too: space1 over them, not space3 and their own
 		// space1.
 		head = ui.ButtonBase().Key("head").Style(style.Direction(style.Vertical), style.Align(style.Stretch), style.Justify(style.Start), style.NoShrink(true), style.Cursor(style.CursorDefault),
-			style.Padding(func() style.Edges { return style.Pad(space3-(space3-space1)*f.Get(), paneX, 0, paneX) }), style.BorderWidth(0, 0, 1, 0), style.BorderColor(p.hair)).Role(ui.RoleGroup).
+			style.Padding(func() style.Edges { return style.Pad(top-(top-space1)*f.Get(), paneX, 0, paneX) }), ruleB(p), style.BorderColor(p.hair)).Role(ui.RoleGroup).
 			OnClick(u.closeCell)
 	}
 	head.Children(func() {
 		// Clipped as it folds; out into the padding as far as × hangs, so
 		// that the clip leaves × whole.
 		folding := func() bool { return f.Get() > 0 && full() > 0 }
-		wrap := ui.Column().Key("title-fold").Style(style.Overflow(style.Clip), style.Margin(0, -8, 0, 0), style.Padding(0, 8, 0, 0),
+		out, in := float32(8), float32(0)
+		if inPage && flat(p) { // as wide as the cards
+			out, in = paneX, paneX
+		}
+		wrap := ui.Column().Key("title-fold").Style(style.Overflow(style.Clip), style.Margin(0, -out, 0, -in), style.Padding(0, out, 0, in),
 			style.MaxHeight(func() float32 {
 				if !folding() {
 					return 1e6 // as tall as the title
@@ -774,7 +854,10 @@ func (u *UI) routeDetailBody(p *pal, rid string, w float32, inPage bool) headFol
 			}
 			title = in.Size()
 			in.Children(func() {
-				row := ui.Row().Key("title").Style(style.Gap(10), style.Align(style.Center), style.NoShrink(true))
+				row := hangs(ui.Row(), p, false, true).Key("title").Style(style.Gap(10), style.Align(style.Center), style.NoShrink(true))
+				if inPage {
+					pageTitle(row)
+				}
 				if phone { // what the group covers and its lock go under the name
 					row.Style(style.Wrap(true), style.GapY(6))
 				}
@@ -827,11 +910,24 @@ func (u *UI) routeDetailBody(p *pal, rid string, w float32, inPage bool) headFol
 	ui.DynamicOn(func() tabOf { return tabOf{u.cellTab().Get(), u.route(rid).Reject} }, func(k tabOf) {
 		rv := u.routeNow(rid)
 		rv.ID = rid
-		if k.tab == "rules" {
-			u.groupRulesTab(p, rv, group, found)
+		p := p
+		if inPage && flat(p) { // what hides rows under it has its card's tone
+			on := *p
+			on.sheet = cardGround(p)
+			p = &on
+		}
+		tab := func() {
+			if k.tab == "rules" {
+				u.groupRulesTab(p, rv, group, found)
+				return
+			}
+			u.groupPolicyTabOn(p, rv, w, seePage)
+		}
+		if inPage && flat(p) {
+			padCard(ui.Column().Key("tab").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Margin(space2, 0, 0, 0)), p).Children(tab)
 			return
 		}
-		u.groupPolicyTabOn(p, rv, w, seePage)
+		tab()
 	})
 	if inPage {
 		u.seeInControl(p, rid)
@@ -880,7 +976,11 @@ func (u *UI) exitCard(p *pal, rid string, inPage bool) {
 		})
 		return
 	}
-	cardFrame(ui.Row().Key("exit-card").Style(style.Gap(space5), style.Align(style.Center), style.Padding(space3, space4), style.MinHeight(62)), p).Children(func() {
+	card := cardFrame(ui.Row().Key("exit-card").Style(style.Gap(space5), style.Align(style.Center), style.Padding(space3, space4), style.MinHeight(62)), p)
+	if flat(p) { // as wide as the page's other cards
+		card.Style(style.Margin(0, -paneX), style.Padding(space3, paneX))
+	}
+	card.Children(func() {
 		ui.Column().Style(style.Gap(space1), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 			u.exitName(p, rid, p.ink, textRow, 600)
 			ui.Show(func() bool { return about() != "" }, func() {
@@ -1428,7 +1528,7 @@ func (u *UI) policyPick(p *pal, rid string) {
 		})
 		return
 	}
-	ui.Row().Key("policy").Style(style.Gap(space3), style.Align(style.Center)).Children(func() {
+	hangs(ui.Row(), p, true, false).Key("policy").Style(style.Gap(space3), style.Align(style.Center)).Children(func() {
 		b := selectBtn(p, name, ctlM, false).Key("policy-menu").Style(style.NoShrink(true), style.MinWidth(112))
 		b.Menu(func(m *ui.Menu) {
 			now := ui.Untrack(cur)
@@ -1482,6 +1582,9 @@ func (u *UI) setPolicyType(rid, key string) {
 
 // detailNote is a line of the detail on a quiet fill.
 func detailNote(p *pal, text string) ui.Element {
+	if flat(p) { // told by its color
+		return ui.Text(text).Style(style.FontSize(textBody), style.TextColor(p.mute))
+	}
 	return ui.Text(text).Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.Padding(9, 12), style.Radius(p.r(radiusBox)), style.Background(p.hair2))
 }
 
@@ -1682,7 +1785,7 @@ func (u *UI) popService() {
 func (u *UI) servicePage(p *pal, s routes.Service) {
 	page := ui.Column().Key("svc:"+s.ID).Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
 	page.Children(func() {
-		ui.Row().Key("svc-head").Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true), style.Padding(space2, paneX, space2, space4), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Row().Key("svc-head").Style(style.Gap(6), style.Align(style.Center), style.NoShrink(true), style.Padding(space2, paneX, space2, space4), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
 			back := ui.ButtonBase().Key("back").Label(i18n.T("返回规则", "Back to group rules")).Tooltip(i18n.T("返回规则 · Esc", "Back to group rules · Esc"))
 			col := ctlFrame(back, p, ctlQuiet, ctlS)
 			back.Style(style.Padding(0, 10, 0, 8))

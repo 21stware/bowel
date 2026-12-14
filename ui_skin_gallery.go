@@ -241,7 +241,7 @@ func (u *UI) installedSkinRow(p *pal, st *skingallery.Store, pk skingallery.Pack
 		}
 		return r
 	}
-	ui.Row().Key("installed-"+pk.ID).Style(style.Gap(8), style.Padding(6, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Row().Key("installed-"+pk.ID).Style(style.Gap(8), style.Padding(6, 0), style.Align(style.Center), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
 		ui.Box().Style(style.Width(12), style.Height(12), style.Radius(radiusPill), style.Background(packAccent(p, pk.Accent)), style.NoShrink(true))
 		ui.Text(pk.Name(i18n.Lang())).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
 		ui.Text("v"+pk.Version).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.NoWrap(true))

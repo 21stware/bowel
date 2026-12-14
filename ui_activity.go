@@ -609,7 +609,7 @@ func (u *UI) actDeskPage(p *pal) {
 					open := u.act.open.Peek() != ""
 					u.act.open.Set("")
 					return open
-				}, func() { u.actTable(p) })
+				}, func() { ui.DynamicOn(actNarrow, func(bool) { u.actTable(p) }) })
 			}
 		})
 	})
@@ -662,7 +662,7 @@ func (u *UI) actHead(p *pal) {
 			return fmt.Sprintf("%d / %d", u.actOnline(), len(u.snap.Get().Devices))
 		}})
 	}
-	remoteRegion(ui.Row(), ui.FocusRegion{}).Style(style.Gap(28), style.Padding(14, paneX, 0, paneX), style.Align(style.End), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	remoteRegion(ui.Row(), ui.FocusRegion{}).Style(style.Gap(28), style.Padding(14, paneX, 0, paneX), style.Align(style.End), style.BorderColor(p.hair), ruleB(p)).Children(func() {
 		for _, l := range lenses {
 			sel := func() bool { return a.tab.Get() == l.tab }
 			b := ui.ButtonBase().Key(l.key).Group().Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Baseline), style.Padding(0, 0, 10, 0), style.Margin(0, 0, -1, 0),
@@ -750,7 +750,11 @@ func actSeg[L []string | func() []string](p *pal, sel *ui.Signal[int], labels L)
 	}
 	seg := ui.SegmentedBase(sel)
 	n := len(ui.Untrack(get))
-	segTrack(seg.Group, p, ctlS).Children(func() {
+	track := segTrack(seg.Group, p, ctlS)
+	if flat(p) { // its last word on the page's line
+		track.Style(style.MarginRight(-ctlSegPad - space3))
+	}
+	track.Children(func() {
 		for i := range n {
 			s := seg.Segment()
 			word := segItem(s, p, func() bool { return sel.Get() == i })
@@ -800,6 +804,18 @@ var actCols = []actCol{
 
 const actGap, actPadX = 10, 4
 
+// actNarrow is whether the table is in a tablet's window too narrow for all
+// its columns (held upright): it then shows what tells a connection apart,
+// and its rate. The rest is in the row's detail, a press away.
+func actNarrow() bool {
+	sz := ui.Current().Size().Get()
+	return tabletAt(sz.Width, sz.Height) && sz.Width-railRoom()-2*paneX < actRowWidth()
+}
+
+// actWideOnly are the columns a narrow table leaves out: 协议, 命中规则,
+// 下载, 上传 and 时长.
+func actWideOnly(i int) bool { return i == 3 || i == 4 || i >= 7 && i <= 9 }
+
 // actRowWidth is the least width of a row: narrower, the table scrolls sideways.
 func actRowWidth() float32 {
 	w := float32(2*actPadX + actGap*(len(actCols)-1))
@@ -811,6 +827,9 @@ func actRowWidth() float32 {
 
 // actCell sizes an element as column i.
 func actCell(e ui.Element, i int) ui.Element {
+	if actWideOnly(i) && ui.Untrack(actNarrow) {
+		return e.Hidden(true)
+	}
 	col := actCols[i]
 	if col.w > 0 {
 		return e.Style(style.Width(col.w), style.NoShrink(true))
@@ -882,10 +901,8 @@ func (u *UI) actTable(p *pal) {
 		size := c.Size()
 		width := func() float32 {
 			w := size.Get().Width
-			if railShown() {
-				w -= railW
-			}
-			if w -= 52; w > 0 && w < actRowWidth() {
+			w -= railRoom()
+			if w -= 52; w > 0 && w < actRowWidth() && !actNarrow() {
 				return w
 			}
 			return 0
@@ -945,10 +962,14 @@ func (u *UI) actTable(p *pal) {
 			return last
 		}
 	}
+	least := actRowWidth()
+	if ui.Untrack(actNarrow) {
+		least = 0
+	}
 	list = ui.List(steady, func(cn Conn) string { return cn.ID }, func(cn Conn, r ui.ListRow) { u.actRow(p, list, cn, live(cn), devs.Get) }).
 		// Sorted again as the numbers change, rows glide to their places
 		// rather than jump; under the pointer they hold still (hold).
-		MoveAnimation(motion).RowWidth(actRowWidth()).
+		MoveAnimation(motion).RowWidth(least).
 		Style(style.Grow(1), style.Padding(0, paneX, space4, paneX))
 	list.ScrollWith(head)
 	list.Key("conns").OnHover(hovered.Set)
@@ -1088,7 +1109,11 @@ func (u *UI) actCells(p *pal, cn Conn, live func() Conn, devs func() map[string]
 	if end := ui.Untrack(live); cn.Status == "failed" && end.Down == 0 && end.Up == 0 {
 		// Nothing went: why stands where the numbers would.
 		msg := actShortErr(cn.Error)
-		cellClip(ui.Text(msg).Style(style.FontSize(textMeta), style.TextColor(p.signal), style.TextAlign(style.End), style.Width(actCols[6].w+actCols[7].w+actCols[8].w+2*actGap), style.NoShrink(true)), msg)
+		w := actCols[6].w + actCols[7].w + actCols[8].w + 2*actGap
+		if ui.Untrack(actNarrow) {
+			w = actCols[6].w
+		}
+		cellClip(ui.Text(msg).Style(style.FontSize(textMeta), style.TextColor(p.signal), style.TextAlign(style.End), style.Width(w), style.NoShrink(true)), msg)
 	} else {
 		inInk := func(Conn) style.Color { return ink }
 		// One that never got through has no traffic, rather than none yet.

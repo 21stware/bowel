@@ -23,9 +23,18 @@ func remoteUI() bool { return (tvRemote.Load() || tvMode()) && !tvNative() }
 
 // remoteLook is how the focus shows in p.
 func remoteLook(p *pal) ui.SpatialLook {
+	ground, lift, inset := float32(.09), float32(0), float32(0)
+	// As flat, but the theme is made before the window has a size.
+	if !p.console && !p.brackets() { // around cards, with corners as theirs
+		lift, inset = p.r(radiusPad), 5
+		if p.dark { // and not the cards' own tone, which is lighter than the page
+			ground = .18
+		}
+	}
 	return ui.SpatialLook{
+		LiftRadius: lift, LiftInset: inset,
 		Plate: p.ink, PlateText: p.paper, Page: p.paper, Ink: p.ink,
-		Lift: p.paper.Mix(p.ink, .09), Radius: p.r(9), Around: .38, Inside: .5,
+		Lift: p.paper.Mix(p.ink, ground), Radius: p.r(9), Around: .38, Inside: .5,
 	}
 }
 

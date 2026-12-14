@@ -379,7 +379,7 @@ func (u *UI) tvSendBtn(p *pal) {
 		return
 	}
 	ui.Show(func() bool { return len(u.snap.Get().Providers) > 0 }, func() {
-		u.provBtn(p, i18n.T("从手机发送链接", "Send a link from a phone"), false).Key("tv-send").Style(style.Height(barH), style.NoShrink(true)).
+		onGround(u.provBtn(p, i18n.T("从手机发送链接", "Send a link from a phone"), false).Style(style.Height(barH)), p).Key("tv-send").Style(style.NoShrink(true)).
 			OnClick(func() { u.tvOpen(false) })
 	})
 }
@@ -429,7 +429,9 @@ func tvSettingsOnce(u *UI) {
 // tvPhoneSection is 设置 › 手机.
 func (u *UI) tvPhoneSection(p *pal, _ settings.Settings) {
 	sectionNote(p, i18n.T("用手机浏览器添加 Provider、规则，改主题色和内核选项", "Add Providers and rules, and change the theme color and core options, in a phone's browser"))
-	optRow(p, i18n.T("在手机上设置", "Set up from a phone"), i18n.T("显示二维码，用手机扫码打开设置页", "Shows a code: scan it with a phone to open the settings page"), func() {
-		u.provBtn(p, i18n.T("打开", "Open"), false).Key("tv-phone-open").OnClick(func() { u.tvOpen(true) })
+	optGroup(p, "", func() {
+		optRow(p, i18n.T("在手机上设置", "Set up from a phone"), i18n.T("显示二维码，用手机扫码打开设置页", "Shows a code: scan it with a phone to open the settings page"), func() {
+			u.provBtn(p, i18n.T("打开", "Open"), false).Key("tv-phone-open").OnClick(func() { u.tvOpen(true) })
+		})
 	})
 }

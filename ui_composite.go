@@ -105,8 +105,8 @@ func provByID(ps []ProviderView, id string) ProviderView {
 }
 
 // provChainBtn is 复合节点…, which opens the dialog for a new one.
-func (u *UI) provChainBtn(p *pal) {
-	button(p, i18n.T("创建复合节点…", "Create composite node…"), ctlPlain, ctlL).Key("chain-new").
+func (u *UI) provChainBtn(p *pal, h float32) {
+	onGround(button(p, i18n.T("创建复合节点…", "Create composite node…"), ctlPlain, h), p).Key("chain-new").
 		Tooltip(i18n.T("先经过一个节点（入口），再从另一个节点（落地）出去", "Go through one node (the entry), then out by another (the landing)")).
 		OnClick(func() { u.provChainOpen(nil) })
 }

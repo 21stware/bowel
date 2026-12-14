@@ -66,10 +66,10 @@ func TestIOSSetupOffersTheVPNAlone(t *testing.T) {
 	if !tt.HasText("个节点已就绪") {
 		t.Fatalf("not at the second step: %q", tt.Texts())
 	}
-	if !tt.HasText("VPN") {
-		t.Errorf("the second step lacks VPN: %q", tt.Texts())
+	if !tt.HasText("开启 Bowel") || !hasTextPart(tt, "所有应用都会通过 Bowel 上网") {
+		t.Errorf("the second step does not offer the VPN: %q", tt.Texts())
 	}
-	for _, s := range []string{"系统代理", "浏览器和大多数应用 · 推荐"} {
+	for _, s := range []string{"系统代理", "开启后，浏览器和大多数应用会通过 Bowel 上网。"} {
 		if tt.HasText(s) {
 			t.Errorf("the second step offers %q on an iPhone", s)
 		}
@@ -114,12 +114,12 @@ func TestIOSTabletHasTheRail(t *testing.T) {
 	var size ui.Reader[ui.Size]
 	tt := ui.NewTester(func() { size = ui.Current().Size(); u.view() }, 1024, 768)
 	actPhoneSettle(tt)
-	if got := ui.Untrack(func() string { return u.shellIn(size) }); got != "rail" {
-		t.Fatalf("an iPad's shell is %q, want rail", got)
+	if got := ui.Untrack(func() string { return u.shellIn(size) }); got != "tablet" {
+		t.Fatalf("an iPad's shell is %q, want tablet", got)
 	}
-	for _, id := range []string{"home", "activity", "providers", "settings"} {
-		if _, ok := railItem(tt, id); !ok {
-			t.Errorf("no rail item %q", id)
+	for _, pg := range railTabs(true) {
+		if _, ok := tt.AccessByRole(ui.RoleTab, pg.zh); !ok {
+			t.Errorf("no rail item %q", pg.id)
 		}
 	}
 	u.page.Set("home")

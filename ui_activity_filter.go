@@ -600,9 +600,12 @@ func (u *UI) actFilterBar(p *pal) {
 // actBar is the bar under a tab's head, the same on every tab: the
 // filter, with what goes at its right; then the result's line.
 func (u *UI) actBar(p *pal, s *actSrc, right, result func()) {
-	remoteRegion(ui.Column(), ui.FocusRegion{}).Style(style.Padding(0, paneX), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	remoteRegion(ui.Column(), ui.FocusRegion{}).Style(style.Padding(0, paneX), style.BorderColor(p.hair), ruleB(p)).Children(func() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Start), style.Margin(10, 0, 8, 0)).Children(func() {
-			bar := ui.Row().Key(s.key+"fbar").Style(style.Wrap(true), style.GapX(6), style.GapY(4), style.Align(style.Center), style.Padding(2, 2, 2, 10), style.MinHeight(ctlM), style.Radius(p.r(ctlR)), style.BorderWidth(1), style.BorderColor(p.hair), style.Background(p.card), style.Grow(1), style.Basis(0), style.MinWidth(0))
+			bar := ui.Row().Key(s.key+"fbar").Style(style.Wrap(true), style.GapX(6), style.GapY(4), style.Align(style.Center), style.Padding(2, 2, 2, 10), style.MinHeight(ctlH(ctlM)), style.Radius(p.r(ctlR)), controlEdge(p), style.Grow(1), style.Basis(0), style.MinWidth(0))
+			if flat(p) { // a pill, of more lines as chips fill it
+				bar.Style(style.Background(cardGround(p)), style.Radius(p.r(padPill/2)), style.MinHeight(padPill), style.Padding(2, 6, 2, space4))
+			}
 			bar.Children(func() {
 				u.actChips(p, s)
 				u.actFilterInput(p, s)
@@ -632,11 +635,17 @@ func (u *UI) actChips(p *pal, s *actSrc) {
 	ui.For(fields, func(f string) string { return f }, func(f string) { u.actChip(p, s, f) })
 }
 
+// actUnder puts a result's view under its count, where a tablet held
+// upright has a filter: beside 清除筛选 and the rest there is no room for it.
+func actUnder(filtered func() bool) style.Attr {
+	return style.When(func() bool { return filtered() && actNarrow() }, style.Direction(style.Vertical), style.Align(style.Start), style.Gap(8))
+}
+
 // actResultLine is a tab's line under its filter: how many it keeps, in
 // words, what can be done with exactly that and 清除筛选; at its right the
 // view, as the connections' status.
 func actResultLine(p *pal, s *actSrc, n func() int, word string, actions func(), view func()) {
-	ui.Row().Style(style.Gap(14), style.Padding(0, 0, 10, 0), style.MinHeight(28), style.Align(style.Center)).Children(func() {
+	ui.Row().Style(style.Gap(14), style.Padding(0, 0, 10, 0), style.MinHeight(28), style.Align(style.Center), actUnder(s.filtered)).Children(func() {
 		// On a phone its buttons go under the count rather than off the edge.
 		what := ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Grow(1), style.MinWidth(0), style.When(onPhone, style.Wrap(true), style.GapY(6)))
 		what.Children(func() {
@@ -989,7 +998,7 @@ func (u *UI) actFieldList(p *pal, s *actSrc) {
 			})
 		}
 		ui.Text(s.example).
-			Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Padding(8, 8, 4, 8), style.BorderColor(p.hair2), style.Margin(4, 0, 0, 0), style.BorderWidth(1, 0, 0, 0))
+			Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Padding(8, 8, 4, 8), style.BorderColor(p.hair2), style.Margin(4, 0, 0, 0), ruleT(p))
 	})
 }
 
@@ -1057,7 +1066,7 @@ func (u *UI) actValueList(p *pal, s *actSrc, field string) {
 			note = s.note(field)
 		}
 		ui.Show(func() bool { return note != "" || chosen() }, func() {
-			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(8, 8, 2, 8), style.Margin(4, 0, 0, 0), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Row().Style(style.Gap(10), style.Align(style.Center), style.Padding(8, 8, 2, 8), style.Margin(4, 0, 0, 0), style.BorderColor(p.hair2), ruleT(p)).Children(func() {
 				ui.Text(note).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Grow(1), style.MinWidth(0))
 				ui.Show(chosen, func() {
 					link(p, i18n.T("清除", "Clear"), func() { s.setCond(field); a.pop.Set(false) })
@@ -1147,7 +1156,7 @@ func (u *UI) actResultHead(p *pal) {
 	}
 	// A memo, so that the five segments' labels count once.
 	counts := ui.NewMemoFunc(u.actCounts, nil)
-	ui.Row().Style(style.Gap(14), style.Padding(0, 0, 10, 0), style.Align(style.Center)).Children(func() {
+	ui.Row().Style(style.Gap(14), style.Padding(0, 0, 10, 0), style.Align(style.Center), actUnder(a.filtered)).Children(func() {
 		what := ui.Row().Style(style.Gap(12), style.Align(style.Center), style.Grow(1), style.MinWidth(0))
 		if a.phone {
 			what.Style(style.Wrap(true), style.GapY(6), style.MinHeight(28))

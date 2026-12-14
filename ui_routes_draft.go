@@ -288,7 +288,7 @@ func (u *UI) draftActions(p *pal, rid string) {
 // keyboard or a remote as any other.
 func (u *UI) draftBar(p *pal, rid string) {
 	ui.Show(u.drafting(rid), func() {
-		ui.Row().Key("draft:"+rid).Style(style.NoShrink(true), style.Gap(space3), style.Padding(space3, paneX), style.Align(style.Center), style.Background(p.sheet), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Key("draft:"+rid).Style(style.NoShrink(true), style.Gap(space3), style.Padding(space3, paneX), style.Align(style.Center), style.Background(p.sheet), style.BorderColor(p.hair), ruleT(p)).Children(func() {
 			ui.Column().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Gap(2)).Children(func() {
 				ui.Text(i18n.T("节点的更改还没有应用", "Node changes not applied yet")).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
 				ui.Text(draftCost()).

@@ -475,7 +475,7 @@ func scopeAdd(p *pal, fields func() []scopeField) {
 // the filter box while 地区's 调整常用地区 is on. The counts are of the
 // sources q, the group's policy as the row is made, allows.
 func (u *UI) commonRegionsRow(p *pal, q routes.Policy) {
-	ui.Row().Key("common").Style(style.Wrap(true), style.GapX(2), style.GapY(4), style.Align(style.Center), style.Padding(0, paneX, space3, paneX), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Row().Key("common").Style(style.Wrap(true), style.GapX(2), style.GapY(4), style.Align(style.Center), style.Padding(0, paneX, space3, paneX), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
 		ui.Dynamic(func() {
 			nodes := u.snap.Get().Nodes
 			count := func(match func(NodeView) bool) string {
@@ -751,6 +751,14 @@ type (
 	setDrag   string
 )
 
+// shiftGroup moves group id by one place, up or down, in the match order.
+func (u *UI) shiftGroup(id string, by int) {
+	ids := u.settingsNow().Routing.GroupOrder()
+	if i := slices.Index(ids, id); i >= 0 && i+by >= 0 && i+by < len(ids) && routes.Movable(ids[i+by]) {
+		u.changeRouting(func(s *settings.Settings) { s.Routing.MoveGroup(id, ids[i+by]) }, nil)
+	}
+}
+
 // sortsGroup makes group id's row b the place of a group dragged to it.
 // mark, called among the row's children, draws the edge the dragged group
 // would come in at: under this one if it comes from above, over it if from
@@ -758,12 +766,7 @@ type (
 // rest of the row scrolls the list under a finger, and opens the group.
 func (u *UI) sortsGroup(p *pal, b ui.Element, id string) (mark func()) {
 	order := func() []string { return u.settingsNow().Routing.GroupOrder() }
-	sortsByKey(b, func(by int) {
-		ids := order()
-		if i := slices.Index(ids, id); i >= 0 && i+by >= 0 && i+by < len(ids) && routes.Movable(ids[i+by]) {
-			u.changeRouting(func(s *settings.Settings) { s.Routing.MoveGroup(id, ids[i+by]) }, nil)
-		}
-	})
+	sortsByKey(b, func(by int) { u.shiftGroup(id, by) })
 	return sortsRow(p, b, func(d groupDrag) bool { return string(d) != id },
 		func(d groupDrag) bool { return slices.Index(order(), string(d)) < slices.Index(order(), id) },
 		func(d groupDrag) {
@@ -1006,7 +1009,7 @@ func (u *UI) servicesHead(p *pal, r routes.Route) {
 		return
 	}
 	rid := r.ID
-	head := ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(4, 0, 8, 0))
+	head := hangs(ui.Row(), p, false, true).Style(style.Gap(8), style.Align(style.Center), style.Padding(4, 0, 8, 0))
 	head.Children(func() {
 		count := func() string {
 			g, _ := groupOf(u.built(), rid)
@@ -1097,7 +1100,7 @@ func (u *UI) serviceRow(p *pal, rid string, s routes.Service) {
 	}
 	// Edge to edge: out through the list's padding, its line and its
 	// hover the detail's width, its words where the padding had them.
-	row := ui.Column().Key(s.ID).Style(style.Margin(0, -paneX), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0))
+	row := ui.Column().Key(s.ID).Style(style.Margin(0, -paneX), style.BorderColor(p.hair2), ruleB(p))
 	u.revealOn(row, s.ID)
 	row.Children(func() {
 		if !tvNative() || s.Source == "" {
@@ -1308,7 +1311,7 @@ func (u *UI) ruleLine(p *pal, s routes.Service, l routes.Rule) {
 	ui.Show(edited, func() { u.ruleEdit(p, s, l) }, func() {
 		// Edge to edge, as 分组规则's rows: out through the page's
 		// padding.
-		ui.Column().Key(l.Text).Style(style.Margin(0, -ruleEdge), style.Padding(0, ruleEdge), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Column().Key(l.Text).Style(style.Margin(0, -ruleEdge), style.Padding(0, ruleEdge), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
 			ui.Row().Style(style.Gap(10), style.Padding(5, 0), style.Align(style.Center)).Children(func() { u.ruleRow(p, s, l) })
 			u.ruleOrderNote(p, s, l)
 		})
@@ -1452,7 +1455,7 @@ func (u *UI) ruleEdit(p *pal, s routes.Service, l routes.Rule) {
 		})
 	}
 	escAway(stop)
-	ui.Column().Key(l.Text).Style(style.Gap(4), style.Padding(6, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Column().Key(l.Text).Style(style.Gap(4), style.Padding(6, 0), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
 		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 			bad := func() bool {
 				_, err := parsed()
@@ -1565,7 +1568,7 @@ func (u *UI) ruleInput(p *pal, s routes.Service) {
 	// [kind | what] [添加]: the kind a label in the field, chosen there; for
 	// 应用 the field is a dropdown of the apps, several at once.
 	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(4, 0, 0, 0)).Children(func() {
-		box := ui.Row().Key("rule-box").Style(style.Align(style.Stretch), style.Height(controlH), style.Grow(1), style.Basis(0), style.MinWidth(0), style.Radius(p.r(ctlR)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.Overflow(style.Clip))
+		box := ui.Row().Key("rule-box").Style(style.Align(style.Stretch), style.Height(ctlH(controlH)), style.Grow(1), style.Basis(0), style.MinWidth(0), style.Radius(p.r(ctlR)), controlEdge(p), style.Overflow(style.Clip))
 		fieldState(box, p)
 		box.Children(func() {
 			kindLabel(p, st.kind, clear)
