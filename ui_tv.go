@@ -185,10 +185,14 @@ func (u *UI) tvFrame(p *pal) {
 	}
 	// A phone's too: its sheet (phoneSheet) still keeps whether it is open
 	// in a bool, which a view that runs once doesn't follow.
+	w := float32(560)
+	if tvMode() { // larger words (tvPanel), and the address on one line
+		w = 680
+	}
 	ui.Dialog(t.open, func(panel ui.Element) {
 		panel.Key("tv-recv")
 		u.tvTicker(t)
-		dialogBox(panel, p, 560, func() {
+		dialogBox(panel, p, w, func() {
 			ui.Text(title).Style(style.FontSize(18), style.FontWeight(700), tvInk(p, p.ink))
 			u.tvPanel(p, false)
 			ui.Row().Style(style.Gap(8)).Children(func() {
@@ -317,7 +321,7 @@ func (u *UI) tvPanel(p *pal, inline bool) {
 	t := u.tv()
 	code := func() { t.code(p, 200, 8, 12) }
 	say, url := float32(13), float32(16) // a phone's
-	if inline {                          // a TV's page
+	if tvMode() {                        // a TV's, read from afar
 		say, url = tvSmall, tvBody
 	}
 	words := func() {
