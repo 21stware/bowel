@@ -127,8 +127,8 @@ func TestSettingsShots(t *testing.T) {
 		// A TV at 1920×1080: its page, scrolled whole, and the desktop's.
 		func() {
 			was, secs := onTV, settingsSections
-			onTV = true
-			defer func() { onTV, settingsSections = was, secs }()
+			onTV, tvOwn = true, true
+			defer func() { onTV, tvOwn, settingsSections = was, was, secs }()
 			u := mk(lk.skin)
 			u.page.Set("settings")
 			tt := ui.NewTesterWith(u.view, 960, 540, opt)

@@ -29,6 +29,7 @@ import (
 	"github.com/egoist/mygo/ui/mobile"
 
 	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/skinpack"
 )
 
 // phoneTap is the least height of what a finger presses.
@@ -148,11 +149,14 @@ func (u *UI) phoneTakesBack() bool {
 	return u.phone.router.CanGoBack() || u.page.Get() != "home" || u.home.x.Get() != "" || u.phone.nodePickOpen.Get()
 }
 
-// phoneTabs are the tabs, by the pages of u.page.
-var phoneTabs = []struct {
+// phoneTabDef is a tab: the page of u.page it shows, its name and its icon.
+type phoneTabDef struct {
 	id, zh, en string
 	icon       *ui.SVG
-}{
+}
+
+// phoneTabs are the tabs, by the pages of u.page.
+var phoneTabs = []phoneTabDef{
 	{"home", "主控", "Control", tabRoute},
 	{"activity", "活动", "Activity", tabActivity},
 	{"providers", "提供商", "Provider", tabLayers},
@@ -161,8 +165,10 @@ var phoneTabs = []struct {
 
 // The tabs' icons, in the line of the settings' (icon, as their sidebar
 // draws them): 主控 a route between two places, 活动 traffic both ways, 提供商 the
-// stack of servers its subscriptions are, 设置 the gear of the title bar.
+// stack of servers its subscriptions are, 设置 the gear of the title bar;
+// 路由组, on a tablet's rail, one way that splits in two.
 var (
+	tabSplit    = icon(`<path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3"/><path d="M15 9l6-6"/>`)
 	tabRoute    = icon(`<circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/>`)
 	tabActivity = icon(`<path d="M7 20V4"/><path d="M3 8l4-4 4 4"/><path d="M17 4v16"/><path d="M13 16l4 4 4-4"/>`)
 	tabLayers   = icon(`<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>`)
@@ -453,7 +459,7 @@ func packFoot(p *pal) bool {
 	}
 	for _, l := range sf.Layers {
 		for _, it := range l.Items {
-			if m, ok := it.(map[string]any); ok && m["edge"] == "bottom" {
+			if o, ok := it.(*skinpack.Obj); ok && o.Get("edge") == "bottom" {
 				return true
 			}
 		}

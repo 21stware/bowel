@@ -48,6 +48,8 @@ type SpatialLook struct {
 	// over; Lift is the background of the region the focus is on.
 	Page, Ink, Lift style.Color
 	Radius          float32
+	LiftRadius      float32 // the least corners of that background
+	LiftInset       float32 // how far inside the region it stays
 	// Around is how much of the page's color veils the other regions with
 	// the focus on a region, Inside with it inside one.
 	Around, Inside float32

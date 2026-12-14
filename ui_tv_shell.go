@@ -17,8 +17,9 @@ package main
 // A group's card opens its nodes over the page, one large row each: OK
 // picks one, back closes it. Each page ends in a way to the desktop's own
 // page for it (全部…), so nothing the app can do is out of the remote's
-// reach. Desktops, phones and tablets never draw any of this: the window
-// asks tvNative first.
+// reach. Desktops, phones and tablets never draw any of this, and a TV
+// draws it only where tvOwnUI asks for it: it shows the tablet's pages
+// (ui_remote.go).
 
 import (
 	"cmp"
@@ -37,17 +38,17 @@ import (
 )
 
 // tvNative reports whether the window is a TV's own (tvView), rather than
-// Android's, as a tablet draws it: the pages beside the rail, with the map
-// and the skins whole. What goes by the device and not by the window (the
+// a tablet's, which TVs show: the pages beside the rail, with the map and
+// the skins whole. What goes by the device and not by the window (the
 // remote, the words, the updates) asks tvMode.
-func tvNative() bool { return tvMode() && !tvAndroidUI() }
+func tvNative() bool { return tvMode() && tvOwnUI() }
 
-// tvAndroidUI has a TV draw Android's window in place of its own. Only a
-// development build's MOHO_TV_UI=android asks for it so far.
-func tvAndroidUI() bool { return tvAndroid || mygo.IsDev() && os.Getenv("MOHO_TV_UI") == "android" }
+// tvOwnUI has a TV draw its own window in place of a tablet's: only a
+// development build's MOHO_TV_UI=tv asks for it.
+func tvOwnUI() bool { return tvOwn || mygo.IsDev() && os.Getenv("MOHO_TV_UI") == "tv" }
 
-// tvAndroid is tvAndroidUI, for the tests.
-var tvAndroid bool
+// tvOwn is tvOwnUI, for the tests.
+var tvOwn bool
 
 // The TV's measures, in dp of its 960×540 window: tvX in from the screen's
 // sides, as a TV's overscan wants. Its text's are in ui_tv_text.go.

@@ -173,7 +173,7 @@ li { margin: 4px 0; }
 <div class="page">
 <nav aria-label="目录">
   <a href="#live">组件样例</a>
-  <a href="#principles">原则</a><a href="#look">风格</a><a href="#color">颜色</a><a href="#type">文字</a><a href="#space">间距</a><a href="#radius">圆角</a><a href="#elevation">层次</a><a href="#motion">动效</a><a href="#controls">控件</a><a href="#choose">选择</a><a href="#containers">容器</a><a href="#board">首页展开</a><a href="#group">路由组页</a><a href="#dialog">对话框</a><a href="#table">表格</a><a href="#state">状态</a><a href="#phone">手机</a><a href="#tv">电视</a><a href="#skins">皮肤</a><a href="#code">在代码里使用</a>
+  <a href="#principles">原则</a><a href="#look">风格</a><a href="#color">颜色</a><a href="#type">文字</a><a href="#space">间距</a><a href="#radius">圆角</a><a href="#elevation">层次</a><a href="#motion">动效</a><a href="#controls">控件</a><a href="#choose">选择</a><a href="#containers">容器</a><a href="#board">首页展开</a><a href="#frame">页面骨架</a><a href="#group">路由组页</a><a href="#dialog">对话框</a><a href="#table">表格</a><a href="#state">状态</a><a href="#phone">手机</a><a href="#tv">电视</a><a href="#skins">皮肤</a><a href="#code">在代码里使用</a>
   <button class="btn" id="theme" type="button">切换深色</button>
 </nav>
 <main>
@@ -315,7 +315,7 @@ li { margin: 4px 0; }
 
 <section id="controls">
   <h2>控件</h2>
-  <p>同一行的控件一样高。28 用在标题栏和行内，32 用在一排控件和对话框，38 用在添加栏。</p>
+  <p>同一行的控件一样高。28 用在标题栏和行内，32 用在一排控件和对话框，38 用在电视的顶栏。</p>
   <h3>按钮</h3>
   <div class="demo"><button class="btn m primary" type="button">添加</button><button class="btn m" type="button">更新</button><button class="btn m danger" type="button">移除</button><button class="btn m armed" type="button">删除</button><button class="btn m quiet" type="button">＋ 筛选</button><button class="btn m off" type="button" aria-disabled="true">添加</button></div>
   <div class="scroll"><table>
@@ -328,7 +328,7 @@ li { margin: 4px 0; }
     <tr><td><code>ctlOff</code></td><td>还不能按的主按钮，例如输入框为空</td></tr>
   </table></div>
   <h3>高度</h3>
-  <div class="demo"><button class="btn" type="button">28 行内</button><button class="btn m" type="button">32 一排控件</button><button class="btn l" type="button">38 添加栏</button></div>
+  <div class="demo"><button class="btn" type="button">28 行内</button><button class="btn m" type="button">32 一排控件</button><button class="btn l" type="button">38 电视顶栏</button></div>
   <h3>输入</h3>
   <div class="demo">
     <input class="field" aria-label="搜索节点" placeholder="搜索节点">
@@ -403,6 +403,17 @@ li { margin: 4px 0; }
   </ul>
 </section>
 
+<section id="frame">
+  <h2>页面骨架</h2>
+  <p>提供商和路由组都是左边一列、右边打开的一项。两页共用一个骨架（ui_frame.go），切换时只换内容，位置不动。</p>
+  <ul>
+    <li><b>顶栏</b>：标题栏下有一条线，控件高 32，上下各留 12。左边是输入，右边是新建。</li>
+    <li><b>列表</b>：宽 240，表头高 46。平板竖屏放不下时，列表改成详情下方、导航上方的一行卡片，横向滚动。卡片宽 168、高 60：第一行是标记和名称，第二行是概况。打开的一张是中性灰底，并滚到中间。长按卡片可以前移或后移。</li>
+    <li><b>标题</b>：离顶部 16，这一行高 32，名称在左，操作在右，其余内容从下一行开始。</li>
+    <li>页面只往骨架里放内容，不自己写外层的高度和边距。测试会比较两页各部分的坐标。</li>
+  </ul>
+</section>
+
 <section id="group">
   <h2>路由组页</h2>
   <p>这一页回答三个问题：有哪些组、这一组现在从哪里出去、哪些流量归它。版面按这个顺序排。</p>
@@ -473,12 +484,15 @@ li { margin: 4px 0; }
   </div>
   <ul>
     <li>能按的地方至少 44 高。外观需要更小时用 <code>touchFace</code>，画 34，仍可按 44。</li>
+    <li>平板用桌面的布局，控件高 40，页面顶上的胶囊高 44。更小的开关、分段和 × 保持原来的大小，上下多出的部分也能按（<code>ui_density.go</code>）。</li>
+    <li>平板和电视的页面只有两级明暗：页面是底，同一组内容放进一张圆角 22、无描边的卡片，卡片之间空 16（<code>ui_surface.go</code>）。</li>
     <li>选择和编辑用底部面板，不用浮层。没有悬停，按下时给反馈。</li>
   </ul>
 </section>
 
 <section id="tv">
   <h2>电视</h2>
+  <p>电视用平板横屏的同一套页面，由遥控器操作（<code>ui_remote.go</code>）：焦点所在的区块垫一层圆角底色，区块里的焦点反色，其他区块变暗。方向键在区块之间移动，确定进入，返回退出。下面是电视自己那套界面的规则，现在只在开发版里用 <code>MOHO_TV_UI=tv</code> 打开。</p>
   <p>电视有自己的字号（<code>ui_tv_text.go</code>），因为要在几米外看清。颜色、字重和圆角规则与其他平台相同。按钮高 46 到 58，用遥控器的焦点代替悬停。</p>
 </section>
 

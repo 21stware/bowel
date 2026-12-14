@@ -14,6 +14,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -202,6 +203,9 @@ var skinFrozen *struct {
 	phase int
 }
 
+// pickPlace starts the place of a skin card's texture in the settings.
+const pickPlace = "pick-"
+
 // framesAt is where each place's frames layers were in their last frame
 // that moved, in seconds: where they stay while the window is not in use.
 var framesAt = map[string]float64{}
@@ -212,7 +216,10 @@ var framesAt = map[string]float64{}
 // the next. A frames layer moves at its fps in that window, drawn on a
 // GPU; in another window it stops where it last was, however often that
 // window is painted; in a preview of one, on a CPU, or when skins hold
-// still (skinMoves), it holds where it was at the start.
+// still (skinMoves), it holds where it was at the start. A skin card's
+// (pickPlace) is one picture, whatever its layers are: it never moves, and
+// drawn live, each frame the settings scroll drew all of it again, with the
+// masks its shapes are clipped by worked out on the CPU.
 func paintLayers(pt *ui.Painter, r ui.Rect, p *pal, layers []*skinpack.Layer, place string, still bool) {
 	pk := p.pack
 	env := skinEnv(pt, p, r, still)
@@ -237,6 +244,10 @@ func paintLayers(pt *ui.Painter, r ui.Rect, p *pal, layers []*skinpack.Layer, pl
 	}
 	for _, l := range layers {
 		if !pk.LayerOn(l, r.W, r.H, env) {
+			continue
+		}
+		if strings.HasPrefix(place, pickPlace) && skinFrozen == nil {
+			static = append(static, l)
 			continue
 		}
 		switch l.Motion {

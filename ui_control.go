@@ -1,6 +1,6 @@
 package main
 
-// 总控, the desktop's board. From the top down: where traffic leaves now
+// 总控, the desktop's board and a tablet's. From the top down: where traffic leaves now
 // (当前出口, the cell "hero") beside the lines on the map; what is chosen,
 // the mode, whether and how bowel takes over, and the node of each group;
 // and what is watched, the traffic, who uses it and what happened.
@@ -11,7 +11,7 @@ package main
 // map and the last row show that group alone. What a group may choose from
 // and the rules that send traffic to it are configured in 路由组.
 //
-// Phones, tablets and TVs have no 路由组 tab and keep the boards that open
+// Phones and TVs have no 路由组 tab and keep the boards that open
 // the groups in place (ui_home.go, ui_phone_home.go).
 
 import (
@@ -37,8 +37,8 @@ const directRoute = "direct"
 var controlCells = [nCells]string{"hero", "map", "mode", "takeover", "groups", "traffic", "apps", "events"}
 
 // controlOpens says whether 总控's cell id opens in place. The hero does
-// not: what there is to change of it is in the drawer.
-func controlOpens(id string) bool { return id != "hero" && slices.Contains(controlCells[:], id) }
+// where there is another group to show (exitOpens).
+func controlOpens(id string) bool { return slices.Contains(controlCells[:], id) }
 
 // controlHolds says whether things are chosen in 总控's cell id as it is,
 // so that it is a region rather than one button.
@@ -52,7 +52,7 @@ func (u *UI) openCell(id string) {
 	switch {
 	case id == "routes" && u.hasRoutesTab():
 		u.openRoutes("", "")
-	case id == "hero" && u.hasRoutesTab():
+	case id == "hero" && u.hasRoutesTab() && !ui.Untrack(u.exitOpens):
 		if ui.Untrack(func() bool { return u.flowPicks(u.snap.Get().Mode, u.heroRoute()) }) {
 			u.openDrawer(ui.Untrack(u.heroRoute))
 		}
@@ -66,9 +66,30 @@ func (u *UI) openCell(id string) {
 //	[出口][线路      ]
 //	[模式][接管][分组]
 //	[流量][应用][事件]
-func layControl(w, h float32, x string, large bool) boardLayout {
+//
+// Upright, as a tablet held so has it, see controlTall and controlTallOpen.
+// Where that is taller than the board, it scrolls, and the cells with x open
+// are in what is seen at colY, where it was scrolled to.
+func layControl(w, h float32, x string, colY float32, large bool) boardLayout {
 	if !controlOpens(x) {
 		x = ""
+	}
+	if w > 0 && w < controlUpright && h > w {
+		l := boardLayout{w: w, h: h, ids: controlCells, control: true, column: true}
+		l.contentH = max(h, controlTallH(large))
+		normal := controlTall(w, l.contentH, large)
+		final := normal
+		if x != "" {
+			final = controlTallOpen(w, h, x, large)
+			l.contentH = colY + h
+		}
+		for i, id := range l.ids {
+			l.final[i], l.normal[i] = final[id], normal[id]
+			if x != "" {
+				l.final[i].Y += colY
+			}
+		}
+		return l
 	}
 	l := boardLayout{w: w, h: h, contentH: h, ids: controlCells, control: true}
 	final, normal := controlBoxes(w, h, x, large), controlBoxes(w, h, "", large)
@@ -86,6 +107,138 @@ var controlAt = map[string][2]int{
 	"traffic": {2, 0}, "apps": {2, 1}, "events": {2, 2},
 }
 
+// controlUpright is the width under which an upright board is laid out in
+// two columns (controlTall): three of them would be too narrow to read.
+const controlUpright = 900
+
+// controlTallH is the least height controlTall's cells show all they have
+// in; a lower board scrolls.
+func controlTallH(large bool) float32 {
+	if large {
+		return 900
+	}
+	return 790
+}
+
+// controlTall are 总控's cells on an upright board w×h:
+//
+//	[出口      ]
+//	[线路      ]
+//	[模式][接管]
+//	[分组][流量]
+//	[应用][事件]
+//
+// 出口 is a band, its words beside its buttons (exitNormal), and the map
+// has what the others leave.
+func controlTall(w, h float32, large bool) map[string]ui.Rect {
+	const gaps = 4
+	hh := h - gaps
+	row := min(round(hh*.18), 220) // the three rows of two
+	hero := exitBandH
+	if large {
+		hero = exitBandLarge
+	}
+	map_ := hh - 3*row - hero
+	left := round((w - 1) / 2)
+	right := ui.Rect{X: left + 1, W: w - left - 1, H: row}
+	out := map[string]ui.Rect{
+		"hero": {W: w, H: hero},
+		"map":  {Y: hero + 1, W: w, H: map_},
+	}
+	y := hero + map_ + 2
+	for _, r := range [][2]string{{"mode", "takeover"}, {"groups", "traffic"}, {"apps", "events"}} {
+		out[r[0]] = ui.Rect{Y: y, W: left, H: row}
+		right.Y = y
+		out[r[1]] = right
+		y += row + 1
+	}
+	return out
+}
+
+// exitBandH is the height of 当前出口 as a band, its words at the left and
+// its delay and buttons, exitSideW wide, at the right; exitBandLarge with
+// large text.
+const (
+	exitBandH     float32 = 168
+	exitBandLarge float32 = 200
+	exitSideW     float32 = 256
+)
+
+// controlTallOpen are controlTall's cells with x open, as wide as the board;
+// the others stay in sight, the choices and the watched three to a strip:
+//
+//	[出口][线路]
+//	[模式][接管][分组]  over x where they come before it
+//	[x              ]
+//	[流量][应用][事件]
+//
+// The map open has 出口 in a strip over it, and the rest under it; 出口 open
+// is at the top, the map under it.
+func controlTallOpen(w, h float32, x string, large bool) map[string]ui.Rect {
+	strip, top := float32(78), float32(132)
+	if large {
+		strip, top = 92, 156
+	}
+	out := map[string]ui.Rect{}
+	y := float32(0)
+	row := func(ids []string, rh float32) {
+		n := float32(len(ids))
+		cw, cx := round((w-n+1)/n), float32(0)
+		for i, id := range ids {
+			r := ui.Rect{X: cx, Y: y, W: cw, H: rh}
+			if i == len(ids)-1 {
+				r.W = w - cx
+			}
+			out[id] = r
+			cx += cw + 1
+		}
+		y += rh + 1
+	}
+	if x == "map" {
+		row([]string{"hero"}, strip)
+		row([]string{"map"}, h-3*strip-3)
+		row(controlCells[2:5], strip)
+		row(controlCells[5:], strip)
+		return out
+	}
+	if x == "hero" {
+		row([]string{"hero"}, h-top-2*strip-3)
+		row([]string{"map"}, top)
+		row(controlCells[2:5], strip)
+		row(controlCells[5:], strip)
+		return out
+	}
+	var rest []string
+	for _, id := range controlCells[2:] {
+		if id != x {
+			rest = append(rest, id)
+		}
+	}
+	// Three of the five on one side and two on the other, or all under the
+	// first two and over the last: the order stays, and x near its place.
+	at := slices.Index(controlCells[:], x) - 2
+	var over, under [][]string
+	switch at {
+	case 0, 1:
+		under = [][]string{rest[:3], rest[3:]}
+	case 2:
+		over, under = [][]string{rest[:2]}, [][]string{rest[2:]}
+	case 3, 4:
+		over, under = [][]string{rest[:3]}, [][]string{rest[3:]}
+	default:
+		over = [][]string{rest[:3], rest[3:]}
+	}
+	row([]string{"hero", "map"}, top)
+	for _, r := range over {
+		row(r, strip)
+	}
+	row([]string{x}, h-top-2*strip-3)
+	for _, r := range under {
+		row(r, strip)
+	}
+	return out
+}
+
 // controlBoxes are 总控's cells at w×h with x open. An open cell leaves the
 // others strips and columns of a fixed size, so that it gets all a larger
 // window gives.
@@ -93,6 +246,9 @@ func controlBoxes(w, h float32, x string, large bool) map[string]ui.Rect {
 	strip, top, col := float32(78), float32(150), float32(190)
 	if large {
 		strip, top, col = 92, 172, 212
+	}
+	if h < 620 { // a tablet's on its side: the open cell needs the room more
+		top -= 30
 	}
 	ww, hh := w-2, h-2 // without the lines between the cells
 	cols := [3]float32{round(ww * 400 / 1060), round(ww * 330 / 1060)}
@@ -198,11 +354,14 @@ func (u *UI) shownFlow() carried { return u.flowOf(u.tick.Get(), u.focused()) }
 func (u *UI) controlView(p *pal, id, v string, box ui.Rect) {
 	switch id {
 	case "hero":
-		if v == "compact" {
+		switch v {
+		case "normal":
+			u.exitNormal(p, box)
+		case "expanded":
+			u.exitExpanded(p, box)
+		default:
 			u.exitCompact(p, variant(box))
-			return
 		}
-		u.exitNormal(p, box)
 	case "mode":
 		switch v {
 		case "normal":
@@ -329,12 +488,16 @@ func (u *UI) picks(r RouteView) bool {
 func (u *UI) exitNormal(p *pal, box ui.Rect) {
 	now := u.heroNowOf(p, false)
 	room := box.W - 2*paneX
+	band := box.H <= exitBandLarge && box.W >= 560
+	if band {
+		room -= exitSideW + space5
+	}
 	type look struct {
 		heroExitLook
 		pick bool
 	}
 	big, small := float32(41), float32(22)
-	low := box.H < 285
+	low := box.H < 285 && !band
 	tight := func(a, b float32) float32 {
 		if low {
 			return a
@@ -344,17 +507,20 @@ func (u *UI) exitNormal(p *pal, box ui.Rect) {
 	if low {
 		big = 34
 	}
-	pad(16).Style(s.Padding(tight(14, 18), paneX, tight(14, 20), paneX)).Children(func() {
+	words := func() {
 		u.exitHead(p)
-		// The whole line, the flag, and the name, opens the drawer.
+		// The whole line, the flag, and the name, opens the cell, or the
+		// drawer where there is no other group to show.
+		leads := func() bool { return u.exitOpens() || u.flowPicks(now.Get().mode, now.Get().rid) }
 		line := ui.ButtonBase().Key("flow-node").Group().Style(s.Direction(s.Horizontal), s.Gap(12), s.Align(s.Baseline), s.Margin(tight(8, 14), -8, 0, -8), s.Padding(2, 8), s.Radius(p.r(radiusBox)), s.MinWidth(0),
-			s.When(func() bool { return u.flowPicks(now.Get().mode, now.Get().rid) }, s.Hover(s.Background(p.hover)), s.Pressed(s.Background(p.hair2))),
+			s.When(leads, s.Hover(s.Background(p.hover)), s.Pressed(s.Background(p.hair2))),
 			s.Cursor(s.CursorPointer)).
-			Label(func() string { return now.Get().headline }).Tooltip(i18n.T("换节点", "Change node")).Disabled(func() bool { return !u.flowPicks(now.Get().mode, now.Get().rid) }).DimDisabled(false).OnClick(func() {
-			if n := now.Peek(); ui.Untrack(func() bool { return u.flowPicks(n.mode, n.rid) }) {
-				u.openDrawer(n.rid)
+			Label(func() string { return now.Get().headline }).Tooltip(func() string {
+			if u.exitOpens() {
+				return i18n.T("选择要显示的分组", "Choose the group to show")
 			}
-		})
+			return i18n.T("换节点", "Change node")
+		}).Disabled(func() bool { return !leads() }).DimDisabled(false).OnClick(func() { u.openCell("hero") })
 		line.Children(func() {
 			u.share(exitMatch{"default"}, "exit", func() ui.Element {
 				return ui.Row().Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Children(func() {
@@ -394,15 +560,32 @@ func (u *UI) exitNormal(p *pal, box ui.Rect) {
 		})
 		u.flowDeck(p, now)
 		ui.Text(u.flowSay).Key("exit-flow").Style(s.FontSize(textBody), s.FontFeatures("tnum"), s.TextColor(p.mute), s.SingleLine(true), s.Margin(3, 0, 0, 0), s.MinHeight(17)).Tooltip(u.flowSay)
-		ui.Spacer()
+	}
+	acts := func() {
 		u.exitDelay(p, now, tight(26, 34))
-		ui.Row().Key("flow-btns").Style(s.Gap(8), s.Margin(tight(10, 16), 0, 0, 0), s.Align(s.Center), s.MinHeight(ctlM), s.NoShrink(true)).Children(func() {
+		btns := ui.Row()
+		if band {
+			hangs(btns, p, false, true)
+		}
+		btns.Key("flow-btns").Style(s.Gap(8), s.MarginTop(tight(10, 16)), s.Align(s.Center), s.MinHeight(ctlM), s.NoShrink(true)).Children(func() {
 			ui.DynamicOn(func() flowHeadLook {
 				n := now.Get()
 				r := u.route(n.rid)
 				return flowHeadLook{n.rid, n.mode, n.nodes, n.imported, u.picks(r), u.policyLong(r)}
 			}, func(l flowHeadLook) { u.flowButtons(p, l) })
 		})
+	}
+	if band {
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Padding(18, paneX), s.Gap(space5), s.Align(s.Stretch)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Children(words)
+			ui.Column().Key("exit-side").Style(s.MinWidth(0), s.NoShrink(true), s.MaxWidth(exitSideW), s.Align(s.End), s.Justify(s.End)).Children(acts)
+		})
+		return
+	}
+	pad(16).Style(s.Padding(tight(14, 18), paneX, tight(14, 20), paneX)).Children(func() {
+		words()
+		ui.Spacer()
+		acts()
 	})
 }
 
@@ -424,47 +607,133 @@ func (u *UI) exitLabel() string {
 	return i18n.T("全部流量的出口", "Exit for all traffic")
 }
 
-// exitHead is the hero's title, in the rule mode the menu of whose exit it
-// shows.
+// exitHead is the hero's title; where another group can be shown, with the
+// mark of a cell that opens.
 func (u *UI) exitHead(p *pal) {
 	type look struct {
 		label, rid string
-		menu       bool
+		opens      bool
 	}
 	ui.Row().Key("exit-head").Style(s.Gap(8), s.Align(s.Center), s.MinWidth(0), s.MinHeight(18), s.NoShrink(true)).Children(func() {
-		ui.DynamicOn(func() look {
-			return look{u.exitLabel(), u.focused(), u.snap.Get().Mode == "rule" && len(u.heroChoices()) > 1}
-		}, func(l look) {
+		ui.DynamicOn(func() look { return look{u.exitLabel(), u.focused(), u.exitOpens()} }, func(l look) {
 			if l.rid != "" {
 				swatch(p.routeColor(l.rid), 8).Style(s.NoShrink(true))
 			}
-			title := func() { cellKicker(p, "exit", l.label).Style(s.SingleLine(true), s.Shrink(1), s.MinWidth(0)) }
-			if !l.menu {
-				title()
+			if l.opens {
+				boardKicker(p, "exit", l.label, false)
 				return
 			}
-			say := i18n.T("选择显示哪个分组的出口", "Choose whose exit to show")
-			lit := s.Background(p.ink.Alpha(.06))
-			b := ui.ButtonBase().Key("exit-route").Style(s.Direction(s.Horizontal), s.Gap(5), s.Align(s.Center), s.Padding(2, 6), s.Margin(-2, -6), s.Radius(p.r(radiusInner)), s.Shrink(1), s.MinWidth(0), s.Hover(lit), s.Pressed(lit)).
-				Label(l.label).Tooltip(say)
-			b.Children(func() {
-				title()
-				chevron(p.mute, false)
+			cellKicker(p, "exit", l.label).Style(s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+		})
+	})
+}
+
+// exitOpens says whether 当前出口 opens: there is a group to choose. Only
+// the rule mode tells them apart.
+func (u *UI) exitOpens() bool {
+	return u.hasRoutesTab() && u.snap.Get().Mode == "rule" && len(u.heroChoices()) > 1
+}
+
+// exitExpanded is 当前出口 open: the groups it can show, each with its node.
+// A press on one shows it, on the whole board, and puts the cell back; its
+// button changes its node, the cell staying open.
+func (u *UI) exitExpanded(p *pal, box ui.Rect) {
+	u.detailHead(p, "exit", i18n.T("当前出口", "Exit now"), func() {
+		detailTitle(p, i18n.T("选择要显示的分组", "Choose the group to show"))
+	}, nil)
+	rows := func() []routeRowItem {
+		all := u.routeRows(p, box.W-2*paneX, 0, true, false)
+		var out []routeRowItem
+		for _, r := range u.heroChoices() {
+			if i := slices.IndexFunc(all, func(it routeRowItem) bool { return it.rid == r.ID }); i >= 0 {
+				out = append(out, all[i])
+			}
+		}
+		return out
+	}
+	ui.ScrollView().Key("exit-groups").Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Role(ui.RoleRadioGroup).Label(i18n.T("选择要显示的分组", "Choose the group to show")).Children(func() {
+		ui.ForStore(rows, func(r routeRowItem) string { return r.rid }, func(rs *ui.Store[routeRowItem]) { u.exitChoice(p, rs, box.W) })
+	})
+	ui.Row().Style(s.Padding(10, paneX, 14, paneX), s.NoShrink(true)).Children(func() {
+		ui.Text(i18n.T("线路、流量、应用和事件也只显示所选分组；选「其他流量」显示全部", "Lines, traffic, apps and events show that group alone too; Other traffic shows everything")).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.MaxLines(2), s.Shrink(1), s.MinWidth(0))
+	})
+}
+
+// exitChoice is a group to show, in 当前出口 open.
+func (u *UI) exitChoice(p *pal, rs *ui.Store[routeRowItem], w float32) {
+	rid := rs.Peek().rid
+	on := func() bool { return u.heroRoute() == rid }
+	show := func() {
+		if rid == routes.Default { // the hero as it is, beside everything
+			u.home.focus.Set("")
+		} else {
+			u.home.focus.Set(rid)
+		}
+		u.home.fold()
+	}
+	chosen := p.card
+	if flat(p) {
+		chosen = focusFill(p)
+	}
+	ui.Row().Key(rid).Style(s.Gap(12), s.MinHeight(56), s.NoShrink(true), s.Align(s.Center), s.Padding(0, paneX), s.BorderColor(p.hair2), ruleB(p), s.When(on, s.Background(chosen))).Children(func() {
+		ui.Show(on, func() {
+			ui.Box().Key("on").Style(s.Position(s.Absolute), s.Left(0), s.Top(0), s.Bottom(0), s.Width(3), s.Background(p.routeColor(rid))).IgnoreInput(true)
+		})
+		u.rowSeen(rs)
+		ui.ButtonBase().Key("show").Style(s.Direction(s.Horizontal), s.Gap(12), s.Align(s.Center), s.Justify(s.Start), s.Height(s.Fill), s.MinHeight(55), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).
+			Role(ui.RoleRadio).Checked(on).Label(func() string { return rs.Get().name }).OnClick(show).Children(func() {
+			swatch(p.routeColor(rid), 8).Style(s.NoShrink(true))
+			ui.Column().Style(s.Gap(2), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)).Children(func() {
+				ui.Row().Style(s.Gap(5), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+					ui.Text(func() string { return rs.Get().name }).Style(s.FontSize(textRow), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+					ui.Show(func() bool { return rs.Get().locked }, func() { lockMark(p, func() RouteView { return u.route(rid) }, 11) })
+				})
+				ui.Text(func() string { return u.policyLong(u.route(rid)) }).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.SingleLine(true))
 			})
-			b.Menu(func(m *ui.Menu) {
-				m.MaxWidth(340)
-				m.Item(say).Disabled(true)
-				cur := cmp.Or(l.rid, routes.Default)
-				for _, r := range u.heroChoices() {
-					m.Item(r.Name).Radio(r.ID == cur).Trailing(u.routeExit(r)).OnClick(func() {
-						if r.ID == routes.Default { // the hero as it is, beside everything
-							u.home.focus.Set("")
-							return
-						}
-						u.home.focus.Set(r.ID)
-					})
-				}
+			type exit struct {
+				has  bool
+				flag string
+			}
+			ui.Row().Style(s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0), s.Align(s.Center)).Children(func() {
+				ui.DynamicOn(func() exit { r := rs.Get(); return exit{r.hasNode, nodeFlag(r.node)} }, func(e exit) {
+					text := func() {
+						ui.Text(func() string { return rs.Get().exit }).Style(s.FontSize(textBody), s.TextColor(p.ink), s.Shrink(1), s.MinWidth(0), s.SingleLine(true))
+					}
+					if e.has {
+						flagged(p, rs.Peek().node, 13.5, text).Style(s.Shrink(1), s.MinWidth(0))
+						return
+					}
+					text()
+				})
 			})
+			ui.Row().Style(s.Width(flowDelayW), s.NoShrink(true), s.Justify(s.End)).Children(func() {
+				type delay struct{ ok, bad bool }
+				ui.DynamicOn(func() delay {
+					r := rs.Get()
+					return delay{r.hasNode, r.hasNode && r.node.Tested && r.node.Delay <= 0}
+				}, func(d delay) {
+					switch {
+					case d.bad:
+						failedDelay(p, rs.Peek().node, 11)
+					case d.ok:
+						ui.Text(func() string { return rs.Get().delay }).Style(s.FontSize(textMeta), s.FontWeight(600), s.FontFeatures("tnum"), s.NoWrap(true),
+							s.TextColor(func() s.Color { n := rs.Get().node; return delayColor(p, n.Delay, n.Tested) }))
+					default:
+						ui.Text("—").Style(s.FontSize(textMeta), s.TextColor(p.mute))
+					}
+				})
+			})
+			if w >= 560 { // what goes through it, where there is room
+				ui.Text(func() string {
+					if d := u.flowOf(u.tick.Get(), rid).down; d > 0 {
+						return fmtRate(d)
+					}
+					return "—"
+				}).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.ink2), s.Width(flowRateW), s.NoShrink(true), s.NoWrap(true), s.TextAlign(s.End))
+			}
+		})
+		ui.Show(func() bool { return u.flowPicks(u.snap.Get().Mode, rid) }, func() {
+			pill(p, i18n.T("换节点", "Change node"), false).Key("change").Style(s.NoShrink(true)).OnClick(func() { u.openDrawer(rid) })
 		})
 	})
 }
@@ -908,7 +1177,7 @@ func (u *UI) fastRows(p *pal, n int) {
 			name := st.Peek().Name
 			on := func() bool { return u.route(routes.Default).Node == name }
 			ui.ButtonBase().Key(name).Style(s.Direction(s.Horizontal), s.Gap(9), s.Height(routeRowH), s.NoShrink(true), s.Align(s.Center), s.Margin(0, -paneX), s.Padding(0, paneX),
-				s.Hover(s.Background(p.hover)), s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.hair2)).
+				s.Hover(s.Background(p.hover)), ruleB(p), s.BorderColor(p.hair2)).
 				Label(st.Peek().Display).OnClick(func() { u.do(func() error { return u.app.selectNode(routes.Default, name) }) }).Children(func() {
 				ui.DynamicOn(func() string { return nodeFlag(st.Get()) }, func(f string) { flagBadge(p, f, 14) })
 				ui.Text(func() string { return st.Get().Display }).Style(s.FontSize(textRow), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
@@ -1141,7 +1410,7 @@ func (u *UI) groupsExpanded(p *pal, box ui.Rect) {
 			detailTitle(p, t)
 		})
 	}, nil)
-	ui.Row().Key("flow-cols").Style(s.Gap(10), s.Padding(8, paneX, 6, paneX), s.Align(s.Center), s.BorderWidth(0, 0, 1, 0), s.BorderColor(p.hair)).Children(func() {
+	ui.Row().Key("flow-cols").Style(s.Gap(10), s.Padding(8, paneX, 6, paneX), s.Align(s.Center), ruleB(p), s.BorderColor(p.hair)).Children(func() {
 		col := func(w float32, name string, end bool) {
 			t := tableHeadText(p, name, p.mute)
 			if w > 0 {
@@ -1365,6 +1634,19 @@ func (u *UI) takeWays(p *pal, size float32) {
 	})
 }
 
+// takeVPN is the one way a tablet's system has, its VPN, in place of the
+// ways: there is nothing to choose, and the cell's switch turns it.
+func (u *UI) takeVPN(p *pal) {
+	on := func() bool { return u.snap.Get().Takeover.On }
+	ui.DynamicOn(on, func(on bool) {
+		col := offWord(p)
+		if on {
+			col = p.ink
+		}
+		dispIn(ui.Text("VPN"), p, col).Key("vpn").Style(s.FontSize(textPage), s.FontWeight(600), s.TextColor(col), s.NoWrap(true))
+	})
+}
+
 // takeSay is what the ways chosen take over.
 func (u *UI) takeSay() (string, bool) {
 	t := u.snap.Get().Takeover
@@ -1385,7 +1667,7 @@ func (u *UI) takeSay() (string, bool) {
 		return t.Tun.Detail, true
 	case !t.On:
 		return i18n.T("未接管，所有应用直接连接", "Not taken over: every app connects directly"), false
-	case t.Tun.Wanted:
+	case t.Tun.Wanted, onMobile, tabletTest:
 		return i18n.T("接管所有应用", "Taking over every app"), false
 	}
 	return i18n.T("接管使用系统代理的应用，例如浏览器", "Taking over apps that use the system proxy, such as browsers"), false
@@ -1556,7 +1838,13 @@ func (u *UI) takeNormal(p *pal, box ui.Rect) {
 		u.takeState(p)
 		ui.Spacer()
 		u.heroSwitch(p)
-	}, func() { u.takeWays(p, choiceSize(p, box.W, wayWord("sys"), wayWord("tun"))) }, u.takeSay, func() { u.takeHint(p) })
+	}, func() {
+		if onMobile || tabletTest {
+			u.takeVPN(p)
+			return
+		}
+		u.takeWays(p, choiceSize(p, box.W, wayWord("sys"), wayWord("tun")))
+	}, u.takeSay, func() { u.takeHint(p) })
 }
 
 // takeGo opens 接管 at its section sec, or 模式 at one of its.
@@ -1646,7 +1934,9 @@ func (u *UI) takeCompact(p *pal, v string) {
 	sub := func() string {
 		sn := u.snap.Get()
 		var parts []string
-		if names := u.entryNames(); len(names) > 0 {
+		if names := u.entryNames(); (onMobile || tabletTest) && sn.Takeover.On {
+			parts = append(parts, "VPN")
+		} else if len(names) > 0 {
 			parts = append(parts, strings.Join(names, " + "))
 		}
 		if sn.Takeover.Lan || gatewaySupported() && u.gatewayShownOn() {

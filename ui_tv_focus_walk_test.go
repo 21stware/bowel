@@ -57,7 +57,7 @@ func TestTVSetupRemote(t *testing.T) {
 // TestTVShellRemote and TestTVShellPickByRemote.
 
 // TestTVSetupSettings: on a TV's first run, 设置 at the top takes the
-// remote's focus as everything else there does, an ink capsule, without
+// remote's focus as everything else there does, lifted and rimmed, without
 // the keyboard's shortcut a TV has no keys for, and left from it goes back
 // to 添加, where right from 添加 came to it, not to the text above.
 func TestTVSetupSettings(t *testing.T) {
@@ -84,9 +84,9 @@ func TestTVSetupSettings(t *testing.T) {
 	at := func(x, y float32) color.NRGBA {
 		return color.NRGBAModel.Convert(img.At(int(x*scale), int(y*scale))).(color.NRGBA)
 	}
-	fill, art := at(r.X+3, r.Y+r.H/2), at(r.X-12, r.Y+r.H/2)
-	if d := max(absDiff(fill.R, art.R), absDiff(fill.G, art.G), absDiff(fill.B, art.B)); d < 120 {
-		t.Errorf("设置 at %v is filled %v on %v: no capsule", r, fill, art)
+	rim, paper := at(r.X+1, r.Y+r.H/2), at(r.X-24, r.Y+r.H/2)
+	if d := max(absDiff(rim.R, paper.R), absDiff(rim.G, paper.G), absDiff(rim.B, paper.B)); d < 100 {
+		t.Errorf("设置 at %v is rimmed %v on %v: the focus doesn't show", r, rim, paper)
 	}
 	if got := tvWalk(tt, ui.KeyLeft); got[0] != "添加" {
 		t.Errorf("left from 设置 went to %q, want 添加", got[0])

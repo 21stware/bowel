@@ -64,11 +64,11 @@ func startHiddenDesc() string {
 }
 
 // homeTab is a text that names the home page by its tab: 主控 where the
-// tabs or the rail call it so (a phone's width, Android, iOS, a TV), 代理 under
-// the desktop's title bar. The width is read once: the window is made
+// tabs or the rail call it so (a phone, a TV), 总控 under the desktop's title
+// bar and on a tablet's rail. The width is read once: the window is made
 // anew as it crosses a phone's (shellIn).
 func (u *UI) homeTab(zh, en, deskZh, deskEn string) string {
-	if ui.Untrack(onPhone) || onMobile || onTV || railTest {
+	if !u.hasRoutesTab() && (ui.Untrack(onPhone) || onMobile || onTV || railTest) {
 		return i18n.T(zh, en)
 	}
 	return i18n.T(deskZh, deskEn)
@@ -84,3 +84,42 @@ func railShown() bool { return railAt(ui.Current().Size().Get().Width) }
 
 // railAt is whether a window w wide has the rail.
 func railAt(w float32) bool { return (onMobile || onTV || railTest) && w >= phoneWidth }
+
+// railUnder is whether a tablet's window w×h has the rail's items along the
+// bottom, held upright: there the width is the page's, and the thumbs are.
+func railUnder(w, h float32) bool { return tabletAt(w, h) && h > w }
+
+// railUnderNow is railUnder of the window as it is.
+func railUnderNow() bool { sz := ui.Current().Size().Get(); return railUnder(sz.Width, sz.Height) }
+
+// railRoom is the width the rail takes of the window.
+func railRoom() float32 {
+	sz := ui.Current().Size().Get()
+	if !railAt(sz.Width) || railUnder(sz.Width, sz.Height) {
+		return 0
+	}
+	return railW
+}
+
+// tabletTest makes a wide window a tablet's where the platform has none (the
+// tests run on a computer).
+var tabletTest bool
+
+// tabletHeight is the height from which a window beside the rail is a
+// tablet's: 总控 fits it. A phone on its side is lower (about 360 to 440).
+const tabletHeight = 560
+
+// onPad is tabletAt of the window, as it is made, for what takes a finger's
+// sizes there (the window is made anew as it turns into another shell).
+func onPad() bool {
+	return ui.Untrack(func() bool { sz := ui.Current().Size().Get(); return tabletAt(sz.Width, sz.Height) })
+}
+
+// tabletAt is whether a window w×h is a tablet's: the desktop's pages, 总控
+// and 路由组 among them, beside the rail. A TV's, 960×540, is one too.
+func tabletAt(w, h float32) bool {
+	if remoteUI() {
+		return railAt(w)
+	}
+	return railAt(w) && h >= tabletHeight && (onMobile || tabletTest)
+}

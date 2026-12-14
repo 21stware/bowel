@@ -2,27 +2,22 @@ package main
 
 // The first run: a window opened with no node sources shows this instead of
 // the tabs, in two steps. 添加节点 takes what the Provider page's add bar
-// takes; once a source is there, 接管流量 offers the two ways of taking over.
+// takes; once a source is there, 开启 takes over with the system proxy (the
+// VPN on a phone), and the other ways are the board's to offer.
 // Taking over, or skipping a step, leaves for the board. It is decided once,
 // as the window opens (openWindow): deleting the last source later stays on
 // the Provider page.
 //
-// The right of the window is the app's icon at the size of the window: the
-// theme color, and the logo's line across it. It draws itself in, carries a
-// band of light while a source is added, and then wears the flags of where
-// the nodes are.
+// Behind the steps is the world in dots, where the places the nodes are in
+// light up (setupWorld).
 
 import (
-	"math"
-	"slices"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
-	"github.com/oboo/moho/internal/settings"
 )
 
 type setupUI struct {
@@ -35,12 +30,17 @@ type setupUI struct {
 	// add is the first step's 添加, where a remote's left from 设置 goes
 	// back to (setupBar).
 	add ui.Element
+
+	// The step's words and controls, the foot and 设置, which the world
+	// behind them keeps clear of, and the first's size, followed.
+	body, foot, gear ui.Element
+	bodySize         *ui.Signal[ui.Size]
 }
 
 type setupErr struct{ msg, input string }
 
 func newSetupUI() setupUI {
-	return setupUI{on: ui.NewSignal(false), err: ui.NewSignal(setupErr{})}
+	return setupUI{on: ui.NewSignal(false), err: ui.NewSignal(setupErr{}), bodySize: ui.NewSignal(ui.Size{})}
 }
 
 // setupLeaves is the first run's way out: it fades off what it covered.
@@ -68,11 +68,9 @@ func (u *UI) setupPage(p *pal) {
 		}
 	})
 	ui.Show(func() bool { return !u.setupReadyNow() }, u.provPaste)
-	fill, line := setupColors(p)
-	// A phone's width has no room for the art beside the steps, nor has a
-	// tablet held upright (the art's 44% leaves its steps under 360 DIPs,
-	// and the art then covered 添加): the steps take the screen, below the
-	// bar with 设置.
+	// A phone's width has no room for the world beside the steps, nor has a
+	// tablet held upright: the steps take the screen, below the bar with
+	// 设置.
 	narrow := func() bool {
 		sz := c.Size().Get()
 		return onPhone() || (sz.Width > 0 && (sz.Width < 820 || sz.Height > sz.Width))
@@ -86,8 +84,17 @@ func (u *UI) setupPage(p *pal) {
 		}
 		return [4]float32{64, 56, 28, 64}
 	}
+	u.setupWorld(p, narrow)
+	// On a large screen the steps stay at a width to read, and leave the
+	// rest to the world.
+	widest := func() float32 {
+		if narrow() {
+			return 1 << 14
+		}
+		return 720
+	}
 	ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch)).Children(func() {
-		ui.Box().Key("steps").Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+		ui.Box().Key("steps").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.MaxWidth(widest)).Children(func() {
 			ui.DynamicOn(u.setupReadyNow, func(ready bool) {
 				ui.Column().Key(ready).Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill),
 					style.PaddingTop(func() float32 { return pads()[0] }), style.PaddingRight(func() float32 { return pads()[1] }),
@@ -99,72 +106,63 @@ func (u *UI) setupPage(p *pal) {
 						roomSize := room.Size()
 						room.Children(func() {
 							ui.Column().Style(style.NoShrink(true), style.Justify(style.Center), style.MinHeight(func() float32 { return roomSize.Get().Height })).Children(func() {
-								if ready {
-									u.setupReady(p)
-								} else {
-									u.setupAdd(p)
-								}
+								body := ui.Column().Key("body").Style(style.NoShrink(true))
+								u.setup.body = body
+								sz := body.Size()
+								ui.Watch(sz.Get, func(now, _ ui.Size) { u.setup.bodySize.Set(now) })
+								body.Children(func() {
+									if ready {
+										u.setupReady(p)
+									} else {
+										u.setupAdd(p)
+									}
+								})
 							})
 						})
 						u.setupFoot(p, ready)
 					})
 			})
 		})
-		ui.Show(func() bool { return !narrow() }, func() { u.setupArt(p, fill, line) })
+		ui.Show(func() bool { return !narrow() }, func() {
+			ui.Box().Key("beside").Style(style.Width(func() float32 { w := c.Size().Get().Width; return w * setupBeside(w) }), style.NoShrink(true))
+		})
 	})
-	// 设置 is on paper, not on the art, where the steps take the screen.
-	u.setupBar(p, func() style.Color {
-		if narrow() {
-			return p.ink2
-		}
-		return line
-	})
+	u.setupBar(p)
 	u.provCameraDialog(p)
 }
 
-// setupColors are the icon's: the theme color as chosen, not the darker one
-// that reads as a line on paper, and whichever of near-black and white shows
-// on it. With no theme color, ink and paper.
-func setupColors(p *pal) (fill, line style.Color) {
-	if p.accentOf == "ink" || !settings.ValidAccent(p.accentOf) {
-		return p.ink, p.paper
+// setupBeside is the share of a window w wide beside the steps: less in a
+// small one, or a TV's, where the headline else takes two lines.
+func setupBeside(w float32) float32 {
+	if w < 1040 {
+		return .38
 	}
-	fill, line = style.Hex(p.accentOf), style.Hex("#171615")
-	if white := style.Hex("#ffffff"); contrast(white, fill) > contrast(line, fill) {
-		line = white
-	}
-	return fill, line
+	return .44
 }
 
-// setupBar is the window's top edge, to drag it by, with 设置 over the art
-// (line, the color on it, followed).
-func (u *UI) setupBar(p *pal, line func() style.Color) {
+// setupBar is the window's top edge, to drag it by, with 设置.
+func (u *UI) setupBar(p *pal) {
 	c := ui.Current()
-	// The settings button is made in line's color: made anew as it
-	// changes, with the window's width.
 	ui.Row().Key("bar").Style(style.Position(style.Absolute), style.Top(0), style.Left(0), style.Right(0),
 		style.Height(func() float32 { return max(c.TitleBar().Get().Height, 50) }),
 		style.PaddingRight(func() float32 { return c.TitleBar().Get().Right + 16 }),
 		style.PaddingLeft(func() float32 { return c.TitleBar().Get().Left + 14 }),
 		style.Justify(style.End), style.Align(style.Center)).DragWindow().
 		Children(func() {
-			ui.DynamicOn(line, func(col style.Color) {
-				q := *p
-				q.ink2, q.hair2 = col, col.Alpha(.12)
-				b := u.settingsButton(&q)
-				if tvMode() {
-					// Left from 设置, alone at the top right, goes back to
-					// 添加, whose right comes to it, not to the text box
-					// nearer to it by where things are.
-					b.OnKey(func(k ui.KeyEvent) bool {
-						if k.Key != ui.KeyLeft || k.Mods != 0 || !u.setup.add.Valid() {
-							return false
-						}
-						u.setup.add.Focus()
-						return true
-					})
-				}
-			})
+			b := u.settingsButton(p)
+			u.setup.gear = b
+			if tvMode() {
+				// Left from 设置, alone at the top right, goes back to
+				// 添加, whose right comes to it, not to the text box
+				// nearer to it by where things are.
+				b.OnKey(func(k ui.KeyEvent) bool {
+					if k.Key != ui.KeyLeft || k.Mods != 0 || !u.setup.add.Valid() {
+						return false
+					}
+					u.setup.add.Focus()
+					return true
+				})
+			}
 		})
 }
 
@@ -278,7 +276,7 @@ func (u *UI) setupReady(p *pal) {
 		return i18n.T("来源已添加", "Source added")
 	}
 	setupTitle(p, func() string { return i18n.T("来自 ", "From ") + first().Name }, title,
-		i18n.T("选择 Bowel 接管流量的方式，之后可以随时更改。", "Choose how Bowel takes over traffic. You can change this anytime."))
+		setupOnLede())
 	ui.Show(func() bool { return first().Error != "" }, func() {
 		ui.Text(func() string { return first().Error }).Style(style.FontSize(textMeta), style.TextColor(p.signal), style.MaxLines(2), style.Margin(10, 0, 0, 0))
 	})
@@ -297,12 +295,46 @@ func (u *UI) setupReady(p *pal) {
 		}, func(routingLine) { u.provRouting(p, ui.Untrack(first), true) })
 	})
 	u.provUseDialog(p) // 使用它们 asks there before pausing the rules
-	ui.Column().Style(style.Gap(10), style.Margin(28, 0, 0, 0)).Children(func() {
-		if onMobile { // no system proxy on a phone: the VPN is the one way in
-			u.choice(p, "tun", "VPN", i18n.T("所有应用 · 首次需要在系统弹窗里允许", "All apps · Allow it in the system dialog the first time"))
-			return
-		}
-		u.entryChoices(p)
+	u.setupOnBtn(p)
+}
+
+// setupOnLede is what turning Bowel on does.
+func setupOnLede() string {
+	if onMobile {
+		return i18n.T("开启后，所有应用都会通过 Bowel 上网。首次需要在系统弹窗里允许。", "Once on, all apps go online through Bowel. Allow it in the system dialog the first time.")
+	}
+	return i18n.T("开启后，浏览器和大多数应用会通过 Bowel 上网。", "Once on, browsers and most apps go online through Bowel.")
+}
+
+// setupOnBtn turns Bowel on: the system proxy, or a phone's VPN.
+func (u *UI) setupOnBtn(p *pal) {
+	label := i18n.T("开启 Bowel", "Turn on Bowel")
+	h := float32(ctlL)
+	if onMobile {
+		h = ctlTouch
+	}
+	ui.Row().Key("on").Style(style.Margin(28, 0, 0, 0)).Children(func() {
+		ui.DynamicOn(func() bool { return u.pending("entry:sys") || u.pending("entry:tun") }, func(busy bool) {
+			word := label
+			b := ui.ButtonBase().Key("on-btn").Label(label).Style(style.MinWidth(148))
+			b.Style(style.Grow(func() float32 { // across a phone
+				if onPhone() {
+					return 1
+				}
+				return 0
+			}))
+			fg := ctlFrame(b, p, ctlPrimary, h)
+			if tvMode() {
+				tvFocusRoom(b, p)
+			}
+			if busy {
+				word = i18n.T("正在开启…", "Turning on…")
+				b.Disabled(true).DimDisabled(false).Busy(true)
+			}
+			b.OnClick(func() { u.do(func() error { return u.app.setSystemProxy(true) }) }).Children(func() {
+				shimmer(ctlWord(p, word, fg, 600), busy, p).Style(style.TextColor(fg))
+			})
+		})
 	})
 }
 
@@ -311,9 +343,11 @@ func (u *UI) setupReady(p *pal) {
 func (u *UI) setupFoot(p *pal, ready bool) {
 	word, skip := i18n.T("添加节点", "Add nodes"), i18n.T("稍后再添加", "Add one later")
 	if ready {
-		word, skip = i18n.T("接管流量", "Take over traffic"), i18n.T("暂不接管，先进入主界面", "Not now, open the main window")
+		word, skip = i18n.T("开启", "Turn on"), i18n.T("暂不开启，先进入主界面", "Not now, open the main window")
 	}
-	ui.Row().Style(style.Gap(10), style.Align(style.Center)).Children(func() {
+	foot := ui.Row().Style(style.Gap(10), style.Align(style.Center))
+	u.setup.foot = foot
+	foot.Children(func() {
 		for i := range 2 {
 			col := p.hair
 			if i == 0 || ready {
@@ -323,137 +357,18 @@ func (u *UI) setupFoot(p *pal, ready bool) {
 		}
 		kicker(p, word).Style(style.Margin(0, 0, 0, 4), style.NoWrap(true))
 		ui.Spacer()
-		ui.ButtonBase().Key("skip").Group().Style(style.Padding(5, 6), style.Margin(-5, -6)).Label(skip).OnClick(u.setupLeave).Children(func() {
+		out := ui.ButtonBase().Key("skip").Group().Style(style.Padding(5, 6), style.Margin(-5, -6)).Label(skip).OnClick(u.setupLeave)
+		if tvMode() {
+			tvFocusRoom(out.Style(style.Padding(8, 14), style.Margin(-8, -14), style.Radius(p.r(ctlR))), p)
+		}
+		out.Children(func() {
 			ui.Text(skip).Style(style.FontSize(textBody), style.FontWeight(500), style.TextColor(p.mute), style.NoWrap(true))
 		})
 	})
 }
 
-// ---- The art ----
-
-// setupFlags are the pictures of the first few places the nodes are in.
-func setupFlags(nodes []NodeView) []*ui.SVG {
-	const most = 7
-	var out []*ui.SVG
-	seen := map[string]bool{}
-	for _, n := range nodes {
-		cc := countryCode(nodeFlag(n))
-		if cc == "" || seen[cc] {
-			continue
-		}
-		seen[cc] = true
-		if pic := flagSVG(cc); pic != nil {
-			out = append(out, pic)
-			if len(out) == most {
-				break
-			}
-		}
-	}
-	return out
-}
-
-// setupArt is the window's right: the icon at its size, which draws its
-// line in once, carries a band while a source is added, and wears the
-// flags of the nodes once there are some.
-func (u *UI) setupArt(p *pal, fill, line style.Color) {
-	box := ui.Box().Key("art").Style(style.Width(style.Percent(44)), style.NoShrink(true), style.Background(fill)).AccessHidden(true)
-	drawIn := motion
-	drawIn.Duration = 1500 * time.Millisecond
-	k := animateIn(0, 1, drawIn)
-	beads := motion
-	beads.Duration = 900 * time.Millisecond
-	worn := ui.AnimateTo(func() float32 {
-		if u.setupReadyNow() {
-			return 1
-		}
-		return 0
-	}, beads)
-	adding := func() bool { return u.pending("add") }
-	flags := ui.NewMemoFunc(func() []*ui.SVG { return setupFlags(u.snap.Get().Nodes) }, slices.Equal)
-	// The band runs while a source is being added, from where it starts.
-	var flow *ui.Animated
-	ui.Show(adding, func() {
-		flow = ui.Loop(1500*time.Millisecond, ui.Linear)
-		ui.OnCleanup(func() { flow = nil })
-		ui.Effect(func() { flow.Get(); box.Repaint() })
-	})
-	ui.Effect(func() { k.Get(); worn.Get(); flags.Get(); box.Repaint() })
-	box.Draw(func(pt *ui.Painter, r ui.Rect) {
-		f := float32(-1)
-		if flow != nil {
-			f = flow.Peek()
-		}
-		setupDraw(pt, r, line, k.Peek(), f, worn.Peek(), flags.Peek())
-	})
-}
-
-// setupDraw paints the logo's line in r, k of it drawn. While flow is not
-// negative the line goes quiet and a band runs along it, at flow of its
-// length. flags sit in the line, spread along it, worn of the way grown.
-func setupDraw(pt *ui.Painter, r ui.Rect, line style.Color, k, flow, worn float32, flags []*ui.SVG) {
-	s := min(r.W/194, r.H/188) * .72
-	ox, oy := r.X+(r.W-200*s)/2, r.Y+(r.H-200*s)/2
-	trace := func() *ui.Path {
-		var path ui.Path
-		path.MoveTo(ox+float32(logoPoints[0])*s, oy+float32(logoPoints[1])*s)
-		for i := 2; i+1 < len(logoPoints); i += 2 {
-			path.LineTo(ox+float32(logoPoints[i])*s, oy+float32(logoPoints[i+1])*s)
-		}
-		return &path
-	}
-	width := logoWidth * s
-	if flow >= 0 {
-		pt.StrokePath(trace().Trim(0, k), width, line.Alpha(.28))
-		pt.StrokePath(trace().Trim(max(0, flow*1.3-.3), min(k, flow*1.3)), width, line)
-	} else if k > 0 && k < 1 && line.A == 255 {
-		// As it grows, in pieces: the engine keeps the masks of those
-		// drawn and makes the last one's alone, not the whole line's,
-		// which takes a TV most of a tenth of a second a frame. Long ones,
-		// as two's edges show a hair bolder where they meet.
-		const per = 52
-		at := func(i int) (x, y float32) { return ox + float32(logoPoints[2*i])*s, oy + float32(logoPoints[2*i+1])*s }
-		step := func(i int) float32 { // from point i to the next
-			ax, ay := at(i)
-			bx, by := at(i + 1)
-			return float32(math.Hypot(float64(bx-ax), float64(by-ay)))
-		}
-		n := len(logoPoints)/2 - 1
-		var left float32 // of the line to draw
-		for i := range n {
-			left += step(i)
-		}
-		if left *= k; left < width {
-			// Its start fades in, which Trim does of the whole.
-			pt.StrokePath(trace().Trim(0, k), width, line)
-			return
-		}
-		for from := 0; from < n && left > 0; from += per {
-			var piece ui.Path
-			piece.MoveTo(at(from))
-			for i := from; i < min(from+per, n) && left > 0; i++ {
-				x, y := at(i + 1)
-				if d := step(i); d > left {
-					ax, ay := at(i)
-					x, y = ax+(x-ax)*left/d, ay+(y-ay)*left/d
-				}
-				left -= step(i)
-				piece.LineTo(x, y)
-			}
-			pt.StrokePath(&piece, width, line)
-		}
-	} else {
-		pt.StrokePath(trace().Trim(0, k), width, line)
-	}
-	// One after another, down the line.
-	points := len(logoPoints) / 2
-	for i, pic := range flags {
-		g := max(0, min(1, worn*float32(len(flags))-float32(i)))
-		if g <= 0 {
-			break
-		}
-		at := (i + 1) * (points - 1) / (len(flags) + 1)
-		x, y := ox+float32(logoPoints[2*at])*s, oy+float32(logoPoints[2*at+1])*s
-		d := width * .82 * g
-		pt.Image(pic, ui.Rect{X: x - d/2, Y: y - d/2, W: d, H: d}, ui.Contain)
-	}
+// setupLogoAt is the scale of the logo in r, and where its corner is.
+func setupLogoAt(r ui.Rect) (s, x, y float32) {
+	s = min(r.W/194, r.H/188) * .72
+	return s, r.X + (r.W-200*s)/2, r.Y + (r.H-200*s)/2
 }

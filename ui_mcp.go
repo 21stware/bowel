@@ -41,33 +41,39 @@ func mcpJSON(exe string) string {
 
 func (u *UI) mcpSection(p *pal, _ settings.Settings) {
 	sectionNote(p, i18n.T("让 Claude Code 等 agent 通过 MCP 读取并修改 Bowel 的配置", "Let agents such as Claude Code read and change Bowel's configuration over MCP"))
-	optRow(p, i18n.T("agent 变更时", "When an agent makes a change"), i18n.T("读取总是允许；修改时先问你、直接允许，或一律拒绝", "Reading is always allowed; a change asks you first, goes through, or is refused"), func() {
-		names := []string{i18n.T("询问", "Ask"), i18n.T("始终允许", "Always allow"), i18n.T("不允许", "Don't allow")}
-		u.optSegment(p, "mcppolicy", i18n.T("agent 变更时", "When an agent makes a change"), names, func() int {
-			s := u.shownSettings()
-			return max(0, slices.Index(settings.MCPPolicies, s.Policy()))
-		}, func(i int) {
-			v := settings.MCPPolicies[i]
-			u.setOpt(func(s *settings.Settings) { s.MCPPolicy = v })
+	optGroup(p, "", func() {
+		optRow(p, i18n.T("agent 变更时", "When an agent makes a change"), i18n.T("读取总是允许；修改时先问你、直接允许，或一律拒绝", "Reading is always allowed; a change asks you first, goes through, or is refused"), func() {
+			names := []string{i18n.T("询问", "Ask"), i18n.T("始终允许", "Always allow"), i18n.T("不允许", "Don't allow")}
+			u.optSegment(p, "mcppolicy", i18n.T("agent 变更时", "When an agent makes a change"), names, func() int {
+				s := u.shownSettings()
+				return max(0, slices.Index(settings.MCPPolicies, s.Policy()))
+			}, func(i int) {
+				v := settings.MCPPolicies[i]
+				u.setOpt(func(s *settings.Settings) { s.MCPPolicy = v })
+			})
 		})
 	})
-
-	optHeading(p, i18n.T("接入 agent", "Connect an agent"))
-	exe := mcpCommand()
-	u.mcpSnippet(p, "mcpClaude", "Claude Code", i18n.T("在终端运行这条命令", "Run this command in a terminal"), mcpClaudeCommand(exe))
-	u.mcpSnippet(p, "mcpJSON", i18n.T("其他客户端", "Other clients"), i18n.T("加到客户端的 MCP 配置里（stdio）；Bowel 没开时会自己打开", "Add this to the client's MCP config (stdio); Bowel opens itself when it isn't running"), mcpJSON(exe))
+	optGroup(p, i18n.T("接入 agent", "Connect an agent"), func() {
+		exe := mcpCommand()
+		u.mcpSnippet(p, "mcpClaude", "Claude Code", i18n.T("在终端运行这条命令", "Run this command in a terminal"), mcpClaudeCommand(exe))
+		u.mcpSnippet(p, "mcpJSON", i18n.T("其他客户端", "Other clients"), i18n.T("加到客户端的 MCP 配置里（stdio）；Bowel 没开时会自己打开", "Add this to the client's MCP config (stdio); Bowel opens itself when it isn't running"), mcpJSON(exe))
+		if searching() {
+			return
+		}
+		// The server's state and the agents' changes are the app's, outside
+		// the snapshot: made anew as it says they changed (settingsRedraw).
+		ui.Column().Style(style.Padding(11, 0), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
+			ui.DynamicOn(u.set.outside.Get, func(int) { kv(p, u.mcpRows()) })
+		})
+	})
 	if searching() {
 		return
 	}
-	// The server's state and the agents' changes are the app's, outside
-	// the snapshot: made anew as it says they changed (settingsRedraw).
-	ui.Column().Style(style.Padding(11, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		ui.DynamicOn(u.set.outside.Get, func(int) { kv(p, u.mcpRows()) })
-	})
 
-	optHeading(p, i18n.T("最近的 agent 变更", "Recent agent changes"))
-	ui.Column().Children(func() {
-		ui.DynamicOn(u.set.outside.Get, func(int) { u.mcpChanges(p) })
+	optGroup(p, i18n.T("最近的 agent 变更", "Recent agent changes"), func() {
+		ui.Column().Children(func() {
+			ui.DynamicOn(u.set.outside.Get, func(int) { u.mcpChanges(p) })
+		})
 	})
 }
 
@@ -103,7 +109,7 @@ func (u *UI) mcpChanges(p *pal) {
 		return
 	}
 	for i, ch := range list {
-		ui.Row().Key("chg"+strconv.Itoa(i)).Style(style.Gap(10), style.Padding(7, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+		ui.Row().Key("chg"+strconv.Itoa(i)).Style(style.Gap(10), style.Padding(7, 0), style.Align(style.Center), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
 			ui.Text(ch.At.Format("15:04:05")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Font("SF Mono, Menlo"), style.NoShrink(true))
 			word, col := i18n.T("已应用", "Applied"), p.good
 			switch ch.Outcome {

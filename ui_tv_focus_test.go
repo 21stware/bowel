@@ -18,7 +18,7 @@ func railBeside(t *testing.T, pg string) (*UI, *ui.Tester) {
 	tt := ui.NewTester(func() {
 		p := palette()
 		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Gap(24)).Children(func() {
-			u.navRail(p)
+			u.navRail(p, false)
 			ui.Column().Style(s.Gap(8)).Children(func() {
 				// Level with the rail's top, as a page starts at the top.
 				ui.Button("top content").OnClick(func() {})

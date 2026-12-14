@@ -254,7 +254,7 @@ func (u *UI) shareBox(key string, build func() ui.Element) {
 // rowLine is a route row's box: its line under it.
 func rowLine(p *pal) func() ui.Element {
 	return func() ui.Element {
-		return ui.Box().Style(style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0))
+		return ui.Box().Style(style.BorderColor(p.hair2), ruleB(p))
 	}
 }
 
@@ -474,7 +474,7 @@ type boardLayout struct {
 // the page's size, the others staying as they are under it.
 func (u *UI) layBoard(w, hh float32, x string, colY float32) boardLayout {
 	if u.hasRoutesTab() {
-		return layControl(w, hh, x, u.shownSettings().LargeText)
+		return layControl(w, hh, x, colY, u.shownSettings().LargeText)
 	}
 	l := boardLayout{w: w, h: hh, contentH: hh, short: hh < shortBoard}
 	for i, cl := range cells {
@@ -532,6 +532,13 @@ func (u *UI) homePage(p *pal) {
 			return
 		}
 		if l := h.layout(); !slices.Contains(l.ids[:], x) || l.control && !controlOpens(x) {
+			c.Post(h.fold)
+		}
+	})
+	// 当前出口 open with no other group left to show, as in the global mode,
+	// is put back.
+	ui.Watch(func() bool { return h.x.Get() == "hero" && h.board != nil && h.layout().control && !u.exitOpens() }, func(gone, _ bool) {
+		if gone {
 			c.Post(h.fold)
 		}
 	})
@@ -657,7 +664,7 @@ func (u *UI) cell(p *pal, i int, id string, lay *ui.Memo[boardLayout]) {
 		switch x := h.x.Get(); {
 		case x == id:
 			return "expanded"
-		case x != "" && !lay.Get().column: // in the column, the open one covers the others
+		case x != "" && (!lay.Get().column || lay.Get().control): // in the column, the open one covers the others
 			return "compact"
 		}
 		return "normal"
@@ -1307,7 +1314,7 @@ func (u *UI) detailHead(p *pal, cell, label string, title func(), right func()) 
 	// The label has a line of its own, so the controls and × center on the
 	// title rather than on label and title together, which left them
 	// floating between the two.
-	ui.Column().Style(style.Gap(space1), style.Padding(space4, paneX, space3, paneX), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Column().Style(style.Gap(space1), style.Padding(space4, paneX, space3, paneX), style.BorderColor(p.hair), ruleB(p)).Children(func() {
 		cellKicker(p, cell, label)
 		ui.Row().Style(style.Gap(14), style.Align(style.Center)).Children(func() {
 			ui.Column().Style(style.Grow(1)).Children(title)
@@ -1762,55 +1769,6 @@ func (p *pal) heroSize(s string, room float32, flag bool, big, small float32) (s
 	return small, false
 }
 
-// entryChoices are the two ways of taking over, to press.
-func (u *UI) entryChoices(p *pal) {
-	u.choice(p, "sys", i18n.T("系统代理", "System proxy"), i18n.T("浏览器和大多数应用 · 推荐", "Browsers and most apps · Recommended"))
-	install := func() string {
-		switch {
-		case tunAsks:
-			return i18n.T("所有应用 · Windows 每次启动内核时都会请求授权", "All apps · Windows asks for authorization each time the core starts")
-		case u.snap.Get().Takeover.Tun.Status != "install":
-			return i18n.T("所有应用，包括不认系统代理的", "All apps, including those that ignore the system proxy")
-		}
-		return i18n.T("所有应用 · 首次需要授权", "All apps · Needs authorization the first time")
-	}
-	ui.DynamicOn(install, func(desc string) { u.choice(p, "tun", "TUN", desc) })
-}
-
-// choice is a way of taking over, to press: word, and desc under it, or
-// while it applies, how it goes.
-func (u *UI) choice(p *pal, id, word, desc string) {
-	busy := func() bool { return u.pending("entry:" + id) }
-	b := ui.ButtonBase().Key(id).Style(style.Direction(style.Vertical), style.Align(style.Start), style.Padding(14, 18), style.Radius(p.r(radiusPanel)), style.BorderWidth(1), style.BorderColor(p.hair), style.Gap(3),
-		style.When(busy, chosenBox(p)),
-		colorsFade())
-	b.OnClick(func() {
-		if id == "sys" {
-			u.do(func() error { return u.app.setSystemProxy(true) })
-		} else {
-			u.do(func() error { return u.app.setTun(true) })
-		}
-	}).Children(func() {
-		ui.DynamicOn(busy, func(busy bool) {
-			shimmer(disp(ui.Text(word), p).Style(style.FontSize(textTitle), style.FontWeight(600), style.TextColor(p.ink), fly(entryMatch{id})), busy, p)
-		})
-		msg := func() string {
-			if !busy() {
-				return desc
-			}
-			t := u.snap.Get().Takeover.Tun
-			switch {
-			case id == "tun" && t.Asking:
-				return tunAskWait()
-			case id == "tun" && t.Status == "install":
-				return i18n.T("正在安装，请在系统弹窗中确认…", "Installing; confirm in the system dialog…")
-			}
-			return i18n.T("正在接管…", "Taking over…")
-		}
-		ui.Text(msg).Style(style.FontSize(textMeta), style.TextColor(p.mute))
-	})
-}
-
 func stabilityBars(p *pal, hist []int, w, h float32) ui.Element {
 	return stabilityBarsIn(p, p.ink.Alpha(.7), hist, w, h)
 }
@@ -2203,8 +2161,8 @@ func (u *UI) pickHead(p *pal, rid string, lead func(), list *ui.Memo[pickList], 
 	if lead != nil {
 		lead()
 	}
-	ui.Row().Style(style.Gap(regionBarGap), style.Padding(0, regionBarPad, space4, regionBarPad), style.BorderColor(p.hair2), style.Align(style.Start), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		bar := ui.Row().Key("nfbar").Style(style.Wrap(true), style.GapX(6), style.GapY(4), style.Align(style.Center), style.Padding(2, 2, 2, 10), style.MinHeight(ctlM), style.Radius(p.r(ctlR)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.Grow(1), style.Basis(0), style.MinWidth(0))
+	hangs(ui.Row(), p, true, true).Style(style.Gap(regionBarGap), style.Padding(0, regionBarPad, space4, regionBarPad), style.BorderColor(p.hair2), style.Align(style.Start), ruleB(p)).Children(func() {
+		bar := ui.Row().Key("nfbar").Style(style.Wrap(true), style.GapX(6), style.GapY(4), style.Align(style.Center), style.Padding(2, 2, 2, 10), style.MinHeight(ctlH(ctlM)), style.Radius(p.r(ctlR)), controlEdge(p), style.Grow(1), style.Basis(0), style.MinWidth(0))
 		// The chips are made again as the range, the regions or picking
 		// change; the search after them is not, so a subscription's update
 		// does not take its focus mid-word. ＋ 筛选 offers the fields the
@@ -2386,7 +2344,7 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 	}
 	ordered := it.place > 0
 	ink := p.ink
-	row := ui.ButtonBase().Key(n.Name).Style(style.Padding(8, nodeX()), style.Gap(nodeGap), style.Direction(style.Horizontal), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0))
+	row := ui.ButtonBase().Key(n.Name).Style(style.Padding(8, nodeX()), style.Gap(nodeGap), style.Direction(style.Horizontal), style.Align(style.Center), style.BorderColor(p.hair2), ruleB(p))
 	// The current node is marked quietly: a faint wash, not an inverted row
 	// that outshines the whole sheet. On a desktop a row is a block in from
 	// the sheet's edges, with no line under it.
@@ -2437,10 +2395,6 @@ func (u *UI) pickNode(p *pal, rid string, it pickRow, seePage string, phone bool
 		if ordered {
 			dropMark()
 			g := u.orderGrip(p, row, rid, n.Name)
-			if phone {
-				// Without it a finger on the grip scrolls the list.
-				g.OnPointer(func(ui.PointerEvent) {}).DragAxis(style.Vertical)
-			}
 			if fold {
 				g.Role(ui.RoleButton).Label(i18n.T("调整顺序", "Reorder") + ", " + n.Display).AccessHidden(false).Focusable().OnClick(func() { arrange(n.Name) })
 				u.takesOrderFocus(g, rid, n.Name, "grip")
@@ -2596,7 +2550,7 @@ func (u *UI) siteStrip(p *pal, r RouteView, testing bool, seePage string) {
 	if len(r.Sites) == 0 { // the sites are set in 测速's menu
 		return
 	}
-	ui.Row().Style(style.Gap(space3), style.Padding(space3, paneX), style.BorderColor(p.hair2), style.Align(style.Center), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Row().Style(style.Gap(space3), style.Padding(space3, paneX), style.BorderColor(p.hair2), style.Align(style.Center), ruleB(p)).Children(func() {
 		ui.Row().Style(style.Wrap(true), style.GapX(space5), style.GapY(4), style.Align(style.Center), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 			ui.Text(i18n.T("经当前节点", "Through this node")).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true)).
 				Tooltip(i18n.T("经当前节点请求各站点的耗时，不是下载速度", "Time to request each site through this node, not its download speed"))
@@ -2668,7 +2622,7 @@ func (u *UI) targetsBody(p *pal, rid string, done func()) {
 		ui.Dynamic(func() {
 			list := targets()
 			for i, t := range list {
-				ui.Row().Key(t.URL).Style(style.Gap(10), style.Padding(7, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+				ui.Row().Key(t.URL).Style(style.Gap(10), style.Padding(7, 0), style.Align(style.Center), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
 					ui.Column().Style(style.Gap(1), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 						ui.Text(t.Name).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.MaxLines(1), style.Ellipsis("…"))
 						ui.Text(t.URL).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.MaxLines(1), style.Ellipsis("…")).Tooltip(t.URL)
@@ -2918,7 +2872,7 @@ func modeNote(m string) string {
 // section is a row of an expanded view: a title on the left, the
 // content, and a control on the right.
 func section(p *pal, title, sub string, content func(), control func()) {
-	ui.Row().Style(style.Gap(18), style.Padding(14, 0), style.BorderColor(p.hair2), style.Align(style.Start), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Row().Style(style.Gap(18), style.Padding(14, 0), style.BorderColor(p.hair2), style.Align(style.Start), ruleB(p)).Children(func() {
 		ui.Column().Style(style.Width(180), style.Gap(3)).Children(func() {
 			dialogTitle(p, title)
 			if sub != "" {
@@ -3513,16 +3467,20 @@ func (u *UI) appsTable(p *pal, apps func() []AppRate) {
 		}
 		return peak
 	})
+	nameW, barW := float32(160), float32(100)
+	if l := u.home.layout(); l.column && l.w < 640 { // the host keeps room to be read
+		nameW, barW = 110, 56
+	}
 	u.appRows(apps, func(app string, a func() AppRate) {
 		// The hover reaches out past the text, which keeps to the cards' edge.
-		ui.ButtonBase().Key(app).Style(style.Direction(style.Horizontal), style.Gap(14), style.Padding(11, 6), style.Margin(0, -6), style.Align(style.Center), style.Radius(p.r(radiusInner)), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0),
+		ui.ButtonBase().Key(app).Style(style.Direction(style.Horizontal), style.Gap(14), style.Padding(11, 6), style.Margin(0, -6), style.Align(style.Center), style.Radius(p.r(radiusInner)), style.BorderColor(p.hair2), ruleB(p),
 			style.Hover(style.Background(p.hover))).
 			OnClick(func() { u.act.filterApp(app); u.page.Set("activity") }).Children(func() {
 			u.share(appMatch{app}, "app:"+app, func() ui.Element {
-				return ui.Text(app).Style(style.FontSize(textRow), style.FontWeight(700), style.TextColor(p.ink), style.Width(160), style.NoShrink(true), style.MaxLines(1), style.Ellipsis("…")).Tooltip(app)
+				return ui.Text(app).Style(style.FontSize(textRow), style.FontWeight(700), style.TextColor(p.ink), style.Width(nameW), style.NoShrink(true), style.MaxLines(1), style.Ellipsis("…")).Tooltip(app)
 			})
 			ui.Text(func() string { return a().Host }).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Grow(1), style.Shrink(1), style.Basis(0), style.MinWidth(0), style.MaxLines(1), style.Ellipsis("…"))
-			appBar(p, func() AppRate { r := a(); r.Route = u.toldApart(r.Route); return r }, peak, 100)
+			appBar(p, func() AppRate { r := a(); r.Route = u.toldApart(r.Route); return r }, peak, barW)
 			ui.Text(func() string { return fmtRate(a().Down) }).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(p.ink), style.Width(80), style.NoShrink(true), style.NoWrap(true), style.TextAlign(style.End))
 			ui.Text(func() string { return fmt.Sprintf(i18n.T("%d 连接", "%d conns"), a().Conns) }).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.MinWidth(54), style.NoShrink(true), style.NoWrap(true))
 			ui.Text("›").Style(style.FontSize(textBody), style.TextColor(p.mute), style.NoShrink(true))
@@ -3758,7 +3716,7 @@ func (u *UI) compactRouteRows(p *pal) {
 		row := ui.Row().Key(rid).Style(style.Gap(10), style.Align(style.Stretch), style.Padding(8, 0))
 		row.Children(func() {
 			ui.Box().Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(0), stay(boxMatch{"card:" + rid}),
-				style.BorderWidth(0, 0, 1, 0), style.BorderColor(func() style.Color {
+				ruleB(p), style.BorderColor(func() style.Color {
 					if st.Get().last {
 						return style.Transparent
 					}

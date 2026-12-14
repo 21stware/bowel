@@ -20,18 +20,23 @@ const (
 	// tableRowYTouch is a phone list's row padding: the desktop's, and a
 	// finger's room more, the rows lines of a card rather than a table's.
 	tableRowYTouch = 10
+	// tableRowYPad is a tablet's, which has no line between rows.
+	tableRowYPad   = 11
 	tableHeadTrack = .6
 )
 
 // tableHeadRule is the line under a table's head: a shade firmer than the
 // lines between rows, so the head reads as one.
 func tableHeadRule(e ui.Element, p *pal) ui.Element {
-	return e.Style(style.BorderWidth(0, 0, 1, 0), style.BorderColor(p.hair))
+	return e.Style(ruleB(p), style.BorderColor(p.hair))
 }
 
 // tableRowRule is the line under a row.
 func tableRowRule(e ui.Element, p *pal) ui.Element {
-	return e.Style(style.BorderWidth(0, 0, 1, 0), style.BorderColor(p.hair2))
+	if flat(p) { // rows stand apart by their room
+		e.Style(style.PaddingTop(tableRowYPad), style.PaddingBottom(tableRowYPad))
+	}
+	return e.Style(ruleB(p), style.BorderColor(p.hair2))
 }
 
 // tableHeadText is a column's name in a head.

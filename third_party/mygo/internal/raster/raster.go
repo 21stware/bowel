@@ -641,18 +641,25 @@ func inset(s *shape, i int, v float32) float32 {
 // solidSpan returns the pixels of the row between y0 and y1 that the
 // rounded rectangle covers entirely; lo >= hi when there are none.
 func solidSpan(s *shape, y0, y1 float32) (lo, hi int) {
+	left, right := solidEdges(s, y0, y1)
+	return int(math.Ceil(float64(left))), int(math.Floor(float64(right)))
+}
+
+// solidEdges returns where the rows from y0 to y1 are inside s entirely,
+// before rounding to whole pixels; right is not past left for nowhere.
+func solidEdges(s *shape, y0, y1 float32) (left, right float32) {
 	rc := s.r
 	if y0 < rc.Y || y1 > rc.Y+rc.H {
 		return 0, 0
 	}
 	if !hasRadii(s.radii) {
-		return int(math.Ceil(float64(rc.X))), int(math.Floor(float64(rc.X + rc.W)))
+		return rc.X, rc.X + rc.W
 	}
 	// The corners narrow the row the most at its edge nearer to theirs.
 	top, bottom := y0-rc.Y, rc.Y+rc.H-y1
-	left := rc.X + max(inset(s, 0, top), inset(s, 3, bottom))
-	right := rc.X + rc.W - max(inset(s, 1, top), inset(s, 2, bottom))
-	return int(math.Ceil(float64(left))), int(math.Floor(float64(right)))
+	left = rc.X + max(inset(s, 0, top), inset(s, 3, bottom))
+	right = rc.X + rc.W - max(inset(s, 1, top), inset(s, 2, bottom))
+	return left, right
 }
 
 func abs(v float32) float32 {

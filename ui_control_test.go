@@ -328,19 +328,50 @@ func TestControlGroupsDownFirst(t *testing.T) {
 	}
 }
 
-// TestControlHeroGroup: the hero's menu picks whose exit it shows; a press
-// on the hero opens the drawer rather than the cell.
+// TestControlHeroGroup: 当前出口 opens into the groups it can show. A press
+// on one shows it, and puts the cell back; the button beside it opens the
+// drawer on it, the cell staying open. Where the mode leaves no group to
+// choose, a press opens the drawer.
 func TestControlHeroGroup(t *testing.T) {
 	u := fixtureUI()
 	tt := boardTester(u, 1060, 760)
 	defer tt.Close()
-	if _, ok := tt.AccessByRole(ui.RoleMenuButton, "其他流量的出口"); !ok {
-		t.Error("no menu on the hero")
+	u.openCell("hero")
+	tt.Advance(time.Second)
+	if u.home.x.Peek() != "hero" || u.drawer.open.Peek() {
+		t.Fatalf("x %q, drawer %v", u.home.x.Peek(), u.drawer.open.Peek())
+	}
+	if n, ok := tt.AccessByRole(ui.RoleRadio, "其他流量"); !ok || !n.Checked {
+		t.Errorf("其他流量 is not the one shown: %+v", n)
+	}
+	n, ok := tt.AccessByRole(ui.RoleRadio, "AI 服务")
+	if !ok {
+		t.Fatalf("no AI 服务 among %q", tt.Texts())
+	}
+	tt.ClickAt(ui.Point{X: n.Bounds.X + 20, Y: n.Bounds.Y + n.Bounds.H/2})
+	tt.Advance(time.Second)
+	if u.home.x.Peek() != "" || u.heroRoute() != "ai" || u.drawer.open.Peek() {
+		t.Errorf("x %q, showing %q, drawer %v", u.home.x.Peek(), u.heroRoute(), u.drawer.open.Peek())
 	}
 	u.openCell("hero")
 	tt.Advance(time.Second)
-	if u.home.x.Peek() != "" || !u.drawer.open.Peek() || u.drawer.rid.Peek() != routes.Default {
-		t.Errorf("x %q, drawer %v on %q", u.home.x.Peek(), u.drawer.open.Peek(), u.drawer.rid.Peek())
+	if err := tt.Click("换节点"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Advance(time.Second)
+	if u.home.x.Peek() != "hero" || !u.drawer.open.Peek() || u.drawer.rid.Peek() != routes.Default || u.heroRoute() != "ai" {
+		t.Errorf("x %q, drawer %v on %q, showing %q", u.home.x.Peek(), u.drawer.open.Peek(), u.drawer.rid.Peek(), u.heroRoute())
+	}
+	u.drawer.open.Set(false)
+	u.editSnap(func(s *Snapshot) { s.Mode = "global" })
+	tt.Advance(time.Second)
+	if x := u.home.x.Peek(); x != "" {
+		t.Errorf("%q stays open in the global mode", x)
+	}
+	u.openCell("hero")
+	tt.Advance(time.Second)
+	if u.home.x.Peek() != "" || !u.drawer.open.Peek() {
+		t.Errorf("global: x %q, drawer %v", u.home.x.Peek(), u.drawer.open.Peek())
 	}
 }
 

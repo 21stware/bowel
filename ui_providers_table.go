@@ -356,7 +356,11 @@ var (
 )
 
 func provCols(cells ...func()) {
+	tight := ui.Untrack(provTight)
 	for i, cell := range cells {
+		if tight && (i == 3 || i == 5) { // the protocol and the ping
+			continue
+		}
 		e := ui.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0))
 		if provColW[i] > 0 {
 			e.Style(s.Width(provColW[i]), s.Shrink(0))
@@ -487,9 +491,9 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 	tab := u.provTableOf(cur)
 
 	// The filters, and the grouping, on one line.
-	ui.Row().Key("filters").Style(s.Gap(8), s.Padding(space3, paneX, space2, paneX), s.Align(s.Center)).Children(func() {
+	hangs(ui.Row(), p, true, true).Key("filters").Style(s.Gap(8), s.Padding(space3, paneX, space2, paneX), s.Align(s.Center)).Children(func() {
 		ctlField(ui.TextInput(pr.q).Placeholder(i18n.T("关键字，多个用逗号分开", "Keywords, separated by commas")).Key("q").
-			Label(i18n.T("筛选节点", "Filter nodes")), p, ctlM).Style(s.Width(210)).
+			Label(i18n.T("筛选节点", "Filter nodes")), p, ctlM).Style(s.Width(210), s.Shrink(1), s.MinWidth(120)).
 			OnShortcut(0, ui.KeyEscape, func() { pr.q.Set("") })
 		u.provFilterMulti(p, tab.rows)
 		ui.Show(func() bool { return len(pr.states.Get()) > 0 || len(pr.regions.Get()) > 0 || pr.q.Get() != "" }, func() {
@@ -500,17 +504,23 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 			})
 		})
 		ui.Spacer()
-		ui.Text(i18n.T("分组方式", "Group by")).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.NoWrap(true))
+		if !ui.Untrack(provTight) {
+			ui.Text(i18n.T("分组方式", "Group by")).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.NoWrap(true))
+		}
 		u.provGroupSelect(p)
 	})
 
+	side := float32(paneX)
+	if flat(p) { // the ticks on the page's line
+		side -= 6
+	}
 	// The head: a tick for all, and columns to sort by.
 	type sorted struct {
 		col   string
 		up    bool
 		delay string
 	}
-	tableHeadRule(ui.Row().Key("head").Style(s.Gap(12), s.Margin(0, paneX), s.Padding(tableHeadTop, 4, tableHeadBottom, 4)), p).Children(func() {
+	tableHeadRule(ui.Row().Key("head").Style(s.Gap(12), s.Margin(0, side), s.Padding(tableHeadTop, 4, tableHeadBottom, 4)), p).Children(func() {
 		ui.DynamicOn(func() sorted {
 			delay := i18n.T("延迟", "Delay")
 			if tid := pr.tid.Get(); tid != "" {
@@ -541,7 +551,7 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 		case 1:
 			ui.Text(r.msg).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Padding(10, 4))
 		case 2:
-			ui.Row().Key("more").Style(s.Gap(12), s.Padding(7, 4), s.BorderColor(p.hair2), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+			ui.Row().Key("more").Style(s.Gap(12), s.Padding(7, 4), s.BorderColor(p.hair2), ruleB(p)).Children(func() {
 				ui.Box().Style(s.Width(18))
 				ui.Textf(i18n.T("还有 %d 个节点…", "%d more nodes…"), r.more).Style(s.FontSize(textMeta), s.TextColor(p.mute))
 			})
@@ -555,7 +565,7 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 			}
 			u.provNodeRow(p, r.it.r, r.it.group)
 		}
-	}).EstimatedRowHeight(32).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(0, paneX, 18, paneX)).Key("rows")
+	}).EstimatedRowHeight(32).Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(0, side, 18, side)).Key("rows")
 }
 
 // provListRow is a row of the nodes' list, on the desktop and on a phone:
@@ -768,7 +778,7 @@ func (u *UI) provMulti(p *pal, key, allWord string, total func() int, open *ui.S
 				}
 			})
 		})
-		ui.Row().Style(s.Gap(8), s.Padding(8, 8, 4, 8), s.Margin(4, 0, 0, 0), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+		ui.Row().Style(s.Gap(8), s.Padding(8, 8, 4, 8), s.Margin(4, 0, 0, 0), s.Align(s.Center), s.BorderColor(p.hair2), ruleT(p)).Children(func() {
 			link(p, i18n.T("全选", "Select all"), func() { sel.Set(nil) })
 			ui.Spacer()
 			btn(p, i18n.T("完成", "Done")).Key(key + "-done").OnClick(func() { open.Set(false) })
@@ -847,7 +857,7 @@ func (u *UI) provGroupRow(p *pal, group, key string, members []provNode) {
 			ok++
 		}
 	}
-	ui.Row().Key("g:"+key).Style(s.Gap(12), s.Padding(12, 4, 6, 4), s.Align(s.Center), s.BorderColor(p.hair), s.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Row().Key("g:"+key).Style(s.Gap(12), s.Padding(12, 4, 6, 4), s.Align(s.Center), s.BorderColor(p.hair), ruleB(p)).Children(func() {
 		ui.Row().Style(s.Width(18), s.NoShrink(true)).Children(func() {
 			u.provManyCheck(p, "g:"+key, func() []provNode { return members })
 		})

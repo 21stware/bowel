@@ -393,14 +393,18 @@ func settingsTheme(large bool) {
 // tablet or a phone turned wide, where they have no window of their own.
 func (u *UI) settingsPane(p *pal, page bool) {
 	padX := func() float32 {
-		if !page && settingsNarrow() {
-			return 14
+		if flat(p) || settingsNarrow() && (!page || onPad()) {
+			return padGutter
 		}
 		return 26
 	}
+	titleSize := float32(textSection)
+	if onPad() {
+		titleSize = textPage
+	}
 	row := ui.Row().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch))
 	if page {
-		row.Key("settings-page").Style(style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0))
+		row.Key("settings-page").Style(style.BorderColor(p.hair2), ruleT(p))
 	} else {
 		row.Style(style.Background(p.paper))
 	}
@@ -414,6 +418,9 @@ func (u *UI) settingsPane(p *pal, page bool) {
 			head := ui.Row().Style(style.NoShrink(true), style.Gap(12), style.Align(style.Center), style.PaddingLeft(padX))
 			if page {
 				head.Style(style.Height(56), style.PaddingRight(padX))
+				if onPad() { // in line with the words in the cards
+					head.Style(style.PaddingLeft(func() float32 { return padX() + optCardX }))
+				}
 			} else {
 				c := ui.Current()
 				head.Style(style.Height(titleBarHeight), style.PaddingRight(func() float32 { return c.TitleBar().Get().Right + padX() })).DragWindow()
@@ -424,7 +431,7 @@ func (u *UI) settingsPane(p *pal, page bool) {
 						return i18n.T("搜索", "Search")
 					}
 					return u.settingsSection().name()
-				}), p).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(p.ink), style.Grow(1))
+				}), p).Style(style.FontSize(titleSize), style.FontWeight(600), style.TextColor(p.ink), style.Grow(1))
 				if !page {
 					ui.Show(func() bool { return u.settingsSection().id == "nearby" && !u.searchingNow() }, func() { u.nearbyNetChip(p) })
 				}
@@ -603,6 +610,15 @@ func coreStateWord(state string) string {
 // of brackets where the skin has those. on follows whether it is the one chosen.
 func sideItem(p *pal, id string, icon *ui.SVG, label string, on func() bool) ui.Element {
 	e := ui.SidebarItem(id, nil, label).Key(id).Style(style.Padding(6, 8, 6, 32))
+	size, left := float32(16), float32(8)
+	if onPad() { // a finger's row, its words the options' values'
+		size = 20
+		e.Style(style.Height(ctlTouch), style.Padding(0, 8, 0, 8+size+space2), style.FontSize(optPad.value))
+		if flat(p) {
+			left = 14
+			e.Style(style.Height(48), style.PaddingLeft(left+size+space3), style.Radius(p.r(sideRowR(p))))
+		}
+	}
 	col := func() style.Color {
 		switch {
 		case on() && p.brackets():
@@ -628,7 +644,7 @@ func sideItem(p *pal, id string, icon *ui.SVG, label string, on func() bool) ui.
 		if ui.Untrack(on) && p.brackets() {
 			bracketBox(pt, r, p.accentLine, false)
 		}
-		pt.Icon(icon, ui.Rect{X: r.X + 8, Y: r.Y + (r.H-16)/2, W: 16, H: 16}, ui.Untrack(col))
+		pt.Icon(icon, ui.Rect{X: r.X + left, Y: r.Y + (r.H-size)/2, W: size, H: size}, ui.Untrack(col))
 	})
 	return e
 }
@@ -647,25 +663,46 @@ func settingsNarrow() bool {
 // foot.
 func (u *UI) settingsSidebar(p *pal, page bool) {
 	w := float32(196)
+	if flat(p) {
+		w = 248 // a card, and the room before it
+	}
 	if p.mono() {
 		w = 220 // "Developer networks" in a monospace
 	}
+	ground, narrow, side, end := p.paper2, float32(12), float32(10), float32(10)
+	foot := float32(18)
+	if flat(p) {
+		ground, narrow, side, end = p.paper, 48, padGutter, 0
+		foot = padGutter + sideInset + 14
+	}
 	remoteRegion(ui.Column(), ui.FocusRegion{Direct: true, Flow: true}).Style(style.Width(func() float32 {
 		if settingsNarrow() {
-			return w - 12 // a tablet held upright: the options get the room
+			return w - narrow // a tablet held upright: the options get the room
 		}
 		return w
-	}), style.NoShrink(true), style.Background(p.paper2), style.BorderColor(p.hair2), style.BorderWidth(0, 1, 0, 0)).Children(func() {
+	}), style.NoShrink(true), style.Background(ground), style.BorderColor(p.hair2), ruleR(p)).Children(func() {
 		if page {
 			ui.Box().Style(style.Height(12), style.NoShrink(true))
 		} else {
 			ui.Row().Style(style.Height(titleBarHeight), style.NoShrink(true)).DragWindow()
 		}
-		ui.Row().Style(style.NoShrink(true), style.Padding(0, 10, 10, 10)).Children(func() {
-			ui.SearchField(u.set.query).
-				Placeholder(i18n.T("搜索设置", "Search settings")).Ref(&u.set.find).Key("find").
-				Label(i18n.T("搜索设置", "Search settings")).
-				Tooltip(i18n.T("搜索设置", "Search settings")+" "+shortcutLabel("F")).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
+		ui.Row().Style(style.NoShrink(true), style.Padding(0, end, side, side)).Children(func() {
+			box := ui.Row().Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.Align(style.Center))
+			if flat(p) { // the pill, whose round end the glass stands clear of
+				onGround(box, p).Style(style.PaddingLeft(space2), style.PaddingRight(space2))
+			}
+			box.Children(func() {
+				find := ui.SearchField(u.set.query).
+					Placeholder(i18n.T("搜索设置", "Search settings")).Ref(&u.set.find).Key("find").
+					Label(i18n.T("搜索设置", "Search settings")).
+					Tooltip(i18n.T("搜索设置", "Search settings")+" "+shortcutLabel("F")).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
+				if onPad() {
+					find.Style(style.Height(ctlH(ctlM)), style.FontSize(ctlWordSize()), style.Radius(p.r(ctlR)), controlEdge(p))
+					if !flat(p) {
+						fieldState(find, p)
+					}
+				}
+			})
 		})
 		// While searching no page is chosen, so a click on any goes to it
 		// and ends the search.
@@ -705,6 +742,14 @@ func (u *UI) settingsSidebar(p *pal, page bool) {
 				if len(secs) == 0 {
 					continue
 				}
+				if flat(p) { // a card to a group, which needs no name
+					padCard(ui.Column().Key(gi).Style(style.NoShrink(true), style.Gap(2), style.Padding(sideInset), style.Margin(0, 0, padGutter, 0)), p).Children(func() {
+						for _, sec := range secs {
+							item(sec)
+						}
+					})
+					continue
+				}
 				if g.zh == "" {
 					ui.Box().Key(gi).Style(style.Height(10))
 					for _, sec := range secs {
@@ -719,8 +764,8 @@ func (u *UI) settingsSidebar(p *pal, page bool) {
 				}).Key(gi)
 			}
 		}).Key("nav").
-			Style(style.Grow(1), style.Padding(0, 10), style.Background(p.paper2)).Label(i18n.T("设置", "Settings"))
-		ui.Row().Style(style.Gap(7), style.Padding(12, 18, 16, 18), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+			Style(style.Grow(1), style.Padding(0, end, 0, side), style.Background(ground)).Label(i18n.T("设置", "Settings"))
+		ui.Row().Style(style.Gap(7), style.Padding(12, 18, 16, foot), style.Align(style.Center), style.MinWidth(0)).Children(func() {
 			ui.Box().Style(style.Width(6), style.Height(6), style.Radius(p.r(radiusPill)), style.NoShrink(true), style.Background(func() style.Color {
 				switch u.snap.Get().Core.State {
 				case "running":
@@ -1011,7 +1056,11 @@ func sectionNote[S string | func() string](p *pal, s S) {
 		ui.Text(strOf(s)).Style(style.FontSize(sc.desc), style.TextColor(p.mute), style.Padding(0, 2, sc.padY, 2))
 		return
 	}
-	ui.Text(strOf(s)).Style(style.FontSize(sc.desc), style.TextColor(p.mute), style.Padding(0, 0, sc.padY/2+1, 0), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0))
+	if onPad() { // over the cards, in line with their words
+		ui.Text(strOf(s)).Style(style.FontSize(sc.desc), style.LineHeight(leadText), style.TextColor(p.mute), style.Padding(0, optCardX, space3, optCardX))
+		return
+	}
+	ui.Text(strOf(s)).Style(style.FontSize(sc.desc), style.TextColor(p.mute), style.Padding(0, 0, sc.padY/2+1, 0), style.BorderColor(p.hair), ruleB(p))
 }
 
 // androidRows is onAndroid as the settings' rows go by it, for those only
@@ -1031,76 +1080,79 @@ func (u *UI) generalSection(p *pal, _ settings.Settings) {
 		note = i18n.T("Bowel 自己的偏好：语言", "Bowel's own preferences: the language")
 	}
 	sectionNote(p, note)
-	optRow(p, i18n.T("语言", "Language"), i18n.T("界面使用的语言", "The language of the interface"), func() {
-		names := make([]string, len(i18n.Languages))
-		for i, l := range i18n.Languages {
-			names[i] = i18n.Names[l]
-		}
-		u.optSegment(p, "lang", i18n.T("语言", "Language"), names, func() int {
-			return max(0, slices.Index(i18n.Languages, u.shownSettings().Language))
-		}, func(i int) {
-			l := i18n.Languages[i]
-			i18n.Set(l) // at once; the app saves it after
-			u.setOpt(func(s *settings.Settings) { s.Language = l })
+	optGroup(p, "", func() {
+		optRow(p, i18n.T("语言", "Language"), i18n.T("界面使用的语言", "The language of the interface"), func() {
+			names := make([]string, len(i18n.Languages))
+			for i, l := range i18n.Languages {
+				names[i] = i18n.Names[l]
+			}
+			u.optSegment(p, "lang", i18n.T("语言", "Language"), names, func() int {
+				return max(0, slices.Index(i18n.Languages, u.shownSettings().Language))
+			}, func(i int) {
+				l := i18n.Languages[i]
+				i18n.Set(l) // at once; the app saves it after
+				u.setOpt(func(s *settings.Settings) { s.Language = l })
+			})
 		})
 	})
-
 	// A phone's system has no open at login nor global shortcut (mygo:
 	// unsupported). What a restart brings back on Android is the VPN, with
 	// no window (BootReceiver): 开机后恢复 VPN in the VPN's section
 	// (ui_vpn_android.go), so 静默启动 has nothing to hide; on iOS the
 	// system's VPN settings (断线后自动接管).
 	if !mobileRows {
-		optHeading(p, i18n.T("启动", "Startup"))
-		loginDesc := func() string {
-			if s := u.snap.Get(); s.LoginNeedsAdmin && s.OpenAtLogin {
-				return loginAdminNote()
+		optGroup(p, i18n.T("启动", "Startup"), func() {
+			loginDesc := func() string {
+				if s := u.snap.Get(); s.LoginNeedsAdmin && s.OpenAtLogin {
+					return loginAdminNote()
+				}
+				return loginLabel(runtime.GOOS)
 			}
-			return loginLabel(runtime.GOOS)
-		}
-		openAtLogin := func() bool { return u.snap.Get().OpenAtLogin }
-		u.optToggle(p, "login", i18n.T("开机启动", "Open at login"), loginDesc, openAtLogin, nil, func(on bool) {
-			u.editSnap(func(s *Snapshot) { s.OpenAtLogin = on }) // shown at once; the next snapshot says what the system did
-			if u.app != nil {
-				go func() {
-					if err := u.app.setOpenAtLogin(on); err != nil {
-						u.settingsToast(err.Error())
-						u.app.refresh()
-					}
-				}()
-			}
+			openAtLogin := func() bool { return u.snap.Get().OpenAtLogin }
+			u.optToggle(p, "login", i18n.T("开机启动", "Open at login"), loginDesc, openAtLogin, nil, func(on bool) {
+				u.editSnap(func(s *Snapshot) { s.OpenAtLogin = on }) // shown at once; the next snapshot says what the system did
+				if u.app != nil {
+					go func() {
+						if err := u.app.setOpenAtLogin(on); err != nil {
+							u.settingsToast(err.Error())
+							u.app.refresh()
+						}
+					}()
+				}
+			})
+			// 静默启动 is only for an open at login (app.go): shown under it.
+			optSub(p, func() bool { return openAtLogin() || u.shownSettings().StartHidden }, func() {
+				u.optSwitch(p, "hidden", i18n.T("静默启动", "Start hidden"), startHiddenDesc(), func() bool { return u.shownSettings().StartHidden },
+					func(s *settings.Settings, on bool) { s.StartHidden = on })
+			})
+			u.hotkeyOption(p)
 		})
-		// 静默启动 is only for an open at login (app.go): shown under it.
-		optSub(p, func() bool { return openAtLogin() || u.shownSettings().StartHidden }, func() {
-			u.optSwitch(p, "hidden", i18n.T("静默启动", "Start hidden"), startHiddenDesc(), func() bool { return u.shownSettings().StartHidden },
-				func(s *settings.Settings, on bool) { s.StartHidden = on })
-		})
-		u.hotkeyOption(p)
 	}
 
 	if mobileRows && !androidRows {
 		return // iOS: no menu bar, and the VPN has no notification to show the rates in
 	}
-	optHeading(p, trayHeading(runtime.GOOS))
-	title, desc := traySpeedLabel(runtime.GOOS)
-	if androidRows {
-		// The VPN's notification has always shown the rates: on unless
-		// turned off, where the menu bar's are off unless asked for.
-		u.optSwitch(p, "trayspeed", title, desc, func() bool { return !u.shownSettings().NoNotifySpeed },
-			func(s *settings.Settings, on bool) { s.NoNotifySpeed = !on })
-		return
-	}
-	u.optSwitch(p, "trayspeed", title, desc, func() bool { return u.shownSettings().TraySpeed },
-		func(s *settings.Settings, on bool) { s.TraySpeed = on })
-	// Only the menu bar stacks them: the Windows tray tells them in a
-	// tooltip, and a Linux indicator's label is one line.
-	if traySpeedStacks(runtime.GOOS) {
-		optSub(p, func() bool { return u.shownSettings().TraySpeed }, func() {
-			title, desc := traySpeedTwoLinesLabel()
-			u.optSwitch(p, "trayspeed2", title, desc, func() bool { return u.shownSettings().TraySpeedTwoLines },
-				func(s *settings.Settings, on bool) { s.TraySpeedTwoLines = on })
-		})
-	}
+	optGroup(p, trayHeading(runtime.GOOS), func() {
+		title, desc := traySpeedLabel(runtime.GOOS)
+		if androidRows {
+			// The VPN's notification has always shown the rates: on unless
+			// turned off, where the menu bar's are off unless asked for.
+			u.optSwitch(p, "trayspeed", title, desc, func() bool { return !u.shownSettings().NoNotifySpeed },
+				func(s *settings.Settings, on bool) { s.NoNotifySpeed = !on })
+			return
+		}
+		u.optSwitch(p, "trayspeed", title, desc, func() bool { return u.shownSettings().TraySpeed },
+			func(s *settings.Settings, on bool) { s.TraySpeed = on })
+		// Only the menu bar stacks them: the Windows tray tells them in a
+		// tooltip, and a Linux indicator's label is one line.
+		if traySpeedStacks(runtime.GOOS) {
+			optSub(p, func() bool { return u.shownSettings().TraySpeed }, func() {
+				title, desc := traySpeedTwoLinesLabel()
+				u.optSwitch(p, "trayspeed2", title, desc, func() bool { return u.shownSettings().TraySpeedTwoLines },
+					func(s *settings.Settings, on bool) { s.TraySpeedTwoLines = on })
+			})
+		}
+	})
 }
 
 // trayHeading names the group of the options for the menu bar's icon, as
@@ -1121,90 +1173,97 @@ func trayHeading(goos string) string {
 // to install under them. The skin and the theme color are s's: picking
 // another makes the window anew.
 func (u *UI) lookSection(p *pal, s settings.Settings) {
-	sectionNote(p, i18n.T("皮肤、深浅色和主题色", "The skin, light or dark, and the theme color"))
-	optRow(p, i18n.T("深浅色", "Light and dark"), phoneSays(i18n.T("浅色、深色，或跟随 Mac 的设置", "Light, dark, or as the Mac is set")), func() {
-		if f := skinByID(s.Skin).fixed(); f != "" {
-			word := i18n.T("这款皮肤只有深色", "This skin is dark only")
-			if f == "light" {
-				word = i18n.T("这款皮肤只有浅色", "This skin is light only")
-			}
-			ui.Text(word).Style(style.FontSize(optSc().value), style.TextColor(p.mute))
-			return
-		}
-		names := []string{i18n.T("跟随系统", "System"), i18n.T("浅色", "Light"), i18n.T("深色", "Dark")}
-		u.optSegment(p, "appearance", i18n.T("深浅色", "Light and dark"), names, func() int {
-			return max(0, slices.Index(settings.Appearances, u.shownSettings().Appearance))
-		}, func(i int) {
-			a := settings.Appearances[i]
-			u.setOpt(func(s *settings.Settings) { s.Appearance = a })
-		})
-	})
-	if optTV || !onMobile && !ui.Untrack(onPhone) {
-		title := i18n.T("字号", "Text size")
-		optRow(p, title, "", func() {
-			u.optSegment(p, "largeText", title, textSizes(), u.textSize, u.setTextSize)
-		})
+	// A tablet's title says as much.
+	if !onPad() {
+		sectionNote(p, i18n.T("皮肤、深浅色和主题色", "The skin, light or dark, and the theme color"))
 	}
-	optRow(p, i18n.T("主题色", "Theme color"), i18n.T("按钮、开关和选中项的颜色", "The color of buttons, switches and what is selected"), func() {
-		gap := float32(4)
-		if ui.Untrack(onPhone) {
-			gap = 0 // the presses are wide enough apart
-		}
-		ui.Row().Style(style.Gap(gap), style.Align(style.Center)).Children(func() {
-			for _, a := range accentPresets {
-				u.accentSwatch(p, a.hex, i18n.T(a.zh, a.en), strings.EqualFold(s.Accent, a.hex))
-			}
-		})
-		custom := func() string {
-			if a := u.shownSettings().Accent; a != "ink" {
-				return a
-			}
-			return ""
-		}
-		u.optText(p, "accent", i18n.T("主题色", "Theme color"), custom, 86, func(v string) {
-			v = strings.ToUpper(strings.TrimSpace(v))
-			if v != "" && v[0] != '#' {
-				v = "#" + v
-			}
-			if v == "" {
-				v = "ink"
-			}
-			if !settings.ValidAccent(v) {
-				u.setToast(i18n.T("主题色要写成 #RRGGBB", "The theme color must be #RRGGBB"))
+	optGroup(p, "", func() {
+		optRow(p, i18n.T("深浅色", "Light and dark"), phoneSays(i18n.T("浅色、深色，或跟随 Mac 的设置", "Light, dark, or as the Mac is set")), func() {
+			if f := skinByID(s.Skin).fixed(); f != "" {
+				word := i18n.T("这款皮肤只有深色", "This skin is dark only")
+				if f == "light" {
+					word = i18n.T("这款皮肤只有浅色", "This skin is light only")
+				}
+				ui.Text(word).Style(style.FontSize(optSc().value), style.TextColor(p.mute))
 				return
 			}
-			u.setOpt(func(s *settings.Settings) { s.Accent = v })
-		}).Style(style.Margin(0, 0, 0, 6))
-	})
-	optRow(p, i18n.T("边框", "Borders"), i18n.T("首页各块之间的线：笔直，或像 logo 一样弯曲", "The lines between the home board's blocks: straight, or bending like the logo's"), func() {
-		names := []string{i18n.T("笔直", "Straight"), i18n.T("弯曲", "Twisted")}
-		u.optSegment(p, "borders", i18n.T("边框", "Borders"), names, func() int {
-			return max(0, slices.Index(settings.BorderStyles, u.shownSettings().Borders))
-		}, func(i int) {
-			b := settings.BorderStyles[i]
-			u.setOpt(func(s *settings.Settings) { s.Borders = b })
+			names := []string{i18n.T("跟随系统", "System"), i18n.T("浅色", "Light"), i18n.T("深色", "Dark")}
+			u.optSegment(p, "appearance", i18n.T("深浅色", "Light and dark"), names, func() int {
+				return max(0, slices.Index(settings.Appearances, u.shownSettings().Appearance))
+			}, func(i int) {
+				a := settings.Appearances[i]
+				u.setOpt(func(s *settings.Settings) { s.Appearance = a })
+			})
 		})
-	})
-	u.optSwitch(p, "skinmotion", i18n.T("皮肤动效", "Skin motion"),
-		i18n.T("飘雪、闪烁的彩灯这类会动的装饰；关掉后静止不动，不再占用 CPU", "Decorations that move, as falling snow and twinkling lights; off, they hold still and use no CPU"),
-		func() bool { return !u.shownSettings().SkinStill }, func(s *settings.Settings, on bool) { s.SkinStill = !on })
-	optWide(p, i18n.T("皮肤", "Skin"), i18n.T("整个界面的颜色、字体、圆角与质感；主题色随之换成皮肤自己的", "The whole interface's colors, type, corners and texture; the theme color changes to the skin's own"), func() {
-		// As many columns as cards skinCardW wide fit the grid's width,
-		// which they share: no column of empty room at the right on a
-		// wide window, two on a tablet held upright.
-		grid := ui.Box().Key("skins")
-		gw := grid.Size()
-		grid.Style(style.Gap(10), style.Grow(1), style.MinWidth(0), style.Columns(func() style.TrackList {
-			return style.Repeat(skinColsFor(gw.Get().Width), style.Fr(1))
-		}))
-		in := skinByID(s.Skin).id
-		grid.Children(func() {
-			for i := range skins {
-				u.skinCard(p, &skins[i], in == skins[i].id)
+		if optTV || !onMobile && !ui.Untrack(onPhone) {
+			title := i18n.T("字号", "Text size")
+			optRow(p, title, "", func() {
+				u.optSegment(p, "largeText", title, textSizes(), u.textSize, u.setTextSize)
+			})
+		}
+		optRow(p, i18n.T("主题色", "Theme color"), i18n.T("按钮、开关和选中项的颜色", "The color of buttons, switches and what is selected"), func() {
+			gap := float32(4)
+			if ui.Untrack(onPhone) {
+				gap = 0 // the presses are wide enough apart
 			}
+			ui.Row().Style(style.Gap(gap), style.Align(style.Center)).Children(func() {
+				for _, a := range accentPresets {
+					u.accentSwatch(p, a.hex, i18n.T(a.zh, a.en), strings.EqualFold(s.Accent, a.hex))
+				}
+			})
+			custom := func() string {
+				if a := u.shownSettings().Accent; a != "ink" {
+					return a
+				}
+				return ""
+			}
+			u.optText(p, "accent", i18n.T("主题色", "Theme color"), custom, 86, func(v string) {
+				v = strings.ToUpper(strings.TrimSpace(v))
+				if v != "" && v[0] != '#' {
+					v = "#" + v
+				}
+				if v == "" {
+					v = "ink"
+				}
+				if !settings.ValidAccent(v) {
+					u.setToast(i18n.T("主题色要写成 #RRGGBB", "The theme color must be #RRGGBB"))
+					return
+				}
+				u.setOpt(func(s *settings.Settings) { s.Accent = v })
+			}, fieldOpts{placeholder: "#RRGGBB"}).Style(style.Margin(0, 0, 0, 6))
 		})
+		optRow(p, i18n.T("边框", "Borders"), i18n.T("首页各块之间的线：笔直，或像 logo 一样弯曲", "The lines between the home board's blocks: straight, or bending like the logo's"), func() {
+			names := []string{i18n.T("笔直", "Straight"), i18n.T("弯曲", "Twisted")}
+			u.optSegment(p, "borders", i18n.T("边框", "Borders"), names, func() int {
+				return max(0, slices.Index(settings.BorderStyles, u.shownSettings().Borders))
+			}, func(i int) {
+				b := settings.BorderStyles[i]
+				u.setOpt(func(s *settings.Settings) { s.Borders = b })
+			})
+		})
+		u.optSwitch(p, "skinmotion", i18n.T("皮肤动效", "Skin motion"),
+			i18n.T("飘雪、闪烁的彩灯这类会动的装饰；关掉后静止不动，不再占用 CPU", "Decorations that move, as falling snow and twinkling lights; off, they hold still and use no CPU"),
+			func() bool { return !u.shownSettings().SkinStill }, func(s *settings.Settings, on bool) { s.SkinStill = !on })
 	})
-	u.skinGallerySection(p, s) // the skins to install, under the built-in ones (ui_skin_gallery.go)
+	optGroup(p, "", func() {
+		optWide(p, i18n.T("皮肤", "Skin"), i18n.T("整个界面的颜色、字体、圆角与质感；主题色随之换成皮肤自己的", "The whole interface's colors, type, corners and texture; the theme color changes to the skin's own"), func() {
+			// As many columns as cards skinCardW wide fit the grid's width,
+			// which they share: no column of empty room at the right on a
+			// wide window, two on a tablet held upright.
+			grid := ui.Box().Key("skins")
+			gw := grid.Size()
+			grid.Style(style.Gap(10), style.Grow(1), style.MinWidth(0), style.Columns(func() style.TrackList {
+				return style.Repeat(skinColsFor(gw.Get().Width), style.Fr(1))
+			}))
+			in := skinByID(s.Skin).id
+			grid.Children(func() {
+				for i := range skins {
+					u.skinCard(p, &skins[i], in == skins[i].id)
+				}
+			})
+		})
+		u.skinGallerySection(p, s) // the skins to install, under the built-in ones (ui_skin_gallery.go)
+	})
 }
 
 // skinColsFor is how many skin cards a row of a grid w wide holds: 3 until
@@ -1313,7 +1372,7 @@ func (u *UI) skinCard(p *pal, k *skin, on bool) {
 				})
 			})
 			if sp.pack.Surface("card") != nil {
-				place := "pick-" + k.id
+				place := pickPlace + k.id
 				ui.Box().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).IgnoreInput(true).Draw(func(pt *ui.Painter, r ui.Rect) { cardSurface(pt, r, &sp, place) })
 			}
 		})
@@ -1342,6 +1401,8 @@ func (u *UI) accentSwatch(p *pal, hex, name string, on bool) {
 	hit, dot := float32(26), float32(17)
 	if ui.Untrack(onPhone) {
 		hit, dot = phoneTap, 26
+	} else if onPad() {
+		hit, dot = 38, 24
 	}
 	box := dot + 2*3 + 2*1.5
 	ui.ButtonBase().Key("accent-"+hex).Style(style.Width(hit), style.Height(hit), style.NoShrink(true), style.Justify(style.Center), style.Align(style.Center)).
@@ -1359,76 +1420,80 @@ func (u *UI) accentSwatch(p *pal, hex, name string, on bool) {
 
 func (u *UI) inboundSection(p *pal, _ settings.Settings) {
 	sectionNote(p, i18n.T("流量从哪里进到 mihomo", "Where traffic enters mihomo"))
-	optRow(p, i18n.T("混合端口", "Mixed port"), i18n.T("HTTP 和 SOCKS5 共用一个端口，系统代理指向它", "One port for both HTTP and SOCKS5; the system proxy points at it"), func() {
-		u.optNumber(p, "port", i18n.T("混合端口", "Mixed port"), func() int { return u.shownSettings().MixedPort }, "", func(v int) {
-			u.setOpt(func(s *settings.Settings) { s.MixedPort = v })
-		})
-	})
-	optRow(p, i18n.T("HTTP 端口", "HTTP port"), i18n.T("只收 HTTP 代理的端口，0 不开", "A port for HTTP proxying only; 0 is off"), func() {
-		u.optNumber(p, "http", i18n.T("HTTP 端口", "HTTP port"), func() int { return u.shownSettings().HTTPPort }, "", func(v int) {
-			u.setOpt(func(s *settings.Settings) { s.HTTPPort = v })
-		})
-	})
-	optRow(p, i18n.T("SOCKS 端口", "SOCKS port"), i18n.T("只收 SOCKS5 的端口，0 不开", "A port for SOCKS5 only; 0 is off"), func() {
-		u.optNumber(p, "socks", i18n.T("SOCKS 端口", "SOCKS port"), func() int { return u.shownSettings().SocksPort }, "", func(v int) {
-			u.setOpt(func(s *settings.Settings) { s.SocksPort = v })
-		})
-	})
-
-	optHeading(p, i18n.T("局域网", "LAN"))
-	if gatewaySupported() {
-		optRow(p, i18n.T("网关模式", "Gateway mode"), gatewayDesc(), func() { u.gatewaySwitch(p, "gateway", u.setToast) })
-		if !searching() {
-			optShow(u.gatewayShownOn, func() {
-				ui.Column().Style(style.Padding(10, 0, 12, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() { u.gatewayGuide(p, u.setToast) })
+	optGroup(p, "", func() {
+		optRow(p, i18n.T("混合端口", "Mixed port"), i18n.T("HTTP 和 SOCKS5 共用一个端口，系统代理指向它", "One port for both HTTP and SOCKS5; the system proxy points at it"), func() {
+			u.optNumber(p, "port", i18n.T("混合端口", "Mixed port"), func() int { return u.shownSettings().MixedPort }, "", func(v int) {
+				u.setOpt(func(s *settings.Settings) { s.MixedPort = v })
 			})
-		}
-	}
-	lan := func() string {
-		s, snap := u.shownSettings(), u.snap.Get()
-		if s.AllowLan && onAndroid && len(usersOf(s.Authentication)) == 0 {
-			// A phone shares only with a login (droidlock.go): say so, not "on".
-			return i18n.T("没有认证：手机不会共享给局域网。在下面的「认证」里加一个用户名:密码", "No login: the phone doesn't share with the LAN. Add a user:password under Authentication below")
-		}
-		if !s.AllowLan || snap.Takeover.LanAddr == "" {
-			return i18n.T("同一网络里的设备可以把 Bowel 当代理用", "Devices on the same network can use Bowel as their proxy")
-		}
-		said := i18n.T("其他设备连 ", "Other devices connect to ") + snap.Takeover.LanAddr
-		if user, pass, ok := lanLoginOf(s); ok && onAndroid {
-			said += fmt.Sprintf(i18n.T("，用户名 %s，密码 %s", ", user %s, password %s"), user, pass)
-		}
-		return said
-	}
-	allowLan := func() bool { return u.shownSettings().AllowLan }
-	u.optToggle(p, "lan", i18n.T("允许局域网连接", "Allow LAN connections"), lan, allowLan, nil, func(on bool) {
-		u.setOpt(func(s *settings.Settings) {
-			s.AllowLan = on
-			if on && onAndroid {
-				lanLogin(s) // as setLan: a phone's shared port is never open to anyone
+		})
+		optRow(p, i18n.T("HTTP 端口", "HTTP port"), i18n.T("只收 HTTP 代理的端口，0 不开", "A port for HTTP proxying only; 0 is off"), func() {
+			u.optNumber(p, "http", i18n.T("HTTP 端口", "HTTP port"), func() int { return u.shownSettings().HTTPPort }, "", func(v int) {
+				u.setOpt(func(s *settings.Settings) { s.HTTPPort = v })
+			})
+		})
+		optRow(p, i18n.T("SOCKS 端口", "SOCKS port"), i18n.T("只收 SOCKS5 的端口，0 不开", "A port for SOCKS5 only; 0 is off"), func() {
+			u.optNumber(p, "socks", i18n.T("SOCKS 端口", "SOCKS port"), func() int { return u.shownSettings().SocksPort }, "", func(v int) {
+				u.setOpt(func(s *settings.Settings) { s.SocksPort = v })
+			})
+		})
+	})
+	optGroup(p, i18n.T("局域网", "LAN"), func() {
+		if gatewaySupported() {
+			optRow(p, i18n.T("网关模式", "Gateway mode"), gatewayDesc(), func() {
+				onLine(ui.Row(), p).Children(func() { u.gatewaySwitch(p, "gateway", u.setToast) })
+			})
+			if !searching() {
+				optShow(u.gatewayShownOn, func() {
+					ui.Column().Style(style.Padding(10, 0, 12, 0), style.BorderColor(p.hair2), ruleB(p)).Children(func() { u.gatewayGuide(p, u.setToast) })
+				})
 			}
-		})
-	})
-	// Who may connect, and how they sign in: only while the LAN may.
-	optSub(p, allowLan, func() {
-		optWide(p, i18n.T("允许的地址", "Allowed addresses"), i18n.T("只有这些网段的设备能连，如 192.168.0.0/16", "Only devices in these networks may connect, as 192.168.0.0/16"), func() {
-			u.optList(p, "lanips", i18n.T("允许的地址", "Allowed addresses"), func() []string { return u.shownSettings().LanAllowedIPs }, func(v []string) {
-				u.setOpt(func(s *settings.Settings) { s.LanAllowedIPs = v })
+		}
+		lan := func() string {
+			s, snap := u.shownSettings(), u.snap.Get()
+			if s.AllowLan && onAndroid && len(usersOf(s.Authentication)) == 0 {
+				// A phone shares only with a login (droidlock.go): say so, not "on".
+				return i18n.T("没有认证：手机不会共享给局域网。在下面的「认证」里加一个用户名:密码", "No login: the phone doesn't share with the LAN. Add a user:password under Authentication below")
+			}
+			if !s.AllowLan || snap.Takeover.LanAddr == "" {
+				return i18n.T("同一网络里的设备可以把 Bowel 当代理用", "Devices on the same network can use Bowel as their proxy")
+			}
+			said := i18n.T("其他设备连 ", "Other devices connect to ") + snap.Takeover.LanAddr
+			if user, pass, ok := lanLoginOf(s); ok && onAndroid {
+				said += fmt.Sprintf(i18n.T("，用户名 %s，密码 %s", ", user %s, password %s"), user, pass)
+			}
+			return said
+		}
+		allowLan := func() bool { return u.shownSettings().AllowLan }
+		u.optToggle(p, "lan", i18n.T("允许局域网连接", "Allow LAN connections"), lan, allowLan, nil, func(on bool) {
+			u.setOpt(func(s *settings.Settings) {
+				s.AllowLan = on
+				if on && onAndroid {
+					lanLogin(s) // as setLan: a phone's shared port is never open to anyone
+				}
 			})
 		})
-		optWide(p, i18n.T("认证", "Authentication"), i18n.T("用户名:密码；局域网设备要先登录，本机不用", "user:password; LAN devices sign in first, this Mac never does"), func() {
-			u.optList(p, "auth", i18n.T("认证", "Authentication"), func() []string { return u.shownSettings().Authentication }, func(v []string) {
-				u.setOpt(func(s *settings.Settings) { s.Authentication = v })
+		// Who may connect, and how they sign in: only while the LAN may.
+		optSub(p, allowLan, func() {
+			optWide(p, i18n.T("允许的地址", "Allowed addresses"), i18n.T("只有这些网段的设备能连，如 192.168.0.0/16", "Only devices in these networks may connect, as 192.168.0.0/16"), func() {
+				u.optList(p, "lanips", i18n.T("允许的地址", "Allowed addresses"), func() []string { return u.shownSettings().LanAllowedIPs }, func(v []string) {
+					u.setOpt(func(s *settings.Settings) { s.LanAllowedIPs = v })
+				})
+			})
+			optWide(p, i18n.T("认证", "Authentication"), i18n.T("用户名:密码；局域网设备要先登录，本机不用", "user:password; LAN devices sign in first, this Mac never does"), func() {
+				u.optList(p, "auth", i18n.T("认证", "Authentication"), func() []string { return u.shownSettings().Authentication }, func(v []string) {
+					u.setOpt(func(s *settings.Settings) { s.Authentication = v })
+				})
 			})
 		})
 	})
-
-	optHeading(p, i18n.T("系统代理", "System proxy"))
-	optWide(p, i18n.T("不走代理", "Bypass"), i18n.T("系统代理跳过这些域名和网段", "Domains and networks the system proxy skips"), func() {
-		u.optList(p, "bypass", i18n.T("不走代理", "Bypass"), func() []string { return u.shownSettings().Bypass }, func(v []string) {
-			u.setOpt(func(s *settings.Settings) { s.Bypass = v })
+	optGroup(p, i18n.T("系统代理", "System proxy"), func() {
+		optWide(p, i18n.T("不走代理", "Bypass"), i18n.T("系统代理跳过这些域名和网段", "Domains and networks the system proxy skips"), func() {
+			u.optList(p, "bypass", i18n.T("不走代理", "Bypass"), func() []string { return u.shownSettings().Bypass }, func(v []string) {
+				u.setOpt(func(s *settings.Settings) { s.Bypass = v })
+			})
 		})
+		u.uwpRow(p)
 	})
-	u.uwpRow(p)
 }
 
 // ipv6Note says what the IPv6 setting does, and what Auto is doing now.
@@ -1450,94 +1515,96 @@ func ipv6Note(mode core.IPv6Mode, st devnet.IPv6State) string {
 
 func (u *UI) coreSection(p *pal, _ settings.Settings) {
 	sectionNote(p, i18n.T("mihomo 自己的行为", "How mihomo itself behaves"))
-	optRow(p, i18n.T("日志级别", "Log level"), i18n.T("「活动 · 日志」里内核日志的详细程度", "How detailed the core's log under Activity · Log is"), func() {
-		// Five levels: a menu, not a row of segments.
-		u.optSelect(p, "log", i18n.T("日志级别", "Log level"), settings.LogLevels, settings.LogLevels, func() string { return u.shownSettings().LogLevel }, func(v string) {
-			u.setOpt(func(s *settings.Settings) { s.LogLevel = v })
-		})
-	})
-	optRow(p, "IPv6", func() string { return ipv6Note(u.shownSettings().IPv6, u.snap.Get().Dev.Env.IPv6) }, func() {
-		labels := []string{i18n.T("关闭", "Off"), i18n.T("自动", "Auto"), i18n.T("开启", "On")}
-		u.optSegment(p, "ipv6", "IPv6", labels, func() int {
-			return max(0, slices.Index(core.IPv6Modes, string(u.shownSettings().IPv6)))
-		}, func(i int) {
-			u.setOpt(func(s *settings.Settings) { s.IPv6 = core.IPv6Mode(core.IPv6Modes[i]) })
-		})
-	})
-	u.optSwitch(p, "unified", i18n.T("统一延迟", "Unified delay"), i18n.T("测速时扣掉握手，不同协议的延迟可以直接比较", "Leave out the handshake when testing, so delays of different protocols compare"),
-		func() bool { return u.shownSettings().UnifiedDelay }, func(s *settings.Settings, on bool) { s.UnifiedDelay = on })
-	u.optSwitch(p, "tcpc", i18n.T("TCP 并发", "TCP concurrent"), i18n.T("一个域名有多个 IP 时同时连，用最先连上的", "When a domain has several IPs, dial them all and use the first to connect"),
-		func() bool { return u.shownSettings().TCPConcurrent }, func(s *settings.Settings, on bool) { s.TCPConcurrent = on })
-	optRow(p, i18n.T("进程匹配", "Process matching"), i18n.T("找出连接来自哪个 App；strict 只在规则用到时找", "Find the app behind a connection; strict only when a rule needs it"), func() {
-		u.optChoice(p, "findproc", i18n.T("进程匹配", "Process matching"), core.FindProcess, func() string { return u.shownSettings().FindProcess }, func(v string) {
-			u.setOpt(func(s *settings.Settings) { s.FindProcess = v })
-		})
-	})
-	optRow(p, i18n.T("TLS 指纹", "TLS fingerprint"), i18n.T("所有节点的 TLS 握手模仿的浏览器", "The browser every node's TLS handshake imitates"), func() {
-		labels := make([]string, len(core.Fingerprints))
-		for i, f := range core.Fingerprints {
-			labels[i] = f
-			if f == "" {
-				labels[i] = i18n.T("不模仿", "None")
-			}
-		}
-		u.optSelect(p, "fp", i18n.T("TLS 指纹", "TLS fingerprint"), core.Fingerprints, labels, func() string { return u.shownSettings().Fingerprint }, func(v string) {
-			u.setOpt(func(s *settings.Settings) { s.Fingerprint = v })
-		})
-	})
-	optRow(p, i18n.T("出站网卡", "Outbound interface"), i18n.T("流量从哪块网卡出去，如 en0；留空自动", "The interface traffic leaves by, as en0; empty picks it"), func() {
-		u.optText(p, "iface", i18n.T("出站网卡", "Outbound interface"), func() string { return u.shownSettings().Interface }, 120, func(v string) {
-			v = strings.TrimSpace(v)
-			u.setOpt(func(s *settings.Settings) { s.Interface = v })
-		}, fieldOpts{placeholder: i18n.T("自动", "Automatic")})
-	})
-
-	optHeading(p, i18n.T("连接保活", "Keep-alive"))
-	optRow(p, i18n.T("保活间隔", "Keep-alive interval"), i18n.T("TCP keep-alive 探测的间隔", "How often TCP keep-alive probes"), func() {
-		u.optNumber(p, "keepalive", i18n.T("保活间隔", "Keep-alive interval"), func() int { return u.shownSettings().KeepAliveInterval }, i18n.T("秒", "s"), func(v int) {
-			u.setOpt(func(s *settings.Settings) { s.KeepAliveInterval = v })
-		})
-	})
-	u.optSwitch(p, "nokeepalive", i18n.T("关闭保活", "Disable keep-alive"), i18n.T("省电，但空闲连接可能被中间设备断开", "Saves power, but idle connections may be dropped on the way"),
-		func() bool { return u.shownSettings().DisableKeepAlive }, func(s *settings.Settings, on bool) { s.DisableKeepAlive = on })
-
-	optHeading(p, i18n.T("测速", "Testing"))
-	optWide(p, i18n.T("测速地址", "Test URL"), i18n.T("Provider 健康检查用的地址；「其他流量」没改过测速站点时，也是它的主目标。其他路由在各自的节点列表里设置", "Used for provider health checks, and as Other's main target unless you changed its test sites. Other routes set theirs in their node list"), func() {
-		u.optText(p, "testurl", i18n.T("测速地址", "Test URL"), func() string { return u.shownSettings().TestURL }, 0, func(v string) {
-			v = strings.TrimSpace(v)
-			u.setOpt(func(s *settings.Settings) { s.TestURL = v })
-		})
-	})
-	optWide(p, i18n.T("下载测速文件", "Download test file"), i18n.T("「测下载」经节点下载的文件，要够大，能下几秒；可以换成你常用的下载源。留空用默认的", "The file Downloads fetches through each node. It should be big enough to take a few seconds; your usual download source works too. Empty uses the default"), func() {
-		u.optText(p, "downloadurl", i18n.T("下载测速文件", "Download test file"), func() string { return u.shownSettings().DownloadURL }, 0, func(v string) {
-			v = strings.TrimSpace(v)
-			u.setOpt(func(s *settings.Settings) { s.DownloadURL = v })
-		})
-	})
-	optWide(p, i18n.T("订阅 User-Agent", "Subscription User-Agent"), i18n.T("下载订阅时发送的客户端标识；有的服务商会按它放行", "The client identity sent when downloading subscriptions; some services use it to allow access"), func() {
-		u.optText(p, "subua", i18n.T("订阅 User-Agent", "Subscription User-Agent"), func() string { return u.shownSettings().SubscriptionUserAgent }, 0, func(v string) {
-			u.setOpt(func(s *settings.Settings) { s.SubscriptionUserAgent = strings.TrimSpace(v) })
-		}, fieldOpts{placeholder: "clash.meta/v1.19.34"})
-	})
-
-	for _, n := range []struct {
-		key, zh, en, dzh, den, unit string
-		get                         func(settings.Settings) int
-		set                         func(*settings.Settings, int)
-	}{
-		{"urltest", "自动测速间隔", "Test interval", "「自动」多久测一次所有节点", "How often Auto tests every node", i18n.T("秒", "s"),
-			func(s settings.Settings) int { return s.URLTestInterval }, func(s *settings.Settings, v int) { s.URLTestInterval = v }},
-		{"tolerance", "切换容差", "Tolerance", "别的节点快过这么多，「自动」才换过去", "How much faster another node must be before Auto switches", "ms",
-			func(s settings.Settings) int { return s.URLTestTolerance }, func(s *settings.Settings, v int) { s.URLTestTolerance = v }},
-		{"health", "健康检查间隔", "Health check interval", "Provider 多久检查一次节点是否可用", "How often providers check that their nodes work", i18n.T("秒", "s"),
-			func(s settings.Settings) int { return s.HealthInterval }, func(s *settings.Settings, v int) { s.HealthInterval = v }},
-	} {
-		optRow(p, i18n.T(n.zh, n.en), i18n.T(n.dzh, n.den), func() {
-			u.optNumber(p, n.key, i18n.T(n.zh, n.en), func() int { return n.get(u.shownSettings()) }, n.unit, func(v int) {
-				u.setOpt(func(s *settings.Settings) { n.set(s, v) })
+	optGroup(p, "", func() {
+		optRow(p, i18n.T("日志级别", "Log level"), i18n.T("「活动 · 日志」里内核日志的详细程度", "How detailed the core's log under Activity · Log is"), func() {
+			// Five levels: a menu, not a row of segments.
+			u.optSelect(p, "log", i18n.T("日志级别", "Log level"), settings.LogLevels, settings.LogLevels, func() string { return u.shownSettings().LogLevel }, func(v string) {
+				u.setOpt(func(s *settings.Settings) { s.LogLevel = v })
 			})
 		})
-	}
+		optRow(p, "IPv6", func() string { return ipv6Note(u.shownSettings().IPv6, u.snap.Get().Dev.Env.IPv6) }, func() {
+			labels := []string{i18n.T("关闭", "Off"), i18n.T("自动", "Auto"), i18n.T("开启", "On")}
+			u.optSegment(p, "ipv6", "IPv6", labels, func() int {
+				return max(0, slices.Index(core.IPv6Modes, string(u.shownSettings().IPv6)))
+			}, func(i int) {
+				u.setOpt(func(s *settings.Settings) { s.IPv6 = core.IPv6Mode(core.IPv6Modes[i]) })
+			})
+		})
+		u.optSwitch(p, "unified", i18n.T("统一延迟", "Unified delay"), i18n.T("测速时扣掉握手，不同协议的延迟可以直接比较", "Leave out the handshake when testing, so delays of different protocols compare"),
+			func() bool { return u.shownSettings().UnifiedDelay }, func(s *settings.Settings, on bool) { s.UnifiedDelay = on })
+		u.optSwitch(p, "tcpc", i18n.T("TCP 并发", "TCP concurrent"), i18n.T("一个域名有多个 IP 时同时连，用最先连上的", "When a domain has several IPs, dial them all and use the first to connect"),
+			func() bool { return u.shownSettings().TCPConcurrent }, func(s *settings.Settings, on bool) { s.TCPConcurrent = on })
+		optRow(p, i18n.T("进程匹配", "Process matching"), i18n.T("找出连接来自哪个 App；strict 只在规则用到时找", "Find the app behind a connection; strict only when a rule needs it"), func() {
+			u.optChoice(p, "findproc", i18n.T("进程匹配", "Process matching"), core.FindProcess, func() string { return u.shownSettings().FindProcess }, func(v string) {
+				u.setOpt(func(s *settings.Settings) { s.FindProcess = v })
+			})
+		})
+		optRow(p, i18n.T("TLS 指纹", "TLS fingerprint"), i18n.T("所有节点的 TLS 握手模仿的浏览器", "The browser every node's TLS handshake imitates"), func() {
+			labels := make([]string, len(core.Fingerprints))
+			for i, f := range core.Fingerprints {
+				labels[i] = f
+				if f == "" {
+					labels[i] = i18n.T("不模仿", "None")
+				}
+			}
+			u.optSelect(p, "fp", i18n.T("TLS 指纹", "TLS fingerprint"), core.Fingerprints, labels, func() string { return u.shownSettings().Fingerprint }, func(v string) {
+				u.setOpt(func(s *settings.Settings) { s.Fingerprint = v })
+			})
+		})
+		optRow(p, i18n.T("出站网卡", "Outbound interface"), i18n.T("流量从哪块网卡出去，如 en0；留空自动", "The interface traffic leaves by, as en0; empty picks it"), func() {
+			u.optText(p, "iface", i18n.T("出站网卡", "Outbound interface"), func() string { return u.shownSettings().Interface }, 120, func(v string) {
+				v = strings.TrimSpace(v)
+				u.setOpt(func(s *settings.Settings) { s.Interface = v })
+			}, fieldOpts{placeholder: i18n.T("自动", "Automatic")})
+		})
+	})
+	optGroup(p, i18n.T("连接保活", "Keep-alive"), func() {
+		optRow(p, i18n.T("保活间隔", "Keep-alive interval"), i18n.T("TCP keep-alive 探测的间隔", "How often TCP keep-alive probes"), func() {
+			u.optNumber(p, "keepalive", i18n.T("保活间隔", "Keep-alive interval"), func() int { return u.shownSettings().KeepAliveInterval }, i18n.T("秒", "s"), func(v int) {
+				u.setOpt(func(s *settings.Settings) { s.KeepAliveInterval = v })
+			})
+		})
+		u.optSwitch(p, "nokeepalive", i18n.T("关闭保活", "Disable keep-alive"), i18n.T("省电，但空闲连接可能被中间设备断开", "Saves power, but idle connections may be dropped on the way"),
+			func() bool { return u.shownSettings().DisableKeepAlive }, func(s *settings.Settings, on bool) { s.DisableKeepAlive = on })
+	})
+	optGroup(p, i18n.T("测速", "Testing"), func() {
+		optWide(p, i18n.T("测速地址", "Test URL"), i18n.T("Provider 健康检查用的地址；「其他流量」没改过测速站点时，也是它的主目标。其他路由在各自的节点列表里设置", "Used for provider health checks, and as Other's main target unless you changed its test sites. Other routes set theirs in their node list"), func() {
+			u.optText(p, "testurl", i18n.T("测速地址", "Test URL"), func() string { return u.shownSettings().TestURL }, 0, func(v string) {
+				v = strings.TrimSpace(v)
+				u.setOpt(func(s *settings.Settings) { s.TestURL = v })
+			})
+		})
+		optWide(p, i18n.T("下载测速文件", "Download test file"), i18n.T("「测下载」经节点下载的文件，要够大，能下几秒；可以换成你常用的下载源。留空用默认的", "The file Downloads fetches through each node. It should be big enough to take a few seconds; your usual download source works too. Empty uses the default"), func() {
+			u.optText(p, "downloadurl", i18n.T("下载测速文件", "Download test file"), func() string { return u.shownSettings().DownloadURL }, 0, func(v string) {
+				v = strings.TrimSpace(v)
+				u.setOpt(func(s *settings.Settings) { s.DownloadURL = v })
+			})
+		})
+		optWide(p, i18n.T("订阅 User-Agent", "Subscription User-Agent"), i18n.T("下载订阅时发送的客户端标识；有的服务商会按它放行", "The client identity sent when downloading subscriptions; some services use it to allow access"), func() {
+			u.optText(p, "subua", i18n.T("订阅 User-Agent", "Subscription User-Agent"), func() string { return u.shownSettings().SubscriptionUserAgent }, 0, func(v string) {
+				u.setOpt(func(s *settings.Settings) { s.SubscriptionUserAgent = strings.TrimSpace(v) })
+			}, fieldOpts{placeholder: "clash.meta/v1.19.34"})
+		})
+
+		for _, n := range []struct {
+			key, zh, en, dzh, den, unit string
+			get                         func(settings.Settings) int
+			set                         func(*settings.Settings, int)
+		}{
+			{"urltest", "自动测速间隔", "Test interval", "「自动」多久测一次所有节点", "How often Auto tests every node", i18n.T("秒", "s"),
+				func(s settings.Settings) int { return s.URLTestInterval }, func(s *settings.Settings, v int) { s.URLTestInterval = v }},
+			{"tolerance", "切换容差", "Tolerance", "别的节点快过这么多，「自动」才换过去", "How much faster another node must be before Auto switches", "ms",
+				func(s settings.Settings) int { return s.URLTestTolerance }, func(s *settings.Settings, v int) { s.URLTestTolerance = v }},
+			{"health", "健康检查间隔", "Health check interval", "Provider 多久检查一次节点是否可用", "How often providers check that their nodes work", i18n.T("秒", "s"),
+				func(s settings.Settings) int { return s.HealthInterval }, func(s *settings.Settings, v int) { s.HealthInterval = v }},
+		} {
+			optRow(p, i18n.T(n.zh, n.en), i18n.T(n.dzh, n.den), func() {
+				u.optNumber(p, n.key, i18n.T(n.zh, n.en), func() int { return n.get(u.shownSettings()) }, n.unit, func(v int) {
+					u.setOpt(func(s *settings.Settings) { n.set(s, v) })
+				})
+			})
+		}
+	})
 }
 
 func (u *UI) dnsSection(p *pal, _ settings.Settings) {
@@ -1548,60 +1615,62 @@ func (u *UI) dnsSection(p *pal, _ settings.Settings) {
 		}
 		return i18n.T("域名怎么解析成 IP", "How domains resolve to IPs")
 	})
-	u.optSwitch(p, "dns", i18n.T("内置 DNS", "Built-in DNS"), i18n.T("不开 TUN 时也由 mihomo 解析域名，而不是系统", "Let mihomo resolve domains instead of the system, even without TUN"),
-		func() bool { return u.shownSettings().DNS || tunOn() }, func(s *settings.Settings, on bool) { s.DNS = on }, tunOn)
-	optRow(p, i18n.T("增强模式", "Enhanced mode"), i18n.T("fake-ip 更快；redir-host 返回真实 IP，兼容性更好", "fake-ip is faster; redir-host returns real IPs and is more compatible"), func() {
-		u.optChoice(p, "dnsmode", i18n.T("增强模式", "Enhanced mode"), core.DNSModes, func() string { return u.shownSettings().DNSMode }, func(v string) {
-			u.setOpt(func(s *settings.Settings) { s.DNSMode = v })
-		})
-	})
-	optShow(func() bool { return u.shownSettings().DNSMode == "fake-ip" }, func() {
-		optRow(p, i18n.T("Fake-IP 网段", "Fake-IP range"), i18n.T("分给域名的假地址从这里取", "Where the fake addresses for domains come from"), func() {
-			u.optText(p, "fakerange", i18n.T("Fake-IP 网段", "Fake-IP range"), func() string { return u.shownSettings().FakeIPRange }, 150, func(v string) {
-				v = strings.TrimSpace(v)
-				u.setOpt(func(s *settings.Settings) { s.FakeIPRange = v })
+	optGroup(p, "", func() {
+		u.optSwitch(p, "dns", i18n.T("内置 DNS", "Built-in DNS"), i18n.T("不开 TUN 时也由 mihomo 解析域名，而不是系统", "Let mihomo resolve domains instead of the system, even without TUN"),
+			func() bool { return u.shownSettings().DNS || tunOn() }, func(s *settings.Settings, on bool) { s.DNS = on }, tunOn)
+		optRow(p, i18n.T("增强模式", "Enhanced mode"), i18n.T("fake-ip 更快；redir-host 返回真实 IP，兼容性更好", "fake-ip is faster; redir-host returns real IPs and is more compatible"), func() {
+			u.optChoice(p, "dnsmode", i18n.T("增强模式", "Enhanced mode"), core.DNSModes, func() string { return u.shownSettings().DNSMode }, func(v string) {
+				u.setOpt(func(s *settings.Settings) { s.DNSMode = v })
 			})
 		})
-		optWide(p, i18n.T("Fake-IP 过滤", "Fake-IP filter"), i18n.T("这些域名拿真实 IP，如 +.lan、time.*.com", "These domains get real IPs, as +.lan or time.*.com"), func() {
-			u.optList(p, "fakefilter", i18n.T("Fake-IP 过滤", "Fake-IP filter"), func() []string { return u.shownSettings().FakeIPFilter }, func(v []string) {
-				u.setOpt(func(s *settings.Settings) { s.FakeIPFilter = v })
+		optShow(func() bool { return u.shownSettings().DNSMode == "fake-ip" }, func() {
+			optRow(p, i18n.T("Fake-IP 网段", "Fake-IP range"), i18n.T("分给域名的假地址从这里取", "Where the fake addresses for domains come from"), func() {
+				u.optText(p, "fakerange", i18n.T("Fake-IP 网段", "Fake-IP range"), func() string { return u.shownSettings().FakeIPRange }, 150, func(v string) {
+					v = strings.TrimSpace(v)
+					u.setOpt(func(s *settings.Settings) { s.FakeIPRange = v })
+				})
+			})
+			optWide(p, i18n.T("Fake-IP 过滤", "Fake-IP filter"), i18n.T("这些域名拿真实 IP，如 +.lan、time.*.com", "These domains get real IPs, as +.lan or time.*.com"), func() {
+				u.optList(p, "fakefilter", i18n.T("Fake-IP 过滤", "Fake-IP filter"), func() []string { return u.shownSettings().FakeIPFilter }, func(v []string) {
+					u.setOpt(func(s *settings.Settings) { s.FakeIPFilter = v })
+				})
 			})
 		})
 	})
-
-	optHeading(p, i18n.T("服务器", "Servers"))
-	for _, l := range []optListOf{
-		{"ns", "上游服务器", "Upstream servers", "DoH、DoT 链接或 IP", "DoH or DoT links, or IPs",
-			func(s settings.Settings) []string { return s.Nameservers }, func(s *settings.Settings, v []string) { s.Nameservers = v }},
-		{"defns", "引导服务器", "Bootstrap servers", "解析上面服务器自己的域名，要写 IP", "Resolve the servers above by name; must be IPs",
-			func(s settings.Settings) []string { return s.DefaultNameservers }, func(s *settings.Settings, v []string) { s.DefaultNameservers = v }},
-		{"fallback", "备用服务器", "Fallback servers", "上游的结果不可信时（如境外 IP）改问它们；可留空", "Asked when the upstream answer looks wrong, as a foreign IP; may be empty",
-			func(s settings.Settings) []string { return s.Fallback }, func(s *settings.Settings, v []string) { s.Fallback = v }},
-		{"proxyns", "节点域名服务器", "Servers for node names", "只用来解析节点的地址；可留空", "Only resolve the nodes' addresses; may be empty",
-			func(s settings.Settings) []string { return s.ProxyNameservers }, func(s *settings.Settings, v []string) { s.ProxyNameservers = v }},
-		{"proxypolicy", "节点域名策略", "Policy for node names", "域名=服务器，只用来解析这些节点的地址，如 +.example.com=https://dns.example/dns-query；其余节点照旧", "domain=server, only for these nodes' addresses, as +.example.com=https://dns.example/dns-query; other nodes stay as they are",
-			func(s settings.Settings) []string { return s.ProxyNameserverPolicy }, func(s *settings.Settings, v []string) { s.ProxyNameserverPolicy = v }},
-		{"directns", "直连域名服务器", "Servers for direct connections", "解析走直连的域名；留空用上游服务器，写 system 用系统的 DNS", "Resolve names that connect directly; empty uses the upstream servers, system the system's DNS",
-			func(s settings.Settings) []string { return s.DirectNameservers }, func(s *settings.Settings, v []string) { s.DirectNameservers = v }},
-		{"policy", "域名策略", "Nameserver policy", "域名=服务器，如 +.corp.example=10.0.0.53；同一域名可写多条", "domain=server, as +.corp.example=10.0.0.53; a domain may repeat",
-			func(s settings.Settings) []string { return s.NameserverPolicy }, func(s *settings.Settings, v []string) { s.NameserverPolicy = v }},
-	} {
-		u.optListRow(p, l)
-	}
-	u.optSwitch(p, "respect", i18n.T("遵循规则", "Respect rules"), i18n.T("DNS 查询也按分流规则走代理；要先填节点域名服务器", "DNS queries follow the routing rules too; needs servers for node names"),
-		func() bool { return u.shownSettings().RespectRules }, func(s *settings.Settings, on bool) { s.RespectRules = on })
-	u.optSwitch(p, "h3", i18n.T("优先 HTTP/3", "Prefer HTTP/3"), i18n.T("DoH 服务器支持时用 HTTP/3", "Use HTTP/3 with DoH servers that support it"),
-		func() bool { return u.shownSettings().PreferH3 }, func(s *settings.Settings, on bool) { s.PreferH3 = on })
-
-	optHeading(p, "Hosts")
-	u.optSwitch(p, "usehosts", i18n.T("使用 Hosts", "Use hosts"), i18n.T("先查下面的 Hosts", "Look up the hosts below first"),
-		func() bool { return u.shownSettings().UseHosts }, func(s *settings.Settings, on bool) { s.UseHosts = on })
-	u.optSwitch(p, "syshosts", i18n.T("使用系统 Hosts", "Use the system's hosts"), i18n.T("也查 /etc/hosts", "Look up /etc/hosts too"),
-		func() bool { return u.shownSettings().UseSystemHosts }, func(s *settings.Settings, on bool) { s.UseSystemHosts = on })
-	u.optListRow(p, optListOf{"hosts", "Hosts", "Hosts", "域名=IP，如 router.lan=192.168.1.1", "domain=IP, as router.lan=192.168.1.1",
-		func(s settings.Settings) []string { return s.Hosts }, func(s *settings.Settings, v []string) { s.Hosts = v }})
-	optRow(p, i18n.T("清除 DNS 缓存", "Flush DNS cache"), i18n.T("忘掉解析结果和 Fake-IP 映射，下次重新解析", "Forget resolved names and fake-ip mappings; they resolve again"), func() {
-		u.optAction(p, "flush", i18n.T("清除", "Flush"), i18n.T("已清除 DNS 缓存", "DNS cache flushed"), func() error { return u.app.flushDNS() })
+	optGroup(p, i18n.T("服务器", "Servers"), func() {
+		for _, l := range []optListOf{
+			{"ns", "上游服务器", "Upstream servers", "DoH、DoT 链接或 IP", "DoH or DoT links, or IPs",
+				func(s settings.Settings) []string { return s.Nameservers }, func(s *settings.Settings, v []string) { s.Nameservers = v }},
+			{"defns", "引导服务器", "Bootstrap servers", "解析上面服务器自己的域名，要写 IP", "Resolve the servers above by name; must be IPs",
+				func(s settings.Settings) []string { return s.DefaultNameservers }, func(s *settings.Settings, v []string) { s.DefaultNameservers = v }},
+			{"fallback", "备用服务器", "Fallback servers", "上游的结果不可信时（如境外 IP）改问它们；可留空", "Asked when the upstream answer looks wrong, as a foreign IP; may be empty",
+				func(s settings.Settings) []string { return s.Fallback }, func(s *settings.Settings, v []string) { s.Fallback = v }},
+			{"proxyns", "节点域名服务器", "Servers for node names", "只用来解析节点的地址；可留空", "Only resolve the nodes' addresses; may be empty",
+				func(s settings.Settings) []string { return s.ProxyNameservers }, func(s *settings.Settings, v []string) { s.ProxyNameservers = v }},
+			{"proxypolicy", "节点域名策略", "Policy for node names", "域名=服务器，只用来解析这些节点的地址，如 +.example.com=https://dns.example/dns-query；其余节点照旧", "domain=server, only for these nodes' addresses, as +.example.com=https://dns.example/dns-query; other nodes stay as they are",
+				func(s settings.Settings) []string { return s.ProxyNameserverPolicy }, func(s *settings.Settings, v []string) { s.ProxyNameserverPolicy = v }},
+			{"directns", "直连域名服务器", "Servers for direct connections", "解析走直连的域名；留空用上游服务器，写 system 用系统的 DNS", "Resolve names that connect directly; empty uses the upstream servers, system the system's DNS",
+				func(s settings.Settings) []string { return s.DirectNameservers }, func(s *settings.Settings, v []string) { s.DirectNameservers = v }},
+			{"policy", "域名策略", "Nameserver policy", "域名=服务器，如 +.corp.example=10.0.0.53；同一域名可写多条", "domain=server, as +.corp.example=10.0.0.53; a domain may repeat",
+				func(s settings.Settings) []string { return s.NameserverPolicy }, func(s *settings.Settings, v []string) { s.NameserverPolicy = v }},
+		} {
+			u.optListRow(p, l)
+		}
+		u.optSwitch(p, "respect", i18n.T("遵循规则", "Respect rules"), i18n.T("DNS 查询也按分流规则走代理；要先填节点域名服务器", "DNS queries follow the routing rules too; needs servers for node names"),
+			func() bool { return u.shownSettings().RespectRules }, func(s *settings.Settings, on bool) { s.RespectRules = on })
+		u.optSwitch(p, "h3", i18n.T("优先 HTTP/3", "Prefer HTTP/3"), i18n.T("DoH 服务器支持时用 HTTP/3", "Use HTTP/3 with DoH servers that support it"),
+			func() bool { return u.shownSettings().PreferH3 }, func(s *settings.Settings, on bool) { s.PreferH3 = on })
+	})
+	optGroup(p, "Hosts", func() {
+		u.optSwitch(p, "usehosts", i18n.T("使用 Hosts", "Use hosts"), i18n.T("先查下面的 Hosts", "Look up the hosts below first"),
+			func() bool { return u.shownSettings().UseHosts }, func(s *settings.Settings, on bool) { s.UseHosts = on })
+		u.optSwitch(p, "syshosts", i18n.T("使用系统 Hosts", "Use the system's hosts"), i18n.T("也查 /etc/hosts", "Look up /etc/hosts too"),
+			func() bool { return u.shownSettings().UseSystemHosts }, func(s *settings.Settings, on bool) { s.UseSystemHosts = on })
+		u.optListRow(p, optListOf{"hosts", "Hosts", "Hosts", "域名=IP，如 router.lan=192.168.1.1", "domain=IP, as router.lan=192.168.1.1",
+			func(s settings.Settings) []string { return s.Hosts }, func(s *settings.Settings, v []string) { s.Hosts = v }})
+		optRow(p, i18n.T("清除 DNS 缓存", "Flush DNS cache"), i18n.T("忘掉解析结果和 Fake-IP 映射，下次重新解析", "Forget resolved names and fake-ip mappings; they resolve again"), func() {
+			u.optAction(p, "flush", i18n.T("清除", "Flush"), i18n.T("已清除 DNS 缓存", "DNS cache flushed"), func() error { return u.app.flushDNS() })
+		})
 	})
 }
 
@@ -1625,32 +1694,35 @@ func (u *UI) optListRow(p *pal, l optListOf) {
 
 func (u *UI) snifferSection(p *pal, _ settings.Settings) {
 	sectionNote(p, i18n.T("从流量里读出域名，让只有 IP 的连接也能按域名分流", "Read domains from the traffic, so connections with only an IP route by domain too"))
-	u.optSwitch(p, "sniff", i18n.T("域名嗅探", "Sniffing"), i18n.T("读 HTTP 的 Host、TLS 和 QUIC 的 SNI", "Read HTTP's Host, and TLS's and QUIC's SNI"),
-		func() bool { return u.shownSettings().Sniff }, func(s *settings.Settings, on bool) { s.Sniff = on })
-	u.optSwitch(p, "override", i18n.T("覆盖目标地址", "Override destination"), i18n.T("用嗅到的域名替换连接的目标，而不只用来匹配规则", "Connect to the sniffed domain, not only match rules with it"),
-		func() bool { return u.shownSettings().SniffOverride }, func(s *settings.Settings, on bool) { s.SniffOverride = on })
-	u.optSwitch(p, "forcedns", i18n.T("强制 DNS 映射", "Force DNS mapping"), i18n.T("经 DNS 映射来的连接也嗅探", "Sniff connections mapped by DNS too"),
-		func() bool { return u.shownSettings().SniffForceDNSMapping }, func(s *settings.Settings, on bool) { s.SniffForceDNSMapping = on })
-	u.optSwitch(p, "pureip", i18n.T("嗅探纯 IP", "Sniff pure IPs"), i18n.T("直接连 IP 的连接也嗅探", "Sniff connections made straight to an IP"),
-		func() bool { return u.shownSettings().SniffParsePureIP }, func(s *settings.Settings, on bool) { s.SniffParsePureIP = on })
-	optHeading(p, i18n.T("端口", "Ports"))
-	for _, pr := range []struct {
-		key, name string
-		get       func(settings.Settings) []string
-		set       func(*settings.Settings, []string)
-	}{
-		{"shttp", "HTTP", func(s settings.Settings) []string { return s.SniffHTTP }, func(s *settings.Settings, v []string) { s.SniffHTTP = v }},
-		{"stls", "TLS", func(s settings.Settings) []string { return s.SniffTLS }, func(s *settings.Settings, v []string) { s.SniffTLS = v }},
-		{"squic", "QUIC", func(s settings.Settings) []string { return s.SniffQUIC }, func(s *settings.Settings, v []string) { s.SniffQUIC = v }},
-	} {
-		optWide(p, pr.name, i18n.T("在这些端口上嗅探 ", "Sniff ")+pr.name+i18n.T("，如 443 或 8080-8880", " on these ports, as 443 or 8080-8880"), func() {
-			u.optList(p, pr.key, pr.name, func() []string { return pr.get(u.shownSettings()) }, func(v []string) {
-				u.setOpt(func(s *settings.Settings) { pr.set(s, v) })
+	optGroup(p, "", func() {
+		u.optSwitch(p, "sniff", i18n.T("域名嗅探", "Sniffing"), i18n.T("读 HTTP 的 Host、TLS 和 QUIC 的 SNI", "Read HTTP's Host, and TLS's and QUIC's SNI"),
+			func() bool { return u.shownSettings().Sniff }, func(s *settings.Settings, on bool) { s.Sniff = on })
+		u.optSwitch(p, "override", i18n.T("覆盖目标地址", "Override destination"), i18n.T("用嗅到的域名替换连接的目标，而不只用来匹配规则", "Connect to the sniffed domain, not only match rules with it"),
+			func() bool { return u.shownSettings().SniffOverride }, func(s *settings.Settings, on bool) { s.SniffOverride = on })
+		u.optSwitch(p, "forcedns", i18n.T("强制 DNS 映射", "Force DNS mapping"), i18n.T("经 DNS 映射来的连接也嗅探", "Sniff connections mapped by DNS too"),
+			func() bool { return u.shownSettings().SniffForceDNSMapping }, func(s *settings.Settings, on bool) { s.SniffForceDNSMapping = on })
+		u.optSwitch(p, "pureip", i18n.T("嗅探纯 IP", "Sniff pure IPs"), i18n.T("直接连 IP 的连接也嗅探", "Sniff connections made straight to an IP"),
+			func() bool { return u.shownSettings().SniffParsePureIP }, func(s *settings.Settings, on bool) { s.SniffParsePureIP = on })
+	})
+	optGroup(p, i18n.T("端口", "Ports"), func() {
+		for _, pr := range []struct {
+			key, name string
+			get       func(settings.Settings) []string
+			set       func(*settings.Settings, []string)
+		}{
+			{"shttp", "HTTP", func(s settings.Settings) []string { return s.SniffHTTP }, func(s *settings.Settings, v []string) { s.SniffHTTP = v }},
+			{"stls", "TLS", func(s settings.Settings) []string { return s.SniffTLS }, func(s *settings.Settings, v []string) { s.SniffTLS = v }},
+			{"squic", "QUIC", func(s settings.Settings) []string { return s.SniffQUIC }, func(s *settings.Settings, v []string) { s.SniffQUIC = v }},
+		} {
+			optWide(p, pr.name, i18n.T("在这些端口上嗅探 ", "Sniff ")+pr.name+i18n.T("，如 443 或 8080-8880", " on these ports, as 443 or 8080-8880"), func() {
+				u.optList(p, pr.key, pr.name, func() []string { return pr.get(u.shownSettings()) }, func(v []string) {
+					u.setOpt(func(s *settings.Settings) { pr.set(s, v) })
+				})
 			})
-		})
-	}
-	u.optListRow(p, optListOf{"sskip", "跳过", "Skip", "这些域名不嗅探，如 +.push.apple.com", "Domains never sniffed, as +.push.apple.com",
-		func(s settings.Settings) []string { return s.SniffSkip }, func(s *settings.Settings, v []string) { s.SniffSkip = v }})
+		}
+		u.optListRow(p, optListOf{"sskip", "跳过", "Skip", "这些域名不嗅探，如 +.push.apple.com", "Domains never sniffed, as +.push.apple.com",
+			func(s settings.Settings) []string { return s.SniffSkip }, func(s *settings.Settings, v []string) { s.SniffSkip = v }})
+	})
 }
 
 func (u *UI) tunSection(p *pal, _ settings.Settings) {
@@ -1660,90 +1732,95 @@ func (u *UI) tunSection(p *pal, _ settings.Settings) {
 		}
 		return u.homeTab("在「主控」页的接管里选用", "Picked under Takeover on the Control page", "在「总控」页的接管里选用", "Picked under Takeover on the Control page")
 	})
-	if onIOS {
-		// The system's own on-demand rule for the VPN, as the Flutter app
-		// had it: set as the tunnel starts (iosvpn.VPN.Start).
-		u.optSwitch(p, "ondemand", i18n.T("断线后自动接管", "Reconnect automatically"), i18n.T("网络恢复或切换后自动重连，下次开启 VPN 时生效", "Reconnects when the network returns or changes; applies the next time the VPN turns on"),
-			func() bool { return u.shownSettings().VPNOnDemand }, func(s *settings.Settings, on bool) { s.VPNOnDemand = on })
-	}
-	// A phone's system has no system proxy, and its VPN names the device
-	// (Android's VpnService, iOS's packet tunnel): neither row is there.
-	if !mobileRows {
-		u.optToggle(p, "both", i18n.T("同时开系统代理", "System proxy too"), i18n.T("TUN 开着时也设置系统代理", "Set the system proxy too while TUN is on"),
-			func() bool { s := u.shownSettings(); return s.SystemProxy && s.Tun },
-			func() bool { return u.pending("entry:sys") || u.pending("entry:tun") }, func(on bool) {
-				if u.app != nil {
-					u.do(func() error { return u.app.setBoth(on) })
-				}
+	optGroup(p, "", func() {
+		if onIOS {
+			// The system's own on-demand rule for the VPN, as the Flutter app
+			// had it: set as the tunnel starts (iosvpn.VPN.Start).
+			u.optSwitch(p, "ondemand", i18n.T("断线后自动接管", "Reconnect automatically"), i18n.T("网络恢复或切换后自动重连，下次开启 VPN 时生效", "Reconnects when the network returns or changes; applies the next time the VPN turns on"),
+				func() bool { return u.shownSettings().VPNOnDemand }, func(s *settings.Settings, on bool) { s.VPNOnDemand = on })
+		}
+		// A phone's system has no system proxy, and its VPN names the device
+		// (Android's VpnService, iOS's packet tunnel): neither row is there.
+		if !mobileRows {
+			u.optToggle(p, "both", i18n.T("同时开系统代理", "System proxy too"), i18n.T("TUN 开着时也设置系统代理", "Set the system proxy too while TUN is on"),
+				func() bool { s := u.shownSettings(); return s.SystemProxy && s.Tun },
+				func() bool { return u.pending("entry:sys") || u.pending("entry:tun") }, func(on bool) {
+					if u.app != nil {
+						u.do(func() error { return u.app.setBoth(on) })
+					}
+				})
+		}
+		optRow(p, i18n.T("协议栈", "Stack"), i18n.T("mixed：TCP 用 system，UDP 用 gVisor；mips：内核自己的协议栈", "mixed: system for TCP, gVisor for UDP; mips: the core's own stack"), func() {
+			u.optChoice(p, "stack", i18n.T("协议栈", "Stack"), core.TunStacks, func() string { return u.shownSettings().TunStack }, func(v string) {
+				u.setOpt(func(s *settings.Settings) { s.TunStack = v })
 			})
-	}
-	optRow(p, i18n.T("协议栈", "Stack"), i18n.T("mixed：TCP 用 system，UDP 用 gVisor；mips：内核自己的协议栈", "mixed: system for TCP, gVisor for UDP; mips: the core's own stack"), func() {
-		u.optChoice(p, "stack", i18n.T("协议栈", "Stack"), core.TunStacks, func() string { return u.shownSettings().TunStack }, func(v string) {
-			u.setOpt(func(s *settings.Settings) { s.TunStack = v })
 		})
+		u.optSwitch(p, "strict", i18n.T("严格路由", "Strict route"), i18n.T("不让流量绕过 TUN；可能影响访问局域网", "Keep traffic from going around TUN; may affect reaching the LAN"),
+			func() bool { return u.shownSettings().StrictRoute }, func(s *settings.Settings, on bool) { s.StrictRoute = on })
+		u.optSwitch(p, "autoif", i18n.T("自动选择网卡", "Detect interface"), i18n.T("出站跟着系统的默认网卡走", "Send traffic out by the system's default interface"),
+			func() bool { return u.shownSettings().AutoDetectInterface }, func(s *settings.Settings, on bool) { s.AutoDetectInterface = on })
+		u.optSwitch(p, "einat", i18n.T("端点独立 NAT", "Endpoint-independent NAT"), i18n.T("改善游戏和语音通话的 UDP；略增开销", "Better UDP for games and calls, at a little cost"),
+			func() bool { return u.shownSettings().EndpointIndependentNAT }, func(s *settings.Settings, on bool) { s.EndpointIndependentNAT = on })
+		if !mobileRows {
+			optRow(p, i18n.T("网卡名", "Device"), i18n.T("TUN 网卡的名字，如 utun1024；留空由系统分配", "The TUN device's name, as utun1024; empty lets the system pick"), func() {
+				u.optText(p, "device", i18n.T("网卡名", "Device"), func() string { return u.shownSettings().TunDevice }, 120, func(v string) {
+					v = strings.TrimSpace(v)
+					u.setOpt(func(s *settings.Settings) { s.TunDevice = v })
+				}, fieldOpts{placeholder: i18n.T("自动", "Automatic")})
+			})
+		}
+		optRow(p, "MTU", i18n.T("一个包最大多少字节", "The largest packet, in bytes"), func() {
+			u.optNumber(p, "mtu", "MTU", func() int { return u.shownSettings().TunMTU }, "", func(v int) {
+				u.setOpt(func(s *settings.Settings) { s.TunMTU = v })
+			})
+		})
+		takeDNS := func() bool { return !u.shownSettings().TunKeepDNS }
+		if osDNS.firewall {
+			u.optSwitch(p, "sysdns", i18n.T("接管系统 DNS", "Take over system DNS"), i18n.T("TUN 开着时用防火墙挡住发往其他 DNS 服务器（如路由器）的查询，让查询都进 TUN；内核停下时一起撤掉。会顺带打开严格路由", "While TUN is on, the firewall stops queries to other DNS servers (as the router's), so that they all enter TUN; gone when the core stops. Turns on strict route with it"),
+				takeDNS, func(s *settings.Settings, on bool) { s.TunKeepDNS = !on })
+		} else if osDNS.supported {
+			u.optSwitch(p, "sysdns", i18n.T("接管系统 DNS", "Take over system DNS"), i18n.T("TUN 开着时把各网络服务的 DNS 设为 1.0.0.1 等公网地址，让查询进 TUN；关闭 TUN 或退出时还原", "While TUN is on, set every network service's DNS to public addresses such as 1.0.0.1, so that queries enter TUN; put back when TUN goes off or Bowel quits"),
+				takeDNS, func(s *settings.Settings, on bool) { s.TunKeepDNS = !on })
+		}
+		u.optListRow(p, optListOf{"hijack", "DNS 劫持", "DNS hijack", "发到这些地址的 DNS 查询交给 mihomo，如 any:53", "DNS queries to these addresses go to mihomo, as any:53",
+			func(s settings.Settings) []string { return s.DNSHijack }, func(s *settings.Settings, v []string) { s.DNSHijack = v }})
 	})
-	u.optSwitch(p, "strict", i18n.T("严格路由", "Strict route"), i18n.T("不让流量绕过 TUN；可能影响访问局域网", "Keep traffic from going around TUN; may affect reaching the LAN"),
-		func() bool { return u.shownSettings().StrictRoute }, func(s *settings.Settings, on bool) { s.StrictRoute = on })
-	u.optSwitch(p, "autoif", i18n.T("自动选择网卡", "Detect interface"), i18n.T("出站跟着系统的默认网卡走", "Send traffic out by the system's default interface"),
-		func() bool { return u.shownSettings().AutoDetectInterface }, func(s *settings.Settings, on bool) { s.AutoDetectInterface = on })
-	u.optSwitch(p, "einat", i18n.T("端点独立 NAT", "Endpoint-independent NAT"), i18n.T("改善游戏和语音通话的 UDP；略增开销", "Better UDP for games and calls, at a little cost"),
-		func() bool { return u.shownSettings().EndpointIndependentNAT }, func(s *settings.Settings, on bool) { s.EndpointIndependentNAT = on })
-	if !mobileRows {
-		optRow(p, i18n.T("网卡名", "Device"), i18n.T("TUN 网卡的名字，如 utun1024；留空由系统分配", "The TUN device's name, as utun1024; empty lets the system pick"), func() {
-			u.optText(p, "device", i18n.T("网卡名", "Device"), func() string { return u.shownSettings().TunDevice }, 120, func(v string) {
-				v = strings.TrimSpace(v)
-				u.setOpt(func(s *settings.Settings) { s.TunDevice = v })
-			}, fieldOpts{placeholder: i18n.T("自动", "Automatic")})
-		})
-	}
-	optRow(p, "MTU", i18n.T("一个包最大多少字节", "The largest packet, in bytes"), func() {
-		u.optNumber(p, "mtu", "MTU", func() int { return u.shownSettings().TunMTU }, "", func(v int) {
-			u.setOpt(func(s *settings.Settings) { s.TunMTU = v })
-		})
-	})
-	takeDNS := func() bool { return !u.shownSettings().TunKeepDNS }
-	if osDNS.firewall {
-		u.optSwitch(p, "sysdns", i18n.T("接管系统 DNS", "Take over system DNS"), i18n.T("TUN 开着时用防火墙挡住发往其他 DNS 服务器（如路由器）的查询，让查询都进 TUN；内核停下时一起撤掉。会顺带打开严格路由", "While TUN is on, the firewall stops queries to other DNS servers (as the router's), so that they all enter TUN; gone when the core stops. Turns on strict route with it"),
-			takeDNS, func(s *settings.Settings, on bool) { s.TunKeepDNS = !on })
-	} else if osDNS.supported {
-		u.optSwitch(p, "sysdns", i18n.T("接管系统 DNS", "Take over system DNS"), i18n.T("TUN 开着时把各网络服务的 DNS 设为 1.0.0.1 等公网地址，让查询进 TUN；关闭 TUN 或退出时还原", "While TUN is on, set every network service's DNS to public addresses such as 1.0.0.1, so that queries enter TUN; put back when TUN goes off or Bowel quits"),
-			takeDNS, func(s *settings.Settings, on bool) { s.TunKeepDNS = !on })
-	}
-	u.optListRow(p, optListOf{"hijack", "DNS 劫持", "DNS hijack", "发到这些地址的 DNS 查询交给 mihomo，如 any:53", "DNS queries to these addresses go to mihomo, as any:53",
-		func(s settings.Settings) []string { return s.DNSHijack }, func(s *settings.Settings, v []string) { s.DNSHijack = v }})
 }
 
 func (u *UI) geoSection(p *pal, _ settings.Settings) {
 	sectionNote(p, i18n.T("GEOIP、GEOSITE 规则用的地址库", "The databases GEOIP and GEOSITE rules look up"))
-	if !onIOS { // the tunnel's core downloads none by itself (tunnelConfig)
-		u.optSwitch(p, "geoauto", i18n.T("自动更新", "Update automatically"), i18n.T("按下面的间隔重新下载", "Download them again at the interval below"),
-			func() bool { return u.shownSettings().GeoAutoUpdate }, func(s *settings.Settings, on bool) { s.GeoAutoUpdate = on })
-		optRow(p, i18n.T("更新间隔", "Interval"), i18n.T("多久下载一次", "How often to download them"), func() {
-			u.optNumber(p, "geoint", i18n.T("更新间隔", "Interval"), func() int { return u.shownSettings().GeoUpdateInterval }, i18n.T("小时", "h"), func(v int) {
-				u.setOpt(func(s *settings.Settings) { s.GeoUpdateInterval = v })
+	optGroup(p, "", func() {
+		if !onIOS { // the tunnel's core downloads none by itself (tunnelConfig)
+			u.optSwitch(p, "geoauto", i18n.T("自动更新", "Update automatically"), i18n.T("按下面的间隔重新下载", "Download them again at the interval below"),
+				func() bool { return u.shownSettings().GeoAutoUpdate }, func(s *settings.Settings, on bool) { s.GeoAutoUpdate = on })
+			optRow(p, i18n.T("更新间隔", "Interval"), i18n.T("多久下载一次", "How often to download them"), func() {
+				u.optNumber(p, "geoint", i18n.T("更新间隔", "Interval"), func() int { return u.shownSettings().GeoUpdateInterval }, i18n.T("小时", "h"), func(v int) {
+					u.setOpt(func(s *settings.Settings) { s.GeoUpdateInterval = v })
+				})
 			})
+		}
+		optRow(p, i18n.T("立即更新", "Update now"), i18n.T("从下面的地址重新下载，在后台进行", "Download again from the links below, in the background"), func() {
+			u.optAction(p, "geonow", i18n.T("更新", "Update"), i18n.T("已开始下载，内核下载完会自动载入", "Downloading; the core loads the files when done"), func() error { return u.app.updateGeo() })
 		})
-	}
-	optRow(p, i18n.T("立即更新", "Update now"), i18n.T("从下面的地址重新下载，在后台进行", "Download again from the links below, in the background"), func() {
-		u.optAction(p, "geonow", i18n.T("更新", "Update"), i18n.T("已开始下载，内核下载完会自动载入", "Downloading; the core loads the files when done"), func() error { return u.app.updateGeo() })
 	})
-	optHeading(p, i18n.T("下载地址", "Links"))
-	for _, g := range []struct {
-		key, name string
-		get       func(settings.Settings) string
-		set       func(*settings.Settings, string)
-	}{
-		{"geoip", "GeoIP", func(s settings.Settings) string { return s.GeoIPURL }, func(s *settings.Settings, v string) { s.GeoIPURL = v }},
-		{"geosite", "GeoSite", func(s settings.Settings) string { return s.GeoSiteURL }, func(s *settings.Settings, v string) { s.GeoSiteURL = v }},
-		{"mmdb", "MMDB", func(s settings.Settings) string { return s.MMDBURL }, func(s *settings.Settings, v string) { s.MMDBURL = v }},
-	} {
-		optWide(p, g.name, fmt.Sprintf(i18n.T("%s 的下载链接", "Where %s downloads from"), g.name), func() {
-			u.optText(p, g.key, g.name, func() string { return g.get(u.shownSettings()) }, 0, func(v string) {
-				v = strings.TrimSpace(v)
-				u.setOpt(func(s *settings.Settings) { g.set(s, v) })
+	optGroup(p, i18n.T("下载地址", "Links"), func() {
+		for _, g := range []struct {
+			key, name string
+			get       func(settings.Settings) string
+			set       func(*settings.Settings, string)
+		}{
+			{"geoip", "GeoIP", func(s settings.Settings) string { return s.GeoIPURL }, func(s *settings.Settings, v string) { s.GeoIPURL = v }},
+			{"geosite", "GeoSite", func(s settings.Settings) string { return s.GeoSiteURL }, func(s *settings.Settings, v string) { s.GeoSiteURL = v }},
+			{"mmdb", "MMDB", func(s settings.Settings) string { return s.MMDBURL }, func(s *settings.Settings, v string) { s.MMDBURL = v }},
+		} {
+			optWide(p, g.name, fmt.Sprintf(i18n.T("%s 的下载链接", "Where %s downloads from"), g.name), func() {
+				u.optText(p, g.key, g.name, func() string { return g.get(u.shownSettings()) }, 0, func(v string) {
+					v = strings.TrimSpace(v)
+					u.setOpt(func(s *settings.Settings) { g.set(s, v) })
+				})
 			})
-		})
-	}
+		}
+	})
 }
 
 func (u *UI) controllerSection(p *pal, _ settings.Settings) {
@@ -1756,17 +1833,19 @@ func (u *UI) controllerSection(p *pal, _ settings.Settings) {
 	})
 	taken := func() bool { return false }
 
-	optRow(p, i18n.T("地址", "Address"), i18n.T("如 127.0.0.1:9090；留空关闭。0.0.0.0 会让局域网也能控制，要设密钥", "As 127.0.0.1:9090; empty is off. 0.0.0.0 lets the LAN control it too, so set a secret"), func() {
-		u.optText(p, "ctl", i18n.T("地址", "Address"), func() string { return u.shownSettings().ExtController }, 170, func(v string) {
-			v = strings.TrimSpace(v)
-			u.setOpt(func(s *settings.Settings) { s.ExtController = v })
-		}, fieldOpts{placeholder: i18n.T("关闭", "Off"), off: taken})
-	})
-	optRow(p, i18n.T("密钥", "Secret"), i18n.T("面板连接时要填的密钥", "What dashboards enter to connect"), func() {
-		u.optText(p, "secret", i18n.T("密钥", "Secret"), func() string { return u.shownSettings().ExtSecret }, 170, func(v string) {
-			v = strings.TrimSpace(v)
-			u.setOpt(func(s *settings.Settings) { s.ExtSecret = v })
-		}, fieldOpts{password: true, off: taken})
+	optGroup(p, "", func() {
+		optRow(p, i18n.T("地址", "Address"), i18n.T("如 127.0.0.1:9090；留空关闭。0.0.0.0 会让局域网也能控制，要设密钥", "As 127.0.0.1:9090; empty is off. 0.0.0.0 lets the LAN control it too, so set a secret"), func() {
+			u.optText(p, "ctl", i18n.T("地址", "Address"), func() string { return u.shownSettings().ExtController }, 170, func(v string) {
+				v = strings.TrimSpace(v)
+				u.setOpt(func(s *settings.Settings) { s.ExtController = v })
+			}, fieldOpts{placeholder: i18n.T("关闭", "Off"), off: taken})
+		})
+		optRow(p, i18n.T("密钥", "Secret"), i18n.T("面板连接时要填的密钥", "What dashboards enter to connect"), func() {
+			u.optText(p, "secret", i18n.T("密钥", "Secret"), func() string { return u.shownSettings().ExtSecret }, 170, func(v string) {
+				v = strings.TrimSpace(v)
+				u.setOpt(func(s *settings.Settings) { s.ExtSecret = v })
+			}, fieldOpts{password: true, off: taken})
+		})
 	})
 }
 
@@ -1802,43 +1881,50 @@ func (u *UI) aboutRows() [][2]string {
 }
 
 func (u *UI) aboutSection(p *pal, _ settings.Settings) {
-	if !searching() {
-		ui.Row().Style(style.Align(style.Center), style.Gap(14), style.Padding(4, 0, 18, 0)).Children(func() {
-			logoTile(p, 56)
-			ui.Column().Style(style.Gap(2)).Children(func() {
-				ui.Text("Bowel").Style(style.FontSize(textTitle), style.FontWeight(600), style.TextColor(p.ink))
-				ui.Text(func() string {
-					if v := u.snap.Get().Version; v != "" {
-						return v
-					}
-					return "—"
-				}).Style(style.FontSize(textBody), style.TextColor(p.mute))
+	optGroup(p, "", func() {
+		if !searching() {
+			top := float32(4)
+			if onPad() { // within its card
+				top = optCardX
+			}
+			ui.Row().Style(style.Align(style.Center), style.Gap(14), style.Padding(top, 0, 18, 0)).Children(func() {
+				logoTile(p, 56)
+				ui.Column().Style(style.Gap(2)).Children(func() {
+					ui.Text("Bowel").Style(style.FontSize(textTitle), style.FontWeight(600), style.TextColor(p.ink))
+					ui.Text(func() string {
+						if v := u.snap.Get().Version; v != "" {
+							return v
+						}
+						return "—"
+					}).Style(style.FontSize(textBody), style.TextColor(p.mute))
+				})
+			})
+			ui.Column().Style(style.Padding(4, 0, 14, 0), style.BorderColor(p.hair), ruleB(p)).Children(func() {
+				// The rows as they are now: kv lays out words it is given.
+				ui.DynamicOn(func() string { return fmt.Sprint(u.aboutRows()) }, func(string) { kv(p, ui.Untrack(u.aboutRows)) })
+			})
+		}
+		optRow(p, i18n.T("项目主页", "Project"), i18n.T("源码、问题反馈和新版本在 GitHub 上，使用说明在 bowel.dev", "Source, issues and releases are on GitHub; the user guide is at bowel.dev"), func() {
+			btn(p, "GitHub").Key("github").OnClick(func() { u.browse(projectURL) })
+			btn(p, i18n.T("使用指南", "User guide")).Key("guide").OnClick(func() { u.browse(docsURL()) })
+		})
+		u.updateRow(p)
+		optRow(p, i18n.T("运行配置", "Running config"), i18n.T("Bowel 生成、mihomo 正在用的配置文件", "The config file Bowel writes and mihomo runs on"), func() {
+			btn(p, revealLabel()).Key("reveal").OnClick(func() {
+				if u.app != nil {
+					go func() {
+						if err := u.app.revealConfig(); err != nil {
+							u.settingsToast(err.Error())
+						}
+					}()
+				}
 			})
 		})
-		ui.Column().Style(style.Padding(4, 0, 14, 0), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			// The rows as they are now: kv lays out words it is given.
-			ui.DynamicOn(func() string { return fmt.Sprint(u.aboutRows()) }, func(string) { kv(p, ui.Untrack(u.aboutRows)) })
-		})
-	}
-	optRow(p, i18n.T("项目主页", "Project"), i18n.T("源码、问题反馈和新版本在 GitHub 上，使用说明在 bowel.dev", "Source, issues and releases are on GitHub; the user guide is at bowel.dev"), func() {
-		btn(p, "GitHub").Key("github").OnClick(func() { u.browse(projectURL) })
-		btn(p, i18n.T("使用指南", "User guide")).Key("guide").OnClick(func() { u.browse(docsURL()) })
 	})
-	u.updateRow(p)
-	optRow(p, i18n.T("运行配置", "Running config"), i18n.T("Bowel 生成、mihomo 正在用的配置文件", "The config file Bowel writes and mihomo runs on"), func() {
-		btn(p, revealLabel()).Key("reveal").OnClick(func() {
-			if u.app != nil {
-				go func() {
-					if err := u.app.revealConfig(); err != nil {
-						u.settingsToast(err.Error())
-					}
-				}()
-			}
-		})
+	optGroup(p, i18n.T("重置", "Reset"), func() {
+		u.optDanger(p, "reset", i18n.T("恢复默认", "Restore defaults"), i18n.T("内核的选项回到 Bowel 的默认；端口、局域网、接管和语言不变", "The core's options go back to Bowel's defaults; the port, LAN, takeover and language stay"),
+			i18n.T("恢复默认", "Restore defaults"), func() { u.setOpt((*settings.Settings).ResetCore) })
 	})
-	optHeading(p, i18n.T("重置", "Reset"))
-	u.optDanger(p, "reset", i18n.T("恢复默认", "Restore defaults"), i18n.T("内核的选项回到 Bowel 的默认；端口、局域网、接管和语言不变", "The core's options go back to Bowel's defaults; the port, LAN, takeover and language stay"),
-		i18n.T("恢复默认", "Restore defaults"), func() { u.setOpt((*settings.Settings).ResetCore) })
 }
 
 // ---- Parts ----
@@ -1854,10 +1940,12 @@ type optScale struct {
 }
 
 var (
-	// optDesk: the settings window and a tablet's page.
+	// optDesk: the settings window.
 	optDesk = optScale{title: textRow, desc: textMeta, value: textBody, head: textMeta, rowH: 52, padY: 11, gap: 18}
 	// optPhone: a finger's rows (phoneRowH), the phone's type scale (ui_phone.go).
 	optPhone = optScale{title: phoneTextRow, desc: phoneTextMeta, value: phoneTextBody, head: phoneTextMeta, rowH: phoneRowH, padY: 10, gap: 8}
+	// optPad: a tablet's page, a finger's rows at the phone's type sizes.
+	optPad = optScale{title: phoneTextRow, desc: phoneTextMeta, value: phoneTextBody, head: phoneTextMeta, rowH: 60, padY: space3, gap: space4}
 	// optTVScale: read across a room, rows the remote lands on (useTVText).
 	optTVScale optScale
 )
@@ -1870,6 +1958,8 @@ func optSc() optScale {
 		return optTVScale
 	case ui.Untrack(onPhone):
 		return optPhone
+	case onPad():
+		return optPad
 	}
 	return optDesk
 }
@@ -1883,6 +1973,32 @@ func optHeading(p *pal, s string) {
 	sc := optSc()
 	p.word(s).Style(style.FontSize(sc.head), style.FontWeight(600), style.TextColor(p.mute), style.Padding(sc.rowH*0.42, 0, 2, 0))
 }
+
+// optGroup is a group of a section's options, under a heading if it has one:
+// on a tablet a card with its rows parted by lines, as its system's settings
+// have them; elsewhere the rows alone.
+func optGroup(p *pal, title string, body func()) {
+	if !onPad() || searching() {
+		if title != "" {
+			optHeading(p, title)
+		}
+		body()
+		return
+	}
+	if title != "" {
+		p.word(title).Style(style.FontSize(optPad.head), style.FontWeight(500), style.TextColor(p.mute), style.Padding(space4, optCardX, space2, optCardX))
+	}
+	cardFrame(ui.Column().Style(style.Margin(0, 0, padGutter, 0), style.NoShrink(true)), p).Children(func() {
+		// The last row's line is cut off, at the card's sides nothing: a
+		// control's ground goes past its word.
+		ui.Column().Style(style.Overflow(style.Clip)).Children(func() {
+			ui.Column().Style(style.Padding(0, optCardX), style.Margin(0, 0, -1, 0)).Children(body)
+		})
+	})
+}
+
+// optCardX is the room either side of a group's rows in its card.
+const optCardX = 20
 
 // optSub makes the options that depend on the one above them, in from its
 // edge, only while they apply (show, a value or a binding). A search shows
@@ -1903,6 +2019,10 @@ func optSub[V bool | func() bool](p *pal, show V, body func()) {
 func optLabel[D string | func() string](p *pal, title string, desc D) ui.Element {
 	sc := optSc()
 	say := strOf(desc)
+	weight := style.Weight(600)
+	if onPad() {
+		weight = 500 // as its system's: the larger size tells it from the line under it
+	}
 	return ui.Column().Style(style.Gap(2)).Children(func() {
 		if f := optFind; f != nil && f.jump != nil {
 			// Among search results, the title opens the option's page.
@@ -1913,7 +2033,7 @@ func optLabel[D string | func() string](p *pal, title string, desc D) ui.Element
 				ui.Text(title).Style(style.FontSize(sc.title), style.FontWeight(600), style.TextColor(p.ink), style.GroupHover(style.TextColor(p.accentLine)))
 			})
 		} else {
-			optFlash(ui.Text(title).Style(style.FontSize(sc.title), style.FontWeight(600), style.TextColor(p.ink), style.AlignSelf(style.Start)), p, title, ui.Untrack(say))
+			optFlash(ui.Text(title).Style(style.FontSize(sc.title), style.FontWeight(weight), style.TextColor(p.ink), style.AlignSelf(style.Start)), p, title, ui.Untrack(say))
 		}
 		if _, follows := any(desc).(func() string); follows || ui.Untrack(say) != "" {
 			ui.Text(say).Style(style.FontSize(sc.desc), style.LineHeight(leadText), style.TextColor(p.mute))
@@ -1942,9 +2062,9 @@ func optRow[D string | func() string](p *pal, title string, desc D, control func
 	if ui.Untrack(onPhone) {
 		basis, ctl = 180, style.Of(style.MinHeight(phoneTap), style.Gap(8))
 	}
-	ui.Row().Style(style.Wrap(true), style.Gap(sc.gap), style.Padding(sc.padY, 0), style.MinHeight(sc.rowH), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Row().Style(style.Wrap(true), style.Gap(sc.gap), style.Padding(sc.padY, 0), style.MinHeight(sc.rowH), style.Align(style.Center), style.BorderColor(p.hair2), ruleRow()).Children(func() {
 		optLabel(p, title, desc).Style(style.Grow(1), style.Basis(basis), style.MinWidth(0))
-		ui.Row().Style(style.NoShrink(true), ctl, style.Align(style.Center), style.MaxWidth(style.Percent(100))).Children(control)
+		hangs(ui.Row(), p, false, true).Style(style.NoShrink(true), ctl, style.Align(style.Center), style.MaxWidth(style.Percent(100))).Children(control)
 	})
 }
 
@@ -1958,7 +2078,7 @@ func optWide[D string | func() string](p *pal, title string, desc D, control fun
 		tvOptWide(p, title, ui.Untrack(strOf(desc)), control)
 		return
 	}
-	ui.Column().Style(style.Gap(sc.gap/2), style.Padding(sc.padY+1, 0), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+	ui.Column().Style(style.Gap(sc.gap/2), style.Padding(sc.padY+1, 0), style.BorderColor(p.hair2), ruleRow()).Children(func() {
 		optLabel(p, title, desc)
 		ui.Row().Children(control)
 	})
@@ -2060,7 +2180,7 @@ func (u *UI) optToggle[D string | func() string](p *pal, key, title string, desc
 	}
 	optRow(p, title, desc, func() {
 		on := mirror(val, change)
-		sw := toggle(p, on).Key(key).Label(title)
+		sw := onLine(toggle(p, on), p).Key(key).Label(title)
 		if off != nil {
 			sw.Disabled(off)
 		}
@@ -2086,7 +2206,11 @@ func (u *UI) optSegment(p *pal, key, title string, labels []string, sel func() i
 	}
 	cur := mirror(sel, set)
 	seg := ui.SegmentedBase(cur)
-	segTrack(seg.Group, p, ctlS).Key(key).Label(title).Children(func() {
+	track := segTrack(seg.Group, p, ctlS).Key(key).Label(title)
+	if flat(p) {
+		track.Style(style.MarginRight(-ctlSegPad))
+	}
+	track.Children(func() {
 		for i, l := range labels {
 			s := seg.Segment()
 			word := segItem(s, p, func() bool { return cur.Get() == i })
@@ -2194,6 +2318,9 @@ func (u *UI) optText(p *pal, key, label string, saved func() string, width float
 	}
 	if width > 0 {
 		e.Style(style.Width(width))
+		if flat(p) { // a value at the row's end
+			e.Style(style.TextAlign(style.End))
+		}
 	} else {
 		e.Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 	}
@@ -2272,6 +2399,10 @@ func (u *UI) optList(p *pal, key, label string, saved func() []string, commit fu
 	if optTV {
 		tf.Style(style.MinHeight(48), style.FontSize(optTVScale.value), style.Radius(p.r(radiusCard)))
 		tf.AutoFocus()
+	} else if onPad() {
+		tf.Style(style.MinHeight(ctlH(ctlM)), style.Padding(7, space3), style.Align(style.Center), style.FontSize(ctlWordSize()), style.Radius(p.r(ctlR)), controlEdge(p))
+		hangs(fieldState(tf.Element, p), p, true, true)
+		tf.Placeholder(i18n.T("输入后按回车添加", "Type, then Enter to add"))
 	} else if ui.Untrack(onPhone) { // a finger's height, as optText's, and a word on how to add
 		tf.Style(style.MinHeight(phoneTap), style.FontSize(phoneTextBody), style.Radius(p.r(radiusCard)))
 		tf.Placeholder(i18n.T("输入后按回车添加", "Type, then Enter to add"))

@@ -29,7 +29,7 @@ const (
 const (
 	paneX    = space5 // every block's left and right inset
 	controlH = ctlM   // a row of controls: segments, a filter box, buttons
-	barH     = ctlL   // the add bar at the top of 提供商: 扫码, the field, 添加, 创建复合节点…
+	barH     = ctlL   // a page's bar on a TV (barCtl)
 )
 
 // The type scale of the desktop. Headings take one of four sizes, by how
@@ -84,6 +84,7 @@ const (
 	radiusBox   = 8            // a block inside a card or a dialog, a segmented track
 	radiusCard  = 10           // a card, a phone's field
 	radiusPanel = 12           // a dialog, a popover, a phone's button
+	radiusPad   = 22           // a card of a tablet's page
 	radiusLarge = 14           // the first setup's card, a code's frame
 	radiusPill  = float32(999) // a chip, a dot: half the height
 )
@@ -110,6 +111,9 @@ func colorsFade() style.Attr { return ui.Animate(&ui.Transition{Animation: motio
 
 // cardFrame makes e a card: what groups rows or options on the page.
 func cardFrame(e ui.Element, p *pal) ui.Element {
+	if flat(p) {
+		return padCard(e, p)
+	}
 	return e.Style(style.Radius(p.r(radiusCard)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair))
 }
 

@@ -91,47 +91,78 @@ func TestRemoteProviders(t *testing.T) {
 	}
 }
 
-// TestRemoteHome opens 分组策略 from the board, goes into a group and
-// back, moves one, and folds it up again.
+// TestRemoteHome opens each cell of 总控 from the board, and folds it up
+// again with Back, which then goes to the navigation.
 func TestRemoteHome(t *testing.T) {
-	u, tt := remoteFixture(t, "home", nil)
-	tt.Key(0, ui.KeyRight)
-	t.Logf("→ from the hero: %q", tvFocused(tt))
-	if got, _ := focusedRect(tt); got.Y < 150 {
-		tt.Key(0, ui.KeyDown) // over the map, the routes are under it
+	for _, way := range [][]ui.Key{
+		{ui.KeyDown},
+		{ui.KeyDown, ui.KeyRight},
+		{ui.KeyDown, ui.KeyRight, ui.KeyRight},
+		{ui.KeyDown, ui.KeyDown},
+	} {
+		u, tt := remoteFixture(t, "home", nil)
+		for _, k := range append([]ui.Key{ui.KeyRight}, way...) {
+			tt.Key(0, k)
+			remoteRun(tt, 300*time.Millisecond)
+		}
+		at, _ := focusedRect(tt)
+		tt.Key(0, ui.KeyEnter)
+		remoteRun(tt, 1500*time.Millisecond)
+		open := u.home.x.Peek()
+		if open == "" {
+			t.Errorf("%v: OK on the cell at %v opened nothing", way, at)
+			tt.Close()
+			continue
+		}
+		for i := 0; i < 3 && u.home.x.Peek() != ""; i++ {
+			tt.Key(0, ui.KeyEscape)
+			remoteRun(tt, time.Second)
+		}
+		if got := u.home.x.Peek(); got != "" {
+			t.Errorf("Back left %q open", got)
+		}
+		remoteKeys(t, tt, "总控", ui.KeyEscape)
+		tt.Close()
 	}
-	tt.Key(0, ui.KeyEnter)
-	remoteRun(tt, 1500*time.Millisecond)
-	if got := u.home.x.Peek(); got != "routes" {
-		t.Fatalf("OK opened %q", got)
-	}
+}
+
+// TestRemoteRoutes goes into the list of 路由组, moves a group and goes into
+// one and back.
+func TestRemoteRoutes(t *testing.T) {
+	u, tt := remoteFixture(t, "routes", nil)
+	defer tt.Close()
 	order := func() []string {
 		return slices.DeleteFunc(u.shownSettings().Routing.GroupOrder(), func(id string) bool { return !routes.Movable(id) })
 	}
 	was := order()
-	t.Logf("in on %q, order %v", tvFocused(tt), was)
-	remoteKeys(t, tt, u.listedRoute(was[1]).Name, ui.KeyDown)
+	name := u.listedRoute(was[1]).Name
+	tt.Key(0, ui.KeyRight)
+	remoteRun(tt, 300*time.Millisecond)
+	for i := 0; i < 12 && !strings.HasPrefix(tvFocused(tt), name); i++ {
+		t.Logf("%q", tvFocused(tt))
+		if i == 1 && tvFocused(tt) == "" {
+			tt.Key(0, ui.KeyEnter)
+		} else {
+			tt.Key(0, ui.KeyDown)
+		}
+		remoteRun(tt, 500*time.Millisecond)
+	}
 	if got := u.shownGroup(); got != was[1] {
-		t.Errorf("resting on %s shows %s", was[1], got)
+		t.Fatalf("resting on %s (%q) shows %s", was[1], tvFocused(tt), got)
 	}
 	remoteHold(tt)
-	remoteKeys(t, tt, u.listedRoute(was[1]).Name, ui.KeyUp, ui.KeyEnter)
+	remoteKeys(t, tt, name, ui.KeyUp, ui.KeyEnter)
 	if got := order(); got[0] != was[1] {
 		t.Fatalf("put down, the order is %v", got)
 	}
-	name := tvFocused(tt)
 	tt.Key(0, ui.KeyEnter)
 	remoteRun(tt, 500*time.Millisecond)
 	if got := tvFocused(tt); got == name {
 		t.Fatal("OK on a group did not go into it")
 	}
 	remoteKeys(t, tt, name, ui.KeyEscape)
-	tt.Key(0, ui.KeyEscape)
-	remoteRun(tt, time.Second)
-	if got := u.home.x.Peek(); got != "" {
-		t.Fatalf("Back left %q open", got)
-	}
-	remoteKeys(t, tt, "主控", ui.KeyEscape)
+	remoteKeys(t, tt, "路由组", ui.KeyEscape)
+	remoteKeys(t, tt, "总控", ui.KeyEscape) // and from there home
 }
 
 // TestRemoteSettings checks that the section the focus rests on is the one
@@ -257,11 +288,11 @@ func TestRemoteNodeOrder(t *testing.T) {
 	order := func() []string { return u.policyNow("ai").Order }
 	was := order()
 	second := u.snap.Peek().Nodes[1].Display
-	tt.Key(0, ui.KeyRight)
-	remoteRun(tt, 300*time.Millisecond)
-	for i := 0; i < 3 && tvFocused(tt) != "当前分组的代理策略"; i++ {
-		tt.Key(0, ui.KeyEnter)
+	// Past the bar and the list, into the detail.
+	for _, k := range []ui.Key{ui.KeyRight, ui.KeyDown, ui.KeyRight, ui.KeyEnter} {
+		tt.Key(0, k)
 		remoteRun(tt, 500*time.Millisecond)
+		t.Logf("%q", tvFocused(tt))
 	}
 	for i := 0; i < 12 && !strings.HasPrefix(tvFocused(tt), second); i++ {
 		tt.Key(0, ui.KeyDown)

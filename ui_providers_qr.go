@@ -69,10 +69,13 @@ func (u *UI) provScanBtn(p *pal) ui.Element {
 }
 
 // provScanIcon is 扫码 as an icon, in front of the add bar's field.
-func (u *UI) provScanIcon(p *pal) {
+func (u *UI) provScanIcon(p *pal, h float32) {
 	b := ui.ButtonBase().Key("scan").Label(i18n.T("扫码", "Scan QR")).Tooltip(i18n.T("扫码", "Scan QR"))
-	col := ctlFrame(b, p, ctlPlain, ctlL)
-	b.Style(style.Width(ctlL), style.Padding(0))
+	col := ctlFrame(b, p, ctlPlain, h)
+	b.Style(style.Width(h), style.Padding(0))
+	if flat(p) {
+		onGround(b, p).Style(style.Width(padPill), style.Padding(0))
+	}
 	b.Children(func() {
 		ui.Icon(scanIcon).Style(style.Width(17), style.Height(17), style.TextColor(col))
 	})

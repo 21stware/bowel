@@ -241,7 +241,7 @@ func (u *UI) anaDetail(p *pal, w float32) {
 
 // anaRow is a line of 明细's tables.
 func anaRow(p *pal, key string) ui.Element {
-	b := ui.ButtonBase().Key(key).Style(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(1, 0, 0, 0), s.Hover(s.Background(p.hover)))
+	b := ui.ButtonBase().Key(key).Style(s.Direction(s.Horizontal), s.Gap(10), s.Align(s.Center), s.BorderColor(p.hair2), ruleT(p), s.Hover(s.Background(p.hover)))
 	if ui.Untrack(onPhone) {
 		return b.Style(s.MinHeight(48)) // a finger's row, as tall as its lines
 	}
@@ -249,7 +249,7 @@ func anaRow(p *pal, key string) ui.Element {
 }
 
 func anaNote(p *pal, text string) {
-	ui.Row().Style(s.Height(30), s.Align(s.Center), s.BorderColor(p.hair2), s.Margin(6, 0, 0, 0), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+	ui.Row().Style(s.Height(30), s.Align(s.Center), s.BorderColor(p.hair2), s.Margin(6, 0, 0, 0), ruleT(p)).Children(func() {
 		ui.Text(text).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.MaxLines(1), s.Ellipsis("…"), s.Shrink(1), s.MinWidth(0))
 	})
 }
@@ -480,7 +480,7 @@ func (u *UI) anaHostRows(p *pal) {
 				}
 				if phone {
 					// Two lines: the site and its bytes; under them who and which route.
-					ui.Column().Style(s.Gap(3), s.Padding(8, 0), s.MinHeight(52), s.Justify(s.Center), s.BorderColor(p.hair2), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+					ui.Column().Style(s.Gap(3), s.Padding(8, 0), s.MinHeight(52), s.Justify(s.Center), s.BorderColor(p.hair2), ruleT(p)).Children(func() {
 						ui.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
 							swatch(col, 8).Style(s.NoShrink(true))
 							ui.Text(h.Host).Style(s.FontSize(textRow), s.FontWeight(600), s.TextColor(p.ink), s.Grow(1), s.Basis(0), s.MinWidth(0), s.MaxLines(1), s.Ellipsis("…"))
@@ -490,7 +490,7 @@ func (u *UI) anaHostRows(p *pal) {
 					})
 					return
 				}
-				ui.Row().Style(s.Gap(10), s.Height(30), s.Align(s.Center), s.BorderColor(p.hair2), s.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Row().Style(s.Gap(10), s.Height(30), s.Align(s.Center), s.BorderColor(p.hair2), ruleT(p)).Children(func() {
 					swatch(col, 8).Style(s.NoShrink(true))
 					cellClip(ui.Text(h.Host).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.Width(220), s.Shrink(1), s.MinWidth(60)), h.Host)
 					cellClip(ui.Text(where).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0)), where)

@@ -150,7 +150,7 @@ func TestRailParts(t *testing.T) {
 	u := snapUI()
 	tt := ui.NewTester(func() {
 		p := palette()
-		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { u.navRail(p) })
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() { u.navRail(p, false) })
 	}, 800, 600)
 	tt.Frame()
 	for _, t0 := range phoneTabs {

@@ -2,8 +2,8 @@ package main
 
 // 手机上的路由组：设置 → 路由组推进来的列表（/settings/routes），一行一个
 // 路由组，点了推进它的详情（/settings/routes/{id}，就是桌面右边那一栏）。
-// 桌面靠拖动排顺序；手机上底部「调整顺序」打开后每行出现 ↑ ↓，按一下
-// 移一格。桌面宽度下不画这里的东西。设计稿：prototype/mobile-v2.html 的
+// 按住每行左边的手柄拖动排顺序，和桌面一样；底部「调整顺序」打开后每行
+// 出现 ↑ ↓，按一下移一格，给读屏和键盘用。桌面宽度下不画这里的东西。设计稿：prototype/mobile-v2.html 的
 // subContent('routes')。
 
 import (
@@ -65,7 +65,7 @@ func (u *UI) routesPhoneList(p *pal) {
 	}
 	ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
 		ui.ScrollView().Key("phone-routes").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space4, 0)).Children(func() {
-			ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.routesTop(p) })
+			ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.routesTop(p, false) })
 			ui.Text(func() string {
 				switch {
 				case imported():
@@ -82,7 +82,17 @@ func (u *UI) routesPhoneList(p *pal) {
 				rid := r.ID
 				ui.Column().Children(func() {
 					ui.Show(func() bool { rs := rest(); return len(rs) > 0 && rs[0].ID != rid }, func() { phoneRule(p) })
-					u.routesPhoneRow(p, rid, sortingNow)
+					ui.DynamicOn(func() bool { return routes.Movable(rid) && !imported() }, func(movable bool) {
+						var drag any
+						if movable {
+							drag = groupDrag(rid)
+						}
+						phoneSorts(p, "sorts:"+rid, drag, func(b ui.Element) func() { return u.sortsGroup(p, b, rid) }, func() {
+							if !sorting.Peek() {
+								u.routesPhoneOpen(rid)
+							}
+						}, func() { u.routesPhoneRow(p, rid, sortingNow) })
+					})
 				})
 			})
 			ui.DynamicOn(func() string {

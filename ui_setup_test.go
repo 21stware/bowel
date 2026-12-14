@@ -145,7 +145,7 @@ func TestSetupSecondStep(t *testing.T) {
 		tt.Advance(2 * time.Second)
 		suffix := map[bool]string{false: "", true: "-dark"}[dark]
 		shot(t, tt, "setup-ready"+suffix)
-		for _, s := range []string{"个节点已就绪", "来自 服务商 A", "系统代理", "TUN", "暂不接管，先进入主界面"} {
+		for _, s := range []string{"个节点已就绪", "来自 服务商 A", "开启 Bowel", "暂不开启，先进入主界面"} {
 			if !tt.HasText(s) {
 				t.Errorf("second step lacks %q: %q", s, tt.Texts())
 			}
@@ -153,7 +153,7 @@ func TestSetupSecondStep(t *testing.T) {
 		u.editSnap(func(s *Snapshot) { s.Takeover.On = true })
 		tt.Frame()
 		tt.Advance(2 * time.Second)
-		if u.setup.on.Peek() || tt.HasText("暂不接管，先进入主界面") {
+		if u.setup.on.Peek() || tt.HasText("暂不开启，先进入主界面") {
 			t.Errorf("taking over did not end the first run")
 		}
 		if !tt.HasText("活动") {
@@ -180,7 +180,7 @@ func TestSetupAsksAboutAConfigsRouting(t *testing.T) {
 	tt.Frame()
 	tt.Advance(2 * time.Second)
 	shot(t, tt, "setup-ready-routing")
-	for _, s := range []string{"要按它的路由分流，还是只用它的节点？", "按它的路由分流", "只用节点", "系统代理", "TUN"} {
+	for _, s := range []string{"要按它的路由分流，还是只用它的节点？", "按它的路由分流", "只用节点", "开启 Bowel"} {
 		if !tt.HasText(s) {
 			t.Errorf("second step lacks %q: %q", s, tt.Texts())
 		}

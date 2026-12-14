@@ -359,7 +359,7 @@ func gridRow[F bool | func() bool](p *pal, first F, name, sub string, state func
 		r.OnClick(func() {})
 	}
 	isFirst := boolOf(first)
-	r.Style(style.When(func() bool { return !isFirst() }, style.BorderWidth(1, 0, 0, 0), style.BorderColor(p.hair2)))
+	r.Style(style.When(func() bool { return !isFirst() }, ruleT(p), style.BorderColor(p.hair2)))
 	return r.Children(func() {
 		ui.Row().Style(style.Gap(colGap), style.Align(style.Center), style.MinHeight(26)).Children(func() {
 			ui.Row().Style(style.Gap(7), style.Align(style.Baseline), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {

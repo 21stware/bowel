@@ -1,6 +1,6 @@
 # Helpers to drive a development build on an Android device over adb (a
 # debug APK: go tool mygo build -debug -platform android/arm .). Source it.
-#   DEVICE  the adb serial          TVUI  android (default) or tv
+#   DEVICE  the adb serial          TVUI  android (default, what a TV shows) or tv
 S=${DEVICE:?DEVICE is the adb serial, as adb devices lists it}
 P=dev.moho.app ACT=com.oboo.bowel.MainActivity F=/data/data/dev.moho.app/files
 a() { adb -s "$S" "$@"; }

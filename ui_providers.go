@@ -207,6 +207,17 @@ func (u *UI) provDialogs(p *pal) {
 // navigation rail: its table's columns and the filters over them.
 const provNarrowW = 600
 
+// provTight is whether a tablet's detail is too narrow for all the table's
+// columns, and for the source's buttons beside its name.
+func provTight() bool {
+	sz := ui.Current().Size().Get()
+	w := sz.Width - railRoom()
+	if !sideStrip() {
+		w -= sideListW + 2*padGutter
+	}
+	return tabletAt(sz.Width, sz.Height) && w < 720
+}
+
 func (u *UI) providersPage(p *pal) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		ui.Show(func() bool { return u.onPage("providers") }, u.provPaste)
@@ -237,33 +248,48 @@ func (u *UI) provDesk(p *pal) {
 			u.provSelect(id)
 		}
 	})
-	u.provAddBar(p)
-	ui.Show(empty, func() {
-		ui.ScrollView().Style(style.Grow(1), style.Padding(0, paneX, 18, paneX)).Children(func() { u.provEmpty(p) })
-	}, func() {
-		cur := ui.NewMemoFunc(u.provCur, func(a, b ProviderView) bool { return reflect.DeepEqual(a, b) })
-		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
-			u.provSide(p)
-			// Beside the navigation rail, in a window as narrow as a phone
-			// on its side, the source's columns would run into each other:
-			// it keeps a table's width and scrolls sideways instead.
-			ui.Show(func() bool { return railShown() && ui.Current().Size().Get().Width < 1100 }, func() {
-				sc := remoteRegion(ui.ScrollView(), ui.FocusRegion{Flow: true}).Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.Basis(0), style.MinWidth(0)).Key("main-x")
-				pr.detail = sc
-				room := sc.Size()
-				sc.Children(func() {
-					// As wide as the room there is, when that is wide enough.
-					ui.Column().Style(style.Width(func() float32 { return max(provNarrowW, room.Get().Width) }), style.Height(style.Fill)).Children(func() {
-						u.provDetail(p, cur)
-					})
+	pageFrame(ui.Column().Key("providers-page"), p).Children(func() {
+		u.provAddBar(p)
+		ui.Show(empty, func() {
+			ui.ScrollView().Style(style.Grow(1), style.Padding(0, paneX, 18, paneX)).Children(func() { u.provEmpty(p) })
+		}, func() {
+			cur := ui.NewMemoFunc(u.provCur, func(a, b ProviderView) bool { return reflect.DeepEqual(a, b) })
+			ui.DynamicOn(func() [2]bool { return [2]bool{sideStrip(), provTight()} }, func(l [2]bool) {
+				over := l[0]
+				pagePanes(over).Children(func() {
+					u.provSide(p, over)
+					if over {
+						pr.detail = ui.Column().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() { u.provDetail(p, cur) })
+						return
+					}
+					u.provBeside(p, cur)
 				})
-			}, func() {
-				d := remoteRegion(ui.Column(), ui.FocusRegion{Flow: true}).Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-					u.provDetail(p, cur)
-				})
-				pr.detail = d
 			})
 		})
+	})
+}
+
+// provBeside is the source chosen, beside the list.
+func (u *UI) provBeside(p *pal, cur *ui.Memo[ProviderView]) {
+	pr := &u.prov
+	// Beside the navigation rail, in a window as narrow as a phone
+	// on its side, the source's columns would run into each other:
+	// it keeps a table's width and scrolls sideways instead.
+	ui.Show(func() bool { return railShown() && ui.Current().Size().Get().Width < 1100 }, func() {
+		sc := remoteRegion(ui.ScrollView(), ui.FocusRegion{Flow: true}).Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Grow(1), style.Basis(0), style.MinWidth(0)).Key("main-x")
+		pr.detail = sc
+		room := sc.Size()
+		sc.Children(func() {
+			// As wide as the room there is, when that is wide enough.
+			ui.Column().Style(style.Width(func() float32 { return max(provNarrowW, room.Get().Width) }), style.Height(style.Fill)).Children(func() {
+				u.provDetail(p, cur)
+			})
+		})
+	}, func() {
+		d := remoteRegion(ui.Column(), ui.FocusRegion{Flow: true}).Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+			u.provDetail(p, cur)
+		})
+		pr.detail = d
 	})
 }
 
@@ -296,8 +322,9 @@ func (u *UI) provPaste() {
 func (u *UI) provAddBar(p *pal) {
 	// 扫码 in front of the field, 选择文件 at its end, 添加, and past a
 	// line 创建复合节点…; 全部更新 heads the list.
-	remoteRegion(ui.Row(), ui.FocusRegion{}).Style(style.Gap(10), style.Padding(space3, paneX), style.Align(style.Start), style.BorderColor(p.hair), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-		u.provScanIcon(p)
+	h := barCtl(p)
+	pageBar(p, "providers-bar", func() {
+		u.provScanIcon(p, h)
 		box := ui.Box().Key("field").Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		box.Children(func() {
 			in := u.provField(p, u.provAdd)
@@ -311,20 +338,27 @@ func (u *UI) provAddBar(p *pal) {
 				}
 				return provFieldHint()
 			})
-			fieldState(in.Style(style.Width(style.Fill), style.Padding(9, 42, 9, 12), style.Radius(p.r(ctlR)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.FontSize(textBody)).FocusRing(false), p)
-			u.provHint(p)
-			u.provFileIcon(p, u.toast).Style(style.Position(style.Absolute), style.Top(5), style.Right(6))
+			// One line of it is as tall as the buttons beside it.
+			pad := (h - 20) / 2
+			fieldState(in.Style(style.Width(style.Fill), style.MinHeight(h), style.Padding(pad, 42, pad, 12), style.Radius(p.r(ctlR)), controlEdge(p), style.FontSize(ctlWordSize())).FocusRing(false), p)
+			if flat(p) { // a pill, as the buttons beside it; more lines make it taller
+				in.Style(style.Background(cardGround(p)), style.Radius(p.r(padPill/2)), style.Padding(pad-.5, 44, pad-.5, space4-2))
+			}
+			u.provHint(p, h)
+			u.provFileIcon(p, u.toast).Style(style.Position(style.Absolute), style.Top((h-28)/2), style.Right(6))
 		})
-		u.provAddBtn(p, ctlL, nil, func() { u.provAdd(u.prov.input.Peek()) })
+		u.provAddBtn(p, h, nil, func() { u.provAdd(u.prov.input.Peek()) })
 		ui.Show(tvMode, func() { u.tvSendBtn(p) }) // a TV's, once it has providers (ui_tv.go)
-		ui.Box().Style(style.Width(1), style.Height(22), style.Margin(7, 2), style.Background(p.hair))
-		u.provChainBtn(p)
+		if !flat(p) {
+			ui.Box().Style(style.Width(1), style.Height(h-16), style.Margin(8, 0), style.Background(p.hair))
+		}
+		u.provChainBtn(p, h)
 	})
 }
 
 // provUpdateAll is 全部更新, at the top of the list, while there are
-// subscriptions to update.
-func (u *UI) provUpdateAll(p *pal) {
+// subscriptions to update; icon is only its glyph, in the strip.
+func (u *UI) provUpdateAll(p *pal, icon bool) {
 	type state struct {
 		subs int
 		busy bool
@@ -347,11 +381,21 @@ func (u *UI) provUpdateAll(p *pal) {
 		}
 		b := ui.ButtonBase().Label(i18n.T("全部更新", "Update all")).Tooltip(fmt.Sprintf(i18n.T("更新全部 %d 个订阅", "Update all %d subscriptions"), st.subs))
 		col := ctlFrame(b, p, ctlQuiet, ctlS)
+		if icon { // at the end of the strip, for a thumb
+			b.Style(style.Width(ctlTouch), style.Height(ctlTouch), style.Margin(0, space2))
+		}
 		b.Key("update-all").Style(style.Padding(0, 8), style.NoShrink(true)).OnClick(func() {
 			if u.app != nil && !u.pending("providers") {
 				u.do(func() error { return u.app.updateAll(bg()) })
 			}
 		}).Children(func() {
+			if icon {
+				ic := ui.Icon(refreshIcon).Style(style.Width(18), style.Height(18), style.NoShrink(true), style.TextColor(col))
+				if st.busy {
+					ic.Style(style.Opacity(.4))
+				}
+				return
+			}
 			ui.Icon(refreshIcon).Style(style.Width(13), style.Height(13), style.NoShrink(true), style.TextColor(col))
 			shimmer(ctlWord(p, label, col, 500).Style(ctlQuietWord(p)), st.busy, p)
 		})
@@ -361,14 +405,18 @@ func (u *UI) provUpdateAll(p *pal) {
 // provHint says, at the end of the add bar's first line, what its text
 // will be added as, or why it can't: over a fade, so it takes no line of
 // its own.
-func (u *UI) provHint(p *pal) {
+func (u *UI) provHint(p *pal, h float32) {
 	ui.DynamicOn(func() string { return strings.TrimSpace(u.prov.input.Get()) }, func(text string) {
 		if text == "" {
 			return // the placeholder says what goes in
 		}
+		ground := p.card // the field's
+		if flat(p) {
+			ground = p.paper.Mix(p.ink, focusWash)
+		}
 		kind, err := u.provDetect(text)
-		ui.Row().Key("hint").Style(style.Position(style.Absolute), style.Top(1), style.Right(1), style.Height(34), style.Padding(0, 12, 0, 44), style.Gap(5), style.Align(style.Center), style.MaxWidth(style.Percent(70)),
-			ui.GradientFill(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{{Color: p.card.Alpha(0), At: 0}, {Color: p.card, At: .2}, {Color: p.card, At: 1}}}), style.Radius(0, p.r(ctlR), 0, 0)).IgnoreInput(true).
+		ui.Row().Key("hint").Style(style.Position(style.Absolute), style.Top(1), style.Right(1), style.Height(h-4), style.Padding(0, 12, 0, 44), style.Gap(5), style.Align(style.Center), style.MaxWidth(style.Percent(70)),
+			ui.GradientFill(ui.LinearGradient{Angle: 90, Stops: []ui.GradientStop{{Color: ground.Alpha(0), At: 0}, {Color: ground, At: .2}, {Color: ground, At: 1}}}), style.Radius(0, p.r(ctlR), 0, 0)).IgnoreInput(true).
 			Children(func() {
 				if err != nil {
 					ui.Text(err.Error()).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.warn), style.SingleLine(true), style.Shrink(1))
@@ -497,6 +545,10 @@ func (u *UI) provAddBtn(p *pal, h float32, ref *ui.Element, click func()) {
 			fg = fixedColor(p.mute)
 		case st == empty:
 			fg = ctlOff(b, p)
+			onGround(b, p)
+		}
+		if flat(p) { // a pill, as the field beside it
+			b.Style(style.Height(padPill), style.Radius(p.r(padPill/2)))
 		}
 		b.OnClick(click).Children(func() {
 			shimmer(ctlWord(p, label, fg, 600), st == adding, p).Style(style.TextColor(fg))
@@ -688,31 +740,93 @@ func provListItems(ps []ProviderView) []provListItem {
 	return out
 }
 
-func (u *UI) provSide(p *pal) {
+// provSide is the list of sources: beside the one open, or the strip under
+// it.
+func (u *UI) provSide(p *pal, strip bool) {
 	items := ui.NewMemoFunc(func() []provListItem {
 		return provListItems(remoteSorted(u, "providers", u.snap.Get().Providers, func(pv ProviderView) string { return pv.ID }))
 	},
 		func(a, b []provListItem) bool { return reflect.DeepEqual(a, b) })
-	remoteRegion(sideList(ui.Column().Key("side"), p), ui.FocusRegion{Flow: true}).Role(ui.RoleGroup).Label(i18n.T("提供商", "Providers")).Children(func() {
-		ui.Row().Style(style.Gap(space2), style.Height(sideHeadH), style.NoShrink(true), style.Padding(0, space2, 0, paneX), style.Align(style.Center)).Children(func() {
+	side := remoteRegion(ui.Column().Key("side"), ui.FocusRegion{Flow: true}).Role(ui.RoleGroup).Label(i18n.T("提供商", "Providers"))
+	if strip {
+		pageStrip(side, p, func() {
+			ui.For(items, provListItem.key, func(it provListItem) {
+				if it.kind == "prov" {
+					u.provCard(p, it.pv)
+				} else {
+					stripBreak(p)
+				}
+			})
+		}, func() { u.provUpdateAll(p, true) })
+		return
+	}
+	sideList(side, p).Children(func() {
+		pageSideHead(p, func() {
 			kicker(p, i18n.T("提供商", "Providers")).Style(style.NoWrap(true), style.NoShrink(true))
 			infoTip(p, "prov-order-info", i18n.T("节点按提供商的顺序排列。拖动可以调整顺序。", "Nodes are listed in their providers' order. Drag to reorder.")).Style(style.Margin(0, 0, 0, -2))
 			ui.Spacer()
-			u.provUpdateAll(p)
+			u.provUpdateAll(p, false)
 		})
-		ui.ScrollView().Key("list").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
-			ui.For(items, provListItem.key, func(it provListItem) {
-				switch it.kind {
-				case "local":
-					sideSection(p, i18n.T("本地节点", "Local nodes"), paneX)
-				case "off":
-					sideSection(p, i18n.T("已停用", "Disabled"), paneX)
-				default:
-					u.provItem(p, it.pv)
-				}
-			})
+		listCard(ui.ScrollView().Key("list").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)), p).Children(func() {
+			ui.For(items, provListItem.key, func(it provListItem) { u.provListRow(p, it) })
 		})
 	})
+}
+
+// provCard is a source in the strip: its light and name, then how many of
+// its nodes answer and what it has left.
+func (u *UI) provCard(p *pal, pv ProviderView) {
+	id := pv.ID
+	counts := ui.NewMemo(func() provCount { return provCounts(u.provNodesOf(id), u.prov.tid.Get(), nil) })
+	var shift func(int)
+	if len(ui.Untrack(u.snap.Get).Providers) > 1 {
+		shift = func(by int) { u.shiftProvider(id, by) }
+	}
+	stripCard(p, id, func() bool { return u.prov.open.Get() == id }, shift, func() {
+		ui.Box().Style(style.Width(7), style.Height(7), style.NoShrink(true), style.Radius(p.r(radiusPill)), style.Background(func() style.Color { return u.provDot(p, pv, counts.Get()) }))
+	}, func() {
+		ui.DynamicOn(func() bool { return u.provBusy(pv) }, func(busy bool) {
+			name := stripName(p, pv.Name)
+			if !pv.Enabled {
+				name.Style(style.TextColor(p.mute))
+			}
+			shimmer(name, busy, p)
+		})
+	}, func() {
+		ui.Text(func() string { return u.provCountWord(pv, counts.Get()) }).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+		if pv.Enabled {
+			ui.DynamicOn(counts.Get, func(n provCount) { provStrip(p, n, true) })
+		}
+		if left, _, col := provLeftLines(p, pv); left != "" {
+			ui.Text(left).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(col), style.NoWrap(true), style.NoShrink(true))
+		}
+	}).Label(pv.Name).OnClick(func() { u.provSelect(id) })
+}
+
+// provCountWord is how many of source pv's nodes answer, over all.
+func (u *UI) provCountWord(pv ProviderView, n provCount) string {
+	total := n.total()
+	switch {
+	case !pv.Enabled:
+		return nodesCount(max(pv.Nodes, len(u.provNodesOf(pv.ID))))
+	case total == 0:
+		return "—"
+	case n.untested == total:
+		return provStateWord(stUntested)
+	}
+	return fmt.Sprintf("%d/%d", n.good+n.slow, total)
+}
+
+// provListRow is a line of the list: a part's title, or a source.
+func (u *UI) provListRow(p *pal, it provListItem) {
+	switch it.kind {
+	case "local":
+		sideSection(p, i18n.T("本地节点", "Local nodes"), paneX)
+	case "off":
+		sideSection(p, i18n.T("已停用", "Disabled"), paneX)
+	default:
+		u.provItem(p, it.pv)
+	}
 }
 
 // provNodesOf are provider id's nodes in the snapshot, in its order. It
@@ -778,6 +892,17 @@ func (u *UI) provItem(p *pal, pv ProviderView) {
 	})
 }
 
+// sortsProv makes provider id's row b the place of another dragged to it
+// (sortsRow).
+func (u *UI) sortsProv(p *pal, b ui.Element, id string) (mark func()) {
+	at := func(id string) int {
+		return slices.IndexFunc(u.snap.Peek().Providers, func(o ProviderView) bool { return o.ID == id })
+	}
+	sortsByKey(b, func(by int) { u.shiftProvider(id, by) })
+	return sortsRow(p, b, func(d provDrag) bool { return string(d) != id }, func(d provDrag) bool { return at(string(d)) < at(id) },
+		func(d provDrag) { u.moveProvider(string(d), id) })
+}
+
 // provEntry is provItem's own: the item, dragged to reorder.
 func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 	pr := &u.prov
@@ -786,12 +911,7 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 	b := sideRowOn(sideRow(p, id), on, p).Label(pv.Name)
 	counts := ui.NewMemo(func() provCount { return provCounts(u.provNodesOf(id), pr.tid.Get(), nil) })
 	busy := ui.NewMemo(func() bool { return u.provBusy(pv) })
-	at := func(id string) int {
-		return slices.IndexFunc(u.snap.Get().Providers, func(o ProviderView) bool { return o.ID == id })
-	}
-	mark := sortsRow(p, b, func(d provDrag) bool { return string(d) != id }, func(d provDrag) bool { return at(string(d)) < at(id) },
-		func(d provDrag) { u.moveProvider(string(d), id) })
-	sortsByKey(b, func(by int) { u.shiftProvider(id, by) })
+	mark := u.sortsProv(p, b, id)
 	dot := func() style.Color { return u.provDot(p, pv, counts.Get()) }
 	remoteFollows(b, func() {
 		if pr.open.Peek() != id {
@@ -807,19 +927,18 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 		}
 		return nil
 	}, func(to string) { u.moveProvider(id, to) })
-	b.OnClick(func() {
+	choose := func() {
 		u.provSelect(id)
 		if remoteUI() {
 			ui.Current().EnterFocusRegion(pr.detail)
 		}
-	}).Children(func() {
-		ui.Show(func() bool { return len(u.snap.Get().Providers) > 1 }, func() {
-			mark()
-			dragGrip(p, b, provDrag(id), sideGripW, 4)
-		})
+	}
+	b.OnClick(choose).Children(func() {
+		mark()
 		ui.Row().Style(style.Width(sideMarkW), style.Justify(style.Center), style.NoShrink(true)).Children(func() {
 			ui.Box().Style(style.Width(7), style.Height(7), style.Radius(p.r(radiusPill)), style.Background(dot))
 		})
+		ui.Show(func() bool { return gripsNow() && len(u.snap.Get().Providers) > 1 }, func() { dragGrip(p, b, provDrag(id), sideGripW, sideGripIn).OnClick(choose) })
 		left, days, col := provLeftLines(p, pv)
 		ui.Column().Style(style.Gap(5), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 			ui.DynamicOn(busy.Get, func(busy bool) {
@@ -832,17 +951,7 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 			// How many of its nodes answer, over all, and a strip of them.
 			ui.Row().Style(style.Gap(space2), style.Align(style.Center), style.Height(14)).Children(func() {
 				ui.Text(func() string {
-					n := counts.Get()
-					total := n.total()
-					switch {
-					case !pv.Enabled:
-						return nodesCount(max(pv.Nodes, len(u.provNodesOf(id))))
-					case total == 0:
-						return "—"
-					case n.untested == total:
-						return provStateWord(stUntested)
-					}
-					return fmt.Sprintf("%d/%d", n.good+n.slow, total)
+					return u.provCountWord(pv, counts.Get())
 				}).Style(style.FontSize(textLabel), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
 				if pv.Enabled {
 					ui.DynamicOn(counts.Get, func(n provCount) { provStrip(p, n, true) })
@@ -1002,9 +1111,9 @@ func (u *UI) moveProvider(id, to string) {
 // another source.
 func (u *UI) provDetail(p *pal, cur *ui.Memo[ProviderView]) {
 	ui.DynamicOn(func() string { return cur.Get().ID }, func(id string) {
-		ui.Column().Key("main:"+id).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Background(p.sheet)).Children(func() {
+		pagePane(ui.Column().Key("main:"+id).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)), p).Children(func() {
 			u.provHeader(p, cur)
-			ui.Column().Key("body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			padCard(ui.Column().Key("body").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.BorderColor(p.hair), ruleT(p)), p).Children(func() {
 				u.provTable(p, cur)
 			})
 		})
@@ -1017,15 +1126,17 @@ func (u *UI) provHeader(p *pal, cur *ui.Memo[ProviderView]) {
 	pr := &u.prov
 	busy := ui.NewMemo(func() bool { return u.provBusy(cur.Get()) })
 	nodes := ui.NewMemoFunc(func() []NodeView { return u.provNodesOf(cur.Get().ID) }, func(a, b []NodeView) bool { return reflect.DeepEqual(a, b) })
-	ui.Column().Style(style.Gap(6), style.Padding(space4, paneX, space3, paneX)).Children(func() {
+	ui.Column().Style(style.Gap(6), style.Padding(pageHeadTop, paneX, space3, paneX)).Children(func() {
 		ui.Dynamic(func() {
 			pv, busy := cur.Get(), busy.Get()
 			renaming := pr.renaming.Get() == pv.ID
-			ui.Row().Style(style.Gap(12), style.Align(style.Center)).Children(func() {
+			// Where the buttons would leave the name no room, they go under it.
+			under := ui.Untrack(provTight)
+			ui.Row().Style(style.Gap(12), style.Align(style.Start)).Children(func() {
 				// The name and what is left, over when it was updated: a route
 				// group's head has its exit there.
 				ui.Column().Style(style.Gap(space1), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-					ui.Row().Style(style.Gap(space2), style.Align(style.Center), style.MinWidth(0)).Children(func() {
+					pageTitle(ui.Row()).Style(style.Gap(space2), style.MinWidth(0)).Children(func() {
 						if renaming {
 							u.provRenameField(p, pv)
 						} else {
@@ -1037,10 +1148,34 @@ func (u *UI) provHeader(p *pal, cur *ui.Memo[ProviderView]) {
 						}
 						u.provGauge(p, pv)
 					})
-					u.provMeta(p, pv, busy)
+					if !flat(p) {
+						u.provMeta(p, pv, busy)
+					}
 				})
-				u.provActions(p, pv, busy)
+				if flat(p) {
+					return
+				}
+				if !under {
+					pageTitle(u.provActions(p, pv, busy)) // on the name's line
+				}
 			})
+			if flat(p) { // what it is and what can be done, a card under its name
+				padCard(ui.Column().Key("about").Style(style.Margin(space1, -paneX, space1, -paneX), style.Padding(space2, paneX)), p).Children(func() {
+					if under {
+						u.provMeta(p, pv, busy)
+						u.provActions(p, pv, busy)
+						return
+					}
+					ui.Row().Style(style.Align(style.Center), style.Justify(style.SpaceBetween)).Children(func() {
+						u.provMeta(p, pv, busy)
+						u.provActions(p, pv, busy)
+					})
+				})
+				return
+			}
+			if under {
+				u.provActions(p, pv, busy).Style(style.MarginTop(6))
+			}
 		})
 		ui.Dynamic(func() { u.provLines(p, cur.Get(), nodes.Get()) })
 	})
@@ -1261,10 +1396,10 @@ func (u *UI) provAuto(p *pal, pv ProviderView) {
 // provActions are 更新 (or 重新读取), 测速, 复制订阅链接 (节点链接), for a
 // composite node 修改入口和落地, 更多 (with 分享 and 删除); then 启用,
 // which off is 停用.
-func (u *UI) provActions(p *pal, pv ProviderView, busy bool) {
+func (u *UI) provActions(p *pal, pv ProviderView, busy bool) ui.Element {
 	c := ui.Current()
 	id := pv.ID
-	ui.Row().Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
+	return hangs(ui.Row(), p, true, false).Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		if pv.Enabled {
 			switch pv.Kind {
 			case "subscription":
@@ -1624,7 +1759,7 @@ func (u *UI) provEmpty(p *pal) {
 				}
 			}
 			for _, k := range kinds {
-				ui.Row().Style(style.Gap(18), style.Padding(14, 0), style.BorderColor(p.hair2), style.Align(style.Start), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+				ui.Row().Style(style.Gap(18), style.Padding(14, 0), style.BorderColor(p.hair2), style.Align(style.Start), ruleT(p)).Children(func() {
 					disp(ui.Text(k[0]), p).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(p.ink), style.Width(kw), style.NoShrink(true))
 					ui.Column().Style(style.Gap(6), style.Grow(1), style.Basis(0)).Children(func() {
 						ui.Text(k[1]).Style(style.FontSize(textBody), style.TextColor(p.ink2))

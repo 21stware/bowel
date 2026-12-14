@@ -18,7 +18,7 @@ import (
 
 // routesTop is over the open group: the config's notes while its routing
 // is used, else the rules that never match.
-func (u *UI) routesTop(p *pal) {
+func (u *UI) routesTop(p *pal, inPage bool) {
 	st := &u.routes
 	// A config with no DNS to copy has no question about it open.
 	ui.Watch(func() bool { im := u.snap.Get().Imported; return im != nil && len(im.DNSFill) > 0 }, func(fills, _ bool) {
@@ -39,7 +39,12 @@ func (u *UI) routesTop(p *pal) {
 			u.importedNotes(p, u.snap.Peek().Imported)
 			return
 		}
-		ui.Column().Style(style.NoShrink(true), style.Margin(12, -4, 0, -4)).Children(func() { u.hiddenBanner(p) })
+		ui.Column().Style(style.NoShrink(true), style.Margin(func() style.Edges {
+			if inPage && len(u.routes.order.Get().hidden) == 0 {
+				return style.Pad(0, -4, 0, -4) // nothing to say: the title keeps its place (pageHeadTop)
+			}
+			return style.Pad(12, -4, 0, -4)
+		})).Children(func() { u.hiddenBanner(p) })
 	})
 }
 
@@ -66,7 +71,8 @@ func (u *UI) testerBar(p *pal, wide bool) {
 	// a finger's height, and the field and the answer share what is left.
 	c := ui.Current()
 	phone := ui.Untrack(onPhone)
-	bar := ui.Row().Key("tester").Style(style.NoShrink(true), style.Height(ctlM), style.Padding(0, space1, 0, space3), style.Gap(space2), style.Align(style.Center), style.Radius(p.r(ctlR)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair))
+	bar := ui.Row().Key("tester").Style(style.NoShrink(true), style.Height(ctlH(ctlM)), style.Padding(0, space1, 0, space3), style.Gap(space2), style.Align(style.Center), style.Radius(p.r(ctlR)), controlEdge(p))
+	onGround(bar, p)
 	if phone {
 		bar.Style(style.Height(phoneTap), style.Radius(p.r(radiusCard)))
 	}
@@ -81,7 +87,7 @@ func (u *UI) testerBar(p *pal, wide bool) {
 			case railShown() && sw < 1100:
 				// Beside the navigation rail, in a window as narrow as a
 				// phone on its side: a third of the page, the filter the rest.
-				return min(testerW, max(220, (sw-railW)/3))
+				return min(testerW, max(220, (sw-railRoom())/3))
 			}
 			return testerW
 		}))

@@ -18,22 +18,58 @@ const (
 	sideRowH    = 50  // a row: two lines at the left, two at the right
 	sideInset   = 8   // the rows stand in from the list's edges
 	sideMarkW   = 9   // the mark a row starts with: a light, a group's color
-	sideGripW   = 16  // the handle, the row's edge up to the mark
+	sideGripW   = 34  // the handle: the row's edge up to its words, the mark in it
+	sideGripIn  = 3   // the three bars in it, from the row's edge
 	sideNumberW = 62  // a group's numbers, at the row's right
 )
 
 // sideList is the list itself, on the page's paper, recessed beside the
 // sheet of what it opens.
 func sideList(e ui.Element, p *pal) ui.Element {
-	return e.Style(style.Align(style.Stretch), style.Width(sideListW), style.NoShrink(true), style.Background(p.paper), style.BorderColor(p.hair2), style.BorderWidth(0, 1, 0, 0))
+	if flat(p) { // its title on the ground, its rows a card
+		right := float32(padGutter)
+		if remoteUI() {
+			right = remoteHang
+		}
+		return e.Style(style.Align(style.Stretch), style.Width(sideListW+padGutter+right), style.NoShrink(true), style.Padding(0, right, padGutter, padGutter))
+	}
+	return e.Style(style.Align(style.Stretch), style.Width(sideListW), style.NoShrink(true), style.Background(p.paper), style.BorderColor(p.hair2), ruleR(p))
 }
 
 // sideRow is a row of the list: a block in from the list's edges with no
 // line under it, whose content starts at paneX, as the head's. What it
 // looks like open is sideRowOn's.
 func sideRow(p *pal, key string) ui.Element {
-	return ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Gap(sideMarkW), style.Height(sideRowH), style.NoShrink(true), style.Margin(0, sideInset, 2, sideInset),
-		style.Padding(0, space3, 0, paneX-sideInset), style.Radius(p.r(radiusInner)), style.Align(style.Center), style.Justify(style.Start))
+	end := float32(space3)
+	if flat(p) && ui.Untrack(sideStrip) { // on the page's line at the right, as at the left
+		end = paneX - sideInset
+	}
+	return ui.ButtonBase().Key(key).Style(style.Direction(style.Horizontal), style.Gap(sideMarkW), style.Height(sideRowNow()), style.NoShrink(true), style.Margin(0, sideInset, 2, sideInset),
+		style.Padding(0, end, 0, paneX-sideInset), style.Radius(p.r(sideRowR(p))), style.Align(style.Center), style.Justify(style.Start))
+}
+
+// sideRowR is a row's corners; in a card, round as the card's are.
+func sideRowR(p *pal) float32 {
+	if flat(p) {
+		return radiusPad - sideInset
+	}
+	return radiusInner
+}
+
+// listCard makes rows, a list on the page, a card as tall as its rows.
+func listCard(rows ui.Element, p *pal) ui.Element {
+	if flat(p) {
+		padCard(rows, p).Style(style.Grow(0), style.Shrink(1), style.Basis(style.Auto), style.Padding(sideInset, 0, sideInset-2, 0))
+	}
+	return rows
+}
+
+// sideRowNow is sideRowH on this device: a tablet's fingers take more.
+func sideRowNow() float32 {
+	if onPad() {
+		return 56
+	}
+	return sideRowH
 }
 
 // sideRowOn fills row, the one open, with a flat neutral block.
@@ -46,7 +82,7 @@ func sideRowOn(row ui.Element, on func() bool, p *pal) ui.Element {
 func sideSection(p *pal, text string, left float32) ui.Element {
 	e := ui.Text(text).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.MaxLines(2), style.Padding(space4, space4, space2, left))
 	if ui.Untrack(onPhone) {
-		e.Style(style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0))
+		e.Style(style.BorderColor(p.hair), ruleT(p))
 	}
 	return e
 }
@@ -87,6 +123,28 @@ func sortsRow[T comparable](p *pal, b ui.Element, other, above func(T) bool, mov
 	}
 }
 
+// phoneGripW is how wide a phone's handle is: its row's edge up to its
+// words, the mark in it.
+const phoneGripW = phoneX + 22
+
+// phoneSorts puts a row of a phone's list, which row makes, in a box that
+// has its handle, and takes the others dragged to it as sorts says
+// (sortsRow). A click on the handle is open's. Without drag it is the row
+// alone.
+func phoneSorts(p *pal, key string, drag any, sorts func(b ui.Element) (mark func()), open func(), row func()) {
+	if drag == nil {
+		row()
+		return
+	}
+	b := ui.Column().Key(key)
+	mark := sorts(b)
+	b.Children(func() {
+		row()
+		mark()
+		dragGrip(p, b, drag, phoneGripW, 4).OnClick(open)
+	})
+}
+
 // sortsByKey moves row b with ⌥↑ and ⌥↓ while it has the focus.
 func sortsByKey(b ui.Element, shift func(by int)) {
 	b.OnKey(func(k ui.KeyEvent) bool {
@@ -115,7 +173,7 @@ func sortHint() string {
 // rowDetail is what a table's row opens into under it, a connection's, a
 // line of the log's, a device's: a card, folding out of the row.
 func rowDetail(p *pal, key string, body func()) {
-	ui.Column().Key(key).Style(style.Padding(0, 0, space3, 0), style.BorderWidth(0, 0, 1, 0), style.BorderColor(p.hair2), style.Overflow(style.ClipY),
+	ui.Column().Key(key).Style(style.Padding(0, 0, space3, 0), ruleB(p), style.BorderColor(p.hair2), style.Overflow(style.ClipY),
 		ui.Animate(&ui.Transition{Animation: motion, Size: true, Opacity: true}),
 		style.Enter(style.Collapse(true), style.Opacity(0)), style.Exit(style.Collapse(true), style.Opacity(0))).Children(func() {
 		cardFrame(ui.Column().Style(style.Gap(space4), style.Padding(space4), style.NoShrink(true)), p).Children(body)

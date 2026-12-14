@@ -15,6 +15,12 @@ import (
 func (s *spatialNav) regionUnder(p *Painter, id nodeID, box Rect, pr [4]float32) {
 	if l := s.look(); l != nil && s.e.focused == id && l.Lift.A != 0 && !s.resting {
 		if r := s.e.remote(id); r != nil && r.region != nil {
+			least := p.pixelRadii([4]float32{l.LiftRadius, l.LiftRadius, l.LiftRadius, l.LiftRadius})
+			for i := range pr {
+				pr[i] = max(pr[i], least[i])
+			}
+			in := min(l.LiftInset, box.W/4, box.H/4)
+			box = Rect{box.X + in, box.Y + in, box.W - 2*in, box.H - 2*in}
 			p.fillRadii(box, pr, l.Lift, 0, style.Color{})
 		}
 	}

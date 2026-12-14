@@ -19,6 +19,8 @@ func init() {
 }
 
 var jaProvidersPage = map[string]string{
+	"前移":               "左へ",
+	"后移":               "右へ",
 	"用量未知":             "使用量不明",
 	"点按复制":             "クリックでコピー",
 	"创建复合节点…":          "複合ノードを作成…",
@@ -108,6 +110,8 @@ var jaProvidersPage = map[string]string{
 }
 
 var hantProvidersPage = map[string]string{
+	"前移":               "前移",
+	"后移":               "後移",
 	"用量未知":             "用量未知",
 	"点按复制":             "點按複製",
 	"创建复合节点…":          "建立複合節點…",

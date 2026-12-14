@@ -50,13 +50,13 @@ var designParts = []designGroup{
 		{"对话框", []string{"标题写出要做的事和对象，按钮用动词。", "取消在前，要做的事在最后。"}, "dialogBox dialogTitle dialogText dialogFoot", "ui_design.go", 0, 0, designDialog},
 	}},
 	{"列表和明细", []designPart{
-		{"侧边列表", []string{"提供商和路由组用同一种行：宽 240，行高 50，表头高 46。", "左边两行是名称和概况，右边两行是数字。", "行从两侧缩进 8，圆角 6，行间不画线。打开的一行用中性灰底，没有阴影。", "拖动手柄在指针移到行上时出现。"}, "sideList sideRow sideRowOn sideSection", "ui_list.go", 400, sideListW, func(u *UI, p *pal, w float32) {
+		{"侧边列表", []string{"提供商和路由组用同一种行：宽 240，行高 50，平板上 56，表头高 46。", "左边两行是名称和概况，右边两行是数字。", "行从两侧缩进 8，圆角 6，行间不画线。打开的一行用中性灰底，没有阴影。", "平板和手机上一直显示拖动手柄，电脑上指针移到行上才显示。从行的左边缘到文字之前都能按住拖。"}, "sideList sideRow sideRowOn sideSection", "ui_list.go", 400, sideListW, func(u *UI, p *pal, w float32) {
 			ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Stretch)).Children(func() {
-				u.provSide(p)
+				u.provSide(p, false)
 			})
 		}},
 		{"排序", []string{"从左边的手柄拖动，拖到的位置显示 2 高的线。", "选中一行后也可以按 ⌥↑ ⌥↓ 移动。", "提供商、路由组和备用节点都用这一套。"}, "sortsRow dragGrip sortsByKey", "ui_list.go · ui_routes.go", 0, 0, designSort},
-		{"对象明细", []string{"第一行是名称和操作，第二行是现在的状态，下面是内容。", "提供商和路由组的标题字号、边距一致。"}, "provDetail provHeader", "ui_providers.go", 460, 0, func(u *UI, p *pal, w float32) {
+		{"对象明细", []string{"第一行是名称和操作，第二行是现在的状态，下面是内容。", "提供商和路由组共用一个骨架：顶栏、列表和标题的位置相同，切换时不动。"}, "pageFrame pageBar pageStrip pageTitle", "ui_frame.go", 460, 0, func(u *UI, p *pal, w float32) {
 			cur := ui.NewMemoFunc(u.provCur, func(a, b ProviderView) bool { return a.ID == b.ID && a.Name == b.Name && a.Enabled == b.Enabled })
 			ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() { u.provDetail(p, cur) })
 		}},
@@ -369,8 +369,8 @@ func designSort(_ *UI, p *pal, _ float32) {
 			})
 			b.Children(func() {
 				mark()
-				dragGrip(p, b, designDrag(name), sideGripW, 4)
 				ui.Text(func() string { order.Get(); return fmt.Sprint(at(name) + 1) }).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.TextColor(p.mute), style.Width(14))
+				dragGrip(p, b, designDrag(name), sideGripW, sideGripIn)
 				ui.Text(name).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
 			})
 		})

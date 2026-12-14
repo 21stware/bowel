@@ -231,8 +231,12 @@ func (u *UI) nearbySection(p *pal, _ settings.Settings) {
 				})
 			})
 		})
-		ui.Row().Style(style.Padding(20, 0, 2, 0), style.Align(style.Center)).Children(func() {
-			p.word(i18n.T("附近的 Bowel", "Nearby Bowels")).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.faint), style.Grow(1))
+		head := style.Padding(20, 0, 2, 0)
+		if onPad() { // as a group's heading (optGroup)
+			head = style.Padding(space2, 0, space2, optCardX)
+		}
+		ui.Row().Style(head, style.Align(style.Center)).Children(func() {
+			p.word(i18n.T("附近的 Bowel", "Nearby Bowels")).Style(style.FontSize(optSc().head), style.FontWeight(600), style.TextColor(p.mute), style.Grow(1))
 			ui.DynamicOn(n.searching.Get, func(on bool) {
 				label := i18n.T("搜索", "Search")
 				if on {
@@ -242,68 +246,75 @@ func (u *UI) nearbySection(p *pal, _ settings.Settings) {
 			})
 		})
 	}
-	ui.For(n.found, func(d nearby.Device) string { return d.Addr }, func(d nearby.Device) {
-		optRow(p, d.Name, nearbyKindWord(d.Kind)+" · "+d.Addr, func() {
-			btn(p, i18n.T("发送配置", "Send configuration")).Key("nearby-send").
-				Style(style.Opacity(func() float32 {
-					if n.sending.Get() != nil {
-						return .45
-					}
-					return 1
-				})).
-				OnClick(func() { u.nearbySendTo(d, nearby.ViaList) })
+	optGroup(p, "", func() {
+		ui.For(n.found, func(d nearby.Device) string { return d.Addr }, func(d nearby.Device) {
+			optRow(p, d.Name, nearbyKindWord(d.Kind)+" · "+d.Addr, func() {
+				btn(p, i18n.T("发送配置", "Send configuration")).Key("nearby-send").
+					Style(style.Opacity(func() float32 {
+						if n.sending.Get() != nil {
+							return .45
+						}
+						return 1
+					})).
+					OnClick(func() { u.nearbySendTo(d, nearby.ViaList) })
+			})
 		})
+		if !searching() {
+			ui.Show(func() bool { return len(n.found.Get()) == 0 && !n.searching.Get() }, func() {
+				ui.Text(i18n.T("没有找到。对方要开着 Bowel，并连在同一个网络。", "None found. The other device needs Bowel open, on the same network.")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Padding(10, 0))
+			})
+		}
 	})
-	if !searching() {
-		ui.Show(func() bool { return len(n.found.Get()) == 0 && !n.searching.Get() }, func() {
-			ui.Text(i18n.T("没有找到。对方要开着 Bowel，并连在同一个网络。", "None found. The other device needs Bowel open, on the same network.")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Padding(10, 0))
+	optGroup(p, "", func() {
+		optRow(p, i18n.T("直接输入地址", "Send to an address"), i18n.T("没搜到时，填对方 Bowel 的局域网地址", "When it isn't found: the other Bowel's address on this network"), func() {
+			f := u.set.field("nearby-addr")
+			send := func() { u.nearbySendAddr(f.text.Peek()) }
+			ctlField(ui.TextInput(f.text).Placeholder("192.168.1.x").OnSubmit(send).Key("nearby-addr").Label(i18n.T("地址", "Address")), p, ctlM).
+				Style(style.Width(150))
+			button(p, i18n.T("发送", "Send"), ctlPlain, ctlM).Key("nearby-addr-send").OnClick(send)
 		})
-	}
-	optRow(p, i18n.T("直接输入地址", "Send to an address"), i18n.T("没搜到时，填对方 Bowel 的局域网地址", "When it isn't found: the other Bowel's address on this network"), func() {
-		f := u.set.field("nearby-addr")
-		send := func() { u.nearbySendAddr(f.text.Peek()) }
-		ctlField(ui.TextInput(f.text).Placeholder("192.168.1.x").OnSubmit(send).Key("nearby-addr").Label(i18n.T("地址", "Address")), p, ctlM).
-			Style(style.Width(150))
-		button(p, i18n.T("发送", "Send"), ctlPlain, ctlM).Key("nearby-addr-send").OnClick(send)
 	})
 
 	if !searching() {
-		optHeading(p, i18n.T("扫码发给我", "Scan to send here"))
-		// The code is made anew as the link changes: the address moves
-		// with the network.
-		link := func() string { u.settingsOutside(); return nearbyLink() }
-		ui.Row().Style(style.Gap(16), style.Padding(12, 0), style.Align(style.Center), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
-			ui.DynamicOn(link, func(link string) {
-				if link == "" {
-					return
-				}
-				code, err := qr.Encode(link)
-				if err != nil {
-					return
-				}
-				bmp := ui.NewBitmap(code).Pixelated()
-				ui.Box().Key("nearby-qr").Style(style.Width(116), style.Height(116), style.NoShrink(true), style.Radius(p.r(radiusBox)), style.Background(style.Hex("#ffffff")), style.Padding(6)).Children(func() {
-					ui.Image(bmp).Style(style.Width(style.Fill), style.Height(style.Fill)).Label(i18n.T("二维码", "QR code"))
+		optGroup(p, i18n.T("扫码发给我", "Scan to send here"), func() {
+			// The code is made anew as the link changes: the address moves
+			// with the network.
+			link := func() string { u.settingsOutside(); return nearbyLink() }
+			ui.Row().Style(style.Gap(16), style.Padding(12, 0), style.Align(style.Center), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
+				ui.DynamicOn(link, func(link string) {
+					if link == "" {
+						return
+					}
+					code, err := qr.Encode(link)
+					if err != nil {
+						return
+					}
+					bmp := ui.NewBitmap(code).Pixelated()
+					ui.Box().Key("nearby-qr").Style(style.Width(116), style.Height(116), style.NoShrink(true), style.Radius(p.r(radiusBox)), style.Background(style.Hex("#ffffff")), style.Padding(6)).Children(func() {
+						ui.Image(bmp).Style(style.Width(style.Fill), style.Height(style.Fill)).Label(i18n.T("二维码", "QR code"))
+					})
+				})
+				ui.Column().Style(style.Gap(3), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+					ui.Text(i18n.T("用装了 Bowel 的手机扫码", "Scan with a phone that has Bowel")).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
+					ui.Text(phoneSays(i18n.T("相机、微信扫一扫都可以。手机的配置会发到这台电脑，这里确认后才接收。", "The camera or WeChat will do. The phone's configuration comes here, and is taken once you confirm."))).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 				})
 			})
-			ui.Column().Style(style.Gap(3), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				ui.Text(i18n.T("用装了 Bowel 的手机扫码", "Scan with a phone that has Bowel")).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
-				ui.Text(phoneSays(i18n.T("相机、微信扫一扫都可以。手机的配置会发到这台电脑，这里确认后才接收。", "The camera or WeChat will do. The phone's configuration comes here, and is taken once you confirm."))).Style(style.FontSize(textMeta), style.TextColor(p.mute))
-			})
 		})
 	}
 
-	optRow(p, phoneSays(i18n.T("这台电脑的名字", "This computer's name")), i18n.T("附近的 Bowel 看到的", "What the Bowels nearby see"), func() {
-		name := func() string {
-			if n := u.shownSettings().Nearby.Name; n != "" {
-				return n
+	optGroup(p, "", func() {
+		optRow(p, phoneSays(i18n.T("这台电脑的名字", "This computer's name")), i18n.T("附近的 Bowel 看到的", "What the Bowels nearby see"), func() {
+			name := func() string {
+				if n := u.shownSettings().Nearby.Name; n != "" {
+					return n
+				}
+				return computerName()
 			}
-			return computerName()
-		}
-		u.optText(p, "nearby-name", i18n.T("名字", "Name"), name, 200, func(v string) {
-			if u.app != nil {
-				u.do(func() error { return u.app.setNearbyName(v) })
-			}
+			u.optText(p, "nearby-name", i18n.T("名字", "Name"), name, 200, func(v string) {
+				if u.app != nil {
+					u.do(func() error { return u.app.setNearbyName(v) })
+				}
+			})
 		})
 	})
 }
@@ -337,7 +348,7 @@ func (u *UI) nearbyDialog(p *pal) {
 			ui.Text(nearbyKindWord(k.from.Kind)+" · "+sub).Style(style.FontSize(textBody), style.TextColor(p.ink2))
 			ui.Column().Style(style.Margin(4, 0, 0, 0), style.Radius(p.r(radiusCard)), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
 				line := func(key, val string) {
-					ui.Row().Style(style.Padding(6, 11), style.Gap(10), style.BorderColor(p.hair2), style.BorderWidth(0, 0, 1, 0)).Children(func() {
+					ui.Row().Style(style.Padding(6, 11), style.Gap(10), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
 						ui.Text(key).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Grow(1))
 						ui.Text(val).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink))
 					})

@@ -211,7 +211,7 @@ func provHeadParts(u *UI, p *pal) {
 func TestProviderSide(t *testing.T) {
 	u, tt := provParts(t, 1060, 760, func(u *UI, p *pal) {
 		ui.Row().Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Stretch)).Children(func() {
-			u.provSide(p)
+			u.provSide(p, false)
 			provHeadParts(u, p)
 		})
 	})

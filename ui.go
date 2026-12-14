@@ -645,15 +645,15 @@ func (u *UI) window(p *pal) {
 	size := c.Size()
 	carryRoutes := func(sh string) {
 		u.shell = sh
-		// Leaving desktop's title bar (which holds the 路由组 tab) for
-		// phone, tablet rail or TV: carry 路由组 over into 代理's routes
+		// Leaving a shell with a 路由组 tab (the desktop's title bar, a
+		// tablet's rail) for a phone's or a TV's: carry 路由组 over into 代理's routes
 		// expansion so the user stays on their group.
-		if sh != "main" && sh != "setup" && u.page.Peek() == "routes" {
+		if !routesShell(sh) && sh != "setup" && u.page.Peek() == "routes" {
 			u.page.Set("home")
 			u.home.x.Set("routes")
 		}
 		// And back: the group open in 代理 is 路由组's page here.
-		if sh == "main" && u.home.x.Peek() == "routes" {
+		if routesShell(sh) && u.home.x.Peek() == "routes" {
 			u.home.x.Set("")
 			u.page.Set("routes")
 		}
@@ -662,7 +662,7 @@ func (u *UI) window(p *pal) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
 		ui.DynamicOn(func() string { return u.shellIn(size) }, func(sh string) {
 			u.shell = sh
-			if sh != "main" && sh != "setup" && u.page.Peek() == "routes" {
+			if !routesShell(sh) && sh != "setup" && u.page.Peek() == "routes" {
 				c.Post(func() { carryRoutes(sh) })
 			}
 			if tvRemote.Load() {
@@ -676,16 +676,22 @@ func (u *UI) window(p *pal) {
 				u.phoneView(p)
 			case "tv":
 				u.tvView(p) // a TV's own window, for a remote (ui_tv_shell.go)
-			case "main", "rail":
+			case "main", "tablet", "rail":
 				// Android's or a TV's, 600 wide or more: the pages down the
 				// left, on the navigation rail (ui_phone_rail.go), in place of
 				// the title bar's tabs, light and settings button.
-				rail := sh == "rail"
-				ui.Row().Key("main-row").Style(style.Grow(1)).Children(func() {
+				rail := sh != "main"
+				// A tablet held upright has them along the bottom instead; the
+				// pages stay as they are while it turns.
+				under := func() bool { s := size.Get(); return railUnder(s.Width, s.Height) }
+				ui.Row().Key("main-row").Style(style.Grow(1), style.When(under, style.Direction(style.Vertical))).Children(func() {
 					if rail {
-						u.navRail(p)
+						ui.Show(func() bool { return !under() }, func() { u.navRail(p, false) })
 					}
 					u.mainPages(p, rail)
+					if rail {
+						ui.Show(func() bool { return under() && phoneTabBarShown() }, func() { u.navRail(p, true) })
+					}
 				})
 			}
 		})
@@ -695,7 +701,14 @@ func (u *UI) window(p *pal) {
 		})
 		// At a phone's width the shell lays it over its pages, clear of the
 		// tabs (phoneView).
-		ui.Show(func() bool { return u.shellIn(size) != "phone" }, func() { skinDeco(p, "window") })
+		ui.Show(func() bool { return u.shellIn(size) != "phone" }, func() {
+			ui.Box().Key("window-deco").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(func() float32 {
+				if s := size.Get(); railUnder(s.Width, s.Height) && u.shellIn(size) == "tablet" && phoneTabBarShown() {
+					return phoneTabBarH // a tablet's, along the bottom
+				}
+				return 0
+			})).IgnoreInput(true).AccessHidden(true).Children(func() { skinDeco(p, "window") })
+		})
 		u.quitDialog(p)
 		u.nodeDrawer(p)
 		u.lockDialog(p)
@@ -715,11 +728,12 @@ func (u *UI) window(p *pal) {
 }
 
 // shellIn is which window the pages of the window of size are in: "setup" for the
-// first setup, "phone" at a phone's width, "tv" a TV's own, "rail" the
-// pages beside the navigation rail, or "main" under the title bar. It
+// first setup, "phone" at a phone's width, "tv" a TV's own (tvOwnUI), "tablet"
+// the desktop's pages beside the navigation rail, which TVs show too, "rail" the same on a phone on
+// its side, with its own home, or "main" under the title bar. It
 // takes the window's size rather than reading ui.Current, as lookIn does.
 func (u *UI) shellIn(size ui.Reader[ui.Size]) string {
-	w := size.Get().Width
+	w, h := size.Get().Width, size.Get().Height
 	switch {
 	case u.setup.on.Get():
 		return "setup"
@@ -727,18 +741,24 @@ func (u *UI) shellIn(size ui.Reader[ui.Size]) string {
 		return "phone"
 	case tvNative():
 		return "tv"
+	case tabletAt(w, h):
+		return "tablet"
 	case railAt(w):
 		return "rail"
 	}
 	return "main"
 }
 
+// routesShell says whether shell sh has 路由组 as a place of its own, and
+// with it 总控 for a home.
+func routesShell(sh string) bool { return sh == "main" || sh == "tablet" }
+
 // hasRoutesTab reports whether 路由组 is a top-level tab in the window's
-// shell (desktop's title bar). Phones, tablets (rail) and TVs open route
-// groups inside 代理 instead.
+// shell (the desktop's title bar, a tablet's and a TV's rail). Phones open
+// route groups inside 代理 instead.
 func (u *UI) hasRoutesTab() bool {
 	if u.shell != "" && u.shell != "setup" {
-		return u.shell == "main"
+		return routesShell(u.shell)
 	}
 	return !onMobile && !onTV && !railTest
 }
@@ -881,7 +901,18 @@ func (u *UI) mainPages(p *pal, rail bool) {
 	c := ui.Current()
 	u.setViewPage(c, ui.Untrack(u.page.Get))
 	ui.Watch(u.page.Get, func(pg, _ string) { u.setViewPage(c, pg) })
-	ui.Column().Key("main").Style(style.Grow(1), style.MinWidth(0), style.Height(style.Fill)).Children(func() {
+	// Upright, a page ends above what the skin sets on the rail, as a
+	// phone's does on its tabs.
+	foot := style.Padding(func() style.Edges {
+		if rail && railUnderNow() {
+			return style.Edges{Bottom: decoFoot(p)}
+		}
+		return style.Edges{}
+	})
+	ui.Column().Key("main").Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.MinHeight(0), style.Height(style.Fill),
+		// Over the rail along the bottom, the width is the window's and the
+		// height what the rail leaves.
+		style.When(func() bool { return rail && railUnderNow() }, style.Width(style.Fill), style.Height(style.Auto))).Children(func() {
 		if !rail {
 			u.titleBar(p)
 		}
@@ -899,7 +930,7 @@ func (u *UI) mainPages(p *pal, rail bool) {
 				ui.Show(seen.Get, func() {
 					ui.Column().Key(pg).
 						Hidden(func() bool { return !u.onPage(pg) }).
-						Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).
+						Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), foot).
 						Children(body)
 				})
 			}
@@ -910,7 +941,7 @@ func (u *UI) mainPages(p *pal, rail bool) {
 			// Only Android's, as wide as a tablet: there the settings are a
 			// page of the window (openSettings).
 			ui.Show(func() bool { return u.onPage("settings") }, func() {
-				ui.Column().Key("settings").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+				ui.Column().Key("settings").Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), foot).Children(func() {
 					u.settingsPage(p)
 				})
 			})
@@ -1298,6 +1329,7 @@ func iconBtn(p *pal, glyph string, size float32, label string) ui.Element {
 	b := ui.ButtonBase().Group().Style(style.Width(ctlM), style.Height(ctlM), style.NoShrink(true), style.Radius(p.r(ctlR+1)), style.Justify(style.Center), style.Align(style.Center),
 		style.Pressed(style.Background(p.hair))).
 		Label(label).Tooltip(label + " · Esc")
+	touchPad(b, ctlM, ctlM)
 	return b.Children(func() {
 		ui.Text(glyph).Style(style.FontSize(size), style.TextColor(p.mute), style.GroupPressed(style.TextColor(p.ink)))
 	})
@@ -1345,6 +1377,9 @@ func toggle(p *pal, on *ui.Signal[bool]) ui.Element {
 	if ui.Untrack(onPhone) {
 		return switchOf(p, on, phoneSwitchW, phoneSwitchH)
 	}
+	if onPad() {
+		return switchOf(p, on, phoneSwitchW, phoneSwitchH)
+	}
 	if optTV { // a TV's settings: larger, and still ringed by the remote's focus
 		return switchOf(p, on, 48, 28)
 	}
@@ -1367,7 +1402,7 @@ func switchOf(p *pal, on *ui.Signal[bool], w, h float32) ui.Element {
 		}
 		return 0
 	}, motionColor)
-	return switchFace(sw, p, knob.Get, false)
+	return switchFace(touchPad(sw, w, h), p, knob.Get, false)
 }
 
 // switchFace draws a switch on e, its knob at pos (0 off, 1 on), which it
