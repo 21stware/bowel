@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -235,6 +237,33 @@ func TestActivityPhoneDesktopSame(t *testing.T) {
 		t.Errorf("desktop shows the phone's layout: %q", tt.Texts())
 	}
 	noUntracked(t, tt)
+}
+
+// When rates change, the new leader should take the top row on the phone.
+func TestActivityPhoneRateSortKeepsPosition(t *testing.T) {
+	u := actPhoneUI(t)
+	conns := make([]Conn, 102)
+	for i := range conns {
+		conns[i] = Conn{ID: fmt.Sprint(i), Host: fmt.Sprintf("host%d.example", i), Port: 443, Status: "active", DownRate: int64(102-i) * 1000}
+	}
+	u.act.apply(conns, nil)
+	tt := ui.NewTester(u.view, 360, 780)
+	tt.Advance(time.Second)
+	top, ok := tt.Find("host0.example:443")
+	if !u.act.phone || !ok {
+		t.Fatal("missing first connection in phone layout")
+	}
+
+	conns = slices.Clone(conns)
+	conns[0].DownRate = 41500
+	u.act.apply(conns, nil)
+	tt.Advance(time.Second)
+	if got := u.act.rows.Peek()[60]; got.ID != conns[0].ID || got.DownRate != 41500 {
+		t.Errorf("row 60 has ID %q and rate %d", got.ID, got.DownRate)
+	}
+	if next, ok := tt.Find("host1.example:443"); !ok || next.Y < top.Y-1 || next.Y > top.Y+1 {
+		t.Errorf("new leader at %v, want the previous top at %v", next, top)
+	}
 }
 
 // actPhoneUI is actUI once the phone's files are ported too.
