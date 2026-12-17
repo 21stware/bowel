@@ -1082,7 +1082,7 @@ func (u *UI) detailTitle(p *pal, rid string, all []routes.Route, group routes.Ro
 // serviceToggle is 停用 or 启用 of the service whose page shows, in the
 // service's header bar, for a service that can be turned off.
 func (u *UI) serviceToggle(p *pal, s routes.Service) {
-	if !s.Builtin && s.Source == "" {
+	if !s.Builtin && s.Source == "" && s.Pack == "" {
 		return
 	}
 	label := i18n.T("停用", "Turn off")
@@ -1168,7 +1168,10 @@ func (u *UI) serviceMore(p *pal, s routes.Service) {
 				u.changeRouting(func(st *settings.Settings) { st.Rules = st.Routing.RemoveService(st.Rules, s.ID) }, nil)
 			})
 		}
-		if !s.Builtin {
+		switch {
+		case s.Pack != "":
+			m.Item(fmt.Sprintf(i18n.T("删除服务包「%s」", "Delete service pack “%s”"), routes.ServiceTitle(s))).Danger().OnClick(func() { u.askDelete(itemDel{svc: s.ID}) })
+		case !s.Builtin:
 			m.Item(fmt.Sprintf(i18n.T("删除服务「%s」", "Delete service “%s”"), routes.ServiceTitle(s))).Danger().OnClick(func() { u.askDelete(itemDel{svc: s.ID}) })
 		}
 	})
@@ -1857,7 +1860,7 @@ func (u *UI) servicePage(p *pal, s routes.Service) {
 				if !ok {
 					return ""
 				}
-				return fmt.Sprintf("%s\x00%s\x00%v\x00%v\x00%v\x00%v\x00%s\x00%s", sv.ID, sv.Name, sv.Off, sv.Builtin, sv.Changed, sv.Mine, sv.Source, sv.Group)
+				return fmt.Sprintf("%s\x00%s\x00%v\x00%v\x00%v\x00%v\x00%s\x00%s\x00%s", sv.ID, sv.Name, sv.Off, sv.Builtin, sv.Changed, sv.Mine, sv.Source, sv.Group, sv.Pack)
 			}
 			ui.DynamicOn(svcKey, func(key string) {
 				if key == "" {

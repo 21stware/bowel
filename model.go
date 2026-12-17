@@ -60,6 +60,8 @@ type Snapshot struct {
 	RuleCount int           `json:"ruleCount"`
 	// RuleSets are the rule sets whose file is there, by service id.
 	RuleSets map[string]RuleSetView `json:"ruleSets,omitempty"`
+	// Packs are the installed service packs, by pack id.
+	Packs map[string]PackView `json:"packs,omitempty"`
 	// Pending lists actions being applied, for loading states:
 	// "entry:sys", "entry:tun", "mode", "node:<route>", "test:<route>",
 	// "provider:<id>", "providers", "retake", "add".

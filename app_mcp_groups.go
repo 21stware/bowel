@@ -835,9 +835,7 @@ func (a *App) routeGroupTools() []mcp.Tool {
 				if err != nil {
 					return nil, err
 				}
-				for _, id := range gone {
-					a.ruleSets.Delete(id)
-				}
+				a.dropGone(gone...)
 				out := map[string]any{"deleted": r.ID, "movedTo": to.ID, "groups": a.groupViews("")}
 				if p.Drop {
 					out["droppedRules"], out["droppedServices"] = rules, services

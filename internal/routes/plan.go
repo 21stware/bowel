@@ -122,6 +122,22 @@ type ServiceConf struct {
 	// Source makes a Custom service a rule set: its rules come from this
 	// link or file (internal/ruleset), and its id names the set.
 	Source string `json:"source,omitempty"`
+	// Pack makes a service an installed service pack's (internal/pack),
+	// by the pack's id: its rules come from the pack's file (Packs), as a
+	// built-in's come from the code, and OffRules, ResolveRules, Group and
+	// Off are the user's changes to it, which outlive its updates. Name is
+	// its name when imported, for when the file is gone.
+	Pack string `json:"pack,omitempty"`
+	// Took are the rules the pack took from other services when it was
+	// imported (Claim), which go back to them when it is removed.
+	Took []Took `json:"took,omitempty"`
+}
+
+// Took is a rule a service pack took from another service: the rule,
+// switched off there, by its text.
+type Took struct {
+	Service string `json:"service"`
+	Rule    string `json:"rule"`
 }
 
 // Plan is what the user changed about routing. Built-in services stay in
@@ -177,6 +193,7 @@ func (p Plan) Clone() Plan {
 	for i := range p.Services {
 		p.Services[i].OffRules = slices.Clone(p.Services[i].OffRules)
 		p.Services[i].ResolveRules = slices.Clone(p.Services[i].ResolveRules)
+		p.Services[i].Took = slices.Clone(p.Services[i].Took)
 	}
 	return p
 }
@@ -304,7 +321,7 @@ func (p Plan) findService(id string) ServiceConf {
 // tidy forgets a built-in's entry once nothing differs.
 func (p *Plan) tidy() {
 	p.Services = slices.DeleteFunc(p.Services, func(s ServiceConf) bool {
-		return !s.Custom && s.Group == "" && !s.Off && len(s.OffRules) == 0 && len(s.ResolveRules) == 0
+		return !s.Custom && s.Pack == "" && s.Group == "" && !s.Off && len(s.OffRules) == 0 && len(s.ResolveRules) == 0
 	})
 }
 
@@ -383,6 +400,17 @@ func Build(p Plan, users []UserRule) []Route {
 		}
 		moved[out[i].ID] = true
 		out[i].Services = append(out[i].Services, Service{ID: cf.ID, Name: cf.Name, Group: out[i].ID, Off: cf.Off, Source: cf.Source})
+	}
+	for _, cf := range p.Services {
+		if cf.Pack == "" || cf.Custom {
+			continue
+		}
+		i := at(cf.Group)
+		if i < 0 {
+			i = at(Default)
+		}
+		moved[out[i].ID] = true
+		out[i].Services = append(out[i].Services, packService(cf, out[i].ID))
 	}
 	for i := range out {
 		out[i].Services = append(out[i].Services, Service{ID: MineID(out[i].ID), Group: out[i].ID, Mine: true})
@@ -543,6 +571,15 @@ func Lines(all []Route, users []UserRule) []Line {
 				mine = append(mine, Line{Text: u.Mihomo(), Route: r.ID, Mine: true, Resolve: u.Resolve && Resolvable(u.Kind)})
 			}
 		}
+		// A service pack's apps and sites count as the user's rules
+		// (§9.4): with theirs, an app's first.
+		for _, s := range r.Services {
+			if s.Pack != "" {
+				for _, l := range s.Live() {
+					mine = append(mine, Line{Text: l.Text, Route: r.ID, Resolve: l.Resolve})
+				}
+			}
+		}
 		out = append(out, sorted(mine)...)
 		var resolving []string
 		for _, s := range r.Services {
@@ -564,6 +601,11 @@ func Lines(all []Route, users []UserRule) []Line {
 		for _, s := range r.Services {
 			if liveSet(s) {
 				out = append(out, Line{Text: "RULE-SET," + RuleSetProvider(s.ID) + ",no-resolve", Route: r.ID, Set: s.ID})
+			}
+			if s.Pack != "" && !s.Off { // a pack's rule sets, as the group's others
+				for _, id := range s.Sets {
+					out = append(out, Line{Text: "RULE-SET," + RuleSetProvider(id) + ",no-resolve", Route: r.ID, Set: id})
+				}
 			}
 		}
 	}
@@ -613,6 +655,9 @@ func FindMatched(all []Route, ruleType, payload string) (Service, bool) {
 	for _, r := range all {
 		for _, s := range r.Services {
 			if t == "ruleset" && s.Source != "" && payload == RuleSetProvider(s.ID) {
+				return s, true
+			}
+			if t == "ruleset" && slices.ContainsFunc(s.Sets, func(id string) bool { return payload == RuleSetProvider(id) }) {
 				return s, true
 			}
 			for _, l := range s.Rules {
@@ -925,7 +970,11 @@ func (p *Plan) DropGroup(users []UserRule, id, to string) ([]UserRule, []string,
 			continue
 		}
 		for _, s := range r.Services {
-			if !s.Builtin && !s.Mine {
+			switch {
+			case s.Pack != "":
+				gone = append(gone, s.ID)
+				users = p.RemovePack(users, s.ID)
+			case !s.Builtin && !s.Mine:
 				gone = append(gone, s.ID)
 				users = p.RemoveService(users, s.ID)
 			}
@@ -1254,7 +1303,7 @@ func (p *Plan) Claim(users []UserRule, r UserRule) {
 	all := Build(*p, users)
 	for _, g := range all {
 		for _, s := range g.Services {
-			if !s.Builtin || s.ID == r.Service {
+			if !s.Builtin && s.Pack == "" || s.ID == r.Service {
 				continue
 			}
 			if slices.ContainsFunc(s.Rules, func(l Rule) bool { return l.Builtin && !l.Off && l.Text == r.Mihomo() }) {
