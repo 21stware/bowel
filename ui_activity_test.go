@@ -1394,3 +1394,46 @@ func TestActivityDetailOffscreen(t *testing.T) {
 		t.Errorf("offscreen detail: open %q, hold %v", u.act.open.Peek(), u.act.hold.Peek())
 	}
 }
+
+// Escape closes an expanded log only while the Logs tab is shown.
+func TestActivityLogEscapeScopedToTab(t *testing.T) {
+	u := actUI(t)
+	u.act.showLogs()
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+	click := func(label string) {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		tt.Advance(time.Second)
+	}
+	const logText = "东京 02 健康检查超时（连续第 3 次）"
+	click(logText)
+	open := u.act.logOpen.Peek()
+	if open == 0 || !tt.HasText("复制这一行") {
+		t.Fatalf("log detail did not open: logOpen %d", open)
+	}
+
+	click("连接")
+	if u.act.open.Peek() != "" {
+		t.Fatalf("unexpected open connection: %q", u.act.open.Peek())
+	}
+	// Click blank space so no text field holds focus.
+	tt.ClickAt(ui.Point{X: 1040, Y: 740})
+	tt.Advance(time.Second)
+	escape(tt)
+	if u.closes != 1 || u.act.logOpen.Peek() != open {
+		t.Errorf("Escape in connections: closes %d, logOpen %d (want %d)", u.closes, u.act.logOpen.Peek(), open)
+	}
+
+	click("日志")
+	if u.act.logOpen.Peek() != open || !tt.HasText("复制这一行") {
+		t.Fatalf("returning to logs lost the detail: logOpen %d", u.act.logOpen.Peek())
+	}
+	escape(tt)
+	if u.act.logOpen.Peek() != 0 || u.closes != 1 || tt.HasText("复制这一行") {
+		t.Errorf("Escape in logs: closes %d, logOpen %d", u.closes, u.act.logOpen.Peek())
+	}
+	noUntracked(t, tt)
+}
