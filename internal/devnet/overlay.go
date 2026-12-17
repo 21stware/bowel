@@ -58,6 +58,10 @@ type Tsnet struct {
 	// StateDir is the folder of its state, in the core's; "" is the core's
 	// default.
 	StateDir string `json:"stateDir,omitempty"`
+	// AcceptRoutes has the node take the routes of the tailnet's subnet
+	// routers, and Routes are the networks behind them that go to it.
+	AcceptRoutes bool           `json:"acceptRoutes,omitempty"`
+	Routes       []netip.Prefix `json:"routes,omitempty"`
 }
 
 // Policy sends a domain's questions to a server.
@@ -307,7 +311,8 @@ func (b *builder) tailscale(env Env) {
 }
 
 // TsnetOverlay sends the tailnet's addresses and names (ts.net's, and
-// t.Domain's) to the core's own node of it, and touches nothing else:
+// t.Domain's), and the networks behind its subnet routers (t.Routes), to
+// the core's own node of it, and touches nothing else:
 // there is no system proxy or system route to keep them from, and its
 // names must reach the core as names (fake-ip), since only the node knows
 // MagicDNS. Short names are not handled: the node's peers are not known
@@ -323,8 +328,20 @@ func TsnetOverlay(t Tsnet) Overlay {
 		b.o.domains = append(b.o.domains, d)
 		b.domainRs = append(b.domainRs, Rule{"DOMAIN-SUFFIX," + d, TailscaleOutbound})
 	}
+	routes := slices.Clone(t.Routes)
+	if !t.AcceptRoutes {
+		routes = nil
+	}
 	for _, c := range meshCIDRs {
-		p := netip.MustParsePrefix(c)
+		routes = append(routes, netip.MustParsePrefix(c))
+	}
+	// The rules come before every other's (WithTsnet), the catalog's
+	// private networks' DIRECT among them, and the narrowest of them first
+	// (finish).
+	for _, p := range routes {
+		if p = p.Masked(); !p.IsValid() || b.prefixes[p] {
+			continue
+		}
 		b.prefixes[p] = true
 		b.o.prefixes = append(b.o.prefixes, p)
 		b.cidrRs = append(b.cidrRs, cidrRule{p, TailscaleOutbound})

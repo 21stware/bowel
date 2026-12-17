@@ -1117,6 +1117,9 @@ func tsnetProxy(name string, t devnet.Tsnet) map[string]any {
 	if t.ControlURL != "" {
 		p["control-url"] = t.ControlURL
 	}
+	if t.AcceptRoutes {
+		p["accept-routes"] = true
+	}
 	return p
 }
 
