@@ -377,6 +377,11 @@ type NodeView struct {
 	// Entry is a composite node's entry as it is now, by what people read:
 	// the node a new connection goes out through. "" when not known.
 	Entry string `json:"entry,omitempty"`
+	// FromConfig says the node comes from the proxy-providers of its
+	// provider's own config, whose routing is in use. Only the core has read
+	// it: bowel doesn't know its server, can't take it out of use, and can't
+	// make a composite node of it.
+	FromConfig bool `json:"fromConfig,omitempty"`
 }
 
 // NodeTest is how a node did on a route's main target. Refused: the test
