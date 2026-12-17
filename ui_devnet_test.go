@@ -199,7 +199,7 @@ func TestDevnetTailscaleDNSUI(t *testing.T) {
 	tt.Frame()
 	for _, want := range []string{
 		"Tailscale MagicDNS",
-		"已开启 · 已接管系统 DNS（建议关闭）",
+		"Tailscale 接管着系统 DNS（Use Tailscale DNS）",
 		"Tailscale Split DNS",
 		"corp.example.com → 10.1.1.1",
 	} {
@@ -221,14 +221,12 @@ func TestDevnetTailscaleDNSUI(t *testing.T) {
 		t.Errorf("devnetFacts missing Tailscale Split DNS: %+v", u.devnetFacts())
 	}
 
-	// Verify tailscaleMagicDNSWord states.
+	// The value is MagicDNS alone; taking over the system's DNS is the
+	// description's.
 	for want, ts := range map[string]devnet.Tailscale{
-		"已开启 · 已接管系统 DNS（建议关闭）": {MagicDNS: true, AcceptDNS: true, DNSKnown: true},
-		"已接管系统 DNS（建议关闭）":       {AcceptDNS: true, DNSKnown: true},
-		"已开启 · 未接管系统 DNS":       {MagicDNS: true, DNSKnown: true},
-		"已开启":                   {MagicDNS: true},
-		"未开启":                   {DNSKnown: true},
-		"未知":                    {},
+		"已开启": {MagicDNS: true, AcceptDNS: true, DNSKnown: true},
+		"未开启": {AcceptDNS: true, DNSKnown: true},
+		"未知":  {},
 	} {
 		if got := tailscaleMagicDNSWord(ts); got != want {
 			t.Errorf("%+v: %q, want %q", ts, got, want)

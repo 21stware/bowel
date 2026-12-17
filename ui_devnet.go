@@ -33,11 +33,16 @@ func (u *UI) devnetSection(p *pal, s settings.Settings) {
 			ts := dev().Env.Tailscale
 			return ts.Iface != "" || ts.MagicDNS || ts.DNSKnown
 		}, func() {
+			// What to do about it is the warning's, shown under TUN only.
 			devFact(p, "Tailscale MagicDNS", func() string {
-				if dev().Env.Tailscale.AcceptDNS {
-					return i18n.T("已接管系统 DNS，TUN 下按域名分流会失效；请在 Tailscale 关闭「Use Tailscale DNS」（tailscale set --accept-dns=false）", "Taking over system DNS, which breaks domain routing under TUN; turn off \"Use Tailscale DNS\" in Tailscale (tailscale set --accept-dns=false)")
+				ts := dev().Env.Tailscale
+				switch {
+				case ts.AcceptDNS:
+					return i18n.T("Tailscale 接管着系统 DNS（Use Tailscale DNS）", "Tailscale is taking over system DNS (Use Tailscale DNS)")
+				case ts.DNSKnown:
+					return i18n.T("未接管系统 DNS，MagicDNS 由 Bowel 经 Tailscale 网卡解析", "System DNS untouched; Bowel routes MagicDNS lookups through Tailscale")
 				}
-				return i18n.T("未接管系统 DNS，MagicDNS 由 Bowel 经 Tailscale 网卡解析", "System DNS untouched; Bowel routes MagicDNS lookups through Tailscale")
+				return i18n.T("读不到 Tailscale 的 DNS 设置", "Tailscale's DNS settings can't be read")
 			}, func() string { return tailscaleMagicDNSWord(dev().Env.Tailscale) })
 		})
 		ui.Show(func() bool { return len(dev().Env.Tailscale.SplitDNS) > 0 }, func() {
@@ -116,14 +121,10 @@ func devFact[D string | func() string](p *pal, title string, desc D, value func(
 	})
 }
 
+// tailscaleMagicDNSWord is whether MagicDNS is on, apart from whether
+// Tailscale takes over the system's DNS (the row's description).
 func tailscaleMagicDNSWord(ts devnet.Tailscale) string {
 	switch {
-	case ts.AcceptDNS && ts.MagicDNS:
-		return i18n.T("已开启 · 已接管系统 DNS（建议关闭）", "On · taking over system DNS (turn off)")
-	case ts.AcceptDNS:
-		return i18n.T("已接管系统 DNS（建议关闭）", "Taking over system DNS (turn off)")
-	case ts.MagicDNS && ts.DNSKnown:
-		return i18n.T("已开启 · 未接管系统 DNS", "On · system DNS untouched")
 	case ts.MagicDNS:
 		return i18n.T("已开启", "On")
 	case ts.DNSKnown:
