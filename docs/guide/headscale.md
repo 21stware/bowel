@@ -19,7 +19,7 @@ Log the Tailscale client in to Headscale, for example:
 tailscale up --login-server https://headscale.example.com
 ```
 
-Bowel reads the client's state every 20 seconds and sends these direct, in rule, global and direct mode alike:
+Bowel detects interface and route changes immediately on macOS (with a 20-second periodic poll on all platforms as fallback) and sends these direct, in rule, global and direct mode alike:
 
 - addresses in `100.64.0.0/10` and `fd7a:115c:a1e0::/48`
 - MagicDNS names: the suffix comes from the client's state, so Headscale's `base_domain` is treated as `ts.net` is, with nothing to fill in

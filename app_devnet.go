@@ -29,8 +29,18 @@ var devDetect = (&devnet.Detector{}).Detect
 // while. Tests replace it.
 var devNow = time.Now
 
-// devEvery is how soon a network that came or went is noticed.
+// devWatch reports kernel interface and routing changes (AF_ROUTE on macOS).
+// Tests replace it.
+var devWatch = devnet.Watch
+
+// devEvery is how soon a network that came or went is noticed when no kernel
+// watcher fires.
 const devEvery = 20 * time.Second
+
+// devFollowUp is how long after a kernel route event devLoop checks once more,
+// so split DNS (which arrives via scutil --dns without an AF_ROUTE message)
+// catches up without waiting for the next devEvery tick. Tests may shorten it.
+var devFollowUp = 3 * time.Second
 
 // ipv6Watch finds out whether the network has IPv6. Tests replace it.
 var ipv6Watch interface {
@@ -58,6 +68,7 @@ type devState struct {
 	at         time.Time
 	dnsOutside bool
 	lease      dnsLease
+	stopWatch  context.CancelFunc
 }
 
 func (a *App) devEnv() devnet.Env {
@@ -183,24 +194,79 @@ func (a *App) applyDev(s settings.Settings, build func(devnet.Overlay) ([]byte, 
 	return false, err
 }
 
+func (a *App) stopDevWatch() {
+	a.dev.mu.Lock()
+	cancel := a.dev.stopWatch
+	a.dev.stopWatch = nil
+	a.dev.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+}
+
 // devLoop follows the machine's networks.
 func (a *App) devLoop() {
+	ctx, cancel := context.WithCancel(context.Background())
+	a.dev.mu.Lock()
+	a.dev.stopWatch = cancel
+	a.dev.mu.Unlock()
+	defer a.stopDevWatch()
+	if a.isQuitting() {
+		return
+	}
+	changes := devWatch(ctx)
 	t := time.NewTicker(devEvery)
 	defer t.Stop()
-	for range t.C {
+	var followT *time.Timer
+	var followC <-chan time.Time
+	stopFollow := func() {
+		if followT != nil {
+			followT.Stop()
+			followT, followC = nil, nil
+		}
+	}
+	defer stopFollow()
+	for {
+		var tick, watched bool
+		select {
+		case <-ctx.Done():
+			return
+		case _, ok := <-changes:
+			if !ok {
+				changes = nil
+				continue
+			}
+			watched = true
+		case <-followC:
+			followT, followC = nil, nil
+		case <-t.C:
+			tick = true
+			stopFollow()
+		}
 		if a.isQuitting() {
 			return
 		}
 		// A phone's app in the background: its networks are read again on
 		// the first turn after it comes back.
 		if a.away.Load() {
+			stopFollow()
 			continue
 		}
 		a.devSync()
+		if watched && devFollowUp > 0 {
+			if followT == nil {
+				followT = time.NewTimer(devFollowUp)
+				followC = followT.C
+			} else {
+				followT.Reset(devFollowUp)
+			}
+		}
 		// Without a window nothing shows the tools or the sources.
-		if a.tools.ticks++; a.tools.ticks%toolsEvery == 0 && !a.headless {
-			a.refreshTools()
-			a.probeSources()
+		if tick {
+			if a.tools.ticks++; a.tools.ticks%toolsEvery == 0 && !a.headless {
+				a.refreshTools()
+				a.probeSources()
+			}
 		}
 	}
 }
