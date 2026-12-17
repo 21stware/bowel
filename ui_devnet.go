@@ -29,6 +29,32 @@ func (u *UI) devnetSection(p *pal, s settings.Settings) {
 	})
 	optGroup(p, phoneSays(i18n.T("这台 Mac 上的网络", "Networks on this Mac")), func() {
 		devFact(p, "Tailscale", i18n.T("每 20 秒看一次，变了自动更新", "Checked every 20 seconds and updated as it changes"), func() string { return tailscaleWord(dev().Env.Tailscale) })
+		ui.Show(func() bool {
+			ts := dev().Env.Tailscale
+			return ts.Iface != "" || ts.MagicDNS || ts.DNSKnown
+		}, func() {
+			devFact(p, "Tailscale MagicDNS", func() string {
+				if dev().Env.Tailscale.AcceptDNS {
+					return i18n.T("已接管系统 DNS，TUN 下按域名分流会失效；请在 Tailscale 关闭「Use Tailscale DNS」（tailscale set --accept-dns=false）", "Taking over system DNS, which breaks domain routing under TUN; turn off \"Use Tailscale DNS\" in Tailscale (tailscale set --accept-dns=false)")
+				}
+				return i18n.T("未接管系统 DNS，MagicDNS 由 Bowel 经 Tailscale 网卡解析", "System DNS untouched; Bowel routes MagicDNS lookups through Tailscale")
+			}, func() string { return tailscaleMagicDNSWord(dev().Env.Tailscale) })
+		})
+		ui.Show(func() bool { return len(dev().Env.Tailscale.SplitDNS) > 0 }, func() {
+			devFact(p, "Tailscale Split DNS", func() string {
+				cur := u.shownSettings()
+				if cur.DevOff || slices.Contains(cur.DevOffScenarios, devnet.Mesh) {
+					return i18n.T("从 Tailscale 探测到的 Split DNS（Tailscale 和组网场景已关闭）", "Split DNS detected from Tailscale (Tailscale and mesh networks scenario is off)")
+				}
+				return i18n.T("从 Tailscale 探测到的 Split DNS，已自动生成 DNS 分流", "Split DNS detected from Tailscale; DNS routing rules generated automatically")
+			}, func() string {
+				var routes []string
+				for _, sd := range dev().Env.Tailscale.SplitDNS {
+					routes = append(routes, fmt.Sprintf("%s → %s", sd.Domain, strings.Join(sd.Servers, ", ")))
+				}
+				return strings.Join(routes, ", ")
+			})
+		})
 		ui.Show(func() bool { return len(dev().Env.VPNs) > 0 }, func() {
 			devFact(p, i18n.T("其他 VPN", "Other VPNs"), i18n.T("这些网段从 VPN 自己的网卡出去", "These networks leave by the VPN's own interface"), func() string {
 				var names []string
@@ -84,10 +110,26 @@ func (u *UI) devnetSection(p *pal, s settings.Settings) {
 
 // devFact is a line of what was found, its value on the right, which
 // follows what value reads.
-func devFact(p *pal, title, desc string, value func() string) {
+func devFact[D string | func() string](p *pal, title string, desc D, value func() string) {
 	optRow(p, title, desc, func() {
 		ui.Text(value).Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.MaxWidth(320), style.Ellipsis("…"), style.NoWrap(true)).Tooltip(value)
 	})
+}
+
+func tailscaleMagicDNSWord(ts devnet.Tailscale) string {
+	switch {
+	case ts.AcceptDNS && ts.MagicDNS:
+		return i18n.T("已开启 · 已接管系统 DNS（建议关闭）", "On · taking over system DNS (turn off)")
+	case ts.AcceptDNS:
+		return i18n.T("已接管系统 DNS（建议关闭）", "Taking over system DNS (turn off)")
+	case ts.MagicDNS && ts.DNSKnown:
+		return i18n.T("已开启 · 未接管系统 DNS", "On · system DNS untouched")
+	case ts.MagicDNS:
+		return i18n.T("已开启", "On")
+	case ts.DNSKnown:
+		return i18n.T("未开启", "Off")
+	}
+	return i18n.T("未知", "Unknown")
 }
 
 func tailscaleWord(ts devnet.Tailscale) string {
@@ -169,12 +211,19 @@ func (u *UI) devnetFacts() [][2]string {
 		vpn = strings.Join(names, " · ")
 	}
 	facts = append(facts, [2]string{i18n.T("其他 VPN", "Other VPNs"), vpn})
-	if len(d.Env.Resolvers) > 0 {
-		var names []string
-		for _, r := range d.Env.Resolvers {
-			names = append(names, r.Domain)
+	var splitNames []string
+	for _, sd := range d.Env.Tailscale.SplitDNS {
+		if !slices.Contains(splitNames, sd.Domain) {
+			splitNames = append(splitNames, sd.Domain)
 		}
-		facts = append(facts, [2]string{i18n.T("分流 DNS", "Split DNS"), strings.Join(names, " · ")})
+	}
+	for _, r := range d.Env.Resolvers {
+		if !slices.Contains(splitNames, r.Domain) {
+			splitNames = append(splitNames, r.Domain)
+		}
+	}
+	if len(splitNames) > 0 {
+		facts = append(facts, [2]string{i18n.T("分流 DNS", "Split DNS"), strings.Join(splitNames, " · ")})
 	}
 	return facts
 }

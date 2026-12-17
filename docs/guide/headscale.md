@@ -26,6 +26,8 @@ Bowel reads the client's state every 20 seconds and sends these direct, in rule,
 - short host names, as in `ssh mybox`
 - subnet routes, and the Split DNS domains an admin set (also read from `tailscale dns status`, so they keep working with `--accept-dns=false`)
 
+When TUN is on and Tailscale has **Use Tailscale DNS** (`--accept-dns=true`) enabled, Developer networks shows the detected **Tailscale MagicDNS** and **Tailscale Split DNS** rows and warns to turn off **Use Tailscale DNS** (`tailscale set --accept-dns=false`) so domain-based routing under TUN keeps working while Bowel handles MagicDNS and Split DNS automatically.
+
 An exit node takes all traffic: see [VPNs that take all traffic](#vpns-that-take-all-traffic) below. How all this is done is in [developer networks](../dev-network.md).
 
 ### WireGuard, ZeroTier, EasyTier and company VPNs
