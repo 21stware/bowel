@@ -30,7 +30,7 @@ Bowel is a <a href="https://github.com/MetaCubeX/mihomo">mihomo</a> (Clash Meta)
     </picture>
   </a>
   <br>
-  <sub>Operated by WillingForce LLC (<a href="https://willingforce.com">https://willingforce.com</a>)</sub>
+  <sub>Operated by Willingforce LLC (<a href="https://willingforce.com">https://willingforce.com</a>)</sub>
 </p>
 
 <p align="center">
@@ -275,7 +275,7 @@ Bowel was called Moho. The Go module is still `github.com/oboo/moho` and the bun
 
 ## License
 
-Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE), which allows noncommercial use only. Commercial licenses are issued by WillingForce LLC, which operates Bowel: write to [support@willingforce.com](mailto:support@willingforce.com) or [open an issue](https://github.com/21stware/bowel/issues).
+Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE), which allows noncommercial use only. Commercial licenses are issued by Willingforce LLC, which operates Bowel: write to [support@willingforce.com](mailto:support@willingforce.com) or [open an issue](https://github.com/21stware/bowel/issues).
 
 Linux distributions, package repositories and app stores may build Bowel from source and distribute it, whether or not they are a business, under the [packaging exception](PACKAGING-EXCEPTION.md). Its users still get Bowel for noncommercial use only.
 

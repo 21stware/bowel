@@ -33,7 +33,7 @@ Bowel; macOS, Windows, Linux ve Android için <a href="https://github.com/MetaCu
     </picture>
   </a>
   <br>
-  <sub>WillingForce LLC tarafından işletilmektedir (<a href="https://willingforce.com">https://willingforce.com</a>)</sub>
+  <sub>Willingforce LLC tarafından işletilmektedir (<a href="https://willingforce.com">https://willingforce.com</a>)</sub>
 </p>
 
 <p align="center">
@@ -278,7 +278,7 @@ Bowel eskiden Moho olarak adlandırılıyordu. Go modülü hâlâ `github.com/ob
 
 ## Lisans
 
-Bowel, yalnızca ticari olmayan kullanıma izin veren [PolyForm Noncommercial License 1.0.0](LICENSE) altında lisanslanmıştır. Ticari lisansları, Bowel'ı işleten WillingForce LLC verir: [support@willingforce.com](mailto:support@willingforce.com) adresine yazın veya [bir issue açın](https://github.com/21stware/bowel/issues).
+Bowel, yalnızca ticari olmayan kullanıma izin veren [PolyForm Noncommercial License 1.0.0](LICENSE) altında lisanslanmıştır. Ticari lisansları, Bowel'ı işleten Willingforce LLC verir: [support@willingforce.com](mailto:support@willingforce.com) adresine yazın veya [bir issue açın](https://github.com/21stware/bowel/issues).
 
 Linux dağıtımları, paket depoları ve uygulama mağazaları, bir işletme olup olmadıklarına bakılmaksızın [paketleme istisnası](PACKAGING-EXCEPTION.md) kapsamında Bowel'ı kaynaktan derleyip dağıtabilir. Kullanıcıları yine Bowel'ı yalnızca ticari olmayan amaçlarla edinir.
 
