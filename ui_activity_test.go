@@ -1362,6 +1362,37 @@ func TestActivityDetailOrder(t *testing.T) {
 	}
 }
 
+// The result's line says the order is held only while it keeps a row
+// from where it sorts to now, not for the pointer alone.
+func TestActivityOrderHeldMark(t *testing.T) {
+	u := actUI(t)
+	conns := []Conn{
+		{ID: "1", Host: "first.keep", Status: "active", DownRate: 3000},
+		{ID: "2", Host: "second.keep", Status: "active", DownRate: 2000},
+	}
+	u.act.apply(conns, nil)
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+	box, _ := tt.Find("first.keep")
+	tt.MoveTo(box.Center())
+	tt.Advance(time.Second)
+	if !u.act.hold.Peek() || tt.HasText("顺序暂不更新") {
+		t.Fatalf("pointer alone: hold %v, mark %v", u.act.hold.Peek(), tt.HasText("顺序暂不更新"))
+	}
+	next := slices.Clone(conns)
+	next[1].DownRate = 5000
+	u.act.apply(next, nil)
+	tt.Advance(time.Second)
+	if !above(tt, "first.keep", "second.keep") || !tt.HasText("顺序暂不更新") {
+		t.Fatalf("held order: positions %v, mark %v", ys(tt, "first.keep", "second.keep"), tt.HasText("顺序暂不更新"))
+	}
+	tt.MoveTo(ui.Point{X: 500, Y: 40})
+	tt.Advance(time.Second)
+	if !above(tt, "second.keep", "first.keep") || tt.HasText("顺序暂不更新") {
+		t.Fatalf("released: positions %v, mark %v", ys(tt, "second.keep", "first.keep"), tt.HasText("顺序暂不更新"))
+	}
+}
+
 func TestActivityDetailOffscreen(t *testing.T) {
 	u := actUI(t)
 	conns := demoConns(time.Now())

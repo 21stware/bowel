@@ -129,6 +129,9 @@ type activityUI struct {
 	hold     *ui.Signal[bool]
 	held     []Conn
 	heldSort string
+	// heldBack is whether the hold has kept the rows from the order
+	// they sort to now: the result's line says so (actOrderHeld).
+	heldBack bool
 }
 
 // newActivityUI is the page as it opens: the active connections, by rate.
@@ -338,13 +341,24 @@ func (u *UI) actFiltered() []Conn {
 	a := &u.act
 	sorted := a.sig() + "\x00" + a.sort.Get() + "\x00" + strconv.FormatBool(a.asc.Get())
 	rows := u.actFilter(uiNow())
+	a.heldBack = false
 	if a.hold.Get() && sorted == a.heldSort {
 		// Only the numbers changed: the rows stay where they are, new
 		// ones under them, until the pointer leaves.
-		rows = holdOrder(rows, a.held, func(c Conn) string { return c.ID })
+		held := holdOrder(rows, a.held, func(c Conn) string { return c.ID })
+		a.heldBack = !slices.EqualFunc(rows, held, func(x, y Conn) bool { return x.ID == y.ID })
+		rows = held
 	}
 	a.held, a.heldSort = rows, sorted
 	return rows
+}
+
+// actOrderHeld is whether the rows are held out of the order they sort
+// to now, followed: they would have moved but for the pointer or an
+// open detail.
+func (u *UI) actOrderHeld() bool {
+	u.actRows()
+	return u.act.heldBack
 }
 
 // actRows is actFiltered, followed: the page's memo while it shows.
