@@ -516,6 +516,7 @@ func (m *Manager) Apply(cfg []byte) error {
 	m.mu.Unlock()
 	m.setListenErr("") // a reload tries a port again, and says so if it fails
 	m.setTunErr("")    // and the TUN device
+	guardPorts(cfg)
 	began := time.Now()
 	err = c.Reload(ctx, tmp)
 	since(&t.Reload, began)
@@ -765,6 +766,7 @@ func (m *Manager) run() error {
 		// Into a file and not a pipe to the app: a core that outlives the
 		// app (Detach) would be killed by its next line on a pipe no one
 		// reads.
+		guardPortsIn(m.ConfigPath())
 		f, err := openLog(m.logPath())
 		if err != nil {
 			return fail(err)
