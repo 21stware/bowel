@@ -601,7 +601,9 @@ func (u *UI) actDeskPage(p *pal) {
 			escAway(func() { a.open.Set("") })
 		}
 	})
-	ui.DynamicOn(func() bool { return u.onPage("activity") && a.logOpen.Get() != 0 && !a.pop.Get() }, func(on bool) {
+	ui.DynamicOn(func() bool {
+		return u.onPage("activity") && a.tab.Get() == actTabLogs && a.logOpen.Get() != 0 && !a.pop.Get()
+	}, func(on bool) {
 		if on {
 			escAway(func() { a.logOpen.Set(0) })
 		}
