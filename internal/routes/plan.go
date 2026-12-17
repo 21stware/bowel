@@ -58,6 +58,11 @@ type Policy struct {
 	// for when this is turned off; Direct wins over it, and so does the
 	// exit lock, which needs a node of the group's own.
 	Follow bool `json:"follow,omitempty"`
+	// BlockQUIC refuses the group's UDP 443, QUIC as browsers and most apps
+	// send it, so that its sites fall back to TCP through its node
+	// (docs/product-ia.md 9.4). It holds only while the group goes out by a
+	// node (Route.BlocksQUIC); direct QUIC, and other groups', are let be.
+	BlockQUIC bool `json:"blockQuic,omitempty"`
 }
 
 // DownloadEveries are the hours between the download tests of a group that
@@ -677,6 +682,21 @@ func (p *Plan) SetLocked(id string, on bool) bool {
 	if on {
 		g.Policy.Direct, g.Policy.Follow = false, false
 	}
+	return true
+}
+
+// SetBlockQUIC turns group id's 拦下 QUIC on or off (Policy.BlockQUIC);
+// false for 直连 and 拦截, which never use a node and have no such option.
+// A group that goes direct keeps it, for when it goes by a node again.
+func (p *Plan) SetBlockQUIC(id string, on bool) bool {
+	if !ChoosesExit(id) {
+		return false
+	}
+	g := p.group(id)
+	if g == nil {
+		return false
+	}
+	g.Policy.BlockQUIC = on
 	return true
 }
 

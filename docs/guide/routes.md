@@ -36,6 +36,17 @@ Two more choices use none of the group's own nodes. Its node strategy is kept an
 
 Test all, in the node list, measures every node again.
 
+### Block QUIC
+
+A group that goes by a node has a Block QUIC switch under its strategy, off by default. On, the group's QUIC (UDP 443, which HTTP/3 uses) is refused, and sites and apps fall back to TCP, still through the group's node. When a node throttles or drops UDP, or carries none, this is often steadier.
+
+- It is this group's alone: other groups' QUIC, and direct QUIC, are untouched.
+- Some voice, video call and other real-time features use UDP 443 and may be affected.
+- Only UDP 443 counts; QUIC on another port is not among it.
+- While the group goes direct (or follows an Other that goes direct) it does nothing: the switch is hidden and the setting kept. Direct and Block have no such switch, and neither does a Provider config's own routing.
+- It goes with the exit lock: the lock refuses the UDP the node can't carry, this the group's QUIC.
+- From the command line: `bowel route quic <group> on`; agents use `blockQuic` of `set_route_strategy`.
+
 ## Test sites
 
 Delay depends on where it is measured, so each group has test sites of its own. Open Test sites in the group's node list:
