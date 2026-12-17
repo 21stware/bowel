@@ -1281,8 +1281,9 @@ func lockedDNS(in Input, o Options) map[string][]string {
 		}
 		via := make([]string, len(servers))
 		for j, s := range servers {
-			// The core reads the part after # as the proxy, unescaped.
-			via[j] = s + "#" + strings.ReplaceAll(group, "%", "%25")
+			// The core reads the part after # as the proxy, unescaped,
+			// and an IPv6 server before it only in brackets.
+			via[j] = devnet.CoreServer(s) + "#" + strings.ReplaceAll(group, "%", "%25")
 		}
 		out[key] = via
 	}
