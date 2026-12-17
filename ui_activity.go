@@ -580,7 +580,9 @@ func (u *UI) actDeskPage(p *pal) {
 	a := &u.act
 	// Escape closes an open connection's detail; with none open it puts
 	// the window away (view). An open popover of the filter closes first.
-	ui.DynamicOn(func() bool { return u.onPage("activity") && a.open.Get() != "" && !a.pop.Get() }, func(on bool) {
+	ui.DynamicOn(func() bool {
+		return u.onPage("activity") && a.tab.Get() == actTabConns && a.open.Get() != "" && !a.pop.Get()
+	}, func(on bool) {
 		if on {
 			escAway(func() { a.open.Set("") })
 		}
@@ -952,6 +954,20 @@ func (u *UI) actTable(p *pal) {
 		}
 		return out
 	}, nil)
+	// A detail belongs to its row, even offscreen. Once the row leaves
+	// the filtered table, the detail must no longer hold the order.
+	ui.Watch(func() bool {
+		id := a.open.Get()
+		if id == "" {
+			return false
+		}
+		_, present := byID.Get()[id]
+		return !present
+	}, func(gone, _ bool) {
+		if gone {
+			a.open.Set("")
+		}
+	})
 	// A row on its way out shows its last numbers.
 	live := func(cn Conn) func() Conn {
 		last := cn
