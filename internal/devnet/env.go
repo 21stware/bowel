@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"maps"
 	"net"
 	"net/netip"
 	"os/exec"
@@ -52,7 +53,7 @@ type Tailscale struct {
 	Suffix    string `json:"suffix,omitempty"` // MagicDNS's, Headscale's own domain too
 	MagicDNS  bool   `json:"magicDns,omitempty"`
 	// SplitDNS are the Split DNS routes configured by the control server
-	// (from `tailscale dns status`), available even with --accept-dns=false.
+	// (from `tailscale dns status --json`), available even with --accept-dns=false.
 	SplitDNS []SplitDNS     `json:"splitDns,omitempty"`
 	Self     []netip.Addr   `json:"self,omitempty"`
 	Peers    []Peer         `json:"peers,omitempty"`
@@ -188,10 +189,10 @@ func detectTailscale(ctx context.Context, path string) Tailscale {
 		if ts.State == "Running" {
 			ts.Iface = ifaceOf(ts.Self)
 			c2, cancel2 := context.WithTimeout(ctx, 3*time.Second)
-			dnsOut, _ := nowindow.CommandContext(c2, path, "dns", "status").Output()
+			dnsOut, _ := nowindow.CommandContext(c2, path, "dns", "status", "--json").Output()
 			cancel2()
 			if len(dnsOut) > 0 {
-				applyDNSStatus(&ts, string(dnsOut))
+				applyDNSStatus(&ts, dnsOut)
 			}
 		}
 		return ts
@@ -199,49 +200,37 @@ func detectTailscale(ctx context.Context, path string) Tailscale {
 	return Tailscale{}
 }
 
-// applyDNSStatus reads `tailscale dns status` into ts, picking up Split DNS
-// routes even when the local client has --accept-dns=false and does not write
-// them into the OS resolver configuration.
-func applyDNSStatus(ts *Tailscale, text string) {
-	inSplit := false
-	byDomain := map[string][]string{}
-	sc := bufio.NewScanner(strings.NewReader(text))
-	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
-	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if inSplit {
-			if line == "" || strings.HasPrefix(line, "===") || (!strings.HasPrefix(line, "-") && strings.HasSuffix(line, ":")) {
-				inSplit = false
-			} else if strings.HasPrefix(line, "-") {
-				entry := strings.TrimSpace(strings.TrimPrefix(line, "-"))
-				if dom, rhs, ok := strings.Cut(entry, "->"); ok {
-					if d := cleanDomain(dom); d != "" {
-						for _, s := range strings.FieldsFunc(rhs, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
-							s = strings.TrimSpace(s)
-							if s == "" || proxyDNS(s) || slices.Contains(byDomain[d], s) {
-								continue
-							}
-							byDomain[d] = append(byDomain[d], s)
-						}
-					}
-				}
-				continue
-			} else {
-				continue
-			}
+// applyDNSStatus reads `tailscale dns status --json` into ts, picking up
+// Split DNS routes even when the local client has --accept-dns=false and does
+// not write them into the OS resolver configuration.
+func applyDNSStatus(ts *Tailscale, data []byte) {
+	var st struct {
+		CurrentTailnet *struct {
+			MagicDNSEnabled bool
+			MagicDNSSuffix  string
 		}
-		switch {
-		case strings.HasPrefix(line, "MagicDNS:"):
-			rest := strings.TrimSpace(strings.TrimPrefix(line, "MagicDNS:"))
-			if strings.HasPrefix(strings.ToLower(rest), "enabled") && ts.Suffix == "" {
-				if _, after, ok := strings.Cut(rest, "suffix ="); ok {
-					if suf, _, ok := strings.Cut(after, ")"); ok {
-						ts.Suffix = cleanDomain(suf)
-					}
-				}
+		SplitDNSRoutes map[string][]struct {
+			Addr string
+		}
+	}
+	if json.Unmarshal(data, &st) != nil {
+		return
+	}
+	if t := st.CurrentTailnet; t != nil && t.MagicDNSEnabled && ts.Suffix == "" {
+		ts.Suffix = cleanDomain(t.MagicDNSSuffix)
+	}
+	byDomain := map[string][]string{}
+	for _, dom := range slices.Sorted(maps.Keys(st.SplitDNSRoutes)) {
+		d := cleanDomain(dom)
+		if d == "" {
+			continue
+		}
+		for _, r := range st.SplitDNSRoutes[dom] {
+			s := strings.TrimSpace(r.Addr)
+			if s == "" || proxyDNS(s) || slices.Contains(byDomain[d], s) {
+				continue
 			}
-		case line == "Split DNS Routes:":
-			inSplit = true
+			byDomain[d] = append(byDomain[d], s)
 		}
 	}
 	if len(byDomain) > 0 {

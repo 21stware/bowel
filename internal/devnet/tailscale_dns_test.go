@@ -6,51 +6,49 @@ import (
 	"testing"
 )
 
-const dnsStatusDisabledSample = `
-=== 'Use Tailscale DNS' status ===
+const dnsStatusDisabledSample = `{
+  "TailscaleDNS": false,
+  "CurrentTailnet": {
+    "MagicDNSEnabled": true,
+    "MagicDNSSuffix": "tail.corp.example.com",
+    "SelfDNSName": "dev.tail.corp.example.com."
+  },
+  "SplitDNSRoutes": {
+    "corp.example.com": [
+      {"Addr": "10.1.1.1"},
+      {"Addr": "198.18.0.2"}
+    ],
+    "corp.example.com.": [
+      {"Addr": "10.1.1.1"},
+      {"Addr": "10.1.1.2:5353"}
+    ],
+    "corp.internal": [
+      {"Addr": "10.2.2.2"},
+      {"Addr": "https://dns.example.org/dns-query"}
+    ],
+    "empty.example.com": []
+  },
+  "SearchDomains": ["tail.corp.example.com"]
+}`
 
-Tailscale DNS: disabled.
-
-(Run 'tailscale set --accept-dns=true' to start sending DNS queries to the Tailscale DNS resolver)
-
-=== MagicDNS configuration ===
-
-MagicDNS: enabled tailnet-wide (suffix = tail.corp.example.com)
-
-Resolvers (in preference order):
-  (no resolvers configured, system default will be used: see 'System DNS configuration' below)
-
-Split DNS Routes:
-  - corp.example.com               -> 10.1.1.1
-  - corp.internal                  -> 10.2.2.2, 10.2.2.3
-  - corp.example.com               -> 10.1.1.2, 198.18.0.2
-
-Search Domains:
-  - tail.corp.example.com
-`
-
-const dnsStatusEmptySample = `
-=== 'Use Tailscale DNS' status ===
-
-Tailscale DNS: enabled.
-
-=== MagicDNS configuration ===
-
-MagicDNS: disabled
-
-Split DNS Routes:
-  (none)
-`
+const dnsStatusEmptySample = `{
+  "TailscaleDNS": true,
+  "CurrentTailnet": {
+    "MagicDNSEnabled": false,
+    "MagicDNSSuffix": "tail.corp.example.com"
+  },
+  "SplitDNSRoutes": {}
+}`
 
 func TestApplyDNSStatus(t *testing.T) {
 	var ts Tailscale
-	applyDNSStatus(&ts, dnsStatusDisabledSample)
+	applyDNSStatus(&ts, []byte(dnsStatusDisabledSample))
 	if ts.Suffix != "tail.corp.example.com" {
 		t.Fatalf("Suffix=%q, want tail.corp.example.com", ts.Suffix)
 	}
 	want := []SplitDNS{
-		{Domain: "corp.example.com", Servers: []string{"10.1.1.1", "10.1.1.2"}},
-		{Domain: "corp.internal", Servers: []string{"10.2.2.2", "10.2.2.3"}},
+		{Domain: "corp.example.com", Servers: []string{"10.1.1.1", "10.1.1.2:5353"}},
+		{Domain: "corp.internal", Servers: []string{"10.2.2.2", "https://dns.example.org/dns-query"}},
 	}
 	if len(ts.SplitDNS) != len(want) {
 		t.Fatalf("SplitDNS=%+v, want %+v", ts.SplitDNS, want)
@@ -61,10 +59,23 @@ func TestApplyDNSStatus(t *testing.T) {
 		}
 	}
 
-	var ts2 Tailscale
-	applyDNSStatus(&ts2, dnsStatusEmptySample)
-	if len(ts2.SplitDNS) != 0 {
-		t.Fatalf("empty sample produced SplitDNS: %+v", ts2.SplitDNS)
+	// Existing Suffix from `tailscale status --json` is not overwritten.
+	tsKeep := Tailscale{Suffix: "existing.ts.net"}
+	applyDNSStatus(&tsKeep, []byte(dnsStatusDisabledSample))
+	if tsKeep.Suffix != "existing.ts.net" {
+		t.Fatalf("Suffix=%q, want existing.ts.net", tsKeep.Suffix)
+	}
+
+	var tsEmpty Tailscale
+	applyDNSStatus(&tsEmpty, []byte(dnsStatusEmptySample))
+	if tsEmpty.Suffix != "" || len(tsEmpty.SplitDNS) != 0 {
+		t.Fatalf("empty sample produced Tailscale: %+v", tsEmpty)
+	}
+
+	var tsBad Tailscale
+	applyDNSStatus(&tsBad, []byte("not json"))
+	if tsBad.Suffix != "" || len(tsBad.SplitDNS) != 0 {
+		t.Fatalf("invalid JSON produced Tailscale: %+v", tsBad)
 	}
 }
 
