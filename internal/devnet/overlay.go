@@ -326,9 +326,9 @@ func (b *builder) tailscaleSplitDNS(ts Tailscale) {
 		}
 		d := cleanDomain(sd.Domain)
 		for _, s := range sd.Servers {
-			server := s
+			server := coreServer(s)
 			if tailscaleReaches(ts, s) {
-				server += "#" + TailscaleOutbound
+				server = through(s, TailscaleOutbound)
 			}
 			b.o.Policy = append(b.o.Policy, Policy{"+." + d, server})
 		}
@@ -472,14 +472,32 @@ func (b *builder) resolvers(env Env) {
 			continue
 		}
 		for _, s := range r.Servers {
-			server := s
+			server := coreServer(s)
 			if out != "" {
-				server += "#" + out
+				server = through(s, out)
 			}
 			b.o.Policy = append(b.o.Policy, Policy{"+." + r.Domain, server})
 		}
 	}
 }
+
+// coreServer is server as the core's nameserver lists take it. The core
+// brackets a bare IPv6 address itself, but not one with "#outbound" after
+// it: "fd7a:115c:a1e0::53#Tailscale-net" is read as host and port and
+// refused, so the brackets go on here. The core reads the server as a URL,
+// so a zone's "%" is written "%25".
+func coreServer(server string) string {
+	if a, err := netip.ParseAddr(server); err == nil && a.Is6() {
+		return "[" + strings.ReplaceAll(server, "%", "%25") + "]"
+	}
+	if host, port, err := net.SplitHostPort(server); err == nil && strings.Contains(host, "%") {
+		return "[" + strings.ReplaceAll(host, "%", "%25") + "]:" + port
+	}
+	return server
+}
+
+// through is server asked by way of outbound.
+func through(server, outbound string) string { return coreServer(server) + "#" + outbound }
 
 // want notes what the user's rules send to a proxy.
 func (b *builder) want(rules []string) {
