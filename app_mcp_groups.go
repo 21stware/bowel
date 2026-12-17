@@ -22,6 +22,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/oboo/moho/internal/geo"
 	"github.com/oboo/moho/internal/i18n"
@@ -122,11 +123,15 @@ func orNil(l []string) []string {
 }
 
 // restorableViews are the built-in groups of p that were deleted, which
-// restore_route_group brings back.
+// restore_route_group brings back, with when, where that is on record.
 func restorableViews(p routes.Plan) []map[string]string {
 	out := []map[string]string{}
 	for _, id := range p.Restorable() {
-		out = append(out, map[string]string{"id": id, "name": templateTitle(id)})
+		v := map[string]string{"id": id, "name": templateTitle(id)}
+		if rec, ok := p.Deleted(id); ok {
+			v["deleted"] = rec.At.UTC().Format(time.RFC3339)
+		}
+		out = append(out, v)
 	}
 	return out
 }
@@ -842,10 +847,13 @@ func (a *App) routeGroupTools() []mcp.Tool {
 		},
 		{
 			Name: "restore_route_group", Title: "Restore a deleted built-in route group",
-			Description: "Brings back a built-in route group that was deleted (list_route_groups gives them as restorable): its id, name and colour, in its place among the built-in groups, and its built-in services with the user's rules in them, wherever they went. The rules that were handed on from it to another group stay there, and the other groups don't change. It comes back on the fastest of every node, with the default test sites.",
-			Input:       obj(map[string]any{"route": str("The deleted group, by id (ai, media, dev) or name.")}, "route"),
+			Description: "Brings back a built-in route group that was deleted (list_route_groups gives them as restorable): its id, name and colour, and its built-in services with the user's rules in them, wherever they went. A group deleted within the last 90 days (restorable gives when) also gets back its name, node strategy, exit lock and QUIC blocking, and its place after the group that was before it; nodes of the strategy that are gone are left out. Otherwise it comes back on the fastest of every node, in its place among the built-in groups. The user's own rules that were in it, handed to another group when it was deleted, stay there unless moveRulesBack, and the other groups don't change. Test sites are the default ones.",
+			Input:       obj(map[string]any{"route": str("The deleted group, by id (ai, media, dev) or name."), "moveRulesBack": map[string]any{"type": "boolean", "description": "Also move back the user's own rules handed to another group when it was deleted, those still there."}}, "route"),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
-				var p struct{ Route string }
+				var p struct {
+					Route         string
+					MoveRulesBack bool
+				}
 				if err := mcp.Args(raw, &p); err != nil {
 					return nil, err
 				}
@@ -856,10 +864,11 @@ func (a *App) routeGroupTools() []mcp.Tool {
 				if err != nil {
 					return nil, err
 				}
+				live := liveNodes(a.snapshot())
 				_, err = a.editGroups(ctx, s, words{"恢复路由组", "Restore a route group"}, func(old, next settings.Settings) string {
 					return fmt.Sprintf(i18n.T("恢复路由组「%s」", "Restore route group %s"), title(next, id)) + "\n" + fmt.Sprintf(i18n.T("顺序：%s", "Order: %s"), orderWords(next))
 				}, func(st *settings.Settings) error {
-					if !st.Routing.RestoreGroup(st.Rules, id) {
+					if !st.Routing.RestoreGroup(st.Rules, id, routes.Restore{Node: live, MoveBack: p.MoveRulesBack}) {
 						return fmt.Errorf(i18n.T("路由组 %s 没有被删除", "Route group %s isn't deleted"), id)
 					}
 					return nil

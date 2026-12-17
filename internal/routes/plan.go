@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/oboo/moho/internal/i18n"
 )
@@ -135,13 +136,43 @@ type Plan struct {
 	// one a later version ships is told from one the user deleted; empty
 	// in a file from before it was kept, which stands for legacySeen.
 	Seen []string `json:"seen,omitempty"`
+	// Removed are the template's groups deleted lately, newest last, as
+	// they were when deleted, so that RestoreGroup brings back their
+	// settings too. It travels with the plan, so a backup restored on
+	// another device carries it.
+	Removed []RemovedGroup `json:"removed,omitempty"`
 }
+
+// RemovedGroup is a group as it was when deleted (Plan.Removed).
+type RemovedGroup struct {
+	Group GroupConf `json:"group"` // its name, policy and exit lock
+	At    time.Time `json:"at"`    // when it was deleted
+	// After is the group that was just before it in the list.
+	After string `json:"after,omitempty"`
+	// Handed are the rules of its 我添加的, each with the Route of the
+	// group it was handed to; none when they were deleted along with it.
+	Handed []UserRule `json:"handed,omitempty"`
+}
+
+// Removed keeps at most this many groups, for at most this long.
+const (
+	MaxRemoved  = 20
+	KeepRemoved = 90 * 24 * time.Hour
+)
+
+// Now is the time a group is deleted at; tests set it.
+var Now = time.Now
 
 // Clone is a deep copy.
 func (p Plan) Clone() Plan {
 	p.Groups, p.Services, p.Seen = slices.Clone(p.Groups), slices.Clone(p.Services), slices.Clone(p.Seen)
 	for i := range p.Groups {
 		p.Groups[i].Policy = p.Groups[i].Policy.clone()
+	}
+	p.Removed = slices.Clone(p.Removed)
+	for i := range p.Removed {
+		p.Removed[i].Group.Policy = p.Removed[i].Group.Policy.clone()
+		p.Removed[i].Handed = slices.Clone(p.Removed[i].Handed)
 	}
 	for i := range p.Services {
 		p.Services[i].OffRules = slices.Clone(p.Services[i].OffRules)
@@ -851,12 +882,14 @@ func (p *Plan) RenameGroup(id, name string) {
 }
 
 // DeleteGroup removes a group. Its services move to group to, and the
-// user's rules go with them; those in 我添加的 join to's. It reports
-// whether it did: the fixed groups stay.
+// user's rules go with them; those in 我添加的 join to's. A template group
+// is kept in Removed as it was, for RestoreGroup. It reports whether it
+// did: the fixed groups stay.
 func (p *Plan) DeleteGroup(users []UserRule, id, to string) bool {
 	if fixedGroup(id) || id == to || p.group(to) == nil || p.group(id) == nil {
 		return false
 	}
+	p.remember(users, id, to)
 	for _, r := range Build(*p, users) {
 		if r.ID != id {
 			continue
@@ -903,6 +936,85 @@ func (p *Plan) DropGroup(users []UserRule, id, to string) ([]UserRule, []string,
 	return users, gone, true
 }
 
+// remember keeps template group id in Removed as it is before it is
+// deleted, its 我添加的 handed to group to.
+func (p *Plan) remember(users []UserRule, id, to string) {
+	if !slices.ContainsFunc(Template(), func(t Route) bool { return t.ID == id }) {
+		return // a group of the user's is gone with its services moved or deleted
+	}
+	i := slices.IndexFunc(p.Groups, func(g GroupConf) bool { return g.ID == id })
+	rec := RemovedGroup{Group: p.Groups[i], At: Now()}
+	rec.Group.Policy = rec.Group.Policy.clone()
+	if i > 0 {
+		rec.After = p.Groups[i-1].ID
+	}
+	for _, u := range users {
+		if u.Route == id && u.Service == "" {
+			u.Route = to
+			rec.Handed = append(rec.Handed, u)
+		}
+	}
+	p.Removed = append(slices.DeleteFunc(p.Removed, func(r RemovedGroup) bool { return r.Group.ID == id }), rec)
+	p.forget(rec.At)
+}
+
+// forget drops from Removed what is older than KeepRemoved at now, and
+// the oldest past MaxRemoved.
+func (p *Plan) forget(now time.Time) {
+	p.Removed = slices.DeleteFunc(p.Removed, func(r RemovedGroup) bool { return now.Sub(r.At) > KeepRemoved })
+	if n := len(p.Removed); n > MaxRemoved {
+		p.Removed = slices.Delete(p.Removed, 0, n-MaxRemoved)
+	}
+	if len(p.Removed) == 0 {
+		p.Removed = nil
+	}
+}
+
+// Deleted is what Removed kept of deleted group id, while it is still
+// deleted and the record not older than KeepRemoved; ok is false when
+// there is none, as for a group deleted before records were kept.
+func (p Plan) Deleted(id string) (RemovedGroup, bool) {
+	if hasGroup(p.groups(), id) {
+		return RemovedGroup{}, false
+	}
+	for i := len(p.Removed) - 1; i >= 0; i-- {
+		if r := p.Removed[i]; r.Group.ID == id {
+			return r, Now().Sub(r.At) <= KeepRemoved
+		}
+	}
+	return RemovedGroup{}, false
+}
+
+// Restore says how RestoreGroup brings a group back.
+type Restore struct {
+	// Node says whether a node by that full name exists now; the policy's
+	// picks of nodes that don't are dropped. Nil keeps every pick, for
+	// when the nodes aren't known.
+	Node func(name string) bool
+	// MoveBack moves the rules handed on from its 我添加的 back to it,
+	// those still in the group they were handed to.
+	MoveBack bool
+}
+
+// keepNodes drops the picks of nodes live doesn't know: the fixed node,
+// those in the order and those picked for the automatic range. The range's
+// regions and providers stay.
+func (q *Policy) keepNodes(live func(string) bool) {
+	if live == nil {
+		return
+	}
+	gone := func(n string) bool { return !live(n) }
+	if q.Fixed != "" && gone(q.Fixed) {
+		q.Fixed = ""
+	}
+	if q.Order = slices.DeleteFunc(q.Order, gone); len(q.Order) == 0 {
+		q.Order = nil
+	}
+	if q.Nodes = slices.DeleteFunc(q.Nodes, gone); len(q.Nodes) == 0 {
+		q.Nodes, q.ExceptNodes = nil, false
+	}
+}
+
 // Restorable are the template's groups that were deleted, which
 // RestoreGroup can bring back, in the template's order.
 func (p Plan) Restorable() []string {
@@ -917,16 +1029,21 @@ func (p Plan) Restorable() []string {
 }
 
 // RestoreGroup brings back template group id, deleted: its id, name and
-// colour, just after the template group before it that is still there, and
-// its built-in services, with the user's rules in them, wherever they went.
-// The rules that were in its 我添加的 stay where they were handed, and the
-// other groups don't change: one that took its name meanwhile keeps it, and
-// this one comes back numbered, as a new group would. It reports whether it
-// did.
-func (p *Plan) RestoreGroup(users []UserRule, id string) bool {
+// colour, and its built-in services, with the user's rules in them,
+// wherever they went. What Removed kept of it comes back too: its name,
+// policy (Restore.Node dropping the nodes that are gone), exit lock and
+// 拦下 QUIC, and its place just after the group that was before it, if
+// that is still there; without a record it is on the fastest of every
+// node, just after the template group before it that is still there.
+// The rules that were in its 我添加的 stay where they were handed unless
+// o.MoveBack, and the other groups don't change: one that took its name
+// meanwhile keeps it, and this one comes back numbered, as a new group
+// would. It reports whether it did.
+func (p *Plan) RestoreGroup(users []UserRule, id string, o Restore) bool {
 	if !slices.Contains(p.Restorable(), id) {
 		return false
 	}
+	rec, kept := p.Deleted(id)
 	p.ensure()
 	at := newAt(p.Groups)
 	for _, t := range Template() {
@@ -938,9 +1055,22 @@ func (p *Plan) RestoreGroup(users []UserRule, id string) bool {
 		}
 	}
 	conf := GroupConf{ID: id}
+	if kept {
+		conf = rec.Group
+		conf.ID, conf.Policy = id, conf.Policy.clone()
+		conf.Policy.keepNodes(o.Node)
+		conf.Locked = conf.Locked && Lockable(id)
+		if i := slices.IndexFunc(p.Groups, func(g GroupConf) bool { return g.ID == rec.After }); i >= 0 && rec.After != "" {
+			at = i + 1
+		}
+	}
 	all := Build(*p, users)
 	for _, t := range Template() {
-		if name := Title(t); t.ID == id && groupTaken(all, id, name) { // another took its name meanwhile
+		if t.ID != id {
+			continue
+		}
+		name := cmp.Or(conf.Name, Title(t))
+		if groupTaken(all, id, name) { // another took its name meanwhile
 			conf.Name = uniqueName(name, func(n string) bool { return groupTaken(all, id, n) })
 		}
 	}
@@ -950,7 +1080,39 @@ func (p *Plan) RestoreGroup(users []UserRule, id string) bool {
 			p.MoveService(users, b.id, id)
 		}
 	}
+	if kept && o.MoveBack {
+		for _, h := range rec.Handed {
+			for i := range users {
+				if users[i].Route == h.Route && users[i].Service == "" && users[i].Kind == h.Kind && users[i].Value == h.Value {
+					users[i].Route = id
+				}
+			}
+		}
+	}
+	p.Removed = slices.DeleteFunc(p.Removed, func(r RemovedGroup) bool { return r.Group.ID == id })
+	if len(p.Removed) == 0 {
+		p.Removed = nil
+	}
 	return true
+}
+
+// Handed are the rules handed on from deleted group id's 我添加的 that are
+// still in the group they were handed to, which Restore.MoveBack brings
+// back with it.
+func (p Plan) Handed(users []UserRule, id string) []UserRule {
+	rec, ok := p.Deleted(id)
+	if !ok {
+		return nil
+	}
+	var out []UserRule
+	for _, u := range users {
+		if u.Service == "" && slices.ContainsFunc(rec.Handed, func(h UserRule) bool {
+			return h.Route == u.Route && h.Kind == u.Kind && h.Value == u.Value
+		}) {
+			out = append(out, u)
+		}
+	}
+	return out
 }
 
 // Own counts what the user put in group r, which DropGroup takes out with
@@ -1122,6 +1284,19 @@ func (p Plan) Check() error {
 			return fmt.Errorf(i18n.T("已经有同名的路由组: %s", "There's already a route group called %s"), t)
 		}
 		seen[t] = true
+	}
+	// A record of a group this version doesn't know, from a later one by
+	// way of a backup, is let be: RestoreGroup only uses the template's.
+	removed := map[string]bool{}
+	for _, r := range p.Removed {
+		id := r.Group.ID
+		if id == "" || fixedGroup(id) || removed[id] {
+			return fmt.Errorf(i18n.T("删除记录有误: %q", "A deleted group on record is wrong: %q"), id)
+		}
+		removed[id] = true
+		if m := r.Group.Policy.Mode; m != "" && !slices.Contains(Modes, m) {
+			return fmt.Errorf(i18n.T("未知的节点策略: %s", "Unknown node strategy: %s"), m)
+		}
 	}
 	return nil
 }
