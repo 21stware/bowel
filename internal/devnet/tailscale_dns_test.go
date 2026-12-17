@@ -45,8 +45,11 @@ Split DNS Routes:
 func TestApplyDNSStatus(t *testing.T) {
 	var ts Tailscale
 	applyDNSStatus(&ts, dnsStatusDisabledSample)
-	if ts.Suffix != "tail.corp.example.com" {
-		t.Fatalf("Suffix=%q, want tail.corp.example.com", ts.Suffix)
+	if !ts.DNSKnown || ts.AcceptDNS {
+		t.Fatalf("DNSKnown=%v AcceptDNS=%v, want true false", ts.DNSKnown, ts.AcceptDNS)
+	}
+	if !ts.MagicDNS || ts.Suffix != "tail.corp.example.com" {
+		t.Fatalf("MagicDNS=%v Suffix=%q, want true tail.corp.example.com", ts.MagicDNS, ts.Suffix)
 	}
 	want := []SplitDNS{
 		{Domain: "corp.example.com", Servers: []string{"10.1.1.1", "10.1.1.2"}},
@@ -63,8 +66,8 @@ func TestApplyDNSStatus(t *testing.T) {
 
 	var ts2 Tailscale
 	applyDNSStatus(&ts2, dnsStatusEmptySample)
-	if len(ts2.SplitDNS) != 0 {
-		t.Fatalf("empty sample produced SplitDNS: %+v", ts2.SplitDNS)
+	if !ts2.DNSKnown || !ts2.AcceptDNS || ts2.MagicDNS || len(ts2.SplitDNS) != 0 {
+		t.Fatalf("enabled/empty sample: %+v", ts2)
 	}
 }
 
@@ -151,6 +154,86 @@ func TestCompileTailscaleSplitDNS(t *testing.T) {
 	for _, p := range oStopped.Policy {
 		if p.Pattern == "+.corp.example.com" {
 			t.Errorf("stopped Tailscale still has split DNS policy: %+v", p)
+		}
+	}
+}
+
+// From `tailscale dns status --json` (Tailscale 1.96 and later).
+const dnsStatusJSONSample = `{
+  "TailscaleDNS": false,
+  "CurrentTailnet": {
+    "MagicDNSEnabled": true,
+    "MagicDNSSuffix": "tail.corp.example.com",
+    "SelfDNSName": "dev.tail.corp.example.com."
+  },
+  "SplitDNSRoutes": {
+    "corp.example.com": [
+      {"Addr": "10.1.1.1"},
+      {"Addr": "198.18.0.2"}
+    ],
+    "corp.example.com.": [
+      {"Addr": "10.1.1.1"},
+      {"Addr": "10.1.1.2:5353"}
+    ],
+    "corp.internal": [
+      {"Addr": "10.2.2.2"},
+      {"Addr": "https://dns.example.org/dns-query"}
+    ],
+    "empty.example.com": []
+  },
+  "SearchDomains": ["tail.corp.example.com"]
+}`
+
+const dnsStatusJSONEmptySample = `{
+  "TailscaleDNS": true,
+  "CurrentTailnet": {
+    "MagicDNSEnabled": false,
+    "MagicDNSSuffix": "tail.corp.example.com"
+  },
+  "SplitDNSRoutes": {}
+}`
+
+func TestApplyDNSStatusJSON(t *testing.T) {
+	var ts Tailscale
+	if !applyDNSStatusJSON(&ts, []byte(dnsStatusJSONSample)) {
+		t.Fatal("sample not read as JSON")
+	}
+	if ts.Suffix != "tail.corp.example.com" || !ts.MagicDNS || ts.AcceptDNS || !ts.DNSKnown {
+		t.Fatalf("got %+v", ts)
+	}
+	want := []SplitDNS{
+		{Domain: "corp.example.com", Servers: []string{"10.1.1.1", "10.1.1.2:5353"}},
+		{Domain: "corp.internal", Servers: []string{"10.2.2.2", "https://dns.example.org/dns-query"}},
+	}
+	if len(ts.SplitDNS) != len(want) {
+		t.Fatalf("SplitDNS=%+v, want %+v", ts.SplitDNS, want)
+	}
+	for i := range want {
+		if ts.SplitDNS[i].Domain != want[i].Domain || !slices.Equal(ts.SplitDNS[i].Servers, want[i].Servers) {
+			t.Errorf("%d: got %+v, want %+v", i, ts.SplitDNS[i], want[i])
+		}
+	}
+
+	// The suffix `tailscale status --json` gave stays.
+	keep := Tailscale{Suffix: "existing.ts.net"}
+	applyDNSStatusJSON(&keep, []byte(dnsStatusJSONSample))
+	if keep.Suffix != "existing.ts.net" {
+		t.Errorf("Suffix=%q, want existing.ts.net", keep.Suffix)
+	}
+
+	// Use Tailscale DNS on, MagicDNS off, no routes.
+	empty := Tailscale{MagicDNS: true}
+	applyDNSStatusJSON(&empty, []byte(dnsStatusJSONEmptySample))
+	if empty.Suffix != "" || len(empty.SplitDNS) != 0 || empty.MagicDNS || !empty.AcceptDNS || !empty.DNSKnown {
+		t.Errorf("empty sample: %+v", empty)
+	}
+
+	// An older CLI refuses --json and prints nothing on stdout: the text
+	// is read instead (applyDNSStatus).
+	for _, out := range []string{"", "not json"} {
+		var bad Tailscale
+		if applyDNSStatusJSON(&bad, []byte(out)) || bad.DNSKnown || len(bad.SplitDNS) != 0 {
+			t.Errorf("%q read as JSON: %+v", out, bad)
 		}
 	}
 }

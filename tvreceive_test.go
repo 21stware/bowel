@@ -517,3 +517,17 @@ func TestRecvTailnet(t *testing.T) {
 		t.Errorf("a key written loses to 清除: %+v", got)
 	}
 }
+
+// A bowel://add-pack link sent to the TV is refused with a reason and adds
+// nothing; a bad bowel:// link says what's wrong with it.
+func TestRecvAddLinkPack(t *testing.T) {
+	a := &App{}
+	err := a.recvAddLink("bowel://add-pack?url=https%3A%2F%2Fpacks.example.com%2Fp.yaml")
+	if err == nil || !strings.Contains(err.Error(), "电视") {
+		t.Errorf("a pack link on the TV: %v; want it refused", err)
+	}
+	err = a.recvAddLink("bowel://add-provider?url=http%3A%2F%2Fsub.example.com%2Fs")
+	if err == nil || !strings.Contains(err.Error(), "https") {
+		t.Errorf("an http subscription in a bowel link: %v; want it refused", err)
+	}
+}
