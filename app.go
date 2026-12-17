@@ -1871,6 +1871,7 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 	old := a.settings.Get()
 	next := old.Clone()
 	fn(&next)
+	next.Tidy()
 	if err := next.Validate(); err != nil {
 		return err
 	}

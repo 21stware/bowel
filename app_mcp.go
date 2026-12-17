@@ -296,6 +296,7 @@ func (a *App) changeSettings(ctx context.Context, s *mcp.Session, what words, ed
 	if err := edit(&next); err != nil {
 		return nil, err
 	}
+	next.Tidy() // as updateSettings will: the diff the user approves is what is saved
 	if err := next.Validate(); err != nil {
 		return nil, err
 	}
