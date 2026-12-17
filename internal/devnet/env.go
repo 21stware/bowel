@@ -45,12 +45,12 @@ type Env struct {
 
 // Tailscale is its state. Iface is "" unless it is up.
 type Tailscale struct {
-	Installed bool           `json:"installed"`
-	State     string         `json:"state,omitempty"` // Running, Stopped, NeedsLogin…
-	Iface     string         `json:"iface,omitempty"`
-	Tailnet   string         `json:"tailnet,omitempty"`
-	Suffix    string         `json:"suffix,omitempty"` // MagicDNS's, Headscale's own domain too
-	MagicDNS bool `json:"magicDns,omitempty"`
+	Installed bool   `json:"installed"`
+	State     string `json:"state,omitempty"` // Running, Stopped, NeedsLogin…
+	Iface     string `json:"iface,omitempty"`
+	Tailnet   string `json:"tailnet,omitempty"`
+	Suffix    string `json:"suffix,omitempty"` // MagicDNS's, Headscale's own domain too
+	MagicDNS  bool   `json:"magicDns,omitempty"`
 	// SplitDNS are the Split DNS routes configured by the control server
 	// (from `tailscale dns status`), available even with --accept-dns=false.
 	SplitDNS []SplitDNS     `json:"splitDns,omitempty"`

@@ -200,14 +200,13 @@ func (o Overlay) Match(host string) (Rule, bool) {
 
 // builder gathers entries, the first of any name winning.
 type builder struct {
-	o             Overlay
-	domains       map[string]bool
-	policyDomains map[string]bool
-	prefixes      map[netip.Prefix]bool
-	domainRs      []Rule
-	exactRs       []Rule
-	cidrRs        []cidrRule
-	shortName     int
+	o         Overlay
+	domains   map[string]bool
+	prefixes  map[netip.Prefix]bool
+	domainRs  []Rule
+	exactRs   []Rule
+	cidrRs    []cidrRule
+	shortName int
 	// shortToCore keeps machines' short names out of the bypass list.
 	shortToCore bool
 	// What the user's rules want from the core.
@@ -222,12 +221,7 @@ type cidrRule struct {
 
 // Compile makes the overlay of env and the catalog.
 func Compile(opts Options, env Env) Overlay {
-	b := &builder{
-		domains:       map[string]bool{},
-		policyDomains: map[string]bool{},
-		prefixes:      map[netip.Prefix]bool{},
-		o:             Overlay{Hosts: map[string][]string{}},
-	}
+	b := &builder{domains: map[string]bool{}, prefixes: map[netip.Prefix]bool{}, o: Overlay{Hosts: map[string][]string{}}}
 	off := func(id string) bool { return slices.Contains(opts.Disabled, id) }
 	b.want(opts.Proxied)
 
@@ -293,9 +287,7 @@ func (b *builder) tailscale(env Env) {
 	}
 	for _, d := range names {
 		if b.domain(d, TailscaleOutbound) && ts.MagicDNS {
-			cd := cleanDomain(d)
-			b.policyDomains[cd] = true
-			b.o.Policy = append(b.o.Policy, Policy{"+." + cd, magicResolver + "#" + TailscaleOutbound})
+			b.o.Policy = append(b.o.Policy, Policy{"+." + cleanDomain(d), magicResolver + "#" + TailscaleOutbound})
 		}
 	}
 	b.tailscaleSplitDNS(ts)
@@ -320,18 +312,19 @@ func (b *builder) tailscale(env Env) {
 	}
 }
 
-// tailscaleSplitDNS adds nameserver policies and fake-ip-filter entries for
-// Split DNS domains configured on Tailscale, without forcing all traffic for
-// those domains through Tailscale-net: public subdomains may resolve to public
-// IPs outside the tailnet's subnets, while internal IPs follow Tailscale's
-// subnet routes.
+// tailscaleSplitDNS adds the Split DNS domains the control server set
+// (`tailscale dns status`), which the system's resolvers lack when
+// Tailscale runs with --accept-dns=false. They go as the system's own
+// Tailscale resolvers do (resolvers), by Tailscale-net, but are asked of
+// their own servers, since 100.100.100.100 no longer forwards them; a
+// server reached over the tailnet is asked through Tailscale-net. Coming
+// first, they win over the same domains in the system's resolvers.
 func (b *builder) tailscaleSplitDNS(ts Tailscale) {
 	for _, sd := range ts.SplitDNS {
-		d := cleanDomain(sd.Domain)
-		if d == "" || b.policyDomains[d] || len(sd.Servers) == 0 {
+		if len(sd.Servers) == 0 || !b.domain(sd.Domain, TailscaleOutbound) {
 			continue
 		}
-		b.policyDomains[d] = true
+		d := cleanDomain(sd.Domain)
 		for _, s := range sd.Servers {
 			server := s
 			if tailscaleReaches(ts, s) {
@@ -339,13 +332,11 @@ func (b *builder) tailscaleSplitDNS(ts Tailscale) {
 			}
 			b.o.Policy = append(b.o.Policy, Policy{"+." + d, server})
 		}
-		b.o.FakeIPFilter = append(b.o.FakeIPFilter, "+."+d)
 	}
 }
 
-// tailscaleReaches reports whether DNS server s is an address reached over
-// Tailscale's interface: inside the tailnet's CGNAT/ULA ranges or its
-// advertised subnet routes.
+// tailscaleReaches says whether DNS server s is reached over Tailscale's
+// interface: in the tailnet's own ranges or behind its subnet routes.
 func tailscaleReaches(ts Tailscale, server string) bool {
 	if strings.Contains(server, "://") {
 		return false
@@ -472,25 +463,20 @@ func (b *builder) outboundFor(env Env, r Resolver) string {
 
 func (b *builder) resolvers(env Env) {
 	for _, r := range env.Resolvers {
-		d := cleanDomain(r.Domain)
-		if d == "" || b.policyDomains[d] {
-			continue
-		}
 		out := b.outboundFor(env, r)
 		target := Direct
 		if out != "" {
 			target = out
 		}
-		if !b.domain(d, target) {
+		if !b.domain(r.Domain, target) {
 			continue
 		}
-		b.policyDomains[d] = true
 		for _, s := range r.Servers {
 			server := s
 			if out != "" {
 				server += "#" + out
 			}
-			b.o.Policy = append(b.o.Policy, Policy{"+." + d, server})
+			b.o.Policy = append(b.o.Policy, Policy{"+." + r.Domain, server})
 		}
 	}
 }
@@ -589,6 +575,6 @@ func (b *builder) finish() Overlay {
 		}
 		o.Rules = append(o.Rules, Rule{kind + r.p.String() + ",no-resolve", r.target})
 	}
-	o.Bypass, o.NoProxy, o.FakeIPFilter = merge(nil, o.Bypass), merge(nil, o.NoProxy), merge(nil, o.FakeIPFilter)
+	o.Bypass, o.NoProxy = merge(nil, o.Bypass), merge(nil, o.NoProxy)
 	return o
 }

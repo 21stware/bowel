@@ -243,7 +243,7 @@ func TestDevNetworkTailscaleSplitDNS(t *testing.T) {
 	if !slices.Contains(strs(dns["fake-ip-filter"]), "+.corp.example.com") {
 		t.Errorf("fake-ip-filter missing +.corp.example.com: %v", dns["fake-ip-filter"])
 	}
-	if slices.Contains(strs(cfg["rules"]), "DOMAIN-SUFFIX,corp.example.com,Tailscale-net") {
-		t.Errorf("rules should not force all corp.example.com traffic into Tailscale-net")
+	if !slices.Contains(strs(cfg["rules"]), "DOMAIN-SUFFIX,corp.example.com,Tailscale-net") {
+		t.Errorf("rules missing corp.example.com by Tailscale-net: %v", cfg["rules"])
 	}
 }

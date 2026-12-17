@@ -80,8 +80,8 @@ func TestCompileTailscaleSplitDNS(t *testing.T) {
 				{Domain: "public-split.example.org", Servers: []string{"8.8.8.8", "https://dns.example.org/dns-query"}},
 			},
 		},
-		// Even if scutil --dns also reports corp.example.com, it must not duplicate
-		// or add a DOMAIN-SUFFIX rule that forces public subdomains into Tailscale-net.
+		// With --accept-dns=true scutil --dns reports corp.example.com too:
+		// it must keep its rule and bypass, and not add its servers twice.
 		Resolvers: []Resolver{
 			{Domain: "corp.example.com", Servers: []string{magicResolver}, Iface: "utun9"},
 		},
@@ -105,10 +105,18 @@ func TestCompileTailscaleSplitDNS(t *testing.T) {
 			t.Errorf("missing fake-ip-filter %q in %v", d, o.FakeIPFilter)
 		}
 	}
-	// Public subdomains under a Split DNS domain must not be forced through Tailscale-net.
-	if r, ok := o.Match("portal.corp.example.com"); ok {
-		t.Errorf("portal.corp.example.com unexpectedly matched rule %+v", r)
+	// A Split DNS domain goes by Tailscale-net, and the system proxy leaves
+	// it alone, as it did when only scutil --dns reported it.
+	splitRoutes := func(t *testing.T, o Overlay) {
+		t.Helper()
+		if r, ok := o.Match("git.corp.example.com"); !ok || r.Target != TailscaleOutbound {
+			t.Errorf("git.corp.example.com: %+v, %v", r, ok)
+		}
+		if !slices.Contains(o.Bypass, "*.corp.example.com") || !slices.Contains(o.NoProxy, ".corp.example.com") {
+			t.Errorf("corp.example.com not bypassed: %v %v", o.Bypass, o.NoProxy)
+		}
 	}
+	splitRoutes(t, o)
 	// No duplicate policy from env.Resolvers for corp.example.com.
 	count := 0
 	for _, p := range o.Policy {
@@ -121,8 +129,10 @@ func TestCompileTailscaleSplitDNS(t *testing.T) {
 	}
 
 	// Disabling the Mesh scenario turns off Tailscale Split DNS together with it.
+	// With --accept-dns=false only tailscale dns status reports it.
 	envNoResolver := env
 	envNoResolver.Resolvers = nil
+	splitRoutes(t, Compile(Options{}, envNoResolver))
 	meshOff := Compile(Options{Disabled: []string{Mesh}}, envNoResolver)
 	for _, p := range meshOff.Policy {
 		if p.Pattern == "+.corp.example.com" {
