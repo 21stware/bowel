@@ -820,7 +820,14 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 			if lockMode && !locked {
 				target = other
 			}
-			lines := []string{withTarget(l.Core(), target)}
+			var lines []string
+			quic := blocksQUIC(in.Routes, l.Route, target)
+			if quic {
+				if block, ok := quicBlock(l.Core()); ok {
+					lines = append(lines, block)
+				}
+			}
+			lines = append(lines, withTarget(l.Core(), target))
 			if locked && target != "REJECT" {
 				if hold, ok := udpHold(l.Core()); ok {
 					lines = append(lines, hold)
@@ -832,7 +839,7 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 			}
 			rest = append(rest, lines...)
 			if devAt >= 0 && heldFor(in.Routes, r.ID) {
-				held = append(held, heldLine{l, target, locked && target != "REJECT"})
+				held = append(held, heldLine{l, target, locked && target != "REJECT", quic})
 			}
 		}
 	}
@@ -847,6 +854,9 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 	match := routes.Group(def)
 	if def.Direct {
 		match = "DIRECT"
+	}
+	if !lockMode && blocksQUIC(in.Routes, def.ID, match) {
+		rest = append(rest, quicLine)
 	}
 	if lockMode {
 		return groups, slices.Concat(mine, ownRules(dev), stunLines(in, o), rest, []string{"MATCH," + other}), nil
@@ -1025,6 +1035,49 @@ func udpHold(rule string) (string, bool) {
 		return "", false
 	}
 	return "AND,((NETWORK,UDP),(" + sub + ")),REJECT", true
+}
+
+// quicPort is the port QUIC goes to as browsers and most apps send it:
+// HTTP/3's. QUIC on another port is not told from other UDP.
+const quicPort = "443"
+
+// quicBlock is the line that goes right before a rule of a group that
+// refuses its QUIC (Route.BlocksQUIC): the rule's UDP 443 is refused
+// before the rule takes it, and the site falls back to TCP, which the rule
+// sends by the group's node. The exit lock's hold (udpHold) still goes
+// after the rule: this one is the group's QUIC, that one the UDP its node
+// can't carry. False for a rule it can't be written for: one of TCP alone
+// has no QUIC, and a value logicSafe can't write is left unwrapped. Every
+// kind a group holds (domains, keywords, GeoSite, addresses, GeoIP, apps,
+// ports, rule sets) can be: TestQUICBlockAccepted has the core take them.
+func quicBlock(rule string) (string, bool) {
+	if network, ports, ok := routes.PortRule(rule); ok && network != "" {
+		if network == "tcp" {
+			return "", false
+		}
+		rule = "DST-PORT," + ports
+	}
+	sub, ok := logicSafe(rule)
+	if !ok {
+		return "", false
+	}
+	return "AND,((NETWORK,UDP),(DST-PORT," + quicPort + "),(" + sub + ")),REJECT", true
+}
+
+// quicLine is the line that refuses the default route's QUIC, before
+// MATCH, which has no rule of its own to wrap.
+const quicLine = "AND,((NETWORK,UDP),(DST-PORT," + quicPort + ")),REJECT"
+
+// blocksQUIC says whether route id's QUIC is refused where its rules send
+// it to target: by its group alone. A rule sent elsewhere (REJECT, DIRECT,
+// where a mode or a lock send everything) is the group's no longer.
+func blocksQUIC(all []routes.Route, id, target string) bool {
+	for _, r := range all {
+		if r.ID == id {
+			return r.BlocksQUIC() && target == routes.Group(r)
+		}
+	}
+	return false
 }
 
 // logicSafe is rule as it can stand inside a logic rule, which the core

@@ -1581,6 +1581,62 @@ func (u *UI) setPolicyType(rid, key string) {
 	}
 }
 
+// quicSay is what 拦下 QUIC does, in a line.
+func quicSay() string {
+	return i18n.T("这个路由组的 QUIC（UDP 443）改用 TCP 走节点；部分语音、实时功能可能受影响", "This group's QUIC (UDP 443) falls back to TCP through the node; some voice and real-time features may be affected")
+}
+
+// quicApplies says whether 拦下 QUIC means anything for group rid as the
+// settings shown have it (routes.Route.BlocksQUIC): while it goes by a
+// node, its own or the default route's. Going direct, or following a
+// default route that goes direct, it is hidden and kept. 直连 and 拦截
+// have no strategy tab to show it in, and an imported config's groups
+// another one (groupPolicyTabOn).
+func (u *UI) quicApplies(rid string) bool {
+	if !routes.ChoosesExit(rid) || u.policy(rid).Direct {
+		return false
+	}
+	return !u.following(rid) || !u.policy(routes.Default).Direct
+}
+
+// quicOpt is 拦下 QUIC of group rid: a switch, with what it does beside
+// it. On a phone the whole row is the switch, as its settings' rows are.
+func (u *UI) quicOpt(p *pal, rid string) {
+	on := func() bool { return u.policy(rid).BlockQUIC }
+	title := i18n.T("拦下 QUIC", "Block QUIC")
+	if ui.Untrack(onPhone) {
+		pos := ui.AnimateTo(func() float32 {
+			if on() {
+				return 1
+			}
+			return 0
+		}, motionShort)
+		b := ui.ButtonBase().Key("quic").Style(style.Direction(style.Horizontal), style.Width(style.Fill), style.Gap(space3), style.Align(style.Center)).
+			Role(ui.RoleSwitch).Label(title).Checked(on)
+		b.OnClick(func() { u.setBlockQUIC(rid, !ui.Untrack(on)) }).Children(func() {
+			ui.Column().Style(style.Gap(2), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+				ui.Text(title).Style(style.FontSize(phoneTextBody), style.FontWeight(500), style.TextColor(p.ink), style.NoWrap(true))
+				ui.Text(quicSay()).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute))
+			})
+			phoneSwitchMark(p, pos.Get, false)
+		})
+		return
+	}
+	ui.Row().Key("quic").Style(style.Gap(space3), style.Align(style.Center)).Children(func() {
+		appSwitch(p, on, func(v bool) { u.setBlockQUIC(rid, v) }).Key("quic-switch").Label(title).Style(style.NoShrink(true))
+		ui.Column().Style(style.Gap(1), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+			ui.Text(title).Style(style.FontSize(textBody), style.FontWeight(500), style.TextColor(p.ink), style.NoWrap(true))
+			ui.Text(quicSay()).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.MaxLines(2), style.Ellipsis("…"))
+		})
+	})
+}
+
+// setBlockQUIC turns 拦下 QUIC of group rid on or off, and closes its
+// connections, so that QUIC already open falls back to TCP at once.
+func (u *UI) setBlockQUIC(rid string, on bool) {
+	u.changeRouting(func(s *settings.Settings) { s.Routing.SetBlockQUIC(rid, on) }, func() { u.app.closeRoute(rid) })
+}
+
 // detailNote is a line of the detail on a quiet fill.
 func detailNote(p *pal, text string) ui.Element {
 	if flat(p) { // told by its color
@@ -1640,6 +1696,7 @@ func (u *UI) groupPolicyTabOn(p *pal, r RouteView, w float32, seePage string) {
 				}
 				ui.Text(text).Style(style.FontSize(textMeta), style.TextColor(p.ink2), style.Padding(9, 12), style.Radius(p.r(radiusBox)), style.Background(p.hair2))
 			})
+			ui.Show(func() bool { return u.quicApplies(rid) }, func() { u.quicOpt(p, rid) })
 		})
 	}
 	ui.Show(direct, func() {
