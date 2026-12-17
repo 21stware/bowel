@@ -225,7 +225,14 @@ func BuildConfig(in Input) ([]byte, error) {
 	// IPv6 leaks): it is set up once, before the app knows of a network
 	// changed while it sleeps, and the core reads what it is handed.
 	systemTunIPv6 := TunFD > 0 && ipv6Leaks
-	coreIPv6 := ipv6 || ipv6Leaks && in.Tun && (systemTunIPv6 || in.locks())
+	// Strict-route on Windows refuses every IPv6 connection of the machine,
+	// ::1 included, while the TUN has no IPv6 address (strictBlocksIPv6): so
+	// with Auto it has one, also where the network has no IPv6 (#622). Off
+	// keeps to IPv4 on purpose, the core's own connections included, which
+	// don't keep to the dns section's ipv6: under strict-route that costs
+	// ::1, until sing-tun lets loopback through itself.
+	strictIPv6 := strictBlocksIPv6 && in.Tun && o.StrictRoute && o.IPv6 != IPv6Off
+	coreIPv6 := ipv6 || ipv6Leaks && in.Tun && (systemTunIPv6 || in.locks()) || strictIPv6
 	dev := in.Dev
 	// The core ignores rules outside rule mode, and with them the way to
 	// this machine's own networks; see rulesFor.
@@ -510,8 +517,17 @@ func BuildConfig(in Input) ([]byte, error) {
 			}
 			tun["dns-hijack"] = []string{"any:53"}
 		}
-		if len(dev.TunExclude) > 0 {
-			tun["route-exclude-address"] = dev.TunExclude
+		exclude := dev.TunExclude
+		if strictIPv6 && !ipv6 && !in.locks() {
+			// The network has no IPv6, and the TUN has its address for
+			// strict-route alone: were it to take the internet's IPv6 too,
+			// an app that holds such an address would wait for a timeout
+			// where it now has no route and goes on to IPv4 (#484). Under a
+			// lock the TUN keeps it, or it would go around the lock.
+			exclude = append(slices.Clone(exclude), "2000::/3")
+		}
+		if len(exclude) > 0 {
+			tun["route-exclude-address"] = exclude
 		}
 		if in.Gateway && gatewayFakeIPOnly {
 			tun["route-address"] = []string{fakeIPPrefix(o.FakeIPRange)}
@@ -954,6 +970,13 @@ func ownRules(dev devnet.Overlay) []string {
 // Android's VPN refuses a family it was given no address or route of
 // (VpnService.Builder.allowFamily), and bowel's gives it IPv4 alone.
 var ipv6Leaks = runtime.GOOS != "android"
+
+// strictBlocksIPv6 says whether strict-route refuses all IPv6 while the TUN
+// has no IPv6 address. On Windows sing-tun does it with a firewall rule that
+// makes no exception for loopback: TCP to ::1 fails with 10013, and with it
+// programs that only talk to themselves there, as VMware Horizon does. With
+// an address there is no such rule.
+var strictBlocksIPv6 = runtime.GOOS == "windows"
 
 // gatewayFakeIPOnly says whether TUN takes only the fake IPs while the
 // gateway is on. On Windows the LAN's adapter must forward for the
