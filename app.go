@@ -3307,9 +3307,11 @@ func (a *App) snapshot() Snapshot {
 	for _, p := range a.providers.List() {
 		composite[p.ID] = p.Chain != nil
 	}
-	view := func(name string) NodeView {
+	// provider is told, not read from the name: the nodes of a config's own
+	// proxy-providers are its source's, and carry no marker that says so.
+	view := func(name, provider string) NodeView {
 		p := px[name]
-		v := NodeView{Name: name, Display: a.label(provNodes, name), Provider: providerOf(name), Type: p.Type, UDP: p.UDP, History: []int{}}
+		v := NodeView{Name: name, Display: a.label(provNodes, name), Provider: provider, FromConfig: providerOf(name) == "", Type: p.Type, UDP: p.UDP, History: []int{}}
 		v.Routes = make(map[string]NodeTest, len(mains))
 		var check nameCheck
 		checked, known := false, false
@@ -3357,7 +3359,7 @@ func (a *App) snapshot() Snapshot {
 			continue
 		}
 		for _, n := range provNodes[p.ID] {
-			snap.Nodes = append(snap.Nodes, view(n))
+			snap.Nodes = append(snap.Nodes, view(n, p.ID))
 		}
 	}
 
@@ -3431,7 +3433,7 @@ func (a *App) snapshot() Snapshot {
 	// Exit and the user's place.
 	if def := a.route(routes.Default); !def.Direct || def.Policy.Direct && s.Mode == "global" {
 		if n := a.listedNode(nodeNow(px, def, cs), provNodes); n != "" && n != "DIRECT" {
-			snap.Exit = &Exit{Node: n, Where: view(n).Where}
+			snap.Exit = &Exit{Node: n, Where: view(n, providerOf(n)).Where}
 		}
 	}
 	if you != nil {
