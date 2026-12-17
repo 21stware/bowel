@@ -26,6 +26,17 @@ Bowel; macOS, Windows, Linux ve Android için <a href="https://github.com/MetaCu
 </p>
 
 <p align="center">
+  <a href="https://willingforce.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/willingforce/banner-dark.png">
+      <img src="assets/willingforce/banner.png" width="440" alt="Operated by Willingforce LLC">
+    </picture>
+  </a>
+  <br>
+  <sub>Willingforce LLC tarafından işletilmektedir (<a href="https://willingforce.com">https://willingforce.com</a>)</sub>
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/shots/home-en-dark.webp">
     <img src="site/shots/home-en.webp" width="880" alt="Bowel ana penceresi">

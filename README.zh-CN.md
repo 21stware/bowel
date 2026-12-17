@@ -23,6 +23,17 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
 </p>
 
 <p align="center">
+  <a href="https://willingforce.com">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/willingforce/banner-dark.png">
+      <img src="assets/willingforce/banner.png" width="440" alt="Operated by Willingforce LLC">
+    </picture>
+  </a>
+  <br>
+  <sub>由 Willingforce LLC 运营 (<a href="https://willingforce.com">https://willingforce.com</a>)</sub>
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="site/shots/home-zh-dark.webp">
     <img src="site/shots/home-zh.webp" width="880" alt="Bowel 主窗口">
