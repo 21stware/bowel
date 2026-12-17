@@ -302,6 +302,12 @@ func (a *App) devReport(s settings.Settings, ownTun bool) DevNet {
 	if env.Tailscale.ExitNode != "" && s.Tun {
 		r.Warnings = append(r.Warnings, fmt.Sprintf(i18n.T("Tailscale 正在用出口节点 %s，它和 TUN 都要接管默认路由，请关掉其中一个", "Tailscale is using the exit node %s. It and TUN both take the default route, so turn one of them off"), env.Tailscale.ExitNode))
 	}
+	if env.Tailscale.Iface != "" && s.Tun && env.Tailscale.AcceptDNS {
+		r.Warnings = append(r.Warnings, i18n.T(
+			"Tailscale 已开启接管系统 DNS（Use Tailscale DNS），会导致 TUN 下按域名的分流规则失效。请在 Tailscale 中关闭「Use Tailscale DNS」（或运行 tailscale set --accept-dns=false）；关闭后 Bowel 会继续自动接管 MagicDNS 和 Split DNS 分流",
+			"Tailscale is taking over system DNS (Use Tailscale DNS), which breaks domain-based routing under TUN. Turn off \"Use Tailscale DNS\" in Tailscale (or run tailscale set --accept-dns=false); Bowel will continue handling MagicDNS and Split DNS automatically",
+		))
+	}
 	foreign := slices.Clone(env.DefaultTunnels)
 	if ownTun {
 		foreign = slices.DeleteFunc(foreign, func(n string) bool { return n == s.TunDevice })

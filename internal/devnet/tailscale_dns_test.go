@@ -45,8 +45,11 @@ Split DNS Routes:
 func TestApplyDNSStatus(t *testing.T) {
 	var ts Tailscale
 	applyDNSStatus(&ts, dnsStatusDisabledSample)
-	if ts.Suffix != "tail.corp.example.com" {
-		t.Fatalf("Suffix=%q, want tail.corp.example.com", ts.Suffix)
+	if !ts.DNSKnown || ts.AcceptDNS {
+		t.Fatalf("DNSKnown=%v AcceptDNS=%v, want true false", ts.DNSKnown, ts.AcceptDNS)
+	}
+	if !ts.MagicDNS || ts.Suffix != "tail.corp.example.com" {
+		t.Fatalf("MagicDNS=%v Suffix=%q, want true tail.corp.example.com", ts.MagicDNS, ts.Suffix)
 	}
 	want := []SplitDNS{
 		{Domain: "corp.example.com", Servers: []string{"10.1.1.1", "10.1.1.2"}},
@@ -63,8 +66,8 @@ func TestApplyDNSStatus(t *testing.T) {
 
 	var ts2 Tailscale
 	applyDNSStatus(&ts2, dnsStatusEmptySample)
-	if len(ts2.SplitDNS) != 0 {
-		t.Fatalf("empty sample produced SplitDNS: %+v", ts2.SplitDNS)
+	if !ts2.DNSKnown || !ts2.AcceptDNS || ts2.MagicDNS || len(ts2.SplitDNS) != 0 {
+		t.Fatalf("enabled/empty sample: %+v", ts2)
 	}
 }
 

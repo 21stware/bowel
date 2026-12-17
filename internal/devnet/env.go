@@ -51,6 +51,11 @@ type Tailscale struct {
 	Tailnet   string `json:"tailnet,omitempty"`
 	Suffix    string `json:"suffix,omitempty"` // MagicDNS's, Headscale's own domain too
 	MagicDNS  bool   `json:"magicDns,omitempty"`
+	// AcceptDNS is whether the local Tailscale client has "Use Tailscale DNS"
+	// (--accept-dns) enabled, which takes over macOS system DNS.
+	AcceptDNS bool `json:"acceptDns,omitempty"`
+	// DNSKnown is whether `tailscale dns status` reported the local DNS state.
+	DNSKnown bool `json:"dnsKnown,omitempty"`
 	// SplitDNS are the Split DNS routes configured by the control server
 	// (from `tailscale dns status`), available even with --accept-dns=false.
 	SplitDNS []SplitDNS     `json:"splitDns,omitempty"`
@@ -97,6 +102,7 @@ type Detector struct {
 	mu     sync.Mutex
 	ts     Tailscale
 	tunnel string
+	dnsSig string
 	at     time.Time
 }
 
@@ -112,23 +118,38 @@ func (d *Detector) Detect(ctx context.Context, timed bool) Env {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	tunnel, _ := cgnatTunnel()
+	routes, resolvers, defaultDNS := osDetect(ctx)
+	sig := dnsSignature(defaultDNS, resolvers)
 	bin := tailscaleBin()
 	if tunnel == "" && opensApp(bin) {
 		// No tailnet address and the CLI is the Mac app: asking would
 		// bring up its menu bar icon for little. Any other CLI is still
 		// asked, so a logged-out Tailscale, or a tailnet off 100.64/10,
 		// is still told apart.
-		d.ts, d.tunnel, d.at = Tailscale{Installed: bin != ""}, "", time.Now()
-	} else if askTailscale(d.at.IsZero() || tunnel != d.tunnel, time.Since(d.at), timed && !opensApp(bin)) {
-		d.ts, d.tunnel, d.at = detectTailscale(ctx, bin), tunnel, time.Now()
+		d.ts, d.tunnel, d.dnsSig, d.at = Tailscale{Installed: bin != ""}, "", sig, time.Now()
+	} else if askTailscale(d.at.IsZero() || tunnel != d.tunnel || (tunnel != "" && sig != d.dnsSig), time.Since(d.at), timed && !opensApp(bin)) {
+		d.ts, d.tunnel, d.dnsSig, d.at = detectTailscale(ctx, bin), tunnel, sig, time.Now()
 	}
-	routes, resolvers, defaultDNS := osDetect(ctx)
 	e := Env{Tailscale: d.ts, Resolvers: resolvers, DefaultDNS: defaultDNS}
 	if e.Tailscale.Iface == "" {
 		e.Tailscale = tailscaleByInterface(e.Tailscale, tunnel, resolvers)
 	}
 	e.applyRoutes(routes)
 	return e
+}
+
+func dnsSignature(defaultDNS []string, resolvers []Resolver) string {
+	var b strings.Builder
+	b.WriteString(strings.Join(defaultDNS, ","))
+	for _, r := range resolvers {
+		b.WriteByte('|')
+		b.WriteString(r.Domain)
+		b.WriteByte('=')
+		b.WriteString(strings.Join(r.Servers, ","))
+		b.WriteByte('@')
+		b.WriteString(r.Iface)
+	}
+	return b.String()
 }
 
 // askTailscale says whether to run its CLI: when the tailnet address came,
@@ -231,14 +252,28 @@ func applyDNSStatus(ts *Tailscale, text string) {
 			}
 		}
 		switch {
+		case strings.HasPrefix(line, "Tailscale DNS:"):
+			rest := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(line, "Tailscale DNS:")))
+			switch {
+			case strings.HasPrefix(rest, "enabled"):
+				ts.AcceptDNS, ts.DNSKnown = true, true
+			case strings.HasPrefix(rest, "disabled"):
+				ts.AcceptDNS, ts.DNSKnown = false, true
+			}
 		case strings.HasPrefix(line, "MagicDNS:"):
 			rest := strings.TrimSpace(strings.TrimPrefix(line, "MagicDNS:"))
-			if strings.HasPrefix(strings.ToLower(rest), "enabled") && ts.Suffix == "" {
-				if _, after, ok := strings.Cut(rest, "suffix ="); ok {
-					if suf, _, ok := strings.Cut(after, ")"); ok {
-						ts.Suffix = cleanDomain(suf)
+			lower := strings.ToLower(rest)
+			if strings.HasPrefix(lower, "enabled") {
+				ts.MagicDNS = true
+				if ts.Suffix == "" {
+					if _, after, ok := strings.Cut(rest, "suffix ="); ok {
+						if suf, _, ok := strings.Cut(after, ")"); ok {
+							ts.Suffix = cleanDomain(suf)
+						}
 					}
 				}
+			} else if strings.HasPrefix(lower, "disabled") {
+				ts.MagicDNS = false
 			}
 		case line == "Split DNS Routes:":
 			inSplit = true

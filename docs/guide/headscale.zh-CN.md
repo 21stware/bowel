@@ -26,6 +26,8 @@ Bowel 每 20 秒读一次客户端的状态，读到下面这些就直接连接�
 - 短主机名，例如 `ssh mybox`
 - 子网路由，以及管理员配的 Split DNS 域名（同时从 `tailscale dns status` 读取，关闭 Tailscale 的 `--accept-dns` 后也生效）
 
+开启 TUN 时如果 Tailscale 开着「Use Tailscale DNS」（`--accept-dns=true`），「设置 › 开发者网络」会展示探测到的 **Tailscale MagicDNS** 与 **Tailscale Split DNS** 状态，并提示关闭「Use Tailscale DNS」（`tailscale set --accept-dns=false`），以免 TUN 下按域名分流失效；关闭后 Bowel 会继续自动处理 MagicDNS 和 Split DNS。
+
 出口节点（exit node）会接管全部流量，见下面的[接管全部流量的 VPN](#接管全部流量的-vpn)。具体怎么做的见 [developer networks](../dev-network.md)（英文）。
 
 ### WireGuard、ZeroTier、EasyTier 和公司 VPN
