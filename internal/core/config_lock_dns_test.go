@@ -390,6 +390,35 @@ func TestLockedDNSAccepted(t *testing.T) {
 	}
 }
 
+// A fallback server on IPv6 is asked through a locked group bracketed: the
+// core reads "2001:4860:4860::8888#AI 服务" as a host and port and refuses
+// the whole config ("too many colons in address").
+func TestLockedDNSIPv6Fallback(t *testing.T) {
+	users := []routes.UserRule{{Kind: routes.KindSuffix, Value: "held.bowel-test.dev", Route: "ai"}}
+	in := devInput("rule", devnet.Overlay{})
+	in.Routes, in.UserRules = lockedWith(users), users
+	in.Options.Fallback = []string{"2001:4860:4860::8888", "[2606:4700:4700::1111]:53", "fe80::1%en0", "9.9.9.9"}
+	_, _, policy := lockDNSConfig(t, in)
+	want := []string{"[2001:4860:4860::8888]#AI 服务", "[2606:4700:4700::1111]:53#AI 服务", "[fe80::1%25en0]#AI 服务", "9.9.9.9#AI 服务"}
+	if got := policy["+.held.bowel-test.dev"]; !slices.Equal(got, want) {
+		t.Errorf("asks %v, not %v", got, want)
+	}
+
+	bin, geo := bundledMihomo(t)
+	dir := coreDir(t, geo)
+	b, err := BuildConfig(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(path, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(bin, "-t", "-d", dir, "-f", path).CombinedOutput(); err != nil {
+		t.Errorf("%v\n%s\n%s", err, out, b)
+	}
+}
+
 // Through the real core: a locked group's name is asked of the DNS server
 // by the group's node; another group's name of the same server directly.
 func TestLockedDNSRuns(t *testing.T) {

@@ -102,8 +102,8 @@ func TestCoreServer(t *testing.T) {
 		"[fe80::1%utun5]:5353": "[fe80::1%25utun5]:5353",
 		"dns.corp.example":     "dns.corp.example",
 	} {
-		if got := coreServer(in); got != want {
-			t.Errorf("coreServer(%q) = %q, want %q", in, got, want)
+		if got := CoreServer(in); got != want {
+			t.Errorf("CoreServer(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
