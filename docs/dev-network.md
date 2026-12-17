@@ -57,7 +57,7 @@
 | MagicDNS 全名 | 状态里的 suffix | fake-ip 过滤，DNS 分流到 `100.100.100.100#Tailscale-net`，规则走 `Tailscale-net` |
 | 短主机名（`ssh mybox`、`http://mybox/`） | 状态里的 peers | 写入 hosts（有 IPv4 就只写 IPv4），加 `DOMAIN` 规则和绕过项 |
 | Headscale 或自定义域名 | 状态里的 suffix | 同 MagicDNS，不写死 `ts.net` |
-| Split DNS（管理员配的内网域名） | `scutil --dns` | 对应域名分流，出站绑 Tailscale |
+| Split DNS（管理员配的内网域名） | `tailscale dns status`、`scutil --dns` | 对应域名分流，出站绑 Tailscale；`tailscale dns status` 读到的问它自己的上游，落在 Tailscale 网段或子网路由内的上游绑 `#Tailscale-net` |
 | 子网路由（subnet router） | 路由表上 Tailscale 网卡的非主机路由 | `IP-CIDR` 走 `Tailscale-net`。只认路由表，没开 accept-routes 时不会误判 |
 | 出口节点（exit node） | 状态 | 和 TUN 抢默认路由，不做兼容，在设置页明确警告 |
 | `100.64/10` 的系统路由被别的工具占走 | 路由表上非 scoped 的路由不在 Tailscale 网卡 | 名字和 IPv4 段不进绕过列表，也不排除出 TUN，全部交给 `Tailscale-net` |

@@ -2,6 +2,7 @@ package devnet
 
 import (
 	"encoding/json"
+	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -289,6 +290,7 @@ func (b *builder) tailscale(env Env) {
 			b.o.Policy = append(b.o.Policy, Policy{"+." + cleanDomain(d), magicResolver + "#" + TailscaleOutbound})
 		}
 	}
+	b.tailscaleSplitDNS(ts)
 	for _, c := range meshCIDRs {
 		b.cidr(netip.MustParsePrefix(c), TailscaleOutbound, true)
 	}
@@ -308,6 +310,57 @@ func (b *builder) tailscale(env Env) {
 		}
 		b.short(p.Name, TailscaleOutbound)
 	}
+}
+
+// tailscaleSplitDNS adds the Split DNS domains the control server set
+// (`tailscale dns status`), which the system's resolvers lack when
+// Tailscale runs with --accept-dns=false. They go as the system's own
+// Tailscale resolvers do (resolvers), by Tailscale-net, but are asked of
+// their own servers, since 100.100.100.100 no longer forwards them; a
+// server reached over the tailnet is asked through Tailscale-net. Coming
+// first, they win over the same domains in the system's resolvers.
+func (b *builder) tailscaleSplitDNS(ts Tailscale) {
+	for _, sd := range ts.SplitDNS {
+		if len(sd.Servers) == 0 || !b.domain(sd.Domain, TailscaleOutbound) {
+			continue
+		}
+		d := cleanDomain(sd.Domain)
+		for _, s := range sd.Servers {
+			server := s
+			if tailscaleReaches(ts, s) {
+				server += "#" + TailscaleOutbound
+			}
+			b.o.Policy = append(b.o.Policy, Policy{"+." + d, server})
+		}
+	}
+}
+
+// tailscaleReaches says whether DNS server s is reached over Tailscale's
+// interface: in the tailnet's own ranges or behind its subnet routes.
+func tailscaleReaches(ts Tailscale, server string) bool {
+	if strings.Contains(server, "://") {
+		return false
+	}
+	host := server
+	if h, _, err := net.SplitHostPort(server); err == nil {
+		host = h
+	}
+	ip, err := netip.ParseAddr(strings.Trim(host, "[]"))
+	if err != nil {
+		return false
+	}
+	ip = ip.Unmap()
+	for _, c := range meshCIDRs {
+		if netip.MustParsePrefix(c).Contains(ip) {
+			return true
+		}
+	}
+	for _, p := range ts.Subnets {
+		if p.Contains(ip) {
+			return true
+		}
+	}
+	return false
 }
 
 // TsnetOverlay sends the tailnet's addresses and names (ts.net's, and

@@ -24,7 +24,7 @@ Bowel reads the client's state every 20 seconds and sends these direct, in rule,
 - addresses in `100.64.0.0/10` and `fd7a:115c:a1e0::/48`
 - MagicDNS names: the suffix comes from the client's state, so Headscale's `base_domain` is treated as `ts.net` is, with nothing to fill in
 - short host names, as in `ssh mybox`
-- subnet routes, and the Split DNS domains an admin set
+- subnet routes, and the Split DNS domains an admin set (also read from `tailscale dns status`, so they keep working with `--accept-dns=false`)
 
 An exit node takes all traffic: see [VPNs that take all traffic](#vpns-that-take-all-traffic) below. How all this is done is in [developer networks](../dev-network.md).
 

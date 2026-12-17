@@ -24,7 +24,7 @@ Bowel 每 20 秒读一次客户端的状态，读到下面这些就直接连接�
 - `100.64.0.0/10` 和 `fd7a:115c:a1e0::/48` 的地址
 - MagicDNS 的名字：域名后缀从客户端的状态里读，Headscale 的 `base_domain` 和 `ts.net` 一样处理，不用手填
 - 短主机名，例如 `ssh mybox`
-- 子网路由，以及管理员配的 Split DNS 域名
+- 子网路由，以及管理员配的 Split DNS 域名（同时从 `tailscale dns status` 读取，关闭 Tailscale 的 `--accept-dns` 后也生效）
 
 出口节点（exit node）会接管全部流量，见下面的[接管全部流量的 VPN](#接管全部流量的-vpn)。具体怎么做的见 [developer networks](../dev-network.md)（英文）。
 
