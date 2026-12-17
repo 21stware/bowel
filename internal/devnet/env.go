@@ -50,14 +50,24 @@ type Tailscale struct {
 	Iface     string         `json:"iface,omitempty"`
 	Tailnet   string         `json:"tailnet,omitempty"`
 	Suffix    string         `json:"suffix,omitempty"` // MagicDNS's, Headscale's own domain too
-	MagicDNS  bool           `json:"magicDns,omitempty"`
-	Self      []netip.Addr   `json:"self,omitempty"`
-	Peers     []Peer         `json:"peers,omitempty"`
-	ExitNode  string         `json:"exitNode,omitempty"` // the peer traffic leaves by
-	Subnets   []netip.Prefix `json:"subnets,omitempty"`  // routes of other networks through it
+	MagicDNS bool `json:"magicDns,omitempty"`
+	// SplitDNS are the Split DNS routes configured by the control server
+	// (from `tailscale dns status`), available even with --accept-dns=false.
+	SplitDNS []SplitDNS     `json:"splitDns,omitempty"`
+	Self     []netip.Addr   `json:"self,omitempty"`
+	Peers    []Peer         `json:"peers,omitempty"`
+	ExitNode string         `json:"exitNode,omitempty"` // the peer traffic leaves by
+	Subnets  []netip.Prefix `json:"subnets,omitempty"`  // routes of other networks through it
 	// Shadowed: the system sends the tailnet's addresses somewhere else,
 	// as a proxy that excludes CGNAT by the physical gateway makes it do.
 	Shadowed bool `json:"shadowed,omitempty"`
+}
+
+// SplitDNS is a domain whose lookups Tailscale's control server routes to
+// dedicated nameservers.
+type SplitDNS struct {
+	Domain  string   `json:"domain"`
+	Servers []string `json:"servers"`
 }
 
 // Peer is another machine on the tailnet.
@@ -177,10 +187,73 @@ func detectTailscale(ctx context.Context, path string) Tailscale {
 		ts.Installed = true
 		if ts.State == "Running" {
 			ts.Iface = ifaceOf(ts.Self)
+			c2, cancel2 := context.WithTimeout(ctx, 3*time.Second)
+			dnsOut, _ := nowindow.CommandContext(c2, path, "dns", "status").Output()
+			cancel2()
+			if len(dnsOut) > 0 {
+				applyDNSStatus(&ts, string(dnsOut))
+			}
 		}
 		return ts
 	}
 	return Tailscale{}
+}
+
+// applyDNSStatus reads `tailscale dns status` into ts, picking up Split DNS
+// routes even when the local client has --accept-dns=false and does not write
+// them into the OS resolver configuration.
+func applyDNSStatus(ts *Tailscale, text string) {
+	inSplit := false
+	byDomain := map[string][]string{}
+	sc := bufio.NewScanner(strings.NewReader(text))
+	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if inSplit {
+			if line == "" || strings.HasPrefix(line, "===") || (!strings.HasPrefix(line, "-") && strings.HasSuffix(line, ":")) {
+				inSplit = false
+			} else if strings.HasPrefix(line, "-") {
+				entry := strings.TrimSpace(strings.TrimPrefix(line, "-"))
+				if dom, rhs, ok := strings.Cut(entry, "->"); ok {
+					if d := cleanDomain(dom); d != "" {
+						for _, s := range strings.FieldsFunc(rhs, func(r rune) bool { return r == ',' || r == ' ' || r == '\t' }) {
+							s = strings.TrimSpace(s)
+							if s == "" || proxyDNS(s) || slices.Contains(byDomain[d], s) {
+								continue
+							}
+							byDomain[d] = append(byDomain[d], s)
+						}
+					}
+				}
+				continue
+			} else {
+				continue
+			}
+		}
+		switch {
+		case strings.HasPrefix(line, "MagicDNS:"):
+			rest := strings.TrimSpace(strings.TrimPrefix(line, "MagicDNS:"))
+			if strings.HasPrefix(strings.ToLower(rest), "enabled") && ts.Suffix == "" {
+				if _, after, ok := strings.Cut(rest, "suffix ="); ok {
+					if suf, _, ok := strings.Cut(after, ")"); ok {
+						ts.Suffix = cleanDomain(suf)
+					}
+				}
+			}
+		case line == "Split DNS Routes:":
+			inSplit = true
+		}
+	}
+	if len(byDomain) > 0 {
+		routes := make([]SplitDNS, 0, len(byDomain))
+		for d, ss := range byDomain {
+			if len(ss) > 0 {
+				routes = append(routes, SplitDNS{Domain: d, Servers: ss})
+			}
+		}
+		slices.SortFunc(routes, func(a, b SplitDNS) int { return strings.Compare(a.Domain, b.Domain) })
+		ts.SplitDNS = routes
+	}
 }
 
 // parseStatus reads `tailscale status --json`.
