@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"maps"
 	"net"
 	"net/netip"
 	"os/exec"
@@ -208,16 +209,64 @@ func detectTailscale(ctx context.Context, path string) Tailscale {
 		ts.Installed = true
 		if ts.State == "Running" {
 			ts.Iface = ifaceOf(ts.Self)
+			// --json came with Tailscale 1.96: an older CLI refuses it,
+			// and its text is read instead.
 			c2, cancel2 := context.WithTimeout(ctx, 3*time.Second)
-			dnsOut, _ := nowindow.CommandContext(c2, path, "dns", "status").Output()
+			dnsOut, _ := nowindow.CommandContext(c2, path, "dns", "status", "--json").Output()
 			cancel2()
-			if len(dnsOut) > 0 {
-				applyDNSStatus(&ts, string(dnsOut))
+			if !applyDNSStatusJSON(&ts, dnsOut) {
+				c3, cancel3 := context.WithTimeout(ctx, 3*time.Second)
+				text, _ := nowindow.CommandContext(c3, path, "dns", "status").Output()
+				cancel3()
+				if len(text) > 0 {
+					applyDNSStatus(&ts, string(text))
+				}
 			}
 		}
 		return ts
 	}
 	return Tailscale{}
+}
+
+// applyDNSStatusJSON reads `tailscale dns status --json` into ts, as
+// applyDNSStatus does its text, and says whether it was JSON at all.
+func applyDNSStatusJSON(ts *Tailscale, data []byte) bool {
+	var st struct {
+		TailscaleDNS   bool
+		CurrentTailnet *struct {
+			MagicDNSEnabled bool
+			MagicDNSSuffix  string
+		}
+		SplitDNSRoutes map[string][]struct {
+			Addr string
+		}
+	}
+	if json.Unmarshal(data, &st) != nil {
+		return false
+	}
+	ts.AcceptDNS, ts.DNSKnown = st.TailscaleDNS, true
+	if t := st.CurrentTailnet; t != nil {
+		ts.MagicDNS = t.MagicDNSEnabled
+		if t.MagicDNSEnabled && ts.Suffix == "" {
+			ts.Suffix = cleanDomain(t.MagicDNSSuffix)
+		}
+	}
+	byDomain := map[string][]string{}
+	for _, dom := range slices.Sorted(maps.Keys(st.SplitDNSRoutes)) {
+		d := cleanDomain(dom)
+		if d == "" {
+			continue
+		}
+		for _, r := range st.SplitDNSRoutes[dom] {
+			s := strings.TrimSpace(r.Addr)
+			if s == "" || proxyDNS(s) || slices.Contains(byDomain[d], s) {
+				continue
+			}
+			byDomain[d] = append(byDomain[d], s)
+		}
+	}
+	setSplitDNS(ts, byDomain)
+	return true
 }
 
 // applyDNSStatus reads `tailscale dns status` into ts, picking up Split DNS
@@ -279,6 +328,11 @@ func applyDNSStatus(ts *Tailscale, text string) {
 			inSplit = true
 		}
 	}
+	setSplitDNS(ts, byDomain)
+}
+
+// setSplitDNS puts the Split DNS routes by domain into ts, in order.
+func setSplitDNS(ts *Tailscale, byDomain map[string][]string) {
 	if len(byDomain) > 0 {
 		routes := make([]SplitDNS, 0, len(byDomain))
 		for d, ss := range byDomain {
