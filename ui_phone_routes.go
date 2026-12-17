@@ -110,6 +110,7 @@ func (u *UI) routesPhoneList(p *pal) {
 				})
 				u.routesPhoneRow(p, other, func() bool { return false })
 			})
+			ui.Show(func() bool { return !sortingNow() }, func() { u.restoreGroupsPhone(p) })
 			inner := func() []GroupView {
 				if sortingNow() {
 					return nil

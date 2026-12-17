@@ -430,33 +430,23 @@ func (u *UI) routeCard(p *pal, rid string, sel func() string) {
 
 // restoreGroups is the button that brings back deleted built-in groups (AI
 // 服务, 流媒体, 开发), in what wrap makes for it; nothing while all are there.
+// Each item says when its group was deleted and what comes back with it.
 func (u *UI) restoreGroups(p *pal, look func(ui.Element), wrap func(btn func())) {
-	ui.DynamicOn(func() string {
-		if u.imported() {
-			return ""
-		}
-		return strings.Join(u.shownSettings().Routing.Restorable(), "\x00")
-	}, func(key string) {
+	ui.DynamicOn(func() string { return restoreKey(u.restoreChoicesNow()) }, func(key string) {
 		if key == "" {
 			return
 		}
+		cs := ui.Untrack(u.restoreChoicesNow)
 		wrap(func() {
 			b := btnChevron(p, i18n.T("恢复内置分组", "Restore built-in"), false).Key("restore-groups")
 			if look != nil {
 				look(b)
 			}
 			b.Menu(func(m *ui.Menu) {
-				for _, gid := range strings.Split(key, "\x00") {
-					name := gid
-					for _, t := range routes.Template() {
-						if t.ID == gid {
-							name = routes.Title(t)
-							break
-						}
-					}
-					m.Item(fmt.Sprintf(i18n.T("恢复「%s」", "Restore “%s”"), name)).OnClick(func() {
-						u.changeRouting(func(s *settings.Settings) { s.Routing.RestoreGroup(s.Rules, gid) }, nil)
-						u.openGroup(gid)
+				for _, c := range cs {
+					m.Item(c.label).Subtitle(c.sub).OnClick(func() {
+						u.restoreGroup(c)
+						u.openGroup(c.id)
 					})
 				}
 			})
