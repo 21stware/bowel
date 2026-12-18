@@ -132,10 +132,12 @@ Open a route group; on a service you can:
 
 A service pack is one service written down by someone else: its sites, its rule sets, the apps whose traffic is all of it, and what exit it needs. ＋ Import service pack (next to ＋ Import rule set) takes a link or a local `.yaml` / `.json` file; GitHub and gist page links work too. A service pack pasted into Import rule set, or dropped on the window, is recognised and offered as a pack.
 
+The same dialog lists the **pack gallery** first: packs reviewed in the [Bowel repository](https://github.com/21stware/bowel/tree/main/packs) and published at `bowel.dev/packs/`. Bowel checks the gallery's signature and the file's hash before showing the confirmation, so a pack from it is exactly what was reviewed. Anyone can add one with a pull request; `packs/README.md` says how.
+
 Nothing is added before you confirm. The panel shows where the pack comes from, the group it goes into (one named in the pack, a new group named after the service, or one you pick), the apps on each platform with what an app means (all of its traffic, wherever it connects), how many sites and rule sets and where the rule sets come from, and which rules now in other services it takes over, such as "chatgpt.com and 4 more are now in OpenAI and will be here after import". The exit it asks for (a region, the exit lock, blocking QUIC) is filled in and can be changed; it applies to the whole group. Settings this version doesn't support yet are listed as ignored. Cancel leaves nothing behind.
 
 - After import it is a service like the built-in ones: turn rules off one by one, move it, turn it off. Its apps are tried first, before rule sets and site rules.
-- It updates daily, or with Update. An update changes only the rules; the exit settings and your changes stay. Apps an update adds don't take effect until you agree on the service.
+- It updates daily, or with Update; a pack from the gallery updates when the gallery has a higher version. An update changes only the rules; the exit settings and your changes stay. Apps an update adds don't take effect until you agree on the service.
 - Delete service pack removes its file, rules and rule sets, and gives rules it took over back to the services they came from.
 - While routing comes from an imported config, packs are installed but paused, like the rest of Bowel's routing.
 - Backups carry service packs.

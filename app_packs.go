@@ -175,6 +175,11 @@ func (a *App) importPack(ctx context.Context, f *pack.Fetched, c packChoice) (st
 	if sv, dup := a.installedPack(f.Raw); dup {
 		return "", fmt.Errorf(i18n.T("已经导入到「%s」了", "Already imported to %s"), a.routeTitle(sv.Group))
 	}
+	if f.Gallery != "" {
+		if sv, _, dup := a.galleryInstalled(f.Gallery); dup {
+			return "", fmt.Errorf(i18n.T("已经导入到「%s」了", "Already imported to %s"), a.routeTitle(sv.Group))
+		}
+	}
 	id := a.packs.FreeID(pack.BaseID(f.Pack, f.Raw), f.Raw)
 	sid := routes.PackServiceID(id)
 	name := f.Pack.Names.In(i18n.Lang())
@@ -258,13 +263,32 @@ func (a *App) updatePack(ctx context.Context, id string) error {
 	done := a.begin("pack:" + id)
 	defer done()
 	defer a.emit()
-	conf, ok := a.settings.Get().Routing.PackOf(id)
-	if !ok {
+	if _, ok := a.settings.Get().Routing.PackOf(id); !ok {
 		return errors.New(i18n.T("没有这个服务包", "No such service pack"))
+	}
+	if _, m, _ := a.packs.Get(id); m.Gallery != "" {
+		idx, err := a.galleryPacks(ctx, true)
+		if err == nil {
+			err = a.upgradeGalleryPack(ctx, idx, id)
+		}
+		if err != nil {
+			a.packs.Failed(id, err)
+		}
+		return err
 	}
 	changed, err := a.packs.Update(ctx, a.http, id)
 	if err != nil {
 		return err
+	}
+	return a.packFileChanged(ctx, id, changed)
+}
+
+// packFileChanged has pack id's rule sets fetched where they changed or
+// are missing, and the routing built again when the file changed.
+func (a *App) packFileChanged(ctx context.Context, id string, changed bool) error {
+	conf, ok := a.settings.Get().Routing.PackOf(id)
+	if !ok {
+		return nil
 	}
 	p, _, _ := a.packs.Get(id)
 	for i, src := range p.Services[0].RuleSets {
@@ -327,8 +351,10 @@ func (a *App) dropGone(ids ...string) {
 	a.emit()
 }
 
-// autoUpdatePacks fetches the packs from links that are due.
+// autoUpdatePacks fetches the packs from links that are due, and the
+// gallery's newer versions of the packs from it.
 func (a *App) autoUpdatePacks() {
+	defer a.autoUpdateGalleryPacks()
 	now := time.Now()
 	for id := range packIDs(a.settings.Get()) {
 		if !a.packs.Stale(id, now) {

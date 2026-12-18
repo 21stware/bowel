@@ -46,6 +46,11 @@ type Meta struct {
 	// was imported, and those of an update once agreed. An app an update
 	// adds is not used until then (§9.8).
 	Agreed Apps `json:"agreed"`
+	// Gallery is the pack's id in the gallery when it came from there, and
+	// Version the version installed: it is then updated from the signed
+	// index (Catalog.Index), not by fetching Source again.
+	Gallery string `json:"gallery,omitempty"`
+	Version string `json:"version,omitempty"`
 }
 
 // Fetched is a pack fetched and read, not yet installed.
@@ -55,6 +60,10 @@ type Fetched struct {
 	Data     []byte
 	Pack     *Pack // nil when Findings has an error
 	Findings Findings
+	// Gallery is the pack's id in the gallery when it was fetched from
+	// there (Catalog.Fetch), checked against the signed index; Version is
+	// then the version fetched.
+	Gallery, Version string
 }
 
 // Local says whether a source is a file on this machine.
@@ -341,7 +350,7 @@ func (s *Store) Install(id string, f *Fetched) error {
 	if f.Pack == nil || f.Pack.Kind() != KindService {
 		return errors.New(i18n.T("这不是服务包", "This isn't a service pack"))
 	}
-	m := Meta{Source: f.Raw, FetchedAt: time.Now(), SHA256: Sum(f.Data), Agreed: f.Pack.Services[0].Apps}
+	m := Meta{Source: f.Raw, FetchedAt: time.Now(), SHA256: Sum(f.Data), Agreed: f.Pack.Services[0].Apps, Gallery: f.Gallery, Version: f.Version}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if err := s.saveLocked(id, f.Data, m); err != nil {
@@ -372,6 +381,9 @@ func (s *Store) Update(ctx context.Context, client *http.Client, id string) (cha
 		_ = s.saveLocked(id, nil, m)
 		return false, err
 	}
+	if m.Gallery != "" {
+		return false, errors.New(i18n.T("来自服务包库的服务包随服务包库更新", "A pack from the gallery is updated from the gallery"))
+	}
 	data, err := read(ctx, client, m.Source)
 	if err != nil {
 		return fail(err)
@@ -383,8 +395,14 @@ func (s *Store) Update(ctx context.Context, client *http.Client, id string) (cha
 	if p.Kind() != KindService {
 		return fail(errors.New(i18n.T("来源现在是分组包，不是服务包", "The source is a group pack now, not a service pack")))
 	}
-	sum := Sum(data)
 	m.FetchedAt, m.Error = time.Now(), ""
+	return s.put(id, data, p, m)
+}
+
+// put saves data, read as p, as pack id's file with m, and says whether
+// the file is another one than before.
+func (s *Store) put(id string, data []byte, p *Pack, m Meta) (changed bool, err error) {
+	sum := Sum(data)
 	changed = sum != m.SHA256
 	m.SHA256 = sum
 	s.mu.Lock()
@@ -396,12 +414,71 @@ func (s *Store) Update(ctx context.Context, client *http.Client, id string) (cha
 	return changed, nil
 }
 
+// Upgrade puts f, a newer version of pack id fetched from the gallery, in
+// its place. As with Update, only the file changes: the apps agreed to
+// stay as they were.
+func (s *Store) Upgrade(id string, f *Fetched) (changed bool, err error) {
+	s.mu.Lock()
+	m, ok := s.meta[id]
+	s.mu.Unlock()
+	if !ok {
+		return false, errors.New(i18n.T("没有这个服务包", "No such service pack"))
+	}
+	if f.Pack == nil || f.Gallery == "" || f.Gallery != m.Gallery {
+		return false, errors.New(i18n.T("不是这个服务包的新版本", "Not a newer version of this service pack"))
+	}
+	if f.Pack.Kind() != KindService {
+		return false, errors.New(i18n.T("服务包库里的这一项现在是分组包，不是服务包", "The gallery's entry is a group pack now, not a service pack"))
+	}
+	m.Source, m.Version, m.FetchedAt, m.Error = f.Raw, f.Version, time.Now(), ""
+	return s.put(id, f.Data, f.Pack, m)
+}
+
+// Failed records err as pack id's last error, as a failed Update does.
+func (s *Store) Failed(id string, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, ok := s.meta[id]
+	if !ok {
+		return
+	}
+	m.Error = err.Error()
+	s.meta[id] = m
+	_ = s.saveLocked(id, nil, m)
+}
+
+// Checked records that pack id was compared with the gallery and is as it
+// should be: the error of an earlier try goes.
+func (s *Store) Checked(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, ok := s.meta[id]
+	if !ok {
+		return
+	}
+	m.Error, m.FetchedAt = "", time.Now()
+	s.meta[id] = m
+	_ = s.saveLocked(id, nil, m)
+}
+
+// FromGallery is the installed pack that is gallery entry gid.
+func (s *Store) FromGallery(gid string) (string, Meta, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, m := range s.meta {
+		if m.Gallery == gid {
+			return id, m, true
+		}
+	}
+	return "", Meta{}, false
+}
+
 // Stale says whether pack id, from a link, is due for fetching.
 func (s *Store) Stale(id string, now time.Time) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	m, ok := s.meta[id]
-	return ok && !Local(m.Source) && now.Sub(m.FetchedAt) >= UpdateEvery
+	return ok && m.Gallery == "" && !Local(m.Source) && now.Sub(m.FetchedAt) >= UpdateEvery
 }
 
 // Agree makes pack id's apps as they are now the agreed ones.
