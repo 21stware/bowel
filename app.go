@@ -697,6 +697,18 @@ func (a *App) onSecondInstance([]string, string) {
 	a.showWindow()
 }
 
+// onReopen is how macOS starts bowel again while it runs: Finder, Launchpad
+// and `open` ask the running app to reopen instead of starting a second
+// one, so onSecondInstance never hears of it. visible says whether a window
+// of the app is on the screen: with one there, or on its way out, the app
+// is left as it is. On the main thread.
+func (a *App) onReopen(visible bool) {
+	if visible || !desktopServices() || !a.hasGUI() || a.leaving || a.isQuitting() {
+		return
+	}
+	a.showWindow()
+}
+
 func (a *App) uiRef() *UI {
 	a.mu.Lock()
 	defer a.mu.Unlock()
