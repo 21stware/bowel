@@ -14,6 +14,7 @@
 - 修复 macOS 上窗口关闭、只留在菜单栏时，从访达、启动台或用 `open` 再次打开 Bowel，窗口不出现的问题
 
 ### 其他
+- 修复很快结束的连接（如网页和接口请求）不计入实时网速的问题：网速现在和今日总量用同一份统计。「流量分析」的「按分组」新增「未归类」一行，列出这些分不出分组和网站的流量；90 秒流量图里用灰色表示
 - 修复 `bowel settings`、`bowel tui` 和 MCP 的 `get_settings` 不列出空着或关着的部分设置（如 `traySpeedTwoLines`、`vpnOnDemand`、`commonRegions`），修改时报「没有这项设置」的问题；`BOWEL_SETTINGS` 也能设置它们了
 - 修复用 `bowel settings set` 或 MCP 把这些设置改回空或关闭时，提示没有变化、实际没有保存的问题
 - 修复 Linux 上 Bowel 在 KDE Plasma 6.8 的 Wayland 会话里一启动就崩溃的问题（系统的 GTK 是 4.15 到 4.18，例如 Debian 13）：这些版本的 GTK 和新版 KWin 不兼容，现在遇到时自动改用 X11（XWayland）显示（#658）

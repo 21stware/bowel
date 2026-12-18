@@ -1189,6 +1189,11 @@ var jaTable = map[string]string{
 	"约占今日 %d%%": "今日の約 %d%%",
 	"可能影响访问局域网": "LAN へのアクセスに影響することがあります",
 
+	// Traffic no group is known for.
+	"未归类": "未分類",
+	"很快结束的连接只计入总量，分不出是哪个分组和网站": "すぐに終わった接続は合計にのみ含まれ、グループやサイトはわかりません",
+	"这段时间的连接都很快结束，分不出是哪些网站":    "この期間の接続はどれもすぐに終わったため、サイトはわかりません",
+
 	// The activity log and devices filters, adding apps to a route group, and a group's services.
 	"%d 行": "%d 行",
 	"筛选日志": "ログを絞り込む",
