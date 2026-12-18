@@ -633,7 +633,8 @@ type mcpNode struct {
 	// Error is why a failed test failed, once known: "dns", the server's
 	// name did not resolve; "tcp", it resolved and the node still did not
 	// answer. Absent when untested, when the test passed or the site
-	// refused, and while the cause is being looked up.
+	// refused, while the cause is being looked up, and when it can't be:
+	// the settings give the nodes' names DNS servers of their own.
 	Error string `json:"error,omitempty"`
 	Where string `json:"where,omitempty"`
 }

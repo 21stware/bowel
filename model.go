@@ -390,8 +390,8 @@ type NodeView struct {
 // failed because the site answered and turned the node away, as the sites
 // that say so by their status do (routes.Expected), not because nothing
 // answered. Error is why a test that failed otherwise did, once that is
-// known: "dns", its server's name did not resolve; "tcp", it did, and the
-// node still did not answer.
+// known: "dns", the core could not resolve its server's name; "tcp", it
+// did, and the node still did not answer.
 type NodeTest struct {
 	Delay   int    `json:"delay"`
 	Tested  bool   `json:"tested"`
@@ -465,6 +465,9 @@ type ProviderView struct {
 	// NamesUnresolved: most of its nodes that failed did so because their
 	// servers' names did not resolve; its names may need its own DNS.
 	NamesUnresolved bool `json:"namesUnresolved,omitempty"`
+	// DNSSilent, with NamesUnresolved: most of them because the core's DNS
+	// servers gave no answer; it is those that need changing.
+	DNSSilent bool `json:"dnsSilent,omitempty"`
 }
 
 // ChainView is a composite node's two segments.

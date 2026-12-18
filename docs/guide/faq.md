@@ -36,9 +36,17 @@ Yes. The order on the route groups page, top to bottom, is the order rules are h
 
 To send one program (an AI agent, say) out by a node of its own: make a group for it, fix it on that node, add an App rule with the program's process name to the group (open one of its connections on the Log page to see the name under Process), and drag the group to the top. See [Route groups and nodes](routes.md#rules).
 
+## Latency only shows while another proxy app is running
+
+With the other app off, every node times out; with it on, they all have a latency. Usually Bowel can't reach its DNS servers without a proxy, so it can't look up the nodes' names:
+
+1. Update to 0.5.2 or later. 0.5.0 and 0.5.1 used Cloudflare's and Google's DoH by default, which often can't be reached directly from mainland China. Updating puts `doh.pub` and `dns.alidns.com` back if you hadn't changed them.
+2. Under Settings › DNS, check that Upstream servers are ones this network reaches without a proxy. If you chose `cloudflare-dns.com` or `dns.google` there yourself, change them. While a Provider is marked Node names not resolved, hover over the mark to see whether the DNS servers gave no answer or the names weren't found.
+3. If only one provider's nodes do this, their names may need its own DoH; see the next question.
+
 ## My provider resolves its nodes with its own DoH, and its nodes keep going red together
 
-Bowel resolves node names with `cloudflare-dns.com` and `dns.google` by default. Some providers' node names resolve properly only through the provider's own DoH; through public DNS every node goes down for a while and then comes back. Under Settings › DNS, add a line to Policy for node names with the domain of that provider's nodes and its DoH, as `+.example.com=https://dns.example/dns-query`. Only those nodes are then resolved by it: your other providers' nodes, and every other lookup, stay as they are. If you'd rather have every node resolved by the provider's DoH, put it in Servers for node names instead, on its own: listed beside a public server, the public server's "no such name" often answers first and wins.
+Bowel resolves node names with `doh.pub` and `dns.alidns.com` by default. Some providers' node names resolve properly only through the provider's own DoH; through public DNS every node goes down for a while and then comes back. Under Settings › DNS, add a line to Policy for node names with the domain of that provider's nodes and its DoH, as `+.example.com=https://dns.example/dns-query`. Only those nodes are then resolved by it: your other providers' nodes, and every other lookup, stay as they are. If you'd rather have every node resolved by the provider's DoH, put it in Servers for node names instead, on its own: listed beside a public server, the public server's "no such name" often answers first and wins.
 
 When the subscription is a full config with a `dns:` section, you can also route by its own groups and click Copy its DNS into settings…, which copies its DNS servers, nameserver policies (for node names too) and hosts into Bowel's settings once.
 

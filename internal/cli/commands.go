@@ -628,6 +628,8 @@ func runNodes(c *Ctx) error {
 		// Unresolved are the providers whose failed nodes' names mostly
 		// did not resolve.
 		Unresolved []string `json:"namesUnresolved"`
+		// DNSSilent are those of them whose DNS servers gave no answer.
+		DNSSilent []string `json:"dnsSilent"`
 	}
 	stop := func() {}
 	if c.has("test") {
@@ -663,14 +665,19 @@ func runNodes(c *Ctx) error {
 	}
 	c.table([]string{" ", i18n.T("节点", "Node"), i18n.T("延迟", "Delay"), i18n.T("类型", "Kind"), "Provider", i18n.T("位置", "Location")}, rows)
 	for _, id := range out.Unresolved {
-		c.warn(namesHint(cmpOr(out.Providers[id], id)))
+		c.warn(namesHint(cmpOr(out.Providers[id], id), slices.Contains(out.DNSSilent, id)))
 	}
 	return nil
 }
 
 // namesHint says that most of a provider's failed nodes have names that
-// did not resolve, and where to give them its DNS.
-func namesHint(provider string) string {
+// did not resolve, and where to give them its DNS; with silent, that the
+// DNS servers gave no answer, and where to change those.
+func namesHint(provider string, silent bool) string {
+	if silent {
+		return fmt.Sprintf(i18n.T("%s 的节点域名大多没有解析出来，因为 DNS 服务器没有答复：在 设置 › DNS › 上游服务器 里换成连得上的服务器",
+			"Most of %s's node names did not resolve because the DNS servers gave no answer: change them to ones you can reach in Settings › DNS › Upstream servers"), provider)
+	}
 	return fmt.Sprintf(i18n.T("%s 的节点域名大多没有解析出来，可能要用它自己的 DNS：在 设置 › DNS › 节点域名策略 里为这些域名指定它的服务器",
 		"Most of %s's node names did not resolve, so they may need its own DNS: give them its server in Settings › DNS › Policy for node names"), provider)
 }
@@ -695,6 +702,8 @@ type providerView struct {
 	} `json:"usage"`
 	// NamesUnresolved: most of its failed nodes' names did not resolve.
 	NamesUnresolved bool `json:"namesUnresolved"`
+	// DNSSilent: because the DNS servers gave no answer.
+	DNSSilent bool `json:"dnsSilent"`
 }
 
 func (c *Ctx) providerTable(ps []providerView) {
@@ -728,7 +737,7 @@ func (c *Ctx) providerTable(ps []providerView) {
 		i18n.T("到期", "Expires"), i18n.T("更新于", "Updated"), i18n.T("状态", "State")}, rows)
 	for _, p := range ps {
 		if p.Enabled && p.Error == "" && p.NamesUnresolved {
-			c.warn(namesHint(p.Name))
+			c.warn(namesHint(p.Name, p.DNSSilent))
 		}
 	}
 }

@@ -17,6 +17,9 @@
 - 修复 `bowel settings`、`bowel tui` 和 MCP 的 `get_settings` 不列出空着或关着的部分设置（如 `traySpeedTwoLines`、`vpnOnDemand`、`commonRegions`），修改时报「没有这项设置」的问题；`BOWEL_SETTINGS` 也能设置它们了
 - 修复用 `bowel settings set` 或 MCP 把这些设置改回空或关闭时，提示没有变化、实际没有保存的问题
 - 修复 Linux 上 Bowel 在 KDE Plasma 6.8 的 Wayland 会话里一启动就崩溃的问题（系统的 GTK 是 4.15 到 4.18，例如 Debian 13）：这些版本的 GTK 和新版 KWin 不兼容，现在遇到时自动改用 X11（XWayland）显示（#658）
+- 修复内核的 DNS 服务器连不上、系统的 DNS 正常时，节点测速失败只显示「超时」的问题：现在按内核自己的 DNS 判断，命令行里显示「域名未解析」，Provider 标出「节点域名未解析」；DNS 服务器没有答复时，提示去「设置 › DNS › 上游服务器」更换，不再指向「节点域名策略」
+  - 设置了「节点域名服务器」或「节点域名策略」时，查不到内核用它们解析的结果，失败仍显示「超时」
+  - `list_nodes` 和 `list_providers` 多了 `dnsSilent`，标出因为 DNS 服务器没有答复而解析不出域名的 Provider
 
 ## [0.5.8] - 2026-12-18
 
