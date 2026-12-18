@@ -1656,9 +1656,14 @@ func (u *UI) provLines(p *pal, pv ProviderView, nodes []NodeView) {
 	u.provRouting(p, pv, false)
 	provDialers(p, pv, nodes)
 	if pv.Enabled && pv.NamesUnresolved {
+		hint := i18n.T("失败的节点大多是域名没有解析出来，可能要用这个 Provider 自己的 DNS：在 设置 › DNS › 节点域名策略 里为这些域名指定它的服务器",
+			"Most of the failed nodes' names did not resolve, so they may need this Provider's own DNS: give them its server in Settings › DNS › Policy for node names")
+		if pv.DNSSilent {
+			hint = i18n.T("失败的节点大多是域名没有解析出来，因为 DNS 服务器没有答复：在 设置 › DNS › 上游服务器 里换成连得上的服务器",
+				"Most of the failed nodes' names did not resolve because the DNS servers gave no answer: change them to ones you can reach in Settings › DNS › Upstream servers")
+		}
 		ui.Text(i18n.T("节点域名未解析", "Node names not resolved")).Key("names").Style(style.FontSize(textMeta), style.TextColor(p.signal), style.NoWrap(true)).
-			Tooltip(i18n.T("失败的节点大多是域名没有解析出来，可能要用这个 Provider 自己的 DNS：在 设置 › DNS › 节点域名策略 里为这些域名指定它的服务器",
-				"Most of the failed nodes' names did not resolve, so they may need this Provider's own DNS: give them its server in Settings › DNS › Policy for node names"))
+			Tooltip(hint)
 	}
 }
 

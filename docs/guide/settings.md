@@ -139,8 +139,8 @@ With the built-in DNS off and TUN off, the core still has a resolver, because no
 
 | Setting | What it does | mihomo | Default |
 | --- | --- | --- | --- |
-| Upstream servers | The servers that resolve names as a rule: DoH or DoT links, or IPs; at least one | `dns.nameserver` | `https://cloudflare-dns.com/dns-query`, `https://dns.google/dns-query` |
-| Bootstrap servers | Resolve the servers above by name; must be IPs, at least one | `dns.default-nameserver` | `1.1.1.1`, `8.8.8.8` |
+| Upstream servers | The servers that resolve names as a rule: DoH or DoT links, or IPs; at least one | `dns.nameserver` | `https://doh.pub/dns-query`, `https://dns.alidns.com/dns-query` |
+| Bootstrap servers | Resolve the servers above by name; must be IPs, at least one | `dns.default-nameserver` | `223.5.5.5`, `119.29.29.29` |
 | Fallback servers | Asked when the upstream answer looks wrong, as a foreign IP; may be empty | `dns.fallback` | Empty |
 | Servers for node names | Only resolve the nodes' addresses; may be empty | `dns.proxy-server-nameserver` | Empty |
 | Policy for node names | One `domain=server` per entry, only for those nodes' addresses, as `+.example.com=https://dns.example/dns-query`; other nodes stay as they are | `dns.proxy-server-nameserver-policy` | Empty |
@@ -152,7 +152,7 @@ With the built-in DNS off and TUN off, the core still has a resolver, because no
 Each set of servers has one job:
 
 - **Upstream servers** answer nearly every query. The defaults are DoH servers in mainland China: fast, but they answer with the addresses seen from there.
-- **Bootstrap servers** break the chicken-and-egg: an upstream given by name (`dns.google`) has to be found by IP before it can be asked, so these must be IPs.
+- **Bootstrap servers** break the chicken-and-egg: an upstream given by name (`doh.pub`) has to be found by IP before it can be asked, so these must be IPs.
 - **Fallback servers** are asked again when the upstream's answer looks wrong, such as a foreign IP. Also, the names of a route group with the exit lock are asked of the fallback servers through that group's node; with none, of `1.1.1.1` and `8.8.8.8` over DoH, not of the upstream, since servers in mainland China asked from abroad are slow and answer for the wrong place.
 - **Servers for node names** only resolve the nodes' own addresses. Fill them in when your provider's node names are poisoned upstream, or when Respect rules is on: that sends DNS queries through the proxy, and a node has to be resolved before it can be reached, so that one lookup can't go through the proxy.
 - **Policy for node names** gives the nodes under some domains servers of their own and leaves every other node as it is. Use it when one provider's node names resolve only through its own DoH: `+.example.com=https://dns.example/dns-query` sends that provider's nodes to its DoH, and your other providers' nodes are not asked of it. Nodes the policy doesn't match go to the servers for node names, or to the upstream servers when those are empty.

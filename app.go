@@ -1167,6 +1167,7 @@ func (a *App) applyConfigKeep(keep, sameNodes bool) error {
 	a.nodesAt = time.Time{} // providers may hold other nodes now
 	a.mu.Unlock()
 	a.tests.Forget() // and the core has none of its results any more, but what carry holds
+	a.names.forget()
 	a.syncGateway()
 	a.tailnetApplied() // Android's built-in Tailscale (app_tailnet.go)
 	a.refresh()
@@ -3516,6 +3517,7 @@ func (a *App) snapshot() Snapshot {
 		v := a.providerView(p)
 		v.Nodes = len(provNodes[p.ID])
 		v.NamesUnresolved = namesUnresolved(snap.Nodes, p.ID)
+		v.DNSSilent = v.NamesUnresolved && a.dnsSilent(snap.Nodes, p.ID)
 		snap.Providers = append(snap.Providers, v)
 	}
 
