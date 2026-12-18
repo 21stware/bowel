@@ -937,8 +937,14 @@ object HostImpl : HostCalls {
         saves[code] = Pair(c.req, c.path)
         val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(File(c.name).extension.lowercase()) ?: "application/octet-stream"
         val i = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, c.name)
-        @Suppress("DEPRECATION")
-        a.startActivityForResult(i, code)
+        try {
+            @Suppress("DEPRECATION")
+            a.startActivityForResult(i, code)
+        } catch (e: Exception) {
+            // No picker on this system, as on some TVs: unanswered, the call would wait for good.
+            saves.remove(code)
+            Go.send(Event.filesResult(c.req, emptyList(), e.toString()))
+        }
     }
 
     override fun clipboardImage(): ClipboardImageReply {

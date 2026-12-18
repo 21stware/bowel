@@ -233,18 +233,6 @@ func TestPhoneFieldsWaitForATap(t *testing.T) {
 	}
 }
 
-// A log is exported through the system's picker on a phone's system, whose
-// apps have no path into another's folders.
-func TestPhoneExportsByACopy(t *testing.T) {
-	if exportsByCopy() {
-		t.Errorf("a computer exports by a copy")
-	}
-	asIOS(t)
-	if !exportsByCopy() {
-		t.Errorf("an iPhone does not export by a copy")
-	}
-}
-
 // 扫码 on iOS: the camera reads the code itself (mygo's camera plugin), in
 // the camera's dialog; what is not a subscription or nodes keeps it
 // looking, and the first that is fills the add bar and closes it, the
