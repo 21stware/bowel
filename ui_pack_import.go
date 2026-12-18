@@ -44,13 +44,26 @@ type packAsk struct {
 	// from is the group the import was started from, which a pack that
 	// names none goes in.
 	from string
-	// fetch and imp are the app's unless set (tests).
-	fetch func(ctx context.Context, source string) (*pack.Fetched, error)
-	imp   func(ctx context.Context, f *pack.Fetched, c packChoice) (string, error)
+	// gallery is the gallery's index as the first step lists it.
+	gallery *ui.Signal[packGalleryState]
+	// fetch and imp are the app's unless set (tests), and index and
+	// fromGallery the gallery's.
+	fetch       func(ctx context.Context, source string) (*pack.Fetched, error)
+	imp         func(ctx context.Context, f *pack.Fetched, c packChoice) (string, error)
+	index       func(ctx context.Context, fresh bool) (*pack.Index, error)
+	fromGallery func(ctx context.Context, e pack.Entry) (*pack.Fetched, error)
+}
+
+// packGalleryState is the gallery's index as the first step has it.
+type packGalleryState struct {
+	busy bool
+	err  string
+	idx  *pack.Index
 }
 
 func newPackAsk() packAsk {
-	return packAsk{open: ui.NewSignal(false), state: ui.NewSignal(packAskState{}), importing: ui.NewSignal(false), failed: ui.NewSignal(""), text: ui.NewSignal("")}
+	return packAsk{open: ui.NewSignal(false), state: ui.NewSignal(packAskState{}), importing: ui.NewSignal(false), failed: ui.NewSignal(""), text: ui.NewSignal(""),
+		gallery: ui.NewSignal(packGalleryState{})}
 }
 
 // onUI runs fn on the window's thread; at once where there is no window.
@@ -87,11 +100,67 @@ func (u *UI) openPackImport(rid string) {
 	k.failed.Set("")
 	k.state.Set(packAskState{gen: k.gen, input: true})
 	k.open.Set(true)
+	u.loadPackGallery(false)
+}
+
+// loadPackGallery fetches the gallery's index for the first step; fresh
+// fetches it again even when it was fetched lately.
+func (u *UI) loadPackGallery(fresh bool) {
+	k := &u.pack
+	index := k.index
+	if index == nil && u.app != nil {
+		index = u.app.galleryPacks
+	}
+	if index == nil {
+		return
+	}
+	k.gallery.Set(packGalleryState{busy: true, idx: k.gallery.Peek().idx})
+	u.offUI(func() {
+		idx, err := index(bg(), fresh)
+		u.onUI(func() {
+			st := packGalleryState{idx: idx}
+			if err != nil {
+				st.err = err.Error()
+			}
+			k.gallery.Set(st)
+		})
+	})
+}
+
+// askPackGallery fetches gallery entry e and asks whether to import it.
+func (u *UI) askPackGallery(e pack.Entry) {
+	k := &u.pack
+	fetch := k.fromGallery
+	if fetch == nil && u.app != nil {
+		fetch = u.app.fetchGalleryPack
+	}
+	u.askPackWith(e.Name(i18n.Lang()), k.from, func(ctx context.Context) (*pack.Fetched, error) {
+		if fetch == nil {
+			return nil, nil
+		}
+		return fetch(ctx, e)
+	})
 }
 
 // askPackFor is askPack from group from's page: a pack that names no group
 // goes there.
 func (u *UI) askPackFor(source, from string) {
+	k := &u.pack
+	u.askPackWith(source, from, func(ctx context.Context) (*pack.Fetched, error) {
+		fetch := k.fetch
+		if fetch == nil && u.app != nil {
+			fetch = u.app.checkPack
+		}
+		if fetch == nil {
+			return nil, nil
+		}
+		return fetch(ctx, source)
+	})
+}
+
+// askPackWith asks whether to import what fetch gets, a pack from source
+// (a link, a file, a gallery entry's name), from group from's page.
+func (u *UI) askPackWith(source, from string, fetch func(ctx context.Context) (*pack.Fetched, error)) {
 	k := &u.pack
 	u.onUI(func() {
 		k.from = from
@@ -101,15 +170,11 @@ func (u *UI) askPackFor(source, from string) {
 		k.importing.Set(false)
 		k.failed.Set("")
 		k.open.Set(true)
-		fetch := k.fetch
-		if fetch == nil && u.app != nil {
-			fetch = u.app.checkPack
-		}
-		if fetch == nil {
-			return
-		}
 		u.offUI(func() {
-			f, err := fetch(bg(), source)
+			f, err := fetch(bg())
+			if f == nil && err == nil {
+				return // nothing to fetch with (a test without a fetch)
+			}
 			u.onUI(func() {
 				if k.gen != gen {
 					return
@@ -142,6 +207,7 @@ type packApps struct {
 type packSum struct {
 	Name, Where      string // Where: a link's host, or the file's name
 	Local            bool
+	Gallery          bool // from the gallery, checked against its signed index
 	Author, Homepage string
 	// Group is the group the policy names, when it is there; New says the
 	// policy asks for a group of the service's own, Ask names a group it
@@ -172,7 +238,9 @@ func packSumOf(f *pack.Fetched, all []routes.Route, users []routes.UserRule) pac
 	p := f.Pack
 	sv := p.Services[0]
 	s := packSum{Name: p.Names.In(i18n.Lang()), Author: p.Author, Homepage: p.Homepage, Sites: len(sv.Domains), Policy: p.Policy}
-	if h := pack.Host(f.Raw); h != "" {
+	if h := pack.Host(f.Raw); f.Gallery != "" {
+		s.Gallery, s.Where = true, h
+	} else if h != "" {
 		s.Where = h
 	} else {
 		s.Local, s.Where = true, filepath.Base(f.Raw)
@@ -332,6 +400,17 @@ func (u *UI) packAsked(p *pal, panel ui.Element, st packAskState) {
 				})
 				return
 			}
+			if f.Gallery != "" {
+				if sv, _, dup := u.app.galleryInstalled(f.Gallery); dup {
+					dialogTitle(p, i18n.T("已经导入过了", "Already imported"))
+					dialogText(p, fmt.Sprintf(i18n.T("这个服务包已经导入到「%s」了。", "This service pack is already in %s."), u.routeNow(sv.Group).Name))
+					dialogFoot(func() {
+						button(p, i18n.T("知道了", "OK"), ctlPlain, ctlM).Key("pack-ok").OnClick(u.closePack)
+						pill(p, i18n.T("查看", "View"), true).Key("pack-see").OnClick(func() { u.closePack(); u.openRoutes(sv.Group, sv.ID) })
+					})
+					return
+				}
+			}
 		}
 		u.packConfirm(p, f, packSumOf(f, u.builtNow(), u.settingsNow().Rules))
 	})
@@ -396,11 +475,16 @@ func (u *UI) packConfirm(p *pal, f *pack.Fetched, s packSum) {
 	if s.Local {
 		from = fmt.Sprintf(i18n.T("来自本地文件 %s。", "From the local file %s."), s.Where)
 	}
+	trust := i18n.T("只在你认得这个来源时导入：它的规则会决定哪些流量走哪里，以后来源更新，规则也跟着更新。", "Import it only if you know this source: its rules decide where traffic goes, and they change when the source does.")
+	if s.Gallery {
+		from = i18n.T("来自 Bowel 服务包库，已核对签名。", "From the Bowel gallery, its signature checked.")
+		trust = i18n.T("它的规则会决定哪些流量走哪里，服务包库更新时规则也跟着更新。", "Its rules decide where traffic goes, and they change when the gallery's version does.")
+	}
 	sep := i18n.T("", " ") // between sentences: none in Chinese and Japanese
 	if s.Author != "" {
 		from += sep + fmt.Sprintf(i18n.T("作者：%s。", "By %s."), s.Author)
 	}
-	dialogText(p, from+sep+i18n.T("只在你认得这个来源时导入：它的规则会决定哪些流量走哪里，以后来源更新，规则也跟着更新。", "Import it only if you know this source: its rules decide where traffic goes, and they change when the source does."))
+	dialogText(p, from+sep+trust)
 
 	ui.ScrollView().Key("pack-body").Style(style.MaxHeight(380)).Children(func() {
 		ui.Column().Style(style.Gap(space3)).Children(func() {
@@ -678,6 +762,8 @@ func (u *UI) packSourceInput(p *pal) {
 		}
 	}
 	dialogTitle(p, i18n.T("导入服务包", "Import service pack"))
+	u.packGalleryList(p)
+	ui.Text(i18n.T("从链接或文件", "From a link or a file")).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.mute), style.Margin(space2, 0, 0, 0))
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		in := ui.TextInput(k.text).Placeholder("https://example.com/chatgpt.yaml").OnSubmit(next).Key("pack-src").Label(i18n.T("服务包来源", "Service pack source")).AutoFocus()
 		ctlField(in, p, ctlM).Style(style.Font(actMono), style.Grow(1), style.Basis(0), style.MinWidth(0))
@@ -700,4 +786,95 @@ func (u *UI) packSourceInput(p *pal) {
 		button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("pack-cancel").OnClick(u.closePack)
 		button(p, i18n.T("下一步", "Next"), ctlPrimary, ctlM).Key("pack-next").OnClick(next)
 	})
+}
+
+// packGalleryList is the gallery in the first step: each pack it offers,
+// with what it adds, and 导入 for those not imported yet.
+func (u *UI) packGalleryList(p *pal) {
+	k := &u.pack
+	ui.Row().Style(style.Gap(space2), style.Align(style.Center)).Children(func() {
+		ui.Text(i18n.T("服务包库", "Gallery")).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.mute), style.Grow(1))
+		ui.Show(func() bool { return k.gallery.Get().err != "" }, func() {
+			button(p, i18n.T("重试", "Retry"), ctlPlain, ctlS).Key("pack-gallery-retry").OnClick(func() { u.loadPackGallery(true) })
+		})
+	})
+	ui.DynamicOn(k.gallery.Get, func(st packGalleryState) {
+		switch {
+		case st.idx == nil && st.busy:
+			shimmer(ui.Text(i18n.T("正在读取服务包库…", "Reading the gallery…")).Style(style.FontSize(textMeta), style.TextColor(p.mute)), true, p)
+			return
+		case st.idx == nil && st.err != "":
+			packNote(p, i18n.T("读不到服务包库：", "Couldn't read the gallery: ")+st.err, true)
+			return
+		case st.idx == nil:
+			return
+		case len(st.idx.Packs) == 0:
+			packNote(p, i18n.T("服务包库里还没有服务包。", "The gallery has no packs yet."), false)
+			return
+		}
+		ui.ScrollView().Key("pack-gallery").Style(style.MaxHeight(240)).Children(func() {
+			ui.Column().Style(style.Gap(space2)).Children(func() {
+				for _, e := range st.idx.Packs {
+					u.packGalleryRow(p, e)
+				}
+			})
+		})
+	})
+}
+
+// packGalleryRow is gallery entry e: its name and note, what it adds, and
+// what can be done with it here.
+func (u *UI) packGalleryRow(p *pal, e pack.Entry) {
+	lang := i18n.Lang()
+	installed, have, newer := false, "", false
+	if u.app != nil {
+		if _, v, ok := u.app.galleryInstalled(e.ID); ok {
+			installed, have, newer = true, v, pack.Newer(e.Version, v)
+		}
+	}
+	var tooNew error
+	if u.app != nil {
+		tooNew = u.app.packCatalog().Installable(e)
+	}
+	ui.Row().Key("pack-gallery-"+e.ID).Style(style.Gap(space3), style.Align(style.Center)).Children(func() {
+		ui.Column().Style(style.Gap(2), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+			ui.Text(e.Name(lang)).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
+			if n := e.Note(lang); n != "" {
+				ui.Text(n).Style(style.FontSize(textMeta), style.LineHeight(leadText), style.TextColor(p.ink2))
+			}
+			ui.Text(packEntryLine(e)).Style(style.FontSize(textMeta), style.TextColor(p.mute))
+		})
+		switch {
+		case installed && newer:
+			ui.Text(fmt.Sprintf(i18n.T("已导入 %s，会自动更新到 %s", "%s imported; updates to %s by itself"), have, e.Version)).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoShrink(true))
+		case installed:
+			ui.Text(i18n.T("已导入", "Imported")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoShrink(true))
+		case tooNew != nil:
+			ui.Text(fmt.Sprintf(i18n.T("需要 Bowel %s", "Needs Bowel %s"), e.MinApp)).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoShrink(true))
+		default:
+			button(p, i18n.T("导入", "Import"), ctlPlain, ctlS).Key("pack-gallery-add-" + e.ID).
+				Label(fmt.Sprintf(i18n.T("导入「%s」", "Import “%s”"), e.Name(lang))).OnClick(func() { u.askPackGallery(e) })
+		}
+	})
+}
+
+// packEntryLine is what a gallery entry adds, in a line.
+func packEntryLine(e pack.Entry) string {
+	var parts []string
+	if e.Kind == pack.KindGroup {
+		parts = append(parts, fmt.Sprintf(i18n.T("分组包 · %d 个服务", "Group pack · %d services"), e.Services))
+	}
+	if e.Sites > 0 {
+		parts = append(parts, fmt.Sprintf(i18n.T("网站 %d 个", "%d sites"), e.Sites))
+	}
+	if e.Apps > 0 {
+		parts = append(parts, fmt.Sprintf(i18n.T("应用 %d 个", "%d apps"), e.Apps))
+	}
+	if len(e.Hosts) > 0 {
+		parts = append(parts, fmt.Sprintf(i18n.T("规则集来自 %s", "rule sets from %s"), strings.Join(e.Hosts, i18n.T("、", ", "))))
+	}
+	if e.Author != "" {
+		parts = append(parts, fmt.Sprintf(i18n.T("作者 %s", "by %s"), e.Author))
+	}
+	return strings.Join(parts, " · ")
 }

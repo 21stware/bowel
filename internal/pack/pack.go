@@ -28,6 +28,7 @@ const (
 	MaxSites    = 500       // entries of one service's domains
 	MaxRuleSets = 8         // rule sets of one service
 	MaxApps     = 16        // applications of one service on one platform
+	MaxTags     = 8         // the gallery's words for a pack
 )
 
 // Kind is the shape of a pack.
@@ -48,6 +49,7 @@ type Pack struct {
 	Notes    Text
 	Author   string
 	Homepage string
+	Tags     []string // the gallery's words for it: ai, games, social…
 
 	// Policy is a service pack's recommended policy; nil when it has none,
 	// and always nil for a group pack, whose group has the policy.
