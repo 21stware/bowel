@@ -29,6 +29,7 @@ Bowel's own preferences; the core doesn't see them.
 | Start hidden | When opened at login, stay in the menu bar without a window | Off |
 | Show network speed in the menu bar | While taken over, the live download and upload rates stand beside the icon. On Windows it is "Show network speed on the tray icon", shown when you hover the icon; on Linux "Show network speed beside the tray icon", which some desktops' panels don't show | Off |
 | Show the speed on two lines | macOS only: upload on top and download below, which takes less room in the menu bar. Needs the setting above | Off |
+| Lightweight mode | A few seconds after the window closes, let the whole interface go instead of only hiding it, so Bowel uses less memory in the background. The menu bar or tray icon, the core, the command line and MCP keep running. Opening it loads the interface again, on the home page; anything typed and not saved is gone. Nothing is let go while the settings window or the menu bar panel is open. This machine's own setting | Off |
 
 ## Inbound
 
@@ -343,7 +344,7 @@ On Android the settings are the Settings tab; on a tablet, or a phone turned on 
   - Hide from recent apps: Bowel doesn't show when switching apps.
   - Apps that skip Bowel: these apps go online directly, outside the VPN, where no rule reaches them. A change applies the next time the VPN connects; while it is on, the VPN reconnects at once. See [Android](android.md#apps-that-skip-bowel).
 - **Devices & data** has one more page, **Tailscale**: Bowel's own Tailscale node; see [Mesh networks and VPNs](headscale.md#on-android).
-- **General** has Language, and under Notification, Show network speed in the notification (on by default). There is no Open at login, Start hidden or global shortcut.
+- **General** has Language, and under Notification, Show network speed in the notification (on by default). There is no Open at login, Start hidden, Lightweight mode or global shortcut.
 - **Inbound**: there is no gateway mode. On a phone, Allow LAN connections always comes with a login: turning it on adds a user name and password under Authentication and shows them; without one, the phone doesn't share.
 - There is no **MCP** page.
 

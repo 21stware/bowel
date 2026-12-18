@@ -63,6 +63,7 @@ func main() {
 		app.separateFromRelease()
 	}
 	mygo.App.OnSecondInstance(app.onSecondInstance)
+	mygo.App.OnActivate(app.onReopen)
 	// bowel:// links (ui_link.go): declared in mygo.json, which registers
 	// them on macOS and Linux and in the Windows installer. A Windows copy
 	// that was not installed registers them itself; a development build
