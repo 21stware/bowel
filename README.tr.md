@@ -115,8 +115,10 @@ Tüm arayüzün görünümünü değiştiren on yedi tema; topluluğun yaptıkla
 
 ### Diğer
 - **Özel kurallar**: Belirli alan adlarını, anahtar kelimeleri, IP aralıklarını veya GeoSite ve GeoIP listelerini yönlendirin ve adreslerin nereye gittiğini test edin; mihomo sözdiziminde yapıştırılan bir kural da çalışır; macOS, Windows, Linux ve Android 10 veya üzeri sürümlerde uygulamaya göre de yönlendirme yapabilirsiniz: bir rota grubuna bir App kuralı ekleyin ve o uygulamanın tüm bağlantıları onun üzerinden geçsin.
+- **Hizmet paketleri**: Bir hizmetin ihtiyaç duyduğu her şeyi tek seferde içe aktarın: siteleri, kural kümeleri, uygulamaları ve istediği çıkış. İncelenmiş [paket galerisinden](packs/) (şimdilik Notion, Figma, Slack ve Linear), bir bağlantıdan veya dosyadan ekleyin; siz onaylamadan hiçbir şey eklenmez ve kurallar her gün güncellenir. Bkz. [Service packs](https://bowel.dev/en/docs/routes/#service-packs).
+- **QUIC engelleme**: Tek bir rota grubunun QUIC trafiğini (UDP 443) reddedin; siteleri ve uygulamaları aynı düğüm üzerinden TCP'ye döner. Düğüm UDP'yi yavaşlattığında veya düşürdüğünde bu genellikle daha kararlıdır. `bowel route quic ai on` aynı işi yapar.
 - **Ölçülen çıkış konumları**: Cloudflare trace üzerinden gerçek çıkış konumlarını doğrulayın.
-- **Ağ geçidi (Gateway) modu** (macOS, Linux): Bu bilgisayarı TV'ler ve konsollar gibi cihazlar için bir LAN ağ geçidine dönüştürün. İnsanlar ve ajanlar için tam kılavuz [docs/gateway.md](docs/gateway.md) dosyasındadır.
+- **Ağ geçidi (Gateway) modu** (macOS, Linux; Windows'ta otomatik adres dağıtımı olmadan): Bu bilgisayarı TV'ler ve konsollar gibi cihazlar için bir LAN ağ geçidine dönüştürün. İnsanlar ve ajanlar için tam kılavuz [docs/gateway.md](docs/gateway.md) dosyasındadır.
 - **TUN** (macOS, Windows, Linux): Sistem vekil sunucusu ayarlarını yok sayan uygulamalardan gelen trafiği yakalayın.
 - **Geliştirici araçları** (macOS, Linux): Docker, terminal ve Git sistem vekil sunucusunu yok sayar. Bowel hangilerinin bağlı olmadığını listeler, kendi yapılandırmalarını tek tıkla yazar ve geri aldığınızda temiz bir şekilde kaldırır.
 - **İndirme kaynakları**: npm, pip, Go ve Cargo için resmi kaynağı ve her yansıyı ölçer ve tek tıkla geçiş yapar. Mevcut kaynak yanıt vermeyi durdurduğunda, tek tıkla yanıt veren en hızlı kaynağa geçirir veya tekrar bir düğüm üzerinden gönderir.
@@ -177,7 +179,7 @@ Bazı özellikler platforma bağlıdır:
 | | macOS | Windows | Linux | Android |
 | --- | --- | --- | --- | --- |
 | Devralma (Takeover) | Sistem vekil sunucusu veya TUN | Sistem vekil sunucusu veya TUN | Sistem vekil sunucusu (GNOME, KDE) veya TUN | Sistem VPN'i |
-| Ağ geçidi modu | Evet | Hayır | Evet | Hayır |
+| Ağ geçidi modu | Evet | Yalnızca elle | Evet | Hayır |
 | Geliştirici araçları | Evet | Hayır | Evet (zsh, bash) | Hayır |
 | Ekrandaki QR kodlarını tarama | Evet | Evet | Evet | Hayır |
 | Kamera ile QR kodlarını tarama | Evet | Hayır | Hayır | Evet |
