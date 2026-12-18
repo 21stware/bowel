@@ -1543,5 +1543,165 @@
     "zh-Hant": "切換淺色與深色",
     "ja": "ライトとダークを切り替え",
     "ko": "라이트/다크 전환"
+  },
+  "Service packs": {
+    "zh-Hant": "服務包",
+    "ja": "サービスパック",
+    "ko": "서비스 팩"
+  },
+  "Service packs · Bowel": {
+    "zh-Hant": "服務包 · Bowel",
+    "ja": "サービスパック · Bowel",
+    "ko": "서비스 팩 · Bowel"
+  },
+  "Service packs for Bowel. Each lists a service's sites, apps and rule sets. See what a pack takes, then open it in Bowel.": {
+    "zh-Hant": "Bowel 的服務包。每個服務包列出一項服務的網站、App 和規則集。先看清楚它包含什麼，再在 Bowel 中開啟。",
+    "ja": "Bowel のサービスパック。それぞれに、あるサービスのサイト、アプリ、ルールセットがまとめてあります。内容を確かめてから Bowel で開けます。",
+    "ko": "Bowel용 서비스 팩입니다. 팩마다 한 서비스의 사이트, 앱, 규칙 세트가 들어 있습니다. 내용을 확인한 다음 Bowel에서 여세요."
+  },
+  "A service pack lists a service's sites, apps and rule sets. Import one into Bowel, and choose the route group its traffic goes through.": {
+    "zh-Hant": "服務包列出一項服務的網站、App 和規則集。匯入 Bowel 後，由你選擇它的流量走哪個路由組。",
+    "ja": "サービスパックは、あるサービスのサイト、アプリ、ルールセットをまとめたものです。Bowel にインポートし、その通信をどのルートグループに通すかを選びます。",
+    "ko": "서비스 팩은 한 서비스의 사이트, 앱, 규칙 세트를 모은 것입니다. Bowel로 가져와서 그 트래픽이 거칠 라우트 그룹을 선택하세요."
+  },
+  "Search by name, site or app": {
+    "zh-Hant": "搜尋名稱、網站或 App",
+    "ja": "名前、サイト、アプリで検索",
+    "ko": "이름, 사이트, 앱으로 검색"
+  },
+  "Loading the packs…": {
+    "zh-Hant": "正在讀取服務包…",
+    "ja": "パックを読み込んでいます…",
+    "ko": "팩을 불러오는 중…"
+  },
+  "Import a pack": {
+    "zh-Hant": "匯入服務包",
+    "ja": "パックをインポートする",
+    "ko": "팩 가져오기"
+  },
+  "Needs Bowel 0.5.8 or later on macOS, Windows, Linux or Android.": {
+    "zh-Hant": "需要 macOS、Windows、Linux 或 Android 上的 Bowel 0.5.8 或更新版本。",
+    "ja": "macOS、Windows、Linux、Android の Bowel 0.5.8 以降が必要です。",
+    "ko": "macOS, Windows, Linux, Android용 Bowel 0.5.8 이상이 필요합니다."
+  },
+  "Open it in Bowel": {
+    "zh-Hant": "在 Bowel 中開啟",
+    "ja": "Bowel で開く",
+    "ko": "Bowel에서 열기"
+  },
+  "Press <span class=\"kbd\">Open in Bowel</span> on a pack. Bowel reads the file and opens the import panel.": {
+    "zh-Hant": "在服務包上按 <span class=\"kbd\">在 Bowel 中開啟</span>。Bowel 會讀取檔案並開啟匯入面板。",
+    "ja": "パックの <span class=\"kbd\">Bowel で開く</span> を押します。Bowel がファイルを読み込み、インポート画面を開きます。",
+    "ko": "팩에서 <span class=\"kbd\">Bowel에서 열기</span>를 누르세요. Bowel이 파일을 읽고 가져오기 창을 엽니다."
+  },
+  "Check it and confirm": {
+    "zh-Hant": "檢查並確認",
+    "ja": "内容を確かめて確定する",
+    "ko": "내용을 확인하고 가져오기"
+  },
+  "The panel shows the pack's apps, how many sites and rule sets it has, the route group it goes in, and the rules it takes over from other services. Nothing is added until you confirm.": {
+    "zh-Hant": "面板會列出服務包的 App、網站和規則集的數量、要放進哪個路由組，以及會從其他服務接管哪些規則。你確認之前不會加入任何內容。",
+    "ja": "画面には、パックのアプリ、サイトとルールセットの数、入れるルートグループ、ほかのサービスから引き継ぐルールが表示されます。確定するまで何も追加されません。",
+    "ko": "창에는 팩의 앱, 사이트와 규칙 세트의 수, 들어갈 라우트 그룹, 다른 서비스에서 넘겨받는 규칙이 표시됩니다. 확인하기 전에는 아무것도 추가되지 않습니다."
+  },
+  "Or paste the link": {
+    "zh-Hant": "或貼上連結",
+    "ja": "リンクを貼り付ける場合",
+    "ko": "또는 링크 붙여넣기"
+  },
+  "<span class=\"kbd\">Copy link</span> copies the address of the pack's file. In Bowel, open <span class=\"kbd\">Route groups</span>, press <span class=\"kbd\">＋ Import service pack</span> and paste it.": {
+    "zh-Hant": "<span class=\"kbd\">複製連結</span> 會複製服務包檔案的網址。在 Bowel 中開啟 <span class=\"kbd\">路由組</span>，按 <span class=\"kbd\">＋ 匯入服務包</span>，再貼上網址。",
+    "ja": "<span class=\"kbd\">リンクをコピー</span> でパックのファイルのアドレスをコピーします。Bowel の <span class=\"kbd\">ルートグループ</span> で <span class=\"kbd\">＋ サービスパックをインポート</span> を押し、貼り付けてください。",
+    "ko": "<span class=\"kbd\">링크 복사</span>를 누르면 팩 파일의 주소가 복사됩니다. Bowel의 <span class=\"kbd\">Route groups</span>에서 <span class=\"kbd\">＋ Import service pack</span>을 누르고 붙여넣으세요."
+  },
+  "Get updates": {
+    "zh-Hant": "取得更新",
+    "ja": "更新を受け取る",
+    "ko": "업데이트 받기"
+  },
+  "The import dialog in Bowel also lists these packs. One imported from that list updates when a new version is published. One opened from this page stays at the version you imported.": {
+    "zh-Hant": "Bowel 的匯入視窗裡也列出這些服務包。從那裡匯入的，發布新版本後會自動更新；從這個頁面開啟的，會停留在匯入時的版本。",
+    "ja": "Bowel のインポート画面にも同じパックが並んでいます。そこからインポートしたパックは、新しい版が公開されると更新されます。このページから開いたパックは、インポートした版のままです。",
+    "ko": "Bowel의 가져오기 창에도 이 팩들이 나옵니다. 그 목록에서 가져온 팩은 새 버전이 나오면 업데이트됩니다. 이 페이지에서 연 팩은 가져올 때의 버전으로 남습니다."
+  },
+  "Add a pack": {
+    "zh-Hant": "新增服務包",
+    "ja": "パックを追加する",
+    "ko": "팩 추가하기"
+  },
+  "A pack is one <code>pack.yaml</code> file. It can't hold nodes, DNS servers, ports or scripts.": {
+    "zh-Hant": "一個服務包就是一個 <code>pack.yaml</code> 檔案。裡面不能有節點、DNS 伺服器、連接埠或指令碼。",
+    "ja": "パックは <code>pack.yaml</code> という 1 つのファイルです。ノード、DNS サーバー、ポート、スクリプトは入れられません。",
+    "ko": "팩은 <code>pack.yaml</code> 파일 하나입니다. 노드, DNS 서버, 포트, 스크립트는 넣을 수 없습니다."
+  },
+  "1. Fork the repository and write <code>packs/&lt;id&gt;/pack.yaml</code>.": {
+    "zh-Hant": "1. Fork 儲存庫，寫好 <code>packs/&lt;id&gt;/pack.yaml</code>。",
+    "ja": "1. リポジトリをフォークし、<code>packs/&lt;id&gt;/pack.yaml</code> を書きます。",
+    "ko": "1. 저장소를 포크하고 <code>packs/&lt;id&gt;/pack.yaml</code>을 작성합니다."
+  },
+  "2. Check it with the command shown here.": {
+    "zh-Hant": "2. 用這裡的指令檢查。",
+    "ja": "2. ここにあるコマンドで確認します。",
+    "ko": "2. 여기 있는 명령으로 검사합니다."
+  },
+  "3. Open a pull request. CI checks the file and lists what it adds.": {
+    "zh-Hant": "3. 開一個 Pull Request。CI 會檢查檔案，並列出它加入的內容。",
+    "ja": "3. プルリクエストを送ります。CI がファイルを確認し、追加される内容を一覧にします。",
+    "ko": "3. 풀 리퀘스트를 엽니다. CI가 파일을 검사하고 추가되는 내용을 정리합니다."
+  },
+  "4. Once it is merged, it appears here and in the app.": {
+    "zh-Hant": "4. 合併後，它就會出現在這裡和 App 裡。",
+    "ja": "4. マージされると、このページとアプリに表示されます。",
+    "ko": "4. 병합되면 이 페이지와 앱에 표시됩니다."
+  },
+  "How to write a pack": {
+    "zh-Hant": "如何撰寫服務包",
+    "ja": "パックの書き方",
+    "ko": "팩 작성 방법"
+  },
+  "What traffic does a pack take?": {
+    "zh-Hant": "服務包會接管哪些流量？",
+    "ja": "パックはどの通信を対象にしますか？",
+    "ko": "팩은 어떤 트래픽을 가져가나요?"
+  },
+  "Connections to its sites and everything under them, and all the traffic of its apps, wherever they connect. The route group you put it in decides which node they use.": {
+    "zh-Hant": "連往它列出的網站及其子網域的連線，以及它列出的 App 的全部流量，不論連到哪裡。走哪個節點由你放進的路由組決定。",
+    "ja": "パックにあるサイトとそのサブドメインへの接続、そしてパックにあるアプリのすべての通信です。アプリの接続先は問いません。どのノードを使うかは、入れたルートグループで決まります。",
+    "ko": "팩에 있는 사이트와 그 하위 도메인으로 가는 연결, 그리고 팩에 있는 앱의 모든 트래픽입니다. 앱이 어디에 연결하는지는 상관없습니다. 어떤 노드를 쓸지는 팩을 넣은 라우트 그룹이 정합니다."
+  },
+  "What do full:, keyword:, geo: and geoip: mean?": {
+    "zh-Hant": "full:、keyword:、geo: 和 geoip: 是什麼意思？",
+    "ja": "full:、keyword:、geo:、geoip: とは何ですか？",
+    "ko": "full:, keyword:, geo:, geoip:는 무슨 뜻인가요?"
+  },
+  "<code>full:</code> is that exact name, without the names under it. <code>keyword:</code> is any name containing the word. <code>geo:</code> and <code>geoip:</code> are lists of sites and of addresses that come with the proxy core.": {
+    "zh-Hant": "<code>full:</code> 只指這個網域本身，不含子網域。<code>keyword:</code> 指名稱中含有這個詞的所有網域。<code>geo:</code> 和 <code>geoip:</code> 是代理核心附帶的網站清單和 IP 位址清單。",
+    "ja": "<code>full:</code> はその名前だけで、サブドメインは含みません。<code>keyword:</code> はその語を含むすべての名前です。<code>geo:</code> と <code>geoip:</code> は、プロキシコアに付属するサイトと IP アドレスのリストです。",
+    "ko": "<code>full:</code>은 하위 도메인을 뺀 그 이름 하나입니다. <code>keyword:</code>는 그 단어가 들어간 모든 이름입니다. <code>geo:</code>와 <code>geoip:</code>는 프록시 코어에 포함된 사이트 목록과 IP 주소 목록입니다."
+  },
+  "What happens to rules I already have?": {
+    "zh-Hant": "我原有的規則會怎樣？",
+    "ja": "すでにあるルールはどうなりますか？",
+    "ko": "이미 있는 규칙은 어떻게 되나요?"
+  },
+  "If another service already has one of the pack's sites, the site moves to the pack. The import panel lists these before you confirm, and deleting the pack gives them back.": {
+    "zh-Hant": "如果其他服務已經有服務包裡的某個網站，這個網站會移到服務包。匯入面板會在你確認之前列出這些網站；刪除服務包後，它們會回到原來的服務。",
+    "ja": "パックにあるサイトをほかのサービスがすでに持っている場合、そのサイトはパックに移ります。インポート画面で確定前に一覧を確認でき、パックを削除すると元のサービスに戻ります。",
+    "ko": "팩에 있는 사이트가 이미 다른 서비스에 있으면 그 사이트는 팩으로 옮겨집니다. 가져오기 창에서 확인하기 전에 목록을 볼 수 있고, 팩을 삭제하면 원래 서비스로 돌아갑니다."
+  },
+  "Who checks the packs?": {
+    "zh-Hant": "誰來審核服務包？",
+    "ja": "パックは誰が確認していますか？",
+    "ko": "팩은 누가 검토하나요?"
+  },
+  "Each pack is reviewed in a pull request. An automatic check refuses lists that cover a whole country and keywords shorter than 4 characters. Rule sets are downloaded from the hosts shown on the pack, so their rules can change without a review here.": {
+    "zh-Hant": "每個服務包都在 Pull Request 中審核。自動檢查會拒絕涵蓋整個國家的清單，以及少於 4 個字元的關鍵字。規則集從服務包上標示的主機下載，所以其中的規則可能改變，而不經過這裡的審核。",
+    "ja": "どのパックもプルリクエストでレビューしています。国全体を対象にするリストと、4 文字未満のキーワードは自動チェックで拒否されます。ルールセットはパックに表示されているホストからダウンロードするため、ここでのレビューを経ずに内容が変わることがあります。",
+    "ko": "모든 팩은 풀 리퀘스트에서 검토합니다. 한 나라 전체를 포함하는 목록과 4자보다 짧은 키워드는 자동 검사에서 거부됩니다. 규칙 세트는 팩에 표시된 호스트에서 다운로드하므로, 여기서 검토하지 않아도 규칙이 바뀔 수 있습니다."
+  },
+  "Download it, then come back and open a pack.": {
+    "zh-Hant": "先下載，再回來開啟服務包。",
+    "ja": "ダウンロードしてから、ここに戻ってパックを開いてください。",
+    "ko": "다운로드한 다음 돌아와서 팩을 열어 보세요."
   }
 }

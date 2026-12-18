@@ -173,6 +173,9 @@ services:
 
 - **来源**：仓库的 `packs/<id>/pack.yaml`，文件夹名就是 `id`。贡献走 PR，说明在 `packs/README.md`。`.github/workflows/packs.yml` 跑 `go run ./internal/pack/cmd/packindex -check`（Gallery 模式的 `Check`、schema、文件夹名），把每个包加了什么（服务、网站、应用、规则集的来源）写进 PR 的摘要。
 - **发布**：合并到 `main` 后，`pages.yml` 用 `packindex -out build/site/packs` 生成 `index.json`、`index.json.sig`、`files/<id>-<version>.yaml` 和 `schema.json`，发布到 `bowel.dev/packs/`。`schema.json` 就是包文件里 `$schema` 指向的地址，编辑器据此检查。
+- **网页**：`bowel.dev/packs/` 是 `site/packs/` 的页面，和皮肤库的页面一样有英文、繁体中文、日文和韩文。每个包列出网站、各平台的应用和规则集的地址；「在 Bowel 中打开」是 `bowel://add-pack?url=<包文件的 https 地址>`，「复制链接」复制同一个地址，可以贴进「＋ 导入服务包」。标签有筛选作用时才显示，满 9 个包时显示搜索。
+- **`contents.json`**：网页显示的网站、应用和规则集来自这个文件，由 `packindex` 和索引一起生成，按包文件的路径（`files/<id>-<version>.yaml`）列出。用的是应用读包的同一套解析，网页不必自带 YAML 解析。它不签名，应用也不读它；签名的索引没有因此加字段。读不到时网页仍列出包和索引里的数量。
+- **从网页打开的包**：应用现在把它当作 `bowel.dev` 的普通链接导入：确认面板写来源域名，不写「已核对签名」，也不随服务包库更新。包文件的地址带版本号，新版本发布后旧地址就没有了。要随服务包库更新，从应用里的服务包库导入。
 - **签名**：和皮肤库、应用更新用同一把发版密钥（`MYGO_UPDATER_PRIVATE_KEY`，公钥 `pack.ReleaseKey`）。签名和校验借用 `internal/skingallery`。
 - **索引的每一项**（`pack.Entry`）：`id`、`version`、`minApp`、`kind`、`names`、`notes`、`author`、`homepage`、`tags`、`file`、`sha256`、`size`，以及服务数、网站数、应用数、规则集的主机。下载包之前就能显示一行摘要。
 - **`tags`**：包格式新加的可选字段，`[a-z0-9-]`，最多 8 个，给图库筛选用。
