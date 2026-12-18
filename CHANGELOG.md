@@ -15,6 +15,7 @@
 ### 其他
 - 修复 `bowel settings`、`bowel tui` 和 MCP 的 `get_settings` 不列出空着或关着的部分设置（如 `traySpeedTwoLines`、`vpnOnDemand`、`commonRegions`），修改时报「没有这项设置」的问题；`BOWEL_SETTINGS` 也能设置它们了
 - 修复用 `bowel settings set` 或 MCP 把这些设置改回空或关闭时，提示没有变化、实际没有保存的问题
+- 修复 Linux 上 Bowel 在 KDE Plasma 6.8 的 Wayland 会话里一启动就崩溃的问题（系统的 GTK 是 4.15 到 4.18，例如 Debian 13）：这些版本的 GTK 和新版 KWin 不兼容，现在遇到时自动改用 X11（XWayland）显示（#658）
 
 ## [0.5.8] - 2026-12-18
 
