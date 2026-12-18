@@ -329,15 +329,39 @@ func settingsMap(s settings.Settings) map[string]any {
 	return hideLinks(m).(map[string]any)
 }
 
-// settingsJSON is s as its JSON keys, with nothing hidden.
+// settingsJSON is s as its JSON keys, with nothing hidden. Every setting is
+// there: one that settings.json leaves out while it is empty is as empty as
+// its kind gets.
 func settingsJSON(s settings.Settings) map[string]any {
 	b, _ := json.Marshal(s)
 	m := map[string]any{}
 	_ = json.Unmarshal(b, &m)
+	for _, f := range reflect.VisibleFields(reflect.TypeFor[settings.Settings]()) {
+		k, _, _ := strings.Cut(f.Tag.Get("json"), ",")
+		if _, ok := m[k]; ok || k == "" || k == "-" || !f.IsExported() {
+			continue
+		}
+		m[k] = emptyJSON(f.Type)
+	}
 	if m["mcpPolicy"] == "" {
 		m["mcpPolicy"] = "ask"
 	}
 	return m
+}
+
+// emptyJSON is the empty value of t as JSON reads it: a list or a map with
+// nothing in it rather than null, which doesn't say what goes there.
+func emptyJSON(t reflect.Type) any {
+	switch t.Kind() {
+	case reflect.Slice:
+		return []any{}
+	case reflect.Map:
+		return map[string]any{}
+	}
+	var v any
+	b, _ := json.Marshal(reflect.Zero(t).Interface())
+	_ = json.Unmarshal(b, &v)
+	return v
 }
 
 // linkLogin is the login a link has before its host, and linkKey the value
@@ -812,7 +836,7 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "get_settings", Title: "Settings", ReadOnly: true,
-				Description: "All saved settings as settings.json has them (secrets hidden), the keys update_settings can change, and the choices of the keys that take one of a few values.",
+				Description: "All settings by their keys in settings.json, the empty ones too (secrets hidden), the keys update_settings can change, and the choices of the keys that take one of a few values.",
 				Run: func(ctx context.Context, s *mcp.Session, _ json.RawMessage) (any, error) {
 					st := a.settings.Get()
 					return map[string]any{"settings": settingsMap(st), "editable": editable(st), "choices": settingChoices()}, nil
@@ -1436,6 +1460,7 @@ func (a *App) settingsPatch(changes map[string]json.RawMessage, local, confirmed
 			return nil, fmt.Errorf("%s can't be changed here (%s)", k, map[string]string{
 				"mcpPolicy": "only the user sets it, in Settings > MCP", "rules": "use add_rule and remove_rule",
 				"mode": "use set_mode", "systemProxy": "use set_takeover", "tun": "use set_takeover", "paused": "use set_takeover",
+				"importedRouting": "use set_routing_source",
 			}[k])
 		case !slices.Contains(ok, k):
 			return nil, fmt.Errorf("unknown setting %q; get_settings lists them", k)
