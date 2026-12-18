@@ -100,6 +100,8 @@ type App struct {
 	// Mac asking for an administrator: the status then offers the
 	// authorization in place of another try (issue 189).
 	proxyAdmin, dnsAdmin atomic.Bool
+	// clash is whether clash:// links come to Bowel (app_clashlinks.go).
+	clash clashLinks
 	// openAtLogin is whether Moho is a login item, as last read.
 	openAtLogin bool
 	// loginNeedsAdmin: Windows won't start it at login, for the program is
@@ -449,6 +451,7 @@ func (a *App) start() {
 	registerFonts()
 	a.openAtLogin = mygo.App.OpenAtLogin()
 	a.loginNeedsAdmin = loginNeedsAdmin()
+	a.lookClashLinks()
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
 	a.startInterface(a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin())
@@ -2412,9 +2415,15 @@ func (a *App) detectProvider(input string) (string, error) {
 }
 
 func (a *App) addProvider(ctx context.Context, input string) (ProviderView, error) {
+	return a.addProviderNamed(ctx, input, "")
+}
+
+// addProviderNamed is addProvider under name, "" for the one the provider
+// has itself.
+func (a *App) addProviderNamed(ctx context.Context, input, name string) (ProviderView, error) {
 	done := a.begin("add")
 	defer done()
-	p, err := a.providers.Add(ctx, a.http, input)
+	p, err := a.providers.AddNamed(ctx, a.http, input, name)
 	if err != nil {
 		return ProviderView{}, err
 	}
@@ -3303,7 +3312,7 @@ func (a *App) snapshot() Snapshot {
 	snap := Snapshot{
 		Update: a.updateView(), UpdateInfo: a.updateInfo(),
 		Mode: s.Mode, Pending: pending, Version: mygo.App.Version(), RuleCount: a.ruleCount(s),
-		Settings: s, ConfigPath: a.core.ConfigPath(), OpenAtLogin: openAtLogin, LoginNeedsAdmin: loginAdmin, RuleSets: a.ruleSetViews(s), Packs: a.packViews(s),
+		Settings: s, ConfigPath: a.core.ConfigPath(), OpenAtLogin: openAtLogin, LoginNeedsAdmin: loginAdmin, ClashLinks: a.clash.view(), RuleSets: a.ruleSetViews(s), Packs: a.packViews(s),
 		ControllerTCP: a.core.TCPAddr(),
 		CanUndoImport: a.canUndoImport(),
 		Core:          Core{State: string(cs.State), Version: cs.Version, Memory: a.mon.Now().Memory, Error: cs.Error},

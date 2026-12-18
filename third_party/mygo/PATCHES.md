@@ -64,6 +64,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | internal/raster/clipmask.go、raster.go | Bowel 新增 | 只沿坐标轴缩放和平移的圆角裁剪，遮罩内部整段填充，只有边缘逐像素计算，像素与原来一致。安卓滚到头的拉伸回弹每帧都让每张圆角卡片重算遮罩，OPPO Pad Mini 上设置的皮肤一屏由 52 帧升到 110 帧左右 |
 | ui/window.go (+occluded_test.go) | Bowel 新增 | 最后一个窗口关掉时也释放共用的字形图集，原来只有窗口藏着满 5 秒才释放。轻量模式关窗口后，托盘里的 app 不再留着界面的字形 | Bowel #655，待提上游 |
 | internal/linux/{waylandfallback,app}.go, docs/architecture.md (+waylandfallback_test.go) | Bowel 新增 | GTK 4.15～4.18 按合成器给的最高版本绑定 `zwp_linux_dmabuf_v1`，第 6 版起没有 `main_device` 事件，GTK 在 `gtk_init_check` 里读空指针崩溃；KWin 从 Plasma 6.8 起提供第 6 版。GTK 启动前先问合成器的版本，会崩时让 GDK 只用 X11（`gdk_set_allowed_backends`，不改环境变量） | Bowel #658，beta.14 未包含，待提上游 |
+| cmd/mygo/{config,bundle,nsis,dev}.go, deeplink.go, internal/{platform,darwin,linux,windows,fake,web,unsupported} 的 deeplink 部分, packages/cli/index.d.ts, docs/{app,configuration}.md（及 docs-zh）(+cli_test.go, deeplink_test.go, internal/linux/deeplink_scheme_test.go) | Bowel 新增 | `optionalUrlSchemes`：别的应用也有的协议（`clash`），安装时不注册，macOS 上以 `LSHandlerRank` `Alternate` 声明，排在别的应用后面，运行时 `RegisterURLScheme` 才成为默认。`URLSchemeHandler`/`SetURLSchemeHandler` 查出并还给原来的应用；macOS 的 `UnregisterURLScheme` 改为交给另一个声明了该协议的应用，没有时返回 `ErrUnsupported` | 未提上游 |
 
 ## 还没搬过来的补丁
 
