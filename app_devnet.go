@@ -37,10 +37,13 @@ var devWatch = devnet.Watch
 // watcher fires.
 const devEvery = 20 * time.Second
 
-// devFollowUp is how long after a kernel route event devLoop checks once more,
-// so split DNS (which arrives via scutil --dns without an AF_ROUTE message)
-// catches up without waiting for the next devEvery tick. Tests may shorten it.
-var devFollowUp = 3 * time.Second
+// devWait is how long the routes have to stay quiet after a kernel route
+// event before the networks are read. A VPN writes its split DNS with scutil,
+// which sends no AF_ROUTE message, a moment after its routes: reading once it
+// has settled sees both, so one connect reloads once. Each new event starts
+// it again; routes that never go quiet are read on the devEvery tick. Tests
+// shorten it.
+var devWait = 3 * time.Second
 
 // ipv6Watch finds out whether the network has IPv6. Tests replace it.
 var ipv6Watch interface {
@@ -217,17 +220,17 @@ func (a *App) devLoop() {
 	changes := devWatch(ctx)
 	t := time.NewTicker(devEvery)
 	defer t.Stop()
-	var followT *time.Timer
-	var followC <-chan time.Time
-	stopFollow := func() {
-		if followT != nil {
-			followT.Stop()
-			followT, followC = nil, nil
+	var waitT *time.Timer
+	var waitC <-chan time.Time
+	stopWait := func() {
+		if waitT != nil {
+			waitT.Stop()
+			waitT, waitC = nil, nil
 		}
 	}
-	defer stopFollow()
+	defer stopWait()
 	for {
-		var tick, watched bool
+		var tick bool
 		select {
 		case <-ctx.Done():
 			return
@@ -236,12 +239,18 @@ func (a *App) devLoop() {
 				changes = nil
 				continue
 			}
-			watched = true
-		case <-followC:
-			followT, followC = nil, nil
+			if waitT == nil {
+				waitT = time.NewTimer(devWait)
+				waitC = waitT.C
+			} else {
+				waitT.Reset(devWait)
+			}
+			continue
+		case <-waitC:
+			waitT, waitC = nil, nil
 		case <-t.C:
 			tick = true
-			stopFollow()
+			stopWait()
 		}
 		if a.isQuitting() {
 			return
@@ -249,18 +258,9 @@ func (a *App) devLoop() {
 		// A phone's app in the background: its networks are read again on
 		// the first turn after it comes back.
 		if a.away.Load() {
-			stopFollow()
 			continue
 		}
 		a.devSync()
-		if watched && devFollowUp > 0 {
-			if followT == nil {
-				followT = time.NewTimer(devFollowUp)
-				followC = followT.C
-			} else {
-				followT.Reset(devFollowUp)
-			}
-		}
 		// Without a window nothing shows the tools or the sources.
 		if tick {
 			if a.tools.ticks++; a.tools.ticks%toolsEvery == 0 && !a.headless {

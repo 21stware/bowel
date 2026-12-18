@@ -41,8 +41,8 @@ func newWatchTestApp(t *testing.T) *App {
 	return a
 }
 
-// TestDevLoopWatchImmediateAndSettled verifies that devLoop reacts immediately
-// to devWatch notifications (instead of waiting for devEvery), still routes
+// TestDevLoopWatchImmediateAndSettled verifies that devLoop reacts to devWatch
+// notifications (instead of waiting for devEvery), still routes
 // them through TunnelSettler (#621), respects away/tools ticks, and cancels
 // the watcher cleanly on shutdown.
 func TestDevLoopWatchImmediateAndSettled(t *testing.T) {
@@ -53,11 +53,11 @@ func TestDevLoopWatchImmediateAndSettled(t *testing.T) {
 	osProxy.restore = func(context.Context, sysproxy.Saved) error { return nil }
 	defer func() { osProxy = savedProxy }()
 
-	savedDetect, savedNow, savedWatch, savedFollowUp, savedIPv6 := devDetect, devNow, devWatch, devFollowUp, ipv6Watch
+	savedDetect, savedNow, savedWatch, savedWait, savedIPv6 := devDetect, devNow, devWatch, devWait, ipv6Watch
 	defer func() {
-		devDetect, devNow, devWatch, devFollowUp, ipv6Watch = savedDetect, savedNow, savedWatch, savedFollowUp, savedIPv6
+		devDetect, devNow, devWatch, devWait, ipv6Watch = savedDetect, savedNow, savedWatch, savedWait, savedIPv6
 	}()
-	devFollowUp = 0
+	devWait = 0
 
 	var mu sync.Mutex
 	curEnv := devnet.Env{PrimaryIface: "en0"}
@@ -116,7 +116,7 @@ func TestDevLoopWatchImmediateAndSettled(t *testing.T) {
 		select {
 		case <-synced:
 		case <-time.After(2 * time.Second):
-			t.Fatal("devLoop did not react immediately to devWatch event")
+			t.Fatal("devLoop did not react to devWatch event")
 		}
 		deadline := time.Now().Add(time.Second)
 		for time.Now().Before(deadline) {
@@ -130,7 +130,7 @@ func TestDevLoopWatchImmediateAndSettled(t *testing.T) {
 		}
 	}
 
-	// 1. Tailscale connects: picked up immediately without waiting 20s.
+	// 1. Tailscale connects: picked up without waiting 20s.
 	trigger(time.Second, func(e *devnet.Env) {
 		e.Tailscale = devnet.Tailscale{
 			Installed: true, State: "Running", Iface: "utun9",
@@ -140,7 +140,7 @@ func TestDevLoopWatchImmediateAndSettled(t *testing.T) {
 	})
 	got := a.devEnv()
 	if got.Tailscale.Iface != "utun9" || len(got.Tailscale.SplitDNS) != 1 {
-		t.Fatalf("expected immediate Tailscale detection, got %+v", got.Tailscale)
+		t.Fatalf("expected Tailscale detection, got %+v", got.Tailscale)
 	}
 	// Watch events must not increment periodic tools ticks.
 	if a.tools.ticks != 0 {
@@ -191,11 +191,11 @@ func TestDevLoopWatchImmediateAndSettled(t *testing.T) {
 	}
 }
 
-// TestDevLoopFollowUpCatchesLateSplitDNS verifies that when a VPN brings up
-// routes first (firing AF_ROUTE) and registers split DNS shortly after (without
-// another AF_ROUTE event), devLoop's follow-up check catches the split DNS
-// without waiting for devEvery, and TunnelSettler merges both into one change.
-func TestDevLoopFollowUpCatchesLateSplitDNS(t *testing.T) {
+// TestDevLoopWaitsForLateSplitDNS verifies that when a VPN brings up routes
+// (firing AF_ROUTE, in more than one burst) and registers split DNS a moment
+// later (without another AF_ROUTE event), devLoop reads the networks once,
+// after they settle, and sees both: one connect is one read and one reload.
+func TestDevLoopWaitsForLateSplitDNS(t *testing.T) {
 	savedProxy := osProxy
 	osProxy.enable = func(string, int, []string) error { return nil }
 	osProxy.disable = func() error { return nil }
@@ -203,24 +203,21 @@ func TestDevLoopFollowUpCatchesLateSplitDNS(t *testing.T) {
 	osProxy.restore = func(context.Context, sysproxy.Saved) error { return nil }
 	defer func() { osProxy = savedProxy }()
 
-	savedDetect, savedNow, savedWatch, savedFollowUp, savedIPv6 := devDetect, devNow, devWatch, devFollowUp, ipv6Watch
+	savedDetect, savedNow, savedWatch, savedWait, savedIPv6 := devDetect, devNow, devWatch, devWait, ipv6Watch
 	defer func() {
-		devDetect, devNow, devWatch, devFollowUp, ipv6Watch = savedDetect, savedNow, savedWatch, savedFollowUp, savedIPv6
+		devDetect, devNow, devWatch, devWait, ipv6Watch = savedDetect, savedNow, savedWatch, savedWait, savedIPv6
 	}()
-	devFollowUp = 40 * time.Millisecond
+	devWait = 400 * time.Millisecond
 
 	var mu sync.Mutex
 	curEnv := devnet.Env{PrimaryIface: "en0"}
 	curNow := time.Now()
-	synced := make(chan struct{}, 32)
+	synced := make(chan devnet.Env, 32)
 	devDetect = func(context.Context, bool) devnet.Env {
 		mu.Lock()
 		e := curEnv
 		mu.Unlock()
-		select {
-		case synced <- struct{}{}:
-		default:
-		}
+		synced <- e
 		return e
 	}
 	devNow = func() time.Time {
@@ -246,73 +243,72 @@ func TestDevLoopFollowUpCatchesLateSplitDNS(t *testing.T) {
 		<-loopDone
 	}()
 
-	waitSync := func(prevAt time.Time) time.Time {
+	set := func(d time.Duration, e devnet.Env) {
+		mu.Lock()
+		curNow = curNow.Add(d)
+		curEnv = e
+		mu.Unlock()
+	}
+	none := func(what string, d time.Duration) {
 		t.Helper()
 		select {
-		case <-synced:
-		case <-time.After(2 * time.Second):
-			t.Fatal("timed out waiting for devSync")
+		case e := <-synced:
+			t.Fatalf("%s: read the networks too soon: %+v", what, e)
+		case <-time.After(d):
 		}
+	}
+	read := func(what string) devnet.Env {
+		t.Helper()
+		select {
+		case e := <-synced:
+			return e
+		case <-time.After(3 * time.Second):
+			t.Fatalf("%s: the networks were not read", what)
+		}
+		return devnet.Env{}
+	}
+	stored := func(what string, vpns, resolvers int) {
+		t.Helper()
 		deadline := time.Now().Add(time.Second)
-		for time.Now().Before(deadline) {
-			a.dev.mu.Lock()
-			at := a.dev.at
-			a.dev.mu.Unlock()
-			if at.After(prevAt) {
-				return at
+		for {
+			got := a.devEnv()
+			if len(got.VPNs) == vpns && len(got.Resolvers) == resolvers {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("%s: got %+v", what, got)
 			}
 			time.Sleep(5 * time.Millisecond)
 		}
-		t.Fatal("timed out waiting for detectDev to store env")
-		return prevAt
 	}
 
 	vpn := devnet.Tunnel{Iface: "utun6", Kind: "vpn", Prefixes: []netip.Prefix{netip.MustParsePrefix("10.8.0.0/16")}}
 	resolver := devnet.Resolver{Domain: "corp.example", Servers: []string{"10.8.0.53"}, Iface: "utun6"}
 
-	var at time.Time
-	// Two full on/off cycles where routes arrive on AF_ROUTE and split DNS
-	// arrives before the follow-up check (no second AF_ROUTE event).
 	for round := range 2 {
-		mu.Lock()
-		curNow = curNow.Add(time.Minute)
-		curEnv = devnet.Env{PrimaryIface: "en0", VPNs: []devnet.Tunnel{vpn}}
-		mu.Unlock()
+		// Connect: the routes land in two bursts, the split DNS after them.
+		set(time.Minute, devnet.Env{PrimaryIface: "en0", VPNs: []devnet.Tunnel{vpn}})
 		events <- struct{}{}
-		at = waitSync(at)
-		if got := a.devEnv(); len(got.VPNs) != 1 || len(got.Resolvers) != 0 {
-			t.Fatalf("round %d routes-only: %+v", round, got)
-		}
-
-		// Split DNS appears 3s later; the scheduled follow-up catches it.
-		mu.Lock()
-		curNow = curNow.Add(3 * time.Second)
-		curEnv.Resolvers = []devnet.Resolver{resolver}
-		mu.Unlock()
-		at = waitSync(at)
-		if got := a.devEnv(); len(got.VPNs) != 1 || len(got.Resolvers) != 1 || got.Resolvers[0].Domain != "corp.example" {
-			t.Fatalf("round %d follow-up missed late split DNS: %+v", round, got)
-		}
-
-		// Disconnect on AF_ROUTE, wait for initial sync + follow-up sync.
-		mu.Lock()
-		curNow = curNow.Add(time.Minute)
-		curEnv = devnet.Env{PrimaryIface: "en0"}
-		mu.Unlock()
+		none(fmt.Sprintf("round %d first routes", round), 150*time.Millisecond)
 		events <- struct{}{}
-		at = waitSync(at)
-		at = waitSync(at)
-		if got := a.devEnv(); len(got.VPNs) != 0 || len(got.Resolvers) != 0 {
-			t.Fatalf("round %d off: %+v", round, got)
+		none(fmt.Sprintf("round %d more routes", round), 150*time.Millisecond)
+		set(time.Second, devnet.Env{PrimaryIface: "en0", VPNs: []devnet.Tunnel{vpn}, Resolvers: []devnet.Resolver{resolver}})
+		if e := read(fmt.Sprintf("round %d connect", round)); len(e.VPNs) != 1 || len(e.Resolvers) != 1 {
+			t.Fatalf("round %d: read before the split DNS landed: %+v", round, e)
 		}
+		stored(fmt.Sprintf("round %d connect", round), 1, 1)
+
+		// Disconnect: one read once the routes are gone.
+		set(time.Minute, devnet.Env{PrimaryIface: "en0"})
+		events <- struct{}{}
+		if e := read(fmt.Sprintf("round %d disconnect", round)); len(e.VPNs) != 0 || len(e.Resolvers) != 0 {
+			t.Fatalf("round %d disconnect: %+v", round, e)
+		}
+		stored(fmt.Sprintf("round %d disconnect", round), 0, 0)
 	}
 
-	// Follow-up must not re-arm itself indefinitely.
-	select {
-	case <-synced:
-		t.Fatal("unexpected extra devSync after follow-up completed")
-	case <-time.After(120 * time.Millisecond):
-	}
+	// Nothing is read again until the next event or tick.
+	none("after the last read", 2*devWait)
 	if a.tools.ticks != 0 {
 		t.Fatalf("tools.ticks=%d, want 0", a.tools.ticks)
 	}
