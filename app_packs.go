@@ -230,8 +230,16 @@ func (a *App) packViews(s settings.Settings) map[string]PackView {
 	return out
 }
 
-// checkPack fetches a source and checks it as a pack, saving nothing.
+// checkPack fetches a source and checks it as a pack, saving nothing. A
+// link into the gallery is read through its signed index, and only so.
 func (a *App) checkPack(ctx context.Context, source string) (*pack.Fetched, error) {
+	raw, err := pack.Locate(source)
+	if err != nil {
+		return nil, err
+	}
+	if _, in := a.packCatalog().In(raw); in {
+		return a.fetchGalleryLink(ctx, raw)
+	}
 	return pack.Fetch(ctx, a.http, source)
 }
 
@@ -304,7 +312,7 @@ func (a *App) importPack(ctx context.Context, f *pack.Fetched, c packChoice) (st
 		return slices.ContainsFunc(plan.Removed, func(r routes.RemovedGroup) bool {
 			same := r.Source == f.Raw
 			if f.Gallery != "" || r.Gallery != "" {
-				same = r.Gallery == f.Gallery
+				same = r.Gallery == f.Gallery || r.Gallery == "" && a.packCatalog().IsFileOf(r.Source, f.Gallery)
 			}
 			return r.Group.Pack == id && !same
 		})
@@ -442,7 +450,7 @@ func (a *App) updatePack(ctx context.Context, id string) error {
 		return errors.New(i18n.T("没有这个服务包", "No such service pack"))
 	}
 	was, _ := a.packs.Saved(id)
-	if was.Meta.Gallery != "" {
+	if a.followsGallery(was.Meta) {
 		idx, err := a.galleryPacks(ctx, true)
 		if err == nil {
 			err = a.upgradeGalleryPack(ctx, idx, id)

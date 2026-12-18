@@ -72,7 +72,11 @@ func useGallery(t *testing.T, a *App, site *gallerySite) {
 	saved := packCatalogP
 	packCatalogP = &pack.Catalog{IndexURL: site.srv.URL + "/packs/index.json", PublicKey: site.pub, Client: site.srv.Client()}
 	a.packCatalog() // the Once is spent on the test's
-	t.Cleanup(func() { packCatalogP = saved })
+	t.Cleanup(func() {
+		if packCatalogP = saved; saved == nil {
+			packCatalogOnce = sync.Once{} // made again when wanted
+		}
+	})
 }
 
 func galleryHitPack(version, more string) string {

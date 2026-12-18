@@ -301,7 +301,7 @@ func TestPackGalleryList(t *testing.T) {
 		t.Errorf("asked for %s", e.ID)
 	}
 	tt.Advance(time.Second)
-	for _, want := range []string{"导入服务包「Notion」", "来自 Bowel 服务包库，已核对签名。"} {
+	for _, want := range []string{"导入服务包「Notion」", "来自 Bowel 服务包库，已核对签名。", "版本 1.0.0。"} {
 		if !hasTextPart(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}

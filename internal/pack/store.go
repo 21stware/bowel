@@ -498,6 +498,18 @@ func (s *Store) put(id string, data []byte, p *Pack, m Meta) (changed bool, err 
 // its place. As with Update, only the file changes: the apps agreed to
 // stay as they were.
 func (s *Store) Upgrade(id string, f *Fetched) (changed bool, err error) {
+	return s.upgrade(id, f, false)
+}
+
+// Adopt makes pack id, imported from a link to the gallery's file, the
+// gallery's pack f from now on. Its file becomes f's whatever version it
+// had, as it was never checked against the signed index; what the user
+// agreed to stays as it was, as with Upgrade.
+func (s *Store) Adopt(id string, f *Fetched) (changed bool, err error) {
+	return s.upgrade(id, f, true)
+}
+
+func (s *Store) upgrade(id string, f *Fetched, adopt bool) (changed bool, err error) {
 	s.mu.Lock()
 	m, ok := s.meta[id]
 	was := s.packs[id]
@@ -505,13 +517,13 @@ func (s *Store) Upgrade(id string, f *Fetched) (changed bool, err error) {
 	if !ok {
 		return false, errors.New(i18n.T("没有这个服务包", "No such service pack"))
 	}
-	if f.Pack == nil || f.Gallery == "" || f.Gallery != m.Gallery {
+	if f.Pack == nil || f.Gallery == "" || f.Gallery != m.Gallery && !(adopt && m.Gallery == "") {
 		return false, errors.New(i18n.T("不是这个服务包的新版本", "Not a newer version of this service pack"))
 	}
 	if err := sameKind(was, f.Pack); err != nil {
 		return false, err
 	}
-	m.Source, m.Version, m.FetchedAt, m.Error = f.Raw, f.Version, time.Now(), ""
+	m.Source, m.Gallery, m.Version, m.FetchedAt, m.Error = f.Raw, f.Gallery, f.Version, time.Now(), ""
 	return s.put(id, f.Data, f.Pack, m)
 }
 

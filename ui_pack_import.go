@@ -235,7 +235,8 @@ type packApps struct {
 type packSum struct {
 	Name, Where      string // Where: a link's host, or the file's name
 	Local            bool
-	Gallery          bool // from the gallery, checked against its signed index
+	Gallery          bool   // from the gallery, checked against its signed index
+	Version          string // the gallery's, as it will be installed
 	Author, Homepage string
 	// Group is the group the policy names, when it is there; New says the
 	// policy asks for a group of the service's own, Ask names a group it
@@ -336,7 +337,7 @@ func packSumOf(f *pack.Fetched, all []routes.Route, users []routes.UserRule) pac
 		s.Policy = &p.Group.Policy
 	}
 	if h := pack.Host(f.Raw); f.Gallery != "" {
-		s.Gallery, s.Where = true, h
+		s.Gallery, s.Version, s.Where = true, f.Version, h
 	} else if h != "" {
 		s.Where = h
 	} else {
@@ -639,6 +640,9 @@ func (u *UI) packConfirm(p *pal, f *pack.Fetched, s packSum, back *packBack) {
 		trust = i18n.T("它的规则会决定哪些流量走哪里，服务包库更新时规则也跟着更新。", "Its rules decide where traffic goes, and they change when the gallery's version does.")
 	}
 	sep := i18n.T("", " ") // between sentences: none in Chinese and Japanese
+	if s.Version != "" {
+		from += sep + fmt.Sprintf(i18n.T("版本 %s。", "Version %s."), s.Version)
+	}
 	if s.Author != "" {
 		from += sep + fmt.Sprintf(i18n.T("作者：%s。", "By %s."), s.Author)
 	}
