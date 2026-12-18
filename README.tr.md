@@ -10,7 +10,7 @@ Bowel; macOS, Windows, Linux ve Android için <a href="https://github.com/MetaCu
 
 <p align="center">
   <a href="https://github.com/21stware/bowel/releases/latest"><b>İndir</b></a> ·
-  <a href="https://bowel.dev/en/">Web Sitesi</a> ·
+  <a href="https://bowel.dev/">Web Sitesi</a> ·
   <a href="https://bowel.dev/en/docs/">Belgeler</a> ·
   <a href="https://t.me/+BI3KVgBn7SE3YjVh">Telegram</a> ·
   <a href="README.md">English</a> ·
