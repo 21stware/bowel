@@ -76,7 +76,7 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
 <img src="site/shots/panel-zh.webp" width="300" alt="菜单栏面板">
 
 ### 主题皮肤
-十七种皮肤，换的是整个界面的样子。
+十七种内置皮肤，换的是整个界面的样子；[皮肤库](https://bowel.dev/skins/)里还有社区做的，点一下就能在 Bowel 里打开。
 
 <table>
   <tr>
@@ -106,6 +106,7 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
   </tr>
   <tr>
     <td><img src="site/shots/skin-samaritan-zh.webp" alt="Samaritan"><br><sub>Samaritan</sub></td>
+    <td><img src="site/shots/skin-christmas-zh.webp" alt="圣诞"><br><sub>圣诞</sub></td>
   </tr>
 </table>
 
@@ -258,7 +259,7 @@ go tool mygo build -platform ios/simulator .   # App，模拟器用
 
 - 工作原理与代码结构：[docs/architecture.md](docs/architecture.md)
 - 产品信息架构：[docs/product-ia.md](docs/product-ia.md)
-- 官网是 `site/` 下的静态页面，直接打开 `site/index.html` 即可预览。网站上的文档由 `docs/guide/`（以及 `docs/cli*.md`、`docs/gateway.md`）里的 Markdown 由 `docs-site/` 里的 Fumadocs 应用生成，页面的顺序在它的 `pages.ts` 里：装好 Node.js 22 后运行 `python3 scripts/build-site.py`，整个网站写到 `build/site/`。合入 `main` 后自动上线。改了用法的 PR，同时改 `docs/guide/` 里对应的页面，中英文都改。
+- 官网是 `site/` 下的静态页面：页面用英文写，繁体中文、日文和韩文在 `scripts/site-i18n.json`。`python3 scripts/build-site.py --no-docs` 不需要 Node.js，把页面生成到 `build/site/`，再用 `python3 -m http.server -d build/site` 预览。网站上的文档由 `docs/guide/`（以及 `docs/cli*.md`、`docs/gateway.md`）里的 Markdown 由 `docs-site/` 里的 Fumadocs 应用生成，页面的顺序在它的 `pages.ts` 里：装好 Node.js 22 后运行 `python3 scripts/build-site.py`，整个网站写到 `build/site/`。合入 `main` 后自动上线。改了用法的 PR，同时改 `docs/guide/` 里对应的页面，中英文都改。
 - 发版时先改 `mygo.json` 里的版本号，再推送对应的标签（如 `v0.2.0`）。GitHub Actions 会构建 macOS、Windows、Linux 和 Android 版，并发布到同一个 Release。iOS 版只在手动运行工作流时构建，不会发布。
 
 Bowel 原名 Moho。Go 模块仍是 `github.com/oboo/moho`，Bundle ID 仍是 `dev.moho.app`（保留 macOS 已授予的摄像头和录屏权限）。首次启动时，`~/Library/Application Support/Moho` 里的数据会迁移到 `…/bowel`。
