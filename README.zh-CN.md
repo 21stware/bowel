@@ -112,8 +112,10 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
 
 ### 其他
 - **自定义规则**：支持按域名、关键词、IP 段或 GeoSite / GeoIP 列表添加分流规则并测试匹配结果，也可以直接粘贴 mihomo 写法的规则；macOS、Windows、Linux 和 Android 10 及以上还可以按应用分流：在路由组里添加一条「应用」规则，这个应用的所有连接都走这个路由组。
+- **服务包**：一次导入一项服务需要的网站、规则集、应用和出口。可以从审核过的[服务包库](packs/)（现有 Notion、Figma、Slack 和 Linear）、链接或文件导入；确认之前不会添加任何内容，规则每天更新。见[服务包](https://bowel.dev/docs/routes/#服务包)。
+- **拦下 QUIC**：拒绝某个路由组的 QUIC（UDP 443），网页和应用改用 TCP，仍走同一个节点；节点对 UDP 限速或丢包时往往更稳。也可以用 `bowel route quic ai on`。
 - **出口位置实测**：通过 Cloudflare 请求实测节点真实的出口所在地。
-- **网关模式**（macOS、Linux）：支持作为局域网网关（旁路由）为电视、游戏机和手机提供代理服务。完整说明见 [docs/gateway.md](docs/gateway.md)，人和 agent 都可以照着做。
+- **网关模式**（macOS、Linux；Windows 上不能自动分配地址）：支持作为局域网网关（旁路由）为电视、游戏机和手机提供代理服务。完整说明见 [docs/gateway.md](docs/gateway.md)，人和 agent 都可以照着做。
 - **TUN**（macOS、Windows、Linux）：接管不遵循系统代理设置的应用程序流量。
 - **开发工具**（macOS、Linux）：Docker、终端和 Git 不读系统代理，Bowel 列出哪些没有接入，点一下写好它们自己的配置，撤销时原样删除。
 - **下载源**：实测 npm、pip、Go 和 Cargo 的官方源与各个镜像，点一下换源；当前的源连不上时，一键换到最快的那个，或让它重新走节点。
@@ -174,7 +176,7 @@ docker run -d --name bowel --restart unless-stopped -p 7899:7899 -v bowel:/data 
 | | macOS | Windows | Linux | Android |
 | --- | --- | --- | --- | --- |
 | 接管方式 | 系统代理或 TUN | 系统代理或 TUN | 系统代理（GNOME、KDE）或 TUN | 系统 VPN |
-| 网关模式 | 支持 | 不支持 | 支持 | 不支持 |
+| 网关模式 | 支持 | 仅手动设置 | 支持 | 不支持 |
 | 开发工具 | 支持 | 不支持 | 支持（zsh、bash） | 不支持 |
 | 扫描屏幕上的二维码 | 支持 | 支持 | 支持 | 不支持 |
 | 用摄像头扫描二维码 | 支持 | 不支持 | 不支持 | 支持 |
