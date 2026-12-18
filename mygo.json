@@ -1,7 +1,7 @@
 {
   "name": "bowel",
   "identifier": "dev.moho.app",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "out": "build",
   "urlSchemes": [
     "bowel"
