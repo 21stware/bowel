@@ -159,8 +159,13 @@ type App struct {
 	monCancel   context.CancelFunc
 	lastHash    [32]byte
 	emitQueued  bool
-	win         *mygo.Window
-	ui          *UI
+	// win and ui are the interface: nil before start, in a daemon, and
+	// while 轻量模式 has let it go (app_lightweight.go). open makes it, its
+	// window hidden or shown: openWindow, set as the app starts with one, so
+	// nil says the app has no interface at all.
+	win  *mygo.Window
+	ui   *UI
+	open func(hidden bool)
 
 	// picks are what the scheduled download tests chose, by route id, and
 	// downloadTried when each was last started; downloading, that some are
@@ -173,7 +178,8 @@ type App struct {
 	// for goroutines that may not wait on the main thread to ask.
 	winShown atomic.Bool
 	// trayTrim releases baked canvases and trims process memory after all
-	// desktop windows stay hidden in the tray for trayTrimAfter.
+	// desktop windows stay hidden in the tray for trayTrimAfter; in 轻量模式
+	// it lets the whole interface go.
 	trayTrim *time.Timer
 	// showGen counts calls to showWindow, so a prompt does not hide a
 	// window the user brought back while it waited for an answer.
@@ -444,7 +450,8 @@ func (a *App) start() {
 	a.loginNeedsAdmin = loginNeedsAdmin()
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
-	a.openWindow()
+	a.startInterface(a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin())
+	startSkinDev()
 	if desktopServices() { // a phone has no tray: mygo would only log that it can't
 		a.setupTray()
 	}
@@ -473,12 +480,29 @@ func (a *App) start() {
 	a.startNearby()
 }
 
-func (a *App) openWindow() {
+// startInterface opens the main window as the app starts, or keeps it
+// hidden in the menu bar; in 轻量模式 a hidden one is not made until it is
+// asked for.
+func (a *App) startInterface(hidden bool) {
+	a.mu.Lock()
+	a.open = a.openWindow
+	a.mu.Unlock()
+	if hidden && a.lightweight() {
+		a.syncDock()
+		return
+	}
+	a.open(hidden)
+}
+
+// openWindow makes the interface, its window hidden or shown. On the main
+// thread.
+func (a *App) openWindow(hidden bool) {
 	u := newUI(a)
 	// Before the window, so that its first frame already knows what there
 	// is: nothing to list opens on the first-run screen.
 	u.setSnapshot(a.snapshot())
 	u.setup.on.Set(len(u.snap.Peek().Providers) == 0)
+	u.tick.Set(a.tick())
 	win := mygo.NewWindow(mygo.WindowOptions{
 		Title: "Bowel", Width: 1060, Height: 760, MinWidth: 960, MinHeight: 660,
 		TitleBarStyle: mygo.TitleBarHidden, StateKey: "main",
@@ -493,14 +517,17 @@ func (a *App) openWindow() {
 		BackgroundColor: "light-dark(#f6f4ef, #171615)",
 		Content:         ui.View(u.view),
 		// Opened at login, Moho can stay in the menu bar.
-		Hidden: a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin(),
+		Hidden: hidden,
 	})
 	u.win = win
 	skinsUI.Store(u)
-	startSkinDev()
 	// Files dropped on the window: a .bowel backup (with its password, if it
 	// has one) or a Clash config / node list.
-	win.OnFileDrop(func(e *mygo.FileDropEvent) { u.dropFiles(e.Paths) })
+	win.OnFileDrop(func(e *mygo.FileDropEvent) {
+		if u := a.uiRef(); u != nil {
+			u.dropFiles(e.Paths)
+		}
+	})
 	a.mu.Lock()
 	a.ui = u
 	a.mu.Unlock()
@@ -517,12 +544,11 @@ func (a *App) openWindow() {
 	// the menu bar alone.
 	win.OnShow(func() { a.winShown.Store(true); a.cancelTrayTrim(); a.mon.Wake(); a.syncDock() })
 	win.OnHide(func() { a.winShown.Store(false); a.armTrayTrim(); a.syncDock() })
-	startHidden := a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin()
-	a.winShown.Store(!startHidden)
+	a.winShown.Store(!hidden)
 	a.mu.Lock()
 	a.win = win
 	a.mu.Unlock()
-	if startHidden {
+	if hidden {
 		a.armTrayTrim()
 	}
 	a.syncDock()
@@ -561,6 +587,17 @@ func (a *App) runTrayTrim() {
 	a.trayTrim = nil
 	a.mu.Unlock()
 	if q || a.winShown.Load() {
+		return
+	}
+	if a.lightweight() {
+		var released, held bool
+		mygo.RunOnMain(func() { released, held = a.releaseInterface() })
+		switch {
+		case released:
+			trimProcessMemory()
+		case held:
+			a.armTrayTrim()
+		}
 		return
 	}
 	if u != nil && (u.set.win.Load() != nil || u.clog.win.Load() != nil) {
@@ -618,7 +655,10 @@ type promptWindow interface {
 	NativeHandle() uintptr
 }
 
+// showWindow brings the main window to the front, made anew if 轻量模式 let
+// it go. On the main thread.
 func (a *App) showWindow() {
+	a.interfaceUp()
 	a.mu.Lock()
 	win := a.win
 	a.mu.Unlock()
@@ -1832,12 +1872,13 @@ func migrateData(dir string) {
 }
 
 // appOnly says whether next differs from old only in what the core does
-// not see: the language, starting hidden, the menu bar's speed (and the
+// not see: the language, starting hidden, 轻量模式, the menu bar's speed (and the
 // VPN notification's), the theme
 // color, the appearance, the skin and whether it moves, the board's
 // borders and the route its first card shows.
 func appOnly(old, next settings.Settings) bool {
 	next.Language, next.StartHidden, next.Accent, next.Appearance = old.Language, old.StartHidden, old.Accent, old.Appearance
+	next.Lightweight = old.Lightweight
 	next.Skin, next.Borders, next.CommonRegions, next.HeroRoute = old.Skin, old.Borders, old.CommonRegions, old.HeroRoute
 	next.SkinStill, next.LargeText = old.SkinStill, old.LargeText
 	next.TraySpeed, next.TraySpeedTwoLines, next.NoNotifySpeed = old.TraySpeed, old.TraySpeedTwoLines, old.NoNotifySpeed
@@ -1944,6 +1985,9 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 	if next.TraySpeed != old.TraySpeed || next.TraySpeedTwoLines != old.TraySpeedTwoLines {
 		a.mon.Wake() // the rates beside the icon: now, and at their own pace
 		a.trayTick()
+	}
+	if next.Lightweight && !old.Lightweight && a.hasGUI() && !a.winShown.Load() {
+		a.armTrayTrim() // turned on from a command with the window hidden already
 	}
 	if !reapply && appOnly(old, next) { // the core does not care
 		var err error
