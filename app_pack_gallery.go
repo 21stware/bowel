@@ -74,7 +74,9 @@ func (a *App) galleryInstalled(gid string) (routes.ServiceConf, string, bool) {
 
 // autoUpdateGalleryPacks compares the packs installed from the gallery
 // with its index, once every pack.UpdateEvery, and puts in the newer
-// versions. Only their rules change, as for a pack from a link.
+// versions. Only their rules change, as for a pack from a link. An index
+// that can't be read, as when starting offline, is tried again after
+// packGalleryRetry.
 func (a *App) autoUpdateGalleryPacks() {
 	packGalleryMu.Lock()
 	due := time.Since(packGalleryChecked) >= pack.UpdateEvery
@@ -96,8 +98,15 @@ func (a *App) autoUpdateGalleryPacks() {
 	}
 	if err := a.updateGalleryPacks(context.Background(), ids, true); err != nil {
 		log.Println("pack gallery:", err)
+		packGalleryMu.Lock()
+		packGalleryChecked = time.Now().Add(packGalleryRetry - pack.UpdateEvery)
+		packGalleryMu.Unlock()
 	}
 }
+
+// packGalleryRetry is how long after failing to read the index the app
+// tries again by itself.
+const packGalleryRetry = 15 * time.Minute
 
 // updateGalleryPacks puts in the newer versions the gallery has of packs
 // ids; fresh fetches the index again.
@@ -127,6 +136,7 @@ func (a *App) upgradeGalleryPack(ctx context.Context, idx *pack.Index, id string
 	}
 	e, ok := idx.Find(m.Gallery)
 	if !ok || !pack.Newer(e.Version, m.Version) || a.packCatalog().Installable(e) != nil {
+		a.packs.Checked(id)
 		return nil // gone from the gallery, or no newer one this app can use: keep it as it is
 	}
 	f, err := a.fetchGalleryPack(ctx, e)

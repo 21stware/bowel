@@ -141,6 +141,7 @@ func TestGalleryPackInTheCore(t *testing.T) {
 	}
 
 	// An index signed with another key is refused, and said on the pack.
+	good := site.pub
 	site.pub, _, _ = ed25519.GenerateKey(rand.Reader)
 	useGallery(t, a, site)
 	if err := a.updatePack(ctx, sv.Pack); err == nil {
@@ -148,5 +149,23 @@ func TestGalleryPackInTheCore(t *testing.T) {
 	}
 	if pv := a.packViews(a.settings.Get())[sv.Pack]; pv.Error == "" {
 		t.Error("the error isn't on the pack")
+	}
+
+	// By itself, the app tries again soon, not a day later.
+	packGalleryChecked = time.Time{}
+	t.Cleanup(func() { packGalleryChecked = time.Time{} })
+	a.autoUpdateGalleryPacks()
+	if next := time.Until(packGalleryChecked.Add(pack.UpdateEvery)); next > packGalleryRetry {
+		t.Errorf("tries again in %v", next)
+	}
+
+	// Once the index reads again, the error goes, with nothing newer too.
+	site.pub = good
+	useGallery(t, a, site)
+	if err := a.updatePack(ctx, sv.Pack); err != nil {
+		t.Fatal(err)
+	}
+	if pv := a.packViews(a.settings.Get())[sv.Pack]; pv.Error != "" {
+		t.Errorf("the error stays: %s", pv.Error)
 	}
 }

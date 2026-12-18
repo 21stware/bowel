@@ -447,6 +447,20 @@ func (s *Store) Failed(id string, err error) {
 	_ = s.saveLocked(id, nil, m)
 }
 
+// Checked records that pack id was compared with the gallery and is as it
+// should be: the error of an earlier try goes.
+func (s *Store) Checked(id string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m, ok := s.meta[id]
+	if !ok {
+		return
+	}
+	m.Error, m.FetchedAt = "", time.Now()
+	s.meta[id] = m
+	_ = s.saveLocked(id, nil, m)
+}
+
 // FromGallery is the installed pack that is gallery entry gid.
 func (s *Store) FromGallery(gid string) (string, Meta, bool) {
 	s.mu.Lock()
