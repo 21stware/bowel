@@ -6,6 +6,11 @@
 窗口按 GitHub 的 Markdown 显示这一节：代码、加粗、链接、`### 小标题` 和缩进两格的子条目都能用，
 `#123` 会链到这个仓库的 issue；一条写得长时，可以把细节拆成子条目。
 
+## [Unreleased]
+
+- 修复 `bowel settings`、`bowel tui` 和 MCP 的 `get_settings` 不列出空着或关着的部分设置（如 `traySpeedTwoLines`、`vpnOnDemand`、`commonRegions`），修改时报「没有这项设置」的问题；`BOWEL_SETTINGS` 也能设置它们了
+- 修复用 `bowel settings set` 或 MCP 把这些设置改回空或关闭时，提示没有变化、实际没有保存的问题
+
 ## [0.5.8] - 2026-12-18
 
 ### 服务包
