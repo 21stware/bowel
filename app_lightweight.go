@@ -74,14 +74,3 @@ func (u *UI) held() bool {
 	}
 	return u.near.ask.Peek() != nil
 }
-
-// onReopen is a second start on macOS, where Finder and Launchpad ask the
-// running app to open again rather than start another; visible says whether
-// it shows a window. In 轻量模式 the window comes back, as there is none to
-// find. On the main thread.
-func (a *App) onReopen(visible bool) {
-	if visible || !a.lightweight() || !a.hasGUI() || a.leaving || a.isQuitting() {
-		return
-	}
-	a.showWindow()
-}
