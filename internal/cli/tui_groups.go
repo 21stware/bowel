@@ -142,7 +142,7 @@ func (t *tui) groupKey(k rune) {
 	}
 }
 
-// chooseRestore opens the list of the built-in groups that were deleted,
+// chooseRestore opens the list of the groups that were deleted,
 // to bring one back.
 func (t *tui) chooseRestore() {
 	var out groupsAnswer
@@ -151,15 +151,15 @@ func (t *tui) chooseRestore() {
 		return
 	}
 	if len(out.Restorable) == 0 {
-		t.say(i18n.T("没有可以恢复的内置路由组", "No built-in route group to restore"), false)
+		t.say(i18n.T("没有可以恢复的路由组", "No route group to restore"), false)
 		return
 	}
 	var ids, labels []string
 	for _, g := range out.Restorable {
 		ids, labels = append(ids, g.ID), append(labels, g.Name)
 	}
-	t.choose = &chooser{title: i18n.T("恢复内置路由组", "Restore a built-in group"), options: ids, labels: labels, current: -1, done: func(id string) {
-		t.call(i18n.T("正在应用…", "Applying…"), fmt.Sprintf(i18n.T("已恢复路由组 %s 和它的内置服务", "Restored route group %s with its built-in services"), id), "restore_route_group", map[string]any{"route": id})
+	t.choose = &chooser{title: i18n.T("恢复路由组", "Restore a route group"), options: ids, labels: labels, current: -1, done: func(id string) {
+		t.call(i18n.T("正在应用…", "Applying…"), fmt.Sprintf(i18n.T("已恢复路由组 %s 和它的服务", "Restored route group %s with its services"), id), "restore_route_group", map[string]any{"route": id})
 	}}
 }
 

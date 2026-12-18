@@ -61,7 +61,8 @@ func (a *App) fetchGalleryPack(ctx context.Context, e pack.Entry) (*pack.Fetched
 	return a.packCatalog().Fetch(ctx, e)
 }
 
-// galleryInstalled is the service of gallery entry gid, if it is installed,
+// galleryInstalled is where gallery entry gid is, if it is installed
+// (routes.Plan.PackOf),
 // and the version installed.
 func (a *App) galleryInstalled(gid string) (routes.ServiceConf, string, bool) {
 	id, m, ok := a.packs.FromGallery(gid)
@@ -130,7 +131,8 @@ func (a *App) updateGalleryPacks(ctx context.Context, ids []string, fresh bool) 
 // upgradeGalleryPack puts in the gallery's version of installed pack id
 // when it is newer than the one installed. The caller marks the pack busy.
 func (a *App) upgradeGalleryPack(ctx context.Context, idx *pack.Index, id string) error {
-	_, m, ok := a.packs.Get(id)
+	was, ok := a.packs.Saved(id)
+	m := was.Meta
 	if !ok || m.Gallery == "" {
 		return nil
 	}
@@ -150,5 +152,5 @@ func (a *App) upgradeGalleryPack(ctx context.Context, idx *pack.Index, id string
 	if err != nil {
 		return err
 	}
-	return a.packFileChanged(ctx, id, changed)
+	return a.packFileChanged(ctx, id, changed, was)
 }

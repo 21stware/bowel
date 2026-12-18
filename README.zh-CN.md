@@ -112,7 +112,7 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
 
 ### 其他
 - **自定义规则**：支持按域名、关键词、IP 段或 GeoSite / GeoIP 列表添加分流规则并测试匹配结果，也可以直接粘贴 mihomo 写法的规则；macOS、Windows、Linux 和 Android 10 及以上还可以按应用分流：在路由组里添加一条「应用」规则，这个应用的所有连接都走这个路由组。
-- **服务包**：一次导入一项服务需要的网站、规则集、应用和出口。可以从审核过的[服务包库](packs/)（现有 Notion、Figma、Slack 和 Linear）、链接或文件导入；确认之前不会添加任何内容，规则每天更新。见[服务包](https://bowel.dev/docs/routes/#服务包)。
+- **服务包**：一次导入一项服务需要的网站、规则集、应用和出口。可以从审核过的[服务包库](packs/)（现有 Notion、Figma、Slack 和 Linear）、链接或文件导入；确认之前不会添加任何内容，规则每天更新。分组包会一次带来一个路由组和里面的几个服务。见[服务包](https://bowel.dev/docs/routes/#服务包)。
 - **拦下 QUIC**：拒绝某个路由组的 QUIC（UDP 443），网页和应用改用 TCP，仍走同一个节点；节点对 UDP 限速或丢包时往往更稳。也可以用 `bowel route quic ai on`。
 - **出口位置实测**：通过 Cloudflare 请求实测节点真实的出口所在地。
 - **网关模式**（macOS、Linux；Windows 上不能自动分配地址）：支持作为局域网网关（旁路由）为电视、游戏机和手机提供代理服务。完整说明见 [docs/gateway.md](docs/gateway.md)，人和 agent 都可以照着做。
