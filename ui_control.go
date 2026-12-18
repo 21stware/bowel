@@ -50,6 +50,8 @@ func controlHolds(id string) bool {
 // to where its things are changed.
 func (u *UI) openCell(id string) {
 	switch {
+	case wideWhole(id) && u.home.layout().wide: // squeezed, it comes back whole
+		u.home.fold()
 	case id == "routes" && u.hasRoutesTab():
 		u.openRoutes("", "")
 	case id == "hero" && u.hasRoutesTab() && !ui.Untrack(u.exitOpens):
@@ -356,6 +358,10 @@ func (u *UI) controlView(p *pal, id, v string, box ui.Rect) {
 	case "hero":
 		switch v {
 		case "normal":
+			if u.home.layout().wide {
+				u.exitWide(p, box)
+				return
+			}
 			u.exitNormal(p, box)
 		case "expanded":
 			u.exitExpanded(p, box)
@@ -383,6 +389,10 @@ func (u *UI) controlView(p *pal, id, v string, box ui.Rect) {
 	case "groups":
 		switch v {
 		case "normal":
+			if u.home.layout().wide {
+				u.groupsTable(p, box, true)
+				return
+			}
 			u.groupsNormal(p, box)
 		case "expanded":
 			u.groupsExpanded(p, box)
@@ -398,6 +408,10 @@ func (u *UI) controlView(p *pal, id, v string, box ui.Rect) {
 	case "apps":
 		switch v {
 		case "normal":
+			if u.home.layout().wide {
+				u.appsWide(p, box)
+				return
+			}
 			u.appsWatch(p, box)
 		case "expanded":
 			u.appsWatchOpen(p)
@@ -407,6 +421,10 @@ func (u *UI) controlView(p *pal, id, v string, box ui.Rect) {
 	case "events":
 		switch v {
 		case "normal":
+			if u.home.layout().wide {
+				u.notesWide(p, box)
+				return
+			}
 			u.notesWatch(p, box)
 		case "expanded":
 			u.notesOpen(p)
@@ -511,7 +529,8 @@ func (u *UI) exitNormal(p *pal, box ui.Rect) {
 		u.exitHead(p)
 		// The whole line, the flag, and the name, opens the cell, or the
 		// drawer where there is no other group to show.
-		leads := func() bool { return u.exitOpens() || u.flowPicks(now.Get().mode, now.Get().rid) }
+		wide := u.home.layout().wide // its nodes are under it
+		leads := func() bool { return !wide && u.exitOpens() || !wide && u.flowPicks(now.Get().mode, now.Get().rid) }
 		line := ui.ButtonBase().Key("flow-node").Group().Style(s.Direction(s.Horizontal), s.Gap(12), s.Align(s.Baseline), s.Margin(tight(8, 14), -8, 0, -8), s.Padding(2, 8), s.Radius(p.r(radiusBox)), s.MinWidth(0),
 			s.When(leads, s.Hover(s.Background(p.hover)), s.Pressed(s.Background(p.hair2))),
 			s.Cursor(s.CursorPointer)).
@@ -619,7 +638,7 @@ func (u *UI) exitHead(p *pal) {
 			if l.rid != "" {
 				swatch(p.routeColor(l.rid), 8).Style(s.NoShrink(true))
 			}
-			if l.opens {
+			if l.opens && !u.home.layout().wide {
 				boardKicker(p, "exit", l.label, false)
 				return
 			}
@@ -915,7 +934,9 @@ func (u *UI) flowButtons(p *pal, l flowHeadLook) {
 			u.cellTab().Set("rules")
 		})
 	default:
-		pill(p, i18n.T("换节点", "Change node"), true).Key("change").OnClick(func() { u.openDrawer(l.rid) })
+		if !u.home.layout().wide { // its nodes are in sight
+			pill(p, i18n.T("换节点", "Change node"), true).Key("change").OnClick(func() { u.openDrawer(l.rid) })
+		}
 		if l.imported {
 			return
 		}
@@ -1213,6 +1234,14 @@ const (
 	flowTodayW  = 96
 )
 
+// flowToday is flowTodayW, or with large text what its words take.
+func flowToday(p *pal) float32 {
+	if p.largeText {
+		return flowTodayW + 22
+	}
+	return flowTodayW
+}
+
 // flowCols are which of the table's columns there is room for.
 type flowCols struct{ policy, conns bool }
 
@@ -1333,7 +1362,7 @@ func (u *UI) groupsRow(p *pal, rs *ui.Store[routeRowItem], cols flowCols) {
 	}
 	pick := func() bool { return u.picks(u.route(rid)) && len(u.snap.Get().Nodes) > 0 }
 	openDrawer := func() {
-		if ui.Untrack(pick) {
+		if ui.Untrack(pick) && !u.home.layout().wide { // there its nodes show beside the table
 			u.openDrawer(rid)
 			return
 		}
@@ -1381,7 +1410,7 @@ func (u *UI) groupsRow(p *pal, rs *ui.Store[routeRowItem], cols flowCols) {
 			}
 			return "—"
 		})
-		ui.Column().Style(s.Width(flowTodayW), s.NoShrink(true), s.Gap(4), s.Align(s.End)).Children(func() {
+		ui.Column().Style(s.Width(flowToday(p)), s.NoShrink(true), s.Gap(4), s.Align(s.End)).Children(func() {
 			ui.Text(func() string {
 				if reject() {
 					return fmt.Sprintf(i18n.T("拦截 %d 次", "Blocked %d×"), u.tick.Get().Blocked)
@@ -1406,9 +1435,17 @@ func (u *UI) groupsRow(p *pal, rs *ui.Store[routeRowItem], cols flowCols) {
 
 // groupsExpanded is 分组出口 open: every group in a table, with what goes
 // through each.
-func (u *UI) groupsExpanded(p *pal, box ui.Rect) {
+func (u *UI) groupsExpanded(p *pal, box ui.Rect) { u.groupsTable(p, box, false) }
+
+// groupsTable is the table, as the open cell has it or, wide, as a large
+// window's board does, which has no way back to show.
+func (u *UI) groupsTable(p *pal, box ui.Rect, wide bool) {
 	cols := flowColsFor(box.W)
-	u.detailHead(p, "groups", groupsWord(), func() {
+	head := func(title func()) { u.detailHead(p, "groups", groupsWord(), title, nil) }
+	if wide {
+		head = func(func()) { u.groupsWideHead(p) }
+	}
+	head(func() {
 		ui.DynamicOn(func() string { return u.snap.Get().Mode }, func(m string) {
 			t := fmt.Sprintf(i18n.T("%d 个分组", "%d groups"), len(u.snap.Peek().Routes))
 			switch m {
@@ -1419,7 +1456,7 @@ func (u *UI) groupsExpanded(p *pal, box ui.Rect) {
 			}
 			detailTitle(p, t)
 		})
-	}, nil)
+	})
 	ui.Row().Key("flow-cols").Style(s.Gap(10), s.Padding(8, paneX, 6, paneX), s.Align(s.Center), ruleB(p), s.BorderColor(p.hair)).Children(func() {
 		col := func(w float32, name string, end bool) {
 			t := tableHeadText(p, name, p.mute)
@@ -1449,7 +1486,7 @@ func (u *UI) groupsExpanded(p *pal, box ui.Rect) {
 			col(flowConnsW, i18n.T("连接", "Conns"), true)
 		}
 		col(flowRateW, i18n.T("速度", "Speed"), true)
-		col(flowTodayW, i18n.T("今日", "Today"), true)
+		col(flowToday(p), i18n.T("今日", "Today"), true)
 	})
 	ui.ScrollView().Key("flow-table").Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 		ui.ForStore(func() []routeRowItem { return u.routeRows(p, box.W-2*paneX, 0, true, false) }, func(r routeRowItem) string { return r.rid }, func(rs *ui.Store[routeRowItem]) {

@@ -17,6 +17,8 @@ On a computer, the window's Proxy page is a board of cards. Click a card and it 
 - **Who's using it**: the app downloading the most now; opened, the next few.
 - **Just now**: the latest connections, which app went where, by which route group.
 
+In a large window (about 1320×780 and up, such as full screen) the page has a wide layout: the nodes to choose from are listed under Current exit, the group exits are a full table, and Apps and Recent events show more; in a larger window still, text and controls are drawn larger too. Click a route group in the table and its nodes show at the left. Opening another card folds the table to a strip and leaves Current exit where it is.
+
 <img src="../../site/shots/map-en.webp" width="880" alt="The exit map">
 
 ## Log
