@@ -13,6 +13,9 @@
 - 新增「轻量模式」：关闭窗口几秒后释放整个界面，不只是隐藏，后台占用的内存更少；菜单栏（托盘）、内核、命令行和 MCP 照常运行，再打开时重新载入，从总控开始。默认关闭，在「设置 › 通用」里打开，命令行是 `bowel settings set lightweight true`（#655）
 - 修复 macOS 上窗口关闭、只留在菜单栏时，从访达、启动台或用 `open` 再次打开 Bowel，窗口不出现的问题
 
+### Android
+- 修复导出配置时提示「已导出」、却没有让你选保存位置、也找不到文件的问题：现在会打开系统的文件选择器，取消就不再提示已导出。存储二维码图片也是这样（#665）
+
 ### 其他
 - 修复 `bowel settings`、`bowel tui` 和 MCP 的 `get_settings` 不列出空着或关着的部分设置（如 `traySpeedTwoLines`、`vpnOnDemand`、`commonRegions`），修改时报「没有这项设置」的问题；`BOWEL_SETTINGS` 也能设置它们了
 - 修复用 `bowel settings set` 或 MCP 把这些设置改回空或关闭时，提示没有变化、实际没有保存的问题

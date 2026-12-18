@@ -232,6 +232,7 @@ func newApp() (*App, error) {
 	}
 	migrateData(data)
 	migrateFlutter(data) // Android: the Flutter app's, which this one updates
+	dropExports(data)
 	fresh := !exists(filepath.Join(data, "settings.json"))
 	st, err := settings.Open(data)
 	if err != nil {
