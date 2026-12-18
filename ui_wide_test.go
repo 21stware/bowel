@@ -10,10 +10,11 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+	"github.com/oboo/moho/internal/settings"
 )
 
-// A large window draws larger and lays 总控 out wide; a small one and the
-// large text keep the board as it was.
+// A large window draws larger and lays 总控 out wide; a small one keeps the
+// board as it was. Large text has it too, in a window drawn less larger.
 func TestWideBoard(t *testing.T) {
 	for _, c := range []struct {
 		w, h, zoom float32
@@ -89,5 +90,42 @@ func wideShot(t *testing.T, tt *ui.Tester, dir, name string) {
 	defer f.Close()
 	if err := png.Encode(f, tt.Image()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestWideBoardLargeText(t *testing.T) {
+	for _, c := range []struct {
+		w, h, zoom float32
+		wide       bool
+	}{{1060, 760, 1, false}, {1440, 900, 1, true}, {1710, 1073, 1.1, true}} {
+		u := siteUI()
+		siteGroups(u)
+		u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); s.Settings.LargeText = true })
+		tt := ui.NewTester(u.view, c.w, c.h)
+		tt.Advance(2 * time.Second)
+		l := u.home.layout()
+		if got := c.w / l.w; l.wide != c.wide || got < c.zoom-.01 || got > c.zoom+.01 {
+			t.Errorf("%v×%v: wide %v, zoom %v", c.w, c.h, l.wide, got)
+		}
+		if dir := os.Getenv("BOWEL_WIDE_SHOTS"); dir != "" {
+			wideShot(t, tt, dir, fmt.Sprintf("%v-large", c.w))
+		}
+	}
+}
+
+// What the events leave of their cell on the wide board is the connections'
+// as they come, the group's alone with one shown.
+func TestWideBoardLive(t *testing.T) {
+	u := siteUI()
+	siteGroups(u)
+	tt := ui.NewTester(u.view, 1710, 1073)
+	tt.Advance(2 * time.Second)
+	if !tt.HasText("Arc → googlevideo.com") || !tt.HasText("Claude → api.anthropic.com") {
+		t.Error("no connections under the events")
+	}
+	u.focusOn("ai")
+	tt.Advance(2 * time.Second)
+	if tt.HasText("Arc → googlevideo.com") || !tt.HasText("Claude → api.anthropic.com") {
+		t.Error("with one group shown, not its connections alone")
 	}
 }

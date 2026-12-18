@@ -480,7 +480,7 @@ func (u *UI) layBoard(w, hh float32, x string, colY float32) boardLayout {
 	if u.hasRoutesTab() {
 		l := layControl(w, hh, x, colY, u.shownSettings().LargeText)
 		if u.wideBoard(w, hh) {
-			l.layWide(len(u.snap.Get().Routes), x)
+			l.layWide(len(u.snap.Get().Routes), x, u.shownSettings().LargeText)
 		}
 		return l
 	}
@@ -1800,10 +1800,16 @@ func stabilityBars(p *pal, hist []int, w, h float32) ui.Element {
 
 // stabilityDots is a node's recent tests as dots, oldest first, each in
 // its delay's color, a failure in the signal's; none tested, nothing.
+const stabilityDot, stabilityGap = 5, 3
+
+// stabilityDotsW is how wide stabilityDots draws hist.
+func stabilityDotsW(hist []int) float32 {
+	return float32(max(len(hist), 1))*(stabilityDot+stabilityGap) - stabilityGap
+}
+
 func stabilityDots(p *pal, hist []int) ui.Element {
-	const d, gap = 5, 3
-	n := len(hist)
-	return ui.Box().Style(style.Width(float32(max(n, 1))*(d+gap)-gap), style.Height(d), style.NoShrink(true)).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
+	const d, gap = stabilityDot, stabilityGap
+	return ui.Box().Style(style.Width(stabilityDotsW(hist)), style.Height(d), style.NoShrink(true)).AccessHidden(true).Draw(func(pt *ui.Painter, r ui.Rect) {
 		for i, ms := range hist {
 			col := p.signal
 			if ms > 0 {
@@ -2518,7 +2524,11 @@ func pickCells(p *pal, it pickRow) {
 	})
 	// Ping, with the recent tests as dots under it: one column, not
 	// two, so the name keeps the room.
-	ui.Column().Style(style.Width(nodeColW), style.NoShrink(true), style.Gap(4), style.Align(style.End)).Children(func() {
+	dots := float32(nodeColW)
+	if !it.testing { // as many as there are, clear of the line before them
+		dots = max(dots, stabilityDotsW(n.History))
+	}
+	ui.Column().Style(style.Width(dots), style.NoShrink(true), style.Gap(4), style.Align(style.End)).Children(func() {
 		ui.Text(fmtMs(n.Ping, n.Ping > 0)).Style(style.FontSize(textMeta), style.FontFeatures("tnum"), style.Width(nodeColW), style.NoWrap(true), style.TextAlign(style.End), style.TextColor(delayColor(p, n.Ping, n.Ping > 0)))
 		if it.testing {
 			ui.Box().Style(style.Width(36), style.Height(5), style.Radius(p.r(radiusPill)), style.Background(sub.Alpha(.2)))

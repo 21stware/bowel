@@ -408,6 +408,10 @@ func (u *UI) controlView(p *pal, id, v string, box ui.Rect) {
 	case "apps":
 		switch v {
 		case "normal":
+			if u.home.layout().wide {
+				u.appsWide(p, box)
+				return
+			}
 			u.appsWatch(p, box)
 		case "expanded":
 			u.appsWatchOpen(p)
@@ -417,6 +421,10 @@ func (u *UI) controlView(p *pal, id, v string, box ui.Rect) {
 	case "events":
 		switch v {
 		case "normal":
+			if u.home.layout().wide {
+				u.notesWide(p, box)
+				return
+			}
 			u.notesWatch(p, box)
 		case "expanded":
 			u.notesOpen(p)
@@ -1226,6 +1234,14 @@ const (
 	flowTodayW  = 96
 )
 
+// flowToday is flowTodayW, or with large text what its words take.
+func flowToday(p *pal) float32 {
+	if p.largeText {
+		return flowTodayW + 22
+	}
+	return flowTodayW
+}
+
 // flowCols are which of the table's columns there is room for.
 type flowCols struct{ policy, conns bool }
 
@@ -1394,7 +1410,7 @@ func (u *UI) groupsRow(p *pal, rs *ui.Store[routeRowItem], cols flowCols) {
 			}
 			return "—"
 		})
-		ui.Column().Style(s.Width(flowTodayW), s.NoShrink(true), s.Gap(4), s.Align(s.End)).Children(func() {
+		ui.Column().Style(s.Width(flowToday(p)), s.NoShrink(true), s.Gap(4), s.Align(s.End)).Children(func() {
 			ui.Text(func() string {
 				if reject() {
 					return fmt.Sprintf(i18n.T("拦截 %d 次", "Blocked %d×"), u.tick.Get().Blocked)
@@ -1470,7 +1486,7 @@ func (u *UI) groupsTable(p *pal, box ui.Rect, wide bool) {
 			col(flowConnsW, i18n.T("连接", "Conns"), true)
 		}
 		col(flowRateW, i18n.T("速度", "Speed"), true)
-		col(flowTodayW, i18n.T("今日", "Today"), true)
+		col(flowToday(p), i18n.T("今日", "Today"), true)
 	})
 	ui.ScrollView().Key("flow-table").Style(s.Grow(1), s.Basis(0), s.MinHeight(0)).Children(func() {
 		ui.ForStore(func() []routeRowItem { return u.routeRows(p, box.W-2*paneX, 0, true, false) }, func(r routeRowItem) string { return r.rid }, func(rs *ui.Store[routeRowItem]) {
@@ -2240,10 +2256,7 @@ func (u *UI) openAllConns() {
 
 // appsWatch is 应用 on the board: the busiest, in their group's color.
 func (u *UI) appsWatch(p *pal, box ui.Rect) {
-	n, wide := max(2, int((box.H-78)/26)), u.home.layout().wide
-	if !wide {
-		n = min(5, n)
-	}
+	n := min(5, max(2, int((box.H-78)/26)))
 	pad(14).Style(s.Padding(14, paneX, 14, paneX)).Children(func() {
 		boardKicker(p, "apps", appsWord(), false)
 		ui.Column().Style(s.Margin(6, 0, 0, 0), s.Grow(1), s.MinHeight(0), s.Overflow(s.ClipY)).Children(func() {
@@ -2257,9 +2270,6 @@ func (u *UI) appsWatch(p *pal, box ui.Rect) {
 						return ui.Text(app).Style(s.FontSize(textBody), s.FontWeight(600), s.TextColor(p.ink), s.SingleLine(true), s.NoShrink(true), s.MaxWidth(130))
 					})
 					ui.Text(func() string { return a().Host }).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.Basis(0), s.MinWidth(0))
-					if wide {
-						ui.Text(func() string { return fmt.Sprintf(i18n.T("%d 连接", "%d conns"), a().Conns) }).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true), s.NoShrink(true))
-					}
 					u.share(rateMatch{app}, "rate:"+app, func() ui.Element {
 						return ui.Text(func() string { return fmtRate(a().Down) }).Style(s.FontSize(textMeta), s.FontWeight(600), s.FontFeatures("tnum"), s.TextColor(p.ink), s.NoWrap(true), s.NoShrink(true))
 					})
@@ -2476,10 +2486,7 @@ func (u *UI) failedCol(p *pal) func() s.Color {
 // notesWatch is 最近事件 on the board: what failed, and what changed, by
 // itself or by hand. Every connection is 活动's.
 func (u *UI) notesWatch(p *pal, box ui.Rect) {
-	n := max(2, int((box.H-78)/26))
-	if !u.home.layout().wide {
-		n = min(6, n)
-	}
+	n := min(6, max(2, int((box.H-78)/26)))
 	pad(14).Style(s.Padding(14, paneX, 14, paneX)).Children(func() {
 		boardKicker(p, "events", notesWord(), false)
 		ui.Column().Style(s.Margin(6, 0, 0, 0), s.Grow(1), s.MinHeight(0), s.Overflow(s.ClipY)).Children(func() { u.noteLines(p, n, 26) })
