@@ -62,7 +62,7 @@ type Log struct {
 
 // Snapshot is the state of the core's traffic at the last poll.
 type Snapshot struct {
-	Down, Up int64            // total rates, bytes/s
+	Down, Up int64            // total rates, bytes/s, short connections included
 	Memory   int64            // mihomo's reported memory in bytes
 	ByGroup  map[string]int64 // download rate by chains[len-1] (the rule's target group, or "DIRECT")
 	// GroupBytes is the bytes downloaded by group since the monitor was
@@ -124,17 +124,21 @@ type Monitor struct {
 	keep       int // the index in logLevels of the least level the log keeps
 	stream     mihomo.LogStream
 
-	totals     bool  // lastDown/lastUp are known
-	lastDown   int64 // the controller's downloadTotal at the last poll
-	lastUp     int64
-	stats      stats
-	dirty      bool
-	lastSave   time.Time
-	recentFail map[string]time.Time // dedupes mihomo's retries of one dial
-	failSeq    int64
-	paths      map[string]string // process name -> path, from polls
-	ticks      []func()
-	ledger     ledger // traffic by time, for ranges (ledger.go)
+	totals   bool  // lastDown/lastUp are known
+	lastDown int64 // the controller's downloadTotal at the last poll
+	lastUp   int64
+	// What the totals hold beyond the connections (apply), and the bytes of
+	// SkipGroup's connections at the last poll, by id.
+	missDown, missUp missed
+	own              map[string][2]int64
+	stats            stats
+	dirty            bool
+	lastSave         time.Time
+	recentFail       map[string]time.Time // dedupes mihomo's retries of one dial
+	failSeq          int64
+	paths            map[string]string // process name -> path, from polls
+	ticks            []func()
+	ledger           ledger // traffic by time, for ranges (ledger.go)
 	// Of this Run's connections from this computer, until one is named:
 	// whether the core named one, and how many it did not.
 	named   bool

@@ -1190,6 +1190,11 @@ var hantTable = map[string]string{
 	"约占今日 %d%%": "約占今日 %d%%",
 	"可能影响访问局域网": "可能影響存取區域網路",
 
+	// Traffic no group is known for.
+	"未归类": "未歸類",
+	"很快结束的连接只计入总量，分不出是哪个分组和网站": "很快結束的連線只計入總量，分不出是哪個分組和網站",
+	"这段时间的连接都很快结束，分不出是哪些网站":    "這段時間的連線都很快結束，分不出是哪些網站",
+
 	// The activity log and devices filters, adding apps to a route group, and a group's services.
 	"%d 行":              "%d 行",
 	"筛选日志":              "篩選日誌",

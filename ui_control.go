@@ -17,6 +17,7 @@ package main
 import (
 	"cmp"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -2636,6 +2637,9 @@ func (u *UI) toldApart(rid string) string {
 	return routes.Default
 }
 
+// unsortedBar is the id, no group's, of what barColors knows no group for.
+const unsortedBar = ""
+
 // barColors are the groups the bars of a second stack, from the bottom up,
 // and the color of each. On 总控 the group shown alone is at the bottom and
 // the rest are faint; where the groups are not told apart, what is no
@@ -2647,9 +2651,30 @@ func (u *UI) barColors(p *pal, t Tick) ([]string, func(string) s.Color, map[stri
 			order = append(order, r.ID)
 		}
 	}
-	col := func(id string) s.Color { return p.routeColor(id).Alpha(.85) }
+	// What no group is known for goes on top, in grey, so that a bar is as
+	// tall as the speed says.
+	colorOf := func(id string, a float32) s.Color {
+		if id == unsortedBar {
+			return p.faint.Alpha(a)
+		}
+		return p.routeColor(id).Alpha(a)
+	}
+	col := func(id string) s.Color { return colorOf(id, .85) }
+	sorted := func() map[string]int64 {
+		by, left := maps.Clone(t.ByRoute), t.Down
+		for _, v := range t.ByRoute {
+			left -= v
+		}
+		if left > 0 {
+			if by == nil {
+				by = map[string]int64{}
+			}
+			by[unsortedBar] = left
+		}
+		return by
+	}
 	if !u.hasRoutesTab() {
-		return order, col, t.ByRoute
+		return append(order, unsortedBar), col, sorted()
 	}
 	if mode := u.snap.Peek().Mode; mode != "rule" {
 		rest := routes.Default
@@ -2666,14 +2691,15 @@ func (u *UI) barColors(p *pal, t Tick) ([]string, func(string) s.Color, map[stri
 		by[rest] += max(0, left)
 		return order, col, by
 	}
+	order = append(order, unsortedBar)
 	if one := ui.Untrack(u.focused); one != "" {
 		order = append([]string{one}, slices.DeleteFunc(order, func(id string) bool { return id == one })...)
 		return order, func(id string) s.Color {
 			if id != one {
-				return p.routeColor(id).Alpha(.18)
+				return colorOf(id, .18)
 			}
-			return p.routeColor(id).Alpha(.9)
-		}, t.ByRoute
+			return colorOf(id, .9)
+		}, sorted()
 	}
-	return order, col, t.ByRoute
+	return order, col, sorted()
 }
