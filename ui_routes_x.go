@@ -320,7 +320,7 @@ func (u *UI) routesPane(p *pal, w float32, inPage bool) {
 							return
 						}
 						open := sel.Peek()
-						slide(ui.Text(i18n.T("只被其他组使用的组", "Groups only other groups use")).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Padding(space3, space4, space1, paneX), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)), fromLeft)
+						slide(ui.Text(u.innerWord()).Style(style.FontSize(textLabel), style.TextColor(p.mute), style.Padding(space3, space4, space1, paneX), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)), fromLeft)
 						slide(ui.Column().Style(style.Gap(2), style.Padding(0, 8, 8, 8)), fromLeft).Children(func() {
 							for _, g := range groups {
 								u.importedItem(p, g, "g:"+g.Name == open)
@@ -483,6 +483,9 @@ func (u *UI) restLine(p *pal, inPage bool) {
 		left = space4 // as the phone's rows
 	}
 	text := i18n.T("以上规则都没命中的走这里", "What none of the rules above matched")
+	if im := ui.Untrack(u.snap.Get).Below; im != nil {
+		text = fmt.Sprintf(i18n.T("以上规则都没命中的，按「%s」的规则走", "What none of the rules above matched goes by %s's"), im.Name)
+	}
 	e := sideSection(p, text, left)
 	if !inPage {
 		u.slideIn(e, fromLeft)
@@ -625,7 +628,7 @@ func (u *UI) narrowEntry(p *pal, rid string, sel func() string, inPage bool) ui.
 // it chooses among. What it uses now is 总控's to show.
 func (u *UI) rangeWord(r RouteView) string {
 	word := u.policyLong(r)
-	if r.Reject || u.snap.Get().Imported != nil || !routes.ChoosesExit(r.ID) {
+	if r.Reject || u.snap.Get().byConfig(r.ID) || !routes.ChoosesExit(r.ID) {
 		return word
 	}
 	q := u.policy(r.ID)
@@ -942,7 +945,7 @@ func (u *UI) exitCard(p *pal, rid string, inPage bool) {
 			return "" // refused or direct: the tab under it says what that is
 		}
 		var parts []string
-		if !u.imported() && routes.ChoosesExit(rid) {
+		if !u.snap.Get().byConfig(rid) && routes.ChoosesExit(rid) {
 			// Direct is chosen, and not in effect yet: the node still is.
 			if key := u.policyType(rid); key != "direct" {
 				for _, t := range policyTypes(rid) {
@@ -1089,7 +1092,7 @@ func (u *UI) serviceToggle(p *pal, s routes.Service) {
 		return
 	}
 	label := i18n.T("停用", "Turn off")
-	if s.Off {
+	if s.Off || s.Aside {
 		label = i18n.T("启用", "Turn on")
 	}
 	btn(p, label).Key("svc-toggle").Style(style.NoShrink(true)).OnClick(func() {
@@ -1661,6 +1664,13 @@ func (u *UI) groupPolicyTabOn(p *pal, r RouteView, w float32, seePage string) {
 		u.groupPicker(p, r)
 		return
 	}
+	if im := u.snap.Peek().Below; im != nil && rid == routes.Default {
+		ui.Column().Style(style.NoShrink(true), style.Padding(12, paneX, 0, paneX)).Children(func() {
+			detailNote(p, fmt.Sprintf(i18n.T("你的规则都没命中的流量，按「%s」自带的规则分流。下面是它的规则也没命中时用的组，可以换成员节点；它的其他组在列表里。", "What none of your rules matched goes by the rules of %s. Below is the group for what those leave too, whose members can be changed; its other groups are in the list."), im.Name))
+		})
+		u.groupPicker(p, r)
+		return
+	}
 	if !routes.ChoosesExit(rid) {
 		u.detailScroll(ui.ScrollView().Key("pol:"+rid).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(14, paneX))).Children(func() {
 			if r.Reject {
@@ -1865,7 +1875,7 @@ func (u *UI) servicePage(p *pal, s routes.Service) {
 				if !ok {
 					return ""
 				}
-				return fmt.Sprintf("%s\x00%s\x00%v\x00%v\x00%v\x00%v\x00%s\x00%s\x00%s", sv.ID, sv.Name, sv.Off, sv.Builtin, sv.Changed, sv.Mine, sv.Source, sv.Group, sv.Pack)
+				return fmt.Sprintf("%s\x00%s\x00%v\x00%v\x00%v\x00%v\x00%s\x00%s\x00%s", sv.ID, sv.Name, sv.Off || sv.Aside, sv.Builtin, sv.Changed, sv.Mine, sv.Source, sv.Group, sv.Pack)
 			}
 			ui.DynamicOn(svcKey, func(key string) {
 				if key == "" {

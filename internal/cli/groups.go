@@ -68,8 +68,9 @@ type groupsAnswer struct {
 	Created string `json:"created"`
 	Changed *bool  `json:"changed"`
 	Routing struct {
-		Source string `json:"source"`
-		Name   string `json:"name"`
+		Source   string `json:"source"`
+		Name     string `json:"name"`
+		WithMine bool   `json:"merge"`
 	} `json:"routing"`
 }
 
@@ -155,7 +156,8 @@ func groupCommands() []*Command {
 func routingCommand() *Command {
 	return &Command{Name: "routing", Args: i18n.T("[bowel|<Provider>]", "[bowel|<provider>]"), Max: 1,
 		Short:    words{"查看或切换使用谁的路由：Bowel 自己的路由组和规则，或某个 Provider 配置自带的", "Show or choose whose routing is used: Bowel's own route groups and rules, or those a Provider's config has"},
-		Examples: []string{"bowel routing", "bowel routing a1b2c3", "bowel routing bowel"}, Run: runRouting}
+		Examples: []string{"bowel routing", "bowel routing a1b2c3", "bowel routing a1b2c3 --merge", "bowel routing bowel"},
+		Flags:    []Flag{{Name: "merge", Kind: "bool", Help: words{"合并：保留我的规则，没命中的按它的走", "Merge: keep my rules, and use its for what they do not match"}}}, Run: runRouting}
 }
 
 // listArg reads a list as typed: a JSON list, or names separated by
@@ -701,13 +703,18 @@ func runRouting(c *Ctx) error {
 			Imported *struct {
 				Provider string `json:"provider"`
 			} `json:"imported"`
+			Below *struct {
+				Provider string `json:"provider"`
+			} `json:"below"`
 		}
 		if _, err := c.get("list_routes", nil, &out); err != nil {
 			return err
 		}
-		v := map[string]string{"source": "bowel", "name": "bowel"}
+		v := map[string]any{"source": "bowel", "name": "bowel"}
 		if out.Imported != nil {
-			v = map[string]string{"source": "provider", "name": out.Imported.Provider}
+			v = map[string]any{"source": "provider", "name": out.Imported.Provider}
+		} else if out.Below != nil {
+			v = map[string]any{"source": "provider", "name": out.Below.Provider, "merge": true}
 		}
 		if c.json {
 			b, _ := json.Marshal(map[string]any{"routing": v})
@@ -716,18 +723,28 @@ func runRouting(c *Ctx) error {
 		}
 		if out.Imported != nil {
 			fmt.Fprintf(c.out, i18n.T("正在使用 %s 配置自带的路由组和规则", "Using the route groups and rules of %s's config")+"\n", out.Imported.Provider)
+		} else if out.Below != nil {
+			fmt.Fprintf(c.out, i18n.T("先用你的规则，没命中的按 %s 配置的规则", "Using your rules first, then those of %s's config")+"\n", out.Below.Provider)
 		} else {
 			fmt.Fprintln(c.out, i18n.T("正在使用 Bowel 自己的路由组和规则", "Using Bowel's own route groups and rules"))
 		}
 		return nil
 	}
 	var out groupsAnswer
-	raw, err := c.get("set_routing_source", map[string]any{"source": c.args[0]}, &out)
+	args := map[string]any{"source": c.args[0]}
+	if c.has("merge") {
+		args["merge"] = true
+	}
+	raw, err := c.get("set_routing_source", args, &out)
 	if err != nil {
 		return err
 	}
 	if out.Changed != nil && !*out.Changed && !c.json {
 		fmt.Fprintln(c.out, i18n.T("本来就是这样，没有改动", "Already so; nothing changed"))
+		return nil
+	}
+	if out.Routing.WithMine {
+		c.done(raw, fmt.Sprintf(i18n.T("现在先用你的规则，没命中的按 %s 的规则", "Now using your rules first, then %s's"), out.Routing.Name))
 		return nil
 	}
 	c.done(raw, fmt.Sprintf(i18n.T("现在使用 %s 的路由", "Now using %s's routing"), out.Routing.Name))

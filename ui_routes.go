@@ -889,6 +889,10 @@ func (u *UI) testerPath(p *pal) {
 			if v.Direct {
 				to = noNodeWord(v)
 			}
+			if im := u.snap.Get().Below; im != nil {
+				quiet(fmt.Sprintf(i18n.T("按「%s」的规则", "By the rules of %s"), im.Name), i18n.T("你的规则没有命中它。实际命中了哪条规则，可以在「活动」里看。", "None of your rules takes it. Activity shows which rule a connection matched."), p.ink2)
+				return
+			}
 			word := fmt.Sprintf(i18n.T("兜底：%s", "Fallback: %s"), to)
 			tip := fmt.Sprintf(i18n.T("连接时若仍未命中其他规则，将走「%s」。当前出口：%s", "If no other rule matches at connection time, traffic uses %s. Current exit: %s"), v.Name, u.exitWord(v))
 			quiet(word, tip, p.ink2)
@@ -988,7 +992,9 @@ func (u *UI) groupName(p *pal, all []routes.Route, r routes.Route, size float32)
 func (u *UI) groupServices(p *pal, all []routes.Route, r routes.Route, mineUp bool) {
 	st := &u.routes
 	rid := r.ID
-	if routes.Pointless(rid) {
+	if im := u.snap.Peek().Below; im != nil && routes.Pointless(rid) {
+		detailNote(p, fmt.Sprintf(i18n.T("上面的规则都没命中时，按「%s」自带的 %d 条规则分流 · 只读，在配置文件里修改。", "What no rule above matched goes by the %[2]d rules %[1]s comes with · read-only, changed in the config."), im.Name, im.Rules)).Style(style.Margin(0, 0, 10, 0))
+	} else if routes.Pointless(rid) {
 		ui.Text(pointlessNote()).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.Padding(9, 12), style.Radius(p.r(radiusBox)), style.Background(p.hair2), style.Margin(0, 0, 10, 0))
 	}
 	u.packGroupHead(p, rid)
@@ -1106,6 +1112,8 @@ func (u *UI) serviceRow(p *pal, rid string, s routes.Service) {
 			return u.packRowWord(s)
 		case s.Off:
 			return i18n.T("已停用，这些流量回到「其他流量」", "Off: its traffic goes back to Other"), false
+		case s.Aside && len(live) == 0:
+			return asideWord(), false
 		case len(live) > 0:
 			shown := ruleNames(live[:min(2, len(live))])
 			w := fmt.Sprintf(i18n.T("%d 条规则 · %s", "%d rules · %s"), len(live), strings.Join(shown, i18n.T("、", ", ")))
@@ -1207,7 +1215,7 @@ func (u *UI) serviceHead(p *pal, s routes.Service, sub func() (string, bool)) ui
 		// It would take this one's place.
 		b.Style(style.When(over, style.Background(p.hair), style.Hover(style.Background(p.hair))))
 	}
-	if s.Off {
+	if s.Off || s.Aside && len(s.Live()) == 0 {
 		b.Style(style.Opacity(.5))
 	}
 	// A press goes on to the service's own page (servicePage), with a
@@ -1348,7 +1356,7 @@ const ruleEdge = paneX
 func (u *UI) ruleRow(p *pal, s routes.Service, l routes.Rule) {
 	st := &u.routes
 	off := func() bool {
-		if l.Off || s.Off {
+		if l.Off || s.Off || s.Aside && l.Builtin {
 			return true
 		}
 		_, hid := u.routes.order.Get().shadows[routes.ShadowKey(s.ID, l.Text)]

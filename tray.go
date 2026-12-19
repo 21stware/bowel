@@ -349,7 +349,7 @@ func (a *App) trayMenu(s Snapshot) *mygo.Menu {
 		}
 		sub := a.routeMenu(r, s.Nodes)
 		if r.Group != "" {
-			sub = groupMenu(a, r, s.Imported)
+			sub = groupMenu(a, r, s.config())
 		}
 		items = append(items, &mygo.MenuItem{Label: label, Submenu: sub,
 			Disabled: len(s.Nodes) == 0 || !trayNodes(s.Takeover.On, a.tick()) || s.Mode == "direct"})

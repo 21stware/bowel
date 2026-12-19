@@ -143,6 +143,9 @@ func readImport(path, password string, local settings.Settings) (importedConfig,
 	if s.ImportedRouting != "" && !known[s.ImportedRouting] {
 		s.ImportedRouting = "" // its provider is not in the file
 	}
+	if s.Routing.Below != "" && !known[s.Routing.Below] {
+		s.Routing.Below = ""
+	}
 	c.settings = settings.KeepMachine(local, s)
 	if err := c.settings.Validate(); err != nil {
 		return c, err
