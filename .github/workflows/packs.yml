@@ -12,6 +12,7 @@ on:
     paths:
       - "packs/**"
       - "internal/pack/**"
+      - "internal/routes/**"
       - ".github/workflows/packs.yml"
   workflow_dispatch:
 

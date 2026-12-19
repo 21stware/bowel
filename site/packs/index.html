@@ -8,10 +8,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><t>Service packs · Bowel</t></title>
-<meta name="description" t-content="Service packs for Bowel. Each lists a service's sites, apps and rule sets. See what a pack takes, then open it in Bowel.">
+<meta name="description" t-content="Route groups and services for Bowel. Open one in Bowel to add it, merge it with yours, or put yours back.">
 <link rel="canonical" href="https://bowel.dev/packs/">
 <meta property="og:title" t-content="Service packs · Bowel">
-<meta property="og:description" t-content="Service packs for Bowel. Each lists a service's sites, apps and rule sets. See what a pack takes, then open it in Bowel.">
+<meta property="og:description" t-content="Route groups and services for Bowel. Open one in Bowel to add it, merge it with yours, or put yours back.">
 <meta property="og:url" content="https://bowel.dev/packs/">
 <!--part:head-->
 </head>
@@ -23,18 +23,26 @@
 <header class="page-head center">
   <div class="wrap">
     <h1 class="h1"><t>Service packs</t></h1>
-    <p class="lede"><t>A service pack lists a service's sites, apps and rule sets. Import one into Bowel, and choose the route group its traffic goes through.</t></p>
+    <p class="lede"><t>Route groups and services for Bowel. Open one in Bowel to add it, or to merge it with what you have.</t></p>
   </div>
 </header>
 
 <section class="sec packs" id="gallery">
   <div class="wrap">
     <div class="gallery-tools" hidden>
-      <div class="gallery-tags" role="group" t-aria-label="Filter by tag" hidden></div>
-      <input class="pack-search" type="search" t-placeholder="Search by name, site or app" t-aria-label="Search by name, site or app" autocomplete="off" spellcheck="false" hidden>
+      <input class="pack-search" type="search" t-placeholder="Search by name, site or app" t-aria-label="Search by name, site or app" autocomplete="off" spellcheck="false">
     </div>
     <p class="gallery-status" role="status"><t>Loading the packs…</t></p>
-    <div class="pack-grid" hidden></div>
+    <div class="pack-part" id="groups" hidden>
+      <h2><t>Route groups</t></h2>
+      <p><t>A route group holds several services, which share its nodes. Opening one needs Bowel 0.5.9 or later.</t></p>
+      <div class="pack-grid"></div>
+    </div>
+    <div class="pack-part" id="services" hidden>
+      <h2><t>Services</t></h2>
+      <p><t>One site or product each. Opening one that comes with Bowel needs Bowel 0.5.9 or later.</t></p>
+      <div class="pack-grid small"></div>
+    </div>
   </div>
 </section>
 
@@ -45,10 +53,10 @@
       <p class="lede"><t>Needs Bowel 0.5.8 or later on macOS, Windows, Linux or Android.</t></p>
     </div>
     <ol>
-      <li><h3><t>Open it in Bowel</t></h3><p><t>Press <span class="kbd">Open in Bowel</span> on a pack. Bowel reads the file and opens the import panel.</t></p></li>
-      <li><h3><t>Check it and confirm</t></h3><p><t>The panel shows the pack's apps, how many sites and rule sets it has, the route group it goes in, and the rules it takes over from other services. Nothing is added until you confirm.</t></p></li>
-      <li><h3><t>Or paste the link</t></h3><p><t><span class="kbd">Copy link</span> copies the address of the pack's file. In Bowel, open <span class="kbd">Route groups</span>, press <span class="kbd">＋ Import service pack</span> and paste it.</t></p></li>
-      <li><h3><t>Get updates</t></h3><p><t>The import dialog in Bowel also lists these packs. One imported from that list updates when a new version is published. One opened from this page stays at the version you imported.</t></p></li>
+      <li><h3><t>Open it in Bowel</t></h3><p><t>Press <span class="kbd">Open in Bowel</span>. Bowel shows what it holds and what would change. Nothing changes until you confirm.</t></p></li>
+      <li><h3><t>Merge or overwrite</t></h3><p><t>If you already have it, choose <span class="kbd">Merge</span> to add only what you lack, or <span class="kbd">Overwrite</span> to put it back as it is here. Your nodes and exit settings stay either way.</t></p></li>
+      <li><h3><t>Or paste the link</t></h3><p><t>Under <span class="kbd">Details</span>, <span class="kbd">Copy link</span> copies its address. In Bowel, open <span class="kbd">Route groups</span>, press <span class="kbd">＋ Import service pack</span> and paste it.</t></p></li>
+      <li><h3><t>Get updates</t></h3><p><t>What comes with Bowel updates with the app. From 0.5.9, the rest updates when a new version is published here; with 0.5.8, only what you import from the list inside Bowel does.</t></p></li>
     </ol>
   </div>
 </section>

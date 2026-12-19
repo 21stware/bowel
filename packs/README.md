@@ -1,6 +1,6 @@
 # Packs
 
-Each folder here is a pack for Bowel's routing: a `pack.yaml` that adds a service (its sites, rule sets and apps) or, later, a route group with several services. They are published to the pack gallery at `bowel.dev/packs/`, and the app lists them under Route groups → ＋ Import service pack (服务包库 / Gallery). The app checks the index's signature and the file's hash before it shows the confirmation, and nothing is added until the user confirms it there.
+Each folder here is a pack for Bowel's routing: a `pack.yaml` that adds a service (its sites, rule sets and apps) or a route group with several services. They are published to the pack gallery at `bowel.dev/packs/`, and the app lists them under Route groups → ＋ Import service pack (服务包库 / Gallery). The app checks the index's signature and the file's hash before it shows the confirmation, and nothing is added until the user confirms it there.
 
 A pack is data. It never holds nodes, DNS servers, ports or scripts, and it can't change anything outside the routing it adds.
 
@@ -32,6 +32,7 @@ Raise `version` whenever you change a published pack: installed copies update to
 
 ## What the gallery takes
 
+- Not what comes with Bowel: the AI, Streaming, Dev and Direct groups and their services are listed in the gallery from the app's own code (`internal/routes/services.go`), and their ids are taken.
 - A service's own sites and apps. A list of everything in one country (`geo:cn`, `geoip:CN`) or a keyword shorter than 4 characters is refused: it takes traffic that isn't the service's.
 - Apps only when they are the service's own. A browser or a general-purpose program carries every product's traffic, and the confirmation warns about it.
 - Rule sets over https, from a source that is maintained. The confirmation lists their hosts.

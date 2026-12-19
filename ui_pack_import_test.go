@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/oboo/moho/internal/pack"
 	"github.com/oboo/moho/internal/routes"
 )
@@ -293,7 +295,14 @@ func TestPackGalleryList(t *testing.T) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
+	wantParts(t, tt, "路由组", "AI 服务", "Bowel 自带 · 19 个服务", "已有", "香港银行", "服务")
 	shot(t, tt, "pack-gallery")
+	size := tt.Image().Bounds()
+	for range 12 { // the services are below the groups
+		tt.Scroll(ui.Point{X: float32(size.Dx()) / 2, Y: float32(size.Dy()) * .4}, 0, 100)
+		tt.Frame()
+	}
+	shot(t, tt, "pack-gallery-end")
 	if err := tt.Click("导入「Notion」"); err != nil {
 		t.Fatal(err)
 	}
