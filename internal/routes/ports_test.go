@@ -110,7 +110,11 @@ func TestExplainPorts(t *testing.T) {
 		{Kind: KindPort, Value: "udp:3478-3481", Route: "media"},
 	}
 	all := Build(Plan{}, user)
-	if r, rule, _, mine, sure := ExplainConn(Conn{Host: "git.example.org", Port: 22}, user, all, nil); r != "direct" || rule != "AND,((NETWORK,TCP),(DST-PORT,22))" || !mine || !sure {
+	// An earlier GeoSite can take a name, but not a bare port.
+	if r, _, _, _, sure := ExplainConn(Conn{Port: 22}, user, all, nil); r != "direct" || !sure {
+		t.Errorf("port alone: %s %v", r, sure)
+	}
+	if r, rule, _, mine, sure := ExplainConn(Conn{Host: "git.example.org", Port: 22}, user, all, nil); r != "direct" || rule != "AND,((NETWORK,TCP),(DST-PORT,22))" || !mine || sure {
 		t.Errorf("ssh: %s %s %v %v", r, rule, mine, sure)
 	}
 	if r, _, _, _, _ := ExplainConn(Conn{Port: 22, UDP: true}, user, all, nil); r == "direct" {

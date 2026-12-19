@@ -173,23 +173,6 @@ func exceptNote(p *pal, s routes.Service) {
 		Style(style.FontSize(textMeta), style.TextColor(p.mute))
 }
 
-// takenByDev is the developer network that takes a connection to host
-// before every group, unless a rule of the user's inside it comes first.
-// Read in a binding, it follows the order.
-func (u *UI) takenByDev(all []routes.Route, users []routes.UserRule, host string) (devnet.Rule, bool) {
-	dev := u.routes.order.Get().dev
-	r, ok := dev.Match(host)
-	if !ok {
-		return r, false
-	}
-	for _, l := range routes.Lines(all, users) {
-		if l.Mine && dev.Covers(l.Text) && l.Takes(host) {
-			return r, false
-		}
-	}
-	return r, true
-}
-
 // pointless says why rules of the default route change nothing.
 func pointlessNote() string {
 	return i18n.T("没命中上面任何规则的流量走这里。这里的规则排在最后，不会改变任何流量的去向，所以不能在这里加规则或服务；想让一个网站走这里的出口，就让上面的路由组都不认它。",

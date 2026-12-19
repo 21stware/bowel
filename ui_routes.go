@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"unique"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -826,6 +827,31 @@ func grip(col style.Color, size float32, more ...style.Attr) ui.Element {
 	})
 }
 
+// observedMatch uses the Activity snapshot only when the matching active
+// connections agree on the rule, group and exit. A bare name omits the port.
+func observedMatch(typed string, c routes.Conn, p routes.Prediction, conns []Conn) (Conn, bool) {
+	port := c.ObservationPort(typed)
+	network := "tcp"
+	if c.UDP {
+		network = "udp"
+	}
+	var hit Conn
+	for _, cn := range conns {
+		if cn.Status != "active" || !strings.EqualFold(cn.Host, c.Host) || cn.Network != network || port != 0 && cn.Port != int(port) {
+			continue
+		}
+		if !p.Possible(cn.Route, cn.Rule, cn.Payload) {
+			return Conn{}, false
+		}
+		if hit.Route != "" && (cn.Route != hit.Route || cn.Rule != hit.Rule || cn.Payload != hit.Payload ||
+			cn.nodeKey == (unique.Handle[string]{}) || cn.nodeKey != hit.nodeKey) {
+			return Conn{}, false
+		}
+		hit = cn
+	}
+	return hit, hit.Route != ""
+}
+
 // testerPath is where the address being tested goes, as one chip: the
 // node it leaves by, which opens its group at the rule; the group, the
 // service and the rule in its tooltip. Nothing while the field is empty.
@@ -848,7 +874,9 @@ func (u *UI) testerPath(p *pal) {
 		s := u.shownSettings()
 		all := routes.Build(s.Routing, s.Rules)
 		host := conn.Host
-		if r, ok := u.takenByDev(all, routes.Active(all, s.Rules), host); ok && host != "" { // before every group
+		s.Mode = u.snap.Get().Mode
+		prediction, r := predictAddress(conn, s, all, u.routes.order.Get().dev, u.matchRuleSet())
+		if r.Text != "" {
 			to := r.Target
 			if to == devnet.Direct {
 				to = i18n.T("直接连接", "Direct")
@@ -861,9 +889,10 @@ func (u *UI) testerPath(p *pal) {
 			})
 			return
 		}
-		id, rule, set, _, sure := routes.ExplainConn(conn, routes.Active(all, s.Rules), all, u.matchRuleSet())
-		if !sure {
-			switch u.snap.Get().Mode {
+		id, byMode := prediction.GeoExit(s.Routing, s.Mode)
+		rule, set, sure := prediction.Rule, prediction.Set, prediction.Sure()
+		if byMode || !sure && !prediction.DependsOnGeoSite() {
+			switch s.Mode {
 			case "direct":
 				quiet(i18n.T("直接连接", "Direct"), i18n.T("直连模式", "Direct mode"), p.ink2)
 				return
@@ -874,7 +903,22 @@ func (u *UI) testerPath(p *pal) {
 			}
 		}
 		seen := false
-		if !sure && host != "" {
+		var sv routes.Service
+		found := false
+		var observed string
+		if prediction.DependsOnGeoSite() {
+			cn, ok := observedMatch(typed, conn, prediction, u.act.conns.Get())
+			if ok && (s.Mode == "rule" || s.Routing.Locked(cn.Route)) {
+				group, _ := groupOf(all, cn.Route)
+				sv, found = routes.FindMatched([]routes.Route{group}, cn.Rule, cn.Payload)
+			}
+			if !found || sv.Off || cn.Node == "" && !u.route(cn.Route).Direct {
+				tip := fmt.Sprintf(i18n.T("前面的 GeoSite 规则可能先命中。若都没命中，走「%s」。", "An earlier GeoSite rule may match first. Otherwise, traffic uses %s."), u.route(id).Name)
+				quiet(i18n.T("取决于 GeoSite", "Depends on GeoSite"), tip, p.ink2)
+				return
+			}
+			id, rule, seen, observed = cn.Route, actRule(cn), true, actNode(cn)
+		} else if !sure && host != "" {
 			conns := u.act.conns.Get()
 			for i := len(conns) - 1; i >= 0; i-- {
 				if cn := conns[i]; (cn.Host == host || cn.IP == host) && cn.Route != "" {
@@ -904,8 +948,6 @@ func (u *UI) testerPath(p *pal) {
 			quiet(i18n.T("取决于解析结果", "Depends on DNS result"), tip, p.ink2)
 			return
 		}
-		var sv routes.Service
-		found := false
 		if !seen {
 			if set != "" {
 				sv, found = routes.FindMatched(all, "RuleSet", routes.RuleSetProvider(set))
@@ -923,11 +965,17 @@ func (u *UI) testerPath(p *pal) {
 			svc = sv.ID
 		}
 		node := u.exitWord(v)
+		shown := node
+		if observed != "" {
+			node = observed
+			shown = fmt.Sprintf(i18n.T("上次 %s", "Last: %s"), node)
+			tip = i18n.T("上次活动", "Last activity") + " / " + tip
+		}
 		ui.ButtonBase().Key("see").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Padding(3, 8), style.Radius(p.r(radiusInner)), style.Background(p.paper), style.Shrink(1), style.MinWidth(0)).
 			Label(fmt.Sprintf(i18n.T("查看 %s：%s", "View %s: %s"), v.Name, node)).Tooltip(tip).
 			OnClick(func() { u.openRoutes(id, svc) }).Children(func() {
 			swatch(p.routeColor(id), 8).Style(style.NoShrink(true))
-			ui.Text(node).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
+			ui.Text(shown).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			ui.Icon(nextIcon).Style(style.Width(11), style.Height(11), style.NoShrink(true), style.TextColor(p.faint))
 		})
 	})

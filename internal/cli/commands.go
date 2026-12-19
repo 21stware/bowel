@@ -949,6 +949,7 @@ func runRuleTest(c *Ctx) error {
 	var out struct {
 		Host     string `json:"host"`
 		Sure     bool   `json:"sure"`
+		Reason   string `json:"reason"`
 		UserRule bool   `json:"userRule"`
 		Route    string `json:"route"`
 		Rule     string `json:"rule"`
@@ -970,6 +971,10 @@ func runRuleTest(c *Ctx) error {
 	}
 	if !out.Sure {
 		fmt.Fprintln(c.out, host+" → "+c.paint(yellow, i18n.T("不确定", "not sure")))
+		if out.Reason == "geosite" {
+			fmt.Fprintln(c.out, "  "+c.paint(gray, fmt.Sprintf(i18n.T("前面的 GeoSite 规则可能先命中。若都没命中，走「%s」。", "An earlier GeoSite rule may match first. Otherwise, traffic uses %s."), out.Route)))
+			return nil
+		}
 		fmt.Fprintln(c.out, "  "+c.paint(gray, i18n.T("没有明确匹配的规则：由 GeoSite/GeoIP 数据决定，否则走默认路由。用 `bowel conns --filter <域名>` 看实际走向。",
 			"No rule matches for sure: GeoSite/GeoIP data decides, else the default route. See what happens with `bowel conns --filter <host>`.")))
 		return nil

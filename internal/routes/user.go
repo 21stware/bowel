@@ -696,8 +696,8 @@ func Remove(rules []UserRule, r UserRule) []UserRule {
 
 // Explain says where a connection to host would go and why, as far as can
 // be told without the core: rules in the order the core tries them, the
-// domain and address ones. sure is false when GeoSite or GeoIP data would
-// decide, route then "", or the address a name resolves to (ExplainConn).
+// domain and address ones. When unsure, route is the first possible
+// match we can check, or "" if there is none (ExplainConn).
 func Explain(host string, user []UserRule, tpl []Route) (route, rule string, mine, sure bool) {
 	route, rule, _, mine, sure = ExplainSets(host, user, tpl, nil)
 	return route, rule, mine, sure
@@ -712,33 +712,96 @@ func ExplainSets(host string, user []UserRule, tpl []Route, match func(id, host,
 
 // ExplainConn is ExplainSets for a connection that may have a port, which
 // a rule for ports takes whatever its host. A connection with no host
-// goes by such rules alone. A rule of addresses before the one that takes
-// a name, which looks the name up (Line.Resolve), takes it if the name's
-// address is in it: sure is then false, and route is where it goes if not.
+// goes by such rules alone. A GeoSite list or a resolving address rule
+// before a match can take a name first. Then the match is only a candidate.
 func ExplainConn(c Conn, user []UserRule, tpl []Route, match func(id, host, ip string) (string, bool)) (route, rule, set string, mine, sure bool) {
+	p := Predict(c, user, tpl, match)
+	return p.Route, p.Rule, p.Set, p.Mine, p.Sure()
+}
+
+// Prediction keeps the rules only the core can check before a local match.
+type Prediction struct {
+	Route, Rule, Set string
+	Mine, resolve    bool
+	geoSites         []Line
+}
+
+func (p Prediction) Sure() bool { return p.Route != "" && !p.resolve && len(p.geoSites) == 0 }
+
+// DependsOnGeoSite distinguishes a list lookup from a DNS lookup.
+// Keep the resolving rule's explanation when both can take the name.
+func (p Prediction) DependsOnGeoSite() bool { return !p.resolve && len(p.geoSites) != 0 }
+
+// GeoExit gives the candidate's exit and whether the mode alone decides
+// it. With exit locks the list stays in order, but unlocked groups use
+// the mode's exit. A locked GeoSite can still take an unlocked candidate.
+func (p Prediction) GeoExit(plan Plan, mode string) (string, bool) {
+	if !p.DependsOnGeoSite() || mode == "rule" || plan.Locked(p.Route) {
+		return p.Route, false
+	}
+	id := Default
+	if mode == "direct" {
+		id = "direct"
+	}
+	return id, !slices.ContainsFunc(p.geoSites, func(l Line) bool { return plan.Locked(l.Route) })
+}
+
+// Predict is ExplainConn with the reason a match may not hold.
+func Predict(c Conn, user []UserRule, tpl []Route, match func(id, host, ip string) (string, bool)) Prediction {
+	return PredictLines(c, Lines(tpl, user), match)
+}
+
+// PredictLines also handles just the user's rules that the core tries
+// before developer networks, in their original order.
+func PredictLines(c Conn, lines []Line, match func(id, host, ip string) (string, bool)) (p Prediction) {
 	host, ip := c.Host, ""
 	if _, err := netip.ParseAddr(host); err == nil {
 		ip, host = host, ""
 	}
 	c.Host = host
-	sure = true
-	for _, l := range Lines(tpl, user) {
+	for _, l := range lines {
 		if l.Set != "" {
 			if match != nil && (host != "" || ip != "") {
 				if hit, ok := match(l.Set, host, ip); ok {
-					return l.Route, hit, l.Set, false, sure
+					p.Route, p.Rule, p.Set = l.Route, hit, l.Set
+					return p
 				}
 			}
 			continue
 		}
 		if l.takes(c, ip) {
-			return l.Route, l.Text, "", l.Mine, sure
+			p.Route, p.Rule, p.Mine = l.Route, l.Text, l.Mine
+			return p
 		}
-		if l.Resolve && host != "" {
-			sure = false
+		if host != "" {
+			p.resolve = p.resolve || l.Resolve
+			if strings.HasPrefix(l.Text, "GEOSITE,") {
+				p.geoSites = append(p.geoSites, l)
+			}
 		}
 	}
-	return "", "", "", false, false
+	return Prediction{}
+}
+
+// Possible reports whether the core saw the candidate or a GeoSite
+// rule that could have taken it first, in the group that owns that rule.
+func (p Prediction) Possible(route, kind, payload string) bool {
+	if strings.EqualFold(kind, "GeoSite") {
+		for _, l := range p.geoSites {
+			if strings.EqualFold(l.Text, "GEOSITE,"+payload) {
+				return l.Route == route
+			}
+		}
+		return false
+	}
+	if route != p.Route {
+		return false
+	}
+	if p.Set != "" {
+		return kind == "RuleSet" && payload == RuleSetProvider(p.Set)
+	}
+	r := ruleOf(p.Rule)
+	return UserRule{Kind: r.Kind, Value: r.Value}.Matched(kind, payload)
 }
 
 // Takes says whether line l takes a connection to host, a name or an

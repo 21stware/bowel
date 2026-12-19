@@ -138,6 +138,25 @@ func overlayOf(s settings.Settings, env devnet.Env) devnet.Overlay {
 	return withTailnet(s, devnet.Compile(devnet.Options{Disabled: s.DevOffScenarios, Extra: s.DevExtra, Proxied: proxied}, env))
 }
 
+// predictAddress follows templateRouting: a user's rule inside a developer
+// network goes before the network itself, ahead of the ordinary group order.
+func predictAddress(c routes.Conn, s settings.Settings, all []routes.Route, dev devnet.Overlay, match func(string, string, string) (string, bool)) (routes.Prediction, devnet.Rule) {
+	users := routes.Active(all, s.Rules)
+	if r, ok := dev.Match(c.Host); ok {
+		if s.Mode == "rule" || s.Routing.AnyLocked() {
+			// A resolving IP rule in this same section may take a name first.
+			ahead := slices.DeleteFunc(routes.Lines(all, users), func(l routes.Line) bool {
+				return !l.Mine || !dev.Covers(l.Text)
+			})
+			if p := routes.PredictLines(c, ahead, nil); p.Route != "" {
+				return p, devnet.Rule{}
+			}
+		}
+		return routes.Prediction{}, r
+	}
+	return routes.Predict(c, users, all, match), devnet.Rule{}
+}
+
 // proxiedRules are the user's active rules that lead to a proxy or a block,
 // which the overlay must leave a way for.
 func proxiedRules(all []routes.Route, users []routes.UserRule) []string {

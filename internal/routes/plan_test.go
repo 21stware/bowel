@@ -110,7 +110,8 @@ func TestGooglePlayExcepted(t *testing.T) {
 		if play < 0 || list < 0 || ai < 0 || play > list || (play < ai) != (name == "直连 first") {
 			t.Errorf("%s: googleapis.cn at %d, the mainland list at %d, openai.com at %d", name, play, list, ai)
 		}
-		if r, rule, _, sure := Explain("play.googleapis.cn", nil, all); r != Default || rule != "DOMAIN-SUFFIX,googleapis.cn" || !sure {
+		// Only with 直连 first is the exception ahead of 流媒体's GeoSite lists.
+		if r, rule, _, sure := Explain("play.googleapis.cn", nil, all); r != Default || rule != "DOMAIN-SUFFIX,googleapis.cn" || sure != (name == "直连 first") {
 			t.Errorf("%s: play.googleapis.cn: %s %s %v", name, r, rule, sure)
 		}
 	}
@@ -404,7 +405,8 @@ func TestExplainLooksInsideRuleSets(t *testing.T) {
 	}
 	all := Build(p, nil)
 	r, rule, set, mine, sure := ExplainSets("cdn.example.net", nil, all, match)
-	if r != "media" || rule != "DOMAIN-SUFFIX,example.net" || set != id || mine || !sure {
+	// Even in the same group, a GeoSite rule may be the one that matched.
+	if r != "media" || rule != "DOMAIN-SUFFIX,example.net" || set != id || mine || sure {
 		t.Errorf("what ships nowhere: %s %s %s %v %v", r, rule, set, mine, sure)
 	}
 	if r, rule, set, _, _ := ExplainSets("api.anthropic.com", nil, all, match); r != "ai" || rule != "DOMAIN-SUFFIX,anthropic.com" || set != "" {
@@ -440,14 +442,14 @@ func TestRuleSetKeepsItsPlace(t *testing.T) {
 		}
 		return "", false
 	}
-	if r, _, set, _, _ := ExplainSets("ws.chat.com", nil, Build(p, nil), match); r != "ai" || set != "" {
+	if r, _, set, _, sure := ExplainSets("ws.chat.com", nil, Build(p, nil), match); r != "ai" || set != "" || !sure {
 		t.Errorf("ws.chat.com: %s %s, want AI 服务 by OpenAI's chat.com", r, set)
 	}
-	if r, _, set, _, _ := ExplainSets("www.google.com", nil, Build(p, nil), match); r != g || set != gfw {
+	if r, _, set, _, sure := ExplainSets("www.google.com", nil, Build(p, nil), match); r != g || set != gfw || sure {
 		t.Errorf("www.google.com: %s %s, want the list's group", r, set)
 	}
 	p.MoveGroup(g, "ai")
-	if r, _, set, _, _ := ExplainSets("ws.chat.com", nil, Build(p, nil), match); r != g || set != gfw {
+	if r, _, set, _, sure := ExplainSets("ws.chat.com", nil, Build(p, nil), match); r != g || set != gfw || !sure {
 		t.Errorf("with the group above AI 服务: %s %s", r, set)
 	}
 }

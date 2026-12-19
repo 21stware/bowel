@@ -315,7 +315,11 @@ func TestCLIWithCore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.settings.Update(func(s *settings.Settings) { s.MixedPort, s.Language = port, "en" }); err != nil {
+	if _, err := a.settings.Update(func(s *settings.Settings) {
+		s.MixedPort, s.Language = port, "en"
+		// Test a sure match here, ahead of the GeoSite lists in 流媒体.
+		s.Routing.MoveGroup("direct", "media")
+	}); err != nil {
 		t.Fatal(err)
 	}
 	i18n.Set("en")

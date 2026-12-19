@@ -885,17 +885,15 @@ func (a *App) mcpServer() *mcp.Server {
 						return nil, err
 					}
 					host := conn.Host
-					// Direct and global modes decide before any rule does: direct
-					// sends everything out without a proxy, global sends
-					// everything by the default route's node. A locked group keeps
-					// the core in rule mode, so the mode does not change anything
-					// then. Developer networks still never reach a proxy.
-					if st := a.settings.Get(); st.ImportedRouting == "" && !st.Routing.AnyLocked() && st.Mode != "rule" {
-						if r, ok := overlayOf(st, a.devEnv()).Match(host); ok {
-							return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
-								"route": "direct", "rule": r.Text, "leavesBy": r.Target,
-								"note": "A developer network: it never reaches a proxy. See get_dev_network."}, nil
-						}
+					st := a.settings.Get()
+					prediction, r := predictAddress(conn, st, a.routes(), overlayOf(st, a.devEnv()), a.matchRuleSet)
+					if r.Text != "" {
+						return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
+							"route": "direct", "rule": r.Text, "leavesBy": r.Target,
+							"note": "A developer network: it never reaches a proxy. See get_dev_network."}, nil
+					}
+					id, byMode := prediction.GeoExit(st.Routing, st.Mode)
+					if byMode || st.ImportedRouting == "" && !st.Routing.AnyLocked() && st.Mode != "rule" {
 						if st.Mode == "direct" {
 							return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
 								"route": "direct", "rule": "mode direct",
@@ -905,17 +903,13 @@ func (a *App) mcpServer() *mcp.Server {
 							"route": routes.Default, "rule": "mode global",
 							"note": "The proxy mode is global: every connection uses the default route's node."}, nil
 					}
-					id, rule, _, mine, sure := routes.ExplainConn(conn, routes.Active(a.routes(), a.settings.Get().Rules), a.routes(), a.matchRuleSet)
-					if st := a.settings.Get(); !mine {
-						if r, ok := overlayOf(st, a.devEnv()).Match(host); ok {
-							return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
-								"route": "direct", "rule": r.Text, "leavesBy": r.Target,
-								"note": "A developer network: it never reaches a proxy. See get_dev_network."}, nil
-						}
-					}
+					rule, mine, sure := prediction.Rule, prediction.Mine, prediction.Sure()
 					out := map[string]any{"host": host, "site": routes.Site(host), "sure": sure, "userRule": mine}
 					if sure {
 						out["route"], out["rule"] = id, rule
+					} else if prediction.DependsOnGeoSite() {
+						out["route"], out["rule"], out["reason"] = id, rule, "geosite"
+						out["note"] = "An earlier GeoSite rule may match first. The route and rule shown are candidates. Use list_connections to see the actual match."
 					} else if id != "" {
 						out["route"], out["rule"] = id, rule
 						out["note"] = fmt.Sprintf("A rule of addresses before %s looks the name up (resolve): if the address it gets is in that rule, that rule takes it; else route %s.", rule, id)

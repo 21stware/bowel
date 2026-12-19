@@ -7,6 +7,7 @@ package main
 
 import (
 	"time"
+	"unique"
 
 	"github.com/oboo/moho/internal/devtools"
 	"github.com/oboo/moho/internal/gateway"
@@ -635,6 +636,8 @@ type Conn struct {
 	Rule    string `json:"rule"`
 	Payload string `json:"payload"`
 	Route   string `json:"route"` // route id, "" when unknown
+	// nodeKey compares exits without exposing the provider in Node or JSON.
+	nodeKey unique.Handle[string]
 	// Node is the display name of the node, "" for direct.
 	Node     string    `json:"node"`
 	Chain    []string  `json:"chain"` // display names, outermost first

@@ -200,6 +200,22 @@ func ParseConn(text string) (Conn, error) {
 	return t, nil
 }
 
+// ObservationPort constrains the connections shown for a URL without
+// supplying an implicit port to the rule matcher.
+func (t Conn) ObservationPort(text string) uint16 {
+	if t.Port != 0 {
+		return t.Port
+	}
+	_, target := cutNetwork(strings.ToLower(strings.TrimSpace(text)))
+	switch {
+	case strings.HasPrefix(target, "https://"):
+		return 443
+	case strings.HasPrefix(target, "http://"):
+		return 80
+	}
+	return 0
+}
+
 // String is the target as it is typed: example.com:22.
 func (t Conn) String() string {
 	s := t.Host

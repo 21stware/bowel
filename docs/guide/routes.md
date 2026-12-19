@@ -98,7 +98,11 @@ Rules made with Send via… on the Log page go into that group's Added by me ser
 
 ### Testing an address
 
-Test an address, at the top of the Routes page: type a domain or an IP, and Bowel says which route group, service and rule it meets and where it leaves now; View goes to that rule. In rule mode, if the tester cannot determine the route, it shows the fallback. GeoSite, GeoIP or another rule can still select a different route when the connection opens. On a phone, tap Test at the bottom of the Activity tab.
+Enter a domain or IP at the top of Routes or Activity. On a phone, tap Test at the bottom of Activity. Select a clickable exit to open its group and rule.
+
+In rule mode, an earlier GeoSite list can match before a rule the tester can check locally. For example, with the default group order, the GeoSite lists in Streaming come before the development group’s rule for `github.com`. The tester shows “Depends on GeoSite”. If an earlier IP rule also needs a lookup, it still shows “Depends on DNS result”.
+
+When only GeoSite makes the result uncertain, the tester checks active connections from the last Activity refresh. For this check, HTTP and HTTPS links without an explicit port use 80 and 443 respectively. If the domain, protocol and port constraints match and the records agree on the rule, group and exit, it shows the last observed exit. That snapshot can go stale after you pause or leave Activity. With no candidate or recorded connection, the tester shows the fallback or, if you merged a subscription’s rules, says that those rules decide.
 
 From the command line:
 

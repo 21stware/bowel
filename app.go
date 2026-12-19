@@ -24,6 +24,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+	"unique"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/netproxy"
@@ -3100,6 +3101,7 @@ func (a *App) convConn(c monitor.Conn) Conn {
 		return v
 	}
 	if len(c.Chains) > 1 || (len(c.Chains) == 1 && c.Chains[0] != "DIRECT" && group != c.Chains[0]) {
+		v.nodeKey = unique.Make(c.Chains[0])
 		v.Node = a.display(c.Chains[0])
 	}
 	return v
