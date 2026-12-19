@@ -22,6 +22,7 @@ import (
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/oboo/moho/internal/configmerge"
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/pack"
 	"github.com/oboo/moho/internal/routes"
@@ -36,6 +37,7 @@ type packAskState struct {
 	fetched *pack.Fetched
 	err     string // why it couldn't be fetched
 	restore *packBack
+	stock   *packStock // here already: nothing is fetched
 }
 
 // packBack is the deleted group a group pack is fetched again for.
@@ -64,6 +66,7 @@ type packAsk struct {
 	index       func(ctx context.Context, fresh bool) (*pack.Index, error)
 	fromGallery func(ctx context.Context, e pack.Entry) (*pack.Fetched, error)
 	again       func(ctx context.Context, rec routes.RemovedGroup) (*pack.Fetched, error)
+	meet        func(ctx context.Context, st packStock, mode configmerge.Mode) error
 }
 
 // packGalleryState is the gallery's index as the first step has it.
@@ -158,6 +161,14 @@ func (u *UI) askPackGallery(e pack.Entry) {
 // goes there.
 func (u *UI) askPackFor(source, from string) {
 	k := &u.pack
+	gallery := &pack.Catalog{}
+	if u.app != nil {
+		gallery = u.app.packCatalog()
+	}
+	if st, ok := gallery.Shipped(source); ok {
+		u.askPackStock(st)
+		return
+	}
 	u.askPackWith(source, from, nil, func(ctx context.Context) (*pack.Fetched, error) {
 		fetch := k.fetch
 		if fetch == nil && u.app != nil {
@@ -445,6 +456,9 @@ func (u *UI) packAsked(p *pal, panel ui.Element, st packAskState) {
 		case st.input:
 			u.packSourceInput(p)
 			return
+		case st.stock != nil:
+			u.packMeet(p, *st.stock)
+			return
 		case st.busy:
 			title := i18n.T("导入服务包", "Import service pack")
 			if st.restore != nil {
@@ -481,6 +495,10 @@ func (u *UI) packAsked(p *pal, panel ui.Element, st packAskState) {
 			return
 		}
 		in := func(sv routes.ServiceConf) {
+			if st, ok := packStockOf(u.settingsNow(), sv.Pack, f); ok && !st.same() {
+				u.packMeet(p, st)
+				return
+			}
 			dialogTitle(p, i18n.T("已经导入过了", "Already imported"))
 			say := i18n.T("这个服务包已经导入到「%s」了。", "This service pack is already in %s.")
 			if f.Pack.Kind() == pack.KindGroup {
@@ -1090,13 +1108,58 @@ func (u *UI) packGalleryList(p *pal) {
 			packNote(p, i18n.T("服务包库里还没有服务包。", "The gallery has no packs yet."), false)
 			return
 		}
-		ui.ScrollView().Key("pack-gallery").Style(style.MaxHeight(240)).Children(func() {
+		ui.ScrollView().Key("pack-gallery").Style(style.MaxHeight(300)).Children(func() {
 			ui.Column().Style(style.Gap(space2)).Children(func() {
-				for _, e := range st.idx.Packs {
-					u.packGalleryRow(p, e)
+				// The groups first: one brings several services at once.
+				packGalleryHead(p, i18n.T("路由组", "Route groups"))
+				for _, sh := range routes.Shipped() {
+					if sh.Grouped {
+						u.packShippedRow(p, sh)
+					}
+				}
+				for _, kind := range []pack.Kind{pack.KindGroup, pack.KindService} {
+					if kind == pack.KindService {
+						packGalleryHead(p, i18n.T("服务", "Services"))
+					}
+					for _, e := range st.idx.Packs {
+						if e.Kind == kind {
+							u.packGalleryRow(p, e)
+						}
+					}
 				}
 			})
 		})
+	})
+}
+
+func packGalleryHead(p *pal, title string) {
+	ui.Text(title).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.mute), style.Margin(space1, 0, 0, 0))
+}
+
+// packShippedRow is route group sh of Bowel's own in the gallery, with 导入
+// when the one here differs from it.
+func (u *UI) packShippedRow(p *pal, sh routes.Stock) {
+	st := stockOf(u.settingsNow(), sh)
+	var names []string
+	for _, r := range routes.Build(routes.Plan{}, nil) {
+		for _, s := range r.Services {
+			if slices.Contains(sh.Services, s.ID) {
+				names = append(names, routes.ServiceTitle(s))
+			}
+		}
+	}
+	ui.Row().Key("pack-shipped-"+sh.ID).Style(style.Gap(space3), style.Align(style.Center)).Children(func() {
+		ui.Column().Style(style.Gap(2), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+			ui.Text(st.Name).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
+			ui.Text(strings.Join(names[:min(4, len(names))], i18n.T("、", ", "))+map[bool]string{true: i18n.T(" 等", " and more")}[len(names) > 4]).Style(style.FontSize(textMeta), style.LineHeight(leadText), style.TextColor(p.ink2))
+			ui.Text(fmt.Sprintf(i18n.T("Bowel 自带 · %d 个服务", "Comes with Bowel · %d services"), len(names))).Style(style.FontSize(textMeta), style.TextColor(p.mute))
+		})
+		if st.same() {
+			ui.Text(i18n.T("已有", "Here already")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoShrink(true))
+			return
+		}
+		button(p, i18n.T("导入", "Import"), ctlPlain, ctlS).Key("pack-shipped-add-" + sh.ID).
+			Label(fmt.Sprintf(i18n.T("导入「%s」", "Import “%s”"), st.Name)).OnClick(func() { u.askPackStock(sh) })
 	})
 }
 

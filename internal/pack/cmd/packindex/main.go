@@ -2,7 +2,7 @@
 // CI publishes under bowel.dev/packs/ (docs/pack-format.md §6).
 //
 //	go run ./internal/pack/cmd/packindex -check            # PRs: every pack as the gallery checks it
-//	go run ./internal/pack/cmd/packindex -out build/packs  # main: index.json, .sig, files/, schema.json, contents.json
+//	go run ./internal/pack/cmd/packindex -out build/packs  # main: index.json, .sig, files/, schema.json, contents.json, shipped.json
 //
 // The index is signed with MYGO_UPDATER_PRIVATE_KEY, the release key that
 // signs app updates and the skin gallery; without it the build is refused
@@ -24,7 +24,7 @@ import (
 
 func main() {
 	packs := flag.String("packs", "packs", "the folder of packs, each packs/<id>/pack.yaml")
-	out := flag.String("out", "", "where to write index.json, index.json.sig, files/, schema.json and contents.json")
+	out := flag.String("out", "", "where to write index.json, index.json.sig, files/, schema.json, contents.json and shipped.json")
 	check := flag.Bool("check", false, "only check every pack as the gallery does, and say what each adds")
 	unsigned := flag.Bool("unsigned", false, "build without signing (local tries, never published)")
 	flag.Parse()
@@ -71,6 +71,13 @@ func main() {
 		fail(err)
 	}
 	if err := os.WriteFile(filepath.Join(*out, contentsFile), list, 0o644); err != nil {
+		fail(err)
+	}
+	own, err := shipped()
+	if err != nil {
+		fail(err)
+	}
+	if err := os.WriteFile(filepath.Join(*out, shippedFile), own, 0o644); err != nil {
 		fail(err)
 	}
 	fmt.Printf("built %d packs into %s (signed: %v)\n", len(b.Index.Packs), *out, sig != "")

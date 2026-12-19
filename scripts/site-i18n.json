@@ -1554,16 +1554,6 @@
     "ja": "サービスパック · Bowel",
     "ko": "서비스 팩 · Bowel"
   },
-  "Service packs for Bowel. Each lists a service's sites, apps and rule sets. See what a pack takes, then open it in Bowel.": {
-    "zh-Hant": "Bowel 的服務包。每個服務包列出一項服務的網站、App 和規則集。先看清楚它包含什麼，再在 Bowel 中開啟。",
-    "ja": "Bowel のサービスパック。それぞれに、あるサービスのサイト、アプリ、ルールセットがまとめてあります。内容を確かめてから Bowel で開けます。",
-    "ko": "Bowel용 서비스 팩입니다. 팩마다 한 서비스의 사이트, 앱, 규칙 세트가 들어 있습니다. 내용을 확인한 다음 Bowel에서 여세요."
-  },
-  "A service pack lists a service's sites, apps and rule sets. Import one into Bowel, and choose the route group its traffic goes through.": {
-    "zh-Hant": "服務包列出一項服務的網站、App 和規則集。匯入 Bowel 後，由你選擇它的流量走哪個路由組。",
-    "ja": "サービスパックは、あるサービスのサイト、アプリ、ルールセットをまとめたものです。Bowel にインポートし、その通信をどのルートグループに通すかを選びます。",
-    "ko": "서비스 팩은 한 서비스의 사이트, 앱, 규칙 세트를 모은 것입니다. Bowel로 가져와서 그 트래픽이 거칠 라우트 그룹을 선택하세요."
-  },
   "Search by name, site or app": {
     "zh-Hant": "搜尋名稱、網站或 App",
     "ja": "名前、サイト、アプリで検索",
@@ -1589,40 +1579,15 @@
     "ja": "Bowel で開く",
     "ko": "Bowel에서 열기"
   },
-  "Press <span class=\"kbd\">Open in Bowel</span> on a pack. Bowel reads the file and opens the import panel.": {
-    "zh-Hant": "在服務包上按 <span class=\"kbd\">在 Bowel 中開啟</span>。Bowel 會讀取檔案並開啟匯入面板。",
-    "ja": "パックの <span class=\"kbd\">Bowel で開く</span> を押します。Bowel がファイルを読み込み、インポート画面を開きます。",
-    "ko": "팩에서 <span class=\"kbd\">Bowel에서 열기</span>를 누르세요. Bowel이 파일을 읽고 가져오기 창을 엽니다."
-  },
-  "Check it and confirm": {
-    "zh-Hant": "檢查並確認",
-    "ja": "内容を確かめて確定する",
-    "ko": "내용을 확인하고 가져오기"
-  },
-  "The panel shows the pack's apps, how many sites and rule sets it has, the route group it goes in, and the rules it takes over from other services. Nothing is added until you confirm.": {
-    "zh-Hant": "面板會列出服務包的 App、網站和規則集的數量、要放進哪個路由組，以及會從其他服務接管哪些規則。你確認之前不會加入任何內容。",
-    "ja": "画面には、パックのアプリ、サイトとルールセットの数、入れるルートグループ、ほかのサービスから引き継ぐルールが表示されます。確定するまで何も追加されません。",
-    "ko": "창에는 팩의 앱, 사이트와 규칙 세트의 수, 들어갈 라우트 그룹, 다른 서비스에서 넘겨받는 규칙이 표시됩니다. 확인하기 전에는 아무것도 추가되지 않습니다."
-  },
   "Or paste the link": {
     "zh-Hant": "或貼上連結",
     "ja": "リンクを貼り付ける場合",
     "ko": "또는 링크 붙여넣기"
   },
-  "<span class=\"kbd\">Copy link</span> copies the address of the pack's file. In Bowel, open <span class=\"kbd\">Route groups</span>, press <span class=\"kbd\">＋ Import service pack</span> and paste it.": {
-    "zh-Hant": "<span class=\"kbd\">複製連結</span> 會複製服務包檔案的網址。在 Bowel 中開啟 <span class=\"kbd\">路由組</span>，按 <span class=\"kbd\">＋ 匯入服務包</span>，再貼上網址。",
-    "ja": "<span class=\"kbd\">リンクをコピー</span> でパックのファイルのアドレスをコピーします。Bowel の <span class=\"kbd\">ルートグループ</span> で <span class=\"kbd\">＋ サービスパックをインポート</span> を押し、貼り付けてください。",
-    "ko": "<span class=\"kbd\">링크 복사</span>를 누르면 팩 파일의 주소가 복사됩니다. Bowel의 <span class=\"kbd\">Route groups</span>에서 <span class=\"kbd\">＋ Import service pack</span>을 누르고 붙여넣으세요."
-  },
   "Get updates": {
     "zh-Hant": "取得更新",
     "ja": "更新を受け取る",
     "ko": "업데이트 받기"
-  },
-  "The import dialog in Bowel also lists these packs. One imported from that list updates when a new version is published. One opened from this page stays at the version you imported.": {
-    "zh-Hant": "Bowel 的匯入視窗裡也列出這些服務包。從那裡匯入的，發布新版本後會自動更新；從這個頁面開啟的，會停留在匯入時的版本。",
-    "ja": "Bowel のインポート画面にも同じパックが並んでいます。そこからインポートしたパックは、新しい版が公開されると更新されます。このページから開いたパックは、インポートした版のままです。",
-    "ko": "Bowel의 가져오기 창에도 이 팩들이 나옵니다. 그 목록에서 가져온 팩은 새 버전이 나오면 업데이트됩니다. 이 페이지에서 연 팩은 가져올 때의 버전으로 남습니다."
   },
   "Add a pack": {
     "zh-Hant": "新增服務包",
@@ -1703,5 +1668,55 @@
     "zh-Hant": "先下載，再回來開啟服務包。",
     "ja": "ダウンロードしてから、ここに戻ってパックを開いてください。",
     "ko": "다운로드한 다음 돌아와서 팩을 열어 보세요."
+  },
+  "Route groups and services for Bowel. Open one in Bowel to add it, merge it with yours, or put yours back.": {
+    "zh-Hant": "Bowel 的路由組和服務。在 Bowel 中開啟，就能加入、與你現有的合併，或恢復成這裡的樣子。",
+    "ja": "Bowel のルートグループとサービス。Bowel で開くと、追加、今の内容との統合、元の状態への復元ができます。",
+    "ko": "Bowel용 라우트 그룹과 서비스입니다. Bowel에서 열어 추가하거나, 지금 것과 병합하거나, 원래대로 되돌릴 수 있습니다."
+  },
+  "Route groups and services for Bowel. Open one in Bowel to add it, or to merge it with what you have.": {
+    "zh-Hant": "Bowel 的路由組和服務。在 Bowel 中開啟，就能加入，或與你現有的合併。",
+    "ja": "Bowel のルートグループとサービス。Bowel で開くと、追加したり、今の内容と統合したりできます。",
+    "ko": "Bowel용 라우트 그룹과 서비스입니다. Bowel에서 열어 추가하거나 지금 것과 병합하세요."
+  },
+  "A route group holds several services, which share its nodes. Opening one needs Bowel 0.5.9 or later.": {
+    "zh-Hant": "一個路由組裡有多項服務，共用同一組節點。開啟路由組需要 Bowel 0.5.9 或更新版本。",
+    "ja": "ルートグループには複数のサービスが入り、同じノードを使います。開くには Bowel 0.5.9 以降が必要です。",
+    "ko": "라우트 그룹에는 여러 서비스가 들어 있고 같은 노드를 씁니다. 열려면 Bowel 0.5.9 이상이 필요합니다."
+  },
+  "One site or product each. Opening one that comes with Bowel needs Bowel 0.5.9 or later.": {
+    "zh-Hant": "每項是一個網站或產品。開啟 Bowel 自帶的服務需要 Bowel 0.5.9 或更新版本。",
+    "ja": "1 件が 1 つのサイトまたは製品です。Bowel に内蔵のサービスを開くには Bowel 0.5.9 以降が必要です。",
+    "ko": "항목 하나가 사이트나 제품 하나입니다. Bowel에 포함된 서비스를 열려면 Bowel 0.5.9 이상이 필요합니다."
+  },
+  "Press <span class=\"kbd\">Open in Bowel</span>. Bowel shows what it holds and what would change. Nothing changes until you confirm.": {
+    "zh-Hant": "按 <span class=\"kbd\">在 Bowel 中開啟</span>。Bowel 會顯示它包含什麼、會改變什麼。確認之前不會有任何變更。",
+    "ja": "<span class=\"kbd\">Bowel で開く</span> を押します。Bowel が内容と変更点を表示します。確認するまで何も変わりません。",
+    "ko": "<span class=\"kbd\">Bowel에서 열기</span>를 누르세요. Bowel이 내용과 바뀌는 점을 보여 줍니다. 확인하기 전에는 아무것도 바뀌지 않습니다."
+  },
+  "Merge or overwrite": {
+    "zh-Hant": "合併或覆蓋",
+    "ja": "統合または上書き",
+    "ko": "병합 또는 덮어쓰기"
+  },
+  "If you already have it, choose <span class=\"kbd\">Merge</span> to add only what you lack, or <span class=\"kbd\">Overwrite</span> to put it back as it is here. Your nodes and exit settings stay either way.": {
+    "zh-Hant": "如果你已經有了，選 <span class=\"kbd\">合併</span> 只加入你沒有的，選 <span class=\"kbd\">覆蓋</span> 則恢復成這裡的樣子。無論選哪個，節點和出口設定都不變。",
+    "ja": "すでにある場合、<span class=\"kbd\">統合</span> はないものだけを追加し、<span class=\"kbd\">上書き</span> はここにある内容に戻します。どちらでもノードと出口の設定は変わりません。",
+    "ko": "이미 있다면 <span class=\"kbd\">Merge</span>는 없는 것만 추가하고, <span class=\"kbd\">Overwrite</span>는 여기 있는 내용으로 되돌립니다. 어느 쪽이든 노드와 출구 설정은 그대로입니다."
+  },
+  "Under <span class=\"kbd\">Details</span>, <span class=\"kbd\">Copy link</span> copies its address. In Bowel, open <span class=\"kbd\">Route groups</span>, press <span class=\"kbd\">＋ Import service pack</span> and paste it.": {
+    "zh-Hant": "<span class=\"kbd\">詳細內容</span> 裡的 <span class=\"kbd\">複製連結</span> 會複製它的位址。在 Bowel 中開啟 <span class=\"kbd\">路由組</span>，按 <span class=\"kbd\">＋ 匯入服務包</span>，然後貼上。",
+    "ja": "<span class=\"kbd\">詳細</span> の <span class=\"kbd\">リンクをコピー</span> でアドレスをコピーします。Bowel で <span class=\"kbd\">ルートグループ</span> を開き、<span class=\"kbd\">＋ サービスパックをインポート</span> を押して貼り付けます。",
+    "ko": "<span class=\"kbd\">자세히</span>에서 <span class=\"kbd\">링크 복사</span>를 누르면 주소가 복사됩니다. Bowel에서 <span class=\"kbd\">Route groups</span>를 열고 <span class=\"kbd\">＋ Import service pack</span>을 눌러 붙여 넣으세요."
+  },
+  "What comes with Bowel updates with the app. From 0.5.9, the rest updates when a new version is published here; with 0.5.8, only what you import from the list inside Bowel does.": {
+    "zh-Hant": "Bowel 自帶的隨 App 更新。從 0.5.9 起，其餘的會在這裡發布新版本時更新；0.5.8 只更新從 Bowel 內的清單匯入的。",
+    "ja": "Bowel に内蔵のものはアプリと一緒に更新されます。0.5.9 以降では、その他もここで新しいバージョンが公開されると更新されます。0.5.8 で更新されるのは、Bowel 内の一覧からインポートしたものだけです。",
+    "ko": "Bowel에 포함된 것은 앱과 함께 업데이트됩니다. 0.5.9부터는 나머지도 여기에 새 버전이 나오면 업데이트됩니다. 0.5.8에서는 Bowel 안의 목록에서 가져온 것만 업데이트됩니다."
+  },
+  "Services": {
+    "zh-Hant": "服務",
+    "ja": "サービス",
+    "ko": "서비스"
   }
 }

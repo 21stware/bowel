@@ -8,7 +8,8 @@
 #
 # And the pack gallery, 服务包库 (docs/pack-format.md §6): packs/<id>/pack.yaml as files/<id>-<version>.yaml,
 # packs/index.json with each file's sha256, its .sig under the same key, and schema.json, the $id packs name.
-# The page at bowel.dev/packs/ is site/packs/; contents.json, unsigned, is what it shows of each pack.
+# The page at bowel.dev/packs/ is site/packs/; contents.json, unsigned, is what it shows of each pack,
+# and shipped.json, unsigned too, the route groups and services that come with Bowel.
 name: Pages
 
 on:
@@ -26,6 +27,7 @@ on:
       - "scripts/skin-previews.sh"
       - "packs/**"
       - "internal/pack/**"
+      - "internal/routes/**" # shipped.json lists the groups and services in here
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -119,8 +121,8 @@ jobs:
         run: |
           go run ./internal/pack/cmd/packindex -out build/site/packs
           ls -R build/site/packs
-          # The app and editors read the first three, the page the fourth: none may be missing.
-          for f in index.json index.json.sig schema.json contents.json index.html; do test -s "build/site/packs/$f"; done
+          # The app and editors read the first three, the page the next two: none may be missing.
+          for f in index.json index.json.sig schema.json contents.json shipped.json index.html; do test -s "build/site/packs/$f"; done
 
       - uses: actions/upload-pages-artifact@v5
         with:
