@@ -428,8 +428,8 @@ func (u *UI) routeCard(p *pal, rid string, sel func() string) {
 	})).OnClick(func() { u.openGroup(rid) })
 }
 
-// restoreGroups is the button that brings back deleted built-in groups (AI
-// 服务, 流媒体, 开发), in what wrap makes for it; nothing while all are there.
+// restoreGroups is the button that brings back deleted groups (AI 服务,
+// 流媒体, 开发, a group pack's), in what wrap makes for it; nothing while all are there.
 // Each item says when its group was deleted and what comes back with it.
 func (u *UI) restoreGroups(p *pal, look func(ui.Element), wrap func(btn func())) {
 	ui.DynamicOn(func() string { return restoreKey(u.restoreChoicesNow()) }, func(key string) {
@@ -438,15 +438,16 @@ func (u *UI) restoreGroups(p *pal, look func(ui.Element), wrap func(btn func()))
 		}
 		cs := ui.Untrack(u.restoreChoicesNow)
 		wrap(func() {
-			b := btnChevron(p, i18n.T("恢复内置分组", "Restore built-in"), false).Key("restore-groups")
+			b := btnChevron(p, i18n.T("恢复分组", "Restore groups"), false).Key("restore-groups")
 			if look != nil {
 				look(b)
 			}
 			b.Menu(func(m *ui.Menu) {
 				for _, c := range cs {
 					m.Item(c.label).Subtitle(c.sub).OnClick(func() {
-						u.restoreGroup(c)
-						u.openGroup(c.id)
+						if u.restoreGroup(c) {
+							u.openGroup(c.id)
+						}
 					})
 				}
 			})
@@ -1082,7 +1083,9 @@ func (u *UI) detailTitle(p *pal, rid string, all []routes.Route, group routes.Ro
 // serviceToggle is 停用 or 启用 of the service whose page shows, in the
 // service's header bar, for a service that can be turned off.
 func (u *UI) serviceToggle(p *pal, s routes.Service) {
-	if !s.Builtin && s.Source == "" && s.Pack == "" {
+	// One of the user's own can be off too: a group pack's service they had
+	// moved and turned off is theirs once the pack drops it.
+	if !s.Builtin && s.Source == "" && s.Pack == "" && !s.Off {
 		return
 	}
 	label := i18n.T("停用", "Turn off")
@@ -1169,6 +1172,8 @@ func (u *UI) serviceMore(p *pal, s routes.Service) {
 			})
 		}
 		switch {
+		case packPart(s): // its own rules can be switched off; it goes with the pack
+			m.Item(fmt.Sprintf(i18n.T("删除分组包「%s」", "Delete group pack “%s”"), u.snapNow().Packs[s.Pack].Name)).Danger().OnClick(func() { u.askDelete(itemDel{svc: s.ID}) })
 		case s.Pack != "":
 			m.Item(fmt.Sprintf(i18n.T("删除服务包「%s」", "Delete service pack “%s”"), routes.ServiceTitle(s))).Danger().OnClick(func() { u.askDelete(itemDel{svc: s.ID}) })
 		case !s.Builtin:

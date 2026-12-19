@@ -47,7 +47,7 @@ bowel route restore media                         # 恢复删掉的内置路由�
 
 正在使用某个 Provider 配置自带的路由时，路由组是那份配置的：这些命令会拒绝，`bowel route use` 仍可以给其中 select 类型的组选成员，`bowel routing bowel` 改回 Bowel 自己的路由组（这期间它们一直保留着）。`bowel routing <Provider>` 改用那份配置的路由，`bowel routing` 查看正在用的是哪个。
 
-在 `bowel tui` 概览页的路由上，`s` 设置节点策略（选固定节点时先打开节点列表，在列表里选中节点后连同策略一起生效，按 Esc 保持原策略），`J`、`K` 下移和上移，`e` 修改测速站点，`Q` 打开或关闭拦下 QUIC，`R` 改名，`d` 删除，`n` 新建路由组，`u` 恢复删掉的内置路由组；在它的节点列表里，`o` 把节点加入或移出备用顺序。agent 也有同样的 MCP 工具（`list_route_groups`、`create_route_group`、`move_route_group`、`set_route_strategy`、`set_route_sites`、`rename_route_group`、`delete_route_group`、`restore_route_group`、`set_routing_source`），和它的其他变更走同一个策略。
+在 `bowel tui` 概览页的路由上，`s` 设置节点策略（选固定节点时先打开节点列表，在列表里选中节点后连同策略一起生效，按 Esc 保持原策略），`J`、`K` 下移和上移，`e` 修改测速站点，`Q` 打开或关闭拦下 QUIC，`R` 改名，`d` 删除，`n` 新建路由组，`u` 恢复删掉的路由组；在它的节点列表里，`o` 把节点加入或移出备用顺序。agent 也有同样的 MCP 工具（`list_route_groups`、`create_route_group`、`move_route_group`、`set_route_strategy`、`set_route_sites`、`rename_route_group`、`delete_route_group`、`restore_route_group`、`set_routing_source`），和它的其他变更走同一个策略。
 
 ## 每个路由组一个端口
 

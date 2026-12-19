@@ -74,6 +74,12 @@ func main() {
 			log.Println("link: registering bowel://:", err)
 		}
 	}
+	// clash:// is Clash clients' in common: mygo.json only says that Bowel can
+	// open it, and the user's word takes it (app_clashlinks.go).
+	if !mygo.IsDev() && desktopServices() {
+		app.clash.sys = osSchemes{}
+		app.resumeClashLinks()
+	}
 	mygo.App.WhenReady(app.start)
 	// The window hides to the menu bar; quitting comes from the menu.
 	mygo.App.OnWindowAllClosed(func() {})

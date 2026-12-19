@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -67,6 +68,18 @@ func (p *Pack) Kind() Kind {
 		return KindGroup
 	}
 	return KindService
+}
+
+// Find is service id of a group pack; "" is a service pack's one service.
+func (p *Pack) Find(id string) (Service, bool) {
+	if p.Kind() == KindService {
+		return p.Services[0], id == ""
+	}
+	i := slices.IndexFunc(p.Services, func(s Service) bool { return s.ID == id && id != "" })
+	if i < 0 {
+		return Service{}, false
+	}
+	return p.Services[i], true
 }
 
 // Text is a word or a sentence by language: zh, en, ja or zh-Hant.

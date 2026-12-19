@@ -611,6 +611,10 @@ func (u *UI) provSubmit(input string, fail func(string)) {
 	if input == "" || u.app == nil || u.pending("add") {
 		return
 	}
+	if u.takeRuleLink(input) {
+		u.prov.input.Set("")
+		return
+	}
 	go func() {
 		pv, err := u.app.addProvider(bg(), input)
 		if err != nil {

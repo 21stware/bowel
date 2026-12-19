@@ -214,7 +214,8 @@ type Service struct {
 	Changed bool // a built-in that differs from what Moho ships
 	Rules   []Rule
 	Source  string // a rule set's link or file; its rules aren't in Rules
-	// Pack is the id of the service pack it is (ServiceConf.Pack): its
+	// Pack is the id of the service pack it is, or of the group pack it is
+	// one of the services of (ServiceConf.Pack, PackPart): its
 	// Rules are the pack's apps and sites, which can be switched off and
 	// not deleted, as a built-in's; Sets are its rule sets' ids, and
 	// Pending the apps an update added that wait for the user's yes.
