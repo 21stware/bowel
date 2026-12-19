@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds the website from site/ into build/site/: every page in English at
-its own address (/, /features/, /download/, /skins/), and the same pages in
+its own address (/, /features/, /download/, /skins/, /packs/), and the same pages in
 Traditional Chinese under /zh-tw/, Japanese under /ja/ and Korean under /ko/.
 
 The pages are written in English, and mark what is translated:
@@ -53,7 +53,7 @@ LANGS = {
 SOURCE = "en"
 
 # The pages, as their directory under a language's: site/<page>index.html.
-PAGES = ["", "features/", "download/", "skins/"]
+PAGES = ["", "features/", "download/", "skins/", "packs/"]
 
 # Addresses the site had before, sent on to where their page is now: English
 # used to live under /en/.
