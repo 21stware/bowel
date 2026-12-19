@@ -58,7 +58,7 @@ Clicking such a link (a button on a web page, a link in a chat) opens Bowel to a
 bowel://add-pack?url=<service pack link>
 ```
 
-Opens Bowel to import a service pack (a set of site rules, rule sets and apps), under the same rules as `add-provider`: only `https://`, no user name or password, and nothing is added before you confirm in the import panel, which shows what the pack would take. See [Service packs](routes.md#service-packs).
+Opens Bowel to import a service pack (a set of site rules, rule sets and apps), under the same rules as `add-provider`: only `https://`, no user name or password, and nothing is added before you confirm in the import panel, which shows what the pack would take. See [Service packs](routes.md#service-packs). A link to a pack in the gallery at `bowel.dev/packs/` imports the gallery's current version, its signature checked, whichever version the link names.
 
 Agreed but not built yet: a setting to let Bowel take `clash://install-config` as well, off by default.
 

@@ -263,7 +263,7 @@ func TestTUIFixedNode(t *testing.T) {
 func TestTUIRestoreGroup(t *testing.T) {
 	ui, calls := groupScreen(t)
 	keys(ui, "u")
-	if ui.choose == nil || !strings.Contains(text(ui), "Restore a built-in group") || !strings.Contains(text(ui), "Streaming") {
+	if ui.choose == nil || !strings.Contains(text(ui), "Restore a route group") || !strings.Contains(text(ui), "Streaming") {
 		t.Fatalf("u did not list the deleted groups:\n%s", text(ui))
 	}
 	keys(ui, "\r")

@@ -112,7 +112,7 @@ Seventeen skins that change the look of the whole interface, and more made by th
 
 ### Other
 - **Custom rules**: Route specific domains, keywords, IP ranges, or GeoSite and GeoIP lists, and test where addresses go; a rule pasted in mihomo's syntax works too; on macOS, Windows, Linux and Android 10 or later, route by application too: add an App rule to a route group and all of that app's connections go through it.
-- **Service packs**: Import everything one service needs at once: its sites, rule sets, apps and the exit it asks for. Add one from the reviewed [pack gallery](packs/) (Notion, Figma, Slack and Linear so far), a link or a file; nothing is added before you confirm, and rules update daily. See [Service packs](https://bowel.dev/en/docs/routes/#service-packs).
+- **Service packs**: Import everything one service needs at once: its sites, rule sets, apps and the exit it asks for. Add one from the reviewed [pack gallery](packs/) (Notion, Figma, Slack and Linear so far), a link or a file; nothing is added before you confirm, and rules update daily. A group pack brings a route group with several services in it. See [Service packs](https://bowel.dev/en/docs/routes/#service-packs).
 - **Block QUIC**: Refuse one route group's QUIC (UDP 443), so its sites and apps fall back to TCP through the same node, which is often steadier when a node throttles or drops UDP. `bowel route quic ai on` does the same.
 - **Measured exit locations**: Verify true exit locations through Cloudflare trace.
 - **Gateway mode** (macOS, Linux; Windows without automatic addresses): Turn this computer into a LAN gateway for devices like TVs and consoles. The full guide, for people and agents, is [docs/gateway.md](docs/gateway.md).

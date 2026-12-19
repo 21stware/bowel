@@ -142,6 +142,15 @@ Nothing is added before you confirm. The panel shows where the pack comes from, 
 - While routing comes from an imported config, packs are installed but paused, like the rest of Bowel's routing.
 - Backups carry service packs.
 
+#### Group packs
+
+A group pack is a route group and the services in it. It is imported from the same places and confirmed the same way as a service pack. The panel lists the new group, its exit settings (which you can change), the rules it takes over from other services, and each service with its sites, rule sets and apps. Confirming makes the group and its services at once; the group goes by the pack's name unless you give it yours.
+
+- Its services can be moved to other groups and turned off, and their rules turned off one by one, but they can't be deleted one at a time.
+- An update changes only the rules and keeps your changes. A service an update adds shows at the top of the group's Rules, and an app it adds on its service; neither takes effect until you agree. A service the pack drops is removed; one you had moved to another group stays there as your own.
+- When you delete the group, "Also delete the group pack" is ticked: every service of the pack goes, rules it took over go back to the services they came from, and your own rules and services go to the group you choose. Unticked, the pack's services go there too, and keep updating.
+- Restore groups brings it back within 90 days. If the pack was deleted with it, Bowel reads the pack again and asks you to confirm, with the exit settings from before filled in.
+
 ### Order, and rules that never match
 
 The list on the Routes page is the order rules are tried in: Developer networks at the top (Tailscale, VPNs and dev setups, always first, fixed), then the route groups. The first group with a rule that matches a connection takes it, however specific another group's rule is.

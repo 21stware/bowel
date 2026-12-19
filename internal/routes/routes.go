@@ -33,6 +33,8 @@ type Route struct {
 	Services []Service `json:"-"`
 	// Locked is the exit lock (GroupConf.Locked): a node, or REJECT.
 	Locked bool `json:"-"`
+	// Pack is the id of the group pack it is the group of (GroupConf.Pack).
+	Pack string `json:"-"`
 }
 
 // Lockable says whether group id can have the exit lock: the groups that

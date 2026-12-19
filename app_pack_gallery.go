@@ -7,6 +7,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
 	"os"
 	"sync"
@@ -14,6 +16,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/pack"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/skingallery"
@@ -61,15 +64,53 @@ func (a *App) fetchGalleryPack(ctx context.Context, e pack.Entry) (*pack.Fetched
 	return a.packCatalog().Fetch(ctx, e)
 }
 
-// galleryInstalled is the service of gallery entry gid, if it is installed,
-// and the version installed.
-func (a *App) galleryInstalled(gid string) (routes.ServiceConf, string, bool) {
-	id, m, ok := a.packs.FromGallery(gid)
-	if !ok {
-		return routes.ServiceConf{}, "", false
+// fetchGalleryLink fetches the gallery's pack that link, an address in the
+// gallery's directory (pack.Catalog.In), is a file of: the version the
+// signed index has now, whichever the link names. There is no other way to
+// import such a link: without the index, or an entry in it, it fails.
+func (a *App) fetchGalleryLink(ctx context.Context, link string) (*pack.Fetched, error) {
+	idx, err := a.galleryPacks(ctx, true)
+	if err != nil {
+		return nil, fmt.Errorf("%s%w", i18n.T("读不到服务包库：", "Couldn't read the gallery: "), err)
 	}
-	sv, ok := a.settings.Get().Routing.PackOf(id)
-	return sv, m.Version, ok
+	e, ok := a.packCatalog().At(idx, link)
+	if !ok {
+		return nil, errors.New(i18n.T("服务包库里没有这个地址的包", "The gallery has no pack at this address"))
+	}
+	if a.packCatalog().Installable(e) != nil {
+		return nil, fmt.Errorf(i18n.T("需要 Bowel %s", "Needs Bowel %s"), e.MinApp)
+	}
+	return a.fetchGalleryPack(ctx, e)
+}
+
+// galleryInstalled is where gallery entry gid is, if it is installed
+// (routes.Plan.PackOf), and the version installed. A pack imported from a
+// plain link to the gallery's file counts: an update makes it the
+// gallery's (upgradeGalleryPack).
+func (a *App) galleryInstalled(gid string) (routes.ServiceConf, string, bool) {
+	s := a.settings.Get()
+	if id, m, ok := a.packs.FromGallery(gid); ok {
+		if sv, ok := s.Routing.PackOf(id); ok {
+			return sv, m.Version, true
+		}
+	}
+	for id := range packIDs(s) {
+		if p, m, ok := a.packs.Get(id); ok && m.Gallery == "" && a.packCatalog().IsFileOf(m.Source, gid) {
+			sv, ok := s.Routing.PackOf(id)
+			return sv, p.Version, ok
+		}
+	}
+	return routes.ServiceConf{}, "", false
+}
+
+// followsGallery says whether an installed pack is updated from the index:
+// one from the gallery, or from a plain link into it.
+func (a *App) followsGallery(m pack.Meta) bool {
+	if m.Gallery != "" {
+		return true
+	}
+	_, in := a.packCatalog().In(m.Source)
+	return in
 }
 
 // autoUpdateGalleryPacks compares the packs installed from the gallery
@@ -128,14 +169,21 @@ func (a *App) updateGalleryPacks(ctx context.Context, ids []string, fresh bool) 
 }
 
 // upgradeGalleryPack puts in the gallery's version of installed pack id
-// when it is newer than the one installed. The caller marks the pack busy.
+// when it is newer than the one installed. A pack from a plain link to the
+// gallery's file becomes the gallery's here, whatever its version: its file
+// was never checked against the index. The caller marks the pack busy.
 func (a *App) upgradeGalleryPack(ctx context.Context, idx *pack.Index, id string) error {
-	_, m, ok := a.packs.Get(id)
-	if !ok || m.Gallery == "" {
+	was, ok := a.packs.Saved(id)
+	m := was.Meta
+	if !ok || !a.followsGallery(m) {
 		return nil
 	}
+	adopt := m.Gallery == ""
 	e, ok := idx.Find(m.Gallery)
-	if !ok || !pack.Newer(e.Version, m.Version) || a.packCatalog().Installable(e) != nil {
+	if adopt {
+		e, ok = a.packCatalog().At(idx, m.Source)
+	}
+	if !ok || !adopt && !pack.Newer(e.Version, m.Version) || a.packCatalog().Installable(e) != nil {
 		a.packs.Checked(id)
 		return nil // gone from the gallery, or no newer one this app can use: keep it as it is
 	}
@@ -146,9 +194,13 @@ func (a *App) upgradeGalleryPack(ctx context.Context, idx *pack.Index, id string
 	if f.Pack == nil {
 		return f.Findings.Err()
 	}
-	changed, err := a.packs.Upgrade(id, f)
+	put := a.packs.Upgrade
+	if adopt {
+		put = a.packs.Adopt
+	}
+	changed, err := put(id, f)
 	if err != nil {
 		return err
 	}
-	return a.packFileChanged(ctx, id, changed)
+	return a.packFileChanged(ctx, id, changed, was)
 }

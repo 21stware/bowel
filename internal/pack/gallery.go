@@ -146,7 +146,7 @@ func BuildIndex(root string, now time.Time) (*Build, error) {
 			bad = append(bad, fmt.Sprintf("%s:\n  %s", d.Name(), strings.ReplaceAll(fs.Err().Error(), "\n", "\n  ")))
 			continue
 		}
-		name := "files/" + p.ID + "-" + p.Version + ".yaml"
+		name := fileName(p.ID, p.Version)
 		b.Files[name] = data
 		b.Index.Packs = append(b.Index.Packs, entryOf(p, data, name))
 	}
