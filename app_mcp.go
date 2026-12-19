@@ -594,6 +594,7 @@ type mcpConn struct {
 	Conn
 	RouteName string `json:"routeName,omitempty"`
 	RuleName  string `json:"ruleName,omitempty"`
+	WhyName   string `json:"whyName,omitempty"`
 }
 
 type mcpRoute struct {
@@ -931,7 +932,7 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "list_connections", Title: "Connections", ReadOnly: true,
-				Description: "Recent connections, newest first: app, host, route (its id and routeName), node, rule (ruleName as the window words it) and traffic. Filter by a part of the host or app.",
+				Description: "Recent connections, newest first: app, host, route (its id and routeName), node, rule (ruleName as the window words it), traffic, and for a blocked one why it was refused: rule (a blocking rule), quic (its group blocks QUIC), udp (its group is locked and the node carries no UDP), off (locked, takeover is off), node (its group has no usable node), stun or device. Filter by a part of the host or app.",
 				Input: obj(map[string]any{
 					"filter": str("Only connections whose host or app contains this."),
 					"status": str("Only these: active, closed, failed or blocked (refused by a rule).", "active", "closed", "failed", "blocked"),
@@ -960,7 +961,7 @@ func (a *App) mcpServer() *mcp.Server {
 						if f != "" && !strings.Contains(strings.ToLower(c.Host), f) && !strings.Contains(strings.ToLower(c.App), f) && !strings.Contains(c.IP, f) {
 							continue
 						}
-						mc := mcpConn{Conn: c, RuleName: ruleWord(c, services)}
+						mc := mcpConn{Conn: c, RuleName: ruleWord(c, services), WhyName: whyWord(c.Why)}
 						if c.Route != "" {
 							mc.RouteName = routes.Title(a.route(c.Route))
 						}

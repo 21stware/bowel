@@ -64,9 +64,10 @@ type App struct {
 	devs      devices  // the devices that use the gateway
 	loc       *locate.Locator
 	http      *http.Client
-	coreBin   string      // the bundled core
-	tunBin    string      // the copy TUN runs: setuid, or on Windows started elevated
-	tunStale  atomic.Bool // tunBin is another version than coreBin
+	coreBin   string                        // the bundled core
+	tunBin    string                        // the copy TUN runs: setuid, or on Windows started elevated
+	refusals  atomic.Pointer[core.Refusals] // the last config's, nil for an imported one (whyRefused)
+	tunStale  atomic.Bool                   // tunBin is another version than coreBin
 	// tunFault is why the core at tunBin did not start; while it is set
 	// the bundled core runs in its place, with TUN out of its config.
 	tunFault  atomic.Pointer[string]
@@ -310,6 +311,7 @@ func newApp() (*App, error) {
 	a.keepRuleSets()
 	a.mon.SkipGroup = core.ProbeGroup // the location probe's own traffic
 	a.mon.FindProcess = procinfo.New().Find
+	a.mon.Why = a.whyRefused
 	a.mon.Mine = gateway.LocalAddrs
 	a.mon.Every = a.pollEvery
 	a.devs.path = filepath.Join(data, "gateway-devices.json")
@@ -1243,14 +1245,23 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 	all := a.routes()
 	scopes, orders := a.nodeLists(all)
 	tun := a.tunOn(s)
-	return core.BuildConfig(core.Input{
-		Providers: refs, Entries: entries, RuleSets: a.ruleSetRefs(s), Routes: all, UserRules: routes.Active(all, s.Rules), Scopes: scopes, Orders: orders, Mode: s.Mode, MixedPort: s.MixedPort, AllowLan: s.AllowLan,
+	refused := core.Refusals{}
+	b, err := core.BuildConfig(core.Input{
+		Refused: refused, Providers: refs, Entries: entries, RuleSets: a.ruleSetRefs(s), Routes: all, UserRules: routes.Active(all, s.Rules), Scopes: scopes, Orders: orders, Mode: s.Mode, MixedPort: s.MixedPort, AllowLan: s.AllowLan,
 		Tun:     tun,
 		Guard:   a.guarding(s),
 		Gateway: a.gatewayOn(s), GatewayLAN: a.stunLAN(s), GatewayAddr: a.gatewayAddr(s),
 		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: a.probePort, Controller: a.core.ControllerFields(), Finish: coreFinish,
 		Options: tunOptions(s, tun), Dev: dev, IPv6Usable: a.devEnv().IPv6.Usable, Imported: im, Devices: a.deviceRoutes(s),
 	})
+	switch {
+	case err != nil: // the core keeps the one it has
+	case im != nil:
+		a.refusals.Store(nil)
+	default:
+		a.refusals.Store(&refused)
+	}
+	return b, err
 }
 
 // coreLoaded does what an apply left for a core that was still loading its
@@ -3055,7 +3066,14 @@ func (a *App) convConn(c monitor.Conn) Conn {
 		v.Chain = append(v.Chain, a.groupTitle(a.display(c.Chains[i])))
 	}
 	if c.Status == "blocked" {
-		v.Chain = []string{routes.Title(a.route(routes.Reject))}
+		// The group it was refused for, by the group's own rule.
+		v.Node, v.Why = "", c.Why
+		if v.Route = c.Route; v.Route == "" {
+			v.Route = routes.Reject
+		}
+		v.Rule, v.Payload = core.OwnRule(c.Why, c.Rule, c.Payload)
+		v.Chain = []string{routes.Title(a.route(v.Route))}
+		return v
 	}
 	if len(c.Chains) > 1 || (len(c.Chains) == 1 && c.Chains[0] != "DIRECT" && group != c.Chains[0]) {
 		v.Node = a.display(c.Chains[0])
@@ -3092,7 +3110,7 @@ func (a *App) logs(after int64) []LogLine {
 	src := a.mon.Logs(after)
 	out := make([]LogLine, len(src))
 	for i, l := range src {
-		out[i] = LogLine{Seq: l.Seq, Time: l.Time, Level: l.Level, Text: l.Text}
+		out[i] = LogLine{Seq: l.Seq, Time: l.Time, Level: l.Level, Text: l.Text, Route: l.Route, Why: l.Why}
 	}
 	return out
 }

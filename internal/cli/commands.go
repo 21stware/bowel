@@ -991,6 +991,7 @@ type conn struct {
 	// from before them has only route, rule and payload.
 	RouteName string `json:"routeName"`
 	RuleName  string `json:"ruleName"`
+	WhyName   string `json:"whyName"` // why a blocked one was refused
 	Rule      string `json:"rule"`
 	Payload   string `json:"payload"`
 }
@@ -1034,6 +1035,9 @@ func connCells(cn conn) []cell {
 		st.color = red
 	case "blocked":
 		st.color = yellow
+		if cn.WhyName != "" {
+			st.text += " · " + cn.WhyName
+		}
 	}
 	nodeName := cn.Node
 	if nodeName == "" {

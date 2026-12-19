@@ -284,6 +284,9 @@ func (a *activityUI) count(status string) int {
 
 // actNode is the name a connection's exit goes by, 直连 when direct.
 func actNode(c Conn) string {
+	if c.Status == "blocked" {
+		return whyWord(c.Why) // it left by nothing
+	}
 	if c.Node == "" {
 		return i18n.T("直连", "Direct")
 	}
@@ -1121,7 +1124,7 @@ func (u *UI) actCells(p *pal, cn Conn, live func() Conn, devs func() map[string]
 		actCell(ui.Row().Style(style.Gap(6), style.Align(style.Center)), 5).Children(func() {
 			swatch(p.routeColor(cn.Route), 8).Style(style.NoShrink(true))
 			spans := []ui.Span{{Text: ui.Untrack(func() string { return u.actRouteName(cn) }), Style: style.Of(style.FontSize(textMeta), style.TextColor(ink2))}}
-			if cn.Node != "" || !u.snap.Peek().route(cn.Route).Direct {
+			if actNode(cn) != "" && (cn.Node != "" || cn.Status == "blocked" || !u.snap.Peek().route(cn.Route).Direct) {
 				spans = append(spans, ui.Span{Text: " · " + actNode(cn), Style: style.Of(style.FontSize(textMeta), style.TextColor(ink2))})
 			}
 			var whole string
@@ -1270,6 +1273,9 @@ func (u *UI) actDetail(p *pal, cn Conn, devs func() map[string]string) {
 		}
 		if !phone { // over the log's lines, which push it out of sight
 			detailActions(actions)
+		}
+		if blocked {
+			flowRefused(p, cn.Why)
 		}
 		if failed || blocked {
 			u.actInlineLogs(p, host)

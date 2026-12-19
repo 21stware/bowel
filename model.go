@@ -626,6 +626,9 @@ type Conn struct {
 	End      time.Time `json:"end,omitzero"`
 	Status   string    `json:"status"` // active, closed, failed, blocked
 	Error    string    `json:"error,omitempty"`
+	// Why is why a blocked one was refused (core.Why…): its Route is then
+	// the group it was refused for, and Rule that group's rule.
+	Why string `json:"why,omitempty"`
 	// Source is the client's address: this computer's own, or a device's
 	// on the LAN that goes through the gateway (DeviceView.IP).
 	Source string `json:"source,omitempty"`
@@ -636,4 +639,8 @@ type LogLine struct {
 	Time  time.Time `json:"time"`
 	Level string    `json:"level"` // debug, info, warning, error
 	Text  string    `json:"text"`
+	// Route and Why are whose connection a line says was refused, and why
+	// (core.Why…).
+	Route string `json:"route,omitempty"`
+	Why   string `json:"why,omitempty"`
 }

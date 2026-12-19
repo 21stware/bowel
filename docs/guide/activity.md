@@ -46,10 +46,11 @@ On a phone, the search box is at the bottom, within the thumb's reach, and takes
 
 **Closing.** An active connection has a close button at the end of its row. Close filtered (on a phone, the button in the line above the list) closes every active connection the filters show, after a second click.
 
-**Details.** Click a connection to open it: process, target and target IP, network, start time, the rule it met, the chain, the exit and the traffic; and for a failed one, the error.
+**Details.** Click a connection to open it: process, target and target IP, network, start time, the rule it met, the chain, the exit and the traffic; for a failed one, the error; and for a blocked one, why.
 
 - **Rule**: which rule it met, marked Yours when it is one of your own. View goes to where that rule is on the Routes page.
 - **Chain**: app → route group → the groups and nodes it went through. For a failed connection the last step is red, so you can see where it broke; a proxy chain's entry and landing show here too, see [Proxy chains](chain.md).
+- **Why it was blocked**: a blocked connection is listed under the route group it belongs to, with the reason, such as AI · Block QUIC: the group blocks QUIC; its exit is locked and the node carries no UDP, or takeover is off; it has no usable node; Block STUN is on; or the gateway device is set to be blocked. One that only says Block met a rule of the Block group. The core log says the same.
 - **Copy domain**: copies the connection's domain, or its IP when it has none.
 - **Related logs**: goes to the core log, searching for that domain.
 
