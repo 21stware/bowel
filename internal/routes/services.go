@@ -211,6 +211,9 @@ type Service struct {
 	Builtin bool
 	Mine    bool // the group's 我添加的: where rules made from Log land
 	Off     bool
+	// Aside says a built-in's own rules leave their traffic to the config
+	// below bowel's routing (Plan.Below); the user's rules in it count.
+	Aside   bool
 	Changed bool // a built-in that differs from what Moho ships
 	Rules   []Rule
 	Source  string // a rule set's link or file; its rules aren't in Rules
@@ -234,7 +237,7 @@ type Service struct {
 // ExceptLines are the lines that send s's exceptions to the default route,
 // as the core writes them: none while s is off.
 func (s Service) ExceptLines() []string {
-	if s.Off {
+	if s.Off || s.Aside {
 		return nil
 	}
 	var out []string
@@ -265,7 +268,7 @@ func (s Service) Live() []Rule {
 	}
 	var out []Rule
 	for _, r := range s.Rules {
-		if !r.Off {
+		if !r.Off && !(s.Aside && r.Builtin) {
 			out = append(out, r)
 		}
 	}

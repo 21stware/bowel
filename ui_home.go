@@ -1698,7 +1698,7 @@ func (u *UI) heroChoices() []RouteView {
 	var def, rest []RouteView
 	for _, r := range s.Routes {
 		switch {
-		case r.Direct && (!routes.ChoosesExit(r.ID) || s.Imported != nil):
+		case r.Direct && (!routes.ChoosesExit(r.ID) || s.byConfig(r.ID)):
 			// 直连, 拦截: nothing to watch or change
 		case r.ID == routes.Default:
 			def = append(def, r)
@@ -1974,7 +1974,7 @@ func (u *UI) goneNodes(q routes.Policy) []string {
 func (u *UI) nodePicker(p *pal, rid string, w float32, lead func(), seePage string) {
 	h := &u.home
 	phone := u.shell == "phone"
-	ui.DynamicOn(func() bool { return u.snap.Get().Imported != nil }, func(imported bool) {
+	ui.DynamicOn(func() bool { return u.snap.Get().byConfig(rid) }, func(imported bool) {
 		if imported {
 			u.groupPicker(p, u.snap.Peek().route(rid))
 			return
@@ -3143,7 +3143,7 @@ func (u *UI) routeRows(p *pal, w, h float32, short, phone bool) []routeRowItem {
 	for i, r := range shown {
 		rid := r.ID
 		it := routeRowItem{kind: "route", rid: rid, name: r.Name, nameW: nameW, cut: widths[i] > nameW,
-			opens:  !r.Direct || routes.ChoosesExit(rid) && s.Imported == nil,
+			opens:  !r.Direct || routes.ChoosesExit(rid) && !s.byConfig(rid),
 			policy: u.policyShort(r), dim: !u.inMode(rid), locked: r.Locked, anyLocked: anyLocked, busy: u.pending("node:" + rid)}
 		it.exit, it.delay = i18n.T("直接连接", "Direct"), i18n.T("国内 · 局域网", "Domestic · LAN")
 		if r.Reject {
@@ -3154,7 +3154,7 @@ func (u *UI) routeRows(p *pal, w, h float32, short, phone bool) []routeRowItem {
 			it.node, it.hasNode = n.On(rid), true
 			it.exit, it.delay = it.node.Display, fmtDelay(it.node)
 			it.delayShared = it.node.Tested && !p.timedOut(it.node.Delay, it.node.Tested)
-		} else if r.Direct && routes.ChoosesExit(rid) && s.Imported == nil {
+		} else if r.Direct && routes.ChoosesExit(rid) && !s.byConfig(rid) {
 			it.delay = "—" // direct by choice, whatever it holds
 		} else if !r.Direct && r.Locked {
 			it.exit, it.delay = u.exitWord(r), "" // refused, where another group goes direct

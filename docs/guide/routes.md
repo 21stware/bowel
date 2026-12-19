@@ -139,7 +139,7 @@ Nothing is added before you confirm. The panel shows where the pack comes from, 
 - After import it is a service like the built-in ones: turn rules off one by one, move it, turn it off. Its apps are tried first, before rule sets and site rules.
 - It updates daily, or with Update; a pack from the gallery updates when the gallery has a higher version. An update changes only the rules; the exit settings and your changes stay. Apps an update adds don't take effect until you agree on the service.
 - Delete service pack removes its file, rules and rule sets, and gives rules it took over back to the services they came from.
-- While routing comes from an imported config, packs are installed but paused, like the rest of Bowel's routing.
+- While routing comes from an imported config, packs are installed but paused, like the rest of Bowel's routing; with [Merge](providers.md#merge) they apply.
 - Backups carry service packs.
 
 #### Group packs

@@ -203,6 +203,8 @@ func (a *App) groupViews(only string) []groupView {
 			name := routes.ServiceTitle(sv)
 			if sv.Off {
 				name += i18n.T("（已关闭）", " (off)")
+			} else if sv.Aside {
+				name += i18n.T("（按订阅的规则）", " (by the subscription's rules)")
 			}
 			v.Services = append(v.Services, name)
 		}
@@ -672,6 +674,10 @@ func (a *App) routingView() map[string]any {
 		id := a.settings.Get().ImportedRouting
 		return map[string]any{"source": id, "name": a.providerTitle(id)}
 	}
+	if a.belowNow() != nil {
+		id := a.settings.Get().Routing.Below
+		return map[string]any{"source": id, "name": a.providerTitle(id), "merge": true}
+	}
 	return map[string]any{"source": "bowel", "name": "bowel"}
 }
 
@@ -1042,10 +1048,14 @@ func (a *App) routeGroupTools() []mcp.Tool {
 		},
 		{
 			Name: "set_routing_source", Title: "Choose whose routing is used", Destructive: true,
-			Description: "Chooses whose route groups and rules are used: Bowel's own (source bowel), or those of a provider whose config has groups and rules of its own (source: its id or name, as list_providers gives them). Either way the other is kept, for coming back. Open connections are closed so that they reconnect the new way.",
-			Input:       obj(map[string]any{"source": str("bowel, or a provider's id or name.")}, "source"),
+			Description: "Chooses whose route groups and rules are used: Bowel's own (source bowel), or those of a provider whose config has groups and rules of its own (source: its id or name, as list_providers gives them). Either way the other is kept, for coming back. With merge the two are used together: the user's own rules, rule sets and service packs first, in Bowel's route groups, and the provider's rules for what they leave; Bowel's built-in services then leave their traffic to the provider's rules unless the user turns one on. Open connections are closed so that they reconnect the new way.",
+			Input: obj(map[string]any{"source": str("bowel, or a provider's id or name."),
+				"merge": map[string]any{"type": "boolean", "description": "Merge: the provider's routing goes under the user's own rules. Without it, it takes their place (default false)."}}, "source"),
 			Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
-				var p struct{ Source string }
+				var p struct {
+					Source string
+					Merge  bool
+				}
 				if err := mcp.Args(raw, &p); err != nil {
 					return nil, err
 				}
@@ -1057,16 +1067,24 @@ func (a *App) routeGroupTools() []mcp.Tool {
 					}
 					id = pv.ID
 				}
+				withMine := p.Merge && id != ""
 				from := a.routingView()
-				if from["source"] == cmp.Or(id, "bowel") {
+				if from["source"] == cmp.Or(id, "bowel") && (from["merge"] == true) == withMine {
 					return map[string]any{"changed": false, "routing": from}, nil
 				}
 				to := "bowel"
 				if id != "" {
 					to = a.providerTitle(id)
 				}
-				err := a.change(ctx, s, words{"更改使用的路由", "Change which routing is used"}, fmt.Sprintf(i18n.T("路由：%s → %s", "Routing: %s → %s"), from["name"], to),
-					func() error { return a.setImportedRouting(id) })
+				was := fmt.Sprint(from["name"])
+				if from["merge"] == true {
+					was = fmt.Sprintf(i18n.T("我的规则 + %s", "my rules + %s"), was)
+				}
+				if withMine {
+					to = fmt.Sprintf(i18n.T("我的规则 + %s", "my rules + %s"), to)
+				}
+				err := a.change(ctx, s, words{"更改使用的路由", "Change which routing is used"}, fmt.Sprintf(i18n.T("路由：%s → %s", "Routing: %s → %s"), was, to),
+					func() error { return a.setRouting(id, withMine) })
 				if err != nil {
 					return nil, err
 				}

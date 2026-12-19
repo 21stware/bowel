@@ -442,7 +442,7 @@ func (u *UI) policyShort(r RouteView) string {
 	switch {
 	case r.Reject:
 		return i18n.T("拒绝", "Block")
-	case u.snap.Get().Imported != nil:
+	case u.snap.Get().byConfig(r.ID):
 		if r.Direct {
 			return i18n.T("直连", "Direct")
 		}
@@ -469,13 +469,13 @@ func (u *UI) policyShort(r RouteView) string {
 // importedChooses says whether route rid is an imported config's group whose
 // member is chosen by hand.
 func (u *UI) importedChooses(rid string) bool {
-	im := u.snap.Get().Imported
+	im := u.snap.Get().config()
 	return im != nil && slices.ContainsFunc(im.Groups, func(g GroupView) bool { return g.Route == rid && g.Selectable })
 }
 
 // policyLong is the strategy's whole name (policyTypes).
 func (u *UI) policyLong(r RouteView) string {
-	if r.Reject || u.snap.Get().Imported != nil || !routes.ChoosesExit(r.ID) {
+	if r.Reject || u.snap.Get().byConfig(r.ID) || !routes.ChoosesExit(r.ID) {
 		if r.Reject {
 			return i18n.T("拒绝连接", "Block connections")
 		}
@@ -495,7 +495,7 @@ func (u *UI) policyLong(r RouteView) string {
 
 // picks says whether group r's node or strategy is chosen in the drawer.
 func (u *UI) picks(r RouteView) bool {
-	if u.snap.Get().Imported != nil {
+	if u.snap.Get().byConfig(r.ID) {
 		return !r.Direct
 	}
 	return routes.ChoosesExit(r.ID)
@@ -591,7 +591,7 @@ func (u *UI) exitNormal(p *pal, box ui.Rect) {
 			ui.DynamicOn(func() flowHeadLook {
 				n := now.Get()
 				r := u.route(n.rid)
-				return flowHeadLook{n.rid, n.mode, n.nodes, n.imported, u.picks(r), u.policyLong(r)}
+				return flowHeadLook{n.rid, n.mode, n.nodes, u.snap.Get().byConfig(n.rid), u.picks(r), u.policyLong(r)}
 			}, func(l flowHeadLook) { u.flowButtons(p, l) })
 		})
 	}
@@ -1757,6 +1757,9 @@ func (u *UI) modeSay() string {
 	}
 	if sn.Imported != nil {
 		return fmt.Sprintf(i18n.T("按导入配置「%s」的规则分流", "By the rules of the imported config %s"), sn.Imported.Name)
+	}
+	if sn.Below != nil {
+		return fmt.Sprintf(i18n.T("先按你的规则分流，其余按「%s」的规则", "Your rules first, then those of %s"), sn.Below.Name)
 	}
 	return fmt.Sprintf(i18n.T("按 %d 条规则分到各组，其余使用「其他流量」", "%d rules send traffic to the groups, the rest is Other's"), sn.RuleCount)
 }

@@ -846,12 +846,15 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "list_routes", Title: "Routes and nodes", ReadOnly: true,
-				Description: "The routes (kinds of traffic: default, ai, media, dev, direct) with the node each uses, and every node with its last delay and location. Every node can serve every proxied route. A route's sites are its test sites, the main one first, as the node it uses did on each: delayMs 0 is a failed test (a node's error then says why, once known: dns, its server's name did not resolve, which a provider's own DNS may fix; tcp, it resolved and the node did not answer), and refusedBySite says the site answered and turned that exit away rather than nothing answering (api.openai.com and api.anthropic.com do so for exits they don't serve), so another node may do where this one doesn't; an automatic route does not choose a node its main site refuses. When a provider's own config routes the traffic, `imported` has its groups, the routes are those groups that rules point at, and only select groups can change. Its unusedSettings are the parts of that config that act on traffic and are not used (dns, hosts, tun, listeners, ports and the like): Bowel's own settings do those.",
+				Description: "The routes (kinds of traffic: default, ai, media, dev, direct) with the node each uses, and every node with its last delay and location. Every node can serve every proxied route. A route's sites are its test sites, the main one first, as the node it uses did on each: delayMs 0 is a failed test (a node's error then says why, once known: dns, its server's name did not resolve, which a provider's own DNS may fix; tcp, it resolved and the node did not answer), and refusedBySite says the site answered and turned that exit away rather than nothing answering (api.openai.com and api.anthropic.com do so for exits they don't serve), so another node may do where this one doesn't; an automatic route does not choose a node its main site refuses. When a provider's config is used under the user's own rules, `below` has that config's groups: what no rule of Bowel's matches goes by its rules, and default stands for where those send the rest. When a provider's own config routes the traffic alone, `imported` has its groups, the routes are those groups that rules point at, and only select groups can change. Its unusedSettings are the parts of that config that act on traffic and are not used (dns, hosts, tun, listeners, ports and the like): Bowel's own settings do those.",
 				Run: func(ctx context.Context, s *mcp.Session, _ json.RawMessage) (any, error) {
 					snap := a.snapshot()
 					out := map[string]any{"routes": a.mcpRoutes(snap), "nodes": mcpNodes(snap, routes.Default)}
 					if snap.Imported != nil {
 						out["imported"] = mcpImported(snap.Imported)
+					}
+					if snap.Below != nil {
+						out["below"] = mcpImported(snap.Below)
 					}
 					return out, nil
 				},
@@ -916,6 +919,8 @@ func (a *App) mcpServer() *mcp.Server {
 					} else if id != "" {
 						out["route"], out["rule"] = id, rule
 						out["note"] = fmt.Sprintf("A rule of addresses before %s looks the name up (resolve): if the address it gets is in that rule, that rule takes it; else route %s.", rule, id)
+					} else if a.belowNow() != nil {
+						out["note"] = "No rule of the user's takes it, as far as can be told: the rules of the provider's config used under them decide, which Bowel can't evaluate. Use list_connections to see which rule each connection matched."
 					} else {
 						out["note"] = "No user rule or built-in domain rule matches; GeoSite/GeoIP data decides, else the default route."
 					}
@@ -1168,7 +1173,7 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "select_node", Title: "Choose a route's node",
-				Description: "Makes a proxied route use a node, or pick the fastest by itself (node \"auto\"). Nodes are named as list_routes gives them. Under an imported config, route is any select group by name and node one of its members.",
+				Description: "Makes a proxied route use a node, or pick the fastest by itself (node \"auto\"). Nodes are named as list_routes gives them. Under an imported config, alone or below the user's rules, route is also any of its select groups by name and node one of its members; default then takes the members of the config's own group for the rest.",
 				Input:       obj(map[string]any{"route": routeArg, "node": str("A node's name or label, or \"auto\".")}, "route", "node"),
 				Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 					var p struct{ Route, Node string }
@@ -1179,6 +1184,14 @@ func (a *App) mcpServer() *mcp.Server {
 						return a.mcpSelectMember(ctx, s, p.Route, p.Node)
 					}
 					r, err := a.findRoute(p.Route)
+					if im := a.belowNow(); im != nil {
+						if err == nil && r.Below != "" { // the config's group for the rest
+							return a.mcpSelectMember(ctx, s, im.Match(), p.Node)
+						}
+						if _, ok := im.GroupOf(p.Route); ok && err != nil {
+							return a.mcpSelectMember(ctx, s, p.Route, p.Node)
+						}
+					}
 					if err != nil {
 						return nil, err
 					}

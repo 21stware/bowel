@@ -872,13 +872,14 @@ func (a *App) refresh() {
 		if err == nil && stale {
 			var pp map[string]mihomo.ProxyProvider
 			if loading {
-				pp, err = sourceProviders(ctx, c, a.importedNow())
+				pp, err = sourceProviders(ctx, c, a.sourceRouting(a.settings.Get()))
 			} else {
 				pp, err = a.core.Providers(ctx)
 			}
 			if err == nil {
 				nodes, known, homes = map[string][]string{}, map[string]mihomo.Proxy{}, map[string]string{}
-				im := a.importedNow()
+				st := a.settings.Get()
+				im, source := a.sourceRouting(st), routingSource(st)
 				waiting = importedWaiting{}
 				if im != nil && len(im.RuleProviders) > 0 {
 					if rp, err := c.RuleProviders(ctx); err == nil {
@@ -893,7 +894,15 @@ func (a *App) refresh() {
 				for name, p := range pp {
 					id, ok := strings.CutPrefix(name, "p-")
 					if im != nil && slices.Contains(im.ProviderNames(), name) { // the nodes of a source's own provider count as its
-						id, ok = a.settings.Get().ImportedRouting, true
+						id, ok = source, true
+						if st.ImportedRouting == "" && core.Inline(im.ProxyProviders[name]) {
+							// Listed already, as bowel's provider has them: only
+							// their tests are for the config's groups.
+							for _, n := range p.Proxies {
+								known[n.Name] = n
+							}
+							continue
+						}
 						if len(p.Proxies) == 0 {
 							waiting.subs = append(waiting.subs, name)
 						}
@@ -1142,7 +1151,7 @@ func (a *App) applyConfigKeep(keep, sameNodes bool) error {
 	a.core.SetExternalController(s.ExtController, s.ExtSecret)
 	a.useTunCore(s)
 	a.ensureIPv6(s)
-	im := a.importedNow()
+	im := a.sourceRouting(s)
 	var build time.Duration
 	kept, err := a.applyDev(s, func(dev devnet.Overlay) ([]byte, error) {
 		defer func(t time.Time) { build += time.Since(t) }(time.Now())
@@ -1205,8 +1214,8 @@ func applyNote(err error, began, applied, done time.Time, build time.Duration, t
 	return "bowel: " + what + " in " + ms(done.Sub(began)) + " (" + strings.Join(parts, ", ") + ")"
 }
 
-// buildConfig is the core's config for s; im, if not nil, is the routing to
-// use in place of the route groups.
+// buildConfig is the core's config for s; im, if not nil, is the provider's
+// routing s uses, in place of the route groups or under them (Plan.Below).
 func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Imported) ([]byte, error) {
 	var refs []core.ProviderRef
 	var entries []core.Entry
@@ -1243,6 +1252,13 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		}
 	}
 	all := a.routes()
+	var below *core.Imported
+	if im != nil && s.ImportedRouting == "" {
+		// Built for im's names: it may be an update not in use yet (vetUpdate).
+		below, im = im, nil
+		all = routes.Build(s.Routing, s.Rules)
+		routes.ApartFrom(all, below.Names)
+	}
 	scopes, orders := a.nodeLists(all)
 	tun := a.tunOn(s)
 	refused := core.Refusals{}
@@ -1252,7 +1268,7 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		Guard:   a.guarding(s),
 		Gateway: a.gatewayOn(s), GatewayLAN: a.stunLAN(s), GatewayAddr: a.gatewayAddr(s),
 		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: a.probePort, Controller: a.core.ControllerFields(), Finish: coreFinish,
-		Options: tunOptions(s, tun), Dev: dev, IPv6Usable: a.devEnv().IPv6.Usable, Imported: im, Devices: a.deviceRoutes(s),
+		Options: tunOptions(s, tun), Dev: dev, IPv6Usable: a.devEnv().IPv6.Usable, Imported: im, Below: below, Devices: a.deviceRoutes(s),
 	})
 	switch {
 	case err != nil: // the core keeps the one it has
@@ -2134,6 +2150,9 @@ func (a *App) route(id string) routes.Route {
 // selectNode pins a route group to node; "" sends it back to the fastest.
 func (a *App) selectNode(routeID, node string) error {
 	r := a.route(routeID)
+	if im := a.belowNow(); im != nil && r.Below != "" { // a member of the config's group for the rest
+		return a.selectMember(im.Match(), a.sourceName(node))
+	}
 	if r.ID == "" || !r.NodeGroups() && !r.Follows() { // a node picked stops the following
 		return errors.New(i18n.T("没有这条路由", "No such route"))
 	}
@@ -2626,7 +2645,7 @@ func (a *App) renameProvider(id, name string) error {
 	p, err := a.providers.Rename(id, name)
 	// A config's local file is found by its name: one in use may have just
 	// gained or lost its file.
-	if err == nil && p.Kind == provider.File && a.settings.Get().ImportedRouting != "" {
+	if err == nil && p.Kind == provider.File && routingSource(a.settings.Get()) != "" {
 		return a.applyConfig()
 	}
 	a.emit()
@@ -2657,8 +2676,8 @@ func (a *App) deleteProvider(id string) error {
 	if err := a.providers.Delete(id); err != nil {
 		return err
 	}
-	if a.settings.Get().ImportedRouting == id {
-		if _, err := a.settings.Update(func(s *settings.Settings) { s.ImportedRouting = "" }); err != nil {
+	if routingSource(a.settings.Get()) == id {
+		if _, err := a.settings.Update(func(s *settings.Settings) { s.ImportedRouting, s.Routing.Below = "", "" }); err != nil {
 			return err
 		}
 	}
@@ -2924,11 +2943,16 @@ func (a *App) routeOfGroup(group, rule string) string {
 	if group == "REJECT" { // a route's empty range shows as the route's group
 		return routes.Reject
 	}
+	if im := a.belowNow(); im != nil && group != "" {
+		if _, ok := im.GroupOf(group); ok {
+			return routes.Default // the config below took it: no rule of bowel's did
+		}
+	}
 	if group != "DIRECT" {
 		return ""
 	}
 	if rule == "Match" { // what no rule matched, when the default route goes direct
-		if a.route(routes.Default).Policy.Direct {
+		if d := a.route(routes.Default); d.Policy.Direct || d.Below != "" {
 			return routes.Default
 		}
 		return ""
@@ -3464,6 +3488,11 @@ func (a *App) snapshot() Snapshot {
 	// Routes.
 	im := a.importedNow()
 	snap.Imported = a.importedView(s, im, px, provNodes)
+	below := a.belowNow()
+	snap.Below = a.importedView(s, below, px, provNodes)
+	if below == nil {
+		snap.Settings.Routing.Below = "" // its provider is off, or can't be read: shown as it routes (App.routes)
+	}
 	var total int64
 	for _, v := range routeBytes {
 		total += v
@@ -3482,6 +3511,14 @@ func (a *App) snapshot() Snapshot {
 			}
 		}
 		rv.Rules += rv.Mine
+		if below != nil && r.Below != "" {
+			d := below.Routes()[0] // where the config sends the rest
+			r.Direct = d.Direct
+			rv.Direct, rv.Reject, rv.Rules = d.Direct, d.Reject, len(below.Rules)
+			if _, ok := below.GroupOf(d.Name); ok {
+				rv.Group = d.Name
+			}
+		}
 		if im != nil {
 			rv.Group = routes.Group(r)
 		} else if r.Locked {
@@ -3512,6 +3549,9 @@ func (a *App) snapshot() Snapshot {
 			}
 			if !r.Follows() { // the default route's own says why
 				rv.Broken = brokenWhy(r.Policy, snap.Nodes, r.ID)
+			}
+			if r.Below != "" {
+				rv.Auto, rv.Broken = false, "" // the config chooses, not a strategy
 			}
 			if rv.Broken == "" && rv.Locked && noneAlive(snap.Nodes, r.ID) {
 				rv.Broken = "all" // the lock leaves it REJECT where another group would go direct

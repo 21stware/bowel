@@ -56,7 +56,10 @@ type Snapshot struct {
 	Providers []ProviderView `json:"providers"`
 	// Imported is a provider's own routing, when it is used instead of the
 	// route groups.
-	Imported  *ImportedView `json:"imported,omitempty"`
+	Imported *ImportedView `json:"imported,omitempty"`
+	// Below is a provider's own routing used under bowel's: what no route
+	// group's rule matched goes by it (routes.Plan.Below).
+	Below     *ImportedView `json:"below,omitempty"`
 	RuleCount int           `json:"ruleCount"`
 	// RuleSets are the rule sets whose file is there, by service id.
 	RuleSets map[string]RuleSetView `json:"ruleSets,omitempty"`
@@ -487,6 +490,7 @@ type ProviderRouting struct {
 	Groups int  `json:"groups,omitempty"`
 	Rules  int  `json:"rules,omitempty"`
 	InUse  bool `json:"inUse,omitempty"` // it is what routes traffic now
+	Below  bool `json:"below,omitempty"` // InUse, but under bowel's own rules and groups
 	// Remote is how many subscriptions of its own (proxy-providers) the
 	// config's groups take nodes from: the core downloads those, and only
 	// while the routing is in use.
@@ -497,6 +501,22 @@ type ProviderRouting struct {
 	// bowel has no local file Provider for; adding one by that name is all
 	// the problem takes.
 	NeedsFile string `json:"needsFile,omitempty"`
+}
+
+// config is the provider's own routing in use, alone (Imported) or under
+// bowel's (Below); nil for none.
+func (s Snapshot) config() *ImportedView {
+	if s.Imported != nil {
+		return s.Imported
+	}
+	return s.Below
+}
+
+// byConfig says whether route rid is a group of a provider's config, which
+// has no strategy of bowel's: every one while that config routes alone, and
+// the default one while it takes what bowel's rules leave.
+func (s Snapshot) byConfig(rid string) bool {
+	return s.Imported != nil || s.Below != nil && rid == routes.Default
 }
 
 // ImportedView is a provider's own routing, as it is now.

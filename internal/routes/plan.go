@@ -128,6 +128,9 @@ type ServiceConf struct {
 	// Source makes a Custom service a rule set: its rules come from this
 	// link or file (internal/ruleset), and its id names the set.
 	Source string `json:"source,omitempty"`
+	// Keep has a built-in's rules count over a config below (Plan.Below),
+	// where they would leave their traffic to it.
+	Keep bool `json:"keep,omitempty"`
 	// Pack makes a service an installed service pack's (internal/pack),
 	// by the pack's id: its rules come from the pack's file (Packs), as a
 	// built-in's come from the code, and OffRules, ResolveRules, Group and
@@ -164,6 +167,12 @@ type Plan struct {
 	// settings too. It travels with the plan, so a backup restored on
 	// another device carries it.
 	Removed []RemovedGroup `json:"removed,omitempty"`
+	// Below is the provider whose config's own groups and rules take what
+	// no rule here matched, in place of the default route's strategy: the
+	// two are used together, this plan first. "" is the default route's own.
+	// The built-in services then leave their traffic to that config, but
+	// for those the user moved or kept (ServiceConf.Keep) and the LAN.
+	Below string `json:"below,omitempty"`
 }
 
 // RemovedGroup is a group as it was when deleted (Plan.Removed).
@@ -342,7 +351,7 @@ func (p Plan) findService(id string) ServiceConf {
 // tidy forgets a built-in's entry once nothing differs.
 func (p *Plan) tidy() {
 	p.Services = slices.DeleteFunc(p.Services, func(s ServiceConf) bool {
-		return !s.Custom && s.Pack == "" && s.Group == "" && !s.Off && len(s.OffRules) == 0 && len(s.ResolveRules) == 0
+		return !s.Custom && s.Pack == "" && s.Group == "" && !s.Off && !s.Keep && len(s.OffRules) == 0 && len(s.ResolveRules) == 0
 	})
 }
 
@@ -378,6 +387,11 @@ func Build(p Plan, users []UserRule) []Route {
 			r.Direct = true
 		}
 		r.Locked = g.Locked && Lockable(g.ID)
+		if g.ID == Default && p.Below != "" {
+			// Where the rest goes is the config's to say; the strategy
+			// stays in the plan.
+			r.Below, r.Direct, r.Policy = p.Below, false, Policy{Mode: ModeAuto}
+		}
 		out = append(out, r)
 	}
 	// A group pack's group goes by the pack's name, which changes with the
@@ -409,6 +423,7 @@ func Build(p Plan, users []UserRule) []Route {
 			moved[out[i].ID] = true
 		}
 		s := Service{ID: b.id, Name: b.name, Group: out[i].ID, Builtin: true, Off: cf.Off, Except: slices.Clone(b.except),
+			Aside:   p.Below != "" && !cf.Off && !cf.Keep && b.id != lanService && out[i].ID == b.group,
 			Changed: cf.Off || out[i].ID != b.group || len(cf.OffRules) > 0 || len(cf.ResolveRules) > 0}
 		for _, text := range b.rules {
 			r := ruleOf(text)
@@ -462,8 +477,8 @@ func Build(p Plan, users []UserRule) []Route {
 		r := &out[i]
 		var names []string
 		for _, s := range r.Services {
-			if !s.Builtin || s.Off {
-				if !s.Mine && !s.Off {
+			if !s.Builtin || s.Off || s.Aside {
+				if !s.Mine && !s.Off && !s.Aside {
 					names = append(names, ServiceTitle(s))
 				}
 				continue
@@ -689,7 +704,7 @@ func FindMatched(all []Route, ruleType, payload string) (Service, bool) {
 				return s, true
 			}
 			for _, l := range s.Rules {
-				if l.Off && l.Builtin {
+				if (l.Off || s.Aside) && l.Builtin {
 					continue
 				}
 				if (UserRule{Kind: l.Kind, Value: l.Value}).Matched(ruleType, payload) {
@@ -1360,10 +1375,37 @@ func (p *Plan) RenameService(id, name string) {
 	p.tidy()
 }
 
-// ToggleService switches a built-in service off or back on.
+// lanService is the built-in that keeps the LAN off the nodes. It counts
+// over a config below too: not every config has rules for the LAN.
+const lanService = "lan"
+
+// ToggleService switches a service off or back on. Over a config below, a
+// built-in that leaves its traffic to the config is off until it is kept
+// (ServiceConf.Keep), and leaves it again when switched back.
 func (p *Plan) ToggleService(id string) {
+	state := func() (off, aside bool) {
+		for _, r := range Build(*p, nil) {
+			for _, s := range r.Services {
+				if s.ID == id {
+					return s.Off, s.Aside
+				}
+			}
+		}
+		return p.findService(id).Off, false
+	}
+	off, aside := state()
 	cf := p.service(id)
-	cf.Off = !cf.Off
+	if off || aside {
+		cf.Off = false
+		if _, aside = state(); aside {
+			cf.Keep = true
+		}
+	} else {
+		cf.Keep = false
+		if _, aside = state(); !aside {
+			cf.Off = true
+		}
+	}
 	p.tidy()
 }
 
