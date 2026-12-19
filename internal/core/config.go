@@ -115,6 +115,8 @@ type Input struct {
 	// Finish, when set, changes the finished config last: Android locks
 	// its listeners there (app_android_listen.go).
 	Finish func(cfg map[string]any) error
+	// Refused, when set, is given what each line that refuses is there for.
+	Refused Refusals
 
 	// Dev keeps the machine's own networks off the proxy; see devnet.
 	Dev devnet.Overlay
@@ -841,12 +843,15 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 			if quic {
 				if block, ok := quicBlock(l.Core()); ok {
 					lines = append(lines, block)
+					in.Refused.add(block, Refusal{l.Route, WhyQUIC})
 				}
 			}
 			lines = append(lines, withTarget(l.Core(), target))
+			in.Refused.add(lines[len(lines)-1], refusedWhy(in.Routes, l.Route, guard))
 			if locked && target != "REJECT" {
 				if hold, ok := udpHold(l.Core()); ok {
 					lines = append(lines, hold)
+					in.Refused.add(hold, Refusal{l.Route, WhyUDP})
 				}
 			}
 			if l.Mine && dev.Covers(l.Text) {
@@ -867,17 +872,22 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 		mine = append(top, mine...)
 		rest = slices.Concat(rest[:devAt], section, rest[devAt:])
 	}
+	stun := stunLines(in, o)
+	for _, line := range stun {
+		in.Refused.add(line, Refusal{"", WhySTUN})
+	}
 	match := routes.Group(def)
 	if def.Direct {
 		match = "DIRECT"
 	}
 	if !lockMode && blocksQUIC(in.Routes, def.ID, match) {
 		rest = append(rest, quicLine)
+		in.Refused.add(quicLine, Refusal{def.ID, WhyQUIC})
 	}
 	if lockMode {
-		return groups, slices.Concat(mine, ownRules(dev), stunLines(in, o), rest, []string{"MATCH," + other}), nil
+		return groups, slices.Concat(mine, ownRules(dev), stun, rest, []string{"MATCH," + other}), nil
 	}
-	return groups, rulesFor(in.Mode, dev, mine, slices.Concat(stunLines(in, o), rest), match), nil
+	return groups, rulesFor(in.Mode, dev, mine, slices.Concat(stun, rest), match), nil
 }
 
 // stunPorts are the ports STUN servers listen on: the standard ones (RFC
