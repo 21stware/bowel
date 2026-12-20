@@ -55,13 +55,15 @@ When the subscription is a full config with a `dns:` section, you can also route
 Some nodes, often WireGuard ones, reach the internet over IPv6 only. You can send the sites that have IPv6 addresses to them and leave the others on the nodes they use now:
 
 1. Under Settings › Core, set IPv6 to On. With Auto, IPv6 addresses aren't looked up on a network without IPv6, so these sites never go to the IPv6 nodes.
-2. Under Settings › DNS, add a line to Nameserver policy that looks up only IPv6 addresses for these sites, as `geosite:gfw=https://1.1.1.1/dns-query#node-or-route-group&disable-ipv4=true`. After the `#` comes the node or route group the DNS lookup goes through; to ask the server directly, write only `disable-ipv4=true` there.
+2. Under Settings › DNS, add a line to Nameserver policy that looks up only IPv6 addresses for these sites, as `geosite:gfw=https://1.1.1.1/dns-query#RULES&disable-ipv4=true`. `#RULES` sends the DNS lookup through the proxy by the routing rules; to ask the server directly, write only `disable-ipv4=true` there.
 3. Add a route group that uses the IPv6 nodes, drag it to the top, add the rule `2000::/3` to it, and tick Resolve to match.
 
 Sites with an IPv6 address go to this group, and the route groups below it take the rest. Keep in mind:
 
 - Sites that only have IPv6 go to this group too, whether or not the nameserver policy covers them.
 - When a site the policy covers has no IPv6, the core finds no address for it. TCP through a proxy node still works, UDP (QUIC, for example) fails, and through a WireGuard node or directly the site can't be reached. So the groups below should use proxy nodes.
+- Leave your nodes' own domains out of this nameserver policy line, or nodes with only IPv4 can't be reached.
+- Test an address doesn't look names up, so it says "Depends on DNS result" or shows the fallback for these sites. See where they really go in the [log](activity.md#log).
 - Enhanced mode must be fake-ip. With redir-host, apps get no address for these sites and can't open them.
 
 ## The same node is slower in Bowel than in FlClash

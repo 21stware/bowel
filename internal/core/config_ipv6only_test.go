@@ -58,7 +58,7 @@ func TestIPv6OnlyPolicyRuns(t *testing.T) {
 	in := devInput("rule", devnet.Overlay{})
 	in.MixedPort, in.ProbePort, in.FindProcess = port, probe, "off"
 	in.Options.IPv6 = IPv6On
-	in.Options.NameserverPolicy = []string{"+.slow-ipv6.com=" + slowIPv6DNS(t) + "#disable-ipv4=true"}
+	in.Options.NameserverPolicy = []string{"+.slow-ipv6.com=" + slowIPv6DNS(t) + "#RULES&disable-ipv4=true"} // as the guide has it
 	in.UserRules = []routes.UserRule{{Kind: routes.KindIP, Value: "2000::/3", Route: "ai", Resolve: true}}
 	// Nothing is dialled: what matters is the rule each connection matched.
 	in.Finish = func(cfg map[string]any) error {
