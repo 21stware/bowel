@@ -59,6 +59,8 @@ type packAsk struct {
 	from string
 	// gallery is the gallery's index as the first step lists it.
 	gallery *ui.Signal[packGalleryState]
+	// query is what is typed into the gallery's search.
+	query *ui.Signal[string]
 	// fetch and imp are the app's unless set (tests), and index and
 	// fromGallery the gallery's.
 	fetch       func(ctx context.Context, source string) (*pack.Fetched, error)
@@ -78,7 +80,7 @@ type packGalleryState struct {
 
 func newPackAsk() packAsk {
 	return packAsk{open: ui.NewSignal(false), state: ui.NewSignal(packAskState{}), importing: ui.NewSignal(false), failed: ui.NewSignal(""), text: ui.NewSignal(""),
-		gallery: ui.NewSignal(packGalleryState{})}
+		gallery: ui.NewSignal(packGalleryState{}), query: ui.NewSignal("")}
 }
 
 // onUI runs fn on the window's thread; at once where there is no window.
@@ -111,6 +113,7 @@ func (u *UI) openPackImport(rid string) {
 	k.gen++
 	k.from = rid
 	k.text.Set("")
+	k.query.Set("")
 	k.importing.Set(false)
 	k.failed.Set("")
 	k.state.Set(packAskState{gen: k.gen, input: true})
@@ -439,6 +442,10 @@ func (u *UI) packDialog(p *pal) {
 	k := &u.pack
 	ui.Dialog(k.open, func(panel ui.Element) {
 		panel.Key("pack-ask")
+		// In the middle of what a phone's bars and keyboard leave, so that the
+		// keyboard covers neither the gallery's list nor the buttons.
+		safe := ui.Current().SafeArea()
+		panel.Style(style.Margin(func() style.Edges { in := safe.Get(); return style.Edges{Top: in.Top, Bottom: in.Bottom} }))
 		ui.DynamicOn(k.state.Get, func(st packAskState) { u.packAsked(p, panel, st) })
 	})
 }
@@ -1077,15 +1084,47 @@ func (u *UI) packSourceInput(p *pal) {
 			}()
 		})
 	})
-	packNote(p, i18n.T("粘贴服务包或分组包的 https 链接，或选择本地 .yaml / .json 文件。GitHub 和 gist 的页面链接也可以。", "Paste the https link of a service pack or a group pack, or choose a local .yaml or .json file. A GitHub or gist page's link works too."), false)
+	room := packRoom()
+	ui.Show(func() bool { return room() >= packShortH }, func() {
+		packNote(p, i18n.T("粘贴服务包或分组包的 https 链接，或选择本地 .yaml / .json 文件。GitHub 和 gist 的页面链接也可以。", "Paste the https link of a service pack or a group pack, or choose a local .yaml or .json file. A GitHub or gist page's link works too."), false)
+	})
 	dialogFoot(func() {
 		button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("pack-cancel").OnClick(u.closePack)
 		button(p, i18n.T("下一步", "Next"), ctlPrimary, ctlM).Key("pack-next").OnClick(next)
 	})
 }
 
-// packGalleryList is the gallery in the first step: each pack it offers,
-// with what it adds, and 导入 for those not imported yet.
+// The first step's measures: how tall it is around the gallery's list, with
+// the room a dialog keeps from the window's edges; how much of that is the
+// note about links, which a window under packShortH has no room for.
+const (
+	packGalleryRound = 410
+	packLinkNoteH    = 50
+	packShortH       = 510
+)
+
+// packRoom is how tall what shows of the window is, less what a phone's bars
+// and keyboard cover.
+func packRoom() func() float32 {
+	size, safe := ui.Current().Size(), ui.Current().SafeArea()
+	return func() float32 { in := safe.Get(); return size.Get().Height - in.Top - in.Bottom }
+}
+
+// packGalleryH is how tall the gallery's list is: less in a short window,
+// so that what is around it stays in the window, as packBodyH.
+func packGalleryH() func() float32 {
+	room := packRoom()
+	return func() float32 {
+		h := room() - packGalleryRound
+		if room() < packShortH {
+			h += packLinkNoteH
+		}
+		return max(80, min(300, h))
+	}
+}
+
+// packGalleryList is the gallery in the first step: a search over each pack
+// it offers, with what it adds, and 导入 for those not imported yet.
 func (u *UI) packGalleryList(p *pal) {
 	k := &u.pack
 	ui.Row().Style(style.Gap(space2), style.Align(style.Center)).Children(func() {
@@ -1094,7 +1133,22 @@ func (u *UI) packGalleryList(p *pal) {
 			button(p, i18n.T("重试", "Retry"), ctlPlain, ctlS).Key("pack-gallery-retry").OnClick(func() { u.loadPackGallery(true) })
 		})
 	})
-	ui.DynamicOn(k.gallery.Get, func(st packGalleryState) {
+	// Apart from the list, which is made anew with each word typed and each
+	// index read: the field keeps its focus.
+	ui.Show(func() bool { st := k.gallery.Get(); return st.idx != nil && len(st.idx.Packs) > 0 }, func() {
+		hint := i18n.T("搜索服务包", "Search packs")
+		f := ui.SearchField(k.query).Placeholder(hint).Key("pack-find").Label(hint).
+			Style(style.Height(ctlH(ctlM)), style.FontSize(ctlWordSize()), style.Radius(p.r(ctlR)), controlEdge(p))
+		if !flat(p) {
+			fieldState(f, p)
+		}
+	})
+	type shown struct {
+		st packGalleryState
+		q  string
+	}
+	ui.DynamicOn(func() shown { return shown{k.gallery.Get(), strings.Join(searchWords(k.query.Get()), " ")} }, func(now shown) {
+		st := now.st
 		switch {
 		case st.idx == nil && st.busy:
 			shimmer(ui.Text(i18n.T("正在读取服务包库…", "Reading the gallery…")).Style(style.FontSize(textMeta), style.TextColor(p.mute)), true, p)
@@ -1108,28 +1162,78 @@ func (u *UI) packGalleryList(p *pal) {
 			packNote(p, i18n.T("服务包库里还没有服务包。", "The gallery has no packs yet."), false)
 			return
 		}
-		ui.ScrollView().Key("pack-gallery").Style(style.MaxHeight(300)).Children(func() {
+		words := strings.Fields(now.q)
+		// One height whatever the search finds: the dialog stays where it is
+		// while the user types.
+		ui.ScrollView().Key("pack-gallery").Style(style.Height(packGalleryH())).Children(func() {
 			ui.Column().Style(style.Gap(space2)).Children(func() {
 				// The groups first: one brings several services at once.
-				packGalleryHead(p, i18n.T("路由组", "Route groups"))
-				for _, sh := range routes.Shipped() {
-					if sh.Grouped {
-						u.packShippedRow(p, sh)
+				groups := u.packGalleryRows(p, st.idx, pack.KindGroup, words)
+				services := u.packGalleryRows(p, st.idx, pack.KindService, words)
+				if len(groups)+len(services) == 0 {
+					packNote(p, i18n.T("没有相符的服务包", "No packs match"), false)
+					return
+				}
+				part := func(title string, rows []func()) {
+					if len(rows) == 0 {
+						return
+					}
+					packGalleryHead(p, title)
+					for _, row := range rows {
+						row()
 					}
 				}
-				for _, kind := range []pack.Kind{pack.KindGroup, pack.KindService} {
-					if kind == pack.KindService {
-						packGalleryHead(p, i18n.T("服务", "Services"))
-					}
-					for _, e := range st.idx.Packs {
-						if e.Kind == kind {
-							u.packGalleryRow(p, e)
-						}
-					}
-				}
+				part(i18n.T("路由组", "Route groups"), groups)
+				part(i18n.T("服务", "Services"), services)
 			})
 		})
 	})
+}
+
+// packGalleryRows are the rows of one kind that words find: the packs not
+// imported yet, then what is here already, Bowel's own groups first.
+func (u *UI) packGalleryRows(p *pal, idx *pack.Index, kind pack.Kind, words []string) []func() {
+	var rows, here []func()
+	if kind == pack.KindGroup {
+		for _, sh := range routes.Shipped() {
+			// By the name the user gave it, too.
+			if sh.Grouped && hasWords(words, append(sh.Terms(), stockOf(u.settingsNow(), sh).Name)...) {
+				here = append(here, func() { u.packShippedRow(p, sh, words) })
+			}
+		}
+	}
+	for _, e := range idx.Packs {
+		if e.Kind != kind || !hasWords(words, e.Terms()...) {
+			continue
+		}
+		row := func() { u.packGalleryRow(p, e) }
+		if _, _, ok := u.galleryInstalled(e.ID); ok {
+			here = append(here, row)
+		} else {
+			rows = append(rows, row)
+		}
+	}
+	return append(rows, here...)
+}
+
+// galleryInstalled is App.galleryInstalled, with nothing installed where
+// there is no app.
+func (u *UI) galleryInstalled(id string) (routes.ServiceConf, string, bool) {
+	if u.app == nil {
+		return routes.ServiceConf{}, "", false
+	}
+	return u.app.galleryInstalled(id)
+}
+
+// hasWords says whether each of words (searchWords) is in one of texts.
+func hasWords(words []string, texts ...string) bool {
+	hay := strings.ToLower(strings.Join(texts, "\n"))
+	for _, w := range words {
+		if !strings.Contains(hay, w) {
+			return false
+		}
+	}
+	return true
 }
 
 func packGalleryHead(p *pal, title string) {
@@ -1137,17 +1241,25 @@ func packGalleryHead(p *pal, title string) {
 }
 
 // packShippedRow is route group sh of Bowel's own in the gallery, with 导入
-// when the one here differs from it.
-func (u *UI) packShippedRow(p *pal, sh routes.Stock) {
+// when the one here differs from it. Of its services it names a few, those
+// that words, the search, finds first.
+func (u *UI) packShippedRow(p *pal, sh routes.Stock, words []string) {
 	st := stockOf(u.settingsNow(), sh)
-	var names []string
+	var names, others []string
 	for _, r := range routes.Build(routes.Plan{}, nil) {
 		for _, s := range r.Services {
-			if slices.Contains(sh.Services, s.ID) {
+			if !slices.Contains(sh.Services, s.ID) {
+				continue
+			}
+			own, _ := routes.ShippedAs(s.ID)
+			if len(words) > 0 && hasWords(words, own.Terms()...) {
 				names = append(names, routes.ServiceTitle(s))
+			} else {
+				others = append(others, routes.ServiceTitle(s))
 			}
 		}
 	}
+	names = append(names, others...)
 	ui.Row().Key("pack-shipped-"+sh.ID).Style(style.Gap(space3), style.Align(style.Center)).Children(func() {
 		ui.Column().Style(style.Gap(2), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
 			ui.Text(st.Name).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
@@ -1167,12 +1279,8 @@ func (u *UI) packShippedRow(p *pal, sh routes.Stock) {
 // what can be done with it here.
 func (u *UI) packGalleryRow(p *pal, e pack.Entry) {
 	lang := i18n.Lang()
-	installed, have, newer := false, "", false
-	if u.app != nil {
-		if _, v, ok := u.app.galleryInstalled(e.ID); ok {
-			installed, have, newer = true, v, pack.Newer(e.Version, v)
-		}
-	}
+	_, have, installed := u.galleryInstalled(e.ID)
+	newer := installed && pack.Newer(e.Version, have)
 	var tooNew error
 	if u.app != nil {
 		tooNew = u.app.packCatalog().Installable(e)
@@ -1186,7 +1294,7 @@ func (u *UI) packGalleryRow(p *pal, e pack.Entry) {
 			ui.Text(packEntryLine(e)).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 		})
 		switch {
-		case installed && newer:
+		case newer:
 			ui.Text(fmt.Sprintf(i18n.T("已导入 %s，会自动更新到 %s", "%s imported; updates to %s by itself"), have, e.Version)).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoShrink(true))
 		case installed:
 			ui.Text(i18n.T("已导入", "Imported")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoShrink(true))

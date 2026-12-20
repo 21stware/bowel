@@ -85,6 +85,16 @@ func (e Entry) Name(lang string) string { return e.Names.In(lang) }
 // Note is the entry's note in lang (Text.In).
 func (e Entry) Note(lang string) string { return e.Notes.In(lang) }
 
+// Terms are what a search looks in: the entry's id, its names and notes in
+// every language, and its tags.
+func (e Entry) Terms() []string {
+	out := append([]string{e.ID}, e.Tags...)
+	for _, l := range Langs {
+		out = append(out, e.Names[l], e.Notes[l])
+	}
+	return out
+}
+
 // entryOf is what the index says of p, whose file is data at file.
 func entryOf(p *Pack, data []byte, file string) Entry {
 	e := Entry{

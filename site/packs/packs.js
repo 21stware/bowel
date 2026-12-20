@@ -212,12 +212,13 @@
     return c;
   }
 
-  // What a search looks in: names in every language, the note as shown, tags, sites and apps.
+  // What a search looks in: names and notes in every language, tags, sites and apps.
   // A group is found by its services, too.
   function hay(p) {
-    var out = [p.id, text(p.notes), p.author || ""];
+    var out = [p.id, p.author || ""];
     function names(m) { Object.keys(m || {}).forEach(function (l) { out.push(m[l]); }); }
     names(p.names);
+    names(p.notes);
     out = out.concat(p.tags || []);
     p.list.forEach(function (sv) {
       names(sv.names);
