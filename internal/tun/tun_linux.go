@@ -155,8 +155,8 @@ func tool(name string) string {
 	return name
 }
 
-func installStep(tmp, dst string) (Step, error) {
-	st := installStepWith(tool("setcap"), tmp, dst)
+func installStep(tmp, sum, dst string) (Step, error) {
+	st := installStepWith(tool("setcap"), tmp, sum, dst)
 	rule, err := ruleStep(tmp, dst)
 	if err != nil {
 		return nil, err
@@ -164,16 +164,16 @@ func installStep(tmp, dst string) (Step, error) {
 	return append(st, rule...), nil
 }
 
-// installStepWith gives the copy to root first: chown drops capabilities
-// and the setuid bit, so the rights come after it.
-func installStepWith(setcap, tmp, dst string) Step {
-	st := Step{tool("chown") + " root:root ", tmp}
+// installStepWith gives root's copy (rootCopy) to root first: chown drops
+// capabilities and the setuid bit, so the rights come after it.
+func installStepWith(setcap, tmp, sum, dst string) Step {
+	rights := tool("chown") + " root:root f"
 	if filepath.IsAbs(setcap) {
-		st = append(st, " && "+tool("chmod")+" 0755 ", tmp, " && "+setcap+" "+fileCaps+" ", tmp)
+		rights += " && " + tool("chmod") + " 0755 f && " + setcap + " " + fileCaps + " f"
 	} else {
-		st = append(st, " && "+tool("chmod")+" 4755 ", tmp)
+		rights += " && " + tool("chmod") + " 4755 f"
 	}
-	return append(st, " && "+tool("mv")+" -f ", tmp, " ", dst)
+	return rootCopy(tmp, sum, dst, tool("sha256sum"), rights)
 }
 
 // shellQuote makes s one word of a POSIX shell.

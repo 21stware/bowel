@@ -175,7 +175,7 @@ func ruleStep(tmp, dst string) (Step, error) {
 		_ = os.Remove(staged)
 		return nil, err
 	}
-	return ruleStepWith(staged, refused, rulePath(), ruleMarkPath(dst)), nil
+	return ruleStepWith(rule, staged, refused, rulePath(), ruleMarkPath(dst)), nil
 }
 
 func stage(dir, pattern, text string) (string, error) {
@@ -196,11 +196,14 @@ func stage(dir, pattern, text string) (string, error) {
 
 // ruleStepWith installs the rule and keeps what was written as the mark;
 // where polkit's directory refuses the rule the mark is refused, which
-// says so. Neither fails the installation.
-func ruleStepWith(tmp, refused, rule, mark string) Step {
+// says so. Neither fails the installation. Root writes the rule from text,
+// the command's own: the staged files are the user's until the prompt is
+// answered, and anything running as the user could rewrite them (#685).
+// They only become the mark, which the user's own process reads.
+func ruleStepWith(text, tmp, refused, rule, mark string) Step {
 	mv := tool("mv") + " -f "
-	return Step{" && { " + tool("install") + " -m 0644 -o root -g root ", tmp, " ", rule,
-		" && " + mv, tmp, " ", mark, " || " + mv, refused, " ", mark,
+	return Step{" && { (umask 022 && printf %s ", text, " > ", rule, ") && " + mv, tmp, " ", mark,
+		" || " + mv, refused, " ", mark,
 		"; " + tool("rm") + " -f ", tmp, " ", refused, "; }"}
 }
 

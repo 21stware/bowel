@@ -78,12 +78,12 @@ func adminScript(prompt string, steps ...Step) string {
 	return "do shell script " + strings.Join(exprs, ` & " && " & `) + " with prompt " + appleString(prompt) + " with administrator privileges"
 }
 
-func installStep(tmp, dst string) (Step, error) {
-	return Step{"/usr/sbin/chown root:admin ", tmp, " && /bin/chmod 4755 ", tmp, " && /bin/mv -f ", tmp, " ", dst}, nil
+func installStep(tmp, sum, dst string) (Step, error) {
+	return rootCopy(tmp, sum, dst, "/usr/bin/shasum -a 256", "/usr/sbin/chown root:admin f && /bin/chmod 4755 f"), nil
 }
 
-func installScript(tmp, dst string) string {
-	st, _ := installStep(tmp, dst)
+func installScript(tmp, sum, dst string) string {
+	st, _ := installStep(tmp, sum, dst)
 	return adminScript(Prompt(), st)
 }
 

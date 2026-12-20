@@ -33,11 +33,11 @@ func TestInstalled(t *testing.T) {
 
 func TestScripts(t *testing.T) {
 	dst := `/Users/a b/it's "x"\y/mihomo`
-	got := installScript("/Users/a b/.tmp", dst)
+	got := installScript("/Users/a b/.tmp", "c0ffee", dst)
 	q := `quoted form of "/Users/a b/it's \"x\"\\y/mihomo"`
 	tq := `quoted form of "/Users/a b/.tmp"`
-	want := `do shell script "/usr/sbin/chown root:admin " & ` + tq + ` & " && /bin/chmod 4755 " & ` + tq +
-		` & " && /bin/mv -f " & ` + tq + ` & " " & ` + q + ` with prompt "Bowel 需要授权以启用 TUN 模式" with administrator privileges`
+	st, _ := installStep("/Users/a b/.tmp", "c0ffee", dst)
+	want := `do shell script ` + appleString(st[0]) + ` & ` + tq + ` & " " & ` + q + ` & " " & quoted form of "c0ffee" with prompt "Bowel 需要授权以启用 TUN 模式" with administrator privileges`
 	if got != want {
 		t.Fatalf("installScript:\n got %s\nwant %s", got, want)
 	}
@@ -60,9 +60,9 @@ func TestScripts(t *testing.T) {
 // Several steps run under one authorisation, joined by &&, each path
 // quoted on its own; the script compiles (nothing runs).
 func TestAdminScriptSteps(t *testing.T) {
-	st, _ := installStep("/a b/.t", "/a b/mihomo")
+	st, _ := installStep("/a b/.t", "c0ffee", "/a b/mihomo")
 	s := adminScript("p", st, Step{"/bin/echo ", "/c'd"})
-	want := `do shell script "/usr/sbin/chown root:admin " & quoted form of "/a b/.t" & " && /bin/chmod 4755 " & quoted form of "/a b/.t" & " && /bin/mv -f " & quoted form of "/a b/.t" & " " & quoted form of "/a b/mihomo" & " && " & "/bin/echo " & quoted form of "/c'd" with prompt "p" with administrator privileges`
+	want := `do shell script ` + appleString(st[0]) + ` & quoted form of "/a b/.t" & " " & quoted form of "/a b/mihomo" & " " & quoted form of "c0ffee" & " && " & "/bin/echo " & quoted form of "/c'd" with prompt "p" with administrator privileges`
 	if s != want {
 		t.Fatalf("adminScript:\n got %s\nwant %s", s, want)
 	}
@@ -105,7 +105,10 @@ func TestInstallStepKeepsCurrentCopy(t *testing.T) {
 	if b, _ := os.ReadFile(step[1]); string(b) != "new" {
 		t.Errorf("copy = %q", b)
 	}
-	if step[len(step)-1] != dst {
+	if step[3] != dst {
 		t.Errorf("step = %v", step)
 	}
 }
+
+// noRule: macOS installs no polkit rule.
+func noRule(*testing.T) {}

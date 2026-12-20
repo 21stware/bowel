@@ -14,6 +14,8 @@
 package tun
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"io"
 	"os"
 	"path/filepath"
@@ -112,11 +114,11 @@ func InstallStep(src, dst string) (Step, error) {
 	}
 	// A copy that becomes dst only once it is root's: dst may be the copy
 	// TUN runs on now, and must outlive a refused authorization.
-	tmp, err := copyTemp(src, dir)
+	tmp, sum, err := copyTemp(src, dir)
 	if err != nil {
 		return nil, err
 	}
-	step, err := installStep(tmp, dst)
+	step, err := installStep(tmp, sum, dst)
 	if err != nil {
 		_ = os.Remove(tmp)
 		return nil, err
@@ -135,17 +137,20 @@ func Admin(prompt string, steps ...Step) error {
 	return runAdmin(prompt, steps)
 }
 
-func copyTemp(src, dir string) (string, error) {
+// copyTemp copies src into dir and returns the copy and the SHA-256 of
+// what was written to it, for the step run as root to check the copy by.
+func copyTemp(src, dir string) (string, string, error) {
 	in, err := os.Open(src)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	defer in.Close()
 	out, err := os.CreateTemp(dir, ".mihomo-*")
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	_, err = io.Copy(out, in)
+	h := sha256.New()
+	_, err = io.Copy(io.MultiWriter(out, h), in)
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
@@ -154,7 +159,7 @@ func copyTemp(src, dir string) (string, error) {
 	}
 	if err != nil {
 		_ = os.Remove(out.Name())
-		return "", err
+		return "", "", err
 	}
-	return out.Name(), nil
+	return out.Name(), hex.EncodeToString(h.Sum(nil)), nil
 }

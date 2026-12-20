@@ -85,13 +85,13 @@ func stageDir(string) string { return filepath.Join(os.TempDir(), "bowel-tun") }
 
 func checkDir(string) error { return nil }
 
-func installStep(tmp, dst string) (Step, error) {
+func installStep(tmp, _, dst string) (Step, error) {
 	// The app's own program, to be the launcher.
 	exe, err := os.Executable()
 	if err != nil {
 		return nil, err
 	}
-	ltmp, err := copyTemp(exe, filepath.Dir(tmp))
+	ltmp, _, err := copyTemp(exe, filepath.Dir(tmp))
 	if err != nil {
 		return nil, err
 	}
