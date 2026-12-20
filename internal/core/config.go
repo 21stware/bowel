@@ -663,9 +663,6 @@ func BuildConfig(in Input) ([]byte, error) {
 		directDNS(dns, o, nil)
 		cfg["dns"] = dns
 	}
-	if ipv6 && hidesIPv4(policy) {
-		cfg["dns"].(map[string]any)["ipv6-timeout"] = ipv6OnlyWait
-	}
 	nodeDNS(cfg["dns"].(map[string]any), o)
 	if in.Finish != nil {
 		if err := in.Finish(cfg); err != nil {
@@ -673,29 +670,6 @@ func BuildConfig(in Input) ([]byte, error) {
 		}
 	}
 	return yaml.Marshal(cfg)
-}
-
-// ipv6OnlyWait is how long, in milliseconds, the core waits for a name's IPv6
-// addresses after the answer for its IPv4 ones, where a policy hides those
-// (hidesIPv4). The core's own 100 ms suits names that have both. There the
-// IPv4 answer is empty and comes at once, so a name not yet in the cache
-// whose IPv6 lookup took longer had no address at all, and its first
-// connection went past the rules that match IPv6 (#677). The core has one
-// wait for every name, so it is kept short.
-const ipv6OnlyWait = 1000
-
-// hidesIPv4 says whether a server of policy is asked for IPv6 addresses
-// alone: the core's "#disable-ipv4=true" after the server.
-func hidesIPv4(policy map[string][]string) bool {
-	for _, servers := range policy {
-		for _, s := range servers {
-			_, params, _ := strings.Cut(s, "#")
-			if slices.Contains(strings.Split(params, "&"), "disable-ipv4=true") {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // nodeDNS gives the nodes' own names their servers: those the user chose
