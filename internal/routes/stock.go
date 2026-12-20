@@ -1,6 +1,10 @@
 package routes
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/oboo/moho/internal/i18n"
+)
 
 // What the pack gallery offers that this copy has already
 // (docs/pack-format.md §6): a route group or a service Bowel ships, or a
@@ -47,6 +51,29 @@ func ShippedAs(id string) (Stock, bool) {
 		}
 	}
 	return Stock{}, false
+}
+
+// Terms are what a search for st, one of Shipped, looks in: its id and its
+// name in every language, and for a group those of its services.
+func (st Stock) Terms() []string {
+	out := []string{st.ID}
+	if st.Grouped {
+		for _, t := range Template() {
+			if t.ID == st.ID {
+				out = append(out, i18n.Every(t.Name, titleEn[t.ID])...)
+			}
+		}
+	}
+	for _, b := range builtins {
+		if !slices.Contains(st.Services, b.id) {
+			continue
+		}
+		out = append(out, b.id, b.name)
+		if en, ok := serviceEn[b.id]; ok {
+			out = append(out, i18n.Every(b.name, en)...)
+		}
+	}
+	return out
 }
 
 // PackStock is installed pack id, whose gallery id is the caller's to say.
