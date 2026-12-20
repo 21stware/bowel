@@ -868,7 +868,7 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "explain", Title: "Where would it go", ReadOnly: true,
-				Description: "Where a connection to a host, URL or IP would go, and which rule decides. When GeoSite/GeoIP data or the default route decides, sure is false.",
+				Description: "Where a connection to a host, URL or IP would go, and which rule decides. GeoSite and GeoIP lists are looked in. When no rule takes it, so the default route would, or the address a name resolves to may decide, sure is false.",
 				Input:       obj(map[string]any{"target": str("A host, URL or IP, as api.openai.com; with a port after it where rules for ports should count (github.com:22, or :6881 for any host), and \"udp \" before it for UDP.")}, "target"),
 				Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 					var p struct {
@@ -922,7 +922,7 @@ func (a *App) mcpServer() *mcp.Server {
 					} else if a.belowNow() != nil {
 						out["note"] = "No rule of the user's takes it, as far as can be told: the rules of the provider's config used under them decide, which Bowel can't evaluate. Use list_connections to see which rule each connection matched."
 					} else {
-						out["note"] = "No user rule or built-in domain rule matches; GeoSite/GeoIP data decides, else the default route."
+						out["note"] = "No rule matches the host itself, so the default route usually takes it; a rule for an app, a port or the address the name resolves to can still decide."
 					}
 					return out, nil
 				},
