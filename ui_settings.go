@@ -1664,6 +1664,12 @@ func (u *UI) dnsSection(p *pal, _ settings.Settings) {
 					u.setOpt(func(s *settings.Settings) { s.FakeIPRange = v })
 				})
 			})
+			optRow(p, i18n.T("IPv6 Fake-IP 网段", "IPv6 Fake-IP range"), i18n.T("IPv6 开着时，AAAA 查询从这里拿假地址；留空只用 IPv4 假地址", "With IPv6 on, AAAA queries get fake addresses from here; empty uses IPv4 fake addresses alone"), func() {
+				u.optText(p, "fakerange6", i18n.T("IPv6 Fake-IP 网段", "IPv6 Fake-IP range"), func() string { return u.shownSettings().FakeIPRangeV6 }, 150, func(v string) {
+					v = strings.TrimSpace(v)
+					u.setOpt(func(s *settings.Settings) { s.FakeIPRangeV6 = v })
+				}, fieldOpts{placeholder: "fdfe:dcba:9877::1/64"})
+			})
 			optWide(p, i18n.T("Fake-IP 过滤", "Fake-IP filter"), i18n.T("这些域名拿真实 IP，如 +.lan、time.*.com", "These domains get real IPs, as +.lan or time.*.com"), func() {
 				u.optList(p, "fakefilter", i18n.T("Fake-IP 过滤", "Fake-IP filter"), func() []string { return u.shownSettings().FakeIPFilter }, func(v []string) {
 					u.setOpt(func(s *settings.Settings) { s.FakeIPFilter = v })

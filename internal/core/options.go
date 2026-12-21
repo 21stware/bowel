@@ -84,7 +84,11 @@ type Options struct {
 	// NameserverPolicy is "pattern=server" entries; a pattern may repeat.
 	NameserverPolicy []string `json:"nameserverPolicy"`
 	FakeIPRange      string   `json:"fakeIpRange"`
-	FakeIPFilter     []string `json:"fakeIpFilter"`
+	// FakeIPRangeV6 is where fake IPv6 addresses come from: AAAA queries
+	// get one only when it is set and IPv6 is on. Empty, as by default,
+	// they get an empty answer and apps use the IPv4 fake address (#683).
+	FakeIPRangeV6 string   `json:"fakeIpRangeV6"`
+	FakeIPFilter  []string `json:"fakeIpFilter"`
 	// Hosts is "domain=ip" entries.
 	Hosts          []string `json:"hosts"`
 	RespectRules   bool     `json:"respectRules"`
@@ -411,6 +415,12 @@ func (o Options) Validate() error {
 	}
 	if _, err := netip.ParsePrefix(o.FakeIPRange); err != nil {
 		return fmt.Errorf(i18n.T("Fake-IP 网段写法不对: %s", "Malformed Fake-IP range: %s"), o.FakeIPRange)
+	}
+	if o.FakeIPRangeV6 != "" {
+		// mihomo refuses the whole config for a range that isn't IPv6.
+		if p, err := netip.ParsePrefix(o.FakeIPRangeV6); err != nil || !p.Addr().Is6() || p.Addr().Is4In6() {
+			return fmt.Errorf(i18n.T("IPv6 Fake-IP 网段要写成 IPv6 网段，如 fdfe:dcba:9877::1/64: %s", "The IPv6 Fake-IP range must be an IPv6 prefix, as fdfe:dcba:9877::1/64: %s"), o.FakeIPRangeV6)
+		}
 	}
 	for _, h := range o.Hosts {
 		if _, v, ok := Pair(h); !ok || strings.ContainsAny(v, " \t,") {

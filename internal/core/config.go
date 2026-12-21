@@ -571,6 +571,11 @@ func BuildConfig(in Input) ([]byte, error) {
 		}
 		if in.Gateway && gatewayFakeIPOnly {
 			tun["route-address"] = []string{fakeIPPrefix(o.FakeIPRange)}
+			if o.FakeIPRangeV6 != "" && ipv6 {
+				if p, err := netip.ParsePrefix(o.FakeIPRangeV6); err == nil {
+					tun["route-address"] = append(tun["route-address"].([]string), p.Masked().String())
+				}
+			}
 		}
 		cfg["tun"] = tun
 	}
@@ -596,6 +601,11 @@ func BuildConfig(in Input) ([]byte, error) {
 		}
 		if o.DNSMode == "fake-ip" {
 			dns["fake-ip-range"] = o.FakeIPRange
+			if o.FakeIPRangeV6 != "" && ipv6 {
+				// mihomo reads fake-ip-range6, not fake-ip-range-v6 as #683
+				// has it. Without IPv6 it would drop the range itself.
+				dns["fake-ip-range6"] = o.FakeIPRangeV6
+			}
 			filter := o.FakeIPFilter
 			if blocksSTUN(in, o) && !in.Gateway {
 				filter = withoutSTUNFilter(filter)
