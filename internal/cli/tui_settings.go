@@ -264,6 +264,10 @@ var settingTexts = map[string]settingText{
 		name:  words{"Fake-IP 网段", "Fake-IP range"},
 		about: words{"分给域名的假地址从这里取", "Where the fake addresses for domains come from"},
 	},
+	"fakeIpRangeV6": {
+		name:  words{"IPv6 Fake-IP 网段", "IPv6 Fake-IP range"},
+		about: words{"IPv6 开着时，AAAA 查询从这里拿假地址；留空只用 IPv4 假地址", "With IPv6 on, AAAA queries get fake addresses from here; empty uses IPv4 fake addresses alone"},
+	},
 	"fakeIpFilter": {
 		name:  words{"Fake-IP 过滤", "Fake-IP filter"},
 		about: words{"这些域名拿真实 IP，如 +.lan、time.*.com", "These domains get real IPs, as +.lan or time.*.com"},
