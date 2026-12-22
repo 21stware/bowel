@@ -8,6 +8,15 @@
 
 ## [Unreleased]
 
+### 皮肤
+- 可以让 Claude Code 等 agent 给 Bowel 做皮肤，装好应用就行，不用下载代码：在「设置 › 外观 › 我的皮肤」点「复制提示词」，写上想要的样子发给它。它会画出效果图给你看，再换上；不满意可以一键换回
+  - 也可以装成 skill：`npx skills add 21stware/bowel --skill bowel-skin -g`，之后直接说想要什么样的皮肤
+  - 做好的皮肤保存在「我的皮肤」，重启后还在
+  - 命令行新增 `bowel skin list`、`use`、`back`、`remove`、`guide`、`export`；`new --from` 可以从任何一款已有的皮肤开始
+  - MCP 新增 `get_skin_guide`、`list_skins`、`read_skin`、`preview_skin`、`use_skin`、`remove_skin`
+- `bowel skin submit` 把自己做的皮肤提交到皮肤库：用已登录的 GitHub 命令行工具直接开 PR，不用克隆仓库。每次提交前都会让你确认
+- 修复重启后，下载的皮肤要打开一次设置才会显示，在那之前其他设置也保存不了的问题
+
 ### 内核
 - 随附的内核从 mihomo v1.19.34 升到 v1.19.35（#697），桌面、Android 和 iOS 一起升级
   - Linux：按应用分流时，有进程恰好在查找期间退出，规则不再漏匹配

@@ -448,6 +448,7 @@ func (a *App) copyGeo() {
 // ---- Lifecycle ----
 
 func (a *App) start() {
+	a.loadSkins() // before anything is drawn, or the settings are next checked
 	// Here, not in newApp: SetSource waits for the main thread, which a
 	// test's goroutine has no loop on.
 	mygo.Theme.SetSource(mygo.ThemeSource(appearanceOf(a.settings.Get())))
