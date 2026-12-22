@@ -178,7 +178,9 @@ func (u *UI) skinGallerySection(p *pal, _ settings.Settings) {
 	optWide(p, i18n.T("下载的皮肤", "Downloaded skins"), i18n.T("从皮肤库下载、或从文件夹载入的皮肤；内置的在上面", "Skins downloaded from the gallery or loaded from a folder; the built-in ones are above"), func() {
 		ui.Column().Key("skin-gallery").Style(style.Gap(6), style.Grow(1)).Children(func() {
 			ui.DynamicOn(func() int { return g.st.Get().rev }, func(int) {
-				installed := slices.DeleteFunc(st.Installed(), func(pk skingallery.Pack) bool { return pk.Mine })
+				// The user's own have a section of their own on a computer
+				// (mySkinsSection).
+				installed := slices.DeleteFunc(st.Installed(), func(pk skingallery.Pack) bool { return pk.Mine && desktopServices() })
 				if len(installed) == 0 {
 					ui.Text(i18n.T("还没有下载的皮肤。打开皮肤库挑一款，或从文件夹载入自己做的。", "No skins downloaded yet. Pick one from the gallery, or load your own from a folder.")).Style(style.FontSize(textMeta), style.TextColor(p.mute))
 				}
@@ -454,6 +456,21 @@ func (u *UI) loadSkinFolder(st *skingallery.Store) {
 			}
 			return
 		}
+		if !desktopServices() {
+			// A phone hands over a copy of the folder, which no save
+			// reaches: the skin is kept, or it would be gone at the next
+			// start.
+			pk, err := st.Save(dir)
+			galleryUpdate(u, func() {
+				if err != nil {
+					u.galleryToast(fmt.Sprintf(i18n.T("这个文件夹里的皮肤没通过检查：%s", "The skin in this folder doesn't pass the checks: %s"), skinErrText(err)))
+					return
+				}
+				g.update(func(s *skinGalleryState) { s.rev++ })
+				u.galleryToast(fmt.Sprintf(i18n.T("已添加「%s」", "Added “%s”"), pk.Name(i18n.Lang())))
+			})
+			return
+		}
 		id, err := st.LoadDir(dir, func(id string, err error) {
 			galleryUpdate(u, func() {
 				g.update(func(s *skinGalleryState) {
@@ -491,6 +508,8 @@ func skinErrText(err error) string {
 		return i18n.T("下载的文件和皮肤库登记的不一致", "The download doesn't match what the gallery lists")
 	case errors.Is(err, skingallery.ErrBuiltin):
 		return i18n.T("内置的皮肤不能删除", "A built-in skin can't be removed")
+	case errors.Is(err, skingallery.ErrTaken):
+		return i18n.T("已经有一款 id 相同的内置或下载的皮肤，换一个 id", "A built-in or downloaded skin has the same id; pick another")
 	case errors.Is(err, skingallery.ErrMine):
 		return i18n.T("你自己的皮肤里有一款 id 相同，先删除它再下载", "One of your own skins has the same id; remove it first")
 	case errors.As(err, &fs) && len(fs) > 0:
