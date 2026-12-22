@@ -68,8 +68,9 @@ func TestImportedGroupTestURL(t *testing.T) {
 	}
 	a.refresh()
 
-	// down says whether the news is that group's node fails, after two
-	// rounds of its test.
+	// down says whether the news is that group's node fails, which takes two
+	// failures in a row. test has three rounds for it: the first may join a
+	// test that was already running, from before what the test here changed.
 	route := func(group string) RouteView {
 		for _, r := range a.snapshot().Routes {
 			if r.Group == group {
@@ -81,7 +82,7 @@ func TestImportedGroupTestURL(t *testing.T) {
 	}
 	test := func(group string) {
 		t.Helper()
-		for range 2 {
+		for range 3 {
 			if err := a.testGroup(ctx, group); err != nil {
 				t.Fatal(err)
 			}
@@ -138,8 +139,10 @@ func TestImportedGroupTestURL(t *testing.T) {
 
 	// Its 401 is an answer: up. AWG is as it was.
 	before := hits.Load()
-	if err := a.testRoute(ctx, route("MESH").ID); err != nil {
-		t.Fatal(err)
+	for range 2 { // the first may join a test already running, as above
+		if err := a.testRoute(ctx, route("MESH").ID); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if hits.Load() == before {
 		t.Error("the route's test didn't go to the group's URL")
