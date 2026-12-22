@@ -93,6 +93,10 @@ var settingTexts = map[string]settingText{
 		name:  words{"订阅 User-Agent", "Subscription User-Agent"},
 		about: words{"下载订阅时发送的客户端标识；有的服务商会按它放行", "The client identity sent when downloading subscriptions; some services use it to allow access"},
 	},
+	"subscriptionViaProxy": {
+		name:  words{"通过 Bowel 的代理下载订阅", "Download subscriptions through Bowel"},
+		about: words{"没有接管时也经代理下载，去向由当前模式和规则决定；代理用不了时改为直连", "Goes through the proxy even with takeover off, by the current mode and rules; connects directly when the proxy doesn't work"},
+	},
 	"routeTargets": {
 		name:  words{"路由测速站点", "Route test sites"},
 		about: words{"各路由组自定义的测速站点", "Test sites customized for each route group"},

@@ -1919,7 +1919,8 @@ func migrateData(dir string) {
 // not see: the language, starting hidden, 轻量模式, the menu bar's speed (and the
 // VPN notification's), the theme
 // color, the appearance, the skin and whether it moves, the board's
-// borders and the route its first card shows.
+// borders, the route its first card shows and how subscriptions are
+// downloaded.
 func appOnly(old, next settings.Settings) bool {
 	next.Language, next.StartHidden, next.Accent, next.Appearance = old.Language, old.StartHidden, old.Accent, old.Appearance
 	next.Lightweight = old.Lightweight
@@ -1927,6 +1928,7 @@ func appOnly(old, next settings.Settings) bool {
 	next.SkinStill, next.LargeText = old.SkinStill, old.LargeText
 	next.TraySpeed, next.TraySpeedTwoLines, next.NoNotifySpeed = old.TraySpeed, old.TraySpeedTwoLines, old.NoNotifySpeed
 	next.ToggleShortcut = old.ToggleShortcut
+	next.SubscriptionViaProxy = old.SubscriptionViaProxy
 	next.MCPPolicy = old.MCPPolicy                  // the MCP server's, not the core's
 	next.WebDAVKeepBackups = old.WebDAVKeepBackups  // the WebDAV backup's
 	if routingCoreSame(old.Routing, next.Routing) { // a strategy is a selector's position
@@ -2453,7 +2455,7 @@ func (a *App) addProvider(ctx context.Context, input string) (ProviderView, erro
 func (a *App) addProviderNamed(ctx context.Context, input, name string) (ProviderView, error) {
 	done := a.begin("add")
 	defer done()
-	p, err := a.providers.AddNamed(ctx, a.http, input, name)
+	p, err := a.providers.AddNamed(ctx, a.subClient(), input, name)
 	if err != nil {
 		return ProviderView{}, err
 	}
@@ -2561,7 +2563,7 @@ func (a *App) healthCheck(id string) {
 func (a *App) updateProvider(ctx context.Context, id string) error {
 	done := a.begin("provider:" + id)
 	defer done()
-	if _, err := a.providers.Update(ctx, a.http, id); err != nil {
+	if _, err := a.providers.Update(ctx, a.subClient(), id); err != nil {
 		a.emit()
 		return err
 	}
@@ -2576,7 +2578,7 @@ func (a *App) updateProvider(ctx context.Context, id string) error {
 func (a *App) setProviderSource(ctx context.Context, id, src string) error {
 	done := a.begin("provider:" + id)
 	defer done()
-	if _, err := a.providers.SetSource(ctx, a.http, id, src); err != nil {
+	if _, err := a.providers.SetSource(ctx, a.subClient(), id, src); err != nil {
 		return errors.New(redact(err, src))
 	}
 	err := a.applyConfig()
@@ -2590,7 +2592,7 @@ func (a *App) updateAll(ctx context.Context) error {
 	var errs []error
 	for _, p := range a.providers.List() {
 		if p.Kind == provider.Subscription && p.Enabled {
-			if _, err := a.providers.Update(ctx, a.http, p.ID); err != nil {
+			if _, err := a.providers.Update(ctx, a.subClient(), p.ID); err != nil {
 				errs = append(errs, fmt.Errorf("%s: %w", p.Name, err))
 			}
 		}
@@ -2618,7 +2620,7 @@ func (a *App) autoUpdateProviders(now time.Time) bool {
 	ids := a.providers.Due(now)
 	changed := false
 	for _, id := range ids {
-		_, diff, err := a.providers.UpdateChanged(context.Background(), a.http, id)
+		_, diff, err := a.providers.UpdateChanged(context.Background(), a.subClient(), id)
 		if err != nil {
 			log.Println("auto update:", err)
 		}

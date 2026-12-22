@@ -107,11 +107,18 @@ When a rule matches by app (such as the app rules under Settings › Rules), the
 | Test URL | Used for provider health checks, and as the main target of Other and of groups you made unless you changed their test sites. Other groups set theirs in their node list; see [test sites](routes.md#test-sites) | the provider's `health-check.url` | `http://cp.cloudflare.com/generate_204` |
 | Download test file | The file Downloads fetches through each node. It should be big enough to take a few seconds; your usual download source works too. Empty uses the default. See [download test](routes.md#download-test) | — | `https://speed.cloudflare.com/__down?bytes=50000000` |
 | Subscription User-Agent | The client identity sent when downloading subscriptions. Some services use it to allow access | — | `clash.meta/v1.19.35` |
+| Download subscriptions through Bowel | Adding and updating subscriptions, by hand or automatically, goes through the mixed port, even with takeover off. See below the table. Not on Android and iOS | — | Off |
 | Test interval | How often Auto tests every node, 10 to 86400 seconds | the url-test groups' `interval` | 300 s |
 | Tolerance | How much faster another node must be before Auto switches, 0 to 5000 ms | the url-test groups' `tolerance` | 30 ms |
 | Health check interval | How often providers check that their nodes work, 10 to 86400 seconds | the provider's `health-check.interval` | 600 s |
 
 With many nodes and Auto switching back and forth, raise the tolerance; with a subscription billed by traffic, lengthen the two intervals.
+
+Download subscriptions through Bowel is for subscription addresses that can't be reached directly:
+
+- Where the download goes is up to the current mode and rules, as for other traffic. In rule mode the subscription's domain has to match a rule that uses a node, or fall to Other while Other uses one; in direct mode it still goes direct.
+- When the core isn't running, there is no working node yet, or the download doesn't get through the proxy, Bowel does what it does with this off: it follows the system's proxy settings, or connects directly. So the first subscription can be added, and one whose nodes have all expired can be updated. A status from the subscription's server, such as `403` or `404`, is not tried again.
+- With takeover off while a route group has the [exit lock](takeover.md#exit-lock), the core sends all other traffic direct, and this setting has no effect.
 
 ## DNS
 

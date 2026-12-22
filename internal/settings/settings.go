@@ -133,6 +133,10 @@ type Settings struct {
 
 	// SubscriptionUserAgent identifies the client when downloading providers.
 	SubscriptionUserAgent string `json:"subscriptionUserAgent,omitempty"`
+	// SubscriptionViaProxy downloads subscriptions through the core's mixed
+	// port, takeover or not (#701). Computers only: phones do already. Off
+	// unless asked for, and written when off too, as Lightweight.
+	SubscriptionViaProxy bool `json:"subscriptionViaProxy"`
 
 	// Tailnet is a tailnet the core joins itself, where the Tailscale app
 	// can't run beside bowel: Android lets one app at a time be the VPN.
