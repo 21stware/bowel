@@ -12,6 +12,9 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/cli"
 	"github.com/oboo/moho/internal/i18n"
@@ -132,6 +135,54 @@ func TestOwnSkin(t *testing.T) {
 	}
 	if code, _, _ := run("", "skin", "back"); code == 0 {
 		t.Error("back to a skin that is gone")
+	}
+}
+
+// TestPhoneKeepsLoadedSkin: a phone hands over a copy of the folder picked,
+// in its cache, so a skin loaded from one is kept: it is there, and worn,
+// after a restart with the copy gone, and can be removed.
+func TestPhoneKeepsLoadedSkin(t *testing.T) {
+	a, _, _, frost := skinsApp(t)
+	asIOS(t)
+	st := skinStoreFor(a)
+	u, _, pump := galleryParts(t, st)
+	defer func(f func() (string, error)) { pickSkinFolder = f }(pickSkinFolder)
+	pickSkinFolder = func() (string, error) { return frost, nil }
+
+	rev := skinGal.st.Peek().rev
+	u.loadSkinFolder(st)
+	pump("the folder", func() bool { return skinGal.st.Peek().rev != rev })
+	if pk := skinGal.installedPacks(st)["frost"]; !pk.Mine || pk.Dev {
+		t.Fatalf("not kept: %+v", pk)
+	}
+	if err := a.wearSkin("frost", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	// A restart, the copy gone.
+	os.RemoveAll(frost)
+	skinpack.Unregister("frost")
+	skins = makeSkins()
+	skinStoreOnce, skinStoreP = sync.Once{}, nil
+	a.loadSkins()
+	if a.settings.Get().Skin != "frost" || skinpack.Get("frost") == nil {
+		t.Fatalf("the skin is gone after a restart: wearing %s", a.settings.Get().Skin)
+	}
+
+	// It is in the list, the only one a phone has, and can be removed.
+	st = skinStoreFor(a)
+	tt := ui.NewTesterWith(func() { u.skinGallerySection(palette(), settings.Settings{}) }, 900, 900, ui.TesterOptions{ReduceMotion: true})
+	tt.Advance(time.Second)
+	if err := tt.Click("Remove"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	tt.Frame()
+	if err := tt.Click("Confirm remove"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	pump("the removal", func() bool { return !st.IsMine("frost") && skinGal.st.Peek().busy["frost"] == "" })
+	if skinpack.Get("frost") != nil {
+		t.Error("still drawn after it was removed")
 	}
 }
 
