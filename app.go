@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/json"
@@ -1267,7 +1268,7 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		Tun:     tun,
 		Guard:   a.guarding(s),
 		Gateway: a.gatewayOn(s), GatewayLAN: a.stunLAN(s), GatewayAddr: a.gatewayAddr(s),
-		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), ProbePort: a.probePort, Controller: a.core.ControllerFields(), Finish: coreFinish,
+		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), GroupURLs: s.ImportedTestURLs[routingSource(s)], ProbePort: a.probePort, Controller: a.core.ControllerFields(), Finish: coreFinish,
 		Options: tunOptions(s, tun), Dev: dev, IPv6Usable: a.devEnv().IPv6.Usable, Imported: im, Below: below, Devices: a.deviceRoutes(s),
 	})
 	switch {
@@ -1945,6 +1946,7 @@ func appOnly(old, next settings.Settings) bool {
 // another for it.
 func routingOnly(old, next settings.Settings) bool {
 	next.Routing, next.RouteTargets, next.Rules = old.Routing, old.RouteTargets, old.Rules
+	next.ImportedTestURLs = old.ImportedTestURLs
 	return appOnly(old, next)
 }
 
@@ -2183,7 +2185,9 @@ func (a *App) selectNode(routeID, node string) error {
 // which show as they come.
 func (a *App) testRoute(ctx context.Context, routeID string) error {
 	r := a.route(routeID)
-	if r.ID == "" || !r.NodeGroups() {
+	s := a.settings.Get()
+	own := a.routeURL(s, r) != ""
+	if r.ID == "" || !own && !r.NodeGroups() {
 		return errors.New(i18n.T("没有这条路由", "No such route"))
 	}
 	if _, err := a.core.Client(); err != nil {
@@ -2191,12 +2195,15 @@ func (a *App) testRoute(ctx context.Context, routeID string) error {
 	}
 	done := a.begin("test:" + routeID)
 	defer done()
+	if own {
+		return a.testGroup(ctx, a.groupOfRoute(s, r))
+	}
 	ctx, cancel := context.WithTimeout(ctx, testWait)
 	defer cancel()
 	a.mu.Lock()
 	px := a.proxies
 	a.mu.Unlock()
-	targets := a.settings.Get().TargetsOf(routeID)
+	targets := s.TargetsOf(routeID)
 	list := speed.OfRoute(px, r, targets[0].URL)
 	var nodes []string
 	for _, t := range list {
@@ -2233,12 +2240,14 @@ func (a *App) testProviderOn(ctx context.Context, id, route string) error {
 	if _, err := a.core.Client(); err != nil {
 		return err
 	}
-	url := mainURLs(a.settings.Get())[route]
+	s := a.settings.Get()
+	own := a.routeURLs(s)[route]
+	url := cmp.Or(own, mainURLs(s)[route])
 	if url == "" {
 		return errors.New(i18n.T("没有这条路由", "No such route"))
 	}
 	a.mu.Lock()
-	nodes := slices.Clone(a.provNodes[id])
+	nodes, px := slices.Clone(a.provNodes[id]), a.proxies
 	a.mu.Unlock()
 	if len(nodes) == 0 {
 		return errors.New(i18n.T("这个来源没有可测的节点", "This source has no nodes to test"))
@@ -2262,6 +2271,9 @@ func (a *App) testProviderOn(ctx context.Context, id, route string) error {
 	}()
 	list := make([]speed.Target, len(nodes))
 	for i, n := range nodes {
+		if own != "" {
+			n = memberName(px, routingSource(s), n)
+		}
 		list[i] = speed.Target{Node: n, URL: url}
 	}
 	var pinged []string // a ping needs the server, which only bowel's sources say
@@ -2678,8 +2690,13 @@ func (a *App) deleteProvider(id string) error {
 	if err := a.providers.Delete(id); err != nil {
 		return err
 	}
-	if routingSource(a.settings.Get()) == id {
-		if _, err := a.settings.Update(func(s *settings.Settings) { s.ImportedRouting, s.Routing.Below = "", "" }); err != nil {
+	if s := a.settings.Get(); routingSource(s) == id || s.ImportedTestURLs[id] != nil {
+		if _, err := a.settings.Update(func(s *settings.Settings) {
+			delete(s.ImportedTestURLs, id)
+			if routingSource(*s) == id {
+				s.ImportedRouting, s.Routing.Below = "", ""
+			}
+		}); err != nil {
 			return err
 		}
 	}
@@ -3425,7 +3442,8 @@ func (a *App) snapshot() Snapshot {
 	snap.Sources = a.sourcesView()
 
 	// Nodes, in their providers' order.
-	mains := mainURLs(s)
+	mains, own := mainURLs(s), a.routeURLs(s) // own: of imported groups the user gave one
+	maps.Copy(mains, own)
 	stale, now := speed.StaleAfter(s.HealthInterval, s.URLTestInterval), time.Now()
 	composite := map[string]bool{}
 	for _, p := range a.providers.List() {
@@ -3440,7 +3458,12 @@ func (a *App) snapshot() Snapshot {
 		var check nameCheck
 		checked, known := false, false
 		for id, u := range mains {
-			t := nodeTest(&a.refused, name, u, p, stale, now)
+			tested, tp := name, p
+			if own[id] != "" {
+				tested = memberName(px, routingSource(s), name)
+				tp = px[tested]
+			}
+			t := nodeTest(&a.refused, tested, u, tp, stale, now)
 			if failureKind(t, nameCheck{}, true) != "" {
 				if !checked {
 					check, known = a.nameCheckOf(name, true)
@@ -3532,7 +3555,7 @@ func (a *App) snapshot() Snapshot {
 			if rv.Node == "DIRECT" {
 				rv.Node = ""
 			}
-			rv.Targets = s.TargetsOf(r.ID)
+			rv.Targets = a.targetsOf(s, r)
 			var through mihomo.Proxy // sites are timed through a node of a provider only
 			if providerOf(rv.Node) != "" {
 				through = px[rv.Node]
@@ -3775,8 +3798,14 @@ speed:
 		if noNodes || r.Direct || r.Node == "" || slices.ContainsFunc(broken, func(b RouteView) bool { return b.ID == r.ID }) {
 			continue
 		}
+		tested := r.Node
+		if g, ok := importedIn(snap.config(), r); ok && g.TestURL != "" {
+			a.mu.Lock()
+			tested = memberName(a.proxies, routingSource(s), tested)
+			a.mu.Unlock()
+		}
 		for _, n := range snap.Nodes {
-			if n = n.On(r.ID); n.Name == r.Node && n.Tested && n.Delay == 0 && (s.Mode == "rule" || r.ID == routes.Default) && a.failureSure(n.Name, r.Main.URL, now) {
+			if n = n.On(r.ID); n.Name == r.Node && n.Tested && n.Delay == 0 && (s.Mode == "rule" || r.ID == routes.Default) && a.failureSure(tested, r.Main.URL, now) {
 				text := fmt.Sprintf(i18n.T("%s：%s 测速失败", "%s: %s failed the speed test"), r.Name, n.Display)
 				detail := fmt.Sprintf(i18n.T("经 %s 连不上 %s，马上重测也没连上。其他网站可能还能打开；换一个节点，或者等下一轮测速。", "%s couldn't reach %s, and an immediate retest didn't either. Other sites may still open; pick another node, or wait for the next test."), n.Display, r.Main.Name)
 				if n.Refused { // the node works, and the route's main site won't have it
