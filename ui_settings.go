@@ -1619,6 +1619,10 @@ func (u *UI) coreSection(p *pal, _ settings.Settings) {
 				u.setOpt(func(s *settings.Settings) { s.SubscriptionUserAgent = strings.TrimSpace(v) })
 			}, fieldOpts{placeholder: "clash.meta/v1.19.34"})
 		})
+		if !onMobile { // a phone's go through the core already
+			u.optSwitch(p, "subproxy", i18n.T("通过 Bowel 的代理下载订阅", "Download subscriptions through Bowel"), i18n.T("没有接管时也经代理下载，去向由当前模式和规则决定；代理用不了时改为直连", "Goes through the proxy even with takeover off, by the current mode and rules; connects directly when the proxy doesn't work"),
+				func() bool { return u.shownSettings().SubscriptionViaProxy }, func(s *settings.Settings, on bool) { s.SubscriptionViaProxy = on })
+		}
 
 		for _, n := range []struct {
 			key, zh, en, dzh, den, unit string

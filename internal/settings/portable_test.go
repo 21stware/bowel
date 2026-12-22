@@ -30,7 +30,7 @@ var machineKeys = []string{
 // fails until it does.
 var portableKeys = []string{
 	"language", "accent", "appearance", "borders", "skin", "heroRoute",
-	"mode", "bypass", "logLevel", "testUrl", "downloadUrl", "subscriptionUserAgent",
+	"mode", "bypass", "logLevel", "testUrl", "downloadUrl", "subscriptionUserAgent", "subscriptionViaProxy",
 	"routeTargets", "rules", "routing", "importedRouting", "commonRegions",
 	"startHidden", "traySpeed", "traySpeedTwoLines",
 	"ipv6", "unifiedDelay", "tcpConcurrent", "findProcess",
