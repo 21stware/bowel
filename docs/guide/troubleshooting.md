@@ -170,6 +170,8 @@ A Fastest or Fallback group found the node it used down, and has moved to anothe
 
 The node a group uses failed its last test on the group's main test site. It may be a moment's failure: click Test all in the node list to test again. If it stays down, pick another node. A group with a fixed node doesn't switch by itself.
 
+If the group is an imported config's and its nodes only reach a private network, give it [a test URL of its own](providers.md#a-test-url-for-one-group).
+
 ### …: … is refused by …
 
 The node works, but the group's main test site refuses it (OpenAI answers 403 to exits it doesn't serve, for one). See [Why a node shows Denied](routes.md#why-a-node-shows-denied).

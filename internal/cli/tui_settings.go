@@ -97,6 +97,10 @@ var settingTexts = map[string]settingText{
 		name:  words{"路由测速站点", "Route test sites"},
 		about: words{"各路由组自定义的测速站点", "Test sites customized for each route group"},
 	},
+	"importedTestUrls": {
+		name:  words{"导入路由组的测速地址", "Imported groups' test URLs"},
+		about: words{"为导入配置里的路由组单独设置的测速地址", "Test URLs set for single route groups of an imported config"},
+	},
 	"routing": {
 		name:  words{"路由配置", "Routing"},
 		about: words{"路由组、节点策略、范围和服务的设置", "Route groups, node policies, ranges and services"},

@@ -132,6 +132,9 @@ type Input struct {
 	// provider's own nodes, groups and rules. UserRules and RuleSets, which
 	// name route groups it doesn't have, are left out with the rest.
 	Imported *Imported
+	// GroupURLs are what groups of Imported or Below are tested against in
+	// place of what their config says, by name: the user's choice.
+	GroupURLs map[string]string
 	// Below, when set, is a provider's own routing used under Routes: what
 	// none of their rules matches goes by its rules, in rule mode, and the
 	// default route stands for where those send the rest (routes.Plan.Below).
@@ -434,7 +437,7 @@ func BuildConfig(in Input) ([]byte, error) {
 	var rules []string
 	var err error
 	if im := in.Imported; im != nil {
-		if groups, err = im.runtimeGroups(); err != nil {
+		if groups, err = im.runtimeGroups(in.GroupURLs); err != nil {
 			return nil, err
 		}
 		rules = importedRules(in.Mode, dev, im.Rules, stunLines(in, o))
@@ -807,7 +810,7 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 	if in.Below != nil {
 		// The default route's own group stays, holding where the config
 		// sends the rest: rules, groups and global mode lead to it.
-		own, err := in.Below.runtimeGroups()
+		own, err := in.Below.runtimeGroups(in.GroupURLs)
 		if err != nil {
 			return nil, nil, err
 		}

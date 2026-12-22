@@ -31,7 +31,7 @@ var machineKeys = []string{
 var portableKeys = []string{
 	"language", "accent", "appearance", "borders", "skin", "heroRoute",
 	"mode", "bypass", "logLevel", "testUrl", "downloadUrl", "subscriptionUserAgent",
-	"routeTargets", "rules", "routing", "importedRouting", "commonRegions",
+	"routeTargets", "rules", "routing", "importedRouting", "importedTestUrls", "commonRegions",
 	"startHidden", "traySpeed", "traySpeedTwoLines",
 	"ipv6", "unifiedDelay", "tcpConcurrent", "findProcess",
 	"keepAliveInterval", "disableKeepAlive", "fingerprint",
