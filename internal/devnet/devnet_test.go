@@ -278,13 +278,22 @@ func TestCompileTailscale(t *testing.T) {
 		"fd7a:115c:a1e0::5":      TailscaleOutbound,
 		"172.31.7.9":             TailscaleOutbound,
 		"10.8.1.1":               "VPN-utun5",
-		"git.corp.example":       "VPN-utun5",
 		"foo.aws":                Direct,
 		"10.9.0.1":               Direct,
 	} {
 		if r, ok := o.Match(host); !ok || r.Target != target {
 			t.Errorf("%s: %+v %v, want %s", host, r, ok, target)
 		}
+	}
+	// A VPN's split-DNS domain only takes connections that resolve into the
+	// VPN's prefixes, so public subdomains under it don't blackhole on utun5
+	// (corp.example falls through to dev-tld's .example → DIRECT).
+	wantVPNRule := Rule{Text: "AND,((DOMAIN-SUFFIX,corp.example),(IP-CIDR,10.8.0.0/16))", Target: "VPN-utun5"}
+	if !slices.Contains(o.Rules, wantVPNRule) {
+		t.Errorf("missing %+v in %+v", wantVPNRule, o.Rules)
+	}
+	if r, ok := o.Match("public.corp.example"); ok && r.Target == "VPN-utun5" {
+		t.Errorf("public.corp.example matched VPN-utun5 unconditionally by name: %+v", r)
 	}
 	for _, p := range []Policy{
 		{"+.tail17b34.ts.net", magicResolver + "#" + TailscaleOutbound},

@@ -203,7 +203,7 @@ type builder struct {
 	o         Overlay
 	domains   map[string]bool
 	prefixes  map[netip.Prefix]bool
-	domainRs  []Rule
+	domainRs  []domainRule
 	exactRs   []Rule
 	cidrRs    []cidrRule
 	shortName int
@@ -212,6 +212,11 @@ type builder struct {
 	// What the user's rules want from the core.
 	wantDomains  []string
 	wantPrefixes []netip.Prefix
+}
+
+type domainRule struct {
+	domain string
+	rule   Rule
 }
 
 type cidrRule struct {
@@ -315,14 +320,26 @@ func (b *builder) tailscale(env Env) {
 
 // tailscaleSplitDNS adds the Split DNS domains the control server set
 // (`tailscale dns status`), which the system's resolvers lack when
-// Tailscale runs with --accept-dns=false. They go as the system's own
-// Tailscale resolvers do (resolvers), by Tailscale-net, but are asked of
-// their own servers, since 100.100.100.100 no longer forwards them; a
-// server reached over the tailnet is asked through Tailscale-net. Coming
-// first, they win over the same domains in the system's resolvers.
+// Tailscale runs with --accept-dns=false. They are asked of their own
+// servers, since 100.100.100.100 no longer forwards them; a server reached
+// over the tailnet is asked through Tailscale-net. Without an exit node,
+// only addresses that resolve into the tailnet or its subnet routes leave
+// by Tailscale-net, so public subdomains under the same suffix go on to the
+// user's rules. Coming first, they win over the same domains in the
+// system's resolvers.
 func (b *builder) tailscaleSplitDNS(ts Tailscale) {
+	prefixes := tailscalePrefixes(ts)
 	for _, sd := range ts.SplitDNS {
-		if len(sd.Servers) == 0 || !b.domain(sd.Domain, TailscaleOutbound) {
+		if len(sd.Servers) == 0 {
+			continue
+		}
+		var ok bool
+		if ts.ExitNode != "" {
+			ok = b.domain(sd.Domain, TailscaleOutbound)
+		} else {
+			ok = b.splitDomain(sd.Domain, TailscaleOutbound, prefixes)
+		}
+		if !ok {
 			continue
 		}
 		d := cleanDomain(sd.Domain)
@@ -334,6 +351,21 @@ func (b *builder) tailscaleSplitDNS(ts Tailscale) {
 			b.o.Policy = append(b.o.Policy, Policy{"+." + d, server})
 		}
 	}
+}
+
+// tailscalePrefixes are the networks Tailscale's interface carries:
+// the tailnet's own ranges and its subnet routes.
+func tailscalePrefixes(ts Tailscale) []netip.Prefix {
+	out := make([]netip.Prefix, 0, len(meshCIDRs)+len(ts.Subnets))
+	for _, c := range meshCIDRs {
+		out = append(out, netip.MustParsePrefix(c))
+	}
+	for _, p := range ts.Subnets {
+		if p = p.Masked(); p.IsValid() && !slices.Contains(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // tailscaleReaches says whether DNS server s is reached over Tailscale's
@@ -351,12 +383,7 @@ func tailscaleReaches(ts Tailscale, server string) bool {
 		return false
 	}
 	ip = ip.Unmap()
-	for _, c := range meshCIDRs {
-		if netip.MustParsePrefix(c).Contains(ip) {
-			return true
-		}
-	}
-	for _, p := range ts.Subnets {
+	for _, p := range tailscalePrefixes(ts) {
 		if p.Contains(ip) {
 			return true
 		}
@@ -380,7 +407,7 @@ func TsnetOverlay(t Tsnet) Overlay {
 		}
 		b.domains[d] = true
 		b.o.domains = append(b.o.domains, d)
-		b.domainRs = append(b.domainRs, Rule{"DOMAIN-SUFFIX," + d, TailscaleOutbound})
+		b.domainRs = append(b.domainRs, domainRule{d, Rule{"DOMAIN-SUFFIX," + d, TailscaleOutbound}})
 	}
 	routes := slices.Clone(t.Routes)
 	if !t.AcceptRoutes {
@@ -451,33 +478,48 @@ func (b *builder) tunnels(env Env) {
 }
 
 // outboundFor is what reaches a resolver's server: the interface the
-// system sends it to, when that is a tunnel we have an outbound for.
-func (b *builder) outboundFor(env Env, r Resolver) string {
+// system sends it to, when that is a tunnel we have an outbound for, and
+// the networks that tunnel carries (nil when it carries everything).
+func (b *builder) outboundFor(env Env, r Resolver) (string, []netip.Prefix) {
 	if env.Tailscale.Iface != "" && (r.Iface == env.Tailscale.Iface || slices.Contains(r.Servers, magicResolver)) {
-		return TailscaleOutbound
+		if env.Tailscale.ExitNode != "" {
+			return TailscaleOutbound, nil
+		}
+		return TailscaleOutbound, tailscalePrefixes(env.Tailscale)
 	}
-	if r.Iface != "" && slices.ContainsFunc(b.o.Outbounds, func(o Outbound) bool { return o.Iface == r.Iface }) {
-		return tunnelOutbound(r.Iface)
+	if r.Iface != "" {
+		for _, t := range env.VPNs {
+			if t.Iface == r.Iface {
+				return tunnelOutbound(r.Iface), t.Prefixes
+			}
+		}
 	}
-	return ""
+	return "", nil
 }
 
 func (b *builder) resolvers(env Env) {
 	for _, r := range env.Resolvers {
-		out := b.outboundFor(env, r)
+		out, prefixes := b.outboundFor(env, r)
 		target := Direct
 		if out != "" {
 			target = out
 		}
-		if !b.domain(r.Domain, target) {
+		var ok bool
+		if len(prefixes) > 0 {
+			ok = b.splitDomain(r.Domain, target, prefixes)
+		} else {
+			ok = b.domain(r.Domain, target)
+		}
+		if !ok {
 			continue
 		}
+		d := cleanDomain(r.Domain)
 		for _, s := range r.Servers {
 			server := CoreServer(s)
 			if out != "" {
 				server = through(s, out)
 			}
-			b.o.Policy = append(b.o.Policy, Policy{"+." + r.Domain, server})
+			b.o.Policy = append(b.o.Policy, Policy{"+." + d, server})
 		}
 	}
 }
@@ -532,13 +574,54 @@ func (b *builder) domain(d, target string) bool {
 	}
 	b.domains[d] = true
 	b.o.domains = append(b.o.domains, d)
-	b.domainRs = append(b.domainRs, Rule{"DOMAIN-SUFFIX," + d, target})
+	b.domainRs = append(b.domainRs, domainRule{d, Rule{"DOMAIN-SUFFIX," + d, target}})
 	if !b.wantsUnder(d) {
 		b.o.Bypass = append(b.o.Bypass, "*."+d)
 		b.o.NoProxy = append(b.o.NoProxy, "."+d)
 	}
 	b.o.FakeIPFilter = append(b.o.FakeIPFilter, "+."+d)
 	return true
+}
+
+// splitDomain adds a Split DNS suffix whose names may resolve either
+// inside a tunnel's networks or to public addresses outside them. Its DNS
+// answers with real addresses (FakeIPFilter), and the core sends a
+// connection to the tunnel only when the address it resolves to is in
+// prefixes: a public subdomain under the same suffix cannot leave by a
+// tunnel that has no route for it, and falls through to the user's rules
+// instead. Nor does the system proxy bypass it, or names only the core's
+// policy can resolve (--accept-dns=false) and public names meant for a
+// proxy would never reach the core.
+func (b *builder) splitDomain(d, target string, prefixes []netip.Prefix) bool {
+	d = cleanDomain(d)
+	if d == "" || len(prefixes) == 0 || b.domains[d] {
+		return false
+	}
+	b.domains[d] = true
+	b.o.domains = append(b.o.domains, d)
+	b.domainRs = append(b.domainRs, domainRule{d, Rule{splitRule(d, prefixes), target}})
+	b.o.FakeIPFilter = append(b.o.FakeIPFilter, "+."+d)
+	return true
+}
+
+// splitRule matches names under d whose resolved address falls in prefixes.
+// The core tests an AND's parts in order, so only names under d are looked
+// up (by nameserver-policy), and their IP-CIDR parts omit no-resolve so a
+// name handed to the proxy port is resolved before the user's rules see it.
+func splitRule(d string, prefixes []netip.Prefix) string {
+	parts := make([]string, 0, len(prefixes))
+	for _, p := range prefixes {
+		kind := "IP-CIDR,"
+		if p.Addr().Is6() {
+			kind = "IP-CIDR6,"
+		}
+		parts = append(parts, "("+kind+p.Masked().String()+")")
+	}
+	addr := parts[0]
+	if len(parts) > 1 {
+		addr = "(OR,(" + strings.Join(parts, ",") + "))"
+	}
+	return "AND,((DOMAIN-SUFFIX," + d + ")," + addr + ")"
 }
 
 // short adds a single-label name of a machine.
@@ -583,10 +666,12 @@ func (b *builder) cidr(p netip.Prefix, target string, outside bool) {
 func (b *builder) finish() Overlay {
 	o := b.o
 	// The longest first, so that a narrower one is not hidden by a wider.
-	slices.SortStableFunc(b.domainRs, func(x, y Rule) int { return len(y.Text) - len(x.Text) })
+	slices.SortStableFunc(b.domainRs, func(x, y domainRule) int { return len(y.domain) - len(x.domain) })
 	slices.SortStableFunc(b.cidrRs, func(x, y cidrRule) int { return y.p.Bits() - x.p.Bits() })
 	o.Rules = append(o.Rules, b.exactRs...)
-	o.Rules = append(o.Rules, b.domainRs...)
+	for _, r := range b.domainRs {
+		o.Rules = append(o.Rules, r.rule)
+	}
 	for _, r := range b.cidrRs {
 		kind := "IP-CIDR,"
 		if r.p.Addr().Is6() {

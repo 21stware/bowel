@@ -108,15 +108,33 @@ func TestCompileTailscaleSplitDNS(t *testing.T) {
 			t.Errorf("missing fake-ip-filter %q in %v", d, o.FakeIPFilter)
 		}
 	}
-	// A Split DNS domain goes by Tailscale-net, and the system proxy leaves
-	// it alone, as it did when only scutil --dns reported it.
+	// A Split DNS domain resolves by its policy and only sends addresses in
+	// Tailscale's ranges or subnet routes to Tailscale-net, so public
+	// subdomains under it fall through to the user's rules instead of timing
+	// out on Tailscale's interface; nor does the system proxy bypass it.
 	splitRoutes := func(t *testing.T, o Overlay) {
 		t.Helper()
-		if r, ok := o.Match("git.corp.example.com"); !ok || r.Target != TailscaleOutbound {
-			t.Errorf("git.corp.example.com: %+v, %v", r, ok)
+		wantRule := Rule{
+			Text:   "AND,((DOMAIN-SUFFIX,corp.example.com),(OR,((IP-CIDR,100.64.0.0/10),(IP-CIDR6,fd7a:115c:a1e0::/48),(IP-CIDR,10.1.0.0/16))))",
+			Target: TailscaleOutbound,
 		}
-		if !slices.Contains(o.Bypass, "*.corp.example.com") || !slices.Contains(o.NoProxy, ".corp.example.com") {
-			t.Errorf("corp.example.com not bypassed: %v %v", o.Bypass, o.NoProxy)
+		if !slices.Contains(o.Rules, wantRule) {
+			t.Errorf("missing split rule %+v in %+v", wantRule, o.Rules)
+		}
+		if r, ok := o.Match("www.corp.example.com"); ok {
+			t.Errorf("public subdomain matched unconditionally: %+v", r)
+		}
+		if !o.Covers("DOMAIN,git.corp.example.com") {
+			t.Errorf("user rule under Split DNS domain should still be covered")
+		}
+		if slices.Contains(o.Bypass, "*.corp.example.com") || slices.Contains(o.NoProxy, ".corp.example.com") {
+			t.Errorf("corp.example.com bypassed the core: %v %v", o.Bypass, o.NoProxy)
+		}
+		// MagicDNS suffix is narrower than corp.example.com and comes before it.
+		magicIdx := slices.Index(o.Rules, Rule{Text: "DOMAIN-SUFFIX,tail.corp.example.com", Target: TailscaleOutbound})
+		splitIdx := slices.Index(o.Rules, wantRule)
+		if magicIdx < 0 || splitIdx < 0 || magicIdx >= splitIdx {
+			t.Errorf("tail.corp.example.com (%d) must precede corp.example.com (%d): %+v", magicIdx, splitIdx, o.Rules)
 		}
 	}
 	splitRoutes(t, o)

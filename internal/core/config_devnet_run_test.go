@@ -289,3 +289,183 @@ func TestOverlayRuns(t *testing.T) {
 		}
 	}
 }
+
+// answerDNSMap answers A questions for host with 127.0.0.1 and records every
+// queried name; other names get NXDOMAIN.
+func answerDNSMap(t *testing.T, host string) (addr string, asked func() []string) {
+	t.Helper()
+	pc, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { pc.Close() })
+	var mu sync.Mutex
+	var names []string
+	go func() {
+		buf := make([]byte, 1500)
+		for {
+			n, from, err := pc.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			q := buf[:n]
+			var labels []string
+			end := 12
+			for end < n && q[end] != 0 && end+1+int(q[end]) <= n {
+				labels = append(labels, strings.ToLower(string(q[end+1:end+1+int(q[end])])))
+				end += 1 + int(q[end])
+			}
+			if end >= n || q[end] != 0 || end+5 > n {
+				continue
+			}
+			end += 5
+			name := strings.Join(labels, ".")
+			mu.Lock()
+			names = append(names, name)
+			mu.Unlock()
+			ok := name == host
+			flags := byte(0x83)
+			if ok {
+				flags = 0x80
+			}
+			r := append([]byte{q[0], q[1], 0x81, flags, 0, 1, 0, 0, 0, 0, 0, 0}, q[12:end]...)
+			if ok && q[end-4] == 0 && q[end-3] == 1 {
+				r[7] = 1
+				r = append(r, 0xc0, 0x0c, 0, 1, 0, 1, 0, 0, 0, 30, 0, 4, 127, 0, 0, 1)
+			}
+			_, _ = pc.WriteTo(r, from)
+		}
+	}()
+	return pc.LocalAddr().String(), func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return slices.Clone(names)
+	}
+}
+
+// Under Tailscale Split DNS, a subdomain that resolves into a Tailscale subnet
+// leaves by Tailscale-net, while a public subdomain under the same suffix
+// (resolving outside Tailscale's ranges and subnet routes) falls through to
+// normal rules instead of being forced onto Tailscale-net.
+func TestTailscaleSplitDNSPublicVsInternalRuns(t *testing.T) {
+	bin, geo := bundledMihomo(t)
+	web := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "ok "+r.Host) }))
+	defer web.Close()
+	_, webPort, _ := net.SplitHostPort(web.Listener.Addr().String())
+
+	runCase := func(t *testing.T, subnets []netip.Prefix, host, wantVia string) {
+		t.Helper()
+		dnsAddr, asked := answerDNSMap(t, host)
+		env := devnet.Env{
+			Tailscale: devnet.Tailscale{
+				Installed: true, State: "Running", Iface: loopback(t),
+				Suffix: "tail.corp.example.com", MagicDNS: true,
+				Peers:    []devnet.Peer{{Name: "mybox", FQDN: "mybox.tail.corp.example.com", IPs: []netip.Addr{netip.MustParseAddr("127.0.0.1")}}},
+				Subnets:  subnets,
+				SplitDNS: []devnet.SplitDNS{{Domain: "corp.example.com", Servers: []string{dnsAddr}}},
+			},
+		}
+		port, err := FreePort()
+		if err != nil {
+			t.Fatal(err)
+		}
+		probe, err := FreePort()
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := devInput("direct", devnet.Compile(devnet.Options{}, env))
+		in.MixedPort, in.ProbePort, in.FindProcess, in.Sniff = port, probe, "off", true
+		in.Options.SniffHTTP = []string{webPort}
+		in.Hosts = []string{"unrelated.example.org=127.0.0.1"}
+		b, err := BuildConfig(in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		dir := coreDir(t, geo)
+		path := filepath.Join(dir, "config.yaml")
+		if err := os.WriteFile(path, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		var log lockedBuf
+		cmd := exec.CommandContext(ctx, bin, "-d", dir, "-f", path)
+		cmd.Stdout, cmd.Stderr = &log, &log
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		defer cmd.Wait()
+		defer cancel()
+		for i := 0; i < 100; i++ {
+			if c, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 100*time.Millisecond); err == nil {
+				c.Close()
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		proxy, _ := url.Parse(fmt.Sprintf("http://127.0.0.1:%d", port))
+		client := &http.Client{Timeout: 8 * time.Second, Transport: &http.Transport{Proxy: http.ProxyURL(proxy), DisableKeepAlives: true}}
+		awaitForwarding(t, client, "http://mybox:"+webPort+"/")
+
+		if res, err := client.Get("http://unrelated.example.org:" + webPort + "/"); err != nil {
+			t.Fatalf("unrelated.example.org: %v\n%s", err, log.String())
+		} else {
+			res.Body.Close()
+		}
+		if got := asked(); slices.Contains(got, "unrelated.example.org") {
+			t.Errorf("Split DNS server was asked for unrelated domain: %v", got)
+		}
+
+		res, err := client.Get("http://" + host + ":" + webPort + "/")
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", host, err, log.String())
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != 200 || !strings.HasPrefix(string(body), "ok ") {
+			t.Fatalf("%s: %d %s\n%s", host, res.StatusCode, body, log.String())
+		}
+		if got := asked(); !slices.Contains(got, host) {
+			t.Errorf("Split DNS server was not asked for %s: %v", host, got)
+		}
+		went := false
+		for i := 0; i < 40 && !went; i++ {
+			went = slices.ContainsFunc(strings.Split(log.String(), "\n"), func(l string) bool {
+				return strings.Contains(l, host+":"+webPort) && strings.Contains(l, wantVia)
+			})
+			time.Sleep(50 * time.Millisecond)
+		}
+		if !went {
+			t.Errorf("%s did not go %q:\n%s", host, wantVia, log.String())
+		}
+
+		// Pure-IP + sniffer path (as under TUN after override-destination clears DstIP).
+		rawConn, err := net.DialTimeout("tcp", fmt.Sprintf("127.0.0.1:%d", port), 5*time.Second)
+		if err != nil {
+			t.Fatalf("socks5 dial: %v", err)
+		}
+		defer rawConn.Close()
+		var pNum uint16
+		fmt.Sscanf(webPort, "%d", &pNum)
+		_, _ = rawConn.Write([]byte{0x05, 0x01, 0x00})
+		reply := make([]byte, 10)
+		if _, err := io.ReadFull(rawConn, reply[:2]); err != nil {
+			t.Fatalf("socks5 auth: %v", err)
+		}
+		_, _ = rawConn.Write([]byte{0x05, 0x01, 0x00, 0x01, 127, 0, 0, 1, byte(pNum >> 8), byte(pNum)})
+		if _, err := io.ReadFull(rawConn, reply[:10]); err != nil || reply[1] != 0x00 {
+			t.Fatalf("socks5 connect: %v %v", err, reply)
+		}
+		_, _ = fmt.Fprintf(rawConn, "GET /sniffed HTTP/1.1\r\nHost: %s\r\nConnection: close\r\n\r\n", host)
+		if rawResp, err := io.ReadAll(rawConn); err != nil || !bytes.Contains(rawResp, []byte("200 OK")) {
+			t.Fatalf("sniffed pure-IP %s failed: %v %q\n%s", host, err, rawResp, log.String())
+		}
+	}
+
+	t.Run("public subdomain outside Tailscale subnets falls through", func(t *testing.T) {
+		runCase(t, []netip.Prefix{netip.MustParsePrefix("10.1.0.0/16"), netip.MustParsePrefix("172.16.10.0/24")}, "www.corp.example.com", "using DIRECT")
+	})
+	t.Run("internal subdomain inside Tailscale subnet uses Tailscale-net", func(t *testing.T) {
+		runCase(t, []netip.Prefix{netip.MustParsePrefix("127.0.0.0/24"), netip.MustParsePrefix("10.1.0.0/16")}, "git.corp.example.com", "using "+devnet.TailscaleOutbound)
+	})
+}
