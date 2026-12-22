@@ -1617,7 +1617,7 @@ func (u *UI) coreSection(p *pal, _ settings.Settings) {
 		optWide(p, i18n.T("订阅 User-Agent", "Subscription User-Agent"), i18n.T("下载订阅时发送的客户端标识；有的服务商会按它放行", "The client identity sent when downloading subscriptions; some services use it to allow access"), func() {
 			u.optText(p, "subua", i18n.T("订阅 User-Agent", "Subscription User-Agent"), func() string { return u.shownSettings().SubscriptionUserAgent }, 0, func(v string) {
 				u.setOpt(func(s *settings.Settings) { s.SubscriptionUserAgent = strings.TrimSpace(v) })
-			}, fieldOpts{placeholder: "clash.meta/v1.19.34"})
+			}, fieldOpts{placeholder: "clash.meta/v1.19.35"})
 		})
 
 		for _, n := range []struct {

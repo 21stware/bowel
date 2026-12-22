@@ -334,7 +334,7 @@ var Defaults = Settings{
 	Borders:               "straight",
 	Skin:                  "paper",
 	MCPPolicy:             "ask",
-	SubscriptionUserAgent: "clash.meta/v1.19.34",
+	SubscriptionUserAgent: "clash.meta/v1.19.35",
 	ToggleShortcut:        DefaultToggleShortcut(runtime.GOOS),
 	SystemProxy:           true,
 	Paused:                true,
