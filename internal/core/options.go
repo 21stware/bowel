@@ -44,7 +44,9 @@ type Options struct {
 	// Authentication is "user:pass" entries. Connections from this Mac
 	// skip it, so it only asks the LAN.
 	Authentication []string `json:"authentication"`
-	LanAllowedIPs  []string `json:"lanAllowedIps"`
+	// LanAllowedIPs are the networks let in while AllowLan is on, besides
+	// this computer, which always is (lanAllowed).
+	LanAllowedIPs []string `json:"lanAllowedIps"`
 	// ExtraPorts are mixed ports, each for one route group; see ExtraPort.
 	ExtraPorts []ExtraPort `json:"extraPorts"`
 
