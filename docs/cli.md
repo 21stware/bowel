@@ -55,6 +55,22 @@ Two programs on this computer can reach the same site by different exits when ea
 
 A port is this computer's alone unless its entry says `"lan": true`: `bowel settings set extraPorts '[{"port":7901,"route":"ai","lan":true}]'` opens it to the LAN as the main port is, only while `allowLan` is on, to the networks of `lanAllowedIps`, and behind `authentication` when that is set (this computer needs no password). In a container (`BOWEL_CONTAINER`) every extra port is open that way, since the container's loopback is no one else's, and `BOWEL_EXTRA_PORTS` sets them from the environment: see [docker.md](docker.md#egress-for-other-containers). Extra ports are not part of an exported configuration and have no place in the window; `'[]'` closes them.
 
+## Skins
+
+| Command | What it does |
+| --- | --- |
+| `bowel skin list` | The skins Bowel has: built in, downloaded and your own |
+| `bowel skin use <id\|folder>` | Put one on. A folder's is checked and kept with your own skins |
+| `bowel skin back` | Go back to the skin before the last `use` |
+| `bowel skin remove <id>` | Delete a downloaded skin, or one of your own |
+| `bowel skin guide [schema]` | How to write one, for people and agents |
+| `bowel skin new <id> --from <id>` | Start one from a skin Bowel has |
+| `bowel skin check <folder>`, `render <folder> … -o out.png` | Check it, and draw it without putting it on |
+| `bowel skin export <id>` | Copy a skin's files out |
+| `bowel skin submit <id\|folder>` | Open a pull request to the [gallery](https://bowel.dev/skins/) with your GitHub CLI. It always asks you first |
+
+`list`, `use`, `back` and `remove` work on the running Bowel; the others need none, and none of them needs the source code. [Writing a skin](../skins/AGENTS.md).
+
 ## In scripts
 
 Every command has `--help` with examples. Reading commands take `--json`, and `logs -f` and `conns --watch` print one JSON object per line with it. Colors and progress go away when the output is not a terminal or `NO_COLOR` is set. Exit codes are 0 for done, 1 when it failed (for example Bowel isn't running) and 2 for a wrong command line. `bowel completion bash|zsh|fish|powershell` prints a completion script.

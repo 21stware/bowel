@@ -55,6 +55,22 @@ bowel route restore media                         # 恢复删掉的内置路由�
 
 端口默认只给本机用，条目里写上 `"lan": true` 才对局域网开放：`bowel settings set extraPorts '[{"port":7901,"route":"ai","lan":true}]'`。开放的方式和主端口一样：只在 `allowLan` 打开时生效，只接受 `lanAllowedIps` 里的网段，设置了 `authentication` 就要密码（本机不用）。在容器里（`BOWEL_CONTAINER`），容器的回环地址只有它自己能用，所以每个额外端口都按这个方式开放；还可以用环境变量 `BOWEL_EXTRA_PORTS` 设置，见 [docker.zh-CN.md](docker.zh-CN.md#给其他容器当出口)。这些端口不会写进导出的配置，界面里也没有对应的设置；设成 `'[]'` 即关闭。
 
+## 皮肤
+
+| 命令 | 作用 |
+| --- | --- |
+| `bowel skin list` | 列出皮肤：内置的、下载的、你自己的 |
+| `bowel skin use <id\|文件夹>` | 换上一款。给的是文件夹时，先检查，再保存到我的皮肤 |
+| `bowel skin back` | 换回上一次 `use` 之前的皮肤 |
+| `bowel skin remove <id>` | 删除下载的或你自己的皮肤 |
+| `bowel skin guide [schema]` | 皮肤的写法，给人和 agent 看 |
+| `bowel skin new <id> --from <id>` | 从已有的皮肤新建一款 |
+| `bowel skin check <文件夹>`、`render <文件夹> … -o out.png` | 检查，以及不换上就画出效果图 |
+| `bowel skin export <id>` | 把一款皮肤的文件复制出来 |
+| `bowel skin submit <id\|文件夹>` | 用你的 GitHub 命令行工具向[皮肤库](https://bowel.dev/skins/)提交 PR，每次都会先问你 |
+
+`list`、`use`、`back`、`remove` 操作运行中的 Bowel，其他命令不需要它在运行；都不需要下载源代码。[怎么写皮肤](../skins/AGENTS.md)。
+
 ## 在脚本里用
 
 每个命令都有 `--help` 和例子。读取类命令支持 `--json`，`logs -f` 和 `conns --watch` 加上它后每行输出一个 JSON 对象。输出不是终端或设置了 `NO_COLOR` 时，不显示颜色和进度动画。退出码：0 成功，1 执行失败（例如 Bowel 没在运行），2 命令写错了。`bowel completion bash|zsh|fish|powershell` 输出补全脚本。

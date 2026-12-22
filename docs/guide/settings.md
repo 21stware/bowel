@@ -18,6 +18,7 @@ Bowel's own preferences; the core doesn't see them.
 | --- | --- | --- |
 | Language | The interface's language: 简体中文, 繁體中文, English, 日本語 | 简体中文 |
 | Skin | The whole interface's colors, type, corners and texture. Picking a skin also changes the theme color to the skin's own | Paper |
+| Your skins | The skins made on this computer. Copy prompt copies a request to have an agent such as Claude Code make one: say what you want in it and send it. The agent draws the skin for you to look at, then puts it on; "Back to …" returns to the one before. Not on phones, and not in backups | None |
 | Skin motion | The decorations in a skin that move, such as Christmas's falling snow and twinkling lights, and Mr. Robot's blinking cursor. Off, they hold still and use no CPU. They also hold still while another app is in front, and when the system asks for reduced motion. This machine's own setting | On |
 | Text size (desktop) | 100% or 125%. Changes text immediately, not icons or the whole window. The choice stays on this computer after restart. Select 100% to reset. | 100% |
 | Text size (Android TV) | Standard or Large. Standard fits more on a screen, Large is the size TVs had before. The choice stays on this TV after restart. | Standard |
