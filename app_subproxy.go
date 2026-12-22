@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/egoist/mygo/netproxy"
 	"github.com/oboo/moho/internal/core"
@@ -69,6 +70,9 @@ func newViaCore(own func(*http.Request) *url.URL, rest http.RoundTripper) *viaCo
 	t.Proxy = func(req *http.Request) (*url.URL, error) { return own(req), nil }
 	// A kept connection would stay on the node it was opened through.
 	t.DisableKeepAlives = true
+	// Nor does a node that connects and then says nothing take all the time
+	// the download has (30 s, provider.fetch): half is left to go without it.
+	t.ResponseHeaderTimeout = 15 * time.Second
 	return &viaCore{own, t, rest}
 }
 

@@ -107,6 +107,30 @@ func TestViaCoreSaysBothFailures(t *testing.T) {
 	}
 }
 
+// A node that takes the request and never answers leaves time to go on
+// without it: the download as a whole has 30 seconds.
+func TestViaCoreGivesUpOnASilentNode(t *testing.T) {
+	stop := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { <-stop }))
+	defer srv.Close()
+	defer close(stop)
+	own := func(*http.Request) *url.URL { return &url.URL{Scheme: "http", Host: srv.Listener.Addr().String()} }
+	rest := &restTrip{}
+	v := newViaCore(own, rest)
+	if d := v.core.ResponseHeaderTimeout; d <= 0 || d > 15*time.Second {
+		t.Errorf("waits %v for an answer, want at most half of the download's 30s", d)
+	}
+	v.core.ResponseHeaderTimeout = min(max(v.core.ResponseHeaderTimeout, 0), 100*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "http://sub.example/x", nil)
+	resp, err := v.RoundTrip(req)
+	if err != nil || rest.n.Load() != 1 {
+		t.Fatalf("error %v, %d tries without the core, want one that answers", err, rest.n.Load())
+	}
+	resp.Body.Close()
+}
+
 // proxyNode is an HTTP proxy for a node to be: it answers every request
 // with a subscription of one node named by what was asked for.
 func proxyNode(t *testing.T) (port int, asked *atomic.Int32) {
