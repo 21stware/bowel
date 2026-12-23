@@ -120,7 +120,7 @@ func TestSiteShots(t *testing.T) {
 		if os.Getenv("BOWEL_SITE_SHOTS_SKINS") == "0" {
 			continue
 		}
-		for _, k := range skins {
+		for _, k := range allSkins() {
 			dark := k.fixed() == "dark"
 			u := siteUI()
 			u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone(); skinPick(&s.Settings, k.id) })

@@ -33,7 +33,7 @@ func skinsApp(t *testing.T) (a *App, asks *int, run func(agent string, args ...s
 		for _, id := range []string{"frost", "mist"} {
 			skinpack.Unregister(id)
 		}
-		skins = makeSkins()
+		skinsMade.remake()
 		skinStoreOnce, skinStoreP, drawSkin = sync.Once{}, oldStore, oldDraw
 	})
 	drawSkin = func(_ context.Context, dir, surface, look string) ([]byte, error) {
@@ -101,7 +101,7 @@ func TestOwnSkin(t *testing.T) {
 	// A restart, the folder gone.
 	os.RemoveAll(frost)
 	skinpack.Unregister("frost")
-	skins = makeSkins()
+	skinsMade.remake()
 	skinStoreOnce, skinStoreP = sync.Once{}, nil
 	a.loadSkins()
 	if a.settings.Get().Skin != "frost" || skinpack.Get("frost") == nil {
@@ -162,7 +162,7 @@ func TestPhoneKeepsLoadedSkin(t *testing.T) {
 	// A restart, the copy gone.
 	os.RemoveAll(frost)
 	skinpack.Unregister("frost")
-	skins = makeSkins()
+	skinsMade.remake()
 	skinStoreOnce, skinStoreP = sync.Once{}, nil
 	a.loadSkins()
 	if a.settings.Get().Skin != "frost" || skinpack.Get("frost") == nil {
