@@ -4,14 +4,7 @@ package i18n
 // page, from the top down), kept apart from the main tables so that work
 // on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaOrder {
-		jaTable[k] = v
-	}
-	for k, v := range hantOrder {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaOrder, hantOrder) }
 
 var jaOrder = map[string]string{
 	"%d 个服务 · %d 条规则，从上到下匹配":          "%d 個のサービス · %d 件のルール。上から順に照合",

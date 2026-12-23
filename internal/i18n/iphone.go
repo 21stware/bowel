@@ -4,14 +4,7 @@ package i18n
 // reading a code itself, and the settings an iPhone has and has not. Kept
 // apart from the main tables so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaIPhone {
-		jaTable[k] = v
-	}
-	for k, v := range hantIPhone {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaIPhone, hantIPhone) }
 
 var jaIPhone = map[string]string{
 	"接管时，Bowel 建立一条 VPN，所有应用的流量都经过它分流；第一次接管时，iOS 会问是否允许 Bowel 添加 VPN 配置。": "引き継ぎ中は Bowel が VPN を作成し、すべてのアプリの通信をそこで振り分けます。初回の引き継ぎ時に、iOS が Bowel による VPN 構成の追加を許可するか確認します。",

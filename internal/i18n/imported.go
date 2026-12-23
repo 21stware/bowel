@@ -3,14 +3,7 @@ package i18n
 // The strings of a provider's own routing, kept apart from the main tables
 // so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaImported {
-		jaTable[k] = v
-	}
-	for k, v := range hantImported {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaImported, hantImported) }
 
 var jaImported = map[string]string{
 	"其中的 DNS 服务器、域名策略和 hosts 可以一次性填进 Bowel 的设置。": "この中の DNS サーバー、ネームサーバーポリシー、hosts は、一度だけ Bowel の設定にコピーできます。",

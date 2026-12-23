@@ -3,14 +3,7 @@ package i18n
 // The strings of service packs and group packs (bowel pack), kept apart
 // from the main tables so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaPacks {
-		jaTable[k] = v
-	}
-	for k, v := range hantPacks {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaPacks, hantPacks) }
 
 var jaPacks = map[string]string{
 	"写服务包和分组包用":                          "サービスパックとグループパックの作成用",

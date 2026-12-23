@@ -3,14 +3,7 @@ package i18n
 // The strings of downloading subscriptions through the core (#701), kept
 // apart from the main tables so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaSubProxy {
-		jaTable[k] = v
-	}
-	for k, v := range hantSubProxy {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaSubProxy, hantSubProxy) }
 
 var jaSubProxy = map[string]string{
 	"通过 Bowel 的代理下载订阅": "Bowel のプロキシ経由でサブスクリプションを取得",
