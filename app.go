@@ -3180,11 +3180,12 @@ func (a *App) tick() Tick {
 
 func (a *App) buildTick() Tick {
 	n := a.mon.Now()
+	_, failed := a.mon.Dials(10 * time.Minute)
 	t := Tick{Down: n.Down, Up: n.Up, Memory: n.Memory, ByRoute: map[string]int64{}, Active: n.Active,
 		TodayDown: n.TodayDown, TodayUp: n.TodayUp, MonthDown: n.MonthDown, Apps: []AppRate{}, Events: []Event{},
 		// Only "always" asks the core to look every connection up.
 		AppsUnknown: n.Unnamed && a.settings.Get().FindProcess == "always",
-		Failed:      a.mon.Usage(10*time.Minute, 0).Failed}
+		Failed:      failed}
 	for g, v := range n.ByGroup {
 		// A DIRECT group can be the direct route or the default's DIRECT; count it as direct.
 		id := a.routeOfGroup(g, "x")
@@ -3196,7 +3197,7 @@ func (a *App) buildTick() Tick {
 	// monitor counted them, however long ago that was.
 	today := time.Now()
 	day := today.Format("2006-01-02")
-	t.Blocked = a.mon.Usage(today.Sub(time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())), 0).Blocked
+	t.Blocked, _ = a.mon.Dials(today.Sub(time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())))
 	a.mu.Lock()
 	if a.shareDay != day {
 		a.shareDay, a.routeBytes = day, map[string]int64{}
