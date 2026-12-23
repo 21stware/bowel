@@ -112,6 +112,7 @@ type Store struct {
 	mu        sync.Mutex
 	userAgent string
 	items     []Provider
+	gen       uint64 // how often items changed
 	// Vet, if set, sees what an update downloaded before it replaces the
 	// provider's file. An error keeps the last good file and is the
 	// update's failure.
@@ -161,6 +162,7 @@ func (s *Store) userAgentValue() string {
 func (s *Store) Path(id string) string { return filepath.Join(s.dir, id+".txt") }
 
 func (s *Store) saveLocked() error {
+	s.gen++ // every change is saved
 	b, _ := json.MarshalIndent(s.items, "", "  ")
 	// Whole or not at all: a restart may come in the middle of a save.
 	tmp := s.index() + ".tmp"
@@ -168,6 +170,14 @@ func (s *Store) saveLocked() error {
 		return err
 	}
 	return os.Rename(tmp, s.index())
+}
+
+// Gen counts the changes so far, to tell that List and Get still say what
+// they did.
+func (s *Store) Gen() uint64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.gen
 }
 
 func (s *Store) List() []Provider {
@@ -507,6 +517,7 @@ func (s *Store) Move(id, to string) (bool, error) {
 	s.items = slices.Insert(slices.Delete(slices.Clone(s.items), from, from+1), at, p)
 	if err := s.saveLocked(); err != nil {
 		s.items = before
+		s.gen++
 		return false, err
 	}
 	return true, nil
