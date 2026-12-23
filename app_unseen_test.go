@@ -93,3 +93,34 @@ func TestLookingReadsTheCore(t *testing.T) {
 		t.Error("read again with no turn let go by")
 	}
 }
+
+// The command line's own tools read the core first too, but for the health
+// check: a container asks it all day, and that is not looking.
+func TestCommandsReadTheCore(t *testing.T) {
+	a, _ := routingApp(t, nil)
+	reads := func() coreReads {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return a.reads
+	}
+	for _, c := range []struct {
+		tool  string
+		looks bool
+	}{{"list_nodes", true}, {"get_status", true}, {"health", false}} {
+		a.mu.Lock()
+		a.reads.at, a.reads.moved = time.Now().Add(-2*time.Second), time.Now().Add(-time.Minute)
+		a.mu.Unlock()
+		a.askedAt.Store(0)
+		a.look(a.coreDue(time.Now()))
+		was := reads()
+		if !was.skipped {
+			t.Fatalf("before %s, the loop read the core unseen: %+v", c.tool, was)
+		}
+		if _, err := callTool(t, a.cliServer(), &mcp.Session{}, c.tool, nil); err != nil {
+			t.Fatalf("%s: %v", c.tool, err)
+		}
+		if read := !reads().at.Equal(was.at); read != c.looks || a.looked() != c.looks {
+			t.Errorf("%s read the core first: %v, counts as looking: %v; want %v", c.tool, read, a.looked(), c.looks)
+		}
+	}
+}
