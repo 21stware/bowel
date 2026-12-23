@@ -124,6 +124,7 @@ type App struct {
 	// nodesAt: the providers' lists are read again when they change.
 	nodesSig uint64
 	nodesAt  time.Time
+	reads    coreReads
 	// groups is the core's answer proxies was made of, beside the nodes, and
 	// groupsSig its nodeSig; listed, what the lists of nodes were made of.
 	groups    map[string]mihomo.Proxy
@@ -222,8 +223,10 @@ type App struct {
 	// watchedAt is when a command last read the connections or the logs,
 	// in Unix seconds: they are polled every second while one watches.
 	watchedAt atomic.Int64
-	dev       devState
-	tools     toolsState
+	// askedAt is when a tool last asked anything (looked).
+	askedAt atomic.Int64
+	dev     devState
+	tools   toolsState
 }
 
 type switchNote struct {
@@ -560,7 +563,7 @@ func (a *App) openWindow(hidden bool) {
 	})
 	// The Dock icon is there while a window is: hidden, Moho lives in
 	// the menu bar alone.
-	win.OnShow(func() { a.winShown.Store(true); a.cancelTrayTrim(); a.mon.Wake(); a.syncDock() })
+	win.OnShow(func() { a.winShown.Store(true); a.cancelTrayTrim(); a.mon.Wake(); a.syncDock(); go a.catchUp() })
 	win.OnHide(func() { a.winShown.Store(false); a.armTrayTrim(); a.syncDock() })
 	a.winShown.Store(!hidden)
 	a.mu.Lock()
@@ -740,10 +743,7 @@ func (a *App) uiRef() *UI {
 // counters; what goes is the rates' detail and connections too short to
 // be seen.
 func (a *App) pollEvery() time.Duration {
-	if a.winShown.Load() {
-		return time.Second
-	}
-	if u := a.uiRef(); u != nil && u.panel.win.Load() != nil {
+	if a.shown() {
 		return time.Second
 	}
 	if time.Now().Unix()-a.watchedAt.Load() < 5 {
@@ -818,7 +818,7 @@ func (a *App) loop() {
 				continue
 			}
 			last = time.Now()
-			a.refresh()
+			a.look(a.coreDue(last))
 		case <-due.C:
 			a.autoUpdateProviders(time.Now())
 		case <-slow.C:
@@ -848,10 +848,22 @@ func (a *App) setAway(away bool) {
 	}
 }
 
-// nodesEvery is how often the providers' lists are read when nothing asks.
+// nodesEvery is how often the providers' lists are read when nothing asks,
+// and half as often when nobody looks.
 const nodesEvery = 15 * time.Second
 
+// refresh reads what the core and the OS say now, after a change or for one
+// who looks.
 func (a *App) refresh() {
+	a.mu.Lock()
+	a.reads.moved = time.Now()
+	a.mu.Unlock()
+	a.look(true)
+}
+
+// look is refresh for the loop's turns: readCore says whether the core is
+// read as well, or only the OS (coreDue).
+func (a *App) look(readCore bool) {
 	a.probeSoon()
 	a.probeTunUp()
 	a.probeTunDNS()
@@ -877,7 +889,7 @@ func (a *App) refresh() {
 			a.mu.Unlock()
 		}
 	}
-	if c, err := a.core.Client(); err == nil {
+	if c, err := a.core.Client(); err == nil && readCore {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		px, err := a.core.Groups(ctx)
 		// While the core loads a config its groups wait (Groups), and its
@@ -898,7 +910,11 @@ func (a *App) refresh() {
 		if !same {
 			sig = nodeSig(px)
 		}
-		stale := loading || sig != listSig || time.Since(listAt) > nodesEvery
+		every := nodesEvery
+		if !a.looked() {
+			every *= 2
+		}
+		stale := loading || sig != listSig || time.Since(listAt) > every
 		if err == nil && stale {
 			var pp map[string]mihomo.ProxyProvider
 			if loading {
@@ -959,6 +975,12 @@ func (a *App) refresh() {
 			}
 		}
 		cancel()
+		a.mu.Lock()
+		a.reads.at, a.reads.skipped = time.Now(), false
+		if err != nil || loading || !same {
+			a.reads.moved = a.reads.at
+		}
+		a.mu.Unlock()
 		if err == nil && loading {
 			a.mu.Lock()
 			slices.Sort(waiting.subs)
