@@ -3976,6 +3976,9 @@ func lanAddr(port int) string {
 
 // lanHost is this computer's address on the LAN, "" when it has none.
 func lanHost() string {
+	if onAndroid {
+		return lanIPv4() // Go can't list the interfaces there
+	}
 	ifs, _ := net.Interfaces()
 	for _, ifc := range ifs {
 		addrs, _ := ifc.Addrs()
