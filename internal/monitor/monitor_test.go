@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -715,6 +716,33 @@ func TestRejectedConnections(t *testing.T) {
 	}
 	if blocked != maxClosed || !kept {
 		t.Errorf("after a flood: %d blocked, failed kept %v", blocked, kept)
+	}
+}
+
+// TestDroppedConnections: REJECT-DROP, which an imported config's rules and
+// groups can name, blocks as REJECT does.
+func TestDroppedConnections(t *testing.T) {
+	m := New(filepath.Join(t.TempDir(), "stats.json"))
+	now := time.Now()
+	for _, s := range []string{
+		"[TCP] 127.0.0.1:52018(curl) --> rule.example:443 match Domain(rule.example) using REJECT-DROP",
+		"[UDP] 127.0.0.1:50314(curl) --> udp.example:53 match Domain(udp.example) using REJECT-DROP",
+		"[TCP] 127.0.0.1:52062(curl) --> group.example:443 match Domain(group.example) using Ads[REJECT-DROP]",
+	} {
+		m.addLog(mihomo.Log{Type: "info", Payload: s}, now)
+	}
+	m.apply(mihomo.Snapshot{Connections: []mihomo.Connection{fakeConn("flash", 0, 0, now, "REJECT-DROP")}}, now)
+
+	got := map[string]string{}
+	for _, c := range m.Conns() {
+		got[c.Host] = c.Status + " " + strings.Join(c.Chains, ",")
+	}
+	want := map[string]string{"rule.example": "blocked REJECT", "udp.example": "blocked REJECT", "group.example": "blocked Ads"}
+	if !maps.Equal(got, want) {
+		t.Errorf("conns %v, want %v", got, want)
+	}
+	if n := m.Usage(time.Hour, 0).Blocked; n != 3 {
+		t.Errorf("%d counted as blocked, want 3", n)
 	}
 }
 

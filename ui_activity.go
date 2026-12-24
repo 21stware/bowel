@@ -287,11 +287,18 @@ func actNode(c Conn) string {
 	if c.Status == "blocked" {
 		return whyWord(c.Why) // it left by nothing
 	}
+	if c.ExitUnknown {
+		return exitUnknown()
+	}
 	if c.Node == "" {
 		return i18n.T("直连", "Direct")
 	}
 	return c.Node
 }
+
+// exitUnknown is what stands for an exit the core doesn't tell
+// (Conn.ExitUnknown).
+func exitUnknown() string { return i18n.T("未知出口", "Unknown exit") }
 
 // actMatch says whether a connection matches the query: words of the form
 // app:, route: (id or name), node:, host:, src: (a device's name or
@@ -1124,7 +1131,7 @@ func (u *UI) actCells(p *pal, cn Conn, live func() Conn, devs func() map[string]
 		actCell(ui.Row().Style(style.Gap(6), style.Align(style.Center)), 5).Children(func() {
 			swatch(p.routeColor(cn.Route), 8).Style(style.NoShrink(true))
 			spans := []ui.Span{{Text: ui.Untrack(func() string { return u.actRouteName(cn) }), Style: style.Of(style.FontSize(textMeta), style.TextColor(ink2))}}
-			if actNode(cn) != "" && (cn.Node != "" || cn.Status == "blocked" || !u.snap.Peek().route(cn.Route).Direct) {
+			if actNode(cn) != "" && !cn.ExitUnknown && (cn.Node != "" || cn.Status == "blocked" || !u.snap.Peek().route(cn.Route).Direct) {
 				spans = append(spans, ui.Span{Text: " · " + actNode(cn), Style: style.Of(style.FontSize(textMeta), style.TextColor(ink2))})
 			}
 			var whole string
@@ -1208,6 +1215,9 @@ func (u *UI) actCells(p *pal, cn Conn, live func() Conn, devs func() map[string]
 // connExit is where cn leaves, in words: its node's place and kind among
 // nodes, or the local network.
 func connExit(nodes []NodeView, cn Conn) string {
+	if cn.ExitUnknown {
+		return i18n.T("内核只记了路由组，没有记是哪个节点", "The core logs the group, not the node")
+	}
 	if cn.Node == "" {
 		return i18n.T("本机网络", "Local network")
 	}

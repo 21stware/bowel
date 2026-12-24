@@ -48,11 +48,17 @@ var dialFailRe = regexp.MustCompile(
 //
 // The last is a group left with no node but REJECT: it is logged by the
 // group's name, which the last group here is then.
+// An imported config's REJECT-DROP, which holds a TCP connection open before
+// it ends it, is logged alike by that name.
 var rejectedRe = regexp.MustCompile(
-	`^\[(TCP|UDP)\] (\[[^\]]*\]:\d+|[^\s()]+)(?:\((.*?)\))? --> (\S+) match ([^\s()]+)(?:\((.*)\))? using (?:REJECT|(.+)\[REJECT\])$`)
+	`^\[(TCP|UDP)\] (\[[^\]]*\]:\d+|[^\s()]+)(?:\((.*?)\))? --> (\S+) match ([^\s()]+)(?:\((.*)\))? using (?:REJECT(?:-DROP)?|(.+)\[REJECT(?:-DROP)?\])$`)
 
-// Reject is the name of mihomo's refusing outbound.
-const Reject = "REJECT"
+// Reject is the name of mihomo's refusing outbound. What rejectDrop refused
+// goes by it too.
+const (
+	Reject     = "REJECT"
+	rejectDrop = "REJECT-DROP"
+)
 
 func parseDialFailure(text string) (dialFailure, bool) {
 	g := dialFailRe.FindStringSubmatch(strings.TrimSpace(text))
@@ -68,7 +74,7 @@ func parseDialFailure(text string) (dialFailure, bool) {
 // result has no Error.
 func parseRejected(text string) (dialFailure, bool) {
 	text = strings.TrimSpace(text)
-	if !strings.HasSuffix(text, "REJECT") && !strings.HasSuffix(text, "[REJECT]") {
+	if end := strings.TrimSuffix(text, "]"); !strings.HasSuffix(end, Reject) && !strings.HasSuffix(end, rejectDrop) {
 		return dialFailure{}, false // as nearly every line: each connection has one
 	}
 	g := rejectedRe.FindStringSubmatch(text)

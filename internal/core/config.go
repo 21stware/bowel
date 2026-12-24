@@ -573,6 +573,10 @@ func BuildConfig(in Input) ([]byte, error) {
 			// and DNS are the ones VpnService gave the device.
 			tun["stack"], tun["mtu"] = "gvisor", 1500
 			tun["inet4-address"] = []string{"198.18.0.1/30"}
+			// Android's device has no IPv6 address. Said, or mihomo adds
+			// one of its own while ipv6 is on, and a network that gets or
+			// loses IPv6 would start the VPN anew (TunKey).
+			tun["inet6-address"] = []string{}
 			if systemTunIPv6 {
 				// What PacketTunnelProvider.swift gives the device.
 				tun["inet6-address"] = []string{"fdfe:dcba:9876::1/126"}
