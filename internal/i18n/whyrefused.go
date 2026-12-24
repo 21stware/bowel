@@ -3,14 +3,7 @@ package i18n
 // Why a connection was refused (app_whyrefused.go), kept apart from the main
 // tables so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaWhy {
-		jaTable[k] = v
-	}
-	for k, v := range hantWhy {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaWhy, hantWhy) }
 
 var jaWhy = map[string]string{
 	"节点不支持 UDP": "ノードが UDP 非対応",

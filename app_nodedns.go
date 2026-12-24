@@ -45,7 +45,15 @@ type nameChecks struct {
 	busy    map[string]chan struct{} // server names being looked up → closed when done
 	servers map[string]providerAt    // provider id → its servers
 	slots   chan struct{}
-	gen     int // goes up when the core gets another config; see forget
+	gen     int    // goes up when the core gets another config; see forget
+	told    uint64 // goes up whenever hosts changes
+}
+
+// changes counts the changes of what is known of the nodes' names.
+func (n *nameChecks) changes() uint64 {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.told
 }
 
 // nameCheck is a lookup of a name by the core. silent, when it does not
@@ -183,6 +191,7 @@ func (n *nameChecks) forget() {
 	defer n.mu.Unlock()
 	n.hosts = nil
 	n.gen++
+	n.told++
 }
 
 // lookUpName resolves host as the core does, and keeps whether it did;
@@ -223,6 +232,7 @@ func (a *App) nameDone(host string, c *nameCheck, gen int) {
 			n.hosts = map[string]nameCheck{}
 		}
 		n.hosts[host] = *c
+		n.told++
 	}
 }
 

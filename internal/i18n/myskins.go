@@ -4,14 +4,7 @@ package i18n
 // app_mcp_skins.go, skin_submit.go, internal/cli/skin.go and 我的皮肤 in
 // ui_skin_gallery.go).
 
-func init() {
-	for k, v := range jaMySkins {
-		jaTable[k] = v
-	}
-	for k, v := range hantMySkins {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaMySkins, hantMySkins) }
 
 var jaMySkins = map[string]string{
 	"换皮肤":        "スキンを変更",

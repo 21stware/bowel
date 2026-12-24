@@ -125,6 +125,68 @@ func TestCoreTestRouteGoesNodeByNode(t *testing.T) {
 	}
 }
 
+// What the core's own check of a provider's nodes found shows once the
+// check is over, also when the providers' lists were read just before it:
+// by themselves they are read again only every nodesEvery.
+func TestCoreHealthCheckShowsItsResults(t *testing.T) {
+	a, _, h := speedApp(t, nil)
+	h.settle(t)
+	a.readTests()
+	tests := func() map[string]int {
+		out := map[string]int{}
+		for _, n := range a.snapshot().Nodes {
+			out[n.Display] = len(n.On("ai").History)
+		}
+		return out
+	}
+	before := tests()
+	a.healthCheck(a.snapshot().Nodes[0].Provider)
+	after := tests()
+	for n, had := range before {
+		if after[n] <= had {
+			t.Errorf("%s shows %d tests after the check, %d before it", n, after[n], had)
+		}
+	}
+}
+
+// A test's result is in the list once the test is over, whatever else
+// refreshes at the time: a refresh that read the list before the result
+// came does not keep that list over the newer one, nor count as the read
+// the result asked for.
+func TestCoreResultsOutlastOtherRefreshes(t *testing.T) {
+	a, nodes, h := speedApp(t, nil)
+	h.settle(t)
+	stop := make(chan struct{})
+	var others sync.WaitGroup
+	for range 3 {
+		others.Go(func() {
+			for {
+				select {
+				case <-stop:
+					return
+				default:
+					a.refresh()
+				}
+			}
+		})
+	}
+	defer others.Wait()
+	defer close(stop)
+	url := mainURLs(a.settings.Get())["ai"]
+	node := nodes["JP"].Name
+	for i := range 40 {
+		asked := time.Now()
+		a.tests.Now(context.Background(), []speed.Target{{Node: node, URL: url}})
+		a.readTests()
+		a.mu.Lock()
+		got := speed.Tested(a.nodeProxies[node], url)
+		a.mu.Unlock()
+		if got.Before(asked) {
+			t.Fatalf("test %d: the list has one from %v before it was asked for", i, asked.Sub(got))
+		}
+	}
+}
+
 // viewingApp is speedApp with its pings noted instead of sent, and a site
 // no group of the core tests.
 func viewingApp(t *testing.T) (a *App, node speed.Target, h *testHits, pinged func() []string) {

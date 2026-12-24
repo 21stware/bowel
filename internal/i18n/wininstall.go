@@ -5,14 +5,7 @@ package i18n
 // Windows asks each time), kept apart so that work on other parts merges
 // cleanly.
 
-func init() {
-	for k, v := range jaWinInstall {
-		jaTable[k] = v
-	}
-	for k, v := range hantWinInstall {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaWinInstall, hantWinInstall) }
 
 var jaWinInstall = map[string]string{
 	"待安装的内核在授权期间被其他程序改动了，没有安装。请检查电脑上是否有可疑程序，再重试": "許可を待つ間に、ほかのプログラムがインストール前のコアを書き換えたため、インストールしませんでした。不審なプログラムがないか確認してから、もう一度お試しください",

@@ -4,14 +4,7 @@ package i18n
 // kept apart from the main tables so that work on other parts merges
 // cleanly.
 
-func init() {
-	for k, v := range jaSkinGallery {
-		jaTable[k] = v
-	}
-	for k, v := range hantSkinGallery {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaSkinGallery, hantSkinGallery) }
 
 var jaSkinGallery = map[string]string{
 	"显示全部皮肤":                "すべてのスキンを表示",

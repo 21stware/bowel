@@ -3,14 +3,7 @@ package i18n
 // The strings of group packs (分组包, docs/pack-format.md §2.2): the
 // confirmation, the group's page, updates, and deleting and restoring one.
 
-func init() {
-	for k, v := range jaGroupPacks {
-		jaTable[k] = v
-	}
-	for k, v := range hantGroupPacks {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaGroupPacks, hantGroupPacks) }
 
 var jaGroupPacks = map[string]string{
 	"没有叫 %s 的已删除路由组": "%s という削除済みのルートグループはありません",

@@ -3,14 +3,7 @@ package i18n
 // The strings of adding a rule from the phone's home, kept apart from the
 // main tables so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaPhoneAddRule {
-		jaTable[k] = v
-	}
-	for k, v := range hantPhoneAddRule {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaPhoneAddRule, hantPhoneAddRule) }
 
 var jaPhoneAddRule = map[string]string{
 	"＋ 加规则":   "＋ ルールを追加",

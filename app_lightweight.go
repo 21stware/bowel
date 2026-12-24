@@ -52,6 +52,7 @@ func (a *App) releaseInterface() (released, held bool) {
 	}
 	a.mu.Lock()
 	a.win, a.ui = nil, nil
+	a.lastNodes = nil
 	a.mu.Unlock()
 	skinsUI.CompareAndSwap(u, nil)
 	win.Destroy()

@@ -35,8 +35,7 @@ func (u *UI) tvSkins(p *pal, cur *skin) {
 	sc := ui.ScrollView().Key("tv-skins").Role(ui.RoleRadioGroup).Label(i18n.T("皮肤", "Skin")).FocusGroup(ui.Horizontal).
 		Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX), style.Gap(14), style.Width(style.Fill), style.NoShrink(true), style.Margin(-16, -40, -36, -40), style.Padding(24, 40, 48, 40)) // room for the focus's shadow (tvFocusRoom)
 	sc.Children(func() {
-		for i := range skins {
-			k := &skins[i]
+		for _, k := range allSkins() {
 			on := k.id == cur.id
 			key := "tv-skin:" + k.id
 			b := ui.ButtonBase().Key(key).Style(style.Direction(style.Vertical), style.Width(148), style.Gap(8), style.Padding(6), style.Radius(p.r(tvCardR))).

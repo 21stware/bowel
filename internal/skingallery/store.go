@@ -49,6 +49,7 @@ type Store struct {
 	BuiltinVersion func(id string) string
 	Client         *http.Client
 	Schema         *jsonschema.Schema // skins/schema.json; nil skips it
+	SchemaJSON     []byte             // the same as text, for a Schema compiled when a pack is first checked
 	Engine         Checker            // the engine's check; nil skips it
 	Registry       Registry           // nil: nothing is told
 
@@ -231,7 +232,7 @@ func (s *Store) Install(ctx context.Context, e Entry) error {
 	if err := unzip(body, pack, e.Files); err != nil {
 		return fmt.Errorf("%s: %w", e.ID, err)
 	}
-	m, fs := Check(pack, e.ID, s.Schema, s.Engine)
+	m, fs := Check(pack, e.ID, s.schema(), s.Engine)
 	if len(fs) > 0 {
 		return fmt.Errorf("%s does not pass the checks:\n%w", e.ID, fs)
 	}
@@ -239,6 +240,16 @@ func (s *Store) Install(ctx context.Context, e Entry) error {
 		return fmt.Errorf("%s: skin.json says version %s, the index %s: %w", e.ID, m.Version, e.Version, ErrHash)
 	}
 	return s.put(s.Dir, pack, e.ID)
+}
+
+// schema is what packs are checked against. Most runs check none, and
+// compiled it is most of a megabyte.
+func (s *Store) schema() *jsonschema.Schema {
+	if s.Schema != nil || s.SchemaJSON == nil {
+		return s.Schema
+	}
+	c, _ := CompileSchema(s.SchemaJSON) // the app's own: tests catch one that does not compile
+	return c
 }
 
 // put moves the checked pack at from into root/id (root is Dir or Mine),

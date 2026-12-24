@@ -10,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 )
@@ -336,6 +337,45 @@ func TestRoutesEditRule(t *testing.T) {
 	u.selectGroup("ai")
 	if u.routes.editing.Peek() != "" {
 		t.Error("another group kept the edit")
+	}
+}
+
+// TestPhoneRoutesEditRule: at a phone's width a rule being edited has room
+// for what it matches, and its kind, route group, Save and Cancel are all
+// on the screen, whatever the language.
+func TestPhoneRoutesEditRule(t *testing.T) {
+	prev := i18n.Lang()
+	t.Cleanup(func() { i18n.Set(prev) })
+	for _, lang := range []string{"zh", "en", "ja"} {
+		for _, w := range []float32{360, 390} {
+			i18n.Set(lang)
+			u := fixtureUI()
+			r := routes.UserRule{Kind: routes.KindSuffix, Value: "polymarket.com", Route: "dev"}
+			u.snap.Update(func(s *Snapshot) { s.Settings.Rules = []routes.UserRule{r} })
+			tt := ui.NewTester(u.view, w, 800)
+			tt.SetInsets(32, 0, 16, 0)
+			phoneSettle(tt)
+			u.page.Set("settings")
+			u.routesPhoneOpen("dev")
+			u.cellTab().Set("rules")
+			u.routes.svc.Set(routes.MineID("dev"))
+			phoneSettle(tt)
+			if err := tt.Click(i18n.T("编辑", "Edit")); err != nil {
+				t.Fatalf("%s %v: %v: %q", lang, w, err, tt.Texts())
+			}
+			phoneSettle(tt)
+			shot(t, tt, fmt.Sprintf("phone-routes-edit-rule-%s-%v", lang, w))
+			f, ok := tt.AccessByRole(ui.RoleTextField, i18n.T("编辑规则", "Edit rule"))
+			if !ok || f.Bounds.W < 180 {
+				t.Errorf("%s %v: the field is %v wide", lang, w, f.Bounds.W)
+			}
+			for _, name := range []string{i18n.T("保存", "Save"), i18n.T("取消", "Cancel")} {
+				b, ok := tt.AccessByRole(ui.RoleButton, name)
+				if !ok || b.Bounds.W < 30 || b.Bounds.X < 0 || b.Bounds.X+b.Bounds.W > w {
+					t.Errorf("%s %v: %s is off the screen: %v %v", lang, w, name, b.Bounds, ok)
+				}
+			}
+		}
 	}
 }
 
