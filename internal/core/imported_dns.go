@@ -114,10 +114,13 @@ func importedDNS(data []byte) DNSFill {
 	} else {
 		f.FakeIPFilter = servers("fake-ip-filter", func(s string) bool { return !ruleSetKey(s) })
 	}
+	// A policy is read in the order the file lists its patterns: the core
+	// takes the first that matches, and a Go map forgets that order.
+	dnsNode := nodes["dns"]
 	policy := func(key string) []string {
 		var out []string
 		m, _ := top.DNS[key].(map[string]any)
-		for _, pattern := range slices.Sorted(maps.Keys(m)) {
+		for _, pattern := range fileOrder(mappingKeys(valueOf(&dnsNode, key)), m) {
 			// A rule set is the config's own, there only while its routing is.
 			if ruleSetKey(pattern) || strings.Contains(pattern, "=") {
 				skip(key, pattern)
@@ -146,6 +149,49 @@ func importedDNS(data []byte) DNSFill {
 		f.Hosts = append(f.Hosts, name+"="+to[0])
 	}
 	return f
+}
+
+// valueOf is the value under key in the mapping n, nil where there is none.
+func valueOf(n *yaml.Node, key string) *yaml.Node {
+	for n != nil && n.Kind == yaml.AliasNode {
+		n = n.Alias
+	}
+	if n == nil || n.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == key {
+			return n.Content[i+1]
+		}
+	}
+	return nil
+}
+
+// mappingKeys are the keys of the mapping n, in the order the file has them.
+func mappingKeys(n *yaml.Node) []string {
+	for n != nil && n.Kind == yaml.AliasNode {
+		n = n.Alias
+	}
+	if n == nil || n.Kind != yaml.MappingNode {
+		return nil
+	}
+	var keys []string
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		keys = append(keys, n.Content[i].Value)
+	}
+	return keys
+}
+
+// fileOrder is the keys of m as the file lists them, then any m has that the
+// file did not list, sorted.
+func fileOrder(listed []string, m map[string]any) []string {
+	keys := slices.Clone(listed)
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	return keys
 }
 
 func ruleSetKey(s string) bool {

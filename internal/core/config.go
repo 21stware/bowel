@@ -704,7 +704,51 @@ func BuildConfig(in Input) ([]byte, error) {
 			return nil, err
 		}
 	}
+	if dns, ok := cfg["dns"].(map[string]any); ok {
+		orderPolicies(dns, o)
+	}
 	return yaml.Marshal(cfg)
+}
+
+// orderPolicies writes the policies of dns as the user listed them: yaml
+// writes a Go map's keys sorted, and the core takes the first pattern that
+// matches a name, so a "+." pattern would come before a whole name listed
+// above it.
+func orderPolicies(dns map[string]any, o Options) {
+	for key, user := range map[string][]string{
+		"nameserver-policy":              o.NameserverPolicy,
+		"proxy-server-nameserver-policy": o.ProxyNameserverPolicy,
+	} {
+		if p, ok := dns[key].(map[string][]string); ok {
+			dns[key] = orderedPolicy(p, user)
+		}
+	}
+}
+
+// orderedPolicy is policy as a YAML mapping: the patterns user lists, in
+// their order, then the rest (a developer network's) sorted.
+func orderedPolicy(policy map[string][]string, user []string) *yaml.Node {
+	var keys []string
+	for _, p := range user {
+		if k, _, ok := Pair(p); ok && !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(policy)) {
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	n := &yaml.Node{Kind: yaml.MappingNode}
+	for _, k := range keys {
+		if _, ok := policy[k]; !ok {
+			continue
+		}
+		v := &yaml.Node{}
+		_ = v.Encode(policy[k])
+		n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, v)
+	}
+	return n
 }
 
 // ipv6OnlyWait is how long, in milliseconds, the core waits for a name's IPv6
