@@ -79,7 +79,7 @@ func (m *Monitor) apply(s mihomo.Snapshot, now time.Time) {
 			own[mc.ID] = [2]int64{mc.Download, mc.Upload}
 			continue
 		}
-		if slices.Contains(mc.Chains, Reject) {
+		if slices.Contains(mc.Chains, Reject) || slices.Contains(mc.Chains, rejectDrop) {
 			continue // the log has it; a poll only catches some
 		}
 		if !ok {
