@@ -1163,6 +1163,49 @@ func TestActivityFailedRow(t *testing.T) {
 	}
 }
 
+// A failed connection whose exit isn't known is not told as direct (#728):
+// its row has the group alone, its detail and the filter say the exit is
+// unknown.
+func TestActivityFailedExitUnknown(t *testing.T) {
+	u := actUI(t)
+	now := time.Now()
+	gone := Conn{ID: "f1", App: "curl", Host: "refused.example", Port: 80, Network: "tcp", Rule: "Match", Route: "ai", Chain: []string{"AI 服务"},
+		Start: now, End: now, Status: "failed", Error: "can not connect remote err code: 403", ExitUnknown: true}
+	direct := gone
+	direct.ID, direct.Host, direct.Route, direct.Chain, direct.ExitUnknown = "f2", "closed.example", "direct", []string{"直连"}, false
+	u.act.apply([]Conn{gone, direct}, nil)
+	u.act.status.Set(slices.Index(actStatuses, "failed"))
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+	if !tt.HasExactText("AI 服务") || hasTextPart(tt, "AI 服务 · ") {
+		t.Errorf("the row, want the group alone: %q", tt.Texts())
+	}
+	for q, want := range map[string]string{"node:直连": "f2", "node:未知出口": "f1"} {
+		u.act.q.Set(q)
+		if rows := u.actFiltered(); len(rows) != 1 || rows[0].ID != want {
+			t.Errorf("%s keeps %+v, want %s", q, rows, want)
+		}
+	}
+	u.act.q.Set("")
+	if got := u.actOptions("node"); len(got) != 2 {
+		t.Errorf("the filter's exits: %+v", got)
+	}
+	u.act.open.Set("f1")
+	tt.Frame()
+	tt.Advance(time.Second)
+	if !tt.HasText("未知出口") || !hasTextPart(tt, "没有记是哪个节点") || hasTextPart(tt, "本机网络") {
+		t.Errorf("the detail, want 未知出口: %q", tt.Texts())
+	}
+	shot(t, tt, "activity-open-failed-unknown")
+	u.act.open.Set("f2")
+	tt.Frame()
+	tt.Advance(time.Second)
+	if hasTextPart(tt, "未知出口") || !hasTextPart(tt, "本机网络") {
+		t.Errorf("a direct one's detail, want 本机网络: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
+
 // When the fastest connection drops in rank, the new leader takes
 // its place at the top without scrolling the table.
 func TestActivityRateSortKeepsPosition(t *testing.T) {

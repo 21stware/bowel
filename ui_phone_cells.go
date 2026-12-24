@@ -335,7 +335,10 @@ func (u *UI) phoneEventsExpanded(p *pal) {
 						phoneFactText(p, word)
 					})
 					node := ev.Node
-					if node == "" {
+					switch {
+					case ev.ExitUnknown:
+						node = exitUnknown()
+					case node == "":
 						node = i18n.T("直接连接", "Direct")
 					}
 					phoneFact(p, i18n.T("出口", "Exit"), func() { phoneFactText(p, node) })

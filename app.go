@@ -3182,10 +3182,28 @@ func (a *App) convConn(c monitor.Conn) Conn {
 		v.Chain = []string{routes.Title(a.route(v.Route))}
 		return v
 	}
-	if len(c.Chains) > 1 || (len(c.Chains) == 1 && c.Chains[0] != "DIRECT" && group != c.Chains[0]) {
-		v.Node = a.display(c.Chains[0])
-	}
+	v.Node, v.ExitUnknown = a.exitOf(c.Chains, v.Route, c.Status == "failed")
 	return v
+}
+
+// exitOf is where a connection of route left, by the core's chain of it,
+// the exit first: the node as shown, "" for direct. All the core says of a
+// failed dial is what the rule pointed at. Where that is a group, the node
+// it tried isn't told, nor whether there was one: unknown, unless the route
+// goes direct.
+func (a *App) exitOf(chains []string, route string, failed bool) (node string, unknown bool) {
+	if len(chains) == 0 || len(chains) == 1 && chains[0] == "DIRECT" {
+		return "", false
+	}
+	if failed && len(chains) == 1 {
+		a.mu.Lock()
+		p, ok := a.proxies[chains[0]]
+		a.mu.Unlock()
+		if !ok || len(p.All) > 0 {
+			return "", !a.route(route).Direct
+		}
+	}
+	return a.display(chains[0]), false
 }
 
 func (a *App) connections() []Conn {
@@ -3354,9 +3372,7 @@ func (a *App) buildTick() Tick {
 	}
 	for _, e := range all[:min(len(all), 30)] {
 		ev := Event{Time: e.Time, Text: e.App + " → " + e.Host, Route: routeOf(lastOf(e.Chains), "x"), Failed: e.Failed}
-		if len(e.Chains) > 1 {
-			ev.Node = a.display(e.Chains[0])
-		}
+		ev.Node, ev.ExitUnknown = a.exitOf(e.Chains, ev.Route, e.Failed)
 		t.Events = append(t.Events, ev)
 	}
 	return t
