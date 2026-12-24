@@ -48,7 +48,7 @@ func TestOrderedPolicyPlacesBowelPatternsBeforeBroadUserPatterns(t *testing.T) {
 			want:   []string{"rbb.abc.com", "+.abc.com", "geosite:cn"},
 		},
 		{
-			name:   "no broad user pattern puts the rest last",
+			name:   "with only whole names from the user, the rest still goes first",
 			policy: map[string][]string{"+.corp-bowel.cn": {"B"}, "rbb.abc.com": {"X"}},
 			user:   []string{"rbb.abc.com=X"},
 			want:   []string{"+.corp-bowel.cn", "rbb.abc.com"},

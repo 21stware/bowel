@@ -725,12 +725,13 @@ func orderPolicies(dns map[string]any, o Options) {
 	}
 }
 
-// orderedPolicy is policy as a YAML mapping: the patterns user lists, in
-// their order, with the rest (a developer network's, a VPN's, a locked group's)
-// sorted and placed before the user's first geosite or rule-set pattern, or at
-// the end if there is none. Those geosite and rule-set patterns match names
-// broadly, so the rest must be asked first for the names they own. Within the
-// rest, whole names come before broad ones for the same reason.
+// orderedPolicy is policy as a YAML mapping. The rest (a developer network's,
+// a VPN's, a locked group's) comes first, sorted, and is placed before the
+// user's first geosite or rule-set pattern, or at the end if there is none;
+// the patterns user lists keep their order around it. Those geosite and
+// rule-set patterns match names broadly, so the rest must be asked first for
+// the names they own. Within the rest, whole names come before broad ones for
+// the same reason.
 func orderedPolicy(policy map[string][]string, user []string) *yaml.Node {
 	var listed []string
 	for _, p := range user {
