@@ -1362,7 +1362,7 @@ func (a *App) mcpServer() *mcp.Server {
 				Name: "update_settings", Title: "Change settings", Destructive: true,
 				Description: "Changes saved settings, by their keys as get_settings gives them (as {\"logLevel\": \"debug\", \"ipv6\": false}). A list replaces the whole list. The change is checked, then the core reloads; when the core refuses it, nothing is kept. Not here: mode (set_mode), takeover (set_takeover), rules (add_rule, remove_rule) and the agent policy (only the user sets it).",
 				Input: obj(map[string]any{
-					"changes": map[string]any{"type": "object", "description": "Keys and their new values.", "minProperties": 1},
+					"changes": map[string]any{"type": "object", "description": "Keys and their new values."},
 				}, "changes"),
 				Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 					var p struct {
