@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bytes"
 	"fmt"
 	"slices"
 	"testing"
@@ -220,6 +221,39 @@ func TestLastWindowClosedReleasesAtlases(t *testing.T) {
 	last.detach()
 	if atlas.W != 256 || atlas.H != 256 {
 		t.Errorf("the atlas stays %dx%d after the last window", atlas.W, atlas.H)
+	}
+}
+
+// A window opened after the only other one, hidden, had the glyph atlases
+// released draws its text whole, as a tray icon's panel does while the
+// main window is hidden: the text system once still took glyphs drawn
+// before from where the atlas held them then (21stware/bowel#714).
+func TestTextAfterHiddenWindowReleasedAtlases(t *testing.T) {
+	window := func(text string) *heldHost {
+		o := newHeldHost(t, false, func(*heldHost) {
+			Box().Style(style.Width(200), style.Height(100), style.Background(style.RGB(255, 255, 255))).Draw(func(p *Painter, r Rect) {
+				p.Text(ShapeText(text, style.FontSize(20), 0), r.X+4, r.Y+10, style.RGB(0, 0, 0))
+			})
+		})
+		o.frame()
+		return o
+	}
+	const text = "Hello, world"
+	_, _, want := window(text).capture()
+	if n := bytes.Count(want, []byte{0, 0, 0, 255}); n < 50 {
+		t.Fatalf("the text drew %d black pixels", n)
+	}
+
+	// The main window drew the same glyphs, in another order, and hides.
+	main := window("world, Hello")
+	main.hide()
+	main.reclaimHidden()
+	if !main.reclaimed {
+		t.Fatal("the hidden window was not reclaimed")
+	}
+
+	if _, _, got := window(text).capture(); !bytes.Equal(got, want) {
+		t.Errorf("%d black pixels, not the %d the text has", bytes.Count(got, []byte{0, 0, 0, 255}), bytes.Count(want, []byte{0, 0, 0, 255}))
 	}
 }
 
