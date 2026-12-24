@@ -130,7 +130,7 @@ How domains resolve to IPs. While TUN is on, the top of this page says "TUN is o
 | Built-in DNS | Let mihomo resolve domains instead of the system, even without TUN | `dns.enable` | Off (always on with TUN) |
 | Enhanced mode | fake-ip or redir-host; see below | `dns.enhanced-mode` | fake-ip |
 | Fake-IP range | Where the fake addresses for domains come from. Shown with fake-ip only | `dns.fake-ip-range` | `198.18.0.1/16` |
-| Fake-IP filter | These domains get real IPs, as `+.lan` or `time.*.com`. Shown with fake-ip only | `dns.fake-ip-filter` | `*.lan`, `*.local`, `localhost.ptlogin2.qq.com`, `+.stun.*.*`, `+.msftconnecttest.com`, `+.msftncsi.com`, `time.*.com`, `+.ntp.org` |
+| Fake-IP filter | These domains get real IPs, as `+.lan` or `time.*.com`. Shown with fake-ip only | `dns.fake-ip-filter` | `*.lan`, `*.local`, `localhost.ptlogin2.qq.com`, `+.stun.*.*`, `+.msftconnecttest.com`, `+.msftncsi.com`, `time.*.com`, `+.ntp.org`, `+.argotunnel.com` |
 
 ### With the built-in DNS off
 
