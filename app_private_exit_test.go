@@ -81,6 +81,11 @@ rules:
 		}
 		for _, name := range []string{"OwnExit", "WebExit", "DIRECT"} {
 			check(name, false)
+			// Those that do reach the internet can be looked up: the core
+			// takes only the probe group's members.
+			if all := coreProxies(t, a)[core.ProbeGroup].All; !slices.Contains(all, name) {
+				t.Errorf("below %v: no lookup can leave by %s: %v", below, name, all)
+			}
 		}
 	}
 }

@@ -522,7 +522,14 @@ func BuildConfig(in Input) ([]byte, error) {
 	// The entries are there under a provider's routing too: they name none
 	// of its groups.
 	groups = append(groups, entries...)
-	groups = append(groups, withNodes(map[string]any{"name": ProbeGroup, "type": "select"}, "DIRECT"))
+	probe := []string{"DIRECT"}
+	if im := cmp.Or(in.Imported, in.Below); im != nil {
+		// No provider has the nodes the config lists itself.
+		for _, p := range im.Proxies {
+			probe = append(probe, nameOf(p))
+		}
+	}
+	groups = append(groups, withNodes(map[string]any{"name": ProbeGroup, "type": "select"}, probe...))
 	cfg["proxy-groups"] = groups
 	cfg["rules"] = rules
 	listeners := []any{map[string]any{
