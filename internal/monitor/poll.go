@@ -19,7 +19,9 @@ func unknownApp() string { return i18n.T("未知", "Unknown") }
 // apply folds one answer of GET /connections, taken at now, into the
 // monitor: per-connection rates from the deltas since the previous poll,
 // connections that went away become closed, new ones become events, and
-// the controller's totals feed today's and this month's traffic.
+// the controller's totals feed today's and this month's traffic. Of a
+// connection that is active already it reads the bytes and the chain alone,
+// which is all the poller has it read (known).
 func (m *Monitor) apply(s mihomo.Snapshot, now time.Time) {
 	procs := m.findProcesses(s)
 	m.mu.Lock()
@@ -52,28 +54,37 @@ func (m *Monitor) apply(s mihomo.Snapshot, now time.Time) {
 
 	var sumDown, sumUp int64
 	var ownDown, ownUp int64 // the app's own connections', which the totals hold too
-	own := map[string][2]int64{}
-	groups := map[string]int64{}
-	seen := make(map[string]bool, len(s.Connections))
-	for _, mc := range s.Connections {
-		if mc.ID == "" || seen[mc.ID] {
+	var own map[string][2]int64
+	m.polls++
+	clear(m.byGroup)
+	for i := range s.Connections {
+		mc := &s.Connections[i]
+		t, ok := m.active[mc.ID]
+		if mc.ID == "" || ok && t.poll == m.polls {
 			continue
 		}
-		seen[mc.ID] = true
+		if ok {
+			t.poll = m.polls
+		}
 		if m.SkipGroup != "" && len(mc.Chains) > 0 && mc.Chains[len(mc.Chains)-1] == m.SkipGroup {
+			if _, twice := own[mc.ID]; twice {
+				continue
+			}
 			was := m.own[mc.ID]
 			ownDown += max(mc.Download-was[0], 0)
 			ownUp += max(mc.Upload-was[1], 0)
+			if own == nil {
+				own = map[string][2]int64{}
+			}
 			own[mc.ID] = [2]int64{mc.Download, mc.Upload}
 			continue
 		}
 		if slices.Contains(mc.Chains, Reject) {
 			continue // the log has it; a poll only catches some
 		}
-		t, ok := m.active[mc.ID]
 		if !ok {
-			m.countNamed(mc, mine) // before bowel's own lookup fills in
-			t = &tracked{Conn: convert(mc)}
+			m.countNamed(*mc, mine) // before bowel's own lookup fills in
+			t = &tracked{Conn: convert(*mc), poll: m.polls}
 			if p := procs[mc.ID]; p != "" {
 				t.Process, t.App = p, appName("", p)
 			}
@@ -102,18 +113,18 @@ func (m *Monitor) apply(s mihomo.Snapshot, now time.Time) {
 		t.DownRate, t.UpRate = rate(dDown), rate(dUp)
 		sumDown += dDown
 		sumUp += dUp
-		groups[group(t.Chains)] += t.DownRate
-		m.groupBytes[group(t.Chains)] += dDown
-		m.ledger.addBytes(now, HostKey{Host: t.Host, App: t.App, Group: group(t.Chains)}, dDown)
+		g := group(t.Chains)
+		m.byGroup[g] += t.DownRate
+		m.groupBytes[g] += dDown
+		m.ledger.addBytes(now, HostKey{Host: t.Host, App: t.App, Group: g}, dDown)
 	}
 	for id, t := range m.active {
-		if !seen[id] {
+		if t.poll != m.polls {
 			m.closeLocked(t, now)
 			delete(m.active, id)
 		}
 	}
 	m.own = own
-	m.byGroup = groups
 
 	// Totals: the controller counts since the core started, so a total
 	// that went down means a new core and the whole new value is traffic.
@@ -179,14 +190,15 @@ func (m *Monitor) findProcesses(s mihomo.Snapshot) map[string]string {
 	var ask []want
 	unknown := unknownApp()
 	m.mu.Lock()
-	for _, mc := range s.Connections {
+	for i := range s.Connections {
+		mc := &s.Connections[i]
 		if _, ok := m.active[mc.ID]; ok || mc.ID == "" {
 			continue
 		}
 		if m.SkipGroup != "" && len(mc.Chains) > 0 && mc.Chains[len(mc.Chains)-1] == m.SkipGroup {
 			continue // apply does not keep them
 		}
-		if c := convert(mc); c.Process == "" && c.App == unknown {
+		if c := convert(*mc); c.Process == "" && c.App == unknown {
 			src, _ := netip.ParseAddrPort(net.JoinHostPort(mc.Metadata.SourceIP, mc.Metadata.SourcePort))
 			ask = append(ask, want{mc.ID, c.Network, src})
 		}
@@ -233,7 +245,7 @@ func (m *Monitor) stop(now time.Time) {
 		delete(m.active, id)
 	}
 	m.down, m.up = 0, 0
-	m.byGroup = map[string]int64{}
+	clear(m.byGroup)
 	m.lastPoll = time.Time{}
 }
 

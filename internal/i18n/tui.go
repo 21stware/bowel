@@ -3,14 +3,7 @@ package i18n
 // The strings of the terminal interface (`bowel tui`, internal/cli), kept
 // apart from the main tables so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaTUI {
-		jaTable[k] = v
-	}
-	for k, v := range hantTUI {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaTUI, hantTUI) }
 
 var jaTUI = map[string]string{
 	"附近的其他 Bowel 看到的这台机器的名字":     "同じネットワークの他の Bowel に見えるこのマシンの名前",

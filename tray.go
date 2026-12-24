@@ -120,6 +120,7 @@ func (a *App) togglePanel() {
 	u.panel.win.Store(fl)
 	if u.app != nil {
 		u.app.mon.Wake() // the panel shows rates: at once, and every second
+		go u.app.catchUp()
 	}
 	fl.OnClosed(func() { u.panel.win.CompareAndSwap(fl, nil) })
 }

@@ -3,14 +3,7 @@ package i18n
 // The strings of 轻量模式 (#655), kept apart from the main tables so that
 // work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaLightweight {
-		jaTable[k] = v
-	}
-	for k, v := range hantLightweight {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaLightweight, hantLightweight) }
 
 var jaLightweight = map[string]string{
 	"轻量模式": "軽量モード",

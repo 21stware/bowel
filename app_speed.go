@@ -188,7 +188,7 @@ func mainURLs(s settings.Settings) map[string]string {
 // stale is no result.
 func nodeTest(refused *speed.Refusals, name, url string, node mihomo.Proxy, stale time.Duration, now time.Time) NodeTest {
 	tests := node.ResultsOf(url)
-	t := NodeTest{History: make([]int, 0, len(tests))}
+	t := NodeTest{History: make([]int, 0, min(len(tests), 12))}
 	for _, h := range tests[max(0, len(tests)-12):] {
 		t.History = append(t.History, h.Delay)
 	}

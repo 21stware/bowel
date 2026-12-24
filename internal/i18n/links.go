@@ -3,14 +3,7 @@ package i18n
 // The strings of bowel:// links (provider.ParseAddLink and the desktop's
 // confirmation), kept apart so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaLinks {
-		jaTable[k] = v
-	}
-	for k, v := range hantLinks {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaLinks, hantLinks) }
 
 var jaLinks = map[string]string{
 	"这不是 Bowel 的链接":       "Bowel のリンクではありません",

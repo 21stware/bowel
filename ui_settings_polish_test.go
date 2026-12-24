@@ -142,7 +142,7 @@ func TestSkinCardsFillTheRow(t *testing.T) {
 		tt.Advance(time.Second)
 		tt.Frame()
 		var cards []ui.Rect
-		for _, k := range skins {
+		for _, k := range allSkins() {
 			b, ok := tt.AccessByRole(ui.RoleButton, k.name())
 			if !ok {
 				t.Fatalf("%v: no card for %s", w, k.name())
@@ -223,8 +223,8 @@ func TestSettingsUprightTablet(t *testing.T) {
 	tt := ui.NewTesterWith(u.view, 640, 960, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	tt.Frame() // the grid takes its columns from its width the frame before
-	a, ok1 := tt.AccessByRole(ui.RoleButton, skins[0].name())
-	b, ok2 := tt.AccessByRole(ui.RoleButton, skins[1].name())
+	a, ok1 := tt.AccessByRole(ui.RoleButton, allSkins()[0].name())
+	b, ok2 := tt.AccessByRole(ui.RoleButton, allSkins()[1].name())
 	if !ok1 || !ok2 || a.Bounds.Y != b.Bounds.Y {
 		t.Errorf("the first two skins are not side by side: %v %v", a.Bounds, b.Bounds)
 	}

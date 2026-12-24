@@ -4,14 +4,7 @@ package i18n
 // lenses, and its filter), kept apart from the main tables so that work
 // on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaActivity {
-		jaTable[k] = v
-	}
-	for k, v := range hantActivity {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaActivity, hantActivity) }
 
 var jaActivity = map[string]string{
 	"域名或 IP": "ドメインまたは IP",

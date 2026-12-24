@@ -1441,7 +1441,7 @@ func (a *App) mcpServer() *mcp.Server {
 	srv.Instructions += "\n\n" + gatewayInstructions
 	srv.Tools = append(srv.Tools, a.routeGroupTools()...) // app_mcp_groups.go
 	srv.Tools = append(srv.Tools, a.skinTools()...)       // app_mcp_skins.go
-	return srv
+	return a.answered(srv)
 }
 
 // ruleFor is the user's rule a target names: one with that value (and

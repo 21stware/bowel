@@ -232,7 +232,7 @@ func TestSetupKeepsTheWindow(t *testing.T) {
 // Every skin, every language and the smallest window.
 func TestSetupLooks(t *testing.T) {
 	defer i18n.Set("zh")
-	for _, k := range skins {
+	for _, k := range allSkins() {
 		for _, lang := range i18n.Languages {
 			i18n.Set(lang)
 			u := setupFixture(t)

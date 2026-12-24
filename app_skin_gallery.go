@@ -66,13 +66,12 @@ func skinStoreFor(a *App) *skingallery.Store {
 // build made with mygo build only trusts bowel.dev's, signed with the
 // release key.
 func newSkinStore(data, version string, dev bool) *skingallery.Store {
-	schema, _ := skingallery.CompileSchema(skinfiles.Schema)
 	s := &skingallery.Store{
 		Dir:        filepath.Join(data, "skins"),
 		Mine:       filepath.Join(data, mySkinsDir),
 		AppVersion: version,
 		Builtin:    settings.Skins,
-		Schema:     schema,
+		SchemaJSON: skinfiles.Schema,
 		Engine:     skinGalleryCheck,
 		Registry:   skinEngine,
 		// A built-in pack updates from the gallery only to a newer version.

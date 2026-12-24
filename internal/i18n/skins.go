@@ -5,14 +5,7 @@ package i18n
 // skins' names and notes from their packs (skins/<id>/skin.json); those
 // here are for the phone's app, which asks for them until it reads packs.
 
-func init() {
-	for k, v := range jaSkins {
-		jaTable[k] = v
-	}
-	for k, v := range hantSkins {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaSkins, hantSkins) }
 
 var jaSkins = map[string]string{
 	"最近 90 秒":       "直近 90 秒",

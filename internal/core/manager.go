@@ -1246,38 +1246,60 @@ func (m *Manager) newTail(fromEnd bool) *logTail {
 	return t
 }
 
+// The log is looked at every tailEvery while the core says things, and
+// every tailIdle once it has said nothing for tailQuiet.
+const (
+	tailEvery = 150 * time.Millisecond
+	tailIdle  = time.Second
+	tailQuiet = 10 * time.Second
+)
+
 // follow reads the lines as they come, until ctx ends.
 func (t *logTail) follow(ctx context.Context) {
-	tick := time.NewTicker(150 * time.Millisecond)
-	defer tick.Stop()
+	next := time.NewTimer(tailEvery)
+	defer next.Stop()
+	said := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-tick.C:
-			t.read()
+		case <-next.C:
+			if t.read() {
+				said = time.Now()
+			}
+			next.Reset(tailWait(time.Since(said)))
 		}
 	}
 }
 
-// read takes in the lines added since it last ran.
-func (t *logTail) read() {
+// tailWait is how long to wait before the next look, quiet after the last
+// line.
+func tailWait(quiet time.Duration) time.Duration {
+	if quiet < tailQuiet {
+		return tailEvery
+	}
+	return tailIdle
+}
+
+// read takes in the lines added since it last ran, and says whether there
+// were any.
+func (t *logTail) read() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	path := t.m.logPath()
 	st, err := os.Stat(path)
 	if err != nil {
-		return
+		return false
 	}
 	if st.Size() < t.off { // emptied
 		t.off, t.rest = 0, nil
 	}
 	if st.Size() == t.off {
-		return
+		return false
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return
+		return false
 	}
 	defer f.Close()
 	buf := make([]byte, min(st.Size()-t.off, 1<<20))
@@ -1297,6 +1319,7 @@ func (t *logTail) read() {
 	if t.off > maxLogFile && os.Truncate(path, 0) == nil {
 		t.off, t.rest = 0, nil
 	}
+	return true
 }
 
 // Logs returns the latest lines the core printed.

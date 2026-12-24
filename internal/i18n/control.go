@@ -1,7 +1,5 @@
 package i18n
 
-import "maps"
-
 // controlJa and controlHant are 总控's: the board, the node drawer, and
 // what 路由组 says about the modes.
 var controlJa = map[string]string{
@@ -314,7 +312,4 @@ var controlHant = map[string]string{
 	"在总控中查看 →": "在總控中檢視 →",
 }
 
-func init() {
-	maps.Copy(jaTable, controlJa)
-	maps.Copy(hantTable, controlHant)
-}
+func init() { add(controlJa, controlHant) }
