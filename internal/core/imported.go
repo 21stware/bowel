@@ -1,10 +1,12 @@
 package core
 
 import (
+	"crypto/md5"
 	"errors"
 	"fmt"
 	"maps"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -530,6 +532,23 @@ func (im *Imported) Downloads() int {
 		}
 	}
 	return n
+}
+
+// NodeFiles are the files the source's own node providers have their nodes
+// in: the local ones, and what the core whose home directory is dir
+// downloads, which it names by the MD5 of the link.
+func (im *Imported) NodeFiles(dir string) []string {
+	var out []string
+	for _, name := range im.ProviderNames() {
+		p := im.ProxyProviders[name]
+		switch strings.ToLower(fmt.Sprint(p["type"])) {
+		case "file":
+			out = append(out, fmt.Sprint(p["path"]))
+		case "http":
+			out = append(out, filepath.Join(dir, "proxies", fmt.Sprintf("%x", md5.Sum([]byte(fmt.Sprint(p["url"]))))))
+		}
+	}
+	return out
 }
 
 // Inline says whether a node provider's nodes are in the config itself.

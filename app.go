@@ -2399,6 +2399,9 @@ func (a *App) probe(node string) {
 }
 
 func (a *App) probeErr(ctx context.Context, node string) (locate.Result, error) {
+	if a.staysPrivate(node) {
+		return locate.Result{Source: locate.SourceUnknown}, nil
+	}
 	c, err := a.core.Client()
 	if err != nil {
 		return locate.Result{}, err
@@ -2440,6 +2443,29 @@ func (a *App) locateExits(force bool) {
 			}
 		}
 	}
+}
+
+// staysPrivate says that node has no exit to find: its config lets it reach
+// a private network only, and a request for its exit IP would only fail,
+// again every 10 minutes (#730).
+func (a *App) staysPrivate(node string) bool {
+	id := providerOf(node)
+	var paths []string
+	if id == "" { // a config's own groups name its nodes as it does
+		s := a.settings.Get()
+		im := a.sourceRouting(s)
+		if im == nil {
+			return false
+		}
+		id, paths = routingSource(s), im.NodeFiles(a.core.Dir)
+	}
+	var files [][]byte
+	for _, path := range append(paths, a.providers.Path(id)) {
+		if b, err := os.ReadFile(path); err == nil {
+			files = append(files, b)
+		}
+	}
+	return provider.PrivateNode(display(node), files...)
 }
 
 // currentNode is the node a route uses now, following the groups its
