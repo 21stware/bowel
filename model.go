@@ -623,6 +623,8 @@ type Event struct {
 	Route  string    `json:"route"`
 	Node   string    `json:"node"` // display name, "" for direct
 	Failed bool      `json:"failed"`
+	// ExitUnknown is as Conn's.
+	ExitUnknown bool `json:"exitUnknown,omitempty"`
 }
 
 // ---- Activity ----
@@ -639,7 +641,11 @@ type Conn struct {
 	Payload string `json:"payload"`
 	Route   string `json:"route"` // route id, "" when unknown
 	// Node is the display name of the node, "" for direct.
-	Node     string    `json:"node"`
+	Node string `json:"node"`
+	// ExitUnknown says that Node is "" for want of knowing: the dial failed
+	// in a group, and the core doesn't say which node it tried.
+	ExitUnknown bool `json:"exitUnknown,omitempty"`
+
 	Chain    []string  `json:"chain"` // display names, outermost first
 	Down     int64     `json:"down"`
 	Up       int64     `json:"up"`
