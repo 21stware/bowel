@@ -726,19 +726,31 @@ func orderPolicies(dns map[string]any, o Options) {
 }
 
 // orderedPolicy is policy as a YAML mapping: the patterns user lists, in
-// their order, then the rest (a developer network's) sorted.
+// their order, with the rest (a developer network's, a VPN's, a locked group's)
+// sorted and placed before the user's first geosite or rule-set pattern, or at
+// the end if there is none. Those geosite and rule-set patterns match names
+// broadly, so the rest must be asked first for the names they own.
 func orderedPolicy(policy map[string][]string, user []string) *yaml.Node {
-	var keys []string
+	var listed []string
 	for _, p := range user {
-		if k, _, ok := Pair(p); ok && !slices.Contains(keys, k) {
-			keys = append(keys, k)
+		if k, _, ok := Pair(p); ok && !slices.Contains(listed, k) {
+			listed = append(listed, k)
 		}
 	}
+	var rest []string
 	for _, k := range slices.Sorted(maps.Keys(policy)) {
-		if !slices.Contains(keys, k) {
-			keys = append(keys, k)
+		if !slices.Contains(listed, k) {
+			rest = append(rest, k)
 		}
 	}
+	at := len(listed)
+	for i, k := range listed {
+		if broadPolicyKey(k) {
+			at = i
+			break
+		}
+	}
+	keys := slices.Concat(listed[:at], rest, listed[at:])
 	n := &yaml.Node{Kind: yaml.MappingNode}
 	for _, k := range keys {
 		if _, ok := policy[k]; !ok {
@@ -749,6 +761,11 @@ func orderedPolicy(policy map[string][]string, user []string) *yaml.Node {
 		n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, v)
 	}
 	return n
+}
+
+// broadPolicyKey says whether a policy pattern is a geosite or rule-set one.
+func broadPolicyKey(k string) bool {
+	return strings.HasPrefix(strings.ToLower(k), "geosite:") || ruleSetKey(k)
 }
 
 // ipv6OnlyWait is how long, in milliseconds, the core waits for a name's IPv6
