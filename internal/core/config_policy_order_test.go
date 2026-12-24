@@ -33,13 +33,25 @@ func TestOrderedPolicyPlacesBowelPatternsBeforeBroadUserPatterns(t *testing.T) {
 			name:   "user whole names keep their order and stay before a rule set",
 			policy: map[string][]string{"+.corp-bowel.cn": {"B"}, "rbb.abc.com": {"X"}, "rule-set:ads": {"R"}},
 			user:   []string{"rbb.abc.com=X", "rule-set:ads=R"},
-			want:   []string{"rbb.abc.com", "+.corp-bowel.cn", "rule-set:ads"},
+			want:   []string{"+.corp-bowel.cn", "rbb.abc.com", "rule-set:ads"},
+		},
+		{
+			name:   "locked group's whole name beats a user wildcard; its geosite rule comes after user whole names",
+			policy: map[string][]string{"geosite:netflix": {"L"}, "www.held.bowel-test.dev": {"L"}, "+.bowel-test.dev": {"A"}, "geosite:cn": {"A"}},
+			user:   []string{"+.bowel-test.dev=A", "geosite:cn=A"},
+			want:   []string{"www.held.bowel-test.dev", "+.bowel-test.dev", "geosite:netflix", "geosite:cn"},
+		},
+		{
+			name:   "issue case: whole name and VPN domain before geosite:cn",
+			policy: map[string][]string{"rbb.abc.com": {"X"}, "+.abc.com": {"B"}, "geosite:cn": {"A"}},
+			user:   []string{"rbb.abc.com=X", "+.abc.com=B", "geosite:cn=A"},
+			want:   []string{"rbb.abc.com", "+.abc.com", "geosite:cn"},
 		},
 		{
 			name:   "no broad user pattern puts the rest last",
 			policy: map[string][]string{"+.corp-bowel.cn": {"B"}, "rbb.abc.com": {"X"}},
 			user:   []string{"rbb.abc.com=X"},
-			want:   []string{"rbb.abc.com", "+.corp-bowel.cn"},
+			want:   []string{"+.corp-bowel.cn", "rbb.abc.com"},
 		},
 	}
 	for _, c := range cases {

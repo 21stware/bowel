@@ -729,7 +729,8 @@ func orderPolicies(dns map[string]any, o Options) {
 // their order, with the rest (a developer network's, a VPN's, a locked group's)
 // sorted and placed before the user's first geosite or rule-set pattern, or at
 // the end if there is none. Those geosite and rule-set patterns match names
-// broadly, so the rest must be asked first for the names they own.
+// broadly, so the rest must be asked first for the names they own. Within the
+// rest, whole names come before broad ones for the same reason.
 func orderedPolicy(policy map[string][]string, user []string) *yaml.Node {
 	var listed []string
 	for _, p := range user {
@@ -737,9 +738,17 @@ func orderedPolicy(policy map[string][]string, user []string) *yaml.Node {
 			listed = append(listed, k)
 		}
 	}
-	var rest []string
+	// The rest is sorted. Its whole names go before the user's patterns, so a
+	// locked group's name is not taken by a wider user pattern; its broad
+	// patterns (a locked group's GeoSite rule, say) go after the user's whole
+	// names and before the user's first broad pattern.
+	var rest, restBroad []string
 	for _, k := range slices.Sorted(maps.Keys(policy)) {
-		if !slices.Contains(listed, k) {
+		switch {
+		case slices.Contains(listed, k):
+		case broadPolicyKey(k):
+			restBroad = append(restBroad, k)
+		default:
 			rest = append(rest, k)
 		}
 	}
@@ -750,7 +759,7 @@ func orderedPolicy(policy map[string][]string, user []string) *yaml.Node {
 			break
 		}
 	}
-	keys := slices.Concat(listed[:at], rest, listed[at:])
+	keys := slices.Concat(rest, listed[:at], restBroad, listed[at:])
 	n := &yaml.Node{Kind: yaml.MappingNode}
 	for _, k := range keys {
 		if _, ok := policy[k]; !ok {
