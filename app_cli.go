@@ -111,7 +111,9 @@ func (a *App) cliServer() *mcp.Server {
 			}
 		}
 	}
-	srv.Tools = append(srv.Tools, a.cliTools()...)
+	srv.Tools = append(srv.Tools, a.answered(&mcp.Server{Tools: a.cliTools()}).Tools...)
+	// Not through answered: a container checks its health all day, and that
+	// is not looking.
 	srv.Tools = append(srv.Tools, a.healthTool())        // app_container.go
 	srv.Tools = append(srv.Tools, a.confirmSubmitTool()) // app_mcp_skins.go
 	srv.OnInit = func(s *mcp.Session, params json.RawMessage) {

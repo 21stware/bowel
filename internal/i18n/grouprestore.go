@@ -4,14 +4,7 @@ package i18n
 // (routes.Plan.Removed): the desktop's menu, the phone's and the TV's
 // 恢复分组, and the plan's check.
 
-func init() {
-	for k, v := range jaGroupRestore {
-		jaTable[k] = v
-	}
-	for k, v := range hantGroupRestore {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaGroupRestore, hantGroupRestore) }
 
 var jaGroupRestore = map[string]string{
 	"删除记录有误: %q":        "削除の記録が正しくありません: %q",

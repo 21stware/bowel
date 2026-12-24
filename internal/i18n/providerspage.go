@@ -5,18 +5,7 @@ package i18n
 // the main tables so that work on other parts merges cleanly. A string a
 // main table has already keeps its translation there.
 
-func init() {
-	for k, v := range jaProvidersPage {
-		if _, ok := jaTable[k]; !ok {
-			jaTable[k] = v
-		}
-	}
-	for k, v := range hantProvidersPage {
-		if _, ok := hantTable[k]; !ok {
-			hantTable[k] = v
-		}
-	}
-}
+func init() { addMissing(jaProvidersPage, hantProvidersPage) }
 
 var jaProvidersPage = map[string]string{
 	"前移":               "左へ",

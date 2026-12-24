@@ -3,14 +3,7 @@ package i18n
 // The strings of the pack gallery (服务包库): its list in the import's
 // first step, a pack from it in the confirmation, and its updates.
 
-func init() {
-	for k, v := range jaPackGallery {
-		jaTable[k] = v
-	}
-	for k, v := range hantPackGallery {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaPackGallery, hantPackGallery) }
 
 var jaPackGallery = map[string]string{
 	"服务包库的格式比这个版本的 Bowel 新，请更新 Bowel": "パックライブラリの形式がこのバージョンの Bowel より新しいため読めません。Bowel をアップデートしてください",

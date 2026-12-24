@@ -5,14 +5,7 @@ package i18n
 // parts merges cleanly. 节点域名策略 is the DNS setting for the nodes' names,
 // 上游服务器 the one for the servers everything else is asked of.
 
-func init() {
-	for k, v := range jaNodeDNS {
-		jaTable[k] = v
-	}
-	for k, v := range hantNodeDNS {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaNodeDNS, hantNodeDNS) }
 
 var jaNodeDNS = map[string]string{
 	"域名未解析":   "名前を解決できません",

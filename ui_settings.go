@@ -1284,8 +1284,8 @@ func (u *UI) lookSection(p *pal, s settings.Settings) {
 			}))
 			in := skinByID(s.Skin).id
 			grid.Children(func() {
-				for i := range skins {
-					u.skinCard(p, &skins[i], in == skins[i].id)
+				for _, k := range allSkins() {
+					u.skinCard(p, k, in == k.id)
 				}
 			})
 		})

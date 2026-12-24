@@ -4,14 +4,7 @@ package i18n
 // the app (app_cli.go, app_daemon.go), kept apart from the main tables so
 // that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaCLI {
-		jaTable[k] = v
-	}
-	for k, v := range hantCLI {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaCLI, hantCLI) }
 
 var jaCLI = map[string]string{
 	"删除 Provider":               "プロバイダを削除",

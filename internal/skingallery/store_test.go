@@ -136,9 +136,8 @@ func (r *fakeRegistry) has(id string) bool {
 }
 
 func newStore(t *testing.T, g *gallery, reg Registry) *Store {
-	s, _ := CompileSchema(repoSchemaT(t))
 	return &Store{Dir: filepath.Join(t.TempDir(), "skins"), IndexURL: g.url(), PublicKey: g.pub,
-		AppVersion: "0.5.0", Builtin: []string{"paper"}, Schema: s, Registry: reg}
+		AppVersion: "0.5.0", Builtin: []string{"paper"}, SchemaJSON: repoSchemaT(t), Registry: reg}
 }
 
 func entry(t *testing.T, idx *Index, id string) Entry {

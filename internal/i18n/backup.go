@@ -4,14 +4,7 @@ package i18n
 // app_backup.go, ui_backup.go, internal/cli/config.go), kept apart from the
 // main tables so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaBackup {
-		jaTable[k] = v
-	}
-	for k, v := range hantBackup {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaBackup, hantBackup) }
 
 var jaBackup = map[string]string{
 	"配置文件读不了：%v":             "設定ファイルを読み込めません：%v",

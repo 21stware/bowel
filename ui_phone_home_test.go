@@ -530,8 +530,7 @@ func TestPhoneTabIndicatorColors(t *testing.T) {
 	for _, a := range accentPresets {
 		accents = append(accents, a.hex)
 	}
-	for i := range skins {
-		k := &skins[i]
+	for _, k := range allSkins() {
 		for _, dark := range []bool{false, true} {
 			sp := k.pal(dark)
 			if sp == nil || sp.dark != dark {

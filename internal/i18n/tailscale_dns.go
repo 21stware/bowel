@@ -2,14 +2,7 @@ package i18n
 
 // Translations for Tailscale MagicDNS / Split DNS status rows and warnings.
 
-func init() {
-	for k, v := range jaTailscaleDNS {
-		jaTable[k] = v
-	}
-	for k, v := range hantTailscaleDNS {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaTailscaleDNS, hantTailscaleDNS) }
 
 var jaTailscaleDNS = map[string]string{
 	"Tailscale 接管着系统 DNS（Use Tailscale DNS）": "Tailscale がシステム DNS を引き継いでいます（Use Tailscale DNS）",
