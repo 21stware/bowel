@@ -120,11 +120,14 @@ type App struct {
 	provNodes       map[string][]string // provider id → node names, in the provider's order
 	// testStops end the providers' tests that run now, by provider id.
 	testStops map[string]func()
-	// nodesSig is the names /proxies had when provNodes was read, at
-	// nodesAt: the providers' lists are read again when they change.
+	// nodesSig is the names /proxies had when provNodes was read, from
+	// nodesAt on: the providers' lists are read again when they change.
 	nodesSig uint64
 	nodesAt  time.Time
-	reads    coreReads
+	// reading is held while a refresh reads the core and keeps what it
+	// read: of two at once, one could keep its older list over the other's.
+	reading sync.Mutex
+	reads   coreReads
 	// groups is the core's answer proxies was made of, beside the nodes, and
 	// groupsSig its nodeSig; listed, what the lists of nodes were made of.
 	groups    map[string]mihomo.Proxy
@@ -890,6 +893,7 @@ func (a *App) look(readCore bool) {
 		}
 	}
 	if c, err := a.core.Client(); err == nil && readCore {
+		a.reading.Lock()
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		px, err := a.core.Groups(ctx)
 		// While the core loads a config its groups wait (Groups), and its
@@ -915,6 +919,11 @@ func (a *App) look(readCore bool) {
 			every *= 2
 		}
 		stale := loading || sig != listSig || time.Since(listAt) > every
+		if stale {
+			a.mu.Lock()
+			a.nodesAt = time.Now() // before it reads: a result that comes meanwhile asks for another
+			a.mu.Unlock()
+		}
 		if err == nil && stale {
 			var pp map[string]mihomo.ProxyProvider
 			if loading {
@@ -985,7 +994,9 @@ func (a *App) look(readCore bool) {
 			a.mu.Lock()
 			slices.Sort(waiting.subs)
 			a.impWaiting = waiting
+			a.nodesAt = time.Time{}
 			a.mu.Unlock()
+			a.reading.Unlock()
 		} else if err == nil {
 			if !same {
 				all = make(map[string]mihomo.Proxy, len(px)+len(known))
@@ -999,15 +1010,21 @@ func (a *App) look(readCore bool) {
 			slices.Sort(waiting.subs)
 			a.impWaiting = waiting
 			if stale {
-				a.nodesSig, a.nodesAt = sig, time.Now()
+				a.nodesSig = sig
 			}
 			a.mu.Unlock()
+			a.reading.Unlock()
 			a.followDownloads(all)
 			a.noticeSwitches()
 			a.runDueDownloads()
 			if stale {
 				a.keepMeasured()
 			}
+		} else {
+			a.mu.Lock()
+			a.nodesAt = time.Time{}
+			a.mu.Unlock()
+			a.reading.Unlock()
 		}
 	} else if onIOS && a.core.Status().State == core.Stopped {
 		a.listFileNodes()
@@ -2632,7 +2649,7 @@ func (a *App) afterProviderAdded(p provider.Provider) (ProviderView, error) {
 // provider being tested already is waited for, not tested again.
 func (a *App) healthCheck(id string) {
 	a.sweeps.Now(context.Background(), []string{id})
-	a.refresh()
+	a.readTests()
 	a.locateExits(false)
 }
 
