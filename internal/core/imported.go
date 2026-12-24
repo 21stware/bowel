@@ -517,6 +517,13 @@ func (im *Imported) GroupOf(name string) (map[string]any, bool) {
 func GroupName(g map[string]any) string { return nameOf(g) }
 func GroupKind(g map[string]any) string { return strings.ToLower(fmt.Sprint(g["type"])) }
 
+// GroupLists says whether group g itself lists name. The core also puts
+// words of its own into a group with nothing left: COMPATIBLE, or the
+// group's empty-fallback.
+func GroupLists(g map[string]any, name string) bool {
+	return slices.Contains(stringsOf(g["proxies"]), name)
+}
+
 // ProviderNames are the source's own node providers that are in use.
 func (im *Imported) ProviderNames() []string {
 	return slices.Sorted(maps.Keys(im.ProxyProviders))

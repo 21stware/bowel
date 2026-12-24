@@ -179,6 +179,31 @@ func (a *App) ruleCount(s settings.Settings) int {
 	return n
 }
 
+// endsOf is what group name of config im is switched to in place of a node
+// (RouteView.Ends), through the groups it points at. What the core put into
+// a group with nothing left is not: that group lacks a node.
+func endsOf(im *core.Imported, px map[string]mihomo.Proxy, name, mode string) string {
+	for range 16 {
+		g, ok := im.GroupOf(name)
+		if !ok {
+			return ""
+		}
+		if name = px[name].Now; name != "DIRECT" && !noNode(name) {
+			continue
+		}
+		switch {
+		case !core.GroupLists(g, name):
+			return ""
+		case name == "DIRECT", name == "COMPATIBLE":
+			return "DIRECT"
+		case strings.HasPrefix(name, "PASS") && mode != "global":
+			return "PASS"
+		}
+		return "REJECT" // PASS too in the global mode: there are no rules to go on to
+	}
+	return ""
+}
+
 // importedView is im as it stands in the core.
 func (a *App) importedView(s settings.Settings, im *core.Imported, px map[string]mihomo.Proxy, provNodes map[string][]string) *ImportedView {
 	if im == nil {

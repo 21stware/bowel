@@ -1165,7 +1165,8 @@ func (u *UI) phoneGroupsShown() []RouteView {
 func (u *UI) phoneGroupExit(p *pal, r RouteView, small bool) {
 	rid := r.ID
 	name, delay := i18n.T("直接连接", "Direct"), i18n.T("国内 · 局域网", "Domestic · LAN")
-	if r.Reject {
+	word := r.Reject || r.Ends != "" // it has nothing to say beside it
+	if word {
 		name, delay = noNodeWord(r), ""
 	}
 	n, hasNode := u.node(r.Node)
@@ -1180,7 +1181,7 @@ func (u *UI) phoneGroupExit(p *pal, r RouteView, small bool) {
 	if small {
 		if !hasNode {
 			name, delay = delay, ""
-			if r.Reject {
+			if word {
 				name = noNodeWord(r)
 			}
 		}

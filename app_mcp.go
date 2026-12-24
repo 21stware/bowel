@@ -611,6 +611,9 @@ type mcpRoute struct {
 	Direct  bool   `json:"direct"`
 	// Reject: what this route gets is refused, not sent anywhere.
 	Reject bool `json:"reject,omitempty"`
+	// Ends is what the config group it is was switched to in place of a
+	// node: "DIRECT", "REJECT" or "PASS", on to the config's later rules.
+	Ends string `json:"ends,omitempty"`
 	// Auto: the route picks its fastest node by itself.
 	Auto bool `json:"auto,omitempty"`
 	// Node is the node it uses now (a node's name), "" for direct.
@@ -659,7 +662,7 @@ type mcpSite struct {
 func (a *App) mcpRoutes(snap Snapshot) []mcpRoute {
 	out := make([]mcpRoute, 0, len(snap.Routes))
 	for _, r := range snap.Routes {
-		v := mcpRoute{ID: r.ID, Name: r.Name, Summary: r.Summary, Direct: r.Direct, Reject: r.Reject, Auto: r.Auto, Node: r.Node, UserRules: r.Mine, Locked: r.Locked, Refused: r.Refused, Unheld: r.Unheld}
+		v := mcpRoute{ID: r.ID, Name: r.Name, Summary: r.Summary, Direct: r.Direct, Reject: r.Reject, Ends: r.Ends, Auto: r.Auto, Node: r.Node, UserRules: r.Mine, Locked: r.Locked, Refused: r.Refused, Unheld: r.Unheld}
 		if r.Node != "" {
 			v.NodeLabel = a.display(r.Node)
 			v.Sites = mcpSites(snap, r)
