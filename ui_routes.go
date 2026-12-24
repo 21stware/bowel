@@ -1489,32 +1489,36 @@ func (u *UI) ruleEdit(p *pal, s routes.Service, l routes.Rule) {
 	}
 	escAway(stop)
 	ui.Column().Key(l.Text).Style(style.Gap(4), style.Padding(6, 0), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
-		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		// A phone has no room for all of it in one line: the field keeps
+		// enough for a domain and the rest goes under it.
+		ui.Row().Style(style.Wrap(true), style.Gap(8), style.Align(style.Center)).Children(func() {
 			bad := func() bool {
 				_, err := parsed()
 				return st.editErr.Get() != "" || typed() && err != nil
 			}
 			in := ui.TextInput(st.editVal).OnSubmit(save)
 			ctlField(in.Key("edit").Label(i18n.T("编辑规则", "Edit rule")).AutoFocus(), p, ctlM).
-				Style(style.Font(actMono), style.Grow(1), style.Basis(0), style.MinWidth(0), style.When(bad, style.BorderColor(p.signal))).
+				Style(style.Font(actMono), style.Grow(1), style.Basis(0), style.MinWidth(200), style.When(bad, style.BorderColor(p.signal))).
 				OnChange(func() { st.editErr.Set("") })
 			kindSelect(p, st.editKind, func() { st.editErr.Set("") })
-			ui.Text(i18n.T("走", "via")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
-			// In the sidebar's order; 其他流量 only for a rule already there.
-			chosen := func() string {
-				gl, gids := groupChoices(u.built(), old.Route)
-				return gl[max(0, slices.Index(gids, st.editRoute.Get()))]
-			}
-			sel := selectBtn(p, chosen, ctlM, false).Key("route")
-			sel.Label(i18n.T("路由组", "Route group")).Style(style.Width(130))
-			sel.Menu(func(m *ui.Menu) {
-				gl, gids := groupChoices(u.builtNow(), old.Route)
-				for i, id := range gids {
-					m.Item(gl[i]).Radio(id == st.editRoute.Peek()).OnClick(func() {
-						st.editRoute.Set(id)
-						st.editErr.Set("")
-					})
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text(i18n.T("走", "via")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+				// In the sidebar's order; 其他流量 only for a rule already there.
+				chosen := func() string {
+					gl, gids := groupChoices(u.built(), old.Route)
+					return gl[max(0, slices.Index(gids, st.editRoute.Get()))]
 				}
+				sel := selectBtn(p, chosen, ctlM, false).Key("route")
+				sel.Label(i18n.T("路由组", "Route group")).Style(style.Width(130))
+				sel.Menu(func(m *ui.Menu) {
+					gl, gids := groupChoices(u.builtNow(), old.Route)
+					for i, id := range gids {
+						m.Item(gl[i]).Radio(id == st.editRoute.Peek()).OnClick(func() {
+							st.editRoute.Set(id)
+							st.editErr.Set("")
+						})
+					}
+				})
 			})
 			b := btn(p, i18n.T("保存", "Save")).Key("save")
 			b.Style(ui.LiveOpacity(func() float32 {
