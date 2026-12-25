@@ -48,7 +48,7 @@ Ports are between 1 and 65535 (the HTTP and SOCKS ports may be 0), and no two ma
 
 | Setting | What it does | mihomo | Default |
 | --- | --- | --- | --- |
-| Gateway mode | Phones, TVs and consoles use this Mac as their gateway and follow Bowel's rules. Turns TUN on too. macOS and Linux only; see [gateway mode](../gateway.md) | — | Off |
+| Gateway mode | Phones, TVs and consoles use this Mac as their gateway and follow Bowel's rules. Turns TUN on too. On macOS, Linux and Windows (manual only on Windows); see [gateway mode](../gateway.md) | — | Off |
 | Allow LAN connections | Devices on the same network can use Bowel as their proxy. Once on, the row gives the address they connect to | `allow-lan` | Off |
 | Allowed addresses | Only devices in these networks may connect, as `192.168.0.0/16`; this computer always may. Written to the config only while LAN connections are allowed | `lan-allowed-ips` | `0.0.0.0/0`, `::/0` (any address) |
 | Authentication | One `user:password` per entry; LAN devices sign in first, this Mac never does | `authentication`, with this machine's addresses in `skip-auth-prefixes` | Empty |

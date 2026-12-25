@@ -6,7 +6,7 @@ This page lists what Bowel can't do yet, what each platform lacks, and how far e
 
 | Feature | Where it is missing |
 | --- | --- |
-| Gateway mode | Windows, Android. On Windows forwarding has to be switched per adapter and the firewall needs rules, and each needs trying on Windows before it is written, so the interface doesn't offer it |
+| Gateway mode | Android. On Windows it is manual only: Bowel doesn't hand out the LAN's addresses there, so each device is pointed at the computer by hand, and what a device sends to an address it didn't get from the gateway's DNS goes to the router, past Bowel; see [gateway mode](../gateway.md#windows) |
 | Developer tools (terminal, Git, Docker) | Windows, Android. On Windows, Download sources (npm, pip, Go, Cargo) work and the rest isn't shown. On Linux, Docker means Colima only; the system's own dockerd isn't supported yet |
 | Download test | The command line has no download test you start yourself; see [Download test](routes.md#download-test) |
 | MCP server, command line and `bowel daemon` | Android |
