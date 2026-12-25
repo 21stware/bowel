@@ -7,11 +7,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/oboo/moho/internal/core"
+	"github.com/oboo/moho/internal/ping"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 	"github.com/oboo/moho/internal/speed"
@@ -474,5 +477,78 @@ rules:
 	}
 	if got, _ := h.since(before); got["/t/default"] != 2 {
 		t.Errorf("requests: %v, want 2 on /t/default", got)
+	}
+}
+
+// Two nodes: the system's resolver knows the name of one, and the DNS
+// server the settings give the nodes' names knows the other's. The core
+// connects to the address that server gives, so the ping goes there and not
+// where the system's says: by the list for all the nodes' names, and by a
+// pattern. With no such server set the system's is asked, as before.
+func TestCorePingAsksTheNodesOwnServers(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if _, err := ping.ICMP(ctx, "127.0.0.1", "", time.Second); err != nil {
+		t.Skip("ping can't send here:", err)
+	}
+	system, _ := nameServer(t, map[string]string{"system.bowel.test. A": "127.0.0.1"})
+	own, _ := nameServer(t, map[string]string{"own.bowel.test. A": "127.0.0.1"})
+	systemDNS(t, system)
+	a, _ := routingApp(t, func(s *settings.Settings) { s.DevOff = true })
+	closed, err := core.FreePort()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = io.WriteString(w, "proxies:\n")
+		for _, name := range []string{"system", "own"} {
+			_, _ = io.WriteString(w, "  - {name: "+name+", type: http, server: "+name+".bowel.test, port: "+strconv.Itoa(closed)+"}\n")
+		}
+	}))
+	t.Cleanup(sub.Close)
+	pv, err := a.addProvider(ctx, sub.URL+"/names")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.refresh()
+	nodes := map[string]string{} // as the provider names it → as the list does
+	for _, n := range a.snapshot().Nodes {
+		if n.Provider == pv.ID {
+			nodes[display(n.Name)] = n.Name
+		}
+	}
+	if nodes["system"] == "" || nodes["own"] == "" {
+		t.Fatalf("the provider's nodes are not listed: %v", nodes)
+	}
+	answers := func(node string) bool {
+		t.Helper()
+		if !a.pingNode(nodes[node]) {
+			t.Fatalf("%s was not pinged", node)
+		}
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		return a.pings[nodes[node]].ms > 0
+	}
+	if !answers("system") || answers("own") {
+		t.Fatal("with no servers for the nodes' names, the ping did not go where the system's resolver says")
+	}
+	for _, c := range []struct {
+		name            string
+		servers, policy []string
+	}{
+		{"servers", []string{own}, nil},
+		{"policy", nil, []string{"+.bowel.test=" + own}},
+	} {
+		if err := a.updateSettings(func(s *settings.Settings) {
+			s.ProxyNameservers, s.ProxyNameserverPolicy = c.servers, c.policy
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if !answers("own") {
+			t.Errorf("%s: no answer to the ping of the node only the nodes' own server knows", c.name)
+		}
+		if answers("system") {
+			t.Errorf("%s: the ping went where the system's resolver says, for a node the nodes' own server does not know", c.name)
+		}
 	}
 }
