@@ -8,9 +8,11 @@ import (
 	"slices"
 	"time"
 
+	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/gateway"
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/mihomo"
+	"github.com/oboo/moho/internal/nodedns"
 	"github.com/oboo/moho/internal/ping"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
@@ -47,6 +49,7 @@ type pingEnv struct {
 	at      time.Time
 	iface   string
 	tunOn   bool
+	fenced  bool                         // Windows, TUN with strict-route: its firewall drops what is not the core's to port 53
 	servers map[string]map[string]string // provider id → node → server
 }
 
@@ -228,6 +231,7 @@ func (a *App) pingNode(n string) bool {
 		env.tunOn = a.takeoverOn(st) && st.Tun && tun.Installed(a.tunBin) && a.tunFault.Load() == nil
 		if env.tunOn {
 			env.iface = gateway.PrimaryInterface()
+			env.fenced = osDNS.firewall && tunOptions(st, true).StrictRoute
 		}
 		a.pingEnv = env
 	}
@@ -247,7 +251,7 @@ func (a *App) pingNode(n string) bool {
 	}
 	res := pingResult{}
 	if ok {
-		res.ms = measurePing(c, host, env.iface, env.tunOn)
+		res.ms = measurePing(c, a.settings.Get().Options, host, env)
 	}
 	res.at = time.Now()
 	a.mu.Lock()
@@ -262,22 +266,33 @@ func (a *App) pingNode(n string) bool {
 	return true
 }
 
-func measurePing(c *mihomo.Client, host, iface string, tunOn bool) int {
+func measurePing(c *mihomo.Client, o core.Options, host string, env pingEnv) int {
 	ctx, cancel := context.WithTimeout(context.Background(), pingTimeout)
 	defer cancel()
-	ip, err := resolveServer(ctx, c, host, tunOn)
+	ip, err := resolveServer(ctx, c, o, host, env)
 	if err != nil {
 		return 0
 	}
-	ms, _ := ping.ICMP(ctx, ip, iface, pingTimeout)
+	ms, _ := ping.ICMP(ctx, ip, env.iface, pingTimeout)
 	return ms
 }
 
-func resolveServer(ctx context.Context, c *mihomo.Client, host string, tunOn bool) (string, error) {
+// resolveServer is the address the core connects to for a node whose server
+// is host. Where the settings give the nodes' names DNS servers of their own
+// the core asks those, and may get an address no other server has: they are
+// asked from here too, as the core has no way to be asked what they said.
+// Not behind the firewall of a TUN on Windows: it lets only the core reach
+// port 53, where the questions go, or those that find a server by its name.
+func resolveServer(ctx context.Context, c *mihomo.Client, o core.Options, host string, env pingEnv) (string, error) {
 	if net.ParseIP(host) != nil {
 		return host, nil
 	}
-	if tunOn {
+	if !env.fenced {
+		if ip, asked, err := nodedns.Lookup(ctx, o, host, env.iface); asked {
+			return ip, err
+		}
+	}
+	if env.tunOn {
 		return c.LookupIP(ctx, host)
 	}
 	ips, err := net.DefaultResolver.LookupIP(ctx, "ip4", host)

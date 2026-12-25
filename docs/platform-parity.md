@@ -28,8 +28,9 @@ How far each implementation has been tried is its own column, because "it compil
 | Developer networks: routes, tunnels | `netstat -rn`, interface names | `ip route show table all`, sysfs for what an interface is | `GetIpForwardTable2`, adapter types |
 | Developer networks: split DNS | `scutil --dns` | `resolvectl` (systemd-resolved) | name resolution policy table, tunnel adapters' suffixes |
 | Developer networks: Tailscale | CLI, or interface and resolver | same | same |
-| Bind past TUN (IPv6 probe) | `IPV6_BOUND_IF` | `SO_BINDTODEVICE` | `IPV6_UNICAST_IF` / `IP_UNICAST_IF` |
+| Bind past TUN (IPv6 probe, a ping's DNS questions) | `IPV6_BOUND_IF` / `IP_BOUND_IF` | `SO_BINDTODEVICE` | `IPV6_UNICAST_IF` / `IP_UNICAST_IF` |
 | Ping a node's server | `/sbin/ping -b iface` | `ping -I iface` | `PING.EXE -S address` |
+| Ping: the nodes' own DNS servers (Settings › DNS), under TUN | asked from Bowel, bound to the primary interface | same | not asked while strict-route is on, as it is by default with TUN: its firewall rules let only the core reach port 53, where the questions go, or those that find a DoH or DoT server by its name. The address is the core's main resolver's, as before |
 | Primary interface | `scutil` | `/proc/net/route` | route table |
 | Gateway mode | sudoers rule for two `sysctl` commands, `caffeinate` | sudoers rule for two `sysctl` commands, `systemd-inhibit` | **later** |
 | Gateway: network facts (Wi-Fi, DHCP, firewall) | `networksetup`, `ipconfig`, socketfilterfw | sysfs, `ip addr`, ufw / firewalld | adapters (Wi-Fi, DHCP); no firewall check |
@@ -149,7 +150,7 @@ Windows, all of it on our side. TUN's start through a UAC prompt at each start i
 3. An unelevated Bowel finding the copy closed (the rights check), so that the second start's prompt names `bowel-tun.exe`, not `cmd.exe`; and the first start after an update from a version with tasks deleting both.
 4. The core finding Wintun from an elevated, hidden process in the user's session, and Defender's verdict on all of it: the probe that copied itself and ran once elevated was not flagged, Bowel itself has not been watched doing it.
 5. The log through the controller, as before.
-6. Routes, adapters and the policy table read through the IP helper API and the registry; `IPV6_UNICAST_IF`; `PING.EXE -S`.
+6. Routes, adapters and the policy table read through the IP helper API and the registry; `IPV6_UNICAST_IF`; `PING.EXE -S`; `IP_UNICAST_IF` for a ping's questions to the nodes' own DNS servers, with TUN on and strict-route off.
 7. Screen capture through PowerShell, at display scales other than 100%.
 8. A user who is not an administrator: the prompt then asks for an administrator's password, and the launcher and the core run as that administrator, who enables the debug privilege to open Bowel's process. Not tried.
 9. The system proxy's write since issue 115: `InternetSetOption` with three options (flags, `ProxyServer`, `ProxyOverride`) and the script's address left alone, where it used to write all four; the same call with flags and `ProxyServer` only; and `Restore` writing the script's address only where it differs. What Windows refuses in `ProxyOverride` is known from one report (an IPv6 address, issue 36: a list of 1210 characters without one was taken) and from nothing Microsoft documents; the 2000-character bound comes from a limit of 2064 reported elsewhere, not measured. What issue 115's machine refused is not known yet.

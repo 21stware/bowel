@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -13,7 +14,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/miekg/dns"
+
 	"github.com/oboo/moho/internal/core"
+	"github.com/oboo/moho/internal/nodedns"
 	"github.com/oboo/moho/internal/ping"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
@@ -550,5 +554,75 @@ func TestCorePingAsksTheNodesOwnServers(t *testing.T) {
 		if answers("system") {
 			t.Errorf("%s: the ping went where the system's resolver says, for a node the nodes' own server does not know", c.name)
 		}
+	}
+}
+
+// Where the nodes' policy has more than one pattern for a name, the core
+// and a ping's lookup ask the same server for it: the closer pattern's,
+// and of two as close (+.x is both x and .x) the one the config lists
+// later, which is sorted.
+func TestCorePingAsksTheServerTheCoreAsks(t *testing.T) {
+	var mu sync.Mutex
+	asked := map[string][]string{} // server → the names it was asked for
+	server := func(label string) string {
+		conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv := &dns.Server{PacketConn: conn, Handler: dns.HandlerFunc(func(w dns.ResponseWriter, q *dns.Msg) {
+			name := strings.ToLower(q.Question[0].Name)
+			mu.Lock()
+			if !slices.Contains(asked[label], name) {
+				asked[label] = append(asked[label], name)
+			}
+			mu.Unlock()
+			m := new(dns.Msg).SetReply(q)
+			if q.Question[0].Qtype == dns.TypeA {
+				m.Answer = []dns.RR{&dns.A{Hdr: dns.RR_Header{Name: q.Question[0].Name, Rrtype: dns.TypeA, Class: dns.ClassINET, Ttl: 60}, A: net.IPv4(127, 0, 0, 1)}}
+			}
+			_ = w.WriteMsg(m)
+		})}
+		go func() { _ = srv.ActivateAndServe() }()
+		t.Cleanup(func() { _ = srv.Shutdown() })
+		return conn.LocalAddr().String()
+	}
+	x, y := server("x"), server("y")
+	policy := []string{
+		".t1.test=" + x, "+.t1.test=" + y,
+		"t2.test=" + x, "+.t2.test=" + y,
+		"+.t3.test=" + x, ".t3.test=" + y,
+		"+.t4.test=" + x, "t4.test=" + y,
+		"*.t5.test=" + y, "+.t5.test=" + x,
+	}
+	want := map[string][]string{
+		"x": {"a.t1.test.", "a.t4.test.", "b.a.t5.test.", "t2.test."},
+		"y": {"a.t3.test.", "a.t5.test.", "t4.test."},
+	}
+	hosts := []string{"a.t1.test", "t2.test", "a.t3.test", "t4.test", "a.t4.test", "a.t5.test", "b.a.t5.test"}
+	taken := func() map[string][]string {
+		mu.Lock()
+		defer mu.Unlock()
+		got := asked
+		asked = map[string][]string{}
+		for _, names := range got {
+			slices.Sort(names)
+		}
+		return got
+	}
+	var o core.Options
+	nodeErrors(t, func(s *settings.Settings) { s.ProxyNameserverPolicy = policy; o = s.Options }, hosts...)
+	if got := taken(); !maps.EqualFunc(got, want, slices.Equal[[]string]) {
+		t.Fatalf("the core asked %v, want %v", got, want)
+	}
+	for _, h := range hosts {
+		ctx, cancel := context.WithTimeout(context.Background(), pingTimeout)
+		ip, ours, err := nodedns.Lookup(ctx, o, h, "")
+		cancel()
+		if !ours || err != nil || ip != "127.0.0.1" {
+			t.Errorf("%s: %q, asked %v, %v; want 127.0.0.1", h, ip, ours, err)
+		}
+	}
+	if got := taken(); !maps.EqualFunc(got, want, slices.Equal[[]string]) {
+		t.Errorf("a ping's lookup asked %v, the core %v", got, want)
 	}
 }
