@@ -209,7 +209,7 @@ func (u *UI) heroStateLine(p *pal) ui.Element {
 			case l.hijacked:
 				say(i18n.T("系统代理被改了", "The system proxy was changed"), p.signal)
 			case !l.on:
-				say(i18n.T("所有应用直接上网", "Apps go online directly"), p.mute)
+				say(i18n.T("没设代理的应用直接上网", "Apps without a proxy go online directly"), p.mute)
 			case l.mode == "direct":
 				say(i18n.T("正在接管 · 直连模式", "Taking over · Direct mode"), p.ink2)
 			default:

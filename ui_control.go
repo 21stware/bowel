@@ -893,7 +893,7 @@ func (u *UI) flowDeck(p *pal, now *ui.Memo[heroNow]) {
 			case n.bad:
 				say(i18n.T("网页流量没有经过 Bowel", "Web traffic isn't going through Bowel"), p.ink2)
 			case !n.on:
-				say(i18n.T("流量不经过 Bowel · 现在也可以先选好", "Traffic doesn't go through Bowel · you can choose ahead of time"), p.ink2)
+				say(i18n.T("没设代理的应用直接连接 · 现在也可以先选好", "Apps without a proxy go direct · you can choose ahead of time"), p.ink2)
 			case n.ok:
 				ui.Text(n.place).Style(s.FontSize(textBody), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
 				locTag(p, n.src)
@@ -1718,7 +1718,7 @@ func (u *UI) takeSay() (string, bool) {
 	case !t.Tun.Wanted && t.Tun.Status == "install" && t.Tun.Detail != "": // the last try stopped half way
 		return t.Tun.Detail, true
 	case !t.On:
-		return i18n.T("未接管，所有应用直接连接", "Not taken over: every app connects directly"), false
+		return i18n.T("未接管，没设代理的应用直接连接", "Not taken over: apps without a proxy go direct"), false
 	case t.Tun.Wanted, onMobile, tabletTest:
 		return i18n.T("接管所有应用", "Taking over every app"), false
 	}
@@ -2404,7 +2404,7 @@ func (u *UI) noteWords(n Note) (what, where string) {
 	case noteTakeover:
 		switch {
 		case !n.On:
-			return i18n.T("停止接管", "Takeover off"), i18n.T("所有应用直接连接", "every app connects directly")
+			return i18n.T("停止接管", "Takeover off"), i18n.T("没设代理的应用直接连接", "apps without a proxy go direct")
 		case n.From != "":
 			return i18n.T("更改接管方式", "Takeover changed"), waysWord(n.Name)
 		}
@@ -2583,7 +2583,7 @@ func (u *UI) mapSay(full bool) string {
 	}
 	switch {
 	case !sn.Takeover.On:
-		return i18n.T("未接管，所有应用直接连接", "Not taken over: every app connects directly")
+		return i18n.T("未接管，没设代理的应用直接连接", "Not taken over: apps without a proxy go direct")
 	case n == 0 && sn.Mode != "direct" && len(sn.Nodes) == 0:
 		return i18n.T("还没有节点，流量正在直连", "No nodes yet; traffic is going direct")
 	case n == 0:

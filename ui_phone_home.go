@@ -986,7 +986,7 @@ func (u *UI) phoneMasterRow(p *pal) {
 					if on.Get() {
 						return i18n.T("流量经过 Bowel 分流", "Traffic goes through Bowel")
 					}
-					return i18n.T("所有应用直接上网", "Apps go online directly")
+					return i18n.T("没设代理的应用直接上网", "Apps without a proxy go online directly")
 				}).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute)), b, p)
 			})
 		})
