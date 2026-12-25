@@ -8,6 +8,7 @@ package main
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/egoist/mygo/style"
@@ -116,6 +117,8 @@ func flow(p *pal, down bool, stops []flowStop) {
 	})
 }
 
+var twoLists = regexp.MustCompile(`(?i)^\(\(GeoSite,([^(),]+)\) && \(GeoSite,([^(),]+)\)\)$`)
+
 // ruleWords is a rule of the core's, kind and what it matches, as why it
 // took a connection.
 func ruleWords(kind, payload string) string {
@@ -123,6 +126,11 @@ func ruleWords(kind, payload string) string {
 	switch strings.ReplaceAll(strings.ToUpper(kind), "-", "") {
 	case "MATCH":
 		return i18n.T("其他规则都没有命中", "No other rule matched")
+	case "AND":
+		// A line of two GeoSite lists at once, as the core writes its parts.
+		if m := twoLists.FindStringSubmatch(payload); m != nil {
+			return fmt.Sprintf(i18n.T("域名同时在 %s 和 %s 分类里", "Domain is in both categories %s and %s"), m[1], m[2])
+		}
 	case "DOMAIN":
 		say = i18n.T("域名是 %s", "Domain is %s")
 	case "DOMAINSUFFIX":

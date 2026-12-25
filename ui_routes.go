@@ -909,27 +909,33 @@ func (u *UI) testerPath(p *pal) {
 			return
 		}
 		var sv routes.Service
-		found := false
+		found, excepted := false, false
 		if !seen {
 			if set != "" {
 				sv, found = routes.FindMatched(all, "RuleSet", routes.RuleSetProvider(set))
-			} else {
-				sv, found = routes.FindRule(all, rule)
+			} else if sv, found = routes.FindRule(all, rule); !found {
+				sv, excepted = routes.FindExcept(all, rule)
 			}
 		}
 		tip := v.Name
 		if found {
 			tip += " / " + routes.ServiceTitle(sv)
 		}
+		if excepted {
+			tip += " / " + fmt.Sprintf(i18n.T("「%s」的例外", "an exception of %s"), routes.ServiceTitle(sv))
+		}
 		tip += " / " + rule
-		svc := ""
-		if found {
+		home, svc := id, ""
+		switch {
+		case found:
 			svc = sv.ID
+		case excepted: // the exception is shown with its service, in the service's group
+			home, svc = sv.Group, sv.ID
 		}
 		node := u.exitWord(v)
 		ui.ButtonBase().Key("see").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Padding(3, 8), style.Radius(p.r(radiusInner)), style.Background(p.paper), style.Shrink(1), style.MinWidth(0)).
 			Label(fmt.Sprintf(i18n.T("查看 %s：%s", "View %s: %s"), v.Name, node)).Tooltip(tip).
-			OnClick(func() { u.openRoutes(id, svc) }).Children(func() {
+			OnClick(func() { u.openRoutes(home, svc) }).Children(func() {
 			swatch(p.routeColor(id), 8).Style(style.NoShrink(true))
 			ui.Text(node).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			ui.Icon(nextIcon).Style(style.Width(11), style.Height(11), style.NoShrink(true), style.TextColor(p.faint))
