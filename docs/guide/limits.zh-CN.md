@@ -6,7 +6,7 @@
 
 | 功能 | 哪里没有 |
 | --- | --- |
-| 网关模式 | Windows、Android。Windows 上要按网卡分别打开转发、给防火墙加规则，都需要在 Windows 上试过再做，所以界面上不提供 |
+| 网关模式 | Android。Windows 上只有手动：Bowel 在那里还不能给局域网分配地址，每台设备要自己把网关和 DNS 指向这台电脑；设备发往不是从网关查来的地址的连接会直接交给路由器，不经过 Bowel。见[网关模式](../gateway.md#windows)（英文） |
 | 开发工具（终端、Git、Docker） | Windows、Android。Windows 上「下载源」（npm、pip、Go、Cargo）可以用，其余不显示。Linux 上 Docker 只支持 Colima，系统自己的 dockerd 还不支持 |
 | 测下载 | 命令行没有自己点的「测下载」；见[测下载](routes.zh-CN.md#测下载) |
 | MCP 服务器、命令行和 `bowel daemon` | Android |
