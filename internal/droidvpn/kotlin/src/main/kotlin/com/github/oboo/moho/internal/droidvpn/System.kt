@@ -43,10 +43,32 @@ open class VpnTile : TileService() {
     }
 
     override fun onClick() {
-        if (isLocked) unlockAndRun(::toggle) else toggle()
+        if (isLocked) unlockAndRun(::openQuickAction) else openQuickAction()
     }
 
-    private fun toggle() {
+    @Suppress("StartActivityAndCollapseDeprecated")
+    private fun openQuickAction() {
+        val intent = Intent(this, TileAction::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
+    }
+
+    // On any thread, as the VPN goes up or down.
+    private fun refresh() {
+        val tile = qsTile ?: return
+        tile.state = if (TunService.running != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+        tile.updateTile()
+    }
+}
+
+/** Handles the tile tap after Android has collapsed the Quick Settings shade. */
+class TileAction : Activity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
         when {
             TunService.running != null || TunService.instance != null -> {
                 startService(Intent(this, TunService::class.java).setAction(TunService.ACTION_STOP))
@@ -58,23 +80,12 @@ open class VpnTile : TileService() {
                 if (!startHeadless(this)) openApp()
             }
         }
+        finish()
     }
 
     private fun openApp() {
         val app = packageManager.getLaunchIntentForPackage(packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startActivityAndCollapse(PendingIntent.getActivity(this, 0, app, PendingIntent.FLAG_IMMUTABLE))
-        } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(app)
-        }
-    }
-
-    // On any thread, as the VPN goes up or down.
-    private fun refresh() {
-        val tile = qsTile ?: return
-        tile.state = if (TunService.running != null) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.updateTile()
+        startActivity(app)
     }
 }
 
