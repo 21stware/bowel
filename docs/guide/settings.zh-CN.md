@@ -130,7 +130,7 @@ mihomo 自己的行为。
 | 内置 DNS | 不开 TUN 时也由 mihomo 解析域名，而不是系统 | `dns.enable` | 关（TUN 开着时总是开） |
 | 增强模式 | fake-ip 或 redir-host，见下文 | `dns.enhanced-mode` | fake-ip |
 | Fake-IP 网段 | 分给域名的假地址从这里取。只在 fake-ip 时显示 | `dns.fake-ip-range` | `198.18.0.1/16` |
-| Fake-IP 过滤 | 这些域名拿真实 IP，如 `+.lan`、`time.*.com`。只在 fake-ip 时显示 | `dns.fake-ip-filter` | `*.lan`、`*.local`、`localhost.ptlogin2.qq.com`、`+.stun.*.*`、`+.msftconnecttest.com`、`+.msftncsi.com`、`time.*.com`、`+.ntp.org` |
+| Fake-IP 过滤 | 这些域名拿真实 IP，如 `+.lan`、`time.*.com`。只在 fake-ip 时显示 | `dns.fake-ip-filter` | `*.lan`、`*.local`、`localhost.ptlogin2.qq.com`、`+.stun.*.*`、`+.msftconnecttest.com`、`+.msftncsi.com`、`time.*.com`、`+.ntp.org`、`+.argotunnel.com` |
 
 ### 内置 DNS 关着时
 

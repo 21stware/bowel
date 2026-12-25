@@ -440,6 +440,9 @@ func Decode(b []byte) (Settings, error) {
 	if slices.Equal(s.DefaultNameservers, []string{"1.1.1.1", "8.8.8.8"}) {
 		s.DefaultNameservers = slices.Clone(core.DefaultOptions.DefaultNameservers)
 	}
+	if slices.Equal(s.FakeIPFilter, []string{"*.lan", "*.local", "localhost.ptlogin2.qq.com", "+.stun.*.*", "+.msftconnecttest.com", "+.msftncsi.com", "time.*.com", "+.ntp.org"}) {
+		s.FakeIPFilter = slices.Clone(core.DefaultOptions.FakeIPFilter)
+	}
 	if s.LogLevel == "" {
 		s.LogLevel = Defaults.LogLevel
 	}
