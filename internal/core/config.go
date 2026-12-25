@@ -1245,9 +1245,11 @@ func blocksQUIC(all []routes.Route, id, target string) bool {
 // cuts up at its parentheses. A value with a parenthesis in it, as an
 // app's name or a keyword can have, is written as the same match by a
 // regular expression, with each character but letters and digits by its
-// code. Domains, addresses and rule sets never have one.
+// code. Domains, addresses and rule sets never have one. A line of two
+// GeoSite lists at once (routes.IsBoth) is a logic rule of its own, and
+// stands inside another as it is.
 func logicSafe(rule string) (string, bool) {
-	if !strings.ContainsAny(rule, "()") {
+	if !strings.ContainsAny(rule, "()") || routes.IsBoth(rule) {
 		return rule, true
 	}
 	kind, value, _ := strings.Cut(rule, ",")

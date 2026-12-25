@@ -1511,3 +1511,15 @@ func TestActivityLogEscapeScopedToTab(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
+
+// TestRuleWordsOfTwoLists: the line that takes the names two GeoSite lists
+// both hold is said by the lists' names, as the other rules are; a logic
+// rule of another shape stays as the core has it.
+func TestRuleWordsOfTwoLists(t *testing.T) {
+	if got := ruleWords("AND", "((GeoSite,cn) && (GeoSite,gfw))"); got != "域名同时在 cn 和 gfw 分类里" {
+		t.Errorf("two lists: %q", got)
+	}
+	if got := ruleWords("AND", "((Network,udp) && (DstPort,443))"); got != "AND,((Network,udp) && (DstPort,443))" {
+		t.Errorf("another logic rule: %q", got)
+	}
+}

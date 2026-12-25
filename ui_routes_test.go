@@ -443,6 +443,64 @@ func TestRoutesTester(t *testing.T) {
 	}
 }
 
+// TestTesterMainlandException: an address the data's cn list and its gfw
+// list both hold leaves by 其他流量's node, and 查看 opens 国内网站, whose
+// exception it is: the service says so under its rules, for as long as its
+// cn rule is on. With no gfw list in the data it says nothing of it, and the
+// address goes out direct as it did.
+func TestTesterMainlandException(t *testing.T) {
+	const note = "例外：同时在 GeoSite 列表 cn 和 gfw 里的域名不走这里，交给「其他流量」"
+	for _, c := range []struct {
+		name  string
+		lists []string
+		route string
+		noted bool
+	}{
+		{"cn and gfw", []string{"cn", "gfw"}, routes.Default, true},
+		{"no gfw list", []string{"cn"}, "direct", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			old, oldHolds := routes.GeoLists, routes.GeoHolds
+			t.Cleanup(func() { routes.GeoLists, routes.GeoHolds = old, oldHolds })
+			routes.GeoLists = func(kind string) ([]string, bool) { return c.lists, kind == routes.KindGeo }
+			routes.GeoHolds = func(kind, list, host, ip string) (bool, bool) {
+				return kind == routes.KindGeo && slices.Contains(c.lists, list) && host == "www.blocked.bowel-test.dev", true
+			}
+			u := routesFixture(t)
+			u.page.Set("activity")
+			tt := ui.NewTester(u.view, 1060, 1500)
+			tt.Advance(time.Second)
+			typeInto(t, tt, "测试地址", "www.blocked.bowel-test.dev")
+			v := u.route(c.route)
+			see, ok := tt.AccessByRole(ui.RoleButton, "查看 "+v.Name+"："+u.exitWord(v))
+			if !ok {
+				t.Fatalf("the address doesn't leave by %s: %q", v.Name, tt.Texts())
+			}
+			tt.ClickAt(ui.Point{X: see.Bounds.X + see.Bounds.W/2, Y: see.Bounds.Y + see.Bounds.H/2})
+			tt.Advance(time.Second)
+			if u.page.Peek() != "routes" || u.cellSub().Peek() != "direct" || u.routes.svc.Peek() != "cn" {
+				t.Errorf("查看 went to %q %q/%q, service %q", u.page.Peek(), u.cellX().Peek(), u.cellSub().Peek(), u.routes.svc.Peek())
+			}
+			if !hasTextPart(tt, "例外：*.googleapis.cn") || hasTextPart(tt, note) != c.noted {
+				t.Errorf("国内网站's exceptions: %q", tt.Texts())
+			}
+			if !c.noted {
+				return
+			}
+			shot(t, tt, "routes-mainland-blocked")
+			// The cn rule turned off on this page: nothing of the list goes
+			// here now, so there is no exception to speak of until it is back.
+			for _, off := range []bool{true, false} {
+				u.changeRouting(func(st *settings.Settings) { st.Routing.ToggleRule("cn", "GEOSITE,cn") }, nil)
+				tt.Advance(time.Second)
+				if !hasTextPart(tt, "例外：*.googleapis.cn") || hasTextPart(tt, note) == off {
+					t.Errorf("with the cn rule off %v, 国内网站's exceptions: %q", off, tt.Texts())
+				}
+			}
+		})
+	}
+}
+
 // TestStrategyPicker: each strategy shows its own controls, in the card and
 // in 代理's expansion.
 func TestStrategyPicker(t *testing.T) {
