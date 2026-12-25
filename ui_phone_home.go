@@ -557,13 +557,18 @@ type phoneHero struct {
 	rid, headline string
 	ex            NodeView
 	ok, bad, busy bool
+	ip            string // the address ex leaves by, while traffic is taken over
 }
 
 // phoneHeroNow is what the controls show now, followed in a binding.
 func (u *UI) phoneHeroNow() phoneHero {
 	rid := u.phoneHeroRoute()
 	headline, ex, ok, bad := u.heroHeadline(rid, true)
-	return phoneHero{rid, headline, ex, ok, bad, u.pending("node:" + rid)}
+	h := phoneHero{rid: rid, headline: headline, ex: ex, ok: ok, bad: bad, busy: u.pending("node:" + rid)}
+	if t := u.snap.Get().Takeover; ok && t.On && !(t.System.Wanted && t.System.Status == "hijacked") {
+		h.ip = ex.Where.IP
+	}
+	return h
 }
 
 // phoneHeroColor is the exit's color: the signal's when it fails, quieter
@@ -591,8 +596,9 @@ func (u *UI) phoneHeroNormal(p *pal, w float32) {
 				u.phoneIssueChip(p)
 			})
 			// The exit: its name, large, on a line of its own; under it its
-			// delay and, on the right, 换节点 naming the group, the one press
-			// that changes the node.
+			// delay over its address, in the room 换节点 leaves, and on the
+			// right 换节点 naming the group, the one press that changes the
+			// node.
 			ui.Row().Style(style.MinHeight(76), style.Padding(space1, 0, space2, 0), style.Gap(space3), style.Align(style.Center)).Children(func() {
 				ui.Dynamic(func() {
 					h := u.phoneHeroNow()
@@ -612,17 +618,32 @@ func (u *UI) phoneHeroNormal(p *pal, w float32) {
 							name.OnClick(func() { u.phoneOpenCell("routes", h.rid) })
 						}
 						ui.Row().Style(style.Gap(space3), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-							if h.ok && h.ex.Tested {
-								if h.ex.Delay <= 0 {
-									failedDelay(p, h.ex, 14)
-								} else {
-									ui.RichText(func() {
-										ui.Text(fmt.Sprint(h.ex.Delay)).Style(style.FontSize(phoneTextHead), style.FontWeight(600), style.TextColor(delayColor(p, h.ex.Delay, h.ex.Tested)))
-										ui.Text(" ms").Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute))
-									}).Style(style.FontFeatures("tnum"), style.NoWrap(true))
+							// The delay keeps its width where a long group's
+							// 换节点 leaves less: only the address gives way.
+							at := ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0)).Children(func() {
+								if h.ok && h.ex.Tested {
+									if h.ex.Delay <= 0 {
+										failedDelay(p, h.ex, 14)
+									} else {
+										ui.RichText(func() {
+											ui.Text(fmt.Sprint(h.ex.Delay)).Style(style.FontSize(phoneTextHead), style.FontWeight(600), style.TextColor(delayColor(p, h.ex.Delay, h.ex.Tested)))
+											ui.Text(" ms").Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute))
+										}).Style(style.FontFeatures("tnum"), style.NoWrap(true))
+									}
 								}
+								if h.ip != "" {
+									ui.Text(h.ip).Style(style.FontSize(phoneTextLabel), style.LineHeight(leadText), style.FontFeatures("tnum"), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…")).
+										Label(i18n.T("出口 IP ", "Exit IP ") + h.ip)
+								}
+							})
+							if h.ip != "" {
+								// The address's line takes no room of its
+								// own, half of it over each gap, as 换节点
+								// reaches over them: nothing under them
+								// moves when the address comes.
+								half := p.measureSize(phoneTextLabel) * leadText / 2
+								at.Style(style.Margin(-half, 0, -half, 0))
 							}
-							ui.Spacer()
 							u.phoneSwapPill(p, h.rid)
 						})
 					})
