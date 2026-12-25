@@ -484,6 +484,8 @@ func (u *UI) tvHeroNow(p *pal) tvHeroNow {
 			h.headline = h.ex.Display
 		case len(s.Nodes) == 0 && s.Mode != "direct":
 			h.headline = i18n.T("还没有节点", "No nodes yet")
+		case s.Mode != "direct" && u.route(h.rid).Ends != "":
+			h.headline = noNodeWord(u.route(h.rid))
 		default:
 			h.headline = i18n.T("直接连接", "Direct")
 		}
@@ -902,7 +904,7 @@ func coreWaiting(s Snapshot) bool {
 func (u *UI) tvGroupExit(p *pal, r RouteView) (exit, delay string, col style.Color) {
 	col = p.mute
 	switch {
-	case r.Reject:
+	case r.Reject || r.Ends != "":
 		return noNodeWord(r), "", col
 	case r.Direct:
 		return i18n.T("直接连接", "Direct"), "", col

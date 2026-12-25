@@ -1488,7 +1488,7 @@ func (u *UI) heroCompact(p *pal, v string) {
 			val = i18n.T("直接连接", "Direct")
 		case len(s.Nodes) == 0:
 			val = i18n.T("还没有节点", "No nodes yet")
-		case rid != routes.Default:
+		case rid != routes.Default || u.route(rid).Ends != "":
 			val = u.exitWord(u.route(rid))
 		}
 		return heroCompactState{val: val, flag: flag, hasFlag: hasFlag, busy: u.pending("node:" + rid)}
@@ -3164,7 +3164,7 @@ func (u *UI) routeRows(p *pal, w, h float32, short, phone bool) []routeRowItem {
 			opens:  !r.Direct || routes.ChoosesExit(rid) && !s.byConfig(rid),
 			policy: u.policyShort(r), dim: !u.inMode(rid), locked: r.Locked, anyLocked: anyLocked, busy: u.pending("node:" + rid)}
 		it.exit, it.delay = i18n.T("直接连接", "Direct"), i18n.T("国内 · 局域网", "Domestic · LAN")
-		if r.Reject {
+		if r.Reject || r.Ends != "" {
 			it.exit, it.delay = noNodeWord(r), ""
 		}
 		n, ok := u.node(r.Node)

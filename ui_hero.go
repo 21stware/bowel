@@ -79,6 +79,7 @@ type heroNow struct {
 	impName                string
 	impRules, ruleCount    int
 	direct, auto, locked   bool
+	ends                   string // RouteView.Ends
 	choosesExit            bool
 	share, defShare        int // the group's and the default route's percent of today's traffic
 	defDirect              bool
@@ -99,7 +100,7 @@ func (u *UI) heroNow(p *pal, phone bool) heroNow {
 	rid := u.heroRouteFor(phone)
 	r, def := u.route(rid), u.route(routes.Default)
 	n := heroNow{rid: rid, phone: phone, name: r.Name, switching: u.pending("node:" + rid), on: t.On, mode: s.Mode, nodes: len(s.Nodes) > 0, ruleCount: s.RuleCount,
-		direct: r.Direct, auto: r.Auto, locked: r.Locked, choosesExit: routes.ChoosesExit(rid), share: sharePct(r.Share), defShare: sharePct(def.Share), defDirect: def.Direct,
+		direct: r.Direct, ends: r.Ends, auto: r.Auto, locked: r.Locked, choosesExit: routes.ChoosesExit(rid), share: sharePct(r.Share), defShare: sharePct(def.Share), defDirect: def.Direct,
 		hijacked: t.On && t.System.Wanted && t.System.Status == "hijacked", sysErr: t.On && t.System.Wanted && t.System.Status == "error", sysDetail: t.System.Detail, lock: t.Lock != nil}
 	var ex NodeView
 	n.headline, ex, n.ok, n.bad = u.heroHeadline(rid, phone)
@@ -124,6 +125,18 @@ func (u *UI) heroNowOf(p *pal, phone bool) *ui.Memo[heroNow] {
 // heroEx is the exit n is of as it is, read where n said it changed.
 func (u *UI) heroEx(n heroNow) NodeView {
 	return ui.Untrack(func() NodeView { _, ex, _, _ := u.heroHeadline(n.rid, n.phone); return ex })
+}
+
+// endsLine is the line under the headline of a group switched to something
+// that is no node (RouteView.Ends).
+func endsLine(n heroNow) string {
+	switch n.ends {
+	case "REJECT":
+		return i18n.T("这里的连接会被断开", "Connections here are cut")
+	case "PASS":
+		return fmt.Sprintf(i18n.T("「%s」指向 PASS，由后面的规则决定出口", "%s leads to PASS: later rules decide"), n.name)
+	}
+	return fmt.Sprintf(i18n.T("%s 的流量不经过节点，约占 %d%%。", "%s traffic uses no node, about %d%%."), n.name, n.share)
 }
 
 func sharePct(share float64) int { return int(share*100 + .5) }
@@ -161,8 +174,8 @@ func (u *UI) heroHeadline(rid string, phone bool) (text string, ex NodeView, ok 
 		text = i18n.T("还没有节点", "No nodes yet")
 	case chosen && r.Direct:
 		text = noNodeWord(r)
-	case chosen && s.Mode != "direct":
-		text = u.exitWord(r) // no node it can use
+	case (chosen || r.Ends != "") && s.Mode != "direct":
+		text = u.exitWord(r) // no node, or none it can use
 	}
 	return text, ex, ok, bad
 }
@@ -441,6 +454,8 @@ func (u *UI) heroHead(p *pal, expanded bool, room float32) {
 						ui.Text(unit).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(col), style.NoWrap(true))
 					})
 				}
+			case n.ends != "" && n.nodes && n.mode != "direct":
+				line(endsLine(n), p.ink2)
 			case n.rid != routes.Default && n.direct && n.mode != "direct":
 				line(fmt.Sprintf(i18n.T("%s 的流量不经过节点，约占 %d%%。", "%s traffic uses no node, about %d%%."), n.name, n.share), p.ink2)
 			case n.rid != routes.Default && n.nodes && n.mode != "direct":
@@ -922,6 +937,8 @@ func (u *UI) heroBoardExit(p *pal, room, h float32) {
 						t.Style(style.MaxLines(1), style.Ellipsis("…")).Tooltip(note)
 					}
 				})
+			case n.ends != "" && n.nodes && n.mode != "direct":
+				say(endsLine(n), p.ink2)
 			case chosen && n.direct && n.mode != "direct":
 				say(fmt.Sprintf(i18n.T("%s 的流量不经过节点，约占 %d%%。", "%s traffic uses no node, about %d%%."), n.name, n.share), p.ink2)
 			case chosen && n.nodes && n.mode != "direct":

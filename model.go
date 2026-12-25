@@ -306,6 +306,10 @@ type RouteView struct {
 	Node string `json:"node"`
 	// Group is the imported group this route is, "" for Moho's own.
 	Group string `json:"group,omitempty"`
+	// Ends is what that group is switched to in place of a node: "DIRECT",
+	// "REJECT", or "PASS", on to the rules after the one that led to it.
+	// "" when it has a node, or should have one and has none left.
+	Ends string `json:"ends,omitempty"`
 	// Share is the route's part of today's download, 0–1.
 	Share float64 `json:"share"`
 	// Locked is the exit lock: a node, or nothing. Refused says its

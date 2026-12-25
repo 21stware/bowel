@@ -2468,9 +2468,19 @@ func (a *App) staysPrivate(node string) bool {
 	return provider.PrivateNode(display(node), files...)
 }
 
+// noNode says whether name is a word of the core's own that stands where a
+// group has no node: REJECT, in a range or list with nothing in it, and
+// what an imported group may list or be left with.
+func noNode(name string) bool {
+	switch name {
+	case "REJECT", "REJECT-DROP", "PASS", "PASS-RULE", "COMPATIBLE":
+		return true
+	}
+	return false
+}
+
 // currentNode is the node a route uses now, following the groups its
-// selector points through. "" if it has none: REJECT, in a range or list
-// with nothing in it.
+// selector points through. "" if it has none (noNode).
 func currentNode(px map[string]mihomo.Proxy, r routes.Route) string {
 	g, ok := px[routes.Group(r)]
 	if !ok {
@@ -2486,7 +2496,7 @@ func currentNode(px map[string]mihomo.Proxy, r routes.Route) string {
 	for i := 0; i < 16 && px[n].Now != ""; i++ { // an imported group's members may be groups
 		n = px[n].Now
 	}
-	if routes.Internal(r, n) || n == "REJECT" {
+	if routes.Internal(r, n) || noNode(n) {
 		return ""
 	}
 	return n
@@ -3616,6 +3626,9 @@ func (a *App) snapshot() Snapshot {
 			rv.Group = routes.Group(r)
 		} else if r.Locked {
 			rv.Locked, rv.Refused, rv.Unheld = true, guard && held, !held
+		}
+		if rv.Group != "" && !r.Direct {
+			rv.Ends = endsOf(cmp.Or(im, below), px, rv.Group, s.Mode)
 		}
 		if !r.Direct {
 			rv.Policy, rv.Auto = r.Policy, r.Policy.Mode == routes.ModeAuto && !r.Follows()

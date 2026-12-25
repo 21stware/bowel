@@ -678,7 +678,7 @@ func (u *UI) byMenu(p *pal, rid string, q routes.Policy) scopeField {
 // exitWord is where a group leaves now, in a few words. Read in a binding,
 // it follows the nodes.
 func (u *UI) exitWord(r RouteView) string {
-	if r.Direct {
+	if r.Direct || r.Ends != "" {
 		return noNodeWord(r)
 	}
 	switch r.Broken {

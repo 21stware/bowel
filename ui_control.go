@@ -912,6 +912,10 @@ func (u *UI) flowDeck(p *pal, now *ui.Memo[heroNow]) {
 				direct()
 			case !n.nodes:
 				say(i18n.T("添加提供商后，这里显示正在用的节点", "Once you add a provider, the node in use shows here"), p.ink2)
+			case n.ends == "DIRECT":
+				direct()
+			case n.ends != "":
+				say(endsLine(n), p.ink2)
 			case n.locked:
 				say(i18n.T("没有可用节点，连接已断开，不改为直接连接", "No usable node: connections are cut, not sent direct"), p.signal)
 			default:
