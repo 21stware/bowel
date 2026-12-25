@@ -789,6 +789,7 @@ func (m *Manager) run() error {
 // and its log is streamed from the controller.
 func (m *Manager) watch(cmd Process, tail *logTail) error {
 	spawned := tail == nil
+	said := m.logs.count() // by the cores before it
 	var pw *io.PipeWriter
 	if spawned {
 		var pr *io.PipeReader
@@ -833,7 +834,7 @@ func (m *Manager) watch(cmd Process, tail *logTail) error {
 			if err != nil {
 				msg += ": " + err.Error()
 			}
-			if l := m.logs.last(2); l != "" {
+			if l := m.lastWords(cmd, said, 2); l != "" {
 				msg += "\n" + l
 			}
 			m.setStatus(Status{State: Failed, Error: msg})
@@ -895,7 +896,7 @@ func (m *Manager) watch(cmd Process, tail *logTail) error {
 		}
 		if !up && time.Now().After(deadline) {
 			m.Stop()
-			err := errors.New(i18n.T("内核启动超时: ", "The core took too long to start: ") + m.logs.last(2))
+			err := errors.New(i18n.T("内核启动超时: ", "The core took too long to start: ") + m.lastWords(cmd, said, 2))
 			m.setStatus(Status{State: Failed, Error: err.Error()})
 			return err
 		}
@@ -1322,6 +1323,52 @@ func (t *logTail) read() bool {
 	return true
 }
 
+// lastWords is the end of what cmd said, for why it ended. One that Spawn
+// started says nothing here until its controller answers, and nothing of a
+// crash: its own file has that, when it keeps one (LastWords). Never what a
+// core before it said, whose last line is that it shuts down.
+func (m *Manager) lastWords(cmd Process, said, n int) string {
+	if p, ok := cmd.(interface{ LastWords(n int) string }); ok {
+		if l := p.LastWords(n); l != "" {
+			return l
+		}
+	}
+	return m.logs.last(min(n, m.logs.count()-said))
+}
+
+// LastWords is the last n lines of the log at path, or its n from where a
+// crash begins, as the stack that follows would fill them.
+func LastWords(path string, n int) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err == nil && st.Size() > 256<<10 {
+		_, _ = f.Seek(-256<<10, io.SeekEnd)
+	}
+	b, _ := io.ReadAll(f)
+	var lines []string
+	crash := -1
+	for l := range strings.Lines(string(b)) {
+		if l = strings.TrimSpace(l); l == "" {
+			continue
+		}
+		if crash < 0 && coreCrash.MatchString(l) {
+			crash = len(lines)
+		}
+		lines = append(lines, l)
+	}
+	if crash >= 0 {
+		lines = lines[crash:]
+		return strings.Join(lines[:min(n, len(lines))], "\n")
+	}
+	return strings.Join(lines[max(0, len(lines)-n):], "\n")
+}
+
+// coreCrash is the line a Go program's crash begins with.
+var coreCrash = regexp.MustCompile(`^(panic: |fatal error: |SIG[A-Z]+: )`)
+
 // Logs returns the latest lines the core printed.
 func (m *Manager) Logs() []string { return m.logs.all() }
 
@@ -1445,6 +1492,7 @@ func (m *Manager) setListenErr(msg string) {
 type logRing struct {
 	mu    sync.Mutex
 	lines []string
+	added int // of all lines, those no longer kept too
 	subs  map[int]func(string)
 	next  int
 }
@@ -1454,6 +1502,7 @@ const maxLines = 1000
 func (r *logRing) add(line string) {
 	r.mu.Lock()
 	r.lines = append(r.lines, line)
+	r.added++
 	if len(r.lines) > maxLines {
 		r.lines = r.lines[len(r.lines)-maxLines:]
 	}
@@ -1471,6 +1520,13 @@ func (r *logRing) all() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]string(nil), r.lines...)
+}
+
+// count is how many lines there have been.
+func (r *logRing) count() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.added
 }
 
 func (r *logRing) last(n int) string {

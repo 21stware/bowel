@@ -27,6 +27,7 @@
 - 开着 TUN 和 Fake-IP 时，内核重启后 Cloudflare Tunnel（cloudflared）不再一直连不上：它连的 `argotunnel.com` 默认拿真实 IP。更新后要重启一次 cloudflared；自己改过「Fake-IP 过滤」的，需要手动加上 `+.argotunnel.com`（#740）
 - Android：内核的 IPv6 选「自动」时，能认出当前网络的公网 IPv6 了，以前总是显示没有、不启用（#718）。网络的 IPv6 有变化时，VPN 也不会断开重连
 - Android：打开「允许局域网连接」后，会显示其他设备要连的地址
+- 打开接管后内核马上退出时，报错不再把上一次内核正常关闭时的日志当成原因；Android 上会写出它的退出码和自己留下的最后几行
 - 只通内网的节点不再查询出口 IP，内核日志里也不再每 10 分钟多出一串 `MOHO-PROBE` 警告：没有设置出口节点的 EasyTier 和 Tailscale，以及 `peers` 里只放行内网网段的 WireGuard（#730）
 - 使用订阅自带的分流时，直接写在配置 `proxies` 里的节点也会查询出口 IP 和实际位置，以前查不到，位置只能按节点名猜
 
