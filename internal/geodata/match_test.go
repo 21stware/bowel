@@ -205,3 +205,17 @@ func TestMainlandExceptionGoesWithItsLists(t *testing.T) {
 		})
 	}
 }
+
+// TestMainlandExceptionYieldsToTheUser: a rule of the user's own in 直连
+// for a domain both lists hold comes before the exception, and the domain
+// goes out direct again.
+func TestMainlandExceptionYieldsToTheUser(t *testing.T) {
+	useSites(t, cat(
+		field(1, cat(field(1, "CN"), domain(suffix, "both.example"))),
+		field(1, cat(field(1, "GFW"), domain(suffix, "both.example")))))
+	users := []routes.UserRule{{Kind: routes.KindSuffix, Value: "both.example", Route: "direct"}}
+	all := routes.Build(routes.Plan{}, users)
+	if r, rule, mine, _ := routes.Explain("www.both.example", users, all); r != "direct" || rule != "DOMAIN-SUFFIX,both.example" || !mine {
+		t.Errorf("www.both.example goes to %q by %q, the user's %v", r, rule, mine)
+	}
+}
