@@ -250,6 +250,20 @@ rules:
 	}
 }
 
+// TestProbeReachesConfigNodes: the probe can go out by the nodes a config
+// lists itself, by the names its groups use, whether its routing is the
+// only one or stands below bowel's. It still starts on DIRECT.
+func TestProbeReachesConfigNodes(t *testing.T) {
+	im := mustParse(t, issue33)
+	for name, in := range map[string]Input{"alone": {Imported: im}, "below": {Below: im}} {
+		in.Providers = []ProviderRef{{ID: "abc", Path: "/x"}}
+		g := groupNamed(t, buildImported(t, in), ProbeGroup)
+		if got := stringsOf(g["proxies"]); !slices.Equal(got, []string{"DIRECT", "JP-01", "JP-02"}) {
+			t.Errorf("%s: the probe's nodes = %v", name, got)
+		}
+	}
+}
+
 // TestImportedIncludeAll: only the source's own nodes and providers, not
 // Moho's providers or the developer networks' outbounds.
 func TestImportedIncludeAll(t *testing.T) {
