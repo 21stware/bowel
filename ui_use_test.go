@@ -57,7 +57,7 @@ func TestProviderUseSets(t *testing.T) {
 		u.provUse(id, c.mode)
 		ok := false
 		for range 100 {
-			if s := a.settings.Get(); s.ImportedRouting == c.over && s.Routing.Below == c.below {
+			if s := a.settings.Get(); s.ImportedRouting == c.over && s.Routing.Below == c.below && !a.busy("settings") {
 				ok = true
 				break
 			}
