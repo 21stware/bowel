@@ -1290,7 +1290,7 @@ func (u *UI) serviceEditor(p *pal, s routes.Service) {
 				return out
 			}, func(it ruleItem) string { return it.l.Text }, func(it ruleItem) { u.ruleLine(p, it.s, it.l) })
 		})
-		exceptNote(p, s)
+		exceptNote(p, s, now)
 		// Moving it, its own group, 停用 and deleting it are in the group's
 		// title (serviceToggle, groupMore).
 	})

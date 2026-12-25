@@ -445,8 +445,9 @@ func TestRoutesTester(t *testing.T) {
 
 // TestTesterMainlandException: an address the data's cn list and its gfw
 // list both hold leaves by 其他流量's node, and 查看 opens 国内网站, whose
-// exception it is: the service says so under its rules. With no gfw list in
-// the data it says nothing of it, and the address goes out direct as it did.
+// exception it is: the service says so under its rules, for as long as its
+// cn rule is on. With no gfw list in the data it says nothing of it, and the
+// address goes out direct as it did.
 func TestTesterMainlandException(t *testing.T) {
 	const note = "例外：同时在 GeoSite 列表 cn 和 gfw 里的域名不走这里，交给「其他流量」"
 	for _, c := range []struct {
@@ -483,8 +484,18 @@ func TestTesterMainlandException(t *testing.T) {
 			if !hasTextPart(tt, "例外：*.googleapis.cn") || hasTextPart(tt, note) != c.noted {
 				t.Errorf("国内网站's exceptions: %q", tt.Texts())
 			}
-			if c.noted {
-				shot(t, tt, "routes-mainland-blocked")
+			if !c.noted {
+				return
+			}
+			shot(t, tt, "routes-mainland-blocked")
+			// The cn rule turned off on this page: nothing of the list goes
+			// here now, so there is no exception to speak of until it is back.
+			for _, off := range []bool{true, false} {
+				u.changeRouting(func(st *settings.Settings) { st.Routing.ToggleRule("cn", "GEOSITE,cn") }, nil)
+				tt.Advance(time.Second)
+				if !hasTextPart(tt, "例外：*.googleapis.cn") || hasTextPart(tt, note) == off {
+					t.Errorf("with the cn rule off %v, 国内网站's exceptions: %q", off, tt.Texts())
+				}
 			}
 		})
 	}
