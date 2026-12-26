@@ -1287,13 +1287,22 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	// Motion layer: only comets and the live pulse around you, drawn with
 	// GPU SDF fills/borders and 2-point polylines so zero masks enter the
 	// shared glyph/mask atlas.
+	// motionAt is the time they are drawn at, which stands still while the
+	// map does: each refresh of what it shows paints it again then too.
+	var held time.Time
+	motionAt := func(pt *ui.Painter) time.Time {
+		if tvPlain() {
+			return time.UnixMilli(0) // a TV's map holds still (ui_tv_plain.go)
+		}
+		if held.IsZero() || ui.Untrack(shown) {
+			held = pt.Now()
+		}
+		return held
+	}
 	// comets paints them, each as much as part says shows where it is, and
 	// says whether any is on its way.
 	comets := func(pt *ui.Painter, part func(x, y float32) float32) bool {
-		now := pt.Now()
-		if tvPlain() {
-			now = time.UnixMilli(0) // a TV's map holds still (ui_tv_plain.go)
-		}
+		now := motionAt(pt)
 		if h.flows == nil {
 			h.flows = map[string]*mapFlow{}
 		}
@@ -1352,11 +1361,7 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 			return
 		}
 		moving := comets(pt, whole)
-		now := pt.Now()
-		if tvPlain() {
-			now = time.UnixMilli(0)
-		}
-		pulse := float32(math.Mod(float64(now.UnixMilli())/60, 14))
+		pulse := float32(math.Mod(float64(motionAt(pt).UnixMilli())/60, 14))
 		for _, y := range mc.yous {
 			strokeCircle(pt, y[0], y[1], 8+pulse, 1, mc.col.Alpha(max(0, .3-pulse/46)))
 		}
