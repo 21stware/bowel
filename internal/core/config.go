@@ -715,7 +715,78 @@ func BuildConfig(in Input) ([]byte, error) {
 			return nil, err
 		}
 	}
+	if dns, ok := cfg["dns"].(map[string]any); ok {
+		orderPolicies(dns, o)
+	}
 	return yaml.Marshal(cfg)
+}
+
+// orderPolicies writes the policies of dns as the user listed them: yaml
+// writes a Go map's keys sorted, and the core takes the first pattern that
+// matches a name, so a "+." pattern would come before a whole name listed
+// above it.
+func orderPolicies(dns map[string]any, o Options) {
+	for key, user := range map[string][]string{
+		"nameserver-policy":              o.NameserverPolicy,
+		"proxy-server-nameserver-policy": o.ProxyNameserverPolicy,
+	} {
+		if p, ok := dns[key].(map[string][]string); ok {
+			dns[key] = orderedPolicy(p, user)
+		}
+	}
+}
+
+// orderedPolicy is policy as a YAML mapping. The rest (a developer network's,
+// a VPN's, a locked group's) comes first, sorted, and is placed before the
+// user's first geosite or rule-set pattern, or at the end if there is none;
+// the patterns user lists keep their order around it. Those geosite and
+// rule-set patterns match names broadly, so the rest must be asked first for
+// the names they own. Within the rest, whole names come before broad ones for
+// the same reason.
+func orderedPolicy(policy map[string][]string, user []string) *yaml.Node {
+	var listed []string
+	for _, p := range user {
+		if k, _, ok := Pair(p); ok && !slices.Contains(listed, k) {
+			listed = append(listed, k)
+		}
+	}
+	// The rest is sorted. Its whole names go before the user's patterns, so a
+	// locked group's name is not taken by a wider user pattern; its broad
+	// patterns (a locked group's GeoSite rule, say) go after the user's whole
+	// names and before the user's first broad pattern.
+	var rest, restBroad []string
+	for _, k := range slices.Sorted(maps.Keys(policy)) {
+		switch {
+		case slices.Contains(listed, k):
+		case broadPolicyKey(k):
+			restBroad = append(restBroad, k)
+		default:
+			rest = append(rest, k)
+		}
+	}
+	at := len(listed)
+	for i, k := range listed {
+		if broadPolicyKey(k) {
+			at = i
+			break
+		}
+	}
+	keys := slices.Concat(rest, listed[:at], restBroad, listed[at:])
+	n := &yaml.Node{Kind: yaml.MappingNode}
+	for _, k := range keys {
+		if _, ok := policy[k]; !ok {
+			continue
+		}
+		v := &yaml.Node{}
+		_ = v.Encode(policy[k])
+		n.Content = append(n.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: k}, v)
+	}
+	return n
+}
+
+// broadPolicyKey says whether a policy pattern is a geosite or rule-set one.
+func broadPolicyKey(k string) bool {
+	return strings.HasPrefix(strings.ToLower(k), "geosite:") || ruleSetKey(k)
 }
 
 // ipv6OnlyWait is how long, in milliseconds, the core waits for a name's IPv6

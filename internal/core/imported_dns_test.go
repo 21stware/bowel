@@ -1,9 +1,42 @@
 package core
 
 import (
+	"bytes"
 	"slices"
 	"testing"
 )
+
+// The core takes the first nameserver-policy pattern that matches a name, so
+// the file's order is the one that counts: a "+." pattern listed after a
+// whole name must not be written before it, as a sorted map would have it.
+func TestImportedDNSKeepsNameserverPolicyOrder(t *testing.T) {
+	const src = "proxies: [{name: n, type: direct}]\n" +
+		"proxy-groups: [{name: g, type: select, proxies: [n]}]\n" +
+		"rules: [\"MATCH,g\"]\n" +
+		"dns:\n" +
+		"  nameserver-policy:\n" +
+		"    \"rbb.abc.com\": https://223.5.5.5/dns-query\n" +
+		"    \"+.abc.com\": 10.0.0.1\n"
+	im, err := ParseImported([]byte(src), nil)
+	if err != nil || im == nil {
+		t.Fatal(im, err)
+	}
+	want := []string{"rbb.abc.com=https://223.5.5.5/dns-query", "+.abc.com=10.0.0.1"}
+	if !slices.Equal(im.DNS.NameserverPolicy, want) {
+		t.Fatalf("nameserver-policy = %q, want %q", im.DNS.NameserverPolicy, want)
+	}
+
+	o := DefaultOptions.Clone()
+	im.DNS.Apply(&o)
+	b, err := BuildConfig(Input{Mode: "rule", MixedPort: 7890, Tun: true, Imported: im, Options: o})
+	if err != nil {
+		t.Fatal(err)
+	}
+	whole, suffix := bytes.Index(b, []byte("rbb.abc.com")), bytes.Index(b, []byte("+.abc.com"))
+	if whole < 0 || suffix < 0 || whole > suffix {
+		t.Fatalf("the config has the policy out of the file's order:\n%s", b)
+	}
+}
 
 const dnsConfig = `
 proxies: [{name: n, type: direct}]
