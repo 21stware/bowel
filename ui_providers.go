@@ -1401,6 +1401,12 @@ func (u *UI) provAuto(p *pal, pv ProviderView) {
 func (u *UI) provActions(p *pal, pv ProviderView, busy bool) ui.Element {
 	c := ui.Current()
 	id := pv.ID
+	// room reports whether the window has room for what a tablet held
+	// upright leaves out: one at least at wide, or no tablet's.
+	room := func(at float32) bool {
+		sz := c.Size().Get()
+		return !tabletAt(sz.Width, sz.Height) || sz.Width >= at
+	}
 	return hangs(ui.Row(), p, true, false).Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		if pv.Enabled {
 			switch pv.Kind {
@@ -1421,8 +1427,10 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) ui.Element {
 		if pv.Enabled && pv.Nodes > 0 {
 			u.provTestBtn(p, pv)
 		}
-		if provShares(pv.Kind) {
-			u.provBtn(p, provCopyWord(pv.Kind), false).Key("copy").OnClick(func() { u.provCopy(c, pv) })
+		if provShares(pv.Kind) { // 更多 copies it too
+			ui.Show(func() bool { return pv.Source == "" || room(provCopyAt) }, func() {
+				u.provBtn(p, provCopyWord(pv.Kind), false).Key("copy").OnClick(func() { u.provCopy(c, pv) })
+			})
 		}
 		if pv.Chain != nil {
 			u.provBtn(p, i18n.T("修改入口和落地", "Change entry and landing"), false).Key("chain").OnClick(func() { u.provChainOpen(&pv) })
@@ -1448,10 +1456,21 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) ui.Element {
 				if !pv.Enabled {
 					word = i18n.T("已停用", "Disabled")
 				}
-				ui.Text(word).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
+				// The others are all there while it is on: with no room for
+				// the word after them, the switch says it alone.
+				ui.Show(func() bool { return !pv.Enabled || room(provEnabledWordAt) }, func() {
+					ui.Text(word).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
+				})
 			})
 	})
 }
+
+// The widths of a tablet's window from which a source's actions have
+// 复制订阅链接, and 启用 its word beside its switch.
+const (
+	provCopyAt        = 800
+	provEnabledWordAt = 1100
+)
 
 // provMore is 更多: where the source comes from, which copies it, whether
 // its config's own routing is used (使用方式…, ui_use.go),

@@ -3546,11 +3546,17 @@ func (u *UI) appsTable(p *pal, apps func() []AppRate) {
 }
 
 func (u *UI) appsExpanded(p *pal) {
-	u.detailHead(p, "apps", connsWord(), func() { detailTitle(p, i18n.T("应用与实时事件", "Apps and live events")) }, func() {
+	u.detailHead(p, "apps", connsWord(), func() {
+		title := i18n.T("应用与实时事件", "Apps and live events")
+		if !namesApps() {
+			title = i18n.T("网站与实时事件", "Sites and live events")
+		}
+		detailTitle(p, title)
+	}, func() {
 		btn(p, i18n.T("在活动中查看 →", "View in Activity →")).OnClick(func() { u.act.showAllConns(); u.page.Set("activity") })
 	})
 	ui.ScrollView().Key("apps-x").Style(style.Grow(1), style.Padding(14, paneX, 18, paneX)).Children(func() {
-		kicker(p, i18n.T("谁在用", "Who's using it"))
+		kicker(p, usingWord())
 		u.appsTable(p, func() []AppRate { return u.tick.Get().Apps })
 		ui.Show(func() bool { return len(u.tick.Get().Apps) == 0 }, func() {
 			ui.Text(i18n.T("现在没有经过 Bowel 的连接", "No connections through Bowel right now")).Style(style.FontSize(textBody), style.TextColor(p.mute), style.Padding(20, 0))

@@ -79,7 +79,7 @@ Sistem vekil sunucusu (proxy) devralmasını açıp kapatın, vekil sunucu modla
 <img src="site/shots/panel-en.webp" width="300" alt="Menü çubuğu paneli">
 
 ### Temalar
-Tüm arayüzün görünümünü değiştiren on yedi tema; topluluğun yaptıkları [tema galerisinde](https://bowel.dev/skins/), Bowel tek tıkla açar.
+Temalar tüm arayüzün görünümünü değiştirir. Ayarlar > Görünüm altındaki [tema galerisinde](https://bowel.dev/skins/) bir temaya basınca indirilir, bir daha basınca uygulanır; yirmiden fazla tema var, bazılarını topluluk yaptı.
 
 <table>
   <tr>
@@ -271,7 +271,7 @@ Bowel eskiden Moho olarak adlandırılıyordu. Go modülü hâlâ `github.com/ob
 
 ## Teşekkürler
 
-- [mihomo](https://github.com/MetaCubeX/mihomo): vekil sunucu çekirdeği, GPL-3.0. Yayınlanan uygulamalar onu ayrı bir program olarak çalıştırır ve bağlamaz (linklemez). iOS bağlamak zorundadır, bu yüzden iOS uygulaması yayınlanmamaktadır.
+- [mihomo](https://github.com/MetaCubeX/mihomo): vekil sunucu çekirdeği, GPL-3.0. Yayınlanan uygulamalar onu ayrı bir program olarak çalıştırır ve bağlamaz (linklemez). Henüz yayınlanmamış olan iOS uygulamasında VPN tüneli onu bağlamak zorundadır; bu yüzden [tünel de GPL-3.0 altındadır](TUNNEL-LICENSE.md).
 - [MyGo](https://github.com/egoist/mygo): yerel Go arayüz araç takımı; masaüstünde, Android'de ve iOS'ta.
 - [Raise Sans](resources/windows/fonts/): Windows ve Linux uygulamalarının yazı tipi; [Figtree](https://github.com/erikdkennedy/figtree) ve [Noto Sans SC](https://github.com/notofonts/noto-cjk) yazı tiplerinden oluşturulmuştur, SIL OFL 1.1. macOS ve mobil uygulamalar sistem yazı tiplerini kullanır.
 
@@ -285,7 +285,9 @@ Bowel, yalnızca ticari olmayan kullanıma izin veren [PolyForm Noncommercial Li
 
 Linux dağıtımları, paket depoları ve uygulama mağazaları, bir işletme olup olmadıklarına bakılmaksızın [paketleme istisnası](PACKAGING-EXCEPTION.md) kapsamında Bowel'ı kaynaktan derleyip dağıtabilir. Kullanıcıları yine Bowel'ı yalnızca ticari olmayan amaçlarla edinir.
 
-Pakete dahil edilen mihomo çekirdeği GPL-3.0 altında kalır. Masaüstü uygulamaları lisansını kaynakları arasında taşır (macOS'ta `Contents/Resources/licenses/mihomo/`), Android uygulaması Ayarlar'da adını belirtir ve her sürüm eşleşen kaynak kodu ekler. `assets/flags/` içindeki bayrak görselleri ve `resources/fonts/` içindeki yazı tipleri üçüncü taraf dosyalardır ve kendi lisanslarını korurlar.
+Pakete dahil edilen mihomo çekirdeği GPL-3.0 altında kalır. Masaüstü uygulamaları lisansını kaynakları arasında taşır (macOS'ta `Contents/Resources/licenses/mihomo/`), Android uygulaması Ayarlar'da adını belirtir ve her sürüm eşleşen kaynak kodu ekler. Android uygulamasının çekirdeğine Bowel'ın kendi kodundan küçük bir bölüm de derlenir: [`mobile/android/owner`](mobile/android/owner); o da GPL-3.0 altındadır. `assets/flags/` içindeki bayrak görselleri ve `resources/fonts/` içindeki yazı tipleri üçüncü taraf dosyalardır ve kendi lisanslarını korurlar.
+
+iOS uygulamasının VPN tüneli mihomo çekirdeğini bağladığı için o da GPL-3.0 altındadır. Hangi dosyaları kapsadığını [TUNNEL-LICENSE.md](TUNNEL-LICENSE.md) açıklar.
 
 ## Yıldız geçmişi
 

@@ -282,6 +282,15 @@ func (r *Renderer) Software() bool { return r.d.software }
 // PHOENIX)".
 func (r *Renderer) Name() string { return r.d.name }
 
+// TimedOut reports whether the renderer lost its device (VK_ERROR_DEVICE_LOST),
+// as after a GPU hang and kernel reset: recreating the device immediately and
+// submitting asynchronously would bypass the host's backoff loop, so the host
+// draws in memory and retries after a wait.
+func (r *Renderer) TimedOut() bool {
+	var e *vkError
+	return errors.As(r.err, &e) && e.res == vkErrorDeviceLost
+}
+
 // waitSlot waits for the GPU to finish the frame that last used slot i,
 // and frees what it held.
 func (r *Renderer) waitSlot(i int) error {

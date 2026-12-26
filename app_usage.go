@@ -38,6 +38,9 @@ func (a *App) spent(d time.Duration, n int) Spent {
 		}
 	}
 	for _, h := range u.Hosts {
+		if !namesApps() {
+			h.App = ""
+		}
 		s.Hosts = append(s.Hosts, HostSpent{Host: h.Host, App: h.App, Route: a.routeOfGroup(h.Group, "x"), Bytes: h.Bytes})
 	}
 	return s

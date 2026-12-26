@@ -250,6 +250,10 @@ func (u *UI) connFlow(p *pal, cn Conn, dev string, down bool, seen func()) {
 	col := p.routeColor(cn.Route)
 	app := flowStop{label: i18n.T("应用", "App"), mark: flowDot(p, true), leg: p.faint}
 	app.name = func() { flowName(p, cn.App) }
+	if !namesApps() {
+		app.label = i18n.T("设备", "Device")
+		app.name = func() { flowName(p, i18n.T("这台设备", "This device")) }
+	}
 	if dev != "" {
 		app.label = i18n.T("来源", "Source")
 		app.name = func() { flowName(p, dev) }
