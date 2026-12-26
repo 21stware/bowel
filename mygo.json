@@ -19,7 +19,7 @@
   },
   "macos": {
     "icon": "assets/icon/AppIcon.icon",
-    "signingIdentity": "Developer ID Application: Cheng Aobo (R54TY86R4C)",
+    "signingIdentity": "Developer ID Application: Willingforce LLC (939CP8MJL6)",
     "entitlements": "entitlements.plist",
     "helperEntitlements": {
       "bin/dev.moho.app.core.bin": "core.entitlements.plist"
@@ -30,6 +30,7 @@
   },
   "ios": {
     "identifier": "com.oboo.bowel",
+    "team": "939CP8MJL6",
     "infoPlist": {
       "NSCameraUsageDescription": "bowel 用摄像头扫描订阅或节点的二维码。",
       "NSLocalNetworkUsageDescription": "找到同一网络里的 Bowel，互相发送配置。",
