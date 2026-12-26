@@ -76,7 +76,7 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 <a href="https://github.com
 <img src="site/shots/panel-zh.webp" width="300" alt="菜单栏面板">
 
 ### 主题皮肤
-十七种内置皮肤，换的是整个界面的样子；[皮肤库](https://bowel.dev/skins/)里还有社区做的，点一下就能在 Bowel 里打开。也可以把想要的样子告诉 Claude Code 等 agent，由它做好、给你看效果图再换上，只需要装好的 Bowel（[做法](skins/README.md)）。
+皮肤换的是整个界面的样子。在「设置 › 外观」的[皮肤库](https://bowel.dev/skins/)里点一下下载，再点一下换上；库里有二十多款，也有社区做的。也可以把想要的样子告诉 Claude Code 等 agent，由它做好、给你看效果图再换上，只需要装好的 Bowel（[做法](skins/README.md)）。
 
 <table>
   <tr>
@@ -268,7 +268,7 @@ Bowel 原名 Moho。Go 模块仍是 `github.com/oboo/moho`，Bundle ID 仍是 `d
 
 ## 致谢
 
-- [mihomo](https://github.com/MetaCubeX/mihomo)：代理内核，GPL-3.0。已发布的版本把它作为独立进程运行，不链接它的代码。iOS 必须链接它，因此 iOS 版暂未发布。
+- [mihomo](https://github.com/MetaCubeX/mihomo)：代理内核，GPL-3.0。已发布的版本把它作为独立进程运行，不链接它的代码。iOS 版暂未发布，它的 VPN 隧道必须链接 mihomo，因此[隧道部分也采用 GPL-3.0](TUNNEL-LICENSE.md)。
 - [MyGo](https://github.com/egoist/mygo)：原生 Go UI 框架，用于桌面版、Android 版和 iOS 版。
 - [Raise Sans](resources/windows/fonts/)：Windows 和 Linux 版的界面字体，由 [Figtree](https://github.com/erikdkennedy/figtree) 与[思源黑体](https://github.com/notofonts/noto-cjk)合成，SIL OFL 1.1。macOS 版和手机版用系统字体。
 
@@ -282,7 +282,9 @@ Bowel 采用 [PolyForm Noncommercial License 1.0.0](LICENSE) 授权，仅限非�
 
 Linux 发行版、软件仓库和应用商店可以依照[打包豁免](PACKAGING-EXCEPTION.md)从源码编译并分发 Bowel，分发方是否为商业机构都可以。最终用户拿到的 Bowel 仍仅限非商业用途。豁免以英文原文为准。
 
-随应用打包的 mihomo 内核仍适用 GPL-3.0。桌面版的资源目录里附有它的许可证（macOS 上是 `Contents/Resources/licenses/mihomo/`），Android 版在设置中注明，每个 Release 都附带对应版本的源码。`assets/flags/` 中的旗帜图片和 `resources/fonts/` 中的字体属于第三方文件，仍适用各自的许可证。
+随应用打包的 mihomo 内核仍适用 GPL-3.0。桌面版的资源目录里附有它的许可证（macOS 上是 `Contents/Resources/licenses/mihomo/`），Android 版在设置中注明，每个 Release 都附带对应版本的源码。Android 版的内核里还编入了 Bowel 自己的一小部分代码（[`mobile/android/owner`](mobile/android/owner)），这部分同样采用 GPL-3.0。`assets/flags/` 中的旗帜图片和 `resources/fonts/` 中的字体属于第三方文件，仍适用各自的许可证。
+
+iOS 版的 VPN 隧道链接了 mihomo 内核，因此也采用 GPL-3.0。包含哪些文件见 [TUNNEL-LICENSE.md](TUNNEL-LICENSE.md)，以英文原文为准。
 
 ## Star 趋势
 

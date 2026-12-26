@@ -89,15 +89,16 @@ func TestNonConformantHasvk(t *testing.T) {
 func TestRendererTimedOutOnDeviceLost(t *testing.T) {
 	for _, tc := range []struct {
 		name string
-		r    Renderer
+		err  error
 		want bool
 	}{
-		{name: "device lost", r: Renderer{err: &vkError{"vkWaitForFences", vkErrorDeviceLost}}, want: true},
-		{name: "other vk error", r: Renderer{err: &vkError{"vkAllocateMemory", -1}}, want: false},
-		{name: "no error", r: Renderer{}, want: false},
+		{name: "device lost", err: &vkError{"vkWaitForFences", vkErrorDeviceLost}, want: true},
+		{name: "other vk error", err: &vkError{"vkAllocateMemory", -1}, want: false},
+		{name: "no error", want: false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := tc.r.TimedOut(); got != tc.want {
+			r := Renderer{err: tc.err}
+			if got := r.TimedOut(); got != tc.want {
 				t.Errorf("TimedOut() = %v, want %v", got, tc.want)
 			}
 		})

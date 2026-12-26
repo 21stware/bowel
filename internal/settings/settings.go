@@ -281,8 +281,7 @@ var Appearances = []string{"system", "light", "dark"}
 // BuiltinSkins are the skin packs built into the app (skins/<id>/skin.json),
 // in the order they are offered: the choices of Skin for what has no packs
 // of its own, as the phone's bridge.
-var BuiltinSkins = []string{"paper", "broadsheet", "phosphor", "neon", "blueprint", "sakura",
-	"shanshui", "celadon", "dunhuang", "dusk", "aurora", "obsidian", "riso", "mrrobot", "machine", "samaritan", "christmas"}
+var BuiltinSkins = []string{"paper"}
 
 // Skins are the choices of Skin: the built-in packs and those installed.
 // The desktop sets them from its packs (SetSkins).

@@ -1197,6 +1197,9 @@ func docsURL() string {
 	return "https://bowel.dev/en/docs/"
 }
 
+// privacyURL is the privacy policy's page, docs/guide/privacy.md.
+func privacyURL() string { return docsURL() + "privacy/" }
+
 // openWeb is openURL, which tests swap out so as not to open a browser.
 var openWeb = openURL
 

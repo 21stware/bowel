@@ -81,16 +81,25 @@ func actFieldOf(id string) actField {
 func (f actField) title() string { return i18n.T(f.zh, f.en) }
 
 // actFieldIDs are the fields the filter offers: 来源 where there can be
-// devices through the gateway.
+// devices through the gateway, 应用 where the system tells of apps.
 func actFieldIDs() []string {
 	var out []string
 	for _, f := range actFields {
-		if f.id == "src" && !gatewaySupported() {
+		if f.id == "src" && !gatewaySupported() || f.id == "app" && !namesApps() {
 			continue
 		}
 		out = append(out, f.id)
 	}
 	return out
+}
+
+// actExample is the filter's example s, which names an app, or one of a
+// route group alone where no app is known.
+func actExample(s string) string {
+	if namesApps() {
+		return s
+	}
+	return i18n.T("也可以直接在框里输入，比如 route:游戏", "Or type in the bar, as route:game")
 }
 
 // actOpt is a value a field can take, and what the interface calls it.
@@ -459,7 +468,7 @@ func (u *UI) actConnSrc() *actSrc {
 		count:    func(f, v string) int { return u.actActive(f, v, u.actDevNames()) },
 		countFmt: func(n int) string { return fmt.Sprintf(i18n.T("%d 个活跃", "%d active"), n) },
 		label:    i18n.T("筛选连接", "Filter connections"),
-		example:  i18n.T("也可以直接在框里输入，比如 route:游戏 或 app:cur", "Or type in the bar, as route:game or app:cur"),
+		example:  actExample(i18n.T("也可以直接在框里输入，比如 route:游戏 或 app:cur", "Or type in the bar, as route:game or app:cur")),
 		note: func(f string) string {
 			if f == "src" {
 				return i18n.T("本机是这台电脑上的应用，其余是经过网关的设备", "This computer is its own apps; the rest are devices through the gateway")

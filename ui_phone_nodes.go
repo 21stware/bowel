@@ -49,6 +49,12 @@ const (
 	phoneNodeMarkW = 170 // and under this "In use" would cut most names
 )
 
+// phoneNodeMoveW is the least an order's name and its flag keep beside ↑
+// and ↓: "Demo Japan 01" whole in the app's own face. It stands clear of
+// what a phone 360 wide leaves them in Chinese, 135 to 140 by the face, so
+// that it isn't the face that says whether the arrows show.
+const phoneNodeMoveW = 132
+
 // phoneNodeCols is what the rows of one list lay out by: the same for all
 // of them, worked out from the list's width and not from a node.
 type phoneNodeCols struct {
@@ -325,7 +331,7 @@ func phonePickRowsIn(p *pal, list *ui.Memo[pickList], width func() float32) func
 					room -= 14 + nodeGap // its place
 				}
 				cols = phoneNodeColsFor(p, room, it.downloads)
-				if it.byOrder && cols.slim {
+				if it.byOrder && room-cols.num-space2 < p.measureSize(phoneNodeMoveW) {
 					cols = phoneNodeColsFor(p, room+nodeActW-pickActW(true), it.downloads)
 					cols.fold = true
 				}

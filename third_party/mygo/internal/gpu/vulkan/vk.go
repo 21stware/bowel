@@ -498,10 +498,10 @@ const (
 
 // vkResult codes the renderer handles.
 const (
-	vkSuccess         = 0
-	vkNotReady        = 1
-	vkTimeout         = 2
-	vkIncomplete      = 5
+	vkSuccess                   = 0
+	vkNotReady                  = 1
+	vkTimeout                   = 2
+	vkIncomplete                = 5
 	vkErrorOutOfPool            = -1000069000
 	vkErrorFragmented           = -12
 	vkErrorDeviceLost           = -4

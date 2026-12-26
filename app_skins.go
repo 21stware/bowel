@@ -31,7 +31,7 @@ import (
 const mySkinsDir = "my-skins"
 
 // skinFiles are the files of the pack id among those kept under data, the
-// user's own first, or of the built-in one.
+// user's own first, or of the built-in one, or one that was built in once.
 func skinFiles(data, id string) (fs.FS, error) {
 	if !skingallery.ValidID(id) {
 		return nil, fmt.Errorf("%q is not a skin id", id)
@@ -44,6 +44,9 @@ func skinFiles(data, id string) (fs.FS, error) {
 	}
 	if slices.Contains(builtinSkins, id) {
 		return fs.Sub(skinFS, "skins/"+id)
+	}
+	if files := formerSkin(id); files != nil {
+		return files, nil
 	}
 	return nil, fmt.Errorf(i18n.T("没有这款皮肤: %s", "No such skin: %s"), id)
 }
@@ -127,18 +130,30 @@ type lookBefore struct {
 
 func (a *App) lookBeforePath() string { return filepath.Join(a.dataDir, mySkinsDir, "before.json") }
 
+// readSkinBefore is the look before the last wearSkin as it is kept, ok
+// when one is.
+func (a *App) readSkinBefore() (b lookBefore, ok bool) {
+	raw, err := os.ReadFile(a.lookBeforePath())
+	return b, err == nil && json.Unmarshal(raw, &b) == nil
+}
+
+// forgetSkin has nothing go back to the skin id, which was deleted.
+func (a *App) forgetSkin(id string) {
+	if b, ok := a.readSkinBefore(); ok && b.Skin == id {
+		_ = os.Remove(a.lookBeforePath())
+	}
+}
+
 // skinBefore is the look to go back to, ok when there is one.
 func (a *App) skinBefore() (b lookBefore, ok bool) {
-	raw, err := os.ReadFile(a.lookBeforePath())
-	if err != nil || json.Unmarshal(raw, &b) != nil {
-		return b, false
-	}
-	return b, b.Skin != b.To && b.To == a.settings.Get().Skin && settings.KnownSkin(b.Skin)
+	b, ok = a.readSkinBefore()
+	return b, ok && b.Skin != b.To && b.To == a.settings.Get().Skin && settings.KnownSkin(b.Skin)
 }
 
 // wearSkin puts the registered pack id on, with its theme color or accent
 // when one is given, and keeps what it replaces to go back to.
 func (a *App) wearSkin(id, accent string) error {
+	a.haveSkin(id)
 	pk := skinpack.Get(id)
 	if pk == nil {
 		return fmt.Errorf(i18n.T("没有这款皮肤: %s", "No such skin: %s"), id)
