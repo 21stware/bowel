@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/settings"
 )
 
@@ -72,6 +73,84 @@ func TestIOSSetupOffersTheVPNAlone(t *testing.T) {
 	for _, s := range []string{"系统代理", "开启后，浏览器和大多数应用会通过 Bowel 上网。"} {
 		if tt.HasText(s) {
 			t.Errorf("the second step offers %q on an iPhone", s)
+		}
+	}
+	noUntracked(t, tt)
+}
+
+// The App Store asks a VPN app to say what happens to the user's data before
+// anything can be done with it (guideline 5.4): the first run's first step
+// says it on an iPhone, in every language, and opens the whole policy.
+func TestIOSSetupSaysWhatHappensToData(t *testing.T) {
+	opened := make(chan string, 1)
+	openWeb = func(url string) error { opened <- url; return nil }
+	t.Cleanup(func() { openWeb = openURL })
+	prev := i18n.Lang()
+	t.Cleanup(func() { i18n.Set(prev) })
+	langs := []struct{ lang, says, policy, url string }{
+		{"zh", "Bowel 不收集你的数据", "隐私政策", "https://bowel.dev/docs/privacy/"},
+		{"zh-Hant", "Bowel 不收集你的資料", "隱私權政策", "https://bowel.dev/docs/privacy/"},
+		{"en", "Bowel collects no data about you", "Privacy policy", "https://bowel.dev/en/docs/privacy/"},
+		{"ja", "データを収集せず", "プライバシーポリシー", "https://bowel.dev/en/docs/privacy/"},
+	}
+	u := setupFixture(t)
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(2 * time.Second)
+	if hasTextPart(tt, langs[0].says) {
+		t.Errorf("a computer's first run has the App Store's statement: %q", tt.Texts())
+	}
+	asIOS(t)
+	for _, c := range langs {
+		i18n.Set(c.lang)
+		u := setupFixture(t)
+		tt := ui.NewTester(u.view, phoneW, phoneH)
+		tt.SetInsets(59, 0, 34, 0)
+		tt.Advance(2 * time.Second)
+		shot(t, tt, "ios-setup-"+c.lang)
+		if !hasTextPart(tt, c.says) {
+			t.Errorf("%s: the first step lacks %q: %q", c.lang, c.says, tt.Texts())
+		}
+		if err := tt.Click(c.policy); err != nil {
+			t.Fatalf("%s: %v: %q", c.lang, err, tt.Texts())
+		}
+		select {
+		case got := <-opened:
+			if got != c.url {
+				t.Errorf("%s: opened %s, want %s", c.lang, got, c.url)
+			}
+		case <-time.After(5 * time.Second):
+			t.Errorf("%s: opened nothing", c.lang)
+		}
+		noUntracked(t, tt)
+	}
+}
+
+// 关于 on an iPhone: new versions come from the App Store, so it neither
+// updates itself nor sends anyone to GitHub for one; it has the policy. It
+// has no Finder to show the running config in, nor use for its path.
+func TestIOSAboutLeavesUpdatesToTheAppStore(t *testing.T) {
+	about := func() *ui.Tester {
+		u := snapUI()
+		u.set.section.Set("about")
+		tt := ui.NewTester(u.settingsView, 760, 900)
+		tt.Advance(time.Second)
+		return tt
+	}
+	tt := about()
+	if !tt.HasText("软件更新") || !hasTextPart(tt, "新版本在 GitHub 上") {
+		t.Errorf("a computer's 关于 lost its updates: %q", tt.Texts())
+	}
+	asIOS(t)
+	tt = about()
+	shot(t, tt, "ios-about")
+	for _, s := range []string{"软件更新", "新版本", "Finder", "运行配置"} {
+		if hasTextPart(tt, s) {
+			t.Errorf("关于 speaks of %q on an iPhone: %q", s, tt.Texts())
+		}
+	}
+	for _, s := range []string{"隐私政策", "使用指南", "GitHub", "内核版本", "代理内核"} {
+		if !tt.HasText(s) {
+			t.Errorf("关于 lacks %q: %q", s, tt.Texts())
 		}
 	}
 	noUntracked(t, tt)

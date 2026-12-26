@@ -429,14 +429,15 @@ jobs:
           mkdir -p dist
           mv "build/ios-arm64/bowel-$VERSION.ipa" "dist/bowel-$VERSION-ios-unsigned.ipa"
 
-      - name: Check that it updates the Flutter app
+      # Its App ID and its tunnel's, as registered in Willingforce LLC's team.
+      - name: Check the app's IDs and files
         run: |
           ipa="dist/bowel-$VERSION-ios-unsigned.ipa"
           x="$RUNNER_TEMP/ipa"
           unzip -q "$ipa" -d "$x"
           app="$(ls -d "$x"/Payload/*.app)"
-          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.oboo.bowel
-          test "$(plutil -extract CFBundleIdentifier raw "$app/PlugIns/PacketTunnel.appex/Info.plist")" = com.oboo.bowel.tunnel
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.willingforce.bowel
+          test "$(plutil -extract CFBundleIdentifier raw "$app/PlugIns/PacketTunnel.appex/Info.plist")" = com.willingforce.bowel.tunnel
           for f in licenses/mihomo/LICENSE geo/GeoSite.dat geo/GeoIP.dat; do
             test -e "$app/$f" || { echo "$ipa has no $f" >&2; exit 1; }
           done

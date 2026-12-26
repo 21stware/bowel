@@ -5,21 +5,21 @@ import NetworkExtension
 import Tunnel
 import os
 
-let groupID = "group.com.oboo.bowel"
+let groupID = "group.com.willingforce.bowel"
 
 final class PacketTunnelProvider: NEPacketTunnelProvider {
     private var sampler: DispatchSourceTimer?
     private var pressure: DispatchSourceMemoryPressure?
     private var paths: NWPathMonitor?
     /// What follows belongs to this queue.
-    private let queue = DispatchQueue(label: "com.oboo.bowel.tunnel.state", qos: .utility)
+    private let queue = DispatchQueue(label: "com.willingforce.bowel.tunnel.state", qos: .utility)
     private var peak: UInt64 = 0
     private var ticks = 0
     private var freedAt = Date.distantPast
     private var network: String?
     private var pendingReset: DispatchWorkItem?
     private var sleptAt: Date?
-    private let log = OSLog(subsystem: "com.oboo.bowel.tunnel", category: "tunnel")
+    private let log = OSLog(subsystem: "com.willingforce.bowel.tunnel", category: "tunnel")
 
     /// The core's folder in the App Group: the app's data folder there
     /// (app_ios.go), where its core manager writes config.yaml and keeps the
