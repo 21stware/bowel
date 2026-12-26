@@ -47,6 +47,8 @@ func TestManifestQueriesCaptivePortal(t *testing.T) {
 	}
 }
 
+// A tap on the tile runs in the VPN's process, and in a task of its own: in
+// the app's, it would bring the app's window to the front.
 func TestManifestTileActionRunsWithVPN(t *testing.T) {
 	b, err := os.ReadFile("kotlin/src/main/AndroidManifest.xml")
 	if err != nil {
@@ -54,10 +56,11 @@ func TestManifestTileActionRunsWithVPN(t *testing.T) {
 	}
 	var m struct {
 		Activities []struct {
-			Name      string `xml:"http://schemas.android.com/apk/res/android name,attr"`
-			Process   string `xml:"http://schemas.android.com/apk/res/android process,attr"`
-			Exported  string `xml:"http://schemas.android.com/apk/res/android exported,attr"`
-			Theme     string `xml:"http://schemas.android.com/apk/res/android theme,attr"`
+			Name     string  `xml:"http://schemas.android.com/apk/res/android name,attr"`
+			Process  string  `xml:"http://schemas.android.com/apk/res/android process,attr"`
+			Exported string  `xml:"http://schemas.android.com/apk/res/android exported,attr"`
+			Theme    string  `xml:"http://schemas.android.com/apk/res/android theme,attr"`
+			Affinity *string `xml:"http://schemas.android.com/apk/res/android taskAffinity,attr"`
 		} `xml:"application>activity"`
 	}
 	if err := xml.Unmarshal(b, &m); err != nil {
@@ -70,6 +73,9 @@ func TestManifestTileActionRunsWithVPN(t *testing.T) {
 			}
 			if activity.Theme != "@android:style/Theme.Translucent.NoTitleBar" {
 				t.Errorf("TileAction must use a translucent no-title theme, got %q", activity.Theme)
+			}
+			if activity.Affinity == nil || *activity.Affinity != "" {
+				t.Error("TileAction must have an empty taskAffinity, or a tap brings the app to the front")
 			}
 			return
 		}

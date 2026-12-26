@@ -46,9 +46,12 @@ open class VpnTile : TileService() {
         if (isLocked) unlockAndRun(::openQuickAction) else openQuickAction()
     }
 
+    // Only starting an activity closes the panel, so TileAction does the work.
     @Suppress("StartActivityAndCollapseDeprecated")
     private fun openQuickAction() {
-        val intent = Intent(this, TileAction::class.java)
+        // A service may start one only as a new task: Android 13 and older
+        // throw without the flag.
+        val intent = Intent(this, TileAction::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
         } else {
@@ -65,7 +68,11 @@ open class VpnTile : TileService() {
     }
 }
 
-/** Handles the tile tap after Android has collapsed the Quick Settings shade. */
+/**
+ * Turns the VPN on or off for a tap on the tile, and shows nothing. The
+ * manifest gives it a task of its own: in the app's, starting it would bring
+ * the app's window to the front.
+ */
 class TileAction : Activity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)

@@ -13,11 +13,14 @@
             android:exported="false"
             android:excludeFromRecents="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
+        <!-- A tap on the Quick Settings tile. With no affinity it has a task of
+             its own, and does not bring the app's window to the front. -->
         <activity
             android:name="com.github.oboo.moho.internal.droidvpn.TileAction"
             android:exported="false"
             android:excludeFromRecents="true"
             android:process=":vpn"
+            android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <!-- A long press on the Quick Settings tile opens the app, not its App info. -->
         <activity
