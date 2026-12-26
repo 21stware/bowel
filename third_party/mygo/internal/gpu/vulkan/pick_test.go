@@ -66,22 +66,21 @@ func TestPickDeviceFollowsVulkanOrder(t *testing.T) {
 	}
 }
 
-func TestNonConformantDriver(t *testing.T) {
-	var withName physicalDeviceDriverProperties
-	copy(withName.driverName[:], "Intel open-source Mesa driver")
+func TestNonConformantHasvk(t *testing.T) {
 	for _, tc := range []struct {
 		name string
 		drv  physicalDeviceDriverProperties
 		want bool
 	}{
-		{name: "hasvk 0.0.0.0", drv: physicalDeviceDriverProperties{driverID: 6}, want: true},
-		{name: "conformant", drv: physicalDeviceDriverProperties{driverID: 4, conformanceVersion: [4]byte{1, 4, 1, 3}}, want: false},
+		{name: "Intel Mesa hasvk 0.0.0.0", drv: physicalDeviceDriverProperties{driverID: 6}, want: true},
+		{name: "Intel Mesa anv conformant", drv: physicalDeviceDriverProperties{driverID: 6, conformanceVersion: [4]byte{1, 3, 7, 0}}, want: false},
+		{name: "other non-conformant driver (e.g. PanVK)", drv: physicalDeviceDriverProperties{driverID: 23}, want: false},
+		{name: "NVIDIA conformant", drv: physicalDeviceDriverProperties{driverID: 4, conformanceVersion: [4]byte{1, 4, 1, 3}}, want: false},
 		{name: "unpopulated", drv: physicalDeviceDriverProperties{}, want: false},
-		{name: "name set with 0.0.0.0", drv: withName, want: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := nonConformant(&tc.drv); got != tc.want {
-				t.Errorf("nonConformant = %v, want %v", got, tc.want)
+			if got := nonConformantHasvk(&tc.drv); got != tc.want {
+				t.Errorf("nonConformantHasvk = %v, want %v", got, tc.want)
 			}
 		})
 	}

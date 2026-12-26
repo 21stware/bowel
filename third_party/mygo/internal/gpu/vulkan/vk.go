@@ -502,9 +502,10 @@ const (
 	vkNotReady        = 1
 	vkTimeout         = 2
 	vkIncomplete      = 5
-	vkErrorOutOfPool  = -1000069000
-	vkErrorFragmented = -12
-	vkErrorDeviceLost = -4
+	vkErrorOutOfPool            = -1000069000
+	vkErrorFragmented           = -12
+	vkErrorDeviceLost           = -4
+	driverIDIntelOpenSourceMesa = 6
 )
 
 type (
