@@ -1272,34 +1272,7 @@ func (u *UI) lookSection(p *pal, s settings.Settings) {
 			i18n.T("飘雪、闪烁的彩灯这类会动的装饰；关掉后静止不动，不再占用 CPU", "Decorations that move, as falling snow and twinkling lights; off, they hold still and use no CPU"),
 			func() bool { return !u.shownSettings().SkinStill }, func(s *settings.Settings, on bool) { s.SkinStill = !on })
 	})
-	optGroup(p, "", func() {
-		optWide(p, i18n.T("皮肤", "Skin"), i18n.T("整个界面的颜色、字体、圆角与质感；主题色随之换成皮肤自己的", "The whole interface's colors, type, corners and texture; the theme color changes to the skin's own"), func() {
-			// As many columns as cards skinCardW wide fit the grid's width,
-			// which they share: no column of empty room at the right on a
-			// wide window, two on a tablet held upright.
-			grid := ui.Box().Key("skins")
-			gw := grid.Size()
-			grid.Style(style.Gap(10), style.Grow(1), style.MinWidth(0), style.Columns(func() style.TrackList {
-				return style.Repeat(skinColsFor(gw.Get().Width), style.Fr(1))
-			}))
-			in := skinByID(s.Skin).id
-			grid.Children(func() {
-				for _, k := range allSkins() {
-					u.skinCard(p, k, in == k.id)
-				}
-			})
-		})
-		u.skinGallerySection(p, s) // the skins to install, under the built-in ones (ui_skin_gallery.go)
-	})
-}
-
-// skinColsFor is how many skin cards a row of a grid w wide holds: 3 until
-// its width is known.
-func skinColsFor(w float32) int {
-	if w <= 0 {
-		return 3
-	}
-	return max(1, int((w+10)/(skinCardW+10)))
+	optGroup(p, "", func() { u.skinsSection(p) }) // ui_skin_gallery.go
 }
 
 // traySpeedTwoLinesLabel names the option that puts the menu bar's rates on
@@ -1352,70 +1325,33 @@ func traySpeedLabel(goos string) (title, desc string) {
 		i18n.T("接管时，实时的下载和上传速度显示在图标旁边", "While taken over, the live download and upload rates stand beside the icon")
 }
 
-// skinCardW is a skin card's narrowest width, its ring included; the
-// cards share what is left of a row.
-const skinCardW = 157
-
-// skinCard is one skin to pick: a small board in its own colors, faces,
-// corners and texture, as the Mac's appearance draws it, with its name
-// under it; ringed when it is the one in use (on).
-func (u *UI) skinCard(p *pal, k *skin, on bool) {
+// skinBoard is a small board in skin k, in its own colors, faces, corners
+// and texture, as the Mac's appearance draws it.
+func skinBoard(p *pal, k *skin) {
 	sp := *k.pal(p.dark)
 	sp.setAccent(k.accent)
-	b := ui.ButtonBase().Key("skin-"+k.id).Style(style.Direction(style.Vertical), style.MinWidth(0), style.Gap(7), style.Padding(4), style.Radius(p.r(radiusPanel)), style.BorderWidth(1.5), style.BorderColor(style.Transparent)).
-		Label(k.name()).Tooltip(k.note())
-	switch {
-	case on && p.brackets():
-		picked(b, p, on)
-	case on:
-		b.Style(style.BorderColor(p.ink))
-	}
-	b.OnClick(func() {
-		if !on {
-			u.setOpt(func(s *settings.Settings) { skinPick(s, k.id) })
-		}
-	}).Children(func() {
-		ui.Box().FocusAsIs().Style(style.AlignSelf(style.Stretch), style.Height(92), style.Radius(max(sp.r(radiusBox), radiusMark)), style.Background(sp.paper), style.BorderWidth(1), style.BorderColor(p.hair), style.Overflow(style.Clip)).Children(func() {
-			ui.Column().Style(style.Padding(9, 10), style.Gap(5)).Children(func() {
-				ui.Row().Style(style.Gap(3)).Children(func() {
-					lit(ui.Box().Style(style.Width(26), style.Height(8), style.Radius(sp.r(radiusTag)), style.Background(sp.accent)), &sp)
-					ui.Box().Style(style.Width(18), style.Height(8), style.Radius(sp.r(radiusTag)), style.Background(sp.hair))
-					ui.Box().Style(style.Width(18), style.Height(8), style.Radius(sp.r(radiusTag)), style.Background(sp.hair))
-				})
-				disp(ui.Text(i18n.T("香港 03", "Tokyo 03")), &sp).Style(style.FontSize(textSection), style.FontWeight(600), style.TextColor(sp.ink), style.NoWrap(true))
-				// Draw the 18 preview bars in one painter call instead of 18
-				// layout boxes per skin card (300+ fewer layout nodes when
-				// pushing 外观 on mobile).
-				var bars [18]struct {
-					h   float32
-					col style.Color
-				}
-				for i := 0; i < 18; i++ {
-					id := []string{"media", "default", "ai", "dev", "media", "default"}[i%6]
-					bars[i].h = 5 + 13*hash(i+len(k.id))
-					bars[i].col = sp.routeColor(id)
-				}
-				ui.Box().Style(style.Height(18), style.AlignSelf(style.Stretch)).Draw(func(pt *ui.Painter, r ui.Rect) {
-					for i, b := range bars {
-						x := r.X + float32(i)*7
-						if x+5 > r.X+r.W {
-							break
-						}
-						pt.Fill(ui.Rect{X: x, Y: r.Y + r.H - b.h, W: 5, H: b.h}, b.col, 0)
-					}
-				})
+	skinPicture(p, sp.r(radiusBox)).Style(style.Background(sp.paper)).Children(func() {
+		ui.Column().Style(style.Padding(14, 16), style.Gap(8), style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			ui.Row().Style(style.Gap(4)).Children(func() {
+				lit(ui.Box().Style(style.Width(34), style.Height(10), style.Radius(sp.r(radiusTag)), style.Background(sp.accent)), &sp)
+				ui.Box().Style(style.Width(24), style.Height(10), style.Radius(sp.r(radiusTag)), style.Background(sp.hair))
+				ui.Box().Style(style.Width(24), style.Height(10), style.Radius(sp.r(radiusTag)), style.Background(sp.hair))
 			})
-			if sp.pack.Surface("card") != nil {
-				place := pickPlace + k.id
-				ui.Box().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).IgnoreInput(true).Draw(func(pt *ui.Painter, r ui.Rect) { cardSurface(pt, r, &sp, place) })
-			}
+			disp(ui.Text(i18n.T("香港 03", "Tokyo 03")), &sp).Style(style.FontSize(textPage), style.FontWeight(600), style.TextColor(sp.ink), style.NoWrap(true))
+			// The bars are one painter call, not a box each: a page of these
+			// lays out hundreds fewer, which a phone feels as it opens.
+			ui.Box().Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Draw(func(pt *ui.Painter, r ui.Rect) {
+				ids := []string{"media", "default", "ai", "dev", "media", "default"}
+				for i := 0; float32(i)*9+6 <= r.W; i++ {
+					h := r.H * (.25 + .7*hash(i+len(k.id)))
+					pt.Fill(ui.Rect{X: r.X + float32(i)*9, Y: r.Y + r.H - h, W: 6, H: h}, sp.routeColor(ids[i%len(ids)]), 0)
+				}
+			})
 		})
-		ui.Row().Style(style.Gap(6), style.Padding(0, 2, 2, 2), style.Align(style.Center)).Children(func() {
-			ui.Text(k.name()).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
-			if k.fixed() == "dark" {
-				ui.Text(i18n.T("深色", "Dark")).Style(style.FontSize(textLabel), style.TextColor(p.mute))
-			}
-		})
+		if sp.pack.Surface("card") != nil {
+			place := pickPlace + k.id
+			ui.Box().Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill)).IgnoreInput(true).Draw(func(pt *ui.Painter, r ui.Rect) { cardSurface(pt, r, &sp, place) })
+		}
 	})
 }
 

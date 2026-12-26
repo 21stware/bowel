@@ -25,6 +25,7 @@ const onDeskEnv = "BOWEL_TEST_DESK"
 // TestMain runs the tests as ever, or, in the process onDesk starts, inside
 // the app: the other tests run without a main loop, as they expect.
 func TestMain(m *testing.M) {
+	downloadFormerSkins()
 	if os.Getenv(onDeskEnv) == "1" {
 		os.Exit(apptest.Run(m))
 	}

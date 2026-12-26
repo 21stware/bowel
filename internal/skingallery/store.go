@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -163,13 +164,21 @@ func (s *Store) Preview(e Entry, name string) string {
 // Fetch downloads the index and its signature, index.json.sig beside it,
 // and answers the index only when the release key signed it.
 func (s *Store) Fetch(ctx context.Context) (*Index, error) {
+	// Both at once: on a slow line each is seconds of its own.
+	var sig []byte
+	var sigErr error
+	got := make(chan struct{})
+	go func() {
+		defer close(got)
+		sig, sigErr = s.get(ctx, s.indexURL()+".sig", maxSig)
+	}()
 	body, err := s.get(ctx, s.indexURL(), maxIndex)
+	<-got
 	if err != nil {
 		return nil, err
 	}
-	sig, err := s.get(ctx, s.indexURL()+".sig", maxSig)
-	if err != nil {
-		return nil, err
+	if sigErr != nil {
+		return nil, sigErr
 	}
 	if err := Verify(s.key(), body, string(sig)); err != nil {
 		return nil, err
@@ -240,6 +249,31 @@ func (s *Store) Install(ctx context.Context, e Entry) error {
 		return fmt.Errorf("%s: skin.json says version %s, the index %s: %w", e.ID, m.Version, e.Version, ErrHash)
 	}
 	return s.put(s.Dir, pack, e.ID)
+}
+
+// Adopt puts the pack id, whose files the app carries, in Dir as Install
+// does one from the gallery, and registers it. One of that id that is
+// here already stays as it is.
+func (s *Store) Adopt(files fs.FS, id string) error {
+	if !ValidID(id) {
+		return fmt.Errorf("%q is not a skin id", id)
+	}
+	if s.Has(id) {
+		return nil
+	}
+	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
+		return err
+	}
+	stage, err := os.MkdirTemp(s.Dir, ".install-"+id+"-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
+	pack := filepath.Join(stage, id)
+	if err := os.CopyFS(pack, files); err != nil {
+		return err
+	}
+	return s.put(s.Dir, pack, id)
 }
 
 // schema is what packs are checked against. Most runs check none, and

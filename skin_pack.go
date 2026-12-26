@@ -27,21 +27,16 @@ import (
 	"github.com/oboo/moho/internal/skinpack"
 )
 
-// Only the built-in packs are embedded; the other folders of skins/ are in
-// the gallery alone.
+// Only the default pack is built in. The other folders of skins/ are in the
+// gallery (ui_skin_gallery.go); skin_former.go holds those that were built
+// in once.
 //
-//go:embed skins/paper/skin.json skins/broadsheet/skin.json skins/phosphor/skin.json skins/neon/skin.json
-//go:embed skins/blueprint/skin.json skins/sakura/skin.json skins/shanshui/skin.json skins/celadon/skin.json
-//go:embed skins/dunhuang/skin.json skins/dusk/skin.json skins/aurora/skin.json skins/obsidian/skin.json
-//go:embed skins/riso/skin.json skins/mrrobot/skin.json skins/machine/skin.json skins/samaritan/skin.json
-//go:embed skins/christmas/skin.json
-//go:embed skins/aurora/*.png
+//go:embed skins/paper/skin.json
 var skinFS embed.FS
 
 // builtinSkins are the packs the app always has, in the order the settings
 // offer them; the first is the default.
-var builtinSkins = []string{"paper", "broadsheet", "phosphor", "neon", "blueprint", "sakura",
-	"shanshui", "celadon", "dunhuang", "dusk", "aurora", "obsidian", "riso", "mrrobot", "machine", "samaritan", "christmas"}
+var builtinSkins = []string{"paper"}
 
 // skinsMade are the looks made of their packs so far. A pack is read when
 // its skin is first drawn or listed (skinpack.SetBuiltin): the windows draw

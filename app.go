@@ -2053,6 +2053,9 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 	next := old.Clone()
 	fn(&next)
 	next.Tidy()
+	if next.Skin != old.Skin {
+		a.haveSkin(next.Skin) // one that was built in once
+	}
 	if err := next.Validate(); err != nil {
 		return err
 	}
