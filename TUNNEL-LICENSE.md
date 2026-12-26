@@ -1,6 +1,6 @@
 # The iOS VPN tunnel's license
 
-Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). One part of it is not: the VPN tunnel of the iOS app, which Oboo Cheng (the licensor) licenses under the **GNU General Public License, version 3 only** (`GPL-3.0-only`).
+Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). The VPN tunnel of the iOS app is not: Oboo Cheng (the licensor) licenses it under the **GNU General Public License, version 3 only** (`GPL-3.0-only`).
 
 ## What is under the GPL
 
@@ -25,7 +25,7 @@ On the other platforms Bowel runs mihomo, which is under GPL-3.0, as a separate 
 ## What this allows
 
 - **The tunnel.** Anyone may use, change, share and sell it, for commercial purposes too, on the terms of the GPL.
-- **The rest of Bowel.** The GPL gives no right to it. Commercial use needs a commercial license, as before.
+- **The rest of Bowel.** The tunnel's license gives no right to it. Commercial use needs a commercial license, as before.
 - **Building the tunnel.** `build-tunnel.sh` reads three files that are not under the GPL: `mygo.json`, `mobile/ios/Bowel.entitlements` and `internal/iosvpn/swift/Sources/Iosvpn/Iosvpn.swift`. Anyone may also copy, change and share those three in order to build the tunnel or a changed version of it, for any purpose.
 
 ## Source code

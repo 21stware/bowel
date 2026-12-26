@@ -282,9 +282,9 @@ Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE), whi
 
 Linux distributions, package repositories and app stores may build Bowel from source and distribute it, whether or not they are a business, under the [packaging exception](PACKAGING-EXCEPTION.md). Its users still get Bowel for noncommercial use only.
 
-One part has a license of its own: the iOS app's VPN tunnel, which links the mihomo core, is under GPL-3.0. [TUNNEL-LICENSE.md](TUNNEL-LICENSE.md) says which files that covers.
-
 The bundled mihomo core stays under GPL-3.0. The desktop apps carry its license among their resources (`Contents/Resources/licenses/mihomo/` on macOS), the Android app names it in Settings, and each release attaches the matching source. The flag images in `assets/flags/` and the fonts in `resources/fonts/` are third-party files and keep their own licenses.
+
+The iOS app's VPN tunnel links the mihomo core, so it is under GPL-3.0 as well. [TUNNEL-LICENSE.md](TUNNEL-LICENSE.md) says which files that covers.
 
 ## Star history
 
