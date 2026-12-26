@@ -271,7 +271,7 @@ Bowel eskiden Moho olarak adlandırılıyordu. Go modülü hâlâ `github.com/ob
 
 ## Teşekkürler
 
-- [mihomo](https://github.com/MetaCubeX/mihomo): vekil sunucu çekirdeği, GPL-3.0. Yayınlanan uygulamalar onu ayrı bir program olarak çalıştırır ve bağlamaz (linklemez). iOS bağlamak zorundadır, bu yüzden iOS uygulaması yayınlanmamaktadır.
+- [mihomo](https://github.com/MetaCubeX/mihomo): vekil sunucu çekirdeği, GPL-3.0. Yayınlanan uygulamalar onu ayrı bir program olarak çalıştırır ve bağlamaz (linklemez). Henüz yayınlanmamış olan iOS uygulamasında VPN tüneli onu bağlamak zorundadır; bu yüzden [tünel de GPL-3.0 altındadır](TUNNEL-LICENSE.md).
 - [MyGo](https://github.com/egoist/mygo): yerel Go arayüz araç takımı; masaüstünde, Android'de ve iOS'ta.
 - [Raise Sans](resources/windows/fonts/): Windows ve Linux uygulamalarının yazı tipi; [Figtree](https://github.com/erikdkennedy/figtree) ve [Noto Sans SC](https://github.com/notofonts/noto-cjk) yazı tiplerinden oluşturulmuştur, SIL OFL 1.1. macOS ve mobil uygulamalar sistem yazı tiplerini kullanır.
 
@@ -284,6 +284,8 @@ Bowel eskiden Moho olarak adlandırılıyordu. Go modülü hâlâ `github.com/ob
 Bowel, yalnızca ticari olmayan kullanıma izin veren [PolyForm Noncommercial License 1.0.0](LICENSE) altında lisanslanmıştır. Ticari lisansları, Bowel'ı işleten Willingforce LLC verir: [support@willingforce.com](mailto:support@willingforce.com) adresine yazın veya [bir issue açın](https://github.com/21stware/bowel/issues).
 
 Linux dağıtımları, paket depoları ve uygulama mağazaları, bir işletme olup olmadıklarına bakılmaksızın [paketleme istisnası](PACKAGING-EXCEPTION.md) kapsamında Bowel'ı kaynaktan derleyip dağıtabilir. Kullanıcıları yine Bowel'ı yalnızca ticari olmayan amaçlarla edinir.
+
+Bir bölümün kendi lisansı vardır: iOS uygulamasının mihomo çekirdeğini bağlayan VPN tüneli GPL-3.0 altındadır. Hangi dosyaları kapsadığını [TUNNEL-LICENSE.md](TUNNEL-LICENSE.md) açıklar.
 
 Pakete dahil edilen mihomo çekirdeği GPL-3.0 altında kalır. Masaüstü uygulamaları lisansını kaynakları arasında taşır (macOS'ta `Contents/Resources/licenses/mihomo/`), Android uygulaması Ayarlar'da adını belirtir ve her sürüm eşleşen kaynak kodu ekler. `assets/flags/` içindeki bayrak görselleri ve `resources/fonts/` içindeki yazı tipleri üçüncü taraf dosyalardır ve kendi lisanslarını korurlar.
 

@@ -314,7 +314,7 @@ Moho
 
 - **MyGo 支持桌面端、Android 和 iOS**：三端是同一份 Go 代码，手机、平板和电视各有自己的布局，VPN、扫码这些系统功能是原生模块（Android 用 Kotlin，iOS 用 Swift）。iOS 版未发布。
 - 不管界面用什么做，**产品逻辑层都应该写成平台无关的 Go 包**，四端复用，例如路由模板、Provider 管理、状态判定、规则生成。现在 macOS 版就按这个边界来写。
-- iOS 必须把 mihomo **作为库链接进 App**（不能起子进程），所以 App 会受 GPL-3.0 约束，需要开源。iOS 的 Network Extension 还有约 50 MB 的内存上限，要专门优化。Android 上内核是单独的可执行文件，和桌面一样不链接。
+- iOS 不能起子进程，mihomo 只能**作为库链接进 VPN 扩展**（Network Extension）。扩展是单独的程序，整体采用 GPL-3.0；主应用不链接 mihomo，也不和扩展共用代码，许可证不变（见 `TUNNEL-LICENSE.md`）。iOS 的 Network Extension 还有约 50 MB 的内存上限，要专门优化。Android 上内核是单独的可执行文件，和桌面一样不链接。
 - 移动端只有 VPN 一个入口，§2 的状态模型照样成立，只是入口那一行只有一项。
 
 ---

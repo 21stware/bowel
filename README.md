@@ -268,7 +268,7 @@ Bowel was called Moho. The Go module is still `github.com/oboo/moho` and the bun
 
 ## Credits
 
-- [mihomo](https://github.com/MetaCubeX/mihomo): the proxy core, GPL-3.0. The released apps run it as a separate program and do not link it. iOS has to link it, which is why the iOS app isn't released.
+- [mihomo](https://github.com/MetaCubeX/mihomo): the proxy core, GPL-3.0. The released apps run it as a separate program and do not link it. On iOS, where the app isn't released yet, the VPN tunnel has to link it, so [the tunnel is under GPL-3.0 as well](TUNNEL-LICENSE.md).
 - [MyGo](https://github.com/egoist/mygo): the native Go UI toolkit, on the desktop, Android and iOS.
 - [Raise Sans](resources/windows/fonts/): the typeface of the Windows and Linux apps, made from [Figtree](https://github.com/erikdkennedy/figtree) and [Noto Sans SC](https://github.com/notofonts/noto-cjk), SIL OFL 1.1. The macOS and mobile apps use the system's fonts.
 
@@ -281,6 +281,8 @@ Bowel was called Moho. The Go module is still `github.com/oboo/moho` and the bun
 Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE), which allows noncommercial use only. Commercial licenses are issued by Willingforce LLC, which operates Bowel: write to [support@willingforce.com](mailto:support@willingforce.com) or [open an issue](https://github.com/21stware/bowel/issues).
 
 Linux distributions, package repositories and app stores may build Bowel from source and distribute it, whether or not they are a business, under the [packaging exception](PACKAGING-EXCEPTION.md). Its users still get Bowel for noncommercial use only.
+
+One part has a license of its own: the iOS app's VPN tunnel, which links the mihomo core, is under GPL-3.0. [TUNNEL-LICENSE.md](TUNNEL-LICENSE.md) says which files that covers.
 
 The bundled mihomo core stays under GPL-3.0. The desktop apps carry its license among their resources (`Contents/Resources/licenses/mihomo/` on macOS), the Android app names it in Settings, and each release attaches the matching source. The flag images in `assets/flags/` and the fonts in `resources/fonts/` are third-party files and keep their own licenses.
 

@@ -1,4 +1,7 @@
 #!/bin/bash
+# Copyright (c) 2026 Oboo Cheng
+# SPDX-License-Identifier: GPL-3.0-only
+#
 # Builds the iOS app's packet tunnel, the Network Extension the core runs in
 # (an iOS app may start no program of its own): mobile/bridge/tunnel, bound
 # with gomobile as Tunnel.framework, and PacketTunnel/PacketTunnelProvider.swift,
