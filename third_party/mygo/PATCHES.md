@@ -68,6 +68,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | cmd/mygo/{config,bundle,nsis,dev}.go, deeplink.go, internal/{platform,darwin,linux,windows,fake,web,unsupported} 的 deeplink 部分, packages/cli/index.d.ts, docs/{app,configuration}.md（及 docs-zh）(+cli_test.go, deeplink_test.go, internal/linux/deeplink_scheme_test.go) | Bowel 新增 | `optionalUrlSchemes`：别的应用也有的协议（`clash`），安装时不注册，macOS 上以 `LSHandlerRank` `Alternate` 声明，排在别的应用后面，运行时 `RegisterURLScheme` 才成为默认。`URLSchemeHandler`/`SetURLSchemeHandler` 查出并还给原来的应用；macOS 的 `UnregisterURLScheme` 改为交给另一个声明了该协议的应用，没有时返回 `ErrUnsupported` | 未提上游 |
 | cmd/mygo/resources.go, docs/distribution.md (+ios_resources_test.go) | Bowel 新增 | `resources/ios` 只进 iOS 应用，放在包的最上层。原来当成普通目录发到每个平台，`en.lproj` 等语言目录在 iOS 上放不到系统会读的位置 | 待提上游 |
 | cmd/mygo/ios.go (+ios_resources_test.go) | Bowel 新增 | 打 .ipa 时不带 macOS 的扩展属性，原来每个文件都会多出一个 `__MACOSX/…/._` 文件 | 待提上游 |
+| internal/gpu/vulkan/{vk,shared,vulkan}.go (+layout_test.go, pick_test.go) | Bowel 新增 | Linux Vulkan 选卡时查询 `VkPhysicalDeviceDriverProperties`，跳过声明 `conformanceVersion = 0.0.0.0` 的 Intel 开源 Mesa 驱动（`driverID == 6`，即 Haswell/Ivy Bridge 的 `hasvk`，避免 `i915` `rcs0` 挂起与局部重画花屏）；同时为 `vulkan.Renderer` 实现 `TimedOut()`，在 `VK_ERROR_DEVICE_LOST` 时走退避回退内存绘制，避免异步 DMA-BUF 提交流程绕过退避每 6 秒死循环挂起 | Bowel #753，beta.11 和上游 main 都未包含，待提上游 |
 
 ## 还没搬过来的补丁
 
