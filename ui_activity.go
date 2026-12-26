@@ -153,7 +153,13 @@ func newActivityUI() activityUI {
 }
 
 // filterApp opens the page on one app's connections.
-func (a *activityUI) filterApp(app string) { a.showConnsOf("app", app) }
+func (a *activityUI) filterApp(app string) {
+	if !namesApps() { // app is a site (App.buildTick)
+		a.showConnsOf("host", app)
+		return
+	}
+	a.showConnsOf("app", app)
+}
 
 // showLogs opens the page on its logs.
 func (a *activityUI) showLogs() { a.tab.Set(actTabLogs) }
@@ -832,6 +838,9 @@ var actCols = []actCol{
 
 const actGap, actPadX = 10, 4
 
+// actAppCol is 应用 among actCols, left out where no app is known.
+const actAppCol = 1
+
 // actNarrow is whether the table is in a tablet's window too narrow for all
 // its columns (held upright): it then shows what tells a connection apart,
 // and its rate. The rest is in the row's detail, a press away.
@@ -847,7 +856,10 @@ func actWideOnly(i int) bool { return i == 3 || i == 4 || i >= 7 && i <= 9 }
 // actRowWidth is the least width of a row: narrower, the table scrolls sideways.
 func actRowWidth() float32 {
 	w := float32(2*actPadX + actGap*(len(actCols)-1))
-	for _, col := range actCols {
+	for i, col := range actCols {
+		if i == actAppCol && !namesApps() {
+			continue
+		}
 		w += col.w + col.min
 	}
 	return w
@@ -855,7 +867,7 @@ func actRowWidth() float32 {
 
 // actCell sizes an element as column i.
 func actCell(e ui.Element, i int) ui.Element {
-	if actWideOnly(i) && ui.Untrack(actNarrow) {
+	if actWideOnly(i) && ui.Untrack(actNarrow) || i == actAppCol && !namesApps() {
 		return e.Hidden(true)
 	}
 	col := actCols[i]
@@ -1380,6 +1392,12 @@ var actLogFields = []actField{
 	{"route", "路由组", "Route", []string{"route", "group", "路由", "路由组"}},
 }
 
+// actLogFieldsHere are the log's fields the filter offers: 应用 where the
+// system tells of apps.
+func actLogFieldsHere() []actField {
+	return slices.DeleteFunc(slices.Clone(actLogFields), func(f actField) bool { return f.id == "app" && !namesApps() })
+}
+
 // actLogOther is the kind of a line without a [TCP] or the like.
 const actLogOther = "other"
 
@@ -1435,11 +1453,11 @@ func (a *activityUI) logCount(field, v string) int {
 func (u *UI) actLogSrc() *actSrc {
 	a := &u.act
 	s := &actSrc{
-		key: "log-", q: a.logQ, conds: a.logConds, fields: actLogFields,
+		key: "log-", q: a.logQ, conds: a.logConds, fields: actLogFieldsHere(),
 		count:    a.logCount,
 		countFmt: func(n int) string { return fmt.Sprintf(i18n.T("%d 行", "%d lines"), n) },
 		label:    i18n.T("筛选日志", "Filter the log"),
-		example:  i18n.T("也可以直接在框里输入，比如 kind:dns 或 app:arc", "Or type in the bar, as kind:dns or app:arc"),
+		example:  actExample(i18n.T("也可以直接在框里输入，比如 kind:dns 或 app:arc", "Or type in the bar, as kind:dns or app:arc")),
 		note: func(f string) string {
 			if f == "app" || f == "route" {
 				return i18n.T("提到它的行", "The lines that name it")

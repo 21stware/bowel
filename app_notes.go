@@ -258,6 +258,9 @@ func (a *App) notes(evs []monitor.Event, routeOf func(group, rule string) string
 	type key struct{ app, host string }
 	seen := map[key]bool{}
 	for _, e := range evs {
+		if !namesApps() {
+			e.App = ""
+		}
 		k := key{e.App, e.Host}
 		if !e.Failed || seen[k] {
 			continue

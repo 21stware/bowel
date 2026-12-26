@@ -191,7 +191,12 @@ func shotWords(v any) {
 	if words == nil {
 		return
 	}
-	rep := strings.NewReplacer(words...)
+	replaceWords(v, strings.NewReplacer(words...))
+}
+
+// replaceWords has rep replace in every string under v, which is a pointer,
+// but a Place's.
+func replaceWords(v any, rep *strings.Replacer) {
 	var walk func(v reflect.Value)
 	walk = func(v reflect.Value) {
 		switch v.Kind() {

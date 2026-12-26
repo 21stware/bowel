@@ -613,7 +613,7 @@ type RouteTick struct {
 }
 
 type AppRate struct {
-	App   string `json:"app"`
+	App   string `json:"app"`  // or its site, where no app is known (namesApps)
 	Host  string `json:"host"` // its busiest destination
 	Route string `json:"route"`
 	Down  int64  `json:"down"`

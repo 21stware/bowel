@@ -1568,11 +1568,13 @@ func (u *UI) coreSection(p *pal, _ settings.Settings) {
 			func() bool { return u.shownSettings().UnifiedDelay }, func(s *settings.Settings, on bool) { s.UnifiedDelay = on })
 		u.optSwitch(p, "tcpc", i18n.T("TCP 并发", "TCP concurrent"), i18n.T("一个域名有多个 IP 时同时连，用最先连上的", "When a domain has several IPs, dial them all and use the first to connect"),
 			func() bool { return u.shownSettings().TCPConcurrent }, func(s *settings.Settings, on bool) { s.TCPConcurrent = on })
-		optRow(p, i18n.T("进程匹配", "Process matching"), i18n.T("找出连接来自哪个 App；strict 只在规则用到时找", "Find the app behind a connection; strict only when a rule needs it"), func() {
-			u.optChoice(p, "findproc", i18n.T("进程匹配", "Process matching"), core.FindProcess, func() string { return u.shownSettings().FindProcess }, func(v string) {
-				u.setOpt(func(s *settings.Settings) { s.FindProcess = v })
+		if namesApps() {
+			optRow(p, i18n.T("进程匹配", "Process matching"), i18n.T("找出连接来自哪个 App；strict 只在规则用到时找", "Find the app behind a connection; strict only when a rule needs it"), func() {
+				u.optChoice(p, "findproc", i18n.T("进程匹配", "Process matching"), core.FindProcess, func() string { return u.shownSettings().FindProcess }, func(v string) {
+					u.setOpt(func(s *settings.Settings) { s.FindProcess = v })
+				})
 			})
-		})
+		}
 		optRow(p, i18n.T("TLS 指纹", "TLS fingerprint"), i18n.T("所有节点的 TLS 握手模仿的浏览器", "The browser every node's TLS handshake imitates"), func() {
 			labels := make([]string, len(core.Fingerprints))
 			for i, f := range core.Fingerprints {

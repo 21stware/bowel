@@ -33,6 +33,10 @@ ipa=build/ios-arm64/bowel-$version.ipa
 unzip -q "$ipa" -d "$tmp/ipa"
 app=$(ls -d "$tmp"/ipa/Payload/*.app)
 codesign --verify --deep --strict "$app"
+# The languages the App Store lists, and iOS asks for permissions in.
+for lang in en zh-Hans zh-Hant ja; do
+  [ -s "$app/$lang.lproj/InfoPlist.strings" ] || { echo "$ipa has no $lang.lproj" >&2; exit 1; }
+done
 for b in "$app" "$app/PlugIns/PacketTunnel.appex"; do
   id=com.willingforce.bowel
   [ "$b" = "$app" ] || id=$id.tunnel

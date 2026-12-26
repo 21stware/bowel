@@ -115,7 +115,7 @@ func phoneCellName(id string) string {
 	case "routes":
 		return i18n.T("路由组", "Route groups")
 	case "apps":
-		return i18n.T("谁在用", "Who's using it")
+		return usingWord()
 	case "events":
 		return i18n.T("刚刚", "Just now")
 	}
@@ -510,7 +510,7 @@ func phoneGroupLine(p *pal, col style.Color, name string, trail func()) ui.Eleme
 // app with the most.
 func (u *UI) phoneAppsNormal(p *pal) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-		phoneCellHead(p, i18n.T("谁在用", "Who's using it"), nil)
+		phoneCellHead(p, usingWord(), nil)
 		ui.Column().Style(style.Padding(0, phoneX), style.Gap(space1)).Children(func() {
 			ui.RichText(func() {
 				ui.Text(func() string { return fmt.Sprint(u.tick.Get().Active) }).Style(style.FontSize(phoneTextTitle), style.FontWeight(600), style.TextColor(p.ink))
@@ -519,6 +519,9 @@ func (u *UI) phoneAppsNormal(p *pal) {
 			ui.Text(func() string {
 				if apps := u.tick.Get().Apps; len(apps) > 0 {
 					return apps[0].App + " · " + fmtRate(apps[0].Down)
+				}
+				if !namesApps() {
+					return i18n.T("没有连接", "No connections")
 				}
 				return i18n.T("现在没人在用", "Nobody right now")
 			}).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))

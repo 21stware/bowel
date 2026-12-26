@@ -3219,6 +3219,9 @@ func (a *App) convConn(c monitor.Conn) Conn {
 		Down: c.Down, Up: c.Up, DownRate: c.DownRate, UpRate: c.UpRate, Start: c.Start, End: c.End,
 		Status: c.Status, Error: c.Error, Source: c.Source,
 	}
+	if !namesApps() {
+		v.App, v.Process = "", ""
+	}
 	for i := len(c.Chains) - 1; i >= 0; i-- {
 		if a.isBackupStep(c.Chains[i]) {
 			continue // one node's own group: says nothing the node doesn't
@@ -3318,7 +3321,7 @@ func (a *App) buildTick() Tick {
 	t := Tick{Down: n.Down, Up: n.Up, Memory: n.Memory, ByRoute: map[string]int64{}, Active: n.Active,
 		TodayDown: n.TodayDown, TodayUp: n.TodayUp, MonthDown: n.MonthDown, Apps: []AppRate{}, Events: []Event{},
 		// Only "always" asks the core to look every connection up.
-		AppsUnknown: n.Unnamed && a.settings.Get().FindProcess == "always",
+		AppsUnknown: namesApps() && n.Unnamed && a.settings.Get().FindProcess == "always",
 		Failed:      failed}
 	for g, v := range n.ByGroup {
 		// A DIRECT group can be the direct route or the default's DIRECT; count it as direct.
@@ -3370,7 +3373,9 @@ func (a *App) buildTick() Tick {
 		if !seen || c.DownRate > b.rate || c.DownRate == b.rate &&
 			(c.Start.Before(b.start) || c.Start.Equal(b.start) && c.ID > b.id) {
 			best[k] = top{c.DownRate, c.Start, c.ID}
-			r.Host, r.Route = c.Host, route
+			if r.Host, r.Route = c.Host, route; r.Host == r.App {
+				r.Host = "" // a site's own name, said already
+			}
 		}
 	}
 	// A group's route is the same for each of its connections: worked out
@@ -3387,6 +3392,7 @@ func (a *App) buildTick() Tick {
 		return id
 	}
 	for _, c := range a.mon.Rates() {
+		c.App = tickApp(c.App, c.Host)
 		route := routeOf(c.Group, c.Rule)
 		count(appIn{app: c.App}, c, route)
 		if route != "" {
@@ -3424,11 +3430,28 @@ func (a *App) buildTick() Tick {
 		}
 	}
 	for _, e := range all[:min(len(all), 30)] {
-		ev := Event{Time: e.Time, Text: e.App + " → " + e.Host, Route: routeOf(lastOf(e.Chains), "x"), Failed: e.Failed}
+		ev := Event{Time: e.Time, Text: eventWords(e.App, e.Host), Route: routeOf(lastOf(e.Chains), "x"), Failed: e.Failed}
 		ev.Node, ev.ExitUnknown = a.exitOf(e.Chains, ev.Route, e.Failed)
 		t.Events = append(t.Events, ev)
 	}
 	return t
+}
+
+// tickApp is what a tick counts app's connection to host under: the app,
+// or the site where no app is known.
+func tickApp(app, host string) string {
+	if namesApps() {
+		return app
+	}
+	return routes.Site(host)
+}
+
+// eventWords says that app connected to host.
+func eventWords(app, host string) string {
+	if namesApps() {
+		return app + " → " + host
+	}
+	return host
 }
 
 // topApps are the busiest of apps, in order, the same ones each time for

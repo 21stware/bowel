@@ -35,8 +35,8 @@
     "entitlements": "mobile/ios/Bowel.entitlements",
     "infoPlist": {
       "ITSAppUsesNonExemptEncryption": null,
-      "NSCameraUsageDescription": "bowel 用摄像头扫描订阅或节点的二维码。",
-      "NSLocalNetworkUsageDescription": "找到同一网络里的 Bowel，互相发送配置。",
+      "NSCameraUsageDescription": "Scans the QR code of a subscription or a node, when you ask it to.",
+      "NSLocalNetworkUsageDescription": "Finds other devices running Bowel on this network, to send and receive settings.",
       "NSBonjourServices": [
         "_bowel._tcp"
       ]
