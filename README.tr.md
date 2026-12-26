@@ -79,7 +79,7 @@ Sistem vekil sunucusu (proxy) devralmasını açıp kapatın, vekil sunucu modla
 <img src="site/shots/panel-en.webp" width="300" alt="Menü çubuğu paneli">
 
 ### Temalar
-Tüm arayüzün görünümünü değiştiren on yedi tema; topluluğun yaptıkları [tema galerisinde](https://bowel.dev/skins/), Bowel tek tıkla açar.
+Temalar tüm arayüzün görünümünü değiştirir. Ayarlar > Görünüm altındaki [tema galerisinde](https://bowel.dev/skins/) bir temaya basınca indirilir, bir daha basınca uygulanır; yirmiden fazla tema var, bazılarını topluluk yaptı.
 
 <table>
   <tr>

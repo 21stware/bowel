@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"maps"
 	"os"
 	"path/filepath"
@@ -88,6 +89,9 @@ type importedConfig struct {
 	setFiles  map[string][]byte
 	packs     map[string]pack.Meta
 	packFiles map[string][]byte
+	// skin is the file's skin when it isn't on this machine, with its theme
+	// color: settings keeps the one worn here until fetchSkin has it.
+	skin, accent string
 }
 
 // readImport reads and checks the file at path against the settings of
@@ -149,7 +153,17 @@ func readImport(path, password string, local settings.Settings) (importedConfig,
 		s.Routing.Below = ""
 	}
 	c.settings = settings.KeepMachine(local, s)
-	if err := c.settings.Validate(); err != nil {
+	check := c.settings
+	if id := s.Skin; id != "" && !settings.KnownSkin(id) {
+		// A skin isn't in the file, and one that isn't here is no reason to
+		// refuse the rest of it.
+		if formerSkin(id) == nil {
+			c.skin, c.accent = id, s.Accent
+			c.settings.Skin, c.settings.Accent = local.Skin, local.Accent
+		}
+		check.Skin = settings.Defaults.Skin
+	}
+	if err := check.Validate(); err != nil {
 		return c, err
 	}
 	return c, nil
@@ -248,6 +262,15 @@ func (a *App) importConfigMode(path, password string, mode configmerge.Mode) err
 	a.keepRuleSets()
 	_ = os.Rename(undo+".new", undo)
 	a.refresh()
+	if c.skin != "" {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			if err := a.fetchSkin(ctx, c.skin, c.accent); err != nil {
+				log.Printf("skins: %s, of the imported configuration: %v", c.skin, err)
+			}
+		}()
+	}
 	return nil
 }
 

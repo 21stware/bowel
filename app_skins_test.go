@@ -169,17 +169,13 @@ func TestPhoneKeepsLoadedSkin(t *testing.T) {
 		t.Fatalf("the skin is gone after a restart: wearing %s", a.settings.Get().Skin)
 	}
 
-	// It is in the list, the only one a phone has, and can be removed.
+	// It is among the user's skins, and can be removed.
 	st = skinStoreFor(a)
-	tt := ui.NewTesterWith(func() { u.skinGallerySection(palette(), settings.Settings{}) }, 900, 900, ui.TesterOptions{ReduceMotion: true})
+	i18n.Set("en")
+	tt := ui.NewTesterWith(func() { u.mySkins(palette(), st) }, 900, 3000, ui.TesterOptions{ReduceMotion: true})
 	tt.Advance(time.Second)
-	if err := tt.Click("Remove"); err != nil {
-		t.Fatalf("%v: %q", err, tt.Texts())
-	}
-	tt.Frame()
-	if err := tt.Click("Confirm remove"); err != nil {
-		t.Fatalf("%v: %q", err, tt.Texts())
-	}
+	press(t, tt, "Remove")
+	press(t, tt, "Press again to remove")
 	pump("the removal", func() bool { return !st.IsMine("frost") && skinGal.st.Peek().busy["frost"] == "" })
 	if skinpack.Get("frost") != nil {
 		t.Error("still drawn after it was removed")

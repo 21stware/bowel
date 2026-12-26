@@ -76,7 +76,7 @@ Toggle system proxy takeover, switch proxy modes, and pick the node for traffic 
 <img src="site/shots/panel-en.webp" width="300" alt="Menu bar panel">
 
 ### Skins
-Seventeen skins that change the look of the whole interface, and more made by the community in the [skin gallery](https://bowel.dev/skins/), which Bowel opens with a click. Or describe one to Claude Code or another agent: it writes the skin, shows it to you and puts it on, with nothing but the installed app ([how](skins/README.md)).
+Skins change the look of the whole interface. In Settings > Appearance, press one in the [skin gallery](https://bowel.dev/skins/) to download it, and press it again to put it on; more than twenty are there, some made by the community. Or describe one to Claude Code or another agent: it writes the skin, shows it to you and puts it on, with nothing but the installed app ([how](skins/README.md)).
 
 <table>
   <tr>

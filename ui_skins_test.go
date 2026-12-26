@@ -90,7 +90,7 @@ func TestSkinPick(t *testing.T) {
 	u := fixtureUI()
 	u.editSnap(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
 	u.set.section.Set("look") // the skins are under 外观
-	tt := ui.NewTesterWith(u.settingsView, 760, 1300, ui.TesterOptions{})
+	tt := ui.NewTesterWith(u.settingsView, 760, 3000, ui.TesterOptions{})
 	tt.Advance(time.Second)
 	if err := tt.Click("霓虹"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())

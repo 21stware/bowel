@@ -28,7 +28,7 @@ To do its work, Bowel connects to services that others run. Each sees the IP add
 | Cloudflare | While Bowel is running, and when you test a node | Requests that measure a node's delay and speed, and that tell where a connection leaves from. One of them goes out directly, to show your own location |
 | Services with a route group of their own, such as OpenAI | When a node is tested for them | A test request, with nothing about you in it |
 | jsDelivr | About once a month, and when you update the rule data | Requests for public databases of IP addresses and domains |
-| bowel.dev, on GitHub Pages | When you open the skin or pack gallery, and once a day if you use a pack from it | Requests for the lists and files |
+| bowel.dev, on GitHub Pages | When Settings › Appearance shows the skin gallery (on a TV, when you open Settings), and when you open the pack gallery; when you download a skin, or import a configuration whose skin this device doesn't have; and once a day if you use a pack from the gallery | Requests for the lists, preview pictures and files |
 | GitHub | On desktop and Android, to look for a new version. On iOS the App Store does this | A request for the latest release |
 
 ## Your local network

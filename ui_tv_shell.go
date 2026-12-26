@@ -261,6 +261,12 @@ func (u *UI) tvKeepFocus() {
 	}
 }
 
+// tvOn says whether the remote is on the element of key now.
+func (u *UI) tvOn(key string) bool {
+	e, ok := u.tvs().els[key]
+	return ok && e.Valid() && ui.Untrack(e.Focused)
+}
+
 // tvFirstFocus gives e the focus as the window first shows, once: the
 // takeover on 主页, else the page's own name along the top. A remote can
 // only move a focus that is somewhere.

@@ -490,3 +490,29 @@ func TestCover(t *testing.T) {
 		}
 	}
 }
+
+// The app's list shows the thumbnail in its language and appearance, else
+// the nearest there is; an index made before thumbnails has its covers.
+func TestThumb(t *testing.T) {
+	all := map[string]string{"app-light": "a", "app-dark": "b"}
+	for _, n := range ThumbNames() {
+		all[n] = n
+	}
+	for _, c := range []struct {
+		previews map[string]string
+		lang     string
+		dark     bool
+		want     string
+	}{
+		{all, "zh", false, "thumb-light-zh"},
+		{all, "zh-Hant", true, "thumb-dark-zh-Hant"},
+		{all, "ko", true, "thumb-dark-en"},
+		{map[string]string{"app-dark": "", "thumb-dark-ja": "", "thumb-dark-en": ""}, "ja", false, "thumb-dark-ja"},
+		{map[string]string{"app-light": "", "app-dark": ""}, "zh", true, "app-dark"},
+		{nil, "zh", false, ""},
+	} {
+		if got := (Entry{Previews: c.previews}).Thumb(c.lang, c.dark); got != c.want {
+			t.Errorf("Thumb(%s, %v) of %v = %q, want %q", c.lang, c.dark, c.previews, got, c.want)
+		}
+	}
+}
