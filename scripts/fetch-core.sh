@@ -103,7 +103,9 @@ source below with these changes, which mobile/android/build.sh makes:
   - tunnel/tunnel.go: with a package-name resolver, the resolver alone
     finds the app behind a connection, as Android 10 and later require;
   - owner_android.go, from mobile/android/owner, is added to its main
-    package as that resolver.
+    package as that resolver, with the package it is in.
+What bowel adds and changes here is under the GNU General Public License,
+version 3, as well.
 bowel's source code, with build.sh and these files, is attached to each
 bowel release."
   source_copy
