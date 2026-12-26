@@ -29,9 +29,12 @@
     }
   },
   "ios": {
-    "identifier": "com.oboo.bowel",
+    "identifier": "com.willingforce.bowel",
+    "icon": "assets/icon/AppIcon.icon",
     "team": "939CP8MJL6",
+    "entitlements": "mobile/ios/Bowel.entitlements",
     "infoPlist": {
+      "ITSAppUsesNonExemptEncryption": null,
       "NSCameraUsageDescription": "bowel 用摄像头扫描订阅或节点的二维码。",
       "NSLocalNetworkUsageDescription": "找到同一网络里的 Bowel，互相发送配置。",
       "NSBonjourServices": [

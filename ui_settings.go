@@ -1912,9 +1912,11 @@ func (u *UI) aboutRows() [][2]string {
 	rows := [][2]string{
 		{i18n.T("内核版本", "Core version"), ver},
 		{i18n.T("内核状态", "Core state"), state},
-		{i18n.T("运行配置", "Running config"), path},
-		{i18n.T("代理内核", "Proxy core"), i18n.T("mihomo · GPL-3.0 · 不提供任何担保 · 许可证随应用附带，源码见 github.com/21stware/bowel/releases", "mihomo · GPL-3.0 · no warranty · license included in the app, source at github.com/21stware/bowel/releases")},
 	}
+	if !onIOS { // a path nothing on an iPhone can open, wider than its screen
+		rows = append(rows, [2]string{i18n.T("运行配置", "Running config"), path})
+	}
+	rows = append(rows, [2]string{i18n.T("代理内核", "Proxy core"), i18n.T("mihomo · GPL-3.0 · 不提供任何担保 · 许可证随应用附带，源码见 github.com/21stware/bowel/releases", "mihomo · GPL-3.0 · no warranty · license included in the app, source at github.com/21stware/bowel/releases")})
 	if snap.Core.Memory > 0 {
 		rows = append(rows, [2]string{i18n.T("内核内存", "Core memory"), fmtBytes(snap.Core.Memory)})
 	}
@@ -1948,22 +1950,31 @@ func (u *UI) aboutSection(p *pal, _ settings.Settings) {
 				ui.DynamicOn(func() string { return fmt.Sprint(u.aboutRows()) }, func(string) { kv(p, ui.Untrack(u.aboutRows)) })
 			})
 		}
-		optRow(p, i18n.T("项目主页", "Project"), i18n.T("源码、问题反馈和新版本在 GitHub 上，使用说明在 bowel.dev", "Source, issues and releases are on GitHub; the user guide is at bowel.dev"), func() {
+		where := i18n.T("源码、问题反馈和新版本在 GitHub 上，使用说明在 bowel.dev", "Source, issues and releases are on GitHub; the user guide is at bowel.dev")
+		if onIOS { // new versions come from the App Store
+			where = i18n.T("源码和问题反馈在 GitHub 上，使用说明在 bowel.dev", "Source and issues are on GitHub; the user guide is at bowel.dev")
+		}
+		optRow(p, i18n.T("项目主页", "Project"), where, func() {
 			btn(p, "GitHub").Key("github").OnClick(func() { u.browse(projectURL) })
 			btn(p, i18n.T("使用指南", "User guide")).Key("guide").OnClick(func() { u.browse(docsURL()) })
+			if onIOS {
+				btn(p, i18n.T("隐私政策", "Privacy policy")).Key("privacy").OnClick(func() { u.browse(privacyURL()) })
+			}
 		})
-		u.updateRow(p)
-		optRow(p, i18n.T("运行配置", "Running config"), i18n.T("Bowel 生成、mihomo 正在用的配置文件", "The config file Bowel writes and mihomo runs on"), func() {
-			btn(p, revealLabel()).Key("reveal").OnClick(func() {
-				if u.app != nil {
-					go func() {
-						if err := u.app.revealConfig(); err != nil {
-							u.settingsToast(err.Error())
-						}
-					}()
-				}
+		if !onIOS { // the App Store updates it, and there is no Finder to show a file in
+			u.updateRow(p)
+			optRow(p, i18n.T("运行配置", "Running config"), i18n.T("Bowel 生成、mihomo 正在用的配置文件", "The config file Bowel writes and mihomo runs on"), func() {
+				btn(p, revealLabel()).Key("reveal").OnClick(func() {
+					if u.app != nil {
+						go func() {
+							if err := u.app.revealConfig(); err != nil {
+								u.settingsToast(err.Error())
+							}
+						}()
+					}
+				})
 			})
-		})
+		}
 	})
 	optGroup(p, i18n.T("重置", "Reset"), func() {
 		u.optDanger(p, "reset", i18n.T("恢复默认", "Restore defaults"), i18n.T("内核的选项回到 Bowel 的默认；端口、局域网、接管和语言不变", "The core's options go back to Bowel's defaults; the port, LAN, takeover and language stay"),
