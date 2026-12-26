@@ -27,7 +27,7 @@ Settings › Background & VPN keeps Bowel and its VPN up:
 
 Add the "Bowel" tile to the Quick Settings panel you pull down (edit the panel and drag it in). The tile is lit while the VPN runs.
 
-- **Tap**: turns the VPN on or off. On a locked phone it asks you to unlock first. If Bowel has not yet been allowed to run a VPN, a tap opens Bowel to give that permission in the app.
+- **Tap**: turns the VPN on or off, and the panel closes. On a locked phone it asks you to unlock first. If Bowel has not yet been allowed to run a VPN, a tap opens Bowel to give that permission in the app.
 - **Long-press**: opens Bowel.
 
 ## Apps that skip Bowel
