@@ -91,7 +91,7 @@ internal/droidscan         Android's QR scanner (Kotlin)
 internal/droidtv           whether the Android device is a TV, and its address (Kotlin)
 internal/droidnsd          附近的 Bowel's announcement and search on Android (Kotlin)
 internal/nearby            附近的 Bowel: the endpoint, DNS-SD, what an offer holds
-mobile/android/build.sh    builds mihomo for Android, patched, and launcher/, which hands it the VPN's TUN descriptor
+mobile/android/build.sh    builds mihomo for Android, patched and with owner/ (GPL-3.0, as it is linked into mihomo), and launcher/, which hands it the VPN's TUN descriptor
 mobile/ios, mobile/bridge/tunnel  iOS's packet tunnel, which links the core; not released
 prototype/                 the interaction prototype and its history
 site/                      the website; site/shots/ is rendered by scripts/site-shots.sh

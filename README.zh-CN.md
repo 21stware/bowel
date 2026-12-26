@@ -282,7 +282,7 @@ Bowel 采用 [PolyForm Noncommercial License 1.0.0](LICENSE) 授权，仅限非�
 
 Linux 发行版、软件仓库和应用商店可以依照[打包豁免](PACKAGING-EXCEPTION.md)从源码编译并分发 Bowel，分发方是否为商业机构都可以。最终用户拿到的 Bowel 仍仅限非商业用途。豁免以英文原文为准。
 
-随应用打包的 mihomo 内核仍适用 GPL-3.0。桌面版的资源目录里附有它的许可证（macOS 上是 `Contents/Resources/licenses/mihomo/`），Android 版在设置中注明，每个 Release 都附带对应版本的源码。`assets/flags/` 中的旗帜图片和 `resources/fonts/` 中的字体属于第三方文件，仍适用各自的许可证。
+随应用打包的 mihomo 内核仍适用 GPL-3.0。桌面版的资源目录里附有它的许可证（macOS 上是 `Contents/Resources/licenses/mihomo/`），Android 版在设置中注明，每个 Release 都附带对应版本的源码。Android 版的内核里还编入了 Bowel 自己的一小部分代码（[`mobile/android/owner`](mobile/android/owner)），这部分同样采用 GPL-3.0。`assets/flags/` 中的旗帜图片和 `resources/fonts/` 中的字体属于第三方文件，仍适用各自的许可证。
 
 ## Star 趋势
 
