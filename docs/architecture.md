@@ -100,4 +100,4 @@ resources/icon.png         the fallback icon, for macOS before 26 and `mygo dev`
 entitlements.plist         the camera, which a Developer ID build's hardened runtime needs
 ```
 
-mihomo is GPL-3.0; Bowel runs it as a separate program and does not link it.
+mihomo is GPL-3.0; Bowel runs it as a separate program and does not link it. The exception is iOS's packet tunnel, a program of its own that links mihomo and is under GPL-3.0 itself (`TUNNEL-LICENSE.md`): it and the app use none of each other's code, which `internal/iosvpn/license_test.go` checks.

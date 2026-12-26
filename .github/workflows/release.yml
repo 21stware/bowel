@@ -63,8 +63,8 @@
 #
 # iOS is not released yet and builds, unsigned, only when run by hand. The app
 # itself links no mihomo; its VPN tunnel, an extension in the app's bundle
-# (PlugIns/PacketTunnel.appex), links mihomo (GPL-3.0), which the PolyForm
-# license and the README's "does not link it" do not cover.
+# (PlugIns/PacketTunnel.appex), links mihomo (GPL-3.0) and is under GPL-3.0
+# itself, not the PolyForm license: see TUNNEL-LICENSE.md.
 name: Release
 
 on:
