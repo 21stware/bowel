@@ -373,6 +373,13 @@ func pickDevice(cands []*candidate, pick string, software bool) (*candidate, err
 	return best, nil
 }
 
+// nonConformant reports whether driver properties populated by the driver
+// declare a non-conformant Vulkan implementation (0.0.0.0), such as Mesa's
+// incomplete Intel Haswell/Ivy Bridge hasvk driver.
+func nonConformant(drv *physicalDeviceDriverProperties) bool {
+	return (drv.driverID != 0 || drv.driverName[0] != 0) && drv.conformanceVersion == ([4]byte{})
+}
+
 // examine finds what a physical device has, and whether it can draw.
 func (d *device) examine(index int, phys uintptr, api uint32) *candidate {
 	c := &candidate{phys: phys, index: index, exts: map[string]bool{}}
@@ -392,6 +399,16 @@ func (d *device) examine(index int, phys uintptr, api uint32) *candidate {
 		call(d.inst.enumerateDeviceExtensionProperties, phys, 0, uintptr(unsafe.Pointer(&n)), uintptr(unsafe.Pointer(&exts[0])))
 		for _, e := range exts[:n] {
 			c.exts[gostr(e.name[:])] = true
+		}
+	}
+	if c.api >= apiVersion12 || c.exts["VK_KHR_driver_properties"] {
+		var drv physicalDeviceDriverProperties
+		drv.sType = stPhysicalDeviceDriverProperties
+		p2 := physicalDeviceProperties2{sType: stPhysicalDeviceProperties2, next: unsafe.Pointer(&drv)}
+		call(d.inst.getPhysicalDeviceProperties2, phys, uintptr(unsafe.Pointer(&p2)))
+		if nonConformant(&drv) {
+			c.usable = "driver is not Vulkan-conformant"
+			return c
 		}
 	}
 	dyn := dynamicRenderingFeatures{sType: stDynamicRenderingFeatures}

@@ -4,6 +4,7 @@ package vulkan
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -58,5 +59,48 @@ func TestPickDeviceFollowsVulkanOrder(t *testing.T) {
 	}
 	if _, err := pickDevice(devices(), "radeon", false); err == nil || errors.Is(err, ErrNoGPU) {
 		t.Errorf("pickDevice of a device none is named = %v, want an error naming MYGO_GPU_DEVICE", err)
+	}
+	nonConf := []*candidate{{index: 0, name: "Intel(R) HD Graphics 4600 (HSW GT2)", kind: physicalDeviceTypeIntegrated, usable: "driver is not Vulkan-conformant"}}
+	if _, err := pickDevice(nonConf, "", false); !errors.Is(err, ErrNoGPU) || !strings.Contains(err.Error(), "driver is not Vulkan-conformant") {
+		t.Errorf("pickDevice of non-conformant GPU = %v, want ErrNoGPU with reason", err)
+	}
+}
+
+func TestNonConformantDriver(t *testing.T) {
+	var withName physicalDeviceDriverProperties
+	copy(withName.driverName[:], "Intel open-source Mesa driver")
+	for _, tc := range []struct {
+		name string
+		drv  physicalDeviceDriverProperties
+		want bool
+	}{
+		{name: "hasvk 0.0.0.0", drv: physicalDeviceDriverProperties{driverID: 6}, want: true},
+		{name: "conformant", drv: physicalDeviceDriverProperties{driverID: 4, conformanceVersion: [4]byte{1, 4, 1, 3}}, want: false},
+		{name: "unpopulated", drv: physicalDeviceDriverProperties{}, want: false},
+		{name: "name set with 0.0.0.0", drv: withName, want: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := nonConformant(&tc.drv); got != tc.want {
+				t.Errorf("nonConformant = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRendererTimedOutOnDeviceLost(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		r    Renderer
+		want bool
+	}{
+		{name: "device lost", r: Renderer{err: &vkError{"vkWaitForFences", vkErrorDeviceLost}}, want: true},
+		{name: "other vk error", r: Renderer{err: &vkError{"vkAllocateMemory", -1}}, want: false},
+		{name: "no error", r: Renderer{}, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.r.TimedOut(); got != tc.want {
+				t.Errorf("TimedOut() = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
