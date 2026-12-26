@@ -2230,7 +2230,21 @@ func (u *UI) watchSpeed(p *pal, size float32, up bool) ui.Element {
 
 // ---- 应用 ----
 
-func appsWord() string { return i18n.T("应用", "Apps") }
+func appsWord() string {
+	if !namesApps() {
+		return i18n.T("网站", "Sites")
+	}
+	return i18n.T("应用", "Apps")
+}
+
+// usingWord heads what goes through now, by who uses it: the apps, or
+// their sites where no app is known.
+func usingWord() string {
+	if !namesApps() {
+		return i18n.T("网站", "Sites")
+	}
+	return i18n.T("谁在用", "Who's using it")
+}
 
 // shownApps are the apps of the group shown, or all.
 func (u *UI) shownApps() []AppRate { return u.shownFlow().apps }
@@ -2291,7 +2305,11 @@ func (u *UI) appsWatch(p *pal, box ui.Rect) {
 // appsWatchOpen is 应用 open; an app leads to its connections in 活动.
 func (u *UI) appsWatchOpen(p *pal) {
 	u.detailHead(p, "apps", appsWord(), func() {
-		detailTitle(p, i18n.T("正在使用网络的应用", "Apps using the network"))
+		title := i18n.T("正在使用网络的应用", "Apps using the network")
+		if !namesApps() {
+			title = i18n.T("正在访问的网站", "Sites in use")
+		}
+		detailTitle(p, title)
 	}, func() {
 		btn(p, i18n.T("在活动中查看 →", "View in Activity →")).OnClick(u.openAllConns)
 	})

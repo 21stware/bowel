@@ -761,7 +761,10 @@ func packIPA(work, bundle, ipa string) error {
 		return err
 	}
 	os.Remove(ipa)
-	cmd := exec.Command("ditto", "-c", "-k", "--sequesterRsrc", "--keepParent", "Payload", ipa)
+	// Extended attributes, which macOS puts on every file it did not see
+	// made (com.apple.provenance), would each add a ._ file in __MACOSX; an
+	// iOS bundle's signature is all in _CodeSignature and the programs.
+	cmd := exec.Command("ditto", "-c", "-k", "--norsrc", "--noextattr", "--noacl", "--keepParent", "Payload", ipa)
 	cmd.Dir = stage
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("ditto failed: %v\n%s", err, out)

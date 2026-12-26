@@ -495,3 +495,99 @@ func TestPhoneTitleHasAnEdgeOnceScrolled(t *testing.T) {
 		})
 	}
 }
+
+// iOS tells a VPN of no app, so what goes through is listed by its sites:
+// nowhere is an app called 未知, no column or filter is for one, and
+// nothing says the core fails at telling them.
+func TestIOSListsSitesForApps(t *testing.T) {
+	asIOS(t)
+	defer func(on bool) { tabletTest = on }(tabletTest)
+	tabletTest = true
+	if ids := actFieldIDs(); slices.Contains(ids, "app") {
+		t.Errorf("the filter offers an app: %q", ids)
+	}
+	for _, f := range actLogFieldsHere() {
+		if f.id == "app" {
+			t.Error("the log's filter offers an app")
+		}
+	}
+	if len(actLogFields) != 3 {
+		t.Errorf("actLogFields changed: %v", actLogFields)
+	}
+	u := fixtureUI()
+	u.tick.Update(func(t *Tick) {
+		t.Apps = []AppRate{{App: "youtube.com", Host: "i.ytimg.com", Route: "media", Down: 1210000, Conns: 18}}
+	})
+	for _, size := range [][2]float32{{402, 874}, {1032, 1376}} {
+		u.page.Set("home")
+		tt := ui.NewTester(u.view, size[0], size[1])
+		phoneSettle(tt)
+		if tt.HasText("谁在用") {
+			t.Errorf("%v: 主页 asks who uses it: %q", size, tt.Texts())
+		}
+		u.page.Set("activity")
+		phoneSettle(tt)
+		if tt.HasText("应用") {
+			t.Errorf("%v: 活动 has a column of apps: %q", size, tt.Texts())
+		}
+	}
+	u.act.filterApp("youtube.com")
+	if got := u.act.conds.Peek(); len(got) != 1 || got[0].Field != "host" {
+		t.Errorf("a site opens the connections by %v, want by host", got)
+	}
+}
+
+// On iOS a tick counts the traffic by site, and an event names its host
+// alone; on a computer, by the app.
+func TestIOSTickCountsSites(t *testing.T) {
+	const host = "rr3---sn-i3b7kn.googlevideo.com"
+	if got, ev := tickApp("Arc", host), eventWords("Arc", host); got != "Arc" || ev != "Arc → "+host {
+		t.Errorf("a computer counts it under %q and says %q", got, ev)
+	}
+	asIOS(t)
+	if got, ev := tickApp("未知", host), eventWords("未知", host); got != "googlevideo.com" || ev != host {
+		t.Errorf("an iPhone counts it under %q and says %q", got, ev)
+	}
+	if got := tickApp("未知", "149.154.167.51"); got != "149.154.167.51" {
+		t.Errorf("an address counts under %q", got)
+	}
+}
+
+// A Provider's actions keep inside the page of an iPad held upright, in
+// English, whose words are the longest.
+func TestIPadProviderActionsFit(t *testing.T) {
+	asIOS(t)
+	defer func(on bool) { tabletTest = on }(tabletTest)
+	tabletTest = true
+	defer i18n.Set(i18n.Lang())
+	for _, lang := range i18n.Languages {
+		i18n.Set(lang)
+		label := i18n.T("启用", "Enabled")
+		wide := float32(0) // from the switch to the window's edge, its word between
+		for _, w := range []float32{1376, 1180, 1032, 1024, 834, 820, 744} {
+			u := fixtureUI()
+			provFixture(u)
+			tt := ui.NewTester(u.view, w, 1180)
+			phoneSettle(tt)
+			r, ok := tt.Find(label) // the switch, which its word is right of
+			if !ok {
+				t.Fatalf("%s, %v wide: no switch: %q", lang, w, tt.Texts())
+			}
+			words := 0 // the switch's label, and the word where it shows
+			for _, x := range tt.Texts() {
+				if x == label {
+					words++
+				}
+			}
+			// They stand at the card's right edge as long as they fit, and
+			// push past it otherwise.
+			left := w - r.X - r.W
+			if wide == 0 {
+				wide = left
+			}
+			if words > 1 && left < wide-1 || left < 2*paneX-12 {
+				t.Errorf("%s, %v wide: the switch ends %v from the edge", lang, w, left)
+			}
+		}
+	}
+}
