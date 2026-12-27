@@ -42,6 +42,8 @@ for b in "$app" "$app/PlugIns/PacketTunnel.appex"; do
   [ "$b" = "$app" ] || id=$id.tunnel
   got="$(plutil -extract CFBundleIdentifier raw "$b/Info.plist") $(plutil -extract CFBundleVersion raw "$b/Info.plist")"
   [ "$got" = "$id $build" ] || { echo "$b is $got, not $id $build" >&2; exit 1; }
+  [ "$(plutil -extract UIRequiredDeviceCapabilities json -o - "$b/Info.plist")" = '["arm64"]' ] ||
+    { echo "$id does not say it needs arm64, which App Store Connect refuses" >&2; exit 1; }
   # (Not grep -q on the pipe: it closes early, which pipefail takes for a failure.)
   signed=$(codesign -dvv "$b" 2>&1)
   grep -q '^Authority=Apple Distribution: Willingforce LLC (939CP8MJL6)$' <<<"$signed" ||
