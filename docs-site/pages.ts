@@ -19,6 +19,7 @@ export const SECTIONS: Section[] = [
       { slug: 'routes', src: 'docs/guide/routes' },
       { slug: 'activity', src: 'docs/guide/activity' },
       { slug: 'takeover', src: 'docs/guide/takeover' },
+      { slug: 'requests', src: 'docs/guide/requests' },
       { slug: 'settings', src: 'docs/guide/settings' },
       { slug: 'headscale', src: 'docs/guide/headscale' },
       { slug: 'android', src: 'docs/guide/android' },

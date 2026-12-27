@@ -70,6 +70,14 @@ final class TunnelVPN: VPN, @unchecked Sendable {
         try await TunnelSwitch.stop(m)
     }
 
+    func remove() async throws {
+        lock.withLock { stopAsked = true }
+        for m in try await NETunnelProviderManager.loadAllFromPreferences() {
+            try await m.removeFromPreferences()
+        }
+        lock.withLock { manager = nil }
+    }
+
     func status() async throws -> String {
         guard let m = try await loaded() else { return "off" }
         let status = TunnelSwitch.word(m.connection.status)

@@ -974,3 +974,47 @@ func TestSplit(t *testing.T) {
 		t.Errorf("split = %+v, want %+v", s, want)
 	}
 }
+
+// A processed connection is there twice, in and out again: it shows once,
+// as the app made it, with the way the second half took, and counts once.
+func TestProcessedConnectionsShowOnce(t *testing.T) {
+	m := New("")
+	m.Processed, m.ProcessVia = "bowel-processed", "bowel-process@"
+	y, mo, d := time.Now().Date()
+	t0 := time.Date(y, mo, d, 12, 0, 0, 0, time.Local)
+	in := func(down int64) mihomo.Connection {
+		c := fakeConn("in", down, 10, t0, "bowel-process@AI")
+		c.Rule, c.RulePayload = "SubRules", ""
+		return c
+	}
+	out := func(id, host, node string, down int64) mihomo.Connection {
+		c := fakeConn(id, down, 10, t0, node, "AI")
+		c.Metadata.Host, c.Metadata.InboundName = host, "bowel-processed"
+		c.Metadata.ProcessPath = ""
+		return c
+	}
+	poll := func(sec int, down, up int64, conns ...mihomo.Connection) []Conn {
+		m.apply(mihomo.Snapshot{DownloadTotal: down, UploadTotal: up, Connections: conns}, t0.Add(time.Duration(sec)*time.Second))
+		return m.Conns()
+	}
+	// Before the second half is there, its group is known already.
+	got := poll(0, 0, 10, in(0))
+	if len(got) != 1 || !slices.Equal(got[0].Chains, []string{"AI"}) || got[0].Rule != RuleProcessed || got[0].App != "Safari" {
+		t.Fatalf("%+v", got)
+	}
+	got = poll(1, 2000, 20, in(1000), out("a", "other.example", "US", 0), out("b", "example.com", "HK", 1000))
+	if len(got) != 1 || !slices.Equal(got[0].Chains, []string{"HK", "AI"}) || got[0].DownRate != 1000 {
+		t.Fatalf("%+v", got)
+	}
+	if n := m.Now(); n.Down != 1000 || n.ByGroup["AI"] != 1000 || n.Active != 1 {
+		t.Errorf("%+v", n)
+	}
+	// The second half may be over first.
+	if got = poll(2, 2000, 20, in(1000)); len(got) != 1 || !slices.Equal(got[0].Chains, []string{"HK", "AI"}) {
+		t.Errorf("%+v", got)
+	}
+	// What the reader is told is known is what the core said.
+	if s, ok := m.known([]byte("in")); !ok || !slices.Equal(s.Chains, []string{"bowel-process@AI"}) {
+		t.Errorf("%+v %v", s, ok)
+	}
+}

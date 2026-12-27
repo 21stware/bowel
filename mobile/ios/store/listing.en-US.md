@@ -54,3 +54,56 @@ Bowel uses the system's VPN to route traffic on your device. The VPN extension i
 
 Privacy policy: https://bowel.dev/en/docs/privacy/
 Help: https://bowel.dev/en/docs/support/
+
+## Description, added for Apple TV
+
+Goes into the description above, before its last part, once the Apple TV version is on sale, not before.
+
+APPLE TV
+• Bowel runs on Apple TV too, driven by the Siri Remote
+• The VPN on Apple TV is a separate purchase, "Bowel for Apple TV": you pay once, on any of your devices
+
+## Description, on Apple TV
+
+Bowel routes your Apple TV's traffic by rules you can read and change. Each kind of traffic leaves by a node of its own, or goes direct.
+
+Bowel is a client. It comes with no servers and sells no VPN service: you need a subscription or a node of your own.
+
+THE VPN ON APPLE TV IS A SEPARATE PURCHASE
+• Turning the VPN on takes "Bowel for Apple TV", an in-app purchase you pay for once. Bowel for iPhone and iPad doesn't include it
+• Buy it on the Apple TV, or in Bowel on an iPhone or iPad with the same Apple Account
+• Adding nodes and looking at every page needs no purchase
+
+ROUTE GROUPS
+• Assistants, streaming, development and the rest are separate groups, each with its own node
+• Pick a node by hand, or let Bowel use the fastest one
+• Lock a group's exit: while Bowel is on, its traffic is blocked rather than sent direct when no node works
+• Your local network stays direct
+
+SEE WHAT HAPPENS
+• A map of where your traffic comes out, measured rather than guessed from a node's name
+• Every live connection: its site, the rule it matched, its node and its speed
+
+MADE FOR THE TV
+• Everything is reached with the Siri Remote
+• Scan the code on the TV with your phone, and send it your subscription or nodes
+• Light and dark, and skins that change the whole interface
+• English, Simplified Chinese, Traditional Chinese and Japanese
+
+PRIVATE
+• No account, no analytics, no ads
+• Your subscriptions, rules and logs stay on your device
+
+Bowel uses the system's VPN to route traffic on your device. The VPN extension is open source under GPL-3.0 and built on the mihomo core; its source is at github.com/21stware/bowel.
+
+Privacy policy: https://bowel.dev/en/docs/privacy/
+Help: https://bowel.dev/en/docs/support/
+
+## In-app purchases
+
+Each has a name (30 characters at most) and a description (45 at most).
+
+| Product | Name | Description |
+|---|---|---|
+| com.willingforce.bowel.manager | Bowel: Central Network Manager | See and rewrite requests of sites you pick |
+| com.willingforce.bowel.tv | Bowel for Apple TV | Turns on the VPN on your Apple TV |

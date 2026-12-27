@@ -22,6 +22,10 @@ const (
 	appModule = "github.com/oboo/moho"
 	core      = "github.com/metacubex/mihomo"
 	spdx      = "SPDX-License-Identifier: GPL-3.0-only"
+	// shared is the one module both use. It is offered under the GPL and
+	// under Bowel's own license, each side taking one.
+	shared     = appModule + "/process"
+	sharedSPDX = spdx + " OR PolyForm-Noncommercial-1.0.0"
 )
 
 // tunnelParts is what TUNNEL-LICENSE.md puts under the GPL.
@@ -87,7 +91,7 @@ func TestTunnelUsesNothingOfTheApp(t *testing.T) {
 		}
 		for _, i := range f.Imports {
 			p, _ := strconv.Unquote(i.Path.Value)
-			if (p == appModule || strings.HasPrefix(p, appModule+"/")) && p != bridge && !strings.HasPrefix(p, bridge+"/") {
+			if (p == appModule || strings.HasPrefix(p, appModule+"/")) && p != bridge && !strings.HasPrefix(p, bridge+"/") && p != shared {
 				t.Errorf("%s imports %s, which is not under the GPL", path, p)
 			}
 		}
@@ -108,6 +112,43 @@ func TestTunnelUsesNothingOfTheApp(t *testing.T) {
 		if !strings.HasPrefix(s, "mobile/ios/PacketTunnel/") {
 			t.Errorf("build-tunnel.sh compiles %s into the tunnel, which is not under the GPL", s)
 		}
+	}
+}
+
+// The module both use says it is offered under both licenses, and takes in
+// nothing that is under one alone: Go's own library is all it imports.
+func TestSharedIsUnderBoth(t *testing.T) {
+	if doc := read(t, "TUNNEL-LICENSE.md"); !strings.Contains(doc, "`process/`") {
+		t.Error("TUNNEL-LICENSE.md does not name process/")
+	}
+	if mod := read(t, "process/go.mod"); strings.Contains(mod, "require") {
+		t.Error("process/go.mod requires other modules")
+	}
+	err := filepath.WalkDir(root+"process", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || filepath.Ext(path) != ".go" {
+			return err
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		if head, _, _ := strings.Cut(string(b), "\npackage "); !strings.Contains(head, sharedSPDX) {
+			t.Errorf("%s: its first lines have no %q", path, sharedSPDX)
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), path, b, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		for _, i := range f.Imports {
+			p, _ := strconv.Unquote(i.Path.Value)
+			if first, _, _ := strings.Cut(p, "/"); strings.Contains(first, ".") {
+				t.Errorf("%s imports %s", path, p)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Error(err)
 	}
 }
 

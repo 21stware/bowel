@@ -36,6 +36,10 @@ type VPN interface {
 	// Stop stops the tunnel, for good: it takes the on-demand rule away
 	// first, or the system would connect it straight back.
 	Stop(ctx context.Context) error
+	// Remove stops the tunnel and takes the VPN's configuration out of the
+	// system's settings, where the user could turn it on without the app.
+	// Start saves it again, and has the system ask the user again.
+	Remove(ctx context.Context) error
 	// Status is the tunnel's status now: "off", "connecting", "on" or
 	// "disconnecting"; "off" too while no configuration is saved.
 	Status(ctx context.Context) (string, error)

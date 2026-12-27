@@ -11,6 +11,7 @@ Bowel 是 macOS、Windows、Linux 和 Android 上的 [mihomo](https://github.com
 - [路由组与节点](routes.zh-CN.md)：内置的路由组、手动或按速度选节点、测速站点、测下载、规则、测试一个地址、管理服务、规则集、规则顺序
 - [首页、日志与菜单栏](activity.zh-CN.md)：首页卡片和出口地图、连接的筛选和断开、让一个网站改走别的路由组、内核日志、菜单栏面板和网速、全局快捷键、备份
 - [接管、TUN 与出口锁定](takeover.zh-CN.md)：系统代理和 TUN、各系统上 TUN 要的授权、锁定一个路由组的出口
+- [请求处理](requests.zh-CN.md)：看选中网站的请求和响应、解密 HTTPS 用的证书、改写规则，以及做不到的
 - [设置参考](settings.zh-CN.md)：设置窗口里每一项的作用、默认值和对应的 mihomo 配置键，以及 Android 上有哪些
 - [组网与 VPN](headscale.zh-CN.md)：和 Tailscale、WireGuard、ZeroTier、EasyTier、公司 VPN 一起用，Android 内置的 Tailscale 节点接自建的 Headscale，把 WireGuard 当节点用
 - [Android](android.zh-CN.md)：系统 VPN 和让它一直开着、快速设置开关、不走 Bowel 的 App、电视的界面和从手机设置、手机和平板上页面在哪里

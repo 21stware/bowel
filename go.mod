@@ -9,6 +9,7 @@ require (
 	github.com/hashicorp/mdns v1.0.6
 	github.com/makiuchi-d/gozxing v0.1.1
 	github.com/miekg/dns v1.1.55
+	github.com/oboo/moho/process v0.0.0-00010101000000-000000000000
 	github.com/oschwald/maxminddb-golang v1.12.0
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.2
 	github.com/tailscale/go-winio v0.0.0-20231025203758-c4f33415bf55
@@ -36,3 +37,5 @@ require (
 tool github.com/egoist/mygo/cmd/mygo
 
 replace github.com/egoist/mygo => ./third_party/mygo
+
+replace github.com/oboo/moho/process => ./process

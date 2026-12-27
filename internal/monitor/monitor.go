@@ -29,7 +29,7 @@ type Conn struct {
 	ID, App, Process, Host, IP string // App: process name, else basename of processPath, else "未知"; Process: processPath; Host: host, else sniffHost, else destinationIP
 	Port                       int
 	Network                    string   // "tcp" / "udp", lower-case
-	Rule                       string   // rule type, e.g. "Domain", "Match"
+	Rule                       string   // rule type, e.g. "Domain", "Match"; RuleProcessed
 	Payload                    string   // rule payload
 	Chains                     []string // as mihomo reports them: [node, …, group]
 	Down, Up                   int64    // totals
@@ -43,6 +43,10 @@ type Conn struct {
 	// Route and Why are what Monitor.Why said of a blocked one.
 	Route, Why string
 }
+
+// RuleProcessed is the Rule of a connection that went through 请求处理: the
+// core tells only that it did, not which rule then chose its group.
+const RuleProcessed = "Processed"
 
 // Event is a newly seen connection or a failed dial.
 type Event struct {
@@ -93,6 +97,13 @@ type Monitor struct {
 	// the app's own (Moho's location probe), not the user's: they are not
 	// tracked. Set it before Run.
 	SkipGroup string
+	// Processed names the listener by which the connections come back that
+	// the core sent through Bowel's own part (请求处理), and ProcessVia
+	// begins the names of the outbounds they left by, before the group the
+	// rules chose. Such a connection is there twice: it shows as the app
+	// made it, with the way the second one took, and counts once. Set them
+	// before Run.
+	Processed, ProcessVia string
 	// FindProcess, if set, names the process (its executable's path)
 	// behind a client socket the core reported without one. Set it before
 	// Run.
@@ -159,8 +170,9 @@ type Monitor struct {
 
 type tracked struct {
 	Conn
-	pollDown, pollUp int64  // totals at the previous poll
-	poll             uint64 // the last poll that listed it (Monitor.polls)
+	raw              []string // Chains as the core has them
+	pollDown, pollUp int64    // totals at the previous poll
+	poll             uint64   // the last poll that listed it (Monitor.polls)
 }
 
 // New returns a monitor that keeps its traffic totals in the JSON file at
@@ -310,7 +322,7 @@ func (m *Monitor) known(id []byte) (mihomo.Seen, bool) {
 	if !ok {
 		return mihomo.Seen{}, false
 	}
-	return mihomo.Seen{ID: t.ID, Chains: t.Chains}, true
+	return mihomo.Seen{ID: t.ID, Chains: t.raw}, true
 }
 
 // Now returns the traffic at the last poll and the totals.

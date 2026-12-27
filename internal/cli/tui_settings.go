@@ -364,6 +364,14 @@ var settingTexts = map[string]settingText{
 		name:  words{"跳过", "Skip"},
 		about: words{"这些域名不嗅探，如 +.push.apple.com", "Domains never sniffed, as +.push.apple.com"},
 	},
+	"processingOn": {
+		name:  words{"请求处理", "Request handling"},
+		about: words{"查看选中网站的请求和响应，也可以按规则改写", "See the requests and responses of the sites you pick, and change them by rules"},
+	},
+	"processing": {
+		name:  words{"处理的网站和规则", "Sites and rules handled"},
+		about: words{"sites 是要处理的域名，子域名也算；rules 是按顺序执行的规则", "sites are the domains, each with its subdomains; rules run in their order"},
+	},
 	"devNetOff": {
 		name:  words{"关闭开发者网络直连", "Disable developer network bypass"},
 		about: words{"关闭本地开发、局域网、容器和 VPN 的自动直连", "Turn off automatic direct access for local development, LAN, containers and VPNs"},

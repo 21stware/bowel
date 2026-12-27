@@ -18,7 +18,7 @@ func TestSettingsOrder(t *testing.T) {
 	for _, sec := range settingsSections {
 		ids = append(ids, sec.id)
 	}
-	want := []string{"general", "look", "tun", "inbound", "dns", "nearby", "devnet", "backup", "core", "sniffer", "geo", "controller", "mcp", "about"}
+	want := []string{"general", "look", "tun", "inbound", "dns", "nearby", "devnet", "backup", "process", "core", "sniffer", "geo", "controller", "mcp", "about"}
 	if !slices.Equal(ids, want) {
 		t.Errorf("sections %v, want %v", ids, want)
 	}

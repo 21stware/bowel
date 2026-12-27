@@ -11,6 +11,7 @@ This policy covers the Bowel apps and bowel.dev. Bowel is operated by Willingfor
 - Your subscriptions, nodes, route groups and settings.
 - Traffic totals for today and this month, the IP addresses and places found for your nodes and for your own connection, and the core's log.
 - The list of recent connections. It is kept in memory only, and is gone when Bowel quits.
+- If you turn on [request handling](requests.md), the requests and responses of the sites you picked, which may include passwords. These too are kept in memory only: they are gone when Bowel quits on a computer, and when the VPN turns off on a phone or a tablet. The certificate used to decrypt them is made on your device, and its key never leaves it.
 
 On a phone or a tablet, deleting the app deletes them. On a computer, delete Bowel's data folder too.
 
@@ -41,7 +42,7 @@ Bowel uses the camera only to read QR codes, when you ask it to. Pictures are re
 
 ## Buying Bowel
 
-Purchases in the App Store are handled by Apple. We get sales reports, which don't say who you are, and never your payment details.
+Purchases in the App Store are handled by Apple. We get sales reports, which don't say who you are, and never your payment details. The app asks the App Store on your device which purchases you have, and keeps the answer there.
 
 ## When you write to us
 

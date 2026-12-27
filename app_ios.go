@@ -59,6 +59,17 @@ func iosVPN() (iosvpn.VPN, error) {
 }
 
 func init() {
+	if appleTV {
+		forgetVPN = func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if v, err := iosVPN(); err != nil {
+				log.Println("ios: no VPN module:", err)
+			} else if err := v.Remove(ctx); err != nil {
+				log.Println("ios: removing the VPN:", err)
+			}
+		}
+	}
 	// The App Group's folder is the data folder, before newApp opens it, for
 	// the tunnel reads the config and the files it names from there. Without
 	// one (the simulator, a build signed without the group) the app's own.
@@ -230,8 +241,17 @@ func platformShown(_ *App, s Snapshot) {
 	}
 }
 
-// writeReady writes readyConfig, for a start the app does not make.
+// writeReady writes readyConfig, for a start the app does not make. An Apple
+// TV that hasn't bought the VPN is left none.
 func (a *App) writeReady() {
+	if appleTV && !a.owns(tvProduct) {
+		readyMu.Lock()
+		defer readyMu.Unlock()
+		if err := os.Remove(filepath.Join(a.core.Dir, readyConfig)); err != nil && !os.IsNotExist(err) {
+			log.Println("ios: the config for a start from outside:", err)
+		}
+		return
+	}
 	s := readySettings(a.settings.Get())
 	env := a.devEnv()
 	env.LocalDNS = a.localDNS(s, env, false)
@@ -310,6 +330,11 @@ func startTunnel(a *App) (core.Process, error) {
 		go a.writeReady()
 		return nil, core.ErrIdle // no VPN, no core
 	}
+	if err := a.vpnStart(); err != nil { // an Apple TV that hasn't bought it
+		a.mon.Note("ios: VPN did not start: " + err.Error())
+		stopVPN() // one the system started before the app opened
+		return nil, err
+	}
 	v, err := iosVPN()
 	if err != nil {
 		return nil, err
@@ -358,6 +383,17 @@ func startTunnel(a *App) (core.Process, error) {
 	}
 	coreTun.Store(&key)
 	return p, nil
+}
+
+// stopVPN stops a tunnel that runs, if one does.
+func stopVPN() {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if v, err := iosVPN(); err != nil {
+		log.Println("ios: no VPN module:", err)
+	} else if err := v.Stop(ctx); err != nil {
+		log.Println("ios: stopping the VPN:", err)
+	}
 }
 
 // takeTunnel gives a tunnel this run of the app did not start the config about
@@ -425,7 +461,9 @@ func (a *App) tunnelEvent(status, reason string) {
 	var err error
 	switch vpnEventAction(status, a.takeoverOn(s), a.tunWanted(s), p != nil, failed) {
 	case "takeover on":
-		err = a.setTakeover(true)
+		if err = a.setTakeover(true); tvLocked(err) {
+			forgetVPN() // turned on in the system's settings, unbought
+		}
 	case "takeover off":
 		err = a.setTakeover(false)
 	case "apply":

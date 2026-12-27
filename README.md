@@ -215,6 +215,7 @@ bowel nodes --test                # nodes with fresh delays
 bowel providers add <url|file>    # also: list, update, remove, enable, disable
 bowel rules add openai.com ai     # also: list, remove, test <address>
 bowel conns --watch               # connections as they open and end
+bowel requests                    # requests and responses of the sites you picked; also show, on, off
 bowel logs -f --level warning     # follow the core's log
 bowel settings set logLevel debug # also: list, get
 bowel tun on                      # and: bowel gateway on

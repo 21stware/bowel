@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -29,11 +30,17 @@ import (
 	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 	"gopkg.in/yaml.v3"
+
+	"github.com/oboo/moho/process"
 )
 
 var (
 	mu      sync.Mutex
 	running bool
+	// requests is what the core sends the sites to whose requests are read
+	// (请求处理), set up by a file of the app's in the same folder. It runs
+	// nothing while there is none.
+	requests *process.Host
 )
 
 // SocketName is the controller's socket, in the App Group folder.
@@ -122,10 +129,23 @@ func Start(dir string, fd int32, memLimitMB int32) error {
 		opts = append(opts, hub.WithExternalControllerUnix(sock))
 	}
 	prepareSites(patched)
+	// Before the core, whose config may send it connections at once. What
+	// keeps it from running is the app's to say: it asks over the socket. An
+	// Apple TV has neither the socket nor a setup.
+	h := process.NewHost(dir)
+	if err := h.Load(); err != nil {
+		log.Println("requests:", err)
+	}
+	if len(filepath.Join(dir, process.SocketName)) <= maxSocketPath {
+		if err := h.Serve(); err != nil {
+			log.Println("requests:", err)
+		}
+	}
 	if err := hub.Parse(patched, opts...); err != nil {
+		h.Close()
 		return err
 	}
-	running = true
+	running, requests = true, h
 	// What reading the config took, before the first connections come.
 	FreeMemory()
 	return nil
@@ -139,7 +159,8 @@ func Stop() {
 		return
 	}
 	executor.Shutdown()
-	running = false
+	requests.Close()
+	running, requests = false, nil
 }
 
 // NetworkChanged drops what belongs to the network the device left: the
@@ -155,6 +176,7 @@ func NetworkChanged() {
 	}
 	iface.FlushCache()
 	resolver.ResetConnection()
+	requests.NetworkChanged()
 	statistic.DefaultManager.Range(func(c statistic.Tracker) bool {
 		_ = c.Close()
 		return true

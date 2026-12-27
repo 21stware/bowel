@@ -60,9 +60,11 @@ type App struct {
 	packs     *pack.Store // installed service packs (app_packs.go)
 	core      *core.Manager
 	mon       *monitor.Monitor
-	revive    *reviver // starts a core that quit by itself
-	auto      gwAuto   // the gateway handing out addresses
-	devs      devices  // the devices that use the gateway
+	revive    *reviver   // starts a core that quit by itself
+	auto      gwAuto     // the gateway handing out addresses
+	devs      devices    // the devices that use the gateway
+	proc      processing // 请求处理 (app_process.go)
+	shop      shop       // what the App Store sells (app_store.go)
 	loc       *locate.Locator
 	http      *http.Client
 	coreBin   string                        // the bundled core
@@ -316,6 +318,8 @@ func newApp() (*App, error) {
 	}
 	ps.Vet = a.vetUpdate
 	platformSetup(a)
+	a.openShop()
+	a.startProcessing()
 	a.startSpeed()
 	a.loadDownloadPicks()
 	a.tunStale.Store(stale)
@@ -345,6 +349,7 @@ func newApp() (*App, error) {
 	cm.OnLoaded = func() { go a.coreLoaded() }
 	cm.OnLog = a.mon.Feed // the log of a core Spawn started: see onCoreStatus
 	a.mon.OnTick(a.onTick)
+	a.askShop()
 	return a, nil
 }
 
@@ -846,6 +851,7 @@ func (a *App) setAway(away bool) {
 	}
 	a.winShown.Store(!away)
 	if !away {
+		a.trustMayHaveChanged() // back from the system's settings, perhaps
 		a.mon.Wake()
 		go a.refresh()
 	}
@@ -868,6 +874,7 @@ func (a *App) refresh() {
 // read as well, or only the OS (coreDue).
 func (a *App) look(readCore bool) {
 	a.probeSoon()
+	a.probeTrust()
 	a.probeTunUp()
 	a.probeTunDNS()
 	// The system proxy is judged only while it is wanted: otherwise no
@@ -1351,6 +1358,7 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		Gateway: a.gatewayOn(s), GatewayLAN: a.stunLAN(s), GatewayAddr: a.gatewayAddr(s),
 		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), GroupURLs: s.ImportedTestURLs[routingSource(s)], ProbePort: a.probePort, Controller: a.core.ControllerFields(), Finish: coreFinish,
 		Options: tunOptions(s, tun), Dev: dev, IPv6Usable: a.devEnv().IPv6.Usable, Imported: im, Below: below, Devices: a.deviceRoutes(s),
+		Process: a.coreProcessing(s),
 	})
 	switch {
 	case err != nil: // the core keeps the one it has
@@ -1657,6 +1665,11 @@ func (a *App) busy(key string) bool {
 func (a *App) setTakeover(on bool) error {
 	done := a.begin("takeover")
 	defer done()
+	if on {
+		if err := a.vpnAllowed(); err != nil {
+			return err
+		}
+	}
 	_, err := a.settings.Update(func(s *settings.Settings) {
 		s.Paused = !on
 		if on {
@@ -1702,6 +1715,9 @@ func (a *App) setTun(on bool) error {
 	done := a.begin("entry:tun")
 	defer done()
 	if on {
+		if err := a.vpnAllowed(); err != nil {
+			return err
+		}
 		if err := tun.DeviceReady(); err != nil {
 			return err
 		}
@@ -2016,6 +2032,10 @@ func appOnly(old, next settings.Settings) bool {
 	if routingCoreSame(old.Routing, next.Routing) { // a strategy is a selector's position
 		next.Routing = old.Routing
 	}
+	if off := func(s settings.Settings) bool { return !s.ProcessingOn || len(s.Processing.Sites) == 0 }; off(old) && off(next) {
+		next.ProcessingOn, next.Processing = old.ProcessingOn, old.Processing
+	}
+	next.Processing.Rules = old.Processing.Rules   // the engine's (settleProcessing)
 	if maps.Equal(mainURLs(old), mainURLs(next)) { // only the main targets are in the config
 		next.RouteTargets = old.RouteTargets
 	}
@@ -2106,6 +2126,9 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 			_ = a.setHotkey(old.ToggleShortcut)
 		}
 		return err
+	}
+	if next.ProcessingOn != old.ProcessingOn || !reflect.DeepEqual(next.Processing, old.Processing) {
+		defer a.settleProcessing() // with what the settings are by then
 	}
 	if next.SubscriptionUserAgent != old.SubscriptionUserAgent {
 		a.providers.SetUserAgent(next.SubscriptionUserAgent)
@@ -3562,6 +3585,7 @@ func (a *App) snapshot() Snapshot {
 		Core:          Core{State: string(cs.State), Version: cs.Version, Memory: a.mon.Now().Memory, Error: cs.Error},
 		Routes:        []RouteView{},
 		Providers:     []ProviderView{},
+		Processing:    a.processingView(s, on), Manager: a.wareView(managerProduct), AppleTV: a.wareView(tvProduct),
 	}
 
 	// Takeover, as it really is.

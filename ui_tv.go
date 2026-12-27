@@ -48,6 +48,11 @@ type tvRecv struct {
 	// (tvLinkDialog), while linkOpen.
 	link     string
 	linkOpen *ui.Signal[bool]
+	// buyOpen is whether an Apple TV's purchase shows (tvBuyDialog), buying
+	// whether one of its buttons is at work, and buySay what went wrong.
+	buyOpen *ui.Signal[bool]
+	buying  bool
+	buySay  *ui.Signal[string]
 	// rev counts the changes of the fields above and of the receiver's
 	// state, and the seconds of its countdown: what shows them reads it.
 	rev *ui.Signal[int]
@@ -59,7 +64,7 @@ var tvState = map[*UI]*tvRecv{}
 func (u *UI) tv() *tvRecv {
 	t := tvState[u]
 	if t == nil {
-		t = &tvRecv{open: ui.NewSignal(false), linkOpen: ui.NewSignal(false), rev: ui.NewSignal(0)}
+		t = &tvRecv{open: ui.NewSignal(false), linkOpen: ui.NewSignal(false), buyOpen: ui.NewSignal(false), buySay: ui.NewSignal(""), rev: ui.NewSignal(0)}
 		tvState[u] = t
 	}
 	return t

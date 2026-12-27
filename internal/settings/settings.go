@@ -169,6 +169,11 @@ type Settings struct {
 	// VPN is turned on.
 	VPNOnDemand bool `json:"vpnOnDemand,omitempty"`
 
+	// Processing is which sites' requests Bowel reads and what it changes in
+	// them (请求处理), and ProcessingOn whether it does.
+	Processing   Processing `json:"processing,omitzero"`
+	ProcessingOn bool       `json:"processingOn,omitempty"`
+
 	// The core's options, the 设置 window's; their keys sit at this level.
 	core.Options
 }
@@ -478,6 +483,7 @@ func (s *Settings) takeMachine(from Settings) {
 	s.VPNExcluded, s.HideFromRecents, s.NoBootStart = from.VPNExcluded, from.HideFromRecents, from.NoBootStart
 	s.NoNotifySpeed = from.NoNotifySpeed
 	s.VPNOnDemand = from.VPNOnDemand
+	s.ProcessingOn = from.ProcessingOn // it takes this machine's certificate; the sites and the rules travel
 }
 
 // Portable is s as it is exported: the settings of the machine are the
@@ -531,6 +537,7 @@ func (s Settings) Clone() Settings {
 	s.CommonRegions = slices.Clone(s.CommonRegions)
 	s.GatewayDevices = slices.Clone(s.GatewayDevices)
 	s.VPNExcluded = slices.Clone(s.VPNExcluded)
+	s.Processing = s.Processing.Clone()
 	if s.WebDAVKeepBackups != nil {
 		n := *s.WebDAVKeepBackups
 		s.WebDAVKeepBackups = &n
@@ -673,6 +680,9 @@ func (s Settings) Validate() error {
 		return err
 	}
 	if err := validDevices(s.GatewayDevices); err != nil {
+		return err
+	}
+	if err := s.Processing.validate(); err != nil {
 		return err
 	}
 	for _, b := range s.Bypass {

@@ -54,3 +54,56 @@ Bowel 透過系統的 VPN 功能在裝置上分配流量。VPN 延伸功能以 m
 
 隱私權政策：https://bowel.dev/docs/privacy/
 說明：https://bowel.dev/docs/support/
+
+## Description, added for Apple TV
+
+Apple TV 版開始銷售後，加到上面介紹的最後一部分之前；在那之前不加。
+
+APPLE TV
+• Apple TV 上也能用 Bowel，全部用 Siri Remote 操作
+• Apple TV 上的 VPN 需要單獨購買「Bowel for Apple TV」，一次付費，在你的任意一台裝置上買都行
+
+## Description, on Apple TV
+
+Bowel 依規則分配 Apple TV 上的流量，規則看得懂，也改得了。每類流量走自己的節點，或者直接連線。
+
+Bowel 是用戶端，不提供伺服器，也不販售 VPN 服務：你需要有自己的訂閱或節點。
+
+APPLE TV 上的 VPN 需要單獨購買
+• 開啟 VPN 需要「Bowel for Apple TV」，這是一次付費的 App 內購買項目，iPhone 和 iPad 版的 Bowel 不包含它
+• 可以在 Apple TV 上買，也可以用同一個 Apple 帳號在 iPhone 或 iPad 的 Bowel 裡買
+• 新增節點、看各個頁面不用買
+
+路由組
+• AI 助理、串流媒體、開發等流量各自成組，每組用自己的節點
+• 節點可以自己選，也可以自動用最快的
+• 鎖定出口：Bowel 開啟時，如果沒有可用的節點，這一組的流量會被攔下，不會直接連出去
+• 區域網路始終直接連線
+
+看得見流量去向
+• 在地圖上顯示流量從哪裡出去，位置是實測的，不靠節點名稱猜
+• 每個連線的網站、命中的規則、所用節點和速度
+
+為電視設計
+• 所有功能都能用 Siri Remote 操作
+• 用手機掃電視上的 QR 碼，把訂閱或節點傳過去
+• 淺色、深色，還有能換掉整個介面的外觀
+• 繁體中文、簡體中文、英文和日文
+
+隱私
+• 沒有帳號，沒有統計，沒有廣告
+• 訂閱、規則和記錄只留在你的裝置上
+
+Bowel 透過系統的 VPN 功能在裝置上分配流量。VPN 延伸功能以 mihomo 核心為基礎，依 GPL-3.0 開放原始碼，原始碼在 github.com/21stware/bowel。
+
+隱私權政策：https://bowel.dev/docs/privacy/
+說明：https://bowel.dev/docs/support/
+
+## In-app purchases
+
+每項都有名稱（最多 30 個字元）和說明（最多 45 個）。
+
+| 商品 | 名稱 | 說明 |
+|---|---|---|
+| com.willingforce.bowel.manager | Bowel: Central Network Manager | 查看和改寫你選中的網站的請求 |
+| com.willingforce.bowel.tv | Bowel for Apple TV | 在 Apple TV 上開啟 VPN |

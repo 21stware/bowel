@@ -287,6 +287,11 @@ func (u *UI) phoneSectionValue(id string) string {
 		return coreStateWord(cs.State)
 	case "about":
 		return snap.Version
+	case "process":
+		if st := snap.Processing.State; st == processOff || st == "" {
+			return "" // most people never turn it on
+		}
+		return processStateWord(snap.Processing)
 	case "tailnet":
 		return tailnetStateWord(u.tailnetNow(s.Tailnet), snap.Core.State == "running")
 	}

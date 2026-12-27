@@ -151,7 +151,9 @@ func lockOf(cfg []byte) (l droidLock, probe int, ok bool) {
 //     may connect to 127.0.0.1, and none for other devices, whose
 //     connections the tunnel's little memory is not for;
 //   - of the listeners the probe's alone, behind l's login: the app's own
-//     requests go by the TUN, as any app's;
+//     requests go by the TUN, as any app's. And the one processed
+//     connections come back by (core.Processing), which has logins of its
+//     own that nothing outside the tunnel is told;
 //   - no download of the rule data in the tunnel, for the same memory: it
 //     ships with the app (copyGeo).
 func tunnelConfig(cfg map[string]any, l droidLock) error {
@@ -160,7 +162,10 @@ func tunnelConfig(cfg map[string]any, l droidLock) error {
 		return err
 	}
 	ls, _ := cfg["listeners"].([]any)
-	cfg["listeners"] = slices.DeleteFunc(ls, func(x any) bool { return x.(map[string]any)["name"] != probeListener })
+	cfg["listeners"] = slices.DeleteFunc(ls, func(x any) bool {
+		name := x.(map[string]any)["name"]
+		return name != probeListener && name != core.ProcessedListener
+	})
 	cfg["geo-auto-update"] = false
 	return nil
 }
