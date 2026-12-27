@@ -2,7 +2,7 @@
 
 What follows says iOS for the Apple TV app too: its tunnel is built from the same code.
 
-Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). The VPN tunnel of the iOS app is not: Oboo Cheng (the licensor) licenses it under the **GNU General Public License, version 3 only** (`GPL-3.0-only`).
+Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). The VPN tunnel of the iOS app is not: Willingforce LLC (the licensor) licenses it under the **GNU General Public License, version 3 only** (`GPL-3.0-only`).
 
 ## What is under the GPL
 

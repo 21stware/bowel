@@ -1,6 +1,6 @@
 # bowel Packaging Exception
 
-This is an additional permission from Oboo Cheng (the licensor) on top of the [PolyForm Noncommercial License 1.0.0](LICENSE) that bowel is licensed under. It adds to that license and takes nothing away from it.
+This is an additional permission from Willingforce LLC (the licensor) on top of the [PolyForm Noncommercial License 1.0.0](LICENSE) that bowel is licensed under. It adds to that license and takes nothing away from it.
 
 ## Permission
 

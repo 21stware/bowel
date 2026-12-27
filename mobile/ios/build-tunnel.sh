@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (c) 2026 Oboo Cheng
+# Copyright (c) 2026 Willingforce LLC
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Builds the iOS app's packet tunnel, the Network Extension the core runs in
