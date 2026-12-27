@@ -187,6 +187,34 @@ func (c *Context) EnterFocusRegion(el Element) {
 	}
 }
 
+// MoveFocus moves a remote's focus the way of the arrow key, once what the
+// caller changed is laid out: into a page just turned to, as an OnKey
+// taking the arrow does. It does nothing if the focus goes elsewhere first.
+func (c *Context) MoveFocus(key Key) {
+	e := c.e
+	s, _ := e.spatial.(*spatialNav)
+	if s == nil || s.off || e.focused == 0 {
+		return
+	}
+	from, frames := e.ref(e.focused), 0
+	var look func()
+	look = func() {
+		if s.off || !e.there(from) || e.focused != from.id {
+			return
+		}
+		// The first is before the change has its place.
+		if frames++; frames > 1 {
+			if s.move(key, false); e.focused != from.id || frames > 10 {
+				return
+			}
+		}
+		e.beforeLayout = append(e.beforeLayout, look)
+		e.wake()
+	}
+	e.beforeLayout = append(e.beforeLayout, look)
+	e.wake()
+}
+
 // regionAt is the innermost region holding id, id itself one or not.
 func (e *engine) regionAt(id nodeID) nodeID {
 	for ; id != 0; id = e.n(id).parent {
@@ -288,7 +316,14 @@ func (s *spatialNav) press(id nodeID) {
 	}
 	r.last = nodeRef{}
 	e.activate(id)
-	// In once what the click opened is there to go to.
+	s.enterSoon(id)
+}
+
+// enterSoon goes into region id, which the focus is on, once what was just
+// opened there is there to go to.
+func (s *spatialNav) enterSoon(id nodeID) {
+	e := s.e
+	r := e.remote(id)
 	ref, until := e.ref(id), e.clock().Add(time.Second)
 	var look func()
 	look = func() {
@@ -376,6 +411,21 @@ func (s *spatialNav) home() bool {
 		}
 	}
 	return false
+}
+
+// homeEntry is id, or in the window's navigation (FocusHome) the item it is
+// entered at: the page shown, as the one nearest would turn to another
+// where the page follows the focus.
+func (s *spatialNav) homeEntry(id nodeID) nodeID {
+	e := s.e
+	for p := e.n(id).parent; p != 0; p = e.n(p).parent {
+		if r := e.remote(p); r != nil && r.home {
+			if to := e.groupEntry(p); to != 0 {
+				return to
+			}
+		}
+	}
+	return id
 }
 
 // flow goes on from region lv into the next Flow region key points to.

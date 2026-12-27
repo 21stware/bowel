@@ -19,6 +19,43 @@ func tvFocused(tt *ui.Tester) string {
 	return ""
 }
 
+// tvFrame draws one more frame of tt and lets what moves settle.
+func tvSettle(tt *ui.Tester) {
+	tt.Frame()
+	tt.Advance(400 * time.Millisecond)
+	tt.Frame()
+}
+
+// tvPress presses key on the remote and lets the frame settle.
+func tvPress(tt *ui.Tester, key ui.Key) {
+	tt.Key(0, key)
+	tt.Advance(400 * time.Millisecond)
+}
+
+// tvWalk presses keys on tt, letting each settle, and returns the name of
+// what has the focus after each.
+func tvWalk(tt *ui.Tester, keys ...ui.Key) []string {
+	var out []string
+	for _, k := range keys {
+		tt.Key(0, k)
+		tt.Advance(300 * time.Millisecond)
+		out = append(out, tvFocused(tt))
+	}
+	return out
+}
+
+// tvFocusedBox is what has the focus and where it is.
+func tvFocusedBox(tt *ui.Tester) (string, ui.Rect) {
+	for _, a := range tt.AccessAll() {
+		if a.Focused {
+			return a.Name, a.Bounds
+		}
+	}
+	return "", ui.Rect{}
+}
+
+func absDiff(a, b uint8) int { return max(int(a)-int(b), int(b)-int(a)) }
+
 // The first run's page on a TV, with the remote alone: shown, the focus is
 // on 添加提供商 (not 设置, alone at the top right), down goes to the
 // buttons under it, along them, and back up into the box.
@@ -52,9 +89,6 @@ func TestTVSetupRemote(t *testing.T) {
 	}
 	noUntracked(t, tt)
 }
-
-// The TV's home is its own window now (ui_tv_shell.go), walked by
-// TestTVShellRemote and TestTVShellPickByRemote.
 
 // TestTVSetupSettings: on a TV's first run, 设置 at the top takes the
 // remote's focus as everything else there does, lifted and rimmed, without
@@ -90,28 +124,6 @@ func TestTVSetupSettings(t *testing.T) {
 	}
 	if got := tvWalk(tt, ui.KeyLeft); got[0] != "添加" {
 		t.Errorf("left from 设置 went to %q, want 添加", got[0])
-	}
-	noUntracked(t, tt)
-}
-
-// TestTVBackToHome: back on a page other than 主页 shows 主页 with the
-// focus on its tab, the page shown, not on the tab of the page left.
-func TestTVBackToHome(t *testing.T) {
-	asTV(t)
-	tvRemote.Store(true)
-	t.Cleanup(func() { tvRemote.Store(false) })
-	u := fixtureUI()
-	u.page.Set("settings")
-	tt := ui.NewTester(u.view, 960, 540)
-	defer tt.Close()
-	tt.Advance(time.Second)
-	if got := tvFocused(tt); got != "设置" {
-		t.Fatalf("shown on 设置 with the focus on %q", got)
-	}
-	tvWalk(tt, ui.KeyEscape)
-	tvSettle(tt)
-	if u.page.Peek() != "home" || tvFocused(tt) != "主页" {
-		t.Errorf("back: page %q, the focus on %q, want 主页's tab", u.page.Peek(), tvFocused(tt))
 	}
 	noUntracked(t, tt)
 }

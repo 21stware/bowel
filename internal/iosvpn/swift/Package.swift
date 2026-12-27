@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Iosvpn",
-    platforms: [.iOS(.v17)],
+    platforms: [.iOS(.v17), .tvOS(.v17)],
     products: [.library(name: "Iosvpn", type: .dynamic, targets: ["Iosvpn"])],
     dependencies: [],
     targets: [

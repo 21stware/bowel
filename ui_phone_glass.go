@@ -95,7 +95,7 @@ const (
 // barsNow returns the system's bars, made at the first call; nil where
 // there are none.
 func barsNow() *sysBars {
-	if barsMade || !onIOS {
+	if barsMade || !onIOS || appleTV { // a TV has the rail
 		return bars
 	}
 	barsMade = true

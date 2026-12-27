@@ -1,3 +1,5 @@
+//go:build !tvos
+
 package main
 
 import (

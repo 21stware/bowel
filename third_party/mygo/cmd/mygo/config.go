@@ -124,6 +124,7 @@ type Config struct {
 	Windows Windows  `json:"windows"`
 	Linux   Linux    `json:"linux"`
 	IOS     IOS      `json:"ios"`
+	TVOS    TVOS     `json:"tvos"`
 	Android Android  `json:"android"`
 
 	root string
@@ -135,6 +136,9 @@ type Config struct {
 	// by target, for one build: listing them once serves both the native
 	// libraries (natives) and the native modules (appNativeModules).
 	deps map[string][]string
+	// tv is whether this is the Apple TV app's (forTVOS), whose settings
+	// are in IOS.
+	tv bool
 	// langs are the languages the app ships, which languages reads once.
 	langs     []appLanguage
 	langsErr  error
@@ -749,6 +753,9 @@ func (c *Config) validateMobile() error {
 		if _, err := parseHexColor(a.Background); err != nil {
 			return fmt.Errorf("android.adaptiveIcon.background: %w", err)
 		}
+	}
+	if err := c.validateTVOS(); err != nil {
+		return err
 	}
 	if id := c.IOS.Identifier; id != "" && !bundleIDRe.MatchString(id) {
 		return fmt.Errorf("ios.identifier: %q is not a bundle identifier, as com.example.app (two or more names of letters, digits and -)", id)

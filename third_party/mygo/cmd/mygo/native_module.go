@@ -23,7 +23,8 @@ import (
 
 // moduleLang returns the language that implements the module in dir on
 // goos, or "" when none does: on iOS Swift, when its Package.swift names
-// iOS; on Android Kotlin; on macOS Swift first, when its Package.swift
+// iOS, and on an Apple TV, which goos "tvos" stands for, when it names
+// tvOS; on Android Kotlin; on macOS Swift first, when its Package.swift
 // names macOS or no platform, which reaches Apple's frameworks, then Rust
 // and Zig; elsewhere Rust, then Zig. Swift serves Linux under go test and
 // go run only (prepareNative). lang, when not "", picks the module's
@@ -31,7 +32,7 @@ import (
 func moduleLang(dir, goos, lang string) string {
 	var langs []string
 	switch goos {
-	case "ios":
+	case "ios", "tvos":
 		langs = []string{"swift"}
 	case "android":
 		langs = []string{"kotlin"}
@@ -43,10 +44,10 @@ func moduleLang(dir, goos, lang string) string {
 	if lang != "" {
 		langs = []string{lang}
 		switch {
-		case lang == "swift" && goos != "darwin" && goos != "linux" && goos != "ios",
+		case lang == "swift" && goos != "darwin" && goos != "linux" && goos != "ios" && goos != "tvos",
 			lang == "kotlin" && goos != "android",
 			lang != "kotlin" && goos == "android",
-			lang != "swift" && goos == "ios":
+			lang != "swift" && (goos == "ios" || goos == "tvos"):
 			langs = nil
 		}
 	}
@@ -54,10 +55,10 @@ func moduleLang(dir, goos, lang string) string {
 		if !nativegen.HasLang(dir, l) {
 			continue
 		}
-		if l == "swift" && (goos == "ios" || goos == "darwin") {
-			sys := "macos"
-			if goos == "ios" {
-				sys = "ios"
+		if l == "swift" && (goos == "ios" || goos == "tvos" || goos == "darwin") {
+			sys := goos
+			if goos == "darwin" {
+				sys = "macos"
 			}
 			if !slices.Contains(nativegen.SwiftPlatformsOf(dir).OS, sys) {
 				continue

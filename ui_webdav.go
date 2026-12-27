@@ -184,11 +184,16 @@ func (u *UI) webdavRows(p *pal) {
 // backupSection is the 设置 window's backup page: a local file and a
 // WebDAV server, in one place.
 func (u *UI) backupSection(p *pal, _ settings.Settings) {
-	sectionNote(p, i18n.T("把设置、Provider、规则和规则集备份到本地文件或你的 WebDAV 服务器，换机时恢复",
-		"Back up the settings, Providers, rules and rule sets to a local file or your own WebDAV server, and restore them on another machine"))
-	optGroup(p, i18n.T("本地文件", "Local file"), func() {
-		u.backupRows(p)
-	})
+	if filesAndCamera() {
+		sectionNote(p, i18n.T("把设置、Provider、规则和规则集备份到本地文件或你的 WebDAV 服务器，换机时恢复",
+			"Back up the settings, Providers, rules and rule sets to a local file or your own WebDAV server, and restore them on another machine"))
+		optGroup(p, i18n.T("本地文件", "Local file"), func() {
+			u.backupRows(p)
+		})
+	} else {
+		sectionNote(p, i18n.T("把设置、Provider、规则和规则集备份到你的 WebDAV 服务器，换机时恢复",
+			"Back up the settings, Providers, rules and rule sets to your own WebDAV server, and restore them on another device"))
+	}
 	optGroup(p, i18n.T("WebDAV", "WebDAV"), func() {
 		u.webdavRows(p)
 	})

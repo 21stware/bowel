@@ -73,7 +73,7 @@ func homeRows(n int) int {
 }
 
 // The Christmas skin on a TV (skins.go): the window lays none of its
-// decoration on a TV (tvPlain), but the map still draws its scene, whose
+// decoration on a TV, but the map still draws its scene, whose
 // foot the TV's short window fills with the day's traffic and the legend.
 
 // christmasTree is where the decorated tree stands in the map's scene r,

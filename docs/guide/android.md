@@ -48,21 +48,20 @@ Import picks package names out of text with any separators, another client's JSO
 
 ## TVs
 
-Bowel runs on Android TVs and TV boxes: it has an entry on the TV's launcher, and on a TV it opens a window of its own, made for the remote. A 32-bit box takes the `-armv7.apk`; see [Install](install.md#install).
+Bowel runs on Android TVs and TV boxes: it has an entry on the TV's launcher, and on a TV it shows a tablet's pages, driven by the remote. A 32-bit box takes the `-armv7.apk`; see [Install](install.md#install).
 
 Under **Settings › About**, check for updates with the remote. Download the release for this TV, then choose Install to open Android’s confirmation screen. If Android asks whether Bowel may install apps, allow that source, return to Bowel and choose Install again. Backing out of the installer keeps the download. Do not uninstall the old version: installing over it keeps subscriptions and route groups.
 
-- Four pages along the top: **Home** (one control card with the takeover, where traffic leaves and the mode, today's numbers beside it, and the route groups as cards under them; OK on a card opens its nodes, OK on a node picks it, Back closes them), **Activity** (who is using Bowel, and what just went out), **Providers** (each source of nodes, OK updates it; while a subscription is on, Update all at the top right updates every enabled one) and **Settings**.
-- The arrows move the focus from row to row, and the focused element lifts: a lighter surface with a rim in the theme color, and a shadow. OK presses it, Back goes back.
-- Each page ends with a way to the full page behind it (All connections and the log, All groups and rules, Manage providers, All settings), so everything the app can do stays in reach of the remote.
-- Settings has Set up from a phone, VPN (the same switch as the takeover on Home), Share with LAN, Appearance (skin, light and dark, text size, theme color), Nearby Bowels and All settings.
-- Text size is Standard or Large. Standard, the default, fits more route groups and nodes on a screen; Large is the size every TV had before. It changes at once and stays on this TV after a restart. The desktop pages behind "All groups and rules", "All connections and the log" and "Manage providers" keep their own size.
+- The pages are a tablet's, with the navigation on the left: Home, Activity, Providers, Route groups and Settings.
+- The arrows move between the parts of a page; the one with the focus gets a rounded ground and the others dim. OK goes into a part, where the focused button or row turns dark. Back comes out of it, then goes to the navigation.
+- On Home, OK on a card opens it, and Back folds it up again.
+- To move a row whose order can change, such as a route group, hold OK on it, move it with Up and Down, and press OK to put it down. Back returns it to its place.
 
 Typing with a remote is slow, so links and settings for the TV can be sent from a phone. The phone must be on the same network as the TV, and the TV on Wi-Fi or a wired network.
 
 ### Send a link from a phone
 
-While the TV has no Provider yet, its Providers page shows "Add your first Provider from a phone"; after that, "Send a link from a phone" is a row under the sources. The TV shows a QR code and an address: scan it with a phone or open the address in the phone's browser, paste a subscription or node link, and send it.
+While the TV has no Provider yet, its Providers page shows "Add your first Provider from a phone"; after that, "Send a link from a phone" is a button at the top of the page. The TV shows a QR code and an address: scan it with a phone or open the address in the phone's browser, paste a subscription or node link, and send it.
 
 - Receiving stops once a link is added. It also stops after 5 minutes with nothing sent, when the window is closed or you leave Bowel, or after too many wrong requests; "Start again" gives a new address.
 - The address carries a random part that only someone who can see the TV's screen knows.

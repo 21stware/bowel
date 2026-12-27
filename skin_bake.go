@@ -111,7 +111,7 @@ func paintBaked(pt *ui.Painter, r ui.Rect, place string, look uint64, paint func
 		})
 		b.key, b.cv = key, cv
 		b.again = 1
-		if tvPlain() || strings.HasPrefix(place, pickPlace) {
+		if strings.HasPrefix(place, pickPlace) {
 			b.again = 3 // many masks, which the atlas may have no room for at once
 		}
 		pt.RepaintAfter(bakeAgainAfter)

@@ -40,6 +40,10 @@ func (c *Config) phoneModules(goos string, debug bool) ([]*phoneModule, error) {
 		return nil, err
 	}
 	lang := map[string]string{"ios": "swift", "android": "kotlin"}[goos]
+	sys := goos
+	if c.tv {
+		sys = "tvos" // a module for iPhones alone is left out
+	}
 	var list []*phoneModule
 	byDir := map[string]*phoneModule{}
 	var add func(m *nativegen.Module) (*phoneModule, error)
@@ -58,7 +62,7 @@ func (c *Config) phoneModules(goos string, debug bool) ([]*phoneModule, error) {
 				p.deps = append(p.deps, d)
 			}
 		}
-		if moduleLang(m.Dir, goos, "") != lang {
+		if moduleLang(m.Dir, sys, "") != lang {
 			// Unsupported here: package native says so as it loads.
 			byDir[m.Dir] = nil
 			return nil, nil
@@ -113,9 +117,12 @@ func (t *iosToolchain) iosModules(ctx context.Context, c *Config, tk *task, work
 	if debug {
 		config = "Debug"
 	}
-	dest := "generic/platform=iOS"
+	dest, oldest := "generic/platform="+t.system(), "IPHONEOS_DEPLOYMENT_TARGET="
 	if t.simulator {
-		dest = "generic/platform=iOS Simulator"
+		dest += " Simulator"
+	}
+	if t.tv {
+		oldest = "TVOS_DEPLOYMENT_TARGET="
 	}
 	frameworks := filepath.Join(bundle, "Frameworks")
 	if err := os.MkdirAll(frameworks, 0o755); err != nil {
@@ -141,7 +148,7 @@ func (t *iosToolchain) iosModules(ctx context.Context, c *Config, tk *task, work
 		out := filepath.Join(derived, "Build", "Products", config+"-"+t.sdkName)
 		os.RemoveAll(out)
 		args := []string{"-scheme", name, "-destination", dest, "-derivedDataPath", derived, "-configuration", config,
-			"ARCHS=" + t.arch(), "ONLY_ACTIVE_ARCH=NO", "IPHONEOS_DEPLOYMENT_TARGET=" + t.minimumVersion,
+			"ARCHS=" + t.arch(), "ONLY_ACTIVE_ARCH=NO", oldest + t.minimumVersion,
 			"-skipPackagePluginValidation", "-skipMacroValidation", "-quiet"}
 		// The modules it uses, built before it: their Swift modules and
 		// frameworks.
@@ -160,7 +167,7 @@ func (t *iosToolchain) iosModules(ctx context.Context, c *Config, tk *task, work
 		var log bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &log, &log
 		if err := cmd.Run(); err != nil {
-			return fmt.Errorf("xcodebuild of native module %s for iOS: %v\n%s", p.m.Package, err, swiftProblems(log.String()))
+			return fmt.Errorf("xcodebuild of native module %s for %s: %v\n%s", p.m.Package, t.system(), err, swiftProblems(log.String()))
 		}
 		products[p] = out
 		found := false

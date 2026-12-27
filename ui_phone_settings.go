@@ -204,12 +204,10 @@ func phoneActions(p *pal, open *ui.Signal[bool], title, sub string, acts func() 
 }
 
 // optSeg 是设置里的单选，sel 选中的序号（跟着它变），set 收到用户选的：
-// 桌面是一排分段（actSeg），手机和电视是一个点开的列表（phoneChoice、
-// tvChoiceBtn）。
+// 桌面是一排分段（actSeg），手机是一个点开的列表
+// （phoneChoice）。
 func optSeg(p *pal, key, title string, sel func() int, labels []string, set func(int)) {
 	switch {
-	case optTV: // the TV's list, at the right (ui_tv_settings.go)
-		optTVUI.tvChoiceBtn(p, key, title, labels, sel, set)
 	case ui.Untrack(onPhone):
 		phoneChoice(p, key, title, labels, sel, set)
 	default:

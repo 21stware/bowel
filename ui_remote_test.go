@@ -46,6 +46,34 @@ func remoteKeys(t *testing.T, tt *ui.Tester, want string, keys ...ui.Key) {
 	}
 }
 
+// remoteTo moves the focus to what is called name, an arrow at a time
+// toward where it is.
+func remoteTo(t *testing.T, tt *ui.Tester, name string) {
+	t.Helper()
+	for range 12 {
+		if tvFocused(tt) == name {
+			return
+		}
+		to, ok := tt.AccessNamed(name)
+		at, ok2 := focusedRect(tt)
+		if !ok || !ok2 {
+			break
+		}
+		k := ui.KeyRight
+		switch mid := to.Bounds.Y + to.Bounds.H/2; {
+		case mid > at.Y+at.H:
+			k = ui.KeyDown
+		case mid < at.Y:
+			k = ui.KeyUp
+		case to.Bounds.X < at.X:
+			k = ui.KeyLeft
+		}
+		tt.Key(0, k)
+		remoteRun(tt, 300*time.Millisecond)
+	}
+	t.Fatalf("the remote doesn't reach %q: on %q, %q", name, tvFocused(tt), tt.Texts())
+}
+
 func remoteHold(tt *ui.Tester) {
 	tt.KeyPress(0, ui.KeyEnter)
 	tt.Advance(500 * time.Millisecond)
@@ -124,6 +152,21 @@ func TestRemoteHome(t *testing.T) {
 		remoteKeys(t, tt, "总控", ui.KeyEscape)
 		tt.Close()
 	}
+}
+
+// TestRemoteHomeExit unfolds the exit's cell with OK on the node it shows:
+// the focus stays in the cell, among its groups.
+func TestRemoteHomeExit(t *testing.T) {
+	u, tt := remoteFixture(t, "home", nil)
+	for _, k := range []ui.Key{ui.KeyRight, ui.KeyLeft, ui.KeyEnter, ui.KeyEnter} { // the map, the cell, into it, its node
+		tt.Key(0, k)
+		remoteRun(tt, time.Second)
+	}
+	if u.home.x.Peek() != "hero" {
+		t.Fatalf("OK on the exit's node opened %q", u.home.x.Peek())
+	}
+	remoteKeys(t, tt, "其他流量")
+	remoteKeys(t, tt, "AI 服务", ui.KeyDown)
 }
 
 // TestRemoteRoutes goes into the list of 路由组, moves a group and goes into
@@ -308,5 +351,118 @@ func TestRemoteNodeOrder(t *testing.T) {
 	remoteKeys(t, tt, second, ui.KeyEnter)
 	if got := order(); got[0] != was[1] || got[1] != was[0] {
 		t.Fatalf("put down, the order is %v", got)
+	}
+}
+
+// TestRemoteGoesToActivity: 在活动中查看 in 总控's cell goes to 活动 and stays
+// there: the button gone with its page, the focus is on that page or on its
+// tab, not on another tab, which would turn to its page.
+func TestRemoteGoesToActivity(t *testing.T) {
+	u, tt := remoteFixture(t, "home", nil)
+	defer tt.Close()
+	u.home.x.Set("apps")
+	remoteRun(tt, time.Second)
+	tt.Click("在活动中查看 →")
+	remoteRun(tt, 2*time.Second)
+	if got := u.page.Peek(); got != "activity" {
+		t.Errorf("在活动中查看 goes to %q, the focus on %q", got, tvFocused(tt))
+	}
+	if _, ok := focusedRect(tt); !ok {
+		t.Error("nothing has the focus")
+	}
+}
+
+// TestRemoteProviderSwitch: 启用 turned off by the remote keeps the focus,
+// though the buttons before it go and it is made anew further left: the next
+// press turns it on again.
+func TestRemoteProviderSwitch(t *testing.T) {
+	u, tt := remoteFixture(t, "providers", nil)
+	defer tt.Close()
+	if err := tt.Focus("启用"); err != nil {
+		t.Fatal(err)
+	}
+	remoteRun(tt, time.Second)
+	was, _ := focusedRect(tt)
+	set := func(on bool) {
+		tt.Key(0, ui.KeyEnter)
+		remoteRun(tt, 300*time.Millisecond)
+		u.editSnap(func(s *Snapshot) {
+			s.Providers = slices.Clone(s.Providers)
+			s.Providers[0].Enabled = on
+		})
+		remoteRun(tt, time.Second)
+		if got := tvFocused(tt); got != "启用" {
+			t.Fatalf("turned to %v, the focus is on %q", on, got)
+		}
+	}
+	set(false)
+	if now, _ := focusedRect(tt); now.X >= was.X {
+		t.Errorf("the switch is at %v, as before (%v): this no longer tests anything", now, was)
+	}
+	set(true)
+	// Left, it is left alone.
+	tt.Key(0, ui.KeyUp)
+	remoteRun(tt, 600*time.Millisecond)
+	at := tvFocused(tt)
+	u.editSnap(func(s *Snapshot) {
+		s.Providers = slices.Clone(s.Providers)
+		s.Providers[0].Name += "+"
+	})
+	remoteRun(tt, time.Second)
+	if got := tvFocused(tt); got == "启用" {
+		t.Errorf("the focus went back to the switch from %q", at)
+	}
+}
+
+// TestRemoteQuickRight: Down along the rail and at once Right, before the
+// page follows, goes into the page of the item the focus is on, not into the
+// one it left.
+func TestRemoteQuickRight(t *testing.T) {
+	u, tt := remoteFixture(t, "providers", nil)
+	defer tt.Close()
+	// Back, a level at a time, out to the tab of the page shown.
+	out := func(want string) {
+		t.Helper()
+		for range 4 {
+			if at, ok := focusedRect(tt); ok && at.X < railW {
+				break
+			}
+			tt.Key(0, ui.KeyEscape)
+			remoteRun(tt, 600*time.Millisecond)
+		}
+		if got := tvFocused(tt); got != want {
+			t.Fatalf("Back leads to %q, want %q", got, want)
+		}
+	}
+	out("提供商")
+	tt.Key(0, ui.KeyDown)
+	tt.Advance(20 * time.Millisecond)
+	if got := u.page.Peek(); got != "providers" {
+		t.Fatalf("the page is %q before the focus rests", got)
+	}
+	tt.Key(0, ui.KeyRight)
+	remoteRun(tt, time.Second)
+	at, _ := focusedRect(tt)
+	if got := u.page.Peek(); got != "routes" || at.X < railW {
+		t.Errorf("on page %q, the focus on %q at %v", got, tvFocused(tt), at)
+	}
+	out("路由组")
+	// The same of a section of 设置: into what it shows.
+	tt.Key(0, ui.KeyDown)
+	remoteRun(tt, time.Second)
+	tt.Key(0, ui.KeyRight)
+	remoteRun(tt, 600*time.Millisecond)
+	if _, ok := focusedRect(tt); !ok || u.page.Peek() != "settings" {
+		t.Fatalf("on page %q, the focus on %q", u.page.Peek(), tvFocused(tt))
+	}
+	was := u.set.section.Peek()
+	tt.Key(0, ui.KeyDown)
+	tt.Advance(20 * time.Millisecond)
+	next := tvFocused(tt)
+	tt.Key(0, ui.KeyRight)
+	remoteRun(tt, time.Second)
+	at, _ = focusedRect(tt)
+	if now := u.set.section.Peek(); now == was || at.X < 300 {
+		t.Errorf("Down to %q and Right: section %q, was %q, the focus on %q at %v", next, now, was, tvFocused(tt), at)
 	}
 }

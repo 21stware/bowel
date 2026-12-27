@@ -59,7 +59,7 @@ func (u *UI) provRouting(p *pal, pv ProviderView, lines bool) {
 	r := pv.Routing
 	if r.Problem != "" {
 		ui.Text(i18n.T("带路由组，但不能使用：", "Has route groups that can't be used: ")+r.Problem).Style(s.FontSize(textMeta), s.TextColor(p.mute), s.MaxLines(2))
-		if name := r.NeedsFile; name != "" && pv.Enabled {
+		if name := r.NeedsFile; name != "" && pv.Enabled && filesAndCamera() {
 			// The one problem a file settles: it is added under the name
 			// the config has for it.
 			ui.Row().Children(func() {
