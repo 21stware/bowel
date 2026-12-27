@@ -5,6 +5,11 @@
 // in it, a sheet as well, is under them: the app hides them while anything
 // is over its pages. It is a native module, implemented in Swift (see
 // AGENTS.md); elsewhere its constructor reports errors.ErrUnsupported.
+//
+// They stand on the window's first page, as UIKit's own do: a page pushed
+// over it (ui.Router.SystemStack) slides over them, and they are back as it
+// goes. The navigation bar of the pages pushed, which is the toolkit's, takes
+// the look given here.
 package iosbars
 
 // Bars are the bars. The implementation applies what it is told together,
@@ -43,9 +48,13 @@ type Bars interface {
 	EndEditing()
 	// SetShown slides the bars in or out at the screen's edge.
 	SetShown(on bool)
-	// SetLive says whether the bars take touches. When they don't, what is
-	// drawn under them does: a menu open there closes.
+	// SetLive says whether the bars take touches, the navigation bar too.
+	// When they don't, what is drawn under them does: a menu open there
+	// closes.
 	SetLive(on bool)
+	// SetOver says that a dialog or a sheet is drawn over the whole of a
+	// page pushed, under the navigation bar, which dims with the page.
+	SetOver(on bool)
 }
 
 // Look is a skin's look, its colors 0xRRGGBBAA. The glass is the system's,
@@ -53,6 +62,7 @@ type Bars interface {
 type Look struct {
 	Dark bool
 	Tint int64 // the tab shown, and a button that is on
+	Rest int64 // the other tabs
 	Ink  int64 // the other words and marks
 	Hint int64 // a field's placeholder
 	Warn int64 // a tab's badge

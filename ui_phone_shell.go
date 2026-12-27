@@ -21,6 +21,7 @@ package main
 // The settings' file (ui_phone_settings.go) has the controls these use.
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -73,6 +74,10 @@ type phoneUI struct {
 	pageAt string
 	// splashDone: the opening (ui_phone_splash.go) is over.
 	splashDone *ui.Signal[bool]
+	// stacked: the pages pushed are screens of the system's own stack, as on
+	// an iPhone: under its navigation bar, with its back button and its
+	// swipe back. The tabs have no bar over them (phoneView).
+	stacked bool
 }
 
 func newPhoneUI() phoneUI {
@@ -205,10 +210,19 @@ func (u *UI) phoneView(p *pal) {
 			}
 		}
 	})
+	r.SystemStack = glassTabs()
+	u.phone.stacked = inSystemStack(r)
 	ui.Column().Key("phone").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Background(p.paper)).Children(func() {
 		r.View(func(rt *ui.Route) {
 			if rt.Match("/") {
-				rt.Title("Bowel")
+				rt.NoBar(true)
+				rt.Title(func() string {
+					// What the system's back button goes back to.
+					if i := slices.IndexFunc(phoneTabs, func(d phoneTabDef) bool { return d.id == u.phoneTab() }); u.phone.stacked && i >= 0 {
+						return i18n.T(phoneTabs[i].zh, phoneTabs[i].en)
+					}
+					return "Bowel"
+				})
 				u.phoneTabsPage(p)
 				return
 			}
@@ -496,6 +510,10 @@ func packFoot(p *pal) bool {
 // phoneSubPage is a page pushed over the tabs: a bar with the way back
 // and the page's title, over its body.
 func (u *UI) phoneSubPage(p *pal, rt *ui.Route, build func(u *UI, p *pal, r *ui.Route)) {
+	if u.phone.stacked {
+		u.phoneStackPage(p, rt, build)
+		return
+	}
 	r := u.phone.router
 	// The title the page last had while it showed: one going away keeps
 	// its own as the next one's comes.
@@ -527,6 +545,24 @@ func (u *UI) phoneSubPage(p *pal, rt *ui.Route, build func(u *UI, p *pal, r *ui.
 		})
 	})
 }
+
+// phoneStackPage is a page pushed in the system's stack, whose bar has the
+// title and the way back. A list the page begins with goes on under the bar
+// (the toolkit's scroll containers do), where the system fades it.
+func (u *UI) phoneStackPage(p *pal, rt *ui.Route, build func(u *UI, p *pal, r *ui.Route)) {
+	safe := ui.Current().SafeArea()
+	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
+		ui.Column().Key("subbody").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Overflow(style.Clip),
+			style.Margin(func() style.Edges { return style.Edges{Top: -safe.Get().Top, Bottom: -safe.Get().Bottom} }),
+			style.Padding(func() style.Edges {
+				return style.Edges{Top: safe.Get().Top, Bottom: safe.Get().Bottom + pageFoot(p)}
+			})).Children(func() { build(u, p, rt) })
+	})
+}
+
+// inSystemStack tells whether the system shows the phone's pages as its own
+// stack of screens; a test says so itself.
+var inSystemStack = (*ui.Router).InSystemStack
 
 // phoneSubHeadH is a pushed page's head: its title, back before it.
 const phoneSubHeadH = 60

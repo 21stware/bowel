@@ -296,10 +296,15 @@ func (e *engine) covered() Covering {
 	return by
 }
 
-// coveredChanged tells coveredSig that a layer opened or closed.
+// coveredChanged tells coveredSig that a layer opened or closed, turned
+// modal, or hid.
 func (e *engine) coveredChanged() {
-	if e.coveredSig != nil {
-		e.coveredSig.Set(e.covered())
+	if e.coveredSig == nil {
+		return
+	}
+	// A layer hides as a view is made too, which should write no signal.
+	if by := e.covered(); by != e.coveredSig.Peek() {
+		e.coveredSig.Set(by)
 	}
 }
 

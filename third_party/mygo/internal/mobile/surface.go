@@ -321,10 +321,10 @@ func (s *surface) CanStack() bool { return !appleTV && !s.w.opts.OwnScene && s.w
 func (s *surface) StackMoves() bool { return runtime.GOOS == "ios" }
 
 func (s *surface) SetStack(screens []platform.StackScreen) {
-	c := wire.SetStack{ID: s.w.id, Titles: make([]string, len(screens)), Keys: make([]string, len(screens)), HideTabs: make([]bool, len(screens))}
+	c := wire.SetStack{ID: s.w.id, Titles: make([]string, len(screens)), Keys: make([]string, len(screens)), HideTabs: make([]bool, len(screens)), NoBar: make([]bool, len(screens))}
 	for i, sc := range screens {
 		c.Titles[i], c.Keys[i] = sc.Title, strconv.FormatUint(sc.Key, 10)
-		c.HideTabs[i] = sc.HideTabs
+		c.HideTabs[i], c.NoBar[i] = sc.HideTabs, sc.NoBar
 	}
 	s.w.b.call(&c, &wire.SetStackReply{})
 }
@@ -770,6 +770,18 @@ func (b *Backend) handleSurface(op uint64, r *wire.Reader, w *wire.Writer) bool 
 		reply := wire.ScrollsAtReply{}
 		if s := sf(e.ID); s != nil {
 			reply.Taken = s.send(platform.SurfaceEvent{Kind: platform.SurfaceScrollsAt, X: e.X, Y: e.Y, DY: e.DY})
+		}
+		reply.Encode(w)
+	case wire.EventGoesBack:
+		var e wire.GoesBackEvent
+		e.Decode(r)
+		reply := wire.GoesBackReply{}
+		if s := sf(e.ID); s != nil {
+			ev := platform.SurfaceEvent{Kind: platform.SurfaceGoesBack}
+			if e.Edge {
+				ev.Text = "edge"
+			}
+			reply.OK = s.send(ev)
 		}
 		reply.Encode(w)
 	default:

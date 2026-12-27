@@ -16,6 +16,8 @@ class ScreenController: UIViewController, UIScrollViewDelegate {
     /// snapshot shows the page as it last showed, over the window, or in
     /// place of it.
     var snapshot: UIView?
+    /// noBar shows the page of a router without the navigation bar.
+    var noBar = false
     /// titles is the scroll view UIKit takes for the page's content, over
     /// the window, in which iOS 26 shows a large title.
     var titles: UIScrollView?
@@ -50,6 +52,10 @@ class ScreenController: UIViewController, UIScrollViewDelegate {
             t.showsVerticalScrollIndicator = false
             t.showsHorizontalScrollIndicator = false
             t.alwaysBounceVertical = true
+            if #available(iOS 26, *) {
+                // What goes under the bar fades there, with no line at its foot.
+                t.topEdgeEffect.style = .soft
+            }
             t.contentSize = CGSize(width: v.bounds.width, height: max(v.bounds.height * 3, 4000))
             t.delegate = self
             v.addSubview(t)
@@ -92,6 +98,22 @@ class ScreenController: UIViewController, UIScrollViewDelegate {
         if window.superview === view { window.reportSize() }
     }
 
+    /// hidesBar tells that it shows without the navigation bar.
+    var hidesBar: Bool { noBar }
+
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        guard let nav = navigationController else { return }
+        // A swipe back given up: UIKit puts the bar back as it was, and set
+        // here as well, it came back again after the next swipe.
+        if nav.transitionCoordinator?.isCancelled == true { return }
+        nav.setNavigationBarHidden(hidesBar, animated: animated)
+        nav.transitionCoordinator?.animate(alongsideTransition: nil) { [weak nav] _ in
+            guard let nav, let top = nav.topViewController as? ScreenController, nav.isNavigationBarHidden != top.hidesBar else { return }
+            nav.setNavigationBarHidden(top.hidesBar, animated: false)
+        }
+    }
+
     override func viewWillTransition(to size: CGSize, with coordinator: any UIViewControllerTransitionCoordinator) {
         super.viewWillTransition(to: size, with: coordinator)
         expandedTopInset = 0
@@ -125,11 +147,11 @@ final class WindowController: ScreenController {
         view.insertSubview(window, at: 0)
     }
 
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        guard let nav = navigationController else { return }
-        let atRoot = nav.viewControllers.first === self
-        nav.setNavigationBarHidden(atRoot && !barAtRoot && !routed, animated: animated)
+    /// The window shows without the navigation bar at the bottom of a stack,
+    /// or as its router's page asks.
+    override var hidesBar: Bool {
+        if routed { return noBar }
+        return navigationController?.viewControllers.first === self && !barAtRoot
     }
 }
 
@@ -137,10 +159,11 @@ final class WindowController: ScreenController {
 final class RouteController: ScreenController {
     let key: String
 
-    init(_ w: HostWindow, key: String, title: String, hideTabs: Bool = false) {
+    init(_ w: HostWindow, key: String, title: String, hideTabs: Bool = false, noBar: Bool = false) {
         self.key = key
         super.init(w)
         self.title = title
+        self.noBar = noBar
         // As pushed windows: the bar's small title.
         navigationItem.largeTitleDisplayMode = .never
         // The bar of tabs hides while this screen shows, as UIKit's
@@ -149,10 +172,38 @@ final class RouteController: ScreenController {
     }
 
     required init?(coder: NSCoder) { fatalError() }
+}
 
-    override func viewWillAppear(_ animated: Bool) {
-        super.viewWillAppear(animated)
-        navigationController?.setNavigationBarHidden(false, animated: animated)
+/// The navigation controller of a stack, which keeps the gates of its swipes
+/// back: recognizers don't keep their delegates.
+private final class StackController: UINavigationController {
+    var gates: [BackGate] = []
+}
+
+/// BackGate stands between a swipe back of UIKit's and the delegate it comes
+/// with, which it asks first: the swipe begins where the page lets the finger
+/// have it too, as on no slider, nor while something is open over the page.
+private final class BackGate: NSObject, UIGestureRecognizerDelegate {
+    private weak var nav: UINavigationController?
+    private weak var own: (NSObjectProtocol & UIGestureRecognizerDelegate)?
+    private let edge: Bool
+
+    init(_ g: UIGestureRecognizer, of nav: UINavigationController, edge: Bool) {
+        self.nav = nav
+        self.edge = edge
+        own = g.delegate
+        super.init()
+        g.delegate = self
+    }
+
+    // What else UIKit asks its own delegate, it still does.
+    override func responds(to s: Selector!) -> Bool { super.responds(to: s) || own?.responds(to: s) == true }
+    override func forwardingTarget(for s: Selector!) -> Any? { own }
+
+    func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        if own?.gestureRecognizerShouldBegin?(g) == false { return false }
+        guard let w = (nav?.topViewController as? ScreenController)?.window as? SurfaceWindow else { return true }
+        return Go.answer(Event.goesBack(id: w.id, edge: edge)) { GoesBackReply(&$0).ok } ?? true
     }
 }
 
@@ -192,6 +243,14 @@ final class Navigation: NSObject, UINavigationControllerDelegate, UITabBarContro
     /// moves counts each window's moves from screen to screen, which a
     /// reveal that comes late must not follow.
     private var moves: [Int: Int] = [:]
+    /// The stack a window's router asked for while UIKit was moving its
+    /// screens, which goes on once they stand: UIKit moves one at a time.
+    private var waiting: [Int: Waiting] = [:]
+    private struct Waiting {
+        let set: () -> Void
+        /// Go presented the page of it already (stackShown).
+        var shown = false
+    }
     private var root: RootViewController { Host.shared.root }
 
     func controller(_ w: HostWindow) -> WindowController {
@@ -205,13 +264,17 @@ final class Navigation: NSObject, UINavigationControllerDelegate, UITabBarContro
         controllers[w.id] = nil
         routes[w.id] = nil
         moves[w.id] = nil
+        waiting[w.id] = nil
     }
 
     private func stack(_ root: UIViewController) -> UINavigationController {
-        let nav = UINavigationController(rootViewController: root)
+        let nav = StackController(rootViewController: root)
         nav.delegate = self
         nav.navigationBar.prefersLargeTitles = true
         stacks[ObjectIdentifier(nav)] = [(root as? WindowController)?.window.id ?? 0]
+        nav.loadViewIfNeeded()
+        if let g = nav.interactivePopGestureRecognizer { nav.gates.append(BackGate(g, of: nav, edge: true)) }
+        if #available(iOS 26.0, *), let g = nav.interactiveContentPopGestureRecognizer { nav.gates.append(BackGate(g, of: nav, edge: false)) }
         return nav
     }
 
@@ -312,6 +375,7 @@ final class Navigation: NSObject, UINavigationControllerDelegate, UITabBarContro
             let left = Array(rs.prefix { nav.viewControllers.contains($0) })
             if left.count == rs.count { continue }
             routes[id] = left
+            waiting[id] = nil // Go hears where it is, and says where to go on
             let w = rs[0].window
             let target: ScreenController = left.last ?? controller(w)
             move(w, into: target, back: true)
@@ -333,15 +397,34 @@ final class Navigation: NSObject, UINavigationControllerDelegate, UITabBarContro
     /// keys it shows stay; a page deeper is pushed, one less deep popped
     /// back to, and others replace theirs at once. No titles take them away.
     /// hideTabs tells, per screen, that the bar of tabs hides while it shows.
-    func setStack(_ w: HostWindow, titles: [String], keys: [String], hideTabs: [Bool]) {
+    /// noBar tells, per screen, that it shows without the navigation bar.
+    func setStack(_ w: HostWindow, titles: [String], keys: [String], hideTabs: [Bool], noBar: [Bool]) {
         let wc = controller(w)
         guard let nav = wc.navigationController, let at = nav.viewControllers.firstIndex(of: wc) else { return }
+        if let tc = nav.transitionCoordinator, !titles.isEmpty {
+            let first = waiting[w.id] == nil
+            waiting[w.id] = Waiting { [weak self, weak w] in
+                if let self, let w { self.setStack(w, titles: titles, keys: keys, hideTabs: hideTabs, noBar: noBar) }
+            }
+            if first {
+                tc.animate(alongsideTransition: nil) { [weak self, weak w] _ in
+                    // After didShow, which tells Go of screens the user took off.
+                    DispatchQueue.main.async {
+                        guard let self, let w, let next = self.waiting.removeValue(forKey: w.id) else { return }
+                        next.set()
+                        if next.shown { self.stackShown(w) }
+                    }
+                }
+            }
+            return
+        }
         let old = routes[w.id] ?? []
         let base = Array(nav.viewControllers[...at])
         if titles.isEmpty {
             routes[w.id] = nil
             wc.routed = false
             wc.navigationItem.title = wc.title
+            waiting[w.id] = nil
             uncover(wc)
             move(w, into: wc)
             w.isHidden = false
@@ -351,9 +434,11 @@ final class Navigation: NSObject, UINavigationControllerDelegate, UITabBarContro
             }
             return
         }
-        if !wc.routed {
+        if !wc.routed || wc.noBar != (noBar.first ?? false) {
+            let was = wc.routed
             wc.routed = true
-            if nav.topViewController === wc { nav.setNavigationBarHidden(false, animated: false) }
+            wc.noBar = noBar.first ?? false
+            if nav.topViewController === wc { nav.setNavigationBarHidden(wc.noBar, animated: was) }
         }
         wc.navigationItem.title = titles[0]
         // want are the screens past the window's own: their titles, their
@@ -361,23 +446,28 @@ final class Navigation: NSObject, UINavigationControllerDelegate, UITabBarContro
         // while a screen shows that asked for it, and while a screen below
         // it in the stack did, which keeps the bar hidden until that page
         // goes off the stack.
-        var want: [(String, String, Bool)] = []
+        var want: [(String, String, Bool, Bool)] = []
         var hide = false
         for i in 1..<titles.count {
             let h = i < hideTabs.count ? hideTabs[i] : false
             hide = hide || h
-            want.append((titles[i], i < keys.count ? keys[i] : "", hide))
+            want.append((titles[i], i < keys.count ? keys[i] : "", hide, i < noBar.count ? noBar[i] : false))
         }
         // A screen's flag stays as it was pushed: UIKit reads it as the
         // stack moves, as Go does (Route.HideTabs).
         var common = 0
         while common < old.count, common < want.count, old[common].key == want[common].1 {
-            old[common].title = want[common].0
+            let s = old[common]
+            s.title = want[common].0
+            if s.noBar != want[common].3 {
+                s.noBar = want[common].3
+                if nav.topViewController === s { nav.setNavigationBarHidden(s.noBar, animated: true) }
+            }
             common += 1
         }
         if common == old.count, common == want.count { return } // titles alone
         let top: ScreenController = old.last ?? wc
-        let fresh = want[common...].map { RouteController(w, key: $0.1, title: $0.0, hideTabs: $0.2) }
+        let fresh = want[common...].map { RouteController(w, key: $0.1, title: $0.0, hideTabs: $0.2, noBar: $0.3) }
         let now = Array(old[..<common]) + fresh
         routes[w.id] = now
         let target: ScreenController = now.last ?? wc
@@ -389,7 +479,16 @@ final class Navigation: NSObject, UINavigationControllerDelegate, UITabBarContro
         }
         if !fresh.isEmpty { uncover(target) }
         move(w, into: target, back: fresh.isEmpty)
-        nav.setViewControllers(base + now, animated: animated)
+        // A move is UIKit's own push or pop: setViewControllers, animated,
+        // lost the title of the page coming on an iPhone now and then.
+        if animated, fresh.isEmpty {
+            nav.popToViewController(target, animated: true)
+        } else if animated {
+            if fresh.count > 1 { nav.setViewControllers(base + now.dropLast(), animated: false) }
+            nav.pushViewController(target, animated: true)
+        } else {
+            nav.setViewControllers(base + now, animated: false)
+        }
         // On screen before Go presents the page coming: Metal's frames show
         // as they come, not with UIKit's next commit.
         CATransaction.flush()
@@ -398,6 +497,7 @@ final class Navigation: NSObject, UINavigationControllerDelegate, UITabBarContro
     /// stackShown shows the window over the snapshot of its screen, once Go
     /// presented its page there: a frame later, as the frame presents.
     func stackShown(_ w: HostWindow) {
+        waiting[w.id]?.shown = true
         let n = moves[w.id] ?? 0
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0 / 30) { [weak self, weak w] in
             guard let self, let w, (self.moves[w.id] ?? 0) == n,
@@ -484,7 +584,7 @@ final class Navigation: NSObject, UINavigationControllerDelegate, UITabBarContro
         c.title = title
         c.barAtRoot = !title.isEmpty
         if nav.topViewController === c {
-            nav.setNavigationBarHidden(!c.barAtRoot && !c.routed, animated: false)
+            nav.setNavigationBarHidden(c.hidesBar, animated: false)
             // Hiding a large title lets the page reach the top again, but the
             // window's own safeAreaInsets does not re-evaluate on the hide
             // alone: it keeps the bar's height, and reportSize takes the max

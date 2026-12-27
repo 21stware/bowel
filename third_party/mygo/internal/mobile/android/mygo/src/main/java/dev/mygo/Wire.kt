@@ -404,12 +404,14 @@ class SetStackCall(
     @JvmField var titles: List<String> = emptyList(),
     @JvmField var keys: List<String> = emptyList(),
     @JvmField var hideTabs: BooleanArray = BooleanArray(0),
+    @JvmField var noBar: BooleanArray = BooleanArray(0),
 ) {
     constructor(r: WireReader) : this() {
         id = r.int()
         titles = r.strings()
         keys = r.strings()
         hideTabs = r.bools()
+        noBar = r.bools()
     }
 }
 
@@ -1400,7 +1402,7 @@ interface HostCalls {
     /** shows Child over Parent in Parent's stack, under a bar with its Title and a back button */
     fun pushWindow(c: PushWindowCall)
     fun popWindow(c: PopWindowCall)
-    /** a router's pages as the window's stack of screens, its first page and those deeper (Titles, told apart by Keys): the screens of the keys the stack shows stay, the others are pushed, popped or replaced; none take the stack away. HideTabs tells, per screen, that the bar of tabs hides while it shows. Answered once the screen going out of sight holds what the surface shows, as the surface is about to show the page coming */
+    /** a router's pages as the window's stack of screens, its first page and those deeper (Titles, told apart by Keys): the screens of the keys the stack shows stay, the others are pushed, popped or replaced; none take the stack away. HideTabs tells, per screen, that the bar of tabs hides while it shows, NoBar that it shows without the navigation bar. Answered once the screen going out of sight holds what the surface shows, as the surface is about to show the page coming */
     fun setStack(c: SetStackCall): SetStackReply
     /** the surface shows the page of the stack's last screen, after SetStack or StackPopped */
     fun stackShown(c: StackShownCall)
@@ -2154,6 +2156,14 @@ object Event {
         w.float(dy)
         return w.toByteArray()
     }
+    /** whether the system may take the stack of window ID back with the finger that is down, from the screen's edge (Edge) or from anywhere */
+    @JvmStatic fun goesBack(id: Long, edge: Boolean): ByteArray {
+        val w = WireWriter()
+        w.uvarint(66)
+        w.int(id)
+        w.bool(edge)
+        return w.toByteArray()
+    }
 }
 
 class BackgroundReply() {
@@ -2330,5 +2340,13 @@ class ScrollsAtReply(
 ) {
     constructor(r: WireReader) : this() {
         taken = r.bool()
+    }
+}
+
+class GoesBackReply(
+    @JvmField var ok: Boolean = false,
+) {
+    constructor(r: WireReader) : this() {
+        ok = r.bool()
     }
 }

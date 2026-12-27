@@ -233,8 +233,26 @@ func (u *UI) phoneBars(p *pal) {
 	})
 	covered := c.Covered()
 	ui.Watch(func() bool {
-		return r.Path() == "/" && u.phone.splashDone.Get() && !u.setup.on.Get() && covered.Get() == ui.Uncovered
+		if !u.phone.splashDone.Get() || u.setup.on.Get() {
+			return false
+		}
+		// Under a page pushed they stand, for it to go off them, whatever
+		// is over that page.
+		if u.phone.stacked && r.Path() != "/" {
+			return true
+		}
+		return r.Path() == "/" && covered.Get() == ui.Uncovered
 	}, func(on, _ bool) { b.SetShown(on) })
+	if !u.phone.stacked {
+		return
+	}
+	ui.Watch(func() bool { return covered.Get() == ui.Uncovered }, func(on, _ bool) { b.SetLive(on) })
+	ui.Watch(func() bool { return covered.Get() == ui.CoveredWhole }, func(on, _ bool) { b.SetOver(on) })
+	ui.Watch(r.Path, func(path, _ string) {
+		if path != "/" {
+			b.EndEditing() // the field stays on the page under
+		}
+	})
 }
 
 // sysTabs has the system's tab bar be defs' in p's look, page the one shown
@@ -246,7 +264,8 @@ func (u *UI) sysTabs(p *pal, defs []phoneTabDef, page func() string, press func(
 	turn := b.turn
 	b.post = ui.Current().Post
 	b.onTab = func(i int) { press(defs[i].id) }
-	b.SetLook(iosbars.Look{Dark: p.dark, Tint: rgba(glassTabsInk(p)), Ink: rgba(p.ink), Hint: rgba(p.mute), Warn: rgba(p.warn)})
+	on, rest := tabInks(p)
+	b.SetLook(iosbars.Look{Dark: p.dark, Tint: rgba(on), Rest: rgba(rest), Ink: rgba(p.ink), Hint: rgba(p.mute), Warn: rgba(p.warn)})
 	b.SetLive(true)
 	type tabs struct {
 		shown int
@@ -568,11 +587,17 @@ func decoBleed(foot func() float32) style.Attr {
 		}))
 }
 
-// glassTabsInk is what the chosen tab is drawn in: the skin's accent where
-// it reads on the glass, which takes after the page, else its ink.
-func glassTabsInk(p *pal) style.Color {
-	if contrast(p.accentLine, p.paper) < 3 || contrast(p.accentLine, p.card) < 3 {
-		return p.ink
+// tabInks are what the tab bar's tabs are drawn in. on is the one shown: the
+// accent, and as much of the ink in it as it takes to read on the glass,
+// which takes after the page. rest is the others: the ink, muted where the
+// one shown is as good as ink itself.
+func tabInks(p *pal) (on, rest style.Color) {
+	on = p.accent
+	for i := 1; i <= 10 && min(contrast(on, p.paper), contrast(on, p.card)) < 3; i++ {
+		on = p.accent.Mix(p.ink, float32(i)/10)
 	}
-	return p.accentLine
+	if contrast(on, p.ink) < 1.5 {
+		return on, p.mute
+	}
+	return on, p.ink
 }

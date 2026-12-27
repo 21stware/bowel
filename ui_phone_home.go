@@ -309,14 +309,16 @@ func (u *UI) homePhone(p *pal) {
 					}, p.hair2.Over(p.paper))
 				}
 			})
+			if glassTabs() {
+				// On the board, above its top, where the scroll goes on
+				// too: pulled down, the map comes whole.
+				u.mapHeadView(func() ui.Rect { return at("map", "") }, func() float32 { return safe.Get().Top }, mapRises)
+			}
 		})
 	}
 	room.Children(func() {
 		ui.ScrollView().Key("home-phone").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(board)
 	})
-	if glassTabs() {
-		u.mapHeadView(func() ui.Rect { return at("map", "") }, func() float32 { return safe.Get().Top }, mapRises)
-	}
 	u.phoneStateSheet(p)
 	u.phoneHeroSheet(p)
 	u.phoneAddRuleSheet(p)

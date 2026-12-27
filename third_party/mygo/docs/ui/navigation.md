@@ -257,3 +257,13 @@ takes a bool, or a signal, memo or function giving one, read as the page
 goes onto the stack. The router's first page shows in the window itself,
 which the bar belongs to, and never hides it (see
 [Interfaces on phones](../mobile/interface.md#tabs-and-stacks)).
+
+`r.NoBar` shows the page without the navigation bar, for one that draws a
+title of its own, as the first page of an app often does. The bar comes in
+with the page pushed over it, and goes with that page. Give the page a
+`Title` all the same: the back button of the next one goes by it.
+
+On iOS a swipe to the right goes back, from the window's edge, and from iOS
+26 from anywhere in the page. It leaves the page where it is while a dialog,
+a sheet or a menu is open, and where the finger drags a slider or content
+that scrolls across.

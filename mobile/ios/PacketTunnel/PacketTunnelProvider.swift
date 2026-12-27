@@ -88,7 +88,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
         os_log("stop reason %d", log: log, Int(reason.rawValue))
         paths?.cancel()
-        queue.async {
+        // Written before the core stops: the system ends this process as soon
+        // as it has, and a log without a stop would read as a tunnel that died.
+        queue.sync {
             self.pendingReset?.cancel()
             self.sample(note: "stop:\(reason.rawValue)")
         }

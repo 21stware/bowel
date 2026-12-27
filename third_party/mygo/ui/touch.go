@@ -291,6 +291,7 @@ func newFingers(e *engine) toucher {
 	e.on(platform.SurfaceScrollsAt, func(ev platform.SurfaceEvent) bool {
 		return f.takesVerticalDrag(float32(ev.X), float32(ev.Y), float32(ev.DY))
 	})
+	e.on(platform.SurfaceGoesBack, func(ev platform.SurfaceEvent) bool { return f.givesBack(ev.Text == "edge") })
 	e.afterFrame(f.tellBack)
 	e.afterFrame(f.tellTitleScroll)
 	return f
@@ -881,8 +882,12 @@ func (f *fingers) cancelPress() {
 // when there is none.
 func (f *fingers) panTarget(x, y float32, axis panAxes) (nodeID, panAxes) {
 	e := f.e
+	var fits nodeID
 	for id := e.deepHit(Point{x, y}); id != 0; id = e.n(id).parent {
 		v, h := f.scrollsAlong(id)
+		if !v && f.springs(id) {
+			fits = id
+		}
 		switch {
 		case v && h:
 			return id, panX | panY
@@ -892,7 +897,28 @@ func (f *fingers) panTarget(x, y float32, axis panAxes) (nodeID, panAxes) {
 			return id, panX
 		}
 	}
+	if fits != 0 && axis == panY {
+		return fits, panY
+	}
 	return 0, axis
+}
+
+// springs reports whether a finger pulls id's content past its ends, up and
+// down, where all of it fits id too, as the lists and pages of iOS's apps
+// have it: a short one answers the finger as a long one does. What scrolls
+// around it, or in it, takes the finger first, and of several the outermost
+// does, the page.
+func (f *fingers) springs(id nodeID) bool {
+	e := f.e
+	if !cupertino() || e.n(id).kind == kindGroup {
+		return false
+	}
+	xe := e.ext[id]
+	if xe == nil {
+		return false
+	}
+	_, sy := e.style(id).scrolls()
+	return sy || xe.virt != nil
 }
 
 // overOf returns what target shows past its ends, nil for nothing.
@@ -1059,7 +1085,7 @@ func (f *fingers) canOverscroll(id nodeID, axis int) bool {
 	if axis == 0 {
 		return h
 	}
-	return v
+	return v || f.springs(id)
 }
 
 // pulls reports whether id has a pull to refresh.
@@ -1547,6 +1573,36 @@ func (f *fingers) startContentSwipe(dx, dy float32) bool {
 	t.x0 += dx
 	f.takeSwipe()
 	return true
+}
+
+// givesBack reports whether the system may take the window's stack back with
+// the finger that is down (platform.SurfaceGoesBack): from the edge while
+// nothing is open over the page, as a menu or a sheet, which the finger
+// would leave behind; and from anywhere where nothing under it scrolls or
+// drags across, as startContentSwipe has it.
+func (f *fingers) givesBack(edge bool) bool {
+	t := &f.t
+	if f.e.stack != nil {
+		if r := f.backRouter(); r == nil || !r.stackMoves {
+			return false
+		}
+	}
+	if edge {
+		return true
+	}
+	// A finger going across where nothing does pans too, and moves nothing.
+	if t.panning && t.target != 0 || t.drags || t.caught || f.tx.held != handleNone || f.valueDragged() != 0 || f.dragsPress(panX) {
+		return false
+	}
+	toward := float32(1)
+	if f.e.rtl {
+		toward = -1
+	}
+	if f.dragAlong(t.x0, t.y0, panX, toward) != 0 {
+		return false
+	}
+	id, _ := f.panTarget(t.x0, t.y0, panX)
+	return id == 0
 }
 
 // endEdgeSwipe goes back if the swipe went far or fast enough, toward the

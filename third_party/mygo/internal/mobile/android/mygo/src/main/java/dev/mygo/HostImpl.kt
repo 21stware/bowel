@@ -392,7 +392,7 @@ object HostImpl : HostCalls {
         updateBack()
     }
     override fun setStack(c: SetStackCall): SetStackReply {
-        windows[c.id]?.let { Navigation.setStack(it, c.titles, c.hideTabs) }
+        windows[c.id]?.let { Navigation.setStack(it, c.titles, c.hideTabs, c.noBar) }
         return SetStackReply()
     }
     override fun stackShown(c: StackShownCall) {}
