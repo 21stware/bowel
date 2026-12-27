@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Oboo Cheng
+// Copyright (c) 2026 Willingforce LLC
 // SPDX-License-Identifier: GPL-3.0-only
 
 // Package tunnel's functions as gomobile declares them for iOS, over the C
