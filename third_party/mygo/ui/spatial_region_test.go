@@ -248,3 +248,128 @@ func TestFocusAsIsWithoutPlate(t *testing.T) {
 		t.Errorf("the swatch is %v", c)
 	}
 }
+
+// TestFocusLostWithPage: what had the focus goes with its page, turned to
+// one that makes its content over the next frames. The navigation nearest
+// is not where the focus lands, which would turn to another page yet, but
+// the page shown there; with no navigation either, the content once it comes.
+func TestFocusLostWithPage(t *testing.T) {
+	for _, nav := range []bool{true, false} {
+		page, made := NewSignal("one"), NewSignal(false)
+		els := map[string]Element{}
+		tt := NewTester(func() {
+			Current().SetSpatialFocus(true)
+			Row().Children(func() {
+				if nav {
+					Column().Role(RoleTabList).FocusGroup(Vertical).FocusHome().Children(func() {
+						for _, id := range []string{"one", "two", "three", "four"} {
+							els[id] = ButtonBase().Role(RoleTab).Checked(func() bool { return page.Get() == id }).Style(style.Width(50), style.Height(50))
+						}
+					})
+				}
+				Column().Style(style.Width(200), style.Height(300)).Children(func() {
+					Show(func() bool { return page.Get() == "one" }, func() {
+						els["go"] = ButtonBase().OnClick(func() { page.Set("two") }).Style(style.Width(80), style.Height(40), style.Margin(160, 0, 0, 0))
+					})
+					Show(made.Get, func() { els["new"] = ButtonBase().Style(style.Width(80), style.Height(40)) })
+				})
+			})
+		}, 300, 300)
+		at := func() string {
+			for n, el := range els {
+				if el.Valid() && el.node() == tt.e.focused {
+					return n
+				}
+			}
+			return ""
+		}
+		els["go"].Focus()
+		tt.Frame()
+		tt.Key(0, KeyEnter)
+		for range 3 {
+			tt.Frame()
+		}
+		if nav {
+			if got := at(); got != "two" {
+				t.Errorf("turned to page two, the focus is on %q", got)
+			}
+			continue
+		}
+		made.Set(true)
+		for range 3 {
+			tt.Frame()
+		}
+		if got := at(); got != "new" {
+			t.Errorf("the page's content come, the focus is on %q", got)
+		}
+	}
+}
+
+// TestMoveFocus: a key that turns the page moves the focus into it, though
+// it has no place yet as the key is heard.
+func TestMoveFocus(t *testing.T) {
+	page := NewSignal(1)
+	var tab, in Element
+	tt := NewTester(func() {
+		c := Current()
+		c.SetSpatialFocus(true)
+		Row().Children(func() {
+			tab = ButtonBase().Style(style.Width(50), style.Height(50)).OnKey(func(k KeyEvent) bool {
+				if k.Key != KeyRight || page.Peek() == 2 {
+					return false
+				}
+				page.Set(2)
+				c.MoveFocus(KeyRight)
+				return true
+			})
+			Show(func() bool { return page.Get() == 1 }, func() { ButtonBase().Style(style.Width(80), style.Height(40)) })
+			Show(func() bool { return page.Get() == 2 }, func() { in = ButtonBase().Style(style.Width(90), style.Height(40)) })
+		})
+	}, 300, 300)
+	tab.Focus()
+	tt.Frame()
+	tt.Key(0, KeyRight)
+	for range 4 {
+		tt.Frame()
+	}
+	if !in.Valid() || tt.e.focused != in.node() {
+		t.Error("the focus is not in the page turned to")
+	}
+}
+
+// TestFocusRegionRefilled: what a button in a region opens in its place
+// comes frames after the button goes, and the focus goes into it.
+func TestFocusRegionRefilled(t *testing.T) {
+	stage := NewSignal(0)
+	var region, open, in Element
+	tt := NewTester(func() {
+		Current().SetSpatialFocus(true)
+		Column().Children(func() {
+			region = Column().FocusRegion(FocusRegion{}).Style(style.Width(200), style.Height(100)).Children(func() {
+				Show(func() bool { return stage.Get() == 0 }, func() {
+					open = ButtonBase().OnClick(func() { stage.Set(1) }).Style(style.Width(80), style.Height(40))
+				})
+				Show(func() bool { return stage.Get() == 2 }, func() { in = ButtonBase().Style(style.Width(80), style.Height(40)) })
+			})
+			Column().FocusRegion(FocusRegion{}).Style(style.Width(200), style.Height(100)).Children(func() {
+				ButtonBase().Style(style.Width(80), style.Height(40))
+			})
+		})
+	}, 300, 300)
+	open.Focus()
+	tt.Frame()
+	tt.Key(0, KeyEnter)
+	for range 3 {
+		tt.Frame()
+	}
+	if tt.e.focused != region.node() {
+		t.Fatal("the region empty, the focus is not on it")
+	}
+	stage.Set(2)
+	for range 3 {
+		tt.Frame()
+	}
+	if !in.Valid() || tt.e.focused != in.node() {
+		t.Error("the focus did not go into what came")
+	}
+}

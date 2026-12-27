@@ -1,78 +1,6 @@
-// The iOS host of MyGo: the app's delegates, which start Go, and the
-// bridge between Go and UIKit. Go runs on a thread of its own and makes
-// its calls (HostCalls) through mygo_drain on the main thread; events go
-// to Go through mygo_event.
+// The iOS host of MyGo: the app's delegates, which start Go (Shared.swift).
 
 import UIKit
-import os
-
-/// The way to Go.
-enum Go {
-    /// The descriptor of the process's standard error before Go took it,
-    /// where the app's output still goes, as Xcode and simctl show it.
-    static var stderr: Int32 = -1
-    static let log = OSLog(subsystem: Bundle.main.bundleIdentifier ?? "mygo", category: "app")
-
-    /// Sends an event Go does not answer.
-    static func send(_ msg: [UInt8]) { _ = ask(msg) }
-
-    /// Sends an event and returns Go's answer, nil when Go answers none
-    /// (the event is not one it answers, or Go is not running yet).
-    @discardableResult
-    static func ask(_ msg: [UInt8]) -> [UInt8]? {
-        var msg = msg
-        var reply: UnsafeMutablePointer<UInt8>? = nil
-        var n = 0
-        msg.withUnsafeMutableBufferPointer { p in
-            mygo_event(p.baseAddress, p.count, Thread.isMainThread ? 1 : 0, &reply, &n)
-        }
-        guard let reply else { return nil }
-        defer { mygo_free(reply) }
-        return Array(UnsafeBufferPointer(start: reply, count: n))
-    }
-
-    /// Decodes Go's answer to an event, or nil when there is none.
-    static func answer<T>(_ msg: [UInt8], _ decode: (inout WireReader) -> T) -> T? {
-        guard let reply = ask(msg) else { return nil }
-        return reply.withUnsafeBytes { buf in
-            var r = WireReader(buf)
-            return decode(&r)
-        }
-    }
-
-    static func start() {
-        stderr = dup(2)
-        var host = mygo_host(
-            call: { msg, len, reply, replyLen in
-                let out = dispatchCall(Host.shared, UnsafeRawBufferPointer(start: msg, count: len))
-                guard let out, let reply, let replyLen else {
-                    reply?.pointee = nil
-                    replyLen?.pointee = 0
-                    return
-                }
-                let p = malloc(max(out.count, 1))!.assumingMemoryBound(to: UInt8.self)
-                out.withUnsafeBufferPointer { b in
-                    if let base = b.baseAddress { p.update(from: base, count: out.count) }
-                }
-                reply.pointee = p
-                replyLen.pointee = out.count
-            },
-            post: {
-                DispatchQueue.main.async { mygo_drain() }
-            },
-            log: { isError, line, len in
-                guard let line else { return }
-                let s = String(decoding: UnsafeBufferPointer(start: line, count: len), as: UTF8.self)
-                os_log("%{public}@", log: Go.log, type: isError != 0 ? .error : .default, s)
-                if Go.stderr >= 0 {
-                    var b = Array(s.utf8)
-                    b.append(10)
-                    _ = b.withUnsafeBytes { write(Go.stderr, $0.baseAddress, $0.count) }
-                }
-            })
-        mygo_start(&host)
-    }
-}
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -392,19 +320,4 @@ class HostWindow: UIView {
     func close() { removeFromSuperview() }
     func focus() {}
     func setBackground(_ color: UIColor) { backgroundColor = color }
-}
-
-extension UIColor {
-    /// The color of 0xRRGGBBAA.
-    convenience init(rgba v: Int) {
-        self.init(red: CGFloat((v >> 24) & 0xff) / 255, green: CGFloat((v >> 16) & 0xff) / 255,
-                  blue: CGFloat((v >> 8) & 0xff) / 255, alpha: CGFloat(v & 0xff) / 255)
-    }
-
-    var rgba: Int {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        getRed(&r, green: &g, blue: &b, alpha: &a)
-        func c(_ v: CGFloat) -> Int { Int((min(max(v, 0), 1) * 255).rounded()) }
-        return c(r) << 24 | c(g) << 16 | c(b) << 8 | c(a)
-    }
 }

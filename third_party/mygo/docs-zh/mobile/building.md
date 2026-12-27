@@ -5,6 +5,8 @@
 ```sh
 mygo build -platform ios             # dist/ios-arm64/<slug>-<version>.ipa, signed
 mygo build -platform ios/simulator   # dist/ios-simulator/<name>.app
+mygo build -platform tvos            # dist/tvos-arm64/<slug>-<version>.ipa, signed
+mygo build -platform tvos/simulator  # dist/tvos-simulator/<name>.app
 mygo build -platform android         # dist/android/<slug>-<version>.apk and .aab
 mygo build -platform android/arm64   # one ABI: arm64, arm or amd64
 ```
@@ -42,6 +44,26 @@ export default defineConfig({
 ```
 
 CLI 把每个扩展复制进 `PlugIns/`，并在签名应用之前用应用的证书为它签名：它的描述文件作为 `embedded.mobileprovision` 放进扩展中，扩展以该描述文件的权限签名。`provisioningProfile` 是描述文件的名称、UUID 或 `.mobileprovision` 的路径；不设置时，使用已安装的、最符合扩展标识符和 `ios.distribution` 的那个。标识符必须以应用的标识符加一个点开头，如 `com.example.vpn.tunnel`，否则 iOS 拒绝安装；它的版本号和构建号应与应用的相同，App Store Connect 会检查。模拟器的构建以 ad hoc 方式为扩展签名。在设备上运行 `mygo dev` 时用开发描述文件为它们签名，开发应用 `com.example.vpn.dev` 以 `com.example.vpn.dev.tunnel` 携带扩展：在应用的代码中从 `Bundle.main.bundleIdentifier` 得出扩展的标识符。
+
+## Apple TV
+
+`mygo build -platform tvos` 为 Apple TV 构建应用，用于界面是原生（`ui`）的项目：tvOS 没有 web 视图。Go 没有单独的 tvOS，所以代码就是 iOS 应用的，`GOOS=ios`，用 Apple TV 的 SDK 和构建标签 `tvos` 构建：
+
+```go
+//go:build tvos
+
+package main
+
+const onTV = true
+```
+
+只用于 iPhone 和 iPad 的 Go 文件写 `//go:build ios && !tvos`，Swift 用 `#if os(tvOS)` 区分两者。应用的包用到 iOS 的原生模块或插件时，也会为 tvOS 构建它：在它的 `Package.swift` 的平台中写上 `.tvOS(.v17)`，或用构建标签把它的包排除在外。
+
+遥控器的按键以键盘按键的形式传给应用，[`SetSpatialFocus`](../ui/input.md) 把它们变成焦点的移动：方向键（在触控面上轻扫也算），中间键即 Enter。只要应用里还有接收 Escape 或返回的内容，返回键就归应用；没有可关闭的内容时，它按 tvOS 的要求离开应用。窗口是 960 × 540 点，按屏幕的完整分辨率绘制。文本框会调出占满整个屏幕的系统键盘，附近的 iPhone 可以代为输入。
+
+在 Apple TV 上，应用能长期使用的只有缓存文件夹，系统需要空间时会清空它，此外 `UserDefaults` 最多存 500 KB。
+
+其余设置在配置的 `tvos` 部分中（见[配置](../configuration.md#tvos)）。`mygo dev` 还不支持 Apple TV。
 
 ## 发布
 

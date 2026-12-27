@@ -81,6 +81,8 @@ func (u *UI) setupPage(p *pal) {
 			return [4]float32{72, 20, 24, 20}
 		case narrow():
 			return [4]float32{72, 48, 28, 48}
+		case appleTV: // room for setupPrivacy, whole, on 540 dp
+			return [4]float32{32, 56, 28, 64}
 		}
 		return [4]float32{64, 56, 28, 64}
 	}
@@ -172,8 +174,10 @@ func setupTitle[K, T string | func() string](p *pal, kick K, title T, lede strin
 	p.wordOf(strOf(kick)).Style(style.FontSize(textLabel), style.FontWeight(600), style.LetterSpacing(trackKicker), style.TextColor(p.mute)) // kicker's
 	// 52 takes a phone's width for three characters a line. Followed: a
 	// phone's window may come to its width after the page is built.
-	size := func() float32 { return map[bool]float32{false: 52, true: 34}[onPhone()] }
-	track := func() float32 { return map[bool]float32{false: -1.1, true: -.6}[onPhone()] }
+	// So does an Apple TV's height, which setupPrivacy is to fit in too.
+	small := func() bool { return onPhone() || appleTV }
+	size := func() float32 { return map[bool]float32{false: 52, true: 34}[small()] }
+	track := func() float32 { return map[bool]float32{false: -1.1, true: -.6}[small()] }
 	disp(ui.Text(strOf(title)), p).Style(style.FontSize(size), style.FontWeight(600), style.LetterSpacing(track), style.TextColor(p.ink), style.Margin(12, 0, 0, 0), style.Balance(true)).ContentTransition(morphText)
 	ui.Text(lede).Style(style.FontSize(textRow), style.TextColor(p.ink2), style.Margin(12, 0, 0, 0))
 }
@@ -205,17 +209,23 @@ func (u *UI) setupPrivacy(p *pal) {
 // setupCard is the add bar at the size of the page: the text, and under it
 // the other ways in and 添加.
 func (u *UI) setupCard(p *pal) {
+	lines, over := 4, float32(28)
+	if appleTV { // a short screen, with setupPrivacy under it too
+		lines, over = 2, 18
+	}
 	var card ui.Element
-	card = ui.Column().Key("card").Ref(&card).Style(style.Margin(28, 0, 0, 0), style.Radius(p.r(radiusLarge)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
+	card = ui.Column().Key("card").Ref(&card).Style(style.Margin(over, 0, 0, 0), style.Radius(p.r(radiusLarge)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
 		style.FocusWithin(style.BorderColor(p.ink)), colorsFade())
 	card.Children(func() {
 		// Taller than the add bar's: four lines to seven.
 		u.provField(p, func(in string) { u.provSubmit(in, u.setupFail) }).
-			Lines(4, 7).Style(style.Padding(15, 18, 6, 18), style.FontSize(textRow))
+			Lines(lines, 7).Style(style.Padding(15, 18, 6, 18), style.FontSize(textRow))
 		ways := func() {
-			u.provScanBtn(p)
-			u.provFileBtn(p, u.setupFail)
-			u.tvSetupBtn(p) // Android's 从手机发送链接 (ui_tv.go)
+			if filesAndCamera() {
+				u.provScanBtn(p)
+				u.provFileBtn(p, u.setupFail)
+			}
+			u.tvSetupBtn(p) // 从手机发送链接 (ui_tv.go)
 		}
 		add := func() { u.provAddBtn(p, ctlM, &u.setup.add, func() { u.provSubmit(u.prov.input.Peek(), u.setupFail) }) }
 		ui.Show(onPhone, func() {

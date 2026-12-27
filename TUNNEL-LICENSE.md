@@ -1,5 +1,7 @@
 # The iOS VPN tunnel's license
 
+What follows says iOS for the Apple TV app too: its tunnel is built from the same code.
+
 Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). The VPN tunnel of the iOS app is not: Oboo Cheng (the licensor) licenses it under the **GNU General Public License, version 3 only** (`GPL-3.0-only`).
 
 ## What is under the GPL
@@ -19,7 +21,7 @@ On the other platforms Bowel runs mihomo, which is under GPL-3.0, as a separate 
 ## How the tunnel and the app are separate
 
 - The tunnel is an executable of its own, `PlugIns/PacketTunnel.appex`, which iOS runs in a process of its own. The app links neither the tunnel nor mihomo.
-- The app starts and stops the tunnel through iOS's own VPN interface (`NETunnelProviderManager`). It leaves the core's `config.yaml` in a folder the two share, and talks to the core's controller over a unix socket there.
+- The app starts and stops the tunnel through iOS's own VPN interface (`NETunnelProviderManager`). It leaves the core's `config.yaml` in a folder the two share, and talks to the core's controller over a unix socket there, or, on an Apple TV, whose path to that folder is too long for one, over a loopback port with a secret.
 - Neither uses the other's code. A test, `internal/iosvpn/license_test.go`, keeps it that way.
 
 ## What this allows

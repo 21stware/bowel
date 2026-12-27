@@ -395,7 +395,7 @@ iPhone 和 Android 手机随应用一起从源码构建模块：`-platform ios` 
 platforms: [.macOS(.v13), .iOS(.v16)],
 ```
 
-同一份 Swift 同时服务两者，二者不同之处用 `#if os(iOS)` 区分，生成的代码也是如此：iOS 上视图是 `UIView`（`NativeView` 表示 `NSView` 或 `UIView`），窗口以显示它的 `UIViewController` 传入，可以从它弹出界面。只用于 iOS 的模块只列出 `.iOS`，macOS 上就用它的 Rust 或 Zig，SQLite 插件就是这样。Swift 包、二进制 framework（`.binaryTarget`）和资源的用法与 Xcode 中相同，因为构建它们的就是 Xcode；iOS 需要 Xcode，仅有 Command Line Tools 不够。
+同一份 Swift 同时服务两者，二者不同之处用 `#if os(iOS)` 区分，生成的代码也是如此：iOS 上视图是 `UIView`（`NativeView` 表示 `NSView` 或 `UIView`），窗口以显示它的 `UIViewController` 传入，可以从它弹出界面。Apple TV 应用只带上同时列出 `.tvOS(.v17)` 的模块，其他的不编进去。只用于 iOS 的模块只列出 `.iOS`，macOS 上就用它的 Rust 或 Zig，SQLite 插件就是这样。Swift 包、二进制 framework（`.binaryTarget`）和资源的用法与 Xcode 中相同，因为构建它们的就是 Xcode；iOS 需要 Xcode，仅有 Command Line Tools 不够。
 
 ### Android 上的 Kotlin
 

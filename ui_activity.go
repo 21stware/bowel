@@ -1271,10 +1271,12 @@ func (u *UI) actDetail(p *pal, cn Conn, devs func() map[string]string) {
 			end()
 		}
 		ui.Show(func() bool { return u.snap.Get().Imported == nil }, func() { u.actRouteBtn(p, cn) })
-		btn(p, i18n.T("复制域名", "Copy domain")).Key("copy").OnClick(func() {
-			c.Clipboard().SetText(host)
-			u.toasts.Update(func(m []string) []string { return append(m, i18n.T("已复制 ", "Copied ")+host) })
-		})
+		if clipboard() {
+			btn(p, i18n.T("复制域名", "Copy domain")).Key("copy").OnClick(func() {
+				c.Clipboard().SetText(host)
+				u.toasts.Update(func(m []string) []string { return append(m, i18n.T("已复制 ", "Copied ")+host) })
+			})
+		}
 		if dev != "" {
 			btn(p, i18n.T("只看这台设备", "Only this device")).Key("only-dev").OnClick(func() { a.showConnsOf("src", cn.Source); leave() })
 		} else if cn.App != "" {
@@ -1532,6 +1534,9 @@ func (u *UI) actLogBar(p *pal) {
 	lines := ui.NewMemoFunc(a.filteredLogs, nil)
 	u.actBar(p, s, nil, func() {
 		actResultLine(p, s, func() int { return len(lines.Get()) }, i18n.T("行日志", "log lines"), func() {
+			if !filesAndCamera() {
+				return
+			}
 			label := func() string {
 				return fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines.Get()))
 			}

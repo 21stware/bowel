@@ -70,12 +70,13 @@ func generate(m *Module, lang string) ([]byte, error) {
 var (
 	macOSPlatform = regexp.MustCompile(`\.macOS\(\s*(?:\.v(\d+)(?:_(\d+))?|"([\d.]+)")\s*\)`)
 	iOSPlatform   = regexp.MustCompile(`\.iOS\(\s*(?:\.v(\d+)(?:_(\d+))?|"([\d.]+)")\s*\)`)
+	tvOSPlatform  = regexp.MustCompile(`\.tvOS\(\s*(?:\.v(\d+)(?:_(\d+))?|"([\d.]+)")\s*\)`)
 )
 
 // SwiftPlatforms are the systems a module's Swift runs on, from the
 // platforms of its Package.swift.
 type SwiftPlatforms struct {
-	// OS are the systems: macos, ios. A package that names neither runs
+	// OS are the systems: macos, ios, tvos. A package that names none runs
 	// on macOS.
 	OS []string
 	// MinMacOS and MinIOS are the oldest versions it names, "" for none.
@@ -95,6 +96,9 @@ func SwiftPlatformsOf(dir string) SwiftPlatforms {
 	}
 	if v, ok := platformVersion(iOSPlatform, data); ok {
 		sp.OS, sp.MinIOS = append(sp.OS, "ios"), v
+	}
+	if _, ok := platformVersion(tvOSPlatform, data); ok {
+		sp.OS = append(sp.OS, "tvos")
 	}
 	if len(sp.OS) == 0 {
 		sp.OS = []string{"macos"}

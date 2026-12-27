@@ -236,7 +236,9 @@ its own, `Flow` lets Left and Right go on into the next such region, as from
 a list into what it chose, `Open` says OK clicks the region first, as a card
 that opens, and `Back` hears Back before the region is left, to fold up what
 is open in it. `FocusStart` names where the focus first goes in a region,
-and `Context.EnterFocusRegion` sends it there.
+and `Context.EnterFocusRegion` sends it there. `Context.MoveFocus` moves it as
+an arrow would once what just changed is laid out, as into a page an `OnKey`
+turned to.
 
 `OnFocusMove` lets OK held pick an element up: its `FocusMove` moves it a
 place with Up and Down, OK puts it down and Back returns it. OK held on

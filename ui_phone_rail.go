@@ -121,11 +121,7 @@ func (u *UI) navRail(p *pal, under bool) {
 			if remoteUI() {
 				b.Style(s.Width(railW - 8)) // its plate clear of the rail's edges
 			}
-			remoteFollows(b, func() {
-				if u.page.Peek() != id {
-					u.railSelect(id)
-				}
-			})
+			remoteFollows(b, func() bool { return u.page.Get() == id }, func() { u.railSelect(id) })
 		}
 	})
 	if remoteUI() {

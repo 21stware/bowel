@@ -80,11 +80,12 @@ internal/cli               the command line: parsing, the client of cli.sock, ta
 cli.go, app_cli.go         the command line's wiring, its socket and its own tools
 app_daemon.go              `bowel daemon`: bowel without a window
 ui_phone*.go               a phone's width, Android's and iOS's: the tabs, pages pushed over them, sheets; the rail from 600 DIPs
-ui_tv*.go, tvreceive*.go   a TV's own window, and the page a phone's browser opens to send it links and settings
+ui_remote.go, ui_tv*.go, tvreceive*.go  a TV: the tablet's pages by a remote, and the page a phone's browser opens to send it links and settings
 app_android*.go, ui_vpn_android.go  Android: the VPN, the system's side of it, 设置 › 后台与 VPN
 app_update_apk.go          updates on Android: the release's APK, opened in the browser
 flutter_migrate.go         the Flutter app's data, moved over on the first run after the update
 app_ios.go, internal/iosvpn  iOS: the VPN tunnel the core runs in (Swift), the App Group's data folder
+tv_apple.go, ui_tv_apple.go, app_tvkeep.go  Apple TV (GOOS=ios, tag tvos): a link shown as a code, as it has no browser, and the copy of the settings kept in UserDefaults, as tvOS may empty every folder
 internal/droidvpn          Android's VpnService, the tile and the boot receiver (Kotlin), in a process of their own, ":vpn",
                            with the core as its child; the app takes a core that outlived it over (platformTakeOver)
 internal/droidscan         Android's QR scanner (Kotlin)

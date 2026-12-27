@@ -21,7 +21,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | internal/gpu/{cull,gpu,replay}.go (+cutout_test.go) | Bowel 新增 | 半透明填充被后面的不透明卡片挡住的部分不画（`cutOut`），首页格子后的整屏底色只剩缝隙 | 同上 |
 | ui/{paint,group}.go | Bowel 新增 | 恢复 `scene.FoldTranslations` 的调用：beta 版重写 ui 后没有代码再调它，平移中的内容全走通用着色器。透明度高于 511/512 按不透明画，不建图层 | 上游回退，待提上游 |
 | ui/{rasterscale,morph}.go, ui/rasterscale_android.go, internal/mobile/android/mygo/src/main/java/dev/mygo/Text.kt | Bowel 新增 | Android 上缩放中的文字每个倍频只栅格化两档字号；画字形时位图只清、只拷字形大小那一块，像素缓冲复用。展开卡片时一个字形从约 1 ms 降到约 0.55 ms，个数也少约四成 | 同上 |
-| ui/{spatial_region,spatial_plate}.go (+spatial_region_test.go), ui/{spatial,input,paint,focusring,tooltip,touch,node,theme,sidebar,engine}.go, docs/ui/input.md | Bowel 新增 | 遥控器分层导航：`FocusRegion`/`FocusHome`/`FocusStart`/`EnterFocusRegion`，长按 OK 拿起并移动 `OnFocusMove`，反色焦点 `Theme.Spatial`（焦点所在区域的底色可带圆角和内缩：`LiftRadius`、`LiftInset`）、`FocusAsIs`。区域里方向键经过单选项不改选择；没有可停留的内容时方向键直接滚动；返回还有一层可退时告诉 Android 不要离开应用 | 未提上游 |
+| ui/{spatial_region,spatial_plate}.go (+spatial_region_test.go), ui/{spatial,input,paint,focusring,tooltip,touch,node,theme,sidebar,engine}.go, docs/ui/input.md | Bowel 新增 | 遥控器分层导航：`FocusRegion`/`FocusHome`/`FocusStart`/`EnterFocusRegion`/`MoveFocus`（排版后再按方向移动），焦点随旧页面消失时落在导航当前项或等新内容出现（`homeEntry`、`settle` 重试）；区域里的内容被换掉时先停在区域上，新内容出现就进去（`enterSoon`），长按 OK 拿起并移动 `OnFocusMove`，反色焦点 `Theme.Spatial`（焦点所在区域的底色可带圆角和内缩：`LiftRadius`、`LiftInset`）、`FocusAsIs`。区域里方向键经过单选项不改选择；没有可停留的内容时方向键直接滚动；返回还有一层可退时告诉 Android 不要离开应用 | 未提上游 |
 | ui/path.go (+path_trim_test.go) | Bowel 新增 | `Path.Trim` 不再因浮点取整把一条线断成许多段，边缘不再变粗 | 待提上游 |
 | ui/virtual.go, ui/engine.go, ui/input.go (+list_handback_test.go) | Bowel 新增 | 列表里内容变了的行重建时，把焦点交还给新行里同一位置的元素，按键先于下一帧到达也算数 | 未提上游 |
 | internal/mobile/android/mygo/src/main/java/dev/mygo/SurfaceWindow.kt | 已删 | 电视遥控器 OK 键和首次方向键处理 | #2989，beta.11 已收，删除补丁 |
@@ -69,6 +69,14 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | cmd/mygo/resources.go, docs/distribution.md (+ios_resources_test.go) | Bowel 新增 | `resources/ios` 只进 iOS 应用，放在包的最上层。原来当成普通目录发到每个平台，`en.lproj` 等语言目录在 iOS 上放不到系统会读的位置 | 待提上游 |
 | cmd/mygo/ios.go (+ios_resources_test.go) | Bowel 新增 | 打 .ipa 时不带 macOS 的扩展属性，原来每个文件都会多出一个 `__MACOSX/…/._` 文件 | 待提上游 |
 | internal/gpu/vulkan/{vk,shared,vulkan}.go (+layout_test.go, pick_test.go) | Bowel 新增 | Linux Vulkan 选卡时查询 `VkPhysicalDeviceDriverProperties`，跳过声明 `conformanceVersion = 0.0.0.0` 的 Intel 开源 Mesa 驱动（`driverID == 6`，即 Haswell/Ivy Bridge 的 `hasvk`，避免 `i915` `rcs0` 挂起与局部重画花屏）；同时为 `vulkan.Renderer` 实现 `TimedOut()`，在 `VK_ERROR_DEVICE_LOST` 时走退避回退内存绘制，避免异步 DMA-BUF 提交流程绕过退避每 6 秒死循环挂起 | Bowel #753，beta.11 和上游 main 都未包含，待提上游 |
+| cmd/mygo/tvos.go（新增）, cmd/mygo/{ios,config,build,natives,mobile_modules}.go, packages/cli/index.d.ts, docs/{configuration,mobile/building}.md（及 docs-zh）(+tvos_test.go, config_test.go) | Bowel 新增 | `mygo build -platform tvos`、`tvos/simulator` 和配置的 `tvos` 部分。Go 没有 tvOS，所以用 `GOOS=ios` 加构建标签 `tvos`，由 clang 按 `arm64-apple-tvos` 编译链接；找依赖时 `go list` 也带这个标签，只有 iPhone 用的插件（相机）才不会进包。图标是两层的 brand asset，由一张透明 PNG 和一种颜色画出，四周透明的部分不算大小；顶部展示图可用 `tvos.topShelf` 单独给底色和图；不链接 WebKit。`buildIOS` 拆成 `buildApple`，iOS 的命令和产物不变 | 上游没有 tvOS，待提上游 |
+| cmd/mygo/ios.go (+tvos_test.go) | Bowel 新增 | 选描述文件时看它的 `Platform`：iPhone 和 Apple TV 的应用标识符相同，原来会拿 iPhone 的描述文件签 Apple TV 的包 | 待提上游 |
+| internal/nativegen/write.go, native/{native,tv,tv_other}.go（后两个新增）, cmd/mygo/{native_module,mobile_modules}.go, docs/native-modules.md（及 docs-zh）(+cmd/mygo/tvos_test.go, native/native_test.go) | Bowel 新增 | 原生模块的 `Package.swift` 写了 `.tvOS` 才编进 Apple TV 应用，没写的跳过，构造函数返回 `errors.ErrUnsupported`。iPhone 的标签栏这类模块在 tvOS 上编译不过 | 待提上游 |
+| cmd/mygo/ios.go | Bowel 新增 | 自动生成的隐私清单也看 `Frameworks/` 里的原生模块，原来只看主程序。Bowel 的 `UserDefaults` 在 iosvpn 模块里，会漏报。iPhone 的包也因此多一条 UserDefaults 的理由 | 待提上游 |
+| internal/gpu/metal/{gen,compile,shaderlib_ios_gen}.go, shaderlib_tvos_gen.go（新增） | Bowel 新增 | 编好的着色器分 iOS 和 tvOS 两份，用标签 `tvos` 区分。tvOS 那份现在是空的（生成它要 Xcode 的 Metal Toolchain），启动时现编译；装好后在该目录运行 `go run gen.go` 会一起补上 | 待提上游 |
+| internal/mobile/{tv,tv_other}.go（新增）, internal/mobile/{surface,navigation}.go | Bowel 新增 | tvOS 上不建 web 视图的宿主；返回键是否归应用（`SetBackAvailable`）也告诉 tvOS 宿主 | 待提上游 |
+| internal/mobile/ios/Sources/MyGoHostTV/{App,Host,Navigation,SurfaceWindow}.swift（新增） | Bowel 新增 | Apple TV 的宿主：遥控器按键变成键盘按键交给空间焦点（`ui/spatial.go`），按住连发，触控面轻扫也算方向键；应用里没有可退的内容时把返回键还给系统；窗口按 960 × 540 点报告，用屏幕的完整分辨率画；文本框用系统的全屏键盘 | 待提上游 |
+| internal/mobile/ios/Sources/MyGoHost/Shared.swift（新增）, 同目录 {App,Host,SurfaceWindow}.swift | Bowel 新增 | 两个宿主共用的代码从这三个文件原样移到 `Shared.swift`，内容没改 | 和上一行一起 |
 
 ## 还没搬过来的补丁
 

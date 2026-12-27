@@ -230,3 +230,33 @@ func TestIdleCoreShowsTheFixedNodes(t *testing.T) {
 		}
 	}
 }
+
+// A node can be picked with the VPN off, as 主控 says (现在也可以先选好): the
+// VPN starts with it. It was refused, as no core runs then.
+func TestIdleCoreTakesANode(t *testing.T) {
+	asIOS(t)
+	t.Setenv("MOHO_CORE", os.Args[0])
+	a, _, _ := mcpApp(t)
+	p, err := a.providers.Add(context.Background(), nil, "trojan://pw@one.example:443#one\ntrojan://pw@two.example:443#two")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.core.Tester = func(string) error { return nil }
+	a.core.Spawn = func(string) (core.Process, error) { return nil, core.ErrIdle }
+	if err := a.applyConfig(); err != nil {
+		t.Fatal(err)
+	}
+	a.refresh()
+	two := "two" + core.NodeSep + p.ID
+	if err := a.selectNode(routes.Default, two); err != nil {
+		t.Fatalf("picking a node with the VPN off: %v", err)
+	}
+	a.refresh()
+	if e := a.snapshot().Exit; e == nil || e.Node != two {
+		t.Errorf("the exit is %+v, want two", e)
+	}
+	onIOS = false // elsewhere a core that is down takes none
+	if err := a.selectNode(routes.Default, ""); err == nil {
+		t.Error("a stopped core took a node on a computer")
+	}
+}

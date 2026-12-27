@@ -18,7 +18,8 @@ func CompileLibrary(src string) ([]byte, error) {
 }
 
 // CompileLibraryFor compiles a Metal library for an SDK of Xcode's
-// (macosx, iphoneos, iphonesimulator), whose oldest version the flag gives,
+// (macosx, iphoneos, iphonesimulator, appletvos, appletvsimulator), whose
+// oldest version the flag gives,
 // as "-mios-version-min=17.0": a library loads only on its own platform.
 func CompileLibraryFor(src, sdk, minVersion string) ([]byte, error) {
 	dir, err := os.MkdirTemp("", "metal")

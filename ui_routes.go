@@ -786,8 +786,8 @@ func (u *UI) groupGrip(p *pal, b ui.Element, id string, w float32) ui.Element {
 }
 
 // gripsNow is whether rows have handles: a remote drags nothing, it holds
-// OK on a row, or has ↑ and ↓ beside it.
-func gripsNow() bool { return !remoteUI() && !tvNative() }
+// OK on a row.
+func gripsNow() bool { return !remoteUI() }
 
 // dragGrip is the handle row b is dragged by, carrying v: its left edge,
 // w wide and as tall as the row, the grip in it in DIPs in. The grip is
@@ -1139,29 +1139,9 @@ func (u *UI) serviceRow(p *pal, rid string, s routes.Service) {
 	row := ui.Column().Key(s.ID).Style(style.Margin(0, -paneX), style.BorderColor(p.hair2), ruleB(p))
 	u.revealOn(row, s.ID)
 	row.Children(func() {
-		if !tvNative() || s.Source == "" {
-			b := u.serviceHead(p, s, sub)
-			if s.Source != "" {
-				u.remoteMoves(b, "sets:"+rid, s.ID, routes.ServiceTitle(s), func() []string {
-					g, _ := groupOf(u.built(), rid)
-					var sets []string
-					for _, o := range g.Services {
-						if o.Source != "" {
-							sets = append(sets, o.ID)
-						}
-					}
-					return sets
-				}, func(to string) {
-					u.changeRouting(func(st *settings.Settings) { st.Routing.MoveRuleSet(s.ID, to) }, nil)
-				})
-			}
-			return
-		}
-		// On a TV, whose remote cannot drag a rule set, ↑ and ↓ beside it
-		// (tvMoves), among the group's rule sets as dragging moves it.
-		ui.Row().Key("tv").Style(style.Gap(4), style.Padding(0, paneX, 0, 0), style.Align(style.Center)).Children(func() {
-			u.serviceHead(p, s, sub).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
-			sets := func() []string {
+		b := u.serviceHead(p, s, sub)
+		if s.Source != "" {
+			u.remoteMoves(b, "sets:"+rid, s.ID, routes.ServiceTitle(s), func() []string {
 				g, _ := groupOf(u.built(), rid)
 				var sets []string
 				for _, o := range g.Services {
@@ -1170,25 +1150,10 @@ func (u *UI) serviceRow(p *pal, rid string, s routes.Service) {
 					}
 				}
 				return sets
-			}
-			ui.DynamicOn(func() string { return strings.Join(sets(), "\x00") }, func(string) {
-				sets := ui.Untrack(sets)
-				at := slices.Index(sets, s.ID)
-				move := func(to string) func() {
-					return func() {
-						u.changeRouting(func(st *settings.Settings) { st.Routing.MoveRuleSet(s.ID, to) }, nil)
-					}
-				}
-				var up, down func()
-				if at > 0 {
-					up = move(sets[at-1])
-				}
-				if at >= 0 && at < len(sets)-1 {
-					down = move(sets[at+1])
-				}
-				u.tvMoves(p, "set:"+s.ID, routes.ServiceTitle(s), up, down)
+			}, func(to string) {
+				u.changeRouting(func(st *settings.Settings) { st.Routing.MoveRuleSet(s.ID, to) }, nil)
 			})
-		})
+		}
 	})
 	_ = st
 }

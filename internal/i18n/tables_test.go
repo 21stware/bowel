@@ -18,7 +18,7 @@ import (
 // they stay Chinese in every language.
 // The phone's word swap (ui_phone_settings.go phoneWords) is data too: it
 // replaces words already translated.
-var notShown = []string{"·自动", "电脑", "手机", "電腦", "手機"}
+var notShown = []string{"·自动", "电脑", "手机", "電腦", "手機", "电视", "電視"}
 
 // skipFiles hold Chinese that is data or is translated elsewhere
 // (geo.Display has its own tables); provider/info.go has the words

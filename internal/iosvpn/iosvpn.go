@@ -17,8 +17,16 @@ import (
 type VPN interface {
 	// GroupDir is the App Group folder the app shares with the tunnel,
 	// where the core's config and files are: "" without one, as in the
-	// simulator and in a build signed without the entitlement.
+	// simulator and in a build signed without the entitlement. On an Apple
+	// TV it is the caches inside, the one part apps may write in there,
+	// which the system empties when space is short and the app isn't running.
 	GroupDir() string
+	// Keep has the system's defaults hold data, which it does not empty as
+	// it does an Apple TV's caches; nil takes away what it held. It ends an
+	// Apple TV's app whose defaults come to a megabyte: at most half that.
+	Keep(data []byte)
+	// Kept is what Keep last had held, empty for none.
+	Kept() []byte
 	// Start saves the VPN's configuration in the system's settings, which
 	// asks the user the first time, and starts the tunnel. It returns once
 	// the system has the tunnel starting: OnStatus says when it is up.

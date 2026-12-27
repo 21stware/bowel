@@ -560,10 +560,12 @@ platforms: [.macOS(.v13), .iOS(.v16)],
 The same Swift serves both, with `#if os(iOS)` where they differ, as the
 generated code does: views are `UIView`s on iOS (`NativeView` names
 `NSView` or `UIView`), and windows arrive as the `UIViewController` that
-shows them, to present from. A module for iOS alone names only `.iOS`:
-macOS then uses its Rust or Zig, as the SQLite plugin does. Swift packages,
-binary frameworks (`.binaryTarget`) and resources work as in Xcode, which
-builds them; iOS needs Xcode, not only its Command Line Tools.
+shows them, to present from. An Apple TV app takes the modules that name
+`.tvOS(.v17)` beside it, and leaves the others out. A module for iOS alone
+names only `.iOS`: macOS then uses its Rust or Zig, as the SQLite plugin
+does. Swift packages, binary frameworks (`.binaryTarget`) and resources
+work as in Xcode, which builds them; iOS needs Xcode, not only its Command
+Line Tools.
 
 ### Kotlin on Android
 

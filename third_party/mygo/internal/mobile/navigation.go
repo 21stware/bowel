@@ -1,6 +1,8 @@
 package mobile
 
 import (
+	"errors"
+
 	"github.com/egoist/mygo/internal/mobile/wire"
 	"github.com/egoist/mygo/internal/platform"
 )
@@ -17,6 +19,9 @@ type tabBar struct {
 }
 
 func (b *Backend) NewTabs(tabs []platform.Tab, h platform.TabsHandler) (platform.TabBar, error) {
+	if appleTV {
+		return nil, errors.New("mygo: an Apple TV has no bar of tabs")
+	}
 	b.nextID++
 	t := &tabBar{b: b, id: b.nextID, n: len(tabs), h: h}
 	b.call(&wire.CreateTabs{ID: t.id}, nil)

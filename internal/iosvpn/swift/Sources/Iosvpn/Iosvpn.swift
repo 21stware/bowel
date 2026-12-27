@@ -12,6 +12,9 @@ let groupID = "group.com.willingforce.bowel"
 /// (mobile/flutter/ios/Runner/ShellController.swift).
 let flutterPrefsKey = "bowel.prefs"
 
+/// Where Keep's data is, in the app's own UserDefaults.
+let keptKey = "bowel.kept"
+
 func makeVPN() throws -> any VPN { TunnelVPN() }
 
 final class TunnelVPN: VPN, @unchecked Sendable {
@@ -30,9 +33,25 @@ final class TunnelVPN: VPN, @unchecked Sendable {
         #if targetEnvironment(simulator)
             return "" // no App Group without signing, and no tunnel to share it with
         #else
-            return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)?.path ?? ""
+            guard let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) else { return "" }
+            #if os(tvOS)
+                // The tunnel looks there too (PacketTunnelProvider.swift).
+                return group.appendingPathComponent("Library/Caches/Bowel").path
+            #else
+                return group.path
+            #endif
         #endif
     }
+
+    func keep(data: Data) {
+        if data.isEmpty {
+            UserDefaults.standard.removeObject(forKey: keptKey)
+        } else {
+            UserDefaults.standard.set(data, forKey: keptKey)
+        }
+    }
+
+    func kept() -> Data { UserDefaults.standard.data(forKey: keptKey) ?? Data() }
 
     func start(onDemand: Bool) async throws {
         lock.withLock { stopAsked = false }

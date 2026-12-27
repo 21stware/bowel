@@ -52,8 +52,13 @@ func phoneSays(s string) string {
 	if !onMobile {
 		return s
 	}
+	if appleTV {
+		return tvWords.Replace(s)
+	}
 	return phoneWords.Replace(s)
 }
+
+var tvWords = strings.NewReplacer("电脑", "电视", "電腦", "電視", "パソコン", "テレビ", "computer", "TV", "Computer", "TV")
 
 var phoneWords = strings.NewReplacer("电脑", "手机", "電腦", "手機", "パソコン", "スマホ", "computer", "phone", "Computer", "Phone")
 

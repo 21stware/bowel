@@ -95,11 +95,11 @@ func TestGroupEndsWithoutNode(t *testing.T) {
 			asTV(t)
 			tt = show(960, 540)
 			shot(t, tt, "ends-tv-"+tc.choice)
-			if got := hasTextPart(tt, none); got != (tc.deck == broken) {
-				t.Errorf("TV: says it has no node: %v: %q", got, tt.Texts())
+			if !hasTextPart(tt, tc.headline) || !hasTextPart(tt, tc.deck) {
+				t.Errorf("TV: no %q and %q: %q", tc.headline, tc.deck, tt.Texts())
 			}
-			if tc.deck != broken && !hasTextPart(tt, tc.headline) {
-				t.Errorf("TV: no %q: %q", tc.headline, tt.Texts())
+			if tc.deck != broken && hasTextPart(tt, broken) {
+				t.Errorf("TV: says its nodes don't work: %q", tt.Texts())
 			}
 		})
 	}

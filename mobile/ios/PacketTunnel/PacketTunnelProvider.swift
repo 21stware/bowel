@@ -26,9 +26,15 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     /// The core's folder in the App Group: the app's data folder there
     /// (app_ios.go), where its core manager writes config.yaml and keeps the
-    /// providers and rule sets the config names.
+    /// providers and rule sets the config names. On an Apple TV that is in
+    /// the group's caches, the one part of it that may be written in.
     private var dir: URL {
-        let d = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)!.appendingPathComponent("core")
+        let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)!
+        #if os(tvOS)
+            let d = group.appendingPathComponent("Library/Caches/Bowel/core")
+        #else
+            let d = group.appendingPathComponent("core")
+        #endif
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d
     }

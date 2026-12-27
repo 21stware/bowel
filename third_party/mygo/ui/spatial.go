@@ -89,8 +89,10 @@ type spatialNav struct {
 	// pending is the arrow that found nothing and scrolled: the next
 	// frame looks again among what came into view.
 	pending Key
-	// keeping says a keep waits for the next frame.
+	// keeping says a keep waits for the next frame, tries how many found
+	// nothing.
 	keeping bool
+	tries   int
 
 	// regions are the window's (FocusRegion); lastLevel and lastTop are the
 	// region the focus last was inside, and the page's it last was in.
@@ -134,6 +136,7 @@ func (s *spatialNav) moved(_, to nodeID) {
 		return
 	}
 	e := s.e
+	s.tries = 0
 	switch {
 	case to == 0:
 		s.keep()
@@ -179,13 +182,15 @@ func (s *spatialNav) settle() {
 	if s.off || e.focused != 0 {
 		return
 	}
-	// In the region it was in; that gone or empty, on the region, or
-	// on the page's, before what is around them, as its navigation.
+	// In the region it was in; that empty, on the region, and in it again
+	// if what takes its place comes; that gone, on the page's, before what
+	// is around them, as its navigation.
 	var items []spatialItem
 	if lv := s.lastLevel; e.topModal() < 0 && e.there(lv) && e.shown(lv.id) {
 		if items = s.inside(lv.id); len(items) == 0 {
 			if up := e.remote(lv.id); up != nil && !up.region.Direct {
 				s.focus(lv.id)
+				s.enterSoon(lv.id)
 				return
 			}
 		}
@@ -209,9 +214,15 @@ func (s *spatialNav) settle() {
 			best, bestD = i, d
 		}
 	}
-	if best >= 0 {
-		s.arrive(items[best].id)
+	if best < 0 {
+		// Nothing to land on yet, as a page just turned to that makes its
+		// content over the next frames.
+		if s.tries++; s.tries < 60 {
+			s.keep()
+		}
+		return
 	}
+	s.arrive(s.homeEntry(items[best].id))
 }
 
 // from is where the focus goes on from with none on an element: where it

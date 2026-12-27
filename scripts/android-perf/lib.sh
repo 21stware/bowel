@@ -1,6 +1,6 @@
 # Helpers to drive a development build on an Android device over adb (a
 # debug APK: go tool mygo build -debug -platform android/arm .). Source it.
-#   DEVICE  the adb serial          TVUI  android (default, what a TV shows) or tv
+#   DEVICE  the adb serial
 S=${DEVICE:?DEVICE is the adb serial, as adb devices lists it}
 P=dev.moho.app ACT=com.oboo.bowel.MainActivity F=/data/data/dev.moho.app/files
 a() { adb -s "$S" "$@"; }
@@ -9,8 +9,7 @@ launch() {
 	a shell input keyevent KEYCODE_WAKEUP # a TV left alone shows its screen saver, over the app
 	a shell am force-stop $P; a logcat -c
 	local e="MYGO_FRAME_STATS=${STATS:-all}
-MOHO_DEBUG_DIR=$F/dbg
-MOHO_TV_UI=${TVUI:-android}" x
+MOHO_DEBUG_DIR=$F/dbg" x
 	for x in "$@"; do e="$e
 $x"; done
 	a shell "run-as $P mkdir -p files/dbg"

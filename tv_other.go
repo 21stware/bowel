@@ -7,9 +7,9 @@ import (
 	"regexp"
 )
 
-// onTV is whether the device is a TV, driven with a remote: never off
-// Android. A var, for tests to draw a TV's window.
-var onTV = false
+// onTV is whether the device is a TV, driven with a remote: off Android,
+// an Apple TV alone. A var, for tests to draw a TV's window.
+var onTV = tvosBuild
 
 func tvMode() bool { return onTV }
 

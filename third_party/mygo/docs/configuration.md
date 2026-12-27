@@ -182,6 +182,25 @@ See [Linux](distribution.md#linux).
 | `extensions` | | prebuilt app extensions, as a Network Extension, each `path`, its `.appex`, `provisioningProfile` and `entitlements`: copied into `PlugIns/` and signed with their own profiles (see [App extensions](mobile/building.md#app-extensions)) |
 | `infoPlist` | | extra keys of Info.plist, which replace MyGo's own, as usage descriptions; `null` leaves one of them out, as `ITSAppUsesNonExemptEncryption`, which is `false`, for an app with encryption of its own |
 
+## tvos
+
+The Apple TV app (see [Apple TV](mobile/building.md#apple-tv)). What is left
+out here and has "`ios`'s" as its default is taken from [ios](#ios), with
+`ios.team`; the rest of `ios` has no part in it.
+
+| Field | Default | |
+|---|---|---|
+| `identifier` | `ios`'s | the Apple TV app's bundle identifier; the same one makes the two one app on the App Store |
+| `minimumSystemVersion` | `"17.0"` | the oldest tvOS the app runs on |
+| `provisioningProfile` | the installed one that best fits | the profile to sign with, one for tvOS, as `ios.provisioningProfile` |
+| `distribution` | `ios`'s | what the build is for, as `ios.distribution` |
+| `buildNumber` | `ios`'s | `CFBundleVersion`, which must grow with every upload of a version |
+| `icon` | | the Home Screen's icon: `front`, a PNG with transparency, over `background`, a color, `scale` of the height (0.7), what is clear around it not counted |
+| `topShelf` | drawn from `icon` | the top shelf picture, which fills the screen while the focus is on the app, with the same fields (`scale` 0.42): give it a quiet color if the icon's is bright |
+| `entitlements` | all the profile allows | a property list of the entitlements the released app claims, as `ios.entitlements` |
+| `extensions` | | prebuilt app extensions, built for tvOS, as `ios.extensions` |
+| `infoPlist` | | extra keys of Info.plist, which replace MyGo's own |
+
 ## android
 
 | Field | Default | |
