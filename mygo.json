@@ -34,6 +34,7 @@
     "team": "939CP8MJL6",
     "entitlements": "mobile/ios/Bowel.entitlements",
     "infoPlist": {
+      "CFBundleDisplayName": "Bowel",
       "ITSAppUsesNonExemptEncryption": null,
       "NSCameraUsageDescription": "Scans the QR code of a subscription or a node, when you ask it to.",
       "NSLocalNetworkUsageDescription": "Finds other devices running Bowel on this network, to send and receive settings.",

@@ -252,8 +252,9 @@ func clearOf(rects []ui.Rect, x, y float32) float32 {
 type mapHead struct {
 	land, motion     func(pt *ui.Painter, all ui.Rect)
 	landEl, motionEl ui.Element
-	bar              []ui.Element // what is on the title bar
-	hot              float32      // how far the map's cell is lit under the pointer
+	bar              []ui.Element   // what is on the title bar
+	hot              float32        // how far the map's cell is lit under the pointer
+	above            func() float32 // how far it goes on up there (mapHeadView)
 }
 
 func (h *mapHead) repaint() {
@@ -275,13 +276,13 @@ func (h *mapHead) barRects() []ui.Rect {
 	return rs
 }
 
-// mapHeadView has the map go on above its cell, box, behind the title bar.
+// mapHeadView has the map go on above its cell, box, as far as above says:
+// behind the title bar, or a phone's status bar.
 // It covers the cell too, so that it moves and grows with it, but paints
 // only above it. It is hidden where the cell isn't under the title bar.
-func (u *UI) mapHeadView(box func() ui.Rect, shown func() bool) {
+func (u *UI) mapHeadView(box func() ui.Rect, above func() float32, shown func() bool) {
 	h := &u.hero.head
-	bar := ui.Current().TitleBar()
-	above := func() float32 { return max(bar.Get().Height, 50) }
+	h.above = above
 	ui.Show(shown, func() {
 		e := ui.Box().Key("map-head").Style(style.Position(style.Absolute),
 			style.Left(func() float32 { return box().X }), style.Top(func() float32 { return box().Y - above() }),

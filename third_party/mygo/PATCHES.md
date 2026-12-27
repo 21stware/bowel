@@ -77,6 +77,8 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | internal/mobile/{tv,tv_other}.go（新增）, internal/mobile/{surface,navigation}.go | Bowel 新增 | tvOS 上不建 web 视图的宿主；返回键是否归应用（`SetBackAvailable`）也告诉 tvOS 宿主 | 待提上游 |
 | internal/mobile/ios/Sources/MyGoHostTV/{App,Host,Navigation,SurfaceWindow}.swift（新增） | Bowel 新增 | Apple TV 的宿主：遥控器按键变成键盘按键交给空间焦点（`ui/spatial.go`），按住连发，触控面轻扫也算方向键；应用里没有可退的内容时把返回键还给系统；窗口按 960 × 540 点报告，用屏幕的完整分辨率画；文本框用系统的全屏键盘 | 待提上游 |
 | internal/mobile/ios/Sources/MyGoHost/Shared.swift（新增）, 同目录 {App,Host,SurfaceWindow}.swift | Bowel 新增 | 两个宿主共用的代码从这三个文件原样移到 `Shared.swift`，内容没改 | 和上一行一起 |
+| ui/{layer,engine}.go, internal/uimigrate/uiapi.go (+ui/covered_test.go) | Bowel 新增 | `Context.Covered`：窗口的视图上面开着什么：没有（提示条和气泡提示不算）、菜单或弹出框、对话框或面板。iPhone 和 iPad 的系统标签栏盖在画面之上，弹窗开着时要让开或不接触摸，原来没有办法知道 | 待提上游 |
+| internal/mobile/ios/Sources/MyGoHost/App.swift | Bowel 新增 | iPadOS 26 的窄窗口里，安全区的顶边算到窗口左上角三个按钮的下方，内容不再被它们压住；宽窗口和全屏不变 | 待提上游 |
 
 ## 还没搬过来的补丁
 

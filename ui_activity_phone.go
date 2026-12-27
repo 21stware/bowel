@@ -210,6 +210,10 @@ func actDockFade() style.Attr {
 // search with 筛选, 测试 and 实时.
 func (u *UI) actPhoneDock(p *pal, s *actSrc) {
 	a := &u.act
+	if glassTabs() { // the system's (actBarDock)
+		u.actOverDock(p, s)
+		return
+	}
 	ui.Column().Key("act-dock").Style(style.NoShrink(true), style.Background(p.paper), style.BorderColor(p.hair), style.Padding(8, 0, 8, 0), style.Gap(8), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 		ui.Show(func() bool { return u.actPhoneFiltered(s) }, func() {
 			ui.ScrollView().Style(style.Direction(style.Horizontal), style.Overflow(style.ScrollX)).Key(s.key + "pchips").Children(func() {
@@ -255,25 +259,11 @@ func (u *UI) actPhoneDock(p *pal, s *actSrc) {
 					p.word(i18n.T("取消", "Cancel")).Style(style.FontSize(phoneTextBody), style.FontWeight(600), style.TextColor(p.ink), style.GroupPressed(style.TextColor(p.mute)), style.NoWrap(true))
 				})
 			}, func() {
-				// 筛选 counts the words searched for too, so that a search
-				// kept, the field narrow again, still shows.
-				n := func() int {
-					n := u.actPhoneFilterCount(s)
-					if s.q.Get() != "" {
-						n++
-					}
-					return n
-				}
+				n := func() int { return u.actPhoneFilterNumber(s) }
 				any := func() bool { return n() > 0 }
 				fl := ui.ButtonBase().Key(s.key+"pfilter").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Justify(style.Center), style.MinHeight(44), style.MinWidth(44), style.Padding(0, 12), style.Radius(p.r(radiusPanel)), style.Background(p.paper2), style.NoShrink(true),
 					style.When(any, style.Background(p.ink)), actDockFade()).Label(i18n.T("筛选", "Filter")).
-					OnClick(func() {
-						a.popField.Set("")
-						a.popPill.Set(false)
-						a.popQ.Set("")
-						a.popNeg.Set(false)
-						a.pop.Set(true)
-					})
+					OnClick(u.actPhoneFilterOpen)
 				fl.Children(func() {
 					word := style.Of(style.TextColor(p.ink), style.When(any, style.TextColor(p.paper)))
 					p.word(i18n.T("筛选", "Filter")).Style(style.FontSize(phoneTextNote), style.FontWeight(600), word, style.NoWrap(true))
@@ -292,6 +282,26 @@ func (u *UI) actPhoneDock(p *pal, s *actSrc) {
 			})
 		})
 	})
+}
+
+// actPhoneFilterNumber is 筛选's number. It counts the words searched for
+// too, so that a search kept, the field narrow again, still shows.
+func (u *UI) actPhoneFilterNumber(s *actSrc) int {
+	n := u.actPhoneFilterCount(s)
+	if s.q.Get() != "" {
+		n++
+	}
+	return n
+}
+
+// actPhoneFilterOpen opens the filter's sheet at its list of fields.
+func (u *UI) actPhoneFilterOpen() {
+	a := &u.act
+	a.popField.Set("")
+	a.popPill.Set(false)
+	a.popQ.Set("")
+	a.popNeg.Set(false)
+	a.pop.Set(true)
 }
 
 // actSearchIcon and actPlayIcon are the dock's marks: the search field's
@@ -467,7 +477,8 @@ func (u *UI) actPhoneInForce(p *pal, s *actSrc) {
 // actPhoneFiltered says whether anything of actPhoneInForce is.
 func (u *UI) actPhoneFiltered(s *actSrc) bool { return u.actPhoneFilterCount(s) > 0 }
 
-// actPhoneFilterCount is how many things narrow the list now: 筛选's number.
+// actPhoneFilterCount is how many things narrow the list now, but for the
+// words searched for (actPhoneFilterNumber).
 func (u *UI) actPhoneFilterCount(s *actSrc) int {
 	a := &u.act
 	n := 0
@@ -582,7 +593,7 @@ func (u *UI) actPhoneConns(p *pal) {
 					return i18n.T("流量现在不经过 Bowel", "Traffic isn’t going through Bowel")
 				}
 				ui.Text(head).Style(style.FontSize(phoneTextHead), style.FontWeight(600), style.TextColor(p.ink2), style.TextAlign(style.Center))
-				ui.Text(i18n.T("开启接管后，经过 Bowel 的连接会显示在这里。", "Turn on Takeover, and connections through Bowel show up here.")).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.TextAlign(style.Center))
+				ui.Text(i18n.T("开启接管后，经过 Bowel 的连接会显示在这里。", "Turn on Takeover, and connections through Bowel show up here.")).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.TextAlign(style.Center), style.Padding(0, phoneX))
 				btn(p, i18n.T("去主控开启 →", "Turn on in Control →")).Style(style.Margin(10, 0, 0, 0)).OnClick(func() { u.page.Set("home") })
 			}, func() {
 				ui.Text(i18n.T("没有符合条件的连接", "No matching connections")).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute))
@@ -591,7 +602,7 @@ func (u *UI) actPhoneConns(p *pal) {
 	})
 	list := ui.List(rows, func(cn Conn) string { return cn.ID }, func(cn Conn, _ ui.ListRow) { u.actPhoneConnRow(p, cn, devs.Get) }).
 		MoveAnimation(motion). // as the desktop's table: rows glide as they sort again
-		Style(style.Grow(1), style.Padding(0, actPhonePad, 16, actPhonePad))
+		Style(style.Grow(1), u.underTabs("activity", actPhonePad, 16))
 	list.Key("pconns").OnHover(hovered.Set)
 	// Keep the scroll position when a rate change moves the top row.
 	list.KeepOffset(true)
@@ -943,7 +954,7 @@ func (u *UI) actPhoneLogList(p *pal) {
 	a := &u.act
 	lines := ui.NewMemoFunc(a.filteredLogs, nil)
 	ui.List(lines, func(l LogLine) int64 { return l.Seq }, func(l LogLine, _ ui.ListRow) { u.actPhoneLogRow(p, l) }).
-		FollowEnd().Style(style.Grow(1), style.Padding(0, actPhonePad, 16, actPhonePad)).Key("plogs")
+		FollowEnd().Style(style.Grow(1), u.underTabs("activity", actPhonePad, 16)).Key("plogs")
 	ui.Show(func() bool { return len(lines.Get()) == 0 }, func() {
 		msg := func() string {
 			if len(a.logs.Get()) > 0 {
@@ -1093,7 +1104,7 @@ func (u *UI) actPhoneLogSheet(p *pal) {
 
 func (u *UI) actPhoneDevList(p *pal) {
 	devs := ui.NewMemoFunc(u.actDevices, nil)
-	ui.ScrollView().Key("pdevices").Style(style.Grow(1), style.Padding(0, actPhonePad, 16, actPhonePad)).Children(func() {
+	ui.ScrollView().Key("pdevices").Style(style.Grow(1), u.underTabs("activity", actPhonePad, 16)).Children(func() {
 		ui.Show(func() bool { return len(devs.Get()) == 0 }, func() {
 			msg := func() string {
 				switch {

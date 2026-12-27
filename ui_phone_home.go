@@ -240,6 +240,9 @@ func phoneBoardSize(in ui.Reader[ui.Size]) (float32, float32) {
 	}
 	if h <= 0 {
 		h = c.Size().Get().Height - phoneTabBarH
+		if glassTabs() {
+			h = c.Size().Get().Height - glassTabsRoom()
+		}
 	}
 	return w, max(h, 540)
 }
@@ -257,6 +260,9 @@ func (u *UI) phoneBoardGroups() int {
 // homePhone is the home tab: the board, its cells at the phone's places,
 // the sheets of the state and of the group over it.
 func (u *UI) homePhone(p *pal) {
+	// In a window made narrow the wide board's layout is still held, which
+	// the map would go by.
+	u.home.board = nil
 	room := ui.Column().Key("home-room").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Stretch))
 	roomSize := room.Size()
 	size := ui.NewMemo(func() ui.Size {
@@ -272,13 +278,20 @@ func (u *UI) homePhone(p *pal) {
 	// The lines between the cells are the board showing through the gaps,
 	// or, twisted, drawn over them as on the desktop's board (boardCells).
 	twisted := func() bool { return u.shownSettings().Borders == "twisted" }
+	// On an iPhone the map on the board goes on up behind the status bar, in
+	// place of a line under it: while the board fits its screen, for what is
+	// up there doesn't scroll with it.
+	safe := ui.Current().SafeArea()
+	mapRises := func() bool {
+		return glassTabs() && safe.Get().Top > 0 && u.home.x.Get() == "" && size.Get().Height <= roomSize.Get().Height+.5
+	}
 	board := func() {
 		board := ui.Box().Key("phone-board").Style(style.NoShrink(true), style.Background(func() style.Color {
 			if twisted() {
 				return p.paper
 			}
 			return p.hair2
-		}), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0),
+		}), style.BorderColor(p.hair2), style.When(func() bool { return !glassTabs() || !mapRises() }, style.BorderWidth(1, 0, 0, 0)),
 			style.Width(func() float32 { return size.Get().Width }), style.Height(func() float32 { return size.Get().Height }))
 		board.Children(func() {
 			for _, id := range phoneCellIDs { // the cells are fixed
@@ -301,6 +314,9 @@ func (u *UI) homePhone(p *pal) {
 	room.Children(func() {
 		ui.ScrollView().Key("home-phone").Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(board)
 	})
+	if glassTabs() {
+		u.mapHeadView(func() ui.Rect { return at("map", "") }, func() float32 { return safe.Get().Top }, mapRises)
+	}
 	u.phoneStateSheet(p)
 	u.phoneHeroSheet(p)
 	u.phoneAddRuleSheet(p)

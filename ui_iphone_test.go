@@ -21,6 +21,8 @@ func asIOS(t *testing.T) {
 	mobile, ios, proxy, focus, rows := onMobile, onIOS, noSystemProxy, unaskedFocus, mobileRows
 	onMobile, onIOS, noSystemProxy, unaskedFocus, mobileRows = true, true, true, false, true
 	t.Cleanup(func() { onMobile, onIOS, noSystemProxy, unaskedFocus, mobileRows = mobile, ios, proxy, focus, rows })
+	withBars(t)
+	barsNow()
 }
 
 // A phone's system is Android or iOS, and no computer's.

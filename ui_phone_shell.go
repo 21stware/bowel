@@ -149,18 +149,20 @@ func (u *UI) phoneTakesBack() bool {
 	return u.phone.router.CanGoBack() || u.page.Get() != "home" || u.home.x.Get() != "" || u.phone.nodePickOpen.Get()
 }
 
-// phoneTabDef is a tab: the page of u.page it shows, its name and its icon.
+// phoneTabDef is a tab: the page of u.page it shows, its name and its icon,
+// and the SF Symbol the system's own tab bar has for it (phoneBars).
 type phoneTabDef struct {
 	id, zh, en string
 	icon       *ui.SVG
+	symbol     string
 }
 
 // phoneTabs are the tabs, by the pages of u.page.
 var phoneTabs = []phoneTabDef{
-	{"home", "主控", "Control", tabRoute},
-	{"activity", "活动", "Activity", tabActivity},
-	{"providers", "提供商", "Provider", tabLayers},
-	{"settings", "设置", "Settings", gear},
+	{"home", "主控", "Control", tabRoute, "point.topleft.down.to.point.bottomright.curvepath"},
+	{"activity", "活动", "Activity", tabActivity, "arrow.up.arrow.down"},
+	{"providers", "提供商", "Provider", tabLayers, "server.rack"},
+	{"settings", "设置", "Settings", gear, "gearshape"},
 }
 
 // The tabs' icons, in the line of the settings' (icon, as their sidebar
@@ -224,15 +226,18 @@ func (u *UI) phoneView(p *pal) {
 				}
 			})
 		}).Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
-		// The skin's texture over the pages, but not over the tabs: what
-		// it sets along the bottom (the snow, the presents) would hide
-		// their names.
-		ui.Box().Key("phone-deco").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(func() float32 {
-			if r.Path() == "/" && phoneTabBarShown() {
+		// The skin's texture over the pages, out to the screen's edges, but
+		// not over the tabs: what it sets along the bottom (the snow, the
+		// presents) would hide their names. The system's tab bar is over it.
+		ui.Box().Key("phone-deco").Style(decoBleed(func() float32 {
+			if r.Path() == "/" && phoneTabBarShown() && !glassTabs() {
 				return phoneTabBarH
 			}
 			return 0
 		})).IgnoreInput(true).AccessHidden(true).Children(func() { skinDeco(p, "window") })
+		if glassTabs() {
+			u.phoneBars(p)
+		}
 	})
 	u.phoneRouteNodeSheet(p)
 	u.phoneSplash(p)
@@ -267,7 +272,7 @@ func (u *UI) phoneTabsPage(p *pal) {
 				ui.Show(seen.Get, func() {
 					ui.Column().Key("tab-"+pg).
 						Hidden(func() bool { return u.phoneTab() != pg }).
-						Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Padding(func() style.Edges { return style.Edges{Bottom: decoFoot(p)} })).
+						Style(style.Position(style.Absolute), style.Width(style.Fill), style.Height(style.Fill), style.Padding(func() style.Edges { return style.Edges{Bottom: phoneTabsFoot(p, pg)} })).
 						Children(body)
 				})
 			}
@@ -282,7 +287,9 @@ func (u *UI) phoneTabsPage(p *pal) {
 				}
 			})
 		})
-		ui.Show(phoneTabBarShown, func() { u.phoneTabBar(p) })
+		if !glassTabs() { // else the system's (phoneBars)
+			ui.Show(phoneTabBarShown, func() { u.phoneTabBar(p) })
+		}
 	})
 }
 
@@ -447,6 +454,13 @@ func decoFoot(p *pal) float32 {
 	return 46*min(1, w/1000) + 6
 }
 
+// pageFoot is the room a page with no bar under it leaves at its bottom for
+// p's texture, which stands on the screen's edge there: what of decoFoot is
+// over what the system covers.
+func pageFoot(p *pal) float32 {
+	return max(decoFoot(p)-ui.Current().SafeArea().Get().Bottom, 0)
+}
+
 // railFoot is decoFoot for the pages of the window with the navigation
 // rail. Beside the rail the window is wide enough for the presents and the
 // holly to be at full size, and a page's last line ends in a link at the
@@ -494,8 +508,13 @@ func (u *UI) phoneSubPage(p *pal, rt *ui.Route, build func(u *UI, p *pal, r *ui.
 	}
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill), style.Background(p.paper)).Children(func() {
 		// The body first, which names the page (r.Title), under the bar.
-		ui.Column().Key("subbody").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Margin(phoneSubHeadH, 0, 0, 0), style.Overflow(style.Clip),
-			style.Padding(func() style.Edges { return style.Edges{Bottom: decoFoot(p)} })).Children(func() { build(u, p, rt) })
+		// It is cut at the screen's bottom, not at what the system covers
+		// there: what scrolls goes on under the home indicator, and the
+		// rest stays clear of it.
+		safe := ui.Current().SafeArea()
+		ui.Column().Key("subbody").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Overflow(style.Clip),
+			style.Margin(func() style.Edges { return style.Edges{Top: phoneSubHeadH, Bottom: -safe.Get().Bottom} }),
+			style.Padding(func() style.Edges { return style.Edges{Bottom: safe.Get().Bottom + pageFoot(p)} })).Children(func() { build(u, p, rt) })
 		// No bar of its own: the page's big title, with the way back just
 		// before it, the chevron on the title's middle. It stays: every
 		// page scrolls its own body under it, and back is always at hand.
@@ -590,7 +609,11 @@ func phoneSheetOf(p *pal, open *ui.Signal[bool], title, sub func() string, need 
 				if need != nil {
 					n = need(sz.Width)
 				}
-				return phoneSheetDetent(p, sz, c.SafeArea().Get(), title(), sub(), n)
+				safe := c.SafeArea().Get()
+				if glassTabs() && !phoneTabBarShown() {
+					safe.Bottom = barsNow().rest // the keyboard goes as it opens
+				}
+				return phoneSheetDetent(p, sz, safe, title(), sub(), n)
 			})
 		}
 		was = o
