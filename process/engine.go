@@ -1,4 +1,4 @@
-// Copyright (c) 2026 Oboo Cheng
+// Copyright (c) 2026 Willingforce LLC
 // SPDX-License-Identifier: GPL-3.0-only OR PolyForm-Noncommercial-1.0.0
 
 // Package process is the 处理 step between a connection coming in and its

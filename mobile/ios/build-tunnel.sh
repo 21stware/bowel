@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (c) 2026 Oboo Cheng
+# Copyright (c) 2026 Willingforce LLC
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Builds the iOS app's packet tunnel, the Network Extension the core runs in
@@ -63,7 +63,7 @@ for f in "$app_ent" "$tunnel_ent"; do
   [ "$(ent "$f" com.apple.developer.networking.networkextension)" = packet-tunnel-provider ] ||
     { echo "$f: no packet-tunnel-provider" >&2; exit 1; }
 done
-for f in mobile/ios/PacketTunnel/PacketTunnelProvider.swift internal/iosvpn/swift/Sources/Iosvpn/Iosvpn.swift; do
+for f in mobile/ios/PacketTunnel/PacketTunnelProvider.swift internal/iosvpn/swift/Sources/Iosvpn/TunnelSwitch.swift; do
   grep -q "let groupID = \"$group\"" "$f" || { echo "$f: its groupID is not $group, the entitlements'" >&2; exit 1; }
 done
 

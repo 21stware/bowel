@@ -1,6 +1,6 @@
 # License of this folder
 
-Copyright (c) 2026 Oboo Cheng
+Copyright (c) 2026 Willingforce LLC
 
 The Go module in this folder is offered under either of two licenses, at your choice:
 

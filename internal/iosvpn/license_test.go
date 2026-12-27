@@ -161,26 +161,32 @@ func TestAppUsesNothingOfTheTunnel(t *testing.T) {
 			}
 		}
 	}
-	err := filepath.WalkDir("swift", func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if d.IsDir() && strings.HasPrefix(d.Name(), ".") {
-			return filepath.SkipDir
-		}
-		if filepath.Ext(path) != ".swift" {
+	// The app's side of the VPN, and its widgets.
+	for _, dir := range []string{"swift", root + "mobile/ios/Widget"} {
+		err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+			if err != nil {
+				return err
+			}
+			if d.IsDir() && strings.HasPrefix(d.Name(), ".") {
+				return filepath.SkipDir
+			}
+			if filepath.Ext(path) != ".swift" {
+				return nil
+			}
+			b, err := os.ReadFile(path)
+			if err != nil {
+				return err
+			}
+			if regexp.MustCompile(`(?m)^\s*import\s+Tunnel\b|PacketTunnel/`).Match(b) {
+				t.Errorf("%s uses the tunnel, which is under the GPL", path)
+			}
 			return nil
-		}
-		b, err := os.ReadFile(path)
+		})
 		if err != nil {
-			return err
+			t.Error(err)
 		}
-		if regexp.MustCompile(`(?m)^\s*import\s+Tunnel\b|PacketTunnel/`).Match(b) {
-			t.Errorf("%s uses the tunnel, which is under the GPL", path)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Error(err)
+	}
+	if s := read(t, "mobile/ios/build-widget.sh"); regexp.MustCompile(`Tunnel\.(xc)?framework|PacketTunnel/|mobile/bridge`).MatchString(s) {
+		t.Error("build-widget.sh builds the widgets from the tunnel, which is under the GPL")
 	}
 }

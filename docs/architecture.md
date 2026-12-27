@@ -88,6 +88,11 @@ app_update_apk.go          updates on Android: the release's APK, opened in the 
 flutter_migrate.go         the Flutter app's data, moved over on the first run after the update
 app_ios.go, internal/iosvpn  iOS: the VPN tunnel the core runs in (Swift), the App Group's data folder
 tv_apple.go, ui_tv_apple.go, app_tvkeep.go  Apple TV (GOOS=ios, tag tvos): a link shown as a code, as it has no browser, and the copy of the settings kept in UserDefaults, as tvOS may empty every folder
+vpn_widget.go, mobile/ios/Widget  iOS's widgets and Control Center's switch (Swift, an extension of its own): they turn the VPN on
+                           and off themselves, with the app gone or not, and show what vpn_widget.go left them, in the colors of
+                           the user's skin, which it works out for them; the flags are assets/flags. The tunnel starts
+                           from config.on.yaml then, and app_ios.go brings takeover in line when the app is back, taking the
+                           core that runs as it is (core.Manager.KeepSocket). A start that failed leaves core/failed, for them to say
 ui_phone_glass.go, internal/iosbars  the iPhone's tab bar and the tools over it, and from iPadOS 26 the iPad's tab bar at the window's
                            top, which are the system's own (UIKit, Liquid Glass from iOS 26) above the window's surface: they give
                            way while a dialog or a sheet is over the tabs. The iPhone's pages over the tabs are the system's stack

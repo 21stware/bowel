@@ -1,5 +1,5 @@
 #!/bin/bash
-# Copyright (c) 2026 Oboo Cheng
+# Copyright (c) 2026 Willingforce LLC
 # SPDX-License-Identifier: GPL-3.0-only
 #
 # Builds mihomo for the Android app (internal/droidvpn), which hands it the

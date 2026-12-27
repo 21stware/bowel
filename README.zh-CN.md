@@ -258,6 +258,7 @@ go tool mygo build -platform android/arm64 .
 ```bash
 go tool mygo build -platform ios/simulator .   # App，模拟器用
 ./mobile/ios/build-tunnel.sh device            # 内核所在的隧道，真机用
+./mobile/ios/build-widget.sh device            # 小组件和控制中心的开关，真机用
 go tool mygo build -platform tvos/simulator .  # Apple TV 应用，模拟器用
 ./mobile/ios/build-tunnel.sh tvos              # Apple TV 的隧道，真机用
 ```

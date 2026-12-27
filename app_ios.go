@@ -47,6 +47,10 @@ var (
 	coreTun atomic.Pointer[string]
 	// tunnel is the core the tunnel runs, while it is the manager's.
 	tunnel atomic.Pointer[tunnelCore]
+	// widgetShown is the state the widgets were last given (platformShown).
+	widgetShown string
+	widgetMu    sync.Mutex
+	readyMu     sync.Mutex
 )
 
 func iosVPN() (iosvpn.VPN, error) {
@@ -141,8 +145,12 @@ func platformSetup(a *App) {
 		return started == nil || *started != tunKeyAnyFD(cfg)
 	}
 	a.core.Spawn = func(string) (core.Process, error) { return startTunnel(a) }
+	a.core.KeepSocket = true
 	mygo.Power.OnSuspend(func() { a.setAway(true) })
-	mygo.Power.OnResume(func() { a.setAway(false) })
+	mygo.Power.OnResume(func() {
+		a.setAway(false)
+		go a.vpnChangedAway()
+	})
 	if st := a.settings.Get(); st.SystemProxy {
 		_, _ = a.settings.Update(func(s *settings.Settings) { s.SystemProxy, s.Tun = false, true })
 	}
@@ -162,9 +170,104 @@ func lockTunnel(a *App) {
 	a.loc.Login = func() *url.Userinfo { return login }
 }
 
-// platformTakeOver does nothing: the tunnel outlives the app, and Spawn
-// finds it.
-func platformTakeOver(*App) {}
+// platformTakeOver has takeover follow what the widget, Control Center or the
+// system's settings did to the VPN while the app was gone, before the first
+// config is applied, which would undo it. The tunnel itself outlives the
+// app, and Spawn finds it.
+func platformTakeOver(a *App) {
+	v, err := iosVPN()
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	status, err := v.Status(ctx)
+	if err != nil {
+		return // the simulator: there is no tunnel
+	}
+	_, gone := os.Stat(filepath.Join(a.core.Dir, stoppedFile))
+	switch vpnWhileGone(status, gone == nil, a.takeoverOn(a.settings.Get())) {
+	case "on":
+		_, err = a.settings.Update(func(s *settings.Settings) { *s = readySettings(*s) })
+	case "off":
+		_, err = a.settings.Update(func(s *settings.Settings) { s.Paused = true })
+	}
+	if err != nil {
+		log.Println("ios: the VPN changed while the app was gone:", err)
+	}
+}
+
+// vpnChangedAway is platformTakeOver for an app that was in the background,
+// where it may have missed the change (tunnelEvent). A tunnel the app itself
+// is starting, which waits for the user's word in the system's settings, is
+// off and has not gone off.
+func (a *App) vpnChangedAway() {
+	v, err := iosVPN()
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	p := tunnel.Load()
+	status, err := v.Status(ctx)
+	if err != nil {
+		return
+	}
+	if status == "on" || status == "off" && p != nil && p.wasUp() {
+		a.tunnelEvent(status, "")
+	}
+}
+
+// platformShown leaves what the widgets show, once for each change of it: a
+// node or a mode picked, the language, and the skin and the theme color, which
+// they draw with. An Apple TV has none.
+func platformShown(_ *App, s Snapshot) {
+	if appleTV {
+		return
+	}
+	v, err := iosVPN()
+	if err != nil {
+		return
+	}
+	b, err := json.Marshal(widgetOf(s))
+	if err != nil {
+		return
+	}
+	widgetMu.Lock()
+	defer widgetMu.Unlock()
+	if state := string(b); state != widgetShown {
+		widgetShown = state
+		v.SetWidget(state)
+	}
+}
+
+// writeReady writes readyConfig, for a start the app does not make. An Apple
+// TV that hasn't bought the VPN is left none.
+func (a *App) writeReady() {
+	if appleTV && !a.owns(tvProduct) {
+		readyMu.Lock()
+		defer readyMu.Unlock()
+		if err := os.Remove(filepath.Join(a.core.Dir, readyConfig)); err != nil && !os.IsNotExist(err) {
+			log.Println("ios: the config for a start from outside:", err)
+		}
+		return
+	}
+	s := readySettings(a.settings.Get())
+	env := a.devEnv()
+	env.LocalDNS = a.localDNS(s, env, false)
+	b, err := a.buildConfig(s, overlayOf(s, env), a.sourceRouting(s))
+	if err == nil {
+		readyMu.Lock()
+		defer readyMu.Unlock()
+		path := filepath.Join(a.core.Dir, readyConfig)
+		if err = os.WriteFile(path+".next", b, 0o600); err == nil {
+			err = os.Rename(path+".next", path)
+		}
+	}
+	if err != nil {
+		log.Println("ios: the config for a start from outside:", err)
+	}
+}
 
 // platformStart follows the tunnel as the system's side changes it: the
 // switch in the Settings app, another VPN taking over, a failure.
@@ -209,8 +312,9 @@ func keepLoop(dir string, keep func([]byte)) {
 func platformUseCore(*App, settings.Settings) {}
 
 // startTunnel is the manager's Spawn: the tunnel, started for the config
-// about to run, or taken as it runs when it is up already (the app opened
-// again with the VPN on).
+// about to run, or taken as it runs when it is up already or on its way (the
+// app opened again with the VPN on, or Control Center or the widget turned it
+// on).
 func startTunnel(a *App) (core.Process, error) {
 	cfg, _ := os.ReadFile(a.core.ConfigPath())
 	key := tunKeyAnyFD(cfg)
@@ -223,6 +327,7 @@ func startTunnel(a *App) (core.Process, error) {
 		return nil, errors.New(i18n.T("VPN 还没建立就被关掉了", "The VPN was turned off before it came up"))
 	case "plain":
 		coreTun.Store(&key)
+		go a.writeReady()
 		return nil, core.ErrIdle // no VPN, no core
 	}
 	if err := a.vpnStart(); err != nil { // an Apple TV that hasn't bought it
@@ -239,16 +344,17 @@ func startTunnel(a *App) (core.Process, error) {
 	defer cancel()
 	p := &tunnelCore{vpn: v, up: make(chan struct{}), done: make(chan struct{})}
 	tunnel.Store(p)
-	if st, err := v.Status(ctx); err == nil && st == "on" {
+	was, err := v.Status(ctx)
+	if err == nil && was == "on" {
 		p.markUp(a.core.Dir)
-		// It runs the config of the run that started it: this one's, now.
-		if err := reloadTunnel(ctx, a); err != nil {
-			log.Println("ios: the tunnel's core did not take the config:", err)
-		}
+		a.takeTunnel(ctx)
 		coreTun.Store(&key)
 		return p, nil
 	}
-	if err := v.Start(ctx, a.settings.Get().VPNOnDemand); err != nil {
+	outside := err == nil && was == "connecting"
+	if outside {
+		go p.watch(ctx, a.core.Dir) // it may be up before the app hears of it
+	} else if err := v.Start(ctx, a.settings.Get().VPNOnDemand); err != nil {
 		tunnel.CompareAndSwap(p, nil)
 		// Refused, or no tunnel to start (the simulator): takeover goes
 		// off, as the switch is to show, and nothing asks again until the
@@ -264,10 +370,16 @@ func startTunnel(a *App) (core.Process, error) {
 	select {
 	case <-p.up:
 	case <-p.done:
-		return nil, p.err()
+		if err := p.err(); err != nil {
+			return nil, err
+		}
+		return nil, errors.New(i18n.T("VPN 没有建立", "The VPN did not come up"))
 	case <-ctx.Done():
 		p.Stop()
 		return nil, errors.New(i18n.T("VPN 没有建立", "The VPN did not come up"))
+	}
+	if outside {
+		a.takeTunnel(ctx)
 	}
 	coreTun.Store(&key)
 	return p, nil
@@ -282,6 +394,29 @@ func stopVPN() {
 	} else if err := v.Stop(ctx); err != nil {
 		log.Println("ios: stopping the VPN:", err)
 	}
+}
+
+// takeTunnel gives a tunnel this run of the app did not start the config about
+// to run: it has that of the run that wrote it, with that run's probe login.
+func (a *App) takeTunnel(ctx context.Context) {
+	cfg, err := os.ReadFile(a.core.ConfigPath())
+	if err == nil {
+		if b, changed := withTunFD(cfg, core.TunFD); changed {
+			err = os.WriteFile(a.core.ConfigPath(), b, 0o600)
+		}
+	}
+	// The core opens its controller beside its start, maybe a moment after.
+	for end := time.Now().Add(3 * time.Second); err == nil; time.Sleep(200 * time.Millisecond) {
+		rerr := reloadTunnel(ctx, a)
+		if rerr == nil {
+			return
+		}
+		if time.Now().After(end) {
+			err = rerr
+		}
+	}
+	log.Println("ios: the tunnel's core did not take the config:", err)
+	a.mon.Note("ios: the tunnel's core did not take the config: " + err.Error())
 }
 
 // reloadTunnel has the core the tunnel runs load the config at ConfigPath,
@@ -306,6 +441,8 @@ func (a *App) tunnelEvent(status, reason string) {
 	case "on":
 		if p != nil {
 			p.markUp(a.core.Dir)
+		} else {
+			core.TunFD = tunFD(a.core.Dir) // for the config that takes it over
 		}
 	case "off":
 		if p != nil {
@@ -335,7 +472,22 @@ func (a *App) tunnelEvent(status, reason string) {
 	if err != nil {
 		log.Println("ios: VPN", status+":", err)
 		a.mon.Note("ios: VPN " + status + ": " + err.Error())
+		if status == "on" {
+			a.showFailed()
+		}
 	}
+}
+
+// showFailed has the widgets and Control Center say that the VPN did not
+// start: one they turned on, which the app could not take over and turned off.
+func (a *App) showFailed() {
+	if err := os.WriteFile(filepath.Join(a.core.Dir, failedFile), nil, 0o600); err != nil {
+		log.Println("ios:", err)
+	}
+	widgetMu.Lock()
+	widgetShown = "" // have them look again
+	widgetMu.Unlock()
+	a.emitAgain()
 }
 
 // tunFD is the descriptor the tunnel last started the core with, which it
@@ -365,6 +517,41 @@ func (c *tunnelCore) markUp(dir string) {
 		core.TunFD = tunFD(dir) // what the next config names
 		close(c.up)
 	})
+}
+
+// watch asks for the status of a tunnel that was on its way up when the app
+// found it, until it is up or off.
+func (c *tunnelCore) watch(ctx context.Context, dir string) {
+	for {
+		switch st, err := c.vpn.Status(ctx); {
+		case err != nil:
+			return
+		case st == "on":
+			c.markUp(dir)
+			return
+		case st == "off":
+			time.Sleep(time.Second) // tunnelEvent knows why
+			c.end("")
+			return
+		}
+		select {
+		case <-c.up:
+			return
+		case <-c.done:
+			return
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+}
+
+// wasUp is whether the tunnel came up.
+func (c *tunnelCore) wasUp() bool {
+	select {
+	case <-c.up:
+		return true
+	default:
+		return false
+	}
 }
 
 func (c *tunnelCore) end(reason string) {

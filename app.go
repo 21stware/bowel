@@ -3539,8 +3539,19 @@ func (a *App) emit() {
 				u.setSnapshot(s)
 			}
 			a.refreshTray(s)
+			platformShown(a, s)
 		}
 	})
+}
+
+// emitAgain sends the snapshot though it is the same: the skin it names is
+// drawn anew, as when its pack is updated, and what is drawn outside the
+// windows, iOS's widgets, follows the snapshot (platformShown).
+func (a *App) emitAgain() {
+	a.mu.Lock()
+	a.lastHash = [sha256.Size]byte{}
+	a.mu.Unlock()
+	a.emit()
 }
 
 func (a *App) snapshot() Snapshot {
