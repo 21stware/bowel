@@ -63,6 +63,12 @@ type Snapshot struct {
 	RuleCount int           `json:"ruleCount"`
 	// RuleSets are the rule sets whose file is there, by service id.
 	RuleSets map[string]RuleSetView `json:"ruleSets,omitempty"`
+	// Processing is 请求处理, whose sites and rules are in Settings, and
+	// Manager what unlocks it where it is sold. AppleTV is the purchase that
+	// lets an Apple TV turn the VPN on (app_store.go).
+	Processing ProcessingView `json:"processing"`
+	Manager    WareView       `json:"manager"`
+	AppleTV    WareView       `json:"appleTV"`
 	// Packs are the installed service packs, by pack id.
 	Packs map[string]PackView `json:"packs,omitempty"`
 	// Pending lists actions being applied, for loading states:

@@ -124,6 +124,8 @@ var twoLists = regexp.MustCompile(`(?i)^\(\(GeoSite,([^(),]+)\) && \(GeoSite,([^
 func ruleWords(kind, payload string) string {
 	say := ""
 	switch strings.ReplaceAll(strings.ToUpper(kind), "-", "") {
+	case "PROCESSED": // monitor.RuleProcessed
+		return i18n.T("先经过请求处理，再按规则归类", "Went through request processing, then by the rules")
 	case "MATCH":
 		return i18n.T("其他规则都没有命中", "No other rule matched")
 	case "AND":

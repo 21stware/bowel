@@ -40,6 +40,7 @@ How far each implementation has been tried is its own column, because "it compil
 | Developer tools: Git HTTPS, Git SSH | yes | yes; SSH with OpenBSD `nc` or `ncat` | **later** |
 | Developer tools: Docker daemon | Colima | Colima only; the system's dockerd **later** | **later** |
 | Download sources (npm, pip, Go, Cargo) | yes | yes | yes |
+| Request handling: the certificate (`internal/trust`) | `security add-trusted-cert` for the user, which macOS confirms itself. The tests use a stand-in: **not run for real yet** | the system's anchors folder and `update-ca-certificates` or `update-ca-trust`, by one `pkexec`. **Not run yet** | the user's Root store, which Windows confirms itself. **Not run on Windows on our side** |
 | QR: picture file | yes (HEIC and others through `sips`) | formats Go decodes | formats Go decodes |
 | QR: screen | `screencapture`, per display | first of grim, spectacle, gnome-screenshot, maim, scrot, ImageMagick | PowerShell, .NET `CopyFromScreen` |
 | QR: camera | AVFoundation | **later** | **later** |

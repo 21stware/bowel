@@ -36,7 +36,7 @@ const (
 // matter most first. The rest is made anew (the core's config, the rule
 // data), or is not worth the room (the numbers of past days, the log).
 var keepPatterns = []string{
-	"settings.json", webdavFile, filepath.Join("core", "controller.json"),
+	"settings.json", ownedFile, webdavFile, filepath.Join("core", "controller.json"),
 	filepath.Join("core", "providers", "index.json"), filepath.Join("core", "rulesets", "index.json"),
 	filepath.Join("packs", "*"), filepath.Join("packs", "*", "*"),
 	filepath.Join("core", "providers", "*"), filepath.Join("core", "rulesets", "*"),

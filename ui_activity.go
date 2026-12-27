@@ -112,6 +112,9 @@ type activityUI struct {
 	shownConn Conn
 	shownLog  LogLine
 
+	// reqs is 请求's (ui_requests.go).
+	reqs requestsUI
+
 	// Data, written only on the main thread. lastSeq is the last line of
 	// the log taken.
 	conns   *ui.Signal[[]Conn]
@@ -149,6 +152,7 @@ func newActivityUI() activityUI {
 		conns: ui.NewSignalFunc([]Conn(nil), nil),
 		logs:  ui.NewSignalFunc([]LogLine(nil), nil),
 		hold:  ui.NewSignal(false),
+		reqs:  newRequestsUI(),
 	}
 }
 
@@ -582,6 +586,7 @@ func (u *UI) activityPage(p *pal) {
 			a.poll(u)
 		}
 	})
+	u.watchReqs(active.Get)
 	// The errors on the screen are seen.
 	ui.Watch(func() int64 {
 		if !u.onPage("activity") || !a.logTab() {
@@ -624,6 +629,13 @@ func (u *UI) actDeskPage(p *pal) {
 			escAway(func() { a.logOpen.Set(0) })
 		}
 	})
+	ui.DynamicOn(func() bool {
+		return u.onPage("activity") && a.reqTab() && a.reqs.open.Get() != 0 && !a.pop.Get() && !a.reqs.rule.open.Get()
+	}, func(on bool) {
+		if on {
+			escAway(func() { a.reqs.open.Set(0) })
+		}
+	})
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		u.actHead(p)
 		ui.Show(func() bool { return u.tick.Get().AppsUnknown }, func() {
@@ -634,6 +646,9 @@ func (u *UI) actDeskPage(p *pal) {
 			case actTabDevs:
 				u.actDevBar(p)
 				remoteBlock(nil, func() { u.actDevList(p) })
+			case actTabReqs:
+				u.actReqBar(p)
+				remoteBlock(nil, func() { u.actReqList(p) })
 			case actTabLogs:
 				u.actLogBar(p)
 				remoteBlock(nil, func() { u.actLogList(p) })
@@ -689,7 +704,7 @@ func (u *UI) actHead(p *pal) {
 		tab, key, label string
 		count           func() string
 	}
-	lenses := []lens{{actTabConns, "conns", i18n.T("连接", "Connections"), nil}, {actTabLogs, "corelog", i18n.T("日志", "Log"), nil}}
+	lenses := []lens{{actTabConns, "conns", i18n.T("连接", "Connections"), nil}, {actTabReqs, "requests", i18n.T("请求", "Requests"), nil}, {actTabLogs, "corelog", i18n.T("日志", "Log"), nil}}
 	// 设备 comes and goes with the gateway: last, so the others hold still.
 	if gatewaySupported() {
 		lenses = append(lenses, lens{actTabDevs, "devices", i18n.T("设备", "Devices"), func() string {
@@ -697,7 +712,7 @@ func (u *UI) actHead(p *pal) {
 		}})
 	}
 	remoteRegion(ui.Row(), ui.FocusRegion{}).Style(style.Gap(28), style.Padding(14, paneX, 0, paneX), style.Align(style.End), style.BorderColor(p.hair), ruleB(p)).Children(func() {
-		for _, l := range lenses {
+		one := func(l lens) {
 			sel := func() bool { return a.tab.Get() == l.tab }
 			b := ui.ButtonBase().Key(l.key).Group().Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Baseline), style.Padding(0, 0, 10, 0), style.Margin(0, 0, -1, 0),
 				style.BorderColor(style.Transparent), style.BorderWidth(0, 0, 2, 0), style.When(sel, style.BorderColor(p.ink))).
@@ -715,6 +730,13 @@ func (u *UI) actHead(p *pal) {
 					ui.Text(l.count).Style(style.FontSize(textBody), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true))
 				}
 			})
+		}
+		for _, l := range lenses {
+			if l.tab == actTabReqs {
+				ui.Show(u.reqHere, func() { one(l) })
+				continue
+			}
+			one(l)
 		}
 		ui.Spacer()
 		ui.Row().Style(style.Gap(14), style.Padding(0, 0, 12, 0), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Children(func() {

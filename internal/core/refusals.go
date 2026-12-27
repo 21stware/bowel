@@ -14,6 +14,7 @@ const (
 	WhyOff    = "off"    // the exit lock: takeover is off
 	WhyNode   = "node"   // its group has no node to go by
 	WhySTUN   = "stun"   // 禁用 STUN
+	WhyRead   = "read"   // a processed site's QUIC, which can't be read
 	WhyDevice = "device" // the gateway's device is blocked
 )
 

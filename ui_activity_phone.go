@@ -33,6 +33,8 @@ func (u *UI) actPhoneSrc(tab string) *actSrc {
 	switch tab {
 	case actTabDevs:
 		return u.actDevSrc()
+	case actTabReqs:
+		return u.actReqSrc()
 	case actTabLogs:
 		return u.actLogSrc()
 	}
@@ -52,10 +54,15 @@ func (u *UI) actPhonePage(p *pal) {
 			a.logOpen.Set(0)
 			a.logSheet.Set(false)
 		}
+		if tab != actTabReqs {
+			a.reqs.open.Set(0)
+			a.reqs.sheet.Set(false)
+		}
 	})
 	ui.OnCleanup(func() {
 		a.open.Set("")
 		a.logOpen.Set(0)
+		a.reqs.open.Set(0)
 		a.pop.Set(false)
 		a.testSheet.Set(false)
 	})
@@ -70,6 +77,9 @@ func (u *UI) actPhonePage(p *pal) {
 				switch tab {
 				case actTabDevs:
 					actResultLine(p, s, func() int { return len(u.actDevices()) }, i18n.T("台设备", "devices"), nil, nil)
+				case actTabReqs:
+					list := ui.NewMemoFunc(u.reqsShown, sameReqs)
+					actResultLine(p, s, func() int { return len(list.Get()) }, i18n.T("个请求", "requests"), func() { u.reqActions(p, ctlM) }, nil)
 				case actTabLogs:
 					lines := ui.NewMemoFunc(a.filteredLogs, nil)
 					actResultLine(p, s, func() int { return len(lines.Get()) }, i18n.T("行日志", "log lines"), func() {
@@ -94,6 +104,8 @@ func (u *UI) actPhonePage(p *pal) {
 				switch tab {
 				case actTabDevs:
 					u.actPhoneDevList(p)
+				case actTabReqs:
+					u.actPhoneReqList(p)
 				case actTabLogs:
 					u.actPhoneLogList(p)
 				default:
@@ -106,6 +118,7 @@ func (u *UI) actPhonePage(p *pal) {
 	ui.DynamicOn(a.tab.Get, func(tab string) { u.actPhoneFilterSheet(p, u.actPhoneSrc(tab)) })
 	u.actPhoneConnSheet(p)
 	u.actPhoneLogSheet(p)
+	u.actPhoneReqSheet(p)
 	u.actPhoneTestSheet(p)
 }
 
@@ -174,13 +187,14 @@ func (u *UI) actPhoneTabs(p *pal) {
 	}
 	tabs := []tab{
 		{actTabConns, func() string { return i18n.T("连接", "Connections") }},
+		{actTabReqs, func() string { return i18n.T("请求", "Requests") }},
 		{actTabLogs, func() string { return i18n.T("日志", "Log") }},
 	}
 	if gatewaySupported() {
 		tabs = append(tabs, tab{actTabDevs, func() string { return fmt.Sprintf(i18n.T("设备 %d", "Devices %d"), u.actOnline()) }})
 	}
 	ui.Row().Key("act-src").Style(style.Gap(space1), style.Margin(0, -space2)).Role(ui.RoleTabList).Children(func() {
-		for _, t := range tabs {
+		one := func(t tab) {
 			sel := func() bool { return a.tab.Get() == t.id }
 			b := ui.ButtonBase().Key("tab:"+t.id).Group().Style(style.Direction(style.Vertical), style.Align(style.Center), style.Justify(style.End), style.Height(phoneTap), style.Padding(0, space2)).
 				Role(ui.RoleTab).AccessSelected(sel).Label(t.label)
@@ -195,6 +209,13 @@ func (u *UI) actPhoneTabs(p *pal) {
 					style.NoWrap(true), style.Grow(1), style.Padding(space2, 0, 0, 0), style.AlignSelf(style.Center))
 				ui.Box().Style(style.Height(2), style.Width(style.Fill), style.Radius(p.r(radiusMark)), style.Margin(space1, 0, -1, 0), style.When(sel, style.Background(p.ink)))
 			})
+		}
+		for _, t := range tabs {
+			if t.id == actTabReqs {
+				ui.Show(u.reqHere, func() { one(t) })
+				continue
+			}
+			one(t)
 		}
 	})
 }
@@ -448,6 +469,7 @@ func (u *UI) actPhoneInForce(p *pal, s *actSrc) {
 		ui.Show(func() bool { return a.devSt.Get() != 0 }, func() {
 			actPhoneRemovable(p, status, func() string { return actDevViewLabels(0, 0)[a.devSt.Get()] }, open, func() { a.devSt.Set(0) }).Key("view")
 		})
+	case s.key == "req-": // its conditions are all fields
 	case s.key == "log-":
 		ui.Show(func() bool { return a.level.Get() != 0 }, func() {
 			level := func() string { l := actLevels[a.level.Get()]; return i18n.T(l.zh, l.en) }
@@ -492,6 +514,7 @@ func (u *UI) actPhoneFilterCount(s *actSrc) int {
 		if a.devSt.Get() != 0 {
 			n++
 		}
+	case "req-":
 	case "log-":
 		if a.level.Get() != 0 {
 			n++
@@ -828,6 +851,9 @@ func (u *UI) actPhoneFilterSpec(s *actSrc) phoneFilterSpec {
 		spec.Cur[actDimView] = phoneFilterPick{Values: []string{strconv.Itoa(a.devSt.Peek())}}
 		fields = s.fields
 		spec.Unit = i18n.T(" 台", "")
+	case "req-":
+		fields = s.fields
+		spec.Unit = i18n.T(" 个", "")
 	case "log-":
 		counts := a.levelCounts()
 		view := phoneFilterDim{ID: actDimView, Title: i18n.T("级别", "Level"), Single: true, Default: "0"}
@@ -907,6 +933,7 @@ func (u *UI) actPhoneFilterSpec(s *actSrc) phoneFilterSpec {
 		switch tab {
 		case "dev-":
 			a.devSt.Set(view(pk))
+		case "req-":
 		case "log-":
 			a.level.Set(view(pk))
 		default:
@@ -927,6 +954,8 @@ func (u *UI) actPhoneFilterSpec(s *actSrc) phoneFilterSpec {
 		switch tab {
 		case "dev-":
 			return len(u.actDevicesBy(view(pk), q, conds(pk)))
+		case "req-":
+			return len(u.reqsBy(q, conds(pk)))
 		case "log-":
 			return len(a.filteredLogsBy(view(pk), q, conds(pk)))
 		}
@@ -953,8 +982,7 @@ func (u *UI) actPhoneTestSheet(p *pal) {
 func (u *UI) actPhoneLogList(p *pal) {
 	a := &u.act
 	lines := ui.NewMemoFunc(a.filteredLogs, nil)
-	ui.List(lines, func(l LogLine) int64 { return l.Seq }, func(l LogLine, _ ui.ListRow) { u.actPhoneLogRow(p, l) }).
-		FollowEnd().Style(style.Grow(1), u.underTabs("activity", actPhonePad, 16)).Key("plogs")
+	// Above the list, which takes the room down to the bars, and under them.
 	ui.Show(func() bool { return len(lines.Get()) == 0 }, func() {
 		msg := func() string {
 			if len(a.logs.Get()) > 0 {
@@ -964,6 +992,8 @@ func (u *UI) actPhoneLogList(p *pal) {
 		}
 		ui.Text(msg).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.Padding(40, 0), style.TextAlign(style.Center), style.Width(style.Fill))
 	})
+	ui.List(lines, func(l LogLine) int64 { return l.Seq }, func(l LogLine, _ ui.ListRow) { u.actPhoneLogRow(p, l) }).
+		FollowEnd().Style(style.Grow(1), u.underTabs("activity", actPhonePad, 16)).Key("plogs")
 }
 
 // actLogColors are a level's tag color and its text's.

@@ -4,6 +4,7 @@ go 1.27.3
 
 require (
 	github.com/metacubex/mihomo v1.19.35
+	github.com/oboo/moho/process v0.0.0-00010101000000-000000000000
 	google.golang.org/protobuf v1.34.2
 	gopkg.in/yaml.v3 v3.0.1
 )
@@ -145,3 +146,5 @@ require (
 )
 
 tool golang.org/x/mobile/cmd/gobind
+
+replace github.com/oboo/moho/process => ../../process

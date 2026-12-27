@@ -21,11 +21,12 @@ func asAppleTV(t *testing.T) {
 	t.Helper()
 	asIOS(t)
 	asTV(t)
-	appleTV = true
+	process := processHere
+	appleTV, processHere = true, false
 	tvRemote.Store(true)
 	settingsSections = platformSections(settingsSections, true, true)
 	t.Cleanup(func() {
-		appleTV = false
+		appleTV, processHere = false, process
 		tvRemote.Store(false)
 	})
 }

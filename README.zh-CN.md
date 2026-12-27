@@ -215,6 +215,7 @@ bowel nodes --test                # 重新测速后列出节点
 bowel providers add <地址|文件>    # 还有 list、update、remove、enable、disable
 bowel rules add openai.com ai     # 还有 list、remove、test <地址>
 bowel conns --watch               # 持续显示新连接和结束的连接
+bowel requests                    # 选中网站的请求和响应；还有 show、on、off
 bowel logs -f --level warning     # 持续输出内核日志
 bowel settings set logLevel debug # 还有 list、get
 bowel tun on                      # 以及 bowel gateway on

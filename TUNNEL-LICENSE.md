@@ -10,6 +10,8 @@ Bowel is licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE). The
 - `mobile/ios/PacketTunnel/`: the Network Extension that iOS starts, and its entitlements.
 - `mobile/ios/build-tunnel.sh`: the script that builds the two into `PacketTunnel.appex`.
 
+`process/`, the Go module that reads and rewrites the requests of chosen sites, is used by the tunnel and by the app. It is offered under either license, at your choice: the GPL, version 3 only, or the PolyForm Noncommercial License 1.0.0 (`GPL-3.0-only OR PolyForm-Noncommercial-1.0.0`). The tunnel uses it under the GPL, the app under the other.
+
 The full text of the license is in [mobile/bridge/LICENSE](mobile/bridge/LICENSE) and, the same, in [mobile/ios/PacketTunnel/LICENSE](mobile/ios/PacketTunnel/LICENSE).
 
 Everything else stays under the PolyForm Noncommercial License 1.0.0, unless it says otherwise. That includes the iOS app itself and `internal/iosvpn`, the app's side of the VPN.
@@ -22,7 +24,8 @@ On the other platforms Bowel runs mihomo, which is under GPL-3.0, as a separate 
 
 - The tunnel is an executable of its own, `PlugIns/PacketTunnel.appex`, which iOS runs in a process of its own. The app links neither the tunnel nor mihomo.
 - The app starts and stops the tunnel through iOS's own VPN interface (`NETunnelProviderManager`). It leaves the core's `config.yaml` in a folder the two share, and talks to the core's controller over a unix socket there, or, on an Apple TV, whose path to that folder is too long for one, over a loopback port with a secret.
-- Neither uses the other's code. A test, `internal/iosvpn/license_test.go`, keeps it that way.
+- When requests are processed, the app also leaves `process.json` in that folder and asks for what was recorded over a second unix socket.
+- Neither uses the other's code. `process/`, offered under both licenses, is the one module both build from, each on its own. A test, `internal/iosvpn/license_test.go`, keeps it that way.
 
 ## What this allows
 

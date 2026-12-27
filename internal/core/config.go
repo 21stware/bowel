@@ -140,6 +140,10 @@ type Input struct {
 	// default route stands for where those send the rest (routes.Plan.Below).
 	Below *Imported
 
+	// Process, when set, has the user's sites go through package process
+	// (process.go).
+	Process *Processing
+
 	// Guard is takeover turned off while a route group has the exit lock:
 	// the system proxy still points at the core, which sends everything
 	// direct but the locked groups' traffic, which it refuses.
@@ -267,7 +271,9 @@ func BuildConfig(in Input) ([]byte, error) {
 	// this machine's own networks; see rulesFor.
 	// So does it the exit lock's: a locked group's rules hold in every mode.
 	mode := in.Mode
-	if !dev.Empty() || in.locks() {
+	// And the detour of the sites that are processed is rules as well.
+	byRules := !dev.Empty() || in.locks() || in.Process != nil
+	if byRules {
 		mode = "rule"
 	}
 	cfg := map[string]any{
@@ -459,7 +465,7 @@ func BuildConfig(in Input) ([]byte, error) {
 		if groups, err = im.runtimeGroups(in.GroupURLs); err != nil {
 			return nil, err
 		}
-		rules = importedRules(in.Mode, dev, im.Rules, stunLines(in, o))
+		rules = importedRules(in.Mode, byRules, dev, im.Rules, stunLines(in, o))
 		if len(im.Proxies) > 0 {
 			out, _ := cfg["proxies"].([]any)
 			for _, p := range im.Proxies {
@@ -531,10 +537,17 @@ func BuildConfig(in Input) ([]byte, error) {
 	}
 	groups = append(groups, withNodes(map[string]any{"name": ProbeGroup, "type": "select"}, probe...))
 	cfg["proxy-groups"] = groups
-	cfg["rules"] = rules
 	listeners := []any{map[string]any{
 		"name": ProbeListener, "type": "mixed", "listen": "127.0.0.1", "port": in.ProbePort, "proxy": ProbeGroup,
 	}}
+	if in.Process != nil && len(in.Process.Sites) > 0 {
+		var back map[string]any
+		if rules, back, err = in.Process.detour(in, cfg, rules); err != nil {
+			return nil, err
+		}
+		listeners = append(listeners, back)
+	}
+	cfg["rules"] = rules
 	// A provider's own routing has none of the route groups: there a port
 	// names one of the config's own groups. One that names nothing that is
 	// there stays closed. A port is the way in that the mixed port is, UDP
@@ -1015,7 +1028,7 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 	if lockMode {
 		return groups, slices.Concat(mine, ownRules(dev), stun, rest, []string{"MATCH," + other}), nil
 	}
-	return groups, rulesFor(in.Mode, dev, mine, slices.Concat(stun, rest), match), nil
+	return groups, rulesFor(in.Mode, in.Process != nil || !dev.Empty(), dev, mine, slices.Concat(stun, rest), match), nil
 }
 
 // stunPorts are the ports STUN servers listen on: the standard ones (RFC
@@ -1342,11 +1355,12 @@ func tsnetProxy(name string, t devnet.Tsnet) map[string]any {
 // rulesFor is the rule list. Outside rule mode the core would ignore the
 // list and send everything one way, so the mode becomes the list's last
 // line and the routes' rules are left out: the way to this machine's own
-// networks stays, and all else goes as the mode says.
-func rulesFor(mode string, dev devnet.Overlay, mine, rest []string, def string) []string {
+// networks stays, and all else goes as the mode says. byRules says that the
+// core is in rule mode whatever mode is.
+func rulesFor(mode string, byRules bool, dev devnet.Overlay, mine, rest []string, def string) []string {
 	own := ownRules(dev)
 	switch {
-	case dev.Empty() || mode == "rule":
+	case !byRules || mode == "rule":
 		return slices.Concat(mine, own, rest, []string{"MATCH," + def})
 	case mode == "global":
 		return append(own, "MATCH,GLOBAL")

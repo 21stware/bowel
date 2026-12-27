@@ -113,6 +113,7 @@ func tree() *Command {
 					{Name: "limit", Short: "n", Kind: "int", Help: words{"最多显示多少条（默认 30）", "At most this many (default 30)"}},
 				},
 				Examples: []string{"bowel conns", "bowel conns --filter github --status active", "bowel conns --watch --json"}, Run: runConns},
+			requestsCommand(), // requests.go
 			{Name: "logs", Short: words{"查看内核日志", "Show the core's logs"},
 				Flags: []Flag{
 					{Name: "follow", Short: "f", Kind: "bool", Help: words{"持续输出新日志", "Keep printing new lines"}},

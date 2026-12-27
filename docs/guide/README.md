@@ -11,6 +11,7 @@ They are also on the website, at [bowel.dev/en/docs/](https://bowel.dev/en/docs/
 - [Route groups and nodes](routes.md): the built-in groups, choosing a node by hand or by speed, test sites, the download test, rules, testing an address, managing services, rule sets, rule order
 - [Home, Log and the menu bar](activity.md): the home cards and the exit map, filtering and closing connections, sending a site by another group, the core log, the menu bar panel and speed, the global shortcut, backup
 - [Takeover, TUN and the exit lock](takeover.md): the system proxy and TUN, what TUN asks for on each system, locking a group's exit
+- [Request handling](requests.md): seeing the requests and responses of the sites you pick, the certificate that decrypting HTTPS takes, rewrite rules, and what it can't do
 - [Settings reference](settings.md): what each setting in the Settings window does, its default and its mihomo key, and which ones Android has
 - [Mesh networks and VPNs](headscale.md): using Bowel alongside Tailscale, WireGuard, ZeroTier, EasyTier and company VPNs, Android's built-in Tailscale node on a self-hosted Headscale, and WireGuard as a node
 - [Android](android.md): the system VPN and keeping it running, the Quick Settings tile, apps that skip Bowel, the TV's window and setting it up from a phone, where things are on a phone and a tablet

@@ -57,6 +57,7 @@ func (m *Monitor) apply(s mihomo.Snapshot, now time.Time) {
 	var own map[string][2]int64
 	m.polls++
 	clear(m.byGroup)
+	ways := m.waysOut(s)
 	for i := range s.Connections {
 		mc := &s.Connections[i]
 		t, ok := m.active[mc.ID]
@@ -66,7 +67,7 @@ func (m *Monitor) apply(s mihomo.Snapshot, now time.Time) {
 		if ok {
 			t.poll = m.polls
 		}
-		if m.SkipGroup != "" && len(mc.Chains) > 0 && mc.Chains[len(mc.Chains)-1] == m.SkipGroup {
+		if m.skips(mc) {
 			if _, twice := own[mc.ID]; twice {
 				continue
 			}
@@ -84,7 +85,10 @@ func (m *Monitor) apply(s mihomo.Snapshot, now time.Time) {
 		}
 		if !ok {
 			m.countNamed(*mc, mine) // before bowel's own lookup fills in
-			t = &tracked{Conn: convert(*mc), poll: m.polls}
+			t = &tracked{Conn: convert(*mc), raw: mc.Chains, poll: m.polls}
+			if m.through(t, ways) {
+				t.Rule, t.Payload = RuleProcessed, ""
+			}
 			if p := procs[mc.ID]; p != "" {
 				t.Process, t.App = p, appName("", p)
 			}
@@ -104,7 +108,9 @@ func (m *Monitor) apply(s mihomo.Snapshot, now time.Time) {
 		} else {
 			// Chains can change (e.g. a url-test group switching), so take
 			// the latest.
-			t.Chains = mc.Chains
+			if t.raw = mc.Chains; !m.through(t, ways) {
+				t.Chains = mc.Chains
+			}
 		}
 		dDown := max(mc.Download-t.pollDown, 0)
 		dUp := max(mc.Upload-t.pollUp, 0)
@@ -158,6 +164,62 @@ func (m *Monitor) apply(s mihomo.Snapshot, now time.Time) {
 	m.lastPoll = now
 }
 
+// skips says whether mc is none of the user's own: the location probe's, or
+// the second half of a processed connection.
+func (m *Monitor) skips(mc *mihomo.Connection) bool {
+	if m.SkipGroup != "" && len(mc.Chains) > 0 && mc.Chains[len(mc.Chains)-1] == m.SkipGroup {
+		return true
+	}
+	return m.Processed != "" && mc.Metadata.InboundName == m.Processed
+}
+
+// waysOut is how the processed connections of an answer go out, as chains,
+// by the group and the host, and by the group alone: package process keeps
+// a site's connections open and gives them to whoever asks next, so there
+// is no telling which carries what.
+func (m *Monitor) waysOut(s mihomo.Snapshot) map[[2]string][]string {
+	if m.Processed == "" {
+		return nil
+	}
+	var ways map[[2]string][]string
+	for i := range s.Connections {
+		mc := &s.Connections[i]
+		if len(mc.Chains) == 0 || mc.Metadata.InboundName != m.Processed {
+			continue
+		}
+		if ways == nil {
+			ways = map[[2]string][]string{}
+		}
+		g := mc.Chains[len(mc.Chains)-1]
+		ways[[2]string{g}] = mc.Chains
+		ways[[2]string{g, firstNonEmpty(mc.Metadata.Host, mc.Metadata.DestinationIP)}] = mc.Chains
+	}
+	return ways
+}
+
+// through gives t the chains of its second half, if it is processed: what
+// it goes out by now, else what it did, else its group.
+func (m *Monitor) through(t *tracked, ways map[[2]string][]string) bool {
+	if m.ProcessVia == "" || len(t.raw) == 0 {
+		return false
+	}
+	g, ok := strings.CutPrefix(t.raw[len(t.raw)-1], m.ProcessVia)
+	if !ok {
+		return false
+	}
+	way := ways[[2]string{g, t.Host}]
+	if way == nil {
+		way = ways[[2]string{g}]
+	}
+	switch {
+	case way != nil:
+		t.Chains = way
+	case group(t.Chains) != g:
+		t.Chains = []string{g}
+	}
+	return true
+}
+
 // missed is how far the connections a poll listed have run ahead of the
 // core's totals, zero or less. The two are read a moment apart, so either
 // can be ahead: what one poll finds missing only for that reason, the next
@@ -195,7 +257,7 @@ func (m *Monitor) findProcesses(s mihomo.Snapshot) map[string]string {
 		if _, ok := m.active[mc.ID]; ok || mc.ID == "" {
 			continue
 		}
-		if m.SkipGroup != "" && len(mc.Chains) > 0 && mc.Chains[len(mc.Chains)-1] == m.SkipGroup {
+		if m.skips(mc) {
 			continue // apply does not keep them
 		}
 		if c := convert(*mc); c.Process == "" && c.App == unknown {

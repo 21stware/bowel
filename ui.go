@@ -231,16 +231,26 @@ func dialogW(w float32) func() float32 {
 	}
 }
 
-// do runs an action off the main thread; a failure becomes a toast.
+// do runs an action off the main thread; a failure becomes a toast (failed).
 func (u *UI) do(fn func() error) {
 	if u.sample { // nothing behind it to do it
 		return
 	}
 	go func() {
-		if err := fn(); err != nil {
-			u.toast(err.Error())
+		if err := fn(); err != nil && u.win != nil {
+			u.win.Update(func() { u.failed(err) })
 		}
 	}()
+}
+
+// failed says why an action failed, on the main thread: with the purchase
+// itself where that is what an Apple TV's VPN lacks.
+func (u *UI) failed(err error) {
+	if tvLocked(err) {
+		u.tvBuyAsk()
+		return
+	}
+	u.toasts.Update(func(m []string) []string { return append(m, err.Error()) })
 }
 
 func (u *UI) toast(msg string) {
@@ -731,6 +741,7 @@ func (u *UI) window(p *pal) {
 		}
 		if appleTV {
 			u.tvLinkDialog(p) // ui_tv_apple.go
+			u.tvBuyDialog(p)  // ui_store.go
 		}
 		u.remoteHint(p)
 	})

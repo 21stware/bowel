@@ -169,8 +169,8 @@ func (u *UI) setupBar(p *pal) {
 }
 
 // setupTitle is a step's words: who is speaking, the headline, and a line.
-// kick and title are values or bindings.
-func setupTitle[K, T string | func() string](p *pal, kick K, title T, lede string) {
+// Each is a value or a binding.
+func setupTitle[K, T, L string | func() string](p *pal, kick K, title T, lede L) {
 	p.wordOf(strOf(kick)).Style(style.FontSize(textLabel), style.FontWeight(600), style.LetterSpacing(trackKicker), style.TextColor(p.mute)) // kicker's
 	// 52 takes a phone's width for three characters a line. Followed: a
 	// phone's window may come to its width after the page is built.
@@ -179,7 +179,7 @@ func setupTitle[K, T string | func() string](p *pal, kick K, title T, lede strin
 	size := func() float32 { return map[bool]float32{false: 52, true: 34}[small()] }
 	track := func() float32 { return map[bool]float32{false: -1.1, true: -.6}[small()] }
 	disp(ui.Text(strOf(title)), p).Style(style.FontSize(size), style.FontWeight(600), style.LetterSpacing(track), style.TextColor(p.ink), style.Margin(12, 0, 0, 0), style.Balance(true)).ContentTransition(morphText)
-	ui.Text(lede).Style(style.FontSize(textRow), style.TextColor(p.ink2), style.Margin(12, 0, 0, 0))
+	ui.Text(strOf(lede)).Style(style.FontSize(textRow), style.TextColor(p.ink2), style.Margin(12, 0, 0, 0))
 }
 
 // ---- Step one: a source ----
@@ -300,7 +300,7 @@ func (u *UI) setupReady(p *pal) {
 		return i18n.T("来源已添加", "Source added")
 	}
 	setupTitle(p, func() string { return i18n.T("来自 ", "From ") + first().Name }, title,
-		setupOnLede())
+		u.setupOnLede)
 	ui.Show(func() bool { return first().Error != "" }, func() {
 		ui.Text(func() string { return first().Error }).Style(style.FontSize(textMeta), style.TextColor(p.signal), style.MaxLines(2), style.Margin(10, 0, 0, 0))
 	})
@@ -323,7 +323,10 @@ func (u *UI) setupReady(p *pal) {
 }
 
 // setupOnLede is what turning Bowel on does.
-func setupOnLede() string {
+func (u *UI) setupOnLede() string {
+	if v := appleTVView(u.snap.Get()); appleTV && !v.Owned {
+		return i18n.T("开启后，所有应用都会通过 Bowel 上网。在 Apple TV 上开启需要单独购买，一次付费。", "Once on, all apps go online through Bowel. On an Apple TV this is a separate purchase, paid once.")
+	}
 	if onMobile {
 		return i18n.T("开启后，所有应用都会通过 Bowel 上网。首次需要在系统弹窗里允许。", "Once on, all apps go online through Bowel. Allow it in the system dialog the first time.")
 	}

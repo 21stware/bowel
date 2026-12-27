@@ -56,14 +56,18 @@ func TestStoreListing(t *testing.T) {
 	if len(files) != len(i18n.Languages) {
 		t.Fatalf("%d listings, want one for each of the interface's %d languages", len(files), len(i18n.Languages))
 	}
-	limits := map[string]int{"Name": 30, "Subtitle": 30, "Promotional text": 170, "Keywords": 100, "Description": 4000}
+	limits := map[string]int{
+		"Name": 30, "Subtitle": 30, "Promotional text": 170, "Keywords": 100, "Description": 4000,
+		"Description, added for Apple TV": 4000, "Description, on Apple TV": 4000, "In-app purchases": 4000,
+	}
 	refused := regexp.MustCompile(`(?i)[$¥€£]\s?\d|\bfree\b|免费|免費|無料|android|windows|macos|shadowrocket|surge|quantumult|stash|loon`)
+	iap := regexp.MustCompile(`(?m)^\| (com\.\S+) \| (.+?) \| (.+?) \|$`)
 	for _, f := range files {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := map[string]bool{}
+		got, whole := map[string]bool{}, 0
 		for _, part := range strings.Split(string(b), "\n## ")[1:] {
 			head, text, _ := strings.Cut(part, "\n")
 			text = strings.TrimSpace(text)
@@ -78,6 +82,24 @@ func TestStoreListing(t *testing.T) {
 				t.Errorf("%s: %s says %q", f, head, bad)
 			}
 			got[head] = true
+			switch head {
+			case "Description", "Description, added for Apple TV":
+				whole += n + 2 // with an empty line between them
+			case "In-app purchases":
+				sold := map[string]bool{}
+				for _, m := range iap.FindAllStringSubmatch(text, -1) {
+					sold[m[1]] = true
+					if name, about := utf8.RuneCountInString(m[2]), utf8.RuneCountInString(m[3]); name > 30 || about > 45 {
+						t.Errorf("%s: %s has a name %d long, of 30, and a description %d, of 45", f, m[1], name, about)
+					}
+				}
+				if len(sold) != 2 || !sold[managerProduct] || !sold[tvProduct] {
+					t.Errorf("%s sells %v", f, sold)
+				}
+			}
+		}
+		if whole > limits["Description"] {
+			t.Errorf("%s: the description is %d long with Apple TV's part, of %d", f, whole, limits["Description"])
 		}
 		if len(got) != len(limits) {
 			t.Errorf("%s has %v", f, got)

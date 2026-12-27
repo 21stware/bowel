@@ -1444,6 +1444,10 @@ func (a *App) mcpServer() *mcp.Server {
 	srv.Instructions += "\n\n" + gatewayInstructions
 	srv.Tools = append(srv.Tools, a.routeGroupTools()...) // app_mcp_groups.go
 	srv.Tools = append(srv.Tools, a.skinTools()...)       // app_mcp_skins.go
+	if tools := a.processTools(); len(tools) > 0 {        // app_mcp_process.go
+		srv.Tools = append(srv.Tools, tools...)
+		srv.Instructions += "\n\n" + processInstructions
+	}
 	return a.answered(srv)
 }
 

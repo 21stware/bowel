@@ -177,6 +177,19 @@ Each set of servers has one job:
 | Hosts | One `domain=IP` per entry, as `router.lan=192.168.1.1` | `hosts` | Empty |
 | Flush DNS cache | Forget resolved names and fake-ip mappings; they resolve again | — | — |
 
+## Requests
+
+See the requests and responses of the sites you pick, and change them by rules; [Request handling](requests.md) says how to use it.
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| Handle requests | Connections to the sites below go through Bowel's own handling first, then by the rules | Off |
+| Handle these sites | The domains to handle, each with its subdomains. Every other site skips this and is never decrypted | None |
+| Certificate | What decrypting HTTPS takes. You confirm installing it and can delete it at any time. It is on this device only | None |
+| Rewrite rules | Change addresses, headers and bodies, redirect the app, answer from here, or block; they run from top to bottom | None |
+
+This is not a feature of mihomo, so there is no key for it. A backup holds the sites and the rules but not the switch or the certificate: another device has it off until you turn it on there.
+
 ## Sniffing
 
 Read domains from the traffic, so connections with only an IP route by domain too.
@@ -336,6 +349,7 @@ Each backup uploads the timestamped copy (`bowel-<date>-<time>….bowel`) first 
 | Project | Opens GitHub or this user guide |
 | Software update | Check for updates; when there is a new version, download and install it, and Restart now when it is ready. What's new shows the changelog. A development build, or a copy a package manager installed, can't update itself |
 | Running config | Show in Finder (Explorer, the file manager) the config file Bowel writes and mihomo runs on |
+| Bowel for Apple TV | On an iPhone, an iPad and an Apple TV only: buy or restore the VPN on Apple TV, paid once, for every device with the same Apple Account |
 | Restore defaults | The core's options go back to Bowel's defaults; see below |
 
 Restore defaults resets: everything on the Core, DNS, Sniffing, TUN (but Take over system DNS), Developer networks and GeoData pages, the system proxy's bypass list, Block STUN under TUN on the home page, and every route group's test sites. What stays: the takeover, the gateway and the mode; the mixed, HTTP and SOCKS ports; LAN connections (allowed addresses, authentication); the controller; MCP; and the General page. Route groups, rules and Providers aren't touched.

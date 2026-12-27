@@ -23,6 +23,7 @@ var machineKeys = []string{
 	"mcpPolicy", "tailnet", "toggleShortcut", "skinStill", "largeText", "nearby",
 	"webdavKeepBackups", "lightweight",
 	"vpnExcluded", "hideFromRecents", "noBootStart", "noNotifySpeed", "vpnOnDemand",
+	"processingOn",
 }
 
 // portableKeys are the settings that travel. A new setting belongs in one
@@ -42,6 +43,7 @@ var portableKeys = []string{
 	"tunStack", "strictRoute", "tunMtu", "autoDetectInterface", "dnsHijack", "endpointIndependentNat", "blockStun", "tunKeepSystemDns",
 	"sniff", "sniffHttp", "sniffTls", "sniffQuic", "sniffOverride", "sniffForceDnsMapping",
 	"sniffParsePureIp", "sniffSkip",
+	"processing",
 	"geoAutoUpdate", "geoUpdateInterval", "geoipUrl", "geositeUrl", "mmdbUrl",
 }
 

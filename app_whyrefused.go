@@ -43,6 +43,8 @@ func whyWord(why string) string {
 		return i18n.T("禁用 STUN", "Block STUN")
 	case core.WhyDevice:
 		return i18n.T("设备已拦截", "Device blocked")
+	case core.WhyRead:
+		return i18n.T("请求处理", "Request processing")
 	}
 	return ""
 }
@@ -62,6 +64,8 @@ func whySay(why string) string {
 		return i18n.T("设置里打开了「禁用 STUN」", "Block STUN is on in Settings")
 	case core.WhyDevice:
 		return i18n.T("这台设备设成了拦截", "This device is set to be blocked")
+	case core.WhyRead:
+		return i18n.T("这个网站在请求处理里，QUIC 读不了，应用会改用 TCP", "This site is in Request processing, which can't read QUIC; apps switch to TCP")
 	}
 	return i18n.T("命中了一条拦截规则", "A blocking rule matched")
 }

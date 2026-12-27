@@ -8,6 +8,8 @@
 | --- | --- |
 | 网关模式 | Android。Windows 上只有手动：Bowel 在那里还不能给局域网分配地址，每台设备要自己把网关和 DNS 指向这台电脑；设备发往不是从网关查来的地址的连接会直接交给路由器，不经过 Bowel。见[网关模式](../gateway.md#windows)（英文） |
 | 开发工具（终端、Git、Docker） | Windows、Android。Windows 上「下载源」（npm、pip、Go、Cargo）可以用，其余不显示。Linux 上 Docker 只支持 Colima，系统自己的 dockerd 还不支持 |
+| [请求处理](requests.zh-CN.md) | Android、Apple TV。iPhone 和 iPad 上要单独购买 |
+| Apple TV 上的 VPN | 要单独购买「Bowel for Apple TV」，一次付费。添加节点、看各个页面不用买 |
 | 测下载 | 命令行没有自己点的「测下载」；见[测下载](routes.zh-CN.md#测下载) |
 | MCP 服务器、命令行和 `bowel daemon` | Android |
 | 用摄像头扫描二维码 | Windows、Linux。扫描屏幕上的二维码和读取图片文件可以代替 |

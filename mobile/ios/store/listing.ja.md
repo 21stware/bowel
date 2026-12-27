@@ -54,3 +54,56 @@ Bowel は、システムの VPN 機能を使って端末内で通信を振り分
 
 プライバシーポリシー：https://bowel.dev/en/docs/privacy/
 ヘルプ：https://bowel.dev/en/docs/support/
+
+## Description, added for Apple TV
+
+Apple TV 版の販売が始まったら、上の説明の最後の部分の前に入れます。それまでは入れません。
+
+APPLE TV
+• Apple TV でも Bowel を使えます。操作はすべて Siri Remote で
+• Apple TV の VPN には「Bowel for Apple TV」の別途購入が必要です。買い切りで、お持ちのどのデバイスからでも購入できます
+
+## Description, on Apple TV
+
+Bowel は、Apple TV の通信をルールに従って振り分けます。ルールは読みやすく、自分で変えられます。通信の種類ごとに、決めたノードを通すか、直接接続します。
+
+Bowel はクライアントです。サーバーは付属せず、VPN サービスの販売もしていません。ご自身のサブスクリプションまたはノードが必要です。
+
+APPLE TV の VPN は別途購入が必要です
+• VPN をオンにするには、買い切りの App 内課金「Bowel for Apple TV」が必要です。iPhone・iPad 版の Bowel には含まれません
+• Apple TV で購入するか、同じ Apple Account で iPhone・iPad の Bowel から購入できます
+• ノードの追加や各画面の表示に購入は不要です
+
+ルートグループ
+• AI アシスタント、ストリーミング、開発などをグループに分け、それぞれに別のノードを割り当て
+• ノードは自分で選ぶことも、最速のものを自動で使うことも可能
+• 出口のロック：Bowel がオンの間、使えるノードがなければ、そのグループの通信は直接接続せずに遮断
+• LAN は常に直接接続
+
+通信の行き先が見える
+• 通信がどこから出ていくかを地図に表示。場所はノード名からの推測ではなく実測
+• 接続ごとに、サイト、一致したルール、使用中のノード、速度を表示
+
+テレビのためのデザイン
+• すべての操作を Siri Remote で
+• テレビの QR コードをスマートフォンで読み取り、サブスクリプションやノードを送信
+• ライトとダーク、画面全体を着せ替えるスキン
+• 日本語、英語、簡体字中国語、繁体字中国語
+
+プライバシー
+• アカウント、アクセス解析、広告はありません
+• サブスクリプション、ルール、ログは端末内にだけ保存
+
+Bowel は、システムの VPN 機能を使って端末内で通信を振り分けます。VPN 機能拡張は mihomo コアをもとにしたオープンソース（GPL-3.0）で、ソースコードは github.com/21stware/bowel にあります。
+
+プライバシーポリシー：https://bowel.dev/en/docs/privacy/
+ヘルプ：https://bowel.dev/en/docs/support/
+
+## In-app purchases
+
+それぞれに名前（30 文字まで）と説明（45 文字まで）があります。
+
+| 商品 | 名前 | 説明 |
+|---|---|---|
+| com.willingforce.bowel.manager | Bowel: Central Network Manager | 選んだサイトのリクエストを確認し、書き換え |
+| com.willingforce.bowel.tv | Bowel for Apple TV | Apple TV で VPN をオンにできます |

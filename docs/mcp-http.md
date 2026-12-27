@@ -108,6 +108,8 @@ Besides the reading tools (`get_status`, `list_routes`, `list_connections`, `get
 | `list_devices` | `bowel gateway devices` | the devices that go out through the gateway |
 | `set_device_route` | `bowel gateway device <device> <route>` | one device's traffic one way, whatever the rules say |
 | `provider_add`, `provider_remove`, `update_providers` | `bowel providers add` / `remove` / `update` | the providers |
+| `get_processing`, `set_processing` | `bowel requests on` / `off`, `bowel settings set processing` | [request handling](guide/requests.md): its sites, its rules, and what keeps it from working |
+| `list_requests`, `get_request` | `bowel requests`, `bowel requests show <id>` | the requests it saw; reading one whole takes the user's leave, as a change does |
 
 The [gateway's runbook](gateway.md#for-agents) is built into the tools:
 

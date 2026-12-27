@@ -72,6 +72,8 @@ type settingsUI struct {
 	outside *ui.Signal[int]
 	// tn is the Tailscale page's own state (ui_tailnet.go).
 	tn tailnetUI
+	// rule is the form of a rule of 请求处理 (ui_process.go).
+	rule ruleForm
 	// opened counts the times a test's UI, which has no app and so no
 	// windows, was asked to open the window.
 	opened int
@@ -91,6 +93,7 @@ func newSettingsUI() settingsUI {
 		rec:     hotkeyRec{on: ui.NewSignal(false), hint: ui.NewSignal("")},
 		busy:    ui.NewSignalFunc(map[string]bool(nil), maps.Equal),
 		outside: ui.NewSignal(0),
+		rule:    newRuleForm(),
 		tn:      tailnetUI{busy: ui.NewSignal(false), copy: ui.NewSignal(""), logOpen: ui.NewSignal(false), confirm: ui.NewSignal(false)},
 	}
 }
@@ -524,6 +527,7 @@ func init() {
 		{"sniffer", "嗅探", "Sniffing", icon(`<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/><path d="M8 11h6"/>`), (*UI).snifferSection},
 		{"tun", "TUN", "TUN", icon(`<path d="M12 3 3 8l9 5 9-5-9-5z"/><path d="m3 13 9 5 9-5"/>`), (*UI).tunSection},
 		{"devnet", "开发者网络", "Developer networks", icon(`<rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><path d="M13 15h4"/>`), (*UI).devnetSection},
+		{"process", "请求处理", "Requests", processIcon, (*UI).processSection},
 		{"geo", "GeoData", "GeoData", icon(`<circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>`), (*UI).geoSection},
 		{"controller", "外部控制", "Controller", icon(`<rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>`), (*UI).controllerSection},
 		{"mcp", "MCP", "MCP", icon(`<path d="M12 8V4H8"/><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M2 14h2M20 14h2M9 13v2M15 13v2"/>`), (*UI).mcpSection},
@@ -548,10 +552,11 @@ func init() {
 // platformSections are secs without those the system has no use for: on a
 // phone's, MCP, as no MCP server runs there (app_mcp.go), nor any agent to
 // use one; on iOS, 入站 too, the core's ports and who may use them, of
-// which the tunnel has none (corePorts).
+// which the tunnel has none (corePorts); 请求处理 where there is none
+// (processHere).
 func platformSections(secs []settingsSection, mobile, ios bool) []settingsSection {
 	return slices.DeleteFunc(slices.Clone(secs), func(sec settingsSection) bool {
-		return mobile && sec.id == "mcp" || ios && sec.id == "inbound"
+		return mobile && sec.id == "mcp" || ios && sec.id == "inbound" || (mobile && !ios || appleTV) && sec.id == "process"
 	})
 }
 
@@ -566,7 +571,7 @@ var settingsGroups = []struct {
 }{
 	{"常用", "Common", []string{"phone", "general", "look", "tun", "inbound", "dns"}},
 	{"设备与数据", "Devices & data", []string{"nearby", "devnet", "tailnet", "backup"}}, // tailnet: Android's alone (ui_tailnet.go)
-	{"高级", "Advanced", []string{"core", "sniffer", "geo", "controller", "mcp"}},
+	{"高级", "Advanced", []string{"process", "core", "sniffer", "geo", "controller", "mcp"}},
 	{"", "", []string{"about"}},
 }
 
@@ -1914,6 +1919,7 @@ func (u *UI) aboutSection(p *pal, _ settings.Settings) {
 			})
 		}
 	})
+	u.appleTVGroup(p)
 	optGroup(p, i18n.T("重置", "Reset"), func() {
 		u.optDanger(p, "reset", i18n.T("恢复默认", "Restore defaults"), i18n.T("内核的选项回到 Bowel 的默认；端口、局域网、接管和语言不变", "The core's options go back to Bowel's defaults; the port, LAN, takeover and language stay"),
 			i18n.T("恢复默认", "Restore defaults"), func() { u.setOpt((*settings.Settings).ResetCore) })
