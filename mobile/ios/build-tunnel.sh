@@ -84,6 +84,8 @@ xcrun --sdk "$sdk" swiftc -target "$triple" -sdk "$(xcrun --sdk "$sdk" --show-sd
   mobile/ios/PacketTunnel/PacketTunnelProvider.swift -o "$appex/PacketTunnel"
 platform=iPhoneOS
 [ "$kind" = simulator ] && platform=iPhoneSimulator
+# (Without UIRequiredDeviceCapabilities App Store Connect refuses the upload,
+# error 90502; MyGo writes the app's.)
 cat >"$appex/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -102,6 +104,7 @@ cat >"$appex/Info.plist" <<EOF
 	<key>DTPlatformName</key><string>$sdk</string>
 	<key>MinimumOSVersion</key><string>$min</string>
 	<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+	<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key><string>com.apple.networkextension.packet-tunnel</string>
