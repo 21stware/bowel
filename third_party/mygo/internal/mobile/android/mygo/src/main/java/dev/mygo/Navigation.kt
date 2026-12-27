@@ -340,9 +340,10 @@ object Navigation {
      * setStack shows the pages of w's router as a stack: the toolbar shows the
      * title of the page shown, with a back arrow past the first, which takes
      * the router back. No titles take it away. hideTabs tells, per page, that
-     * the bar of tabs hides while it shows.
+     * the bar of tabs hides while it shows, and noBar that it shows without
+     * the toolbar.
      */
-    fun setStack(w: HostWindow, titles: List<String>, hideTabs: BooleanArray) {
+    fun setStack(w: HostWindow, titles: List<String>, hideTabs: BooleanArray, noBar: BooleanArray) {
         val s = stacks[w.id] ?: return
         val i = s.pages.indexOfFirst { it.window === w }
         if (i < 0) return
@@ -358,6 +359,7 @@ object Navigation {
                 p.toolbar = null
             } else {
                 t.title = r.title
+                show(t, true)
                 arrow(t, w, i)
             }
             return
@@ -376,8 +378,17 @@ object Navigation {
         routed[w.id]?.depth = titles.size
         routed[w.id]?.hideTabs = hideTabs
         t!!.title = titles.last()
+        show(t, noBar.lastOrNull() != true)
         arrow(t, w, i)
         s.tabs?.let { updateTabsVisibility(it) }
+    }
+
+    /** show has the toolbar t take its room over the page, or none. */
+    private fun show(t: MaterialToolbar, on: Boolean) {
+        val v = if (on) View.VISIBLE else View.GONE
+        if (t.visibility == v) return
+        t.visibility = v
+        insetsChanged()
     }
 
     /**

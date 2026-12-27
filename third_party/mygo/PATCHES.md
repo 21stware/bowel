@@ -71,6 +71,11 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | internal/gpu/vulkan/{vk,shared,vulkan}.go (+layout_test.go, pick_test.go) | Bowel 新增 | Linux Vulkan 选卡时查询 `VkPhysicalDeviceDriverProperties`，跳过声明 `conformanceVersion = 0.0.0.0` 的 Intel 开源 Mesa 驱动（`driverID == 6`，即 Haswell/Ivy Bridge 的 `hasvk`，避免 `i915` `rcs0` 挂起与局部重画花屏）；同时为 `vulkan.Renderer` 实现 `TimedOut()`，在 `VK_ERROR_DEVICE_LOST` 时走退避回退内存绘制，避免异步 DMA-BUF 提交流程绕过退避每 6 秒死循环挂起 | Bowel #753，beta.11 和上游 main 都未包含，待提上游 |
 | ui/{layer,engine}.go, internal/uimigrate/uiapi.go (+ui/covered_test.go) | Bowel 新增 | `Context.Covered`：窗口的视图上面开着什么：没有（提示条和气泡提示不算）、菜单或弹出框、对话框或面板。iPhone 和 iPad 的系统标签栏盖在画面之上，弹窗开着时要让开或不接触摸，原来没有办法知道 | 待提上游 |
 | internal/mobile/ios/Sources/MyGoHost/App.swift | Bowel 新增 | iPadOS 26 的窄窗口里，安全区的顶边算到窗口左上角三个按钮的下方，内容不再被它们压住；宽窗口和全屏不变 | 待提上游 |
+| ui/{inputmore,boundary,layer}.go (+covered_test.go) | Bowel 新增 | 图层打开后才用 `Modal` 变成模态（`mobile.Sheet` 就是这样），或随所在的页面隐藏、再显示时，`Context.Covered` 也跟着变。原来只在图层打开和关闭时更新，面板一直被当成弹出框 | 待提上游 |
+| ui/touch.go (+touch_test.go) | Bowel 新增 | iOS 上内容不满一屏的竖向滚动容器也能拉动并弹回，和系统的 `alwaysBounceVertical` 一样：手指下没有能滚的容器时，由最外层那个来接。原来完全不动 | 待提上游 |
+| ui/{router,router_stack}.go, internal/platform/surface.go, internal/mobile/{surface.go,wire}, internal/mobile/android 的 {HostImpl,Navigation}.kt, internal/mobile/ios/Sources/MyGoHost/{Host,Navigation}.swift, docs/ui/navigation.md（及 docs-zh）(+router_stack_test.go) | Bowel 新增 | `Route.NoBar`：系统导航栈里不显示导航栏的页面，给自己画标题的首页用 | 待提上游 |
+| ui/{touch,router_stack}.go, internal/platform/surface.go, internal/mobile/{surface.go,wire}, internal/mobile/ios/Sources/MyGoHost/Navigation.swift (+router_stack_test.go) | Bowel 新增 | iOS 的右滑返回先问画面能不能让（`GoesBack`）：弹窗开着、手指在拖滑块或横向滚动的内容时不返回；iOS 26 起从页面中间右滑也能返回。原来只有屏幕边缘的手势，弹窗开着时也会把下面的页面带走 | 待提上游 |
+| internal/mobile/ios/Sources/MyGoHost/Navigation.swift | Bowel 新增 | 推入和返回改用 `pushViewController`、`popToViewController`，一次只做一个，下一个等它做完；右滑返回中途放弃时不再改导航栏的显隐，否则下一次返回后导航栏还留着；iOS 26 起滚到导航栏下的内容用柔和的边缘效果 | 待提上游 |
 
 ## 还没搬过来的补丁
 

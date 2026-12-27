@@ -157,6 +157,7 @@ type routeEntry struct {
 	key      uint64
 	hideTabs bool
 	title    string
+	noBar    bool // as its page last asked (Route.NoBar)
 }
 
 const (
@@ -542,6 +543,15 @@ func (r *Route) HideTabs[V BoolValue](v V) {
 	bindBool(v, func(on bool) { r.page.hideTabs = on })
 }
 
+// NoBar has the page show without the system's navigation bar, when v is
+// true, in a router with SystemStack: a first page with a head of its own,
+// from which pages are pushed under the bar. The bar comes with the page
+// pushed, and goes with it, as UIKit moves them. It takes a bool, or a
+// function, signal or memo giving one, and changes nothing elsewhere.
+func (r *Route) NoBar[V BoolValue](v V) {
+	bindBool(v, func(on bool) { r.page.noBar.Set(on) })
+}
+
 // Page returns the element holding the page, a column filling the router,
 // for its style.
 func (r *Route) Page() Element { return r.page.el }
@@ -619,6 +629,8 @@ type routePage struct {
 	focusGen uint32
 	// hideTabs says the page hides the bar of tabs (Route.HideTabs).
 	hideTabs bool
+	// noBar says the page shows without the system's bar (Route.NoBar).
+	noBar *reactive.Signal[bool]
 }
 
 // pageStyle returns the style of the element holding a page.
@@ -789,7 +801,7 @@ func (v *routeView) update() {
 func (v *routeView) make(id uint64, cur *routeEntry) *routePage {
 	r, c, e := v.r, v.c, v.c.e
 	pg := &routePage{id: id, view: v, owner: reactive.NewRoot(),
-		loc: reactive.NewSignal(cur.loc).OwnedWrite(), title: reactive.NewSignal("").OwnedWrite()}
+		loc: reactive.NewSignal(cur.loc).OwnedWrite(), title: reactive.NewSignal("").OwnedWrite(), noBar: reactive.NewSignal(false).OwnedWrite()}
 	route := &Route{router: r, page: pg, view: v, level: v.level, rest: -1}
 	if p := v.parent; p != nil {
 		route.offset = p.offset + p.rest

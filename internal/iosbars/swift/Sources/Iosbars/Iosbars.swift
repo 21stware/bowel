@@ -10,13 +10,15 @@ final class SystemBars: NSObject, Bars {
     private let host = BarsView()
     private var tell: Tell?
     /// What Go asked for, applied together by apply.
-    private var look = Look(dark: false, tint: 0x007A_FFFF, ink: 0x0000_00FF, hint: 0x0000_0080, warn: 0xFF95_00FF)
+    private var look = Look(dark: false, tint: 0x007A_FFFF, rest: 0x0000_00FF, ink: 0x0000_00FF, hint: 0x0000_0080, warn: 0xFF95_00FF)
     private var tabs: [Tab] = []
     private var tab = 0
     private var dock: Dock?
     private var text: String?
     private var shown = false
     private var live = true
+    private var over = false
+    private var dressed: Look?
     private var isTop = false
     private var side = 0.0
     private var waiting = false
@@ -52,6 +54,7 @@ final class SystemBars: NSObject, Bars {
     func endEditing() { host.endEditing(true) }
     func setShown(on: Bool) { shown = on; change() }
     func setLive(on: Bool) { live = on; change() }
+    func setOver(on: Bool) { over = on; change() }
     func setTop(on: Bool, side: Double) { isTop = on; self.side = side; change() }
     func top() -> Bool {
         if #available(iOS 26, *) { return UIDevice.current.userInterfaceIdiom == .pad }
@@ -68,7 +71,7 @@ final class SystemBars: NSObject, Bars {
     }
 
     private func apply() {
-        guard attach() else {
+        guard let nav = attach() else {
             // The app's window is still to come.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [self] in apply() }
             return
@@ -82,17 +85,54 @@ final class SystemBars: NSObject, Bars {
         if let text { host.dock.text = text }
         text = nil
         host.setShown(shown)
+        dress(nav.navigationBar)
     }
 
-    /// attach puts the bars in the app's window, over MyGo's.
-    private func attach() -> Bool {
-        if host.window != nil { return true }
+    /// attach puts the bars on the first page of the app's stack, over the
+    /// surface MyGo draws in, so that they move with it as UIKit pushes a
+    /// page over it, or a finger takes one off it.
+    private func attach() -> UINavigationController? {
         let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows }.joined()
-        guard let root = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController?.view else { return false }
-        host.frame = root.bounds
-        host.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        root.addSubview(host)
-        return true
+        guard let root = (windows.first { $0.isKeyWindow } ?? windows.first)?.rootViewController,
+              let nav = root.children.lazy.compactMap({ $0 as? UINavigationController }).last,
+              let page = nav.viewControllers.first?.view else { return nil }
+        if host.superview !== page {
+            host.frame = page.bounds
+            host.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            page.addSubview(host)
+        }
+        return nav
+    }
+
+    /// dress gives the navigation bar of the pages pushed the skin's look.
+    /// It has no ground of its own: what scrolls under it the system fades.
+    private func dress(_ bar: UINavigationBar) {
+        if dressed != look {
+            dressed = look
+            bar.overrideUserInterfaceStyle = look.dark ? .dark : .light
+            let a = UINavigationBarAppearance()
+            a.configureWithTransparentBackground()
+            a.titleTextAttributes = [.foregroundColor: UIColor(rgba: look.ink)]
+            bar.scrollEdgeAppearance = a
+            if #available(iOS 26, *) {
+                bar.standardAppearance = a
+                bar.compactAppearance = a
+                bar.tintColor = UIColor(rgba: look.ink) // on glass, as the system's own
+            } else {
+                // Before it, a material over what is scrolled.
+                let m = UINavigationBarAppearance()
+                m.configureWithDefaultBackground()
+                m.titleTextAttributes = a.titleTextAttributes
+                bar.standardAppearance = m
+                bar.compactAppearance = m
+                bar.tintColor = UIColor(rgba: look.tint)
+            }
+        }
+        bar.isUserInteractionEnabled = live
+        let alpha: CGFloat = over ? 0.3 : 1
+        if bar.alpha != alpha {
+            UIView.animate(withDuration: 0.25, delay: 0, options: [.beginFromCurrentState]) { bar.alpha = alpha }
+        }
     }
 }
 
@@ -198,7 +238,7 @@ final class BarsView: UIView {
 
     func setTabs(_ tabs: [Tab], shown i: Int, look: Look) {
         bar.tintColor = UIColor(rgba: look.tint)
-        bar.unselectedItemTintColor = UIColor(rgba: look.ink)
+        bar.unselectedItemTintColor = UIColor(rgba: look.rest)
         if tabs.map(\.title) != made.map(\.title) || tabs.map(\.symbol) != made.map(\.symbol) || top != madeTop {
             bar.items = tabs.enumerated().map { UITabBarItem(title: $1.title, image: top ? nil : UIImage(systemName: $1.symbol), tag: $0) }
             size = 0

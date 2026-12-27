@@ -385,12 +385,14 @@ public struct SetStackCall {
     public var titles: [String] = []
     public var keys: [String] = []
     public var hideTabs: [Bool] = []
+    public var noBar: [Bool] = []
     public init() {}
     init(_ r: inout WireReader) {
         id = r.int()
         titles = r.strings()
         keys = r.strings()
         hideTabs = r.bools()
+        noBar = r.bools()
     }
 }
 
@@ -1383,7 +1385,7 @@ public protocol HostCalls: AnyObject {
     /// shows Child over Parent in Parent's stack, under a bar with its Title and a back button
     func pushWindow(_ c: PushWindowCall)
     func popWindow(_ c: PopWindowCall)
-    /// a router's pages as the window's stack of screens, its first page and those deeper (Titles, told apart by Keys): the screens of the keys the stack shows stay, the others are pushed, popped or replaced; none take the stack away. HideTabs tells, per screen, that the bar of tabs hides while it shows. Answered once the screen going out of sight holds what the surface shows, as the surface is about to show the page coming
+    /// a router's pages as the window's stack of screens, its first page and those deeper (Titles, told apart by Keys): the screens of the keys the stack shows stay, the others are pushed, popped or replaced; none take the stack away. HideTabs tells, per screen, that the bar of tabs hides while it shows, NoBar that it shows without the navigation bar. Answered once the screen going out of sight holds what the surface shows, as the surface is about to show the page coming
     func setStack(_ c: SetStackCall) -> SetStackReply
     /// the surface shows the page of the stack's last screen, after SetStack or StackPopped
     func stackShown(_ c: StackShownCall)
@@ -2326,6 +2328,14 @@ public enum Event {
         w.float(dy)
         return w.buf
     }
+    /// whether the system may take the stack of window ID back with the finger that is down, from the screen's edge (Edge) or from anywhere
+    public static func goesBack(id: Int, edge: Bool) -> [UInt8] {
+        var w = WireWriter()
+        w.uvarint(66)
+        w.int(id)
+        w.bool(edge)
+        return w.buf
+    }
 }
 
 public struct BackgroundReply {
@@ -2511,5 +2521,13 @@ public struct ScrollsAtReply {
     public init() {}
     init(_ r: inout WireReader) {
         taken = r.bool()
+    }
+}
+
+public struct GoesBackReply {
+    public var ok: Bool = false
+    public init() {}
+    init(_ r: inout WireReader) {
+        ok = r.bool()
     }
 }

@@ -117,6 +117,7 @@ func (e *engine) syncLayers() {
 			e.syncModal(l)
 		}
 	}
+	e.coveredChanged()
 }
 
 // modalHidden reports whether the element Modal made l modal by is

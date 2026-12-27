@@ -20,6 +20,7 @@ type fakeBars struct {
 	texts int    // how often it was set
 	shown bool
 	dead  bool // it takes no touches
+	over  bool // a sheet is over a page pushed
 	pad   bool // an iPad's, which can stand at the top
 	atTop bool
 	ended int
@@ -48,6 +49,7 @@ func (b *fakeBars) SetText(s string) { b.text = s; b.texts++ }
 func (b *fakeBars) EndEditing()      { b.ended++ }
 func (b *fakeBars) SetShown(on bool) { b.shown = on }
 func (b *fakeBars) SetLive(on bool)  { b.dead = !on }
+func (b *fakeBars) SetOver(on bool)  { b.over = on }
 func (b *fakeBars) Top() bool        { return b.pad }
 
 func (b *fakeBars) SetTop(on bool, _ float64) { b.atTop = on }
@@ -111,6 +113,37 @@ func TestPhoneSystemTabs(t *testing.T) {
 	}
 }
 
+// The tab shown reads on the glass and is told from the others by its color,
+// in every skin and theme color; where the accent reads as it is, it is the
+// accent itself.
+func TestTabInks(t *testing.T) {
+	for _, k := range allSkins() {
+		for _, dark := range []bool{false, true} {
+			p := *k.pal(dark)
+			accents := []string{k.accent, "#ECFF8A", "#101010"}
+			for _, a := range accentPresets {
+				accents = append(accents, a.hex)
+			}
+			for _, a := range accents {
+				p.setAccent(a)
+				on, rest := tabInks(&p)
+				if c := min(contrast(on, p.paper), contrast(on, p.card)); c < 3 {
+					t.Errorf("%s, dark %v, %s: the tab shown, %v, reads at %.2f", k.id, dark, a, on, c)
+				}
+				if c := contrast(rest, p.paper); c < 3 {
+					t.Errorf("%s, dark %v, %s: the others, %v, read at %.2f", k.id, dark, a, rest, c)
+				}
+				if c := contrast(on, rest); c < 1.5 {
+					t.Errorf("%s, dark %v, %s: the tab shown, %v, is like the others, %v: %.2f", k.id, dark, a, on, rest, c)
+				}
+				if min(contrast(p.accent, p.paper), contrast(p.accent, p.card)) >= 3 && on != p.accent {
+					t.Errorf("%s, dark %v, %s: the tab shown is %v", k.id, dark, a, on)
+				}
+			}
+		}
+	}
+}
+
 // Above all that is drawn, the bars are away while a sheet or a page is over
 // the tabs, and while the first run or the opening is.
 func TestPhoneSystemBarsGiveWay(t *testing.T) {
@@ -132,6 +165,47 @@ func TestPhoneSystemBarsGiveWay(t *testing.T) {
 		u.editSnap(func(s *Snapshot) { s.Providers, s.Nodes = nil, nil }) // else it leaves by itself
 		u.setup.on.Set(true)
 	})
+}
+
+// In the system's stack a page has its bar for a head, and draws none; the
+// tabs stay under it, for it to go off them, and what is opened over it takes
+// the touches from the bar, and the light if it covers the page.
+func TestPhoneStackedPage(t *testing.T) {
+	was := inSystemStack
+	inSystemStack = func(*ui.Router) bool { return true }
+	defer func() { inSystemStack = was }()
+	u, tt, f := iphone(t, "providers")
+	drawn := func() bool { _, ok := tt.AccessByRole(ui.RoleButton, "返回"); return ok }
+	if !f.shown || f.dead || f.over {
+		t.Fatalf("the tabs: shown %v, dead %v, over %v", f.shown, f.dead, f.over)
+	}
+	step := func(what string, shown, dead, over bool, do func()) {
+		t.Helper()
+		do()
+		phoneSettle(tt)
+		if f.shown != shown || f.dead != dead || f.over != over {
+			t.Errorf("%s: shown %v, dead %v, over %v; want %v, %v, %v", what, f.shown, f.dead, f.over, shown, dead, over)
+		}
+	}
+	ended := f.ended
+	step("a page", true, false, false, func() { u.provPhoneOpen(u.snap.Peek().Providers[0].ID) })
+	if f.ended == ended {
+		t.Error("the field under the page keeps the keyboard")
+	}
+	if drawn() {
+		t.Errorf("the page draws a way back under the system's bar: %q", tt.Texts())
+	}
+	step("its sheet", true, true, true, func() {
+		if err := tt.Click("更多"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if !tt.HasText("重命名") {
+		t.Fatalf("更多 opened no sheet: %q", tt.Texts())
+	}
+	step("the sheet gone", true, false, false, func() { tt.Key(0, ui.KeyEscape) })
+	step("back", true, false, false, u.phoneBack)
+	step("a sheet over the tabs", false, true, true, func() { f.onButton("more") })
 }
 
 // The search in 活动: the words go to the filter, 取消 keeps them, 筛选

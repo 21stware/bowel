@@ -167,6 +167,7 @@ const (
 	EventSheetDismissed      = 63
 	EventSheetDetent         = 64
 	EventScrollsAt           = 65
+	EventGoesBack            = 66
 )
 
 // AppInfo is the app's bundle and the system's settings, asked once at start.
@@ -605,12 +606,13 @@ func (m *PopWindow) Encode(w *Writer) {
 // Wait reports whether the caller waits for the host to run it.
 func (*PopWindow) Wait() bool { return false }
 
-// SetStack is a router's pages as the window's stack of screens, its first page and those deeper (Titles, told apart by Keys): the screens of the keys the stack shows stay, the others are pushed, popped or replaced; none take the stack away. HideTabs tells, per screen, that the bar of tabs hides while it shows. Answered once the screen going out of sight holds what the surface shows, as the surface is about to show the page coming.
+// SetStack is a router's pages as the window's stack of screens, its first page and those deeper (Titles, told apart by Keys): the screens of the keys the stack shows stay, the others are pushed, popped or replaced; none take the stack away. HideTabs tells, per screen, that the bar of tabs hides while it shows, NoBar that it shows without the navigation bar. Answered once the screen going out of sight holds what the surface shows, as the surface is about to show the page coming.
 type SetStack struct {
 	ID       int
 	Titles   []string
 	Keys     []string
 	HideTabs []bool
+	NoBar    []bool
 }
 
 func (m *SetStack) Encode(w *Writer) {
@@ -619,6 +621,7 @@ func (m *SetStack) Encode(w *Writer) {
 	w.Strings(m.Titles)
 	w.Strings(m.Keys)
 	w.Bools(m.HideTabs)
+	w.Bools(m.NoBar)
 }
 
 // Wait reports whether the caller waits for the host to run it.
@@ -2892,10 +2895,29 @@ func (m *ScrollsAtReply) Encode(w *Writer) {
 	w.Bool(m.Taken)
 }
 
+// GoesBackEvent is whether the system may take the stack of window ID back with the finger that is down, from the screen's edge (Edge) or from anywhere.
+type GoesBackEvent struct {
+	ID   int
+	Edge bool
+}
+
+func (m *GoesBackEvent) Decode(r *Reader) {
+	m.ID = r.Int()
+	m.Edge = r.Bool()
+}
+
+type GoesBackReply struct {
+	OK bool
+}
+
+func (m *GoesBackReply) Encode(w *Writer) {
+	w.Bool(m.OK)
+}
+
 // EventWaits reports whether the host waits for the reply of event op.
 func EventWaits(op uint64) bool {
 	switch op {
-	case EventBackground, EventTerminating, EventBackPressed, EventWillNavigate, EventNewWindow, EventPermissionRequested, EventSurfaceDestroyed, EventKey, EventTextReplace, EventTextMark, EventTextUnmark, EventTextDelete, EventTextSelect, EventTextCommand, EventTextState, EventTextRange, EventTextBounds, EventTextIndexAt, EventAccessibilityTree, EventAccessibilityAction, EventScrollsAt:
+	case EventBackground, EventTerminating, EventBackPressed, EventWillNavigate, EventNewWindow, EventPermissionRequested, EventSurfaceDestroyed, EventKey, EventTextReplace, EventTextMark, EventTextUnmark, EventTextDelete, EventTextSelect, EventTextCommand, EventTextState, EventTextRange, EventTextBounds, EventTextIndexAt, EventAccessibilityTree, EventAccessibilityAction, EventScrollsAt, EventGoesBack:
 		return true
 	}
 	return false

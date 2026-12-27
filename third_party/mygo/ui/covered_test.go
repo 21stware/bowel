@@ -7,9 +7,9 @@ import (
 )
 
 // Covered follows what is open over the view: a popover, a dialog with
-// another in it, but not a toast.
+// another in it, an overlay made modal, as a sheet is, but not a toast.
 func TestCovered(t *testing.T) {
-	pop, dialog, inner := NewSignal(false), NewSignal(false), NewSignal(false)
+	pop, dialog, inner, sheet, away := NewSignal(false), NewSignal(false), NewSignal(false), NewSignal(false), NewSignal(false)
 	var covered Reader[Covering]
 	var c *Context
 	tt := NewTester(func() {
@@ -19,6 +19,11 @@ func TestCovered(t *testing.T) {
 		DialogBase(dialog, func(_, panel Element) {
 			panel.Style(style.Width(100), style.Height(100)).Children(func() {
 				DialogBase(inner, func(_, panel Element) { panel.Children(func() { Text("inner") }) })
+			})
+		})
+		Box().Hidden(away.Get).Children(func() {
+			Show(sheet.Get, func() {
+				Overlay(func() { Box().Modal().Children(func() { Text("in the sheet") }) })
 			})
 		})
 	}, 400, 600)
@@ -40,4 +45,8 @@ func TestCovered(t *testing.T) {
 	step("one in it", CoveredWhole, func() { inner.Set(true) })
 	step("the inner closed", CoveredWhole, func() { inner.Set(false) })
 	step("both closed", Uncovered, func() { dialog.Set(false) })
+	step("a sheet", CoveredWhole, func() { sheet.Set(true) })
+	step("hidden with its page", Uncovered, func() { away.Set(true) })
+	step("shown again", CoveredWhole, func() { away.Set(false) })
+	step("the sheet closed", Uncovered, func() { sheet.Set(false) })
 }

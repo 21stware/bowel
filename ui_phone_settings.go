@@ -438,7 +438,11 @@ func (u *UI) phoneOpenSection(id string) {
 func (u *UI) phoneSettingsPage(p *pal, r *ui.Route, id string) {
 	sec := sectionByID(id)
 	r.Title(sec.name())
-	u.phoneSecBody(p, "phone-sec:"+id, sec, style.Padding(0, phoneX, space5, phoneX))
+	top := float32(0)
+	if u.phone.stacked {
+		top = space2 // clear of the system's back button
+	}
+	u.phoneSecBody(p, "phone-sec:"+id, sec, style.Padding(top, phoneX, space5, phoneX))
 }
 
 // phoneSecBody 是一节的正文，在一个滚动里，正在应用时上面说一声。

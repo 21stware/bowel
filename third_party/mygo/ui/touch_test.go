@@ -264,6 +264,69 @@ func TestTouchOverscrolls(t *testing.T) {
 	tt.FingerUp(Point{100, 110})
 }
 
+// Content that fits is pulled past its ends too, on iOS alone: the page's,
+// not that of a box in it, and not in place of what does scroll.
+func TestTouchPullsWhatFits(t *testing.T) {
+	withOverscroll(t, overscrollBounce)
+	var page, box, inner Element
+	in := false
+	tt := NewTester(func() {
+		page = ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
+			box = ScrollView().Style(style.Width(style.Fill), style.Height(100)).Children(func() {
+				inner = Box().Style(style.Width(style.Fill), style.Height(40)).OnClick(func() { in = true })
+			})
+		})
+	}, 200, 200)
+	pull := func(to float32) {
+		tt.FingerDown(Point{100, 20})
+		tt.Advance(time.Millisecond)
+		tt.FingerMove(Point{100, 30})
+		tt.Advance(16 * time.Millisecond)
+		tt.FingerMove(Point{100, to})
+		tt.Advance(200 * time.Millisecond)
+	}
+	pull(120)
+	_, over := scrollOf(tt, page)
+	if over >= 0 || over <= -100 {
+		t.Errorf("pulled down: shows %v", over)
+	}
+	if _, o := scrollOf(tt, box); o != 0 {
+		t.Errorf("the box in the page shows %v past its top", o)
+	}
+	if r := inner.Bounds(); r.Y != -over {
+		t.Errorf("the content is at %v, pulled %v", r.Y, over)
+	}
+	tt.FingerUp(Point{100, 120})
+	for range 200 {
+		tt.Advance(16 * time.Millisecond)
+	}
+	if _, o := scrollOf(tt, page); o != 0 || in {
+		t.Errorf("let go: shows %v, pressed %v", o, in)
+	}
+	// What does scroll takes the finger first.
+	inner.Style(style.Height(400), style.NoShrink(true))
+	tt.Advance(16 * time.Millisecond)
+	pull(0)
+	if y, _ := scrollOf(tt, box); y <= 0 {
+		t.Errorf("the box with more in it than fits scrolled to %v", y)
+	}
+	if _, o := scrollOf(tt, page); o != 0 {
+		t.Errorf("the page around it shows %v past its end", o)
+	}
+	tt.FingerUp(Point{100, 0})
+	for range 200 {
+		tt.Advance(16 * time.Millisecond)
+	}
+	// Android's stays still.
+	overscrollKind = overscrollStretch
+	inner.Style(style.Height(40))
+	tt.Advance(16 * time.Millisecond)
+	pull(120)
+	if _, o := scrollOf(tt, page); o != 0 {
+		t.Errorf("on Android the page shows %v past its top", o)
+	}
+}
+
 // A virtual list pans, flings and overscrolls as a scroll view does.
 func TestTouchPansList(t *testing.T) {
 	withOverscroll(t, overscrollBounce)

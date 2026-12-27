@@ -330,6 +330,8 @@ type StackScreen struct {
 	Title string
 	// HideTabs tells that the bar of tabs hides while the screen shows.
 	HideTabs bool
+	// NoBar tells that the screen shows without the navigation bar.
+	NoBar bool
 }
 
 // PluginViewSurface is a Surface that holds native views of plugins' native
@@ -703,6 +705,13 @@ const (
 	// than an enclosing native sheet: WindowHandler.SurfaceEvent reports
 	// it, and changes nothing.
 	SurfaceScrollsAt
+	// SurfaceGoesBack asks whether the system may take the stack of
+	// screens back with the finger that is down, from the screen's edge
+	// (Text "edge") or from anywhere: not while something of the content is open
+	// over the page, nor, off the edge, where the content takes a finger
+	// going across: WindowHandler.SurfaceEvent reports it, and changes
+	// nothing.
+	SurfaceGoesBack
 )
 
 // EditCommands are the menu roles of edit commands, which native UI takes as
