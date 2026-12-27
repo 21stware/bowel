@@ -1,0 +1,17 @@
+"Takeover" = "テイクオーバー";
+"Taking over" = "テイクオーバー中";
+"Turning on…" = "テイクオーバー中…";
+"Off" = "オフ";
+"Turn on" = "オンにする";
+"Turn off" = "オフにする";
+"Open Bowel first" = "先に Bowel を開く";
+"Open Bowel and take over there once." = "Bowel を開き、一度テイクオーバーしてください";
+"Open Bowel once to show where your traffic leaves." = "Bowel を一度開くと、出口がここに表示されます";
+"Turns Bowel's VPN on and off." = "Bowel の VPN をオン／オフします。";
+"Turns Bowel's VPN on and off, and shows where your traffic leaves." = "Bowel の VPN をオン／オフし、トラフィックの出口を表示します。";
+"Turn Bowel on or off" = "Bowel をオン／オフ";
+"On" = "オン";
+"Open Bowel and take over there once, to allow its VPN." = "先に Bowel を開いて一度テイクオーバーし、VPN の追加を許可してください。";
+"Didn't start" = "開始できませんでした";
+"Try again in Bowel" = "Bowel を開いて再試行";
+"The VPN did not start. Open Bowel and try again there." = "VPN を開始できませんでした。Bowel を開いてもう一度お試しください。";

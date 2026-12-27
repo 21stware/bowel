@@ -257,6 +257,7 @@ The iOS app, which isn't released, is built with MyGo from the same code as well
 ```bash
 go tool mygo build -platform ios/simulator .   # the app, for the simulator
 ./mobile/ios/build-tunnel.sh device            # the tunnel the core runs in, for a device
+./mobile/ios/build-widget.sh device            # the widgets and Control Center's switch, for a device
 go tool mygo build -platform tvos/simulator .  # the Apple TV app, for its simulator
 ./mobile/ios/build-tunnel.sh tvos              # and its tunnel, for a device
 ```

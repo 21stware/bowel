@@ -118,6 +118,11 @@ type Manager struct {
 	// prompt, which a child of the app could not be. Such a core prints
 	// to no one: its log is read from the controller instead.
 	Spawn func(bin string) (Process, error)
+	// KeepSocket is for a Spawn that may find its core running already, and
+	// takes it: the controller's socket is that core's, not a dead one's to
+	// clear away before a start. On iOS Control Center and the widget start
+	// the VPN's tunnel without the app, which makes its socket itself.
+	KeepSocket bool
 	// Source, if set, names the core that stands for the one at bin until
 	// that one runs: it checks configs, and its file is the one that must
 	// be there. On Windows the copy TUN runs on is made from the bundled
@@ -740,7 +745,7 @@ func (m *Manager) run() error {
 	m.endStray()
 	m.setListenErr("")
 	m.setTunErr("")
-	if m.socket != "" {
+	if m.socket != "" && !m.KeepSocket {
 		_ = os.Remove(m.socket)
 	}
 	m.setStatus(Status{State: Starting})

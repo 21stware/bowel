@@ -1724,10 +1724,15 @@ func (u *UI) heroRoute() string {
 	return u.shownSettings().Hero(ids)
 }
 
-// heroChoices are the route groups the hero can show, the default route
-// first: those whose exit can be chosen, as the route list opens them.
+// heroChoices are the route groups the hero can show (heroRoutes).
 func (u *UI) heroChoices() []RouteView {
-	s := u.snap.Get()
+	return heroRoutes(u.snap.Get(), u.shownSettings().Routing.GroupOrder())
+}
+
+// heroRoutes are the route groups the hero can show, the default route
+// first: those whose exit can be chosen, as the route list opens them, in
+// order, the groups' own.
+func heroRoutes(s Snapshot, order []string) []RouteView {
 	var def, rest []RouteView
 	for _, r := range s.Routes {
 		switch {
@@ -1740,7 +1745,6 @@ func (u *UI) heroChoices() []RouteView {
 		}
 	}
 	if s.Imported == nil { // as the route list orders them
-		order := u.shownSettings().Routing.GroupOrder()
 		slices.SortStableFunc(rest, func(a, b RouteView) int {
 			return cmp.Compare(slices.Index(order, a.ID), slices.Index(order, b.ID))
 		})

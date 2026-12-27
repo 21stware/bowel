@@ -1,0 +1,17 @@
+"Takeover" = "接管";
+"Taking over" = "正在接管";
+"Turning on…" = "正在接管…";
+"Off" = "未接管";
+"Turn on" = "开始接管";
+"Turn off" = "停止接管";
+"Open Bowel first" = "先打开 Bowel";
+"Open Bowel and take over there once." = "打开 Bowel，在里面接管一次";
+"Open Bowel once to show where your traffic leaves." = "打开一次 Bowel，这里就会显示出口";
+"Turns Bowel's VPN on and off." = "打开或关闭 Bowel 的 VPN。";
+"Turns Bowel's VPN on and off, and shows where your traffic leaves." = "打开或关闭 Bowel 的 VPN，并显示流量从哪里出去。";
+"Turn Bowel on or off" = "打开或关闭 Bowel";
+"On" = "打开";
+"Open Bowel and take over there once, to allow its VPN." = "请先打开 Bowel，在里面接管一次，允许它添加 VPN。";
+"Didn't start" = "没有启动";
+"Try again in Bowel" = "打开 Bowel 再试一次";
+"The VPN did not start. Open Bowel and try again there." = "VPN 没有启动，打开 Bowel 再试一次。";

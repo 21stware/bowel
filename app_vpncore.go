@@ -42,6 +42,27 @@ func tunKeyAnyFD(cfg []byte) string {
 	return core.TunKey(b)
 }
 
+// withTunFD is cfg with its TUN on the descriptor fd, and whether that is a
+// change. iOS's app takes over a tunnel Control Center or the widget started
+// with a config it may have made before it knew that tunnel's descriptor: the
+// core would close its device over it, and look for another at that number.
+func withTunFD(cfg []byte, fd int) ([]byte, bool) {
+	var c map[string]any
+	if yaml.Unmarshal(cfg, &c) != nil {
+		return cfg, false
+	}
+	t, ok := c["tun"].(map[string]any)
+	if !ok || t["file-descriptor"] == fd {
+		return cfg, false
+	}
+	t["file-descriptor"] = fd
+	b, err := yaml.Marshal(c)
+	if err != nil {
+		return cfg, false
+	}
+	return b, true
+}
+
 // vpnSpawnPlan is how a core starts from a config with the VPN in it or
 // not (cfgTun), when the settings now want the VPN or not: "vpn", "plain",
 // or "stale", not at all (a config with the VPN that takeover went off
@@ -57,6 +78,44 @@ func vpnSpawnPlan(cfgTun, wanted bool) (plan string, settle bool) {
 		return "stale", true
 	}
 	return "plain", wanted
+}
+
+// readyConfig is the config iOS's app leaves beside config.yaml while
+// takeover is off, made as if it were on: config.yaml has no TUN then, and
+// the tunnel, which the widget, Control Center or the system's settings may
+// start with the app gone, runs this one (mobile/bridge/tunnel).
+const readyConfig = "config.on.yaml"
+
+// stoppedFile is what iOS's tunnel leaves in the core's folder when it was
+// stopped for good, and takes away as it starts.
+const stoppedFile = "stopped"
+
+// failedFile is there while the last start of iOS's VPN failed, for the
+// widgets and Control Center to say so (TunnelSwitch.swift): the tunnel or
+// whoever found that it did not come up leaves it.
+const failedFile = "failed"
+
+// readySettings is s with takeover on, by the VPN.
+func readySettings(s settings.Settings) settings.Settings {
+	s.Paused, s.SystemProxy, s.Tun = false, false, true
+	return s
+}
+
+// vpnWhileGone is what the system's side did to iOS's VPN while the app was
+// gone, which takeover is to follow as the app starts: "on", "off", or ""
+// when nothing did. status is the tunnel's now, stopped whether the user or
+// another VPN stopped it, takeover whether the settings have it on. A tunnel
+// that is off and was not stopped is one the system ended, as a restart of
+// the device does: the app brings that back.
+func vpnWhileGone(status string, stopped, takeover bool) string {
+	up := status == "on" || status == "connecting"
+	switch {
+	case up && !takeover:
+		return "on"
+	case !up && stopped && takeover:
+		return "off"
+	}
+	return ""
 }
 
 // vpnRefused puts takeover off where the VPN can't be had: the user said
