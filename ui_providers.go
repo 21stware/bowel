@@ -39,7 +39,9 @@ type providersUI struct {
 	open *ui.Signal[string] // the provider shown on the right; the first listed when "" or gone
 
 	renaming *ui.Signal[string] // the provider being renamed
-	detail   ui.Element         // the source shown, for a remote to go into
+	// switched is the provider whose 启用 the remote pressed and is still on.
+	switched string
+	detail   ui.Element // the source shown, for a remote to go into
 	newName  *ui.Signal[string]
 
 	// The node table: what it shows of the chosen provider.
@@ -295,6 +297,9 @@ func (u *UI) provBeside(p *pal, cur *ui.Memo[ProviderView]) {
 // provPaste is ⌘V anywhere on the page, outside a text field: into the add
 // bar, or, for a picture, a QR code copied or screenshotted.
 func (u *UI) provPaste() {
+	if !clipboard() {
+		return
+	}
 	c := ui.Current()
 	ui.Shortcut(ui.Cmd, ui.KeyV, func() {
 		if c.FocusTakesText() {
@@ -323,7 +328,9 @@ func (u *UI) provAddBar(p *pal) {
 	// line 创建复合节点…; 全部更新 heads the list.
 	h := barCtl(p)
 	pageBar(p, "providers-bar", func() {
-		u.provScanIcon(p, h)
+		if filesAndCamera() {
+			u.provScanIcon(p, h)
+		}
 		box := ui.Box().Key("field").Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		box.Children(func() {
 			in := u.provField(p, u.provAdd)
@@ -332,7 +339,7 @@ func (u *UI) provAddBar(p *pal) {
 			// where the long one would (a tablet upright), the short one.
 			size := box.Size()
 			in.Placeholder(func() string {
-				if w := size.Get().Width; w > 0 && w < 360 {
+				if w := size.Get().Width; w > 0 && w < 360 && !appleTV {
 					return i18n.T("粘贴订阅或节点链接", "Paste a link")
 				}
 				return provFieldHint()
@@ -344,7 +351,9 @@ func (u *UI) provAddBar(p *pal) {
 				in.Style(style.Background(cardGround(p)), style.Radius(p.r(padPill/2)), style.Padding(pad-.5, 44, pad-.5, space4-2))
 			}
 			u.provHint(p, h)
-			u.provFileIcon(p, u.toast).Style(style.Position(style.Absolute), style.Top((h-28)/2), style.Right(6))
+			if filesAndCamera() {
+				u.provFileIcon(p, u.toast).Style(style.Position(style.Absolute), style.Top((h-28)/2), style.Right(6))
+			}
 		})
 		u.provAddBtn(p, h, nil, func() { u.provAdd(u.prov.input.Peek()) })
 		ui.Show(tvMode, func() { u.tvSendBtn(p) }) // a TV's, once it has providers (ui_tv.go)
@@ -451,6 +460,9 @@ func provHost(s string) string {
 
 // provFieldHint is the add bar's placeholder: what goes in.
 func provFieldHint() string {
+	if appleTV { // which has nothing to paste from
+		return i18n.T("输入订阅链接或节点链接", "Type a subscription or node link")
+	}
 	return i18n.T("粘贴订阅链接、节点链接或 Clash 配置", "Paste a subscription link, node links or a Clash config")
 }
 
@@ -854,44 +866,9 @@ func (u *UI) provBusy(pv ProviderView) bool {
 }
 
 // provItem is a source in the list: its name and how long it has left,
-// then how many of its nodes answer, over all, and a strip of them. On a
-// TV, whose remote cannot drag it, ↑ and ↓ beside it (tvMoves).
+// then how many of its nodes answer, over all, and a strip of them.
 func (u *UI) provItem(p *pal, pv ProviderView) {
-	if !tvNative() {
-		u.provEntry(p, pv).Style(provRowMotion())
-		return
-	}
-	ui.Row().Key("tv:"+pv.ID).Style(style.Gap(4), style.Align(style.Center), provRowMotion()).Children(func() {
-		u.provEntry(p, pv).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
-		// A phone's 上移 and 下移 (provPhoneMore): next to the one before
-		// or after in the order, whichever part of the list it is in.
-		at := func() (int, []ProviderView) {
-			list := u.snap.Peek().Providers
-			return slices.IndexFunc(list, func(o ProviderView) bool { return o.ID == pv.ID }), list
-		}
-		ui.DynamicOn(func() [2]bool {
-			list := u.snap.Get().Providers
-			i := slices.IndexFunc(list, func(o ProviderView) bool { return o.ID == pv.ID })
-			return [2]bool{i > 0, i >= 0 && i < len(list)-1}
-		}, func(can [2]bool) {
-			var up, down func()
-			if can[0] {
-				up = func() {
-					if i, list := at(); i > 0 {
-						u.moveProvider(pv.ID, list[i-1].ID)
-					}
-				}
-			}
-			if can[1] {
-				down = func() {
-					if i, list := at(); i >= 0 && i < len(list)-1 {
-						u.moveProvider(pv.ID, list[i+1].ID)
-					}
-				}
-			}
-			u.tvMoves(p, "prov:"+pv.ID, pv.Name, up, down)
-		})
-	})
+	u.provEntry(p, pv).Style(provRowMotion())
 }
 
 // sortsProv makes provider id's row b the place of another dragged to it
@@ -915,11 +892,7 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 	busy := ui.NewMemo(func() bool { return u.provBusy(pv) })
 	mark := u.sortsProv(p, b, id)
 	dot := func() style.Color { return u.provDot(p, pv, counts.Get()) }
-	remoteFollows(b, func() {
-		if pr.open.Peek() != id {
-			u.provSelect(id)
-		}
-	}).FocusStart(on)
+	remoteFollows(b, on, func() { u.provSelect(id) }).FocusStart(on)
 	u.remoteMoves(b, "providers", id, pv.Name, func() []string {
 		// Among those of its part of the list.
 		for _, part := range provSections(u.snap.Get().Providers) {
@@ -1427,7 +1400,7 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) ui.Element {
 		if pv.Enabled && pv.Nodes > 0 {
 			u.provTestBtn(p, pv)
 		}
-		if provShares(pv.Kind) { // 更多 copies it too
+		if provShares(pv.Kind) && clipboard() { // 更多 copies it too
 			ui.Show(func() bool { return pv.Source == "" || room(provCopyAt) }, func() {
 				u.provBtn(p, provCopyWord(pv.Kind), false).Key("copy").OnClick(func() { u.provCopy(c, pv) })
 			})
@@ -1444,6 +1417,9 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) ui.Element {
 			if !on && pv.Routing.InUse {
 				u.toast(i18n.T("这份配置的路由已停用，现在用的是 Bowel 路由。重新启用后恢复", "This config's routing has stopped and Bowel's is in use. It comes back when you enable the Provider"))
 			}
+			if remoteUI() {
+				u.prov.switched = id
+			}
 			if u.app != nil {
 				u.do(func() error { return u.app.setProviderEnabled(id, on) })
 			}
@@ -1451,7 +1427,17 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) ui.Element {
 		ui.Row().Key("enabled").Style(style.Gap(7), style.Align(style.Center), style.Margin(0, 0, 0, 4)).
 			Tooltip(i18n.T("关掉就是停用：节点不参与路由组，设置都保留", "Off disables it: its nodes leave the route groups, its settings stay")).
 			Children(func() {
-				toggle(p, on).Label(i18n.T("启用", "Enabled"))
+				sw := toggle(p, on).Label(i18n.T("启用", "Enabled"))
+				// Off, the others go and the switch is elsewhere, made anew:
+				// the remote's focus stays on it, to press it again.
+				if u.prov.switched == id {
+					sw.AutoFocus()
+				}
+				ui.Watch(sw.Focused, func(on, was bool) {
+					if was && !on {
+						u.prov.switched = ""
+					}
+				})
 				word := i18n.T("启用", "Enabled")
 				if !pv.Enabled {
 					word = i18n.T("已停用", "Disabled")
@@ -1487,7 +1473,7 @@ func (u *UI) provMoreItems(c *ui.Context, m *ui.Menu, pv ProviderView) {
 	id := pv.ID
 	r := pv.Routing
 	m.MaxWidth(360)
-	if pv.Source != "" {
+	if pv.Source != "" && clipboard() {
 		m.Item(provKindWord(pv.Kind) + " · " + pv.Source).Subtitle(i18n.T("点按复制", "Click to copy")).OnClick(func() {
 			if provShares(pv.Kind) {
 				u.provCopy(c, pv)

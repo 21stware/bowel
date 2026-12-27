@@ -81,6 +81,19 @@ func init() {
 		if dir := v.GroupDir(); dir != "" {
 			mygo.App.SetPath(mygo.PathUserData, dir)
 		}
+		if appleTV {
+			// What the system emptied the folder of, before anything opens it.
+			dir, err := mygo.App.Path(mygo.PathUserData)
+			if err != nil {
+				log.Println("keep:", err)
+				return
+			}
+			if n, err := restoreKept(dir, v.Kept()); err != nil {
+				log.Println("keep: restoring:", err)
+			} else if n > 0 {
+				log.Printf("keep: %d files were gone and are back", n)
+			}
+		}
 	}
 }
 
@@ -153,6 +166,31 @@ func platformStart(a *App) {
 		go a.tunnelEvent(status, reason) // off the main thread, where the callback runs
 	})
 	_ = sub // for the process's life
+	if appleTV {
+		go a.refill()
+		go keepLoop(a.dataDir, v.Keep)
+	}
+}
+
+// keepLoop has an Apple TV keep what the user set up (app_tvkeep.go): every
+// change within keepEvery, and at once as the app leaves the screen, after
+// which the system may end it.
+func keepLoop(dir string, keep func([]byte)) {
+	k := &keeper{dir: dir, keep: keep}
+	left := make(chan struct{}, 1)
+	mygo.Power.OnSuspend(func() {
+		select {
+		case left <- struct{}{}:
+		default:
+		}
+	})
+	for {
+		k.look()
+		select {
+		case <-left:
+		case <-time.After(keepEvery):
+		}
+	}
 }
 
 // platformUseCore does nothing: the apply itself starts or stops the

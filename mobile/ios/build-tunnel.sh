@@ -18,7 +18,10 @@
 # ad hoc signature, so that the unsigned .ipa says what it needs to whoever
 # signs it, and a simulator's build has its App Group.
 #
-# Usage: mobile/ios/build-tunnel.sh [device|simulator]
+# The Apple TV's is the same Swift over the same Go. gomobile binds nothing for
+# tvOS, so there the Go is a C library (mobile/bridge/tvos).
+#
+# Usage: mobile/ios/build-tunnel.sh [device|simulator|tvos|tvos-simulator]
 # VERSION and BUILD_NUMBER, when set, are the app's (default: mygo.json's version).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -28,17 +31,21 @@ case $kind in
 # One slice each: gomobile's plain "ios" target adds the simulator's too.
 device) sdk=iphoneos target=ios/arm64 triple=arm64-apple-ios ;;
 simulator) sdk=iphonesimulator target=iossimulator/arm64 triple=arm64-apple-ios ;;
+tvos) sdk=appletvos triple=arm64-apple-tvos ;;
+tvos-simulator) sdk=appletvsimulator triple=arm64-apple-tvos ;;
 *)
-  echo "usage: $0 [device|simulator]" >&2
+  echo "usage: $0 [device|simulator|tvos|tvos-simulator]" >&2
   exit 2
   ;;
 esac
-conf() { python3 -I -c 'import json, sys; c = json.load(open(sys.argv[1])); i = c.get("ios", {}); print({"min": i.get("minimumSystemVersion", "17.0"), "version": c["version"], "id": i.get("identifier") or c["identifier"]}[sys.argv[2]])' mygo.json "$1"; }
+case $kind in tvos*) section=tvos ;; *) section=ios ;; esac
+# (The Apple TV app's identifier is the iOS app's unless it has its own.)
+conf() { python3 -I -c 'import json, sys; c = json.load(open(sys.argv[1])); i = c.get(sys.argv[3], {}); print({"min": i.get("minimumSystemVersion", "17.0"), "version": c["version"], "id": i.get("identifier") or c.get("ios", {}).get("identifier") or c["identifier"]}[sys.argv[2]])' mygo.json "$1" "$section"; }
 min=$(conf min)
 version=${VERSION:-$(conf version)}
 build=${BUILD_NUMBER:-$version}
 id="$(conf id).tunnel"
-[ "$kind" = simulator ] && triple="$triple$min-simulator" || triple="$triple$min"
+case $kind in *simulator) triple="$triple$min-simulator" ;; *) triple="$triple$min" ;; esac
 out=$root/build/tunnel/$kind
 mkdir -p "$out"
 
@@ -60,30 +67,45 @@ for f in mobile/ios/PacketTunnel/PacketTunnelProvider.swift internal/iosvpn/swif
   grep -q "let groupID = \"$group\"" "$f" || { echo "$f: its groupID is not $group, the entitlements'" >&2; exit 1; }
 done
 
-# gomobile at the version mobile/bridge pins, kept in build/. It runs go from
-# temporary folders, where auto-switching picks an older toolchain: pin the
-# one the module resolves to.
-gobin=$root/build/gomobile
-goroot=$(cd mobile/bridge && go env GOROOT)
-export PATH="$goroot/bin:$gobin:$PATH" GOTOOLCHAIN=local
-if [ ! -x "$gobin/gomobile" ] || [ ! -x "$gobin/gobind" ]; then
-  v=$(cd mobile/bridge && go list -m -f '{{.Version}}' golang.org/x/mobile)
-  GOBIN=$gobin go install "golang.org/x/mobile/cmd/gomobile@$v" "golang.org/x/mobile/cmd/gobind@$v"
+sdkpath=$(xcrun --sdk "$sdk" --show-sdk-path)
+if [ "$section" = tvos ]; then
+  # Go has no tvOS: it is GOOS=ios, and clang's target says the rest.
+  cc="$(xcrun --sdk "$sdk" --find clang) -target $triple -isysroot $sdkpath"
+  rm -f "$out/libtunnel.a"
+  (cd mobile/bridge && GOOS=ios GOARCH=arm64 CGO_ENABLED=1 CC=$cc go build -buildmode=c-archive \
+    -trimpath -ldflags="-s -w" -tags with_gvisor,tvos -o "$out/libtunnel.a" ./tvos)
+  bound=(-I mobile/bridge/tvos/include "$out/libtunnel.a" -framework CoreFoundation -framework Security)
+else
+  # gomobile at the version mobile/bridge pins, kept in build/. It runs go from
+  # temporary folders, where auto-switching picks an older toolchain: pin the
+  # one the module resolves to.
+  gobin=$root/build/gomobile
+  goroot=$(cd mobile/bridge && go env GOROOT)
+  export PATH="$goroot/bin:$gobin:$PATH" GOTOOLCHAIN=local
+  if [ ! -x "$gobin/gomobile" ] || [ ! -x "$gobin/gobind" ]; then
+    v=$(cd mobile/bridge && go list -m -f '{{.Version}}' golang.org/x/mobile)
+    GOBIN=$gobin go install "golang.org/x/mobile/cmd/gomobile@$v" "golang.org/x/mobile/cmd/gobind@$v"
+  fi
+  rm -rf "$out/Tunnel.xcframework"
+  (cd mobile/bridge && gomobile bind -target="$target" -iosversion="$min" -trimpath -ldflags="-s -w" -tags with_gvisor -o "$out/Tunnel.xcframework" ./tunnel)
+  fw=$(find "$out/Tunnel.xcframework" -maxdepth 2 -name Tunnel.framework | head -1)
+  bound=(-F "$(dirname "$fw")" -framework Tunnel)
 fi
-rm -rf "$out/Tunnel.xcframework"
-(cd mobile/bridge && gomobile bind -target="$target" -iosversion="$min" -trimpath -ldflags="-s -w" -tags with_gvisor -o "$out/Tunnel.xcframework" ./tunnel)
-fw=$(find "$out/Tunnel.xcframework" -maxdepth 2 -name Tunnel.framework | head -1)
 
 appex=$out/PacketTunnel.appex
 rm -rf "$appex"
 mkdir -p "$appex"
-xcrun --sdk "$sdk" swiftc -target "$triple" -sdk "$(xcrun --sdk "$sdk" --show-sdk-path)" -O \
+xcrun --sdk "$sdk" swiftc -target "$triple" -sdk "$sdkpath" -O \
   -module-name PacketTunnel -parse-as-library -application-extension \
-  -F "$(dirname "$fw")" -framework Tunnel -framework NetworkExtension -lresolv \
+  "${bound[@]}" -framework NetworkExtension -lresolv \
   -Xlinker -e -Xlinker _NSExtensionMain -Xlinker -dead_strip \
   mobile/ios/PacketTunnel/PacketTunnelProvider.swift -o "$appex/PacketTunnel"
-platform=iPhoneOS
-[ "$kind" = simulator ] && platform=iPhoneSimulator
+case $kind in
+device) platform=iPhoneOS families="<integer>1</integer><integer>2</integer>" ;;
+simulator) platform=iPhoneSimulator families="<integer>1</integer><integer>2</integer>" ;;
+tvos) platform=AppleTVOS families="<integer>3</integer>" ;;
+tvos-simulator) platform=AppleTVSimulator families="<integer>3</integer>" ;;
+esac
 # (Without UIRequiredDeviceCapabilities App Store Connect refuses the upload,
 # error 90502; MyGo writes the app's.)
 cat >"$appex/Info.plist" <<EOF
@@ -103,7 +125,7 @@ cat >"$appex/Info.plist" <<EOF
 	<key>CFBundleSupportedPlatforms</key><array><string>$platform</string></array>
 	<key>DTPlatformName</key><string>$sdk</string>
 	<key>MinimumOSVersion</key><string>$min</string>
-	<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+	<key>UIDeviceFamily</key><array>$families</array>
 	<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
 	<key>NSExtension</key>
 	<dict>

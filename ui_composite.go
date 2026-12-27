@@ -250,8 +250,12 @@ func (u *UI) provChainDialog(p *pal) {
 			}
 
 			section(i18n.T("落地", "LANDING"))
+			word := i18n.T("粘贴一条节点链接", "Paste a node link")
+			if appleTV {
+				word = i18n.T("输入一条节点链接", "Type a node link")
+			}
 			chainSelect(p, "chain-from", i18n.T("落地从哪来", "Where the landing comes from"), f.from,
-				append([]string{""}, ids...), append([]string{i18n.T("粘贴一条节点链接", "Paste a node link")}, names...))
+				append([]string{""}, ids...), append([]string{word}, names...))
 			// A provider chosen for the landing starts at its first node.
 			ui.Watch(f.from.Get, func(from, _ string) {
 				vals, _ := chainNodeOpts(nodes[from])

@@ -17,9 +17,8 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 )
 
-// remoteUI reports whether a remote drives the window's own pages, rather
-// than the TV's (tvNative).
-func remoteUI() bool { return (tvRemote.Load() || tvMode()) && !tvNative() }
+// remoteUI reports whether a remote drives the window, as a TV's does.
+func remoteUI() bool { return tvRemote.Load() || tvMode() }
 
 // remoteLook is how the focus shows in p.
 func remoteLook(p *pal) ui.SpatialLook {
@@ -71,22 +70,42 @@ func (u *UI) remoteCell(el ui.Element, id string) {
 // it names shows beside it: passing over one builds nothing.
 const remoteRest = 220 * time.Millisecond
 
-// remoteFollows has show run as the remote's focus rests on el.
-func remoteFollows(el ui.Element, show func()) ui.Element {
+// remoteFollows has show run as the remote's focus rests on el, unless on
+// says it shows already, and before it goes right, into what el shows: not
+// into what the one before showed.
+func remoteFollows(el ui.Element, on func() bool, show func()) ui.Element {
 	if !remoteUI() {
 		return el
 	}
 	c := ui.Current()
-	ui.Watch(el.Focused, func(on, _ bool) {
-		if on {
-			c.After(remoteRest, func() {
-				if el.Valid() && ui.Untrack(el.Focused) {
+	var waits func() // stops the wait, nil with none
+	stop := func() bool {
+		if waits == nil {
+			return false
+		}
+		waits()
+		waits = nil
+		return true
+	}
+	ui.Watch(el.Focused, func(has, _ bool) {
+		stop()
+		if has {
+			waits = c.After(remoteRest, func() {
+				waits = nil
+				if el.Valid() && ui.Untrack(el.Focused) && !ui.Untrack(on) {
 					show()
 				}
 			})
 		}
 	})
-	return el
+	return el.OnKey(func(k ui.KeyEvent) bool {
+		if k.Key != ui.KeyRight || k.Mods != 0 || !stop() || ui.Untrack(on) {
+			return false
+		}
+		show()
+		c.MoveFocus(ui.KeyRight)
+		return true
+	})
 }
 
 // remoteOrder is a list as it shows while a row of it is moved: kind names

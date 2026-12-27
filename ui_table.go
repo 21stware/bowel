@@ -93,7 +93,7 @@ func tableSortHead[O, A bool | func() bool](p *pal, key any, label string, on O,
 			}
 			return p.mute
 		}
-		tableHeadText(p, label, col).Style(style.Shrink(1), style.MinWidth(0), style.Ellipsis("…"))
+		tableHeadText(p, label, col).Style(style.Shrink(1), style.MinWidth(0), style.NoWrap(false), style.SingleLine(true)) // cut where the column is narrower
 		if !end {
 			mark()
 		}

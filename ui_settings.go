@@ -179,7 +179,7 @@ func (u *UI) showSetToasts() {
 			return
 		}
 		for _, m := range u.set.toasts.Peek() {
-			c.Toast(m)
+			showToast(c, m)
 		}
 		u.set.toasts.Set(nil)
 	})
@@ -324,7 +324,7 @@ func (u *UI) settingsView() {
 	u.settingsKeys()
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
-		settingsTheme(lk.large && !tvNative())
+		settingsTheme(lk.large)
 		p := windowPal(palette())
 		c.Root().Style(style.CaretColor(p.ink))
 		ui.DynamicOn(onPhone, func(phone bool) {
@@ -700,8 +700,10 @@ func (u *UI) settingsSidebar(p *pal, page bool) {
 			box.Children(func() {
 				find := ui.SearchField(u.set.query).
 					Placeholder(i18n.T("搜索设置", "Search settings")).Ref(&u.set.find).Key("find").
-					Label(i18n.T("搜索设置", "Search settings")).
-					Tooltip(i18n.T("搜索设置", "Search settings")+" "+shortcutLabel("F")).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
+					Label(i18n.T("搜索设置", "Search settings")).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
+				if !remoteUI() { // no keys to press on a remote
+					find.Tooltip(i18n.T("搜索设置", "Search settings") + " " + shortcutLabel("F"))
+				}
 				if onPad() {
 					find.Style(style.Height(ctlH(ctlM)), style.FontSize(ctlWordSize()), style.Radius(p.r(ctlR)), controlEdge(p))
 					if !flat(p) {
@@ -733,7 +735,7 @@ func (u *UI) settingsSidebar(p *pal, page bool) {
 		ui.Sidebar(sel, func() {
 			item := func(sec settingsSection) {
 				b := sideItem(p, sec.id, sec.icon, sec.name(), func() bool { return sel.Get() == sec.id })
-				remoteFollows(b, func() { sel.Set(sec.id) })
+				remoteFollows(b, func() bool { return sel.Get() == sec.id }, func() { sel.Set(sec.id) })
 				if remoteUI() {
 					b.OnClick(func() {
 						sel.Set(sec.id)
@@ -1011,22 +1013,19 @@ func optFlash(e ui.Element, p *pal, texts ...string) ui.Element {
 }
 
 // optScope is what the options being made are made for: a search, a lit
-// jump, a TV's rows or its panel. optShow makes what it shows later in the
-// same.
+// jump. optShow makes what it shows later in the same.
 type optScope struct {
-	find        *optFinder
-	lit         *optLight
-	tv, tvField bool
-	tvUI        *UI
+	find *optFinder
+	lit  *optLight
 }
 
-func optNow() optScope { return optScope{optFind, optLit, optTV, optTVField, optTVUI} }
+func optNow() optScope { return optScope{optFind, optLit} }
 
 // in runs fn with o as what the options are made for.
 func (o optScope) in(fn func()) {
 	was := optNow()
-	optFind, optLit, optTV, optTVField, optTVUI = o.find, o.lit, o.tv, o.tvField, o.tvUI
-	defer func() { optFind, optLit, optTV, optTVField, optTVUI = was.find, was.lit, was.tv, was.tvField, was.tvUI }()
+	optFind, optLit = o.find, o.lit
+	defer func() { optFind, optLit = was.find, was.lit }()
 	fn()
 }
 
@@ -1058,10 +1057,6 @@ func sectionNote[S string | func() string](p *pal, s S) {
 		return
 	}
 	sc := optSc()
-	if optTV { // the TV's options are cards: no rule between them and this
-		ui.Text(strOf(s)).Style(style.FontSize(sc.desc), style.TextColor(p.mute), style.Padding(0, 2, sc.padY, 2))
-		return
-	}
 	if onPad() { // over the cards, in line with their words
 		ui.Text(strOf(s)).Style(style.FontSize(sc.desc), style.LineHeight(leadText), style.TextColor(p.mute), style.Padding(0, optCardX, space3, optCardX))
 		return
@@ -1222,10 +1217,15 @@ func (u *UI) lookSection(p *pal, s settings.Settings) {
 				u.setOpt(func(s *settings.Settings) { s.Appearance = a })
 			})
 		})
-		if optTV || !onMobile && !ui.Untrack(onPhone) {
+		if !onMobile && !ui.Untrack(onPhone) {
 			title := i18n.T("字号", "Text size")
 			optRow(p, title, "", func() {
-				u.optSegment(p, "largeText", title, textSizes(), u.textSize, u.setTextSize)
+				u.optSegment(p, "largeText", title, []string{"100%", "125%"}, func() int {
+					if u.shownSettings().LargeText {
+						return 1
+					}
+					return 0
+				}, func(i int) { u.setOpt(func(s *settings.Settings) { s.LargeText = i == 1 }) })
 			})
 		}
 		optRow(p, i18n.T("主题色", "Theme color"), i18n.T("按钮、开关和选中项的颜色", "The color of buttons, switches and what is selected"), func() {
@@ -1939,16 +1939,12 @@ var (
 	optPhone = optScale{title: phoneTextRow, desc: phoneTextMeta, value: phoneTextBody, head: phoneTextMeta, rowH: phoneRowH, padY: 10, gap: 8}
 	// optPad: a tablet's page, a finger's rows at the phone's type sizes.
 	optPad = optScale{title: phoneTextRow, desc: phoneTextMeta, value: phoneTextBody, head: phoneTextMeta, rowH: 60, padY: space3, gap: space4}
-	// optTVScale: read across a room, rows the remote lands on (useTVText).
-	optTVScale optScale
 )
 
 // optSc is the scale the settings being made take. The window is made anew
 // when it turns into a phone's, so it is read as they are made.
 func optSc() optScale {
 	switch {
-	case optTV:
-		return optTVScale
 	case ui.Untrack(onPhone):
 		return optPhone
 	case onPad():
@@ -2001,11 +1997,7 @@ func optSub[V bool | func() bool](p *pal, show V, body func()) {
 		body()
 		return
 	}
-	in := float32(16)
-	if optTV {
-		in = 28
-	}
-	optShow(show, func() { ui.Column().Style(style.Padding(0, 0, 0, in)).Children(body) })
+	optShow(show, func() { ui.Column().Style(style.Padding(0, 0, 0, 16)).Children(body) })
 }
 
 // optLabel is an option's name and what it does, a value or a binding.
@@ -2044,10 +2036,6 @@ func optRow[D string | func() string](p *pal, title string, desc D, control func
 		return
 	}
 	sc := optSc()
-	if optTV {
-		tvOptRow(p, title, ui.Untrack(strOf(desc)), control)
-		return
-	}
 	// The words keep room for a few words a line; a control too wide to
 	// leave them that, as the four languages on a narrow tablet, goes on a
 	// line of its own under them. A phone's control keeps a finger's height.
@@ -2067,10 +2055,6 @@ func optWide[D string | func() string](p *pal, title string, desc D, control fun
 		return
 	}
 	sc := optSc()
-	if optTV {
-		tvOptWide(p, title, ui.Untrack(strOf(desc)), control)
-		return
-	}
 	ui.Column().Style(style.Gap(sc.gap/2), style.Padding(sc.padY+1, 0), style.BorderColor(p.hair2), ruleRow()).Children(func() {
 		optLabel(p, title, desc)
 		ui.Row().Children(control)
@@ -2126,14 +2110,9 @@ func (u *UI) optDanger(p *pal, key, title, desc, label string, run func()) {
 		b := ui.ButtonBase().Key(key).Label(word)
 		size := float32(ctlFont)
 		switch {
-		case !optTV && !ui.Untrack(onPhone):
+		case !ui.Untrack(onPhone):
 			// The form controls' danger button (ui_controls.go).
 			ctlFrame(b, p, ctlDanger, ctlS)
-		case optTV:
-			b.Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
-				style.Height(52), style.Padding(0, 24), style.Radius(p.r(tvCardR)), style.BorderWidth(1), style.BorderColor(p.hair))
-			tvFocusRoom(b, p)
-			size = optSc().value - .5
 		default: // a phone
 			b.Style(style.Direction(style.Horizontal), style.Align(style.Center), style.Justify(style.Center), style.NoShrink(true),
 				style.MinHeight(phoneTap), style.Padding(0, 16), style.Radius(p.r(radiusCard)), style.BorderWidth(1), style.BorderColor(p.hair))
@@ -2182,13 +2161,8 @@ func (u *UI) optToggle[D string | func() string](p *pal, key, title string, desc
 
 // optSegment is a choice among a few labels, sel the one chosen, followed,
 // set taking the user's: a segmented control, or a menu for more than it
-// takes (segFits); a list that opens on a phone or a TV (phoneChoice,
-// tvChoiceBtn).
+// takes (segFits); a list that opens on a phone (phoneChoice).
 func (u *UI) optSegment(p *pal, key, title string, labels []string, sel func() int, set func(int)) {
-	if optTV {
-		optTVUI.tvChoiceBtn(p, key, title, labels, sel, set)
-		return
-	}
 	if ui.Untrack(onPhone) {
 		phoneChoice(p, key, title, labels, sel, set)
 		return
@@ -2221,10 +2195,6 @@ func (u *UI) optChoice(p *pal, key, title string, values []string, val func() st
 // one chosen.
 func (u *UI) optSelect(p *pal, key, label string, values, labels []string, val func() string, set func(string)) {
 	at := func() int { return max(0, slices.Index(values, val())) }
-	if optTV {
-		u.tvChoiceBtn(p, key, label, labels, at, func(i int) { set(values[i]) })
-		return
-	}
 	if ui.Untrack(onPhone) {
 		phoneChoice(p, key, label, labels, at, func(i int) { set(values[i]) })
 		return
@@ -2249,15 +2219,6 @@ func (u *UI) optText(p *pal, key, label string, saved func() string, width float
 	var o fieldOpts
 	if len(opts) > 0 {
 		o = opts[0]
-	}
-	if optTV && !optTVField && optTVUI != nil {
-		// A TV's row shows the value; OK opens the field in a panel.
-		return optTVUI.tvEditBtn(p, key, label, saved, func(p *pal) {
-			if optSecret[key] {
-				o.password = true
-			}
-			u.optText(p, key, label, saved, 0, commit, o).AutoFocus()
-		})
 	}
 	f := u.set.field(key)
 	in := ui.TextInput(f.text)
@@ -2295,12 +2256,6 @@ func (u *UI) optText(p *pal, key, label string, saved func() string, width float
 		e.Disabled(o.off)
 	}
 	switch {
-	case optTV:
-		// Large enough to read across a room; OK opens it for typing.
-		e.Style(style.MinHeight(48), style.Padding(10, 14), style.FontSize(optTVScale.value), style.Radius(p.r(radiusCard)))
-		if width > 0 {
-			width = max(width*1.6, 180)
-		}
 	case ui.Untrack(onPhone):
 		e.Style(style.Height(phoneTap), style.Padding(0, 12), style.FontSize(phoneTextBody), style.Radius(p.r(radiusCard)))
 		// One width for every short field, so their left edges line up
@@ -2343,7 +2298,7 @@ func (u *UI) optNumber(p *pal, key, label string, saved func() int, unit string,
 		n, err := strconv.Atoi(strings.TrimSpace(v))
 		if err != nil {
 			if !u.set.closing { // no window left to say it in
-				c.Toast(label + i18n.T("要是整数", " must be a whole number"))
+				showToast(c, label+i18n.T("要是整数", " must be a whole number"))
 			}
 			return
 		}
@@ -2360,13 +2315,6 @@ func (u *UI) optNumber(p *pal, key, label string, saved func() int, unit string,
 // chips; Enter or a comma adds what was typed, each chip's button takes it
 // out. Every change applies.
 func (u *UI) optList(p *pal, key, label string, saved func() []string, commit func([]string)) {
-	if optTV && !optTVField && optTVUI != nil {
-		// A TV's row shows the entries; OK opens the list in a panel.
-		optTVUI.tvEditBtn(p, key, label, func() string { return strings.Join(saved(), ", ") }, func(p *pal) {
-			u.optList(p, key, label, saved, commit)
-		})
-		return
-	}
 	f := u.set.field(key)
 	ui.WatchFunc(saved, func(v, _ []string) { f.list.Set(slices.Clone(v)) }, slices.Equal)
 	// An edit: its entries made clean, and kept.
@@ -2389,10 +2337,7 @@ func (u *UI) optList(p *pal, key, label string, saved func() []string, commit fu
 	}, slices.Equal)
 	tf := ui.TokenField(f.list, []string(nil)).Label(label)
 	tf.Key(key).Style(style.Grow(1), style.Basis(0), style.MinWidth(0), style.FontSize(textBody))
-	if optTV {
-		tf.Style(style.MinHeight(48), style.FontSize(optTVScale.value), style.Radius(p.r(radiusCard)))
-		tf.AutoFocus()
-	} else if onPad() {
+	if onPad() {
 		tf.Style(style.MinHeight(ctlH(ctlM)), style.Padding(7, space3), style.Align(style.Center), style.FontSize(ctlWordSize()), style.Radius(p.r(ctlR)), controlEdge(p))
 		hangs(fieldState(tf.Element, p), p, true, true)
 		tf.Placeholder(i18n.T("输入后按回车添加", "Type, then Enter to add"))
@@ -2420,11 +2365,8 @@ func (u *UI) setBusy(key string, on bool) {
 }
 
 // actionBtn is the button of an action of the app, label, saying so while
-// it runs (busy, followed). A TV's is its own size.
+// it runs (busy, followed).
 func actionBtn(p *pal, label string, busy func() bool) ui.Element {
-	if optTV {
-		return btn(p, label).Disabled(busy)
-	}
 	return busyButton(p, label, label+"…", ctlPlain, ctlS, busy)
 }
 

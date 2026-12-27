@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"image"
+	"image/color"
 	"image/png"
 	"math"
 	"os"
@@ -103,14 +104,32 @@ func TestAndroidIconForeground(t *testing.T) {
 	if out == "" {
 		t.Skip("MOHO_ANDROID_ICON not set")
 	}
-	const size, mark = 1024, .27 // the layer is 108 dp; the line 200 units at .27 dp each
+	writeMark(t, out, .27, color.NRGBA{0x17, 0x16, 0x15, 255})
+}
+
+// TestAppleTVShelfMark writes the front of the Apple TV app's top shelf
+// picture (mygo.json's tvos.topShelf): the line in the theme color, for a
+// dark screen. MOHO_TV_SHELF names the file (assets/icon/tvos-shelf.png).
+func TestAppleTVShelfMark(t *testing.T) {
+	out := os.Getenv("MOHO_TV_SHELF")
+	if out == "" {
+		t.Skip("MOHO_TV_SHELF not set")
+	}
+	writeMark(t, out, .5, color.NRGBA{0xDD, 0xFB, 0x4C, 255})
+}
+
+// writeMark writes the line in ink on nothing, 1024 pixels square, each of
+// its 200 units mark 108ths of it.
+func writeMark(t *testing.T, out string, mark float64, ink color.NRGBA) {
+	t.Helper()
+	const size = 1024
 	scale := size / 108.0 * mark
 	at := size/2 - 100*scale
 	cov := make([]float64, size*size)
 	strokeLogo(logoPoints, cov, size, size, scale, at, at, logoWidth)
 	img := image.NewNRGBA(image.Rect(0, 0, size, size))
 	for i, c := range cov {
-		img.Pix[i*4], img.Pix[i*4+1], img.Pix[i*4+2], img.Pix[i*4+3] = 0x17, 0x16, 0x15, uint8(math.Round(c*255))
+		img.Pix[i*4], img.Pix[i*4+1], img.Pix[i*4+2], img.Pix[i*4+3] = ink.R, ink.G, ink.B, uint8(math.Round(c*255))
 	}
 	f, err := os.Create(out)
 	if err != nil {

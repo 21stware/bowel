@@ -260,6 +260,8 @@ Henüz yayınlanmamış iOS uygulaması da aynı koddan MyGo ile derlenir ve Xco
 ```bash
 go tool mygo build -platform ios/simulator .   # the app, for the simulator
 ./mobile/ios/build-tunnel.sh device            # the tunnel the core runs in, for a device
+go tool mygo build -platform tvos/simulator .  # the Apple TV app, for its simulator
+./mobile/ios/build-tunnel.sh tvos              # and its tunnel, for a device
 ```
 
 - Nasıl çalıştığı ve kodun nerede olduğu: [docs/architecture.md](docs/architecture.md)

@@ -34,9 +34,10 @@ import (
 // No Xcode project: the CLI compiles, bundles, compiles the icon with
 // actool and signs, as Xcode would.
 
-// iosToolchain is Xcode's SDK of devices (iphoneos) or of the simulator.
+// iosToolchain is Xcode's SDK of devices (iphoneos) or of the simulator, of
+// iOS or, with tv, of tvOS (tvos.go).
 type iosToolchain struct {
-	simulator      bool
+	simulator, tv  bool
 	goarch         string // arm64, or amd64 for the simulator of an Intel Mac
 	sdkName, sdk   string
 	clang, target  string
@@ -44,17 +45,27 @@ type iosToolchain struct {
 }
 
 func newIOSToolchain(c *Config, simulator bool) (*iosToolchain, error) {
+	return newAppleToolchain(c, simulator, false)
+}
+
+func newAppleToolchain(c *Config, simulator, tv bool) (*iosToolchain, error) {
 	if runtime.GOOS != "darwin" {
 		return nil, errors.New("iOS apps build on a Mac with Xcode")
 	}
-	t := &iosToolchain{simulator: simulator, goarch: "arm64", sdkName: "iphoneos", minimumVersion: c.IOS.MinimumSystemVersion}
+	t := &iosToolchain{simulator: simulator, tv: tv, goarch: "arm64", sdkName: "iphoneos", minimumVersion: c.IOS.MinimumSystemVersion}
+	if tv {
+		t.sdkName = "appletvos"
+	}
 	if simulator {
 		t.sdkName = "iphonesimulator"
+		if tv {
+			t.sdkName = "appletvsimulator"
+		}
 		t.goarch = simulatorArch()
 	}
 	var err error
 	if t.sdk, err = xcrun("--sdk", t.sdkName, "--show-sdk-path"); err != nil {
-		return nil, fmt.Errorf("no iOS SDK (install Xcode, then run xcode-select -s /Applications/Xcode.app): %v", err)
+		return nil, fmt.Errorf("no %s SDK (install Xcode with the platform, then run xcode-select -s /Applications/Xcode.app): %v", t.system(), err)
 	}
 	if t.clang, err = xcrun("--sdk", t.sdkName, "--find", "clang"); err != nil {
 		return nil, err
@@ -63,9 +74,17 @@ func newIOSToolchain(c *Config, simulator bool) (*iosToolchain, error) {
 	return t, nil
 }
 
+// system is the name of the system the toolchain builds for.
+func (t *iosToolchain) system() string {
+	if t.tv {
+		return "tvOS"
+	}
+	return "iOS"
+}
+
 // clangTarget is the target triple of the toolchain's compilers.
 func (t *iosToolchain) clangTarget() string {
-	target := t.arch() + "-apple-ios" + t.minimumVersion
+	target := t.arch() + "-apple-" + strings.ToLower(t.system()) + t.minimumVersion
 	if t.simulator {
 		target += "-simulator"
 	}
@@ -105,7 +124,11 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 	}
 	ldflags += extraLDFlags()
 	flags := []string{"-trimpath", "-buildmode=c-archive", "-ldflags", ldflags}
-	flags = append(flags, productionTags(opts.debug)...)
+	if t.tv {
+		flags = append(flags, productionTags(opts.debug, tvosTag)...)
+	} else {
+		flags = append(flags, productionTags(opts.debug)...)
+	}
 	overlay, err := writeOverlay(filepath.Join(work, "overlay.json"), opts.overlay)
 	if err != nil {
 		return "", err
@@ -133,6 +156,9 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 		return "", err
 	}
 	swift, _ := filepath.Glob(filepath.Join(host, "Sources", "MyGoHost", "*.swift"))
+	if t.tv {
+		swift = tvHostSources(host, swift)
+	}
 	bundle := filepath.Join(dir, dc.Name+".app")
 	os.RemoveAll(bundle)
 	if err := os.MkdirAll(bundle, 0o755); err != nil {
@@ -145,6 +171,9 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 	var frameworks []string
 	for _, f := range []string{"UIKit", "WebKit", "Metal", "QuartzCore", "CoreText", "CoreGraphics", "Security", "CoreFoundation",
 		"UserNotifications", "UniformTypeIdentifiers", "Network", "AVFoundation"} {
+		if t.tv && f == "WebKit" {
+			continue // tvOS has none
+		}
 		frameworks = append(frameworks, "-framework", f)
 	}
 	for _, f := range plugins.frameworks() {
@@ -192,7 +221,15 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 	if err := embedExtensions(bundle, exts); err != nil {
 		return "", err
 	}
-	manifest, err := privacyManifest(c, filepath.Join(bundle, exe))
+	bins := []string{filepath.Join(bundle, exe)}
+	modules, err := filepath.Glob(filepath.Join(bundle, "Frameworks", "*.framework"))
+	if err != nil {
+		return "", err
+	}
+	for _, d := range modules {
+		bins = append(bins, filepath.Join(d, strings.TrimSuffix(filepath.Base(d), ".framework")))
+	}
+	manifest, err := privacyManifest(c, bins...)
 	if err != nil {
 		return "", err
 	}
@@ -203,8 +240,12 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
 	if err != nil {
 		return "", err
 	}
-	if dc.Icon != "" || dc.IOS.Icon != "" || dc.IOS.LaunchScreen != nil {
-		assets, err := t.compileAssets(dc, work, bundle)
+	compile := t.compileAssets
+	if t.tv {
+		compile = t.compileTVAssets
+	}
+	if t.tv && dc.TVOS.Icon != nil || !t.tv && (dc.Icon != "" || dc.IOS.Icon != "" || dc.IOS.LaunchScreen != nil) {
+		assets, err := compile(dc, work, bundle)
 		if err != nil {
 			return "", err
 		}
@@ -295,6 +336,9 @@ func (t *iosToolchain) infoPlist(c *Config, exe string) (map[string]any, error) 
 	}
 	if t.goarch == "arm64" {
 		m["UIRequiredDeviceCapabilities"] = []any{"arm64"}
+	}
+	if t.tv {
+		tvInfoPlist(m, t.simulator)
 	}
 	if len(c.URLSchemes) > 0 {
 		var schemes []any
@@ -594,29 +638,33 @@ var privacyAPIs = []struct {
 	{"NSPrivacyAccessedAPICategoryUserDefaults", "CA92.1", []string{"OBJC_CLASS_$_NSUserDefaults"}, nil},
 }
 
-// privacyManifest is the PrivacyInfo.xcprivacy of the executable bin: the
-// app's own (ios/PrivacyInfo.xcprivacy in the project), for what it
-// collects or tracks, else the reasons for the APIs bin uses, without
-// tracking or data collected.
-func privacyManifest(c *Config, bin string) ([]byte, error) {
+// privacyManifest is the PrivacyInfo.xcprivacy of the executable and the
+// native modules' frameworks, bins: the app's own (ios/PrivacyInfo.xcprivacy
+// in the project), for what it collects or tracks, else the reasons for the
+// APIs bins use, without tracking or data collected.
+func privacyManifest(c *Config, bins ...string) ([]byte, error) {
 	if own, err := os.ReadFile(c.path(filepath.Join("ios", "PrivacyInfo.xcprivacy"))); err == nil {
 		return own, nil
 	}
-	out, err := exec.Command("xcrun", "nm", "-u", bin).Output()
-	if err != nil {
-		return nil, err
-	}
 	imported := map[string]bool{}
-	for _, l := range strings.Split(string(out), "\n") {
-		s := strings.TrimPrefix(strings.TrimSpace(l), "_")
-		if i := strings.IndexByte(s, '$'); i > 0 && !strings.HasPrefix(s, "OBJC_") {
-			s = s[:i] // stat$INODE64
+	var data []byte
+	for _, bin := range bins {
+		out, err := exec.Command("xcrun", "nm", "-u", bin).Output()
+		if err != nil {
+			return nil, err
 		}
-		imported[s] = true
-	}
-	data, err := os.ReadFile(bin)
-	if err != nil {
-		return nil, err
+		for _, l := range strings.Split(string(out), "\n") {
+			s := strings.TrimPrefix(strings.TrimSpace(l), "_")
+			if i := strings.IndexByte(s, '$'); i > 0 && !strings.HasPrefix(s, "OBJC_") {
+				s = s[:i] // stat$INODE64
+			}
+			imported[s] = true
+		}
+		b, err := os.ReadFile(bin)
+		if err != nil {
+			return nil, err
+		}
+		data = append(data, b...)
 	}
 	accessed := []any{}
 	for _, api := range privacyAPIs {
@@ -662,14 +710,23 @@ func checkPrivateAPIs(bin string) error {
 // buildIOS builds the app for iOS: a signed .ipa for devices (and the App
 // Store), or with simulator an .app for the simulator.
 func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
-	c = c.forIOS()
-	t, err := newIOSToolchain(c, simulator)
+	return buildApple(c.forIOS(), opts, simulator, false)
+}
+
+// buildApple is buildIOS, and with tv buildTVOS, whose configuration c is.
+func buildApple(c *Config, opts buildOptions, simulator, tv bool) ([]string, error) {
+	t, err := newAppleToolchain(c, simulator, tv)
 	if err != nil {
 		return nil, err
 	}
 	exts, err := iosExtensions(c, c)
 	if err != nil {
 		return nil, err
+	}
+	if tv {
+		if err := tvExtensionTargets(exts, simulator); err != nil {
+			return nil, err
+		}
 	}
 	var prof *profile
 	if !simulator {
@@ -678,9 +735,9 @@ func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
 			return nil, err
 		}
 	}
-	name := "ios-arm64"
+	name := strings.ToLower(t.system()) + "-arm64"
 	if simulator {
-		name = "ios-simulator"
+		name = strings.ToLower(t.system()) + "-simulator"
 	}
 	out := c.path(filepath.Join(c.Out, name))
 	stage := out + ".staging"
@@ -689,7 +746,7 @@ func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
 		return nil, err
 	}
 	defer os.RemoveAll(stage)
-	tk := con.start("Building for iOS" + map[bool]string{true: " (simulator)"}[simulator])
+	tk := con.start("Building for " + t.system() + map[bool]string{true: " (simulator)"}[simulator])
 	bundle, err := t.buildApp(context.Background(), c, c, tk, opts, stage, exts)
 	if err == nil {
 		err = checkPrivateAPIs(filepath.Join(bundle, c.executableName()))
@@ -709,7 +766,7 @@ func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
 		err = packIPA(opts.work, bundle, artifact)
 		os.RemoveAll(bundle)
 	}
-	if err := tk.end(err, "Built for iOS"); err != nil {
+	if err := tk.end(err, "Built for "+t.system()); err != nil {
 		return nil, err
 	}
 	if err := replacePath(stage, out); err != nil {
@@ -781,6 +838,7 @@ type profile struct {
 	certs                         []string // the SHA-1s of the certificates it allows
 	identity, identityName        string   // the keychain's identity that signs with it
 	devices                       []string // the UDIDs it lists, for development and ad hoc
+	platforms                     []string // the systems it is for: iOS (and what runs its apps), or tvOS
 	entitlements                  map[string]any
 }
 
@@ -808,13 +866,14 @@ func readProfile(path string) (*profile, error) {
 		ExpirationDate        time.Time
 		ProvisionsAllDevices  bool
 		ProvisionedDevices    []string
+		Platform              []string
 		DeveloperCertificates []string
 		Entitlements          map[string]any
 	}
 	if err := json.Unmarshal(js, &d); err != nil {
 		return nil, fmt.Errorf("%s: %v", path, err)
 	}
-	p := &profile{path: path, name: d.Name, uuid: d.UUID, expires: d.ExpirationDate, devices: d.ProvisionedDevices, entitlements: d.Entitlements}
+	p := &profile{path: path, name: d.Name, uuid: d.UUID, expires: d.ExpirationDate, devices: d.ProvisionedDevices, platforms: d.Platform, entitlements: d.Entitlements}
 	if len(d.TeamIdentifier) > 0 {
 		p.team = d.TeamIdentifier[0]
 	}
@@ -894,6 +953,7 @@ type profileWant struct {
 	name             string // a name or UUID the configuration gives, or ""
 	dist             string // the kind it must be, unless it is named
 	device           string // the UDID it must list, or ""
+	platform         string // the system it must be for, or "": iOS or tvOS
 	now              time.Time
 }
 
@@ -915,6 +975,10 @@ func chooseProfile(all []*profile, ids map[string]string, w profileWant) (*profi
 		}
 		if p.kind != w.dist && w.name == "" {
 			near = append(near, fmt.Sprintf("%q (%s)", p.name, p.kind))
+			continue
+		}
+		if w.platform != "" && len(p.platforms) > 0 && !slices.Contains(p.platforms, w.platform) {
+			near = append(near, fmt.Sprintf("%q (for %s)", p.name, p.platforms[0]))
 			continue
 		}
 		if p.expires.Before(w.now) {
@@ -954,7 +1018,11 @@ func pickProfile(c *Config, dist, device string) (*profile, error) {
 // findProfile finds the provisioning profile want asks for, whose
 // certificate is among ids; key is the setting that names one.
 func findProfile(c *Config, want profileWant, ids map[string]string, key string) (*profile, error) {
-	want.now = time.Now()
+	want.now, want.platform = time.Now(), "iOS"
+	if c.tv {
+		want.platform = "tvOS"
+		key = "tv" + strings.TrimPrefix(key, "i") // tvos.provisioningProfile
+	}
 	var all []*profile
 	if strings.HasSuffix(want.name, ".mobileprovision") {
 		p, err := readProfile(c.path(want.name))
@@ -1161,8 +1229,12 @@ func opaqueImage(img image.Image) *image.NRGBA {
 }
 
 // mobilePlatform returns the build of a platform of phones: ios (or
-// ios/arm64) for devices, ios/simulator, android, android/<arch>.
+// ios/arm64) for devices, ios/simulator, tvos and tvos/simulator for Apple
+// TVs, android, android/<arch>.
 func mobilePlatform(p string) (func(*Config, buildOptions) ([]string, error), bool) {
+	if simulator, ok := tvPlatforms[p]; ok {
+		return func(c *Config, o buildOptions) ([]string, error) { return buildTVOS(c, o, simulator) }, true
+	}
 	switch p {
 	case "ios", "ios/arm64":
 		return func(c *Config, o buildOptions) ([]string, error) { return buildIOS(c, o, false) }, true

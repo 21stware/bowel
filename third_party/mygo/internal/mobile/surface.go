@@ -312,8 +312,9 @@ func (s *surface) SetBackAvailable(on bool) {
 	s.w.b.call(&wire.SetBackAvailable{ID: s.w.id, On: on}, nil)
 }
 
-// CanStack: a window of its own scene, or one a surface holds, is in no stack.
-func (s *surface) CanStack() bool { return !s.w.opts.OwnScene && s.w.parent == nil }
+// CanStack: a window of its own scene, or one a surface holds, is in no stack;
+// an Apple TV has none, and its routers show their pages themselves.
+func (s *surface) CanStack() bool { return !appleTV && !s.w.opts.OwnScene && s.w.parent == nil }
 
 // StackMoves: UIKit's navigation controller moves its screens; Android's apps
 // move their pages themselves.
@@ -332,7 +333,7 @@ func (s *surface) StackShown() { s.w.b.call(&wire.StackShown{ID: s.w.id}, nil) }
 
 // TitleScrolls is true on iOS, whose navigation bar collapses its large
 // title as the page scrolls under it.
-func (s *surface) TitleScrolls() bool { return runtime.GOOS == "ios" }
+func (s *surface) TitleScrolls() bool { return runtime.GOOS == "ios" && !appleTV }
 
 func (s *surface) SetTitleScroll(y float64) {
 	s.w.b.call(&wire.SetTitleScroll{ID: s.w.id, Y: y}, nil)

@@ -490,7 +490,7 @@ func railFoot(p *pal) float32 {
 // packFoot reports whether p's pack lays something along the window's
 // bottom edge (a snowbank's ridge), which a page ends above.
 func packFoot(p *pal) bool {
-	if p.pack == nil || tvPlain() {
+	if p.pack == nil {
 		return false
 	}
 	sf := p.pack.Surface("window")

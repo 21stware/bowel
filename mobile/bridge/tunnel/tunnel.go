@@ -11,7 +11,9 @@
 package tunnel
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -39,6 +41,10 @@ const SocketName = "c.sock"
 
 const tunFDFile = "tun.fd"
 
+// maxSocketPath is the longest path a unix socket may have on Apple's
+// systems (sun_path, 104 bytes with the zero at its end).
+const maxSocketPath = 103
+
 // Start blocks until the core is up, or returns why it could not start.
 // memLimitMB bounds the Go heap softly; 0 leaves it alone.
 func Start(dir string, fd int32, memLimitMB int32) error {
@@ -53,6 +59,11 @@ func Start(dir string, fd int32, memLimitMB int32) error {
 	debug.SetGCPercent(50)
 
 	raw, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	if errors.Is(err, fs.ErrNotExist) {
+		// An Apple TV empties the folder when it needs the room; the app
+		// writes it again as it opens.
+		return fmt.Errorf("no config yet: open Bowel and turn the VPN on there (%w)", err)
+	}
 	if err != nil {
 		return err
 	}
@@ -81,9 +92,15 @@ func Start(dir string, fd int32, memLimitMB int32) error {
 	if s, _ := cfg["external-controller-unix"].(string); s != "" {
 		sock = s
 	}
-	_ = os.Remove(sock)
+	var opts []hub.Option
+	// A socket's path takes 103 bytes. The folder on an Apple TV is past
+	// that, and the app's config has a port of its own then.
+	if len(sock) <= maxSocketPath {
+		_ = os.Remove(sock)
+		opts = append(opts, hub.WithExternalControllerUnix(sock))
+	}
 	prepareSites(patched)
-	if err := hub.Parse(patched, hub.WithExternalControllerUnix(sock)); err != nil {
+	if err := hub.Parse(patched, opts...); err != nil {
 		return err
 	}
 	running = true

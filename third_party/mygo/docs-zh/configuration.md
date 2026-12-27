@@ -169,6 +169,23 @@ export default defineConfig({
 | `extensions` | | 预先构建的应用扩展，如 Network Extension，每个有 `path`，即它的 `.appex`，以及 `provisioningProfile`：复制进 `PlugIns/`，用它们各自的描述文件签名（见[应用扩展](mobile/building.md#应用扩展)） |
 | `infoPlist` | | Info.plist 的额外键，会替换 MyGo 自己的，如用途说明 |
 
+## tvos
+
+Apple TV 应用（见 [Apple TV](mobile/building.md#apple-tv)）。这里没写、默认值为“同 `ios`”的字段取自 [ios](#ios)，`ios.team` 也是；`ios` 的其他字段与它无关。
+
+| 字段 | 默认值 | |
+|---|---|---|
+| `identifier` | 同 `ios` | Apple TV 应用的 bundle identifier；两者相同时，在 App Store 上是同一个应用 |
+| `minimumSystemVersion` | `"17.0"` | 应用支持的最旧 tvOS 版本 |
+| `provisioningProfile` | 已安装的描述文件中最合适的一个 | 签名所用的描述文件，须是 tvOS 的，同 `ios.provisioningProfile` |
+| `distribution` | 同 `ios` | 构建的用途，同 `ios.distribution` |
+| `buildNumber` | 同 `ios` | `CFBundleVersion`，同一版本每次上传都必须增大 |
+| `icon` | | 主屏幕的图标：`front`，一个带透明度的 PNG，放在 `background`（一种颜色）上，高度占 `scale`（0.7），四周透明的部分不算 |
+| `topShelf` | 由 `icon` 画出 | 顶部展示图，焦点在应用上时铺满屏幕，字段相同（`scale` 为 0.42）：图标颜色很亮时，给它一种安静的颜色 |
+| `entitlements` | 描述文件允许的全部 | 发布版应用声明的权限的属性列表，同 `ios.entitlements` |
+| `extensions` | | 为 tvOS 预先构建的应用扩展，同 `ios.extensions` |
+| `infoPlist` | | Info.plist 的额外键，会替换 MyGo 自己的 |
+
 ## android
 
 | 字段 | 默认值 | |

@@ -82,6 +82,10 @@ func (u *UI) updateLine() *updateLine {
 			return &updateLine{dot: "accent", percent: -1, text: fmt.Sprintf(i18n.T("%s 已就绪 · 重启以完成更新", "%s is ready · restart to finish"), up.Version), open: open, tip: tip,
 				short: i18n.T("重启以完成更新", "Restart to update"), detail: updateRestartHint(),
 				actions: []updateAction{{"update-restart", i18n.T("立即重启", "Restart now"), updateRestartHint(), func() { go u.app.restartUpdate() }}}}
+		case updateAPKReady: // a TV's: Android asks before it installs
+			text := fmt.Sprintf(i18n.T("%s 已下载", "%s downloaded"), up.Version)
+			return &updateLine{dot: "accent", percent: -1, text: text, open: open, tip: tip, short: text, detail: firstLine(up.Error),
+				actions: []updateAction{{"update-install", i18n.T("安装", "Install"), "", func() { go u.app.confirmAPKUpdate() }}}}
 		case updateDownloading:
 			if up.Percent >= 100 {
 				return &updateLine{percent: -1, busy: true, text: i18n.T("正在安装…", "Installing…"), short: i18n.T("正在安装…", "Installing…")}
@@ -183,10 +187,6 @@ func (u *UI) panelUpdate(p *pal) {
 // version and install it without waiting for the reminder. Its words follow
 // the update; its buttons are made anew as what they can do changes.
 func (u *UI) updateRow(p *pal) {
-	if optTV {
-		u.tvUpdateRow(p)
-		return
-	}
 	title := i18n.T("软件更新", "Software update")
 	desc := func() string {
 		snap := u.snap.Get()
@@ -208,6 +208,10 @@ func (u *UI) updateRow(p *pal) {
 			return v + "，" + updateInstallHint()
 		case up.Status == updateReady:
 			return fmt.Sprintf(i18n.T("新版本 %s 已装好，重启后生效。", "Version %s is installed and takes effect after a restart. "), up.Version) + updateRestartHint()
+		case up.Status == updateAPKReady && up.Error != "": // what Android asks for first
+			return firstLine(up.Error)
+		case up.Status == updateAPKReady:
+			return fmt.Sprintf(i18n.T("%s 已下载", "%s downloaded"), up.Version)
 		case up.Status == updateDownloading && up.Percent < 100:
 			return fmt.Sprintf(i18n.T("下载 %d%%", "Downloading %d%%"), up.Percent)
 		case up.Status == updateFailed:
@@ -268,6 +272,9 @@ func (u *UI) updateRow(p *pal) {
 			case r.status == updateReady:
 				log()
 				btn(p, i18n.T("立即重启", "Restart now")).Key("update-restart").OnClick(func() { go u.app.restartUpdate() })
+			case r.status == updateAPKReady:
+				log()
+				btn(p, i18n.T("安装", "Install")).Key("update-install").OnClick(func() { go u.app.confirmAPKUpdate() })
 			case r.percent >= 0:
 				updateBar(p, r.percent)
 				btn(p, i18n.T("取消", "Cancel")).Key("update-cancel").OnClick(func() { go u.app.cancelUpdate() })

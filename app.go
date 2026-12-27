@@ -2247,7 +2247,10 @@ func (a *App) selectNode(routeID, node string) error {
 	if a.importedNow() != nil {
 		return a.selectMember(routes.Group(r), a.sourceName(node))
 	}
-	if _, err := a.core.Client(); err != nil {
+	// On iOS no core runs with the VPN off, and the node picked then is the
+	// one the VPN starts with.
+	idle := onIOS && a.core.Status().State == core.Stopped
+	if _, err := a.core.Client(); err != nil && !idle {
 		return err
 	}
 	done := a.begin("node:" + routeID)
@@ -2257,7 +2260,7 @@ func (a *App) selectNode(routeID, node string) error {
 		return err
 	}
 	a.keepMeasured()
-	if node != "" {
+	if node != "" && !idle {
 		go a.probe(node)
 	}
 	return nil

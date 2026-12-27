@@ -70,10 +70,10 @@ func TestProviderUseSets(t *testing.T) {
 	}
 }
 
-// On a TV's 管理提供商 it is answered with the remote: what is so has the focus, the
+// On a TV it is answered with the remote: what is so has the focus, the
 // arrows go through the answers and OK chooses.
 func TestTVProviderUse(t *testing.T) {
-	u, tt := tvFullFixture(t, "providers", func(u *UI) {
+	u, tt := remoteFixture(t, "providers", func(u *UI) {
 		u.editSnap(func(s *Snapshot) {
 			s.Providers[0].Routing = ProviderRouting{Groups: 12, Rules: 8123, InUse: true, Below: true}
 		})

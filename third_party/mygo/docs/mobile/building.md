@@ -5,6 +5,8 @@
 ```sh
 mygo build -platform ios             # dist/ios-arm64/<slug>-<version>.ipa, signed
 mygo build -platform ios/simulator   # dist/ios-simulator/<name>.app
+mygo build -platform tvos            # dist/tvos-arm64/<slug>-<version>.ipa, signed
+mygo build -platform tvos/simulator  # dist/tvos-simulator/<name>.app
 mygo build -platform android         # dist/android/<slug>-<version>.apk and .aab
 mygo build -platform android/arm64   # one ABI: arm64, arm or amd64
 ```
@@ -87,6 +89,41 @@ simulator's build signs extensions ad hoc. `mygo dev` on a device signs them
 with development profiles, and the development app, `com.example.vpn.dev`,
 carries the extension as `com.example.vpn.dev.tunnel`: derive the extension's
 identifier in the app's code from `Bundle.main.bundleIdentifier`.
+
+## Apple TV
+
+`mygo build -platform tvos` builds the app for Apple TV, for a project whose
+interface is native (`ui`): tvOS has no web views. Go has no tvOS of its own,
+so the code is the iOS app's, `GOOS=ios`, built with Apple TV's SDK and the
+build tag `tvos`:
+
+```go
+//go:build tvos
+
+package main
+
+const onTV = true
+```
+
+Go files for iPhones and iPads alone say `//go:build ios && !tvos`, and Swift
+tells the two apart with `#if os(tvOS)`. A native module or plugin for iOS is
+built for tvOS too where the app's packages use it: name `.tvOS(.v17)` among
+the platforms of its `Package.swift`, or keep its package out with the tag.
+
+The remote's presses reach the app as keys, which
+[`SetSpatialFocus`](../ui/input.md) turns into moves of the focus: the arrows,
+also by swiping on the touch surface, and the center as Enter. The Back button is the app's as long as something in it takes Escape
+or Back; with nothing left to close, it leaves the app, as tvOS asks for. A
+window is 960 by 540 points, drawn at the screen's full resolution. A text
+field brings up the system's keyboard over the whole screen, where an iPhone
+nearby can type.
+
+An app has no folder on Apple TV that lasts but its caches, which the system
+empties when it needs the space, and up to 500 KB in `UserDefaults`.
+
+The `tvos` section of the configuration sets the rest (see
+[Configuration](../configuration.md#tvos)). There is no `mygo dev` for Apple
+TV yet.
 
 ## Publishing
 

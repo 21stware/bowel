@@ -43,6 +43,24 @@
       ]
     }
   },
+  "tvos": {
+    "icon": {
+      "background": "#DDFB4C",
+      "front": "assets/icon/android-foreground.png"
+    },
+    "topShelf": {
+      "background": "#171615",
+      "front": "assets/icon/tvos-shelf.png"
+    },
+    "entitlements": "mobile/ios/Bowel.entitlements",
+    "infoPlist": {
+      "ITSAppUsesNonExemptEncryption": null,
+      "NSLocalNetworkUsageDescription": "Takes settings from your phone's browser, and finds other devices running Bowel on this network.",
+      "NSBonjourServices": [
+        "_bowel._tcp"
+      ]
+    }
+  },
   "android": {
     "adaptiveIcon": {
       "foreground": "assets/icon/android-foreground.png",

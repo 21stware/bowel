@@ -199,10 +199,6 @@ func (u *UI) skinTabs(p *pal) {
 	tabs := []string{skinTabGallery, skinTabMine}
 	sel := func() int { return slices.Index(tabs, g.tab()) }
 	set := func(i int) { g.update(func(s *skinGalleryState) { s.tab = tabs[i] }) }
-	if optTV {
-		optTVUI.tvChoiceBtn(p, "skin-tabs", i18n.T("皮肤", "Skin"), labels, sel, set)
-		return
-	}
 	seg := ui.SegmentedBase(mirror(sel, set))
 	segTrack(seg.Group, p, ctlM).Key("skin-tabs").Label(i18n.T("皮肤", "Skin")).Children(func() {
 		for i, l := range labels {
@@ -217,10 +213,7 @@ func (u *UI) skinTabs(p *pal) {
 // share its width: two at least. narrow says a card has no room for its name
 // and what it does in one row.
 func skinGrid(key string, body func(narrow func() bool)) {
-	least, gap := float32(200), float32(14)
-	if optTV {
-		least = 260
-	}
+	const least, gap = 200, 14
 	grid := ui.Box().Key(key)
 	gw := grid.Size()
 	cols := func() int { return max(2, int((gw.Get().Width+gap)/(least+gap))) }
@@ -234,11 +227,7 @@ func skinGrid(key string, body func(narrow func() bool)) {
 	}
 	// The cards' pictures, not the edge drawn around the one worn, are in
 	// line with the words above.
-	edge := float32(-skinTilePad)
-	if optTV {
-		edge = 0
-	}
-	grid.Style(style.Gap(gap), style.Align(style.Start), style.MinWidth(0), style.Margin(0, edge), style.Columns(func() style.TrackList { return style.Repeat(cols(), style.Fr(1)) }))
+	grid.Style(style.Gap(gap), style.Align(style.Start), style.MinWidth(0), style.Margin(0, -skinTilePad), style.Columns(func() style.TrackList { return style.Repeat(cols(), style.Fr(1)) }))
 	grid.Children(func() { body(narrow) })
 }
 
@@ -301,12 +290,7 @@ func (t skinTile) make(p *pal) ui.Element {
 	} else {
 		b.Style(style.When(on, style.BorderColor(p.ink)))
 	}
-	if optTV {
-		tvFocusRoom(b, p)
-		optTVUI.tvRefocus(b, "tv-"+t.key)
-	} else {
-		b.Tooltip(t.tip)
-	}
+	b.Tooltip(t.tip)
 	made := optNow()
 	return b.OnClick(func() {
 		if a := t.act(); a == skinGet || a == skinWear {
@@ -515,7 +499,7 @@ func (u *UI) mySkins(p *pal, st *skingallery.Store) {
 			})
 		})
 	})
-	if st != nil && !optTV {
+	if st != nil && filesAndCamera() {
 		u.ownSkins(p, st)
 	}
 }
@@ -551,12 +535,7 @@ func (u *UI) skinKeeping(p *pal, st *skingallery.Store, id string) {
 	if !ok {
 		return
 	}
-	remove := func() {
-		if tvMode() { // the remote's focus is on what goes
-			u.tvFocusBack("tv-choice:skin-tabs")
-		}
-		u.removeSkin(st, id)
-	}
+	remove := func() { u.removeSkin(st, id) }
 	made := optNow()
 	ui.DynamicOn(func() skinKeep {
 		s := g.st.Get()
@@ -736,12 +715,6 @@ func (u *UI) installSkin(st *skingallery.Store, e skingallery.Entry, use bool) {
 	go func() {
 		err := st.Install(context.Background(), e)
 		galleryUpdate(u, func() {
-			done := func() {}
-			if key := "tv-skin:" + e.ID; tvMode() && u.tvOn(key) {
-				// The remote is on the card, which moves among those on the
-				// TV, and goes along.
-				done = func() { u.tvFocusBack(key) }
-			}
 			g.update(func(s *skinGalleryState) {
 				delete(s.busy, e.ID)
 				s.rev++
@@ -753,7 +726,6 @@ func (u *UI) installSkin(st *skingallery.Store, e skingallery.Entry, use bool) {
 			if use && skinUsable(e.ID) {
 				u.wearing(e.ID)
 			}
-			done()
 		})
 	}()
 }

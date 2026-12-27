@@ -509,41 +509,9 @@ func (u *UI) slideIn(e ui.Element, from float32) ui.Element {
 }
 
 // narrowRow is group rid in the list: the grip to drag it by, its color,
-// name and exit, and its delay over its rules and share. On a TV, whose
-// remote cannot drag it, ↑ and ↓ beside it (tvMoves). sel is the group
-// open.
-func (u *UI) narrowRow(p *pal, rid string, sel func() string, inPage bool) {
-	if !tvNative() || !routes.Movable(rid) || u.importedNow() {
-		u.narrowEntry(p, rid, sel, inPage)
-		return
-	}
-	ui.Row().Key("tv:"+rid).Style(style.Gap(4), style.Padding(0, 8, 0, 0), style.Align(style.Center)).Children(func() {
-		u.narrowEntry(p, rid, sel, inPage).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
-		// A phone's ↑ and ↓ (routesPhoneRow): 其他流量 stays last.
-		// Made for the order and for the group's name, which each is
-		// called by.
-		type moves struct{ order, name string }
-		now := func() moves {
-			return moves{strings.Join(u.shownSettings().Routing.GroupOrder(), "\x00"), u.listedRoute(rid).Name}
-		}
-		ui.DynamicOn(now, func(m moves) {
-			order := u.settingsNow().Routing.GroupOrder()
-			at := slices.Index(order, rid)
-			var up, down func()
-			if at > 0 && routes.Movable(order[at-1]) {
-				up = func() { u.routesPhoneMoveTo(rid, order[at-1]) }
-			}
-			if at >= 0 && at < len(order)-1 && routes.Movable(order[at+1]) {
-				down = func() { u.routesPhoneMoveTo(rid, order[at+1]) }
-			}
-			u.tvMoves(p, "group:"+rid, m.name, up, down)
-		})
-	})
-}
-
-// narrowEntry is narrowRow's own: the row, dragged to reorder. What it
-// shows follows the group.
-func (u *UI) narrowEntry(p *pal, rid string, sel func() string, inPage bool) ui.Element {
+// name and exit, and its delay over its rules and share. sel is the group
+// open. What it shows follows the group.
+func (u *UI) narrowRow(p *pal, rid string, sel func() string, inPage bool) ui.Element {
 	r := func() RouteView { return u.listedRoute(rid) }
 	on := func() bool { return sel() == rid }
 	b := sideRow(p, rid).Style(style.Opacity(func() float32 {
@@ -567,7 +535,7 @@ func (u *UI) narrowEntry(p *pal, rid string, sel func() string, inPage bool) ui.
 		}
 		return u.slideIn(e, from)
 	}
-	remoteFollows(b, func() { u.openGroup(rid) }).FocusStart(on)
+	remoteFollows(b, func() bool { return u.cellSub().Get() == rid }, func() { u.openGroup(rid) }).FocusStart(on)
 	open := func() {
 		u.openGroup(rid)
 		if remoteUI() {
