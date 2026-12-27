@@ -42,6 +42,10 @@ type VPN interface {
 	// OnStatus calls f with each change of the tunnel's status, with why it
 	// went off when it did by itself (reason, "" otherwise).
 	OnStatus(f func(status, reason string)) io.Closer
+	// SetWidget leaves state, a JSON object, for the app's widgets
+	// (mobile/ios/Widget), which read it from the App Group folder, and has
+	// them show it.
+	SetWidget(state string)
 	// FlutterPrefs is the choices the Flutter app kept in the app's
 	// UserDefaults (bowel.prefs: the look, 断线后自动接管), a JSON object of
 	// strings; "" when it kept none, or they were forgotten.

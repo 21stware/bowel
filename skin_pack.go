@@ -113,6 +113,7 @@ func skinsChanged() {
 	u.win.Update(func() {
 		skinsMade.remake()
 		u.settingsRedraw()
+		u.app.emitAgain()
 	})
 }
 

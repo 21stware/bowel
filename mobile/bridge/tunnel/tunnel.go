@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
 // Package tunnel runs mihomo as a library inside the iOS packet tunnel
-// extension. It reads the config.yaml the app wrote into the App Group
-// folder, points the core's TUN at the utun descriptor the system gave the
-// extension and serves the controller on a unix socket in the same folder.
+// extension. It reads the config the app wrote into the App Group folder,
+// points the core's TUN at the utun descriptor the system gave the extension
+// and serves the controller on a unix socket in the same folder.
 //
 // It is a package of its own so the extension links mihomo and the app does
 // not: gomobile builds one framework for each.
@@ -45,6 +45,36 @@ const tunFDFile = "tun.fd"
 // systems (sun_path, 104 bytes with the zero at its end).
 const maxSocketPath = 103
 
+// The configs the app leaves in its folder. config.yaml is the one it last
+// made, which has no TUN when the VPN was off then. A tunnel it does not start
+// itself, but its widget, Control Center or the system's settings do, may find
+// that one: it runs readyFile, made as the VPN would be on.
+const (
+	configFile = "config.yaml"
+	readyFile  = "config.on.yaml"
+)
+
+// readConfig returns the config to run and its TUN.
+func readConfig(dir string) (cfg, tun map[string]any, err error) {
+	for _, name := range []string{configFile, readyFile} {
+		raw, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			if name == readyFile && os.IsNotExist(err) {
+				break
+			}
+			return nil, nil, err
+		}
+		cfg = nil
+		if err := yaml.Unmarshal(raw, &cfg); err != nil {
+			return nil, nil, err
+		}
+		if tun, _ = cfg["tun"].(map[string]any); tun != nil {
+			return cfg, tun, nil
+		}
+	}
+	return nil, nil, fmt.Errorf("config has no tun section")
+}
+
 // Start blocks until the core is up, or returns why it could not start.
 // memLimitMB bounds the Go heap softly; 0 leaves it alone.
 func Start(dir string, fd int32, memLimitMB int32) error {
@@ -58,7 +88,7 @@ func Start(dir string, fd int32, memLimitMB int32) error {
 	}
 	debug.SetGCPercent(50)
 
-	raw, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	cfg, tun, err := readConfig(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		// An Apple TV empties the folder when it needs the room; the app
 		// writes it again as it opens.
@@ -66,14 +96,6 @@ func Start(dir string, fd int32, memLimitMB int32) error {
 	}
 	if err != nil {
 		return err
-	}
-	var cfg map[string]any
-	if err := yaml.Unmarshal(raw, &cfg); err != nil {
-		return err
-	}
-	tun, _ := cfg["tun"].(map[string]any)
-	if tun == nil {
-		return fmt.Errorf("config has no tun section")
 	}
 	tun["file-descriptor"] = int(fd)
 	// The app names the same descriptor when it reloads the config.

@@ -7,6 +7,9 @@ import Network
 import NetworkExtension
 import Tunnel
 import os
+#if canImport(WidgetKit)
+    import WidgetKit
+#endif
 
 let groupID = "group.com.willingforce.bowel"
 
@@ -39,7 +42,27 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         return d
     }
 
+    /// There while the tunnel is off because it was stopped, for the app to
+    /// find when it opens again (app_ios.go).
+    private var stopped: URL { dir.appendingPathComponent("stopped") }
+
+    /// There while the last start failed, for the widgets and Control Center
+    /// to say: the system shows nothing of it.
+    private var failedMark: URL { dir.appendingPathComponent("failed") }
+
+    /// Has the app's widgets and its switch in Control Center look again: the
+    /// app need not run while the tunnel comes and goes. An Apple TV has
+    /// neither, nor WidgetKit.
+    private static func showChange() {
+        #if canImport(WidgetKit)
+            WidgetCenter.shared.reloadAllTimelines()
+            if #available(iOS 18.0, *) { ControlCenter.shared.reloadAllControls() }
+        #endif
+    }
+
     override func startTunnel(options: [String: NSObject]?, completionHandler: @escaping (Error?) -> Void) {
+        try? FileManager.default.removeItem(at: stopped)
+        try? FileManager.default.removeItem(at: failedMark)
         startSampler()
         watchMemoryPressure()
         let s = NEPacketTunnelNetworkSettings(tunnelRemoteAddress: "127.0.0.1")
@@ -73,6 +96,8 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
                     self.watchNetwork()
                 }
                 completionHandler(err)
+                // Once the system has it as connected, or as failed.
+                self.queue.asyncAfter(deadline: .now() + 1) { Self.showChange() }
             }
         }
     }
@@ -82,11 +107,17 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private func failed(_ step: String, _ error: Error?) {
         let why = error.map { "\($0 as NSError)" } ?? "none found"
         os_log("start failed: %{public}@: %{public}@", log: log, type: .error, step, why)
+        FileManager.default.createFile(atPath: failedMark.path, contents: nil)
+        queue.asyncAfter(deadline: .now() + 1) { Self.showChange() }
         queue.sync { self.sample(note: "failed: \(step): \(why)") }
     }
 
     override func stopTunnel(with reason: NEProviderStopReason, completionHandler: @escaping () -> Void) {
         os_log("stop reason %d", log: log, Int(reason.rawValue))
+        // Turned off here or in the system's settings, or another VPN took over.
+        if [.userInitiated, .configurationDisabled, .configurationRemoved, .superceded].contains(reason) {
+            FileManager.default.createFile(atPath: stopped.path, contents: nil)
+        }
         paths?.cancel()
         // Written before the core stops: the system ends this process as soon
         // as it has, and a log without a stop would read as a tunnel that died.
@@ -96,6 +127,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         }
         DispatchQueue.global().async {
             TunnelStop()
+            // Before the last word: the process may end with it. The tunnel is
+            // going off by now, which they show as off.
+            Self.showChange()
             completionHandler()
         }
     }
@@ -201,7 +235,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
 
     /// The memory log, for measuring on a device: a line every sampleEvery
     /// seconds and one for each event. It is in the group's caches, where
-    /// `devicectl device copy from` may read it.
+    /// `devicectl device copy from` may read it, with the run's before it
+    /// beside it (tunnel-mem.1.jsonl): a start that failed is followed by one
+    /// that didn't.
     private let memLog: URL = {
         let d = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)!.appendingPathComponent("Library/Caches")
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
@@ -214,7 +250,9 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private static let lowMemory = 8 << 20
 
     private func startSampler() {
-        try? FileManager.default.removeItem(at: memLog)
+        let before = memLog.deletingPathExtension().appendingPathExtension("1.jsonl")
+        try? FileManager.default.removeItem(at: before)
+        try? FileManager.default.moveItem(at: memLog, to: before)
         FileManager.default.createFile(atPath: memLog.path, contents: nil)
         let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now(), repeating: 1, leeway: .milliseconds(200))

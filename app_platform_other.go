@@ -16,6 +16,9 @@ func platformSetup(*App) {}
 // platformStart does nothing on desktops.
 func platformStart(*App) {}
 
+// platformShown does nothing on desktops: the tray follows the snapshot.
+func platformShown(*App, Snapshot) {}
+
 // platformTakeOver does nothing on desktops: only an update leaves a core.
 func platformTakeOver(*App) {}
 
