@@ -617,6 +617,7 @@ func (u *UI) view() {
 	c := ui.Current()
 	u.watch("window")
 	u.showToasts()
+	u.phoneToasts()
 	u.shortcuts()
 	u.escapes(onMobile)
 	keepAgo()
@@ -683,16 +684,18 @@ func (u *UI) window(p *pal) {
 				// Android's or a TV's, 600 wide or more: the pages down the
 				// left, on the navigation rail (ui_phone_rail.go), in place of
 				// the title bar's tabs, light and settings button.
+				// An iPad's are the system's, at the top (topBar).
 				rail := sh != "main"
+				side := rail && !topTabs()
 				// A tablet held upright has them along the bottom instead; the
 				// pages stay as they are while it turns.
 				under := func() bool { s := size.Get(); return railUnder(s.Width, s.Height) }
 				ui.Row().Key("main-row").Style(style.Grow(1), style.When(under, style.Direction(style.Vertical))).Children(func() {
-					if rail {
+					if side {
 						ui.Show(func() bool { return !under() }, func() { u.navRail(p, false) })
 					}
 					u.mainPages(p, rail)
-					if rail {
+					if side {
 						ui.Show(func() bool { return under() && phoneTabBarShown() }, func() { u.navRail(p, true) })
 					}
 				})
@@ -705,7 +708,7 @@ func (u *UI) window(p *pal) {
 		// At a phone's width the shell lays it over its pages, clear of the
 		// tabs (phoneView).
 		ui.Show(func() bool { return u.shellIn(size) != "phone" }, func() {
-			ui.Box().Key("window-deco").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(func() float32 {
+			ui.Box().Key("window-deco").Style(decoBleed(func() float32 {
 				if s := size.Get(); railUnder(s.Width, s.Height) && u.shellIn(size) == "tablet" && phoneTabBarShown() {
 					return phoneTabBarH // a tablet's, along the bottom
 				}
@@ -931,6 +934,8 @@ func (u *UI) mainPages(p *pal, rail bool) {
 		style.When(func() bool { return rail && railUnderNow() }, style.Width(style.Fill), style.Height(style.Auto))).Children(func() {
 		if !rail {
 			u.titleBar(p)
+		} else if topTabs() {
+			u.topBar(p)
 		}
 		// Pages switch at once: a tab is a place, not a story. Keep desktop
 		// tabs alive lazily once visited so switching between them does not

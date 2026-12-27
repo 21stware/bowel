@@ -69,6 +69,8 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | cmd/mygo/resources.go, docs/distribution.md (+ios_resources_test.go) | Bowel 新增 | `resources/ios` 只进 iOS 应用，放在包的最上层。原来当成普通目录发到每个平台，`en.lproj` 等语言目录在 iOS 上放不到系统会读的位置 | 待提上游 |
 | cmd/mygo/ios.go (+ios_resources_test.go) | Bowel 新增 | 打 .ipa 时不带 macOS 的扩展属性，原来每个文件都会多出一个 `__MACOSX/…/._` 文件 | 待提上游 |
 | internal/gpu/vulkan/{vk,shared,vulkan}.go (+layout_test.go, pick_test.go) | Bowel 新增 | Linux Vulkan 选卡时查询 `VkPhysicalDeviceDriverProperties`，跳过声明 `conformanceVersion = 0.0.0.0` 的 Intel 开源 Mesa 驱动（`driverID == 6`，即 Haswell/Ivy Bridge 的 `hasvk`，避免 `i915` `rcs0` 挂起与局部重画花屏）；同时为 `vulkan.Renderer` 实现 `TimedOut()`，在 `VK_ERROR_DEVICE_LOST` 时走退避回退内存绘制，避免异步 DMA-BUF 提交流程绕过退避每 6 秒死循环挂起 | Bowel #753，beta.11 和上游 main 都未包含，待提上游 |
+| ui/{layer,engine}.go, internal/uimigrate/uiapi.go (+ui/covered_test.go) | Bowel 新增 | `Context.Covered`：窗口的视图上面开着什么：没有（提示条和气泡提示不算）、菜单或弹出框、对话框或面板。iPhone 和 iPad 的系统标签栏盖在画面之上，弹窗开着时要让开或不接触摸，原来没有办法知道 | 待提上游 |
+| internal/mobile/ios/Sources/MyGoHost/App.swift | Bowel 新增 | iPadOS 26 的窄窗口里，安全区的顶边算到窗口左上角三个按钮的下方，内容不再被它们压住；宽窗口和全屏不变 | 待提上游 |
 
 ## 还没搬过来的补丁
 

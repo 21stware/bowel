@@ -84,6 +84,8 @@ type engine struct {
 	lastTouch bool
 	// insetsSig is Context.SafeArea's signal, nil until a view reads it.
 	insetsSig *reactive.Signal[Insets]
+	// coveredSig is Context.Covered's signal, nil until a view reads it.
+	coveredSig *reactive.Signal[Covering]
 	// regionChanged reads the user's regional formats again, once a view
 	// asked for them (Region).
 	regionChanged func()

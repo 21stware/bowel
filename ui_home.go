@@ -591,12 +591,12 @@ func (u *UI) homePage(p *pal) {
 	// window under the title bar: a size made up here would show the board
 	// through the cells' end for a frame and then move every cell to its
 	// place, which reads as a blank strip and a bounce.
-	size, bar := board.Size(), c.TitleBar()
+	size := board.Size()
 	lay := ui.NewMemo(func() boardLayout {
 		s := size.Get()
 		if s.Width <= 0 { // as titleBarHeight, which needs the window it runs in
 			s = c.Size().Get()
-			s.Height -= max(bar.Get().Height, 50)
+			s.Height -= overPages()
 		}
 		return u.layBoard(s.Width, s.Height, h.x.Get(), h.colY.Get())
 	})
@@ -627,16 +627,49 @@ func (u *UI) homePage(p *pal) {
 			u.gwAutoDialog(p)
 		}
 	})
-	if u.shell == "main" {
-		u.mapHeadView(func() ui.Rect { return lay.Get().final[mapCellAt] }, func() bool { return u.mapUnderBar(lay.Get()) })
+	if topTabs() {
+		u.boardFoot(p, lay, twisted)
+	}
+	if u.shell == "main" || topTabs() {
+		u.mapHeadView(func() ui.Rect { return lay.Get().final[mapCellAt] }, overPages, func() bool { return u.mapUnderBar(lay.Get()) })
 	}
 }
 
-// mapUnderBar says whether the map's cell is right under the title bar,
-// which it then goes on behind.
+// boardFoot has the board lay go on under an iPad's home indicator, down to
+// the screen's edge: the lines between its last cells, and the fill of one
+// open there. What the cells hold ends above it.
+func (u *UI) boardFoot(p *pal, lay *ui.Memo[boardLayout], twisted func() bool) {
+	safe := ui.Current().SafeArea()
+	foot := ui.Box().Key("board-foot").Style(style.Position(style.Absolute), style.Left(0), style.Right(0),
+		style.Bottom(func() float32 { return -safe.Get().Bottom }), style.Height(func() float32 { return safe.Get().Bottom })).
+		IgnoreInput(true).AccessHidden(true)
+	foot.Draw(func(pt *ui.Painter, r ui.Rect) {
+		l := lay.Peek()
+		if l.column && l.contentH > l.h+.5 || ui.Untrack(twisted) { // a column that scrolls ends further down
+			return
+		}
+		open := u.home.x.Peek()
+		for i, id := range l.ids {
+			b := l.final[i]
+			if id == "" || b.W <= 0 || b.Y+b.H < l.h-.5 {
+				continue
+			}
+			if id == open && id != "map" {
+				pt.Fill(ui.Rect{X: r.X + b.X, Y: r.Y, W: b.W, H: r.H}, p.sheet, 0)
+			}
+			if b.X+b.W < l.w-.5 {
+				pt.Fill(ui.Rect{X: r.X + b.X + b.W, Y: r.Y, W: 1, H: r.H}, p.hair, 0)
+			}
+		}
+	})
+	ui.Watch(func() boardLayout { return lay.Get() }, func(_, _ boardLayout) { foot.Repaint() })
+}
+
+// mapUnderBar says whether the map's cell is right under the title bar, or
+// an iPad's tabs, which it then goes on behind.
 func (u *UI) mapUnderBar(l boardLayout) bool {
 	b := l.final[mapCellAt]
-	return u.shell == "main" && !l.column && b.Y < .5 && b.H > 0
+	return (u.shell == "main" || topTabs()) && !l.column && b.Y < .5 && b.H > 0
 }
 
 // boardCells are the cells, and over them, twisted, the lines and then

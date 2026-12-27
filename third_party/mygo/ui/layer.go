@@ -179,6 +179,7 @@ func (c *Context) pushLayer(l *layer, fn func(root Element)) {
 	}
 	e.layers = slices.Insert(e.layers, at, l)
 	e.restack = true
+	e.coveredChanged()
 	if e.tips != nil {
 		e.tips.layerOpened(l)
 	}
@@ -242,6 +243,7 @@ func (e *engine) popLayer(l *layer) {
 		e.retire(l.root)
 	}
 	e.restack = true
+	e.coveredChanged()
 	e.wake()
 	if had || l.flags&layerModal != 0 && e.focused == 0 {
 		if e.alive(l.ret, l.retGen) && e.shown(l.ret) {
@@ -251,6 +253,54 @@ func (e *engine) popLayer(l *layer) {
 		}
 	}
 	l.root, l.panel = 0, 0
+}
+
+// Covering is what is open over a window's view, the least first.
+type Covering int
+
+const (
+	// Uncovered is nothing, but for toasts and tooltips.
+	Uncovered Covering = iota
+	// CoveredInPart is a menu or another popover: the view shows around it,
+	// and a press there closes it.
+	CoveredInPart
+	// CoveredWhole is a dialog or a sheet, which takes the whole window's
+	// input.
+	CoveredWhole
+)
+
+// Covered is what is open over the window's view. Read in a binding, it
+// follows it. A view of the platform's that an app puts above the window's
+// surface, as a phone's tab bar, covers what is open there too, and takes the
+// presses that would close it: such an app hides it meanwhile, or has it let
+// them through.
+func (c *Context) Covered() Reader[Covering] {
+	e := c.e
+	if e.coveredSig == nil {
+		e.coveredSig = reactive.NewSignal(e.covered())
+	}
+	return e.coveredSig
+}
+
+func (e *engine) covered() Covering {
+	by := Uncovered
+	for _, l := range e.layers {
+		switch {
+		case !l.open || l.flags&(layerTop|layerNoInput|layerUncounted) != 0:
+		case l.flags&layerModal != 0:
+			return CoveredWhole
+		default:
+			by = CoveredInPart
+		}
+	}
+	return by
+}
+
+// coveredChanged tells coveredSig that a layer opened or closed.
+func (e *engine) coveredChanged() {
+	if e.coveredSig != nil {
+		e.coveredSig.Set(e.covered())
+	}
 }
 
 // showLayer opens l while show is true, for as long as the component

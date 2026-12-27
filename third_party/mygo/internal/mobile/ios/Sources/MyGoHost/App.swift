@@ -367,6 +367,12 @@ class HostWindow: UIView {
     /// Tells Go the window's size and what covers it, when they changed.
     func reportSize() {
         var s = holder == nil ? safeAreaInsets : .zero
+        // The buttons of an iPad's window stand in its top corner. A narrow
+        // one has no room beside them, so what covers it goes down to
+        // their foot.
+        if #available(iOS 26.0, *), holder == nil, traitCollection.userInterfaceIdiom == .pad, traitCollection.horizontalSizeClass == .compact {
+            s.top = max(s.top, edgeInsets(for: .safeArea(cornerAdaptation: .vertical)).top)
+        }
         // A large title, in the scroll view standing for the page's
         // content, covers the page further down than the bars.
         if holder == nil, let top = (superview?.next as? ScreenController)?.topInset { s.top = max(s.top, top) }

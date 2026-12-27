@@ -85,6 +85,11 @@ app_android*.go, ui_vpn_android.go  Android: the VPN, the system's side of it, è
 app_update_apk.go          updates on Android: the release's APK, opened in the browser
 flutter_migrate.go         the Flutter app's data, moved over on the first run after the update
 app_ios.go, internal/iosvpn  iOS: the VPN tunnel the core runs in (Swift), the App Group's data folder
+ui_phone_glass.go, internal/iosbars  the iPhone's tab bar and the tools over it, and from iPadOS 26 the iPad's tab bar at the window's
+                           top, which are the system's own (UIKit, Liquid Glass from iOS 26) above the window's surface: they give
+                           way while a dialog, a sheet or a page is over the tabs
+demo_store.go, store_demo.go  the App Store's pictures (scripts/store-shots.sh): the demo a build with -tags storedemo opens in the
+                           simulator in place of the app; no build that ships has it
 internal/droidvpn          Android's VpnService, the tile and the boot receiver (Kotlin), in a process of their own, ":vpn",
                            with the core as its child; the app takes a core that outlived it over (platformTakeOver)
 internal/droidscan         Android's QR scanner (Kotlin)

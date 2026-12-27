@@ -316,7 +316,11 @@ func (u *UI) phoneSettingsList(p *pal, open func(id string), main bool) {
 		})
 		at := ui.NewScrollState()
 		phoneTitleEdge(p, at)
-		ui.ScrollView().Key("phone-set").TrackScroll(at).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space5, 0)).Children(func() {
+		pad := style.Padding(0, 0, space5, 0)
+		if main {
+			pad = u.underTabs("settings", 0, space5)
+		}
+		ui.ScrollView().Key("phone-set").TrackScroll(at).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), pad).Children(func() {
 			// What the search finds, made anew as it changes; the list
 			// without one.
 			ui.DynamicOn(func() string { return strings.Join(searchWords(query.Get()), " ") }, func(q string) {
@@ -329,7 +333,13 @@ func (u *UI) phoneSettingsList(p *pal, open func(id string), main bool) {
 		})
 		// The search at the bottom, within a thumb's reach: on the tab bar,
 		// and on the keyboard while it is up (the root keeps above it, and
-		// the tab bar hides). What it finds lists in the page above it.
+		// the tab bar hides). What it finds lists in the page above it. An
+		// iPhone's is the system's (setBarDock), but in the first run's
+		// window, which has no bars.
+		if main && glassTabs() {
+			u.tabEdge(p, "settings")
+			return
+		}
 		ui.Row().Style(style.NoShrink(true), style.Padding(space2, phoneX, space2, phoneX), style.Background(p.paper), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			ui.SearchField(query).
 				Placeholder(i18n.T("搜索设置", "Search settings")).Key("find").Style(style.Height(phoneTap), style.FontSize(phoneTextBody), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label(i18n.T("搜索设置", "Search settings"))

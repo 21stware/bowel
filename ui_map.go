@@ -591,11 +591,16 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 		return s
 	}
 	// Under the title bar, the map goes on behind it (mapHeadView).
-	bar := c.TitleBar()
+	above := func() float32 {
+		if h.head.above == nil {
+			return 0
+		}
+		return ui.Untrack(h.head.above)
+	}
 	frame := func(r ui.Rect) mapFrame {
 		f := mapFrame{Rect: r, left: box.X < .5}
-		if h := u.home.board; !phone && h != nil && u.mapUnderBar(h.Peek()) {
-			f.above = max(bar.Peek().Height, 50)
+		if b := u.home.board; phone && strip && glassTabs() || !phone && b != nil && u.mapUnderBar(b.Peek()) {
+			f.above = above()
 		}
 		return f
 	}
@@ -905,7 +910,7 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	})
 	// Behind the title bar. all is that part and the cell.
 	under := func(all ui.Rect) (mapFrame, bool) {
-		k := max(bar.Peek().Height, 50)
+		k := above()
 		f := frame(ui.Rect{X: all.X, Y: all.Y + k, W: all.W, H: all.H - k})
 		return f, f.above > 0 && !tvNoMap()
 	}

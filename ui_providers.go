@@ -1721,7 +1721,13 @@ func (u *UI) provEmpty(p *pal) {
 	}
 	ui.Column().Style(style.Gap(6), style.Padding(30, 0, 0, 0), style.MaxWidth(720)).Children(func() {
 		disp(ui.Text(i18n.T("还没有节点来源", "No node sources yet")), p).Style(style.FontSize(textPage), style.FontWeight(600), style.TextColor(p.ink))
-		ui.Text(i18n.T("粘贴到上面，回车添加。", "Paste one above and press Enter to add it.")).Style(style.FontSize(textBody), style.TextColor(p.mute))
+		how := func() string {
+			if onPhone() { // where the field is at the bottom (provPhoneDock)
+				return i18n.T("粘贴到下面，再点「添加」。", "Paste one below, then tap Add.")
+			}
+			return i18n.T("粘贴到上面，回车添加。", "Paste one above and press Enter to add it.")
+		}
+		ui.Text(how).Style(style.FontSize(textBody), style.TextColor(p.mute))
 		ui.Column().Style(style.Margin(18, 0, 0, 0)).Children(func() {
 			kinds := [][3]string{
 				{i18n.T("订阅", "Subscription"), i18n.T("服务商的订阅链接，自动更新", "A service's subscription link, updated automatically"), "https://sub.example.com/api/v1/client/subscribe?token=…"},
