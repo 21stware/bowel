@@ -71,11 +71,12 @@ func (a *App) skinDir(id string) (dir string, done func(), err error) {
 		return "", done, err
 	}
 	done = func() { os.RemoveAll(tmp) }
-	if err := os.CopyFS(tmp, files); err != nil {
+	dir = filepath.Join(tmp, id) // a pack's folder has its id for a name
+	if err := os.CopyFS(dir, files); err != nil {
 		done()
 		return "", func() {}, err
 	}
-	return tmp, done, nil
+	return dir, done, nil
 }
 
 // writtenSkin puts a skin.json given as JSON in a temporary folder, as a

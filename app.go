@@ -2706,8 +2706,28 @@ func (a *App) afterProviderAdded(p provider.Provider) (ProviderView, error) {
 		_ = a.applyConfig()
 		return ProviderView{}, fmt.Errorf(i18n.T("没有添加：加上这个 Provider 后，内核不接受新的配置。%w", "Not added: with this Provider, the core refuses the new config. %w"), err)
 	}
+	if p.Kind == provider.Link && a.readsNoNodes(p.ID) {
+		_ = a.providers.Delete(p.ID)
+		_ = a.applyConfig()
+		return ProviderView{}, errors.New(i18n.T("没有添加：这个链接里读不出节点，可能没有复制完整", "Not added: no node can be read from this link; it may not have been copied whole"))
+	}
 	go a.healthCheck(p.ID)
 	return a.providerView(p), nil
+}
+
+// readsNoNodes says whether the running core found no node in provider id.
+// The core is asked, not a reading of our own, since it takes kinds of links
+// that nothing here parses. False when it can't be asked: iOS with the VPN
+// off has none running.
+func (a *App) readsNoNodes(id string) bool {
+	c, err := a.core.Client()
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	p, err := c.ProxyProvider(ctx, "p-"+id)
+	return err == nil && len(p.Proxies) == 0
 }
 
 // healthCheck tests a provider's nodes and locates the ones in use. A

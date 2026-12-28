@@ -183,6 +183,10 @@ func TestIssue101FilledIn(t *testing.T) {
 		t.Errorf("issue = %+v", is)
 	}
 	for _, l := range a.core.Logs() {
+		// A delay test a later one replaced, on a slow machine: no complaint.
+		if strings.Contains(l, "context canceled") {
+			continue
+		}
 		if strings.Contains(l, "must have a `proxies` field") || strings.Contains(l, "level=error") {
 			t.Errorf("the core complained: %s", l)
 		}
