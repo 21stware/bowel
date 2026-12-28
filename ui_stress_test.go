@@ -514,10 +514,10 @@ func stressActivity(r *stressReport, tag string, w, h int) {
 		r.snap(tt, "activity-end-"+tag, w, h)
 		b, _ := findPart(tt, lastHost)
 		tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
-		tt.Advance(time.Second)
+		tt.Advance(2 * time.Second)
 		if u.act.open.Peek() == "" {
 			r.fail("activity-end-"+tag, "clicking the last row opens no detail")
-		} else if !visible(tt, i18n.T("网络", "Network"), w, h) {
+		} else if !visible(tt, i18n.T("只看这个应用", "Only this app"), w, h) {
 			r.fail("activity-detail-"+tag, "the last row's detail opens out of sight")
 		}
 		r.snap(tt, "activity-detail-"+tag, w, h)

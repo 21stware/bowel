@@ -13,7 +13,7 @@ On a computer it is the window's Provider page. On Android it is the Provider ta
 The add bar at the top of the page takes whatever you paste. Press Enter or click Add:
 
 - **A subscription link**: an `https://` subscription address. Bowel downloads its nodes, then updates them on schedule.
-- **Node links**: links such as `vless://`, `hy2://` or `trojan://`, one per line; several lines can be pasted at once.
+- **Node links**: links such as `vless://`, `hy2://` or `trojan://`, one per line; several lines can be pasted at once. If no node can be read from them, for example because a link wasn't copied whole, nothing is added and Bowel says why.
 - **A Clash config**: the YAML itself can be pasted too.
 
 Under the bar, "Will add as" says what it becomes, such as "Subscription · Downloads the nodes from sub.example.com, then updates them on schedule", or why it can't be read. With the focus outside a text field, ⌘V (Ctrl+V on Windows and Linux) pastes into the add bar too.

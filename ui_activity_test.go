@@ -1523,3 +1523,37 @@ func TestRuleWordsOfTwoLists(t *testing.T) {
 		t.Errorf("another logic rule: %q", got)
 	}
 }
+
+// A connection at the end of the list, opened, brings its detail into view:
+// the list had nowhere to scroll to until the detail had made it longer.
+func TestActivityLastRowShowsItsDetail(t *testing.T) {
+	const w, h = 1060, 760
+	u := stressUI()
+	u.page.Set("activity")
+	u.act.apply(stressConns(200), nil)
+	u.act.status.Set(slices.Index(actStatuses, "all"))
+	tt := ui.NewTester(u.view, w, h)
+	tt.Advance(time.Second)
+	rows := u.actFiltered()
+	first, ok := findPart(tt, rows[0].Host)
+	if !ok {
+		t.Fatal("the first row is not shown")
+	}
+	last := rows[len(rows)-1]
+	for i := 0; i < 100 && !visiblePart(tt, last.Host, h); i++ {
+		tt.Scroll(ui.Point{X: first.X + 5, Y: first.Y + 5}, 0, 2000)
+		tt.Advance(50 * time.Millisecond)
+	}
+	b, ok := findPart(tt, last.Host)
+	if !ok {
+		t.Fatal("the last row is not shown")
+	}
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+	tt.Advance(2 * time.Second)
+	if u.act.open.Peek() != last.ID {
+		t.Fatalf("open %q, want the last row %q", u.act.open.Peek(), last.ID)
+	}
+	if !visible(tt, "只看这个应用", w, h) {
+		t.Error("the last row's detail opens below the window")
+	}
+}

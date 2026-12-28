@@ -1073,6 +1073,7 @@ func (u *UI) actTable(p *pal) {
 // is made anew as the connection changes (List), so it shows cn as it is,
 // but for its traffic and rates, which are live's.
 func (u *UI) actRow(p *pal, list *ui.ListElement[Conn, string], cn Conn, live func() Conn, devs func() map[string]string) {
+	c := ui.Current()
 	a := &u.act
 	id := cn.ID
 	isOpen := func() bool { return a.open.Get() == id }
@@ -1099,9 +1100,22 @@ func (u *UI) actRow(p *pal, list *ui.ListElement[Conn, string], cn Conn, live fu
 				// Its detail opens under it: a row near the bottom brings
 				// the detail into view rather than open it off the edge.
 				a.open.Set(id)
-				if i := slices.IndexFunc(a.rows.Peek(), func(c Conn) bool { return c.ID == id }); i >= 0 && list != nil {
-					list.ScrollTo(i, style.Start, motion)
+				show := func(align style.Alignment) {
+					if i := slices.IndexFunc(a.rows.Peek(), func(c Conn) bool { return c.ID == id }); i >= 0 && list.Valid() {
+						list.ScrollTo(i, align, motion)
+					}
 				}
+				if list == nil {
+					return
+				}
+				show(style.Start)
+				// The last rows have nowhere to scroll to until the detail,
+				// opening, has made the list longer.
+				c.After(motion.Duration, func() {
+					if a.open.Peek() == id {
+						show(0)
+					}
+				})
 			})
 			row.Children(func() { u.actCells(p, cn, live, devs) })
 		})

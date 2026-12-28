@@ -231,6 +231,16 @@ func TestSkinTools(t *testing.T) {
 	if n := strings.Count(string(b), `"type":"image"`); n != 2 || !strings.Contains(string(b), base64.StdEncoding.EncodeToString([]byte("PNG app dark"))) {
 		t.Errorf("preview: %d images: %.300s", n, b)
 	}
+	// One Bowel has, by its id. What draws it checks that the folder is
+	// called what the skin is.
+	drawn := ""
+	drawSkin = func(_ context.Context, dir, _, _ string) ([]byte, error) {
+		drawn = filepath.Base(dir)
+		return []byte("PNG"), nil
+	}
+	if _, err := srvTool(srv, "preview_skin").Run(context.Background(), s, asJSON(map[string]any{"id": "paper"})); err != nil || drawn != "paper" {
+		t.Errorf("a built-in skin is drawn from the folder %q: %v", drawn, err)
+	}
 	if *asks != 0 {
 		t.Error("reading and drawing asked the user")
 	}

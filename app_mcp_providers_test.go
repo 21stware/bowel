@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/oboo/moho/internal/core"
 	"github.com/oboo/moho/internal/mcp"
+	"github.com/oboo/moho/internal/settings"
 )
 
 // A subscription's URL holds its token: neither the dialog that asks the
@@ -61,5 +63,50 @@ func TestProviderAddFileNotOverHTTP(t *testing.T) {
 	}
 	if len(agentChanges()) != 0 {
 		t.Errorf("a refused file was noted as a change: %+v", agentChanges())
+	}
+}
+
+// A link cut short on its way through the clipboard: the core reads no node
+// from it, and it is refused, not added as a provider of none.
+func TestProviderAddLinkWithoutNodes(t *testing.T) {
+	if testing.Short() {
+		t.Skip("starts the core")
+	}
+	a, _, _ := mcpApp(t)
+	if !exists(bundledCore()) {
+		t.Skip("no core; run scripts/fetch-core.sh")
+	}
+	port, err := core.FreePort()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.settings.Update(func(s *settings.Settings) { s.MixedPort, s.MCPPolicy = port, "allow" }); err != nil {
+		t.Fatal(err)
+	}
+	a.copyGeo()
+	if err := a.applyConfig(); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	defer a.shutdown()
+	add := func(src string) error {
+		_, err := callTool(t, a.mcpServer(), &mcp.Session{}, "provider_add", map[string]any{"source": src})
+		return err
+	}
+	for _, bad := range []string{"ss://garbage", "vmess://abc", "vless://@:0"} {
+		if err := add(bad); err == nil {
+			t.Errorf("%s was added", bad)
+		}
+	}
+	if n := len(a.providers.List()); n != 0 {
+		t.Errorf("%d providers are left of the refused links", n)
+	}
+	// One good link among bad ones is worth adding.
+	for _, good := range []string{"trojan://pw@127.0.0.1:1#a", "ss://garbage\ntrojan://pw@127.0.0.1:1#b"} {
+		if err := add(good); err != nil {
+			t.Errorf("%q: %v", good, err)
+		}
+	}
+	if n := len(a.providers.List()); n != 2 {
+		t.Errorf("%d providers, want 2", n)
 	}
 }
