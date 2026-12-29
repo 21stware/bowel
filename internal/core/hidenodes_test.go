@@ -87,11 +87,7 @@ rules:
 			t.Errorf("%s = %v", nameOf(g), g["proxies"])
 		}
 	}
-	groups, err := out.runtimeGroups(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, g := range groups {
+	for _, g := range out.runtimeGroups(nil) {
 		if m := g.(map[string]any); nameOf(m) == "All" && !slices.Equal(m["proxies"].([]string), []string{"B"}) {
 			t.Errorf("include-all = %v", m["proxies"])
 		}

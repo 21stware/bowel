@@ -54,6 +54,7 @@ When you import a complete Clash or mihomo config with route groups and rules of
 
 - a `relay` route group: the core no longer supports it; use `dialer-proxy` on the nodes instead (see [Proxy chains](chain.md#dialer-proxy-in-your-own-config))
 - route groups but no rules; a route group with no members; a route group or rule that names a node, route group, provider, rule set or sub-rule that isn't there; a `filter` or `exclude-filter` that isn't a valid regular expression
+- an `include-all` or `include-all-proxies` route group whose `filter` takes too long: more than about 0.1 seconds on one node name, or all of the config's more than 5 seconds
 - a node or route group with no name, or named `MOHO-PROBE` (a name Bowel uses itself)
 - a node provider or rule set whose type isn't `http`, `inline` or `file`
 
