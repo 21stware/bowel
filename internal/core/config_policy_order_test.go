@@ -56,6 +56,19 @@ func TestPolicyOrder(t *testing.T) {
 			user: []string{"rbb.abc.com=10.0.0.1", "+.abc.com=10.0.0.3", "geosite:cn,private=10.0.0.2"},
 			want: []string{"rbb.abc.com", "+.abc.com", "geosite:cn,private"},
 		},
+		"a name and all below it, the name first": {
+			user: []string{"b.com=10.0.0.1", "a.com=10.0.0.2", ".c.com,d.com=10.0.0.3", "+.A.com=10.0.0.4", "+.c.com=10.0.0.5"},
+			want: []string{"b.com", "+.A.com", "a.com", "+.c.com", ".c.com,d.com"},
+		},
+		"a name and all below it, a list between": {
+			user: []string{"a.com=10.0.0.1", "geosite:cn=10.0.0.2", "+.a.com=10.0.0.3"},
+			want: []string{"a.com", "geosite:cn", "+.a.com"},
+		},
+		"a locked group's name, and the user's for all below it": {
+			user: []string{"+.www.held.bowel-test.dev=10.0.0.1"},
+			lock: true,
+			want: []string{"+.www.held.bowel-test.dev", "www.held.bowel-test.dev"},
+		},
 		"a VPN's domains before the first list": {
 			user: []string{"z.com=10.0.0.1", "GeoSite:cn=10.0.0.2", "+.mine.cn=10.0.0.3"},
 			dev:  vpn,
@@ -113,11 +126,11 @@ func TestPolicyOrderRuns(t *testing.T) {
 	in := devInput("rule", devnet.Overlay{Policy: []devnet.Policy{{Pattern: "+.corp-bowel.cn", Server: at["vpn"]}}})
 	in.FindProcess, in.DNS = "off", true
 	in.Options.Nameservers = []string{at["upstream"]}
-	in.Options.NameserverPolicy = []string{"rbb.abc.com=" + at["own"], "+.abc.com=" + at["wide"], "geosite:cn=" + at["list"]}
+	in.Options.NameserverPolicy = []string{"rbb.abc.com=" + at["own"], "+.abc.com=" + at["wide"], "one.example=" + at["own"], "+.one.example=" + at["wide"], "geosite:cn=" + at["list"]}
 	in.Controller = map[string]any{"external-controller": fmt.Sprintf("127.0.0.1:%d", ctl)}
 	_, log := runCore(t, bin, dir, in)
 	for name, want := range map[string]string{
-		"rbb.abc.com": "own", "www.abc.com": "wide", "www.listed.cn": "list", "git.corp-bowel.cn": "vpn", "other.example": "upstream",
+		"rbb.abc.com": "own", "www.abc.com": "wide", "one.example": "own", "www.one.example": "wide", "www.listed.cn": "list", "git.corp-bowel.cn": "vpn", "other.example": "upstream",
 	} {
 		res, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/dns/query?name=%s&type=TXT", ctl, name))
 		if err != nil {

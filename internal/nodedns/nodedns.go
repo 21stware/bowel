@@ -77,9 +77,9 @@ func serversFor(o core.Options, host string) (servers []string, ok bool) {
 		policy[pattern] = append(policy[pattern], server)
 	}
 	servers = o.ProxyNameservers
-	// Of two patterns as close, the core keeps the later one.
+	// Of two patterns as close, the core keeps the later one it is given.
 	best := ""
-	for _, pattern := range patterns {
+	for _, pattern := range core.PolicyOrder(patterns) {
 		if c, ok := closeness(pattern, host); ok && (best == "" || c <= best) {
 			servers, best = policy[pattern], c
 		}

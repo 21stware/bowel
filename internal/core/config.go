@@ -1405,7 +1405,8 @@ func addAbsent(policy namePolicy, more map[string][]string) {
 // such a run the most specific one answers, wherever in it that stands. A
 // list takes whatever it has that nothing above it took.
 //
-// So the user's patterns stay as they list them, and bowel's own, a
+// So the user's patterns stay as they list them (but see PolicyOrder), and
+// bowel's own, a
 // developer network's domains and a locked group's names, go before the
 // first list of the user's: below it, it would take a VPN's names, or ask
 // for a locked group's from this machine's address. Bowel's own lists go
@@ -1426,7 +1427,41 @@ func (p namePolicy) order() []string {
 	if first < 0 {
 		first = len(p.user)
 	}
-	return slices.Concat(names, p.user[:first], lists, p.user[first:])
+	return PolicyOrder(slices.Concat(names, p.user[:first], lists, p.user[first:]))
+}
+
+// PolicyOrder is patterns with every +.example.com that stands below
+// example.com or .example.com moved to just above it, if no list parts them.
+// +.example.com is both of these to the core, which keeps the later of two
+// equals: left below, the wider pattern would take the other's name.
+func PolicyOrder(patterns []string) []string {
+	out := slices.Clone(patterns)
+	run := 0 // where the names since the last list begin
+	for i, p := range out {
+		if listPattern(p) {
+			run = i + 1
+			continue
+		}
+		at := slices.IndexFunc(out[run:i], func(above string) bool { return covers(p, above) })
+		if at < 0 {
+			continue
+		}
+		copy(out[run+at+1:i+1], out[run+at:i])
+		out[run+at] = p
+	}
+	return out
+}
+
+// covers says whether wide has +.x where p has x or .x. Either may be
+// several patterns with commas between them.
+func covers(wide, p string) bool {
+	names := strings.Split(strings.ToLower(p), ",")
+	for w := range strings.SplitSeq(strings.ToLower(wide), ",") {
+		if x, ok := strings.CutPrefix(w, "+."); ok && (slices.Contains(names, x) || slices.Contains(names, "."+x)) {
+			return true
+		}
+	}
+	return false
 }
 
 // MarshalYAML writes the policy in its order.
