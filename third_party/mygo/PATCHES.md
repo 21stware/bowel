@@ -85,6 +85,7 @@ beta.11 已收进 #3240（32 位样式单元），所以删除 Bowel #523 带来
 | ui/{touch,router_stack}.go, internal/platform/surface.go, internal/mobile/{surface.go,wire}, internal/mobile/ios/Sources/MyGoHost/Navigation.swift (+router_stack_test.go) | Bowel 新增 | iOS 的右滑返回先问画面能不能让（`GoesBack`）：弹窗开着、手指在拖滑块或横向滚动的内容时不返回；iOS 26 起从页面中间右滑也能返回。原来只有屏幕边缘的手势，弹窗开着时也会把下面的页面带走 | 待提上游 |
 | internal/mobile/ios/Sources/MyGoHost/Navigation.swift | Bowel 新增 | 推入和返回改用 `pushViewController`、`popToViewController`，一次只做一个，下一个等它做完；右滑返回中途放弃时不再改导航栏的显隐，否则下一次返回后导航栏还留着；iOS 26 起滚到导航栏下的内容用柔和的边缘效果 | 待提上游 |
 | ui/{touch,textselect}.go (+touch_drag_test.go) | Bowel 新增 | 手指按在可选中的文字上滑动时，外面能滚就滚动，不选中文字。原来只有宽大于高的元素让给滚动，手机上整页 Markdown 又高又窄，按住文字往上滑页面不动。横着滑和外面不能滚时仍然选中文字，鼠标不变 | Bowel #756，待提上游 |
+| cmd/mygo/installscript.go, docs/{architecture,distribution}.md（及 docs-zh）(+installscript_test.go) | Bowel 新增 | 没有配置 `linux.command` 时，`install.sh` 不再删除 `~/.local/bin/<name>` 指向应用的链接：分不出是旧脚本留下的还是用户自己建的，留着也能用。`--uninstall` 照旧删除 | Bowel #752，待提上游 |
 
 ## 还没搬过来的补丁
 

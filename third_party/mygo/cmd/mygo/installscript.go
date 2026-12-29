@@ -312,13 +312,9 @@ linux() {
 	mv "$staging" "$app_dir"
 
 	mkdir -p "$data_home/applications"
-	# Earlier install scripts linked a command named after the app. Links of
-	# other names an earlier version had stay, as one the user made would:
-	# --uninstall removes them.
-	case " $command_names " in
-	*" $name "*) ;;
-	*) if ours "$bin_dir/$name"; then rm -f "$bin_dir/$name"; fi ;;
-	esac
+	# Links to the app of other names stay, whether an earlier version had
+	# them or the user made them, which look the same, and run this version
+	# too: --uninstall removes them.
 	run=
 	for command_name in $command_names; do
 		bin_link="$bin_dir/$command_name"
