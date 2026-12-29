@@ -152,6 +152,7 @@ Turning TUN on for the first time asks for an administrator's authorization once
 
 - **The authorization was canceled**: the dialog was closed. Turning TUN on asks again.
 - **The User Account Control prompt was canceled, or nobody answered it within about 2 minutes; turn TUN off and on to be asked again** (Windows): every start of TUN's core asks UAC, and a prompt left unseen in the taskbar is canceled after about two minutes.
+- **Started hidden without asking for the authorization, so TUN hasn't started yet; it starts once you authorize it** (Windows): a hidden start at login shows no UAC prompt. Click Authorize, or turn TUN off and on, and TUN starts; until then, apps that don't use the system proxy don't go through Bowel.
 - **The installation didn't finish after the authorization (exit code …): it stopped at …** (Windows): the authorization was given, but the installation failed at one step; after it come that step and what Windows said.
 - **Couldn't start TUN's core as administrator: …**, **No core appeared within … seconds of starting it as administrator**, **The core quit as soon as it started (exit code …)** (Windows): the core with administrator rights didn't come up; see the reason and the [core log](#core-errors-as-mihomo-writes-them).
 - **pkexec was not found: install polkit, which the authorization goes through** (Linux): install your distribution's polkit package.

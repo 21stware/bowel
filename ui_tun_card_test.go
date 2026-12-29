@@ -71,3 +71,40 @@ func TestStunCard(t *testing.T) {
 		noUntracked(t, tt)
 	}
 }
+
+// TestHeldTunSaysSo is issue 780: a TUN that waits for the authorization
+// says so, with a click that asks for it.
+func TestHeldTunSaysSo(t *testing.T) {
+	defer i18n.Set(i18n.Lang())
+	i18n.Set("zh-CN")
+	u := fixtureUI()
+	u.editSnap(func(s *Snapshot) {
+		s.Settings = settings.Defaults.Clone()
+		s.Settings.Tun = true
+		s.Takeover.On = true
+		s.Takeover.Tun = Entry{Wanted: true, Status: "error", Held: true, Detail: tunHeldSay()}
+		s.State, s.Issue = StateDegraded, tunHeldIssue()
+	})
+	tt := ui.NewTesterWith(u.view, 1060, 760, ui.TesterOptions{})
+	tt.Advance(2 * time.Second)
+	shot(t, tt, "tun-held-home")
+	if !tt.HasText("授权启动 TUN ›") {
+		t.Errorf("home has no button: %q", tt.Texts())
+	}
+	u.home.x.Set("takeover")
+	tt.Advance(2 * time.Second)
+	shot(t, tt, "tun-held-takeover")
+	if !tt.HasText(tunHeldSay()) {
+		t.Errorf("the TUN row does not say why: %q", tt.Texts())
+	}
+	buttons := 0
+	for _, s := range tt.Texts() {
+		if s == "授权" {
+			buttons++
+		}
+	}
+	if buttons != 2 { // the light's and the row's
+		t.Errorf("%d buttons to authorize: %q", buttons, tt.Texts())
+	}
+	noUntracked(t, tt)
+}

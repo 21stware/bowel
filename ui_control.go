@@ -1709,6 +1709,8 @@ func (u *UI) takeSay() (string, bool) {
 		return i18n.T("正在安装，请在系统弹窗中确认…", "Installing; confirm in the system dialog…"), false
 	case u.pending("entry:sys"), u.pending("entry:tun"), u.pending("takeover"):
 		return i18n.T("正在切换…", "Switching…"), false
+	case t.On && t.Tun.Held: // nothing went wrong: takeHint has the button
+		return t.Tun.Detail, false
 	case t.On && t.Tun.Wanted && t.Tun.Status == "error":
 		return t.Tun.Detail, true
 	case t.On && t.System.Wanted && t.System.Status == "hijacked":
@@ -1941,6 +1943,8 @@ func (u *UI) takeHint(p *pal) {
 			return hint{"retake", i18n.T("正在重新接管…", "Retaking…"), p.signal, true}
 		case t.On && t.System.Wanted && t.System.Status == "hijacked":
 			return hint{"retake", i18n.T("重新接管系统代理 ›", "Take the system proxy back ›"), p.signal, false}
+		case t.On && t.Tun.Held:
+			return hint{authorizeTun, i18n.T("授权启动 TUN ›", "Authorize TUN to start it ›"), p.warn, u.pending("entry:tun")}
 		case t.Lock != nil && t.Lock.Detail != "":
 			col := p.ink2
 			if t.Lock.Status == "error" {
@@ -1969,8 +1973,8 @@ func (u *UI) takeHint(p *pal) {
 		}
 		ui.ButtonBase().Key("take-hint").Style(s.AlignSelf(s.Start), s.MaxWidth(s.Fill), s.NoShrink(true)).Label(h.text).OnClick(func() {
 			switch h.key {
-			case "retake":
-				u.issueAction("retake")
+			case "retake", authorizeTun:
+				u.issueAction(h.key)
 			case "providers":
 				u.page.Set("providers")
 			case "lock":

@@ -1170,6 +1170,8 @@ func (u *UI) issueAction(action string) {
 		u.do(u.app.takeDNSNow)
 	case authorizeNet:
 		u.do(u.app.authorizeNetsetup)
+	case authorizeTun:
+		u.do(func() error { return u.app.setTun(true) })
 	case "activity":
 		// An issue's details are in the core's log.
 		u.act.showLogs()
