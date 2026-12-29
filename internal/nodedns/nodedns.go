@@ -13,12 +13,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"maps"
 	"net"
 	"net/http"
 	"net/netip"
 	"net/url"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -64,6 +62,7 @@ func (r resolver) lookup(ctx context.Context, o core.Options, host string) (ip s
 // has none: the core asks the upstream servers for it, as before.
 func serversFor(o core.Options, host string) (servers []string, ok bool) {
 	policy := map[string][]string{}
+	var patterns []string // as the config lists them
 	for _, p := range o.ProxyNameserverPolicy {
 		pattern, server, ok := core.Pair(p)
 		if !ok {
@@ -72,13 +71,15 @@ func serversFor(o core.Options, host string) (servers []string, ok bool) {
 		if strings.ContainsAny(pattern, ":,") { // geosite:, rule-set:, or several in one
 			return nil, false
 		}
+		if policy[pattern] == nil {
+			patterns = append(patterns, pattern)
+		}
 		policy[pattern] = append(policy[pattern], server)
 	}
 	servers = o.ProxyNameservers
-	// In the order the config lists them: of two patterns as close, the
-	// core keeps the later one.
+	// Of two patterns as close, the core keeps the later one.
 	best := ""
-	for _, pattern := range slices.Sorted(maps.Keys(policy)) {
+	for _, pattern := range patterns {
 		if c, ok := closeness(pattern, host); ok && (best == "" || c <= best) {
 			servers, best = policy[pattern], c
 		}

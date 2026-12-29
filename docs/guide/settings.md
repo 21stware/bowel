@@ -167,6 +167,7 @@ Each set of servers has one job:
 - **Policy for node names** gives the nodes under some domains servers of their own and leaves every other node as it is. Use it when one provider's node names resolve only through its own DoH: `+.example.com=https://dns.example/dns-query` sends that provider's nodes to its DoH, and your other providers' nodes are not asked of it. Nodes the policy doesn't match go to the servers for node names, or to the upstream servers when those are empty.
 - The **Ping** of a node follows both: it pings the address these servers give for the node, which is the one the core connects to. On Windows with TUN on, it still pings the address the upstream servers give.
 - **Servers for direct connections** resolve the names that the rules send direct. On a company network, some sites are only reachable at the addresses its own DNS gives: write `system`. While TUN is on, Bowel changes the system's DNS for a while (see Take over system DNS below), and `system` still means the network's own DNS.
+- **Nameserver policy** is read from the top, in the order you list it, and so is the policy for node names. Of the domains listed next to each other the most specific one wins, wherever it stands. A list such as `geosite:cn` takes every domain it has that nothing above it took, so put the domains that need a server of their own above it.
 
 ### Hosts
 
