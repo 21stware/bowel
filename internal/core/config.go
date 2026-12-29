@@ -462,9 +462,7 @@ func BuildConfig(in Input) ([]byte, error) {
 	var rules []string
 	var err error
 	if im := in.Imported; im != nil {
-		if groups, err = im.runtimeGroups(in.GroupURLs); err != nil {
-			return nil, err
-		}
+		groups = im.runtimeGroups(in.GroupURLs)
 		rules = importedRules(in.Mode, byRules, dev, im.Rules, stunLines(in, o))
 		if len(im.Proxies) > 0 {
 			out, _ := cfg["proxies"].([]any)
@@ -853,10 +851,7 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 	if in.Below != nil {
 		// The default route's own group stays, holding where the config
 		// sends the rest: rules, groups and global mode lead to it.
-		own, err := in.Below.runtimeGroups(in.GroupURLs)
-		if err != nil {
-			return nil, nil, err
-		}
+		own := in.Below.runtimeGroups(in.GroupURLs)
 		groups = append(own, map[string]any{"name": routes.Group(def), "type": "select", "proxies": []string{cmp.Or(in.Below.Match(), "DIRECT")}})
 	}
 	for _, r := range in.Routes {

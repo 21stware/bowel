@@ -54,6 +54,7 @@ Linux 上 Bowel 按后端可用性设置系统代理，而不是按桌面名称�
 
 - 有 `relay` 类型的路由组：内核已经不支持，请在节点上改用 `dialer-proxy`（见[链式代理](chain.zh-CN.md#自己在配置里写-dialer-proxy)）
 - 有路由组但没有规则；路由组没有成员；路由组或规则引用了不存在的节点、路由组、节点来源、规则集或子规则；`filter` 或 `exclude-filter` 不是有效的正则表达式
+- 用 `include-all` 或 `include-all-proxies` 的路由组，`filter` 匹配太慢：一个节点名超过约 0.1 秒，或者整份配置加起来超过 5 秒
 - 节点或路由组没有名字，或者叫 `MOHO-PROBE`（Bowel 自己用的名字）
 - 节点来源或规则集的类型不是 `http`、`inline` 或 `file`
 
