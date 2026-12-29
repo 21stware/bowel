@@ -164,10 +164,11 @@ func TestServersFor(t *testing.T) {
 		{"a.node.example", nil, three, []string{"exact"}},
 		{"b.node.example", nil, three, []string{"star"}},
 		{"c.b.node.example", nil, three, []string{"wide"}},
-		// Two patterns for the same names: the one the config lists later,
-		// and it lists them sorted, +.x before .x before x.
+		// Two patterns for the same names: the one that isn't +.x, whichever
+		// the user lists first.
 		{"a.node.example", nil, []string{".node.example=dot", "+.node.example=plus"}, []string{"dot"}},
 		{"node.example", nil, []string{"node.example=bare", "+.node.example=plus"}, []string{"bare"}},
+		{"node.example", nil, []string{"+.node.example=plus", "node.example=bare"}, []string{"bare"}},
 		{"a.node.example", nil, []string{"node.example=bare", "+.node.example=plus"}, []string{"plus"}},
 	} {
 		o := core.Options{Nameservers: []string{"upstream"}, ProxyNameservers: c.servers, ProxyNameserverPolicy: c.policy}

@@ -99,6 +99,34 @@ func TestImportedDNS(t *testing.T) {
 	}
 }
 
+// The policies come out in the order the config has them, which is the order
+// the core goes by (#732), also from a mapping that stands elsewhere.
+func TestImportedDNSPolicyOrder(t *testing.T) {
+	const base = "proxies: [{name: n, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [n]}]\nrules: [\"MATCH,g\"]\n"
+	const policy = `{"rbb.abc.com": 10.0.0.1, "geosite:cn": [10.0.0.2, 10.0.0.3], "+.abc.com": 10.0.0.4, 123.com: 10.0.0.5}`
+	want := []string{"rbb.abc.com=10.0.0.1", "geosite:cn=10.0.0.2", "geosite:cn=10.0.0.3", "+.abc.com=10.0.0.4", "123.com=10.0.0.5"}
+	for name, c := range map[string]struct {
+		dns  string
+		want []string
+	}{
+		"written there": {"dns:\n  nameserver-policy: " + policy + "\n  proxy-server-nameserver-policy: " + policy + "\n", want},
+		"an alias":      {"p: &p " + policy + "\ndns: {nameserver-policy: *p, proxy-server-nameserver-policy: *p}\n", want},
+		"a merge": {"p: &p {z.com: 10.0.0.8, a.com: 10.0.0.9}\ndns:\n  nameserver-policy: &q\n    <<: *p\n    m.com: 10.0.0.7\n  proxy-server-nameserver-policy: *q\n",
+			[]string{"m.com=10.0.0.7", "a.com=10.0.0.9", "z.com=10.0.0.8"}},
+	} {
+		im, err := ParseImported([]byte(base+c.dns), nil)
+		if err != nil || im == nil {
+			t.Fatal(name, im, err)
+		}
+		if !slices.Equal(im.DNS.NameserverPolicy, c.want) {
+			t.Errorf("%s: nameserver-policy = %q, want %q", name, im.DNS.NameserverPolicy, c.want)
+		}
+		if !slices.Equal(im.DNS.ProxyNameserverPolicy, c.want) {
+			t.Errorf("%s: proxy-server-nameserver-policy = %q, want %q", name, im.DNS.ProxyNameserverPolicy, c.want)
+		}
+	}
+}
+
 func TestImportedDNSLeavesAlone(t *testing.T) {
 	base := "proxies: [{name: n, type: direct}]\nproxy-groups: [{name: g, type: select, proxies: [n]}]\nrules: [\"MATCH,g\"]\n"
 	for name, extra := range map[string]string{

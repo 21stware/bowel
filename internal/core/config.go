@@ -331,10 +331,10 @@ func BuildConfig(in Input) ([]byte, error) {
 	if len(o.Nameservers) == 0 {
 		servers = append(servers, DefaultNameservers...)
 	}
-	for _, list := range dnsPolicy(o.NameserverPolicy, dev.Policy) {
+	for _, list := range dnsPolicy(o.NameserverPolicy, dev.Policy).servers {
 		servers = append(servers, list...)
 	}
-	for _, list := range dnsPolicy(o.ProxyNameserverPolicy, nil) {
+	for _, list := range dnsPolicy(o.ProxyNameserverPolicy, nil).servers {
 		servers = append(servers, list...)
 	}
 	for _, s := range servers {
@@ -666,12 +666,10 @@ func BuildConfig(in Input) ([]byte, error) {
 			local = dev.LocalDNS
 		}
 		for _, pattern := range dev.SystemDNS {
-			if _, ok := policy[pattern]; !ok {
-				policy[pattern] = local
-			}
+			addAbsent(policy, map[string][]string{pattern: local})
 		}
 		addAbsent(policy, locked)
-		if len(policy) > 0 {
+		if len(policy.servers) > 0 {
 			dns["nameserver-policy"] = policy
 		}
 		switch {
@@ -711,13 +709,13 @@ func BuildConfig(in Input) ([]byte, error) {
 			"use-hosts": o.UseHosts, "use-system-hosts": o.UseSystemHosts,
 		}
 		addAbsent(policy, locked)
-		if len(policy) > 0 {
+		if len(policy.servers) > 0 {
 			dns["nameserver-policy"] = policy
 		}
 		directDNS(dns, o, nil)
 		cfg["dns"] = dns
 	}
-	if ipv6 && hidesIPv4(policy) {
+	if ipv6 && hidesIPv4(policy.servers) {
 		cfg["dns"].(map[string]any)["ipv6-timeout"] = ipv6OnlyWait
 	}
 	nodeDNS(cfg["dns"].(map[string]any), o)
@@ -767,7 +765,7 @@ func nodeDNS(dns map[string]any, o Options) {
 		dns["proxy-server-nameserver"] = o.ProxyNameservers
 	}
 	policy := dnsPolicy(o.ProxyNameserverPolicy, nil)
-	if len(policy) == 0 {
+	if len(policy.servers) == 0 {
 		return
 	}
 	if len(o.ProxyNameservers) == 0 {
@@ -1363,31 +1361,127 @@ func rulesFor(mode string, byRules bool, dev devnet.Overlay, mine, rest []string
 	return append(own, "MATCH,DIRECT")
 }
 
+// namePolicy is a nameserver-policy: which servers answer for the names of a
+// pattern. The core goes through one from the top, so it is written in an
+// order of its own (order) and not by the alphabet, as a map would be: that
+// put a geosite list between +.example.com and its more specific
+// www.example.com, which then got the wider one's servers (#732).
+type namePolicy struct {
+	servers map[string][]string
+	user    []string // the user's patterns, as they list them
+}
+
 // dnsPolicy is the user's "pattern=server" entries, and those of dev for
 // the patterns the user says nothing about.
-func dnsPolicy(user []string, dev []devnet.Policy) map[string][]string {
-	policy := map[string][]string{}
+func dnsPolicy(user []string, dev []devnet.Policy) namePolicy {
+	policy := namePolicy{servers: map[string][]string{}}
 	for _, p := range user {
 		if k, v, ok := Pair(p); ok {
-			policy[k] = append(policy[k], v)
+			if _, again := policy.servers[k]; !again {
+				policy.user = append(policy.user, k)
+			}
+			policy.servers[k] = append(policy.servers[k], v)
 		}
 	}
-	mine := maps.Clone(policy)
 	for _, p := range dev {
-		if _, ok := mine[p.Pattern]; !ok {
-			policy[p.Pattern] = append(policy[p.Pattern], p.Server)
+		if !slices.Contains(policy.user, p.Pattern) {
+			policy.servers[p.Pattern] = append(policy.servers[p.Pattern], p.Server)
 		}
 	}
 	return policy
 }
 
 // addAbsent adds to policy the patterns of more it has no servers for.
-func addAbsent(policy, more map[string][]string) {
+func addAbsent(policy namePolicy, more map[string][]string) {
 	for k, v := range more {
-		if _, ok := policy[k]; !ok {
-			policy[k] = v
+		if _, ok := policy.servers[k]; !ok {
+			policy.servers[k] = v
 		}
 	}
+}
+
+// order is the patterns as the core is to read them. It keeps those that
+// name domains together up to the next list (geosite:, rule-set:), and of
+// such a run the most specific one answers, wherever in it that stands. A
+// list takes whatever it has that nothing above it took.
+//
+// So the user's patterns stay as they list them (but see PolicyOrder), and
+// bowel's own, a
+// developer network's domains and a locked group's names, go before the
+// first list of the user's: below it, it would take a VPN's names, or ask
+// for a locked group's from this machine's address. Bowel's own lists go
+// after its names, or they would part them, and after the user's names that
+// stand before a list, which are the more specific.
+func (p namePolicy) order() []string {
+	var names, lists []string
+	for _, k := range slices.Sorted(maps.Keys(p.servers)) {
+		switch {
+		case slices.Contains(p.user, k):
+		case listPattern(k):
+			lists = append(lists, k)
+		default:
+			names = append(names, k)
+		}
+	}
+	first := slices.IndexFunc(p.user, listPattern)
+	if first < 0 {
+		first = len(p.user)
+	}
+	return PolicyOrder(slices.Concat(names, p.user[:first], lists, p.user[first:]))
+}
+
+// PolicyOrder is patterns with every +.example.com that stands below
+// example.com or .example.com moved to just above it, if no list parts them.
+// +.example.com is both of these to the core, which keeps the later of two
+// equals: left below, the wider pattern would take the other's name.
+func PolicyOrder(patterns []string) []string {
+	out := slices.Clone(patterns)
+	run := 0 // where the names since the last list begin
+	for i, p := range out {
+		if listPattern(p) {
+			run = i + 1
+			continue
+		}
+		at := slices.IndexFunc(out[run:i], func(above string) bool { return covers(p, above) })
+		if at < 0 {
+			continue
+		}
+		copy(out[run+at+1:i+1], out[run+at:i])
+		out[run+at] = p
+	}
+	return out
+}
+
+// covers says whether wide has +.x where p has x or .x. Either may be
+// several patterns with commas between them.
+func covers(wide, p string) bool {
+	names := strings.Split(strings.ToLower(p), ",")
+	for w := range strings.SplitSeq(strings.ToLower(wide), ",") {
+		if x, ok := strings.CutPrefix(w, "+."); ok && (slices.Contains(names, x) || slices.Contains(names, "."+x)) {
+			return true
+		}
+	}
+	return false
+}
+
+// MarshalYAML writes the policy in its order.
+func (p namePolicy) MarshalYAML() (any, error) {
+	n := &yaml.Node{Kind: yaml.MappingNode}
+	for _, k := range p.order() {
+		key, servers := &yaml.Node{}, &yaml.Node{}
+		key.SetString(k)
+		if err := servers.Encode(p.servers[k]); err != nil {
+			return nil, err
+		}
+		n.Content = append(n.Content, key, servers)
+	}
+	return n, nil
+}
+
+// listPattern says whether a policy's pattern is a list of names, a GeoSite
+// one or a rule set, and not names themselves.
+func listPattern(s string) bool {
+	return ruleSetKey(s) || strings.HasPrefix(strings.ToLower(s), "geosite:")
 }
 
 // lockedDNS is the nameserver-policy that asks a locked group's names of

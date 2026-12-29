@@ -559,8 +559,8 @@ func TestCorePingAsksTheNodesOwnServers(t *testing.T) {
 
 // Where the nodes' policy has more than one pattern for a name, the core
 // and a ping's lookup ask the same server for it: the closer pattern's,
-// and of two as close (+.x is both x and .x) the one the config lists
-// later, which is sorted.
+// and of two as close (+.x is both x and .x) the one that isn't +.x,
+// whichever is listed first.
 func TestCorePingAsksTheServerTheCoreAsks(t *testing.T) {
 	var mu sync.Mutex
 	asked := map[string][]string{} // server → the names it was asked for
