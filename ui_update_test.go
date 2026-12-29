@@ -255,6 +255,39 @@ func TestChangelogMarkdown(t *testing.T) {
 	noUntracked(t, tt)
 }
 
+// TestChangelogScrollsUnderAFinger: on a phone, a finger that rests on the
+// words of the notes and then goes up scrolls them. It used to select them,
+// and the page moved only from its margins (#756).
+func TestChangelogScrollsUnderAFinger(t *testing.T) {
+	u := updateOn(snapUI(), updateReady)
+	tt := ui.NewTester(u.changelogView, phoneW, phoneH)
+	tt.Advance(time.Second)
+	// A line of the notes in the middle of the screen.
+	var line string
+	var from ui.Rect
+	for _, s := range tt.Texts() {
+		if r, ok := tt.Find(s); ok && r.W > phoneW/2 && r.Y > phoneH/2 && r.Y+r.H < phoneH-60 {
+			line, from = s, r
+			break
+		}
+	}
+	if line == "" {
+		t.Fatalf("no notes in the middle of the screen: %q", tt.Texts())
+	}
+	at := ui.Point{X: from.X + 40, Y: from.Y + from.H/2}
+	tt.FingerDown(at)
+	tt.Advance(200 * time.Millisecond) // longer than a press waits, shorter than a long press
+	for i := range 10 {
+		tt.FingerMove(ui.Point{X: at.X + 3, Y: at.Y - float32(i+1)*15})
+		tt.Advance(16 * time.Millisecond)
+	}
+	if to, ok := tt.Find(line); !ok || from.Y-to.Y < 120 {
+		t.Errorf("a finger going up 150 from %q moved it from %v to %v", line, from.Y, to.Y)
+	}
+	tt.FingerUp(ui.Point{X: at.X + 3, Y: at.Y - 150})
+	noUntracked(t, tt)
+}
+
 // TestTitleBarControlsOnTheRight: where the window buttons sit at the
 // right (Windows, Linux), 查看全部版本 in the 更新内容 window and 正在应用…
 // in the settings window stay left of them.
