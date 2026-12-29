@@ -58,6 +58,9 @@ func TestHiddenKindsOutliveUpdates(t *testing.T) {
 	if got := s.Out(p.ID); !slices.Equal(got, []string{"h2"}) {
 		t.Errorf("a node out twice = %q", got)
 	}
+	if got := s.HiddenByName(p.ID); !slices.Equal(got, []KindNode{{"h2", "http"}}) {
+		t.Errorf("removed by name = %v", got)
+	}
 	if p, _ = s.HideKind(p.ID, "http", false); p.HiddenTypes != nil {
 		t.Errorf("restored: %v", p.HiddenTypes)
 	}

@@ -130,41 +130,60 @@ func (s *Store) HideKind(id, kind string, hide bool) (Provider, error) {
 	})
 }
 
-// kindsSeen is an answer of HiddenByKind, for the store as it was at gen.
+// kindsSeen is what hiddenNodes answered for the store as it was at gen.
 type kindsSeen struct {
-	gen   uint64
-	nodes []KindNode
+	gen             uint64
+	byKind, byNames []KindNode
 }
 
 // HiddenByKind are provider id's nodes that its HiddenTypes leave out, as
-// its file has them now. It is asked at every refresh, so the file is read
-// again only once something changed.
-func (s *Store) HiddenByKind(id string) []KindNode {
+// its file has them now.
+func (s *Store) HiddenByKind(id string) []KindNode { return s.hiddenNodes(id).byKind }
+
+// HiddenByName are the nodes the user removed one by one (Hidden) that
+// provider id's file has now, with their kinds.
+func (s *Store) HiddenByName(id string) []KindNode { return s.hiddenNodes(id).byNames }
+
+// hiddenNodes is asked at every refresh, so the file is read again only
+// once something changed.
+func (s *Store) hiddenNodes(id string) kindsSeen {
 	p, ok := s.Get(id)
-	if !ok || len(p.HiddenTypes) == 0 {
-		return nil
+	if !ok || len(p.HiddenTypes) == 0 && len(p.Hidden) == 0 {
+		return kindsSeen{}
 	}
 	s.mu.Lock()
 	gen := s.gen
 	seen, ok := s.kinds[id]
 	s.mu.Unlock()
 	if ok && seen.gen == gen {
-		return seen.nodes
+		return seen
 	}
 	b, err := os.ReadFile(s.Path(id))
 	if err != nil {
-		return nil
+		return kindsSeen{}
 	}
-	nodes := ofKinds(b, p.HiddenTypes)
+	seen = kindsSeen{gen: gen, byKind: ofKinds(b, p.HiddenTypes)}
+	if len(p.Hidden) > 0 {
+		names := map[string]bool{}
+		for _, n := range p.Hidden {
+			names[n] = true
+		}
+		for _, n := range contentKinds(b) {
+			if names[n.Name] {
+				delete(names, n.Name)
+				seen.byNames = append(seen.byNames, n)
+			}
+		}
+	}
 	s.mu.Lock()
 	next := maps.Clone(s.kinds)
 	if next == nil {
 		next = map[string]kindsSeen{}
 	}
-	next[id] = kindsSeen{gen, nodes}
+	next[id] = seen
 	s.kinds = next
 	s.mu.Unlock()
-	return nodes
+	return seen
 }
 
 // Out are the names of provider id's nodes that are out of use: those the

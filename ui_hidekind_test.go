@@ -61,6 +61,14 @@ func TestProtocolOutOfUseInTheTable(t *testing.T) {
 	if i < 0 || !kinds[i].off || kinds[i].n != 2 || !slices.ContainsFunc(kinds, func(k provKind) bool { return !k.off && k.n > 0 }) {
 		t.Errorf("更多 has %+v", kinds)
 	}
+	// Nodes removed one by one, before a protocol could be: theirs is on
+	// the list, still in use, so that it can be left out as a whole.
+	pv.HiddenTypes, pv.HiddenByKind = nil, nil
+	pv.HiddenByName = []provider.KindNode{{Name: "网页 02", Kind: "http"}}
+	kinds = ui.Untrack(func() []provKind { return u.provKinds(pv) })
+	if i := slices.IndexFunc(kinds, func(k provKind) bool { return k.kind == "http" }); i < 0 || kinds[i].off || kinds[i].n != 1 {
+		t.Errorf("with its nodes removed by name, 更多 has %+v", kinds)
+	}
 	if ui.Untrack(u.provFiltered) {
 		t.Error("nothing is filtered yet")
 	}

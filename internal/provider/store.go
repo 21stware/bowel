@@ -126,7 +126,7 @@ type Store struct {
 	// failed is when each subscription's update last failed, under mu;
 	// a success forgets it. It is not saved.
 	failed map[string]time.Time
-	// kinds remembers HiddenByKind's answers, under mu; replaced, never
+	// kinds remembers hiddenNodes' answers, under mu; replaced, never
 	// changed in place.
 	kinds map[string]kindsSeen
 }

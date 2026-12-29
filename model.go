@@ -476,6 +476,9 @@ type ProviderView struct {
 	// has their names), and HiddenByKind the nodes that leaves out now.
 	HiddenTypes  []string            `json:"hiddenTypes,omitempty"`
 	HiddenByKind []provider.KindNode `json:"hiddenByKind,omitempty"`
+	// HiddenByName are those of Hidden its content has now, with their
+	// protocols.
+	HiddenByName []provider.KindNode `json:"hiddenByName,omitempty"`
 	// Warn is what Usage.Warn says: provider.Expired, Spent, Quota, Expire or "".
 	Warn string `json:"warn,omitempty"`
 	// Routing is about the groups and rules its content brings, if any.

@@ -1873,6 +1873,11 @@ func (u *UI) provKinds(pv ProviderView) []provKind {
 	for _, n := range pv.HiddenByKind {
 		add(n.Kind, 1, true)
 	}
+	for _, n := range pv.HiddenByName { // a protocol all of whose nodes were removed one by one is there to leave out too
+		if !slices.Contains(pv.HiddenByKind, n) {
+			add(n.Kind, 1, false)
+		}
+	}
 	slices.SortFunc(out, func(a, b provKind) int { return strings.Compare(a.word, b.word) })
 	return out
 }
