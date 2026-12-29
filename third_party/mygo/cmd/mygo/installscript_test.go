@@ -144,18 +144,31 @@ func TestInstallScript(t *testing.T) {
 	if strings.Contains(string(script), "curl -fsSL http") {
 		t.Errorf("install.sh without updates tells to download it:\n%s", script)
 	}
-	// Without linux.command, no command, and none left from earlier
-	// scripts, which linked one named after the app.
+	// Without linux.command, no command.
 	os.MkdirAll(binDir, 0o755)
-	if err := os.Symlink(filepath.Join(appDir, "my-app"), filepath.Join(binDir, "my-app")); err != nil {
-		t.Fatal(err)
-	}
 	if out := run(filepath.Join(local, "install.sh")); !strings.HasSuffix(out, "Installed My App: open it from the applications menu\n") {
 		t.Errorf("install.sh printed:\n%s", out)
 	}
 	if entries, _ := os.ReadDir(binDir); len(entries) != 0 {
 		t.Errorf("~/.local/bin holds %v", entries)
 	}
+	installed("1.0.0")
+	// One the user links to the app stays as it is installed again, and
+	// runs what is installed; it goes with the app.
+	command := filepath.Join(binDir, "my-app")
+	if err := os.Symlink(filepath.Join(appDir, "my-app"), command); err != nil {
+		t.Fatal(err)
+	}
+	run(filepath.Join(build(c, "1.0.1"), "install.sh"))
+	installed("1.0.1")
+	if out, err := exec.Command(command).Output(); err != nil || string(out) != "1.0.1\n" {
+		t.Errorf("the user's command printed %q, %v, want 1.0.1", out, err)
+	}
+	run(filepath.Join(local, "install.sh"), "--uninstall")
+	if _, err := os.Lstat(command); err == nil {
+		t.Error("uninstalling left the user's command, which runs nothing")
+	}
+	run(filepath.Join(local, "install.sh"))
 	installed("1.0.0")
 
 	// With updates, the latest version, which the manifest names.

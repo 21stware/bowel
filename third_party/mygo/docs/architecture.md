@@ -6227,8 +6227,8 @@ make it work, and phones a fourth:
   architecture, that installs the archive for the user in
   `~/.local/<name>.app` (which updates can replace), links
   `~/.local/bin/<command>` for each name of `linux.command` that no other
-  program has (and removes a `~/.local/bin/<name>` link of its own, which
-  earlier scripts made), and registers the app's `<name>.desktop`, with
+  program has (and leaves links to the app of other names, which the user
+  may have made), and registers the app's `<name>.desktop`, with
   absolute `Exec` and `Icon` paths, and `<name>.xml`, the shared-mime-info
   package of the types it defines, under `$XDG_DATA_HOME`. It then warns
   when `ldconfig -p` lists no WebKitGTK (4.1 or 4.0, the libraries
