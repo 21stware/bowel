@@ -204,12 +204,10 @@ func phoneActions(p *pal, open *ui.Signal[bool], title, sub string, acts func() 
 }
 
 // optSeg 是设置里的单选，sel 选中的序号（跟着它变），set 收到用户选的：
-// 桌面是一排分段（actSeg），手机和电视是一个点开的列表（phoneChoice、
-// tvChoiceBtn）。
+// 桌面是一排分段（actSeg），手机是一个点开的列表
+// （phoneChoice）。
 func optSeg(p *pal, key, title string, sel func() int, labels []string, set func(int)) {
 	switch {
-	case optTV: // the TV's list, at the right (ui_tv_settings.go)
-		optTVUI.tvChoiceBtn(p, key, title, labels, sel, set)
 	case ui.Untrack(onPhone):
 		phoneChoice(p, key, title, labels, sel, set)
 	default:
@@ -289,6 +287,11 @@ func (u *UI) phoneSectionValue(id string) string {
 		return coreStateWord(cs.State)
 	case "about":
 		return snap.Version
+	case "process":
+		if st := snap.Processing.State; st == processOff || st == "" {
+			return "" // most people never turn it on
+		}
+		return processStateWord(snap.Processing)
 	case "tailnet":
 		return tailnetStateWord(u.tailnetNow(s.Tailnet), snap.Core.State == "running")
 	}
@@ -316,7 +319,11 @@ func (u *UI) phoneSettingsList(p *pal, open func(id string), main bool) {
 		})
 		at := ui.NewScrollState()
 		phoneTitleEdge(p, at)
-		ui.ScrollView().Key("phone-set").TrackScroll(at).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space5, 0)).Children(func() {
+		pad := style.Padding(0, 0, space5, 0)
+		if main {
+			pad = u.underTabs("settings", 0, space5)
+		}
+		ui.ScrollView().Key("phone-set").TrackScroll(at).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), pad).Children(func() {
 			// What the search finds, made anew as it changes; the list
 			// without one.
 			ui.DynamicOn(func() string { return strings.Join(searchWords(query.Get()), " ") }, func(q string) {
@@ -329,7 +336,13 @@ func (u *UI) phoneSettingsList(p *pal, open func(id string), main bool) {
 		})
 		// The search at the bottom, within a thumb's reach: on the tab bar,
 		// and on the keyboard while it is up (the root keeps above it, and
-		// the tab bar hides). What it finds lists in the page above it.
+		// the tab bar hides). What it finds lists in the page above it. An
+		// iPhone's is the system's (setBarDock), but in the first run's
+		// window, which has no bars.
+		if main && glassTabs() {
+			u.tabEdge(p, "settings")
+			return
+		}
 		ui.Row().Style(style.NoShrink(true), style.Padding(space2, phoneX, space2, phoneX), style.Background(p.paper), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
 			ui.SearchField(query).
 				Placeholder(i18n.T("搜索设置", "Search settings")).Key("find").Style(style.Height(phoneTap), style.FontSize(phoneTextBody), style.Grow(1), style.Basis(0), style.MinWidth(0)).Label(i18n.T("搜索设置", "Search settings"))
@@ -428,7 +441,11 @@ func (u *UI) phoneOpenSection(id string) {
 func (u *UI) phoneSettingsPage(p *pal, r *ui.Route, id string) {
 	sec := sectionByID(id)
 	r.Title(sec.name())
-	u.phoneSecBody(p, "phone-sec:"+id, sec, style.Padding(0, phoneX, space5, phoneX))
+	top := float32(0)
+	if u.phone.stacked {
+		top = space2 // clear of the system's back button
+	}
+	u.phoneSecBody(p, "phone-sec:"+id, sec, style.Padding(top, phoneX, space5, phoneX))
 }
 
 // phoneSecBody 是一节的正文，在一个滚动里，正在应用时上面说一声。

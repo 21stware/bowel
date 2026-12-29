@@ -10,8 +10,8 @@ package main
 // (从手机添加第一个 Provider), the add bar has 从手机发送链接 once there are
 // providers, and 设置 starts with 手机 › 在手机上设置. On an Android phone or
 // tablet that is not a TV it is under 更多添加方式 (the scan menu on a
-// tablet's add bar), and the first run's card has it on Android. The
-// desktop has none of it.
+// tablet's add bar), and the first run's card has it on Android and
+// an Apple TV. The desktop has none of it.
 //
 // It runs only while it is shown: closing it, leaving the page or the app
 // stops it, as do a link added, its time running out (5 minutes waiting
@@ -29,6 +29,10 @@ import (
 	"github.com/oboo/moho/internal/settings"
 )
 
+// tvSmall and tvBody are the sizes of what a TV's receive panel says, in dp
+// of its 960×540 window, read from a sofa.
+const tvSmall, tvBody = 14, 16
+
 // tvRecv is a receive panel's state: the one shown, inline or in a dialog.
 type tvRecv struct {
 	r        *linkReceiver
@@ -40,6 +44,15 @@ type tvRecv struct {
 	bmp      *ui.Bitmap
 	// open is whether the dialog is up.
 	open *ui.Signal[bool]
+	// link is an address shown as a code for a phone to open, an Apple TV's
+	// (tvLinkDialog), while linkOpen.
+	link     string
+	linkOpen *ui.Signal[bool]
+	// buyOpen is whether an Apple TV's purchase shows (tvBuyDialog), buying
+	// whether one of its buttons is at work, and buySay what went wrong.
+	buyOpen *ui.Signal[bool]
+	buying  bool
+	buySay  *ui.Signal[string]
 	// rev counts the changes of the fields above and of the receiver's
 	// state, and the seconds of its countdown: what shows them reads it.
 	rev *ui.Signal[int]
@@ -51,7 +64,7 @@ var tvState = map[*UI]*tvRecv{}
 func (u *UI) tv() *tvRecv {
 	t := tvState[u]
 	if t == nil {
-		t = &tvRecv{open: ui.NewSignal(false), rev: ui.NewSignal(0)}
+		t = &tvRecv{open: ui.NewSignal(false), linkOpen: ui.NewSignal(false), buyOpen: ui.NewSignal(false), buySay: ui.NewSignal(""), rev: ui.NewSignal(0)}
 		tvState[u] = t
 	}
 	return t
@@ -161,16 +174,12 @@ func (u *UI) tvFrame(p *pal) {
 			t.open.Set(false)
 		}
 	})
-	// Closed: the address stops working, and on a TV the focus goes back
-	// to the row it was opened from.
+	// Closed: the address stops working.
 	ui.Watch(t.open.Get, func(open, was bool) {
 		if open || !was || t.inline {
 			return
 		}
 		t.drop()
-		if tvNative() {
-			u.tvFocusBack(u.tvs().recvFrom)
-		}
 	})
 	title := func() string {
 		t.rev.Get()
@@ -178,10 +187,6 @@ func (u *UI) tvFrame(p *pal) {
 			return i18n.T("在手机上设置", "Set up from a phone")
 		}
 		return i18n.T("从手机发送链接", "Send a link from a phone")
-	}
-	if tvNative() {
-		u.tvRecvView(p, title) // the TV's own (ui_tv_shell.go)
-		return
 	}
 	// A phone's too: its sheet (phoneSheet) still keeps whether it is open
 	// in a bool, which a view that runs once doesn't follow.
@@ -193,7 +198,7 @@ func (u *UI) tvFrame(p *pal) {
 		panel.Key("tv-recv")
 		u.tvTicker(t)
 		dialogBox(panel, p, w, func() {
-			ui.Text(title).Style(style.FontSize(18), style.FontWeight(700), tvInk(p, p.ink))
+			ui.Text(title).Style(style.FontSize(18), style.FontWeight(700), style.TextColor(p.ink))
 			u.tvPanel(p, false)
 			ui.Row().Style(style.Gap(8)).Children(func() {
 				ui.Spacer()
@@ -326,11 +331,11 @@ func (u *UI) tvPanel(p *pal, inline bool) {
 	}
 	words := func() {
 		ui.Column().Style(style.Gap(8), style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-			ui.Text(t.say).Style(style.FontSize(say), style.LineHeight(leadText), tvInk(p, p.mute))
+			ui.Text(t.say).Style(style.FontSize(say), style.LineHeight(leadText), style.TextColor(p.mute))
 			ui.Show(t.live, func() {
-				ui.Text(t.url).Key("tv-url").Style(style.FontSize(url), style.FontWeight(600), tvInk(p, p.ink)).Selectable()
+				ui.Text(t.url).Key("tv-url").Style(style.FontSize(url), style.FontWeight(600), style.TextColor(p.ink)).Selectable()
 			})
-			ui.Text(t.statusText).Key("tv-status").Style(style.FontSize(say), style.LineHeight(leadText), tvInk(p, t.statusColor(p)))
+			ui.Text(t.statusText).Key("tv-status").Style(style.FontSize(say), style.LineHeight(leadText), style.TextColor(t.statusColor(p)))
 			if inline {
 				ui.Show(t.again, func() {
 					u.provBtn(p, i18n.T("重新开始", "Start again"), false).Key("tv-again").Style(style.AlignSelf(style.Start)).OnClick(func() { u.tvStart(false, true) })
@@ -355,10 +360,37 @@ func (u *UI) tvEmpty(p *pal) bool {
 	if !tvMode() {
 		return false
 	}
+	u.tvListen()
+	ui.Column().Key("tv-first").Style(style.Gap(14), style.Margin(24, 0, 0, 0), style.Padding(18), style.MaxWidth(760), style.Radius(p.r(radiusLarge)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
+		ui.Text(i18n.T("从手机添加第一个 Provider", "Add your first Provider from a phone")).Style(style.FontSize(tvBody), style.FontWeight(700), style.TextColor(p.ink))
+		u.tvPanel(p, true)
+	})
+	return true
+}
+
+// tvListen has a phone's link taken while the component calling it lasts
+// and its page shows, or until the first: the window keeps the pages it
+// has left.
+func (u *UI) tvListen() {
 	t := u.tv()
+	here := func() bool { return u.page.Get() == "providers" }
 	// Started once the page is made, as a handler would: starting counts a
 	// change (rev), which is no write for the making of a view.
-	cancel := ui.Current().After(0, func() { u.tvStart(false, true) })
+	cancel := ui.Current().After(0, func() {
+		if ui.Untrack(here) {
+			u.tvStart(false, true)
+		}
+	})
+	ui.Watch(here, func(on, _ bool) {
+		cancel()
+		switch {
+		case on:
+			u.tvStart(false, true)
+		case t.inline:
+			t.drop()
+			t.changed()
+		}
+	})
 	u.tvTicker(t)
 	ui.OnCleanup(func() {
 		cancel()
@@ -366,11 +398,6 @@ func (u *UI) tvEmpty(p *pal) bool {
 			t.drop()
 		}
 	})
-	ui.Column().Key("tv-first").Style(style.Gap(14), style.Margin(24, 0, 0, 0), style.Padding(18), style.MaxWidth(760), style.Radius(p.r(radiusLarge)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).Children(func() {
-		ui.Text(i18n.T("从手机添加第一个 Provider", "Add your first Provider from a phone")).Style(style.FontSize(tvBody), style.FontWeight(700), tvInk(p, p.ink))
-		u.tvPanel(p, true)
-	})
-	return true
 }
 
 // tvSendBtn is 从手机发送链接 in a TV's add bar, once it has providers.
@@ -384,9 +411,10 @@ func (u *UI) tvSendBtn(p *pal) {
 	})
 }
 
-// tvSetupBtn is 从手机发送链接 on the first run's card, on Android.
+// tvSetupBtn is 从手机发送链接 on the first run's card, on Android and an
+// Apple TV.
 func (u *UI) tvSetupBtn(p *pal) {
-	if !onAndroid {
+	if !onAndroid && !appleTV {
 		return
 	}
 	u.provBtn(p, i18n.T("从手机发送链接", "Send a link from a phone"), false).Key("tv-setup").Style(style.Height(ctlM)).

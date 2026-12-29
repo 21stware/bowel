@@ -4,14 +4,7 @@ package i18n
 // (routes.Plan.Below), kept apart from the main tables so that work on
 // other parts merges cleanly.
 
-func init() {
-	for k, v := range jaBelow {
-		jaTable[k] = v
-	}
-	for k, v := range hantBelow {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaBelow, hantBelow) }
 
 var jaBelow = map[string]string{
 	"使用方式":                   "使い方",

@@ -188,11 +188,12 @@ resources/
 ├── darwin-amd64/bin/server         macOS on Intel
 ├── linux-amd64/bin/server          Linux on x86-64
 ├── linux-arm64/bin/server          Linux on ARM64
-└── windows-amd64/bin/server.exe    Windows on x86-64
+├── windows-amd64/bin/server.exe    Windows on x86-64
+└── ios/ja.lproj/InfoPlist.strings  iOS: its permission texts in Japanese
 ```
 
 They are named like the targets of `-platform`: a system, `darwin`,
-`linux` or `windows`, for all of its apps, or a system and an
+`linux`, `windows` or `ios`, for all of its apps, or a system and an
 architecture, as in `darwin-arm64` or `windows-amd64`, for one. An app
 ships the platform directories of its target merged with the other
 resources, so the Linux x86-64 app above has `data/seed.db` and its own
@@ -916,8 +917,8 @@ sh install.sh --uninstall   # keeps the settings and data of the app
 ```
 
 Running it again installs the version it finds over the installed one; a
-link of a name the app no longer has, other than its slug, stays, as one
-the user made would, until `--uninstall` removes every link to the app in
+link of a name the app no longer has stays, as one the user made does,
+until `--uninstall` removes every link to the app in
 `~/.local/bin`.
 The app needs GTK 4.14 or later: where the system's library cache has an
 older GTK 4, or GTK 3 and no GTK 4, `install.sh` installs nothing and says

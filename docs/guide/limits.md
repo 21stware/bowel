@@ -6,8 +6,10 @@ This page lists what Bowel can't do yet, what each platform lacks, and how far e
 
 | Feature | Where it is missing |
 | --- | --- |
-| Gateway mode | Windows, Android. On Windows forwarding has to be switched per adapter and the firewall needs rules, and each needs trying on Windows before it is written, so the interface doesn't offer it |
+| Gateway mode | Android. On Windows it is manual only: Bowel doesn't hand out the LAN's addresses there, so each device is pointed at the computer by hand, and what a device sends to an address it didn't get from the gateway's DNS goes to the router, past Bowel; see [gateway mode](../gateway.md#windows) |
 | Developer tools (terminal, Git, Docker) | Windows, Android. On Windows, Download sources (npm, pip, Go, Cargo) work and the rest isn't shown. On Linux, Docker means Colima only; the system's own dockerd isn't supported yet |
+| [Request handling](requests.md) | Android, Apple TV. On an iPhone or iPad it is bought separately |
+| The VPN on Apple TV | It is bought separately there, once, as "Bowel for Apple TV". Adding nodes and looking at the pages needs no purchase |
 | Download test | The command line has no download test you start yourself; see [Download test](routes.md#download-test) |
 | MCP server, command line and `bowel daemon` | Android |
 | Scanning QR codes with the camera | Windows, Linux. Scanning the screen and reading a picture file do the same meanwhile |
@@ -36,7 +38,7 @@ With TUN on, on a Linux without systemd-resolved, Bowel doesn't change the syste
 
 - **macOS**: the first time TUN is turned on, the system's dialog asks for an administrator once. After an update of Bowel that changes the core, it asks once more.
 - **Linux**: the first time, polkit (`pkexec`) asks once. Bowel installs no polkit policy of its own, so the dialog only shows a generic line about running `/bin/sh`, without saying what for. After an update of Bowel that changes the core, it asks once more. With systemd-resolved it also leaves a polkit rule; polkit older than 0.106 doesn't read such rules, and then every start of TUN brings three password dialogs.
-- **Windows**: every start of TUN's core shows a User Account Control (UAC) prompt, including starting Bowel with TUN on, after a crash and after an update. Turning TUN off and on while it runs doesn't ask again. The reason: running a program as administrator without asking means registering a scheduled task, which Windows Defender blocks in a program without a code signature.
+- **Windows**: every start of TUN's core shows a User Account Control (UAC) prompt, including starting Bowel with TUN on, after a crash and after an update. Turning TUN off and on while it runs doesn't ask again. A hidden start at login doesn't ask either: TUN then waits until you authorize it. The reason: running a program as administrator without asking means registering a scheduled task, which Windows Defender blocks in a program without a code signature.
   - While the prompt waits, the network through Bowel waits with it. Unanswered for about two minutes, Windows takes it as a refusal; Bowel then runs its core without TUN and says so on the TUN entry.
   - Nobody at the desktop means nobody to answer the prompt, so `bowel daemon` run over SSH on Windows has no TUN.
 
@@ -52,6 +54,7 @@ When you import a complete Clash or mihomo config with route groups and rules of
 
 - a `relay` route group: the core no longer supports it; use `dialer-proxy` on the nodes instead (see [Proxy chains](chain.md#dialer-proxy-in-your-own-config))
 - route groups but no rules; a route group with no members; a route group or rule that names a node, route group, provider, rule set or sub-rule that isn't there; a `filter` or `exclude-filter` that isn't a valid regular expression
+- an `include-all` or `include-all-proxies` route group whose `filter` takes too long: more than about 0.1 seconds on one node name, or all of the config's more than 5 seconds
 - a node or route group with no name, or named `MOHO-PROBE` (a name Bowel uses itself)
 - a node provider or rule set whose type isn't `http`, `inline` or `file`
 

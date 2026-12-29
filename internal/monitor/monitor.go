@@ -29,7 +29,7 @@ type Conn struct {
 	ID, App, Process, Host, IP string // App: process name, else basename of processPath, else "未知"; Process: processPath; Host: host, else sniffHost, else destinationIP
 	Port                       int
 	Network                    string   // "tcp" / "udp", lower-case
-	Rule                       string   // rule type, e.g. "Domain", "Match"
+	Rule                       string   // rule type, e.g. "Domain", "Match"; RuleProcessed
 	Payload                    string   // rule payload
 	Chains                     []string // as mihomo reports them: [node, …, group]
 	Down, Up                   int64    // totals
@@ -43,6 +43,10 @@ type Conn struct {
 	// Route and Why are what Monitor.Why said of a blocked one.
 	Route, Why string
 }
+
+// RuleProcessed is the Rule of a connection that went through 请求处理: the
+// core tells only that it did, not which rule then chose its group.
+const RuleProcessed = "Processed"
 
 // Event is a newly seen connection or a failed dial.
 type Event struct {
@@ -93,6 +97,13 @@ type Monitor struct {
 	// the app's own (Moho's location probe), not the user's: they are not
 	// tracked. Set it before Run.
 	SkipGroup string
+	// Processed names the listener by which the connections come back that
+	// the core sent through Bowel's own part (请求处理), and ProcessVia
+	// begins the names of the outbounds they left by, before the group the
+	// rules chose. Such a connection is there twice: it shows as the app
+	// made it, with the way the second one took, and counts once. Set them
+	// before Run.
+	Processed, ProcessVia string
 	// FindProcess, if set, names the process (its executable's path)
 	// behind a client socket the core reported without one. Set it before
 	// Run.
@@ -125,6 +136,7 @@ type Monitor struct {
 	logs     []Log
 	seq      int64
 	lastPoll time.Time // zero before the first poll of a Run
+	polls    uint64    // how many there were
 	down, up int64     // total rates at the last poll
 	memory   int64     // mihomo memory at the last poll
 	byGroup  map[string]int64
@@ -145,6 +157,7 @@ type Monitor struct {
 	dirty            bool
 	lastSave         time.Time
 	recentFail       map[string]time.Time // dedupes mihomo's retries of one dial
+	failsSwept       time.Time            // when recentFail last dropped what is past
 	failSeq          int64
 	paths            map[string]string // process name -> path, from polls
 	ticks            []func()
@@ -157,7 +170,9 @@ type Monitor struct {
 
 type tracked struct {
 	Conn
-	pollDown, pollUp int64 // totals at the previous poll
+	raw              []string // Chains as the core has them
+	pollDown, pollUp int64    // totals at the previous poll
+	poll             uint64   // the last poll that listed it (Monitor.polls)
 }
 
 // New returns a monitor that keeps its traffic totals in the JSON file at
@@ -210,12 +225,13 @@ func (m *Monitor) run(ctx context.Context, c *mihomo.Client, logs bool) {
 		wg.Go(func() { m.streamLogs(ctx, c) })
 	}
 
+	r := mihomo.ConnectionReader{Known: m.known}
 	t := time.NewTimer(pollEvery)
 	defer t.Stop()
 loop:
 	for {
 		pctx, pcancel := context.WithTimeout(ctx, 3*time.Second)
-		s, err := c.Connections(pctx)
+		s, err := r.Read(pctx, c)
 		pcancel()
 		if ctx.Err() != nil {
 			break
@@ -296,6 +312,17 @@ func (m *Monitor) tick() {
 	for _, fn := range fns {
 		fn()
 	}
+}
+
+// known is what the monitor has of an active connection, so that a poll reads
+// only what changes of it. Only the poller calls it, and only the poller
+// writes to what it reads: it needs no lock.
+func (m *Monitor) known(id []byte) (mihomo.Seen, bool) {
+	t, ok := m.active[string(id)]
+	if !ok {
+		return mihomo.Seen{}, false
+	}
+	return mihomo.Seen{ID: t.ID, Chains: t.raw}, true
 }
 
 // Now returns the traffic at the last poll and the totals.
@@ -477,11 +504,15 @@ func cloneConn(c Conn) Conn {
 	return c
 }
 
-// push appends v to s and drops old entries once s holds twice max, so
-// that appends stay cheap; readers use last(s, max).
+// push appends v to s and drops old entries once s holds a quarter more than
+// max, so that appends stay cheap; readers use last(s, max).
 func push[T any](s []T, v T, max int) []T {
+	room := max + max/4
+	if len(s) == cap(s) { // twice as many, but no more than it comes to hold
+		s = append(make([]T, 0, min(2*len(s)+8, room)), s...)
+	}
 	s = append(s, v)
-	if len(s) >= 2*max {
+	if len(s) >= room {
 		n := copy(s, s[len(s)-max:])
 		clear(s[n:])
 		s = s[:n]

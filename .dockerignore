@@ -1,11 +1,12 @@
 # Only what the image is built from: the Go sources, what they embed (the
-# skins too), MyGo (go.mod replaces it with third_party/mygo) and the script
-# that fetches the core.
+# skins too), the modules go.mod replaces with a directory (MyGo and process)
+# and the script that fetches the core.
 *
 !go.mod
 !go.sum
 !*.go
 !internal/
+!process/
 !assets/flags/
 !CHANGELOG.md
 !mygo.json

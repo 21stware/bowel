@@ -13,7 +13,7 @@ On a computer it is the window's Provider page. On Android it is the Provider ta
 The add bar at the top of the page takes whatever you paste. Press Enter or click Add:
 
 - **A subscription link**: an `https://` subscription address. Bowel downloads its nodes, then updates them on schedule.
-- **Node links**: links such as `vless://`, `hy2://` or `trojan://`, one per line; several lines can be pasted at once.
+- **Node links**: links such as `vless://`, `hy2://` or `trojan://`, one per line; several lines can be pasted at once. If no node can be read from them, for example because a link wasn't copied whole, nothing is added and Bowel says why.
 - **A Clash config**: the YAML itself can be pasted too.
 
 Under the bar, "Will add as" says what it becomes, such as "Subscription · Downloads the nodes from sub.example.com, then updates them on schedule", or why it can't be read. With the focus outside a text field, ⌘V (Ctrl+V on Windows and Linux) pastes into the add bar too.
@@ -94,6 +94,15 @@ For a node you don't want, untick the box at the start of its row (Take out of u
 - Route groups that picked it by hand are named in the message, and need another node.
 - It stays in the list of nodes, greyed; tick it again (Bring back into use) to bring it back.
 - On a computer, the box in the table's head does this for every node listed, and with the nodes grouped, the box before a group's name for that group.
+
+### Leaving out a protocol
+
+To do without the nodes of one protocol (plain-text `http`, say), untick it under More › Protocols in use, or choose Group by › By protocol and untick that group. On a phone, use the latter:
+
+- This goes by the protocol, not by the nodes' names: nodes of that protocol the subscription adds later are out of use too.
+- Its nodes stay in the list, greyed, and can't be brought back one by one. Tick the group again, or bring the protocol back under More (Bring … back into use on a phone), and all of it returns; nodes you removed by name stay removed.
+- While a keyword, state or region filter is on, the box before a group's name is about the nodes shown only, by name.
+- It is set for each provider by itself. With a config's own routing in use, the nodes its `proxy-providers` download are not affected, as when removing a single node.
 
 ## Usage, expiry and renewal reminders
 

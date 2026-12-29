@@ -21,6 +21,8 @@ func TestLayouts(t *testing.T) {
 		{"physicalDeviceFeatures2", unsafe.Sizeof(physicalDeviceFeatures2{}), 240},
 		{"dynamicRenderingFeatures", unsafe.Sizeof(dynamicRenderingFeatures{}), 24},
 		{"physicalDeviceProperties", unsafe.Sizeof(physicalDeviceProperties{}), 824},
+		{"physicalDeviceProperties2", unsafe.Sizeof(physicalDeviceProperties2{}), 840},
+		{"physicalDeviceDriverProperties", unsafe.Sizeof(physicalDeviceDriverProperties{}), 536},
 		{"queueFamilyProperties", unsafe.Sizeof(queueFamilyProperties{}), 24},
 		{"physicalDeviceMemoryProperties", unsafe.Sizeof(physicalDeviceMemoryProperties{}), 520},
 		{"extensionProperties", unsafe.Sizeof(extensionProperties{}), 260},

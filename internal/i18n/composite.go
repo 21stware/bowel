@@ -3,14 +3,7 @@ package i18n
 // The strings of composite nodes (#152), kept apart from the main tables so
 // that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaComposite {
-		jaTable[k] = v
-	}
-	for k, v := range hantComposite {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaComposite, hantComposite) }
 
 var jaComposite = map[string]string{
 	"选择入口节点":                             "入口ノードを選ぶ",

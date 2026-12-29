@@ -132,6 +132,9 @@ func (a *App) vpnEvent(ev string) {
 	}
 }
 
+// platformShown does nothing: the tile and the notification follow the VPN.
+func platformShown(*App, Snapshot) {}
+
 // vpnNotes keeps the VPN's notification on the speeds and the mode, once a
 // second while it is up; droidvpn shows only what changed, and nothing
 // while the screen is off.

@@ -182,6 +182,10 @@ func (u *UI) panelIssueAction(action string) {
 		if u.app != nil {
 			u.do(u.app.authorizeNetsetup)
 		}
+	case authorizeTun:
+		if u.app != nil {
+			u.do(func() error { return u.app.setTun(true) })
+		}
 	case "tun-update":
 		if u.app != nil {
 			u.do(u.app.updateTun)

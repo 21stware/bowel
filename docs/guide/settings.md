@@ -17,8 +17,9 @@ Bowel's own preferences; the core doesn't see them.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Language | The interface's language: 简体中文, 繁體中文, English, 日本語 | 简体中文 |
-| Skin | The whole interface's colors, type, corners and texture. Picking a skin also changes the theme color to the skin's own | Paper |
-| Your skins | The skins made on this computer. Copy prompt copies a request to have an agent such as Claude Code make one: say what you want in it and send it. The agent draws the skin for you to look at, then puts it on; "Back to …" returns to the one before. Not on phones, where "Load from folder…" keeps the skin you made on the phone, and not in backups | None |
+| Skin | The whole interface's colors, type, corners and texture. In Skin gallery, press a skin to download it, and press it again to put it on; the theme color changes to the skin's own | Paper |
+| Your skins | The skins on this device: press one to put it on, or Remove to delete it. Remove the one in use and Paper takes its place; Paper itself stays. A skin from the gallery can be downloaded again; one you made can't, so its Remove asks you to press again. These work offline | Paper |
+| Make your own | Under Your skins. On a computer, Copy prompt copies a request to have an agent such as Claude Code make one: say what you want in it and send it. The agent draws the skin for you to look at, then puts it on. "Load from folder…" takes a skin from a folder; a phone keeps a copy of it. Backups don't hold skins you made | |
 | Skin motion | The decorations in a skin that move, such as Christmas's falling snow and twinkling lights, and Mr. Robot's blinking cursor. Off, they hold still and use no CPU. They also hold still while another app is in front, and when the system asks for reduced motion. This machine's own setting | On |
 | Text size (desktop) | 100% or 125%. Changes text immediately, not icons or the whole window. The choice stays on this computer after restart. Select 100% to reset. | 100% |
 | Text size (Android TV) | Standard or Large. Standard fits more on a screen, Large is the size TVs had before. The choice stays on this TV after restart. | Standard |
@@ -27,7 +28,7 @@ Bowel's own preferences; the core doesn't see them.
 | Theme color | The color of buttons, switches and what is selected. Pick Lime, Indigo, Coral, Teal, Pink or Ink, or type `#RRGGBB` in the box beside them; an empty box is Ink | Lime |
 | Open at login | Open Bowel when you log in. It is the system's login item, so a change made in the system's settings shows here too | Off |
 | Global shortcut | Press it anywhere to show or hide Bowel's window. Click "Click to record", then press the keys, holding ⌘, ⌃ or ⌥ (Ctrl, Alt or Win/Super on Windows and Linux); Esc cancels, × clears it. If another app has the keys, a message says so and nothing is saved | None |
-| Start hidden | When opened at login, stay in the menu bar without a window | Off |
+| Start hidden | When opened at login, stay in the menu bar without a window. On Windows with TUN on, it doesn't show the User Account Control (UAC) prompt either: TUN starts once you click Authorize in Bowel | Off |
 | Show network speed in the menu bar | While taken over, the live download and upload rates stand beside the icon. On Windows it is "Show network speed on the tray icon", shown when you hover the icon; on Linux "Show network speed beside the tray icon", which some desktops' panels don't show | Off |
 | Show the speed on two lines | macOS only: upload on top and download below, which takes less room in the menu bar. Needs the setting above | Off |
 | Lightweight mode | A few seconds after the window closes, let the whole interface go instead of only hiding it, so Bowel uses less memory in the background. The menu bar or tray icon, the core, the command line and MCP keep running. Opening it loads the interface again, on the home page; anything typed and not saved is gone. Nothing is let go while the settings window or the menu bar panel is open. This machine's own setting | Off |
@@ -48,7 +49,7 @@ Ports are between 1 and 65535 (the HTTP and SOCKS ports may be 0), and no two ma
 
 | Setting | What it does | mihomo | Default |
 | --- | --- | --- | --- |
-| Gateway mode | Phones, TVs and consoles use this Mac as their gateway and follow Bowel's rules. Turns TUN on too. macOS and Linux only; see [gateway mode](../gateway.md) | — | Off |
+| Gateway mode | Phones, TVs and consoles use this Mac as their gateway and follow Bowel's rules. Turns TUN on too. On macOS, Linux and Windows (manual only on Windows); see [gateway mode](../gateway.md) | — | Off |
 | Allow LAN connections | Devices on the same network can use Bowel as their proxy. Once on, the row gives the address they connect to | `allow-lan` | Off |
 | Allowed addresses | Only devices in these networks may connect, as `192.168.0.0/16`; this computer always may. Written to the config only while LAN connections are allowed | `lan-allowed-ips` | `0.0.0.0/0`, `::/0` (any address) |
 | Authentication | One `user:password` per entry; LAN devices sign in first, this Mac never does | `authentication`, with this machine's addresses in `skip-auth-prefixes` | Empty |
@@ -130,7 +131,7 @@ How domains resolve to IPs. While TUN is on, the top of this page says "TUN is o
 | Built-in DNS | Let mihomo resolve domains instead of the system, even without TUN | `dns.enable` | Off (always on with TUN) |
 | Enhanced mode | fake-ip or redir-host; see below | `dns.enhanced-mode` | fake-ip |
 | Fake-IP range | Where the fake addresses for domains come from. Shown with fake-ip only | `dns.fake-ip-range` | `198.18.0.1/16` |
-| Fake-IP filter | These domains get real IPs, as `+.lan` or `time.*.com`. Shown with fake-ip only | `dns.fake-ip-filter` | `*.lan`, `*.local`, `localhost.ptlogin2.qq.com`, `+.stun.*.*`, `+.msftconnecttest.com`, `+.msftncsi.com`, `time.*.com`, `+.ntp.org` |
+| Fake-IP filter | These domains get real IPs, as `+.lan` or `time.*.com`. Shown with fake-ip only | `dns.fake-ip-filter` | `*.lan`, `*.local`, `localhost.ptlogin2.qq.com`, `+.stun.*.*`, `+.msftconnecttest.com`, `+.msftncsi.com`, `time.*.com`, `+.ntp.org`, `+.argotunnel.com` |
 
 ### With the built-in DNS off
 
@@ -164,7 +165,9 @@ Each set of servers has one job:
 - **Fallback servers** are asked again when the upstream's answer looks wrong, such as a foreign IP. Also, the names of a route group with the exit lock are asked of the fallback servers through that group's node; with none, of `1.1.1.1` and `8.8.8.8` over DoH, not of the upstream, since servers in mainland China asked from abroad are slow and answer for the wrong place.
 - **Servers for node names** only resolve the nodes' own addresses. Fill them in when your provider's node names are poisoned upstream, or when Respect rules is on: that sends DNS queries through the proxy, and a node has to be resolved before it can be reached, so that one lookup can't go through the proxy.
 - **Policy for node names** gives the nodes under some domains servers of their own and leaves every other node as it is. Use it when one provider's node names resolve only through its own DoH: `+.example.com=https://dns.example/dns-query` sends that provider's nodes to its DoH, and your other providers' nodes are not asked of it. Nodes the policy doesn't match go to the servers for node names, or to the upstream servers when those are empty.
+- The **Ping** of a node follows both: it pings the address these servers give for the node, which is the one the core connects to. On Windows with TUN on, it still pings the address the upstream servers give.
 - **Servers for direct connections** resolve the names that the rules send direct. On a company network, some sites are only reachable at the addresses its own DNS gives: write `system`. While TUN is on, Bowel changes the system's DNS for a while (see Take over system DNS below), and `system` still means the network's own DNS.
+- **Nameserver policy** is read from the top, in the order you list it, and so is the policy for node names. Of the domains listed next to each other the most specific one wins, wherever it stands. A list such as `geosite:cn` takes every domain it has that nothing above it took, so put the domains that need a server of their own above it.
 
 ### Hosts
 
@@ -174,6 +177,19 @@ Each set of servers has one job:
 | Use the system's hosts | Look up `/etc/hosts` too | `dns.use-system-hosts` | On |
 | Hosts | One `domain=IP` per entry, as `router.lan=192.168.1.1` | `hosts` | Empty |
 | Flush DNS cache | Forget resolved names and fake-ip mappings; they resolve again | — | — |
+
+## Requests
+
+See the requests and responses of the sites you pick, and change them by rules; [Request handling](requests.md) says how to use it.
+
+| Setting | What it does | Default |
+| --- | --- | --- |
+| Handle requests | Connections to the sites below go through Bowel's own handling first, then by the rules | Off |
+| Handle these sites | The domains to handle, each with its subdomains. Every other site skips this and is never decrypted | None |
+| Certificate | What decrypting HTTPS takes. You confirm installing it and can delete it at any time. It is on this device only | None |
+| Rewrite rules | Change addresses, headers and bodies, redirect the app, answer from here, or block; they run from top to bottom | None |
+
+This is not a feature of mihomo, so there is no key for it. A backup holds the sites and the rules but not the switch or the certificate: another device has it off until you turn it on there.
 
 ## Sniffing
 
@@ -334,6 +350,7 @@ Each backup uploads the timestamped copy (`bowel-<date>-<time>….bowel`) first 
 | Project | Opens GitHub or this user guide |
 | Software update | Check for updates; when there is a new version, download and install it, and Restart now when it is ready. What's new shows the changelog. A development build, or a copy a package manager installed, can't update itself |
 | Running config | Show in Finder (Explorer, the file manager) the config file Bowel writes and mihomo runs on |
+| Bowel for Apple TV | On an iPhone, an iPad and an Apple TV only: buy or restore the VPN on Apple TV, paid once, for every device with the same Apple Account |
 | Restore defaults | The core's options go back to Bowel's defaults; see below |
 
 Restore defaults resets: everything on the Core, DNS, Sniffing, TUN (but Take over system DNS), Developer networks and GeoData pages, the system proxy's bypass list, Block STUN under TUN on the home page, and every route group's test sites. What stays: the takeover, the gateway and the mode; the mixed, HTTP and SOCKS ports; LAN connections (allowed addresses, authentication); the controller; MCP; and the General page. Route groups, rules and Providers aren't touched.

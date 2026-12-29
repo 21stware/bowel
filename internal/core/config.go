@@ -46,6 +46,9 @@ type ProviderRef struct {
 	// Hidden are nodes the user removed, by their names in the file: the
 	// core leaves them out.
 	Hidden []string
+	// HiddenTypes are kinds of nodes the user left out, as mihomo's
+	// exclude-type has them: also the nodes a later update brings.
+	HiddenTypes []string
 	// Only, when not nil, are the one node a composite node takes from the
 	// file, by its name there: the core leaves out every other.
 	Only []string
@@ -139,6 +142,10 @@ type Input struct {
 	// none of their rules matches goes by its rules, in rule mode, and the
 	// default route stands for where those send the rest (routes.Plan.Below).
 	Below *Imported
+
+	// Process, when set, has the user's sites go through package process
+	// (process.go).
+	Process *Processing
 
 	// Guard is takeover turned off while a route group has the exit lock:
 	// the system proxy still points at the core, which sends everything
@@ -267,7 +274,9 @@ func BuildConfig(in Input) ([]byte, error) {
 	// this machine's own networks; see rulesFor.
 	// So does it the exit lock's: a locked group's rules hold in every mode.
 	mode := in.Mode
-	if !dev.Empty() || in.locks() {
+	// And the detour of the sites that are processed is rules as well.
+	byRules := !dev.Empty() || in.locks() || in.Process != nil
+	if byRules {
 		mode = "rule"
 	}
 	cfg := map[string]any{
@@ -325,10 +334,10 @@ func BuildConfig(in Input) ([]byte, error) {
 	if len(o.Nameservers) == 0 {
 		servers = append(servers, DefaultNameservers...)
 	}
-	for _, list := range dnsPolicy(o.NameserverPolicy, dev.Policy) {
+	for _, list := range dnsPolicy(o.NameserverPolicy, dev.Policy).servers {
 		servers = append(servers, list...)
 	}
-	for _, list := range dnsPolicy(o.ProxyNameserverPolicy, nil) {
+	for _, list := range dnsPolicy(o.ProxyNameserverPolicy, nil).servers {
 		servers = append(servers, list...)
 	}
 	for _, s := range servers {
@@ -390,6 +399,9 @@ func BuildConfig(in Input) ([]byte, error) {
 			// are no nodes (provider.InfoPattern), and nor are the ones
 			// the user removed.
 			"exclude-filter": excludeFilter(p),
+		}
+		if len(p.HiddenTypes) > 0 {
+			pv["exclude-type"] = strings.Join(p.HiddenTypes, "|")
 		}
 		if p.Payload != nil {
 			delete(pv, "path")
@@ -456,10 +468,8 @@ func BuildConfig(in Input) ([]byte, error) {
 	var rules []string
 	var err error
 	if im := in.Imported; im != nil {
-		if groups, err = im.runtimeGroups(in.GroupURLs); err != nil {
-			return nil, err
-		}
-		rules = importedRules(in.Mode, dev, im.Rules, stunLines(in, o))
+		groups = im.runtimeGroups(in.GroupURLs)
+		rules = importedRules(in.Mode, byRules, dev, im.Rules, stunLines(in, o))
 		if len(im.Proxies) > 0 {
 			out, _ := cfg["proxies"].([]any)
 			for _, p := range im.Proxies {
@@ -522,12 +532,26 @@ func BuildConfig(in Input) ([]byte, error) {
 	// The entries are there under a provider's routing too: they name none
 	// of its groups.
 	groups = append(groups, entries...)
-	groups = append(groups, withNodes(map[string]any{"name": ProbeGroup, "type": "select"}, "DIRECT"))
+	probe := []string{"DIRECT"}
+	if im := cmp.Or(in.Imported, in.Below); im != nil {
+		// No provider has the nodes the config lists itself.
+		for _, p := range im.Proxies {
+			probe = append(probe, nameOf(p))
+		}
+	}
+	groups = append(groups, withNodes(map[string]any{"name": ProbeGroup, "type": "select"}, probe...))
 	cfg["proxy-groups"] = groups
-	cfg["rules"] = rules
 	listeners := []any{map[string]any{
 		"name": ProbeListener, "type": "mixed", "listen": "127.0.0.1", "port": in.ProbePort, "proxy": ProbeGroup,
 	}}
+	if in.Process != nil && len(in.Process.Sites) > 0 {
+		var back map[string]any
+		if rules, back, err = in.Process.detour(in, cfg, rules); err != nil {
+			return nil, err
+		}
+		listeners = append(listeners, back)
+	}
+	cfg["rules"] = rules
 	// A provider's own routing has none of the route groups: there a port
 	// names one of the config's own groups. One that names nothing that is
 	// there stays closed. A port is the way in that the mixed port is, UDP
@@ -573,6 +597,10 @@ func BuildConfig(in Input) ([]byte, error) {
 			// and DNS are the ones VpnService gave the device.
 			tun["stack"], tun["mtu"] = "gvisor", 1500
 			tun["inet4-address"] = []string{"198.18.0.1/30"}
+			// Android's device has no IPv6 address. Said, or mihomo adds
+			// one of its own while ipv6 is on, and a network that gets or
+			// loses IPv6 would start the VPN anew (TunKey).
+			tun["inet6-address"] = []string{}
 			if systemTunIPv6 {
 				// What PacketTunnelProvider.swift gives the device.
 				tun["inet6-address"] = []string{"fdfe:dcba:9876::1/126"}
@@ -644,12 +672,10 @@ func BuildConfig(in Input) ([]byte, error) {
 			local = dev.LocalDNS
 		}
 		for _, pattern := range dev.SystemDNS {
-			if _, ok := policy[pattern]; !ok {
-				policy[pattern] = local
-			}
+			addAbsent(policy, map[string][]string{pattern: local})
 		}
 		addAbsent(policy, locked)
-		if len(policy) > 0 {
+		if len(policy.servers) > 0 {
 			dns["nameserver-policy"] = policy
 		}
 		switch {
@@ -689,13 +715,13 @@ func BuildConfig(in Input) ([]byte, error) {
 			"use-hosts": o.UseHosts, "use-system-hosts": o.UseSystemHosts,
 		}
 		addAbsent(policy, locked)
-		if len(policy) > 0 {
+		if len(policy.servers) > 0 {
 			dns["nameserver-policy"] = policy
 		}
 		directDNS(dns, o, nil)
 		cfg["dns"] = dns
 	}
-	if ipv6 && hidesIPv4(policy) {
+	if ipv6 && hidesIPv4(policy.servers) {
 		cfg["dns"].(map[string]any)["ipv6-timeout"] = ipv6OnlyWait
 	}
 	nodeDNS(cfg["dns"].(map[string]any), o)
@@ -745,7 +771,7 @@ func nodeDNS(dns map[string]any, o Options) {
 		dns["proxy-server-nameserver"] = o.ProxyNameservers
 	}
 	policy := dnsPolicy(o.ProxyNameserverPolicy, nil)
-	if len(policy) == 0 {
+	if len(policy.servers) == 0 {
 		return
 	}
 	if len(o.ProxyNameservers) == 0 {
@@ -829,10 +855,7 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 	if in.Below != nil {
 		// The default route's own group stays, holding where the config
 		// sends the rest: rules, groups and global mode lead to it.
-		own, err := in.Below.runtimeGroups(in.GroupURLs)
-		if err != nil {
-			return nil, nil, err
-		}
+		own := in.Below.runtimeGroups(in.GroupURLs)
 		groups = append(own, map[string]any{"name": routes.Group(def), "type": "select", "proxies": []string{cmp.Or(in.Below.Match(), "DIRECT")}})
 	}
 	for _, r := range in.Routes {
@@ -1004,7 +1027,7 @@ func templateRouting(in Input, o Options, dev devnet.Overlay, cfg map[string]any
 	if lockMode {
 		return groups, slices.Concat(mine, ownRules(dev), stun, rest, []string{"MATCH," + other}), nil
 	}
-	return groups, rulesFor(in.Mode, dev, mine, slices.Concat(stun, rest), match), nil
+	return groups, rulesFor(in.Mode, in.Process != nil || !dev.Empty(), dev, mine, slices.Concat(stun, rest), match), nil
 }
 
 // stunPorts are the ports STUN servers listen on: the standard ones (RFC
@@ -1234,9 +1257,11 @@ func blocksQUIC(all []routes.Route, id, target string) bool {
 // cuts up at its parentheses. A value with a parenthesis in it, as an
 // app's name or a keyword can have, is written as the same match by a
 // regular expression, with each character but letters and digits by its
-// code. Domains, addresses and rule sets never have one.
+// code. Domains, addresses and rule sets never have one. A line of two
+// GeoSite lists at once (routes.IsBoth) is a logic rule of its own, and
+// stands inside another as it is.
 func logicSafe(rule string) (string, bool) {
-	if !strings.ContainsAny(rule, "()") {
+	if !strings.ContainsAny(rule, "()") || routes.IsBoth(rule) {
 		return rule, true
 	}
 	kind, value, _ := strings.Cut(rule, ",")
@@ -1329,11 +1354,12 @@ func tsnetProxy(name string, t devnet.Tsnet) map[string]any {
 // rulesFor is the rule list. Outside rule mode the core would ignore the
 // list and send everything one way, so the mode becomes the list's last
 // line and the routes' rules are left out: the way to this machine's own
-// networks stays, and all else goes as the mode says.
-func rulesFor(mode string, dev devnet.Overlay, mine, rest []string, def string) []string {
+// networks stays, and all else goes as the mode says. byRules says that the
+// core is in rule mode whatever mode is.
+func rulesFor(mode string, byRules bool, dev devnet.Overlay, mine, rest []string, def string) []string {
 	own := ownRules(dev)
 	switch {
-	case dev.Empty() || mode == "rule":
+	case !byRules || mode == "rule":
 		return slices.Concat(mine, own, rest, []string{"MATCH," + def})
 	case mode == "global":
 		return append(own, "MATCH,GLOBAL")
@@ -1341,31 +1367,127 @@ func rulesFor(mode string, dev devnet.Overlay, mine, rest []string, def string) 
 	return append(own, "MATCH,DIRECT")
 }
 
+// namePolicy is a nameserver-policy: which servers answer for the names of a
+// pattern. The core goes through one from the top, so it is written in an
+// order of its own (order) and not by the alphabet, as a map would be: that
+// put a geosite list between +.example.com and its more specific
+// www.example.com, which then got the wider one's servers (#732).
+type namePolicy struct {
+	servers map[string][]string
+	user    []string // the user's patterns, as they list them
+}
+
 // dnsPolicy is the user's "pattern=server" entries, and those of dev for
 // the patterns the user says nothing about.
-func dnsPolicy(user []string, dev []devnet.Policy) map[string][]string {
-	policy := map[string][]string{}
+func dnsPolicy(user []string, dev []devnet.Policy) namePolicy {
+	policy := namePolicy{servers: map[string][]string{}}
 	for _, p := range user {
 		if k, v, ok := Pair(p); ok {
-			policy[k] = append(policy[k], v)
+			if _, again := policy.servers[k]; !again {
+				policy.user = append(policy.user, k)
+			}
+			policy.servers[k] = append(policy.servers[k], v)
 		}
 	}
-	mine := maps.Clone(policy)
 	for _, p := range dev {
-		if _, ok := mine[p.Pattern]; !ok {
-			policy[p.Pattern] = append(policy[p.Pattern], p.Server)
+		if !slices.Contains(policy.user, p.Pattern) {
+			policy.servers[p.Pattern] = append(policy.servers[p.Pattern], p.Server)
 		}
 	}
 	return policy
 }
 
 // addAbsent adds to policy the patterns of more it has no servers for.
-func addAbsent(policy, more map[string][]string) {
+func addAbsent(policy namePolicy, more map[string][]string) {
 	for k, v := range more {
-		if _, ok := policy[k]; !ok {
-			policy[k] = v
+		if _, ok := policy.servers[k]; !ok {
+			policy.servers[k] = v
 		}
 	}
+}
+
+// order is the patterns as the core is to read them. It keeps those that
+// name domains together up to the next list (geosite:, rule-set:), and of
+// such a run the most specific one answers, wherever in it that stands. A
+// list takes whatever it has that nothing above it took.
+//
+// So the user's patterns stay as they list them (but see PolicyOrder), and
+// bowel's own, a
+// developer network's domains and a locked group's names, go before the
+// first list of the user's: below it, it would take a VPN's names, or ask
+// for a locked group's from this machine's address. Bowel's own lists go
+// after its names, or they would part them, and after the user's names that
+// stand before a list, which are the more specific.
+func (p namePolicy) order() []string {
+	var names, lists []string
+	for _, k := range slices.Sorted(maps.Keys(p.servers)) {
+		switch {
+		case slices.Contains(p.user, k):
+		case listPattern(k):
+			lists = append(lists, k)
+		default:
+			names = append(names, k)
+		}
+	}
+	first := slices.IndexFunc(p.user, listPattern)
+	if first < 0 {
+		first = len(p.user)
+	}
+	return PolicyOrder(slices.Concat(names, p.user[:first], lists, p.user[first:]))
+}
+
+// PolicyOrder is patterns with every +.example.com that stands below
+// example.com or .example.com moved to just above it, if no list parts them.
+// +.example.com is both of these to the core, which keeps the later of two
+// equals: left below, the wider pattern would take the other's name.
+func PolicyOrder(patterns []string) []string {
+	out := slices.Clone(patterns)
+	run := 0 // where the names since the last list begin
+	for i, p := range out {
+		if listPattern(p) {
+			run = i + 1
+			continue
+		}
+		at := slices.IndexFunc(out[run:i], func(above string) bool { return covers(p, above) })
+		if at < 0 {
+			continue
+		}
+		copy(out[run+at+1:i+1], out[run+at:i])
+		out[run+at] = p
+	}
+	return out
+}
+
+// covers says whether wide has +.x where p has x or .x. Either may be
+// several patterns with commas between them.
+func covers(wide, p string) bool {
+	names := strings.Split(strings.ToLower(p), ",")
+	for w := range strings.SplitSeq(strings.ToLower(wide), ",") {
+		if x, ok := strings.CutPrefix(w, "+."); ok && (slices.Contains(names, x) || slices.Contains(names, "."+x)) {
+			return true
+		}
+	}
+	return false
+}
+
+// MarshalYAML writes the policy in its order.
+func (p namePolicy) MarshalYAML() (any, error) {
+	n := &yaml.Node{Kind: yaml.MappingNode}
+	for _, k := range p.order() {
+		key, servers := &yaml.Node{}, &yaml.Node{}
+		key.SetString(k)
+		if err := servers.Encode(p.servers[k]); err != nil {
+			return nil, err
+		}
+		n.Content = append(n.Content, key, servers)
+	}
+	return n, nil
+}
+
+// listPattern says whether a policy's pattern is a list of names, a GeoSite
+// one or a rule set, and not names themselves.
+func listPattern(s string) bool {
+	return ruleSetKey(s) || strings.HasPrefix(strings.ToLower(s), "geosite:")
 }
 
 // lockedDNS is the nameserver-policy that asks a locked group's names of

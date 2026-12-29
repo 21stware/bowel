@@ -20,7 +20,7 @@ import (
 func TestProvidersExcludeHiddenNodes(t *testing.T) {
 	hidden := []string{"香港 01", "a.b (x)", "tick`y", "node"}
 	b, err := BuildConfig(Input{
-		Providers: []ProviderRef{{ID: "aaa", Path: "/store/aaa.txt", Hidden: hidden}, {ID: "bbb", Path: "/store/bbb.txt"}},
+		Providers: []ProviderRef{{ID: "aaa", Path: "/store/aaa.txt", Hidden: hidden, HiddenTypes: []string{"http", "ss"}}, {ID: "bbb", Path: "/store/bbb.txt"}},
 		Routes:    routes.Template(), Mode: "rule", MixedPort: 7890, TestURL: "http://t",
 	})
 	if err != nil {
@@ -34,6 +34,12 @@ func TestProvidersExcludeHiddenNodes(t *testing.T) {
 	}
 	if got := cfg.Providers["p-bbb"]["exclude-filter"]; got != provider.InfoPattern {
 		t.Fatalf("a provider with nothing removed: %v", got)
+	}
+	if got := cfg.Providers["p-aaa"]["exclude-type"]; got != "http|ss" {
+		t.Errorf("exclude-type = %v", got)
+	}
+	if got, ok := cfg.Providers["p-bbb"]["exclude-type"]; ok {
+		t.Errorf("a provider with every protocol: exclude-type = %v", got)
 	}
 	got, _ := cfg.Providers["p-aaa"]["exclude-filter"].(string)
 	parts := strings.Split(got, "`")
@@ -87,11 +93,7 @@ rules:
 			t.Errorf("%s = %v", nameOf(g), g["proxies"])
 		}
 	}
-	groups, err := out.runtimeGroups(nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, g := range groups {
+	for _, g := range out.runtimeGroups(nil) {
 		if m := g.(map[string]any); nameOf(m) == "All" && !slices.Equal(m["proxies"].([]string), []string{"B"}) {
 			t.Errorf("include-all = %v", m["proxies"])
 		}
@@ -120,7 +122,7 @@ rules:
 	if err != nil {
 		t.Fatal(err)
 	}
-	out := im.WithoutInFile("/store/nodes.txt", []string{"N`2"})
+	out := im.WithoutInFile("/store/nodes.txt", []string{"N`2"}, []string{"http"})
 	got, _ := out.ProxyProviders["nodes"]["exclude-filter"].(string)
 	parts := strings.Split(got, "`")
 	if len(parts) != 2 || parts[0] != "info" {
@@ -133,13 +135,19 @@ rules:
 	if ok, _ := re.MatchString("N`20"); ok {
 		t.Error("N`20 is left out")
 	}
+	if got := out.ProxyProviders["nodes"]["exclude-type"]; got != "http" {
+		t.Errorf("exclude-type = %v", got)
+	}
+	if _, ok := im.ProxyProviders["nodes"]["exclude-type"]; ok {
+		t.Error("the parsed config was changed")
+	}
 	if _, ok := out.ProxyProviders["other"]["exclude-filter"]; ok {
 		t.Error("another provider was changed")
 	}
 	if im.ProxyProviders["nodes"]["exclude-filter"] != "info" {
 		t.Error("the parsed config was changed")
 	}
-	if im.WithoutInFile("/store/none.txt", []string{"N"}) != im || im.WithoutInFile("/store/nodes.txt", nil) != im {
+	if im.WithoutInFile("/store/none.txt", []string{"N"}, nil) != im || im.WithoutInFile("/store/nodes.txt", nil, nil) != im {
 		t.Error("nothing to leave out should be the same routing")
 	}
 }

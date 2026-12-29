@@ -1066,10 +1066,17 @@ func (u *UI) packSourceInput(p *pal) {
 	}
 	dialogTitle(p, i18n.T("导入服务包", "Import service pack"))
 	u.packGalleryList(p)
-	ui.Text(i18n.T("从链接或文件", "From a link or a file")).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.mute), style.Margin(space2, 0, 0, 0))
+	from, note := i18n.T("从链接或文件", "From a link or a file"), i18n.T("粘贴服务包或分组包的 https 链接，或选择本地 .yaml / .json 文件。GitHub 和 gist 的页面链接也可以。", "Paste the https link of a service pack or a group pack, or choose a local .yaml or .json file. A GitHub or gist page's link works too.")
+	if !filesAndCamera() {
+		from, note = i18n.T("从链接", "From a link"), i18n.T("输入服务包或分组包的 https 链接。GitHub 和 gist 的页面链接也可以。", "Enter the https link of a service pack or a group pack. A GitHub or gist page's link works too.")
+	}
+	ui.Text(from).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.mute), style.Margin(space2, 0, 0, 0))
 	ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
 		in := ui.TextInput(k.text).Placeholder("https://example.com/chatgpt.yaml").OnSubmit(next).Key("pack-src").Label(i18n.T("服务包来源", "Service pack source")).AutoFocus()
 		ctlField(in, p, ctlM).Style(style.Font(actMono), style.Grow(1), style.Basis(0), style.MinWidth(0))
+		if !filesAndCamera() {
+			return
+		}
 		button(p, i18n.T("选择文件…", "Choose file…"), ctlPlain, ctlM).Key("pack-file").OnClick(func() {
 			if u.app == nil {
 				return
@@ -1086,7 +1093,7 @@ func (u *UI) packSourceInput(p *pal) {
 	})
 	room := packRoom()
 	ui.Show(func() bool { return room() >= packShortH }, func() {
-		packNote(p, i18n.T("粘贴服务包或分组包的 https 链接，或选择本地 .yaml / .json 文件。GitHub 和 gist 的页面链接也可以。", "Paste the https link of a service pack or a group pack, or choose a local .yaml or .json file. A GitHub or gist page's link works too."), false)
+		packNote(p, note, false)
 	})
 	dialogFoot(func() {
 		button(p, i18n.T("取消", "Cancel"), ctlPlain, ctlM).Key("pack-cancel").OnClick(u.closePack)

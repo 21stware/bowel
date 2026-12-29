@@ -81,16 +81,25 @@ func actFieldOf(id string) actField {
 func (f actField) title() string { return i18n.T(f.zh, f.en) }
 
 // actFieldIDs are the fields the filter offers: 来源 where there can be
-// devices through the gateway.
+// devices through the gateway, 应用 where the system tells of apps.
 func actFieldIDs() []string {
 	var out []string
 	for _, f := range actFields {
-		if f.id == "src" && !gatewaySupported() {
+		if f.id == "src" && !gatewaySupported() || f.id == "app" && !namesApps() {
 			continue
 		}
 		out = append(out, f.id)
 	}
 	return out
+}
+
+// actExample is the filter's example s, which names an app, or one of a
+// route group alone where no app is known.
+func actExample(s string) string {
+	if namesApps() {
+		return s
+	}
+	return i18n.T("也可以直接在框里输入，比如 route:游戏", "Or type in the bar, as route:game")
 }
 
 // actOpt is a value a field can take, and what the interface calls it.
@@ -459,7 +468,7 @@ func (u *UI) actConnSrc() *actSrc {
 		count:    func(f, v string) int { return u.actActive(f, v, u.actDevNames()) },
 		countFmt: func(n int) string { return fmt.Sprintf(i18n.T("%d 个活跃", "%d active"), n) },
 		label:    i18n.T("筛选连接", "Filter connections"),
-		example:  i18n.T("也可以直接在框里输入，比如 route:游戏 或 app:cur", "Or type in the bar, as route:game or app:cur"),
+		example:  actExample(i18n.T("也可以直接在框里输入，比如 route:游戏 或 app:cur", "Or type in the bar, as route:game or app:cur")),
 		note: func(f string) string {
 			if f == "src" {
 				return i18n.T("本机是这台电脑上的应用，其余是经过网关的设备", "This computer is its own apps; the rest are devices through the gateway")
@@ -554,6 +563,26 @@ func (s *actSrc) suggest(q string) []actSug {
 		}
 	}
 	return out
+}
+
+// offers is suggest for the words in the bar now, nil when they match no
+// field or value: then they are a search alone, which needs no list.
+func (s *actSrc) offers() []actSug {
+	sugs := s.suggest(s.q.Get())
+	if !slices.ContainsFunc(sugs, func(s actSug) bool { return s.kind != "kw" }) {
+		return nil
+	}
+	return sugs
+}
+
+// dropCond takes the last condition out, reporting whether there was one.
+func (s *actSrc) dropCond() bool {
+	conds := s.conds.Peek()
+	if len(conds) == 0 {
+		return false
+	}
+	s.conds.Set(slices.Clone(conds[:len(conds)-1]))
+	return true
 }
 
 // actPick takes an offer chosen: a field opens its values, a value
@@ -726,11 +755,7 @@ func (u *UI) actFilterInput(p *pal, s *actSrc) ui.Element {
 		if k.Mods != 0 || k.Key != ui.KeyBackspace || k.Text() != "" {
 			return false
 		}
-		if conds := s.conds.Peek(); len(conds) > 0 {
-			s.conds.Set(slices.Clone(conds[:len(conds)-1]))
-			return true
-		}
-		return false
+		return s.dropCond()
 	})
 	// Escape clears the words, as the search field this replaced did, and
 	// closes the offers with them; with no words it is the page's. Enter
@@ -755,13 +780,7 @@ func (u *UI) actFilterInput(p *pal, s *actSrc) ui.Element {
 	})
 	// Words that match no field or value are a search, which Enter or
 	// nothing at all makes: no list for them, so Escape clears them.
-	sugs := ui.NewMemoFunc(func() []actSug {
-		sugs := s.suggest(s.q.Get())
-		if !slices.ContainsFunc(sugs, func(s actSug) bool { return s.kind != "kw" }) {
-			return nil
-		}
-		return sugs
-	}, slices.Equal)
+	sugs := ui.NewMemoFunc(s.offers, slices.Equal)
 	cb.Popup(func(panel ui.Element) {
 		popFrame(panel, p)
 		panel.Style(style.Margin(6, 0, 0, 0), style.Padding(6))
@@ -770,7 +789,7 @@ func (u *UI) actFilterInput(p *pal, s *actSrc) ui.Element {
 		}
 		ui.ScrollView().Key("sugs").Style(style.MaxHeight(actSelectMaxHeight)).Children(func() {
 			ui.For(sugs, func(sg actSug) string { return sg.key }, func(sg actSug) {
-				u.actSugRow(p, s, cb, sg, sugs.Get)
+				u.actSugRow(p, s, cb.Item, cb.Close, sg, sugs.Get)
 			})
 		})
 	})
@@ -779,10 +798,10 @@ func (u *UI) actFilterInput(p *pal, s *actSrc) ui.Element {
 
 // actSugRow is an offer of the bar's combobox, under the head of its kind
 // while it is the first of it among all, the offers as they are: a row is
-// kept as the words change, and the rows before it come and go. Chosen,
-// the bar's text becomes what it leaves (Item's value), then actPick
-// takes it.
-func (u *UI) actSugRow(p *pal, s *actSrc, cb *ui.ComboboxParts, sg actSug, all func() []actSug) {
+// kept as the words change, and the rows before it come and go. option
+// makes the row, one that chosen leaves the bar's text as it is given
+// (the combobox's Item), then actPick takes it; done closes the offers.
+func (u *UI) actSugRow(p *pal, s *actSrc, option func(leaves string) ui.Element, done func(), sg actSug, all func() []actSug) {
 	if sg.kind != "kw" {
 		first := func() bool {
 			l := all()
@@ -802,9 +821,9 @@ func (u *UI) actSugRow(p *pal, s *actSrc, cb *ui.ComboboxParts, sg actSug, all f
 	// goes on to the first field or value under them.
 	var item ui.Element
 	if sg.kind == "kw" {
-		item = u.actMenuRow(cb.Item(s.q.Peek()), p).OnClick(cb.Close)
+		item = u.actMenuRow(option(s.q.Peek()), p).OnClick(done)
 	} else {
-		item = u.actMenuRow(cb.Item(actDropLast(s.q.Peek())), p).OnClick(func() { u.actPick(s, sg) })
+		item = u.actMenuRow(option(actDropLast(s.q.Peek())), p).OnClick(func() { u.actPick(s, sg) })
 	}
 	item.Children(func() {
 		switch sg.kind {

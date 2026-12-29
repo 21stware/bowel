@@ -4,14 +4,7 @@ package i18n
 // app_mcp_groups.go, the commands of internal/cli/groups.go and the TUI's
 // keys for them, kept apart so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaRouteGroups {
-		jaTable[k] = v
-	}
-	for k, v := range hantRouteGroups {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaRouteGroups, hantRouteGroups) }
 
 var jaRouteGroups = map[string]string{
 	// Agents' tools.

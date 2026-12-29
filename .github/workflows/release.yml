@@ -63,8 +63,8 @@
 #
 # iOS is not released yet and builds, unsigned, only when run by hand. The app
 # itself links no mihomo; its VPN tunnel, an extension in the app's bundle
-# (PlugIns/PacketTunnel.appex), links mihomo (GPL-3.0), which the PolyForm
-# license and the README's "does not link it" do not cover.
+# (PlugIns/PacketTunnel.appex), links mihomo (GPL-3.0) and is under GPL-3.0
+# itself, not the PolyForm license: see TUNNEL-LICENSE.md.
 name: Release
 
 on:
@@ -411,15 +411,22 @@ jobs:
           BUILD_NUMBER: ${{ github.run_number }}
         run: ./mobile/ios/build-tunnel.sh device
 
+      # The Home Screen's and Lock Screen's widgets and Control Center's
+      # switch, an extension as well.
+      - name: Build the widgets
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: ./mobile/ios/build-widget.sh device
+
       # Unsigned, as the Flutter app's .ipa was, for users to sign or
-      # sideload: CI has no certificate of Oboo's. The tunnel is named here
-      # and not in mygo.json, so that development and simulator builds need
-      # no gomobile build of it; its build number is the app's, which iOS
-      # checks.
+      # sideload: CI has no certificate of Oboo's. The tunnel and the widgets
+      # are named here and not in mygo.json, so that development and
+      # simulator builds need no gomobile build of the one, nor a profile for
+      # the other; their build number is the app's, which iOS checks.
       - name: Make the build the release's iOS app
         run: |
           jq --arg build "$GITHUB_RUN_NUMBER" \
-            '.ios += {distribution: "unsigned", buildNumber: $build, extensions: [{path: "build/tunnel/device/PacketTunnel.appex"}]}' \
+            '.ios += {distribution: "unsigned", buildNumber: $build, extensions: [{path: "build/tunnel/device/PacketTunnel.appex"}, {path: "build/widget/device/BowelWidget.appex"}]}' \
             mygo.json >"$RUNNER_TEMP/mygo.json"
           mv "$RUNNER_TEMP/mygo.json" mygo.json
 
@@ -429,14 +436,16 @@ jobs:
           mkdir -p dist
           mv "build/ios-arm64/bowel-$VERSION.ipa" "dist/bowel-$VERSION-ios-unsigned.ipa"
 
-      - name: Check that it updates the Flutter app
+      # Its App ID, its tunnel's and its widgets', of Willingforce LLC's team.
+      - name: Check the app's IDs and files
         run: |
           ipa="dist/bowel-$VERSION-ios-unsigned.ipa"
           x="$RUNNER_TEMP/ipa"
           unzip -q "$ipa" -d "$x"
           app="$(ls -d "$x"/Payload/*.app)"
-          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.oboo.bowel
-          test "$(plutil -extract CFBundleIdentifier raw "$app/PlugIns/PacketTunnel.appex/Info.plist")" = com.oboo.bowel.tunnel
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" = com.willingforce.bowel
+          test "$(plutil -extract CFBundleIdentifier raw "$app/PlugIns/PacketTunnel.appex/Info.plist")" = com.willingforce.bowel.tunnel
+          test "$(plutil -extract CFBundleIdentifier raw "$app/PlugIns/BowelWidget.appex/Info.plist")" = com.willingforce.bowel.widget
           for f in licenses/mihomo/LICENSE geo/GeoSite.dat geo/GeoIP.dat; do
             test -e "$app/$f" || { echo "$ipa has no $f" >&2; exit 1; }
           done

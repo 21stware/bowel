@@ -118,6 +118,11 @@ type Manager struct {
 	// prompt, which a child of the app could not be. Such a core prints
 	// to no one: its log is read from the controller instead.
 	Spawn func(bin string) (Process, error)
+	// KeepSocket is for a Spawn that may find its core running already, and
+	// takes it: the controller's socket is that core's, not a dead one's to
+	// clear away before a start. On iOS Control Center and the widget start
+	// the VPN's tunnel without the app, which makes its socket itself.
+	KeepSocket bool
 	// Source, if set, names the core that stands for the one at bin until
 	// that one runs: it checks configs, and its file is the one that must
 	// be there. On Windows the copy TUN runs on is made from the bundled
@@ -740,7 +745,7 @@ func (m *Manager) run() error {
 	m.endStray()
 	m.setListenErr("")
 	m.setTunErr("")
-	if m.socket != "" {
+	if m.socket != "" && !m.KeepSocket {
 		_ = os.Remove(m.socket)
 	}
 	m.setStatus(Status{State: Starting})
@@ -789,6 +794,7 @@ func (m *Manager) run() error {
 // and its log is streamed from the controller.
 func (m *Manager) watch(cmd Process, tail *logTail) error {
 	spawned := tail == nil
+	said := m.logs.count() // by the cores before it
 	var pw *io.PipeWriter
 	if spawned {
 		var pr *io.PipeReader
@@ -833,7 +839,7 @@ func (m *Manager) watch(cmd Process, tail *logTail) error {
 			if err != nil {
 				msg += ": " + err.Error()
 			}
-			if l := m.logs.last(2); l != "" {
+			if l := m.lastWords(cmd, said, 2); l != "" {
 				msg += "\n" + l
 			}
 			m.setStatus(Status{State: Failed, Error: msg})
@@ -895,7 +901,7 @@ func (m *Manager) watch(cmd Process, tail *logTail) error {
 		}
 		if !up && time.Now().After(deadline) {
 			m.Stop()
-			err := errors.New(i18n.T("内核启动超时: ", "The core took too long to start: ") + m.logs.last(2))
+			err := errors.New(i18n.T("内核启动超时: ", "The core took too long to start: ") + m.lastWords(cmd, said, 2))
 			m.setStatus(Status{State: Failed, Error: err.Error()})
 			return err
 		}
@@ -1246,38 +1252,60 @@ func (m *Manager) newTail(fromEnd bool) *logTail {
 	return t
 }
 
+// The log is looked at every tailEvery while the core says things, and
+// every tailIdle once it has said nothing for tailQuiet.
+const (
+	tailEvery = 150 * time.Millisecond
+	tailIdle  = time.Second
+	tailQuiet = 10 * time.Second
+)
+
 // follow reads the lines as they come, until ctx ends.
 func (t *logTail) follow(ctx context.Context) {
-	tick := time.NewTicker(150 * time.Millisecond)
-	defer tick.Stop()
+	next := time.NewTimer(tailEvery)
+	defer next.Stop()
+	said := time.Now()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-tick.C:
-			t.read()
+		case <-next.C:
+			if t.read() {
+				said = time.Now()
+			}
+			next.Reset(tailWait(time.Since(said)))
 		}
 	}
 }
 
-// read takes in the lines added since it last ran.
-func (t *logTail) read() {
+// tailWait is how long to wait before the next look, quiet after the last
+// line.
+func tailWait(quiet time.Duration) time.Duration {
+	if quiet < tailQuiet {
+		return tailEvery
+	}
+	return tailIdle
+}
+
+// read takes in the lines added since it last ran, and says whether there
+// were any.
+func (t *logTail) read() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	path := t.m.logPath()
 	st, err := os.Stat(path)
 	if err != nil {
-		return
+		return false
 	}
 	if st.Size() < t.off { // emptied
 		t.off, t.rest = 0, nil
 	}
 	if st.Size() == t.off {
-		return
+		return false
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return
+		return false
 	}
 	defer f.Close()
 	buf := make([]byte, min(st.Size()-t.off, 1<<20))
@@ -1297,7 +1325,54 @@ func (t *logTail) read() {
 	if t.off > maxLogFile && os.Truncate(path, 0) == nil {
 		t.off, t.rest = 0, nil
 	}
+	return true
 }
+
+// lastWords is the end of what cmd said, for why it ended. One that Spawn
+// started says nothing here until its controller answers, and nothing of a
+// crash: its own file has that, when it keeps one (LastWords). Never what a
+// core before it said, whose last line is that it shuts down.
+func (m *Manager) lastWords(cmd Process, said, n int) string {
+	if p, ok := cmd.(interface{ LastWords(n int) string }); ok {
+		if l := p.LastWords(n); l != "" {
+			return l
+		}
+	}
+	return m.logs.last(min(n, m.logs.count()-said))
+}
+
+// LastWords is the last n lines of the log at path, or its n from where a
+// crash begins, as the stack that follows would fill them.
+func LastWords(path string, n int) string {
+	f, err := os.Open(path)
+	if err != nil {
+		return ""
+	}
+	defer f.Close()
+	if st, err := f.Stat(); err == nil && st.Size() > 256<<10 {
+		_, _ = f.Seek(-256<<10, io.SeekEnd)
+	}
+	b, _ := io.ReadAll(f)
+	var lines []string
+	crash := -1
+	for l := range strings.Lines(string(b)) {
+		if l = strings.TrimSpace(l); l == "" {
+			continue
+		}
+		if crash < 0 && coreCrash.MatchString(l) {
+			crash = len(lines)
+		}
+		lines = append(lines, l)
+	}
+	if crash >= 0 {
+		lines = lines[crash:]
+		return strings.Join(lines[:min(n, len(lines))], "\n")
+	}
+	return strings.Join(lines[max(0, len(lines)-n):], "\n")
+}
+
+// coreCrash is the line a Go program's crash begins with.
+var coreCrash = regexp.MustCompile(`^(panic: |fatal error: |SIG[A-Z]+: )`)
 
 // Logs returns the latest lines the core printed.
 func (m *Manager) Logs() []string { return m.logs.all() }
@@ -1422,6 +1497,7 @@ func (m *Manager) setListenErr(msg string) {
 type logRing struct {
 	mu    sync.Mutex
 	lines []string
+	added int // of all lines, those no longer kept too
 	subs  map[int]func(string)
 	next  int
 }
@@ -1431,6 +1507,7 @@ const maxLines = 1000
 func (r *logRing) add(line string) {
 	r.mu.Lock()
 	r.lines = append(r.lines, line)
+	r.added++
 	if len(r.lines) > maxLines {
 		r.lines = r.lines[len(r.lines)-maxLines:]
 	}
@@ -1448,6 +1525,13 @@ func (r *logRing) all() []string {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]string(nil), r.lines...)
+}
+
+// count is how many lines there have been.
+func (r *logRing) count() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.added
 }
 
 func (r *logRing) last(n int) string {

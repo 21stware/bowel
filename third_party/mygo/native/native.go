@@ -99,7 +99,7 @@ type Module struct {
 	// kotlin, rust, zig.
 	Langs []string
 	// SwiftOS are the systems its Swift runs on, from the platforms of its
-	// Package.swift: macos, ios.
+	// Package.swift: macos, ios, tvos.
 	SwiftOS []string
 	// MinMacOS and MinIOS are the oldest macOS and iOS the Swift runs on,
 	// from the platforms of its Package.swift.
@@ -119,11 +119,16 @@ type Module struct {
 }
 
 // supported reports whether an implementation of the module runs here:
-// on phones their own language, Swift on iOS and Kotlin on Android;
+// on phones their own language, Swift on iOS and Kotlin on Android, and
+// Swift on an Apple TV, where the package has to name tvOS;
 // elsewhere Rust and Zig everywhere package ffi loads libraries, Swift on
 // macOS, and on Linux under go test and go run.
 func (m *Module) supported() bool {
-	return supportedOn(runtime.GOOS, m.Langs, m.SwiftOS, mygo.App.IsPackaged())
+	goos := runtime.GOOS
+	if appleTV {
+		goos = "tvos"
+	}
+	return supportedOn(goos, m.Langs, m.SwiftOS, mygo.App.IsPackaged())
 }
 
 func supportedOn(goos string, langs, swiftOS []string, packaged bool) bool {
@@ -132,8 +137,8 @@ func supportedOn(goos string, langs, swiftOS []string, packaged bool) bool {
 	}
 	for _, l := range langs {
 		switch goos {
-		case "ios":
-			if l == "swift" && slices.Contains(swiftOS, "ios") {
+		case "ios", "tvos":
+			if l == "swift" && slices.Contains(swiftOS, goos) {
 				return true
 			}
 		case "android":

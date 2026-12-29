@@ -174,6 +174,23 @@ func TestIPv6PicksTheInterface(t *testing.T) {
 	}
 }
 
+// Android lists the current network's interface alone: the default route read
+// there may be another network's, and a cellular interface can look like a
+// tunnel (#718).
+func TestIPv6CurrentNetworkIsListed(t *testing.T) {
+	defer func(old bool) { listsCurrent = old }(listsCurrent)
+	listsCurrent = true
+	f := newFakeIPv6("utun3")
+	f.up.Store(true)
+	if s := f.w.Check("rmnet_data0", ""); !s.Usable || s.Iface != "utun3" {
+		t.Errorf("the current network has IPv6: %+v", s)
+	}
+	f.w.Reset()
+	if s := f.w.Check("", "wlan0"); s.Usable || s.Reason != IPv6NoAddress {
+		t.Errorf("the user's interface still narrows it down: %+v", s)
+	}
+}
+
 func TestIPv6ResetForgets(t *testing.T) {
 	f := newFakeIPv6("en0")
 	f.up.Store(true)

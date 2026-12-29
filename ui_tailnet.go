@@ -100,7 +100,7 @@ func (u *UI) tailnetSection(p *pal, _ settings.Settings) {
 		}
 		c.WriteClipboard(link)
 		tn.copy.Set("")
-		c.Toast(i18n.T("没有可用的浏览器，链接已复制", "No browser to open it: the link is copied"))
+		showToast(c, i18n.T("没有可用的浏览器，链接已复制", "No browser to open it: the link is copied"))
 	})
 	t := func() settings.Tailnet { return u.shownSettings().Tailnet }
 	coreUp := func() bool { return u.snap.Get().Core.State == "running" }
@@ -203,7 +203,7 @@ func (u *UI) tailnetLoginBlock(p *pal) {
 					phoneBtn(p, i18n.T("打开登录链接", "Open the login link"), true).Key("tn-open").OnClick(func() { u.tailnetOpen(st.LoginURL) })
 					phoneBtn(p, i18n.T("复制链接", "Copy the link"), false).Key("tn-copy").OnClick(func() {
 						c.WriteClipboard(st.LoginURL)
-						c.Toast(i18n.T("已复制", "Copied"))
+						showToast(c, i18n.T("已复制", "Copied"))
 					})
 				case st.State != "on":
 					label := i18n.T("登录", "Log in")
@@ -271,7 +271,7 @@ func (u *UI) tailnetLogBlock(p *pal) {
 			}
 			phoneBtn(p, i18n.T("复制日志", "Copy the log"), false).Key("tn-log-copy").OnClick(func() {
 				c.WriteClipboard(strings.Join(lines, "\n"))
-				c.Toast(i18n.T("已复制", "Copied"))
+				showToast(c, i18n.T("已复制", "Copied"))
 			})
 		})
 	})

@@ -33,7 +33,7 @@ func skinsApp(t *testing.T) (a *App, asks *int, run func(agent string, args ...s
 		for _, id := range []string{"frost", "mist"} {
 			skinpack.Unregister(id)
 		}
-		skins = makeSkins()
+		skinsMade.remake()
 		skinStoreOnce, skinStoreP, drawSkin = sync.Once{}, oldStore, oldDraw
 	})
 	drawSkin = func(_ context.Context, dir, surface, look string) ([]byte, error) {
@@ -101,7 +101,7 @@ func TestOwnSkin(t *testing.T) {
 	// A restart, the folder gone.
 	os.RemoveAll(frost)
 	skinpack.Unregister("frost")
-	skins = makeSkins()
+	skinsMade.remake()
 	skinStoreOnce, skinStoreP = sync.Once{}, nil
 	a.loadSkins()
 	if a.settings.Get().Skin != "frost" || skinpack.Get("frost") == nil {
@@ -162,24 +162,20 @@ func TestPhoneKeepsLoadedSkin(t *testing.T) {
 	// A restart, the copy gone.
 	os.RemoveAll(frost)
 	skinpack.Unregister("frost")
-	skins = makeSkins()
+	skinsMade.remake()
 	skinStoreOnce, skinStoreP = sync.Once{}, nil
 	a.loadSkins()
 	if a.settings.Get().Skin != "frost" || skinpack.Get("frost") == nil {
 		t.Fatalf("the skin is gone after a restart: wearing %s", a.settings.Get().Skin)
 	}
 
-	// It is in the list, the only one a phone has, and can be removed.
+	// It is among the user's skins, and can be removed.
 	st = skinStoreFor(a)
-	tt := ui.NewTesterWith(func() { u.skinGallerySection(palette(), settings.Settings{}) }, 900, 900, ui.TesterOptions{ReduceMotion: true})
+	i18n.Set("en")
+	tt := ui.NewTesterWith(func() { u.mySkins(palette(), st) }, 900, 3000, ui.TesterOptions{ReduceMotion: true})
 	tt.Advance(time.Second)
-	if err := tt.Click("Remove"); err != nil {
-		t.Fatalf("%v: %q", err, tt.Texts())
-	}
-	tt.Frame()
-	if err := tt.Click("Confirm remove"); err != nil {
-		t.Fatalf("%v: %q", err, tt.Texts())
-	}
+	press(t, tt, "Remove")
+	press(t, tt, "Press again to remove")
 	pump("the removal", func() bool { return !st.IsMine("frost") && skinGal.st.Peek().busy["frost"] == "" })
 	if skinpack.Get("frost") != nil {
 		t.Error("still drawn after it was removed")
@@ -234,6 +230,16 @@ func TestSkinTools(t *testing.T) {
 	b, _ := json.Marshal(mcp.Result(out))
 	if n := strings.Count(string(b), `"type":"image"`); n != 2 || !strings.Contains(string(b), base64.StdEncoding.EncodeToString([]byte("PNG app dark"))) {
 		t.Errorf("preview: %d images: %.300s", n, b)
+	}
+	// One Bowel has, by its id. What draws it checks that the folder is
+	// called what the skin is.
+	drawn := ""
+	drawSkin = func(_ context.Context, dir, _, _ string) ([]byte, error) {
+		drawn = filepath.Base(dir)
+		return []byte("PNG"), nil
+	}
+	if _, err := srvTool(srv, "preview_skin").Run(context.Background(), s, asJSON(map[string]any{"id": "paper"})); err != nil || drawn != "paper" {
+		t.Errorf("a built-in skin is drawn from the folder %q: %v", drawn, err)
 	}
 	if *asks != 0 {
 		t.Error("reading and drawing asked the user")

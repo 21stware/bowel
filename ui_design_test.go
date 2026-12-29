@@ -106,8 +106,8 @@ func TestDesignColors(t *testing.T) {
 
 // TestDesignLiterals keeps the interface on the tokens: a size, a corner,
 // a line height or a shadow written out as a number fails, and so does a
-// weight off the scale. A TV's text has a scale of its own (ui_tv_text.go)
-// and is left out of the sizes.
+// weight off the scale. What only a TV shows (ui_tv*.go) has
+// sizes of its own and is left out of them.
 func TestDesignLiterals(t *testing.T) {
 	files, err := filepath.Glob("ui*.go")
 	if err != nil {

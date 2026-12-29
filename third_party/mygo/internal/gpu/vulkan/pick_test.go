@@ -4,6 +4,7 @@ package vulkan
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -58,5 +59,48 @@ func TestPickDeviceFollowsVulkanOrder(t *testing.T) {
 	}
 	if _, err := pickDevice(devices(), "radeon", false); err == nil || errors.Is(err, ErrNoGPU) {
 		t.Errorf("pickDevice of a device none is named = %v, want an error naming MYGO_GPU_DEVICE", err)
+	}
+	nonConf := []*candidate{{index: 0, name: "Intel(R) HD Graphics 4600 (HSW GT2)", kind: physicalDeviceTypeIntegrated, usable: "driver is not Vulkan-conformant"}}
+	if _, err := pickDevice(nonConf, "", false); !errors.Is(err, ErrNoGPU) || !strings.Contains(err.Error(), "driver is not Vulkan-conformant") {
+		t.Errorf("pickDevice of non-conformant GPU = %v, want ErrNoGPU with reason", err)
+	}
+}
+
+func TestNonConformantHasvk(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		drv  physicalDeviceDriverProperties
+		want bool
+	}{
+		{name: "Intel Mesa hasvk 0.0.0.0", drv: physicalDeviceDriverProperties{driverID: 6}, want: true},
+		{name: "Intel Mesa anv conformant", drv: physicalDeviceDriverProperties{driverID: 6, conformanceVersion: [4]byte{1, 3, 7, 0}}, want: false},
+		{name: "other non-conformant driver (e.g. PanVK)", drv: physicalDeviceDriverProperties{driverID: 23}, want: false},
+		{name: "NVIDIA conformant", drv: physicalDeviceDriverProperties{driverID: 4, conformanceVersion: [4]byte{1, 4, 1, 3}}, want: false},
+		{name: "unpopulated", drv: physicalDeviceDriverProperties{}, want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := nonConformantHasvk(&tc.drv); got != tc.want {
+				t.Errorf("nonConformantHasvk = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRendererTimedOutOnDeviceLost(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		err  error
+		want bool
+	}{
+		{name: "device lost", err: &vkError{"vkWaitForFences", vkErrorDeviceLost}, want: true},
+		{name: "other vk error", err: &vkError{"vkAllocateMemory", -1}, want: false},
+		{name: "no error", want: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := Renderer{err: tc.err}
+			if got := r.TimedOut(); got != tc.want {
+				t.Errorf("TimedOut() = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

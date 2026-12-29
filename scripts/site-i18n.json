@@ -4,10 +4,10 @@
     "ja": "Bowel：macOS、Windows、Linux、Android 向けの mihomo（Clash Meta）クライアント",
     "ko": "Bowel: macOS, Windows, Linux, Android용 mihomo(Clash Meta) 클라이언트"
   },
-  "Bowel is a free mihomo (Clash Meta) proxy client for macOS, Windows, Linux and Android: import subscriptions, give each purpose its own node, see every connection, and choose from seventeen skins.": {
-    "zh-Hant": "Bowel 是免費的 mihomo（Clash Meta）代理用戶端，支援 macOS、Windows、Linux 和 Android：匯入訂閱，為每種用途指定各自的節點，查看每條連線，還有十七種外觀主題可選。",
-    "ja": "Bowel は macOS、Windows、Linux、Android で使える無料の mihomo（Clash Meta）プロキシクライアントです。サブスクリプションを読み込み、用途ごとにノードを分け、すべての接続を確認できます。スキンは 17 種類から選べます。",
-    "ko": "Bowel은 macOS, Windows, Linux, Android용 무료 mihomo(Clash Meta) 프록시 클라이언트입니다. 구독을 가져오고, 용도마다 노드를 따로 지정하고, 모든 연결을 확인하고, 17가지 스킨 중에서 고를 수 있습니다."
+  "Bowel is a free mihomo (Clash Meta) proxy client for macOS, Windows, Linux and Android: import subscriptions, give each purpose its own node, see every connection, and choose from more than twenty skins.": {
+    "zh-Hant": "Bowel 是免費的 mihomo（Clash Meta）代理用戶端，支援 macOS、Windows、Linux 和 Android：匯入訂閱，為每種用途指定各自的節點，查看每條連線，還有二十多種外觀主題可選。",
+    "ja": "Bowel は macOS、Windows、Linux、Android で使える無料の mihomo（Clash Meta）プロキシクライアントです。サブスクリプションを読み込み、用途ごとにノードを分け、すべての接続を確認できます。スキンは 20 種類以上から選べます。",
+    "ko": "Bowel은 macOS, Windows, Linux, Android용 무료 mihomo(Clash Meta) 프록시 클라이언트입니다. 구독을 가져오고, 용도마다 노드를 따로 지정하고, 모든 연결을 확인하고, 20가지가 넘는 스킨 중에서 고를 수 있습니다."
   },
   "Features": {
     "zh-Hant": "功能",
@@ -274,10 +274,10 @@
     "ja": "スキン",
     "ko": "스킨"
   },
-  "Seventeen skins built in. More in the gallery.": {
-    "zh-Hant": "內建十七種外觀主題，主題庫裡還有更多。",
-    "ja": "17 種類のスキンを内蔵。ギャラリーにはさらにあります。",
-    "ko": "17가지 기본 스킨. 갤러리에 더 있습니다."
+  "One app, more than twenty skins.": {
+    "zh-Hant": "一個 App，二十多種外觀主題。",
+    "ja": "ひとつのアプリに、20 種類以上のスキン。",
+    "ko": "하나의 앱, 20가지가 넘는 스킨."
   },
   "Blueprint": {
     "zh-Hant": "藍圖",
@@ -418,6 +418,11 @@
     "zh-Hant": "授權",
     "ja": "ライセンス",
     "ko": "라이선스"
+  },
+  "Privacy policy": {
+    "zh-Hant": "隱私權政策",
+    "ja": "プライバシーポリシー",
+    "ko": "개인정보 처리방침"
   },
   "Commercial licenses": {
     "zh-Hant": "商業授權",
@@ -1074,10 +1079,10 @@
     "ja": "Bowel に新しい見た目を",
     "ko": "Bowel의 새로운 모습"
   },
-  "A skin changes the whole interface at once: colors, type, corners and texture. Seventeen come with the app, and the gallery has more, made by the community.": {
-    "zh-Hant": "外觀主題會一次改變整個介面：配色、字體、圓角和質感。App 內建十七種，主題庫裡還有更多由社群製作的外觀主題。",
-    "ja": "スキンはインターフェイス全体を一度に変えます。配色、書体、角の丸み、質感。17 種類がアプリに付属し、ギャラリーにはコミュニティが作ったスキンがさらにあります。",
-    "ko": "스킨은 색상, 글꼴, 모서리, 질감 등 인터페이스 전체를 한 번에 바꿉니다. 앱에 17가지가 기본으로 들어 있고, 갤러리에는 커뮤니티가 만든 스킨이 더 있습니다."
+  "A skin changes the whole interface at once: colors, type, corners and texture. The gallery has more than twenty, some made by the community.": {
+    "zh-Hant": "外觀主題會一次改變整個介面：配色、字體、圓角和質感。主題庫裡有二十多種，其中一些由社群製作。",
+    "ja": "スキンはインターフェイス全体を一度に変えます。配色、書体、角の丸み、質感。ギャラリーには 20 種類以上あり、コミュニティが作ったものもあります。",
+    "ko": "스킨은 색상, 글꼴, 모서리, 질감 등 인터페이스 전체를 한 번에 바꿉니다. 갤러리에는 20가지가 넘는 스킨이 있고, 커뮤니티가 만든 것도 있습니다."
   },
   "Browse the gallery": {
     "zh-Hant": "瀏覽主題庫",
@@ -1169,25 +1174,25 @@
     "ja": "夜の松林、ヒイラギの赤、電飾のガーランドと積もった雪",
     "ko": "밤의 소나무 숲, 호랑가시나무의 빨강, 전구 장식, 갓 내린 눈"
   },
-  "Built in": {
-    "zh-Hant": "內建",
-    "ja": "内蔵",
-    "ko": "기본 제공"
+  "Clicks": {
+    "zh-Hant": "步",
+    "ja": "クリック",
+    "ko": "클릭"
   },
-  "In the app from the start, and there offline.": {
-    "zh-Hant": "App 一開始就有，離線也能用。",
-    "ja": "最初からアプリに入っていて、オフラインでも使えます。",
-    "ko": "처음부터 앱에 들어 있고, 오프라인에서도 쓸 수 있습니다."
+  "One downloads a skin, the next puts it on. From then on it works offline.": {
+    "zh-Hant": "第一步下載，第二步換上，之後離線也能用。",
+    "ja": "1 回でダウンロード、もう 1 回で適用。その後はオフラインでも使えます。",
+    "ko": "한 번은 다운로드, 한 번은 적용. 그 뒤로는 오프라인에서도 쓸 수 있습니다."
   },
   "In the gallery": {
     "zh-Hant": "主題庫",
     "ja": "ギャラリー",
     "ko": "갤러리"
   },
-  "Built-in and community skins, with light and dark previews.": {
-    "zh-Hant": "內建與社群製作的外觀主題，附淺色與深色預覽。",
-    "ja": "内蔵スキンとコミュニティのスキン。ライトとダークのプレビュー付き。",
-    "ko": "기본 스킨과 커뮤니티 스킨을 라이트·다크 미리보기로 볼 수 있습니다."
+  "Skins by Bowel and by the community, with light and dark previews.": {
+    "zh-Hant": "官方與社群製作的外觀主題，附淺色與深色預覽。",
+    "ja": "公式スキンとコミュニティのスキン。ライトとダークのプレビュー付き。",
+    "ko": "공식 스킨과 커뮤니티 스킨을 라이트·다크 미리보기로 볼 수 있습니다."
   },
   "Lines of code": {
     "zh-Hant": "行程式碼",
@@ -1219,35 +1224,35 @@
     "ja": "スキンはデスクトップ版と Android 版で使え、Bowel 0.5 以降が必要です。",
     "ko": "스킨은 데스크톱과 Android에서 사용할 수 있으며, Bowel 0.5 이상이 필요합니다."
   },
-  "Pick a built-in skin": {
-    "zh-Hant": "選擇內建外觀主題",
-    "ja": "内蔵スキンを選ぶ",
-    "ko": "기본 스킨 고르기"
+  "Pick one in the app": {
+    "zh-Hant": "在 App 裡選一款",
+    "ja": "アプリで選ぶ",
+    "ko": "앱에서 고르기"
   },
-  "In Bowel, open <span class=\"kbd\">Settings</span> → <span class=\"kbd\">Skin</span> and choose one. It changes at once, and the accent color follows it.": {
-    "zh-Hant": "在 Bowel 中開啟 <span class=\"kbd\">設定</span> → <span class=\"kbd\">外觀主題</span>，選一款即可。畫面會立即切換，強調色也會跟著改變。",
-    "ja": "Bowel で <span class=\"kbd\">設定</span> → <span class=\"kbd\">スキン</span> を開き、ひとつ選びます。すぐに切り替わり、アクセントカラーもそれに合わせて変わります。",
-    "ko": "Bowel에서 <span class=\"kbd\">Settings</span> → <span class=\"kbd\">Skin</span>을 열고 하나를 고르세요. 바로 바뀌며, 강조 색상도 함께 바뀝니다."
+  "In Bowel, open <span class=\"kbd\">Settings</span> → <span class=\"kbd\">Appearance</span>. Download a skin from the gallery, then put it on. The whole window changes at once, and the accent color follows it.": {
+    "zh-Hant": "在 Bowel 中開啟 <span class=\"kbd\">設定</span> → <span class=\"kbd\">外觀</span>，從主題庫下載一款，再換上它。整個視窗會立即切換，強調色也會跟著改變。",
+    "ja": "Bowel で <span class=\"kbd\">設定</span> → <span class=\"kbd\">外観</span> を開き、ギャラリーからスキンをダウンロードして適用します。ウィンドウ全体がすぐに切り替わり、アクセントカラーもそれに合わせて変わります。",
+    "ko": "Bowel에서 <span class=\"kbd\">Settings</span> → <span class=\"kbd\">Appearance</span>를 열고, 갤러리에서 스킨을 다운로드한 다음 적용하세요. 창 전체가 바로 바뀌며, 강조 색상도 함께 바뀝니다."
   },
-  "Install one from the gallery": {
-    "zh-Hant": "從主題庫安裝",
-    "ja": "ギャラリーからインストール",
-    "ko": "갤러리에서 설치하기"
+  "Or start from this page": {
+    "zh-Hant": "或從這個頁面開始",
+    "ja": "またはこのページから",
+    "ko": "또는 이 페이지에서 시작하기"
   },
-  "Press <span class=\"kbd\">Open in Bowel</span> on a skin below. Bowel shows it, and downloads it only once you press <span class=\"kbd\">Download and use</span>. In the app, the same gallery is under <span class=\"kbd\">Skin gallery…</span>.": {
-    "zh-Hant": "在下方的外觀主題上按 <span class=\"kbd\">在 Bowel 中開啟</span>。Bowel 會先顯示它，等你按下 <span class=\"kbd\">下載並使用</span> 才會下載。在 App 中，同一個主題庫位於 <span class=\"kbd\">主題庫…</span>。",
-    "ja": "下のスキンで <span class=\"kbd\">Bowel で開く</span> を押します。Bowel がそのスキンを表示し、<span class=\"kbd\">ダウンロードして使う</span> を押したときにだけダウンロードします。アプリ内では、同じギャラリーが <span class=\"kbd\">スキンギャラリー…</span> にあります。",
-    "ko": "아래 스킨에서 <span class=\"kbd\">Open in Bowel</span>을 누르세요. Bowel이 스킨을 보여 주고, <span class=\"kbd\">Download and use</span>를 눌러야만 다운로드합니다. 앱에서는 <span class=\"kbd\">Skin gallery…</span>에서 같은 갤러리를 볼 수 있습니다."
+  "Press <span class=\"kbd\">Open in Bowel</span> on a skin below. Bowel shows it, and downloads nothing until you say so.": {
+    "zh-Hant": "在下方的外觀主題上按 <span class=\"kbd\">在 Bowel 中開啟</span>。Bowel 會先顯示它，等你同意才會下載。",
+    "ja": "下のスキンで <span class=\"kbd\">Bowel で開く</span> を押します。Bowel がそのスキンを表示し、許可するまで何もダウンロードしません。",
+    "ko": "아래 스킨에서 <span class=\"kbd\">Bowel에서 열기</span>를 누르세요. Bowel이 스킨을 보여 주고, 허락하기 전에는 아무것도 다운로드하지 않습니다."
   },
   "Keep it up to date": {
     "zh-Hant": "保持最新",
     "ja": "最新に保つ",
     "ko": "최신 상태 유지"
   },
-  "When a skin you downloaded has a new version, Bowel offers to update it. Downloaded skins can be deleted; built-in ones stay.": {
-    "zh-Hant": "下載的外觀主題有新版本時，Bowel 會提示你更新。下載的外觀主題可以刪除，內建的則會保留。",
-    "ja": "ダウンロードしたスキンに新しいバージョンがあると、Bowel が更新を提案します。ダウンロードしたスキンは削除できますが、内蔵スキンは残ります。",
-    "ko": "다운로드한 스킨에 새 버전이 나오면 Bowel이 업데이트를 제안합니다. 다운로드한 스킨은 삭제할 수 있고, 기본 스킨은 그대로 남습니다."
+  "When a skin you downloaded has a new version, Bowel offers to update it. Delete the ones you no longer want; you can download them again.": {
+    "zh-Hant": "下載的外觀主題有新版本時，Bowel 會提示你更新。不想要的可以刪除，之後還能重新下載。",
+    "ja": "ダウンロードしたスキンに新しいバージョンがあると、Bowel が更新を提案します。いらなくなったスキンは削除でき、あとで再ダウンロードできます。",
+    "ko": "다운로드한 스킨에 새 버전이 나오면 Bowel이 업데이트를 제안합니다. 필요 없는 스킨은 삭제할 수 있고, 나중에 다시 다운로드할 수 있습니다."
   },
   "Still or moving": {
     "zh-Hant": "靜態或動態",
@@ -1354,20 +1359,15 @@
     "ja": "ダウンロードしてから、ここに戻ってスキンを開いてください。",
     "ko": "다운로드한 다음 돌아와서 스킨을 열어 보세요."
   },
-  "Bowel's skin gallery: seventeen skins built in, more made by the community. A skin is data only and runs no code. Open one in Bowel with a click, or make your own.": {
-    "zh-Hant": "Bowel 的主題庫：內建十七種外觀主題，還有更多由社群製作。外觀主題只是資料，不執行程式碼。按一下就能在 Bowel 中開啟，也可以自己做一款。",
-    "ja": "Bowel のスキンギャラリー：17 種類のスキンを内蔵し、コミュニティが作ったスキンもあります。スキンはデータだけで、コードは実行しません。クリックで Bowel で開くか、自分で作れます。",
-    "ko": "Bowel 스킨 갤러리: 17가지 기본 스킨과 커뮤니티가 만든 더 많은 스킨. 스킨은 데이터일 뿐 코드를 실행하지 않습니다. 클릭 한 번으로 Bowel에서 열거나 직접 만들어 보세요."
+  "Bowel's skin gallery: more than twenty skins, some made by the community. A skin is data only and runs no code. Open one in Bowel with a click, or make your own.": {
+    "zh-Hant": "Bowel 的主題庫：二十多種外觀主題，其中一些由社群製作。外觀主題只是資料，不執行程式碼。按一下就能在 Bowel 中開啟，也可以自己做一款。",
+    "ja": "Bowel のスキンギャラリー：20 種類以上のスキンがあり、コミュニティが作ったものもあります。スキンはデータだけで、コードは実行しません。クリックで Bowel で開くか、自分で作れます。",
+    "ko": "Bowel 스킨 갤러리: 20가지가 넘는 스킨이 있고, 커뮤니티가 만든 것도 있습니다. 스킨은 데이터일 뿐 코드를 실행하지 않습니다. 클릭 한 번으로 Bowel에서 열거나 직접 만들어 보세요."
   },
   "Bowel wearing a skin": {
     "zh-Hant": "套用外觀主題的 Bowel",
     "ja": "スキンを適用した Bowel",
     "ko": "스킨을 적용한 Bowel"
-  },
-  "Built-in skins": {
-    "zh-Hant": "內建外觀主題",
-    "ja": "内蔵スキン",
-    "ko": "기본 스킨"
   },
   "Filter by tag": {
     "zh-Hant": "依標籤篩選",

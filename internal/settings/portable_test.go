@@ -23,6 +23,7 @@ var machineKeys = []string{
 	"mcpPolicy", "tailnet", "toggleShortcut", "skinStill", "largeText", "nearby",
 	"webdavKeepBackups", "lightweight",
 	"vpnExcluded", "hideFromRecents", "noBootStart", "noNotifySpeed", "vpnOnDemand",
+	"processingOn",
 }
 
 // portableKeys are the settings that travel. A new setting belongs in one
@@ -42,6 +43,7 @@ var portableKeys = []string{
 	"tunStack", "strictRoute", "tunMtu", "autoDetectInterface", "dnsHijack", "endpointIndependentNat", "blockStun", "tunKeepSystemDns",
 	"sniff", "sniffHttp", "sniffTls", "sniffQuic", "sniffOverride", "sniffForceDnsMapping",
 	"sniffParsePureIp", "sniffSkip",
+	"processing",
 	"geoAutoUpdate", "geoUpdateInterval", "geoipUrl", "geositeUrl", "mmdbUrl",
 }
 
@@ -190,5 +192,28 @@ func TestDecode(t *testing.T) {
 	}
 	if _, err := Decode([]byte(`{"mode":`)); err == nil {
 		t.Fatal("half a file was read without a word")
+	}
+}
+
+// TestTunnelEdgeIsReal: cloudflared looks the names of Cloudflare's edge up
+// once, as it starts, and keeps what it got for as long as it runs. A fake
+// address means nothing once the core has forgotten it, or stands for
+// another name, so these get their real ones (#740). The whole file is
+// written on every save, so a list as the older versions had it is brought
+// up to date, and one the user changed is left alone.
+func TestTunnelEdgeIsReal(t *testing.T) {
+	const edge = "+.argotunnel.com"
+	if !slices.Contains(Defaults.FakeIPFilter, edge) {
+		t.Errorf("the default: %v", Defaults.FakeIPFilter)
+	}
+	for file, want := range map[string][]string{
+		`{}`: Defaults.FakeIPFilter,
+		`{"fakeIpFilter":["*.lan","*.local","localhost.ptlogin2.qq.com","+.stun.*.*","+.msftconnecttest.com","+.msftncsi.com","time.*.com","+.ntp.org"]}`: Defaults.FakeIPFilter,
+		`{"fakeIpFilter":["*.lan","+.corp.example"]}`: {"*.lan", "+.corp.example"},
+		`{"fakeIpFilter":[]}`:                         {},
+	} {
+		if s, err := Decode([]byte(file)); err != nil || !slices.Equal(s.FakeIPFilter, want) {
+			t.Errorf("%s: %v %v, want %v", file, s.FakeIPFilter, err, want)
+		}
 	}
 }

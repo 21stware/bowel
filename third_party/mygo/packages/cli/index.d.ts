@@ -148,6 +148,8 @@ export interface Config {
   linux?: LinuxConfig;
   /** The iOS app (`mygo build -platform ios`, `ios/simulator`). */
   ios?: IOSConfig;
+  /** The Apple TV app (`mygo build -platform tvos`, `tvos/simulator`). */
+  tvos?: TVOSConfig;
   /** The Android app (`mygo build -platform android`). */
   android?: AndroidConfig;
 }
@@ -377,6 +379,8 @@ export interface IOSConfig {
    * provisioning profile needs the capability Associated Domains.
    */
   associatedDomains?: string[];
+  /** An Icon Composer `.icon` in place of the default icon, with its own dark and tinted appearances. Needs Xcode 26 or later. */
+  icon?: string;
   /** A PNG for the dark Home Screen appearance on iOS 18 and later. Requires a default icon. */
   darkIcon?: string;
   /** A grayscale PNG for the tinted Home Screen appearance on iOS 18 and later. Requires a default icon. */
@@ -391,6 +395,8 @@ export interface IOSConfig {
    * provisioning profile before the app.
    */
   extensions?: IOSExtension[];
+  /** A property list of the entitlements the released app claims, which the profile must allow (default: all the profile allows). */
+  entitlements?: string;
 }
 
 /** A prebuilt app extension of the iOS app. */
@@ -399,6 +405,42 @@ export interface IOSExtension {
   path: string;
   /** The profile to sign it with for `distribution`: its name, UUID or the path of a `.mobileprovision` (default: the installed profile that best fits its identifier and the distribution, with the app's certificate). */
   provisioningProfile?: string;
+  /** A property list of the entitlements it claims in the released app, which the profile must allow (default: all the profile allows). */
+  entitlements?: string;
+}
+
+/** The Apple TV app, whose code is the iOS app's with the build tag `tvos`. It takes its team, and its identifier, distribution and build number unless they are set here, from `ios`. */
+export interface TVOSConfig {
+  /** The Apple TV app's bundle identifier (default: the iOS app's, which makes the two one app on the App Store). */
+  identifier?: string;
+  /** The oldest tvOS the app runs on (default: `17.0`). */
+  minimumSystemVersion?: string;
+  /** The provisioning profile to sign with, one for tvOS: its name, UUID or the path of a `.mobileprovision` (default: the installed one that best fits). */
+  provisioningProfile?: string;
+  /** What the build is for (default: `ios.distribution`). */
+  distribution?: "app-store" | "ad-hoc" | "development" | "enterprise" | "unsigned";
+  /** `CFBundleVersion`, which must grow with every upload of a version (default: `ios.buildNumber`). */
+  buildNumber?: string;
+  /** Extra keys of Info.plist, which replace MyGo's own. None are taken from `ios.infoPlist`. */
+  infoPlist?: Record<string, unknown>;
+  /** What the layered icon of the Home Screen is drawn from. The App Store asks for one. */
+  icon?: TVOSIcon;
+  /** The top shelf picture, which fills the screen while the focus is on the app: a quiet color, where the icon's may be a bright one (default: drawn from `icon`). */
+  topShelf?: TVOSIcon;
+  /** A property list of the entitlements the released app claims, which the profile must allow (default: all the profile allows). */
+  entitlements?: string;
+  /** App extensions built apart for tvOS, as `ios.extensions`. */
+  extensions?: IOSExtension[];
+}
+
+/** The icon of the Apple TV app, or its top shelf picture: a picture over a color. */
+export interface TVOSIcon {
+  /** The color behind, as `#102030`. */
+  background: string;
+  /** A PNG with transparency, shown in the middle; what is clear around it does not count for its size. */
+  front: string;
+  /** How much of the height the front takes, 0 to 1 (default: 0.7, on the top shelf 0.42). */
+  scale?: number;
 }
 
 /** The launch screen of the iOS app: at least one of its fields. */

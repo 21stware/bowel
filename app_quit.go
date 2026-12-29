@@ -161,6 +161,7 @@ func (a *App) shutdown() {
 			{"system proxy", a.quitSystemProxy},
 			{"system dns", a.quitSystemDNS},
 			{"core", a.quitCore},
+			{"requests", func(context.Context) { a.quitProcessing() }},
 			{"update", a.quitUpdate},
 		})
 	})

@@ -246,7 +246,7 @@ var DefaultOptions = Options{
 	Nameservers:        DefaultNameservers,
 	DefaultNameservers: []string{"223.5.5.5", "119.29.29.29"},
 	FakeIPRange:        "198.18.0.1/16",
-	FakeIPFilter:       []string{"*.lan", "*.local", "localhost.ptlogin2.qq.com", "+.stun.*.*", "+.msftconnecttest.com", "+.msftncsi.com", "time.*.com", "+.ntp.org"},
+	FakeIPFilter:       []string{"*.lan", "*.local", "localhost.ptlogin2.qq.com", "+.stun.*.*", "+.msftconnecttest.com", "+.msftncsi.com", "time.*.com", "+.ntp.org", "+.argotunnel.com"},
 	UseHosts:           true,
 	UseSystemHosts:     true,
 

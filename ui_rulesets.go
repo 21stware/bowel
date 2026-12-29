@@ -171,6 +171,9 @@ func (u *UI) ruleSetImport(p *pal, all []routes.Route, r routes.Route) {
 				in.AutoFocus()
 			}
 			ctlField(in, p, ctlM).Style(style.Font(actMono), style.Grow(1), style.Basis(0), style.MinWidth(0))
+			if !filesAndCamera() {
+				return
+			}
 			btn(p, i18n.T("选择文件…", "Choose file…")).Key("file").OnClick(func() {
 				if u.app == nil {
 					return
@@ -224,7 +227,11 @@ func (u *UI) ruleSetImport(p *pal, all []routes.Route, r routes.Route) {
 				ui.Text(ruleSetCount(len(set.Rules), set.Skipped)+" · "+fmt.Sprintf(i18n.T("来自 %s", "from %s"), ruleSetWhere(at.checked.Source))).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink2))
 				ui.Textf(i18n.T("命中的流量走「%s」。和这个路由组里的其他规则一样，按它在列表里的位置匹配：上面的路由组先匹配。", "Matching traffic goes by %s. Like the group's other rules, it is tried where the group is in the list: the groups above come first."), routes.Title(r)).Style(style.FontSize(textMeta), style.TextColor(p.ink2))
 			default:
-				ui.Text(i18n.T("粘贴规则集链接，或选择本地 .yaml / .list 文件。", "Paste a link to a rule set, or choose a local .yaml or .list file.")).Style(style.FontSize(textMeta), style.TextColor(p.faint))
+				note := i18n.T("粘贴规则集链接，或选择本地 .yaml / .list 文件。", "Paste a link to a rule set, or choose a local .yaml or .list file.")
+				if !filesAndCamera() {
+					note = i18n.T("输入规则集链接。", "Type a link to a rule set.")
+				}
+				ui.Text(note).Style(style.FontSize(textMeta), style.TextColor(p.faint))
 			}
 		})
 		ui.Row().Style(style.Gap(8), style.Align(style.Center), style.Padding(2, 0, 0, 0)).Children(func() {

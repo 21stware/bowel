@@ -76,34 +76,6 @@ func TestShortBoardHeroWhole(t *testing.T) {
 	}
 }
 
-// TestTVHomeRemote: on a TV's home, down from the takeover lands on the
-// mode in use and down again on the groups; the groups' heading counts
-// them when a row can't show them all, as the rows past the first are
-// under the screen's edge.
-func TestTVHomeRemote(t *testing.T) {
-	asTV(t)
-	tvRemote.Store(true)
-	t.Cleanup(func() { tvRemote.Store(false) })
-	u := fixtureUI()
-	tt := ui.NewTester(u.view, 960, 540)
-	tt.Advance(time.Second)
-	got := tvWalk(tt, ui.KeyDown, ui.KeyDown)
-	if got[0] != "规则" {
-		t.Fatalf("down from the takeover on %q, want 规则", got[0])
-	}
-	in := false
-	for _, r := range u.phoneGroupsShown() {
-		in = in || strings.HasPrefix(got[1], r.Name)
-	}
-	if !in {
-		t.Fatalf("down from the modes on %q, not a group", got[1])
-	}
-	if n := len(u.phoneGroupsShown()); n > tvGroupsPerRow && !tt.HasText(fmt.Sprintf("分组 · %d", n)) {
-		t.Errorf("the groups' heading doesn't count %d: %q", n, tt.Texts())
-	}
-	noUntracked(t, tt)
-}
-
 // TestPhoneOneTakeoverSwitch: the phone's home follows the board: 接管 is
 // the one switch, and under it the way, picked rather than switched (on a
 // computer's phone-wide window 系统代理 or TUN; on Android TUN alone, the

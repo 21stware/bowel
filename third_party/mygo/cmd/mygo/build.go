@@ -223,12 +223,12 @@ func buildPlatforms(raw string) ([]string, error) {
 		}
 		goos, goarch, ok := strings.Cut(p, "/")
 		if !ok || goos == "" || goarch == "" || strings.Contains(goarch, "/") {
-			return nil, fmt.Errorf("invalid platform %q, want GOOS/GOARCH, web, ios or android", p)
+			return nil, fmt.Errorf("invalid platform %q, want GOOS/GOARCH, web, ios, tvos or android", p)
 		}
 		switch goos {
 		case "darwin", "linux", "windows":
 		default:
-			return nil, fmt.Errorf("unsupported build platform %q: use darwin, linux, windows, web, ios or android", p)
+			return nil, fmt.Errorf("unsupported build platform %q: use darwin, linux, windows, web, ios, tvos or android", p)
 		}
 	}
 	return targets, nil

@@ -760,10 +760,19 @@ func (l Line) Takes(host string) bool {
 }
 
 // listed says whether l is a GeoSite or GeoIP list's line and the core's
-// data has host or ip in that list.
+// data has host or ip in that list, or in both lists of a line of two
+// (Service.ExceptList).
 func (l Line) listed(host, ip string) bool {
 	if l.Set != "" || GeoHolds == nil {
 		return false
+	}
+	if a, b, ok := bothOf(l.Text); ok {
+		for _, list := range []string{a, b} {
+			if held, ok := GeoHolds(KindGeo, list, host, ""); host == "" || !ok || !held {
+				return false
+			}
+		}
+		return true
 	}
 	r := ruleOf(l.Text)
 	if r.Kind == KindGeo && host != "" || r.Kind == KindGeoIP && ip != "" {

@@ -5,10 +5,10 @@
   "use strict";
   var LANG = { "zh-TW": "zh-Hant", ja: "ja", ko: "ko" }[document.documentElement.lang] || "en";
   var WORDS = {
-    en: { fail: "Couldn't read the gallery. Try again later.", empty: "The gallery has no skins yet.", all: "All", open: "Open in Bowel", noApp: "No Bowel yet?", get: "Get Bowel", needs: "Needs Bowel {v} or later", by: "By {a}", dark: "Dark only", light: "Light only", noPreview: "No preview yet", builtin: "Built in", community: "Community" },
-    "zh-Hant": { fail: "讀不到主題庫，請稍後再試。", empty: "主題庫裡還沒有主題。", all: "全部", open: "在 Bowel 中開啟", noApp: "還沒裝 Bowel？", get: "下載 Bowel", needs: "需要 Bowel {v} 或更新", by: "作者 {a}", dark: "只有深色", light: "只有淺色", noPreview: "還沒有預覽", builtin: "內建", community: "社群" },
-    ja: { fail: "ギャラリーを読み込めません。しばらくしてからもう一度お試しください。", empty: "ギャラリーにはまだスキンがありません。", all: "すべて", open: "Bowel で開く", noApp: "Bowel をまだお持ちでない？", get: "Bowel を入手", needs: "Bowel {v} 以降が必要", by: "作者 {a}", dark: "ダークのみ", light: "ライトのみ", noPreview: "プレビューはまだありません", builtin: "内蔵", community: "コミュニティ" },
-    ko: { fail: "갤러리를 불러오지 못했습니다. 잠시 후 다시 시도하세요.", empty: "갤러리에 아직 스킨이 없습니다.", all: "전체", open: "Bowel에서 열기", noApp: "아직 Bowel이 없나요?", get: "Bowel 받기", needs: "Bowel {v} 이상 필요", by: "만든 사람 {a}", dark: "다크 전용", light: "라이트 전용", noPreview: "미리보기 없음", builtin: "기본 제공", community: "커뮤니티" }
+    en: { fail: "Couldn't read the gallery. Try again later.", empty: "The gallery has no skins yet.", all: "All", open: "Open in Bowel", noApp: "No Bowel yet?", get: "Get Bowel", needs: "Needs Bowel {v} or later", by: "By {a}", dark: "Dark only", light: "Light only", noPreview: "No preview yet", own: "By Bowel", community: "Community" },
+    "zh-Hant": { fail: "讀不到主題庫，請稍後再試。", empty: "主題庫裡還沒有主題。", all: "全部", open: "在 Bowel 中開啟", noApp: "還沒裝 Bowel？", get: "下載 Bowel", needs: "需要 Bowel {v} 或更新", by: "作者 {a}", dark: "只有深色", light: "只有淺色", noPreview: "還沒有預覽", own: "官方", community: "社群" },
+    ja: { fail: "ギャラリーを読み込めません。しばらくしてからもう一度お試しください。", empty: "ギャラリーにはまだスキンがありません。", all: "すべて", open: "Bowel で開く", noApp: "Bowel をまだお持ちでない？", get: "Bowel を入手", needs: "Bowel {v} 以降が必要", by: "作者 {a}", dark: "ダークのみ", light: "ライトのみ", noPreview: "プレビューはまだありません", own: "公式", community: "コミュニティ" },
+    ko: { fail: "갤러리를 불러오지 못했습니다. 잠시 후 다시 시도하세요.", empty: "갤러리에 아직 스킨이 없습니다.", all: "전체", open: "Bowel에서 열기", noApp: "아직 Bowel이 없나요?", get: "Bowel 받기", needs: "Bowel {v} 이상 필요", by: "만든 사람 {a}", dark: "다크 전용", light: "라이트 전용", noPreview: "미리보기 없음", own: "공식", community: "커뮤니티" }
   }[LANG];
   // Tag words as the page's language says them; others show as written.
   var TAGS = {
@@ -17,8 +17,8 @@
     ko: { dark: "어두운 톤", light: "밝은 톤", terminal: "터미널", warm: "따뜻한", cool: "차가운", quiet: "차분한", sky: "하늘", print: "인쇄", seasonal: "시즌", animated: "움직임", retro: "레트로", minimal: "미니멀", bright: "밝은", soft: "부드러운", technical: "제도", grid: "그리드", glow: "네온", ink: "수묵", glaze: "유약", mural: "벽화", scifi: "SF", flat: "플랫", mecha: "메카", mono: "모노", racing: "레이싱", industrial: "인더스트리얼", "default": "기본" },
     en: { dark: "Dark-toned", light: "Light-toned", terminal: "Terminal", warm: "Warm", cool: "Cool", quiet: "Quiet", sky: "Sky", print: "Print", seasonal: "Seasonal", animated: "Animated", retro: "Retro", minimal: "Minimal", bright: "Bright", soft: "Soft", technical: "Technical", grid: "Grid", glow: "Glow", ink: "Ink", glaze: "Glaze", mural: "Mural", scifi: "Sci-fi", flat: "Flat", mecha: "Mecha", mono: "Mono", racing: "Racing", industrial: "Industrial", "default": "Default" }
   }[LANG];
-  // The packs the app has built in (skin_pack.go's builtinSkins); the rest came from the community.
-  var BUILTIN = ["paper", "broadsheet", "phosphor", "neon", "blueprint", "sakura", "shanshui", "celadon", "dunhuang",
+  // The packs Bowel made itself; the rest came from the community.
+  var OWN = ["paper", "broadsheet", "phosphor", "neon", "blueprint", "sakura", "shanshui", "celadon", "dunhuang",
     "dusk", "aurora", "obsidian", "riso", "mrrobot", "machine", "samaritan", "christmas"];
   function tagName(t) { return TAGS[t] || t; }
   var BASE = "/skins/";
@@ -80,8 +80,8 @@
     var head = el("div", "gallery-name");
     head.appendChild(el("i"));
     head.appendChild(el("h3", "", text(p.names)));
-    var own = BUILTIN.indexOf(p.id) >= 0;
-    head.appendChild(el("span", "gallery-kind" + (own ? "" : " community"), own ? WORDS.builtin : WORDS.community));
+    var own = OWN.indexOf(p.id) >= 0;
+    head.appendChild(el("span", "gallery-kind" + (own ? "" : " community"), own ? WORDS.own : WORDS.community));
     head.appendChild(el("span", "gallery-ver", "v" + p.version));
     c.appendChild(head);
     var note = text(p.notes);

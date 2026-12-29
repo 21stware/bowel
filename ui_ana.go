@@ -520,7 +520,10 @@ func (u *UI) anaHostRows(p *pal) {
 				where := h.App
 				if h.Route != "" {
 					col = p.routeColor(h.Route)
-					where += " · " + ui.Untrack(func() RouteView { return u.route(h.Route) }).Name
+					if where != "" {
+						where += " · "
+					}
+					where += ui.Untrack(func() RouteView { return u.route(h.Route) }).Name
 				}
 				if phone {
 					// Two lines: the site and its bytes; under them who and which route.

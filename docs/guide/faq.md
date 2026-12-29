@@ -111,7 +111,7 @@ A company VPN client often needs to see a name being resolved to take over the c
 
 ## Does Bowel collect any data?
 
-No. It has no telemetry, no analytics and no account. Subscription links, nodes and settings stay in Bowel's data folder on your device, and nothing about them or your traffic is sent to the project. Updates are checked against this repository's releases.
+No. It has no telemetry, no analytics and no account. Subscription links, nodes and settings stay in Bowel's data folder on your device, and nothing about them or your traffic is sent to the project. Updates are checked against this repository's releases. The [privacy policy](privacy.md) lists whom Bowel connects to.
 
 ## Is Bowel open source?
 

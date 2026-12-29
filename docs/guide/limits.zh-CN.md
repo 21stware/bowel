@@ -6,8 +6,10 @@
 
 | 功能 | 哪里没有 |
 | --- | --- |
-| 网关模式 | Windows、Android。Windows 上要按网卡分别打开转发、给防火墙加规则，都需要在 Windows 上试过再做，所以界面上不提供 |
+| 网关模式 | Android。Windows 上只有手动：Bowel 在那里还不能给局域网分配地址，每台设备要自己把网关和 DNS 指向这台电脑；设备发往不是从网关查来的地址的连接会直接交给路由器，不经过 Bowel。见[网关模式](../gateway.md#windows)（英文） |
 | 开发工具（终端、Git、Docker） | Windows、Android。Windows 上「下载源」（npm、pip、Go、Cargo）可以用，其余不显示。Linux 上 Docker 只支持 Colima，系统自己的 dockerd 还不支持 |
+| [请求处理](requests.zh-CN.md) | Android、Apple TV。iPhone 和 iPad 上要单独购买 |
+| Apple TV 上的 VPN | 要单独购买「Bowel for Apple TV」，一次付费。添加节点、看各个页面不用买 |
 | 测下载 | 命令行没有自己点的「测下载」；见[测下载](routes.zh-CN.md#测下载) |
 | MCP 服务器、命令行和 `bowel daemon` | Android |
 | 用摄像头扫描二维码 | Windows、Linux。扫描屏幕上的二维码和读取图片文件可以代替 |
@@ -36,7 +38,7 @@ Linux 上 Bowel 按后端可用性设置系统代理，而不是按桌面名称�
 
 - **macOS**：第一次开启时，系统对话框要一次管理员授权。Bowel 更新后，如果内核换了，会再要一次。
 - **Linux**：第一次开启时，通过 polkit（`pkexec`）要一次授权。Bowel 没有安装自己的 polkit 策略，所以对话框里只有运行 `/bin/sh` 的通用说明，不说是为了什么。Bowel 更新后内核换了，也会再要一次。使用 systemd-resolved 时还会留下一条 polkit 规则；polkit 早于 0.106 时不读这类规则，每次启动 TUN 都会连问三次密码。
-- **Windows**：每次启动 TUN 内核都会弹一次用户账户控制（UAC）提示，包括开着 TUN 启动 Bowel、崩溃后和更新后。TUN 运行中关掉再打开不会再问。原因是：让程序不经询问就以管理员身份运行，需要注册计划任务，而 Windows Defender 会拦截没有代码签名的程序这样做。
+- **Windows**：每次启动 TUN 内核都会弹一次用户账户控制（UAC）提示，包括开着 TUN 启动 Bowel、崩溃后和更新后。TUN 运行中关掉再打开不会再问。开机时静默启动也不会弹，TUN 等你授权后才启动。原因是：让程序不经询问就以管理员身份运行，需要注册计划任务，而 Windows Defender 会拦截没有代码签名的程序这样做。
   - 提示等待回答时，经过 Bowel 的网络会一直等着。大约两分钟没人回答，Windows 会当作拒绝，这时 Bowel 改用不带 TUN 的内核，并在 TUN 那一项里说明。
   - 没有人在桌面前时回答不了提示，所以在 Windows 上通过 SSH 运行的 `bowel daemon` 用不了 TUN。
 
@@ -52,6 +54,7 @@ Linux 上 Bowel 按后端可用性设置系统代理，而不是按桌面名称�
 
 - 有 `relay` 类型的路由组：内核已经不支持，请在节点上改用 `dialer-proxy`（见[链式代理](chain.zh-CN.md#自己在配置里写-dialer-proxy)）
 - 有路由组但没有规则；路由组没有成员；路由组或规则引用了不存在的节点、路由组、节点来源、规则集或子规则；`filter` 或 `exclude-filter` 不是有效的正则表达式
+- 用 `include-all` 或 `include-all-proxies` 的路由组，`filter` 匹配太慢：一个节点名超过约 0.1 秒，或者整份配置加起来超过 5 秒
 - 节点或路由组没有名字，或者叫 `MOHO-PROBE`（Bowel 自己用的名字）
 - 节点来源或规则集的类型不是 `http`、`inline` 或 `file`
 

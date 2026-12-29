@@ -67,8 +67,8 @@ var calls = []msg{
 	{name: "PushWindow", doc: "shows Child over Parent in Parent's stack, under a bar with its Title and a back button",
 		args: []field{f("Parent", "int"), f("Child", "int"), f("Title", "string"), f("Animated", "bool"), f("HideTabs", "bool")}},
 	{name: "PopWindow", args: []field{f("ID", "int"), f("Animated", "bool")}},
-	{name: "SetStack", doc: "a router's pages as the window's stack of screens, its first page and those deeper (Titles, told apart by Keys): the screens of the keys the stack shows stay, the others are pushed, popped or replaced; none take the stack away. HideTabs tells, per screen, that the bar of tabs hides while it shows. Answered once the screen going out of sight holds what the surface shows, as the surface is about to show the page coming",
-		wait: true, args: []field{f("ID", "int"), f("Titles", "strings"), f("Keys", "strings"), f("HideTabs", "bools")}},
+	{name: "SetStack", doc: "a router's pages as the window's stack of screens, its first page and those deeper (Titles, told apart by Keys): the screens of the keys the stack shows stay, the others are pushed, popped or replaced; none take the stack away. HideTabs tells, per screen, that the bar of tabs hides while it shows, NoBar that it shows without the navigation bar. Answered once the screen going out of sight holds what the surface shows, as the surface is about to show the page coming",
+		wait: true, args: []field{f("ID", "int"), f("Titles", "strings"), f("Keys", "strings"), f("HideTabs", "bools"), f("NoBar", "bools")}},
 	{name: "StackShown", doc: "the surface shows the page of the stack's last screen, after SetStack or StackPopped", args: []field{f("ID", "int")}},
 
 	{name: "LoadURL", args: []field{f("ID", "int"), f("URL", "string")}},
@@ -296,4 +296,6 @@ var events = []msg{
 		args: []field{f("ID", "int"), f("Index", "int")}},
 	{name: "ScrollsAt", doc: "whether the content of window ID takes a vertical finger drag at (X, Y) in direction DY (> 0 down, < 0 up)", wait: true,
 		args: []field{f("ID", "int"), f("X", "float"), f("Y", "float"), f("DY", "float")}, reply: []field{f("Taken", "bool")}},
+	{name: "GoesBack", doc: "whether the system may take the stack of window ID back with the finger that is down, from the screen's edge (Edge) or from anywhere", wait: true,
+		args: []field{f("ID", "int"), f("Edge", "bool")}, reply: []field{f("OK", "bool")}},
 }

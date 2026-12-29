@@ -591,12 +591,12 @@ func (u *UI) homePage(p *pal) {
 	// window under the title bar: a size made up here would show the board
 	// through the cells' end for a frame and then move every cell to its
 	// place, which reads as a blank strip and a bounce.
-	size, bar := board.Size(), c.TitleBar()
+	size := board.Size()
 	lay := ui.NewMemo(func() boardLayout {
 		s := size.Get()
 		if s.Width <= 0 { // as titleBarHeight, which needs the window it runs in
 			s = c.Size().Get()
-			s.Height -= max(bar.Get().Height, 50)
+			s.Height -= overPages()
 		}
 		return u.layBoard(s.Width, s.Height, h.x.Get(), h.colY.Get())
 	})
@@ -627,16 +627,49 @@ func (u *UI) homePage(p *pal) {
 			u.gwAutoDialog(p)
 		}
 	})
-	if u.shell == "main" {
-		u.mapHeadView(func() ui.Rect { return lay.Get().final[mapCellAt] }, func() bool { return u.mapUnderBar(lay.Get()) })
+	if topTabs() {
+		u.boardFoot(p, lay, twisted)
+	}
+	if u.shell == "main" || topTabs() {
+		u.mapHeadView(func() ui.Rect { return lay.Get().final[mapCellAt] }, overPages, func() bool { return u.mapUnderBar(lay.Get()) })
 	}
 }
 
-// mapUnderBar says whether the map's cell is right under the title bar,
-// which it then goes on behind.
+// boardFoot has the board lay go on under an iPad's home indicator, down to
+// the screen's edge: the lines between its last cells, and the fill of one
+// open there. What the cells hold ends above it.
+func (u *UI) boardFoot(p *pal, lay *ui.Memo[boardLayout], twisted func() bool) {
+	safe := ui.Current().SafeArea()
+	foot := ui.Box().Key("board-foot").Style(style.Position(style.Absolute), style.Left(0), style.Right(0),
+		style.Bottom(func() float32 { return -safe.Get().Bottom }), style.Height(func() float32 { return safe.Get().Bottom })).
+		IgnoreInput(true).AccessHidden(true)
+	foot.Draw(func(pt *ui.Painter, r ui.Rect) {
+		l := lay.Peek()
+		if l.column && l.contentH > l.h+.5 || ui.Untrack(twisted) { // a column that scrolls ends further down
+			return
+		}
+		open := u.home.x.Peek()
+		for i, id := range l.ids {
+			b := l.final[i]
+			if id == "" || b.W <= 0 || b.Y+b.H < l.h-.5 {
+				continue
+			}
+			if id == open && id != "map" {
+				pt.Fill(ui.Rect{X: r.X + b.X, Y: r.Y, W: b.W, H: r.H}, p.sheet, 0)
+			}
+			if b.X+b.W < l.w-.5 {
+				pt.Fill(ui.Rect{X: r.X + b.X + b.W, Y: r.Y, W: 1, H: r.H}, p.hair, 0)
+			}
+		}
+	})
+	ui.Watch(func() boardLayout { return lay.Get() }, func(_, _ boardLayout) { foot.Repaint() })
+}
+
+// mapUnderBar says whether the map's cell is right under the title bar, or
+// an iPad's tabs, which it then goes on behind.
 func (u *UI) mapUnderBar(l boardLayout) bool {
 	b := l.final[mapCellAt]
-	return u.shell == "main" && !l.column && b.Y < .5 && b.H > 0
+	return (u.shell == "main" || topTabs()) && !l.column && b.Y < .5 && b.H > 0
 }
 
 // boardCells are the cells, and over them, twisted, the lines and then
@@ -1488,7 +1521,7 @@ func (u *UI) heroCompact(p *pal, v string) {
 			val = i18n.T("直接连接", "Direct")
 		case len(s.Nodes) == 0:
 			val = i18n.T("还没有节点", "No nodes yet")
-		case rid != routes.Default:
+		case rid != routes.Default || u.route(rid).Ends != "":
 			val = u.exitWord(u.route(rid))
 		}
 		return heroCompactState{val: val, flag: flag, hasFlag: hasFlag, busy: u.pending("node:" + rid)}
@@ -1691,10 +1724,15 @@ func (u *UI) heroRoute() string {
 	return u.shownSettings().Hero(ids)
 }
 
-// heroChoices are the route groups the hero can show, the default route
-// first: those whose exit can be chosen, as the route list opens them.
+// heroChoices are the route groups the hero can show (heroRoutes).
 func (u *UI) heroChoices() []RouteView {
-	s := u.snap.Get()
+	return heroRoutes(u.snap.Get(), u.shownSettings().Routing.GroupOrder())
+}
+
+// heroRoutes are the route groups the hero can show, the default route
+// first: those whose exit can be chosen, as the route list opens them, in
+// order, the groups' own.
+func heroRoutes(s Snapshot, order []string) []RouteView {
 	var def, rest []RouteView
 	for _, r := range s.Routes {
 		switch {
@@ -1707,7 +1745,6 @@ func (u *UI) heroChoices() []RouteView {
 		}
 	}
 	if s.Imported == nil { // as the route list orders them
-		order := u.shownSettings().Routing.GroupOrder()
 		slices.SortStableFunc(rest, func(a, b RouteView) int {
 			return cmp.Compare(slices.Index(order, a.ID), slices.Index(order, b.ID))
 		})
@@ -3164,7 +3201,7 @@ func (u *UI) routeRows(p *pal, w, h float32, short, phone bool) []routeRowItem {
 			opens:  !r.Direct || routes.ChoosesExit(rid) && !s.byConfig(rid),
 			policy: u.policyShort(r), dim: !u.inMode(rid), locked: r.Locked, anyLocked: anyLocked, busy: u.pending("node:" + rid)}
 		it.exit, it.delay = i18n.T("直接连接", "Direct"), i18n.T("国内 · 局域网", "Domestic · LAN")
-		if r.Reject {
+		if r.Reject || r.Ends != "" {
 			it.exit, it.delay = noNodeWord(r), ""
 		}
 		n, ok := u.node(r.Node)
@@ -3546,11 +3583,17 @@ func (u *UI) appsTable(p *pal, apps func() []AppRate) {
 }
 
 func (u *UI) appsExpanded(p *pal) {
-	u.detailHead(p, "apps", connsWord(), func() { detailTitle(p, i18n.T("应用与实时事件", "Apps and live events")) }, func() {
+	u.detailHead(p, "apps", connsWord(), func() {
+		title := i18n.T("应用与实时事件", "Apps and live events")
+		if !namesApps() {
+			title = i18n.T("网站与实时事件", "Sites and live events")
+		}
+		detailTitle(p, title)
+	}, func() {
 		btn(p, i18n.T("在活动中查看 →", "View in Activity →")).OnClick(func() { u.act.showAllConns(); u.page.Set("activity") })
 	})
 	ui.ScrollView().Key("apps-x").Style(style.Grow(1), style.Padding(14, paneX, 18, paneX)).Children(func() {
-		kicker(p, i18n.T("谁在用", "Who's using it"))
+		kicker(p, usingWord())
 		u.appsTable(p, func() []AppRate { return u.tick.Get().Apps })
 		ui.Show(func() bool { return len(u.tick.Get().Apps) == 0 }, func() {
 			ui.Text(i18n.T("现在没有经过 Bowel 的连接", "No connections through Bowel right now")).Style(style.FontSize(textBody), style.TextColor(p.mute), style.Padding(20, 0))

@@ -57,7 +57,7 @@ func TestProviderUseSets(t *testing.T) {
 		u.provUse(id, c.mode)
 		ok := false
 		for range 100 {
-			if s := a.settings.Get(); s.ImportedRouting == c.over && s.Routing.Below == c.below {
+			if s := a.settings.Get(); s.ImportedRouting == c.over && s.Routing.Below == c.below && !a.busy("settings") {
 				ok = true
 				break
 			}
@@ -70,10 +70,10 @@ func TestProviderUseSets(t *testing.T) {
 	}
 }
 
-// On a TV's 管理提供商 it is answered with the remote: what is so has the focus, the
+// On a TV it is answered with the remote: what is so has the focus, the
 // arrows go through the answers and OK chooses.
 func TestTVProviderUse(t *testing.T) {
-	u, tt := tvFullFixture(t, "providers", func(u *UI) {
+	u, tt := remoteFixture(t, "providers", func(u *UI) {
 		u.editSnap(func(s *Snapshot) {
 			s.Providers[0].Routing = ProviderRouting{Groups: 12, Rules: 8123, InUse: true, Below: true}
 		})

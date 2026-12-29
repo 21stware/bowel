@@ -231,16 +231,26 @@ func dialogW(w float32) func() float32 {
 	}
 }
 
-// do runs an action off the main thread; a failure becomes a toast.
+// do runs an action off the main thread; a failure becomes a toast (failed).
 func (u *UI) do(fn func() error) {
 	if u.sample { // nothing behind it to do it
 		return
 	}
 	go func() {
-		if err := fn(); err != nil {
-			u.toast(err.Error())
+		if err := fn(); err != nil && u.win != nil {
+			u.win.Update(func() { u.failed(err) })
 		}
 	}()
+}
+
+// failed says why an action failed, on the main thread: with the purchase
+// itself where that is what an Apple TV's VPN lacks.
+func (u *UI) failed(err error) {
+	if tvLocked(err) {
+		u.tvBuyAsk()
+		return
+	}
+	u.toasts.Update(func(m []string) []string { return append(m, err.Error()) })
 }
 
 func (u *UI) toast(msg string) {
@@ -617,6 +627,7 @@ func (u *UI) view() {
 	c := ui.Current()
 	u.watch("window")
 	u.showToasts()
+	u.phoneToasts()
 	u.shortcuts()
 	u.escapes(onMobile)
 	keepAgo()
@@ -624,11 +635,7 @@ func (u *UI) view() {
 	// its words are made once (the tabs, 设置, 路由组…).
 	ui.DynamicOn(func() setLook { return u.setLookIn(c.Theme) }, func(lk setLook) {
 		lk.use()
-		if tvNative() {
-			useTVText(lk.large) // in place of the desktop's scale
-			u.tvKeepFocus()
-		}
-		applyTheme(lk.large && !tvNative())
+		applyTheme(lk.large)
 		p := tvLook(windowPal(palette())) // a TV's, read from afar (ui_tv_skins.go)
 		// The caret in ink: the accent may be too pale for a line on paper.
 		c.Root().Style(style.CaretColor(p.ink))
@@ -649,7 +656,7 @@ func (u *UI) window(p *pal) {
 	carryRoutes := func(sh string) {
 		u.shell = sh
 		// Leaving a shell with a 路由组 tab (the desktop's title bar, a
-		// tablet's rail) for a phone's or a TV's: carry 路由组 over into 代理's routes
+		// tablet's rail) for a phone's: carry 路由组 over into 代理's routes
 		// expansion so the user stays on their group.
 		if !routesShell(sh) && sh != "setup" && u.page.Peek() == "routes" {
 			u.page.Set("home")
@@ -677,22 +684,22 @@ func (u *UI) window(p *pal) {
 			case "phone":
 				// A phone's width: one column, tabs at the bottom (ui_phone_shell.go).
 				u.phoneView(p)
-			case "tv":
-				u.tvView(p) // a TV's own window, for a remote (ui_tv_shell.go)
 			case "main", "tablet", "rail":
 				// Android's or a TV's, 600 wide or more: the pages down the
 				// left, on the navigation rail (ui_phone_rail.go), in place of
 				// the title bar's tabs, light and settings button.
+				// An iPad's are the system's, at the top (topBar).
 				rail := sh != "main"
+				side := rail && !topTabs()
 				// A tablet held upright has them along the bottom instead; the
 				// pages stay as they are while it turns.
 				under := func() bool { s := size.Get(); return railUnder(s.Width, s.Height) }
 				ui.Row().Key("main-row").Style(style.Grow(1), style.When(under, style.Direction(style.Vertical))).Children(func() {
-					if rail {
+					if side {
 						ui.Show(func() bool { return !under() }, func() { u.navRail(p, false) })
 					}
 					u.mainPages(p, rail)
-					if rail {
+					if side {
 						ui.Show(func() bool { return under() && phoneTabBarShown() }, func() { u.navRail(p, true) })
 					}
 				})
@@ -705,7 +712,7 @@ func (u *UI) window(p *pal) {
 		// At a phone's width the shell lays it over its pages, clear of the
 		// tabs (phoneView).
 		ui.Show(func() bool { return u.shellIn(size) != "phone" }, func() {
-			ui.Box().Key("window-deco").Style(style.Position(style.Absolute), style.Left(0), style.Top(0), style.Right(0), style.Bottom(func() float32 {
+			ui.Box().Key("window-deco").Style(decoBleed(func() float32 {
 				if s := size.Get(); railUnder(s.Width, s.Height) && u.shellIn(size) == "tablet" && phoneTabBarShown() {
 					return phoneTabBarH // a tablet's, along the bottom
 				}
@@ -728,20 +735,20 @@ func (u *UI) window(p *pal) {
 		u.linkDialog(p)
 		u.packDialog(p)
 		u.nearbyLinkDialog(p)
-		ui.Show(tvNative, func() {
-			u.tvNearbyAsk(p) // for a remote (ui_tv_nearby.go)
-		}, func() {
-			u.nearbyDialog(p)
-		})
+		u.nearbyDialog(p)
 		if onAndroid || onTV {
 			u.tvFrame(p) // a phone's dialog for a TV's links (ui_tv.go)
+		}
+		if appleTV {
+			u.tvLinkDialog(p) // ui_tv_apple.go
+			u.tvBuyDialog(p)  // ui_store.go
 		}
 		u.remoteHint(p)
 	})
 }
 
 // shellIn is which window the pages of the window of size are in: "setup" for the
-// first setup, "phone" at a phone's width, "tv" a TV's own (tvOwnUI), "tablet"
+// first setup, "phone" at a phone's width, "tablet"
 // the desktop's pages beside the navigation rail, which TVs show too, "rail" the same on a phone on
 // its side, with its own home, or "main" under the title bar. It
 // takes the window's size rather than reading ui.Current, as lookIn does.
@@ -752,8 +759,6 @@ func (u *UI) shellIn(size ui.Reader[ui.Size]) string {
 		return "setup"
 	case phoneAt(w):
 		return "phone"
-	case tvNative():
-		return "tv"
 	case tabletAt(w, h):
 		return "tablet"
 	case railAt(w):
@@ -776,6 +781,16 @@ func (u *UI) hasRoutesTab() bool {
 	return !onMobile && !onTV && !railTest
 }
 
+// showToast shows m, on a TV for twice as long: it is read from the sofa, and
+// what went wrong is often read out to someone who can help.
+func showToast(c *ui.Context, m string) {
+	t := ui.Toast{ID: m, Title: m}
+	if remoteUI() {
+		t.Timeout = 8 * time.Second
+	}
+	c.AddToast(t)
+}
+
 // showToasts shows the toasts u.toast adds, as they come.
 func (u *UI) showToasts() {
 	c := ui.Current()
@@ -784,7 +799,7 @@ func (u *UI) showToasts() {
 			return
 		}
 		for _, m := range u.toasts.Peek() {
-			c.Toast(m)
+			showToast(c, m)
 		}
 		u.toasts.Set(nil)
 	})
@@ -855,10 +870,6 @@ func (u *UI) escapes(phone bool) {
 			if u.phoneTakesBack() {
 				return "phone"
 			}
-		case sh == "tv":
-			if u.tvTakesBack() { // on 主页 the system's: the app goes away
-				return "tv"
-			}
 		case remoteUI():
 			// Back goes to the rail first, which the toolkit does; from
 			// there to 代理, and there it is the system's.
@@ -875,7 +886,7 @@ func (u *UI) escapes(phone bool) {
 		}
 		return ""
 	}, func(k string) {
-		away := map[string]func(){"phone": u.phoneEscape, "tv": u.tvBack, "hide": u.hideWindow, "tablet": u.tabletBack}[k]
+		away := map[string]func(){"phone": u.phoneEscape, "hide": u.hideWindow, "tablet": u.tabletBack}[k]
 		if away == nil {
 			return
 		}
@@ -931,6 +942,8 @@ func (u *UI) mainPages(p *pal, rail bool) {
 		style.When(func() bool { return rail && railUnderNow() }, style.Width(style.Fill), style.Height(style.Auto))).Children(func() {
 		if !rail {
 			u.titleBar(p)
+		} else if topTabs() {
+			u.topBar(p)
 		}
 		// Pages switch at once: a tab is a place, not a story. Keep desktop
 		// tabs alive lazily once visited so switching between them does not
@@ -1157,6 +1170,8 @@ func (u *UI) issueAction(action string) {
 		u.do(u.app.takeDNSNow)
 	case authorizeNet:
 		u.do(u.app.authorizeNetsetup)
+	case authorizeTun:
+		u.do(func() error { return u.app.setTun(true) })
 	case "activity":
 		// An issue's details are in the core's log.
 		u.act.showLogs()
@@ -1180,6 +1195,10 @@ func (u *UI) openSite(action string) bool {
 		return false
 	}
 	if s = provider.SiteURL(s); s != "" {
+		if appleTV {
+			u.tvShowLink(s)
+			return true
+		}
 		u.do(func() error { return openURL(s) })
 	}
 	return true
@@ -1197,11 +1216,21 @@ func docsURL() string {
 	return "https://bowel.dev/en/docs/"
 }
 
+// privacyURL is the privacy policy's page, docs/guide/privacy.md.
+func privacyURL() string { return docsURL() + "privacy/" }
+
 // openWeb is openURL, which tests swap out so as not to open a browser.
 var openWeb = openURL
 
-// browse opens one of bowel's own websites in the default browser.
-func (u *UI) browse(url string) { u.do(func() error { return openWeb(url) }) }
+// browse opens one of bowel's own websites in the default browser; on an
+// Apple TV, which has none, it shows the address for a phone (tvLinkDialog).
+func (u *UI) browse(url string) {
+	if appleTV {
+		u.tvShowLink(url)
+		return
+	}
+	u.do(func() error { return openWeb(url) })
+}
 
 // fixRoute opens where a broken group's strategy can be changed: the
 // node drawer, or, where there is none or 路由组 shows, the group on its
@@ -1293,13 +1322,6 @@ func pill(p *pal, label string, primary bool) ui.Element {
 
 // btn is a small outlined button, ctlS tall (ui_controls.go).
 func btn(p *pal, label string) ui.Element {
-	if optTV { // a TV's settings (ui_tv_settings.go): large enough for a room
-		b := ui.ButtonBase().Style(style.Direction(style.Horizontal), style.Height(48), style.Padding(0, 20), style.Align(style.Center), style.Radius(radiusPill), style.BorderWidth(1), style.BorderColor(p.hair)).Label(label)
-		tvFocusRoom(b, p)
-		return b.Children(func() {
-			p.word(label).Style(style.FontSize(optTVScale.value), style.FontWeight(600), style.TextColor(p.ink), style.NoWrap(true))
-		})
-	}
 	return button(p, label, ctlPlain, ctlS)
 }
 
@@ -1395,9 +1417,6 @@ func toggle(p *pal, on *ui.Signal[bool]) ui.Element {
 	}
 	if onPad() {
 		return switchOf(p, on, phoneSwitchW, phoneSwitchH)
-	}
-	if optTV { // a TV's settings: larger, and still ringed by the remote's focus
-		return switchOf(p, on, 48, 28)
 	}
 	return switchOf(p, on, 36, 20)
 }

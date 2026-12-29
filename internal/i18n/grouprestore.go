@@ -4,14 +4,7 @@ package i18n
 // (routes.Plan.Removed): the desktop's menu, the phone's and the TV's
 // 恢复分组, and the plan's check.
 
-func init() {
-	for k, v := range jaGroupRestore {
-		jaTable[k] = v
-	}
-	for k, v := range hantGroupRestore {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaGroupRestore, hantGroupRestore) }
 
 var jaGroupRestore = map[string]string{
 	"删除记录有误: %q":        "削除の記録が正しくありません: %q",
@@ -21,7 +14,6 @@ var jaGroupRestore = map[string]string{
 	"删除时移到「%s」的规则一起移回来": "削除時に「%s」へ移したルールも戻します",
 	"恢复分组":              "グループを復元",
 	"删除的分组":             "削除したグループ",
-	"删除的分组：%s":          "削除したグループ：%s",
 }
 
 var hantGroupRestore = map[string]string{
@@ -32,5 +24,4 @@ var hantGroupRestore = map[string]string{
 	"删除时移到「%s」的规则一起移回来": "刪除時移到「%s」的規則一併移回來",
 	"恢复分组":              "恢復分組",
 	"删除的分组":             "刪除的分組",
-	"删除的分组：%s":          "刪除的分組：%s",
 }

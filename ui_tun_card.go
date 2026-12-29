@@ -97,11 +97,20 @@ func (u *UI) tunCard(p *pal) {
 				if _, active := u.tunStatus(); active {
 					return p.good
 				}
+				if tun().Held {
+					return p.warn
+				}
 				if tun().Status == "error" && !u.pending("entry:tun") {
 					return p.signal
 				}
 				return p.mute
 			}))
+			ui.Show(func() bool { return tun().Held && !u.pending("entry:tun") }, func() {
+				label := i18n.T("授权", "Authorize")
+				ui.ButtonBase().Key("authorize").Label(label).Style(style.NoShrink(true), style.Padding(5, 6), style.Margin(-5, -6)).OnClick(func() { u.issueAction(authorizeTun) }).Children(func() {
+					ui.Text(label).Style(style.FontSize(textMeta), style.FontWeight(600), style.Underline(true), style.TextColor(p.ink), style.NoWrap(true))
+				})
+			})
 			if onMobile {
 				return // TUN is the VPN there, which 接管's switch turns (takeoverTable)
 			}

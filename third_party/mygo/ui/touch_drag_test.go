@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -129,5 +131,100 @@ func TestFingerDragsValueAtEdge(t *testing.T) {
 				t.Errorf("at %s, want %s; dropped on %d, want %d; still dragging: %v", r.Path(), c.path, dropped, c.want, dragging)
 			}
 		})
+	}
+}
+
+// Text that can be selected leaves a finger the scrolling around it,
+// however tall it is and however long the finger rested on it first, and
+// selects nothing: a page of notes is taller than wide, and a finger on its
+// words did not move it. Across the way it scrolls, and where nothing
+// scrolls, a finger still selects, and so does the mouse any way it goes.
+func TestFingerScrollsSelectableText(t *testing.T) {
+	const words = "one two three four five six seven eight nine ten "
+	for _, kind := range []string{"container", "text", "list"} {
+		for _, wait := range []time.Duration{0, 200 * time.Millisecond} {
+			for _, scrolls := range []bool{true, false} {
+				if kind == "list" && !scrolls {
+					continue // it scrolls by itself
+				}
+				t.Run(fmt.Sprint(kind, " ", wait, " scrolls ", scrolls), func(t *testing.T) {
+					var sv, sel Element
+					body := func() {
+						if kind == "text" {
+							sel = Text(strings.Repeat(words, 40)).Style(style.NoShrink(true)).Selectable()
+							return
+						}
+						sel = Column().Style(style.NoShrink(true)).Selectable().Children(func() {
+							for i := range 40 {
+								Text(words).Key(i)
+							}
+						})
+					}
+					tt := NewTester(func() {
+						switch {
+						case kind == "list":
+							sel = List(ints(40), self, func(int, ListRow) { Text(words) }).Style(style.Width(style.Fill), style.Height(style.Fill)).Selectable()
+							sv = sel
+							return
+						case !scrolls:
+							body()
+							return
+						}
+						sv = ScrollView().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(body)
+					}, 200, 300)
+					at := func() float64 {
+						if v := tt.e.x(sv.id).virt; v != nil {
+							y, _, _ := v.bar()
+							return y
+						}
+						y, _ := scrollOf(tt, sv)
+						return float64(y)
+					}
+					selected := func() bool {
+						if kind == "text" {
+							tn := tt.e.textNode(sel.id)
+							return tn.anchor != tn.caret
+						}
+						return len(sel.SelectedTexts()) > 0
+					}
+					drag := func(from Point, dx, dy float32) {
+						tt.FingerDown(from)
+						if wait > 0 {
+							tt.Advance(wait)
+						}
+						for i := range 10 {
+							k := float32(i+1) / 10
+							tt.FingerMove(Point{from.X + dx*k, from.Y + dy*k})
+							tt.Advance(16 * time.Millisecond)
+						}
+					}
+					drag(Point{100, 200}, 4, -100)
+					if scrolls {
+						if y := at(); y < 80 {
+							t.Errorf("a finger going up 100 scrolled to %v", y)
+						}
+					}
+					if selected() == scrolls {
+						t.Errorf("a finger going up: selected %v", !scrolls)
+					}
+					tt.FingerCancel()
+					tt.Advance(3 * time.Second)
+
+					was := 0.0
+					if scrolls {
+						was = at()
+					}
+					drag(Point{10, 200}, 60, 2) // words in every line there
+					if !selected() {
+						t.Error("a finger going aside selected nothing")
+					}
+					if scrolls {
+						if y := at(); y != was {
+							t.Errorf("a finger going aside scrolled from %v to %v", was, y)
+						}
+					}
+				})
+			}
+		}
 	}
 }

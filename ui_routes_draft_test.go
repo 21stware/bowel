@@ -492,31 +492,6 @@ func TestOrderDragAndKeys(t *testing.T) {
 	}
 }
 
-// TestTVStrategyAppliesAtOnce: a TV's list of a group's nodes has no draft
-// to apply, so 顺序选择 there is set at once, as it was.
-func TestTVStrategyAppliesAtOnce(t *testing.T) {
-	asTV(t)
-	u := windowFixture(t)
-	u.snap.Update(func(s *Snapshot) { s.Settings = settings.Defaults.Clone() })
-	tt := tvShot(t, u, "tvn-draft")
-	var r RouteView
-	for _, g := range u.phoneGroupsShown() {
-		if u.tvCanPick(g) && !g.Direct {
-			r = g
-			break
-		}
-	}
-	u.tvs().pick.Set(r.ID)
-	tt.Frame()
-	tvSettle(tt)
-	start := u.overSeq
-	clickText(t, tt, "顺序选择")
-	tvSettle(tt)
-	if q := u.shownSettings().Routing.Policy(r.ID); q.Mode != routes.ModeOrder || u.overSeq != start+1 || u.drafted(r.ID) {
-		t.Fatalf("顺序选择 on a TV: saved %+v, %d changes, draft %v", q, u.overSeq-start, u.drafted(r.ID))
-	}
-}
-
 // focusedRect is where the element with the keyboard focus shows.
 func focusedRect(tt *ui.Tester) (ui.Rect, bool) {
 	for _, a := range tt.AccessAll() {

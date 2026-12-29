@@ -133,13 +133,11 @@ func (a *App) importedLocked(s settings.Settings) *core.Imported {
 		a.imp.err = err.Error()
 		return nil
 	}
-	if p, ok := a.providers.Get(key); ok {
-		im = im.Without(p.Hidden) // the nodes the user removed are gone from its routing too
-	}
+	im = im.Without(a.providers.Out(key)) // the nodes the user took out of use are gone from its routing too
 	// and so are those removed from the local files its proxy-providers read
 	for _, p := range a.providers.List() {
 		if p.Kind == provider.File && p.Enabled && p.ID != key {
-			im = im.WithoutInFile(a.providers.Path(p.ID), p.Hidden)
+			im = im.WithoutInFile(a.providers.Path(p.ID), p.Hidden, p.HiddenTypes)
 		}
 	}
 	a.imp.now = im
@@ -177,6 +175,31 @@ func (a *App) ruleCount(s settings.Settings) int {
 		n += len(im.Rules)
 	}
 	return n
+}
+
+// endsOf is what group name of config im is switched to in place of a node
+// (RouteView.Ends), through the groups it points at. What the core put into
+// a group with nothing left is not: that group lacks a node.
+func endsOf(im *core.Imported, px map[string]mihomo.Proxy, name, mode string) string {
+	for range 16 {
+		g, ok := im.GroupOf(name)
+		if !ok {
+			return ""
+		}
+		if name = px[name].Now; name != "DIRECT" && !noNode(name) {
+			continue
+		}
+		switch {
+		case !core.GroupLists(g, name):
+			return ""
+		case name == "DIRECT", name == "COMPATIBLE":
+			return "DIRECT"
+		case strings.HasPrefix(name, "PASS") && mode != "global":
+			return "PASS"
+		}
+		return "REJECT" // PASS too in the global mode: there are no rules to go on to
+	}
+	return ""
 }
 
 // importedView is im as it stands in the core.

@@ -10,21 +10,19 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// asTV draws the window as a TV's, listening on loopback, once the files
-// it goes through are ported.
+// asTV draws the window as a TV's, the tablet's pages, listening on
+// loopback.
 func asTV(t *testing.T) {
+	asTVWindow(t)
 	tvLoopback(t)
 }
 
 // tvLoopback makes this a TV, listening on loopback, for the tests of its
 // parts.
 func tvLoopback(t *testing.T) {
-	onTV, tvOwn = true, true
-	lan, sections := tvLAN, settingsSections
-	tvLAN = func() string { return "127.0.0.1" }
-	t.Cleanup(func() {
-		onTV, tvOwn, tvLAN, settingsSections = false, false, lan, sections
-	})
+	was, lan, sections := onTV, tvLAN, settingsSections
+	onTV, tvLAN = true, func() string { return "127.0.0.1" }
+	t.Cleanup(func() { onTV, tvLAN, settingsSections = was, lan, sections })
 }
 
 // tvShot is the window at a TV's 960x540 dp.
@@ -76,6 +74,12 @@ func TestTVEmptyProviders(t *testing.T) {
 	tt.Frame()
 	if r.state().Listening {
 		t.Error("still listening off the page")
+	}
+	// Back on it, it does again, at an address of its own.
+	u.page.Set("providers")
+	tt.Frame()
+	if again := u.tv().r; again == nil || again == r || !again.state().Listening {
+		t.Errorf("back on the page it doesn't listen: %+v", again)
 	}
 	u.tv().drop()
 }
@@ -179,6 +183,7 @@ func tvGet(t *testing.T, url string) string {
 func TestTVEmptyListensWhileShown(t *testing.T) {
 	tvLoopback(t)
 	u := snapUI()
+	u.page.Set("providers")
 	shown := ui.NewSignal(true)
 	tt := ui.NewTester(func() {
 		p := palette()
@@ -213,10 +218,7 @@ func TestTVEmptyListensWhileShown(t *testing.T) {
 func TestTVRecvDialog(t *testing.T) {
 	tvLoopback(t)
 	u := snapUI()
-	tt := ui.NewTester(func() {
-		u.tvs().c = ui.Current()
-		u.tvFrame(palette())
-	}, 960, 540)
+	tt := ui.NewTester(func() { u.tvFrame(palette()) }, 960, 540)
 	tt.Advance(100 * time.Millisecond)
 	if hasTextPart(tt, "在手机上设置") {
 		t.Fatalf("open before it was asked: %q", tt.Texts())

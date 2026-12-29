@@ -4,14 +4,7 @@ package i18n
 // (provider.ParseClashLink, provider/loon.go, the app's clashLinks), kept
 // apart so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaClashLinks {
-		jaTable[k] = v
-	}
-	for k, v := range hantClashLinks {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaClashLinks, hantClashLinks) }
 
 var jaClashLinks = map[string]string{
 	"链接":                     "リンク",

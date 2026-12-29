@@ -3,14 +3,7 @@ package i18n
 // The strings of importing a service pack: the confirmation panel, the
 // pack service in a route group and the pack store's errors.
 
-func init() {
-	for k, v := range jaPackImport {
-		jaTable[k] = v
-	}
-	for k, v := range hantPackImport {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaPackImport, hantPackImport) }
 
 var jaPackImport = map[string]string{
 	"导入服务包":     "サービスパックをインポート",

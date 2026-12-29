@@ -70,6 +70,10 @@ On a phone, tap a connection: the same details, Send via… included, open in a 
 
 While a provider's own config routes the traffic there is no Send via…; see [Providers](providers.md#a-complete-config-its-routing-or-only-its-nodes).
 
+### Requests
+
+With Settings › Requests turned on there is a Requests tab too, with every request and response of the sites you picked. See [Request handling](requests.md).
+
 ### The core log
 
 On a computer, the Core log tab is the output of the mihomo core, the last 2,000 lines. It can be searched, and narrowed to Debug, Info, Warning or Error. That choice only filters what is shown; how much the core writes is Log level under Settings › Core.

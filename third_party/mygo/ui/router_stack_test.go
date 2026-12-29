@@ -321,3 +321,91 @@ func TestRouterSystemStackFirst(t *testing.T) {
 		t.Errorf("stack %q", got)
 	}
 }
+
+// A page shows without the system's bar where it asks to (NoBar), as it is
+// made and as it changes its mind, and the pages pushed over it have the bar.
+func TestRouterStackNoBar(t *testing.T) {
+	s := &stackHost{can: true, moves: true}
+	r := NewRouter("/")
+	r.SystemStack = true
+	bare := NewSignal(true)
+	tt := phoneTester(s, func() {
+		r.View(func(rt *Route) {
+			if rt.Match("/") {
+				rt.NoBar(bare)
+			}
+			rt.Title(rt.Path())
+			Text(rt.Path())
+		})
+	}, 400, 600)
+	bars := func() (out []bool) {
+		for _, sc := range s.last() {
+			out = append(out, !sc.NoBar)
+		}
+		return out
+	}
+	if got := bars(); !slices.Equal(got, []bool{false}) {
+		t.Fatalf("the first page: bars %v", got)
+	}
+	r.Push("/notes")
+	tt.Advance(16 * time.Millisecond)
+	if got := bars(); !slices.Equal(got, []bool{false, true}) {
+		t.Errorf("a page pushed over it: bars %v", got)
+	}
+	r.Back()
+	bare.Set(false)
+	tt.Advance(16 * time.Millisecond)
+	if got := bars(); !slices.Equal(got, []bool{true}) {
+		t.Errorf("no longer asked: bars %v", got)
+	}
+}
+
+// The system's swipe back takes the page but where something of it takes the
+// finger, or is open over it.
+func TestRouterStackGoesBack(t *testing.T) {
+	withOverscroll(t, overscrollBounce)
+	s := &stackHost{can: true, moves: true}
+	r := NewRouter("/")
+	r.SystemStack = true
+	open := NewSignal(false)
+	at := float32(50)
+	tt := phoneTester(s, func() {
+		r.View(func(rt *Route) {
+			ScrollView().Style(fillStyle).Children(func() {
+				Slider(NewSignal(0.5), 0, 1).Style(style.Height(100), style.Width(400), style.NoShrink(true))
+				Row().Style(style.Height(100), style.Width(400), style.NoShrink(true), style.Overflow(style.ScrollX)).Children(func() {
+					Box().Style(style.Width(900), style.Height(100), style.NoShrink(true))
+				})
+				Box().Style(style.Height(900), style.NoShrink(true)).OnClick(func() {})
+			})
+			Dialog(open, func(Element) { Text("over") })
+		})
+	}, 400, 600)
+	r.Push("/notes")
+	tt.Advance(16 * time.Millisecond)
+	ask := func(edge string) bool {
+		tt.FingerDown(Point{200, at})
+		tt.Advance(16 * time.Millisecond)
+		tt.FingerMove(Point{215, at}) // UIKit asks some way on
+		defer tt.FingerUp(Point{215, at})
+		return tt.send(platform.SurfaceEvent{Kind: platform.SurfaceGoesBack, Text: edge})
+	}
+	for _, c := range []struct {
+		name string
+		y    float32
+		any  bool
+	}{{"a slider", 50, false}, {"what scrolls across", 150, false}, {"a row", 300, true}} {
+		at = c.y
+		if got := ask(""); got != c.any {
+			t.Errorf("on %s, from anywhere: %v", c.name, got)
+		}
+		if !ask("edge") {
+			t.Errorf("on %s, from the edge: false", c.name)
+		}
+	}
+	open.Set(true)
+	tt.Advance(time.Second)
+	if ask("") || ask("edge") {
+		t.Errorf("it takes the page back under a dialog")
+	}
+}

@@ -60,9 +60,11 @@ type App struct {
 	packs     *pack.Store // installed service packs (app_packs.go)
 	core      *core.Manager
 	mon       *monitor.Monitor
-	revive    *reviver // starts a core that quit by itself
-	auto      gwAuto   // the gateway handing out addresses
-	devs      devices  // the devices that use the gateway
+	revive    *reviver   // starts a core that quit by itself
+	auto      gwAuto     // the gateway handing out addresses
+	devs      devices    // the devices that use the gateway
+	proc      processing // 请求处理 (app_process.go)
+	shop      shop       // what the App Store sells (app_store.go)
 	loc       *locate.Locator
 	http      *http.Client
 	coreBin   string                        // the bundled core
@@ -120,10 +122,19 @@ type App struct {
 	provNodes       map[string][]string // provider id → node names, in the provider's order
 	// testStops end the providers' tests that run now, by provider id.
 	testStops map[string]func()
-	// nodesSig is the names /proxies had when provNodes was read, at
-	// nodesAt: the providers' lists are read again when they change.
+	// nodesSig is the names /proxies had when provNodes was read, from
+	// nodesAt on: the providers' lists are read again when they change.
 	nodesSig uint64
 	nodesAt  time.Time
+	// reading is held while a refresh reads the core and keeps what it
+	// read: of two at once, one could keep its older list over the other's.
+	reading sync.Mutex
+	reads   coreReads
+	// groups is the core's answer proxies was made of, beside the nodes, and
+	// groupsSig its nodeSig; listed, what the lists of nodes were made of.
+	groups    map[string]mihomo.Proxy
+	groupsSig uint64
+	listed    nodeLists
 	// impWaiting is what the config in use has the core download and the
 	// core does not have yet, as of nodesAt.
 	impWaiting importedWaiting
@@ -153,6 +164,7 @@ type App struct {
 	pingMu      sync.Mutex                 // guards pingEnv
 	pingEnv     pingEnv
 	names       nameChecks // lookups of failed nodes' server names (app_nodedns.go)
+	views       nodeViews  // the nodes as the last snapshot showed them (app_nodeviews.go)
 	you         *locate.Result
 	lastNode    map[string]string // route id → node, to notice automatic switches
 	switched    *switchNote
@@ -161,7 +173,8 @@ type App struct {
 	routeBytes  map[string]int64 // today's download per route id
 	groupSeen   map[string]int64 // the monitor's GroupBytes when last added in
 	monCancel   context.CancelFunc
-	lastHash    [32]byte
+	lastHash    [32]byte   // of the last snapshot the interface was given, but for its nodes,
+	lastNodes   []NodeView // which are these
 	emitQueued  bool
 	// win and ui are the interface: nil before start, in a daemon, and
 	// while 轻量模式 has let it go (app_lightweight.go). open makes it, its
@@ -215,8 +228,10 @@ type App struct {
 	// watchedAt is when a command last read the connections or the logs,
 	// in Unix seconds: they are polled every second while one watches.
 	watchedAt atomic.Int64
-	dev       devState
-	tools     toolsState
+	// askedAt is when a tool last asked anything (looked).
+	askedAt atomic.Int64
+	dev     devState
+	tools   toolsState
 }
 
 type switchNote struct {
@@ -303,6 +318,8 @@ func newApp() (*App, error) {
 	}
 	ps.Vet = a.vetUpdate
 	platformSetup(a)
+	a.openShop()
+	a.startProcessing()
 	a.startSpeed()
 	a.loadDownloadPicks()
 	a.tunStale.Store(stale)
@@ -317,7 +334,10 @@ func newApp() (*App, error) {
 	a.mon.Every = a.pollEvery
 	a.devs.path = filepath.Join(data, "gateway-devices.json")
 	nets := asn.New(filepath.Join(data, "ASN.mmdb"), a.http)
-	nets.OnLoad = a.emit
+	nets.OnLoad = func() {
+		a.loc.Learned()
+		a.emit()
+	}
 	a.loc.Network = func(ip string) (uint32, string, bool) {
 		n, ok := nets.Lookup(ip)
 		return n.Number, n.Org, ok
@@ -329,6 +349,7 @@ func newApp() (*App, error) {
 	cm.OnLoaded = func() { go a.coreLoaded() }
 	cm.OnLog = a.mon.Feed // the log of a core Spawn started: see onCoreStatus
 	a.mon.OnTick(a.onTick)
+	a.askShop()
 	return a, nil
 }
 
@@ -458,7 +479,8 @@ func (a *App) start() {
 	a.lookClashLinks()
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
-	a.startInterface(a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin())
+	hidden := a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin()
+	a.startInterface(hidden)
 	startSkinDev()
 	if desktopServices() { // a phone has no tray: mygo would only log that it can't
 		a.setupTray()
@@ -470,6 +492,9 @@ func (a *App) start() {
 	go func() {
 		tun.EndOldTasks(a.tunBin) // Windows: what an earlier version's task still runs
 		a.takeOverCore()          // the core the last version left, if it left one
+		if hidden {
+			a.holdTun(tun.AsksEachStart)
+		}
 		a.detectDev(2 * time.Second)
 		if err := a.applyConfig(); err != nil {
 			log.Println("core:", err)
@@ -550,7 +575,7 @@ func (a *App) openWindow(hidden bool) {
 	})
 	// The Dock icon is there while a window is: hidden, Moho lives in
 	// the menu bar alone.
-	win.OnShow(func() { a.winShown.Store(true); a.cancelTrayTrim(); a.mon.Wake(); a.syncDock() })
+	win.OnShow(func() { a.winShown.Store(true); a.cancelTrayTrim(); a.mon.Wake(); a.syncDock(); go a.catchUp() })
 	win.OnHide(func() { a.winShown.Store(false); a.armTrayTrim(); a.syncDock() })
 	a.winShown.Store(!hidden)
 	a.mu.Lock()
@@ -730,10 +755,7 @@ func (a *App) uiRef() *UI {
 // counters; what goes is the rates' detail and connections too short to
 // be seen.
 func (a *App) pollEvery() time.Duration {
-	if a.winShown.Load() {
-		return time.Second
-	}
-	if u := a.uiRef(); u != nil && u.panel.win.Load() != nil {
+	if a.shown() {
 		return time.Second
 	}
 	if time.Now().Unix()-a.watchedAt.Load() < 5 {
@@ -760,6 +782,20 @@ func nodeSig(px map[string]mihomo.Proxy) uint64 {
 		}
 	}
 	return h.Sum64()
+}
+
+// nodeLists says what the nodes' lists (App.provNodes, nodeProxies and
+// nodeHome) were made of: the core's providers, and how the routing in use
+// counts them. While that is the same, so are they.
+type nodeLists struct {
+	of     map[string]mihomo.ProxyProvider // nil before the first, and when they are to be made again
+	im     *core.Imported
+	source string
+	alone  bool // the source's routing, not under bowel's
+}
+
+func (l nodeLists) same(w nodeLists) bool {
+	return l.of != nil && sameMap(l.of, w.of) && l.im == w.im && l.source == w.source && l.alone == w.alone
 }
 
 // addNodes puts the providers' nodes into px beside the groups.
@@ -794,7 +830,7 @@ func (a *App) loop() {
 				continue
 			}
 			last = time.Now()
-			a.refresh()
+			a.look(a.coreDue(last))
 		case <-due.C:
 			a.autoUpdateProviders(time.Now())
 		case <-slow.C:
@@ -819,16 +855,30 @@ func (a *App) setAway(away bool) {
 	}
 	a.winShown.Store(!away)
 	if !away {
+		a.trustMayHaveChanged() // back from the system's settings, perhaps
 		a.mon.Wake()
 		go a.refresh()
 	}
 }
 
-// nodesEvery is how often the providers' lists are read when nothing asks.
+// nodesEvery is how often the providers' lists are read when nothing asks,
+// and half as often when nobody looks.
 const nodesEvery = 15 * time.Second
 
+// refresh reads what the core and the OS say now, after a change or for one
+// who looks.
 func (a *App) refresh() {
+	a.mu.Lock()
+	a.reads.moved = time.Now()
+	a.mu.Unlock()
+	a.look(true)
+}
+
+// look is refresh for the loop's turns: readCore says whether the core is
+// read as well, or only the OS (coreDue).
+func (a *App) look(readCore bool) {
 	a.probeSoon()
+	a.probeTrust()
 	a.probeTunUp()
 	a.probeTunDNS()
 	// The system proxy is judged only while it is wanted: otherwise no
@@ -853,7 +903,8 @@ func (a *App) refresh() {
 			a.mu.Unlock()
 		}
 	}
-	if c, err := a.core.Client(); err == nil {
+	if c, err := a.core.Client(); err == nil && readCore {
+		a.reading.Lock()
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		px, err := a.core.Groups(ctx)
 		// While the core loads a config its groups wait (Groups), and its
@@ -865,12 +916,25 @@ func (a *App) refresh() {
 		// /proxies has the groups only. The nodes, and so their tests, are
 		// in the providers' lists: read them when the names change or some
 		// seconds on, since a big subscription makes a long answer.
-		sig := nodeSig(px)
 		a.mu.Lock()
-		nodes, known, stale := a.provNodes, a.nodeProxies, loading || sig != a.nodesSig || time.Since(a.nodesAt) > nodesEvery
-		homes := a.nodeHome
-		waiting := a.impWaiting
+		nodes, known, homes, listed := a.provNodes, a.nodeProxies, a.nodeHome, a.listed
+		all, waiting := a.proxies, a.impWaiting
+		sig, listSig, listAt := a.groupsSig, a.nodesSig, a.nodesAt
+		same := all != nil && sameMap(px, a.groups) // the core says what it did the last time, and all is made of it
 		a.mu.Unlock()
+		if !same {
+			sig = nodeSig(px)
+		}
+		every := nodesEvery
+		if !a.looked() {
+			every *= 2
+		}
+		stale := loading || sig != listSig || time.Since(listAt) > every
+		if stale {
+			a.mu.Lock()
+			a.nodesAt = time.Now() // before it reads: a result that comes meanwhile asks for another
+			a.mu.Unlock()
+		}
 		if err == nil && stale {
 			var pp map[string]mihomo.ProxyProvider
 			if loading {
@@ -879,9 +943,10 @@ func (a *App) refresh() {
 				pp, err = a.core.Providers(ctx)
 			}
 			if err == nil {
-				nodes, known, homes = map[string][]string{}, map[string]mihomo.Proxy{}, map[string]string{}
 				st := a.settings.Get()
 				im, source := a.sourceRouting(st), routingSource(st)
+				now := nodeLists{of: pp, im: im, source: source, alone: st.ImportedRouting != ""}
+				subs := waiting.subs
 				waiting = importedWaiting{}
 				if im != nil && len(im.RuleProviders) > 0 {
 					if rp, err := c.RuleProviders(ctx); err == nil {
@@ -893,11 +958,17 @@ func (a *App) refresh() {
 						slices.Sort(waiting.sets)
 					}
 				}
+				if now.same(listed) {
+					waiting.subs, pp = subs, nil // the lists made of it stand
+				} else {
+					nodes, known, homes = map[string][]string{}, map[string]mihomo.Proxy{}, map[string]string{}
+					listed, same = now, false
+				}
 				for name, p := range pp {
 					id, ok := strings.CutPrefix(name, "p-")
 					if im != nil && slices.Contains(im.ProviderNames(), name) { // the nodes of a source's own provider count as its
 						id, ok = source, true
-						if st.ImportedRouting == "" && core.Inline(im.ProxyProviders[name]) {
+						if !now.alone && core.Inline(im.ProxyProviders[name]) {
 							// Listed already, as bowel's provider has them: only
 							// their tests are for the config's groups.
 							for _, n := range p.Proxies {
@@ -918,34 +989,53 @@ func (a *App) refresh() {
 						homes[n.Name] = name
 					}
 				}
-				if !loading {
+				if !loading && pp != nil {
 					a.carry.Fill(known)
 				}
 			}
 		}
 		cancel()
+		a.mu.Lock()
+		a.reads.at, a.reads.skipped = time.Now(), false
+		if err != nil || loading || !same {
+			a.reads.moved = a.reads.at
+		}
+		a.mu.Unlock()
 		if err == nil && loading {
 			a.mu.Lock()
 			slices.Sort(waiting.subs)
 			a.impWaiting = waiting
+			a.nodesAt = time.Time{}
 			a.mu.Unlock()
+			a.reading.Unlock()
 		} else if err == nil {
-			addNodes(px, known)
-			a.refused.Note(px)
+			if !same {
+				all = make(map[string]mihomo.Proxy, len(px)+len(known))
+				maps.Copy(all, px)
+				addNodes(all, known)
+				a.refused.Note(all)
+			}
 			a.mu.Lock()
-			a.proxies, a.provNodes, a.nodeProxies, a.nodeHome = px, nodes, known, homes
+			a.proxies, a.provNodes, a.nodeProxies, a.nodeHome = all, nodes, known, homes
+			a.groups, a.groupsSig, a.listed = px, sig, listed
 			slices.Sort(waiting.subs)
 			a.impWaiting = waiting
 			if stale {
-				a.nodesSig, a.nodesAt = sig, time.Now()
+				a.nodesSig = sig
 			}
 			a.mu.Unlock()
-			a.followDownloads(px)
+			a.reading.Unlock()
+			a.followDownloads(all)
 			a.noticeSwitches()
 			a.runDueDownloads()
 			if stale {
 				a.keepMeasured()
 			}
+		} else {
+			a.mu.Lock()
+			a.nodesAt = time.Time{}
+			a.mu.Unlock()
+			a.reading.Unlock()
 		}
 	} else if onIOS && a.core.Status().State == core.Stopped {
 		a.listFileNodes()
@@ -983,7 +1073,7 @@ func (a *App) listFileNodes() {
 	list := a.providers.List()
 	h := fnv.New64a()
 	for _, p := range list {
-		fmt.Fprintf(h, "%s\x00%v\x00%d\x00%d\x00", p.ID, p.Enabled, p.UpdatedAt.UnixNano(), len(p.Hidden))
+		fmt.Fprintf(h, "%s\x00%v\x00%d\x00%d\x00%q\x00", p.ID, p.Enabled, p.UpdatedAt.UnixNano(), len(p.Hidden), p.HiddenTypes)
 	}
 	sig := h.Sum64()
 	a.mu.Lock()
@@ -1006,6 +1096,7 @@ func (a *App) listFileNodes() {
 	a.mu.Lock()
 	// The zero time: a core that comes up lists its own at once.
 	a.proxies, a.provNodes, a.nodeProxies, a.nodeHome = maps.Clone(known), nodes, known, map[string]string{}
+	a.groups, a.listed = nil, nodeLists{}
 	a.nodesSig, a.nodesAt = sig, time.Time{}
 	a.mu.Unlock()
 }
@@ -1180,7 +1271,7 @@ func (a *App) applyConfigKeep(keep, sameNodes bool) error {
 	a.adoptSelections()
 	logPolicyErr(a.followPolicies())
 	a.mu.Lock()
-	a.nodesAt = time.Time{} // providers may hold other nodes now
+	a.nodesAt, a.listed = time.Time{}, nodeLists{} // providers may hold other nodes now
 	a.mu.Unlock()
 	a.tests.Forget() // and the core has none of its results any more, but what carry holds
 	a.names.forget()
@@ -1245,9 +1336,12 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		// in use; otherwise its inline ones are its nodes. One whose nodes
 		// are all downloaded ones is no node file: the core refuses a file
 		// without `proxies`.
-		ref := core.ProviderRef{ID: p.ID, Path: a.providers.Path(p.ID), Hidden: p.Hidden}
+		ref := core.ProviderRef{ID: p.ID, Path: a.providers.Path(p.ID), Hidden: p.Hidden, HiddenTypes: p.HiddenTypes}
 		if im == nil || s.ImportedRouting != p.ID {
 			ref.Payload = a.providers.Payload(p.ID)
+		}
+		if ref.Payload != nil && len(a.providers.Names(p.ID)) == 0 {
+			continue // all out of use: the core refuses a config with an inline provider that comes out empty
 		}
 		if ref.Payload != nil || a.providers.OwnNodes(p.ID) {
 			refs = append(refs, ref)
@@ -1271,6 +1365,7 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		Gateway: a.gatewayOn(s), GatewayLAN: a.stunLAN(s), GatewayAddr: a.gatewayAddr(s),
 		LogLevel: s.LogLevel, TestURL: s.TestURL, MainURLs: mainURLs(s), GroupURLs: s.ImportedTestURLs[routingSource(s)], ProbePort: a.probePort, Controller: a.core.ControllerFields(), Finish: coreFinish,
 		Options: tunOptions(s, tun), Dev: dev, IPv6Usable: a.devEnv().IPv6.Usable, Imported: im, Below: below, Devices: a.deviceRoutes(s),
+		Process: a.coreProcessing(s),
 	})
 	switch {
 	case err != nil: // the core keeps the one it has
@@ -1577,6 +1672,11 @@ func (a *App) busy(key string) bool {
 func (a *App) setTakeover(on bool) error {
 	done := a.begin("takeover")
 	defer done()
+	if on {
+		if err := a.vpnAllowed(); err != nil {
+			return err
+		}
+	}
 	_, err := a.settings.Update(func(s *settings.Settings) {
 		s.Paused = !on
 		if on {
@@ -1585,6 +1685,9 @@ func (a *App) setTakeover(on bool) error {
 	})
 	if err != nil {
 		return err
+	}
+	if on && a.tunFault.Load() == tunHeld {
+		a.retryTunCore() // the user is here to authorize it
 	}
 	return a.afterTakeover()
 }
@@ -1622,6 +1725,9 @@ func (a *App) setTun(on bool) error {
 	done := a.begin("entry:tun")
 	defer done()
 	if on {
+		if err := a.vpnAllowed(); err != nil {
+			return err
+		}
 		if err := tun.DeviceReady(); err != nil {
 			return err
 		}
@@ -1936,6 +2042,10 @@ func appOnly(old, next settings.Settings) bool {
 	if routingCoreSame(old.Routing, next.Routing) { // a strategy is a selector's position
 		next.Routing = old.Routing
 	}
+	if off := func(s settings.Settings) bool { return !s.ProcessingOn || len(s.Processing.Sites) == 0 }; off(old) && off(next) {
+		next.ProcessingOn, next.Processing = old.ProcessingOn, old.Processing
+	}
+	next.Processing.Rules = old.Processing.Rules   // the engine's (settleProcessing)
 	if maps.Equal(mainURLs(old), mainURLs(next)) { // only the main targets are in the config
 		next.RouteTargets = old.RouteTargets
 	}
@@ -1973,6 +2083,9 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 	next := old.Clone()
 	fn(&next)
 	next.Tidy()
+	if next.Skin != old.Skin {
+		a.haveSkin(next.Skin) // one that was built in once
+	}
 	if err := next.Validate(); err != nil {
 		return err
 	}
@@ -2023,6 +2136,9 @@ func (a *App) updateSettingsAnd(fn func(*settings.Settings), reapply bool) error
 			_ = a.setHotkey(old.ToggleShortcut)
 		}
 		return err
+	}
+	if next.ProcessingOn != old.ProcessingOn || !reflect.DeepEqual(next.Processing, old.Processing) {
+		defer a.settleProcessing() // with what the settings are by then
 	}
 	if next.SubscriptionUserAgent != old.SubscriptionUserAgent {
 		a.providers.SetUserAgent(next.SubscriptionUserAgent)
@@ -2164,7 +2280,10 @@ func (a *App) selectNode(routeID, node string) error {
 	if a.importedNow() != nil {
 		return a.selectMember(routes.Group(r), a.sourceName(node))
 	}
-	if _, err := a.core.Client(); err != nil {
+	// On iOS no core runs with the VPN off, and the node picked then is the
+	// one the VPN starts with.
+	idle := onIOS && a.core.Status().State == core.Stopped
+	if _, err := a.core.Client(); err != nil && !idle {
 		return err
 	}
 	done := a.begin("node:" + routeID)
@@ -2174,7 +2293,7 @@ func (a *App) selectNode(routeID, node string) error {
 		return err
 	}
 	a.keepMeasured()
-	if node != "" {
+	if node != "" && !idle {
 		go a.probe(node)
 	}
 	return nil
@@ -2319,6 +2438,9 @@ func (a *App) probe(node string) {
 }
 
 func (a *App) probeErr(ctx context.Context, node string) (locate.Result, error) {
+	if a.staysPrivate(node) {
+		return locate.Result{Source: locate.SourceUnknown}, nil
+	}
 	c, err := a.core.Client()
 	if err != nil {
 		return locate.Result{}, err
@@ -2362,9 +2484,42 @@ func (a *App) locateExits(force bool) {
 	}
 }
 
+// staysPrivate says that node has no exit to find: its config lets it reach
+// a private network only, and a request for its exit IP would only fail,
+// again every 10 minutes (#730).
+func (a *App) staysPrivate(node string) bool {
+	id := providerOf(node)
+	var paths []string
+	if id == "" { // a config's own groups name its nodes as it does
+		s := a.settings.Get()
+		im := a.sourceRouting(s)
+		if im == nil {
+			return false
+		}
+		id, paths = routingSource(s), im.NodeFiles(a.core.Dir)
+	}
+	var files [][]byte
+	for _, path := range append(paths, a.providers.Path(id)) {
+		if b, err := os.ReadFile(path); err == nil {
+			files = append(files, b)
+		}
+	}
+	return provider.PrivateNode(display(node), files...)
+}
+
+// noNode says whether name is a word of the core's own that stands where a
+// group has no node: REJECT, in a range or list with nothing in it, and
+// what an imported group may list or be left with.
+func noNode(name string) bool {
+	switch name {
+	case "REJECT", "REJECT-DROP", "PASS", "PASS-RULE", "COMPATIBLE":
+		return true
+	}
+	return false
+}
+
 // currentNode is the node a route uses now, following the groups its
-// selector points through. "" if it has none: REJECT, in a range or list
-// with nothing in it.
+// selector points through. "" if it has none (noNode).
 func currentNode(px map[string]mihomo.Proxy, r routes.Route) string {
 	g, ok := px[routes.Group(r)]
 	if !ok {
@@ -2380,7 +2535,7 @@ func currentNode(px map[string]mihomo.Proxy, r routes.Route) string {
 	for i := 0; i < 16 && px[n].Now != ""; i++ { // an imported group's members may be groups
 		n = px[n].Now
 	}
-	if routes.Internal(r, n) || n == "REJECT" {
+	if routes.Internal(r, n) || noNode(n) {
 		return ""
 	}
 	return n
@@ -2561,15 +2716,35 @@ func (a *App) afterProviderAdded(p provider.Provider) (ProviderView, error) {
 		_ = a.applyConfig()
 		return ProviderView{}, fmt.Errorf(i18n.T("没有添加：加上这个 Provider 后，内核不接受新的配置。%w", "Not added: with this Provider, the core refuses the new config. %w"), err)
 	}
+	if p.Kind == provider.Link && a.readsNoNodes(p.ID) {
+		_ = a.providers.Delete(p.ID)
+		_ = a.applyConfig()
+		return ProviderView{}, errors.New(i18n.T("没有添加：这个链接里读不出节点，可能没有复制完整", "Not added: no node can be read from this link; it may not have been copied whole"))
+	}
 	go a.healthCheck(p.ID)
 	return a.providerView(p), nil
+}
+
+// readsNoNodes says whether the running core found no node in provider id.
+// The core is asked, not a reading of our own, since it takes kinds of links
+// that nothing here parses. False when it can't be asked: iOS with the VPN
+// off has none running.
+func (a *App) readsNoNodes(id string) bool {
+	c, err := a.core.Client()
+	if err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	p, err := c.ProxyProvider(ctx, "p-"+id)
+	return err == nil && len(p.Proxies) == 0
 }
 
 // healthCheck tests a provider's nodes and locates the ones in use. A
 // provider being tested already is waited for, not tested again.
 func (a *App) healthCheck(id string) {
 	a.sweeps.Now(context.Background(), []string{id})
-	a.refresh()
+	a.readTests()
 	a.locateExits(false)
 }
 
@@ -2770,6 +2945,33 @@ func (a *App) hideNodes(nodes []string, hide bool) (pickedBy []string, err error
 		}
 	}
 	return pickedBy, a.applyConfig()
+}
+
+// hideKind takes every node of a protocol (kind, as provider.KindOf has it)
+// from provider id out of use, those a later update brings too, or with hide
+// false brings them back. pickedBy is as hideNode's; n is how many nodes it
+// is about now.
+func (a *App) hideKind(id, kind string, hide bool) (n int, pickedBy []string, err error) {
+	done := a.begin("provider:" + id)
+	defer done()
+	if _, err := a.providers.HideKind(id, kind, hide); err != nil {
+		return 0, nil, err
+	}
+	a.dropImported()
+	if hide {
+		for _, node := range a.providers.HiddenByKind(id) {
+			if node.Kind != kind {
+				continue
+			}
+			n++
+			for _, t := range a.pickedBy(node.Name + core.NodeSep + id) {
+				if !slices.Contains(pickedBy, t) {
+					pickedBy = append(pickedBy, t)
+				}
+			}
+		}
+	}
+	return n, pickedBy, a.applyConfig()
 }
 
 // pickedBy are the titles of the route groups that name node in their
@@ -3103,6 +3305,9 @@ func (a *App) convConn(c monitor.Conn) Conn {
 		Down: c.Down, Up: c.Up, DownRate: c.DownRate, UpRate: c.UpRate, Start: c.Start, End: c.End,
 		Status: c.Status, Error: c.Error, Source: c.Source,
 	}
+	if !namesApps() {
+		v.App, v.Process = "", ""
+	}
 	for i := len(c.Chains) - 1; i >= 0; i-- {
 		if a.isBackupStep(c.Chains[i]) {
 			continue // one node's own group: says nothing the node doesn't
@@ -3119,10 +3324,28 @@ func (a *App) convConn(c monitor.Conn) Conn {
 		v.Chain = []string{routes.Title(a.route(v.Route))}
 		return v
 	}
-	if len(c.Chains) > 1 || (len(c.Chains) == 1 && c.Chains[0] != "DIRECT" && group != c.Chains[0]) {
-		v.Node = a.display(c.Chains[0])
-	}
+	v.Node, v.ExitUnknown = a.exitOf(c.Chains, v.Route, c.Status == "failed")
 	return v
+}
+
+// exitOf is where a connection of route left, by the core's chain of it,
+// the exit first: the node as shown, "" for direct. All the core says of a
+// failed dial is what the rule pointed at. Where that is a group, the node
+// it tried isn't told, nor whether there was one: unknown, unless the route
+// goes direct.
+func (a *App) exitOf(chains []string, route string, failed bool) (node string, unknown bool) {
+	if len(chains) == 0 || len(chains) == 1 && chains[0] == "DIRECT" {
+		return "", false
+	}
+	if failed && len(chains) == 1 {
+		a.mu.Lock()
+		p, ok := a.proxies[chains[0]]
+		a.mu.Unlock()
+		if !ok || len(p.All) > 0 {
+			return "", !a.route(route).Direct
+		}
+	}
+	return a.display(chains[0]), false
 }
 
 func (a *App) connections() []Conn {
@@ -3180,11 +3403,12 @@ func (a *App) tick() Tick {
 
 func (a *App) buildTick() Tick {
 	n := a.mon.Now()
+	_, failed := a.mon.Dials(10 * time.Minute)
 	t := Tick{Down: n.Down, Up: n.Up, Memory: n.Memory, ByRoute: map[string]int64{}, Active: n.Active,
 		TodayDown: n.TodayDown, TodayUp: n.TodayUp, MonthDown: n.MonthDown, Apps: []AppRate{}, Events: []Event{},
 		// Only "always" asks the core to look every connection up.
-		AppsUnknown: n.Unnamed && a.settings.Get().FindProcess == "always",
-		Failed:      a.mon.Usage(10*time.Minute, 0).Failed}
+		AppsUnknown: namesApps() && n.Unnamed && a.settings.Get().FindProcess == "always",
+		Failed:      failed}
 	for g, v := range n.ByGroup {
 		// A DIRECT group can be the direct route or the default's DIRECT; count it as direct.
 		id := a.routeOfGroup(g, "x")
@@ -3196,7 +3420,7 @@ func (a *App) buildTick() Tick {
 	// monitor counted them, however long ago that was.
 	today := time.Now()
 	day := today.Format("2006-01-02")
-	t.Blocked = a.mon.Usage(today.Sub(time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())), 0).Blocked
+	t.Blocked, _ = a.mon.Dials(today.Sub(time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, today.Location())))
 	a.mu.Lock()
 	if a.shareDay != day {
 		a.shareDay, a.routeBytes = day, map[string]int64{}
@@ -3235,7 +3459,9 @@ func (a *App) buildTick() Tick {
 		if !seen || c.DownRate > b.rate || c.DownRate == b.rate &&
 			(c.Start.Before(b.start) || c.Start.Equal(b.start) && c.ID > b.id) {
 			best[k] = top{c.DownRate, c.Start, c.ID}
-			r.Host, r.Route = c.Host, route
+			if r.Host, r.Route = c.Host, route; r.Host == r.App {
+				r.Host = "" // a site's own name, said already
+			}
 		}
 	}
 	// A group's route is the same for each of its connections: worked out
@@ -3252,6 +3478,7 @@ func (a *App) buildTick() Tick {
 		return id
 	}
 	for _, c := range a.mon.Rates() {
+		c.App = tickApp(c.App, c.Host)
 		route := routeOf(c.Group, c.Rule)
 		count(appIn{app: c.App}, c, route)
 		if route != "" {
@@ -3289,13 +3516,28 @@ func (a *App) buildTick() Tick {
 		}
 	}
 	for _, e := range all[:min(len(all), 30)] {
-		ev := Event{Time: e.Time, Text: e.App + " → " + e.Host, Route: routeOf(lastOf(e.Chains), "x"), Failed: e.Failed}
-		if len(e.Chains) > 1 {
-			ev.Node = a.display(e.Chains[0])
-		}
+		ev := Event{Time: e.Time, Text: eventWords(e.App, e.Host), Route: routeOf(lastOf(e.Chains), "x"), Failed: e.Failed}
+		ev.Node, ev.ExitUnknown = a.exitOf(e.Chains, ev.Route, e.Failed)
 		t.Events = append(t.Events, ev)
 	}
 	return t
+}
+
+// tickApp is what a tick counts app's connection to host under: the app,
+// or the site where no app is known.
+func tickApp(app, host string) string {
+	if namesApps() {
+		return app
+	}
+	return routes.Site(host)
+}
+
+// eventWords says that app connected to host.
+func eventWords(app, host string) string {
+	if namesApps() {
+		return app + " → " + host
+	}
+	return host
 }
 
 // topApps are the busiest of apps, in order, the same ones each time for
@@ -3328,25 +3570,45 @@ func (a *App) emit() {
 	time.AfterFunc(100*time.Millisecond, func() {
 		a.mu.Lock()
 		a.emitQueued = false
+		shown := a.ui != nil || a.tray != nil
 		a.mu.Unlock()
+		if !shown {
+			// `bowel daemon`: what asks for a snapshot there makes its own.
+			a.views.rest()
+			return
+		}
 		s := a.snapshot()
-		// Encoded straight into the hash: json.Marshal would copy the
-		// whole snapshot into a new slice each time, every 2 s (#407).
+		// The nodes are the same list while they are the same. The rest is
+		// encoded straight into the hash: json.Marshal would copy it into a
+		// new slice each time, every 2 s (#407).
+		rest := s
+		rest.Nodes = nil
 		hw := sha256.New()
-		_ = json.NewEncoder(hw).Encode(s)
+		_ = json.NewEncoder(hw).Encode(rest)
 		var h [sha256.Size]byte
 		hw.Sum(h[:0])
 		a.mu.Lock()
-		same := h == a.lastHash
-		a.lastHash = h
+		same := h == a.lastHash && sameSlice(s.Nodes, a.lastNodes)
+		a.lastHash, a.lastNodes = h, s.Nodes
 		a.mu.Unlock()
 		if !same {
 			if u := a.uiRef(); u != nil {
 				u.setSnapshot(s)
 			}
 			a.refreshTray(s)
+			platformShown(a, s)
 		}
 	})
+}
+
+// emitAgain sends the snapshot though it is the same: the skin it names is
+// drawn anew, as when its pack is updated, and what is drawn outside the
+// windows, iOS's widgets, follows the snapshot (platformShown).
+func (a *App) emitAgain() {
+	a.mu.Lock()
+	a.lastHash = [sha256.Size]byte{}
+	a.mu.Unlock()
+	a.emit()
 }
 
 func (a *App) snapshot() Snapshot {
@@ -3379,8 +3641,8 @@ func (a *App) snapshot() Snapshot {
 		CanUndoImport: a.canUndoImport(),
 		Core:          Core{State: string(cs.State), Version: cs.Version, Memory: a.mon.Now().Memory, Error: cs.Error},
 		Routes:        []RouteView{},
-		Nodes:         []NodeView{},
 		Providers:     []ProviderView{},
+		Processing:    a.processingView(s, on), Manager: a.wareView(managerProduct), AppleTV: a.wareView(tvProduct),
 	}
 
 	// Takeover, as it really is.
@@ -3410,6 +3672,9 @@ func (a *App) snapshot() Snapshot {
 	}
 	tk.Tun = tunEntry(s.Tun, on, osTun.installed(a.tunBin), fault, cs.State)
 	tk.Tun.Asking = a.tunAsking.Load()
+	if tk.Tun.Status == "error" && a.tunFault.Load() == tunHeld {
+		tk.Tun.Held, tk.Tun.Detail = true, tunHeldSay()
+	}
 	if tk.Tun.Status == "on" {
 		// The setting is not the device: a core that could not bring it up
 		// goes on without it.
@@ -3443,73 +3708,9 @@ func (a *App) snapshot() Snapshot {
 	snap.Sources = a.sourcesView()
 
 	// Nodes, in their providers' order.
-	mains, own := mainURLs(s), a.routeURLs(s) // own: of imported groups the user gave one
-	maps.Copy(mains, own)
-	stale, now := speed.StaleAfter(s.HealthInterval, s.URLTestInterval), time.Now()
-	composite := map[string]bool{}
-	for _, p := range a.providers.List() {
-		composite[p.ID] = p.Chain != nil
-	}
-	// provider is told, not read from the name: the nodes of a config's own
-	// proxy-providers are its source's, and carry no marker that says so.
-	view := func(name, provider string) NodeView {
-		p := px[name]
-		v := NodeView{Name: name, Display: a.label(provNodes, name), Provider: provider, FromConfig: providerOf(name) == "", Type: p.Type, UDP: p.UDP, History: []int{}}
-		v.Routes = make(map[string]NodeTest, len(mains))
-		var check nameCheck
-		checked, known := false, false
-		for id, u := range mains {
-			tested, tp := name, p
-			if own[id] != "" {
-				tested = memberName(px, routingSource(s), name)
-				tp = px[tested]
-			}
-			t := nodeTest(&a.refused, tested, u, tp, stale, now)
-			if failureKind(t, nameCheck{}, true) != "" {
-				if !checked {
-					check, known = a.nameCheckOf(name, true)
-					checked = true
-				}
-				t.Error = failureKind(t, check, known)
-			}
-			v.Routes[id] = t
-		}
-		t := v.Routes[routes.Default]
-		v.Delay, v.Tested, v.Refused, v.Error = t.Delay, t.Tested, t.Refused, t.Error
-		if t.History != nil {
-			v.History = t.History
-		}
-		v.Ping = pings[name].ms
-		bw, tested := bandwidth[name]
-		v.Download = downloadView(bw, tested)
-		// A `dialer-proxy` names a proxy or group at the top level of the
-		// running config. A config's own nodes and groups are there only
-		// while its routing is in use; its nodes are listed either way.
-		if via := p.DialerProxy; via != "" {
-			if _, there := px[via]; !there {
-				v.MissingDialer = via
-			}
-		}
-		if composite[v.Provider] {
-			v.Composite, v.MissingDialer = true, "" // its entry is bowel's own, and there whenever the node is
-			if now := px[core.EntryGroup(v.Provider)].Now; now != "" {
-				v.Entry = a.label(provNodes, now)
-			}
-		}
-		v.Where = located(a.loc.Guess(name, display(name)))
-		if locating[name] {
-			v.Where.Source = "locating"
-		}
-		return v
-	}
-	for _, p := range a.providers.List() {
-		if !p.Enabled {
-			continue
-		}
-		for _, n := range provNodes[p.ID] {
-			snap.Nodes = append(snap.Nodes, view(n, p.ID))
-		}
-	}
+	in := a.nodeInputs(nodeInputs{px: px, provNodes: provNodes, pings: pings, bandwidth: bandwidth, locating: locating}, s)
+	stale, now := in.stale, in.at
+	snap.Nodes = a.nodesNow(in)
 
 	// Routes.
 	im := a.importedNow()
@@ -3549,6 +3750,9 @@ func (a *App) snapshot() Snapshot {
 			rv.Group = routes.Group(r)
 		} else if r.Locked {
 			rv.Locked, rv.Refused, rv.Unheld = true, guard && held, !held
+		}
+		if rv.Group != "" && !r.Direct {
+			rv.Ends = endsOf(cmp.Or(im, below), px, rv.Group, s.Mode)
 		}
 		if !r.Direct {
 			rv.Policy, rv.Auto = r.Policy, r.Policy.Mode == routes.ModeAuto && !r.Follows()
@@ -3597,7 +3801,7 @@ func (a *App) snapshot() Snapshot {
 	// Exit and the user's place.
 	if def := a.route(routes.Default); !def.Direct || def.Policy.Direct && s.Mode == "global" {
 		if n := a.listedNode(nodeNow(px, def, cs), provNodes); n != "" && n != "DIRECT" {
-			snap.Exit = &Exit{Node: n, Where: view(n, providerOf(n)).Where}
+			snap.Exit = &Exit{Node: n, Where: a.whereIs(&in, n)}
 		}
 	}
 	if you != nil {
@@ -3727,13 +3931,16 @@ func (a *App) judgeAll(on bool, s settings.Settings, cs core.Status, tk Takeover
 	if tk.System.Status == "hijacked" {
 		add(StateError, &Issue{Level: "error", Text: i18n.T("系统代理被其他程序改掉了", "Another program changed the system proxy"), Detail: i18n.T("网页流量现在没有经过 Bowel。", "Web traffic isn't going through Bowel now."), Action: "retake", Label: i18n.T("重新接管", "Take over again")})
 	}
-	if is := lockIssue(tk.Lock); is != nil {
-		if is.Level == "error" {
-			add(StateError, is)
-		} else {
-			is.Short = tunShort()
-			add(StateDegraded, is)
-		}
+	lock := lockIssue(tk.Lock)
+	if lock != nil && lock.Level == "error" {
+		add(StateError, lock)
+	}
+	if tk.Tun.Held { // before what the lock says of it: this one has the button
+		add(StateDegraded, tunHeldIssue())
+	}
+	if lock != nil && lock.Level != "error" {
+		lock.Short = tunShort()
+		add(StateDegraded, lock)
 	}
 	if tk.Tun.Wanted && tk.Tun.Status == "error" && a.tunDown(cs) != "" {
 		add(StateDegraded, &Issue{Level: "warn", Short: tunShort(), Text: i18n.T("TUN 没有生效", "TUN isn't working"), Detail: tk.Tun.Detail})
@@ -3848,7 +4055,7 @@ speed:
 
 func (a *App) providerView(p provider.Provider) ProviderView {
 	v := ProviderView{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Source: maskSource(p), Enabled: p.Enabled,
-		AutoUpdate: (p.IntervalMinutes() + 59) / 60, AutoUpdateMinutes: p.IntervalMinutes(), UpdatedAt: p.UpdatedAt, Error: p.Error, Hidden: p.Hidden}
+		AutoUpdate: (p.IntervalMinutes() + 59) / 60, AutoUpdateMinutes: p.IntervalMinutes(), UpdatedAt: p.UpdatedAt, Error: p.Error, Hidden: p.Hidden, HiddenTypes: p.HiddenTypes, HiddenByKind: a.providers.HiddenByKind(p.ID), HiddenByName: a.providers.HiddenByName(p.ID)}
 	v.Routing = a.providerRouting(p)
 	if ch := p.Chain; ch != nil {
 		_, kind := a.providers.Landing(p.ID)
@@ -3935,6 +4142,9 @@ func lanAddr(port int) string {
 
 // lanHost is this computer's address on the LAN, "" when it has none.
 func lanHost() string {
+	if onAndroid {
+		return lanIPv4() // Go can't list the interfaces there
+	}
 	ifs, _ := net.Interfaces()
 	for _, ifc := range ifs {
 		addrs, _ := ifc.Addrs()

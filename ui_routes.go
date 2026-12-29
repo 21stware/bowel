@@ -678,7 +678,7 @@ func (u *UI) byMenu(p *pal, rid string, q routes.Policy) scopeField {
 // exitWord is where a group leaves now, in a few words. Read in a binding,
 // it follows the nodes.
 func (u *UI) exitWord(r RouteView) string {
-	if r.Direct {
+	if r.Direct || r.Ends != "" {
 		return noNodeWord(r)
 	}
 	switch r.Broken {
@@ -786,8 +786,8 @@ func (u *UI) groupGrip(p *pal, b ui.Element, id string, w float32) ui.Element {
 }
 
 // gripsNow is whether rows have handles: a remote drags nothing, it holds
-// OK on a row, or has ↑ and ↓ beside it.
-func gripsNow() bool { return !remoteUI() && !tvNative() }
+// OK on a row.
+func gripsNow() bool { return !remoteUI() }
 
 // dragGrip is the handle row b is dragged by, carrying v: its left edge,
 // w wide and as tall as the row, the grip in it in DIPs in. The grip is
@@ -909,27 +909,33 @@ func (u *UI) testerPath(p *pal) {
 			return
 		}
 		var sv routes.Service
-		found := false
+		found, excepted := false, false
 		if !seen {
 			if set != "" {
 				sv, found = routes.FindMatched(all, "RuleSet", routes.RuleSetProvider(set))
-			} else {
-				sv, found = routes.FindRule(all, rule)
+			} else if sv, found = routes.FindRule(all, rule); !found {
+				sv, excepted = routes.FindExcept(all, rule)
 			}
 		}
 		tip := v.Name
 		if found {
 			tip += " / " + routes.ServiceTitle(sv)
 		}
+		if excepted {
+			tip += " / " + fmt.Sprintf(i18n.T("「%s」的例外", "an exception of %s"), routes.ServiceTitle(sv))
+		}
 		tip += " / " + rule
-		svc := ""
-		if found {
+		home, svc := id, ""
+		switch {
+		case found:
 			svc = sv.ID
+		case excepted: // the exception is shown with its service, in the service's group
+			home, svc = sv.Group, sv.ID
 		}
 		node := u.exitWord(v)
 		ui.ButtonBase().Key("see").Style(style.Direction(style.Horizontal), style.Gap(6), style.Align(style.Center), style.Padding(3, 8), style.Radius(p.r(radiusInner)), style.Background(p.paper), style.Shrink(1), style.MinWidth(0)).
 			Label(fmt.Sprintf(i18n.T("查看 %s：%s", "View %s: %s"), v.Name, node)).Tooltip(tip).
-			OnClick(func() { u.openRoutes(id, svc) }).Children(func() {
+			OnClick(func() { u.openRoutes(home, svc) }).Children(func() {
 			swatch(p.routeColor(id), 8).Style(style.NoShrink(true))
 			ui.Text(node).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink), style.SingleLine(true), style.Shrink(1), style.MinWidth(0))
 			ui.Icon(nextIcon).Style(style.Width(11), style.Height(11), style.NoShrink(true), style.TextColor(p.faint))
@@ -1133,29 +1139,9 @@ func (u *UI) serviceRow(p *pal, rid string, s routes.Service) {
 	row := ui.Column().Key(s.ID).Style(style.Margin(0, -paneX), style.BorderColor(p.hair2), ruleB(p))
 	u.revealOn(row, s.ID)
 	row.Children(func() {
-		if !tvNative() || s.Source == "" {
-			b := u.serviceHead(p, s, sub)
-			if s.Source != "" {
-				u.remoteMoves(b, "sets:"+rid, s.ID, routes.ServiceTitle(s), func() []string {
-					g, _ := groupOf(u.built(), rid)
-					var sets []string
-					for _, o := range g.Services {
-						if o.Source != "" {
-							sets = append(sets, o.ID)
-						}
-					}
-					return sets
-				}, func(to string) {
-					u.changeRouting(func(st *settings.Settings) { st.Routing.MoveRuleSet(s.ID, to) }, nil)
-				})
-			}
-			return
-		}
-		// On a TV, whose remote cannot drag a rule set, ↑ and ↓ beside it
-		// (tvMoves), among the group's rule sets as dragging moves it.
-		ui.Row().Key("tv").Style(style.Gap(4), style.Padding(0, paneX, 0, 0), style.Align(style.Center)).Children(func() {
-			u.serviceHead(p, s, sub).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
-			sets := func() []string {
+		b := u.serviceHead(p, s, sub)
+		if s.Source != "" {
+			u.remoteMoves(b, "sets:"+rid, s.ID, routes.ServiceTitle(s), func() []string {
 				g, _ := groupOf(u.built(), rid)
 				var sets []string
 				for _, o := range g.Services {
@@ -1164,25 +1150,10 @@ func (u *UI) serviceRow(p *pal, rid string, s routes.Service) {
 					}
 				}
 				return sets
-			}
-			ui.DynamicOn(func() string { return strings.Join(sets(), "\x00") }, func(string) {
-				sets := ui.Untrack(sets)
-				at := slices.Index(sets, s.ID)
-				move := func(to string) func() {
-					return func() {
-						u.changeRouting(func(st *settings.Settings) { st.Routing.MoveRuleSet(s.ID, to) }, nil)
-					}
-				}
-				var up, down func()
-				if at > 0 {
-					up = move(sets[at-1])
-				}
-				if at >= 0 && at < len(sets)-1 {
-					down = move(sets[at+1])
-				}
-				u.tvMoves(p, "set:"+s.ID, routes.ServiceTitle(s), up, down)
+			}, func(to string) {
+				u.changeRouting(func(st *settings.Settings) { st.Routing.MoveRuleSet(s.ID, to) }, nil)
 			})
-		})
+		}
 	})
 	_ = st
 }
@@ -1284,7 +1255,7 @@ func (u *UI) serviceEditor(p *pal, s routes.Service) {
 				return out
 			}, func(it ruleItem) string { return it.l.Text }, func(it ruleItem) { u.ruleLine(p, it.s, it.l) })
 		})
-		exceptNote(p, s)
+		exceptNote(p, s, now)
 		// Moving it, its own group, 停用 and deleting it are in the group's
 		// title (serviceToggle, groupMore).
 	})
@@ -1489,32 +1460,36 @@ func (u *UI) ruleEdit(p *pal, s routes.Service, l routes.Rule) {
 	}
 	escAway(stop)
 	ui.Column().Key(l.Text).Style(style.Gap(4), style.Padding(6, 0), style.BorderColor(p.hair2), ruleB(p)).Children(func() {
-		ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+		// A phone has no room for all of it in one line: the field keeps
+		// enough for a domain and the rest goes under it.
+		ui.Row().Style(style.Wrap(true), style.Gap(8), style.Align(style.Center)).Children(func() {
 			bad := func() bool {
 				_, err := parsed()
 				return st.editErr.Get() != "" || typed() && err != nil
 			}
 			in := ui.TextInput(st.editVal).OnSubmit(save)
 			ctlField(in.Key("edit").Label(i18n.T("编辑规则", "Edit rule")).AutoFocus(), p, ctlM).
-				Style(style.Font(actMono), style.Grow(1), style.Basis(0), style.MinWidth(0), style.When(bad, style.BorderColor(p.signal))).
+				Style(style.Font(actMono), style.Grow(1), style.Basis(0), style.MinWidth(200), style.When(bad, style.BorderColor(p.signal))).
 				OnChange(func() { st.editErr.Set("") })
 			kindSelect(p, st.editKind, func() { st.editErr.Set("") })
-			ui.Text(i18n.T("走", "via")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
-			// In the sidebar's order; 其他流量 only for a rule already there.
-			chosen := func() string {
-				gl, gids := groupChoices(u.built(), old.Route)
-				return gl[max(0, slices.Index(gids, st.editRoute.Get()))]
-			}
-			sel := selectBtn(p, chosen, ctlM, false).Key("route")
-			sel.Label(i18n.T("路由组", "Route group")).Style(style.Width(130))
-			sel.Menu(func(m *ui.Menu) {
-				gl, gids := groupChoices(u.builtNow(), old.Route)
-				for i, id := range gids {
-					m.Item(gl[i]).Radio(id == st.editRoute.Peek()).OnClick(func() {
-						st.editRoute.Set(id)
-						st.editErr.Set("")
-					})
+			ui.Row().Style(style.Gap(8), style.Align(style.Center)).Children(func() {
+				ui.Text(i18n.T("走", "via")).Style(style.FontSize(textMeta), style.TextColor(p.mute), style.NoWrap(true), style.NoShrink(true))
+				// In the sidebar's order; 其他流量 only for a rule already there.
+				chosen := func() string {
+					gl, gids := groupChoices(u.built(), old.Route)
+					return gl[max(0, slices.Index(gids, st.editRoute.Get()))]
 				}
+				sel := selectBtn(p, chosen, ctlM, false).Key("route")
+				sel.Label(i18n.T("路由组", "Route group")).Style(style.Width(130))
+				sel.Menu(func(m *ui.Menu) {
+					gl, gids := groupChoices(u.builtNow(), old.Route)
+					for i, id := range gids {
+						m.Item(gl[i]).Radio(id == st.editRoute.Peek()).OnClick(func() {
+							st.editRoute.Set(id)
+							st.editErr.Set("")
+						})
+					}
+				})
 			})
 			b := btn(p, i18n.T("保存", "Save")).Key("save")
 			b.Style(ui.LiveOpacity(func() float32 {

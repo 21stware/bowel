@@ -323,7 +323,7 @@ func (u *UI) stateCalmOf(p *pal, off bool) {
 			title, line := i18n.T("一切正常", "All good"), u.calmLine
 			if off {
 				title, line = stateName(StateOff), func() string {
-					return i18n.T("所有应用直接上网。打开主区域的总开关开始接管。", "Every app goes online directly. Turn on the main switch to take over.")
+					return i18n.T("没设代理的应用直接上网。打开主区域的总开关开始接管。", "Apps without a proxy go online directly. Turn on the main switch to take over.")
 				}
 			}
 			ui.Text(title).Style(style.FontSize(textBody), style.FontWeight(600), style.TextColor(p.ink))
@@ -348,12 +348,12 @@ type issueWord struct {
 }
 
 func (u *UI) issueWord(is *Issue) issueWord {
-	busy := (is.Action == "retake" || is.Action == "tun-update" || is.Action == authorizeNet) && u.pending(is.Action)
+	busy := (is.Action == "retake" || is.Action == "tun-update" || is.Action == authorizeNet) && u.pending(is.Action) || is.Action == authorizeTun && u.pending("entry:tun")
 	snap := u.snap.Get()
 	label := is.Label
 	if busy && is.Action == "retake" {
 		label = i18n.T("正在重新接管…", "Retaking…")
-	} else if busy && is.Action == authorizeNet {
+	} else if busy && (is.Action == authorizeNet || is.Action == authorizeTun) {
 		label = i18n.T("正在授权…", "Authorizing…")
 	} else if busy && snap.Settings.Tun && snap.Takeover.Tun.Detail != "" { // the missing rule, not a stale core
 		label = i18n.T("正在授权…", "Authorizing…")

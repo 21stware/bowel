@@ -112,6 +112,9 @@ type activityUI struct {
 	shownConn Conn
 	shownLog  LogLine
 
+	// reqs is 请求's (ui_requests.go).
+	reqs requestsUI
+
 	// Data, written only on the main thread. lastSeq is the last line of
 	// the log taken.
 	conns   *ui.Signal[[]Conn]
@@ -149,11 +152,18 @@ func newActivityUI() activityUI {
 		conns: ui.NewSignalFunc([]Conn(nil), nil),
 		logs:  ui.NewSignalFunc([]LogLine(nil), nil),
 		hold:  ui.NewSignal(false),
+		reqs:  newRequestsUI(),
 	}
 }
 
 // filterApp opens the page on one app's connections.
-func (a *activityUI) filterApp(app string) { a.showConnsOf("app", app) }
+func (a *activityUI) filterApp(app string) {
+	if !namesApps() { // app is a site (App.buildTick)
+		a.showConnsOf("host", app)
+		return
+	}
+	a.showConnsOf("app", app)
+}
 
 // showLogs opens the page on its logs.
 func (a *activityUI) showLogs() { a.tab.Set(actTabLogs) }
@@ -287,11 +297,18 @@ func actNode(c Conn) string {
 	if c.Status == "blocked" {
 		return whyWord(c.Why) // it left by nothing
 	}
+	if c.ExitUnknown {
+		return exitUnknown()
+	}
 	if c.Node == "" {
 		return i18n.T("直连", "Direct")
 	}
 	return c.Node
 }
+
+// exitUnknown is what stands for an exit the core doesn't tell
+// (Conn.ExitUnknown).
+func exitUnknown() string { return i18n.T("未知出口", "Unknown exit") }
 
 // actMatch says whether a connection matches the query: words of the form
 // app:, route: (id or name), node:, host:, src: (a device's name or
@@ -569,6 +586,7 @@ func (u *UI) activityPage(p *pal) {
 			a.poll(u)
 		}
 	})
+	u.watchReqs(active.Get)
 	// The errors on the screen are seen.
 	ui.Watch(func() int64 {
 		if !u.onPage("activity") || !a.logTab() {
@@ -611,6 +629,13 @@ func (u *UI) actDeskPage(p *pal) {
 			escAway(func() { a.logOpen.Set(0) })
 		}
 	})
+	ui.DynamicOn(func() bool {
+		return u.onPage("activity") && a.reqTab() && a.reqs.open.Get() != 0 && !a.pop.Get() && !a.reqs.rule.open.Get()
+	}, func(on bool) {
+		if on {
+			escAway(func() { a.reqs.open.Set(0) })
+		}
+	})
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
 		u.actHead(p)
 		ui.Show(func() bool { return u.tick.Get().AppsUnknown }, func() {
@@ -621,6 +646,9 @@ func (u *UI) actDeskPage(p *pal) {
 			case actTabDevs:
 				u.actDevBar(p)
 				remoteBlock(nil, func() { u.actDevList(p) })
+			case actTabReqs:
+				u.actReqBar(p)
+				remoteBlock(nil, func() { u.actReqList(p) })
 			case actTabLogs:
 				u.actLogBar(p)
 				remoteBlock(nil, func() { u.actLogList(p) })
@@ -676,7 +704,7 @@ func (u *UI) actHead(p *pal) {
 		tab, key, label string
 		count           func() string
 	}
-	lenses := []lens{{actTabConns, "conns", i18n.T("连接", "Connections"), nil}, {actTabLogs, "corelog", i18n.T("日志", "Log"), nil}}
+	lenses := []lens{{actTabConns, "conns", i18n.T("连接", "Connections"), nil}, {actTabReqs, "requests", i18n.T("请求", "Requests"), nil}, {actTabLogs, "corelog", i18n.T("日志", "Log"), nil}}
 	// 设备 comes and goes with the gateway: last, so the others hold still.
 	if gatewaySupported() {
 		lenses = append(lenses, lens{actTabDevs, "devices", i18n.T("设备", "Devices"), func() string {
@@ -684,7 +712,7 @@ func (u *UI) actHead(p *pal) {
 		}})
 	}
 	remoteRegion(ui.Row(), ui.FocusRegion{}).Style(style.Gap(28), style.Padding(14, paneX, 0, paneX), style.Align(style.End), style.BorderColor(p.hair), ruleB(p)).Children(func() {
-		for _, l := range lenses {
+		one := func(l lens) {
 			sel := func() bool { return a.tab.Get() == l.tab }
 			b := ui.ButtonBase().Key(l.key).Group().Style(style.Direction(style.Horizontal), style.Gap(8), style.Align(style.Baseline), style.Padding(0, 0, 10, 0), style.Margin(0, 0, -1, 0),
 				style.BorderColor(style.Transparent), style.BorderWidth(0, 0, 2, 0), style.When(sel, style.BorderColor(p.ink))).
@@ -702,6 +730,13 @@ func (u *UI) actHead(p *pal) {
 					ui.Text(l.count).Style(style.FontSize(textBody), style.FontWeight(600), style.FontFeatures("tnum"), style.TextColor(p.mute), style.NoWrap(true))
 				}
 			})
+		}
+		for _, l := range lenses {
+			if l.tab == actTabReqs {
+				ui.Show(u.reqHere, func() { one(l) })
+				continue
+			}
+			one(l)
 		}
 		ui.Spacer()
 		ui.Row().Style(style.Gap(14), style.Padding(0, 0, 12, 0), style.Align(style.Center), style.Shrink(1), style.MinWidth(0)).Children(func() {
@@ -825,6 +860,9 @@ var actCols = []actCol{
 
 const actGap, actPadX = 10, 4
 
+// actAppCol is 应用 among actCols, left out where no app is known.
+const actAppCol = 1
+
 // actNarrow is whether the table is in a tablet's window too narrow for all
 // its columns (held upright): it then shows what tells a connection apart,
 // and its rate. The rest is in the row's detail, a press away.
@@ -840,7 +878,10 @@ func actWideOnly(i int) bool { return i == 3 || i == 4 || i >= 7 && i <= 9 }
 // actRowWidth is the least width of a row: narrower, the table scrolls sideways.
 func actRowWidth() float32 {
 	w := float32(2*actPadX + actGap*(len(actCols)-1))
-	for _, col := range actCols {
+	for i, col := range actCols {
+		if i == actAppCol && !namesApps() {
+			continue
+		}
 		w += col.w + col.min
 	}
 	return w
@@ -848,7 +889,7 @@ func actRowWidth() float32 {
 
 // actCell sizes an element as column i.
 func actCell(e ui.Element, i int) ui.Element {
-	if actWideOnly(i) && ui.Untrack(actNarrow) {
+	if actWideOnly(i) && ui.Untrack(actNarrow) || i == actAppCol && !namesApps() {
 		return e.Hidden(true)
 	}
 	col := actCols[i]
@@ -1032,6 +1073,7 @@ func (u *UI) actTable(p *pal) {
 // is made anew as the connection changes (List), so it shows cn as it is,
 // but for its traffic and rates, which are live's.
 func (u *UI) actRow(p *pal, list *ui.ListElement[Conn, string], cn Conn, live func() Conn, devs func() map[string]string) {
+	c := ui.Current()
 	a := &u.act
 	id := cn.ID
 	isOpen := func() bool { return a.open.Get() == id }
@@ -1058,9 +1100,22 @@ func (u *UI) actRow(p *pal, list *ui.ListElement[Conn, string], cn Conn, live fu
 				// Its detail opens under it: a row near the bottom brings
 				// the detail into view rather than open it off the edge.
 				a.open.Set(id)
-				if i := slices.IndexFunc(a.rows.Peek(), func(c Conn) bool { return c.ID == id }); i >= 0 && list != nil {
-					list.ScrollTo(i, style.Start, motion)
+				show := func(align style.Alignment) {
+					if i := slices.IndexFunc(a.rows.Peek(), func(c Conn) bool { return c.ID == id }); i >= 0 && list.Valid() {
+						list.ScrollTo(i, align, motion)
+					}
 				}
+				if list == nil {
+					return
+				}
+				show(style.Start)
+				// The last rows have nowhere to scroll to until the detail,
+				// opening, has made the list longer.
+				c.After(motion.Duration, func() {
+					if a.open.Peek() == id {
+						show(0)
+					}
+				})
 			})
 			row.Children(func() { u.actCells(p, cn, live, devs) })
 		})
@@ -1124,7 +1179,7 @@ func (u *UI) actCells(p *pal, cn Conn, live func() Conn, devs func() map[string]
 		actCell(ui.Row().Style(style.Gap(6), style.Align(style.Center)), 5).Children(func() {
 			swatch(p.routeColor(cn.Route), 8).Style(style.NoShrink(true))
 			spans := []ui.Span{{Text: ui.Untrack(func() string { return u.actRouteName(cn) }), Style: style.Of(style.FontSize(textMeta), style.TextColor(ink2))}}
-			if actNode(cn) != "" && (cn.Node != "" || cn.Status == "blocked" || !u.snap.Peek().route(cn.Route).Direct) {
+			if actNode(cn) != "" && !cn.ExitUnknown && (cn.Node != "" || cn.Status == "blocked" || !u.snap.Peek().route(cn.Route).Direct) {
 				spans = append(spans, ui.Span{Text: " · " + actNode(cn), Style: style.Of(style.FontSize(textMeta), style.TextColor(ink2))})
 			}
 			var whole string
@@ -1208,6 +1263,9 @@ func (u *UI) actCells(p *pal, cn Conn, live func() Conn, devs func() map[string]
 // connExit is where cn leaves, in words: its node's place and kind among
 // nodes, or the local network.
 func connExit(nodes []NodeView, cn Conn) string {
+	if cn.ExitUnknown {
+		return i18n.T("内核只记了路由组，没有记是哪个节点", "The core logs the group, not the node")
+	}
 	if cn.Node == "" {
 		return i18n.T("本机网络", "Local network")
 	}
@@ -1249,10 +1307,12 @@ func (u *UI) actDetail(p *pal, cn Conn, devs func() map[string]string) {
 			end()
 		}
 		ui.Show(func() bool { return u.snap.Get().Imported == nil }, func() { u.actRouteBtn(p, cn) })
-		btn(p, i18n.T("复制域名", "Copy domain")).Key("copy").OnClick(func() {
-			c.Clipboard().SetText(host)
-			u.toasts.Update(func(m []string) []string { return append(m, i18n.T("已复制 ", "Copied ")+host) })
-		})
+		if clipboard() {
+			btn(p, i18n.T("复制域名", "Copy domain")).Key("copy").OnClick(func() {
+				c.Clipboard().SetText(host)
+				u.toasts.Update(func(m []string) []string { return append(m, i18n.T("已复制 ", "Copied ")+host) })
+			})
+		}
 		if dev != "" {
 			btn(p, i18n.T("只看这台设备", "Only this device")).Key("only-dev").OnClick(func() { a.showConnsOf("src", cn.Source); leave() })
 		} else if cn.App != "" {
@@ -1370,6 +1430,12 @@ var actLogFields = []actField{
 	{"route", "路由组", "Route", []string{"route", "group", "路由", "路由组"}},
 }
 
+// actLogFieldsHere are the log's fields the filter offers: 应用 where the
+// system tells of apps.
+func actLogFieldsHere() []actField {
+	return slices.DeleteFunc(slices.Clone(actLogFields), func(f actField) bool { return f.id == "app" && !namesApps() })
+}
+
 // actLogOther is the kind of a line without a [TCP] or the like.
 const actLogOther = "other"
 
@@ -1425,11 +1491,11 @@ func (a *activityUI) logCount(field, v string) int {
 func (u *UI) actLogSrc() *actSrc {
 	a := &u.act
 	s := &actSrc{
-		key: "log-", q: a.logQ, conds: a.logConds, fields: actLogFields,
+		key: "log-", q: a.logQ, conds: a.logConds, fields: actLogFieldsHere(),
 		count:    a.logCount,
 		countFmt: func(n int) string { return fmt.Sprintf(i18n.T("%d 行", "%d lines"), n) },
 		label:    i18n.T("筛选日志", "Filter the log"),
-		example:  i18n.T("也可以直接在框里输入，比如 kind:dns 或 app:arc", "Or type in the bar, as kind:dns or app:arc"),
+		example:  actExample(i18n.T("也可以直接在框里输入，比如 kind:dns 或 app:arc", "Or type in the bar, as kind:dns or app:arc")),
 		note: func(f string) string {
 			if f == "app" || f == "route" {
 				return i18n.T("提到它的行", "The lines that name it")
@@ -1504,6 +1570,9 @@ func (u *UI) actLogBar(p *pal) {
 	lines := ui.NewMemoFunc(a.filteredLogs, nil)
 	u.actBar(p, s, nil, func() {
 		actResultLine(p, s, func() int { return len(lines.Get()) }, i18n.T("行日志", "log lines"), func() {
+			if !filesAndCamera() {
+				return
+			}
 			label := func() string {
 				return fmt.Sprintf(i18n.T("导出这 %d 行", "Export these %d lines"), len(lines.Get()))
 			}

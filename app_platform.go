@@ -28,6 +28,24 @@ func desktopServices() bool { return !onMobile }
 // offers one.
 func corePorts() bool { return !onIOS }
 
-// onIOS is whether the app runs on an iPhone or an iPad, where the core
-// is the VPN's tunnel's (app_ios.go). A var, for the tests.
+// namesApps is whether the system tells which app a connection is of. iOS
+// tells a VPN of none, so there the traffic goes by its sites, and nothing
+// offers to look for an app.
+func namesApps() bool { return !onIOS }
+
+// onIOS is whether the app runs on an iPhone, an iPad or an Apple TV, where
+// the core is the VPN's tunnel's (app_ios.go). A var, for the tests.
 var onIOS = runtime.GOOS == "ios"
+
+// appleTV is whether it is an Apple TV: iOS's app, driven by a remote, with
+// the pages other TVs show, a tablet's. What an iPhone has and it doesn't:
+// a camera, files to pick, a clipboard, a browser to open a page in, and a
+// folder the system leaves alone (app_tvkeep.go). A var, for the tests.
+var appleTV = tvosBuild
+
+// filesAndCamera is whether the user can give the app a file or a code to
+// scan. An Apple TV has neither: a link comes from a phone (ui_tv.go).
+func filesAndCamera() bool { return !appleTV }
+
+// clipboard is whether there is one to copy to and paste from.
+func clipboard() bool { return !appleTV }

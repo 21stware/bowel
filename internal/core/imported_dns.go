@@ -117,7 +117,7 @@ func importedDNS(data []byte) DNSFill {
 	policy := func(key string) []string {
 		var out []string
 		m, _ := top.DNS[key].(map[string]any)
-		for _, pattern := range slices.Sorted(maps.Keys(m)) {
+		for _, pattern := range keysAsWritten(nodes["dns"], key, m) {
 			// A rule set is the config's own, there only while its routing is.
 			if ruleSetKey(pattern) || strings.Contains(pattern, "=") {
 				skip(key, pattern)
@@ -146,6 +146,30 @@ func importedDNS(data []byte) DNSFill {
 		f.Hosts = append(f.Hosts, name+"="+to[0])
 	}
 	return f
+}
+
+// keysAsWritten are the keys of m, which is what dns has under key, in the
+// order the config has them: the core goes through a policy from the top.
+// Those that come from elsewhere, by a merge (<<), follow, sorted.
+func keysAsWritten(dns yaml.Node, key string, m map[string]any) []string {
+	var under map[string]yaml.Node
+	_ = dns.Decode(&under)
+	n := under[key]
+	for n.Kind == yaml.AliasNode {
+		n = *n.Alias
+	}
+	var keys []string
+	for i := 0; n.Kind == yaml.MappingNode && i+1 < len(n.Content); i += 2 {
+		if _, ok := m[n.Content[i].Value]; ok {
+			keys = append(keys, n.Content[i].Value)
+		}
+	}
+	for _, k := range slices.Sorted(maps.Keys(m)) {
+		if !slices.Contains(keys, k) {
+			keys = append(keys, k)
+		}
+	}
+	return keys
 }
 
 func ruleSetKey(s string) bool {

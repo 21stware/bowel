@@ -4,14 +4,7 @@ package i18n
 // ui_tailnet.go, the TV's form (tvreceive_settings.go), and the checks of
 // the subnets in internal/settings.
 
-func init() {
-	for k, v := range jaTailnetRoutes {
-		jaTable[k] = v
-	}
-	for k, v := range hantTailnetRoutes {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaTailnetRoutes, hantTailnetRoutes) }
 
 var jaTailnetRoutes = map[string]string{
 	"接受子网路由": "サブネットルートを受け入れる",

@@ -35,8 +35,10 @@ ARG TARGETARCH
 ARG TARGETVARIANT
 WORKDIR /src
 COPY go.mod go.sum ./
-# go.mod replaces MyGo with this directory, so go mod download reads its go.mod.
+# go.mod replaces these modules with directories, so go mod download reads
+# their go.mod.
 COPY third_party/mygo/go.mod third_party/mygo/
+COPY process/go.mod process/
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
 COPY . .
 # The flags `mygo build` links (packageFlags in MyGo): Linux executables

@@ -52,8 +52,13 @@ func phoneSays(s string) string {
 	if !onMobile {
 		return s
 	}
+	if appleTV {
+		return tvWords.Replace(s)
+	}
 	return phoneWords.Replace(s)
 }
+
+var tvWords = strings.NewReplacer("电脑", "电视", "電腦", "電視", "パソコン", "テレビ", "computer", "TV", "Computer", "TV")
 
 var phoneWords = strings.NewReplacer("电脑", "手机", "電腦", "手機", "パソコン", "スマホ", "computer", "phone", "Computer", "Phone")
 
@@ -78,7 +83,7 @@ func (u *UI) homeTab(zh, en, deskZh, deskEn string) string {
 // computer).
 var railTest bool
 
-// railShown reports whether the window has the rail: Android, iOS (an
+// railShown reports whether the window is the rail's: Android, iOS (an
 // iPad, an iPhone on its side) or a TV, at 600 DIPs or more. Read in a binding, it follows the window's width.
 func railShown() bool { return railAt(ui.Current().Size().Get().Width) }
 
@@ -87,7 +92,8 @@ func railAt(w float32) bool { return (onMobile || onTV || railTest) && w >= phon
 
 // railUnder is whether a tablet's window w×h has the rail's items along the
 // bottom, held upright: there the width is the page's, and the thumbs are.
-func railUnder(w, h float32) bool { return tabletAt(w, h) && h > w }
+// Not where they are the system's, at the top.
+func railUnder(w, h float32) bool { return tabletAt(w, h) && h > w && !topTabs() }
 
 // railUnderNow is railUnder of the window as it is.
 func railUnderNow() bool { sz := ui.Current().Size().Get(); return railUnder(sz.Width, sz.Height) }
@@ -95,7 +101,7 @@ func railUnderNow() bool { sz := ui.Current().Size().Get(); return railUnder(sz.
 // railRoom is the width the rail takes of the window.
 func railRoom() float32 {
 	sz := ui.Current().Size().Get()
-	if !railAt(sz.Width) || railUnder(sz.Width, sz.Height) {
+	if !railAt(sz.Width) || railUnder(sz.Width, sz.Height) || topTabs() {
 		return 0
 	}
 	return railW

@@ -174,7 +174,11 @@ func (c *Config) packageDirs(goos, goarch string) ([]string, error) {
 		return dirs, nil
 	}
 	var out, stderr bytes.Buffer
-	cmd := goCommand(c.root, listEnv(goos, arch), "list", "-e", "-deps", "-f", "{{if not .Standard}}{{.Dir}}{{end}}", c.Main)
+	args := []string{"list", "-e", "-deps", "-f", "{{if not .Standard}}{{.Dir}}{{end}}"}
+	if c.tv {
+		args = append(args, "-tags", tvosTag)
+	}
+	cmd := goCommand(c.root, listEnv(goos, arch), append(args, c.Main)...)
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {
 		return nil, fmt.Errorf("go list: %v\n%s", err, strings.TrimSpace(stderr.String()))

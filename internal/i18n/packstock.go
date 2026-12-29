@@ -3,14 +3,7 @@ package i18n
 // The strings of opening from the pack gallery what is here already
 // (ui_pack_stock.go): how the two differ, and 合并 or 覆盖.
 
-func init() {
-	for k, v := range jaPackStock {
-		jaTable[k] = v
-	}
-	for k, v := range hantPackStock {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaPackStock, hantPackStock) }
 
 var jaPackStock = map[string]string{
 	"这是 Bowel 自带的服务。":    "Bowel に最初から入っているサービスです。",

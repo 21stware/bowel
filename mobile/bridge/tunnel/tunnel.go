@@ -1,14 +1,20 @@
+// Copyright (c) 2026 Willingforce LLC
+// SPDX-License-Identifier: GPL-3.0-only
+
 // Package tunnel runs mihomo as a library inside the iOS packet tunnel
-// extension. It reads the config.yaml the app wrote into the App Group
-// folder, points the core's TUN at the utun descriptor the system gave the
-// extension and serves the controller on a unix socket in the same folder.
+// extension. It reads the config the app wrote into the App Group folder,
+// points the core's TUN at the utun descriptor the system gave the extension
+// and serves the controller on a unix socket in the same folder.
 //
 // It is a package of its own so the extension links mihomo and the app does
 // not: gomobile builds one framework for each.
 package tunnel
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -24,17 +30,57 @@ import (
 	"github.com/metacubex/mihomo/hub/executor"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 	"gopkg.in/yaml.v3"
+
+	"github.com/oboo/moho/process"
 )
 
 var (
 	mu      sync.Mutex
 	running bool
+	// requests is what the core sends the sites to whose requests are read
+	// (请求处理), set up by a file of the app's in the same folder. It runs
+	// nothing while there is none.
+	requests *process.Host
 )
 
 // SocketName is the controller's socket, in the App Group folder.
 const SocketName = "c.sock"
 
 const tunFDFile = "tun.fd"
+
+// maxSocketPath is the longest path a unix socket may have on Apple's
+// systems (sun_path, 104 bytes with the zero at its end).
+const maxSocketPath = 103
+
+// The configs the app leaves in its folder. config.yaml is the one it last
+// made, which has no TUN when the VPN was off then. A tunnel it does not start
+// itself, but its widget, Control Center or the system's settings do, may find
+// that one: it runs readyFile, made as the VPN would be on.
+const (
+	configFile = "config.yaml"
+	readyFile  = "config.on.yaml"
+)
+
+// readConfig returns the config to run and its TUN.
+func readConfig(dir string) (cfg, tun map[string]any, err error) {
+	for _, name := range []string{configFile, readyFile} {
+		raw, err := os.ReadFile(filepath.Join(dir, name))
+		if err != nil {
+			if name == readyFile && os.IsNotExist(err) {
+				break
+			}
+			return nil, nil, err
+		}
+		cfg = nil
+		if err := yaml.Unmarshal(raw, &cfg); err != nil {
+			return nil, nil, err
+		}
+		if tun, _ = cfg["tun"].(map[string]any); tun != nil {
+			return cfg, tun, nil
+		}
+	}
+	return nil, nil, fmt.Errorf("config has no tun section")
+}
 
 // Start blocks until the core is up, or returns why it could not start.
 // memLimitMB bounds the Go heap softly; 0 leaves it alone.
@@ -49,17 +95,14 @@ func Start(dir string, fd int32, memLimitMB int32) error {
 	}
 	debug.SetGCPercent(50)
 
-	raw, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	cfg, tun, err := readConfig(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		// An Apple TV empties the folder when it needs the room; the app
+		// writes it again as it opens.
+		return fmt.Errorf("no config yet: open Bowel and turn the VPN on there (%w)", err)
+	}
 	if err != nil {
 		return err
-	}
-	var cfg map[string]any
-	if err := yaml.Unmarshal(raw, &cfg); err != nil {
-		return err
-	}
-	tun, _ := cfg["tun"].(map[string]any)
-	if tun == nil {
-		return fmt.Errorf("config has no tun section")
 	}
 	tun["file-descriptor"] = int(fd)
 	// The app names the same descriptor when it reloads the config.
@@ -78,12 +121,31 @@ func Start(dir string, fd int32, memLimitMB int32) error {
 	if s, _ := cfg["external-controller-unix"].(string); s != "" {
 		sock = s
 	}
-	_ = os.Remove(sock)
+	var opts []hub.Option
+	// A socket's path takes 103 bytes. The folder on an Apple TV is past
+	// that, and the app's config has a port of its own then.
+	if len(sock) <= maxSocketPath {
+		_ = os.Remove(sock)
+		opts = append(opts, hub.WithExternalControllerUnix(sock))
+	}
 	prepareSites(patched)
-	if err := hub.Parse(patched, hub.WithExternalControllerUnix(sock)); err != nil {
+	// Before the core, whose config may send it connections at once. What
+	// keeps it from running is the app's to say: it asks over the socket. An
+	// Apple TV has neither the socket nor a setup.
+	h := process.NewHost(dir)
+	if err := h.Load(); err != nil {
+		log.Println("requests:", err)
+	}
+	if len(filepath.Join(dir, process.SocketName)) <= maxSocketPath {
+		if err := h.Serve(); err != nil {
+			log.Println("requests:", err)
+		}
+	}
+	if err := hub.Parse(patched, opts...); err != nil {
+		h.Close()
 		return err
 	}
-	running = true
+	running, requests = true, h
 	// What reading the config took, before the first connections come.
 	FreeMemory()
 	return nil
@@ -97,7 +159,8 @@ func Stop() {
 		return
 	}
 	executor.Shutdown()
-	running = false
+	requests.Close()
+	running, requests = false, nil
 }
 
 // NetworkChanged drops what belongs to the network the device left: the
@@ -113,6 +176,7 @@ func NetworkChanged() {
 	}
 	iface.FlushCache()
 	resolver.ResetConnection()
+	requests.NetworkChanged()
 	statistic.DefaultManager.Range(func(c statistic.Tracker) bool {
 		_ = c.Close()
 		return true

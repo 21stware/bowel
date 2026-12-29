@@ -141,6 +141,7 @@ func instanceProc(instance uintptr, name string) uintptr {
 type instanceFuncs struct {
 	enumeratePhysicalDevices                uintptr
 	getPhysicalDeviceProperties             uintptr
+	getPhysicalDeviceProperties2            uintptr
 	getPhysicalDeviceFeatures2              uintptr
 	getPhysicalDeviceQueueFamilyProperties  uintptr
 	getPhysicalDeviceMemoryProperties       uintptr
@@ -161,6 +162,7 @@ func (f *instanceFuncs) load(instance uintptr) error {
 	}{
 		{&f.enumeratePhysicalDevices, "vkEnumeratePhysicalDevices"},
 		{&f.getPhysicalDeviceProperties, "vkGetPhysicalDeviceProperties"},
+		{&f.getPhysicalDeviceProperties2, "vkGetPhysicalDeviceProperties2"},
 		{&f.getPhysicalDeviceFeatures2, "vkGetPhysicalDeviceFeatures2"},
 		{&f.getPhysicalDeviceQueueFamilyProperties, "vkGetPhysicalDeviceQueueFamilyProperties"},
 		{&f.getPhysicalDeviceMemoryProperties, "vkGetPhysicalDeviceMemoryProperties"},
@@ -304,6 +306,7 @@ func (f *deviceFuncs) load(getDeviceProcAddr, device uintptr, core13 bool) error
 // Vulkan's enumerations used here.
 const (
 	apiVersion11 = 1<<22 | 1<<12
+	apiVersion12 = 1<<22 | 2<<12
 	apiVersion13 = 1<<22 | 3<<12
 
 	stApplicationInfo                   = 0
@@ -342,6 +345,7 @@ const (
 	stImageMemoryBarrier                = 45
 	stMemoryDedicatedAllocateInfo       = 1000127001
 	stPhysicalDeviceFeatures2           = 1000059000
+	stPhysicalDeviceProperties2         = 1000059001
 	stFormatProperties2                 = 1000059002
 	stImageFormatProperties2            = 1000059003
 	stPhysicalDeviceImageFormatInfo2    = 1000059004
@@ -354,6 +358,7 @@ const (
 	stPipelineRenderingCreateInfo       = 1000044002
 	stDynamicRenderingFeatures          = 1000044003
 	stDemoteFeatures                    = 1000276000
+	stPhysicalDeviceDriverProperties    = 1000196000
 	stImportMemoryFdInfo                = 1000074000
 	stMemoryGetFdInfo                   = 1000074002
 	stDrmFormatModifierPropertiesList   = 1000158000
@@ -493,12 +498,14 @@ const (
 
 // vkResult codes the renderer handles.
 const (
-	vkSuccess         = 0
-	vkNotReady        = 1
-	vkTimeout         = 2
-	vkIncomplete      = 5
-	vkErrorOutOfPool  = -1000069000
-	vkErrorFragmented = -12
+	vkSuccess                   = 0
+	vkNotReady                  = 1
+	vkTimeout                   = 2
+	vkIncomplete                = 5
+	vkErrorOutOfPool            = -1000069000
+	vkErrorFragmented           = -12
+	vkErrorDeviceLost           = -4
+	driverIDIntelOpenSourceMesa = 6
 )
 
 type (
@@ -570,6 +577,22 @@ type (
 	// physicalDeviceProperties is VkPhysicalDeviceProperties, read at
 	// offsets.
 	physicalDeviceProperties [824 / 8]uint64
+
+	physicalDeviceProperties2 struct {
+		sType uint32
+		next  unsafe.Pointer
+		props physicalDeviceProperties
+	}
+	// physicalDeviceDriverProperties is VkPhysicalDeviceDriverProperties
+	// (VK_KHR_driver_properties, core in Vulkan 1.2).
+	physicalDeviceDriverProperties struct {
+		sType              uint32
+		next               unsafe.Pointer
+		driverID           uint32
+		driverName         [256]byte
+		driverInfo         [256]byte
+		conformanceVersion [4]byte
+	}
 
 	queueFamilyProperties struct {
 		flags, count, timestampBits uint32

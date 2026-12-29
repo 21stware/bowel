@@ -18,6 +18,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/routes"
 )
 
@@ -139,6 +140,7 @@ func provCounts(nodes []NodeView, tid string, hidden []string) provCount {
 type provNode struct {
 	n      NodeView // with the delays of the target shown
 	hidden bool
+	kind   string // out of use with its whole protocol (provider.KindOf), "" when by itself
 	st     string
 	cc     string // its country's code, "" unknown
 	used   int    // how many routes use it now
@@ -161,12 +163,25 @@ func (u *UI) provRowsOf(pv ProviderView, nodes []NodeView) []provNode {
 			use[r.Node]++
 		}
 	}
-	rows := make([]provNode, 0, len(nodes)+len(pv.Hidden))
+	rows := make([]provNode, 0, len(nodes)+pv.Off())
 	for _, n := range nodes {
 		n = provOn(n, tid)
 		rows = append(rows, provNode{n: n, st: provState(n, false), cc: provCC(n), used: use[n.Name]})
 	}
+	seen := map[string]bool{} // still listed as the core is told, or by its protocol
+	for _, n := range nodes {
+		seen[n.Display] = true
+	}
+	for _, k := range pv.HiddenByKind {
+		if !seen[k.Name] {
+			seen[k.Name] = true
+			rows = append(rows, provNode{n: NodeView{Name: provNodeName(pv.ID, k.Name), Display: k.Name, Provider: pv.ID, Type: provider.KindWord(k.Kind)}, hidden: true, kind: k.Kind, st: stOff})
+		}
+	}
 	for _, name := range pv.Hidden {
+		if slices.ContainsFunc(pv.HiddenByKind, func(k provider.KindNode) bool { return k.Name == name }) {
+			continue
+		}
 		rows = append(rows, provNode{n: NodeView{Name: provNodeName(pv.ID, name), Display: name, Provider: pv.ID}, hidden: true, st: stOff})
 	}
 	return rows
@@ -189,7 +204,7 @@ func provMatches(r provNode, ws []string) bool {
 	}
 	hay := strings.ToLower(strings.Join([]string{r.n.Display, r.n.Type, placeName(r.n), provRegionName(r.cc)}, " "))
 	if r.hidden {
-		hay = strings.ToLower(r.n.Display)
+		hay = strings.ToLower(r.n.Display + " " + r.n.Type)
 	}
 	for _, w := range ws {
 		if strings.Contains(hay, w) {
@@ -275,7 +290,7 @@ var provSorts = map[string]func(a, b provNode) int{
 // provGroupKey is the group row r falls in; out of use is a group of its
 // own, last.
 func provGroupKey(group string, r provNode) string {
-	if r.hidden {
+	if r.hidden && !(group == "proto" && r.kind != "") { // a protocol out of use keeps its group, to bring it back by
 		if group == "ms" {
 			return "f~off"
 		}
@@ -542,7 +557,7 @@ func (u *UI) provTable(p *pal, cur *ui.Memo[ProviderView]) {
 				}
 			}
 			provCols(
-				func() { u.provManyCheck(p, "all", tab.shown.Get) },
+				func() { u.provManyCheck(p, "all", nil, tab.shown.Get) },
 				head("name", i18n.T("节点", "Node"), false), head("place", i18n.T("出口位置", "Exit location"), false), head("proto", i18n.T("协议", "Protocol"), false),
 				head("hist", i18n.T("最近 12 次", "Last 12"), false), head("ping", "Ping", true), head("delay", st.delay, true), head("use", i18n.T("正在用", "In use by"), false))
 		})
@@ -624,7 +639,7 @@ func provTableMsg(pv ProviderView, rows, shown int) string {
 // provTableMore is how many nodes pv has that the snapshot leaves out, to
 // say under its rows; 0 for none to say.
 func provTableMore(pv ProviderView, rows, shown int) int {
-	nodes := rows - len(pv.Hidden)
+	nodes := rows - pv.Off()
 	if more := pv.Nodes - nodes; more > 0 && nodes > 0 && shown > 0 {
 		return more
 	}
@@ -815,11 +830,22 @@ func provCheckMark(p *pal, on, mixed bool) ui.Element {
 	})
 }
 
+// provFiltered says whether the table shows only some of the nodes.
+func (u *UI) provFiltered() bool {
+	pr := &u.prov
+	return len(provKeywords(pr.q.Get())) > 0 || len(pr.states.Get()) > 0 || len(pr.regions.Get()) > 0
+}
+
 // provManyCheck is the tick of many rows: on when all are in use, mixed
 // when some are. Pressed, it takes all out of use, or brings all back.
-// rows follows what it reads.
-func (u *UI) provManyCheck(p *pal, key string, rows func() []provNode) {
-	type state struct{ all, some, none bool }
+// rows follows what it reads. kind, when it is not nil and gives one, is the
+// protocol the rows are all the nodes of: the press is then about the
+// protocol, so also about the nodes a later update brings.
+func (u *UI) provManyCheck(p *pal, key string, kind func() string, rows func() []provNode) {
+	type state struct {
+		all, some, none bool
+		kind            string
+	}
 	ui.DynamicOn(func() state {
 		rs := rows()
 		on := 0
@@ -828,21 +854,41 @@ func (u *UI) provManyCheck(p *pal, key string, rows func() []provNode) {
 				on++
 			}
 		}
-		return state{on == len(rs) && on > 0, on > 0, !slices.ContainsFunc(rs, provNode.ticks)}
+		st := state{all: on == len(rs) && on > 0, some: on > 0, none: !slices.ContainsFunc(rs, provNode.ticks)}
+		if kind != nil {
+			st.kind = kind()
+		}
+		return st
 	}, func(st state) {
 		label := i18n.T("这些都不再使用", "Take these out of use")
 		if !st.all {
 			label = i18n.T("这些都恢复使用", "Bring these back into use")
+		} else if st.kind != "" {
+			label = fmt.Sprintf(i18n.T("不再使用 %s 协议：订阅更新后新出现的也不用", "Take %s out of use, with any such nodes the subscription adds later"), provider.KindWord(st.kind))
 		}
 		b := ui.ButtonBase().Key("ck:"+key).Style(s.Width(18), s.Height(18), s.Justify(s.Center), s.Align(s.Center)).Label(label).Tooltip(label)
 		b.OnClick(func() {
-			var names []string
+			var names, kinds []string
+			id := ""
 			for _, r := range ui.Untrack(rows) {
-				if r.hidden != st.all && r.ticks() {
+				if r.hidden == st.all || !r.ticks() {
+					continue
+				}
+				id = r.n.Provider
+				if r.kind == "" {
 					names = append(names, r.n.Name)
+				} else if !slices.Contains(kinds, r.kind) {
+					kinds = append(kinds, r.kind)
 				}
 			}
-			u.provHideMany(names, st.all)
+			switch {
+			case st.all && st.kind != "" && id != "":
+				u.provHideKind(id, st.kind, true)
+			case len(kinds) > 0:
+				u.provBringBack(id, names, kinds)
+			default:
+				u.provHideMany(names, st.all)
+			}
 		}).Children(func() { provCheckMark(p, st.all, st.some) })
 		if st.none {
 			b.Disabled(true)
@@ -864,7 +910,13 @@ func (u *UI) provGroupRow(p *pal, group, key string, members []provNode) {
 	}
 	ui.Row().Key("g:"+key).Style(s.Gap(12), s.Padding(12, 4, 6, 4), s.Align(s.Center), s.BorderColor(p.hair), ruleB(p)).Children(func() {
 		ui.Row().Style(s.Width(18), s.NoShrink(true)).Children(func() {
-			u.provManyCheck(p, "g:"+key, func() []provNode { return members })
+			kind := func() string {
+				if group == "proto" && !u.provFiltered() {
+					return provider.KindOf(key)
+				}
+				return ""
+			}
+			u.provManyCheck(p, "g:"+key, kind, func() []provNode { return members })
 		})
 		b := ui.ButtonBase().Key("fold").Group().Style(s.Direction(s.Horizontal), s.Gap(8), s.Align(s.Center), s.Justify(s.Start), s.Grow(1), s.Basis(0), s.MinWidth(0)).Label(provGroupWord(group, key))
 		b.OnClick(func() {
@@ -883,6 +935,8 @@ func (u *UI) provGroupRow(p *pal, group, key string, members []provNode) {
 			word := fmt.Sprintf(i18n.T("%d 个 · %d 可用", "%d · %d up"), len(members), ok)
 			if strings.HasSuffix(key, "~off") {
 				word = fmt.Sprint(len(members))
+			} else if !slices.ContainsFunc(members, func(r provNode) bool { return !r.hidden }) {
+				word = fmt.Sprintf(i18n.T("%d 个 · 不使用", "%d · not in use"), len(members))
 			}
 			ui.Text(word).Style(s.FontSize(textMeta), s.FontFeatures("tnum"), s.TextColor(p.mute), s.NoWrap(true))
 		})
@@ -912,10 +966,12 @@ func (u *UI) provNodeRow(p *pal, r provNode, group string) {
 					return
 				}
 				label := i18n.T("不再使用：路由组不会选它，订阅更新后仍保持", "Take out of use: route groups won't pick it, also after the subscription updates")
-				if r.hidden {
+				if r.kind != "" {
+					label = fmt.Sprintf(i18n.T("整个 %s 协议都不使用。要恢复，按协议分组后勾上它", "%s is out of use as a whole. To bring it back, group by protocol and tick it"), n.Type)
+				} else if r.hidden {
 					label = i18n.T("恢复使用", "Bring back into use")
 				}
-				ui.ButtonBase().Key("ck").Style(s.Width(18), s.Height(18), s.Justify(s.Center), s.Align(s.Center)).Label(label).Tooltip(label).
+				ui.ButtonBase().Key("ck").Disabled(r.kind != "").Style(s.Width(18), s.Height(18), s.Justify(s.Center), s.Align(s.Center)).Label(label).Tooltip(label).
 					OnClick(func() {
 						if r.hidden {
 							u.provRestore(n.Name)
@@ -966,7 +1022,7 @@ func (u *UI) provNodeRow(p *pal, r provNode, group string) {
 				locTag(p, n.Where.Source)
 			},
 			func() {
-				if r.hidden {
+				if r.hidden && r.kind == "" {
 					dash()
 					return
 				}

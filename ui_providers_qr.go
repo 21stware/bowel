@@ -479,13 +479,13 @@ func (u *UI) provShareDialog(p *pal) {
 				ui.Text(text).Style(style.Font("SF Mono, Menlo"), style.FontSize(textLabel), style.TextColor(p.ink2), style.MaxLines(3), style.AlignSelf(style.Stretch)).Selectable()
 			}
 			dialogFoot(func() {
-				if text != "" {
+				if text != "" && clipboard() {
 					button(p, provCopyWord(kind), ctlPlain, ctlM).Key("share-copy").OnClick(func() {
 						c.Clipboard().SetText(text)
 						u.toasts.Update(func(m []string) []string { return append(m, i18n.T("已复制", "Copied ")+provCopyWhat(kind)) })
 					})
 				}
-				if code != nil {
+				if code != nil && filesAndCamera() {
 					button(p, i18n.T("存储图片…", "Save image…"), ctlPlain, ctlM).Key("share-save").OnClick(func() {
 						if u.app != nil {
 							u.do(func() error { return u.app.saveQR(bg(), name, code) })

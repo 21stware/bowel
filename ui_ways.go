@@ -37,6 +37,9 @@ func (u *UI) modeIcon(m string, size float32, col style.Color) ui.Element {
 // wayWord is what a way is called.
 func wayWord(id string) string {
 	if id == "tun" {
+		if onIOS { // the system's settings call it that, the one way there is
+			return "VPN"
+		}
 		return "TUN"
 	}
 	return i18n.T("系统代理", "System proxy")
@@ -83,6 +86,8 @@ func (u *UI) wayStatus(p *pal, id string) (style.Color, string, style.Color) {
 		return p.faint, i18n.T("接管后生效", "Takes effect once taken over"), p.mute
 	case e.Status == "hijacked":
 		return p.signal, i18n.T("被其他程序改掉了", "Changed by another app"), p.signal
+	case e.Held:
+		return p.warn, e.Detail, p.warn
 	case e.Status == "error":
 		return p.signal, e.Detail, p.signal
 	case e.Status == "on":

@@ -46,6 +46,7 @@ Run all of these before you open the pull request, and again after each change y
 
 ```bash
 CGO_ENABLED=0 go test ./...
+(cd process && go test ./...)   # a module of its own
 ```
 
 - In the description, write the commands you ran and their results. "Tests pass" means all of the above passed, not a subset. If a test fails, name it and say whether it also fails on `main` on your machine.

@@ -3,14 +3,7 @@ package i18n
 // The strings of the IPv6 Fake-IP range (core.Options.FakeIPRangeV6, #683),
 // kept apart from the main tables so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaFakeIP6 {
-		jaTable[k] = v
-	}
-	for k, v := range hantFakeIP6 {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaFakeIP6, hantFakeIP6) }
 
 var jaFakeIP6 = map[string]string{
 	"IPv6 Fake-IP 网段": "IPv6 Fake-IP 範囲",

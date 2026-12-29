@@ -115,7 +115,7 @@ func phoneCellName(id string) string {
 	case "routes":
 		return i18n.T("路由组", "Route groups")
 	case "apps":
-		return i18n.T("谁在用", "Who's using it")
+		return usingWord()
 	case "events":
 		return i18n.T("刚刚", "Just now")
 	}
@@ -240,6 +240,9 @@ func phoneBoardSize(in ui.Reader[ui.Size]) (float32, float32) {
 	}
 	if h <= 0 {
 		h = c.Size().Get().Height - phoneTabBarH
+		if glassTabs() {
+			h = c.Size().Get().Height - glassTabsRoom()
+		}
 	}
 	return w, max(h, 540)
 }
@@ -257,6 +260,9 @@ func (u *UI) phoneBoardGroups() int {
 // homePhone is the home tab: the board, its cells at the phone's places,
 // the sheets of the state and of the group over it.
 func (u *UI) homePhone(p *pal) {
+	// In a window made narrow the wide board's layout is still held, which
+	// the map would go by.
+	u.home.board = nil
 	room := ui.Column().Key("home-room").Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Align(style.Stretch))
 	roomSize := room.Size()
 	size := ui.NewMemo(func() ui.Size {
@@ -272,13 +278,20 @@ func (u *UI) homePhone(p *pal) {
 	// The lines between the cells are the board showing through the gaps,
 	// or, twisted, drawn over them as on the desktop's board (boardCells).
 	twisted := func() bool { return u.shownSettings().Borders == "twisted" }
+	// On an iPhone the map on the board goes on up behind the status bar, in
+	// place of a line under it: while the board fits its screen, for what is
+	// up there doesn't scroll with it.
+	safe := ui.Current().SafeArea()
+	mapRises := func() bool {
+		return glassTabs() && safe.Get().Top > 0 && u.home.x.Get() == "" && size.Get().Height <= roomSize.Get().Height+.5
+	}
 	board := func() {
 		board := ui.Box().Key("phone-board").Style(style.NoShrink(true), style.Background(func() style.Color {
 			if twisted() {
 				return p.paper
 			}
 			return p.hair2
-		}), style.BorderColor(p.hair2), style.BorderWidth(1, 0, 0, 0),
+		}), style.BorderColor(p.hair2), style.When(func() bool { return !glassTabs() || !mapRises() }, style.BorderWidth(1, 0, 0, 0)),
 			style.Width(func() float32 { return size.Get().Width }), style.Height(func() float32 { return size.Get().Height }))
 		board.Children(func() {
 			for _, id := range phoneCellIDs { // the cells are fixed
@@ -296,6 +309,11 @@ func (u *UI) homePhone(p *pal) {
 					}, p.hair2.Over(p.paper))
 				}
 			})
+			if glassTabs() {
+				// On the board, above its top, where the scroll goes on
+				// too: pulled down, the map comes whole.
+				u.mapHeadView(func() ui.Rect { return at("map", "") }, func() float32 { return safe.Get().Top }, mapRises)
+			}
 		})
 	}
 	room.Children(func() {
@@ -510,7 +528,7 @@ func phoneGroupLine(p *pal, col style.Color, name string, trail func()) ui.Eleme
 // app with the most.
 func (u *UI) phoneAppsNormal(p *pal) {
 	ui.Column().Style(style.Width(style.Fill), style.Height(style.Fill)).Children(func() {
-		phoneCellHead(p, i18n.T("谁在用", "Who's using it"), nil)
+		phoneCellHead(p, usingWord(), nil)
 		ui.Column().Style(style.Padding(0, phoneX), style.Gap(space1)).Children(func() {
 			ui.RichText(func() {
 				ui.Text(func() string { return fmt.Sprint(u.tick.Get().Active) }).Style(style.FontSize(phoneTextTitle), style.FontWeight(600), style.TextColor(p.ink))
@@ -519,6 +537,9 @@ func (u *UI) phoneAppsNormal(p *pal) {
 			ui.Text(func() string {
 				if apps := u.tick.Get().Apps; len(apps) > 0 {
 					return apps[0].App + " · " + fmtRate(apps[0].Down)
+				}
+				if !namesApps() {
+					return i18n.T("没有连接", "No connections")
 				}
 				return i18n.T("现在没人在用", "Nobody right now")
 			}).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…"))
@@ -557,13 +578,18 @@ type phoneHero struct {
 	rid, headline string
 	ex            NodeView
 	ok, bad, busy bool
+	ip            string // the address ex leaves by, while traffic is taken over
 }
 
 // phoneHeroNow is what the controls show now, followed in a binding.
 func (u *UI) phoneHeroNow() phoneHero {
 	rid := u.phoneHeroRoute()
 	headline, ex, ok, bad := u.heroHeadline(rid, true)
-	return phoneHero{rid, headline, ex, ok, bad, u.pending("node:" + rid)}
+	h := phoneHero{rid: rid, headline: headline, ex: ex, ok: ok, bad: bad, busy: u.pending("node:" + rid)}
+	if t := u.snap.Get().Takeover; ok && t.On && !(t.System.Wanted && t.System.Status == "hijacked") {
+		h.ip = ex.Where.IP
+	}
+	return h
 }
 
 // phoneHeroColor is the exit's color: the signal's when it fails, quieter
@@ -591,8 +617,9 @@ func (u *UI) phoneHeroNormal(p *pal, w float32) {
 				u.phoneIssueChip(p)
 			})
 			// The exit: its name, large, on a line of its own; under it its
-			// delay and, on the right, 换节点 naming the group, the one press
-			// that changes the node.
+			// delay over its address, in the room 换节点 leaves, and on the
+			// right 换节点 naming the group, the one press that changes the
+			// node.
 			ui.Row().Style(style.MinHeight(76), style.Padding(space1, 0, space2, 0), style.Gap(space3), style.Align(style.Center)).Children(func() {
 				ui.Dynamic(func() {
 					h := u.phoneHeroNow()
@@ -612,17 +639,32 @@ func (u *UI) phoneHeroNormal(p *pal, w float32) {
 							name.OnClick(func() { u.phoneOpenCell("routes", h.rid) })
 						}
 						ui.Row().Style(style.Gap(space3), style.Align(style.Center), style.MinWidth(0)).Children(func() {
-							if h.ok && h.ex.Tested {
-								if h.ex.Delay <= 0 {
-									failedDelay(p, h.ex, 14)
-								} else {
-									ui.RichText(func() {
-										ui.Text(fmt.Sprint(h.ex.Delay)).Style(style.FontSize(phoneTextHead), style.FontWeight(600), style.TextColor(delayColor(p, h.ex.Delay, h.ex.Tested)))
-										ui.Text(" ms").Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute))
-									}).Style(style.FontFeatures("tnum"), style.NoWrap(true))
+							// The delay keeps its width where a long group's
+							// 换节点 leaves less: only the address gives way.
+							at := ui.Column().Style(style.Grow(1), style.Shrink(1), style.Basis(0)).Children(func() {
+								if h.ok && h.ex.Tested {
+									if h.ex.Delay <= 0 {
+										failedDelay(p, h.ex, 14)
+									} else {
+										ui.RichText(func() {
+											ui.Text(fmt.Sprint(h.ex.Delay)).Style(style.FontSize(phoneTextHead), style.FontWeight(600), style.TextColor(delayColor(p, h.ex.Delay, h.ex.Tested)))
+											ui.Text(" ms").Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute))
+										}).Style(style.FontFeatures("tnum"), style.NoWrap(true))
+									}
 								}
+								if h.ip != "" {
+									ui.Text(h.ip).Style(style.FontSize(phoneTextLabel), style.LineHeight(leadText), style.FontFeatures("tnum"), style.TextColor(p.mute), style.SingleLine(true), style.Ellipsis("…")).
+										Label(i18n.T("出口 IP ", "Exit IP ") + h.ip)
+								}
+							})
+							if h.ip != "" {
+								// The address's line takes no room of its
+								// own, half of it over each gap, as 换节点
+								// reaches over them: nothing under them
+								// moves when the address comes.
+								half := p.measureSize(phoneTextLabel) * leadText / 2
+								at.Style(style.Margin(-half, 0, -half, 0))
 							}
-							ui.Spacer()
 							u.phoneSwapPill(p, h.rid)
 						})
 					})
@@ -965,7 +1007,7 @@ func (u *UI) phoneMasterRow(p *pal) {
 					if on.Get() {
 						return i18n.T("流量经过 Bowel 分流", "Traffic goes through Bowel")
 					}
-					return i18n.T("所有应用直接上网", "Apps go online directly")
+					return i18n.T("没设代理的应用直接上网", "Apps without a proxy go online directly")
 				}).Style(style.FontSize(phoneTextMeta), style.TextColor(p.mute)), b, p)
 			})
 		})
@@ -1165,7 +1207,8 @@ func (u *UI) phoneGroupsShown() []RouteView {
 func (u *UI) phoneGroupExit(p *pal, r RouteView, small bool) {
 	rid := r.ID
 	name, delay := i18n.T("直接连接", "Direct"), i18n.T("国内 · 局域网", "Domestic · LAN")
-	if r.Reject {
+	word := r.Reject || r.Ends != "" // it has nothing to say beside it
+	if word {
 		name, delay = noNodeWord(r), ""
 	}
 	n, hasNode := u.node(r.Node)
@@ -1180,7 +1223,7 @@ func (u *UI) phoneGroupExit(p *pal, r RouteView, small bool) {
 	if small {
 		if !hasNode {
 			name, delay = delay, ""
-			if r.Reject {
+			if word {
 				name = noNodeWord(r)
 			}
 		}

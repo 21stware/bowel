@@ -111,9 +111,10 @@ func (st *routerStack) screens() []platform.StackScreen {
 			en.key = r.keyed
 			en.hideTabs = r.hidesTabs(en)
 		}
+		en.noBar = r.showsNoBar(en)
 		// The first screen is the window's own page, which the bar of
 		// tabs belongs to: it does not hide it.
-		screens = append(screens, platform.StackScreen{Key: en.key, Title: en.title, HideTabs: i > 0 && en.hideTabs})
+		screens = append(screens, platform.StackScreen{Key: en.key, Title: en.title, HideTabs: i > 0 && en.hideTabs, NoBar: en.noBar})
 	}
 	return screens
 }
@@ -127,6 +128,21 @@ func (r *Router) hidesTabs(e *routeEntry) bool {
 		}
 	}
 	return false
+}
+
+// showsNoBar reports whether a page of entry e shows without the system's
+// bar (Route.NoBar), or did when it was last made.
+func (r *Router) showsNoBar(e *routeEntry) bool {
+	made := false
+	for _, id := range e.pages {
+		if pg := r.live[id]; pg != nil {
+			made = true
+			if pg.noBar.Get() {
+				return true
+			}
+		}
+	}
+	return !made && e.noBar
 }
 
 // sync tells the surface the stack, if it changed: it pushes, pops or

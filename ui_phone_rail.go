@@ -5,7 +5,8 @@ package main
 // tablet, a TV. Its items are the tabs' (phoneTabs), one under another,
 // each the tabs' face (phoneTabFace): the same indicator, icon and label.
 // Under 600 the tabs are along the bottom (ui_phone_shell.go), and so are
-// the rail's on a tablet held upright (railUnder), in the same order.
+// the rail's on a tablet held upright (railUnder), in the same order. An
+// iPad's are the system's, at the top (topBar).
 //
 // Over it, the state light, which the desktop's title bar has (statePill):
 // a dot that opens the same list. The pages beside it are the wide ones,
@@ -47,7 +48,7 @@ func railTabs(withRoutes bool) []phoneTabDef {
 		return phoneTabs
 	}
 	n := len(phoneTabs) - 1
-	out := append(slices.Clone(phoneTabs[:n]), phoneTabDef{"routes", "路由组", "Routes", tabSplit}, phoneTabs[n])
+	out := append(slices.Clone(phoneTabs[:n]), phoneTabDef{id: "routes", zh: "路由组", en: "Routes", icon: tabSplit, symbol: "arrow.triangle.branch"}, phoneTabs[n])
 	out[0].zh = "总控" // the home is the desktop's, and goes by its name
 	return out
 }
@@ -121,11 +122,7 @@ func (u *UI) navRail(p *pal, under bool) {
 			if remoteUI() {
 				b.Style(s.Width(railW - 8)) // its plate clear of the rail's edges
 			}
-			remoteFollows(b, func() {
-				if u.page.Peek() != id {
-					u.railSelect(id)
-				}
-			})
+			remoteFollows(b, func() bool { return u.page.Get() == id }, func() { u.railSelect(id) })
 		}
 	})
 	if remoteUI() {

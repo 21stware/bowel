@@ -611,6 +611,9 @@ type mcpRoute struct {
 	Direct  bool   `json:"direct"`
 	// Reject: what this route gets is refused, not sent anywhere.
 	Reject bool `json:"reject,omitempty"`
+	// Ends is what the config group it is was switched to in place of a
+	// node: "DIRECT", "REJECT" or "PASS", on to the config's later rules.
+	Ends string `json:"ends,omitempty"`
 	// Auto: the route picks its fastest node by itself.
 	Auto bool `json:"auto,omitempty"`
 	// Node is the node it uses now (a node's name), "" for direct.
@@ -659,7 +662,7 @@ type mcpSite struct {
 func (a *App) mcpRoutes(snap Snapshot) []mcpRoute {
 	out := make([]mcpRoute, 0, len(snap.Routes))
 	for _, r := range snap.Routes {
-		v := mcpRoute{ID: r.ID, Name: r.Name, Summary: r.Summary, Direct: r.Direct, Reject: r.Reject, Auto: r.Auto, Node: r.Node, UserRules: r.Mine, Locked: r.Locked, Refused: r.Refused, Unheld: r.Unheld}
+		v := mcpRoute{ID: r.ID, Name: r.Name, Summary: r.Summary, Direct: r.Direct, Reject: r.Reject, Ends: r.Ends, Auto: r.Auto, Node: r.Node, UserRules: r.Mine, Locked: r.Locked, Refused: r.Refused, Unheld: r.Unheld}
 		if r.Node != "" {
 			v.NodeLabel = a.display(r.Node)
 			v.Sites = mcpSites(snap, r)
@@ -944,7 +947,7 @@ func (a *App) mcpServer() *mcp.Server {
 			},
 			{
 				Name: "list_connections", Title: "Connections", ReadOnly: true,
-				Description: "Recent connections, newest first: app, host, route (its id and routeName), node, rule (ruleName as the window words it), traffic, and for a blocked one why it was refused: rule (a blocking rule), quic (its group blocks QUIC), udp (its group is locked and the node carries no UDP), off (locked, takeover is off), node (its group has no usable node), stun or device. Filter by a part of the host or app.",
+				Description: "Recent connections, newest first: app, host, route (its id and routeName), node (empty when it went direct; with exitUnknown, a failed one whose group is known but not the node it tried), rule (ruleName as the window words it), traffic, and for a blocked one why it was refused: rule (a blocking rule), quic (its group blocks QUIC), udp (its group is locked and the node carries no UDP), off (locked, takeover is off), node (its group has no usable node), stun or device. Filter by a part of the host or app.",
 				Input: obj(map[string]any{
 					"filter": str("Only connections whose host or app contains this."),
 					"status": str("Only these: active, closed, failed or blocked (refused by a rule).", "active", "closed", "failed", "blocked"),
@@ -1362,7 +1365,7 @@ func (a *App) mcpServer() *mcp.Server {
 				Name: "update_settings", Title: "Change settings", Destructive: true,
 				Description: "Changes saved settings, by their keys as get_settings gives them (as {\"logLevel\": \"debug\", \"ipv6\": false}). A list replaces the whole list. The change is checked, then the core reloads; when the core refuses it, nothing is kept. Not here: mode (set_mode), takeover (set_takeover), rules (add_rule, remove_rule) and the agent policy (only the user sets it).",
 				Input: obj(map[string]any{
-					"changes": map[string]any{"type": "object", "description": "Keys and their new values.", "minProperties": 1},
+					"changes": map[string]any{"type": "object", "description": "Keys and their new values."},
 				}, "changes"),
 				Run: func(ctx context.Context, s *mcp.Session, raw json.RawMessage) (any, error) {
 					var p struct {
@@ -1441,7 +1444,11 @@ func (a *App) mcpServer() *mcp.Server {
 	srv.Instructions += "\n\n" + gatewayInstructions
 	srv.Tools = append(srv.Tools, a.routeGroupTools()...) // app_mcp_groups.go
 	srv.Tools = append(srv.Tools, a.skinTools()...)       // app_mcp_skins.go
-	return srv
+	if tools := a.processTools(); len(tools) > 0 {        // app_mcp_process.go
+		srv.Tools = append(srv.Tools, tools...)
+		srv.Instructions += "\n\n" + processInstructions
+	}
+	return a.answered(srv)
 }
 
 // ruleFor is the user's rule a target names: one with that value (and

@@ -21,6 +21,8 @@ On a phone, open a group, tap **Rename**, enter the new name and tap **Done** ab
 
 Addresses on the LAN, Tailscale and company VPNs go direct whatever the groups say, in global mode too; [developer networks](../dev-network.md) says which and why.
 
+Mainland sites, in Direct, tells its domains by the `cn` list of the GeoSite data. The `gfw` list of the same data holds sites that can't be reached from the mainland: a domain in both lists doesn't go direct but is left to Other. The exception is written under Mainland sites, and the address tester and Activity say the same. There is no such exception while Mainland sites or its `cn` rule is off. Nor is there when the data has no `gfw` list (after the GeoSite link was changed under [Settings › GeoData](settings.md#geodata)): those domains still go direct by the `cn` list. To keep one of these domains direct, add a rule of your own for it in Direct: your rules come before the exception.
+
 ## Choosing a node
 
 Click a group on the home page and choose its exit. Its node strategy is one of:

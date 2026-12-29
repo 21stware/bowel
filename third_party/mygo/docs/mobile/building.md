@@ -5,6 +5,8 @@
 ```sh
 mygo build -platform ios             # dist/ios-arm64/<slug>-<version>.ipa, signed
 mygo build -platform ios/simulator   # dist/ios-simulator/<name>.app
+mygo build -platform tvos            # dist/tvos-arm64/<slug>-<version>.ipa, signed
+mygo build -platform tvos/simulator  # dist/tvos-simulator/<name>.app
 mygo build -platform android         # dist/android/<slug>-<version>.apk and .aab
 mygo build -platform android/arm64   # one ABI: arm64, arm or amd64
 ```
@@ -72,6 +74,14 @@ app's certificate: its profile goes in it as `embedded.mobileprovision`, and
 it is signed with that profile's entitlements. `provisioningProfile` is its
 name, UUID or the path of a `.mobileprovision`; without one, the installed
 profile that best fits the extension's identifier and `ios.distribution`.
+
+A profile allows every kind of a capability: one with Network Extensions has
+packet tunnels, app proxies, content filters and more, and the keychain groups
+of the whole team. To claim only what the app uses, name a property list of it
+as `ios.entitlements`, and as an extension's own `entitlements`: the released
+app is signed with those and with what says whose it is. The build stops when
+the profile doesn't allow one of them.
+
 The identifier must start with the app's and a dot, as
 `com.example.vpn.tunnel`, or iOS refuses to install it, and its version and
 build number should be the app's, which App Store Connect checks. The
@@ -79,6 +89,41 @@ simulator's build signs extensions ad hoc. `mygo dev` on a device signs them
 with development profiles, and the development app, `com.example.vpn.dev`,
 carries the extension as `com.example.vpn.dev.tunnel`: derive the extension's
 identifier in the app's code from `Bundle.main.bundleIdentifier`.
+
+## Apple TV
+
+`mygo build -platform tvos` builds the app for Apple TV, for a project whose
+interface is native (`ui`): tvOS has no web views. Go has no tvOS of its own,
+so the code is the iOS app's, `GOOS=ios`, built with Apple TV's SDK and the
+build tag `tvos`:
+
+```go
+//go:build tvos
+
+package main
+
+const onTV = true
+```
+
+Go files for iPhones and iPads alone say `//go:build ios && !tvos`, and Swift
+tells the two apart with `#if os(tvOS)`. A native module or plugin for iOS is
+built for tvOS too where the app's packages use it: name `.tvOS(.v17)` among
+the platforms of its `Package.swift`, or keep its package out with the tag.
+
+The remote's presses reach the app as keys, which
+[`SetSpatialFocus`](../ui/input.md) turns into moves of the focus: the arrows,
+also by swiping on the touch surface, and the center as Enter. The Back button is the app's as long as something in it takes Escape
+or Back; with nothing left to close, it leaves the app, as tvOS asks for. A
+window is 960 by 540 points, drawn at the screen's full resolution. A text
+field brings up the system's keyboard over the whole screen, where an iPhone
+nearby can type.
+
+An app has no folder on Apple TV that lasts but its caches, which the system
+empties when it needs the space, and up to 500 KB in `UserDefaults`.
+
+The `tvos` section of the configuration sets the rest (see
+[Configuration](../configuration.md#tvos)). There is no `mygo dev` for Apple
+TV yet.
 
 ## Publishing
 
@@ -152,6 +197,12 @@ dev server's host, and release builds don't unless the app asks.
 and later, a PNG of 432×432 or more over a color. Launchers crop to the middle
 72/108 of it and may move it, so keep what matters there. `icon` stays what
 older systems show.
+
+**iOS's icon** is square and opaque, and iOS cuts its corners: a PNG `icon`
+with room around it or corners of its own, as a desktop's, is drawn over white
+and shows a white edge. Set `ios.icon` to an Icon Composer `.icon`, the one
+`macos.icon` takes, to use that instead; it has its own dark and tinted
+appearances and needs Xcode 26 or later.
 
 Set `ios.darkIcon` or `ios.tintedIcon` to add Home Screen appearances
 on iOS and iPadOS 18 or later. Both are optional PNG paths relative to

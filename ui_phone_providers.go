@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/provider"
 )
 
 func init() {
@@ -84,7 +85,7 @@ func (u *UI) provPhoneList(p *pal) {
 		})
 		at := ui.NewScrollState()
 		phoneTitleEdge(p, at)
-		ui.ScrollView().Key("phone-provs").TrackScroll(at).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), style.Padding(0, 0, space4, 0)).Children(func() {
+		ui.ScrollView().Key("phone-provs").TrackScroll(at).Style(style.Grow(1), style.Basis(0), style.MinHeight(0), u.underTabs("providers", 0, space4)).Children(func() {
 			ui.Show(func() bool { return count() == 0 }, func() {
 				ui.Column().Style(style.Padding(0, phoneX)).Children(func() { u.provEmpty(p) })
 			}, func() {
@@ -224,46 +225,53 @@ func (u *UI) provPhoneDock(p *pal) {
 	more := phoneSheetOpen("prov-add")
 	scan := phoneSheetOpen("prov-scan")
 	typed := func() bool { return strings.TrimSpace(pr.input.Get()) != "" }
-	ui.Column().Key("dock").Style(style.NoShrink(true), style.Background(p.paper), style.BorderColor(p.hair2), style.Padding(space2, phoneX, space2, phoneX), style.Gap(space2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-		ui.Show(typed, func() { u.provDetectLine(p) })
-		ui.Row().Style(style.Gap(space2), style.Align(style.End)).Children(func() {
-			ui.Box().Key("field").Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
-				u.provField(p, u.provAdd).Lines(1, 4).Placeholder(i18n.T("粘贴订阅或节点链接", "Paste a link")). // the longer English wrapped in the one line
-															Style(style.Width(style.Fill), style.MinHeight(phoneTap), style.Padding(11, 12), style.Radius(p.r(radiusPanel)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.FontSize(phoneTextBody),
-						style.FocusWithin(style.BorderColor(p.ink)))
-			})
-			// 添加 while there is text or it is being added, 扫码 otherwise.
-			const (
-				dockScan = iota
-				dockAdd
-				dockAdding
-			)
-			ui.DynamicOn(func() int {
-				switch {
-				case u.pending("add"):
-					return dockAdding
-				case typed():
-					return dockAdd
-				}
-				return dockScan
-			}, func(st int) {
-				if st == dockScan {
-					u.provPhoneIcon(p, "scan", scanIcon, i18n.T("扫码", "Scan QR")).OnClick(func() { scan.Set(true) })
-					return
-				}
-				label := i18n.T("添加", "Add")
-				if st == dockAdding {
-					label = i18n.T("添加中…", "Adding…")
-				}
-				phoneBtn(p, label, true).Key("add").OnClick(func() {
-					if st != dockAdding {
-						u.provAdd(pr.input.Peek())
-					}
-				})
-			})
-			u.provPhoneIcon(p, "more", nil, i18n.T("更多添加方式", "More ways to add")).OnClick(func() { more.Set(true) })
+	if glassTabs() { // the system's (provBarDock); what it adds as is over it
+		u.overDock(p, "providers", typed, func() {
+			ui.Row().Style(style.AlignSelf(style.Start), style.MaxWidth(style.Fill), style.Padding(6, 12), style.Radius(p.r(radiusPanel)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair)).
+				Children(func() { u.provDetectLine(p) })
 		})
-	})
+	} else {
+		ui.Column().Key("dock").Style(style.NoShrink(true), style.Background(p.paper), style.BorderColor(p.hair2), style.Padding(space2, phoneX, space2, phoneX), style.Gap(space2), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+			ui.Show(typed, func() { u.provDetectLine(p) })
+			ui.Row().Style(style.Gap(space2), style.Align(style.End)).Children(func() {
+				ui.Box().Key("field").Style(style.Grow(1), style.Basis(0), style.MinWidth(0)).Children(func() {
+					u.provField(p, u.provAdd).Lines(1, 4).Placeholder(i18n.T("粘贴订阅或节点链接", "Paste a link")). // the longer English wrapped in the one line
+																Style(style.Width(style.Fill), style.MinHeight(phoneTap), style.Padding(11, 12), style.Radius(p.r(radiusPanel)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair), style.FontSize(phoneTextBody),
+							style.FocusWithin(style.BorderColor(p.ink)))
+				})
+				// 添加 while there is text or it is being added, 扫码 otherwise.
+				const (
+					dockScan = iota
+					dockAdd
+					dockAdding
+				)
+				ui.DynamicOn(func() int {
+					switch {
+					case u.pending("add"):
+						return dockAdding
+					case typed():
+						return dockAdd
+					}
+					return dockScan
+				}, func(st int) {
+					if st == dockScan {
+						u.provPhoneIcon(p, "scan", scanIcon, i18n.T("扫码", "Scan QR")).OnClick(func() { scan.Set(true) })
+						return
+					}
+					label := i18n.T("添加", "Add")
+					if st == dockAdding {
+						label = i18n.T("添加中…", "Adding…")
+					}
+					phoneBtn(p, label, true).Key("add").OnClick(func() {
+						if st != dockAdding {
+							u.provAdd(pr.input.Peek())
+						}
+					})
+				})
+				u.provPhoneIcon(p, "more", nil, i18n.T("更多添加方式", "More ways to add")).OnClick(func() { more.Set(true) })
+			})
+		})
+	}
 	paste := phoneAction{label: i18n.T("从剪贴板粘贴", "Paste from the clipboard"), sub: i18n.T("订阅链接、节点链接或 Clash 配置", "A subscription link, node links or a Clash config"), run: func() {
 		if s := strings.TrimSpace(c.Clipboard().Text()); s != "" {
 			u.provFill(s)
@@ -334,7 +342,6 @@ func (u *UI) provPhoneIcon(p *pal, key string, icon *ui.SVG, label string) ui.El
 // provPhoneDetail 是推进来的来源详情：名字和用量，更新 / 测速 / 启用，
 // 说明，再是节点列表；其余操作在「更多」里。
 func (u *UI) provPhoneDetail(p *pal, r *ui.Route, id string) {
-	c := ui.Current()
 	pr := &u.prov
 	shown := func() bool { return u.phoneShown(r) }
 	// The dialogs this page opens (分享, 删除, 链, …) show over it: drawn
@@ -358,26 +365,31 @@ func (u *UI) provPhoneDetail(p *pal, r *ui.Route, id string) {
 		busy := ui.NewMemo(func() bool { return u.provBusy(cur.Get()) })
 		nodes := ui.NewMemoFunc(func() []NodeView { return u.provNodesOf(id) }, provSame)
 		more := phoneSheetOpen("prov-more:" + id)
-		ui.ScrollView().Key("prov:"+id).Style(style.Grow(1), style.Basis(0), style.MinHeight(0)).Children(func() {
-			ui.Column().Style(style.Gap(space2), style.Padding(space1, phoneX, space3, phoneX)).Children(func() {
-				// The page's head says the name: it isn't said twice, but
-				// while it is renamed.
-				ui.Show(func() bool { return pr.renaming.Get() == id }, func() { u.provPhoneRename(p, id) })
-				ui.Row().Style(style.Wrap(true), style.GapX(space3), style.GapY(space2), style.Align(style.Center)).Children(func() {
-					ui.Dynamic(func() {
-						pv := cur.Get()
-						u.provGauge(p, pv)
-						u.provPhoneMeta(p, pv, busy.Get())
+		scroll := ui.ScrollView().Key("prov:"+id).Style(style.Grow(1), style.Basis(0), style.MinHeight(0))
+		room := scroll.Size()
+		scroll.Children(func() {
+			// As tall as the page at least, for the card to reach its end.
+			ui.Column().Style(style.NoShrink(true), style.MinHeight(func() float32 { return room.Get().Height })).Children(func() {
+				ui.Column().Style(style.Gap(space2), style.Padding(space1, phoneX, space3, phoneX)).Children(func() {
+					// The page's head says the name: it isn't said twice, but
+					// while it is renamed.
+					ui.Show(func() bool { return pr.renaming.Get() == id }, func() { u.provPhoneRename(p, id) })
+					ui.Row().Style(style.Wrap(true), style.GapX(space3), style.GapY(space2), style.Align(style.Center)).Children(func() {
+						ui.Dynamic(func() {
+							pv := cur.Get()
+							u.provGauge(p, pv)
+							u.provPhoneMeta(p, pv, busy.Get())
+						})
 					})
+					ui.Row().Style(style.Wrap(true), style.Gap(space2), style.Align(style.Center), style.Margin(space1, 0, 0, 0)).Children(func() {
+						ui.Dynamic(func() { u.provPhoneActions(p, cur.Get(), busy.Get(), more) })
+					})
+					ui.Dynamic(func() { u.provLines(p, cur.Get(), nodes.Get()) })
 				})
-				ui.Row().Style(style.Wrap(true), style.Gap(space2), style.Align(style.Center), style.Margin(space1, 0, 0, 0)).Children(func() {
-					ui.Dynamic(func() { u.provPhoneActions(p, cur.Get(), busy.Get(), more) })
+				// The nodes on the card, under a line, as the desktop's table.
+				ui.Column().Key("body").Style(style.Grow(1), style.NoShrink(true), style.Margin(space2, 0, 0, 0), style.Background(p.card), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)).Children(func() {
+					u.provPhoneNodes(p, cur)
 				})
-				ui.Dynamic(func() { u.provLines(p, cur.Get(), nodes.Get()) })
-			})
-			// The nodes on the card, under a line, as the desktop's table.
-			ui.Column().Key("body").Style(style.MinHeight(func() float32 { return c.Size().Get().Height / 2 }), style.Margin(space2, 0, 0, 0), style.Background(p.card), style.BorderColor(p.hair), style.BorderWidth(1, 0, 0, 0)).Children(func() {
-				u.provPhoneNodes(p, cur)
 			})
 		})
 		ui.Dynamic(func() { u.provPhoneMore(p, cur.Get(), more) })
@@ -503,7 +515,7 @@ func (u *UI) provPhoneTest(p *pal, pv ProviderView) {
 			return opts
 		}
 		n := fmt.Sprintf(i18n.T("测 %d 个节点", "Tests %d nodes"), pv.Nodes)
-		if h := len(pv.Hidden); h > 0 {
+		if h := pv.Off(); h > 0 {
 			n += fmt.Sprintf(i18n.T("，不使用的 %d 个不测", "; the %d not in use are skipped"), h)
 		}
 		phoneSheetFit(p, open, i18n.T("测速", "Test"), n, func(w float32) float32 {
@@ -592,6 +604,9 @@ func (u *UI) provPhoneMore(p *pal, pv ProviderView, open *ui.Signal[bool]) {
 	}
 	if pv.Kind == "subscription" || pv.Kind == "link" {
 		acts = append(acts, phoneAction{label: i18n.T("分享", "Share"), sub: i18n.T("二维码和链接", "QR code and link"), run: func() { u.provShareOpen(id) }})
+	}
+	for _, k := range pv.HiddenTypes { // taken out of use by the list's groups, 按协议
+		acts = append(acts, phoneAction{label: fmt.Sprintf(i18n.T("恢复使用 %s 协议", "Bring %s back into use"), provider.KindWord(k)), run: func() { u.provHideKind(id, k, false) }})
 	}
 	acts = append(acts, phoneAction{label: i18n.T("删除", "Delete"), danger: true, run: func() {
 		pr.delID = id

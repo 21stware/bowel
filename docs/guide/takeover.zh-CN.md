@@ -17,7 +17,7 @@ TUN 的协议栈、严格路由、MTU 和接管系统 DNS 在「设置 › TUN�
 
 macOS 和 Linux 在第一次开启 TUN 时需要管理员授权：macOS 是系统自己的对话框，Linux 通过 polkit（`pkexec`）。Bowel 更新后如果内核换了，会再要一次。
 
-Windows 每次启动 TUN 内核都会弹一次用户账户控制（UAC）提示，开着 TUN 时开机自启 Bowel 也会弹。原因见[使用限制](limits.zh-CN.md#tun-的授权)。
+Windows 每次启动 TUN 内核都会弹一次用户账户控制（UAC）提示，开着 TUN 时开机自启 Bowel 也会弹。打开了「静默启动」就不弹：TUN 先等着，你在 Bowel 里点「授权」后才启动，系统代理照常生效。原因见[使用限制](limits.zh-CN.md#tun-的授权)。
 
 在使用 systemd-resolved 的 Linux 上，这次授权还会留下一条 polkit 规则，允许当前用户把解析器指向 TUN 网卡（内核每次启动 TUN 都要这么做）。没有这条规则时（polkit 早于 0.106，不读取这类规则），每次启动 TUN 桌面都会连问三次密码。
 

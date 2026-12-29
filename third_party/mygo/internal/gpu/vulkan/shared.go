@@ -373,6 +373,15 @@ func pickDevice(cands []*candidate, pick string, software bool) (*candidate, err
 	return best, nil
 }
 
+// nonConformantHasvk reports whether driver properties describe Mesa's
+// incomplete Intel Vulkan driver (hasvk for Ivy Bridge/Haswell), which
+// reports VK_DRIVER_ID_INTEL_OPEN_SOURCE_MESA (6) with conformanceVersion
+// 0.0.0.0, hangs rcs0, and corrupts partial redraws. Other drivers that
+// report 0.0.0.0 (such as PanVK on Mali) are left alone.
+func nonConformantHasvk(drv *physicalDeviceDriverProperties) bool {
+	return drv.driverID == driverIDIntelOpenSourceMesa && drv.conformanceVersion == ([4]byte{})
+}
+
 // examine finds what a physical device has, and whether it can draw.
 func (d *device) examine(index int, phys uintptr, api uint32) *candidate {
 	c := &candidate{phys: phys, index: index, exts: map[string]bool{}}
@@ -392,6 +401,16 @@ func (d *device) examine(index int, phys uintptr, api uint32) *candidate {
 		call(d.inst.enumerateDeviceExtensionProperties, phys, 0, uintptr(unsafe.Pointer(&n)), uintptr(unsafe.Pointer(&exts[0])))
 		for _, e := range exts[:n] {
 			c.exts[gostr(e.name[:])] = true
+		}
+	}
+	if c.api >= apiVersion12 || c.exts["VK_KHR_driver_properties"] {
+		var drv physicalDeviceDriverProperties
+		drv.sType = stPhysicalDeviceDriverProperties
+		p2 := physicalDeviceProperties2{sType: stPhysicalDeviceProperties2, next: unsafe.Pointer(&drv)}
+		call(d.inst.getPhysicalDeviceProperties2, phys, uintptr(unsafe.Pointer(&p2)))
+		if nonConformantHasvk(&drv) {
+			c.usable = "driver is not Vulkan-conformant"
+			return c
 		}
 	}
 	dyn := dynamicRenderingFeatures{sType: stDynamicRenderingFeatures}

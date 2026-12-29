@@ -538,6 +538,9 @@ func (u *UI) drawerPolicies(p *pal, rid string) {
 						return say(key)
 					}).OnClick(func() { u.setDrawerType(rid, key) }).
 					OnKey(func(e ui.KeyEvent) bool {
+						if remoteUI() {
+							return false // a remote's arrows go by where things are: ↓ to the nodes
+						}
 						by := 0
 						switch e.Key {
 						case ui.KeyRight, ui.KeyDown:

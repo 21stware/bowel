@@ -591,11 +591,16 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 		return s
 	}
 	// Under the title bar, the map goes on behind it (mapHeadView).
-	bar := c.TitleBar()
+	above := func() float32 {
+		if h.head.above == nil {
+			return 0
+		}
+		return ui.Untrack(h.head.above)
+	}
 	frame := func(r ui.Rect) mapFrame {
 		f := mapFrame{Rect: r, left: box.X < .5}
-		if h := u.home.board; !phone && h != nil && u.mapUnderBar(h.Peek()) {
-			f.above = max(bar.Peek().Height, 50)
+		if b := u.home.board; phone && strip && glassTabs() || !phone && b != nil && u.mapUnderBar(b.Peek()) {
+			f.above = above()
 		}
 		return f
 	}
@@ -895,9 +900,6 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 		})
 	}
 	landEl.Draw(func(pt *ui.Painter, r ui.Rect) {
-		if tvNoMap() {
-			return // a TV shows the numbers, not the map (ui_tv_plain.go)
-		}
 		paintLand(pt, frame(r), r)
 		if !small {
 			mapSurface(pt, r, p, !ui.Untrack(shown))
@@ -905,9 +907,9 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	})
 	// Behind the title bar. all is that part and the cell.
 	under := func(all ui.Rect) (mapFrame, bool) {
-		k := max(bar.Peek().Height, 50)
+		k := above()
 		f := frame(ui.Rect{X: all.X, Y: all.Y + k, W: all.W, H: all.H - k})
-		return f, f.above > 0 && !tvNoMap()
+		return f, f.above > 0
 	}
 	// seen is how much of an arc shows there at (x, y).
 	seen := func(f mapFrame, quiet []ui.Rect, x, y float32) float32 { return f.rise(y) * clearOf(quiet, x, y) }
@@ -932,9 +934,6 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	// Static arcs, marks, and city labels paint only when the model, view,
 	// eases, or overlays change — never on comet frames.
 	staticEl.Draw(func(pt *ui.Painter, r ui.Rect) {
-		if tvNoMap() {
-			return
-		}
 		g := evalGeom(pt, r)
 		if g.easing {
 			pt.AnimationFrame()
@@ -1287,13 +1286,19 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	// Motion layer: only comets and the live pulse around you, drawn with
 	// GPU SDF fills/borders and 2-point polylines so zero masks enter the
 	// shared glyph/mask atlas.
+	// motionAt is the time they are drawn at, which stands still while the
+	// map does: each refresh of what it shows paints it again then too.
+	var held time.Time
+	motionAt := func(pt *ui.Painter) time.Time {
+		if held.IsZero() || ui.Untrack(shown) {
+			held = pt.Now()
+		}
+		return held
+	}
 	// comets paints them, each as much as part says shows where it is, and
 	// says whether any is on its way.
 	comets := func(pt *ui.Painter, part func(x, y float32) float32) bool {
-		now := pt.Now()
-		if tvPlain() {
-			now = time.UnixMilli(0) // a TV's map holds still (ui_tv_plain.go)
-		}
+		now := motionAt(pt)
 		if h.flows == nil {
 			h.flows = map[string]*mapFlow{}
 		}
@@ -1348,22 +1353,18 @@ func (u *UI) mapCell(p *pal, v string, box ui.Rect) {
 	}
 	whole := func(float32, float32) float32 { return 1 }
 	motionEl.Draw(func(pt *ui.Painter, r ui.Rect) {
-		if tvNoMap() || !m.flowing {
+		if !m.flowing {
 			return
 		}
 		moving := comets(pt, whole)
-		now := pt.Now()
-		if tvPlain() {
-			now = time.UnixMilli(0)
-		}
-		pulse := float32(math.Mod(float64(now.UnixMilli())/60, 14))
+		pulse := float32(math.Mod(float64(motionAt(pt).UnixMilli())/60, 14))
 		for _, y := range mc.yous {
 			strokeCircle(pt, y[0], y[1], 8+pulse, 1, mc.col.Alpha(max(0, .3-pulse/46)))
 		}
 		if mapTrace != nil || youTrace != nil || turnsTrace != nil || statsTrace != nil || legendTrace != nil || cardTrace != nil || phoneSpeedTrace != nil {
 			staticEl.Repaint()
 		}
-		if tvPlain() || !ui.Untrack(shown) {
+		if !ui.Untrack(shown) {
 			return
 		}
 		switch {

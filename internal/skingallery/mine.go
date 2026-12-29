@@ -31,7 +31,7 @@ func (s *Store) CheckOwn(dir string) (Meta, error) {
 		}
 		return m, Findings{{"skin.json", "not JSON: " + err.Error()}}
 	}
-	m, found := Check(dir, m.ID, s.Schema, s.Engine)
+	m, found := Check(dir, m.ID, s.schema(), s.Engine)
 	if len(found) > 0 {
 		return m, found
 	}

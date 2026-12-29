@@ -4,7 +4,6 @@ import UIKit
 import WebKit
 import UserNotifications
 import UniformTypeIdentifiers
-import Security
 import Network
 
 final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocumentPickerDelegate {
@@ -182,7 +181,7 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
         Navigation.shared.push(w, over: p, title: c.title, animated: c.animated, hideTabs: c.hideTabs)
     }
     func setStack(_ c: SetStackCall) -> SetStackReply {
-        if let w = windows[c.id] { Navigation.shared.setStack(w, titles: c.titles, keys: c.keys, hideTabs: c.hideTabs) }
+        if let w = windows[c.id] { Navigation.shared.setStack(w, titles: c.titles, keys: c.keys, hideTabs: c.hideTabs, noBar: c.noBar) }
         return SetStackReply()
     }
     func stackShown(_ c: StackShownCall) { windows[c.id].map { Navigation.shared.stackShown($0) } }
@@ -344,49 +343,6 @@ final class Host: NSObject, HostCalls, UNUserNotificationCenterDelegate, UIDocum
         guard let u = URL(string: c.url) else { return r }
         UIApplication.shared.open(u)
         r.ok = true
-        return r
-    }
-
-    func secretQuery(_ service: String, _ account: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
-    }
-
-    func secretGet(_ c: SecretGetCall) -> SecretGetReply {
-        var r = SecretGetReply()
-        var q = secretQuery(c.service, c.account)
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        let status = SecItemCopyMatching(q as CFDictionary, &out)
-        switch status {
-        case errSecSuccess:
-            r.value = Array((out as? Data) ?? Data())
-            r.found = true
-        case errSecItemNotFound:
-            break
-        default:
-            r.error = "mygo: keychain error \(status)"
-        }
-        return r
-    }
-
-    func secretSet(_ c: SecretSetCall) -> SecretSetReply {
-        var r = SecretSetReply()
-        let q = secretQuery(c.service, c.account)
-        let attrs: [String: Any] = [kSecValueData as String: Data(c.value),
-                                    kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
-        var status = SecItemUpdate(q as CFDictionary, attrs as CFDictionary)
-        if status == errSecItemNotFound {
-            status = SecItemAdd(q.merging(attrs) { $1 } as CFDictionary, nil)
-        }
-        if status != errSecSuccess { r.error = "mygo: keychain error \(status)" }
-        return r
-    }
-
-    func secretDelete(_ c: SecretDeleteCall) -> SecretDeleteReply {
-        var r = SecretDeleteReply()
-        let status = SecItemDelete(secretQuery(c.service, c.account) as CFDictionary)
-        if status != errSecSuccess, status != errSecItemNotFound { r.error = "mygo: keychain error \(status)" }
         return r
     }
 

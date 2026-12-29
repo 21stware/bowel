@@ -17,7 +17,7 @@ TUN's stack, strict route, MTU and DNS takeover are set in Settings › TUN; see
 
 On macOS and Linux, TUN asks for an administrator the first time you turn it on: macOS in its own dialog, Linux through polkit (`pkexec`). It asks again after a Bowel update that changes the core.
 
-On Windows, every start of TUN's core shows a User Account Control (UAC) prompt, including when Bowel opens at login with TUN on. [Limits](limits.md#tuns-authorization) explains why.
+On Windows, every start of TUN's core shows a User Account Control (UAC) prompt, including when Bowel opens at login with TUN on. With Start hidden on it doesn't: TUN waits and starts once you click Authorize in Bowel, while the system proxy works as usual. [Limits](limits.md#tuns-authorization) explains why.
 
 On Linux with systemd-resolved, that authorization also leaves a polkit rule letting your user point the resolver at the TUN device, which the core does every time TUN starts. Without it (polkit older than 0.106, which reads no such rules) the desktop asks for a password three times at each start.
 

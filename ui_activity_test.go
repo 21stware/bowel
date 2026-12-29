@@ -1163,6 +1163,49 @@ func TestActivityFailedRow(t *testing.T) {
 	}
 }
 
+// A failed connection whose exit isn't known is not told as direct (#728):
+// its row has the group alone, its detail and the filter say the exit is
+// unknown.
+func TestActivityFailedExitUnknown(t *testing.T) {
+	u := actUI(t)
+	now := time.Now()
+	gone := Conn{ID: "f1", App: "curl", Host: "refused.example", Port: 80, Network: "tcp", Rule: "Match", Route: "ai", Chain: []string{"AI 服务"},
+		Start: now, End: now, Status: "failed", Error: "can not connect remote err code: 403", ExitUnknown: true}
+	direct := gone
+	direct.ID, direct.Host, direct.Route, direct.Chain, direct.ExitUnknown = "f2", "closed.example", "direct", []string{"直连"}, false
+	u.act.apply([]Conn{gone, direct}, nil)
+	u.act.status.Set(slices.Index(actStatuses, "failed"))
+	tt := ui.NewTester(u.view, 1060, 760)
+	tt.Advance(time.Second)
+	if !tt.HasExactText("AI 服务") || hasTextPart(tt, "AI 服务 · ") {
+		t.Errorf("the row, want the group alone: %q", tt.Texts())
+	}
+	for q, want := range map[string]string{"node:直连": "f2", "node:未知出口": "f1"} {
+		u.act.q.Set(q)
+		if rows := u.actFiltered(); len(rows) != 1 || rows[0].ID != want {
+			t.Errorf("%s keeps %+v, want %s", q, rows, want)
+		}
+	}
+	u.act.q.Set("")
+	if got := u.actOptions("node"); len(got) != 2 {
+		t.Errorf("the filter's exits: %+v", got)
+	}
+	u.act.open.Set("f1")
+	tt.Frame()
+	tt.Advance(time.Second)
+	if !tt.HasText("未知出口") || !hasTextPart(tt, "没有记是哪个节点") || hasTextPart(tt, "本机网络") {
+		t.Errorf("the detail, want 未知出口: %q", tt.Texts())
+	}
+	shot(t, tt, "activity-open-failed-unknown")
+	u.act.open.Set("f2")
+	tt.Frame()
+	tt.Advance(time.Second)
+	if hasTextPart(tt, "未知出口") || !hasTextPart(tt, "本机网络") {
+		t.Errorf("a direct one's detail, want 本机网络: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
+
 // When the fastest connection drops in rank, the new leader takes
 // its place at the top without scrolling the table.
 func TestActivityRateSortKeepsPosition(t *testing.T) {
@@ -1467,4 +1510,50 @@ func TestActivityLogEscapeScopedToTab(t *testing.T) {
 		t.Errorf("Escape in logs: closes %d, logOpen %d", u.closes, u.act.logOpen.Peek())
 	}
 	noUntracked(t, tt)
+}
+
+// TestRuleWordsOfTwoLists: the line that takes the names two GeoSite lists
+// both hold is said by the lists' names, as the other rules are; a logic
+// rule of another shape stays as the core has it.
+func TestRuleWordsOfTwoLists(t *testing.T) {
+	if got := ruleWords("AND", "((GeoSite,cn) && (GeoSite,gfw))"); got != "域名同时在 cn 和 gfw 分类里" {
+		t.Errorf("two lists: %q", got)
+	}
+	if got := ruleWords("AND", "((Network,udp) && (DstPort,443))"); got != "AND,((Network,udp) && (DstPort,443))" {
+		t.Errorf("another logic rule: %q", got)
+	}
+}
+
+// A connection at the end of the list, opened, brings its detail into view:
+// the list had nowhere to scroll to until the detail had made it longer.
+func TestActivityLastRowShowsItsDetail(t *testing.T) {
+	const w, h = 1060, 760
+	u := stressUI()
+	u.page.Set("activity")
+	u.act.apply(stressConns(200), nil)
+	u.act.status.Set(slices.Index(actStatuses, "all"))
+	tt := ui.NewTester(u.view, w, h)
+	tt.Advance(time.Second)
+	rows := u.actFiltered()
+	first, ok := findPart(tt, rows[0].Host)
+	if !ok {
+		t.Fatal("the first row is not shown")
+	}
+	last := rows[len(rows)-1]
+	for i := 0; i < 100 && !visiblePart(tt, last.Host, h); i++ {
+		tt.Scroll(ui.Point{X: first.X + 5, Y: first.Y + 5}, 0, 2000)
+		tt.Advance(50 * time.Millisecond)
+	}
+	b, ok := findPart(tt, last.Host)
+	if !ok {
+		t.Fatal("the last row is not shown")
+	}
+	tt.ClickAt(ui.Point{X: b.X + b.W/2, Y: b.Y + b.H/2})
+	tt.Advance(2 * time.Second)
+	if u.act.open.Peek() != last.ID {
+		t.Fatalf("open %q, want the last row %q", u.act.open.Peek(), last.ID)
+	}
+	if !visible(tt, "只看这个应用", w, h) {
+		t.Error("the last row's detail opens below the window")
+	}
 }

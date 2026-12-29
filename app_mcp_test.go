@@ -327,6 +327,55 @@ func TestMCPChanges(t *testing.T) {
 	}
 }
 
+// TestMCPFreeObjects: an object that takes any keys says no more than its
+// type and what it is for. Some model servers refuse a whole request, with
+// every tool in it, over a minProperties there (#737), so an empty one is
+// refused by the tool itself.
+func TestMCPFreeObjects(t *testing.T) {
+	a, asks, _ := mcpApp(t)
+	srv := a.mcpServer()
+	free := 0
+	var walk func(at string, v any)
+	walk = func(at string, v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			if _, listed := v["properties"]; v["type"] == "object" && !listed {
+				free++
+				for k := range v {
+					if k != "type" && k != "description" {
+						t.Errorf("%s takes any keys and has %s", at, k)
+					}
+				}
+			}
+			for k, sub := range v {
+				walk(at+"."+k, sub)
+			}
+		case []any:
+			for _, sub := range v {
+				walk(at+"[]", sub)
+			}
+		}
+	}
+	for _, tool := range srv.Tools {
+		b, err := json.Marshal(tool.Input) // as tools/list sends it
+		if err != nil {
+			t.Fatal(err)
+		}
+		var in any
+		if err := json.Unmarshal(b, &in); err != nil {
+			t.Fatal(err)
+		}
+		walk(tool.Name, in)
+	}
+	if free == 0 {
+		t.Error("found no object that takes any keys: update_settings has one")
+	}
+
+	if _, err := callTool(t, srv, &mcp.Session{}, "update_settings", map[string]any{"changes": map[string]any{}}); err == nil || *asks != 0 {
+		t.Errorf("no changes: %v, asks %d", err, *asks)
+	}
+}
+
 func TestMCPCommand(t *testing.T) {
 	if got := mcpClaudeCommand("/Applications/bowel.app/Contents/MacOS/bowel"); got != "claude mcp add --scope user bowel -- /Applications/bowel.app/Contents/MacOS/bowel mcp" {
 		t.Errorf("command: %s", got)

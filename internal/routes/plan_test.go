@@ -121,6 +121,30 @@ func TestGooglePlayExcepted(t *testing.T) {
 	}
 }
 
+// TestBlockedExceptedByTheData: 国内网站 leaves the domains of its cn list
+// that the gfw list holds too to the default route, by one line, and only
+// while the data is known to hold a gfw list: with none, or no data to tell
+// by, a line naming it would have the core refuse the whole config.
+func TestBlockedExceptedByTheData(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		site []string
+		want bool
+	}{
+		{"a gfw list", []string{"cn", "gfw"}, true},
+		{"no gfw list", []string{"cn"}, false},
+		{"no data", nil, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			withGeoLists(t, c.site, nil)
+			lines := lineTexts(Build(Plan{}, nil), nil)
+			if got := slices.Contains(lines, "AND,((GEOSITE,cn),(GEOSITE,gfw))→default"); got != c.want {
+				t.Errorf("the line of both lists is there: %v, want %v, in %q", got, c.want, lines)
+			}
+		})
+	}
+}
+
 // TestNoDuplicateLines: a user's rule in a built-in service is one line.
 func TestNoDuplicateLines(t *testing.T) {
 	users := []UserRule{{Kind: KindSuffix, Value: "claude.example", Route: "ai", Service: "claude"}}
@@ -304,6 +328,38 @@ func TestFindMatched(t *testing.T) {
 	}
 	if _, ok := FindMatched(all, "Match", ""); ok {
 		t.Error("Match has a home")
+	}
+}
+
+// TestFindMatchedException: a connection the core put down to an exception
+// of 国内网站's, the Play hosts' or its two lists', is 国内网站's to show, and
+// so is the exception's line in the address tester. A rule of the user's
+// that reads the same is found first, and the two lists' exception is none
+// while the data has no gfw list.
+func TestFindMatchedException(t *testing.T) {
+	withGeoLists(t, []string{"cn", "gfw"}, nil)
+	all := Build(Plan{}, nil)
+	for _, c := range []struct{ typ, payload, line string }{
+		{"DomainSuffix", "googleapis.cn", "DOMAIN-SUFFIX,googleapis.cn"},
+		{"AND", "((GeoSite,cn) && (GeoSite,gfw))", "AND,((GEOSITE,cn),(GEOSITE,gfw))"},
+	} {
+		if s, ok := FindMatched(all, c.typ, c.payload); !ok || s.ID != "cn" || s.Group != "direct" {
+			t.Errorf("%s,%s = %+v %v", c.typ, c.payload, s, ok)
+		}
+		if s, ok := FindExcept(all, c.line); !ok || s.ID != "cn" || s.Group != "direct" {
+			t.Errorf("%s = %+v %v", c.line, s, ok)
+		}
+	}
+	if s, ok := FindExcept(all, "GEOSITE,cn"); ok {
+		t.Errorf("a rule of the service's own is an exception of %+v", s)
+	}
+	users := []UserRule{{Kind: KindSuffix, Value: "googleapis.cn", Route: "ai"}}
+	if s, ok := FindMatched(Build(Plan{}, users), "DomainSuffix", "googleapis.cn"); !ok || s.ID != MineID("ai") {
+		t.Errorf("with a rule of the user's for it: %+v %v", s, ok)
+	}
+	withGeoLists(t, []string{"cn"}, nil)
+	if s, ok := FindMatched(Build(Plan{}, nil), "AND", "((GeoSite,cn) && (GeoSite,gfw))"); ok {
+		t.Errorf("with no gfw list in the data: %+v", s)
 	}
 }
 

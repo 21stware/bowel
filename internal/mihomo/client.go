@@ -13,7 +13,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 )
 
@@ -23,6 +22,18 @@ type Client struct {
 	secret string
 	http   *http.Client
 	stream *http.Client // without a timeout, for streaming endpoints
+
+	// The answers that are long and seldom change (see kept).
+	proxies   kept[proxiesAnswer]
+	providers kept[providersAnswer]
+}
+
+type proxiesAnswer struct {
+	Proxies map[string]Proxy `json:"proxies"`
+}
+
+type providersAnswer struct {
+	Providers map[string]ProxyProvider `json:"providers"`
 }
 
 // NewUnix returns a client of a controller listening on a unix socket
@@ -50,17 +61,31 @@ func newClient(base, secret string, t *http.Transport) *Client {
 }
 
 func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+	resp, err := c.send(ctx, method, path, body)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if out == nil {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return nil
+	}
+	return json.NewDecoder(resp.Body).Decode(out)
+}
+
+// send makes a request, and gives the answer unless it says it failed.
+func (c *Client) send(ctx context.Context, method, path string, body any) (*http.Response, error) {
 	var r io.Reader
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		r = bytes.NewReader(b)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.base+path, r)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if c.secret != "" {
 		req.Header.Set("Authorization", "Bearer "+c.secret)
@@ -70,24 +95,20 @@ func (c *Client) do(ctx context.Context, method, path string, body, out any) err
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
+		defer resp.Body.Close()
 		var e struct {
 			Message string `json:"message"`
 		}
 		b, _ := io.ReadAll(resp.Body)
 		if json.Unmarshal(b, &e) == nil && e.Message != "" {
-			return &apiError{e.Message}
+			return nil, &apiError{e.Message}
 		}
-		return fmt.Errorf("mihomo: %s %s: %s", method, path, resp.Status)
+		return nil, fmt.Errorf("mihomo: %s %s: %s", method, path, resp.Status)
 	}
-	if out == nil {
-		_, _ = io.Copy(io.Discard, resp.Body)
-		return nil
-	}
-	return json.NewDecoder(resp.Body).Decode(out)
+	return resp, nil
 }
 
 // apiError is what the core said of a request it refused or failed; any
@@ -203,12 +224,10 @@ func (p Proxy) results(tests []History) []History {
 }
 
 // Proxies is GET /proxies: the groups and the built-in proxies. The nodes
-// of proxy-providers are only in ProxyProviders.
+// of proxy-providers are only in ProxyProviders. While the core says the same
+// the map is the same too, for every caller: it is not to be written to.
 func (c *Client) Proxies(ctx context.Context) (map[string]Proxy, error) {
-	var v struct {
-		Proxies map[string]Proxy `json:"proxies"`
-	}
-	err := c.do(ctx, http.MethodGet, "/proxies", nil, &v)
+	v, err := getKept(ctx, c, "/proxies", &c.proxies)
 	return v.Proxies, err
 }
 
@@ -348,14 +367,14 @@ func streamJSON[T any](ctx context.Context, c *Client, path string, fn func(T)) 
 		return fmt.Errorf("mihomo: GET %s: %s", path, resp.Status)
 	}
 	sc := bufio.NewScanner(resp.Body)
-	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	sc.Buffer(nil, 1<<20)
 	for sc.Scan() {
-		line := strings.TrimSpace(sc.Text())
-		if line == "" {
+		line := bytes.TrimSpace(sc.Bytes())
+		if len(line) == 0 {
 			continue
 		}
 		var v T
-		if json.Unmarshal([]byte(line), &v) == nil {
+		if json.Unmarshal(line, &v) == nil {
 			fn(v)
 		}
 	}
@@ -374,11 +393,10 @@ type ProxyProvider struct {
 	UpdatedAt   time.Time `json:"updatedAt"`
 }
 
+// ProxyProviders is GET /providers/proxies: every provider with its nodes.
+// The map is shared, as Proxies' is.
 func (c *Client) ProxyProviders(ctx context.Context) (map[string]ProxyProvider, error) {
-	var v struct {
-		Providers map[string]ProxyProvider `json:"providers"`
-	}
-	err := c.do(ctx, http.MethodGet, "/providers/proxies", nil, &v)
+	v, err := getKept(ctx, c, "/providers/proxies", &c.providers)
 	return v.Providers, err
 }
 

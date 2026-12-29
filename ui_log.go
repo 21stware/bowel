@@ -338,10 +338,12 @@ func (u *UI) logDetail(p *pal, r logRow) {
 			if f.To != "" {
 				btn(p, i18n.T("只看这个目标", "Only this target")).Key("only-host").OnClick(func() { a.logQ.Set(f.To) })
 			}
-			btn(p, i18n.T("复制这一行", "Copy the line")).Key("copy").OnClick(func() {
-				c.Clipboard().SetText(r.Text)
-				u.toasts.Update(func(m []string) []string { return append(m, i18n.T("已复制", "Copied")) })
-			})
+			if clipboard() {
+				btn(p, i18n.T("复制这一行", "Copy the line")).Key("copy").OnClick(func() {
+					c.Clipboard().SetText(r.Text)
+					u.toasts.Update(func(m []string) []string { return append(m, i18n.T("已复制", "Copied")) })
+				})
+			}
 		})
 	})
 }

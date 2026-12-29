@@ -103,30 +103,6 @@ func TestPhoneSaysWhichWayTakeoverTurns(t *testing.T) {
 	noUntracked(t, tt)
 }
 
-// TestTVSaysWhichWayTakeoverTurns: the line over a TV's exit says it is
-// taking over while takeover turns on, and not while it turns off.
-func TestTVSaysWhichWayTakeoverTurns(t *testing.T) {
-	asTV(t)
-	u := fixtureUI()
-	tt := ui.NewTester(u.view, 960, 540)
-	defer tt.Close()
-	tvSettle(tt)
-	for _, c := range []struct {
-		on        bool
-		want, not string
-	}{
-		{false, "正在关闭", "正在接管…"},
-		{true, "正在接管…", "正在关闭"},
-	} {
-		u.editSnap(func(s *Snapshot) { s.Takeover.On, s.Pending = c.on, []string{"takeover"} })
-		tvSettle(tt)
-		if !tt.HasText(c.want) || tt.HasText(c.not) {
-			t.Errorf("while takeover turns %v the TV says %q", c.on, tt.Texts())
-		}
-	}
-	noUntracked(t, tt)
-}
-
 // TestHeroSaysWhichWayTakeoverTurns: the desktop's line under the hero
 // says it is taking over while takeover turns on, and not while it turns
 // off, as the phone's and the TV's do.
@@ -148,43 +124,6 @@ func TestHeroSaysWhichWayTakeoverTurns(t *testing.T) {
 		if !tt.HasText(c.want) || tt.HasText(c.not) {
 			t.Errorf("while takeover turns %v the hero says %q", c.on, tt.Texts())
 		}
-	}
-	noUntracked(t, tt)
-}
-
-// TestTVGroupsFollowTheCore: a TV's exit and its groups' cards, drawn
-// before the core has said which node its groups are on, say the nodes
-// once it does, with nothing else happening.
-func TestTVGroupsFollowTheCore(t *testing.T) {
-	asTV(t)
-	u := fixtureUI()
-	known := u.snap.Peek()
-	u.editSnap(func(s *Snapshot) {
-		s.Exit = nil
-		s.Routes = append([]RouteView(nil), s.Routes...)
-		for i := range s.Routes {
-			s.Routes[i].Node = ""
-		}
-	})
-	tt := ui.NewTester(u.view, 960, 540)
-	defer tt.Close()
-	tvSettle(tt)
-	if hasTextPart(tt, "香港 03 IPLC") {
-		t.Fatalf("an exit before the core said it: %q", tt.Texts())
-	}
-	u.editSnap(func(s *Snapshot) { s.Exit, s.Routes = known.Exit, known.Routes })
-	tvSettle(tt)
-	for _, r := range known.Routes {
-		if r.Node == "" || r.Direct || r.Reject {
-			continue
-		}
-		n, _ := u.node(r.Node)
-		if !hasTextPart(tt, r.Name+" · ") || !hasTextPart(tt, n.Display) {
-			t.Errorf("group %s on %s: not on its card in %q", r.Name, n.Display, tt.Texts())
-		}
-	}
-	if !hasTextPart(tt, "香港 03 IPLC") || hasTextPart(tt, "没有可用节点") {
-		t.Errorf("the core said its nodes, and the TV says %q", tt.Texts())
 	}
 	noUntracked(t, tt)
 }
@@ -323,87 +262,6 @@ func TestPhoneProviderAgoFollowsTheClock(t *testing.T) {
 	noUntracked(t, tt)
 }
 
-// The same on a TV's 管理提供商.
-func TestTVProviderAgoFollowsTheClock(t *testing.T) {
-	defer func(now func() time.Time) { uiNow = now }(uiNow)
-	asTV(t)
-	u := providersUIFixture(t)
-	u.page.Set("providers")
-	tt := ui.NewTester(u.view, 960, 540)
-	defer tt.Close()
-	tt.Advance(time.Second)
-	if !hasPart(tt, "10 分钟前更新") {
-		t.Fatalf("no 10 分钟前更新 in %q", tt.Texts())
-	}
-	later := uiNow().Add(5 * time.Minute)
-	uiNow = func() time.Time { return later }
-	tt.Advance(time.Minute)
-	if hasPart(tt, "10 分钟前更新") || !hasPart(tt, "15 分钟前更新") {
-		t.Errorf("five minutes on: %q", tt.Texts())
-	}
-	noUntracked(t, tt)
-}
-
-// A TV's choice in settings says the value saved now: it was handed the
-// one there was as the section opened, and kept that when the value came
-// from elsewhere (another device's settings, a nearby offer taken).
-func TestTVChoiceSaysTheValueNow(t *testing.T) {
-	u, tt := tvSetFixture(t)
-	defer tt.Close()
-	s := u.tvs()
-	s.full.Set("settings")
-	s.setSec.Set("core")
-	tt.Frame()
-	tt.Advance(time.Second)
-	was := u.shownSettings().LogLevel
-	if _, ok := tt.AccessNamed("日志级别, " + was); !ok {
-		t.Fatalf("no 日志级别, %s: %q", was, tt.Texts())
-	}
-	next := "debug"
-	if was == next {
-		next = "error"
-	}
-	u.editSnap(func(s *Snapshot) { s.Settings.LogLevel = next })
-	tt.Frame()
-	tt.Advance(time.Second)
-	if _, ok := tt.AccessNamed("日志级别, " + next); !ok {
-		t.Errorf("the log level set to %s elsewhere, the button: %q", next, tt.Texts())
-	}
-	noUntracked(t, tt)
-}
-
-// A group's ↑ and ↓ on a TV are named after the group as it is called
-// now: they kept the name it had when its row was made.
-func TestTVMovesAreNamedAfterTheGroupNow(t *testing.T) {
-	u, tt := tvFullFixture(t, "home", func(u *UI) {
-		u.openGroup("ai")
-		u.home.x.Set("routes")
-	})
-	defer tt.Close()
-	if _, ok := tt.AccessNamed("上移 流媒体"); !ok {
-		t.Fatalf("no 上移 流媒体: %q", tt.Texts())
-	}
-	u.editSnap(func(s *Snapshot) {
-		for i := range s.Routes {
-			if s.Routes[i].ID == "media" {
-				s.Routes[i].Name = "影音"
-			}
-		}
-	})
-	tt.Frame()
-	tt.Advance(time.Second)
-	if !tt.HasText("影音") {
-		t.Fatalf("the row did not take the new name: %q", tt.Texts())
-	}
-	if _, ok := tt.AccessNamed("上移 影音"); !ok {
-		t.Errorf("renamed 影音, its ↑ is not named after it")
-	}
-	if _, ok := tt.AccessNamed("上移 流媒体"); ok {
-		t.Errorf("renamed 影音, its ↑ still says 流媒体")
-	}
-	noUntracked(t, tt)
-}
-
 // An event in 刚刚 says the group it went through as that group is called
 // now, on its line and in its open row: both kept the name of when the row
 // was made, and an event's row is never made again.
@@ -446,6 +304,26 @@ func TestPhoneEventRowFollowsItsGroupsName(t *testing.T) {
 	}
 	if _, ok := tt.AccessNamed("路由组 改过名的组"); !ok {
 		t.Errorf("the open row's 路由组 is not the group's name now: %q", tt.Texts())
+	}
+	noUntracked(t, tt)
+}
+
+// An event in 刚刚 whose exit isn't known says so in its open row, not that
+// it went direct (#728).
+func TestPhoneEventExitUnknown(t *testing.T) {
+	u, tt := phoneFixture(t)
+	defer tt.Close()
+	tick := u.tick.Peek()
+	tick.Events = []Event{{Time: time.Now(), Text: "curl → refused.example", Route: "ai", Failed: true, ExitUnknown: true}}
+	u.setTick(tick)
+	u.phoneExpand("events")
+	phoneSettle(tt)
+	if err := tt.Click("curl → refused.example"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	phoneSettle(tt)
+	if !tt.HasText("未知出口") || tt.HasText("直接连接") {
+		t.Errorf("the open row's exit, want 未知出口: %q", tt.Texts())
 	}
 	noUntracked(t, tt)
 }
@@ -527,47 +405,4 @@ func TestPhoneProviderTopTitleComesLaterTheSame(t *testing.T) {
 	if made, came := firstRowY(false), firstRowY(true); made != came {
 		t.Errorf("the first source at y %v under a title the page was made with, %v under one that came later", made, came)
 	}
-}
-
-// While the core starts, a TV has not been told where a group goes: the
-// first snapshots of a cold start list every group with no node. Its
-// cards and its hero say the core is starting, not 没有可用节点 or 直接连接,
-// which read as where the traffic goes.
-func TestTVSaysTheCoreStartsBeforeItsGroupsAreKnown(t *testing.T) {
-	asTV(t)
-	u := fixtureUI()
-	known := u.snap.Peek()
-	u.editSnap(func(s *Snapshot) {
-		s.Takeover.On, s.Core.State, s.Exit = true, "starting", nil
-		s.Routes = append([]RouteView(nil), s.Routes...)
-		for i := range s.Routes {
-			s.Routes[i].Node = ""
-		}
-	})
-	tt := ui.NewTester(u.view, 960, 540)
-	defer tt.Close()
-	tvSettle(tt)
-	// A group that goes by a node, and the hero, which shows 其他流量.
-	for _, r := range known.Routes {
-		if r.Direct || r.Reject {
-			continue
-		}
-		for _, w := range []string{"没有可用节点", "直接连接"} {
-			if slices.Contains(tt.Texts(), r.Name+" · "+w) {
-				t.Errorf("the core starting, the TV says %s · %s", r.Name, w)
-			}
-		}
-	}
-	if n := len(slices.DeleteFunc(tt.Texts(), func(s string) bool { return s != "直接连接" })); n > 1 { // 直连's card alone
-		t.Errorf("the core starting, 直接连接 %d times: %q", n, tt.Texts())
-	}
-	if !hasTextPart(tt, "正在启动") {
-		t.Errorf("the core starting, the TV does not say so: %q", tt.Texts())
-	}
-	u.editSnap(func(s *Snapshot) { s.Core.State, s.Exit, s.Routes = "running", known.Exit, known.Routes })
-	tvSettle(tt)
-	if !hasTextPart(tt, "香港 03 IPLC") || hasTextPart(tt, "没有可用节点") {
-		t.Errorf("the core running, the TV says %q", tt.Texts())
-	}
-	noUntracked(t, tt)
 }

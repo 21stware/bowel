@@ -96,6 +96,7 @@ The same pages are on the website, at https://bowel.dev/en/docs/ (Chinese: https
 - [Mesh networks and VPNs](https://raw.githubusercontent.com/21stware/bowel/main/docs/guide/headscale.md): what stays off the proxy beside Tailscale, WireGuard, ZeroTier, EasyTier and company VPNs, VPNs that take all traffic, Android's built-in Tailscale node on a self-hosted Headscale (control server, MagicDNS domain, auth key), and WireGuard as a node
 - [Proxy chains (composite nodes)](https://raw.githubusercontent.com/21stware/bowel/main/docs/guide/chain.md): a landing node reached through an entry node (前置代理 / 链式代理), choosing the entry, UDP, what a broken chain says, `dialer-proxy` in your own config
 - [Questions](https://raw.githubusercontent.com/21stware/bowel/main/docs/guide/faq.md): moving from another Clash client, protocols, data, the license
+- [Privacy policy](https://raw.githubusercontent.com/21stware/bowel/main/docs/guide/privacy.md): what stays on the device, whom Bowel connects to
 
 ## Command line
 

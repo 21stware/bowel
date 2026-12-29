@@ -893,7 +893,7 @@ func (u *UI) flowDeck(p *pal, now *ui.Memo[heroNow]) {
 			case n.bad:
 				say(i18n.T("网页流量没有经过 Bowel", "Web traffic isn't going through Bowel"), p.ink2)
 			case !n.on:
-				say(i18n.T("流量不经过 Bowel · 现在也可以先选好", "Traffic doesn't go through Bowel · you can choose ahead of time"), p.ink2)
+				say(i18n.T("没设代理的应用直接连接 · 现在也可以先选好", "Apps without a proxy go direct · you can choose ahead of time"), p.ink2)
 			case n.ok:
 				ui.Text(n.place).Style(s.FontSize(textBody), s.TextColor(p.ink2), s.NoWrap(true), s.NoShrink(true))
 				locTag(p, n.src)
@@ -912,6 +912,10 @@ func (u *UI) flowDeck(p *pal, now *ui.Memo[heroNow]) {
 				direct()
 			case !n.nodes:
 				say(i18n.T("添加提供商后，这里显示正在用的节点", "Once you add a provider, the node in use shows here"), p.ink2)
+			case n.ends == "DIRECT":
+				direct()
+			case n.ends != "":
+				say(endsLine(n), p.ink2)
 			case n.locked:
 				say(i18n.T("没有可用节点，连接已断开，不改为直接连接", "No usable node: connections are cut, not sent direct"), p.signal)
 			default:
@@ -1705,6 +1709,8 @@ func (u *UI) takeSay() (string, bool) {
 		return i18n.T("正在安装，请在系统弹窗中确认…", "Installing; confirm in the system dialog…"), false
 	case u.pending("entry:sys"), u.pending("entry:tun"), u.pending("takeover"):
 		return i18n.T("正在切换…", "Switching…"), false
+	case t.On && t.Tun.Held: // nothing went wrong: takeHint has the button
+		return t.Tun.Detail, false
 	case t.On && t.Tun.Wanted && t.Tun.Status == "error":
 		return t.Tun.Detail, true
 	case t.On && t.System.Wanted && t.System.Status == "hijacked":
@@ -1714,7 +1720,7 @@ func (u *UI) takeSay() (string, bool) {
 	case !t.Tun.Wanted && t.Tun.Status == "install" && t.Tun.Detail != "": // the last try stopped half way
 		return t.Tun.Detail, true
 	case !t.On:
-		return i18n.T("未接管，所有应用直接连接", "Not taken over: every app connects directly"), false
+		return i18n.T("未接管，没设代理的应用直接连接", "Not taken over: apps without a proxy go direct"), false
 	case t.Tun.Wanted, onMobile, tabletTest:
 		return i18n.T("接管所有应用", "Taking over every app"), false
 	}
@@ -1937,6 +1943,8 @@ func (u *UI) takeHint(p *pal) {
 			return hint{"retake", i18n.T("正在重新接管…", "Retaking…"), p.signal, true}
 		case t.On && t.System.Wanted && t.System.Status == "hijacked":
 			return hint{"retake", i18n.T("重新接管系统代理 ›", "Take the system proxy back ›"), p.signal, false}
+		case t.On && t.Tun.Held:
+			return hint{authorizeTun, i18n.T("授权启动 TUN ›", "Authorize TUN to start it ›"), p.warn, u.pending("entry:tun")}
 		case t.Lock != nil && t.Lock.Detail != "":
 			col := p.ink2
 			if t.Lock.Status == "error" {
@@ -1965,8 +1973,8 @@ func (u *UI) takeHint(p *pal) {
 		}
 		ui.ButtonBase().Key("take-hint").Style(s.AlignSelf(s.Start), s.MaxWidth(s.Fill), s.NoShrink(true)).Label(h.text).OnClick(func() {
 			switch h.key {
-			case "retake":
-				u.issueAction("retake")
+			case "retake", authorizeTun:
+				u.issueAction(h.key)
 			case "providers":
 				u.page.Set("providers")
 			case "lock":
@@ -2226,7 +2234,21 @@ func (u *UI) watchSpeed(p *pal, size float32, up bool) ui.Element {
 
 // ---- 应用 ----
 
-func appsWord() string { return i18n.T("应用", "Apps") }
+func appsWord() string {
+	if !namesApps() {
+		return i18n.T("网站", "Sites")
+	}
+	return i18n.T("应用", "Apps")
+}
+
+// usingWord heads what goes through now, by who uses it: the apps, or
+// their sites where no app is known.
+func usingWord() string {
+	if !namesApps() {
+		return i18n.T("网站", "Sites")
+	}
+	return i18n.T("谁在用", "Who's using it")
+}
 
 // shownApps are the apps of the group shown, or all.
 func (u *UI) shownApps() []AppRate { return u.shownFlow().apps }
@@ -2287,7 +2309,11 @@ func (u *UI) appsWatch(p *pal, box ui.Rect) {
 // appsWatchOpen is 应用 open; an app leads to its connections in 活动.
 func (u *UI) appsWatchOpen(p *pal) {
 	u.detailHead(p, "apps", appsWord(), func() {
-		detailTitle(p, i18n.T("正在使用网络的应用", "Apps using the network"))
+		title := i18n.T("正在使用网络的应用", "Apps using the network")
+		if !namesApps() {
+			title = i18n.T("正在访问的网站", "Sites in use")
+		}
+		detailTitle(p, title)
 	}, func() {
 		btn(p, i18n.T("在活动中查看 →", "View in Activity →")).OnClick(u.openAllConns)
 	})
@@ -2400,7 +2426,7 @@ func (u *UI) noteWords(n Note) (what, where string) {
 	case noteTakeover:
 		switch {
 		case !n.On:
-			return i18n.T("停止接管", "Takeover off"), i18n.T("所有应用直接连接", "every app connects directly")
+			return i18n.T("停止接管", "Takeover off"), i18n.T("没设代理的应用直接连接", "apps without a proxy go direct")
 		case n.From != "":
 			return i18n.T("更改接管方式", "Takeover changed"), waysWord(n.Name)
 		}
@@ -2579,7 +2605,7 @@ func (u *UI) mapSay(full bool) string {
 	}
 	switch {
 	case !sn.Takeover.On:
-		return i18n.T("未接管，所有应用直接连接", "Not taken over: every app connects directly")
+		return i18n.T("未接管，没设代理的应用直接连接", "Not taken over: apps without a proxy go direct")
 	case n == 0 && sn.Mode != "direct" && len(sn.Nodes) == 0:
 		return i18n.T("还没有节点，流量正在直连", "No nodes yet; traffic is going direct")
 	case n == 0:

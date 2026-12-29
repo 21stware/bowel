@@ -35,8 +35,7 @@ type Settings struct {
 	// Skin is the interface's look as a whole: its paper and ink, faces,
 	// corners and texture (Skins). "" is the first, paper.
 	Skin string `json:"skin"`
-	// LargeText enlarges this machine's text: to 125% on a desktop, to 大字
-	// on a TV.
+	// LargeText enlarges this machine's text to 125%, on a desktop.
 	LargeText bool `json:"largeText"`
 	// SkinStill holds what moves in a skin still: falling snow, lights
 	// that twinkle, a cursor that blinks. Moving, a skin paints the window
@@ -170,6 +169,11 @@ type Settings struct {
 	// VPN is turned on.
 	VPNOnDemand bool `json:"vpnOnDemand,omitempty"`
 
+	// Processing is which sites' requests Bowel reads and what it changes in
+	// them (请求处理), and ProcessingOn whether it does.
+	Processing   Processing `json:"processing,omitzero"`
+	ProcessingOn bool       `json:"processingOn,omitempty"`
+
 	// The core's options, the 设置 window's; their keys sit at this level.
 	core.Options
 }
@@ -281,8 +285,7 @@ var Appearances = []string{"system", "light", "dark"}
 // BuiltinSkins are the skin packs built into the app (skins/<id>/skin.json),
 // in the order they are offered: the choices of Skin for what has no packs
 // of its own, as the phone's bridge.
-var BuiltinSkins = []string{"paper", "broadsheet", "phosphor", "neon", "blueprint", "sakura",
-	"shanshui", "celadon", "dunhuang", "dusk", "aurora", "obsidian", "riso", "mrrobot", "machine", "samaritan", "christmas"}
+var BuiltinSkins = []string{"paper"}
 
 // Skins are the choices of Skin: the built-in packs and those installed.
 // The desktop sets them from its packs (SetSkins).
@@ -440,6 +443,9 @@ func Decode(b []byte) (Settings, error) {
 	if slices.Equal(s.DefaultNameservers, []string{"1.1.1.1", "8.8.8.8"}) {
 		s.DefaultNameservers = slices.Clone(core.DefaultOptions.DefaultNameservers)
 	}
+	if slices.Equal(s.FakeIPFilter, []string{"*.lan", "*.local", "localhost.ptlogin2.qq.com", "+.stun.*.*", "+.msftconnecttest.com", "+.msftncsi.com", "time.*.com", "+.ntp.org"}) {
+		s.FakeIPFilter = slices.Clone(core.DefaultOptions.FakeIPFilter)
+	}
 	if s.LogLevel == "" {
 		s.LogLevel = Defaults.LogLevel
 	}
@@ -477,6 +483,7 @@ func (s *Settings) takeMachine(from Settings) {
 	s.VPNExcluded, s.HideFromRecents, s.NoBootStart = from.VPNExcluded, from.HideFromRecents, from.NoBootStart
 	s.NoNotifySpeed = from.NoNotifySpeed
 	s.VPNOnDemand = from.VPNOnDemand
+	s.ProcessingOn = from.ProcessingOn // it takes this machine's certificate; the sites and the rules travel
 }
 
 // Portable is s as it is exported: the settings of the machine are the
@@ -530,6 +537,7 @@ func (s Settings) Clone() Settings {
 	s.CommonRegions = slices.Clone(s.CommonRegions)
 	s.GatewayDevices = slices.Clone(s.GatewayDevices)
 	s.VPNExcluded = slices.Clone(s.VPNExcluded)
+	s.Processing = s.Processing.Clone()
 	if s.WebDAVKeepBackups != nil {
 		n := *s.WebDAVKeepBackups
 		s.WebDAVKeepBackups = &n
@@ -672,6 +680,9 @@ func (s Settings) Validate() error {
 		return err
 	}
 	if err := validDevices(s.GatewayDevices); err != nil {
+		return err
+	}
+	if err := s.Processing.validate(); err != nil {
 		return err
 	}
 	for _, b := range s.Bypass {

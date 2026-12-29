@@ -1,13 +1,16 @@
 package core
 
 import (
+	"crypto/md5"
 	"errors"
 	"fmt"
 	"maps"
 	"net/url"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dlclark/regexp2"
 	"gopkg.in/yaml.v3"
@@ -42,6 +45,10 @@ type Imported struct {
 	// DNS is what the config says of DNS that the settings have a place
 	// for. It is not used either; it is there to be copied over when asked.
 	DNS DNSFill `yaml:"-"`
+	// kept are the config's own proxies that the filter of each group which
+	// includes them all lets in, by the group's name (check). The filters
+	// run once, as the config is read, and not each time one is built.
+	kept map[string]map[string]bool
 }
 
 // unusedKeys are the settings of a config that act on traffic, and that
@@ -162,6 +169,8 @@ func (im *Imported) check(local func(name string) []string) error {
 		}
 	}
 
+	im.kept = map[string]map[string]bool{}
+	filtersBy := time.Now().Add(filtersTimeout)
 	usedProviders := map[string]bool{}
 	for _, g := range im.Groups {
 		name := nameOf(g)
@@ -195,6 +204,13 @@ func (im *Imported) check(local func(name string) []string) error {
 			if _, err := filtersOf(g, key); err != nil {
 				return fmt.Errorf(i18n.T("路由组「%s」的 %s 不是有效的正则表达式", "The %[2]s of route group %[1]s is not a valid regular expression"), name, key)
 			}
+		}
+		if allProxies {
+			kept, err := im.keptBy(g, filtersBy)
+			if err != nil {
+				return fmt.Errorf(i18n.T("路由组「%s」的 filter 匹配节点名太慢，请换成简单一些的正则表达式", "The filter of route group %s takes too long to match the node names: use a simpler regular expression"), name)
+			}
+			im.kept[name] = kept
 		}
 	}
 
@@ -381,6 +397,18 @@ func logicParts(payload string) []string {
 	return out
 }
 
+// A group's filter may take filterTimeout on one name, and all the filters
+// of a config filtersTimeout on all of its names. A pattern that backtracks
+// takes about twice as long for each character more, and the config, which
+// brings both the patterns and the names, would keep the core from ever
+// starting (#775).
+const (
+	filterTimeout  = 100 * time.Millisecond
+	filtersTimeout = 5 * time.Second
+)
+
+var errFilterSlow = errors.New("the filter takes too long")
+
 func filtersOf(g map[string]any, key string) ([]*regexp2.Regexp, error) {
 	s, _ := g[key].(string)
 	if s == "" {
@@ -392,9 +420,36 @@ func filtersOf(g map[string]any, key string) ([]*regexp2.Regexp, error) {
 		if err != nil {
 			return nil, err
 		}
+		re.MatchTimeout = filterTimeout
 		out = append(out, re)
 	}
 	return out, nil
+}
+
+// keptBy are the config's own proxies that group g's filter lets in, all of
+// them without one. A filter that takes too long, on a name or past by, is
+// an error and not a name it doesn't match: a group left with no nodes lets
+// its traffic out directly.
+func (im *Imported) keptBy(g map[string]any, by time.Time) (map[string]bool, error) {
+	filters, err := filtersOf(g, "filter")
+	if err != nil {
+		return nil, err
+	}
+	kept := make(map[string]bool, len(im.Proxies))
+	for _, p := range im.Proxies {
+		n := nameOf(p)
+		ok, err := matchesAny(filters, n)
+		if err != nil {
+			return nil, err
+		}
+		if len(filters) > 0 && time.Now().After(by) {
+			return nil, errFilterSlow
+		}
+		if ok {
+			kept[n] = true
+		}
+	}
+	return kept, nil
 }
 
 // Match is the target of the rule that takes what no other rule matched, ""
@@ -515,6 +570,13 @@ func (im *Imported) GroupOf(name string) (map[string]any, bool) {
 func GroupName(g map[string]any) string { return nameOf(g) }
 func GroupKind(g map[string]any) string { return strings.ToLower(fmt.Sprint(g["type"])) }
 
+// GroupLists says whether group g itself lists name. The core also puts
+// words of its own into a group with nothing left: COMPATIBLE, or the
+// group's empty-fallback.
+func GroupLists(g map[string]any, name string) bool {
+	return slices.Contains(stringsOf(g["proxies"]), name)
+}
+
 // ProviderNames are the source's own node providers that are in use.
 func (im *Imported) ProviderNames() []string {
 	return slices.Sorted(maps.Keys(im.ProxyProviders))
@@ -530,6 +592,23 @@ func (im *Imported) Downloads() int {
 		}
 	}
 	return n
+}
+
+// NodeFiles are the files the source's own node providers have their nodes
+// in: the local ones, and what the core whose home directory is dir
+// downloads, which it names by the MD5 of the link.
+func (im *Imported) NodeFiles(dir string) []string {
+	var out []string
+	for _, name := range im.ProviderNames() {
+		p := im.ProxyProviders[name]
+		switch strings.ToLower(fmt.Sprint(p["type"])) {
+		case "file":
+			out = append(out, fmt.Sprint(p["path"]))
+		case "http":
+			out = append(out, filepath.Join(dir, "proxies", fmt.Sprintf("%x", md5.Sum([]byte(fmt.Sprint(p["url"]))))))
+		}
+	}
+	return out
 }
 
 // Inline says whether a node provider's nodes are in the config itself.
@@ -612,9 +691,10 @@ func (im *Imported) Without(hidden []string) *Imported {
 // proxy-providers that read path: a local file Provider of Moho's that the
 // config uses by name (ParseImported's local), whose removed nodes would
 // otherwise come back through it. They join the provider's own
-// exclude-filter as another backtick-separated part.
-func (im *Imported) WithoutInFile(path string, hidden []string) *Imported {
-	if im == nil || len(hidden) == 0 {
+// exclude-filter as another backtick-separated part, and types, the kinds
+// of nodes left out, its exclude-type.
+func (im *Imported) WithoutInFile(path string, hidden, types []string) *Imported {
+	if im == nil || len(hidden) == 0 && len(types) == 0 {
 		return im
 	}
 	var out *Imported
@@ -628,11 +708,18 @@ func (im *Imported) WithoutInFile(path string, hidden []string) *Imported {
 			out = &c
 		}
 		q := maps.Clone(p)
-		f := hiddenPattern(hidden)
-		if old, _ := q["exclude-filter"].(string); old != "" {
-			f = old + "`" + f
+		join := func(key, sep, more string) {
+			if old, _ := q[key].(string); old != "" {
+				more = old + sep + more
+			}
+			q[key] = more
 		}
-		q["exclude-filter"] = f
+		if len(hidden) > 0 {
+			join("exclude-filter", "`", hiddenPattern(hidden))
+		}
+		if len(types) > 0 {
+			join("exclude-type", "|", strings.Join(types, "|"))
+		}
 		out.ProxyProviders[name] = q
 	}
 	if out == nil {
@@ -672,7 +759,7 @@ func withRuleTarget(line, target string) string {
 // reach a private network would find them all dead and take the first. The
 // statuses the config expects are those of its own URL, and go with it: any
 // answer will do. A select group chooses nothing, and stays as written.
-func (im *Imported) runtimeGroups(urls map[string]string) ([]any, error) {
+func (im *Imported) runtimeGroups(urls map[string]string) []any {
 	own := make([]string, 0, len(im.Proxies))
 	for _, p := range im.Proxies {
 		own = append(own, nameOf(p))
@@ -697,12 +784,9 @@ func (im *Imported) runtimeGroups(urls map[string]string) ([]any, error) {
 		if allProxies || allProviders {
 			members := stringsOf(g["proxies"])
 			if allProxies {
-				filters, err := filtersOf(g, "filter")
-				if err != nil {
-					return nil, err
-				}
+				kept := im.kept[nameOf(g)]
 				for _, n := range own {
-					if !slices.Contains(members, n) && matchesAny(filters, n) {
+					if kept[n] && !slices.Contains(members, n) {
 						members = append(members, n)
 					}
 				}
@@ -722,7 +806,7 @@ func (im *Imported) runtimeGroups(urls map[string]string) ([]any, error) {
 		}
 		groups = append(groups, out)
 	}
-	return groups, nil
+	return groups
 }
 
 // choosesByTests says whether the core chooses among group g's members by
@@ -731,28 +815,30 @@ func choosesByTests(g map[string]any) bool {
 	return slices.Contains([]string{"url-test", "fallback", "load-balance"}, GroupKind(g))
 }
 
-func matchesAny(filters []*regexp2.Regexp, name string) bool {
+// matchesAny says whether name matches one of filters, or there are none.
+// The error is a match that ran past filterTimeout.
+func matchesAny(filters []*regexp2.Regexp, name string) (bool, error) {
 	if len(filters) == 0 {
-		return true
+		return true, nil
 	}
 	for _, re := range filters {
-		if ok, _ := re.MatchString(name); ok {
-			return true
+		if ok, err := re.MatchString(name); ok || err != nil {
+			return ok, err
 		}
 	}
-	return false
+	return false, nil
 }
 
 // importedRules are the source's rules behind the developer networks' own.
 // Outside rule mode the list is reduced as rulesFor does: the way to this
 // machine's own networks stays and the rest goes as the mode says.
-func importedRules(mode string, dev devnet.Overlay, source, stun []string) []string {
+func importedRules(mode string, byRules bool, dev devnet.Overlay, source, stun []string) []string {
 	var own []string
 	for _, r := range dev.Rules {
 		own = append(own, withTarget(r.Text, r.Target))
 	}
 	switch {
-	case dev.Empty() || mode == "rule":
+	case !byRules || mode == "rule":
 		return slices.Concat(own, stun, source)
 	case mode == "global":
 		return append(own, "MATCH,GLOBAL")

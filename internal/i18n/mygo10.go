@@ -6,25 +6,14 @@ package i18n
 // will add, which its color is chosen by. Kept apart from the main tables
 // so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaMygo10 {
-		jaTable[k] = v
-	}
-	for k, v := range hantMygo10 {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaMygo10, hantMygo10) }
 
 var jaMygo10 = map[string]string{
-	"添加后":  "追加後", // as "添加后：%s · %s" starts
-	"接收方式": "受け取り方",
-	"页面":   "ページ",
-	"策略":   "ポリシー",
+	"添加后": "追加後", // as "添加后：%s · %s" starts
+	"策略":  "ポリシー",
 }
 
 var hantMygo10 = map[string]string{
-	"添加后":  "加入後", // as "添加后：%s · %s" starts
-	"接收方式": "接收方式",
-	"页面":   "頁面",
-	"策略":   "策略",
+	"添加后": "加入後", // as "添加后：%s · %s" starts
+	"策略":  "策略",
 }

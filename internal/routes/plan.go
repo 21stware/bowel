@@ -422,7 +422,7 @@ func Build(p Plan, users []UserRule) []Route {
 		if cf.Off {
 			moved[out[i].ID] = true
 		}
-		s := Service{ID: b.id, Name: b.name, Group: out[i].ID, Builtin: true, Off: cf.Off, Except: slices.Clone(b.except),
+		s := Service{ID: b.id, Name: b.name, Group: out[i].ID, Builtin: true, Off: cf.Off, Except: slices.Clone(b.except), ExceptList: b.exceptList,
 			Aside:   p.Below != "" && !cf.Off && !cf.Keep && b.id != lanService && out[i].ID == b.group,
 			Changed: cf.Off || out[i].ID != b.group || len(cf.OffRules) > 0 || len(cf.ResolveRules) > 0}
 		for _, text := range b.rules {
@@ -691,8 +691,23 @@ func FindRule(all []Route, text string) (Service, bool) {
 	return Service{}, false
 }
 
+// FindExcept is the service that leaves line, one of its exceptions'
+// (ExceptLines), to the default route.
+func FindExcept(all []Route, line string) (Service, bool) {
+	for _, r := range all {
+		for _, s := range r.Services {
+			if slices.Contains(s.ExceptLines(), line) {
+				return s, true
+			}
+		}
+	}
+	return Service{}, false
+}
+
 // FindMatched is the service holding the rule the core reports having
-// matched, by the core's name for its type: DomainSuffix, GeoIP…
+// matched, by the core's name for its type: DomainSuffix, GeoIP… A rule
+// that is no service's own but an exception's line is the service's that
+// has the exception, which shows it.
 func FindMatched(all []Route, ruleType, payload string) (Service, bool) {
 	t := strings.ToLower(ruleType)
 	for _, r := range all {
@@ -710,6 +725,13 @@ func FindMatched(all []Route, ruleType, payload string) (Service, bool) {
 				if (UserRule{Kind: l.Kind, Value: l.Value}).Matched(ruleType, payload) {
 					return s, true
 				}
+			}
+		}
+	}
+	for _, r := range all {
+		for _, s := range r.Services {
+			if slices.ContainsFunc(s.ExceptLines(), func(line string) bool { return exceptMatched(line, ruleType, payload) }) {
+				return s, true
 			}
 		}
 	}

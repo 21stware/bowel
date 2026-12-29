@@ -34,9 +34,14 @@ func main() {
 	write("shaderlib.go", "darwin && !ios", sum, map[string][]byte{"shaderLibrary": compile("macosx", "-mmacosx-version-min=12.0")})
 	// A library loads only on its platform: iOS devices' and the
 	// simulator's differ, and the app takes its own (shaderlib_ios.go).
-	write("shaderlib_ios_gen.go", "ios", sum, map[string][]byte{
+	write("shaderlib_ios_gen.go", "ios && !tvos", sum, map[string][]byte{
 		"shaderLibraryDevice":    compile("iphoneos", "-mios-version-min=17.0"),
 		"shaderLibrarySimulator": compile("iphonesimulator", "-mios-simulator-version-min=17.0"),
+	})
+	// An Apple TV app is GOOS=ios with the tag tvos (cmd/mygo/tvos.go).
+	write("shaderlib_tvos_gen.go", "ios && tvos", sum, map[string][]byte{
+		"shaderLibraryDevice":    compile("appletvos", "-mtvos-version-min=17.0"),
+		"shaderLibrarySimulator": compile("appletvsimulator", "-mtvos-simulator-version-min=17.0"),
 	})
 }
 

@@ -4,14 +4,7 @@ package i18n
 // ui_imported_url.go, internal/cli), kept apart so that work on other parts
 // merges cleanly.
 
-func init() {
-	for k, v := range jaImportedURL {
-		jaTable[k] = v
-	}
-	for k, v := range hantImportedURL {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaImportedURL, hantImportedURL) }
 
 var jaImportedURL = map[string]string{
 	"修改…":      "変更…",

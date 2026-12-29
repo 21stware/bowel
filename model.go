@@ -6,10 +6,12 @@ package main
 // Snapshot.
 
 import (
+	"slices"
 	"time"
 
 	"github.com/oboo/moho/internal/devtools"
 	"github.com/oboo/moho/internal/gateway"
+	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 	"github.com/oboo/moho/internal/sysproxy"
@@ -63,6 +65,12 @@ type Snapshot struct {
 	RuleCount int           `json:"ruleCount"`
 	// RuleSets are the rule sets whose file is there, by service id.
 	RuleSets map[string]RuleSetView `json:"ruleSets,omitempty"`
+	// Processing is 请求处理, whose sites and rules are in Settings, and
+	// Manager what unlocks it where it is sold. AppleTV is the purchase that
+	// lets an Apple TV turn the VPN on (app_store.go).
+	Processing ProcessingView `json:"processing"`
+	Manager    WareView       `json:"manager"`
+	AppleTV    WareView       `json:"appleTV"`
 	// Packs are the installed service packs, by pack id.
 	Packs map[string]PackView `json:"packs,omitempty"`
 	// Pending lists actions being applied, for loading states:
@@ -147,6 +155,7 @@ type Issue struct {
 	Detail string `json:"detail,omitempty"`
 	// Action is what the button does: "retake", "activity", "providers",
 	// "authorize-net" (lets macOS's proxy and DNS be changed: issue 189),
+	// "authorize-tun" (starts a TUN that is held: Entry.Held),
 	// "fix:<route id>", "site:<url>" (opens a provider's website), "".
 	Action string `json:"action"`
 	Label  string `json:"label"`
@@ -170,6 +179,10 @@ type Entry struct {
 	// Asking is TUN's alone, on Windows: the UAC prompt of a start of its
 	// core waits for an answer.
 	Asking bool `json:"asking,omitempty"`
+	// Held is TUN's alone, on Windows: bowel started hidden at login and
+	// did not ask to authorize its core, which waits for the user to (holdTun).
+	// Status is error and Detail says so.
+	Held bool `json:"held,omitempty"`
 }
 
 type Takeover struct {
@@ -306,6 +319,10 @@ type RouteView struct {
 	Node string `json:"node"`
 	// Group is the imported group this route is, "" for Moho's own.
 	Group string `json:"group,omitempty"`
+	// Ends is what that group is switched to in place of a node: "DIRECT",
+	// "REJECT", or "PASS", on to the rules after the one that led to it.
+	// "" when it has a node, or should have one and has none left.
+	Ends string `json:"ends,omitempty"`
 	// Share is the route's part of today's download, 0–1.
 	Share float64 `json:"share"`
 	// Locked is the exit lock: a node, or nothing. Refused says its
@@ -460,6 +477,13 @@ type ProviderView struct {
 	// Hidden are the nodes the user removed, by their names in the
 	// provider's content; they come back with 恢复.
 	Hidden []string `json:"hidden,omitempty"`
+	// HiddenTypes are the protocols the user left out (provider.KindWord
+	// has their names), and HiddenByKind the nodes that leaves out now.
+	HiddenTypes  []string            `json:"hiddenTypes,omitempty"`
+	HiddenByKind []provider.KindNode `json:"hiddenByKind,omitempty"`
+	// HiddenByName are those of Hidden its content has now, with their
+	// protocols.
+	HiddenByName []provider.KindNode `json:"hiddenByName,omitempty"`
 	// Warn is what Usage.Warn says: provider.Expired, Spent, Quota, Expire or "".
 	Warn string `json:"warn,omitempty"`
 	// Routing is about the groups and rules its content brings, if any.
@@ -473,6 +497,17 @@ type ProviderView struct {
 	// DNSSilent, with NamesUnresolved: most of them because the core's DNS
 	// servers gave no answer; it is those that need changing.
 	DNSSilent bool `json:"dnsSilent,omitempty"`
+}
+
+// Off is how many of its nodes are out of use, by name or by protocol.
+func (pv ProviderView) Off() int {
+	n := len(pv.HiddenByKind)
+	for _, name := range pv.Hidden {
+		if !slices.ContainsFunc(pv.HiddenByKind, func(k provider.KindNode) bool { return k.Name == name }) {
+			n++
+		}
+	}
+	return n
 }
 
 // ChainView is a composite node's two segments.
@@ -609,7 +644,7 @@ type RouteTick struct {
 }
 
 type AppRate struct {
-	App   string `json:"app"`
+	App   string `json:"app"`  // or its site, where no app is known (namesApps)
 	Host  string `json:"host"` // its busiest destination
 	Route string `json:"route"`
 	Down  int64  `json:"down"`
@@ -623,6 +658,8 @@ type Event struct {
 	Route  string    `json:"route"`
 	Node   string    `json:"node"` // display name, "" for direct
 	Failed bool      `json:"failed"`
+	// ExitUnknown is as Conn's.
+	ExitUnknown bool `json:"exitUnknown,omitempty"`
 }
 
 // ---- Activity ----
@@ -639,7 +676,11 @@ type Conn struct {
 	Payload string `json:"payload"`
 	Route   string `json:"route"` // route id, "" when unknown
 	// Node is the display name of the node, "" for direct.
-	Node     string    `json:"node"`
+	Node string `json:"node"`
+	// ExitUnknown says that Node is "" for want of knowing: the dial failed
+	// in a group, and the core doesn't say which node it tried.
+	ExitUnknown bool `json:"exitUnknown,omitempty"`
+
 	Chain    []string  `json:"chain"` // display names, outermost first
 	Down     int64     `json:"down"`
 	Up       int64     `json:"up"`

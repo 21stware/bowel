@@ -5,16 +5,13 @@ package i18n
 // Windows asks each time), kept apart so that work on other parts merges
 // cleanly.
 
-func init() {
-	for k, v := range jaWinInstall {
-		jaTable[k] = v
-	}
-	for k, v := range hantWinInstall {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaWinInstall, hantWinInstall) }
 
 var jaWinInstall = map[string]string{
+	"静默启动时没有弹出授权请求，TUN 还没有启动；授权后生效": "非表示で起動したため許可を求めず、TUN はまだ起動していません。許可すると有効になります",
+	"TUN 在等你授权":  "TUN は許可を待っています",
+	"授权启动 TUN ›": "許可して TUN を起動 ›",
+
 	"待安装的内核在授权期间被其他程序改动了，没有安装。请检查电脑上是否有可疑程序，再重试": "許可を待つ間に、ほかのプログラムがインストール前のコアを書き換えたため、インストールしませんでした。不審なプログラムがないか確認してから、もう一度お試しください",
 	"找到待安装的内核副本":               "インストールするコアのコピーの確認",
 	"建立安装目录并设置权限":              "インストール先フォルダーの作成とアクセス許可の設定",
@@ -38,6 +35,10 @@ var jaWinInstall = map[string]string{
 }
 
 var hantWinInstall = map[string]string{
+	"静默启动时没有弹出授权请求，TUN 还没有启动；授权后生效": "靜默啟動時沒有彈出授權請求，TUN 還沒有啟動；授權後生效",
+	"TUN 在等你授权":  "TUN 在等你授權",
+	"授权启动 TUN ›": "授權啟動 TUN ›",
+
 	"待安装的内核在授权期间被其他程序改动了，没有安装。请检查电脑上是否有可疑程序，再重试": "待安裝的核心在授權期間被其他程式改動了，沒有安裝。請檢查電腦上是否有可疑程式，再重試",
 	"找到待安装的内核副本":               "找到待安裝的核心副本",
 	"建立安装目录并设置权限":              "建立安裝資料夾並設定權限",

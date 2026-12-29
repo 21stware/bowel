@@ -1,7 +1,6 @@
 package main
 
 import (
-	"fmt"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -124,131 +123,22 @@ func TestSettingsShots(t *testing.T) {
 		tt.Frame() // grids that size from the last frame
 		save(tt, "phone-land-"+look+"-general")
 		railTest = false
-		// A TV at 1920×1080: its page, scrolled whole, and the desktop's.
+		// A TV at 1920×1080: the tablet's, by its remote.
 		func() {
 			was, secs := onTV, settingsSections
-			onTV, tvOwn = true, true
-			defer func() { onTV, tvOwn, settingsSections = was, was, secs }()
-			u := mk(lk.skin)
-			u.page.Set("settings")
-			tt := ui.NewTesterWith(u.view, 960, 540, opt)
-			tt.SetScale(2)
-			tt.Advance(time.Second)
-			tt.Frame() // grids that size from the last frame
-			save(tt, "tv-"+look+"-settings")
-			tt = ui.NewTesterWith(u.view, 960, 1500, opt)
-			tt.Advance(time.Second)
-			tt.Frame() // grids that size from the last frame
-			save(tt, "tv-"+look+"-settings-all")
-			u = mk(lk.skin)
-			u.page.Set("settings")
-			u.tvs().full.Set("settings")
-			tt = ui.NewTesterWith(u.view, 960, 540, opt)
-			tt.SetScale(2)
-			tt.Advance(time.Second)
-			tt.Frame() // grids that size from the last frame
-			save(tt, "tv-"+look+"-full")
-			for _, sec := range settingsSections {
-				u.tvs().setSec.Set(sec.id)
+			onTV, railTest = true, true
+			defer func() { onTV, railTest, settingsSections = was, false, secs }()
+			for _, sec := range append([]settingsSection{{id: "phone"}}, settingsSections...) {
+				u := mk(lk.skin)
+				u.page.Set("settings")
+				tt := ui.NewTesterWith(u.view, 960, 540, opt)
+				tt.SetScale(2)
 				tt.Frame()
+				u.set.section.Set(sec.id)
 				tt.Advance(time.Second)
 				tt.Frame() // grids that size from the last frame
-				save(tt, "tv-"+look+"-sec-"+sec.id)
-				big := ui.NewTesterWith(u.view, 960, 2600, opt)
-				big.Advance(time.Second)
-				save(big, "tv-"+look+"-sec-"+sec.id+"-all")
+				save(tt, "tv-"+look+"-"+sec.id)
 			}
-			// A choice open, by the remote: down to 语言's value, OK.
-			u.tvs().setSec.Set("general")
-			tt.Frame()
-			tt.Advance(time.Second)
-			tt.Frame() // grids that size from the last frame
-			tt.Key(0, ui.KeyDown)
-			tt.Advance(300 * time.Millisecond)
-			tt.Key(0, ui.KeyEnter)
-			tt.Advance(time.Second)
-			tt.Frame() // grids that size from the last frame
-			save(tt, "tv-"+look+"-choice")
 		}()
-	}
-}
-
-// TestTVSettingsWalkthroughShots walks a TV's settings with the remote
-// alone, at 1920×1080, saving a frame after each press: from 设置 down to
-// 全部设置, into 外观 and a choice, back out, into DNS and a field. Only with
-// MOHO_SETTINGS_SHOTS.
-func TestTVSettingsWalkthroughShots(t *testing.T) {
-	dir := os.Getenv("MOHO_SETTINGS_SHOTS")
-	if dir == "" {
-		t.Skip("MOHO_SETTINGS_SHOTS not set")
-	}
-	for _, look := range []struct {
-		skin string
-		dark bool
-	}{{"paper", true}, {"riso", false}} {
-		u, tt := tvSetFixture(t)
-		u.editSnap(func(s *Snapshot) { skinPick(&s.Settings, look.skin) })
-		tt = ui.NewTesterWith(u.view, 960, 540, ui.TesterOptions{Dark: look.dark, ReduceMotion: true})
-		tt.SetScale(2)
-		tt.Advance(time.Second)
-		tt.Frame() // grids that size from the last frame
-		n := 0
-		snap := func(what string) {
-			n++
-			f, err := os.Create(filepath.Join(dir, fmt.Sprintf("walk-%s-%02d-%s.png", look.skin, n, what)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.Close()
-			if err := png.Encode(f, tt.Image()); err != nil {
-				t.Fatal(err)
-			}
-		}
-		snap("settings")
-		for i := 0; i < 30 && tvFocused(tt) != "全部设置"; i++ {
-			tvPress(tt, ui.KeyDown)
-		}
-		snap("down-to-all-settings")
-		tvPress(tt, ui.KeyEnter)
-		snap("ok-all-settings")
-		tvPress(tt, ui.KeyDown)
-		tvPress(tt, ui.KeyDown)
-		snap("down-to-look")
-		tvPress(tt, ui.KeyEnter)
-		snap("ok-look")
-		for i := 0; i < 40 && !strings.HasPrefix(tvFocused(tt), "深浅色, "); i++ {
-			tvPress(tt, ui.KeyDown)
-		}
-		snap("down-to-light-dark")
-		tvPress(tt, ui.KeyEnter)
-		snap("ok-opens-list")
-		tvPress(tt, ui.KeyDown)
-		snap("down-in-list")
-		tvPress(tt, ui.KeyEnter)
-		tt.Advance(time.Second)
-		tt.Frame() // grids that size from the last frame
-		snap("ok-picks")
-		tvPress(tt, ui.KeyEscape)
-		snap("back-to-list")
-		for i := 0; i < 4 && tvFocused(tt) != "DNS"; i++ {
-			tvPress(tt, ui.KeyDown)
-		}
-		tvPress(tt, ui.KeyEnter)
-		snap("ok-dns")
-		for i := 0; i < 10 && !strings.HasPrefix(tvFocused(tt), "Fake-IP 网段, "); i++ {
-			tvPress(tt, ui.KeyDown)
-		}
-		snap("down-to-field")
-		tvPress(tt, ui.KeyEnter)
-		snap("ok-opens-panel")
-		tvPress(tt, ui.KeyEscape)
-		tvPress(tt, ui.KeyEscape)
-		tt.Advance(time.Second)
-		tt.Frame() // grids that size from the last frame
-		snap("back-closes-panel")
-		tvPress(tt, ui.KeyEscape)
-		snap("back-to-list")
-		tvPress(tt, ui.KeyEscape)
-		snap("back-to-settings")
 	}
 }

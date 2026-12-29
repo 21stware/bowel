@@ -49,11 +49,11 @@ func TestTVSkinShots(t *testing.T) {
 	if os.Getenv("MOHO_TV_DESKTOP") != "" {
 		w, h, tv = 1060, 760, false
 	}
-	was := onTV
-	onTV, tvOwn = tv, tv
-	defer func() { onTV, tvOwn = was, was }()
+	was, rail := onTV, railTest
+	onTV, railTest = tv, tv
+	defer func() { onTV, railTest = was, rail }()
 	only := os.Getenv("MOHO_TV_SKIN")
-	for _, k := range skins {
+	for _, k := range allSkins() {
 		if only != "" && !strings.Contains(","+only+",", ","+k.id+",") {
 			continue
 		}
@@ -110,17 +110,17 @@ func sheet(t *testing.T, path string, imgs []image.Image) {
 // skin's own, and 代理's board lists as many rows as before.
 func TestTVSkinLook(t *testing.T) {
 	was := onTV
-	defer func() { onTV, tvOwn = was, was }()
-	for _, k := range skins {
+	defer func() { onTV = was }()
+	for _, k := range allSkins() {
 		for _, base := range []*pal{k.light, k.dark} {
 			if base == nil {
 				continue
 			}
-			onTV, tvOwn = false, false
+			onTV = false
 			if tvLook(base) != base || homeRows(4) != 4 {
 				t.Fatalf("%s: off a TV the look changed", k.id)
 			}
-			onTV, tvOwn = true, true
+			onTV = true
 			p := tvLook(base)
 			for _, bg := range []s.Color{p.paper, p.card, tvLifted(p)} {
 				if c := contrast(p.mute, bg); c < tvMuteContrast {

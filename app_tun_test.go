@@ -833,3 +833,99 @@ func TestTunPromptDoesNotHideFormerWindow(t *testing.T) {
 		t.Errorf("previous window's answer hid it after replacement: %+v", win)
 	}
 }
+
+// TestHiddenStartHoldsTun is issue 780: on Windows each start of TUN's core
+// asks, and an app that started hidden at login has nobody to answer. It
+// runs the bundled core instead, says that TUN waits for the user, with
+// the button that starts it, and asks once the user wants TUN.
+func TestHiddenStartHoldsTun(t *testing.T) {
+	saved := osTun
+	defer func() { osTun = saved }()
+	osTun.installed = func(string) bool { return true }
+	osTun.needsRule = func(string) bool { return false } // not the polkit rule on this machine
+	newA := func(s settings.Settings) *App {
+		dir := t.TempDir()
+		st, err := settings.Open(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.Update(func(now *settings.Settings) { now.Tun, now.SystemProxy, now.Paused = s.Tun, s.SystemProxy, s.Paused }); err != nil {
+			t.Fatal(err)
+		}
+		bin, _ := startBin(st.Get(), "/bundle", "/tun", true, osTun.installed, nil)
+		m, err := core.New(bin, filepath.Join(dir, "core"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &App{core: m, coreBin: "/bundle", tunBin: "/tun", settings: st}
+	}
+	for _, tc := range []struct {
+		name string
+		s    settings.Settings
+		asks bool
+		held bool
+		bin  string
+	}{
+		{"TUN is on", settings.Settings{Tun: true}, true, true, "/bundle"},
+		{"with the system proxy", settings.Settings{Tun: true, SystemProxy: true}, true, true, "/bundle"},
+		{"the system asks once only", settings.Settings{Tun: true}, false, false, "/tun"},
+		{"TUN is off", settings.Settings{SystemProxy: true}, true, false, "/bundle"},
+		{"takeover is off", settings.Settings{Tun: true, Paused: true}, true, false, "/bundle"},
+	} {
+		a := newA(tc.s)
+		a.holdTun(tc.asks)
+		if held := a.tunFault.Load() == tunHeld; held != tc.held || a.core.BinPath() != tc.bin {
+			t.Errorf("%s: held %v, core %s; want %v, %s", tc.name, held, a.core.BinPath(), tc.held, tc.bin)
+		}
+	}
+
+	a := newA(settings.Settings{Tun: true, SystemProxy: true})
+	a.holdTun(true)
+	s := a.settings.Get()
+	if a.tunWanted(s) {
+		t.Error("the config still has TUN in it")
+	}
+	a.useTunCore(s) // what the next config does: it must not move to the core that asks
+	if a.core.BinPath() != "/bundle" {
+		t.Fatalf("a config started %s", a.core.BinPath())
+	}
+	if e := tunEntry(true, true, true, *a.tunFault.Load(), core.Running); e.Status != "error" {
+		t.Errorf("the entry says %q", e.Status)
+	}
+	tk := Takeover{On: true, System: Entry{Wanted: true, Status: "on"}, Tun: Entry{Wanted: true, Status: "error", Held: true, Detail: tunHeldSay()},
+		Lock: &Entry{Wanted: true, Status: "on", Detail: "the system proxy holds it"}}
+	st, is := a.judge(true, s, core.Status{State: core.Running}, tk, Snapshot{Nodes: []NodeView{{Name: "n"}}}, nil)
+	if st != StateDegraded || is == nil || is.Action != authorizeTun || is.Label == "" {
+		t.Errorf("the light: %v, %+v", st, is)
+	}
+	a.retryTunCore() // the user turned TUN on, or clicked 授权
+	if a.tunFault.Load() != nil || a.core.BinPath() != "/tun" || !a.tunWanted(s) {
+		t.Errorf("authorizing: fault %v, core %s", a.tunFault.Load(), a.core.BinPath())
+	}
+}
+
+// The snapshot says that TUN is held rather than that its core failed, and
+// asking for TUN again is a request to start it, not one already met.
+func TestHeldTunInTheSnapshot(t *testing.T) {
+	saved := osTun
+	defer func() { osTun = saved }()
+	osTun.installed = func(string) bool { return true }
+	osTun.needsRule = func(string) bool { return false }
+	a, _, _ := mcpApp(t)
+	if _, err := a.settings.Update(func(s *settings.Settings) { s.Tun, s.SystemProxy, s.Paused = true, false, false }); err != nil {
+		t.Fatal(err)
+	}
+	a.tunFault.Store(tunHeld)
+	e := a.snapshot().Takeover.Tun
+	if !e.Held || e.Status != "error" || e.Detail != tunHeldSay() {
+		t.Errorf("held: %+v", e)
+	}
+	if !a.tunFailed() {
+		t.Error("turning TUN on would do nothing")
+	}
+	why := "x"
+	a.tunFault.Store(&why)
+	if e := a.snapshot().Takeover.Tun; e.Held || !strings.Contains(e.Detail, "x") {
+		t.Errorf("a core that failed: %+v", e)
+	}
+}

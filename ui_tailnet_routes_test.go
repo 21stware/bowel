@@ -2,7 +2,6 @@ package main
 
 import (
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -90,55 +89,12 @@ func TestTailnetSubnetsPage(t *testing.T) {
 	}
 }
 
-// The same on a TV, by the remote: down to the switch, OK turns it on,
-// down to 子网, OK opens its panel, and what is entered is kept.
-func TestTVTailnetSubnets(t *testing.T) {
-	// The page first: asTV keeps the sections as they are without a copy,
-	// and adding the page in place behind its back would change what it
-	// puts back.
-	onTailnetPage(t)
-	asTV(t)
-	tvRemote.Store(true)
-	t.Cleanup(func() { tvRemote.Store(false) })
-	u := fixtureUI()
-	u.editSnap(func(s *Snapshot) { s.Settings.Tailnet.On = true })
-	u.page.Set("settings")
-	tt := ui.NewTester(u.view, 960, 540)
-	tt.Advance(time.Second)
-	s := u.tvs()
-	s.full.Set("settings")
-	s.setSec.Set("tailnet")
-	tt.Frame()
-	tt.Advance(time.Second)
-	for i := 0; i < 30 && !strings.HasPrefix(tvFocused(tt), "接受子网路由"); i++ {
-		tvPress(tt, ui.KeyDown)
+// tvField is the text field named name.
+func tvField(tt *ui.Tester, name string) (bool, ui.AccessInfo) {
+	for _, a := range tt.AccessAll() {
+		if a.Name == name && a.Role == ui.RoleTextField {
+			return true, a
+		}
 	}
-	if got := tvFocused(tt); !strings.HasPrefix(got, "接受子网路由") {
-		t.Fatalf("down never reached the switch: on %q", got)
-	}
-	shot(t, tt, "tailnet-routes-tv-off")
-	tvPress(tt, ui.KeyEnter)
-	tt.Advance(time.Second)
-	if !u.shownSettings().Tailnet.AcceptRoutes {
-		t.Fatal("OK did not turn it on")
-	}
-	tvPress(tt, ui.KeyDown)
-	if got := tvFocused(tt); !strings.HasPrefix(got, "子网") {
-		t.Fatalf("down from the switch: on %q, want 子网", got)
-	}
-	tvPress(tt, ui.KeyEnter)
-	if e := s.edit.Peek(); e == nil || e.key != "tn-subnets" {
-		t.Fatalf("OK opened %+v, want the subnets' panel", e)
-	}
-	tvPress(tt, ui.KeyEnter) // open it for typing
-	tt.Type("192.168.50.7/24")
-	tvPress(tt, ui.KeyEnter)
-	if got := u.shownSettings().Tailnet.Subnets; !slices.Equal(got, []string{"192.168.50.0/24"}) {
-		t.Fatalf("entered 192.168.50.7/24, the list is %q", got)
-	}
-	for i := 0; i < 3 && s.edit.Peek() != nil; i++ {
-		tvPress(tt, ui.KeyEscape)
-	}
-	tt.Advance(time.Second)
-	shot(t, tt, "tailnet-routes-tv-on")
+	return false, ui.AccessInfo{}
 }

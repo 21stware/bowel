@@ -113,6 +113,7 @@ func tree() *Command {
 					{Name: "limit", Short: "n", Kind: "int", Help: words{"最多显示多少条（默认 30）", "At most this many (default 30)"}},
 				},
 				Examples: []string{"bowel conns", "bowel conns --filter github --status active", "bowel conns --watch --json"}, Run: runConns},
+			requestsCommand(), // requests.go
 			{Name: "logs", Short: words{"查看内核日志", "Show the core's logs"},
 				Flags: []Flag{
 					{Name: "follow", Short: "f", Kind: "bool", Help: words{"持续输出新日志", "Keep printing new lines"}},
@@ -224,6 +225,7 @@ type route struct {
 	Summary   string `json:"summary"`
 	Direct    bool   `json:"direct"`
 	Reject    bool   `json:"reject"`
+	Ends      string `json:"ends"` // a config's group switched to DIRECT, REJECT or PASS, not a node
 	Auto      bool   `json:"auto"`
 	Node      string `json:"node"`
 	NodeLabel string `json:"nodeLabel"`
@@ -288,10 +290,12 @@ func (c *Ctx) nodeText(r route) cell {
 		return e
 	}
 	switch {
-	case r.Reject:
+	case r.Reject || r.Ends == "REJECT":
 		return cell{i18n.T("拒绝", "Reject"), gray}
-	case r.Direct:
+	case r.Direct || r.Ends == "DIRECT":
 		return cell{i18n.T("直连", "Direct"), gray}
+	case r.Ends == "PASS":
+		return cell{i18n.T("按后面的规则", "By later rules"), gray}
 	case r.NodeLabel == "":
 		return cell{"—", gray}
 	case r.Auto:

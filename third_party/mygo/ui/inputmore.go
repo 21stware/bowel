@@ -721,6 +721,7 @@ func (el Element) Modal() Element {
 	}
 	l.flags |= layerModal
 	e.restack = true
+	e.coveredChanged()
 	e.mark(e.root, dirtyAccess)
 	e.wake()
 	building := el.c.parent != 0 && e.within(el.c.parent, l.root)

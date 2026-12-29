@@ -485,6 +485,28 @@ func TestPhoneOrderNamesWhole(t *testing.T) {
 	}
 }
 
+// Whether an order's rows keep ↑ and ↓ is the phone's width to say, not
+// the face its numbers are set in: in the skins' bundled ones, the same on
+// every computer, a phone 360 wide lost them for a pixel.
+func TestPhoneOrderArrowsInEveryFace(t *testing.T) {
+	was := themeSkin
+	t.Cleanup(func() { themeSkin = was })
+	for _, skin := range []string{"paper", "machine", "samaritan", "mrrobot", "phosphor"} {
+		for _, w := range []float32{320, 360, 412} {
+			u, tt, _, _ := phoneOrderUI(t, w, false)
+			u.editSnap(func(s *Snapshot) { s.Settings.Skin = skin })
+			phoneSettle(tt)
+			phoneShots(t, tt, fmt.Sprintf("order-%s-%v", skin, w))
+			if themeSkin != skin {
+				t.Fatalf("drawn in %s, not %s", themeSkin, skin)
+			}
+			if arrows := tt.HasText("上移") && tt.HasText("下移"); arrows != (w > 320) {
+				t.Errorf("%s, %v wide: ↑ and ↓ show: %v", skin, w, arrows)
+			}
+		}
+	}
+}
+
 // Where ↑ and ↓ have no room, a node is moved by its grip, dragged or
 // pressed, by its row, and by the keyboard, which stays on the row moved.
 func TestPhoneOrderMoves(t *testing.T) {

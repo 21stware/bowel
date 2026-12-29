@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -250,6 +251,20 @@ rules:
 	}
 }
 
+// TestProbeReachesConfigNodes: the probe can go out by the nodes a config
+// lists itself, by the names its groups use, whether its routing is the
+// only one or stands below bowel's. It still starts on DIRECT.
+func TestProbeReachesConfigNodes(t *testing.T) {
+	im := mustParse(t, issue33)
+	for name, in := range map[string]Input{"alone": {Imported: im}, "below": {Below: im}} {
+		in.Providers = []ProviderRef{{ID: "abc", Path: "/x"}}
+		g := groupNamed(t, buildImported(t, in), ProbeGroup)
+		if got := stringsOf(g["proxies"]); !slices.Equal(got, []string{"DIRECT", "JP-01", "JP-02"}) {
+			t.Errorf("%s: the probe's nodes = %v", name, got)
+		}
+	}
+}
+
 // TestImportedIncludeAll: only the source's own nodes and providers, not
 // Moho's providers or the developer networks' outbounds.
 func TestImportedIncludeAll(t *testing.T) {
@@ -282,6 +297,50 @@ rules:
 	pv := groupNamed(t, cfg, "Pv")
 	if !slices.Equal(stringsOf(pv["proxies"]), []string{"DIRECT"}) || !slices.Equal(stringsOf(pv["use"]), []string{"air"}) {
 		t.Errorf("Pv = %v", pv)
+	}
+}
+
+// A group's filter that backtracks on a node's name refuses the config,
+// naming the group, and soon: it would run for longer than anyone waits, and
+// again each time the core's config is built (#775). The same filter is no
+// reason to refuse one whose names it is quick on, nor one it never runs on.
+func TestImportedSlowFilter(t *testing.T) {
+	src := func(node, group string) []byte {
+		return []byte("proxies:\n  - {name: '" + node + "', type: direct}\nproxy-groups:\n  - {name: Slow, type: select, filter: '(a+)+$', " + group + "}\nrules: ['MATCH,Slow']\n")
+	}
+	stalls := strings.Repeat("a", 60) + "!"
+	for _, key := range []string{"include-all: true", "include-all-proxies: true"} {
+		began := time.Now()
+		im, err := ParseImported(src(stalls, key), nil)
+		if err == nil || !strings.Contains(err.Error(), "Slow") || im != nil {
+			t.Errorf("%s: %v, %v", key, im, err)
+		}
+		if d := time.Since(began); d > 3*time.Second {
+			t.Errorf("%s: took %v", key, d)
+		}
+	}
+	im, err := ParseImported(src("aaa", "include-all: true"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := stringsOf(groupNamed(t, buildImported(t, Input{Imported: im}), "Slow")["proxies"]); !slices.Equal(got, []string{"aaa"}) {
+		t.Errorf("Slow = %v", got)
+	}
+	if _, err := ParseImported(src(stalls, "proxies: [DIRECT]"), nil); err != nil {
+		t.Errorf("a filter with nothing to run on: %v", err)
+	}
+}
+
+// Filters that are slow on every name, each within its own limit, are
+// stopped by the one for all of them.
+func TestImportedSlowFilters(t *testing.T) {
+	im := &Imported{Proxies: []map[string]any{{"name": "JP"}}}
+	g := map[string]any{"name": "G", "filter": "JP"}
+	if _, err := im.keptBy(g, time.Now().Add(-time.Second)); err == nil {
+		t.Error("past the limit of all filters: no error")
+	}
+	if kept, err := im.keptBy(g, time.Now().Add(time.Minute)); err != nil || !kept["JP"] {
+		t.Errorf("within it: %v, %v", kept, err)
 	}
 }
 

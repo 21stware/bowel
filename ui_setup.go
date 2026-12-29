@@ -81,6 +81,8 @@ func (u *UI) setupPage(p *pal) {
 			return [4]float32{72, 20, 24, 20}
 		case narrow():
 			return [4]float32{72, 48, 28, 48}
+		case appleTV: // room for setupPrivacy, whole, on 540 dp
+			return [4]float32{32, 56, 28, 64}
 		}
 		return [4]float32{64, 56, 28, 64}
 	}
@@ -167,15 +169,17 @@ func (u *UI) setupBar(p *pal) {
 }
 
 // setupTitle is a step's words: who is speaking, the headline, and a line.
-// kick and title are values or bindings.
-func setupTitle[K, T string | func() string](p *pal, kick K, title T, lede string) {
+// Each is a value or a binding.
+func setupTitle[K, T, L string | func() string](p *pal, kick K, title T, lede L) {
 	p.wordOf(strOf(kick)).Style(style.FontSize(textLabel), style.FontWeight(600), style.LetterSpacing(trackKicker), style.TextColor(p.mute)) // kicker's
 	// 52 takes a phone's width for three characters a line. Followed: a
 	// phone's window may come to its width after the page is built.
-	size := func() float32 { return map[bool]float32{false: 52, true: 34}[onPhone()] }
-	track := func() float32 { return map[bool]float32{false: -1.1, true: -.6}[onPhone()] }
+	// So does an Apple TV's height, which setupPrivacy is to fit in too.
+	small := func() bool { return onPhone() || appleTV }
+	size := func() float32 { return map[bool]float32{false: 52, true: 34}[small()] }
+	track := func() float32 { return map[bool]float32{false: -1.1, true: -.6}[small()] }
 	disp(ui.Text(strOf(title)), p).Style(style.FontSize(size), style.FontWeight(600), style.LetterSpacing(track), style.TextColor(p.ink), style.Margin(12, 0, 0, 0), style.Balance(true)).ContentTransition(morphText)
-	ui.Text(lede).Style(style.FontSize(textRow), style.TextColor(p.ink2), style.Margin(12, 0, 0, 0))
+	ui.Text(strOf(lede)).Style(style.FontSize(textRow), style.TextColor(p.ink2), style.Margin(12, 0, 0, 0))
 }
 
 // ---- Step one: a source ----
@@ -186,22 +190,42 @@ func (u *UI) setupAdd(p *pal) {
 		i18n.T("添加一个节点来源，就可以开始使用。", "Add a source of nodes to get started."))
 	u.setupCard(p)
 	u.setupNote(p)
+	if onIOS {
+		u.setupPrivacy(p)
+	}
+}
+
+// setupPrivacy says what happens to the user's data, before anything can be
+// done with the app: the App Store asks it of every VPN app (guideline 5.4).
+func (u *UI) setupPrivacy(p *pal) {
+	ui.Column().Key("privacy").Style(style.Gap(8), style.Margin(14, 2, 0, 2), style.Align(style.Start)).Children(func() {
+		ui.Text(i18n.T("Bowel 不收集你的数据，也不运营代理服务器。订阅和设置只留在这台设备上，流量发往你自己添加的节点。查询域名、测试节点时，会连接 DNS 服务器和 Cloudflare 等第三方服务。",
+			"Bowel collects no data about you and runs no proxy servers. Your subscriptions and settings stay on this device, and your traffic goes to the nodes you add. To look up names and test nodes, it connects to third parties such as DNS servers and Cloudflare.")).
+			Style(style.FontSize(textMeta), style.TextColor(p.ink2))
+		link(p, i18n.T("隐私政策", "Privacy policy"), func() { u.browse(privacyURL()) })
+	})
 }
 
 // setupCard is the add bar at the size of the page: the text, and under it
 // the other ways in and 添加.
 func (u *UI) setupCard(p *pal) {
+	lines, over := 4, float32(28)
+	if appleTV { // a short screen, with setupPrivacy under it too
+		lines, over = 2, 18
+	}
 	var card ui.Element
-	card = ui.Column().Key("card").Ref(&card).Style(style.Margin(28, 0, 0, 0), style.Radius(p.r(radiusLarge)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
+	card = ui.Column().Key("card").Ref(&card).Style(style.Margin(over, 0, 0, 0), style.Radius(p.r(radiusLarge)), style.Background(p.card), style.BorderWidth(1), style.BorderColor(p.hair),
 		style.FocusWithin(style.BorderColor(p.ink)), colorsFade())
 	card.Children(func() {
 		// Taller than the add bar's: four lines to seven.
 		u.provField(p, func(in string) { u.provSubmit(in, u.setupFail) }).
-			Lines(4, 7).Style(style.Padding(15, 18, 6, 18), style.FontSize(textRow))
+			Lines(lines, 7).Style(style.Padding(15, 18, 6, 18), style.FontSize(textRow))
 		ways := func() {
-			u.provScanBtn(p)
-			u.provFileBtn(p, u.setupFail)
-			u.tvSetupBtn(p) // Android's 从手机发送链接 (ui_tv.go)
+			if filesAndCamera() {
+				u.provScanBtn(p)
+				u.provFileBtn(p, u.setupFail)
+			}
+			u.tvSetupBtn(p) // 从手机发送链接 (ui_tv.go)
 		}
 		add := func() { u.provAddBtn(p, ctlM, &u.setup.add, func() { u.provSubmit(u.prov.input.Peek(), u.setupFail) }) }
 		ui.Show(onPhone, func() {
@@ -276,7 +300,7 @@ func (u *UI) setupReady(p *pal) {
 		return i18n.T("来源已添加", "Source added")
 	}
 	setupTitle(p, func() string { return i18n.T("来自 ", "From ") + first().Name }, title,
-		setupOnLede())
+		u.setupOnLede)
 	ui.Show(func() bool { return first().Error != "" }, func() {
 		ui.Text(func() string { return first().Error }).Style(style.FontSize(textMeta), style.TextColor(p.signal), style.MaxLines(2), style.Margin(10, 0, 0, 0))
 	})
@@ -299,7 +323,10 @@ func (u *UI) setupReady(p *pal) {
 }
 
 // setupOnLede is what turning Bowel on does.
-func setupOnLede() string {
+func (u *UI) setupOnLede() string {
+	if v := appleTVView(u.snap.Get()); appleTV && !v.Owned {
+		return i18n.T("开启后，所有应用都会通过 Bowel 上网。在 Apple TV 上开启需要单独购买，一次付费。", "Once on, all apps go online through Bowel. On an Apple TV this is a separate purchase, paid once.")
+	}
 	if onMobile {
 		return i18n.T("开启后，所有应用都会通过 Bowel 上网。首次需要在系统弹窗里允许。", "Once on, all apps go online through Bowel. Allow it in the system dialog the first time.")
 	}

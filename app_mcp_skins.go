@@ -304,7 +304,7 @@ func (a *App) useSkin(ctx context.Context, s *mcp.Session, raw json.RawMessage) 
 		return nil, err
 	}
 	if !p.written() {
-		if skinpack.Get(p.ID) == nil {
+		if skinpack.Get(p.ID) == nil && formerSkin(p.ID) == nil {
 			return nil, fmt.Errorf(i18n.T("没有这款皮肤: %s", "No such skin: %s"), p.ID)
 		}
 		if using == p.ID {
@@ -382,7 +382,11 @@ func (a *App) removeSkinTool(ctx context.Context, s *mcp.Session, raw json.RawMe
 				return err
 			}
 		}
-		return st.Remove(v.ID)
+		if err := st.Remove(v.ID); err != nil {
+			return err
+		}
+		a.forgetSkin(v.ID)
+		return nil
 	})
 	if err != nil {
 		return nil, err

@@ -39,7 +39,9 @@ type providersUI struct {
 	open *ui.Signal[string] // the provider shown on the right; the first listed when "" or gone
 
 	renaming *ui.Signal[string] // the provider being renamed
-	detail   ui.Element         // the source shown, for a remote to go into
+	// switched is the provider whose 启用 the remote pressed and is still on.
+	switched string
+	detail   ui.Element // the source shown, for a remote to go into
 	newName  *ui.Signal[string]
 
 	// The node table: what it shows of the chosen provider.
@@ -295,6 +297,9 @@ func (u *UI) provBeside(p *pal, cur *ui.Memo[ProviderView]) {
 // provPaste is ⌘V anywhere on the page, outside a text field: into the add
 // bar, or, for a picture, a QR code copied or screenshotted.
 func (u *UI) provPaste() {
+	if !clipboard() {
+		return
+	}
 	c := ui.Current()
 	ui.Shortcut(ui.Cmd, ui.KeyV, func() {
 		if c.FocusTakesText() {
@@ -323,7 +328,9 @@ func (u *UI) provAddBar(p *pal) {
 	// line 创建复合节点…; 全部更新 heads the list.
 	h := barCtl(p)
 	pageBar(p, "providers-bar", func() {
-		u.provScanIcon(p, h)
+		if filesAndCamera() {
+			u.provScanIcon(p, h)
+		}
 		box := ui.Box().Key("field").Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
 		box.Children(func() {
 			in := u.provField(p, u.provAdd)
@@ -332,7 +339,7 @@ func (u *UI) provAddBar(p *pal) {
 			// where the long one would (a tablet upright), the short one.
 			size := box.Size()
 			in.Placeholder(func() string {
-				if w := size.Get().Width; w > 0 && w < 360 {
+				if w := size.Get().Width; w > 0 && w < 360 && !appleTV {
 					return i18n.T("粘贴订阅或节点链接", "Paste a link")
 				}
 				return provFieldHint()
@@ -344,7 +351,9 @@ func (u *UI) provAddBar(p *pal) {
 				in.Style(style.Background(cardGround(p)), style.Radius(p.r(padPill/2)), style.Padding(pad-.5, 44, pad-.5, space4-2))
 			}
 			u.provHint(p, h)
-			u.provFileIcon(p, u.toast).Style(style.Position(style.Absolute), style.Top((h-28)/2), style.Right(6))
+			if filesAndCamera() {
+				u.provFileIcon(p, u.toast).Style(style.Position(style.Absolute), style.Top((h-28)/2), style.Right(6))
+			}
 		})
 		u.provAddBtn(p, h, nil, func() { u.provAdd(u.prov.input.Peek()) })
 		ui.Show(tvMode, func() { u.tvSendBtn(p) }) // a TV's, once it has providers (ui_tv.go)
@@ -451,6 +460,9 @@ func provHost(s string) string {
 
 // provFieldHint is the add bar's placeholder: what goes in.
 func provFieldHint() string {
+	if appleTV { // which has nothing to paste from
+		return i18n.T("输入订阅链接或节点链接", "Type a subscription or node link")
+	}
 	return i18n.T("粘贴订阅链接、节点链接或 Clash 配置", "Paste a subscription link, node links or a Clash config")
 }
 
@@ -854,44 +866,9 @@ func (u *UI) provBusy(pv ProviderView) bool {
 }
 
 // provItem is a source in the list: its name and how long it has left,
-// then how many of its nodes answer, over all, and a strip of them. On a
-// TV, whose remote cannot drag it, ↑ and ↓ beside it (tvMoves).
+// then how many of its nodes answer, over all, and a strip of them.
 func (u *UI) provItem(p *pal, pv ProviderView) {
-	if !tvNative() {
-		u.provEntry(p, pv).Style(provRowMotion())
-		return
-	}
-	ui.Row().Key("tv:"+pv.ID).Style(style.Gap(4), style.Align(style.Center), provRowMotion()).Children(func() {
-		u.provEntry(p, pv).Style(style.Grow(1), style.Basis(0), style.MinWidth(0))
-		// A phone's 上移 and 下移 (provPhoneMore): next to the one before
-		// or after in the order, whichever part of the list it is in.
-		at := func() (int, []ProviderView) {
-			list := u.snap.Peek().Providers
-			return slices.IndexFunc(list, func(o ProviderView) bool { return o.ID == pv.ID }), list
-		}
-		ui.DynamicOn(func() [2]bool {
-			list := u.snap.Get().Providers
-			i := slices.IndexFunc(list, func(o ProviderView) bool { return o.ID == pv.ID })
-			return [2]bool{i > 0, i >= 0 && i < len(list)-1}
-		}, func(can [2]bool) {
-			var up, down func()
-			if can[0] {
-				up = func() {
-					if i, list := at(); i > 0 {
-						u.moveProvider(pv.ID, list[i-1].ID)
-					}
-				}
-			}
-			if can[1] {
-				down = func() {
-					if i, list := at(); i >= 0 && i < len(list)-1 {
-						u.moveProvider(pv.ID, list[i+1].ID)
-					}
-				}
-			}
-			u.tvMoves(p, "prov:"+pv.ID, pv.Name, up, down)
-		})
-	})
+	u.provEntry(p, pv).Style(provRowMotion())
 }
 
 // sortsProv makes provider id's row b the place of another dragged to it
@@ -915,11 +892,7 @@ func (u *UI) provEntry(p *pal, pv ProviderView) ui.Element {
 	busy := ui.NewMemo(func() bool { return u.provBusy(pv) })
 	mark := u.sortsProv(p, b, id)
 	dot := func() style.Color { return u.provDot(p, pv, counts.Get()) }
-	remoteFollows(b, func() {
-		if pr.open.Peek() != id {
-			u.provSelect(id)
-		}
-	}).FocusStart(on)
+	remoteFollows(b, on, func() { u.provSelect(id) }).FocusStart(on)
 	u.remoteMoves(b, "providers", id, pv.Name, func() []string {
 		// Among those of its part of the list.
 		for _, part := range provSections(u.snap.Get().Providers) {
@@ -1401,6 +1374,12 @@ func (u *UI) provAuto(p *pal, pv ProviderView) {
 func (u *UI) provActions(p *pal, pv ProviderView, busy bool) ui.Element {
 	c := ui.Current()
 	id := pv.ID
+	// room reports whether the window has room for what a tablet held
+	// upright leaves out: one at least at wide, or no tablet's.
+	room := func(at float32) bool {
+		sz := c.Size().Get()
+		return !tabletAt(sz.Width, sz.Height) || sz.Width >= at
+	}
 	return hangs(ui.Row(), p, true, false).Style(style.Gap(8), style.Align(style.Center), style.NoShrink(true)).Children(func() {
 		if pv.Enabled {
 			switch pv.Kind {
@@ -1421,8 +1400,10 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) ui.Element {
 		if pv.Enabled && pv.Nodes > 0 {
 			u.provTestBtn(p, pv)
 		}
-		if provShares(pv.Kind) {
-			u.provBtn(p, provCopyWord(pv.Kind), false).Key("copy").OnClick(func() { u.provCopy(c, pv) })
+		if provShares(pv.Kind) && clipboard() { // 更多 copies it too
+			ui.Show(func() bool { return pv.Source == "" || room(provCopyAt) }, func() {
+				u.provBtn(p, provCopyWord(pv.Kind), false).Key("copy").OnClick(func() { u.provCopy(c, pv) })
+			})
 		}
 		if pv.Chain != nil {
 			u.provBtn(p, i18n.T("修改入口和落地", "Change entry and landing"), false).Key("chain").OnClick(func() { u.provChainOpen(&pv) })
@@ -1436,6 +1417,9 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) ui.Element {
 			if !on && pv.Routing.InUse {
 				u.toast(i18n.T("这份配置的路由已停用，现在用的是 Bowel 路由。重新启用后恢复", "This config's routing has stopped and Bowel's is in use. It comes back when you enable the Provider"))
 			}
+			if remoteUI() {
+				u.prov.switched = id
+			}
 			if u.app != nil {
 				u.do(func() error { return u.app.setProviderEnabled(id, on) })
 			}
@@ -1443,15 +1427,36 @@ func (u *UI) provActions(p *pal, pv ProviderView, busy bool) ui.Element {
 		ui.Row().Key("enabled").Style(style.Gap(7), style.Align(style.Center), style.Margin(0, 0, 0, 4)).
 			Tooltip(i18n.T("关掉就是停用：节点不参与路由组，设置都保留", "Off disables it: its nodes leave the route groups, its settings stay")).
 			Children(func() {
-				toggle(p, on).Label(i18n.T("启用", "Enabled"))
+				sw := toggle(p, on).Label(i18n.T("启用", "Enabled"))
+				// Off, the others go and the switch is elsewhere, made anew:
+				// the remote's focus stays on it, to press it again.
+				if u.prov.switched == id {
+					sw.AutoFocus()
+				}
+				ui.Watch(sw.Focused, func(on, was bool) {
+					if was && !on {
+						u.prov.switched = ""
+					}
+				})
 				word := i18n.T("启用", "Enabled")
 				if !pv.Enabled {
 					word = i18n.T("已停用", "Disabled")
 				}
-				ui.Text(word).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
+				// The others are all there while it is on: with no room for
+				// the word after them, the switch says it alone.
+				ui.Show(func() bool { return !pv.Enabled || room(provEnabledWordAt) }, func() {
+					ui.Text(word).Style(style.FontSize(textMeta), style.FontWeight(600), style.TextColor(p.ink2), style.NoWrap(true))
+				})
 			})
 	})
 }
+
+// The widths of a tablet's window from which a source's actions have
+// 复制订阅链接, and 启用 its word beside its switch.
+const (
+	provCopyAt        = 800
+	provEnabledWordAt = 1100
+)
 
 // provMore is 更多: where the source comes from, which copies it, whether
 // its config's own routing is used (使用方式…, ui_use.go),
@@ -1468,7 +1473,7 @@ func (u *UI) provMoreItems(c *ui.Context, m *ui.Menu, pv ProviderView) {
 	id := pv.ID
 	r := pv.Routing
 	m.MaxWidth(360)
-	if pv.Source != "" {
+	if pv.Source != "" && clipboard() {
 		m.Item(provKindWord(pv.Kind) + " · " + pv.Source).Subtitle(i18n.T("点按复制", "Click to copy")).OnClick(func() {
 			if provShares(pv.Kind) {
 				u.provCopy(c, pv)
@@ -1483,6 +1488,7 @@ func (u *UI) provMoreItems(c *ui.Context, m *ui.Menu, pv ProviderView) {
 		m.Item(useWord() + "…").Subtitle(useNow(r)).OnClick(func() { u.provUseOpen(id, false) })
 		m.Separator()
 	}
+	u.provKindItems(m, pv)
 	m.Item(i18n.T("重命名", "Rename")).OnClick(func() { u.provRenameStart(pv) })
 	if pv.Kind == "subscription" {
 		m.Item(i18n.T("修改订阅链接…", "Change link…")).Subtitle(i18n.T("名称、节点和路由组不变", "Its name, nodes and route groups stay")).OnClick(func() { u.provSourceOpen(id) })
@@ -1581,7 +1587,7 @@ func (u *UI) provTestItems(m *ui.Menu, pv ProviderView) {
 	}
 	m.Separator()
 	n := fmt.Sprintf(i18n.T("测 %d 个节点", "Tests %d nodes"), pv.Nodes)
-	if h := len(pv.Hidden); h > 0 {
+	if h := pv.Off(); h > 0 {
 		n += fmt.Sprintf(i18n.T("，不使用的 %d 个不测", "; the %d not in use are skipped"), h)
 	}
 	m.Item(n).Subtitle(i18n.T("列表里看得到的节点会自动测连通性", "Nodes on screen are checked for connectivity by themselves")).Disabled(true)
@@ -1702,7 +1708,13 @@ func (u *UI) provEmpty(p *pal) {
 	}
 	ui.Column().Style(style.Gap(6), style.Padding(30, 0, 0, 0), style.MaxWidth(720)).Children(func() {
 		disp(ui.Text(i18n.T("还没有节点来源", "No node sources yet")), p).Style(style.FontSize(textPage), style.FontWeight(600), style.TextColor(p.ink))
-		ui.Text(i18n.T("粘贴到上面，回车添加。", "Paste one above and press Enter to add it.")).Style(style.FontSize(textBody), style.TextColor(p.mute))
+		how := func() string {
+			if onPhone() { // where the field is at the bottom (provPhoneDock)
+				return i18n.T("粘贴到下面，再点「添加」。", "Paste one below, then tap Add.")
+			}
+			return i18n.T("粘贴到上面，回车添加。", "Paste one above and press Enter to add it.")
+		}
+		ui.Text(how).Style(style.FontSize(textBody), style.TextColor(p.mute))
 		ui.Column().Style(style.Margin(18, 0, 0, 0)).Children(func() {
 			kinds := [][3]string{
 				{i18n.T("订阅", "Subscription"), i18n.T("服务商的订阅链接，自动更新", "A service's subscription link, updated automatically"), "https://sub.example.com/api/v1/client/subscribe?token=…"},
@@ -1785,6 +1797,103 @@ func (u *UI) provRestore(node string) {
 	if u.app != nil {
 		u.do(func() error { _, err := u.app.hideNode(node, false); return err })
 	}
+}
+
+// provHideKind takes every node of a protocol of provider id out of use,
+// those a later update brings too, or brings them back.
+func (u *UI) provHideKind(id, kind string, hide bool) {
+	if u.app == nil {
+		return
+	}
+	u.do(func() error {
+		n, picked, err := u.app.hideKind(id, kind, hide)
+		if err != nil || !hide {
+			return err
+		}
+		msg := fmt.Sprintf(i18n.T("不再使用 %s 协议的 %d 个节点，订阅更新后新出现的也不用", "The %[2]d %[1]s nodes are out of use, and so are any the subscription adds later"), provider.KindWord(kind), n)
+		if len(picked) > 0 {
+			msg += fmt.Sprintf(i18n.T("。手动选了它们的路由组：%s", ". Route groups that picked them by hand: %s"), strings.Join(picked, i18n.T("、", ", ")))
+		}
+		u.toast(msg)
+		return nil
+	})
+}
+
+// provBringBack brings nodes (full names) and protocols of provider id
+// back into use, together.
+func (u *UI) provBringBack(id string, nodes, kinds []string) {
+	if u.app == nil {
+		return
+	}
+	u.do(func() error {
+		for _, k := range kinds {
+			if _, _, err := u.app.hideKind(id, k, false); err != nil {
+				return err
+			}
+		}
+		_, err := u.app.hideNodes(nodes, false)
+		return err
+	})
+}
+
+// provKind is a protocol of a provider's nodes: how many there are, and
+// whether it is out of use.
+type provKind struct {
+	kind, word string
+	n          int
+	off        bool
+}
+
+// provKinds are the protocols of provider pv's own nodes, those out of use
+// too, by their names.
+func (u *UI) provKinds(pv ProviderView) []provKind {
+	if pv.Chain != nil {
+		return nil
+	}
+	var out []provKind
+	add := func(kind string, n int, off bool) {
+		if kind == "" {
+			return
+		}
+		i := slices.IndexFunc(out, func(k provKind) bool { return k.kind == kind })
+		if i < 0 {
+			i, out = len(out), append(out, provKind{kind: kind, word: provider.KindWord(kind)})
+		}
+		out[i].n += n
+		out[i].off = out[i].off || off
+	}
+	for _, n := range u.provNodesOf(pv.ID) {
+		if !n.Composite && !n.FromConfig {
+			add(provider.KindOf(n.Type), 1, false)
+		}
+	}
+	for _, k := range pv.HiddenTypes {
+		add(k, 0, true)
+	}
+	for _, n := range pv.HiddenByKind {
+		add(n.Kind, 1, true)
+	}
+	for _, n := range pv.HiddenByName { // a protocol all of whose nodes were removed one by one is there to leave out too
+		if !slices.Contains(pv.HiddenByKind, n) {
+			add(n.Kind, 1, false)
+		}
+	}
+	slices.SortFunc(out, func(a, b provKind) int { return strings.Compare(a.word, b.word) })
+	return out
+}
+
+// provKindItems is 使用的协议 in 更多: each protocol of the provider's nodes,
+// ticked while in use. Nothing to choose from is not shown.
+func (u *UI) provKindItems(m *ui.Menu, pv ProviderView) {
+	kinds := ui.Untrack(func() []provKind { return u.provKinds(pv) })
+	if len(kinds) == 0 || len(kinds) == 1 && !kinds[0].off {
+		return
+	}
+	m.Submenu(i18n.T("使用的协议", "Protocols in use"), func(m *ui.Menu) {
+		for _, k := range kinds {
+			m.Item(k.word).ID("kind:" + k.kind).Trailing(fmt.Sprint(k.n)).Checked(!k.off).OnClick(func() { u.provHideKind(pv.ID, k.kind, !k.off) })
+		}
+	})
 }
 
 // provHideMany takes nodes out of use or brings them back, together.

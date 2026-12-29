@@ -18,12 +18,22 @@ import (
 // in the App Group folder its VPN tunnel shares (app_ios.go).
 var platformData = func() {}
 
+// storeDemo runs the App Store's pictures in place of the app, in the build
+// made for them alone (store_demo.go); nil in every other.
+var storeDemo func() error
+
 func main() {
 	// On Windows a copy of this program, elevated, starts TUN's core and
 	// ends it with the app (tun.Launch): before anything else, so that
 	// nothing of the app runs with those rights.
 	if len(os.Args) > 1 && os.Args[1] == tun.LauncherArg {
 		os.Exit(tun.Launch(os.Args[2:]))
+	}
+	if storeDemo != nil {
+		if err := storeDemo(); err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	// The components, each live over sample data (ui_design_page.go): no
 	// core, no settings and no system proxy behind it, so it runs beside

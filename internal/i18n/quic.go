@@ -3,14 +3,7 @@ package i18n
 // The strings of 拦下 QUIC (routes.Policy.BlockQUIC), kept apart from the
 // main tables so that work on other parts merges cleanly.
 
-func init() {
-	for k, v := range jaQUIC {
-		jaTable[k] = v
-	}
-	for k, v := range hantQUIC {
-		hantTable[k] = v
-	}
-}
+func init() { add(jaQUIC, hantQUIC) }
 
 var jaQUIC = map[string]string{
 	"拦下 QUIC": "QUIC をブロック",
