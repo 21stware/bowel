@@ -108,6 +108,17 @@ func (x *nodeExt) scoped() *selScope {
 	return sc
 }
 
+// selects reports whether the node follows the pointer as text does, to
+// select it or open its links: a Text or a RichText, or a Selectable
+// container.
+func (x *nodeExt) selects() bool {
+	if _, ok := x.widget.(*textNode); ok {
+		return true
+	}
+	sc := x.scoped()
+	return sc != nil && sc.made && !sc.off
+}
+
 // selScopeAround returns the Selectable container whose selection the
 // text id takes part in, nil for none: a control around it, or an
 // Unselectable container, keeps it out.

@@ -751,6 +751,8 @@ func (t *touchPan) velocity() (float32, float32) {
 // along axis itself rather than panning: what follows the pointer (a
 // slider, an element with OnPointer), unless it lies across that way and
 // something around it scrolls along it, for a slider not to stop a list.
+// Text, which follows the pointer to select, gives way to what scrolls
+// however it lies: a page of it is as tall as what it says.
 func (f *fingers) dragsPress(axis panAxes) bool {
 	e := f.e
 	p := e.pressed
@@ -766,7 +768,7 @@ func (f *fingers) dragsPress(axis panAxes) bool {
 	}
 	n := e.n(p)
 	crosswise := axis == panY && n.w > n.h || axis == panX && n.h > n.w
-	if crosswise {
+	if crosswise || xe.selects() {
 		if id, _ := f.panTarget(f.t.x0, f.t.y0, axis); id != 0 {
 			return false
 		}
