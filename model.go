@@ -6,10 +6,12 @@ package main
 // Snapshot.
 
 import (
+	"slices"
 	"time"
 
 	"github.com/oboo/moho/internal/devtools"
 	"github.com/oboo/moho/internal/gateway"
+	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 	"github.com/oboo/moho/internal/sysproxy"
@@ -470,6 +472,13 @@ type ProviderView struct {
 	// Hidden are the nodes the user removed, by their names in the
 	// provider's content; they come back with 恢复.
 	Hidden []string `json:"hidden,omitempty"`
+	// HiddenTypes are the protocols the user left out (provider.KindWord
+	// has their names), and HiddenByKind the nodes that leaves out now.
+	HiddenTypes  []string            `json:"hiddenTypes,omitempty"`
+	HiddenByKind []provider.KindNode `json:"hiddenByKind,omitempty"`
+	// HiddenByName are those of Hidden its content has now, with their
+	// protocols.
+	HiddenByName []provider.KindNode `json:"hiddenByName,omitempty"`
 	// Warn is what Usage.Warn says: provider.Expired, Spent, Quota, Expire or "".
 	Warn string `json:"warn,omitempty"`
 	// Routing is about the groups and rules its content brings, if any.
@@ -483,6 +492,17 @@ type ProviderView struct {
 	// DNSSilent, with NamesUnresolved: most of them because the core's DNS
 	// servers gave no answer; it is those that need changing.
 	DNSSilent bool `json:"dnsSilent,omitempty"`
+}
+
+// Off is how many of its nodes are out of use, by name or by protocol.
+func (pv ProviderView) Off() int {
+	n := len(pv.HiddenByKind)
+	for _, name := range pv.Hidden {
+		if !slices.ContainsFunc(pv.HiddenByKind, func(k provider.KindNode) bool { return k.Name == name }) {
+			n++
+		}
+	}
+	return n
 }
 
 // ChainView is a composite node's two segments.

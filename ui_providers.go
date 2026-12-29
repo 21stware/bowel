@@ -1488,6 +1488,7 @@ func (u *UI) provMoreItems(c *ui.Context, m *ui.Menu, pv ProviderView) {
 		m.Item(useWord() + "…").Subtitle(useNow(r)).OnClick(func() { u.provUseOpen(id, false) })
 		m.Separator()
 	}
+	u.provKindItems(m, pv)
 	m.Item(i18n.T("重命名", "Rename")).OnClick(func() { u.provRenameStart(pv) })
 	if pv.Kind == "subscription" {
 		m.Item(i18n.T("修改订阅链接…", "Change link…")).Subtitle(i18n.T("名称、节点和路由组不变", "Its name, nodes and route groups stay")).OnClick(func() { u.provSourceOpen(id) })
@@ -1586,7 +1587,7 @@ func (u *UI) provTestItems(m *ui.Menu, pv ProviderView) {
 	}
 	m.Separator()
 	n := fmt.Sprintf(i18n.T("测 %d 个节点", "Tests %d nodes"), pv.Nodes)
-	if h := len(pv.Hidden); h > 0 {
+	if h := pv.Off(); h > 0 {
 		n += fmt.Sprintf(i18n.T("，不使用的 %d 个不测", "; the %d not in use are skipped"), h)
 	}
 	m.Item(n).Subtitle(i18n.T("列表里看得到的节点会自动测连通性", "Nodes on screen are checked for connectivity by themselves")).Disabled(true)
@@ -1796,6 +1797,103 @@ func (u *UI) provRestore(node string) {
 	if u.app != nil {
 		u.do(func() error { _, err := u.app.hideNode(node, false); return err })
 	}
+}
+
+// provHideKind takes every node of a protocol of provider id out of use,
+// those a later update brings too, or brings them back.
+func (u *UI) provHideKind(id, kind string, hide bool) {
+	if u.app == nil {
+		return
+	}
+	u.do(func() error {
+		n, picked, err := u.app.hideKind(id, kind, hide)
+		if err != nil || !hide {
+			return err
+		}
+		msg := fmt.Sprintf(i18n.T("不再使用 %s 协议的 %d 个节点，订阅更新后新出现的也不用", "The %[2]d %[1]s nodes are out of use, and so are any the subscription adds later"), provider.KindWord(kind), n)
+		if len(picked) > 0 {
+			msg += fmt.Sprintf(i18n.T("。手动选了它们的路由组：%s", ". Route groups that picked them by hand: %s"), strings.Join(picked, i18n.T("、", ", ")))
+		}
+		u.toast(msg)
+		return nil
+	})
+}
+
+// provBringBack brings nodes (full names) and protocols of provider id
+// back into use, together.
+func (u *UI) provBringBack(id string, nodes, kinds []string) {
+	if u.app == nil {
+		return
+	}
+	u.do(func() error {
+		for _, k := range kinds {
+			if _, _, err := u.app.hideKind(id, k, false); err != nil {
+				return err
+			}
+		}
+		_, err := u.app.hideNodes(nodes, false)
+		return err
+	})
+}
+
+// provKind is a protocol of a provider's nodes: how many there are, and
+// whether it is out of use.
+type provKind struct {
+	kind, word string
+	n          int
+	off        bool
+}
+
+// provKinds are the protocols of provider pv's own nodes, those out of use
+// too, by their names.
+func (u *UI) provKinds(pv ProviderView) []provKind {
+	if pv.Chain != nil {
+		return nil
+	}
+	var out []provKind
+	add := func(kind string, n int, off bool) {
+		if kind == "" {
+			return
+		}
+		i := slices.IndexFunc(out, func(k provKind) bool { return k.kind == kind })
+		if i < 0 {
+			i, out = len(out), append(out, provKind{kind: kind, word: provider.KindWord(kind)})
+		}
+		out[i].n += n
+		out[i].off = out[i].off || off
+	}
+	for _, n := range u.provNodesOf(pv.ID) {
+		if !n.Composite && !n.FromConfig {
+			add(provider.KindOf(n.Type), 1, false)
+		}
+	}
+	for _, k := range pv.HiddenTypes {
+		add(k, 0, true)
+	}
+	for _, n := range pv.HiddenByKind {
+		add(n.Kind, 1, true)
+	}
+	for _, n := range pv.HiddenByName { // a protocol all of whose nodes were removed one by one is there to leave out too
+		if !slices.Contains(pv.HiddenByKind, n) {
+			add(n.Kind, 1, false)
+		}
+	}
+	slices.SortFunc(out, func(a, b provKind) int { return strings.Compare(a.word, b.word) })
+	return out
+}
+
+// provKindItems is 使用的协议 in 更多: each protocol of the provider's nodes,
+// ticked while in use. Nothing to choose from is not shown.
+func (u *UI) provKindItems(m *ui.Menu, pv ProviderView) {
+	kinds := ui.Untrack(func() []provKind { return u.provKinds(pv) })
+	if len(kinds) == 0 || len(kinds) == 1 && !kinds[0].off {
+		return
+	}
+	m.Submenu(i18n.T("使用的协议", "Protocols in use"), func(m *ui.Menu) {
+		for _, k := range kinds {
+			m.Item(k.word).ID("kind:" + k.kind).Trailing(fmt.Sprint(k.n)).Checked(!k.off).OnClick(func() { u.provHideKind(pv.ID, k.kind, !k.off) })
+		}
+	})
 }
 
 // provHideMany takes nodes out of use or brings them back, together.

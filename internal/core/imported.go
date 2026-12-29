@@ -691,9 +691,10 @@ func (im *Imported) Without(hidden []string) *Imported {
 // proxy-providers that read path: a local file Provider of Moho's that the
 // config uses by name (ParseImported's local), whose removed nodes would
 // otherwise come back through it. They join the provider's own
-// exclude-filter as another backtick-separated part.
-func (im *Imported) WithoutInFile(path string, hidden []string) *Imported {
-	if im == nil || len(hidden) == 0 {
+// exclude-filter as another backtick-separated part, and types, the kinds
+// of nodes left out, its exclude-type.
+func (im *Imported) WithoutInFile(path string, hidden, types []string) *Imported {
+	if im == nil || len(hidden) == 0 && len(types) == 0 {
 		return im
 	}
 	var out *Imported
@@ -707,11 +708,18 @@ func (im *Imported) WithoutInFile(path string, hidden []string) *Imported {
 			out = &c
 		}
 		q := maps.Clone(p)
-		f := hiddenPattern(hidden)
-		if old, _ := q["exclude-filter"].(string); old != "" {
-			f = old + "`" + f
+		join := func(key, sep, more string) {
+			if old, _ := q[key].(string); old != "" {
+				more = old + sep + more
+			}
+			q[key] = more
 		}
-		q["exclude-filter"] = f
+		if len(hidden) > 0 {
+			join("exclude-filter", "`", hiddenPattern(hidden))
+		}
+		if len(types) > 0 {
+			join("exclude-type", "|", strings.Join(types, "|"))
+		}
 		out.ProxyProviders[name] = q
 	}
 	if out == nil {

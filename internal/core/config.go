@@ -46,6 +46,9 @@ type ProviderRef struct {
 	// Hidden are nodes the user removed, by their names in the file: the
 	// core leaves them out.
 	Hidden []string
+	// HiddenTypes are kinds of nodes the user left out, as mihomo's
+	// exclude-type has them: also the nodes a later update brings.
+	HiddenTypes []string
 	// Only, when not nil, are the one node a composite node takes from the
 	// file, by its name there: the core leaves out every other.
 	Only []string
@@ -396,6 +399,9 @@ func BuildConfig(in Input) ([]byte, error) {
 			// are no nodes (provider.InfoPattern), and nor are the ones
 			// the user removed.
 			"exclude-filter": excludeFilter(p),
+		}
+		if len(p.HiddenTypes) > 0 {
+			pv["exclude-type"] = strings.Join(p.HiddenTypes, "|")
 		}
 		if p.Payload != nil {
 			delete(pv, "path")

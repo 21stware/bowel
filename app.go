@@ -1069,7 +1069,7 @@ func (a *App) listFileNodes() {
 	list := a.providers.List()
 	h := fnv.New64a()
 	for _, p := range list {
-		fmt.Fprintf(h, "%s\x00%v\x00%d\x00%d\x00", p.ID, p.Enabled, p.UpdatedAt.UnixNano(), len(p.Hidden))
+		fmt.Fprintf(h, "%s\x00%v\x00%d\x00%d\x00%q\x00", p.ID, p.Enabled, p.UpdatedAt.UnixNano(), len(p.Hidden), p.HiddenTypes)
 	}
 	sig := h.Sum64()
 	a.mu.Lock()
@@ -1332,9 +1332,12 @@ func (a *App) buildConfig(s settings.Settings, dev devnet.Overlay, im *core.Impo
 		// in use; otherwise its inline ones are its nodes. One whose nodes
 		// are all downloaded ones is no node file: the core refuses a file
 		// without `proxies`.
-		ref := core.ProviderRef{ID: p.ID, Path: a.providers.Path(p.ID), Hidden: p.Hidden}
+		ref := core.ProviderRef{ID: p.ID, Path: a.providers.Path(p.ID), Hidden: p.Hidden, HiddenTypes: p.HiddenTypes}
 		if im == nil || s.ImportedRouting != p.ID {
 			ref.Payload = a.providers.Payload(p.ID)
+		}
+		if ref.Payload != nil && len(a.providers.Names(p.ID)) == 0 {
+			continue // all out of use: the core refuses a config with an inline provider that comes out empty
 		}
 		if ref.Payload != nil || a.providers.OwnNodes(p.ID) {
 			refs = append(refs, ref)
@@ -2937,6 +2940,33 @@ func (a *App) hideNodes(nodes []string, hide bool) (pickedBy []string, err error
 	return pickedBy, a.applyConfig()
 }
 
+// hideKind takes every node of a protocol (kind, as provider.KindOf has it)
+// from provider id out of use, those a later update brings too, or with hide
+// false brings them back. pickedBy is as hideNode's; n is how many nodes it
+// is about now.
+func (a *App) hideKind(id, kind string, hide bool) (n int, pickedBy []string, err error) {
+	done := a.begin("provider:" + id)
+	defer done()
+	if _, err := a.providers.HideKind(id, kind, hide); err != nil {
+		return 0, nil, err
+	}
+	a.dropImported()
+	if hide {
+		for _, node := range a.providers.HiddenByKind(id) {
+			if node.Kind != kind {
+				continue
+			}
+			n++
+			for _, t := range a.pickedBy(node.Name + core.NodeSep + id) {
+				if !slices.Contains(pickedBy, t) {
+					pickedBy = append(pickedBy, t)
+				}
+			}
+		}
+	}
+	return n, pickedBy, a.applyConfig()
+}
+
 // pickedBy are the titles of the route groups that name node in their
 // strategy: as their fixed node, on their list, or in their inclusion range.
 func (a *App) pickedBy(node string) []string {
@@ -4012,7 +4042,7 @@ speed:
 
 func (a *App) providerView(p provider.Provider) ProviderView {
 	v := ProviderView{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Source: maskSource(p), Enabled: p.Enabled,
-		AutoUpdate: (p.IntervalMinutes() + 59) / 60, AutoUpdateMinutes: p.IntervalMinutes(), UpdatedAt: p.UpdatedAt, Error: p.Error, Hidden: p.Hidden}
+		AutoUpdate: (p.IntervalMinutes() + 59) / 60, AutoUpdateMinutes: p.IntervalMinutes(), UpdatedAt: p.UpdatedAt, Error: p.Error, Hidden: p.Hidden, HiddenTypes: p.HiddenTypes, HiddenByKind: a.providers.HiddenByKind(p.ID), HiddenByName: a.providers.HiddenByName(p.ID)}
 	v.Routing = a.providerRouting(p)
 	if ch := p.Chain; ch != nil {
 		_, kind := a.providers.Landing(p.ID)
