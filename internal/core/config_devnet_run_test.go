@@ -353,7 +353,7 @@ func TestTailscaleSplitDNSPublicVsInternalRuns(t *testing.T) {
 	defer web.Close()
 	_, webPort, _ := net.SplitHostPort(web.Listener.Addr().String())
 
-	runCase := func(t *testing.T, subnets []netip.Prefix, host, wantVia string) {
+	runCase := func(t *testing.T, subnets, hosts []netip.Prefix, host, wantVia string) {
 		t.Helper()
 		dnsAddr, asked := answerDNSMap(t, host)
 		env := devnet.Env{
@@ -362,6 +362,7 @@ func TestTailscaleSplitDNSPublicVsInternalRuns(t *testing.T) {
 				Suffix: "tail.corp.example.com", MagicDNS: true,
 				Peers:    []devnet.Peer{{Name: "mybox", FQDN: "mybox.tail.corp.example.com", IPs: []netip.Addr{netip.MustParseAddr("127.0.0.1")}}},
 				Subnets:  subnets,
+				Hosts:    hosts,
 				SplitDNS: []devnet.SplitDNS{{Domain: "corp.example.com", Servers: []string{dnsAddr}}},
 			},
 		}
@@ -463,9 +464,12 @@ func TestTailscaleSplitDNSPublicVsInternalRuns(t *testing.T) {
 	}
 
 	t.Run("public subdomain outside Tailscale subnets falls through", func(t *testing.T) {
-		runCase(t, []netip.Prefix{netip.MustParsePrefix("10.1.0.0/16"), netip.MustParsePrefix("172.16.10.0/24")}, "www.corp.example.com", "using DIRECT")
+		runCase(t, []netip.Prefix{netip.MustParsePrefix("10.1.0.0/16"), netip.MustParsePrefix("172.16.10.0/24")}, nil, "www.corp.example.com", "using DIRECT")
 	})
 	t.Run("internal subdomain inside Tailscale subnet uses Tailscale-net", func(t *testing.T) {
-		runCase(t, []netip.Prefix{netip.MustParsePrefix("127.0.0.0/24"), netip.MustParsePrefix("10.1.0.0/16")}, "git.corp.example.com", "using "+devnet.TailscaleOutbound)
+		runCase(t, []netip.Prefix{netip.MustParsePrefix("127.0.0.0/24"), netip.MustParsePrefix("10.1.0.0/16")}, nil, "git.corp.example.com", "using "+devnet.TailscaleOutbound)
+	})
+	t.Run("subdomain at a single routed address uses Tailscale-net", func(t *testing.T) {
+		runCase(t, []netip.Prefix{netip.MustParsePrefix("10.2.0.0/16")}, []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}, "git.corp.example.com", "using "+devnet.TailscaleOutbound)
 	})
 }

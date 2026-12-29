@@ -39,12 +39,15 @@ ff00::/8                                ::1                                     
 
 func TestParseRoutes(t *testing.T) {
 	rs := parseRoutes(netstatSample)
-	vpn, subnets, holders := tunnels(rs, "utun4")
+	vpn, subnets, hosts, holders := tunnels(rs, "utun4")
 	if want := []string{"utun13"}; !slices.Equal(holders, want) {
 		t.Errorf("holders %v, want %v", holders, want)
 	}
 	if want := []netip.Prefix{netip.MustParsePrefix("172.31.7.0/24")}; !slices.Equal(subnets, want) {
 		t.Errorf("subnets %v, want %v", subnets, want)
+	}
+	if len(hosts) != 0 { // 100.100.100.100/32 is the tailnet's own
+		t.Errorf("hosts %v", hosts)
 	}
 	if len(vpn) != 1 || vpn[0].Iface != "utun5" {
 		t.Fatalf("vpn %+v", vpn)

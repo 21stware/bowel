@@ -336,3 +336,62 @@ func TestSettleIntermediateDNSMerges(t *testing.T) {
 		t.Fatalf("continuous rapid flapping was not held: %+v", h2)
 	}
 }
+
+// single is the /32 of the i-th address an app connector learns.
+func single(i int) netip.Prefix {
+	return netip.PrefixFrom(netip.AddrFrom4([4]byte{203, 0, 113, byte(i + 1)}), 32)
+}
+
+// An app connector adds a route for every address it learns: that is a new
+// config each time only until it is clear that it goes on. Once no more
+// come, all of them count.
+func TestSettleTailscaleHosts(t *testing.T) {
+	m := newSettling(t)
+	env := Env{Tailscale: Tailscale{Installed: true, State: "Running", Iface: "utun4", Subnets: []netip.Prefix{netip.MustParsePrefix("10.1.0.0/16")},
+		SplitDNS: []SplitDNS{{Domain: "corp.example.com", Servers: []string{"10.1.1.1"}}}}}
+	m.after(0, env)
+	before := m.reloads
+	for i := range 40 {
+		env.Tailscale.Hosts = append(slices.Clone(env.Tailscale.Hosts), single(i))
+		got := m.after(30*time.Second, env)
+		if i < settleChanges && len(got.Tailscale.Hosts) != i+1 {
+			t.Fatalf("change %d not used at once: %v", i, got.Tailscale.Hosts)
+		}
+		if len(got.Tailscale.Subnets) != 1 {
+			t.Fatalf("change %d: subnets %v", i, got.Tailscale.Subnets)
+		}
+	}
+	if n := m.reloads - before; n > settleChanges {
+		t.Errorf("%d configs for 40 addresses", n)
+	}
+	if got := m.stays(settleFor+20*time.Second, env); len(got.Tailscale.Hosts) != 40 {
+		t.Errorf("settled with %d addresses", len(got.Tailscale.Hosts))
+	}
+}
+
+// A VPN's single addresses hold it only where they are in the config: with
+// split DNS of its own.
+func TestSettleVPNHosts(t *testing.T) {
+	for _, split := range []bool{false, true} {
+		m := newSettling(t)
+		vpn := tunnelOf("utun5", "10.8.0.0/16")
+		env := Env{}
+		if split {
+			env.Resolvers = []Resolver{{Domain: "corp.example", Servers: []string{"10.8.0.53"}, Iface: "utun5"}}
+		}
+		for i := range 20 {
+			vpn.Hosts = append(slices.Clone(vpn.Hosts), single(i))
+			env.VPNs = []Tunnel{vpn}
+			if got := m.after(30*time.Second, env); !hasVPN(got, vpn) {
+				t.Fatalf("split %v, change %d: %+v", split, i, got.VPNs)
+			}
+		}
+		want := 1 // the VPN itself
+		if split {
+			want = settleChanges
+		}
+		if m.reloads > want || !split && len(m.notes) != 0 {
+			t.Errorf("split %v: %d configs, want at most %d; notes %q", split, m.reloads, want, m.notes)
+		}
+	}
+}

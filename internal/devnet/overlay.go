@@ -173,6 +173,26 @@ func (o Overlay) Keeps(payload string, chains []string) bool {
 	return false
 }
 
+// MatchSplit is the Split DNS rule (splitRule) that host, a name, comes
+// under, unless a rule before it takes host by its name alone. The core
+// looks such a name up, and the address decides whether the rule takes it,
+// which Match cannot say.
+func (o Overlay) MatchSplit(host string) (Rule, bool) {
+	host = strings.ToLower(strings.TrimSuffix(host, "."))
+	byName, taken := o.Match(host)
+	for _, r := range o.Rules {
+		if taken && r == byName {
+			break
+		}
+		if rest, ok := strings.CutPrefix(r.Text, splitHead); ok {
+			if d, _, _ := strings.Cut(rest, ")"); host == d || strings.HasSuffix(host, "."+d) {
+				return r, true
+			}
+		}
+	}
+	return Rule{}, false
+}
+
 // Match is the rule of o that host, a name or an address, comes under.
 func (o Overlay) Match(host string) (Rule, bool) {
 	host = strings.ToLower(strings.TrimSuffix(host, "."))
@@ -354,13 +374,14 @@ func (b *builder) tailscaleSplitDNS(ts Tailscale) {
 }
 
 // tailscalePrefixes are the networks Tailscale's interface carries:
-// the tailnet's own ranges and its subnet routes.
+// the tailnet's own ranges and its subnet routes, those to a single
+// address too.
 func tailscalePrefixes(ts Tailscale) []netip.Prefix {
-	out := make([]netip.Prefix, 0, len(meshCIDRs)+len(ts.Subnets))
+	out := make([]netip.Prefix, 0, len(meshCIDRs)+len(ts.Subnets)+len(ts.Hosts))
 	for _, c := range meshCIDRs {
 		out = append(out, netip.MustParsePrefix(c))
 	}
-	for _, p := range ts.Subnets {
+	for _, p := range slices.Concat(ts.Subnets, ts.Hosts) {
 		if p = p.Masked(); p.IsValid() && !slices.Contains(out, p) {
 			out = append(out, p)
 		}
@@ -490,7 +511,7 @@ func (b *builder) outboundFor(env Env, r Resolver) (string, []netip.Prefix) {
 	if r.Iface != "" {
 		for _, t := range env.VPNs {
 			if t.Iface == r.Iface {
-				return tunnelOutbound(r.Iface), t.Prefixes
+				return tunnelOutbound(r.Iface), slices.Concat(t.Prefixes, t.Hosts)
 			}
 		}
 	}
@@ -604,6 +625,9 @@ func (b *builder) splitDomain(d, target string, prefixes []netip.Prefix) bool {
 	return true
 }
 
+// splitHead begins every splitRule; the domain and ")" follow.
+const splitHead = "AND,((DOMAIN-SUFFIX,"
+
 // splitRule matches names under d whose resolved address falls in prefixes.
 // The core tests an AND's parts in order, so only names under d are looked
 // up (by nameserver-policy), and their IP-CIDR parts omit no-resolve so a
@@ -621,7 +645,7 @@ func splitRule(d string, prefixes []netip.Prefix) string {
 	if len(parts) > 1 {
 		addr = "(OR,(" + strings.Join(parts, ",") + "))"
 	}
-	return "AND,((DOMAIN-SUFFIX," + d + ")," + addr + ")"
+	return splitHead + d + ")," + addr + ")"
 }
 
 // short adds a single-label name of a machine.
