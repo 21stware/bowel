@@ -17,6 +17,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/oboo/moho/internal/i18n"
+	"github.com/oboo/moho/internal/provider"
 )
 
 func init() {
@@ -514,7 +515,7 @@ func (u *UI) provPhoneTest(p *pal, pv ProviderView) {
 			return opts
 		}
 		n := fmt.Sprintf(i18n.T("测 %d 个节点", "Tests %d nodes"), pv.Nodes)
-		if h := len(pv.Hidden); h > 0 {
+		if h := pv.Off(); h > 0 {
 			n += fmt.Sprintf(i18n.T("，不使用的 %d 个不测", "; the %d not in use are skipped"), h)
 		}
 		phoneSheetFit(p, open, i18n.T("测速", "Test"), n, func(w float32) float32 {
@@ -603,6 +604,9 @@ func (u *UI) provPhoneMore(p *pal, pv ProviderView, open *ui.Signal[bool]) {
 	}
 	if pv.Kind == "subscription" || pv.Kind == "link" {
 		acts = append(acts, phoneAction{label: i18n.T("分享", "Share"), sub: i18n.T("二维码和链接", "QR code and link"), run: func() { u.provShareOpen(id) }})
+	}
+	for _, k := range pv.HiddenTypes { // taken out of use by the list's groups, 按协议
+		acts = append(acts, phoneAction{label: fmt.Sprintf(i18n.T("恢复使用 %s 协议", "Bring %s back into use"), provider.KindWord(k)), run: func() { u.provHideKind(id, k, false) }})
 	}
 	acts = append(acts, phoneAction{label: i18n.T("删除", "Delete"), danger: true, run: func() {
 		pr.delID = id

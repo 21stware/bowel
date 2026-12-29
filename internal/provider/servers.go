@@ -14,14 +14,14 @@ import (
 // Servers maps a provider's node names, as the provider's content has
 // them, to their servers' hosts. Nodes it can't read are absent, and so
 // are the entries that only carry information (IsInfo) and the nodes the
-// user removed (Hidden).
+// user took out of use (Out).
 func (s *Store) Servers(id string) map[string]string {
 	b, err := os.ReadFile(s.Path(id))
 	if err != nil {
 		return nil
 	}
 	out := parseServers(b)
-	for _, n := range s.hidden(id) {
+	for _, n := range s.Out(id) {
 		delete(out, n)
 	}
 	if only, ok := s.only(id); ok {
@@ -45,14 +45,14 @@ func (s *Store) only(id string) (string, bool) {
 // Names are the names of provider id's nodes as its file has them, those
 // without a server of their own (direct, WireGuard's peers) too, but not
 // the entries that only carry information (IsInfo), which the core leaves
-// out as well, nor the nodes the user removed (Hidden), which the core is
-// told to leave out.
+// out as well, nor the nodes the user took out of use (Out), which the core
+// is told to leave out.
 func (s *Store) Names(id string) []string {
 	b, err := os.ReadFile(s.Path(id))
 	if err != nil {
 		return nil
 	}
-	hidden := s.hidden(id)
+	hidden := s.Out(id)
 	only, one := s.only(id)
 	return slices.DeleteFunc(parseNames(b), func(n string) bool { return slices.Contains(hidden, n) || one && n != only })
 }

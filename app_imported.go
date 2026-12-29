@@ -133,13 +133,11 @@ func (a *App) importedLocked(s settings.Settings) *core.Imported {
 		a.imp.err = err.Error()
 		return nil
 	}
-	if p, ok := a.providers.Get(key); ok {
-		im = im.Without(p.Hidden) // the nodes the user removed are gone from its routing too
-	}
+	im = im.Without(a.providers.Out(key)) // the nodes the user took out of use are gone from its routing too
 	// and so are those removed from the local files its proxy-providers read
 	for _, p := range a.providers.List() {
 		if p.Kind == provider.File && p.Enabled && p.ID != key {
-			im = im.WithoutInFile(a.providers.Path(p.ID), p.Hidden)
+			im = im.WithoutInFile(a.providers.Path(p.ID), p.Hidden, p.HiddenTypes)
 		}
 	}
 	a.imp.now = im

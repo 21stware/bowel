@@ -74,6 +74,10 @@ type Provider struct {
 	// it back; a name the content no longer has stays here, harmlessly,
 	// until it is restored.
 	Hidden []string `json:"hidden,omitempty"`
+	// HiddenTypes are the kinds of nodes left out, by the `type` a config
+	// gives them ("http", "ss"; kindWords): every node of one, those that
+	// a later update brings too (#717).
+	HiddenTypes []string `json:"hiddenTypes,omitempty"`
 	// Site is the provider's own website as its subscription's
 	// profile-web-page-url header gives it, "" when it gives none.
 	Site string `json:"site,omitempty"`
@@ -122,6 +126,9 @@ type Store struct {
 	// failed is when each subscription's update last failed, under mu;
 	// a success forgets it. It is not saved.
 	failed map[string]time.Time
+	// kinds remembers HiddenByKind's answers, under mu; replaced, never
+	// changed in place.
+	kinds map[string]kindsSeen
 }
 
 func Open(dir string) (*Store, error) {
@@ -562,12 +569,6 @@ func (s *Store) Hide(id, name string, hide bool) (Provider, error) {
 		}
 		p.Hidden = next
 	})
-}
-
-// hidden is provider id's Hidden.
-func (s *Store) hidden(id string) []string {
-	p, _ := s.Get(id)
-	return p.Hidden
 }
 
 func (s *Store) Delete(id string) error {

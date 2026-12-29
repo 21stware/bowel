@@ -95,6 +95,15 @@ For a node you don't want, untick the box at the start of its row (Take out of u
 - It stays in the list of nodes, greyed; tick it again (Bring back into use) to bring it back.
 - On a computer, the box in the table's head does this for every node listed, and with the nodes grouped, the box before a group's name for that group.
 
+### Leaving out a protocol
+
+To do without the nodes of one protocol (plain-text `http`, say), untick it under More › Protocols in use, or choose Group by › By protocol and untick that group. On a phone, use the latter:
+
+- This goes by the protocol, not by the nodes' names: nodes of that protocol the subscription adds later are out of use too.
+- Its nodes stay in the list, greyed, and can't be brought back one by one. Tick the group again, or bring the protocol back under More (Bring … back into use on a phone), and all of it returns; nodes you removed by name stay removed.
+- While a keyword, state or region filter is on, the box before a group's name is about the nodes shown only, by name.
+- It is set for each provider by itself. With a config's own routing in use, the nodes its `proxy-providers` download are not affected, as when removing a single node.
+
 ## Usage, expiry and renewal reminders
 
 When a subscription sends its usage and expiry, Bowel shows them and warns:
