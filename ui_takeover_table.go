@@ -95,6 +95,11 @@ func (u *UI) takeoverWays(p *pal) {
 			}
 			return rows
 		})
+		ui.Show(func() bool { return tk().Tun.Held && !u.pending("entry:tun") }, func() {
+			ui.Row().Style(style.Margin(8, 0, 0, 0)).Children(func() {
+				button(p, i18n.T("授权", "Authorize"), ctlPlain, ctlM).Key("authorize").OnClick(func() { u.issueAction(authorizeTun) })
+			})
+		})
 	}, func() {
 		if onMobile {
 			return

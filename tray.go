@@ -326,7 +326,7 @@ func (a *App) trayMenu(s Snapshot) *mygo.Menu {
 				on := it.Checked
 				go func() { a.logErr(a.setSystemProxy(on)) }()
 			}},
-		&mygo.MenuItem{Label: "TUN", Type: mygo.MenuItemCheckbox, Checked: s.Takeover.On && s.Takeover.Tun.Wanted,
+		&mygo.MenuItem{Label: "TUN", Type: mygo.MenuItemCheckbox, Checked: s.Takeover.On && s.Takeover.Tun.Wanted && !s.Takeover.Tun.Held, // a click then authorizes it
 			Click: func(it *mygo.MenuItem, _ *mygo.Window) { on := it.Checked; go func() { a.logErr(a.setTun(on)) }() }},
 		mygo.Separator(),
 	)

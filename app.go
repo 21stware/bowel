@@ -479,7 +479,8 @@ func (a *App) start() {
 	a.lookClashLinks()
 	a.upd.notify = a.emit
 	a.loadUpdateOutcome(mygo.App.Version())
-	a.startInterface(a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin())
+	hidden := a.settings.Get().StartHidden && mygo.App.WasOpenedAtLogin()
+	a.startInterface(hidden)
 	startSkinDev()
 	if desktopServices() { // a phone has no tray: mygo would only log that it can't
 		a.setupTray()
@@ -491,6 +492,9 @@ func (a *App) start() {
 	go func() {
 		tun.EndOldTasks(a.tunBin) // Windows: what an earlier version's task still runs
 		a.takeOverCore()          // the core the last version left, if it left one
+		if hidden {
+			a.holdTun(tun.AsksEachStart)
+		}
 		a.detectDev(2 * time.Second)
 		if err := a.applyConfig(); err != nil {
 			log.Println("core:", err)
@@ -1681,6 +1685,9 @@ func (a *App) setTakeover(on bool) error {
 	})
 	if err != nil {
 		return err
+	}
+	if on && a.tunFault.Load() == tunHeld {
+		a.retryTunCore() // the user is here to authorize it
 	}
 	return a.afterTakeover()
 }
@@ -3665,6 +3672,9 @@ func (a *App) snapshot() Snapshot {
 	}
 	tk.Tun = tunEntry(s.Tun, on, osTun.installed(a.tunBin), fault, cs.State)
 	tk.Tun.Asking = a.tunAsking.Load()
+	if tk.Tun.Status == "error" && a.tunFault.Load() == tunHeld {
+		tk.Tun.Held, tk.Tun.Detail = true, tunHeldSay()
+	}
 	if tk.Tun.Status == "on" {
 		// The setting is not the device: a core that could not bring it up
 		// goes on without it.
@@ -3921,13 +3931,16 @@ func (a *App) judgeAll(on bool, s settings.Settings, cs core.Status, tk Takeover
 	if tk.System.Status == "hijacked" {
 		add(StateError, &Issue{Level: "error", Text: i18n.T("系统代理被其他程序改掉了", "Another program changed the system proxy"), Detail: i18n.T("网页流量现在没有经过 Bowel。", "Web traffic isn't going through Bowel now."), Action: "retake", Label: i18n.T("重新接管", "Take over again")})
 	}
-	if is := lockIssue(tk.Lock); is != nil {
-		if is.Level == "error" {
-			add(StateError, is)
-		} else {
-			is.Short = tunShort()
-			add(StateDegraded, is)
-		}
+	lock := lockIssue(tk.Lock)
+	if lock != nil && lock.Level == "error" {
+		add(StateError, lock)
+	}
+	if tk.Tun.Held { // before what the lock says of it: this one has the button
+		add(StateDegraded, tunHeldIssue())
+	}
+	if lock != nil && lock.Level != "error" {
+		lock.Short = tunShort()
+		add(StateDegraded, lock)
 	}
 	if tk.Tun.Wanted && tk.Tun.Status == "error" && a.tunDown(cs) != "" {
 		add(StateDegraded, &Issue{Level: "warn", Short: tunShort(), Text: i18n.T("TUN 没有生效", "TUN isn't working"), Detail: tk.Tun.Detail})

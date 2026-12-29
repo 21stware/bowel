@@ -155,6 +155,7 @@ type Issue struct {
 	Detail string `json:"detail,omitempty"`
 	// Action is what the button does: "retake", "activity", "providers",
 	// "authorize-net" (lets macOS's proxy and DNS be changed: issue 189),
+	// "authorize-tun" (starts a TUN that is held: Entry.Held),
 	// "fix:<route id>", "site:<url>" (opens a provider's website), "".
 	Action string `json:"action"`
 	Label  string `json:"label"`
@@ -178,6 +179,10 @@ type Entry struct {
 	// Asking is TUN's alone, on Windows: the UAC prompt of a start of its
 	// core waits for an answer.
 	Asking bool `json:"asking,omitempty"`
+	// Held is TUN's alone, on Windows: bowel started hidden at login and
+	// did not ask to authorize its core, which waits for the user to (holdTun).
+	// Status is error and Detail says so.
+	Held bool `json:"held,omitempty"`
 }
 
 type Takeover struct {
