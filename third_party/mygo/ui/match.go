@@ -891,10 +891,10 @@ func (t *matchTable) paintLifted(p *Painter, root nodeID) {
 			continue
 		}
 		ox, oy := e.liftedFrom(id)
-		savedOp, savedClip, savedXF, savedLift := p.opacity, p.clip, p.xf, p.lift
-		p.opacity, p.clip, p.xf, p.lift = fade, Rect{0, 0, e.width, e.height}, scene.Affine{}, id
+		savedOp, savedClip, savedXF, savedStretch, savedLift := p.opacity, p.clip, p.xf, p.stretch, p.lift
+		p.opacity, p.clip, p.xf, p.stretch, p.lift = fade, Rect{0, 0, e.width, e.height}, scene.Affine{}, 0, id
 		e.withTheme(id, func() { p.node(id, ox, oy, [3]int32{}, [3]int32{}, false) })
-		p.opacity, p.clip, p.xf, p.lift = savedOp, savedClip, savedXF, savedLift
+		p.opacity, p.clip, p.xf, p.stretch, p.lift = savedOp, savedClip, savedXF, savedStretch, savedLift
 	}
 }
 

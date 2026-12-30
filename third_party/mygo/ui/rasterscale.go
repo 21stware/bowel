@@ -28,6 +28,12 @@ import (
 // whole pixels at rest, and where the scale puts them while it changes;
 // they go from one to the other by settleStep a frame, the frames after
 // the scale stops asking for more until they are there (settle).
+//
+// Android's stretch of content past its end is not such a scale: the
+// system stretches what is drawn, and so does this, by a few percent for a
+// moment (restScale). Rasterizing for it drew every glyph on the page at
+// the bucket above in the frame the stretch started in, and at the scale
+// itself in one the finger held still in, 35 to 70 ms each on a phone.
 
 // scaleSteps is how many buckets an octave of scales has: 2^(1/8) apart,
 // about 9%, so that a glyph rasterized at its bucket shows at least 92% of
@@ -85,6 +91,17 @@ func transformScale(m scene.Affine, x, y float32) float32 {
 		return 1
 	}
 	return float32(k)
+}
+
+// restScale returns k, how much larger p's transform draws, without
+// Android's stretch of content past its end, and whether the stretch is all
+// there is to it: what it draws then rasterizes as at rest.
+func (p *Painter) restScale(k float32) (rest float32, only bool) {
+	if p.stretch <= 1 {
+		return k, false
+	}
+	k /= p.stretch
+	return k, unscaled(k)
 }
 
 // scaleBucket returns the bucket of scale k: the step of scaleSteps an
@@ -265,7 +282,10 @@ func (p *Painter) glyphSpaceAt(x, y, size float32) glyphSpace {
 	if !m.Set {
 		return gs
 	}
-	k := transformScale(m, x*p.scale, y*p.scale)
+	k, stretched := p.restScale(transformScale(m, x*p.scale, y*p.scale))
+	if stretched {
+		return gs
+	}
 	id := p.id
 	if unscaled(k) && (id == 0 || p.e.ext[id] == nil || p.e.ext[id].scales == nil) {
 		return gs // turned or moved, as ever: nothing to watch
@@ -350,7 +370,10 @@ func (p *Painter) layerScale(id nodeID, box Rect, side float32) (q float32, stil
 		return 1, false
 	}
 	s := p.scale
-	k := transformScale(m, (box.X+box.W/2)*s, (box.Y+box.H/2)*s)
+	k, stretched := p.restScale(transformScale(m, (box.X+box.W/2)*s, (box.Y+box.H/2)*s))
+	if stretched {
+		return 1, false
+	}
 	if unscaled(k) && (p.e.ext[id] == nil || p.e.ext[id].scales == nil) {
 		return 1, false
 	}
