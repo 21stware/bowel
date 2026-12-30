@@ -105,5 +105,5 @@ Bowel 透過系統的 VPN 功能在裝置上分配流量。VPN 延伸功能以 m
 
 | 商品 | 名稱 | 說明 |
 |---|---|---|
-| com.willingforce.bowel.manager | Bowel: Central Network Manager | 查看和改寫你選中的網站的請求 |
+| com.willingforce.bowel.pro | Bowel Pro | 查看和改寫你選中的網站的請求 |
 | com.willingforce.bowel.tv | Bowel for Apple TV | 在 Apple TV 上開啟 VPN |

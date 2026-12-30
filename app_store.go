@@ -2,8 +2,8 @@ package main
 
 // What Bowel sells in itself, through the App Store, each bought once:
 //
-//   - "Bowel: Central Network Manager", on an iPhone and an iPad, which
-//     unlocks 请求处理 (app_process.go);
+//   - "Bowel Pro", on an iPhone and an iPad, which unlocks 请求处理
+//     (app_process.go);
 //   - "Bowel for Apple TV", which lets an Apple TV turn the VPN on. It is
 //     bought there, or on an iPhone or an iPad: one app on the App Store,
 //     whose purchases an Apple Account has on all of them.
@@ -29,10 +29,10 @@ import (
 // The names are the same in every language, and in the App Store, which
 // takes 30 characters; the products are App Store Connect's.
 const (
-	managerName    = "Bowel: Central Network Manager"
-	managerProduct = "com.willingforce.bowel.manager"
-	tvName         = "Bowel for Apple TV"
-	tvProduct      = "com.willingforce.bowel.tv"
+	proName    = "Bowel Pro"
+	proProduct = "com.willingforce.bowel.pro"
+	tvName     = "Bowel for Apple TV"
+	tvProduct  = "com.willingforce.bowel.tv"
 )
 
 // ownedFile keeps what is known to be bought, for a start before the App
@@ -77,7 +77,7 @@ func soldHere() []string {
 	case !processHere || appleTV: // no 请求处理 to unlock
 		return []string{tvProduct}
 	}
-	return []string{managerProduct, tvProduct}
+	return []string{proProduct, tvProduct}
 }
 
 // openShop reads what is known to be bought, before anything goes by it.
@@ -141,10 +141,10 @@ func (a *App) owns(id string) bool {
 	return w == nil || w.owned
 }
 
-func (a *App) ownsManager() bool { return a.owns(managerProduct) }
+func (a *App) ownsPro() bool { return a.owns(proProduct) }
 
 func errNotOwned() error {
-	return errors.New(i18n.T("这项功能要先解锁 Bowel: Central Network Manager", "This needs Bowel: Central Network Manager unlocked first"))
+	return errors.New(i18n.T("这项功能要先解锁 Bowel Pro", "This needs Bowel Pro unlocked first"))
 }
 
 // setOwned keeps the App Store's answer for product id, and says whether it
@@ -182,7 +182,7 @@ func (a *App) setOwned(id string, owned bool) (changed bool) {
 // owned.
 func (a *App) followOwned(id string) {
 	switch {
-	case id == managerProduct && a.settings.Get().ProcessingOn:
+	case id == proProduct && a.settings.Get().ProcessingOn:
 		if err := a.applyConfigIfChanged(); err != nil {
 			log.Println("store:", err)
 		}

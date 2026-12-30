@@ -93,7 +93,7 @@ func TestStoreListing(t *testing.T) {
 						t.Errorf("%s: %s has a name %d long, of 30, and a description %d, of 45", f, m[1], name, about)
 					}
 				}
-				if len(sold) != 2 || !sold[managerProduct] || !sold[tvProduct] {
+				if len(sold) != 2 || !sold[proProduct] || !sold[tvProduct] {
 					t.Errorf("%s sells %v", f, sold)
 				}
 			}

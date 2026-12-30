@@ -113,7 +113,7 @@ func trusts(ca *process.CA) bool {
 
 // processOn says whether settings s have the sites' requests processed.
 func (a *App) processOn(s settings.Settings) bool {
-	return processHere && s.ProcessingOn && len(s.Processing.Sites) > 0 && a.ownsManager()
+	return processHere && s.ProcessingOn && len(s.Processing.Sites) > 0 && a.ownsPro()
 }
 
 // coreProcessing is the detour for the core's config, with the engine running
@@ -320,7 +320,7 @@ func (a *App) installCert() error {
 	if !processHere {
 		return errors.ErrUnsupported
 	}
-	if !a.ownsManager() {
+	if !a.ownsPro() {
 		return errNotOwned()
 	}
 	defer a.begin("cert")()
@@ -374,7 +374,7 @@ func (a *App) removeCert() error {
 // exportCert saves the certificate, without its key, for another device or a
 // program with a list of its own.
 func (a *App) exportCert() (string, error) {
-	if !a.ownsManager() {
+	if !a.ownsPro() {
 		return "", errNotOwned()
 	}
 	ca, err := a.makeCert()
@@ -431,7 +431,7 @@ func (a *App) processingView(s settings.Settings, takeover bool) ProcessingView 
 		v.Cert = CertView{Made: true, Trusted: trusted, Name: ca.Cert.Subject.CommonName, Fingerprint: ca.Fingerprint(), Until: ca.Cert.NotAfter}
 	}
 	switch {
-	case !a.ownsManager():
+	case !a.ownsPro():
 		v.State = processLocked
 	case !s.ProcessingOn:
 		v.State = processOff

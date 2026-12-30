@@ -2,7 +2,7 @@
 
 Pick a few sites to see every request and response between your apps and them, and change them by rules. Every other site goes as it always did: it doesn't come through here and is never decrypted.
 
-It is free on macOS, Windows and Linux. On an iPhone or iPad it takes "Bowel: Central Network Manager", bought once in the app. Android and Apple TV don't have it yet.
+It is free on macOS, Windows and Linux. On an iPhone or iPad it takes "Bowel Pro", bought once in the app. Android and Apple TV don't have it yet.
 
 ## Turning it on
 

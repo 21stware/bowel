@@ -2,7 +2,7 @@
 
 选几个网站，看应用和它们之间的每个请求和响应，也可以按规则改写。没有选中的网站照常走，不经过这里，也不会被解密。
 
-macOS、Windows 和 Linux 上免费。iPhone 和 iPad 上要先解锁「Bowel: Central Network Manager」，在 App 里一次付费。Android 和 Apple TV 上还没有。
+macOS、Windows 和 Linux 上免费。iPhone 和 iPad 上要先解锁「Bowel Pro」，在 App 里一次付费。Android 和 Apple TV 上还没有。
 
 ## 打开
 
