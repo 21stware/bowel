@@ -28,6 +28,11 @@ const (
 	settleMerge = 10 * time.Second
 )
 
+// tailscaleHosts stands for Tailscale's routes to single addresses, which
+// are settled like a tunnel, though Tailscale itself never is: an app
+// connector adds one for every address it learns.
+const tailscaleHosts = "Tailscale's set of single addresses"
+
 // TunnelSettler keeps the tunnels that never stay the same from changing
 // the config each time. Its zero value is ready to use.
 type TunnelSettler struct {
@@ -119,6 +124,9 @@ func (s *TunnelSettler) read(env Env) map[string]tunnelState {
 	for _, t := range env.VPNs {
 		states[t.Iface] = tunnelState{Tunnel: &t}
 	}
+	if len(env.Tailscale.Hosts) > 0 {
+		states[tailscaleHosts] = tunnelState{Tunnel: &Tunnel{Hosts: env.Tailscale.Hosts}}
+	}
 	for _, r := range env.Resolvers {
 		st, known := states[r.Iface]
 		if r.Iface == "" || r.Iface == env.Tailscale.Iface || !known && !tunnelName(r.Iface) {
@@ -126,6 +134,13 @@ func (s *TunnelSettler) read(env Env) map[string]tunnelState {
 		}
 		st.Resolvers = append(st.Resolvers, r)
 		states[r.Iface] = st
+	}
+	// Without split DNS a VPN's single addresses are in no config, so one
+	// more is no change.
+	for name, st := range states {
+		if name != tailscaleHosts && st.Tunnel != nil && len(st.Resolvers) == 0 {
+			st.Tunnel.Hosts = nil
+		}
 	}
 	return states
 }
@@ -140,6 +155,13 @@ func (s *TunnelSettler) hold(env Env, held []string) Env {
 	var resolvers []Resolver
 	for _, name := range held {
 		given := s.ifaces[name].given
+		if name == tailscaleHosts {
+			env.Tailscale.Hosts = nil
+			if given.Tunnel != nil {
+				env.Tailscale.Hosts = given.Tunnel.Hosts
+			}
+			continue
+		}
 		if given.Tunnel != nil {
 			vpns = append(vpns, *given.Tunnel)
 		}
