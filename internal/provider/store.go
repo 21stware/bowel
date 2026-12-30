@@ -144,6 +144,16 @@ func Open(dir string) (*Store, error) {
 	return s, nil
 }
 
+// Peek is Open for a process beside the app, which only reads: it makes no
+// folder, and an index it can't read is none.
+func Peek(dir string) *Store {
+	s := &Store{dir: dir, userAgent: DefaultUserAgent}
+	if b, err := os.ReadFile(s.index()); err == nil {
+		_ = json.Unmarshal(b, &s.items)
+	}
+	return s
+}
+
 func (s *Store) index() string { return filepath.Join(s.dir, "index.json") }
 
 const DefaultUserAgent = "clash.meta/v1.19.35"

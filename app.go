@@ -389,6 +389,19 @@ func storeDir(data, name, goos string) string {
 	return old
 }
 
+// peekStoreDir is where storeDir's files are now, with nothing moved: for a
+// process that only reads beside the app.
+func peekStoreDir(data, name, goos string) string {
+	old := filepath.Join(data, name)
+	if goos != "windows" && goos != "ios" {
+		return old
+	}
+	if dir := filepath.Join(data, "core", name); exists(dir) {
+		return dir
+	}
+	return old
+}
+
 // bundledCore finds mihomo: $MOHO_CORE, else the file core.BinName in bin
 // among the resources.
 func bundledCore() string {
@@ -2043,6 +2056,7 @@ func appOnly(old, next settings.Settings) bool {
 	next.ToggleShortcut = old.ToggleShortcut
 	next.SubscriptionViaProxy = old.SubscriptionViaProxy
 	next.MCPPolicy = old.MCPPolicy                  // the MCP server's, not the core's
+	next.MCPAutoStart = old.MCPAutoStart            // `bowel mcp`'s
 	next.WebDAVKeepBackups = old.WebDAVKeepBackups  // the WebDAV backup's
 	if routingCoreSame(old.Routing, next.Routing) { // a strategy is a selector's position
 		next.Routing = old.Routing

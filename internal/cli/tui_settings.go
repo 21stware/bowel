@@ -141,6 +141,10 @@ var settingTexts = map[string]settingText{
 		name:  words{"agent 变更时", "When an agent makes a change"},
 		about: words{"读取总是允许；修改时先问你、直接允许，或一律拒绝", "Reading is always allowed; a change asks you first, goes through, or is refused"},
 	},
+	"mcpAutoStart": {
+		name:  words{"允许 MCP 自动启动 Bowel", "Let MCP open Bowel"},
+		about: words{"关闭后，打开 AI 客户端时不会启动 Bowel；Bowel 没开时，agent 的调用会失败，并提示先打开它", "Off, starting an AI client doesn't open Bowel; while Bowel is closed, an agent's calls fail and say to open it first"},
+	},
 	"nearby": {
 		name:  words{"附近的 Bowel", "Nearby Bowel"},
 		about: words{"附近的其他 Bowel 看到的这台机器的名字", "The name other Bowels on this network see"},

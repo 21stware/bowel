@@ -26,7 +26,7 @@ func TestMCPSection(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	for _, w := range []string{"agent 变更时", "询问", "始终允许", "不允许", "Claude Code", "其他客户端", "最近的 agent 变更", "已应用", "被拒绝", "claude-code 2.1 · 添加规则"} {
+	for _, w := range []string{"agent 变更时", "询问", "始终允许", "不允许", "允许 MCP 自动启动 Bowel", "Claude Code", "其他客户端", "最近的 agent 变更", "已应用", "被拒绝", "claude-code 2.1 · 添加规则"} {
 		if !tt.HasText(w) {
 			t.Errorf("lacks %q: %q", w, tt.Texts())
 		}
@@ -38,6 +38,14 @@ func TestMCPSection(t *testing.T) {
 	tt.Frame()
 	if got := u.shownSettings().Policy(); got != "allow" {
 		t.Errorf("policy after choosing 始终允许: %s", got)
+	}
+
+	if err := tt.Click("允许 MCP 自动启动 Bowel"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if u.shownSettings().MCPAutoStart {
+		t.Error("the switch does not turn it off")
 	}
 
 	// As the app changes it: the setting, and the words with it.

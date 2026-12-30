@@ -296,8 +296,13 @@ Let agents such as Claude Code read and change Bowel's configuration over MCP.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | When an agent makes a change | Reading is always allowed; a change Asks you first, is Always allowed, or Don't allow refuses it | Ask |
+| Let MCP open Bowel | An AI client connects to MCP as soon as it starts, before any conversation, and that opens Bowel when it isn't running. Off, only you open Bowel | On |
 | Claude Code | Run this command in a terminal to add Bowel to Claude Code | — |
-| Other clients | A JSON entry for the client's MCP config (stdio); Bowel opens itself when it isn't running | — |
+| Other clients | A JSON entry for the client's MCP config (stdio) | — |
+
+With Let MCP open Bowel off, a client still connects and lists the tools while Bowel is closed. A call then fails and says to open Bowel first; nothing is kept for later. Once you open Bowel, the next call goes through in the same conversation, under the same policy. After you quit Bowel, it stays closed. A client that is already connected follows a change of this setting from its next connection.
+
+To do this for one client alone, add `--no-autostart` after `mcp` in its command: `bowel mcp --no-autostart`. It wins over the setting.
 
 Below them are the MCP server's state, its socket's path, and recent agent changes: when, the outcome (Applied, Denied, Failed), and which client changed what.
 
@@ -307,7 +312,7 @@ Back up the settings, Providers, rules and rule sets to a local file or your own
 
 ### What a backup holds
 
-A backup is one `.bowel` file with the settings, the Providers (with subscription links and nodes), the rules and the rule sets they use. **This machine's own settings are left out**, and an import never replaces them: the takeover and the gateway, the mixed port and the HTTP and SOCKS ports, LAN connections (allowed addresses, authentication), the outbound interface, the TUN device's name, developer networks, the controller, the MCP change policy, the Tailscale node, the global shortcut and skin motion. The WebDAV server, its password and the number of backups to keep stay on this machine too.
+A backup is one `.bowel` file with the settings, the Providers (with subscription links and nodes), the rules and the rule sets they use. **This machine's own settings are left out**, and an import never replaces them: the takeover and the gateway, the mixed port and the HTTP and SOCKS ports, LAN connections (allowed addresses, authentication), the outbound interface, the TUN device's name, developer networks, the controller, the MCP change policy and whether MCP may open Bowel, the Tailscale node, the global shortcut and skin motion. The WebDAV server, its password and the number of backups to keep stay on this machine too.
 
 ### Local file
 

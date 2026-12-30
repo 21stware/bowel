@@ -35,6 +35,7 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/mcp"
 	"github.com/oboo/moho/internal/nowindow"
+	"github.com/oboo/moho/internal/provider"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
 )
@@ -89,10 +90,11 @@ var mcpCommand = func() string {
 }
 
 // runMCPBridge is `bowel mcp`: it carries the agent's stdio to the running
-// app, opening the app first when it is not running. An app older than
-// this command, which an update has not restarted yet, is reached where
-// it serves.
-func runMCPBridge() error {
+// app, opening the app first when it is not running, unless the user turned
+// that off (autoStart: the registration's --no-autostart; or 设置 > MCP). An
+// app older than this command, which an update has not restarted yet, is
+// reached where it serves.
+func runMCPBridge(autoStart bool) error {
 	data, err := mygo.App.Path(mygo.PathUserData)
 	if err != nil {
 		return err
@@ -101,14 +103,38 @@ func runMCPBridge() error {
 	if p := olderMCPSocket(data); p != "" {
 		paths = append(paths, p)
 	}
+	if st := settings.Peek(data); !autoStart || !st.Get().MCPAutoStart {
+		return mcp.Relay(peekMCPServer(data, st), paths, os.Stdin, os.Stdout, mcpAway())
+	}
 	return mcp.Bridge(paths, os.Stdin, os.Stdout, startOwnApp)
+}
+
+// peekMCPServer is the server the app on the data folder would serve, for
+// what it says of itself: its name, its instructions and its tools. Its
+// tools can't run, as there is no app behind them. It only reads the folder.
+func peekMCPServer(data string, st *settings.Store) *mcp.Server {
+	a := &App{dataDir: data, settings: st, providers: provider.Peek(peekStoreDir(data, "providers", runtime.GOOS))}
+	return a.mcpServer()
+}
+
+// mcpAway is what an agent's call is told while it may not open Bowel and
+// Bowel isn't there.
+func mcpAway() mcp.Away {
+	return mcp.Away{
+		Closed: i18n.T("Bowel 没有打开，而且设置为不由 MCP 启动。请让用户先打开 Bowel，再调用一次。",
+			"Bowel isn't open, and is set not to be opened by MCP. Ask the user to open Bowel, then make this call again."),
+		Quit: i18n.T("Bowel 还没回答就退出了，不确定这次调用有没有生效。请让用户重新打开 Bowel，先看看现在的状态，再决定要不要重试。",
+			"Bowel quit before it answered, so this call may or may not have taken effect. Ask the user to open Bowel again, and look at the state before you retry."),
+		Silent: i18n.T("Bowel 开着，但没有应答。请让用户退出 Bowel，重新打开后再调用一次。",
+			"Bowel is open but doesn't answer. Ask the user to quit and reopen it, then make this call again."),
+	}
 }
 
 // startOwnApp opens this executable's app in the background: the .app on
 // macOS, or the executable itself (which opens its window with no command)
 // on Windows and Linux. Outside a bundle (go run, mygo dev) on macOS there
-// is nothing to open.
-func startOwnApp() error {
+// is nothing to open. Tests replace it.
+var startOwnApp = func() error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err

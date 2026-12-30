@@ -18,10 +18,10 @@ func completions(root *Command) map[string][]string {
 			w = append(w, s.Name)
 		}
 		w = append(w, cmd.Choices...)
+		for _, f := range cmd.Flags {
+			w = append(w, "--"+f.Name)
+		}
 		if !cmd.Raw {
-			for _, f := range cmd.Flags {
-				w = append(w, "--"+f.Name)
-			}
 			for _, f := range globalFlags {
 				w = append(w, "--"+f.Name)
 			}

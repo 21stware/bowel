@@ -52,11 +52,15 @@ func (u *UI) mcpSection(p *pal, _ settings.Settings) {
 				u.setOpt(func(s *settings.Settings) { s.MCPPolicy = v })
 			})
 		})
+		u.optSwitch(p, "mcpautostart", i18n.T("允许 MCP 自动启动 Bowel", "Let MCP open Bowel"),
+			i18n.T("AI 客户端一启动就会连接 MCP，Bowel 没开时会被打开。关闭后，Bowel 只由你打开；没开时，agent 的调用会失败，并提示先打开它", "An AI client connects to MCP as soon as it starts, which opens Bowel when it isn't running. Off, only you open Bowel; while it is closed, an agent's calls fail and say to open it first"),
+			func() bool { return u.shownSettings().MCPAutoStart },
+			func(s *settings.Settings, on bool) { s.MCPAutoStart = on })
 	})
 	optGroup(p, i18n.T("接入 agent", "Connect an agent"), func() {
 		exe := mcpCommand()
 		u.mcpSnippet(p, "mcpClaude", "Claude Code", i18n.T("在终端运行这条命令", "Run this command in a terminal"), mcpClaudeCommand(exe))
-		u.mcpSnippet(p, "mcpJSON", i18n.T("其他客户端", "Other clients"), i18n.T("加到客户端的 MCP 配置里（stdio）；Bowel 没开时会自己打开", "Add this to the client's MCP config (stdio); Bowel opens itself when it isn't running"), mcpJSON(exe))
+		u.mcpSnippet(p, "mcpJSON", i18n.T("其他客户端", "Other clients"), i18n.T("加到客户端的 MCP 配置里（stdio）", "Add this to the client's MCP config (stdio)"), mcpJSON(exe))
 		if searching() {
 			return
 		}
