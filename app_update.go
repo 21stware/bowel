@@ -285,9 +285,11 @@ func (a *App) restartForUpdate(ctx context.Context) {
 	osUpdate.relaunch()
 }
 
-// settle waits for the actions under way, and a change of settings, to end.
+// settle waits for the actions under way, and a change of settings, to end;
+// but for download tests, which may go on for minutes: it ends those.
 func (a *App) settle(ctx context.Context) {
 	for {
+		a.endBandwidths(bandwidthQuit)
 		a.mu.Lock()
 		n := len(a.pending)
 		a.mu.Unlock()

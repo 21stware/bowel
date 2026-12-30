@@ -22,7 +22,6 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
-	"github.com/oboo/moho/internal/speed"
 )
 
 type routesUI struct {
@@ -566,16 +565,17 @@ func (u *UI) regionChip(p *pal, regions []nodeRegion) []scopeField {
 }
 
 // routeTestBtn is the node list's 测速, as 提供商's: a dropdown of the
-// tests, which while one runs says so. byDownload is a group that picks
-// by download speed, whose download test is a round of its schedule now
-// (issue 267); shown is the nodes the filters leave, which a download
-// test takes its nodes from.
+// tests, which while one runs says so, and stops a download test.
+// byDownload is a group that picks by download speed, whose download test
+// is a round of its schedule now (issue 267); shown is the nodes the
+// filters leave, which a download test takes its nodes from.
 func (u *UI) routeTestBtn(p *pal, rid string, testing, downloading, byDownload bool, shown func() []string) {
-	if testing || downloading {
+	if downloading {
+		u.downloadStopBtn(p, rid)
+		return
+	}
+	if testing {
 		label := i18n.T("测速中…", "Testing…")
-		if downloading {
-			label = i18n.T("下载测速中…", "Downloading…")
-		}
 		// Busy: the toolkit's dimming would fade the shimmer that says so.
 		b := ui.ButtonBase().Key("test").Label(label).Disabled(true).DimDisabled(false).Busy(true)
 		col := ctlFrame(b, p, ctlPlain, ctlM)
@@ -584,7 +584,7 @@ func (u *UI) routeTestBtn(p *pal, rid string, testing, downloading, byDownload b
 	}
 	b := selectBtn(p, i18n.T("测速", "Test"), ctlM, false).Key("test")
 	bwLabel := i18n.T("测下载", "Downloads")
-	bwTip := i18n.T("经延迟最低的几个节点各下载一个测速文件，比较真实的下载速度；会用掉一些流量，开始前会先告诉你", "Download a test file through the few nodes with the lowest delay, to compare real download speeds. It uses some traffic; you're told how much before it starts")
+	bwTip := i18n.T("经延迟最低的几个节点或列出的全部节点各下载一个测速文件，比较真实的下载速度；会用掉一些流量，开始前会先告诉你", "Download a test file through the few nodes with the lowest delay, or every node listed, to compare real download speeds. It uses some traffic; you're told how much before it starts")
 	if byDownload {
 		bwLabel = i18n.T("现在测一轮", "Test round now")
 		bwTip = i18n.T("不等下一轮，现在就测，测完换到下载最快的节点，下一轮从测完时算起；开始前会先告诉你用掉多少流量", "Run the next round now instead of waiting: the fastest download is chosen, and the next round is counted from then. You're told how much traffic it uses before it starts")
@@ -594,12 +594,7 @@ func (u *UI) routeTestBtn(p *pal, rid string, testing, downloading, byDownload b
 			u.do(func() error { return u.app.testRoute(bg(), rid) })
 		})
 		m.Item(bwLabel).Subtitle(bwTip).OnClick(func() {
-			nodes := shown()
-			if u.app != nil {
-				u.home.bwPlan = u.app.planBandwidth(rid, nodes)
-			} else { // a test's UI: the rows the plan is made from
-				u.home.bwPlan = bandwidthPlan{Nodes: nodes, Cap: speed.DownloadCap, MaxBytes: int64(len(nodes)) * speed.DownloadCap, URL: settings.Defaults.DownloadURL}
-			}
+			u.planDownloads(rid, shown())
 			u.cellBwOpen().Set(true)
 		})
 		m.Separator()

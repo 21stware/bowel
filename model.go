@@ -335,6 +335,15 @@ type RouteView struct {
 	// Download is what the scheduled download test chose, for a group that
 	// chooses by download speed (routes.Policy.ByDownload).
 	Download *DownloadPickView `json:"download,omitempty"`
+	// DownloadRun is how far the download test going on is, if one is.
+	DownloadRun *DownloadRun `json:"downloadRun,omitempty"`
+}
+
+// DownloadRun is a group's download test under way: Done of its Total
+// nodes tested.
+type DownloadRun struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
 }
 
 // DownloadPickView is a group's scheduled download test: when it last ran
@@ -345,6 +354,9 @@ type DownloadPickView struct {
 	Mbps float64   `json:"mbps,omitempty"`
 	At   time.Time `json:"at,omitzero"` // zero before the first
 	Next time.Time `json:"next"`
+	// Stopped: the round last due was stopped by the user, and Next is
+	// counted from then.
+	Stopped bool `json:"stopped,omitempty"`
 }
 
 // Place is where something is on the map.

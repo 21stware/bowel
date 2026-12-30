@@ -173,6 +173,7 @@ type Manager struct {
 	tunErr       string    // why the running core could not bring the TUN device up
 	loading      bool      // see Loading
 	loadingUntil time.Time // when loading stops being believed, if the core never answers again (see Loading)
+	loads        uint64    // the configs loaded so far, by this core or one before it (see Steady)
 	loaded       []byte    // the config the running core loaded in full; nil when not known (see Loaded)
 	timing       ApplyTiming
 	stopping     bool
@@ -409,10 +410,12 @@ func (m *Manager) Client() (*mihomo.Client, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.status.State != Running || m.client == nil {
-		return nil, errors.New(i18n.T("内核未运行", "The core is not running"))
+		return nil, errNotRunning()
 	}
 	return m.client, nil
 }
+
+func errNotRunning() error { return errors.New(i18n.T("内核未运行", "The core is not running")) }
 
 func (m *Manager) setStatus(s Status) {
 	m.mu.Lock()
@@ -518,6 +521,7 @@ func (m *Manager) Apply(cfg []byte) error {
 	defer m.reloading.Unlock()
 	m.mu.Lock()
 	listenErr := m.listenErr
+	m.loads++
 	m.mu.Unlock()
 	m.setListenErr("") // a reload tries a port again, and says so if it fails
 	m.setTunErr("")    // and the TUN device
@@ -584,6 +588,28 @@ func (m *Manager) Providers(ctx context.Context) (pp map[string]mihomo.ProxyProv
 		return err
 	})
 	return pp, err
+}
+
+// Steady is the running core's client and the number of the config it has
+// loaded, for what goes through the core for a while: another number after
+// it, or an error, says the core reloaded or restarted meanwhile. It asks
+// the core itself, whose end is noticed a moment after it (watch). The
+// error is ErrLoading while the core reloads or loads a config.
+func (m *Manager) Steady(ctx context.Context) (c *mihomo.Client, load uint64, err error) {
+	err = m.loadedRead(func(running *mihomo.Client) error {
+		m.mu.Lock()
+		stopping := m.stopping
+		c, load = running, m.loads
+		m.mu.Unlock()
+		if stopping {
+			return errNotRunning()
+		}
+		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		_, err := running.Version(ctx)
+		return err
+	})
+	return c, load, err
 }
 
 // loadedRead runs read on the running core's client unless the core
@@ -882,6 +908,7 @@ func (m *Manager) watch(cmd Process, tail *logTail) error {
 		if forwards || up && time.Since(began) > m.reloadWait() {
 			m.mu.Lock()
 			m.client = client
+			m.loads++
 			m.loading, m.loadingUntil = false, time.Time{}
 			if !forwards {
 				m.loading, m.loadingUntil = true, time.Now().Add(m.loadSettle())

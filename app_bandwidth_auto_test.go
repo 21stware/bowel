@@ -58,6 +58,16 @@ func TestDownloadDue(t *testing.T) {
 	if downloadDue(by, downloadPick{}, false, now.Add(-time.Minute), now) {
 		t.Error("tried a minute ago: wait")
 	}
+	// A round that was due and was stopped by the user: the next is due as
+	// long after it as after one that ran, whether any ran before or not.
+	for _, at := range []time.Time{{}, now.Add(-13 * time.Hour)} {
+		if downloadDue(by, downloadPick{At: at, Stopped: now.Add(-time.Hour)}, true, time.Time{}, now) {
+			t.Errorf("stopped an hour ago, last run %v: due", at)
+		}
+		if !downloadDue(by, downloadPick{At: at, Stopped: now.Add(-13 * time.Hour)}, true, time.Time{}, now) {
+			t.Errorf("stopped 13 h ago, last run %v: not due", at)
+		}
+	}
 	off := by
 	off.Policy.DownloadEvery = 0
 	if downloadDue(off, downloadPick{}, false, time.Time{}, now) {
