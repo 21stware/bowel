@@ -2401,6 +2401,8 @@ func (u *UI) noteWords(n Note) (what, where string) {
 		why := fmt.Sprintf(i18n.T("自动，原来是 %s", "automatic, was %s"), n.From)
 		if n.Bad {
 			why = fmt.Sprintf(i18n.T("自动，%s 没有响应", "automatic, %s didn't answer"), n.From)
+		} else if n.Slow > 0 {
+			why = fmt.Sprintf(i18n.T("自动，%s 延迟到了 %d ms", "automatic, %s took %d ms"), n.From, n.Slow)
 		}
 		return fmt.Sprintf(i18n.T("切换到 %s", "Switched to %s"), n.Name), join(name, why)
 	case noteNode:

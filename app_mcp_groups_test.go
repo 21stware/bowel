@@ -146,7 +146,28 @@ func TestRouteGroupsCLI(t *testing.T) {
 	if q := policy("g1"); !slices.Equal(q.Nodes, []string{node("JP1"), node("US1")}) || q.Providers != nil || q.ExceptProviders {
 		t.Errorf("picked nodes, every provider: %+v", q)
 	}
+	// A limit takes the place of the download tests, and they its.
+	if out = must("route", "strategy", "g1", "--max-delay", "250"); !strings.Contains(out, "Stay until over 250 ms") {
+		t.Errorf("limit: %q", out)
+	}
+	if q := policy("g1"); q.MaxDelay != 250 || q.DownloadEvery != 0 {
+		t.Errorf("limit: %+v", q)
+	}
+	if st, _ := groupJSON(t, run, "g1")["strategy"].(map[string]any); st["by"] != "limit" || st["maxDelay"] != 250.0 {
+		t.Errorf("route show --json: %v", st)
+	}
+	must("route", "strategy", "g1", "--by", "download")
+	if q := policy("g1"); q.MaxDelay != 0 || q.DownloadEvery != defaultDownloadEvery {
+		t.Errorf("download again: %+v", q)
+	}
+	must("route", "strategy", "g1", "--by", "limit")
+	if q := policy("g1"); q.MaxDelay != defaultMaxDelay || q.DownloadEvery != 0 {
+		t.Errorf("the default limit: %+v", q)
+	}
 	must("route", "strategy", "g1", "--by", "delay")
+	if q := policy("g1"); q.MaxDelay != 0 || q.DownloadEvery != 0 {
+		t.Errorf("by delay: %+v", q)
+	}
 	g := groupJSON(t, run, "g1")
 	if st, _ := g["strategy"].(map[string]any); st["mode"] != "auto" || st["by"] != "delay" || g["name"] != "Netflix" || g["position"] != 1.0 {
 		t.Errorf("route show --json: %v", g)
@@ -209,6 +230,10 @@ func TestRouteGroupsCLI(t *testing.T) {
 		{[]string{"route", "strategy", "ai", "fastest"}, cli.ExitUsage, "auto, order, fixed"},
 		{[]string{"route", "strategy", "ai"}, cli.ExitUsage, "Give a strategy"},
 		{[]string{"route", "strategy", "ai", "--node", "nowhere"}, cli.ExitFail, "No such node"},
+		{[]string{"route", "strategy", "ai", "--max-delay", "20"}, cli.ExitFail, "from 50 to 5000 ms"},
+		{[]string{"route", "strategy", "ai", "--by", "delay", "--max-delay", "300"}, cli.ExitFail, "Only by limit"},
+		{[]string{"route", "strategy", "ai", "--every", "12", "--max-delay", "300"}, cli.ExitFail, "Only by limit"},
+		{[]string{"route", "strategy", "ai", "--by", "limit", "--every", "12"}, cli.ExitFail, "Only choosing by download speed"},
 		{[]string{"route", "scope", "ai", "--regions", "Japan"}, cli.ExitFail, "Not a country code"},
 		{[]string{"route", "scope", "ai", "--except"}, cli.ExitFail, "no providers to leave out"},
 		{[]string{"route", "direct", "ai", "maybe"}, cli.ExitUsage, "on or off"},

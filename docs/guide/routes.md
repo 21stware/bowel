@@ -68,6 +68,19 @@ The APIs of OpenAI and Anthropic answer 403 to exits they don't serve, before th
 - A 403 can also mean that one address is flagged, so Bowel says Denied, not why.
 - A group on a fixed node is only told, not switched.
 
+## Switch less often
+
+Fastest moves whenever another node is quicker by the tolerance, and the exit address changes with it, which makes some sites ask you to verify again. To keep the address longer, open By and pick a number under Keep the node in use until it's slower than, 300 ms for example:
+
+- While the node answers within 300 ms it stays in use, however quick the others are. Over 300 ms, or down, the group moves to the lowest delay in its scope.
+- One slow or failed test doesn't count. Bowel tests the node again at once, along with the few likeliest to take over; two in a row move the group.
+- When no node answers at all the group stays where it is: it is most likely your own connection.
+- When every node is over the limit, another one must be quicker by the tolerance to take over.
+- The node in use is tested at the shorter of Test interval and Health check interval in Settings › Core. When a connection of the group fails to open, it is tested right away.
+- Recent events on Control says why a group moved: the node didn't answer, or how long it took.
+
+On the command line it is `bowel route strategy <group> --max-delay 300`, any number from 50 to 5000; `--by delay` goes back to the lowest delay. iOS doesn't have this choice: no node can be switched while the app is in the background, so groups there go by the lowest delay.
+
 ## Download test
 
 A low delay says a node answers a small request quickly, not that it downloads fast. Downloads, beside the search box in Choose exit, takes the five nodes with the lowest delay on the group's main site among those the node list shows (Fastest's scope, or the region picked above it for Fixed node and Fallback, and only what the search finds when there is one), and the node in use, and downloads a test file through each, one after another: up to 5 seconds or 50 MB each. The rates show in a column of the node list.

@@ -46,9 +46,14 @@ type Policy struct {
 	// delay: every so many hours the nodes of the range that answer
 	// fastest download a test file, and the fastest download is used until
 	// it fails. 0 chooses by delay alone.
-	DownloadEvery int      `json:"downloadEvery,omitempty"`
-	Order         []string `json:"order,omitempty"` // ModeOrder: node names, first preferred
-	Fixed         string   `json:"fixed,omitempty"` // ModeFixed: a node name
+	DownloadEvery int `json:"downloadEvery,omitempty"`
+	// MaxDelay makes ModeAuto keep its node instead of moving to whatever
+	// is quicker: only when the node takes longer than this, in ms, or is
+	// down does the group move, to the lowest delay. 0 is no limit, and
+	// DownloadEvery wins over it.
+	MaxDelay int      `json:"maxDelay,omitempty"`
+	Order    []string `json:"order,omitempty"` // ModeOrder: node names, first preferred
+	Fixed    string   `json:"fixed,omitempty"` // ModeFixed: a node name
 	// Direct sends the group's traffic out without a node; on the default
 	// route that is what no rule matched. The strategy stays, for when
 	// this is turned off, and the default route's for global mode too.
@@ -72,6 +77,22 @@ var DownloadEveries = []int{6, 12, 24}
 
 // ByDownload says whether the group chooses its node by download speed.
 func (p Policy) ByDownload() bool { return p.Mode == ModeAuto && p.DownloadEvery > 0 && !p.Follow }
+
+// MaxDelays are the limits of a group that keeps its node until it is
+// slower than that, in ms, as the interface offers them. Any from
+// MinMaxDelay to MaxMaxDelay will do: a test that takes longer fails.
+var MaxDelays = []int{100, 150, 200, 300, 500, 800}
+
+const (
+	MinMaxDelay = 50
+	MaxMaxDelay = 5000
+)
+
+// ByLimit says whether the group keeps its node until that is slower than
+// MaxDelay, or down.
+func (p Policy) ByLimit() bool {
+	return p.Mode == ModeAuto && p.MaxDelay > 0 && p.DownloadEvery == 0 && !p.Follow
+}
 
 // FromProvider says whether the automatic group may use the nodes of
 // provider id.

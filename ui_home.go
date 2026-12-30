@@ -2319,6 +2319,8 @@ func (u *UI) pickNotes(p *pal, rid string) {
 			note(i18n.T("这个范围里没有可用节点，放宽地区、来源或勾选的节点。范围不会被悄悄放宽。", "No usable node in this range: widen the regions, sources or picked nodes. A range is never widened on its own."), true)
 		case q.ByDownload():
 			note(u.downloadSay(r, q), false)
+		case q.ByLimit() && limitsHere():
+			note(limitSay(q), false)
 		}
 		if query != "" {
 			// The search's hits the range leaves out, which the list

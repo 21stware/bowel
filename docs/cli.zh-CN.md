@@ -34,6 +34,7 @@ bowel route order Netflix "🇯🇵 Tokyo 02" "🇸🇬 Singapore 01"   # 顺序
 bowel route strategy Netflix auto                 # 改回自动最快；每种策略的设置都会保留
 bowel route scope Netflix --regions JP,SG --providers a1b2c3 --except   # 自动最快的范围；all 为全部
 bowel route strategy Netflix --by download --every 12   # 按下载速度选，每 6、12 或 24 小时测一轮
+bowel route strategy Netflix --max-delay 300      # 一直用现在的节点，延迟超过 300 毫秒或不通才换；--by delay 改回按延迟选
 bowel route sites Netflix https://www.netflix.com fast.com   # 测速站点，第一个是主目标；--reset 恢复默认
 bowel route direct Netflix on                     # 不经过节点直接连接；节点策略保留，关掉后照旧
 bowel route follow Netflix on                     # 和其他流量走同一个出口；节点策略保留，关掉后照旧

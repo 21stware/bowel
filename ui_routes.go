@@ -647,27 +647,64 @@ func (u *UI) nodesMenu(p *pal, rid string, q routes.Policy) scopeField {
 		}}
 }
 
-// byMenu is 自动最快's 选法: by delay, or by download speed on a schedule.
+// byMenu is 自动最快's 选法: by delay, by download speed on a schedule, or
+// one node until it is slower than a limit.
 func (u *UI) byMenu(p *pal, rid string, q routes.Policy) scopeField {
 	every := func(hrs int) string { return fmt.Sprintf(i18n.T("每 %d 小时", "Every %d h"), hrs) }
 	value := i18n.T("延迟", "Delay")
 	if q.DownloadEvery > 0 {
 		value = i18n.T("下载速度 · ", "Download · ") + every(q.DownloadEvery)
+	} else if q.MaxDelay > 0 && limitsHere() {
+		value = limitWordOf(q.MaxDelay)
 	}
 	set := func(hrs int) func() {
-		return func() { u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery = hrs }) }
+		return func() { u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery, q.MaxDelay = hrs, 0 }) }
 	}
-	return scopeField{key: "by-menu", label: i18n.T("选法", "By"), value: value, set: q.DownloadEvery > 0,
+	limit := func(ms int) func() {
+		return func() { u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery, q.MaxDelay = 0, ms }) }
+	}
+	return scopeField{key: "by-menu", label: i18n.T("选法", "By"), value: value, set: q.DownloadEvery > 0 || q.MaxDelay > 0 && limitsHere(),
 		reset: set(0),
 		build: func(m *ui.Menu) {
 			q := u.policyNow(rid)
-			m.Item(i18n.T("延迟最低", "Lowest delay")).ID("delay").Radio(q.DownloadEvery == 0).OnClick(set(0))
+			m.Item(i18n.T("延迟最低", "Lowest delay")).ID("delay").Radio(q.DownloadEvery == 0 && (q.MaxDelay == 0 || !limitsHere())).OnClick(set(0))
 			m.Separator()
 			m.Item(i18n.T("下载速度最快，测速间隔：", "Fastest download, tested:")).ID("dl-head").Disabled(true)
 			for _, hrs := range routes.DownloadEveries {
 				m.Item(every(hrs)).ID(fmt.Sprint("every", hrs)).Radio(q.DownloadEvery == hrs).OnClick(set(hrs))
 			}
+			if !limitsHere() {
+				return
+			}
+			m.Separator()
+			m.Item(i18n.T("一直用现在的节点，延迟超过这个数才换：", "Keep the node in use until it's slower than:")).ID("limit-head").Disabled(true)
+			now := 0
+			if q.DownloadEvery == 0 {
+				now = q.MaxDelay
+			}
+			list := slices.Clone(routes.MaxDelays)
+			if now > 0 && !slices.Contains(list, now) { // set from the command line, or by an agent
+				list = append(list, now)
+				slices.Sort(list)
+			}
+			for _, ms := range list {
+				m.Item(fmt.Sprintf("%d ms", ms)).ID(fmt.Sprint("limit", ms)).Radio(now == ms).OnClick(limit(ms))
+			}
 		}}
+}
+
+// defaultMaxDelay is the limit, in ms, when a group is set to go by one
+// and none is given.
+const defaultMaxDelay = 300
+
+// limitWordOf is choosing by a limit of ms, in a few words.
+func limitWordOf(ms int) string {
+	return fmt.Sprintf(i18n.T("超过 %d ms 才换", "Stay until over %d ms"), ms)
+}
+
+// limitSay is the note under a group that goes by a limit (app_limit.go).
+func limitSay(q routes.Policy) string {
+	return fmt.Sprintf(i18n.T("一直用现在的节点，延迟超过 %d ms 或不通才换到延迟最低的。偶尔慢一次不算：会马上再测，连着两次才换。", "The node in use stays until it's slower than %d ms or down, then the lowest delay takes over. One slow test doesn't count: it is tested again at once, and two in a row move it."), q.MaxDelay)
 }
 
 // exitWord is where a group leaves now, in a few words. Read in a binding,
@@ -722,6 +759,8 @@ func (u *UI) policyWord(r RouteView) string {
 		name := modeName(q.Mode)
 		if q.ByDownload() {
 			name = i18n.T("下载最快", "Fastest download")
+		} else if q.ByLimit() && limitsHere() {
+			name = limitWordOf(q.MaxDelay)
 		}
 		if w := scopeWord(q, u.providerName); w != "" {
 			return name + " · " + w
