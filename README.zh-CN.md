@@ -219,6 +219,7 @@ bowel requests                    # 选中网站的请求和响应；还有 show
 bowel logs -f --level warning     # 持续输出内核日志
 bowel settings set logLevel debug # 还有 list、get
 bowel tun on                      # 以及 bowel gateway on
+bowel update                      # 更新 Bowel 自己；加 --check 只检查
 bowel tui                         # 全屏界面
 bowel bar                         # 给状态栏每秒输出一行
 ```

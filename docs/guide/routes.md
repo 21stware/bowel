@@ -68,13 +68,29 @@ The APIs of OpenAI and Anthropic answer 403 to exits they don't serve, before th
 - A 403 can also mean that one address is flagged, so Bowel says Denied, not why.
 - A group on a fixed node is only told, not switched.
 
+## Switch less often
+
+Fastest moves whenever another node is quicker by the tolerance, and the exit address changes with it, which makes some sites ask you to verify again. To keep the address longer, open By and pick a number under Keep the node in use until it's slower than, 300 ms for example:
+
+- While the node answers within 300 ms it stays in use, however quick the others are. Over 300 ms, or down, the group moves to the lowest delay in its scope.
+- One slow or failed test doesn't count. Bowel tests the node again at once, along with the few likeliest to take over; two in a row move the group.
+- When no node answers at all the group stays where it is: it is most likely your own connection.
+- When every node is over the limit, another one must be quicker by the tolerance to take over.
+- The node in use is tested at the shorter of Test interval and Health check interval in Settings › Core. When a connection of the group fails to open, it is tested right away.
+- Recent events on Control says why a group moved: the node didn't answer, or how long it took.
+
+On the command line it is `bowel route strategy <group> --max-delay 300`, any number from 50 to 5000; `--by delay` goes back to the lowest delay. iOS doesn't have this choice: no node can be switched while the app is in the background, so groups there go by the lowest delay.
+
 ## Download test
 
 A low delay says a node answers a small request quickly, not that it downloads fast. Downloads, beside the search box in Choose exit, takes the five nodes with the lowest delay on the group's main site among those the node list shows (Fastest's scope, or the region picked above it for Fixed node and Fallback, and only what the search finds when there is one), and the node in use, and downloads a test file through each, one after another: up to 5 seconds or 50 MB each. The rates show in a column of the node list.
 
-- A dialog first lists the nodes and the most traffic it may use. Mind it on a metered subscription; some providers don't allow speed tests.
+- A dialog first lists the nodes, the most traffic it may use and about how long it takes. Mind it on a metered subscription; some providers don't allow speed tests.
+- To test every node in the list, choose All in the dialog: those listed that answered a delay test are tested one after another, lowest delay first, with the same limits for each. Many nodes use a lot of traffic: 80 of them up to about 3.9 GB, in about 8 minutes. Search or pick a region first to test only some of them. The choice isn't there when there are no more nodes to test.
+- While it runs, the place of Test says how far it is (12/80, say). Click it to stop: the results so far stay. If the core reloads or restarts midway, the test waits for it, tests the node it was on again and goes on.
+- Afterwards, click the Down column's name to sort by download speed, fastest first; on a phone, choose it under Sort.
 - Nothing is switched to: you choose.
-- Fastest can also choose by download speed: set By to Download speed, and every 6, 12 or 24 hours a round tests the five nodes in scope with the lowest delay (and the one in use), 20 MB at most each, and moves to the fastest download; the node in use stays if it came within a fifth of it. Downloads then reads Test round now: it runs the round at once and switches by its result, and the next round is counted from then. Rounds run with takeover off too, since apps pointed at Bowel's port go by the groups all the same.
+- Fastest can also choose by download speed: set By to Download speed, and every 6, 12 or 24 hours a round tests the five nodes in scope with the lowest delay (and the one in use), 20 MB at most each, and moves to the fastest download; the node in use stays if it came within a fifth of it. Downloads then reads Test round now: it runs the round at once and switches by its result, and the next round is counted from then. It can take every node in scope too; scheduled rounds always test only the few with the lowest delay. A round you stop midway moves to no node, and if it was one that was due, the next comes a whole interval later. Rounds run with takeover off too, since apps pointed at Bowel's port go by the groups all the same.
 - When three or more nodes come out within a fifth of each other, your own line is likely the limit.
 - The test file is Cloudflare's by default; change it under Settings › Testing › Download test file.
 - On a phone it is the same Test menu above the node list. The command line has no test you start yourself. Choosing by download speed can be set from the command line too: `bowel route strategy <group> --by download --every 12`.

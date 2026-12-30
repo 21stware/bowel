@@ -76,10 +76,12 @@ type groupStrategy struct {
 	ExceptProviders bool     `json:"exceptProviders,omitempty"`
 	Nodes           []string `json:"nodes"`
 	ExceptNodes     bool     `json:"exceptNodes"`
-	// By is how auto chooses: delay, or download (speed, tested every
-	// DownloadEvery hours).
+	// By is how auto chooses: delay, download (speed, tested every
+	// DownloadEvery hours), or limit (one node until it is slower than
+	// MaxDelay ms, or down).
 	By            string   `json:"by"`
 	DownloadEvery int      `json:"downloadEvery,omitempty"`
+	MaxDelay      int      `json:"maxDelay,omitempty"`
 	Order         []string `json:"order"`           // order: the first that works
 	Fixed         string   `json:"fixed,omitempty"` // fixed: the node
 	// Labels are the nodes named above as the window shows them.
@@ -90,10 +92,12 @@ type groupStrategy struct {
 func (a *App) strategyView(q routes.Policy) *groupStrategy {
 	v := &groupStrategy{Mode: cmp.Or(q.Mode, routes.ModeAuto), Regions: nonNil(q.Regions), Providers: nonNil(q.Providers),
 		ExceptProviders: q.ExceptProviders, Nodes: nonNil(q.Nodes), ExceptNodes: q.ExceptNodes,
-		By: "delay", DownloadEvery: q.DownloadEvery, Order: nonNil(q.Order), Fixed: q.Fixed,
+		By: "delay", DownloadEvery: q.DownloadEvery, MaxDelay: q.MaxDelay, Order: nonNil(q.Order), Fixed: q.Fixed,
 		Labels: map[string]string{}, ProviderNames: map[string]string{}}
 	if q.DownloadEvery > 0 {
 		v.By = "download"
+	} else if q.MaxDelay > 0 && limitsHere() {
+		v.By = "limit"
 	}
 	for _, n := range append(append(slices.Clone(q.Nodes), q.Order...), q.Fixed) {
 		if n != "" {
@@ -383,6 +387,7 @@ type strategyArgs struct {
 	ExceptProviders       *bool
 	ExceptNodes           *bool
 	DownloadEvery         *int
+	MaxDelay              *int
 	Direct, Follow        *bool
 	BlockQuic             *bool
 }
@@ -455,24 +460,38 @@ func (a *App) strategyEdit(r routes.Route, p strategyArgs) (func(*settings.Setti
 			}
 		}
 	}
-	every := -1 // as it is
+	every, limit := -1, -1 // as they are
 	switch strings.ToLower(p.By) {
 	case "":
 	case "delay":
-		every = 0
+		every, limit = 0, 0
 	case "download":
-		every = cmp.Or(r.Policy.DownloadEvery, defaultDownloadEvery)
+		every, limit = cmp.Or(r.Policy.DownloadEvery, defaultDownloadEvery), 0
+	case "limit":
+		every, limit = 0, cmp.Or(r.Policy.MaxDelay, defaultMaxDelay)
 	default:
-		return nil, fmt.Errorf(i18n.T("选法只能是 delay 或 download，不是 %s", "by is delay or download, not %s"), p.By)
+		return nil, fmt.Errorf(i18n.T("选法只能是 delay、download 或 limit，不是 %s", "by is delay, download or limit, not %s"), p.By)
 	}
 	if p.DownloadEvery != nil {
 		if !slices.Contains(routes.DownloadEveries, *p.DownloadEvery) {
 			return nil, fmt.Errorf(i18n.T("下载测速的间隔只能是 %v 小时", "Download tests are every %v hours"), routes.DownloadEveries)
 		}
-		if strings.EqualFold(p.By, "delay") {
-			return nil, errors.New(i18n.T("按延迟选时没有下载测速的间隔", "Choosing by delay has no download test interval"))
+		if p.By != "" && !strings.EqualFold(p.By, "download") {
+			return nil, errors.New(i18n.T("只有按下载速度选时才有下载测速的间隔", "Only choosing by download speed has a download test interval"))
 		}
-		every = *p.DownloadEvery
+		every, limit = *p.DownloadEvery, 0
+	}
+	if p.MaxDelay != nil {
+		if *p.MaxDelay < routes.MinMaxDelay || *p.MaxDelay > routes.MaxMaxDelay {
+			return nil, fmt.Errorf(i18n.T("延迟上限要在 %d 到 %d 毫秒之间", "The delay limit is from %d to %d ms"), routes.MinMaxDelay, routes.MaxMaxDelay)
+		}
+		if p.DownloadEvery != nil || p.By != "" && !strings.EqualFold(p.By, "limit") {
+			return nil, errors.New(i18n.T("只有选法是 limit 时才有延迟上限", "Only by limit has a delay limit"))
+		}
+		every, limit = 0, *p.MaxDelay
+	}
+	if limit > 0 && !limitsHere() {
+		return nil, errors.New(i18n.T("iOS 上不能按延迟上限选：应用在后台时没法换节点", "iOS can't choose by a delay limit: no node is switched while the app is in the background"))
 	}
 	if (p.Direct != nil && *p.Direct || p.Follow != nil && *p.Follow) && a.settings.Get().Routing.Locked(r.ID) {
 		return nil, errors.New(i18n.T("已锁定出口，先关掉出口锁定", "The exit is locked; turn the lock off first"))
@@ -518,6 +537,9 @@ func (a *App) strategyEdit(r routes.Route, p strategyArgs) (func(*settings.Setti
 			}
 			if every >= 0 {
 				q.DownloadEvery = every
+			}
+			if limit >= 0 {
+				q.MaxDelay = limit
 			}
 			// Going direct and following are two choices of one list: the
 			// one made last wins.
@@ -585,6 +607,9 @@ func (a *App) policyWords(old, next routes.Policy) []string {
 	by := func(q routes.Policy) string {
 		if q.DownloadEvery > 0 {
 			return fmt.Sprintf(i18n.T("下载速度，每 %d 小时", "download speed, every %d h"), q.DownloadEvery)
+		}
+		if q.MaxDelay > 0 {
+			return limitWordOf(q.MaxDelay)
 		}
 		return i18n.T("延迟", "Delay")
 	}
@@ -960,7 +985,7 @@ func (a *App) routeGroupTools() []mcp.Tool {
 		},
 		{
 			Name: "set_route_strategy", Title: "Set a route group's strategy",
-			Description: "Sets how a route group chooses its node; each mode keeps its settings while another is used. Omitted settings stay as they are, except that supplying nodes without exceptNodes sets exceptNodes to false. mode: auto (the fastest node of its range, moving on when it fails), order (the first node that works of a backup list) or fixed (one node, nothing automatic). node sets the fixed node and, without mode, switches to fixed; order sets the backup list, first preferred, and without mode switches to order; with mode alone, fixed and order start from the node in use. auto's range is regions, providers and nodes at once, each empty for every one: regions are country codes (JP, US), providers ids or names (exceptProviders leaves those out and uses every other, one added later too), nodes the nodes picked by hand. by: delay, or download (every downloadEvery hours the fastest-answering nodes of the range download a test file and the fastest is used until it fails). direct sends the group's traffic out without a node, keeping its strategy for when it is turned off; not while the exit is locked. follow sends it out by whatever the default route uses now (its node, or direct while it goes direct), also keeping the strategy; not for the default route, nor while the exit is locked. direct and follow turn each other off. blockQuic refuses the group's UDP 443 (QUIC, HTTP/3), so that its sites fall back to TCP through its node; some voice and real-time features may suffer. It holds only while the group goes by a node (not going direct, nor following a default route that goes direct); direct QUIC and other groups' are untouched. Nodes are named as list_nodes gives them. Not for direct and reject, which never use a node.",
+			Description: "Sets how a route group chooses its node; each mode keeps its settings while another is used. Omitted settings stay as they are, except that supplying nodes without exceptNodes sets exceptNodes to false. mode: auto (the fastest node of its range, moving on when it fails), order (the first node that works of a backup list) or fixed (one node, nothing automatic). node sets the fixed node and, without mode, switches to fixed; order sets the backup list, first preferred, and without mode switches to order; with mode alone, fixed and order start from the node in use. auto's range is regions, providers and nodes at once, each empty for every one: regions are country codes (JP, US), providers ids or names (exceptProviders leaves those out and uses every other, one added later too), nodes the nodes picked by hand. by: delay (whatever is quickest, moving when another is quicker by the tolerance), download (every downloadEvery hours the fastest-answering nodes of the range download a test file and the fastest is used until it fails) or limit (one node is kept, so the exit address stays, until two tests in a row are over maxDelay ms or fail; then the lowest delay takes over). direct sends the group's traffic out without a node, keeping its strategy for when it is turned off; not while the exit is locked. follow sends it out by whatever the default route uses now (its node, or direct while it goes direct), also keeping the strategy; not for the default route, nor while the exit is locked. direct and follow turn each other off. blockQuic refuses the group's UDP 443 (QUIC, HTTP/3), so that its sites fall back to TCP through its node; some voice and real-time features may suffer. It holds only while the group goes by a node (not going direct, nor following a default route that goes direct); direct QUIC and other groups' are untouched. Nodes are named as list_nodes gives them. Not for direct and reject, which never use a node.",
 			Input: obj(map[string]any{
 				"route":           routeArg,
 				"mode":            str("The strategy.", routes.Modes...),
@@ -971,8 +996,9 @@ func (a *App) routeGroupTools() []mcp.Tool {
 				"exceptProviders": map[string]any{"type": "boolean", "description": "Leave the providers listed out instead of using only them."},
 				"nodes":           list("auto's nodes picked by hand; empty for every node the regions and providers allow. Supplying nodes without exceptNodes sets exceptNodes to false."),
 				"exceptNodes":     map[string]any{"type": "boolean", "description": "True leaves the picked nodes out; false uses only them. May be set without nodes. An empty list leaves every node allowed by regions and providers."},
-				"by":              str("How auto chooses.", "delay", "download"),
+				"by":              str("How auto chooses.", "delay", "download", "limit"),
 				"downloadEvery":   map[string]any{"type": "integer", "enum": routes.DownloadEveries, "description": "Hours between download tests; implies by download."},
+				"maxDelay":        map[string]any{"type": "integer", "minimum": routes.MinMaxDelay, "maximum": routes.MaxMaxDelay, "description": "The delay in ms over which the node in use is left; implies by limit."},
 				"direct":          map[string]any{"type": "boolean", "description": "Send the group's traffic out without a node."},
 				"follow":          map[string]any{"type": "boolean", "description": "Send the group's traffic out by whatever the default route uses now."},
 				"blockQuic":       map[string]any{"type": "boolean", "description": "Refuse the group's UDP 443 (QUIC), so that its sites fall back to TCP through its node."},

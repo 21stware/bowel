@@ -2,8 +2,11 @@ package main
 
 // `bowel daemon`: bowel without a window, for servers, SSH and scripts.
 // The core, the monitors and the two sockets (agents' and the command
-// line's) run as in the app; the window, the menu bar icon, the Dock icon
-// and updating itself do not, since MyGo's loop is never started. It stays
+// line's) run as in the app; the window, the menu bar icon and the Dock
+// icon do not, since MyGo's loop is never started. Nor does it look for a
+// new version by itself, as the app does every few hours: only when a
+// command asks it to (app_update_cli.go), and it never restarts itself into
+// one, since that is for whoever started it. It stays
 // in the foreground until it is told to stop (SIGINT, SIGTERM or
 // `bowel stop`), which is what systemd, launchd and a Windows service
 // wrapper expect of what they run, and leaves as the app does: the system
@@ -114,6 +117,9 @@ func runDaemon([]string) error {
 func (a *App) startHeadless() {
 	a.loadSkins()
 	a.upd.notify = a.emit
+	// The word of an update this start came from is this run's to read:
+	// left behind, the app would take it for its own when it next opens.
+	a.loadUpdateOutcome(mygo.App.Version())
 	a.copyGeo()
 	go func() {
 		tun.EndOldTasks(a.tunBin) // Windows: what an earlier version's task still runs

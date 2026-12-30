@@ -243,7 +243,11 @@ func TestDevNetworkTailscaleSplitDNS(t *testing.T) {
 	if !slices.Contains(strs(dns["fake-ip-filter"]), "+.corp.example.com") {
 		t.Errorf("fake-ip-filter missing +.corp.example.com: %v", dns["fake-ip-filter"])
 	}
-	if !slices.Contains(strs(cfg["rules"]), "DOMAIN-SUFFIX,corp.example.com,Tailscale-net") {
-		t.Errorf("rules missing corp.example.com by Tailscale-net: %v", cfg["rules"])
+	wantSplit := "AND,((DOMAIN-SUFFIX,corp.example.com),(OR,((IP-CIDR,100.64.0.0/10),(IP-CIDR6,fd7a:115c:a1e0::/48),(IP-CIDR,10.1.0.0/16)))),Tailscale-net"
+	if !slices.Contains(strs(cfg["rules"]), wantSplit) {
+		t.Errorf("rules missing %s: %v", wantSplit, cfg["rules"])
+	}
+	if slices.Contains(strs(cfg["rules"]), "DOMAIN-SUFFIX,corp.example.com,Tailscale-net") {
+		t.Errorf("unconditional DOMAIN-SUFFIX rule would blackhole public subdomains: %v", cfg["rules"])
 	}
 }

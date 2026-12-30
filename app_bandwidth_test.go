@@ -61,16 +61,52 @@ func TestPlanBandwidth(t *testing.T) {
 		t.Error("a group that chooses by delay got a round")
 	}
 
+	// All of them on demand: every node listed that answered, the lowest
+	// delay first, and what that may cost (#721).
+	want = []string{name(7), name(6), name(5), name(4), name(3), name(2), name(1), name(0)}
+	if whole := plan.whole(); !slices.Equal(plan.All, want) || !slices.Equal(whole.Nodes, want) || whole.MaxBytes != 8*speed.DownloadCap || whole.URL != plan.URL || len(whole.All) != 0 {
+		t.Errorf("all: %v, as a plan %+v", plan.All, whole)
+	}
+	if got := plan.whole().takes(); got != 8*(speed.DownloadTime+time.Second) {
+		t.Errorf("all take %v", got)
+	}
+	if len(plan.Nodes) != 6 || plan.MaxBytes != 6*speed.DownloadCap {
+		t.Errorf("asking for all changed the few: %+v", plan)
+	}
+	// Six listed, the node in use not among them: the few are five of them
+	// and it, all are the six and it, last.
+	p := a.planBandwidth(routes.Default, []string{name(1), name(2), name(3), name(4), name(5), name(6)})
+	if want := []string{name(6), name(5), name(4), name(3), name(2), name(1), name(0)}; !slices.Equal(p.All, want) {
+		t.Errorf("six listed: all %v, want %v", p.All, want)
+	}
+
 	// A list filtered to a few rows: the fastest of those alone, and the
 	// node in use to compare with, though the filter leaves it out.
 	plan = a.planBandwidth(routes.Default, []string{name(1), name(2), "dead" + core.NodeSep + "p"})
 	if want := []string{name(2), name(1), name(0)}; !slices.Equal(plan.Nodes, want) {
 		t.Errorf("filtered: %v, want %v", plan.Nodes, want)
 	}
+	if plan.All != nil || !slices.Equal(plan.whole().Nodes, plan.Nodes) {
+		t.Errorf("no more than the few, and all are offered: %v", plan.All)
+	}
 	// Nothing listed that answered: the node in use alone would be compared
 	// with nothing, so the plan is empty and the dialog says to test delays.
 	if p := a.planBandwidth(routes.Default, []string{"dead" + core.NodeSep + "p"}); len(p.Nodes) != 0 {
 		t.Errorf("none listed answered: %v", p.Nodes)
+	}
+
+	// Choosing by download speed, a round by hand may take all of them too,
+	// at a round's cap; a scheduled one takes the few, as ever (#721).
+	if _, err := st.Update(func(s *settings.Settings) {
+		s.Routing.ChangePolicy(routes.Default, func(q *routes.Policy) { q.Mode, q.DownloadEvery = routes.ModeAuto, 12 })
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if hand := a.planBandwidth(routes.Default, members); !hand.Round || len(hand.Nodes) != 6 || len(hand.whole().Nodes) != 8 || !hand.whole().Round || hand.whole().MaxBytes != 8*scheduledCap {
+		t.Errorf("a round by hand: %+v", hand)
+	}
+	if by := a.planRound(routes.Default); len(by.Nodes) != 6 || by.MaxBytes != 6*scheduledCap {
+		t.Errorf("a scheduled round: %+v", by)
 	}
 
 	// A route that has no nodes plans nothing.
@@ -120,6 +156,14 @@ func TestFmtMbps(t *testing.T) {
 	} {
 		if got := fmtMbps(c.t); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.t, got, c.want)
+		}
+	}
+}
+
+func TestFmtTakes(t *testing.T) {
+	for n, want := range map[int]string{1: "10 秒", 3: "20 秒", 6: "40 秒", 9: "1 分钟", 10: "1 分钟", 11: "2 分钟", 80: "8 分钟", 81: "9 分钟"} {
+		if got := fmtTakes((bandwidthPlan{Nodes: make([]string, n)}).takes()); got != want {
+			t.Errorf("%d nodes: %q, want %q", n, got, want)
 		}
 	}
 }

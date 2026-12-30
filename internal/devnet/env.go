@@ -64,6 +64,9 @@ type Tailscale struct {
 	Peers    []Peer         `json:"peers,omitempty"`
 	ExitNode string         `json:"exitNode,omitempty"` // the peer traffic leaves by
 	Subnets  []netip.Prefix `json:"subnets,omitempty"`  // routes of other networks through it
+	// Hosts are routes to single addresses outside those: a subnet router's
+	// /32, an app connector's. Only names under Split DNS use them.
+	Hosts []netip.Prefix `json:"hosts,omitempty"`
 	// Shadowed: the system sends the tailnet's addresses somewhere else,
 	// as a proxy that excludes CGNAT by the physical gateway makes it do.
 	Shadowed bool `json:"shadowed,omitempty"`
@@ -88,6 +91,9 @@ type Tunnel struct {
 	Iface    string         `json:"iface"`
 	Kind     string         `json:"kind"` // zerotier, wireguard, ppp, vpn
 	Prefixes []netip.Prefix `json:"prefixes"`
+	// Hosts are its routes to single addresses outside Prefixes. Only names
+	// under its split DNS use them.
+	Hosts []netip.Prefix `json:"hosts,omitempty"`
 }
 
 // Resolver is a domain the system asks its own servers about.
@@ -645,8 +651,9 @@ func parseRoutes(text string) []Route {
 		}
 		iface := f[3]
 		// The I flag scopes a route to one interface: every utun has such
-		// a default, and none of them takes anyone's traffic.
-		if strings.Contains(f[3], "#") || !isName(iface) || strings.Contains(f[2], "I") {
+		// a default, and none of them takes anyone's traffic. The W flag
+		// marks an address in use, copied from the route that takes it.
+		if strings.Contains(f[3], "#") || !isName(iface) || strings.ContainsAny(f[2], "IW") {
 			continue
 		}
 		if f[0] == "default" {
@@ -709,10 +716,12 @@ func parseDest(s string) (netip.Prefix, bool) {
 	return p, err == nil
 }
 
-// tunnels groups routes by tunnel, leaving what is no network of a VPN's:
-// the addresses of the hosts in one, link-local and multicast ones.
-func tunnels(routes []Route, tailscale string) (vpn []Tunnel, subnets []netip.Prefix, holders []string) {
+// tunnels groups routes by tunnel, leaving out link-local and multicast
+// ones. Those to a single address are kept apart, as hosts: they make no
+// VPN of an interface that has nothing else, which may be its own address.
+func tunnels(routes []Route, tailscale string) (vpn []Tunnel, subnets, tsHosts []netip.Prefix, holders []string) {
 	byName := map[string][]netip.Prefix{}
+	hosts := map[string][]netip.Prefix{}
 	claimed := map[string]bool{}
 	for _, r := range routes {
 		if !isTunnel(r.Iface) {
@@ -722,6 +731,10 @@ func tunnels(routes []Route, tailscale string) (vpn []Tunnel, subnets []netip.Pr
 			if r.Iface != tailscale {
 				claimed[r.Iface] = true
 			}
+			continue
+		}
+		if r.Prefix.IsSingleIP() && r.Prefix.Addr().IsGlobalUnicast() {
+			hosts[r.Iface] = append(hosts[r.Iface], r.Prefix)
 			continue
 		}
 		if !worthRouting(r.Prefix) {
@@ -747,10 +760,27 @@ func tunnels(routes []Route, tailscale string) (vpn []Tunnel, subnets []netip.Pr
 		if claimed[name] {
 			continue
 		}
-		vpn = append(vpn, Tunnel{Iface: name, Kind: tunnelKind(name), Prefixes: ps})
+		vpn = append(vpn, Tunnel{Iface: name, Kind: tunnelKind(name), Prefixes: ps, Hosts: outside(hosts[name], ps)})
 	}
 	slices.SortFunc(vpn, func(a, b Tunnel) int { return strings.Compare(a.Iface, b.Iface) })
-	return vpn, subnets, holders
+	for _, p := range outside(hosts[tailscale], subnets) {
+		if !inMesh(p) {
+			tsHosts = append(tsHosts, p)
+		}
+	}
+	return vpn, subnets, tsHosts, holders
+}
+
+// outside is the hosts that none of nets has, sorted, each once.
+func outside(hosts, nets []netip.Prefix) []netip.Prefix {
+	var out []netip.Prefix
+	for _, h := range hosts {
+		if !slices.ContainsFunc(nets, func(n netip.Prefix) bool { return n.Contains(h.Addr()) }) {
+			out = append(out, h)
+		}
+	}
+	slices.SortFunc(out, netip.Prefix.Compare)
+	return slices.Compact(out)
 }
 
 // isHalf is a piece of the default route, as a proxy's TUN adds them: 128/1,
@@ -782,9 +812,9 @@ func inMesh(p netip.Prefix) bool {
 }
 
 func (e *Env) applyRoutes(routes []Route) {
-	vpn, subnets, holders := tunnels(routes, e.Tailscale.Iface)
+	vpn, subnets, hosts, holders := tunnels(routes, e.Tailscale.Iface)
 	e.VPNs, e.DefaultTunnels = vpn, holders
-	e.Tailscale.Subnets = subnets
+	e.Tailscale.Subnets, e.Tailscale.Hosts = subnets, hosts
 	e.Tailscale.Shadowed = shadowed(routes, e.Tailscale.Iface)
 	for _, r := range routes {
 		if r.Default && !isTunnel(r.Iface) {

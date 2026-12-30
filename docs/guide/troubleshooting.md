@@ -123,13 +123,13 @@ TUN uses a core installed on its own with administrator rights. That core didn't
 
 ### The TUN core needs updating
 
-This version of Bowel has a newer core and TUN still runs the old one. Click Update and authorize once to replace it; the network drops for a few seconds.
+This version of Bowel has a newer core and TUN still runs the old one. Click Update and authorize once to replace it; the network drops for a few seconds. With no window, run `bowel tun authorize` in a terminal.
 
 ### TUN lacks the authorization to set the system DNS / System DNS isn't pointed at TUN
 
 Only on Linux with systemd-resolved. The TUN device is up, but the system's lookups aren't sent to it, so rules by domain don't apply to traffic that doesn't use the proxy port (what uses the port is not affected).
 
-- If the details say "This installation lacks the authorization that lets TUN set the system DNS (needed since Bowel 0.4.0)": click Authorize to add it; the network drops for a few seconds. With no window, run `bowel tun on`.
+- If the details say "This installation lacks the authorization that lets TUN set the system DNS (needed since Bowel 0.4.0)": click Authorize to add it; the network drops for a few seconds. With no window, run `bowel tun authorize` in a terminal.
 - If they say "systemd-resolved has no DNS servers for the TUN device": the system didn't accept the core's request to set them. Turn TUN off and on, and allow it if the system asks.
 
 ### System DNS goes around TUN, so rules by domain don't match
@@ -155,8 +155,8 @@ Turning TUN on for the first time asks for an administrator's authorization once
 - **Started hidden without asking for the authorization, so TUN hasn't started yet; it starts once you authorize it** (Windows): a hidden start at login shows no UAC prompt. Click Authorize, or turn TUN off and on, and TUN starts; until then, apps that don't use the system proxy don't go through Bowel.
 - **The installation didn't finish after the authorization (exit code …): it stopped at …** (Windows): the authorization was given, but the installation failed at one step; after it come that step and what Windows said.
 - **Couldn't start TUN's core as administrator: …**, **No core appeared within … seconds of starting it as administrator**, **The core quit as soon as it started (exit code …)** (Windows): the core with administrator rights didn't come up; see the reason and the [core log](#core-errors-as-mihomo-writes-them).
-- **pkexec was not found: install polkit, which the authorization goes through** (Linux): install your distribution's polkit package.
-- **No polkit agent is running, so the system can't ask for the authorization…** (Linux): usual over SSH, or on a desktop that starts no agent. Start one in the desktop session (polkit-gnome or lxqt-policykit, say) and try again.
+- **pkexec was not found: install polkit, or run `bowel tun authorize` in a terminal to authorize with sudo** (Linux): do either; polkit is a package of your distribution.
+- **No polkit agent is running, so the system can't ask for the authorization…** (Linux): usual over SSH, or on a desktop that starts no agent. Run `bowel tun authorize` in a terminal, or start an agent in the desktop session (polkit-gnome or lxqt-policykit, say) and try again.
 - **The file system of … is mounted nosuid, so the core can't get the rights TUN needs there** (Linux): Bowel is on a partition mounted `nosuid`; move it elsewhere.
 - **There's no /dev/net/tun** / **Can't open /dev/net/tun** / **Bowel runs as root without NET_ADMIN** (Linux, mostly in a container): run the container with `--device /dev/net/tun` and `--cap-add NET_ADMIN`.
 - **Authorization failed: …**: any other reason, in the system's words.
@@ -211,7 +211,7 @@ Check for updates under Settings › About didn't succeed; after the colon is wh
 
 ### This copy cannot update itself: it is a development build, or its package manager updates it
 
-A development build of your own, or a copy the system's package manager updates, doesn't update itself. Update it the way it was installed.
+A development build of your own, or a copy the system's package manager updates, doesn't update itself. Update it the way it was installed; `bowel update` says which command that is.
 
 ## Android
 

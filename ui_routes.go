@@ -22,7 +22,6 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
-	"github.com/oboo/moho/internal/speed"
 )
 
 type routesUI struct {
@@ -566,16 +565,17 @@ func (u *UI) regionChip(p *pal, regions []nodeRegion) []scopeField {
 }
 
 // routeTestBtn is the node list's 测速, as 提供商's: a dropdown of the
-// tests, which while one runs says so. byDownload is a group that picks
-// by download speed, whose download test is a round of its schedule now
-// (issue 267); shown is the nodes the filters leave, which a download
-// test takes its nodes from.
+// tests, which while one runs says so, and stops a download test.
+// byDownload is a group that picks by download speed, whose download test
+// is a round of its schedule now (issue 267); shown is the nodes the
+// filters leave, which a download test takes its nodes from.
 func (u *UI) routeTestBtn(p *pal, rid string, testing, downloading, byDownload bool, shown func() []string) {
-	if testing || downloading {
+	if downloading {
+		u.downloadStopBtn(p, rid)
+		return
+	}
+	if testing {
 		label := i18n.T("测速中…", "Testing…")
-		if downloading {
-			label = i18n.T("下载测速中…", "Downloading…")
-		}
 		// Busy: the toolkit's dimming would fade the shimmer that says so.
 		b := ui.ButtonBase().Key("test").Label(label).Disabled(true).DimDisabled(false).Busy(true)
 		col := ctlFrame(b, p, ctlPlain, ctlM)
@@ -584,7 +584,7 @@ func (u *UI) routeTestBtn(p *pal, rid string, testing, downloading, byDownload b
 	}
 	b := selectBtn(p, i18n.T("测速", "Test"), ctlM, false).Key("test")
 	bwLabel := i18n.T("测下载", "Downloads")
-	bwTip := i18n.T("经延迟最低的几个节点各下载一个测速文件，比较真实的下载速度；会用掉一些流量，开始前会先告诉你", "Download a test file through the few nodes with the lowest delay, to compare real download speeds. It uses some traffic; you're told how much before it starts")
+	bwTip := i18n.T("经延迟最低的几个节点或列出的全部节点各下载一个测速文件，比较真实的下载速度；会用掉一些流量，开始前会先告诉你", "Download a test file through the few nodes with the lowest delay, or every node listed, to compare real download speeds. It uses some traffic; you're told how much before it starts")
 	if byDownload {
 		bwLabel = i18n.T("现在测一轮", "Test round now")
 		bwTip = i18n.T("不等下一轮，现在就测，测完换到下载最快的节点，下一轮从测完时算起；开始前会先告诉你用掉多少流量", "Run the next round now instead of waiting: the fastest download is chosen, and the next round is counted from then. You're told how much traffic it uses before it starts")
@@ -594,12 +594,7 @@ func (u *UI) routeTestBtn(p *pal, rid string, testing, downloading, byDownload b
 			u.do(func() error { return u.app.testRoute(bg(), rid) })
 		})
 		m.Item(bwLabel).Subtitle(bwTip).OnClick(func() {
-			nodes := shown()
-			if u.app != nil {
-				u.home.bwPlan = u.app.planBandwidth(rid, nodes)
-			} else { // a test's UI: the rows the plan is made from
-				u.home.bwPlan = bandwidthPlan{Nodes: nodes, Cap: speed.DownloadCap, MaxBytes: int64(len(nodes)) * speed.DownloadCap, URL: settings.Defaults.DownloadURL}
-			}
+			u.planDownloads(rid, shown())
 			u.cellBwOpen().Set(true)
 		})
 		m.Separator()
@@ -652,27 +647,64 @@ func (u *UI) nodesMenu(p *pal, rid string, q routes.Policy) scopeField {
 		}}
 }
 
-// byMenu is 自动最快's 选法: by delay, or by download speed on a schedule.
+// byMenu is 自动最快's 选法: by delay, by download speed on a schedule, or
+// one node until it is slower than a limit.
 func (u *UI) byMenu(p *pal, rid string, q routes.Policy) scopeField {
 	every := func(hrs int) string { return fmt.Sprintf(i18n.T("每 %d 小时", "Every %d h"), hrs) }
 	value := i18n.T("延迟", "Delay")
 	if q.DownloadEvery > 0 {
 		value = i18n.T("下载速度 · ", "Download · ") + every(q.DownloadEvery)
+	} else if q.MaxDelay > 0 && limitsHere() {
+		value = limitWordOf(q.MaxDelay)
 	}
 	set := func(hrs int) func() {
-		return func() { u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery = hrs }) }
+		return func() { u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery, q.MaxDelay = hrs, 0 }) }
 	}
-	return scopeField{key: "by-menu", label: i18n.T("选法", "By"), value: value, set: q.DownloadEvery > 0,
+	limit := func(ms int) func() {
+		return func() { u.changePolicy(rid, func(q *routes.Policy) { q.DownloadEvery, q.MaxDelay = 0, ms }) }
+	}
+	return scopeField{key: "by-menu", label: i18n.T("选法", "By"), value: value, set: q.DownloadEvery > 0 || q.MaxDelay > 0 && limitsHere(),
 		reset: set(0),
 		build: func(m *ui.Menu) {
 			q := u.policyNow(rid)
-			m.Item(i18n.T("延迟最低", "Lowest delay")).ID("delay").Radio(q.DownloadEvery == 0).OnClick(set(0))
+			m.Item(i18n.T("延迟最低", "Lowest delay")).ID("delay").Radio(q.DownloadEvery == 0 && (q.MaxDelay == 0 || !limitsHere())).OnClick(set(0))
 			m.Separator()
 			m.Item(i18n.T("下载速度最快，测速间隔：", "Fastest download, tested:")).ID("dl-head").Disabled(true)
 			for _, hrs := range routes.DownloadEveries {
 				m.Item(every(hrs)).ID(fmt.Sprint("every", hrs)).Radio(q.DownloadEvery == hrs).OnClick(set(hrs))
 			}
+			if !limitsHere() {
+				return
+			}
+			m.Separator()
+			m.Item(i18n.T("一直用现在的节点，延迟超过这个数才换：", "Keep the node in use until it's slower than:")).ID("limit-head").Disabled(true)
+			now := 0
+			if q.DownloadEvery == 0 {
+				now = q.MaxDelay
+			}
+			list := slices.Clone(routes.MaxDelays)
+			if now > 0 && !slices.Contains(list, now) { // set from the command line, or by an agent
+				list = append(list, now)
+				slices.Sort(list)
+			}
+			for _, ms := range list {
+				m.Item(fmt.Sprintf("%d ms", ms)).ID(fmt.Sprint("limit", ms)).Radio(now == ms).OnClick(limit(ms))
+			}
 		}}
+}
+
+// defaultMaxDelay is the limit, in ms, when a group is set to go by one
+// and none is given.
+const defaultMaxDelay = 300
+
+// limitWordOf is choosing by a limit of ms, in a few words.
+func limitWordOf(ms int) string {
+	return fmt.Sprintf(i18n.T("超过 %d ms 才换", "Stay until over %d ms"), ms)
+}
+
+// limitSay is the note under a group that goes by a limit (app_limit.go).
+func limitSay(q routes.Policy) string {
+	return fmt.Sprintf(i18n.T("一直用现在的节点，延迟超过 %d ms 或不通才换到延迟最低的。偶尔慢一次不算：会马上再测，连着两次才换。", "The node in use stays until it's slower than %d ms or down, then the lowest delay takes over. One slow test doesn't count: it is tested again at once, and two in a row move it."), q.MaxDelay)
 }
 
 // exitWord is where a group leaves now, in a few words. Read in a binding,
@@ -727,6 +759,8 @@ func (u *UI) policyWord(r RouteView) string {
 		name := modeName(q.Mode)
 		if q.ByDownload() {
 			name = i18n.T("下载最快", "Fastest download")
+		} else if q.ByLimit() && limitsHere() {
+			name = limitWordOf(q.MaxDelay)
 		}
 		if w := scopeWord(q, u.providerName); w != "" {
 			return name + " · " + w

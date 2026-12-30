@@ -114,7 +114,7 @@ When a rule matches by app (such as the app rules under Settings › Rules), the
 | Tolerance | How much faster another node must be before Auto switches, 0 to 5000 ms | the url-test groups' `tolerance` | 30 ms |
 | Health check interval | How often providers check that their nodes work, 10 to 86400 seconds | the provider's `health-check.interval` | 600 s |
 
-With many nodes and Auto switching back and forth, raise the tolerance; with a subscription billed by traffic, lengthen the two intervals.
+With many nodes and Auto switching back and forth, raise the tolerance, or give the group a [delay limit](routes.md#switch-less-often); with a subscription billed by traffic, lengthen the two intervals.
 
 Download subscriptions through Bowel is for subscription addresses that can't be reached directly:
 

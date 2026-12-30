@@ -77,9 +77,11 @@ type homeUI struct {
 	targetsNew  *ui.Signal[string]
 	targetsErr  *ui.Signal[string]
 	// The download test's dialog: open while it asks, with what it would
-	// test.
+	// test, and which of its two ways is chosen: 0 the few, 1 all
+	// (bandwidthPlan.whole).
 	bwOpen *ui.Signal[bool]
 	bwPlan bandwidthPlan
+	bwAll  *ui.Signal[int]
 	tools  toolsUI // the developer tools' preview before a write, and the tests' results
 	// devOpen: 开发者配置's rows are unfolded on the board.
 	devOpen *ui.Signal[bool]
@@ -121,7 +123,7 @@ func newHomeUI() homeUI {
 		region: ui.NewSignal(""), query: ui.NewSignal(""), sortBy: ui.NewSignal(""),
 		nodeHold: ui.NewSignal(false), picking: ui.NewSignal(""), regionsEdit: ui.NewSignal(false),
 		targetsOpen: ui.NewSignal(false), targetsNew: ui.NewSignal(""), targetsErr: ui.NewSignal(""),
-		bwOpen: ui.NewSignal(false), devOpen: ui.NewSignal(false),
+		bwOpen: ui.NewSignal(false), bwAll: ui.NewSignal(0), devOpen: ui.NewSignal(false),
 		paused: ui.NewSignalFunc[[]Event](nil, nil),
 		plain:  ui.NewSignal(false),
 		hist:   ui.NewSignalFunc[[]Tick](nil, nil),
@@ -2317,6 +2319,8 @@ func (u *UI) pickNotes(p *pal, rid string) {
 			note(i18n.T("这个范围里没有可用节点，放宽地区、来源或勾选的节点。范围不会被悄悄放宽。", "No usable node in this range: widen the regions, sources or picked nodes. A range is never widened on its own."), true)
 		case q.ByDownload():
 			note(u.downloadSay(r, q), false)
+		case q.ByLimit() && limitsHere():
+			note(limitSay(q), false)
 		}
 		if query != "" {
 			// The search's hits the range leaves out, which the list

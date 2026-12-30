@@ -45,11 +45,11 @@ func TestNotesKept(t *testing.T) {
 	if n := a.journal.notes; len(n) != 1 || n[0].Name != "b" {
 		t.Fatalf("two tries: %+v", n)
 	}
-	a.noteSwitched("ai", "b", "c", false)
+	a.noteSwitched("ai", "b", "c", false, 0)
 	if n := len(a.journal.notes); n != 1 {
 		t.Errorf("the choice's own move was told: %d notes", n)
 	}
-	a.noteSwitched("media", "b", "c", true)
+	a.noteSwitched("media", "b", "c", true, 0)
 	if n := a.journal.notes; len(n) != 2 || n[0].Kind != noteSwitch || !n[0].Bad {
 		t.Errorf("a switch of its own: %+v", n)
 	}

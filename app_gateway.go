@@ -27,11 +27,13 @@ var osTun = struct {
 	installed func(path string) bool
 	step      func(src, dst string) (tun.Step, error)
 	admin     func(prompt string, steps ...tun.Step) error
+	terminal  func(steps ...tun.Step) error // admin, through sudo at the terminal: `bowel tun authorize`
 	install   func(src, dst string) error
+	stale     func(bundled, installed string) bool            // the copy is another version than the bundled core
 	needsRule func(dst string) bool                           // Linux: the polkit rule for the core's resolvectl is missing or another device's
 	linkDNS   func(ctx context.Context) (pointed, known bool) // Linux: whether systemd-resolved has DNS servers for the TUN device
 	firewall  func() bool                                     // Linux: ufw or firewalld may drop what comes back on the TUN device
-}{tun.Installed, tun.InstallStep, tun.Admin, tun.Install, tun.NeedsRule, tun.LinkDNS, gateway.TunFirewall}
+}{tun.Installed, tun.InstallStep, tun.Admin, tun.AtTerminal, tun.Install, tun.Stale, tun.NeedsRule, tun.LinkDNS, gateway.TunFirewall}
 
 // gwProbe is what the last look at the gateway found.
 type gwProbe struct {

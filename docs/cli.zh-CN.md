@@ -4,7 +4,7 @@
 
 ## 全屏界面
 
-`bowel tui` 是同一套功能的全屏界面：概览、连接、日志、规则、Provider 和设置六个页面，实时刷新。概览页有一组开关（接管、系统代理、TUN、网关模式、允许局域网）和路由列表：在开关上按回车或空格切换，在路由上按回车选节点（`t` 测速），`m` 切换模式，`a` 添加订阅；在路由上还可以用[路由组](#路由组)的按键设置它。设置页可以修改任意一项设置。`/` 过滤连接，`?` 查看全部按键。会改变网络的操作先问 y/n。通过 SSH 也能用：`ssh server -t bowel tui`。
+`bowel tui` 是同一套功能的全屏界面：概览、连接、日志、规则、Provider 和设置六个页面，实时刷新。概览页有一组开关（接管、系统代理、TUN、网关模式、允许局域网）和路由列表：在开关上按回车或空格切换，在路由上按回车选节点（`t` 测速），`m` 切换模式，`a` 添加订阅，`c` 检查 Bowel 有没有新版本，`U` 安装它；在路由上还可以用[路由组](#路由组)的按键设置它。设置页可以修改任意一项设置。`/` 过滤连接，`?` 查看全部按键。会改变网络的操作先问 y/n。通过 SSH 也能用：`ssh server -t bowel tui`。
 
 ## 放进状态栏
 
@@ -34,6 +34,7 @@ bowel route order Netflix "🇯🇵 Tokyo 02" "🇸🇬 Singapore 01"   # 顺序
 bowel route strategy Netflix auto                 # 改回自动最快；每种策略的设置都会保留
 bowel route scope Netflix --regions JP,SG --providers a1b2c3 --except   # 自动最快的范围；all 为全部
 bowel route strategy Netflix --by download --every 12   # 按下载速度选，每 6、12 或 24 小时测一轮
+bowel route strategy Netflix --max-delay 300      # 一直用现在的节点，延迟超过 300 毫秒或不通才换；--by delay 改回按延迟选
 bowel route sites Netflix https://www.netflix.com fast.com   # 测速站点，第一个是主目标；--reset 恢复默认
 bowel route direct Netflix on                     # 不经过节点直接连接；节点策略保留，关掉后照旧
 bowel route follow Netflix on                     # 和其他流量走同一个出口；节点策略保留，关掉后照旧
@@ -73,11 +74,11 @@ bowel route restore media                         # 恢复删掉的内置路由�
 
 ## 在脚本里用
 
-每个命令都有 `--help` 和例子。读取类命令支持 `--json`，`logs -f` 和 `conns --watch` 加上它后每行输出一个 JSON 对象。输出不是终端或设置了 `NO_COLOR` 时，不显示颜色和进度动画。退出码：0 成功，1 执行失败（例如 Bowel 没在运行），2 命令写错了。`bowel completion bash|zsh|fish|powershell` 输出补全脚本。
+每个命令都有 `--help` 和例子。读取类命令支持 `--json`，`logs -f` 和 `conns --watch` 加上它后每行输出一个 JSON 对象。输出不是终端或设置了 `NO_COLOR` 时，不显示颜色和进度动画。退出码：0 成功，1 执行失败（例如 Bowel 没在运行），2 命令写错了；`bowel update --check` 另有 100，表示有新版本。`bowel completion bash|zsh|fish|powershell` 输出补全脚本。
 
 ## 无窗口运行
 
-`bowel daemon` 不开窗口、菜单栏图标和 Dock 图标，只运行内核、监控和命令行通道。它在前台运行，收到 SIGINT、SIGTERM 或 `bowel stop` 后退出，并像应用退出时一样恢复系统代理，适合交给 systemd、launchd 或服务包装器托管。用 `BOWEL_DATA_DIR`（或 `--data-dir`）可以给它单独的数据目录。daemon 不会自动升级。daemon 运行时再打开应用不会有反应，需要先停掉 daemon。
+`bowel daemon` 不开窗口、菜单栏图标和 Dock 图标，只运行内核、监控和命令行通道。它在前台运行，收到 SIGINT、SIGTERM 或 `bowel stop` 后退出，并像应用退出时一样恢复系统代理，适合交给 systemd、launchd 或服务包装器托管。用 `BOWEL_DATA_DIR`（或 `--data-dir`）可以给它单独的数据目录。daemon 不会自己检查新版本，见[更新](#更新)。daemon 运行时再打开应用不会有反应，需要先停掉 daemon。
 
 ```ini
 # /etc/systemd/system/bowel.service
@@ -87,10 +88,35 @@ Environment=BOWEL_DATA_DIR=/var/lib/bowel
 Restart=on-failure
 ```
 
+## 更新
+
+`bowel update` 更新 Bowel 自己（更新订阅是 `bowel providers update`）：下载最新版本，核对 Bowel 的签名，再换上，和窗口里的更新是同一套流程。`bowel update --check` 只检查。
+
+```bash
+bowel update --check          # 退出码 0：已是最新，100：有新版本，1：没查到
+bowel update                  # 下载并安装
+bowel update --check --json   # current、latest、available、canUpdate 等
+```
+
+- 应用或 `bowel daemon` 在运行时，由它来更新，窗口里也看得到；都没在运行时，由这条命令自己完成。
+- **不会重启任何东西。**运行中的还是旧版本，命令会告诉你怎么重启：systemd 托管的 daemon 会给出带服务名的 `systemctl restart`，其他情况是先 `bowel stop`，再像之前那样启动。重启时代理会中断几秒。macOS 上旧版本退出后，新版本才换上去，所以会立刻重新拉起的服务管理器可能再启动一次旧版本，这时再重启一次即可。
+- 由命令自己更新时，按 Ctrl-C 就停止；由运行中的 Bowel 更新时，下载会在那边继续。
+- `.deb`、`.rpm`、AUR 软件包、Docker 镜像和自己编译的开发版不能自己更新。命令会写明该用什么更新，比如 `sudo apt update && sudo apt install --only-upgrade bowel`，并以 1 退出。Linux 上 GTK 太旧、跑不了新版本时，会说明原因，什么都不改。
+- `bowel update` 装好了或没有新版本时退出码是 0，失败是 1。新版本已经装好、等着重启时，`--check` 也是 0。
+- daemon 只在有人要求时检查新版本：运行 `bowel update`、在 `bowel tui` 里按 `c`，以及打开 `bowel tui` 时，距上次检查超过六小时就检查一次。查到的新版本显示在概览页。
+
+新版本可能带来新的内核，而 TUN 用的是它的一份副本，要管理员授权。没有窗口可点时，在你自己的终端里运行下面的命令，用运行 Bowel 的那个用户，前面不加 `sudo`：
+
+```bash
+bowel tun authorize           # 通过 SSH：ssh -t server bowel tun authorize
+```
+
+它通过 `sudo` 安装这份副本，密码由 `sudo` 自己询问，Bowel 看不到。第一次授权 TUN 也用它，之后 `bowel tun on` 就能打开。没有需要授权的，它会说明，不会问密码。以 root 运行的 Bowel 不需要这一步；Windows 改为每次启动 TUN 时询问。
+
 ## Agent
 
 `bowel mcp` 是给 agent 客户端运行的 MCP 服务，Bowel 没开时会把它打开。`bowel mcp --no-autostart` 从不打开 Bowel：客户端照样能连上、列出工具，但在你打开 Bowel 之前，调用会失败，并提示先打开它。`bowel settings set mcpAutoStart false` 让所有直接运行 `bowel mcp` 的客户端都这样。
 
-你自己敲的命令不会被询问。由 agent 运行的命令（Claude Code、Codex、Cursor 等，按它们的环境变量识别）和 MCP 用同一个策略：询问、允许或拒绝。daemon 没有窗口可以弹框，策略为“询问”时会拒绝 agent 的变更；可以用 `bowel settings set mcpPolicy allow` 放行，这条命令只有你自己能执行。
+你自己敲的命令不会被询问。由 agent 运行的命令（Claude Code、Codex、Cursor 等，按它们的环境变量识别）和 MCP 用同一个策略：询问、允许或拒绝。daemon 没有窗口可以弹框，策略为“询问”时会拒绝 agent 的变更；可以用 `bowel settings set mcpPolicy allow` 放行，这条命令只有你自己能执行。`bowel update` 和其他变更一样遵循策略，`--check` 只读取；Bowel 没在运行时同样没法询问，策略为“询问”时会拒绝。`bowel tun authorize` 不允许 agent 运行。
 
 这些环境变量过不了 `docker exec` 和 `ssh`。Docker 镜像里所有命令都经由 `docker exec`，所以只有背后是你的终端（`docker exec -it`）的命令才算你的；没有终端的命令算 agent 的，它的修改遵循策略。经由 `ssh` 时，agent 运行的命令仍然看起来和你的一样，也不会被询问。但两者都放宽不了策略：放宽（从“询问”到“允许”，或从“拒绝”到“询问”）要你本人在终端里确认。`bowel settings set mcpPolicy allow` 会让你输入 `allow`，没有终端可以询问时会被拒绝：在脚本里、不带 `-it` 的 `docker exec` 里、不带 `-t` 的 `ssh` 里都是这样。`bowel tui` 的设置页也这样确认；应用的 设置 > MCP 不需要。收紧策略从不询问。

@@ -39,12 +39,15 @@ ff00::/8                                ::1                                     
 
 func TestParseRoutes(t *testing.T) {
 	rs := parseRoutes(netstatSample)
-	vpn, subnets, holders := tunnels(rs, "utun4")
+	vpn, subnets, hosts, holders := tunnels(rs, "utun4")
 	if want := []string{"utun13"}; !slices.Equal(holders, want) {
 		t.Errorf("holders %v, want %v", holders, want)
 	}
 	if want := []netip.Prefix{netip.MustParsePrefix("172.31.7.0/24")}; !slices.Equal(subnets, want) {
 		t.Errorf("subnets %v, want %v", subnets, want)
+	}
+	if len(hosts) != 0 { // 100.100.100.100/32 is the tailnet's own
+		t.Errorf("hosts %v", hosts)
 	}
 	if len(vpn) != 1 || vpn[0].Iface != "utun5" {
 		t.Fatalf("vpn %+v", vpn)
@@ -278,13 +281,22 @@ func TestCompileTailscale(t *testing.T) {
 		"fd7a:115c:a1e0::5":      TailscaleOutbound,
 		"172.31.7.9":             TailscaleOutbound,
 		"10.8.1.1":               "VPN-utun5",
-		"git.corp.example":       "VPN-utun5",
 		"foo.aws":                Direct,
 		"10.9.0.1":               Direct,
 	} {
 		if r, ok := o.Match(host); !ok || r.Target != target {
 			t.Errorf("%s: %+v %v, want %s", host, r, ok, target)
 		}
+	}
+	// A VPN's split-DNS domain only takes connections that resolve into the
+	// VPN's prefixes, so public subdomains under it don't blackhole on utun5
+	// (corp.example falls through to dev-tld's .example → DIRECT).
+	wantVPNRule := Rule{Text: "AND,((DOMAIN-SUFFIX,corp.example),(IP-CIDR,10.8.0.0/16))", Target: "VPN-utun5"}
+	if !slices.Contains(o.Rules, wantVPNRule) {
+		t.Errorf("missing %+v in %+v", wantVPNRule, o.Rules)
+	}
+	if r, ok := o.Match("public.corp.example"); ok && r.Target == "VPN-utun5" {
+		t.Errorf("public.corp.example matched VPN-utun5 unconditionally by name: %+v", r)
 	}
 	for _, p := range []Policy{
 		{"+.tail17b34.ts.net", magicResolver + "#" + TailscaleOutbound},

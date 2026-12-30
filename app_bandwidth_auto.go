@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log"
 	"maps"
 	"os"
@@ -43,6 +44,17 @@ type downloadPick struct {
 	Node string    `json:"node,omitempty"` // "" when nothing came through
 	Bps  int64     `json:"bps,omitempty"`
 	At   time.Time `json:"at"` // when the test ran: the next is due Every hours on
+	// Stopped is when the user stopped a round that was due, if none has
+	// run since: the next is due Every hours on from it all the same.
+	Stopped time.Time `json:"stopped,omitzero"`
+}
+
+// from is when the next round is counted from.
+func (p downloadPick) from() time.Time {
+	if p.Stopped.After(p.At) {
+		return p.Stopped
+	}
+	return p.At
 }
 
 // downloadPicksFile is where the picks are kept, so that a restart neither
@@ -98,7 +110,8 @@ func (a *App) dropDownloadPick(routeID string) {
 	p, ok := a.picks[routeID]
 	a.mu.Unlock()
 	if ok && p.Node != "" {
-		a.setDownloadPick(routeID, downloadPick{At: p.At})
+		p.Node, p.Bps = "", 0
+		a.setDownloadPick(routeID, p)
 	}
 }
 
@@ -110,7 +123,7 @@ func downloadDue(r routes.Route, p downloadPick, ok bool, tried, now time.Time) 
 	if now.Sub(tried) < downloadRetry {
 		return false
 	}
-	return !ok || now.Sub(p.At) >= time.Duration(r.Policy.DownloadEvery)*time.Hour || p.At.After(now)
+	return !ok || now.Sub(p.from()) >= time.Duration(r.Policy.DownloadEvery)*time.Hour || p.from().After(now)
 }
 
 // runDueDownloads starts the scheduled tests that are due, one group at a
@@ -163,13 +176,14 @@ func (a *App) scheduledDownload(routeID string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(len(plan.Nodes))*(speed.DownloadTime+20*time.Second))
 	defer cancel()
-	if err := a.downloadRound(ctx, routeID, plan); err != nil {
+	if err := a.downloadRound(ctx, routeID, plan); err != nil && !bandwidthEnded(err) {
 		log.Println("download round of", routeID+":", err)
 	}
 }
 
 // planRound is the plan of a scheduled round of route routeID: of the nodes
-// in the range of its automatic choice alone, the node in use too.
+// in the range of its automatic choice alone, the node in use too. It never
+// takes them all (bandwidthPlan.whole): only a round by hand may.
 func (a *App) planRound(routeID string) bandwidthPlan {
 	r := a.route(routeID)
 	inRange := func(n string) bool { return a.pickInRange(r, n) }
@@ -191,19 +205,31 @@ func (a *App) downloadTriedNow(routeID string) {
 
 // downloadRound runs plan, a round of route routeID's schedule, and puts
 // the group on the fastest download. The next round is due from now. A
-// round that tested nothing (no core, or cut short as the app quits) is not
-// one: it is tried again in a while.
+// round that did not get to its last node (no core, or cut short as the app
+// quits) is not one: it chooses nothing, and is tried again in a while; one
+// the user stopped, when the next would have been due.
 func (a *App) downloadRound(ctx context.Context, routeID string, plan bandwidthPlan) error {
 	a.downloadTriedNow(routeID)
-	a.mu.Lock()
-	prev := a.picks[routeID]
-	a.mu.Unlock()
 	res, err := a.runBandwidth(ctx, routeID, plan, plan.Cap)
-	if len(res) == 0 || (ctx.Err() != nil && len(res) < len(plan.Nodes)) {
+	// As they are now: a round of many nodes takes minutes.
+	r := a.route(routeID)
+	a.mu.Lock()
+	prev, had := a.picks[routeID]
+	a.mu.Unlock()
+	if len(res) < len(plan.Nodes) {
+		if now := time.Now(); errors.Is(err, bandwidthStopped) && downloadDue(r, prev, had, time.Time{}, now) {
+			prev.Stopped = now
+			a.setDownloadPick(routeID, prev)
+			a.emit()
+		}
 		return err
 	}
-	if !a.route(routeID).Policy.ByDownload() {
+	if !r.Policy.ByDownload() {
 		return err // it went back to delay meanwhile: the results show, and nothing is chosen
+	}
+	maps.DeleteFunc(res, func(n string, _ bandwidthResult) bool { return !a.pickInRange(r, n) })
+	if len(res) == 0 {
+		return err // the range is another now: a round of that is still due
 	}
 	pick := choosePick(res, prev.Node, time.Now())
 	if err != nil {

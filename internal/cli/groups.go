@@ -45,6 +45,7 @@ type groupView struct {
 		ExceptNodes     bool              `json:"exceptNodes"`
 		By              string            `json:"by"`
 		DownloadEvery   int               `json:"downloadEvery"`
+		MaxDelay        int               `json:"maxDelay"`
 		Order           []string          `json:"order"`
 		Fixed           string            `json:"fixed"`
 		Labels          map[string]string `json:"labels"`
@@ -134,11 +135,12 @@ func groupCommands() []*Command {
 		{Name: "strategy", Args: i18n.T("<路由> [auto|order|fixed]", "<route> [auto|order|fixed]"), Min: 1, Max: 2,
 			Flags: []Flag{
 				{Name: "node", Kind: "string", Help: words{"固定节点用的节点（不写 fixed 也会切到固定节点）", "The fixed node (switches to fixed by itself)"}},
-				{Name: "by", Kind: "string", Choices: []string{"delay", "download"}, Help: words{"自动最快按什么选：延迟，或下载速度", "What auto chooses by: delay, or download speed"}},
+				{Name: "by", Kind: "string", Choices: []string{"delay", "download", "limit"}, Help: words{"自动最快按什么选：延迟，下载速度，或一直用一个节点、延迟超过上限才换（limit）", "What auto chooses by: delay, download speed, or one node until it is over a limit"}},
 				{Name: "every", Kind: "int", Choices: everies, Help: words{"按下载速度选时，每几小时测一次", "Hours between download tests, when choosing by download speed"}},
+				{Name: "max-delay", Kind: "int", Help: words{"延迟超过多少毫秒才换节点（50–5000），不写 --by limit 也会切到 limit", "The delay in ms over which the node in use is left (50–5000); switches to limit by itself"}},
 			},
 			Short:    words{"设置节点策略：auto 自动最快，order 顺序备用，fixed 固定节点", "Set the node strategy: auto the fastest, order a backup order, fixed one node"},
-			Examples: []string{"bowel route strategy ai auto", `bowel route strategy ai fixed --node "🇯🇵 Tokyo 02"`, "bowel route strategy media --by download --every 12", "bowel route strategy dev order"},
+			Examples: []string{"bowel route strategy ai auto", `bowel route strategy ai fixed --node "🇯🇵 Tokyo 02"`, "bowel route strategy media --by download --every 12", "bowel route strategy ai --max-delay 300", "bowel route strategy dev order"},
 			Run:      runRouteStrategy},
 		{Name: "order", Args: i18n.T("<路由> <节点>...", "<route> <node>..."), Min: 2, Max: -1,
 			Short:    words{"设置顺序备用的节点列表，第一个优先，并切到顺序备用", "Set the backup order, first preferred, and switch to it"},
@@ -271,6 +273,9 @@ func strategyText(g groupView) cell {
 		}
 		if q.By == "download" {
 			text += " · " + fmt.Sprintf(i18n.T("按下载速度，每 %d 小时", "by download speed, every %d h"), q.DownloadEvery)
+		}
+		if q.By == "limit" {
+			text += " · " + fmt.Sprintf(i18n.T("超过 %d ms 才换", "Stay until over %d ms"), q.MaxDelay)
 		}
 	}
 	if g.Follow {
@@ -575,8 +580,11 @@ func runRouteStrategy(c *Ctx) error {
 	if _, ok := c.flags["every"]; ok {
 		args["downloadEvery"] = c.intFlag("every", 0)
 	}
+	if _, ok := c.flags["max-delay"]; ok {
+		args["maxDelay"] = c.intFlag("max-delay", 0)
+	}
 	if len(args) == 1 {
-		return &usageError{msg: i18n.T("要给出节点策略，或 --node、--by、--every", "Give a strategy, or --node, --by or --every"), path: c.path}
+		return &usageError{msg: i18n.T("要给出节点策略，或 --node、--by、--every、--max-delay", "Give a strategy, or --node, --by, --every or --max-delay"), path: c.path}
 	}
 	return c.setStrategy(args)
 }

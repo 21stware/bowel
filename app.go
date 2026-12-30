@@ -161,6 +161,7 @@ type App struct {
 	nodeProxies map[string]mihomo.Proxy
 	pings       map[string]pingResult
 	bandwidth   map[string]bandwidthResult // each node's last download test, by node
+	bwRuns      map[string]*bandwidthRun   // the download tests under way, by route id
 	pingMu      sync.Mutex                 // guards pingEnv
 	pingEnv     pingEnv
 	names       nameChecks // lookups of failed nodes' server names (app_nodedns.go)
@@ -190,6 +191,9 @@ type App struct {
 	picks         map[string]downloadPick
 	downloadTried map[string]time.Time
 	downloading   bool
+	// limitAsked is when a group that goes by a limit last had its node
+	// tested again, by route id (askLimit).
+	limitAsked map[string]time.Time
 
 	// winShown is whether the main window is shown, kept from its events
 	// for goroutines that may not wait on the main thread to ask.
@@ -1039,6 +1043,7 @@ func (a *App) look(readCore bool) {
 			a.mu.Unlock()
 			a.reading.Unlock()
 			a.followDownloads(all)
+			a.followLimits(all)
 			a.noticeSwitches()
 			a.runDueDownloads()
 			if stale {
@@ -2587,15 +2592,19 @@ func (a *App) noticeSwitches() {
 		n := currentNode(a.proxies, r)
 		prev := a.lastNode[r.ID]
 		a.lastNode[r.ID] = n
-		if now := a.proxies[routes.Group(r)].Now; prev == "" || prev == n || n == "" || (now != routes.Auto(r) && now != routes.Backup(r)) {
+		if now := a.proxies[routes.Group(r)].Now; prev == "" || prev == n || n == "" || (now != routes.Auto(r) && now != routes.Backup(r) && !r.Policy.ByLimit()) {
 			continue
 		}
 		targets := s.TargetsOf(r.ID)
 		if len(targets) == 0 {
 			continue
 		}
-		failed := speed.Failed(a.proxies[prev].HistoryOf(targets[0].URL))
-		a.noteSwitched(r.ID, prev, n, failed)
+		tests := a.proxies[prev].HistoryOf(targets[0].URL)
+		failed, slow := speed.Failed(tests), 0
+		if n := len(tests); n > 0 && !failed && r.Policy.ByLimit() && tests[n-1].Delay > r.Policy.MaxDelay {
+			slow = tests[n-1].Delay // over the group's limit: why it moved
+		}
+		a.noteSwitched(r.ID, prev, n, failed, slow)
 		if failed {
 			note := &switchNote{route: r.ID, from: prev, to: n, at: time.Now()}
 			a.switched = note
@@ -3632,6 +3641,7 @@ func (a *App) snapshot() Snapshot {
 	sys, proxyErr, px, provNodes, you := a.sys, a.proxyErr, a.proxies, a.provNodes, a.you
 	note := a.switched // taken with px: a refresh may record a newer switch
 	pings, bandwidth, picks := a.pings, a.bandwidth, a.picks
+	runs := a.bandwidthRunsLocked()
 	openAtLogin, loginAdmin := a.openAtLogin, a.loginNeedsAdmin
 	gwp, gwErr := a.gwProbe, a.gwErr
 	pending := make([]string, 0, len(a.pending))
@@ -3780,11 +3790,15 @@ func (a *App) snapshot() Snapshot {
 				through = px[rv.Node]
 			}
 			rv.Main, rv.Sites = rv.Targets[0], siteViews(&a.refused, rv.Targets[1:], rv.Node, through, stale, now)
+			if run, ok := runs[r.ID]; ok {
+				rv.DownloadRun = &run
+			}
 			if r.Policy.ByDownload() {
 				pk, ok := picks[r.ID]
 				d := &DownloadPickView{Node: pk.Node, Mbps: float64(pk.Bps) / 1e6, At: pk.At, Next: now}
 				if ok {
-					d.Next = pk.At.Add(time.Duration(r.Policy.DownloadEvery) * time.Hour)
+					d.Next = pk.from().Add(time.Duration(r.Policy.DownloadEvery) * time.Hour)
+					d.Stopped = pk.Stopped.After(pk.At)
 				}
 				if d.Node != "" {
 					d.Node = a.listedNode(d.Node, provNodes)
@@ -4059,7 +4073,7 @@ speed:
 	}
 	// Nothing is wrong yet, so the light stays green.
 	if s.Tun && a.tunStale.Load() {
-		add(StateOK, &Issue{Level: "warn", Text: i18n.T("TUN 内核需要更新", "The TUN core needs updating"), Detail: i18n.T("Bowel 升级后带了新内核，TUN 还在用旧的。授权一次就能换上，网络会中断几秒。", "This version of Bowel has a newer core and TUN still runs the old one. One authorization replaces it; the network drops for a few seconds."), Action: "tun-update", Label: i18n.T("更新", "Update")})
+		add(StateOK, &Issue{Level: "warn", Text: i18n.T("TUN 内核需要更新", "The TUN core needs updating"), Detail: i18n.T("Bowel 升级后带了新内核，TUN 还在用旧的。授权一次就能换上，网络会中断几秒；没有窗口时在终端里运行 bowel tun authorize。", "This version of Bowel has a newer core and TUN still runs the old one. One authorization replaces it; the network drops for a few seconds. With no window, run bowel tun authorize in a terminal."), Action: "tun-update", Label: i18n.T("更新", "Update")})
 	}
 	if is := a.tunDNSIssue(s, cs, tk); is != nil {
 		add(StateOK, is)

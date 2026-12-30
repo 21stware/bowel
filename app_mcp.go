@@ -752,6 +752,26 @@ type mcpRule struct {
 	Matches string `json:"matches"`
 }
 
+// underSplitDNS makes out, what explain says of host, unsure when host is
+// under a Split DNS domain: the address it resolves to decides whether it
+// leaves by the tunnel, and what out said is where it goes if not.
+func underSplitDNS(dev devnet.Overlay, host string, out map[string]any) map[string]any {
+	r, ok := dev.MatchSplit(host)
+	if !ok {
+		return out
+	}
+	note := fmt.Sprintf("Under a Split DNS domain, so the address the name resolves to decides: one in the tunnel's networks leaves by %s and never reaches a proxy (see get_dev_network). Any other address goes as if there were no such domain", r.Target)
+	if route, _ := out["route"].(string); route != "" {
+		note += fmt.Sprintf(": route %s, by %v", route, out["rule"])
+	}
+	note += "."
+	if was, _ := out["note"].(string); was != "" {
+		note += " " + was
+	}
+	out["sure"], out["note"] = false, note
+	return out
+}
+
 func mcpRules(rs []routes.UserRule) []mcpRule {
 	out := make([]mcpRule, 0, len(rs))
 	for _, r := range rs {
@@ -926,27 +946,29 @@ func (a *App) mcpServer() *mcp.Server {
 					// everything by the default route's node. A locked group keeps
 					// the core in rule mode, so the mode does not change anything
 					// then. Developer networks still never reach a proxy.
-					if st := a.settings.Get(); st.ImportedRouting == "" && !st.Routing.AnyLocked() && st.Mode != "rule" {
-						if r, ok := overlayOf(st, a.devEnv()).Match(host); ok {
-							return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
+					st := a.settings.Get()
+					dev := overlayOf(st, a.devEnv())
+					if st.ImportedRouting == "" && !st.Routing.AnyLocked() && st.Mode != "rule" {
+						if r, ok := dev.Match(host); ok {
+							return underSplitDNS(dev, host, map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
 								"route": "direct", "rule": r.Text, "leavesBy": r.Target,
-								"note": "A developer network: it never reaches a proxy. See get_dev_network."}, nil
+								"note": "A developer network: it never reaches a proxy. See get_dev_network."}), nil
 						}
 						if st.Mode == "direct" {
-							return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
+							return underSplitDNS(dev, host, map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
 								"route": "direct", "rule": "mode direct",
-								"note": "The proxy mode is direct: every connection goes out without a proxy."}, nil
+								"note": "The proxy mode is direct: every connection goes out without a proxy."}), nil
 						}
-						return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
+						return underSplitDNS(dev, host, map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
 							"route": routes.Default, "rule": "mode global",
-							"note": "The proxy mode is global: every connection uses the default route's node."}, nil
+							"note": "The proxy mode is global: every connection uses the default route's node."}), nil
 					}
 					id, rule, _, mine, sure := routes.ExplainConn(conn, routes.Active(a.routes(), a.settings.Get().Rules), a.routes(), a.matchRuleSet)
-					if st := a.settings.Get(); !mine {
-						if r, ok := overlayOf(st, a.devEnv()).Match(host); ok {
-							return map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
+					if !mine {
+						if r, ok := dev.Match(host); ok {
+							return underSplitDNS(dev, host, map[string]any{"host": host, "site": routes.Site(host), "sure": true, "userRule": false,
 								"route": "direct", "rule": r.Text, "leavesBy": r.Target,
-								"note": "A developer network: it never reaches a proxy. See get_dev_network."}, nil
+								"note": "A developer network: it never reaches a proxy. See get_dev_network."}), nil
 						}
 					}
 					out := map[string]any{"host": host, "site": routes.Site(host), "sure": sure, "userRule": mine}
@@ -960,7 +982,12 @@ func (a *App) mcpServer() *mcp.Server {
 					} else {
 						out["note"] = "No rule matches the host itself, so the default route usually takes it; a rule for an app, a port or the address the name resolves to can still decide."
 					}
-					return out, nil
+					// The core tries a rule of the user's for the domain itself, or
+					// a name under it, before developer networks'.
+					if mine && dev.Covers(rule) {
+						return out, nil
+					}
+					return underSplitDNS(dev, host, out), nil
 				},
 			},
 			{

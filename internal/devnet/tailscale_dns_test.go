@@ -1,6 +1,7 @@
 package devnet
 
 import (
+	"fmt"
 	"net/netip"
 	"slices"
 	"testing"
@@ -108,15 +109,33 @@ func TestCompileTailscaleSplitDNS(t *testing.T) {
 			t.Errorf("missing fake-ip-filter %q in %v", d, o.FakeIPFilter)
 		}
 	}
-	// A Split DNS domain goes by Tailscale-net, and the system proxy leaves
-	// it alone, as it did when only scutil --dns reported it.
+	// A Split DNS domain resolves by its policy and only sends addresses in
+	// Tailscale's ranges or subnet routes to Tailscale-net, so public
+	// subdomains under it fall through to the user's rules instead of timing
+	// out on Tailscale's interface; nor does the system proxy bypass it.
 	splitRoutes := func(t *testing.T, o Overlay) {
 		t.Helper()
-		if r, ok := o.Match("git.corp.example.com"); !ok || r.Target != TailscaleOutbound {
-			t.Errorf("git.corp.example.com: %+v, %v", r, ok)
+		wantRule := Rule{
+			Text:   "AND,((DOMAIN-SUFFIX,corp.example.com),(OR,((IP-CIDR,100.64.0.0/10),(IP-CIDR6,fd7a:115c:a1e0::/48),(IP-CIDR,10.1.0.0/16))))",
+			Target: TailscaleOutbound,
 		}
-		if !slices.Contains(o.Bypass, "*.corp.example.com") || !slices.Contains(o.NoProxy, ".corp.example.com") {
-			t.Errorf("corp.example.com not bypassed: %v %v", o.Bypass, o.NoProxy)
+		if !slices.Contains(o.Rules, wantRule) {
+			t.Errorf("missing split rule %+v in %+v", wantRule, o.Rules)
+		}
+		if r, ok := o.Match("www.corp.example.com"); ok {
+			t.Errorf("public subdomain matched unconditionally: %+v", r)
+		}
+		if !o.Covers("DOMAIN,git.corp.example.com") {
+			t.Errorf("user rule under Split DNS domain should still be covered")
+		}
+		if slices.Contains(o.Bypass, "*.corp.example.com") || slices.Contains(o.NoProxy, ".corp.example.com") {
+			t.Errorf("corp.example.com bypassed the core: %v %v", o.Bypass, o.NoProxy)
+		}
+		// MagicDNS suffix is narrower than corp.example.com and comes before it.
+		magicIdx := slices.Index(o.Rules, Rule{Text: "DOMAIN-SUFFIX,tail.corp.example.com", Target: TailscaleOutbound})
+		splitIdx := slices.Index(o.Rules, wantRule)
+		if magicIdx < 0 || splitIdx < 0 || magicIdx >= splitIdx {
+			t.Errorf("tail.corp.example.com (%d) must precede corp.example.com (%d): %+v", magicIdx, splitIdx, o.Rules)
 		}
 	}
 	splitRoutes(t, o)
@@ -234,6 +253,77 @@ func TestApplyDNSStatusJSON(t *testing.T) {
 		var bad Tailscale
 		if applyDNSStatusJSON(&bad, []byte(out)) || bad.DNSKnown || len(bad.SplitDNS) != 0 {
 			t.Errorf("%q read as JSON: %+v", out, bad)
+		}
+	}
+}
+
+// A route to a single address, as a subnet router or an app connector may
+// advertise and a VPN may push, takes the names under Split DNS that resolve
+// to it, private or public; an address the route table only remembers does
+// not count, nor does one inside a network that is there already.
+func TestSplitDNSSingleAddressRoutes(t *testing.T) {
+	const table = `Routing tables
+
+Internet:
+Destination        Gateway            Flags               Netif Expire
+default            192.168.50.1       UGScg                 en0
+10.2/16            link#25            UCS                 utun4
+10.2.7.7/32        link#25            UCS                 utun4
+10.1.2.3/32        link#25            UCS                 utun4
+203.0.113.7/32     link#25            UCS                 utun4
+198.51.100.9       link#25            UHW                 utun4
+100.101.5.6/32     link#25            UCS                 utun4
+224.0.0.251/32     link#25            UCS                 utun4
+10.8/16            link#20            UCS                 utun5
+10.8.0.5           10.8.0.5           UH                  utun5
+172.20.1.9/32      link#20            UGCS                utun5
+10.99.0.2          10.99.0.2          UH                  utun9
+`
+	env := Env{
+		Tailscale: Tailscale{Installed: true, State: "Running", Iface: "utun4",
+			SplitDNS: []SplitDNS{{Domain: "corp.example.com", Servers: []string{"10.1.2.3"}}}},
+		Resolvers: []Resolver{{Domain: "vpn.example.net", Servers: []string{"10.8.0.53"}, Iface: "utun5"}},
+	}
+	env.applyRoutes(parseRoutes(table))
+	if got := fmt.Sprint(env.Tailscale.Subnets, env.Tailscale.Hosts); got != "[10.2.0.0/16] [10.1.2.3/32 203.0.113.7/32]" {
+		t.Errorf("Tailscale's routes: %s", got)
+	}
+	if got := fmt.Sprint(env.VPNs); got != "[{utun5 vpn [10.8.0.0/16] [172.20.1.9/32]}]" {
+		t.Errorf("VPNs: %s", got)
+	}
+	o := Compile(Options{}, env)
+	for _, want := range []Rule{
+		{"AND,((DOMAIN-SUFFIX,corp.example.com),(OR,((IP-CIDR,100.64.0.0/10),(IP-CIDR6,fd7a:115c:a1e0::/48),(IP-CIDR,10.2.0.0/16),(IP-CIDR,10.1.2.3/32),(IP-CIDR,203.0.113.7/32))))", TailscaleOutbound},
+		{"AND,((DOMAIN-SUFFIX,vpn.example.net),(OR,((IP-CIDR,10.8.0.0/16),(IP-CIDR,172.20.1.9/32))))", "VPN-utun5"},
+	} {
+		if !slices.Contains(o.Rules, want) {
+			t.Errorf("missing %+v in %+v", want, o.Rules)
+		}
+	}
+	// The domain's own server is behind such a route too.
+	if want := (Policy{"+.corp.example.com", "10.1.2.3#" + TailscaleOutbound}); !slices.Contains(o.Policy, want) {
+		t.Errorf("missing %+v in %+v", want, o.Policy)
+	}
+	// They are for those names alone.
+	if r, ok := o.Match("203.0.113.7"); ok {
+		t.Errorf("the address itself: %+v", r)
+	}
+}
+
+// MatchSplit finds the rule whose address decides, but not for a name that
+// a rule before it takes, nor for one outside the domain.
+func TestMatchSplit(t *testing.T) {
+	o := Compile(Options{}, Env{Tailscale: Tailscale{Installed: true, State: "Running", Iface: "utun4",
+		Suffix: "tail.corp.example.com", MagicDNS: true,
+		Peers:    []Peer{{Name: "mybox", FQDN: "mybox.tail.corp.example.com", IPs: []netip.Addr{netip.MustParseAddr("100.101.5.6")}}},
+		SplitDNS: []SplitDNS{{Domain: "corp.example.com", Servers: []string{"10.1.1.1"}}}}})
+	for host, want := range map[string]bool{
+		"corp.example.com": true, "Git.corp.example.com.": true,
+		"mybox.tail.corp.example.com": false, "mybox": false,
+		"notcorp.example.com": false, "example.com": false, "100.101.5.6": false,
+	} {
+		if r, ok := o.MatchSplit(host); ok != want || ok && r.Target != TailscaleOutbound {
+			t.Errorf("%s: %+v %v, want %v", host, r, ok, want)
 		}
 	}
 }
