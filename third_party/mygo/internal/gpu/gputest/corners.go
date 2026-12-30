@@ -83,3 +83,57 @@ func ContinuousCornerClipScene() *scene.Scene {
 		pop, pop)
 	return s
 }
+
+// StretchedClipScene is rounded cards in a list that a transform scales by
+// sx across and sy down, as Android's stretch past a list's end does down,
+// so that their corners are no longer round: one with radii of its own at
+// each corner and a turned box reaching out of it, one cut by the list's
+// edge, one with a shadow, an image and a row whose clip is square, a pill,
+// and two whose field's clip comes near their corners.
+func StretchedClipScene(sx, sy float32) *scene.Scene {
+	s := &scene.Scene{Width: 320, Height: 740, Clear: scene.Color{R: 246, G: 247, B: 249, A: 255}}
+	m := scene.Translation(160, 690).Mul(scene.Scaling(sx, sy)).Mul(scene.Translation(-160, -690))
+	add := func(ops ...scene.Op) {
+		for i := range ops {
+			if !ops[i].Transform.Set {
+				ops[i].Transform = m
+			}
+		}
+		s.Ops = append(s.Ops, ops...)
+	}
+	r4 := func(v float32) [4]float32 { return [4]float32{v, v, v, v} }
+	red, blue := scene.Color{R: 220, G: 40, B: 40, A: 255}, scene.Color{R: 40, G: 60, B: 220, A: 255}
+	img := make([]byte, 4*8*8)
+	for i := 0; i < len(img); i += 4 {
+		img[i], img[i+1], img[i+2], img[i+3] = byte(i*4), 120, byte(255-i*4), 255
+	}
+	pop := scene.Op{Kind: scene.OpPopClip}
+	s.Ops = append(s.Ops, scene.Op{Kind: scene.OpPushClip, Rect: scene.Rect{X: 0, Y: 30, W: 320, H: 660}})
+	turn := m.Mul(scene.Translation(40, 160)).Mul(scene.Rotation(30)).Mul(scene.Translation(-40, -160))
+	add(scene.Op{Kind: scene.OpPushClip, Rect: scene.Rect{X: 20.5, Y: 140.25, W: 280, H: 150}, Radii: [4]float32{8, 40, 24, 60}},
+		scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 10, Y: 130, W: 300, H: 170}, Color: blue},
+		scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 0, Y: 120, W: 80, H: 80}, Color: red, Transform: turn}, pop)
+	add(scene.Op{Kind: scene.OpPushClip, Rect: scene.Rect{X: 30, Y: 20, W: 260, H: 100}, Radii: r4(24)},
+		scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 20, Y: 0, W: 300, H: 130}, Color: red, Color2: blue, Paint: scene.PaintLinear, Gradient: [4]float32{20, 0, 300, 120}}, pop)
+	add(scene.Op{Kind: scene.OpPushClip, Rect: scene.Rect{X: 20, Y: 310, W: 280, H: 190}, Radii: r4(30)},
+		scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 20, Y: 310, W: 280, H: 190}, Color: scene.Color{R: 250, G: 220, B: 90, A: 255}},
+		scene.Op{Kind: scene.OpShadow, Rect: scene.Rect{X: 40, Y: 330, W: 90, H: 70}, Radii: r4(12), Blur: 14, Color: scene.Color{A: 160}},
+		scene.Op{Kind: scene.OpImage, Rect: scene.Rect{X: 210, Y: 300, W: 100, H: 90}, Image: scene.NewImageRGBA(8, 8, img), Src: scene.Rect{W: 8, H: 8}},
+		scene.Op{Kind: scene.OpPushClip, Rect: scene.Rect{X: 60, Y: 420, W: 180, H: 30}},
+		scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 50, Y: 410, W: 170, H: 60}, Radii: r4(20), Color: blue}, pop, pop)
+	add(scene.Op{Kind: scene.OpPushClip, Rect: scene.Rect{X: 40, Y: 530, W: 200, H: 48}, Radii: r4(24)},
+		scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 40, Y: 530, W: 120, H: 48}, Color: red},
+		scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 160, Y: 530, W: 120, H: 48}, Color: scene.Color{B: 220, A: 120}}, pop)
+	// A field whose square clip comes near its card's corners.
+	add(scene.Op{Kind: scene.OpPushClip, Rect: scene.Rect{X: 20, Y: 600, W: 280, H: 42}, Radii: r4(15)},
+		scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 20, Y: 600, W: 280, H: 42}, Color: scene.Color{R: 120, G: 200, B: 160, A: 255}},
+		scene.Op{Kind: scene.OpPushClip, Rect: scene.Rect{X: 26, Y: 606, W: 268, H: 30}},
+		scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 20, Y: 600, W: 280, H: 42}, Color: blue}, pop, pop)
+	// One whose clip reaches into them, and what it holds does not.
+	add(scene.Op{Kind: scene.OpPushClip, Rect: scene.Rect{X: 20, Y: 650, W: 280, H: 36}, Radii: r4(18)},
+		scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 20, Y: 650, W: 280, H: 36}, Color: scene.Color{R: 200, G: 170, B: 230, A: 255}},
+		scene.Op{Kind: scene.OpPushClip, Rect: scene.Rect{X: 23, Y: 652, W: 274, H: 32}},
+		scene.Op{Kind: scene.OpFill, Rect: scene.Rect{X: 60, Y: 640, W: 120, H: 60}, Color: blue}, pop, pop)
+	s.Ops = append(s.Ops, scene.Op{Kind: scene.OpPopClip})
+	return s
+}

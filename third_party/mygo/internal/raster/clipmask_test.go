@@ -26,6 +26,10 @@ func referenceClipMask(clips []scene.ClipShape, area image.Rectangle) []byte {
 					break
 				}
 				cov *= transformedCoverage(&s, c.Transform, inv, wx, wy)
+				if c.Masks() && cov > 0 {
+					m := newClipMasking(&c)
+					cov *= m.atFrame(c.Transform, inv, wx, wy)
+				}
 				if cov == 0 {
 					break
 				}
@@ -142,6 +146,60 @@ func TestClipMaskScaledMatchesPerPixelCoverage(t *testing.T) {
 
 func BenchmarkClipMaskStretchedCard(b *testing.B) {
 	clips, area := stretchedCard(3, 1.04)
+	var img *scene.Image
+	b.ReportAllocs()
+	for b.Loop() {
+		img = ClipMask(img, clips, area)
+	}
+}
+
+// maskedText is a text's box that a gradient masks as a band of light passes
+// over it, turned by the angle of its line from g to g+d.
+func maskedText(at float32, d [2]float32) scene.ClipShape {
+	r := scene.Rect{X: 12.4, Y: 9.7, W: 380, H: 44}
+	dim, ink := scene.Color{A: 89}, scene.Color{A: 255}
+	return scene.ClipShape{Rect: r, Paint: scene.PaintLinearStops,
+		Gradient: [4]float32{r.X, r.Y, r.X + d[0], r.Y + d[1]},
+		Stops:    []scene.Stop{{Color: dim}, {Color: dim, At: max(0, at-.25)}, {Color: ink, At: at}, {Color: dim, At: min(1, at+.25)}, {Color: dim, At: 1}}}
+}
+
+// TestClipMaskStraightGradientsMatchPerPixelCoverage: gradients straight
+// across and down are filled a run at a time, alone, together, and with a
+// slanted one, in clips stretched or not, to the pixels a test of each gives.
+func TestClipMaskStraightGradientsMatchPerPixelCoverage(t *testing.T) {
+	area := image.Rect(5, 4, 401, 60)
+	across, down, slanted := [2]float32{380, 0}, [2]float32{0, 44}, [2]float32{380, 44}
+	page := scene.ClipShape{Rect: scene.Rect{X: 8, Y: 6, W: 390, H: 50}, Radii: [4]float32{16, 16, 16, 16}}
+	two := maskedText(.5, down)
+	two.Paint, two.Stops, two.Color, two.Color2 = scene.PaintLinear, nil, scene.Color{A: 255}, scene.Color{A: 40}
+	for name, clips := range map[string][]scene.ClipShape{
+		"across":          {page, maskedText(.4, across)},
+		"down":            {page, maskedText(.4, down)},
+		"two colors":      {page, two},
+		"slanted":         {page, maskedText(.4, slanted)},
+		"across twice":    {maskedText(.2, across), page, maskedText(.7, across)},
+		"across and down": {maskedText(.2, across), maskedText(.7, down)},
+		"across, slanted": {maskedText(.2, across), maskedText(.7, slanted)},
+		"turned":          {{Rect: page.Rect, Radii: page.Radii, Transform: scene.Rotation(2)}, maskedText(.4, across)},
+	} {
+		for _, stretched := range []bool{false, true} {
+			if stretched {
+				clips = append([]scene.ClipShape(nil), clips...)
+				for i := range clips {
+					if !clips[i].Transform.Set {
+						clips[i].Transform = scene.Translation(0, -3).Mul(scene.Scaling(1.01, 1.07))
+					}
+				}
+			}
+			if got := ClipMask(nil, clips, area); !bytes.Equal(got.Pix, referenceClipMask(clips, area)) {
+				t.Errorf("%s, stretched %v: differs from its coverage pixel by pixel", name, stretched)
+			}
+		}
+	}
+}
+
+func BenchmarkClipMaskShimmer(b *testing.B) {
+	clips, area := []scene.ClipShape{maskedText(.4, [2]float32{380, 0})}, image.Rect(12, 9, 393, 54)
 	var img *scene.Image
 	b.ReportAllocs()
 	for b.Loop() {

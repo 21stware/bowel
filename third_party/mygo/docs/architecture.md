@@ -5017,6 +5017,10 @@ closed window is retained.
   the corners are as many as pay for their draw calls (`bandCost`). With
   continuous corners they draw around one rectangle. These scissors never
   change a clip mask's sampling coordinates. Both transformations are shared by all GPU backends.
+  A rounded clip scaled by different amounts across and down, as Android's
+  stretch past a list's end scales every card in it, is cut by OpenGL's
+  shader as well (`Builder.StretchClips`), which takes the ratio of the two
+  in `Instance.Transform2.w`; the other renderers rasterize a mask for it.
   Large fills, shadows and images with continuous corners (negative radii,
   which only Metal gets) draw as nine-patches (`gpu/corners.go`): their
   corners' boxes as they are, and the cross between them as a twin with

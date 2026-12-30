@@ -199,6 +199,10 @@ type Painter struct {
 	// xf is the pose of the element being painted and those around it,
 	// in device pixels, which every op it paints takes.
 	xf scene.Affine
+	// stretch is by how much xf draws larger, along the way it does, for
+	// Android's stretch of content past its end alone, 0 without one:
+	// what is stretched rasterizes as at rest (glyphSpaceAt, layerScale).
+	stretch float32
 	// copying says the painter paints a copy of an element elsewhere, as
 	// one a drag shows under the pointer; copies are the layers it paints
 	// into in place of the elements' own (copyLayer).
@@ -838,7 +842,7 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 		}
 		p.pushClipRadii(inner, innerRadii)
 	}
-	outer, outerXF := p.clip, p.xf
+	outer, outerXF, outerStretch := p.clip, p.xf, p.stretch
 	if clips {
 		p.clip = p.clip.Intersect(st.clipTo(box))
 		if xe := e.ext[id]; xe != nil {
@@ -849,6 +853,7 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 			// Android's stretch of content past its end.
 			if m, ok := e.touch.stretch(id, box); ok {
 				p.xf = p.xf.Mul(m.Pixels(p.scale))
+				p.stretch = max(p.stretch, 1) * max(m.A, m.D)
 			}
 		}
 	}
@@ -883,7 +888,7 @@ func (p *Painter) paintSelf(id nodeID, x, y float32, childPrev, start [3]int32, 
 	if xe := e.ext[id]; xe != nil && xe.rules != nil {
 		e.rules.dividers(p, id, box, st, xe.rules.dividers)
 	}
-	p.clip, p.xf = outer, outerXF
+	p.clip, p.xf, p.stretch = outer, outerXF, outerStretch
 	if clips {
 		bars := float32(1)
 		if e.touch != nil {

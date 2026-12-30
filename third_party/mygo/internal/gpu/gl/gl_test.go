@@ -106,6 +106,18 @@ func TestDrawsAsTheCPURenderer(t *testing.T) {
 				}
 				gputest.Compare(t, "gl-corner-clips", read(), s.Width*4, s)
 			}
+			for _, by := range [][2]float32{{1, 1.03}, {1.07, 0.94}} {
+				s = gputest.StretchedClipScene(by[0], by[1])
+				if err := r.Render(s); err != nil {
+					t.Fatal(err)
+				}
+				for i := range r.b.Batches {
+					if r.b.Batches[i].ClipMask != 0 {
+						t.Errorf("stretched by %v: batch %d has a mask", by, i)
+					}
+				}
+				gputest.Compare(t, "gl-stretched-clips", read(), s.Width*4, s)
+			}
 		})
 	}
 }

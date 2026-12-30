@@ -96,6 +96,9 @@ type Instance struct {
 	// local (x, y) being Transform0's and Transform1's dot products with
 	// (x, y, 1) over g*x + h*y + 1, or g*x + h*y - 1 when Transform2.z is
 	// 1 (scene.Affine.Behind): shaders interpolate in perspective.
+	// Transform2.w is 0, or how a clip the shader cuts is stretched
+	// (Builder.StretchClips): the pixels across that are as long in the
+	// clip's own coordinates as one down, its radii being those across.
 	Transform0, Transform1, Transform2 [4]float32
 }
 
@@ -261,6 +264,12 @@ type Builder struct {
 	// continuous corners (SplitCorners), which analyticClip may then
 	// leave to it rather than to a mask.
 	contClips bool
+	// StretchClips tells that the renderer's shader cuts a rounded clip
+	// scaled by different amounts across and down (Instance.Transform2.w),
+	// which analyticClip may then leave to it rather than to a mask: as
+	// Android's stretch past a list's end scales every card in the list, on
+	// each frame of it.
+	StretchClips bool
 	// bands are the bands planBands planned last, and bandsTry its scratch.
 	bands, bandsTry []band
 	// NoClasses puts every batch in ClassGeneral, for tests and
@@ -449,8 +458,18 @@ type clip struct {
 	// (scene.ClipShape.Masks), which the shaders don't evaluate.
 	moved, masks bool
 	masked       bool
-	maskSlot     int
-	maskTexture  uintptr
+	// stretch, of a clip analyticClip returns, is Instance.Transform2.w.
+	stretch float32
+	// cut is what analyticClip returned of the clip, once tried, which is
+	// the same for all that it holds.
+	cut struct {
+		tried, ok bool
+		rect      scene.Rect
+		radii     [4]float32
+		stretch   float32
+	}
+	maskSlot    int
+	maskTexture uintptr
 	// maskArea are the frame pixels the clip's mask covers, with
 	// maskTexture.
 	maskArea image.Rectangle
@@ -673,7 +692,10 @@ func (b *Builder) Build(s *scene.Scene, image func(*scene.Image) uintptr) *scene
 				cur := &b.stack[len(b.stack)-1]
 				if !prepared {
 					prepared = true
-					plain.Rect = [4]float32{0, 0, 1, 1}
+					plain.Rect, plain.Params[0] = [4]float32{0, 0, 1, 1}, kind
+					if b.StretchClips && cur.moved {
+						plain.Rect = glyphsRect(s, op)
+					}
 					plainOK = b.prepare(&plain, op.Transform, cur)
 					plainMask, plainScissor = b.preparedMask, b.batchScissor(cur)
 				}
@@ -780,6 +802,27 @@ func (b *Builder) glyphInstance(in *Instance, s *scene.Scene, op *scene.Op, g *s
 		in.Color, in.Color2, in.Grad = c1, c2, op.Gradient
 		in.Params[2], in.Params[3] = float32(op.Paint), opacity(op.Opacity)
 	}
+}
+
+// glyphsRect returns the rectangle around the glyphs of op that have no
+// transform of their own, in op's coordinates, as glyphInstance places
+// them: what drawnArea takes the whole run to draw.
+func glyphsRect(s *scene.Scene, op *scene.Op) [4]float32 {
+	var all scene.Rect
+	for i := op.Start; i < op.End; i++ {
+		g := &s.Glyphs[i]
+		if g.Transform.Set || g.UW == 0 || g.VH == 0 {
+			continue
+		}
+		r := scene.Rect{X: float32(math.Round(float64(g.X))), Y: float32(math.Round(float64(g.Y))), W: float32(g.UW), H: float32(g.VH)}
+		if all.Empty() {
+			all = r
+			continue
+		}
+		x, y := min(all.X, r.X), min(all.Y, r.Y)
+		all = scene.Rect{X: x, Y: y, W: max(all.X+all.W, r.X+r.W) - x, H: max(all.Y+all.H, r.Y+r.H) - y}
+	}
+	return rect(all)
 }
 
 // joinArea is the most pixels a batch may cover for joinLast to join it

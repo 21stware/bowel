@@ -28,11 +28,11 @@ layout(location = 10) in vec4 aParams; // kind, dashed or grayscale, sigma or pa
 
 layout(location = 11) in vec4 aTransform0;
 layout(location = 12) in vec4 aTransform1;
-layout(location = 13) in vec4 aTransform2; // the projective row's g and h, and 1 where its constant is -1
+layout(location = 13) in vec4 aTransform2; // the projective row's g and h, 1 where its constant is -1, and the stretch of a clip
 
 uniform vec2 uSize;
 
-// The fragment shader's inputs take 55 components. OpenGL ES 3.0 promises
+// The fragment shader's inputs take 56 components. OpenGL ES 3.0 promises
 // 60, and some drivers count a few of their own in them (Mali's Bifrost
 // three, #3061), so the instance's whole numbers share one input (vFlags):
 // bit 0 is Transform0.w, bits 1 and 2 Transform1.w, bit 3 Transform2.z,
@@ -53,6 +53,7 @@ flat out vec4 vClip;
 flat out vec4 vClipRadii;
 flat out float vParam;	 // Params.z: the sigma, the paint, nearest or the down
 flat out float vOpacity; // Params.w
+flat out float vClipStretch; // Transform2.w
 flat out highp uint vFlags;
 
 // frameH returns the frame point of local p, in homogeneous coordinates.
@@ -99,6 +100,7 @@ void main() {
 	vClipRadii = aClipRadii;
 	vParam = aParams.z;
 	vOpacity = aParams.w;
+	vClipStretch = aTransform2.w;
 	vFlags = uint(aTransform0.w > 0.5) | uint(aTransform1.w + 0.5) << 1 | uint(aTransform2.z > 0.5) << 3 |
 			 uint(aParams.x + 0.5) << 4 | uint(aParams.y + 0.5) << 8;
 }
@@ -123,6 +125,7 @@ flat in vec4 vClip;
 flat in vec4 vClipRadii;
 flat in float vParam;
 flat in float vOpacity;
+flat in float vClipStretch;
 flat in highp uint vFlags;
 
 // What the instances drawn may be: anything, or with CLASSES, a bit
@@ -293,13 +296,39 @@ float localCoverage(vec2 p, vec4 rect, vec4 radii, float affine, Frame fr) {
 		}
 	return n / 16.0;
 }
+// stretchedCoverage is rectCoverage of a rounded rectangle of the frame
+// whose corners are stretched (gpu.Builder.StretchClips): a pixel down is
+// stretch times as long as one across in the coordinates in which they are
+// round, and radii are in pixels across. Near its rounded corners' edges it
+// takes the samples the CPU renderer takes of a transformed clip.
+float stretchedCoverage(vec2 p, vec4 rect, vec4 radii, float stretch) {
+	vec2 q = p - rect.xy - rect.zw * 0.5;
+	float r = q.x < 0.0 ? (q.y < 0.0 ? radii.x : radii.w) : (q.y < 0.0 ? radii.y : radii.z);
+	if (r <= 0.0)
+		return rectCoverage(p, rect, vec4(0.0));
+	vec2 px = vec2(1.0, stretch);
+	vec4 box = vec4(rect.zw * px * -0.5, rect.zw * px);
+	float d = sdRoundRect(q * px, box, radii);
+	float reach = px.x + px.y;
+	if (d < -reach)
+		return 1.0;
+	if (d > reach)
+		return 0.0;
+	float n = 0.0;
+	for (int y = 0; y < 4; y++)
+		for (int x = 0; x < 4; x++) {
+			vec2 at = q + vec2((float(x) + 0.5) / 4.0 - 0.5, (float(y) + 0.5) / 4.0 - 0.5);
+			n += sdRoundRect(at * px, box, radii) <= 0.0 ? 1.0 : 0.0;
+		}
+	return n / 16.0;
+}
 float clipCoverage() {
 	if (clipMode() > 2.5)
 		return 1.0; // the builder found the clip's rectangle to hold the whole quad
 	Frame fr = frameOf();
 	vec2 world = fr.s;
 	if (clipMode() < 0.5)
-		return rectCoverage(world, vClip, vClipRadii);
+		return vClipStretch > 0.0 ? stretchedCoverage(world, vClip, vClipRadii, vClipStretch) : rectCoverage(world, vClip, vClipRadii);
 	if (clipMode() > 1.5)
 		return localCoverage(vPoint.xy, vClip, vec4(0.0), transformedAA(), fr) *
 			   texture(uClipMask, (world - vClipRadii.xy) / vClipRadii.zw).a;

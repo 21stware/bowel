@@ -51,13 +51,13 @@ type opRecord struct {
 
 // frameKey is what the instances of every op depend on beside the op.
 type frameKey struct {
-	classes, noClasses, opaque, noCull, generalFill, noClipSkip, clipSkip, noJoin, noFold bool
-	noShadowSplit, noRingSplit, noCornerSplit, splitCorners, contClips, wide              bool
-	generalClasses                                                                        uint32
-	width, height                                                                         int
-	mask, color                                                                           *scene.Atlas
-	maskW, maskH, colorW, colorH                                                          int
-	text                                                                                  scene.TextParams
+	classes, noClasses, opaque, noCull, generalFill, noClipSkip, clipSkip, noJoin, noFold  bool
+	noShadowSplit, noRingSplit, noCornerSplit, splitCorners, contClips, stretchClips, wide bool
+	generalClasses                                                                         uint32
+	width, height                                                                          int
+	mask, color                                                                            *scene.Atlas
+	maskW, maskH, colorW, colorH                                                           int
+	text                                                                                   scene.TextParams
 }
 
 // replay is what Build keeps of a frame to replay it in the next.
@@ -114,7 +114,7 @@ func (b *Builder) frameKey(s *scene.Scene) frameKey {
 		classes: b.Classes, noClasses: b.NoClasses, opaque: b.Opaque, noCull: b.NoCull, generalFill: b.GeneralFill,
 		noClipSkip: b.NoClipSkip, clipSkip: b.ClipSkip, noJoin: b.NoJoin, noFold: b.NoFold,
 		noShadowSplit: b.NoShadowSplit, noRingSplit: b.NoRingSplit, noCornerSplit: b.NoCornerSplit,
-		splitCorners: b.cutCorners != nil, contClips: b.contClips, wide: b.Wide,
+		splitCorners: b.cutCorners != nil, contClips: b.contClips, stretchClips: b.StretchClips, wide: b.Wide,
 		generalClasses: b.GeneralClasses, width: s.Width, height: s.Height,
 		mask: s.MaskAtlas, color: s.ColorAtlas, text: s.Text,
 	}

@@ -55,12 +55,31 @@ func (b *Builder) prepare(in *Instance, m scene.Affine, c *clip) bool {
 		return true
 	}
 	// Stationary clips can often reduce to one rounded rectangle, even
-	// around scaled content or a fractional scrolling viewport. Evaluate
-	// that geometry in the shader instead of rasterizing a window-sized mask.
-	if !c.moved && !c.masks {
-		if rounded, ok := b.analyticClip(); ok {
-			in.Clip, in.ClipRadii = rect(rounded.rect), rounded.radii
+	// around scaled content or a fractional scrolling viewport, and so can
+	// clips only scaled along their axes and moved, where the shader cuts
+	// those. Evaluate that geometry in the shader instead of rasterizing a
+	// window-sized mask.
+	if (!c.moved || b.StretchClips) && !c.masks {
+		if !c.cut.tried {
+			rounded, ok := b.analyticClip(scissorRect(c.scissor))
+			c.cut.tried, c.cut.ok = true, ok
+			c.cut.rect, c.cut.radii, c.cut.stretch = rounded.rect, rounded.radii, rounded.stretch
+		}
+		if c.cut.ok {
+			in.Clip, in.ClipRadii = rect(c.cut.rect), c.cut.radii
+			in.Transform2[3] = c.cut.stretch
 			return true
+		}
+		// What is drawn may keep clear of the curves its clips are cut by,
+		// as the text of a field that reaches into its card's corners does.
+		if c.moved {
+			if area, ok := drawnArea(in, m, c.scissor); ok {
+				if rounded, ok := b.analyticClip(area); ok {
+					in.Clip, in.ClipRadii = rect(rounded.rect), rounded.radii
+					in.Transform2[3] = rounded.stretch
+					return true
+				}
+			}
 		}
 	}
 	// A hard clip sharing the drawing's coordinates is cheap to evaluate in
@@ -106,15 +125,50 @@ func (b *Builder) prepare(in *Instance, m scene.Affine, c *clip) bool {
 	return true
 }
 
-// analyticClip removes clips that cover every pixel of the scissor, then
-// represents the remaining coverage with one rectangle and its corners.
-// Overlapping antialiased edges still need their multiplied pixel mask.
-func (b *Builder) analyticClip() (clip, bool) {
+// scissorRect returns the pixels of sc as a rectangle.
+func scissorRect(sc Scissor) scene.Rect {
+	return scene.Rect{X: float32(sc.Left), Y: float32(sc.Top), W: float32(sc.Right - sc.Left), H: float32(sc.Bottom - sc.Top)}
+}
+
+// drawnArea returns pixels that hold all that in, transformed by m, draws
+// within sc, with the antialiasing around it. It fails for a drawing in
+// perspective, and one that shows nowhere in sc.
+func drawnArea(in *Instance, m scene.Affine, sc Scissor) (scene.Rect, bool) {
+	if m.Perspective() {
+		return scene.Rect{}, false
+	}
+	// What the vertex shaders grow the quad by.
+	by := float32(1)
+	if in.Params[0] == 1 {
+		by = 3*in.Params[2] + 1
+	}
+	r := scene.Rect{X: in.Rect[0] - by, Y: in.Rect[1] - by, W: in.Rect[2] + 2*by, H: in.Rect[3] + 2*by}
+	if m.Set {
+		r = m.Bounds(r)
+	}
+	const edge = 2 // for the antialiasing of what is transformed
+	x0, y0 := math.Floor(float64(r.X))-edge, math.Floor(float64(r.Y))-edge
+	x1, y1 := math.Ceil(float64(r.X+r.W))+edge, math.Ceil(float64(r.Y+r.H))+edge
+	area := scene.Rect{X: float32(x0), Y: float32(y0), W: float32(x1 - x0), H: float32(y1 - y0)}.Intersect(scissorRect(sc))
+	return area, !area.Empty()
+}
+
+// analyticClip removes clips that cover every pixel of area, whole pixels
+// within the scissor, then represents the remaining coverage there with one
+// rectangle and its corners. Overlapping antialiased edges still need their
+// multiplied pixel mask.
+func (b *Builder) analyticClip(area scene.Rect) (clip, bool) {
 	var rounded, hard *clip
-	sc := b.stack[len(b.stack)-1].scissor
-	area := scene.Rect{X: float32(sc.Left), Y: float32(sc.Top), W: float32(sc.Right - sc.Left), H: float32(sc.Bottom - sc.Top)}
+	var stretched, kept clip // of the clip at hand, and of rounded
 	for i := range b.stack {
 		c := &b.stack[i]
+		if c.shape.Transform.Set {
+			var ok bool
+			if stretched, ok = stretchedClip(c); !ok || !b.StretchClips {
+				return clip{}, false
+			}
+			c = &stretched
+		}
 		// Only Metal's shader evaluates continuous corners (SplitCorners):
 		// the other renderers, which never draw them in an app, keep the
 		// mask. On Metal, a pane against the side of a rounded frame, as a
@@ -133,7 +187,10 @@ func (b *Builder) analyticClip() (clip, bool) {
 			if rounded != nil {
 				return clip{}, false
 			}
-			rounded = c
+			if rounded = c; c == &stretched {
+				kept = stretched
+				rounded = &kept
+			}
 		} else {
 			if hard != nil {
 				return clip{}, false
@@ -153,6 +210,24 @@ func (b *Builder) analyticClip() (clip, bool) {
 	return *rounded, true
 }
 
+// stretchedClip returns c, a rounded clip that its transform scales along
+// its axes, as the rectangle of the frame that it maps it to, with the
+// radii across and how much longer they are than those down
+// (clip.stretch). It fails for a clip under any other transform, and for
+// one with continuous corners, whose curves the shader does not stretch.
+func stretchedClip(c *clip) (clip, bool) {
+	m := c.shape.Transform
+	if m.B != 0 || m.C != 0 || m.G != 0 || m.H != 0 || m.Behind || !(m.A > 0) || !(m.D > 0) ||
+		c.radii == [4]float32{} || continuous(c.radii) {
+		return clip{}, false
+	}
+	s := clip{rect: m.Bounds(c.rect), radii: c.radii, stretch: m.A / m.D}
+	for i := range s.radii {
+		s.radii[i] *= m.A
+	}
+	return s, true
+}
+
 func integerClip(r scene.Rect) bool {
 	for _, v := range [4]float32{r.X, r.Y, r.X + r.W, r.Y + r.H} {
 		if v != float32(math.Floor(float64(v))) {
@@ -165,7 +240,8 @@ func integerClip(r scene.Rect) bool {
 // clipCornerBounds conservatively encloses each curve and its
 // antialiasing: a continuous one (negative radius) reaches contExtent
 // times its radius from its corner, where the shader stops evaluating it
-// (contValue).
+// (contValue). The curves of a stretched clip reach further down, or less
+// far, than across.
 func clipCornerBounds(c *clip) [4]scene.Rect {
 	r := c.rect
 	var boxes [4]scene.Rect
@@ -178,6 +254,9 @@ func clipCornerBounds(c *clip) [4]scene.Rect {
 			reach = -radius*contExtent + 1
 		}
 		box := scene.Rect{X: r.X, Y: r.Y, W: reach, H: reach}
+		if c.stretch > 0 {
+			box.H = radius/c.stretch + 1
+		}
 		if i == 1 || i == 2 {
 			box.X = r.X + r.W - reach
 		}
@@ -196,12 +275,30 @@ func clipOpaqueWithin(c *clip, area scene.Rect) bool {
 	if area.X < r.X || area.Y < r.Y || area.X+area.W > r.X+r.W || area.Y+area.H > r.Y+r.H {
 		return false
 	}
-	for _, box := range clipCornerBounds(c) {
-		if !box.Intersect(area).Empty() {
+	for i, box := range clipCornerBounds(c) {
+		if !box.Intersect(area).Empty() && !(c.stretch > 0 && cornerHolds(c, i, area)) {
 			return false
 		}
 	}
 	return true
+}
+
+// cornerHolds reports whether corner i of a stretched clip, whose rectangle
+// holds area, curves around area without reaching into it: a field within a
+// card has the card's corners near its own, and the scissor rectangle does
+// not cut the field's edges, which the stretch leaves between pixels.
+func cornerHolds(c *clip, i int, area scene.Rect) bool {
+	r := c.radii[i]
+	dx, dy := c.rect.X+r-area.X, c.rect.Y+r/c.stretch-area.Y
+	if i == 1 || i == 2 {
+		dx = area.X + area.W - (c.rect.X + c.rect.W - r)
+	}
+	if i == 2 || i == 3 {
+		dy = area.Y + area.H - (c.rect.Y + c.rect.H - r/c.stretch)
+	}
+	const slack = 1.0 / 16 // for what rounding puts off
+	dx, dy, r = max(dx, 0), max(dy, 0)*c.stretch, r-slack
+	return dx*dx+dy*dy <= r*r
 }
 
 // intersectAnalyticClip trims away whole corners, as a fractional lyrics

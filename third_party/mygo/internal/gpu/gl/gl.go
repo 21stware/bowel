@@ -547,7 +547,12 @@ func coreWithin(in *gpu.Instance, sc gpu.Scissor, by float32, border [4]float32)
 	edge := [4]float32{by + border[0]*t1[1], by + border[1]*t0[0], by + border[2]*t1[1], by + border[3]*t0[0]}
 	inside(in.Rect[0]*t0[0]+t0[2], in.Rect[1]*t1[1]+t1[2], in.Rect[2]*t0[0], in.Rect[3]*t1[1], edge, in.Radii, max(t0[0], t1[1]))
 	if clip == 0 {
-		inside(max(in.Clip[0], -1e6), max(in.Clip[1], -1e6), min(in.Clip[2], 2e6), min(in.Clip[3], 2e6), [4]float32{}, in.ClipRadii, 1)
+		// The radii of a stretched clip are those across.
+		clipScale := float32(1)
+		if t2[3] > 0 {
+			clipScale = max(1, 1/t2[3])
+		}
+		inside(max(in.Clip[0], -1e6), max(in.Clip[1], -1e6), min(in.Clip[2], 2e6), min(in.Clip[3], 2e6), [4]float32{}, in.ClipRadii, clipScale)
 	}
 	if sc.Empty() || int64(sc.Right-sc.Left)*int64(sc.Bottom-sc.Top) < coreMin {
 		return gpu.Scissor{}
@@ -624,7 +629,7 @@ func New() (*Renderer, error) {
 	// Quads reach a pixel out of their shapes, glyphs half a pixel more, as
 	// they draw at whole pixels.
 	r.diff.Reach = 2
-	r.b.Classes, r.b.ClipSkip = classPrograms, true
+	r.b.Classes, r.b.ClipSkip, r.b.StretchClips = classPrograms, true, true
 	if err := r.init(); err != nil {
 		r.Release()
 		return nil, err
@@ -1295,7 +1300,7 @@ func (r *Renderer) drawCanvas(c *scene.Image) error {
 			return err
 		}
 	}
-	t.b.Classes, t.b.NoClasses, t.b.ClipSkip, t.b.Opaque = r.b.Classes, r.b.NoClasses, r.b.ClipSkip, r.b.Opaque
+	t.b.Classes, t.b.NoClasses, t.b.ClipSkip, t.b.Opaque, t.b.StretchClips = r.b.Classes, r.b.NoClasses, r.b.ClipSkip, r.b.Opaque, r.b.StretchClips
 	if err := r.drawScene(cs, &t.b); err != nil {
 		return err
 	}
