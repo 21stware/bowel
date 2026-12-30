@@ -183,6 +183,8 @@ func (a *App) followPolicies() error {
 			want := wanted(r)
 			if n := a.downloadWant(r, s, withNodes); n != "" {
 				want = n
+			} else if n := a.limitWant(r, s, withNodes); n != "" {
+				want = n
 			}
 			if g.Now == want || !slices.Contains(g.All, want) {
 				continue // a fixed node that is gone shows as broken
@@ -205,7 +207,7 @@ func coreView(p routes.Plan) routes.Plan {
 	p = p.Clone()
 	for i := range p.Groups {
 		g := &p.Groups[i]
-		g.Name, g.Policy.Fixed, g.Policy.DownloadEvery = "", "", 0
+		g.Name, g.Policy.Fixed, g.Policy.DownloadEvery, g.Policy.MaxDelay = "", "", 0, 0
 		if g.Policy.Mode == routes.ModeOrder || len(g.Policy.Order) > 0 {
 			g.Policy.Mode = routes.ModeOrder
 		} else {

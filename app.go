@@ -190,6 +190,9 @@ type App struct {
 	picks         map[string]downloadPick
 	downloadTried map[string]time.Time
 	downloading   bool
+	// limitAsked is when a group that goes by a limit last had its node
+	// tested again, by route id (askLimit).
+	limitAsked map[string]time.Time
 
 	// winShown is whether the main window is shown, kept from its events
 	// for goroutines that may not wait on the main thread to ask.
@@ -1026,6 +1029,7 @@ func (a *App) look(readCore bool) {
 			a.mu.Unlock()
 			a.reading.Unlock()
 			a.followDownloads(all)
+			a.followLimits(all)
 			a.noticeSwitches()
 			a.runDueDownloads()
 			if stale {
@@ -2573,15 +2577,19 @@ func (a *App) noticeSwitches() {
 		n := currentNode(a.proxies, r)
 		prev := a.lastNode[r.ID]
 		a.lastNode[r.ID] = n
-		if now := a.proxies[routes.Group(r)].Now; prev == "" || prev == n || n == "" || (now != routes.Auto(r) && now != routes.Backup(r)) {
+		if now := a.proxies[routes.Group(r)].Now; prev == "" || prev == n || n == "" || (now != routes.Auto(r) && now != routes.Backup(r) && !r.Policy.ByLimit()) {
 			continue
 		}
 		targets := s.TargetsOf(r.ID)
 		if len(targets) == 0 {
 			continue
 		}
-		failed := speed.Failed(a.proxies[prev].HistoryOf(targets[0].URL))
-		a.noteSwitched(r.ID, prev, n, failed)
+		tests := a.proxies[prev].HistoryOf(targets[0].URL)
+		failed, slow := speed.Failed(tests), 0
+		if n := len(tests); n > 0 && !failed && r.Policy.ByLimit() && tests[n-1].Delay > r.Policy.MaxDelay {
+			slow = tests[n-1].Delay // over the group's limit: why it moved
+		}
+		a.noteSwitched(r.ID, prev, n, failed, slow)
 		if failed {
 			note := &switchNote{route: r.ID, from: prev, to: n, at: time.Now()}
 			a.switched = note

@@ -62,6 +62,7 @@ func TestGroupCommands(t *testing.T) {
 		{[]string{"route", "move", "Netflix", "--at", "1"}, `move_route_group {"position":1,"route":"Netflix"}`, "✓ Order: Netflix → Other"},
 		{[]string{"route", "strategy", "ai", "fixed", "--node", "jp"}, `set_route_strategy {"mode":"fixed","node":"jp","route":"ai"}`, "✓ AI: Fastest · JP, US · not Sub · by download speed, every 12 h"},
 		{[]string{"route", "strategy", "ai", "--by", "download", "--every", "24"}, `set_route_strategy {"by":"download","downloadEvery":24,"route":"ai"}`, "AI: Fastest"},
+		{[]string{"route", "strategy", "ai", "--max-delay", "300"}, `set_route_strategy {"maxDelay":300,"route":"ai"}`, "AI: Fastest"},
 		{[]string{"route", "order", "ai", "jp", "🇺🇸 US"}, `set_route_strategy {"mode":"order","order":["jp","🇺🇸 US"],"route":"ai"}`, "AI: "},
 		{[]string{"route", "scope", "ai", "--regions", "JP, US", "--nodes", `["a, b","c"]`, "--only"}, `set_route_strategy {"exceptProviders":false,"nodes":["a, b","c"],"regions":["JP","US"],"route":"ai"}`, "AI: "},
 		{[]string{"route", "scope", "ai", "--providers", "all"}, `set_route_strategy {"providers":[],"route":"ai"}`, "AI: "},

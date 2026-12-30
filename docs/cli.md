@@ -34,6 +34,7 @@ bowel route order Netflix "🇯🇵 Tokyo 02" "🇸🇬 Singapore 01"   # the ba
 bowel route strategy Netflix auto                 # back to the fastest; each strategy keeps its settings
 bowel route scope Netflix --regions JP,SG --providers a1b2c3 --except   # the fastest's range; all for every one
 bowel route strategy Netflix --by download --every 12   # choose by download speed, tested every 6, 12 or 24 hours
+bowel route strategy Netflix --max-delay 300      # keep the node in use until it is over 300 ms or down; --by delay goes back to the lowest delay
 bowel route sites Netflix https://www.netflix.com fast.com   # test sites, the main one first; --reset for the defaults
 bowel route direct Netflix on                     # out without a node; the strategy is kept for when it's off
 bowel route follow Netflix on                     # out the way Other goes now; the strategy is kept for when it's off

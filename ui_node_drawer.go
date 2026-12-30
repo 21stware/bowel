@@ -782,6 +782,8 @@ func (u *UI) drawerNotes(p *pal, rid string) {
 		note(fmt.Sprintf(i18n.T("「%s」范围内的节点都不可用", "None of the nodes %s may use work"), r.Name), true)
 	case u.policy(rid).ByDownload() && typ == routes.ModeAuto:
 		note(u.downloadSay(r, u.policy(rid)), false)
+	case u.policy(rid).ByLimit() && typ == routes.ModeAuto && limitsHere():
+		note(limitSay(u.policy(rid)), false)
 	}
 	if downloadsAlike(u.snap.Get().Nodes) {
 		note(i18n.T("测出来的下载速度都差不多：瓶颈可能在本地网络，换节点帮助不大。", "The download speeds came out about the same: the limit is likely your own connection, and another node won't help much."), false)

@@ -22,7 +22,7 @@ import (
 // The kinds of a Note.
 const (
 	noteFail     = "fail"     // Name (a host) could not be reached by From (an app)
-	noteSwitch   = "switch"   // Route moved by itself from node From to Name; Bad: From failed
+	noteSwitch   = "switch"   // Route moved by itself from node From to Name; Bad: From failed; Slow: it took so many ms, over the group's limit
 	noteNode     = "node"     // Route was given node Name by hand
 	notePolicy   = "policy"   // Route was given strategy Name by hand
 	noteLock     = "lock"     // Route's exit was locked (On) or let go
@@ -41,6 +41,7 @@ type Note struct {
 	From    string    `json:"from,omitempty"`
 	On      bool      `json:"on,omitempty"`
 	Bad     bool      `json:"bad,omitempty"`
+	Slow    int       `json:"slow,omitempty"`
 	Added   int       `json:"added,omitempty"`
 	Removed int       `json:"removed,omitempty"`
 }
@@ -234,8 +235,9 @@ func settingsNotes(old, now settings.Settings) []Note {
 }
 
 // noteSwitched tells that route moved by itself; a.mu is held. failed says
-// the node it left no longer answers.
-func (a *App) noteSwitched(route, from, to string, failed bool) {
+// the node it left no longer answers; slow, if not 0, is the delay in ms
+// that was over the group's limit.
+func (a *App) noteSwitched(route, from, to string, failed bool, slow int) {
 	now := time.Now()
 	for _, n := range a.journal.notes {
 		if now.Sub(n.Time) > noteOwn {
@@ -245,7 +247,7 @@ func (a *App) noteSwitched(route, from, to string, failed bool) {
 			return
 		}
 	}
-	a.addNote(Note{Time: now, Kind: noteSwitch, Route: route, Name: a.label(a.provNodes, to), From: a.label(a.provNodes, from), Bad: failed})
+	a.addNote(Note{Time: now, Kind: noteSwitch, Route: route, Name: a.label(a.provNodes, to), From: a.label(a.provNodes, from), Bad: failed, Slow: slow})
 }
 
 // notes are the lines of 最近事件, newest first: the journal's and the
