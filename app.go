@@ -4051,7 +4051,7 @@ speed:
 	}
 	// Nothing is wrong yet, so the light stays green.
 	if s.Tun && a.tunStale.Load() {
-		add(StateOK, &Issue{Level: "warn", Text: i18n.T("TUN 内核需要更新", "The TUN core needs updating"), Detail: i18n.T("Bowel 升级后带了新内核，TUN 还在用旧的。授权一次就能换上，网络会中断几秒。", "This version of Bowel has a newer core and TUN still runs the old one. One authorization replaces it; the network drops for a few seconds."), Action: "tun-update", Label: i18n.T("更新", "Update")})
+		add(StateOK, &Issue{Level: "warn", Text: i18n.T("TUN 内核需要更新", "The TUN core needs updating"), Detail: i18n.T("Bowel 升级后带了新内核，TUN 还在用旧的。授权一次就能换上，网络会中断几秒；没有窗口时在终端里运行 bowel tun authorize。", "This version of Bowel has a newer core and TUN still runs the old one. One authorization replaces it; the network drops for a few seconds. With no window, run bowel tun authorize in a terminal."), Action: "tun-update", Label: i18n.T("更新", "Update")})
 	}
 	if is := a.tunDNSIssue(s, cs, tk); is != nil {
 		add(StateOK, is)

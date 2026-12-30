@@ -4,7 +4,7 @@ The same program is a command line for the running Bowel. How to put it in your 
 
 ## Full screen
 
-`bowel tui` is the same on a whole terminal: pages for the overview, connections, logs, rules, Providers and settings, kept current. The overview has the switches (takeover, system proxy, TUN, gateway mode, allow LAN) and the routes: Enter or Space turns a switch, Enter on a route chooses its node (`t` tests the delays), `m` switches the mode and `a` adds a subscription; on a route, the keys of [route groups](#route-groups) set it up. The settings page changes any setting by key. `/` filters connections and `?` lists the keys. A change asks y/n first. It works over SSH: `ssh server -t bowel tui`.
+`bowel tui` is the same on a whole terminal: pages for the overview, connections, logs, rules, Providers and settings, kept current. The overview has the switches (takeover, system proxy, TUN, gateway mode, allow LAN) and the routes: Enter or Space turns a switch, Enter on a route chooses its node (`t` tests the delays), `m` switches the mode, `a` adds a subscription, `c` checks for a new version of Bowel and `U` installs it; on a route, the keys of [route groups](#route-groups) set it up. The settings page changes any setting by key. `/` filters connections and `?` lists the keys. A change asks y/n first. It works over SSH: `ssh server -t bowel tui`.
 
 ## In a status bar
 
@@ -73,11 +73,11 @@ A port is this computer's alone unless its entry says `"lan": true`: `bowel sett
 
 ## In scripts
 
-Every command has `--help` with examples. Reading commands take `--json`, and `logs -f` and `conns --watch` print one JSON object per line with it. Colors and progress go away when the output is not a terminal or `NO_COLOR` is set. Exit codes are 0 for done, 1 when it failed (for example Bowel isn't running) and 2 for a wrong command line. `bowel completion bash|zsh|fish|powershell` prints a completion script.
+Every command has `--help` with examples. Reading commands take `--json`, and `logs -f` and `conns --watch` print one JSON object per line with it. Colors and progress go away when the output is not a terminal or `NO_COLOR` is set. Exit codes are 0 for done, 1 when it failed (for example Bowel isn't running) and 2 for a wrong command line; `bowel update --check` adds 100 for a new version. `bowel completion bash|zsh|fish|powershell` prints a completion script.
 
 ## Without a window
 
-`bowel daemon` runs Bowel with no window, menu bar icon or Dock icon: the core, the monitors and the command line's socket only. It stays in the foreground and stops on SIGINT, SIGTERM or `bowel stop`, putting the system proxy back as the app does, so systemd, launchd or a service wrapper can keep it. `BOWEL_DATA_DIR` (or `--data-dir`) gives it a data folder of its own. The daemon does not update itself. Opening the app while the daemon runs does nothing: stop the daemon first.
+`bowel daemon` runs Bowel with no window, menu bar icon or Dock icon: the core, the monitors and the command line's socket only. It stays in the foreground and stops on SIGINT, SIGTERM or `bowel stop`, putting the system proxy back as the app does, so systemd, launchd or a service wrapper can keep it. `BOWEL_DATA_DIR` (or `--data-dir`) gives it a data folder of its own. The daemon doesn't look for new versions by itself: see [Updating](#updating). Opening the app while the daemon runs does nothing: stop the daemon first.
 
 `bowel health` exits 0 when the daemon answers, the core runs and its port accepts connections, and 1 otherwise, for a service manager's or Docker's health check. In a container (`BOWEL_CONTAINER` set), the first start opens the proxy to private addresses and leaves the system proxy alone; the environment variables it reads, and running it in Docker, are in [docker.md](docker.md).
 
@@ -89,10 +89,35 @@ Environment=BOWEL_DATA_DIR=/var/lib/bowel
 Restart=on-failure
 ```
 
+## Updating
+
+`bowel update` updates Bowel itself (subscriptions are `bowel providers update`): it downloads the newest version, checks that it carries Bowel's signature and puts it in place, the same way the window's update does. `bowel update --check` only looks.
+
+```bash
+bowel update --check          # exits 0: up to date, 100: there is a new version, 1: couldn't tell
+bowel update                  # download and install it
+bowel update --check --json   # current, latest, available, canUpdate, …
+```
+
+- With the app or `bowel daemon` running, the command has it do the update, so the window shows it too. With neither, the command does it itself.
+- **Nothing is restarted.** What runs goes on as the old version, and the command says how to restart it: `systemctl restart` with the service's name when systemd runs the daemon, otherwise `bowel stop` and starting it as before. The proxy drops for a few seconds then. On macOS the new version takes the old one's place once the old one has quit, so a service manager that starts it again at once can bring the old one up one more time; restart it once more.
+- Ctrl-C stops the update when the command does it itself. When a running Bowel does it, the download goes on there.
+- A `.deb`, `.rpm` or AUR package, the Docker image and a development build don't update themselves. The command says what does, such as `sudo apt update && sudo apt install --only-upgrade bowel`, and exits 1. On a Linux whose GTK is too old for the new version it says so and changes nothing.
+- `bowel update` exits 0 when the new version is installed or there is none, and 1 when it failed. `--check` exits 0 as well once the new version is installed and waits for a restart.
+- The daemon looks for a new version only when asked: by `bowel update`, by `c` in `bowel tui`, and once as `bowel tui` opens if it hasn't looked for six hours. The overview shows the version found.
+
+A new version can bring a new core, and TUN runs on a copy of it that an administrator authorizes. Where there is no window to click in, run this in your own terminal, as the user Bowel runs as and without `sudo` in front:
+
+```bash
+bowel tun authorize           # over SSH: ssh -t server bowel tun authorize
+```
+
+It installs that copy through `sudo`, which asks for your password itself; Bowel doesn't see it. It also gives TUN its first authorization, after which `bowel tun on` turns it on. When there is nothing to authorize it says so and doesn't ask. A Bowel that runs as root doesn't need it, and Windows asks at each start of TUN instead.
+
 ## Agents
 
 With `BOWEL_MCP_HTTP` set (`:7900`, say), Bowel also serves MCP over HTTP at `/mcp`, for agents on other machines, behind a bearer token kept in the data folder; `bowel mcp token` prints it and the lines that add Bowel to Claude Code and other clients (`--name bowel-home` names the server, for an agent that drives several bowels). `BOWEL_MCP_TOKEN` gives a token of your own. `BOWEL_MCP_TLS=on` makes it HTTPS with a self-signed certificate, which `bowel mcp cert` prints for clients to trust; [mcp-http.md](mcp-http.md) has the rest.
 
-Commands you type are not asked about. A command run by an agent (Claude Code, Codex, Cursor and others are recognised by their environment) follows the same policy as MCP: ask, allow or deny. The daemon has no window to ask in, so under "ask" it refuses an agent's change; allow them with `bowel settings set mcpPolicy allow`, which only you can run.
+Commands you type are not asked about. A command run by an agent (Claude Code, Codex, Cursor and others are recognised by their environment) follows the same policy as MCP: ask, allow or deny. The daemon has no window to ask in, so under "ask" it refuses an agent's change; allow them with `bowel settings set mcpPolicy allow`, which only you can run. `bowel update` is a change like any other, and `--check` is not; with no Bowel running there is no one to ask either, so under "ask" it is refused. `bowel tun authorize` is never an agent's to run.
 
 That environment stays behind on `docker exec` and `ssh`. In the Docker image, where every command comes through `docker exec`, a command counts as yours only with your terminal behind it (`docker exec -it`); without one it counts as an agent's, and its changes follow the policy. Over `ssh`, an agent's command still looks like yours and is not asked about. What neither can do is let agents do more: loosening the policy (ask to allow, deny to ask) needs you at a terminal. `bowel settings set mcpPolicy allow` asks you to type `allow`, and is refused where there is no terminal to ask at: in a script, in `docker exec` without `-it`, in `ssh` without `-t`. `bowel tui` asks the same way, on its settings page; the app's Settings > MCP needs nothing more. Making the policy stricter is never asked about.

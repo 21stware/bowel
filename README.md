@@ -219,6 +219,7 @@ bowel requests                    # requests and responses of the sites you pick
 bowel logs -f --level warning     # follow the core's log
 bowel settings set logLevel debug # also: list, get
 bowel tun on                      # and: bowel gateway on
+bowel update                      # update Bowel itself; --check only looks
 bowel tui                         # all of it on a full screen
 bowel bar                         # a line a second for a status bar
 ```

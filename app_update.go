@@ -24,6 +24,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+
+	"github.com/oboo/moho/internal/i18n"
 )
 
 const (
@@ -68,7 +70,7 @@ var osUpdate = struct {
 	check    func(context.Context) (*foundUpdate, error)
 	relaunch func()
 }{
-	enabled: mygo.Updater.Enabled,
+	enabled: selfUpdates, // app_update_copy.go
 	check: func(ctx context.Context) (*foundUpdate, error) {
 		up, err := mygo.Updater.Check(ctx)
 		if err != nil || up == nil {
@@ -94,6 +96,14 @@ type updateState struct {
 	can, checking, latest bool
 	just                  *JustUpdated
 	from                  string
+	// checkDone is closed when the check under way that the user asked for
+	// has ended, and checkErr is why the last one failed. checkedAt is when
+	// a check, asked for or not, last got an answer.
+	checkDone chan struct{}
+	checkErr  error
+	checkedAt time.Time
+	// look finds out can once, for a run that has no updateLoop.
+	look sync.Once
 }
 
 func (u *updateState) changed() {
@@ -150,6 +160,7 @@ func (a *App) checkUpdate() error {
 	}
 	u := &a.upd
 	u.mu.Lock()
+	u.checkedAt = time.Now()
 	switch {
 	case u.status == updateDownloading || u.status == updateReady || u.status == updateAPKReady || u.status == updateRestarting:
 	case up == nil:
@@ -200,7 +211,7 @@ func (a *App) startUpdate() {
 	go func() {
 		defer close(done)
 		defer cancel()
-		err := found.install(ctx, a.updateProgress)
+		err := installAlone(ctx, found, a.updateProgress)
 		if err == nil && found.confirmAPK == nil {
 			// The next launch runs the new version, whenever it comes.
 			if err := a.writeUpdateMarker(updateRestart{From: mygo.App.Version(), To: found.Version}); err != nil {
@@ -222,6 +233,28 @@ func (a *App) startUpdate() {
 		u.mu.Unlock()
 		u.changed()
 	}()
+}
+
+// errUpdatingElsewhere is what a second update of the same copy ends with.
+type errUpdatingElsewhere struct{}
+
+func (errUpdatingElsewhere) Error() string {
+	return i18n.T("另一个 Bowel 正在更新这份程序，等它完成后再试", "Another Bowel is updating this copy; try again once it has finished")
+}
+
+// installAlone installs found with no other process installing into the
+// same copy: the app, `bowel daemon` and `bowel update` may each have a
+// data folder of its own and still run from one installation. The TV's
+// update is an APK that Android installs, one at a time by itself.
+func installAlone(ctx context.Context, found *foundUpdate, progress func(done, total int64)) error {
+	if found.confirmAPK == nil {
+		free, err := lockUpdate()
+		if err != nil {
+			return err
+		}
+		defer free()
+	}
+	return found.install(ctx, progress)
 }
 
 // restartUpdate restarts into the version installed: the click on 立即重启.
@@ -402,23 +435,41 @@ func (a *App) updateInfo() UpdateInfo {
 	return UpdateInfo{Can: u.can, Checking: u.checking, Latest: u.latest, Just: u.just, From: u.from}
 }
 
-// checkUpdateNow looks for a new version because the user asked: what it
-// finds shows as the periodic check's does, and "nothing newer" is said too.
-func (a *App) checkUpdateNow() error {
+// beginCheck looks for a new version in the background because the user
+// asked, or joins the look under way. done is closed once it has ended, and
+// checkErr then says how; started, whether it is this call's.
+func (a *App) beginCheck() (done <-chan struct{}, started bool) {
 	u := &a.upd
 	u.mu.Lock()
 	if u.checking {
+		defer u.mu.Unlock()
+		return u.checkDone, false
+	}
+	d := make(chan struct{})
+	u.checking, u.latest, u.checkDone, u.checkErr = true, false, d, nil
+	u.mu.Unlock()
+	u.changed()
+	go func() {
+		defer close(d)
+		err := a.checkUpdate()
+		u.mu.Lock()
+		u.checking, u.checkErr = false, err
+		u.latest = err == nil && u.found == nil
 		u.mu.Unlock()
+		u.changed()
+	}()
+	return d, true
+}
+
+// checkUpdateNow looks for a new version because the user asked: what it
+// finds shows as the periodic check's does, and "nothing newer" is said too.
+func (a *App) checkUpdateNow() error {
+	done, started := a.beginCheck()
+	if !started {
 		return nil
 	}
-	u.checking, u.latest = true, false
-	u.mu.Unlock()
-	u.changed()
-	err := a.checkUpdate()
-	u.mu.Lock()
-	u.checking = false
-	u.latest = err == nil && u.found == nil
-	u.mu.Unlock()
-	u.changed()
-	return err
+	<-done
+	a.upd.mu.Lock()
+	defer a.upd.mu.Unlock()
+	return a.upd.checkErr
 }
