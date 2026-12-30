@@ -245,12 +245,23 @@ func certBlocks(b []byte) []byte {
 	}
 }
 
+// noAutoStartFlag has `bowel mcp` leave Bowel closed for this one client,
+// whatever 设置 > MCP says.
+const noAutoStartFlag = "--no-autostart"
+
 // runMCP is `bowel mcp`: the stdio bridge, or with "token", how an agent
 // elsewhere reaches the HTTP endpoint, or with "cert", the certificate it
 // serves.
 func runMCP(args []string) error {
+	autoStart := true
+	if len(args) > 0 && args[0] == noAutoStartFlag {
+		autoStart, args = false, args[1:]
+	}
 	if len(args) == 0 {
-		return runMCPBridge()
+		return runMCPBridge(autoStart)
+	}
+	if !autoStart {
+		return fmt.Errorf(i18n.T("%s 只能单独用在 bowel mcp 后面", "%s goes with bowel mcp alone"), noAutoStartFlag)
 	}
 	if args[0] != "token" && args[0] != "cert" {
 		return fmt.Errorf(i18n.T("未知的 mcp 子命令 %s；可以用 bowel mcp、bowel mcp token 或 bowel mcp cert", "Unknown mcp subcommand %s; use bowel mcp, bowel mcp token or bowel mcp cert"), args[0])

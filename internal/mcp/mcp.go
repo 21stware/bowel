@@ -1,8 +1,9 @@
 // Package mcp is a small Model Context Protocol server: JSON-RPC 2.0 over
 // newline-delimited messages (MCP's stdio transport), offering tools only.
 // The app serves it on a unix socket of the user's own; `bowel mcp` bridges
-// an agent's stdio to that socket (Bridge), so agents register it as an
-// ordinary stdio server. Agents elsewhere reach it over HTTP (http.go).
+// an agent's stdio to that socket (Bridge, or Relay when the agent may not
+// open the app), so agents register it as an ordinary stdio server. Agents
+// elsewhere reach it over HTTP (http.go).
 package mcp
 
 import (
@@ -45,6 +46,9 @@ type Server struct {
 	// OnInit, when set, sees each session's initialize request (its
 	// params) before it is answered: the place to note who is calling.
 	OnInit func(s *Session, params json.RawMessage)
+	// forward, when set, answers tools/call in place of Tools, from its
+	// params as they came (Relay).
+	forward func(ctx context.Context, params json.RawMessage) (any, *rpcError)
 }
 
 // Session is one agent's connection.
@@ -331,6 +335,9 @@ func (srv *Server) handle(ctx context.Context, sess *Session, req request) (any,
 		}
 		return map[string]any{"tools": tools}, nil
 	case "tools/call":
+		if srv.forward != nil {
+			return srv.forward(ctx, req.Params)
+		}
 		var p struct {
 			Name      string          `json:"name"`
 			Arguments json.RawMessage `json:"arguments"`

@@ -2,6 +2,8 @@ package settings
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
 	"sort"
@@ -20,7 +22,7 @@ var machineKeys = []string{
 	"interface", "tunDevice",
 	"devNetOff", "devNetOffScenarios", "devNetExtra",
 	"extController", "extSecret",
-	"mcpPolicy", "tailnet", "toggleShortcut", "skinStill", "largeText", "nearby",
+	"mcpPolicy", "mcpAutoStart", "tailnet", "toggleShortcut", "skinStill", "largeText", "nearby",
 	"webdavKeepBackups", "lightweight",
 	"vpnExcluded", "hideFromRecents", "noBootStart", "noNotifySpeed", "vpnOnDemand",
 	"processingOn",
@@ -215,5 +217,44 @@ func TestTunnelEdgeIsReal(t *testing.T) {
 		if s, err := Decode([]byte(file)); err != nil || !slices.Equal(s.FakeIPFilter, want) {
 			t.Errorf("%s: %v %v, want %v", file, s.FakeIPFilter, err, want)
 		}
+	}
+}
+
+// TestPeek: a process beside the app reads the settings as the app would,
+// and leaves the folder as it is, a file it can't read too.
+func TestPeek(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	if s := Peek(dir).Get(); !s.MCPAutoStart || s.MixedPort != Defaults.MixedPort {
+		t.Errorf("no folder: %+v", s)
+	}
+	if _, err := os.Stat(dir); err == nil {
+		t.Error("Peek made the folder")
+	}
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for saved, on := range map[string]bool{`{"mixedPort":7000}`: true, `{"mcpAutoStart":false}`: false, `broken`: true} {
+		if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(saved), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := Peek(dir).Get().MCPAutoStart; got != on {
+			t.Errorf("%s: %v, want %v", saved, got, on)
+		}
+		left, _ := os.ReadDir(dir)
+		b, _ := os.ReadFile(filepath.Join(dir, "settings.json"))
+		if len(left) != 1 || string(b) != saved {
+			t.Errorf("%s: Peek left %v, %q", saved, left, b)
+		}
+	}
+	// Turned off, it is off when the app opens the file again.
+	st, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.Update(func(s *Settings) { s.MCPAutoStart = false }); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := Open(filepath.Dir(st.path)); err != nil || again.Get().MCPAutoStart {
+		t.Errorf("opened again: %v", err)
 	}
 }

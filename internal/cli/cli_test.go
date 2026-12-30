@@ -650,7 +650,7 @@ func TestAgent(t *testing.T) {
 func TestCompletion(t *testing.T) {
 	for _, sh := range shells {
 		code, out, _ := run(t, Env{}, "completion", sh)
-		if code != 0 || !strings.Contains(out, "providers") || !strings.Contains(out, "rule global direct") || !strings.Contains(out, "--watch") {
+		if code != 0 || !strings.Contains(out, "providers") || !strings.Contains(out, "rule global direct") || !strings.Contains(out, "--watch") || !strings.Contains(out, "--no-autostart") {
 			t.Errorf("%s:\n%s", sh, out)
 		}
 	}

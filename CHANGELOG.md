@@ -66,6 +66,7 @@
 - 在 Apple TV 上开启 VPN 要单独购买「Bowel for Apple TV」，一次付费，没有订阅；添加节点、看各个页面不用买。在 Apple TV、iPhone 或 iPad 上买都行，用同一个 Apple 账户的设备上都有效。它和「Bowel: Central Network Manager」各买各的
 
 ### 其他
+- 可以不让 AI 客户端把 Bowel 打开：关掉「设置 › MCP」里的「允许 MCP 自动启动 Bowel」，Bowel 就只由你打开，退出后也一直关着。Bowel 没开时客户端照样能连上，调用会失败并提示先打开它；打开后，同一个会话里就能接着用。默认仍会自动打开。只对某一个客户端这样，在它的命令里加 `bowel mcp --no-autostart`（#789）
 - 可以按协议不使用节点：在提供商的「更多 › 使用的协议」里点掉，或按协议分组后点掉那一组，比如不用明文的 `http`。订阅更新后新出现的同协议节点也不会被用上，以前只记住当时那些节点的名字（#717）
 - 新增[隐私政策](https://bowel.dev/docs/privacy/)：哪些内容只留在你的设备上，Bowel 会连接哪些服务
 - 新增[帮助与联系](https://bowel.dev/docs/support/)：怎样联系我们，要写明什么

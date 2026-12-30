@@ -137,6 +137,11 @@ type Settings struct {
 	// something: "ask" the user each time, "allow" it, or "deny" it.
 	// Reading is always allowed. "" is ask.
 	MCPPolicy string `json:"mcpPolicy"`
+	// MCPAutoStart: `bowel mcp`, which an agent's client runs as it starts,
+	// opens the app when it isn't running (#789). Off, the client can still
+	// connect, and calls fail until the user opens the app. On unless turned
+	// off, and always written: a file from before it leaves it out.
+	MCPAutoStart bool `json:"mcpAutoStart"`
 
 	// SubscriptionUserAgent identifies the client when downloading providers.
 	SubscriptionUserAgent string `json:"subscriptionUserAgent,omitempty"`
@@ -349,6 +354,7 @@ var Defaults = Settings{
 	Borders:               "straight",
 	Skin:                  "paper",
 	MCPPolicy:             "ask",
+	MCPAutoStart:          true,
 	SubscriptionUserAgent: "clash.meta/v1.19.35",
 	ToggleShortcut:        DefaultToggleShortcut(runtime.GOOS),
 	SystemProxy:           true,
@@ -396,6 +402,18 @@ func Open(dir string) (*Store, error) {
 		_ = os.WriteFile(brokenPath(st.path), b, 0o600)
 	}
 	return st, nil
+}
+
+// Peek is Open for a process beside the app, which only reads: it makes no
+// folder, and leaves a file it can't read for the app to keep.
+func Peek(dir string) *Store {
+	st := &Store{path: filepath.Join(dir, "settings.json")}
+	b, err := os.ReadFile(st.path)
+	if err != nil {
+		b = []byte("{}")
+	}
+	st.s, _ = Decode(b)
+	return st
 }
 
 // brokenPath is where a settings file that could not be read is kept.
@@ -458,7 +476,7 @@ func Decode(b []byte) (Settings, error) {
 // has no business in a configuration carried to another. They are the
 // takeover and the gateway, the ports and the LAN's access, the interface
 // and the TUN device's name, the developer networks, the dashboards'
-// controller, what agents may change, the tailnet node, whose key is this
+// controller, what agents may change or open, the tailnet node, whose key is this
 // device's, 轻量模式, and the global shortcut. The rest travels (see the test's
 // list of every key).
 func (s *Settings) takeMachine(from Settings) {
@@ -467,7 +485,7 @@ func (s *Settings) takeMachine(from Settings) {
 	s.GatewayAuto, s.GatewayAutoLAN, s.GatewayDevices = from.GatewayAuto, from.GatewayAutoLAN, from.GatewayDevices
 	s.WebDAVKeepBackups = from.WebDAVKeepBackups // goes with webdav.json, which stays on this machine
 	s.MixedPort, s.AllowLan = from.MixedPort, from.AllowLan
-	s.MCPPolicy = from.MCPPolicy
+	s.MCPPolicy, s.MCPAutoStart = from.MCPPolicy, from.MCPAutoStart
 	s.HTTPPort, s.SocksPort, s.ExtraPorts = from.HTTPPort, from.SocksPort, from.ExtraPorts
 	s.Authentication, s.LanAllowedIPs = from.Authentication, from.LanAllowedIPs
 	s.Interface, s.TunDevice = from.Interface, from.TunDevice
