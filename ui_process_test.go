@@ -53,7 +53,7 @@ func processUI(t *testing.T) *UI {
 			{ID: "c", URL: "https://other.net/api/*", Do: process.DoMap, To: "https://staging.other.net/$1", Off: true},
 		}}
 		s.Processing = ProcessingView{Here: true, State: processRuns, Cert: CertView{Made: true, Trusted: true, Name: "Bowel HTTPS 2026-12-27", Fingerprint: strings.TrimSuffix(strings.Repeat("A1:", 32), ":"), Until: time.Date(2028, 12, 27, 0, 0, 0, 0, time.Local)}}
-		s.Manager = WareView{Owned: true}
+		s.Pro = WareView{Owned: true}
 	})
 	u.act.reqs.list.Set(reqFixture())
 	u.act.reqs.ask = reqDetailFixture
@@ -312,22 +312,22 @@ func TestTierOffer(t *testing.T) {
 	u := processUI(t)
 	u.editSnap(func(s *Snapshot) {
 		s.Processing.State = processLocked
-		s.Manager = WareView{Sold: true, Price: "$88.88"}
+		s.Pro = WareView{Sold: true, Price: "$88.88"}
 	})
 	u.act.reqs.list.Set(nil)
 	u.page.Set("settings")
 	tt := settled(u.view, 390, 844)
 	u.phoneOpenSection("process")
 	phoneSettle(tt)
-	if miss := lacks(tt, managerName, "购买 $88.88", "恢复购买"); miss != "" {
+	if miss := lacks(tt, proName, "购买 $88.88", "恢复购买"); miss != "" {
 		t.Errorf("the offer lacks %q: %q", miss, tt.Texts())
 	}
 	if lacks(tt, "改写规则") == "" {
 		t.Error("the options show before it is bought")
 	}
 	shot(t, tt, "phone-offer")
-	if len(managerName) > 30 {
-		t.Errorf("%q is too long for the App Store", managerName)
+	if len(proName) > 30 {
+		t.Errorf("%q is too long for the App Store", proName)
 	}
 }
 

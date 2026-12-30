@@ -24,7 +24,7 @@ import (
 var processIcon = icon(`<path d="M3 7h11"/><path d="m11 4 3 3-3 3"/><path d="M21 17H10"/><path d="m13 14-3 3 3 3"/><circle cx="19" cy="7" r="2"/><circle cx="5" cy="17" r="2"/>`)
 
 func (u *UI) processSection(p *pal, _ settings.Settings) {
-	ui.DynamicOn(func() bool { m := u.snap.Get().Manager; return m.Sold && !m.Owned }, func(locked bool) {
+	ui.DynamicOn(func() bool { m := u.snap.Get().Pro; return m.Sold && !m.Owned }, func(locked bool) {
 		if locked {
 			u.tierOffer(p)
 			return
@@ -52,8 +52,8 @@ func (u *UI) tierOffer(p *pal) {
 			optRow(p, it[0], it[1], func() {})
 		}
 	})
-	optGroup(p, managerName, func() {
-		u.wareRows(p, "tier", managerProduct, managerView,
+	optGroup(p, proName, func() {
+		u.wareRows(p, "tier", proProduct, proView,
 			i18n.T("没有订阅，由 App Store 收款", "No subscription; the App Store takes the payment"),
 			i18n.T("换了设备或重装后，用买它的 Apple 账户恢复", "On a new device or after reinstalling, restore it with the Apple Account that bought it"))
 	})

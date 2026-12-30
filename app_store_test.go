@@ -30,7 +30,7 @@ type fakeStore struct {
 }
 
 func ownedStore(ids ...string) *fakeStore {
-	f := &fakeStore{has: map[string]bool{}, prices: map[string]string{managerProduct: "$88.88", tvProduct: "$8.88"}, buy: "bought"}
+	f := &fakeStore{has: map[string]bool{}, prices: map[string]string{proProduct: "$88.88", tvProduct: "$8.88"}, buy: "bought"}
 	for _, id := range ids {
 		f.has[id] = true
 	}
@@ -101,7 +101,7 @@ func TestManagerIsBoughtOnAnIPhone(t *testing.T) {
 	f.buy = "canceled"
 	phoneStore(t, f)
 	a := tunnelApp(t)
-	view := func() WareView { return a.wareView(managerProduct) }
+	view := func() WareView { return a.wareView(proProduct) }
 	processSet(t, a, true, []string{"example.com"})
 	processWait(t, func() bool { return view().Price == "$88.88" })
 	if v := view(); !v.Sold || v.Owned {
@@ -110,18 +110,18 @@ func TestManagerIsBoughtOnAnIPhone(t *testing.T) {
 	if viewOf(a, true).State != processLocked || a.coreProcessing(a.settings.Get()) != nil || a.installCert() == nil {
 		t.Error("it works unbought")
 	}
-	if err := a.buy(managerProduct); err != nil || a.ownsManager() {
+	if err := a.buy(proProduct); err != nil || a.ownsPro() {
 		t.Errorf("canceled: %v", err)
 	}
 	f.buy = "pending"
-	if err := a.buy(managerProduct); err != nil || a.ownsManager() || view().Note == "" || view().Busy != "" {
+	if err := a.buy(proProduct); err != nil || a.ownsPro() || view().Note == "" || view().Busy != "" {
 		t.Errorf("pending: %v %+v", err, view())
 	}
-	if err := a.restore(managerProduct); err == nil {
+	if err := a.restore(proProduct); err == nil {
 		t.Error("restored what was never bought")
 	}
-	f.set(managerProduct, true) // approved
-	processWait(t, a.ownsManager)
+	f.set(proProduct, true) // approved
+	processWait(t, a.ownsPro)
 	if v := view(); v.Note != "" {
 		t.Errorf("%+v", v)
 	}
@@ -132,12 +132,12 @@ func TestManagerIsBoughtOnAnIPhone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !b.ownsManager() {
+	if !b.ownsPro() {
 		t.Error("forgotten at the next start")
 	}
 	f.fail(nil)
-	f.set(managerProduct, false) // refunded
-	processWait(t, func() bool { return !b.ownsManager() })
+	f.set(proProduct, false) // refunded
+	processWait(t, func() bool { return !b.ownsPro() })
 }
 
 // The two are bought apart: neither brings the other, and an iPhone's VPN
@@ -150,16 +150,16 @@ func TestPurchasesAreApart(t *testing.T) {
 	if err := a.vpnAllowed(); err != nil {
 		t.Errorf("an iPhone's VPN asks for a purchase: %v", err)
 	}
-	if err := a.buy(tvProduct); err != nil || !a.owns(tvProduct) || a.ownsManager() {
-		t.Errorf("Apple TV bought: %v, it is owned %v, the manager %v", err, a.owns(tvProduct), a.ownsManager())
+	if err := a.buy(tvProduct); err != nil || !a.owns(tvProduct) || a.ownsPro() {
+		t.Errorf("Apple TV bought: %v, it is owned %v, Pro %v", err, a.owns(tvProduct), a.ownsPro())
 	}
 	if viewOf(a, true).State != processLocked {
 		t.Error("the Apple TV's purchase unlocked 请求处理")
 	}
 	f.set(tvProduct, false)
 	processWait(t, func() bool { return !a.owns(tvProduct) })
-	if err := a.buy(managerProduct); err != nil || !a.ownsManager() || a.owns(tvProduct) {
-		t.Errorf("the manager bought: %v, it is owned %v, the Apple TV's %v", err, a.ownsManager(), a.owns(tvProduct))
+	if err := a.buy(proProduct); err != nil || !a.ownsPro() || a.owns(tvProduct) {
+		t.Errorf("Pro bought: %v, it is owned %v, the Apple TV's %v", err, a.ownsPro(), a.owns(tvProduct))
 	}
 }
 
@@ -183,7 +183,7 @@ func TestNothingIsSoldElsewhere(t *testing.T) {
 	t.Cleanup(func() { newStore = saved })
 	newStore = func() (iosstore.Store, error) { t.Error("asked for an App Store"); return nil, errors.ErrUnsupported }
 	a, _ := processApp(t)
-	for _, id := range []string{managerProduct, tvProduct} {
+	for _, id := range []string{proProduct, tvProduct} {
 		if v := a.wareView(id); v.Sold || !v.Owned {
 			t.Errorf("%s: %+v", id, v)
 		}
@@ -237,8 +237,8 @@ func TestAppleTVsVPNIsBought(t *testing.T) {
 	f := ownedStore()
 	forgot := tvStore(t, f)
 	a := tunnelApp(t)
-	if v := a.wareView(managerProduct); v.Sold {
-		t.Error("Central Network Manager is sold on an Apple TV")
+	if v := a.wareView(proProduct); v.Sold {
+		t.Error("Bowel Pro is sold on an Apple TV")
 	}
 	if a.processOn(settings.Settings{ProcessingOn: true, Processing: settings.Processing{Sites: []string{"example.com"}}}) {
 		t.Error("an Apple TV processes requests")

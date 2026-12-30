@@ -309,9 +309,9 @@ func TestProcessingThroughTheCore(t *testing.T) {
 // The tunnel's engine is another program's: the app leaves it the setup, on
 // ports that stay from one run to the next, and reads what it recorded.
 func TestProcessingInTheTunnel(t *testing.T) {
-	phoneStore(t, ownedStore(managerProduct))
+	phoneStore(t, ownedStore(proProduct))
 	a, _ := processApp(t)
-	processWait(t, a.ownsManager)
+	processWait(t, a.ownsPro)
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "hi") }))
 	defer site.Close()
 	processSet(t, a, true, []string{"example.com"}, process.Rule{ID: "a", URL: "example.com/*", Do: process.DoBlock})
@@ -337,7 +337,7 @@ func TestProcessingInTheTunnel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	processWait(t, b.ownsManager)
+	processWait(t, b.ownsPro)
 	if q := b.coreProcessing(b.settings.Get()); q == nil || q.Addr != p.Addr || q.Pass != p.Pass || q.BackPort != p.BackPort {
 		t.Errorf("the next run has %+v, not %+v", q, p)
 	}

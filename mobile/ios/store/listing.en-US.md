@@ -105,5 +105,5 @@ Each has a name (30 characters at most) and a description (45 at most).
 
 | Product | Name | Description |
 |---|---|---|
-| com.willingforce.bowel.manager | Bowel: Central Network Manager | See and rewrite requests of sites you pick |
+| com.willingforce.bowel.pro | Bowel Pro | See and rewrite requests of sites you pick |
 | com.willingforce.bowel.tv | Bowel for Apple TV | Turns on the VPN on your Apple TV |

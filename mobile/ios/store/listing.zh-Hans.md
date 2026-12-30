@@ -105,5 +105,5 @@ Bowel 通过系统的 VPN 功能在设备上分配流量。VPN 扩展基于 miho
 
 | 商品 | 名字 | 说明 |
 |---|---|---|
-| com.willingforce.bowel.manager | Bowel: Central Network Manager | 查看和改写你选中的网站的请求 |
+| com.willingforce.bowel.pro | Bowel Pro | 查看和改写你选中的网站的请求 |
 | com.willingforce.bowel.tv | Bowel for Apple TV | 在 Apple TV 上开启 VPN |

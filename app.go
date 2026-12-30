@@ -3666,7 +3666,7 @@ func (a *App) snapshot() Snapshot {
 		Core:          Core{State: string(cs.State), Version: cs.Version, Memory: a.mon.Now().Memory, Error: cs.Error},
 		Routes:        []RouteView{},
 		Providers:     []ProviderView{},
-		Processing:    a.processingView(s, on), Manager: a.wareView(managerProduct), AppleTV: a.wareView(tvProduct),
+		Processing:    a.processingView(s, on), Pro: a.wareView(proProduct), AppleTV: a.wareView(tvProduct),
 	}
 
 	// Takeover, as it really is.

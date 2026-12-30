@@ -13,7 +13,7 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 )
 
-func managerView(s Snapshot) WareView { return s.Manager }
+func proView(s Snapshot) WareView     { return s.Pro }
 func appleTVView(s Snapshot) WareView { return s.AppleTV }
 
 // buyWord is what the button that buys v says: its price, or, without one,

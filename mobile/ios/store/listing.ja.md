@@ -105,5 +105,5 @@ Bowel は、システムの VPN 機能を使って端末内で通信を振り分
 
 | 商品 | 名前 | 説明 |
 |---|---|---|
-| com.willingforce.bowel.manager | Bowel: Central Network Manager | 選んだサイトのリクエストを確認し、書き換え |
+| com.willingforce.bowel.pro | Bowel Pro | 選んだサイトのリクエストを確認し、書き換え |
 | com.willingforce.bowel.tv | Bowel for Apple TV | Apple TV で VPN をオンにできます |
