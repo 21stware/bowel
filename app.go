@@ -161,6 +161,7 @@ type App struct {
 	nodeProxies map[string]mihomo.Proxy
 	pings       map[string]pingResult
 	bandwidth   map[string]bandwidthResult // each node's last download test, by node
+	bwRuns      map[string]*bandwidthRun   // the download tests under way, by route id
 	pingMu      sync.Mutex                 // guards pingEnv
 	pingEnv     pingEnv
 	names       nameChecks // lookups of failed nodes' server names (app_nodedns.go)
@@ -3618,6 +3619,7 @@ func (a *App) snapshot() Snapshot {
 	sys, proxyErr, px, provNodes, you := a.sys, a.proxyErr, a.proxies, a.provNodes, a.you
 	note := a.switched // taken with px: a refresh may record a newer switch
 	pings, bandwidth, picks := a.pings, a.bandwidth, a.picks
+	runs := a.bandwidthRunsLocked()
 	openAtLogin, loginAdmin := a.openAtLogin, a.loginNeedsAdmin
 	gwp, gwErr := a.gwProbe, a.gwErr
 	pending := make([]string, 0, len(a.pending))
@@ -3766,11 +3768,15 @@ func (a *App) snapshot() Snapshot {
 				through = px[rv.Node]
 			}
 			rv.Main, rv.Sites = rv.Targets[0], siteViews(&a.refused, rv.Targets[1:], rv.Node, through, stale, now)
+			if run, ok := runs[r.ID]; ok {
+				rv.DownloadRun = &run
+			}
 			if r.Policy.ByDownload() {
 				pk, ok := picks[r.ID]
 				d := &DownloadPickView{Node: pk.Node, Mbps: float64(pk.Bps) / 1e6, At: pk.At, Next: now}
 				if ok {
-					d.Next = pk.At.Add(time.Duration(r.Policy.DownloadEvery) * time.Hour)
+					d.Next = pk.from().Add(time.Duration(r.Policy.DownloadEvery) * time.Hour)
+					d.Stopped = pk.Stopped.After(pk.At)
 				}
 				if d.Node != "" {
 					d.Node = a.listedNode(d.Node, provNodes)

@@ -1553,7 +1553,7 @@ func (u *UI) provTestBtn(p *pal, pv ProviderView) {
 					go u.app.stopProviderTest(id)
 				}
 			}).Children(func() {
-				ui.Box().Style(style.Width(8), style.Height(8), style.Radius(p.r(radiusMark)), style.Background(p.signal), style.NoShrink(true))
+				stopMark(p)
 				shimmer(p.word(i18n.T("停止", "Stop")).Style(style.FontSize(textMeta), style.FontWeight(500), style.TextColor(p.ink), style.NoWrap(true)), true, p)
 			})
 			return

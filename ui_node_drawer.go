@@ -20,7 +20,6 @@ import (
 	"github.com/oboo/moho/internal/i18n"
 	"github.com/oboo/moho/internal/routes"
 	"github.com/oboo/moho/internal/settings"
-	"github.com/oboo/moho/internal/speed"
 )
 
 // drawerUI is the drawer's state. The filters last as long as it is open.
@@ -703,16 +702,16 @@ func (u *UI) providerNameNow(id string) string {
 // of them, a download, and the sites themselves.
 func (u *UI) drawerTests(p *pal, rid string, names func() []string) {
 	d := &u.drawer
-	ui.DynamicOn(func() string {
-		switch {
-		case u.pending(bandwidthKey(rid)):
-			return i18n.T("下载测速中…", "Downloading…")
-		case u.pending("test:" + rid), u.pending("site:" + rid):
-			return i18n.T("测速中…", "Testing…")
+	type test struct{ testing, downloading bool }
+	ui.DynamicOn(func() test {
+		return test{u.pending("test:"+rid) || u.pending("site:"+rid), u.pending(bandwidthKey(rid))}
+	}, func(t test) {
+		if t.downloading {
+			u.downloadStopBtn(p, rid)
+			return
 		}
-		return ""
-	}, func(busy string) {
-		if busy != "" {
+		if t.testing {
+			busy := i18n.T("测速中…", "Testing…")
 			b := ui.ButtonBase().Key("test").Label(busy).Disabled(true).DimDisabled(false).Busy(true)
 			col := ctlFrame(b, p, ctlPlain, ctlM)
 			b.Children(func() { shimmer(ctlWord(p, busy, col, 500), true, p) })
@@ -738,13 +737,8 @@ func (u *UI) drawerTests(p *pal, rid string, names func() []string) {
 			if u.policyNow(rid).ByDownload() && !r.Direct {
 				label = i18n.T("现在测一轮…", "Test round now…")
 			}
-			m.Item(label).ID("bw").Subtitle(i18n.T("经延迟最低的几个节点下载测速文件，开始前会先告诉你用掉多少流量", "Downloads a test file through the few nodes with the lowest delay. You're told how much traffic it uses before it starts")).OnClick(func() {
-				list := names()
-				if u.app != nil {
-					u.home.bwPlan = u.app.planBandwidth(rid, list)
-				} else { // a test's UI
-					u.home.bwPlan = bandwidthPlan{Nodes: list, Cap: speed.DownloadCap, MaxBytes: int64(len(list)) * speed.DownloadCap, URL: settings.Defaults.DownloadURL}
-				}
+			m.Item(label).ID("bw").Subtitle(i18n.T("经延迟最低的几个节点或列出的全部节点下载测速文件，开始前会先告诉你用掉多少流量", "Downloads a test file through the few nodes with the lowest delay, or every node listed. You're told how much traffic it uses before it starts")).OnClick(func() {
+				u.planDownloads(rid, names())
 				d.sub.Set("bw")
 			})
 			m.Separator()
@@ -1040,14 +1034,14 @@ func (u *UI) drawerStep(p *pal, rid, sub string) {
 		ui.Row().Style(s.Padding(10, paneX, 0, paneX), s.NoShrink(true)).Children(func() {
 			link(p, i18n.T("‹ 返回", "‹ Back"), back)
 		})
-		ui.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(10, paneX, 20, paneX)).Children(func() {
-			ui.Column().Style(s.Gap(space3), s.Width(520)).Children(func() {
-				if sub == "sites" {
-					u.targetsBody(p, rid, back)
-					return
-				}
+		if sub == "bw" { // which scrolls its nodes alone
+			ui.Column().Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(10, paneX, 20, paneX), s.Gap(space3)).Children(func() {
 				u.bandwidthBody(p, rid, u.home.bwPlan, back)
 			})
+			return
+		}
+		ui.ScrollView().Style(s.Grow(1), s.Basis(0), s.MinHeight(0), s.Padding(10, paneX, 20, paneX)).Children(func() {
+			ui.Column().Style(s.Gap(space3), s.Width(520)).Children(func() { u.targetsBody(p, rid, back) })
 		})
 	})
 }
