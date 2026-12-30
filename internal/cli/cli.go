@@ -6,7 +6,8 @@
 // (app_cli.go, app_mcp.go in the main package).
 //
 // Exit codes: 0 done, 1 it failed (bowel isn't running, the app refused),
-// 2 the command line was wrong.
+// 2 the command line was wrong, 100 `bowel update --check` found a new
+// version.
 package cli
 
 import (
@@ -49,6 +50,11 @@ type Env struct {
 	// SubmitSkin is `bowel skin submit` (skin.go): it calls confirm before
 	// anything is published, and publishes nothing when that fails.
 	SubmitSkin func(ctx context.Context, args []string, confirm func(SkinSubmission) error) error
+	// Update is `bowel update` with no bowel running (update.go).
+	Update UpdateFunc
+	// AuthorizeTun is `bowel tun authorize`: it installs the core TUN runs
+	// on with sudo at this terminal. done is false when it was already.
+	AuthorizeTun func() (done bool, err error)
 	// Password asks for a password at the terminal, unechoed; nil is the
 	// terminal's own, where there is one.
 	Password func(prompt string) (string, error)
@@ -227,9 +233,12 @@ func Run(env Env) int {
 		c.cl.close()
 	}
 	var ue *usageError
+	var code exitCode
 	switch {
 	case err == nil:
 		return ExitOK
+	case errors.As(err, &code):
+		return int(code)
 	case errors.Is(err, errHelp):
 		writeHelp(c.out, c.path)
 		return ExitOK

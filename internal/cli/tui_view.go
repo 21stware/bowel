@@ -330,7 +330,12 @@ func (t *tui) pageHints(tab int, all bool) []hint {
 	switch tab {
 	case tabHome:
 		own := []hint{{enterKey, i18n.T("切换开关 / 选节点", "Toggle / choose node")}, {"a", i18n.T("加订阅", "Add subscription")}, {"m", i18n.T("模式", "Mode")}}
-		if !all { // the help has them apart
+		if all || t.upd.Available && t.upd.Status != "downloading" {
+			own = append(own, hint{"U", i18n.T("更新 Bowel", "Update Bowel")})
+		}
+		if all {
+			own = append(own, hint{"c", i18n.T("检查更新", "Check for updates")})
+		} else { // the help has them apart
 			own = append(own, t.groupHints(false)...)
 		}
 		return own
@@ -505,6 +510,7 @@ func (t *tui) pageLines(h int) []string {
 		facts := c.statusFacts(t.st)
 		today := fmt.Sprintf("%s ↓ %s ↑ %s", i18n.T("今日", "today"), fmtBytes(t.st.Traffic.TodayDown), fmtBytes(t.st.Traffic.TodayUp))
 		out = append(out, "  "+t.paint(gray, facts[0][1]+" · "+today))
+		out = append(out, t.updateLines()...)
 		if t.st.Providers == 0 {
 			out = append(out, "", "  "+t.paint(yellow, i18n.T("还没有订阅，流量都在直连。按 a 添加订阅地址。", "No subscription yet, so traffic goes direct. Press a to add one.")))
 		}

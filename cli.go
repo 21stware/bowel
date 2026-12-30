@@ -45,6 +45,8 @@ func runCLI(args []string) int {
 			"devtools": runDevtoolsCLI,
 			"skin":     runSkinCLI,
 		},
-		SubmitSkin: submitSkin,
+		SubmitSkin:   submitSkin,
+		Update:       updateHere(data, cli.Agent(os.Getenv)), // app_update_cli.go
+		AuthorizeTun: func() (bool, error) { return authorizeTunHere(data) },
 	})
 }

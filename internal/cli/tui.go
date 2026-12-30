@@ -136,6 +136,11 @@ type tui struct {
 	provs   []providerView
 	set     settingsView
 	setKeys []string // the settings the page lists, sorted
+	// upd is where updating Bowel has got to (tui_update.go). noUpdate: the
+	// running one can't say. checked: the user asked whether there is a new
+	// version, and is told when there is none too.
+	upd               updateInfo
+	noUpdate, checked bool
 	// err is why the last read failed: bowel is gone, most likely.
 	err error
 
@@ -199,6 +204,7 @@ func runTUI(c *Ctx) error {
 	tick := time.NewTicker(time.Second)
 	defer tick.Stop()
 	t.poll(true)
+	_ = t.loadUpdate("due") // a daemon looks for a new version only when asked
 	t.draw()
 	for !t.quit {
 		select {
@@ -250,6 +256,9 @@ func (t *tui) poll(all bool) {
 	slow := all || t.ticks%5 == 0
 	if p := t.pick; p != nil && (slow || t.ticks%2 == 0) {
 		t.loadNodes(false)
+	}
+	if t.tab == tabHome {
+		t.pollUpdate(slow)
 	}
 	if all || t.tab == tabConns {
 		args := map[string]any{"limit": 200}
@@ -776,6 +785,10 @@ func (t *tui) handlePage(r rune) {
 			t.flip(t.toggles()[0])
 		case 'a':
 			t.addProvider()
+		case 'c':
+			t.checkUpdate()
+		case 'U':
+			t.startUpdate()
 		default:
 			t.groupKey(r)
 		}
