@@ -107,7 +107,7 @@ app_process*.go, app_mcp_process.go  its setup, its certificate and its state in
 ui_process.go, ui_requests.go  设置 › 请求处理, with the rule editor and, on iOS, what sells it; 活动 › 请求
 internal/core/process.go   the detour through it in the core's config
 internal/trust             the system's trust in the certificate: install, remove, ask
-app_store.go, ui_store.go, internal/iosstore  what the App Store sells (StoreKit 2, Swift), each bought once and apart: "Bowel Pro"
+app_store.go, ui_store.go, internal/iosstore  what the App Store sells (StoreKit 2, Swift), each bought once and apart: "Bowel Pro" (off until `proForSale`)
                            on an iPhone and an iPad, and "Bowel for Apple TV", without which an Apple TV's VPN stays off
                            (vpnAllowed at the switches, vpnStart at the tunnel)
 internal/droidvpn          Android's VpnService, the tile and the boot receiver (Kotlin), in a process of their own, ":vpn",

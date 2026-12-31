@@ -251,17 +251,21 @@ func TestSettingsIOSRows(t *testing.T) {
 		}
 	}
 	// 入站 is the core's ports and who may use them: the tunnel has none.
+	// 请求处理 waits on iOS for what unlocks it to be sold.
 	for _, c := range []struct {
-		name        string
-		mobile, ios bool
-		mcp, in     bool
-	}{{"a computer", false, false, true, true}, {"Android", true, false, false, true}, {"iOS", true, true, false, false}} {
+		name             string
+		mobile, ios      bool
+		mcp, in, process bool
+	}{{"a computer", false, false, true, true, true}, {"Android", true, false, false, true, false}, {"iOS", true, true, false, false, proForSale}} {
 		secs := platformSections(settingsSections, c.mobile, c.ios)
 		if got := slicesHasID(secs, "mcp"); got != c.mcp {
 			t.Errorf("%s: MCP a section %v, want %v", c.name, got, c.mcp)
 		}
 		if got := slicesHasID(secs, "inbound"); got != c.in {
 			t.Errorf("%s: 入站 a section %v, want %v", c.name, got, c.in)
+		}
+		if got := slicesHasID(secs, "process"); got != c.process {
+			t.Errorf("%s: 请求处理 a section %v, want %v", c.name, got, c.process)
 		}
 	}
 }

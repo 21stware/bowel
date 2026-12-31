@@ -2,7 +2,7 @@
 
 Pick a few sites to see every request and response between your apps and them, and change them by rules. Every other site goes as it always did: it doesn't come through here and is never decrypted.
 
-It is free on macOS, Windows and Linux. On an iPhone or iPad it takes "Bowel Pro", bought once in the app. Android and Apple TV don't have it yet.
+It is free on macOS, Windows and Linux. iPhone, iPad, Android and Apple TV don't have it yet.
 
 ## Turning it on
 
@@ -22,11 +22,10 @@ Decrypting HTTPS takes a certificate of Bowel's own that the system trusts. It i
 | macOS | Choose Install; the system asks you to confirm |
 | Windows | Choose Install; the system shows a window to confirm |
 | Linux | Choose Install; the system asks for an administrator's password |
-| iPhone, iPad | Three steps: download the profile in Safari; install it in Settings › General › VPN & Device Management; turn it on in Settings › General › About › Certificate Trust Settings |
 
 Firefox, and Chrome on Linux, keep certificate lists of their own: save the certificate with "Export the certificate" and import the file in their settings. The file doesn't hold the key.
 
-When you no longer need it, choose "Delete the certificate": the system stops trusting it and its key is deleted. On an iPhone or iPad you delete the profile yourself, in Settings › General › VPN & Device Management.
+When you no longer need it, choose "Delete the certificate": the system stops trusting it and its key is deleted.
 
 ## Looking at requests
 
@@ -34,7 +33,7 @@ Each row is one request: its status code, method, address, size and time. The se
 
 Select a row for its details: the headers and bodies of both sides, the rules that ran, and where it went if a rule changed that. "Copy as cURL" gives a command that repeats it in a terminal, and "Make a rule from it" starts a rule for its address.
 
-Requests are kept in memory alone and never written to disk. On a computer they are gone when Bowel quits, and on an iPhone or iPad when the VPN turns off. Of a large body only the beginning is kept.
+Requests are kept in memory alone and never written to disk. They are gone when Bowel quits. Of a large body only the beginning is kept.
 
 ## Rewrite rules
 

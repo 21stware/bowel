@@ -8,7 +8,7 @@ This page lists what Bowel can't do yet, what each platform lacks, and how far e
 | --- | --- |
 | Gateway mode | Android. On Windows it is manual only: Bowel doesn't hand out the LAN's addresses there, so each device is pointed at the computer by hand, and what a device sends to an address it didn't get from the gateway's DNS goes to the router, past Bowel; see [gateway mode](../gateway.md#windows) |
 | Developer tools (terminal, Git, Docker) | Windows, Android. On Windows, Download sources (npm, pip, Go, Cargo) work and the rest isn't shown. On Linux, Docker means Colima only; the system's own dockerd isn't supported yet |
-| [Request handling](requests.md) | Android, Apple TV. On an iPhone or iPad it is bought separately |
+| [Request handling](requests.md) | iPhone, iPad, Android, Apple TV |
 | The VPN on Apple TV | It is bought separately there, once, as "Bowel for Apple TV". Adding nodes and looking at the pages needs no purchase |
 | Download test | The command line has no download test you start yourself; see [Download test](routes.md#download-test) |
 | MCP server, command line and `bowel daemon` | Android |
