@@ -1774,20 +1774,10 @@
     "ja": "macOS、Windows、Android の Bowel に、Wi-Fi ごとの切り替え、スクリプト、モジュールの 3 つを追加します。今ある機能はすべて無料のままです。",
     "ko": "macOS, Windows, Android의 Bowel에 Wi-Fi별 전환, 스크립트, 모듈 세 가지를 더합니다. 지금 있는 기능은 모두 그대로 무료입니다."
   },
-  "once, no subscription": {
-    "zh-Hant": "一次付清，沒有訂閱",
-    "ja": "買い切り、サブスクリプションなし",
-    "ko": "한 번만 결제, 구독 없음"
-  },
   "All three tools, including the ones still being made": {
     "zh-Hant": "三樣工具全部包含，還在做的也算在內",
     "ja": "3 つすべて。開発中のものも含みます",
     "ko": "세 가지 모두, 아직 만드는 중인 것도 포함"
-  },
-  "One person, on up to 5 of your own devices": {
-    "zh-Hant": "一人使用，最多 5 台自己的裝置",
-    "ja": "1 人用。自分のデバイス 5 台まで",
-    "ko": "1인용, 본인 기기 최대 5대"
   },
   "Your money back within 14 days, for any reason": {
     "zh-Hant": "14 天內可全額退款，不問理由",
@@ -1919,23 +1909,13 @@
     "ja": "購入の流れ",
     "ko": "구매 방법"
   },
-  "Pay by card": {
-    "zh-Hant": "刷卡付款",
-    "ja": "カードで支払う",
-    "ko": "카드로 결제"
-  },
-  "Stripe takes the payment. We never see your card number. Any tax is shown before you pay.": {
-    "zh-Hant": "付款由 Stripe 處理，我們看不到你的卡號。如有稅金，付款前會列出。",
-    "ja": "支払いは Stripe が処理し、カード番号が私たちに伝わることはありません。税金がかかる場合は、支払いの前に表示されます。",
-    "ko": "결제는 Stripe가 처리하며, 저희는 카드 번호를 볼 수 없습니다. 세금이 있으면 결제 전에 표시됩니다."
-  },
   "Get your key by email": {
-    "zh-Hant": "從電子郵件收到金鑰",
+    "zh-Hant": "從電子郵件收到啟用碼",
     "ja": "メールでキーを受け取る",
     "ko": "이메일로 키 받기"
   },
   "It goes to the address you give at checkout. There is no account to make.": {
-    "zh-Hant": "金鑰會寄到你結帳時填的信箱，不需要註冊帳號。",
+    "zh-Hant": "啟用碼會寄到你結帳時填的信箱，不需要註冊帳號。",
     "ja": "購入時に入力したアドレスに届きます。アカウントの登録は不要です。",
     "ko": "결제할 때 입력한 주소로 보내 드립니다. 계정을 만들 필요가 없습니다."
   },
@@ -1943,11 +1923,6 @@
     "zh-Hant": "在 Bowel 裡輸入",
     "ja": "Bowel に入力する",
     "ko": "Bowel에 입력"
-  },
-  "Paste the key in Settings on each of your devices, and Bowel Pro is on.": {
-    "zh-Hant": "在每台裝置的設定裡貼上金鑰，Bowel Pro 就開通了。",
-    "ja": "各デバイスの設定にキーを貼り付けると、Bowel Pro が使えるようになります。",
-    "ko": "각 기기의 설정에 키를 붙여 넣으면 Bowel Pro가 켜집니다."
   },
   "What if scripts or modules never come?": {
     "zh-Hant": "如果指令稿或模組一直沒推出呢？",
@@ -1984,11 +1959,6 @@
     "ja": "仕事で使えますか？",
     "ko": "업무에 써도 되나요?"
   },
-  "Like Bowel itself, it is for personal and other noncommercial use. For use at work, write to <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> about a commercial license.": {
-    "zh-Hant": "和 Bowel 本身一樣，只限個人和其他非商業用途。工作上要用，請寫信到 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> 洽詢商業授權。",
-    "ja": "Bowel 本体と同じく、個人利用などの非商用に限ります。仕事で使う場合は、<a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> まで商用ライセンスをお問い合わせください。",
-    "ko": "Bowel 자체와 마찬가지로 개인 용도와 그 밖의 비상업적 용도로만 쓸 수 있습니다. 업무에 쓰려면 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>로 상업용 라이선스를 문의해 주세요."
-  },
   "How do I get a refund?": {
     "zh-Hant": "怎麼退款？",
     "ja": "返金を受けるには？",
@@ -1998,11 +1968,6 @@
     "zh-Hant": "請在 14 天內，用購買時的信箱寫信到 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>。詳情見<a href=\"/refund/\">退款政策</a>。",
     "ja": "14 日以内に、購入時のアドレスから <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> へメールをください。詳しくは<a href=\"/refund/\">返金ポリシー</a>をご覧ください。",
     "ko": "14일 이내에 구매할 때 쓴 주소로 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>에 메일을 보내 주세요. 자세한 내용은 <a href=\"/refund/\">환불 정책</a>에 있습니다."
-  },
-  "Bowel Pro adds switching by Wi-Fi, JavaScript scripts and modules to Bowel on macOS, Windows and Android. US$14.99, paid once.": {
-    "zh-Hant": "Bowel Pro 為 macOS、Windows、Android 上的 Bowel 加上依 Wi-Fi 切換、JavaScript 指令稿和模組。US$14.99，一次付清。",
-    "ja": "Bowel Pro は、macOS、Windows、Android の Bowel に、Wi-Fi ごとの切り替え、JavaScript のスクリプト、モジュールを追加します。US$14.99 の買い切りです。",
-    "ko": "Bowel Pro는 macOS, Windows, Android의 Bowel에 Wi-Fi별 전환, JavaScript 스크립트, 모듈을 더합니다. US$14.99, 한 번만 결제합니다."
   },
   "An example": {
     "zh-Hant": "範例",
@@ -2044,45 +2009,15 @@
     "ja": "ライセンス",
     "ko": "라이선스"
   },
-  "It is for one person, on up to 5 devices of your own. It doesn't expire.": {
-    "zh-Hant": "供一人使用，最多 5 台自己的裝置，沒有期限。",
-    "ja": "1 人用で、自分のデバイス 5 台まで使えます。期限はありません。",
-    "ko": "한 사람이 본인 기기 최대 5대에서 쓸 수 있습니다. 만료되지 않습니다."
-  },
-  "It is for personal and other noncommercial use. For use at work, write to us about a commercial license.": {
-    "zh-Hant": "只限個人和其他非商業用途。工作上要用，請寫信洽詢商業授權。",
-    "ja": "個人利用などの非商用に限ります。仕事で使う場合は、商用ライセンスをお問い合わせください。",
-    "ko": "개인 용도와 그 밖의 비상업적 용도로만 쓸 수 있습니다. 업무에 쓰려면 상업용 라이선스를 문의해 주세요."
-  },
-  "Don't publish, share or resell your key. We can end the license of a key that is.": {
-    "zh-Hant": "請勿公開、分享或轉售金鑰。違反時，我們可以終止該金鑰的授權。",
-    "ja": "キーを公開、共有、転売しないでください。そうしたキーのライセンスは、当社が終了できます。",
-    "ko": "키를 공개하거나 공유하거나 되팔지 마세요. 그런 키의 라이선스는 당사가 종료할 수 있습니다."
-  },
-  "The free parts of Bowel stay under <a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">their own license</a>.": {
-    "zh-Hant": "Bowel 的免費部分仍適用<a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">它自己的授權</a>。",
-    "ja": "Bowel の無料部分には、これまでどおり<a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">別のライセンス</a>が適用されます。",
-    "ko": "Bowel의 무료 부분에는 <a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">별도의 라이선스</a>가 그대로 적용됩니다."
-  },
   "Price and payment": {
     "zh-Hant": "價格與付款",
     "ja": "価格と支払い",
     "ko": "가격과 결제"
   },
-  "US$14.99, paid once. Nothing renews. Stripe processes the payment, and any tax is shown before you pay.": {
-    "zh-Hant": "US$14.99，一次付清，不會自動續費。付款由 Stripe 處理，如有稅金，付款前會列出。",
-    "ja": "US$14.99 の買い切りで、自動更新はありません。支払いは Stripe が処理し、税金がかかる場合は支払いの前に表示されます。",
-    "ko": "US$14.99를 한 번만 결제하며 자동 갱신은 없습니다. 결제는 Stripe가 처리하고, 세금이 있으면 결제 전에 표시됩니다."
-  },
   "Delivery": {
     "zh-Hant": "交付",
     "ja": "お届け",
     "ko": "전달"
-  },
-  "We email your key to the address you give at checkout, usually within minutes. If it hasn't come after a day, write to us.": {
-    "zh-Hant": "我們會把金鑰寄到你結帳時填的信箱，通常幾分鐘內就會收到。過了一天還沒收到，請寫信給我們。",
-    "ja": "購入時に入力したアドレスにキーをメールで送ります。通常は数分で届きます。1 日たっても届かない場合は、ご連絡ください。",
-    "ko": "결제할 때 입력한 주소로 키를 보내 드리며, 보통 몇 분 안에 도착합니다. 하루가 지나도 오지 않으면 메일을 보내 주세요."
   },
   "Refunds": {
     "zh-Hant": "退款",
@@ -2149,11 +2084,6 @@
     "ja": "返金の時期",
     "ko": "환불 시기"
   },
-  "It goes back to the card you paid with. Banks usually take 5 to 10 business days to show it. Your license ends when we send the refund.": {
-    "zh-Hant": "款項會退回你付款用的卡，銀行通常需要 5 到 10 個工作天才會入帳。退款送出後，授權即終止。",
-    "ja": "お支払いに使ったカードに戻します。カードに反映されるまで、通常 5〜10 営業日かかります。返金の手続きと同時に、ライセンスは終了します。",
-    "ko": "결제한 카드로 돌려 드리며, 은행에서 표시되기까지 보통 영업일 기준 5~10일이 걸립니다. 환불을 보내면 라이선스는 종료됩니다."
-  },
   "After 14 days": {
     "zh-Hant": "超過 14 天",
     "ja": "14 日を過ぎたら",
@@ -2198,5 +2128,105 @@
     "zh-Hant": "購買 Bowel Pro 後 14 天內可全額退款，不問理由。說明如何申請，以及款項何時到帳。",
     "ja": "Bowel Pro は、購入から 14 日以内なら理由を問わず全額返金します。申し込み方法と返金の時期について。",
     "ko": "Bowel Pro는 구매 후 14일 이내에 이유와 상관없이 전액 환불됩니다. 신청 방법과 환불 시기를 안내합니다."
+  },
+  "Bowel Pro adds switching by Wi-Fi, JavaScript scripts and modules to Bowel on macOS, Windows and Android. From US$9.99, paid once.": {
+    "zh-Hant": "Bowel Pro 為 macOS、Windows、Android 上的 Bowel 加上依 Wi-Fi 切換、JavaScript 指令稿和模組。US$9.99 起，一次付清。",
+    "ja": "Bowel Pro は、macOS、Windows、Android の Bowel に、Wi-Fi ごとの切り替え、JavaScript のスクリプト、モジュールを加えます。US$9.99 から、買い切りです。",
+    "ko": "Bowel Pro는 macOS, Windows, Android의 Bowel에 Wi-Fi별 전환, JavaScript 스크립트, 모듈을 더합니다. US$9.99부터, 한 번만 결제합니다."
+  },
+  "1 device": {
+    "zh-Hant": "1 台裝置",
+    "ja": "1 台用",
+    "ko": "기기 1대"
+  },
+  "Up to 5 devices": {
+    "zh-Hant": "最多 5 台裝置",
+    "ja": "5 台まで",
+    "ko": "기기 최대 5대"
+  },
+  "Paid once, no subscription": {
+    "zh-Hant": "一次付清，沒有訂閱",
+    "ja": "買い切り、サブスクリプションなし",
+    "ko": "한 번만 결제, 구독 없음"
+  },
+  "Move it to a new device whenever you like": {
+    "zh-Hant": "隨時可以換到新裝置",
+    "ja": "新しいデバイスへいつでも移せます",
+    "ko": "언제든 새 기기로 옮길 수 있습니다"
+  },
+  "Pay by card or crypto": {
+    "zh-Hant": "刷卡或用加密貨幣付款",
+    "ja": "カードか暗号資産で支払う",
+    "ko": "카드나 암호화폐로 결제"
+  },
+  "Stripe takes the payment. For crypto, that is USDC. We never see your card number. Any tax is shown before you pay.": {
+    "zh-Hant": "付款由 Stripe 處理，加密貨幣只收 USDC。我們看不到你的卡號。如有稅金，付款前會列出。",
+    "ja": "支払いは Stripe が処理します。暗号資産は USDC のみです。カード番号が私たちに伝わることはありません。税金がかかる場合は、支払いの前に表示されます。",
+    "ko": "결제는 Stripe가 처리합니다. 암호화폐는 USDC만 받습니다. 저희는 카드 번호를 볼 수 없습니다. 세금이 있으면 결제 전에 표시됩니다."
+  },
+  "Paste the key in Bowel's settings, and Bowel Pro is on.": {
+    "zh-Hant": "在 Bowel 的設定裡貼上啟用碼，Bowel Pro 就開通了。",
+    "ja": "Bowel の設定にキーを貼り付けると、Bowel Pro が使えるようになります。",
+    "ko": "Bowel 설정에 키를 붙여 넣으면 Bowel Pro가 켜집니다."
+  },
+  "Yes. Bowel Pro lets you use all of Bowel at work. A company needs one key for each person.": {
+    "zh-Hant": "可以。買了 Bowel Pro，就能在工作上使用整個 Bowel。公司購買時，每人需要一個啟用碼。",
+    "ja": "はい。Bowel Pro を購入すると、Bowel 全体を仕事で使えます。会社で使う場合は、1 人につき 1 つのキーが必要です。",
+    "ko": "네. Bowel Pro를 구매하면 Bowel 전체를 업무에 쓸 수 있습니다. 회사에서는 한 사람당 키가 하나씩 필요합니다."
+  },
+  "How do I move it to a new device?": {
+    "zh-Hant": "怎麼換到新裝置？",
+    "ja": "新しいデバイスに移すには？",
+    "ko": "새 기기로 옮기려면 어떻게 하나요?"
+  },
+  "Turn Bowel Pro off in the old device's settings, then activate the new one. If you no longer have the old one, write to <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>.": {
+    "zh-Hant": "先在舊裝置的設定裡停用 Bowel Pro，再到新裝置啟用。舊裝置已經不在手邊的話，請寫信到 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>。",
+    "ja": "古いデバイスの設定で Bowel Pro を無効にしてから、新しいデバイスで有効にしてください。古いデバイスが手元にない場合は、<a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> までご連絡ください。",
+    "ko": "이전 기기의 설정에서 Bowel Pro를 끈 다음 새 기기에서 활성화하세요. 이전 기기가 없다면 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>로 메일을 보내 주세요."
+  },
+  "Can I buy several keys at once?": {
+    "zh-Hant": "可以一次買好幾個嗎？",
+    "ja": "まとめて購入できますか？",
+    "ko": "한 번에 여러 개를 살 수 있나요?"
+  },
+  "Yes, up to 100 in one order. Choose how many when you pay, and they come in one email.": {
+    "zh-Hant": "可以，一筆訂單最多 100 個。付款時選擇數量，所有啟用碼會放在同一封郵件裡寄給你。",
+    "ja": "はい、1 回の注文で 100 個まで購入できます。支払いのときに個数を選ぶと、すべてのキーが 1 通のメールで届きます。",
+    "ko": "네, 한 번에 100개까지 살 수 있습니다. 결제할 때 수량을 고르면 모든 키를 이메일 한 통으로 보내 드립니다."
+  },
+  "Each key is for one person, and works on 1 or up to 5 of their devices at once, whichever you paid for. It doesn't expire.": {
+    "zh-Hant": "每個啟用碼供一人使用，依購買的方案，可同時用在 1 台或最多 5 台自己的裝置上，沒有期限。",
+    "ja": "キーは 1 つにつき 1 人用です。購入した種類に応じて、自分のデバイス 1 台、または 5 台まで同時に使えます。期限はありません。",
+    "ko": "키 하나는 한 사람용이며, 구매한 종류에 따라 본인 기기 1대 또는 최대 5대에서 동시에 쓸 수 있습니다. 만료되지 않습니다."
+  },
+  "You may use it at work, and the free parts of Bowel with it. A company needs one key for each person who uses Bowel.": {
+    "zh-Hant": "你可以在工作上使用它，也可以一併使用 Bowel 的免費部分。公司裡每個使用 Bowel 的人都需要一個啟用碼。",
+    "ja": "仕事でも使えます。Bowel の無料部分も一緒に使えます。会社では、Bowel を使う人 1 人につき 1 つのキーが必要です。",
+    "ko": "업무에 쓸 수 있으며, Bowel의 무료 부분도 함께 쓸 수 있습니다. 회사에서는 Bowel을 쓰는 사람마다 키가 하나씩 필요합니다."
+  },
+  "Don't publish or resell keys. A company may give the keys it bought to its own staff. We can end the license of a key that is published or resold.": {
+    "zh-Hant": "請勿公開或轉售啟用碼。公司可以把購買的啟用碼發給自己的員工。違反時，我們可以終止該啟用碼的授權。",
+    "ja": "キーを公開、転売しないでください。会社が購入したキーを自社の従業員に渡すことはできます。公開または転売されたキーのライセンスは、当社が終了できます。",
+    "ko": "키를 공개하거나 되팔지 마세요. 회사는 구매한 키를 직원에게 나눠 줄 수 있습니다. 공개되거나 되팔린 키의 라이선스는 당사가 종료할 수 있습니다."
+  },
+  "Without a key, the free parts of Bowel are under <a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">their own license</a>.": {
+    "zh-Hant": "沒有啟用碼時，Bowel 的免費部分適用<a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">它自己的授權</a>。",
+    "ja": "キーがない場合、Bowel の無料部分には<a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">別のライセンス</a>が適用されます。",
+    "ko": "키가 없으면 Bowel의 무료 부분에는 <a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">별도의 라이선스</a>가 적용됩니다."
+  },
+  "For each key, US$9.99 for 1 device or US$19.99 for up to 5, paid once. Nothing renews. Stripe processes the payment, and any tax is shown before you pay.": {
+    "zh-Hant": "每個啟用碼的價格：1 台裝置 US$9.99，最多 5 台裝置 US$19.99。一次付清，不會自動續費。付款由 Stripe 處理，如有稅金，付款前會列出。",
+    "ja": "キー 1 つの価格は、1 台用が US$9.99、5 台用が US$19.99 です。買い切りで、自動更新はありません。支払いは Stripe が処理し、税金がかかる場合は支払いの前に表示されます。",
+    "ko": "키 하나의 가격은 기기 1대용 US$9.99, 최대 5대용 US$19.99입니다. 한 번만 결제하며 자동 갱신은 없습니다. 결제는 Stripe가 처리하고, 세금이 있으면 결제 전에 표시됩니다."
+  },
+  "We email your keys to the address you give at checkout, usually within minutes. If they haven't come after a day, write to us.": {
+    "zh-Hant": "我們會把啟用碼寄到你結帳時填的信箱，通常幾分鐘內就會收到。過了一天還沒收到，請寫信給我們。",
+    "ja": "購入時に入力したアドレスにキーをメールで送ります。通常は数分で届きます。1 日たっても届かない場合は、ご連絡ください。",
+    "ko": "결제할 때 입력한 주소로 키를 보내 드리며, 보통 몇 분 안에 도착합니다. 하루가 지나도 오지 않으면 메일을 보내 주세요."
+  },
+  "It goes back the way you paid. Banks usually take 5 to 10 business days to show it on a card. Your license ends when we send the refund. An order of several keys is refunded as a whole.": {
+    "zh-Hant": "款項會依你付款的方式退回，刷卡通常需要 5 到 10 個工作天才會入帳。退款送出後，授權即終止。一次購買多個啟用碼時，整筆訂單一起退款。",
+    "ja": "お支払いと同じ方法で返金します。カードに反映されるまで、通常 5〜10 営業日かかります。返金の手続きと同時に、ライセンスは終了します。複数のキーをまとめて購入した場合は、注文全体の返金になります。",
+    "ko": "결제한 방법 그대로 돌려 드립니다. 카드에 표시되기까지는 보통 영업일 기준 5~10일이 걸립니다. 환불을 보내면 라이선스는 종료됩니다. 키를 여러 개 구매한 주문은 전체를 함께 환불합니다."
   }
 }

@@ -536,6 +536,10 @@ a.tile:hover .go { background: var(--accent); color: var(--accent-ink); }
 .buy-card { padding: 32px; border-radius: 26px; background: var(--card); border: 1px solid var(--hair); }
 .buy-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; color: var(--mute); }
 .buy-price b { font: 780 44px/1 var(--display); letter-spacing: -.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.buy-plans { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.buy-plans .buy-price { flex-direction: column; gap: 8px; }
+.buy-plans .buy-price b { font-size: 34px; }
+.buy-plans .buy-price + .buy-price { padding-left: 20px; border-left: 1px solid var(--hair); }
 .buy-card .btn { width: 100%; margin: 28px 0 0; }
 .btn.buy-soon, .btn.buy-soon:hover, .btn.buy-soon:active { cursor: default; transform: none; color: var(--mute); background: var(--hair2); box-shadow: none; }
 .buy-card .fine { margin: 14px 0 0; }
@@ -719,6 +723,9 @@ a.tile:hover .go { background: var(--accent); color: var(--accent-ink); }
   .closing { margin-top: 96px; padding: 80px 18px 90px; }
   .legal { padding: 64px 18px 96px; }
   .buy-card { padding: 24px 20px; }
+  .buy-plans { gap: 14px; }
+  .buy-plans .buy-price b { font-size: min(34px, 6.6vw); }
+  .buy-plans .buy-price + .buy-price { padding-left: 14px; }
   .foot-grid { grid-template-columns: 1fr 1fr; gap: 32px 20px; }
   .dl-list { transform: translateX(-75%); }
 }
