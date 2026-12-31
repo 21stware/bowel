@@ -46,6 +46,10 @@ Purchases in the App Store are handled by Apple. We get sales reports, which don
 
 If you buy Bowel Pro on bowel.dev, Stripe takes the payment and handles your card and billing details under [its own policy](https://stripe.com/privacy). We get your email address, your country and what you paid, and never your full card number. We use them to send your key, to help you and to refund you, and keep them as long as tax law asks us to.
 
+When you activate a key, Bowel sends it to our server at pro.bowel.dev, with a number worked out from your device. The number only counts how many devices the key is on, and we can't tell from it which device is yours. It is deleted when you turn Bowel Pro off on that device.
+
+macOS and Android treat the name of a Wi-Fi network as a location, so switching by Wi-Fi asks for the location permission there. Bowel uses it only to read that name, which stays on your device.
+
 ## When you write to us
 
 If you email us or open an issue, we use what you send to answer you, and nothing else. Issues on GitHub are public: take subscription links and passwords out of logs first. To have an email deleted, ask us.
