@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -232,6 +233,17 @@ func TestAppsUnknownSaysSo(t *testing.T) {
 		tt.Advance(time.Second)
 		if tt.HasText(note) != unknown || hasTextPart(tt, "只管这台电脑上的应用") == unknown {
 			t.Errorf("unknown %v: the editor says %q", unknown, tt.Texts())
+		}
+	}
+}
+
+// TestAppsUnknownNoteOnMobile: a phone, a tablet and a TV are no computer (#804).
+func TestAppsUnknownNoteOnMobile(t *testing.T) {
+	defer func(was bool) { onMobile = was }(onMobile)
+	for _, mobile := range []bool{false, true} {
+		onMobile = mobile
+		if n := appsUnknownNote(); strings.Contains(n, "电脑") == mobile || strings.Contains(n, "这台设备") != mobile {
+			t.Errorf("mobile %v: %q", mobile, n)
 		}
 	}
 }

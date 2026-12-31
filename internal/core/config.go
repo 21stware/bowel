@@ -23,6 +23,11 @@ import (
 // which then makes none of its own; 0 where the core makes it (desktops).
 var TunFD int
 
+// SystemTunAddr is that device's IPv4 address, which the apps' IPv4
+// connections come from: Droidvpn.kt and PacketTunnelProvider.swift give
+// the device the same.
+const SystemTunAddr = "198.18.0.1"
+
 // LocalDNSPort is where the core's resolver listens on this Mac, when it
 // has one and devices on the LAN don't use it. A development build moves
 // it, to run beside the released app.
@@ -596,7 +601,7 @@ func BuildConfig(in Input) ([]byte, error) {
 			// address, can't: gvisor answers inside the core. The address
 			// and DNS are the ones VpnService gave the device.
 			tun["stack"], tun["mtu"] = "gvisor", 1500
-			tun["inet4-address"] = []string{"198.18.0.1/30"}
+			tun["inet4-address"] = []string{SystemTunAddr + "/30"}
 			// Android's device has no IPv6 address. Said, or mihomo adds
 			// one of its own while ipv6 is on, and a network that gets or
 			// loses IPv6 would start the VPN anew (TunKey).
