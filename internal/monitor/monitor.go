@@ -119,6 +119,11 @@ type Monitor struct {
 	// connections from this computer have a program the core could name.
 	// It is asked at most once a poll. Set it before Run.
 	Mine func() []netip.Addr
+	// Self, if set, names the listener the app's own requests come in by.
+	// They say nothing of whether the core can name programs: on Android
+	// the VPN leaves the app out, and the system tells a VPN only of the
+	// apps in it. Set it before Run.
+	Self string
 	// Every, if set, is how long to wait before the next poll, asked
 	// after each: longer while no one looks. Wake polls at once. Set it
 	// before Run.
@@ -354,6 +359,9 @@ func (m *Monitor) countNamed(mc mihomo.Connection, mine func(netip.Addr) bool) {
 	md := mc.Metadata
 	if strings.HasPrefix(md.InboundName, "bowel-port-") {
 		return // core.ExtraPortListener: the core doesn't look these up
+	}
+	if m.Self != "" && md.InboundName == m.Self {
+		return
 	}
 	src, err := netip.ParseAddr(md.SourceIP)
 	if err != nil {

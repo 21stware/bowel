@@ -650,6 +650,50 @@ func TestUnnamed(t *testing.T) {
 	}
 }
 
+// TestUnnamedOnAndroid: the app's own requests come from loopback by a
+// listener of their own, and the core can never name them; the phone's apps
+// come from the TUN's address (#804). Only the apps' count, either way.
+func TestUnnamedOnAndroid(t *testing.T) {
+	now := time.Now()
+	n := 0
+	conns := func(count int, src, inbound, pkg string) (cs []mihomo.Connection) {
+		for range count {
+			n++
+			c := fakeConn(fmt.Sprint("c", n), 0, 0, now, "DIRECT")
+			c.Metadata.SourceIP, c.Metadata.InboundName = src, inbound
+			c.Metadata.Process, c.Metadata.ProcessPath = pkg, pkg
+			cs = append(cs, c)
+		}
+		return cs
+	}
+	poll := func(m *Monitor, cs []mihomo.Connection) bool {
+		m.apply(mihomo.Snapshot{Connections: cs}, now)
+		return m.Now().Unnamed
+	}
+	phone := func() *Monitor {
+		m := New("")
+		m.Self = "bowel-self"
+		m.Mine = func() []netip.Addr { return []netip.Addr{netip.MustParseAddr("198.18.0.1")} }
+		return m
+	}
+
+	m := phone()
+	if poll(m, conns(20, "127.0.0.1", "bowel-self", "")) {
+		t.Error("the app's own requests counted")
+	}
+	if poll(m, conns(1, "198.18.0.1", "DEFAULT-TUN", "com.xingin.xhs")) || poll(m, conns(20, "198.18.0.1", "DEFAULT-TUN", "")) {
+		t.Error("unnamed after the core named an app through the TUN")
+	}
+
+	m = phone() // the VPN service does not answer: the note is right
+	if poll(m, conns(4, "198.18.0.1", "DEFAULT-TUN", "")) || !poll(m, conns(1, "198.18.0.1", "DEFAULT-TUN", "")) {
+		t.Error("not unnamed after five apps' connections without a name")
+	}
+	if poll(m, conns(1, "198.18.0.1", "DEFAULT-TUN", "com.tencent.wetype")) {
+		t.Error("still unnamed after the core named an app")
+	}
+}
+
 // TestRejectedConnections: what a rule refused becomes a blocked connection
 // from its log line, once; what only ends in REJECT, or a poll happens to
 // catch, doesn't; and a flood leaves the other connections and the events be.

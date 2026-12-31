@@ -1,6 +1,8 @@
 package main
 
 import (
+	"net/netip"
+	"slices"
 	"testing"
 
 	"github.com/oboo/moho/internal/core"
@@ -151,5 +153,27 @@ func TestTunKeyAnyFD(t *testing.T) {
 	}
 	if tunKeyAnyFD(vpnConfig(t, false, nil)) != "" {
 		t.Error("a config without TUN has a key")
+	}
+}
+
+// TestOwnAddrsOnVPN: where the system made the TUN, a connection from the
+// address the config gives it is this device's, whatever Go can list (#804).
+func TestOwnAddrsOnVPN(t *testing.T) {
+	var c struct {
+		Tun struct {
+			Inet4 []netip.Prefix `yaml:"inet4-address"`
+		} `yaml:"tun"`
+	}
+	if err := yaml.Unmarshal(vpnConfig(t, true, nil), &c); err != nil || len(c.Tun.Inet4) != 1 {
+		t.Fatalf("the TUN's addresses: %v, %v", c.Tun.Inet4, err)
+	}
+	defer func(fd int) { core.TunFD = fd }(core.TunFD)
+	core.TunFD = 3
+	if got := ownAddrs(); !slices.Equal(got, []netip.Addr{c.Tun.Inet4[0].Addr()}) {
+		t.Errorf("own addresses %v, the TUN's %v", got, c.Tun.Inet4)
+	}
+	core.TunFD = 0
+	if got := ownAddrs(); !slices.Contains(got, netip.MustParseAddr("127.0.0.1")) {
+		t.Errorf("a computer's own addresses: %v", got)
 	}
 }

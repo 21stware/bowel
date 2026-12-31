@@ -334,7 +334,8 @@ func newApp() (*App, error) {
 	a.mon.SkipGroup = core.ProbeGroup // the location probe's own traffic
 	a.mon.FindProcess = procinfo.New().Find
 	a.mon.Why = a.whyRefused
-	a.mon.Mine = gateway.LocalAddrs
+	a.mon.Mine = ownAddrs
+	a.mon.Self = selfListener
 	a.mon.Every = a.pollEvery
 	a.devs.path = filepath.Join(data, "gateway-devices.json")
 	nets := asn.New(filepath.Join(data, "ASN.mmdb"), a.http)
@@ -4181,6 +4182,17 @@ func lanHost() string {
 		}
 	}
 	return ""
+}
+
+// ownAddrs are the addresses this device's own connections come to the core
+// from, besides loopback. Where the system made the TUN device, that is its
+// address alone: only through it do apps reach the core, and Android 11 and
+// later refuse apps the netlink request of Go's net.InterfaceAddrs (#804).
+func ownAddrs() []netip.Addr {
+	if core.TunFD > 0 {
+		return []netip.Addr{netip.MustParseAddr(core.SystemTunAddr)}
+	}
+	return gateway.LocalAddrs()
 }
 
 // lanIP is an interface's first private IPv4 address, "" when the

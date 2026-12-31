@@ -163,6 +163,9 @@ func appMenuNote(app string) string {
 
 // appsUnknownNote says what Tick.AppsUnknown means for the user.
 func appsUnknownNote() string {
+	if onMobile { // a phone, a tablet or a TV
+		return i18n.T("内核现在认不出这台设备上的连接来自哪个应用，按应用的规则不会生效。", "The core can't tell which app on this device opened a connection, so rules for apps won't match for now.")
+	}
 	return i18n.T("内核现在认不出这台电脑上的连接来自哪个应用，按应用的规则不会生效。", "The core can't tell which app on this computer opened a connection, so rules for apps won't match for now.")
 }
 
