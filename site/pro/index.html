@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<!-- Bowel Pro: what it is, its price and how it is bought. Made like
+     ../index.html: see scripts/build-site.py. It isn't on sale yet: when it
+     is, .buy-soon becomes the link to the checkout, and the sentences that say
+     what comes first go. ../terms/ and ../refund/ say the same price, days and
+     number of devices. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><t>Bowel Pro for macOS, Windows and Android</t></title>
+<meta name="description" t-content="Bowel Pro adds switching by Wi-Fi, JavaScript scripts and modules to Bowel on macOS, Windows and Android. US$14.99, paid once.">
+<link rel="canonical" href="https://bowel.dev/pro/">
+<meta property="og:title" t-content="Bowel Pro for macOS, Windows and Android">
+<meta property="og:description" t-content="Bowel Pro adds switching by Wi-Fi, JavaScript scripts and modules to Bowel on macOS, Windows and Android. US$14.99, paid once.">
+<meta property="og:url" content="https://bowel.dev/pro/">
+<!--part:head-->
+</head>
+<body>
+<!--part:nav-->
+
+<main>
+
+<header class="page-head">
+  <div class="wrap buy">
+    <div>
+      <h1 class="h1">Bowel Pro</h1>
+      <p class="lede"><t>Three more tools for Bowel on macOS, Windows and Android: switching by Wi-Fi, scripts and modules. Everything Bowel does today stays free.</t></p>
+    </div>
+    <div class="buy-card">
+      <p class="buy-price"><b>US$14.99</b> <span><t>once, no subscription</t></span></p>
+      <ul class="points">
+        <li><t>All three tools, including the ones still being made</t></li>
+        <li><t>One person, on up to 5 of your own devices</t></li>
+        <li><t>Your money back within 14 days, for any reason</t></li>
+      </ul>
+      <p class="btn line lg buy-soon"><t>Not on sale yet</t></p>
+      <p class="fine"><t>It goes on sale when switching by Wi-Fi is ready. We'll say so on <a href="https://t.me/+BI3KVgBn7SE3YjVh">Telegram</a>.</t></p>
+      <p class="fine"><a href="/terms/"><t>Terms of sale</t></a> · <a href="/refund/"><t>Refund policy</t></a></p>
+    </div>
+  </div>
+</header>
+
+<section class="sec" style="padding-top:96px">
+  <div class="wrap">
+    <h2 class="h2"><t>What you get</t></h2>
+    <div class="bento" style="margin-top:40px">
+      <div class="tile wide pro-first">
+        <div class="txt">
+          <p class="pro-when"><t>Comes first</t> <span class="tag-os">macOS · Windows · Android</span></p>
+          <h3><t>Switch by Wi-Fi</t></h3>
+          <p><t>Tell Bowel what to do on each network. When you join it, Bowel pauses, changes mode or gives a route group another node, and puts things back when you leave.</t></p>
+        </div>
+        <dl class="nets" t-aria-label="An example">
+          <div><dt><t>Office Wi-Fi</t></dt><dd><t>Bowel pauses</t></dd></div>
+          <div><dt><t>Home Wi-Fi</t></dt><dd><t>Streaming uses the Tokyo node</t></dd></div>
+          <div><dt><t>Any other network</t></dt><dd><t>Your usual settings</t></dd></div>
+        </dl>
+      </div>
+      <div class="tile s6 small">
+        <p class="pro-when"><t>Next</t> <span class="tag-os"><t>macOS and Windows first</t></span></p>
+        <h3><t>Scripts</t></h3>
+        <p><t>Change requests and responses with your own JavaScript, on the sites you pick, or run a script at set times.</t></p>
+      </div>
+      <div class="tile s6 small">
+        <p class="pro-when"><t>Next</t> <span class="tag-os"><t>macOS and Windows first</t></span></p>
+        <h3><t>Modules</t></h3>
+        <p><t>Keep rules, rewrites and scripts that belong together in one file. Turn it on with one switch, or pass it to someone else.</t></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:110px">
+  <div class="wrap">
+    <h2 class="h2"><t>What stays free</t></h2>
+    <div class="matrix">
+      <table>
+        <thead><tr><td></td><th scope="col">Bowel</th><th scope="col">Bowel Pro</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><t>Subscriptions, nodes, route groups and rules</t></th><td class="yes"><t>Yes</t></td><td class="yes"><t>Yes</t></td></tr>
+          <tr><th scope="row"><t>Skins and service packs</t></th><td class="yes"><t>Yes</t></td><td class="yes"><t>Yes</t></td></tr>
+          <tr><th scope="row"><t>Viewing and rewriting requests, on a computer</t></th><td class="yes"><t>Yes</t></td><td class="yes"><t>Yes</t></td></tr>
+          <tr><th scope="row"><t>Command line, Docker and the MCP server</t></th><td class="yes"><t>Yes</t></td><td class="yes"><t>Yes</t></td></tr>
+          <tr><th scope="row"><t>Switch by Wi-Fi</t></th><td class="no"><t>No</t></td><td class="yes"><t>Yes</t></td></tr>
+          <tr><th scope="row"><t>Scripts</t></th><td class="no"><t>No</t></td><td class="yes"><t>Yes</t></td></tr>
+          <tr><th scope="row"><t>Modules</t></th><td class="no"><t>No</t></td><td class="yes"><t>Yes</t></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="matrix-note"><t>Nothing that is free today will move into Bowel Pro.</t></p>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:110px">
+  <div class="wrap">
+    <h2 class="h2"><t>How buying works</t></h2>
+    <div class="steps">
+      <div class="step"><h3><t>Pay by card</t></h3><p><t>Stripe takes the payment. We never see your card number. Any tax is shown before you pay.</t></p></div>
+      <div class="step"><h3><t>Get your key by email</t></h3><p><t>It goes to the address you give at checkout. There is no account to make.</t></p></div>
+      <div class="step"><h3><t>Enter it in Bowel</t></h3><p><t>Paste the key in Settings on each of your devices, and Bowel Pro is on.</t></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" style="padding-top:110px;padding-bottom:140px">
+  <div class="wrap">
+    <h2 class="h2 center"><t>Questions</t></h2>
+    <div class="faq">
+      <details><summary><t>What if scripts or modules never come?</t></summary><p><t>If either isn't out within 12 months of your purchase, write to us and we'll refund you in full, even after the 14 days.</t></p></details>
+      <details><summary><t>Does it cover iPhone, iPad and Linux?</t></summary><p><t>No. This license is for macOS, Windows and Android.</t></p></details>
+      <details><summary><t>Do I need it for the nodes?</t></summary><p><t>No, and it doesn't come with any. Bowel is software: it has no servers or nodes of its own, free or paid. You add those from your own provider.</t></p></details>
+      <details><summary><t>Can I use it at work?</t></summary><p><t>Like Bowel itself, it is for personal and other noncommercial use. For use at work, write to <a href="mailto:support@willingforce.com">support@willingforce.com</a> about a commercial license.</t></p></details>
+      <details><summary><t>How do I get a refund?</t></summary><p><t>Write to <a href="mailto:support@willingforce.com">support@willingforce.com</a> within 14 days, from the address you bought with. The <a href="/refund/">refund policy</a> has the details.</t></p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<!--part:foot-->
+<script src="/site.js"></script>
+</body>
+</html>

@@ -1753,5 +1753,450 @@
     "zh-Hant": "外觀主題就是一個 <code>skin.json</code>。<code>bowel skin new</code> 可以開始寫一款，<code>bowel skin submit</code> 會在徵得你同意後，以 Pull Request 提交到這個主題庫。",
     "ja": "スキンは 1 つの <code>skin.json</code> です。<code>bowel skin new</code> で作り始め、<code>bowel skin submit</code> で、確認のうえこのギャラリーにプルリクエストとして提出できます。",
     "ko": "스킨은 <code>skin.json</code> 파일 하나입니다. <code>bowel skin new</code>로 시작하고, <code>bowel skin submit</code>은 확인을 받은 뒤 이 갤러리에 풀 리퀘스트로 제출합니다."
+  },
+  "Terms of sale": {
+    "zh-Hant": "銷售條款",
+    "ja": "販売条件",
+    "ko": "판매 약관"
+  },
+  "Refund policy": {
+    "zh-Hant": "退款政策",
+    "ja": "返金ポリシー",
+    "ko": "환불 정책"
+  },
+  "Bowel Pro for macOS, Windows and Android": {
+    "zh-Hant": "Bowel Pro：macOS、Windows、Android 版",
+    "ja": "macOS、Windows、Android 向けの Bowel Pro",
+    "ko": "macOS, Windows, Android용 Bowel Pro"
+  },
+  "Three more tools for Bowel on macOS, Windows and Android: switching by Wi-Fi, scripts and modules. Everything Bowel does today stays free.": {
+    "zh-Hant": "為 macOS、Windows、Android 上的 Bowel 多加三樣工具：依 Wi-Fi 切換、指令稿和模組。Bowel 現有的功能全部維持免費。",
+    "ja": "macOS、Windows、Android の Bowel に、Wi-Fi ごとの切り替え、スクリプト、モジュールの 3 つを追加します。今ある機能はすべて無料のままです。",
+    "ko": "macOS, Windows, Android의 Bowel에 Wi-Fi별 전환, 스크립트, 모듈 세 가지를 더합니다. 지금 있는 기능은 모두 그대로 무료입니다."
+  },
+  "once, no subscription": {
+    "zh-Hant": "一次付清，沒有訂閱",
+    "ja": "買い切り、サブスクリプションなし",
+    "ko": "한 번만 결제, 구독 없음"
+  },
+  "All three tools, including the ones still being made": {
+    "zh-Hant": "三樣工具全部包含，還在做的也算在內",
+    "ja": "3 つすべて。開発中のものも含みます",
+    "ko": "세 가지 모두, 아직 만드는 중인 것도 포함"
+  },
+  "One person, on up to 5 of your own devices": {
+    "zh-Hant": "一人使用，最多 5 台自己的裝置",
+    "ja": "1 人用。自分のデバイス 5 台まで",
+    "ko": "1인용, 본인 기기 최대 5대"
+  },
+  "Your money back within 14 days, for any reason": {
+    "zh-Hant": "14 天內可全額退款，不問理由",
+    "ja": "14 日以内なら理由を問わず全額返金",
+    "ko": "14일 이내에는 이유와 상관없이 전액 환불"
+  },
+  "Not on sale yet": {
+    "zh-Hant": "尚未開賣",
+    "ja": "まだ販売していません",
+    "ko": "아직 판매 전입니다"
+  },
+  "It goes on sale when switching by Wi-Fi is ready. We'll say so on <a href=\"https://t.me/+BI3KVgBn7SE3YjVh\">Telegram</a>.": {
+    "zh-Hant": "依 Wi-Fi 切換做好後就開賣，屆時會在 <a href=\"https://t.me/+BI3KVgBn7SE3YjVh\">Telegram</a> 通知。",
+    "ja": "Wi-Fi ごとの切り替えができしだい販売を始め、<a href=\"https://t.me/+BI3KVgBn7SE3YjVh\">Telegram</a> でお知らせします。",
+    "ko": "Wi-Fi별 전환이 준비되면 판매를 시작하고 <a href=\"https://t.me/+BI3KVgBn7SE3YjVh\">Telegram</a>에서 알려 드립니다."
+  },
+  "What you get": {
+    "zh-Hant": "你會得到什麼",
+    "ja": "できること",
+    "ko": "포함된 기능"
+  },
+  "Comes first": {
+    "zh-Hant": "最先推出",
+    "ja": "最初に出る機能",
+    "ko": "가장 먼저"
+  },
+  "Switch by Wi-Fi": {
+    "zh-Hant": "依 Wi-Fi 切換",
+    "ja": "Wi-Fi ごとの切り替え",
+    "ko": "Wi-Fi별 전환"
+  },
+  "Tell Bowel what to do on each network. When you join it, Bowel pauses, changes mode or gives a route group another node, and puts things back when you leave.": {
+    "zh-Hant": "替每個網路指定 Bowel 該怎麼做。連上時，Bowel 會暫停、換模式，或讓某個路由組改用別的節點；離開後再恢復原狀。",
+    "ja": "ネットワークごとに Bowel の動きを決めておけます。つなぐと、一時停止、モードの変更、ルートグループのノードの切り替えのいずれかを行い、離れると元に戻します。",
+    "ko": "네트워크마다 Bowel이 할 일을 정해 둡니다. 연결하면 일시 정지하거나, 모드를 바꾸거나, 라우트 그룹의 노드를 바꾸고, 네트워크를 떠나면 원래대로 되돌립니다."
+  },
+  "Office Wi-Fi": {
+    "zh-Hant": "公司 Wi-Fi",
+    "ja": "職場の Wi-Fi",
+    "ko": "회사 Wi-Fi"
+  },
+  "Bowel pauses": {
+    "zh-Hant": "Bowel 暫停",
+    "ja": "Bowel を一時停止",
+    "ko": "Bowel 일시 정지"
+  },
+  "Home Wi-Fi": {
+    "zh-Hant": "家裡 Wi-Fi",
+    "ja": "自宅の Wi-Fi",
+    "ko": "집 Wi-Fi"
+  },
+  "Streaming uses the Tokyo node": {
+    "zh-Hant": "串流影音走東京節點",
+    "ja": "動画配信は東京のノードを使う",
+    "ko": "스트리밍은 도쿄 노드 사용"
+  },
+  "Any other network": {
+    "zh-Hant": "其他網路",
+    "ja": "そのほかのネットワーク",
+    "ko": "그 밖의 네트워크"
+  },
+  "Your usual settings": {
+    "zh-Hant": "照你平常的設定",
+    "ja": "いつもの設定",
+    "ko": "평소 설정 그대로"
+  },
+  "Next": {
+    "zh-Hant": "接著推出",
+    "ja": "次に出る機能",
+    "ko": "그다음"
+  },
+  "macOS and Windows first": {
+    "zh-Hant": "先支援 macOS 和 Windows",
+    "ja": "macOS と Windows から",
+    "ko": "macOS와 Windows부터"
+  },
+  "Scripts": {
+    "zh-Hant": "指令稿",
+    "ja": "スクリプト",
+    "ko": "스크립트"
+  },
+  "Change requests and responses with your own JavaScript, on the sites you pick, or run a script at set times.": {
+    "zh-Hant": "用自己寫的 JavaScript，修改你選定的網站的請求和回應，或在固定時間執行指令稿。",
+    "ja": "自分で書いた JavaScript で、選んだサイトのリクエストとレスポンスを書き換えたり、決まった時刻にスクリプトを動かしたりできます。",
+    "ko": "직접 쓴 JavaScript로 선택한 사이트의 요청과 응답을 바꾸거나, 정해진 시간에 스크립트를 실행합니다."
+  },
+  "Modules": {
+    "zh-Hant": "模組",
+    "ja": "モジュール",
+    "ko": "모듈"
+  },
+  "Keep rules, rewrites and scripts that belong together in one file. Turn it on with one switch, or pass it to someone else.": {
+    "zh-Hant": "把相關的規則、改寫和指令稿放進同一個檔案，一個開關就能啟用，也能傳給別人。",
+    "ja": "関連するルール、書き換え、スクリプトを 1 つのファイルにまとめます。スイッチ 1 つで有効にでき、人に渡すこともできます。",
+    "ko": "함께 쓰는 규칙, 재작성, 스크립트를 파일 하나에 담습니다. 스위치 하나로 켜고, 다른 사람에게 전할 수도 있습니다."
+  },
+  "What stays free": {
+    "zh-Hant": "哪些維持免費",
+    "ja": "無料のままの機能",
+    "ko": "계속 무료인 기능"
+  },
+  "Subscriptions, nodes, route groups and rules": {
+    "zh-Hant": "訂閱、節點、路由組與規則",
+    "ja": "サブスクリプション、ノード、ルートグループ、ルール",
+    "ko": "구독, 노드, 라우트 그룹, 규칙"
+  },
+  "Skins and service packs": {
+    "zh-Hant": "外觀主題與服務包",
+    "ja": "スキンとサービスパック",
+    "ko": "스킨과 서비스 팩"
+  },
+  "Viewing and rewriting requests, on a computer": {
+    "zh-Hant": "在電腦上查看和改寫請求",
+    "ja": "パソコンでのリクエストの表示と書き換え",
+    "ko": "컴퓨터에서 요청 보기와 재작성"
+  },
+  "Command line, Docker and the MCP server": {
+    "zh-Hant": "命令列、Docker 與 MCP 伺服器",
+    "ja": "コマンドライン、Docker、MCP サーバー",
+    "ko": "명령줄, Docker, MCP 서버"
+  },
+  "Nothing that is free today will move into Bowel Pro.": {
+    "zh-Hant": "現在免費的功能，不會移進 Bowel Pro。",
+    "ja": "今無料の機能を Bowel Pro に移すことはありません。",
+    "ko": "지금 무료인 기능을 Bowel Pro로 옮기지 않습니다."
+  },
+  "How buying works": {
+    "zh-Hant": "怎麼購買",
+    "ja": "購入の流れ",
+    "ko": "구매 방법"
+  },
+  "Pay by card": {
+    "zh-Hant": "刷卡付款",
+    "ja": "カードで支払う",
+    "ko": "카드로 결제"
+  },
+  "Stripe takes the payment. We never see your card number. Any tax is shown before you pay.": {
+    "zh-Hant": "付款由 Stripe 處理，我們看不到你的卡號。如有稅金，付款前會列出。",
+    "ja": "支払いは Stripe が処理し、カード番号が私たちに伝わることはありません。税金がかかる場合は、支払いの前に表示されます。",
+    "ko": "결제는 Stripe가 처리하며, 저희는 카드 번호를 볼 수 없습니다. 세금이 있으면 결제 전에 표시됩니다."
+  },
+  "Get your key by email": {
+    "zh-Hant": "從電子郵件收到金鑰",
+    "ja": "メールでキーを受け取る",
+    "ko": "이메일로 키 받기"
+  },
+  "It goes to the address you give at checkout. There is no account to make.": {
+    "zh-Hant": "金鑰會寄到你結帳時填的信箱，不需要註冊帳號。",
+    "ja": "購入時に入力したアドレスに届きます。アカウントの登録は不要です。",
+    "ko": "결제할 때 입력한 주소로 보내 드립니다. 계정을 만들 필요가 없습니다."
+  },
+  "Enter it in Bowel": {
+    "zh-Hant": "在 Bowel 裡輸入",
+    "ja": "Bowel に入力する",
+    "ko": "Bowel에 입력"
+  },
+  "Paste the key in Settings on each of your devices, and Bowel Pro is on.": {
+    "zh-Hant": "在每台裝置的設定裡貼上金鑰，Bowel Pro 就開通了。",
+    "ja": "各デバイスの設定にキーを貼り付けると、Bowel Pro が使えるようになります。",
+    "ko": "각 기기의 설정에 키를 붙여 넣으면 Bowel Pro가 켜집니다."
+  },
+  "What if scripts or modules never come?": {
+    "zh-Hant": "如果指令稿或模組一直沒推出呢？",
+    "ja": "スクリプトやモジュールが出なかったら？",
+    "ko": "스크립트나 모듈이 끝내 나오지 않으면요?"
+  },
+  "If either isn't out within 12 months of your purchase, write to us and we'll refund you in full, even after the 14 days.": {
+    "zh-Hant": "購買後 12 個月內，只要其中一項還沒推出，寫信給我們就能全額退款，過了 14 天也一樣。",
+    "ja": "購入から 12 か月以内にどちらかが出ていなければ、ご連絡ください。14 日を過ぎていても全額返金します。",
+    "ko": "구매 후 12개월 안에 둘 중 하나라도 나오지 않으면 메일을 보내 주세요. 14일이 지났어도 전액 환불해 드립니다."
+  },
+  "Does it cover iPhone, iPad and Linux?": {
+    "zh-Hant": "iPhone、iPad 和 Linux 也能用嗎？",
+    "ja": "iPhone、iPad、Linux でも使えますか？",
+    "ko": "iPhone, iPad, Linux에서도 쓸 수 있나요?"
+  },
+  "No. This license is for macOS, Windows and Android.": {
+    "zh-Hant": "不行。這份授權適用於 macOS、Windows 和 Android。",
+    "ja": "いいえ。このライセンスは macOS、Windows、Android 用です。",
+    "ko": "아니요. 이 라이선스는 macOS, Windows, Android용입니다."
+  },
+  "Do I need it for the nodes?": {
+    "zh-Hant": "要買才有節點嗎？",
+    "ja": "ノードを使うのに必要ですか？",
+    "ko": "노드를 쓰려면 필요한가요?"
+  },
+  "No, and it doesn't come with any. Bowel is software: it has no servers or nodes of its own, free or paid. You add those from your own provider.": {
+    "zh-Hant": "不用，買了也不附節點。Bowel 是軟體，無論免費或付費，都沒有自己的伺服器或節點。節點由你從自己的供應商加入。",
+    "ja": "いいえ。購入してもノードは付きません。Bowel はソフトウェアで、無料版にも Pro にも自前のサーバーやノードはありません。ノードは、ご自分のプロバイダのものを追加します。",
+    "ko": "아니요. 구매해도 노드는 제공되지 않습니다. Bowel은 소프트웨어이며, 무료든 유료든 자체 서버나 노드가 없습니다. 노드는 이용 중인 프로바이더의 것을 추가합니다."
+  },
+  "Can I use it at work?": {
+    "zh-Hant": "可以在工作上使用嗎？",
+    "ja": "仕事で使えますか？",
+    "ko": "업무에 써도 되나요?"
+  },
+  "Like Bowel itself, it is for personal and other noncommercial use. For use at work, write to <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> about a commercial license.": {
+    "zh-Hant": "和 Bowel 本身一樣，只限個人和其他非商業用途。工作上要用，請寫信到 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> 洽詢商業授權。",
+    "ja": "Bowel 本体と同じく、個人利用などの非商用に限ります。仕事で使う場合は、<a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> まで商用ライセンスをお問い合わせください。",
+    "ko": "Bowel 자체와 마찬가지로 개인 용도와 그 밖의 비상업적 용도로만 쓸 수 있습니다. 업무에 쓰려면 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>로 상업용 라이선스를 문의해 주세요."
+  },
+  "How do I get a refund?": {
+    "zh-Hant": "怎麼退款？",
+    "ja": "返金を受けるには？",
+    "ko": "환불은 어떻게 받나요?"
+  },
+  "Write to <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> within 14 days, from the address you bought with. The <a href=\"/refund/\">refund policy</a> has the details.": {
+    "zh-Hant": "請在 14 天內，用購買時的信箱寫信到 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>。詳情見<a href=\"/refund/\">退款政策</a>。",
+    "ja": "14 日以内に、購入時のアドレスから <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> へメールをください。詳しくは<a href=\"/refund/\">返金ポリシー</a>をご覧ください。",
+    "ko": "14일 이내에 구매할 때 쓴 주소로 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>에 메일을 보내 주세요. 자세한 내용은 <a href=\"/refund/\">환불 정책</a>에 있습니다."
+  },
+  "Bowel Pro adds switching by Wi-Fi, JavaScript scripts and modules to Bowel on macOS, Windows and Android. US$14.99, paid once.": {
+    "zh-Hant": "Bowel Pro 為 macOS、Windows、Android 上的 Bowel 加上依 Wi-Fi 切換、JavaScript 指令稿和模組。US$14.99，一次付清。",
+    "ja": "Bowel Pro は、macOS、Windows、Android の Bowel に、Wi-Fi ごとの切り替え、JavaScript のスクリプト、モジュールを追加します。US$14.99 の買い切りです。",
+    "ko": "Bowel Pro는 macOS, Windows, Android의 Bowel에 Wi-Fi별 전환, JavaScript 스크립트, 모듈을 더합니다. US$14.99, 한 번만 결제합니다."
+  },
+  "An example": {
+    "zh-Hant": "範例",
+    "ja": "例",
+    "ko": "예시"
+  },
+  "For Bowel Pro bought on bowel.dev. Last changed December 31, 2026.": {
+    "zh-Hant": "適用於在 bowel.dev 購買的 Bowel Pro。最後更新：2026 年 12 月 31 日。",
+    "ja": "bowel.dev で購入した Bowel Pro に適用されます。最終更新：2026 年 12 月 31 日。",
+    "ko": "bowel.dev에서 구매한 Bowel Pro에 적용됩니다. 마지막 변경: 2026년 12월 31일."
+  },
+  "Who sells it": {
+    "zh-Hant": "賣方",
+    "ja": "販売者",
+    "ko": "판매자"
+  },
+  "Willingforce LLC, a limited liability company in New Mexico, USA (“we”). By buying Bowel Pro you agree to these terms.": {
+    "zh-Hant": "Willingforce LLC，美國新墨西哥州的有限責任公司（以下稱「我們」）。購買 Bowel Pro 即表示你同意這些條款。",
+    "ja": "Willingforce LLC（米国ニューメキシコ州の有限責任会社。以下「当社」）。Bowel Pro を購入すると、この条件に同意したことになります。",
+    "ko": "Willingforce LLC, 미국 뉴멕시코주의 유한책임회사(이하 ‘당사’). Bowel Pro를 구매하면 이 약관에 동의하는 것입니다."
+  },
+  "What you buy": {
+    "zh-Hant": "你買的是什麼",
+    "ja": "購入するもの",
+    "ko": "구매하는 것"
+  },
+  "A license to use the Bowel Pro features listed on <a href=\"/pro/\">the Bowel Pro page</a>, in Bowel for macOS, Windows and Android. It includes the features that page lists as still to come, when they are ready, and updates to all of them.": {
+    "zh-Hant": "在 macOS、Windows 和 Android 的 Bowel 中，使用 <a href=\"/pro/\">Bowel Pro 頁面</a>所列功能的授權。頁面上標明之後才推出的功能，做好後也包含在內，並包含這些功能的更新。",
+    "ja": "macOS、Windows、Android の Bowel で、<a href=\"/pro/\">Bowel Pro のページ</a>にある機能を使うライセンスです。同じページでこれから出るとしている機能も、完成しだい含まれます。いずれも更新を含みます。",
+    "ko": "macOS, Windows, Android의 Bowel에서 <a href=\"/pro/\">Bowel Pro 페이지</a>에 나온 기능을 쓸 수 있는 라이선스입니다. 그 페이지에 앞으로 나온다고 적힌 기능도 준비되면 포함되며, 모든 기능의 업데이트도 포함됩니다."
+  },
+  "Bowel Pro is software. It doesn't include internet access, a VPN service, servers or proxy nodes.": {
+    "zh-Hant": "Bowel Pro 是軟體，不包含上網服務、VPN 服務、伺服器或代理節點。",
+    "ja": "Bowel Pro はソフトウェアです。インターネット接続、VPN サービス、サーバー、プロキシのノードは含みません。",
+    "ko": "Bowel Pro는 소프트웨어입니다. 인터넷 접속, VPN 서비스, 서버, 프록시 노드는 포함하지 않습니다."
+  },
+  "Your license": {
+    "zh-Hant": "你的授權",
+    "ja": "ライセンス",
+    "ko": "라이선스"
+  },
+  "It is for one person, on up to 5 devices of your own. It doesn't expire.": {
+    "zh-Hant": "供一人使用，最多 5 台自己的裝置，沒有期限。",
+    "ja": "1 人用で、自分のデバイス 5 台まで使えます。期限はありません。",
+    "ko": "한 사람이 본인 기기 최대 5대에서 쓸 수 있습니다. 만료되지 않습니다."
+  },
+  "It is for personal and other noncommercial use. For use at work, write to us about a commercial license.": {
+    "zh-Hant": "只限個人和其他非商業用途。工作上要用，請寫信洽詢商業授權。",
+    "ja": "個人利用などの非商用に限ります。仕事で使う場合は、商用ライセンスをお問い合わせください。",
+    "ko": "개인 용도와 그 밖의 비상업적 용도로만 쓸 수 있습니다. 업무에 쓰려면 상업용 라이선스를 문의해 주세요."
+  },
+  "Don't publish, share or resell your key. We can end the license of a key that is.": {
+    "zh-Hant": "請勿公開、分享或轉售金鑰。違反時，我們可以終止該金鑰的授權。",
+    "ja": "キーを公開、共有、転売しないでください。そうしたキーのライセンスは、当社が終了できます。",
+    "ko": "키를 공개하거나 공유하거나 되팔지 마세요. 그런 키의 라이선스는 당사가 종료할 수 있습니다."
+  },
+  "The free parts of Bowel stay under <a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">their own license</a>.": {
+    "zh-Hant": "Bowel 的免費部分仍適用<a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">它自己的授權</a>。",
+    "ja": "Bowel の無料部分には、これまでどおり<a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">別のライセンス</a>が適用されます。",
+    "ko": "Bowel의 무료 부분에는 <a href=\"https://github.com/21stware/bowel/blob/main/LICENSE\">별도의 라이선스</a>가 그대로 적용됩니다."
+  },
+  "Price and payment": {
+    "zh-Hant": "價格與付款",
+    "ja": "価格と支払い",
+    "ko": "가격과 결제"
+  },
+  "US$14.99, paid once. Nothing renews. Stripe processes the payment, and any tax is shown before you pay.": {
+    "zh-Hant": "US$14.99，一次付清，不會自動續費。付款由 Stripe 處理，如有稅金，付款前會列出。",
+    "ja": "US$14.99 の買い切りで、自動更新はありません。支払いは Stripe が処理し、税金がかかる場合は支払いの前に表示されます。",
+    "ko": "US$14.99를 한 번만 결제하며 자동 갱신은 없습니다. 결제는 Stripe가 처리하고, 세금이 있으면 결제 전에 표시됩니다."
+  },
+  "Delivery": {
+    "zh-Hant": "交付",
+    "ja": "お届け",
+    "ko": "전달"
+  },
+  "We email your key to the address you give at checkout, usually within minutes. If it hasn't come after a day, write to us.": {
+    "zh-Hant": "我們會把金鑰寄到你結帳時填的信箱，通常幾分鐘內就會收到。過了一天還沒收到，請寫信給我們。",
+    "ja": "購入時に入力したアドレスにキーをメールで送ります。通常は数分で届きます。1 日たっても届かない場合は、ご連絡ください。",
+    "ko": "결제할 때 입력한 주소로 키를 보내 드리며, 보통 몇 분 안에 도착합니다. 하루가 지나도 오지 않으면 메일을 보내 주세요."
+  },
+  "Refunds": {
+    "zh-Hant": "退款",
+    "ja": "返金",
+    "ko": "환불"
+  },
+  "Within 14 days, for any reason. See the <a href=\"/refund/\">refund policy</a>.": {
+    "zh-Hant": "14 天內可退款，不問理由。見<a href=\"/refund/\">退款政策</a>。",
+    "ja": "14 日以内なら、理由を問わず返金します。<a href=\"/refund/\">返金ポリシー</a>をご覧ください。",
+    "ko": "14일 이내에는 이유와 상관없이 환불해 드립니다. <a href=\"/refund/\">환불 정책</a>을 참고하세요."
+  },
+  "Using it lawfully": {
+    "zh-Hant": "合法使用",
+    "ja": "法律を守った利用",
+    "ko": "법을 지키는 사용"
+  },
+  "You are responsible for following the laws where you live and the terms of the networks and services you use. You may not buy or use Bowel Pro where US export or sanctions law forbids it.": {
+    "zh-Hant": "你有責任遵守所在地的法律，以及你使用的網路和服務的條款。美國出口管制或制裁法律禁止的情況下，不得購買或使用 Bowel Pro。",
+    "ja": "お住まいの地域の法律と、利用するネットワークやサービスの規約を守る責任は、ご自身にあります。米国の輸出規制や制裁に関する法律で禁じられている場合は、Bowel Pro を購入、使用できません。",
+    "ko": "거주하는 곳의 법과 이용하는 네트워크 및 서비스의 약관을 지킬 책임은 본인에게 있습니다. 미국의 수출 규제나 제재 관련 법이 금지하는 경우에는 Bowel Pro를 구매하거나 사용할 수 없습니다."
+  },
+  "What we are responsible for": {
+    "zh-Hant": "我們的責任",
+    "ja": "当社の責任",
+    "ko": "당사의 책임"
+  },
+  "We work to keep Bowel Pro doing what its page says, but can't promise it will never fail or suit every network. As far as the law allows, there are no other warranties, and what we owe you for any claim is at most what you paid. Your rights as a consumer where you live stay as they are.": {
+    "zh-Hant": "我們會努力讓 Bowel Pro 做到頁面上所說的，但無法保證它永不出錯，或適合每一種網路。在法律允許的範圍內，我們不提供其他保證；任何求償，我們的賠償以你支付的金額為上限。你在所在地享有的消費者權利不受影響。",
+    "ja": "Bowel Pro がページの説明どおりに動くよう努めますが、不具合が決して起きないことや、すべてのネットワークに合うことは保証できません。法律が認める範囲で、これ以外の保証はなく、当社の賠償はお支払い額を上限とします。お住まいの地域の消費者としての権利は変わりません。",
+    "ko": "당사는 Bowel Pro가 페이지의 설명대로 작동하도록 노력하지만, 절대 오류가 없거나 모든 네트워크에 맞는다고 보장할 수는 없습니다. 법이 허용하는 범위에서 그 밖의 보증은 없으며, 당사의 배상은 지불하신 금액을 한도로 합니다. 거주하는 곳에서 소비자로서 갖는 권리는 그대로 유지됩니다."
+  },
+  "Changes and law": {
+    "zh-Hant": "變更與適用法律",
+    "ja": "変更と準拠法",
+    "ko": "변경과 준거법"
+  },
+  "The terms on the day you buy are the ones that apply to your purchase. They are under the law of New Mexico, USA, together with any consumer protection the law gives you where you live.": {
+    "zh-Hant": "你的購買適用購買當天的條款。這些條款受美國新墨西哥州法律管轄，並同時適用你所在地法律給你的消費者保護。",
+    "ja": "購入には、購入日の条件が適用されます。準拠法は米国ニューメキシコ州法で、お住まいの地域の法律による消費者保護も適用されます。",
+    "ko": "구매에는 구매한 날의 약관이 적용됩니다. 이 약관은 미국 뉴멕시코주 법을 따르며, 거주하는 곳의 법이 정한 소비자 보호도 함께 적용됩니다."
+  },
+  "The terms for buying and using Bowel Pro: the license, the price, delivery, refunds and what we are responsible for.": {
+    "zh-Hant": "購買和使用 Bowel Pro 的條款：授權、價格、交付、退款，以及我們的責任。",
+    "ja": "Bowel Pro の購入と利用の条件：ライセンス、価格、お届け、返金、当社の責任。",
+    "ko": "Bowel Pro 구매와 사용 약관: 라이선스, 가격, 전달, 환불, 당사의 책임."
+  },
+  "You can have all your money back within 14 days of buying Bowel Pro. You don't have to give a reason.": {
+    "zh-Hant": "購買 Bowel Pro 後 14 天內，可以全額退款，不需要說明理由。",
+    "ja": "Bowel Pro の購入から 14 日以内なら、全額を返金します。理由は必要ありません。",
+    "ko": "Bowel Pro를 구매한 지 14일 이내라면 전액을 돌려받을 수 있습니다. 이유를 말할 필요는 없습니다."
+  },
+  "How to ask": {
+    "zh-Hant": "如何申請",
+    "ja": "申し込み方法",
+    "ko": "신청 방법"
+  },
+  "Write to <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> from the address you bought with, or include your receipt.": {
+    "zh-Hant": "請用購買時的信箱寫信到 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>，或附上收據。",
+    "ja": "購入時のアドレスから <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a> へメールを送るか、領収書を添えてください。",
+    "ko": "구매할 때 쓴 주소로 <a href=\"mailto:support@willingforce.com\">support@willingforce.com</a>에 메일을 보내거나 영수증을 첨부해 주세요."
+  },
+  "When the money arrives": {
+    "zh-Hant": "款項何時到帳",
+    "ja": "返金の時期",
+    "ko": "환불 시기"
+  },
+  "It goes back to the card you paid with. Banks usually take 5 to 10 business days to show it. Your license ends when we send the refund.": {
+    "zh-Hant": "款項會退回你付款用的卡，銀行通常需要 5 到 10 個工作天才會入帳。退款送出後，授權即終止。",
+    "ja": "お支払いに使ったカードに戻します。カードに反映されるまで、通常 5〜10 営業日かかります。返金の手続きと同時に、ライセンスは終了します。",
+    "ko": "결제한 카드로 돌려 드리며, 은행에서 표시되기까지 보통 영업일 기준 5~10일이 걸립니다. 환불을 보내면 라이선스는 종료됩니다."
+  },
+  "After 14 days": {
+    "zh-Hant": "超過 14 天",
+    "ja": "14 日を過ぎたら",
+    "ko": "14일이 지난 뒤"
+  },
+  "We still refund you in full if:": {
+    "zh-Hant": "以下情況，我們仍會全額退款：",
+    "ja": "次の場合は、それ以降も全額を返金します。",
+    "ko": "다음 경우에는 그 뒤에도 전액 환불해 드립니다."
+  },
+  "Bowel Pro doesn't work on your device as described, and we can't fix it.": {
+    "zh-Hant": "Bowel Pro 在你的裝置上無法照說明運作，而我們修不好。",
+    "ja": "お使いのデバイスで Bowel Pro が説明どおりに動かず、当社が直せないとき。",
+    "ko": "사용하는 기기에서 Bowel Pro가 설명대로 작동하지 않고, 당사가 고칠 수 없는 경우"
+  },
+  "Scripts or modules aren't out within 12 months of your purchase.": {
+    "zh-Hant": "購買後 12 個月內，指令稿或模組仍未推出。",
+    "ja": "購入から 12 か月以内に、スクリプトまたはモジュールが出ていないとき。",
+    "ko": "구매 후 12개월 안에 스크립트나 모듈이 나오지 않은 경우"
+  },
+  "You were charged twice, or didn't make the purchase.": {
+    "zh-Hant": "你被重複扣款，或這筆購買不是你本人所為。",
+    "ja": "二重に請求されたとき、またはご自身による購入ではないとき。",
+    "ko": "두 번 결제되었거나 본인이 구매하지 않은 경우"
+  },
+  "This policy adds to the rights the law gives you where you live. It doesn't take any away.": {
+    "zh-Hant": "這項政策是在你所在地法律賦予的權利之外另加的，不會減少那些權利。",
+    "ja": "このポリシーは、お住まいの地域の法律による権利に加わるもので、その権利を減らすものではありません。",
+    "ko": "이 정책은 거주하는 곳의 법이 보장하는 권리에 더해지는 것이며, 그 권리를 줄이지 않습니다."
+  },
+  "Bought in the App Store": {
+    "zh-Hant": "在 App Store 購買的",
+    "ja": "App Store で購入した場合",
+    "ko": "App Store에서 구매한 경우"
+  },
+  "Apple handles those refunds: ask at <a href=\"https://reportaproblem.apple.com\">reportaproblem.apple.com</a>.": {
+    "zh-Hant": "那些退款由 Apple 處理，請到 <a href=\"https://reportaproblem.apple.com\">reportaproblem.apple.com</a> 申請。",
+    "ja": "返金は Apple が扱います。<a href=\"https://reportaproblem.apple.com\">reportaproblem.apple.com</a> で申請してください。",
+    "ko": "환불은 Apple이 처리합니다. <a href=\"https://reportaproblem.apple.com\">reportaproblem.apple.com</a>에서 신청해 주세요."
+  },
+  "Bowel Pro can be refunded in full within 14 days of buying it, for any reason. How to ask, and when the money arrives.": {
+    "zh-Hant": "購買 Bowel Pro 後 14 天內可全額退款，不問理由。說明如何申請，以及款項何時到帳。",
+    "ja": "Bowel Pro は、購入から 14 日以内なら理由を問わず全額返金します。申し込み方法と返金の時期について。",
+    "ko": "Bowel Pro는 구매 후 14일 이내에 이유와 상관없이 전액 환불됩니다. 신청 방법과 환불 시기를 안내합니다."
   }
 }
