@@ -36,11 +36,17 @@ import (
 	"github.com/oboo/moho/process"
 )
 
-// processHere is whether the app has 请求处理 on this system. Not on Android
-// yet, where the core outlives the app's process, which the sites would then
-// be sent to in vain; and not on an Apple TV, which has no Safari to take the
-// certificate from. A var, for the tests.
-var processHere = !onAndroid && !appleTV
+// processHere is whether the app has 请求处理 on this system. A var, for the
+// tests.
+var processHere = processFor(onAndroid, onIOS, appleTV)
+
+// processFor is whether such a system has it. Not Android yet, where the core
+// outlives the app's process, which the sites would then be sent to in vain;
+// not an Apple TV, which has no Safari to take the certificate from; and an
+// iPhone and an iPad not before what unlocks it is sold (proForSale).
+func processFor(android, ios, tv bool) bool {
+	return !android && !tv && (!ios || proForSale)
+}
 
 // osTrust is what the system's trust in a certificate is asked and changed
 // by: vars, so that no test touches the machine's.

@@ -860,6 +860,7 @@ D11 产品模型、D12 内容处理、D13 自动化、D14 插件，2026-12-13 �
 **已确认**
 
 - iPhone 和 iPad 上，处理属于另一个收费档位「Bowel Pro」：同一个 App 里的内购，一次付费。原名「Bowel: Central Network Manager」，2026-12-30 改名，那时 App Store 上还没有这项商品。桌面版免费，源码照旧公开。
+- iPhone 和 iPad 版先免费上架，里面没有「请求处理」（2026-12-31 确认）：这项内购还没有开卖。等「Bowel Pro」能卖了再把这一页放出来（`app_store.go` 的 `proForSale`），不做「先免费、后收费」。
 - Apple TV 是另一项内购「Bowel for Apple TV」，一次付费。没买的 Apple TV 可以添加节点、看各个页面，开启 VPN 时才要求购买；在 iPhone 或 iPad 的「设置 › 关于」里也能买，同一个 Apple 账户通用。App Store 还没有这项商品时，iPhone 和 iPad 上不显示。
 - 这个档位先做查看 HTTPS 和改写；在一台设备上集中管理多个 Bowel 放在后面。做出来之前，App 里和 App Store 页面上都不写。
 

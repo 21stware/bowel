@@ -3,7 +3,7 @@ package main
 // What Bowel sells in itself, through the App Store, each bought once:
 //
 //   - "Bowel Pro", on an iPhone and an iPad, which unlocks 请求处理
-//     (app_process.go);
+//     (app_process.go), once proForSale;
 //   - "Bowel for Apple TV", which lets an Apple TV turn the VPN on. It is
 //     bought there, or on an iPhone or an iPad: one app on the App Store,
 //     whose purchases an Apple Account has on all of them.
@@ -34,6 +34,13 @@ const (
 	tvName     = "Bowel for Apple TV"
 	tvProduct  = "com.willingforce.bowel.tv"
 )
+
+// proForSale is whether the App Store sells "Bowel Pro" yet. The first
+// version there is free and sells nothing: until this is true an iPhone and
+// an iPad don't have 请求处理 at all, rather than give away what is sold
+// later, or offer what can't be bought. Turning it on takes a new version of
+// the app, for Apple to review with the product.
+const proForSale = false
 
 // ownedFile keeps what is known to be bought, for a start before the App
 // Store answers, or without one. An Apple TV keeps a copy (keepPatterns).

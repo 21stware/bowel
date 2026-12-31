@@ -553,10 +553,10 @@ func init() {
 // phone's, MCP, as no MCP server runs there (app_mcp.go), nor any agent to
 // use one; on iOS, 入站 too, the core's ports and who may use them, of
 // which the tunnel has none (corePorts); 请求处理 where there is none
-// (processHere).
+// (processFor).
 func platformSections(secs []settingsSection, mobile, ios bool) []settingsSection {
 	return slices.DeleteFunc(slices.Clone(secs), func(sec settingsSection) bool {
-		return mobile && sec.id == "mcp" || ios && sec.id == "inbound" || (mobile && !ios || appleTV) && sec.id == "process"
+		return mobile && sec.id == "mcp" || ios && sec.id == "inbound" || !processFor(mobile && !ios, ios, appleTV) && sec.id == "process"
 	})
 }
 

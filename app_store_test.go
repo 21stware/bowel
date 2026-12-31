@@ -94,6 +94,33 @@ func phoneStore(t *testing.T, f *fakeStore) {
 	newStore = func() (iosstore.Store, error) { return f, nil }
 }
 
+// Until Bowel Pro is sold an iPhone has no 请求处理: nothing asks the App
+// Store for it, nothing offers it, and settings that came with it on, from a
+// backup or another device, send no site through it.
+func TestNoRequestsOnAnIPhoneBeforeTheSale(t *testing.T) {
+	if proForSale {
+		t.Skip("it is sold")
+	}
+	was := processHere
+	t.Cleanup(func() { processHere = was })
+	processHere = processFor(false, true, false)
+	phoneStore(t, ownedStore())
+	a := tunnelApp(t)
+	if got := soldHere(); !slices.Equal(got, []string{tvProduct}) {
+		t.Errorf("sold: %v", got)
+	}
+	processSet(t, a, true, []string{"example.com"})
+	if v := a.wareView(proProduct); v.Sold {
+		t.Errorf("offered: %+v", v)
+	}
+	if v := viewOf(a, true); v.State != processOff || v.Here {
+		t.Errorf("%+v", v)
+	}
+	if a.coreProcessing(a.settings.Get()) != nil || a.installCert() == nil {
+		t.Error("it works before it is sold")
+	}
+}
+
 // On an iPhone the tier is bought first; the answer is kept for a start with
 // no store to ask, and a refund locks it again.
 func TestManagerIsBoughtOnAnIPhone(t *testing.T) {
