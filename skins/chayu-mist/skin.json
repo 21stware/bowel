@@ -1,0 +1,1319 @@
+{
+  "format": 1,
+  "id": "chayu-mist",
+  "version": "1.0.0",
+  "minApp": "0.5.7",
+  "author": "茶屿π",
+  "license": "MIT",
+  "names": {
+    "zh": "茶屿雾境",
+    "en": "Chayu Mist",
+    "ja": "茶嶼霧境",
+    "zh-Hant": "茶嶼霧境"
+  },
+  "notes": {
+    "zh": "雾海孤屿是归处，π 是无止境的路，飞鸟与扁舟都是赶路的人",
+    "en": "The island is home, pi is the endless road, birds and boat are travellers",
+    "ja": "孤島は帰る場所、πは終わらない道",
+    "zh-Hant": "霧海孤嶼是歸處，π 是無止境的路"
+  },
+  "tags": [
+    "dark",
+    "quiet",
+    "cool"
+  ],
+  "accent": "#0e5a3c",
+  "look": {
+    "font": "sans",
+    "display": "din",
+    "label": "din",
+    "caps": false,
+    "round": 1.4,
+    "pick": "bracket",
+    "tags": "outline",
+    "marker": ""
+  },
+  "colors": {
+    "tone": {
+      "light": "#0e5a3c@0.035",
+      "dark": "#c6a15b@0.035"
+    },
+    "fine": {
+      "light": "#0e5a3c@0.1",
+      "dark": "#c6a15b@0.085"
+    },
+    "rivet": {
+      "light": "#0e5a3c@0.32",
+      "dark": "#c6a15b@0.3"
+    },
+    "seam": {
+      "light": "#0e5a3c@0.2",
+      "dark": "#c6a15b@0.17"
+    },
+    "edge": {
+      "light": "#0e5a3c@0.28",
+      "dark": "#c6a15b@0.26"
+    },
+    "blue": {
+      "light": "#0e5a3c",
+      "dark": "#2e8a66"
+    },
+    "red": {
+      "light": "#b23a2a",
+      "dark": "#e06a52"
+    },
+    "yellow": {
+      "light": "#a8843c",
+      "dark": "#c6a15b"
+    },
+    "beam": {
+      "light": "#c26a8a",
+      "dark": "#e8a0bc"
+    },
+    "decal": {
+      "light": "#5b6879@0.8",
+      "dark": "#93a1ba@0.75"
+    },
+    "sight": {
+      "light": "#0e5a3c@0.3",
+      "dark": "#c6a15b@0.3"
+    }
+  },
+  "light": {
+    "paper": "#f6f1e7",
+    "paper2": "#efe7d8",
+    "card": "#fbf8f1",
+    "sheet": "#fffdf7",
+    "ink": "#14231c",
+    "ink2": "#33473c",
+    "mute": "#66766a",
+    "faint": "#d3ccb8",
+    "hair": "#0e5a3c@0.22",
+    "hair2": "#0e5a3c@0.11",
+    "hover": "#0e5a3c@0.05",
+    "signal": "#b23a2a",
+    "good": "#0e5a3c",
+    "warn": "#9a6a0a",
+    "route": {
+      "default": "#0e5a3c",
+      "ai": "#7a5a12",
+      "media": "#9c3860",
+      "dev": "#0f766e",
+      "direct": "#6b7a6e"
+    },
+    "glow": "#c6a15b@0.35"
+  },
+  "dark": {
+    "paper": "#071410",
+    "paper2": "#0b1d17",
+    "card": "#0e241c",
+    "sheet": "#132e24",
+    "ink": "#f0ead8",
+    "ink2": "#c9d4c4",
+    "mute": "#8fa393",
+    "faint": "#2a4238",
+    "hair": "#c6a15b@0.20",
+    "hair2": "#c6a15b@0.10",
+    "hover": "#c6a15b@0.06",
+    "signal": "#ff8a70",
+    "good": "#5fd3a5",
+    "warn": "#e8c476",
+    "route": {
+      "default": "#4fc493",
+      "ai": "#e8c476",
+      "media": "#d89ab2",
+      "dev": "#6fd8c4",
+      "direct": "#9aa89a"
+    },
+    "glow": "#c6a15b@0.35"
+  },
+  "symbols": {
+    "isle": {
+      "unit": 64,
+      "params": {
+        "color": "$yellow"
+      },
+      "items": [
+        {
+          "kind": "path",
+          "d": "M-28 10Q-14 -6 0 -6Q16 -6 28 10Z",
+          "fill": "$param.color@0.85"
+        },
+        {
+          "kind": "path",
+          "d": "M-34 16Q-24 12 -14 16Q-4 20 6 16Q16 12 26 16Q32 18 36 16",
+          "stroke": "$param.color@0.6",
+          "width": 1.2
+        },
+        {
+          "kind": "path",
+          "d": "M-26 24Q-16 20 -6 24Q4 28 14 24Q22 21 30 24",
+          "stroke": "$param.color@0.35",
+          "width": 1.2
+        },
+        {
+          "kind": "circle",
+          "at": [
+            0,
+            -16
+          ],
+          "r": 3,
+          "fill": "$param.color"
+        },
+        {
+          "kind": "circle",
+          "at": [
+            0,
+            -16
+          ],
+          "r": 7,
+          "fill": "$param.color@0.18"
+        }
+      ]
+    },
+    "moon": {
+      "unit": 48,
+      "params": {
+        "color": "$yellow"
+      },
+      "items": [
+        {
+          "kind": "path",
+          "d": "M14 -20A22 22 0 1 0 14 20A17 17 0 1 1 14 -20Z",
+          "fill": "$param.color@0.9"
+        }
+      ]
+    },
+    "pi": {
+      "unit": 32,
+      "params": {
+        "color": "$yellow"
+      },
+      "items": [
+        {
+          "kind": "path",
+          "d": "M-12 -10H12M-7 -10V12M7 -10V12",
+          "stroke": "$param.color",
+          "width": 2.4
+        }
+      ]
+    },
+    "bird": {
+      "unit": 36,
+      "params": {
+        "color": "$yellow"
+      },
+      "items": [
+        {
+          "kind": "path",
+          "d": "M-16 0Q-8 -7 0 0Q8 -7 16 0",
+          "stroke": "$param.color@0.8",
+          "width": 1.6
+        }
+      ]
+    },
+    "spark": {
+      "unit": 24,
+      "params": {
+        "color": "$yellow"
+      },
+      "items": [
+        {
+          "kind": "path",
+          "d": "M0 -10L2 -2L10 0L2 2L0 10L-2 2L-10 0L-2 -2Z",
+          "fill": "$param.color@0.85"
+        }
+      ]
+    },
+    "boat": {
+      "unit": 64,
+      "params": {
+        "color": "$yellow"
+      },
+      "items": [
+        {
+          "kind": "path",
+          "d": "M-2 -26Q-18 -14 -16 4Q-8 0 -2 2Z",
+          "fill": "$param.color@0.42"
+        },
+        {
+          "kind": "path",
+          "d": "M2 -30Q22 -16 20 6Q10 0 2 4Z",
+          "fill": "$param.color@0.78"
+        },
+        {
+          "kind": "path",
+          "d": "M4 -22Q14 -14 15 0M3 -12Q10 -7 12 3",
+          "stroke": "$param.color@0.55",
+          "width": 0.9
+        },
+        {
+          "kind": "path",
+          "d": "M0 10V-32",
+          "stroke": "$param.color",
+          "width": 1.8
+        },
+        {
+          "kind": "path",
+          "d": "M0 -32L22 8M0 -32L-20 8",
+          "stroke": "$param.color@0.5",
+          "width": 0.9
+        },
+        {
+          "kind": "path",
+          "d": "M-18 6H22",
+          "stroke": "$param.color@0.8",
+          "width": 1.4
+        },
+        {
+          "kind": "path",
+          "d": "M0 -32V-36",
+          "stroke": "$param.color",
+          "width": 1.2
+        },
+        {
+          "kind": "circle",
+          "at": [
+            0,
+            -38
+          ],
+          "r": 2.6,
+          "fill": "$param.color"
+        },
+        {
+          "kind": "circle",
+          "at": [
+            0,
+            -38
+          ],
+          "r": 5,
+          "fill": "$param.color@0.22"
+        },
+        {
+          "kind": "path",
+          "d": "M-28 8Q-24 20 -12 23H14Q24 20 28 6L22 10H-20Z",
+          "fill": "$param.color@0.95"
+        },
+        {
+          "kind": "path",
+          "d": "M-22 14Q0 18 22 12",
+          "stroke": "$param.color@0.45",
+          "width": 1
+        },
+        {
+          "kind": "path",
+          "d": "M28 6Q30 0 26 -2",
+          "stroke": "$param.color",
+          "width": 1.6
+        },
+        {
+          "kind": "path",
+          "d": "M-28 8Q-30 2 -26 0",
+          "stroke": "$param.color@0.8",
+          "width": 1.4
+        }
+      ]
+    },
+    "cloud": {
+      "unit": 72,
+      "params": {
+        "color": "$yellow"
+      },
+      "items": [
+        {
+          "kind": "path",
+          "d": "M-28 10Q-34 0 -24 -4Q-20 -14 -8 -13Q-2 -20 8 -15Q20 -16 24 -6Q34 -2 28 10Q14 15 0 12Q-16 15 -28 10Z",
+          "fill": "$param.color@0.16",
+          "stroke": "$param.color@0.5",
+          "width": 1.1
+        }
+      ]
+    }
+  },
+  "surfaces": {
+    "window": {
+      "layers": []
+    },
+    "map": {
+      "layers": [
+        {
+          "id": "sky",
+          "motion": "static",
+          "items": [
+            {
+              "kind": "circle",
+              "at": [
+                "45.5%",
+                "32.5%"
+              ],
+              "r": 1.3,
+              "fill": "$yellow@0.4"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "50.7%",
+                "34.0%"
+              ],
+              "r": 1,
+              "fill": "$yellow@0.4"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "62.2%",
+                "44.4%"
+              ],
+              "r": 1,
+              "fill": "$yellow@0.4"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "31.5%",
+                "8.6%"
+              ],
+              "r": 1.6,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "59.0%",
+                "24.2%"
+              ],
+              "r": 1.3,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "61.6%",
+                "46.4%"
+              ],
+              "r": 1,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "6.4%",
+                "48.9%"
+              ],
+              "r": 1.6,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "76.1%",
+                "20.6%"
+              ],
+              "r": 1.6,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "51.8%",
+                "36.7%"
+              ],
+              "r": 1.3,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "65.3%",
+                "27.3%"
+              ],
+              "r": 1.3,
+              "fill": "$yellow@0.4"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "96.8%",
+                "54.8%"
+              ],
+              "r": 1,
+              "fill": "$yellow@0.4"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "32.6%",
+                "15.7%"
+              ],
+              "r": 1.3,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "9.6%",
+                "43.1%"
+              ],
+              "r": 1.3,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "82.6%",
+                "23.7%"
+              ],
+              "r": 1,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "23.1%",
+                "51.3%"
+              ],
+              "r": 1,
+              "fill": "$yellow@0.4"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "38.3%",
+                "40.2%"
+              ],
+              "r": 1.3,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "56.2%",
+                "14.1%"
+              ],
+              "r": 1.6,
+              "fill": "$yellow@0.4"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "34.7%",
+                "19.9%"
+              ],
+              "r": 1,
+              "fill": "$yellow@0.4"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "74.3%",
+                "10.0%"
+              ],
+              "r": 1,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "4.0%",
+                "27.7%"
+              ],
+              "r": 1.3,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "67.1%",
+                "13.6%"
+              ],
+              "r": 1.6,
+              "fill": "$yellow@0.25"
+            },
+            {
+              "kind": "circle",
+              "at": [
+                "95.6%",
+                "43.2%"
+              ],
+              "r": 1.3,
+              "fill": "$yellow@0.4"
+            },
+            {
+              "kind": "use",
+              "symbol": "moon",
+              "at": [
+                "82%",
+                "20%"
+              ],
+              "scale": 1.0,
+              "alpha": 0.9
+            },
+            {
+              "kind": "use",
+              "symbol": "cloud",
+              "at": [
+                "83.5%",
+                "24%"
+              ],
+              "scale": 0.95,
+              "alpha": 0.85
+            },
+            {
+              "kind": "use",
+              "symbol": "cloud",
+              "at": [
+                "58%",
+                "12%"
+              ],
+              "scale": 0.85,
+              "alpha": 0.6
+            },
+            {
+              "kind": "use",
+              "symbol": "bird",
+              "at": [
+                "36%",
+                "16%"
+              ],
+              "scale": 0.8,
+              "alpha": 0.8
+            },
+            {
+              "kind": "use",
+              "symbol": "bird",
+              "at": [
+                "42%",
+                "12%"
+              ],
+              "scale": 0.55,
+              "alpha": 0.6
+            },
+            {
+              "kind": "use",
+              "symbol": "spark",
+              "at": [
+                "66%",
+                "30%"
+              ],
+              "scale": 0.6,
+              "alpha": 0.75
+            },
+            {
+              "kind": "use",
+              "symbol": "cloud",
+              "at": [
+                "24%",
+                "34%"
+              ],
+              "scale": 0.7,
+              "alpha": 0.5
+            }
+          ]
+        },
+        {
+          "id": "cloud-breath",
+          "motion": "twinkle",
+          "items": [
+            {
+              "kind": "use",
+              "symbol": "cloud",
+              "at": [
+                "46%",
+                "22%"
+              ],
+              "scale": 0.8,
+              "alpha": {
+                "twinkle": [
+                  0.25,
+                  0.6
+                ]
+              }
+            },
+            {
+              "kind": "use",
+              "symbol": "cloud",
+              "at": [
+                "70%",
+                "38%"
+              ],
+              "scale": 0.65,
+              "alpha": {
+                "twinkle": [
+                  0.2,
+                  0.5
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "adorn": {
+    "cell": [
+      {
+        "kind": "group",
+        "when": {
+          "cell": "hero",
+          "minWidth": 440,
+          "minHeight": 230,
+          "on": false
+        },
+        "items": [
+          {
+            "kind": "use",
+            "symbol": "isle",
+            "at": [
+              "100% - 70",
+              "100% - 46"
+            ],
+            "scale": 1.2,
+            "alpha": 0.9
+          },
+          {
+            "kind": "path",
+            "at": [
+              "100% - 150",
+              "100% - 18"
+            ],
+            "d": "M0 0Q16.25 -6 32.5 0Q48.75 6 65.0 0Q81.25 -6 97.5 0Q113.75 6 130 0",
+            "stroke": "$seam",
+            "width": 1.2
+          },
+          {
+            "kind": "path",
+            "at": [
+              "100% - 140",
+              "100% - 10"
+            ],
+            "d": "M0 0Q13.75 -6 27.5 0Q41.25 6 55.0 0Q68.75 -6 82.5 0Q96.25 6 110 0",
+            "stroke": "$fine",
+            "width": 1.2
+          },
+          {
+            "kind": "use",
+            "symbol": "bird",
+            "at": [
+              "100% - 180",
+              44
+            ],
+            "scale": 0.8,
+            "alpha": 0.65
+          },
+          {
+            "kind": "use",
+            "symbol": "spark",
+            "at": [
+              "100% - 120",
+              70
+            ],
+            "scale": 0.6,
+            "alpha": 0.7
+          },
+          {
+            "kind": "use",
+            "symbol": "boat",
+            "at": [
+              "100% - 190",
+              "100% - 52"
+            ],
+            "scale": 1.0,
+            "alpha": 0.95
+          },
+          {
+            "kind": "path",
+            "at": [
+              "100% - 232",
+              "100% - 28"
+            ],
+            "d": "M0 0Q10.5 -5 21.0 0Q31.5 5 42.0 0Q52.5 -5 63.0 0Q73.5 5 84 0",
+            "stroke": "$fine",
+            "width": 1.1
+          },
+          {
+            "kind": "path",
+            "at": [
+              "100% - 70",
+              "100% - 78"
+            ],
+            "d": "M0 0V18",
+            "stroke": "$yellow@0.4",
+            "width": 1
+          },
+          {
+            "kind": "path",
+            "at": [
+              "100% - 238",
+              "100% - 34"
+            ],
+            "d": "M0 0Q12.0 -5 24.0 0Q36.0 5 48.0 0Q60.0 -5 72.0 0Q84.0 5 96 0",
+            "stroke": "$seam",
+            "width": 1.2
+          },
+          {
+            "kind": "path",
+            "at": [
+              "100% - 228",
+              "100% - 25"
+            ],
+            "d": "M0 0Q9.5 -5 19.0 0Q28.5 5 38.0 0Q47.5 -5 57.0 0Q66.5 5 76 0",
+            "stroke": "$fine",
+            "width": 1.2
+          },
+          {
+            "kind": "use",
+            "symbol": "cloud",
+            "at": [
+              "100% - 210",
+              52
+            ],
+            "scale": 0.9,
+            "alpha": 0.8
+          },
+          {
+            "kind": "use",
+            "symbol": "spark",
+            "at": [
+              "100% - 130",
+              40
+            ],
+            "scale": 0.6,
+            "alpha": 0.8
+          },
+          {
+            "kind": "use",
+            "symbol": "bird",
+            "at": [
+              "100% - 170",
+              64
+            ],
+            "scale": 0.8,
+            "alpha": 0.8
+          },
+          {
+            "kind": "use",
+            "symbol": "cloud",
+            "at": [
+              "100% - 150",
+              120
+            ],
+            "scale": 0.6,
+            "alpha": 0.5
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "when": {
+          "cell": "mode",
+          "minWidth": 300,
+          "minHeight": 140,
+          "on": false
+        },
+        "items": [
+          {
+            "kind": "path",
+            "at": [
+              "100% - 120",
+              78
+            ],
+            "d": "M0 0Q12.5 -6 25.0 0Q37.5 6 50.0 0Q62.5 -6 75.0 0Q87.5 6 100 0",
+            "stroke": "$fine",
+            "width": 1.2
+          },
+          {
+            "kind": "path",
+            "at": [
+              28,
+              "100% - 34"
+            ],
+            "d": "M0 0Q16.25 -6 32.5 0Q48.75 6 65.0 0Q81.25 -6 97.5 0Q113.75 6 130 0",
+            "stroke": "$fine",
+            "width": 1.1
+          },
+          {
+            "kind": "path",
+            "at": [
+              44,
+              "100% - 24"
+            ],
+            "d": "M0 0Q12.5 -6 25.0 0Q37.5 6 50.0 0Q62.5 -6 75.0 0Q87.5 6 100 0",
+            "stroke": "$fine",
+            "width": 1.1
+          },
+          {
+            "kind": "use",
+            "symbol": "spark",
+            "at": [
+              "100% - 130",
+              150
+            ],
+            "scale": 0.55,
+            "alpha": 0.65
+          },
+          {
+            "kind": "use",
+            "symbol": "boat",
+            "at": [
+              "100% - 150",
+              "100% - 52"
+            ],
+            "scale": 0.75,
+            "alpha": 0.8
+          },
+          {
+            "kind": "path",
+            "at": [
+              "100% - 196",
+              "100% - 34"
+            ],
+            "d": "M0 0Q11.5 -5 23.0 0Q34.5 5 46.0 0Q57.5 -5 69.0 0Q80.5 5 92 0",
+            "stroke": "$seam",
+            "width": 1.2
+          },
+          {
+            "kind": "path",
+            "at": [
+              "100% - 186",
+              "100% - 25"
+            ],
+            "d": "M0 0Q9.0 -5 18.0 0Q27.0 5 36.0 0Q45.0 -5 54.0 0Q63.0 5 72 0",
+            "stroke": "$fine",
+            "width": 1.2
+          },
+          {
+            "kind": "use",
+            "symbol": "cloud",
+            "at": [
+              "100% - 170",
+              44
+            ],
+            "scale": 0.75,
+            "alpha": 0.65
+          },
+          {
+            "kind": "use",
+            "symbol": "cloud",
+            "at": [
+              "100% - 90",
+              56
+            ],
+            "scale": 0.65,
+            "alpha": 0.55
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "when": {
+          "cell": "takeover",
+          "minWidth": 380,
+          "minHeight": 195,
+          "on": false
+        },
+        "items": [
+          {
+            "kind": "path",
+            "at": [
+              "100% - 140",
+              "100% - 24"
+            ],
+            "d": "M0 0Q15.0 -6 30.0 0Q45.0 6 60.0 0Q75.0 -6 90.0 0Q105.0 6 120 0",
+            "stroke": "$seam",
+            "width": 1.2
+          },
+          {
+            "kind": "path",
+            "at": [
+              "100% - 130",
+              "100% - 15"
+            ],
+            "d": "M0 0Q12.5 -6 25.0 0Q37.5 6 50.0 0Q62.5 -6 75.0 0Q87.5 6 100 0",
+            "stroke": "$fine",
+            "width": 1.2
+          },
+          {
+            "kind": "use",
+            "symbol": "pi",
+            "at": [
+              "100% - 34",
+              "100% - 44"
+            ],
+            "scale": 0.7,
+            "alpha": 0.7
+          },
+          {
+            "kind": "use",
+            "symbol": "bird",
+            "at": [
+              "100% - 150",
+              70
+            ],
+            "scale": 0.7,
+            "alpha": 0.55
+          },
+          {
+            "kind": "use",
+            "symbol": "cloud",
+            "at": [
+              "100% - 210",
+              52
+            ],
+            "scale": 0.7,
+            "alpha": 0.55
+          },
+          {
+            "kind": "use",
+            "symbol": "cloud",
+            "at": [
+              "100% - 120",
+              110
+            ],
+            "scale": 0.6,
+            "alpha": 0.45
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "when": {
+          "cell": "groups",
+          "minWidth": 300,
+          "minHeight": 140,
+          "on": false
+        },
+        "items": [
+          {
+            "kind": "path",
+            "at": [
+              "100% - 130",
+              26
+            ],
+            "d": "M0 0Q13.75 -6 27.5 0Q41.25 6 55.0 0Q68.75 -6 82.5 0Q96.25 6 110 0",
+            "stroke": "$fine",
+            "width": 1.2
+          },
+          {
+            "kind": "use",
+            "symbol": "isle",
+            "at": [
+              "100% - 56",
+              "100% - 40"
+            ],
+            "scale": 0.8,
+            "alpha": 0.7
+          },
+          {
+            "kind": "use",
+            "symbol": "spark",
+            "at": [
+              36,
+              "100% - 36"
+            ],
+            "scale": 0.5,
+            "alpha": 0.6
+          },
+          {
+            "kind": "path",
+            "at": [
+              "100% - 104",
+              "100% - 20"
+            ],
+            "d": "M0 0Q12.0 -5 24.0 0Q36.0 5 48.0 0Q60.0 -5 72.0 0Q84.0 5 96 0",
+            "stroke": "$seam",
+            "width": 1.2
+          },
+          {
+            "kind": "use",
+            "symbol": "cloud",
+            "at": [
+              70,
+              44
+            ],
+            "scale": 0.55,
+            "alpha": 0.4
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "when": {
+          "cell": "traffic",
+          "minWidth": 300,
+          "minHeight": 140,
+          "on": false
+        },
+        "items": [
+          {
+            "kind": "path",
+            "at": [
+              24,
+              26
+            ],
+            "d": "M0 0Q13.75 -6 27.5 0Q41.25 6 55.0 0Q68.75 -6 82.5 0Q96.25 6 110 0",
+            "stroke": "$fine",
+            "width": 1.2
+          },
+          {
+            "kind": "use",
+            "symbol": "bird",
+            "at": [
+              "100% - 120",
+              64
+            ],
+            "scale": 0.65,
+            "alpha": 0.55
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "when": {
+          "cell": "apps",
+          "minWidth": 300,
+          "minHeight": 120,
+          "on": false
+        },
+        "items": [
+          {
+            "kind": "path",
+            "at": [
+              28,
+              "100% - 28"
+            ],
+            "d": "M0 0Q15.0 -6 30.0 0Q45.0 6 60.0 0Q75.0 -6 90.0 0Q105.0 6 120 0",
+            "stroke": "$fine",
+            "width": 1.1
+          }
+        ]
+      },
+      {
+        "kind": "group",
+        "when": {
+          "cell": "events",
+          "minWidth": 300,
+          "minHeight": 120,
+          "on": false
+        },
+        "items": [
+          {
+            "kind": "path",
+            "at": [
+              "100% - 130",
+              "100% - 20"
+            ],
+            "d": "M0 0Q13.75 -6 27.5 0Q41.25 6 55.0 0Q68.75 -6 82.5 0Q96.25 6 110 0",
+            "stroke": "$fine",
+            "width": 1.2
+          },
+          {
+            "kind": "use",
+            "symbol": "spark",
+            "at": [
+              "100% - 44",
+              40
+            ],
+            "scale": 0.6,
+            "alpha": 0.7
+          },
+          {
+            "kind": "use",
+            "symbol": "bird",
+            "at": [
+              "100% - 110",
+              54
+            ],
+            "scale": 0.65,
+            "alpha": 0.5
+          },
+          {
+            "kind": "use",
+            "symbol": "cloud",
+            "at": [
+              "100% - 90",
+              44
+            ],
+            "scale": 0.55,
+            "alpha": 0.4
+          }
+        ]
+      }
+    ],
+    "button": [
+      {
+        "kind": "rect",
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          "100%",
+          "100%"
+        ],
+        "radius": 999,
+        "fill": "$card",
+        "stroke": "$edge",
+        "width": 1,
+        "when": {
+          "on": false
+        }
+      },
+      {
+        "kind": "group",
+        "when": {
+          "on": true
+        },
+        "items": [
+          {
+            "kind": "rect",
+            "at": [
+              0,
+              0
+            ],
+            "size": [
+              "100%",
+              "100%"
+            ],
+            "radius": 999,
+            "fill": "$accent"
+          }
+        ]
+      }
+    ],
+    "picked": [
+      {
+        "kind": "rect",
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          "100%",
+          "100%"
+        ],
+        "radius": 12,
+        "fill": {
+          "light": "#0e5a3c@0.08",
+          "dark": "#c6a15b@0.12"
+        }
+      },
+      {
+        "kind": "circle",
+        "at": [
+          "100% - 10",
+          10
+        ],
+        "r": 3,
+        "fill": "$yellow"
+      }
+    ],
+    "pill": [
+      {
+        "kind": "rect",
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          "100%",
+          "100%"
+        ],
+        "radius": 999,
+        "fill": {
+          "light": "#0e5a3c@0.06",
+          "dark": "#c6a15b@0.09"
+        },
+        "when": {
+          "on": false
+        }
+      },
+      {
+        "kind": "rect",
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          "100%",
+          "100%"
+        ],
+        "radius": 999,
+        "fill": "$yellow@0.24",
+        "when": {
+          "on": true
+        }
+      }
+    ],
+    "exit": [
+      {
+        "kind": "circle",
+        "at": [
+          8,
+          8
+        ],
+        "r": 2,
+        "fill": "$yellow"
+      },
+      {
+        "kind": "circle",
+        "at": [
+          "100% - 8",
+          "100% - 8"
+        ],
+        "r": 2,
+        "fill": "$yellow@0.6"
+      }
+    ],
+    "switch-track": [
+      {
+        "kind": "rect",
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          "100%",
+          "100%"
+        ],
+        "radius": 999,
+        "fill": {
+          "light": "#0e5a3c@0.2",
+          "dark": "#c6a15b@0.2"
+        },
+        "when": {
+          "on": false
+        }
+      },
+      {
+        "kind": "rect",
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          "100%",
+          "100%"
+        ],
+        "radius": 999,
+        "fill": "$accent",
+        "when": {
+          "on": true
+        }
+      }
+    ],
+    "switch-knob": [
+      {
+        "kind": "circle",
+        "at": [
+          "50%",
+          "50%"
+        ],
+        "r": "50% - 2.5",
+        "fill": "#ffffff"
+      }
+    ]
+  },
+  "motion": {
+    "twinkle": 2400
+  }
+}
