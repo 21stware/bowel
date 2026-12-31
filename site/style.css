@@ -531,6 +531,34 @@ a.tile:hover .go { background: var(--accent); color: var(--accent-ink); }
 .gallery-get { color: var(--mute); font-size: 12.5px; }
 .gallery-get a { color: var(--ink2); text-underline-offset: 3px; }
 
+/* ---------- Bowel Pro ---------- */
+.buy { display: grid; grid-template-columns: 7fr 5fr; gap: 64px; align-items: center; }
+.buy-card { padding: 32px; border-radius: 26px; background: var(--card); border: 1px solid var(--hair); }
+.buy-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0; color: var(--mute); }
+.buy-price b { font: 780 44px/1 var(--display); letter-spacing: -.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.buy-card .btn { width: 100%; margin: 28px 0 0; }
+.btn.buy-soon, .btn.buy-soon:hover, .btn.buy-soon:active { cursor: default; transform: none; color: var(--mute); background: var(--hair2); box-shadow: none; }
+.buy-card .fine { margin: 14px 0 0; }
+.buy-card .fine a { color: var(--ink2); text-underline-offset: 3px; }
+.tile.pro-first { margin: 0; min-height: 0; }
+.tile .pro-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--mute); font-size: 14px; font-weight: 600; }
+.nets { align-self: center; margin: 0 0 34px; }
+.nets div { display: grid; grid-template-columns: 2fr 3fr; gap: 16px; padding: 18px 4px; border-top: 1px solid var(--hair); }
+.nets div:last-child { border-bottom: 1px solid var(--hair); }
+.nets dt { font-weight: 650; }
+.nets dd { margin: 0; color: var(--ink2); }
+
+/* ---------- Terms and refunds ---------- */
+.legal { max-width: 776px; margin: 0 auto; padding: 88px 28px 140px; }
+.legal h2 { margin-top: 48px; font-size: 22px; line-height: 1.3; letter-spacing: -.015em; }
+.legal p { margin: 12px 0 0; }
+.legal p, .legal li { color: var(--ink2); }
+.legal .mute { color: var(--mute); }
+.legal .lede { margin-top: 32px; color: var(--ink); }
+.legal ul { margin: 12px 0 0; padding-left: 22px; display: grid; gap: 8px; }
+.legal address { margin-top: 16px; padding: 18px 22px; border-radius: 16px; background: var(--card); border: 1px solid var(--hair); font-style: normal; }
+.legal a { color: var(--ink); text-underline-offset: 3px; }
+
 /* ---------- Service packs ---------- */
 .sec.packs { padding-top: 64px; }
 .packs .gallery-tools { margin-top: 0; margin-bottom: 8px; }
@@ -623,6 +651,7 @@ a.tile:hover .go { background: var(--accent); color: var(--accent-ink); }
   .hero .cta, .hero .badges { justify-content: flex-start; }
   .hero .h1 br { display: inline; }
 }
+@media (max-width: 1140px) { .links a { padding: 7px 9px; } }
 /* Japanese page names are long: the button goes first, Download is among the links too. */
 @media (max-width: 1240px) {
   html:lang(ja) .nav-end .nav-get { display: none; }
@@ -638,7 +667,7 @@ a.tile:hover .go { background: var(--accent); color: var(--accent-ink); }
   .tile.wide .pic { margin-top: 0; min-height: 360px; }
   .tile.s7, .tile.s5, .tile.s6, .tile.s4, .tile.s8 { grid-column: span 12; }
   .plats, .get-tabs, .facts4 { grid-template-columns: 1fr 1fr; }
-  .feat, .feat.flip, .agents .wrap, .how { grid-template-columns: 1fr; gap: 40px; }
+  .feat, .feat.flip, .agents .wrap, .how, .buy { grid-template-columns: 1fr; gap: 40px; }
   .feat.flip .copy { order: 0; }
   .cells, .steps { grid-template-columns: 1fr 1fr; }
   .hero-top { gap: 28px; }
@@ -688,6 +717,8 @@ a.tile:hover .go { background: var(--accent); color: var(--accent-ink); }
   .pack-takes dd + dd { margin-top: 0; }
   .pack-search { max-width: none; }
   .closing { margin-top: 96px; padding: 80px 18px 90px; }
+  .legal { padding: 64px 18px 96px; }
+  .buy-card { padding: 24px 20px; }
   .foot-grid { grid-template-columns: 1fr 1fr; gap: 32px 20px; }
   .dl-list { transform: translateX(-75%); }
 }
