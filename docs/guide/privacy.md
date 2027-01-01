@@ -50,6 +50,8 @@ When you activate a key, Bowel sends it to our server at pro.bowel.dev, with a n
 
 macOS and Android treat the name of a Wi-Fi network as a location, so switching by Wi-Fi asks for the location permission there. Bowel uses it only to read that name, which stays on your device.
 
+A steady exit measures where its node comes out: about every 10 minutes while it is on, and when a node is to stand in, Bowel opens Cloudflare's `cdn-cgi/trace` through that node. Cloudflare sees the node's address, not yours.
+
 ## When you write to us
 
 If you email us or open an issue, we use what you send to answer you, and nothing else. Issues on GitHub are public: take subscription links and passwords out of logs first. To have an email deleted, ask us.

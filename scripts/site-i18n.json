@@ -2154,10 +2154,10 @@
     "ja": "お支払いと同じ方法で返金します。カードに反映されるまで、通常 5〜10 営業日かかります。返金の手続きと同時に、ライセンスは終了します。複数のキーをまとめて購入した場合は、注文全体の返金になります。",
     "ko": "결제한 방법 그대로 돌려 드립니다. 카드에 표시되기까지는 보통 영업일 기준 5~10일이 걸립니다. 환불을 보내면 라이선스는 종료됩니다. 키를 여러 개 구매한 주문은 전체를 함께 환불합니다."
   },
-  "Bowel Pro for macOS, Windows and Android includes Wi-Fi automation and a commercial license. From US$9.99, paid once.": {
-    "zh-Hant": "Bowel Pro 支援 macOS、Windows 和 Android，包含 Wi-Fi 自動切換和商業授權。一次付清，US$9.99 起。",
-    "ja": "macOS、Windows、Android 向けの Bowel Pro。Wi-Fi に応じた自動切り替えと商用ライセンスが付いて、買い切り US$9.99 から。",
-    "ko": "macOS, Windows, Android용 Bowel Pro는 Wi-Fi 자동 전환과 상업용 라이선스를 제공합니다. US$9.99부터 한 번만 결제하세요."
+  "Bowel Pro for macOS, Windows and Android adds switching by Wi-Fi, steady exits and a commercial license. From US$9.99, paid once.": {
+    "zh-Hant": "Bowel Pro 支援 macOS、Windows 和 Android，包含依 Wi-Fi 切換、固定出口和商業授權。一次付清，US$9.99 起。",
+    "ja": "macOS、Windows、Android 向けの Bowel Pro。Wi-Fi ごとの切り替え、出口の固定、商用ライセンスが付いて、買い切り US$9.99 から。",
+    "ko": "macOS, Windows, Android용 Bowel Pro는 Wi-Fi별 전환, 출구 고정, 상업용 라이선스를 제공합니다. US$9.99부터 한 번만 결제하세요."
   },
   "Pause Bowel on your home Wi-Fi and resume when you leave. Set your own rules on macOS, Windows and Android.": {
     "zh-Hant": "連上家裡的 Wi-Fi 就暫停 Bowel，出門後自動恢復。在 macOS、Windows 和 Android 上自訂切換規則。",
@@ -2169,14 +2169,54 @@
     "ja": "商用利用も可能です。キーは 1 人につき 1 つです。",
     "ko": "상업적 이용이 가능합니다. 키는 1인당 하나씩 필요합니다."
   },
-  "A license for Wi-Fi automation, commercial use and updates to these features in Bowel for macOS, Windows and Android.": {
-    "zh-Hant": "授權你在 macOS、Windows 和 Android 上使用 Bowel 的 Wi-Fi 自動切換功能，包含商業用途及該功能的更新。",
-    "ja": "macOS、Windows、Android 版 Bowel の Wi-Fi 自動切り替え機能とその更新、商用利用を含むライセンスです。",
-    "ko": "macOS, Windows, Android에서 Bowel의 Wi-Fi 자동 전환 기능과 해당 업데이트를 사용할 수 있으며 상업적 이용도 허용됩니다."
+  "A license for switching by Wi-Fi, steady exits, commercial use and updates to these features in Bowel for macOS, Windows and Android.": {
+    "zh-Hant": "授權你在 macOS、Windows 和 Android 上使用 Bowel 的依 Wi-Fi 切換和固定出口功能，包含商業用途及這些功能的更新。",
+    "ja": "macOS、Windows、Android 版 Bowel の Wi-Fi ごとの切り替えと出口の固定、その更新、商用利用を含むライセンスです。",
+    "ko": "macOS, Windows, Android에서 Bowel의 Wi-Fi별 전환과 출구 고정, 해당 업데이트를 사용할 수 있으며 상업적 이용도 허용됩니다."
   },
   "Buy now": {
     "zh-Hant": "立即購買",
     "ja": "購入する",
     "ko": "구매하기"
+  },
+  "Steady exit": {
+    "zh-Hant": "固定出口",
+    "ja": "出口の固定",
+    "ko": "출구 고정"
+  },
+  "Keep AI or any other route group on one node. Bowel measures where it comes out, and only moves the group to a node in the same region.": {
+    "zh-Hant": "讓 AI 或其他路由群組一直用同一個節點。Bowel 會實測它的出口在哪，要換也只換到同一地區的節點。",
+    "ja": "AI などのルートグループで、いつも同じノードを使います。Bowel が出口の地域を測定し、切り替えるのは同じ地域のノードだけです。",
+    "ko": "AI 등 라우팅 그룹이 항상 같은 노드를 쓰게 합니다. Bowel이 출구 위치를 측정하고, 같은 지역의 노드로만 바꿉니다."
+  },
+  "The node works": {
+    "zh-Hant": "節點正常",
+    "ja": "ノードが正常",
+    "ko": "노드가 정상일 때"
+  },
+  "Nothing changes, even if another is faster": {
+    "zh-Hant": "不換，就算有更快的節點",
+    "ja": "もっと速いノードがあっても変えません",
+    "ko": "더 빠른 노드가 있어도 바꾸지 않습니다"
+  },
+  "It goes down": {
+    "zh-Hant": "節點不通",
+    "ja": "ノードが応答しない",
+    "ko": "노드가 끊겼을 때"
+  },
+  "Another node in the same region takes over": {
+    "zh-Hant": "換到同一地區的其他節點",
+    "ja": "同じ地域の別のノードに切り替えます",
+    "ko": "같은 지역의 다른 노드로 바꿉니다"
+  },
+  "None in the region works": {
+    "zh-Hant": "同地區的節點都不通",
+    "ja": "同じ地域のノードがすべて使えない",
+    "ko": "같은 지역의 노드가 모두 끊겼을 때"
+  },
+  "The group stays where it is": {
+    "zh-Hant": "保持原樣，不換地區",
+    "ja": "そのまま。別の地域には切り替えません",
+    "ko": "그대로 둡니다. 다른 지역으로 바꾸지 않습니다"
   }
 }
