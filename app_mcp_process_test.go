@@ -93,12 +93,34 @@ func TestMCPRequestsAskFirst(t *testing.T) {
 	}
 	answer[0] = true
 	out, err = callTool(t, srv, s, "get_request", map[string]any{"id": 7})
-	if err != nil || *asks != 2 || out["reqBody"] != "password=hush" || out["respBody"] != "ok" {
+	if err != nil || *asks != 2 || out["reqBody"] != "password=••••" || out["respBody"] != "ok" || out["masked"] != true {
 		t.Errorf("agreed to: %v, %v, asked %d times", out, err, *asks)
 	}
 	if _, err := callTool(t, srv, s, "get_request", map[string]any{"id": 8}); err == nil || *asks != 2 {
 		t.Errorf("one that is gone: %v, asked %d times", err, *asks)
 	}
+
+	if b, _ := json.Marshal(out); strings.Contains(string(b), "hush") {
+		t.Errorf("a secret is left: %s", b)
+	}
+
+	// The secrets too: asked about each time, also once the user said not to
+	// ask again.
+	s.Set("allowed", true)
+	if _, err := callTool(t, srv, s, "get_request", map[string]any{"id": 7}); err != nil || *asks != 2 {
+		t.Errorf("not to be asked again: %v, asked %d times", err, *asks)
+	}
+	for i := range 2 {
+		out, err := callTool(t, srv, s, "get_request", map[string]any{"id": 7, "secrets": true})
+		if err != nil || *asks != 3+i || out["reqBody"] != "password=hush" || out["masked"] != nil {
+			t.Errorf("with its secrets: %v, %v, asked %d times", out, err, *asks)
+		}
+	}
+	answer[0] = false
+	if out, err := callTool(t, srv, s, "get_request", map[string]any{"id": 7, "secrets": true}); err == nil || *asks != 5 {
+		t.Errorf("its secrets, not agreed to: %v, asked %d times", out, *asks)
+	}
+	*asks = 2
 
 	// The user's own command isn't asked, and sees the address whole.
 	user := &mcp.Session{}
@@ -107,7 +129,7 @@ func TestMCPRequestsAskFirst(t *testing.T) {
 	if out, err := callTool(t, srv, user, "list_requests", nil); err != nil || !strings.Contains(out["requests"].([]any)[0].(map[string]any)["url"].(string), "token=hush") {
 		t.Errorf("the user's list: %v, %v", out, err)
 	}
-	if _, err := callTool(t, srv, user, "get_request", map[string]any{"id": 7}); err != nil || *asks != 2 {
+	if out, err := callTool(t, srv, user, "get_request", map[string]any{"id": 7}); err != nil || *asks != 2 || out["reqBody"] != "password=hush" {
 		t.Errorf("the user's own: %v, asked %d times", err, *asks)
 	}
 }
